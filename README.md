@@ -4,7 +4,19 @@ Spieltisch-Pinnwand und Verwaltung für Brettspiel-Cons: Tische eröffnen, mitsp
 
 Jeder Veranstalter betreibt seine **eigene Instanz im eigenen Cloudflare-Konto** (Worker + D1-Datenbank + Durable Object). Kosten im Free-Plan: 0 €.
 
-> Stand: Phase 1 (Grundgerüst: Einrichtung, Admin-Anmeldung, Cons anlegen). Die Pinnwand folgt in Phase 2. Plan: [docs/Umzugsplan-2027.md](docs/Umzugsplan-2027.md)
+> Funktionen: Spieltisch-Pinnwand (Tische, Mitspielen, Warteliste mit Push beim Nachrücken, Tisch-Chat), Infos, Essensabfragen, mitgebrachte Spiele, Con-Flohmarkt, Statistik, mehrere Cons, Orga-Links. Plan und Entscheidungen: [docs/Umzugsplan-2027.md](docs/Umzugsplan-2027.md)
+
+## Für Veranstalter: eigene Con-Verwaltung in 15 Minuten
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/floppi77/con-verwaltung)
+
+1. Kostenlose Konten anlegen (falls noch nicht vorhanden): [GitHub](https://github.com/signup) und [Cloudflare](https://dash.cloudflare.com/sign-up).
+2. Oben auf **„Deploy to Cloudflare“** klicken. Cloudflare kopiert dieses Projekt in dein GitHub-Konto, legt Datenbank und Live-Verbindung an und veröffentlicht die App. Dabei fragt es nach einem **Einrichtungscode** (`SETUP_CODE`, mind. 12 Zeichen) – gut merken.
+3. Die angezeigte Adresse (`https://con-verwaltung.<dein-name>.workers.dev`) öffnen → Einrichtungscode eingeben → Admin-Passwort und erste Con festlegen. Fertig.
+4. Optional: **E-Mail-Versand** für „PIN vergessen“ einrichten – Anleitung in [docs/E-Mail-Versand.md](docs/E-Mail-Versand.md).
+5. **Updates:** Zeigt die Startseite „Neue Version verfügbar“, in deinem GitHub-Repo auf **„Sync fork“** klicken – Cloudflare veröffentlicht die neue Version dann automatisch (Datenbank-Änderungen laufen mit).
+
+Hinweise: Kosten im Free-Plan 0 €. Über den Knopf liegt die Datenbank nicht fest in der EU (Cloudflare wählt den Standort nach Nähe); wer das braucht, legt die Datenbank vorher von Hand mit `wrangler d1 create con-verwaltung --jurisdiction=eu` an.
 
 ## Aufbau
 
@@ -14,6 +26,16 @@ Jeder Veranstalter betreibt seine **eigene Instanz im eigenen Cloudflare-Konto**
 | API | `src/` – Worker, nur für `/api/*` |
 | Datenbank | D1, Schema in `migrations/` |
 | Live-Verbindung je Con | Durable Object `ConHub` (`src/hub.ts`, ab Phase 4) |
+
+## Aushang und Orga-Hinweise drucken
+
+`druck/build_pdfs.py` erzeugt zwei DIN-A4-PDFs für eine Con: den Aushang mit QR-Code zur Pinnwand und die Orga-Hinweise. Name, Untertitel, Zeitraum und Logo kommen von der Pinnwand selbst.
+
+```bash
+python3 druck/build_pdfs.py https://<instanz>/c/<kurz-adresse> --kontakt "Anna, Ben oder Chris"
+```
+
+Mit `--orga-link "https://<instanz>/c/<kurz-adresse>?admin=…"` kommt ein Orga-Link als QR-Code auf die Orga-Hinweise – das Blatt ist dann ein Schlüssel. Die PDFs landen in `druck/` und werden nicht eingecheckt. Benötigt Python mit `reportlab` und `Pillow` sowie die Noto-Schriften.
 
 ## Lokal entwickeln
 

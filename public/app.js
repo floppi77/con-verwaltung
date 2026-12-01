@@ -189,9 +189,23 @@ function renderHome(main) {
     ...(live.length ? [] : [el('div', { class: 'card empty' }, el('div', { class: 'big', text: '🎲' }), el('p', { text: 'Gerade ist keine Con geplant.' }))]),
     ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts) : []),
     ...sec('Vergangene Cons', past),
+    admin ? updateCard() : null,
     admin ? mailCard() : null,
   ].filter(Boolean);
   main.replaceChildren(...nodes);
+}
+
+/* ---------- Update-Hinweis (Admin): neue Version im Original-Projekt? ---------- */
+const UPSTREAM = 'floppi77/con-verwaltung';
+const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+function updateCard() {
+  const box = el('div', { class: 'note', style: 'margin-top:14px', hidden: true });
+  fetch('https://raw.githubusercontent.com/' + UPSTREAM + '/main/package.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(p => {
+    if (!p || !p.version || !status || !newer(p.version, status.version)) return;
+    box.hidden = false;
+    box.append(el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). In deinem GitHub-Repo „con-verwaltung“ auf „Sync fork“ klicken – Cloudflare veröffentlicht sie dann automatisch.');
+  }).catch(() => {});
+  return box;
 }
 
 /* ---------- E-Mail-Versand (Admin): Mail-Relay für „PIN vergessen“ ---------- */

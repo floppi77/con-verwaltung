@@ -5,3 +5,6 @@ node_modules/
 *.local.*
 EINRICHTUNGSCODE.txt
 import/
+
+# Erzeugte Druck-PDFs (können einen Orga-Link enthalten)
+druck/*.pdf

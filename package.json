@@ -1,6 +1,6 @@
 {
   "name": "con-verwaltung",
-  "version": "0.1.0",
+  "version": "0.9.0",
   "description": "Spieltisch-Pinnwand und Con-Verwaltung für Brettspiel-Cons – läuft komplett im eigenen Cloudflare-Konto.",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     ],
     "bindings": {
       "SETUP_CODE": {
-        "description": "Selbst gewählter Einrichtungscode (mind. 12 Zeichen). Du brauchst ihn einmal, um nach dem Veröffentlichen das Admin-Passwort festzulegen."
+        "description": "Selbst gewählter Einrichtungscode (mind. 12 Zeichen, z. B. drei Wörter mit Bindestrichen). Du brauchst ihn einmal beim ersten Öffnen der App, um dein Admin-Passwort festzulegen."
       }
     }
   },

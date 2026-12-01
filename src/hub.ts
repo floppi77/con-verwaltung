@@ -15,9 +15,25 @@ export class ConHub extends DurableObject<Env> {
     pair[1].send(JSON.stringify({ hello: true, rev }));
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
-  /** Neuer Stand → an alle verbundenen Geräte. */
+  /**
+   * Neuer Stand → an alle verbundenen Geräte. Bei vielen Änderungen kurz hintereinander (z. B. Ansturm beim Anmeldestart)
+   * geht höchstens eine Nachricht pro Sekunde raus – immer mit dem neuesten Stand. Spart den Handys mobile Daten.
+   */
+  private pending: string | null = null;
+  private lastSent = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
   async notify(rev: number, payload?: string): Promise<number> {
-    const msg = payload || JSON.stringify({ rev }), all = this.ctx.getWebSockets();
+    this.pending = payload || JSON.stringify({ rev });
+    const wait = this.lastSent + 1000 - Date.now();
+    if (wait <= 0) return this.flush();
+    if (!this.timer) this.timer = setTimeout(() => { this.timer = null; this.flush(); }, wait);
+    return 0;
+  }
+  private flush(): number {
+    const msg = this.pending; this.pending = null;
+    if (!msg) return 0;
+    this.lastSent = Date.now();
+    const all = this.ctx.getWebSockets();
     for (const ws of all) { try { ws.send(msg); } catch { /* geschlossen */ } }
     return all.length;
   }
