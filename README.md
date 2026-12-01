@@ -6,7 +6,9 @@ Jeder Veranstalter betreibt seine **eigene Instanz im eigenen Cloudflare-Konto**
 
 > Funktionen: Spieltisch-Pinnwand (Tische, Mitspielen, Warteliste mit Push beim Nachrücken, Tisch-Chat), Infos, Essensabfragen, mitgebrachte Spiele, Con-Flohmarkt, Statistik, mehrere Cons, Orga-Links. Plan und Entscheidungen: [docs/Umzugsplan-2027.md](docs/Umzugsplan-2027.md)
 
-## Für Veranstalter: eigene Con-Verwaltung in 15 Minuten
+## Für Veranstalter: eigene Con-Verwaltung in 30 Minuten
+
+Ausführlich mit Bildern, Logo und Favicon: **[Anleitung für Veranstalter (PDF)](docs/Anleitung-Veranstalter.pdf)**
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/floppi77/con-verwaltung)
 
@@ -14,7 +16,7 @@ Jeder Veranstalter betreibt seine **eigene Instanz im eigenen Cloudflare-Konto**
 2. Oben auf **„Deploy to Cloudflare“** klicken. Cloudflare kopiert dieses Projekt in dein GitHub-Konto, legt Datenbank und Live-Verbindung an und veröffentlicht die App. Dabei fragt es nach einem **Einrichtungscode** (`SETUP_CODE`, mind. 12 Zeichen) – gut merken.
 3. Die angezeigte Adresse (`https://con-verwaltung.<dein-name>.workers.dev`) öffnen → Einrichtungscode eingeben → Admin-Passwort und erste Con festlegen. Fertig.
 4. Optional: **E-Mail-Versand** für „PIN vergessen“ einrichten – Anleitung in [docs/E-Mail-Versand.md](docs/E-Mail-Versand.md).
-5. **Updates:** Zeigt die Startseite „Neue Version verfügbar“, in deinem GitHub-Repo auf **„Sync fork“** klicken – Cloudflare veröffentlicht die neue Version dann automatisch (Datenbank-Änderungen laufen mit).
+5. **Updates:** Zeigt die Startseite „Neue Version verfügbar“, steht hier, wie du sie übernimmst. (Der Deploy-Knopf legt eine eigenständige Kopie an, keinen Fork – der Update-Weg wird gerade mit einem zweiten Konto getestet.)
 
 Hinweise: Kosten im Free-Plan 0 €. Über den Knopf liegt die Datenbank nicht fest in der EU (Cloudflare wählt den Standort nach Nähe); wer das braucht, legt die Datenbank vorher von Hand mit `wrangler d1 create con-verwaltung --jurisdiction=eu` an.
 
@@ -34,6 +36,8 @@ Hinweise: Kosten im Free-Plan 0 €. Über den Knopf liegt die Datenbank nicht f
 ```bash
 python3 druck/build_pdfs.py https://<instanz>/c/<kurz-adresse> --kontakt "Anna, Ben oder Chris"
 ```
+
+Die Anleitung für Veranstalter (`docs/Anleitung-Veranstalter.pdf`) entsteht mit `python3 druck/anleitung_veranstalter.py` und wird eingecheckt.
 
 Mit `--orga-link "https://<instanz>/c/<kurz-adresse>?admin=…"` kommt ein Orga-Link als QR-Code auf die Orga-Hinweise – das Blatt ist dann ein Schlüssel. Die PDFs landen in `druck/` und werden nicht eingecheckt. Benötigt Python mit `reportlab` und `Pillow` sowie die Noto-Schriften.
 

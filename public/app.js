@@ -203,7 +203,7 @@ function updateCard() {
   fetch('https://raw.githubusercontent.com/' + UPSTREAM + '/main/package.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(p => {
     if (!p || !p.version || !status || !newer(p.version, status.version)) return;
     box.hidden = false;
-    box.append(el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). In deinem GitHub-Repo „con-verwaltung“ auf „Sync fork“ klicken – Cloudflare veröffentlicht sie dann automatisch.');
+    box.append(el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). Was neu ist und wie du aktualisierst: github.com/' + UPSTREAM + '.');
   }).catch(() => {});
   return box;
 }

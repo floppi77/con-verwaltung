@@ -2610,6 +2610,9 @@
     document.title = look.name + ' · Spieltische';
     const img = $('con-logo');
     if (look.logoUrl) { if (img.getAttribute('src') !== look.logoUrl) img.src = look.logoUrl; img.classList.add('logo-custom'); img.alt = look.name; }
+    // Favicon der Con (Einstellungen › Con & Aussehen); leer = Standardsymbol
+    const fav = document.querySelector('link[rel="icon"]'), want = look.faviconUrl || '/icon.svg';
+    if (fav && fav.getAttribute('href') !== want) { fav.setAttribute('href', want); if (look.faviconUrl) fav.removeAttribute('type'); else fav.setAttribute('type', 'image/svg+xml'); }
   }
   $('stats-sub').textContent = conName;
   function applyEventInfo(info){
