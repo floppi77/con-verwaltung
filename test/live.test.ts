@@ -27,3 +27,25 @@ it('Live-Verbindung meldet jede Änderung sofort', async () => {
   ws.close();
   expect((await (exports as any).default.fetch('https://example.com/api/c/live-con/live')).status).toBe(426);
 });
+
+it('Nachrichten-Hinweis nur an das Gerät des Empfängers', async () => {
+  const anna = (await call('c/live-con/identify', { name: 'Anna', pin: '4826' })).data;
+  const bert = (await call('c/live-con/identify', { name: 'Bert', pin: '5937' })).data;
+  const open = async (persons: string[]) => {
+    const res = await (exports as any).default.fetch('https://example.com/api/c/live-con/live', { headers: { upgrade: 'websocket' } });
+    const ws = res.webSocket as WebSocket; ws.accept(); const got: string[] = [];
+    ws.addEventListener('message', e => { got.push(String(e.data)); });
+    ws.send(JSON.stringify({ persons }));
+    return { ws, got };
+  };
+  const a = await open([anna.person.id]), b = await open([bert.person.id]);
+  await new Promise(r => setTimeout(r, 50));
+  const rev = (await call('c/live-con/board')).data.rev;
+  const r = await call('c/live-con/dm', { toId: anna.person.id, text: 'Hallo Anna' }, { 'x-person': bert.token });
+  expect(r.status).toBe(201);
+  await new Promise(r => setTimeout(r, 50));
+  expect(a.got).toContain('{"inbox":true}');
+  expect(b.got).not.toContain('{"inbox":true}');
+  expect((await call('c/live-con/board')).data.rev).toBe(rev); // Pinnwand unverändert, kein Signal an alle
+  a.ws.close(); b.ws.close();
+});

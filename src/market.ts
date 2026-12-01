@@ -94,11 +94,10 @@ export async function sendMessage(req: Request, env: Env, con: ConRow, id: strin
   }
   const day = await env.DB.prepare('SELECT COUNT(*) AS n FROM market_messages WHERE from_id = ? AND created_ms > ?').bind(p.id, Date.now() - 864e5).first<{ n: number }>();
   if ((day?.n || 0) >= MAX_MSG_DAY) fail(429, 'Du hast heute schon sehr viele Nachrichten geschrieben. Bitte morgen weiter.');
-  await env.DB.batch([
-    env.DB.prepare('INSERT INTO market_messages (id, item_id, buyer_id, from_id, text, created_ms) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), i.id, buyer, p.id, text, Date.now()),
-    bump(env, con.id),
-  ]);
-  return json({ ok: true }, 201);
+  await env.DB.prepare('INSERT INTO market_messages (id, item_id, buyer_id, from_id, text, created_ms) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), i.id, buyer, p.id, text, Date.now()).run();
+  const res = json({ ok: true }, 201);
+  res.headers.set('x-notify', p.id === i.seller_id ? buyer : i.seller_id); // nur der Empfänger bekommt ein Live-Signal
+  return res;
 }
 
 /** Postfach der handelnden Person: alle Gespräche als Verkäufer und als Interessent, mit ungelesenen Nachrichten. */

@@ -200,6 +200,7 @@ export async function orgaDelete(req: Request, env: Env, con: ConRow, id: string
     env.DB.prepare('DELETE FROM brought_games WHERE person_id = ?').bind(p.id),
     env.DB.prepare('DELETE FROM market_items WHERE seller_id = ?').bind(p.id),
     env.DB.prepare('DELETE FROM market_messages WHERE buyer_id = ? OR from_id = ?').bind(p.id, p.id),
+    env.DB.prepare('DELETE FROM direct_messages WHERE from_id = ? OR to_id = ?').bind(p.id, p.id),
     hosts?.n ? env.DB.prepare('UPDATE people SET pin_hash = NULL, pin_salt = NULL, email = NULL WHERE id = ?').bind(p.id) : env.DB.prepare('DELETE FROM people WHERE id = ?').bind(p.id),
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
     logStmt(env, { con: con.id, action: 'benutzer-geloescht', person: p.name, actor: 'Orga' }), bump(env, con.id),

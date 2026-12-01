@@ -69,3 +69,25 @@ describe('Flohmarkt', () => {
     expect((await call(C + 'market')).data.items).toHaveLength(1);
   });
 });
+
+describe('Direktnachrichten', () => {
+  it('schreiben, nur Beteiligte sehen es, gelesen markieren, nicht an Leute ohne Handy', async () => {
+    const people = (await call(C + 'orga/people', undefined, { token: admin })).data.people;
+    const veraId = people.find((p: any) => p.name === 'Vera').id, kaiId = people.find((p: any) => p.name === 'Kai').id;
+    expect((await call(C + 'dm', { toId: veraId, text: 'Bringst du Azul wirklich mit?', topic: 'Spiel: Azul' }, { person: kai })).status).toBe(201);
+    expect((await call(C + 'dm', { toId: kaiId, text: 'selbst' }, { person: kai })).data.error).toMatch(/selbst/);
+    const v = (await call(C + 'dm/inbox', undefined, { person: vera })).data;
+    expect(v.unread).toBe(1);
+    expect(v.conversations[0]).toMatchObject({ other: { name: 'Kai' }, unread: 1 });
+    expect(v.conversations[0].messages[0]).toMatchObject({ mine: false, topic: 'Spiel: Azul' });
+    await call(C + 'dm', { toId: kaiId, text: 'Ja!' }, { person: vera });
+    expect((await call(C + 'dm/inbox', undefined, { person: lea })).data.conversations).toEqual([]);
+    await call(C + 'dm/read', { otherId: kaiId }, { person: vera });
+    expect((await call(C + 'dm/inbox', undefined, { person: vera })).data.unread).toBe(0);
+    expect((await call(C + 'dm/inbox', undefined, { person: kai })).data.unread).toBe(1);
+    const t = (await call(C + 'tables', { day: day(11), clock: '12:00', game: 'Heat', room: 'Saal', maxPlayers: 4, hostPlays: true }, { person: vera, token: admin })).data.id;
+    await call(C + 'tables/' + t + '/add', { name: 'Oma' }, { person: vera, token: admin });
+    const oma = (await call(C + 'orga/people', undefined, { token: admin })).data.people.find((p: any) => p.name === 'Oma').id;
+    expect((await call(C + 'dm', { toId: oma, text: 'Hallo' }, { person: kai })).data.error).toMatch(/ohne Handy/);
+  });
+});

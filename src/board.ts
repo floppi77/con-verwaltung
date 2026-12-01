@@ -43,7 +43,10 @@ export async function buildBoard(env: Env, con: ConRow) {
       .bind(con.id, ...SHOWN),
     env.DB.prepare('SELECT name, hint FROM rooms WHERE con_id = ? ORDER BY sort, name').bind(con.id),
     // Stempel für Flohmarkt-Nachrichten: Ändert er sich, fragt die App ihr Postfach ab (sonst nicht).
-    env.DB.prepare('SELECT COUNT(*) AS n, MAX(mm.created_ms) AS last FROM market_messages mm JOIN market_items mi ON mi.id = mm.item_id WHERE mi.con_id = ?').bind(con.id),
+    env.DB.prepare(`SELECT (SELECT COUNT(*) FROM market_messages mm JOIN market_items mi ON mi.id = mm.item_id WHERE mi.con_id = ?1)
+                         + (SELECT COUNT(*) FROM direct_messages WHERE con_id = ?1) AS n,
+                       max(coalesce((SELECT MAX(mm.created_ms) FROM market_messages mm JOIN market_items mi ON mi.id = mm.item_id WHERE mi.con_id = ?1), 0),
+                           coalesce((SELECT MAX(created_ms) FROM direct_messages WHERE con_id = ?1), 0)) AS last`).bind(con.id),
   ]);
   const ms = (market.results as { n: number; last: number | null }[])[0];
   type Seat = { id: string; table_id: string; person_id: string; kind: string; comment: string; via: string; created_ms: number; name: string; nickname: string; manual: number };

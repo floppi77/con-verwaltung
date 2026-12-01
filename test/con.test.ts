@@ -198,3 +198,20 @@ describe('Orga', () => {
     expect((await call('c/geheim-2030/board', undefined, { token: admin })).status).toBe(200);
   });
 });
+
+describe('Neuer Tisch mit denselben Mitspielern', () => {
+  it('übernimmt die Mitspieler, prüft Rechte und Plätze', async () => {
+    const host = await person('Quentin', '7351'), r1 = await person('Rita', '8462'), r2 = await person('Sven', '9573');
+    const src = (await newTable(host, { maxPlayers: 4, clock: '10:00' })).data.id;
+    await call(C + 'tables/' + src + '/join', {}, { person: r1 });
+    await call(C + 'tables/' + src + '/join', {}, { person: r2 });
+    expect((await newTable(r1, { copyFrom: src, clock: '13:00' })).status).toBe(403);
+    expect((await newTable(host, { copyFrom: src, clock: '13:00', maxPlayers: 2 })).data.error).toMatch(/mindestens so viele/);
+    const n = await newTable(host, { copyFrom: src, clock: '13:00', game: 'Cascadia', maxPlayers: 4 });
+    expect(n.status).toBe(201);
+    const t = await tableIn(n.data.id);
+    expect(t.players.map((p: any) => p.name)).toEqual(['Quentin', 'Rita', 'Sven']);
+    expect(t.players.slice(1).every((p: any) => p.viaHost)).toBe(true);
+    expect(t.activity.some((a: any) => a.action === 'hinzugefuegt')).toBe(true);
+  });
+});

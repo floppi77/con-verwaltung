@@ -21,8 +21,22 @@ export class ConHub extends DurableObject<Env> {
     for (const ws of all) { try { ws.send(msg); } catch { /* geschlossen */ } }
     return all.length;
   }
+  /** Nur an die Geräte der genannten Personen: „Du hast eine neue Nachricht“ (ohne Inhalt). */
+  async notifyPersons(ids: string[]): Promise<number> {
+    let n = 0;
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment() as { persons?: string[] } | null;
+      if (att?.persons?.some(p => ids.includes(p))) { try { ws.send('{"inbox":true}'); n++; } catch { /* geschlossen */ } }
+    }
+    return n;
+  }
   async webSocketMessage(ws: WebSocket, msg: string | ArrayBuffer) {
-    if (msg === 'ping') ws.send('pong'); // Lebenszeichen der App (eingehend zählt 20:1)
+    if (msg === 'ping') { ws.send('pong'); return; } // Lebenszeichen der App (eingehend zählt 20:1)
+    // Die App meldet, welche Personen auf diesem Gerät angemeldet sind (Personen-IDs sind ohnehin öffentlich).
+    try {
+      const m = JSON.parse(String(msg));
+      if (Array.isArray(m.persons)) ws.serializeAttachment({ persons: m.persons.slice(0, 10).map(String) });
+    } catch { /* unbekannt */ }
   }
   async webSocketClose(ws: WebSocket, code: number) { try { ws.close(code, 'bye'); } catch { /* schon zu */ } }
   async webSocketError() { /* nichts zu tun */ }

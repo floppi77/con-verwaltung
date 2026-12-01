@@ -5,6 +5,7 @@ import { board, buildBoard } from './board';
 import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe } from './people';
 import { addPlayer, createTable, drawGroups, editTable, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './tables';
 import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, saveSettings } from './orga';
+import { dmInbox, dmRead, sendDm } from './dm';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
 import { addBroughtGame, addMessage, broughtGames, deleteBroughtGame, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, saveMeals, seen, stats, updateBroughtGame } from './extras';
 
@@ -37,6 +38,9 @@ const plain: Record<string, H> = {
   'POST market': addItem,
   'GET market/inbox': inbox,
   'POST market/read': markRead,
+  'POST dm': sendDm,
+  'GET dm/inbox': dmInbox,
+  'POST dm/read': dmRead,
 };
 const tableActions: Record<string, HId> = {
   edit: editTable, status: setStatus, join, leave, wait: joinWaitlist, unwait: leaveWaitlist,
@@ -44,7 +48,7 @@ const tableActions: Record<string, HId> = {
 };
 
 /** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
-const QUIET = new Set(['identify', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'orga/login', 'orga/keys', 'orga/keys/delete']);
+const QUIET = new Set(['identify', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'orga/login', 'orga/keys', 'orga/keys/delete']);
 
 /** Alles unter /api/c/<kürzel>/… */
 export async function handleConApi(req: Request, env: Env, url: URL, slug: string, rest: string): Promise<Response> {
@@ -55,8 +59,17 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
     return env.HUB.get(env.HUB.idFromName(con.id)).fetch(req);
   }
   const res = await route(req, env, url, con, rest);
-  if (req.method === 'POST' && res.ok && !QUIET.has(rest)) await notify(env, con.id);
+  if (req.method === 'POST' && res.ok) {
+    if (MESSAGE.test(rest)) { const to = res.headers.get('x-notify'); res.headers.delete('x-notify'); if (to) await notifyPersons(env, con.id, to.split(',')); }
+    else if (!QUIET.has(rest)) await notify(env, con.id);
+  }
   return res;
+}
+/** Nachrichten ändern die Pinnwand nicht: nur die Empfänger bekommen ein Signal. */
+const MESSAGE = /^(dm|market\/[0-9a-f-]{36}\/message)$/;
+async function notifyPersons(env: Env, conId: string, ids: string[]) {
+  try { await (env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notifyPersons(ids: string[]): Promise<number> }).notifyPersons(ids); }
+  catch (e) { console.error('notifyPersons', e); }
 }
 /** Nach einer Änderung: neuen Stand an alle verbundenen Geräte. Fehler hier dürfen nie die Änderung scheitern lassen. */
 async function notify(env: Env, conId: string) {

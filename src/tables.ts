@@ -84,6 +84,16 @@ export async function createTable(req: Request, env: Env, con: ConRow) {
   if (x.startMs + x.dur * 60e3 <= now) fail(400, 'Diese Partie liegt bereits in der Vergangenheit.');
   if (x.startMs < r.startMs || x.startMs >= r.endMs) fail(400, 'Die Con läuft von ' + when(r.startMs, r) + ' bis ' + when(r.endMs, r) + '. Bitte eine Startzeit in diesem Zeitraum wählen.');
   const id = crypto.randomUUID();
+  // Neuer Tisch mit den Mitspielern eines bestehenden Tisches (Gastgeber oder Orga des alten Tisches)
+  let copied: { person_id: string; name: string }[] = [], fromGame = '';
+  if (b.copyFrom) {
+    const src = await loadTable(env, con, String(b.copyFrom));
+    if (!o.orga && src.host_id !== p.id) fail(403, 'Mitspieler übernehmen kann nur, wer den alten Tisch eröffnet hat (oder die Orga).');
+    copied = (await env.DB.prepare("SELECT s.person_id, pe.name FROM seats s JOIN people pe ON pe.id = s.person_id WHERE s.table_id = ? AND s.kind = 'player' ORDER BY s.created_ms, s.id")
+      .bind(src.id).all<{ person_id: string; name: string }>()).results.filter(x => !(hostPlays && x.person_id === p.id));
+    fromGame = src.game;
+    if (copied.length + (hostPlays ? 1 : 0) > max) fail(400, 'Am alten Tisch sitzen ' + (copied.length + (hostPlays ? 1 : 0)) + ' Personen – bitte mindestens so viele Plätze wählen.');
+  }
   const stmts = [
     env.DB.prepare(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, max_players, host_id, co_lead, description, status, created_ms)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`)
@@ -91,6 +101,9 @@ export async function createTable(req: Request, env: Env, con: ConRow) {
   ];
   if (hostPlays) stmts.push(env.DB.prepare("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', ?, 'self', ?)")
     .bind(crypto.randomUUID(), id, p.id, multiline(b.comment, 200), now));
+  copied.forEach((c, i) => stmts.push(env.DB.prepare("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', '', 'host', ?)")
+    .bind(crypto.randomUUID(), id, c.person_id, now + 1 + i)));
+  copied.forEach(c => stmts.push(logStmt(env, { con: con.id, table: id, action: 'hinzugefuegt', person: c.name, actor: p.name, details: 'vom Tisch „' + fromGame + '“ übernommen', game: x.game })));
   stmts.push(logStmt(env, { con: con.id, table: id, action: 'eroeffnet', person: hostPlays ? p.name : '', actor: p.name, game: x.game,
     details: x.day + ' ' + x.clock + ' · ' + durationText(x.dur) + ' · ' + x.room + ' · ' + max + ' Plätze' + (hostPlays ? ' · spielt mit' : '') + (x.coLead ? ' · Mit-Leitung: ' + x.coLead : '') }), bump(env, con.id));
   await env.DB.batch(stmts);

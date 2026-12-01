@@ -10,12 +10,12 @@ window.createConBackend = function (slug, opts) {
   /** Eigene Personen auf diesem Gerät: {nameKey: {token, id, name, nickname}} */
   let people = {};
   try { people = JSON.parse(ls.get(KEY_PEOPLE) || '{}') || {}; } catch { people = {}; }
-  const savePeople = () => ls.set(KEY_PEOPLE, JSON.stringify(people));
+  const savePeople = () => { ls.set(KEY_PEOPLE, JSON.stringify(people)); try { registerPersons(); } catch { /* vor dem Start */ } };
   let orgaToken = ls.get(KEY_ORGA) || '';
   const adminToken = () => ls.get('cv.adminToken') || '';
   const orgaAuth = () => orgaToken || adminToken();
   let last = null; // letzte vollständige Pinnwand (neues Format)
-  let lastRev = null, seenCache = null, marketUnread = 0;
+  let lastRev = null, seenCache = null, marketUnread = 0, dmUnread = 0, pushed = false, lastFetch = 0, seenSig = null, msgStamp = null;
 
   /* ---------- HTTP ---------- */
   async function req(method, path, body, o = {}) {
@@ -99,11 +99,22 @@ window.createConBackend = function (slug, opts) {
     };
   }
   async function loadBoard(force) {
-    if (Date.now() - meSynced > 300e3) { meSynced = Date.now(); try { await syncMe(); } catch { /* später */ } }
-    const r = await get('board' + (!force && lastRev != null ? '?rev=' + lastRev : ''));
-    if (!r.unchanged) { last = r; lastRev = r.rev; }
-    return last;
+    if (Date.now() - meSynced > 1800e3) { meSynced = Date.now(); try { await syncMe(); } catch { /* später */ } }
+    // Die Live-Verbindung hat die Pinnwand schon mitgeschickt → kein Abruf nötig.
+    if (!force && pushed && last) { pushed = false; return last; }
+    // Mehrere Abrufe kurz hintereinander (Start, Wiederverbinden, Sichtbarwerden) zu einem zusammenfassen.
+    if (!force && last && Date.now() - lastFetch < 1500) return last;
+    if (!force && inflight) return inflight; // gleichzeitige Abrufe teilen sich einen
+    lastFetch = Date.now();
+    const p = (async () => {
+      const r = await get('board' + (!force && lastRev != null ? '?rev=' + lastRev : ''));
+      if (!r.unchanged) { last = r; lastRev = r.rev; }
+      return last;
+    })();
+    if (!force) inflight = p;
+    try { return await p; } finally { if (inflight === p) inflight = null; }
   }
+  let inflight = null;
   let orgaOk = false;
   const tablesOf = b => b.tables.filter(t => !isArchived(t)).map(t => oldTable(t, orgaOk));
   async function writeThen(fn) { const result = await fn(); const b = await loadBoard(true); return { result, tables: tablesOf(b), mittag: null }; }
@@ -119,7 +130,7 @@ window.createConBackend = function (slug, opts) {
     async createTable(d) {
       const tok = await tokenFor(d.ersteller, d.pin, d.nickname);
       return post('tables', { day: d.tag, clock: d.uhrzeit, durationMin: d.dauerMin, game: d.spiel, room: d.raum, maxPlayers: d.maxSpieler,
-        description: d.beschreibung, coLead: d.mitleitung, hostPlays: !!d.mitspielen, comment: d.kommentar }, { person: tok });
+        description: d.beschreibung, coLead: d.mitleitung, hostPlays: !!d.mitspielen, comment: d.kommentar, copyFrom: d.copyFrom || undefined }, { person: tok });
     },
     editTable(id, d) { return post('tables/' + id + '/edit', { day: d.tag, clock: d.uhrzeit, durationMin: d.dauerMin, game: d.spiel, room: d.raum, maxPlayers: d.maxSpieler, description: d.beschreibung, coLead: d.mitleitung }, { person: hostToken(id) }); },
     setTableStatus(id, action) { return post('tables/' + id + '/status', { status: { offen: 'open', geschlossen: 'closed', geloescht: 'deleted' }[action] || action }, { person: hostToken(id) }); },
@@ -135,15 +146,20 @@ window.createConBackend = function (slug, opts) {
   async function saveRoomList(list, extra) { await post('orga/rooms', { rooms: list, ...(extra || {}) }); return api.orgaRooms(); }
 
   /* ---------- Live-Verbindung: Server meldet jede Änderung sofort ---------- */
-  let ws = null, wsOk = false, wsHellos = 0, backoff = 1000, onLive = null, pingTimer = null;
+  let ws = null, wsOk = false, wsHellos = 0, backoff = 1000, onLive = null, onInbox = null, pingTimer = null;
+  /** Dem Server sagen, welche Personen auf diesem Gerät angemeldet sind (für Nachrichten-Hinweise). */
+  function registerPersons() { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ persons: Object.values(people).map(p => p.id) })); } catch { /* egal */ } }
+  async function checkInbox() { try { await api.inbox(); await api.dmInbox(); onInbox(); } catch { /* egal */ } }
   function connectLive() {
     if (!onLive || (ws && ws.readyState <= 1) || document.visibilityState === 'hidden') return;
     try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live?rev=' + (lastRev ?? 0)); } catch { return; }
-    ws.onopen = () => { wsOk = true; backoff = 1000; clearInterval(pingTimer); pingTimer = setInterval(() => { try { ws && ws.readyState === 1 && ws.send('ping'); } catch { /* egal */ } }, 240e3); };
+    ws.onopen = () => { wsOk = true; backoff = 1000; registerPersons(); clearInterval(pingTimer); pingTimer = setInterval(() => { try { ws && ws.readyState === 1 && ws.send('ping'); } catch { /* egal */ } }, 240e3); };
     ws.onmessage = e => {
       if (e.data === 'pong') return;
       let m; try { m = JSON.parse(e.data); } catch { return; }
-      if (m.hello) { if (wsHellos++ > 0) onLive(); return; } // nach Wiederverbinden einmal nachsehen, was verpasst wurde
+      if (m.hello) { if (wsHellos++ > 0) { onLive(); if (onInbox) checkInbox(); } return; } // nach Wiederverbinden nachsehen, was verpasst wurde
+      if (m.inbox) { if (onInbox) checkInbox(); return; }
+      if (m.board && typeof m.rev === 'number' && (lastRev == null || m.rev >= lastRev)) { last = m.board; lastRev = m.rev; pushed = true; onLive(); return; }
       if (typeof m.rev === 'number' && m.rev !== lastRev) onLive();
     };
     ws.onclose = () => { wsOk = false; ws = null; clearInterval(pingTimer); setTimeout(connectLive, backoff); backoff = Math.min(backoff * 2, 60e3); };
@@ -152,7 +168,7 @@ window.createConBackend = function (slug, opts) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') connectLive(); });
 
   const api = {
-    startLive(cb) { onLive = cb; connectLive(); },
+    startLive(cb, inboxCb) { onLive = cb; onInbox = inboxCb || null; connectLive(); },
     liveOk: () => wsOk,
     /* Lesen */
     getAppUrl: async () => location.origin + '/c/' + slug,
@@ -166,12 +182,13 @@ window.createConBackend = function (slug, opts) {
       };
     },
     async getBoard() {
-      const before = lastRev, b = await loadBoard(false);
+      const b = await loadBoard(false);
       // „gelesen bis“ nur nachfragen, wenn sich etwas geändert hat (spart einen Aufruf je Abfrage)
-      if (before !== lastRev || seenCache == null) {
-        try { seenCache = (await post('seen', { device: opts.device() }, { bearer: '' })).seenAt; } catch { /* egal */ }
-        if (Object.keys(people).length) { try { await api.inbox(); } catch { /* egal */ } } // ungelesene Flohmarkt-Nachrichten
-      }
+      // „Gelesen bis“ nur, wenn sich die Mitteilungen geändert haben; Postfach nur, wenn es neue Nachrichten gibt.
+      const sig = (b.infos.meldungen || []).map(m => m.id).join(',');
+      if (seenCache == null || sig !== seenSig) { seenSig = sig; try { seenCache = (await post('seen', { device: opts.device() }, { bearer: '' })).seenAt; } catch { /* egal */ } }
+      // Postfach einmal beim Start; danach meldet die Live-Verbindung neue Nachrichten nur dem Empfänger.
+      if (Object.keys(people).length && msgStamp == null) { msgStamp = 1; try { await api.inbox(); await api.dmInbox(); } catch { /* egal */ } }
       return { tables: tablesOf(b), infos: b.infos, seenAt: seenCache || 0, mittag: null };
     },
     async listArchive() { const b = last || await loadBoard(true); return b.tables.filter(isArchived).sort((a, b) => b.startMs - a.startMs).map(t => ({ ...oldTable(t, false), owner: false, archiv: true, aktivitaeten: [] })); },
@@ -297,7 +314,18 @@ window.createConBackend = function (slug, opts) {
       return out.sort((a, b) => b.lastMs - a.lastMs);
     },
     async markRead(personId, itemId, buyerId) { const p = Object.values(people).find(q => q.id === personId); if (p) await post('market/read', { itemId, buyerId }, { person: p.token, bearer: '' }); },
-    marketUnread: () => marketUnread,
+    marketUnread: () => marketUnread + dmUnread,
+    /* Direktnachrichten */
+    async sendDm(personId, toId, text, topic) { const p = Object.values(people).find(q => q.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('dm', { toId, text, topic }, { person: p.token, bearer: '' }); },
+    async dmInbox() {
+      const out = [];
+      for (const p of Object.values(people)) {
+        try { const r = await get('dm/inbox', { person: p.token, bearer: '' }); r.conversations.forEach(c => out.push({ ...c, me: { id: p.id, name: p.name, nickname: p.nickname } })); } catch { /* Person ungültig */ }
+      }
+      dmUnread = out.reduce((n, c) => n + c.unread, 0);
+      return out.sort((a, b) => b.lastMs - a.lastMs);
+    },
+    async dmRead(personId, otherId) { const p = Object.values(people).find(q => q.id === personId); if (p) await post('dm/read', { otherId }, { person: p.token, bearer: '' }); },
     icsUrl: id => API + 'ics/' + encodeURIComponent(id),
     nameKey,
   };
