@@ -340,8 +340,9 @@
     .meal-row small{grid-column:1/-1;color:var(--muted);font-size:12.5px}
     .meal-row.done{opacity:.6}
     .meal-n{font-weight:750;color:var(--brand-ink);font-variant-numeric:tabular-nums}
-    .meal-grid{display:grid;grid-template-columns:auto repeat(3,1fr);gap:8px 10px;align-items:center;justify-items:center}
-    .meal-grid>b:nth-child(4n+1){justify-self:start}
+    .meal-grid{display:grid;grid-template-columns:auto repeat(4,1fr);gap:8px 10px;align-items:center;justify-items:center}
+    .meal-grid>b:nth-child(5n+1){justify-self:start}
+    .meal-grid>b{font-size:13px;text-align:center}
     .meal-grid input{width:22px;height:22px;accent-color:var(--brand)}
     #meal-body input[type=text],#meal-body input[type=datetime-local],#meal-body input[type=time],.card.lunch .gm-add input[type=text],.card.lunch .gm-add select{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px}
     .hub{display:grid;gap:8px}
@@ -3255,7 +3256,7 @@
     if (p.t) focusTable(String(p.t));
   });
   /* ---------- Essensabfragen ---------- */
-  const MEAL = {fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen'};
+  const MEAL = {ganztag: 'Ganzer Tag', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen'};
   const DIET = {normal: 'normal', veg: 'vegetarisch', vegan: 'vegan'};
   let mealOpen = '', mealMine = {};
   const mealCount = c => c.total + (c.total === 1 ? ' Person' : ' Personen') + (c.veg || c.vegan ? ' (' + [c.veg ? c.veg + ' veg.' : '', c.vegan ? c.vegan + ' vegan' : ''].filter(Boolean).join(', ') + ')' : '');
@@ -3352,7 +3353,7 @@
     });
     const lab = t => el('span', 'lbl', t);
     f.append(lab('Titel'), title, lab('Hinweis'), note, act, lab('Offen ab (leer = sofort, auch vor der Con möglich)'), of, lab('Ernährungsformen'), dv, dg,
-      lab('Welche Mahlzeiten?'), grid, lab('Schluss für Ein- und Austragen: am Vortag um'), dl, err);
+      lab('Was wird abgefragt? „Ganzer Tag“ z. B., wenn der Tag bezahlt wird – auch wenn jemand nur abends kommt.'), grid, lab('Schluss für Ein- und Austragen: am Vortag um'), dl, err);
     const save = btn('Speichern', 'btn-primary', async () => {
       err.textContent = '';
       try {

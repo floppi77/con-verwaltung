@@ -178,3 +178,7 @@ Jede Phase endet mit Tests und einer Vorschau; veröffentlicht wird nur nach Fre
 4. Keine Zahlungsdaten nötig; der Free-Plan genügt. Kein API-Token nötig, solange von diesem PC aus veröffentlicht wird.
 
 Später (nur für die E-Mail-Rücksetzung): ein einmaliges „Zulassen“ für das Mail-Apps-Script im Google-Konto.
+
+## Vorgemerkt (später, noch nicht umsetzen)
+
+- **Con-Verwaltung mit Teilnehmer-Anmeldung** (Wunsch vom 1.12.2026): Teilnehmende melden sich für eine Con an (vor der Con), dazu eine Seite mit **Informationstext über die Con** (Ort, Anreise, Kosten, Ablauf usw.). Erst nach ausdrücklichem Start durch den User angehen.

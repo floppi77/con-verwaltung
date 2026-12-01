@@ -10,7 +10,7 @@ import { datePlus, zonedMs } from './tz';
  * (Standard: 21 Uhr am Vortag). Öffentlich sind nur Summen; Namen sieht die Orga.
  */
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
-export const MEALS = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' } as const;
+export const MEALS = { ganztag: 'Ganzer Tag', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' } as const;
 type Meal = keyof typeof MEALS;
 const DIETS = ['veg', 'vegan'];
 const DEFAULT_DEADLINE = '21:00';
@@ -25,7 +25,7 @@ export async function pollsOf(env: Env, con: ConRow, all: boolean) {
   if (!polls.length) return [];
   const ids = polls.map(p => p.id), qs = ids.map(() => '?').join(',');
   const [slots, counts] = await env.DB.batch([
-    env.DB.prepare(`SELECT * FROM meal_slots WHERE poll_id IN (${qs}) ORDER BY day, CASE meal WHEN 'fruehstueck' THEN 0 WHEN 'mittag' THEN 1 ELSE 2 END`).bind(...ids),
+    env.DB.prepare(`SELECT * FROM meal_slots WHERE poll_id IN (${qs}) ORDER BY day, CASE meal WHEN 'ganztag' THEN 0 WHEN 'fruehstueck' THEN 1 WHEN 'mittag' THEN 2 ELSE 3 END`).bind(...ids),
     env.DB.prepare(`SELECT c.slot_id, coalesce(e.diet, 'normal') AS diet, COUNT(*) AS n FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id
                     LEFT JOIN meal_entries e ON e.poll_id = s.poll_id AND e.person_id = c.person_id WHERE s.poll_id IN (${qs}) GROUP BY c.slot_id, diet`).bind(...ids),
   ]);

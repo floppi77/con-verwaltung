@@ -20,21 +20,24 @@ it('Essensabfrage: Tage/Mahlzeiten wählbar, vor Con-Beginn offen, Ernährungsfo
   expect((await call(C + 'orga/mealpolls', { title: 'Essen', slots: [{ day: day(20), meal: 'abend' }] }, { token: admin })).data.error).toMatch(/Tage der Con/);
   const yesterdayStamp = day(-1) + ' 12:00';
   const save = await call(C + 'orga/mealpolls', { title: 'Essen am Wochenende', diets: ['veg', 'vegan'],
-    slots: [{ day: day(10), meal: 'abend' }, { day: day(11), meal: 'mittag' }, { day: day(12), meal: 'mittag', deadline: yesterdayStamp }] }, { token: admin });
+    slots: [{ day: day(10), meal: 'abend' }, { day: day(11), meal: 'mittag' }, { day: day(12), meal: 'mittag', deadline: yesterdayStamp }, { day: day(11), meal: 'ganztag' }] }, { token: admin });
   expect(save.status).toBe(200);
   const pid = save.data.id;
   const pub = (await call(C + 'meals')).data.polls[0];
   expect(pub.diets).toEqual(['veg', 'vegan']);
-  expect(pub.slots.map((s: any) => s.meal)).toEqual(['abend', 'mittag', 'mittag']);
-  const [abend, mittag, closed] = pub.slots;
+  expect(pub.slots.map((s: any) => s.meal)).toEqual(['abend', 'ganztag', 'mittag', 'mittag']); // ganzer Tag steht vor den Mahlzeiten
+  const [abend, ganztag, mittag, closed] = pub.slots;
+  expect(ganztag.label).toMatch(/^Ganzer Tag/);
   expect(new Date(abend.deadlineMs).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' })).toBe(day(9) + ' 21:00:00'); // Standard: 21 Uhr am Vortag
   expect((await call(C + 'meals/' + pid + '/answer', { slots: [abend.id, mittag.id], diet: 'vegan', note: 'Nussallergie' }, { person: anna })).status).toBe(200);
+  expect((await call(C + 'meals/' + pid + '/answer', { slots: [ganztag.id] }, { person: (await call(C + 'identify', { name: 'Carl', pin: '6152' })).data.token })).status).toBe(200);
   expect((await call(C + 'meals/' + pid + '/answer', { slots: [abend.id], diet: 'halal' }, { person: bert })).data.error).toMatch(/nicht angeboten/);
   expect((await call(C + 'meals/' + pid + '/answer', { slots: [closed.id] }, { person: bert })).data.error).toMatch(/Schluss vorbei/);
   await call(C + 'meals/' + pid + '/answer', { slots: [abend.id] }, { person: bert });
   const b = (await call(C + 'board')).data.meals[0]; // Summen kommen mit der Pinnwand (ohne Namen)
   expect(b.slots[0].counts).toEqual({ total: 2, normal: 1, veg: 0, vegan: 1 });
-  expect(b.slots[1].counts.total).toBe(1);
+  expect(b.slots[1].counts.total).toBe(1); // ganzer Tag: Carl
+  expect(b.slots[2].counts.total).toBe(1);
   expect(JSON.stringify(b)).not.toContain('Anna');
   const mine = (await call(C + 'meals/mine', undefined, { person: anna })).data;
   expect(mine.entries[0]).toMatchObject({ diet: 'vegan', note: 'Nussallergie' });

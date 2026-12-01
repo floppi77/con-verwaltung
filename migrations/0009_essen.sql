@@ -13,7 +13,7 @@ CREATE TABLE meal_slots (
   id           TEXT PRIMARY KEY,
   poll_id      TEXT NOT NULL REFERENCES meal_polls(id) ON DELETE CASCADE,
   day          TEXT NOT NULL,
-  meal         TEXT NOT NULL CHECK (meal IN ('fruehstueck', 'mittag', 'abend')),
+  meal         TEXT NOT NULL CHECK (meal IN ('ganztag', 'fruehstueck', 'mittag', 'abend')),  -- ganztag = ganzer Tag (oft wird der Tag bezahlt)
   deadline_ms  INTEGER NOT NULL,
   UNIQUE (poll_id, day, meal)
 );
