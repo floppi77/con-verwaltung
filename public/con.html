@@ -335,6 +335,15 @@
     #gm-add .gm-tools input,#mk-add .gm-tools input,#mk-add .gm-tools select{flex:1 1 140px;width:auto;min-width:0}
     .gm-owner .acts{margin-left:auto;display:flex;gap:6px}
     .badge.lend{background:var(--brand-soft);color:var(--brand-ink)}
+    .meal-list{display:grid;gap:4px}
+    .meal-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;padding:6px 0;border-bottom:1px dashed var(--border)}
+    .meal-row small{grid-column:1/-1;color:var(--muted);font-size:12.5px}
+    .meal-row.done{opacity:.6}
+    .meal-n{font-weight:750;color:var(--brand-ink);font-variant-numeric:tabular-nums}
+    .meal-grid{display:grid;grid-template-columns:auto repeat(3,1fr);gap:8px 10px;align-items:center;justify-items:center}
+    .meal-grid>b:nth-child(4n+1){justify-self:start}
+    .meal-grid input{width:22px;height:22px;accent-color:var(--brand)}
+    #meal-body input[type=text],#meal-body input[type=datetime-local],#meal-body input[type=time],.card.lunch .gm-add input[type=text],.card.lunch .gm-add select{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px}
     .hub{display:grid;gap:8px}
     .hub button,.hub a{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:12px 14px;color:var(--text);text-decoration:none;font:inherit;cursor:pointer;min-height:58px}
     .hub button:hover,.hub a:hover{border-color:var(--border-strong)}
@@ -941,6 +950,11 @@
 </dialog>
 
 <!-- Statistik -->
+<dialog id="mealmodal" class="full" aria-labelledby="meal-h">
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="meal-h">Essensabfragen</h2><p class="sub">Orga · Summen sehen alle, Namen nur die Orga</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-b" id="meal-body"></div>
+</dialog>
+
 <dialog id="chatmodal" aria-labelledby="chat-h">
   <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="chat-h">Tisch-Chat</h2><p class="sub" id="chat-sub"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b">
@@ -1530,6 +1544,7 @@
     else { c.append(el('b', null, dayAll.length), dayAll.length === 1 ? ' Partie' : ' Partien', ' · ', el('b', null, seats), seats === 1 ? ' freier Platz' : ' freie Plätze'); }
 
     if (lunch && !all && active === lunch.tag) list.append(lunchCard(lunch)); // angepinnt, unabhängig von Filtern
+    backend.mealPolls().forEach(p => list.append(mealCard(p))); // Essensabfragen: angepinnt oben
     if (!data.length) { if (!conOver) list.append(emptyState(dayAll.length > 0)); return; }
 
     const groups = new Map();
@@ -1826,7 +1841,7 @@
       let data, lun;
       if (Array.isArray(given)) { data = given; lun = givenLunch || null; }
       else { const b = await call('getBoard', auth()); data = b.tables; lun = b.mittag || null; applyInfos(b.infos, b.seenAt); }
-      const json = JSON.stringify([data, lun]);
+      const json = JSON.stringify([data, lun, backend.mealPolls()]);
       const first = !gotServer; loaded = true; gotServer = true;
       saveCache(data); checkPromotions(data);
       setTimeout(() => { checkReminders(); checkCalChanges(); }, 0);
@@ -2613,6 +2628,7 @@
     tile('🚪', 'Räume', 'Räume anlegen, umbenennen, sortieren, löschen', () => $('orga-rooms').click());
     tile('👥', 'Personen & PINs', 'Namen ändern, PIN neu setzen oder entfernen, Personen löschen', () => $('orga-users').click());
     tile('📣', 'Infos & Essenszeiten', 'Mitteilungen an alle, Essenszeiten je Tag', () => openInfos());
+    tile('🍽️', 'Essensabfragen', 'Wer isst wann mit? Tage und Mahlzeiten wählen, vegetarisch/vegan, Auswertung für die Küche', () => openMealAdmin());
     tile('📦', 'Spiele & Flohmarkt', 'Mitgebrachte Spiele und Flohmarkt-Angebote prüfen, unpassende entfernen', () => openGames('market'));
     if (isAdmin) {
       tile('🔗', 'Orga-Links', 'Zugänge für Helfer erstellen und sperren', () => openKeys());
@@ -3238,6 +3254,134 @@
     paramsDone = true; syncAddress(true);
     if (p.t) focusTable(String(p.t));
   });
+  /* ---------- Essensabfragen ---------- */
+  const MEAL = {fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen'};
+  const DIET = {normal: 'normal', veg: 'vegetarisch', vegan: 'vegan'};
+  let mealOpen = '', mealMine = {};
+  const mealCount = c => c.total + (c.total === 1 ? ' Person' : ' Personen') + (c.veg || c.vegan ? ' (' + [c.veg ? c.veg + ' veg.' : '', c.vegan ? c.vegan + ' vegan' : ''].filter(Boolean).join(', ') + ')' : '');
+  function mealCard(p){
+    const now = Date.now(), notYet = p.openFromMs > now, open = mealOpen === p.id;
+    const c = el('article', 'card lunch'); c.dataset.meal = p.id;
+    const top = el('div', 'card-top'); top.append(el('span', 'badge pinned', '📌 Angepinnt'));
+    const myCount = (mealMine[p.id] || {slots: []}).slots.length; if (myCount) { const b = el('span', 'badge me'); b.append(icon('check'), 'Du bist eingetragen'); top.append(b); }
+    c.append(top, el('h3', 'game', '🍽️ ' + p.title));
+    if (p.note) c.append(el('p', 'lunch-q', p.note));
+    const list = el('div', 'meal-list');
+    p.slots.forEach(s => {
+      const r = el('div', 'meal-row' + (now >= s.deadlineMs ? ' done' : ''));
+      r.append(el('b', null, SHORT[s.day] + ' · ' + MEAL[s.meal]), el('span', 'meal-n', mealCount(s.counts)),
+        el('small', null, now >= s.deadlineMs ? 'Schluss war ' + whenTxt(s.deadlineMs) : 'bis ' + whenTxt(s.deadlineMs)));
+      list.append(r);
+    });
+    c.append(list);
+    if (notYet) { const n = el('div', 'lunch-bis'); n.append(icon('lock'), 'Eintragen ab ' + whenTxt(p.openFromMs)); c.append(n); return c; }
+    if (!open) { c.append(btn(myCount ? 'Meine Auswahl ändern' : 'Ich esse mit – eintragen', myCount ? 'btn-soft' : 'btn-primary', () => { mealOpen = p.id; render(); }, 'plus')); return c; }
+    // Formular: als wer, welche Mahlzeiten, Ernährungsform, Hinweis
+    const f = el('div', 'gm-add'), err = el('div', 'err');
+    const mine = backend.myPeople(); let who = mine[0] ? mine[0].id : null, getName = null;
+    if (mine.length > 1) { const sel = el('select'); sel.setAttribute('aria-label', 'Für wen?'); mine.forEach(x => sel.append(new Option(withNick(x.name, x.nickname), x.id))); sel.addEventListener('change', () => { who = sel.value; fill(); }); f.append(sel); }
+    else if (!mine.length) getName = personPicker(f);
+    const boxes = p.slots.map(s => { const l = el('label', 'gm-check'), i = el('input'); i.type = 'checkbox'; i.value = s.id; i.disabled = now >= s.deadlineMs; l.append(i, el('span', null, DAYS[s.day] + ' · ' + MEAL[s.meal] + (i.disabled ? ' (Schluss vorbei)' : ''))); f.append(l); return i; });
+    let diet = null;
+    if (p.diets.length) {
+      const g = el('div', 'seg'); g.setAttribute('role', 'radiogroup'); g.style.gridTemplateColumns = 'repeat(' + (p.diets.length + 1) + ',1fr)';
+      diet = ['normal', ...p.diets].map(d => { const l = el('label'), i = el('input'); i.type = 'radio'; i.name = 'diet-' + p.id; i.value = d; if (d === 'normal') i.checked = true; l.append(i, el('span', null, DIET[d])); g.append(l); return i; });
+      f.append(el('span', 'lbl', 'Ernährung'), g);
+    }
+    const note = el('input'); note.type = 'text'; note.maxLength = 120; note.placeholder = 'Hinweis (freiwillig), z. B. Nussallergie'; note.setAttribute('aria-label', 'Hinweis');
+    f.append(note, err);
+    async function fill(){
+      boxes.forEach(b => { b.checked = false; }); note.value = ''; if (diet) diet.forEach(d => { d.checked = d.value === 'normal'; });
+      if (!who) return;
+      try {
+        const m = await backend.myMeals(who), e = m.entries.find(x => x.poll_id === p.id);
+        boxes.forEach(b => { b.checked = m.slots.includes(b.value); });
+        if (e) { note.value = e.note; if (diet) diet.forEach(d => { d.checked = d.value === e.diet; }); }
+        mealMine[p.id] = {slots: m.slots.filter(id => p.slots.some(s => s.id === id))};
+      } catch (_) {}
+    }
+    const save = btn('Speichern', 'btn-primary', async () => {
+      err.textContent = ''; save.disabled = true;
+      try {
+        if (!who) { const name = await getName(); who = backend.myPeople().find(x => nameKey(x.name) === nameKey(name)).id; }
+        const slots = boxes.filter(b => b.checked).map(b => b.value), d = diet ? diet.find(x => x.checked).value : 'normal';
+        await backend.answerMeal(p.id, who, {slots, diet: d, note: note.value.trim()});
+        mealMine[p.id] = {slots}; mealOpen = ''; toast(slots.length ? 'Eingetragen – guten Appetit!' : 'Ausgetragen.'); lastJson = ''; refresh();
+      } catch (e) { err.textContent = claimMsg(e); } finally { save.disabled = false; }
+    }, 'check');
+    const row = el('div', 'row2'); row.append(btn('Abbrechen', 'btn-ghost', () => { mealOpen = ''; render(); }), save); f.append(row);
+    c.append(f); fill();
+    return c;
+  }
+
+  /* ---------- Orga: Essensabfragen verwalten ---------- */
+  let mpEdit = null;
+  async function openMealAdmin(){
+    const d = $('mealmodal'), body = $('meal-body'); body.replaceChildren(el('p', 'help', 'Lädt …'));
+    if (!d.open) d.showModal();
+    try {
+      const polls = await backend.listMealsOrga(); body.replaceChildren();
+      body.append(btn('Neue Essensabfrage', 'btn-primary', () => editMealPoll(null), 'plus'));
+      if (!polls.length) body.append(el('p', 'help', 'Noch keine Essensabfrage. Lege eine an – sie kann schon vor der Con offen sein.'));
+      polls.forEach(p => {
+        const it = el('div', 'gm-item'), h = el('div', 'gm-title');
+        h.append(el('span', null, p.title), el('small', null, p.active ? 'aktiv' : 'ausgeschaltet')); it.append(h);
+        const tbl = el('div', 'meal-list'); p.slots.forEach(s => { const r = el('div', 'meal-row'); r.append(el('b', null, SHORT[s.day] + ' · ' + MEAL[s.meal]), el('span', 'meal-n', mealCount(s.counts))); tbl.append(r); }); it.append(tbl);
+        const acts = el('div', 'gm-owner');
+        acts.append(btn('Bearbeiten', 'btn-ghost btn-sm', () => editMealPoll(p), 'edit'), btn('Auswertung & Liste', 'btn-soft btn-sm', () => mealReportView(p), 'seat'),
+          btn('Löschen', 'btn-ghost btn-sm', async () => { if (!(await confirmDialog('„' + p.title + '“ löschen?', 'Die Abfrage und alle Antworten verschwinden.', 'Löschen', true))) return; try { await backend.deleteMealPoll(p.id); openMealAdmin(); refresh(); } catch (e) { toast(e.message, true); } }, 'trash'));
+        it.append(acts); body.append(it);
+      });
+    } catch (e) { body.replaceChildren(el('div', 'err', e.message)); }
+  }
+  function editMealPoll(p){
+    const body = $('meal-body'); body.replaceChildren();
+    const err = el('div', 'err'), f = el('div', 'gm-add');
+    const title = el('input'); title.type = 'text'; title.maxLength = 80; title.placeholder = 'Titel, z. B. Essen am Wochenende'; title.value = p ? p.title : 'Essen'; title.setAttribute('aria-label', 'Titel');
+    const note = el('input'); note.type = 'text'; note.maxLength = 300; note.placeholder = 'Hinweis für alle (freiwillig)'; note.value = p ? p.note : ''; note.setAttribute('aria-label', 'Hinweis');
+    const act = el('label', 'gm-check'), ai = el('input'); ai.type = 'checkbox'; ai.checked = p ? p.active : true; act.append(ai, el('span', null, 'Aktiv (für alle sichtbar)'));
+    const of = el('input'); of.type = 'datetime-local'; of.setAttribute('aria-label', 'Offen ab'); if (p && p.openFromMs) { const x = berlinParts(p.openFromMs); of.value = x.year + '-' + x.month + '-' + x.day + 'T' + x.hour + ':' + x.minute; }
+    const dv = el('label', 'gm-check'), dvi = el('input'); dvi.type = 'checkbox'; dvi.checked = !!(p && p.diets.includes('veg')); dv.append(dvi, el('span', null, 'Vegetarisch anbieten'));
+    const dg = el('label', 'gm-check'), dgi = el('input'); dgi.type = 'checkbox'; dgi.checked = !!(p && p.diets.includes('vegan')); dg.append(dgi, el('span', null, 'Vegan anbieten'));
+    const dl = el('input'); dl.type = 'time'; dl.value = '21:00'; dl.setAttribute('aria-label', 'Schluss am Vortag um');
+    const grid = el('div', 'meal-grid'); grid.append(el('span'), ...Object.values(MEAL).map(m => el('b', null, m)));
+    const checks = [];
+    CON_DAYS.forEach(dd => {
+      grid.append(el('b', null, SHORT[dd.date] + ' ' + dd.date.slice(8, 10) + '.' + dd.date.slice(5, 7) + '.'));
+      Object.keys(MEAL).forEach(m => { const i = el('input'); i.type = 'checkbox'; i.setAttribute('aria-label', MEAL[m] + ' ' + DAYS[dd.date]); i.checked = !!(p && p.slots.some(s => s.day === dd.date && s.meal === m)); i.dataset.day = dd.date; i.dataset.meal = m; checks.push(i); grid.append(i); });
+    });
+    const lab = t => el('span', 'lbl', t);
+    f.append(lab('Titel'), title, lab('Hinweis'), note, act, lab('Offen ab (leer = sofort, auch vor der Con möglich)'), of, lab('Ernährungsformen'), dv, dg,
+      lab('Welche Mahlzeiten?'), grid, lab('Schluss für Ein- und Austragen: am Vortag um'), dl, err);
+    const save = btn('Speichern', 'btn-primary', async () => {
+      err.textContent = '';
+      try {
+        const slots = checks.filter(i => i.checked).map(i => { const prev = new Date(i.dataset.day + 'T12:00:00Z'); prev.setUTCDate(prev.getUTCDate() - 1); return {day: i.dataset.day, meal: i.dataset.meal, deadline: prev.toISOString().slice(0, 10) + ' ' + (dl.value || '21:00')}; });
+        await backend.saveMealPoll({id: p ? p.id : undefined, title: title.value.trim(), note: note.value.trim(), active: ai.checked, openFrom: of.value ? of.value.replace('T', ' ') : '', diets: [dvi.checked ? 'veg' : '', dgi.checked ? 'vegan' : ''].filter(Boolean), slots});
+        toast('Gespeichert'); openMealAdmin(); lastJson = ''; refresh();
+      } catch (e) { err.textContent = e.message; }
+    }, 'check');
+    const row = el('div', 'row2'); row.append(btn('Zurück', 'btn-ghost', openMealAdmin), save); f.append(row);
+    body.append(f); title.focus();
+  }
+  async function mealReportView(p){
+    const body = $('meal-body'); body.replaceChildren(el('p', 'help', 'Lädt …'));
+    try {
+      const r = await backend.mealReport(p.id); body.replaceChildren();
+      const csv = [['Tag', 'Mahlzeit', 'Name', 'Nickname', 'Ernährung', 'Hinweis'].join(';')];
+      r.poll.slots.forEach(s => {
+        const ppl = r.people.filter(x => x.slotId === s.id), it = el('div', 'gm-item');
+        it.append(el('div', 'gm-title', DAYS[s.day] + ' · ' + MEAL[s.meal] + ' – ' + mealCount(s.counts)));
+        const ul = el('div', 'gm-owners'); ppl.forEach(x => { const row = el('div', 'gm-row'); row.append(el('span', 'gm-name', withNick(x.name, x.nickname)), el('span', 'badge' + (x.diet !== 'normal' ? ' lend' : ''), DIET[x.diet])); if (x.note) row.append(el('span', 'gm-note', x.note)); ul.append(row);
+          csv.push([s.day, MEAL[s.meal], x.name, x.nickname, DIET[x.diet], x.note].map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(';')); });
+        if (!ppl.length) ul.append(el('p', 'help', 'Noch niemand.'));
+        it.append(ul); body.append(it);
+      });
+      const a = el('a', 'btn btn-soft'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv.join('\r\n')], {type: 'text/csv;charset=utf-8'})); a.download = 'essen-' + SLUG + '.csv'; a.append(icon('cal'), 'Liste als CSV (Excel)');
+      body.prepend(btn('Zurück', 'btn-ghost', openMealAdmin), a);
+    } catch (e) { body.replaceChildren(el('div', 'err', e.message)); }
+  }
+
   /* ---------- Tisch-Chat ---------- */
   let chatTable = null;
   async function loadChat(){

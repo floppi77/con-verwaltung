@@ -145,7 +145,7 @@ Erweiterung der Mittagessen-Abfrage von 2026:
 | 4 · Live + Auffälligkeiten | WebSocket je Con, Ersatz-Abfrage, die drei Korrekturen, weitere Person am selben Tisch – erledigt 1.12.2026 | flüssige Bedienung, kein Springen |
 | 5 · Mehrere Cons | Super-Admin, Con anlegen/kopieren, Startseite | `vps-2027` als Entwurf |
 | 6 · Personen, Nachrichten, Push | Nickname, E-Mail für PIN-Rücksetzung, Nachricht an Ersteller, an den Tisch, Tisch-Chat, Push beim Nachrücken – gebaut 1.12.2026 (Push auf Geräten noch zu testen; Mail-Relay muss der Admin in seinem Google-Konto einrichten, docs/E-Mail-Versand.md) | Push auf iPhone, iPad und PC getestet |
-| 7 · Essensabfragen | Tage und Mahlzeiten wählbar, offen schon vor der Con, Ernährungsformen, Auswertung | Orga kann Essen vorab planen |
+| 7 · Essensabfragen | Tage und Mahlzeiten wählbar, offen schon vor der Con, Ernährungsformen, Auswertung – gebaut 1.12.2026 | Orga kann Essen vorab planen |
 | 7b · Selbst-Einrichtung | „Deploy to Cloudflare“-Knopf, Google-Assistent, Update-Hinweis, Test mit einem zweiten Cloudflare-Konto | befreundete Veranstalter können allein starten |
 | 8 · Probelauf | Lasttest mit 200 simulierten Geräten, Testrunde mit der Orga, PDFs neu, alte Apps-Script-Adresse leitet auf die neue um | bereit für die Con 2027 |
 

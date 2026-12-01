@@ -9,6 +9,7 @@ import { dmInbox, dmRead, sendDm } from './dm';
 import { chatUnread, getChat, postChat } from './chat';
 import { subscribe, unsubscribe } from './push';
 import { confirmReset, requestReset, setEmail } from './mail';
+import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
 import { addBroughtGame, addMessage, broughtGames, deleteBroughtGame, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, saveMeals, seen, stats, updateBroughtGame } from './extras';
 
@@ -50,6 +51,9 @@ const plain: Record<string, H> = {
   'POST me/email': setEmail,
   'POST pin-reset/request': requestReset,
   'POST pin-reset/confirm': confirmReset,
+  'GET meals': listMeals,
+  'GET meals/mine': myMeals,
+  'POST orga/mealpolls': saveMealPoll,
 };
 const tableActions: Record<string, HId> = {
   edit: editTable, status: setStatus, join, leave, wait: joinWaitlist, unwait: leaveWaitlist,
@@ -108,6 +112,10 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   if (m && req.method === 'POST') return (m[2] === 'update' ? updateBroughtGame : deleteBroughtGame)(req, env, con, m[1]);
   m = rest.match(/^market\/([0-9a-f-]{36})\/(update|delete|message)$/);
   if (m && req.method === 'POST') return ({ update: updateItem, delete: deleteItem, message: sendMessage } as Record<string, HId>)[m[2]](req, env, con, m[1]);
+  m = rest.match(/^meals\/([0-9a-f-]{36})\/answer$/);
+  if (m && req.method === 'POST') return answerMeal(req, env, con, m[1]);
+  m = rest.match(/^orga\/mealpolls\/([0-9a-f-]{36})\/(delete|report)$/);
+  if (m) return (m[2] === 'delete' ? deleteMealPoll : mealReport)(req, env, con, m[1]);
   m = rest.match(/^ics\/([0-9a-f-]{36})$/);
   if (m && req.method === 'GET') return ics(req, env, con, url, m[1]);
   throw new ApiError(404, 'Unbekannte Adresse.');

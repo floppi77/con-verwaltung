@@ -316,6 +316,14 @@ window.createConBackend = function (slug, opts) {
     },
     async markRead(personId, itemId, buyerId) { const p = Object.values(people).find(q => q.id === personId); if (p) await post('market/read', { itemId, buyerId }, { person: p.token, bearer: '' }); },
     marketUnread: () => marketUnread + dmUnread,
+    /* Essensabfragen */
+    mealPolls: () => (last && last.meals) || [],
+    async listMealsOrga() { return (await get('meals')).polls; },
+    async myMeals(personId) { const p = Object.values(people).find(q => q.id === personId); if (!p) return { entries: [], slots: [] }; return get('meals/mine', { person: p.token, bearer: '' }); },
+    async answerMeal(pollId, personId, x) { const p = Object.values(people).find(q => q.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('meals/' + pollId + '/answer', x, { person: p.token }); },
+    async saveMealPoll(x) { return post('orga/mealpolls', x); },
+    async deleteMealPoll(id) { return post('orga/mealpolls/' + id + '/delete', {}); },
+    async mealReport(id) { return get('orga/mealpolls/' + id + '/report'); },
     /* E-Mail / PIN vergessen */
     async setEmail(name, email) { const p = people[nameKey(name)]; if (!p) throw new Error('Unbekannte Person.'); return post('me/email', { email }, { person: p.token, bearer: '' }); },
     async requestReset(name) { return post('pin-reset/request', { name }, { bearer: '' }); },
