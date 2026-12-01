@@ -241,6 +241,12 @@ window.createConBackend = function (slug, opts) {
       if (t) { try { await fetch('/api/admin/logout', { method: 'POST', headers: { authorization: 'Bearer ' + t } }); } catch { /* egal */ } }
       ls.set('cv.adminToken', null); orgaOk = !!orgaToken;
     },
+    async adminPassword(current, password) {
+      const res = await fetch('/api/admin/password', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken() }, body: JSON.stringify({ current, password }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'Ändern fehlgeschlagen.');
+      return d;
+    },
     listOrgaKeys: () => get('orga/keys', { bearer: adminToken() }),
     createOrgaKey: label => post('orga/keys', { label }, { bearer: adminToken() }),
     deleteOrgaKey: id => post('orga/keys/delete', { id }, { bearer: adminToken() }),

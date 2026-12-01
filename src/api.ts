@@ -111,6 +111,28 @@ const routes: Record<string, Handler> = {
     return json({ token: s.token, expiresMs: s.expiresMs });
   },
 
+  /** Admin-Passwort ändern: altes Passwort nötig; alle anderen Admin-Anmeldungen enden, diese bleibt. */
+  'POST /api/admin/password': async (req, env) => {
+    await requireAdmin(req, env);
+    const lk = lockKey(req, 'admin');
+    await checkLock(env, lk);
+    const b = await readBody(req);
+    const a = await env.DB.prepare('SELECT pw_hash, pw_salt, iterations FROM admin WHERE id = 1').first<{ pw_hash: string; pw_salt: string; iterations: number }>();
+    if (!a || !(await verifyPassword(String(b.current ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) {
+      await recordFail(env, lk);
+      throw new ApiError(403, 'Das bisherige Passwort stimmt nicht.');
+    }
+    const pw = password(b.password);
+    if (pw === String(b.current)) throw new ApiError(400, 'Das neue Passwort ist dasselbe wie das alte.');
+    const h = await hashPassword(pw), mine = await sha256Hex(bearer(req));
+    await env.DB.batch([
+      env.DB.prepare('UPDATE admin SET pw_hash = ?, pw_salt = ?, iterations = ? WHERE id = 1').bind(h.hash, h.salt, h.iterations),
+      env.DB.prepare("DELETE FROM sessions WHERE kind = 'admin' AND token_hash != ?").bind(mine),
+    ]);
+    await clearFails(env, lk);
+    return json({ ok: true });
+  },
+
   'POST /api/admin/logout': async (req, env) => {
     const t = bearer(req);
     if (t) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256Hex(t)).run();

@@ -2633,6 +2633,7 @@
     tile('📦', 'Spiele & Flohmarkt', 'Mitgebrachte Spiele und Flohmarkt-Angebote prüfen, unpassende entfernen', () => openGames('market'));
     if (isAdmin) {
       tile('🔗', 'Orga-Links', 'Zugänge für Helfer erstellen und sperren', () => openKeys());
+      tile('🔑', 'Admin-Passwort ändern', 'Neues Passwort festlegen; andere Admin-Anmeldungen enden', () => openAdminPw());
       const a = el('a'); a.href = '/'; const t = el('span'); t.append(el('b', null, 'Alle Cons'), el('small', null, 'Übersicht, neue Con anlegen')); a.append(el('span', 'ic', '🏠'), t); list.append(a);
     }
     tile('🚪', isAdmin ? 'Als Admin abmelden' : 'Orga-Modus beenden', 'Auf diesem Gerät danach nur noch eigene Tische verwalten', () => $('orga-exit').click(), 'danger');
@@ -2650,6 +2651,27 @@
     } catch (e) { $('admin-error').textContent = e.message; }
     finally { b.disabled = false; }
   });
+  /* ---------- Admin-Passwort ändern ---------- */
+  function openAdminPw(){
+    const d = el('dialog'); d.setAttribute('aria-label', 'Admin-Passwort ändern');
+    const f = el('form'); f.noValidate = true; f.style.cssText = 'display:grid;gap:12px;padding:18px';
+    const inp = (ph, ac) => { const i = el('input'); i.type = 'password'; i.placeholder = ph; i.autocomplete = ac; i.setAttribute('aria-label', ph); i.style.cssText = 'width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px'; return i; };
+    const cur = inp('Bisheriges Passwort', 'current-password'), n1 = inp('Neues Passwort (mind. 10 Zeichen)', 'new-password'), n2 = inp('Neues Passwort wiederholen', 'new-password');
+    const err = el('div', 'err'), ok = el('button', 'btn btn-primary', 'Passwort ändern'); ok.type = 'submit';
+    const cancel = el('button', 'btn btn-ghost', 'Abbrechen'); cancel.type = 'button'; cancel.addEventListener('click', () => d.close());
+    const row = el('div', 'row2'); row.append(cancel, ok);
+    f.append(el('h2', null, 'Admin-Passwort ändern'), el('p', 'help', 'Andere Geräte, auf denen du als Admin angemeldet bist, werden abgemeldet. Dieses Gerät bleibt angemeldet.'), err, cur, n1, n2, row);
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault(); err.textContent = '';
+      if (n1.value.length < 10) { err.textContent = 'Das neue Passwort braucht mindestens 10 Zeichen.'; n1.focus(); return; }
+      if (n1.value !== n2.value) { err.textContent = 'Die beiden neuen Passwörter sind verschieden.'; n2.focus(); return; }
+      ok.disabled = true;
+      try { await backend.adminPassword(cur.value, n1.value); d.close(); toast('Admin-Passwort geändert.', false, 5000); }
+      catch (e) { err.textContent = e.message; } finally { ok.disabled = false; }
+    });
+    d.addEventListener('close', () => d.remove());
+    d.append(f); document.body.append(d); d.showModal(); cur.focus();
+  }
   /* ---------- Orga-Links (nur Admin) ---------- */
   const kErr = m => { $('keys-error').textContent = m || ''; };
   async function loadKeys(){

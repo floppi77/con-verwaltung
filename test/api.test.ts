@@ -78,6 +78,17 @@ describe('Admin und Cons', () => {
     const adm = (await call('cons', undefined, t)).data.cons.map((c: any) => c.slug);
     expect(adm.sort()).toEqual(['sommer-2027', 'vps-2027']);
 
+    // Passwort ändern: altes nötig, andere Anmeldungen enden, diese bleibt
+    const other = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+    expect((await call('admin/password', { current: 'falsch-falsch', password: 'neues-passwort-42' }, t)).status).toBe(403);
+    expect((await call('admin/password', { current: 'geheim-genug-123', password: 'kurz' }, t)).data.error).toMatch(/mindestens 10/);
+    expect((await call('admin/password', { current: 'geheim-genug-123', password: 'neues-passwort-42' }, t)).status).toBe(200);
+    expect((await call('admin/me', undefined, other)).data.admin).toBe(false);
+    expect((await call('admin/me', undefined, t)).data.admin).toBe(true);
+    expect((await call('admin/login', { password: 'geheim-genug-123' }, undefined, '198.51.100.99')).status).toBe(403);
+    expect((await call('admin/login', { password: 'neues-passwort-42' }, undefined, '198.51.100.99')).status).toBe(200);
+    await call('admin/password', { current: 'neues-passwort-42', password: 'geheim-genug-123' }, t);
+
     await call('admin/logout', {}, t);
     expect((await call('admin/me', undefined, t)).data.admin).toBe(false);
   });
