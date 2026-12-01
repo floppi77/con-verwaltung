@@ -26,7 +26,12 @@ export async function board(req: Request, env: Env, con: ConRow, url: URL) {
   if (con.status === 'draft' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
   const known = url.searchParams.get('rev');
   if (known !== null && Number(known) === con.rev) return json({ unchanged: true, rev: con.rev });
-  const [tables, seats, hosts, acts, rooms] = await env.DB.batch([
+  return json(await buildBoard(env, con));
+}
+
+/** Pinnwand-Daten (für Abruf und für das Live-Signal, das sie an alle verbundenen Geräte schickt). */
+export async function buildBoard(env: Env, con: ConRow) {
+  const [tables, seats, hosts, acts, rooms, market] = await env.DB.batch([
     env.DB.prepare("SELECT * FROM game_tables WHERE con_id = ? AND status != 'deleted' ORDER BY start_ms, game").bind(con.id),
     env.DB.prepare(`SELECT s.id, s.table_id, s.person_id, s.kind, s.comment, s.via, s.created_ms, p.name, p.nickname, p.pin_hash IS NULL AS manual
                     FROM seats s JOIN game_tables t ON t.id = s.table_id JOIN people p ON p.id = s.person_id
@@ -37,7 +42,10 @@ export async function board(req: Request, env: Env, con: ConRow, url: URL) {
                       WHERE con_id = ? AND table_id IS NOT NULL AND action IN (${SHOWN.map(() => '?').join(',')})) WHERE rn <= 10 ORDER BY table_id, at_ms DESC`)
       .bind(con.id, ...SHOWN),
     env.DB.prepare('SELECT name, hint FROM rooms WHERE con_id = ? ORDER BY sort, name').bind(con.id),
+    // Stempel für Flohmarkt-Nachrichten: Ändert er sich, fragt die App ihr Postfach ab (sonst nicht).
+    env.DB.prepare('SELECT COUNT(*) AS n, MAX(mm.created_ms) AS last FROM market_messages mm JOIN market_items mi ON mi.id = mm.item_id WHERE mi.con_id = ?').bind(con.id),
   ]);
+  const ms = (market.results as { n: number; last: number | null }[])[0];
   type Seat = { id: string; table_id: string; person_id: string; kind: string; comment: string; via: string; created_ms: number; name: string; nickname: string; manual: number };
   const byTable = new Map<string, Seat[]>();
   for (const s of seats.results as Seat[]) { if (!byTable.has(s.table_id)) byTable.set(s.table_id, []); byTable.get(s.table_id)!.push(s); }
@@ -48,8 +56,9 @@ export async function board(req: Request, env: Env, con: ConRow, url: URL) {
     actOf.get(a.table_id)!.push({ action: a.action, person: a.person, actor: a.actor, atMs: a.at_ms });
   }
   const seat = (s: Seat) => ({ id: s.id, personId: s.person_id, name: s.name, nickname: s.nickname, comment: s.comment, manual: !!s.manual, viaHost: s.via === 'host' });
-  return json({
+  return {
     rev: con.rev, now: Date.now(), con: publicCon(con), rooms: rooms.results, infos: await infosOf(env, con),
+    marketStamp: (ms?.n || 0) + ':' + (ms?.last || 0),
     tables: (tables.results as TableRow[]).map(t => {
       const all = byTable.get(t.id) || [], h = hostOf.get(t.host_id);
       let groups: string[][] | null = null, groupsCurrent = true;
@@ -68,5 +77,5 @@ export async function board(req: Request, env: Env, con: ConRow, url: URL) {
         groups, groupsCurrent, activity: actOf.get(t.id) || [],
       };
     }),
-  });
+  };
 }

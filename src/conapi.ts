@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { ApiError } from './http';
 import { loadCon, orgaOf, type ConRow } from './con';
-import { board } from './board';
+import { board, buildBoard } from './board';
 import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe } from './people';
 import { addPlayer, createTable, drawGroups, editTable, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './tables';
 import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, saveSettings } from './orga';
@@ -61,9 +61,12 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
 /** Nach einer Änderung: neuen Stand an alle verbundenen Geräte. Fehler hier dürfen nie die Änderung scheitern lassen. */
 async function notify(env: Env, conId: string) {
   try {
-    const r = await env.DB.prepare('SELECT rev FROM cons WHERE id = ?').bind(conId).first<{ rev: number }>();
-    const stub = env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notify(rev: number): Promise<number> };
-    await stub.notify(r?.rev ?? 0);
+    const con = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(conId).first<ConRow>();
+    if (!con) return;
+    // Pinnwand einmal bauen und über die Live-Verbindung an alle schicken (ausgehend kostenlos) – die Geräte müssen nicht nachfragen.
+    const b = JSON.stringify({ rev: con.rev, board: await buildBoard(env, con) });
+    const stub = env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notify(rev: number, payload?: string): Promise<number> };
+    await stub.notify(con.rev, b.length < 900_000 ? b : undefined);
   } catch (e) { console.error('notify', e); }
 }
 

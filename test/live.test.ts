@@ -21,7 +21,8 @@ it('Live-Verbindung meldet jede Änderung sofort', async () => {
   await new Promise(r => setTimeout(r, 50));
   const rev = (await call('c/live-con/board')).data.rev;
   expect(got[0]).toEqual({ hello: true, rev: 0 });
-  expect(got.at(-1)).toEqual({ rev });           // Eröffnen hat ein Signal ausgelöst
+  expect(got.at(-1).rev).toBe(rev);               // Eröffnen hat ein Signal ausgelöst …
+  expect(got.at(-1).board.tables[0].game).toBe('Azul'); // … mit der fertigen Pinnwand
   expect(got.filter(m => 'rev' in m && !m.hello)).toHaveLength(1); // „identify“ nicht (ändert die Pinnwand nicht)
   ws.close();
   expect((await (exports as any).default.fetch('https://example.com/api/c/live-con/live')).status).toBe(426);

@@ -16,8 +16,8 @@ export class ConHub extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
   /** Neuer Stand → an alle verbundenen Geräte. */
-  async notify(rev: number): Promise<number> {
-    const msg = JSON.stringify({ rev }), all = this.ctx.getWebSockets();
+  async notify(rev: number, payload?: string): Promise<number> {
+    const msg = payload || JSON.stringify({ rev }), all = this.ctx.getWebSockets();
     for (const ws of all) { try { ws.send(msg); } catch { /* geschlossen */ } }
     return all.length;
   }
