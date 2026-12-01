@@ -1,3 +1,4 @@
+import { defaultRegSettings } from './registration';
 import pkg from '../package.json';
 import type { Env } from './env';
 import { ApiError, bearer, json, readBody } from './http';
@@ -172,6 +173,7 @@ const routes: Record<string, Handler> = {
       const keep = { signupOnlyDuring: s.signupOnlyDuring, logoUrl: s.logoUrl, faviconUrl: s.faviconUrl, theme: s.theme }; // Zeitangaben und Essenszeiten gehören zur alten Con
       stmts.push(env.DB.prepare('UPDATE cons SET settings = ?, subtitle = CASE WHEN subtitle = \'\' THEN ? ELSE subtitle END WHERE id = ?').bind(JSON.stringify(keep), src.subtitle, id));
       stmts.push(env.DB.prepare('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) SELECT lower(hex(randomblob(16))), ?, name, name_key, hint, sort FROM rooms WHERE con_id = ?').bind(id, src.id));
+      stmts.push(...await copyRegistrationSetup(env, src.id, id, c.slug));
     }
     try { await env.DB.batch(stmts); }
     catch (e) { if (isUniqueError(e)) throw new ApiError(409, 'Das Kürzel „' + c.slug + '“ ist schon vergeben.'); throw e; }
@@ -196,6 +198,11 @@ const routes: Record<string, Handler> = {
     const c = await env.DB.prepare('SELECT id FROM cons WHERE slug = ?').bind(slug).first<{ id: string }>();
     if (!c) throw new ApiError(404, 'Diese Con gibt es nicht.');
     await env.DB.batch([
+      env.DB.prepare('DELETE FROM registrants WHERE con_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM registrations WHERE con_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM lodgings WHERE con_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM lodging_types WHERE con_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM reg_settings WHERE con_id = ?').bind(c.id),
       env.DB.prepare('DELETE FROM activity WHERE con_id = ?').bind(c.id),
       env.DB.prepare('DELETE FROM seen WHERE con_id = ?').bind(c.id),
       env.DB.prepare("DELETE FROM sessions WHERE kind = 'orga' AND con_id = ?").bind(c.id),
@@ -211,6 +218,28 @@ const routes: Record<string, Handler> = {
     return json({ ok: true });
   },
 };
+
+/** Vorlage: Anmelde-Einstellungen (ohne Termine, Anmeldung aus) und Zimmerarten mit Zimmern übernehmen – keine Anmeldungen. */
+async function copyRegistrationSetup(env: Env, fromId: string, toId: string, slug: string): Promise<D1PreparedStatement[]> {
+  const out: D1PreparedStatement[] = [];
+  const rs = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(fromId).first<{ data: string }>();
+  if (rs) {
+    let d: Record<string, unknown> = {};
+    try { d = JSON.parse(rs.data); } catch { /* leer */ }
+    const copy = { ...d, enabled: false, opensAt: '', closesAt: '', editUntil: '', refPrefix: defaultRegSettings({ slug }).refPrefix };
+    out.push(env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)').bind(toId, JSON.stringify(copy), Date.now()));
+  }
+  const types = (await env.DB.prepare('SELECT * FROM lodging_types WHERE con_id = ?').bind(fromId).all<Record<string, any>>()).results;
+  const rooms = (await env.DB.prepare('SELECT type_id, label, label_key, sort FROM lodgings WHERE con_id = ?').bind(fromId).all<Record<string, any>>()).results;
+  for (const t of types) {
+    const nid = crypto.randomUUID();
+    out.push(env.DB.prepare('INSERT INTO lodging_types (id, con_id, name, short, beds, price_night, price_night_meals, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(nid, toId, t.name, t.short, t.beds, t.price_night, t.price_night_meals, t.sort));
+    for (const r of rooms.filter(x => x.type_id === t.id))
+      out.push(env.DB.prepare('INSERT INTO lodgings (id, con_id, type_id, label, label_key, sort) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), toId, nid, r.label, r.label_key, r.sort));
+  }
+  return out;
+}
 
 export async function handleApi(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);

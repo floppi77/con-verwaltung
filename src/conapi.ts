@@ -10,6 +10,7 @@ import { chatUnread, getChat, postChat } from './chat';
 import { subscribe, unsubscribe } from './push';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
+import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
 import { addBroughtGame, addMessage, broughtGames, deleteBroughtGame, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, saveMeals, seen, stats, updateBroughtGame } from './extras';
 
@@ -54,6 +55,9 @@ const plain: Record<string, H> = {
   'GET meals': listMeals,
   'GET meals/mine': myMeals,
   'POST orga/mealpolls': saveMealPoll,
+  'GET orga/anmeldung': getRegAdmin,
+  'POST orga/anmeldung/einstellungen': saveRegSettings,
+  'POST orga/anmeldung/zimmerarten': saveLodgingType,
 };
 const tableActions: Record<string, HId> = {
   edit: editTable, status: setStatus, join, leave, wait: joinWaitlist, unwait: leaveWaitlist,
@@ -74,7 +78,7 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   const res = await route(req, env, url, con, rest);
   if (req.method === 'POST' && res.ok) {
     if (MESSAGE.test(rest)) { const to = res.headers.get('x-notify'); res.headers.delete('x-notify'); if (to) await notifyPersons(env, con.id, to.split(',')); }
-    else if (!QUIET.has(rest)) await notify(env, con.id);
+    else if (!QUIET.has(rest) && !rest.startsWith('orga/anmeldung')) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
   }
   return res;
 }
@@ -116,6 +120,11 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   if (m && req.method === 'POST') return answerMeal(req, env, con, m[1]);
   m = rest.match(/^orga\/mealpolls\/([0-9a-f-]{36})\/(delete|report)$/);
   if (m) return (m[2] === 'delete' ? deleteMealPoll : mealReport)(req, env, con, m[1]);
+  m = rest.match(/^orga\/anmeldung\/(zimmerarten|zimmer)\/([0-9a-f-]{36})(\/delete)?$/);
+  if (m && req.method === 'POST') {
+    if (m[1] === 'zimmerarten' && m[3]) return deleteLodgingType(req, env, con, m[2]);
+    if (m[1] === 'zimmer' && !m[3]) return renameLodging(req, env, con, m[2]);
+  }
   m = rest.match(/^ics\/([0-9a-f-]{36})$/);
   if (m && req.method === 'GET') return ics(req, env, con, url, m[1]);
   throw new ApiError(404, 'Unbekannte Adresse.');

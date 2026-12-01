@@ -1,0 +1,244 @@
+import type { Env } from './env';
+import { ApiError, json, readBody } from './http';
+import { type ConRow, range, requireOrga } from './con';
+import { line, multiline, nameKey } from './rules';
+import { zonedMs } from './tz';
+
+/**
+ * Phase 9: Con-Anmeldung – Teil 9a: Einstellungen, Zimmerarten/Zimmer, Kostenberechnung.
+ * Geldbeträge immer in Cent (ganze Zahlen). Zeiten als „JJJJ-MM-TT HH:MM“ in der Zeitzone der Con.
+ */
+const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
+
+export type MealsOvernight = 'included' | 'optional';
+export type MealsDay = 'none' | 'optional' | 'required';
+export interface RegSettings {
+  enabled: boolean;
+  opensAt: string; closesAt: string; editUntil: string;
+  maxPeople: number | null;
+  infoText: string; privacyText: string; paymentText: string; refPrefix: string;
+  dayGuests: boolean; overnight: boolean;
+  meals: { offered: boolean; overnight: MealsOvernight; dayGuests: MealsDay; veg: boolean; vegan: boolean };
+  prices: { dayGuest: number; mealsDay: number };
+}
+export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
+  enabled: false, opensAt: '', closesAt: '', editUntil: '', maxPeople: null,
+  infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(),
+  dayGuests: true, overnight: true,
+  meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
+  prices: { dayGuest: 0, mealsDay: 0 },
+});
+
+export async function loadRegSettings(env: Env, con: ConRow): Promise<RegSettings> {
+  const r = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(con.id).first<{ data: string }>();
+  const d = defaultRegSettings(con);
+  if (!r) return d;
+  try {
+    const s = JSON.parse(r.data);
+    return { ...d, ...s, meals: { ...d.meals, ...(s.meals || {}) }, prices: { ...d.prices, ...(s.prices || {}) } };
+  } catch { return d; }
+}
+
+/* ---------- Prüfen ---------- */
+const MAX_CENTS = 1_000_000; // 10.000 €
+export function cents(v: unknown, label: string): number {
+  if (v === '' || v == null) return 0;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > MAX_CENTS) fail(400, label + ': bitte einen Betrag zwischen 0 und 10.000 € angeben.');
+  return n;
+}
+function stamp(v: unknown, label: string): string {
+  const t = String(v ?? '').trim().replace('T', ' ');
+  if (!t) return '';
+  const m = t.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/);
+  if (!m || Number.isNaN(Date.parse(m[1] + 'T' + m[2] + ':00Z'))) fail(400, label + ': bitte Datum und Uhrzeit wählen.');
+  return m![1] + ' ' + m![2];
+}
+const stampMs = (s: string, tz: string) => s ? zonedMs(s.slice(0, 10), s.slice(11), tz) : 0;
+const pick = <T extends string>(v: unknown, list: readonly T[], label: string): T => {
+  const s = String(v ?? '') as T;
+  if (!list.includes(s)) fail(400, label + ': ungültige Auswahl.');
+  return s;
+};
+
+export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: RegSettings): RegSettings {
+  const m = (b.meals || {}) as Record<string, unknown>, p = (b.prices || {}) as Record<string, unknown>;
+  const s: RegSettings = {
+    enabled: b.enabled === true,
+    opensAt: stamp(b.opensAt, 'Anmeldung offen ab'),
+    closesAt: stamp(b.closesAt, 'Anmeldeschluss'),
+    editUntil: stamp(b.editUntil, 'Ändern und Stornieren bis'),
+    maxPeople: b.maxPeople === '' || b.maxPeople == null ? null : Number(b.maxPeople),
+    infoText: multiline(b.infoText, 5000),
+    privacyText: multiline(b.privacyText, 2000),
+    paymentText: multiline(b.paymentText, 1000),
+    refPrefix: String(b.refPrefix ?? old.refPrefix).trim().toUpperCase(),
+    dayGuests: b.dayGuests !== false,
+    overnight: b.overnight !== false,
+    meals: {
+      offered: m.offered === true,
+      overnight: pick(m.overnight ?? 'included', ['included', 'optional'] as const, 'Verpflegung bei Übernachtung'),
+      dayGuests: pick(m.dayGuests ?? 'optional', ['none', 'optional', 'required'] as const, 'Verpflegung für Tagesgäste'),
+      veg: m.veg === true, vegan: m.vegan === true,
+    },
+    prices: { dayGuest: cents(p.dayGuest, 'Preis Tagesgast'), mealsDay: cents(p.mealsDay, 'Preis Verpflegung') },
+  };
+  if (s.maxPeople !== null && (!Number.isInteger(s.maxPeople) || s.maxPeople < 1 || s.maxPeople > 5000)) fail(400, 'Höchstzahl: bitte eine Zahl von 1 bis 5000 oder leer lassen.');
+  if (!/^[A-Z0-9-]{0,10}$/.test(s.refPrefix)) fail(400, 'Kürzel für den Verwendungszweck: höchstens 10 Zeichen, nur Buchstaben, Ziffern und Bindestrich.');
+  if (!s.dayGuests && !s.overnight) fail(400, 'Bitte Tagesgäste, Übernachtung oder beides anbieten.');
+  const tz = con.time_zone;
+  if (s.opensAt && s.closesAt && stampMs(s.closesAt, tz) <= stampMs(s.opensAt, tz)) fail(400, 'Der Anmeldeschluss muss nach dem Beginn der Anmeldung liegen.');
+  return s;
+}
+
+/** Hinweise für die Orga (blockieren nichts). */
+export function regWarnings(s: RegSettings, types: { beds: number; count: number }[]): string[] {
+  const w: string[] = [];
+  if (s.overnight && !types.length) w.push('Übernachtung ist angeboten, aber es gibt noch keine Zimmerart.');
+  if (s.overnight && types.length && !types.some(t => t.count > 0)) w.push('Die Zimmerarten haben noch keine Zimmer (Anzahl 0).');
+  if (s.meals.offered && !s.meals.veg && !s.meals.vegan) w.push('Verpflegung ohne vegetarische oder vegane Auswahl – gewollt?');
+  if (s.enabled && !s.privacyText) w.push('Es fehlt ein Datenschutztext für die Anmeldeseite.');
+  return w;
+}
+
+/* ---------- Kosten ---------- */
+export interface CostType { id: string; name: string; price_night: number; price_night_meals: number }
+export interface CostPerson { stay: 'day' | 'night'; days: string[]; lodgingTypeId?: string | null; meals?: boolean }
+export interface CostLine { label: string; qty: number; unit: number; sum: number }
+
+/** Muss die Person Verpflegung haben, darf sie wählen, oder gibt es keine? */
+export function mealRule(s: RegSettings, stay: 'day' | 'night'): 'none' | 'optional' | 'required' {
+  if (!s.meals.offered) return 'none';
+  if (stay === 'night') return s.meals.overnight === 'included' ? 'required' : 'optional';
+  return s.meals.dayGuests;
+}
+
+export function personCost(s: RegSettings, types: Map<string, CostType>, p: CostPerson): CostLine[] {
+  const n = p.days.length, rule = mealRule(s, p.stay), meals = rule === 'required' || (rule === 'optional' && !!p.meals);
+  const lines: CostLine[] = [];
+  if (!n) return lines;
+  if (p.stay === 'night') {
+    const t = p.lodgingTypeId ? types.get(p.lodgingTypeId) : undefined;
+    if (!t) return lines;
+    const unit = meals && t.price_night_meals ? t.price_night_meals : t.price_night;
+    lines.push({ label: t.name + (meals ? ' mit Essen' : '') + ' pro Nacht', qty: n, unit, sum: n * unit });
+    // Paketpreis fehlt, Essen aber dabei: Verpflegung pro Tag dazurechnen
+    if (meals && !t.price_night_meals && s.prices.mealsDay) lines.push({ label: 'Verpflegung pro Tag', qty: n, unit: s.prices.mealsDay, sum: n * s.prices.mealsDay });
+  } else {
+    lines.push({ label: 'Tagesgast pro Tag', qty: n, unit: s.prices.dayGuest, sum: n * s.prices.dayGuest });
+    if (meals) lines.push({ label: 'Verpflegung pro Tag', qty: n, unit: s.prices.mealsDay, sum: n * s.prices.mealsDay });
+  }
+  return lines;
+}
+export function registrationCost(s: RegSettings, types: Map<string, CostType>, persons: CostPerson[]) {
+  const per = persons.map(p => personCost(s, types, p));
+  return { persons: per, total: per.flat().reduce((a, l) => a + l.sum, 0) };
+}
+export const euro = (c: number) => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+
+/* ---------- Zimmerarten und Zimmer ---------- */
+interface TypeRow { id: string; con_id: string; name: string; short: string; beds: number; price_night: number; price_night_meals: number; sort: number }
+interface RoomRow { id: string; type_id: string; label: string; label_key: string; sort: number }
+
+async function typesWithRooms(env: Env, con: ConRow) {
+  const [types, rooms, occ] = await Promise.all([
+    env.DB.prepare('SELECT * FROM lodging_types WHERE con_id = ? ORDER BY sort, name').bind(con.id).all<TypeRow>(),
+    env.DB.prepare('SELECT id, type_id, label, label_key, sort FROM lodgings WHERE con_id = ? ORDER BY sort').bind(con.id).all<RoomRow>(),
+    env.DB.prepare(`SELECT r.lodging_id AS id, COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id
+                    WHERE r.con_id = ? AND r.lodging_id IS NOT NULL AND g.status != 'cancelled' GROUP BY r.lodging_id`).bind(con.id).all<{ id: string; n: number }>(),
+  ]);
+  const used = new Map(occ.results.map(o => [o.id, o.n]));
+  return types.results.map(t => {
+    const rs = rooms.results.filter(r => r.type_id === t.id).map(r => ({ id: r.id, label: r.label, occupied: used.get(r.id) || 0 }));
+    return { id: t.id, name: t.name, short: t.short, beds: t.beds, count: rs.length, priceNight: t.price_night, priceNightMeals: t.price_night_meals, sort: t.sort, rooms: rs };
+  });
+}
+
+/** Orga: alles für die Einstellungen der Anmeldung auf einen Blick. */
+export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const [settings, types, counts] = await Promise.all([
+    loadRegSettings(env, con), typesWithRooms(env, con),
+    env.DB.prepare(`SELECT g.status, COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id WHERE r.con_id = ? GROUP BY g.status`).bind(con.id).all<{ status: string; n: number }>(),
+  ]);
+  const r = range(con), days = r.days.map(d => d.date);
+  return json({
+    settings, lodgingTypes: types, warnings: regWarnings(settings, types),
+    days, nights: days.slice(0, -1), timeZone: con.time_zone,
+    counts: Object.fromEntries(counts.results.map(c => [c.status, c.n])),
+  });
+}
+
+export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const s = regSettingsInput(await readBody(req), con, await loadRegSettings(env, con));
+  await env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms')
+    .bind(con.id, JSON.stringify(s), Date.now()).run();
+  return getRegAdmin(req, env, con);
+}
+
+/** Zimmerart anlegen oder ändern; die Anzahl legt Zimmer an oder entfernt freie Zimmer (von hinten). */
+export async function saveLodgingType(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req), id = b.id ? String(b.id) : '';
+  const name = line(b.name, 40, 'einen Namen für die Zimmerart');
+  const short = line(b.short || name.slice(0, 3), 8, 'ein Kürzel');
+  const beds = Number(b.beds), count = Number(b.count);
+  if (!Number.isInteger(beds) || beds < 1 || beds > 30) fail(400, 'Betten pro Zimmer: bitte 1 bis 30.');
+  if (!Number.isInteger(count) || count < 0 || count > 500) fail(400, 'Anzahl Zimmer: bitte 0 bis 500.');
+  const priceNight = cents(b.priceNight, 'Preis pro Nacht'), priceNightMeals = cents(b.priceNightMeals, 'Preis pro Nacht mit Essen');
+  const all = await typesWithRooms(env, con);
+  if (all.some(t => t.id !== id && nameKey(t.name) === nameKey(name))) fail(409, 'Diese Zimmerart gibt es schon.');
+  const stmts: D1PreparedStatement[] = [];
+  let typeId = id, rooms: { id: string; label: string; occupied: number }[] = [], sort = all.length;
+  if (id) {
+    const t = all.find(x => x.id === id) || fail(404, 'Diese Zimmerart gibt es nicht mehr.');
+    rooms = t.rooms; sort = t.sort;
+    const fullest = Math.max(0, ...rooms.map(r => r.occupied));
+    if (beds < fullest) fail(409, 'Ein Zimmer dieser Art ist schon mit ' + fullest + ' Personen belegt – weniger Betten geht nicht.');
+    stmts.push(env.DB.prepare('UPDATE lodging_types SET name = ?, short = ?, beds = ?, price_night = ?, price_night_meals = ? WHERE id = ?').bind(name, short, beds, priceNight, priceNightMeals, id));
+  } else {
+    typeId = crypto.randomUUID();
+    stmts.push(env.DB.prepare('INSERT INTO lodging_types (id, con_id, name, short, beds, price_night, price_night_meals, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(typeId, con.id, name, short, beds, priceNight, priceNightMeals, sort));
+  }
+  if (count < rooms.length) {
+    const drop = rooms.slice(count);
+    const busy = drop.filter(r => r.occupied).length;
+    if (busy) fail(409, busy === 1 ? 'Ein Zimmer, das wegfallen würde, ist belegt. Bitte erst die Personen umziehen.' : busy + ' Zimmer, die wegfallen würden, sind belegt. Bitte erst die Personen umziehen.');
+    for (const r of drop) stmts.push(env.DB.prepare('DELETE FROM lodgings WHERE id = ?').bind(r.id));
+  } else if (count > rooms.length) {
+    const taken = new Set(all.flatMap(t => t.rooms.map(r => nameKey(r.label))));
+    let n = 1, maxSort = rooms.length;
+    for (let i = rooms.length; i < count; i++) {
+      let label = short + ' ' + n;
+      while (taken.has(nameKey(label))) label = short + ' ' + ++n;
+      taken.add(nameKey(label)); n++;
+      stmts.push(env.DB.prepare('INSERT INTO lodgings (id, con_id, type_id, label, label_key, sort) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(crypto.randomUUID(), con.id, typeId, label, nameKey(label), maxSort++));
+    }
+  }
+  await env.DB.batch(stmts);
+  return getRegAdmin(req, env, con);
+}
+
+export async function deleteLodgingType(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  if (!(await env.DB.prepare('SELECT id FROM lodging_types WHERE id = ? AND con_id = ?').bind(id, con.id).first())) fail(404, 'Diese Zimmerart gibt es nicht mehr.');
+  const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id
+                                  WHERE r.lodging_type_id = ? AND g.status != 'cancelled'`).bind(id).first<{ n: number }>();
+  if (n?.n) fail(409, n.n === 1 ? 'Eine Person hat diese Zimmerart gebucht.' : n.n + ' Personen haben diese Zimmerart gebucht.');
+  await env.DB.batch([env.DB.prepare('DELETE FROM lodgings WHERE type_id = ?').bind(id), env.DB.prepare('DELETE FROM lodging_types WHERE id = ?').bind(id)]);
+  return getRegAdmin(req, env, con);
+}
+
+/** Zimmer umbenennen, z. B. „DZ 3“ → „Haus B 104“. */
+export async function renameLodging(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const label = line((await readBody(req)).label, 30, 'eine Zimmernummer oder einen Namen');
+  if (!(await env.DB.prepare('SELECT id FROM lodgings WHERE id = ? AND con_id = ?').bind(id, con.id).first())) fail(404, 'Dieses Zimmer gibt es nicht mehr.');
+  const clash = await env.DB.prepare('SELECT id FROM lodgings WHERE con_id = ? AND label_key = ? AND id != ?').bind(con.id, nameKey(label), id).first();
+  if (clash) fail(409, 'Ein Zimmer mit diesem Namen gibt es schon.');
+  await env.DB.prepare('UPDATE lodgings SET label = ?, label_key = ? WHERE id = ?').bind(label, nameKey(label), id).run();
+  return getRegAdmin(req, env, con);
+}
