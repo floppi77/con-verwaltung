@@ -151,6 +151,8 @@ Erweiterung der Mittagessen-Abfrage von 2026:
 
 Jede Phase endet mit Tests und einer Vorschau; veröffentlicht wird nur nach Freigabe.
 
+**Stand 1.12.2026:** Phase 1 live. Phase 2 (2a Schnittstelle, 2b Pinnwand-Oberfläche, 2c Infos/Statistik/Kalender/Benutzer) fertig, dazu neu: **mitgebrachte Spiele** (wer bringt was mit, verleihbar ja/nein; Eintragen schon vor Con-Beginn, Liste mit Suche und Filter „Nur verleihbare“).
+
 ## Datenschutz und Betrieb
 
 - Gespeichert werden Namen (frei gewählt), PIN-Hashes, Gerätekennungen, Tisch-Einträge, Nachrichten und Push-Adressen. Ein kurzer Datenschutzhinweis in der App erklärt das; jede Person kann ihre Daten löschen.

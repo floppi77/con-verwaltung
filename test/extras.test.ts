@@ -78,7 +78,7 @@ describe('Statistik, Kalender, Benutzer', () => {
     const txt = await res.text();
     expect(txt).toMatch(/SUMMARY:🎲 Heat \(X-Con\)/);
     expect(txt).toMatch(/TRIGGER:-PT15M/);
-    expect(txt.split('\r\n').every(l => new TextEncoder().encode(l).length <= 75)).toBe(true);
+    expect(txt.split('\r\n').every((l: string) => new TextEncoder().encode(l).length <= 75)).toBe(true);
   });
 
   it('umbenennen, PIN entfernen, löschen (Warteliste rückt nach)', async () => {

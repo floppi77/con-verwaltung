@@ -11,6 +11,8 @@ export default {
       try { return await handleApi(req, env); }
       catch (e) { return errorResponse(e); }
     }
+    // Pinnwand einer Con: /c/<kürzel> liefert immer dieselbe Seite (con.html); sie liest das Kürzel aus der Adresse.
+    if (/^\/c\/[a-z0-9-]{3,40}\/?$/.test(url.pathname)) return env.ASSETS.fetch(new Request(new URL('/con', url.origin), req));
     // Normalerweise liefert Cloudflare die Dateien direkt aus; das hier ist nur die Rückfallebene.
     return env.ASSETS.fetch(req);
   },

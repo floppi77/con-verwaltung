@@ -55,7 +55,7 @@ function conFields(prefix) {
   from.addEventListener('change', () => { if (!to.value || to.value < from.value) to.value = from.value; });
   const nodes = [
     f('name', ['Name der Con'], name),
-    f('slug', ['Kürzel für die Adresse'], slug, 'Erscheint in der Adresse, z. B. …/#/vps-2027. Kleinbuchstaben, Ziffern, Bindestriche.'),
+    f('slug', ['Kürzel für die Adresse'], slug, 'Erscheint in der Adresse, z. B. …/c/vps-2027. Kleinbuchstaben, Ziffern, Bindestriche.'),
     f('sub', ['Untertitel ', el('span', { class: 'opt', text: '(freiwillig)' })], sub),
     el('div', { class: 'grid2' }, f('from', ['Erster Tag'], from), f('start', ['Beginn'], start)),
     el('div', { class: 'grid2' }, f('to', ['Letzter Tag'], to), f('end', ['Ende'], end)),
@@ -118,13 +118,50 @@ function renderSetup(main) {
 }
 
 /* ---------- Startseite: Cons ---------- */
+/* ---------- Orga-Links je Con (nur Admin) ---------- */
+async function openOrgaLinks(c) {
+  const dlg = el('dialog', { 'aria-label': 'Orga-Links' }), box = el('div', { class: 'card' }), err = el('div', { class: 'err', role: 'alert' }), list = el('div', { class: 'f' });
+  const label = el('input', { type: 'text', maxlength: 40, placeholder: 'Bezeichnung, z. B. Theke oder Anna', 'aria-label': 'Bezeichnung' });
+  const out = el('div', { class: 'f' });
+  async function load() {
+    try {
+      const r = await api('c/' + c.slug + '/orga/keys');
+      list.replaceChildren(...(r.keys.length ? r.keys.map(k => el('div', { class: 'row', style: 'justify-content:space-between;align-items:center' },
+        el('span', { text: (k.label || 'ohne Bezeichnung') + ' · seit ' + new Date(k.createdMs).toLocaleDateString('de-DE') }),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Sperren', onclick: async () => {
+          if (!confirm('Diesen Orga-Link sperren? Alle Orga-Anmeldungen dieser Con enden; andere Links bleiben gültig.')) return;
+          try { await api('c/' + c.slug + '/orga/keys/delete', { id: k.id }); toast('Gesperrt.'); load(); } catch (e) { err.textContent = e.message; }
+        } }))) : [el('p', { class: 'help', text: 'Noch kein Orga-Link.' })]));
+    } catch (e) { err.textContent = e.message; }
+  }
+  const make = el('button', { class: 'btn btn-primary', type: 'button', text: 'Orga-Link erstellen', onclick: async () => {
+    err.textContent = '';
+    try {
+      const r = await api('c/' + c.slug + '/orga/keys', { label: label.value });
+      const url = location.origin + '/c/' + c.slug + '?admin=' + r.key;
+      const field = el('input', { type: 'text', readonly: true, value: url, 'aria-label': 'Orga-Link' });
+      out.replaceChildren(el('p', { class: 'note', text: 'Nur jetzt sichtbar – kopieren und nur an Orga-Leute geben. Wer ihn öffnet, kann alle Tische dieser Con verwalten.' }), field,
+        el('button', { class: 'btn btn-soft btn-sm', type: 'button', text: 'Kopieren', onclick: async () => { try { await navigator.clipboard.writeText(url); toast('Kopiert.'); } catch { field.select(); } } }));
+      label.value = ''; load();
+    } catch (e) { err.textContent = e.message; }
+  } });
+  box.append(el('h2', { style: 'margin:0', text: 'Orga-Links · ' + c.name }), el('p', { class: 'help', text: 'Mit einem Orga-Link verwaltet jemand alle Tische, Räume, Infos und Personen dieser Con – ohne Admin-Passwort.' }),
+    err, el('div', { class: 'f' }, label, make), out, el('h3', { style: 'margin:8px 0 0;font-size:16px', text: 'Gültige Links' }), list,
+    el('div', { class: 'row' }, el('button', { class: 'btn btn-ghost', type: 'button', text: 'Schließen', onclick: () => dlg.close() })));
+  dlg.append(box); document.body.append(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.showModal(); load();
+}
+
 function conCard(c) {
   const st = c.status === 'draft' ? ['draft', 'Entwurf'] : c.status === 'archived' || c.lastDay < today() ? ['', 'Vorbei'] : ['active', c.firstDay <= today() ? 'Läuft' : 'Kommt'];
-  return el('a', { class: 'card con', href: '#/' + c.slug },
+  return el('a', { class: 'card con', href: '/c/' + c.slug },
     el('span', { class: 'badge ' + st[0], text: st[1] }), el('h2', { text: c.name }),
     c.subtitle ? el('p', { class: 'help', text: c.subtitle }) : null,
     el('span', { class: 'when', text: rangeTxt(c) + ' · ' + c.startTime + ' bis ' + c.endTime + ' Uhr' }),
-    el('span', { class: 'slug', text: '#/' + c.slug }));
+    el('span', { class: 'slug', text: '/c/' + c.slug }),
+    adminToken ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Orga-Links', style: 'align-self:flex-start;margin-top:6px',
+      onclick: ev => { ev.preventDefault(); ev.stopPropagation(); openOrgaLinks(c); } }) : null);
 }
 function renderHome(main) {
   const admin = !!adminToken;

@@ -11,4 +11,6 @@
 - Free-Plan: 10 ms CPU je Aufruf. Passwort-Hash daher PBKDF2 mit 20.000 Runden; PINs nur gesalzen gehasht (Schutz über Sperren).
 - Secrets nur in gitignorierten Dateien (`.dev.vars`, `EINRICHTUNGSCODE.txt`).
 - Testgeräte: PC, iPad 12,9", iPhone 14 Pro Max; kleine iPhones im Browser mit 375 × 667 nachstellen; Android nur zeitweise.
+- Oberfläche der Pinnwand: `public/con.html` (übernommen aus der Apps-Script-Version 2026) spricht über die Brücke `public/con-api.js` mit `/api/c/<kürzel>/…`; die Brücke bildet die alten Funktionsnamen (getBoard, writeAndList, orga…) auf die neue Schnittstelle ab. `/c/<kürzel>` liefert der Worker als con.html aus. Startseite/Admin: `public/index.html` + `public/app.js`.
+- Offene Punkte aus 2b/2c: mehrere Personen am selben Gerät am selben Tisch (Familien) bisher nur über „Mitspieler“ des Gastgebers; Polling noch alle 30 s (vor der Con durch Live-Verbindung ersetzen, Phase 4 – sonst Free-Grenze 100.000 Aufrufe/Tag knapp); Kopf/Filter auf kleinen iPhones (Phase 4).
 - Befehle: `npm test`, `npm run check`, `npm run dev` (Port 8787).
