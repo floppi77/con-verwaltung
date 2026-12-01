@@ -1,0 +1,77 @@
+import type { Env } from './env';
+import { ApiError, bearer } from './http';
+import { sha256Hex } from './crypto';
+import { datePlus, whenText, zonedMs } from './tz';
+
+export interface ConRow {
+  id: string; slug: string; name: string; subtitle: string; first_day: string; last_day: string;
+  start_time: string; end_time: string; time_zone: string; status: string; settings: string; rev: number;
+}
+export interface ConSettings {
+  /** Mitspielen/Warteliste nur zwischen Beginn und Ende (Orga immer). Standard an. */
+  signupOnlyDuring: boolean;
+  /** Tische eröffnen erst ab „JJJJ-MM-TT HH:MM“ (leer = sofort). */
+  tablesFrom: string;
+}
+export const OVER_AFTER_MS = 3600e3;     // eine Stunde nach Ende: „Die Con ist vorbei“
+export const ARCHIVE_AFTER_MS = 3600e3;  // Partie eine Stunde nach ihrem Ende ins Archiv
+
+export function settingsOf(c: ConRow): ConSettings {
+  let s: Partial<ConSettings> = {};
+  try { s = JSON.parse(c.settings || '{}'); } catch { /* Standard */ }
+  return { signupOnlyDuring: s.signupOnlyDuring !== false, tablesFrom: typeof s.tablesFrom === 'string' ? s.tablesFrom : '' };
+}
+export function range(c: ConRow) {
+  const s = settingsOf(c), tz = c.time_zone, days: { date: string; wd: number }[] = [];
+  for (let d = c.first_day; d <= c.last_day; d = datePlus(d, 1)) days.push({ date: d, wd: new Date(d + 'T12:00:00Z').getUTCDay() });
+  const endMs = zonedMs(c.last_day, c.end_time, tz);
+  return {
+    tz, days, settings: s,
+    fromMs: zonedMs(c.first_day, '00:00', tz), toMs: zonedMs(c.last_day, '24:00', tz),
+    startMs: zonedMs(c.first_day, c.start_time, tz), endMs, overMs: endMs + OVER_AFTER_MS,
+    tablesFromMs: s.tablesFrom ? zonedMs(s.tablesFrom.slice(0, 10), s.tablesFrom.slice(11), tz) : 0,
+  };
+}
+export type Range = ReturnType<typeof range>;
+export const when = (ms: number, r: Range) => whenText(ms, r.tz);
+
+export async function loadCon(env: Env, slug: string): Promise<ConRow> {
+  const c = await env.DB.prepare('SELECT * FROM cons WHERE slug = ?').bind(String(slug).toLowerCase()).first<ConRow>();
+  if (!c) throw new ApiError(404, 'Diese Con gibt es nicht.');
+  return c;
+}
+
+/** Orga-Recht für diese Con: Admin der Instanz oder Orga-Zugang der Con. */
+export async function orgaOf(req: Request, env: Env, con: ConRow): Promise<{ admin: boolean; orga: boolean }> {
+  const t = bearer(req);
+  if (!t) return { admin: false, orga: false };
+  const r = await env.DB.prepare('SELECT kind, con_id FROM sessions WHERE token_hash = ? AND expires_ms > ?')
+    .bind(await sha256Hex(t), Date.now()).first<{ kind: string; con_id: string | null }>();
+  const admin = r?.kind === 'admin';
+  return { admin, orga: admin || (r?.kind === 'orga' && r.con_id === con.id) };
+}
+export async function requireOrga(req: Request, env: Env, con: ConRow) {
+  const o = await orgaOf(req, env, con);
+  if (!o.orga) throw new ApiError(401, 'Nur für die Orga dieser Con.');
+  return o;
+}
+
+export interface PersonRow { id: string; con_id: string; name: string; name_key: string; nickname: string; pin_hash: string | null; pin_salt: string | null; email: string | null; }
+/** Handelnde Person (Kopfzeile x-person). */
+export async function personOf(req: Request, env: Env, con: ConRow, required = true): Promise<(PersonRow & { tokenHash: string }) | null> {
+  const t = (req.headers.get('x-person') || '').trim();
+  if (!t) { if (required) throw new ApiError(401, 'Bitte zuerst mit Name und PIN anmelden.'); return null; }
+  const h = await sha256Hex(t);
+  const p = await env.DB.prepare(
+    `SELECT p.* FROM person_sessions s JOIN people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.con_id = ?`).bind(h, con.id).first<PersonRow>();
+  if (!p) { if (required) throw new ApiError(401, 'Deine Anmeldung gilt nicht mehr. Bitte mit Name und PIN neu anmelden.', { relogin: true }); return null; }
+  return { ...p, tokenHash: h };
+}
+
+export const bump = (env: Env, conId: string) => env.DB.prepare('UPDATE cons SET rev = rev + 1 WHERE id = ?').bind(conId);
+export const logStmt = (env: Env, a: { con: string; table?: string | null; action: string; person?: string; actor?: string; details?: string; game?: string }) =>
+  env.DB.prepare('INSERT INTO activity (con_id, table_id, action, person, actor, details, game, at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(a.con, a.table ?? null, a.action, a.person ?? '', a.actor ?? '', a.details ?? '', a.game ?? '', Date.now());
+
+/** Darstellung „Name (Nick)“. */
+export const display = (name: string, nick: string) => nick ? name + ' (' + nick + ')' : name;

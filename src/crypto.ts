@@ -26,8 +26,8 @@ export async function safeEqual(a: string, b: string): Promise<boolean> {
   return diff === 0;
 }
 
-/** PBKDF2-SHA256; 100.000 Runden ist das Maximum, das Workers erlauben. */
-export const PBKDF2_ITERATIONS = 100_000;
+/** PBKDF2-SHA256. Runden je Hash gespeichert, damit sie sich später ändern lassen. */
+export const PBKDF2_ITERATIONS = 20_000; // Free-Plan: 10 ms CPU je Aufruf; ältere Hashes (100.000) werden beim Anmelden umgestellt
 export async function hashPassword(password: string, salt?: string, iterations = PBKDF2_ITERATIONS) {
   const s = salt ? fromB64u(salt) : crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);

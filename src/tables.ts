@@ -1,0 +1,283 @@
+import type { Env } from './env';
+import { ApiError, json, readBody } from './http';
+import { type ConRow, type PersonRow, type Range, bump, display, logStmt, orgaOf, personOf, range, when } from './con';
+import { zonedMs } from './tz';
+import { duration, durationText, hasCoLead, isQuiz, line, makeGroups, maxPlayers, MAX_WAITLIST, multiline, nameKey, personName, tableClock } from './rules';
+import { findPerson } from './people';
+
+export interface TableRow {
+  id: string; con_id: string; day: string; clock: string; start_ms: number; duration_min: number; game: string; room: string;
+  max_players: number; host_id: string; co_lead: string; description: string; status: string; groups_json: string | null; created_ms: number;
+}
+const endOf = (t: TableRow) => t.start_ms + t.duration_min * 60e3;
+const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
+
+async function loadTable(env: Env, con: ConRow, id: string): Promise<TableRow> {
+  const t = await env.DB.prepare("SELECT * FROM game_tables WHERE id = ? AND con_id = ? AND status != 'deleted'").bind(id, con.id).first<TableRow>();
+  return t || fail(404, 'Diesen Spieltisch gibt es nicht mehr.');
+}
+const counts = (env: Env, tableId: string) => env.DB.prepare(
+  "SELECT SUM(kind = 'player') AS players, SUM(kind = 'wait') AS waiting FROM seats WHERE table_id = ?").bind(tableId).first<{ players: number | null; waiting: number | null }>()
+  .then(r => ({ players: r?.players ?? 0, waiting: r?.waiting ?? 0 }));
+
+/** Anmelden nur während der Con (Einstellung „Mitspielen nur während der Con“); Orga immer. */
+function signupOpen(r: Range, orga: boolean) {
+  if (orga || !r.settings.signupOnlyDuring) return;
+  const now = Date.now();
+  if (now < r.startMs) fail(403, 'Anmelden geht erst ab ' + when(r.startMs, r) + ' (Con-Beginn). Bis dahin kannst du dir die Tische schon ansehen.', { signupLater: true });
+  if (now >= r.endMs) fail(403, 'Die Con ist vorbei – Anmelden geht nicht mehr.');
+}
+/** Wartelisten-Plätze rücken nach, solange Plätze frei sind (Teil derselben Transaktion wie das Freiwerden). */
+const promoteStmt = (env: Env, tableId: string) => env.DB.prepare(
+  `UPDATE seats SET kind = 'player' WHERE id IN (
+     SELECT id FROM seats WHERE table_id = ?1 AND kind = 'wait' ORDER BY created_ms, id
+     LIMIT max(0, (SELECT max_players FROM game_tables WHERE id = ?1) - (SELECT COUNT(*) FROM seats WHERE table_id = ?1 AND kind = 'player')))`).bind(tableId);
+const waitIds = async (env: Env, tableId: string) =>
+  (await env.DB.prepare("SELECT s.id, p.name FROM seats s JOIN people p ON p.id = s.person_id WHERE s.table_id = ? AND s.kind = 'wait'").bind(tableId).all<{ id: string; name: string }>()).results;
+/** Nach dem Freiwerden: wer ist nachgerückt? → Protokoll (und ab Phase 6 Push). */
+async function logPromoted(env: Env, con: ConRow, t: TableRow, before: { id: string; name: string }[]) {
+  if (!before.length) return [];
+  const still = new Set((await waitIds(env, t.id)).map(w => w.id));
+  const moved = before.filter(w => !still.has(w.id));
+  if (moved.length) await env.DB.batch(moved.map(m => logStmt(env, { con: con.id, table: t.id, action: 'nachgerueckt', person: m.name, actor: 'Warteliste', game: t.game })));
+  return moved.map(m => m.name);
+}
+
+async function checkRoom(env: Env, con: ConRow, value: unknown, current?: string): Promise<string> {
+  const v = line(value, 60, 'einen Raum');
+  const { results } = await env.DB.prepare('SELECT name, name_key FROM rooms WHERE con_id = ?').bind(con.id).all<{ name: string; name_key: string }>();
+  if (!results.length) return v; // ohne Raumliste: freier Text
+  const hit = results.find(r => r.name_key === nameKey(v));
+  if (hit) return hit.name;
+  if (current && nameKey(current) === nameKey(v)) return current; // Raum gibt es nicht mehr, Tisch behält ihn
+  return fail(400, 'Bitte einen Raum aus der Liste wählen.');
+}
+
+async function manageOf(req: Request, env: Env, con: ConRow, t: TableRow) {
+  const o = await orgaOf(req, env, con), p = await personOf(req, env, con, false);
+  if (!o.orga && p?.id !== t.host_id) fail(403, 'Nur wer den Tisch eröffnet hat (oder die Orga) darf ihn ändern.');
+  return { orga: o.orga, actor: o.orga && p?.id !== t.host_id ? 'Orga' : p!.name };
+}
+
+/* ---------- Eröffnen und Bearbeiten ---------- */
+async function tableInput(env: Env, con: ConRow, r: Range, b: Record<string, unknown>, current?: TableRow) {
+  const day = String(b.day ?? '');
+  if (!r.days.some(d => d.date === day)) fail(400, 'Bitte einen Tag der Con wählen.');
+  const game = line(b.game, 100, 'den Namen des Spiels');
+  const room = await checkRoom(env, con, b.room, current?.room);
+  const clock = tableClock(b.clock), dur = duration(b.durationMin);
+  const startMs = zonedMs(day, clock, r.tz);
+  return {
+    day, game, room, clock, dur, startMs,
+    description: multiline(b.description, 400),
+    coLead: hasCoLead(game) ? line(b.coLead, 30, 'die Mit-Leitung', false) : '',
+  };
+}
+
+export async function createTable(req: Request, env: Env, con: ConRow) {
+  const p = (await personOf(req, env, con))!, o = await orgaOf(req, env, con), r = range(con), now = Date.now();
+  if (!o.orga && r.tablesFromMs && now < r.tablesFromMs) fail(403, 'Tische können ab ' + when(r.tablesFromMs, r) + ' eröffnet werden.');
+  if (now >= r.overMs) fail(403, 'Die Con ist vorbei – neue Tische gibt es beim nächsten Mal.');
+  const b = await readBody(req);
+  const x = await tableInput(env, con, r, b);
+  const hostPlays = b.hostPlays === true, max = maxPlayers(b.maxPlayers, x.game, hostPlays ? 1 : 0);
+  if (x.startMs + x.dur * 60e3 <= now) fail(400, 'Diese Partie liegt bereits in der Vergangenheit.');
+  if (x.startMs < r.startMs || x.startMs >= r.endMs) fail(400, 'Die Con läuft von ' + when(r.startMs, r) + ' bis ' + when(r.endMs, r) + '. Bitte eine Startzeit in diesem Zeitraum wählen.');
+  const id = crypto.randomUUID();
+  const stmts = [
+    env.DB.prepare(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, max_players, host_id, co_lead, description, status, created_ms)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`)
+      .bind(id, con.id, x.day, x.clock, x.startMs, x.dur, x.game, x.room, max, p.id, x.coLead, x.description, now),
+  ];
+  if (hostPlays) stmts.push(env.DB.prepare("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', ?, 'self', ?)")
+    .bind(crypto.randomUUID(), id, p.id, multiline(b.comment, 200), now));
+  stmts.push(logStmt(env, { con: con.id, table: id, action: 'eroeffnet', person: hostPlays ? p.name : '', actor: p.name, game: x.game,
+    details: x.day + ' ' + x.clock + ' · ' + durationText(x.dur) + ' · ' + x.room + ' · ' + max + ' Plätze' + (hostPlays ? ' · spielt mit' : '') + (x.coLead ? ' · Mit-Leitung: ' + x.coLead : '') }), bump(env, con.id));
+  await env.DB.batch(stmts);
+  return json({ ok: true, id }, 201);
+}
+
+export async function editTable(req: Request, env: Env, con: ConRow, id: string) {
+  const t = await loadTable(env, con, id), m = await manageOf(req, env, con, t), r = range(con);
+  const b = await readBody(req);
+  const x = await tableInput(env, con, r, b, t);
+  const c = await counts(env, t.id), max = maxPlayers(b.maxPlayers, x.game, c.players);
+  if (x.startMs + x.dur * 60e3 <= Date.now()) fail(400, 'Diese Uhrzeit liegt bereits in der Vergangenheit.');
+  if (x.startMs !== t.start_ms && (x.startMs < r.startMs || x.startMs >= r.endMs)) fail(400, 'Die Con läuft von ' + when(r.startMs, r) + ' bis ' + when(r.endMs, r) + '.');
+  const before: Record<string, string> = { Spiel: t.game, Tag: t.day, Zeit: t.clock, Dauer: durationText(t.duration_min), Raum: t.room, Plätze: String(t.max_players), 'Mit-Leitung': t.co_lead || '–' };
+  const after: Record<string, string> = { Spiel: x.game, Tag: x.day, Zeit: x.clock, Dauer: durationText(x.dur), Raum: x.room, Plätze: String(max), 'Mit-Leitung': x.coLead || '–' };
+  const diff = Object.keys(after).filter(k => before[k] !== after[k]).map(k => k + ': ' + before[k] + ' → ' + after[k]).join(' · ');
+  const wait = await waitIds(env, t.id);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE game_tables SET day = ?, clock = ?, start_ms = ?, duration_min = ?, game = ?, room = ?, max_players = ?, co_lead = ?, description = ? WHERE id = ?')
+      .bind(x.day, x.clock, x.startMs, x.dur, x.game, x.room, max, x.coLead, x.description, t.id),
+    promoteStmt(env, t.id), // mehr Plätze: Warteliste rückt nach
+    logStmt(env, { con: con.id, table: t.id, action: 'bearbeitet', actor: m.actor, details: diff || 'Hinweise geändert', game: x.game }),
+    bump(env, con.id),
+  ]);
+  return json({ ok: true, promoted: await logPromoted(env, con, { ...t, game: x.game }, wait) });
+}
+
+export async function setStatus(req: Request, env: Env, con: ConRow, id: string) {
+  const t = await loadTable(env, con, id), m = await manageOf(req, env, con, t);
+  const s = String((await readBody(req)).status);
+  if (!['open', 'closed', 'deleted'].includes(s)) fail(400, 'Ungültige Aktion.');
+  await env.DB.batch([
+    env.DB.prepare('UPDATE game_tables SET status = ? WHERE id = ?').bind(s, t.id),
+    logStmt(env, { con: con.id, table: t.id, action: s === 'open' ? 'wieder-geoeffnet' : s === 'closed' ? 'geschlossen' : 'geloescht', actor: m.actor, game: t.game }),
+    bump(env, con.id),
+  ]);
+  return json({ ok: true });
+}
+
+/* ---------- Mitspielen, Warteliste ---------- */
+async function ownSeat(env: Env, t: TableRow, p: PersonRow) {
+  return env.DB.prepare('SELECT id, kind FROM seats WHERE table_id = ? AND person_id = ?').bind(t.id, p.id).first<{ id: string; kind: string }>();
+}
+function joinable(t: TableRow) {
+  if (t.status !== 'open') fail(409, 'Die Anmeldung für diesen Tisch ist geschlossen.');
+  if (endOf(t) <= Date.now()) fail(409, 'Diese Partie ist schon vorbei.');
+}
+/** Platz nur, wenn noch einer frei ist – Prüfung und Eintrag in EINER Anweisung (kein Doppelbelegen). */
+const seatIfFree = (env: Env, tableId: string, personId: string, comment: string, via: 'self' | 'host') => env.DB.prepare(
+  `INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms)
+   SELECT ?1, ?2, ?3, 'player', ?4, ?5, ?6
+   WHERE (SELECT COUNT(*) FROM seats WHERE table_id = ?2 AND kind = 'player')
+       < (SELECT max_players FROM game_tables WHERE id = ?2 AND ${via === 'host' ? "status != 'deleted'" : "status = 'open'"})`)
+  .bind(crypto.randomUUID(), tableId, personId, comment, via, Date.now());
+const isUnique = (e: unknown) => /UNIQUE/i.test(String((e as Error)?.message));
+
+export async function join(req: Request, env: Env, con: ConRow, id: string) {
+  const p = (await personOf(req, env, con))!, o = await orgaOf(req, env, con), t = await loadTable(env, con, id);
+  joinable(t); signupOpen(range(con), o.orga);
+  const s = await ownSeat(env, t, p);
+  if (s) fail(409, s.kind === 'wait' ? 'Du stehst hier schon auf der Warteliste.' : 'Du bist hier bereits eingetragen.');
+  const comment = multiline((await readBody(req)).comment, 200);
+  let changes = 0;
+  try { changes = (await seatIfFree(env, t.id, p.id, comment, 'self').run()).meta.changes; }
+  catch (e) { if (isUnique(e)) fail(409, 'Du bist hier bereits eingetragen.'); throw e; }
+  if (!changes) fail(409, 'Leider ist der Tisch inzwischen voll. Du kannst dich auf die Warteliste setzen.', { full: true });
+  await env.DB.batch([logStmt(env, { con: con.id, table: t.id, action: 'beigetreten', person: p.name, actor: p.name, game: t.game }), bump(env, con.id)]);
+  return json({ ok: true });
+}
+
+export async function leave(req: Request, env: Env, con: ConRow, id: string) {
+  const p = (await personOf(req, env, con))!, t = await loadTable(env, con, id);
+  const s = await ownSeat(env, t, p);
+  if (!s || s.kind !== 'player') fail(404, 'Keine eigene Anmeldung gefunden.');
+  const wait = await waitIds(env, t.id);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM seats WHERE id = ?').bind(s!.id), promoteStmt(env, t.id),
+    logStmt(env, { con: con.id, table: t.id, action: 'abgemeldet', person: p.name, actor: p.name, game: t.game }), bump(env, con.id),
+  ]);
+  return json({ ok: true, promoted: await logPromoted(env, con, t, wait) });
+}
+
+export async function joinWaitlist(req: Request, env: Env, con: ConRow, id: string) {
+  const p = (await personOf(req, env, con))!, o = await orgaOf(req, env, con), t = await loadTable(env, con, id);
+  joinable(t); signupOpen(range(con), o.orga);
+  const s = await ownSeat(env, t, p);
+  if (s) fail(409, s.kind === 'wait' ? 'Du stehst hier schon auf der Warteliste.' : 'Du bist hier bereits eingetragen.');
+  const c = await counts(env, t.id);
+  if (c.players < t.max_players) fail(409, 'Es ist wieder ein Platz frei. Melde dich direkt an.', { free: true });
+  if (c.waiting >= MAX_WAITLIST) fail(409, 'Die Warteliste ist voll (' + MAX_WAITLIST + ' Personen).');
+  const comment = multiline((await readBody(req)).comment, 200);
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'wait', ?, 'self', ?)").bind(crypto.randomUUID(), t.id, p.id, comment, Date.now()),
+      promoteStmt(env, t.id), // falls gerade ein Platz frei wurde
+      logStmt(env, { con: con.id, table: t.id, action: 'warteliste', person: p.name, actor: p.name, game: t.game }), bump(env, con.id),
+    ]);
+  } catch (e) { if (isUnique(e)) fail(409, 'Du bist hier bereits eingetragen.'); throw e; }
+  const pos = await env.DB.prepare("SELECT COUNT(*) AS n FROM seats WHERE table_id = ? AND kind = 'wait' AND created_ms <= (SELECT created_ms FROM seats WHERE table_id = ? AND person_id = ?)").bind(t.id, t.id, p.id).first<{ n: number }>();
+  return json({ ok: true, position: pos?.n || 0 });
+}
+
+export async function leaveWaitlist(req: Request, env: Env, con: ConRow, id: string) {
+  const p = (await personOf(req, env, con))!, t = await loadTable(env, con, id);
+  const s = await ownSeat(env, t, p);
+  if (!s || s.kind !== 'wait') fail(404, 'Du stehst hier nicht auf der Warteliste.');
+  await env.DB.batch([env.DB.prepare('DELETE FROM seats WHERE id = ?').bind(s!.id),
+    logStmt(env, { con: con.id, table: t.id, action: 'warteliste-verlassen', person: p.name, actor: p.name, game: t.game }), bump(env, con.id)]);
+  return json({ ok: true });
+}
+
+export async function updateComment(req: Request, env: Env, con: ConRow, id: string) {
+  const p = (await personOf(req, env, con))!, t = await loadTable(env, con, id);
+  const s = await ownSeat(env, t, p);
+  if (!s) fail(404, 'Du bist bei dieser Partie nicht angemeldet.');
+  await env.DB.batch([env.DB.prepare('UPDATE seats SET comment = ? WHERE id = ?').bind(multiline((await readBody(req)).comment, 200), s!.id), bump(env, con.id)]);
+  return json({ ok: true });
+}
+
+/* ---------- Gastgeber/Orga: Mitspieler verwalten ---------- */
+/**
+ * Mitspieler ohne Handy eintragen. Gibt es den Namen in dieser Con schon, muss bestätigt werden, dass es dieselbe Person ist
+ * (same=true) – dann bekommt diese Person den Platz (und sieht ihn auf ihrem Handy).
+ */
+export async function addPlayer(req: Request, env: Env, con: ConRow, id: string) {
+  const t = await loadTable(env, con, id), m = await manageOf(req, env, con, t);
+  signupOpen(range(con), m.orga);
+  if (t.status === 'deleted') fail(404, 'Diesen Spieltisch gibt es nicht mehr.');
+  const b = await readBody(req);
+  const raw = String(b.name ?? '').trim();
+  if (!raw) fail(400, 'Bitte den Namen eingeben.');
+  let person = await findPerson(env, con, raw);
+  const stmts: D1PreparedStatement[] = [];
+  if (person) {
+    const here = await ownSeat(env, t, person);
+    if (here) fail(409, '„' + person.name + '“ ist an diesem Tisch schon eingetragen.');
+    if (b.same !== true) {
+      const { results } = await env.DB.prepare(
+        `SELECT t.day, t.clock, t.game, t.host_id = ?1 AS host FROM game_tables t WHERE t.con_id = ?2 AND t.status != 'deleted'
+           AND (t.host_id = ?1 OR EXISTS (SELECT 1 FROM seats s WHERE s.table_id = t.id AND s.person_id = ?1)) ORDER BY t.start_ms LIMIT 12`)
+        .bind(person.id, con.id).all<{ day: string; clock: string; game: string; host: number }>();
+      fail(409, '„' + person.name + '“ gibt es schon. Ist das dieselbe Person? Sonst bitte einen eindeutigen Namen eintragen, z. B. „' + person.name.slice(0, 9) + ' P.“.',
+        { samePerson: { name: person.name, where: results.map(r => ({ day: r.day, clock: r.clock, game: r.game, host: !!r.host })) } });
+    }
+  } else {
+    const name = personName(raw);
+    person = { id: crypto.randomUUID(), con_id: con.id, name, name_key: nameKey(name), nickname: '', pin_hash: null, pin_salt: null, email: null };
+    stmts.push(env.DB.prepare('INSERT INTO people (id, con_id, name, name_key, nickname, created_ms) VALUES (?, ?, ?, ?, ?, ?)').bind(person.id, con.id, name, person.name_key, '', Date.now()));
+  }
+  stmts.push(seatIfFree(env, t.id, person.id, multiline(b.comment, 200), 'host'));
+  let res: D1Result[];
+  try { res = await env.DB.batch(stmts); }
+  catch (e) { if (isUnique(e)) fail(409, 'Den Namen hat gerade jemand anderes eingetragen. Bitte noch einmal versuchen.'); throw e; }
+  if (!res[res.length - 1].meta.changes) {
+    if (stmts.length === 2) await env.DB.prepare('DELETE FROM people WHERE id = ? AND NOT EXISTS (SELECT 1 FROM seats WHERE person_id = ?)').bind(person.id, person.id).run();
+    fail(409, 'Der Spieltisch ist bereits voll.');
+  }
+  await env.DB.batch([logStmt(env, { con: con.id, table: t.id, action: 'hinzugefuegt', person: person.name, actor: m.actor, game: t.game,
+    details: person.pin_hash ? 'dem Handy von ' + person.name + ' zugeordnet' : 'ohne Handy eingetragen' }), bump(env, con.id)]);
+  return json({ ok: true, name: person.name }, 201);
+}
+
+export async function removeSeat(req: Request, env: Env, con: ConRow, id: string) {
+  const t = await loadTable(env, con, id), m = await manageOf(req, env, con, t);
+  const seatId = String((await readBody(req)).seatId ?? '');
+  const s = await env.DB.prepare('SELECT s.id, s.kind, p.name FROM seats s JOIN people p ON p.id = s.person_id WHERE s.id = ? AND s.table_id = ?').bind(seatId, t.id).first<{ id: string; kind: string; name: string }>();
+  if (!s) fail(404, 'Mitspieler nicht gefunden. Bitte die Seite aktualisieren.');
+  const wait = await waitIds(env, t.id);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM seats WHERE id = ?').bind(s!.id), promoteStmt(env, t.id),
+    logStmt(env, { con: con.id, table: t.id, action: s!.kind === 'wait' ? 'warteliste-entfernt' : 'entfernt', person: s!.name, actor: m.actor, game: t.game }), bump(env, con.id),
+  ]);
+  return json({ ok: true, promoted: await logPromoted(env, con, t, wait.filter(w => w.id !== s!.id)) });
+}
+
+/** Kneipenquiz: Gruppen auslosen (Vierer, Rest Dreier). Für alle sichtbar. */
+export async function drawGroups(req: Request, env: Env, con: ConRow, id: string) {
+  const t = await loadTable(env, con, id), m = await manageOf(req, env, con, t);
+  if (!isQuiz(t.game)) fail(400, 'Gruppen gibt es nur beim Kneipenquiz.');
+  const { results } = await env.DB.prepare("SELECT person_id FROM seats WHERE table_id = ? AND kind = 'player'").bind(t.id).all<{ person_id: string }>();
+  if (results.length < 2) fail(400, 'Für Gruppen müssen mindestens 2 Personen angemeldet sein.');
+  const ids = results.map(r => r.person_id), groups = makeGroups(ids);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE game_tables SET groups_json = ? WHERE id = ?').bind(JSON.stringify({ groups, sig: ids.slice().sort().join(',') }), t.id),
+    logStmt(env, { con: con.id, table: t.id, action: 'gruppen', actor: m.actor, details: groups.length + ' Gruppen', game: t.game }), bump(env, con.id),
+  ]);
+  return json({ ok: true, groups: groups.length });
+}
+
+export { display };

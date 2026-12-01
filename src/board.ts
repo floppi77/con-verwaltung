@@ -1,0 +1,70 @@
+import type { Env } from './env';
+import { json } from './http';
+import { type ConRow, orgaOf, range } from './con';
+import { ApiError } from './http';
+import type { TableRow } from './tables';
+
+/** Aktivitäten, die auf den Karten erscheinen (das volle Protokoll bleibt in der Datenbank). */
+const SHOWN = ['beigetreten', 'abgemeldet', 'hinzugefuegt', 'entfernt', 'nachgerueckt', 'warteliste', 'warteliste-entfernt', 'uebernommen', 'eroeffnet', 'bearbeitet', 'geschlossen', 'wieder-geoeffnet'];
+
+export function publicCon(c: ConRow) {
+  const r = range(c);
+  return {
+    slug: c.slug, name: c.name, subtitle: c.subtitle, firstDay: c.first_day, lastDay: c.last_day, startTime: c.start_time, endTime: c.end_time,
+    timeZone: c.time_zone, status: c.status, days: r.days, startMs: r.startMs, endMs: r.endMs, overMs: r.overMs, fromMs: r.fromMs, toMs: r.toMs,
+    tablesFromMs: r.tablesFromMs, signupOnlyDuring: r.settings.signupOnlyDuring, tablesFrom: r.settings.tablesFrom,
+  };
+}
+
+/**
+ * Pinnwand einer Con. Mit ?rev=N und unverändertem Stand nur {unchanged} (liest eine Zeile).
+ * Unpersönlich: „Das bin ich“ ermittelt die App über die Personen-IDs ihrer Anmeldungen.
+ */
+export async function board(req: Request, env: Env, con: ConRow, url: URL) {
+  if (con.status === 'draft' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
+  const known = url.searchParams.get('rev');
+  if (known !== null && Number(known) === con.rev) return json({ unchanged: true, rev: con.rev });
+  const [tables, seats, hosts, acts, rooms] = await env.DB.batch([
+    env.DB.prepare("SELECT * FROM game_tables WHERE con_id = ? AND status != 'deleted' ORDER BY start_ms, game").bind(con.id),
+    env.DB.prepare(`SELECT s.id, s.table_id, s.person_id, s.kind, s.comment, s.via, s.created_ms, p.name, p.nickname, p.pin_hash IS NULL AS manual
+                    FROM seats s JOIN game_tables t ON t.id = s.table_id JOIN people p ON p.id = s.person_id
+                    WHERE t.con_id = ? AND t.status != 'deleted' ORDER BY s.created_ms, s.id`).bind(con.id),
+    env.DB.prepare("SELECT DISTINCT p.id, p.name, p.nickname FROM people p JOIN game_tables t ON t.host_id = p.id WHERE t.con_id = ? AND t.status != 'deleted'").bind(con.id),
+    env.DB.prepare(`SELECT table_id, action, person, actor, at_ms FROM (
+                      SELECT a.*, ROW_NUMBER() OVER (PARTITION BY table_id ORDER BY id DESC) AS rn FROM activity a
+                      WHERE con_id = ? AND table_id IS NOT NULL AND action IN (${SHOWN.map(() => '?').join(',')})) WHERE rn <= 10 ORDER BY table_id, at_ms DESC`)
+      .bind(con.id, ...SHOWN),
+    env.DB.prepare('SELECT name, hint FROM rooms WHERE con_id = ? ORDER BY sort, name').bind(con.id),
+  ]);
+  type Seat = { id: string; table_id: string; person_id: string; kind: string; comment: string; via: string; created_ms: number; name: string; nickname: string; manual: number };
+  const byTable = new Map<string, Seat[]>();
+  for (const s of seats.results as Seat[]) { if (!byTable.has(s.table_id)) byTable.set(s.table_id, []); byTable.get(s.table_id)!.push(s); }
+  const hostOf = new Map((hosts.results as { id: string; name: string; nickname: string }[]).map(h => [h.id, h]));
+  const actOf = new Map<string, unknown[]>();
+  for (const a of acts.results as { table_id: string; action: string; person: string; actor: string; at_ms: number }[]) {
+    if (!actOf.has(a.table_id)) actOf.set(a.table_id, []);
+    actOf.get(a.table_id)!.push({ action: a.action, person: a.person, actor: a.actor, atMs: a.at_ms });
+  }
+  const seat = (s: Seat) => ({ id: s.id, personId: s.person_id, name: s.name, nickname: s.nickname, comment: s.comment, manual: !!s.manual, viaHost: s.via === 'host' });
+  return json({
+    rev: con.rev, now: Date.now(), con: publicCon(con), rooms: rooms.results,
+    tables: (tables.results as TableRow[]).map(t => {
+      const all = byTable.get(t.id) || [], h = hostOf.get(t.host_id);
+      let groups: string[][] | null = null, groupsCurrent = true;
+      if (t.groups_json) {
+        try {
+          const g = JSON.parse(t.groups_json) as { groups: string[][]; sig: string };
+          groups = g.groups; // Personen-IDs; die App setzt Namen ein
+          groupsCurrent = g.sig === all.filter(s => s.kind === 'player').map(s => s.person_id).sort().join(',');
+        } catch { /* kaputt = keine Gruppen */ }
+      }
+      return {
+        id: t.id, day: t.day, clock: t.clock, startMs: t.start_ms, durationMin: t.duration_min, endMs: t.start_ms + t.duration_min * 60e3,
+        game: t.game, room: t.room, maxPlayers: t.max_players, status: t.status, description: t.description, coLead: t.co_lead,
+        host: h ? { id: h.id, name: h.name, nickname: h.nickname } : null,
+        players: all.filter(s => s.kind === 'player').map(seat), waitlist: all.filter(s => s.kind === 'wait').map(seat),
+        groups, groupsCurrent, activity: actOf.get(t.id) || [],
+      };
+    }),
+  });
+}

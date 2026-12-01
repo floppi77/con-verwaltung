@@ -1,0 +1,143 @@
+import type { Env } from './env';
+import { ApiError, json, readBody } from './http';
+import { randomToken, sha256Hex } from './crypto';
+import { checkLock, clearFails, clientIp, recordFail } from './lock';
+import { type ConRow, type PersonRow, bump, logStmt, personOf, requireOrga } from './con';
+import { nameKey, nickname, personName, pinDigits, pinHash, strongPin } from './rules';
+
+const PIN_FAILS = 5, PIN_LOCK_MS = 15 * 60e3;          // je Name + Gerät/IP
+const PIN_DAY_FAILS = 30, PIN_DAY_LOCK_MS = 24 * 3600e3; // je Name insgesamt (Schutz gegen verteiltes Raten)
+
+export const publicPerson = (p: PersonRow) => ({ id: p.id, name: p.name, nickname: p.nickname, hasPin: !!p.pin_hash, hasEmail: !!p.email });
+
+async function newPersonSession(env: Env, con: ConRow, personId: string) {
+  const token = randomToken(), now = Date.now();
+  return { token, stmt: env.DB.prepare('INSERT INTO person_sessions (token_hash, person_id, con_id, created_ms, last_ms) VALUES (?, ?, ?, ?, ?)').bind(await sha256Hex(token), personId, con.id, now, now) };
+}
+export const findPerson = (env: Env, con: ConRow, name: string) =>
+  env.DB.prepare('SELECT * FROM people WHERE con_id = ? AND name_key = ?').bind(con.id, nameKey(name)).first<PersonRow>();
+
+/**
+ * Anmelden oder neu eintragen mit Name + PIN (je Con).
+ *  - Name neu: Person anlegen (Name ≤ 12, Nickname ≤ 8, sichere PIN).
+ *  - Name mit PIN: PIN prüfen (Sperren je Name+IP und je Name am Tag).
+ *  - Name ohne PIN (von Gastgeber/Orga „ohne Handy“ eingetragen): Rückfrage; mit claim=true PIN festlegen und übernehmen.
+ */
+export async function identify(req: Request, env: Env, con: ConRow) {
+  const b = await readBody(req);
+  const raw = String(b.name ?? '').trim();
+  if (!raw) throw new ApiError(400, 'Bitte deinen Namen eingeben.');
+  const key = nameKey(raw), ipKey = 'pin:' + con.id + ':' + key + ':' + clientIp(req), dayKey = 'pinday:' + con.id + ':' + key;
+  const existing = await findPerson(env, con, raw);
+
+  if (existing?.pin_hash) {
+    await checkLock(env, dayKey, 'Für „' + existing.name + '“ gab es heute zu viele falsche PINs. Bitte die Orga fragen.');
+    await checkLock(env, ipKey);
+    const pin = pinDigits(b.pin);
+    if ((await pinHash(pin, existing.pin_salt!)) !== existing.pin_hash) {
+      await recordFail(env, dayKey, PIN_DAY_FAILS, PIN_DAY_LOCK_MS);
+      const left = await recordFail(env, ipKey, PIN_FAILS, PIN_LOCK_MS);
+      throw new ApiError(403, 'Der Name „' + existing.name + '“ ist schon vergeben und die PIN stimmt nicht.' +
+        (left ? ' Noch ' + left + (left === 1 ? ' Versuch.' : ' Versuche.') : ' Jetzt 15 Minuten gesperrt.') +
+        ' Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen, z. B. „' + existing.name.slice(0, 9) + ' P.“.', { pinWrong: true });
+    }
+    await clearFails(env, ipKey);
+    const s = await newPersonSession(env, con, existing.id);
+    await s.stmt.run();
+    return json({ token: s.token, person: publicPerson(existing), created: false });
+  }
+
+  if (existing && !existing.pin_hash) {
+    if (b.claim !== true) throw new ApiError(409, '„' + existing.name + '“ wurde ohne Handy eingetragen. Bist du das? Dann lege jetzt deine PIN fest und übernimm die Einträge.', { claimName: existing.name });
+    const pin = strongPin(b.pin), salt = randomToken(12), s = await newPersonSession(env, con, existing.id);
+    const nick = b.nickname === undefined ? existing.nickname : nickname(b.nickname);
+    await env.DB.batch([
+      env.DB.prepare('UPDATE people SET pin_hash = ?, pin_salt = ?, nickname = ? WHERE id = ? AND pin_hash IS NULL').bind(await pinHash(pin, salt), salt, nick, existing.id),
+      s.stmt, logStmt(env, { con: con.id, action: 'uebernommen', person: existing.name, actor: existing.name }), bump(env, con.id),
+    ]);
+    return json({ token: s.token, person: { ...publicPerson(existing), nickname: nick, hasPin: true }, created: false, claimed: true });
+  }
+
+  const name = personName(raw), nick = nickname(b.nickname), pin = strongPin(b.pin), salt = randomToken(12), id = crypto.randomUUID();
+  const s = await newPersonSession(env, con, id);
+  try {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO people (id, con_id, name, name_key, nickname, pin_hash, pin_salt, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, con.id, name, key, nick, await pinHash(pin, salt), salt, Date.now()),
+      s.stmt,
+    ]);
+  } catch (e) {
+    if (/UNIQUE/i.test(String((e as Error)?.message))) throw new ApiError(409, 'Den Namen „' + name + '“ hat gerade jemand anderes gewählt. Bitte einen anderen nehmen.');
+    throw e;
+  }
+  return json({ token: s.token, person: { id, name, nickname: nick, hasPin: true, hasEmail: false }, created: true });
+}
+
+/** Welche der gespeicherten Tokens gelten noch? (Ein Gerät kann mehrere Personen halten.) */
+export async function me(req: Request, env: Env, con: ConRow) {
+  const b = await readBody(req);
+  const tokens = Array.isArray(b.tokens) ? b.tokens.slice(0, 10).map(String) : [];
+  const out: { index: number; person: ReturnType<typeof publicPerson> }[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const h = await sha256Hex(tokens[i]);
+    const p = await env.DB.prepare('SELECT p.* FROM person_sessions s JOIN people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.con_id = ?').bind(h, con.id).first<PersonRow>();
+    if (p) out.push({ index: i, person: publicPerson(p) });
+  }
+  return json({ people: out });
+}
+
+export async function updateMe(req: Request, env: Env, con: ConRow) {
+  const p = (await personOf(req, env, con))!;
+  const b = await readBody(req);
+  const nick = nickname(b.nickname);
+  await env.DB.batch([env.DB.prepare('UPDATE people SET nickname = ? WHERE id = ?').bind(nick, p.id), bump(env, con.id)]);
+  return json({ person: { ...publicPerson(p), nickname: nick } });
+}
+
+/** PIN ändern: alle anderen Anmeldungen dieser Person enden (diese bleibt). */
+export async function changePin(req: Request, env: Env, con: ConRow) {
+  const p = (await personOf(req, env, con))!;
+  const b = await readBody(req);
+  const pin = strongPin(b.pin), salt = randomToken(12);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE people SET pin_hash = ?, pin_salt = ? WHERE id = ?').bind(await pinHash(pin, salt), salt, p.id),
+    env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ? AND token_hash != ?').bind(p.id, p.tokenHash),
+    logStmt(env, { con: con.id, action: 'pin-geaendert', person: p.name, actor: p.name }),
+  ]);
+  return json({ ok: true });
+}
+
+export async function logoutPerson(req: Request, env: Env, con: ConRow) {
+  const p = await personOf(req, env, con, false);
+  if (p) await env.DB.prepare('DELETE FROM person_sessions WHERE token_hash = ?').bind(p.tokenHash).run();
+  return json({ ok: true });
+}
+
+/* ---------- Orga ---------- */
+export async function orgaPeople(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const { results } = await env.DB.prepare(
+    `SELECT p.*,
+       (SELECT COUNT(*) FROM seats s JOIN game_tables t ON t.id = s.table_id WHERE s.person_id = p.id AND s.kind = 'player' AND t.status != 'deleted') AS games,
+       (SELECT COUNT(*) FROM seats s JOIN game_tables t ON t.id = s.table_id WHERE s.person_id = p.id AND s.kind = 'wait' AND t.status != 'deleted') AS waiting,
+       (SELECT COUNT(*) FROM game_tables t WHERE t.host_id = p.id AND t.status != 'deleted') AS hosting
+     FROM people p WHERE p.con_id = ? ORDER BY p.name_key`).bind(con.id).all<PersonRow & { games: number; waiting: number; hosting: number }>();
+  return json({ people: results.map(p => ({ ...publicPerson(p), games: p.games, waiting: p.waiting, hosting: p.hosting })) });
+}
+
+/** Orga setzt eine neue PIN; alle Anmeldungen der Person enden, Sperren werden aufgehoben. */
+export async function orgaSetPin(req: Request, env: Env, con: ConRow, personId: string) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req);
+  const pin = strongPin(b.pin), salt = randomToken(12);
+  const p = await env.DB.prepare('SELECT * FROM people WHERE id = ? AND con_id = ?').bind(personId, con.id).first<PersonRow>();
+  if (!p) throw new ApiError(404, 'Diese Person gibt es nicht.');
+  await env.DB.batch([
+    env.DB.prepare('UPDATE people SET pin_hash = ?, pin_salt = ? WHERE id = ?').bind(await pinHash(pin, salt), salt, p.id),
+    env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
+    env.DB.prepare("DELETE FROM lockouts WHERE key = ? OR key LIKE ?").bind('pinday:' + con.id + ':' + p.name_key, 'pin:' + con.id + ':' + p.name_key + ':%'),
+    logStmt(env, { con: con.id, action: 'pin-zurueckgesetzt', person: p.name, actor: 'Orga' }),
+    bump(env, con.id),
+  ]);
+  return json({ ok: true, name: p.name });
+}
