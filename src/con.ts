@@ -12,6 +12,11 @@ export interface ConSettings {
   signupOnlyDuring: boolean;
   /** Tische eröffnen erst ab „JJJJ-MM-TT HH:MM“ (leer = sofort). */
   tablesFrom: string;
+  /** Aussehen: Logo und Favicon (https-Adressen, leer = Standard). */
+  logoUrl: string;
+  faviconUrl: string;
+  /** Essenszeiten je Datum. */
+  essen?: Record<string, Record<string, string>>;
 }
 export const OVER_AFTER_MS = 3600e3;     // eine Stunde nach Ende: „Die Con ist vorbei“
 export const ARCHIVE_AFTER_MS = 3600e3;  // Partie eine Stunde nach ihrem Ende ins Archiv
@@ -19,7 +24,8 @@ export const ARCHIVE_AFTER_MS = 3600e3;  // Partie eine Stunde nach ihrem Ende i
 export function settingsOf(c: ConRow): ConSettings {
   let s: Partial<ConSettings> = {};
   try { s = JSON.parse(c.settings || '{}'); } catch { /* Standard */ }
-  return { signupOnlyDuring: s.signupOnlyDuring !== false, tablesFrom: typeof s.tablesFrom === 'string' ? s.tablesFrom : '' };
+  const str = (v: unknown) => typeof v === 'string' ? v : '';
+  return { ...s, signupOnlyDuring: s.signupOnlyDuring !== false, tablesFrom: str(s.tablesFrom), logoUrl: str(s.logoUrl), faviconUrl: str(s.faviconUrl) };
 }
 export function range(c: ConRow) {
   const s = settingsOf(c), tz = c.time_zone, days: { date: string; wd: number }[] = [];

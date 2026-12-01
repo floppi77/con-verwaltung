@@ -1,0 +1,206 @@
+import type { Env } from './env';
+import { ApiError, json, readBody } from './http';
+import { sha256Hex } from './crypto';
+import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf } from './con';
+import { line, multiline, nameKey, personName, nickname as nickInput } from './rules';
+import { findPerson } from './people';
+
+const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
+
+/* ================= Infos: Orga-Mitteilungen + Essenszeiten ================= */
+export const MEALS = ['fruehstueck', 'mittag', 'abend'] as const;
+export async function infosOf(env: Env, con: ConRow) {
+  const { results } = await env.DB.prepare('SELECT id, text, created_ms FROM messages WHERE con_id = ? ORDER BY created_ms DESC').bind(con.id).all<{ id: string; text: string; created_ms: number }>();
+  const essen = (settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>> }).essen || {};
+  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen };
+}
+export async function addMessage(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const text = multiline((await readBody(req)).text, 600);
+  if (!text) fail(400, 'Bitte einen Text für die Mitteilung eingeben.');
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE con_id = ?').bind(con.id).first<{ n: number }>();
+  if ((n?.n || 0) >= 30) fail(409, 'Es sind schon 30 Mitteilungen aktiv. Bitte zuerst alte löschen.');
+  await env.DB.batch([env.DB.prepare('INSERT INTO messages (id, con_id, text, created_ms) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), con.id, text, Date.now()), bump(env, con.id)]);
+  return json(await infosOf(env, con));
+}
+export async function deleteMessage(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const r = await env.DB.prepare('DELETE FROM messages WHERE id = ? AND con_id = ?').bind(String((await readBody(req)).id ?? ''), con.id).run();
+  if (!r.meta.changes) fail(404, 'Diese Mitteilung gibt es nicht mehr.');
+  await bump(env, con.id).run();
+  return json(await infosOf(env, con));
+}
+/** Essenszeiten: {'2027-11-25': {fruehstueck:'08:00–10:00', mittag:'', abend:''}, …}; leer = „noch offen“. */
+export async function saveMeals(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const essen = (await readBody(req)).essen as Record<string, Record<string, unknown>> | undefined;
+  const clean: Record<string, Record<string, string>> = {};
+  for (const d of Object.keys(essen || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) fail(400, 'Ungültiges Datum bei den Essenszeiten.');
+    const row: Record<string, string> = {};
+    for (const m of MEALS) { const v = line(essen![d]?.[m], 60, 'eine Essenszeit', false); if (v) row[m] = v; }
+    if (Object.keys(row).length) clean[d] = row;
+  }
+  const s = { ...settingsOf(con), essen: clean };
+  await env.DB.batch([env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(s), con.id), bump(env, con.id)]);
+  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean });
+}
+/** „Gelesen bis“ je Gerät (Kennung als Hash). Ohne atMs nur lesen. Nie rückwärts, nie in die Zukunft. */
+export async function seen(req: Request, env: Env, con: ConRow) {
+  const b = await readBody(req);
+  const dev = String(b.device ?? '');
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(dev)) fail(400, 'Gerätekennung fehlt.');
+  const h = await sha256Hex('seen|' + dev), at = Math.min(Number(b.atMs) || 0, Date.now());
+  if (at > 0) await env.DB.prepare('INSERT INTO seen (con_id, device_hash, seen_ms) VALUES (?, ?, ?) ON CONFLICT(con_id, device_hash) DO UPDATE SET seen_ms = max(seen_ms, excluded.seen_ms)').bind(con.id, h, at).run();
+  const r = await env.DB.prepare('SELECT seen_ms FROM seen WHERE con_id = ? AND device_hash = ?').bind(con.id, h).first<{ seen_ms: number }>();
+  return json({ seenAt: r?.seen_ms || 0 });
+}
+
+/* ================= Statistik ================= */
+/** Alle Partien der Con kompakt; die App rechnet daraus Ranglisten. Personen über ihre ID (je Con eindeutig), Spiele über den Namen. */
+export async function stats(_req: Request, env: Env, con: ConRow) {
+  const r = range(con);
+  const [tables, seats] = await env.DB.batch([
+    env.DB.prepare("SELECT t.id, t.day, t.clock, t.start_ms, t.room, t.game, t.host_id, p.name AS host_name FROM game_tables t JOIN people p ON p.id = t.host_id WHERE t.con_id = ? AND t.status != 'deleted' AND t.start_ms >= ? AND t.start_ms <= ? ORDER BY t.start_ms").bind(con.id, r.fromMs, r.toMs),
+    env.DB.prepare("SELECT s.table_id, s.person_id, p.name FROM seats s JOIN game_tables t ON t.id = s.table_id JOIN people p ON p.id = s.person_id WHERE t.con_id = ? AND t.status != 'deleted' AND s.kind = 'player'").bind(con.id),
+  ]);
+  const games: { name: string }[] = [], gi = new Map<string, number>(), people: { id: string; name: string }[] = [], pi = new Map<string, number>();
+  const game = (n: string) => { const k = nameKey(n); if (!gi.has(k)) { gi.set(k, games.length); games.push({ name: n }); } return gi.get(k)!; };
+  const person = (id: string, name: string) => { if (!pi.has(id)) { pi.set(id, people.length); people.push({ id, name }); } return pi.get(id)!; };
+  const byTable = new Map<string, number[]>();
+  for (const s of seats.results as { table_id: string; person_id: string; name: string }[]) {
+    if (!byTable.has(s.table_id)) byTable.set(s.table_id, []);
+    byTable.get(s.table_id)!.push(person(s.person_id, s.name));
+  }
+  const matches = (tables.results as { id: string; day: string; clock: string; start_ms: number; room: string; game: string; host_id: string; host_name: string }[]).map(t => {
+    const p = byTable.get(t.id) || [];
+    return { tag: t.day, uhrzeit: t.clock, startMs: t.start_ms, raum: t.room, g: game(t.game), host: person(t.host_id, t.host_name), p, n: p.length };
+  });
+  return json({ fromMs: r.fromMs, toMs: r.toMs, now: Date.now(), games, people, matches });
+}
+
+/* ================= Kalenderdatei ================= */
+const icsText = (v: string) => v.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const icsDate = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+function icsFold(line: string) {
+  const out: string[] = []; let cur = '', bytes = 0;
+  for (const ch of Array.from(line)) {
+    const cp = ch.codePointAt(0)!, b = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+    if (bytes + b > 74) { out.push(cur); cur = ' '; bytes = 1; }
+    cur += ch; bytes += b;
+  }
+  out.push(cur);
+  return out.join('\r\n');
+}
+export async function ics(_req: Request, env: Env, con: ConRow, url: URL, tableId: string) {
+  const t = await env.DB.prepare("SELECT id, game, room, start_ms, duration_min FROM game_tables WHERE id = ? AND con_id = ? AND status != 'deleted'").bind(tableId, con.id)
+    .first<{ id: string; game: string; room: string; start_ms: number; duration_min: number }>();
+  if (!t) return new Response('Diese Partie gibt es nicht mehr.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const now = Date.now(), link = url.origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t.id);
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Con-Verwaltung//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    'UID:' + t.id + '@con-verwaltung', 'DTSTAMP:' + icsDate(now), 'SEQUENCE:' + (Math.floor(now / 1000) % 2147483647),
+    'DTSTART:' + icsDate(t.start_ms), 'DTEND:' + icsDate(t.start_ms + t.duration_min * 60e3),
+    'SUMMARY:' + icsText('🎲 ' + t.game + ' (' + con.name + ')'), 'LOCATION:' + icsText(t.room),
+    'DESCRIPTION:' + icsText('Spieltisch: ' + con.name + '\nZur Partie: ' + link), 'URL:' + link,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(t.game + ' beginnt in 15 Minuten'), 'TRIGGER:-PT15M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
+  return new Response(lines.map(icsFold).join('\r\n') + '\r\n', { headers: {
+    'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="partie.ics"', 'cache-control': 'no-store' } });
+}
+
+/* ================= Mitgebrachte Spiele ================= */
+export async function broughtGames(_req: Request, env: Env, con: ConRow) {
+  const { results } = await env.DB.prepare(
+    `SELECT g.id, g.title, g.lendable, g.note, g.created_ms, p.id AS person_id, p.name, p.nickname FROM brought_games g JOIN people p ON p.id = g.person_id
+     WHERE g.con_id = ? ORDER BY g.title_key, p.name_key`).bind(con.id).all<{ id: string; title: string; lendable: number; note: string; created_ms: number; person_id: string; name: string; nickname: string }>();
+  return json({ games: results.map(g => ({ id: g.id, title: g.title, lendable: !!g.lendable, note: g.note, personId: g.person_id, name: g.name, nickname: g.nickname, createdMs: g.created_ms })) });
+}
+/** Eintragen geht jederzeit (auch vor Con-Beginn); je Person höchstens 60 Spiele. */
+export async function addBroughtGame(req: Request, env: Env, con: ConRow) {
+  const p = (await personOf(req, env, con))!;
+  const b = await readBody(req);
+  const title = line(b.title, 100, 'den Namen des Spiels'), note = line(b.note, 120, 'eine Notiz', false);
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM brought_games WHERE con_id = ? AND person_id = ?').bind(con.id, p.id).first<{ n: number }>();
+  if ((n?.n || 0) >= 60) fail(409, 'Du hast schon 60 Spiele eingetragen.');
+  try {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO brought_games (id, con_id, person_id, title, title_key, lendable, note, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(crypto.randomUUID(), con.id, p.id, title, nameKey(title), b.lendable === true ? 1 : 0, note, Date.now()),
+      bump(env, con.id),
+    ]);
+  } catch (e) { if (/UNIQUE/i.test(String((e as Error)?.message))) fail(409, '„' + title + '“ hast du schon eingetragen.'); throw e; }
+  return json({ ok: true }, 201);
+}
+async function ownGame(req: Request, env: Env, con: ConRow, id: string) {
+  const g = await env.DB.prepare('SELECT * FROM brought_games WHERE id = ? AND con_id = ?').bind(id, con.id).first<{ id: string; person_id: string }>();
+  if (!g) fail(404, 'Diesen Eintrag gibt es nicht mehr.');
+  const p = await personOf(req, env, con, false);
+  if (p?.id !== g!.person_id) await requireOrga(req, env, con);
+  return g!;
+}
+export async function updateBroughtGame(req: Request, env: Env, con: ConRow, id: string) {
+  const g = await ownGame(req, env, con, id), b = await readBody(req);
+  const title = line(b.title, 100, 'den Namen des Spiels'), note = line(b.note, 120, 'eine Notiz', false);
+  try {
+    await env.DB.batch([env.DB.prepare('UPDATE brought_games SET title = ?, title_key = ?, lendable = ?, note = ? WHERE id = ?').bind(title, nameKey(title), b.lendable === true ? 1 : 0, note, g.id), bump(env, con.id)]);
+  } catch (e) { if (/UNIQUE/i.test(String((e as Error)?.message))) fail(409, '„' + title + '“ hast du schon eingetragen.'); throw e; }
+  return json({ ok: true });
+}
+export async function deleteBroughtGame(req: Request, env: Env, con: ConRow, id: string) {
+  const g = await ownGame(req, env, con, id);
+  await env.DB.batch([env.DB.prepare('DELETE FROM brought_games WHERE id = ?').bind(g.id), bump(env, con.id)]);
+  return json({ ok: true });
+}
+
+/* ================= Orga: Personen umbenennen, PIN entfernen, löschen ================= */
+async function personById(env: Env, con: ConRow, id: string) {
+  const p = await env.DB.prepare('SELECT * FROM people WHERE id = ? AND con_id = ?').bind(id, con.id).first<PersonRow>();
+  return p || fail(404, 'Diese Person gibt es nicht.');
+}
+/** Umbenennen (Name ≤ 12, Nickname ≤ 8). Die PIN bleibt gültig, weil sie nicht am Namen hängt. */
+export async function orgaRename(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const p = await personById(env, con, id), b = await readBody(req);
+  const name = personName(b.name), nick = b.nickname === undefined ? p.nickname : nickInput(b.nickname);
+  const other = await findPerson(env, con, name);
+  if (other && other.id !== p.id) fail(409, 'Den Namen „' + other.name + '“ gibt es schon. Bitte einen anderen wählen.');
+  await env.DB.batch([
+    env.DB.prepare('UPDATE people SET name = ?, name_key = ?, nickname = ? WHERE id = ?').bind(name, nameKey(name), nick, p.id),
+    logStmt(env, { con: con.id, action: 'benutzer-umbenannt', person: name, actor: 'Orga', details: p.name + ' → ' + name }), bump(env, con.id),
+  ]);
+  return json({ ok: true, name });
+}
+/** PIN entfernen: Einträge bleiben, die Person gilt wieder als „ohne Handy“ und kann sie mit neuer PIN übernehmen. */
+export async function orgaRemovePin(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const p = await personById(env, con, id);
+  if (!p.pin_hash) fail(409, 'Für „' + p.name + '“ ist keine PIN hinterlegt.');
+  await env.DB.batch([
+    env.DB.prepare('UPDATE people SET pin_hash = NULL, pin_salt = NULL WHERE id = ?').bind(p.id),
+    env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
+    logStmt(env, { con: con.id, action: 'pin-entfernt', person: p.name, actor: 'Orga' }), bump(env, con.id),
+  ]);
+  return json({ ok: true, name: p.name });
+}
+/**
+ * Person aus allen Partien, Wartelisten und der Spieleliste entfernen; Warteliste rückt nach.
+ * Eröffnete Tische bleiben (die Person bleibt dann als Gastgeber ohne PIN stehen).
+ */
+export async function orgaDelete(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const p = await personById(env, con, id);
+  const { results: seats } = await env.DB.prepare("SELECT s.table_id, s.kind, t.game FROM seats s JOIN game_tables t ON t.id = s.table_id WHERE s.person_id = ?").bind(p.id).all<{ table_id: string; kind: string; game: string }>();
+  const hosts = await env.DB.prepare('SELECT COUNT(*) AS n FROM game_tables WHERE host_id = ?').bind(p.id).first<{ n: number }>();
+  const promote = (tid: string) => env.DB.prepare(
+    `UPDATE seats SET kind = 'player' WHERE id IN (SELECT id FROM seats WHERE table_id = ?1 AND kind = 'wait' ORDER BY created_ms, id
+     LIMIT max(0, (SELECT max_players FROM game_tables WHERE id = ?1) - (SELECT COUNT(*) FROM seats WHERE table_id = ?1 AND kind = 'player')))`).bind(tid);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM seats WHERE person_id = ?').bind(p.id),
+    ...seats.map(s => promote(s.table_id)),
+    ...seats.map(s => logStmt(env, { con: con.id, table: s.table_id, action: s.kind === 'wait' ? 'warteliste-entfernt' : 'entfernt', person: p.name, actor: 'Orga', details: 'Benutzer gelöscht', game: s.game })),
+    env.DB.prepare('DELETE FROM brought_games WHERE person_id = ?').bind(p.id),
+    hosts?.n ? env.DB.prepare('UPDATE people SET pin_hash = NULL, pin_salt = NULL, email = NULL WHERE id = ?').bind(p.id) : env.DB.prepare('DELETE FROM people WHERE id = ?').bind(p.id),
+    env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
+    logStmt(env, { con: con.id, action: 'benutzer-geloescht', person: p.name, actor: 'Orga' }), bump(env, con.id),
+  ]);
+  return json({ ok: true, name: p.name, partien: seats.filter(s => s.kind === 'player').length, warteliste: seats.filter(s => s.kind === 'wait').length, pin: !!p.pin_hash });
+}

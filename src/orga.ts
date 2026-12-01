@@ -62,6 +62,14 @@ export async function saveRooms(req: Request, env: Env, con: ConRow) {
   if (new Set(keys).size !== keys.length) fail(400, 'Jeder Raum darf nur einmal vorkommen.');
   // Umbenennen: Tische ziehen mit. Entfernte Räume dürfen keine kommenden Tische mehr haben.
   const { results: old } = await env.DB.prepare('SELECT name, name_key FROM rooms WHERE con_id = ?').bind(con.id).all<{ name: string; name_key: string }>();
+  // Raum löschen mit Umzug: Tische des alten Raums ziehen vorher in einen Raum der neuen Liste.
+  const mv = b.moveTo as { from?: string; to?: string } | undefined;
+  if (mv?.from) {
+    const to = rooms.find(r => nameKey(r.name) === nameKey(String(mv.to ?? '')));
+    const from = old.find(o => o.name_key === nameKey(String(mv.from)));
+    if (!to || !from) fail(400, 'Bitte wähle, wohin die Tische umziehen.');
+    await env.DB.prepare("UPDATE game_tables SET room = ? WHERE con_id = ? AND room = ? AND status != 'deleted'").bind(to!.name, con.id, from!.name).run();
+  }
   const renamed = rooms.filter(r => r.from && nameKey(r.from) !== nameKey(r.name) && old.some(o => o.name_key === nameKey(r.from)));
   const kept = new Set([...keys, ...renamed.map(r => nameKey(r.from))]);
   for (const o of old.filter(o => !kept.has(o.name_key))) {
@@ -95,7 +103,9 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
     `SELECT game FROM game_tables WHERE con_id = ? AND status != 'deleted' AND start_ms + duration_min * 60000 > ? AND (start_ms < ? OR start_ms > ? OR day < ? OR day > ?)`)
     .bind(con.id, Date.now(), fromMs, toMs, c.firstDay, c.lastDay).all<{ game: string }>();
   if (out.results.length) fail(409, (out.results.length === 1 ? '1 Tisch („' : out.results.length + ' Tische (z. B. „') + out.results[0].game + '“) läge' + (out.results.length === 1 ? '' : 'n') + ' außerhalb des neuen Zeitraums. Bitte erst verschieben oder löschen.');
-  const settings = { ...settingsOf(con), signupOnlyDuring: b.signupOnlyDuring !== false, tablesFrom };
+  const url = (v: unknown, label: string) => { const u = String(v ?? '').trim(); if (u && (!/^https:\/\/[^\s"'<>]+$/i.test(u) || u.length > 500)) fail(400, label + ': bitte eine vollständige Adresse mit https:// eingeben (oder leer lassen).'); return u; };
+  const settings = { ...settingsOf(con), signupOnlyDuring: b.signupOnlyDuring !== false, tablesFrom,
+    logoUrl: b.logoUrl === undefined ? settingsOf(con).logoUrl : url(b.logoUrl, 'Logo'), faviconUrl: b.faviconUrl === undefined ? settingsOf(con).faviconUrl : url(b.faviconUrl, 'Favicon') };
   const status = ['draft', 'active', 'archived'].includes(String(b.status)) ? String(b.status) : con.status;
   await env.DB.batch([
     env.DB.prepare('UPDATE cons SET name = ?, subtitle = ?, first_day = ?, last_day = ?, start_time = ?, end_time = ?, settings = ?, status = ? WHERE id = ?')

@@ -3,6 +3,7 @@ import { json } from './http';
 import { type ConRow, orgaOf, range } from './con';
 import { ApiError } from './http';
 import type { TableRow } from './tables';
+import { infosOf } from './extras';
 
 /** Aktivitäten, die auf den Karten erscheinen (das volle Protokoll bleibt in der Datenbank). */
 const SHOWN = ['beigetreten', 'abgemeldet', 'hinzugefuegt', 'entfernt', 'nachgerueckt', 'warteliste', 'warteliste-entfernt', 'uebernommen', 'eroeffnet', 'bearbeitet', 'geschlossen', 'wieder-geoeffnet'];
@@ -13,6 +14,7 @@ export function publicCon(c: ConRow) {
     slug: c.slug, name: c.name, subtitle: c.subtitle, firstDay: c.first_day, lastDay: c.last_day, startTime: c.start_time, endTime: c.end_time,
     timeZone: c.time_zone, status: c.status, days: r.days, startMs: r.startMs, endMs: r.endMs, overMs: r.overMs, fromMs: r.fromMs, toMs: r.toMs,
     tablesFromMs: r.tablesFromMs, signupOnlyDuring: r.settings.signupOnlyDuring, tablesFrom: r.settings.tablesFrom,
+    logoUrl: r.settings.logoUrl, faviconUrl: r.settings.faviconUrl,
   };
 }
 
@@ -47,7 +49,7 @@ export async function board(req: Request, env: Env, con: ConRow, url: URL) {
   }
   const seat = (s: Seat) => ({ id: s.id, personId: s.person_id, name: s.name, nickname: s.nickname, comment: s.comment, manual: !!s.manual, viaHost: s.via === 'host' });
   return json({
-    rev: con.rev, now: Date.now(), con: publicCon(con), rooms: rooms.results,
+    rev: con.rev, now: Date.now(), con: publicCon(con), rooms: rooms.results, infos: await infosOf(env, con),
     tables: (tables.results as TableRow[]).map(t => {
       const all = byTable.get(t.id) || [], h = hostOf.get(t.host_id);
       let groups: string[][] | null = null, groupsCurrent = true;
