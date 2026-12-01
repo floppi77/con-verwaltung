@@ -7,6 +7,7 @@ import { addPlayer, createTable, drawGroups, editTable, join, joinWaitlist, leav
 import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, saveSettings } from './orga';
 import { dmInbox, dmRead, sendDm } from './dm';
 import { chatUnread, getChat, postChat } from './chat';
+import { subscribe, unsubscribe } from './push';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
 import { addBroughtGame, addMessage, broughtGames, deleteBroughtGame, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, saveMeals, seen, stats, updateBroughtGame } from './extras';
 
@@ -43,6 +44,8 @@ const plain: Record<string, H> = {
   'GET dm/inbox': dmInbox,
   'POST dm/read': dmRead,
   'GET chat/unread': chatUnread,
+  'POST push/subscribe': subscribe,
+  'POST push/unsubscribe': unsubscribe,
 };
 const tableActions: Record<string, HId> = {
   edit: editTable, status: setStatus, join, leave, wait: joinWaitlist, unwait: leaveWaitlist,
@@ -50,7 +53,7 @@ const tableActions: Record<string, HId> = {
 };
 
 /** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
-const QUIET = new Set(['identify', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'orga/login', 'orga/keys', 'orga/keys/delete']);
+const QUIET = new Set(['identify', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'orga/login', 'orga/keys', 'orga/keys/delete']);
 
 /** Alles unter /api/c/<kürzel>/… */
 export async function handleConApi(req: Request, env: Env, url: URL, slug: string, rest: string): Promise<Response> {

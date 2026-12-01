@@ -1,0 +1,71 @@
+import { expect, it } from 'vitest';
+import { encryptPayload } from '../src/push';
+import { fromB64u, toB64u } from '../src/crypto';
+
+it('Web-Push-Verschlüsselung entspricht RFC 8291, Anhang A', async () => {
+  const body = await encryptPayload(fromB64u('V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24'),
+    'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', 'BTBZMqHH6r4Tts7J_aSIgg',
+    { salt: fromB64u('DGv6ra1nlYgDCS1FRnbzlw'), asPrivate: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw',
+      asPublic: 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8' });
+  const header = 'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8';
+  const ct = '8pfeW0KbunFT06SuDKoJH9Ql87S1QUrdirN6GcG7sFz1y1sqLgVi1VhjVkHsUoEsbI_0LpXMuGvnzQ';
+  expect(toB64u(body.slice(0, 86))).toBe(header);
+  expect(toB64u(body.slice(86))).toBe(ct);
+});
+
+import { exports } from 'cloudflare:workers';
+const call = async (path: string, body?: unknown, person?: string, token?: string) => {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (person) headers['x-person'] = person;
+  if (token) headers.authorization = 'Bearer ' + token;
+  const r = await (exports as any).default.fetch('https://example.com/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, data: (await r.json()) as any };
+};
+const day = (off: number) => new Date(Date.now() + off * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+
+it('Push beim Nachrücken (Abmelden, Entfernen, mehr Plätze, Person löschen); abgelaufene Abos fliegen raus', async () => {
+  const admin = (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
+    con: { name: 'Push', slug: 'push-con', firstDay: day(-1), lastDay: day(2), startTime: '00:00', endTime: '23:00' } })).data.token;
+  const C = 'c/push-con/';
+  const id = async (n: string, pin: string) => (await call(C + 'identify', { name: n, pin })).data.token;
+  const host = await id('Hanna', '4826'), a = await id('Anton', '5937'), w = await id('Willi', '7392');
+  const key = (await call('push/key')).data.publicKey;
+  expect(fromB64u(key)).toHaveLength(65);
+  // Gerät von Willi abonniert Push (Schlüssel eines „Browsers“)
+  const ua = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
+  const p256dh = toB64u(await crypto.subtle.exportKey('raw', ua.publicKey) as ArrayBuffer), auth = toB64u(crypto.getRandomValues(new Uint8Array(16)));
+  expect((await call(C + 'push/subscribe', { endpoint: 'https://push.example/abc', keys: { p256dh, auth } }, w)).status).toBe(200);
+  const sent: { url: string; headers: Headers }[] = [], orig = globalThis.fetch;
+  let status = 201;
+  globalThis.fetch = (async (input: RequestInfo, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : (input as Request).url;
+    if (url.startsWith('https://push.example/')) { sent.push({ url, headers: new Headers(init?.headers) }); return new Response(null, { status }); }
+    return orig(input as any, init);
+  }) as typeof fetch;
+  try {
+    const t = (await call(C + 'tables', { day: day(1), clock: '14:00', game: 'Azul', room: 'Saal', maxPlayers: 2, hostPlays: true }, host)).data.id;
+    await call(C + 'tables/' + t + '/join', {}, a);
+    await call(C + 'tables/' + t + '/wait', {}, w);
+    await call(C + 'tables/' + t + '/leave', {}, a); // Willi rückt nach
+    await new Promise(r => setTimeout(r, 50));
+    expect(sent).toHaveLength(1);
+    expect(sent[0].headers.get('content-encoding')).toBe('aes128gcm');
+    expect(sent[0].headers.get('authorization')).toMatch(/^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/);
+    // Person löschen (Orga) lässt nachrücken und benachrichtigt
+    const t2 = (await call(C + 'tables', { day: day(1), clock: '18:00', game: 'Heat', room: 'Saal', maxPlayers: 1, hostPlays: true }, a)).data.id;
+    await call(C + 'tables/' + t2 + '/wait', {}, w);
+    const antonId = (await call(C + 'orga/people', undefined, undefined, admin)).data.people.find((p: any) => p.name === 'Anton').id;
+    status = 410; // Abo inzwischen abgelaufen
+    await call(C + 'orga/people/' + antonId + '/delete', {}, undefined, admin);
+    await new Promise(r => setTimeout(r, 50));
+    expect(sent).toHaveLength(2);
+    const tb = (await call(C + 'board')).data.tables.find((x: any) => x.id === t2);
+    expect(tb.players.map((p: any) => p.name)).toEqual(['Willi']);
+    // 410 → Abo gelöscht: weiteres Nachrücken schickt nichts mehr
+    const t3 = (await call(C + 'tables', { day: day(1), clock: '20:00', game: 'Hanabi', room: 'Saal', maxPlayers: 1, hostPlays: true }, host)).data.id;
+    await call(C + 'tables/' + t3 + '/wait', {}, w);
+    await call(C + 'tables/' + t3 + '/leave', {}, host);
+    await new Promise(r => setTimeout(r, 50));
+    expect(sent).toHaveLength(2);
+  } finally { globalThis.fetch = orig; }
+});

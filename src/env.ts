@@ -4,4 +4,7 @@ export interface Env {
   HUB: DurableObjectNamespace;
   /** Einrichtungscode (Secret). Ohne ihn ist keine Einrichtung möglich. */
   SETUP_CODE?: string;
+  /** Pro Anfrage gesetzt: für Arbeit nach der Antwort (Push) und für Links. */
+  CTX?: ExecutionContext;
+  ORIGIN?: string;
 }

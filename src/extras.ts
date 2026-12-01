@@ -4,6 +4,7 @@ import { sha256Hex } from './crypto';
 import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf } from './con';
 import { line, multiline, nameKey, personName, nickname as nickInput } from './rules';
 import { findPerson } from './people';
+import { logPromoted, waitIds, type TableRow } from './tables';
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 
@@ -190,6 +191,8 @@ export async function orgaDelete(req: Request, env: Env, con: ConRow, id: string
   const p = await personById(env, con, id);
   const { results: seats } = await env.DB.prepare("SELECT s.table_id, s.kind, t.game FROM seats s JOIN game_tables t ON t.id = s.table_id WHERE s.person_id = ?").bind(p.id).all<{ table_id: string; kind: string; game: string }>();
   const hosts = await env.DB.prepare('SELECT COUNT(*) AS n FROM game_tables WHERE host_id = ?').bind(p.id).first<{ n: number }>();
+  const tids = [...new Set(seats.filter(s => s.kind === 'player').map(s => s.table_id))], before = new Map<string, Awaited<ReturnType<typeof waitIds>>>();
+  for (const tid of tids) before.set(tid, await waitIds(env, tid));
   const promote = (tid: string) => env.DB.prepare(
     `UPDATE seats SET kind = 'player' WHERE id IN (SELECT id FROM seats WHERE table_id = ?1 AND kind = 'wait' ORDER BY created_ms, id
      LIMIT max(0, (SELECT max_players FROM game_tables WHERE id = ?1) - (SELECT COUNT(*) FROM seats WHERE table_id = ?1 AND kind = 'player')))`).bind(tid);
@@ -205,5 +208,9 @@ export async function orgaDelete(req: Request, env: Env, con: ConRow, id: string
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
     logStmt(env, { con: con.id, action: 'benutzer-geloescht', person: p.name, actor: 'Orga' }), bump(env, con.id),
   ]);
+  for (const tid of tids) { // Nachgerückte protokollieren und benachrichtigen
+    const t = await env.DB.prepare('SELECT * FROM game_tables WHERE id = ?').bind(tid).first<TableRow>();
+    if (t) await logPromoted(env, con, t, (before.get(tid) || []).filter(w => w.person_id !== p.id));
+  }
   return json({ ok: true, name: p.name, partien: seats.filter(s => s.kind === 'player').length, warteliste: seats.filter(s => s.kind === 'wait').length, pin: !!p.pin_hash });
 }

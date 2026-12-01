@@ -5,6 +5,7 @@ import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, ver
 import { conInput, password, text } from './validate';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { handleConApi } from './conapi';
+import { pushKey } from './push';
 
 export const VERSION: string = pkg.version;
 const SESSION_MS = 30 * 864e5;           // Admin bleibt 30 Tage angemeldet
@@ -114,6 +115,8 @@ const routes: Record<string, Handler> = {
     if (t) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256Hex(t)).run();
     return json({ ok: true });
   },
+
+  'GET /api/push/key': async (req, env) => pushKey(req, env),
 
   'GET /api/admin/me': async (req, env) => json({ admin: await isAdmin(req, env) }),
 

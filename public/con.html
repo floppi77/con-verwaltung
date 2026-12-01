@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Spieltisch-Pinnwand</title>
-  <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon.svg"><meta name="theme-color" content="#1e6b3c">
+  <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1e6b3c">
   <script>try{var th=localStorage.getItem('cv.theme');if(th==='light'||th==='dark')document.documentElement.setAttribute('data-theme',th)}catch(e){}</script>
   <style>
     :root{
@@ -1322,7 +1322,48 @@
   }
 
   /* ---------- Deine nächste Partie ---------- */
-  function renderNextUp(){ renderNextUpInner(); renderMsgHint(); }
+  function renderNextUp(){ renderNextUpInner(); renderMsgHint(); renderPushHint(); }
+  /* ---------- Push: „Benachrichtigen, wenn ich nachrücke“ ---------- */
+  const KEY_PUSH = KP + 'push';
+  const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  const b64uBytes = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+  function renderPushHint(){
+    const old = $('push-hint'); if (old) old.remove();
+    const state = ls.get(KEY_PUSH);
+    if (!loaded || conOver || !myNames().length || state === 'on' || state === 'off') return;
+    if (!pushSupported && !isIOS) return;
+    if (pushSupported && Notification.permission === 'denied') return;
+    const row = el('div', 'nu-row'); row.id = 'push-hint';
+    const b = el('button', 'nu-more'); b.type = 'button'; b.append(icon('star'), 'Benachrichtigen, wenn ich von der Warteliste nachrücke');
+    b.addEventListener('click', enablePush);
+    const no = el('button', 'nu-more'); no.type = 'button'; no.append('Nicht jetzt'); no.addEventListener('click', () => { ls.set(KEY_PUSH, 'off'); renderPushHint(); });
+    row.append(b, no); const box = $('next-up'); box.hidden = false; box.append(row);
+  }
+  async function enablePush(){
+    if (isIOS && !standalone()) {
+      await confirmDialog('Erst zum Home-Bildschirm hinzufügen', 'Auf dem iPhone gibt es Benachrichtigungen nur in der App auf dem Home-Bildschirm:\n\n1. Unten auf „Teilen“ tippen (Quadrat mit Pfeil).\n2. „Zum Home-Bildschirm“ wählen.\n3. Die Pinnwand über das neue Symbol öffnen, mit Name + PIN anmelden und hier noch einmal tippen.', 'Verstanden', false, 'Schließen');
+      return;
+    }
+    if (!pushSupported) { toast('Dieser Browser kann keine Benachrichtigungen.', true); return; }
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { toast(perm === 'denied' ? 'Benachrichtigungen sind blockiert – in den Einstellungen des Browsers erlauben.' : 'Keine Benachrichtigungen.', true, 6000); renderPushHint(); return; }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(await backend.pushKey()) });
+      await backend.pushSubscribe(sub.toJSON());
+      ls.set(KEY_PUSH, 'on'); ls.set(KEY_PUSH + '.who', myNames().map(nameKey).sort().join(','));
+      toast('Benachrichtigungen an – du erfährst sofort, wenn du nachrückst.', false, 5000); renderPushHint();
+    } catch (e) { toast('Benachrichtigungen gingen nicht: ' + e.message, true, 6000); }
+  }
+  // Neue Person auf diesem Gerät angemeldet: auch für sie das Abo hinterlegen (nur wenn sich die Personen geändert haben)
+  async function syncPush(){
+    if (ls.get(KEY_PUSH) !== 'on' || !pushSupported || Notification.permission !== 'granted') return;
+    const who = myNames().map(nameKey).sort().join(','); if (!who || who === ls.get(KEY_PUSH + '.who')) return;
+    try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await backend.pushSubscribe(sub.toJSON()); ls.set(KEY_PUSH + '.who', who); } } catch (_) {}
+  }
   // Neue Nachrichten (Direktnachrichten, Flohmarkt) gut sichtbar oben anzeigen
   function renderMsgHint(){
     const n = backend.marketUnread(), box = $('next-up'), old = $('msg-hint'); if (old) old.remove();
@@ -1793,7 +1834,7 @@
       if (json !== lastJson || first) { lastJson = json; tables = data; lunch = lun; updateGameList(); if (!anyOpen()) render(); else { pendingRender = true; if ($('groupmodal').open) renderGroups(); } }
       if (archiveMode && !archiveLoading) loadArchive();
       if (paramsDone) syncAddress(); // erst nach Übernahme der neuen Daten
-      syncPins();
+      syncPins(); syncPush();
       $('status').classList.remove('err');
       $('status-txt').textContent = 'Aktualisiert '+fmtClock(Date.now());
       syncMarketDot();

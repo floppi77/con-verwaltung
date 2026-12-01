@@ -4,6 +4,8 @@ import { type ConRow, type PersonRow, type Range, bump, display, logStmt, orgaOf
 import { zonedMs } from './tz';
 import { duration, durationText, hasCoLead, isQuiz, line, makeGroups, maxPlayers, MAX_WAITLIST, multiline, nameKey, personName, tableClock } from './rules';
 import { findPerson } from './people';
+import { pushTo } from './push';
+import { whenText } from './tz';
 
 export interface TableRow {
   id: string; con_id: string; day: string; clock: string; start_ms: number; duration_min: number; game: string; room: string;
@@ -32,14 +34,20 @@ const promoteStmt = (env: Env, tableId: string) => env.DB.prepare(
   `UPDATE seats SET kind = 'player' WHERE id IN (
      SELECT id FROM seats WHERE table_id = ?1 AND kind = 'wait' ORDER BY created_ms, id
      LIMIT max(0, (SELECT max_players FROM game_tables WHERE id = ?1) - (SELECT COUNT(*) FROM seats WHERE table_id = ?1 AND kind = 'player')))`).bind(tableId);
-const waitIds = async (env: Env, tableId: string) =>
-  (await env.DB.prepare("SELECT s.id, p.name FROM seats s JOIN people p ON p.id = s.person_id WHERE s.table_id = ? AND s.kind = 'wait'").bind(tableId).all<{ id: string; name: string }>()).results;
-/** Nach dem Freiwerden: wer ist nachgerückt? → Protokoll (und ab Phase 6 Push). */
-async function logPromoted(env: Env, con: ConRow, t: TableRow, before: { id: string; name: string }[]) {
+export const waitIds = async (env: Env, tableId: string) =>
+  (await env.DB.prepare("SELECT s.id, s.person_id, p.name FROM seats s JOIN people p ON p.id = s.person_id WHERE s.table_id = ? AND s.kind = 'wait'").bind(tableId).all<{ id: string; person_id: string; name: string }>()).results;
+/** Nach dem Freiwerden: wer ist nachgerückt? → Protokoll und Push „Du bist nachgerückt“ an deren Geräte. */
+export async function logPromoted(env: Env, con: ConRow, t: TableRow, before: { id: string; person_id: string; name: string }[]) {
   if (!before.length) return [];
   const still = new Set((await waitIds(env, t.id)).map(w => w.id));
   const moved = before.filter(w => !still.has(w.id));
-  if (moved.length) await env.DB.batch(moved.map(m => logStmt(env, { con: con.id, table: t.id, action: 'nachgerueckt', person: m.name, actor: 'Warteliste', game: t.game })));
+  if (moved.length) {
+    await env.DB.batch(moved.map(m => logStmt(env, { con: con.id, table: t.id, action: 'nachgerueckt', person: m.name, actor: 'Warteliste', game: t.game })));
+    const origin = env.ORIGIN || '', job = pushTo(env, moved.map(m => m.person_id), {
+      title: 'Du bist nachgerückt! 🎉', body: t.game + ' · ' + whenText(t.start_ms, con.time_zone) + ' · ' + t.room,
+      url: origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t.id), tag: 'nachgerueckt' }, origin);
+    if (env.CTX) env.CTX.waitUntil(job); else await job;
+  }
   return moved.map(m => m.name);
 }
 
