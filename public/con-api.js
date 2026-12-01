@@ -15,6 +15,7 @@ window.createConBackend = function (slug, opts) {
   const adminToken = () => ls.get('cv.adminToken') || '';
   const orgaAuth = () => orgaToken || adminToken();
   let last = null; // letzte vollständige Pinnwand (neues Format)
+  let chatUnreadMap = {}, chatTotalMap = {};
   let lastRev = null, seenCache = null, marketUnread = 0, dmUnread = 0, pushed = false, lastFetch = 0, seenSig = null, msgStamp = null;
 
   /* ---------- HTTP ---------- */
@@ -91,7 +92,7 @@ window.createConBackend = function (slug, opts) {
     const person = p => ({ id: manage ? p.id : null, personId: p.personId, name: p.name, nick: p.nickname, kommentar: p.comment, me: ids.has(p.personId), manuell: p.manual, vomErsteller: p.viaHost });
     return {
       id: t.id, tag: t.day, spiel: t.game, raum: t.room, uhrzeit: t.clock, startMs: t.startMs, dauerMin: t.durationMin, endMs: t.endMs,
-      maxSpieler: t.maxPlayers, ersteller: t.host ? t.host.name : '', erstellerNick: t.host ? t.host.nickname : '', mitleitung: t.coLead,
+      maxSpieler: t.maxPlayers, ersteller: t.host ? t.host.name : '', erstellerNick: t.host ? t.host.nickname : '', hostId: t.host ? t.host.id : null, hostManual: !t.host || !!t.host.manual, mitleitung: t.coLead,
       beschreibung: t.description, status: STATUS[t.status] || t.status, anzahl: t.players.length,
       teilnehmer: t.players.map(person), warteliste: t.waitlist.map(person), owner: manage, own,
       gruppen, gruppenAktuell: t.groupsCurrent, ohneGruppe,
@@ -149,7 +150,7 @@ window.createConBackend = function (slug, opts) {
   let ws = null, wsOk = false, wsHellos = 0, backoff = 1000, onLive = null, onInbox = null, pingTimer = null;
   /** Dem Server sagen, welche Personen auf diesem Gerät angemeldet sind (für Nachrichten-Hinweise). */
   function registerPersons() { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ persons: Object.values(people).map(p => p.id) })); } catch { /* egal */ } }
-  async function checkInbox() { try { await api.inbox(); await api.dmInbox(); onInbox(); } catch { /* egal */ } }
+  async function checkInbox() { try { await api.inbox(); await api.dmInbox(); await api.chatUnread(); onInbox(); } catch { /* egal */ } }
   function connectLive() {
     if (!onLive || (ws && ws.readyState <= 1) || document.visibilityState === 'hidden') return;
     try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live?rev=' + (lastRev ?? 0)); } catch { return; }
@@ -188,7 +189,7 @@ window.createConBackend = function (slug, opts) {
       const sig = (b.infos.meldungen || []).map(m => m.id).join(',');
       if (seenCache == null || sig !== seenSig) { seenSig = sig; try { seenCache = (await post('seen', { device: opts.device() }, { bearer: '' })).seenAt; } catch { /* egal */ } }
       // Postfach einmal beim Start; danach meldet die Live-Verbindung neue Nachrichten nur dem Empfänger.
-      if (Object.keys(people).length && msgStamp == null) { msgStamp = 1; try { await api.inbox(); await api.dmInbox(); } catch { /* egal */ } }
+      if (Object.keys(people).length && msgStamp == null) { msgStamp = 1; try { await api.inbox(); await api.dmInbox(); await api.chatUnread(); } catch { /* egal */ } }
       return { tables: tablesOf(b), infos: b.infos, seenAt: seenCache || 0, mittag: null };
     },
     async listArchive() { const b = last || await loadBoard(true); return b.tables.filter(isArchived).sort((a, b) => b.startMs - a.startMs).map(t => ({ ...oldTable(t, false), owner: false, archiv: true, aktivitaeten: [] })); },
@@ -315,6 +316,18 @@ window.createConBackend = function (slug, opts) {
     },
     async markRead(personId, itemId, buyerId) { const p = Object.values(people).find(q => q.id === personId); if (p) await post('market/read', { itemId, buyerId }, { person: p.token, bearer: '' }); },
     marketUnread: () => marketUnread + dmUnread,
+    /* Tisch-Chat */
+    async chatGet(tableId) { const tok = seatedToken(tableId, 'player') || hostToken(tableId); if (!tok) throw new Error('Den Tisch-Chat sehen nur der Ersteller und die Mitspieler.'); const r = await get('tables/' + tableId + '/chat', { person: tok, bearer: '' }); delete chatUnreadMap[tableId]; return r; },
+    async chatSend(tableId, text) { const tok = seatedToken(tableId, 'player') || hostToken(tableId); if (!tok) throw new Error('Nur für Ersteller und Mitspieler.'); return post('tables/' + tableId + '/chat', { text }, { person: tok, bearer: '' }); },
+    async chatUnread() {
+      const map = {}, total = {};
+      for (const p of Object.values(people)) {
+        try { const r = await get('chat/unread', { person: p.token, bearer: '' }); for (const [k, v] of Object.entries(r.unread)) map[k] = (map[k] || 0) + v; for (const [k, v] of Object.entries(r.total)) total[k] = Math.max(total[k] || 0, v); } catch { /* egal */ }
+      }
+      chatUnreadMap = map; chatTotalMap = total; return map;
+    },
+    chatUnreadOf: id => chatUnreadMap[id] || 0,
+    chatTotalOf: id => chatTotalMap[id] || 0,
     /* Direktnachrichten */
     async sendDm(personId, toId, text, topic) { const p = Object.values(people).find(q => q.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('dm', { toId, text, topic }, { person: p.token, bearer: '' }); },
     async dmInbox() {

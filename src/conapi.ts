@@ -6,6 +6,7 @@ import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe
 import { addPlayer, createTable, drawGroups, editTable, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './tables';
 import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, saveSettings } from './orga';
 import { dmInbox, dmRead, sendDm } from './dm';
+import { chatUnread, getChat, postChat } from './chat';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
 import { addBroughtGame, addMessage, broughtGames, deleteBroughtGame, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, saveMeals, seen, stats, updateBroughtGame } from './extras';
 
@@ -41,6 +42,7 @@ const plain: Record<string, H> = {
   'POST dm': sendDm,
   'GET dm/inbox': dmInbox,
   'POST dm/read': dmRead,
+  'GET chat/unread': chatUnread,
 };
 const tableActions: Record<string, HId> = {
   edit: editTable, status: setStatus, join, leave, wait: joinWaitlist, unwait: leaveWaitlist,
@@ -66,7 +68,7 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   return res;
 }
 /** Nachrichten ändern die Pinnwand nicht: nur die Empfänger bekommen ein Signal. */
-const MESSAGE = /^(dm|market\/[0-9a-f-]{36}\/message)$/;
+const MESSAGE = /^(dm|market\/[0-9a-f-]{36}\/message|tables\/[0-9a-f-]{36}\/chat)$/;
 async function notifyPersons(env: Env, conId: string, ids: string[]) {
   try { await (env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notifyPersons(ids: string[]): Promise<number> }).notifyPersons(ids); }
   catch (e) { console.error('notifyPersons', e); }
@@ -89,7 +91,9 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   if (con.status === 'archived' && req.method === 'POST' && !isOrgaPath && !rest.startsWith('me')) throw new ApiError(403, 'Diese Con ist archiviert – nur noch zum Ansehen.');
   const h = plain[req.method + ' ' + rest];
   if (h) return h(req, env, con, url);
-  let m = rest.match(/^tables\/([0-9a-f-]{36})\/([a-z]+)$/);
+  let m = rest.match(/^tables\/([0-9a-f-]{36})\/chat$/);
+  if (m) return (req.method === 'GET' ? getChat : postChat)(req, env, con, m[1]);
+  m = rest.match(/^tables\/([0-9a-f-]{36})\/([a-z]+)$/);
   if (m && req.method === 'POST' && tableActions[m[2]]) return tableActions[m[2]](req, env, con, m[1]);
   m = rest.match(/^orga\/people\/([0-9a-f-]{36})\/(pin|rename|remove-pin|delete)$/);
   if (m && req.method === 'POST') return ({ pin: orgaSetPin, rename: orgaRename, 'remove-pin': orgaRemovePin, delete: orgaDelete } as Record<string, HId>)[m[2]](req, env, con, m[1]);

@@ -376,6 +376,9 @@
     .bubble{max-width:85%;padding:8px 12px;border-radius:14px;background:var(--surface-2);font-size:14.5px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
     .bubble.mine{justify-self:end;background:var(--brand-soft);color:var(--text)}
     .bubble small{display:block;color:var(--faint);font-size:11.5px;margin-top:2px}
+    .bubble b{display:block;font-size:12.5px;color:var(--brand-ink);margin-bottom:2px}
+    .bubble.host{border:1px solid color-mix(in srgb,var(--gold) 50%,transparent)}
+    .chat-n{background:var(--live);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;font-weight:800;margin-left:2px}
     .gm-add{border:1px dashed var(--border-strong);border-radius:14px;padding:12px 14px;display:grid;gap:10px}
     .gm-add .row2{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
     .gm-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
@@ -937,6 +940,16 @@
 </dialog>
 
 <!-- Statistik -->
+<dialog id="chatmodal" aria-labelledby="chat-h">
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="chat-h">Tisch-Chat</h2><p class="sub" id="chat-sub"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-b">
+    <div class="err" id="chat-error" role="alert"></div>
+    <p class="help" id="chat-help"></p>
+    <div class="bubbles" id="chat-list"></div>
+    <div class="mk-compose" id="chat-compose"><textarea id="chat-text" maxlength="500" placeholder="Nachricht an alle am Tisch …" aria-label="Nachricht"></textarea><button type="button" class="btn btn-primary" id="chat-send"><svg class="i"><use href="#i-chat"/></svg>Senden</button></div>
+  </div>
+</dialog>
+
 <dialog id="hubmodal" aria-labelledby="hub-h">
   <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="hub-h">Einstellungen</h2><p class="sub" id="hub-sub">Orga</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b"><div class="hub" id="hub-list"></div></div>
@@ -1309,7 +1322,17 @@
   }
 
   /* ---------- Deine nächste Partie ---------- */
-  function renderNextUp(){
+  function renderNextUp(){ renderNextUpInner(); renderMsgHint(); }
+  // Neue Nachrichten (Direktnachrichten, Flohmarkt) gut sichtbar oben anzeigen
+  function renderMsgHint(){
+    const n = backend.marketUnread(), box = $('next-up'), old = $('msg-hint'); if (old) old.remove();
+    if (!n || !loaded) return;
+    const row = el('div', 'nu-row'); row.id = 'msg-hint';
+    const b = el('button', 'nu-more'); b.type = 'button'; b.append(icon('chat'), (n === 1 ? '1 neue Nachricht' : n + ' neue Nachrichten'));
+    b.addEventListener('click', () => openGames('inbox')); row.append(b);
+    box.hidden = false; box.prepend(row);
+  }
+  function renderNextUpInner(){
     const box = $('next-up'), now = Date.now();
     const mine = tables.filter(t => t.teilnehmer.some(p => p.me) || t.own).filter(t => t.startMs + 30*60000 > now).sort((a,b) => a.startMs - b.startMs);
     const waiting = tables.filter(t => (t.warteliste || []).some(p => p.me));
@@ -1683,6 +1706,14 @@
       const b = btn('Mitspielen','btn-primary grow', () => openJoin(t), 'plus'); actions.append(b);
     } else if (!closed && !ended && !conOver && wl.length < 20) {
       actions.append(btn('Auf die Warteliste','btn-soft grow', () => openJoin(t, true), 'clock'));
+    }
+    // Tisch-Chat für Ersteller und Mitspieler; alle anderen können dem Ersteller schreiben (wenn er ein Handy eingetragen hat)
+    if (me || t.own) {
+      const n = backend.chatUnreadOf(t.id), tot = backend.chatTotalOf(t.id), cb = btn('Chat' + (tot && !n ? ' (' + tot + ')' : ''), 'btn-ghost btn-sm', () => openChat(t), 'chat');
+      if (n) cb.append(el('span', 'chat-n', String(n)));
+      actions.append(cb);
+    } else if (t.hostId && !t.hostManual && !conOver) {
+      actions.append(btn('Nachricht an ' + t.ersteller, 'btn-ghost btn-sm', () => openHostMsg(t), 'chat'));
     }
     if (isQuizName(t.spiel) && t.owner && !t.gruppen) actions.append(btn('Gruppen auslosen','btn-soft btn-sm', () => ownerGroups(t), 'seat'));
     if (t.owner) {
@@ -3132,6 +3163,51 @@
     paramsDone = true; syncAddress(true);
     if (p.t) focusTable(String(p.t));
   });
+  /* ---------- Tisch-Chat ---------- */
+  let chatTable = null;
+  async function loadChat(){
+    const list = $('chat-list');
+    try {
+      const r = await backend.chatGet(chatTable.id); list.replaceChildren();
+      if (!r.messages.length) list.append(el('p', 'help', 'Noch keine Nachrichten. Schreib als Erstes etwas – z. B. wer das Spiel mitbringt oder ob ihr später startet.'));
+      r.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : '') + (m.host ? ' host' : '')); if (!m.mine) b.append(el('b', null, withNick(m.name, m.nickname) + (m.host ? ' · Gastgeber' : ''))); b.append(m.text); b.append(el('small', null, fmtWhen(m.atMs))); list.append(b); });
+      list.lastElementChild && list.lastElementChild.scrollIntoView({block: 'nearest'});
+      render();
+    } catch (e) { $('chat-error').textContent = e.message; }
+  }
+  function openChat(t){
+    chatTable = t; $('chat-error').textContent = ''; $('chat-text').value = '';
+    $('chat-sub').textContent = t.spiel + ' · ' + DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr';
+    $('chat-help').textContent = 'Sehen nur ' + (t.own ? 'du und deine Mitspieler' : t.ersteller + ' und alle Mitspieler') + '. Wer sich abmeldet, sieht den Chat nicht mehr.';
+    $('chat-list').replaceChildren(el('p', 'help', 'Lädt …')); $('chatmodal').showModal(); loadChat();
+  }
+  $('chat-send').addEventListener('click', async () => {
+    const v = $('chat-text').value.trim(); if (!v) { $('chat-text').focus(); return; }
+    const b = $('chat-send'); b.disabled = true; $('chat-error').textContent = '';
+    try { await backend.chatSend(chatTable.id, v); $('chat-text').value = ''; await loadChat(); } catch (e) { $('chat-error').textContent = e.message; }
+    finally { b.disabled = false; }
+  });
+  /* ---------- Nachricht an den Ersteller eines Tisches ---------- */
+  function openHostMsg(t){
+    openGames('inbox');
+    const box = $('inbox-list'), c = el('div', 'gm-add');
+    c.append(el('b', null, 'Nachricht an ' + t.ersteller), el('p', 'help', 'Zum Tisch „' + t.spiel + '“ · ' + DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr. Die Antwort kommt hier unter „Nachrichten“.'));
+    const getName = personPicker(c);
+    const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'z. B. Kann ich auch ohne Regelkenntnis mitspielen?'; ta.setAttribute('aria-label', 'Nachricht an ' + t.ersteller);
+    const send = btn('Senden', 'btn-primary', async () => {
+      gErr(''); send.disabled = true;
+      try {
+        if (!ta.value.trim()) { ta.focus(); throw new Error('Bitte eine Nachricht eingeben.'); }
+        const name = await getName(), mePerson = backend.myPeople().find(p => nameKey(p.name) === nameKey(name));
+        await backend.sendDm(mePerson.id, t.hostId, ta.value.trim(), 'Tisch: ' + t.spiel + ' (' + SHORT[t.tag] + ' ' + t.uhrzeit + ')');
+        toast('Nachricht an ' + t.ersteller + ' gesendet'); await loadInbox();
+      } catch (e) { gErr(claimMsg(e)); }
+      finally { send.disabled = false; }
+    }, 'chat');
+    const wrap = el('div', 'mk-compose'); wrap.append(ta, send); c.append(wrap);
+    setTimeout(() => { box.prepend(c); ta.focus(); }, 400);
+  }
+
   /* ---------- Mitgebrachte Spiele ---------- */
   let games = [], gmLend = false, gmEdit = '';
   const gErr = m => { $('games-error').textContent = m || ''; };
@@ -3329,6 +3405,7 @@
     });
   }
   function syncMarketDot(){
+    renderMsgHint();
     const n = backend.marketUnread();
     ['open-games', 'mobile-games'].forEach(id => { const d = $(id).querySelector('.dot'); if (d) d.hidden = !n; });
     $('tab-inbox-n').hidden = !n; $('tab-inbox-n').textContent = String(n);
@@ -3474,7 +3551,7 @@
   }, {passive: true});
 
   // Live-Verbindung: Änderungen kommen sofort. Ohne Verbindung (z. B. Funkloch) fragt die App ersatzweise jede Minute nach.
-  backend.startLive(() => { if (!busy) refresh(); }, () => { syncMarketDot(); if ($('gamesmodal').open && gTab === 'inbox') loadInbox(); });
+  backend.startLive(() => { if (!busy) refresh(); }, () => { syncMarketDot(); if ($('gamesmodal').open && gTab === 'inbox') loadInbox(); if ($('chatmodal').open && chatTable) loadChat(); else if (!anyOpen()) render(); });
   let lastPoll = Date.now();
   setInterval(() => {
     tick();

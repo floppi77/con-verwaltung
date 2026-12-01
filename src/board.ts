@@ -36,7 +36,7 @@ export async function buildBoard(env: Env, con: ConRow) {
     env.DB.prepare(`SELECT s.id, s.table_id, s.person_id, s.kind, s.comment, s.via, s.created_ms, p.name, p.nickname, p.pin_hash IS NULL AS manual
                     FROM seats s JOIN game_tables t ON t.id = s.table_id JOIN people p ON p.id = s.person_id
                     WHERE t.con_id = ? AND t.status != 'deleted' ORDER BY s.created_ms, s.id`).bind(con.id),
-    env.DB.prepare("SELECT DISTINCT p.id, p.name, p.nickname FROM people p JOIN game_tables t ON t.host_id = p.id WHERE t.con_id = ? AND t.status != 'deleted'").bind(con.id),
+    env.DB.prepare("SELECT DISTINCT p.id, p.name, p.nickname, p.pin_hash IS NULL AS manual FROM people p JOIN game_tables t ON t.host_id = p.id WHERE t.con_id = ? AND t.status != 'deleted'").bind(con.id),
     env.DB.prepare(`SELECT table_id, action, person, actor, at_ms FROM (
                       SELECT a.*, ROW_NUMBER() OVER (PARTITION BY table_id ORDER BY id DESC) AS rn FROM activity a
                       WHERE con_id = ? AND table_id IS NOT NULL AND action IN (${SHOWN.map(() => '?').join(',')})) WHERE rn <= 10 ORDER BY table_id, at_ms DESC`)
@@ -52,7 +52,7 @@ export async function buildBoard(env: Env, con: ConRow) {
   type Seat = { id: string; table_id: string; person_id: string; kind: string; comment: string; via: string; created_ms: number; name: string; nickname: string; manual: number };
   const byTable = new Map<string, Seat[]>();
   for (const s of seats.results as Seat[]) { if (!byTable.has(s.table_id)) byTable.set(s.table_id, []); byTable.get(s.table_id)!.push(s); }
-  const hostOf = new Map((hosts.results as { id: string; name: string; nickname: string }[]).map(h => [h.id, h]));
+  const hostOf = new Map((hosts.results as { id: string; name: string; nickname: string; manual: number }[]).map(h => [h.id, h]));
   const actOf = new Map<string, unknown[]>();
   for (const a of acts.results as { table_id: string; action: string; person: string; actor: string; at_ms: number }[]) {
     if (!actOf.has(a.table_id)) actOf.set(a.table_id, []);
@@ -75,7 +75,7 @@ export async function buildBoard(env: Env, con: ConRow) {
       return {
         id: t.id, day: t.day, clock: t.clock, startMs: t.start_ms, durationMin: t.duration_min, endMs: t.start_ms + t.duration_min * 60e3,
         game: t.game, room: t.room, maxPlayers: t.max_players, status: t.status, description: t.description, coLead: t.co_lead,
-        host: h ? { id: h.id, name: h.name, nickname: h.nickname } : null,
+        host: h ? { id: h.id, name: h.name, nickname: h.nickname, manual: !!h.manual } : null,
         players: all.filter(s => s.kind === 'player').map(seat), waitlist: all.filter(s => s.kind === 'wait').map(seat),
         groups, groupsCurrent, activity: actOf.get(t.id) || [],
       };
