@@ -189,8 +189,33 @@ function renderHome(main) {
     ...(live.length ? [] : [el('div', { class: 'card empty' }, el('div', { class: 'big', text: '🎲' }), el('p', { text: 'Gerade ist keine Con geplant.' }))]),
     ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts) : []),
     ...sec('Vergangene Cons', past),
-  ];
+    admin ? mailCard() : null,
+  ].filter(Boolean);
   main.replaceChildren(...nodes);
+}
+
+/* ---------- E-Mail-Versand (Admin): Mail-Relay für „PIN vergessen“ ---------- */
+function mailCard() {
+  const box = el('div', { class: 'card', style: 'margin-top:26px;display:grid;gap:10px' });
+  const st = el('p', { class: 'help', text: 'Lädt …' }), err = el('div', { class: 'err', role: 'alert' });
+  const inp = (ph, type) => el('input', { type: type || 'text', placeholder: ph, autocomplete: 'off', style: 'width:100%;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px' });
+  const url = inp('https://script.google.com/macros/s/…/exec'), secret = inp('Geheimer Schlüssel (mind. 16 Zeichen)'), to = inp('Deine E-Mail für einen Test', 'email');
+  const gen = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/[+/=]/g, ''); };
+  const b = (t, cls, fn) => el('button', { class: 'btn btn-sm ' + cls, type: 'button', text: t, onclick: fn });
+  box.append(el('h2', { style: 'margin:0;font-size:18px', text: 'E-Mail-Versand für „PIN vergessen“' }),
+    el('p', { class: 'help', text: 'Mails gehen über ein kleines Apps-Script aus deinem Google-Konto. Anleitung: docs/E-Mail-Versand.md im Projekt (Skript: tools/mail-relay.gs).' }), st, err,
+    url, el('div', { class: 'row', style: 'justify-content:flex-start' }, secret, b('Schlüssel vorschlagen', 'btn-ghost', () => { secret.value = gen(); })),
+    el('div', { class: 'row', style: 'justify-content:flex-start' }, b('Speichern', 'btn-primary', async () => {
+      err.textContent = '';
+      try { const r = await api('admin/mail', { url: url.value.trim(), secret: secret.value.trim() }); toast(r.configured ? 'Gespeichert.' : 'E-Mail-Versand ausgeschaltet.'); load2(); } catch (e) { err.textContent = e.message; }
+    })),
+    el('div', { class: 'row', style: 'justify-content:flex-start' }, to, b('Testmail senden', 'btn-soft', async () => {
+      err.textContent = '';
+      try { await api('admin/mail/test', { to: to.value.trim() }); toast('Testmail verschickt – bitte Posteingang prüfen.'); } catch (e) { err.textContent = e.message; }
+    })));
+  const load2 = async () => { try { const r = await api('admin/mail'); st.textContent = r.configured ? '✓ Eingerichtet. Personen können ihre PIN per E-Mail zurücksetzen.' : 'Noch nicht eingerichtet – PINs setzt nur die Orga zurück.'; if (r.url) url.value = r.url; } catch (e) { st.textContent = e.message; } };
+  load2();
+  return box;
 }
 
 /* ---------- Neue Con (Admin) ---------- */

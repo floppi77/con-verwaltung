@@ -6,6 +6,7 @@ import { conInput, password, text } from './validate';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { handleConApi } from './conapi';
 import { pushKey } from './push';
+import { getMailCfg, saveMailCfg, testMail } from './mail';
 
 export const VERSION: string = pkg.version;
 const SESSION_MS = 30 * 864e5;           // Admin bleibt 30 Tage angemeldet
@@ -117,6 +118,9 @@ const routes: Record<string, Handler> = {
   },
 
   'GET /api/push/key': async (req, env) => pushKey(req, env),
+  'GET /api/admin/mail': async (req, env) => { await requireAdmin(req, env); return getMailCfg(env); },
+  'POST /api/admin/mail': async (req, env) => { await requireAdmin(req, env); return saveMailCfg(env, await readBody(req)); },
+  'POST /api/admin/mail/test': async (req, env) => { await requireAdmin(req, env); return testMail(env, await readBody(req)); },
 
   'GET /api/admin/me': async (req, env) => json({ admin: await isAdmin(req, env) }),
 

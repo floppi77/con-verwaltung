@@ -911,6 +911,7 @@
       <h3>Schon eingetragen? Name + PIN</h3>
       <div class="recrow"><input type="text" id="rec-name" maxlength="50" placeholder="Dein Name" autocomplete="nickname" aria-label="Dein Name"><input type="text" id="rec-pin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="PIN" aria-label="PIN" enterkeyhint="go"></div>
       <button type="button" class="btn btn-primary" id="rec-go">Wiedererkennen</button>
+      <button type="button" class="more" id="rec-forgot" style="margin-top:6px">PIN vergessen?</button>
     </section>
     <section class="dlg-sec" id="pin-mine" hidden><h3>Deine PIN</h3><div id="pin-list" style="display:grid;gap:8px"></div></section>
     <section class="dlg-sec" id="pin-orga" hidden>
@@ -918,7 +919,7 @@
       <button type="button" class="btn btn-soft" id="orga-pin-go">Benutzerverwaltung öffnen</button>
       <span class="help">Neue PIN vergeben (z. B. bei vergessener PIN), Namen ändern oder Personen löschen.</span>
     </section>
-    <div class="tipbox"><b>Tipp:</b> Öffne die Pinnwand direkt in Safari oder Chrome (nicht im Browser von WhatsApp &amp; Co.) und füge sie zum Home-Bildschirm hinzu (Safari: Teilen › „Zum Home-Bildschirm“). Dann erkennt sie dich meist ganz ohne PIN.</div>
+    <div class="tipbox"><b>Tipp:</b> Öffne die Pinnwand direkt in Safari oder Chrome (nicht im Browser von WhatsApp &amp; Co.) und füge sie zum Home-Bildschirm hinzu (Safari: Teilen › „Zum Home-Bildschirm“). Dann bleibst du angemeldet und kannst Benachrichtigungen einschalten.</div>
   </div>
 </dialog>
 
@@ -2978,7 +2979,16 @@
         try { await call('changePin', n, inp.value.trim(), auth()); rememberPin(n); pinMissing = pinMissing.filter(x => nameKey(x) !== nameKey(n)); toast('PIN für „' + n + '“ gespeichert – gut merken!'); renderNextUp(); renderPinList(withPin.concat([n])); }
         catch (e) { $('rec-error').textContent = e.message; }
       });
-      ed.append(inp, save); row.append(info, tg, ed); list.append(row);
+      ed.append(inp, save); row.append(info, tg, ed);
+      // Freiwillige E-Mail nur für „PIN vergessen“ (sieht niemand, auch nicht die Orga)
+      const mail = el('div', 'pin-edit'); const mi = el('input'); mi.type = 'email'; mi.placeholder = 'E-Mail für „PIN vergessen“ (freiwillig)'; mi.autocomplete = 'email'; mi.setAttribute('aria-label', 'E-Mail für ' + n);
+      mi.style.cssText = 'flex:1;min-width:0;min-height:42px;border-radius:10px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:6px 10px;font-size:16px';
+      const ms = btn('Speichern', 'btn-ghost btn-sm', async () => {
+        $('rec-error').textContent = '';
+        try { const r = await backend.setEmail(n, mi.value.trim()); toast(r.hasEmail ? (r.mailReady ? 'E-Mail gespeichert – damit kannst du eine vergessene PIN selbst zurücksetzen.' : 'E-Mail gespeichert. Der Versand ist noch nicht eingerichtet; bis dahin hilft die Orga.') : 'E-Mail entfernt.', false, 6000); }
+        catch (e) { $('rec-error').textContent = e.message; }
+      });
+      mail.append(mi, ms); row.append(mail); list.append(row);
     });
   }
   async function openDevice(intro, prefillName){
@@ -3038,6 +3048,30 @@
     finally { b.disabled = false; b.classList.remove('loading'); }
   });
   $('orga-pin-go').addEventListener('click', () => { $('devicemodal').close(); openUsers(); });
+  /* ---------- PIN vergessen: Link per E-Mail ---------- */
+  $('rec-forgot').addEventListener('click', async () => {
+    const name = $('rec-name').value.trim();
+    if (!name) { $('rec-error').textContent = 'Bitte zuerst deinen Namen eintragen, dann noch einmal auf „PIN vergessen?“ tippen.'; $('rec-name').focus(); return; }
+    try { const r = await backend.requestReset(name); $('rec-error').textContent = ''; await confirmDialog('PIN vergessen', r.message, 'OK', false, 'Schließen'); }
+    catch (e) { $('rec-error').textContent = e.message; }
+  });
+  // Link aus der Mail: …/c/<kürzel>#reset=<token> → neue PIN festlegen
+  (async () => {
+    const m = location.hash.match(/^#reset=([\w-]{20,})$/); if (!m) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+    const d = el('dialog'); d.setAttribute('aria-label', 'Neue PIN');
+    const f = el('form'); f.noValidate = true; f.style.cssText = 'display:grid;gap:12px;padding:18px';
+    const err = el('div', 'err'); const inp = pinInput('Neue PIN', 'Neue PIN');
+    inp.style.cssText = 'min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:20px';
+    const ok = el('button', 'btn btn-primary', 'PIN speichern'); ok.type = 'submit';
+    f.append(el('h2', null, 'Neue PIN festlegen'), el('p', 'help', '4 Ziffern, nicht zu leicht zu erraten. Danach bist du auf diesem Gerät angemeldet; andere Geräte melden sich mit der neuen PIN neu an.'), err, inp, ok);
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault(); err.textContent = ''; ok.disabled = true;
+      try { const p = await backend.confirmReset(m[1], inp.value.trim()); d.close(); lastJson = ''; clearCache(); await refresh(); toast('Neue PIN gespeichert. Willkommen zurück, ' + p.name + '!', false, 6000); }
+      catch (e) { err.textContent = e.message; } finally { ok.disabled = false; }
+    });
+    d.append(f); document.body.append(d); d.showModal(); inp.focus();
+  })();
   $('open-device').addEventListener('click', () => openDevice());
   async function adoptToken(t, who){
     if (!/^[0-9a-f]{64}$/.test(t) || t === token) return;

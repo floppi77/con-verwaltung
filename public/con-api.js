@@ -316,6 +316,14 @@ window.createConBackend = function (slug, opts) {
     },
     async markRead(personId, itemId, buyerId) { const p = Object.values(people).find(q => q.id === personId); if (p) await post('market/read', { itemId, buyerId }, { person: p.token, bearer: '' }); },
     marketUnread: () => marketUnread + dmUnread,
+    /* E-Mail / PIN vergessen */
+    async setEmail(name, email) { const p = people[nameKey(name)]; if (!p) throw new Error('Unbekannte Person.'); return post('me/email', { email }, { person: p.token, bearer: '' }); },
+    async requestReset(name) { return post('pin-reset/request', { name }, { bearer: '' }); },
+    async confirmReset(token, pin) {
+      const r = await post('pin-reset/confirm', { token, pin }, { bearer: '' });
+      people[nameKey(r.person.name)] = { token: r.token, id: r.person.id, name: r.person.name, nickname: r.person.nickname }; savePeople();
+      return r.person;
+    },
     /* Push */
     async pushKey() { const r = await fetch('/api/push/key'); return (await r.json()).publicKey; },
     async pushSubscribe(sub) { let ok = 0; for (const p of Object.values(people)) { try { await post('push/subscribe', sub, { person: p.token, bearer: '' }); ok++; } catch { /* egal */ } } return ok; },
