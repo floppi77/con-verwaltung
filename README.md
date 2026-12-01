@@ -56,3 +56,9 @@ npm run deploy                       # Migrationen + Worker
 ```
 
 Danach die angezeigte Adresse öffnen und mit dem Einrichtungscode Admin-Passwort und erste Con festlegen. Ohne `SETUP_CODE` bleibt die Einrichtung gesperrt.
+
+## Lizenz
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): Der Code ist offen einsehbar. Jeder darf ihn nutzen, ändern und weitergeben, auch für eine eigene Con – aber nicht kommerziell. Privat, im Verein, für Hobby-Cons und für gemeinnützige Organisationen ist alles erlaubt; wer damit Geld verdienen will (z. B. als bezahlter Dienst), braucht eine eigene Erlaubnis.
+
+Kurz: Kein „Open Source“ im strengen Sinn (die Definition verbietet Einschränkungen der Nutzung), sondern „Source-available“.
