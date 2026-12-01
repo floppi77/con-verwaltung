@@ -20,7 +20,8 @@ interface Slot { id: string; poll_id: string; day: string; meal: Meal; deadline_
 const dietsOf = (p: Poll) => p.diets ? p.diets.split(',').filter(d => DIETS.includes(d)) : [];
 const slotLabel = (s: Slot) => MEALS[s.meal] + ' ' + s.day.slice(8, 10) + '.' + s.day.slice(5, 7) + '.';
 
-export async function pollsOf(env: Env, con: ConRow, all: boolean) {
+/** counts=false: ohne Summen (für alle); Summen und Namen sieht nur die Orga. */
+export async function pollsOf(env: Env, con: ConRow, all: boolean, withCounts = true) {
   const polls = (await env.DB.prepare(`SELECT * FROM meal_polls WHERE con_id = ? ${all ? '' : 'AND active = 1'} ORDER BY created_ms`).bind(con.id).all<Poll>()).results;
   if (!polls.length) return [];
   const ids = polls.map(p => p.id), qs = ids.map(() => '?').join(',');
@@ -36,14 +37,14 @@ export async function pollsOf(env: Env, con: ConRow, all: boolean) {
   }
   return polls.map(p => ({
     id: p.id, title: p.title, active: !!p.active, openFromMs: p.open_from_ms, diets: dietsOf(p), note: p.note,
-    slots: (slots.results as Slot[]).filter(s => s.poll_id === p.id).map(s => ({ id: s.id, day: s.day, meal: s.meal, label: slotLabel(s), deadlineMs: s.deadline_ms, counts: cnt.get(s.id) || { total: 0, normal: 0, veg: 0, vegan: 0 } })),
+    slots: (slots.results as Slot[]).filter(s => s.poll_id === p.id).map(s => ({ id: s.id, day: s.day, meal: s.meal, label: slotLabel(s), deadlineMs: s.deadline_ms, ...(withCounts ? { counts: cnt.get(s.id) || { total: 0, normal: 0, veg: 0, vegan: 0 } } : {}) })),
   }));
 }
 
 /** Öffentlich: aktive Abfragen mit Summen je Mahlzeit (Orga sieht auch inaktive). */
 export async function listMeals(req: Request, env: Env, con: ConRow) {
   const orga = (await orgaOf(req, env, con)).orga;
-  return json({ polls: await pollsOf(env, con, orga), meals: MEALS });
+  return json({ polls: await pollsOf(env, con, orga, orga), meals: MEALS });
 }
 
 /** Eigene Antworten der handelnden Person. */

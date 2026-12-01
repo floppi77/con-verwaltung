@@ -15,7 +15,7 @@ window.createConBackend = function (slug, opts) {
   const adminToken = () => ls.get('cv.adminToken') || '';
   const orgaAuth = () => orgaToken || adminToken();
   let last = null; // letzte vollständige Pinnwand (neues Format)
-  let chatUnreadMap = {}, chatTotalMap = {};
+  let chatUnreadMap = {}, chatTotalMap = {}, mealDone = new Set(), mealDoneLoaded = false;
   let lastRev = null, seenCache = null, marketUnread = 0, dmUnread = 0, pushed = false, lastFetch = 0, seenSig = null, msgStamp = null;
 
   /* ---------- HTTP ---------- */
@@ -189,7 +189,7 @@ window.createConBackend = function (slug, opts) {
       const sig = (b.infos.meldungen || []).map(m => m.id).join(',');
       if (seenCache == null || sig !== seenSig) { seenSig = sig; try { seenCache = (await post('seen', { device: opts.device() }, { bearer: '' })).seenAt; } catch { /* egal */ } }
       // Postfach einmal beim Start; danach meldet die Live-Verbindung neue Nachrichten nur dem Empfänger.
-      if (Object.keys(people).length && msgStamp == null) { msgStamp = 1; try { await api.inbox(); await api.dmInbox(); await api.chatUnread(); } catch { /* egal */ } }
+      if (Object.keys(people).length && msgStamp == null) { msgStamp = 1; try { await api.inbox(); await api.dmInbox(); await api.chatUnread(); if ((b.meals || []).length) await api.loadMealDone(); } catch { /* egal */ } }
       return { tables: tablesOf(b), infos: b.infos, seenAt: seenCache || 0, mittag: null };
     },
     async listArchive() { const b = last || await loadBoard(true); return b.tables.filter(isArchived).sort((a, b) => b.startMs - a.startMs).map(t => ({ ...oldTable(t, false), owner: false, archiv: true, aktivitaeten: [] })); },
@@ -324,6 +324,15 @@ window.createConBackend = function (slug, opts) {
     marketUnread: () => marketUnread + dmUnread,
     /* Essensabfragen */
     mealPolls: () => (last && last.meals) || [],
+    /** Hat eine Person dieses Geräts die Abfrage schon beantwortet? (einmal beim Start abgefragt) */
+    mealAnswered: id => mealDone.has(id),
+    markMealAnswered: (id, yes) => { if (yes) mealDone.add(id); else mealDone.delete(id); },
+    async loadMealDone() {
+      mealDone = new Set();
+      for (const p of Object.values(people)) { try { const r = await get('meals/mine', { person: p.token, bearer: '' }); r.entries.forEach(e => mealDone.add(e.poll_id)); } catch { /* egal */ } }
+      mealDoneLoaded = true; return mealDone;
+    },
+    mealDoneLoaded: () => mealDoneLoaded,
     async listMealsOrga() { return (await get('meals')).polls; },
     async myMeals(personId) { const p = Object.values(people).find(q => q.id === personId); if (!p) return { entries: [], slots: [] }; return get('meals/mine', { person: p.token, bearer: '' }); },
     async answerMeal(pollId, personId, x) { const p = Object.values(people).find(q => q.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('meals/' + pollId + '/answer', x, { person: p.token }); },

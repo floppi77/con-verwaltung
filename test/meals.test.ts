@@ -23,7 +23,7 @@ it('Essensabfrage: Tage/Mahlzeiten wählbar, vor Con-Beginn offen, Ernährungsfo
     slots: [{ day: day(10), meal: 'abend' }, { day: day(11), meal: 'mittag' }, { day: day(12), meal: 'mittag', deadline: yesterdayStamp }, { day: day(11), meal: 'ganztag' }] }, { token: admin });
   expect(save.status).toBe(200);
   const pid = save.data.id;
-  const pub = (await call(C + 'meals')).data.polls[0];
+  const pub = (await call(C + 'meals', undefined, { token: admin })).data.polls[0];
   expect(pub.diets).toEqual(['veg', 'vegan']);
   expect(pub.slots.map((s: any) => s.meal)).toEqual(['abend', 'ganztag', 'mittag', 'mittag']); // ganzer Tag steht vor den Mahlzeiten
   const [abend, ganztag, mittag, closed] = pub.slots;
@@ -34,7 +34,9 @@ it('Essensabfrage: Tage/Mahlzeiten wählbar, vor Con-Beginn offen, Ernährungsfo
   expect((await call(C + 'meals/' + pid + '/answer', { slots: [abend.id], diet: 'halal' }, { person: bert })).data.error).toMatch(/nicht angeboten/);
   expect((await call(C + 'meals/' + pid + '/answer', { slots: [closed.id] }, { person: bert })).data.error).toMatch(/Schluss vorbei/);
   await call(C + 'meals/' + pid + '/answer', { slots: [abend.id] }, { person: bert });
-  const b = (await call(C + 'board')).data.meals[0]; // Summen kommen mit der Pinnwand (ohne Namen)
+  expect((await call(C + 'board')).data.meals[0].slots[0].counts).toBeUndefined(); // Pinnwand: keine Summen
+  expect((await call(C + 'meals')).data.polls[0].slots[0].counts).toBeUndefined();  // öffentlich: keine Summen
+  const b = (await call(C + 'meals', undefined, { token: admin })).data.polls[0];      // Orga: Summen
   expect(b.slots[0].counts).toEqual({ total: 2, normal: 1, veg: 0, vegan: 1 });
   expect(b.slots[1].counts.total).toBe(1); // ganzer Tag: Carl
   expect(b.slots[2].counts.total).toBe(1);
@@ -46,7 +48,7 @@ it('Essensabfrage: Tage/Mahlzeiten wählbar, vor Con-Beginn offen, Ernährungsfo
   expect(rep.people.filter((p: any) => p.slotId === abend.id).map((p: any) => p.name + ':' + p.diet)).toEqual(['Anna:vegan', 'Bert:normal']);
   // Bearbeiten: Mahlzeit entfernen löscht ihre Antworten, andere bleiben
   await call(C + 'orga/mealpolls', { id: pid, title: 'Essen am Wochenende', diets: ['veg', 'vegan'], slots: [{ day: day(10), meal: 'abend' }] }, { token: admin });
-  const after = (await call(C + 'meals')).data.polls[0];
+  const after = (await call(C + 'meals', undefined, { token: admin })).data.polls[0];
   expect(after.slots).toHaveLength(1); expect(after.slots[0].id).toBe(abend.id); expect(after.slots[0].counts.total).toBe(2);
   // Inaktiv: öffentlich unsichtbar, Antworten gesperrt
   await call(C + 'orga/mealpolls', { id: pid, title: 'x', active: false, slots: [{ day: day(10), meal: 'abend' }] }, { token: admin });

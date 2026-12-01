@@ -1196,6 +1196,7 @@
   let todayKey = todayOf();
   let active = todayKey || dayKeys[0], tables = [], lunch = null, loaded = false, lastJson = '', busy = false; // lunch = Mittagessen-Abfrage (oder null)
   let filterFree = false, filterMine = false, query = '';
+  let mealOpen = '', mealMine = {}; const mealShow = new Set(); // Essensabfrage (vor dem ersten Zeichnen anlegen)
   let editing = null, joining = null, commenting = null, managingPeople = null, userPickedDay = false;
   const expanded = new Set();
 
@@ -1338,7 +1339,16 @@
   }
 
   /* ---------- Deine nächste Partie ---------- */
-  function renderNextUp(){ renderNextUpInner(); renderMsgHint(); renderPushHint(); }
+  function renderNextUp(){ renderNextUpInner(); renderMsgHint(); renderPushHint(); renderMealHint(); }
+  function renderMealHint(){
+    const old = $('meal-hint'); if (old) old.remove();
+    const done = backend.mealPolls().filter(p => backend.mealAnswered(p.id) && !mealShow.has(p.id));
+    if (!loaded || !done.length) return;
+    const row = el('div', 'nu-row'); row.id = 'meal-hint';
+    done.forEach(p => { const b = el('button', 'nu-more'); b.type = 'button'; b.append('🍽️ Essen: meine Auswahl' + (done.length > 1 ? ' (' + p.title + ')' : ''));
+      b.addEventListener('click', () => { mealShow.add(p.id); mealOpen = p.id; render(); const c = document.querySelector('.card[data-meal="' + CSS.escape(p.id) + '"]'); if (c) c.scrollIntoView({block: 'center', behavior: 'smooth'}); }); row.append(b); });
+    const box = $('next-up'); box.hidden = false; box.append(row);
+  }
   /* ---------- Push: „Benachrichtigen, wenn ich nachrücke“ ---------- */
   const KEY_PUSH = KP + 'push';
   const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -1545,7 +1555,8 @@
     else { c.append(el('b', null, dayAll.length), dayAll.length === 1 ? ' Partie' : ' Partien', ' · ', el('b', null, seats), seats === 1 ? ' freier Platz' : ' freie Plätze'); }
 
     if (lunch && !all && active === lunch.tag) list.append(lunchCard(lunch)); // angepinnt, unabhängig von Filtern
-    backend.mealPolls().forEach(p => list.append(mealCard(p))); // Essensabfragen: angepinnt oben
+    // Essensabfrage: einmal zeigen, bis jemand von diesem Gerät abgeschickt hat (danach über „Essen: meine Auswahl“)
+    backend.mealPolls().filter(p => mealShow.has(p.id) || !backend.mealAnswered(p.id)).forEach(p => list.append(mealCard(p)));
     if (!data.length) { if (!conOver) list.append(emptyState(dayAll.length > 0)); return; }
 
     const groups = new Map();
@@ -3280,20 +3291,19 @@
   /* ---------- Essensabfragen ---------- */
   const MEAL = {ganztag: 'Ganzer Tag', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen'};
   const DIET = {normal: 'normal', veg: 'vegetarisch', vegan: 'vegan'};
-  let mealOpen = '', mealMine = {};
   const mealCount = c => c.total + (c.total === 1 ? ' Person' : ' Personen') + (c.veg || c.vegan ? ' (' + [c.veg ? c.veg + ' veg.' : '', c.vegan ? c.vegan + ' vegan' : ''].filter(Boolean).join(', ') + ')' : '');
   function mealCard(p){
     const now = Date.now(), notYet = p.openFromMs > now, open = mealOpen === p.id;
     const c = el('article', 'card lunch'); c.dataset.meal = p.id;
-    const top = el('div', 'card-top'); top.append(el('span', 'badge pinned', '📌 Angepinnt'));
-    const myCount = (mealMine[p.id] || {slots: []}).slots.length; if (myCount) { const b = el('span', 'badge me'); b.append(icon('check'), 'Du bist eingetragen'); top.append(b); }
+    const top = el('div', 'card-top'); top.append(el('span', 'badge pinned', '🍽️ Essensabfrage'));
+    const myCount = (mealMine[p.id] || {slots: []}).slots.length || (backend.mealAnswered(p.id) ? 1 : 0); if (myCount) { const b = el('span', 'badge me'); b.append(icon('check'), 'Du bist eingetragen'); top.append(b); }
     c.append(top, el('h3', 'game', '🍽️ ' + p.title));
     if (p.note) c.append(el('p', 'lunch-q', p.note));
     const list = el('div', 'meal-list');
     p.slots.forEach(s => {
       const r = el('div', 'meal-row' + (now >= s.deadlineMs ? ' done' : ''));
-      r.append(el('b', null, SHORT[s.day] + ' · ' + MEAL[s.meal]), el('span', 'meal-n', mealCount(s.counts)),
-        el('small', null, now >= s.deadlineMs ? 'Schluss war ' + whenTxt(s.deadlineMs) : 'bis ' + whenTxt(s.deadlineMs)));
+      r.append(el('b', null, DAYS[s.day] + ' · ' + MEAL[s.meal]), el('span', 'meal-n', s.counts ? mealCount(s.counts) : ''),
+        el('small', null, now >= s.deadlineMs ? 'Schluss war ' + whenTxt(s.deadlineMs) : 'eintragen bis ' + whenTxt(s.deadlineMs)));
       list.append(r);
     });
     c.append(list);
@@ -3329,10 +3339,11 @@
         if (!who) { const name = await getName(); who = backend.myPeople().find(x => nameKey(x.name) === nameKey(name)).id; }
         const slots = boxes.filter(b => b.checked).map(b => b.value), d = diet ? diet.find(x => x.checked).value : 'normal';
         await backend.answerMeal(p.id, who, {slots, diet: d, note: note.value.trim()});
-        mealMine[p.id] = {slots}; mealOpen = ''; toast(slots.length ? 'Eingetragen – guten Appetit!' : 'Ausgetragen.'); lastJson = ''; refresh();
+        mealMine[p.id] = {slots}; mealOpen = ''; backend.markMealAnswered(p.id, true); mealShow.delete(p.id);
+        toast(slots.length ? 'Eingetragen – danke! Ändern kannst du es oben über „Essen: meine Auswahl“.' : 'Gespeichert: Du isst nicht mit.', false, 5000); lastJson = ''; refresh();
       } catch (e) { err.textContent = claimMsg(e); } finally { save.disabled = false; }
     }, 'check');
-    const row = el('div', 'row2'); row.append(btn('Abbrechen', 'btn-ghost', () => { mealOpen = ''; render(); }), save); f.append(row);
+    const row = el('div', 'row2'); row.append(btn('Abbrechen', 'btn-ghost', () => { mealOpen = ''; mealShow.delete(p.id); render(); }), save); f.append(row);
     c.append(f); fill();
     return c;
   }

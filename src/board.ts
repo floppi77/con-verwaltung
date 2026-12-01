@@ -62,7 +62,7 @@ export async function buildBoard(env: Env, con: ConRow) {
   const seat = (s: Seat) => ({ id: s.id, personId: s.person_id, name: s.name, nickname: s.nickname, comment: s.comment, manual: !!s.manual, viaHost: s.via === 'host' });
   return {
     rev: con.rev, now: Date.now(), con: publicCon(con), rooms: rooms.results, infos: await infosOf(env, con),
-    meals: await pollsOf(env, con, false), // aktive Essensabfragen mit Summen (keine Namen)
+    meals: await pollsOf(env, con, false, false), // aktive Essensabfragen ohne Summen (die sieht nur die Orga)
     marketStamp: (ms?.n || 0) + ':' + (ms?.last || 0),
     tables: (tables.results as TableRow[]).map(t => {
       const all = byTable.get(t.id) || [], h = hostOf.get(t.host_id);
