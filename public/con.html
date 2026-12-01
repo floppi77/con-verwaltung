@@ -325,6 +325,14 @@
     #gm-add .gm-tools input,#mk-add .gm-tools input,#mk-add .gm-tools select{flex:1 1 140px;width:auto;min-width:0}
     .gm-owner .acts{margin-left:auto;display:flex;gap:6px}
     .badge.lend{background:var(--brand-soft);color:var(--brand-ink)}
+    .hub{display:grid;gap:8px}
+    .hub button,.hub a{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:12px 14px;color:var(--text);text-decoration:none;font:inherit;cursor:pointer;min-height:58px}
+    .hub button:hover,.hub a:hover{border-color:var(--border-strong)}
+    .hub .ic{font-size:22px;width:30px;text-align:center;flex:none}
+    .hub b{display:block;font-size:15.5px}
+    .hub small{display:block;color:var(--muted);font-size:13px;margin-top:2px;line-height:1.35}
+    .hub .danger b{color:var(--danger)}
+    #keys-add input{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
     .gm-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface-2);border-radius:14px;padding:4px}
     .gm-tabs button{border:0;background:transparent;border-radius:11px;min-height:42px;font-weight:700;font-size:14px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:6px}
     .gm-tabs button[aria-selected=true]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
@@ -678,7 +686,7 @@
   </style>
 </head>
 <body>
-<div class="orga-bar" id="orga-bar" hidden><span>🛡️ Orga-Modus: Du kannst alle Tische verwalten.</span><button type="button" id="orga-con">Con</button><button type="button" id="orga-users">Benutzer</button><button type="button" id="orga-rooms">Räume</button><button type="button" id="orga-exit">Beenden</button></div>
+<div class="orga-bar" id="orga-bar" hidden><span id="orga-txt">🛡️ Orga-Modus: Du kannst alle Tische verwalten.</span><button type="button" id="orga-hub">⚙️ Einstellungen</button><button type="button" id="orga-exit">Beenden</button><span hidden><button type="button" id="orga-con">Con</button><button type="button" id="orga-users">Benutzer</button><button type="button" id="orga-rooms">Räume</button></span></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
@@ -764,6 +772,7 @@
     Ohne Login erkennt dich die Pinnwand an deinem Gerät. Klappt das nicht (neues Handy, privater Tab, im WhatsApp-Browser geöffnet),
     meldest du dich mit Name und PIN wieder an.
     <br><button type="button" class="more" id="open-device" style="margin-top:8px">🔑 Wiedererkennung &amp; PIN</button>
+    <button type="button" class="more" id="open-admin" style="margin-top:8px;margin-left:16px">🛡️ Admin-Anmeldung</button>
   </p>
 </main>
 
@@ -903,6 +912,32 @@
 </dialog>
 
 <!-- Statistik -->
+<dialog id="hubmodal" aria-labelledby="hub-h">
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="hub-h">Einstellungen</h2><p class="sub" id="hub-sub">Orga</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-b"><div class="hub" id="hub-list"></div></div>
+</dialog>
+
+<dialog id="adminmodal" aria-labelledby="admin-h">
+  <form id="adminform" novalidate>
+    <div class="dlg-h"><div style="flex:1"><h2 id="admin-h">Admin-Anmeldung</h2><p class="sub">Mit dem Admin-Passwort dieser Con-Verwaltung</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-b">
+      <div class="err" id="admin-error" role="alert"></div>
+      <div class="f"><label for="admin-pw">Admin-Passwort</label><input type="password" id="admin-pw" autocomplete="current-password" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>
+      <p class="help">Für Helfer ohne Passwort gibt es Orga-Links (Einstellungen › Orga-Links).</p>
+    </div>
+    <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="submit" class="btn btn-primary" id="admin-go">Anmelden</button></div>
+  </form>
+</dialog>
+
+<dialog id="keysmodal" aria-labelledby="keys-h">
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="keys-h">Orga-Links</h2><p class="sub">Helfer verwalten mit einem Link alle Tische, Räume, Infos und Personen dieser Con – ohne Admin-Passwort.</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-b">
+    <div class="err" id="keys-error" role="alert"></div>
+    <div class="gm-add" id="keys-add"></div>
+    <div class="gm-list" id="keys-list"></div>
+  </div>
+</dialog>
+
 <dialog id="gamesmodal" class="full" aria-labelledby="games-h">
   <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="games-h">Spiele</h2><p class="sub" id="games-sub">Mitgebrachte Spiele und Con-Flohmarkt</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b">
@@ -2422,7 +2457,73 @@
   $('over-stats').addEventListener('click', () => openStats());
 
   /* ---------- Orga-Modus ---------- */
-  function renderOrgaBar(){ $('orga-bar').hidden = !adminKey; }
+  function renderOrgaBar(){
+    $('orga-bar').hidden = !adminKey; $('open-admin').hidden = !!adminKey;
+    $('orga-txt').textContent = adminKey === 'admin' ? '🛡️ Admin: Du kannst alles verwalten.' : '🛡️ Orga-Modus: Du kannst alle Tische verwalten.';
+  }
+  /* ---------- Einstellungen (ein Knopf für alles) ---------- */
+  function openHub(){
+    const isAdmin = adminKey === 'admin', list = $('hub-list'); list.replaceChildren();
+    $('hub-sub').textContent = (isAdmin ? 'Admin' : 'Orga') + ' · ' + conName;
+    const tile = (ic, title, sub, fn, cls) => { const b = el('button', cls || ''); b.type = 'button'; const t = el('span'); t.append(el('b', null, title), el('small', null, sub)); b.append(el('span', 'ic', ic), t); b.addEventListener('click', () => { $('hubmodal').close(); fn(); }); list.append(b); };
+    tile('🗓️', 'Con & Aussehen', 'Zeitraum, Beginn/Ende, „Tische ab“, Mitspielen nur während der Con, Name, Untertitel, Logo', () => $('orga-con').click());
+    tile('🚪', 'Räume', 'Räume anlegen, umbenennen, sortieren, löschen', () => $('orga-rooms').click());
+    tile('👥', 'Personen & PINs', 'Namen ändern, PIN neu setzen oder entfernen, Personen löschen', () => $('orga-users').click());
+    tile('📣', 'Infos & Essenszeiten', 'Mitteilungen an alle, Essenszeiten je Tag', () => openInfos());
+    tile('📦', 'Spiele & Flohmarkt', 'Mitgebrachte Spiele und Flohmarkt-Angebote prüfen, unpassende entfernen', () => openGames('market'));
+    if (isAdmin) {
+      tile('🔗', 'Orga-Links', 'Zugänge für Helfer erstellen und sperren', () => openKeys());
+      const a = el('a'); a.href = '/'; const t = el('span'); t.append(el('b', null, 'Alle Cons'), el('small', null, 'Übersicht, neue Con anlegen')); a.append(el('span', 'ic', '🏠'), t); list.append(a);
+    }
+    tile('🚪', isAdmin ? 'Als Admin abmelden' : 'Orga-Modus beenden', 'Auf diesem Gerät danach nur noch eigene Tische verwalten', () => $('orga-exit').click(), 'danger');
+    $('hubmodal').showModal();
+  }
+  $('orga-hub').addEventListener('click', openHub);
+  /* ---------- Admin-Anmeldung auf der Pinnwand ---------- */
+  $('open-admin').addEventListener('click', () => { $('admin-error').textContent = ''; $('admin-pw').value = ''; $('adminmodal').showModal(); $('admin-pw').focus(); });
+  $('adminform').addEventListener('submit', async ev => {
+    ev.preventDefault(); const b = $('admin-go'); b.disabled = true; $('admin-error').textContent = '';
+    try {
+      await backend.adminLogin($('admin-pw').value);
+      adminKey = 'admin'; ls.set(KEY_ADMIN, ''); $('adminmodal').close(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
+      await refresh(); toast('Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.', false, 5000);
+    } catch (e) { $('admin-error').textContent = e.message; }
+    finally { b.disabled = false; }
+  });
+  /* ---------- Orga-Links (nur Admin) ---------- */
+  const kErr = m => { $('keys-error').textContent = m || ''; };
+  async function loadKeys(){
+    const list = $('keys-list'); list.replaceChildren(el('p', 'help', 'Lädt …'));
+    try {
+      const r = await backend.listOrgaKeys(); list.replaceChildren();
+      if (!r.keys.length) list.append(el('p', 'help', 'Noch kein Orga-Link.'));
+      r.keys.forEach(k => {
+        const row = el('div', 'gm-owner'); row.append(el('span', null, (k.label || 'ohne Bezeichnung') + ' · seit ' + new Date(k.createdMs).toLocaleDateString('de-DE')));
+        const acts = el('span', 'acts'); acts.append(btn('Sperren', 'btn-ghost btn-sm', async () => {
+          if (!(await confirmDialog('Orga-Link sperren?', 'Wer diesen Link benutzt, ist danach nicht mehr im Orga-Modus. Alle Orga-Anmeldungen dieser Con enden; andere Links gelten weiter (einfach neu öffnen).', 'Sperren', true))) return;
+          try { await backend.deleteOrgaKey(k.id); toast('Gesperrt'); loadKeys(); } catch (e) { kErr(e.message); }
+        }));
+        row.append(acts); const it = el('div', 'gm-item'); it.append(row); list.append(it);
+      });
+    } catch (e) { list.replaceChildren(); kErr(e.message); }
+  }
+  function openKeys(){
+    kErr(''); const box = $('keys-add'); box.replaceChildren(el('b', null, 'Neuer Orga-Link'));
+    const label = el('input'); label.type = 'text'; label.maxLength = 40; label.placeholder = 'Bezeichnung, z. B. Theke oder Anna'; label.setAttribute('aria-label', 'Bezeichnung');
+    const out = el('div', 'f');
+    const make = btn('Orga-Link erstellen', 'btn-primary', async () => {
+      kErr('');
+      try {
+        const r = await backend.createOrgaKey(label.value.trim()), url = location.origin + '/c/' + SLUG + '?admin=' + r.key;
+        const field = el('input'); field.type = 'text'; field.readOnly = true; field.value = url; field.setAttribute('aria-label', 'Orga-Link');
+        out.replaceChildren(el('p', 'help', 'Nur jetzt sichtbar – kopieren und nur an Orga-Leute geben.'), field,
+          btn('Kopieren', 'btn-soft btn-sm', async () => { try { await navigator.clipboard.writeText(url); toast('Kopiert'); } catch (_) { field.select(); } }));
+        label.value = ''; loadKeys();
+      } catch (e) { kErr(e.message); }
+    }, 'plus');
+    box.append(label, make, out);
+    if (!$('keysmodal').open) $('keysmodal').showModal(); loadKeys();
+  }
   async function enableAdmin(key){
     let ok = false;
     try { ok = await call('checkAdmin', key); } catch (_) {}
@@ -2431,8 +2532,10 @@
     await refresh(); toast('Orga-Modus aktiv: Du kannst alle Tische verwalten.', false, 5000);
   }
   $('orga-exit').addEventListener('click', async () => {
-    if (!(await confirmDialog('Orga-Modus beenden?', 'Auf diesem Gerät kannst du danach nur noch deine eigenen Tische verwalten. Mit dem Orga-Link lässt sich der Modus jederzeit wieder einschalten.', 'Beenden'))) return;
-    adminKey = ''; ls.set(KEY_ADMIN, ''); backend.orgaExit(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true); await refresh(); toast('Orga-Modus beendet');
+    const isAdmin = adminKey === 'admin';
+    if (!(await confirmDialog(isAdmin ? 'Als Admin abmelden?' : 'Orga-Modus beenden?', isAdmin ? 'Auf diesem Gerät bist du danach nicht mehr als Admin angemeldet – auch nicht auf der Startseite.' : 'Auf diesem Gerät kannst du danach nur noch deine eigenen Tische verwalten. Mit dem Orga-Link lässt sich der Modus jederzeit wieder einschalten.', isAdmin ? 'Abmelden' : 'Beenden'))) return;
+    if (isAdmin) await backend.adminLogout();
+    adminKey = ''; ls.set(KEY_ADMIN, ''); backend.orgaExit(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true); await refresh(); toast(isAdmin ? 'Als Admin abgemeldet' : 'Orga-Modus beendet');
   });
   /* ---------- Hell / Dunkel ---------- */
   const KEY_THEME = 'cv.theme', THEMES = ['auto', 'light', 'dark'];

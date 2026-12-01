@@ -192,6 +192,21 @@ window.createConBackend = function (slug, opts) {
     },
     orgaExit() { orgaToken = ''; ls.set(KEY_ORGA, null); orgaOk = false; },
     isAdminSession: () => !!adminToken(),
+    /** Admin der Instanz direkt auf der Pinnwand anmelden (gleiches Passwort wie auf der Startseite). */
+    async adminLogin(password) {
+      const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'Anmeldung fehlgeschlagen.');
+      ls.set('cv.adminToken', d.token); orgaOk = true; return true;
+    },
+    async adminLogout() {
+      const t = adminToken();
+      if (t) { try { await fetch('/api/admin/logout', { method: 'POST', headers: { authorization: 'Bearer ' + t } }); } catch { /* egal */ } }
+      ls.set('cv.adminToken', null); orgaOk = !!orgaToken;
+    },
+    listOrgaKeys: () => get('orga/keys', { bearer: adminToken() }),
+    createOrgaKey: label => post('orga/keys', { label }, { bearer: adminToken() }),
+    deleteOrgaKey: id => post('orga/keys/delete', { id }, { bearer: adminToken() }),
 
     /* Orga: Con */
     async orgaCon() {

@@ -141,7 +141,7 @@ Erweiterung der Mittagessen-Abfrage von 2026:
 | 0 · Entscheidungen | erledigt am 1.12.2026 (siehe unten) | Freigabe des Plans |
 | 1 · Grundgerüst | Repo `con-verwaltung`, ein Worker mit Oberfläche + API, D1-Schema mit Migrationen, Deploy per Wrangler vom PC, Testumgebung (`staging`), Einrichtungsassistent (Super-Admin) | leere App erreichbar |
 | 2 · Kern übertragen | Logik aus Code.js als API, Tests aus `tests/server.test.js` übernehmen, Oberfläche aus Index.html als PWA mit Service Worker | Funktionsumfang 2026 in der neuen App |
-| 3 · Daten 2026 | Import aus dem Sheet als Con `vps-2026` | Archiv und Statistik 2026 sichtbar |
+| 3 · Daten 2026 | entfällt (Entscheidung 1.12.: Import nicht nötig) | – |
 | 4 · Live + Auffälligkeiten | WebSocket je Con, Ersatz-Abfrage, die drei Korrekturen | flüssige Bedienung, kein Springen |
 | 5 · Mehrere Cons | Super-Admin, Con anlegen/kopieren, Startseite | `vps-2027` als Entwurf |
 | 6 · Personen, Nachrichten, Push | Nickname, E-Mail für PIN-Rücksetzung, Nachricht an Ersteller, an den Tisch, Tisch-Chat, Push beim Nachrücken | Push auf iPhone, iPad und PC getestet |
