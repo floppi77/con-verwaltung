@@ -21,6 +21,7 @@
     "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
     "db:migrations:apply": "wrangler d1 migrations apply DB --remote",
     "deploy": "npm run db:migrations:apply && wrangler deploy",
+    "deploy:own": "wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc && wrangler deploy -c wrangler.local.jsonc",
     "test": "vitest run",
     "check": "tsc --noEmit",
     "cf-typegen": "wrangler types"

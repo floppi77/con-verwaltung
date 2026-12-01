@@ -1,8 +1,8 @@
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
-const call = async (path: string, body?: unknown, token?: string) => {
-  const headers: Record<string, string> = { 'content-type': 'application/json' };
+const call = async (path: string, body?: unknown, token?: string, ip = '203.0.113.1') => {
+  const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': ip };
   if (token) headers.authorization = 'Bearer ' + token;
   const res = await (exports as any).default.fetch('https://example.com/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: res.status, data: (await res.json()) as any };
@@ -79,6 +79,8 @@ describe('Admin und Cons', () => {
     await setup();
     for (let i = 0; i < 5; i++) await call('admin/login', { password: 'falsch-falsch' });
     expect((await call('admin/login', { password: 'geheim-genug-123' })).status).toBe(429);
+    // Ein anderes Gerät wird dadurch nicht ausgesperrt
+    expect((await call('admin/login', { password: 'geheim-genug-123' }, undefined, '198.51.100.7')).status).toBe(200);
   });
 
   it('unbekannte Adresse und kaputter Körper', async () => {

@@ -5,6 +5,7 @@
 - Oberfläche und Texte auf Deutsch; Code-Bezeichner Englisch.
 - **Veröffentlichen nur nach ausdrücklichem OK des Users** (wrangler deploy, d1 create --remote, secret put, GitHub-Repo anlegen/pushen). Keine Testdaten in einer veröffentlichten Instanz.
 - Keine kontogebundenen IDs (database_id, account_id) in `wrangler.jsonc` committen – das Repo muss für andere per Deploy-Knopf nutzbar bleiben.
+- Eigene Instanz des Users: Datenbank wurde mit `--jurisdiction=eu` angelegt, ihre ID steht nur in der gitignorierten `wrangler.local.jsonc`. Dort **immer `npm run deploy:own`**, nie das einfache `npm run deploy` (das legte eine zweite Datenbank ohne EU-Bindung an und schriebe die ID in `wrangler.jsonc`).
 - Secrets nur in gitignorierten Dateien (`.dev.vars`, `EINRICHTUNGSCODE.txt`).
 - Testgeräte: PC, iPad 12,9", iPhone 14 Pro Max; kleine iPhones im Browser mit 375 × 667 nachstellen; Android nur zeitweise.
 - Befehle: `npm test`, `npm run check`, `npm run dev` (Port 8787).

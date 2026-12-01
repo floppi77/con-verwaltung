@@ -87,6 +87,8 @@ Ziel (1.12.): Andere Con-Veranstalter nutzen dieselbe Oberfläche, aber mit **ei
 
 **Updates:** Die App zeigt im Admin-Bereich „Neue Version verfügbar“ mit Link. Der Veranstalter klickt in seinem GitHub-Repo auf „Sync fork“; Cloudflare baut und veröffentlicht dann automatisch. Datenbank-Änderungen laufen beim Veröffentlichen mit.
 
+**EU-Standort:** Über den Einrichtungsknopf legt Cloudflare die Datenbank ohne EU-Bindung an (nur nach Nähe platziert). Die eigene Instanz hat eine EU-gebundene Datenbank. In Phase 7b wird entschieden, ob der Assistent zusätzlich eine EU-Datenbank anlegen lässt.
+
 **Grenzen, die bleiben:** Konten anlegen und die „Zulassen“-Klicks bei Cloudflare, GitHub und Google muss jeder selbst machen; das lässt sich aus Sicherheitsgründen nicht automatisieren. Das Repo muss öffentlich sein, damit der Einrichtungsknopf für andere funktioniert. Eine kurze Schritt-für-Schritt-Anleitung mit Bildern gehört zu Phase 8.
 
 ## Mehrere Cons

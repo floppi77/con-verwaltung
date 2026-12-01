@@ -10,7 +10,8 @@ const MAX_FAILS = 5, LOCK_MS = 15 * 60e3; // 5 Fehlversuche → 15 Minuten gespe
 
 type Handler = (req: Request, env: Env, url: URL) => Promise<Response>;
 
-/* ---------- Sperren nach Fehlversuchen ---------- */
+/* ---------- Sperren nach Fehlversuchen (je Ziel und Absender-IP, damit Fremde niemanden aussperren können) ---------- */
+const lockKey = (req: Request, target: string) => target + ':' + (req.headers.get('cf-connecting-ip') || 'unbekannt');
 async function checkLock(env: Env, key: string) {
   const r = await env.DB.prepare('SELECT locked_until FROM lockouts WHERE key = ?').bind(key).first<{ locked_until: number }>();
   const left = r ? r.locked_until - Date.now() : 0;
@@ -74,10 +75,11 @@ const routes: Record<string, Handler> = {
     if (!env.SETUP_CODE || env.SETUP_CODE.length < 12)
       throw new ApiError(503, 'Die Einrichtung ist gesperrt: Der Einrichtungscode (SETUP_CODE) fehlt oder ist kürzer als 12 Zeichen. Bitte im Cloudflare-Dashboard als Secret hinterlegen.');
     if (await setupDone(env)) throw new ApiError(409, 'Diese Instanz ist schon eingerichtet. Bitte als Admin anmelden.');
-    await checkLock(env, 'setup');
+    const lk = lockKey(req, 'setup');
+    await checkLock(env, lk);
     const b = await readBody(req);
     if (!(await safeEqual(String(b.setupCode ?? ''), env.SETUP_CODE))) {
-      await recordFail(env, 'setup');
+      await recordFail(env, lk);
       throw new ApiError(403, 'Der Einrichtungscode stimmt nicht.');
     }
     const pw = password(b.password);
@@ -95,20 +97,21 @@ const routes: Record<string, Handler> = {
       if (/UNIQUE constraint failed: admin\.id|PRIMARY KEY/i.test(String((e as Error)?.message))) throw new ApiError(409, 'Diese Instanz wurde gerade schon eingerichtet.');
       throw e;
     }
-    await clearFails(env, 'setup');
+    await clearFails(env, lk);
     return json({ token: s.token, expiresMs: s.expiresMs });
   },
 
   'POST /api/admin/login': async (req, env) => {
-    await checkLock(env, 'admin');
+    const lk = lockKey(req, 'admin');
+    await checkLock(env, lk);
     const b = await readBody(req);
     const a = await env.DB.prepare('SELECT pw_hash, pw_salt, iterations FROM admin WHERE id = 1').first<{ pw_hash: string; pw_salt: string; iterations: number }>();
     if (!a) throw new ApiError(409, 'Diese Instanz ist noch nicht eingerichtet.');
     if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) {
-      await recordFail(env, 'admin');
+      await recordFail(env, lk);
       throw new ApiError(403, 'Das Passwort stimmt nicht.');
     }
-    await clearFails(env, 'admin');
+    await clearFails(env, lk);
     const s = await newSession(env, 'admin');
     await env.DB.batch([s.stmt, env.DB.prepare('DELETE FROM sessions WHERE expires_ms < ?').bind(Date.now())]);
     return json({ token: s.token, expiresMs: s.expiresMs });
