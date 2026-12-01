@@ -179,7 +179,7 @@ window.createConBackend = function (slug, opts) {
         fromMs: c.fromMs, toMs: c.toMs, overMs: c.overMs, now: Date.now(), url: location.origin + '/c/' + slug,
         rooms: b.rooms, days: c.days.map(d => ({ key: d.date, date: d.date, wd: DAY_WD[d.wd] })),
         startMs: c.startMs, endMs: c.endMs, tablesFromMs: c.tablesFromMs, nurCon: c.signupOnlyDuring,
-        look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl }, infos: b.infos, status: c.status,
+        look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl, theme: c.theme }, infos: b.infos, status: c.status,
       };
     },
     async getBoard() {
@@ -255,12 +255,12 @@ window.createConBackend = function (slug, opts) {
     async orgaCon() {
       const b = await loadBoard(true), c = b.con;
       return { gespeichert: true, von: c.firstDay, bis: c.lastDay, start: c.startTime, ende: c.endTime, tischeAb: c.tablesFrom, nurCon: c.signupOnlyDuring,
-        resetSperre: false, resetAb: '', look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl } };
+        resetSperre: false, resetAb: '', look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl, theme: c.theme } };
     },
     async orgaSaveCon(v) {
       return post('orga/settings', { name: v.look ? v.look.name : undefined, subtitle: v.look ? v.look.untertitel : undefined, firstDay: v.von, lastDay: v.bis,
         startTime: v.start, endTime: v.ende, signupOnlyDuring: v.nurCon !== false, tablesFrom: v.tischeAb,
-        logoUrl: v.look ? v.look.logoUrl : undefined, faviconUrl: v.look ? v.look.faviconUrl : undefined });
+        logoUrl: v.look ? v.look.logoUrl : undefined, faviconUrl: v.look ? v.look.faviconUrl : undefined, theme: v.look ? v.look.theme : undefined });
     },
     /* Orga: Räume */
     async orgaRooms() {

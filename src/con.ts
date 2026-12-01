@@ -2,6 +2,7 @@ import type { Env } from './env';
 import { ApiError, bearer } from './http';
 import { sha256Hex } from './crypto';
 import { datePlus, whenText, zonedMs } from './tz';
+import { themeOf } from './theme';
 
 export interface ConRow {
   id: string; slug: string; name: string; subtitle: string; first_day: string; last_day: string;
@@ -15,6 +16,8 @@ export interface ConSettings {
   /** Aussehen: Logo und Favicon (https-Adressen, leer = Standard). */
   logoUrl: string;
   faviconUrl: string;
+  /** Farbschema: Vorlage (gruen, blau …) oder #rrggbb. */
+  theme: string;
   /** Essenszeiten je Datum. */
   essen?: Record<string, Record<string, string>>;
 }
@@ -25,7 +28,7 @@ export function settingsOf(c: ConRow): ConSettings {
   let s: Partial<ConSettings> = {};
   try { s = JSON.parse(c.settings || '{}'); } catch { /* Standard */ }
   const str = (v: unknown) => typeof v === 'string' ? v : '';
-  return { ...s, signupOnlyDuring: s.signupOnlyDuring !== false, tablesFrom: str(s.tablesFrom), logoUrl: str(s.logoUrl), faviconUrl: str(s.faviconUrl) };
+  return { ...s, signupOnlyDuring: s.signupOnlyDuring !== false, tablesFrom: str(s.tablesFrom), logoUrl: str(s.logoUrl), faviconUrl: str(s.faviconUrl), theme: themeOf(s.theme) };
 }
 export function range(c: ConRow) {
   const s = settingsOf(c), tz = c.time_zone, days: { date: string; wd: number }[] = [];

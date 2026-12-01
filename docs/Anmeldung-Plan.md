@@ -1,6 +1,6 @@
 # Con-Anmeldung – Konzept (Phase 9)
 
-Stand: 2.12.2026, Wunsch des Users. Noch nicht umgesetzt; offene Entscheidungen unten.
+Stand: 2.12.2026, Wunsch des Users. In Arbeit (9a); Entscheidungen unten.
 
 ## Ziel
 
@@ -44,6 +44,10 @@ Nach dem Absenden: Bestätigungsseite und Mail mit Zusammenfassung, Kosten/Zahlu
 - **Je Person:** alle Angaben; **bezahlt** (Häkchen mit Datum, optional Betrag); **Bemerkung der Orga** (nur für die Orga sichtbar); **Zimmer zuweisen** (Auswahl nur passender Zimmer mit freien Betten, Zimmerpartner-Wunsch daneben); Status ändern (bestätigt, Warteliste, storniert); Mail an diese Person.
 - **Zimmerplan:** alle Zimmer mit Belegung, Personen per Auswahl zuweisen; Wünsche, die schon erfüllt sind, sind markiert.
 - **Export als CSV** (für Haus, Küche, Kasse) und **Mail an alle** bzw. an eine Auswahl (z. B. „noch nicht bezahlt“).
+- **Schlüsselausgabe als PDF:** Liste aller Übernachtungsgäste mit Name und Zimmernummer, sortiert nach Name (zum Abhaken bei der Ausgabe) und wahlweise nach Zimmer. Erzeugt im Browser über die Druckansicht („Drucken › Als PDF sichern“) – geht auf PC, iPad und Handy ohne Zusatzprogramm.
+- **Sichtbarkeit:** Wer wann angemeldet hat und wer auf der Warteliste steht, sieht **nur die Orga**. Teilnehmende sehen nur ihre eigene Anmeldung; es gibt keine öffentliche Teilnehmerliste.
+- **Nachrücken nur durch die Orga:** Ist die Höchstzahl erreicht, landen neue Anmeldungen auf der Warteliste (mit Zeitpunkt). Niemand rückt automatisch nach – die Orga wählt aus, wer nachrückt; die Person bekommt dann eine Mail.
+- **Ghosten:** Die Orga kann eine Anmeldung „ghosten“. Für die Person sieht es aus wie ein normaler Wartelistenplatz („Du stehst auf der Warteliste“), sie rückt aber nie nach, zählt in keiner Summe mit und bekommt keine Einladungen. In der Orga-Liste steht sie unter einem eigenen Filter „Geghostet“ und lässt sich jederzeit zurückholen.
 
 ## Einladungen zur nächsten Con
 
@@ -61,7 +65,7 @@ Das bisherige „Einstellungen“-Fenster wird zu einer eigenen **Verwaltungssei
 
 ## Weitere Vorschläge (zur Auswahl)
 
-1. **Begrenzte Plätze mit Warteliste** und Nachrücken durch die Orga (Mail an die Person).
+1. **Begrenzte Plätze mit Warteliste** – entschieden, siehe unten (Nachrücken nur durch die Orga).
 2. **Kosten automatisch berechnen** – entschieden, siehe unten.
 3. **Zahlungsfrist und Erinnerung:** Mail „noch nicht bezahlt“ an alle Offenen mit einem Klick.
 4. **Pinnwand-Zugang aus der Anmeldung:** Wer angemeldet ist, kommt über „Meine Anmeldung“ direkt auf die Pinnwand (Name vorbelegt, PIN wählen); Pinnwand-Name aus Vorname + Initial oder Nickname.
@@ -74,9 +78,10 @@ Das bisherige „Einstellungen“-Fenster wird zu einer eigenen **Verwaltungssei
 
 - **9a** Datenmodell (Migration 0010, rein additiv), Einstellungen Anmeldung/Zimmer/Verpflegung, Tests.
 - **9b** Anmeldeseite mit Infotext, Bestätigungsmail, „Meine Anmeldung“ (ändern/stornieren).
-- **9c** Anmeldungen verwalten: Liste, Summen, bezahlt, Bemerkung, Zimmer, CSV, Mails.
+- **9c** Anmeldungen verwalten: Liste, Summen, bezahlt, Bemerkung, Zimmer, Warteliste/Nachrücken, Ghosten, CSV, Schlüssel-PDF, Mails.
 - **9d** Einladungen an die vorige Con, Versand über mehrere Tage, Abmelde-Link.
 - **9e** Neue Verwaltungsseite für Handy, iPad und PC (bestehende Einstellungen ziehen mit um).
+- **9f** Felder beim Tisch eröffnen wählbar, eigenes Feld.
 - Je Teil: lokal testen, dann nach OK veröffentlichen.
 
 ## Entscheidungen
@@ -89,8 +94,8 @@ Das bisherige „Einstellungen“-Fenster wird zu einer eigenen **Verwaltungssei
 
   Jede Anmeldung zeigt den Betrag mit Aufschlüsselung und einen eigenen Verwendungszweck (z. B. `VPS27-0042`). Die Orga kann den Betrag je Anmeldung überschreiben (Rabatt, Helfer).
 
-## Noch offen (Annahme in Klammern, falls nichts anderes kommt)
-
-1. Begleitung (mehrere Personen in einer Anmeldung, jede mit eigenen Angaben; E-Mail für Begleitpersonen freiwillig).
-2. Pinnwand-Zugang aus der Anmeldung (ja, verknüpfen).
-3. Teilnehmerzahl begrenzen (ja, Höchstzahl einstellbar, mit Warteliste).
+- **Begleitung, Pinnwand, Plätze (2.12., Annahmen bestätigt):** mehrere Personen in einer Anmeldung (E-Mail für Begleitpersonen freiwillig; Status, Zahlung und Bemerkung gelten je Anmeldung, Zimmer und Ernährung je Person); Anmeldung und Pinnwand werden verknüpft; Höchstzahl einstellbar mit Warteliste, Nachrücken wählt die Orga.
+- **Schlüssel-PDF, Ghosten, Sichtbarkeit (2.12.):** siehe „Anmeldungen verwalten“.
+- **Farbschema je Con (2.12.):** Die Orga wählt unter „Con & Aussehen“ ein Farbschema (Vorlagen oder eigene Farbe). Es gilt für Pinnwand, Anmeldeseite und Verwaltung, hell und dunkel, und färbt auch das Standard-Symbol (Logo/Favicon), solange kein eigenes Logo eingetragen ist.
+- **Logo der Con-Verwaltung (2.12.):** Die Startseite bekommt ein eigenes Logo mit Favicon.
+- **Felder beim Tisch eröffnen (2.12., Idee):** Nicht jede Con hat mehrere Räume, manche haben nummerierte Tische. Die Orga wählt, welche Felder es beim Eröffnen eines Tisches gibt (z. B. Raum, Tisch-Nr., Dauer, Mit-Leitung, Beschreibung) und kann ein **eigenes Feld** mit eigener Beschriftung hinzufügen; es erscheint nur, wenn es eingeschaltet und beschriftet ist. Umsetzung als eigener Teil **9f** (betrifft die Pinnwand, nicht die Anmeldung).

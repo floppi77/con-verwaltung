@@ -1,3 +1,4 @@
+import { validTheme } from './theme';
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
@@ -105,7 +106,8 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   if (out.results.length) fail(409, (out.results.length === 1 ? '1 Tisch („' : out.results.length + ' Tische (z. B. „') + out.results[0].game + '“) läge' + (out.results.length === 1 ? '' : 'n') + ' außerhalb des neuen Zeitraums. Bitte erst verschieben oder löschen.');
   const url = (v: unknown, label: string) => { const u = String(v ?? '').trim(); if (u && (!/^https:\/\/[^\s"'<>]+$/i.test(u) || u.length > 500)) fail(400, label + ': bitte eine vollständige Adresse mit https:// eingeben (oder leer lassen).'); return u; };
   const settings = { ...settingsOf(con), signupOnlyDuring: b.signupOnlyDuring !== false, tablesFrom,
-    logoUrl: b.logoUrl === undefined ? settingsOf(con).logoUrl : url(b.logoUrl, 'Logo'), faviconUrl: b.faviconUrl === undefined ? settingsOf(con).faviconUrl : url(b.faviconUrl, 'Favicon') };
+    logoUrl: b.logoUrl === undefined ? settingsOf(con).logoUrl : url(b.logoUrl, 'Logo'), faviconUrl: b.faviconUrl === undefined ? settingsOf(con).faviconUrl : url(b.faviconUrl, 'Favicon'),
+    theme: b.theme === undefined ? settingsOf(con).theme : (validTheme(b.theme) ?? fail(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.')) };
   const status = ['draft', 'active', 'archived'].includes(String(b.status)) ? String(b.status) : con.status;
   await env.DB.batch([
     env.DB.prepare('UPDATE cons SET name = ?, subtitle = ?, first_day = ?, last_day = ?, start_time = ?, end_time = ?, settings = ?, status = ? WHERE id = ?')

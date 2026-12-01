@@ -77,6 +77,13 @@
     #conmodal textarea,#conmodal input[type=url]{width:100%;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
     #conmodal input[type=url]{min-height:46px}
     .dlg-sec-h{margin:18px 0 6px;font-size:15px}
+    .swatches{display:flex;flex-wrap:wrap;gap:8px}
+    .swatch{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 12px 6px 8px;border-radius:999px;border:1.5px solid var(--border-strong);background:var(--surface);font-size:14px;font-weight:600;cursor:pointer}
+    .swatch i{width:24px;height:24px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgb(0 0 0/.15)}
+    .swatch input{position:absolute;opacity:0;pointer-events:none}
+    .swatch:has(input:checked){border-color:var(--text);box-shadow:0 0 0 2px var(--text) inset}
+    .swatch:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
+    .swatch input[type=color]{position:static;opacity:1;pointer-events:auto;width:30px;height:30px;padding:0;border:0;background:none;cursor:pointer}
     .top-actions{display:flex;gap:8px;align-items:center}
 
     /* ---------- Buttons ---------- */
@@ -1098,6 +1105,8 @@
     </div>
     <h3 class="dlg-sec-h">Aussehen</h3>
     <div class="f"><label for="look-name">Name der Con</label><input type="text" id="look-name" maxlength="60" autocomplete="off" placeholder="z. B. VPS Con 2027"></div>
+    <div class="f"><span class="lbl" id="look-theme-l">Farbschema</span><div class="swatches" id="look-theme" role="radiogroup" aria-labelledby="look-theme-l"></div>
+      <p class="help">Gilt für Pinnwand, Anmeldung und Verwaltung – hell und dunkel. Ohne eigenes Logo färbt es auch das Symbol. Vorschau sofort, gültig nach „Speichern“.</p></div>
     <div class="f"><label for="look-sub">Untertitel</label><textarea id="look-sub" maxlength="200" rows="2" placeholder="z. B. Vier Tage, viele Spiele."></textarea></div>
     <div class="f look-row"><div><label for="look-logo">Logo-Adresse <span class="opt">(leer = Standardlogo)</span></label><input type="url" id="look-logo" maxlength="500" autocomplete="off" placeholder="https://…/logo.png"></div><img class="look-prev" id="look-logo-prev" alt="Vorschau Logo"></div>
     <div class="f look-row"><div><label for="look-fav">Favicon-Adresse <span class="opt">(leer = Standard)</span></label><input type="url" id="look-fav" maxlength="500" autocomplete="off" placeholder="https://…/icon.png"></div><img class="look-fav" id="look-fav-prev" alt="Vorschau Favicon"></div>
@@ -2602,16 +2611,36 @@
   const overAt = info => Number(info.overMs) || Number(info.toMs) + 120*60000;
   // Name, Untertitel, Logo der Con (Orga › Con). Der Server schreibt sie schon ins HTML; hier nur Änderungen nachziehen.
   let conName = 'Spieltisch-Pinnwand';
+  /* ---------- Farbschema der Con ---------- */
+  const SCHEMES = [['gruen','Grün','#1e6b3c'],['petrol','Petrol','#0f766e'],['blau','Blau','#1f5fa8'],['lila','Lila','#6b3fa0'],['pink','Beere','#a8306b'],['rot','Rot','#b3261e'],['orange','Orange','#b45309'],['grau','Anthrazit','#44505c']];
+  const themeIcon = t => '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t || 'gruen');
+  let savedTheme = (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen', themeReq = 0;
+  async function applyScheme(t){
+    t = t || 'gruen'; const st = document.getElementById('con-theme'); if (!st || st.dataset.themeKey === t) return;
+    const n = ++themeReq;
+    try {
+      const css = await (await fetch('/c/' + SLUG + '/theme.css?t=' + encodeURIComponent(t))).text();
+      if (n !== themeReq) return;
+      st.textContent = css; st.dataset.themeKey = t;
+      const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || meta.content;
+      const img = $('con-logo'); if (!img.classList.contains('logo-custom')) img.src = themeIcon(t);
+      DEFAULT_LOGO = themeIcon(t); if ($('conmodal').open) lookPreview();
+      const fav = document.querySelector('link[rel="icon"]'); if (fav && !(lastLook && lastLook.faviconUrl)) fav.setAttribute('href', themeIcon(t));
+    } catch (_) { /* bleibt beim bisherigen Schema */ }
+  }
+  let lastLook = null;
   function applyLook(look){
     if (!look || !look.name) return;
     conName = look.name;
     $('con-name').textContent = look.name; $('con-tagline').textContent = look.untertitel || ''; $('con-tagline').hidden = !look.untertitel;
     $('con-over-h').textContent = 'Die ' + look.name + ' ist vorbei'; $('stats-sub').textContent = look.name;
     document.title = look.name + ' · Spieltische';
+    lastLook = look;
+    if (look.theme && !$('conmodal').open) { savedTheme = look.theme; applyScheme(look.theme); }
     const img = $('con-logo');
     if (look.logoUrl) { if (img.getAttribute('src') !== look.logoUrl) img.src = look.logoUrl; img.classList.add('logo-custom'); img.alt = look.name; }
     // Favicon der Con (Einstellungen › Con & Aussehen); leer = Standardsymbol
-    const fav = document.querySelector('link[rel="icon"]'), want = look.faviconUrl || '/icon.svg';
+    const fav = document.querySelector('link[rel="icon"]'), want = look.faviconUrl || themeIcon(look.theme || savedTheme);
     if (fav && fav.getAttribute('href') !== want) { fav.setAttribute('href', want); if (look.faviconUrl) fav.removeAttribute('type'); else fav.setAttribute('type', 'image/svg+xml'); }
   }
   $('stats-sub').textContent = conName;
@@ -2874,14 +2903,29 @@
     nurCon: $('con-nurcon').checked, mittag: $('con-mittag').checked,
     mittagBis: $('con-mittag-bis-d').value ? $('con-mittag-bis-d').value + ' ' + ($('con-mittag-bis-t').value || '21:00') : '',
     resetSperre: $('con-resetsperre').checked, resetAb: $('con-resetab-d').value ? $('con-resetab-d').value + ' ' + ($('con-resetab-t').value || '00:00') : '',
-    look: { name: $('look-name').value.trim(), untertitel: $('look-sub').value.trim(), logoUrl: $('look-logo').value.trim(), faviconUrl: $('look-fav').value.trim() } });
-  const DEFAULT_LOGO = $('con-logo').classList.contains('logo-custom') ? '' : $('con-logo').src; // eingebettetes Standardlogo
+    look: { name: $('look-name').value.trim(), untertitel: $('look-sub').value.trim(), logoUrl: $('look-logo').value.trim(), faviconUrl: $('look-fav').value.trim(), theme: themePick() } });
+  let DEFAULT_LOGO = $('con-logo').classList.contains('logo-custom') ? '' : $('con-logo').src; // eingebettetes Standardlogo
   function lookPreview(){
     const u = $('look-logo').value.trim(), f = $('look-fav').value.trim();
     $('look-logo-prev').src = /^https:\/\//i.test(u) ? u : (DEFAULT_LOGO || $('con-logo').src);
     $('look-fav-prev').hidden = !/^https:\/\//i.test(f); if (!$('look-fav-prev').hidden) $('look-fav-prev').src = f;
   }
   ['look-logo','look-fav'].forEach(id => $(id).addEventListener('input', lookPreview));
+  function themePick(){ const r = $('look-theme').querySelector('input[name=theme]:checked'); return r ? (r.value === 'eigen' ? $('look-theme-color').value.toLowerCase() : r.value) : savedTheme; }
+  function buildThemePicker(cur){
+    const box = $('look-theme'); box.replaceChildren(); cur = cur || 'gruen';
+    const custom = /^#[0-9a-f]{6}$/i.test(cur);
+    for (const [key, label, col] of SCHEMES) {
+      const lab = el('label', 'swatch'), r = el('input'); r.type = 'radio'; r.name = 'theme'; r.value = key; r.checked = key === cur;
+      const dot = el('i'); dot.style.background = col; lab.append(r, dot, label); box.append(lab);
+    }
+    const lab = el('label', 'swatch'), r = el('input'), c = el('input'); r.type = 'radio'; r.name = 'theme'; r.value = 'eigen'; r.checked = custom;
+    c.type = 'color'; c.id = 'look-theme-color'; c.value = custom ? cur : '#7a5c2e'; c.setAttribute('aria-label', 'Eigene Farbe wählen');
+    c.addEventListener('input', () => { r.checked = true; applyScheme(themePick()); });
+    lab.append(r, c, 'Eigene Farbe'); box.append(lab);
+    box.addEventListener('change', () => applyScheme(themePick()));
+  }
+  $('conmodal').addEventListener('close', () => { if (($('con-theme') || {}).dataset?.themeKey !== savedTheme) applyScheme(savedTheme); });
   function conSummary(){
     const v = conVals(), dt = (d, t) => d && t ? new Date(berlinMs(d, t)) : null, a = dt(v.von, v.start), b = dt(v.bis, v.ende);
     if (!a || !b) { $('con-sum').textContent = ''; return; }
@@ -2905,7 +2949,7 @@
       $('con-resetsperre').checked = c.resetSperre !== false; $('con-resetab-d').value = (c.resetAb || '').slice(0, 10); $('con-resetab-t').value = (c.resetAb || '').slice(11);
       syncResetLock();
       const l = c.look || {}; $('look-name').value = l.name || ''; $('look-sub').value = l.untertitel || ''; $('look-logo').value = l.logoUrl || ''; $('look-fav').value = l.faviconUrl || '';
-      lookPreview(); conSummary(); $('con-save').disabled = false;
+      buildThemePicker(l.theme || savedTheme); lookPreview(); conSummary(); $('con-save').disabled = false;
     } catch (e) { cErr(e.message); }
   });
   $('con-save').addEventListener('click', async () => {
@@ -2913,6 +2957,7 @@
     try {
       const v = conVals(), hadCustomLogo = $('con-logo').classList.contains('logo-custom');
       await call('orgaSaveCon', v, auth());
+      savedTheme = v.look.theme || savedTheme;
       $('conmodal').close();
       if (hadCustomLogo && !v.look.logoUrl) { if (DEFAULT_LOGO) { $('con-logo').src = DEFAULT_LOGO; $('con-logo').classList.remove('logo-custom'); toast('Gespeichert.'); } else toast('Gespeichert. Das Standardlogo erscheint nach dem Neuladen der Seite.', false, 6000); }
       else toast('Gespeichert.');
