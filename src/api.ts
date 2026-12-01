@@ -42,11 +42,11 @@ const publicCon = (c: ConRow) => ({
   slug: c.slug, name: c.name, subtitle: c.subtitle, firstDay: c.first_day, lastDay: c.last_day,
   startTime: c.start_time, endTime: c.end_time, timeZone: c.time_zone, status: c.status,
 });
-function insertCon(env: Env, c: ReturnType<typeof conInput>, status: string) {
+function insertCon(env: Env, c: ReturnType<typeof conInput>, status: string, id = crypto.randomUUID()) {
   return env.DB.prepare(
     `INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, status, created_ms)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(crypto.randomUUID(), c.slug, c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, status, Date.now());
+    .bind(id, c.slug, c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, status, Date.now());
 }
 const isUniqueError = (e: unknown) => /UNIQUE constraint failed: cons\.slug/i.test(String((e as Error)?.message || e));
 
@@ -125,14 +125,61 @@ const routes: Record<string, Handler> = {
     return json({ cons: results.map(publicCon) });
   },
 
+  /** Neue Con; mit copyFrom (Kürzel einer bestehenden Con) werden Räume, Aussehen und Einstellungen übernommen. */
   'POST /api/cons': async (req, env) => {
     await requireAdmin(req, env);
     const b = await readBody(req);
     const c = conInput(b);
     const status = b.status === 'active' ? 'active' : 'draft';
-    try { await insertCon(env, c, status).run(); }
+    let src: { id: string; subtitle: string; settings: string } | null = null;
+    if (b.copyFrom) {
+      src = await env.DB.prepare('SELECT id, subtitle, settings FROM cons WHERE slug = ?').bind(String(b.copyFrom)).first();
+      if (!src) throw new ApiError(404, 'Die Vorlage gibt es nicht.');
+    }
+    const id = crypto.randomUUID(), stmts: D1PreparedStatement[] = [insertCon(env, c, status, id)];
+    if (src) {
+      let s: Record<string, unknown> = {};
+      try { s = JSON.parse(src.settings || '{}'); } catch { /* leer */ }
+      const keep = { signupOnlyDuring: s.signupOnlyDuring, logoUrl: s.logoUrl, faviconUrl: s.faviconUrl }; // Zeitangaben und Essenszeiten gehören zur alten Con
+      stmts.push(env.DB.prepare('UPDATE cons SET settings = ?, subtitle = CASE WHEN subtitle = \'\' THEN ? ELSE subtitle END WHERE id = ?').bind(JSON.stringify(keep), src.subtitle, id));
+      stmts.push(env.DB.prepare('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) SELECT lower(hex(randomblob(16))), ?, name, name_key, hint, sort FROM rooms WHERE con_id = ?').bind(id, src.id));
+    }
+    try { await env.DB.batch(stmts); }
     catch (e) { if (isUniqueError(e)) throw new ApiError(409, 'Das Kürzel „' + c.slug + '“ ist schon vergeben.'); throw e; }
     return json({ ok: true, con: { ...c, status } }, 201);
+  },
+
+  /** Status: Entwurf (nur Admin/Orga sehen sie), aktiv, archiviert (nur noch ansehen). */
+  'POST /api/cons/status': async (req, env) => {
+    await requireAdmin(req, env);
+    const b = await readBody(req), status = String(b.status);
+    if (!['draft', 'active', 'archived'].includes(status)) throw new ApiError(400, 'Ungültiger Status.');
+    const r = await env.DB.prepare('UPDATE cons SET status = ?, rev = rev + 1 WHERE slug = ?').bind(status, String(b.slug ?? '')).run();
+    if (!r.meta.changes) throw new ApiError(404, 'Diese Con gibt es nicht.');
+    return json({ ok: true, status });
+  },
+
+  /** Con endgültig löschen – mit allen Tischen, Personen, Nachrichten. Zur Bestätigung muss das Kürzel mitkommen. */
+  'POST /api/cons/delete': async (req, env) => {
+    await requireAdmin(req, env);
+    const b = await readBody(req), slug = String(b.slug ?? '');
+    if (String(b.confirm ?? '').trim().toLowerCase() !== slug) throw new ApiError(400, 'Zur Bestätigung bitte das Kürzel „' + slug + '“ eintippen.');
+    const c = await env.DB.prepare('SELECT id FROM cons WHERE slug = ?').bind(slug).first<{ id: string }>();
+    if (!c) throw new ApiError(404, 'Diese Con gibt es nicht.');
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM activity WHERE con_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM seen WHERE con_id = ?').bind(c.id),
+      env.DB.prepare("DELETE FROM sessions WHERE kind = 'orga' AND con_id = ?").bind(c.id),
+      env.DB.prepare('DELETE FROM lockouts WHERE key LIKE ? OR key LIKE ? OR key LIKE ?').bind('pin:' + c.id + ':%', 'pinday:' + c.id + ':%', 'orga:' + c.id + ':%'),
+      // Reihenfolge wegen Verweisen: erst Nachrichten/Plätze/Tische, dann Personen, zuletzt die Con
+      env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM market_items WHERE con_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM brought_games WHERE con_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM game_tables WHERE con_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM people WHERE con_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM cons WHERE id = ?').bind(c.id),
+    ]);
+    return json({ ok: true });
   },
 };
 

@@ -160,8 +160,23 @@ function conCard(c) {
     c.subtitle ? el('p', { class: 'help', text: c.subtitle }) : null,
     el('span', { class: 'when', text: rangeTxt(c) + ' · ' + c.startTime + ' bis ' + c.endTime + ' Uhr' }),
     el('span', { class: 'slug', text: '/c/' + c.slug }),
-    adminToken ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Orga-Links', style: 'align-self:flex-start;margin-top:6px',
-      onclick: ev => { ev.preventDefault(); ev.stopPropagation(); openOrgaLinks(c); } }) : null);
+    adminToken ? adminActions(c) : null);
+}
+/* Admin-Knöpfe je Con: Orga-Links, Status, Löschen */
+function adminActions(c) {
+  const b = (text, fn, cls) => el('button', { class: 'btn btn-sm ' + (cls || 'btn-ghost'), type: 'button', text, onclick: ev => { ev.preventDefault(); ev.stopPropagation(); fn(); } });
+  const setStatus = async (status, msg) => { try { await api('cons/status', { slug: c.slug, status }); toast(msg); await load(); } catch (e) { toast(e.message); } };
+  const row = el('div', { class: 'row', style: 'justify-content:flex-start;margin-top:6px;gap:6px' });
+  row.append(b('Orga-Links', () => openOrgaLinks(c)));
+  if (c.status === 'draft') row.append(b('Veröffentlichen', () => setStatus('active', 'Für alle sichtbar.'), 'btn-soft'));
+  if (c.status === 'active') row.append(b('Als Entwurf', () => setStatus('draft', 'Nur noch für Admin und Orga sichtbar.')), b('Archivieren', () => setStatus('archived', 'Archiviert – nur noch zum Ansehen.')));
+  if (c.status === 'archived') row.append(b('Wieder aktiv', () => setStatus('active', 'Wieder aktiv.')));
+  row.append(b('Löschen', async () => {
+    const typed = prompt('„' + c.name + '“ endgültig löschen – mit allen Tischen, Personen, Nachrichten, Spielen und Flohmarkt-Angeboten? Das lässt sich nicht rückgängig machen.\n\nZur Bestätigung das Kürzel eintippen: ' + c.slug);
+    if (typed == null) return;
+    try { await api('cons/delete', { slug: c.slug, confirm: typed }); toast('„' + c.name + '“ gelöscht.'); await load(); } catch (e) { toast(e.message); }
+  }));
+  return row;
 }
 function renderHome(main) {
   const admin = !!adminToken;
@@ -185,13 +200,18 @@ function renderNewCon(main) {
   const con = conFields('n-');
   const visible = el('input', { type: 'checkbox', id: 'n-vis' });
   const save = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Con anlegen' });
+  // Vorlage: Räume, Untertitel, Logo/Favicon und „Mitspielen nur während der Con“ von einer bestehenden Con übernehmen
+  const tpl = el('select', { id: 'n-tpl', style: 'width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px' },
+    el('option', { value: '', text: '– leer beginnen –' }), ...cons.map(x => el('option', { value: x.slug, text: x.name + ' (' + rangeTxt(x) + ')' })));
   const form = el('form', { class: 'card narrow', novalidate: true },
-    el('h2', { style: 'margin:0', text: 'Neue Con' }), err, ...con.nodes,
+    el('h2', { style: 'margin:0', text: 'Neue Con' }), err,
+    cons.length ? el('div', { class: 'f' }, el('label', { for: 'n-tpl', text: 'Einstellungen übernehmen von' }), tpl, el('p', { class: 'help', text: 'Übernimmt Räume, Untertitel, Logo, Favicon und „Mitspielen nur während der Con“. Tische, Personen und Nachrichten bleiben bei der alten Con.' })) : null,
+    ...con.nodes,
     el('label', { class: 'f', style: 'display:flex;gap:10px;align-items:center;font-weight:600' }, visible, 'Gleich für alle sichtbar (sonst Entwurf)'),
     el('div', { class: 'row' }, el('a', { class: 'btn btn-ghost', href: '#/', text: 'Abbrechen' }), save));
   form.addEventListener('submit', async ev => {
     ev.preventDefault(); err.textContent = ''; save.disabled = true;
-    try { await api('cons', { ...con.values(), status: visible.checked ? 'active' : 'draft' }); toast('Con angelegt.'); location.hash = '#/'; await load(); }
+    try { await api('cons', { ...con.values(), status: visible.checked ? 'active' : 'draft', copyFrom: tpl.value || undefined }); toast('Con angelegt.'); location.hash = '#/'; await load(); }
     catch (e) { err.textContent = e.message; if (e.status === 401) logout(true); }
     finally { save.disabled = false; }
   });

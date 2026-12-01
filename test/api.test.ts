@@ -108,3 +108,29 @@ describe('ohne Einrichtungscode', () => {
     } finally { (env as any).SETUP_CODE = saved; }
   });
 });
+
+describe('Mehrere Cons', () => {
+  it('Vorlage übernimmt Räume und Aussehen, Status ändern, Con löschen', async () => {
+    await setup();
+    const t = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+    await (exports as any).default.fetch('https://example.com/api/c/vps-2027/orga/rooms', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t }, body: JSON.stringify({ rooms: [{ name: 'Saal' }, { name: 'Kapelle', hint: 'oben' }] }) });
+    await (exports as any).default.fetch('https://example.com/api/c/vps-2027/orga/settings', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t },
+      body: JSON.stringify({ name: 'VPS Con 2027', subtitle: 'Vier Tage', firstDay: '2027-11-25', lastDay: '2027-11-28', startTime: '14:00', endTime: '12:00', logoUrl: 'https://x.de/l.png', signupOnlyDuring: false, tablesFrom: '2027-11-20 10:00' }) });
+    const r = await call('cons', { ...con, name: 'VPS Con 2028', slug: 'vps-2028', firstDay: '2028-11-23', lastDay: '2028-11-26', copyFrom: 'vps-2027', status: 'active' }, t);
+    expect(r.status).toBe(201);
+    const b = (await call('c/vps-2028/board')).data;
+    expect(b.rooms.map((x: any) => x.name)).toEqual(['Saal', 'Kapelle']);
+    expect(b.con).toMatchObject({ subtitle: 'Vier Tage', logoUrl: 'https://x.de/l.png', signupOnlyDuring: false, tablesFrom: '' });
+    expect((await call('cons/status', { slug: 'vps-2028', status: 'archived' })).status).toBe(401);
+    expect((await call('cons/status', { slug: 'vps-2028', status: 'archived' }, t)).data.status).toBe('archived');
+    // archiviert: nur noch ansehen
+    expect((await (exports as any).default.fetch('https://example.com/api/c/vps-2028/identify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'X', pin: '4826' }) })).status).toBe(403);
+    await call('cons/status', { slug: 'vps-2028', status: 'active' }, t);
+    const p = await (exports as any).default.fetch('https://example.com/api/c/vps-2028/identify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Anna', pin: '4826' }) }).then((x: Response) => x.json());
+    await (exports as any).default.fetch('https://example.com/api/c/vps-2028/games', { method: 'POST', headers: { 'content-type': 'application/json', 'x-person': p.token }, body: JSON.stringify({ title: 'Azul' }) });
+    expect((await call('cons/delete', { slug: 'vps-2028', confirm: 'falsch' }, t)).data.error).toMatch(/Kürzel/);
+    expect((await call('cons/delete', { slug: 'vps-2028', confirm: 'vps-2028' }, t)).status).toBe(200);
+    expect((await call('c/vps-2028/board')).status).toBe(404);
+    expect((await call('cons', undefined, t)).data.cons.map((c: any) => c.slug)).not.toContain('vps-2028');
+  });
+});
