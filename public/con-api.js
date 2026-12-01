@@ -113,7 +113,7 @@ window.createConBackend = function (slug, opts) {
   const W = {
     async joinTable(id, name, kommentar, _auth, pin, nickname) { const tok = await tokenFor(name, pin, nickname); return post('tables/' + id + '/join', { comment: kommentar }, { person: tok }); },
     async joinWaitlist(id, name, kommentar, _auth, pin, nickname) { const tok = await tokenFor(name, pin, nickname); const r = await post('tables/' + id + '/wait', { comment: kommentar }, { person: tok }); return { ok: true, platz: r.position }; },
-    leaveTable(id) { const tok = seatedToken(id, 'player'); if (!tok) throw new Error('Keine eigene Anmeldung gefunden.'); return post('tables/' + id + '/leave', {}, { person: tok }); },
+    leaveTable(id, name) { const named = typeof name === 'string' && people[nameKey(name)]; const tok = named ? named.token : seatedToken(id, 'player'); if (!tok) throw new Error('Keine eigene Anmeldung gefunden.'); return post('tables/' + id + '/leave', {}, { person: tok }); },
     leaveWaitlist(id) { const tok = seatedToken(id, 'wait'); if (!tok) throw new Error('Du stehst hier nicht auf der Warteliste.'); return post('tables/' + id + '/unwait', {}, { person: tok }); },
     updateMyComment(id, kommentar) { const tok = seatedToken(id); if (!tok) throw new Error('Du bist bei dieser Partie nicht angemeldet.'); return post('tables/' + id + '/comment', { comment: kommentar }, { person: tok }); },
     async createTable(d) {
@@ -134,7 +134,26 @@ window.createConBackend = function (slug, opts) {
   async function rooms() { const b = await loadBoard(true); return b.rooms.map(r => ({ name: r.name, hint: r.hint })); }
   async function saveRoomList(list, extra) { await post('orga/rooms', { rooms: list, ...(extra || {}) }); return api.orgaRooms(); }
 
+  /* ---------- Live-Verbindung: Server meldet jede Änderung sofort ---------- */
+  let ws = null, wsOk = false, wsHellos = 0, backoff = 1000, onLive = null, pingTimer = null;
+  function connectLive() {
+    if (!onLive || (ws && ws.readyState <= 1) || document.visibilityState === 'hidden') return;
+    try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live?rev=' + (lastRev ?? 0)); } catch { return; }
+    ws.onopen = () => { wsOk = true; backoff = 1000; clearInterval(pingTimer); pingTimer = setInterval(() => { try { ws && ws.readyState === 1 && ws.send('ping'); } catch { /* egal */ } }, 240e3); };
+    ws.onmessage = e => {
+      if (e.data === 'pong') return;
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.hello) { if (wsHellos++ > 0) onLive(); return; } // nach Wiederverbinden einmal nachsehen, was verpasst wurde
+      if (typeof m.rev === 'number' && m.rev !== lastRev) onLive();
+    };
+    ws.onclose = () => { wsOk = false; ws = null; clearInterval(pingTimer); setTimeout(connectLive, backoff); backoff = Math.min(backoff * 2, 60e3); };
+    ws.onerror = () => { /* onclose folgt */ };
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') connectLive(); });
+
   const api = {
+    startLive(cb) { onLive = cb; connectLive(); },
+    liveOk: () => wsOk,
     /* Lesen */
     getAppUrl: async () => location.origin + '/c/' + slug,
     async getEventInfo() {

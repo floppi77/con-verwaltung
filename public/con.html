@@ -306,6 +306,16 @@
     .toast.bad{background:var(--danger);color:var(--on-danger)}
     .fab{display:none}
     .mobile-dock{display:none}
+    /* Kleine Handys: Beim Herunterscrollen klappt die Such-/Filterzeile weg (Tage bleiben), beim Hochscrollen kommt sie zurück. */
+    @media (max-width:760px){ body.bar-min .bar .filters{display:none} }
+    @media (max-width:760px) and (max-height:720px){
+      .day{min-height:42px;padding:3px 1px;font-size:14px}
+      .day small{font-size:10.5px}
+      .bar-inner{padding-top:6px;padding-bottom:7px;gap:7px}
+      .filters .chip,.search input{min-height:40px}
+      .mobile-dock{padding-top:5px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+      .mobile-dock .btn,.mobile-dock .fab{min-height:44px}
+    }
     .fab-s{display:none}
     @media (max-width:430px){.fab-l{display:none}.fab-s{display:inline}}
     /* Mitgebrachte Spiele */
@@ -745,7 +755,7 @@
       <div class="search">
         <svg class="i"><use href="#i-search"/></svg>
         <label class="sr" for="q">Suchen</label>
-        <input id="q" type="search" placeholder="Alle Tage: Spiel, Raum oder Name" autocomplete="off" enterkeyhint="search">
+        <input id="q" type="search" name="cv-filter-q" placeholder="Alle Tage: Spiel, Raum oder Name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
         <button class="clear" id="q-clear" aria-label="Suche leeren" hidden><svg class="i"><use href="#i-x"/></svg></button>
       </div>
       <button class="chip" id="f-free" aria-pressed="false"><svg class="i"><use href="#i-seat"/></svg>Freie Plätze</button>
@@ -768,7 +778,7 @@
   </div>
   <div id="list"></div>
   <p class="footer-note">
-    Die Übersicht aktualisiert sich automatisch alle 30 Sekunden. Partien bleiben bis eine Stunde nach ihrem geplanten Ende stehen und sind danach im Reiter „Archiv“.
+    Neue Tische und Anmeldungen erscheinen automatisch. Partien bleiben bis eine Stunde nach ihrem geplanten Ende stehen und sind danach im Reiter „Archiv“.
     Ohne Login erkennt dich die Pinnwand an deinem Gerät. Klappt das nicht (neues Handy, privater Tab, im WhatsApp-Browser geöffnet),
     meldest du dich mit Name und PIN wieder an.
     <br><button type="button" class="more" id="open-device" style="margin-top:8px">🔑 Wiedererkennung &amp; PIN</button>
@@ -1404,7 +1414,25 @@
     toast(ok ? 'Link kopiert – z. B. in WhatsApp einfügen' : 'Kopieren nicht möglich', !ok);
   }
 
+  /**
+   * Neu zeichnen, ohne dass die Seite springt: Die Liste behält während des Neuaufbaus ihre Höhe, und die oberste
+   * sichtbare Karte steht danach wieder an derselben Stelle (auch wenn darüber etwas dazukam oder wegfiel).
+   */
   function render(){
+    const list = $('list'), barBottom = $('bar').getBoundingClientRect().bottom;
+    let anchor = null;
+    if (window.scrollY > 0) {
+      const c = [...list.querySelectorAll('.card[data-id]')].find(x => x.getBoundingClientRect().bottom > barBottom + 8);
+      if (c) anchor = {id: c.dataset.id, top: c.getBoundingClientRect().top};
+    }
+    list.style.minHeight = list.offsetHeight + 'px';
+    try { renderNow(); } finally { list.style.minHeight = ''; }
+    if (anchor) {
+      const c = list.querySelector('.card[data-id="' + CSS.escape(anchor.id) + '"]');
+      if (c) { const d = c.getBoundingClientRect().top - anchor.top; if (Math.abs(d) > 1) window.scrollBy(0, d); }
+    }
+  }
+  function renderNow(){
     renderDays();
     const list = $('list'); list.replaceChildren();
     if (!loaded) { list.append(skeleton()); $('counts').textContent = ''; return; }
@@ -1489,7 +1517,10 @@
   // Aufgeklappte Karten (pro Tab gemerkt). Bei Suche sind alle offen, damit Treffer in Namen/Kommentaren sichtbar sind.
   const KEY_OPEN = KP + 'openCards';
   const openCards = new Set((() => { try { return JSON.parse(sessionStorage.getItem(KEY_OPEN) || '[]'); } catch (_) { return []; } })());
-  const cardOpen = t => openCards.has(t.id) || searching();
+  // Bei einer Suche öffnen sich nur Karten, deren Treffer in den Details steckt (Mitspieler, Kommentare, Hinweise) –
+  // nicht mehr alle (Android füllte das Suchfeld teils automatisch, dann waren alle Karten offen).
+  const headMatch = t => norm([t.spiel, t.raum, t.ersteller, t.mitleitung || ''].join(' ')).includes(norm(query.trim()));
+  const cardOpen = t => openCards.has(t.id) || (searching() && !headMatch(t));
   function setCardOpen(id, on){ on ? openCards.add(id) : openCards.delete(id); try { sessionStorage.setItem(KEY_OPEN, JSON.stringify([...openCards])); } catch (_) {} }
   function card(t){
     const f = free(t), closed = t.status === 'geschlossen', me = t.teilnehmer.find(p => p.me), m = minutesUntil(t.startMs);
@@ -1617,10 +1648,16 @@
     const actions = el('div','actions');
     if ((me || t.own) && !conOver && !ended) actions.append(btn('In den Kalender','btn-soft btn-sm grow', () => openCal(t), 'cal'));
     if (me) {
+      const seated = t.teilnehmer.filter(p => p.me);
       actions.append(btn('Kommentar','btn-ghost btn-sm', () => openComment(t, me), 'chat'));
-      actions.append(btn('Abmelden','btn-ghost btn-sm', async () => {
-        if (await confirmDialog('Von „'+t.spiel+'“ abmelden?', 'Dein Platz wird wieder für andere frei.', 'Abmelden', true)) change('leaveTable', 'Du bist abgemeldet', t.id);
-      }, 'leave'));
+      // Mehrere eigene Personen am Tisch (z. B. Familie auf einem Handy): je Person abmelden
+      seated.forEach(p => actions.append(btn(seated.length > 1 ? p.name + ' abmelden' : 'Abmelden','btn-ghost btn-sm', async () => {
+        if (await confirmDialog((seated.length > 1 ? p.name + ' von „' : 'Von „') + t.spiel + '“ abmelden?', 'Der Platz wird wieder für andere frei.', 'Abmelden', true)) change('leaveTable', seated.length > 1 ? p.name + ' ist abgemeldet' : 'Du bist abgemeldet', t.id, p.name);
+      }, 'leave')));
+      // Weitere Person von diesem Gerät dazu (z. B. Partner oder Kind)
+      if (!closed && !ended && !conOver && f > 0 && !signupLater()) actions.append(btn('Weitere Person','btn-ghost btn-sm', () => {
+        openJoin(t); $('joinname').value = ''; $('join-h').textContent = 'Weitere Person'; syncPinField('joinname', 'join-pin-f'); $('joinname').focus();
+      }, 'plus'));
     } else if (waitPos) {
       actions.append(btn('Warteliste verlassen','btn-ghost btn-sm grow', async () => {
         if (await confirmDialog('Warteliste verlassen?', 'Du rückst dann bei „' + t.spiel + '“ nicht mehr automatisch nach.', 'Verlassen', true)) change('leaveWaitlist', 'Du stehst nicht mehr auf der Warteliste', t.id);
@@ -1761,7 +1798,7 @@
   async function change(fn, okMsg, ...args){
     if (busy) return; setBusy(true);
     const id = args[0];
-    if (fn === 'leaveTable') optimistic(id, t => { t.teilnehmer = t.teilnehmer.filter(p => !p.me); t.anzahl = t.teilnehmer.length; });
+    if (fn === 'leaveTable') optimistic(id, t => { const who = args[1]; t.teilnehmer = t.teilnehmer.filter(p => !p.me || (who && nameKey(p.name) !== nameKey(who))); t.anzahl = t.teilnehmer.length; });
     if (fn === 'leaveWaitlist') optimistic(id, t => { t.warteliste = (t.warteliste || []).filter(p => !p.me); });
     try { await applyList(await write(fn, ...args, auth())); toast(okMsg); }
     catch (e) { toast(e.message, true); lastJson = ''; refresh(); }
@@ -3309,7 +3346,30 @@
   $('open-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
   $('mobile-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
 
-  setInterval(() => { tick(); if (!busy && !anyOpen() && document.visibilityState === 'visible') refresh(); }, 30000);
+  /* ---------- Kleine Handys: Filterzeile beim Herunterscrollen einklappen ---------- */
+  // Das Ein-/Ausklappen verschiebt den Inhalt; der Browser gleicht das per Scroll-Anker aus. Diese Ausgleichs-
+  // Bewegung darf nicht als „Hochscrollen“ zählen, sonst klappt die Zeile im Wechsel auf und zu.
+  let lastY = window.scrollY, quietUntil = 0;
+  const setMin = on => { if (document.body.classList.contains('bar-min') === on) return; document.body.classList.toggle('bar-min', on); quietUntil = performance.now() + 300; };
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    if (performance.now() < quietUntil) { lastY = y; return; }
+    const narrow = window.matchMedia('(max-width:760px)').matches;
+    const past = y > $('list').offsetTop - 120, keep = !narrow || query.trim() || document.activeElement === $('q');
+    if (keep || !past) setMin(false);
+    else if (y < lastY - 12) setMin(false);
+    else if (y > lastY + 6) setMin(true);
+    lastY = y;
+  }, {passive: true});
+
+  // Live-Verbindung: Änderungen kommen sofort. Ohne Verbindung (z. B. Funkloch) fragt die App ersatzweise jede Minute nach.
+  backend.startLive(() => { if (!busy) refresh(); });
+  let lastPoll = Date.now();
+  setInterval(() => {
+    tick();
+    const due = backend.liveOk() ? 300e3 : 60e3;
+    if (!busy && document.visibilityState === 'visible' && Date.now() - lastPoll >= due - 1000) { lastPoll = Date.now(); refresh(); }
+  }, 30000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy && !anyOpen()) refresh(); });
 
 })();

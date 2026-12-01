@@ -43,9 +43,31 @@ const tableActions: Record<string, HId> = {
   comment: updateComment, add: addPlayer, remove: removeSeat, groups: drawGroups,
 };
 
+/** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
+const QUIET = new Set(['identify', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'orga/login', 'orga/keys', 'orga/keys/delete']);
+
 /** Alles unter /api/c/<kürzel>/… */
 export async function handleConApi(req: Request, env: Env, url: URL, slug: string, rest: string): Promise<Response> {
   const con = await loadCon(env, slug);
+  // Live-Verbindung (WebSocket) zum Durable Object dieser Con
+  if (rest === 'live' && req.method === 'GET') {
+    if (con.status === 'draft' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
+    return env.HUB.get(env.HUB.idFromName(con.id)).fetch(req);
+  }
+  const res = await route(req, env, url, con, rest);
+  if (req.method === 'POST' && res.ok && !QUIET.has(rest)) await notify(env, con.id);
+  return res;
+}
+/** Nach einer Änderung: neuen Stand an alle verbundenen Geräte. Fehler hier dürfen nie die Änderung scheitern lassen. */
+async function notify(env: Env, conId: string) {
+  try {
+    const r = await env.DB.prepare('SELECT rev FROM cons WHERE id = ?').bind(conId).first<{ rev: number }>();
+    const stub = env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notify(rev: number): Promise<number> };
+    await stub.notify(r?.rev ?? 0);
+  } catch (e) { console.error('notify', e); }
+}
+
+async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string): Promise<Response> {
   const isOrgaPath = rest.startsWith('orga/');
   if (con.status === 'draft' && rest !== 'orga/login' && rest !== 'board' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
   if (con.status === 'archived' && req.method === 'POST' && !isOrgaPath && !rest.startsWith('me')) throw new ApiError(403, 'Diese Con ist archiviert – nur noch zum Ansehen.');

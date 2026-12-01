@@ -2,11 +2,28 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
 
 /**
- * Live-Verbindung je Con (WebSocket mit Hibernation). Wird in Phase 4 gefüllt;
- * schon jetzt angelegt, damit Cloudflare die Klasse beim ersten Veröffentlichen einrichtet.
+ * Live-Verbindung je Con: Handys halten eine WebSocket-Verbindung; nach jeder Änderung schickt der Worker
+ * notify(rev) und alle bekommen sofort {rev}. Mit der Hibernation-API kostet eine ruhende Verbindung nichts;
+ * ausgehende Nachrichten sind kostenlos (Free-Plan: zählt nur das Verbinden und notify).
  */
 export class ConHub extends DurableObject<Env> {
-  async fetch(): Promise<Response> {
-    return new Response('Noch nicht in Gebrauch.', { status: 501 });
+  async fetch(req: Request): Promise<Response> {
+    if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Nur WebSocket.', { status: 426 });
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1]);
+    const rev = Number(new URL(req.url).searchParams.get('rev')) || 0;
+    pair[1].send(JSON.stringify({ hello: true, rev }));
+    return new Response(null, { status: 101, webSocket: pair[0] });
   }
+  /** Neuer Stand → an alle verbundenen Geräte. */
+  async notify(rev: number): Promise<number> {
+    const msg = JSON.stringify({ rev }), all = this.ctx.getWebSockets();
+    for (const ws of all) { try { ws.send(msg); } catch { /* geschlossen */ } }
+    return all.length;
+  }
+  async webSocketMessage(ws: WebSocket, msg: string | ArrayBuffer) {
+    if (msg === 'ping') ws.send('pong'); // Lebenszeichen der App (eingehend zählt 20:1)
+  }
+  async webSocketClose(ws: WebSocket, code: number) { try { ws.close(code, 'bye'); } catch { /* schon zu */ } }
+  async webSocketError() { /* nichts zu tun */ }
 }

@@ -12,7 +12,12 @@ export default {
       catch (e) { return errorResponse(e); }
     }
     // Pinnwand einer Con: /c/<kürzel> liefert immer dieselbe Seite (con.html); sie liest das Kürzel aus der Adresse.
-    if (/^\/c\/[a-z0-9-]{3,40}\/?$/.test(url.pathname)) return env.ASSETS.fetch(new Request(new URL('/con', url.origin), req));
+    if (/^\/c\/[a-z0-9-]{3,40}\/?$/.test(url.pathname)) {
+      const page = await env.ASSETS.fetch(new Request(new URL('/con', url.origin), req));
+      const res = new Response(page.body, page);
+      res.headers.set('cache-control', 'no-cache'); // immer beim Server nachfragen, damit Updates sofort ankommen
+      return res;
+    }
     // Normalerweise liefert Cloudflare die Dateien direkt aus; das hier ist nur die Rückfallebene.
     return env.ASSETS.fetch(req);
   },
