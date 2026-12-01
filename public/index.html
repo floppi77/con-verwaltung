@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Con-Verwaltung</title>
+  <meta name="theme-color" content="#1e6b3c">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="logo" href="#/" aria-label="Zur Startseite">C</a>
+      <div class="grow"><h1 id="title">Con-Verwaltung</h1><p class="sub" id="subtitle"></p></div>
+      <button class="btn btn-ghost btn-sm" id="admin-btn" type="button" hidden>Admin</button>
+    </header>
+    <main id="main" aria-live="polite"><p class="help">Lädt …</p></main>
+    <p class="foot" id="foot"></p>
+  </div>
+
+  <dialog id="login-dlg" aria-labelledby="login-h">
+    <form class="card" id="login-form" method="dialog" novalidate>
+      <h2 id="login-h" style="margin:0">Als Admin anmelden</h2>
+      <div class="err" id="login-err" role="alert"></div>
+      <div class="f"><label for="login-pw">Admin-Passwort</label><input type="password" id="login-pw" autocomplete="current-password" required></div>
+      <div class="row"><button class="btn btn-ghost" type="button" data-close>Abbrechen</button><button class="btn btn-primary" type="submit">Anmelden</button></div>
+    </form>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

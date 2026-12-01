@@ -1,0 +1,229 @@
+// Con-Verwaltung – Oberfläche (Phase 1: Einrichtung, Admin-Anmeldung, Cons anlegen und auflisten)
+const $ = id => document.getElementById(id);
+const KEY_ADMIN = 'cv.adminToken';
+const store = {
+  get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
+  set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* privates Fenster */ } },
+};
+let status = null, cons = [], adminToken = store.get(KEY_ADMIN);
+
+/* ---------- Helfer ---------- */
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k === 'text') n.textContent = v;
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
+  return n;
+}
+async function api(path, body) {
+  const headers = { 'content-type': 'application/json' };
+  if (adminToken) headers.authorization = 'Bearer ' + adminToken;
+  const res = await fetch('/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  let data = {};
+  try { data = await res.json(); } catch { /* leer */ }
+  if (!res.ok) { const e = new Error(data.error || 'Keine Verbindung zum Server.'); e.status = res.status; throw e; }
+  return data;
+}
+function toast(msg) {
+  const t = el('div', { class: 'toast', role: 'status', text: msg });
+  document.body.append(t); setTimeout(() => t.remove(), 3500);
+}
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const dayTxt = d => { const x = new Date(d + 'T12:00:00Z'); return WD[x.getUTCDay()] + ' ' + d.slice(8, 10) + '.' + d.slice(5, 7) + '.'; };
+const rangeTxt = c => dayTxt(c.firstDay) + (c.lastDay !== c.firstDay ? '–' + dayTxt(c.lastDay) : '') + c.lastDay.slice(0, 4);
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); // JJJJ-MM-TT
+const slugify = s => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+
+/* ---------- Felder für eine Con (Einrichtung und „Neue Con“) ---------- */
+function conFields(prefix) {
+  const f = (id, label, input, help) => el('div', { class: 'f' }, el('label', { for: prefix + id }, ...label), input, help ? el('p', { class: 'help', text: help }) : null);
+  const name = el('input', { type: 'text', id: prefix + 'name', maxlength: 60, placeholder: 'z. B. VPS Con 2027', autocomplete: 'off', required: true });
+  const slug = el('input', { type: 'text', id: prefix + 'slug', maxlength: 40, placeholder: 'z. B. vps-2027', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', required: true });
+  let slugTouched = false;
+  slug.addEventListener('input', () => { slugTouched = true; });
+  name.addEventListener('input', () => { if (!slugTouched) slug.value = slugify(name.value); });
+  const sub = el('input', { type: 'text', id: prefix + 'sub', maxlength: 200, placeholder: 'z. B. Vier Tage, viele Spiele.', autocomplete: 'off' });
+  const from = el('input', { type: 'date', id: prefix + 'from', required: true });
+  const to = el('input', { type: 'date', id: prefix + 'to', required: true });
+  const start = el('input', { type: 'time', id: prefix + 'start', value: '14:00', required: true });
+  const end = el('input', { type: 'time', id: prefix + 'end', value: '12:00', required: true });
+  from.addEventListener('change', () => { if (!to.value || to.value < from.value) to.value = from.value; });
+  const nodes = [
+    f('name', ['Name der Con'], name),
+    f('slug', ['Kürzel für die Adresse'], slug, 'Erscheint in der Adresse, z. B. …/#/vps-2027. Kleinbuchstaben, Ziffern, Bindestriche.'),
+    f('sub', ['Untertitel ', el('span', { class: 'opt', text: '(freiwillig)' })], sub),
+    el('div', { class: 'grid2' }, f('from', ['Erster Tag'], from), f('start', ['Beginn'], start)),
+    el('div', { class: 'grid2' }, f('to', ['Letzter Tag'], to), f('end', ['Ende'], end)),
+  ];
+  const values = () => ({ name: name.value, slug: slug.value, subtitle: sub.value, firstDay: from.value, lastDay: to.value, startTime: start.value, endTime: end.value });
+  return { nodes, values, focus: () => name.focus() };
+}
+
+/* ---------- Einrichtung (einmalig) ---------- */
+function renderSetup(main) {
+  if (!status.setupPossible) {
+    main.replaceChildren(el('div', { class: 'card narrow' },
+      el('h2', { style: 'margin-top:0', text: 'Einrichtung noch gesperrt' }),
+      el('p', { class: 'help', text: 'Für die Einrichtung fehlt der Einrichtungscode. Bitte im Cloudflare-Dashboard beim Worker „con-verwaltung“ unter Einstellungen › Variablen und Secrets ein Secret „SETUP_CODE“ mit mindestens 12 Zeichen anlegen und diese Seite neu laden.' })));
+    return;
+  }
+  let step = 1;
+  const err = el('div', { class: 'err', role: 'alert' });
+  const bar = el('div', { class: 'steps', 'aria-hidden': 'true' }, el('span'), el('span'), el('span'));
+  const code = el('input', { type: 'password', id: 's-code', autocomplete: 'off', required: true });
+  const inst = el('input', { type: 'text', id: 's-inst', maxlength: 60, placeholder: 'z. B. VPS Spieletreffen', autocomplete: 'off', required: true });
+  const pw = el('input', { type: 'password', id: 's-pw', autocomplete: 'new-password', required: true });
+  const pw2 = el('input', { type: 'password', id: 's-pw2', autocomplete: 'new-password', required: true });
+  const con = conFields('s-');
+  const s1 = el('div', { class: 'f' },
+    el('div', { class: 'f' }, el('label', { for: 's-code', text: 'Einrichtungscode' }), code, el('p', { class: 'help', text: 'Den Code hast du beim Veröffentlichen festgelegt (Secret „SETUP_CODE“).' })),
+    el('div', { class: 'f' }, el('label', { for: 's-inst', text: 'Name eurer Con-Verwaltung' }), inst, el('p', { class: 'help', text: 'Steht oben auf der Startseite, über allen Cons.' })));
+  const s2 = el('div', { class: 'f' },
+    el('div', { class: 'f' }, el('label', { for: 's-pw', text: 'Admin-Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen. Damit legst du später Cons an. Gut aufbewahren – es lässt sich nicht per E-Mail zurücksetzen.' })),
+    el('div', { class: 'f' }, el('label', { for: 's-pw2', text: 'Passwort wiederholen' }), pw2));
+  const s3 = el('div', { class: 'f' }, el('p', { class: 'help', text: 'Die erste Con. Weitere legst du danach als Admin an.' }), ...con.nodes);
+  const back = el('button', { class: 'btn btn-ghost', type: 'button', text: 'Zurück' });
+  const next = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Weiter' });
+  const h = el('h2', { style: 'margin:0' });
+  const show = () => {
+    [s1, s2, s3].forEach((s, i) => { s.hidden = i + 1 !== step; });
+    [...bar.children].forEach((s, i) => s.classList.toggle('on', i < step));
+    h.textContent = ['Einrichten · 1 von 3: Zugang', 'Einrichten · 2 von 3: Admin-Passwort', 'Einrichten · 3 von 3: Erste Con'][step - 1];
+    back.hidden = step === 1; next.textContent = step === 3 ? 'Einrichtung abschließen' : 'Weiter'; err.textContent = '';
+    ({ 1: () => code.focus(), 2: () => pw.focus(), 3: () => con.focus() })[step]();
+  };
+  back.addEventListener('click', () => { step--; show(); });
+  const form = el('form', { class: 'card narrow', novalidate: true }, bar, h, err, s1, s2, s3, el('div', { class: 'row' }, back, next));
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault(); err.textContent = '';
+    if (step === 1) { if (!code.value.trim()) return (err.textContent = 'Bitte den Einrichtungscode eingeben.'); if (!inst.value.trim()) return (err.textContent = 'Bitte einen Namen eingeben.'); step = 2; return show(); }
+    if (step === 2) { if (pw.value.length < 10) return (err.textContent = 'Das Passwort braucht mindestens 10 Zeichen.'); if (pw.value !== pw2.value) return (err.textContent = 'Die beiden Passwörter sind verschieden.'); step = 3; return show(); }
+    next.disabled = true;
+    try {
+      const r = await api('setup', { setupCode: code.value.trim(), instanceName: inst.value, password: pw.value, con: con.values() });
+      adminToken = r.token; store.set(KEY_ADMIN, adminToken);
+      toast('Eingerichtet. Willkommen!');
+      await load();
+    } catch (e) {
+      err.textContent = e.message;
+      if (/Einrichtungscode/.test(e.message)) { step = 1; show(); err.textContent = e.message; }
+    } finally { next.disabled = false; }
+  });
+  main.replaceChildren(form); show();
+}
+
+/* ---------- Startseite: Cons ---------- */
+function conCard(c) {
+  const st = c.status === 'draft' ? ['draft', 'Entwurf'] : c.status === 'archived' || c.lastDay < today() ? ['', 'Vorbei'] : ['active', c.firstDay <= today() ? 'Läuft' : 'Kommt'];
+  return el('a', { class: 'card con', href: '#/' + c.slug },
+    el('span', { class: 'badge ' + st[0], text: st[1] }), el('h2', { text: c.name }),
+    c.subtitle ? el('p', { class: 'help', text: c.subtitle }) : null,
+    el('span', { class: 'when', text: rangeTxt(c) + ' · ' + c.startTime + ' bis ' + c.endTime + ' Uhr' }),
+    el('span', { class: 'slug', text: '#/' + c.slug }));
+}
+function renderHome(main) {
+  const admin = !!adminToken;
+  const drafts = cons.filter(c => c.status === 'draft');
+  const live = cons.filter(c => c.status === 'active' && c.lastDay >= today()).sort((a, b) => a.firstDay.localeCompare(b.firstDay));
+  const past = cons.filter(c => c.status !== 'draft' && !live.includes(c));
+  const sec = (title, list, extra) => list.length || extra ? [el('div', { class: 'section-h' }, el('h2', { text: title }), extra || null), list.length ? el('div', { class: 'cons' }, list.map(conCard)) : null] : [];
+  const nodes = [
+    ...sec('Laufende und kommende Cons', live, admin ? el('a', { class: 'btn btn-primary btn-sm', href: '#/neu', text: '+ Neue Con' }) : null),
+    ...(live.length ? [] : [el('div', { class: 'card empty' }, el('div', { class: 'big', text: '🎲' }), el('p', { text: 'Gerade ist keine Con geplant.' }))]),
+    ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts) : []),
+    ...sec('Vergangene Cons', past),
+  ];
+  main.replaceChildren(...nodes);
+}
+
+/* ---------- Neue Con (Admin) ---------- */
+function renderNewCon(main) {
+  if (!adminToken) { location.hash = '#/'; return; }
+  const err = el('div', { class: 'err', role: 'alert' });
+  const con = conFields('n-');
+  const visible = el('input', { type: 'checkbox', id: 'n-vis' });
+  const save = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Con anlegen' });
+  const form = el('form', { class: 'card narrow', novalidate: true },
+    el('h2', { style: 'margin:0', text: 'Neue Con' }), err, ...con.nodes,
+    el('label', { class: 'f', style: 'display:flex;gap:10px;align-items:center;font-weight:600' }, visible, 'Gleich für alle sichtbar (sonst Entwurf)'),
+    el('div', { class: 'row' }, el('a', { class: 'btn btn-ghost', href: '#/', text: 'Abbrechen' }), save));
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault(); err.textContent = ''; save.disabled = true;
+    try { await api('cons', { ...con.values(), status: visible.checked ? 'active' : 'draft' }); toast('Con angelegt.'); location.hash = '#/'; await load(); }
+    catch (e) { err.textContent = e.message; if (e.status === 401) logout(true); }
+    finally { save.disabled = false; }
+  });
+  main.replaceChildren(form); con.focus();
+}
+
+/* ---------- Seite einer Con (Pinnwand folgt in Phase 2) ---------- */
+function renderCon(main, slug) {
+  const c = cons.find(x => x.slug === slug);
+  if (!c) { main.replaceChildren(el('div', { class: 'card empty' }, el('div', { class: 'big', text: '🔍' }), el('p', { text: 'Diese Con gibt es nicht (oder sie ist noch ein Entwurf).' }), el('a', { class: 'btn btn-soft', href: '#/', text: 'Zur Übersicht' }))); return; }
+  document.title = c.name + ' · Con-Verwaltung';
+  main.replaceChildren(el('div', { class: 'card narrow' },
+    el('h2', { style: 'margin-top:0', text: c.name }), c.subtitle ? el('p', { class: 'help', text: c.subtitle }) : null,
+    el('p', { text: rangeTxt(c) + ' · Beginn ' + c.startTime + ' Uhr, Ende ' + c.endTime + ' Uhr' }),
+    el('p', { class: 'note', text: 'Die Spieltisch-Pinnwand für diese Con kommt mit dem nächsten Ausbauschritt.' }),
+    el('a', { class: 'btn btn-soft', href: '#/', text: 'Zur Übersicht' })));
+}
+
+/* ---------- Admin ---------- */
+function syncAdminBtn() {
+  const b = $('admin-btn');
+  b.hidden = !status || !status.setupDone;
+  b.textContent = adminToken ? 'Abmelden' : 'Admin';
+}
+function logout(expired) {
+  if (adminToken && !expired) api('admin/logout', {}).catch(() => {});
+  adminToken = ''; store.set(KEY_ADMIN, '');
+  toast(expired ? 'Die Anmeldung ist abgelaufen. Bitte neu anmelden.' : 'Abgemeldet.');
+  load();
+}
+$('admin-btn').addEventListener('click', () => {
+  if (adminToken) return logout();
+  $('login-err').textContent = ''; $('login-pw').value = ''; $('login-dlg').showModal(); $('login-pw').focus();
+});
+$('login-form').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const b = ev.submitter || $('login-form').querySelector('[type=submit]'); b.disabled = true;
+  try {
+    const r = await api('admin/login', { password: $('login-pw').value });
+    adminToken = r.token; store.set(KEY_ADMIN, adminToken); $('login-dlg').close(); toast('Angemeldet.'); await load();
+  } catch (e) { $('login-err').textContent = e.message; }
+  finally { b.disabled = false; }
+});
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+
+/* ---------- Laden und Navigation ---------- */
+function route() {
+  const main = $('main'), h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+  document.title = (status && status.instanceName) || 'Con-Verwaltung';
+  syncAdminBtn();
+  if (!status) return;
+  if (!status.setupDone) return renderSetup(main);
+  if (h === 'neu') return renderNewCon(main);
+  if (h) return renderCon(main, h);
+  renderHome(main);
+}
+async function load() {
+  try {
+    status = await api('status');
+    if (adminToken && status.setupDone && !(await api('admin/me')).admin) { adminToken = ''; store.set(KEY_ADMIN, ''); }
+    cons = status.setupDone ? (await api('cons')).cons : [];
+    $('title').textContent = status.instanceName || 'Con-Verwaltung';
+    $('subtitle').textContent = status.setupDone ? 'Spieltische, Infos und Essen für eure Cons' : 'Ersteinrichtung';
+    $('foot').textContent = 'Con-Verwaltung ' + status.version;
+  } catch (e) {
+    $('main').replaceChildren(el('div', { class: 'err', text: 'Keine Verbindung: ' + e.message }));
+    return;
+  }
+  route();
+}
+window.addEventListener('hashchange', route);
+load();
