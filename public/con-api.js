@@ -15,7 +15,7 @@ window.createConBackend = function (slug, opts) {
   const adminToken = () => ls.get('cv.adminToken') || '';
   const orgaAuth = () => orgaToken || adminToken();
   let last = null; // letzte vollständige Pinnwand (neues Format)
-  let lastRev = null, seenCache = null;
+  let lastRev = null, seenCache = null, marketUnread = 0;
 
   /* ---------- HTTP ---------- */
   async function req(method, path, body, o = {}) {
@@ -149,7 +149,10 @@ window.createConBackend = function (slug, opts) {
     async getBoard() {
       const before = lastRev, b = await loadBoard(false);
       // „gelesen bis“ nur nachfragen, wenn sich etwas geändert hat (spart einen Aufruf je Abfrage)
-      if (before !== lastRev || seenCache == null) { try { seenCache = (await post('seen', { device: opts.device() }, { bearer: '' })).seenAt; } catch { /* egal */ } }
+      if (before !== lastRev || seenCache == null) {
+        try { seenCache = (await post('seen', { device: opts.device() }, { bearer: '' })).seenAt; } catch { /* egal */ }
+        if (Object.keys(people).length) { try { await api.inbox(); } catch { /* egal */ } } // ungelesene Flohmarkt-Nachrichten
+      }
       return { tables: tablesOf(b), infos: b.infos, seenAt: seenCache || 0, mittag: null };
     },
     async listArchive() { const b = last || await loadBoard(true); return b.tables.filter(isArchived).sort((a, b) => b.startMs - a.startMs).map(t => ({ ...oldTable(t, false), owner: false, archiv: true, aktivitaeten: [] })); },
@@ -244,6 +247,23 @@ window.createConBackend = function (slug, opts) {
     async addGame(name, title, lendable, note) { const p = people[nameKey(name)]; if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('games', { title, lendable, note }, { person: p.token }); },
     async updateGame(id, personId, title, lendable, note) { const p = Object.values(people).find(x => x.id === personId); return post('games/' + id + '/update', { title, lendable, note }, { person: p ? p.token : undefined }); },
     async deleteGame(id, personId) { const p = Object.values(people).find(x => x.id === personId); return post('games/' + id + '/delete', {}, { person: p ? p.token : undefined }); },
+    /* Flohmarkt */
+    async listMarket() { return get('market'); },
+    async addItem(name, x) { const p = people[nameKey(name)]; if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('market', x, { person: p.token }); },
+    async updateItem(id, sellerId, x) { const p = Object.values(people).find(q => q.id === sellerId); return post('market/' + id + '/update', x, { person: p ? p.token : undefined }); },
+    async deleteItem(id, sellerId) { const p = Object.values(people).find(q => q.id === sellerId); return post('market/' + id + '/delete', {}, { person: p ? p.token : undefined }); },
+    async sendMarketMessage(id, personId, text, buyerId) { const p = Object.values(people).find(q => q.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('market/' + id + '/message', { text, buyerId }, { person: p.token, bearer: '' }); },
+    /** Gespräche aller eigenen Personen (je Gespräch: als wer). */
+    async inbox() {
+      const out = [];
+      for (const p of Object.values(people)) {
+        try { const r = await get('market/inbox', { person: p.token, bearer: '' }); r.threads.forEach(t => out.push({ ...t, me: { id: p.id, name: p.name, nickname: p.nickname } })); } catch { /* Person ungültig */ }
+      }
+      marketUnread = out.reduce((n, t) => n + t.unread, 0);
+      return out.sort((a, b) => b.lastMs - a.lastMs);
+    },
+    async markRead(personId, itemId, buyerId) { const p = Object.values(people).find(q => q.id === personId); if (p) await post('market/read', { itemId, buyerId }, { person: p.token, bearer: '' }); },
+    marketUnread: () => marketUnread,
     icsUrl: id => API + 'ics/' + encodeURIComponent(id),
     nameKey,
   };

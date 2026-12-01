@@ -5,6 +5,7 @@ import { board } from './board';
 import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe } from './people';
 import { addPlayer, createTable, drawGroups, editTable, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './tables';
 import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, saveSettings } from './orga';
+import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
 import { addBroughtGame, addMessage, broughtGames, deleteBroughtGame, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, saveMeals, seen, stats, updateBroughtGame } from './extras';
 
 type H = (req: Request, env: Env, con: ConRow, url: URL) => Promise<Response>;
@@ -32,6 +33,10 @@ const plain: Record<string, H> = {
   'POST orga/messages': addMessage,
   'POST orga/messages/delete': deleteMessage,
   'POST orga/meals': saveMeals,
+  'GET market': listMarket,
+  'POST market': addItem,
+  'GET market/inbox': inbox,
+  'POST market/read': markRead,
 };
 const tableActions: Record<string, HId> = {
   edit: editTable, status: setStatus, join, leave, wait: joinWaitlist, unwait: leaveWaitlist,
@@ -52,6 +57,8 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   if (m && req.method === 'POST') return ({ pin: orgaSetPin, rename: orgaRename, 'remove-pin': orgaRemovePin, delete: orgaDelete } as Record<string, HId>)[m[2]](req, env, con, m[1]);
   m = rest.match(/^games\/([0-9a-f-]{36})\/(update|delete)$/);
   if (m && req.method === 'POST') return (m[2] === 'update' ? updateBroughtGame : deleteBroughtGame)(req, env, con, m[1]);
+  m = rest.match(/^market\/([0-9a-f-]{36})\/(update|delete|message)$/);
+  if (m && req.method === 'POST') return ({ update: updateItem, delete: deleteItem, message: sendMessage } as Record<string, HId>)[m[2]](req, env, con, m[1]);
   m = rest.match(/^ics\/([0-9a-f-]{36})$/);
   if (m && req.method === 'GET') return ics(req, env, con, url, m[1]);
   throw new ApiError(404, 'Unbekannte Adresse.');

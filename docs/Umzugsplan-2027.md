@@ -151,7 +151,7 @@ Erweiterung der Mittagessen-Abfrage von 2026:
 
 Jede Phase endet mit Tests und einer Vorschau; veröffentlicht wird nur nach Freigabe.
 
-**Stand 1.12.2026:** Phase 1 live. Phase 2 (2a Schnittstelle, 2b Pinnwand-Oberfläche, 2c Infos/Statistik/Kalender/Benutzer) fertig, dazu neu: **mitgebrachte Spiele** (wer bringt was mit, verleihbar ja/nein; Eintragen schon vor Con-Beginn, Liste mit Suche und Filter „Nur verleihbare“).
+**Stand 1.12.2026:** Phase 1 live. Phase 2 (2a Schnittstelle, 2b Pinnwand-Oberfläche, 2c Infos/Statistik/Kalender/Benutzer) fertig, dazu neu: **mitgebrachte Spiele** (wer bringt was mit, verleihbar ja/nein; Eintragen schon vor Con-Beginn, Liste mit Suche und Filter „Nur verleihbare“). Ebenfalls neu: **Con-Flohmarkt** – Spiele zum Verkauf anbieten (Preis, Zustand, Notiz), Interessenten schreiben dem Verkäufer in der App (nur die beiden sehen das Gespräch), Verkäufer markiert reserviert/verkauft. Bezahlt wird nicht über die App. Push für neue Flohmarkt-Nachrichten wäre ein naheliegender Zusatz in Phase 6.
 
 ## Datenschutz und Betrieb
 

@@ -317,10 +317,32 @@
     .gm-title small{color:var(--muted);font-weight:600;font-size:13px}
     .gm-owner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:14px}
     .gm-owner .gm-note{color:var(--muted);font-size:13px;width:100%;margin:0}
-    #gm-add input[type=text],#gm-add input.pin-input,#gm-add select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
-    #gm-add .gm-tools input{flex:1 1 140px;width:auto}
+    #sec-brought,#sec-market,#sec-inbox{display:grid;gap:12px;min-width:0}
+    .gm-add,.gm-tools,.gm-item{min-width:0}
+    .gm-tools .search{min-width:0}
+    .gm-add .row2>*{min-width:0}
+    .mk-compose select,#mk-add input[type=text],#mk-add input.pin-input,#mk-add select,#gm-add input[type=text],#gm-add input.pin-input,#gm-add select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
+    #gm-add .gm-tools input,#mk-add .gm-tools input,#mk-add .gm-tools select{flex:1 1 140px;width:auto;min-width:0}
     .gm-owner .acts{margin-left:auto;display:flex;gap:6px}
     .badge.lend{background:var(--brand-soft);color:var(--brand-ink)}
+    .gm-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface-2);border-radius:14px;padding:4px}
+    .gm-tabs button{border:0;background:transparent;border-radius:11px;min-height:42px;font-weight:700;font-size:14px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+    .gm-tabs button[aria-selected=true]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+    .tab-n{background:var(--live);color:#fff;border-radius:99px;font-size:11.5px;padding:1px 7px;font-weight:800}
+    .mk-price{font-weight:800;color:var(--brand-ink)}
+    .badge.sold{background:var(--surface-2);color:var(--faint)}
+    .badge.reserved{background:var(--gold-soft);color:var(--gold)}
+    .gm-item.sold{opacity:.65}
+    .mk-compose{display:grid;gap:8px;margin-top:8px}
+    .mk-compose textarea,#sec-inbox textarea{width:100%;min-height:70px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px;font-family:inherit}
+    .th-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;border:0;background:transparent;text-align:left;padding:0;color:inherit;cursor:pointer}
+    .th-head b{font-size:15.5px}
+    .th-head small{color:var(--muted)}
+    .th-prev{color:var(--muted);font-size:13.5px;margin:4px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .bubbles{display:grid;gap:6px;margin:10px 0}
+    .bubble{max-width:85%;padding:8px 12px;border-radius:14px;background:var(--surface-2);font-size:14.5px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+    .bubble.mine{justify-self:end;background:var(--brand-soft);color:var(--text)}
+    .bubble small{display:block;color:var(--faint);font-size:11.5px;margin-top:2px}
     .gm-add{border:1px dashed var(--border-strong);border-radius:14px;padding:12px 14px;display:grid;gap:10px}
     .gm-add .row2{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
     .gm-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
@@ -698,7 +720,7 @@
     </div>
     <div class="top-actions">
       <button class="btn btn-ghost has-dot" id="open-infos"><svg class="i"><use href="#i-info"/></svg>Infos<span class="dot" hidden></span></button>
-      <button class="btn btn-ghost" id="open-games"><svg class="i"><use href="#i-box"/></svg>Spiele</button>
+      <button class="btn btn-ghost has-dot" id="open-games"><svg class="i"><use href="#i-box"/></svg>Spiele &amp; Flohmarkt<span class="dot" hidden></span></button>
       <button class="btn btn-ghost" id="open-stats"><svg class="i"><use href="#i-chart"/></svg>Statistik</button>
       <button class="btn btn-primary" id="create"><svg class="i"><use href="#i-plus"/></svg>Tisch eröffnen</button>
     </div>
@@ -747,7 +769,7 @@
 
 <nav class="mobile-dock" aria-label="Schnellzugriff">
   <button type="button" class="btn btn-ghost dock-side" id="mobile-mine" aria-pressed="false"><svg class="i"><use href="#i-star"/></svg>Meine</button>
-  <button type="button" class="btn btn-ghost dock-side" id="mobile-games"><svg class="i"><use href="#i-box"/></svg>Spiele</button>
+  <button type="button" class="btn btn-ghost dock-side has-dot" id="mobile-games"><svg class="i"><use href="#i-box"/></svg>Spiele<span class="dot" hidden></span></button>
   <button type="button" class="btn btn-ghost dock-side" id="mobile-stats"><svg class="i"><use href="#i-chart"/></svg>Statistik</button>
   <button type="button" class="btn btn-ghost dock-side has-dot" id="mobile-infos"><svg class="i"><use href="#i-info"/></svg>Infos<span class="dot" hidden></span></button>
   <button type="button" class="btn btn-primary fab" id="fab" aria-label="Tisch eröffnen"><svg class="i"><use href="#i-plus"/></svg><span class="fab-l">Tisch eröffnen</span><span class="fab-s">Tisch</span></button>
@@ -882,9 +904,26 @@
 
 <!-- Statistik -->
 <dialog id="gamesmodal" class="full" aria-labelledby="games-h">
-  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="games-h">Mitgebrachte Spiele</h2><p class="sub">Wer bringt was mit – und was darf auch ohne die Person gespielt werden?</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="games-h">Spiele</h2><p class="sub" id="games-sub">Mitgebrachte Spiele und Con-Flohmarkt</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b">
+    <div class="gm-tabs" role="tablist" aria-label="Bereich">
+      <button type="button" role="tab" id="tab-brought" aria-selected="true">Mitgebracht</button>
+      <button type="button" role="tab" id="tab-market" aria-selected="false">Flohmarkt</button>
+      <button type="button" role="tab" id="tab-inbox" aria-selected="false">Nachrichten<span class="tab-n" id="tab-inbox-n" hidden></span></button>
+    </div>
     <div class="err" id="games-error" role="alert"></div>
+    <section id="sec-market" hidden>
+      <p class="help">Spiele verkaufen oder kaufen: Wer etwas anbietet, wird von Interessenten hier angeschrieben. Bezahlt und übergeben wird direkt auf der Con – nicht über die App.</p>
+      <div class="gm-add" id="mk-add"></div>
+      <div class="gm-tools">
+        <div class="search"><svg class="i"><use href="#i-search"/></svg><label class="sr" for="mk-q">Flohmarkt durchsuchen</label><input id="mk-q" type="search" placeholder="Spiel oder Verkäufer suchen" autocomplete="off"></div>
+        <button class="chip" id="mk-free" aria-pressed="false" type="button"><svg class="i"><use href="#i-check"/></svg>Nur verfügbare</button>
+      </div>
+      <p class="help" id="mk-count"></p>
+      <div class="gm-list" id="mk-list"></div>
+    </section>
+    <section id="sec-inbox" hidden><div class="gm-list" id="inbox-list"></div></section>
+    <section id="sec-brought">
     <div class="gm-add" id="gm-add"></div>
     <div class="gm-tools">
       <div class="search"><svg class="i"><use href="#i-search"/></svg><label class="sr" for="gm-q">Spiele durchsuchen</label><input id="gm-q" type="search" placeholder="Spiel oder Name suchen" autocomplete="off"></div>
@@ -892,6 +931,7 @@
     </div>
     <p class="help" id="gm-count"></p>
     <div class="gm-list" id="gm-list"><p class="help">Lädt …</p></div>
+    </section>
   </div>
 </dialog>
 
@@ -1638,6 +1678,8 @@
       syncPins();
       $('status').classList.remove('err');
       $('status-txt').textContent = 'Aktualisiert '+fmtClock(Date.now());
+      syncMarketDot();
+      if ($('gamesmodal').open && gTab === 'inbox' && String(backend.marketUnread()) !== lastInboxJson) { lastInboxJson = String(backend.marketUnread()); loadInbox(); }
       if (manual) toast('Auf dem neuesten Stand');
     } catch (e) {
       $('status').classList.add('err'); $('status-txt').textContent = cachedAt && !gotServer ? 'Offline · Stand ' + fmtClock(cachedAt) + ' Uhr' : 'Aktualisierung fehlgeschlagen';
@@ -1645,7 +1687,7 @@
       if (!loaded) { loaded = true; render(); }
     } finally { rb.classList.remove('loading'); }
   }
-  let pendingRender = false, gotServer = false, cachedAt = 0;
+  let pendingRender = false, gotServer = false, cachedAt = 0, lastInboxJson = '';
   const fmtClock = ms => new Date(ms).toLocaleTimeString('de-DE', {timeZone:'Europe/Berlin', hour:'2-digit', minute:'2-digit'});
 
   /* ---------- Sofort-Anzeige: letzter Stand aus dem Browser ---------- */
@@ -2921,7 +2963,174 @@
   let games = [], gmLend = false, gmEdit = '';
   const gErr = m => { $('games-error').textContent = m || ''; };
   async function loadGames(){ try { games = await backend.listGames(); gErr(''); } catch (e) { gErr(e.message); } renderGames(); }
-  function openGames(){ gmEdit = ''; renderGameAdd(); if (!$('gamesmodal').open) $('gamesmodal').showModal(); loadGames(); }
+  let gTab = 'brought';
+  function openGames(tab){
+    gmEdit = ''; renderGameAdd(); setGTab(typeof tab === 'string' ? tab : gTab);
+    if (!$('gamesmodal').open) $('gamesmodal').showModal();
+  }
+  function setGTab(t){
+    gTab = t; gErr('');
+    ['brought', 'market', 'inbox'].forEach(k => { $('tab-' + k).setAttribute('aria-selected', String(k === t)); $('sec-' + k).hidden = k !== t; });
+    $('games-sub').textContent = t === 'brought' ? 'Wer bringt was mit – und was darf auch ohne die Person gespielt werden?' : t === 'market' ? 'Con-Flohmarkt: Spiele verkaufen und kaufen' : 'Deine Gespräche im Flohmarkt';
+    if (t === 'brought') loadGames(); else if (t === 'market') { renderMarketAdd(); loadMarket(); } else loadInbox();
+  }
+  ['brought', 'market', 'inbox'].forEach(k => $('tab-' + k).addEventListener('click', () => setGTab(k)));
+
+  /* Wer handelt? Auswahl bei mehreren Personen, sonst Name + PIN direkt im Formular. */
+  function personPicker(box){
+    const mine = backend.myPeople();
+    let who = null, nm = null, nick = null, pin = null;
+    if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Als wer?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
+    else if (!mine.length) {
+      box.append(el('p', 'help', 'Kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.'));
+      nm = el('input'); nm.type = 'text'; nm.maxLength = 12; nm.placeholder = 'Dein Name (max. 12 Zeichen)'; nm.autocomplete = 'off'; nm.setAttribute('aria-label', 'Dein Name');
+      nick = el('input'); nick.type = 'text'; nick.maxLength = 8; nick.placeholder = 'Nickname (freiwillig)'; nick.autocomplete = 'off'; nick.setAttribute('aria-label', 'Nickname');
+      pin = pinInput('Deine PIN', '····');
+      const g = el('div', 'gm-tools'); g.append(nm, nick, pin); box.append(g);
+    } else box.append(el('p', 'help', 'als ' + withNick(mine[0].name, mine[0].nickname)));
+    return async () => {
+      if (who) return who.value;
+      if (mine.length) return mine[0].name;
+      const name = nm.value.trim();
+      if (!name) { nm.focus(); throw new Error('Bitte deinen Namen eingeben.'); }
+      if (!/^\d{4}$/.test(pin.value.trim())) { pin.focus(); throw new Error('Bitte deine PIN (4 Ziffern) eingeben.'); }
+      await backend.ensurePerson(name, pin.value.trim(), nick.value.trim());
+      lastJson = ''; refresh();
+      return name;
+    };
+  }
+  const claimMsg = e => e.data && e.data.claimName ? '„' + e.data.claimName + '“ wurde ohne Handy eingetragen. Bitte zuerst über „Wiedererkennung & PIN“ übernehmen.' : e.message;
+
+  /* ---------- Flohmarkt ---------- */
+  let market = {items: [], conditions: []}, mkFree = false, mkCompose = '';
+  const MK_STATUS = {available: ['', 'Verfügbar'], reserved: ['reserved', 'Reserviert'], sold: ['sold', 'Verkauft']};
+  async function loadMarket(){ try { market = await backend.listMarket(); } catch (e) { gErr(e.message); } renderMarket(); }
+  function renderMarketAdd(){
+    const box = $('mk-add'); box.replaceChildren(el('b', null, 'Ich verkaufe'));
+    const getName = personPicker(box);
+    const title = el('input'); title.type = 'text'; title.maxLength = 100; title.placeholder = 'Welches Spiel?'; title.autocomplete = 'off'; title.setAttribute('aria-label', 'Spiel');
+    const price = el('input'); price.type = 'text'; price.maxLength = 20; price.placeholder = 'Preis, z. B. 15 €'; price.autocomplete = 'off'; price.setAttribute('aria-label', 'Preis');
+    const cond = el('select'); cond.setAttribute('aria-label', 'Zustand'); cond.append(new Option('Zustand', '')); (market.conditions.length ? market.conditions : ['neu', 'wie neu', 'gut', 'bespielt', 'unvollständig']).forEach(c => cond.append(new Option(c, c)));
+    const note = el('input'); note.type = 'text'; note.maxLength = 300; note.placeholder = 'Notiz (freiwillig), z. B. mit Erweiterung, Sleeves'; note.autocomplete = 'off'; note.setAttribute('aria-label', 'Notiz');
+    const add = btn('Anbieten', 'btn-primary', async () => {
+      gErr(''); add.disabled = true;
+      try {
+        if (!title.value.trim()) { title.focus(); throw new Error('Bitte den Namen des Spiels eingeben.'); }
+        const name = await getName();
+        await backend.addItem(name, {title: title.value.trim(), price: price.value.trim(), condition: cond.value, note: note.value.trim()});
+        toast('„' + title.value.trim() + '“ steht im Flohmarkt'); renderMarketAdd(); await loadMarket();
+      } catch (e) { gErr(claimMsg(e)); }
+      finally { add.disabled = false; }
+    }, 'plus');
+    const row = el('div', 'gm-tools'); row.append(price, cond);
+    const row2 = el('div', 'row2'); row2.append(title, add);
+    box.append(row2, row, note);
+  }
+  function renderMarket(){
+    const q = norm($('mk-q').value.trim()), list = $('mk-list'); list.replaceChildren();
+    const ids = new Set(backend.myPeople().map(p => p.id));
+    const shown = market.items.filter(i => (!mkFree || i.status === 'available') && (!q || norm(i.title + ' ' + i.seller.name + ' ' + i.seller.nickname + ' ' + i.note).includes(q)));
+    const avail = market.items.filter(i => i.status === 'available').length;
+    $('mk-count').textContent = market.items.length ? plural(market.items.length, 'Angebot', 'Angebote') + ' · ' + avail + ' verfügbar' : '';
+    if (!shown.length) { list.append(el('p', 'help', market.items.length ? 'Nichts passt zur Suche.' : 'Noch bietet niemand etwas an.')); return; }
+    shown.forEach(i => {
+      const mine = ids.has(i.seller.id), it = el('article', 'gm-item' + (i.status === 'sold' ? ' sold' : ''));
+      const h = el('div', 'gm-title'); h.append(el('span', null, i.title));
+      if (i.price) h.append(el('span', 'mk-price', i.price));
+      it.append(h);
+      const row = el('div', 'gm-owner');
+      row.append(el('span', null, (mine ? 'Dein Angebot' : 'von ' + withNick(i.seller.name, i.seller.nickname))));
+      if (i.condition) row.append(el('span', 'badge', i.condition));
+      const st = MK_STATUS[i.status] || MK_STATUS.available; row.append(el('span', 'badge ' + (st[0] || 'lend'), st[1]));
+      if (i.note) row.append(el('p', 'gm-note', i.note));
+      it.append(row);
+      const acts = el('div', 'gm-owner');
+      if (mine || adminKey) {
+        const setSt = (status, label) => btn(label, 'btn-ghost btn-sm', async () => { try { await backend.updateItem(i.id, i.seller.id, {status}); await loadMarket(); } catch (e) { gErr(e.message); } });
+        if (i.status !== 'available') acts.append(setSt('available', 'Wieder verfügbar'));
+        if (i.status === 'available') acts.append(setSt('reserved', 'Reserviert'));
+        if (i.status !== 'sold') acts.append(setSt('sold', 'Verkauft'));
+        acts.append(btn('Entfernen', 'btn-ghost btn-sm', async () => {
+          if (!(await confirmDialog('„' + i.title + '“ entfernen?', 'Das Angebot und alle Nachrichten dazu verschwinden.', 'Entfernen', true))) return;
+          try { await backend.deleteItem(i.id, i.seller.id); await loadMarket(); } catch (e) { gErr(e.message); }
+        }, 'trash'));
+        if (mine) acts.append(btn('Nachrichten', 'btn-soft btn-sm', () => setGTab('inbox'), 'chat'));
+      }
+      if (!mine && i.status !== 'sold') acts.append(btn(mkCompose === i.id ? 'Abbrechen' : 'Nachricht an ' + i.seller.name, mkCompose === i.id ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', () => { mkCompose = mkCompose === i.id ? '' : i.id; renderMarket(); }, mkCompose === i.id ? null : 'chat'));
+      if (acts.childElementCount) it.append(acts);
+      if (mkCompose === i.id && !mine) {
+        const c = el('div', 'mk-compose'), getName = personPicker(c);
+        const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'z. B. Ich hätte Interesse – wann und wo können wir uns treffen?'; ta.setAttribute('aria-label', 'Nachricht');
+        const send = btn('Senden', 'btn-primary', async () => {
+          gErr(''); send.disabled = true;
+          try {
+            if (!ta.value.trim()) { ta.focus(); throw new Error('Bitte eine Nachricht eingeben.'); }
+            const name = await getName(), me = backend.myPeople().find(p => nameKey(p.name) === nameKey(name));
+            if (me && me.id === i.seller.id) throw new Error('Das ist dein eigenes Angebot.');
+            await backend.sendMarketMessage(i.id, me.id, ta.value.trim());
+            mkCompose = ''; toast('Nachricht an ' + i.seller.name + ' gesendet'); setGTab('inbox');
+          } catch (e) { gErr(claimMsg(e)); }
+          finally { send.disabled = false; }
+        }, 'chat');
+        c.append(ta, send); it.append(c); setTimeout(() => ta.focus(), 0);
+      }
+      list.append(it);
+    });
+  }
+  $('mk-q').addEventListener('input', renderMarket);
+  $('mk-free').addEventListener('click', () => { mkFree = !mkFree; $('mk-free').setAttribute('aria-pressed', String(mkFree)); renderMarket(); });
+
+  /* ---------- Flohmarkt-Nachrichten ---------- */
+  let threads = [], openThread = '';
+  const thKey = t => t.itemId + '|' + t.buyerId + '|' + t.me.id;
+  async function loadInbox(){
+    if (!backend.myPeople().length) { $('inbox-list').replaceChildren(el('p', 'help', 'Hier erscheinen deine Gespräche aus dem Flohmarkt. Schreib einem Verkäufer oder biete selbst etwas an.')); return; }
+    try { threads = await backend.inbox(); } catch (e) { gErr(e.message); }
+    renderInbox(); syncMarketDot();
+  }
+  function renderInbox(){
+    const list = $('inbox-list'); list.replaceChildren();
+    if (!threads.length) { list.append(el('p', 'help', 'Noch keine Gespräche. Im Reiter „Flohmarkt“ kannst du Verkäufern schreiben.')); return; }
+    const multi = new Set(threads.map(t => t.me.id)).size > 1;
+    threads.forEach(t => {
+      const k = thKey(t), open = openThread === k, it = el('article', 'gm-item');
+      const head = el('button', 'th-head'); head.type = 'button'; head.setAttribute('aria-expanded', String(open));
+      head.append(el('b', null, t.title), el('small', null, (t.role === 'seller' ? 'Interesse von ' : 'Verkäufer: ') + withNick(t.other.name, t.other.nickname) + (multi ? ' · als ' + t.me.name : '')));
+      if (t.status !== 'available') head.append(el('span', 'badge ' + (t.status === 'sold' ? 'sold' : 'reserved'), (t.status === 'sold' ? 'Verkauft' : 'Reserviert') + (t.reservedForThem ? (t.status === 'sold' ? ' an ' : ' für ') + (t.role === 'seller' ? t.other.name : 'dich') : '')));
+      if (t.unread) head.append(el('span', 'tab-n', String(t.unread)));
+      head.addEventListener('click', async () => {
+        openThread = open ? '' : k; renderInbox();
+        if (!open && t.unread) { try { await backend.markRead(t.me.id, t.itemId, t.buyerId); t.unread = 0; await loadInbox(); } catch (_) {} }
+      });
+      it.append(head);
+      if (!open) { const last = t.messages[t.messages.length - 1]; it.append(el('p', 'th-prev', (last.mine ? 'Du: ' : '') + last.text)); }
+      else {
+        const bub = el('div', 'bubbles');
+        t.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : ''), m.text); b.append(el('small', null, fmtWhen(m.atMs))); bub.append(b); });
+        it.append(bub);
+        if (t.role === 'seller' && t.status !== 'sold') {
+          const acts = el('div', 'gm-owner');
+          acts.append(btn('Für ' + t.other.name + ' reservieren', 'btn-ghost btn-sm', async () => { try { await backend.updateItem(t.itemId, t.me.id, {status: 'reserved', buyerId: t.buyerId}); await loadInbox(); } catch (e) { gErr(e.message); } }));
+          acts.append(btn('An ' + t.other.name + ' verkauft', 'btn-soft btn-sm', async () => { try { await backend.updateItem(t.itemId, t.me.id, {status: 'sold', buyerId: t.buyerId}); await loadInbox(); toast('Als verkauft markiert'); } catch (e) { gErr(e.message); } }));
+          it.append(acts);
+        }
+        const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'Antwort schreiben …'; ta.setAttribute('aria-label', 'Antwort');
+        const send = btn('Senden', 'btn-primary btn-sm', async () => {
+          if (!ta.value.trim()) { ta.focus(); return; }
+          send.disabled = true; gErr('');
+          try { await backend.sendMarketMessage(t.itemId, t.me.id, ta.value.trim(), t.role === 'seller' ? t.buyerId : undefined); await loadInbox(); }
+          catch (e) { gErr(e.message); } finally { send.disabled = false; }
+        }, 'chat');
+        if (t.status !== 'sold' || t.role === 'seller') { const c = el('div', 'mk-compose'); c.append(ta, send); it.append(c); }
+      }
+      list.append(it);
+    });
+  }
+  function syncMarketDot(){
+    const n = backend.marketUnread();
+    ['open-games', 'mobile-games'].forEach(id => { const d = $(id).querySelector('.dot'); if (d) d.hidden = !n; });
+    $('tab-inbox-n').hidden = !n; $('tab-inbox-n').textContent = String(n);
+  }
   function renderGameAdd(){
     const box = $('gm-add'); box.replaceChildren();
     const mine = backend.myPeople();
@@ -2994,7 +3203,8 @@
   }
   $('gm-q').addEventListener('input', renderGames);
   $('gm-lend').addEventListener('click', () => { gmLend = !gmLend; $('gm-lend').setAttribute('aria-pressed', String(gmLend)); renderGames(); });
-  $('open-games').addEventListener('click', openGames); $('mobile-games').addEventListener('click', openGames);
+  $('open-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
+  $('mobile-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
 
   setInterval(() => { tick(); if (!busy && !anyOpen() && document.visibilityState === 'visible') refresh(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy && !anyOpen()) refresh(); });
