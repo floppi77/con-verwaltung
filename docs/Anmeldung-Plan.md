@@ -33,9 +33,9 @@ Nach dem Absenden: Bestätigungsseite und Mail mit Zusammenfassung, Kosten/Zahlu
 
 **Allgemein:** Anmeldung an/aus; offen von – bis; Höchstzahl Teilnehmende (leer = unbegrenzt) mit Warteliste; Ändern/Stornieren durch Teilnehmende bis …; Infotext; Datenschutztext; Zahlungsinfo (Kontoinhaber, IBAN, Verwendungszweck – nur als Text, die App bucht nichts).
 
-**Übernachtung und Zimmer:** Tagesgäste erlaubt ja/nein; Übernachtung angeboten ja/nein. **Zimmerarten** mit Betten je Zimmer und Anzahl (z. B. „Doppelzimmer · 2 Betten · 12 Zimmer“), optional Preis pro Nacht. Daraus legt die App die Zimmer an (DZ 1…12); die Orga kann Zimmernummern/Namen anpassen (z. B. „Haus B 104“). Die Anmeldeseite bietet nur Zimmerarten mit freien Betten an.
+**Übernachtung und Zimmer:** Tagesgäste erlaubt ja/nein; Übernachtung angeboten ja/nein. **Zimmerarten** mit Betten je Zimmer und Anzahl (z. B. „Doppelzimmer · 2 Betten · 12 Zimmer“), Preise pro Person und Nacht: ohne Essen und mit Essen. Daraus legt die App die Zimmer an (DZ 1…12); die Orga kann Zimmernummern/Namen anpassen (z. B. „Haus B 104“). Die Anmeldeseite bietet nur Zimmerarten mit freien Betten an.
 
-**Verpflegung:** angeboten ja/nein; für Übernachtungsgäste inklusive / wählbar; für Tagesgäste aus / wählbar / Pflicht; vegetarisch angeboten; vegan angeboten; optional Preis pro Tag. Die Angaben fließen in die Essensabfragen ein (Ernährungsform vorbelegt).
+**Verpflegung:** angeboten ja/nein; für Übernachtungsgäste inklusive / wählbar; für Tagesgäste aus / wählbar / Pflicht; vegetarisch angeboten; vegan angeboten; Preis Tagesgast pro Tag, Preis Verpflegung pro Tag. Die Angaben fließen in die Essensabfragen ein (Ernährungsform vorbelegt).
 
 ## Für die Orga: Anmeldungen verwalten
 
@@ -62,7 +62,7 @@ Das bisherige „Einstellungen“-Fenster wird zu einer eigenen **Verwaltungssei
 ## Weitere Vorschläge (zur Auswahl)
 
 1. **Begrenzte Plätze mit Warteliste** und Nachrücken durch die Orga (Mail an die Person).
-2. **Kosten automatisch berechnen** aus Zimmerart × Nächte + Verpflegung; persönlicher **Verwendungszweck** (z. B. `VPS27-0042`) erleichtert das Abgleichen der Überweisungen.
+2. **Kosten automatisch berechnen** – entschieden, siehe unten.
 3. **Zahlungsfrist und Erinnerung:** Mail „noch nicht bezahlt“ an alle Offenen mit einem Klick.
 4. **Pinnwand-Zugang aus der Anmeldung:** Wer angemeldet ist, kommt über „Meine Anmeldung“ direkt auf die Pinnwand (Name vorbelegt, PIN wählen); Pinnwand-Name aus Vorname + Initial oder Nickname.
 5. **Check-in vor Ort:** Orga hakt „angekommen“ ab (Liste nach Anreisetag).
@@ -79,9 +79,18 @@ Das bisherige „Einstellungen“-Fenster wird zu einer eigenen **Verwaltungssei
 - **9e** Neue Verwaltungsseite für Handy, iPad und PC (bestehende Einstellungen ziehen mit um).
 - Je Teil: lokal testen, dann nach OK veröffentlichen.
 
-## Offene Entscheidungen
+## Entscheidungen
 
-1. Begleitung: mehrere Personen in einer Anmeldung, oder nur Name der Begleitung als Text?
-2. Kosten: von der App berechnen (mit Verwendungszweck) oder nur als Text?
-3. Pinnwand-Zugang aus der Anmeldung (Vorschlag 4) gleich mitbauen?
-4. Teilnehmerzahl begrenzen mit Warteliste?
+- **Kosten (2.12.):** Die App berechnet den Betrag. Die Orga trägt Preise ein für
+  - **Übernachtung** pro Person und Nacht, je Zimmerart,
+  - **Übernachtung mit Essen** pro Person und Nacht, je Zimmerart (Paketpreis, z. B. Vollpension),
+  - **Tagesgast** pro Tag,
+  - **Verpflegung** pro Tag (für Tagesgäste, falls wählbar oder Pflicht).
+
+  Jede Anmeldung zeigt den Betrag mit Aufschlüsselung und einen eigenen Verwendungszweck (z. B. `VPS27-0042`). Die Orga kann den Betrag je Anmeldung überschreiben (Rabatt, Helfer).
+
+## Noch offen (Annahme in Klammern, falls nichts anderes kommt)
+
+1. Begleitung (mehrere Personen in einer Anmeldung, jede mit eigenen Angaben; E-Mail für Begleitpersonen freiwillig).
+2. Pinnwand-Zugang aus der Anmeldung (ja, verknüpfen).
+3. Teilnehmerzahl begrenzen (ja, Höchstzahl einstellbar, mit Warteliste).
