@@ -2927,7 +2927,6 @@
         const m = await backend.myMeals(who), e = m.entries.find(x => x.poll_id === p.id);
         boxes.forEach(b => { b.checked = m.slots.includes(b.value); });
         if (e) { note.value = e.note; if (diet) diet.forEach(d => { d.checked = d.value === e.diet; }); }
-        else if (diet && m.registration && diet.some(d => d.value === m.registration.diet)) diet.forEach(d => { d.checked = d.value === m.registration.diet; }); // wie in der Anmeldung
         mealMine[p.id] = {slots: m.slots.filter(id => p.slots.some(s => s.id === id))};
       } catch (_) {}
     }
