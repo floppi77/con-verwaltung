@@ -197,8 +197,9 @@ def build():
     # ---------- Gut zu wissen ----------
     y = heading(y, 'Gut zu wissen')
     y = bullets(y, [
-        '<b>Admin-Passwort gut aufbewahren.</b> Einen „Passwort vergessen“-Knopf gibt es dafür nicht. Ändern geht unter '
-        '<b>Einstellungen › Admin-Passwort</b>.',
+        '<b>Admin-Zugang absichern:</b> unter <b>Einstellungen › Admin-Zugang</b> die <b>Zwei-Faktor-Anmeldung</b> mit einer '
+        'Authenticator-App einschalten. <b>Passwort vergessen?</b> Startseite › Admin › „Passwort vergessen?“ – mit dem '
+        '<b>Einrichtungscode</b>. Den deshalb sicher aufbewahren: Er ist der Notfall-Schlüssel.',
         '<b>Nächste Con:</b> auf der Startseite <b>„Neue Con“</b> und bei <b>„Einstellungen übernehmen von“</b> die alte wählen – '
         'Räume, Untertitel, Logo und Favicon werden übernommen. Alte Cons archivieren oder löschen.',
         '<b>Daten:</b> Gespeichert werden Namen, Nicknames, PINs (nur als Prüfwert, nicht im Klartext), freiwillige E-Mail-Adressen, Tische und Nachrichten – '

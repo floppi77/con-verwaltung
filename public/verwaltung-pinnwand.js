@@ -433,10 +433,59 @@ export function pinSections(k) {
         })))) : help('Noch kein Orga-Link.')));
   }
 
-  /* ---------- Admin: Passwort ---------- */
+  /* ---------- Admin: Zugang (Passwort, Zwei-Faktor-Anmeldung) ---------- */
+  let tfa = null, tfaReq = null, tfaErr = '', tfaSetup = null; // tfaSetup: {secret, uri, svg} während der Einrichtung
+  function loadTfa() {
+    if (tfaReq) return;
+    tfaErr = '';
+    tfaReq = rootApi('/api/admin/2fa').then(r => { tfa = r; }).catch(e => { tfaErr = e.message; }).finally(() => { tfaReq = null; rerender(); });
+  }
+  const pwInput = (label, ac) => el('input', { type: 'password', autocomplete: ac, 'aria-label': label, maxlength: 200 });
+  const codeInput = () => el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, placeholder: '6 Ziffern', class: 'pin-input' });
+  function tfaCard() {
+    if (!tfa) { if (tfaErr) return failed(tfaErr, loadTfa); loadTfa(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    const head = el('h3', { text: 'Zwei-Faktor-Anmeldung' });
+    const rescue = help(tfa.resetPossible
+      ? 'Handy verloren oder App gelöscht? Auf der Startseite unter „Passwort vergessen?“ setzt du mit dem Einrichtungscode ein neues Passwort; die Zwei-Faktor-Anmeldung ist danach aus. Den Einrichtungscode deshalb sicher aufbewahren.'
+      : 'Achtung: Auf dieser Instanz ist kein Einrichtungscode (SETUP_CODE) hinterlegt. Ohne ihn gibt es keinen Notfall-Zugang, falls Handy oder Passwort verloren gehen.');
+    if (tfa.enabled) {
+      const pw = pwInput('Admin-Passwort', 'current-password'), code = codeInput();
+      const off = btn('Zwei-Faktor-Anmeldung ausschalten', 'btn-ghost btn-sm danger-link', () => busy(off, async () => {
+        if (!confirm('Zwei-Faktor-Anmeldung wirklich ausschalten?\n\nDanach reicht wieder das Passwort allein.')) return;
+        await rootApi('/api/admin/2fa/disable', { password: pw.value, code: code.value.trim() });
+        tfa = null; toast('Zwei-Faktor-Anmeldung ist aus.', 5000); rerender();
+      }));
+      return el('div', { class: 'card vw-sec' }, head,
+        el('div', { class: 'banner-ok', text: '✓ Eingeschaltet: Bei der Anmeldung fragt die App nach dem Code aus deiner Authenticator-App.' }),
+        rescue,
+        el('details', null, el('summary', { text: 'Ausschalten' }), el('div', { class: 'vw-sec', style: 'margin-top:10px' },
+          field('Admin-Passwort', pw), field('Aktueller Code', code), el('div', { class: 'actions' }, off))));
+    }
+    if (!tfaSetup) {
+      const start = btn('Zwei-Faktor-Anmeldung einrichten', 'btn-primary', () => busy(start, async () => { tfaSetup = await rootApi('/api/admin/2fa/start', {}); rerender(); }));
+      return el('div', { class: 'card vw-sec' }, head,
+        help('Zusätzlich zum Passwort fragt die Anmeldung dann nach einem Code, den eine Authenticator-App auf deinem Handy alle 30 Sekunden neu erzeugt – z. B. Google Authenticator, Microsoft Authenticator, 2FAS, Aegis oder ein Passwort-Manager. Wer nur dein Passwort kennt, kommt so nicht hinein.'),
+        rescue, el('div', { class: 'actions' }, start));
+    }
+    const qr = el('div', { class: 'tfa-qr' }); qr.innerHTML = tfaSetup.svg; // SVG vom eigenen Server, ohne Eingaben von außen
+    const code = codeInput();
+    const on = btn('Einschalten', 'btn-primary', () => busy(on, async () => {
+      await rootApi('/api/admin/2fa/enable', { code: code.value.trim() });
+      tfaSetup = null; tfa = null; toast('Zwei-Faktor-Anmeldung ist eingeschaltet. Andere Geräte müssen sich neu anmelden.', 6000); rerender();
+    }));
+    code.addEventListener('keydown', e => { if (e.key === 'Enter') on.click(); });
+    return el('div', { class: 'card vw-sec' }, head,
+      el('ol', { class: 'tfa-steps' },
+        el('li', null, 'Authenticator-App auf dem Handy öffnen und „Konto hinzufügen“ bzw. „QR-Code scannen“ wählen.'),
+        el('li', null, 'Diesen QR-Code scannen. Bist du gerade am Handy: ', el('a', { href: tfaSetup.uri, text: 'in der Authenticator-App öffnen' }), '. Ohne Kamera: den Schlüssel unten abtippen.'),
+        el('li', null, 'Den 6-stelligen Code aus der App hier eingeben und einschalten.')),
+      el('div', { class: 'tfa-row' }, qr, el('div', { class: 'vw-sec' },
+        el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Schlüssel zum Abtippen' }), el('code', { class: 'tfa-secret', text: tfaSetup.secret })),
+        field('Code aus der App', code),
+        el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost', () => { tfaSetup = null; rerender(); }), on))));
+  }
   function secAdminPw() {
-    const pw = (label, ac) => el('input', { type: 'password', autocomplete: ac, 'aria-label': label, maxlength: 200 });
-    const cur = pw('Bisheriges Passwort', 'current-password'), n1 = pw('Neues Passwort', 'new-password'), n2 = pw('Neues Passwort wiederholen', 'new-password');
+    const cur = pwInput('Bisheriges Passwort', 'current-password'), n1 = pwInput('Neues Passwort', 'new-password'), n2 = pwInput('Neues Passwort wiederholen', 'new-password');
     const go = btn('Passwort ändern', 'btn-primary', () => busy(go, async () => {
       if (n1.value.length < 10) { n1.focus(); throw new Error('Das neue Passwort braucht mindestens 10 Zeichen.'); }
       if (n1.value !== n2.value) { n2.focus(); throw new Error('Die beiden neuen Passwörter sind verschieden.'); }
@@ -444,8 +493,11 @@ export function pinSections(k) {
       cur.value = n1.value = n2.value = ''; toast('Admin-Passwort geändert.', 5000);
     }));
     return el('div', { class: 'vw-sec' },
+      help('Gilt für die ganze Instanz (alle Cons).'),
+      tfaCard(),
       el('div', { class: 'card vw-sec' },
-        help('Gilt für die ganze Instanz (alle Cons). Andere Geräte, auf denen du als Admin angemeldet bist, werden abgemeldet; dieses Gerät bleibt angemeldet.'),
+        el('h3', { text: 'Passwort ändern' }),
+        help('Andere Geräte, auf denen du als Admin angemeldet bist, werden abgemeldet; dieses Gerät bleibt angemeldet.'),
         field('Bisheriges Passwort', cur), field('Neues Passwort', n1, 'Mindestens 10 Zeichen.'), field('Neues Passwort wiederholen', n2),
         el('div', { class: 'actions' }, go)));
   }
@@ -462,7 +514,7 @@ export function pinSections(k) {
     ],
     adminSections: [
       { id: 'orgalinks', group: 'admin', ic: '🔗', title: 'Orga-Links', sub: 'Zugänge für Helfer erstellen und sperren', render: secKeys },
-      { id: 'adminpw', group: 'admin', ic: '🔑', title: 'Admin-Passwort', sub: 'Neues Passwort festlegen', render: secAdminPw },
+      { id: 'adminpw', group: 'admin', ic: '🔑', title: 'Admin-Zugang', sub: 'Passwort, Zwei-Faktor-Anmeldung', render: secAdminPw },
     ],
   };
 }

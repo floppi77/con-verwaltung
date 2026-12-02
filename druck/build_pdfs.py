@@ -410,8 +410,8 @@ def build_orga(logo, con, url, slug, orga_url):
         ('Essensabfragen', 'Tage und Mahlzeiten wählen (auch <b>ganzer Tag</b>), vegetarisch/vegan, „offen ab“ – auch vor der Con. '
                              'Schluss je Mahlzeit (Standard 21 Uhr am Vortag). <b>Auswertung</b> mit Namen und Summen, als CSV.'),
         ('Spiele &amp; Flohmarkt', 'Direkt auf der Pinnwand: mitgebrachte Spiele und Flohmarkt-Angebote prüfen, unpassende entfernen.'),
-        ('Orga-Links · Passwort', 'Nur Admin: Helfer-Zugänge erstellen und sperren, Admin-Passwort ändern '
-                                       '(andere Admin-Anmeldungen enden).'),
+        ('Orga-Links · Zugang', 'Nur Admin: Helfer-Zugänge erstellen und sperren; Admin-Passwort ändern, '
+                                     'Zwei-Faktor-Anmeldung mit Authenticator-App ein- und ausschalten.'),
     ], lw=52 * mm)
 
     y = heading(y, 'Am Tisch (im Orga-Modus)')

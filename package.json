@@ -14,7 +14,7 @@
     ],
     "bindings": {
       "SETUP_CODE": {
-        "description": "Selbst gewählter Einrichtungscode (mind. 12 Zeichen, z. B. drei Wörter mit Bindestrichen). Du brauchst ihn einmal beim ersten Öffnen der App, um dein Admin-Passwort festzulegen."
+        "description": "Selbst gewählter Einrichtungscode (mind. 12 Zeichen, z. B. drei Wörter mit Bindestrichen). Du brauchst ihn beim ersten Öffnen der App, um dein Admin-Passwort festzulegen, und später als Notfall-Zugang, falls du das Passwort vergisst. Sicher aufbewahren."
       }
     }
   },

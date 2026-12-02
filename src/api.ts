@@ -8,6 +8,8 @@ import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { handleConApi } from './conapi';
 import { pushKey } from './push';
 import { getMailCfg, saveMailCfg, testMail } from './mail';
+import { groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
+import { qrSvg } from './qr';
 
 export const VERSION: string = pkg.version;
 const SESSION_MS = 30 * 864e5;           // Admin bleibt 30 Tage angemeldet
@@ -33,6 +35,18 @@ async function isAdmin(req: Request, env: Env): Promise<boolean> {
 async function requireAdmin(req: Request, env: Env) {
   if (!(await isAdmin(req, env))) throw new ApiError(401, 'Bitte als Admin anmelden.');
 }
+interface AdminRow { pw_hash: string; pw_salt: string; iterations: number; totp_secret: string; totp_pending: string; totp_last: number }
+const adminRow = (env: Env) => env.DB.prepare('SELECT * FROM admin WHERE id = 1').first<AdminRow>();
+const pwOk = (a: AdminRow, pw: unknown) => verifyPassword(String(pw ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations });
+const setupCodeOk = (env: Env) => !!env.SETUP_CODE && env.SETUP_CODE.length >= 12;
+/** Code aus der Authenticator-App prüfen und als benutzt merken (bedingtes UPDATE: derselbe Code gilt nie zweimal). */
+async function useCode(env: Env, secret: string, code: unknown, last: number): Promise<boolean> {
+  const step = await verifyCode(secret, code, Date.now(), last);
+  if (step === null) return false;
+  const r = await env.DB.prepare('UPDATE admin SET totp_last = ? WHERE id = 1 AND totp_last < ?').bind(step, step).run();
+  return r.meta.changes > 0;
+}
+const CODE_WRONG = 'Der Code aus der Authenticator-App stimmt nicht oder wurde schon benutzt. Bitte den nächsten Code eingeben.';
 const setupDone = async (env: Env) => !!(await env.DB.prepare('SELECT 1 AS ok FROM admin WHERE id = 1').first());
 async function instanceName(env: Env): Promise<string> {
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'instance_name'").first<{ value: string }>();
@@ -57,7 +71,7 @@ const isUniqueError = (e: unknown) => /UNIQUE constraint failed: cons\.slug/i.te
 const routes: Record<string, Handler> = {
   'GET /api/status': async (_req, env) => {
     const done = await setupDone(env);
-    return json({ version: VERSION, setupDone: done, setupPossible: !done && !!env.SETUP_CODE && env.SETUP_CODE.length >= 12, instanceName: await instanceName(env) });
+    return json({ version: VERSION, setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env) });
   },
 
   /** Einrichtung: einmalig, nur mit Einrichtungscode. Legt Admin-Passwort, Namen der Instanz und die erste Con an. */
@@ -91,15 +105,20 @@ const routes: Record<string, Handler> = {
     return json({ token: s.token, expiresMs: s.expiresMs });
   },
 
+  /** Anmeldung: Passwort, bei eingeschalteter Zwei-Faktor-Anmeldung zusätzlich der Code (ohne Code: {need2fa}, keine Sitzung). */
   'POST /api/admin/login': async (req, env) => {
     const lk = lockKey(req, 'admin');
     await checkLock(env, lk);
     const b = await readBody(req);
-    const a = await env.DB.prepare('SELECT pw_hash, pw_salt, iterations FROM admin WHERE id = 1').first<{ pw_hash: string; pw_salt: string; iterations: number }>();
+    const a = await adminRow(env);
     if (!a) throw new ApiError(409, 'Diese Instanz ist noch nicht eingerichtet.');
-    if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) {
+    if (!(await pwOk(a, b.password))) {
       await recordFail(env, lk);
       throw new ApiError(403, 'Das Passwort stimmt nicht.');
+    }
+    if (a.totp_secret) {
+      if (!String(b.code ?? '').trim()) return json({ need2fa: true });
+      if (!(await useCode(env, a.totp_secret, b.code, a.totp_last))) { await recordFail(env, lk); throw new ApiError(403, CODE_WRONG); }
     }
     await clearFails(env, lk);
     const s = await newSession(env, 'admin');
@@ -118,8 +137,8 @@ const routes: Record<string, Handler> = {
     const lk = lockKey(req, 'admin');
     await checkLock(env, lk);
     const b = await readBody(req);
-    const a = await env.DB.prepare('SELECT pw_hash, pw_salt, iterations FROM admin WHERE id = 1').first<{ pw_hash: string; pw_salt: string; iterations: number }>();
-    if (!a || !(await verifyPassword(String(b.current ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) {
+    const a = await adminRow(env);
+    if (!a || !(await pwOk(a, b.current))) {
       await recordFail(env, lk);
       throw new ApiError(403, 'Das bisherige Passwort stimmt nicht.');
     }
@@ -132,6 +151,73 @@ const routes: Record<string, Handler> = {
     ]);
     await clearFails(env, lk);
     return json({ ok: true });
+  },
+
+  /** Passwort vergessen: mit dem Einrichtungscode (Secret im Cloudflare-Konto) ein neues Passwort setzen.
+   *  Schaltet die Zwei-Faktor-Anmeldung ab und beendet alle Admin-Anmeldungen; dieses Gerät ist danach angemeldet. */
+  'POST /api/admin/reset': async (req, env) => {
+    if (!setupCodeOk(env)) throw new ApiError(503, 'Zurücksetzen geht nur mit Einrichtungscode (SETUP_CODE). Bitte im Cloudflare-Dashboard beim Worker unter Einstellungen › Variablen und Secrets ein Secret „SETUP_CODE“ mit mindestens 12 Zeichen anlegen.');
+    if (!(await setupDone(env))) throw new ApiError(409, 'Diese Instanz ist noch nicht eingerichtet.');
+    const lk = lockKey(req, 'setup');
+    await checkLock(env, lk);
+    const b = await readBody(req);
+    if (!(await safeEqual(String(b.setupCode ?? ''), env.SETUP_CODE!))) {
+      await recordFail(env, lk);
+      throw new ApiError(403, 'Der Einrichtungscode stimmt nicht.');
+    }
+    const pw = password(b.password), h = await hashPassword(pw), s = await newSession(env, 'admin');
+    await env.DB.batch([
+      env.DB.prepare("UPDATE admin SET pw_hash = ?, pw_salt = ?, iterations = ?, totp_secret = '', totp_pending = '', totp_last = 0 WHERE id = 1").bind(h.hash, h.salt, h.iterations),
+      env.DB.prepare("DELETE FROM sessions WHERE kind = 'admin'"),
+      s.stmt,
+    ]);
+    await clearFails(env, lk); await clearFails(env, lockKey(req, 'admin'));
+    return json({ token: s.token, expiresMs: s.expiresMs });
+  },
+
+  /* ---------- Zwei-Faktor-Anmeldung (Authenticator-App) ---------- */
+  'GET /api/admin/2fa': async (req, env) => {
+    await requireAdmin(req, env);
+    const a = await adminRow(env);
+    return json({ enabled: !!a?.totp_secret, resetPossible: setupCodeOk(env) });
+  },
+  /** Einrichtung beginnen: neuer Schlüssel (noch nicht aktiv) mit QR-Code. */
+  'POST /api/admin/2fa/start': async (req, env) => {
+    await requireAdmin(req, env);
+    const a = await adminRow(env);
+    if (a?.totp_secret) throw new ApiError(409, 'Die Zwei-Faktor-Anmeldung ist schon eingeschaltet.');
+    const secret = newSecret(), uri = otpauthUri(secret, (await instanceName(env)) || 'Con-Verwaltung');
+    await env.DB.prepare('UPDATE admin SET totp_pending = ? WHERE id = 1').bind(secret).run();
+    return json({ secret: groupSecret(secret), uri, svg: qrSvg(uri, 'QR-Code für die Authenticator-App') });
+  },
+  /** Einschalten: erster Code aus der App bestätigt den Schlüssel. Andere Admin-Anmeldungen enden. */
+  'POST /api/admin/2fa/enable': async (req, env) => {
+    await requireAdmin(req, env);
+    const lk = lockKey(req, 'admin');
+    await checkLock(env, lk);
+    const b = await readBody(req), a = await adminRow(env);
+    if (!a?.totp_pending) throw new ApiError(409, 'Bitte die Einrichtung neu beginnen.');
+    const step = await verifyCode(a.totp_pending, b.code, Date.now(), 0);
+    if (step === null) { await recordFail(env, lk); throw new ApiError(403, 'Der Code stimmt nicht. Bitte prüfen, ob die Uhr des Handys stimmt, und den aktuellen Code eingeben.'); }
+    await env.DB.batch([
+      env.DB.prepare("UPDATE admin SET totp_secret = totp_pending, totp_pending = '', totp_last = ? WHERE id = 1").bind(step),
+      env.DB.prepare("DELETE FROM sessions WHERE kind = 'admin' AND token_hash != ?").bind(await sha256Hex(bearer(req))),
+    ]);
+    await clearFails(env, lk);
+    return json({ ok: true, enabled: true });
+  },
+  /** Ausschalten: Passwort und aktueller Code nötig. */
+  'POST /api/admin/2fa/disable': async (req, env) => {
+    await requireAdmin(req, env);
+    const lk = lockKey(req, 'admin');
+    await checkLock(env, lk);
+    const b = await readBody(req), a = await adminRow(env);
+    if (!a?.totp_secret) return json({ ok: true, enabled: false });
+    if (!(await pwOk(a, b.password))) { await recordFail(env, lk); throw new ApiError(403, 'Das Passwort stimmt nicht.'); }
+    if (!(await useCode(env, a.totp_secret, b.code, a.totp_last))) { await recordFail(env, lk); throw new ApiError(403, CODE_WRONG); }
+    await env.DB.prepare("UPDATE admin SET totp_secret = '', totp_pending = '', totp_last = 0 WHERE id = 1").run();
+    await clearFails(env, lk);
+    return json({ ok: true, enabled: false });
   },
 
   'POST /api/admin/logout': async (req, env) => {

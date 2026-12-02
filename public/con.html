@@ -924,7 +924,8 @@
     <div class="dlg-b">
       <div class="err" id="admin-error" role="alert"></div>
       <div class="f"><label for="admin-pw">Admin-Passwort</label><input type="password" id="admin-pw" autocomplete="current-password" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>
-      <p class="help">Für Helfer ohne Passwort gibt es Orga-Links (Verwaltung › Orga-Links).</p>
+      <div class="f" id="admin-code-f" hidden><label for="admin-code">Code aus der Authenticator-App</label><input type="text" id="admin-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6 Ziffern" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px;letter-spacing:.15em"></div>
+      <p class="help"><a href="/#/passwort-vergessen">Passwort vergessen?</a> · Für Helfer ohne Passwort gibt es Orga-Links (Verwaltung › Orga-Links).</p>
     </div>
     <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="submit" class="btn btn-primary" id="admin-go">Anmelden</button></div>
   </form>
@@ -2504,11 +2505,12 @@
   /* ---------- Einstellungen: eigene Verwaltungsseite (Anmeldung, Con, Räume, Personen, Infos, Essen, Orga-Links) ---------- */
   $('orga-hub').addEventListener('click', () => { location.href = VW; });
   /* ---------- Admin-Anmeldung auf der Pinnwand ---------- */
-  $('open-admin').addEventListener('click', () => { $('admin-error').textContent = ''; $('admin-pw').value = ''; $('adminmodal').showModal(); $('admin-pw').focus(); });
+  $('open-admin').addEventListener('click', () => { $('admin-error').textContent = ''; $('admin-pw').value = ''; $('admin-code').value = ''; $('admin-code-f').hidden = true; $('adminmodal').showModal(); $('admin-pw').focus(); });
   $('adminform').addEventListener('submit', async ev => {
     ev.preventDefault(); const b = $('admin-go'); b.disabled = true; $('admin-error').textContent = '';
     try {
-      await backend.adminLogin($('admin-pw').value);
+      const r = await backend.adminLogin($('admin-pw').value, $('admin-code').value.trim());
+      if (r === 'need2fa') { $('admin-code-f').hidden = false; $('admin-code').focus(); return; }
       adminKey = 'admin'; ls.set(KEY_ADMIN, ''); $('adminmodal').close(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
       await refresh(); toast('Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.', false, 5000);
     } catch (e) { $('admin-error').textContent = e.message; }

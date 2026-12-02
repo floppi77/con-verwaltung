@@ -84,7 +84,7 @@ function renderSetup(main) {
     el('div', { class: 'f' }, el('label', { for: 's-code', text: 'Einrichtungscode' }), code, el('p', { class: 'help', text: 'Den Code hast du beim Veröffentlichen festgelegt (Secret „SETUP_CODE“).' })),
     el('div', { class: 'f' }, el('label', { for: 's-inst', text: 'Name eurer Con-Verwaltung' }), inst, el('p', { class: 'help', text: 'Steht oben auf der Startseite, über allen Cons.' })));
   const s2 = el('div', { class: 'f' },
-    el('div', { class: 'f' }, el('label', { for: 's-pw', text: 'Admin-Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen. Damit legst du später Cons an. Gut aufbewahren – es lässt sich nicht per E-Mail zurücksetzen.' })),
+    el('div', { class: 'f' }, el('label', { for: 's-pw', text: 'Admin-Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen. Damit legst du später Cons an. Gut aufbewahren. Vergessen? Dann setzt du es mit dem Einrichtungscode neu – den also auch aufheben.' })),
     el('div', { class: 'f' }, el('label', { for: 's-pw2', text: 'Passwort wiederholen' }), pw2));
   const s3 = el('div', { class: 'f' }, el('p', { class: 'help', text: 'Die erste Con. Weitere legst du danach als Admin an.' }), ...con.nodes);
   const back = el('button', { class: 'btn btn-ghost', type: 'button', text: 'Zurück' });
@@ -283,18 +283,50 @@ function logout(expired) {
 }
 $('admin-btn').addEventListener('click', () => {
   if (adminToken) return logout();
-  $('login-err').textContent = ''; $('login-pw').value = ''; $('login-dlg').showModal(); $('login-pw').focus();
+  $('login-err').textContent = ''; $('login-pw').value = ''; $('login-code').value = ''; $('login-code-f').hidden = true; $('login-dlg').showModal(); $('login-pw').focus();
 });
 $('login-form').addEventListener('submit', async ev => {
   ev.preventDefault();
   const b = ev.submitter || $('login-form').querySelector('[type=submit]'); b.disabled = true;
   try {
-    const r = await api('admin/login', { password: $('login-pw').value });
+    const r = await api('admin/login', { password: $('login-pw').value, code: $('login-code').value.trim() || undefined });
+    if (r.need2fa) { $('login-code-f').hidden = false; $('login-err').textContent = ''; $('login-code').focus(); return; }
     adminToken = r.token; store.set(KEY_ADMIN, adminToken); $('login-dlg').close(); toast('Angemeldet.'); await load();
   } catch (e) { $('login-err').textContent = e.message; }
   finally { b.disabled = false; }
 });
+$('login-forgot').addEventListener('click', () => $('login-dlg').close());
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+
+/* ---------- Passwort vergessen: neu setzen mit dem Einrichtungscode ---------- */
+function renderReset(main) {
+  const err = el('div', { class: 'err', role: 'alert' });
+  const code = el('input', { type: 'password', id: 'r-code', autocomplete: 'off', required: true });
+  const pw = el('input', { type: 'password', id: 'r-pw', autocomplete: 'new-password', required: true });
+  const pw2 = el('input', { type: 'password', id: 'r-pw2', autocomplete: 'new-password', required: true });
+  const go = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Neues Passwort speichern' });
+  const form = el('form', { class: 'card', novalidate: true },
+    el('h2', { style: 'margin:0', text: 'Admin-Passwort vergessen' }),
+    el('p', { class: 'help', text: 'Mit dem Einrichtungscode legst du ein neues Admin-Passwort fest. Den Code hast du beim Veröffentlichen gewählt (Secret „SETUP_CODE“ im Cloudflare-Konto). Eine eingeschaltete Zwei-Faktor-Anmeldung wird dabei ausgeschaltet, und alle Geräte werden abgemeldet.' }),
+    status.resetPossible ? null : el('div', { class: 'err', text: 'Auf dieser Instanz ist kein Einrichtungscode hinterlegt. Bitte im Cloudflare-Dashboard beim Worker unter Einstellungen › Variablen und Secrets ein Secret „SETUP_CODE“ (mind. 12 Zeichen) anlegen.' }),
+    err,
+    el('div', { class: 'f' }, el('label', { for: 'r-code', text: 'Einrichtungscode' }), code),
+    el('div', { class: 'f' }, el('label', { for: 'r-pw', text: 'Neues Admin-Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen.' })),
+    el('div', { class: 'f' }, el('label', { for: 'r-pw2', text: 'Passwort wiederholen' }), pw2),
+    el('div', { class: 'row' }, el('a', { class: 'btn btn-ghost', href: '#/', text: 'Abbrechen' }), go));
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault(); err.textContent = '';
+    if (pw.value.length < 10) { err.textContent = 'Das Passwort braucht mindestens 10 Zeichen.'; return pw.focus(); }
+    if (pw.value !== pw2.value) { err.textContent = 'Die beiden Passwörter sind verschieden.'; return pw2.focus(); }
+    go.disabled = true;
+    try {
+      const r = await api('admin/reset', { setupCode: code.value, password: pw.value });
+      adminToken = r.token; store.set(KEY_ADMIN, adminToken); toast('Neues Passwort gespeichert. Du bist angemeldet.', 5000); location.hash = '#/'; await load();
+    } catch (e) { err.textContent = e.message; }
+    finally { go.disabled = false; }
+  });
+  main.replaceChildren(form); code.focus();
+}
 
 /* ---------- Laden und Navigation ---------- */
 function route() {
@@ -304,6 +336,7 @@ function route() {
   if (!status) return;
   if (!status.setupDone) return renderSetup(main);
   if (h === 'neu') return renderNewCon(main);
+  if (h === 'passwort-vergessen') return renderReset(main);
   if (h) return renderCon(main, h);
   renderHome(main);
 }
