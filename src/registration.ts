@@ -18,13 +18,15 @@ export interface RegSettings {
   maxPeople: number | null;
   infoText: string; privacyText: string; paymentText: string; refPrefix: string;
   dayGuests: boolean; overnight: boolean;
+  /** „unter 18“ abfragen; Minderjährige nur mit Aufsichtsperson */
+  minors: boolean;
   meals: { offered: boolean; overnight: MealsOvernight; dayGuests: MealsDay; veg: boolean; vegan: boolean };
   prices: { dayGuest: number; mealsDay: number };
 }
 export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
   enabled: false, opensAt: '', closesAt: '', editUntil: '', maxPeople: null,
   infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(),
-  dayGuests: true, overnight: true,
+  dayGuests: true, overnight: true, minors: true,
   meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
   prices: { dayGuest: 0, mealsDay: 0 },
 });
@@ -75,6 +77,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     refPrefix: String(b.refPrefix ?? old.refPrefix).trim().toUpperCase(),
     dayGuests: b.dayGuests !== false,
     overnight: b.overnight !== false,
+    minors: b.minors !== false,
     meals: {
       offered: m.offered === true,
       overnight: pick(m.overnight ?? 'included', ['included', 'optional'] as const, 'Verpflegung bei Übernachtung'),

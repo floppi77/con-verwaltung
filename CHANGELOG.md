@@ -7,6 +7,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - **Meine Daten löschen:** Teilnehmende löschen ihre Anmeldung samt Angaben selbst („Meine Anmeldung“ › Meine Daten löschen; nicht wenn schon bezahlt).
 - **Namensschilder** zum Drucken (90 × 55 mm, 10 pro Seite, Nickname groß).
 - **Teilnehmerliste nach Anreisetag** für den Check-in.
+- **Unter 18:** Minderjährige melden sich nur mit volljähriger Aufsichtsperson vor Ort an (von der Orga abschaltbar); steht in Liste, CSV und Teilnehmerliste.
 - Schmale Handys (ab 320 Pixel): nichts ragt mehr über den Rand.
 
 ## 0.10.0 – Dezember 2026

@@ -60,7 +60,7 @@ async function usage(env: Env, con: ConRow, exceptReg = '') {
 export interface PersonIn {
   id?: string; firstName: string; lastName: string; nickname: string; email: string | null;
   stay: 'day' | 'night'; days: string[]; lodgingTypeId: string | null; meals: boolean; diet: 'normal' | 'veg' | 'vegan';
-  allergies: string; roommateWish: string;
+  allergies: string; roommateWish: string; minor: boolean; guardian: string;
 }
 function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: ConRow, types: Map<string, TypeRow>): PersonIn {
   const who = i === 0 ? '' : ' (Person ' + (i + 1) + ')';
@@ -84,9 +84,12 @@ function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: 
   const rule = mealRule(s, stay), meals = rule === 'required' || (rule === 'optional' && raw.meals === true);
   let diet = String(raw.diet || 'normal') as PersonIn['diet'];
   if (!['normal', 'veg', 'vegan'].includes(diet) || (diet === 'veg' && !s.meals.veg) || (diet === 'vegan' && !s.meals.vegan)) diet = 'normal';
+  // Minderjährige nur mit volljähriger Aufsichtsperson vor Ort (wenn die Orga das abfragt)
+  const minor = s.minors && raw.minor === true;
+  const guardian = minor ? line(raw.guardian, 80, 'die Aufsichtsperson' + who + ' (volljährig, vor Ort)') : '';
   return {
     id: raw.id ? String(raw.id) : undefined, firstName, lastName, nickname, email: email || null, stay, days, lodgingTypeId, meals, diet,
-    allergies: multiline(raw.allergies, 300), roommateWish: line(raw.roommateWish, 100, 'den Zimmerwunsch', false),
+    allergies: multiline(raw.allergies, 300), roommateWish: line(raw.roommateWish, 100, 'den Zimmerwunsch', false), minor, guardian,
   };
 }
 function formIn(b: Record<string, unknown>, s: RegSettings, con: ConRow, types: Map<string, TypeRow>) {
@@ -118,7 +121,7 @@ const DIET: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'v
 const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 
 interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number }
-interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null }
+interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string }
 /** Vorschlag für den Pinnwand-Namen (höchstens 12 Zeichen): „Vorname N.“, sonst der Vorname gekürzt. */
 export function boardNameOf(first: string, last: string): string {
   const f = [...first.trim()], l = [...last.trim()];
@@ -126,7 +129,8 @@ export function boardNameOf(first: string, last: string): string {
   return [...full].length <= NAME_MAX ? full : f.slice(0, NAME_MAX).join('');
 }
 const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, email: r.email, stay: r.stay,
-  days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish });
+  days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish,
+  minor: !!r.minor, guardian: r.guardian || '' });
 
 async function view(env: Env, con: ConRow, reg: RegRow) {
   const [s, types, rows] = await Promise.all([loadRegSettings(env, con), typesOf(env, con),
@@ -159,7 +163,7 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
   const st = v.status === 'confirmed' ? 'Du bist angemeldet.' : v.status === 'waitlist' ? 'Du stehst auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.' : 'Diese Anmeldung ist storniert.';
   const people = v.persons.map(p => '• ' + p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') + ': ' +
     (p.stay === 'night' ? p.typeName + ', ' + p.days.length + (p.days.length === 1 ? ' Nacht' : ' Nächte') : 'Tagesgast, ' + p.days.map(dayTxt).join(', ')) +
-    (p.meals ? ', mit Essen' : '') + (DIET[p.diet] ? ', ' + DIET[p.diet] : '')).join('\n');
+    (p.meals ? ', mit Essen' : '') + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') + (p.minor ? ', unter 18 – Aufsicht: ' + p.guardian : '')).join('\n');
   const pay = v.status === 'confirmed' && v.amount > 0 ? '\n\nBetrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + v.paymentText : '') : '';
   const head = kind === 'link' ? 'hier ist dein Link zu deiner Anmeldung.' : kind === 'geaendert' ? 'deine Anmeldung wurde geändert.' : 'danke für deine Anmeldung!';
   const body = 'Hallo ' + v.persons[0].firstName + ',\n\n' + head + '\n\n' + st + '\n\nAnmeldung ' + v.ref + ':\n' + people + pay +
@@ -180,7 +184,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     state, message: STATE_MSG[state],
     opensMs: w.opens, opensText: w.opens ? whenText(w.opens, con.time_zone) : '', closesMs: w.closes, closesText: whenText(w.closes, con.time_zone),
     infoText: s.infoText, privacyText: s.privacyText,
-    dayGuests: s.dayGuests, overnight: s.overnight, days, nights: days.slice(0, -1),
+    dayGuests: s.dayGuests, overnight: s.overnight, minors: s.minors, days, nights: days.slice(0, -1),
     meals: { night: mealRule(s, 'night'), day: mealRule(s, 'day'), veg: s.meals.veg, vegan: s.meals.vegan },
     prices: s.prices,
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
@@ -214,10 +218,10 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   return json({ ok: true, token, status, ref: refText(s, reg.ref_no), mailReady }, 201);
 }
 const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null } = {}) =>
-  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(keep.id || crypto.randomUUID(), regId, con.id, i, p.firstName, p.lastName, p.nickname, p.email, p.stay, JSON.stringify(p.days), p.lodgingTypeId,
-      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null);
+      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null, p.minor ? 1 : 0, p.guardian);
 
 /* ---------- „Meine Anmeldung“ ---------- */
 async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {

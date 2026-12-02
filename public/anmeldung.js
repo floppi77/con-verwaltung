@@ -67,7 +67,7 @@ let mine = null;     // eigene Anmeldung (GET anmeldung/meine)
 let form = null;     // bearbeitete Eingaben
 let invite = null;   // Vorbelegung aus einem Einladungslink
 const token = () => store.get();
-const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '' });
+const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '', minor: false, guardian: '' });
 const rule = stay => F.meals[stay === 'night' ? 'night' : 'day'];
 const daysFor = stay => stay === 'night' ? F.nights : F.days;
 
@@ -121,7 +121,7 @@ async function start() {
 /* ---------- Formular ---------- */
 function showForm(edit) {
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true,
-    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish })) }
+    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '' })) }
     : { email: invite ? invite.email : '', note: '', inviteOk: false, consent: false, // Einwilligung nie vorab angehakt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   renderForm(edit);
@@ -222,7 +222,20 @@ function personEl(p, i) {
       el('div', { class: 'seg', role: 'radiogroup' }, [['normal', 'Alles'], F.meals.veg ? ['veg', 'Vegetarisch'] : null, F.meals.vegan ? ['vegan', 'Vegan'] : null].filter(Boolean).map(([v, t]) =>
         el('label', null, el('input', { type: 'radio', name: 'diet' + i, value: v, checked: p.diet === v, onchange: () => { p.diet = v; } }), t)))) : null,
     r !== 'none' ? field('Allergien, Unverträglichkeiten', inp(() => p.allergies, v => { p.allergies = v; }, { multi: true, max: 300 }),
-      'Mit dieser Angabe willigst du ein, dass Orga und Küche sie nur für dein Essen nutzen. Du kannst sie jederzeit hier löschen.', 'freiwillig') : null);
+      'Mit dieser Angabe willigst du ein, dass Orga und Küche sie nur für dein Essen nutzen. Du kannst sie jederzeit hier löschen.', 'freiwillig') : null,
+    F.minors ? minorEl(p, i, rerender) : null);
+}
+/** „Unter 18“: nur mit volljähriger Aufsichtsperson vor Ort (Name; Vorschläge aus der eigenen Anmeldung). */
+function minorEl(p, i, rerender) {
+  const others = form.persons.filter((x, j) => j !== i && !x.minor && (x.firstName || x.lastName)).map(x => (x.firstName + ' ' + x.lastName).trim());
+  const listId = 'guardians' + i;
+  const g = inp(() => p.guardian, v => { p.guardian = v; }, { max: 80, ph: others[0] ? 'z. B. ' + others[0] : 'Vor- und Nachname' });
+  g.setAttribute('list', listId);
+  return el('div', { class: 'f' },
+    el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Unter 18' }), el('small', { text: 'Minderjährige nehmen nur mit einer volljährigen Aufsichtsperson vor Ort teil.' })),
+      el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Unter 18', checked: p.minor, onchange: e => { p.minor = e.target.checked; if (p.minor && !p.guardian && others.length === 1) p.guardian = others[0]; rerender(); } })),
+    p.minor ? el('div', { class: 'sub' }, field('Aufsichtsperson', g, 'Volljährig und während der Con vor Ort – gern eine Person aus dieser Anmeldung.'),
+      el('datalist', { id: listId }, others.map(n => el('option', { value: n })))) : null);
 }
 function costEl() {
   const rows = [], all = form.persons.map(personCost);
@@ -285,6 +298,7 @@ function showMine(o = {}) {
         el('dt', { text: p.stay === 'night' ? 'Übernachtung' : 'Tagesgast' }), el('dd', { text: p.stay === 'night' ? p.typeName + ' · ' + nightsTxt(p.days) : p.days.map(dTxt).join(', ') }),
         rule(p.stay) !== 'none' ? [el('dt', { text: 'Essen' }), el('dd', { text: p.meals ? 'ja' + (p.diet === 'veg' ? ', vegetarisch' : p.diet === 'vegan' ? ', vegan' : '') : 'nein' })] : null,
         p.roommateWish ? [el('dt', { text: 'Zimmerwunsch' }), el('dd', { text: p.roommateWish })] : null,
+        p.minor ? [el('dt', { text: 'Unter 18' }), el('dd', { text: 'Aufsicht: ' + p.guardian })] : null,
         p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
     m.boardOk ? boardCard(m) : null,
     m.status !== 'cancelled' ? el('div', { class: 'card vw-sec' },

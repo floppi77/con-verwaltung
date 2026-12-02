@@ -153,3 +153,29 @@ it('Anmeldung selbst löschen: nur mit LÖSCHEN, nicht wenn bezahlt; danach weg'
   expect((await call(C + 'anmeldung/meine', undefined, R)).status).toBeGreaterThanOrEqual(400);
   expect((await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.some((r: any) => r.email === 'loesch@example.org')).toBe(false);
 });
+
+it('Unter 18: nur mit Aufsichtsperson; Orga kann die Frage ausschalten; Liste und CSV zeigen es', async () => {
+  const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+  const C = 'c/herbst/', T = { token: admin };
+  const mum = { firstName: 'Mara', lastName: 'Mutter', stay: 'day', days: [day(31)], meals: false, diet: 'normal' };
+  const kid = { firstName: 'Kai', lastName: 'Kind', stay: 'day', days: [day(31)], meals: false, diet: 'normal', minor: true };
+  expect((await call(C + 'anmeldung')).data.minors).toBe(true);
+  expect((await call(C + 'anmeldung', { email: 'fam@example.org', persons: [mum, kid] }, { token: admin })).data.error).toMatch(/Aufsichtsperson \(Person 2\)/);
+  const r = await call(C + 'anmeldung', { email: 'fam@example.org', persons: [mum, { ...kid, guardian: 'Mara Mutter' }] }, { token: admin });
+  expect(r.status).toBe(201);
+  const me = (await call(C + 'anmeldung/meine', undefined, { reg: r.data.token })).data;
+  expect(me.persons[1]).toMatchObject({ minor: true, guardian: 'Mara Mutter' });
+  expect(me.persons[0]).toMatchObject({ minor: false, guardian: '' });
+  const reg = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.find((x: any) => x.email === 'fam@example.org');
+  expect(reg.persons[1]).toMatchObject({ minor: true, guardian: 'Mara Mutter' });
+  const csv = await (exports as any).default.fetch('https://example.com/api/' + C + 'orga/anmeldung/csv', { headers: { authorization: 'Bearer ' + admin } });
+  expect(await csv.text()).toMatch(/Kind;[^\n]*;ja;Mara Mutter/);
+  // Orga schaltet die Frage aus: „minor“ wird ignoriert
+  const st = (await call(C + 'orga/anmeldung', undefined, T)).data.settings;
+  await call(C + 'orga/anmeldung/einstellungen', { ...st, minors: false }, T);
+  expect((await call(C + 'anmeldung')).data.minors).toBe(false);
+  const r2 = await call(C + 'anmeldung', { email: 'ohne@example.org', persons: [kid] }, { token: admin });
+  expect(r2.status).toBe(201);
+  expect((await call(C + 'anmeldung/meine', undefined, { reg: r2.data.token })).data.persons[0].minor).toBe(false);
+  await call(C + 'orga/anmeldung/einstellungen', { ...st, minors: true }, T);
+});

@@ -208,7 +208,10 @@ function secGeneral() {
     el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Verwendungszweck' }),
       field('Kürzel', text(() => draft.refPrefix, v => { draft.refPrefix = v.toUpperCase().replace(/[^A-Z0-9-]/g, ''); }, { max: 10, ph: 'z. B. VPS27' }),
-        'Jede Anmeldung bekommt eine Nummer für die Überweisung, z. B. „' + ex + '“.')));
+        'Jede Anmeldung bekommt eine Nummer für die Überweisung, z. B. „' + ex + '“.')),
+    el('div', { class: 'card vw-sec' },
+      sw('„Unter 18“ abfragen', 'Minderjährige melden sich nur mit einer volljährigen Aufsichtsperson vor Ort an (Name Pflicht). Erscheint in Liste, CSV und Teilnehmerliste.',
+        () => draft.minors !== false, v => { draft.minors = v; })));
 }
 
 /* Texte */
@@ -488,6 +491,7 @@ function personRow(r, p) {
     el('div', { class: 'help', text: bits.join(' · ') }),
     p.allergies ? el('div', { class: 'help' }, el('b', { text: 'Allergien: ' }), p.allergies) : null,
     p.roommateWish ? el('div', { class: 'help' }, el('b', { text: 'Zimmerwunsch: ' }), p.roommateWish) : null,
+    p.minor ? el('div', { class: 'help' }, el('span', { class: 'badge draft', text: 'unter 18' }), ' Aufsicht: ', el('b', { text: p.guardian })) : null,
     r.status === 'confirmed' ? boardLine(p) : null,
     r.status === 'confirmed' ? el('div', { class: 'per-tools' },
       p.stay === 'night' ? roomSelect(p) : null,
@@ -567,7 +571,7 @@ function printList(title, head, rows, o = {}) {
   setTimeout(() => { try { w.print(); } catch { /* Knopf im Fenster */ } }, 300);
 }
 const sortName = (a, b) => (a.lastName + ' ' + a.firstName).localeCompare(b.lastName + ' ' + b.firstName, 'de');
-const lastFirst = p => p.lastName + ', ' + p.firstName + (p.nickname ? ' (' + p.nickname + ')' : '');
+const lastFirst = p => p.lastName + ', ' + p.firstName + (p.nickname ? ' (' + p.nickname + ')' : '') + (p.minor ? ' – U18, Aufsicht: ' + p.guardian : '');
 function keyList(byRoom) {
   const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night');
   const rows = people.slice().sort(byRoom ? (a, b) => (a.roomLabel || '~').localeCompare(b.roomLabel || '~', 'de', { numeric: true }) || sortName(a, b) : sortName)
