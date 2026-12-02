@@ -26,12 +26,48 @@ export async function themeColors(slug) {
   return { brand, soft: v['--brand-soft'] || '#e2efe5', ink: v['--brand-ink'] || '#1a5c34', dark: mix(brand, '#000000', 0.32), kicker: mix(brand, '#ffffff', 0.72), sub: mix(brand, '#ffffff', 0.86) };
 }
 
-const cssStr = t => '"' + String(t).replace(/["\\]/g, '\\$&').replace(/</g, '\\3c ') + '"';
-/** Mehrseitige Dokumente: Rand ab Seite 2, Fußzeile und Seitenzahl auf jeder Seite (Chrome/Edge; andere Browser ohne Fußzeile). */
-const pages = foot => `@page{size:A4;margin:14mm 0 15mm}@page:first{margin-top:0}
-@page{@bottom-left{content:${cssStr(foot)};font:8.5pt system-ui,sans-serif;color:#5b6a60;padding-left:18mm}@bottom-right{content:"Seite " counter(page) " von " counter(pages);font:8.5pt system-ui,sans-serif;color:#5b6a60;padding-right:18mm}}`;
+/* Mehrseitige Dokumente: werden beim Öffnen in echte A4-Blätter aufgeteilt (Bildschirm = Druck),
+   jedes Blatt mit Fußzeile und „Seite x von y“ – in allen Browsern, auch Safari. */
+const SHEETS = `.sheet{width:210mm;height:297mm;margin:12px auto;background:#fff;position:relative;overflow:hidden;box-shadow:0 2px 12px rgb(0 0 0/.2)}
+.sheet-body{position:absolute;left:0;right:0;top:14mm;bottom:15mm;overflow:hidden}
+.sheet.first .sheet-body{top:0}
+.sheet-body>:not(.band):not(.warnband){margin-left:18mm;margin-right:18mm}
+.sheet-body>table{width:calc(100% - 36mm)}
+.sheet-body>:first-child{margin-top:0}
+.sheet-body>.band+:not(.warnband),.sheet-body>.warnband+*{margin-top:6mm}
+.sheet-foot{position:absolute;left:18mm;right:18mm;bottom:0;height:15mm;display:flex;justify-content:space-between;align-items:center;gap:6mm;border-top:.8pt solid #e2dacb;font:8.5pt system-ui,sans-serif;color:#5b6a60}
+#src{display:none}
+@media print{.sheet{margin:0;box-shadow:none;break-after:page}.sheet:last-child{break-after:auto}}`;
+/* Aufteilen: Blöcke der Reihe nach einfüllen; Tabellen und Listen zeilenweise, Überschrift wandert mit dem nächsten Block. */
+const PAGINATE = `(function(){
+var src=document.getElementById('src'),out=document.getElementById('sheets'),foot=src.getAttribute('data-foot'),body;
+function sheet(first){var s=document.createElement('div');s.className='sheet'+(first?' first':'');var b=document.createElement('div');b.className='sheet-body';
+var f=document.createElement('div');f.className='sheet-foot';var l=document.createElement('span');l.textContent=foot;f.appendChild(l);f.appendChild(document.createElement('span'));
+s.appendChild(b);s.appendChild(f);out.appendChild(s);return b;}
+function fits(){return body.scrollHeight<=body.clientHeight+1;}
+function carry(){var l=body.lastElementChild;if(l&&l.tagName==='H3'&&body.children.length>1){body.removeChild(l);return l;}return null;}
+function next(){var h=carry();body=sheet(false);if(h)body.appendChild(h);}
+function run(){
+body=sheet(true);var blocks=[];
+Array.prototype.forEach.call(src.children,function(e){if(e.tagName==='MAIN')Array.prototype.forEach.call(e.children,function(c){blocks.push(c);});else if(e.tagName!=='FOOTER')blocks.push(e);});
+blocks.forEach(function(b){
+ if(b.tagName==='TABLE'||b.tagName==='UL'){
+  var items=Array.prototype.slice.call(b.tagName==='TABLE'?b.querySelectorAll('tr'):b.children),holder=null;
+  items.forEach(function(it){
+   if(!holder){holder=b.cloneNode(false);body.appendChild(holder);}
+   holder.appendChild(it);
+   if(!fits()){holder.removeChild(it);if(!holder.children.length)body.removeChild(holder);next();holder=b.cloneNode(false);body.appendChild(holder);holder.appendChild(it);}
+  });
+ }else{body.appendChild(b);if(!fits()){body.removeChild(b);next();body.appendChild(b);}}
+});
+var all=out.querySelectorAll('.sheet-foot span:last-child');
+Array.prototype.forEach.call(all,function(e,i){e.textContent='Seite '+(i+1)+' von '+all.length;});
+src.parentNode.removeChild(src);
+}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(run);
+})();`;
 function css(c, multi) {
-  return (multi ? pages(multi) : '@page{size:A4;margin:0}') + `*{box-sizing:border-box}html,body{margin:0}
+  return '@page{size:A4;margin:0}' + (multi ? SHEETS : '') + `*{box-sizing:border-box}html,body{margin:0}
 body{font:10.5pt/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#17231c;background:#ddd;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .bar{position:sticky;top:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#fff;border-bottom:1px solid #ccc;font-size:13px;z-index:2}
 .bar button{font:inherit;font-weight:700;padding:9px 16px;border-radius:10px;border:0;background:${c.brand};color:#fff;cursor:pointer}
@@ -80,12 +116,13 @@ li{margin:0 0 1.4mm;font-size:9.1pt;line-height:1.32}
 li::marker{color:${c.brand}}
 h3{break-after:avoid}
 li,.orga-qr,.step,.help,.pin{break-inside:avoid}h3{break-after:avoid}h3+table tr:first-child,h3+ul li:first-child{break-before:avoid}
-@media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;min-height:auto}.page.one{height:297mm;overflow:hidden}.page.multi footer{display:none}}`;
+@media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;min-height:auto}.page.one{height:297mm;overflow:hidden}}`;
 }
 function shell(w, title, c, body, multi) {
   w.document.open();
   w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title><style>' + css(c, multi) + '</style></head><body>' +
-    '<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>Tipp: im Druckdialog „Hintergrundgrafiken“ einschalten, falls die Farben fehlen.</span></div>' + body + '</body></html>');
+    '<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>Tipp: im Druckdialog „Hintergrundgrafiken“ einschalten, falls die Farben fehlen.</span></div>' +
+    (multi ? '<div id="src" data-foot="' + esc(multi) + '">' + body + '</div><div id="sheets"></div><script>' + PAGINATE + '</script>' : body) + '</body></html>');
   w.document.close(); w.focus();
 }
 
@@ -168,7 +205,7 @@ export function orgaHinweise(w, o) {
     ]) + '</main>' +
     '<footer><span>' + (orgaUrl ? 'Vertraulich – nur für die Orga der ' : 'Für die Orga der ') + esc(con.name) + '.</span></footer>';
   const foot = (orgaUrl ? 'Vertraulich – nur für die Orga der ' : 'Orga-Hinweise · ') + con.name;
-  shell(w, con.name + ' – Orga-Hinweise' + (orgaUrl ? ' (vertraulich)' : ''), c, '<div class="page multi">' + body + '</div>', foot);
+  shell(w, con.name + ' – Orga-Hinweise' + (orgaUrl ? ' (vertraulich)' : ''), c, body, foot);
 }
 
 /** Namensschilder: 10 je A4-Seite (90 × 55 mm, Visitenkartengröße, passt in übliche Namensschild-Hüllen), mit Schnittlinien. */

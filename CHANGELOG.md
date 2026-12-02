@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.13.2 – Dezember 2026
+
+- **Orga-Hinweise als echte A4-Seiten:** schon in der Vorschau auf Blätter aufgeteilt, so wie sie gedruckt werden – mit Fußzeile und „Seite x von y“ auf jeder Seite, jetzt auch in Safari.
+
 ## 0.13.1 – Dezember 2026
 
 - **Update-Hinweis führt direkt zu GitHub:** Einmal die Adresse des eigenen GitHub-Projekts eintragen, dann bringt „Update holen (GitHub)“ direkt an die richtige Stelle (GitHub fragt vorher nach der Anmeldung).
