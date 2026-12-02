@@ -203,7 +203,12 @@ function updateCard() {
   fetch('https://raw.githubusercontent.com/' + UPSTREAM + '/main/package.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(p => {
     if (!p || !p.version || !status || !newer(p.version, status.version)) return;
     box.hidden = false;
-    box.append(el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). Was neu ist und wie du aktualisierst: github.com/' + UPSTREAM + '.');
+    const a = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', text });
+    box.append(el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). ',
+      a('https://github.com/' + UPSTREAM + '/blob/main/CHANGELOG.md', 'Was neu ist'), '. ',
+      el('br'), 'So übernimmst du sie: auf GitHub dein Projekt öffnen › ', el('b', { text: 'Actions' }), ' › ', el('b', { text: '„Update holen“' }), ' › ', el('b', { text: '„Run workflow“' }),
+      '. Cloudflare veröffentlicht danach in ein paar Minuten von selbst – deine Daten und Einstellungen bleiben. Am besten nicht während einer Con. ',
+      a('https://github.com/' + UPSTREAM + '/blob/main/docs/Update.md', 'Ausführliche Anleitung'), '.');
   }).catch(() => {});
   return box;
 }

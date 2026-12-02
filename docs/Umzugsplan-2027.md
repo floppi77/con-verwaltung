@@ -182,4 +182,4 @@ Später (nur für die E-Mail-Rücksetzung): ein einmaliges „Zulassen“ für d
 ## Vorgemerkt (später, noch nicht umsetzen)
 
 - **Con-Verwaltung mit Teilnehmer-Anmeldung:** gestartet am 2.12.2026 als Phase 9 – Konzept in [Anmeldung-Plan.md](Anmeldung-Plan.md).
-- **Update-Weg für befreundete Instanzen** (vorgemerkt 2.12.2026): Der Deploy-Knopf legt eine Kopie an, keinen Fork. Idee: GitHub-Action „Update holen“, die den neuen Stand hineinkopiert und `wrangler.jsonc` sowie eigene Bilder behält. Bauen und prüfen zusammen mit dem Test des Deploy-Knopfs mit einem zweiten Cloudflare-Konto.
+- ✅ **Update-Weg für befreundete Instanzen** (gebaut 2.12.2026): GitHub-Aktion „Update holen“ (`.github/workflows/update-holen.yml`, Skript `tools/update-holen.mjs`) übernimmt den neuen Stand und behält Worker-/Datenbank-Name, Datenbank-ID, account_id und eigene Dateien; Cloudflare veröffentlicht danach selbst (inkl. Migrationen über `npm run deploy`). Anleitung `docs/Update.md`. Noch zu prüfen: echter Durchlauf mit einem zweiten Cloudflare-Konto. Für neue Versionen `version` in package.json erhöhen und CHANGELOG.md ergänzen.

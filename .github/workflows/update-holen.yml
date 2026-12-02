@@ -1,0 +1,33 @@
+# „Update holen“: neue Version der Con-Verwaltung in deine eigene Kopie übernehmen.
+# So geht’s: GitHub › dein Projekt › Actions › „Update holen“ › „Run workflow“.
+# Danach veröffentlicht Cloudflare automatisch neu (inklusive Datenbank-Erweiterungen). Nicht während der Con!
+name: Update holen
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Version (leer = neueste; sonst z. B. ein Tag wie v0.10.0)'
+        required: false
+        default: ''
+permissions:
+  contents: write
+jobs:
+  update:
+    # Läuft nur in Kopien, nicht im Original-Projekt
+    if: github.repository != 'floppi77/con-verwaltung'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Neuen Stand holen (eigene Einstellungen und Bilder bleiben)
+        id: up
+        run: |
+          curl -fsSL -o /tmp/update-holen.mjs https://raw.githubusercontent.com/floppi77/con-verwaltung/main/tools/update-holen.mjs
+          node /tmp/update-holen.mjs "${{ inputs.ref || 'main' }}"
+      - name: Übernehmen (Commit)
+        run: |
+          git config user.name "Update holen"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Schon auf dem neuesten Stand."; exit 0; fi
+          git commit -m "Update auf Version ${{ steps.up.outputs.after }} (vorher ${{ steps.up.outputs.before }})"
+          git push
