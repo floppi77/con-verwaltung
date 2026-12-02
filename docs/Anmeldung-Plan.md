@@ -69,13 +69,13 @@ Das bisherige „Einstellungen“-Fenster ist jetzt eine eigene **Verwaltungssei
 
 1. **Begrenzte Plätze mit Warteliste** – entschieden, siehe unten (Nachrücken nur durch die Orga).
 2. **Kosten automatisch berechnen** – entschieden, siehe unten.
-3. **Zahlungsfrist und Erinnerung:** Mail „noch nicht bezahlt“ an alle Offenen mit einem Klick.
+3. ✅ **Zahlungserinnerung:** Rundmail an „Angemeldete, die noch nicht bezahlt haben“.
 4. ✅ **Pinnwand-Zugang aus der Anmeldung (2.12.):** In „Meine Anmeldung“ kommt jede bestätigte Person mit „Auf die Pinnwand“ dorthin – Name vorbelegt („Vorname N.“, Nickname übernommen), PIN selbst wählen. Wer schon auf der Pinnwand steht, gibt denselben Namen und die bisherige PIN ein; „ohne Handy“ Eingetragene übernehmen ihre Einträge. Einmal verknüpft, meldet derselbe Knopf die Person auf einem neuen Gerät ohne PIN an (der persönliche Anmelde-Link genügt). Die Orga sieht in der Liste „Pinnwand: Name“ und kann von Hand verknüpfen oder lösen. Warteliste: kein Zugang.
    **Essen (2.12.):** Wer verknüpft ist, sieht auf der Pinnwand sein Essen laut Anmeldung (z. B. „Übernachtung mit Essen (3 Nächte) · vegetarisch“) und trägt nichts mehr ein. Für den Abreisetag legt die Orga per Knopf „Mittag am letzten Tag abfragen“ eine Essensabfrage an; die Ernährungsform aus der Anmeldung ist dort vorausgewählt. Offen, falls gewünscht: Anmelde-Essen auch in die Zählung je Mahlzeit übernehmen (braucht eine Regel, welche Mahlzeiten eine Nacht mit Essen umfasst).
-5. **Check-in vor Ort:** Orga hakt „angekommen“ ab (Liste nach Anreisetag).
-6. **Namensschilder/Zimmerliste als PDF** aus den Anmeldungen.
+5. ✅ **Check-in vor Ort:** Orga hakt „angekommen“ ab; Teilnehmerliste nach Anreisetag zum Drucken.
+6. ✅ **Namensschilder/Zimmerliste als PDF** aus den Anmeldungen (Export & Druck).
 7. **Minderjährige:** Häkchen „unter 18“ (mit Begleitperson) – nur wenn die Orga das abfragen will.
-8. ✅ **Datenschutz (2.12.):** Verwaltung › Admin › „Daten nach der Con“: Anmeldedaten löschen (Name/E-Mail bleiben nur bei Einladungs-Einwilligung) und Pinnwand-Daten löschen – erst nach Con-Ende, nur Admin, mit „LÖSCHEN“. Vorlage für den Datenschutzhinweis: docs/Datenschutz-Vorlage.md. Noch offen: Teilnehmende löschen ihre Anmeldung selbst (bisher nur Storno).
+8. ✅ **Datenschutz (2.12.):** Verwaltung › Admin › „Daten nach der Con“: Anmeldedaten löschen (Name/E-Mail bleiben nur bei Einladungs-Einwilligung) und Pinnwand-Daten löschen – erst nach Con-Ende, nur Admin, mit „LÖSCHEN“. Vorlage für den Datenschutzhinweis: docs/Datenschutz-Vorlage.md. Teilnehmende löschen ihre Anmeldung selbst über „Meine Anmeldung“ (nicht wenn bezahlt).
 
 ## Umsetzung in Teilen
 
