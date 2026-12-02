@@ -3,6 +3,7 @@ import { ApiError, json, readBody } from './http';
 import { type ConRow, bump, orgaOf, personOf, range, requireOrga, when } from './con';
 import { line } from './rules';
 import { datePlus, zonedMs } from './tz';
+import { loadRegSettings, mealRule } from './registration';
 
 /**
  * Essensabfragen: Die Orga legt fest, welche Mahlzeiten an welchen Tagen abgefragt werden, ab wann die Abfrage offen ist
@@ -54,7 +55,16 @@ export async function myMeals(req: Request, env: Env, con: ConRow) {
     env.DB.prepare('SELECT e.poll_id, e.diet, e.note FROM meal_entries e JOIN meal_polls m ON m.id = e.poll_id WHERE m.con_id = ? AND e.person_id = ?').bind(con.id, p.id),
     env.DB.prepare('SELECT c.slot_id FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls m ON m.id = s.poll_id WHERE m.con_id = ? AND c.person_id = ?').bind(con.id, p.id),
   ]);
-  return json({ entries: entries.results, slots: (choices.results as { slot_id: string }[]).map(c => c.slot_id) });
+  return json({ entries: entries.results, slots: (choices.results as { slot_id: string }[]).map(c => c.slot_id), registration: await regMeals(env, con, p.id) });
+}
+/** Essen laut Anmeldung für eine verknüpfte Pinnwand-Person (nur bestätigt und nur, wenn die Anmeldung Essen anbietet). Nie öffentlich. */
+async function regMeals(env: Env, con: ConRow, personId: string) {
+  const r = await env.DB.prepare(`SELECT p.stay, p.days, p.meals, p.diet FROM registrants p JOIN registrations g ON g.id = p.registration_id
+     WHERE p.person_id = ? AND p.con_id = ? AND g.status = 'confirmed'`).bind(personId, con.id).first<{ stay: 'day' | 'night'; days: string; meals: number; diet: string }>();
+  if (!r) return null;
+  const s = await loadRegSettings(env, con), rule = mealRule(s, r.stay);
+  if (rule === 'none') return null;
+  return { stay: r.stay, days: JSON.parse(r.days || '[]') as string[], meals: rule === 'required' || !!r.meals, diet: r.diet || 'normal' };
 }
 
 /** Antworten: gewählte Mahlzeiten, Ernährungsform, Hinweis. Nach dem Schluss einer Mahlzeit ändert sie nur die Orga. */

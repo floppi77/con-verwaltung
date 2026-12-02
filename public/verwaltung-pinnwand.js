@@ -347,9 +347,22 @@ export function pinSections(k) {
             if (!confirm('„' + p.title + '“ löschen?\n\nDie Abfrage und alle Antworten verschwinden.')) return;
             await busy(e.currentTarget, async () => { await api('orga/mealpolls/' + p.id + '/delete', {}); polls = null; rerender(); toast('Gelöscht.'); });
           })))));
+    // Mittag am letzten Tag: das, was nach der Anmeldung meist noch offen ist (Abreisetag)
+    const rs = k.regSettings(), regMeals = !!(rs && rs.enabled && rs.meals && rs.meals.offered), last = board.con.lastDay;
+    const hasLastLunch = polls.some(p => p.slots.length === 1 && p.slots[0].day === last && p.slots[0].meal === 'mittag');
+    const lastLunch = btn('Mittag am letzten Tag abfragen', regMeals ? 'btn-primary' : 'btn-soft', () => busy(lastLunch, async () => {
+      const prev = new Date(last + 'T12:00:00Z'); prev.setUTCDate(prev.getUTCDate() - 1);
+      await api('orga/mealpolls', { title: 'Mittagessen am ' + dayLong(last), note: 'Wer isst am Abreisetag noch mit zu Mittag?', active: true, openFrom: '',
+        diets: rs && rs.meals ? [rs.meals.veg ? 'veg' : '', rs.meals.vegan ? 'vegan' : ''].filter(Boolean) : [],
+        slots: [{ day: last, meal: 'mittag', deadline: prev.toISOString().slice(0, 10) + ' 21:00' }] });
+      polls = null; rerender(); toast('Abfrage angelegt – sie steht jetzt auf der Pinnwand.', 5000);
+    }));
     return el('div', { class: 'vw-sec' },
-      help('Wer isst wann mit? Die Abfrage erscheint auf der Pinnwand; alle tragen sich mit Name und PIN ein. Unabhängig davon fragt die Anmeldung die Verpflegung ab, wenn du sie dort einschaltest.'),
-      el('div', { class: 'actions' }, btn('Neue Essensabfrage', 'btn-primary', () => { mpView = { edit: null }; rerender(); })),
+      regMeals
+        ? el('div', { class: 'banner-ok', role: 'note', text: 'Das Essen fragt schon die Anmeldung ab. Wer seine Anmeldung mit der Pinnwand verknüpft hat, sieht dort seine Auswahl und muss nichts mehr eintragen. Hier ist meist nur noch das Mittagessen am letzten Tag offen.' })
+        : help('Wer isst wann mit? Die Abfrage erscheint auf der Pinnwand; alle tragen sich mit Name und PIN ein. Alternativ fragt die Anmeldung die Verpflegung ab, wenn du sie dort einschaltest.'),
+      el('div', { class: 'actions' }, hasLastLunch ? null : lastLunch, btn('Neue Essensabfrage', regMeals ? 'btn-soft' : 'btn-primary', () => { mpView = { edit: null }; rerender(); })),
+      hasLastLunch ? help('Die Abfrage „Mittag am letzten Tag“ gibt es schon – unten bearbeiten, ausschalten oder auswerten.') : null,
       items.length ? el('div', { class: 'types' }, items) : help('Noch keine Essensabfrage. Lege eine an – sie kann schon vor der Con offen sein.'));
   }
   function pollForm(p) {

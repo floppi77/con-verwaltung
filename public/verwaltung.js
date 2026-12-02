@@ -135,7 +135,7 @@ const SECTIONS = [
   { id: 'einladungen', group: 'people', ic: '✉️', title: 'Einladungen', sub: 'Frühere Teilnehmende oder einzelne Adressen', render: secInvites },
 ];
 const PIN = pinSections({ $, el, api, rootApi, toast, help, field, sw, text, SLUG, render: () => render(), changed: (re) => changed(re),
-  addForm: f => forms.push(f), setHeader: c => setHeader(c) });
+  addForm: f => forms.push(f), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null) });
 SECTIONS.push(...PIN.sections);
 function setHeader(c) {
   document.title = c.name + ' · Verwaltung'; $('con-name').textContent = c.name;
@@ -315,7 +315,11 @@ function secMeals() {
         m.offered ? field('Verpflegung pro Tag', money(() => draft.prices.mealsDay, c => { draft.prices.mealsDay = c; }, 'Verpflegung pro Tag'),
           'Für Tagesgäste – und für Übernachtung, wenn eine Zimmerart keinen Preis „mit Essen“ hat.') : null),
       help(draft.overnight ? 'Preise pro Nacht (ohne und mit Essen) stehen bei den Zimmerarten unter „Übernachtung & Zimmer“.' : ''),
-      examples()));
+      examples()),
+    draft.meals.offered ? el('div', { class: 'card vw-sec' },
+      el('h3', { text: 'Auf der Pinnwand' }),
+      help('Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du zusätzlich fragen, wer noch zu Mittag isst.'),
+      el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#essensabfragen' }, 'Mittag am letzten Tag abfragen …'))) : null);
 }
 const refreshExamples = () => { const o = $('examples'); if (o) o.replaceWith(examples()); };
 /** Beispielrechnung, damit die Orga sieht, was herauskommt. */

@@ -396,6 +396,7 @@
     .nu-s{font-size:13px;color:var(--muted);line-height:1.35}
     .nu-go{color:var(--brand-ink);transform:rotate(-90deg)}
     .nu-row{display:flex;gap:8px;flex-wrap:wrap}
+    .meal-reg{cursor:default;padding:8px 14px!important;line-height:1.35}
     /* Karten: Kopf immer sichtbar, Details ausklappbar */
     .card-head{cursor:pointer;display:flex;flex-direction:column;gap:12px;border-radius:10px;-webkit-tap-highlight-color:transparent}
     .card-head:focus-visible{outline:2px solid var(--brand);outline-offset:4px}
@@ -1223,9 +1224,19 @@
   function renderNextUp(){ renderNextUpInner(); renderMsgHint(); renderPushHint(); renderMealHint(); }
   function renderMealHint(){
     const old = $('meal-hint'); if (old) old.remove();
-    const done = backend.mealPolls().filter(p => backend.mealAnswered(p.id) && !mealShow.has(p.id));
-    if (!loaded || !done.length) return;
+    const done = backend.mealPolls().filter(p => backend.mealAnswered(p.id) && !mealShow.has(p.id)), reg = backend.mealRegistrations();
+    if (!loaded || (!done.length && !reg.length)) return;
     const row = el('div', 'nu-row'); row.id = 'meal-hint';
+    // Essen aus der Anmeldung: nur anzeigen, nicht noch einmal abfragen
+    reg.forEach(r => {
+      const n = r.days.length, what = !r.meals ? 'ohne Essen'
+        : r.stay === 'night' ? 'Übernachtung mit Essen (' + n + (n === 1 ? ' Nacht)' : ' Nächte)')
+        : 'Tagesgast mit Essen (' + r.days.map(d => SHORT[d] || d.slice(8, 10) + '.' + d.slice(5, 7) + '.').join(', ') + ')';
+      const diet = r.meals && r.diet === 'veg' ? ' · vegetarisch' : r.meals && r.diet === 'vegan' ? ' · vegan' : '';
+      const s = el('span', 'nu-more meal-reg'); s.setAttribute('role', 'note');
+      s.append('🍽️ ' + (reg.length > 1 ? r.name + ' – ' : '') + 'Laut Anmeldung: ' + what + diet);
+      row.append(s);
+    });
     done.forEach(p => { const b = el('button', 'nu-more'); b.type = 'button'; b.append('🍽️ Essen: meine Auswahl' + (done.length > 1 ? ' (' + p.title + ')' : ''));
       b.addEventListener('click', () => { mealShow.add(p.id); mealOpen = p.id; render(); const c = document.querySelector('.card[data-meal="' + CSS.escape(p.id) + '"]'); if (c) c.scrollIntoView({block: 'center', behavior: 'smooth'}); }); row.append(b); });
     const box = $('next-up'); box.hidden = false; box.append(row);
@@ -2916,6 +2927,7 @@
         const m = await backend.myMeals(who), e = m.entries.find(x => x.poll_id === p.id);
         boxes.forEach(b => { b.checked = m.slots.includes(b.value); });
         if (e) { note.value = e.note; if (diet) diet.forEach(d => { d.checked = d.value === e.diet; }); }
+        else if (diet && m.registration && diet.some(d => d.value === m.registration.diet)) diet.forEach(d => { d.checked = d.value === m.registration.diet; }); // wie in der Anmeldung
         mealMine[p.id] = {slots: m.slots.filter(id => p.slots.some(s => s.id === id))};
       } catch (_) {}
     }
