@@ -10,7 +10,7 @@ import { chatUnread, getChat, postChat } from './chat';
 import { subscribe, unsubscribe } from './push';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
-import { inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
+import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
 import { assignRoom, checkIn, regCsv, regDelete, regList, regUpdate } from './regadmin';
 import { cancelRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
@@ -63,6 +63,7 @@ const plain: Record<string, H> = {
   'GET orga/einladungen': inviteOverview,
   'POST orga/einladungen': inviteQueue,
   'POST orga/einladungen/senden': inviteSendNow,
+  'POST orga/einladungen/manuell': inviteManual,
   'GET einladung': invitePrefill,
   'POST einladung/abmelden': inviteOptout,
   'GET orga/anmeldung/csv': regCsv,

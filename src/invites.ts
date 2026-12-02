@@ -1,9 +1,9 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
-import { type ConRow, orgaOf } from './con';
-import { multiline } from './rules';
+import { type ConRow, orgaOf, requireOrga } from './con';
+import { line, multiline } from './rules';
 import { randomToken, sha256Hex } from './crypto';
-import { mailBudget, mailCfg, mailLeft, sendMail } from './mail';
+import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from './mail';
 import { loadRegSettings } from './registration';
 import { stateOf } from './signup';
 
@@ -38,8 +38,9 @@ async function candidates(env: Env, con: ConRow, fromId: string) {
 
 /** Admin: Quellen, Stand der Einladungen, Versandlage. */
 export async function inviteOverview(req: Request, env: Env, con: ConRow) {
-  await requireAdmin(req, env, con);
-  const cons = (await env.DB.prepare('SELECT id, slug, name, first_day, last_day FROM cons WHERE id != ? ORDER BY first_day DESC').bind(con.id).all<{ id: string; slug: string; name: string; first_day: string; last_day: string }>()).results;
+  const o = await orgaOf(req, env, con);
+  if (!o.orga) fail(401, 'Nur für die Orga.');
+  const cons = !o.admin ? [] : (await env.DB.prepare('SELECT id, slug, name, first_day, last_day FROM cons WHERE id != ? ORDER BY first_day DESC').bind(con.id).all<{ id: string; slug: string; name: string; first_day: string; last_day: string }>()).results;
   const sources = [];
   for (const c of cons) {
     const n = (await candidates(env, con, c.id)).length;
@@ -49,12 +50,12 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
   const list = (await env.DB.prepare(`SELECT i.email, i.persons, i.status, i.created_ms, i.sent_ms, i.tries,
       EXISTS (SELECT 1 FROM registrations r WHERE r.con_id = i.con_id AND r.email = i.email AND r.status != 'cancelled') AS registered,
       EXISTS (SELECT 1 FROM invite_optout o WHERE o.email = i.email) AS optout
-    FROM invites i WHERE i.con_id = ? ORDER BY i.created_ms DESC, i.email`).bind(con.id).all<Record<string, any>>()).results;
+    FROM invites i WHERE i.con_id = ? ${o.admin ? '' : 'AND i.from_con_id IS NULL'} ORDER BY i.created_ms DESC, i.email`).bind(con.id).all<Record<string, any>>()).results;
   const s = await loadRegSettings(env, con), left = await mailLeft(env);
   const count = (st: string) => list.filter(x => x.status === st).length;
   return json({
-    sources, mailReady: !!(await mailCfg(env)), mailLeft: left, perDay: 90 - MAIL_RESERVE, reserve: MAIL_RESERVE, regState: stateOf(s, con),
-    counts: { queued: count('queued') + count('sending'), sent: count('sent'), failed: count('failed'), skipped: count('skipped'), registered: list.filter(x => x.registered).length },
+    admin: o.admin, sources, mailReady: !!(await mailCfg(env)), mailLeft: left, perDay: 90 - MAIL_RESERVE, reserve: MAIL_RESERVE, regState: stateOf(s, con),
+    counts: { queued: count('queued') + count('sending'), sent: count('sent'), links: count('link'), failed: count('failed'), skipped: count('skipped'), registered: list.filter(x => x.registered).length },
     invites: list.map(x => { const p = JSON.parse(x.persons || '[]')[0] || {}; return { email: x.email, name: [p.firstName, p.lastName].filter(Boolean).join(' '), status: x.status, createdMs: x.created_ms, sentMs: x.sent_ms, registered: !!x.registered, optout: !!x.optout }; }),
   });
 }
@@ -84,7 +85,7 @@ export async function inviteQueue(req: Request, env: Env, con: ConRow) {
 
 /** Admin: jetzt eine weitere Portion verschicken (sonst automatisch alle 20 Minuten). */
 export async function inviteSendNow(req: Request, env: Env, con: ConRow) {
-  await requireAdmin(req, env, con);
+  await requireOrga(req, env, con);
   return json({ ok: true, ...(await processInvites(env, INVITE_BATCH)) });
 }
 
@@ -135,6 +136,51 @@ async function inviteText(env: Env, con: ConRow, inv: Record<string, any>, token
     (info ? info + '\n\n' : '') +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
     '—\nDu bekommst diese Mail, weil du bei der Anmeldung „zu künftigen Cons einladen“ angehakt hast. Keine Einladungen mehr: ' + base + '#abmelden=' + token;
+}
+
+/**
+ * Orga: von Hand einladen – Adressen eintippen (z. B. neue Leute) und per Mail einladen, oder für eine Adresse
+ * nur einen persönlichen Link erzeugen, den die Orga selbst weitergibt (z. B. per Messenger). Keine fremden Adressen
+ * im Spiel, daher auch für Orga-Links. Abgemeldete und schon Angemeldete werden übersprungen.
+ */
+export async function inviteManual(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req), mode = b.mode === 'link' ? 'link' : 'mail';
+  const raw = Array.isArray(b.entries) ? b.entries as Record<string, unknown>[] : [];
+  if (!raw.length) fail(400, 'Bitte mindestens eine E-Mail-Adresse eingeben.');
+  if (raw.length > 50) fail(400, 'Höchstens 50 Adressen auf einmal.');
+  if (mode === 'link' && raw.length !== 1) fail(400, 'Ein persönlicher Link geht immer nur für eine Adresse.');
+  const message = multiline(b.message, 1000), origin = new URL(req.url).origin, now = Date.now();
+  const seen = new Set<string>(), entries: { email: string; persons: string }[] = [], skipped: { email: string; reason: string }[] = [];
+  for (const e of raw) {
+    const email = String(e?.email ?? '').trim().toLowerCase();
+    if (!EMAIL.test(email) || email.length > 254) fail(400, '„' + String(e?.email ?? '') + '“ ist keine gültige E-Mail-Adresse.');
+    if (seen.has(email)) continue;
+    seen.add(email);
+    const firstName = line(e.firstName, 40, 'den Vornamen', false), lastName = line(e.lastName, 40, 'den Nachnamen', false);
+    if (await env.DB.prepare('SELECT 1 AS x FROM invite_optout WHERE email = ?').bind(email).first()) { skipped.push({ email, reason: 'möchte keine Einladungen' }); continue; }
+    if (await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND email = ? AND status != 'cancelled'").bind(con.id, email).first()) { skipped.push({ email, reason: 'schon angemeldet' }); continue; }
+    entries.push({ email, persons: JSON.stringify(firstName || lastName ? [{ firstName, lastName, nickname: '' }] : []) });
+  }
+  if (mode === 'mail' && !(await mailCfg(env))) fail(409, 'Der E-Mail-Versand ist noch nicht eingerichtet – du kannst aber einen Link erzeugen und selbst weitergeben.');
+  if (mode === 'link') {
+    if (!entries.length) return json({ ok: true, skipped });
+    const e = entries[0], token = randomToken();
+    // Neuer Link ersetzt einen früheren für dieselbe Adresse (der alte gilt dann nicht mehr)
+    await env.DB.prepare(`INSERT INTO invites (id, con_id, from_con_id, email, persons, message, origin, status, token_hash, created_ms, sent_ms) VALUES (?, ?, NULL, ?, ?, '', ?, 'link', ?, ?, ?)
+      ON CONFLICT (con_id, email) DO UPDATE SET status = 'link', token_hash = excluded.token_hash, sent_ms = excluded.sent_ms,
+        persons = CASE WHEN excluded.persons != '[]' THEN excluded.persons ELSE invites.persons END`)
+      .bind(crypto.randomUUID(), con.id, e.email, e.persons, origin, await sha256Hex(token), now, now).run();
+    return json({ ok: true, skipped, url: origin + '/c/' + con.slug + '/anmeldung#i=' + token });
+  }
+  let queued = 0;
+  for (const e of entries) {
+    const r = await env.DB.prepare(`INSERT OR IGNORE INTO invites (id, con_id, from_con_id, email, persons, message, origin, created_ms) VALUES (?, ?, NULL, ?, ?, ?, ?, ?)`)
+      .bind(crypto.randomUUID(), con.id, e.email, e.persons, message, origin, now).run();
+    if (r.meta.changes) queued++; else skipped.push({ email: e.email, reason: 'schon eingeladen' });
+  }
+  if (queued) { const job = processInvites(env, INVITE_BATCH); if (env.CTX) env.CTX.waitUntil(job); else await job; }
+  return json({ ok: true, queued, skipped });
 }
 
 /* ---------- Öffentlich: Einladungslink ---------- */
