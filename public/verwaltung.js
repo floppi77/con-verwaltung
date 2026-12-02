@@ -311,6 +311,7 @@ async function start() {
     if (d.con.logoUrl) { $('con-logo').src = d.con.logoUrl; }
     route();
   } catch (e) {
+    if (!token() || e.status === 403) e.status = 401; // ohne Anmeldung: Entwürfe melden 404 – trotzdem den Hinweis zur Anmeldung zeigen
     $('vw').classList.remove('list'); $('nav').replaceChildren();
     $('main').replaceChildren(el('div', { class: 'card lock' },
       el('div', { style: 'font-size:40px', text: '🔒' }),
