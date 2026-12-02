@@ -138,6 +138,16 @@ function route() { render(); if (current()) window.scrollTo(0, 0); }
 window.addEventListener('hashchange', () => { route(); const m = $('main'); if (current() && narrow()) m.focus({ preventScroll: true }); });
 matchMedia('(max-width:760px)').addEventListener('change', render);
 
+/** Adresse der Anmeldeseite zum Weitergeben (Orga sieht sie auch, solange die Anmeldung aus ist). */
+function regLink() {
+  const url = location.origin + '/c/' + SLUG + '/anmeldung';
+  const i = el('input', { type: 'text', readonly: true, value: url, 'aria-label': 'Adresse der Anmeldeseite' });
+  return el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Anmeldeseite' }),
+    el('div', { class: 'linkrow' }, i,
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(url); toast('Adresse kopiert.'); } catch { i.select(); } } }, 'Kopieren'),
+      el('a', { class: 'btn btn-ghost btn-sm', href: url, target: '_blank', rel: 'noopener' }, 'Öffnen')),
+    help(saved && JSON.parse(saved).enabled ? 'Diese Adresse an die Teilnehmenden weitergeben (z. B. per Mail oder als QR-Code).' : 'Noch ausgeschaltet: Die Seite zeigt „noch nicht freigeschaltet“.'));
+}
 /* Anmeldung allgemein */
 function secGeneral() {
   const c = data.counts || {}, total = (c.confirmed || 0) + (c.waitlist || 0) + (c.ghost || 0);
@@ -145,6 +155,7 @@ function secGeneral() {
   return el('div', { class: 'vw-sec' },
     el('div', { class: 'card vw-sec' },
       sw('Anmeldung ist offen', 'Solange aus, sieht niemand das Formular. Die Orga kann trotzdem alles vorbereiten.', () => draft.enabled, v => { draft.enabled = v; }),
+      regLink(),
       el('div', { class: 'cols' },
         field('Offen ab', when('opensAt'), 'Leer = sofort, sobald eingeschaltet.', 'freiwillig'),
         field('Anmeldeschluss', when('closesAt'), 'Leer = bis zum Beginn der Con.', 'freiwillig')),

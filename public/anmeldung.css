@@ -1,0 +1,46 @@
+/* Anmeldeseite einer Con – baut auf style.css und verwaltung.css auf */
+.vw.reg{max-width:760px;padding-bottom:64px}
+.reg-main{display:grid;gap:16px;padding-top:18px}
+.reg-main:focus{outline:none}
+.reg-main h2{margin:0;font-size:22px}
+.reg-main h3{margin:0;font-size:17px}
+.info p{margin:0 0 10px;line-height:1.55}
+.info p:last-child{margin-bottom:0}
+.banner{border-radius:14px;padding:12px 16px;font-size:15px;line-height:1.5;background:var(--gold-soft)}
+.banner.ok{background:var(--brand-soft);color:var(--brand-ink)}
+.banner b{display:block;font-size:16px}
+.person{display:grid;gap:14px}
+.person-h{display:flex;align-items:center;gap:10px}
+.person-h h3{flex:1}
+.days{display:flex;flex-wrap:wrap;gap:8px}
+.days label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface);font-weight:600;font-size:14px;cursor:pointer}
+.days input{width:20px;height:20px;accent-color:var(--brand)}
+.days label:has(input:checked){border-color:var(--brand);background:var(--brand-soft);color:var(--brand-ink)}
+.rooms-pick{display:grid;gap:8px}
+.rooms-pick label{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface);cursor:pointer}
+.rooms-pick label:has(input:checked){border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset;background:var(--brand-soft)}
+.rooms-pick input{width:20px;height:20px;accent-color:var(--brand);flex:none}
+.rooms-pick span{flex:1;display:grid;gap:2px}
+.rooms-pick small{color:var(--muted);font-size:13px}
+.rooms-pick .full{color:var(--gold);font-weight:700}
+.cost{display:grid;gap:6px}
+.cost-row{display:flex;justify-content:space-between;gap:12px;font-size:14.5px}
+.cost-row span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cost-row.sum{border-top:1px solid var(--border);padding-top:8px;margin-top:4px;font-weight:800;font-size:16px}
+.cost-who{font-weight:700;font-size:14px;margin-top:6px}
+.consent{display:flex;gap:12px;align-items:flex-start;min-height:44px;cursor:pointer;line-height:1.45}
+.consent input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--brand)}
+.priv{white-space:pre-wrap;font-size:13.5px;color:var(--muted);background:var(--surface-2);border-radius:10px;padding:10px 12px;margin:6px 0 0}
+details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.status{white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:6px;font-weight:800;border-radius:999px;padding:6px 12px;font-size:14px}
+.status.confirmed{background:var(--brand-soft);color:var(--brand-ink)}
+.status.waitlist{background:var(--gold-soft);color:var(--gold)}
+.status.cancelled{background:var(--surface-2);color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-weight:600}
+.pay{white-space:pre-wrap;line-height:1.5}
+.linkbox{display:flex;gap:8px;flex-wrap:wrap}
+.linkbox input{flex:1;min-width:0}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.danger-link{color:var(--danger)!important}

@@ -41,9 +41,9 @@ export default {
         'content-type': svg ? 'image/svg+xml' : 'text/css; charset=utf-8',
         'cache-control': url.searchParams.get('t') ? 'public, max-age=86400' : 'no-cache' } });
     }
-    const cp = url.pathname.match(/^\/c\/([a-z0-9-]{3,40})(\/verwaltung)?\/?$/);
+    const cp = url.pathname.match(/^\/c\/([a-z0-9-]{3,40})(\/verwaltung|\/anmeldung)?\/?$/);
     if (cp) {
-      const [page, theme] = await Promise.all([env.ASSETS.fetch(new Request(new URL(cp[2] ? '/verwaltung' : '/con', url.origin), req)), conTheme(env, cp[1])]);
+      const [page, theme] = await Promise.all([env.ASSETS.fetch(new Request(new URL(cp[2] || '/con', url.origin), req)), conTheme(env, cp[1])]);
       const icon = '/c/' + cp[1] + '/icon.svg?t=' + encodeURIComponent(theme), css = themeCss(theme);
       // Eigenes Manifest je Con: Die App auf dem Home-Bildschirm startet direkt diese Con (und bekommt Push).
       // Farbschema gleich in die Seite, damit nichts erst grün aufblitzt.

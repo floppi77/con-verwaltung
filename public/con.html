@@ -83,7 +83,10 @@
     .swatch input{position:absolute;opacity:0;pointer-events:none}
     .swatch:has(input:checked){border-color:var(--text);box-shadow:0 0 0 2px var(--text) inset}
     .swatch:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
-    .swatch input[type=color]{position:static;opacity:1;pointer-events:auto;width:30px;height:30px;padding:0;border:0;background:none;cursor:pointer}
+    .swatch-custom{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+    .swatch-custom input[type=color]{flex:none;width:48px;height:44px;padding:3px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);cursor:pointer}
+    .swatch-custom input[type=text]{width:120px;min-height:44px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--bg);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .swatch-custom input[aria-invalid]{border-color:var(--danger)}
     .top-actions{display:flex;gap:8px;align-items:center}
 
     /* ---------- Buttons ---------- */
@@ -2915,16 +2918,27 @@
   function themePick(){ const r = $('look-theme').querySelector('input[name=theme]:checked'); return r ? (r.value === 'eigen' ? $('look-theme-color').value.toLowerCase() : r.value) : savedTheme; }
   function buildThemePicker(cur){
     const box = $('look-theme'); box.replaceChildren(); cur = cur || 'gruen';
+    document.querySelectorAll('.swatch-custom').forEach(x => x.remove());
     const custom = /^#[0-9a-f]{6}$/i.test(cur);
     for (const [key, label, col] of SCHEMES) {
       const lab = el('label', 'swatch'), r = el('input'); r.type = 'radio'; r.name = 'theme'; r.value = key; r.checked = key === cur;
       const dot = el('i'); dot.style.background = col; lab.append(r, dot, label); box.append(lab);
     }
-    const lab = el('label', 'swatch'), r = el('input'), c = el('input'); r.type = 'radio'; r.name = 'theme'; r.value = 'eigen'; r.checked = custom;
-    c.type = 'color'; c.id = 'look-theme-color'; c.value = custom ? cur : '#7a5c2e'; c.setAttribute('aria-label', 'Eigene Farbe wählen');
-    c.addEventListener('input', () => { r.checked = true; applyScheme(themePick()); });
-    lab.append(r, c, 'Eigene Farbe'); box.append(lab);
-    box.addEventListener('change', () => applyScheme(themePick()));
+    // Eigene Farbe: Auswahlknopf mit Farbpunkt; daneben (nicht in der Beschriftung) Farbwähler und Farbcode – beides geht auf allen Geräten
+    const baseOf = t => /^#[0-9a-f]{6}$/i.test(t) ? t.toLowerCase() : ((SCHEMES.find(x => x[0] === t) || SCHEMES[0])[2]);
+    const startCol = baseOf(cur);
+    const lab = el('label', 'swatch'), r = el('input'), dot = el('i'); r.type = 'radio'; r.name = 'theme'; r.value = 'eigen'; r.checked = custom;
+    dot.style.background = startCol; lab.append(r, dot, 'Eigene Farbe'); box.append(lab);
+    const c = el('input'), hex = el('input'), row = el('div', 'swatch-custom');
+    c.type = 'color'; c.id = 'look-theme-color'; c.value = startCol; c.setAttribute('aria-label', 'Eigene Farbe im Farbwähler wählen');
+    hex.type = 'text'; hex.id = 'look-theme-hex'; hex.style.cssText = 'width:9em;flex:none'; hex.maxLength = 7; hex.value = startCol; hex.placeholder = '#1e6b3c'; hex.autocomplete = 'off'; hex.spellcheck = false;
+    hex.setAttribute('aria-label', 'Eigene Farbe als Farbcode, z. B. #2a7ab0');
+    const useCustom = v => { c.value = v; hex.value = v; dot.style.background = v; r.checked = true; applyScheme(v); };
+    c.addEventListener('input', () => useCustom(c.value.toLowerCase()));
+    hex.addEventListener('input', () => { let v = hex.value.trim().toLowerCase(); if (/^[0-9a-f]{6}$/.test(v)) v = '#' + v; hex.toggleAttribute('aria-invalid', !/^#[0-9a-f]{6}$/.test(v)); if (!hex.hasAttribute('aria-invalid')) useCustom(v); });
+    row.append(c, hex, el('span', 'help', 'Farbwähler oder Farbcode'));
+    box.after(row); // eigene Zeile unter den Vorlagen
+    box.onchange = e => { if (e.target.name === 'theme') applyScheme(themePick()); };
   }
   $('conmodal').addEventListener('close', () => { if (($('con-theme') || {}).dataset?.themeKey !== savedTheme) applyScheme(savedTheme); });
   function conSummary(){

@@ -1,6 +1,6 @@
 # Con-Anmeldung – Konzept (Phase 9)
 
-Stand: 2.12.2026, Wunsch des Users. In Arbeit (9a); Entscheidungen unten.
+Stand: 2.12.2026, Wunsch des Users. 9a und 9b fertig (2.12.2026); weiter mit 9c. Entscheidungen unten.
 
 ## Ziel
 
@@ -76,8 +76,8 @@ Das bisherige „Einstellungen“-Fenster wird zu einer eigenen **Verwaltungssei
 
 ## Umsetzung in Teilen
 
-- **9a** Datenmodell (Migration 0010, rein additiv), Einstellungen Anmeldung/Zimmer/Verpflegung, Tests.
-- **9b** Anmeldeseite mit Infotext, Bestätigungsmail, „Meine Anmeldung“ (ändern/stornieren).
+- ✅ **9a** Datenmodell (Migration 0010, rein additiv), Einstellungen Anmeldung/Zimmer/Verpflegung, Tests.
+- ✅ **9b** Anmeldeseite mit Infotext, Bestätigungsmail, „Meine Anmeldung“ (ändern/stornieren).
 - **9c** Anmeldungen verwalten: Liste, Summen, bezahlt, Bemerkung, Zimmer, Warteliste/Nachrücken, Ghosten, CSV, Schlüssel-PDF, Mails.
 - **9d** Einladungen an die vorige Con, Versand über mehrere Tage, Abmelde-Link.
 - **9e** Neue Verwaltungsseite für Handy, iPad und PC (bestehende Einstellungen ziehen mit um).

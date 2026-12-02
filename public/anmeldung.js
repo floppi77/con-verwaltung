@@ -1,0 +1,284 @@
+// Anmeldeseite einer Con (/c/<kürzel>/anmeldung) – Phase 9b: Infotext, Formular mit Begleitpersonen, Kosten, „Meine Anmeldung“.
+// Der Schlüssel für „Meine Anmeldung“ kommt aus dem Link (#t=…) und bleibt auf diesem Gerät gespeichert.
+const $ = id => document.getElementById(id);
+const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
+const API = '/api/c/' + SLUG + '/';
+const KEY = 'cv.' + SLUG + '.reg';
+const store = { get: () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } }, set: v => { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch { /* privat */ } } };
+
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k === 'text') n.textContent = v;
+    else if (k === 'value') n.value = v;
+    else if (k === 'checked') n.checked = !!v;
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
+  return n;
+}
+async function api(path, body, reg) {
+  const headers = { 'content-type': 'application/json' };
+  if (reg) headers['x-reg'] = reg;
+  const t = (() => { try { return localStorage.getItem('cv.' + SLUG + '.orgaSession') || localStorage.getItem('cv.adminToken') || ''; } catch { return ''; } })();
+  if (t && path === 'anmeldung' && body) headers.authorization = 'Bearer ' + t; // Orga darf auch außerhalb der Anmeldezeit eintragen
+  let res;
+  try { res = await fetch(API + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
+  catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
+  let data = {};
+  try { data = await res.json(); } catch { /* leer */ }
+  if (!res.ok) { const e = new Error(data.error || 'Unbekannter Fehler (' + res.status + ').'); e.status = res.status; e.data = data; throw e; }
+  return data;
+}
+let toastT = 0;
+function toast(msg, ms = 3500) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
+
+/* ---------- Text und Zahlen ---------- */
+const euro = c => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const dTxt = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+/** Nächte kurz: zusammenhängend „Do., 25.11. – So., 28.11. (3 Nächte)“, sonst die Anreisetage. */
+function nightsTxt(days) {
+  const n = days.length, run = days.every((d, i) => !i || plus1(days[i - 1]) === d);
+  return run ? dTxt(days[0]) + ' – ' + dTxt(plus1(days[n - 1])) + ' (' + n + (n === 1 ? ' Nacht' : ' Nächte') + ')' : days.map(d => dTxt(d) + ' → ' + dTxt(plus1(d))).join(', ');
+}
+const plus1 = d => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+/** Text mit Absätzen; https-Adressen werden zu Links (ohne HTML aus dem Text zu übernehmen). */
+function richText(t) {
+  return el('div', { class: 'info' }, String(t || '').split(/\n{2,}/).map(par => {
+    const p = el('p');
+    par.split('\n').forEach((ln, i) => {
+      if (i) p.append(el('br'));
+      ln.split(/(https:\/\/[^\s<>"]+)/g).forEach((part, j) => {
+        if (j % 2) { const url = part.replace(/[.,;:!?)]+$/, ''), rest = part.slice(url.length); p.append(el('a', { href: url, target: '_blank', rel: 'noopener', text: url }), rest); }
+        else if (part) p.append(part);
+      });
+    });
+    return p;
+  }));
+}
+
+/* ---------- Zustand ---------- */
+let F = null;        // Formulardaten der Con (GET anmeldung)
+let mine = null;     // eigene Anmeldung (GET anmeldung/meine)
+let form = null;     // bearbeitete Eingaben
+const token = () => store.get();
+const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '' });
+const rule = stay => F.meals[stay === 'night' ? 'night' : 'day'];
+const daysFor = stay => stay === 'night' ? F.nights : F.days;
+
+/* ---------- Kosten (wie auf dem Server; maßgeblich ist der Server) ---------- */
+function personCost(p) {
+  const n = (p.days || daysFor(p.stay)).length, r = rule(p.stay), meals = r === 'required' || (r === 'optional' && p.meals), lines = [];
+  if (!n) return lines;
+  if (p.stay === 'night') {
+    const t = F.lodgingTypes.find(x => x.id === p.lodgingTypeId);
+    if (!t) return lines;
+    const unit = meals && t.priceNightMeals ? t.priceNightMeals : t.priceNight;
+    lines.push([t.name + (meals ? ' mit Essen' : '') + ', ' + n + (n === 1 ? ' Nacht' : ' Nächte'), n * unit]);
+    if (meals && !t.priceNightMeals && F.prices.mealsDay) lines.push(['Verpflegung, ' + n + (n === 1 ? ' Tag' : ' Tage'), n * F.prices.mealsDay]);
+  } else {
+    lines.push(['Tagesgast, ' + n + (n === 1 ? ' Tag' : ' Tage'), n * F.prices.dayGuest]);
+    if (meals) lines.push(['Verpflegung, ' + n + (n === 1 ? ' Tag' : ' Tage'), n * F.prices.mealsDay]);
+  }
+  return lines;
+}
+
+/* ---------- Start ---------- */
+async function start() {
+  $('to-board').href = '/c/' + SLUG;
+  $('home').href = '/c/' + SLUG + '/anmeldung';
+  const m = location.hash.match(/^#t=([\w-]{20,})$/);
+  if (m) { store.set(m[1]); try { history.replaceState(null, '', location.pathname); } catch { /* egal */ } }
+  try {
+    F = await api('anmeldung');
+    document.title = 'Anmeldung · ' + F.con.name; $('con-name').textContent = F.con.name;
+    $('con-when').textContent = 'Anmeldung · ' + dTxt(F.con.firstDay) + (F.con.lastDay !== F.con.firstDay ? ' – ' + dTxt(F.con.lastDay) : '');
+    if (F.con.logoUrl) $('con-logo').src = F.con.logoUrl;
+  } catch (e) {
+    $('main').replaceChildren(el('div', { class: 'card lock' }, el('div', { style: 'font-size:40px', text: '🔒' }), el('h2', { text: 'Anmeldung nicht verfügbar' }), el('p', { class: 'help', text: e.message })));
+    return;
+  }
+  if (token()) {
+    try { mine = await api('anmeldung/meine', undefined, token()); return showMine(); }
+    catch (e) { if (e.status === 404) { store.set(''); toast(e.message, 6000); } else { $('main').replaceChildren(el('div', { class: 'err', text: e.message })); return; } }
+  }
+  showForm();
+}
+
+/* ---------- Formular ---------- */
+function showForm(edit) {
+  form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true,
+    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish })) }
+    : { email: '', note: '', inviteOk: false, consent: false, persons: [blankPerson()] };
+  renderForm(edit);
+}
+function renderForm(edit) {
+  const main = $('main'), open = F.state === 'open' || edit;
+  const banner = !edit && F.state !== 'open'
+    ? el('div', { class: 'banner' }, el('b', { text: F.message }), F.state === 'before' && F.opensText ? 'Sie öffnet am ' + F.opensText + '.' : null)
+    : !edit && F.full ? el('div', { class: 'banner' }, el('b', { text: 'Alle Plätze sind vergeben.' }), 'Du kannst dich trotzdem anmelden und kommst auf die Warteliste – die Orga meldet sich, wenn ein Platz frei wird.') : null;
+  main.replaceChildren(...[
+    edit ? el('div', { class: 'vw-head' }, el('h2', { text: 'Anmeldung ändern' }), el('p', { text: 'Änderungen sind bis ' + mine.editUntilText + ' möglich.' })) : null,
+    !edit && F.infoText ? el('div', { class: 'card' }, richText(F.infoText)) : null,
+    banner,
+    open ? formEl(edit) : null,
+    !edit ? linkCard() : null,
+  ].filter(Boolean));
+}
+function field(label, input, hint, opt) {
+  const id = input.id || ('f' + Math.random().toString(36).slice(2, 8)); input.id = id;
+  return el('div', { class: 'f' }, el('label', { for: id }, label, opt ? el('span', { class: 'opt', text: ' (' + opt + ')' }) : null), input, hint ? el('p', { class: 'help', text: hint }) : null);
+}
+function inp(get, set, o = {}) {
+  const i = el(o.multi ? 'textarea' : 'input', { type: o.multi ? null : (o.type || 'text'), maxlength: o.max, autocomplete: o.ac, placeholder: o.ph, value: get() ?? '', inputmode: o.mode, required: o.req, style: o.multi ? 'min-height:80px' : null,
+    oninput: () => { set(i.value); if (o.cost) refreshCost(); } });
+  return i;
+}
+function formEl(edit) {
+  const err = el('div', { class: 'err', role: 'alert', id: 'form-err' });
+  const go = el('button', { class: 'btn btn-primary', type: 'submit', text: edit ? 'Änderungen speichern' : 'Verbindlich anmelden' });
+  const f = el('form', { novalidate: true, onsubmit: async e => {
+    e.preventDefault(); err.textContent = '';
+    if (!edit && !form.consent) { err.textContent = 'Bitte den Datenschutzhinweis bestätigen.'; err.scrollIntoView({ block: 'center' }); return; }
+    go.disabled = true;
+    const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay) })) };
+    try {
+      if (edit) { mine = await api('anmeldung/meine', body, token()); toast('Änderungen gespeichert.'); showMine(); }
+      else {
+        const r = await api('anmeldung', body);
+        store.set(r.token); mine = await api('anmeldung/meine', undefined, r.token);
+        showMine({ fresh: true, mailReady: r.mailReady, token: r.token });
+      }
+      window.scrollTo(0, 0);
+    } catch (x) {
+      err.textContent = x.message; err.scrollIntoView({ block: 'center' }); go.disabled = false;
+    }
+  } },
+    err,
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Kontakt' }),
+      field('E-Mail-Adresse', inp(() => form.email, v => { form.email = v.trim(); }, { type: 'email', ac: 'email', max: 254, mode: 'email' }), 'Hierhin kommt die Bestätigung mit dem Link zu deiner Anmeldung.')),
+    form.persons.map((p, i) => personEl(p, i)),
+    form.persons.length < F.maxPersons ? el('div', null, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { form.persons.push(blankPerson()); renderForm(edit); setTimeout(() => { const c = document.querySelectorAll('.person'); c[c.length - 1]?.querySelector('input')?.focus(); }, 0); } }, '+ Begleitperson hinzufügen')) : null,
+    el('div', { class: 'card vw-sec' }, field('Bemerkung an die Orga', inp(() => form.note, v => { form.note = v; }, { multi: true, max: 1000, ph: 'z. B. Anreise erst abends' }), null, 'freiwillig')),
+    el('div', { class: 'card vw-sec', id: 'cost' }, costEl()),
+    el('div', { class: 'card vw-sec' },
+      edit ? null : el('label', { class: 'consent' }, el('input', { type: 'checkbox', checked: form.consent, onchange: e => { form.consent = e.target.checked; } }),
+        el('span', null, 'Ich habe den Datenschutzhinweis gelesen und bin einverstanden, dass meine Angaben für die Con gespeichert werden.',
+          F.privacyText ? el('details', { class: 'more' }, el('summary', { text: 'Datenschutzhinweis lesen' }), el('p', { class: 'priv', text: F.privacyText })) : null)),
+      el('label', { class: 'consent' }, el('input', { type: 'checkbox', checked: form.inviteOk, onchange: e => { form.inviteOk = e.target.checked; } }),
+        el('span', null, 'Ladet mich zu künftigen Cons per E-Mail ein.', el('small', { class: 'help', style: 'display:block', text: 'Freiwillig. Jede Einladung hat einen Abmelde-Link.' })))),
+    el('div', { class: 'actions' }, edit ? el('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => showMine() }) : null, go));
+  return f;
+}
+function personEl(p, i) {
+  const both = F.dayGuests && F.overnight, list = daysFor(p.stay);
+  if (!p.days) p.days = null; // null = alle
+  const chosen = new Set(p.days || list), r = rule(p.stay);
+  const rerender = () => renderForm(!!mine && $('main').querySelector('h2')?.textContent === 'Anmeldung ändern');
+  const dayBoxes = el('div', { class: 'days', role: 'group', 'aria-label': p.stay === 'night' ? 'Nächte' : 'Tage' }, list.map(d =>
+    el('label', null, el('input', { type: 'checkbox', checked: chosen.has(d), onchange: e => {
+      const s = new Set(p.days || list); e.target.checked ? s.add(d) : s.delete(d); p.days = list.filter(x => s.has(x)); refreshCost(); } }),
+      p.stay === 'night' ? dTxt(d) + ' → ' + dTxt(plus1(d)) : dTxt(d))));
+  const types = F.lodgingTypes;
+  return el('div', { class: 'card person' },
+    el('div', { class: 'person-h' }, el('h3', { text: i === 0 ? 'Du' : 'Begleitperson ' + i }),
+      i > 0 ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Entfernen', onclick: () => { form.persons.splice(i, 1); rerender(); } }) : null),
+    el('div', { class: 'cols' },
+      field('Vorname', inp(() => p.firstName, v => { p.firstName = v; }, { max: 40, ac: i ? 'off' : 'given-name' })),
+      field('Nachname', inp(() => p.lastName, v => { p.lastName = v; }, { max: 40, ac: i ? 'off' : 'family-name' }))),
+    el('div', { class: 'cols' },
+      field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen' }), 'So heißt du auf der Pinnwand in Klammern.', 'freiwillig'),
+      i > 0 ? field('E-Mail', inp(() => p.email, v => { p.email = v.trim(); }, { type: 'email', max: 254, mode: 'email' }), null, 'freiwillig') : null),
+    both ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Wie kommst du?' }),
+      el('div', { class: 'seg', role: 'radiogroup' }, [['night', 'Mit Übernachtung'], ['day', 'Als Tagesgast']].map(([v, t]) =>
+        el('label', null, el('input', { type: 'radio', name: 'stay' + i, value: v, checked: p.stay === v, onchange: () => { p.stay = v; p.days = null; rerender(); } }), t)))) : null,
+    el('div', { class: 'f' }, el('span', { class: 'lbl', text: p.stay === 'night' ? 'Nächte' : 'Tage' }), dayBoxes),
+    p.stay === 'night' ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Zimmer' }),
+      types.length ? el('div', { class: 'rooms-pick', role: 'radiogroup' }, types.map(t => el('label', null,
+        el('input', { type: 'radio', name: 'room' + i, value: t.id, checked: p.lodgingTypeId === t.id, onchange: () => { p.lodgingTypeId = t.id; refreshCost(); } }),
+        el('span', null, el('b', { text: t.name }), el('small', { text: t.beds + (t.beds === 1 ? ' Bett' : ' Betten') + ' · ' + euro(t.priceNight) + ' pro Nacht' + (r !== 'none' && t.priceNightMeals ? ' · mit Essen ' + euro(t.priceNightMeals) : '') })),
+        t.available ? null : el('small', { class: 'full', text: 'ausgebucht – Warteliste' })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer.' }),
+      field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'z. B. Name eines Freundes' }), null, 'freiwillig')) : null,
+    r === 'none' ? null : el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Verpflegung' }),
+      r === 'required' ? el('p', { class: 'help', text: p.stay === 'night' ? 'Verpflegung ist bei der Übernachtung dabei.' : 'Für Tagesgäste ist Verpflegung dabei.' })
+        : el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Mit Essen' }), el('small', { text: 'Mahlzeiten an den gewählten Tagen' })),
+          el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Mit Essen', checked: p.meals, onchange: e => { p.meals = e.target.checked; rerender(); } }))),
+    r !== 'none' && (r === 'required' || p.meals) && (F.meals.veg || F.meals.vegan) ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Ernährung' }),
+      el('div', { class: 'seg', role: 'radiogroup' }, [['normal', 'Alles'], F.meals.veg ? ['veg', 'Vegetarisch'] : null, F.meals.vegan ? ['vegan', 'Vegan'] : null].filter(Boolean).map(([v, t]) =>
+        el('label', null, el('input', { type: 'radio', name: 'diet' + i, value: v, checked: p.diet === v, onchange: () => { p.diet = v; } }), t)))) : null,
+    r !== 'none' ? field('Allergien, Unverträglichkeiten', inp(() => p.allergies, v => { p.allergies = v; }, { multi: true, max: 300 }), null, 'freiwillig') : null);
+}
+function costEl() {
+  const rows = [], all = form.persons.map(personCost);
+  let total = 0;
+  form.persons.forEach((p, i) => {
+    rows.push(el('div', { class: 'cost-who', text: (p.firstName || (i ? 'Begleitperson ' + i : 'Du')) }));
+    if (!all[i].length) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: p.stay === 'night' ? 'Bitte Zimmer und Nächte wählen.' : 'Bitte Tage wählen.' }), el('span')));
+    all[i].forEach(([t, c]) => { total += c; rows.push(el('div', { class: 'cost-row' }, el('span', { text: t }), el('span', { text: euro(c) }))); });
+  });
+  return [el('h3', { text: 'Kosten' }), el('div', { class: 'cost' }, rows, el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: euro(total) }))),
+    el('p', { class: 'help', text: 'Zahlungsinfo und Verwendungszweck bekommst du mit der Bestätigung.' })];
+}
+function refreshCost() { const c = $('cost'); if (c) c.replaceChildren(...costEl()); }
+
+/* ---------- Link neu schicken ---------- */
+function linkCard() {
+  const box = el('details', { class: 'card more' }, el('summary', { text: 'Schon angemeldet? Link zu deiner Anmeldung neu schicken' }));
+  const mail = el('input', { type: 'email', autocomplete: 'email', inputmode: 'email', placeholder: 'deine@e-mail.de', 'aria-label': 'E-Mail-Adresse' });
+  const msg = el('p', { class: 'help' });
+  box.append(el('div', { class: 'linkbox', style: 'margin-top:10px' }, mail, el('button', { class: 'btn btn-soft', type: 'button', text: 'Link schicken', onclick: async () => {
+    msg.textContent = '';
+    try { msg.textContent = (await api('anmeldung/link', { email: mail.value })).message; } catch (e) { msg.textContent = e.message; }
+  } })), msg);
+  if (!F.mailReady) box.append(el('p', { class: 'help', text: 'Hinweis: Der Mailversand ist bei dieser Con noch nicht eingerichtet – dann hilft die Orga.' }));
+  return box;
+}
+
+/* ---------- Meine Anmeldung ---------- */
+const STATUS = { confirmed: ['Angemeldet', '✓'], waitlist: ['Auf der Warteliste', '⏳'], cancelled: ['Storniert', '✕'] };
+function showMine(o = {}) {
+  const m = mine, [stTxt, stIc] = STATUS[m.status] || [m.status, ''];
+  const link = location.origin + '/c/' + SLUG + '/anmeldung#t=' + token();
+  const linkIn = el('input', { type: 'text', readonly: true, value: link, 'aria-label': 'Persönlicher Link' });
+  $('main').replaceChildren(...[
+    o.fresh ? el('div', { class: 'banner ok', role: 'status' }, el('b', { text: m.status === 'confirmed' ? 'Danke – du bist angemeldet!' : 'Danke – du stehst auf der Warteliste.' }),
+      o.mailReady ? 'Eine Bestätigung mit deinem persönlichen Link geht an ' + m.email + '.' : 'Bitte speichere den Link unten – damit kannst du deine Anmeldung später ansehen und ändern.') : null,
+    el('div', { class: 'card vw-sec' },
+      el('div', { class: 'person-h' }, el('h2', { text: 'Meine Anmeldung' }), el('span', { class: 'status ' + m.status, text: stIc + ' ' + stTxt })),
+      m.status === 'waitlist' ? el('p', { class: 'help', text: 'Sobald ein Platz frei wird, meldet sich die Orga bei dir.' }) : null,
+      el('dl', { class: 'kv' }, el('dt', { text: 'Nummer' }), el('dd', { text: m.ref }), el('dt', { text: 'E-Mail' }), el('dd', { text: m.email }),
+        m.note ? [el('dt', { text: 'Bemerkung' }), el('dd', { text: m.note })] : null)),
+    ...m.persons.map(p => el('div', { class: 'card vw-sec' },
+      el('h3', { text: p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') }),
+      el('dl', { class: 'kv' },
+        el('dt', { text: p.stay === 'night' ? 'Übernachtung' : 'Tagesgast' }), el('dd', { text: p.stay === 'night' ? p.typeName + ' · ' + nightsTxt(p.days) : p.days.map(dTxt).join(', ') }),
+        rule(p.stay) !== 'none' ? [el('dt', { text: 'Essen' }), el('dd', { text: p.meals ? 'ja' + (p.diet === 'veg' ? ', vegetarisch' : p.diet === 'vegan' ? ', vegan' : '') : 'nein' })] : null,
+        p.roommateWish ? [el('dt', { text: 'Zimmerwunsch' }), el('dd', { text: p.roommateWish })] : null,
+        p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
+    m.status !== 'cancelled' ? el('div', { class: 'card vw-sec' },
+      el('h3', { text: 'Kosten' }),
+      el('div', { class: 'cost' },
+        m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: p.firstName + ': ' + l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty }), el('span', { text: euro(l.sum) })))) : null,
+        el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: m.amountText }))),
+      m.paid ? el('div', { class: 'banner ok' }, el('b', { text: 'Zahlung ist eingegangen. Danke!' }))
+        : m.status === 'confirmed' && m.amount > 0 ? [el('p', { class: 'pay', text: (m.paymentText ? m.paymentText + '\n\n' : '') + 'Verwendungszweck: ' + m.ref })] : null) : null,
+    el('div', { class: 'card vw-sec' },
+      el('h3', { text: 'Dein persönlicher Link' }),
+      el('p', { class: 'help', text: 'Damit siehst und änderst du deine Anmeldung auf jedem Gerät. Nicht weitergeben.' }),
+      el('div', { class: 'linkbox' }, linkIn, el('button', { class: 'btn btn-ghost', type: 'button', text: 'Kopieren', onclick: async () => {
+        try { await navigator.clipboard.writeText(link); toast('Link kopiert.'); } catch { linkIn.select(); toast('Bitte markierten Link kopieren.'); } } }))),
+    el('div', { class: 'actions' },
+      m.canEdit ? el('button', { class: 'btn btn-primary', type: 'button', text: 'Anmeldung ändern', onclick: () => { showForm(true); window.scrollTo(0, 0); } }) : null,
+      el('a', { class: 'btn btn-ghost', href: '/c/' + SLUG, text: 'Zur Pinnwand' }),
+      m.canEdit ? el('button', { class: 'btn btn-ghost danger-link', type: 'button', text: 'Stornieren', onclick: async () => {
+        if (!confirm('Anmeldung ' + m.ref + ' wirklich stornieren? Der Platz wird frei.')) return;
+        try { mine = await api('anmeldung/meine/storno', {}, token()); showMine(); toast('Anmeldung storniert.'); } catch (e) { toast(e.message, 6000); } } }) : null,
+      el('button', { class: 'btn btn-ghost', type: 'button', text: 'Andere Anmeldung', onclick: () => { store.set(''); mine = null; showForm(); } })),
+    !m.canEdit && m.status !== 'cancelled' ? el('p', { class: 'help', text: 'Ändern geht nur noch über die Orga.' }) : null,
+  ].filter(Boolean));
+}
+
+start();
