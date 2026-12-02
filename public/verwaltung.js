@@ -545,17 +545,21 @@ async function downloadCsv() {
 }
 const escH = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** Druckansicht in neuem Fenster – „Drucken › Als PDF sichern“ geht so auf PC, iPad und Handy. */
-function printList(title, head, rows) {
+function printList(title, head, rows, o = {}) {
   const w = window.open('', '_blank');
   if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
   const stamp = new Date().toLocaleString('de-DE', { timeZone: list.timeZone, day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escH(title) + '</title><style>' +
     '@page{size:A4;margin:14mm}body{font:11pt/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
     'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 7px;text-align:left;vertical-align:top}th{background:#eee;font-size:9.5pt}tr{break-inside:avoid}td.box{width:16mm;text-align:center;font-size:14pt}' +
+    '.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 12px}.head p{margin:0}.legend{font-size:9pt;color:#333;border:1px solid #bbb;border-radius:4px;padding:2px 7px;white-space:nowrap}' +
+    'body.compact{font-size:9.5pt}body.compact th,body.compact td{padding:4px 5px}body.compact td.box{width:11mm;font-size:13pt}td.na{text-align:center;color:#999}thead{display:table-header-group}' +
     '.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}button{font:inherit;padding:8px 14px}</style></head><body>' +
-    '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>' + escH(title) + '</h1><p>' + escH(list.conName) + ' · Stand ' + escH(stamp) + ' · ' + rows.length + ' Einträge</p>' +
+    '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>' + escH(title) + '</h1>' +
+    '<div class="head"><p>' + escH(list.conName) + ' · Stand ' + escH(stamp) + ' · ' + rows.length + ' Einträge</p>' + (o.legend ? '<span class="legend">' + escH(o.legend) + '</span>' : '') + '</div>' +
     '<table><thead><tr>' + head.map(h => '<th>' + escH(h) + '</th>').join('') + '</tr></thead><tbody>' +
-    rows.map(r => '<tr>' + r.map(c => c === '☐' ? '<td class="box">☐</td>' : '<td>' + escH(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></body></html>');
+    rows.map(r => '<tr>' + r.map(c => c === '☐' ? '<td class="box">☐</td>' : c === '–' ? '<td class="na">–</td>' : '<td>' + escH(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></body></html>');
+  if (o.compact) w.document.body.classList.add('compact');
   w.document.close(); w.focus();
   setTimeout(() => { try { w.print(); } catch { /* Knopf im Fenster */ } }, 300);
 }
@@ -567,10 +571,16 @@ function keyList(byRoom) {
     .map(p => byRoom ? [p.roomLabel || '– noch kein Zimmer –', lastFirst(p), nightsTxt(p.days), '☐', '☐'] : [lastFirst(p), p.roomLabel || '– noch kein Zimmer –', nightsTxt(p.days), '☐', '☐']);
   printList('Schlüsselausgabe' + (byRoom ? ' nach Zimmer' : ''), byRoom ? ['Zimmer', 'Name', 'Nächte', 'Schlüssel aus', 'zurück'] : ['Name', 'Zimmer', 'Nächte', 'Schlüssel aus', 'zurück'], rows);
 }
-function peopleList() {
-  const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons.map(p => ({ ...p, ref: r.ref, paid: !!r.paidMs || r.amount === 0 }))).sort(sortName);
-  printList('Teilnehmerliste', ['Name', 'Art', 'Zimmer', 'Essen', 'Nr.', 'bezahlt', 'da'],
-    people.map(p => [lastFirst(p), p.stay === 'night' ? 'Übernachtung' : 'Tagesgast ' + p.days.map(d => fmtDate(d).split(',')[0]).join('/'), p.roomLabel || '', p.meals ? 'ja' + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') : '–', p.ref, p.paid ? 'ja' : 'offen', '☐']));
+/** Alles auf einem Blatt: Teilnehmende, Check-in, Schlüsselausgabe und Essen. Tagesgäste bekommen keine Schlüssel-Kästchen. */
+function peopleList(byRoom) {
+  const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons.map(p => ({ ...p, paid: !!r.paidMs || r.amount === 0 })));
+  people.sort(byRoom ? (a, b) => (a.roomLabel || '~').localeCompare(b.roomLabel || '~', 'de', { numeric: true }) || sortName(a, b) : sortName);
+  const night = p => p.stay === 'night';
+  printList('Teilnehmerliste', ['Name', 'Art', 'Nächte / Tage', 'Zimmer', 'Essen', 'bezahlt', 'da', 'Schlüssel aus', 'zurück'],
+    people.map(p => [lastFirst(p), night(p) ? 'ÜN' : 'TG', night(p) ? nightsTxt(p.days) : p.days.map(d => fmtDate(d).split(',')[0]).join(', '),
+      night(p) ? p.roomLabel || 'noch offen' : '–', p.meals ? 'ja' + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') : 'nein', p.paid ? 'ja' : 'offen',
+      '☐', night(p) ? '☐' : '–', night(p) ? '☐' : '–']),
+    { legend: 'ÜN = Übernachtung · TG = Tagesgast', compact: true });
 }
 function secExport() {
   if (!list) return loading();
@@ -579,14 +589,15 @@ function secExport() {
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Tabelle (CSV)' }),
       help('Alle Anmeldungen mit allen Angaben – öffnet sich in Excel, Numbers oder LibreOffice. Für Haus, Küche und Kasse.'),
       el('div', null, el('button', { class: 'btn btn-primary', type: 'button', onclick: downloadCsv }, 'CSV herunterladen'))),
-    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Schlüsselausgabe' }),
-      help('Liste aller Übernachtungsgäste mit Zimmer und Kästchen zum Abhaken. Öffnet eine Druckansicht – dort „Drucken“ oder „Als PDF sichern“.'),
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Teilnehmerliste (alles auf einem Blatt)' }),
+      help('Alle ' + n + ' angemeldeten Personen mit Art (ÜN/TG), Nächten bzw. Tagen, Zimmer, Essen, bezahlt und Kästchen für Check-in, Schlüssel aus und zurück. Öffnet eine Druckansicht – dort „Drucken“ oder „Als PDF sichern“.'),
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => peopleList(false) }, 'Nach Name'),
+        el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => peopleList(true) }, 'Nach Zimmer'))),
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Nur Schlüsselausgabe' }),
+      help('Nur die Übernachtungsgäste mit Zimmer und Kästchen zum Abhaken.'),
       el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => keyList(false) }, 'Nach Name'),
         el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => keyList(true) }, 'Nach Zimmer')),
-      list.summary.noRoom ? el('p', { class: 'warn', text: list.summary.noRoom + ' Übernachtungsgäste haben noch kein Zimmer – siehe „Zimmerplan“.' }) : null),
-    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Teilnehmerliste' }),
-      help('Alle ' + n + ' angemeldeten Personen nach Name, mit Zimmer, Essen, bezahlt und Kästchen für den Check-in.'),
-      el('div', null, el('button', { class: 'btn btn-ghost', type: 'button', onclick: peopleList }, 'Druckansicht öffnen'))));
+      list.summary.noRoom ? el('p', { class: 'warn', text: list.summary.noRoom + ' Übernachtungsgäste haben noch kein Zimmer – siehe „Zimmerplan“.' }) : null));
 }
 
 /* Einladungen (9d, nur Admin) */
