@@ -1,10 +1,14 @@
 // Verwaltungsseite einer Con (/c/<kürzel>/verwaltung) – Phase 9a: Anmeldung, Texte, Übernachtung & Zimmer, Verpflegung & Preise.
 // Anmeldung über die Pinnwand: Admin-Anmeldung oder Orga-Link (gleiche Sitzung, gleicher Browser-Speicher).
+// Phase 9e: die Pinnwand-Einstellungen stehen hier mit (verwaltung-pinnwand.js).
+import { pinSections } from './verwaltung-pinnwand.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
 const API = '/api/c/' + SLUG + '/';
 const ls = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
-const token = () => ls('cv.' + SLUG + '.orgaSession') || ls('cv.adminToken');
+// Admin geht vor (darf mehr), wenn die Admin-Anmeldung noch gilt; sonst Orga-Link.
+let isAdmin = false;
+const token = () => (isAdmin && ls('cv.adminToken')) || ls('cv.' + SLUG + '.orgaSession') || ls('cv.adminToken');
 
 function el(tag, attrs, ...kids) {
   const n = document.createElement(tag);
@@ -29,6 +33,16 @@ async function api(path, body) {
   let data = {};
   try { data = await res.json(); } catch { /* leer */ }
   if (!res.ok) { const e = new Error(data.error || 'Unbekannter Fehler (' + res.status + ').'); e.status = res.status; throw e; }
+  return data;
+}
+/** Schnittstelle außerhalb der Con (z. B. Admin-Passwort), immer mit Admin-Anmeldung. */
+async function rootApi(path, body) {
+  let res;
+  try { res = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ls('cv.adminToken') }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+  catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
+  let data = {};
+  try { data = await res.json(); } catch { /* leer */ }
+  if (!res.ok) throw new Error(data.error || 'Unbekannter Fehler (' + res.status + ').');
   return data;
 }
 let toastTimer = 0;
@@ -57,15 +71,24 @@ let saved = '';         // gespeicherter Stand als JSON
 const bad = new Set();  // Felder mit ungültiger Eingabe
 const clone = o => JSON.parse(JSON.stringify(o));
 const dirty = () => !!draft && JSON.stringify(draft) !== saved;
+/* Formulare mit Speichern-Leiste: Anmeldung (oben), Con & Aussehen, Essenszeiten (Pinnwand-Teil). Eine Leiste speichert alle geänderten. */
+const forms = [{
+  label: 'Anmeldung', dirty,
+  async save() {
+    if (bad.size) throw new Error('Bitte die rot markierten Eingaben prüfen (Preise wie „35,00“).');
+    accept(await api('orga/anmeldung/einstellungen', draft));
+  },
+  discard() { draft = JSON.parse(saved); bad.clear(); },
+}];
 function syncSave() {
-  const d = dirty() || bad.size > 0;
-  $('savebar').hidden = !d;
-  $('save-state').textContent = bad.size ? 'Bitte Eingaben prüfen' : 'Nicht gespeichert';
+  const d = forms.filter(f => f.dirty());
+  $('savebar').hidden = !d.length && !bad.size;
+  $('save-state').textContent = bad.size ? 'Bitte Eingaben prüfen' : 'Nicht gespeichert' + (d.length > 1 ? ' (' + d.map(f => f.label).join(', ') + ')' : '');
 }
 function accept(d) {
   data = d; draft = clone(d.settings); saved = JSON.stringify(d.settings); bad.clear(); syncSave();
 }
-window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (forms.some(f => f.dirty())) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- Bausteine ---------- */
 const help = t => el('p', { class: 'help', text: t });
@@ -111,6 +134,14 @@ const SECTIONS = [
   { id: 'export', group: 'people', ic: '🖨️', title: 'Export & Druck', sub: 'CSV, Schlüsselliste, Teilnehmerliste', render: secExport },
   { id: 'einladungen', group: 'people', ic: '✉️', title: 'Einladungen', sub: 'Frühere Teilnehmende oder einzelne Adressen', render: secInvites },
 ];
+const PIN = pinSections({ $, el, api, rootApi, toast, help, field, sw, text, SLUG, render: () => render(), changed: (re) => changed(re),
+  addForm: f => forms.push(f), setHeader: c => setHeader(c) });
+SECTIONS.push(...PIN.sections);
+function setHeader(c) {
+  document.title = c.name + ' · Verwaltung'; $('con-name').textContent = c.name;
+  const t = c.theme || (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen';
+  $('con-logo').src = c.logoUrl || '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t);
+}
 const narrow = () => matchMedia('(max-width:760px)').matches;
 const current = () => SECTIONS.find(s => s.id === location.hash.slice(1)) || (narrow() ? null : SECTIONS[0]);
 
@@ -118,11 +149,12 @@ function renderNav() {
   const nav = $('nav'), cur = current();
   const link = s => el('a', { href: '#' + s.id, 'aria-current': cur && cur.id === s.id ? 'page' : null },
       el('span', { class: 'ic', 'aria-hidden': 'true', text: s.ic }), el('span', null, s.title, el('small', { text: s.sub })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
+  const out = (href, ic, title, sub) => el('a', { href }, el('span', { class: 'ic', 'aria-hidden': 'true', text: ic }), el('span', null, title, el('small', { text: sub })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
   nav.replaceChildren(el('h3', { text: 'Teilnehmende' }), ...SECTIONS.filter(s => s.group === 'people').map(link),
     el('h3', { text: 'Anmeldung einrichten' }), ...SECTIONS.filter(s => !s.group).map(link),
-    el('h3', { text: 'Pinnwand' }),
-    el('a', { href: '/c/' + SLUG + '#einstellungen' }, el('span', { class: 'ic', 'aria-hidden': 'true', text: '⚙️' }),
-      el('span', null, 'Pinnwand-Einstellungen', el('small', { text: 'Con & Aussehen, Räume, Personen, Infos, Essen' })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
+    el('h3', { text: 'Pinnwand' }), ...SECTIONS.filter(s => s.group === 'pin').map(link),
+    out('/c/' + SLUG + '#spiele', '📦', 'Spiele & Flohmarkt', 'Prüfen und entfernen – direkt auf der Pinnwand'),
+    ...(isAdmin ? [el('h3', { text: 'Admin' }), ...SECTIONS.filter(s => s.group === 'admin').map(link), out('/', '🏠', 'Alle Cons', 'Übersicht, neue Con anlegen')] : []));
 }
 function render() {
   if (!data) return;
@@ -630,23 +662,26 @@ function manualCard() {
 
 /* ---------- Speichern ---------- */
 $('save').addEventListener('click', async () => {
-  if (bad.size) { toast('Bitte die rot markierten Eingaben prüfen (Preise wie „35,00“).', 5000); return; }
   const b = $('save'); b.disabled = true;
-  try { accept(await api('orga/anmeldung/einstellungen', draft)); render(); toast('Gespeichert.'); }
-  catch (e) { toast(e.message, 6000); }
+  try {
+    for (const f of forms.filter(x => x.dirty() || (x === forms[0] && bad.size))) await f.save();
+    syncSave(); render(); toast('Gespeichert.');
+  }
+  catch (e) { toast(e.message, 6000); syncSave(); render(); }
   finally { b.disabled = false; }
 });
-$('discard').addEventListener('click', () => { draft = JSON.parse(saved); bad.clear(); syncSave(); render(); });
+$('discard').addEventListener('click', () => { forms.forEach(f => { if (f.dirty() || (f === forms[0] && bad.size)) f.discard(); }); syncSave(); render(); });
 
 /* ---------- Start ---------- */
 async function start() {
   $('to-board').href = '/c/' + SLUG; $('vw-home').href = '/c/' + SLUG + '/verwaltung';
   $('vw-home').addEventListener('click', e => { e.preventDefault(); history.pushState(null, '', location.pathname); route(); });
   try {
+    if (ls('cv.adminToken')) isAdmin = !!(await rootApi('/api/admin/me').catch(() => ({}))).admin;
+    if (isAdmin) SECTIONS.push(...PIN.adminSections);
     const d = await api('orga/anmeldung');
     accept(d);
-    document.title = d.con.name + ' · Verwaltung'; $('con-name').textContent = d.con.name;
-    if (d.con.logoUrl) { $('con-logo').src = d.con.logoUrl; }
+    setHeader(d.con);
     route();
   } catch (e) {
     if (!token() || e.status === 403) e.status = 401; // ohne Anmeldung: Entwürfe melden 404 – trotzdem den Hinweis zur Anmeldung zeigen

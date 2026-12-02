@@ -392,7 +392,7 @@ def build_orga(logo, con, url, slug, orga_url):
     y = heading(y, 'Zugang')
     y = table(y, [
         ('Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit dem Admin-Passwort. Dann oben '
-                  '<b>Einstellungen</b> – alles an einem Ort. Startseite der Instanz: alle Cons, neue Con anlegen.'),
+                  '<b>Einstellungen</b>: die Verwaltungsseite mit allem an einem Ort. Startseite der Instanz: alle Cons, neue Con anlegen.'),
         ('Helfer (Orga-Link)', 'Admin: <b>Einstellungen › Orga-Links › Orga-Link erstellen</b> (mit Bezeichnung, z. B. „Anna“). '
                                'Wer den Link öffnet, ist auf diesem Gerät im Orga-Modus – ohne Passwort. Sperren geht jederzeit.'),
         ('Wichtig', 'Orga-Links und das Admin-Passwort nie in Gruppen-Chats posten. Zum Teilen der Pinnwand nur '
@@ -401,15 +401,15 @@ def build_orga(logo, con, url, slug, orga_url):
 
     y = heading(y, 'Was unter „Einstellungen“ geht')
     y = table(y, [
-        ('Con &amp; Aussehen', 'Zeitraum, Beginn/Ende, <b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>, '
-                                  'Name, Untertitel, Logo und Favicon (direkte Bildadresse mit https://).'),
+        ('Con · Aussehen', 'Zeitraum, Beginn/Ende, <b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>, Felder beim Tisch; '
+                              'Name, Farbschema, Logo und Favicon (direkte Bildadresse mit https://).'),
         ('Räume', 'Anlegen, umbenennen (Tische ziehen mit), sortieren, löschen.'),
         ('Personen &amp; PINs', 'Namen ändern, <b>neue PIN</b> setzen oder entfernen, Personen löschen '
                                    '(raus aus allen Tischen, Warteliste rückt nach).'),
-        ('Infos &amp; Essenszeiten', '<b>Mitteilungen</b> an alle (gelber Hinweis, bis gelesen) und Essenszeiten je Tag.'),
+        ('Mitteilungen', '<b>Mitteilungen</b> an alle (gelber Hinweis, bis gelesen) und Essenszeiten je Tag.'),
         ('Essensabfragen', 'Tage und Mahlzeiten wählen (auch <b>ganzer Tag</b>), vegetarisch/vegan, „offen ab“ – auch vor der Con. '
                              'Schluss je Mahlzeit (Standard 21 Uhr am Vortag). <b>Auswertung</b> mit Namen und Summen, als CSV.'),
-        ('Spiele &amp; Flohmarkt', 'Mitgebrachte Spiele und Flohmarkt-Angebote prüfen, unpassende entfernen.'),
+        ('Spiele &amp; Flohmarkt', 'Direkt auf der Pinnwand: mitgebrachte Spiele und Flohmarkt-Angebote prüfen, unpassende entfernen.'),
         ('Orga-Links · Passwort', 'Nur Admin: Helfer-Zugänge erstellen und sperren, Admin-Passwort ändern '
                                        '(andere Admin-Anmeldungen enden).'),
     ], lw=52 * mm)

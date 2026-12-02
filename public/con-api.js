@@ -140,11 +140,6 @@ window.createConBackend = function (slug, opts) {
     drawGroups(id) { return post('tables/' + id + '/groups', {}, { person: hostToken(id) }); },
   };
 
-  /* ---------- Orga-Helfer ---------- */
-  async function orgaPeople() { return (await get('orga/people')).people; }
-  async function personId(name) { const p = (await orgaPeople()).find(x => nameKey(x.name) === nameKey(name)); if (!p) throw new Error('„' + name + '“ wurde nicht gefunden.'); return p; }
-  async function rooms() { const b = await loadBoard(true); return b.rooms.map(r => ({ name: r.name, hint: r.hint })); }
-  async function saveRoomList(list, extra) { await post('orga/rooms', { rooms: list, ...(extra || {}) }); return api.orgaRooms(); }
 
   /* ---------- Live-Verbindung: Server meldet jede Änderung sofort ---------- */
   let ws = null, wsOk = false, wsHellos = 0, backoff = 1000, onLive = null, onInbox = null, pingTimer = null;
@@ -241,64 +236,7 @@ window.createConBackend = function (slug, opts) {
       if (t) { try { await fetch('/api/admin/logout', { method: 'POST', headers: { authorization: 'Bearer ' + t } }); } catch { /* egal */ } }
       ls.set('cv.adminToken', null); orgaOk = !!orgaToken;
     },
-    async adminPassword(current, password) {
-      const res = await fetch('/api/admin/password', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken() }, body: JSON.stringify({ current, password }) });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(d.error || 'Ändern fehlgeschlagen.');
-      return d;
-    },
-    listOrgaKeys: () => get('orga/keys', { bearer: adminToken() }),
-    createOrgaKey: label => post('orga/keys', { label }, { bearer: adminToken() }),
-    deleteOrgaKey: id => post('orga/keys/delete', { id }, { bearer: adminToken() }),
-
-    /* Orga: Con */
-    async orgaCon() {
-      const b = await loadBoard(true), c = b.con;
-      return { gespeichert: true, von: c.firstDay, bis: c.lastDay, start: c.startTime, ende: c.endTime, tischeAb: c.tablesFrom, nurCon: c.signupOnlyDuring,
-        resetSperre: false, resetAb: '', look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl, theme: c.theme, felder: c.tableFields } };
-    },
-    async orgaSaveCon(v) {
-      return post('orga/settings', { name: v.look ? v.look.name : undefined, subtitle: v.look ? v.look.untertitel : undefined, firstDay: v.von, lastDay: v.bis,
-        startTime: v.start, endTime: v.ende, signupOnlyDuring: v.nurCon !== false, tablesFrom: v.tischeAb,
-        logoUrl: v.look ? v.look.logoUrl : undefined, faviconUrl: v.look ? v.look.faviconUrl : undefined, theme: v.look ? v.look.theme : undefined, tableFields: v.look ? v.look.felder : undefined });
-    },
-    /* Orga: Räume */
-    async orgaRooms() {
-      const b = await loadBoard(true), counts = {};
-      b.tables.forEach(t => { counts[t.room] = (counts[t.room] || 0) + 1; });
-      return { rooms: b.rooms.map(r => ({ name: r.name, hint: r.hint })), tische: counts };
-    },
-    async orgaSaveRoom(oldName, name, hint) {
-      const list = await rooms(), i = oldName ? list.findIndex(r => nameKey(r.name) === nameKey(oldName)) : -1;
-      if (i >= 0) list[i] = { name, hint, from: oldName }; else list.push({ name, hint });
-      const r = await saveRoomList(list);
-      return { ok: true, rooms: r.rooms, tische: 0 };
-    },
-    async orgaDeleteRoom(name, moveTo) {
-      const list = (await rooms()).filter(r => nameKey(r.name) !== nameKey(name));
-      if (!list.length) throw new Error('Mindestens ein Raum muss bleiben.');
-      const r = await saveRoomList(list, moveTo ? { moveTo: { from: name, to: moveTo } } : undefined);
-      return { ok: true, rooms: r.rooms, tische: 0 };
-    },
-    async orgaMoveRoom(name, delta) {
-      const list = await rooms(), a = list.findIndex(r => nameKey(r.name) === nameKey(name)), b = a + (delta < 0 ? -1 : 1);
-      if (a >= 0 && b >= 0 && b < list.length) [list[a], list[b]] = [list[b], list[a]];
-      return saveRoomList(list);
-    },
-    /* Orga: Personen */
-    async orgaUsers() {
-      const list = await orgaPeople();
-      return { users: list.map(p => ({ name: p.name, nick: p.nickname, pin: p.hasPin, partien: p.games, warteliste: p.waiting, eroeffnet: p.hosting, ohneHandy: p.hasPin ? 0 : p.games, zuletztMs: 0 })), resetErlaubt: false, resetLockMs: 0 };
-    },
-    async orgaRenameUser(from, to) { const p = await personId(from); const r = await post('orga/people/' + p.id + '/rename', { name: to }); return { ok: true, name: r.name, neuePin: false }; },
-    async orgaSetPin(name, pin) { const p = await personId(name); return post('orga/people/' + p.id + '/pin', { pin }); },
-    async orgaRemovePin(name) { const p = await personId(name); return post('orga/people/' + p.id + '/remove-pin', {}); },
-    async orgaDeleteUser(name) { const p = await personId(name); return post('orga/people/' + p.id + '/delete', {}); },
-    async orgaResetAll() { throw new Error('Gibt es nicht mehr: Für einen sauberen Neustart legt der Admin einfach eine neue Con an.'); },
-    /* Orga: Infos */
-    async orgaAddMeldung(text) { return post('orga/messages', { text }); },
-    async orgaDeleteMeldung(id) { return post('orga/messages/delete', { id }); },
-    async orgaSaveEssen(essen) { return post('orga/meals', { essen }); },
+    // Con, Räume, Personen, Infos, Orga-Links, Admin-Passwort: auf der Verwaltungsseite (verwaltung-pinnwand.js)
 
     /* Mitgebrachte Spiele */
     async listGames() { return (await get('games')).games.map(g => ({ ...g, mine: myIds().has(g.personId) })); },
@@ -333,12 +271,8 @@ window.createConBackend = function (slug, opts) {
       mealDoneLoaded = true; return mealDone;
     },
     mealDoneLoaded: () => mealDoneLoaded,
-    async listMealsOrga() { return (await get('meals')).polls; },
     async myMeals(personId) { const p = Object.values(people).find(q => q.id === personId); if (!p) return { entries: [], slots: [] }; return get('meals/mine', { person: p.token, bearer: '' }); },
     async answerMeal(pollId, personId, x) { const p = Object.values(people).find(q => q.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('meals/' + pollId + '/answer', x, { person: p.token }); },
-    async saveMealPoll(x) { return post('orga/mealpolls', x); },
-    async deleteMealPoll(id) { return post('orga/mealpolls/' + id + '/delete', {}); },
-    async mealReport(id) { return get('orga/mealpolls/' + id + '/report'); },
     /* E-Mail / PIN vergessen */
     async setEmail(name, email) { const p = people[nameKey(name)]; if (!p) throw new Error('Unbekannte Person.'); return post('me/email', { email }, { person: p.token, bearer: '' }); },
     async requestReset(name) { return post('pin-reset/request', { name }, { bearer: '' }); },

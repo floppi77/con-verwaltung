@@ -149,8 +149,8 @@ def build():
              'Danach bist du als Admin angemeldet.')
     y = step(y, 5, 'Con einrichten',
              'Die Pinnwand der Con liegt unter <b>…/c/&lt;kürzel&gt;</b>. Dort ganz unten <b>„Admin-Anmeldung“</b>, danach oben '
-             '<b>„Einstellungen“</b>: <b>Con &amp; Aussehen</b> (Logo, Favicon, Untertitel), <b>Räume</b>, <b>Infos &amp; Essenszeiten</b>, '
-             '<b>Essensabfragen</b> und <b>Orga-Links</b> für Helfer (die brauchen dann kein Passwort). Auf der Startseite stellst du '
+             '<b>„Einstellungen“</b>. Das öffnet die Verwaltungsseite mit <b>Con &amp; Zeitraum</b>, <b>Aussehen</b> (Farbe, Logo, Favicon), <b>Räume</b>, '
+             '<b>Mitteilungen</b>, <b>Anmeldung</b> und <b>Orga-Links</b> für Helfer (die brauchen dann kein Passwort). Auf der Startseite stellst du '
              'den Status ein: <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> sehen alle.')
     y = step(y, 6, 'Bekannt machen',
              'Die Adresse <b>…/c/&lt;kürzel&gt;</b> teilen oder als QR-Code aushängen – jeder QR-Code-Generator funktioniert. '
@@ -185,7 +185,7 @@ def build():
         '<b>Keine</b> vorhandenen Dateien überschreiben (etwa icon-192.png).',
         'Die Adresse ist dann <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev/eigenes-logo.png</b> – einmal im Browser öffnen: '
         'Es muss nur das Bild erscheinen.',
-        'Eintragen: Pinnwand › <b>Einstellungen › Con &amp; Aussehen</b> › <b>Logo-Adresse</b> bzw. <b>Favicon-Adresse</b>. Die Vorschau '
+        'Eintragen: Pinnwand › <b>Einstellungen › Aussehen</b> › <b>Logo-Adresse</b> bzw. <b>Favicon-Adresse</b>. Die Vorschau '
         'daneben zeigt, ob es klappt. Speichern.',
     ])
     y = box(y, 'Andere Ablageorte',
@@ -198,7 +198,7 @@ def build():
     y = heading(y, 'Gut zu wissen')
     y = bullets(y, [
         '<b>Admin-Passwort gut aufbewahren.</b> Einen „Passwort vergessen“-Knopf gibt es dafür nicht. Ändern geht unter '
-        '<b>Einstellungen › Admin-Passwort ändern</b>.',
+        '<b>Einstellungen › Admin-Passwort</b>.',
         '<b>Nächste Con:</b> auf der Startseite <b>„Neue Con“</b> und bei <b>„Einstellungen übernehmen von“</b> die alte wählen – '
         'Räume, Untertitel, Logo und Favicon werden übernommen. Alte Cons archivieren oder löschen.',
         '<b>Daten:</b> Gespeichert werden Namen, Nicknames, PINs (nur als Prüfwert, nicht im Klartext), freiwillige E-Mail-Adressen, Tische und Nachrichten – '

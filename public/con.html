@@ -71,22 +71,6 @@
     h1{margin:2px 0 2px;font-size:clamp(26px,5vw,36px);line-height:1.1;letter-spacing:-.025em;font-weight:800}
     .tagline{margin:0;color:var(--muted);font-size:14px}
     .logo.logo-custom{object-fit:fill} /* eigenes Logo: genau so groß wie das Standardlogo, notfalls gestreckt/gestaucht */
-    .look-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
-    .look-prev{width:64px;height:64px;border-radius:50%;background:#fff;object-fit:fill;padding:3px;box-shadow:var(--shadow)}
-    .look-fav{width:32px;height:32px;object-fit:contain;border-radius:6px;background:#fff;padding:2px;box-shadow:var(--shadow)}
-    #conmodal textarea,#conmodal input[type=url]{width:100%;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
-    #conmodal input[type=url]{min-height:46px}
-    .dlg-sec-h{margin:18px 0 6px;font-size:15px}
-    .swatches{display:flex;flex-wrap:wrap;gap:8px}
-    .swatch{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 12px 6px 8px;border-radius:999px;border:1.5px solid var(--border-strong);background:var(--surface);font-size:14px;font-weight:600;cursor:pointer}
-    .swatch i{width:24px;height:24px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgb(0 0 0/.15)}
-    .swatch input{position:absolute;opacity:0;pointer-events:none}
-    .swatch:has(input:checked){border-color:var(--text);box-shadow:0 0 0 2px var(--text) inset}
-    .swatch:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
-    .swatch-custom{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
-    .swatch-custom input[type=color]{flex:none;width:48px;height:44px;padding:3px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);cursor:pointer}
-    .swatch-custom input[type=text]{width:120px;min-height:44px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--bg);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-    .swatch-custom input[aria-invalid]{border-color:var(--danger)}
     .top-actions{display:flex;gap:8px;align-items:center}
 
     /* ---------- Buttons ---------- */
@@ -203,8 +187,7 @@
     .dlg-f .btn{min-width:110px}
     form{display:contents}
     .f{display:grid;gap:6px}
-    .f>.lbl,.f>label,.look-row label{font-size:13.5px;font-weight:650;color:var(--text)}
-    .look-row>div{display:grid;gap:6px;min-width:0}
+    .f>.lbl,.f>label{font-size:13.5px;font-weight:650;color:var(--text)}
     .opt{font-weight:500;color:var(--faint)}
     .f input[type=text],.f input[type=time],.f select,.f textarea{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);padding:10px 12px;font-size:16px}
     .f textarea{resize:vertical;min-height:72px;line-height:1.4}
@@ -352,17 +335,7 @@
     .meal-n{font-weight:750;color:var(--brand-ink);font-variant-numeric:tabular-nums}
     .meal-grid{display:grid;grid-template-columns:auto repeat(4,1fr);gap:8px 10px;align-items:center;justify-items:center}
     .meal-grid>b:nth-child(5n+1){justify-self:start}
-    .meal-grid>b{font-size:13px;text-align:center}
-    .meal-grid input{width:22px;height:22px;accent-color:var(--brand)}
-    #meal-body input[type=text],#meal-body input[type=datetime-local],#meal-body input[type=time],.card.lunch .gm-add input[type=text],.card.lunch .gm-add select{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px}
-    .hub{display:grid;gap:8px}
-    .hub button,.hub a{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:12px 14px;color:var(--text);text-decoration:none;font:inherit;cursor:pointer;min-height:58px}
-    .hub button:hover,.hub a:hover{border-color:var(--border-strong)}
-    .hub .ic{font-size:22px;width:30px;text-align:center;flex:none}
-    .hub b{display:block;font-size:15.5px}
-    .hub small{display:block;color:var(--muted);font-size:13px;margin-top:2px;line-height:1.35}
-    .hub .danger b{color:var(--danger)}
-    #keys-add input{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
+    .card.lunch .gm-add input[type=text],.card.lunch .gm-add select{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px}
     .gm-head{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:0;text-align:left;color:inherit;cursor:pointer}
     .gm-ht{flex:1;min-width:0;display:grid;gap:2px}
     .gm-ht b{font-size:16px}
@@ -475,8 +448,7 @@
     .pin-input{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important;font-size:22px!important;letter-spacing:.45em;text-align:center;padding-left:.45em!important;-webkit-text-security:disc}
     .pin-input.pin-ph::placeholder{letter-spacing:0;font-size:15px;font-family:system-ui,sans-serif}
     .recrow{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px}
-    .con-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px 10px}
-    .f input[type=date],#conmodal input[type=date],#conmodal input[type=time]{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
+    .f input[type=date]{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
     .signup-later{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px;border:1px dashed var(--border-strong);color:var(--muted);font-weight:650;font-size:14px;padding:6px 12px;text-align:center}
     .pin-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
     .pin-row b{font-size:15px;overflow-wrap:anywhere}
@@ -485,32 +457,6 @@
     .pin-row small.miss{color:var(--live);font-weight:700}
     .pin-edit{grid-column:1/-1;display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px}
     .dlg-sec{display:grid;gap:10px}
-    .u-search{position:sticky;top:0;z-index:2;background:var(--surface);padding-bottom:8px}
-    .u-search input,.u-edit input,.reset-box input{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
-    .u-list{display:grid;gap:8px}
-    .u-row{background:var(--surface-2);border:1px solid var(--border);border-radius:12px}
-    .u-head{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;width:100%;padding:10px 12px;min-height:52px;cursor:pointer}
-    .u-head:focus-visible{outline:3px solid var(--brand);outline-offset:-3px;border-radius:12px}
-    .u-head b{font-size:15.5px;overflow-wrap:anywhere}
-    .u-head small{grid-column:1/2;font-size:12.5px;color:var(--muted)}
-    .u-pin{font-size:12px;font-weight:800;border-radius:999px;padding:3px 9px;grid-row:1/3;grid-column:2}
-    .u-pin.ok{background:var(--brand-soft,var(--surface));color:var(--brand-ink);border:1px solid currentColor}
-    .u-pin.no{color:var(--muted);border:1px dashed var(--border)}
-    .u-edit{display:grid;gap:12px;padding:4px 12px 12px;border-top:1px solid var(--border)}
-    .u-edit .f2{display:grid;gap:6px}
-    .u-edit label{font-size:13px;font-weight:750}
-    .u-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-    .u-line.pin3{grid-template-columns:minmax(0,1fr) 96px auto}
-    @media (max-width:420px){.u-line.pin3{grid-template-columns:minmax(0,1fr) 88px}.u-line.pin3 .btn{grid-column:1/-1}}
-    .u-acts{display:flex;flex-wrap:wrap;gap:8px}
-    .r-acts{display:flex;gap:6px;grid-row:1/3;grid-column:2;align-items:center}
-    .r-acts .btn{min-width:40px;padding:0 10px}
-    .u-edit select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
-    .reset-box{margin-top:18px;border:2px solid var(--danger);border-radius:14px;padding:14px;display:grid;gap:10px}
-    .reset-box h3{margin:0;color:var(--danger);font-size:15px}
-    .reset-box p{margin:0;font-size:13.5px}
-    .reset-box.locked{border-color:var(--border)}
-    .reset-box.locked h3{color:var(--muted)}
     .dlg-sec h3{margin:0;font-size:14px;font-weight:800}
     .tipbox{background:var(--gold-soft);color:var(--text);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.45}
     .tipbox b{color:var(--gold)}
@@ -734,7 +680,7 @@
   </style>
 </head>
 <body>
-<div class="orga-bar" id="orga-bar" hidden><span id="orga-txt">🛡️ Orga-Modus: Du kannst alle Tische verwalten.</span><button type="button" id="orga-hub">⚙️ Einstellungen</button><button type="button" id="orga-exit">Beenden</button><span hidden><button type="button" id="orga-con">Con</button><button type="button" id="orga-users">Benutzer</button><button type="button" id="orga-rooms">Räume</button></span></div>
+<div class="orga-bar" id="orga-bar" hidden><span id="orga-txt">🛡️ Orga-Modus: Du kannst alle Tische verwalten.</span><button type="button" id="orga-hub">⚙️ Einstellungen</button><button type="button" id="orga-exit">Beenden</button></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
@@ -937,7 +883,7 @@
     <section class="dlg-sec" id="pin-mine" hidden><h3>Deine PIN</h3><div id="pin-list" style="display:grid;gap:8px"></div></section>
     <section class="dlg-sec" id="pin-orga" hidden>
       <h3>Orga: Benutzer verwalten</h3>
-      <button type="button" class="btn btn-soft" id="orga-pin-go">Benutzerverwaltung öffnen</button>
+      <button type="button" class="btn btn-soft" id="orga-pin-go">Verwaltung › Personen &amp; PINs</button>
       <span class="help">Neue PIN vergeben (z. B. bei vergessener PIN), Namen ändern oder Personen löschen.</span>
     </section>
     <div class="tipbox"><b>Tipp:</b> Öffne die Pinnwand direkt in Safari oder Chrome (nicht im Browser von WhatsApp &amp; Co.) und füge sie zum Home-Bildschirm hinzu (Safari: Teilen › „Zum Home-Bildschirm“). Dann bleibst du angemeldet und kannst Benachrichtigungen einschalten.</div>
@@ -962,11 +908,6 @@
 </dialog>
 
 <!-- Statistik -->
-<dialog id="mealmodal" class="full" aria-labelledby="meal-h">
-  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="meal-h">Essensabfragen</h2><p class="sub">Orga · Summen sehen alle, Namen nur die Orga</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div class="dlg-b" id="meal-body"></div>
-</dialog>
-
 <dialog id="chatmodal" aria-labelledby="chat-h">
   <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="chat-h">Tisch-Chat</h2><p class="sub" id="chat-sub"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b">
@@ -977,30 +918,16 @@
   </div>
 </dialog>
 
-<dialog id="hubmodal" aria-labelledby="hub-h">
-  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="hub-h">Einstellungen</h2><p class="sub" id="hub-sub">Orga</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div class="dlg-b"><div class="hub" id="hub-list"></div></div>
-</dialog>
-
 <dialog id="adminmodal" aria-labelledby="admin-h">
   <form id="adminform" novalidate>
     <div class="dlg-h"><div style="flex:1"><h2 id="admin-h">Admin-Anmeldung</h2><p class="sub">Mit dem Admin-Passwort dieser Con-Verwaltung</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="dlg-b">
       <div class="err" id="admin-error" role="alert"></div>
       <div class="f"><label for="admin-pw">Admin-Passwort</label><input type="password" id="admin-pw" autocomplete="current-password" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>
-      <p class="help">Für Helfer ohne Passwort gibt es Orga-Links (Einstellungen › Orga-Links).</p>
+      <p class="help">Für Helfer ohne Passwort gibt es Orga-Links (Verwaltung › Orga-Links).</p>
     </div>
     <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="submit" class="btn btn-primary" id="admin-go">Anmelden</button></div>
   </form>
-</dialog>
-
-<dialog id="keysmodal" aria-labelledby="keys-h">
-  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="keys-h">Orga-Links</h2><p class="sub">Helfer verwalten mit einem Link alle Tische, Räume, Infos und Personen dieser Con – ohne Admin-Passwort.</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div class="dlg-b">
-    <div class="err" id="keys-error" role="alert"></div>
-    <div class="gm-add" id="keys-add"></div>
-    <div class="gm-list" id="keys-list"></div>
-  </div>
 </dialog>
 
 <dialog id="gamesmodal" class="full" aria-labelledby="games-h">
@@ -1049,84 +976,6 @@
   <div class="dlg-b" id="st-body"></div>
 </dialog>
 
-<!-- Orga: Benutzerverwaltung -->
-<dialog id="usersmodal" class="full" aria-labelledby="users-h">
-  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="users-h">Benutzer</h2><p class="sub" id="users-sub">Orga · Namen, PINs und Einträge</p></div><button type="button" class="x" id="users-refresh" aria-label="Liste aktualisieren"><svg class="i"><use href="#i-refresh"/></svg></button><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div class="dlg-b">
-    <div class="u-search"><input type="text" id="users-q" enterkeyhint="search" placeholder="Name suchen" aria-label="Name suchen" autocomplete="off"></div>
-    <div class="err" id="users-error" role="alert"></div>
-    <div class="u-list" id="users-list"></div>
-    <section class="reset-box" id="reset-box" hidden>
-      <h3>Alles zurücksetzen</h3>
-      <p id="reset-text"></p>
-      <div id="reset-form" class="u-line"><input type="text" id="reset-word" autocomplete="off" autocapitalize="characters" placeholder="LÖSCHEN eintippen" aria-label="Zur Bestätigung LÖSCHEN eintippen"><button type="button" class="btn btn-danger" id="reset-go">Zurücksetzen</button></div>
-    </section>
-  </div>
-</dialog>
-
-<!-- Orga: Räume -->
-<dialog id="roomsmodal" aria-labelledby="rooms-h">
-  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="rooms-h">Räume</h2><p class="sub">Orga · Reihenfolge wie beim Tisch-Eröffnen</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div class="dlg-b">
-    <div class="err" id="rooms-error" role="alert"></div>
-    <div class="u-list" id="rooms-list"></div>
-    <section class="dlg-sec u-edit" style="border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:14px">
-      <h3>Raum hinzufügen</h3>
-      <div class="f2"><label for="room-new">Name</label><input type="text" id="room-new" maxlength="40" autocomplete="off" placeholder="z. B. Gewölbekeller"></div>
-      <div class="f2"><label for="room-new-hint">Zusatz <span class="opt">(freiwillig)</span></label><input type="text" id="room-new-hint" maxlength="40" autocomplete="off" placeholder="z. B. Raum noch offen"></div>
-      <button type="button" class="btn btn-primary" id="room-add"><svg class="i"><use href="#i-plus"/></svg>Raum hinzufügen</button>
-    </section>
-  </div>
-</dialog>
-
-<dialog id="conmodal" aria-labelledby="con-h">
-  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="con-h">Con-Einstellungen</h2><p class="sub">Orga · gilt sofort für alle</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div class="dlg-b">
-    <div class="err" id="con-error" role="alert"></div>
-    <h3 class="dlg-sec-h" style="margin-top:4px">Zeitraum</h3>
-    <div class="con-grid">
-      <div class="f"><label for="con-von">Erster Con-Tag</label><input type="date" id="con-von" required></div>
-      <div class="f"><label for="con-start">Beginn</label><input type="time" id="con-start" required></div>
-      <div class="f"><label for="con-bis">Letzter Con-Tag</label><input type="date" id="con-bis" required></div>
-      <div class="f"><label for="con-ende">Ende</label><input type="time" id="con-ende" required></div>
-    </div>
-    <div class="f"><span class="lbl">Tische eröffnen ab <span class="opt">(leer = sofort)</span></span>
-      <div class="con-grid"><input type="date" id="con-tische-d" aria-label="Tische eröffnen ab – Datum"><input type="time" id="con-tische-t" aria-label="Tische eröffnen ab – Uhrzeit"></div></div>
-    <p class="help" id="con-sum"></p>
-    <label class="switch"><span><b>Mitspielen nur während der Con</b><small>Mitspielen und Warteliste erst ab Beginn bis Ende. Wer einen Tisch eröffnet, kann den eigenen Platz schon vorher belegen; die Orga kann jederzeit Leute eintragen.</small></span><input type="checkbox" id="con-nurcon" checked></label>
-    <p class="help">Neue Partien müssen zwischen Beginn und Ende starten. Eine Stunde nach dem Ende zeigt die Pinnwand „Die Con ist vorbei“ und die Statistik.</p>
-    <!-- Aus 2026: Mittagessen-Abfrage (ersetzt durch Essensabfragen, Phase 7) und Reset-Sperre (je Con nicht nötig) – ausgeblendet -->
-    <div hidden>
-    <h3 class="dlg-sec-h">Mittagessen-Abfrage</h3>
-    <label class="switch"><span><b>„Wer bleibt zum Mittagessen?“</b><small>Steht am letzten Con-Tag ganz oben bei den Tischen. Bis zu 100 Personen tragen sich mit Name + PIN ein. Nach dem Schluss geht es nur noch über „Liste verwalten“. Aus = für alle ausgeblendet; die Einträge bleiben erhalten.</small></span><input type="checkbox" id="con-mittag"></label>
-    <div class="f"><span class="lbl">Ein- und Austragen bis <span class="opt">(leer = 21 Uhr am Vortag)</span></span>
-      <div class="con-grid"><input type="date" id="con-mittag-bis-d" aria-label="Mittagessen: Ein- und Austragen bis – Datum"><input type="time" id="con-mittag-bis-t" aria-label="Mittagessen: Ein- und Austragen bis – Uhrzeit"></div></div>
-    <p class="help" id="con-mittag-n" hidden></p>
-    <h3 class="dlg-sec-h">„Alles zurücksetzen“</h3>
-    <label class="switch"><span><b>Ab einem Zeitpunkt sperren</b><small id="reset-lock-sum">Danach geht „Alles zurücksetzen“ (Benutzer › Alles zurücksetzen) nicht mehr – doppelte Sicherheit zusätzlich zum Wort LÖSCHEN. Aus = jederzeit möglich.</small></span><input type="checkbox" id="con-resetsperre" checked></label>
-    <div class="f" id="con-resetab-f"><span class="lbl">Gesperrt ab</span>
-      <div class="con-grid"><input type="date" id="con-resetab-d" aria-label="Zurücksetzen gesperrt ab – Datum"><input type="time" id="con-resetab-t" aria-label="Zurücksetzen gesperrt ab – Uhrzeit"></div></div>
-    </div>
-    <h3 class="dlg-sec-h">Felder beim Tisch eröffnen</h3>
-    <p class="help">Was beim Eröffnen eines Tisches abgefragt und auf den Karten gezeigt wird. Ausgeschaltete Felder verschwinden; bestehende Tische behalten ihre Angaben.</p>
-    <label class="switch"><span><b>Raum</b><small>Auswahl aus der Raumliste (Einstellungen › Räume)</small></span><input type="checkbox" id="tf-room"></label>
-    <label class="switch"><span><b>Spieldauer</b><small>Aus: alle Partien gelten als ca. 2 Stunden</small></span><input type="checkbox" id="tf-duration"></label>
-    <label class="switch"><span><b>Hinweise zur Partie</b><small>Freitext, z. B. „mit Erweiterung“</small></span><input type="checkbox" id="tf-description"></label>
-    <label class="switch"><span><b>Eigenes Feld</b><small>Z. B. „Tisch-Nr.“, wenn es keine Räume, aber nummerierte Tische gibt</small></span><input type="checkbox" id="tf-extra"></label>
-    <div class="con-grid" id="tf-extra-f"><div class="f"><label for="tf-extra-label">Beschriftung</label><input type="text" id="tf-extra-label" maxlength="20" autocomplete="off" placeholder="z. B. Tisch-Nr."></div>
-      <label class="switch"><span><b>Pflichtfeld</b></span><input type="checkbox" id="tf-extra-req"></label></div>
-    <h3 class="dlg-sec-h">Aussehen</h3>
-    <div class="f"><label for="look-name">Name der Con</label><input type="text" id="look-name" maxlength="60" autocomplete="off" placeholder="z. B. VPS Con 2027"></div>
-    <div class="f"><span class="lbl" id="look-theme-l">Farbschema</span><div class="swatches" id="look-theme" role="radiogroup" aria-labelledby="look-theme-l"></div>
-      <p class="help">Gilt für Pinnwand, Anmeldung und Verwaltung – hell und dunkel. Ohne eigenes Logo färbt es auch das Symbol. Vorschau sofort, gültig nach „Speichern“.</p></div>
-    <div class="f"><label for="look-sub">Untertitel</label><textarea id="look-sub" maxlength="200" rows="2" placeholder="z. B. Vier Tage, viele Spiele."></textarea></div>
-    <div class="f look-row"><div><label for="look-logo">Logo-Adresse <span class="opt">(leer = Standardlogo)</span></label><input type="url" id="look-logo" maxlength="500" autocomplete="off" placeholder="https://…/logo.png"></div><img class="look-prev" id="look-logo-prev" alt="Vorschau Logo"></div>
-    <div class="f look-row"><div><label for="look-fav">Favicon-Adresse <span class="opt">(leer = Standard)</span></label><input type="url" id="look-fav" maxlength="500" autocomplete="off" placeholder="https://…/icon.png"></div><img class="look-fav" id="look-fav-prev" alt="Vorschau Favicon"></div>
-    <p class="help">Bilder brauchen eine direkte Bildadresse (https://…, z. B. .png), keine Google-Drive-Freigabe. Das Logo erscheint genau so groß wie bisher – andere Seitenverhältnisse werden gestreckt oder gestaucht. Das Favicon wirkt beim nächsten Aufruf der Seite.</p>
-  </div>
-  <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="button" class="btn btn-primary" id="con-save">Speichern</button></div>
-</dialog>
-
 <!-- Bestätigen -->
 <dialog id="confirmmodal" aria-labelledby="confirm-h">
   <div class="dlg-h"><h2 id="confirm-h"></h2></div>
@@ -1141,6 +990,7 @@
   const $ = id => document.getElementById(id);
   // Kürzel der Con aus der Adresse /c/<kürzel>; alle gespeicherten Werte gelten je Con.
   const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
+  const VW = '/c/' + SLUG + '/verwaltung'; // Verwaltungsseite (Einstellungen der Orga)
   const KP = 'cv.' + SLUG + '.';
   // PIN verdeckt (●●●●): per CSS -webkit-text-security, damit kein Passwort-Manager „Passwort speichern?“ fragt;
   // Browser ohne diese Eigenschaft bekommen type=password.
@@ -2310,7 +2160,7 @@
   /* ---------- Infos: Orga-Mitteilungen + Essenszeiten ---------- */
   // Gelesen: lokal (Liste + Zeitstempel) UND auf dem Server je Gerät („gesehen bis“), damit es die iPhone-Home-App übersteht.
   const KEY_READ = KP + 'readMsgs', KEY_SEEN = KP + 'seenAt';
-  let INFOS = {meldungen: [], essen: {}}, essenEdit = false, serverSeen = 0, boardSeen = false;
+  let INFOS = {meldungen: [], essen: {}}, serverSeen = 0, boardSeen = false;
   const readIds = () => readJson(KEY_READ, []);
   const seenAt = () => Math.max(serverSeen, Number(ls.get(KEY_SEEN)) || 0);
   const unread = () => INFOS.meldungen.filter(m => m.atMs > seenAt() && !readIds().includes(m.id));
@@ -2326,7 +2176,7 @@
     // Gelesen-Liste auf vorhandene Mitteilungen kürzen
     const ids = INFOS.meldungen.map(m => m.id), r = readIds().filter(x => ids.includes(x)); ls.set(KEY_READ, JSON.stringify(r));
     renderNews();
-    if ($('infosmodal').open && !essenEdit) renderInfos();
+    if ($('infosmodal').open) renderInfos();
   }
   function renderNews(){
     const u = unread(), box = $('news');
@@ -2341,7 +2191,7 @@
   }
   function openInfos(){
     const fresh = unread().map(m => m.id);
-    essenEdit = false; renderInfos(fresh); $('infosmodal').showModal(); $('infos-body').scrollTop = 0;
+    renderInfos(fresh); $('infosmodal').showModal(); $('infos-body').scrollTop = 0;
     // als gelesen merken – im Browser und auf dem Server (die Karten bleiben in dieser Ansicht hervorgehoben)
     ls.set(KEY_READ, JSON.stringify([...new Set([...readIds(), ...INFOS.meldungen.map(m => m.id)])])); markSeenNow(); renderNews();
   }
@@ -2356,61 +2206,29 @@
     const s1 = el('section', 'inf-sec'); s1.append(el('h3', null, 'Mitteilungen der Orga'));
     if (!INFOS.meldungen.length) s1.append(el('p', 'help', 'Zurzeit keine Mitteilungen.'));
     INFOS.meldungen.forEach(m => {
-      const c = el('div', 'msg' + (hl.includes(m.id) ? ' unread' : '') + (adminKey ? ' orga' : ''));
+      const c = el('div', 'msg' + (hl.includes(m.id) ? ' unread' : ''));
       c.append(el('p', null, m.text), el('small', null, fmtWhen(m.atMs) + ' Uhr'));
-      if (adminKey) {
-        const x = el('button', 'x'); x.type = 'button'; x.setAttribute('aria-label', 'Mitteilung löschen'); x.append(icon('x'));
-        x.addEventListener('click', async () => {
-          if (!(await confirmDialog('Mitteilung löschen?', '„' + m.text.slice(0, 120) + (m.text.length > 120 ? '…' : '') + '“\n\nSie verschwindet für alle.', 'Löschen', true))) return;
-          try { applyInfos(await call('orgaDeleteMeldung', m.id, auth())); renderInfos(); toast('Mitteilung gelöscht'); } catch (e) { toast(e.message, true); }
-        });
-        c.append(x);
-      }
       s1.append(c);
     });
-    if (adminKey) {
-      const f = el('div', 'inf-add'), ta = el('textarea'); ta.maxLength = 600; ta.rows = 3; ta.placeholder = 'Neue Mitteilung an alle (z. B. „Frühstück heute erst ab 9 Uhr“)'; ta.setAttribute('aria-label', 'Neue Mitteilung');
-      const go = btn('Mitteilung veröffentlichen', 'btn-primary', async () => {
-        if (!ta.value.trim()) { ta.focus(); toast('Bitte einen Text eingeben.', true); return; }
-        go.disabled = true; go.classList.add('loading');
-        try { const i = await call('orgaAddMeldung', ta.value, auth()); ls.set(KEY_READ, JSON.stringify([...readIds(), i.meldungen[0].id])); applyInfos(i); markSeenNow(); renderInfos(); toast('Mitteilung ist für alle sichtbar.'); }
-        catch (e) { toast(e.message, true); } finally { go.disabled = false; go.classList.remove('loading'); }
-      }, 'megaphone');
-      f.append(ta, go, el('span', 'help', 'Bleibt sichtbar, bis du sie mit ✕ löschst. Alle sehen auf der Hauptseite einen Hinweis, bis sie die Mitteilung geöffnet haben.'));
-      s1.append(f);
-    }
+    if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Mitteilungen und Essenszeiten bearbeiten'); a.href = VW + '#infos'; s1.append(a); }
     body.append(s1);
     // Essenszeiten je Con-Tag
     const s2 = el('section', 'inf-sec'), head = el('div'); head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px';
     const h3 = el('h3', null, 'Essenszeiten'); h3.style.margin = '0'; head.append(h3);
-    if (adminKey && !essenEdit && (CON_DAYS.length ? CON_DAYS.some(d => d.date >= localDate()) : true)) head.append(btn('Bearbeiten', 'btn-soft btn-sm', () => { essenEdit = true; renderInfos(); }, 'edit'));
     s2.append(head);
     // Vergangene Tage fallen weg (deutsche Zeit); ohne bekannte Daten alle zeigen.
-    const today = localDate(), days = (CON_DAYS.length ? CON_DAYS : dayKeys.map(k => ({key: k, date: ''}))).filter(d => !d.date || d.date >= today), grid = el('div', 'meals'), inputs = {};
+    const today = localDate(), days = (CON_DAYS.length ? CON_DAYS : dayKeys.map(k => ({key: k, date: ''}))).filter(d => !d.date || d.date >= today), grid = el('div', 'meals');
     if (!days.length) s2.append(el('p', 'help', 'Alle Con-Tage sind vorbei.'));
     days.forEach(d => {
       const c = el('div', 'meal-day'), vals = (d.date && INFOS.essen[d.date]) || {};
       c.append(el('h4', null, DAYS[d.key] + (d.date ? ', ' + fmtDate(d.date) : '')));
       MEALS.forEach(([k, label]) => {
-        if (essenEdit && d.date) {
-          const l = el('label', null, label), i = el('input'); i.type = 'text'; i.maxLength = 60; i.value = vals[k] || ''; i.placeholder = 'z. B. 08:00–10:00'; i.autocomplete = 'off';
-          l.append(i); c.append(l); (inputs[d.date] = inputs[d.date] || {})[k] = i;
-        } else {
-          const r = el('div', 'meal-row'); r.append(el('span', null, label), vals[k] ? el('span', null, vals[k]) : el('span', 'open', 'noch offen')); c.append(r);
-        }
+        const r = el('div', 'meal-row'); r.append(el('span', null, label), vals[k] ? el('span', null, vals[k]) : el('span', 'open', 'noch offen')); c.append(r);
       });
       grid.append(c);
     });
     s2.append(grid);
-    if (essenEdit) {
-      const acts = el('div', 'u-acts'); acts.style.marginTop = '10px';
-      acts.append(btn('Abbrechen', 'btn-ghost btn-sm', () => { essenEdit = false; renderInfos(); }),
-        btn('Essenszeiten speichern', 'btn-primary btn-sm', async () => {
-          const out = {}; Object.keys(inputs).forEach(d => { out[d] = {}; MEALS.forEach(([k]) => { out[d][k] = inputs[d][k].value.trim(); }); });
-          try { applyInfos(await call('orgaSaveEssen', out, auth())); essenEdit = false; renderInfos(); toast('Essenszeiten gespeichert'); } catch (e) { toast(e.message, true); }
-        }));
-      s2.append(acts, el('p', 'help', 'Leer lassen = „noch offen“. Freier Text, z. B. „08:00–10:00“ oder „ab 18 Uhr“.'));
-    } else s2.append(el('p', 'help', 'Zeiten können sich noch ändern – hier steht immer der aktuelle Stand.'));
+    s2.append(el('p', 'help', 'Zeiten können sich noch ändern – hier steht immer der aktuelle Stand.'));
     body.append(s2);
   }
   $('mobile-stats').addEventListener('click', openStats);
@@ -2633,7 +2451,6 @@
   // Name, Untertitel, Logo der Con (Orga › Con). Der Server schreibt sie schon ins HTML; hier nur Änderungen nachziehen.
   let conName = 'Spieltisch-Pinnwand';
   /* ---------- Farbschema der Con ---------- */
-  const SCHEMES = [['gruen','Grün','#1e6b3c'],['petrol','Petrol','#0f766e'],['blau','Blau','#1f5fa8'],['lila','Lila','#6b3fa0'],['pink','Beere','#a8306b'],['rot','Rot','#b3261e'],['orange','Orange','#b45309'],['grau','Anthrazit','#44505c']];
   const themeIcon = t => '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t || 'gruen');
   let savedTheme = (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen', themeReq = 0;
   async function applyScheme(t){
@@ -2645,7 +2462,6 @@
       st.textContent = css; st.dataset.themeKey = t;
       const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || meta.content;
       const img = $('con-logo'); if (!img.classList.contains('logo-custom')) img.src = themeIcon(t);
-      DEFAULT_LOGO = themeIcon(t); if ($('conmodal').open) lookPreview();
       const fav = document.querySelector('link[rel="icon"]'); if (fav && !(lastLook && lastLook.faviconUrl)) fav.setAttribute('href', themeIcon(t));
     } catch (_) { /* bleibt beim bisherigen Schema */ }
   }
@@ -2657,9 +2473,10 @@
     $('con-over-h').textContent = 'Die ' + look.name + ' ist vorbei'; $('stats-sub').textContent = look.name;
     document.title = look.name + ' · Spieltische';
     lastLook = look; applyFields(look.felder);
-    if (look.theme && !$('conmodal').open) { savedTheme = look.theme; applyScheme(look.theme); }
+    if (look.theme) { savedTheme = look.theme; applyScheme(look.theme); }
     const img = $('con-logo');
     if (look.logoUrl) { if (img.getAttribute('src') !== look.logoUrl) img.src = look.logoUrl; img.classList.add('logo-custom'); img.alt = look.name; }
+    else if (img.classList.contains('logo-custom')) { img.classList.remove('logo-custom'); img.src = themeIcon(look.theme || savedTheme); }
     // Favicon der Con (Einstellungen › Con & Aussehen); leer = Standardsymbol
     const fav = document.querySelector('link[rel="icon"]'), want = look.faviconUrl || themeIcon(look.theme || savedTheme);
     if (fav && fav.getAttribute('href') !== want) { fav.setAttribute('href', want); if (look.faviconUrl) fav.removeAttribute('type'); else fav.setAttribute('type', 'image/svg+xml'); }
@@ -2684,42 +2501,8 @@
     $('orga-bar').hidden = !adminKey; $('open-admin').hidden = !!adminKey;
     $('orga-txt').textContent = adminKey === 'admin' ? '🛡️ Admin: Du kannst alles verwalten.' : '🛡️ Orga-Modus: Du kannst alle Tische verwalten.';
   }
-  /* ---------- Einstellungen (ein Knopf für alles) ---------- */
-  function openHub(){
-    const isAdmin = adminKey === 'admin', list = $('hub-list'); list.replaceChildren();
-    $('hub-sub').textContent = (isAdmin ? 'Admin' : 'Orga') + ' · ' + conName;
-    const tile = (ic, title, sub, fn, cls, back = true) => { const b = el('button', cls || ''); b.type = 'button'; const t = el('span'); t.append(el('b', null, title), el('small', null, sub)); b.append(el('span', 'ic', ic), t); b.addEventListener('click', () => { $('hubmodal').close(); fn(); if (back) returnToHub(); }); list.append(b); };
-    tile('📝', 'Anmeldung & Zimmer', 'Teilnehmer-Anmeldung, Zimmerarten, Verpflegung, Preise – eigene Verwaltungsseite', () => { location.href = '/c/' + SLUG + '/verwaltung'; }, '', false);
-    tile('🗓️', 'Con & Aussehen', 'Zeitraum, Beginn/Ende, „Tische ab“, Mitspielen nur während der Con, Name, Untertitel, Logo', () => $('orga-con').click());
-    tile('🚪', 'Räume', 'Räume anlegen, umbenennen, sortieren, löschen', () => $('orga-rooms').click());
-    tile('👥', 'Personen & PINs', 'Namen ändern, PIN neu setzen oder entfernen, Personen löschen', () => $('orga-users').click());
-    tile('📣', 'Infos & Essenszeiten', 'Mitteilungen an alle, Essenszeiten je Tag', () => openInfos());
-    tile('🍽️', 'Essensabfragen', 'Wer isst wann mit? Tage und Mahlzeiten wählen, vegetarisch/vegan, Auswertung für die Küche', () => openMealAdmin());
-    tile('📦', 'Spiele & Flohmarkt', 'Mitgebrachte Spiele und Flohmarkt-Angebote prüfen, unpassende entfernen', () => openGames('market'));
-    if (isAdmin) {
-      tile('🔗', 'Orga-Links', 'Zugänge für Helfer erstellen und sperren', () => openKeys());
-      tile('🔑', 'Admin-Passwort ändern', 'Neues Passwort festlegen; andere Admin-Anmeldungen enden', () => openAdminPw());
-      const a = el('a'); a.href = '/'; const t = el('span'); t.append(el('b', null, 'Alle Cons'), el('small', null, 'Übersicht, neue Con anlegen')); a.append(el('span', 'ic', '🏠'), t); list.append(a);
-    }
-    tile('🚪', isAdmin ? 'Als Admin abmelden' : 'Orga-Modus beenden', 'Auf diesem Gerät danach nur noch eigene Tische verwalten', () => $('orga-exit').click(), 'danger', false);
-    $('hubmodal').showModal();
-  }
-  /* Nach einem Unterpunkt zurück ins Einstellungs-Popup: warten, bis sein Dialog offen ist
-     (manche laden erst Daten), und wenn er wieder zu ist und nichts anderes offen, den Hub zeigen. */
-  let hubWait = 0;
-  function returnToHub(){
-    const my = ++hubWait, t0 = Date.now();
-    const look = () => {
-      if (my !== hubWait || !adminKey) return;
-      const d = [...document.querySelectorAll('dialog')].find(x => x.open && x.id !== 'hubmodal' && x.id !== 'confirmmodal');
-      if (!d) { if (Date.now() - t0 < 8000) setTimeout(look, 120); return; }
-      d.addEventListener('close', () => setTimeout(() => {
-        if (my === hubWait && adminKey && !anyOpen() && !document.hidden) openHub();
-      }, 0), { once: true });
-    };
-    setTimeout(look, 0);
-  }
-  $('orga-hub').addEventListener('click', openHub);
+  /* ---------- Einstellungen: eigene Verwaltungsseite (Anmeldung, Con, Räume, Personen, Infos, Essen, Orga-Links) ---------- */
+  $('orga-hub').addEventListener('click', () => { location.href = VW; });
   /* ---------- Admin-Anmeldung auf der Pinnwand ---------- */
   $('open-admin').addEventListener('click', () => { $('admin-error').textContent = ''; $('admin-pw').value = ''; $('adminmodal').showModal(); $('admin-pw').focus(); });
   $('adminform').addEventListener('submit', async ev => {
@@ -2731,61 +2514,6 @@
     } catch (e) { $('admin-error').textContent = e.message; }
     finally { b.disabled = false; }
   });
-  /* ---------- Admin-Passwort ändern ---------- */
-  function openAdminPw(){
-    const d = el('dialog'); d.setAttribute('aria-label', 'Admin-Passwort ändern');
-    const f = el('form'); f.noValidate = true; f.style.cssText = 'display:grid;gap:12px;padding:18px';
-    const inp = (ph, ac) => { const i = el('input'); i.type = 'password'; i.placeholder = ph; i.autocomplete = ac; i.setAttribute('aria-label', ph); i.style.cssText = 'width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px'; return i; };
-    const cur = inp('Bisheriges Passwort', 'current-password'), n1 = inp('Neues Passwort (mind. 10 Zeichen)', 'new-password'), n2 = inp('Neues Passwort wiederholen', 'new-password');
-    const err = el('div', 'err'), ok = el('button', 'btn btn-primary', 'Passwort ändern'); ok.type = 'submit';
-    const cancel = el('button', 'btn btn-ghost', 'Abbrechen'); cancel.type = 'button'; cancel.addEventListener('click', () => d.close());
-    const row = el('div', 'row2'); row.append(cancel, ok);
-    f.append(el('h2', null, 'Admin-Passwort ändern'), el('p', 'help', 'Andere Geräte, auf denen du als Admin angemeldet bist, werden abgemeldet. Dieses Gerät bleibt angemeldet.'), err, cur, n1, n2, row);
-    f.addEventListener('submit', async ev => {
-      ev.preventDefault(); err.textContent = '';
-      if (n1.value.length < 10) { err.textContent = 'Das neue Passwort braucht mindestens 10 Zeichen.'; n1.focus(); return; }
-      if (n1.value !== n2.value) { err.textContent = 'Die beiden neuen Passwörter sind verschieden.'; n2.focus(); return; }
-      ok.disabled = true;
-      try { await backend.adminPassword(cur.value, n1.value); d.close(); toast('Admin-Passwort geändert.', false, 5000); }
-      catch (e) { err.textContent = e.message; } finally { ok.disabled = false; }
-    });
-    d.addEventListener('close', () => d.remove());
-    d.append(f); document.body.append(d); d.showModal(); cur.focus();
-  }
-  /* ---------- Orga-Links (nur Admin) ---------- */
-  const kErr = m => { $('keys-error').textContent = m || ''; };
-  async function loadKeys(){
-    const list = $('keys-list'); list.replaceChildren(el('p', 'help', 'Lädt …'));
-    try {
-      const r = await backend.listOrgaKeys(); list.replaceChildren();
-      if (!r.keys.length) list.append(el('p', 'help', 'Noch kein Orga-Link.'));
-      r.keys.forEach(k => {
-        const row = el('div', 'gm-owner'); row.append(el('span', null, (k.label || 'ohne Bezeichnung') + ' · seit ' + new Date(k.createdMs).toLocaleDateString('de-DE')));
-        const acts = el('span', 'acts'); acts.append(btn('Sperren', 'btn-ghost btn-sm', async () => {
-          if (!(await confirmDialog('Orga-Link sperren?', 'Wer diesen Link benutzt, ist danach nicht mehr im Orga-Modus. Alle Orga-Anmeldungen dieser Con enden; andere Links gelten weiter (einfach neu öffnen).', 'Sperren', true))) return;
-          try { await backend.deleteOrgaKey(k.id); toast('Gesperrt'); loadKeys(); } catch (e) { kErr(e.message); }
-        }));
-        row.append(acts); const it = el('div', 'gm-item'); it.append(row); list.append(it);
-      });
-    } catch (e) { list.replaceChildren(); kErr(e.message); }
-  }
-  function openKeys(){
-    kErr(''); const box = $('keys-add'); box.replaceChildren(el('b', null, 'Neuer Orga-Link'));
-    const label = el('input'); label.type = 'text'; label.maxLength = 40; label.placeholder = 'Bezeichnung, z. B. Theke oder Anna'; label.setAttribute('aria-label', 'Bezeichnung');
-    const out = el('div', 'f');
-    const make = btn('Orga-Link erstellen', 'btn-primary', async () => {
-      kErr('');
-      try {
-        const r = await backend.createOrgaKey(label.value.trim()), url = location.origin + '/c/' + SLUG + '?admin=' + r.key;
-        const field = el('input'); field.type = 'text'; field.readOnly = true; field.value = url; field.setAttribute('aria-label', 'Orga-Link');
-        out.replaceChildren(el('p', 'help', 'Nur jetzt sichtbar – kopieren und nur an Orga-Leute geben.'), field,
-          btn('Kopieren', 'btn-soft btn-sm', async () => { try { await navigator.clipboard.writeText(url); toast('Kopiert'); } catch (_) { field.select(); } }));
-        label.value = ''; loadKeys();
-      } catch (e) { kErr(e.message); }
-    }, 'plus');
-    box.append(label, make, out);
-    if (!$('keysmodal').open) $('keysmodal').showModal(); loadKeys();
-  }
   async function enableAdmin(key){
     let ok = false;
     try { ok = await call('checkAdmin', key); } catch (_) {}
@@ -2814,9 +2542,6 @@
   applyTheme(theme);
   $('theme-btn').addEventListener('click', () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; ls.set(KEY_THEME, theme); applyTheme(theme, true); });
 
-  /* ---------- Orga: Benutzerverwaltung ---------- */
-  let users = [], userOpen = '';
-  const uErr = m => { $('users-error').textContent = m || ''; if (m) $('users-error').scrollIntoView({block: 'nearest'}); };
   function fmtWhen(ms){
     if (!ms) return '';
     const p = berlinParts(ms);
@@ -2825,260 +2550,6 @@
   function pinInput(label, ph){
     const i = el('input', 'pin-input'); i.type = PIN_TYPE; i.inputMode = 'numeric'; i.maxLength = 4; i.placeholder = ph || 'PIN'; if (ph) i.classList.add('pin-ph'); i.autocomplete = 'off'; i.setAttribute('aria-label', label); return i;
   }
-  async function loadUsers(){
-    uErr('');
-    const b = $('users-refresh'); b.classList.add('loading');
-    try { const r = await call('orgaUsers', auth()); users = r.users; renderUsers(); renderReset(r.resetErlaubt, Number(r.resetLockMs) || 0); }
-    catch (e) { uErr(e.message); }
-    finally { b.classList.remove('loading'); }
-  }
-  function renderReset(allowed, lockMs){
-    const box = $('reset-box'); box.hidden = true; return; // je Con gibt es kein „Alles zurücksetzen“ mehr (neue Con anlegen)
-    $('reset-form').hidden = !allowed;
-    const when = lockMs ? 'Möglich bis ' + whenTxt(lockMs) + ' (Sperre in Orga › Con).' : 'Keine Sperre eingestellt – jederzeit möglich (Orga › Con).';
-    $('reset-text').textContent = allowed
-      ? 'Löscht alle Tische, das ganze Protokoll und alle PINs – für einen sauberen Start in die Con. Vorher wird beides als „Sicherung …“-Blatt in der Tabelle kopiert. ' + when
-      : 'Gesperrt seit ' + whenTxt(lockMs) + ' (einstellbar in Orga › Con). Einzelne Personen kannst du weiterhin bearbeiten oder löschen.';
-  }
-  async function act(b, fn){
-    uErr(''); b.disabled = true; b.classList.add('loading');
-    try { await fn(); } catch (e) { uErr(e.message); }
-    finally { b.disabled = false; b.classList.remove('loading'); }
-  }
-  async function afterUserChange(msg){
-    toast(msg, false, 5000); clearCache(); lastJson = ''; await Promise.all([loadUsers(), refresh()]);
-  }
-  function renderUsers(){
-    const q = nameKey($('users-q').value), list = $('users-list'); list.replaceChildren();
-    const shown = users.filter(u => !q || nameKey(u.name).includes(q));
-    $('users-sub').textContent = plural(users.length, 'Name', 'Namen') + ' · ' + users.filter(u => u.pin).length + ' mit PIN';
-    if (!shown.length) { list.append(el('p', 'help', users.length ? 'Kein Name passt zur Suche.' : 'Noch niemand eingetragen.')); return; }
-    shown.forEach(u => {
-      const row = el('div', 'u-row'), head = el('button', 'u-head'); head.type = 'button';
-      const facts = [plural(u.partien, 'Partie', 'Partien')];
-      if (u.warteliste) facts.push(plural(u.warteliste, 'Warteliste', 'Wartelisten'));
-      if (u.eroeffnet) facts.push(plural(u.eroeffnet, 'Tisch eröffnet', 'Tische eröffnet'));
-      if (u.ohneHandy) facts.push(u.ohneHandy + '× ohne Handy');
-      if (u.zuletztMs) facts.push('zuletzt ' + fmtWhen(u.zuletztMs));
-      head.append(el('b', null, u.name), el('span', 'u-pin ' + (u.pin ? 'ok' : 'no'), u.pin ? 'PIN ✓' : 'keine PIN'), el('small', null, facts.join(' · ')));
-      head.setAttribute('aria-expanded', String(userOpen === u.name));
-      head.addEventListener('click', () => { userOpen = userOpen === u.name ? '' : u.name; renderUsers(); });
-      row.append(head);
-      if (userOpen === u.name) row.append(userEditor(u));
-      list.append(row);
-    });
-  }
-  function userEditor(u){
-    const box = el('div', 'u-edit');
-    // Umbenennen
-    const f1 = el('div', 'f2'), l1 = el('label', null, 'Name ändern'), line1 = el('div', 'u-line' + (u.pin ? ' pin3' : ''));
-    const nm = el('input'); nm.type = 'text'; nm.maxLength = 50; nm.value = u.name; nm.setAttribute('aria-label', 'Neuer Name für ' + u.name);
-    const npin = u.pin ? pinInput('Neue PIN für den neuen Namen', 'Neue PIN') : null;
-    const go1 = btn('Ändern', 'btn-soft btn-sm', () => act(go1, async () => {
-      const to = nm.value.trim().replace(/\s+/g, ' ');
-      if (!to || to === u.name) throw new Error('Bitte einen anderen Namen eintragen.');
-      const needPin = u.pin && nameKey(to) !== nameKey(u.name);
-      if (needPin) { const v = npin.value.trim(); if (!/^\d{4}$/.test(v)) { npin.focus(); throw new Error('„' + u.name + '“ hat eine PIN. Mit neuem Namen braucht es auch eine neue PIN (4 Ziffern) – die sagst du der Person.'); } if (weakPin(v)) throw new Error(WEAK_MSG); }
-      const r = await call('orgaRenameUser', u.name, to, needPin ? npin.value.trim() : '', auth());
-      userOpen = r.name; await afterUserChange('„' + u.name + '“ heißt jetzt „' + r.name + '“' + (r.neuePin ? ' – neue PIN gilt.' : '.'));
-    }));
-    line1.append(nm); if (npin) line1.append(npin); line1.append(go1);
-    f1.append(l1, line1);
-    if (u.pin) f1.append(el('span', 'help', 'Bei neuem Namen braucht es eine neue PIN (die alte nicht). Nur Groß-/Kleinschreibung ändern geht ohne.'));
-    box.append(f1);
-    // PIN
-    if (u.pin) {
-      const f2 = el('div', 'f2'), line2 = el('div', 'u-line'), p2 = pinInput('Neue PIN für ' + u.name, 'Neue PIN');
-      const go2 = btn('Neue PIN setzen', 'btn-soft btn-sm', () => act(go2, async () => {
-        const v = p2.value.trim();
-        if (!/^\d{4}$/.test(v)) { p2.focus(); throw new Error('Die PIN hat genau 4 Ziffern.'); }
-        if (weakPin(v)) throw new Error(WEAK_MSG);
-        const r = await call('orgaSetPin', u.name, v, auth()); p2.value = '';
-        await afterUserChange('Neue PIN für „' + r.name + '“ gesetzt – sag sie der Person persönlich.');
-      }));
-      line2.append(p2, go2); f2.append(el('label', null, 'Neue PIN vergeben (z. B. PIN vergessen)'), line2, el('span', 'help', 'Die alte PIN wird nicht gebraucht und gilt danach nicht mehr. Sag die neue PIN der Person persönlich.')); box.append(f2);
-    }
-    // Aktionen
-    const acts = el('div', 'u-acts');
-    if (u.pin) {
-      const rp = btn('PIN entfernen', 'btn-ghost btn-sm', async () => {
-        if (!(await confirmDialog('PIN von „' + u.name + '“ entfernen?', 'Die Einträge bleiben bestehen und gehören weiter dem Handy der Person. Dort kann sie unter „Wiedererkennung & PIN“ eine neue PIN festlegen.\n\nOhne PIN kann sie sich auf einem anderen Gerät nicht wiedererkennen lassen.', 'PIN entfernen', true))) return;
-        act(rp, async () => { const r = await call('orgaRemovePin', u.name, auth()); await afterUserChange('PIN von „' + r.name + '“ entfernt.'); });
-      });
-      acts.append(rp);
-    }
-    const del = btn('Person löschen', 'btn-danger btn-sm', async () => {
-      const what = [u.partien ? plural(u.partien, 'Partie', 'Partien') : '', u.warteliste ? plural(u.warteliste, 'Warteliste', 'Wartelisten') : ''].filter(Boolean).join(' und ');
-      const text = (what ? '„' + u.name + '“ wird aus ' + what + ' ausgetragen' + (u.pin ? ', die PIN wird gelöscht' : '') + '. Freie Plätze rücken von der Warteliste nach.' : 'Die PIN von „' + u.name + '“ wird gelöscht.') +
-        (u.eroeffnet ? '\n\n' + plural(u.eroeffnet, 'eröffneter Tisch bleibt', 'eröffnete Tische bleiben') + ' bestehen.' : '') + '\n\nDer Name ist danach wieder frei. Das lässt sich nicht rückgängig machen.';
-      if (!(await confirmDialog('„' + u.name + '“ löschen?', text, 'Löschen', true))) return;
-      act(del, async () => { const r = await call('orgaDeleteUser', u.name, auth()); userOpen = ''; await afterUserChange('„' + r.name + '“ gelöscht (' + plural(r.partien, 'Partie', 'Partien') + ').'); });
-    });
-    acts.append(del); box.append(acts);
-    return box;
-  }
-  function openUsers(){ $('users-q').value = ''; userOpen = ''; uErr(''); $('reset-word').value = ''; if (!$('usersmodal').open) $('usersmodal').showModal(); $('users-list').replaceChildren(el('p', 'help', 'Lädt …')); loadUsers(); }
-  $('orga-users').addEventListener('click', openUsers);
-  $('users-refresh').addEventListener('click', loadUsers);
-  $('users-q').addEventListener('input', () => renderUsers());
-  $('reset-go').addEventListener('click', async () => {
-    const w = $('reset-word').value.trim();
-    if (w.toUpperCase() !== 'LÖSCHEN') { uErr('Zur Bestätigung bitte LÖSCHEN eintippen.'); $('reset-word').focus(); return; }
-    if (!(await confirmDialog('Wirklich alles zurücksetzen?', 'Alle Tische, das ganze Protokoll und alle PINs werden gelöscht. Eine Sicherung kommt vorher als eigenes Blatt in die Tabelle.\n\nAuf der Pinnwand ist danach alles leer.', 'Alles löschen', true))) return;
-    act($('reset-go'), async () => {
-      const r = await call('orgaResetAll', w, auth());
-      $('reset-word').value = ''; ls.set(KEY_PINS, '[]'); ls.set(KEY_WAIT, '[]');
-      await afterUserChange('Zurückgesetzt: ' + plural(r.tische, 'Tisch', 'Tische') + ', ' + plural(r.pins, 'PIN', 'PINs') + ' gelöscht. Sicherung: „' + r.sicherung + '“.');
-    });
-  });
-  /* ---------- Orga: Räume ---------- */
-  let roomCounts = {}, roomOpen = '';
-  /* ---------- Orga: Con-Zeitraum ---------- */
-  const cErr = m => { $('con-error').textContent = m || ''; if (m) $('con-error').scrollIntoView({block: 'nearest'}); };
-  const conVals = () => ({ von: $('con-von').value, bis: $('con-bis').value, start: $('con-start').value, ende: $('con-ende').value,
-    tischeAb: $('con-tische-d').value ? $('con-tische-d').value + ' ' + ($('con-tische-t').value || '00:00') : '',
-    nurCon: $('con-nurcon').checked, mittag: $('con-mittag').checked,
-    mittagBis: $('con-mittag-bis-d').value ? $('con-mittag-bis-d').value + ' ' + ($('con-mittag-bis-t').value || '21:00') : '',
-    resetSperre: $('con-resetsperre').checked, resetAb: $('con-resetab-d').value ? $('con-resetab-d').value + ' ' + ($('con-resetab-t').value || '00:00') : '',
-    look: { name: $('look-name').value.trim(), untertitel: $('look-sub').value.trim(), logoUrl: $('look-logo').value.trim(), faviconUrl: $('look-fav').value.trim(), theme: themePick(),
-      felder: { room: $('tf-room').checked, duration: $('tf-duration').checked, description: $('tf-description').checked,
-        extra: { on: $('tf-extra').checked, label: $('tf-extra-label').value.trim(), required: $('tf-extra-req').checked } } } });
-  let DEFAULT_LOGO = $('con-logo').classList.contains('logo-custom') ? '' : $('con-logo').src; // eingebettetes Standardlogo
-  function lookPreview(){
-    const u = $('look-logo').value.trim(), f = $('look-fav').value.trim();
-    $('look-logo-prev').src = /^https:\/\//i.test(u) ? u : (DEFAULT_LOGO || $('con-logo').src);
-    $('look-fav-prev').hidden = !/^https:\/\//i.test(f); if (!$('look-fav-prev').hidden) $('look-fav-prev').src = f;
-  }
-  ['look-logo','look-fav'].forEach(id => $(id).addEventListener('input', lookPreview));
-  function themePick(){ const r = $('look-theme').querySelector('input[name=theme]:checked'); return r ? (r.value === 'eigen' ? $('look-theme-color').value.toLowerCase() : r.value) : savedTheme; }
-  function buildThemePicker(cur){
-    const box = $('look-theme'); box.replaceChildren(); cur = cur || 'gruen';
-    document.querySelectorAll('.swatch-custom').forEach(x => x.remove());
-    const custom = /^#[0-9a-f]{6}$/i.test(cur);
-    for (const [key, label, col] of SCHEMES) {
-      const lab = el('label', 'swatch'), r = el('input'); r.type = 'radio'; r.name = 'theme'; r.value = key; r.checked = key === cur;
-      const dot = el('i'); dot.style.background = col; lab.append(r, dot, label); box.append(lab);
-    }
-    // Eigene Farbe: Auswahlknopf mit Farbpunkt; daneben (nicht in der Beschriftung) Farbwähler und Farbcode – beides geht auf allen Geräten
-    const baseOf = t => /^#[0-9a-f]{6}$/i.test(t) ? t.toLowerCase() : ((SCHEMES.find(x => x[0] === t) || SCHEMES[0])[2]);
-    const startCol = baseOf(cur);
-    const lab = el('label', 'swatch'), r = el('input'), dot = el('i'); r.type = 'radio'; r.name = 'theme'; r.value = 'eigen'; r.checked = custom;
-    dot.style.background = startCol; lab.append(r, dot, 'Eigene Farbe'); box.append(lab);
-    const c = el('input'), hex = el('input'), row = el('div', 'swatch-custom');
-    c.type = 'color'; c.id = 'look-theme-color'; c.value = startCol; c.setAttribute('aria-label', 'Eigene Farbe im Farbwähler wählen');
-    hex.type = 'text'; hex.id = 'look-theme-hex'; hex.style.cssText = 'width:9em;flex:none'; hex.maxLength = 7; hex.value = startCol; hex.placeholder = '#1e6b3c'; hex.autocomplete = 'off'; hex.spellcheck = false;
-    hex.setAttribute('aria-label', 'Eigene Farbe als Farbcode, z. B. #2a7ab0');
-    const useCustom = v => { c.value = v; hex.value = v; dot.style.background = v; r.checked = true; applyScheme(v); };
-    c.addEventListener('input', () => useCustom(c.value.toLowerCase()));
-    hex.addEventListener('input', () => { let v = hex.value.trim().toLowerCase(); if (/^[0-9a-f]{6}$/.test(v)) v = '#' + v; hex.toggleAttribute('aria-invalid', !/^#[0-9a-f]{6}$/.test(v)); if (!hex.hasAttribute('aria-invalid')) useCustom(v); });
-    row.append(c, hex, el('span', 'help', 'Farbwähler oder Farbcode'));
-    box.after(row); // eigene Zeile unter den Vorlagen
-    box.onchange = e => { if (e.target.name === 'theme') applyScheme(themePick()); };
-  }
-  $('conmodal').addEventListener('close', () => { if (($('con-theme') || {}).dataset?.themeKey !== savedTheme) applyScheme(savedTheme); });
-  function syncTf(){ $('tf-extra-f').hidden = !$('tf-extra').checked; }
-  $('tf-extra').addEventListener('change', syncTf);
-  function conSummary(){
-    const v = conVals(), dt = (d, t) => d && t ? new Date(berlinMs(d, t)) : null, a = dt(v.von, v.start), b = dt(v.bis, v.ende);
-    if (!a || !b) { $('con-sum').textContent = ''; return; }
-    const days = Math.round((Date.parse(v.bis + 'T12:00Z') - Date.parse(v.von + 'T12:00Z')) / 864e5) + 1;
-    const tab = v.tischeAb ? 'Tische ab ' + whenTxt(berlinMs(v.tischeAb.slice(0, 10), v.tischeAb.slice(11))) : 'Tische ab sofort';
-    $('con-sum').textContent = days > 0 ? plural(days, 'Tag', 'Tage') + ': ' + whenTxt(a.getTime()) + ' bis ' + whenTxt(b.getTime()) + ' · ' + tab + '.' : '';
-  }
-  ['con-von','con-bis','con-start','con-ende','con-tische-d','con-tische-t'].forEach(id => $(id).addEventListener('input', conSummary));
-  function syncResetLock(){ $('con-resetab-f').hidden = !$('con-resetsperre').checked; }
-  $('con-resetsperre').addEventListener('change', syncResetLock);
-  $('orga-con').addEventListener('click', async () => {
-    cErr(''); $('con-save').disabled = true; $('conmodal').showModal();
-    try {
-      const c = await call('orgaCon', auth());
-      $('con-von').value = c.von; $('con-bis').value = c.bis; $('con-start').value = c.start; $('con-ende').value = c.ende === '24:00' ? '23:59' : c.ende;
-      $('con-tische-d').value = c.tischeAb ? c.tischeAb.slice(0, 10) : ''; $('con-tische-t').value = c.tischeAb ? c.tischeAb.slice(11) : '';
-      $('con-nurcon').checked = c.nurCon !== false;
-      const mi = c.mittag || {}; $('con-mittag').checked = !!mi.aktiv;
-      $('con-mittag-bis-d').value = (mi.bis || '').slice(0, 10); $('con-mittag-bis-t').value = (mi.bis || '').slice(11);
-      $('con-mittag-n').hidden = !mi.anzahl; $('con-mittag-n').textContent = 'Bisher ' + plural(mi.anzahl || 0, 'Person', 'Personen') + ' eingetragen' + (mi.aktiv ? '.' : ' (Abfrage gerade aus).');
-      $('con-resetsperre').checked = c.resetSperre !== false; $('con-resetab-d').value = (c.resetAb || '').slice(0, 10); $('con-resetab-t').value = (c.resetAb || '').slice(11);
-      syncResetLock();
-      const l = c.look || {}; $('look-name').value = l.name || ''; $('look-sub').value = l.untertitel || ''; $('look-logo').value = l.logoUrl || ''; $('look-fav').value = l.faviconUrl || '';
-      const tf = l.felder || FIELDS; $('tf-room').checked = tf.room !== false; $('tf-duration').checked = tf.duration !== false; $('tf-description').checked = tf.description !== false;
-      $('tf-extra').checked = !!(tf.extra && tf.extra.on); $('tf-extra-label').value = (tf.extra && tf.extra.label) || ''; $('tf-extra-req').checked = !!(tf.extra && tf.extra.required); syncTf();
-      buildThemePicker(l.theme || savedTheme); lookPreview(); conSummary(); $('con-save').disabled = false;
-    } catch (e) { cErr(e.message); }
-  });
-  $('con-save').addEventListener('click', async () => {
-    const b = $('con-save'); cErr(''); b.disabled = true; b.classList.add('loading');
-    try {
-      const v = conVals(), hadCustomLogo = $('con-logo').classList.contains('logo-custom');
-      await call('orgaSaveCon', v, auth());
-      savedTheme = v.look.theme || savedTheme;
-      $('conmodal').close();
-      if (hadCustomLogo && !v.look.logoUrl) { if (DEFAULT_LOGO) { $('con-logo').src = DEFAULT_LOGO; $('con-logo').classList.remove('logo-custom'); toast('Gespeichert.'); } else toast('Gespeichert. Das Standardlogo erscheint nach dem Neuladen der Seite.', false, 6000); }
-      else toast('Gespeichert.');
-      applyEventInfo(await call('getEventInfo')); lastJson = ''; clearCache(); refresh();
-    } catch (e) { cErr(e.message); }
-    finally { b.disabled = false; b.classList.remove('loading'); }
-  });
-  const rErr = m => { $('rooms-error').textContent = m || ''; if (m) $('rooms-error').scrollIntoView({block: 'nearest'}); };
-  async function roomAct(b, fn){
-    rErr(''); b.disabled = true; b.classList.add('loading');
-    try { const r = await fn(); if (r && r.rooms) setRooms(r.rooms); await loadRooms(); } catch (e) { rErr(e.message); }
-    finally { b.disabled = false; b.classList.remove('loading'); }
-  }
-  async function loadRooms(){
-    try { const r = await call('orgaRooms', auth()); roomCounts = r.tische || {}; setRooms(r.rooms); renderRoomList(); }
-    catch (e) { rErr(e.message); }
-  }
-  function renderRoomList(){
-    const list = $('rooms-list'); list.replaceChildren();
-    ROOM_LIST.forEach((r, idx) => {
-      const n = roomCounts[r.name] || 0, row = el('div', 'u-row'), head = el('div', 'u-head');
-      head.style.cursor = 'default';
-      const title = el('button', 'linkish'); title.type = 'button'; title.style.cssText = 'all:unset;cursor:pointer;display:grid;gap:2px;min-width:0';
-      title.append(el('b', null, r.name), el('small', null, [r.hint, n ? plural(n, 'Tisch', 'Tische') : 'keine Tische'].filter(Boolean).join(' · ')));
-      title.setAttribute('aria-expanded', String(roomOpen === r.name));
-      title.addEventListener('click', () => { roomOpen = roomOpen === r.name ? '' : r.name; renderRoomList(); });
-      const acts = el('div', 'r-acts');
-      const up = btn('↑', 'btn-ghost btn-sm', () => roomAct(up, () => call('orgaMoveRoom', r.name, -1, auth()))); up.disabled = idx === 0; up.setAttribute('aria-label', r.name + ' nach oben');
-      const dn = btn('↓', 'btn-ghost btn-sm', () => roomAct(dn, () => call('orgaMoveRoom', r.name, 1, auth()))); dn.disabled = idx === ROOM_LIST.length - 1; dn.setAttribute('aria-label', r.name + ' nach unten');
-      acts.append(up, dn); head.append(title, acts); row.append(head);
-      if (roomOpen === r.name) row.append(roomEditor(r, n));
-      list.append(row);
-    });
-  }
-  function roomEditor(r, n){
-    const box = el('div', 'u-edit');
-    const mk = (label, val, ph) => { const f = el('div', 'f2'), l = el('label', null, label), i = el('input'); i.type = 'text'; i.maxLength = 40; i.value = val; i.placeholder = ph || ''; i.autocomplete = 'off'; l.append(); f.append(l, i); i.setAttribute('aria-label', label); return [f, i]; };
-    const [f1, nm] = mk('Name', r.name), [f2, hi] = mk('Zusatz (freiwillig)', r.hint, 'z. B. Raum noch offen');
-    const save = btn('Speichern', 'btn-soft', async () => {
-      const to = nm.value.trim();
-      if (to !== r.name && n && !(await confirmDialog('Raum umbenennen?', plural(n, 'Tisch zieht', 'Tische ziehen') + ' mit: Dort steht dann „' + to + '“. Angemeldete sehen den Hinweis, ihren Kalendereintrag zu aktualisieren.', 'Umbenennen'))) return;
-      roomAct(save, async () => { const res = await call('orgaSaveRoom', r.name, to, hi.value.trim(), auth()); roomOpen = to; toast('Raum gespeichert' + (res.tische ? ' – ' + plural(res.tische, 'Tisch', 'Tische') + ' angepasst.' : '.')); lastJson = ''; clearCache(); refresh(); return res; });
-    });
-    box.append(f1, f2, save);
-    const others = ROOM_LIST.filter(x => x.name !== r.name);
-    let sel = null;
-    if (n && others.length) {
-      const f3 = el('div', 'f2'); sel = el('select'); sel.setAttribute('aria-label', 'Tische umziehen nach');
-      sel.append(new Option('– Raum wählen –', ''), ...others.map(x => new Option(x.name, x.name)));
-      f3.append(el('label', null, plural(n, 'Tisch', 'Tische') + ' umziehen nach'), sel); box.append(f3);
-    }
-    const del = btn('Raum löschen', 'btn-danger btn-sm', async () => {
-      if (ROOM_LIST.length <= 1) { rErr('Mindestens ein Raum muss bleiben.'); return; }
-      if (sel && !sel.value) { rErr('Bitte zuerst wählen, wohin ' + (n === 1 ? 'der Tisch' : 'die ' + n + ' Tische') + ' umziehen.'); sel.focus(); return; }
-      if (!(await confirmDialog('„' + r.name + '“ löschen?', sel ? plural(n, 'Tisch zieht', 'Tische ziehen') + ' nach „' + sel.value + '“ um. Angemeldete sehen den Hinweis, ihren Kalendereintrag zu aktualisieren.' : 'Der Raum verschwindet aus der Auswahl beim Tisch-Eröffnen.', 'Löschen', true))) return;
-      roomAct(del, async () => { const res = await call('orgaDeleteRoom', r.name, sel ? sel.value : '', auth()); roomOpen = ''; toast('„' + r.name + '“ gelöscht' + (res.tische ? ', ' + plural(res.tische, 'Tisch', 'Tische') + ' umgezogen.' : '.')); lastJson = ''; clearCache(); refresh(); return res; });
-    });
-    const acts = el('div', 'u-acts'); acts.append(del); box.append(acts);
-    return box;
-  }
-  $('orga-rooms').addEventListener('click', () => { rErr(''); roomOpen = ''; $('room-new').value = ''; $('room-new-hint').value = ''; renderRoomList(); $('roomsmodal').showModal(); loadRooms(); });
-  $('room-add').addEventListener('click', () => {
-    const name = $('room-new').value.trim();
-    if (!name) { rErr('Bitte einen Raumnamen eingeben.'); $('room-new').focus(); return; }
-    roomAct($('room-add'), async () => { const res = await call('orgaSaveRoom', '', name, $('room-new-hint').value.trim(), auth()); $('room-new').value = ''; $('room-new-hint').value = ''; toast('Raum „' + name + '“ hinzugefügt.'); return res; });
-  });
-  $('room-new-hint').addEventListener('keydown', e => { if (e.key === 'Enter') $('room-add').click(); });
   if (adminKey) call('checkAdmin', adminKey).then(ok => { if (!ok) { adminKey = ''; ls.set(KEY_ADMIN, ''); clearCache(); renderOrgaBar(); lastJson = ''; if (paramsDone) syncAddress(true); refresh(); } }).catch(() => {});
   renderOrgaBar();
   /* ---------- Wiedererkennung per Name + PIN ---------- */
@@ -3199,7 +2670,7 @@
     }
     finally { b.disabled = false; b.classList.remove('loading'); }
   });
-  $('orga-pin-go').addEventListener('click', () => { $('devicemodal').close(); openUsers(); });
+  $('orga-pin-go').addEventListener('click', () => { location.href = VW + '#personen'; });
   /* ---------- PIN vergessen: Link per E-Mail ---------- */
   $('rec-forgot').addEventListener('click', async () => {
     const name = $('rec-name').value.trim();
@@ -3207,10 +2678,15 @@
     try { const r = await backend.requestReset(name); $('rec-error').textContent = ''; await confirmDialog('PIN vergessen', r.message, 'OK', false, 'Schließen'); }
     catch (e) { $('rec-error').textContent = e.message; }
   });
-  // Von der Verwaltungsseite: …/c/<kürzel>#einstellungen öffnet die Pinnwand-Einstellungen (nur Orga/Admin)
+  // Alte Lesezeichen …#einstellungen führen zur Verwaltungsseite; …#spiele (aus der Verwaltung) öffnet Spiele & Flohmarkt
   if (location.hash === '#einstellungen') {
+    if (adminKey) location.replace(VW);
+    else try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+  }
+  if (location.hash === '#spiele') {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
-    if (adminKey) setTimeout(openHub, 300);
+    // Aus der Verwaltung gekommen: nach dem Schließen wieder dorthin zurück
+    setTimeout(() => { openGames('market'); if (adminKey) $('gamesmodal').addEventListener('close', () => setTimeout(() => { if (!anyOpen()) location.href = VW; }, 0), { once: true }); }, 300);
   }
   // Link aus der Mail: …/c/<kürzel>#reset=<token> → neue PIN festlegen
   (async () => {
@@ -3454,74 +2930,6 @@
     const row = el('div', 'row2'); row.append(btn('Abbrechen', 'btn-ghost', () => { mealOpen = ''; mealShow.delete(p.id); render(); }), save); f.append(row);
     c.append(f); fill();
     return c;
-  }
-
-  /* ---------- Orga: Essensabfragen verwalten ---------- */
-  let mpEdit = null;
-  async function openMealAdmin(){
-    const d = $('mealmodal'), body = $('meal-body'); body.replaceChildren(el('p', 'help', 'Lädt …'));
-    if (!d.open) d.showModal();
-    try {
-      const polls = await backend.listMealsOrga(); body.replaceChildren();
-      body.append(btn('Neue Essensabfrage', 'btn-primary', () => editMealPoll(null), 'plus'));
-      if (!polls.length) body.append(el('p', 'help', 'Noch keine Essensabfrage. Lege eine an – sie kann schon vor der Con offen sein.'));
-      polls.forEach(p => {
-        const it = el('div', 'gm-item'), h = el('div', 'gm-title');
-        h.append(el('span', null, p.title), el('small', null, p.active ? 'aktiv' : 'ausgeschaltet')); it.append(h);
-        const tbl = el('div', 'meal-list'); p.slots.forEach(s => { const r = el('div', 'meal-row'); r.append(el('b', null, SHORT[s.day] + ' · ' + MEAL[s.meal]), el('span', 'meal-n', mealCount(s.counts))); tbl.append(r); }); it.append(tbl);
-        const acts = el('div', 'gm-owner');
-        acts.append(btn('Bearbeiten', 'btn-ghost btn-sm', () => editMealPoll(p), 'edit'), btn('Auswertung & Liste', 'btn-soft btn-sm', () => mealReportView(p), 'seat'),
-          btn('Löschen', 'btn-ghost btn-sm', async () => { if (!(await confirmDialog('„' + p.title + '“ löschen?', 'Die Abfrage und alle Antworten verschwinden.', 'Löschen', true))) return; try { await backend.deleteMealPoll(p.id); openMealAdmin(); refresh(); } catch (e) { toast(e.message, true); } }, 'trash'));
-        it.append(acts); body.append(it);
-      });
-    } catch (e) { body.replaceChildren(el('div', 'err', e.message)); }
-  }
-  function editMealPoll(p){
-    const body = $('meal-body'); body.replaceChildren();
-    const err = el('div', 'err'), f = el('div', 'gm-add');
-    const title = el('input'); title.type = 'text'; title.maxLength = 80; title.placeholder = 'Titel, z. B. Essen am Wochenende'; title.value = p ? p.title : 'Essen'; title.setAttribute('aria-label', 'Titel');
-    const note = el('input'); note.type = 'text'; note.maxLength = 300; note.placeholder = 'Hinweis für alle (freiwillig)'; note.value = p ? p.note : ''; note.setAttribute('aria-label', 'Hinweis');
-    const act = el('label', 'gm-check'), ai = el('input'); ai.type = 'checkbox'; ai.checked = p ? p.active : true; act.append(ai, el('span', null, 'Aktiv (für alle sichtbar)'));
-    const of = el('input'); of.type = 'datetime-local'; of.setAttribute('aria-label', 'Offen ab'); if (p && p.openFromMs) { const x = berlinParts(p.openFromMs); of.value = x.year + '-' + x.month + '-' + x.day + 'T' + x.hour + ':' + x.minute; }
-    const dv = el('label', 'gm-check'), dvi = el('input'); dvi.type = 'checkbox'; dvi.checked = !!(p && p.diets.includes('veg')); dv.append(dvi, el('span', null, 'Vegetarisch anbieten'));
-    const dg = el('label', 'gm-check'), dgi = el('input'); dgi.type = 'checkbox'; dgi.checked = !!(p && p.diets.includes('vegan')); dg.append(dgi, el('span', null, 'Vegan anbieten'));
-    const dl = el('input'); dl.type = 'time'; dl.value = '21:00'; dl.setAttribute('aria-label', 'Schluss am Vortag um');
-    const grid = el('div', 'meal-grid'); grid.append(el('span'), ...Object.values(MEAL).map(m => el('b', null, m)));
-    const checks = [];
-    CON_DAYS.forEach(dd => {
-      grid.append(el('b', null, SHORT[dd.date] + ' ' + dd.date.slice(8, 10) + '.' + dd.date.slice(5, 7) + '.'));
-      Object.keys(MEAL).forEach(m => { const i = el('input'); i.type = 'checkbox'; i.setAttribute('aria-label', MEAL[m] + ' ' + DAYS[dd.date]); i.checked = !!(p && p.slots.some(s => s.day === dd.date && s.meal === m)); i.dataset.day = dd.date; i.dataset.meal = m; checks.push(i); grid.append(i); });
-    });
-    const lab = t => el('span', 'lbl', t);
-    f.append(lab('Titel'), title, lab('Hinweis'), note, act, lab('Offen ab (leer = sofort, auch vor der Con möglich)'), of, lab('Ernährungsformen'), dv, dg,
-      lab('Was wird abgefragt? „Ganzer Tag“ z. B., wenn der Tag bezahlt wird – auch wenn jemand nur abends kommt.'), grid, lab('Schluss für Ein- und Austragen: am Vortag um'), dl, err);
-    const save = btn('Speichern', 'btn-primary', async () => {
-      err.textContent = '';
-      try {
-        const slots = checks.filter(i => i.checked).map(i => { const prev = new Date(i.dataset.day + 'T12:00:00Z'); prev.setUTCDate(prev.getUTCDate() - 1); return {day: i.dataset.day, meal: i.dataset.meal, deadline: prev.toISOString().slice(0, 10) + ' ' + (dl.value || '21:00')}; });
-        await backend.saveMealPoll({id: p ? p.id : undefined, title: title.value.trim(), note: note.value.trim(), active: ai.checked, openFrom: of.value ? of.value.replace('T', ' ') : '', diets: [dvi.checked ? 'veg' : '', dgi.checked ? 'vegan' : ''].filter(Boolean), slots});
-        toast('Gespeichert'); openMealAdmin(); lastJson = ''; refresh();
-      } catch (e) { err.textContent = e.message; }
-    }, 'check');
-    const row = el('div', 'row2'); row.append(btn('Zurück', 'btn-ghost', openMealAdmin), save); f.append(row);
-    body.append(f); title.focus();
-  }
-  async function mealReportView(p){
-    const body = $('meal-body'); body.replaceChildren(el('p', 'help', 'Lädt …'));
-    try {
-      const r = await backend.mealReport(p.id); body.replaceChildren();
-      const csv = [['Tag', 'Mahlzeit', 'Name', 'Nickname', 'Ernährung', 'Hinweis'].join(';')];
-      r.poll.slots.forEach(s => {
-        const ppl = r.people.filter(x => x.slotId === s.id), it = el('div', 'gm-item');
-        it.append(el('div', 'gm-title', DAYS[s.day] + ' · ' + MEAL[s.meal] + ' – ' + mealCount(s.counts)));
-        const ul = el('div', 'gm-owners'); ppl.forEach(x => { const row = el('div', 'gm-row'); row.append(el('span', 'gm-name', withNick(x.name, x.nickname)), el('span', 'badge' + (x.diet !== 'normal' ? ' lend' : ''), DIET[x.diet])); if (x.note) row.append(el('span', 'gm-note', x.note)); ul.append(row);
-          csv.push([s.day, MEAL[s.meal], x.name, x.nickname, DIET[x.diet], x.note].map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(';')); });
-        if (!ppl.length) ul.append(el('p', 'help', 'Noch niemand.'));
-        it.append(ul); body.append(it);
-      });
-      const a = el('a', 'btn btn-soft'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv.join('\r\n')], {type: 'text/csv;charset=utf-8'})); a.download = 'essen-' + SLUG + '.csv'; a.append(icon('cal'), 'Liste als CSV (Excel)');
-      body.prepend(btn('Zurück', 'btn-ghost', openMealAdmin), a);
-    } catch (e) { body.replaceChildren(el('div', 'err', e.message)); }
   }
 
   /* ---------- Tisch-Chat ---------- */

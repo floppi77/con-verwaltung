@@ -1,6 +1,6 @@
 # Con-Anmeldung – Konzept (Phase 9)
 
-Stand: 2.12.2026, Wunsch des Users. 9a–9d und 9f fertig (2.12.2026); offen: 9e (alte Pinnwand-Einstellungen in die Verwaltung), Verknüpfung Anmeldung–Pinnwand. Entscheidungen unten.
+Stand: 2.12.2026, Wunsch des Users. 9a–9f fertig (2.12.2026); offen: Verknüpfung Anmeldung–Pinnwand. Entscheidungen unten.
 
 ## Ziel
 
@@ -59,7 +59,7 @@ Versand über das vorhandene Mail-Relay (Apps-Script im Google-Konto der Orga). 
 
 ## Einstellungsmenü für alle Geräte
 
-Das bisherige „Einstellungen“-Fenster wird zu einer eigenen **Verwaltungsseite** `…/c/<kürzel>/orga`:
+Das bisherige „Einstellungen“-Fenster ist jetzt eine eigene **Verwaltungsseite** `…/c/<kürzel>/verwaltung` (der Knopf „⚙️ Einstellungen“ auf der Pinnwand führt dorthin):
 
 - **Handy:** Liste der Bereiche → Bereich öffnet sich bildschirmfüllend, „Zurück“ oben links, Speichern-Leiste unten fest.
 - **iPad hoch / PC:** links die Bereiche (Con & Aussehen, Anmeldung, Zimmer, Verpflegung, Anmeldungen, Räume, Personen & PINs, Infos, Essensabfragen, Spiele & Flohmarkt, Orga-Links), rechts der Inhalt. Anmeldungen als Tabelle mit Detailspalte.
@@ -82,7 +82,7 @@ Das bisherige „Einstellungen“-Fenster wird zu einer eigenen **Verwaltungssei
 - ✅ **9b** Anmeldeseite mit Infotext, Bestätigungsmail, „Meine Anmeldung“ (ändern/stornieren).
 - ✅ **9c** Anmeldungen verwalten: Liste, Summen, bezahlt, Bemerkung, Zimmer, Warteliste/Nachrücken, Ghosten, CSV, Schlüssel-PDF, Mails.
 - ✅ **9d** Einladungen an die vorige Con, Versand über mehrere Tage, Abmelde-Link.
-- **9e** Neue Verwaltungsseite für Handy, iPad und PC (bestehende Einstellungen ziehen mit um).
+- ✅ **9e** Verwaltungsseite für Handy, iPad und PC; die Pinnwand-Einstellungen sind umgezogen: Con & Zeitraum, Aussehen, Räume, Personen & PINs, Mitteilungen & Essenszeiten, Essensabfragen, für den Admin Orga-Links und Admin-Passwort. Eine Speichern-Leiste für alle Formulare. Spiele & Flohmarkt prüft die Orga weiter direkt auf der Pinnwand.
 - ✅ **9f** Felder beim Tisch eröffnen wählbar, eigenes Feld.
 - Je Teil: lokal testen, dann nach OK veröffentlichen.
 
