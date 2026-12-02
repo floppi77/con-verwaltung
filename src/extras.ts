@@ -4,7 +4,6 @@ import { sha256Hex } from './crypto';
 import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf } from './con';
 import { line, multiline, nameKey, personName, nickname as nickInput } from './rules';
 import { findPerson } from './people';
-import { loadRegSettings } from './registration';
 import { logPromoted, waitIds, type TableRow } from './tables';
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
@@ -157,10 +156,11 @@ export async function broughtGames(_req: Request, env: Env, con: ConRow) {
 }
 
 /* Interesse an mitgebrachten Spielen: wer bestätigt angemeldet ist und bezahlt hat (kostenlos zählt als bezahlt).
-   Ohne eingeschaltete Anmeldung dürfen alle, die auf der Pinnwand angemeldet sind. */
+   Hat die Con gar keine Anmeldungen (nutzt die Anmeldung nicht), dürfen alle, die auf der Pinnwand angemeldet sind.
+   (Nicht am Schalter „Anmeldung ist offen“ festmachen – der geht nach Anmeldeschluss aus.) */
 async function interestRight(env: Env, con: ConRow, personId: string): Promise<{ ok: boolean; why: string }> {
-  const s = await loadRegSettings(env, con);
-  if (!s.enabled) return { ok: true, why: '' };
+  const any = await env.DB.prepare('SELECT 1 AS ok FROM registrations WHERE con_id = ? LIMIT 1').bind(con.id).first();
+  if (!any) return { ok: true, why: '' };
   const r = await env.DB.prepare(`SELECT g.status, (g.paid_ms IS NOT NULL OR COALESCE(g.amount_override, g.amount) = 0) AS paid
      FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.person_id = ? AND p.con_id = ?
      ORDER BY (g.status = 'confirmed') DESC, paid DESC LIMIT 1`).bind(personId, con.id).first<{ status: string; paid: number }>();

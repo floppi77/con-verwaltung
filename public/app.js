@@ -401,11 +401,12 @@ async function renderInvite(main, token) {
   const pw = el('input', { type: 'password', id: 'i-pw', autocomplete: 'new-password', required: true });
   const pw2 = el('input', { type: 'password', id: 'i-pw2', autocomplete: 'new-password', required: true });
   const go = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Zugang anlegen' });
+  const other = adminToken ? el('div', { class: 'err', text: 'Auf diesem Gerät ist schon jemand als Admin angemeldet' + (store.get(KEY_USER) ? ' („' + store.get(KEY_USER) + '“)' : '') + '. Dieser Link ist für „' + info.username + '“ – wer ihn annimmt, ist danach hier als „' + info.username + '“ angemeldet.' }) : null;
   const until = new Date(info.expiresMs).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const form = el('form', { class: 'card', novalidate: true },
     el('h2', { style: 'margin:0', text: 'Admin-Zugang einrichten' }),
     el('p', { class: 'help', text: 'Du wurdest als Admin für „' + (info.instanceName || 'Con-Verwaltung') + '“ eingeladen. Lege dein eigenes Passwort fest – danach bist du angemeldet. Der Link gilt einmal, bis ' + until + ' Uhr.' }),
-    err,
+    other, err,
     el('div', { class: 'f' }, el('label', { for: 'i-user', text: 'Dein Benutzername' }), user, el('p', { class: 'help', text: 'Damit meldest du dich künftig an (später änderbar).' })),
     el('div', { class: 'f' }, el('label', { for: 'i-pw', text: 'Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen.' })),
     el('div', { class: 'f' }, el('label', { for: 'i-pw2', text: 'Passwort wiederholen' }), pw2),

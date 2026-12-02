@@ -23,13 +23,13 @@ it('Interesse an mitgebrachten Spielen: nur bestätigt und bezahlt, je Titel ein
   expect((await call(C + 'games/interest', { title: 'azul ', on: true }, { person: bea })).data).toMatchObject({ on: true, count: 1 });
   expect((await call(C + 'games/interest', { title: 'Gibts nicht', on: true }, { person: bea })).status).toBe(404);
 
-  // Anmeldung an: Bea (nicht angemeldet) darf nicht mehr neu, Ida erst nach Bestätigung und Zahlung
+  // Anmeldung an: sobald es Anmeldungen gibt, darf Bea (nicht angemeldet) nicht mehr neu, Ida erst nach Bestätigung und Zahlung
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 5, dayGuests: true, overnight: false, prices: { dayGuest: 1000 } }, T);
+  const a = await call(C + 'anmeldung', { email: 'i@example.org', persons: [{ firstName: 'Ida', lastName: 'Interesse', stay: 'day', days: [day(21)] }] });
   const bi = (await call(C + 'games/interest', undefined, { person: bea })).data;
   expect(bi).toMatchObject({ allowed: false, keys: ['azul'] });
   expect(bi.why).toMatch(/Auf die Pinnwand/);
   expect((await call(C + 'games/interest', { title: 'Azul', on: false }, { person: bea })).data.count).toBe(0); // zurücknehmen geht immer
-  const a = await call(C + 'anmeldung', { email: 'i@example.org', persons: [{ firstName: 'Ida', lastName: 'Interesse', stay: 'day', days: [day(21)] }] });
   const me = (await call(C + 'anmeldung/meine', undefined, { reg: a.data.token })).data;
   const ida = (await call(C + 'anmeldung/pinnwand', { personId: me.persons[0].id, name: 'Ida I.', pin: '5927' }, { reg: a.data.token })).data.token;
   const no = await call(C + 'games/interest', { title: 'Azul', on: true }, { person: ida });
@@ -41,6 +41,10 @@ it('Interesse an mitgebrachten Spielen: nur bestätigt und bezahlt, je Titel ein
   expect(paid.status).toBeLessThan(300);
   expect((await call(C + 'games/interest', { title: 'Azul', on: true }, { person: ida })).data.count).toBe(1);
   expect((await call(C + 'games/interest', { title: 'AZUL', on: true }, { person: ida })).data.count).toBe(1); // nicht doppelt
+  // Anmeldeschluss (Anmeldung aus): die Regel gilt weiter
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: false, maxPeople: 5, dayGuests: true, overnight: false, prices: { dayGuest: 1000 } }, T);
+  expect((await call(C + 'games/interest', { title: 'Azul', on: true }, { person: bea })).status).toBe(403);
+  expect((await call(C + 'games/interest', undefined, { person: ida })).data.allowed).toBe(true);
   const g = (await call(C + 'games')).data;
   expect(g.interest).toEqual({ azul: 1 });
   expect(JSON.stringify(g)).not.toMatch(/Ida/); // wer Interesse hat, bleibt unsichtbar

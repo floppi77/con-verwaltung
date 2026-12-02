@@ -7,7 +7,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - **Mehrere Admins:** Anmeldung mit **Benutzername** und Passwort. Der Haupt-Admin (wer eingerichtet hat) lädt unter Verwaltung › Admin › **Admins** weitere ein: Einladungslink (7 Tage, einmal gültig), die Person legt ihr eigenes Passwort fest. Zugang zurücksetzen (neuer Link) und Entfernen wirken sofort auf allen Geräten. Jeder Admin hat seine eigene Zwei-Faktor-Anmeldung.
 - Bisheriger Admin heißt nach dem Update **„admin“** – unter Admin-Zugang änderbar. Solange es nur einen Admin gibt, geht die Anmeldung auch ohne Benutzernamen.
 - **Neuer Wiederherstellungscode** jederzeit unter Admin-Zugang (mit aktuellem Code aus der App).
-- **„Will ich spielen“ bei mitgebrachten Spielen:** Wer bestätigt angemeldet ist und bezahlt hat, zeigt Interesse; neben jedem Spiel zeigt eine **Heatmap**, wie viele es spielen wollen. Sortierung „Beliebteste zuerst“. Ohne Anmeldung dürfen alle auf der Pinnwand.
+- **„Will ich spielen“ bei mitgebrachten Spielen:** Wer bestätigt angemeldet ist und bezahlt hat, zeigt Interesse; neben jedem Spiel zeigt eine **Heatmap**, wie viele es spielen wollen. Sortierung „Beliebteste zuerst“. Bei Cons ohne Anmeldung dürfen alle auf der Pinnwand.
 - Aushang, Orga-Hinweise und Anleitung für Veranstalter nachgezogen.
 
 ## 0.12.0 – Dezember 2026
