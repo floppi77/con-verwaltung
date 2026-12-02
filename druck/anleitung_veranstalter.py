@@ -26,7 +26,7 @@ def build():
     c.setTitle('Con-Verwaltung – Anleitung für Veranstalter'); c.setAuthor('Con-Verwaltung')
     BOTTOM = 22 * mm
     page = [1]
-    logo = logo_image('', {}, '')
+    logo = logo_image('', {}, str(ROOT / 'public' / 'logo-512.png'))  # Logo der Con-Verwaltung
 
     def finish_page():
         c.setStrokeColor(BORDER); c.setLineWidth(0.8); c.line(M, 17 * mm, W - M, 17 * mm)

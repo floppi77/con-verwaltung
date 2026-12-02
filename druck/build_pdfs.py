@@ -13,7 +13,7 @@ Aufruf:
 Das Blatt ist dann ein Schlüssel: nicht aushängen, nicht ins Repo legen (druck/*.pdf ist ausgeschlossen).
 Benötigt: reportlab, Pillow, Noto-Schriften (/usr/share/fonts/noto).
 """
-import argparse, io, json, re, sys, urllib.request
+import argparse, io, json, re, sys, urllib.error, urllib.request
 from datetime import date
 from pathlib import Path
 
@@ -36,6 +36,7 @@ OUT = ROOT / 'druck'
 
 # Farben wie in der App (heller Modus)
 GREEN, GREEN_DARK, GREEN_SOFT = HexColor('#1e6b3c'), HexColor('#14482a'), HexColor('#e2efe5')
+INK, KICKER, SUBLINE, BASE = '#1a5c34', HexColor('#bfe3cc'), HexColor('#dcefe3'), '#1e6b3c'  # Farbschema der Con (siehe apply_theme)
 TEXT, MUTED, BORDER, SURFACE2 = HexColor('#17231c'), HexColor('#5b6a60'), HexColor('#e2dacb'), HexColor('#f4f1ea')
 GOLD, GOLD_SOFT, LIVE = HexColor('#8a5d12'), HexColor('#f7ead0'), HexColor('#b4380a')
 
@@ -82,8 +83,11 @@ def load_con(con_url):
         sys.exit('Bitte die Adresse der Pinnwand angeben, z. B. https://…workers.dev/c/meine-con')
     origin, slug = m.groups()
     req = urllib.request.Request(f'{origin}/api/c/{slug}/board', headers={'user-agent': 'con-verwaltung-druck'})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        con = json.load(r)['con']
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            con = json.load(r)['con']
+    except urllib.error.HTTPError as e:
+        sys.exit('Die Con „%s“ gibt es nicht oder sie ist noch ein Entwurf (HTTP %d). Erst veröffentlichen, dann drucken.' % (slug, e.code))
     return origin, slug, con
 
 
@@ -93,6 +97,42 @@ def span(con):
         return f'{WD[a.weekday()]}, {a.day}. {MON[a.month - 1]} {a.year}'
     left = f'{a.day}.' if a.month == b.month and a.year == b.year else f'{a.day}. {MON[a.month - 1]}' + ('' if a.year == b.year else f' {a.year}')
     return f'{WD[a.weekday()]}–{WD[b.weekday()]}, {left} – {b.day}. {MON[b.month - 1]} {b.year}'
+
+
+def mix(a, b, t):
+    """Farbe a zu Anteil t in Richtung b mischen (#rrggbb)."""
+    x, y = [int(a[i:i + 2], 16) for i in (1, 3, 5)], [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return '#' + ''.join('%02x' % round(p + (q - p) * t) for p, q in zip(x, y))
+
+
+def apply_theme(origin, slug):
+    """Farbschema der Con übernehmen: dieselben Farben wie auf der Pinnwand (hell), vom Server berechnet."""
+    global GREEN, GREEN_DARK, GREEN_SOFT, INK, KICKER, SUBLINE, BASE
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f'{origin}/c/{slug}/theme.css', headers={'user-agent': 'con-verwaltung-druck'}), timeout=20) as r:
+            css = r.read().decode()
+    except Exception as e:
+        print('Farbschema nicht ladbar (%s) – bleibe bei Grün.' % e)
+        return
+    m = re.search(r':root\{([^}]*)\}', css)
+    if not m:
+        return  # Grün: keine Überschreibung
+    v = dict(re.findall(r'(--[\w-]+):(#[0-9a-fA-F]{6})', m.group(1)))
+    BASE = v['--brand']
+    GREEN, GREEN_SOFT, INK = HexColor(BASE), HexColor(v['--brand-soft']), v['--brand-ink']
+    GREEN_DARK = HexColor(mix(BASE, '#000000', .32))
+    KICKER, SUBLINE = HexColor(mix(BASE, '#ffffff', .72)), HexColor(mix(BASE, '#ffffff', .86))
+
+
+def default_icon():
+    """Standard-Symbol der Pinnwand (Karte mit drei Punkten) in der Farbe der Con."""
+    s, img = 4, Image.new('RGBA', (2048, 2048), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((0, 0, 2047, 2047), radius=112 * s, fill=BASE)
+    d.rounded_rectangle((104 * s, 150 * s, 408 * s, 362 * s), radius=34 * s, fill='#fffdf9')
+    for cx, cy in ((186, 226), (256, 256), (326, 286)):
+        d.ellipse(((cx - 26) * s, (cy - 26) * s, (cx + 26) * s, (cy + 26) * s), fill=BASE)
+    return img.resize((512, 512), Image.LANCZOS)
 
 
 def logo_image(origin, con, path):
@@ -114,7 +154,7 @@ def logo_image(origin, con, path):
         print('Logo ist kein Rasterbild (z. B. SVG) – nehme das Standard-Symbol. Mit --logo ein PNG angeben.')
         img = None
     if img is None:
-        img = Image.open(ROOT / 'public' / 'icon-512.png').convert('RGBA')
+        img = default_icon()
     size = 600
     out = Image.new('RGBA', (size, size), (255, 255, 255, 0))
     mask = Image.new('L', (size, size), 0)
@@ -146,17 +186,18 @@ def rounded(c, x, y, w, h, r, fill=None, stroke=None, lw=1):
     c.restoreState()
 
 
-def header(c, logo, kicker, title, sub, band=GREEN):
+def header(c, logo, kicker, title, sub, band=None):
+    band = band or GREEN
     bh = 44 * mm
     c.setFillColor(band); c.rect(0, H - bh, W, bh, stroke=0, fill=1)
     ls = 30 * mm
     c.drawImage(logo, M, H - bh + (bh - ls) / 2, ls, ls, mask='auto')
     tx = M + ls + 7 * mm; tw = W - M - tx
-    c.setFillColor(HexColor('#bfe3cc')); c.setFont('Sans-Bold', 9.5)
+    c.setFillColor(KICKER); c.setFont('Sans-Bold', 9.5)
     c.drawString(tx, H - 15 * mm, kicker.upper())
     c.setFillColor(white); fs = fit_font(title, 'Sans-Black', 30, tw); c.setFont('Sans-Black', fs)
     c.drawString(tx, H - 27 * mm, title)
-    c.setFillColor(HexColor('#dcefe3')); fs = fit_font(sub, 'Sans-Medium', 12, tw, 8); c.setFont('Sans-Medium', fs)
+    c.setFillColor(SUBLINE); fs = fit_font(sub, 'Sans-Medium', 12, tw, 8); c.setFont('Sans-Medium', fs)
     c.drawString(tx, H - 35 * mm, sub)
     return H - bh
 
@@ -259,7 +300,7 @@ def build_public(logo, con, url, slug, kontakt):
     ]
     st, tw = style(9.1, 'Sans', TEXT, 11.8), W - 2 * M - 8 * mm
     for i, (t, body) in enumerate(helps):
-        pp = Paragraph('<font color="#1a5c34"><b>' + t + '</b></font>  ' + body, st); _, h = pp.wrap(tw, 1000)
+        pp = Paragraph('<font color="' + INK + '"><b>' + t + '</b></font>  ' + body, st); _, h = pp.wrap(tw, 1000)
         rh = h + 3.4 * mm
         if i % 2 == 0: rounded(c, M, y - rh, W - 2 * M, rh, 8, fill=GREEN_SOFT)
         pp.drawOn(c, M + 4 * mm, y - (rh + h) / 2)
@@ -292,7 +333,7 @@ def build_orga(logo, con, url, slug, orga_url):
         bh = 16 * mm
         c.setFillColor(GREEN_DARK); c.rect(0, H - bh, W, bh, stroke=0, fill=1)
         c.setFillColor(white); c.setFont('Sans-Black', 14); c.drawString(M, H - bh + 5.6 * mm, 'Orga-Hinweise')
-        c.setFont('Sans-Medium', 10); c.setFillColor(HexColor('#bfe3cc')); c.drawRightString(W - M, H - bh + 5.8 * mm, con['name'] + ' · Orga')
+        c.setFont('Sans-Medium', 10); c.setFillColor(KICKER); c.drawRightString(W - M, H - bh + 5.8 * mm, con['name'] + ' · Orga')
         return H - bh - 8 * mm
 
     def need(y, h):
@@ -426,6 +467,7 @@ if __name__ == '__main__':
     if a.orga_link and not a.orga_link.startswith(a.url + '?admin='):
         sys.exit('--orga-link muss zu dieser Con gehören (' + a.url + '?admin=…).')
     OUT.mkdir(exist_ok=True)
+    apply_theme(origin, slug)
     logo = logo_image(origin, con, a.logo)
     print(build_public(logo, con, a.url, slug, a.kontakt))
     print(build_orga(logo, con, a.url, slug, a.orga_link))
