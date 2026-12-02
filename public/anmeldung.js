@@ -285,6 +285,7 @@ function showMine(o = {}) {
         rule(p.stay) !== 'none' ? [el('dt', { text: 'Essen' }), el('dd', { text: p.meals ? 'ja' + (p.diet === 'veg' ? ', vegetarisch' : p.diet === 'vegan' ? ', vegan' : '') : 'nein' })] : null,
         p.roommateWish ? [el('dt', { text: 'Zimmerwunsch' }), el('dd', { text: p.roommateWish })] : null,
         p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
+    m.boardOk ? boardCard(m) : null,
     m.status !== 'cancelled' ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Kosten' }),
       el('div', { class: 'cost' },
@@ -306,6 +307,58 @@ function showMine(o = {}) {
       el('button', { class: 'btn btn-ghost', type: 'button', text: 'Andere Anmeldung', onclick: () => { store.set(''); mine = null; showForm(); } })),
     !m.canEdit && m.status !== 'cancelled' ? el('p', { class: 'help', text: 'Ändern geht nur noch über die Orga.' }) : null,
   ].filter(Boolean));
+}
+
+/* ---------- Pinnwand-Zugang: angemeldete Personen kommen ohne Umweg auf die Pinnwand ---------- */
+const boardOpen = new Set(), boardHere = new Set();
+function handoff(r) {
+  const k = 'cv.' + SLUG + '.handoff';
+  try { const h = JSON.parse(localStorage.getItem(k) || '[]'); h.push({ token: r.token, person: r.person }); localStorage.setItem(k, JSON.stringify(h.slice(-10))); } catch { /* privat */ }
+}
+async function boardGo(p, body, btn) {
+  btn.disabled = true;
+  try {
+    let r;
+    try { r = await api('anmeldung/pinnwand', { personId: p.id, ...body }, token()); }
+    catch (e) {
+      if (!(e.data && e.data.claimName)) throw e;
+      if (!confirm('„' + e.data.claimName + '“ steht schon auf der Pinnwand – eingetragen von jemand anderem, ohne Handy. Bist du das? Dann übernimmst du diese Einträge mit deiner neuen PIN.')) return;
+      r = await api('anmeldung/pinnwand', { personId: p.id, ...body, claim: true }, token());
+    }
+    handoff(r); boardHere.add(p.id); boardOpen.delete(p.id);
+    mine = await api('anmeldung/meine', undefined, token()); showMine();
+    toast(r.person.name + (r.created ? ' steht jetzt auf der Pinnwand.' : ' ist auf diesem Gerät angemeldet.') + ' Weiter mit „Zur Pinnwand“.', 6000);
+  } catch (e) { toast(e.message, 7000); }
+  finally { btn.disabled = false; }
+}
+function boardCard(m) {
+  const rows = m.persons.map(p => {
+    const who = p.firstName + ' ' + p.lastName;
+    if (p.board) {
+      const b = el('button', { class: 'btn btn-soft btn-sm', type: 'button', text: boardHere.has(p.id) ? 'Auf diesem Gerät angemeldet ✓' : 'Auf diesem Gerät anmelden', onclick: () => boardGo(p, {}, b) });
+      return el('div', { class: 'board-row' }, el('div', null, el('b', { text: who }), el('small', { text: 'Auf der Pinnwand als „' + p.board.name + '“' + (p.board.nickname ? ' (' + p.board.nickname + ')' : '') })), b);
+    }
+    if (!boardOpen.has(p.id)) return el('div', { class: 'board-row' }, el('div', null, el('b', { text: who }), el('small', { text: 'Noch nicht auf der Pinnwand' })),
+      el('button', { class: 'btn btn-primary btn-sm', type: 'button', text: 'Auf die Pinnwand', onclick: () => { boardOpen.add(p.id); showMine(); } }));
+    const name = el('input', { type: 'text', maxlength: 12, value: p.boardSuggest.name, autocomplete: 'off' });
+    const nick = el('input', { type: 'text', maxlength: 8, value: p.boardSuggest.nickname, autocomplete: 'off' });
+    const pin = el('input', { type: 'password', inputmode: 'numeric', maxlength: 4, autocomplete: 'new-password', placeholder: '4 Ziffern' });
+    const go = el('button', { class: 'btn btn-primary', type: 'button', text: 'Auf die Pinnwand', onclick: () => {
+      if (!name.value.trim()) { name.focus(); return toast('Bitte einen Namen für die Pinnwand eingeben.'); }
+      if (!/^\d{4}$/.test(pin.value)) { pin.focus(); return toast('Die PIN hat genau 4 Ziffern.'); }
+      boardGo(p, { name: name.value.trim(), nickname: nick.value.trim(), pin: pin.value }, go);
+    } });
+    pin.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
+    return el('div', { class: 'board-form' }, el('b', { text: who }),
+      el('div', { class: 'cols' }, field('Name auf der Pinnwand', name, 'Höchstens 12 Zeichen, so sehen ihn alle.'), field('Nickname', nick, null, 'freiwillig')),
+      field('PIN', pin, 'Selbst gewählt, 4 Ziffern. Damit meldest du dich auf anderen Geräten an.'),
+      el('p', { class: 'help', text: 'Schon auf der Pinnwand? Dann genau diesen Namen und deine bisherige PIN eingeben – dann wird beides verknüpft.' }),
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => { boardOpen.delete(p.id); showMine(); } }), go));
+  });
+  return el('div', { class: 'card vw-sec' },
+    el('h3', { text: 'Pinnwand' }),
+    el('p', { class: 'help', text: 'Auf der Pinnwand verabredet ihr euch zu Spielen. Hier kommt jede Person mit einem Klick dorthin – ohne erneutes Eintippen.' }),
+    ...rows);
 }
 
 start();

@@ -44,3 +44,11 @@ details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex
 .linkbox input{flex:1;min-width:0}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
 .danger-link{color:var(--danger)!important}
+
+/* Pinnwand-Zugang in „Meine Anmeldung“ */
+.board-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border)}
+.board-row>div{flex:1 1 200px;display:grid;gap:2px;min-width:0}
+.board-row small{color:var(--muted);font-size:13px}
+.board-form{display:grid;gap:12px;padding:12px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
+.board-form .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.board-form input[type=password]{max-width:10em;letter-spacing:.2em}

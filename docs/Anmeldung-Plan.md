@@ -1,6 +1,6 @@
 # Con-Anmeldung – Konzept (Phase 9)
 
-Stand: 2.12.2026, Wunsch des Users. 9a–9f fertig (2.12.2026); offen: Verknüpfung Anmeldung–Pinnwand. Entscheidungen unten.
+Stand: 2.12.2026, Wunsch des Users. 9a–9f und die Verknüpfung Anmeldung–Pinnwand fertig (2.12.2026). Entscheidungen unten.
 
 ## Ziel
 
@@ -70,7 +70,7 @@ Das bisherige „Einstellungen“-Fenster ist jetzt eine eigene **Verwaltungssei
 1. **Begrenzte Plätze mit Warteliste** – entschieden, siehe unten (Nachrücken nur durch die Orga).
 2. **Kosten automatisch berechnen** – entschieden, siehe unten.
 3. **Zahlungsfrist und Erinnerung:** Mail „noch nicht bezahlt“ an alle Offenen mit einem Klick.
-4. **Pinnwand-Zugang aus der Anmeldung:** Wer angemeldet ist, kommt über „Meine Anmeldung“ direkt auf die Pinnwand (Name vorbelegt, PIN wählen); Pinnwand-Name aus Vorname + Initial oder Nickname.
+4. ✅ **Pinnwand-Zugang aus der Anmeldung (2.12.):** In „Meine Anmeldung“ kommt jede bestätigte Person mit „Auf die Pinnwand“ dorthin – Name vorbelegt („Vorname N.“, Nickname übernommen), PIN selbst wählen. Wer schon auf der Pinnwand steht, gibt denselben Namen und die bisherige PIN ein; „ohne Handy“ Eingetragene übernehmen ihre Einträge. Einmal verknüpft, meldet derselbe Knopf die Person auf einem neuen Gerät ohne PIN an (der persönliche Anmelde-Link genügt). Die Orga sieht in der Liste „Pinnwand: Name“ und kann von Hand verknüpfen oder lösen. Warteliste: kein Zugang.
 5. **Check-in vor Ort:** Orga hakt „angekommen“ ab (Liste nach Anreisetag).
 6. **Namensschilder/Zimmerliste als PDF** aus den Anmeldungen.
 7. **Minderjährige:** Häkchen „unter 18“ (mit Begleitperson) – nur wenn die Orga das abfragen will.

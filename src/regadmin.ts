@@ -17,16 +17,17 @@ const STATUS = ['confirmed', 'waitlist', 'ghost', 'cancelled'] as const;
 interface Reg { id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
   paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number }
 interface Per { id: string; registration_id: string; sort: number; first_name: string; last_name: string; nickname: string; email: string | null; stay: string; days: string;
-  lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null }
+  lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null; person_id: string | null }
 
 async function loadAll(env: Env, con: ConRow) {
-  const [regs, pers, types, rooms] = await Promise.all([
+  const [regs, pers, types, rooms, board] = await Promise.all([
     env.DB.prepare('SELECT * FROM registrations WHERE con_id = ? ORDER BY created_ms').bind(con.id).all<Reg>(),
     env.DB.prepare('SELECT * FROM registrants WHERE con_id = ? ORDER BY registration_id, sort').bind(con.id).all<Per>(),
     env.DB.prepare('SELECT id, name, short, beds, sort FROM lodging_types WHERE con_id = ? ORDER BY sort, name').bind(con.id).all<{ id: string; name: string; short: string; beds: number; sort: number }>(),
     env.DB.prepare('SELECT id, type_id, label, sort FROM lodgings WHERE con_id = ? ORDER BY sort').bind(con.id).all<{ id: string; type_id: string; label: string; sort: number }>(),
+    env.DB.prepare('SELECT id, name, nickname FROM people WHERE con_id = ?').bind(con.id).all<{ id: string; name: string; nickname: string }>(),
   ]);
-  return { regs: regs.results, pers: pers.results, types: types.results, rooms: rooms.results };
+  return { regs: regs.results, pers: pers.results, types: types.results, rooms: rooms.results, board: board.results };
 }
 const refOf = (prefix: string, n: number) => (prefix ? prefix + '-' : '') + String(n).padStart(4, '0');
 
@@ -36,12 +37,14 @@ export async function regList(req: Request, env: Env, con: ConRow) {
   const [s, d] = await Promise.all([loadRegSettings(env, con), loadAll(env, con)]);
   const statusOf = new Map(d.regs.map(r => [r.id, r.status]));
   const typeName = new Map(d.types.map(t => [t.id, t.name])), roomLabel = new Map(d.rooms.map(r => [r.id, r.label]));
+  const boardName = new Map(d.board.map(b => [b.id, b.name + (b.nickname ? ' (' + b.nickname + ')' : '')]));
   const byReg = new Map<string, Per[]>();
   for (const p of d.pers) { if (!byReg.has(p.registration_id)) byReg.set(p.registration_id, []); byReg.get(p.registration_id)!.push(p); }
   const person = (p: Per) => ({
     id: p.id, firstName: p.first_name, lastName: p.last_name, nickname: p.nickname, email: p.email, stay: p.stay, days: JSON.parse(p.days || '[]'),
     lodgingTypeId: p.lodging_type_id, typeName: p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', lodgingId: p.lodging_id, roomLabel: p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
     meals: !!p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommate_wish, checkedInMs: p.checked_in_ms,
+    board: p.person_id ? boardName.get(p.person_id) || null : null, boardId: p.person_id,
   });
   const registrations = d.regs.map(r => ({
     id: r.id, ref: refOf(s.refPrefix, r.ref_no), refNo: r.ref_no, email: r.email, status: r.status, statusMs: r.status_ms, createdMs: r.created_ms, updatedMs: r.updated_ms,
@@ -167,6 +170,22 @@ export async function checkIn(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
   const p = await perRow(env, con, id), on = (await readBody(req)).in !== false;
   await env.DB.prepare('UPDATE registrants SET checked_in_ms = ? WHERE id = ?').bind(on ? (p.checked_in_ms || Date.now()) : null, p.id).run();
+  return json({ ok: true });
+}
+
+/** Orga: angemeldete Person mit einer Pinnwand-Person verknüpfen (personId) oder lösen (null). */
+export async function linkBoard(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const p = await perRow(env, con, id), want = (await readBody(req)).personId;
+  if (want === null || want === '') {
+    await env.DB.prepare('UPDATE registrants SET person_id = NULL WHERE id = ?').bind(p.id).run();
+    return json({ ok: true });
+  }
+  const b = await env.DB.prepare('SELECT id, name FROM people WHERE id = ? AND con_id = ?').bind(String(want), con.id).first<{ id: string; name: string }>();
+  if (!b) return fail(404, 'Diese Pinnwand-Person gibt es nicht (mehr).');
+  const other = await env.DB.prepare('SELECT first_name, last_name FROM registrants WHERE person_id = ? AND id != ?').bind(b.id, p.id).first<{ first_name: string; last_name: string }>();
+  if (other) fail(409, '„' + b.name + '“ ist schon mit ' + other.first_name + ' ' + other.last_name + ' verknüpft.');
+  await env.DB.prepare('UPDATE registrants SET person_id = ? WHERE id = ?').bind(b.id, p.id).run();
   return json({ ok: true });
 }
 

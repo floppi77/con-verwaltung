@@ -339,12 +339,16 @@ function examples() {
 }
 
 /* ---------- Teilnehmende (9c) ---------- */
-let list = null, listLoading = null, regFilter = 'active', regQuery = '';
+let list = null, listLoading = null, listErr = '', boardPeople = [], regFilter = 'active', regQuery = '';
 const openRegs = new Set();
 function loadList(force) {
   if (listLoading) return listLoading;
   if (list && !force) return Promise.resolve(list);
-  listLoading = api('orga/anmeldung/liste').then(d => { list = d; return d; }).catch(e => { toast(e.message, 6000); throw e; }).finally(() => { listLoading = null; render(); });
+  listErr = '';
+  // Pinnwand-Personen für „verknüpfen“ gleich mitladen (Fehler dort sind nicht schlimm)
+  listLoading = Promise.all([api('orga/anmeldung/liste'), api('orga/people').catch(() => ({ people: [] }))])
+    .then(([d, pp]) => { list = d; boardPeople = pp.people || []; return d; })
+    .catch(e => { listErr = e.message; throw e; }).finally(() => { listLoading = null; render(); });
   return listLoading;
 }
 const ST = { confirmed: ['Angemeldet', 'active'], waitlist: ['Warteliste', 'draft'], ghost: ['Geghostet', 'ghost'], cancelled: ['Storniert', 'cancelled'] };
@@ -356,7 +360,10 @@ function nightsTxt(days) {
   const n = days.length, run = days.every((d, i) => !i || plus1(days[i - 1]) === d);
   return run ? fmtDate(days[0]) + ' – ' + fmtDate(plus1(days[n - 1])) + ' (' + n + (n === 1 ? ' Nacht' : ' Nächte') + ')' : days.map(fmtDate).join(', ') + ' (Anreise)';
 }
-const loading = () => { loadList(); return el('p', { class: 'help', text: 'Lädt …' }); };
+// Ladefehler: Meldung mit „Neu laden“ statt Dauerschleife
+const loading = () => listErr
+  ? el('div', { class: 'warn', role: 'alert' }, el('p', { style: 'margin:0 0 8px', text: listErr }), el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => loadList(true).catch(() => {}) }, 'Neu laden'))
+  : (loadList().catch(() => {}), el('p', { class: 'help', text: 'Lädt …' }));
 async function act(path, body, ok) {
   try {
     const r = await api(path, body);
@@ -401,7 +408,7 @@ function secRegs() {
     el('div', { class: 'reg-tools' }, search,
       el('select', { 'aria-label': 'Filter', onchange: e => { regFilter = e.target.value; render(); } },
         filters.map(([k, t, fn]) => el('option', { value: k, selected: k === regFilter ? true : null }, t + ' (' + regs.filter(fn).length + ')'))),
-      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => loadList(true) }, 'Neu laden')),
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => loadList(true).catch(e => toast(e.message, 6000)) }, 'Neu laden')),
     shown.length ? el('div', { class: 'regs' }, shown.map((r, i) => regCard(r, regFilter === 'waitlist' ? i + 1 : 0)))
       : el('p', { class: 'help', text: regs.length ? 'Keine Anmeldung passt zu Filter oder Suche.' : 'Noch keine Anmeldungen.' }),
     el('p', { class: 'help' }, 'Jemanden selbst eintragen (z. B. ohne Internet): auf der ', el('a', { href: '/c/' + SLUG + '/anmeldung', target: '_blank', rel: 'noopener' }, 'Anmeldeseite'),
@@ -475,9 +482,23 @@ function personRow(r, p) {
     el('div', { class: 'help', text: bits.join(' · ') }),
     p.allergies ? el('div', { class: 'help' }, el('b', { text: 'Allergien: ' }), p.allergies) : null,
     p.roommateWish ? el('div', { class: 'help' }, el('b', { text: 'Zimmerwunsch: ' }), p.roommateWish) : null,
+    r.status === 'confirmed' ? boardLine(p) : null,
     r.status === 'confirmed' ? el('div', { class: 'per-tools' },
       p.stay === 'night' ? roomSelect(p) : null,
       el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: !!p.checkedInMs, onchange: e => act('orga/anmeldung/person/' + p.id + '/checkin', { in: e.target.checked }, e.target.checked ? fullName(p) + ' ist da.' : 'Check-in zurückgenommen.') }), 'angekommen')) : null);
+}
+
+/** Pinnwand-Verknüpfung einer angemeldeten Person: Name auf der Pinnwand, von Hand verknüpfen oder lösen. */
+function boardLine(p) {
+  const taken = new Set(list.registrations.flatMap(r => r.persons.map(x => x.boardId)).filter(Boolean));
+  const sel = el('select', { 'aria-label': 'Pinnwand-Person für ' + fullName(p), onchange: e => {
+    const v = e.target.value;
+    act('orga/anmeldung/person/' + p.id + '/pinnwand', { personId: v || null }, v ? 'Verknüpft.' : 'Verknüpfung gelöst.');
+  } },
+    el('option', { value: '', text: p.board ? '– Verknüpfung lösen –' : 'Mit Pinnwand-Person verknüpfen …' }),
+    boardPeople.filter(b => b.id === p.boardId || !taken.has(b.id)).map(b => el('option', { value: b.id, selected: b.id === p.boardId ? true : null, text: b.name + (b.nickname ? ' (' + b.nickname + ')' : '') })));
+  return el('div', { class: 'per-tools' },
+    el('span', { class: 'badge ' + (p.board ? 'active' : ''), text: p.board ? 'Pinnwand: ' + p.board : 'Nicht auf der Pinnwand' }), sel);
 }
 
 /* Zimmerplan */

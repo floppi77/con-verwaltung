@@ -11,6 +11,14 @@ window.createConBackend = function (slug, opts) {
   let people = {};
   try { people = JSON.parse(ls.get(KEY_PEOPLE) || '{}') || {}; } catch { people = {}; }
   const savePeople = () => { ls.set(KEY_PEOPLE, JSON.stringify(people)); try { registerPersons(); } catch { /* vor dem Start */ } };
+  // Übergabe von der Anmeldeseite („Auf die Pinnwand“): dort angemeldete Personen übernehmen
+  try {
+    const KEY_HANDOFF = 'cv.' + slug + '.handoff', h = JSON.parse(ls.get(KEY_HANDOFF) || '[]');
+    if (Array.isArray(h) && h.length) {
+      for (const x of h) if (x && x.token && x.person) people[nameKey(x.person.name)] = { token: x.token, id: x.person.id, name: x.person.name, nickname: x.person.nickname || '' };
+      ls.set(KEY_HANDOFF, null); ls.set(KEY_PEOPLE, JSON.stringify(people));
+    }
+  } catch { /* kaputte Übergabe ignorieren */ }
   let orgaToken = ls.get(KEY_ORGA) || '';
   const adminToken = () => ls.get('cv.adminToken') || '';
   const orgaAuth = () => orgaToken || adminToken();

@@ -24,7 +24,10 @@ export const findPerson = (env: Env, con: ConRow, name: string) =>
  *  - Name ohne PIN (von Gastgeber/Orga „ohne Handy“ eingetragen): Rückfrage; mit claim=true PIN festlegen und übernehmen.
  */
 export async function identify(req: Request, env: Env, con: ConRow) {
-  const b = await readBody(req);
+  return json(await identifyCore(req, env, con, await readBody(req)));
+}
+/** Kern von „identify“ – auch für den Pinnwand-Zugang aus der Anmeldung (gleiche Regeln und Sperren). */
+export async function identifyCore(req: Request, env: Env, con: ConRow, b: Record<string, unknown>) {
   const raw = String(b.name ?? '').trim();
   if (!raw) throw new ApiError(400, 'Bitte deinen Namen eingeben.');
   const key = nameKey(raw), ipKey = 'pin:' + con.id + ':' + key + ':' + clientIp(req), dayKey = 'pinday:' + con.id + ':' + key;
@@ -44,7 +47,7 @@ export async function identify(req: Request, env: Env, con: ConRow) {
     await clearFails(env, ipKey);
     const s = await newPersonSession(env, con, existing.id);
     await s.stmt.run();
-    return json({ token: s.token, person: publicPerson(existing), created: false });
+    return { token: s.token, person: publicPerson(existing), created: false };
   }
 
   if (existing && !existing.pin_hash) {
@@ -55,7 +58,7 @@ export async function identify(req: Request, env: Env, con: ConRow) {
       env.DB.prepare('UPDATE people SET pin_hash = ?, pin_salt = ?, nickname = ? WHERE id = ? AND pin_hash IS NULL').bind(await pinHash(pin, salt), salt, nick, existing.id),
       s.stmt, logStmt(env, { con: con.id, action: 'uebernommen', person: existing.name, actor: existing.name }), bump(env, con.id),
     ]);
-    return json({ token: s.token, person: { ...publicPerson(existing), nickname: nick, hasPin: true }, created: false, claimed: true });
+    return { token: s.token, person: { ...publicPerson(existing), nickname: nick, hasPin: true }, created: false, claimed: true };
   }
 
   const name = personName(raw), nick = nickname(b.nickname), pin = strongPin(b.pin), salt = randomToken(12), id = crypto.randomUUID();
@@ -70,7 +73,13 @@ export async function identify(req: Request, env: Env, con: ConRow) {
     if (/UNIQUE/i.test(String((e as Error)?.message))) throw new ApiError(409, 'Den Namen „' + name + '“ hat gerade jemand anderes gewählt. Bitte einen anderen nehmen.');
     throw e;
   }
-  return json({ token: s.token, person: { id, name, nickname: nick, hasPin: true, hasEmail: false }, created: true });
+  return { token: s.token, person: { id, name, nickname: nick, hasPin: true, hasEmail: false }, created: true };
+}
+/** Neue Anmeldung auf diesem Gerät für eine bekannte Person (Pinnwand-Zugang aus „Meine Anmeldung“). */
+export async function sessionFor(env: Env, con: ConRow, p: PersonRow) {
+  const s = await newPersonSession(env, con, p.id);
+  await s.stmt.run();
+  return { token: s.token, person: publicPerson(p) };
 }
 
 /** Welche der gespeicherten Tokens gelten noch? (Ein Gerät kann mehrere Personen halten.) */

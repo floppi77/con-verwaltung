@@ -1,6 +1,8 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
-import { type ConRow, orgaOf, range, settingsOf } from './con';
+import { type ConRow, type PersonRow as BoardPerson, orgaOf, range, settingsOf } from './con';
+import { identifyCore, sessionFor } from './people';
+import { NAME_MAX, NICK_MAX } from './rules';
 import { line, multiline } from './rules';
 import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clientIp, recordFail } from './lock';
@@ -116,7 +118,13 @@ const DIET: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'v
 const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 
 interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number }
-interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string }
+interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null }
+/** Vorschlag für den Pinnwand-Namen (höchstens 12 Zeichen): „Vorname N.“, sonst der Vorname gekürzt. */
+export function boardNameOf(first: string, last: string): string {
+  const f = [...first.trim()], l = [...last.trim()];
+  const full = f.join('') + (l.length ? ' ' + l[0] + '.' : '');
+  return [...full].length <= NAME_MAX ? full : f.slice(0, NAME_MAX).join('');
+}
 const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, email: r.email, stay: r.stay,
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish });
 
@@ -125,11 +133,19 @@ async function view(env: Env, con: ConRow, reg: RegRow) {
     env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), w = windowOf(s, con);
   const c = costOf(s, tmap, persons), amount = reg.amount_override ?? reg.amount;
+  // Pinnwand-Verknüpfung je Person (Name auf der Pinnwand) und Vorschlag für neue
+  const ids = rows.results.map(r => r.person_id).filter(Boolean) as string[];
+  const linked = new Map<string, { id: string; name: string; nickname: string }>(ids.length ? (await env.DB.prepare('SELECT id, name, nickname FROM people WHERE id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all<{ id: string; name: string; nickname: string }>()).results.map(p => [p.id, p] as const) : []);
   return {
     ref: refText(s, reg.ref_no), email: reg.email, note: reg.note, inviteOk: !!reg.invite_ok, createdMs: reg.created_ms,
     // Geghostete sehen einen normalen Wartelistenplatz
     status: reg.status === 'ghost' ? 'waitlist' : reg.status,
-    persons: persons.map((p, i) => ({ ...p, typeName: p.lodgingTypeId ? tmap.get(p.lodgingTypeId)?.name || '' : '', cost: c.lines[i] })),
+    persons: persons.map((p, i) => {
+      const r = rows.results[i], b = r.person_id ? linked.get(r.person_id) : undefined;
+      return { ...p, typeName: p.lodgingTypeId ? tmap.get(p.lodgingTypeId)?.name || '' : '', cost: c.lines[i],
+        board: b ? { name: b.name, nickname: b.nickname } : null, boardSuggest: { name: boardNameOf(p.firstName, p.lastName), nickname: [...p.nickname].slice(0, NICK_MAX).join('') } };
+    }),
+    boardOk: reg.status === 'confirmed' && con.status !== 'archived',
     amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount,
     paid: !!reg.paid_ms, paymentText: s.paymentText,
     canEdit: reg.status !== 'cancelled' && Date.now() < w.editUntil, editUntilMs: w.editUntil, editUntilText: whenText(w.editUntil, con.time_zone),
@@ -197,11 +213,11 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   later(env, confirmMail(env, con, reg, token, new URL(req.url).origin, 'neu'));
   return json({ ok: true, token, status, ref: refText(s, reg.ref_no), mailReady }, 201);
 }
-const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { lodging_id?: string | null; person_id?: string | null } = {}) =>
-  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(crypto.randomUUID(), regId, con.id, i, p.firstName, p.lastName, p.nickname, p.email, p.stay, JSON.stringify(p.days), p.lodgingTypeId,
-      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null);
+const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null } = {}) =>
+  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(keep.id || crypto.randomUUID(), regId, con.id, i, p.firstName, p.lastName, p.nickname, p.email, p.stay, JSON.stringify(p.days), p.lodgingTypeId,
+      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null);
 
 /* ---------- „Meine Anmeldung“ ---------- */
 async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {
@@ -229,7 +245,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   // Bestätigte Anmeldung: Platz und Betten müssen weiter reichen (ohne die eigene Belegung gerechnet)
   if (reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), f.persons))
     fail(409, 'Dafür ist kein Platz mehr frei (Personenzahl oder Zimmerart). Bitte wende dich an die Orga.');
-  const old = (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ?').bind(reg.id).all<PersonRow & { person_id: string | null }>()).results;
+  const old = (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ?').bind(reg.id).all<PersonRow>()).results;
   const byId = new Map(old.map(o => [o.id, o]));
   const amount = costOf(s, types, f.persons).total, now = Date.now();
   await env.DB.batch([
@@ -237,7 +253,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     ...f.persons.map((p, i) => {
       const o = p.id ? byId.get(p.id) : undefined;
       // Zugewiesenes Zimmer bleibt, solange die Zimmerart gleich bleibt; die Pinnwand-Verknüpfung bleibt immer
-      return insertPerson(env, con, reg.id, i, p, { lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null });
+      return insertPerson(env, con, reg.id, i, p, { id: o?.id, lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null });
     }),
     env.DB.prepare('UPDATE registrations SET email = ?, note = ?, invite_ok = ?, amount = ?, updated_ms = ? WHERE id = ?').bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, reg.id),
   ]);
@@ -271,4 +287,33 @@ export async function resendLink(req: Request, env: Env, con: ConRow, url: URL) 
   await env.DB.prepare('UPDATE registrations SET token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
   await later(env, confirmMail(env, con, reg, token, url.origin, 'link'));
   return done;
+}
+
+/* ---------- Pinnwand-Zugang aus „Meine Anmeldung“ ---------- */
+/**
+ * Eine Person dieser Anmeldung bekommt Zugang zur Pinnwand (nur bestätigte Anmeldungen).
+ *  - schon verknüpft: neue Anmeldung auf diesem Gerät, ohne PIN (der Anmelde-Link genügt als Ausweis);
+ *  - sonst wie „identify“ auf der Pinnwand: neuer Name + PIN, oder vorhandener Name mit seiner PIN, oder
+ *    „ohne Handy“ eingetragener Name mit claim – danach ist die Pinnwand-Person mit der Anmeldung verknüpft.
+ */
+export async function boardAccess(req: Request, env: Env, con: ConRow) {
+  const reg = await regOf(req, env, con);
+  if (reg.status !== 'confirmed') fail(409, 'Auf die Pinnwand geht es, sobald deine Anmeldung bestätigt ist.');
+  if (con.status === 'archived') fail(409, 'Diese Con ist archiviert.');
+  const b = await readBody(req);
+  const r = await env.DB.prepare('SELECT * FROM registrants WHERE id = ? AND registration_id = ?').bind(String(b.personId ?? ''), reg.id).first<PersonRow>();
+  if (!r) return fail(404, 'Diese Person gehört nicht (mehr) zu deiner Anmeldung. Bitte die Seite neu laden.');
+  if (r.person_id) {
+    const p = await env.DB.prepare('SELECT * FROM people WHERE id = ? AND con_id = ?').bind(r.person_id, con.id).first<BoardPerson>();
+    if (p) return json(await sessionFor(env, con, p));
+  }
+  const res = await identifyCore(req, env, con, { name: b.name, nickname: b.nickname, pin: b.pin, claim: b.claim === true });
+  // Eine Pinnwand-Person gehört zu höchstens einer angemeldeten Person
+  const other = await env.DB.prepare('SELECT 1 AS x FROM registrants WHERE person_id = ? AND id != ?').bind(res.person.id, r.id).first();
+  if (other) {
+    await env.DB.prepare('DELETE FROM person_sessions WHERE token_hash = ?').bind(await sha256Hex(res.token)).run();
+    fail(409, '„' + res.person.name + '“ ist schon mit einer anderen Anmeldung verknüpft. Bitte einen anderen Namen wählen.');
+  }
+  await env.DB.prepare('UPDATE registrants SET person_id = ? WHERE id = ?').bind(res.person.id, r.id).run();
+  return json({ token: res.token, person: res.person, created: res.created, claimed: !!res.claimed });
 }
