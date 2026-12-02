@@ -20,9 +20,10 @@ function el(tag, attrs, ...kids) {
   for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
   return n;
 }
-async function api(path, body, reg) {
+async function api(path, body, reg, inviteTok) {
   const headers = { 'content-type': 'application/json' };
   if (reg) headers['x-reg'] = reg;
+  if (inviteTok) headers['x-invite'] = inviteTok;
   const t = (() => { try { return localStorage.getItem('cv.' + SLUG + '.orgaSession') || localStorage.getItem('cv.adminToken') || ''; } catch { return ''; } })();
   if (t && path === 'anmeldung' && body) headers.authorization = 'Bearer ' + t; // Orga darf auch außerhalb der Anmeldezeit eintragen
   let res;
@@ -64,6 +65,7 @@ function richText(t) {
 let F = null;        // Formulardaten der Con (GET anmeldung)
 let mine = null;     // eigene Anmeldung (GET anmeldung/meine)
 let form = null;     // bearbeitete Eingaben
+let invite = null;   // Vorbelegung aus einem Einladungslink
 const token = () => store.get();
 const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '' });
 const rule = stay => F.meals[stay === 'night' ? 'night' : 'day'];
@@ -90,8 +92,9 @@ function personCost(p) {
 async function start() {
   $('to-board').href = '/c/' + SLUG;
   $('home').href = '/c/' + SLUG + '/anmeldung';
-  const m = location.hash.match(/^#t=([\w-]{20,})$/);
-  if (m) { store.set(m[1]); try { history.replaceState(null, '', location.pathname); } catch { /* egal */ } }
+  const m = location.hash.match(/^#t=([\w-]{20,})$/), mi = location.hash.match(/^#i=([\w-]{20,})$/), mo = location.hash.match(/^#abmelden=([\w-]{20,})$/);
+  if (m) store.set(m[1]);
+  if (m || mi || mo) { try { history.replaceState(null, '', location.pathname); } catch { /* egal */ } }
   try {
     F = await api('anmeldung');
     document.title = 'Anmeldung · ' + F.con.name; $('con-name').textContent = F.con.name;
@@ -100,6 +103,13 @@ async function start() {
   } catch (e) {
     $('main').replaceChildren(el('div', { class: 'card lock' }, el('div', { style: 'font-size:40px', text: '🔒' }), el('h2', { text: 'Anmeldung nicht verfügbar' }), el('p', { class: 'help', text: e.message })));
     return;
+  }
+  if (mo) return showOptout(mo[1]);
+  // Einladungslink: Schlüssel für diese Sitzung merken, damit die Vorbelegung ein Neuladen übersteht
+  const IK = 'cv.' + SLUG + '.invite', it = mi ? mi[1] : (() => { try { return sessionStorage.getItem(IK) || ''; } catch { return ''; } })();
+  if (mi) { try { sessionStorage.setItem(IK, mi[1]); } catch { /* privat */ } }
+  if (it && !token()) {
+    try { invite = await api('einladung', undefined, null, it); } catch (e) { if (mi) toast(e.message, 6000); try { sessionStorage.removeItem(IK); } catch { /* egal */ } }
   }
   if (token()) {
     try { mine = await api('anmeldung/meine', undefined, token()); return showMine(); }
@@ -112,7 +122,8 @@ async function start() {
 function showForm(edit) {
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true,
     persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish })) }
-    : { email: '', note: '', inviteOk: false, consent: false, persons: [blankPerson()] };
+    : { email: invite ? invite.email : '', note: '', inviteOk: false, consent: false, // Einwilligung nie vorab angehakt
+        persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   renderForm(edit);
 }
 function renderForm(edit) {
@@ -122,6 +133,7 @@ function renderForm(edit) {
     : !edit && F.full ? el('div', { class: 'banner' }, el('b', { text: 'Alle Plätze sind vergeben.' }), 'Du kannst dich trotzdem anmelden und kommst auf die Warteliste – die Orga meldet sich, wenn ein Platz frei wird.') : null;
   main.replaceChildren(...[
     edit ? el('div', { class: 'vw-head' }, el('h2', { text: 'Anmeldung ändern' }), el('p', { text: 'Änderungen sind bis ' + mine.editUntilText + ' möglich.' })) : null,
+    !edit && invite ? el('div', { class: 'banner ok' }, el('b', { text: 'Schön, dass du wieder dabei sein willst!' }), 'Deine Angaben von letztem Mal sind schon eingetragen – bitte prüfen und ergänzen.') : null,
     !edit && F.infoText ? el('div', { class: 'card' }, richText(F.infoText)) : null,
     banner,
     open ? formEl(edit) : null,
@@ -235,6 +247,21 @@ function linkCard() {
   } })), msg);
   if (!F.mailReady) box.append(el('p', { class: 'help', text: 'Hinweis: Der Mailversand ist bei dieser Con noch nicht eingerichtet – dann hilft die Orga.' }));
   return box;
+}
+
+/* ---------- Keine Einladungen mehr ---------- */
+function showOptout(tok) {
+  const msg = el('p', { class: 'help' });
+  const go = el('button', { class: 'btn btn-primary', type: 'button', text: 'Ja, keine Einladungen mehr', onclick: async () => {
+    go.disabled = true;
+    try { const r = await api('einladung/abmelden', { token: tok }); card.replaceChildren(el('h2', { text: 'Erledigt' }), el('p', { text: 'An ' + r.email + ' schicken wir keine Einladungen mehr.' }),
+      el('a', { class: 'btn btn-ghost', href: '/c/' + SLUG + '/anmeldung', text: 'Zur Anmeldung' })); }
+    catch (e) { msg.textContent = e.message; go.disabled = false; }
+  } });
+  const card = el('div', { class: 'card vw-sec' }, el('h2', { text: 'Keine Einladungen mehr?' }),
+    el('p', { text: 'Wenn du bestätigst, bekommst du keine Einladungen zu künftigen Cons mehr. Deine bestehenden Anmeldungen bleiben, wie sie sind.' }),
+    el('div', { class: 'actions' }, go, el('a', { class: 'btn btn-ghost', href: '/c/' + SLUG + '/anmeldung', text: 'Abbrechen' })), msg);
+  $('main').replaceChildren(card);
 }
 
 /* ---------- Meine Anmeldung ---------- */

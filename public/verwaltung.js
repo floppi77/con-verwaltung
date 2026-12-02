@@ -109,6 +109,7 @@ const SECTIONS = [
   { id: 'anmeldungen', group: 'people', ic: '👥', title: 'Anmeldungen', sub: 'Liste, bezahlt, Warteliste, Bemerkungen', render: secRegs },
   { id: 'zimmerplan', group: 'people', ic: '🗝️', title: 'Zimmerplan', sub: 'Zimmer zuweisen, Wünsche, Belegung', render: secRoomPlan },
   { id: 'export', group: 'people', ic: '🖨️', title: 'Export & Druck', sub: 'CSV, Schlüsselliste, Teilnehmerliste', render: secExport },
+  { id: 'einladungen', group: 'people', ic: '✉️', title: 'Einladungen', sub: 'Teilnehmende früherer Cons per Mail einladen', render: secInvites },
 ];
 const narrow = () => matchMedia('(max-width:760px)').matches;
 const current = () => SECTIONS.find(s => s.id === location.hash.slice(1)) || (narrow() ? null : SECTIONS[0]);
@@ -528,6 +529,56 @@ function secExport() {
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Teilnehmerliste' }),
       help('Alle ' + n + ' angemeldeten Personen nach Name, mit Zimmer, Essen, bezahlt und Kästchen für den Check-in.'),
       el('div', null, el('button', { class: 'btn btn-ghost', type: 'button', onclick: peopleList }, 'Druckansicht öffnen'))));
+}
+
+/* Einladungen (9d, nur Admin) */
+let inv = null, invErr = null, invLoading = null, invFrom = '', invMsg = 'Wir würden uns freuen, dich wiederzusehen!';
+function loadInv(force) {
+  if (invLoading) return invLoading;
+  if ((inv || invErr) && !force) return Promise.resolve(inv);
+  invLoading = api('orga/einladungen').then(d => { inv = d; invErr = null; if (!invFrom && d.sources[0]) invFrom = d.sources[0].slug; })
+    .catch(e => { invErr = e; }).finally(() => { invLoading = null; render(); });
+  return invLoading;
+}
+const INV_ST = { queued: 'wartet', sending: 'wird verschickt', sent: 'verschickt', failed: 'fehlgeschlagen', skipped: 'übersprungen' };
+function secInvites() {
+  if (invErr) return el('div', { class: 'card lock' }, el('div', { style: 'font-size:34px', text: '🔒' }),
+    el('p', { class: 'help', text: invErr.status === 403 ? 'Einladungen verschickt nur der Admin – dafür werden die Adressen anderer Cons gebraucht. Orga-Links sehen diese Adressen bewusst nicht.' : invErr.message }));
+  if (!inv) { loadInv(); return el('p', { class: 'help', text: 'Lädt …' }); }
+  const src = inv.sources.find(x => x.slug === invFrom), n = src ? src.open : 0, c = inv.counts;
+  const warn = [];
+  if (!inv.mailReady) warn.push('Der E-Mail-Versand ist noch nicht eingerichtet (Startseite › E-Mail-Versand).');
+  if (inv.regState !== 'open') warn.push('Die Anmeldung ist noch nicht offen – der Link in der Einladung zeigt dann nur einen Hinweis. Am besten erst unter „Anmeldung“ öffnen.');
+  const msg = el('textarea', { maxlength: 1000, rows: 3, value: invMsg, oninput: e => { invMsg = e.target.value; } });
+  const go = el('button', { class: 'btn btn-primary', type: 'button', disabled: !n || !inv.mailReady ? true : null, onclick: async () => {
+    if (!confirm(n + (n === 1 ? ' Einladung' : ' Einladungen') + ' an Teilnehmende von „' + src.name + '“ verschicken?')) return;
+    go.disabled = true;
+    try { const r = await api('orga/einladungen', { from: invFrom, message: invMsg }); toast(r.queued + ' Einladungen sind unterwegs. Der Rest geht automatisch in Portionen raus.', 6000); }
+    catch (e) { toast(e.message, 6000); }
+    loadInv(true);
+  } }, n ? n + (n === 1 ? ' Einladung verschicken' : ' Einladungen verschicken') : 'Niemand mehr einzuladen');
+  return el('div', { class: 'vw-sec' },
+    warn.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: 'Hinweise' }), el('ul', null, warn.map(w => el('li', { text: w })))) : null,
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Einladen' }),
+      inv.sources.length ? [
+        field('Teilnehmende von', el('select', { onchange: e => { invFrom = e.target.value; render(); } }, inv.sources.map(x =>
+          el('option', { value: x.slug, selected: x.slug === invFrom ? true : null }, x.name + ' – ' + x.open + ' von ' + x.consented + ' noch nicht eingeladen')))),
+        help('Eingeladen wird nur, wer bei der Anmeldung „zu künftigen Cons einladen“ angehakt hat – nur die Hauptperson, keine Begleitpersonen. Wer schon angemeldet, schon eingeladen oder abgemeldet ist, wird übersprungen.'),
+        field('Persönliche Nachricht', msg, 'Steht am Anfang der Mail. Danach folgen Name und Datum der Con, der Anfang des Infotexts und der persönliche Anmeldelink.', 'freiwillig'),
+        el('div', { class: 'actions' }, go),
+        help('Verschickt werden höchstens ' + inv.perDay + ' Einladungen am Tag, in Portionen alle 20 Minuten – ' + inv.reserve + ' Mails am Tag bleiben für Bestätigungen und PIN-Links frei. Heute gehen noch ' + Math.max(0, inv.mailLeft - inv.reserve) + '.'),
+      ] : help('Es gibt noch keine andere Con mit Anmeldungen, die einer Einladung zugestimmt haben.')),
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Stand' }),
+      el('div', { class: 'stat' }, el('span', { text: c.sent + ' verschickt' }), c.queued ? el('span', { text: c.queued + ' warten' }) : null,
+        el('span', { text: c.registered + ' angemeldet' }), c.failed ? el('span', { text: c.failed + ' fehlgeschlagen' }) : null, c.skipped ? el('span', { text: c.skipped + ' übersprungen' }) : null),
+      c.queued ? el('div', null, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: async () => {
+        try { const r = await api('orga/einladungen/senden', {}); toast(r.sent ? r.sent + ' weitere verschickt.' : 'Gerade nichts verschickt – heutige Grenze erreicht oder Versand läuft schon.', 5000); } catch (e) { toast(e.message, 6000); }
+        loadInv(true); } }, 'Jetzt weiter verschicken')) : null,
+      inv.invites.length ? el('details', { class: 'more' }, el('summary', { text: 'Alle Einladungen (' + inv.invites.length + ')' }),
+        el('div', { class: 'persons' }, inv.invites.map(x => el('div', { class: 'per' },
+          el('div', { class: 'per-h' }, el('b', { text: x.name || x.email }), el('small', { text: x.email })),
+          el('div', { class: 'help', text: [INV_ST[x.status] || x.status, x.sentMs ? new Date(x.sentMs).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
+            x.registered ? 'angemeldet ✓' : '', x.optout ? 'möchte keine Einladungen mehr' : ''].filter(Boolean).join(' · ') }))))) : help('Noch keine Einladungen verschickt.')));
 }
 
 /* ---------- Speichern ---------- */

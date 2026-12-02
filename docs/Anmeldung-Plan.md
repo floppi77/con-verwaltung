@@ -1,6 +1,6 @@
 # Con-Anmeldung – Konzept (Phase 9)
 
-Stand: 2.12.2026, Wunsch des Users. 9a–9c fertig (2.12.2026); weiter mit 9d (Einladungen). Entscheidungen unten.
+Stand: 2.12.2026, Wunsch des Users. 9a–9d fertig (2.12.2026). Entscheidungen unten.
 
 ## Ziel
 
@@ -53,7 +53,7 @@ Nach dem Absenden: Bestätigungsseite und Mail mit Zusammenfassung, Kosten/Zahlu
 
 Bei „Neue Con aus Vorlage“ (oder später in der Anmeldung der neuen Con): **„Teilnehmende von &lt;alte Con&gt; einladen“**. Eingeladen werden nur, wer „Zu künftigen Cons einladen“ angehakt hat und nicht storniert hat. Die Mail enthält den Infotext-Anfang und einen **persönlichen Link**, der das Formular mit Name, Nickname und E-Mail vorausfüllt. Jede Mail enthält einen Abmelde-Link („keine Einladungen mehr“).
 
-Versand über das vorhandene Mail-Relay (Apps-Script im Google-Konto der Orga). **Grenze:** ein normales Google-Konto schickt etwa 100 Mails pro Tag. Die App verteilt größere Einladungsrunden deshalb automatisch auf mehrere Tage und zeigt den Fortschritt („63 von 150 verschickt, Rest morgen“). Für Bestätigungsmails hält sie einen Teil des Tageskontingents frei.
+Versand über das vorhandene Mail-Relay (Apps-Script im Google-Konto der Orga). **Nur der Admin** kann einladen (Orga-Links sehen keine Adressen anderer Cons). Abmelden nur per Knopf auf der Seite. Einwilligung bei der neuen Anmeldung wird nie vorab angehakt. **Grenze:** ein normales Google-Konto schickt etwa 100 Mails pro Tag. Die App verteilt größere Einladungsrunden deshalb automatisch auf mehrere Tage und zeigt den Fortschritt („63 von 150 verschickt, Rest morgen“). Für Bestätigungsmails hält sie einen Teil des Tageskontingents frei.
 
 ## Einstellungsmenü für alle Geräte
 
@@ -79,7 +79,7 @@ Das bisherige „Einstellungen“-Fenster wird zu einer eigenen **Verwaltungssei
 - ✅ **9a** Datenmodell (Migration 0010, rein additiv), Einstellungen Anmeldung/Zimmer/Verpflegung, Tests.
 - ✅ **9b** Anmeldeseite mit Infotext, Bestätigungsmail, „Meine Anmeldung“ (ändern/stornieren).
 - ✅ **9c** Anmeldungen verwalten: Liste, Summen, bezahlt, Bemerkung, Zimmer, Warteliste/Nachrücken, Ghosten, CSV, Schlüssel-PDF, Mails.
-- **9d** Einladungen an die vorige Con, Versand über mehrere Tage, Abmelde-Link.
+- ✅ **9d** Einladungen an die vorige Con, Versand über mehrere Tage, Abmelde-Link.
 - **9e** Neue Verwaltungsseite für Handy, iPad und PC (bestehende Einstellungen ziehen mit um).
 - **9f** Felder beim Tisch eröffnen wählbar, eigenes Feld.
 - Je Teil: lokal testen, dann nach OK veröffentlichen.
