@@ -44,7 +44,7 @@ it('Zwei-Faktor: einrichten, anmelden nur mit Code, kein Code zweimal, Fehlversu
   const st = await call('admin/2fa/start', {}, t);
   expect(st.status).toBe(200);
   expect(st.data.svg).toMatch(/^<svg/);
-  expect(st.data.uri).toMatch(/^otpauth:\/\/totp\/Zugangstest:Admin\?secret=[A-Z2-7]{32}&issuer=Zugangstest$/);
+  expect(st.data.uri).toMatch(/^otpauth:\/\/totp\/Zugangstest:admin\?secret=[A-Z2-7]{32}&issuer=Zugangstest$/);
   const secret = st.data.secret.replace(/\s/g, '');
   expect((await call('admin/2fa/enable', { code: '000000' }, t)).status).toBe(403);
   await DB().prepare('DELETE FROM lockouts').run();
@@ -76,7 +76,7 @@ it('Zwei-Faktor: einrichten, anmelden nur mit Code, kein Code zweimal, Fehlversu
   expect((await call('admin/2fa/disable', { password: 'falsch-falsch', code: '111111' }, t)).status).toBe(403);
   await DB().prepare('DELETE FROM lockouts').run();
   // erfolgreich ausschalten (verbrauchten Schritt zurücksetzen, damit ein Code im Fenster frei ist), dann wieder nur Passwort
-  await DB().prepare('UPDATE admin SET totp_last = ?').bind(BASE - 5).run();
+  await DB().prepare('UPDATE admins SET totp_last = ?').bind(BASE - 5).run();
   const off = await call('admin/2fa/disable', { password: PW, code: await code(secret) }, t);
   expect(off.data).toEqual({ ok: true, enabled: false });
   expect((await call('admin/login', { password: PW })).data.token).toBeTruthy();
@@ -90,7 +90,7 @@ it('Zwei-Faktor: einrichten, anmelden nur mit Code, kein Code zweimal, Fehlversu
   expect(r.status).toBe(200);
   expect((await call('admin/me', undefined, t)).data.admin).toBe(false);
   expect((await call('admin/2fa', undefined, r.data.token)).data.enabled).toBe(false);
-  const row = await DB().prepare('SELECT totp_secret, totp_pending, totp_last FROM admin').first();
+  const row = await DB().prepare('SELECT totp_secret, totp_pending, totp_last FROM admins').first();
   expect(row).toEqual({ totp_secret: '', totp_pending: '', totp_last: 0 });
   expect((await call('admin/login', { password: PW })).data.token).toBeTruthy(); // wieder nur Passwort
 });
@@ -109,5 +109,5 @@ it('Wiederherstellungscode: beim Einschalten einmal angezeigt, meldet an und sch
   expect(r.data.token).toBeTruthy();
   expect((await call('admin/2fa', undefined, r.data.token)).data.enabled).toBe(false);
   expect((await call('admin/login', { password: PW })).data.token).toBeTruthy(); // wieder nur Passwort
-  expect((await DB().prepare('SELECT totp_recovery FROM admin').first()).totp_recovery).toBe('');
+  expect((await DB().prepare('SELECT totp_recovery FROM admins').first()).totp_recovery).toBe('');
 });

@@ -97,8 +97,8 @@ export function aushang(w, o) {
     ['Tisch eröffnen', '<b>„Tisch eröffnen“</b>: Spiel, Tag, Uhrzeit und Plätze. Noch eine Runde? <b>„Neuer Tisch mit diesen Mitspielern“</b>.'],
     ['Tisch voll?', '<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.'],
     ['Absprechen', 'Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? <b>„Nachricht an …“</b> den Ersteller.'],
-    ['Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b> und verleihst – und Spiele <b>verkaufen</b> oder kaufen.'],
-    ['Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen der Orga und Essenszeiten. Gibt es eine <b>Essensabfrage</b>, einmal ausfüllen.'],
+    ['Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen. Spiele <b>verkaufen</b> oder kaufen.'],
+    ['Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen der Orga, Essenszeiten und was es gibt. Gibt es eine <b>Essensabfrage</b>, einmal ausfüllen.'],
   ];
   const helps = [
     ['Erkennt mich nicht mehr?', 'Mit deinem <b>Namen</b> eintragen und bei <b>„Bist du …?“</b> deine <b>PIN</b> eingeben.'],
@@ -131,22 +131,22 @@ export function orgaHinweise(w, o) {
       '<p>QR-Code mit dem eigenen Handy scannen. Oben erscheint der Balken <b>„Orga-Modus“</b> mit <b>Einstellungen</b> und <b>Beenden</b>. Der Modus bleibt auf diesem Gerät, bis du <b>„Beenden“</b> tippst.</p>' +
       '<p class="key"><b>Der QR-Code ist ein Schlüssel:</b> nicht fotografieren lassen, nicht teilen, Blatt nicht liegen lassen. Weitergegeben oder Gerät verloren: Der Admin sperrt den Link unter <b>Einstellungen › Orga-Links</b>.</p></div></div>' : '') +
     '<h3>Zugang</h3>' + table([
-      ['Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit dem Admin-Passwort (und, falls eingeschaltet, dem Code aus der Authenticator-App). Dann oben <b>„⚙️ Einstellungen“</b>: die Verwaltungsseite mit allem an einem Ort.'],
+      ['Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit Benutzername und Passwort (und, falls eingeschaltet, dem Code aus der Authenticator-App). Dann oben <b>„⚙️ Einstellungen“</b>: die Verwaltungsseite mit allem an einem Ort.'],
       ['Helfer (Orga-Link)', 'Admin: <b>Einstellungen › Orga-Links</b> › Orga-Link erstellen (mit Bezeichnung, z. B. „Anna“). Wer den Link öffnet, ist auf diesem Gerät im Orga-Modus – ohne Passwort. Sperren geht jederzeit.'],
-      ['Wichtig', 'Orga-Links und das Admin-Passwort nie in Gruppen-Chats posten. Zum Teilen der Pinnwand nur die normale Adresse oder den <b>„Teilen“</b>-Knopf benutzen.'],
+      ['Wichtig', 'Orga-Links und Admin-Passwörter nie in Gruppen-Chats posten. Zum Teilen der Pinnwand nur die normale Adresse oder den <b>„Teilen“</b>-Knopf benutzen.'],
     ]) +
     '<h3>Was die Verwaltung kann („⚙️ Einstellungen“)</h3>' + table([
-      ['Con', '<b>Zeitraum</b> (Beginn/Ende, „Tische eröffnen ab“, Mitspielen nur während der Con), <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Essensplan</b> (Mahlzeiten und Zeiten je Tag).'],
+      ['Con', '<b>Zeitraum</b> (Beginn/Ende, „Tische eröffnen ab“, Mitspielen nur während der Con), <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Essensplan</b> (Mahlzeiten, Zeiten und was es gibt – normal, vegetarisch, vegan).'],
       ['Teilnehmende', '<b>Anmeldungen</b> (bezahlt, Warteliste, Bemerkungen), <b>Zimmerplan</b>, <b>Export &amp; Druck</b> (CSV, Teilnehmerliste mit Schlüsseln), <b>Einladungen</b>, <b>Küche</b> (wer isst wann mit), <b>Rundmail</b> an alle Angemeldeten.'],
       ['Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, Verpflegung und Preise.'],
       ['Pinnwand', '<b>Spielräume &amp; Tische</b> (Räume, Tisch-Nr., Felder beim Tisch-Eröffnen), <b>Personen &amp; PINs</b> (Namen ändern, neue PIN, löschen), <b>Mitteilungen</b> an alle (mit Push), <b>Essensabfragen</b>, dieser Aushang und die Orga-Hinweise.'],
-      ['Nur Admin', 'Orga-Links, Admin-Zugang (Passwort, Zwei-Faktor), Daten nach der Con löschen.'],
+      ['Nur Admin', 'Orga-Links, Admin-Zugang (Benutzername, Passwort, Zwei-Faktor mit Wiederherstellungscode), <b>Admins</b> (weitere einladen – nur der Haupt-Admin), Daten nach der Con löschen.'],
     ]) +
     '<h3>Am Tisch (im Orga-Modus)</h3>' + list([
       'Jeden Tisch <b>bearbeiten</b> (Zeit, Dauer, Raum, Plätze, Hinweise), Anmeldung <b>schließen/öffnen</b>, Tisch <b>löschen</b>.',
       'Personen <b>eintragen</b> (auch vor Con-Beginn, z. B. ohne Handy) und <b>entfernen</b> – die Warteliste rückt automatisch nach; wer Benachrichtigungen an hat, bekommt eine Nachricht.',
       '<b>Kneipenquiz</b> und <b>Blood on the Clocktower</b>: <b>Mit-Leitung</b> eintragen (belegt keinen Platz). Kneipenquiz: <b>Gruppen auslosen</b>.',
-      'Spiele &amp; Flohmarkt direkt auf der Pinnwand prüfen und unpassende Einträge entfernen.',
+      'Spiele &amp; Flohmarkt direkt auf der Pinnwand prüfen und unpassende Einträge entfernen. Die Zahl neben jedem mitgebrachten Spiel (Heatmap) zeigt, wie viele es spielen wollen – gut, um Tische zu planen.',
       'Alle Orga-Änderungen stehen im Verlauf des Tisches als <b>„von Orga“</b>.',
     ]) +
     '<h3>Häufige Fälle</h3>' + table([
@@ -164,6 +164,7 @@ export function orgaHinweise(w, o) {
       'Partien bleiben bis <b>1 Std. nach ihrem geplanten Ende</b> auf der Pinnwand, danach im <b>Archiv</b>.',
       'Alle Zeiten gelten in der Zeitzone der Con (Sommer-/Winterzeit automatisch), egal wie das Handy eingestellt ist.',
       'Die Pinnwand aktualisiert sich live – kein Neuladen nötig.',
+      '<b>„Will ich spielen“</b> bei mitgebrachten Spielen: nur wer bestätigt angemeldet ist und bezahlt hat (ohne Anmeldung: alle auf der Pinnwand). Sichtbar ist nur die Anzahl, keine Namen.',
     ]) + '</main>' +
     '<footer><span>' + (orgaUrl ? 'Vertraulich – nur für die Orga der ' : 'Für die Orga der ') + esc(con.name) + '.</span></footer>';
   const foot = (orgaUrl ? 'Vertraulich – nur für die Orga der ' : 'Orga-Hinweise · ') + con.name;

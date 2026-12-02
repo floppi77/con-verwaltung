@@ -2,7 +2,7 @@
 // – Zeitraum, Name & Aussehen, Essensplan, Spielräume & Tische, Personen & PINs, Mitteilungen, Essensabfragen, Aushang,
 // für den Admin Orga-Links und Admin-Passwort. Helfer kommen von verwaltung.js (k).
 import { aushang, orgaHinweise, themeColors } from './verwaltung-druck.js';
-import { tfaSetup } from './zwei-faktor.js';
+import { printRecovery, tfaSetup } from './zwei-faktor.js';
 
 export function pinSections(k) {
   const { $, el, api, rootApi, toast, help, field, sw, SLUG } = k;
@@ -675,6 +675,56 @@ export function pinSections(k) {
         })))) : help('Noch kein Orga-Link.')));
   }
 
+  /* ---------- Admin: weitere Admins (verwaltet der Haupt-Admin) ---------- */
+  let admins = null, adminsReq = null, adminsErr = '', adminLink = null;
+  function loadAdmins() {
+    if (adminsReq) return;
+    adminsErr = '';
+    adminsReq = rootApi('/api/admin/admins').then(r => { admins = r; }).catch(e => { adminsErr = e.message; }).finally(() => { adminsReq = null; rerender(); });
+  }
+  const when = ms => new Date(ms).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  function linkBox(l) {
+    const url = location.origin + '/#/admin-einladung/' + l.token;
+    const f = el('input', { type: 'text', readonly: true, value: url, 'aria-label': 'Einladungslink für ' + l.username });
+    return el('div', { class: 'banner-ok vw-sec' },
+      el('span', { text: 'Einladungslink für „' + l.username + '“ – nur jetzt sichtbar. Gilt einmal, bis ' + when(l.expiresMs) + ' Uhr. Nur an diese Person geben (z. B. per Messenger).' }),
+      el('div', { class: 'linkrow' }, f, btn('Kopieren', 'btn-soft btn-sm', async () => { try { await navigator.clipboard.writeText(url); toast('Kopiert.'); } catch { f.select(); } })));
+  }
+  function secAdmins() {
+    if (!admins) { if (adminsErr) return failed(adminsErr, loadAdmins); loadAdmins(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    const owner = admins.me.owner;
+    const name = el('input', { type: 'text', maxlength: 32, autocapitalize: 'none', spellcheck: 'false', placeholder: 'z. B. kim', 'aria-label': 'Benutzername des neuen Admins' });
+    const add = btn('Einladen', 'btn-primary', () => busy(add, async () => {
+      const r = await rootApi('/api/admin/admins/add', { username: name.value.trim() });
+      adminLink = r; admins = null; name.value = ''; rerender();
+    }));
+    name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add.click(); } });
+    const row = a => {
+      const state = a.pending ? (a.inviteValid ? 'Einladung offen bis ' + when(a.inviteExpires) : 'Einladung abgelaufen') : (a.lastLoginMs ? 'zuletzt angemeldet ' + when(a.lastLoginMs) : 'noch nie angemeldet');
+      const tools = owner && !a.owner ? [
+        btn(a.pending ? 'Neuer Link' : 'Zugang zurücksetzen', 'btn-ghost btn-sm', async e => {
+          if (!a.pending && !confirm('Zugang von „' + a.username + '“ zurücksetzen?\n\nPasswort und Zwei-Faktor-Anmeldung werden gelöscht, „' + a.username + '“ ist überall abgemeldet und bekommt einen neuen Einladungslink.')) return;
+          await busy(e.currentTarget, async () => { adminLink = await rootApi('/api/admin/admins/relink', { id: a.id }); admins = null; rerender(); });
+        }),
+        btn('Entfernen', 'btn-ghost btn-sm danger-link', async e => {
+          if (!confirm('„' + a.username + '“ als Admin entfernen?\n\nDer Zugang endet sofort auf allen Geräten.')) return;
+          await busy(e.currentTarget, async () => { await rootApi('/api/admin/admins/delete', { id: a.id }); adminLink = null; admins = null; rerender(); toast('Entfernt.'); });
+        })] : [];
+      return el('div', { class: 'type' }, el('div', { class: 'type-h' },
+        el('span', { class: 'grow' }, el('b', { text: a.username + (a.id === admins.me.id ? ' (du)' : '') }),
+          el('small', { text: [a.owner ? 'Haupt-Admin' : 'Admin', a.tfa ? 'Zwei-Faktor an' : (a.pending ? '' : 'ohne Zwei-Faktor'), state].filter(Boolean).join(' · ') })),
+        ...tools));
+    };
+    return el('div', { class: 'vw-sec' },
+      help('Admins verwalten alle Cons dieser Con-Verwaltung: Cons anlegen und löschen, alle Einstellungen, E-Mail-Versand. Jeder Admin meldet sich mit eigenem Benutzernamen und Passwort an und richtet seine Zwei-Faktor-Anmeldung selbst ein. Für Helfer einer einzelnen Con reichen Orga-Links.'),
+      owner ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Admin einladen' }),
+        help('Du bekommst einen Einladungslink. Damit legt die Person ihr eigenes Passwort fest – du erfährst es nie.'),
+        field('Benutzername', name, '3–32 Zeichen, ohne Leerzeichen. Die Person meldet sich damit an.'), el('div', { class: 'actions' }, add),
+        adminLink ? linkBox(adminLink) : null)
+        : help('Weitere Admins lädt nur der Haupt-Admin ein.'),
+      el('div', { class: 'types' }, admins.admins.map(row)));
+  }
+
   /* ---------- Admin: Zugang (Passwort, Zwei-Faktor-Anmeldung) ---------- */
   let tfa = null, tfaReq = null, tfaErr = '';
   function loadTfa() {
@@ -687,7 +737,9 @@ export function pinSections(k) {
   function tfaCard() {
     if (!tfa) { if (tfaErr) return failed(tfaErr, loadTfa); loadTfa(); return el('p', { class: 'help', text: 'Lädt …' }); }
     const head = el('h3', { text: 'Zwei-Faktor-Anmeldung' });
-    const rescue = help(tfa.resetPossible
+    const rescue = help(!tfa.owner
+      ? 'Handy verloren oder App gelöscht? Bei der Anmeldung statt des Codes den Wiederherstellungscode eingeben. Sonst gibt dir der Haupt-Admin einen neuen Einladungslink.'
+      : tfa.resetPossible
       ? 'Handy verloren oder App gelöscht? Bei der Anmeldung statt des Codes den Wiederherstellungscode eingeben (wird beim Einschalten einmal zum Drucken angezeigt). Notfalls auf der Startseite „Passwort vergessen?“ mit dem Einrichtungscode – danach ist die Zwei-Faktor-Anmeldung aus.'
       : 'Achtung: Auf dieser Instanz ist kein Einrichtungscode (SETUP_CODE) hinterlegt. Ohne ihn gibt es keinen Notfall-Zugang, falls Handy oder Passwort verloren gehen.');
     if (tfa.enabled) {
@@ -697,9 +749,22 @@ export function pinSections(k) {
         await rootApi('/api/admin/2fa/disable', { password: pw.value, code: code.value.trim() });
         tfa = null; toast('Zwei-Faktor-Anmeldung ist aus.', 5000); rerender();
       }));
+      const rcCode = codeInput(), rcOut = el('div');
+      const rcGo = btn('Neuen Wiederherstellungscode erzeugen', 'btn-soft btn-sm', () => busy(rcGo, async () => {
+        const r = await rootApi('/api/admin/2fa/recovery', { code: rcCode.value.trim() });
+        rcCode.value = '';
+        rcOut.replaceChildren(el('div', { class: 'vw-sec' },
+          el('div', { text: r.recoveryCode, style: 'font:700 20px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em;border:2px solid var(--border-strong);border-radius:12px;padding:10px 14px;text-align:center;user-select:all' }),
+          help('Nur jetzt sichtbar. Der alte Code gilt nicht mehr.'),
+          el('div', { class: 'actions' }, btn('Drucken', 'btn-primary btn-sm', () => { if (!printRecovery(r.recoveryCode, board ? board.con.name : '')) toast('Bitte Pop-ups erlauben – oder den Code abschreiben.'); }))));
+        tfa.recovery = true;
+      }));
       return el('div', { class: 'card vw-sec' }, head,
         el('div', { class: 'banner-ok', text: '✓ Eingeschaltet: Bei der Anmeldung fragt die App nach dem Code aus deiner Authenticator-App.' }),
+        tfa.recovery ? null : el('div', { class: 'warn', role: 'note', text: 'Für deinen Zugang gibt es noch keinen Wiederherstellungscode. Bitte unten einen erzeugen und ausdrucken – sonst hilft bei verlorenem Handy nur noch der Einrichtungscode.' }),
         rescue,
+        el('details', { open: tfa.recovery ? null : true }, el('summary', { text: tfa.recovery ? 'Neuer Wiederherstellungscode' : 'Wiederherstellungscode erzeugen' }), el('div', { class: 'vw-sec', style: 'margin-top:10px' },
+          help('Falls der alte verloren ist. Den aktuellen Code aus der App eingeben.'), field('Aktueller Code', rcCode), el('div', { class: 'actions' }, rcGo), rcOut)),
         el('details', null, el('summary', { text: 'Ausschalten' }), el('div', { class: 'vw-sec', style: 'margin-top:10px' },
           field('Admin-Passwort', pw), field('Aktueller Code', code), el('div', { class: 'actions' }, off))));
     }
@@ -718,8 +783,17 @@ export function pinSections(k) {
       await rootApi('/api/admin/password', { current: cur.value, password: n1.value });
       cur.value = n1.value = n2.value = ''; toast('Admin-Passwort geändert.', 5000);
     }));
+    const uname = el('input', { type: 'text', maxlength: 32, autocapitalize: 'none', spellcheck: 'false', autocomplete: 'username', 'aria-label': 'Benutzername' });
+    if (tfa && tfa.username) uname.value = tfa.username;
+    const saveName = btn('Benutzernamen ändern', 'btn-soft', () => busy(saveName, async () => {
+      const r = await rootApi('/api/admin/username', { username: uname.value.trim() });
+      try { localStorage.setItem('cv.adminUser', r.username); } catch { /* privat */ }
+      tfa.username = r.username; toast('Benutzername: ' + r.username, 5000); rerender();
+    }));
     return el('div', { class: 'vw-sec' },
-      help('Gilt für die ganze Instanz (alle Cons).'),
+      help('Dein eigener Zugang – gilt für die ganze Con-Verwaltung (alle Cons). Weitere Admins: Admin › Admins.'),
+      tfa ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Benutzername' }),
+        field('Damit meldest du dich an', uname, '3–32 Zeichen, ohne Leerzeichen; Groß- und Kleinschreibung egal.'), el('div', { class: 'actions' }, saveName)) : null,
       tfaCard(),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Passwort ändern' }),
@@ -745,7 +819,8 @@ export function pinSections(k) {
     adminSections: [
       { id: 'orgalinks', group: 'admin', ic: '🔗', title: 'Orga-Links', sub: 'Zugänge für Helfer erstellen und sperren', render: secKeys },
       { id: 'datenschutz', group: 'admin', ic: '🧹', title: 'Daten nach der Con', sub: 'Anmelde- und Pinnwand-Daten löschen', render: secPurge },
-      { id: 'adminpw', group: 'admin', ic: '🔑', title: 'Admin-Zugang', sub: 'Passwort, Zwei-Faktor-Anmeldung', render: secAdminPw },
+      { id: 'adminpw', group: 'admin', ic: '🔑', title: 'Admin-Zugang', sub: 'Dein Benutzername, Passwort, Zwei-Faktor', render: secAdminPw },
+      { id: 'admins', group: 'admin', ic: '👥', title: 'Admins', sub: 'Weitere Admins einladen und entfernen', render: secAdmins },
     ],
   };
 }

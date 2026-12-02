@@ -251,9 +251,9 @@ def build_public(logo, con, url, slug, kontakt):
                         'Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.'),
         ('Absprechen', 'Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? '
                        '<b>„Nachricht an …“</b> den Ersteller.'),
-        ('Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b> und verleihst – und Spiele '
-                                   '<b>verkaufen</b> oder kaufen. Mitbringern und Verkäufern schreiben.'),
-        ('Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen der Orga und Essenszeiten. Gibt es eine '
+        ('Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> '
+                                   'tippen. Spiele <b>verkaufen</b> oder kaufen.'),
+        ('Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen der Orga, Essenszeiten und was es gibt. Gibt es eine '
                               '<b>Essensabfrage</b>, einmal ausfüllen und abschicken.'),
     ]
     gap = 5 * mm; cw = (W - 2 * M - gap) / 2; rg = 2.2 * mm
@@ -391,17 +391,17 @@ def build_orga(logo, con, url, slug, orga_url):
 
     y = heading(y, 'Zugang')
     y = table(y, [
-        ('Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit dem Admin-Passwort. Dann oben '
+        ('Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit Benutzername und Passwort. Dann oben '
                   '<b>Einstellungen</b>: die Verwaltungsseite mit allem an einem Ort. Startseite der Instanz: alle Cons, neue Con anlegen.'),
         ('Helfer (Orga-Link)', 'Admin: <b>Einstellungen › Orga-Links › Orga-Link erstellen</b> (mit Bezeichnung, z. B. „Anna“). '
                                'Wer den Link öffnet, ist auf diesem Gerät im Orga-Modus – ohne Passwort. Sperren geht jederzeit.'),
-        ('Wichtig', 'Orga-Links und das Admin-Passwort nie in Gruppen-Chats posten. Zum Teilen der Pinnwand nur '
+        ('Wichtig', 'Orga-Links und Admin-Passwörter nie in Gruppen-Chats posten. Zum Teilen der Pinnwand nur '
                     'die normale Adresse oder den <b>„Teilen“</b>-Knopf benutzen.'),
     ])
 
     y = heading(y, 'Was unter „Einstellungen“ geht')
     y = table(y, [
-        ('Con', '<b>Zeitraum</b>, Beginn/Ende, <b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>; <b>Essensplan</b>; '
+        ('Con', '<b>Zeitraum</b>, Beginn/Ende, <b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>; <b>Essensplan</b> mit Zeiten und was es gibt; '
                               'Name, Farbschema, Logo und Favicon (direkte Bildadresse mit https://).'),
         ('Spielräume &amp; Tische', 'Räume anlegen, umbenennen (Tische ziehen mit), sortieren, löschen; Felder beim Tisch-Eröffnen, z. B. Tisch-Nr.'),
         ('Personen &amp; PINs', 'Namen ändern, <b>neue PIN</b> setzen oder entfernen, Personen löschen '
@@ -409,9 +409,10 @@ def build_orga(logo, con, url, slug, orga_url):
         ('Mitteilungen', '<b>Mitteilungen</b> an alle (Hinweis auf der Pinnwand, Push an alle mit Benachrichtigungen).'),
         ('Essensabfragen', 'Tage und Mahlzeiten wählen (auch <b>ganzer Tag</b>), vegetarisch/vegan, „offen ab“ – auch vor der Con. '
                              'Schluss je Mahlzeit (Standard 21 Uhr am Vortag). <b>Auswertung</b> mit Namen und Summen, als CSV.'),
-        ('Spiele &amp; Flohmarkt', 'Direkt auf der Pinnwand: mitgebrachte Spiele und Flohmarkt-Angebote prüfen, unpassende entfernen.'),
-        ('Orga-Links · Zugang', 'Nur Admin: Helfer-Zugänge erstellen und sperren; Admin-Passwort ändern, '
-                                     'Zwei-Faktor-Anmeldung mit Authenticator-App ein- und ausschalten.'),
+        ('Spiele &amp; Flohmarkt', 'Direkt auf der Pinnwand: mitgebrachte Spiele und Flohmarkt-Angebote prüfen, unpassende entfernen. '
+                                   'Die Zahl neben jedem Spiel (Heatmap) zeigt, wie viele es spielen wollen.'),
+        ('Nur Admin', 'Orga-Links (Helfer-Zugänge erstellen und sperren); Admin-Zugang (Benutzername, Passwort, '
+                      'Zwei-Faktor mit Wiederherstellungscode); <b>Admins</b> einladen (nur der Haupt-Admin); Daten nach der Con löschen.'),
     ], lw=52 * mm)
 
     y = heading(y, 'Am Tisch (im Orga-Modus)')
@@ -426,8 +427,8 @@ def build_orga(logo, con, url, slug, orga_url):
 
     y = heading(y, 'Häufige Fälle')
     y = table(y, [
-        ('Wichtige Ansage an alle', '<b>Infos</b> › Mitteilung schreiben › <b>„Mitteilung veröffentlichen“</b>. Alle sehen einen gelben Hinweis, '
-                                    'bis sie die Mitteilung geöffnet haben. Bleibt, bis du sie mit <b>X</b> löschst.'),
+        ('Wichtige Ansage an alle', 'Einstellungen › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis, '
+                                    'bis sie sie geöffnet haben; wer Benachrichtigungen an hat, bekommt sie aufs Handy.'),
         ('PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Personen &amp; PINs › Name › '
                           '<b>Neue PIN</b> und der Person persönlich sagen.'),
         ('Person ohne Handy', 'Am Tisch <b>„Mitspieler“</b> › eintragen. Mit eigenem Handy übernimmt sie ihre Einträge später '
@@ -437,7 +438,7 @@ def build_orga(logo, con, url, slug, orga_url):
         ('Spaß- oder Doppeleintrag', 'Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.'),
         ('Mitspielen vor Con-Beginn', 'Geht erst ab Beginn, wenn „Mitspielen nur während der Con“ an ist (Karten zeigen „Anmeldung ab …“). '
                                       'Die Orga kann immer eintragen.'),
-        ('Essen für die Küche', 'Essensabfragen › Abfrage › <b>Auswertung</b>: Summen je Mahlzeit und Ernährungsform, Namen, CSV.'),
+        ('Essen für die Küche', 'Einstellungen › <b>Küche</b>: Zahlen je Tag und Mahlzeit (normal, vegetarisch, vegan) aus Anmeldung und Abfragen – zum Drucken.'),
     ])
 
     y = heading(y, 'Gut zu wissen')
@@ -447,6 +448,8 @@ def build_orga(logo, con, url, slug, orga_url):
         'Partien bleiben bis <b>1 Std. nach ihrem geplanten Ende</b> auf der Pinnwand, danach im <b>Archiv</b>.',
         'Alle Zeiten gelten in der Zeitzone der Con (Sommer-/Winterzeit automatisch), egal wie das Handy eingestellt ist.',
         'Die Pinnwand aktualisiert sich live – kein Neuladen nötig.',
+        '<b>„Will ich spielen“</b> bei mitgebrachten Spielen: nur wer bestätigt angemeldet ist und bezahlt hat (ohne Anmeldung: alle). '
+        'Sichtbar ist nur die Anzahl, keine Namen.',
         'Die Daten liegen im Cloudflare-Konto des Veranstalters (EU-Datenbank).',
     ], size=9.0)
 

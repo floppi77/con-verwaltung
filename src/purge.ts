@@ -81,6 +81,7 @@ export async function purgeBoard(req: Request, env: Env, con: ConRow) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM market_items WHERE con_id = ?').bind(con.id),
+    env.DB.prepare('DELETE FROM game_interest WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM brought_games WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM game_tables WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM activity WHERE con_id = ?').bind(con.id),

@@ -147,13 +147,15 @@ def build():
              'Dann veröffentlichen lassen – das dauert ein paar Minuten. Am Ende zeigt Cloudflare die Adresse deiner Instanz.')
     y = step(y, 4, 'Einrichten in drei Schritten',
              'Die Adresse <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev</b> öffnen. Die Startseite führt dich durch: '
-             '<b>1 · Zugang</b> – Einrichtungscode und Name deiner Con-Verwaltung; <b>2 · Admin-Passwort</b> – mindestens 10 Zeichen; '
+             '<b>1 · Zugang</b> – Einrichtungscode und Name deiner Con-Verwaltung; <b>2 · Admin-Zugang</b> – dein Benutzername und ein Passwort mit mindestens 10 Zeichen; '
              '<b>3 · Erste Con</b> – Name, Kürzel für die Adresse (z. B. <b>sommertreffen-2027</b>), Zeitraum mit Beginn und Ende. '
-             'Danach bist du als Admin angemeldet.')
+             'Danach bist du der <b>Haupt-Admin</b> und angemeldet.')
     y = step(y, 5, 'Admin-Zugang absichern',
              'Die Pinnwand der Con liegt unter <b>…/c/&lt;kürzel&gt;</b>. Dort ganz unten <b>„Admin-Anmeldung“</b>, danach oben '
              '<b>„Einstellungen“</b> (Zahnrad) – das öffnet die <b>Verwaltungsseite</b> (am Handy erst die Liste der Bereiche). Unter '
-             '<b>Admin › Admin-Zugang</b> die <b>Zwei-Faktor-Anmeldung</b> mit einer Authenticator-App einschalten.')
+             '<b>Admin › Admin-Zugang</b> die <b>Zwei-Faktor-Anmeldung</b> mit einer Authenticator-App einschalten (wird auch gleich nach der Einrichtung angeboten) '
+             'und den <b>Wiederherstellungscode</b> ausdrucken. Mehr Admins? Unter <b>Admin › Admins</b> einladen: Jede Person bekommt einen '
+             'Einladungslink und legt ihr eigenes Passwort fest.')
     y = step(y, 6, 'E-Mail-Versand einrichten',
              'Auf der Startseite (als Admin) <b>„E-Mail-Versand einrichten“</b>: Die Seite führt in vier Schritten durch – '
              'fertigen Code kopieren, in <b>Google Apps Script</b> einfügen, als Web-App bereitstellen, Adresse eintragen, Testmail schicken.')
@@ -206,8 +208,9 @@ def build():
     # ---------- Gut zu wissen ----------
     y = heading(y, 'Gut zu wissen')
     y = bullets(y, [
-        '<b>Passwort vergessen oder Handy mit der Authenticator-App verloren?</b> Startseite › Admin › <b>„Passwort vergessen?“</b> – '
-        'mit dem <b>Einrichtungscode</b>. Die Zwei-Faktor-Anmeldung ist danach aus und lässt sich neu einrichten.',
+        '<b>Handy mit der Authenticator-App verloren?</b> Bei der Anmeldung den <b>Wiederherstellungscode</b> eingeben. '
+        '<b>Passwort vergessen?</b> Startseite › Admin › <b>„Passwort vergessen?“</b> mit dem <b>Einrichtungscode</b> (setzt den Haupt-Admin zurück, '
+        'Zwei-Faktor danach aus). Weitere Admins bekommen vom Haupt-Admin einen neuen Einladungslink.',
         '<b>Nächste Con:</b> auf der Startseite <b>„Neue Con“</b> und bei <b>„Einstellungen übernehmen von“</b> die alte wählen – '
         'Räume, Untertitel, Logo und Favicon werden übernommen. Alte Cons archivieren oder löschen.',
         '<b>Daten und Datenschutz:</b> Alles liegt in deinem Cloudflare-Konto; ihr seid dafür verantwortlich. PINs und Passwörter nur als Prüfwert. '

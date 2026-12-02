@@ -42,7 +42,7 @@ describe('Einrichtung', () => {
     expect(r.data.token).toBeTruthy();
     expect((await call('status')).data).toMatchObject({ setupDone: true, setupPossible: false, instanceName: 'VPS Spieletreffen' });
     expect((await setup()).status).toBe(409);
-    const row = await (env as any).DB.prepare('SELECT pw_hash, iterations FROM admin').first();
+    const row = await (env as any).DB.prepare('SELECT pw_hash, iterations FROM admins').first();
     expect(row.pw_hash).not.toContain('geheim');
     expect(row.iterations).toBe(20000);
     const s = await (env as any).DB.prepare('SELECT token_hash FROM sessions').first();
@@ -60,9 +60,9 @@ describe('Admin und Cons', () => {
     // alter Hash mit 100.000 Runden wird beim Anmelden umgestellt
     const { hashPassword } = await import('../src/crypto');
     const old = await hashPassword('geheim-genug-123', undefined, 100000);
-    await (env as any).DB.prepare('UPDATE admin SET pw_hash = ?, pw_salt = ?, iterations = ?').bind(old.hash, old.salt, old.iterations).run();
+    await (env as any).DB.prepare('UPDATE admins SET pw_hash = ?, pw_salt = ?, iterations = ?').bind(old.hash, old.salt, old.iterations).run();
     expect((await call('admin/login', { password: 'geheim-genug-123' })).status).toBe(200);
-    expect((await (env as any).DB.prepare('SELECT iterations FROM admin').first()).iterations).toBe(20000);
+    expect((await (env as any).DB.prepare('SELECT iterations FROM admins').first()).iterations).toBe(20000);
     expect((await call('admin/login', { password: 'geheim-genug-123' })).status).toBe(200);
     expect((await call('admin/me', undefined, t)).data.admin).toBe(true);
     expect((await call('admin/me', undefined, 'unsinn')).data.admin).toBe(false);

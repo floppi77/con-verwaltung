@@ -17,7 +17,7 @@ import { mailingCreate, mailingOverview, mailingSendNow, mailingTest } from './r
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
-import { addBroughtGame, addMessage, broughtGames, deleteBroughtGame, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, saveMeals, seen, stats, updateBroughtGame } from './extras';
+import { addBroughtGame, myGameInterest, setGameInterest, addMessage, broughtGames, deleteBroughtGame, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, saveMeals, seen, stats, updateBroughtGame } from './extras';
 
 type H = (req: Request, env: Env, con: ConRow, url: URL) => Promise<Response>;
 type HId = (req: Request, env: Env, con: ConRow, id: string) => Promise<Response>;
@@ -41,6 +41,8 @@ const plain: Record<string, H> = {
   'GET stats': stats,
   'GET games': broughtGames,
   'POST games': addBroughtGame,
+  'GET games/interest': myGameInterest,
+  'POST games/interest': setGameInterest,
   'POST orga/messages': addMessage,
   'POST orga/messages/delete': deleteMessage,
   'POST orga/meals': saveMeals,

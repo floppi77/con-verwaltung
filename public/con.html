@@ -337,6 +337,21 @@
     .meal-grid>b:nth-child(5n+1){justify-self:start}
     .card.lunch .gm-add input[type=text],.card.lunch .gm-add select{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px}
     .gm-head{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:0;text-align:left;color:inherit;cursor:pointer}
+    .gm-top{display:flex;align-items:center;gap:10px}
+    .gm-top .gm-head{flex:1;min-width:0}
+    /* Heatmap: Interesse je Spiel – je wärmer, desto mehr Leute wollen es spielen */
+    .gm-heat{flex:none;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;align-content:center;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;background:var(--surface-2);color:var(--faint);border:1px solid var(--border)}
+    .gm-heat small{display:block;font-size:9.5px;font-weight:650;letter-spacing:.02em;margin-top:2px;opacity:.85}
+    .gm-heat.h1{background:color-mix(in srgb,#f08c00 22%,var(--surface));color:var(--text);border-color:transparent}
+    .gm-heat.h2{background:color-mix(in srgb,#f08c00 42%,var(--surface));color:var(--text);border-color:transparent}
+    .gm-heat.h3{background:color-mix(in srgb,#e8590c 62%,var(--surface));color:#fff;border-color:transparent}
+    .gm-heat.h4{background:color-mix(in srgb,#e03131 80%,var(--surface));color:#fff;border-color:transparent}
+    .gm-heat.h5{background:#c92a2a;color:#fff;border-color:transparent}
+    .gm-want{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+    .gm-want[aria-pressed=true]{background:#e8590c;border-color:#e8590c;color:#fff}
+    .gm-legend{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-left:4px}
+    .gm-legend i{display:inline-block;width:12px;height:12px;border-radius:3px}
+    @media (max-width:520px){.gm-want .gm-want-t{display:none}.gm-want{padding:6px 10px}}
     .gm-ht{flex:1;min-width:0;display:grid;gap:2px}
     .gm-ht b{font-size:16px}
     .gm-ht small{color:var(--muted);font-size:13px}
@@ -922,10 +937,11 @@
 
 <dialog id="adminmodal" aria-labelledby="admin-h">
   <form id="adminform" novalidate>
-    <div class="dlg-h"><div style="flex:1"><h2 id="admin-h">Admin-Anmeldung</h2><p class="sub">Mit dem Admin-Passwort dieser Con-Verwaltung</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-h"><div style="flex:1"><h2 id="admin-h">Admin-Anmeldung</h2><p class="sub">Mit deinem Admin-Zugang dieser Con-Verwaltung</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="dlg-b">
       <div class="err" id="admin-error" role="alert"></div>
-      <div class="f"><label for="admin-pw">Admin-Passwort</label><input type="password" id="admin-pw" autocomplete="current-password" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>
+      <div class="f"><label for="admin-user">Benutzername</label><input type="text" id="admin-user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>
+      <div class="f"><label for="admin-pw">Passwort</label><input type="password" id="admin-pw" autocomplete="current-password" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>
       <div class="f" id="admin-code-f" hidden><label for="admin-code">Code aus der Authenticator-App</label><input type="text" id="admin-code" autocomplete="one-time-code" maxlength="30" placeholder="6 Ziffern oder Wiederherstellungscode" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px;letter-spacing:.15em"></div>
       <p class="help"><a href="/#/passwort-vergessen">Passwort vergessen?</a> · Für Helfer ohne Passwort gibt es Orga-Links (Verwaltung › Orga-Links).</p>
     </div>
@@ -958,8 +974,10 @@
     <div class="gm-tools">
       <div class="search"><svg class="i"><use href="#i-search"/></svg><label class="sr" for="gm-q">Spiele durchsuchen</label><input id="gm-q" type="search" placeholder="Spiel oder Name suchen" autocomplete="off"></div>
       <button class="chip" id="gm-lend" aria-pressed="false" type="button"><svg class="i"><use href="#i-check"/></svg>Nur verleihbare</button>
+      <button class="chip" id="gm-hot" aria-pressed="false" type="button"><svg class="i"><use href="#i-check"/></svg>Beliebteste zuerst</button>
     </div>
     <p class="help" id="gm-count"></p>
+    <p class="help" id="gm-heat-help" hidden></p>
     <div class="gm-list" id="gm-list"><p class="help">Lädt …</p></div>
     </section>
   </div>
@@ -2523,11 +2541,13 @@
   /* ---------- Einstellungen: eigene Verwaltungsseite (Anmeldung, Con, Räume, Personen, Infos, Essen, Orga-Links) ---------- */
   $('orga-hub').addEventListener('click', () => { location.href = VW; });
   /* ---------- Admin-Anmeldung auf der Pinnwand ---------- */
-  $('open-admin').addEventListener('click', () => { $('admin-error').textContent = ''; $('admin-pw').value = ''; $('admin-code').value = ''; $('admin-code-f').hidden = true; $('adminmodal').showModal(); $('admin-pw').focus(); });
+  $('open-admin').addEventListener('click', () => { $('admin-error').textContent = ''; $('admin-pw').value = ''; $('admin-code').value = ''; $('admin-code-f').hidden = true;
+    let u = ''; try { u = localStorage.getItem('cv.adminUser') || ''; } catch (_) {}
+    $('admin-user').value = u; $('adminmodal').showModal(); (u ? $('admin-pw') : $('admin-user')).focus(); });
   $('adminform').addEventListener('submit', async ev => {
     ev.preventDefault(); const b = $('admin-go'); b.disabled = true; $('admin-error').textContent = '';
     try {
-      const r = await backend.adminLogin($('admin-pw').value, $('admin-code').value.trim());
+      const r = await backend.adminLogin($('admin-pw').value, $('admin-code').value.trim(), $('admin-user').value.trim());
       if (r === 'need2fa') { $('admin-code-f').hidden = false; $('admin-code').focus(); return; }
       adminKey = 'admin'; ls.set(KEY_ADMIN, ''); $('adminmodal').close(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
       await refresh(); toast(r === 'recovered' ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte in der Verwaltung neu einrichten.' : 'Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.', false, r === 'recovered' ? 9000 : 5000);
@@ -3020,9 +3040,12 @@
   }
 
   /* ---------- Mitgebrachte Spiele ---------- */
-  let games = [], gmLend = false, gmEdit = '';
+  let games = [], gmLend = false, gmHot = false, gmEdit = '', myInt = null;
   const gErr = m => { $('games-error').textContent = m || ''; };
-  async function loadGames(){ try { games = await backend.listGames(); gErr(''); } catch (e) { gErr(e.message); } renderGames(); }
+  async function loadGames(){
+    try { const [g, m] = await Promise.all([backend.listGames(), backend.myGameInterest().catch(() => null)]); games = g; myInt = m; gErr(''); } catch (e) { gErr(e.message); }
+    renderGames();
+  }
   let gTab = 'brought';
   function openGames(tab){
     gmEdit = ''; renderGameAdd(); setGTab(typeof tab === 'string' ? tab : gTab);
@@ -3269,8 +3292,19 @@
     shown.forEach(g => { const k = nameKey(g.title); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(g); });
     const titles = new Set(games.map(g => nameKey(g.title))).size;
     $('gm-count').textContent = games.length ? plural(titles, 'Spiel', 'Spiele') + ' von ' + plural(new Set(games.map(g => g.personId)).size, 'Person', 'Personen') + ' · ' + games.filter(g => g.lendable).length + ' verleihbar' : '';
+    // Heatmap: Interesse je Titel; Stufe 1–5 (ab 5 Stimmen skaliert am beliebtesten Spiel)
+    const heat = backend.gameHeat(), maxH = Math.max(5, ...Object.values(heat));
+    const lvl = n => n ? Math.max(1, Math.min(5, Math.ceil(5 * n / maxH))) : 0;
+    if (games.length) {
+      const lg = el('span', 'gm-legend'); lg.setAttribute('aria-hidden', 'true');
+      [1, 2, 3, 4, 5].forEach(i => { const c = el('i', 'gm-heat h' + i); c.style.cssText = 'width:12px;height:12px;border-radius:3px;display:inline-block'; lg.append(c); });
+      $('gm-count').append(' · Interesse: wenig ', lg, ' viel');
+    }
+    const hh = $('gm-heat-help');
+    hh.hidden = !games.length;
+    hh.textContent = !myInt ? '' : myInt.allowed ? 'Tippe auf „Will ich spielen“, damit alle sehen, welche Spiele gefragt sind.' : myInt.why;
     if (!shown.length) { list.append(el('p', 'help', games.length ? 'Nichts passt zur Suche.' : 'Noch hat niemand ein Spiel eingetragen. Fang gern an!')); return; }
-    [...groups.entries()].sort((x, y) => x[1][0].title.localeCompare(y[1][0].title, 'de')).forEach(([k, items]) => {
+    [...groups.entries()].sort((x, y) => (gmHot ? (heat[y[0]] || 0) - (heat[x[0]] || 0) : 0) || x[1][0].title.localeCompare(y[1][0].title, 'de')).forEach(([k, items]) => {
       items.sort((x, y) => (y.lendable - x.lendable) || x.name.localeCompare(y.name, 'de')); // verleihbare zuerst
       const open = gmOpen === k, planned = tablesFor(items[0].title), lend = items.filter(g => g.lendable).length;
       const it = el('article', 'gm-item gm-group' + (open ? ' open' : ''));
@@ -3284,7 +3318,26 @@
       const chev = icon('chev'); chev.setAttribute('class', 'i ct-i');
       head.append(tl, chev);
       head.addEventListener('click', () => { gmOpen = open ? '' : k; gmMsg = ''; renderGames(); });
-      it.append(head);
+      const n = heat[k] || 0, hc = el('span', 'gm-heat' + (lvl(n) ? ' h' + lvl(n) : ''));
+      hc.setAttribute('role', 'img'); hc.setAttribute('aria-label', plural(n, 'Person will', 'Personen wollen') + ' das spielen');
+      hc.title = hc.getAttribute('aria-label');
+      hc.append(String(n), el('small', null, n === 1 ? 'will' : 'wollen'));
+      const top = el('div', 'gm-top'); top.append(hc, head);
+      if (myInt && myInt.allowed) {
+        const on = myInt.keys.has(k), w = el('button', 'gm-want'); w.type = 'button'; w.setAttribute('aria-pressed', String(on));
+        w.setAttribute('aria-label', (on ? 'Interesse zurücknehmen: ' : 'Will ich spielen: ') + items[0].title);
+        w.append(on ? '★' : '☆', el('span', 'gm-want-t', 'Will ich spielen'));
+        w.addEventListener('click', async () => {
+          w.disabled = true;
+          try {
+            const r = await backend.setGameInterest(myInt.personId, items[0].title, !on);
+            if (r.on) myInt.keys.add(k); else myInt.keys.delete(k);
+            heat[k] = r.count; renderGames();
+          } catch (e) { gErr(e.message); w.disabled = false; }
+        });
+        top.append(w);
+      }
+      it.append(top);
       if (open) {
         // Geplante Tische mit diesem Spiel
         const tb = el('div', 'gm-sub'); tb.append(el('div', 'gm-sub-h', 'Geplante Tische'));
@@ -3342,6 +3395,7 @@
   }
   $('gm-q').addEventListener('input', renderGames);
   $('gm-lend').addEventListener('click', () => { gmLend = !gmLend; $('gm-lend').setAttribute('aria-pressed', String(gmLend)); renderGames(); });
+  $('gm-hot').addEventListener('click', () => { gmHot = !gmHot; $('gm-hot').setAttribute('aria-pressed', String(gmHot)); renderGames(); });
   $('open-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
   $('mobile-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
 

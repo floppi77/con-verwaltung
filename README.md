@@ -4,7 +4,7 @@ Spieltisch-Pinnwand und Verwaltung für Brettspiel-Cons: Tische eröffnen, mitsp
 
 Jeder Veranstalter betreibt seine **eigene Instanz im eigenen Cloudflare-Konto** (Worker + D1-Datenbank + Durable Object). Kosten im Free-Plan: 0 €.
 
-> Funktionen: Spieltisch-Pinnwand (Tische, Mitspielen, Warteliste mit Push beim Nachrücken, Tisch-Chat), Infos, Essensabfragen, mitgebrachte Spiele, Con-Flohmarkt, Statistik, mehrere Cons, Orga-Links. Plan und Entscheidungen: [docs/Umzugsplan-2027.md](docs/Umzugsplan-2027.md)
+> Funktionen: Spieltisch-Pinnwand (Tische, Mitspielen, Warteliste mit Push beim Nachrücken, Tisch-Chat), Infos, Essensabfragen, mitgebrachte Spiele mit „Will ich spielen“-Heatmap, Con-Flohmarkt, Statistik, mehrere Cons, mehrere Admins, Orga-Links. Plan und Entscheidungen: [docs/Umzugsplan-2027.md](docs/Umzugsplan-2027.md)
 
 ## Für Veranstalter: eigene Con-Verwaltung in 30 Minuten
 
@@ -14,7 +14,7 @@ Ausführlich mit Bildern, Logo und Favicon: **[Anleitung für Veranstalter (PDF)
 
 1. Kostenlose Konten anlegen (falls noch nicht vorhanden): [GitHub](https://github.com/signup) und [Cloudflare](https://dash.cloudflare.com/sign-up).
 2. Oben auf **„Deploy to Cloudflare“** klicken. Cloudflare kopiert dieses Projekt in dein GitHub-Konto, legt Datenbank und Live-Verbindung an und veröffentlicht die App. Dabei fragt es nach einem **Einrichtungscode** (`SETUP_CODE`, mind. 12 Zeichen) – sicher aufbewahren: Er dient später auch als Notfall-Zugang (siehe „Admin-Zugang“).
-3. Die angezeigte Adresse (`https://con-verwaltung.<dein-name>.workers.dev`) öffnen → Einrichtungscode eingeben → Admin-Passwort und erste Con festlegen. Fertig.
+3. Die angezeigte Adresse (`https://con-verwaltung.<dein-name>.workers.dev`) öffnen → Einrichtungscode eingeben → Benutzername, Admin-Passwort und erste Con festlegen. Fertig.
 4. Empfohlen: **E-Mail-Versand** einrichten (Bestätigungen, Rundmail, Einladungen, „PIN vergessen“) – Anleitung in [docs/E-Mail-Versand.md](docs/E-Mail-Versand.md).
 5. Für die Anmeldung: **Datenschutzhinweis** ausfüllen – Vorlage in [docs/Datenschutz-Vorlage.md](docs/Datenschutz-Vorlage.md).
 6. **Aushang und Orga-Hinweise** drucken oder als PDF sichern: Verwaltung › Pinnwand › „Aushang & Orga-Hinweise“ (das Skript `druck/build_pdfs.py` geht weiterhin).
@@ -61,13 +61,14 @@ npx wrangler secret put SETUP_CODE   # eigenen Einrichtungscode festlegen
 npm run deploy                       # Migrationen + Worker
 ```
 
-Danach die angezeigte Adresse öffnen und mit dem Einrichtungscode Admin-Passwort und erste Con festlegen. Ohne `SETUP_CODE` bleibt die Einrichtung gesperrt.
+Danach die angezeigte Adresse öffnen und mit dem Einrichtungscode Benutzername, Admin-Passwort und erste Con festlegen. Ohne `SETUP_CODE` bleibt die Einrichtung gesperrt.
 
 ## Admin-Zugang
 
-- **Anmeldung:** ein Admin-Passwort für die ganze Instanz. Nach 5 Fehlversuchen ist die Anmeldung von dieser Internetadresse 15 Minuten gesperrt.
-- **Zwei-Faktor-Anmeldung (empfohlen):** Verwaltung › Admin › **Admin-Zugang** › „Zwei-Faktor-Anmeldung einrichten“. Mit einer Authenticator-App (Google Authenticator, Microsoft Authenticator, 2FAS, Aegis, Passwort-Manager …) den QR-Code scannen und den ersten Code eingeben. Danach fragt jede Admin-Anmeldung zusätzlich nach dem 6-stelligen Code.
-- **Passwort vergessen oder Handy verloren:** Startseite › Admin › **„Passwort vergessen?“** – mit dem Einrichtungscode ein neues Passwort setzen. Die Zwei-Faktor-Anmeldung wird dabei ausgeschaltet, alle Admin-Geräte werden abgemeldet.
+- **Anmeldung:** Benutzername und Passwort, gültig für die ganze Instanz. Nach 5 Fehlversuchen ist die Anmeldung von dieser Internetadresse 15 Minuten gesperrt.
+- **Mehrere Admins:** Wer die Instanz eingerichtet hat, ist Haupt-Admin und lädt unter Verwaltung › Admin › **Admins** weitere ein. Jede Person bekommt einen Einladungslink (7 Tage, einmal gültig) und legt ihr eigenes Passwort fest. Der Haupt-Admin kann Zugänge zurücksetzen (neuer Link) und Admins entfernen.
+- **Zwei-Faktor-Anmeldung (empfohlen):** Verwaltung › Admin › **Admin-Zugang** › „Zwei-Faktor-Anmeldung einrichten“. Mit einer Authenticator-App (Google Authenticator, Microsoft Authenticator, 2FAS, Aegis, Passwort-Manager …) den QR-Code scannen und den ersten Code eingeben. Danach fragt jede Admin-Anmeldung zusätzlich nach dem 6-stelligen Code. Beim Einschalten gibt es einmal einen **Wiederherstellungscode** zum Ausdrucken – er ersetzt einmalig den Code, falls das Handy weg ist.
+- **Passwort vergessen oder Handy verloren:** Startseite › Admin › **„Passwort vergessen?“** – mit dem Einrichtungscode ein neues Passwort für den Haupt-Admin setzen. Seine Zwei-Faktor-Anmeldung wird dabei ausgeschaltet, alle Admin-Geräte werden abgemeldet. Weitere Admins bekommen vom Haupt-Admin einen neuen Einladungslink.
 - **Der Einrichtungscode ist damit ein Generalschlüssel** (er umgeht auch die Zwei-Faktor-Anmeldung). Er liegt nur als Secret in deinem Cloudflare-Konto. Ändern: im Cloudflare-Dashboard beim Worker unter Einstellungen › Variablen und Secrets, oder `npx wrangler secret put SETUP_CODE`. Ohne Secret gibt es keinen Notfall-Zugang.
 
 ## Lizenz

@@ -63,9 +63,12 @@ export async function loadCon(env: Env, slug: string): Promise<ConRow> {
 export async function orgaOf(req: Request, env: Env, con: ConRow): Promise<{ admin: boolean; orga: boolean }> {
   const t = bearer(req);
   if (!t) return { admin: false, orga: false };
-  const r = await env.DB.prepare('SELECT kind, con_id FROM sessions WHERE token_hash = ? AND expires_ms > ?')
-    .bind(await sha256Hex(t), Date.now()).first<{ kind: string; con_id: string | null }>();
-  const admin = r?.kind === 'admin';
+  // Admin-Sitzung zählt nur, solange der Admin noch existiert und ein Passwort hat (entfernte Admins: sofort raus)
+  const r = await env.DB.prepare(`SELECT s.kind, s.con_id, (a.id IS NOT NULL) AS ok FROM sessions s
+      LEFT JOIN admins a ON s.kind = 'admin' AND a.id = COALESCE(s.admin_id, 1) AND a.pw_hash != ''
+      WHERE s.token_hash = ? AND s.expires_ms > ?`)
+    .bind(await sha256Hex(t), Date.now()).first<{ kind: string; con_id: string | null; ok: number }>();
+  const admin = r?.kind === 'admin' && !!r.ok;
   return { admin, orga: admin || (r?.kind === 'orga' && r.con_id === con.id) };
 }
 export async function requireOrga(req: Request, env: Env, con: ConRow) {

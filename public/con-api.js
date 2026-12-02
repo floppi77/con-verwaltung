@@ -8,7 +8,7 @@ window.createConBackend = function (slug, opts) {
   const KEY_PEOPLE = 'cv.' + slug + '.people', KEY_ORGA = 'cv.' + slug + '.orgaSession';
   const nameKey = s => { const n = String(s || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-DE').normalize('NFKD').replace(/[̀-ͯ]/g, ''); return n.replace(/[^\p{L}\p{N}]+/gu, '') || n; };
   /** Eigene Personen auf diesem Gerät: {nameKey: {token, id, name, nickname}} */
-  let people = {};
+  let people = {}, gameHeat = {};
   try { people = JSON.parse(ls.get(KEY_PEOPLE) || '{}') || {}; } catch { people = {}; }
   const savePeople = () => { ls.set(KEY_PEOPLE, JSON.stringify(people)); try { registerPersons(); } catch { /* vor dem Start */ } };
   // Übergabe von der Anmeldeseite („Auf die Pinnwand“): dort angemeldete Personen übernehmen
@@ -233,12 +233,12 @@ window.createConBackend = function (slug, opts) {
     orgaExit() { orgaToken = ''; ls.set(KEY_ORGA, null); orgaOk = false; },
     isAdminSession: () => !!adminToken(),
     /** Admin der Instanz direkt auf der Pinnwand anmelden (gleiches Passwort wie auf der Startseite). */
-    async adminLogin(password, code) {
-      const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password, code: code || undefined }) });
+    async adminLogin(password, code, username) {
+      const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: username || undefined, password, code: code || undefined }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'Anmeldung fehlgeschlagen.');
       if (d.need2fa) return 'need2fa'; // Zwei-Faktor: Code aus der Authenticator-App fehlt noch
-      ls.set('cv.adminToken', d.token); orgaOk = true; return d.recovered ? 'recovered' : true;
+      ls.set('cv.adminToken', d.token); ls.set('cv.adminUser', d.username || null); orgaOk = true; return d.recovered ? 'recovered' : true;
     },
     async adminLogout() {
       const t = adminToken();
@@ -248,7 +248,29 @@ window.createConBackend = function (slug, opts) {
     // Con, Räume, Personen, Infos, Orga-Links, Admin-Passwort: auf der Verwaltungsseite (verwaltung-pinnwand.js)
 
     /* Mitgebrachte Spiele */
-    async listGames() { return (await get('games')).games.map(g => ({ ...g, mine: myIds().has(g.personId) })); },
+    async listGames() { const d = await get('games'); gameHeat = d.interest || {}; return d.games.map(g => ({ ...g, mine: myIds().has(g.personId) })); },
+    /** Interesse je Spieltitel (Schlüssel wie nameKey) – Stand vom letzten listGames(). */
+    gameHeat: () => gameHeat,
+    /** Darf eine meiner Personen Interesse zeigen? Erste berechtigte gewinnt (sonst der Grund der ersten). */
+    async myGameInterest() {
+      const mine = Object.values(people);
+      if (!mine.length) return { allowed: false, why: 'Zum Interesse-Zeigen bitte zuerst mit Name und PIN auf der Pinnwand anmelden.', keys: new Set() };
+      let first = null;
+      for (const p of mine) {
+        try {
+          const r = await get('games/interest', { person: p.token });
+          const x = { allowed: r.allowed, why: r.why, keys: new Set(r.keys), personId: p.id, name: p.name };
+          if (x.allowed) return x;
+          first = first || x;
+        } catch { /* Sitzung abgelaufen: nächste Person */ }
+      }
+      return first || { allowed: false, why: 'Bitte neu mit Name und PIN anmelden.', keys: new Set() };
+    },
+    async setGameInterest(personId, title, on) {
+      const p = Object.values(people).find(x => x.id === personId);
+      if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.');
+      return post('games/interest', { title, on }, { person: p.token });
+    },
     async addGame(name, title, lendable, note) { const p = people[nameKey(name)]; if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('games', { title, lendable, note }, { person: p.token }); },
     async updateGame(id, personId, title, lendable, note) { const p = Object.values(people).find(x => x.id === personId); return post('games/' + id + '/update', { title, lendable, note }, { person: p ? p.token : undefined }); },
     async deleteGame(id, personId) { const p = Object.values(people).find(x => x.id === personId); return post('games/' + id + '/delete', {}, { person: p ? p.token : undefined }); },

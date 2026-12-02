@@ -1,7 +1,7 @@
 // Con-Verwaltung – Oberfläche (Phase 1: Einrichtung, Admin-Anmeldung, Cons anlegen und auflisten)
 const $ = id => document.getElementById(id);
 import { tfaSetup } from './zwei-faktor.js';
-const KEY_ADMIN = 'cv.adminToken';
+const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser';
 const store = {
   get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* privates Fenster */ } },
@@ -78,6 +78,7 @@ function renderSetup(main) {
   const bar = el('div', { class: 'steps', 'aria-hidden': 'true' }, el('span'), el('span'), el('span'));
   const code = el('input', { type: 'password', id: 's-code', autocomplete: 'off', required: true });
   const inst = el('input', { type: 'text', id: 's-inst', maxlength: 60, placeholder: 'z. B. VPS Spieletreffen', autocomplete: 'off', required: true });
+  const user = el('input', { type: 'text', id: 's-user', maxlength: 32, autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', placeholder: 'z. B. flo', required: true });
   const pw = el('input', { type: 'password', id: 's-pw', autocomplete: 'new-password', required: true });
   const pw2 = el('input', { type: 'password', id: 's-pw2', autocomplete: 'new-password', required: true });
   const con = conFields('s-');
@@ -85,6 +86,7 @@ function renderSetup(main) {
     el('div', { class: 'f' }, el('label', { for: 's-code', text: 'Einrichtungscode' }), code, el('p', { class: 'help', text: 'Den Code hast du beim Veröffentlichen festgelegt (Secret „SETUP_CODE“).' })),
     el('div', { class: 'f' }, el('label', { for: 's-inst', text: 'Name eurer Con-Verwaltung' }), inst, el('p', { class: 'help', text: 'Steht oben auf der Startseite, über allen Cons.' })));
   const s2 = el('div', { class: 'f' },
+    el('div', { class: 'f' }, el('label', { for: 's-user', text: 'Dein Benutzername' }), user, el('p', { class: 'help', text: 'Du bist der Haupt-Admin: Du kannst später weitere Admins einladen. 3–32 Zeichen, ohne Leerzeichen.' })),
     el('div', { class: 'f' }, el('label', { for: 's-pw', text: 'Admin-Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen. Damit legst du später Cons an. Gut aufbewahren. Vergessen? Dann setzt du es mit dem Einrichtungscode neu – den also auch aufheben.' })),
     el('div', { class: 'f' }, el('label', { for: 's-pw2', text: 'Passwort wiederholen' }), pw2));
   const s3 = el('div', { class: 'f' }, el('p', { class: 'help', text: 'Die erste Con. Weitere legst du danach als Admin an.' }), ...con.nodes);
@@ -94,25 +96,26 @@ function renderSetup(main) {
   const show = () => {
     [s1, s2, s3].forEach((s, i) => { s.hidden = i + 1 !== step; });
     [...bar.children].forEach((s, i) => s.classList.toggle('on', i < step));
-    h.textContent = ['Einrichten · 1 von 3: Zugang', 'Einrichten · 2 von 3: Admin-Passwort', 'Einrichten · 3 von 3: Erste Con'][step - 1];
+    h.textContent = ['Einrichten · 1 von 3: Zugang', 'Einrichten · 2 von 3: Admin-Zugang', 'Einrichten · 3 von 3: Erste Con'][step - 1];
     back.hidden = step === 1; next.textContent = step === 3 ? 'Einrichtung abschließen' : 'Weiter'; err.textContent = '';
-    ({ 1: () => code.focus(), 2: () => pw.focus(), 3: () => con.focus() })[step]();
+    ({ 1: () => code.focus(), 2: () => user.focus(), 3: () => con.focus() })[step]();
   };
   back.addEventListener('click', () => { step--; show(); });
   const form = el('form', { class: 'card narrow', novalidate: true }, bar, h, err, s1, s2, s3, el('div', { class: 'row' }, back, next));
   form.addEventListener('submit', async ev => {
     ev.preventDefault(); err.textContent = '';
     if (step === 1) { if (!code.value.trim()) return (err.textContent = 'Bitte den Einrichtungscode eingeben.'); if (!inst.value.trim()) return (err.textContent = 'Bitte einen Namen eingeben.'); step = 2; return show(); }
-    if (step === 2) { if (pw.value.length < 10) return (err.textContent = 'Das Passwort braucht mindestens 10 Zeichen.'); if (pw.value !== pw2.value) return (err.textContent = 'Die beiden Passwörter sind verschieden.'); step = 3; return show(); }
+    if (step === 2) { if (!/^[a-zA-Z0-9äöüÄÖÜß._-]{3,32}$/.test(user.value.trim())) return (err.textContent = 'Der Benutzername braucht 3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, ohne Leerzeichen.'); if (pw.value.length < 10) return (err.textContent = 'Das Passwort braucht mindestens 10 Zeichen.'); if (pw.value !== pw2.value) return (err.textContent = 'Die beiden Passwörter sind verschieden.'); step = 3; return show(); }
     next.disabled = true;
     try {
-      const r = await api('setup', { setupCode: code.value.trim(), instanceName: inst.value, password: pw.value, con: con.values() });
-      adminToken = r.token; store.set(KEY_ADMIN, adminToken);
+      const r = await api('setup', { setupCode: code.value.trim(), instanceName: inst.value, username: user.value.trim(), password: pw.value, con: con.values() });
+      adminToken = r.token; store.set(KEY_ADMIN, adminToken); store.set(KEY_USER, r.username || '');
       toast('Eingerichtet. Willkommen!');
       offerTfa(main, inst.value);
     } catch (e) {
       err.textContent = e.message;
       if (/Einrichtungscode/.test(e.message)) { step = 1; show(); err.textContent = e.message; }
+      else if (/Benutzername/.test(e.message)) { step = 2; show(); err.textContent = e.message; }
     } finally { next.disabled = false; }
   });
   main.replaceChildren(form); show();
@@ -336,15 +339,16 @@ function logout(expired) {
 }
 $('admin-btn').addEventListener('click', () => {
   if (adminToken) return logout();
-  $('login-err').textContent = ''; $('login-pw').value = ''; $('login-code').value = ''; $('login-code-f').hidden = true; $('login-dlg').showModal(); $('login-pw').focus();
+  $('login-err').textContent = ''; $('login-pw').value = ''; $('login-code').value = ''; $('login-code-f').hidden = true;
+  $('login-user').value = store.get(KEY_USER); $('login-dlg').showModal(); ($('login-user').value ? $('login-pw') : $('login-user')).focus();
 });
 $('login-form').addEventListener('submit', async ev => {
   ev.preventDefault();
   const b = ev.submitter || $('login-form').querySelector('[type=submit]'); b.disabled = true;
   try {
-    const r = await api('admin/login', { password: $('login-pw').value, code: $('login-code').value.trim() || undefined });
+    const r = await api('admin/login', { username: $('login-user').value.trim() || undefined, password: $('login-pw').value, code: $('login-code').value.trim() || undefined });
     if (r.need2fa) { $('login-code-f').hidden = false; $('login-err').textContent = ''; $('login-code').focus(); return; }
-    adminToken = r.token; store.set(KEY_ADMIN, adminToken); $('login-dlg').close();
+    adminToken = r.token; store.set(KEY_ADMIN, adminToken); store.set(KEY_USER, r.username || ''); $('login-dlg').close();
     toast(r.recovered ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte in der Verwaltung neu einrichten.' : 'Angemeldet.'); await load();
   } catch (e) { $('login-err').textContent = e.message; }
   finally { b.disabled = false; }
@@ -361,7 +365,7 @@ function renderReset(main) {
   const go = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Neues Passwort speichern' });
   const form = el('form', { class: 'card', novalidate: true },
     el('h2', { style: 'margin:0', text: 'Admin-Passwort vergessen' }),
-    el('p', { class: 'help', text: 'Mit dem Einrichtungscode legst du ein neues Admin-Passwort fest. Den Code hast du beim Veröffentlichen gewählt (Secret „SETUP_CODE“ im Cloudflare-Konto). Eine eingeschaltete Zwei-Faktor-Anmeldung wird dabei ausgeschaltet, und alle Geräte werden abgemeldet.' }),
+    el('p', { class: 'help', text: 'Mit dem Einrichtungscode legst du ein neues Passwort für den Haupt-Admin fest (weitere Admins bekommen vom Haupt-Admin einen neuen Einladungslink). Den Code hast du beim Veröffentlichen gewählt (Secret „SETUP_CODE“ im Cloudflare-Konto). Eine eingeschaltete Zwei-Faktor-Anmeldung wird dabei ausgeschaltet, und alle Geräte werden abgemeldet.' }),
     status.resetPossible ? null : el('div', { class: 'err', text: 'Auf dieser Instanz ist kein Einrichtungscode hinterlegt. Bitte im Cloudflare-Dashboard beim Worker unter Einstellungen › Variablen und Secrets ein Secret „SETUP_CODE“ (mind. 12 Zeichen) anlegen.' }),
     err,
     el('div', { class: 'f' }, el('label', { for: 'r-code', text: 'Einrichtungscode' }), code),
@@ -375,11 +379,52 @@ function renderReset(main) {
     go.disabled = true;
     try {
       const r = await api('admin/reset', { setupCode: code.value, password: pw.value });
-      adminToken = r.token; store.set(KEY_ADMIN, adminToken); toast('Neues Passwort gespeichert. Du bist angemeldet.', 5000); location.hash = '#/'; await load();
+      adminToken = r.token; store.set(KEY_ADMIN, adminToken); store.set(KEY_USER, r.username || ''); toast('Neues Passwort gespeichert. Dein Benutzername: ' + r.username, 6000); location.hash = '#/'; await load();
     } catch (e) { err.textContent = e.message; }
     finally { go.disabled = false; }
   });
   main.replaceChildren(form); code.focus();
+}
+
+/* ---------- Einladung als Admin annehmen: eigenes Passwort festlegen ---------- */
+async function renderInvite(main, token) {
+  main.replaceChildren(el('p', { class: 'help', text: 'Lädt …' }));
+  let info;
+  try { info = await api('admin/invite/check', { token }); }
+  catch (e) {
+    main.replaceChildren(el('div', { class: 'card', style: 'display:grid;gap:12px' }, el('h2', { style: 'margin:0', text: 'Einladung' }),
+      el('div', { class: 'err', text: e.message }), el('div', { class: 'row', style: 'justify-content:flex-start' }, el('a', { class: 'btn btn-soft', href: '#/', text: 'Zur Startseite' }))));
+    return;
+  }
+  const err = el('div', { class: 'err', role: 'alert' });
+  const user = el('input', { type: 'text', id: 'i-user', value: info.username, readonly: true, autocomplete: 'username' });
+  const pw = el('input', { type: 'password', id: 'i-pw', autocomplete: 'new-password', required: true });
+  const pw2 = el('input', { type: 'password', id: 'i-pw2', autocomplete: 'new-password', required: true });
+  const go = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Zugang anlegen' });
+  const until = new Date(info.expiresMs).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const form = el('form', { class: 'card', novalidate: true },
+    el('h2', { style: 'margin:0', text: 'Admin-Zugang einrichten' }),
+    el('p', { class: 'help', text: 'Du wurdest als Admin für „' + (info.instanceName || 'Con-Verwaltung') + '“ eingeladen. Lege dein eigenes Passwort fest – danach bist du angemeldet. Der Link gilt einmal, bis ' + until + ' Uhr.' }),
+    err,
+    el('div', { class: 'f' }, el('label', { for: 'i-user', text: 'Dein Benutzername' }), user, el('p', { class: 'help', text: 'Damit meldest du dich künftig an (später änderbar).' })),
+    el('div', { class: 'f' }, el('label', { for: 'i-pw', text: 'Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen.' })),
+    el('div', { class: 'f' }, el('label', { for: 'i-pw2', text: 'Passwort wiederholen' }), pw2),
+    el('div', { class: 'row' }, el('a', { class: 'btn btn-ghost', href: '#/', text: 'Abbrechen' }), go));
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault(); err.textContent = '';
+    if (pw.value.length < 10) { err.textContent = 'Das Passwort braucht mindestens 10 Zeichen.'; return pw.focus(); }
+    if (pw.value !== pw2.value) { err.textContent = 'Die beiden Passwörter sind verschieden.'; return pw2.focus(); }
+    go.disabled = true;
+    try {
+      const r = await api('admin/invite/accept', { token, password: pw.value });
+      adminToken = r.token; store.set(KEY_ADMIN, adminToken); store.set(KEY_USER, r.username || '');
+      history.replaceState(null, '', location.pathname + '#/'); // Einladungslink aus der Adresszeile
+      toast('Willkommen, ' + r.username + '!');
+      offerTfa(main, info.instanceName);
+    } catch (e) { err.textContent = e.message; }
+    finally { go.disabled = false; }
+  });
+  main.replaceChildren(form); pw.focus();
 }
 
 /* ---------- Laden und Navigation ---------- */
@@ -392,6 +437,7 @@ function route() {
   if (h === 'neu') return renderNewCon(main);
   if (h === 'passwort-vergessen') return renderReset(main);
   if (h === 'e-mail-versand') return renderMailSetup(main);
+  if (h.startsWith('admin-einladung/')) return renderInvite(main, h.slice(16));
   if (h) return renderCon(main, h);
   renderHome(main);
 }
