@@ -2222,7 +2222,7 @@
       c.append(el('p', null, m.text), el('small', null, fmtWhen(m.atMs) + ' Uhr'));
       s1.append(c);
     });
-    if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Mitteilungen und Essen bearbeiten'); a.href = VW + '#infos'; s1.append(a); }
+    if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Mitteilungen bearbeiten'); a.href = VW + '#infos'; s1.append(a); }
     body.append(s1);
     // Essenszeiten je Con-Tag
     const s2 = el('section', 'inf-sec'), head = el('div'); head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px';
@@ -2243,6 +2243,7 @@
     });
     s2.append(grid);
     s2.append(el('p', 'help', 'Zeiten können sich noch ändern – hier steht immer der aktuelle Stand.'));
+    if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Essensplan bearbeiten'); a.href = VW + '#essensplan'; s2.append(a); }
     body.append(s2);
   }
   $('mobile-stats').addEventListener('click', openStats);
@@ -2491,7 +2492,7 @@
     const img = $('con-logo');
     if (look.logoUrl) { if (img.getAttribute('src') !== look.logoUrl) img.src = look.logoUrl; img.classList.add('logo-custom'); img.alt = look.name; }
     else if (img.classList.contains('logo-custom')) { img.classList.remove('logo-custom'); img.src = themeIcon(look.theme || savedTheme); }
-    // Favicon der Con (Einstellungen › Con & Aussehen); leer = Standardsymbol
+    // Favicon der Con (Verwaltung › Name & Aussehen); leer = Standardsymbol
     const fav = document.querySelector('link[rel="icon"]'), want = look.faviconUrl || themeIcon(look.theme || savedTheme);
     if (fav && fav.getAttribute('href') !== want) { fav.setAttribute('href', want); if (look.faviconUrl) fav.removeAttribute('type'); else fav.setAttribute('type', 'image/svg+xml'); }
   }

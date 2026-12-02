@@ -144,16 +144,21 @@ function setHeader(c) {
   $('con-logo').src = c.logoUrl || '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t);
 }
 const narrow = () => matchMedia('(max-width:760px)').matches;
-const current = () => SECTIONS.find(s => s.id === location.hash.slice(1)) || (narrow() ? null : SECTIONS[0]);
+/** Reihenfolge in der Navigation: Con, Teilnehmende, Anmeldung einrichten, Pinnwand (Admin extra). */
+const PEOPLE_ORDER = ['anmeldungen', 'zimmerplan', 'export', 'kueche', 'rundmail', 'einladungen'];
+function navOrder() {
+  const by = g => SECTIONS.filter(s => (s.group || 'reg') === g);
+  return [['con', 'Con', by('con')], ['people', 'Teilnehmende', by('people').sort((a, b) => PEOPLE_ORDER.indexOf(a.id) - PEOPLE_ORDER.indexOf(b.id))],
+    ['reg', 'Anmeldung einrichten', by('reg')], ['pin', 'Pinnwand', by('pin')]];
+}
+const current = () => SECTIONS.find(s => s.id === location.hash.slice(1)) || (narrow() ? null : navOrder()[0][2][0]);
 
 function renderNav() {
   const nav = $('nav'), cur = current();
   const link = s => el('a', { href: '#' + s.id, 'aria-current': cur && cur.id === s.id ? 'page' : null },
       el('span', { class: 'ic', 'aria-hidden': 'true', text: s.ic }), el('span', null, s.title, el('small', { text: s.sub })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
   const out = (href, ic, title, sub) => el('a', { href }, el('span', { class: 'ic', 'aria-hidden': 'true', text: ic }), el('span', null, title, el('small', { text: sub })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
-  nav.replaceChildren(el('h3', { text: 'Teilnehmende' }), ...SECTIONS.filter(s => s.group === 'people').map(link),
-    el('h3', { text: 'Anmeldung einrichten' }), ...SECTIONS.filter(s => !s.group).map(link),
-    el('h3', { text: 'Pinnwand' }), ...SECTIONS.filter(s => s.group === 'pin').map(link),
+  nav.replaceChildren(...navOrder().flatMap(([g, title, list]) => [el('h3', { text: title }), ...list.map(link)]),
     out('/c/' + SLUG + '#spiele', '📦', 'Spiele & Flohmarkt', 'Prüfen und entfernen – direkt auf der Pinnwand'),
     ...(isAdmin ? [el('h3', { text: 'Admin' }), ...SECTIONS.filter(s => s.group === 'admin').map(link), out('/', '🏠', 'Alle Cons', 'Übersicht, neue Con anlegen')] : []));
 }
@@ -322,8 +327,8 @@ function secMeals() {
       examples()),
     draft.meals.offered ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Auf der Pinnwand' }),
-      help('Welche Mahlzeiten es an welchem Tag gibt, legst du im Essensplan fest (Mitteilungen & Essen). Die Küchenübersicht zählt daraus, wer wann mitisst. Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du zusätzlich fragen, wer noch zu Mittag isst.'),
-      el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#infos' }, 'Essensplan …'), el('a', { class: 'btn btn-soft btn-sm', href: '#kueche' }, 'Küche …'),
+      help('Welche Mahlzeiten es an welchem Tag gibt, legst du im Essensplan fest (Con › Essensplan). Die Küchenübersicht zählt daraus, wer wann mitisst. Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du zusätzlich fragen, wer noch zu Mittag isst.'),
+      el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#essensplan' }, 'Essensplan …'), el('a', { class: 'btn btn-soft btn-sm', href: '#kueche' }, 'Küche …'),
         el('a', { class: 'btn btn-ghost btn-sm', href: '#essensabfragen' }, 'Mittag am letzten Tag abfragen …'))) : null);
 }
 const refreshExamples = () => { const o = $('examples'); if (o) o.replaceWith(examples()); };
@@ -556,10 +561,10 @@ function printList(title, head, rows, o = {}) {
   if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
   const stamp = new Date().toLocaleString('de-DE', { timeZone: list.timeZone, day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escH(title) + '</title><style>' +
-    '@page{size:A4 landscape;margin:12mm}body{font:11pt/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
+    '@page{size:A4 landscape;margin:12mm 12mm 14mm;@bottom-left{content:' + JSON.stringify(list.conName + ' · ' + title + ' · Stand ' + stamp).replace(/</g, '\\3c ') + ';font:8pt system-ui,sans-serif;color:#555}@bottom-right{content:"Seite " counter(page) " von " counter(pages);font:8pt system-ui,sans-serif;color:#555}}body{font:11pt/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
     'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 7px;text-align:left;vertical-align:top}th{background:#eee;font-size:9.5pt}tr{break-inside:avoid}td.box{width:16mm;text-align:center;font-size:14pt}' +
     '.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 12px}.head p{margin:0}.legend{font-size:9pt;color:#333;border:1px solid #bbb;border-radius:4px;padding:2px 7px;white-space:nowrap}' +
-    'tr.grp th{background:#ddd;font-size:10.5pt;text-align:left;padding:6px 7px}body.compact{font-size:9.5pt}body.compact th,body.compact td{padding:4px 5px}body.compact td.box{width:11mm;font-size:13pt}td.na{text-align:center;color:#999}thead{display:table-header-group}' +
+    'tr.grp{break-after:avoid}tr.grp th{background:#ddd;font-size:10.5pt;text-align:left;padding:6px 7px}body.compact{font-size:9.5pt}body.compact th,body.compact td{padding:4px 5px}body.compact td.box{width:11mm;font-size:13pt}td.na{text-align:center;color:#999}thead{display:table-header-group}' +
     '.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}button{font:inherit;padding:8px 14px}</style></head><body>' +
     '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">A4 quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div><h1>' + escH(title) + '</h1>' +
     '<div class="head"><p>' + escH(list.conName) + ' · Stand ' + escH(stamp) + ' · ' + (o.count ?? rows.length) + ' Einträge</p>' + (o.legend ? '<span class="legend">' + escH(o.legend) + '</span>' : '') + '</div>' +

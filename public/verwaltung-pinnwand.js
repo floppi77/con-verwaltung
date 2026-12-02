@@ -1,5 +1,5 @@
 // Verwaltungsseite, Teil Pinnwand (Phase 9e): die bisherigen Einstellungsfenster der Pinnwand
-// – Con & Zeitraum, Aussehen, Räume, Personen & PINs, Mitteilungen & Essenszeiten, Essensabfragen,
+// – Zeitraum, Name & Aussehen, Essensplan, Spielräume & Tische, Personen & PINs, Mitteilungen, Essensabfragen, Aushang,
 // für den Admin Orga-Links und Admin-Passwort. Helfer kommen von verwaltung.js (k).
 import { aushang, orgaHinweise, themeColors } from './verwaltung-druck.js';
 
@@ -95,7 +95,7 @@ export function pinSections(k) {
 
   function secCon() {
     const wait = need(); if (wait) return wait;
-    const d = cd(), f = d.tableFields;
+    const d = cd();
     const from = input({ type: 'datetime-local', value: d.tablesFrom.replace(' ', 'T'), label: 'Tische eröffnen ab' });
     from.addEventListener('input', () => { d.tablesFrom = from.value ? from.value.replace('T', ' ').slice(0, 16) : ''; conChanged(false); summary(); });
     const sumP = el('p', { class: 'help', id: 'con-sum' });
@@ -114,17 +114,7 @@ export function pinSections(k) {
         help('Neue Partien müssen zwischen Beginn und Ende starten. Eine Stunde nach dem Ende zeigt die Pinnwand „Die Con ist vorbei“ und die Statistik.')),
       el('div', { class: 'card vw-sec' },
         sw('Mitspielen nur während der Con', 'Mitspielen und Warteliste erst ab Beginn bis Ende. Wer einen Tisch eröffnet, kann den eigenen Platz schon vorher belegen; die Orga kann jederzeit Leute eintragen.',
-          () => d.signupOnlyDuring, v => { d.signupOnlyDuring = v; })),
-      el('div', { class: 'card vw-sec' },
-        el('h3', { text: 'Felder beim Tisch eröffnen' }),
-        help('Was beim Eröffnen eines Tisches abgefragt und auf den Karten gezeigt wird. Ausgeschaltete Felder verschwinden; bestehende Tische behalten ihre Angaben.'),
-        sw('Raum', 'Auswahl aus der Raumliste (Bereich „Räume“)', () => f.room, v => { f.room = v; }),
-        sw('Spieldauer', 'Aus: alle Partien gelten als ca. 2 Stunden', () => f.duration, v => { f.duration = v; }),
-        sw('Hinweise zur Partie', 'Freitext, z. B. „mit Erweiterung“', () => f.description, v => { f.description = v; }),
-        sw('Eigenes Feld', 'Z. B. „Tisch-Nr.“, wenn es keine Räume, aber nummerierte Tische gibt', () => f.extra.on, v => { f.extra.on = v; }),
-        f.extra.on ? el('div', { class: 'sub' },
-          field('Beschriftung', k.text(() => f.extra.label, v => { f.extra.label = v; }, { max: 20, ph: 'z. B. Tisch-Nr.' })),
-          sw('Pflichtfeld', 'Ohne Angabe lässt sich kein Tisch eröffnen', () => f.extra.required, v => { f.extra.required = v; })) : null));
+          () => d.signupOnlyDuring, v => { d.signupOnlyDuring = v; })));
   }
 
   function secLook() {
@@ -175,6 +165,20 @@ export function pinSections(k) {
     await api('orga/rooms', { rooms: list, ...(extra || {}) });
     board = await api('board'); rerender();
   }
+  /** Felder beim Tisch eröffnen (gehört zu Spielräume & Tische; gespeichert mit den Con-Einstellungen). */
+  function tableFieldsCard() {
+    const f = cd().tableFields;
+    return el('div', { class: 'card vw-sec' },
+        el('h3', { text: 'Felder beim Tisch eröffnen' }),
+        help('Was beim Eröffnen eines Tisches abgefragt und auf den Karten gezeigt wird. Ausgeschaltete Felder verschwinden; bestehende Tische behalten ihre Angaben.'),
+        sw('Raum', 'Auswahl aus der Raumliste unten', () => f.room, v => { f.room = v; }),
+        sw('Spieldauer', 'Aus: alle Partien gelten als ca. 2 Stunden', () => f.duration, v => { f.duration = v; }),
+        sw('Hinweise zur Partie', 'Freitext, z. B. „mit Erweiterung“', () => f.description, v => { f.description = v; }),
+        sw('Eigenes Feld', 'Z. B. „Tisch-Nr.“, wenn es keine Räume, aber nummerierte Tische gibt', () => f.extra.on, v => { f.extra.on = v; }),
+        f.extra.on ? el('div', { class: 'sub' },
+          field('Beschriftung', k.text(() => f.extra.label, v => { f.extra.label = v; }, { max: 20, ph: 'z. B. Tisch-Nr.' })),
+          sw('Pflichtfeld', 'Ohne Angabe lässt sich kein Tisch eröffnen', () => f.extra.required, v => { f.extra.required = v; })) : null);
+  }
   function secRooms() {
     const wait = need(); if (wait) return wait;
     const counts = {}; board.tables.forEach(t => { if (t.room) counts[t.room] = (counts[t.room] || 0) + 1; });
@@ -214,7 +218,9 @@ export function pinSections(k) {
         el('div', { class: 'actions' }, save, del)));
     });
     return el('div', { class: 'vw-sec' },
-      board.con.tableFields.room ? null : el('div', { class: 'warn', role: 'note', text: 'Das Feld „Raum“ ist beim Tisch-Eröffnen gerade ausgeschaltet (Bereich „Con & Zeitraum“). Die Räume bleiben gespeichert.' }),
+      tableFieldsCard(),
+      el('h3', { text: 'Spielräume', style: 'margin:6px 0 0' }),
+      cd().tableFields.room ? help('In dieser Reihenfolge stehen sie beim Tisch-Eröffnen zur Auswahl.') : el('div', { class: 'warn', role: 'note', text: 'Das Feld „Raum“ ist oben ausgeschaltet – die Räume bleiben gespeichert, werden aber nicht abgefragt.' }),
       el('div', { class: 'types' }, rows.length ? rows : help('Noch keine Räume.')),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Neuer Raum' }), el('div', { class: 'cols' }, nm, hi), el('div', { class: 'actions' }, add)));
   }
@@ -307,6 +313,17 @@ export function pinSections(k) {
           await busy(e.currentTarget, async () => { board.infos = await api('orga/messages/delete', { id: m.id }); rerender(); toast('Mitteilung gelöscht.'); });
         } }, '✕')),
       el('small', { class: 'help', text: whenTxt(m.atMs) + ' Uhr' })));
+    return el('div', { class: 'vw-sec' },
+      el('div', { class: 'card vw-sec' },
+        el('h3', { text: 'Mitteilungen der Orga' }),
+        help('Alle sehen auf der Pinnwand einen Hinweis, bis sie die Mitteilung geöffnet haben; wer Benachrichtigungen eingeschaltet hat, bekommt sie aufs Handy. Sie bleibt sichtbar, bis du sie löschst. Essenszeiten stehen im Essensplan.'),
+        msgs.length ? el('div', { class: 'persons' }, list) : help('Zurzeit keine Mitteilungen.'),
+        ta, el('div', { class: 'actions' }, post)));
+  }
+
+  /** Essensplan: welche Mahlzeiten es an welchem Tag gibt, mit Zeiten (Infos der Pinnwand, Küche). */
+  function secPlan() {
+    const wait = need(); if (wait) return wait;
     const dr = essenForm.draft, ed = dr.essen, days = board.con.days.map(x => x.date);
     const on = (d, m) => !dr.plan || (dr.plan[d] || []).includes(m);
     const toggle = (d, m, v) => {
@@ -321,11 +338,6 @@ export function pinSections(k) {
         el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: on(d, m), onchange: e => toggle(d, m, e.target.checked) }), label),
         on(d, m) ? k.text(() => (ed[d] || {})[m] || '', v => { (ed[d] = ed[d] || {})[m] = v; }, { max: 60, ph: 'Uhrzeit, z. B. 08:00–10:00' }) : null))));
     return el('div', { class: 'vw-sec' },
-      el('div', { class: 'card vw-sec' },
-        el('h3', { text: 'Mitteilungen der Orga' }),
-        help('Alle sehen auf der Pinnwand einen Hinweis, bis sie die Mitteilung geöffnet haben. Sie bleibt sichtbar, bis du sie löschst.'),
-        msgs.length ? el('div', { class: 'persons' }, list) : help('Zurzeit keine Mitteilungen.'),
-        ta, el('div', { class: 'actions' }, post)),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Essen: Mahlzeiten und Zeiten' }),
         help('Anhaken, welche Mahlzeiten es an welchem Tag gibt – nur diese stehen auf der Pinnwand unter „Infos“ und zählen in der Küchenübersicht. Daneben die Zeit (leer = „noch offen“).'),
@@ -346,7 +358,7 @@ export function pinSections(k) {
     const w = window.open('', '_blank'); if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const stamp = new Date().toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Küche</title><style>@page{size:A4 landscape;margin:12mm}body{font:11pt/1.35 system-ui,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
+    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Küche</title><style>@page{size:A4 landscape;margin:12mm 12mm 14mm;@bottom-left{content:' + JSON.stringify(board.con.name + ' · Küche · Stand ' + stamp).replace(/</g, '\\3c ') + ';font:8pt system-ui,sans-serif;color:#555}@bottom-right{content:"Seite " counter(page) " von " counter(pages);font:8pt system-ui,sans-serif;color:#555}}tr{break-inside:avoid}body{font:11pt/1.35 system-ui,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
       'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:7px;text-align:left}th{background:#eee}td.na{color:#999;text-align:center}.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}</style></head><body>' +
       '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">A4 quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div><h1>Küche: Essen je Mahlzeit</h1><p>' + esc(board.con.name) + ' · Stand ' + esc(stamp) + ' · normal + vegetarisch + vegan = gesamt</p>' +
       '<table><thead><tr><th>Tag</th>' + Object.values(KNAMES).map(n => '<th>' + n + '</th>').join('') + '</tr></thead><tbody>' +
@@ -369,13 +381,13 @@ export function pinSections(k) {
       el('div', { class: 'card vw-sec' },
         el('div', { class: 'kitchen-wrap' }, table),
         el('div', { class: 'actions' }, btn('Drucken', 'btn-primary', printKitchen), btn('Neu laden', 'btn-ghost', () => { kitchenData = null; rerender(); }),
-          el('a', { class: 'btn btn-ghost', href: '#infos' }, 'Essensplan ändern'))),
+          el('a', { class: 'btn btn-ghost', href: '#essensplan' }, 'Essensplan ändern'))),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'So wird gezählt' }),
         el('ul', { class: 'tfa-steps' },
           el('li', null, 'Bestätigte Anmeldungen mit Essen: Tagesgäste alle angebotenen Mahlzeiten ihrer Tage; Übernachtung vom Abendessen am Anreisetag bis zum Frühstück am Abreisetag.'),
           el('li', null, 'Dazu aktive Essensabfragen der Pinnwand (z. B. Mittag am letzten Tag) – wer schon über die Anmeldung zählt, wird nicht doppelt gezählt.'),
-          el('li', null, kd.planSet ? 'Gezählt werden nur Mahlzeiten aus dem Essensplan.' : 'Noch kein Essensplan: Es zählen alle drei Mahlzeiten an allen Tagen. Unter „Mitteilungen & Essen“ anhaken, was es wirklich gibt.')),
+          el('li', null, kd.planSet ? 'Gezählt werden nur Mahlzeiten aus dem Essensplan.' : 'Noch kein Essensplan: Es zählen alle drei Mahlzeiten an allen Tagen. Unter „Essensplan“ anhaken, was es wirklich gibt.')),
         kd.regMeals ? null : help('Die Anmeldung fragt kein Essen ab – hier zählen nur die Essensabfragen.')));
   }
 
@@ -727,15 +739,16 @@ export function pinSections(k) {
   /* Beim ersten Aufruf eines Pinnwand-Bereichs laden; Verlassen der Seite mit offener Vorschau setzt nichts zurück (nur Vorschau). */
   return {
     sections: [
+      { id: 'con', group: 'con', ic: '🗓️', title: 'Zeitraum', sub: 'Beginn und Ende, „Tische ab“, Mitspielen nur während der Con', render: secCon },
+      { id: 'aussehen', group: 'con', ic: '🎨', title: 'Name & Aussehen', sub: 'Name, Untertitel, Farbschema, Logo, Favicon', render: secLook },
+      { id: 'essensplan', group: 'con', ic: '🍽️', title: 'Essensplan', sub: 'Welche Mahlzeiten an welchem Tag, mit Zeiten', render: secPlan },
       { id: 'kueche', group: 'people', ic: '🍳', title: 'Küche', sub: 'Wie viele essen wann mit – zum Drucken', render: secKitchen },
       { id: 'rundmail', group: 'people', ic: '📨', title: 'Rundmail', sub: 'Mail an alle Angemeldeten, z. B. Zahlungserinnerung', render: secMailing },
-      { id: 'con', group: 'pin', ic: '🗓️', title: 'Con & Zeitraum', sub: 'Zeitraum, „Tische ab“, Felder beim Tisch', render: secCon },
-      { id: 'aussehen', group: 'pin', ic: '🎨', title: 'Aussehen', sub: 'Name, Farbschema, Logo, Favicon', render: secLook },
-      { id: 'raeume', group: 'pin', ic: '🚪', title: 'Räume', sub: 'Anlegen, umbenennen, sortieren, löschen', render: secRooms },
+      { id: 'raeume', group: 'pin', ic: '🚪', title: 'Spielräume & Tische', sub: 'Räume, Tisch-Nr. und Felder beim Tisch-Eröffnen', render: secRooms },
       { id: 'personen', group: 'pin', ic: '🙋', title: 'Personen & PINs', sub: 'Namen ändern, PIN neu setzen, löschen', render: secPeople },
-      { id: 'infos', group: 'pin', ic: '📣', title: 'Mitteilungen & Essen', sub: 'Mitteilungen an alle, Mahlzeiten und Zeiten je Tag', render: secInfos },
-      { id: 'druck', group: 'pin', ic: '🖨️', title: 'Aushang & Orga-Hinweise', sub: 'Zum Drucken oder als PDF', render: secPrint },
+      { id: 'infos', group: 'pin', ic: '📣', title: 'Mitteilungen', sub: 'Mitteilungen an alle – mit Push-Nachricht', render: secInfos },
       { id: 'essensabfragen', group: 'pin', ic: '🥗', title: 'Essensabfragen', sub: 'Wer isst wann mit? Auswertung für die Küche', render: secPolls },
+      { id: 'druck', group: 'pin', ic: '🖨️', title: 'Aushang & Orga-Hinweise', sub: 'Zum Drucken oder als PDF', render: secPrint },
     ],
     adminSections: [
       { id: 'orgalinks', group: 'admin', ic: '🔗', title: 'Orga-Links', sub: 'Zugänge für Helfer erstellen und sperren', render: secKeys },

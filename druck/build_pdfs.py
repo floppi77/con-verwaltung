@@ -401,12 +401,12 @@ def build_orga(logo, con, url, slug, orga_url):
 
     y = heading(y, 'Was unter „Einstellungen“ geht')
     y = table(y, [
-        ('Con · Aussehen', 'Zeitraum, Beginn/Ende, <b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>, Felder beim Tisch; '
+        ('Con', '<b>Zeitraum</b>, Beginn/Ende, <b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>; <b>Essensplan</b>; '
                               'Name, Farbschema, Logo und Favicon (direkte Bildadresse mit https://).'),
-        ('Räume', 'Anlegen, umbenennen (Tische ziehen mit), sortieren, löschen.'),
+        ('Spielräume &amp; Tische', 'Räume anlegen, umbenennen (Tische ziehen mit), sortieren, löschen; Felder beim Tisch-Eröffnen, z. B. Tisch-Nr.'),
         ('Personen &amp; PINs', 'Namen ändern, <b>neue PIN</b> setzen oder entfernen, Personen löschen '
                                    '(raus aus allen Tischen, Warteliste rückt nach).'),
-        ('Mitteilungen', '<b>Mitteilungen</b> an alle (gelber Hinweis, bis gelesen) und Essenszeiten je Tag.'),
+        ('Mitteilungen', '<b>Mitteilungen</b> an alle (Hinweis auf der Pinnwand, Push an alle mit Benachrichtigungen).'),
         ('Essensabfragen', 'Tage und Mahlzeiten wählen (auch <b>ganzer Tag</b>), vegetarisch/vegan, „offen ab“ – auch vor der Con. '
                              'Schluss je Mahlzeit (Standard 21 Uhr am Vortag). <b>Auswertung</b> mit Namen und Summen, als CSV.'),
         ('Spiele &amp; Flohmarkt', 'Direkt auf der Pinnwand: mitgebrachte Spiele und Flohmarkt-Angebote prüfen, unpassende entfernen.'),

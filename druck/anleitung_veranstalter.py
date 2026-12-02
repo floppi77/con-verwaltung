@@ -159,8 +159,8 @@ def build():
              + link(REPO + '/blob/main/docs/E-Mail-Versand.md', 'docs/E-Mail-Versand.md') + '. '
              'Eintragen auf der Startseite unter <b>„E-Mail-Versand“</b>, mit Testmail.')
     y = step(y, 7, 'Con einrichten',
-             'In der Verwaltung: <b>Con &amp; Zeitraum</b>, <b>Aussehen</b> (Farbschema, Logo, Favicon), <b>Räume</b>, '
-             '<b>Mitteilungen &amp; Essen</b> (Essensplan mit Zeiten) und <b>Orga-Links</b> für Helfer (die brauchen kein Passwort). '
+             'In der Verwaltung unter <b>Con</b>: <b>Zeitraum</b>, <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon) und <b>Essensplan</b>; '
+             'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (auch Tisch-Nr. statt Räumen). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort). '
              'Auf der Startseite den Status setzen: <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle.')
     y = step(y, 8, 'Anmeldung öffnen (wenn ihr sie nutzt)',
              'Unter <b>Anmeldung einrichten</b>: Zeitraum, Plätze, Zimmerarten, Verpflegung und Preise, Texte. Den '
@@ -195,7 +195,7 @@ def build():
         '<b>Keine</b> vorhandenen Dateien überschreiben (etwa icon-192.png).',
         'Die Adresse ist dann <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev/eigenes-logo.png</b> – einmal im Browser öffnen: '
         'Es muss nur das Bild erscheinen.',
-        'Eintragen: Pinnwand › <b>Einstellungen › Aussehen</b> › <b>Logo-Adresse</b> bzw. <b>Favicon-Adresse</b>. Die Vorschau '
+        'Eintragen: Pinnwand › <b>Einstellungen › Name &amp; Aussehen</b> › <b>Logo-Adresse</b> bzw. <b>Favicon-Adresse</b>. Die Vorschau '
         'daneben zeigt, ob es klappt. Speichern.',
     ])
     y = box(y, 'Andere Ablageorte',
