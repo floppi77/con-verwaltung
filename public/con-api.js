@@ -91,7 +91,7 @@ window.createConBackend = function (slug, opts) {
     }
     const person = p => ({ id: manage ? p.id : null, personId: p.personId, name: p.name, nick: p.nickname, kommentar: p.comment, me: ids.has(p.personId), manuell: p.manual, vomErsteller: p.viaHost });
     return {
-      id: t.id, tag: t.day, spiel: t.game, raum: t.room, uhrzeit: t.clock, startMs: t.startMs, dauerMin: t.durationMin, endMs: t.endMs,
+      id: t.id, tag: t.day, spiel: t.game, raum: t.room, extra: t.extra || '', uhrzeit: t.clock, startMs: t.startMs, dauerMin: t.durationMin, endMs: t.endMs,
       maxSpieler: t.maxPlayers, ersteller: t.host ? t.host.name : '', erstellerNick: t.host ? t.host.nickname : '', hostId: t.host ? t.host.id : null, hostManual: !t.host || !!t.host.manual, mitleitung: t.coLead,
       beschreibung: t.description, status: STATUS[t.status] || t.status, anzahl: t.players.length,
       teilnehmer: t.players.map(person), warteliste: t.waitlist.map(person), owner: manage, own,
@@ -130,10 +130,10 @@ window.createConBackend = function (slug, opts) {
     updateMyComment(id, kommentar) { const tok = seatedToken(id); if (!tok) throw new Error('Du bist bei dieser Partie nicht angemeldet.'); return post('tables/' + id + '/comment', { comment: kommentar }, { person: tok }); },
     async createTable(d) {
       const tok = await tokenFor(d.ersteller, d.pin, d.nickname);
-      return post('tables', { day: d.tag, clock: d.uhrzeit, durationMin: d.dauerMin, game: d.spiel, room: d.raum, maxPlayers: d.maxSpieler,
+      return post('tables', { day: d.tag, clock: d.uhrzeit, durationMin: d.dauerMin, game: d.spiel, room: d.raum, extra: d.extra, maxPlayers: d.maxSpieler,
         description: d.beschreibung, coLead: d.mitleitung, hostPlays: !!d.mitspielen, comment: d.kommentar, copyFrom: d.copyFrom || undefined }, { person: tok });
     },
-    editTable(id, d) { return post('tables/' + id + '/edit', { day: d.tag, clock: d.uhrzeit, durationMin: d.dauerMin, game: d.spiel, room: d.raum, maxPlayers: d.maxSpieler, description: d.beschreibung, coLead: d.mitleitung }, { person: hostToken(id) }); },
+    editTable(id, d) { return post('tables/' + id + '/edit', { day: d.tag, clock: d.uhrzeit, durationMin: d.dauerMin, game: d.spiel, room: d.raum, extra: d.extra, maxPlayers: d.maxSpieler, description: d.beschreibung, coLead: d.mitleitung }, { person: hostToken(id) }); },
     setTableStatus(id, action) { return post('tables/' + id + '/status', { status: { offen: 'open', geschlossen: 'closed', geloescht: 'deleted' }[action] || action }, { person: hostToken(id) }); },
     addParticipant(id, name, kommentar, _auth, same) { return post('tables/' + id + '/add', { name, comment: kommentar, same: same === true }, { person: hostToken(id) }); },
     removeParticipant(id, seatId) { return post('tables/' + id + '/remove', { seatId }, { person: hostToken(id) }); },
@@ -179,7 +179,7 @@ window.createConBackend = function (slug, opts) {
         fromMs: c.fromMs, toMs: c.toMs, overMs: c.overMs, now: Date.now(), url: location.origin + '/c/' + slug,
         rooms: b.rooms, days: c.days.map(d => ({ key: d.date, date: d.date, wd: DAY_WD[d.wd] })),
         startMs: c.startMs, endMs: c.endMs, tablesFromMs: c.tablesFromMs, nurCon: c.signupOnlyDuring,
-        look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl, theme: c.theme }, infos: b.infos, status: c.status,
+        look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl, theme: c.theme, felder: c.tableFields }, infos: b.infos, status: c.status,
       };
     },
     async getBoard() {
@@ -255,12 +255,12 @@ window.createConBackend = function (slug, opts) {
     async orgaCon() {
       const b = await loadBoard(true), c = b.con;
       return { gespeichert: true, von: c.firstDay, bis: c.lastDay, start: c.startTime, ende: c.endTime, tischeAb: c.tablesFrom, nurCon: c.signupOnlyDuring,
-        resetSperre: false, resetAb: '', look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl, theme: c.theme } };
+        resetSperre: false, resetAb: '', look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl, theme: c.theme, felder: c.tableFields } };
     },
     async orgaSaveCon(v) {
       return post('orga/settings', { name: v.look ? v.look.name : undefined, subtitle: v.look ? v.look.untertitel : undefined, firstDay: v.von, lastDay: v.bis,
         startTime: v.start, endTime: v.ende, signupOnlyDuring: v.nurCon !== false, tablesFrom: v.tischeAb,
-        logoUrl: v.look ? v.look.logoUrl : undefined, faviconUrl: v.look ? v.look.faviconUrl : undefined, theme: v.look ? v.look.theme : undefined });
+        logoUrl: v.look ? v.look.logoUrl : undefined, faviconUrl: v.look ? v.look.faviconUrl : undefined, theme: v.look ? v.look.theme : undefined, tableFields: v.look ? v.look.felder : undefined });
     },
     /* Orga: Räume */
     async orgaRooms() {

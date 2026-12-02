@@ -1,6 +1,6 @@
 # Con-Anmeldung – Konzept (Phase 9)
 
-Stand: 2.12.2026, Wunsch des Users. 9a–9d fertig (2.12.2026). Entscheidungen unten.
+Stand: 2.12.2026, Wunsch des Users. 9a–9d und 9f fertig (2.12.2026); offen: 9e (alte Pinnwand-Einstellungen in die Verwaltung), Verknüpfung Anmeldung–Pinnwand. Entscheidungen unten.
 
 ## Ziel
 
@@ -83,7 +83,7 @@ Das bisherige „Einstellungen“-Fenster wird zu einer eigenen **Verwaltungssei
 - ✅ **9c** Anmeldungen verwalten: Liste, Summen, bezahlt, Bemerkung, Zimmer, Warteliste/Nachrücken, Ghosten, CSV, Schlüssel-PDF, Mails.
 - ✅ **9d** Einladungen an die vorige Con, Versand über mehrere Tage, Abmelde-Link.
 - **9e** Neue Verwaltungsseite für Handy, iPad und PC (bestehende Einstellungen ziehen mit um).
-- **9f** Felder beim Tisch eröffnen wählbar, eigenes Feld.
+- ✅ **9f** Felder beim Tisch eröffnen wählbar, eigenes Feld.
 - Je Teil: lokal testen, dann nach OK veröffentlichen.
 
 ## Entscheidungen

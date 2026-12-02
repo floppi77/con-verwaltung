@@ -3,7 +3,7 @@ import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
-import { type ConRow, bump, logStmt, orgaOf, requireOrga, settingsOf } from './con';
+import { type ConRow, bump, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf } from './con';
 import { conInput } from './validate';
 import { line, nameKey } from './rules';
 import { zonedMs } from './tz';
@@ -107,6 +107,11 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   const url = (v: unknown, label: string) => { const u = String(v ?? '').trim(); if (u && (!/^https:\/\/[^\s"'<>]+$/i.test(u) || u.length > 500)) fail(400, label + ': bitte eine vollständige Adresse mit https:// eingeben (oder leer lassen).'); return u; };
   const settings = { ...settingsOf(con), signupOnlyDuring: b.signupOnlyDuring !== false, tablesFrom,
     logoUrl: b.logoUrl === undefined ? settingsOf(con).logoUrl : url(b.logoUrl, 'Logo'), faviconUrl: b.faviconUrl === undefined ? settingsOf(con).faviconUrl : url(b.faviconUrl, 'Favicon'),
+    tableFields: b.tableFields === undefined ? settingsOf(con).tableFields : (() => {
+      const t = tableFieldsOf(b.tableFields), raw = (b.tableFields as any)?.extra;
+      if (raw?.on === true && !String(raw.label ?? '').trim()) fail(400, 'Bitte das eigene Feld beschriften (z. B. „Tisch-Nr.“) oder ausschalten.');
+      if (String(raw?.label ?? '').trim().length > 20) fail(400, 'Die Beschriftung des eigenen Felds darf höchstens 20 Zeichen haben.');
+      return t; })(),
     theme: b.theme === undefined ? settingsOf(con).theme : (validTheme(b.theme) ?? fail(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.')) };
   const status = ['draft', 'active', 'archived'].includes(String(b.status)) ? String(b.status) : con.status;
   await env.DB.batch([

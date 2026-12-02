@@ -15,7 +15,7 @@ export function publicCon(c: ConRow) {
     slug: c.slug, name: c.name, subtitle: c.subtitle, firstDay: c.first_day, lastDay: c.last_day, startTime: c.start_time, endTime: c.end_time,
     timeZone: c.time_zone, status: c.status, days: r.days, startMs: r.startMs, endMs: r.endMs, overMs: r.overMs, fromMs: r.fromMs, toMs: r.toMs,
     tablesFromMs: r.tablesFromMs, signupOnlyDuring: r.settings.signupOnlyDuring, tablesFrom: r.settings.tablesFrom,
-    logoUrl: r.settings.logoUrl, faviconUrl: r.settings.faviconUrl, theme: r.settings.theme,
+    logoUrl: r.settings.logoUrl, faviconUrl: r.settings.faviconUrl, theme: r.settings.theme, tableFields: r.settings.tableFields,
   };
 }
 
@@ -76,7 +76,7 @@ export async function buildBoard(env: Env, con: ConRow) {
       }
       return {
         id: t.id, day: t.day, clock: t.clock, startMs: t.start_ms, durationMin: t.duration_min, endMs: t.start_ms + t.duration_min * 60e3,
-        game: t.game, room: t.room, maxPlayers: t.max_players, status: t.status, description: t.description, coLead: t.co_lead,
+        game: t.game, room: t.room, extra: t.extra, maxPlayers: t.max_players, status: t.status, description: t.description, coLead: t.co_lead,
         host: h ? { id: h.id, name: h.name, nickname: h.nickname, manual: !!h.manual } : null,
         players: all.filter(s => s.kind === 'player').map(seat), waitlist: all.filter(s => s.kind === 'wait').map(seat),
         groups, groupsCurrent, activity: actOf.get(t.id) || [],

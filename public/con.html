@@ -849,16 +849,17 @@
         <input type="text" id="uhrzeit" value="14:00" required maxlength="5" inputmode="numeric" autocomplete="off" placeholder="HH:MM" aria-describedby="quick-note">
         <div class="quick-note" id="quick-note">Eintippen geht auch ohne Doppelpunkt (z. B. 1430). Stündliche Schnellauswahl: horizontal wischen. 24:00 = Mitternacht zum Folgetag.</div>
         <div class="quick" id="quick-times" role="group" aria-label="Startzeit schnell auswählen"></div></div>
-      <div class="f"><label for="dauer">Spieldauer <span class="dur-val" id="dauer-val">ca. 2 Std.</span></label>
+      <div class="f" id="dauer-f"><label for="dauer">Spieldauer <span class="dur-val" id="dauer-val">ca. 2 Std.</span></label>
         <input type="range" id="dauer" class="dur" min="30" max="300" step="30" value="120" aria-describedby="dauer-help">
         <div class="dur-scale" aria-hidden="true"><span>½</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5+ Std.</span></div>
         <span class="help" id="dauer-help">Die Partie bleibt bis 1 Stunde nach dem Ende auf der Pinnwand, danach steht sie im Archiv.</span></div>
-      <div class="f"><span class="lbl" id="raum-l">Raum</span>
+      <div class="f" id="raum-f"><span class="lbl" id="raum-l">Raum</span>
         <div class="rooms" role="radiogroup" aria-labelledby="raum-l" id="rooms"></div></div>
+      <div class="f" id="extra-f" hidden><label for="extra"><span id="extra-l">Feld</span> <span class="opt" id="extra-opt">(freiwillig)</span></label><input type="text" id="extra" maxlength="40" autocomplete="off"></div>
       <div class="f"><span class="lbl" id="max-l">Plätze insgesamt <span class="opt">(inkl. dir, falls du mitspielst)</span></span>
         <div class="stepper" aria-labelledby="max-l"><button type="button" id="max-minus" aria-label="Weniger">−</button><input id="maxSpieler" type="number" inputmode="numeric" min="1" max="30" value="4" aria-labelledby="max-l"><button type="button" id="max-plus" aria-label="Mehr">+</button></div>
         <span class="help" id="max-help">Höchstens 30 Plätze.</span></div>
-      <div class="f"><label for="beschreibung">Hinweise zur Partie <span class="opt">(freiwillig)</span></label><textarea id="beschreibung" maxlength="400" rows="2" placeholder="z. B. Mit Erweiterung. Bitte Regeln vorher lesen."></textarea></div>
+      <div class="f" id="beschreibung-f"><label for="beschreibung">Hinweise zur Partie <span class="opt">(freiwillig)</span></label><textarea id="beschreibung" maxlength="400" rows="2" placeholder="z. B. Mit Erweiterung. Bitte Regeln vorher lesen."></textarea></div>
       <div class="f" id="mitleitung-f" hidden><label for="mitleitung">Mit-Leitung <span class="opt">(freiwillig)</span></label><input type="text" id="mitleitung" maxlength="50" placeholder="z. B. Chris S." autocomplete="off"><span class="help">Zweite Person, die mit dir leitet (z. B. Quiz-Co-Moderation oder zweite Erzählerin). Steht auf der Karte und belegt keinen Platz.</span></div>
       <div id="creator-fields" style="display:grid;gap:16px">
         <div class="f"><label for="ersteller">Dein Name</label><input type="text" id="ersteller" maxlength="12" placeholder="z. B. Chris S. (max. 12 Zeichen)" required autocomplete="off"></div>
@@ -1106,6 +1107,14 @@
     <div class="f" id="con-resetab-f"><span class="lbl">Gesperrt ab</span>
       <div class="con-grid"><input type="date" id="con-resetab-d" aria-label="Zurücksetzen gesperrt ab – Datum"><input type="time" id="con-resetab-t" aria-label="Zurücksetzen gesperrt ab – Uhrzeit"></div></div>
     </div>
+    <h3 class="dlg-sec-h">Felder beim Tisch eröffnen</h3>
+    <p class="help">Was beim Eröffnen eines Tisches abgefragt und auf den Karten gezeigt wird. Ausgeschaltete Felder verschwinden; bestehende Tische behalten ihre Angaben.</p>
+    <label class="switch"><span><b>Raum</b><small>Auswahl aus der Raumliste (Einstellungen › Räume)</small></span><input type="checkbox" id="tf-room"></label>
+    <label class="switch"><span><b>Spieldauer</b><small>Aus: alle Partien gelten als ca. 2 Stunden</small></span><input type="checkbox" id="tf-duration"></label>
+    <label class="switch"><span><b>Hinweise zur Partie</b><small>Freitext, z. B. „mit Erweiterung“</small></span><input type="checkbox" id="tf-description"></label>
+    <label class="switch"><span><b>Eigenes Feld</b><small>Z. B. „Tisch-Nr.“, wenn es keine Räume, aber nummerierte Tische gibt</small></span><input type="checkbox" id="tf-extra"></label>
+    <div class="con-grid" id="tf-extra-f"><div class="f"><label for="tf-extra-label">Beschriftung</label><input type="text" id="tf-extra-label" maxlength="20" autocomplete="off" placeholder="z. B. Tisch-Nr."></div>
+      <label class="switch"><span><b>Pflichtfeld</b></span><input type="checkbox" id="tf-extra-req"></label></div>
     <h3 class="dlg-sec-h">Aussehen</h3>
     <div class="f"><label for="look-name">Name der Con</label><input type="text" id="look-name" maxlength="60" autocomplete="off" placeholder="z. B. VPS Con 2027"></div>
     <div class="f"><span class="lbl" id="look-theme-l">Farbschema</span><div class="swatches" id="look-theme" role="radiogroup" aria-labelledby="look-theme-l"></div>
@@ -1225,6 +1234,15 @@
   const findT = id => lunch && lunch.id === id ? lunch : tables.find(x => x.id === id);
   const withNick = (n, nick) => nick ? n + ' (' + nick + ')' : n;
   const roomLabel = r => { const x = ROOMS.find(p => p[0] === r); return x ? x[1] : r; };
+  /* ---------- Felder beim Tisch eröffnen (Orga wählt) ---------- */
+  let FIELDS = { room: true, duration: true, description: true, extra: { on: false, label: '', required: false } };
+  /** Wo findet die Partie statt? Raum und/oder eigenes Feld, z. B. „Saal · Tisch-Nr. 5“. */
+  const whereOf = t => [t.raum ? roomLabel(t.raum) : '', t.extra ? (FIELDS.extra.label ? FIELDS.extra.label + ' ' : '') + t.extra : ''].filter(Boolean).join(' · ');
+  function applyFields(f){
+    if (f && typeof f === 'object') FIELDS = f;
+    $('raum-f').hidden = !FIELDS.room; $('dauer-f').hidden = !FIELDS.duration; $('beschreibung-f').hidden = !FIELDS.description;
+    $('extra-f').hidden = !FIELDS.extra.on; $('extra-l').textContent = FIELDS.extra.label || 'Feld'; $('extra-opt').hidden = !!FIELDS.extra.required;
+  }
   let conOver = false, eventInfo = null, statsAutoOpened = false;
 
   function rel(ms, endMs){
@@ -1436,7 +1454,7 @@
       const txt = el('span', 'nu-txt');
       const when = m <= 0 ? 'läuft seit ' + fmtDur(-m) : m < 12*60 ? 'in ' + fmtDur(m) : '';
       txt.append(el('span', 'nu-k', m <= 0 ? 'Läuft gerade' : m <= 15 ? 'Gleich geht’s los' : playing ? 'Deine nächste Partie' : 'Dein nächster Tisch'),
-        el('span', 'nu-t', t.spiel), el('span', 'nu-s', [DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr', roomLabel(t.raum), when].filter(Boolean).join(' · ')));
+        el('span', 'nu-t', t.spiel), el('span', 'nu-s', [DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr', whereOf(t), when].filter(Boolean).join(' · ')));
       const go = icon('chev'); go.setAttribute('class', 'i nu-go');
       b.append(ic, txt, go); b.setAttribute('aria-label', txt.textContent + '. Zur Partie springen');
       b.addEventListener('click', () => focusTable(t.id));
@@ -1476,10 +1494,10 @@
   function markCal(t){ const c = readJson(KEY_CAL, {}); c[t.id] = {s: t.startMs, r: t.raum}; ls.set(KEY_CAL, JSON.stringify(c)); }
   async function openCal(t){
     if (live && !APP_URL) { try { APP_URL = await call('getAppUrl'); } catch (_) {} }
-    $('cal-title').textContent = t.spiel + ' · ' + DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr · ' + roomLabel(t.raum);
+    $('cal-title').textContent = [t.spiel, DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr', whereOf(t)].filter(Boolean).join(' · ');
     const link = shareUrl(t);
     const google = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(t.spiel + ' (' + conName + ')') +
-      '&dates=' + gDate(t.startMs) + '/' + gDate(endOf(t)) + '&location=' + encodeURIComponent(roomLabel(t.raum)) +
+      '&dates=' + gDate(t.startMs) + '/' + gDate(endOf(t)) + '&location=' + encodeURIComponent(whereOf(t)) +
       '&details=' + encodeURIComponent('Spieltisch: ' + conName + (APP_URL || !live ? '\nZur Partie: ' + link : ''));
     const opt = (href, ic, title, sub, download) => {
       const a = el('a', 'cal-opt'); a.href = href; a.target = '_blank'; a.rel = 'noopener';
@@ -1504,7 +1522,7 @@
       const m = minutesUntil(t.startMs);
       if (m > 15 || m < -5 || done.includes(t.id)) return;
       done.push(t.id);
-      toast('⏰ ' + (m > 0 ? 'In ' + fmtDur(m) : 'Jetzt') + ': ' + t.spiel + ' · ' + roomLabel(t.raum), false, 12000);
+      toast('⏰ ' + (m > 0 ? 'In ' + fmtDur(m) : 'Jetzt') + ': ' + [t.spiel, whereOf(t)].filter(Boolean).join(' · '), false, 12000);
       try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([200, 100, 200]); } catch (_) {}
     });
     ls.set(KEY_REM, JSON.stringify(done.slice(-50)));
@@ -1522,7 +1540,7 @@
     if (live && !APP_URL) { try { APP_URL = await call('getAppUrl'); } catch (_) {} }
     if (live && !APP_URL) { toast('Link gerade nicht verfügbar. Bitte gleich noch einmal versuchen.', true); return; }
     const f = free(t), url = shareUrl(t); // nie den persönlichen Link (k=) teilen
-    const text = t.spiel + ' – ' + DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr · ' + roomLabel(t.raum) + (t.status === 'offen' && f > 0 ? ' · noch ' + (f === 1 ? '1 Platz' : f + ' Plätze') + ' frei' : '');
+    const text = t.spiel + ' – ' + DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr' + (whereOf(t) ? ' · ' + whereOf(t) : '') + (t.status === 'offen' && f > 0 ? ' · noch ' + (f === 1 ? '1 Platz' : f + ' Plätze') + ' frei' : '');
     if (navigator.share) {
       try { await navigator.share({title: t.spiel, text, url}); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
@@ -1665,9 +1683,9 @@
 
     const title = el('h3','game', t.spiel);
     const meta = el('div','meta');
-    const s1 = el('span'); s1.append(icon('clock'), (allDays() || arch ? SHORT[t.tag]+', ' : '')+t.uhrzeit+' Uhr · ca. ' + durTxt(t.dauerMin));
-    const s2 = el('span'); s2.append(icon('pin'), roomLabel(t.raum));
-    meta.append(s1, s2);
+    const s1 = el('span'); s1.append(icon('clock'), (allDays() || arch ? SHORT[t.tag]+', ' : '')+t.uhrzeit+' Uhr' + (FIELDS.duration ? ' · ca. ' + durTxt(t.dauerMin) : ''));
+    const s2 = el('span'); s2.append(icon('pin'), whereOf(t));
+    meta.append(s1); if (whereOf(t)) meta.append(s2);
 
     // Kartenkopf (immer sichtbar, antippen = Details auf/zu) und ausklappbare Details.
     const open = cardOpen(t), head = el('div','card-head'), det = el('div','card-details'); det.id = 'det-' + t.id; det.hidden = !open;
@@ -2077,7 +2095,7 @@
     editing = t.id; $('editform').reset();
     $('spiel').value = t.spiel; setRadio('tag', t.tag); $('uhrzeit').value = String(t.uhrzeit).slice(0,5); syncQuick(); ensureRoom(t.raum); setRadio('raum', t.raum); maxSp = t.maxSpieler; syncQuiz();
     $('dauer').value = Number(t.dauerMin) || 120; syncDauer();
-    $('beschreibung').value = t.beschreibung || ''; $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
+    $('beschreibung').value = t.beschreibung || ''; $('extra').value = t.extra || ''; $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
     $('modal-title').textContent = 'Spieltisch bearbeiten'; $('save').textContent = 'Änderungen speichern'; $('modal-error').textContent = '';
     syncClash(); $('modal').showModal(); centerSelectedQuick();
   }
@@ -2638,7 +2656,7 @@
     $('con-name').textContent = look.name; $('con-tagline').textContent = look.untertitel || ''; $('con-tagline').hidden = !look.untertitel;
     $('con-over-h').textContent = 'Die ' + look.name + ' ist vorbei'; $('stats-sub').textContent = look.name;
     document.title = look.name + ' · Spieltische';
-    lastLook = look;
+    lastLook = look; applyFields(look.felder);
     if (look.theme && !$('conmodal').open) { savedTheme = look.theme; applyScheme(look.theme); }
     const img = $('con-logo');
     if (look.logoUrl) { if (img.getAttribute('src') !== look.logoUrl) img.src = look.logoUrl; img.classList.add('logo-custom'); img.alt = look.name; }
@@ -2907,7 +2925,9 @@
     nurCon: $('con-nurcon').checked, mittag: $('con-mittag').checked,
     mittagBis: $('con-mittag-bis-d').value ? $('con-mittag-bis-d').value + ' ' + ($('con-mittag-bis-t').value || '21:00') : '',
     resetSperre: $('con-resetsperre').checked, resetAb: $('con-resetab-d').value ? $('con-resetab-d').value + ' ' + ($('con-resetab-t').value || '00:00') : '',
-    look: { name: $('look-name').value.trim(), untertitel: $('look-sub').value.trim(), logoUrl: $('look-logo').value.trim(), faviconUrl: $('look-fav').value.trim(), theme: themePick() } });
+    look: { name: $('look-name').value.trim(), untertitel: $('look-sub').value.trim(), logoUrl: $('look-logo').value.trim(), faviconUrl: $('look-fav').value.trim(), theme: themePick(),
+      felder: { room: $('tf-room').checked, duration: $('tf-duration').checked, description: $('tf-description').checked,
+        extra: { on: $('tf-extra').checked, label: $('tf-extra-label').value.trim(), required: $('tf-extra-req').checked } } } });
   let DEFAULT_LOGO = $('con-logo').classList.contains('logo-custom') ? '' : $('con-logo').src; // eingebettetes Standardlogo
   function lookPreview(){
     const u = $('look-logo').value.trim(), f = $('look-fav').value.trim();
@@ -2941,6 +2961,8 @@
     box.onchange = e => { if (e.target.name === 'theme') applyScheme(themePick()); };
   }
   $('conmodal').addEventListener('close', () => { if (($('con-theme') || {}).dataset?.themeKey !== savedTheme) applyScheme(savedTheme); });
+  function syncTf(){ $('tf-extra-f').hidden = !$('tf-extra').checked; }
+  $('tf-extra').addEventListener('change', syncTf);
   function conSummary(){
     const v = conVals(), dt = (d, t) => d && t ? new Date(berlinMs(d, t)) : null, a = dt(v.von, v.start), b = dt(v.bis, v.ende);
     if (!a || !b) { $('con-sum').textContent = ''; return; }
@@ -2964,6 +2986,8 @@
       $('con-resetsperre').checked = c.resetSperre !== false; $('con-resetab-d').value = (c.resetAb || '').slice(0, 10); $('con-resetab-t').value = (c.resetAb || '').slice(11);
       syncResetLock();
       const l = c.look || {}; $('look-name').value = l.name || ''; $('look-sub').value = l.untertitel || ''; $('look-logo').value = l.logoUrl || ''; $('look-fav').value = l.faviconUrl || '';
+      const tf = l.felder || FIELDS; $('tf-room').checked = tf.room !== false; $('tf-duration').checked = tf.duration !== false; $('tf-description').checked = tf.description !== false;
+      $('tf-extra').checked = !!(tf.extra && tf.extra.on); $('tf-extra-label').value = (tf.extra && tf.extra.label) || ''; $('tf-extra-req').checked = !!(tf.extra && tf.extra.required); syncTf();
       buildThemePicker(l.theme || savedTheme); lookPreview(); conSummary(); $('con-save').disabled = false;
     } catch (e) { cErr(e.message); }
   });
@@ -3256,10 +3280,11 @@
       const spiel = need('spiel','Bitte gib den Namen des Spiels ein.');
       if (!radio('tag')) throw new Error('Bitte wähle einen Tag.');
       const uhrzeit = normalizedTime(need('uhrzeit', 'Bitte gib eine Startzeit an.'));
-      if (!radio('raum')) throw new Error('Bitte wähle einen Raum.');
+      if (FIELDS.room && !radio('raum')) throw new Error('Bitte wähle einen Raum.');
+      if (FIELDS.extra.on && FIELDS.extra.required && !$('extra').value.trim()) throw new Error('Bitte „' + FIELDS.extra.label + '“ angeben.');
       const ersteller = editing ? $('ersteller').value : (need('ersteller','Bitte gib deinen Namen ein.'), checkName('ersteller', null, false));
       const pin = editing ? '' : pinValue('erstellerpin', 'ersteller-pin-f');
-      data = {spiel, tag:radio('tag'), uhrzeit, raum:radio('raum'), maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
+      data = {spiel, tag:radio('tag'), uhrzeit, raum:radio('raum') || '', extra:$('extra').value.trim(), maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
     } catch (e) {
       if (e.pinName) { askPin(e.pinName, () => $('editform').requestSubmit()); return; }
       if (e.claimName) { askClaim(e.claimName, () => $('erstellerpin').value.trim(), () => $('editform').requestSubmit(), m => { $('modal-error').textContent = m; }); return; }
@@ -3800,7 +3825,7 @@
         const tb = el('div', 'gm-sub'); tb.append(el('div', 'gm-sub-h', 'Geplante Tische'));
         if (planned.length) planned.forEach(t => {
           const r = el('button', 'gm-table'); r.type = 'button';
-          r.append(el('span', null, SHORT[t.tag] + ' ' + t.uhrzeit + ' · ' + roomLabel(t.raum)), el('small', null, t.anzahl + '/' + t.maxSpieler + (t.teilnehmer.some(p => p.me) ? ' · du bist dabei' : free(t) ? ' · ' + (free(t) === 1 ? '1 Platz frei' : free(t) + ' Plätze frei') : ' · voll')));
+          r.append(el('span', null, [SHORT[t.tag] + ' ' + t.uhrzeit, whereOf(t)].filter(Boolean).join(' · ')), el('small', null, t.anzahl + '/' + t.maxSpieler + (t.teilnehmer.some(p => p.me) ? ' · du bist dabei' : free(t) ? ' · ' + (free(t) === 1 ? '1 Platz frei' : free(t) + ' Plätze frei') : ' · voll')));
           r.addEventListener('click', () => { $('gamesmodal').close(); focusTable(t.id); });
           tb.append(r);
         });

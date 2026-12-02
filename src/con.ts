@@ -18,8 +18,17 @@ export interface ConSettings {
   faviconUrl: string;
   /** Farbschema: Vorlage (gruen, blau …) oder #rrggbb. */
   theme: string;
+  /** Felder beim Tisch eröffnen: Raum, Dauer, Hinweise an/aus; eigenes Feld mit Beschriftung (z. B. „Tisch-Nr.“). */
+  tableFields: TableFields;
   /** Essenszeiten je Datum. */
   essen?: Record<string, Record<string, string>>;
+}
+export interface TableFields { room: boolean; duration: boolean; description: boolean; extra: { on: boolean; label: string; required: boolean } }
+export function tableFieldsOf(v: unknown): TableFields {
+  const f = (v && typeof v === 'object' ? v : {}) as Record<string, any>, x = (f.extra && typeof f.extra === 'object' ? f.extra : {}) as Record<string, any>;
+  const label = typeof x.label === 'string' ? x.label.trim().slice(0, 20) : '';
+  return { room: f.room !== false, duration: f.duration !== false, description: f.description !== false,
+    extra: { on: x.on === true && !!label, label, required: x.required === true } };
 }
 export const OVER_AFTER_MS = 3600e3;     // eine Stunde nach Ende: „Die Con ist vorbei“
 export const ARCHIVE_AFTER_MS = 3600e3;  // Partie eine Stunde nach ihrem Ende ins Archiv
@@ -28,7 +37,7 @@ export function settingsOf(c: ConRow): ConSettings {
   let s: Partial<ConSettings> = {};
   try { s = JSON.parse(c.settings || '{}'); } catch { /* Standard */ }
   const str = (v: unknown) => typeof v === 'string' ? v : '';
-  return { ...s, signupOnlyDuring: s.signupOnlyDuring !== false, tablesFrom: str(s.tablesFrom), logoUrl: str(s.logoUrl), faviconUrl: str(s.faviconUrl), theme: themeOf(s.theme) };
+  return { ...s, signupOnlyDuring: s.signupOnlyDuring !== false, tablesFrom: str(s.tablesFrom), logoUrl: str(s.logoUrl), faviconUrl: str(s.faviconUrl), theme: themeOf(s.theme), tableFields: tableFieldsOf(s.tableFields) };
 }
 export function range(c: ConRow) {
   const s = settingsOf(c), tz = c.time_zone, days: { date: string; wd: number }[] = [];
