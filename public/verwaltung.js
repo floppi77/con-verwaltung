@@ -492,7 +492,8 @@ function personRow(r, p) {
 function boardLine(p) {
   const taken = new Set(list.registrations.flatMap(r => r.persons.map(x => x.boardId)).filter(Boolean));
   const sel = el('select', { 'aria-label': 'Pinnwand-Person für ' + fullName(p), onchange: e => {
-    const v = e.target.value;
+    const v = e.target.value, b = boardPeople.find(x => x.id === v);
+    if (v && !confirm(fullName(p) + ' mit „' + (b ? b.name : '?') + '“ verknüpfen?\n\nWer den persönlichen Anmelde-Link hat, kann sich danach ohne PIN als „' + (b ? b.name : '?') + '“ auf der Pinnwand anmelden. Bitte nur die richtige Person wählen.')) { render(); return; }
     act('orga/anmeldung/person/' + p.id + '/pinnwand', { personId: v || null }, v ? 'Verknüpft.' : 'Verknüpfung gelöst.');
   } },
     el('option', { value: '', text: p.board ? '– Verknüpfung lösen –' : 'Mit Pinnwand-Person verknüpfen …' }),
