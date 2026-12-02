@@ -4,6 +4,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 ## 0.13.2 – Dezember 2026
 
+- **Daten löschen auch vor der Con** (Admin › Daten nach der Con), z. B. Test- oder importierte Daten – mit deutlicher Warnung, dass dann alles gelöscht wird.
 - **Orga-Hinweise als echte A4-Seiten:** schon in der Vorschau auf Blätter aufgeteilt, so wie sie gedruckt werden – mit Fußzeile und „Seite x von y“ auf jeder Seite, jetzt auch in Safari.
 
 ## 0.13.1 – Dezember 2026

@@ -469,10 +469,9 @@ export function pinSections(k) {
     const word = input({ max: 10, ph: 'LÖSCHEN', label: 'Zur Bestätigung LÖSCHEN eintippen' }); word.style.maxWidth = '14em';
     const go = btn(title, 'btn-danger', () => busy(go, async () => {
       if (word.value.trim().toUpperCase() !== 'LÖSCHEN') { word.focus(); throw new Error('Zur Bestätigung bitte LÖSCHEN eintippen.'); }
-      if (!confirm(title + '?\n\nDas lässt sich nicht rückgängig machen.')) return;
+      if (!confirm(title + '?\n\n' + (pg.ended ? '' : 'Achtung: Die Con ist noch nicht vorbei. Gelöscht wird alles – auch echte Daten, die schon da sind.\n\n') + 'Das lässt sich nicht rückgängig machen.')) return;
       pg = await api(path, { confirm: word.value.trim() }); rerender(); toast('Gelöscht.', 5000);
     }));
-    go.disabled = !pg.ended;
     return el('div', { class: 'card vw-sec' },
       el('h3', { text: title }),
       done ? el('div', { class: 'banner-ok', text: 'Zuletzt gelöscht am ' + new Date(done).toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '.' }) : null,
@@ -484,7 +483,7 @@ export function pinSections(k) {
     if (!pg) { if (pgErr) return failed(pgErr, loadPg); loadPg(); return el('p', { class: 'help', text: 'Lädt …' }); }
     return el('div', { class: 'vw-sec' },
       pg.ended ? help('Was eure Datenschutzhinweise versprechen („spätestens … Monate nach der Con“), löschst du hier. Vorher bei Bedarf sichern: Export & Druck › CSV.')
-        : el('div', { class: 'warn', role: 'note', text: 'Das geht erst nach dem Ende der Con (' + new Date(pg.endMs).toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ').' }),
+        : el('div', { class: 'warn', role: 'note', text: 'Die Con ist noch nicht vorbei (Ende ' + new Date(pg.endMs).toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '). Löschen geht trotzdem – z. B. um Test- oder importierte Daten vor der Con loszuwerden. Gelöscht wird dann alles, was da ist, auch echte Anmeldungen und Tische.' }),
       purgeCard('Anmeldedaten löschen',
         'Löscht Begleitpersonen, Tage, Zimmer, Essen, Allergien, Zimmerwünsche, Bemerkungen, Beträge und Zahlungsstand, Check-in, die persönlichen Anmelde-Links, Rundmails und Einladungen zu dieser Con. Die Anmeldung wird geschlossen.',
         'Wer Einladungen zu künftigen Cons zugestimmt hat, behält nur Vor- und Nachname und E-Mail – damit die Einladung zur nächsten Con klappt. Alle anderen Anmeldungen verschwinden ganz.',
@@ -818,7 +817,7 @@ export function pinSections(k) {
     ],
     adminSections: [
       { id: 'orgalinks', group: 'admin', ic: '🔗', title: 'Orga-Links', sub: 'Zugänge für Helfer erstellen und sperren', render: secKeys },
-      { id: 'datenschutz', group: 'admin', ic: '🧹', title: 'Daten nach der Con', sub: 'Anmelde- und Pinnwand-Daten löschen', render: secPurge },
+      { id: 'datenschutz', group: 'admin', ic: '🧹', title: 'Daten nach der Con', sub: 'Anmelde- und Pinnwand-Daten löschen, auch Testdaten', render: secPurge },
       { id: 'adminpw', group: 'admin', ic: '🔑', title: 'Admin-Zugang', sub: 'Dein Benutzername, Passwort, Zwei-Faktor', render: secAdminPw },
       { id: 'admins', group: 'admin', ic: '👥', title: 'Admins', sub: 'Weitere Admins einladen und entfernen', render: secAdmins },
     ],

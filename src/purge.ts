@@ -5,7 +5,7 @@ import { loadRegSettings } from './registration';
 import { qrSvg } from './qr';
 
 /**
- * Datenschutz nach der Con (nur Admin, erst nach Con-Ende):
+ * Datenschutz nach der Con (nur Admin; vor dem Ende auch möglich, z. B. für Test- oder importierte Daten – die Oberfläche warnt dann):
  *  - Anmeldedaten löschen: Wer Einladungen zu künftigen Cons zugestimmt hat, behält nur Vor-/Nachname und E-Mail
  *    (für die Einladung); alles andere – Begleitpersonen, Tage, Zimmer, Essen, Allergien, Bemerkungen, Zahlung – wird gelöscht.
  *    Rundmails dieser Con und offene Einladungen zu dieser Con werden ebenfalls gelöscht.
@@ -48,7 +48,6 @@ export async function purgeOverview(req: Request, env: Env, old: ConRow) {
 
 async function check(req: Request, env: Env, con: ConRow) {
   await requireAdmin(req, env, con);
-  if (!ended(con)) fail(409, 'Das geht erst nach dem Ende der Con.');
   if (String((await readBody(req)).confirm ?? '').trim().toUpperCase() !== 'LÖSCHEN') fail(400, 'Zur Bestätigung bitte LÖSCHEN eintippen.');
 }
 

@@ -11,7 +11,7 @@ const call = async (path: string, body?: unknown, o: { token?: string; reg?: str
 };
 const day = (off: number) => new Date(Date.now() + off * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
 
-it('Daten nach der Con löschen: nur Admin, erst nach dem Ende; Einladungs-Adressen bleiben, alles andere weg; Pinnwand leer', async () => {
+it('Daten nach der Con löschen: nur Admin, auch vor dem Ende möglich; Einladungs-Adressen bleiben, alles andere weg; Pinnwand leer', async () => {
   const admin = (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
     con: { name: 'Alt', slug: 'alt', firstDay: day(5), lastDay: day(6), startTime: '10:00', endTime: '18:00' } })).data.token;
   const C = 'c/alt/', T = { token: admin }, DB = (env as any).DB;
@@ -23,9 +23,8 @@ it('Daten nach der Con löschen: nur Admin, erst nach dem Ende; Einladungs-Adres
   const me = (await call(C + 'anmeldung/meine', undefined, { reg: a.data.token })).data;
   await call(C + 'anmeldung/pinnwand', { personId: me.persons[0].id, name: 'Anna M.', pin: '5927' }, { reg: a.data.token });
 
-  // vor dem Ende: nicht möglich
+  // vor dem Ende: Übersicht meldet es (Oberfläche warnt), Löschen selbst wäre möglich (siehe zweiter Test)
   expect((await call(C + 'orga/datenschutz', undefined, T)).data).toMatchObject({ ended: false, regs: { total: 2, keep: 1 }, board: { people: 1 } });
-  expect((await call(C + 'orga/datenschutz/anmeldungen', { confirm: 'LÖSCHEN' }, T)).data.error).toMatch(/nach dem Ende/);
   // Con liegt jetzt in der Vergangenheit
   await DB.prepare('UPDATE cons SET first_day = ?, last_day = ? WHERE slug = ?').bind(day(-6), day(-5), 'alt').run();
   expect((await call(C + 'orga/datenschutz/anmeldungen', { confirm: 'nein' }, T)).data.error).toMatch(/LÖSCHEN/);
@@ -54,4 +53,18 @@ it('Daten nach der Con löschen: nur Admin, erst nach dem Ende; Einladungs-Adres
   expect((await call('cons', { name: 'Neu', slug: 'neue-con', firstDay: day(60), lastDay: day(61), startTime: '10:00', endTime: '18:00' }, T)).status).toBeLessThan(300);
   const invR = await call('c/neue-con/orga/einladungen', undefined, T), inv = invR.data;
   expect(inv.sources.find((s: any) => s.slug === 'alt')).toMatchObject({ open: 1 });
+});
+
+it('Testdaten vor der Con löschen: Pinnwand leeren geht auch, wenn die Con noch kommt', async () => {
+  const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+  const T = { token: admin };
+  await call('cons', { name: 'Bald', slug: 'bald', firstDay: day(30), lastDay: day(31), startTime: '10:00', endTime: '18:00' }, T);
+  await call('cons/status', { slug: 'bald', status: 'active' }, T);
+  await call('c/bald/identify', { name: 'Test Person', pin: '6148' });
+  const before = (await call('c/bald/orga/datenschutz', undefined, T)).data;
+  expect(before).toMatchObject({ ended: false, board: { people: 1 } });
+  expect((await call('c/bald/orga/datenschutz/pinnwand', { confirm: 'nein' }, T)).status).toBe(400);
+  const r = await call('c/bald/orga/datenschutz/pinnwand', { confirm: 'LÖSCHEN' }, T);
+  expect(r.status).toBe(200);
+  expect(r.data.board.people).toBe(0);
 });
