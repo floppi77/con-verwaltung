@@ -28,11 +28,20 @@ export async function sendMail(env: Env, to: string, subject: string, body: stri
 }
 
 /** Tagesgrenze für alle Mails der Instanz (Apps-Script-Kontingent ca. 100/Tag). Zählt einen Versand; liefert die verbleibende Anzahl (0 = keine Mail mehr heute). */
+/** Wie viele Mails gehen heute noch (ohne etwas zu verbrauchen)? */
+export async function mailLeft(env: Env): Promise<number> {
+  const key = 'mail-day:' + new Date().toISOString().slice(0, 10);
+  const r = await env.DB.prepare('SELECT fails, locked_until FROM lockouts WHERE key = ?').bind(key).first<{ fails: number; locked_until: number }>();
+  if (!r) return MAIL_PER_DAY;
+  if (r.locked_until > Date.now()) return 0;
+  return Math.max(0, MAIL_PER_DAY - r.fails);
+}
+export const MAIL_PER_DAY = 90;
 export async function mailBudget(env: Env): Promise<number> {
   const key = 'mail-day:' + new Date().toISOString().slice(0, 10);
   const r = await env.DB.prepare('SELECT locked_until FROM lockouts WHERE key = ?').bind(key).first<{ locked_until: number }>();
   if (r && r.locked_until > Date.now()) return 0;
-  return recordFail(env, key, 90, 864e5);
+  return recordFail(env, key, MAIL_PER_DAY, 864e5);
 }
 
 /* ---------- Person: eigene E-Mail ---------- */

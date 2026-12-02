@@ -10,6 +10,7 @@ import { chatUnread, getChat, postChat } from './chat';
 import { subscribe, unsubscribe } from './push';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
+import { inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
 import { assignRoom, checkIn, regCsv, regDelete, regList, regUpdate } from './regadmin';
 import { cancelRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
@@ -59,6 +60,11 @@ const plain: Record<string, H> = {
   'POST orga/mealpolls': saveMealPoll,
   'GET orga/anmeldung': getRegAdmin,
   'GET orga/anmeldung/liste': regList,
+  'GET orga/einladungen': inviteOverview,
+  'POST orga/einladungen': inviteQueue,
+  'POST orga/einladungen/senden': inviteSendNow,
+  'GET einladung': invitePrefill,
+  'POST einladung/abmelden': inviteOptout,
   'GET orga/anmeldung/csv': regCsv,
   'GET anmeldung': signupForm,
   'POST anmeldung': signup,
@@ -88,7 +94,7 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   const res = await route(req, env, url, con, rest);
   if (req.method === 'POST' && res.ok) {
     if (MESSAGE.test(rest)) { const to = res.headers.get('x-notify'); res.headers.delete('x-notify'); if (to) await notifyPersons(env, con.id, to.split(',')); }
-    else if (!QUIET.has(rest) && !/^(orga\/)?anmeldung/.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
+    else if (!QUIET.has(rest) && !/^(orga\/)?(anmeldung|einladung)/.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
   }
   return res;
 }
@@ -113,7 +119,7 @@ async function notify(env: Env, conId: string) {
 async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string): Promise<Response> {
   const isOrgaPath = rest.startsWith('orga/');
   if (con.status === 'draft' && rest !== 'orga/login' && rest !== 'board' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
-  if (con.status === 'archived' && req.method === 'POST' && !isOrgaPath && !rest.startsWith('me')) throw new ApiError(403, 'Diese Con ist archiviert – nur noch zum Ansehen.');
+  if (con.status === 'archived' && req.method === 'POST' && !isOrgaPath && !rest.startsWith('me') && rest !== 'einladung/abmelden') throw new ApiError(403, 'Diese Con ist archiviert – nur noch zum Ansehen.');
   const h = plain[req.method + ' ' + rest];
   if (h) return h(req, env, con, url);
   let m = rest.match(/^tables\/([0-9a-f-]{36})\/chat$/);

@@ -1,0 +1,97 @@
+import { env, exports } from 'cloudflare:workers';
+import { expect, it } from 'vitest';
+import { processInvites } from '../src/invites';
+
+const call = async (path: string, body?: unknown, o: { token?: string; invite?: string; ip?: string } = {}) => {
+  const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': o.ip || '203.0.113.70' };
+  if (o.token) headers.authorization = 'Bearer ' + o.token;
+  if (o.invite) headers['x-invite'] = o.invite;
+  const r = await (exports as any).default.fetch('https://example.com/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, data: (await r.json()) as any };
+};
+const day = (off: number) => new Date(Date.now() + off * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+const DB = (env as any).DB as D1Database;
+const wait = () => new Promise(r => setTimeout(r, 40));
+
+it('Einladungen 9d: nur Admin, nur mit Einwilligung, Warteschlange, Vorbelegung, Abmelden per Knopf, Reserve', async () => {
+  const admin = (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
+    con: { name: 'Alt 26', slug: 'alt-26', firstDay: day(10), lastDay: day(11), startTime: '14:00', endTime: '13:00' } })).data.token;
+  const T = { token: admin }, base = { enabled: true, dayGuests: true, overnight: false, meals: { offered: false }, infoText: 'Wir spielen wieder!' };
+  await call('cons/status', { slug: 'alt-26', status: 'active' }, T);
+  await call('c/alt-26/orga/anmeldung/einstellungen', base, T);
+  const reg = (email: string, first: string, extra: Record<string, unknown> = {}, ip = '203.0.113.' + Math.floor(Math.random() * 200)) =>
+    call('c/alt-26/anmeldung', { email, inviteOk: true, persons: [{ firstName: first, lastName: 'L', nickname: first.slice(0, 3), stay: 'day', days: [day(10)] }], ...extra }, { ip });
+  await reg('xaver@example.org', 'Xaver', { persons: [{ firstName: 'Xaver', lastName: 'X', nickname: 'Xav', stay: 'day', days: [day(10)] }, { firstName: 'Begleit', lastName: 'B', email: 'begleit@example.org', stay: 'day', days: [day(10)] }] });
+  await reg('yvonne@example.org', 'Yvonne', { inviteOk: false });
+  await reg('vera@example.org', 'Vera');
+  await reg('zora@example.org', 'Zora');
+  await reg('wim@example.org', 'Wim');
+  await DB.prepare("UPDATE registrations SET status = 'ghost' WHERE email = 'zora@example.org'").run();
+  await DB.prepare("UPDATE registrations SET status = 'cancelled' WHERE email = 'wim@example.org'").run();
+  await DB.prepare("UPDATE registrations SET status = 'waitlist' WHERE email = 'vera@example.org'").run();
+
+  // Neue Con
+  expect((await call('cons', { name: 'Neu 27', slug: 'neu-27', firstDay: day(400), lastDay: day(401), startTime: '14:00', endTime: '13:00', status: 'active' }, T)).status).toBe(201);
+  const C = 'c/neu-27/';
+  // Orga-Link der neuen Con darf keine Einladungen (fremde Adressen)
+  const key = (await call(C + 'orga/keys', { label: 'Helfer' }, T)).data.key;
+  const orga = (await call(C + 'orga/login', { key })).data.token;
+  expect((await call(C + 'orga/einladungen', undefined, { token: orga })).status).toBe(403);
+  expect((await call(C + 'orga/einladungen', { from: 'alt-26' }, { token: orga })).status).toBe(403);
+
+  let o = (await call(C + 'orga/einladungen', undefined, T)).data;
+  expect(o.sources).toEqual([{ slug: 'alt-26', name: 'Alt 26', firstDay: day(10), lastDay: day(11), consented: 2, open: 2 }]); // Xaver, Vera
+  expect(o.mailReady).toBe(false);
+  expect(o.regState).toBe('disabled');
+  expect((await call(C + 'orga/einladungen', { from: 'alt-26' }, T)).data.error).toMatch(/E-Mail-Versand/);
+
+  await call('admin/mail', { url: 'https://script.google.com/macros/s/ABC_def-123/exec', secret: 'geheim-geheim-geheim' }, T);
+  const mails: any[] = [], orig = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : (input as Request).url;
+    if (url.startsWith('https://script.google.com/')) { mails.push(JSON.parse(String(init?.body))); return new Response('{"ok":true}'); }
+    return orig(input as any, init);
+  }) as typeof fetch;
+  try {
+    const q = await call(C + 'orga/einladungen', { from: 'alt-26', message: 'Wir würden uns freuen!' }, T);
+    expect(q.data.queued).toBe(2);
+    await wait();
+    expect(mails.map(m => m.to).sort()).toEqual(['vera@example.org', 'xaver@example.org']); // nie Begleitperson, nie ohne Einwilligung
+    const xm = mails.find(m => m.to === 'xaver@example.org');
+    expect(xm.subject).toBe('Einladung: Neu 27');
+    expect(xm.body).toContain('Hallo Xaver');
+    expect(xm.body).toContain('Wir würden uns freuen!');
+    const tok = xm.body.match(/#i=([\w-]+)/)[1];
+    expect(xm.body).toContain('#abmelden=' + tok);
+    // Vorbelegung nur für die eigene Con
+    expect((await call(C + 'einladung', undefined, { invite: tok })).data).toEqual({ email: 'xaver@example.org', persons: [{ firstName: 'Xaver', lastName: 'X', nickname: 'Xav' }] });
+    expect((await call('c/alt-26/einladung', undefined, { invite: tok })).status).toBe(404);
+    // Noch einmal einladen: niemand doppelt
+    expect((await call(C + 'orga/einladungen', { from: 'alt-26' }, T)).data.queued).toBe(0);
+    // Abmelden per Knopf
+    expect((await call(C + 'einladung/abmelden', { token: tok })).data).toEqual({ ok: true, email: 'xaver@example.org' });
+    expect((await DB.prepare("SELECT COUNT(*) AS n FROM invite_optout WHERE email = 'xaver@example.org'").first<{ n: number }>())!.n).toBe(1);
+    // Vera meldet sich an → in der Übersicht als angemeldet
+    await call('c/neu-27/orga/anmeldung/einstellungen', base, T);
+    await call(C + 'anmeldung', { email: 'vera@example.org', persons: [{ firstName: 'Vera', lastName: 'L', stay: 'day', days: [day(400)] }] }, { ip: '203.0.113.90' });
+    o = (await call(C + 'orga/einladungen', undefined, T)).data;
+    expect(o.counts).toMatchObject({ sent: 2, queued: 0, registered: 1 });
+    expect(o.invites.find((x: any) => x.email === 'xaver@example.org')).toMatchObject({ name: 'Xaver X', optout: true });
+
+    // Reserve: Wenn heute nur noch wenige Mails gehen, warten Einladungen
+    const conId = (await DB.prepare("SELECT id FROM cons WHERE slug = 'neu-27'").first<{ id: string }>())!.id;
+    const ins = (email: string, status = 'queued', claim = 0) => DB.prepare("INSERT INTO invites (id, con_id, email, persons, origin, status, claim_ms, created_ms) VALUES (?, ?, ?, '[]', 'https://example.com', ?, ?, ?)")
+      .bind(crypto.randomUUID(), conId, email, status, claim, Date.now()).run();
+    await ins('q1@example.org'); await ins('q2@example.org', 'sending', Date.now() - 20 * 60e3); // hängengeblieben
+    await ins('xaver2@example.org'); await DB.prepare("INSERT INTO invite_optout (email, created_ms) VALUES ('xaver2@example.org', 1)").run();
+    const key2 = 'mail-day:' + new Date().toISOString().slice(0, 10);
+    await DB.prepare('UPDATE lockouts SET fails = 80 WHERE key = ?').bind(key2).run();
+    const n0 = mails.length;
+    expect(await processInvites(env as any)).toEqual({ sent: 0, skipped: 0, failed: 0, left: 0 }); // nichts beansprucht
+    expect(mails.length).toBe(n0);
+    await DB.prepare('UPDATE lockouts SET fails = 0 WHERE key = ?').bind(key2).run();
+    const r = await processInvites(env as any);
+    expect(r).toEqual({ sent: 2, skipped: 1, failed: 0, left: 0 });
+    expect(mails.slice(n0).map(m => m.to).sort()).toEqual(['q1@example.org', 'q2@example.org']);
+  } finally { globalThis.fetch = orig; }
+});

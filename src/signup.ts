@@ -19,12 +19,12 @@ const MAX_PERSONS = 6;
 /* ---------- Zustand der Anmeldung ---------- */
 type RegState = 'disabled' | 'before' | 'open' | 'closed';
 const at = (s: string, tz: string) => s ? zonedMs(s.slice(0, 10), s.slice(11), tz) : 0;
-function windowOf(s: RegSettings, con: ConRow) {
+export function windowOf(s: RegSettings, con: ConRow) {
   const tz = con.time_zone, r = range(con);
   const opens = at(s.opensAt, tz), closes = at(s.closesAt, tz) || r.startMs, editUntil = at(s.editUntil, tz) || closes;
   return { opens, closes, editUntil };
 }
-function stateOf(s: RegSettings, con: ConRow, now = Date.now()): RegState {
+export function stateOf(s: RegSettings, con: ConRow, now = Date.now()): RegState {
   if (!s.enabled) return 'disabled';
   const w = windowOf(s, con);
   if (w.opens && now < w.opens) return 'before';
