@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.13.1 – Dezember 2026
+
+- **Update-Hinweis führt direkt zu GitHub:** Einmal die Adresse des eigenen GitHub-Projekts eintragen, dann bringt „Update holen (GitHub)“ direkt an die richtige Stelle (GitHub fragt vorher nach der Anmeldung).
+- **Update-Funktion einrichten mit einem Klick:** Kopien vom Deploy-Knopf bringen „Update holen“ nicht mit – der Hinweis öffnet die fertige Datei auf GitHub, nur noch „Commit changes“.
+
 ## 0.13.0 – Dezember 2026
 
 - **Mehrere Admins:** Anmeldung mit **Benutzername** und Passwort. Der Haupt-Admin (wer eingerichtet hat) lädt unter Verwaltung › Admin › **Admins** weitere ein: Einladungslink (7 Tage, einmal gültig), die Person legt ihr eigenes Passwort fest. Zugang zurücksetzen (neuer Link) und Entfernen wirken sofort auf allen Geräten. Jeder Admin hat seine eigene Zwei-Faktor-Anmeldung.

@@ -94,3 +94,13 @@ it('Weitere Admins: einladen, annehmen, anmelden mit Benutzername, Rechte, neuer
   const r = await call('admin/reset', { setupCode: 'test-einrichtungscode', password: 'haupt-passwort-2' });
   expect(r.data.username).toBe('florian');
 });
+
+it('GitHub-Projekt der Instanz: Adresse oder name/projekt, nur für Admins', async () => {
+  const t = (await call('admin/login', { username: 'florian', password: 'haupt-passwort-2' })).data.token;
+  expect((await call('admin/github', { repo: 'anna/con-verwaltung' })).status).toBe(401);
+  expect((await call('admin/github', { repo: 'https://github.com/Anna-B/con-verwaltung.git' }, t)).data.repo).toBe('Anna-B/con-verwaltung');
+  expect((await call('admin/github', { repo: 'https://github.com/anna/con-verwaltung/actions?x=1' }, t)).data.repo).toBe('anna/con-verwaltung');
+  expect((await call('admin/github', { repo: 'nur-ein-teil' }, t)).status).toBe(400);
+  expect((await call('admin/github', undefined, t)).data.repo).toBe('anna/con-verwaltung');
+  expect((await call('admin/github', { repo: '' }, t)).data.repo).toBe('');
+});

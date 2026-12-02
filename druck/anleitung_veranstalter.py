@@ -226,13 +226,15 @@ def build():
     y = text(y, 'Zeigt die Startseite (als Admin) <b>„Neue Version … verfügbar“</b>, übernimmst du sie mit einem Klick. Was neu ist: '
                 + link(REPO + '/blob/main/CHANGELOG.md', 'CHANGELOG.md') + '.')
     y = bullets(y, [
-        'Auf GitHub dein Projekt <b>con-verwaltung</b> öffnen › oben <b>Actions</b> › links <b>„Update holen“</b> › <b>„Run workflow“</b>.',
+        'Beim ersten Mal dort die Adresse deines GitHub-Projekts eintragen. Danach führt <b>„Update holen (GitHub)“</b> direkt hin: '
+        'rechts <b>„Run workflow“</b> › grüner Knopf <b>„Run workflow“</b>.',
+        '<b>Einmalig nötig:</b> Kopien vom Deploy-Knopf bringen die Update-Funktion nicht mit (unter Actions steht „Get started with GitHub Actions“). '
+        'Auf der Startseite <b>„Update-Funktion einrichten (GitHub)“</b> öffnet eine fertige Datei – nur noch <b>„Commit changes“</b>.',
         'Nach etwa einer Minute ist der Lauf grün. Cloudflare veröffentlicht danach <b>von selbst</b> neu – meist in 1–3 Minuten, '
         'inklusive nötiger Datenbank-Erweiterungen. Unten auf der Startseite steht dann die neue Versionsnummer.',
         '<b>Bleibt erhalten:</b> alle Daten, deine Einstellungen für Cloudflare (Worker- und Datenbank-Name) und eigene Bilder in <b>public</b>.',
         '<b>Nicht während einer Con</b> aktualisieren. Klappt etwas nicht: in Cloudflare unter <b>Deployments</b> die vorige Version zurückholen.',
-        'Kein „Update holen“ unter Actions? Deine Kopie ist älter – einmalig die Datei ergänzen, Anleitung: '
-        + link(REPO + '/blob/main/docs/Update.md', 'docs/Update.md') + '.',
+        'Ausführlich, auch zum Einrichten von Hand: ' + link(REPO + '/blob/main/docs/Update.md', 'docs/Update.md') + '.',
     ])
 
     finish_page(); c.showPage(); c.save()

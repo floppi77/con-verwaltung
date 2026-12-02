@@ -170,21 +170,67 @@ function renderHome(main) {
 const UPSTREAM = 'floppi77/con-verwaltung';
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 function updateCard() {
-  const box = el('div', { class: 'note', style: 'margin-top:14px', hidden: true });
-  fetch('https://raw.githubusercontent.com/' + UPSTREAM + '/main/package.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(p => {
+  const box = el('div', { class: 'note', style: 'margin-top:14px;display:grid;gap:10px', hidden: true });
+  const a = (href, text, cls) => el('a', { href, target: '_blank', rel: 'noopener', text, class: cls || null });
+  const WF = '.github/workflows/update-holen.yml';
+  Promise.all([
+    fetch('https://raw.githubusercontent.com/' + UPSTREAM + '/main/package.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
+    api('admin/github').catch(() => ({ repo: '' })),
+  ]).then(([p, gh]) => {
     if (!p || !p.version || !status || !newer(p.version, status.version)) return;
     box.hidden = false;
-    const a = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', text });
-    box.append(el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). ',
-      a('https://github.com/' + UPSTREAM + '/blob/main/CHANGELOG.md', 'Was neu ist'), '. ',
-      el('br'), 'So übernimmst du sie: auf GitHub dein Projekt öffnen › ', el('b', { text: 'Actions' }), ' › ', el('b', { text: '„Update holen“' }), ' › ', el('b', { text: '„Run workflow“' }),
-      '. Cloudflare veröffentlicht danach in ein paar Minuten von selbst – deine Daten und Einstellungen bleiben. Am besten nicht während einer Con. ',
-      a('https://github.com/' + UPSTREAM + '/blob/main/docs/Update.md', 'Ausführliche Anleitung'), '.');
+    let repo = gh.repo || '';
+    const head = el('div', null, el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). ',
+      a('https://github.com/' + UPSTREAM + '/blob/main/CHANGELOG.md', 'Was neu ist'), '.');
+    const body = el('div', { style: 'display:grid;gap:10px' });
+    const draw = () => {
+      if (!repo) {
+        // GitHub-Projekt einmal eintragen – danach führen die Knöpfe direkt an die richtige Stelle
+        const inp = el('input', { type: 'text', placeholder: 'https://github.com/dein-name/con-verwaltung', 'aria-label': 'Adresse deines GitHub-Projekts', autocapitalize: 'none', spellcheck: 'false', style: 'flex:1 1 260px;min-width:0' });
+        const err = el('div', { class: 'err', role: 'alert' });
+        const save = el('button', { class: 'btn btn-primary btn-sm', type: 'button', text: 'Speichern', onclick: async () => {
+          err.textContent = ''; save.disabled = true;
+          try { repo = (await api('admin/github', { repo: inp.value })).repo; draw(); } catch (e) { err.textContent = e.message; } finally { save.disabled = false; }
+        } });
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') save.click(); });
+        body.replaceChildren(
+          el('div', null, el('b', { text: 'Einmalig: Wo liegt dein Projekt auf GitHub?' }), ' Die Adresse steht in GitHub oben, z. B. github.com/anna/con-verwaltung (die Kopie, die der Deploy-Knopf angelegt hat). Danach bringen dich die Knöpfe hier direkt an die richtige Stelle.'),
+          el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' }, inp, save), err);
+        return;
+      }
+      const base = 'https://github.com/' + repo;
+      const setup = el('div', { style: 'display:grid;gap:6px' });
+      body.replaceChildren(
+        el('div', null, 'Dein GitHub-Projekt: ', a(base, repo), ' · ',
+          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'ändern', style: 'min-height:0;padding:2px 8px', onclick: () => { repo = ''; draw(); } })),
+        el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' },
+          a(base + '/actions/workflows/update-holen.yml', 'Update holen (GitHub)', 'btn btn-primary btn-sm')),
+        el('div', { class: 'help', style: 'margin:0' }, 'Dort rechts ', el('b', { text: '„Run workflow“' }), ' und den grünen Knopf ', el('b', { text: '„Run workflow“' }),
+          ' klicken. Cloudflare veröffentlicht danach in ein paar Minuten von selbst – deine Daten und Einstellungen bleiben. Am besten nicht während einer Con. GitHub fragt vorher nach deiner Anmeldung, falls nötig.'),
+        setup);
+      // Fehlt der Workflow (Kopien vom Deploy-Knopf haben ihn anfangs nicht)? Bei öffentlichen Projekten prüfbar.
+      fetch('https://api.github.com/repos/' + repo + '/contents/' + WF, { headers: { accept: 'application/vnd.github+json' } }).then(r => {
+        if (r.ok) return; // vorhanden
+        return fetch('https://raw.githubusercontent.com/' + UPSTREAM + '/main/' + WF, { cache: 'no-store' }).then(x => x.ok ? x.text() : '').then(yml => {
+          if (!yml) return;
+          const newFile = base + '/new/main?filename=' + encodeURIComponent(WF) + '&value=' + encodeURIComponent(yml);
+          setup.replaceChildren(
+            el('div', null, el('b', { text: 'Kein „Update holen“ in deinem Projekt? ' }), r.status === 404 ? 'GitHub findet die Update-Funktion bei dir nicht (oder dein Projekt ist privat). ' : '',
+              'Kopien über den Deploy-Knopf bekommen sie anfangs nicht mit. Einmalig einrichten – GitHub öffnet eine neue Datei mit fertigem Inhalt:'),
+            el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' }, a(newFile, 'Update-Funktion einrichten (GitHub)', 'btn btn-soft btn-sm'),
+              el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Inhalt kopieren', onclick: async () => {
+                try { await navigator.clipboard.writeText(yml); toast('Kopiert – auf GitHub ins leere Textfeld einfügen.'); } catch { toast('Kopieren ging nicht – bitte die Anleitung nutzen.'); }
+              } })),
+            el('div', { class: 'help', style: 'margin:0' }, 'Dort oben rechts ', el('b', { text: '„Commit changes …“' }), ' und im Fenster noch einmal ', el('b', { text: '„Commit changes“' }),
+              '. Ist das Textfeld leer, vorher „Inhalt kopieren“ und dort einfügen. Danach den Knopf „Update holen“ oben benutzen. Steht bei Actions ein Hinweis, dass Workflows aus sind: „I understand my workflows, go ahead and enable them“.'));
+        });
+      }).catch(() => {});
+    };
+    draw();
+    box.append(head, body, el('div', { class: 'help', style: 'margin:0' }, a('https://github.com/' + UPSTREAM + '/blob/main/docs/Update.md', 'Ausführliche Anleitung')));
   }).catch(() => {});
   return box;
 }
-
-/* ---------- E-Mail-Versand (Admin): Mail-Relay für „PIN vergessen“ ---------- */
 function mailCard() {
   const st = el('p', { class: 'help', text: 'Lädt …' });
   const box = el('div', { class: 'card', style: 'margin-top:26px;display:grid;gap:10px' },

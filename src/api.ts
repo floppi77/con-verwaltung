@@ -126,6 +126,24 @@ const routes: Record<string, Handler> = {
   },
   /** Farbschema als CSS (Startseite; gleiche Farben wie bei den Cons). */
   'GET /api/theme.css': async (_req, _env, url) => new Response(themeCss(themeOf(url.searchParams.get('t'))), { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=86400' } }),
+  /** Admin: eigenes GitHub-Projekt dieser Instanz (für Links zu „Update holen“), z. B. „anna/con-verwaltung“. */
+  'GET /api/admin/github': async (req, env) => {
+    await requireAdmin(req, env);
+    const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'github_repo'").first<{ value: string }>();
+    return json({ repo: r ? JSON.parse(r.value) : '' });
+  },
+  'POST /api/admin/github': async (req, env) => {
+    await requireAdmin(req, env);
+    const raw = String((await readBody(req)).repo ?? '').trim();
+    if (!raw) { await env.DB.prepare("DELETE FROM settings WHERE key = 'github_repo'").run(); return json({ repo: '' }); }
+    // Adresse oder „name/projekt“ annehmen: nur die ersten beiden Teile nach github.com zählen
+    const parts = raw.replace(/^https?:\/\/(www\.)?github\.com\//i, '').split(/[?#]/)[0].split('/').filter(Boolean);
+    const m = parts.length >= 2 ? (parts[0] + '/' + parts[1].replace(/\.git$/i, '')).match(/^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/) : null;
+    if (!m) throw new ApiError(400, 'Bitte die Adresse deines GitHub-Projekts eintragen, z. B. https://github.com/dein-name/con-verwaltung.');
+    const repo = m[1] + '/' + m[2];
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('github_repo', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(repo)).run();
+    return json({ repo });
+  },
   /** Admin: Farbschema der Startseite festlegen (null = automatisch wie die aktuelle Con). */
   'POST /api/admin/theme': async (req, env) => {
     await requireAdmin(req, env);

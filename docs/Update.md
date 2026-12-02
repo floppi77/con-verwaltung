@@ -5,8 +5,8 @@ Deine Con-Verwaltung ist eine **eigene Kopie** des Projekts in deinem GitHub-Kon
 ## So geht’s
 
 1. Als Admin zeigt dir die Startseite deiner Con-Verwaltung **„Neue Version … verfügbar“**. Was neu ist, steht in [CHANGELOG.md](../CHANGELOG.md).
-2. Auf GitHub dein Projekt öffnen (z. B. `github.com/<dein-name>/con-verwaltung`) › oben **Actions**.
-3. Links **„Update holen“** wählen › rechts **„Run workflow“** › grüner Knopf **„Run workflow“**.
+2. Beim ersten Mal dort die Adresse deines GitHub-Projekts eintragen (z. B. `https://github.com/<dein-name>/con-verwaltung`) – danach führt der Knopf **„Update holen (GitHub)“** direkt an die richtige Stelle. (Ohne den Knopf: auf GitHub dein Projekt › oben **Actions** › links **„Update holen“**.)
+3. Rechts **„Run workflow“** › grüner Knopf **„Run workflow“**.
 4. Nach etwa einer Minute ist der Lauf grün. Cloudflare veröffentlicht danach **von selbst** neu (meist 1–3 Minuten), inklusive nötiger Datenbank-Erweiterungen.
 5. Startseite neu laden: unten steht die neue Versionsnummer.
 
@@ -24,7 +24,10 @@ Deine Con-Verwaltung ist eine **eigene Kopie** des Projekts in deinem GitHub-Kon
 
 ## Du siehst „Update holen“ nicht?
 
-Deine Kopie ist älter als diese Funktion. Einmalig von Hand ergänzen:
+Kopien, die der Deploy-Knopf von Cloudflare anlegt, bekommen die Update-Funktion nicht mit (GitHub zeigt bei **Actions** dann „Get started with GitHub Actions“). Einmalig ergänzen:
+
+- **Am einfachsten:** Startseite (als Admin) › bei „Neue Version … verfügbar“ **„Update-Funktion einrichten (GitHub)“**. GitHub öffnet eine neue Datei mit fertigem Inhalt – oben rechts **„Commit changes …“** und im Fenster noch einmal **„Commit changes“**. Ist das Textfeld leer, vorher **„Inhalt kopieren“** und einfügen.
+- **Von Hand:**
 
 1. In deinem Projekt auf GitHub **„Add file“ › „Create new file“**.
 2. Als Namen `.github/workflows/update-holen.yml` eintippen.
