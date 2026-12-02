@@ -1,0 +1,274 @@
+import type { Env } from './env';
+import { ApiError, json, readBody } from './http';
+import { type ConRow, orgaOf, range, settingsOf } from './con';
+import { line, multiline } from './rules';
+import { randomToken, sha256Hex } from './crypto';
+import { checkLock, clientIp, recordFail } from './lock';
+import { EMAIL, mailBudget, mailCfg, sendMail } from './mail';
+import { whenText, zonedMs } from './tz';
+import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost } from './registration';
+
+/**
+ * Phase 9b: Anmeldung für Teilnehmende – Formulardaten, anmelden, „Meine Anmeldung“ (ansehen, ändern, stornieren),
+ * Link neu anfordern. „Meine Anmeldung“ läuft über einen Schlüssel im Link (Kopfzeile x-reg), kein Passwort.
+ * Wer wann angemeldet ist und wer auf der Warteliste steht, sieht nur die Orga; Geghostete sehen „Warteliste“.
+ */
+const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
+const MAX_PERSONS = 6;
+
+/* ---------- Zustand der Anmeldung ---------- */
+type RegState = 'disabled' | 'before' | 'open' | 'closed';
+const at = (s: string, tz: string) => s ? zonedMs(s.slice(0, 10), s.slice(11), tz) : 0;
+function windowOf(s: RegSettings, con: ConRow) {
+  const tz = con.time_zone, r = range(con);
+  const opens = at(s.opensAt, tz), closes = at(s.closesAt, tz) || r.startMs, editUntil = at(s.editUntil, tz) || closes;
+  return { opens, closes, editUntil };
+}
+function stateOf(s: RegSettings, con: ConRow, now = Date.now()): RegState {
+  if (!s.enabled) return 'disabled';
+  const w = windowOf(s, con);
+  if (w.opens && now < w.opens) return 'before';
+  if (now >= w.closes) return 'closed';
+  return 'open';
+}
+const STATE_MSG: Record<RegState, string> = {
+  disabled: 'Die Anmeldung ist noch nicht freigeschaltet.',
+  before: 'Die Anmeldung ist noch nicht geöffnet.',
+  closed: 'Die Anmeldung ist geschlossen.',
+  open: '',
+};
+
+/* ---------- Belegung ---------- */
+interface TypeRow extends CostType { beds: number; rooms: number; sort: number }
+async function typesOf(env: Env, con: ConRow): Promise<TypeRow[]> {
+  return (await env.DB.prepare(`SELECT t.id, t.name, t.beds, t.price_night, t.price_night_meals, t.sort, (SELECT COUNT(*) FROM lodgings l WHERE l.type_id = t.id) AS rooms
+                                FROM lodging_types t WHERE t.con_id = ? ORDER BY t.sort, t.name`).bind(con.id).all<TypeRow>()).results;
+}
+/** Bestätigte Personen insgesamt und je Zimmerart (Warteliste, Geghostete und Stornierte belegen nichts). */
+async function usage(env: Env, con: ConRow, exceptReg = '') {
+  const r = (await env.DB.prepare(`SELECT p.stay, p.lodging_type_id AS t, COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id
+                                   WHERE p.con_id = ? AND g.status = 'confirmed' AND g.id != ? GROUP BY p.stay, p.lodging_type_id`).bind(con.id, exceptReg).all<{ stay: string; t: string | null; n: number }>()).results;
+  const byType = new Map<string, number>();
+  let people = 0;
+  for (const x of r) { people += x.n; if (x.stay === 'night' && x.t) byType.set(x.t, (byType.get(x.t) || 0) + x.n); }
+  return { people, byType };
+}
+
+/* ---------- Eingaben prüfen ---------- */
+export interface PersonIn {
+  id?: string; firstName: string; lastName: string; nickname: string; email: string | null;
+  stay: 'day' | 'night'; days: string[]; lodgingTypeId: string | null; meals: boolean; diet: 'normal' | 'veg' | 'vegan';
+  allergies: string; roommateWish: string;
+}
+function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: ConRow, types: Map<string, TypeRow>): PersonIn {
+  const who = i === 0 ? '' : ' (Person ' + (i + 1) + ')';
+  const firstName = line(raw.firstName, 40, 'den Vornamen' + who), lastName = line(raw.lastName, 40, 'den Nachnamen' + who);
+  const nickname = line(raw.nickname, 8, 'den Nickname' + who, false);
+  const email = String(raw.email ?? '').trim();
+  if (email && (!EMAIL.test(email) || email.length > 254)) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben' + who + '.');
+  const stay = String(raw.stay) as 'day' | 'night';
+  if (stay !== 'day' && stay !== 'night') fail(400, 'Bitte Tagesgast oder Übernachtung wählen' + who + '.');
+  if (stay === 'day' && !s.dayGuests) fail(400, 'Tagesgäste sind bei dieser Con nicht vorgesehen.');
+  if (stay === 'night' && !s.overnight) fail(400, 'Übernachtung wird bei dieser Con nicht angeboten.');
+  const all = range(con).days.map(d => d.date), allowed = stay === 'night' ? all.slice(0, -1) : all;
+  const days = [...new Set((Array.isArray(raw.days) ? raw.days : []).map(String))].filter(d => allowed.includes(d)).sort();
+  if (!days.length) fail(400, (stay === 'night' ? 'Bitte mindestens eine Nacht wählen' : 'Bitte mindestens einen Tag wählen') + who + '.');
+  let lodgingTypeId: string | null = null;
+  if (stay === 'night') {
+    lodgingTypeId = String(raw.lodgingTypeId ?? '');
+    const t = types.get(lodgingTypeId);
+    if (!t || !t.rooms) fail(400, 'Bitte eine Zimmerart wählen' + who + '.');
+  }
+  const rule = mealRule(s, stay), meals = rule === 'required' || (rule === 'optional' && raw.meals === true);
+  let diet = String(raw.diet || 'normal') as PersonIn['diet'];
+  if (!['normal', 'veg', 'vegan'].includes(diet) || (diet === 'veg' && !s.meals.veg) || (diet === 'vegan' && !s.meals.vegan)) diet = 'normal';
+  return {
+    id: raw.id ? String(raw.id) : undefined, firstName, lastName, nickname, email: email || null, stay, days, lodgingTypeId, meals, diet,
+    allergies: multiline(raw.allergies, 300), roommateWish: line(raw.roommateWish, 100, 'den Zimmerwunsch', false),
+  };
+}
+function formIn(b: Record<string, unknown>, s: RegSettings, con: ConRow, types: Map<string, TypeRow>) {
+  const email = String(b.email ?? '').trim().toLowerCase();
+  if (!email) fail(400, 'Bitte deine E-Mail-Adresse eingeben – dorthin kommt die Bestätigung.');
+  if (!EMAIL.test(email) || email.length > 254) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
+  const raw = Array.isArray(b.persons) ? b.persons as Record<string, unknown>[] : [];
+  if (!raw.length) fail(400, 'Bitte mindestens eine Person anmelden.');
+  if (raw.length > MAX_PERSONS) fail(400, 'Höchstens ' + MAX_PERSONS + ' Personen pro Anmeldung – für mehr bitte eine zweite Anmeldung.');
+  const persons = raw.map((p, i) => personIn(p || {}, i, s, con, types));
+  return { email, persons, note: multiline(b.note, 1000), inviteOk: b.inviteOk === true };
+}
+/** Reicht der Platz? Sonst Warteliste (bei neuer Anmeldung) bzw. Fehler (beim Ändern einer bestätigten). */
+function fits(s: RegSettings, types: Map<string, TypeRow>, use: { people: number; byType: Map<string, number> }, persons: PersonIn[]) {
+  if (s.maxPeople !== null && use.people + persons.length > s.maxPeople) return false;
+  const need = new Map<string, number>();
+  for (const p of persons) if (p.stay === 'night' && p.lodgingTypeId) need.set(p.lodgingTypeId, (need.get(p.lodgingTypeId) || 0) + 1);
+  for (const [t, n] of need) { const x = types.get(t)!; if ((use.byType.get(t) || 0) + n > x.beds * x.rooms) return false; }
+  return true;
+}
+
+/* ---------- Kosten und Ansicht ---------- */
+const costOf = (s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) => {
+  const lines = persons.map(p => personCost(s, types, p));
+  return { lines, total: lines.flat().reduce((a, l) => a + l.sum, 0) };
+};
+const refText = (s: RegSettings, n: number) => (s.refPrefix ? s.refPrefix + '-' : '') + String(n).padStart(4, '0');
+const DIET: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
+const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+
+interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number }
+interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string }
+const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, email: r.email, stay: r.stay,
+  days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish });
+
+async function view(env: Env, con: ConRow, reg: RegRow) {
+  const [s, types, rows] = await Promise.all([loadRegSettings(env, con), typesOf(env, con),
+    env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
+  const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), w = windowOf(s, con);
+  const c = costOf(s, tmap, persons), amount = reg.amount_override ?? reg.amount;
+  return {
+    ref: refText(s, reg.ref_no), email: reg.email, note: reg.note, inviteOk: !!reg.invite_ok, createdMs: reg.created_ms,
+    // Geghostete sehen einen normalen Wartelistenplatz
+    status: reg.status === 'ghost' ? 'waitlist' : reg.status,
+    persons: persons.map((p, i) => ({ ...p, typeName: p.lodgingTypeId ? tmap.get(p.lodgingTypeId)?.name || '' : '', cost: c.lines[i] })),
+    amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount,
+    paid: !!reg.paid_ms, paymentText: s.paymentText,
+    canEdit: reg.status !== 'cancelled' && Date.now() < w.editUntil, editUntilMs: w.editUntil, editUntilText: whenText(w.editUntil, con.time_zone),
+  };
+}
+
+/* ---------- Mail ---------- */
+async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, origin: string, kind: 'neu' | 'link' | 'geaendert') {
+  if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
+  const v = await view(env, con, reg), link = origin + '/c/' + con.slug + '/anmeldung#t=' + token;
+  const st = v.status === 'confirmed' ? 'Du bist angemeldet.' : v.status === 'waitlist' ? 'Du stehst auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.' : 'Diese Anmeldung ist storniert.';
+  const people = v.persons.map(p => '• ' + p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') + ': ' +
+    (p.stay === 'night' ? p.typeName + ', ' + p.days.length + (p.days.length === 1 ? ' Nacht' : ' Nächte') : 'Tagesgast, ' + p.days.map(dayTxt).join(', ')) +
+    (p.meals ? ', mit Essen' : '') + (DIET[p.diet] ? ', ' + DIET[p.diet] : '')).join('\n');
+  const pay = v.status === 'confirmed' && v.amount > 0 ? '\n\nBetrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + v.paymentText : '') : '';
+  const head = kind === 'link' ? 'hier ist dein Link zu deiner Anmeldung.' : kind === 'geaendert' ? 'deine Anmeldung wurde geändert.' : 'danke für deine Anmeldung!';
+  const body = 'Hallo ' + v.persons[0].firstName + ',\n\n' + head + '\n\n' + st + '\n\nAnmeldung ' + v.ref + ':\n' + people + pay +
+    '\n\nAnsehen, ändern oder stornieren (bis ' + v.editUntilText + '):\n' + link + '\n\nDiesen Link bitte nicht weitergeben – wer ihn hat, kann die Anmeldung ändern.';
+  try { await sendMail(env, reg.email, (kind === 'link' ? 'Deine Anmeldung – ' : 'Anmeldung ' + v.ref + ' – ') + con.name, body); return true; }
+  catch (e) { console.error('mail', e); return false; }
+}
+const later = (env: Env, job: Promise<unknown>) => { if (env.CTX) env.CTX.waitUntil(job); else return job; };
+
+/* ---------- Öffentlich ---------- */
+export async function signupForm(req: Request, env: Env, con: ConRow) {
+  const [s, types, use] = await Promise.all([loadRegSettings(env, con), typesOf(env, con), usage(env, con)]);
+  const r = range(con), w = windowOf(s, con), state = stateOf(s, con), cs = settingsOf(con);
+  const days = r.days.map(d => d.date);
+  return json({
+    con: { name: con.name, subtitle: con.subtitle, firstDay: con.first_day, lastDay: con.last_day, startTime: con.start_time, endTime: con.end_time,
+      logoUrl: cs.logoUrl, startMs: r.startMs, endMs: r.endMs, timeZone: con.time_zone },
+    state, message: STATE_MSG[state],
+    opensMs: w.opens, opensText: w.opens ? whenText(w.opens, con.time_zone) : '', closesMs: w.closes, closesText: whenText(w.closes, con.time_zone),
+    infoText: s.infoText, privacyText: s.privacyText,
+    dayGuests: s.dayGuests, overnight: s.overnight, days, nights: days.slice(0, -1),
+    meals: { night: mealRule(s, 'night'), day: mealRule(s, 'day'), veg: s.meals.veg, vegan: s.meals.vegan },
+    prices: s.prices,
+    lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
+      available: (use.byType.get(t.id) || 0) < t.beds * t.rooms })),
+    full: s.maxPeople !== null && use.people >= s.maxPeople,
+    maxPersons: MAX_PERSONS, mailReady: !!(await mailCfg(env)),
+  });
+}
+
+export async function signup(req: Request, env: Env, con: ConRow) {
+  const s = await loadRegSettings(env, con), state = stateOf(s, con), orga = (await orgaOf(req, env, con)).orga;
+  if (state !== 'open' && !orga) fail(403, STATE_MSG[state]);
+  const ipKey = 'reg-ip:' + con.id + ':' + clientIp(req);
+  if (!orga) { await checkLock(env, ipKey, 'Zu viele Anmeldungen von diesem Gerät. Bitte später noch einmal versuchen.'); }
+  const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
+  const f = formIn(await readBody(req), s, con, types);
+  const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status != 'cancelled'").bind(con.id, f.email).first();
+  if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern – oder lass dir den Link neu schicken.', { exists: true });
+  if (!orga) await recordFail(env, ipKey, 10, 3600e3);
+  const status = fits(s, types, await usage(env, con), f.persons) ? 'confirmed' : 'waitlist';
+  const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), amount = costOf(s, types, f.persons).total;
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms)
+                    SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9 FROM registrations WHERE con_id = ?2`)
+      .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now),
+    ...f.persons.map((p, i) => insertPerson(env, con, id, i, p)),
+  ]);
+  const reg = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(id).first<RegRow>())!;
+  const mailReady = !!(await mailCfg(env));
+  later(env, confirmMail(env, con, reg, token, new URL(req.url).origin, 'neu'));
+  return json({ ok: true, token, status, ref: refText(s, reg.ref_no), mailReady }, 201);
+}
+const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { lodging_id?: string | null; person_id?: string | null } = {}) =>
+  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(crypto.randomUUID(), regId, con.id, i, p.firstName, p.lastName, p.nickname, p.email, p.stay, JSON.stringify(p.days), p.lodgingTypeId,
+      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null);
+
+/* ---------- „Meine Anmeldung“ ---------- */
+async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {
+  const t = req.headers.get('x-reg') || '';
+  const lk = 'reg-tok:' + clientIp(req);
+  await checkLock(env, lk);
+  const r = t.length >= 20 ? await env.DB.prepare('SELECT * FROM registrations WHERE token_hash = ? AND con_id = ?').bind(await sha256Hex(t), con.id).first<RegRow>() : null;
+  if (!r) { await recordFail(env, lk, 10, 15 * 60e3); fail(404, 'Diese Anmeldung gibt es nicht (mehr). Bitte den Link aus der neuesten Bestätigungsmail benutzen.'); }
+  return r!;
+}
+export async function myRegistration(req: Request, env: Env, con: ConRow) {
+  return json(await view(env, con, await regOf(req, env, con)));
+}
+
+export async function updateRegistration(req: Request, env: Env, con: ConRow) {
+  const reg = await regOf(req, env, con), s = await loadRegSettings(env, con), w = windowOf(s, con);
+  if (reg.status === 'cancelled') fail(409, 'Diese Anmeldung ist storniert.');
+  if (Date.now() >= w.editUntil) fail(403, 'Ändern geht nicht mehr – bitte wende dich an die Orga.');
+  const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
+  const f = formIn(await readBody(req), s, con, types);
+  if (f.email !== reg.email) {
+    const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status != 'cancelled' AND id != ?").bind(con.id, f.email, reg.id).first();
+    if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine andere Anmeldung.');
+  }
+  // Bestätigte Anmeldung: Platz und Betten müssen weiter reichen (ohne die eigene Belegung gerechnet)
+  if (reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), f.persons))
+    fail(409, 'Dafür ist kein Platz mehr frei (Personenzahl oder Zimmerart). Bitte wende dich an die Orga.');
+  const old = (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ?').bind(reg.id).all<PersonRow & { person_id: string | null }>()).results;
+  const byId = new Map(old.map(o => [o.id, o]));
+  const amount = costOf(s, types, f.persons).total, now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
+    ...f.persons.map((p, i) => {
+      const o = p.id ? byId.get(p.id) : undefined;
+      // Zugewiesenes Zimmer bleibt, solange die Zimmerart gleich bleibt; die Pinnwand-Verknüpfung bleibt immer
+      return insertPerson(env, con, reg.id, i, p, { lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null });
+    }),
+    env.DB.prepare('UPDATE registrations SET email = ?, note = ?, invite_ok = ?, amount = ?, updated_ms = ? WHERE id = ?').bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, reg.id),
+  ]);
+  const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
+  return json(await view(env, con, fresh));
+}
+
+export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
+  const reg = await regOf(req, env, con), s = await loadRegSettings(env, con);
+  if (reg.status === 'cancelled') return json(await view(env, con, reg));
+  if (Date.now() >= windowOf(s, con).editUntil) fail(403, 'Stornieren geht nicht mehr über die Seite – bitte wende dich an die Orga.');
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE registrations SET status = 'cancelled', status_ms = ?, updated_ms = ? WHERE id = ?").bind(now, now, reg.id),
+    env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE registration_id = ?').bind(reg.id),
+  ]);
+  return json(await view(env, con, (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!));
+}
+
+/** Link neu schicken: neuer Schlüssel (der alte Link gilt dann nicht mehr). Antwort immer gleich. */
+export async function resendLink(req: Request, env: Env, con: ConRow, url: URL) {
+  const email = String((await readBody(req)).email ?? '').trim().toLowerCase();
+  if (!EMAIL.test(email)) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
+  const ipKey = 'reg-link:' + clientIp(req);
+  await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
+  await recordFail(env, ipKey, 5, 3600e3);
+  const done = json({ ok: true, message: 'Falls es mit dieser E-Mail-Adresse eine Anmeldung gibt, kommt gleich ein neuer Link. Der bisherige Link gilt dann nicht mehr.' });
+  const reg = await env.DB.prepare("SELECT * FROM registrations WHERE con_id = ? AND email = ? AND status != 'cancelled'").bind(con.id, email).first<RegRow>();
+  if (!reg || !(await mailCfg(env))) return done;
+  const token = randomToken();
+  await env.DB.prepare('UPDATE registrations SET token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
+  await later(env, confirmMail(env, con, reg, token, url.origin, 'link'));
+  return done;
+}

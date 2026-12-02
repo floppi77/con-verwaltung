@@ -11,11 +11,11 @@ import { findPerson, publicPerson } from './people';
  * (Mail-Relay: POST {secret, to, subject, body}). Die Adresse sieht niemand – nur der Versand nutzt sie.
  */
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
-const EMAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,}$/;
+export const EMAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,}$/;
 const RESET_MS = 30 * 60e3;
 
 interface MailCfg { url: string; secret: string }
-async function mailCfg(env: Env): Promise<MailCfg | null> {
+export async function mailCfg(env: Env): Promise<MailCfg | null> {
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'mail'").first<{ value: string }>();
   try { const c = r ? JSON.parse(r.value) : null; return c && c.url && c.secret ? c : null; } catch { return null; }
 }
@@ -25,6 +25,14 @@ export async function sendMail(env: Env, to: string, subject: string, body: stri
   const res = await fetch(c.url, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: c.secret, to, subject, body }), redirect: 'follow' });
   const txt = await res.text();
   if (!res.ok || !/"ok"\s*:\s*true/.test(txt)) throw new ApiError(502, 'Der E-Mail-Versand hat nicht geklappt.');
+}
+
+/** Tagesgrenze für alle Mails der Instanz (Apps-Script-Kontingent ca. 100/Tag). Zählt einen Versand; liefert die verbleibende Anzahl (0 = keine Mail mehr heute). */
+export async function mailBudget(env: Env): Promise<number> {
+  const key = 'mail-day:' + new Date().toISOString().slice(0, 10);
+  const r = await env.DB.prepare('SELECT locked_until FROM lockouts WHERE key = ?').bind(key).first<{ locked_until: number }>();
+  if (r && r.locked_until > Date.now()) return 0;
+  return recordFail(env, key, 90, 864e5);
 }
 
 /* ---------- Person: eigene E-Mail ---------- */
@@ -40,10 +48,10 @@ export async function setEmail(req: Request, env: Env, con: ConRow) {
 export async function requestReset(req: Request, env: Env, con: ConRow, url: URL) {
   const raw = String((await readBody(req)).name ?? '').trim();
   if (!raw) fail(400, 'Bitte deinen Namen eingeben.');
-  const ipKey = 'reset-ip:' + clientIp(req), day = 'reset-all:' + new Date().toISOString().slice(0, 10);
+  const ipKey = 'reset-ip:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   await recordFail(env, ipKey, 5, 3600e3);
-  const all = await recordFail(env, day, 90, 864e5); // Tagesgrenze für den Versand (Apps-Script-Kontingent)
+  const all = await mailBudget(env);
   const done = json({ ok: true, message: 'Falls für diesen Namen eine E-Mail-Adresse hinterlegt ist, kommt gleich ein Link (30 Minuten gültig). Sonst hilft die Orga.' });
   const p = await findPerson(env, con, raw);
   if (!p || !p.email || !p.pin_hash || all <= 0) return done;

@@ -10,6 +10,7 @@ import { chatUnread, getChat, postChat } from './chat';
 import { subscribe, unsubscribe } from './push';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
+import { cancelRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
 import { addBroughtGame, addMessage, broughtGames, deleteBroughtGame, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, saveMeals, seen, stats, updateBroughtGame } from './extras';
@@ -56,6 +57,12 @@ const plain: Record<string, H> = {
   'GET meals/mine': myMeals,
   'POST orga/mealpolls': saveMealPoll,
   'GET orga/anmeldung': getRegAdmin,
+  'GET anmeldung': signupForm,
+  'POST anmeldung': signup,
+  'GET anmeldung/meine': myRegistration,
+  'POST anmeldung/meine': updateRegistration,
+  'POST anmeldung/meine/storno': cancelRegistration,
+  'POST anmeldung/link': resendLink,
   'POST orga/anmeldung/einstellungen': saveRegSettings,
   'POST orga/anmeldung/zimmerarten': saveLodgingType,
 };
@@ -78,7 +85,7 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   const res = await route(req, env, url, con, rest);
   if (req.method === 'POST' && res.ok) {
     if (MESSAGE.test(rest)) { const to = res.headers.get('x-notify'); res.headers.delete('x-notify'); if (to) await notifyPersons(env, con.id, to.split(',')); }
-    else if (!QUIET.has(rest) && !rest.startsWith('orga/anmeldung')) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
+    else if (!QUIET.has(rest) && !/^(orga\/)?anmeldung/.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
   }
   return res;
 }
