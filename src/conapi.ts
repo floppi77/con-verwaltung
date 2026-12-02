@@ -12,6 +12,7 @@ import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
 import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate } from './regadmin';
+import { mailingCreate, mailingOverview, mailingSendNow, mailingTest } from './rundmail';
 import { boardAccess, cancelRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
@@ -61,6 +62,10 @@ const plain: Record<string, H> = {
   'GET orga/anmeldung': getRegAdmin,
   'GET orga/anmeldung/liste': regList,
   'GET orga/kueche': kitchen,
+  'GET orga/rundmail': mailingOverview,
+  'POST orga/rundmail': mailingCreate,
+  'POST orga/rundmail/probe': mailingTest,
+  'POST orga/rundmail/senden': mailingSendNow,
   'GET orga/einladungen': inviteOverview,
   'POST orga/einladungen': inviteQueue,
   'POST orga/einladungen/senden': inviteSendNow,
@@ -97,7 +102,7 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   const res = await route(req, env, url, con, rest);
   if (req.method === 'POST' && res.ok) {
     if (MESSAGE.test(rest)) { const to = res.headers.get('x-notify'); res.headers.delete('x-notify'); if (to) await notifyPersons(env, con.id, to.split(',')); }
-    else if (!QUIET.has(rest) && !/^(orga\/)?(anmeldung|einladung)/.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
+    else if (!QUIET.has(rest) && !/^(orga\/)?(anmeldung|einladung|rundmail)/.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
   }
   return res;
 }

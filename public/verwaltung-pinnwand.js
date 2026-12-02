@@ -377,6 +377,65 @@ export function pinSections(k) {
         kd.regMeals ? null : help('Die Anmeldung fragt kein Essen ab – hier zählen nur die Essensabfragen.')));
   }
 
+  /* ---------- Rundmail an Angemeldete ---------- */
+  let rm = null, rmReq = null, rmErr = '';
+  const rmDraft = { audience: 'confirmed', subject: '', body: '', to: '' };
+  function loadRm() {
+    if (rmReq) return;
+    rmErr = '';
+    rmReq = api('orga/rundmail').then(r => { rm = r; }).catch(e => { rmErr = e.message; }).finally(() => { rmReq = null; rerender(); });
+  }
+  function secMailing() {
+    if (!rm) { if (rmErr) return failed(rmErr, loadRm); loadRm(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    const n = rm.counts[rmDraft.audience] || 0;
+    const sel = el('select', { 'aria-label': 'Empfänger', onchange: e => { rmDraft.audience = e.target.value; rerender(); } },
+      Object.entries(rm.audiences).map(([k, t]) => el('option', { value: k, selected: k === rmDraft.audience ? true : null, text: t + ' (' + rm.counts[k] + ')' })));
+    const subj = input({ max: 120, value: rmDraft.subject, ph: 'z. B. Infos zur Anreise', label: 'Betreff' });
+    subj.addEventListener('input', () => { rmDraft.subject = subj.value; });
+    const body = el('textarea', { class: 'big', maxlength: 8000, placeholder: 'Hallo {vorname},\n\n…', 'aria-label': 'Text' }); body.value = rmDraft.body;
+    body.addEventListener('input', () => { rmDraft.body = body.value; });
+    const chip = t => el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
+      const a = body.selectionStart ?? body.value.length, b2 = body.selectionEnd ?? a;
+      body.value = body.value.slice(0, a) + t + body.value.slice(b2); rmDraft.body = body.value; body.focus(); body.selectionStart = body.selectionEnd = a + t.length;
+    } }, t);
+    const to = input({ type: 'email', max: 200, value: rmDraft.to, ph: 'deine@adresse.de', label: 'Probe an' });
+    to.addEventListener('input', () => { rmDraft.to = to.value; });
+    const probe = btn('Probe senden', 'btn-ghost', () => busy(probe, async () => {
+      await api('orga/rundmail/probe', { ...rmDraft, to: rmDraft.to.trim() }); toast('Probe an ' + rmDraft.to.trim() + ' verschickt.', 5000);
+    }));
+    const send = btn('An ' + n + ' verschicken', 'btn-primary', () => busy(send, async () => {
+      if (!rmDraft.subject.trim() || !rmDraft.body.trim()) throw new Error('Bitte Betreff und Text ausfüllen.');
+      if (!confirm('Rundmail „' + rmDraft.subject.trim() + '“ an ' + n + (n === 1 ? ' Empfänger' : ' Empfänger') + ' verschicken?\n\n' + rm.audiences[rmDraft.audience] + '. Das lässt sich nicht zurückholen.')) return;
+      const r = await api('orga/rundmail', rmDraft);
+      rmDraft.subject = ''; rmDraft.body = ''; rm = null; rerender();
+      toast(r.sent + ' von ' + r.recipients + ' verschickt' + (r.recipients > r.sent ? ' – der Rest folgt automatisch' + (r.left ? ' (Tageskontingent)' : '') + '.' : '.'), 7000);
+    }));
+    send.disabled = !rm.mailReady || !n;
+    const hist = rm.mailings.map(m => {
+      const more = m.waiting ? btn('Jetzt weiter senden', 'btn-soft btn-sm', async e => {
+        await busy(e.currentTarget, async () => { const r = await api('orga/rundmail/senden', {}); rm = null; rerender(); toast(r.sent ? r.sent + ' weitere verschickt.' : 'Heute geht nichts mehr – der Rest folgt automatisch.', 5000); });
+      }) : null;
+      return el('div', { class: 'type' }, el('div', { class: 'type-h' },
+        el('span', { class: 'grow' }, el('b', { text: m.subject }),
+          el('small', { text: new Date(m.createdMs).toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' · ' + (rm.audiences[m.audience] || m.audience) }),
+          el('small', { text: m.sent + ' von ' + m.total + ' verschickt' + (m.waiting ? ' · ' + m.waiting + ' warten' : '') + (m.skipped ? ' · ' + m.skipped + ' übersprungen' : '') + (m.failed ? ' · ' + m.failed + ' fehlgeschlagen' : '') })),
+        more));
+    });
+    return el('div', { class: 'vw-sec' },
+      rm.mailReady ? null : el('div', { class: 'warn', role: 'note', text: 'Der E-Mail-Versand ist noch nicht eingerichtet (Startseite › E-Mail-Versand). Bis dahin geht keine Rundmail.' }),
+      el('div', { class: 'card vw-sec' },
+        el('h3', { text: 'Neue Rundmail' }),
+        field('Empfänger', sel, 'Je Anmeldung eine Mail an die Anmelde-Adresse (Begleitpersonen bekommen keine eigene). Stornierte nie.'),
+        field('Betreff', subj),
+        el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Text' }), body,
+          el('div', { class: 'actions' }, el('span', { class: 'help', text: 'Einsetzen:' }), chip('{vorname}'), chip('{nummer}'), chip('{betrag}')),
+          help('{vorname} = Vorname der anmeldenden Person, {nummer} = Verwendungszweck, {betrag} = offener Betrag. Unten hängt die App einen Hinweis an, warum die Mail kommt.')),
+        el('div', { class: 'cols' }, field('Probe an', to, 'Erst sich selbst schicken und ansehen.', 'freiwillig'), el('div', { class: 'f', style: 'align-self:end' }, probe)),
+        help('Heute gehen noch etwa ' + rm.left + ' Mails raus; ein Rest geht automatisch an den nächsten Tagen (alle 20 Minuten ein Stück).'),
+        el('div', { class: 'actions' }, send)),
+      rm.mailings.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Bisherige Rundmails' }), el('div', { class: 'types' }, hist)) : null);
+  }
+
   /* ---------- Essensabfragen ---------- */
   const MEAL = { ganztag: 'Ganzer Tag', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
   const DIET = { normal: 'normal', veg: 'vegetarisch', vegan: 'vegan' };
@@ -576,6 +635,7 @@ export function pinSections(k) {
   return {
     sections: [
       { id: 'kueche', group: 'people', ic: '🍳', title: 'Küche', sub: 'Wie viele essen wann mit – zum Drucken', render: secKitchen },
+      { id: 'rundmail', group: 'people', ic: '📨', title: 'Rundmail', sub: 'Mail an alle Angemeldeten, z. B. Zahlungserinnerung', render: secMailing },
       { id: 'con', group: 'pin', ic: '🗓️', title: 'Con & Zeitraum', sub: 'Zeitraum, „Tische ab“, Felder beim Tisch', render: secCon },
       { id: 'aussehen', group: 'pin', ic: '🎨', title: 'Aussehen', sub: 'Name, Farbschema, Logo, Favicon', render: secLook },
       { id: 'raeume', group: 'pin', ic: '🚪', title: 'Räume', sub: 'Anlegen, umbenennen, sortieren, löschen', render: secRooms },

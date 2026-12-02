@@ -284,6 +284,8 @@ const routes: Record<string, Handler> = {
     const c = await env.DB.prepare('SELECT id FROM cons WHERE slug = ?').bind(slug).first<{ id: string }>();
     if (!c) throw new ApiError(404, 'Diese Con gibt es nicht.');
     await env.DB.batch([
+      env.DB.prepare('DELETE FROM mailing_recipients WHERE con_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM mailings WHERE con_id = ?').bind(c.id),
       env.DB.prepare('DELETE FROM registrants WHERE con_id = ?').bind(c.id),
       env.DB.prepare('DELETE FROM registrations WHERE con_id = ?').bind(c.id),
       env.DB.prepare('DELETE FROM lodgings WHERE con_id = ?').bind(c.id),

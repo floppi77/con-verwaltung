@@ -2,6 +2,7 @@ import type { Env } from './env';
 import { handleApi } from './api';
 import { errorResponse } from './http';
 import { processInvites } from './invites';
+import { processMailings } from './rundmail';
 import { iconSvg, palette, themeCss, themeOf } from './theme';
 
 export { ConHub } from './hub';
@@ -61,8 +62,11 @@ export default {
     // Normalerweise liefert Cloudflare die Dateien direkt aus; das hier ist nur die Rückfallebene.
     return env.ASSETS.fetch(req);
   },
-  /** Zeitgesteuert (alle 20 Minuten): wartende Einladungen in kleinen Portionen verschicken. */
+  /** Zeitgesteuert (alle 20 Minuten): wartende Rundmails, dann Einladungen in kleinen Portionen verschicken. */
   async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(processInvites(env).then(r => { if (r.sent || r.failed) console.log('Einladungen', JSON.stringify(r)); }).catch(e => console.error('Einladungen', e)));
+    ctx.waitUntil((async () => {
+      try { const r = await processMailings(env); if (r.sent || r.failed) console.log('Rundmail', JSON.stringify(r)); } catch (e) { console.error('Rundmail', e); }
+      try { const r = await processInvites(env); if (r.sent || r.failed) console.log('Einladungen', JSON.stringify(r)); } catch (e) { console.error('Einladungen', e); }
+    })());
   },
 } satisfies ExportedHandler<Env>;
