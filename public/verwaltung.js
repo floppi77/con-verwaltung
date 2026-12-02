@@ -106,15 +106,19 @@ const SECTIONS = [
   { id: 'texte', ic: '📄', title: 'Texte', sub: 'Infotext, Datenschutz, Zahlungsinfo', render: secTexts },
   { id: 'zimmer', ic: '🛏️', title: 'Übernachtung & Zimmer', sub: 'Tagesgäste, Zimmerarten, Zimmer', render: secRooms },
   { id: 'essen', ic: '🍽️', title: 'Verpflegung & Preise', sub: 'Essen, vegetarisch/vegan, Preise', render: secMeals },
+  { id: 'anmeldungen', group: 'people', ic: '👥', title: 'Anmeldungen', sub: 'Liste, bezahlt, Warteliste, Bemerkungen', render: secRegs },
+  { id: 'zimmerplan', group: 'people', ic: '🗝️', title: 'Zimmerplan', sub: 'Zimmer zuweisen, Wünsche, Belegung', render: secRoomPlan },
+  { id: 'export', group: 'people', ic: '🖨️', title: 'Export & Druck', sub: 'CSV, Schlüsselliste, Teilnehmerliste', render: secExport },
 ];
 const narrow = () => matchMedia('(max-width:760px)').matches;
 const current = () => SECTIONS.find(s => s.id === location.hash.slice(1)) || (narrow() ? null : SECTIONS[0]);
 
 function renderNav() {
   const nav = $('nav'), cur = current();
-  nav.replaceChildren(el('h3', { text: 'Anmeldung zur Con' }),
-    ...SECTIONS.map(s => el('a', { href: '#' + s.id, 'aria-current': cur && cur.id === s.id ? 'page' : null },
-      el('span', { class: 'ic', 'aria-hidden': 'true', text: s.ic }), el('span', null, s.title, el('small', { text: s.sub })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }))),
+  const link = s => el('a', { href: '#' + s.id, 'aria-current': cur && cur.id === s.id ? 'page' : null },
+      el('span', { class: 'ic', 'aria-hidden': 'true', text: s.ic }), el('span', null, s.title, el('small', { text: s.sub })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
+  nav.replaceChildren(el('h3', { text: 'Teilnehmende' }), ...SECTIONS.filter(s => s.group === 'people').map(link),
+    el('h3', { text: 'Anmeldung einrichten' }), ...SECTIONS.filter(s => !s.group).map(link),
     el('h3', { text: 'Pinnwand' }),
     el('a', { href: '/c/' + SLUG + '#einstellungen' }, el('span', { class: 'ic', 'aria-hidden': 'true', text: '⚙️' }),
       el('span', null, 'Pinnwand-Einstellungen', el('small', { text: 'Con & Aussehen, Räume, Personen, Infos, Essen' })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
@@ -130,7 +134,7 @@ function render() {
   main.replaceChildren(...[
     el('a', { class: 'btn btn-ghost btn-sm vw-crumb', href: '#', onclick: e => { e.preventDefault(); history.pushState(null, '', location.pathname); route(); } }, '‹ Alle Bereiche'),
     el('div', { class: 'vw-head' }, el('h2', { text: cur.title }), el('p', { text: cur.sub })),
-    data.warnings.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: 'Hinweise' }), el('ul', null, data.warnings.map(w => el('li', { text: w })))) : null,
+    !cur.group && data.warnings.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: 'Hinweise' }), el('ul', null, data.warnings.map(w => el('li', { text: w })))) : null,
     cur.render()].filter(Boolean));
   if (keep && $(keep)) $(keep).focus();
 }
@@ -299,6 +303,231 @@ function examples() {
   if (!rows.length) return el('div', { id: 'examples' });
   return el('div', { class: 'f', id: 'examples' }, el('span', { class: 'lbl', text: 'Beispiele pro Person' }),
     el('div', { class: 'stat' }, rows.map(([t, c]) => el('span', { text: t + ': ' + euroTxt(c) }))));
+}
+
+/* ---------- Teilnehmende (9c) ---------- */
+let list = null, listLoading = null, regFilter = 'active', regQuery = '';
+const openRegs = new Set();
+function loadList(force) {
+  if (listLoading) return listLoading;
+  if (list && !force) return Promise.resolve(list);
+  listLoading = api('orga/anmeldung/liste').then(d => { list = d; return d; }).catch(e => { toast(e.message, 6000); throw e; }).finally(() => { listLoading = null; render(); });
+  return listLoading;
+}
+const ST = { confirmed: ['Angemeldet', 'active'], waitlist: ['Warteliste', 'draft'], ghost: ['Geghostet', 'ghost'], cancelled: ['Storniert', 'cancelled'] };
+const DIET = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
+const plus1 = d => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+const whenTxt = ms => new Date(ms).toLocaleString('de-DE', { timeZone: list.timeZone, weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fullName = p => p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '');
+function nightsTxt(days) {
+  const n = days.length, run = days.every((d, i) => !i || plus1(days[i - 1]) === d);
+  return run ? fmtDate(days[0]) + ' – ' + fmtDate(plus1(days[n - 1])) + ' (' + n + (n === 1 ? ' Nacht' : ' Nächte') + ')' : days.map(fmtDate).join(', ') + ' (Anreise)';
+}
+const loading = () => { loadList(); return el('p', { class: 'help', text: 'Lädt …' }); };
+async function act(path, body, ok) {
+  try {
+    const r = await api(path, body);
+    const msg = [ok ? (typeof ok === 'function' ? ok(r) : ok) : '', ...(r.warnings || [])].filter(Boolean).join(' ');
+    if (msg) toast(msg, r.warnings && r.warnings.length ? 8000 : 3500);
+    await loadList(true);
+    return r;
+  } catch (e) { toast(e.message, 6000); return null; }
+}
+
+function secRegs() {
+  if (!list) return loading();
+  const S = list.summary, regs = list.registrations;
+  const q = regQuery.trim().toLowerCase();
+  const filters = [
+    ['active', 'Angemeldet + Warteliste', r => r.status === 'confirmed' || r.status === 'waitlist'],
+    ['confirmed', 'Angemeldet', r => r.status === 'confirmed'],
+    ['waitlist', 'Warteliste', r => r.status === 'waitlist'],
+    ['open', 'Noch nicht bezahlt', r => r.status === 'confirmed' && !r.paidMs && r.amount > 0],
+    ['noroom', 'Ohne Zimmer', r => r.status === 'confirmed' && r.persons.some(p => p.stay === 'night' && !p.lodgingId)],
+    ['ghost', 'Geghostet', r => r.status === 'ghost'],
+    ['cancelled', 'Storniert', r => r.status === 'cancelled'],
+    ['all', 'Alle', () => true],
+  ];
+  const f = filters.find(x => x[0] === regFilter) || filters[0];
+  let shown = regs.filter(f[2]).filter(r => !q || (r.ref + ' ' + r.email + ' ' + r.persons.map(fullName).join(' ')).toLowerCase().includes(q));
+  // Warteliste in Anmelde-Reihenfolge (älteste zuerst), sonst neueste zuerst
+  shown = regFilter === 'waitlist' ? shown.sort((a, b) => a.createdMs - b.createdMs) : shown.sort((a, b) => b.createdMs - a.createdMs);
+  const search = el('input', { type: 'search', id: 'reg-q', placeholder: 'Name, E-Mail oder Nummer', value: regQuery, 'aria-label': 'Anmeldungen durchsuchen',
+    oninput: e => { regQuery = e.target.value; render(); } });
+  return el('div', { class: 'vw-sec' },
+    el('div', { class: 'card vw-sec' },
+      el('div', { class: 'stat' },
+        el('span', { text: S.persons.confirmed + (list.maxPeople ? ' / ' + list.maxPeople : '') + ' angemeldet' }),
+        el('span', { text: S.persons.waitlist + ' Warteliste' }),
+        S.persons.ghost ? el('span', { text: S.persons.ghost + ' geghostet' }) : null,
+        list.nights.length ? el('span', { text: 'Nächte: ' + list.nights.map((n, i) => fmtDate(n).split(',')[0] + ' ' + S.perNight[i]).join(' · ') }) : null,
+        S.perDay.some(Boolean) ? el('span', { text: 'Tagesgäste: ' + list.days.map((d, i) => fmtDate(d).split(',')[0] + ' ' + S.perDay[i]).join(' · ') }) : null,
+        S.meals.total ? el('span', { text: 'Essen ' + S.meals.total + ' (veg. ' + S.meals.veg + ', vegan ' + S.meals.vegan + ')' }) : null,
+        S.noRoom ? el('span', { text: S.noRoom + ' ohne Zimmer' }) : null,
+        el('span', { text: 'Bezahlt ' + euroTxt(S.money.paid) + ' von ' + euroTxt(S.money.due) + (S.money.openCount ? ' · ' + S.money.openCount + ' offen' : '') }))),
+    el('div', { class: 'reg-tools' }, search,
+      el('select', { 'aria-label': 'Filter', onchange: e => { regFilter = e.target.value; render(); } },
+        filters.map(([k, t, fn]) => el('option', { value: k, selected: k === regFilter ? true : null }, t + ' (' + regs.filter(fn).length + ')'))),
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => loadList(true) }, 'Neu laden')),
+    shown.length ? el('div', { class: 'regs' }, shown.map((r, i) => regCard(r, regFilter === 'waitlist' ? i + 1 : 0)))
+      : el('p', { class: 'help', text: regs.length ? 'Keine Anmeldung passt zu Filter oder Suche.' : 'Noch keine Anmeldungen.' }),
+    el('p', { class: 'help' }, 'Jemanden selbst eintragen (z. B. ohne Internet): auf der ', el('a', { href: '/c/' + SLUG + '/anmeldung', target: '_blank', rel: 'noopener' }, 'Anmeldeseite'),
+      ' – als Orga geht das auch außerhalb der Anmeldezeit.'));
+}
+
+function regCard(r, pos) {
+  const [stTxt, stCls] = ST[r.status] || [r.status, ''];
+  const names = r.persons.map(fullName);
+  const d = el('details', { class: 'reg', open: openRegs.has(r.id) ? true : null,
+    ontoggle: e => { e.target.open ? openRegs.add(r.id) : openRegs.delete(r.id); } },
+    el('summary', null,
+      el('span', { class: 'reg-ref', text: (pos ? pos + '. ' : '') + r.ref }),
+      el('span', { class: 'reg-names' }, el('b', { text: names[0] || '–' }), names.length > 1 ? ' + ' + (names.length - 1) : null,
+        el('small', { text: 'angemeldet ' + whenTxt(r.createdMs) + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? ' · ' + stTxt.toLowerCase() + ' seit ' + whenTxt(r.statusMs) : '') })),
+      el('span', { class: 'badge ' + stCls, text: stTxt }),
+      el('span', { class: 'reg-money' + (r.paidMs ? ' paid' : ''), text: (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
+      el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
+  d.append(el('div', { class: 'reg-body' },
+    el('p', { class: 'help' }, el('a', { href: 'mailto:' + r.email, text: r.email }), r.inviteOk ? ' · möchte Einladungen' : ''),
+    r.note ? el('div', { class: 'warn', text: '„' + r.note + '“' }) : null,
+    el('div', { class: 'persons' }, r.persons.map(p => personRow(r, p))),
+    el('div', { class: 'cols' },
+      field('Orga-Bemerkung', (() => { const t = el('textarea', { maxlength: 2000, rows: 2, value: r.orgaNote, placeholder: 'nur für die Orga sichtbar' });
+        t.addEventListener('change', () => act('orga/anmeldung/reg/' + r.id, { orgaNote: t.value }, 'Bemerkung gespeichert.')); return t; })()),
+      el('div', { class: 'vw-sec' },
+        field('Betrag', (() => { const i = el('input', { type: 'text', inputmode: 'decimal', value: r.amountOverride !== null ? euro(r.amountOverride) : '', placeholder: euro(r.amountCalc) + ' (berechnet)' });
+          const w = el('div', { class: 'money' }, i);
+          i.addEventListener('change', () => { const c = i.value.trim() === '' ? null : parseEuro(i.value); if (c === undefined || (i.value.trim() && c === null)) { toast('Betrag bitte wie „35,00“ eingeben.'); return; }
+            act('orga/anmeldung/reg/' + r.id, { amountOverride: c }, c === null ? 'Wieder berechneter Betrag.' : 'Betrag festgesetzt.'); });
+          return w; })(), 'Leer = berechneter Betrag. Z. B. 0 für Helfer.'),
+        r.status === 'confirmed' || r.paidMs ? el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Bezahlt' }), el('small', { text: r.paidMs ? 'seit ' + whenTxt(r.paidMs) : 'Verwendungszweck ' + r.ref })),
+          el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Bezahlt', checked: !!r.paidMs, onchange: e => act('orga/anmeldung/reg/' + r.id, { paid: e.target.checked }, e.target.checked ? 'Als bezahlt markiert.' : 'Nicht mehr bezahlt.') })) : null)),
+    el('div', { class: 'actions' }, statusButtons(r))));
+  return d;
+}
+function statusButtons(r) {
+  const b = (t, cls, fn) => el('button', { class: 'btn btn-sm ' + cls, type: 'button', onclick: fn }, t);
+  const set = (st, msg, ok) => () => { if (msg && !confirm(msg)) return; act('orga/anmeldung/reg/' + r.id, { status: st }, ok); };
+  const who = r.persons[0] ? r.persons[0].firstName : r.ref;
+  const promote = b('Nachrücken lassen', 'btn-primary', set('confirmed', who + ' (' + r.ref + ') nachrücken lassen? ' + r.persons.length + (r.persons.length === 1 ? ' Person bekommt' : ' Personen bekommen') + ' einen Platz; ' + r.email + ' bekommt eine Mail.',
+    x => x.mailed ? 'Nachgerückt – Mail ist raus.' : 'Nachgerückt. (Keine Mail: Mailversand nicht eingerichtet.)'));
+  const del = b('Löschen', 'btn-ghost danger-link', () => {
+    const n = prompt('Anmeldung ' + r.ref + ' endgültig löschen (z. B. Spam)? Zur Bestätigung die Nummer eingeben: ' + r.refNo);
+    if (n === null) return; act('orga/anmeldung/reg/' + r.id + '/delete', { confirm: n.trim() }, 'Gelöscht.');
+  });
+  const cancel = b('Stornieren', 'btn-ghost', set('cancelled', 'Anmeldung ' + r.ref + ' stornieren? Zimmer werden frei.', 'Storniert.'));
+  if (r.status === 'confirmed') return [b('Auf Warteliste', 'btn-ghost', set('waitlist', 'Auf die Warteliste setzen? Zimmer werden frei.', 'Auf der Warteliste.')), cancel, del];
+  if (r.status === 'waitlist') return [promote, b('Ghosten', 'btn-ghost', set('ghost', 'Ghosten? Die Person sieht weiter „Warteliste“, rückt aber nie nach und zählt nicht mit.', 'Geghostet.')), cancel, del];
+  if (r.status === 'ghost') return [b('Zurück auf Warteliste', 'btn-soft', set('waitlist', null, 'Wieder auf der Warteliste.')), promote, cancel, del];
+  return [b('Wieder auf Warteliste', 'btn-soft', set('waitlist', null, 'Wieder auf der Warteliste.')), del];
+}
+function roomSelect(p, label) {
+  const sel = el('select', { 'aria-label': label || 'Zimmer für ' + fullName(p) }, el('option', { value: '' }, '– kein Zimmer –'));
+  for (const t of list.lodgingTypes) {
+    const g = el('optgroup', { label: t.name + (t.id === p.lodgingTypeId ? ' (gebucht)' : '') });
+    for (const r of t.rooms) {
+      const full = r.used >= t.beds && r.id !== p.lodgingId;
+      g.append(el('option', { value: r.id, selected: r.id === p.lodgingId ? true : null, disabled: full ? true : null }, r.label + ' (' + r.used + '/' + t.beds + ')' + (full ? ' voll' : '')));
+    }
+    if (t.rooms.length) sel.append(g);
+  }
+  sel.addEventListener('change', () => act('orga/anmeldung/person/' + p.id + '/zimmer', { lodgingId: sel.value || null }, sel.value ? 'Zimmer zugewiesen.' : 'Zimmer freigegeben.'));
+  return sel;
+}
+function personRow(r, p) {
+  const bits = [p.stay === 'night' ? (p.typeName || 'Übernachtung') + ' · ' + nightsTxt(p.days) : 'Tagesgast · ' + p.days.map(fmtDate).join(', '),
+    p.meals ? 'Essen' + (DIET[p.diet] ? ' ' + DIET[p.diet] : '') : 'ohne Essen'];
+  return el('div', { class: 'per' },
+    el('div', { class: 'per-h' }, el('b', { text: fullName(p) }), p.email ? el('small', { text: p.email }) : null),
+    el('div', { class: 'help', text: bits.join(' · ') }),
+    p.allergies ? el('div', { class: 'help' }, el('b', { text: 'Allergien: ' }), p.allergies) : null,
+    p.roommateWish ? el('div', { class: 'help' }, el('b', { text: 'Zimmerwunsch: ' }), p.roommateWish) : null,
+    r.status === 'confirmed' ? el('div', { class: 'per-tools' },
+      p.stay === 'night' ? roomSelect(p) : null,
+      el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: !!p.checkedInMs, onchange: e => act('orga/anmeldung/person/' + p.id + '/checkin', { in: e.target.checked }, e.target.checked ? fullName(p) + ' ist da.' : 'Check-in zurückgenommen.') }), 'angekommen')) : null);
+}
+
+/* Zimmerplan */
+function secRoomPlan() {
+  if (!list) return loading();
+  const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons.map(p => ({ ...p, reg: r }))).filter(p => p.stay === 'night');
+  const inRoom = id => people.filter(p => p.lodgingId === id);
+  const without = people.filter(p => !p.lodgingId);
+  if (!list.lodgingTypes.length) return el('div', { class: 'card' }, el('p', { class: 'help', text: 'Noch keine Zimmerarten – erst unter „Übernachtung & Zimmer“ anlegen.' }));
+  return el('div', { class: 'vw-sec' },
+    without.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Noch ohne Zimmer (' + without.length + ')' }),
+      el('div', { class: 'persons' }, without.map(p => el('div', { class: 'per' },
+        el('div', { class: 'per-h' }, el('b', { text: fullName(p) }), el('small', { text: p.reg.ref + ' · ' + (p.typeName || '') + ' · ' + nightsTxt(p.days) })),
+        p.roommateWish ? el('div', { class: 'help' }, el('b', { text: 'Wunsch: ' }), p.roommateWish) : null,
+        el('div', { class: 'per-tools' }, roomSelect(p)))))) : el('div', { class: 'banner-ok', text: people.length ? 'Alle Übernachtungsgäste haben ein Zimmer.' : 'Noch keine bestätigten Übernachtungsgäste.' }),
+    ...list.lodgingTypes.map(t => el('div', { class: 'card vw-sec' },
+      el('h3', { text: t.name + ' · ' + t.rooms.reduce((a, r) => a + r.used, 0) + ' von ' + t.beds * t.rooms.length + ' Betten belegt' }),
+      el('div', { class: 'room-grid' }, t.rooms.map(r => el('div', { class: 'room-box' + (r.used >= t.beds ? ' full' : '') },
+        el('div', { class: 'room-box-h' }, el('b', { text: r.label }), el('small', { text: r.used + '/' + t.beds })),
+        inRoom(r.id).map(p => el('div', { class: 'occ-row' }, el('span', { text: fullName(p) }),
+          el('button', { class: 'x-btn', type: 'button', 'aria-label': fullName(p) + ' aus ' + r.label + ' nehmen', text: '✕',
+            onclick: () => act('orga/anmeldung/person/' + p.id + '/zimmer', { lodgingId: null }, 'Zimmer freigegeben.') }))),
+        r.used < t.beds && without.length ? (() => {
+          const sel = el('select', { 'aria-label': 'Person in ' + r.label + ' einziehen' }, el('option', { value: '' }, '+ Person …'),
+            without.slice().sort((a, b) => (b.lodgingTypeId === t.id) - (a.lodgingTypeId === t.id)).map(p => el('option', { value: p.id }, fullName(p) + (p.lodgingTypeId === t.id ? '' : ' (' + (p.typeName || 'andere Art') + ')'))));
+          sel.addEventListener('change', () => { if (sel.value) act('orga/anmeldung/person/' + sel.value + '/zimmer', { lodgingId: r.id }, 'Zimmer zugewiesen.'); });
+          return sel;
+        })() : null))))));
+}
+
+/* Export & Druck */
+async function downloadCsv() {
+  try {
+    const res = await fetch(API + 'orga/anmeldung/csv', { headers: { authorization: 'Bearer ' + token() } });
+    if (!res.ok) throw new Error('Export ging nicht (' + res.status + ').');
+    const url = URL.createObjectURL(await res.blob()), a = el('a', { href: url, download: 'anmeldungen-' + SLUG + '.csv' });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { toast(e.message, 6000); }
+}
+const escH = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/** Druckansicht in neuem Fenster – „Drucken › Als PDF sichern“ geht so auf PC, iPad und Handy. */
+function printList(title, head, rows) {
+  const w = window.open('', '_blank');
+  if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
+  const stamp = new Date().toLocaleString('de-DE', { timeZone: list.timeZone, day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escH(title) + '</title><style>' +
+    '@page{size:A4;margin:14mm}body{font:11pt/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
+    'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 7px;text-align:left;vertical-align:top}th{background:#eee;font-size:9.5pt}tr{break-inside:avoid}td.box{width:16mm;text-align:center;font-size:14pt}' +
+    '.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}button{font:inherit;padding:8px 14px}</style></head><body>' +
+    '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>' + escH(title) + '</h1><p>' + escH(list.conName) + ' · Stand ' + escH(stamp) + ' · ' + rows.length + ' Einträge</p>' +
+    '<table><thead><tr>' + head.map(h => '<th>' + escH(h) + '</th>').join('') + '</tr></thead><tbody>' +
+    rows.map(r => '<tr>' + r.map(c => c === '☐' ? '<td class="box">☐</td>' : '<td>' + escH(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></body></html>');
+  w.document.close(); w.focus();
+  setTimeout(() => { try { w.print(); } catch { /* Knopf im Fenster */ } }, 300);
+}
+const sortName = (a, b) => (a.lastName + ' ' + a.firstName).localeCompare(b.lastName + ' ' + b.firstName, 'de');
+const lastFirst = p => p.lastName + ', ' + p.firstName + (p.nickname ? ' (' + p.nickname + ')' : '');
+function keyList(byRoom) {
+  const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night');
+  const rows = people.slice().sort(byRoom ? (a, b) => (a.roomLabel || '~').localeCompare(b.roomLabel || '~', 'de', { numeric: true }) || sortName(a, b) : sortName)
+    .map(p => byRoom ? [p.roomLabel || '– noch kein Zimmer –', lastFirst(p), nightsTxt(p.days), '☐', '☐'] : [lastFirst(p), p.roomLabel || '– noch kein Zimmer –', nightsTxt(p.days), '☐', '☐']);
+  printList('Schlüsselausgabe' + (byRoom ? ' nach Zimmer' : ''), byRoom ? ['Zimmer', 'Name', 'Nächte', 'Schlüssel aus', 'zurück'] : ['Name', 'Zimmer', 'Nächte', 'Schlüssel aus', 'zurück'], rows);
+}
+function peopleList() {
+  const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons.map(p => ({ ...p, ref: r.ref, paid: !!r.paidMs || r.amount === 0 }))).sort(sortName);
+  printList('Teilnehmerliste', ['Name', 'Art', 'Zimmer', 'Essen', 'Nr.', 'bezahlt', 'da'],
+    people.map(p => [lastFirst(p), p.stay === 'night' ? 'Übernachtung' : 'Tagesgast ' + p.days.map(d => fmtDate(d).split(',')[0]).join('/'), p.roomLabel || '', p.meals ? 'ja' + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') : '–', p.ref, p.paid ? 'ja' : 'offen', '☐']));
+}
+function secExport() {
+  if (!list) return loading();
+  const n = list.summary.persons.confirmed;
+  return el('div', { class: 'vw-sec' },
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Tabelle (CSV)' }),
+      help('Alle Anmeldungen mit allen Angaben – öffnet sich in Excel, Numbers oder LibreOffice. Für Haus, Küche und Kasse.'),
+      el('div', null, el('button', { class: 'btn btn-primary', type: 'button', onclick: downloadCsv }, 'CSV herunterladen'))),
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Schlüsselausgabe' }),
+      help('Liste aller Übernachtungsgäste mit Zimmer und Kästchen zum Abhaken. Öffnet eine Druckansicht – dort „Drucken“ oder „Als PDF sichern“.'),
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => keyList(false) }, 'Nach Name'),
+        el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => keyList(true) }, 'Nach Zimmer')),
+      list.summary.noRoom ? el('p', { class: 'warn', text: list.summary.noRoom + ' Übernachtungsgäste haben noch kein Zimmer – siehe „Zimmerplan“.' }) : null),
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Teilnehmerliste' }),
+      help('Alle ' + n + ' angemeldeten Personen nach Name, mit Zimmer, Essen, bezahlt und Kästchen für den Check-in.'),
+      el('div', null, el('button', { class: 'btn btn-ghost', type: 'button', onclick: peopleList }, 'Druckansicht öffnen'))));
 }
 
 /* ---------- Speichern ---------- */
