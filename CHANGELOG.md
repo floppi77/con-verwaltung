@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.11.1 – Dezember 2026
+
+- Listen (Teilnehmerliste, Schlüsselliste, Küche) drucken automatisch im **A4-Querformat**.
+
 ## 0.11.0 – Dezember 2026
 
 - **Meine Daten löschen:** Teilnehmende löschen ihre Anmeldung samt Angaben selbst („Meine Anmeldung“ › Meine Daten löschen; nicht wenn schon bezahlt).

@@ -346,9 +346,9 @@ export function pinSections(k) {
     const w = window.open('', '_blank'); if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const stamp = new Date().toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Küche</title><style>@page{size:A4;margin:14mm}body{font:11pt/1.35 system-ui,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
+    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Küche</title><style>@page{size:A4 landscape;margin:12mm}body{font:11pt/1.35 system-ui,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
       'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:7px;text-align:left}th{background:#eee}td.na{color:#999;text-align:center}.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}</style></head><body>' +
-      '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>Küche: Essen je Mahlzeit</h1><p>' + esc(board.con.name) + ' · Stand ' + esc(stamp) + ' · normal + vegetarisch + vegan = gesamt</p>' +
+      '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">A4 quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div><h1>Küche: Essen je Mahlzeit</h1><p>' + esc(board.con.name) + ' · Stand ' + esc(stamp) + ' · normal + vegetarisch + vegan = gesamt</p>' +
       '<table><thead><tr><th>Tag</th>' + Object.values(KNAMES).map(n => '<th>' + n + '</th>').join('') + '</tr></thead><tbody>' +
       kitchenData.days.map(d => '<tr><th>' + esc(dayLong(d.date)) + '</th>' + d.meals.map(c => cellTxt(c) === '–' ? '<td class="na">–</td>' : '<td><b>' + c.total + '</b>' + (c.total ? '<br><small>' + c.normal + ' normal · ' + c.veg + ' veg. · ' + c.vegan + ' vegan</small>' : '') + '</td>').join('') + '</tr>').join('') +
       '</tbody></table></body></html>');
