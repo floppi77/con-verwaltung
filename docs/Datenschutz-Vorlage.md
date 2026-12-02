@@ -5,7 +5,7 @@
 1. Alles in [eckigen Klammern] ausfüllen oder streichen.
 2. Den Text ab „Datenschutzhinweise zur Anmeldung“ kopieren und in der Verwaltung unter **Anmeldung einrichten › Texte › Datenschutz** einfügen. Er erscheint auf der Anmeldeseite zum Aufklappen; die Teilnehmenden bestätigen ihn mit dem Häkchen.
 
-Die Vorlage beschreibt genau, was die Con-Verwaltung speichert und an wen etwas geht (Stand der App: Dezember 2026). Sie ist **keine Rechtsberatung**. Wer als Verein oder mit vielen Teilnehmenden arbeitet, lässt sie am besten einmal von einer fachkundigen Person prüfen, zum Beispiel vom Datenschutzbeauftragten des Dachverbands.
+Die Vorlage beschreibt genau, was die Con-Verwaltung speichert und an wen etwas geht (Stand der App: Dezember 2026). Das Löschen nach der Con erledigt der Admin unter **Verwaltung › Admin › Daten nach der Con** (Anmeldedaten und Pinnwand-Daten getrennt; Name und E-Mail bleiben nur bei Einladungs-Einwilligung). Sie ist **keine Rechtsberatung**. Wer als Verein oder mit vielen Teilnehmenden arbeitet, lässt sie am besten einmal von einer fachkundigen Person prüfen, zum Beispiel vom Datenschutzbeauftragten des Dachverbands.
 
 ---
 

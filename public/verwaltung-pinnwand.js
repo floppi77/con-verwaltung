@@ -436,6 +436,45 @@ export function pinSections(k) {
       rm.mailings.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Bisherige Rundmails' }), el('div', { class: 'types' }, hist)) : null);
   }
 
+  /* ---------- Admin: Daten nach der Con löschen ---------- */
+  let pg = null, pgReq = null, pgErr = '';
+  function loadPg() {
+    if (pgReq) return;
+    pgErr = '';
+    pgReq = api('orga/datenschutz').then(r => { pg = r; }).catch(e => { pgErr = e.message; }).finally(() => { pgReq = null; rerender(); });
+  }
+  function purgeCard(title, what, keep, path, done, count) {
+    const word = input({ max: 10, ph: 'LÖSCHEN', label: 'Zur Bestätigung LÖSCHEN eintippen' }); word.style.maxWidth = '14em';
+    const go = btn(title, 'btn-danger', () => busy(go, async () => {
+      if (word.value.trim().toUpperCase() !== 'LÖSCHEN') { word.focus(); throw new Error('Zur Bestätigung bitte LÖSCHEN eintippen.'); }
+      if (!confirm(title + '?\n\nDas lässt sich nicht rückgängig machen.')) return;
+      pg = await api(path, { confirm: word.value.trim() }); rerender(); toast('Gelöscht.', 5000);
+    }));
+    go.disabled = !pg.ended;
+    return el('div', { class: 'card vw-sec' },
+      el('h3', { text: title }),
+      done ? el('div', { class: 'banner-ok', text: 'Zuletzt gelöscht am ' + new Date(done).toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '.' }) : null,
+      el('p', { class: 'help', text: what }), keep ? el('p', { class: 'help', text: keep }) : null,
+      el('div', { class: 'stat' }, count),
+      field('Zur Bestätigung LÖSCHEN eintippen', word), el('div', { class: 'actions' }, go));
+  }
+  function secPurge() {
+    if (!pg) { if (pgErr) return failed(pgErr, loadPg); loadPg(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    return el('div', { class: 'vw-sec' },
+      pg.ended ? help('Was eure Datenschutzhinweise versprechen („spätestens … Monate nach der Con“), löschst du hier. Vorher bei Bedarf sichern: Export & Druck › CSV.')
+        : el('div', { class: 'warn', role: 'note', text: 'Das geht erst nach dem Ende der Con (' + new Date(pg.endMs).toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ').' }),
+      purgeCard('Anmeldedaten löschen',
+        'Löscht Begleitpersonen, Tage, Zimmer, Essen, Allergien, Zimmerwünsche, Bemerkungen, Beträge und Zahlungsstand, Check-in, die persönlichen Anmelde-Links, Rundmails und Einladungen zu dieser Con. Die Anmeldung wird geschlossen.',
+        'Wer Einladungen zu künftigen Cons zugestimmt hat, behält nur Vor- und Nachname und E-Mail – damit die Einladung zur nächsten Con klappt. Alle anderen Anmeldungen verschwinden ganz.',
+        'orga/datenschutz/anmeldungen', pg.regs.purgedMs,
+        [el('span', { text: plural(pg.regs.total, 'Anmeldung', 'Anmeldungen') }), el('span', { text: pg.regs.keep + ' davon mit Einladungs-Einwilligung' })]),
+      purgeCard('Pinnwand-Daten löschen',
+        'Löscht alle Pinnwand-Personen mit PINs und E-Mail-Adressen, Spieltische, Plätze, Tisch-Chats, Direktnachrichten, Flohmarkt, mitgebrachte Spiele, Antworten auf Essensabfragen und Push-Abos. Die Statistik der Con ist danach leer.',
+        'Einstellungen, Räume, Mitteilungen der Orga und der Essensplan bleiben; die Con bleibt bestehen.',
+        'orga/datenschutz/pinnwand', pg.board.purgedMs,
+        [el('span', { text: plural(pg.board.people, 'Person', 'Personen') }), el('span', { text: plural(pg.board.tables, 'Tisch', 'Tische') })]));
+  }
+
   /* ---------- Essensabfragen ---------- */
   const MEAL = { ganztag: 'Ganzer Tag', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
   const DIET = { normal: 'normal', veg: 'vegetarisch', vegan: 'vegan' };
@@ -645,6 +684,7 @@ export function pinSections(k) {
     ],
     adminSections: [
       { id: 'orgalinks', group: 'admin', ic: '🔗', title: 'Orga-Links', sub: 'Zugänge für Helfer erstellen und sperren', render: secKeys },
+      { id: 'datenschutz', group: 'admin', ic: '🧹', title: 'Daten nach der Con', sub: 'Anmelde- und Pinnwand-Daten löschen', render: secPurge },
       { id: 'adminpw', group: 'admin', ic: '🔑', title: 'Admin-Zugang', sub: 'Passwort, Zwei-Faktor-Anmeldung', render: secAdminPw },
     ],
   };

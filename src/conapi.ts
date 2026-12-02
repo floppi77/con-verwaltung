@@ -12,6 +12,7 @@ import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
 import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate } from './regadmin';
+import { purgeBoard, purgeOverview, purgeRegistrations } from './purge';
 import { mailingCreate, mailingOverview, mailingSendNow, mailingTest } from './rundmail';
 import { boardAccess, cancelRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
@@ -62,6 +63,9 @@ const plain: Record<string, H> = {
   'GET orga/anmeldung': getRegAdmin,
   'GET orga/anmeldung/liste': regList,
   'GET orga/kueche': kitchen,
+  'GET orga/datenschutz': purgeOverview,
+  'POST orga/datenschutz/anmeldungen': purgeRegistrations,
+  'POST orga/datenschutz/pinnwand': purgeBoard,
   'GET orga/rundmail': mailingOverview,
   'POST orga/rundmail': mailingCreate,
   'POST orga/rundmail/probe': mailingTest,

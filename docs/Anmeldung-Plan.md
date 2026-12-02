@@ -75,7 +75,7 @@ Das bisherige „Einstellungen“-Fenster ist jetzt eine eigene **Verwaltungssei
 5. **Check-in vor Ort:** Orga hakt „angekommen“ ab (Liste nach Anreisetag).
 6. **Namensschilder/Zimmerliste als PDF** aus den Anmeldungen.
 7. **Minderjährige:** Häkchen „unter 18“ (mit Begleitperson) – nur wenn die Orga das abfragen will.
-8. **Datenschutz:** Anmeldedaten (außer Name/E-Mail für Einladungen mit Einwilligung) lassen sich nach der Con per Knopf löschen; Teilnehmende können ihre Daten über „Meine Anmeldung“ einsehen und löschen.
+8. ✅ **Datenschutz (2.12.):** Verwaltung › Admin › „Daten nach der Con“: Anmeldedaten löschen (Name/E-Mail bleiben nur bei Einladungs-Einwilligung) und Pinnwand-Daten löschen – erst nach Con-Ende, nur Admin, mit „LÖSCHEN“. Vorlage für den Datenschutzhinweis: docs/Datenschutz-Vorlage.md. Noch offen: Teilnehmende löschen ihre Anmeldung selbst (bisher nur Storno).
 
 ## Umsetzung in Teilen
 
