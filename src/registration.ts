@@ -1,6 +1,6 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
-import { type ConRow, range, requireOrga } from './con';
+import { type ConRow, range, requireOrga, settingsOf } from './con';
 import { line, multiline, nameKey } from './rules';
 import { zonedMs } from './tz';
 
@@ -163,6 +163,7 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
   ]);
   const r = range(con), days = r.days.map(d => d.date);
   return json({
+    con: { name: con.name, slug: con.slug, logoUrl: settingsOf(con).logoUrl },
     settings, lodgingTypes: types, warnings: regWarnings(settings, types),
     days, nights: days.slice(0, -1), timeZone: con.time_zone,
     counts: Object.fromEntries(counts.results.map(c => [c.status, c.n])),

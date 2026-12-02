@@ -2668,6 +2668,7 @@
     const isAdmin = adminKey === 'admin', list = $('hub-list'); list.replaceChildren();
     $('hub-sub').textContent = (isAdmin ? 'Admin' : 'Orga') + ' · ' + conName;
     const tile = (ic, title, sub, fn, cls) => { const b = el('button', cls || ''); b.type = 'button'; const t = el('span'); t.append(el('b', null, title), el('small', null, sub)); b.append(el('span', 'ic', ic), t); b.addEventListener('click', () => { $('hubmodal').close(); fn(); }); list.append(b); };
+    tile('📝', 'Anmeldung & Zimmer', 'Teilnehmer-Anmeldung, Zimmerarten, Verpflegung, Preise – eigene Verwaltungsseite', () => { location.href = '/c/' + SLUG + '/verwaltung'; });
     tile('🗓️', 'Con & Aussehen', 'Zeitraum, Beginn/Ende, „Tische ab“, Mitspielen nur während der Con, Name, Untertitel, Logo', () => $('orga-con').click());
     tile('🚪', 'Räume', 'Räume anlegen, umbenennen, sortieren, löschen', () => $('orga-rooms').click());
     tile('👥', 'Personen & PINs', 'Namen ändern, PIN neu setzen oder entfernen, Personen löschen', () => $('orga-users').click());
@@ -3153,6 +3154,11 @@
     try { const r = await backend.requestReset(name); $('rec-error').textContent = ''; await confirmDialog('PIN vergessen', r.message, 'OK', false, 'Schließen'); }
     catch (e) { $('rec-error').textContent = e.message; }
   });
+  // Von der Verwaltungsseite: …/c/<kürzel>#einstellungen öffnet die Pinnwand-Einstellungen (nur Orga/Admin)
+  if (location.hash === '#einstellungen') {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+    if (adminKey) setTimeout(openHub, 300);
+  }
   // Link aus der Mail: …/c/<kürzel>#reset=<token> → neue PIN festlegen
   (async () => {
     const m = location.hash.match(/^#reset=([\w-]{20,})$/); if (!m) return;
