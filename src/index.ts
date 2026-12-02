@@ -67,6 +67,8 @@ export default {
     ctx.waitUntil((async () => {
       try { const r = await processMailings(env); if (r.sent || r.failed) console.log('Rundmail', JSON.stringify(r)); } catch (e) { console.error('Rundmail', e); }
       try { const r = await processInvites(env); if (r.sent || r.failed) console.log('Einladungen', JSON.stringify(r)); } catch (e) { console.error('Einladungen', e); }
+      // Datensparsamkeit: Sperr-Einträge (enthalten IP-Adressen) und alte Tageszähler nach 24 Stunden löschen
+      try { await env.DB.prepare('DELETE FROM lockouts WHERE locked_until < ?1 AND last_ms < ?1').bind(Date.now() - 864e5).run(); } catch (e) { console.error('Aufräumen', e); }
     })());
   },
 } satisfies ExportedHandler<Env>;

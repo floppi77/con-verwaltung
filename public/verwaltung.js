@@ -217,8 +217,8 @@ function secTexts() {
       field('Infotext zur Con', text(() => draft.infoText, v => { draft.infoText = v; }, { multi: true, big: true, max: 5000, ph: 'Ort, Anreise, Ablauf, was mitbringen …' }),
         'Steht über dem Anmeldeformular. Absätze mit einer Leerzeile; Adressen mit https:// werden anklickbar.')),
     el('div', { class: 'card vw-sec' },
-      field('Datenschutz', text(() => draft.privacyText, v => { draft.privacyText = v; }, { multi: true, max: 2000, ph: 'Wer speichert was wofür und wie lange …' }),
-        'Teilnehmende müssen diesen Text bei der Anmeldung bestätigen.')),
+      field('Datenschutz', text(() => draft.privacyText, v => { draft.privacyText = v; }, { multi: true, big: true, max: 12000, ph: 'Wer speichert was wofür und wie lange …' }),
+        'Teilnehmende müssen diesen Text bei der Anmeldung bestätigen. Eine Vorlage zum Ausfüllen: github.com/floppi77/con-verwaltung › docs › Datenschutz-Vorlage.md')),
     el('div', { class: 'card vw-sec' },
       field('Zahlungsinfo', text(() => draft.paymentText, v => { draft.paymentText = v; }, { multi: true, max: 1000, ph: 'Kontoinhaber, IBAN, Zahlungsfrist …' }),
         'Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Die App bucht nichts ab.')));

@@ -16,6 +16,7 @@ Ausführlich mit Bildern, Logo und Favicon: **[Anleitung für Veranstalter (PDF)
 2. Oben auf **„Deploy to Cloudflare“** klicken. Cloudflare kopiert dieses Projekt in dein GitHub-Konto, legt Datenbank und Live-Verbindung an und veröffentlicht die App. Dabei fragt es nach einem **Einrichtungscode** (`SETUP_CODE`, mind. 12 Zeichen) – sicher aufbewahren: Er dient später auch als Notfall-Zugang (siehe „Admin-Zugang“).
 3. Die angezeigte Adresse (`https://con-verwaltung.<dein-name>.workers.dev`) öffnen → Einrichtungscode eingeben → Admin-Passwort und erste Con festlegen. Fertig.
 4. Optional: **E-Mail-Versand** für „PIN vergessen“ einrichten – Anleitung in [docs/E-Mail-Versand.md](docs/E-Mail-Versand.md).
+5. Für die Anmeldung: **Datenschutzhinweis** ausfüllen – Vorlage in [docs/Datenschutz-Vorlage.md](docs/Datenschutz-Vorlage.md).
 5. **Updates:** Zeigt die Startseite „Neue Version verfügbar“, steht hier, wie du sie übernimmst. (Der Deploy-Knopf legt eine eigenständige Kopie an, keinen Fork – der Update-Weg wird gerade mit einem zweiten Konto getestet.)
 
 Hinweise: Kosten im Free-Plan 0 €. Über den Knopf liegt die Datenbank nicht fest in der EU (Cloudflare wählt den Standort nach Nähe); wer das braucht, legt die Datenbank vorher von Hand mit `wrangler d1 create con-verwaltung --jurisdiction=eu` an.

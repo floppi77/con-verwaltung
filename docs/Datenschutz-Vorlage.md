@@ -1,0 +1,83 @@
+# Datenschutzhinweise – Vorlage für die Anmeldung
+
+**So benutzt ihr diese Vorlage**
+
+1. Alles in [eckigen Klammern] ausfüllen oder streichen.
+2. Den Text ab „Datenschutzhinweise zur Anmeldung“ kopieren und in der Verwaltung unter **Anmeldung einrichten › Texte › Datenschutz** einfügen. Er erscheint auf der Anmeldeseite zum Aufklappen; die Teilnehmenden bestätigen ihn mit dem Häkchen.
+
+Die Vorlage beschreibt genau, was die Con-Verwaltung speichert und an wen etwas geht (Stand der App: Dezember 2026). Sie ist **keine Rechtsberatung**. Wer als Verein oder mit vielen Teilnehmenden arbeitet, lässt sie am besten einmal von einer fachkundigen Person prüfen, zum Beispiel vom Datenschutzbeauftragten des Dachverbands.
+
+---
+
+## Datenschutzhinweise zur Anmeldung
+
+**Verantwortlich** für die Verarbeitung deiner Daten ist:
+[Name des Vereins bzw. der verantwortlichen Person], [Anschrift], E-Mail: [Kontaktadresse].
+[Falls vorhanden: Datenschutzbeauftragte/r: Name, E-Mail.]
+
+### Wofür wir deine Daten brauchen
+
+Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [Ort]: deine Anmeldung, Übernachtung und Zimmer, Verpflegung, Bezahlung, Check-in vor Ort und die Spieltisch-Pinnwand.
+
+### Welche Daten wir speichern
+
+**Bei der Anmeldung** (für dich und deine Begleitpersonen):
+- Vorname, Nachname, Nickname (freiwillig), E-Mail-Adresse (für Begleitpersonen freiwillig)
+- Tagesgast oder Übernachtung, deine Tage bzw. Nächte, Zimmerart, Zimmerwunsch, zugeteiltes Zimmer
+- Verpflegung, Ernährungsform (normal, vegetarisch, vegan) und – freiwillig – Allergien und Unverträglichkeiten
+- deine Bemerkung an die Orga, Betrag, Verwendungszweck, ob bezahlt ist, ob du vor Ort angekommen bist
+- Notizen der Orga zu deiner Anmeldung
+- ob du Einladungen zu künftigen Cons möchtest
+
+**Auf der Spieltisch-Pinnwand** (wenn du sie nutzt):
+- dein Pinnwand-Name und Nickname, eine 4-stellige PIN (nur verschlüsselt gespeichert), freiwillig eine E-Mail-Adresse für „PIN vergessen“
+- an welchen Spieltischen du teilnimmst oder auf der Warteliste stehst, Tische, die du eröffnest, deine Kommentare und Nachrichten im Tisch-Chat, Flohmarkt und Direktnachrichten, mitgebrachte Spiele, Antworten auf Essensabfragen
+- wenn du Benachrichtigungen einschaltest: eine technische Adresse deines Browsers für Push-Nachrichten
+
+**Technisch:**
+- Nach falschen PIN- oder Passworteingaben speichern wir kurzzeitig deine IP-Adresse, um weitere Versuche zu sperren (Schutz vor Missbrauch). Diese Einträge löschen wir spätestens 24 Stunden nach Ablauf der Sperre.
+- Im Speicher deines Browsers (localStorage) legt die App deine Anmeldung auf diesem Gerät, deine Pinnwand-Anmeldung und Einstellungen wie hell/dunkel ab. Das ist für die Funktion nötig. Wir verwenden keine Werbe- oder Analyse-Cookies und kein Tracking.
+
+### Rechtsgrundlagen
+
+- **Durchführung der Veranstaltung** (Art. 6 Abs. 1 lit. b DSGVO): Anmeldung, Zimmer, Verpflegung, Bezahlung, Check-in, Pinnwand sowie organisatorische E-Mails an Angemeldete (z. B. Bestätigung, Infos zur Anreise, Zahlungserinnerung).
+- **Deine Einwilligung** (Art. 6 Abs. 1 lit. a DSGVO): Einladungen zu künftigen Cons, Push-Benachrichtigungen, E-Mail-Adresse auf der Pinnwand. Für Angaben zu **Allergien und Unverträglichkeiten** (Gesundheitsdaten) gilt Art. 9 Abs. 2 lit. a DSGVO: Du gibst sie freiwillig an und willigst damit ein, dass Orga und Küche sie für dein Essen nutzen.
+- **Berechtigtes Interesse** (Art. 6 Abs. 1 lit. f DSGVO): Schutz vor Missbrauch (Sperren nach Fehlversuchen), sicherer Betrieb der App.
+- **Gesetzliche Pflichten** (Art. 6 Abs. 1 lit. c DSGVO): Aufbewahrung von Zahlungsunterlagen, [falls zutreffend, z. B. als buchführungspflichtiger Verein].
+
+Eine Einwilligung kannst du jederzeit für die Zukunft widerrufen: Einladungen über den Abmelde-Link in jeder Einladung, Allergien und Pinnwand-E-Mail durch Löschen in der App, im Übrigen per Mail an [Kontaktadresse].
+
+### Wer deine Daten sieht
+
+- **Die Orga** der Con sieht alle Angaben deiner Anmeldung.
+- **Die Küche** bekommt Zahlen je Mahlzeit sowie Ernährungsformen und Allergien, soweit sie fürs Essen nötig sind.
+- [Falls zutreffend: **Die Unterkunft** bekommt eine Liste mit Namen und Zimmern.]
+- **Andere Teilnehmende** sehen auf der Pinnwand nur deinen Pinnwand-Namen, Nickname, an welchen Tischen du spielst und was du dort schreibst – nicht deine Anmeldedaten, E-Mail-Adresse oder Zahlungen.
+
+### Dienstleister und Übermittlung in Drittländer
+
+- **Hosting:** Die App läuft bei der Cloudflare, Inc. (USA) bzw. Cloudflare Germany GmbH. Die Datenbank ist [in der EU gespeichert – bitte für eure Instanz prüfen: Cloudflare-Dashboard › D1 › Datenbank › Standort/Rechtsraum]. Anfragen laufen über das weltweite Netz von Cloudflare. Mit Cloudflare besteht ein Vertrag zur Auftragsverarbeitung (Data Processing Addendum); Cloudflare ist nach dem EU-US Data Privacy Framework zertifiziert.
+- **E-Mail-Versand:** Mails verschicken wir über das Google-Konto der Orga (Google Ireland Ltd. / Google LLC, USA; Data Privacy Framework).
+- **Push-Benachrichtigungen** (nur wenn du sie einschaltest) laufen über den Dienst deines Browser-Herstellers, z. B. Apple, Google oder Mozilla.
+
+Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
+
+### Wie lange wir speichern
+
+- **Anmeldedaten** löschen wir spätestens [3] Monate nach der Con.
+- **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].
+- **Für Einladungen** behalten wir deinen Namen und deine E-Mail-Adresse, wenn du eingewilligt hast, bis du die Einwilligung widerrufst.
+- **Pinnwand-Daten** löschen wir spätestens [3] Monate nach der Con.
+- **Sperr-Einträge mit IP-Adresse:** spätestens 24 Stunden nach Ablauf der Sperre.
+
+### Pflichtangaben
+
+Name, E-Mail-Adresse und die Angaben zu Tagen bzw. Übernachtung brauchen wir für die Anmeldung; ohne sie geht es nicht. Alles als „freiwillig“ Markierte kannst du weglassen.
+
+### Deine Rechte
+
+Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch gegen Verarbeitungen auf Grund berechtigten Interesses (Art. 15–21 DSGVO). Vieles kannst du selbst über „Meine Anmeldung“ einsehen und ändern; sonst genügt eine Mail an [Kontaktadresse].
+
+Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei [zuständige Landesbehörde, z. B. „dem/der Landesbeauftragten für Datenschutz in …“].
+
+Stand: [Monat Jahr]

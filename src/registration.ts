@@ -70,7 +70,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     editUntil: stamp(b.editUntil, 'Ändern und Stornieren bis'),
     maxPeople: b.maxPeople === '' || b.maxPeople == null ? null : Number(b.maxPeople),
     infoText: multiline(b.infoText, 5000),
-    privacyText: multiline(b.privacyText, 2000),
+    privacyText: multiline(b.privacyText, 12000), // ganze Datenschutzerklärung passt hinein (Vorlage: docs/Datenschutz-Vorlage.md)
     paymentText: multiline(b.paymentText, 1000),
     refPrefix: String(b.refPrefix ?? old.refPrefix).trim().toUpperCase(),
     dayGuests: b.dayGuests !== false,
