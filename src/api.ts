@@ -8,8 +8,9 @@ import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { handleConApi } from './conapi';
 import { pushKey } from './push';
 import { getMailCfg, saveMailCfg, testMail } from './mail';
-import { groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
+import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
 import { qrSvg } from './qr';
+import { themeCss, themeOf, validTheme } from './theme';
 
 export const VERSION: string = pkg.version;
 const SESSION_MS = 30 * 864e5;           // Admin bleibt 30 Tage angemeldet
@@ -35,7 +36,11 @@ async function isAdmin(req: Request, env: Env): Promise<boolean> {
 async function requireAdmin(req: Request, env: Env) {
   if (!(await isAdmin(req, env))) throw new ApiError(401, 'Bitte als Admin anmelden.');
 }
-interface AdminRow { pw_hash: string; pw_salt: string; iterations: number; totp_secret: string; totp_pending: string; totp_last: number }
+interface AdminRow { pw_hash: string; pw_salt: string; iterations: number; totp_secret: string; totp_pending: string; totp_last: number; totp_recovery: string }
+/** Wiederherstellungscode: 20 Zeichen Base32 in Fünfergruppen (100 Bit); gespeichert wird nur der Prüfwert. */
+const recoveryNorm = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+const isRecovery = (v: unknown) => recoveryNorm(v).length === 20;
+function newRecovery() { const c = base32Encode(crypto.getRandomValues(new Uint8Array(13))).slice(0, 20); return c.replace(/(.{5})(?=.)/g, '$1-'); }
 const adminRow = (env: Env) => env.DB.prepare('SELECT * FROM admin WHERE id = 1').first<AdminRow>();
 const pwOk = (a: AdminRow, pw: unknown) => verifyPassword(String(pw ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations });
 const setupCodeOk = (env: Env) => !!env.SETUP_CODE && env.SETUP_CODE.length >= 12;
@@ -51,6 +56,18 @@ const setupDone = async (env: Env) => !!(await env.DB.prepare('SELECT 1 AS ok FR
 async function instanceName(env: Env): Promise<string> {
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'instance_name'").first<{ value: string }>();
   return r ? JSON.parse(r.value) : '';
+}
+
+/** Farbschema der Startseite: fest eingestellt oder automatisch das der aktuellen Con (die nächste oder laufende aktive). */
+async function startTheme(env: Env): Promise<{ theme: string; auto: boolean }> {
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'theme'").first<{ value: string }>();
+  const fixed = r ? validTheme(JSON.parse(r.value)) : null;
+  if (fixed) return { theme: fixed, auto: false };
+  const today = new Date().toISOString().slice(0, 10);
+  const c = await env.DB.prepare("SELECT settings FROM cons WHERE status = 'active' ORDER BY (last_day < ?) , first_day LIMIT 1").bind(today).first<{ settings: string }>();
+  let t = '';
+  try { t = c ? JSON.parse(c.settings || '{}').theme : ''; } catch { /* Standard */ }
+  return { theme: themeOf(t), auto: true };
 }
 
 /* ---------- Cons ---------- */
@@ -71,7 +88,21 @@ const isUniqueError = (e: unknown) => /UNIQUE constraint failed: cons\.slug/i.te
 const routes: Record<string, Handler> = {
   'GET /api/status': async (_req, env) => {
     const done = await setupDone(env);
-    return json({ version: VERSION, setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env) });
+    return json({ version: VERSION, setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(await startTheme(env)) });
+  },
+  /** Farbschema als CSS (Startseite; gleiche Farben wie bei den Cons). */
+  'GET /api/theme.css': async (_req, _env, url) => new Response(themeCss(themeOf(url.searchParams.get('t'))), { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=86400' } }),
+  /** Admin: Farbschema der Startseite festlegen (null = automatisch wie die aktuelle Con). */
+  'POST /api/admin/theme': async (req, env) => {
+    await requireAdmin(req, env);
+    const t = (await readBody(req)).theme;
+    if (t === null || t === '') await env.DB.prepare("DELETE FROM settings WHERE key = 'theme'").run();
+    else {
+      const v = validTheme(t);
+      if (!v) throw new ApiError(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.');
+      await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('theme', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(v)).run();
+    }
+    return json(await startTheme(env));
   },
 
   /** Einrichtung: einmalig, nur mit Einrichtungscode. Legt Admin-Passwort, Namen der Instanz und die erste Con an. */
@@ -116,9 +147,15 @@ const routes: Record<string, Handler> = {
       await recordFail(env, lk);
       throw new ApiError(403, 'Das Passwort stimmt nicht.');
     }
+    let recovered = false;
     if (a.totp_secret) {
       if (!String(b.code ?? '').trim()) return json({ need2fa: true });
-      if (!(await useCode(env, a.totp_secret, b.code, a.totp_last))) { await recordFail(env, lk); throw new ApiError(403, CODE_WRONG); }
+      if (isRecovery(b.code)) {
+        // Wiederherstellungscode: einmalig – meldet an und schaltet die Zwei-Faktor-Anmeldung ab (danach neu einrichten)
+        if (!a.totp_recovery || !(await safeEqual(await sha256Hex(recoveryNorm(b.code)), a.totp_recovery))) { await recordFail(env, lk); throw new ApiError(403, 'Der Wiederherstellungscode stimmt nicht.'); }
+        await env.DB.prepare("UPDATE admin SET totp_secret = '', totp_pending = '', totp_last = 0, totp_recovery = '' WHERE id = 1").run();
+        recovered = true;
+      } else if (!(await useCode(env, a.totp_secret, b.code, a.totp_last))) { await recordFail(env, lk); throw new ApiError(403, CODE_WRONG); }
     }
     await clearFails(env, lk);
     const s = await newSession(env, 'admin');
@@ -128,7 +165,7 @@ const routes: Record<string, Handler> = {
       extra.push(env.DB.prepare('UPDATE admin SET pw_hash = ?, pw_salt = ?, iterations = ? WHERE id = 1').bind(h.hash, h.salt, h.iterations));
     }
     await env.DB.batch([s.stmt, env.DB.prepare('DELETE FROM sessions WHERE expires_ms < ?').bind(Date.now()), ...extra]);
-    return json({ token: s.token, expiresMs: s.expiresMs });
+    return json({ token: s.token, expiresMs: s.expiresMs, ...(recovered ? { recovered: true } : {}) });
   },
 
   /** Admin-Passwort ändern: altes Passwort nötig; alle anderen Admin-Anmeldungen enden, diese bleibt. */
@@ -167,7 +204,7 @@ const routes: Record<string, Handler> = {
     }
     const pw = password(b.password), h = await hashPassword(pw), s = await newSession(env, 'admin');
     await env.DB.batch([
-      env.DB.prepare("UPDATE admin SET pw_hash = ?, pw_salt = ?, iterations = ?, totp_secret = '', totp_pending = '', totp_last = 0 WHERE id = 1").bind(h.hash, h.salt, h.iterations),
+      env.DB.prepare("UPDATE admin SET pw_hash = ?, pw_salt = ?, iterations = ?, totp_secret = '', totp_pending = '', totp_last = 0, totp_recovery = '' WHERE id = 1").bind(h.hash, h.salt, h.iterations),
       env.DB.prepare("DELETE FROM sessions WHERE kind = 'admin'"),
       s.stmt,
     ]);
@@ -199,12 +236,13 @@ const routes: Record<string, Handler> = {
     if (!a?.totp_pending) throw new ApiError(409, 'Bitte die Einrichtung neu beginnen.');
     const step = await verifyCode(a.totp_pending, b.code, Date.now(), 0);
     if (step === null) { await recordFail(env, lk); throw new ApiError(403, 'Der Code stimmt nicht. Bitte prüfen, ob die Uhr des Handys stimmt, und den aktuellen Code eingeben.'); }
+    const recoveryCode = newRecovery();
     await env.DB.batch([
-      env.DB.prepare("UPDATE admin SET totp_secret = totp_pending, totp_pending = '', totp_last = ? WHERE id = 1").bind(step),
+      env.DB.prepare("UPDATE admin SET totp_secret = totp_pending, totp_pending = '', totp_last = ?, totp_recovery = ? WHERE id = 1").bind(step, await sha256Hex(recoveryNorm(recoveryCode))),
       env.DB.prepare("DELETE FROM sessions WHERE kind = 'admin' AND token_hash != ?").bind(await sha256Hex(bearer(req))),
     ]);
     await clearFails(env, lk);
-    return json({ ok: true, enabled: true });
+    return json({ ok: true, enabled: true, recoveryCode });
   },
   /** Ausschalten: Passwort und aktueller Code nötig. */
   'POST /api/admin/2fa/disable': async (req, env) => {
@@ -215,7 +253,7 @@ const routes: Record<string, Handler> = {
     if (!a?.totp_secret) return json({ ok: true, enabled: false });
     if (!(await pwOk(a, b.password))) { await recordFail(env, lk); throw new ApiError(403, 'Das Passwort stimmt nicht.'); }
     if (!(await useCode(env, a.totp_secret, b.code, a.totp_last))) { await recordFail(env, lk); throw new ApiError(403, CODE_WRONG); }
-    await env.DB.prepare("UPDATE admin SET totp_secret = '', totp_pending = '', totp_last = 0 WHERE id = 1").run();
+    await env.DB.prepare("UPDATE admin SET totp_secret = '', totp_pending = '', totp_last = 0, totp_recovery = '' WHERE id = 1").run();
     await clearFails(env, lk);
     return json({ ok: true, enabled: false });
   },

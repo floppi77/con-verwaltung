@@ -58,7 +58,7 @@ function input(b: Record<string, unknown>) {
 /** Rundmail anlegen: Empfänger einreihen (je Adresse einmal) und gleich eine erste Portion verschicken. */
 export async function mailingCreate(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist noch nicht eingerichtet (Startseite › E-Mail-Versand).');
+  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist noch nicht eingerichtet: Startseite der Con-Verwaltung (als Admin) › „E-Mail-Versand einrichten“.');
   const m = input(await readBody(req));
   const seen = new Set<string>(), to = (await regsOf(env, con)).filter(r => inAudience(r, m.audience) && !seen.has(r.email) && !!seen.add(r.email));
   if (!to.length) fail(409, 'Für diese Auswahl gibt es keine Empfänger.');

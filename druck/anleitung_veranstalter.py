@@ -155,9 +155,8 @@ def build():
              '<b>„Einstellungen“</b> (Zahnrad) – das öffnet die <b>Verwaltungsseite</b> (am Handy erst die Liste der Bereiche). Unter '
              '<b>Admin › Admin-Zugang</b> die <b>Zwei-Faktor-Anmeldung</b> mit einer Authenticator-App einschalten.')
     y = step(y, 6, 'E-Mail-Versand einrichten',
-             'Ein kleines Skript in deinem Google-Konto verschickt die Mails der Con-Verwaltung. Anleitung: '
-             + link(REPO + '/blob/main/docs/E-Mail-Versand.md', 'docs/E-Mail-Versand.md') + '. '
-             'Eintragen auf der Startseite unter <b>„E-Mail-Versand“</b>, mit Testmail.')
+             'Auf der Startseite (als Admin) <b>„E-Mail-Versand einrichten“</b>: Die Seite führt in vier Schritten durch – '
+             'fertigen Code kopieren, in <b>Google Apps Script</b> einfügen, als Web-App bereitstellen, Adresse eintragen, Testmail schicken.')
     y = step(y, 7, 'Con einrichten',
              'In der Verwaltung unter <b>Con</b>: <b>Zeitraum</b>, <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon) und <b>Essensplan</b>; '
              'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (auch Tisch-Nr. statt Räumen). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort). '

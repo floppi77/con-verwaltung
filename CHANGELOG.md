@@ -2,9 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
-## 0.11.1 – Dezember 2026
+## 0.12.0 – Dezember 2026
 
-- Listen (Teilnehmerliste, Schlüsselliste, Küche) drucken automatisch im **A4-Querformat**.
+- **Verwaltung übersichtlicher:** Bereiche gruppiert nach Con, Teilnehmende, Anmeldung einrichten, Pinnwand und Admin; „Spielräume & Tische“ an einer Stelle (Räume und Felder beim Tisch eröffnen). Die Leiste links scrollt für sich und bleibt beim Anklicken stehen.
+- **Drucken über mehrere Seiten:** Listen im A4-Querformat mit wiederholtem Tabellenkopf, Fußzeile und Seitenzahl „Seite x von y“; Orga-Hinweise und Namensschilder ohne leere Seiten.
+- **Essensplan: was es gibt** – je Mahlzeit für normal, vegetarisch und vegan (je nach Einstellung). Steht nur auf der Pinnwand, wenn etwas eingetragen ist.
+- **E-Mail-Versand einrichten** direkt auf der Startseite (als Admin): Anleitung Schritt für Schritt, Skript mit fertigem geheimen Schlüssel zum Kopieren, Testmail. Längere Rundmails möglich (bestehende Mail-Skripte dafür neu einfügen).
+- **Farbschema auf der Startseite:** automatisch wie die laufende oder nächste Con, oder fest gewählt.
+- **Zwei-Faktor gleich bei der Einrichtung** anbieten, mit **Wiederherstellungscode** zum Ausdrucken (gilt einmal, falls das Handy weg ist).
 - Export & Druck: alle Knöpfe einheitlich.
 
 ## 0.11.0 – Dezember 2026

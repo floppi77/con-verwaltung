@@ -7,7 +7,7 @@
 .vw-title b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vw-title small{color:var(--muted);font-size:12.5px}
 .vw-body{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start;padding-top:18px}
-.vw-nav{position:sticky;top:76px;display:grid;gap:4px}
+.vw-nav{position:sticky;top:76px;display:grid;gap:4px;align-content:start;max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
 .vw-nav h3{margin:14px 10px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
 .vw-nav h3:first-child{margin-top:0}
 .vw-nav a{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border-radius:12px;color:var(--text);text-decoration:none;font-weight:600}
@@ -84,7 +84,7 @@
 /* Handy und kleine Tablets: eine Spalte – erst die Liste, dann der Bereich */
 @media (max-width:760px){
   .vw-body{display:block;padding-top:12px}
-  .vw-nav{position:static}
+  .vw-nav{position:static;max-height:none;overflow:visible;padding-right:0}
   .vw-nav a{min-height:58px;background:var(--surface);border:1px solid var(--border)}
   .vw-nav a .chev{display:inline}
   .vw:not(.list) .vw-nav{display:none}
@@ -160,7 +160,8 @@ fieldset.room-box legend{font-weight:700;padding:0 4px}
 .vw details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 @media (max-width:560px){.tfa-row{grid-template-columns:1fr}.tfa-qr{width:220px;justify-self:center}}
 /* Essensplan und Küche */
-.meal-plan-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(7em,10em);gap:8px;align-items:center}
+.meal-plan-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
+.meal-plan-row>.checks{flex-wrap:nowrap;white-space:nowrap;gap:8px}
 .meal-plan-row input[type=text]{min-height:40px!important;padding:6px 10px!important}
 .meal-plan-row .checks{min-height:40px}
 .room-box.past{opacity:.65}
@@ -171,3 +172,7 @@ table.kitchen thead th{font-size:13px;color:var(--muted)}
 table.kitchen td b{font-size:18px}
 table.kitchen td small{display:block;color:var(--muted);font-size:12.5px}
 table.kitchen td.na{color:var(--faint)}
+.meal-plan-row .menu-rows{grid-column:1/-1;display:grid;gap:6px;padding:0 0 6px 30px}
+.menu-rows label{display:grid;grid-template-columns:minmax(5.5em,auto) minmax(0,1fr);gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.menu-rows input{min-height:38px!important;padding:6px 10px!important;font-size:14px}
+@media (max-width:420px){.menu-rows label{grid-template-columns:1fr}.meal-plan-row .menu-rows{padding-left:0}}

@@ -2,6 +2,7 @@
 // – Zeitraum, Name & Aussehen, Essensplan, Spielräume & Tische, Personen & PINs, Mitteilungen, Essensabfragen, Aushang,
 // für den Admin Orga-Links und Admin-Passwort. Helfer kommen von verwaltung.js (k).
 import { aushang, orgaHinweise, themeColors } from './verwaltung-druck.js';
+import { tfaSetup } from './zwei-faktor.js';
 
 export function pinSections(k) {
   const { $, el, api, rootApi, toast, help, field, sw, SLUG } = k;
@@ -292,7 +293,7 @@ export function pinSections(k) {
   const essenForm = {
     draft: null, saved: '', label: 'Essen',
     // essen: Zeiten je Tag und Mahlzeit; plan: angebotene Mahlzeiten je Tag (null = alle an allen Tagen)
-    reset() { if (!board) return; this.draft = JSON.parse(JSON.stringify({ essen: board.infos.essen || {}, plan: board.infos.plan || null })); this.saved = JSON.stringify(this.draft); },
+    reset() { if (!board) return; this.draft = JSON.parse(JSON.stringify({ essen: board.infos.essen || {}, plan: board.infos.plan || null, menu: board.infos.menu || {} })); this.saved = JSON.stringify(this.draft); },
     dirty() { return !!this.draft && JSON.stringify(this.draft) !== this.saved; },
     async save() { const r = await api('orga/meals', this.draft); board.infos = r; this.reset(); kitchenData = null; },
     discard() { this.reset(); },
@@ -325,6 +326,12 @@ export function pinSections(k) {
   function secPlan() {
     const wait = need(); if (wait) return wait;
     const dr = essenForm.draft, ed = dr.essen, days = board.con.days.map(x => x.date);
+    // Was es gibt: je Ernährungsform, die die Anmeldung anbietet (ohne Angebot nur ein Feld)
+    const rs = k.regSettings(), diets = [['normal', rs && rs.meals && (rs.meals.veg || rs.meals.vegan) ? 'Normal' : 'Gericht']]
+      .concat(rs && rs.meals && rs.meals.veg ? [['veg', 'Vegetarisch']] : [], rs && rs.meals && rs.meals.vegan ? [['vegan', 'Vegan']] : []);
+    const mn = (d, m) => ((dr.menu[d] ||= {})[m] ||= {});
+    const menuRows = (d, m) => el('div', { class: 'menu-rows' }, diets.map(([k2, label]) =>
+      el('label', null, el('span', { text: label }), k.text(() => (((dr.menu[d] || {})[m] || {})[k2]) || '', v => { mn(d, m)[k2] = v; }, { max: 120, ph: 'Was gibt es? (freiwillig)' }))));
     const on = (d, m) => !dr.plan || (dr.plan[d] || []).includes(m);
     const toggle = (d, m, v) => {
       if (!dr.plan) dr.plan = Object.fromEntries(days.map(x => [x, MEALTIMES.map(([mm]) => mm)])); // erster Haken: Plan anlegen (bisher alles an)
@@ -336,11 +343,12 @@ export function pinSections(k) {
       el('div', { class: 'room-box-h' }, el('b', { text: dayLong(d) })),
       ...MEALTIMES.map(([m, label]) => el('div', { class: 'meal-plan-row' },
         el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: on(d, m), onchange: e => toggle(d, m, e.target.checked) }), label),
-        on(d, m) ? k.text(() => (ed[d] || {})[m] || '', v => { (ed[d] = ed[d] || {})[m] = v; }, { max: 60, ph: 'Uhrzeit, z. B. 08:00–10:00' }) : null))));
+        on(d, m) ? k.text(() => (ed[d] || {})[m] || '', v => { (ed[d] = ed[d] || {})[m] = v; }, { max: 60, ph: 'Uhrzeit' }) : null,
+        on(d, m) ? menuRows(d, m) : null))));
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Essen: Mahlzeiten und Zeiten' }),
-        help('Anhaken, welche Mahlzeiten es an welchem Tag gibt – nur diese stehen auf der Pinnwand unter „Infos“ und zählen in der Küchenübersicht. Daneben die Zeit (leer = „noch offen“).'),
+        help('Anhaken, welche Mahlzeiten es an welchem Tag gibt – nur diese stehen auf der Pinnwand unter „Infos“ und zählen in der Küchenübersicht. Daneben die Zeit (leer = „noch offen“). Darunter, was es gibt – nur Ausgefülltes erscheint auf der Pinnwand' + (diets.length > 1 ? ', getrennt nach Ernährungsform.' : '.')),
         el('div', { class: 'room-grid' }, grid),
         dr.plan ? null : help('Noch kein Plan gespeichert: Zurzeit gelten alle drei Mahlzeiten an allen Tagen.')));
   }
@@ -436,7 +444,7 @@ export function pinSections(k) {
         more));
     });
     return el('div', { class: 'vw-sec' },
-      rm.mailReady ? null : el('div', { class: 'warn', role: 'note', text: 'Der E-Mail-Versand ist noch nicht eingerichtet (Startseite › E-Mail-Versand). Bis dahin geht keine Rundmail.' }),
+      rm.mailReady ? null : el('div', { class: 'warn', role: 'note' }, 'Der E-Mail-Versand ist noch nicht eingerichtet – bis dahin geht keine Rundmail. ', el('a', { href: '/#/e-mail-versand', text: 'E-Mail-Versand einrichten' }), ' (als Admin).'),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Neue Rundmail' }),
         field('Empfänger', sel, 'Je Anmeldung eine Mail an die Anmelde-Adresse (Begleitpersonen bekommen keine eigene). Stornierte nie.'),
@@ -668,7 +676,7 @@ export function pinSections(k) {
   }
 
   /* ---------- Admin: Zugang (Passwort, Zwei-Faktor-Anmeldung) ---------- */
-  let tfa = null, tfaReq = null, tfaErr = '', tfaSetup = null; // tfaSetup: {secret, uri, svg} während der Einrichtung
+  let tfa = null, tfaReq = null, tfaErr = '';
   function loadTfa() {
     if (tfaReq) return;
     tfaErr = '';
@@ -680,7 +688,7 @@ export function pinSections(k) {
     if (!tfa) { if (tfaErr) return failed(tfaErr, loadTfa); loadTfa(); return el('p', { class: 'help', text: 'Lädt …' }); }
     const head = el('h3', { text: 'Zwei-Faktor-Anmeldung' });
     const rescue = help(tfa.resetPossible
-      ? 'Handy verloren oder App gelöscht? Auf der Startseite unter „Passwort vergessen?“ setzt du mit dem Einrichtungscode ein neues Passwort; die Zwei-Faktor-Anmeldung ist danach aus. Den Einrichtungscode deshalb sicher aufbewahren.'
+      ? 'Handy verloren oder App gelöscht? Bei der Anmeldung statt des Codes den Wiederherstellungscode eingeben (wird beim Einschalten einmal zum Drucken angezeigt). Notfalls auf der Startseite „Passwort vergessen?“ mit dem Einrichtungscode – danach ist die Zwei-Faktor-Anmeldung aus.'
       : 'Achtung: Auf dieser Instanz ist kein Einrichtungscode (SETUP_CODE) hinterlegt. Ohne ihn gibt es keinen Notfall-Zugang, falls Handy oder Passwort verloren gehen.');
     if (tfa.enabled) {
       const pw = pwInput('Admin-Passwort', 'current-password'), code = codeInput();
@@ -695,28 +703,12 @@ export function pinSections(k) {
         el('details', null, el('summary', { text: 'Ausschalten' }), el('div', { class: 'vw-sec', style: 'margin-top:10px' },
           field('Admin-Passwort', pw), field('Aktueller Code', code), el('div', { class: 'actions' }, off))));
     }
-    if (!tfaSetup) {
-      const start = btn('Zwei-Faktor-Anmeldung einrichten', 'btn-primary', () => busy(start, async () => { tfaSetup = await rootApi('/api/admin/2fa/start', {}); rerender(); }));
-      return el('div', { class: 'card vw-sec' }, head,
-        help('Zusätzlich zum Passwort fragt die Anmeldung dann nach einem Code, den eine Authenticator-App auf deinem Handy alle 30 Sekunden neu erzeugt – z. B. Google Authenticator, Microsoft Authenticator, 2FAS, Aegis oder ein Passwort-Manager. Wer nur dein Passwort kennt, kommt so nicht hinein.'),
-        rescue, el('div', { class: 'actions' }, start));
-    }
-    const qr = el('div', { class: 'tfa-qr' }); qr.innerHTML = tfaSetup.svg; // SVG vom eigenen Server, ohne Eingaben von außen
-    const code = codeInput();
-    const on = btn('Einschalten', 'btn-primary', () => busy(on, async () => {
-      await rootApi('/api/admin/2fa/enable', { code: code.value.trim() });
-      tfaSetup = null; tfa = null; toast('Zwei-Faktor-Anmeldung ist eingeschaltet. Andere Geräte müssen sich neu anmelden.', 6000); rerender();
-    }));
-    code.addEventListener('keydown', e => { if (e.key === 'Enter') on.click(); });
+    // Einrichten (gemeinsamer Baustein mit der Ersteinrichtung): QR-Code, Code, dann Wiederherstellungscode sichern
     return el('div', { class: 'card vw-sec' }, head,
-      el('ol', { class: 'tfa-steps' },
-        el('li', null, 'Authenticator-App auf dem Handy öffnen und „Konto hinzufügen“ bzw. „QR-Code scannen“ wählen.'),
-        el('li', null, 'Diesen QR-Code scannen. Bist du gerade am Handy: ', el('a', { href: tfaSetup.uri, text: 'in der Authenticator-App öffnen' }), '. Ohne Kamera: den Schlüssel unten abtippen.'),
-        el('li', null, 'Den 6-stelligen Code aus der App hier eingeben und einschalten.')),
-      el('div', { class: 'tfa-row' }, qr, el('div', { class: 'vw-sec' },
-        el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Schlüssel zum Abtippen' }), el('code', { class: 'tfa-secret', text: tfaSetup.secret })),
-        field('Code aus der App', code),
-        el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost', () => { tfaSetup = null; rerender(); }), on))));
+      help('Zusätzlich zum Passwort fragt die Anmeldung dann nach einem Code, den eine Authenticator-App auf deinem Handy alle 30 Sekunden neu erzeugt – z. B. Google Authenticator, Microsoft Authenticator, 2FAS, Aegis oder ein Passwort-Manager. Wer nur dein Passwort kennt, kommt so nicht hinein.'),
+      rescue,
+      tfaSetup({ post: (path, body) => rootApi('/api/' + path, body), toast, instance: board ? board.con.name : '',
+        onDone: () => { tfa = null; toast('Zwei-Faktor-Anmeldung ist eingeschaltet. Andere Geräte müssen sich neu anmelden.', 6000); rerender(); } }));
   }
   function secAdminPw() {
     const cur = pwInput('Bisheriges Passwort', 'current-password'), n1 = pwInput('Neues Passwort', 'new-password'), n2 = pwInput('Neues Passwort wiederholen', 'new-password');

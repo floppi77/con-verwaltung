@@ -94,3 +94,20 @@ it('Zwei-Faktor: einrichten, anmelden nur mit Code, kein Code zweimal, Fehlversu
   expect(row).toEqual({ totp_secret: '', totp_pending: '', totp_last: 0 });
   expect((await call('admin/login', { password: PW })).data.token).toBeTruthy(); // wieder nur Passwort
 });
+
+it('Wiederherstellungscode: beim Einschalten einmal angezeigt, meldet an und schaltet Zwei-Faktor ab', async () => {
+  const t = (await call('admin/login', { password: PW })).data.token;
+  const st = await call('admin/2fa/start', {}, t), sec = st.data.secret.replace(/\s/g, '');
+  const en = await call('admin/2fa/enable', { code: await code(sec) }, t);
+  expect(en.data.recoveryCode).toMatch(/^[A-Z2-7]{5}(-[A-Z2-7]{5}){3}$/);
+  await DB().prepare('DELETE FROM lockouts').run();
+  expect((await call('admin/login', { password: PW, code: 'AAAAA-BBBBB-CCCCC-DDDDD' })).data.error).toMatch(/Wiederherstellungscode stimmt nicht/);
+  expect((await call('admin/login', { password: 'falsch-falsch', code: en.data.recoveryCode })).status).toBe(403); // nur mit Passwort
+  await DB().prepare('DELETE FROM lockouts').run();
+  const r = await call('admin/login', { password: PW, code: en.data.recoveryCode.toLowerCase().replace(/-/g, ' ') });
+  expect(r.data).toMatchObject({ recovered: true });
+  expect(r.data.token).toBeTruthy();
+  expect((await call('admin/2fa', undefined, r.data.token)).data.enabled).toBe(false);
+  expect((await call('admin/login', { password: PW })).data.token).toBeTruthy(); // wieder nur Passwort
+  expect((await DB().prepare('SELECT totp_recovery FROM admin').first()).totp_recovery).toBe('');
+});

@@ -63,7 +63,7 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
 /** Admin: Teilnehmende einer anderen Con einladen – in die Warteschlange; eine erste Portion geht sofort raus. */
 export async function inviteQueue(req: Request, env: Env, con: ConRow) {
   await requireAdmin(req, env, con);
-  if (!(await mailCfg(env))) fail(409, 'Erst den E-Mail-Versand einrichten (Startseite › E-Mail-Versand).');
+  if (!(await mailCfg(env))) fail(409, 'Erst den E-Mail-Versand einrichten: Startseite der Con-Verwaltung (als Admin) › „E-Mail-Versand einrichten“.');
   const b = await readBody(req), from = String(b.from ?? '');
   const src = await env.DB.prepare('SELECT id, name FROM cons WHERE slug = ? AND id != ?').bind(from, con.id).first<{ id: string; name: string }>() || fail(404, 'Diese Con gibt es nicht.');
   const message = multiline(b.message, 1000), now = Date.now(), origin = new URL(req.url).origin;

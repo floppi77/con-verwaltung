@@ -59,6 +59,11 @@ it('Küche: Essensplan, Zählung aus der Anmeldung (Tagesgast, Übernachtung) pl
   const saved = await call(C + 'orga/meals', { essen: { [D[0]]: { abend: '18:30', fruehstueck: 'gibt es nicht' } }, plan }, T);
   expect(saved.data.plan).toEqual(plan);
   expect((await call(C + 'board')).data.infos.plan).toEqual(plan);
+  // Was es gibt: nur Ausgefülltes, je Ernährungsform; ohne menu bleibt es beim Speichern erhalten
+  const menu = { [D[0]]: { abend: { normal: 'Gulasch', veg: 'Linsen-Dal', vegan: '' } }, '1999-01-01': { abend: { normal: 'x' } } };
+  expect((await call(C + 'orga/meals', { essen: { [D[0]]: { abend: '18:30' } }, plan, menu }, T)).data.menu).toEqual({ [D[0]]: { abend: { normal: 'Gulasch', veg: 'Linsen-Dal' } } });
+  expect((await call(C + 'orga/meals', { essen: { [D[0]]: { abend: '19:00' } }, plan }, T)).data.menu).toEqual({ [D[0]]: { abend: { normal: 'Gulasch', veg: 'Linsen-Dal' } } });
+  expect((await call(C + 'board')).data.infos.menu[D[0]].abend.veg).toBe('Linsen-Dal');
   // Ü: zwei Nächte (Tag 1+2) vegan; Tagesgast Tag 2 mit Essen; Tagesgast Tag 3 ohne Essen
   const ue = await call(C + 'anmeldung', { email: 'ue@example.org', persons: [{ firstName: 'Ute', lastName: 'Ü', stay: 'night', days: [D[0], D[1]], lodgingTypeId: lt.id, diet: 'vegan' }] });
   await call(C + 'anmeldung', { email: 'tg@example.org', persons: [{ firstName: 'Tom', lastName: 'G', stay: 'day', days: [D[1]], meals: true, diet: 'veg' }, { firstName: 'Tina', lastName: 'G', stay: 'day', days: [D[2]], meals: false, diet: 'normal' }] });

@@ -27,7 +27,7 @@
       <h2 id="login-h" style="margin:0">Als Admin anmelden</h2>
       <div class="err" id="login-err" role="alert"></div>
       <div class="f"><label for="login-pw">Admin-Passwort</label><input type="password" id="login-pw" autocomplete="current-password" required></div>
-      <div class="f" id="login-code-f" hidden><label for="login-code">Code aus der Authenticator-App</label><input type="text" id="login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6 Ziffern"><p class="help">Die Zwei-Faktor-Anmeldung ist eingeschaltet.</p></div>
+      <div class="f" id="login-code-f" hidden><label for="login-code">Code aus der Authenticator-App</label><input type="text" id="login-code" autocomplete="one-time-code" maxlength="30" placeholder="6 Ziffern"><p class="help">Die Zwei-Faktor-Anmeldung ist eingeschaltet. Handy verloren? Hier den Wiederherstellungscode eingeben.</p></div>
       <p class="help" style="margin:0"><a href="#/passwort-vergessen" id="login-forgot">Passwort vergessen?</a></p>
       <div class="row"><button class="btn btn-ghost" type="button" data-close>Abbrechen</button><button class="btn btn-primary" type="submit">Anmelden</button></div>
     </form>

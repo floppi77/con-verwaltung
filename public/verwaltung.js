@@ -177,7 +177,14 @@ function render() {
     cur.render()].filter(Boolean));
   if (keep && $(keep)) $(keep).focus();
 }
-function route() { render(); if (current()) window.scrollTo(0, 0); }
+function route() {
+  render();
+  if (!current()) return;
+  window.scrollTo(0, 0);
+  // Breite Ansicht: Die Leiste scrollt für sich und bleibt stehen; nur falls der aktive Eintrag außer Sicht ist, dorthin.
+  const nav = $('nav'), a = !narrow() && nav.querySelector('[aria-current=page]');
+  if (a && (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight)) nav.scrollTop = a.offsetTop - 12;
+}
 window.addEventListener('hashchange', () => { route(); const m = $('main'); if (current() && narrow()) m.focus({ preventScroll: true }); });
 matchMedia('(max-width:760px)').addEventListener('change', render);
 
@@ -656,7 +663,7 @@ function secInvites() {
   if (!inv) { loadInv(); return el('p', { class: 'help', text: 'Lädt …' }); }
   const src = inv.sources.find(x => x.slug === invFrom), n = src ? src.open : 0, c = inv.counts;
   const warn = [];
-  if (!inv.mailReady) warn.push('Der E-Mail-Versand ist noch nicht eingerichtet (Startseite › E-Mail-Versand).');
+  if (!inv.mailReady) warn.push('Der E-Mail-Versand ist noch nicht eingerichtet: Startseite der Con-Verwaltung (als Admin) › „E-Mail-Versand einrichten“ (/#/e-mail-versand).');
   if (inv.regState !== 'open') warn.push('Die Anmeldung ist noch nicht offen – der Link in der Einladung zeigt dann nur einen Hinweis. Am besten erst unter „Anmeldung“ öffnen.');
   const msg = el('textarea', { maxlength: 1000, rows: 3, value: invMsg, oninput: e => { invMsg = e.target.value; } });
   const go = el('button', { class: 'btn btn-primary', type: 'button', disabled: !n || !inv.mailReady ? true : null, onclick: async () => {

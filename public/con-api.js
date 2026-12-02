@@ -238,7 +238,7 @@ window.createConBackend = function (slug, opts) {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'Anmeldung fehlgeschlagen.');
       if (d.need2fa) return 'need2fa'; // Zwei-Faktor: Code aus der Authenticator-App fehlt noch
-      ls.set('cv.adminToken', d.token); orgaOk = true; return true;
+      ls.set('cv.adminToken', d.token); orgaOk = true; return d.recovered ? 'recovered' : true;
     },
     async adminLogout() {
       const t = adminToken();

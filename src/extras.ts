@@ -12,8 +12,22 @@ const fail = (status: number, msg: string, data?: Record<string, unknown>): neve
 export const MEALS = ['fruehstueck', 'mittag', 'abend'] as const;
 export async function infosOf(env: Env, con: ConRow) {
   const { results } = await env.DB.prepare('SELECT id, text, created_ms FROM messages WHERE con_id = ? ORDER BY created_ms DESC').bind(con.id).all<{ id: string; text: string; created_ms: number }>();
-  const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]> };
-  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: st.essen || {}, plan: st.mealPlan || null };
+  const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]>; menu?: Menu };
+  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: st.essen || {}, plan: st.mealPlan || null, menu: st.menu || {} };
+}
+/** Was es zu essen gibt: {'2027-11-25': {abend: {normal: 'Gulasch', veg: 'Linsen', vegan: '…'}}} – leere Einträge fallen weg. */
+type Menu = Record<string, Record<string, Partial<Record<'normal' | 'veg' | 'vegan', string>>>>;
+const DIETS = ['normal', 'veg', 'vegan'] as const;
+function menuInput(raw: unknown, days: Set<string>): Menu {
+  const out: Menu = {}, r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, Record<string, Record<string, unknown>>>;
+  for (const d of Object.keys(r)) {
+    if (!days.has(d)) continue;
+    for (const m of MEALS) for (const k of DIETS) {
+      const v = line(r[d]?.[m]?.[k], 120, 'ein Gericht', false);
+      if (v) ((out[d] ||= {})[m] ||= {})[k] = v;
+    }
+  }
+  return out;
 }
 export async function addMessage(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
@@ -63,9 +77,11 @@ export async function saveMeals(req: Request, env: Env, con: ConRow) {
     for (const m of MEALS) { const v = line(essen![d]?.[m], 60, 'eine Essenszeit', false); if (v) row[m] = v; }
     if (Object.keys(row).length) clean[d] = row;
   }
-  const s = { ...settingsOf(con), essen: clean, mealPlan: plan };
+  const prev = settingsOf(con) as unknown as { menu?: Menu };
+  const menu = body.menu === undefined ? prev.menu || {} : menuInput(body.menu, new Set(range(con).days.map(d => d.date)));
+  const s = { ...settingsOf(con), essen: clean, mealPlan: plan, menu };
   await env.DB.batch([env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(s), con.id), bump(env, con.id)]);
-  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean, plan });
+  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean, plan, menu });
 }
 /** „Gelesen bis“ je Gerät (Kennung als Hash). Ohne atMs nur lesen. Nie rückwärts, nie in die Zukunft. */
 export async function seen(req: Request, env: Env, con: ConRow) {

@@ -427,6 +427,7 @@
     .meal-day{border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:var(--surface);min-width:0}
     .meal-day h4{margin:0 0 6px;font-size:14px}
     .meal-row{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:3px 0;border-top:1px dashed var(--border)}
+    .meal-menu{font-size:13px;color:var(--muted);padding:0 0 5px 10px;display:grid;gap:2px}.meal-menu b{color:var(--text);font-weight:650}
     .meal-row:first-of-type{border-top:0}
     .meal-row span:last-child{font-weight:650;text-align:right;overflow-wrap:anywhere}
     .meal-row .open{color:var(--faint);font-weight:500}
@@ -925,7 +926,7 @@
     <div class="dlg-b">
       <div class="err" id="admin-error" role="alert"></div>
       <div class="f"><label for="admin-pw">Admin-Passwort</label><input type="password" id="admin-pw" autocomplete="current-password" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>
-      <div class="f" id="admin-code-f" hidden><label for="admin-code">Code aus der Authenticator-App</label><input type="text" id="admin-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6 Ziffern" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px;letter-spacing:.15em"></div>
+      <div class="f" id="admin-code-f" hidden><label for="admin-code">Code aus der Authenticator-App</label><input type="text" id="admin-code" autocomplete="one-time-code" maxlength="30" placeholder="6 Ziffern oder Wiederherstellungscode" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px;letter-spacing:.15em"></div>
       <p class="help"><a href="/#/passwort-vergessen">Passwort vergessen?</a> · Für Helfer ohne Passwort gibt es Orga-Links (Verwaltung › Orga-Links).</p>
     </div>
     <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="submit" class="btn btn-primary" id="admin-go">Anmelden</button></div>
@@ -2184,7 +2185,7 @@
   function applyInfos(i, seen){
     if (!i || !Array.isArray(i.meldungen)) return;
     if (seen !== undefined) { serverSeen = Math.max(serverSeen, Number(seen) || 0); boardSeen = true; }
-    INFOS = {meldungen: i.meldungen, essen: i.essen || {}, plan: i.plan || null};
+    INFOS = {meldungen: i.meldungen, essen: i.essen || {}, plan: i.plan || null, menu: i.menu || {}};
     // Gelesen-Liste auf vorhandene Mitteilungen kürzen
     const ids = INFOS.meldungen.map(m => m.id), r = readIds().filter(x => ids.includes(x)); ls.set(KEY_READ, JSON.stringify(r));
     renderNews();
@@ -2238,6 +2239,9 @@
       c.append(el('h4', null, DAYS[d.key] + (d.date ? ', ' + fmtDate(d.date) : '')));
       offered(d).forEach(([k, label]) => {
         const r = el('div', 'meal-row'); r.append(el('span', null, label), vals[k] ? el('span', null, vals[k]) : el('span', 'open', 'noch offen')); c.append(r);
+        // Was es gibt (nur wenn eingetragen), je Ernährungsform
+        const mn = ((INFOS.menu || {})[d.date] || {})[k] || {}, items = [['normal', ''], ['veg', 'vegetarisch'], ['vegan', 'vegan']].filter(([x]) => mn[x]);
+        if (items.length) { const ul = el('div', 'meal-menu'); items.forEach(([x, t]) => { const li = el('div'); if (t || items.length > 1) li.append(el('b', null, (t || 'normal') + ': ')); li.append(mn[x]); ul.append(li); }); c.append(ul); }
       });
       grid.append(c);
     });
@@ -2500,7 +2504,7 @@
   function applyEventInfo(info){
     if (!info) return;
     eventInfo = info;
-    setRooms(info.rooms); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}, plan: info.infos.plan || null};
+    setRooms(info.rooms); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}, plan: info.infos.plan || null, menu: info.infos.menu || {}};
     if (info.url) APP_URL = info.url;
     conOver = Date.now() >= overAt(info); // Sonntag eine Stunde nach Con-Ende (So 13:00)
     document.body.classList.toggle('over', conOver);
@@ -2526,7 +2530,7 @@
       const r = await backend.adminLogin($('admin-pw').value, $('admin-code').value.trim());
       if (r === 'need2fa') { $('admin-code-f').hidden = false; $('admin-code').focus(); return; }
       adminKey = 'admin'; ls.set(KEY_ADMIN, ''); $('adminmodal').close(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
-      await refresh(); toast('Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.', false, 5000);
+      await refresh(); toast(r === 'recovered' ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte in der Verwaltung neu einrichten.' : 'Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.', false, r === 'recovered' ? 9000 : 5000);
     } catch (e) { $('admin-error').textContent = e.message; }
     finally { b.disabled = false; }
   });
