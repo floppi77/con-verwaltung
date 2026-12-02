@@ -2172,7 +2172,7 @@
   /* ---------- Infos: Orga-Mitteilungen + Essenszeiten ---------- */
   // Gelesen: lokal (Liste + Zeitstempel) UND auf dem Server je Gerät („gesehen bis“), damit es die iPhone-Home-App übersteht.
   const KEY_READ = KP + 'readMsgs', KEY_SEEN = KP + 'seenAt';
-  let INFOS = {meldungen: [], essen: {}}, serverSeen = 0, boardSeen = false;
+  let INFOS = {meldungen: [], essen: {}, plan: null}, serverSeen = 0, boardSeen = false;
   const readIds = () => readJson(KEY_READ, []);
   const seenAt = () => Math.max(serverSeen, Number(ls.get(KEY_SEEN)) || 0);
   const unread = () => INFOS.meldungen.filter(m => m.atMs > seenAt() && !readIds().includes(m.id));
@@ -2184,7 +2184,7 @@
   function applyInfos(i, seen){
     if (!i || !Array.isArray(i.meldungen)) return;
     if (seen !== undefined) { serverSeen = Math.max(serverSeen, Number(seen) || 0); boardSeen = true; }
-    INFOS = {meldungen: i.meldungen, essen: i.essen || {}};
+    INFOS = {meldungen: i.meldungen, essen: i.essen || {}, plan: i.plan || null};
     // Gelesen-Liste auf vorhandene Mitteilungen kürzen
     const ids = INFOS.meldungen.map(m => m.id), r = readIds().filter(x => ids.includes(x)); ls.set(KEY_READ, JSON.stringify(r));
     renderNews();
@@ -2222,19 +2222,21 @@
       c.append(el('p', null, m.text), el('small', null, fmtWhen(m.atMs) + ' Uhr'));
       s1.append(c);
     });
-    if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Mitteilungen und Essenszeiten bearbeiten'); a.href = VW + '#infos'; s1.append(a); }
+    if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Mitteilungen und Essen bearbeiten'); a.href = VW + '#infos'; s1.append(a); }
     body.append(s1);
     // Essenszeiten je Con-Tag
     const s2 = el('section', 'inf-sec'), head = el('div'); head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px';
     const h3 = el('h3', null, 'Essenszeiten'); h3.style.margin = '0'; head.append(h3);
     s2.append(head);
     // Vergangene Tage fallen weg (deutsche Zeit); ohne bekannte Daten alle zeigen.
-    const today = localDate(), days = (CON_DAYS.length ? CON_DAYS : dayKeys.map(k => ({key: k, date: ''}))).filter(d => !d.date || d.date >= today), grid = el('div', 'meals');
-    if (!days.length) s2.append(el('p', 'help', 'Alle Con-Tage sind vorbei.'));
+    // Nur Mahlzeiten, die die Orga anbietet (Essensplan); ohne Plan alle. Tage ohne Essen fallen weg.
+    const offered = d => MEALS.filter(([k]) => !INFOS.plan || !d.date || (INFOS.plan[d.date] || []).includes(k));
+    const today = localDate(), days = (CON_DAYS.length ? CON_DAYS : dayKeys.map(k => ({key: k, date: ''}))).filter(d => (!d.date || d.date >= today) && offered(d).length), grid = el('div', 'meals');
+    if (!days.length) s2.append(el('p', 'help', INFOS.plan ? 'Ab heute gibt es kein Essen mehr.' : 'Alle Con-Tage sind vorbei.'));
     days.forEach(d => {
       const c = el('div', 'meal-day'), vals = (d.date && INFOS.essen[d.date]) || {};
       c.append(el('h4', null, DAYS[d.key] + (d.date ? ', ' + fmtDate(d.date) : '')));
-      MEALS.forEach(([k, label]) => {
+      offered(d).forEach(([k, label]) => {
         const r = el('div', 'meal-row'); r.append(el('span', null, label), vals[k] ? el('span', null, vals[k]) : el('span', 'open', 'noch offen')); c.append(r);
       });
       grid.append(c);
@@ -2497,7 +2499,7 @@
   function applyEventInfo(info){
     if (!info) return;
     eventInfo = info;
-    setRooms(info.rooms); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}};
+    setRooms(info.rooms); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}, plan: info.infos.plan || null};
     if (info.url) APP_URL = info.url;
     conOver = Date.now() >= overAt(info); // Sonntag eine Stunde nach Con-Ende (So 13:00)
     document.body.classList.toggle('over', conOver);

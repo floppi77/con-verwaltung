@@ -12,8 +12,8 @@ const fail = (status: number, msg: string, data?: Record<string, unknown>): neve
 export const MEALS = ['fruehstueck', 'mittag', 'abend'] as const;
 export async function infosOf(env: Env, con: ConRow) {
   const { results } = await env.DB.prepare('SELECT id, text, created_ms FROM messages WHERE con_id = ? ORDER BY created_ms DESC').bind(con.id).all<{ id: string; text: string; created_ms: number }>();
-  const essen = (settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>> }).essen || {};
-  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen };
+  const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]> };
+  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: st.essen || {}, plan: st.mealPlan || null };
 }
 export async function addMessage(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
@@ -31,10 +31,25 @@ export async function deleteMessage(req: Request, env: Env, con: ConRow) {
   await bump(env, con.id).run();
   return json(await infosOf(env, con));
 }
-/** Essenszeiten: {'2027-11-25': {fruehstueck:'08:00–10:00', mittag:'', abend:''}, …}; leer = „noch offen“. */
+/** Essenszeiten: {'2027-11-25': {fruehstueck:'08:00–10:00', mittag:'', abend:''}, …}; leer = „noch offen“.
+ *  plan (freiwillig): welche Mahlzeiten es an welchem Con-Tag gibt, {'2027-11-25': ['abend'], …}; null = alle an allen Tagen. */
 export async function saveMeals(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  const essen = (await readBody(req)).essen as Record<string, Record<string, unknown>> | undefined;
+  const body = await readBody(req);
+  const essen = body.essen as Record<string, Record<string, unknown>> | undefined;
+  let plan = (settingsOf(con) as unknown as { mealPlan?: Record<string, string[]> | null }).mealPlan ?? null;
+  if (body.plan !== undefined) {
+    if (body.plan === null) plan = null;
+    else {
+      const days = new Set(range(con).days.map(d => d.date)), raw = body.plan as Record<string, unknown>;
+      if (typeof raw !== 'object' || Array.isArray(raw)) fail(400, 'Ungültiger Essensplan.');
+      plan = {};
+      for (const d of days) {
+        const v = Array.isArray(raw[d]) ? (raw[d] as unknown[]).map(String) : [];
+        plan[d] = MEALS.filter(m => v.includes(m));
+      }
+    }
+  }
   const clean: Record<string, Record<string, string>> = {};
   for (const d of Object.keys(essen || {})) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) fail(400, 'Ungültiges Datum bei den Essenszeiten.');
@@ -42,9 +57,9 @@ export async function saveMeals(req: Request, env: Env, con: ConRow) {
     for (const m of MEALS) { const v = line(essen![d]?.[m], 60, 'eine Essenszeit', false); if (v) row[m] = v; }
     if (Object.keys(row).length) clean[d] = row;
   }
-  const s = { ...settingsOf(con), essen: clean };
+  const s = { ...settingsOf(con), essen: clean, mealPlan: plan };
   await env.DB.batch([env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(s), con.id), bump(env, con.id)]);
-  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean });
+  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean, plan });
 }
 /** „Gelesen bis“ je Gerät (Kennung als Hash). Ohne atMs nur lesen. Nie rückwärts, nie in die Zukunft. */
 export async function seen(req: Request, env: Env, con: ConRow) {

@@ -282,10 +282,11 @@ export function pinSections(k) {
   /* ---------- Mitteilungen & Essenszeiten ---------- */
   const MEALTIMES = [['fruehstueck', 'Frühstück'], ['mittag', 'Mittagessen'], ['abend', 'Abendessen']];
   const essenForm = {
-    draft: null, saved: '', label: 'Essenszeiten',
-    reset() { if (!board) return; this.draft = JSON.parse(JSON.stringify(board.infos.essen || {})); this.saved = JSON.stringify(this.draft); },
+    draft: null, saved: '', label: 'Essen',
+    // essen: Zeiten je Tag und Mahlzeit; plan: angebotene Mahlzeiten je Tag (null = alle an allen Tagen)
+    reset() { if (!board) return; this.draft = JSON.parse(JSON.stringify({ essen: board.infos.essen || {}, plan: board.infos.plan || null })); this.saved = JSON.stringify(this.draft); },
     dirty() { return !!this.draft && JSON.stringify(this.draft) !== this.saved; },
-    async save() { const r = await api('orga/meals', { essen: this.draft }); board.infos = r; this.reset(); },
+    async save() { const r = await api('orga/meals', this.draft); board.infos = r; this.reset(); kitchenData = null; },
     discard() { this.reset(); },
   };
   k.addForm(essenForm);
@@ -304,10 +305,19 @@ export function pinSections(k) {
           await busy(e.currentTarget, async () => { board.infos = await api('orga/messages/delete', { id: m.id }); rerender(); toast('Mitteilung gelöscht.'); });
         } }, '✕')),
       el('small', { class: 'help', text: whenTxt(m.atMs) + ' Uhr' })));
-    const ed = essenForm.draft, days = board.con.days.map(x => x.date).filter(d => d >= today());
-    const grid = days.map(d => el('div', { class: 'room-box' },
+    const dr = essenForm.draft, ed = dr.essen, days = board.con.days.map(x => x.date);
+    const on = (d, m) => !dr.plan || (dr.plan[d] || []).includes(m);
+    const toggle = (d, m, v) => {
+      if (!dr.plan) dr.plan = Object.fromEntries(days.map(x => [x, MEALTIMES.map(([mm]) => mm)])); // erster Haken: Plan anlegen (bisher alles an)
+      const cur = new Set(dr.plan[d] || []); v ? cur.add(m) : cur.delete(m);
+      dr.plan[d] = MEALTIMES.map(([mm]) => mm).filter(mm => cur.has(mm));
+      k.changed();
+    };
+    const grid = days.map(d => el('div', { class: 'room-box' + (d < today() ? ' past' : '') },
       el('div', { class: 'room-box-h' }, el('b', { text: dayLong(d) })),
-      ...MEALTIMES.map(([m, label]) => field(label, k.text(() => (ed[d] || {})[m] || '', v => { (ed[d] = ed[d] || {})[m] = v; }, { max: 60, ph: 'z. B. 08:00–10:00' })))));
+      ...MEALTIMES.map(([m, label]) => el('div', { class: 'meal-plan-row' },
+        el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: on(d, m), onchange: e => toggle(d, m, e.target.checked) }), label),
+        on(d, m) ? k.text(() => (ed[d] || {})[m] || '', v => { (ed[d] = ed[d] || {})[m] = v; }, { max: 60, ph: 'Uhrzeit, z. B. 08:00–10:00' }) : null))));
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Mitteilungen der Orga' }),
@@ -315,9 +325,56 @@ export function pinSections(k) {
         msgs.length ? el('div', { class: 'persons' }, list) : help('Zurzeit keine Mitteilungen.'),
         ta, el('div', { class: 'actions' }, post)),
       el('div', { class: 'card vw-sec' },
-        el('h3', { text: 'Essenszeiten' }),
-        days.length ? el('div', { class: 'room-grid' }, grid) : help('Alle Con-Tage sind vorbei.'),
-        help('Leer lassen = „noch offen“. Freier Text, z. B. „08:00–10:00“ oder „ab 18 Uhr“. Vergangene Tage stehen nicht mehr hier.')));
+        el('h3', { text: 'Essen: Mahlzeiten und Zeiten' }),
+        help('Anhaken, welche Mahlzeiten es an welchem Tag gibt – nur diese stehen auf der Pinnwand unter „Infos“ und zählen in der Küchenübersicht. Daneben die Zeit (leer = „noch offen“).'),
+        el('div', { class: 'room-grid' }, grid),
+        dr.plan ? null : help('Noch kein Plan gespeichert: Zurzeit gelten alle drei Mahlzeiten an allen Tagen.')));
+  }
+
+  /* ---------- Küche: wie viele essen wann mit ---------- */
+  let kitchenData = null, kitchenReq = null, kitchenErr = '';
+  function loadKitchen() {
+    if (kitchenReq) return;
+    kitchenErr = '';
+    kitchenReq = api('orga/kueche').then(r => { kitchenData = r; }).catch(e => { kitchenErr = e.message; }).finally(() => { kitchenReq = null; rerender(); });
+  }
+  const KNAMES = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
+  const cellTxt = c => !c.offered && !c.total ? '–' : c.total + (c.veg || c.vegan ? ' (' + [c.veg ? c.veg + ' veg.' : '', c.vegan ? c.vegan + ' vegan' : ''].filter(Boolean).join(', ') + ')' : '');
+  function printKitchen() {
+    const w = window.open('', '_blank'); if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const stamp = new Date().toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Küche</title><style>@page{size:A4;margin:14mm}body{font:11pt/1.35 system-ui,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
+      'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:7px;text-align:left}th{background:#eee}td.na{color:#999;text-align:center}.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}</style></head><body>' +
+      '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>Küche: Essen je Mahlzeit</h1><p>' + esc(board.con.name) + ' · Stand ' + esc(stamp) + ' · normal + vegetarisch + vegan = gesamt</p>' +
+      '<table><thead><tr><th>Tag</th>' + Object.values(KNAMES).map(n => '<th>' + n + '</th>').join('') + '</tr></thead><tbody>' +
+      kitchenData.days.map(d => '<tr><th>' + esc(dayLong(d.date)) + '</th>' + d.meals.map(c => cellTxt(c) === '–' ? '<td class="na">–</td>' : '<td><b>' + c.total + '</b>' + (c.total ? '<br><small>' + c.normal + ' normal · ' + c.veg + ' veg. · ' + c.vegan + ' vegan</small>' : '') + '</td>').join('') + '</tr>').join('') +
+      '</tbody></table></body></html>');
+    w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
+  }
+  function secKitchen() {
+    const wait = need(); if (wait) return wait;
+    if (!kitchenData) { if (kitchenErr) return failed(kitchenErr, loadKitchen); loadKitchen(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    const kd = kitchenData;
+    const table = el('table', { class: 'kitchen' },
+      el('thead', null, el('tr', null, el('th', { text: 'Tag' }), ...['Frühstück', 'Mittag', 'Abend'].map(n => el('th', { text: n })))),
+      el('tbody', null, kd.days.map(d => el('tr', null, el('th', { text: dayTxt(d.date) }),
+        ...d.meals.map(c => el('td', { class: !c.offered && !c.total ? 'na' : '' }, el('b', { text: !c.offered && !c.total ? '–' : String(c.total) }),
+          c.veg || c.vegan ? el('small', { text: [c.veg ? c.veg + ' veg.' : '', c.vegan ? c.vegan + ' vegan' : ''].filter(Boolean).join(' · ') }) : null,
+          c.poll ? el('small', { text: 'davon ' + c.poll + ' aus Abfrage' }) : null,
+          !c.offered && c.total ? el('small', { text: 'nicht im Essensplan' }) : null))))));
+    return el('div', { class: 'vw-sec' },
+      el('div', { class: 'card vw-sec' },
+        el('div', { class: 'kitchen-wrap' }, table),
+        el('div', { class: 'actions' }, btn('Drucken', 'btn-primary', printKitchen), btn('Neu laden', 'btn-ghost', () => { kitchenData = null; rerender(); }),
+          el('a', { class: 'btn btn-ghost', href: '#infos' }, 'Essensplan ändern'))),
+      el('div', { class: 'card vw-sec' },
+        el('h3', { text: 'So wird gezählt' }),
+        el('ul', { class: 'tfa-steps' },
+          el('li', null, 'Bestätigte Anmeldungen mit Essen: Tagesgäste alle angebotenen Mahlzeiten ihrer Tage; Übernachtung vom Abendessen am Anreisetag bis zum Frühstück am Abreisetag.'),
+          el('li', null, 'Dazu aktive Essensabfragen der Pinnwand (z. B. Mittag am letzten Tag) – wer schon über die Anmeldung zählt, wird nicht doppelt gezählt.'),
+          el('li', null, kd.planSet ? 'Gezählt werden nur Mahlzeiten aus dem Essensplan.' : 'Noch kein Essensplan: Es zählen alle drei Mahlzeiten an allen Tagen. Unter „Mitteilungen & Essen“ anhaken, was es wirklich gibt.')),
+        kd.regMeals ? null : help('Die Anmeldung fragt kein Essen ab – hier zählen nur die Essensabfragen.')));
   }
 
   /* ---------- Essensabfragen ---------- */
@@ -518,11 +575,12 @@ export function pinSections(k) {
   /* Beim ersten Aufruf eines Pinnwand-Bereichs laden; Verlassen der Seite mit offener Vorschau setzt nichts zurück (nur Vorschau). */
   return {
     sections: [
+      { id: 'kueche', group: 'people', ic: '🍳', title: 'Küche', sub: 'Wie viele essen wann mit – zum Drucken', render: secKitchen },
       { id: 'con', group: 'pin', ic: '🗓️', title: 'Con & Zeitraum', sub: 'Zeitraum, „Tische ab“, Felder beim Tisch', render: secCon },
       { id: 'aussehen', group: 'pin', ic: '🎨', title: 'Aussehen', sub: 'Name, Farbschema, Logo, Favicon', render: secLook },
       { id: 'raeume', group: 'pin', ic: '🚪', title: 'Räume', sub: 'Anlegen, umbenennen, sortieren, löschen', render: secRooms },
       { id: 'personen', group: 'pin', ic: '🙋', title: 'Personen & PINs', sub: 'Namen ändern, PIN neu setzen, löschen', render: secPeople },
-      { id: 'infos', group: 'pin', ic: '📣', title: 'Mitteilungen & Essenszeiten', sub: 'Mitteilungen an alle, Essenszeiten je Tag', render: secInfos },
+      { id: 'infos', group: 'pin', ic: '📣', title: 'Mitteilungen & Essen', sub: 'Mitteilungen an alle, Mahlzeiten und Zeiten je Tag', render: secInfos },
       { id: 'essensabfragen', group: 'pin', ic: '🥗', title: 'Essensabfragen', sub: 'Wer isst wann mit? Auswertung für die Küche', render: secPolls },
     ],
     adminSections: [

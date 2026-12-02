@@ -44,3 +44,45 @@ it('Essen aus der Anmeldung: nur für die verknüpfte, bestätigte Person, nicht
   expect((await call(C + 'meals/' + p.id + '/answer', { slots: [p.slots[0].id], diet: 'vegan', note: '' }, { person: link.token })).status).toBe(200);
   expect((await call(C + 'meals', undefined, T)).data.polls[0].slots[0].counts).toMatchObject({ total: 1, vegan: 1 });
 });
+
+it('Küche: Essensplan, Zählung aus der Anmeldung (Tagesgast, Übernachtung) plus Abfrage ohne Doppelte; Infos nur mit Plan-Mahlzeiten', async () => {
+  const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+  const T = { token: admin };
+  await call('cons', { name: 'Küche', slug: 'kueche', firstDay: day(40), lastDay: day(42), startTime: '14:00', endTime: '13:00' }, T);
+  await call('cons/status', { slug: 'kueche', status: 'active' }, T);
+  const C = 'c/kueche/', D = [day(40), day(41), day(42)];
+  const lt = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 2, priceNight: 3000, priceNightMeals: 4500 }, T)).data.lodgingTypes[0];
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, dayGuests: true, overnight: true,
+    meals: { offered: true, overnight: 'included', dayGuests: 'optional', veg: true, vegan: true }, prices: { dayGuest: 1000, mealsDay: 1200 } }, T);
+  // Plan: Tag 1 nur Abend, Tag 2 alles, Tag 3 Frühstück und Mittag
+  const plan = { [D[0]]: ['abend'], [D[1]]: ['fruehstueck', 'mittag', 'abend'], [D[2]]: ['fruehstueck', 'mittag'] };
+  const saved = await call(C + 'orga/meals', { essen: { [D[0]]: { abend: '18:30', fruehstueck: 'gibt es nicht' } }, plan }, T);
+  expect(saved.data.plan).toEqual(plan);
+  expect((await call(C + 'board')).data.infos.plan).toEqual(plan);
+  // Ü: zwei Nächte (Tag 1+2) vegan; Tagesgast Tag 2 mit Essen; Tagesgast Tag 3 ohne Essen
+  const ue = await call(C + 'anmeldung', { email: 'ue@example.org', persons: [{ firstName: 'Ute', lastName: 'Ü', stay: 'night', days: [D[0], D[1]], lodgingTypeId: lt.id, diet: 'vegan' }] });
+  await call(C + 'anmeldung', { email: 'tg@example.org', persons: [{ firstName: 'Tom', lastName: 'G', stay: 'day', days: [D[1]], meals: true, diet: 'veg' }, { firstName: 'Tina', lastName: 'G', stay: 'day', days: [D[2]], meals: false, diet: 'normal' }] });
+  const k = (await call(C + 'orga/kueche', undefined, T)).data;
+  const cell = (d: number, m: string) => k.days[d].meals.find((x: any) => x.meal === m);
+  expect(k.planSet).toBe(true);
+  expect(cell(0, 'fruehstueck')).toMatchObject({ offered: false, total: 0 });
+  expect(cell(0, 'abend')).toMatchObject({ total: 1, vegan: 1 });                 // Anreise: Abendessen
+  expect(cell(1, 'mittag')).toMatchObject({ total: 2, veg: 1, vegan: 1 });       // voller Tag + Tagesgast
+  expect(cell(2, 'fruehstueck')).toMatchObject({ total: 1, vegan: 1 });          // Abreise: Frühstück
+  expect(cell(2, 'mittag')).toMatchObject({ total: 0 });                         // Mittag am Abreisetag nicht inklusive
+  // Mittag am letzten Tag per Abfrage: Ute (verknüpft) und Tina; Frühstück-Abfrage von Ute zählt nicht doppelt
+  const me = (await call(C + 'anmeldung/meine', undefined, { reg: ue.data.token })).data;
+  const ute = (await call(C + 'anmeldung/pinnwand', { personId: me.persons[0].id, name: 'Ute Ü.', pin: '5927' }, { reg: ue.data.token })).data.token;
+  const tina = (await call(C + 'identify', { name: 'Tina G.', pin: '6148' })).data.token;
+  await call(C + 'orga/mealpolls', { title: 'Abreise', active: true, openFrom: '', diets: ['veg', 'vegan'], slots: [{ day: D[2], meal: 'mittag', deadline: D[1] + ' 21:00' }, { day: D[2], meal: 'fruehstueck', deadline: D[1] + ' 21:00' }] }, T);
+  const poll = (await call(C + 'meals', undefined, T)).data.polls[0];
+  const sl = (m: string) => poll.slots.find((s: any) => s.meal === m).id;
+  await call(C + 'meals/' + poll.id + '/answer', { slots: [sl('mittag'), sl('fruehstueck')], diet: 'vegan', note: '' }, { person: ute });
+  await call(C + 'meals/' + poll.id + '/answer', { slots: [sl('mittag')], diet: 'normal', note: '' }, { person: tina });
+  const k2 = (await call(C + 'orga/kueche', undefined, T)).data;
+  expect(k2.days[2].meals.find((x: any) => x.meal === 'mittag')).toMatchObject({ total: 2, vegan: 1, normal: 1, poll: 2 });
+  expect(k2.days[2].meals.find((x: any) => x.meal === 'fruehstueck')).toMatchObject({ total: 1, poll: 0 });
+  // Plan zurücksetzen: alle Mahlzeiten wieder
+  expect((await call(C + 'orga/meals', { essen: {}, plan: null }, T)).data.plan).toBeNull();
+  expect((await call(C + 'orga/kueche', undefined, T)).data.planSet).toBe(false);
+});

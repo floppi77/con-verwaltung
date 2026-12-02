@@ -1,11 +1,11 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
-import { type ConRow, range, requireOrga } from './con';
+import { type ConRow, range, requireOrga, settingsOf } from './con';
 import { multiline } from './rules';
 import { randomToken, sha256Hex } from './crypto';
 import { mailBudget, mailCfg, sendMail } from './mail';
-import { whenText } from './tz';
-import { cents, euro, loadRegSettings } from './registration';
+import { datePlus, whenText } from './tz';
+import { cents, euro, loadRegSettings, mealRule } from './registration';
 
 /**
  * Phase 9c: Anmeldungen verwalten (nur Orga) – Liste mit Summen, Status (Nachrücken wählt die Orga, Ghosten),
@@ -171,6 +171,62 @@ export async function checkIn(req: Request, env: Env, con: ConRow, id: string) {
   const p = await perRow(env, con, id), on = (await readBody(req)).in !== false;
   await env.DB.prepare('UPDATE registrants SET checked_in_ms = ? WHERE id = ?').bind(on ? (p.checked_in_ms || Date.now()) : null, p.id).run();
   return json({ ok: true });
+}
+
+/* ---------- Küche: Essen je Tag und Mahlzeit ---------- */
+export const KITCHEN_MEALS = ['fruehstueck', 'mittag', 'abend'] as const;
+type KMeal = typeof KITCHEN_MEALS[number];
+/**
+ * Welche Mahlzeiten eine angemeldete Person mit Essen bekommt (nur angebotene):
+ *  - Tagesgast: alle Mahlzeiten seiner Tage;
+ *  - Übernachtung: Abendessen am Anreisetag, an vollen Tagen alle, Frühstück am Abreisetag.
+ */
+export function coveredMeals(p: { stay: string; days: string[] }, offered: (d: string, m: KMeal) => boolean): [string, KMeal][] {
+  const out: [string, KMeal][] = [];
+  if (p.stay !== 'night') { for (const d of p.days) for (const m of KITCHEN_MEALS) if (offered(d, m)) out.push([d, m]); return out; }
+  const nights = new Set(p.days), all = [...new Set([...p.days, ...p.days.map(d => datePlus(d, 1))])].sort();
+  for (const d of all) {
+    const here = nights.has(d), before = nights.has(datePlus(d, -1));
+    const ms: KMeal[] = here && before ? [...KITCHEN_MEALS] : here ? ['abend'] : before ? ['fruehstueck'] : [];
+    for (const m of ms) if (offered(d, m)) out.push([d, m]);
+  }
+  return out;
+}
+/** Orga: Zählung für die Küche – aus der Anmeldung (bestätigt, mit Essen) plus aktive Essensabfragen, ohne doppelt zu zählen. */
+export async function kitchen(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const [s, d] = await Promise.all([loadRegSettings(env, con), loadAll(env, con)]);
+  const plan = (settingsOf(con) as unknown as { mealPlan?: Record<string, string[]> | null }).mealPlan || null;
+  const offered = (day: string, m: KMeal) => !plan || (plan[day] || []).includes(m);
+  type Cell = { total: number; normal: number; veg: number; vegan: number; poll: number };
+  const cells = new Map<string, Cell>(), covered = new Set<string>();
+  const add = (day: string, m: string, diet: string, poll: boolean) => {
+    const k = day + '|' + m; if (!cells.has(k)) cells.set(k, { total: 0, normal: 0, veg: 0, vegan: 0, poll: 0 });
+    const c = cells.get(k)!; c.total++; c[(diet === 'veg' || diet === 'vegan' ? diet : 'normal') as 'normal' | 'veg' | 'vegan']++; if (poll) c.poll++;
+  };
+  const status = new Map(d.regs.map(r => [r.id, r.status]));
+  if (s.meals.offered) for (const p of d.pers) {
+    if (status.get(p.registration_id) !== 'confirmed') continue;
+    const rule = mealRule(s, p.stay as 'day' | 'night');
+    if (!(rule === 'required' || (rule === 'optional' && p.meals))) continue;
+    for (const [day, m] of coveredMeals({ stay: p.stay, days: JSON.parse(p.days || '[]') }, offered)) {
+      add(day, m, p.diet, false);
+      if (p.person_id) covered.add(p.person_id + '|' + day + '|' + m);
+    }
+  }
+  const { results: choices } = await env.DB.prepare(
+    `SELECT s.day, s.meal, c.person_id, coalesce(e.diet, 'normal') AS diet FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id
+     JOIN meal_polls m ON m.id = s.poll_id LEFT JOIN meal_entries e ON e.poll_id = s.poll_id AND e.person_id = c.person_id
+     WHERE m.con_id = ? AND m.active = 1`).bind(con.id).all<{ day: string; meal: string; person_id: string; diet: string }>();
+  for (const c of choices) {
+    const ms = c.meal === 'ganztag' ? KITCHEN_MEALS.filter(m => offered(c.day, m)) : [c.meal as KMeal];
+    for (const m of ms) if (!covered.has(c.person_id + '|' + c.day + '|' + m)) add(c.day, m, c.diet, true);
+  }
+  const zero = { total: 0, normal: 0, veg: 0, vegan: 0, poll: 0 };
+  return json({
+    planSet: !!plan, regMeals: s.meals.offered,
+    days: range(con).days.map(x => ({ date: x.date, meals: KITCHEN_MEALS.map(m => ({ meal: m, offered: offered(x.date, m), ...(cells.get(x.date + '|' + m) || zero) })) })),
+  });
 }
 
 /** Orga: angemeldete Person mit einer Pinnwand-Person verknüpfen (personId) oder lösen (null). */

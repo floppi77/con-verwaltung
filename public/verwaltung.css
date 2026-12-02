@@ -159,3 +159,15 @@ fieldset.room-box legend{font-weight:700;padding:0 4px}
 .tfa-steps{margin:0;padding-left:20px;display:grid;gap:6px;line-height:1.45}
 .vw details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 @media (max-width:560px){.tfa-row{grid-template-columns:1fr}.tfa-qr{width:220px;justify-self:center}}
+/* Essensplan und Küche */
+.meal-plan-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(7em,10em);gap:8px;align-items:center}
+.meal-plan-row input[type=text]{min-height:40px!important;padding:6px 10px!important}
+.meal-plan-row .checks{min-height:40px}
+.room-box.past{opacity:.65}
+.kitchen-wrap{overflow-x:auto}
+table.kitchen{width:100%;border-collapse:collapse;min-width:300px}
+table.kitchen th,table.kitchen td{border-bottom:1px solid var(--border);padding:10px 8px;text-align:left;vertical-align:top}
+table.kitchen thead th{font-size:13px;color:var(--muted)}
+table.kitchen td b{font-size:18px}
+table.kitchen td small{display:block;color:var(--muted);font-size:12.5px}
+table.kitchen td.na{color:var(--faint)}

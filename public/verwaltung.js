@@ -318,8 +318,9 @@ function secMeals() {
       examples()),
     draft.meals.offered ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Auf der Pinnwand' }),
-      help('Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du zusätzlich fragen, wer noch zu Mittag isst.'),
-      el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#essensabfragen' }, 'Mittag am letzten Tag abfragen …'))) : null);
+      help('Welche Mahlzeiten es an welchem Tag gibt, legst du im Essensplan fest (Mitteilungen & Essen). Die Küchenübersicht zählt daraus, wer wann mitisst. Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du zusätzlich fragen, wer noch zu Mittag isst.'),
+      el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#infos' }, 'Essensplan …'), el('a', { class: 'btn btn-soft btn-sm', href: '#kueche' }, 'Küche …'),
+        el('a', { class: 'btn btn-ghost btn-sm', href: '#essensabfragen' }, 'Mittag am letzten Tag abfragen …'))) : null);
 }
 const refreshExamples = () => { const o = $('examples'); if (o) o.replaceWith(examples()); };
 /** Beispielrechnung, damit die Orga sieht, was herauskommt. */

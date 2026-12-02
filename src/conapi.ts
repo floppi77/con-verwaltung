@@ -11,7 +11,7 @@ import { subscribe, unsubscribe } from './push';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
 import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
-import { assignRoom, checkIn, linkBoard, regCsv, regDelete, regList, regUpdate } from './regadmin';
+import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate } from './regadmin';
 import { boardAccess, cancelRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
@@ -60,6 +60,7 @@ const plain: Record<string, H> = {
   'POST orga/mealpolls': saveMealPoll,
   'GET orga/anmeldung': getRegAdmin,
   'GET orga/anmeldung/liste': regList,
+  'GET orga/kueche': kitchen,
   'GET orga/einladungen': inviteOverview,
   'POST orga/einladungen': inviteQueue,
   'POST orga/einladungen/senden': inviteSendNow,
