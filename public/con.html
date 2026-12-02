@@ -2688,8 +2688,8 @@
   function openHub(){
     const isAdmin = adminKey === 'admin', list = $('hub-list'); list.replaceChildren();
     $('hub-sub').textContent = (isAdmin ? 'Admin' : 'Orga') + ' · ' + conName;
-    const tile = (ic, title, sub, fn, cls) => { const b = el('button', cls || ''); b.type = 'button'; const t = el('span'); t.append(el('b', null, title), el('small', null, sub)); b.append(el('span', 'ic', ic), t); b.addEventListener('click', () => { $('hubmodal').close(); fn(); }); list.append(b); };
-    tile('📝', 'Anmeldung & Zimmer', 'Teilnehmer-Anmeldung, Zimmerarten, Verpflegung, Preise – eigene Verwaltungsseite', () => { location.href = '/c/' + SLUG + '/verwaltung'; });
+    const tile = (ic, title, sub, fn, cls, back = true) => { const b = el('button', cls || ''); b.type = 'button'; const t = el('span'); t.append(el('b', null, title), el('small', null, sub)); b.append(el('span', 'ic', ic), t); b.addEventListener('click', () => { $('hubmodal').close(); fn(); if (back) returnToHub(); }); list.append(b); };
+    tile('📝', 'Anmeldung & Zimmer', 'Teilnehmer-Anmeldung, Zimmerarten, Verpflegung, Preise – eigene Verwaltungsseite', () => { location.href = '/c/' + SLUG + '/verwaltung'; }, '', false);
     tile('🗓️', 'Con & Aussehen', 'Zeitraum, Beginn/Ende, „Tische ab“, Mitspielen nur während der Con, Name, Untertitel, Logo', () => $('orga-con').click());
     tile('🚪', 'Räume', 'Räume anlegen, umbenennen, sortieren, löschen', () => $('orga-rooms').click());
     tile('👥', 'Personen & PINs', 'Namen ändern, PIN neu setzen oder entfernen, Personen löschen', () => $('orga-users').click());
@@ -2701,8 +2701,23 @@
       tile('🔑', 'Admin-Passwort ändern', 'Neues Passwort festlegen; andere Admin-Anmeldungen enden', () => openAdminPw());
       const a = el('a'); a.href = '/'; const t = el('span'); t.append(el('b', null, 'Alle Cons'), el('small', null, 'Übersicht, neue Con anlegen')); a.append(el('span', 'ic', '🏠'), t); list.append(a);
     }
-    tile('🚪', isAdmin ? 'Als Admin abmelden' : 'Orga-Modus beenden', 'Auf diesem Gerät danach nur noch eigene Tische verwalten', () => $('orga-exit').click(), 'danger');
+    tile('🚪', isAdmin ? 'Als Admin abmelden' : 'Orga-Modus beenden', 'Auf diesem Gerät danach nur noch eigene Tische verwalten', () => $('orga-exit').click(), 'danger', false);
     $('hubmodal').showModal();
+  }
+  /* Nach einem Unterpunkt zurück ins Einstellungs-Popup: warten, bis sein Dialog offen ist
+     (manche laden erst Daten), und wenn er wieder zu ist und nichts anderes offen, den Hub zeigen. */
+  let hubWait = 0;
+  function returnToHub(){
+    const my = ++hubWait, t0 = Date.now();
+    const look = () => {
+      if (my !== hubWait || !adminKey) return;
+      const d = [...document.querySelectorAll('dialog')].find(x => x.open && x.id !== 'hubmodal' && x.id !== 'confirmmodal');
+      if (!d) { if (Date.now() - t0 < 8000) setTimeout(look, 120); return; }
+      d.addEventListener('close', () => setTimeout(() => {
+        if (my === hubWait && adminKey && !anyOpen() && !document.hidden) openHub();
+      }, 0), { once: true });
+    };
+    setTimeout(look, 0);
   }
   $('orga-hub').addEventListener('click', openHub);
   /* ---------- Admin-Anmeldung auf der Pinnwand ---------- */
