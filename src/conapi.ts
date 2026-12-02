@@ -12,7 +12,7 @@ import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
 import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate } from './regadmin';
-import { purgeBoard, purgeOverview, purgeRegistrations } from './purge';
+import { purgeBoard, purgeOverview, purgeRegistrations, qrCode } from './purge';
 import { mailingCreate, mailingOverview, mailingSendNow, mailingTest } from './rundmail';
 import { boardAccess, cancelRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
@@ -63,6 +63,7 @@ const plain: Record<string, H> = {
   'GET orga/anmeldung': getRegAdmin,
   'GET orga/anmeldung/liste': regList,
   'GET orga/kueche': kitchen,
+  'POST orga/qr': qrCode,
   'GET orga/datenschutz': purgeOverview,
   'POST orga/datenschutz/anmeldungen': purgeRegistrations,
   'POST orga/datenschutz/pinnwand': purgeBoard,
@@ -93,7 +94,7 @@ const tableActions: Record<string, HId> = {
 };
 
 /** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
-const QUIET = new Set(['identify', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete']);
+const QUIET = new Set(['identify', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/qr']);
 
 /** Alles unter /api/c/<kürzel>/… */
 export async function handleConApi(req: Request, env: Env, url: URL, slug: string, rest: string): Promise<Response> {

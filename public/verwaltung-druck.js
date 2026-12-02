@@ -1,0 +1,166 @@
+// Druckansichten für Aushang (alle) und Orga-Hinweise – A4, im Browser „Drucken“ oder „Als PDF sichern“.
+// Gleicher Inhalt wie früher druck/build_pdfs.py, aber direkt aus der Verwaltung (PC, iPad, Handy).
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+/** „Do–So, 25. – 28. November 2027“ */
+export function span(con) {
+  const a = new Date(con.firstDay + 'T12:00:00Z'), b = new Date(con.lastDay + 'T12:00:00Z');
+  const wd = d => WD[d.getUTCDay()], m = d => MON[d.getUTCMonth()];
+  if (con.firstDay === con.lastDay) return wd(a) + ', ' + a.getUTCDate() + '. ' + m(a) + ' ' + a.getUTCFullYear();
+  const same = a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear();
+  const left = same ? a.getUTCDate() + '.' : a.getUTCDate() + '. ' + m(a) + (a.getUTCFullYear() === b.getUTCFullYear() ? '' : ' ' + a.getUTCFullYear());
+  return wd(a) + '–' + wd(b) + ', ' + left + ' – ' + b.getUTCDate() + '. ' + m(b) + ' ' + b.getUTCFullYear();
+}
+const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) + (parseInt(b.slice(i, i + 2), 16) - parseInt(a.slice(i, i + 2), 16)) * t).toString(16).padStart(2, '0')).join('');
+
+/** Farben des Farbschemas (heller Modus) aus theme.css der Con; ohne eigenes Schema Grün. */
+export async function themeColors(slug) {
+  let v = {};
+  try {
+    const css = await (await fetch('/c/' + slug + '/theme.css')).text(), m = css.match(/:root\{([^}]*)\}/);
+    if (m) for (const [, k, c] of m[1].matchAll(/(--[\w-]+):(#[0-9a-fA-F]{6})/g)) v[k] = c;
+  } catch { /* Grün */ }
+  const brand = v['--brand'] || '#1e6b3c';
+  return { brand, soft: v['--brand-soft'] || '#e2efe5', ink: v['--brand-ink'] || '#1a5c34', dark: mix(brand, '#000000', 0.32), kicker: mix(brand, '#ffffff', 0.72), sub: mix(brand, '#ffffff', 0.86) };
+}
+
+function css(c) {
+  return `@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0}
+body{font:10.5pt/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#17231c;background:#ddd;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bar{position:sticky;top:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#fff;border-bottom:1px solid #ccc;font-size:13px;z-index:2}
+.bar button{font:inherit;font-weight:700;padding:9px 16px;border-radius:10px;border:0;background:${c.brand};color:#fff;cursor:pointer}
+.page{width:210mm;min-height:297mm;margin:12px auto;background:#fff;position:relative;display:flex;flex-direction:column;box-shadow:0 2px 12px rgb(0 0 0/.2)}
+.band{background:${c.brand};color:#fff;display:flex;align-items:center;gap:7mm;padding:7mm 18mm;min-height:44mm}
+.band.dark{background:${c.dark}}
+.band img{width:30mm;height:30mm;border-radius:50%;background:#fff;object-fit:contain;padding:2mm;flex:none}
+.kicker{font-size:9.5pt;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:${c.kicker}}
+.band h1{margin:1mm 0;font-size:28pt;line-height:1.05;font-weight:900}
+.band .sub{color:${c.sub};font-weight:500;font-size:12pt}
+.warnband{background:#b4380a;color:#fff;text-align:center;font-weight:900;font-size:10.5pt;padding:2.5mm;letter-spacing:.04em}
+main{padding:6mm 18mm 0;flex:1}
+h2{margin:0;font-size:21pt;line-height:1.15;font-weight:900}
+h3{margin:6mm 0 2.5mm;font-size:13.5pt;font-weight:900}
+.hero{display:flex;gap:9mm;align-items:center}
+.qr{width:49mm;height:49mm;flex:none;border:1.2pt solid #e2dacb;border-radius:4mm;padding:4mm;background:#fff}
+.qr svg{display:block;width:100%;height:100%}
+.hero p{margin:3mm 0 0;color:#5b6a60;font-size:10.8pt}
+.hero .url{color:${c.brand};font-weight:600;font-size:8.6pt;margin-top:2mm;word-break:break-all}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:2.2mm 5mm;position:relative}
+.step{border-radius:4mm;padding:2.8mm 4mm 2.8mm 6mm;background:#f4f1ea}
+.step.first{background:${c.soft}}
+.step b.t{display:flex;align-items:center;gap:2.5mm;font-size:11.5pt;margin-bottom:1mm}
+.step b.t::before{content:"";width:3.2mm;height:3.2mm;border-radius:50%;background:${c.brand};flex:none}
+.step.first b.t::before{background:${c.dark}}
+.step p{margin:0;font-size:9pt;line-height:1.3}
+.or{position:absolute;left:50%;top:5mm;transform:translateX(-50%);background:#8a5d12;color:#fff;font-weight:900;font-size:9pt;border-radius:3mm;padding:.6mm 2.6mm}
+.pin{margin-top:5mm;background:#f7ead0;border-radius:4mm;padding:3.5mm 6mm}
+.pin b.t{display:block;color:#8a5d12;font-size:12pt;font-weight:900;margin-bottom:1mm}
+.pin p{margin:0;font-size:9.4pt}
+.help{border-radius:2.5mm;padding:2mm 4mm;font-size:9.1pt}
+.help:nth-child(odd){background:${c.soft}}
+.help b.t{color:${c.ink}}
+footer{margin:4mm 18mm 0;border-top:.8pt solid #e2dacb;padding:3mm 0 6mm;color:#5b6a60;font-weight:500;font-size:9.5pt;display:flex;justify-content:space-between}
+.orga-qr{display:flex;gap:7mm;align-items:center;margin-bottom:2mm}
+.orga-qr .qr{width:43mm;height:43mm;border:1.6pt solid #b4380a}
+.orga-qr p{margin:1.5mm 0 0;font-size:9.6pt}
+.orga-qr .key{color:#b4380a;font-size:9.1pt}
+table{width:100%;border-collapse:collapse}
+td{padding:1.8mm 3mm;vertical-align:top;font-size:8.9pt;line-height:1.3}
+td:first-child{width:50mm;font-weight:700;font-size:9.1pt}
+tr:nth-child(odd) td{background:#f4f1ea}
+tr{break-inside:avoid}
+ul{margin:0;padding-left:5mm}
+li{margin:0 0 1.4mm;font-size:9.1pt;line-height:1.32}
+li::marker{color:${c.brand}}
+h3{break-after:avoid}
+@media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;min-height:auto}.page.one{height:297mm;overflow:hidden}}`;
+}
+function shell(w, title, c, body) {
+  w.document.open();
+  w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title><style>' + css(c) + '</style></head><body>' +
+    '<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>Tipp: im Druckdialog „Hintergrundgrafiken“ einschalten, falls die Farben fehlen.</span></div>' + body + '</body></html>');
+  w.document.close(); w.focus();
+}
+
+/** Aushang für alle: QR-Code zur Pinnwand, so funktioniert’s, PIN, Hilfe. */
+export function aushang(w, o) {
+  const { con, url, logo, qr, kontakt, c } = o;
+  const steps = [
+    ['Mitspielen', '<b>„Mitspielen“</b> antippen, <b>Namen</b> und eine eigene <b>4-stellige PIN</b> eintragen. Nickname freiwillig – er steht dann in Klammern dahinter.'],
+    ['Tisch eröffnen', '<b>„Tisch eröffnen“</b>: Spiel, Tag, Uhrzeit und Plätze. Noch eine Runde? <b>„Neuer Tisch mit diesen Mitspielern“</b>.'],
+    ['Tisch voll?', '<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.'],
+    ['Absprechen', 'Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? <b>„Nachricht an …“</b> den Ersteller.'],
+    ['Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b> und verleihst – und Spiele <b>verkaufen</b> oder kaufen.'],
+    ['Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen der Orga und Essenszeiten. Gibt es eine <b>Essensabfrage</b>, einmal ausfüllen.'],
+  ];
+  const helps = [
+    ['Erkennt mich nicht mehr?', 'Mit deinem <b>Namen</b> eintragen und bei <b>„Bist du …?“</b> deine <b>PIN</b> eingeben.'],
+    ['„Name ist schon vergeben“', 'Bist du das? Dann <b>PIN</b> eingeben. Sonst eindeutig wählen, z. B. <b>„Chris S.“</b>'],
+    ['PIN vergessen?', 'Mit E-Mail: <b>„PIN vergessen?“</b> antippen. Sonst gibt dir die Orga eine neue.'],
+    ['Keine Benachrichtigung?', 'iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>, dort <b>„Benachrichtigen“</b> tippen.'],
+    ['Seite bleibt leer?', 'Im <b>WhatsApp-Browser</b>: Menü › <b>„Im Browser öffnen“</b>. Sonst Internet prüfen.'],
+  ];
+  shell(w, con.name + ' – Aushang', c, '<div class="page one">' +
+    '<div class="band"><img src="' + esc(logo) + '" alt=""><div><div class="kicker">Spieltisch-Pinnwand</div><h1>' + esc(con.name) + '</h1><div class="sub">' + esc(con.subtitle || span(con)) + '</div></div></div>' +
+    '<main><div class="hero"><div class="qr">' + qr + '</div><div><h2>Scannen. Partie wählen.<br>Mitspielen.</h2>' +
+    '<p>Alle Spieltische mit freien Plätzen, Räumen und Uhrzeiten – ' + esc(span(con)) + '. Mitspielen, selbst einen Tisch eröffnen, Spiele tauschen. <b>Ohne App, ohne Konto.</b></p>' +
+    '<p class="url">' + esc(url.replace(/^https?:\/\//, '')) + '</p></div></div>' +
+    '<h3>So funktioniert’s</h3><div class="steps">' + steps.map(([t, b], i) => '<div class="step' + (i < 2 ? ' first' : '') + '"><b class="t">' + t + '</b><p>' + b + '</p></div>').join('') + '<span class="or">oder</span></div>' +
+    '<div class="pin"><b class="t">Deine PIN gut merken!</b><p>Mit Namen und PIN erkennt dich die Pinnwand auf jedem Gerät wieder. <b>Tipp:</b> Zum Home-Bildschirm hinzufügen – dann ist sie mit einem Tipp da. Eine <b>E-Mail</b> (freiwillig) hilft, wenn du die PIN vergisst.</p></div>' +
+    '<h3>Hilfe, es klappt nicht</h3><div>' + helps.map(([t, b]) => '<div class="help"><b class="t">' + t + '</b>  ' + b + '</div>').join('') + '</div></main>' +
+    '<footer><span>Fragen oder Probleme? Sprich ' + esc(kontakt || 'die Orga') + ' an.</span></footer></div>');
+}
+
+/** Orga-Hinweise: Zugang (optional QR eines Orga-Links), was die Verwaltung kann, am Tisch, häufige Fälle. */
+export function orgaHinweise(w, o) {
+  const { con, logo, orgaUrl, orgaQr, c } = o;
+  const table = rows => '<table>' + rows.map(([t, b]) => '<tr><td>' + t + '</td><td>' + b + '</td></tr>').join('') + '</table>';
+  const list = items => '<ul>' + items.map(t => '<li>' + t + '</li>').join('') + '</ul>';
+  const body =
+    '<div class="band dark"><img src="' + esc(logo) + '" alt=""><div><div class="kicker">Spieltisch-Pinnwand · Orga</div><h1>Orga-Hinweise</h1><div class="sub">' + esc(con.name + ' · ' + span(con)) + '</div></div></div>' +
+    (orgaUrl ? '<div class="warnband">NUR FÜR DIE ORGA · NICHT AUSHÄNGEN · ENTHÄLT EINEN ORGA-ZUGANG</div>' : '') +
+    '<main>' +
+    (orgaUrl ? '<div class="orga-qr"><div class="qr">' + orgaQr + '</div><div><h2 style="font-size:15pt">Orga-Modus einschalten</h2>' +
+      '<p>QR-Code mit dem eigenen Handy scannen. Oben erscheint der Balken <b>„Orga-Modus“</b> mit <b>Einstellungen</b> und <b>Beenden</b>. Der Modus bleibt auf diesem Gerät, bis du <b>„Beenden“</b> tippst.</p>' +
+      '<p class="key"><b>Der QR-Code ist ein Schlüssel:</b> nicht fotografieren lassen, nicht teilen, Blatt nicht liegen lassen. Weitergegeben oder Gerät verloren: Der Admin sperrt den Link unter <b>Einstellungen › Orga-Links</b>.</p></div></div>' : '') +
+    '<h3>Zugang</h3>' + table([
+      ['Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit dem Admin-Passwort (und, falls eingeschaltet, dem Code aus der Authenticator-App). Dann oben <b>„⚙️ Einstellungen“</b>: die Verwaltungsseite mit allem an einem Ort.'],
+      ['Helfer (Orga-Link)', 'Admin: <b>Einstellungen › Orga-Links</b> › Orga-Link erstellen (mit Bezeichnung, z. B. „Anna“). Wer den Link öffnet, ist auf diesem Gerät im Orga-Modus – ohne Passwort. Sperren geht jederzeit.'],
+      ['Wichtig', 'Orga-Links und das Admin-Passwort nie in Gruppen-Chats posten. Zum Teilen der Pinnwand nur die normale Adresse oder den <b>„Teilen“</b>-Knopf benutzen.'],
+    ]) +
+    '<h3>Was die Verwaltung kann („⚙️ Einstellungen“)</h3>' + table([
+      ['Teilnehmende', '<b>Anmeldungen</b> (bezahlt, Warteliste, Bemerkungen), <b>Zimmerplan</b>, <b>Export &amp; Druck</b> (CSV, Teilnehmerliste mit Schlüsseln), <b>Einladungen</b>, <b>Küche</b> (wer isst wann mit), <b>Rundmail</b> an alle Angemeldeten.'],
+      ['Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, Verpflegung und Preise.'],
+      ['Con &amp; Aussehen', 'Zeitraum, <b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>, Felder beim Tisch; Name, Farbschema, Logo, Favicon; dieser Aushang und die Orga-Hinweise.'],
+      ['Räume · Personen', 'Räume anlegen, umbenennen, sortieren. Personen: Namen ändern, <b>neue PIN</b> setzen oder entfernen, löschen (Warteliste rückt nach).'],
+      ['Mitteilungen &amp; Essen', '<b>Mitteilungen</b> an alle (Hinweis auf der Pinnwand, Push an alle mit Benachrichtigungen), Essensplan mit Zeiten, <b>Essensabfragen</b>.'],
+      ['Nur Admin', 'Orga-Links, Admin-Zugang (Passwort, Zwei-Faktor), Daten nach der Con löschen.'],
+    ]) +
+    '<h3>Am Tisch (im Orga-Modus)</h3>' + list([
+      'Jeden Tisch <b>bearbeiten</b> (Zeit, Dauer, Raum, Plätze, Hinweise), Anmeldung <b>schließen/öffnen</b>, Tisch <b>löschen</b>.',
+      'Personen <b>eintragen</b> (auch vor Con-Beginn, z. B. ohne Handy) und <b>entfernen</b> – die Warteliste rückt automatisch nach; wer Benachrichtigungen an hat, bekommt eine Nachricht.',
+      '<b>Kneipenquiz</b> und <b>Blood on the Clocktower</b>: <b>Mit-Leitung</b> eintragen (belegt keinen Platz). Kneipenquiz: <b>Gruppen auslosen</b>.',
+      'Spiele &amp; Flohmarkt direkt auf der Pinnwand prüfen und unpassende Einträge entfernen.',
+      'Alle Orga-Änderungen stehen im Verlauf des Tisches als <b>„von Orga“</b>.',
+    ]) +
+    '<h3>Häufige Fälle</h3>' + table([
+      ['Wichtige Ansage an alle', 'Einstellungen › <b>Mitteilungen &amp; Essen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis, bis sie sie geöffnet haben; wer Benachrichtigungen an hat, bekommt sie aufs Handy.'],
+      ['PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Einstellungen › <b>Personen &amp; PINs</b> › Name › <b>Neue PIN</b> und der Person persönlich sagen.'],
+      ['Person ohne Handy', 'Am Tisch <b>„Mitspieler“</b> › eintragen. Mit eigenem Handy übernimmt sie ihre Einträge später mit ihrem Namen und einer PIN.'],
+      ['Zwei Personen, ein Handy', 'Im Menü <b>„Weitere Person“</b> – jede mit eigenem Namen und eigener PIN.'],
+      ['Name doppelt oder unpassend', 'Namen sind je Con eindeutig, z. B. „Chris S.“ statt „Chris“. Ändern: Personen &amp; PINs › Name.'],
+      ['Spaß- oder Doppeleintrag', 'Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.'],
+      ['Ankunft und Schlüssel', 'Export &amp; Druck › <b>Teilnehmerliste</b>: Name, ÜN/TG, Zimmer, Essen, bezahlt und Kästchen für da, Schlüssel aus und zurück.'],
+      ['Essen für die Küche', 'Einstellungen › <b>Küche</b>: Zahlen je Tag und Mahlzeit (normal, vegetarisch, vegan) aus Anmeldung und Abfragen – zum Drucken.'],
+    ]) +
+    '<h3>Gut zu wissen</h3>' + list([
+      'Status der Con (Startseite, Admin): <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle, <b>archiviert</b> nur noch lesen. Für die nächste Con: <b>neue Con aus Vorlage</b>.',
+      'Partien bleiben bis <b>1 Std. nach ihrem geplanten Ende</b> auf der Pinnwand, danach im <b>Archiv</b>.',
+      'Alle Zeiten gelten in der Zeitzone der Con (Sommer-/Winterzeit automatisch), egal wie das Handy eingestellt ist.',
+      'Die Pinnwand aktualisiert sich live – kein Neuladen nötig.',
+    ]) + '</main>' +
+    '<footer><span>' + (orgaUrl ? 'Vertraulich – nur für die Orga der ' : 'Für die Orga der ') + esc(con.name) + '.</span></footer>';
+  shell(w, con.name + ' – Orga-Hinweise' + (orgaUrl ? ' (vertraulich)' : ''), c, '<div class="page">' + body + '</div>');
+}

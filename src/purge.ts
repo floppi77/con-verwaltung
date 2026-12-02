@@ -2,6 +2,7 @@ import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, bump, orgaOf, range, settingsOf } from './con';
 import { loadRegSettings } from './registration';
+import { qrSvg } from './qr';
 
 /**
  * Datenschutz nach der Con (nur Admin, erst nach Con-Ende):
@@ -16,6 +17,14 @@ async function requireAdmin(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).admin) fail(403, 'Daten löschen kann nur der Admin.');
 }
 const ended = (con: ConRow) => Date.now() >= range(con).endMs;
+
+/** Orga: QR-Code als SVG für die Druckansichten (Aushang, Orga-Hinweise). Per POST, damit Orga-Links nicht in Adressen landen. */
+export async function qrCode(req: Request, env: Env, con: ConRow) {
+  if (!(await orgaOf(req, env, con)).orga) fail(401, 'Nur für die Orga.');
+  const text = String((await readBody(req)).text ?? '');
+  if (!/^https:\/\/\S{1,200}$/.test(text) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/\S{1,180}$/.test(text)) fail(400, 'Nur Adressen (https://…) bis 200 Zeichen.');
+  return json({ svg: qrSvg(text, 'QR-Code') });
+}
 
 export async function purgeOverview(req: Request, env: Env, old: ConRow) {
   await requireAdmin(req, env, old);

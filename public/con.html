@@ -2917,6 +2917,10 @@
     if (mine.length > 1) { const sel = el('select'); sel.setAttribute('aria-label', 'Für wen?'); mine.forEach(x => sel.append(new Option(withNick(x.name, x.nickname), x.id))); sel.addEventListener('change', () => { who = sel.value; fill(); }); f.append(sel); }
     else if (!mine.length) getName = personPicker(f);
     const boxes = p.slots.map(s => { const l = el('label', 'gm-check'), i = el('input'); i.type = 'checkbox'; i.value = s.id; i.disabled = now >= s.deadlineMs; l.append(i, el('span', null, DAYS[s.day] + ' · ' + MEAL[s.meal] + (i.disabled ? ' (Schluss vorbei)' : ''))); f.append(l); return i; });
+    // Nur eine Mahlzeit (z. B. Mittag am letzten Tag): kein extra Häkchen – „Ich esse mit“ heißt genau diese
+    const single = boxes.length === 1;
+    if (single) boxes[0].closest('label').hidden = true;
+    let hadEntry = false;
     let diet = null;
     if (p.diets.length) {
       const g = el('div', 'seg'); g.setAttribute('role', 'radiogroup'); g.style.gridTemplateColumns = 'repeat(' + (p.diets.length + 1) + ',1fr)';
@@ -2926,11 +2930,13 @@
     const note = el('input'); note.type = 'text'; note.maxLength = 120; note.placeholder = 'Hinweis (freiwillig), z. B. Nussallergie'; note.setAttribute('aria-label', 'Hinweis');
     f.append(note, err);
     async function fill(){
-      boxes.forEach(b => { b.checked = false; }); note.value = ''; if (diet) diet.forEach(d => { d.checked = d.value === 'normal'; });
+      // Wer neu „Ich esse mit“ wählt: alle noch offenen Mahlzeiten vorab angehakt (abwählen geht)
+      boxes.forEach(b => { b.checked = !b.disabled; }); note.value = ''; if (diet) diet.forEach(d => { d.checked = d.value === 'normal'; });
+      hadEntry = false; nope.hidden = true;
       if (!who) return;
       try {
         const m = await backend.myMeals(who), e = m.entries.find(x => x.poll_id === p.id);
-        boxes.forEach(b => { b.checked = m.slots.includes(b.value); });
+        if (e) { hadEntry = true; boxes.forEach(b => { b.checked = m.slots.includes(b.value); }); nope.hidden = !single || !boxes[0].checked || boxes[0].disabled; }
         if (e) { note.value = e.note; if (diet) diet.forEach(d => { d.checked = d.value === e.diet; }); }
         else if (diet && m.registration && diet.some(d => d.value === m.registration.diet)) diet.forEach(d => { d.checked = d.value === m.registration.diet; }); // wie in der Anmeldung
         mealMine[p.id] = {slots: m.slots.filter(id => p.slots.some(s => s.id === id))};
@@ -2940,13 +2946,25 @@
       err.textContent = ''; save.disabled = true;
       try {
         if (!who) { const name = await getName(); who = backend.myPeople().find(x => nameKey(x.name) === nameKey(name)).id; }
-        const slots = boxes.filter(b => b.checked).map(b => b.value), d = diet ? diet.find(x => x.checked).value : 'normal';
+        const slots = single ? (boxes[0].disabled ? [] : [boxes[0].value]) : boxes.filter(b => b.checked).map(b => b.value), d = diet ? diet.find(x => x.checked).value : 'normal';
         await backend.answerMeal(p.id, who, {slots, diet: d, note: note.value.trim()});
         mealMine[p.id] = {slots}; mealOpen = ''; backend.markMealAnswered(p.id, true); mealShow.delete(p.id);
         toast(slots.length ? 'Eingetragen – danke! Ändern kannst du es oben über „Essen: meine Auswahl“.' : 'Gespeichert: Du isst nicht mit.', false, 5000); lastJson = ''; refresh();
       } catch (e) { err.textContent = claimMsg(e); } finally { save.disabled = false; }
     }, 'check');
-    const row = el('div', 'row2'); row.append(btn('Abbrechen', 'btn-ghost', () => { mealOpen = ''; mealShow.delete(p.id); render(); }), save); f.append(row);
+    // Bei nur einer Mahlzeit: wieder austragen per eigenem Knopf
+    const nope = btn('Ich esse doch nicht mit', 'btn-ghost btn-sm', async () => {
+      err.textContent = ''; nope.disabled = true;
+      try {
+        const d = diet ? diet.find(x => x.checked).value : 'normal';
+        await backend.answerMeal(p.id, who, {slots: [], diet: d, note: note.value.trim()});
+        mealMine[p.id] = {slots: []}; mealOpen = ''; backend.markMealAnswered(p.id, true); mealShow.delete(p.id);
+        toast('Ausgetragen: Du isst nicht mit.', false, 4000); lastJson = ''; refresh();
+      } catch (e) { err.textContent = claimMsg(e); } finally { nope.disabled = false; }
+    });
+    nope.hidden = true;
+    if (single && !boxes[0].disabled) save.lastChild.textContent = 'Ich esse mit';
+    const row = el('div', 'row2'); row.append(btn('Abbrechen', 'btn-ghost', () => { mealOpen = ''; mealShow.delete(p.id); render(); }), save); f.append(row, nope);
     c.append(f); fill();
     return c;
   }

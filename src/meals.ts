@@ -129,9 +129,11 @@ export async function saveMealPoll(req: Request, env: Env, con: ConRow) {
   if (new Set(keys).size !== keys.length) fail(400, 'Jede Mahlzeit nur einmal auswählen.');
   let id = b.id ? String(b.id) : '';
   const stmts: D1PreparedStatement[] = [];
+  let wasActive = false;
   if (id) {
-    const ex = await env.DB.prepare('SELECT id FROM meal_polls WHERE id = ? AND con_id = ?').bind(id, con.id).first();
+    const ex = await env.DB.prepare('SELECT id, active FROM meal_polls WHERE id = ? AND con_id = ?').bind(id, con.id).first<{ id: string; active: number }>();
     if (!ex) fail(404, 'Diese Essensabfrage gibt es nicht mehr.');
+    wasActive = !!ex!.active;
     stmts.push(env.DB.prepare('UPDATE meal_polls SET title = ?, active = ?, open_from_ms = ?, diets = ?, note = ? WHERE id = ?').bind(title, b.active === false ? 0 : 1, openFrom, diets.join(','), note, id));
     const old = (await env.DB.prepare('SELECT id, day, meal FROM meal_slots WHERE poll_id = ?').bind(id).all<{ id: string; day: string; meal: string }>()).results;
     for (const o of old) if (!keys.includes(o.day + o.meal)) stmts.push(env.DB.prepare('DELETE FROM meal_slots WHERE id = ?').bind(o.id));
@@ -147,8 +149,18 @@ export async function saveMealPoll(req: Request, env: Env, con: ConRow) {
   }
   stmts.push(bump(env, con.id));
   await env.DB.batch(stmts);
+  // Neu eingeschaltet: Push an alle mit Benachrichtigungen – sofort oder ab „offen ab“
+  if (b.active !== false && !wasActive) {
+    try {
+      const origin = env.ORIGIN || new URL(req.url).origin, first = Math.min(...slots.map(s => s.deadline));
+      const hub = env.HUB.get(env.HUB.idFromName(con.id)) as unknown as { pushAll(c: string, m: { title: string; body: string; url: string; tag?: string }, o: string, x: { at?: number; pollId?: string }): Promise<void> };
+      await hub.pushAll(con.id, { title: '🍽️ ' + title, body: (note ? note + ' ' : 'Isst du mit? ') + 'Eintragen bis ' + whenTxt(first, r.tz) + '.', url: origin + '/c/' + con.slug, tag: 'essen' },
+        origin, { at: openFrom || undefined, pollId: id });
+    } catch (e) { console.error('push essen', e); }
+  }
   return json({ ok: true, id });
 }
+const whenTxt = (ms: number, tz: string) => new Date(ms).toLocaleString('de-DE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
 
 export async function deleteMealPoll(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);

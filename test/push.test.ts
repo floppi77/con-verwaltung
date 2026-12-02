@@ -104,3 +104,37 @@ it('Push bei Mitteilung der Orga: an alle Geräte der Con, je Gerät einmal, in 
     expect(sent).toHaveLength(45);
   } finally { globalThis.fetch = orig; }
 });
+
+it('Push bei neuer Essensabfrage: sofort, wenn offen; mit „offen ab“ in der Zukunft erst später', async () => {
+  const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+  await call('cons', { name: 'Essen-Push', slug: 'essen-push', firstDay: day(1), lastDay: day(3), startTime: '10:00', endTime: '14:00' }, undefined, admin);
+  await call('cons/status', { slug: 'essen-push', status: 'active' }, undefined, admin);
+  const C = 'c/essen-push/';
+  const pz = (await call(C + 'identify', { name: 'Paul', pin: '4826' })).data.token;
+  const ua = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
+  const keys = { p256dh: toB64u(await crypto.subtle.exportKey('raw', ua.publicKey) as ArrayBuffer), auth: toB64u(crypto.getRandomValues(new Uint8Array(16))) };
+  await call(C + 'push/subscribe', { endpoint: 'https://push.example/essen', keys }, pz);
+  const sent: string[] = [], orig = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : (input as Request).url;
+    if (url.startsWith('https://push.example/')) { sent.push(url); return new Response(null, { status: 201 }); }
+    return orig(input as any, init);
+  }) as typeof fetch;
+  try {
+    const conId = (await (testEnv as any).DB.prepare("SELECT id FROM cons WHERE slug = 'essen-push'").first()).id;
+    const stub = (testEnv as any).HUB.get((testEnv as any).HUB.idFromName(conId));
+    const slot = { day: day(3), meal: 'mittag', deadline: day(2) + ' 21:00' };
+    // später offen: noch keine Nachricht
+    await call(C + 'orga/mealpolls', { title: 'Später', active: true, openFrom: day(2) + ' 08:00', diets: [], slots: [slot] }, undefined, admin);
+    await runDurableObjectAlarm(stub); await new Promise(r => setTimeout(r, 200));
+    expect(sent).toHaveLength(0);
+    // sofort offen: Nachricht
+    const r = await call(C + 'orga/mealpolls', { title: 'Mittag am letzten Tag', active: true, openFrom: '', diets: [], slots: [{ ...slot, meal: 'abend' }] }, undefined, admin);
+    for (let i = 0; i < 4 && !sent.length; i++) { await runDurableObjectAlarm(stub); await new Promise(res => setTimeout(res, 200)); }
+    expect(sent).toEqual(['https://push.example/essen']);
+    // nur Bearbeiten (war schon aktiv): keine zweite Nachricht
+    await call(C + 'orga/mealpolls', { id: r.data.id, title: 'Mittag am letzten Tag', active: true, openFrom: '', diets: ['veg'], slots: [{ ...slot, meal: 'abend' }] }, undefined, admin);
+    await runDurableObjectAlarm(stub); await new Promise(res => setTimeout(res, 200));
+    expect(sent).toHaveLength(1);
+  } finally { globalThis.fetch = orig; }
+});

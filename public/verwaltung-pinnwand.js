@@ -1,6 +1,8 @@
 // Verwaltungsseite, Teil Pinnwand (Phase 9e): die bisherigen Einstellungsfenster der Pinnwand
 // – Con & Zeitraum, Aussehen, Räume, Personen & PINs, Mitteilungen & Essenszeiten, Essensabfragen,
 // für den Admin Orga-Links und Admin-Passwort. Helfer kommen von verwaltung.js (k).
+import { aushang, orgaHinweise, themeColors } from './verwaltung-druck.js';
+
 export function pinSections(k) {
   const { $, el, api, rootApi, toast, help, field, sw, SLUG } = k;
   const rerender = () => k.render();
@@ -475,6 +477,58 @@ export function pinSections(k) {
         [el('span', { text: plural(pg.board.people, 'Person', 'Personen') }), el('span', { text: plural(pg.board.tables, 'Tisch', 'Tische') })]));
   }
 
+  /* ---------- Aushang und Orga-Hinweise (Druck / PDF) ---------- */
+  const druck = { kontakt: '', withKey: false, keyLabel: 'Ausdruck Orga-Hinweise' };
+  async function openPrint(kind, b) {
+    const w = window.open('', '_blank'); // sofort öffnen (sonst blockiert Safari das Fenster nach dem Laden)
+    if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
+    w.document.write('<p style="font:16px system-ui;padding:20px">Wird vorbereitet …</p>');
+    b.disabled = true;
+    try {
+      const con = board.con, url = location.origin + '/c/' + SLUG;
+      const c = await themeColors(SLUG);
+      const logo = con.logoUrl ? (/^https?:/.test(con.logoUrl) ? con.logoUrl : location.origin + con.logoUrl) : location.origin + themeIcon(con.theme);
+      if (kind === 'aushang') {
+        const qr = (await api('orga/qr', { text: url })).svg;
+        aushang(w, { con, url, logo, qr, kontakt: druck.kontakt.trim(), c });
+      } else {
+        let orgaUrl = '', orgaQr = '';
+        if (druck.withKey && k.isAdmin()) {
+          const r = await api('orga/keys', { label: druck.keyLabel.trim() || 'Ausdruck Orga-Hinweise' });
+          orgaUrl = url + '?admin=' + r.key; orgaQr = (await api('orga/qr', { text: orgaUrl })).svg;
+          keys = null; // Liste der Orga-Links neu laden
+        }
+        orgaHinweise(w, { con, logo, orgaUrl, orgaQr, c });
+      }
+    } catch (e) { try { w.close(); } catch { /* egal */ } toast(e.message, 6000); }
+    finally { b.disabled = false; }
+  }
+  function secPrint() {
+    const wait = need(); if (wait) return wait;
+    const kontakt = input({ max: 80, value: druck.kontakt, ph: 'z. B. Anna, Ben oder Chris', label: 'Ansprechpersonen' });
+    kontakt.addEventListener('input', () => { druck.kontakt = kontakt.value; });
+    const a = btn('Aushang öffnen', 'btn-primary', () => openPrint('aushang', a));
+    const o = btn('Orga-Hinweise öffnen', 'btn-primary', () => openPrint('orga', o));
+    const label = input({ max: 40, value: druck.keyLabel, label: 'Bezeichnung des Orga-Links' });
+    label.addEventListener('input', () => { druck.keyLabel = label.value; });
+    return el('div', { class: 'vw-sec' },
+      help('Beide öffnen eine Druckansicht im Format A4 mit dem Farbschema und Logo der Con. Dort „Drucken“ wählen – oder „Als PDF sichern“ (PC, iPad, Handy). Fehlen die Farben, im Druckdialog „Hintergrundgrafiken“ einschalten.'),
+      el('div', { class: 'card vw-sec' },
+        el('h3', { text: 'Aushang für alle' }),
+        help('Eine Seite zum Aufhängen: QR-Code zur Pinnwand, so funktioniert’s, PIN-Tipp und Hilfe bei Problemen.'),
+        field('Ansprechpersonen für die Fußzeile', kontakt, '„Fragen oder Probleme? Sprich … an.“ Leer = „die Orga“.', 'freiwillig'),
+        el('div', { class: 'actions' }, a)),
+      el('div', { class: 'card vw-sec' },
+        el('h3', { text: 'Orga-Hinweise' }),
+        help('Für Helfer: Zugang, was die Verwaltung kann, was im Orga-Modus am Tisch geht, häufige Fälle.'),
+        k.isAdmin()
+          ? el('div', { class: 'vw-sec' },
+              sw('Mit QR-Code für den Orga-Modus', 'Legt dafür einen neuen Orga-Link an. Wer den QR-Code scannt, ist im Orga-Modus – das Blatt ist dann vertraulich. Sperren unter Orga-Links.', () => druck.withKey, v => { druck.withKey = v; }),
+              druck.withKey ? field('Bezeichnung des Orga-Links', label, 'Steht in der Liste der Orga-Links, z. B. „Ausdruck Theke“.') : null)
+          : help('Einen QR-Code für den Orga-Modus kann nur der Admin mitdrucken.'),
+        el('div', { class: 'actions' }, o)));
+  }
+
   /* ---------- Essensabfragen ---------- */
   const MEAL = { ganztag: 'Ganzer Tag', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
   const DIET = { normal: 'normal', veg: 'vegetarisch', vegan: 'vegan' };
@@ -510,12 +564,12 @@ export function pinSections(k) {
       await api('orga/mealpolls', { title: 'Mittagessen am ' + dayLong(last), note: 'Wer isst am Abreisetag noch mit zu Mittag?', active: true, openFrom: '',
         diets: rs && rs.meals ? [rs.meals.veg ? 'veg' : '', rs.meals.vegan ? 'vegan' : ''].filter(Boolean) : [],
         slots: [{ day: last, meal: 'mittag', deadline: prev.toISOString().slice(0, 10) + ' 21:00' }] });
-      polls = null; rerender(); toast('Abfrage angelegt – sie steht jetzt auf der Pinnwand.', 5000);
+      polls = null; rerender(); toast('Abfrage angelegt – sie steht jetzt auf der Pinnwand, und alle mit Benachrichtigungen bekommen eine Push-Nachricht.', 6000);
     }));
     return el('div', { class: 'vw-sec' },
       regMeals
         ? el('div', { class: 'banner-ok', role: 'note', text: 'Das Essen fragt schon die Anmeldung ab. Wer seine Anmeldung mit der Pinnwand verknüpft hat, sieht dort seine Auswahl und muss nichts mehr eintragen. Hier ist meist nur noch das Mittagessen am letzten Tag offen.' })
-        : help('Wer isst wann mit? Die Abfrage erscheint auf der Pinnwand; alle tragen sich mit Name und PIN ein. Alternativ fragt die Anmeldung die Verpflegung ab, wenn du sie dort einschaltest.'),
+        : help('Wer isst wann mit? Die Abfrage erscheint auf der Pinnwand; alle tragen sich mit Name und PIN ein. Beim Einschalten bekommen alle mit Benachrichtigungen eine Push-Nachricht (bei „offen ab“ erst dann). Alternativ fragt die Anmeldung die Verpflegung ab, wenn du sie dort einschaltest.'),
       el('div', { class: 'actions' }, hasLastLunch ? null : lastLunch, btn('Neue Essensabfrage', regMeals ? 'btn-soft' : 'btn-primary', () => { mpView = { edit: null }; rerender(); })),
       hasLastLunch ? help('Die Abfrage „Mittag am letzten Tag“ gibt es schon – unten bearbeiten, ausschalten oder auswerten.') : null,
       items.length ? el('div', { class: 'types' }, items) : help('Noch keine Essensabfrage. Lege eine an – sie kann schon vor der Con offen sein.'));
@@ -680,6 +734,7 @@ export function pinSections(k) {
       { id: 'raeume', group: 'pin', ic: '🚪', title: 'Räume', sub: 'Anlegen, umbenennen, sortieren, löschen', render: secRooms },
       { id: 'personen', group: 'pin', ic: '🙋', title: 'Personen & PINs', sub: 'Namen ändern, PIN neu setzen, löschen', render: secPeople },
       { id: 'infos', group: 'pin', ic: '📣', title: 'Mitteilungen & Essen', sub: 'Mitteilungen an alle, Mahlzeiten und Zeiten je Tag', render: secInfos },
+      { id: 'druck', group: 'pin', ic: '🖨️', title: 'Aushang & Orga-Hinweise', sub: 'Zum Drucken oder als PDF', render: secPrint },
       { id: 'essensabfragen', group: 'pin', ic: '🥗', title: 'Essensabfragen', sub: 'Wer isst wann mit? Auswertung für die Küche', render: secPolls },
     ],
     adminSections: [

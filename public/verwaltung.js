@@ -135,7 +135,7 @@ const SECTIONS = [
   { id: 'einladungen', group: 'people', ic: '✉️', title: 'Einladungen', sub: 'Frühere Teilnehmende oder einzelne Adressen', render: secInvites },
 ];
 const PIN = pinSections({ $, el, api, rootApi, toast, help, field, sw, text, SLUG, render: () => render(), changed: (re) => changed(re),
-  addForm: f => forms.push(f), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null) });
+  addForm: f => forms.push(f), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null), isAdmin: () => isAdmin });
 SECTIONS.push(...PIN.sections);
 function setHeader(c) {
   document.title = c.name + ' · Verwaltung'; $('con-name').textContent = c.name;
