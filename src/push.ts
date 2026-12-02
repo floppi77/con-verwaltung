@@ -75,13 +75,21 @@ export async function unsubscribe(req: Request, env: Env, con: ConRow) {
   return json({ ok: true });
 }
 
+export type PushMsg = { title: string; body: string; url: string; tag?: string };
+export type PushSub = { endpoint: string; token_hash: string; p256dh: string; auth: string };
 /** Push an alle Geräte der Personen. Abgelaufene Abos (404/410) werden entfernt. Fehler nie nach außen. */
-export async function pushTo(env: Env, personIds: string[], msg: { title: string; body: string; url: string; tag?: string }, origin: string) {
+export async function pushTo(env: Env, personIds: string[], msg: PushMsg, origin: string) {
   if (!personIds.length) return 0;
   try {
     const { results } = await env.DB.prepare(`SELECT endpoint, token_hash, p256dh, auth FROM push_subs WHERE person_id IN (${personIds.map(() => '?').join(',')})`).bind(...personIds)
-      .all<{ endpoint: string; token_hash: string; p256dh: string; auth: string }>();
-    if (!results.length) return 0;
+      .all<PushSub>();
+    return await pushSubs(env, results, msg, origin);
+  } catch (e) { console.error('push', e); return 0; }
+}
+/** An eine Liste von Abos senden (höchstens so viele, wie ein Aufruf Unteranfragen hat – Aufrufer teilen größere Mengen auf). */
+export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origin: string) {
+  if (!results.length) return 0;
+  try {
     const v = await vapid(env), payload = enc.encode(JSON.stringify(msg));
     let sent = 0;
     for (const s of results) {

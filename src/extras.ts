@@ -22,6 +22,12 @@ export async function addMessage(req: Request, env: Env, con: ConRow) {
   const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE con_id = ?').bind(con.id).first<{ n: number }>();
   if ((n?.n || 0) >= 30) fail(409, 'Es sind schon 30 Mitteilungen aktiv. Bitte zuerst alte löschen.');
   await env.DB.batch([env.DB.prepare('INSERT INTO messages (id, con_id, text, created_ms) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), con.id, text, Date.now()), bump(env, con.id)]);
+  // Push an alle Geräte mit eingeschalteten Benachrichtigungen (Versand in Portionen im Live-Objekt der Con)
+  try {
+    const origin = env.ORIGIN || new URL(req.url).origin;
+    const hub = env.HUB.get(env.HUB.idFromName(con.id)) as unknown as { pushAll(conId: string, msg: { title: string; body: string; url: string; tag?: string }, origin: string): Promise<void> };
+    await hub.pushAll(con.id, { title: '📣 Mitteilung der Orga', body: text.length > 180 ? text.slice(0, 177) + '…' : text, url: origin + '/c/' + con.slug + '#infos', tag: 'mitteilung' }, origin);
+  } catch (e) { console.error('push mitteilung', e); }
   return json(await infosOf(env, con));
 }
 export async function deleteMessage(req: Request, env: Env, con: ConRow) {

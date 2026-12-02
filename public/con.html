@@ -1255,7 +1255,7 @@
     if (!pushSupported && !isIOS) return;
     if (pushSupported && Notification.permission === 'denied') return;
     const row = el('div', 'nu-row'); row.id = 'push-hint';
-    const b = el('button', 'nu-more'); b.type = 'button'; b.append(icon('star'), 'Benachrichtigen, wenn ich von der Warteliste nachrücke');
+    const b = el('button', 'nu-more'); b.type = 'button'; b.append(icon('star'), 'Benachrichtigen, wenn ich nachrücke oder die Orga etwas mitteilt');
     b.addEventListener('click', enablePush);
     const no = el('button', 'nu-more'); no.type = 'button'; no.append('Nicht jetzt'); no.addEventListener('click', () => { ls.set(KEY_PUSH, 'off'); renderPushHint(); });
     row.append(b, no); const box = $('next-up'); box.hidden = false; box.append(row);
@@ -1273,7 +1273,7 @@
       const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(await backend.pushKey()) });
       await backend.pushSubscribe(sub.toJSON());
       ls.set(KEY_PUSH, 'on'); ls.set(KEY_PUSH + '.who', myNames().map(nameKey).sort().join(','));
-      toast('Benachrichtigungen an – du erfährst sofort, wenn du nachrückst.', false, 5000); renderPushHint();
+      toast('Benachrichtigungen an – du erfährst sofort, wenn du nachrückst oder die Orga etwas mitteilt.', false, 5000); renderPushHint();
     } catch (e) { toast('Benachrichtigungen gingen nicht: ' + e.message, true, 6000); }
   }
   // Neue Person auf diesem Gerät angemeldet: auch für sie das Abo hinterlegen (nur wenn sich die Personen geändert haben)
@@ -2698,6 +2698,9 @@
     if (adminKey) location.replace(VW);
     else try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
   }
+  // Aus der Push-Nachricht „Mitteilung der Orga“: Infos öffnen
+  const infosFromHash = () => { if (location.hash !== '#infos') return; try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {} setTimeout(() => openInfos(), 400); };
+  infosFromHash(); window.addEventListener('hashchange', infosFromHash); // auch bei schon offener Pinnwand
   if (location.hash === '#spiele') {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
     // Aus der Verwaltung gekommen: nach dem Schließen wieder dorthin zurück

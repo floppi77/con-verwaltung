@@ -1,4 +1,4 @@
-// Service Worker der Con-Verwaltung: zeigt Push-Benachrichtigungen (z. B. „Du bist nachgerückt“) und öffnet beim Antippen die Partie.
+// Service Worker der Con-Verwaltung: zeigt Push-Benachrichtigungen („Du bist nachgerückt“, „Mitteilung der Orga“) und öffnet beim Antippen die passende Stelle.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {

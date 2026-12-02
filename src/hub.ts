@@ -1,5 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
+import { type PushMsg, type PushSub, pushSubs } from './push';
+
+const PUSH_BATCH = 40; // Free-Plan: höchstens 50 Unteranfragen je Aufruf – größere Mengen in Portionen per Alarm
+type PushJob = { conId: string; msg: PushMsg; origin: string; after: string };
 
 /**
  * Live-Verbindung je Con: Handys halten eine WebSocket-Verbindung; nach jeder Änderung schickt der Worker
@@ -53,6 +57,26 @@ export class ConHub extends DurableObject<Env> {
       const m = JSON.parse(String(msg));
       if (Array.isArray(m.persons)) ws.serializeAttachment({ persons: m.persons.slice(0, 10).map(String) });
     } catch { /* unbekannt */ }
+  }
+  /** Push an alle Geräte der Con (z. B. Mitteilung der Orga). Je Gerät einmal; in Portionen über Alarme verschickt. */
+  async pushAll(conId: string, msg: PushMsg, origin: string): Promise<void> {
+    const jobs = (await this.ctx.storage.get<PushJob[]>('pushJobs')) || [];
+    jobs.push({ conId, msg, origin, after: '' });
+    await this.ctx.storage.put('pushJobs', jobs.slice(-20));
+    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now());
+  }
+  async alarm() {
+    const jobs = (await this.ctx.storage.get<PushJob[]>('pushJobs')) || [];
+    const j = jobs[0];
+    if (!j) return;
+    try {
+      const { results } = await this.env.DB.prepare(`SELECT endpoint, MIN(token_hash) AS token_hash, p256dh, auth FROM push_subs
+          WHERE con_id = ? AND endpoint > ? GROUP BY endpoint ORDER BY endpoint LIMIT ?`).bind(j.conId, j.after, PUSH_BATCH).all<PushSub>();
+      await pushSubs(this.env, results, j.msg, j.origin);
+      if (results.length === PUSH_BATCH) j.after = results[results.length - 1].endpoint; else jobs.shift();
+    } catch (e) { console.error('pushAll', e); jobs.shift(); }
+    await this.ctx.storage.put('pushJobs', jobs);
+    if (jobs.length) await this.ctx.storage.setAlarm(Date.now() + 200);
   }
   async webSocketClose(ws: WebSocket, code: number) { try { ws.close(code, 'bye'); } catch { /* schon zu */ } }
   async webSocketError() { /* nichts zu tun */ }

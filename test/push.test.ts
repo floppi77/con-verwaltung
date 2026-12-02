@@ -69,3 +69,38 @@ it('Push beim Nachrücken (Abmelden, Entfernen, mehr Plätze, Person löschen); 
     expect(sent).toHaveLength(2);
   } finally { globalThis.fetch = orig; }
 });
+
+import { env as testEnv } from 'cloudflare:workers';
+import { runDurableObjectAlarm } from 'cloudflare:test';
+it('Push bei Mitteilung der Orga: an alle Geräte der Con, je Gerät einmal, in Portionen zu 40', async () => {
+  const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+  await call('cons', { name: 'Info', slug: 'info-con', firstDay: day(-1), lastDay: day(2), startTime: '00:00', endTime: '23:00' }, undefined, admin);
+  await call('cons/status', { slug: 'info-con', status: 'active' }, undefined, admin);
+  const C = 'c/info-con/';
+  const p1 = (await call(C + 'identify', { name: 'Ida', pin: '4826' })).data.token, p2 = (await call(C + 'identify', { name: 'Ole', pin: '5937' })).data.token;
+  const ua = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
+  const keys = { p256dh: toB64u(await crypto.subtle.exportKey('raw', ua.publicKey) as ArrayBuffer), auth: toB64u(crypto.getRandomValues(new Uint8Array(16))) };
+  // Ein Gerät mit zwei Personen (dasselbe Abo zweimal) und 44 weitere Geräte
+  await call(C + 'push/subscribe', { endpoint: 'https://push.example/geraet-00', keys }, p1);
+  await call(C + 'push/subscribe', { endpoint: 'https://push.example/geraet-00', keys }, p2);
+  const DB = (testEnv as any).DB, row = await DB.prepare("SELECT * FROM push_subs WHERE endpoint = 'https://push.example/geraet-00' LIMIT 1").first();
+  for (let i = 1; i <= 44; i++) await DB.prepare('INSERT INTO push_subs (endpoint, token_hash, person_id, con_id, p256dh, auth, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind('https://push.example/geraet-' + String(i).padStart(2, '0'), row.token_hash, row.person_id, row.con_id, row.p256dh, row.auth, Date.now()).run();
+  const sent: string[] = [], orig = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : (input as Request).url;
+    if (url.startsWith('https://push.example/')) { sent.push(url); return new Response(null, { status: 201 }); }
+    return orig(input as any, init);
+  }) as typeof fetch;
+  try {
+    expect((await call(C + 'orga/messages', { text: 'Frühstück heute erst ab 9 Uhr' }, undefined, admin)).status).toBe(200);
+    const stub = (testEnv as any).HUB.get((testEnv as any).HUB.idFromName(row.con_id));
+    // Alarme laufen in der Testumgebung auch von selbst – so lange anstoßen, bis nichts mehr ansteht
+    for (let i = 0; i < 6 && sent.length < 45; i++) { await runDurableObjectAlarm(stub); await new Promise(r => setTimeout(r, 300)); }
+    expect(sent).toHaveLength(45);                       // 45 Geräte, Gerät 00 nur einmal trotz zwei Personen
+    expect(new Set(sent).size).toBe(45);
+    await new Promise(r => setTimeout(r, 300));
+    expect(await runDurableObjectAlarm(stub)).toBe(false); // nichts mehr offen
+    expect(sent).toHaveLength(45);
+  } finally { globalThis.fetch = orig; }
+});
