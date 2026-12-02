@@ -75,6 +75,15 @@ it('Zwei-Faktor: einrichten, anmelden nur mit Code, kein Code zweimal, Fehlversu
   expect((await call('admin/2fa/disable', { password: PW, code: '111111' }, t)).status).toBe(403);
   expect((await call('admin/2fa/disable', { password: 'falsch-falsch', code: '111111' }, t)).status).toBe(403);
   await DB().prepare('DELETE FROM lockouts').run();
+  // erfolgreich ausschalten (verbrauchten Schritt zurücksetzen, damit ein Code im Fenster frei ist), dann wieder nur Passwort
+  await DB().prepare('UPDATE admin SET totp_last = ?').bind(BASE - 5).run();
+  const off = await call('admin/2fa/disable', { password: PW, code: await code(secret) }, t);
+  expect(off.data).toEqual({ ok: true, enabled: false });
+  expect((await call('admin/login', { password: PW })).data.token).toBeTruthy();
+  // für den Rest des Tests wieder einschalten
+  const st2 = await call('admin/2fa/start', {}, t), sec2 = st2.data.secret.replace(/\s/g, '');
+  expect((await call('admin/2fa/enable', { code: await code(sec2) }, t)).status).toBe(200);
+  expect((await call('admin/login', { password: PW })).data).toEqual({ need2fa: true });
 
   // Zurücksetzen mit Einrichtungscode schaltet 2FA ab und meldet alle ab
   const r = await call('admin/reset', { setupCode: 'test-einrichtungscode', password: PW });
