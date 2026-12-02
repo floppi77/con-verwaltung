@@ -55,6 +55,8 @@ Bei „Neue Con aus Vorlage“ (oder später in der Anmeldung der neuen Con): **
 
 Versand über das vorhandene Mail-Relay (Apps-Script im Google-Konto der Orga). **Nur der Admin** kann einladen (Orga-Links sehen keine Adressen anderer Cons). Abmelden nur per Knopf auf der Seite. Einwilligung bei der neuen Anmeldung wird nie vorab angehakt. **Grenze:** ein normales Google-Konto schickt etwa 100 Mails pro Tag. Die App verteilt größere Einladungsrunden deshalb automatisch auf mehrere Tage und zeigt den Fortschritt („63 von 150 verschickt, Rest morgen“). Für Bestätigungsmails hält sie einen Teil des Tageskontingents frei.
 
+**Von Hand einladen (2.12.):** Orga und Admin können Adressen eintippen (eine pro Zeile, gern mit Namen) und per Mail einladen – oder für eine Adresse einen persönlichen Link erzeugen und selbst weitergeben (geht auch ohne Mailversand). Die Orga sieht dabei nur von Hand Eingeladene.
+
 ## Einstellungsmenü für alle Geräte
 
 Das bisherige „Einstellungen“-Fenster wird zu einer eigenen **Verwaltungsseite** `…/c/<kürzel>/orga`:

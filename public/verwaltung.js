@@ -109,7 +109,7 @@ const SECTIONS = [
   { id: 'anmeldungen', group: 'people', ic: '👥', title: 'Anmeldungen', sub: 'Liste, bezahlt, Warteliste, Bemerkungen', render: secRegs },
   { id: 'zimmerplan', group: 'people', ic: '🗝️', title: 'Zimmerplan', sub: 'Zimmer zuweisen, Wünsche, Belegung', render: secRoomPlan },
   { id: 'export', group: 'people', ic: '🖨️', title: 'Export & Druck', sub: 'CSV, Schlüsselliste, Teilnehmerliste', render: secExport },
-  { id: 'einladungen', group: 'people', ic: '✉️', title: 'Einladungen', sub: 'Teilnehmende früherer Cons per Mail einladen', render: secInvites },
+  { id: 'einladungen', group: 'people', ic: '✉️', title: 'Einladungen', sub: 'Frühere Teilnehmende oder einzelne Adressen', render: secInvites },
 ];
 const narrow = () => matchMedia('(max-width:760px)').matches;
 const current = () => SECTIONS.find(s => s.id === location.hash.slice(1)) || (narrow() ? null : SECTIONS[0]);
@@ -532,7 +532,7 @@ function secExport() {
 }
 
 /* Einladungen (9d, nur Admin) */
-let inv = null, invErr = null, invLoading = null, invFrom = '', invMsg = 'Wir würden uns freuen, dich wiederzusehen!';
+let inv = null, invErr = null, invLoading = null, invFrom = '', invMsg = 'Wir würden uns freuen, dich wiederzusehen!', invLines = '', invResult = null;
 function loadInv(force) {
   if (invLoading) return invLoading;
   if ((inv || invErr) && !force) return Promise.resolve(inv);
@@ -540,10 +540,16 @@ function loadInv(force) {
     .catch(e => { invErr = e; }).finally(() => { invLoading = null; render(); });
   return invLoading;
 }
-const INV_ST = { queued: 'wartet', sending: 'wird verschickt', sent: 'verschickt', failed: 'fehlgeschlagen', skipped: 'übersprungen' };
+const INV_ST = { queued: 'wartet', sending: 'wird verschickt', sent: 'verschickt', failed: 'fehlgeschlagen', skipped: 'übersprungen', link: 'Link erzeugt' };
+/** Eine Zeile wie „anna@example.org, Anna Albers“ oder „Anna Albers <anna@example.org>“. */
+function parseLine(t) {
+  const m = t.match(/[^\s<>,;]+@[^\s<>,;]+/); if (!m) return { bad: t.trim() };
+  const name = t.replace(m[0], ' ').replace(/[<>,;]/g, ' ').replace(/\s+/g, ' ').trim().split(' ');
+  return { email: m[0], firstName: name[0] || '', lastName: name.slice(1).join(' ') };
+}
 function secInvites() {
   if (invErr) return el('div', { class: 'card lock' }, el('div', { style: 'font-size:34px', text: '🔒' }),
-    el('p', { class: 'help', text: invErr.status === 403 ? 'Einladungen verschickt nur der Admin – dafür werden die Adressen anderer Cons gebraucht. Orga-Links sehen diese Adressen bewusst nicht.' : invErr.message }));
+    el('p', { class: 'help', text: invErr.message }));
   if (!inv) { loadInv(); return el('p', { class: 'help', text: 'Lädt …' }); }
   const src = inv.sources.find(x => x.slug === invFrom), n = src ? src.open : 0, c = inv.counts;
   const warn = [];
@@ -559,7 +565,9 @@ function secInvites() {
   } }, n ? n + (n === 1 ? ' Einladung verschicken' : ' Einladungen verschicken') : 'Niemand mehr einzuladen');
   return el('div', { class: 'vw-sec' },
     warn.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: 'Hinweise' }), el('ul', null, warn.map(w => el('li', { text: w })))) : null,
-    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Einladen' }),
+    manualCard(),
+    !inv.admin ? el('p', { class: 'help', text: 'Teilnehmende früherer Cons einladen kann nur der Admin – dafür werden Adressen anderer Cons gebraucht, die Orga-Links bewusst nicht sehen.' }) :
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Teilnehmende früherer Cons einladen' }),
       inv.sources.length ? [
         field('Teilnehmende von', el('select', { onchange: e => { invFrom = e.target.value; render(); } }, inv.sources.map(x =>
           el('option', { value: x.slug, selected: x.slug === invFrom ? true : null }, x.name + ' – ' + x.open + ' von ' + x.consented + ' noch nicht eingeladen')))),
@@ -569,7 +577,7 @@ function secInvites() {
         help('Verschickt werden höchstens ' + inv.perDay + ' Einladungen am Tag, in Portionen alle 20 Minuten – ' + inv.reserve + ' Mails am Tag bleiben für Bestätigungen und PIN-Links frei. Heute gehen noch ' + Math.max(0, inv.mailLeft - inv.reserve) + '.'),
       ] : help('Es gibt noch keine andere Con mit Anmeldungen, die einer Einladung zugestimmt haben.')),
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Stand' }),
-      el('div', { class: 'stat' }, el('span', { text: c.sent + ' verschickt' }), c.queued ? el('span', { text: c.queued + ' warten' }) : null,
+      el('div', { class: 'stat' }, el('span', { text: c.sent + ' verschickt' }), c.links ? el('span', { text: c.links + ' Links erzeugt' }) : null, c.queued ? el('span', { text: c.queued + ' warten' }) : null,
         el('span', { text: c.registered + ' angemeldet' }), c.failed ? el('span', { text: c.failed + ' fehlgeschlagen' }) : null, c.skipped ? el('span', { text: c.skipped + ' übersprungen' }) : null),
       c.queued ? el('div', null, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: async () => {
         try { const r = await api('orga/einladungen/senden', {}); toast(r.sent ? r.sent + ' weitere verschickt.' : 'Gerade nichts verschickt – heutige Grenze erreicht oder Versand läuft schon.', 5000); } catch (e) { toast(e.message, 6000); }
@@ -579,6 +587,45 @@ function secInvites() {
           el('div', { class: 'per-h' }, el('b', { text: x.name || x.email }), el('small', { text: x.email })),
           el('div', { class: 'help', text: [INV_ST[x.status] || x.status, x.sentMs ? new Date(x.sentMs).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
             x.registered ? 'angemeldet ✓' : '', x.optout ? 'möchte keine Einladungen mehr' : ''].filter(Boolean).join(' · ') }))))) : help('Noch keine Einladungen verschickt.')));
+}
+
+/** Von Hand einladen: Adressen eintippen → per Mail, oder für eine Adresse einen Link zum Selbst-Weitergeben. */
+function manualCard() {
+  const ta = el('textarea', { rows: 4, value: invLines, placeholder: 'anna@example.org, Anna Albers\nben@example.org', 'aria-label': 'E-Mail-Adressen, eine pro Zeile',
+    oninput: e => { invLines = e.target.value; } });
+  const lines = () => invLines.split(/\n/).map(x => x.trim()).filter(Boolean).map(parseLine);
+  const run = async mode => {
+    const L = lines(), bad = L.filter(x => x.bad);
+    if (!L.length) { toast('Bitte mindestens eine E-Mail-Adresse eingeben.'); return; }
+    if (bad.length) { toast('Keine E-Mail-Adresse gefunden in: „' + bad[0].bad + '“', 6000); return; }
+    if (mode === 'link' && L.length !== 1) { toast('Ein persönlicher Link geht immer nur für eine Adresse – bitte nur eine Zeile.', 6000); return; }
+    if (mode === 'mail' && !confirm(L.length + (L.length === 1 ? ' Einladung' : ' Einladungen') + ' per Mail verschicken?')) return;
+    try {
+      const r = await api('orga/einladungen/manuell', { mode, message: invMsg, entries: L });
+      invResult = r; if (mode === 'mail' || r.url) invLines = '';
+      toast(mode === 'link' ? (r.url ? 'Link erzeugt.' : 'Nichts erzeugt.') : (r.queued ? r.queued + ' Einladungen sind unterwegs.' : 'Niemand neu eingeladen.'), 5000);
+    } catch (e) { toast(e.message, 6000); }
+    loadInv(true);
+  };
+  const res = invResult;
+  let linkBox = null;
+  if (res && res.url) {
+    const i = el('input', { type: 'text', readonly: true, value: res.url, 'aria-label': 'Persönlicher Einladungslink' });
+    linkBox = el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Persönlicher Link' }),
+      el('div', { class: 'linkrow' }, i,
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(res.url); toast('Link kopiert.'); } catch { i.select(); } } }, 'Kopieren'),
+        navigator.share ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => navigator.share({ title: 'Einladung', text: 'Deine Einladung zur Anmeldung:', url: res.url }).catch(() => null) }, 'Teilen') : null),
+      help('Gilt nur für diese Person (Name und E-Mail sind vorbelegt). Ein neuer Link für dieselbe Adresse ersetzt diesen.'));
+  }
+  return el('div', { class: 'card vw-sec' }, el('h3', { text: 'Von Hand einladen' }),
+    field('E-Mail-Adressen', ta, 'Eine pro Zeile, gern mit Namen – dann ist er bei der Anmeldung schon eingetragen. Nur an Leute schicken, die das auch möchten.'),
+    field('Persönliche Nachricht', el('textarea', { maxlength: 1000, rows: 2, value: invMsg, oninput: e => { invMsg = e.target.value; } }), 'Steht am Anfang der Mail.', 'freiwillig'),
+    el('div', { class: 'actions' },
+      el('button', { class: 'btn btn-primary', type: 'button', disabled: inv.mailReady ? null : true, onclick: () => run('mail') }, 'Per Mail einladen'),
+      el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => run('link') }, 'Link erzeugen (eine Adresse)')),
+    inv.mailReady ? null : help('Ohne eingerichteten Mailversand geht nur „Link erzeugen“ – den Link schickst du dann selbst, z. B. per Messenger.'),
+    res && res.skipped && res.skipped.length ? el('div', { class: 'warn' }, el('b', { text: 'Übersprungen' }), el('ul', null, res.skipped.map(x => el('li', { text: x.email + ' – ' + x.reason })))) : null,
+    linkBox);
 }
 
 /* ---------- Speichern ---------- */
