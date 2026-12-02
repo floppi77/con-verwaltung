@@ -7,7 +7,7 @@ import { addPlayer, createTable, drawGroups, editTable, join, joinWaitlist, leav
 import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, saveSettings } from './orga';
 import { dmInbox, dmRead, sendDm } from './dm';
 import { chatUnread, getChat, postChat } from './chat';
-import { subscribe, unsubscribe } from './push';
+import { subscribe, testPush, unsubscribe } from './push';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
 import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
@@ -56,6 +56,7 @@ const plain: Record<string, H> = {
   'GET chat/unread': chatUnread,
   'POST push/subscribe': subscribe,
   'POST push/unsubscribe': unsubscribe,
+  'POST push/test': testPush,
   'POST me/email': setEmail,
   'POST pin-reset/request': requestReset,
   'POST pin-reset/confirm': confirmReset,
@@ -97,7 +98,7 @@ const tableActions: Record<string, HId> = {
 };
 
 /** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
-const QUIET = new Set(['identify', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/qr']);
+const QUIET = new Set(['identify', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/qr']);
 
 /** Alles unter /api/c/<kürzel>/… */
 export async function handleConApi(req: Request, env: Env, url: URL, slug: string, rest: string): Promise<Response> {

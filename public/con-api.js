@@ -323,6 +323,8 @@ window.createConBackend = function (slug, opts) {
     /* Push */
     async pushKey() { const r = await fetch('/api/push/key'); return (await r.json()).publicKey; },
     async pushSubscribe(sub) { let ok = 0; for (const p of Object.values(people)) { try { await post('push/subscribe', sub, { person: p.token, bearer: '' }); ok++; } catch { /* egal */ } } return ok; },
+    /** Probe-Benachrichtigung an dieses Gerät; meldet, ob der Server das Gerät kennt und was der Push-Dienst antwortet. */
+    async pushTest(endpoint) { const p = Object.values(people)[0]; if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('push/test', { endpoint }, { person: p.token, bearer: '' }); },
     async pushUnsubscribe(endpoint) { for (const p of Object.values(people)) { try { await post('push/unsubscribe', { endpoint }, { person: p.token, bearer: '' }); } catch { /* egal */ } } },
     /* Tisch-Chat */
     async chatGet(tableId) { const tok = seatedToken(tableId, 'player') || hostToken(tableId); if (!tok) throw new Error('Den Tisch-Chat sehen nur der Ersteller und die Mitspieler.'); const r = await get('tables/' + tableId + '/chat', { person: tok, bearer: '' }); delete chatUnreadMap[tableId]; return r; },

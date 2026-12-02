@@ -141,7 +141,7 @@ export function aushang(w, o) {
     ['Erkennt mich nicht mehr?', 'Mit deinem <b>Namen</b> eintragen und bei <b>„Bist du …?“</b> deine <b>PIN</b> eingeben.'],
     ['„Name ist schon vergeben“', 'Bist du das? Dann <b>PIN</b> eingeben. Sonst eindeutig wählen, z. B. <b>„Chris S.“</b>'],
     ['PIN vergessen?', 'Mit E-Mail: <b>„PIN vergessen?“</b> antippen. Sonst gibt dir die Orga eine neue.'],
-    ['Keine Benachrichtigung?', 'iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>, dort <b>„Benachrichtigen“</b> tippen.'],
+    ['Keine Benachrichtigung?', 'Unten <b>„PIN &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.'],
     ['Seite bleibt leer?', 'Im <b>WhatsApp-Browser</b>: Menü › <b>„Im Browser öffnen“</b>. Sonst Internet prüfen.'],
   ];
   shell(w, con.name + ' – Aushang', c, '<div class="page one">' +

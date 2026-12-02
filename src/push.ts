@@ -75,6 +75,25 @@ export async function unsubscribe(req: Request, env: Env, con: ConRow) {
   return json({ ok: true });
 }
 
+/** Test für dieses Gerät: schickt eine Probe an das Abo mit dieser Adresse und meldet, was der Push-Dienst antwortet.
+ *  Höchstens alle 20 Sekunden je Person. */
+export async function testPush(req: Request, env: Env, con: ConRow) {
+  const p = (await personOf(req, env, con))!, b = await readBody(req), now = Date.now();
+  const key = 'pushtest:' + p.id;
+  const last = await env.DB.prepare('SELECT last_ms FROM lockouts WHERE key = ?').bind(key).first<{ last_ms: number }>();
+  if (last && now - last.last_ms < 20e3) throw new ApiError(429, 'Bitte einen Moment warten und dann noch einmal testen.');
+  await env.DB.prepare('INSERT INTO lockouts (key, fails, locked_until, last_ms) VALUES (?, 0, 0, ?) ON CONFLICT(key) DO UPDATE SET last_ms = excluded.last_ms').bind(key, now).run();
+  const s = await env.DB.prepare('SELECT endpoint, token_hash, p256dh, auth FROM push_subs WHERE endpoint = ? AND person_id = ?').bind(String(b.endpoint ?? ''), p.id).first<PushSub>();
+  if (!s) return json({ ok: false, registered: false });
+  const v = await vapid(env), origin = new URL(req.url).origin;
+  const res = await fetch(s.endpoint, { method: 'POST', body: await encryptPayload(enc.encode(JSON.stringify({ title: 'Test: ' + con.name, body: 'Benachrichtigungen funktionieren auf diesem Gerät.', url: '/c/' + con.slug, tag: 'test' })), s.p256dh, s.auth),
+    headers: { TTL: '600', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(v, s.endpoint, origin), Topic: 'test' } });
+  const detail = res.ok ? '' : (await res.text().catch(() => '')).slice(0, 200);
+  if (res.status === 404 || res.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND token_hash = ?').bind(s.endpoint, s.token_hash).run();
+  if (!res.ok) console.warn('push test', new URL(s.endpoint).host, res.status, detail);
+  return json({ ok: res.ok, registered: true, status: res.status, service: new URL(s.endpoint).host, detail });
+}
+
 export type PushMsg = { title: string; body: string; url: string; tag?: string };
 export type PushSub = { endpoint: string; token_hash: string; p256dh: string; auth: string };
 /** Push an alle Geräte der Personen. Abgelaufene Abos (404/410) werden entfernt. Fehler nie nach außen. */
@@ -100,6 +119,7 @@ export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origi
           Authorization: await vapidHeader(v, s.endpoint, origin), Topic: (msg.tag || 'pinnwand').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'pinnwand' } });
         if (res.status === 404 || res.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND token_hash = ?').bind(s.endpoint, s.token_hash).run();
         else if (res.ok) sent++;
+        else console.warn('push', new URL(s.endpoint).host, res.status, (await res.text().catch(() => '')).slice(0, 200));
       } catch { /* einzelnes Gerät nicht erreichbar */ }
     }
     return sent;

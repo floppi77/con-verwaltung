@@ -782,7 +782,7 @@
     Neue Tische und Anmeldungen erscheinen automatisch. Partien bleiben bis eine Stunde nach ihrem geplanten Ende stehen und sind danach im Reiter „Archiv“.
     Ohne Login erkennt dich die Pinnwand an deinem Gerät. Klappt das nicht (neues Handy, privater Tab, im WhatsApp-Browser geöffnet),
     meldest du dich mit Name und PIN wieder an.
-    <br><button type="button" class="more" id="open-device" style="margin-top:8px">🔑 Wiedererkennung &amp; PIN</button>
+    <br><button type="button" class="more" id="open-device" style="margin-top:8px">🔑 PIN &amp; Benachrichtigungen</button>
     <button type="button" class="more" id="open-admin" style="margin-top:8px;margin-left:16px">🛡️ Admin-Anmeldung</button>
   </p>
 </main>
@@ -898,6 +898,7 @@
       <button type="button" class="more" id="rec-forgot" style="margin-top:6px">PIN vergessen?</button>
     </section>
     <section class="dlg-sec" id="pin-mine" hidden><h3>Deine PIN</h3><div id="pin-list" style="display:grid;gap:8px"></div></section>
+    <section class="dlg-sec" id="push-sec" hidden><h3>Benachrichtigungen</h3><p class="help" id="push-state" style="margin:0"></p><div id="push-actions" style="display:flex;gap:8px;flex-wrap:wrap"></div></section>
     <section class="dlg-sec" id="pin-orga" hidden>
       <h3>Orga: Benutzer verwalten</h3>
       <button type="button" class="btn btn-soft" id="orga-pin-go">Verwaltung › Personen &amp; PINs</button>
@@ -1290,10 +1291,55 @@
       if (perm !== 'granted') { toast(perm === 'denied' ? 'Benachrichtigungen sind blockiert – in den Einstellungen des Browsers erlauben.' : 'Keine Benachrichtigungen.', true, 6000); renderPushHint(); return; }
       const reg = await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(await backend.pushKey()) });
-      await backend.pushSubscribe(sub.toJSON());
+      if (!(await backend.pushSubscribe(sub.toJSON()))) throw new Error('Der Server hat dieses Gerät nicht gespeichert. Bitte mit Name + PIN neu anmelden und noch einmal versuchen.');
       ls.set(KEY_PUSH, 'on'); ls.set(KEY_PUSH + '.who', myNames().map(nameKey).sort().join(','));
       toast('Benachrichtigungen an – du erfährst sofort, wenn du nachrückst oder die Orga etwas mitteilt.', false, 5000); renderPushHint();
     } catch (e) { toast('Benachrichtigungen gingen nicht: ' + e.message, true, 6000); }
+    if ($('devicemodal').open) renderPushSec();
+  }
+  /* Einmal aktiv fragen – im passenden Moment (nach dem Anmelden, beim Eintragen, auf der Warteliste). „Nicht jetzt“ fragt nicht wieder;
+     ändern geht jederzeit unter „PIN & Benachrichtigungen“. Der Tipp auf „Einschalten“ ist die Nutzer-Geste, die iPhone und Browser verlangen. */
+  async function offerPush(waiting){
+    const state = ls.get(KEY_PUSH);
+    if (conOver || state === 'on' || state === 'off' || ls.get(KEY_PUSH + '.asked')) return;
+    if (!pushSupported && !isIOS) return;
+    if (pushSupported && Notification.permission === 'denied') return;
+    ls.set(KEY_PUSH + '.asked', '1');
+    const why = waiting ? 'Dann meldet sich dein Handy, sobald du von der Warteliste nachrückst – und wenn die Orga etwas mitteilt.' : 'Dann meldet sich dein Handy, wenn du von einer Warteliste nachrückst oder die Orga etwas mitteilt.';
+    const iosTab = isIOS && !standalone();
+    const yes = await confirmDialog('Benachrichtigungen einschalten?', why + (iosTab ? '\n\nAuf dem iPhone geht das nur in der App auf dem Home-Bildschirm.' : '') + '\n\nÄndern kannst du das jederzeit unter „PIN & Benachrichtigungen“.', iosTab ? 'Zeig mir, wie' : 'Einschalten', false, 'Nicht jetzt');
+    if (yes) enablePush(); else if (!iosTab) { ls.set(KEY_PUSH, 'off'); renderPushHint(); }
+  }
+  /* Benachrichtigungen im Dialog „Wiedererkennung & PIN“: Zustand, Einschalten, Test, Ausschalten – jederzeit erreichbar */
+  async function renderPushSec(){
+    const sec = $('push-sec'), st = $('push-state'), acts = $('push-actions');
+    sec.hidden = !myNames().length; if (sec.hidden) return;
+    acts.replaceChildren(); const say = t => { st.textContent = t; };
+    if (isIOS && !standalone()) return say('Auf dem iPhone gibt es Benachrichtigungen nur in der App auf dem Home-Bildschirm: unten „Teilen“ › „Zum Home-Bildschirm“. Dann die Pinnwand über das neue Symbol öffnen, mit Name + PIN anmelden und hier einschalten.');
+    if (!pushSupported) return say('Dieser Browser kann keine Benachrichtigungen. Tipp: Pinnwand in Chrome, Firefox, Edge oder (iPhone) als App auf dem Home-Bildschirm öffnen.');
+    if (Notification.permission === 'denied') return say(isIOS ? 'Blockiert. Einschalten in den iPhone-Einstellungen › Mitteilungen › „' + (document.title || 'Pinnwand') + '“ › Mitteilungen erlauben. Danach hier noch einmal öffnen.' : 'Im Browser blockiert. Beim Schloss-Symbol neben der Adresse „Benachrichtigungen“ erlauben, dann hier einschalten.');
+    let sub = null; try { sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); } catch (_) {}
+    const on = sub && Notification.permission === 'granted';
+    const b = (t, cls, fn) => { const x = el('button', 'btn btn-sm ' + cls, t); x.type = 'button'; x.addEventListener('click', () => fn(x)); acts.append(x); return x; };
+    if (!on) { say('Aus. Einschalten, um zu erfahren, wenn du nachrückst oder die Orga etwas mitteilt.'); b('Einschalten', 'btn-primary', () => enablePush()); return; }
+    say('An auf diesem Gerät.');
+    b('Test senden', 'btn-soft', async x => {
+      x.disabled = true;
+      try {
+        let r = await backend.pushTest(sub.endpoint);
+        if (!r.registered) { // Gerät dem Server (neu) bekannt machen, dann gleich noch einmal
+          if (!(await backend.pushSubscribe(sub.toJSON()))) throw new Error('Der Server kennt dieses Gerät nicht. Bitte mit Name + PIN neu anmelden.');
+          ls.set(KEY_PUSH, 'on'); say('Dieses Gerät war beim Server nicht angemeldet – jetzt ist es das. In 20 Sekunden noch einmal testen.'); return;
+        }
+        if (r.ok) { say('Test gesendet – die Benachrichtigung sollte gleich erscheinen. Kommt nichts: Fokus/„Nicht stören“ prüfen' + (isIOS ? ' und in den iPhone-Einstellungen › Mitteilungen die Pinnwand-App.' : ' und die Benachrichtigungen des Systems für den Browser.')); }
+        else say('Der Push-Dienst (' + r.service + ') hat abgelehnt: ' + r.status + (r.detail ? ' – ' + r.detail : '') + '. Bitte „Ausschalten“ und neu einschalten; hilft das nicht, der Orga diese Meldung schicken.');
+      } catch (e) { say(e.message); }
+      finally { x.disabled = false; }
+    });
+    b('Ausschalten', 'btn-ghost', async () => {
+      try { await backend.pushUnsubscribe(sub.endpoint); await sub.unsubscribe(); } catch (_) {}
+      ls.set(KEY_PUSH, 'off'); renderPushHint(); renderPushSec(); toast('Benachrichtigungen auf diesem Gerät aus.');
+    });
   }
   // Neue Person auf diesem Gerät angemeldet: auch für sie das Abo hinterlegen (nur wenn sich die Personen geändert haben)
   async function syncPush(){
@@ -1321,7 +1367,7 @@
     }
     // Erkannt (Einträge gehören diesem Gerät): klein „Angemeldet als …“ – Antippen öffnet Wiedererkennung & PIN.
     const who = loaded && !conOver ? myNames() : [];
-    const whoRow = () => { const w = el('button', 'nu-who'); w.type = 'button'; w.append(icon('seat'), 'Angemeldet als: ', el('b', null, who.join(', '))); w.setAttribute('aria-label', 'Angemeldet als ' + who.join(', ') + '. Wiedererkennung und PIN öffnen'); w.addEventListener('click', () => openDevice()); return w; };
+    const whoRow = () => { const w = el('button', 'nu-who'); w.type = 'button'; w.append(icon('seat'), 'Angemeldet als: ', el('b', null, who.join(', '))); w.setAttribute('aria-label', 'Angemeldet als ' + who.join(', ') + '. PIN und Benachrichtigungen öffnen'); w.addEventListener('click', () => openDevice()); return w; };
     if (!loaded || conOver || (!mine.length && !waiting.length)) {
       if (who.length) { box.hidden = false; box.replaceChildren(whoRow()); } else { box.hidden = true; box.replaceChildren(); }
       return;
@@ -2011,7 +2057,7 @@
     if (isQuizName(t.spiel)) item(t.gruppen ? 'Gruppen ansehen / neu auslosen' : 'Gruppen auslosen', 'seat', () => ownerGroups(t));
     if (!closed) item('Anmeldung schließen', 'lock', async () => { if (await confirmDialog('Anmeldung schließen?', 'Niemand Neues kann sich mehr eintragen. Du kannst sie später wieder öffnen.', 'Schließen')) change('setTableStatus','Anmeldung geschlossen', t.id, 'geschlossen'); });
     else item('Anmeldung wieder öffnen', 'unlock', () => change('setTableStatus','Anmeldung wieder offen', t.id, 'offen'));
-    item('Wiedererkennung & PIN', 'leave', () => openDevice());
+    item('PIN & Benachrichtigungen', 'leave', () => openDevice());
     item('Tisch löschen', 'trash', async () => { if (await confirmDialog('„'+t.spiel+'“ löschen?', 'Der Spieltisch verschwindet für alle aus der Übersicht. Das lässt sich nicht rückgängig machen.', 'Endgültig löschen', true)) change('setTableStatus','Spieltisch gelöscht', t.id, 'geloescht'); }, 'danger');
     $('managemodal').showModal();
   }
@@ -2656,11 +2702,12 @@
   }
   async function openDevice(intro, prefillName){
     const has = anyMine();
-    $('device-h').textContent = prefillName ? 'Bist du ' + prefillName + '?' : has ? 'Wiedererkennung & PIN' : 'Schon eingetragen?';
+    $('device-h').textContent = prefillName ? 'Bist du ' + prefillName + '?' : has ? 'PIN & Benachrichtigungen' : 'Schon eingetragen?';
     $('device-sub').textContent = intro || (prefillName ? 'Dann gib deine PIN ein – danach bist du auf diesem Gerät wieder ' + prefillName + '.' : 'Mit Name und PIN erkennt dich die Pinnwand auf jedem Gerät wieder.');
     $('rec-error').textContent = ''; $('rec-name').value = prefillName || ''; $('rec-pin').value = '';
     $('pin-recover').hidden = has && !prefillName; $('pin-orga').hidden = !adminKey; $('pin-mine').hidden = true;
     if (!$('devicemodal').open) $('devicemodal').showModal();
+    renderPushSec();
     if (!$('pin-recover').hidden) (prefillName ? $('rec-pin') : $('rec-name')).focus();
     if (has && !prefillName) { renderPinList([]); try { renderPinList(await call('myPinNames', myNames(), auth())); } catch (_) {} }
   }
@@ -2698,6 +2745,7 @@
       $('devicemodal').close(); recovering = false;
       rememberPin(res.name); ls.set(KEY_NAME, res.name);
       lastJson = ''; clearCache(); await refresh(); toast('Willkommen, ' + res.name + '! Du bist auf diesem Gerät angemeldet.', false, 5000);
+      if (!retry) offerPush(false);
       // Die PIN ist bekannt: PIN-Felder ausblenden und leeren, dann die ursprüngliche Aktion wiederholen.
       $('joinpin').value = ''; $('erstellerpin').value = '';
       syncPinField('joinname', 'join-pin-f'); syncPinField('ersteller', 'ersteller-pin-f');
@@ -2872,6 +2920,7 @@
       const listed = await write(joinWait ? 'joinWaitlist' : 'joinTable', joining, name, $('joincomment').value, auth(), pin, pin ? $('joinnick').value.trim() : ''), res = listed.result;
       ls.set(KEY_NAME, name); rememberPin(name); $('joinmodal').close(); await applyList(listed);
       toast(joinWait ? 'Du stehst auf der Warteliste (Platz ' + ((res && res.platz) || 1) + '). Du rückst automatisch nach.' : joinedMsg(findT(joining)), false, joinWait ? 5000 : 0);
+      offerPush(joinWait);
     }
     catch (e) {
       if (e.data && e.data.pinName) { askPin(e.data.pinName, () => $('joinform').requestSubmit()); }
