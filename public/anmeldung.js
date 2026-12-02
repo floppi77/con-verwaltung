@@ -307,7 +307,32 @@ function showMine(o = {}) {
         try { mine = await api('anmeldung/meine/storno', {}, token()); showMine(); toast('Anmeldung storniert.'); } catch (e) { toast(e.message, 6000); } } }) : null,
       el('button', { class: 'btn btn-ghost', type: 'button', text: 'Andere Anmeldung', onclick: () => { store.set(''); mine = null; showForm(); } })),
     !m.canEdit && m.status !== 'cancelled' ? el('p', { class: 'help', text: 'Ändern geht nur noch über die Orga.' }) : null,
+    deleteCard(m),
   ].filter(Boolean));
+}
+
+/* ---------- Eigene Daten löschen ---------- */
+function deleteCard(m) {
+  const word = el('input', { type: 'text', maxlength: 10, placeholder: 'LÖSCHEN', autocomplete: 'off', 'aria-label': 'Zur Bestätigung LÖSCHEN eintippen' });
+  word.style.maxWidth = '12em';
+  const go = el('button', { class: 'btn btn-ghost danger-link', type: 'button', text: 'Anmeldung und Daten löschen', onclick: async () => {
+    if (word.value.trim().toUpperCase() !== 'LÖSCHEN') { word.focus(); return toast('Zur Bestätigung bitte LÖSCHEN eintippen.'); }
+    if (!confirm('Anmeldung ' + m.ref + ' mit allen Angaben endgültig löschen?' + (m.status !== 'cancelled' ? ' Dein Platz wird frei.' : ''))) return;
+    go.disabled = true;
+    try {
+      await api('anmeldung/meine/loeschen', { confirm: 'LÖSCHEN' }, token());
+      store.set(''); mine = null;
+      $('main').replaceChildren(el('div', { class: 'card vw-sec' }, el('h2', { text: 'Gelöscht' }),
+        el('p', { text: 'Deine Anmeldung und alle Angaben dazu sind gelöscht. Der persönliche Link gilt nicht mehr.' }),
+        el('div', { class: 'actions' }, el('a', { class: 'btn btn-ghost', href: '/c/' + SLUG, text: 'Zur Pinnwand' }))));
+      window.scrollTo(0, 0);
+    } catch (e) { toast(e.message, 7000); } finally { go.disabled = false; }
+  } });
+  return el('details', { class: 'card more' }, el('summary', { text: 'Meine Daten löschen' }),
+    el('div', { class: 'vw-sec', style: 'margin-top:10px' },
+      el('p', { class: 'help', text: 'Löscht deine Anmeldung mit allen Personen und Angaben endgültig.' + (m.status !== 'cancelled' ? ' Sie ist damit auch storniert.' : '') +
+        ' Was du auf der Pinnwand eingetragen hast, bleibt – das löschst du dort oder über die Orga.' + (m.paid ? ' Da deine Zahlung schon verbucht ist, geht das nur über die Orga.' : '') }),
+      el('div', { class: 'linkbox' }, word, go)));
 }
 
 /* ---------- Pinnwand-Zugang: angemeldete Personen kommen ohne Umweg auf die Pinnwand ---------- */

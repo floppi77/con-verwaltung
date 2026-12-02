@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.11.0 – Dezember 2026
+
+- **Meine Daten löschen:** Teilnehmende löschen ihre Anmeldung samt Angaben selbst („Meine Anmeldung“ › Meine Daten löschen; nicht wenn schon bezahlt).
+- **Namensschilder** zum Drucken (90 × 55 mm, 10 pro Seite, Nickname groß).
+- **Teilnehmerliste nach Anreisetag** für den Check-in.
+- Schmale Handys (ab 320 Pixel): nichts ragt mehr über den Rand.
+
 ## 0.10.0 – Dezember 2026
 
 - **Anmeldung zur Con:** Formular mit Begleitpersonen, Tagesgast oder Übernachtung, Zimmerarten, Verpflegung (vegetarisch/vegan), Kosten automatisch, Warteliste, „Meine Anmeldung“ zum Ändern und Stornieren.

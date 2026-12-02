@@ -14,7 +14,7 @@ import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue,
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate } from './regadmin';
 import { purgeBoard, purgeOverview, purgeRegistrations, qrCode } from './purge';
 import { mailingCreate, mailingOverview, mailingSendNow, mailingTest } from './rundmail';
-import { boardAccess, cancelRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
+import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
 import { addBroughtGame, addMessage, broughtGames, deleteBroughtGame, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, saveMeals, seen, stats, updateBroughtGame } from './extras';
@@ -83,6 +83,7 @@ const plain: Record<string, H> = {
   'GET anmeldung/meine': myRegistration,
   'POST anmeldung/meine': updateRegistration,
   'POST anmeldung/meine/storno': cancelRegistration,
+  'POST anmeldung/meine/loeschen': deleteRegistration,
   'POST anmeldung/link': resendLink,
   'POST anmeldung/pinnwand': boardAccess,
   'POST orga/anmeldung/einstellungen': saveRegSettings,

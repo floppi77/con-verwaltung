@@ -164,3 +164,28 @@ export function orgaHinweise(w, o) {
     '<footer><span>' + (orgaUrl ? 'Vertraulich – nur für die Orga der ' : 'Für die Orga der ') + esc(con.name) + '.</span></footer>';
   shell(w, con.name + ' – Orga-Hinweise' + (orgaUrl ? ' (vertraulich)' : ''), c, '<div class="page">' + body + '</div>');
 }
+
+/** Namensschilder: 10 je A4-Seite (90 × 55 mm, Visitenkartengröße, passt in übliche Namensschild-Hüllen), mit Schnittlinien. */
+export function nameBadges(w, o) {
+  const { people, conName, logo, c } = o;
+  const badge = p => {
+    const big = p.nickname || p.firstName, small = p.firstName + ' ' + p.lastName;
+    return '<div class="badge"><div class="top"><img src="' + esc(logo) + '" alt=""><span>' + esc(conName) + '</span></div>' +
+      '<div class="name' + ([...big].length > 10 ? ' long' : '') + '">' + esc(big) + '</div>' + (big !== small ? '<div class="full">' + esc(small) + '</div>' : '') + '</div>';
+  };
+  const pages = [];
+  for (let i = 0; i < people.length; i += 10) pages.push(people.slice(i, i + 10));
+  const extra = `.sheet{width:210mm;height:297mm;margin:12px auto;background:#fff;padding:11mm 15mm;display:grid;grid-template-columns:90mm 90mm;grid-auto-rows:55mm;align-content:start;box-shadow:0 2px 12px rgb(0 0 0/.2);break-after:page}
+.badge{border:.3mm dashed #aaa;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4mm 5mm;overflow:hidden;position:relative}
+.badge .top{position:absolute;top:0;left:0;right:0;height:11mm;background:${c.brand};color:#fff;display:flex;align-items:center;gap:2.5mm;padding:0 4mm;font-weight:700;font-size:9pt}
+.badge .top img{width:7mm;height:7mm;border-radius:50%;background:#fff;padding:.4mm;object-fit:contain}
+.badge .name{margin-top:8mm;font-size:30pt;font-weight:900;line-height:1.05;color:#17231c;max-width:100%;overflow-wrap:anywhere}
+.badge .name.long{font-size:22pt}
+.badge .full{margin-top:1.5mm;font-size:11pt;color:#5b6a60}
+@media print{.sheet{margin:0;box-shadow:none}}`;
+  w.document.open();
+  w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(conName) + ' – Namensschilder</title><style>' + css(c) + extra + '</style></head><body>' +
+    '<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>' + people.length + ' Namensschilder · 90 × 55 mm, an den gestrichelten Linien ausschneiden. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>' +
+    pages.map(pg => '<div class="sheet">' + pg.map(badge).join('') + '</div>').join('') + '</body></html>');
+  w.document.close(); w.focus();
+}

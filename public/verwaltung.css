@@ -16,7 +16,7 @@
 .vw-nav a:hover{background:var(--surface-2)}
 .vw-nav a[aria-current=page]{background:var(--brand-soft);color:var(--brand-ink)}
 .vw-nav a .chev{margin-left:auto;color:var(--faint);display:none}
-.vw-main{display:grid;gap:16px;min-width:0}
+.vw-main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .vw-main:focus{outline:none}
 .vw-main h2{margin:0;font-size:22px}
 .vw-head{display:grid;gap:4px}
@@ -113,13 +113,13 @@ details.reg[open]>summary .chev{transform:rotate(90deg)}
 .reg-money.paid{color:var(--brand-ink)}
 .badge.ghost{background:var(--surface-2);color:var(--muted);font-style:italic}
 .badge.cancelled{background:var(--surface-2);color:var(--faint);text-decoration:line-through}
-.reg-body{border-top:1px solid var(--border);padding:14px;display:grid;gap:14px;background:var(--surface-2)}
-.persons{display:grid;gap:8px}
-.per{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:grid;gap:4px}
-.per-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.reg-body{border-top:1px solid var(--border);padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;background:var(--surface-2)}
+.persons{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.per{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;overflow-wrap:anywhere}
+.per-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;min-width:0}
 .per-h small{color:var(--muted)}
 .per-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px}
-.per-tools select{width:auto!important;min-width:200px;flex:1 1 200px}
+.per-tools select{width:auto!important;min-width:min(200px,100%);max-width:100%;flex:1 1 200px}
 .room-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
 .room-box{border:1px solid var(--border);border-radius:12px;padding:10px;display:grid;gap:6px;background:var(--surface)}
 .room-box.full{background:var(--surface-2)}

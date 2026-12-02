@@ -2,6 +2,7 @@
 // Anmeldung über die Pinnwand: Admin-Anmeldung oder Orga-Link (gleiche Sitzung, gleicher Browser-Speicher).
 // Phase 9e: die Pinnwand-Einstellungen stehen hier mit (verwaltung-pinnwand.js).
 import { pinSections } from './verwaltung-pinnwand.js';
+import { nameBadges, themeColors } from './verwaltung-druck.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
 const API = '/api/c/' + SLUG + '/';
@@ -554,12 +555,13 @@ function printList(title, head, rows, o = {}) {
     '@page{size:A4;margin:14mm}body{font:11pt/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
     'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 7px;text-align:left;vertical-align:top}th{background:#eee;font-size:9.5pt}tr{break-inside:avoid}td.box{width:16mm;text-align:center;font-size:14pt}' +
     '.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 12px}.head p{margin:0}.legend{font-size:9pt;color:#333;border:1px solid #bbb;border-radius:4px;padding:2px 7px;white-space:nowrap}' +
-    'body.compact{font-size:9.5pt}body.compact th,body.compact td{padding:4px 5px}body.compact td.box{width:11mm;font-size:13pt}td.na{text-align:center;color:#999}thead{display:table-header-group}' +
+    'tr.grp th{background:#ddd;font-size:10.5pt;text-align:left;padding:6px 7px}body.compact{font-size:9.5pt}body.compact th,body.compact td{padding:4px 5px}body.compact td.box{width:11mm;font-size:13pt}td.na{text-align:center;color:#999}thead{display:table-header-group}' +
     '.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}button{font:inherit;padding:8px 14px}</style></head><body>' +
     '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>' + escH(title) + '</h1>' +
-    '<div class="head"><p>' + escH(list.conName) + ' · Stand ' + escH(stamp) + ' · ' + rows.length + ' Einträge</p>' + (o.legend ? '<span class="legend">' + escH(o.legend) + '</span>' : '') + '</div>' +
+    '<div class="head"><p>' + escH(list.conName) + ' · Stand ' + escH(stamp) + ' · ' + (o.count ?? rows.length) + ' Einträge</p>' + (o.legend ? '<span class="legend">' + escH(o.legend) + '</span>' : '') + '</div>' +
     '<table><thead><tr>' + head.map(h => '<th>' + escH(h) + '</th>').join('') + '</tr></thead><tbody>' +
-    rows.map(r => '<tr>' + r.map(c => c === '☐' ? '<td class="box">☐</td>' : c === '–' ? '<td class="na">–</td>' : '<td>' + escH(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></body></html>');
+    rows.map(r => r.group ? '<tr class="grp"><th colspan="' + head.length + '">' + escH(r.group) + '</th></tr>'
+      : '<tr>' + r.map(c => c === '☐' ? '<td class="box">☐</td>' : c === '–' ? '<td class="na">–</td>' : '<td>' + escH(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></body></html>');
   if (o.compact) w.document.body.classList.add('compact');
   w.document.close(); w.focus();
   setTimeout(() => { try { w.print(); } catch { /* Knopf im Fenster */ } }, 300);
@@ -572,16 +574,34 @@ function keyList(byRoom) {
     .map(p => byRoom ? [p.roomLabel || '– noch kein Zimmer –', lastFirst(p), nightsTxt(p.days), '☐', '☐'] : [lastFirst(p), p.roomLabel || '– noch kein Zimmer –', nightsTxt(p.days), '☐', '☐']);
   printList('Schlüsselausgabe' + (byRoom ? ' nach Zimmer' : ''), byRoom ? ['Zimmer', 'Name', 'Nächte', 'Schlüssel aus', 'zurück'] : ['Name', 'Zimmer', 'Nächte', 'Schlüssel aus', 'zurück'], rows);
 }
-/** Alles auf einem Blatt: Teilnehmende, Check-in, Schlüsselausgabe und Essen. Tagesgäste bekommen keine Schlüssel-Kästchen. */
-function peopleList(byRoom) {
+/** Alles auf einem Blatt: Teilnehmende, Check-in, Schlüsselausgabe und Essen. Tagesgäste bekommen keine Schlüssel-Kästchen.
+ *  sort: 'name' | 'room' | 'arrival' (nach Anreisetag gruppiert – für den Check-in). */
+function peopleList(sort) {
   const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons.map(p => ({ ...p, paid: !!r.paidMs || r.amount === 0 })));
-  people.sort(byRoom ? (a, b) => (a.roomLabel || '~').localeCompare(b.roomLabel || '~', 'de', { numeric: true }) || sortName(a, b) : sortName);
+  const arrival = p => p.days.slice().sort()[0] || '';
+  people.sort(sort === 'room' ? (a, b) => (a.roomLabel || '~').localeCompare(b.roomLabel || '~', 'de', { numeric: true }) || sortName(a, b)
+    : sort === 'arrival' ? (a, b) => arrival(a).localeCompare(arrival(b)) || sortName(a, b) : sortName);
   const night = p => p.stay === 'night';
-  printList('Teilnehmerliste', ['Name', 'Art', 'Nächte / Tage', 'Zimmer', 'Essen', 'bezahlt', 'da', 'Schlüssel aus', 'zurück'],
-    people.map(p => [lastFirst(p), night(p) ? 'ÜN' : 'TG', night(p) ? nightsTxt(p.days) : p.days.map(d => fmtDate(d).split(',')[0]).join(', '),
-      night(p) ? p.roomLabel || 'noch offen' : '–', p.meals ? 'ja' + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') : 'nein', p.paid ? 'ja' : 'offen',
-      '☐', night(p) ? '☐' : '–', night(p) ? '☐' : '–']),
-    { legend: 'ÜN = Übernachtung · TG = Tagesgast', compact: true });
+  const row = p => [lastFirst(p), night(p) ? 'ÜN' : 'TG', night(p) ? nightsTxt(p.days) : p.days.map(d => fmtDate(d).split(',')[0]).join(', '),
+    night(p) ? p.roomLabel || 'noch offen' : '–', p.meals ? 'ja' + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') : 'nein', p.paid ? 'ja' : 'offen',
+    '☐', night(p) ? '☐' : '–', night(p) ? '☐' : '–'];
+  const rows = [];
+  people.forEach((p, i) => {
+    if (sort === 'arrival' && (i === 0 || arrival(people[i - 1]) !== arrival(p))) { const n = people.filter(x => arrival(x) === arrival(p)).length; rows.push({ group: 'Anreise ' + fmtDate(arrival(p)) + ' – ' + n + (n === 1 ? ' Person' : ' Personen') }); }
+    rows.push(row(p));
+  });
+  printList('Teilnehmerliste' + (sort === 'arrival' ? ' nach Anreisetag' : ''), ['Name', 'Art', 'Nächte / Tage', 'Zimmer', 'Essen', 'bezahlt', 'da', 'Schlüssel aus', 'zurück'],
+    rows, { legend: 'ÜN = Übernachtung · TG = Tagesgast', compact: true, count: people.length });
+}
+/** Namensschilder für alle Angemeldeten (Nickname groß, sonst Vorname). */
+async function badges() {
+  const w = window.open('', '_blank');
+  if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
+  w.document.write('<p style="font:16px system-ui;padding:20px">Wird vorbereitet …</p>');
+  const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).sort(sortName);
+  const theme = (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen';
+  const logo = data.con.logoUrl ? (/^https?:/.test(data.con.logoUrl) ? data.con.logoUrl : location.origin + data.con.logoUrl) : location.origin + '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(theme);
+  nameBadges(w, { people, conName: data.con.name, logo, c: await themeColors(SLUG) });
 }
 function secExport() {
   if (!list) return loading();
@@ -592,8 +612,12 @@ function secExport() {
       el('div', null, el('button', { class: 'btn btn-primary', type: 'button', onclick: downloadCsv }, 'CSV herunterladen'))),
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Teilnehmerliste (alles auf einem Blatt)' }),
       help('Alle ' + n + ' angemeldeten Personen mit Art (ÜN/TG), Nächten bzw. Tagen, Zimmer, Essen, bezahlt und Kästchen für Check-in, Schlüssel aus und zurück. Öffnet eine Druckansicht – dort „Drucken“ oder „Als PDF sichern“.'),
-      el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => peopleList(false) }, 'Nach Name'),
-        el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => peopleList(true) }, 'Nach Zimmer'))),
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => peopleList('name') }, 'Nach Name'),
+        el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => peopleList('room') }, 'Nach Zimmer'),
+        el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => peopleList('arrival') }, 'Nach Anreisetag'))),
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Namensschilder' }),
+      help('Ein Schild je angemeldeter Person, 90 × 55 mm (passt in übliche Namensschild-Hüllen), 10 pro A4-Seite. Groß steht der Nickname, sonst der Vorname.'),
+      el('div', null, el('button', { class: 'btn btn-ghost', type: 'button', onclick: badges }, 'Namensschilder öffnen'))),
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Nur Schlüsselausgabe' }),
       help('Nur die Übernachtungsgäste mit Zimmer und Kästchen zum Abhaken.'),
       el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => keyList(false) }, 'Nach Name'),

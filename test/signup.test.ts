@@ -136,3 +136,20 @@ it('Anmeldung 9b: geschlossen, noch nicht offen, Orga darf trotzdem eintragen', 
   expect((await call(C + 'anmeldung')).data.state).toBe('closed');
   expect((await call(C + 'anmeldung', { email: 'pia@example.org', persons: [p] })).data.error).toMatch(/geschlossen/);
 });
+
+it('Anmeldung selbst löschen: nur mit LÖSCHEN, nicht wenn bezahlt; danach weg', async () => {
+  const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+  const C = 'c/herbst/', T = { token: admin };
+  const p = { firstName: 'Lena', lastName: 'Lösch', stay: 'day', days: [day(31)], meals: true, diet: 'normal' };
+  const a = await call(C + 'anmeldung', { email: 'loesch@example.org', persons: [p] }, { token: admin });
+  expect(a.status).toBe(201);
+  const R = { reg: a.data.token };
+  expect((await call(C + 'anmeldung/meine/loeschen', { confirm: 'ja' }, R)).status).toBe(400);
+  const list = (await call(C + 'orga/anmeldung/liste', undefined, T)).data, id = list.registrations.find((r: any) => r.email === 'loesch@example.org').id;
+  await call(C + 'orga/anmeldung/reg/' + id, { paid: true }, T);
+  expect((await call(C + 'anmeldung/meine/loeschen', { confirm: 'LÖSCHEN' }, R)).data.error).toMatch(/Zahlung/);
+  await call(C + 'orga/anmeldung/reg/' + id, { paid: false }, T);
+  expect((await call(C + 'anmeldung/meine/loeschen', { confirm: 'LÖSCHEN' }, R)).data).toEqual({ ok: true, deleted: true });
+  expect((await call(C + 'anmeldung/meine', undefined, R)).status).toBeGreaterThanOrEqual(400);
+  expect((await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.some((r: any) => r.email === 'loesch@example.org')).toBe(false);
+});

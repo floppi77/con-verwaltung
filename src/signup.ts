@@ -273,6 +273,23 @@ export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
   return json(await view(env, con, (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!));
 }
 
+/**
+ * Anmeldung samt Daten selbst löschen (Recht auf Löschung). Eine noch gültige Anmeldung wird dabei storniert.
+ * Nicht möglich, wenn schon bezahlt ist (die Orga muss das klären) oder eine bestätigte Anmeldung nach der Änderungsfrist.
+ */
+export async function deleteRegistration(req: Request, env: Env, con: ConRow) {
+  const reg = await regOf(req, env, con), s = await loadRegSettings(env, con);
+  if (String((await readBody(req)).confirm ?? '') !== 'LÖSCHEN') fail(400, 'Zur Bestätigung bitte LÖSCHEN eintippen.');
+  if (reg.paid_ms) fail(409, 'Deine Zahlung ist schon verbucht – bitte wende dich an die Orga, damit sie das mit dir klärt.');
+  if (reg.status === 'confirmed' && Date.now() >= windowOf(s, con).editUntil) fail(403, 'Die Frist zum Ändern und Stornieren ist vorbei – bitte wende dich an die Orga.');
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM mailing_recipients WHERE registration_id = ?').bind(reg.id),
+    env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
+    env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id),
+  ]);
+  return json({ ok: true, deleted: true });
+}
+
 /** Link neu schicken: neuer Schlüssel (der alte Link gilt dann nicht mehr). Antwort immer gleich. */
 export async function resendLink(req: Request, env: Env, con: ConRow, url: URL) {
   const email = String((await readBody(req)).email ?? '').trim().toLowerCase();

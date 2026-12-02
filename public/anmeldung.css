@@ -1,6 +1,6 @@
 /* Anmeldeseite einer Con – baut auf style.css und verwaltung.css auf */
 .vw.reg{max-width:760px;padding-bottom:64px}
-.reg-main{display:grid;gap:16px;padding-top:18px}
+.reg-main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding-top:18px}
 .reg-main:focus{outline:none}
 .reg-main h2{margin:0;font-size:22px}
 .reg-main h3{margin:0;font-size:17px}
@@ -10,7 +10,7 @@
 .banner.ok{background:var(--brand-soft);color:var(--brand-ink)}
 .banner b{display:block;font-size:16px}
 .person{display:grid;gap:14px}
-.person-h{display:flex;align-items:center;gap:10px}
+.person-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .person-h h3{flex:1}
 .days{display:flex;flex-wrap:wrap;gap:8px}
 .days label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface);font-weight:600;font-size:14px;cursor:pointer}
