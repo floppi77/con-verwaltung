@@ -1,0 +1,192 @@
+import type { Env } from './env';
+import { ApiError, json, readBody } from './http';
+import { type ConRow, range, requireOrga } from './con';
+import { multiline } from './rules';
+import { randomToken, sha256Hex } from './crypto';
+import { mailBudget, mailCfg, sendMail } from './mail';
+import { whenText } from './tz';
+import { cents, euro, loadRegSettings } from './registration';
+
+/**
+ * Phase 9c: Anmeldungen verwalten (nur Orga) – Liste mit Summen, Status (Nachrücken wählt die Orga, Ghosten),
+ * bezahlt, Betrag festsetzen, Orga-Bemerkung, Zimmer zuweisen, Check-in, löschen, CSV.
+ */
+const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
+const STATUS = ['confirmed', 'waitlist', 'ghost', 'cancelled'] as const;
+
+interface Reg { id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
+  paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number }
+interface Per { id: string; registration_id: string; sort: number; first_name: string; last_name: string; nickname: string; email: string | null; stay: string; days: string;
+  lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null }
+
+async function loadAll(env: Env, con: ConRow) {
+  const [regs, pers, types, rooms] = await Promise.all([
+    env.DB.prepare('SELECT * FROM registrations WHERE con_id = ? ORDER BY created_ms').bind(con.id).all<Reg>(),
+    env.DB.prepare('SELECT * FROM registrants WHERE con_id = ? ORDER BY registration_id, sort').bind(con.id).all<Per>(),
+    env.DB.prepare('SELECT id, name, short, beds, sort FROM lodging_types WHERE con_id = ? ORDER BY sort, name').bind(con.id).all<{ id: string; name: string; short: string; beds: number; sort: number }>(),
+    env.DB.prepare('SELECT id, type_id, label, sort FROM lodgings WHERE con_id = ? ORDER BY sort').bind(con.id).all<{ id: string; type_id: string; label: string; sort: number }>(),
+  ]);
+  return { regs: regs.results, pers: pers.results, types: types.results, rooms: rooms.results };
+}
+const refOf = (prefix: string, n: number) => (prefix ? prefix + '-' : '') + String(n).padStart(4, '0');
+
+/** Orga: alle Anmeldungen mit Personen, Zimmern und Summen. */
+export async function regList(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const [s, d] = await Promise.all([loadRegSettings(env, con), loadAll(env, con)]);
+  const statusOf = new Map(d.regs.map(r => [r.id, r.status]));
+  const typeName = new Map(d.types.map(t => [t.id, t.name])), roomLabel = new Map(d.rooms.map(r => [r.id, r.label]));
+  const byReg = new Map<string, Per[]>();
+  for (const p of d.pers) { if (!byReg.has(p.registration_id)) byReg.set(p.registration_id, []); byReg.get(p.registration_id)!.push(p); }
+  const person = (p: Per) => ({
+    id: p.id, firstName: p.first_name, lastName: p.last_name, nickname: p.nickname, email: p.email, stay: p.stay, days: JSON.parse(p.days || '[]'),
+    lodgingTypeId: p.lodging_type_id, typeName: p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', lodgingId: p.lodging_id, roomLabel: p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
+    meals: !!p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommate_wish, checkedInMs: p.checked_in_ms,
+  });
+  const registrations = d.regs.map(r => ({
+    id: r.id, ref: refOf(s.refPrefix, r.ref_no), refNo: r.ref_no, email: r.email, status: r.status, statusMs: r.status_ms, createdMs: r.created_ms, updatedMs: r.updated_ms,
+    note: r.note, orgaNote: r.orga_note, amount: r.amount_override ?? r.amount, amountCalc: r.amount, amountOverride: r.amount_override,
+    paidMs: r.paid_ms, paidAmount: r.paid_amount, inviteOk: !!r.invite_ok, persons: (byReg.get(r.id) || []).map(person),
+  }));
+  // Summen: nur bestätigte Anmeldungen zählen
+  const conf = d.pers.filter(p => statusOf.get(p.registration_id) === 'confirmed');
+  const r = range(con), days = r.days.map(x => x.date), nights = days.slice(0, -1);
+  const perNight = nights.map(n => conf.filter(p => p.stay === 'night' && JSON.parse(p.days).includes(n)).length);
+  const perDay = days.map(x => conf.filter(p => p.stay === 'day' && JSON.parse(p.days).includes(x)).length);
+  const used = new Map<string, number>();
+  for (const p of d.pers) if (p.lodging_id && statusOf.get(p.registration_id) !== 'cancelled') used.set(p.lodging_id, (used.get(p.lodging_id) || 0) + 1);
+  const booked = new Map<string, number>();
+  for (const p of conf) if (p.stay === 'night' && p.lodging_type_id) booked.set(p.lodging_type_id, (booked.get(p.lodging_type_id) || 0) + 1);
+  const confRegs = d.regs.filter(x => x.status === 'confirmed'), due = confRegs.reduce((a, x) => a + (x.amount_override ?? x.amount), 0);
+  const paid = confRegs.filter(x => x.paid_ms).reduce((a, x) => a + (x.paid_amount ?? x.amount_override ?? x.amount), 0);
+  const persons = (st: string) => d.pers.filter(p => statusOf.get(p.registration_id) === st).length;
+  return json({
+    refPrefix: s.refPrefix, maxPeople: s.maxPeople, days, nights, timeZone: con.time_zone, conName: con.name,
+    registrations,
+    lodgingTypes: d.types.map(t => ({ id: t.id, name: t.name, short: t.short, beds: t.beds, booked: booked.get(t.id) || 0,
+      rooms: d.rooms.filter(x => x.type_id === t.id).map(x => ({ id: x.id, label: x.label, used: used.get(x.id) || 0 })) })),
+    summary: {
+      persons: { confirmed: persons('confirmed'), waitlist: persons('waitlist'), ghost: persons('ghost'), cancelled: persons('cancelled') },
+      perNight, perDay,
+      meals: { total: conf.filter(p => p.meals).length, veg: conf.filter(p => p.meals && p.diet === 'veg').length, vegan: conf.filter(p => p.meals && p.diet === 'vegan').length },
+      noRoom: conf.filter(p => p.stay === 'night' && !p.lodging_id).length,
+      checkedIn: conf.filter(p => p.checked_in_ms).length,
+      money: { due, paid, open: due - paid, openCount: confRegs.filter(x => !x.paid_ms && (x.amount_override ?? x.amount) > 0).length },
+    },
+  });
+}
+
+async function regRow(env: Env, con: ConRow, id: string) {
+  return (await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(id, con.id).first<Reg>()) || fail(404, 'Diese Anmeldung gibt es nicht mehr.');
+}
+
+/** Mail an die Person, wenn sie nachrückt – mit neuem Link (der alte gilt dann nicht mehr). */
+async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string) {
+  if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
+  const s = await loadRegSettings(env, con), token = randomToken();
+  await env.DB.prepare('UPDATE registrations SET token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
+  const first = (await env.DB.prepare('SELECT first_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string }>())?.first_name || '';
+  const amount = reg.amount_override ?? reg.amount, ref = refOf(s.refPrefix, reg.ref_no);
+  const body = 'Hallo ' + first + ',\n\ngute Nachricht: Für „' + con.name + '“ ist ein Platz frei geworden – du bist jetzt angemeldet (' + ref + ').' +
+    (amount > 0 ? '\n\nBetrag: ' + euro(amount) + '\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + s.paymentText : '') : '') +
+    '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';
+  try { await sendMail(env, reg.email, 'Du bist dabei – ' + con.name, body); return true; } catch (e) { console.error('mail', e); return false; }
+}
+
+/** Orga ändert eine Anmeldung: Status, bezahlt, Betrag, Bemerkung. Nachrücken nur hier – nie automatisch. */
+export async function regUpdate(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const reg = await regRow(env, con, id), b = await readBody(req), now = Date.now(), stmts: D1PreparedStatement[] = [], warnings: string[] = [];
+  let mailed: boolean | null = null;
+  if (b.status !== undefined && b.status !== reg.status) {
+    const st = String(b.status);
+    if (!(STATUS as readonly string[]).includes(st)) fail(400, 'Ungültiger Status.');
+    stmts.push(env.DB.prepare('UPDATE registrations SET status = ?, status_ms = ?, updated_ms = ? WHERE id = ?').bind(st, now, now, reg.id));
+    if (st !== 'confirmed') stmts.push(env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE registration_id = ?').bind(reg.id)); // Zimmer werden frei
+    if (st === 'confirmed') {
+      // Hinweis, wenn die Höchstzahl oder Betten überschritten werden – die Orga darf das bewusst
+      const s = await loadRegSettings(env, con);
+      const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.con_id = ? AND g.status = 'confirmed'`).bind(con.id).first<{ n: number }>();
+      const mine = await env.DB.prepare('SELECT COUNT(*) AS n FROM registrants WHERE registration_id = ?').bind(reg.id).first<{ n: number }>();
+      if (s.maxPeople !== null && (n?.n || 0) + (mine?.n || 0) > s.maxPeople) warnings.push('Damit sind es mehr Teilnehmende als die Höchstzahl (' + s.maxPeople + ').');
+      const over = await env.DB.prepare(`SELECT t.name, t.beds * (SELECT COUNT(*) FROM lodgings l WHERE l.type_id = t.id) AS cap,
+          (SELECT COUNT(*) FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.lodging_type_id = t.id AND p.stay = 'night' AND (g.status = 'confirmed' OR g.id = ?2)) AS used
+        FROM lodging_types t WHERE t.con_id = ?1`).bind(con.id, reg.id).all<{ name: string; cap: number; used: number }>();
+      for (const o of over.results) if (o.used > o.cap) warnings.push('„' + o.name + '“ ist damit überbucht (' + o.used + ' von ' + o.cap + ' Betten).');
+    }
+  }
+  if (b.orgaNote !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET orga_note = ? WHERE id = ?').bind(multiline(b.orgaNote, 2000), reg.id));
+  if (b.amountOverride !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(b.amountOverride === null || b.amountOverride === '' ? null : cents(b.amountOverride, 'Betrag'), reg.id));
+  if (b.paid !== undefined) {
+    const amt = b.paidAmount === undefined || b.paidAmount === null || b.paidAmount === '' ? null : cents(b.paidAmount, 'Bezahlter Betrag');
+    stmts.push(b.paid ? env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ? WHERE id = ?').bind(reg.paid_ms || now, amt, reg.id)
+      : env.DB.prepare('UPDATE registrations SET paid_ms = NULL, paid_amount = NULL WHERE id = ?').bind(reg.id));
+  }
+  if (!stmts.length) fail(400, 'Nichts zu ändern.');
+  await env.DB.batch(stmts);
+  if (b.status === 'confirmed' && reg.status !== 'confirmed' && b.notify !== false) mailed = await promotedMail(env, con, reg, new URL(req.url).origin);
+  return json({ ok: true, warnings, mailed });
+}
+
+/** Spam oder Testeintrag endgültig entfernen. */
+export async function regDelete(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const reg = await regRow(env, con, id);
+  if (String((await readBody(req)).confirm ?? '') !== String(reg.ref_no)) fail(400, 'Zum Löschen bitte die Nummer der Anmeldung bestätigen.');
+  await env.DB.batch([env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id), env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id)]);
+  return json({ ok: true });
+}
+
+async function perRow(env: Env, con: ConRow, id: string) {
+  return (await env.DB.prepare('SELECT p.*, g.status FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.id = ? AND p.con_id = ?').bind(id, con.id)
+    .first<Per & { status: string }>()) || fail(404, 'Diese Person gibt es nicht mehr.');
+}
+
+/** Zimmer zuweisen (oder mit null freigeben). Nur bestätigte Übernachtungsgäste; ein Zimmer hat so viele Plätze wie Betten. */
+export async function assignRoom(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const p = await perRow(env, con, id), b = await readBody(req), room = b.lodgingId ? String(b.lodgingId) : null;
+  if (room) {
+    if (p.status !== 'confirmed') fail(409, 'Zimmer gibt es nur für bestätigte Anmeldungen.');
+    if (p.stay !== 'night') fail(409, 'Tagesgäste bekommen kein Zimmer.');
+    const r = await env.DB.prepare('SELECT l.id, l.label, l.type_id, t.beds, t.name FROM lodgings l JOIN lodging_types t ON t.id = l.type_id WHERE l.id = ? AND l.con_id = ?').bind(room, con.id)
+      .first<{ id: string; label: string; type_id: string; beds: number; name: string }>() || fail(404, 'Dieses Zimmer gibt es nicht mehr.');
+    const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.lodging_id = ? AND g.status != 'cancelled' AND p.id != ?`)
+      .bind(room, p.id).first<{ n: number }>();
+    if ((n?.n || 0) >= r!.beds) fail(409, 'Zimmer „' + r!.label + '“ ist schon voll (' + r!.beds + (r!.beds === 1 ? ' Bett' : ' Betten') + ').');
+    const warn = p.lodging_type_id && p.lodging_type_id !== r!.type_id ? ['Gebucht war eine andere Zimmerart – der Betrag ändert sich dadurch nicht.'] : [];
+    await env.DB.prepare('UPDATE registrants SET lodging_id = ? WHERE id = ?').bind(room, p.id).run();
+    return json({ ok: true, warnings: warn });
+  }
+  await env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE id = ?').bind(p.id).run();
+  return json({ ok: true, warnings: [] });
+}
+
+/** Vor Ort: angekommen ja/nein. */
+export async function checkIn(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const p = await perRow(env, con, id), on = (await readBody(req)).in !== false;
+  await env.DB.prepare('UPDATE registrants SET checked_in_ms = ? WHERE id = ?').bind(on ? (p.checked_in_ms || Date.now()) : null, p.id).run();
+  return json({ ok: true });
+}
+
+/** CSV für Haus, Küche, Kasse (Semikolon, UTF-8 mit BOM – öffnet sich in Excel direkt richtig). */
+export async function regCsv(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const [s, d] = await Promise.all([loadRegSettings(env, con), loadAll(env, con)]);
+  const reg = new Map(d.regs.map(r => [r.id, r])), typeName = new Map(d.types.map(t => [t.id, t.name])), roomLabel = new Map(d.rooms.map(r => [r.id, r.label]));
+  const ST: Record<string, string> = { confirmed: 'angemeldet', waitlist: 'Warteliste', ghost: 'geghostet', cancelled: 'storniert' };
+  const DI: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
+  const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const rows = [['Nummer', 'Status', 'Angemeldet am', 'Vorname', 'Nachname', 'Nickname', 'E-Mail', 'Art', 'Tage/Nächte', 'Zimmerart', 'Zimmer', 'Essen', 'Ernährung', 'Allergien',
+    'Zimmerwunsch', 'Betrag Anmeldung', 'Bezahlt', 'Bemerkung', 'Orga-Bemerkung', 'Einladungen ok']];
+  for (const p of d.pers) {
+    const r = reg.get(p.registration_id)!, first = p.sort === 0;
+    rows.push([refOf(s.refPrefix, r.ref_no), ST[r.status] || r.status, whenText(r.created_ms, con.time_zone), p.first_name, p.last_name, p.nickname, p.email || (first ? r.email : ''),
+      p.stay === 'night' ? 'Übernachtung' : 'Tagesgast', JSON.parse(p.days).join(', '), p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
+      p.meals ? 'ja' : 'nein', DI[p.diet] ?? p.diet, p.allergies, p.roommate_wish,
+      first ? ((r.amount_override ?? r.amount) / 100).toFixed(2).replace('.', ',') : '', first ? (r.paid_ms ? 'ja' : 'nein') : '', first ? r.note : '', first ? r.orga_note : '', first ? (r.invite_ok ? 'ja' : 'nein') : '']);
+  }
+  const csv = '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n') + '\r\n';
+  return new Response(csv, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="anmeldungen-' + con.slug + '.csv"', 'cache-control': 'no-store' } });
+}

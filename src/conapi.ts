@@ -10,6 +10,7 @@ import { chatUnread, getChat, postChat } from './chat';
 import { subscribe, unsubscribe } from './push';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
+import { assignRoom, checkIn, regCsv, regDelete, regList, regUpdate } from './regadmin';
 import { cancelRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
@@ -57,6 +58,8 @@ const plain: Record<string, H> = {
   'GET meals/mine': myMeals,
   'POST orga/mealpolls': saveMealPoll,
   'GET orga/anmeldung': getRegAdmin,
+  'GET orga/anmeldung/liste': regList,
+  'GET orga/anmeldung/csv': regCsv,
   'GET anmeldung': signupForm,
   'POST anmeldung': signup,
   'GET anmeldung/meine': myRegistration,
@@ -127,6 +130,10 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   if (m && req.method === 'POST') return answerMeal(req, env, con, m[1]);
   m = rest.match(/^orga\/mealpolls\/([0-9a-f-]{36})\/(delete|report)$/);
   if (m) return (m[2] === 'delete' ? deleteMealPoll : mealReport)(req, env, con, m[1]);
+  m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})(\/delete)?$/);
+  if (m && req.method === 'POST') return (m[2] ? regDelete : regUpdate)(req, env, con, m[1]);
+  m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/(zimmer|checkin)$/);
+  if (m && req.method === 'POST') return (m[2] === 'zimmer' ? assignRoom : checkIn)(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/(zimmerarten|zimmer)\/([0-9a-f-]{36})(\/delete)?$/);
   if (m && req.method === 'POST') {
     if (m[1] === 'zimmerarten' && m[3]) return deleteLodgingType(req, env, con, m[2]);
