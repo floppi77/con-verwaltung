@@ -231,7 +231,8 @@ table.kitchen td.na{color:var(--faint)}
 :root[data-theme="dark"] .diet-list{background:#14260f;border-color:#3f6b30;color:#cdeebf}
 
 /* Anmeldungen: Auswahl für Zusage/Warteliste */
-.reg-row{display:grid;grid-template-columns:34px minmax(0,1fr);gap:6px;align-items:start}
+.reg-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:6px;align-items:start}
+.reg-mail{min-height:52px;font-size:18px;padding:0 10px}
 .reg-pick{display:flex;align-items:center;justify-content:center;min-height:52px;cursor:pointer}
 .reg-pick input{width:22px;height:22px;accent-color:var(--brand)}
 .decide{border:2px solid var(--brand);background:var(--brand-soft)}

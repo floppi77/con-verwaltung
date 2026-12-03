@@ -517,7 +517,7 @@ export function pinSections(k) {
       }) : null;
       return el('div', { class: 'type' }, el('div', { class: 'type-h' },
         el('span', { class: 'grow' }, el('b', { text: m.subject }),
-          el('small', { text: new Date(m.createdMs).toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' · ' + (rm.audiences[m.audience] || m.audience) }),
+          el('small', { text: new Date(m.createdMs).toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' · ' + ((rm.audiences || {})[m.audience] || (rm.decisions || {})[m.audience] || m.audience) }),
           el('small', { text: m.sent + ' von ' + m.total + ' verschickt' + (m.waiting ? ' · ' + m.waiting + ' warten' : '') + (m.skipped ? ' · ' + m.skipped + ' übersprungen' : '') + (m.failed ? ' · ' + m.failed + ' fehlgeschlagen' : '') })),
         more));
     });

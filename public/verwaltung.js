@@ -588,7 +588,11 @@ function regCard(r, pos) {
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Bezahlt', checked: !!r.paidMs, onchange: e => act('orga/anmeldung/reg/' + r.id, { paid: e.target.checked }, e.target.checked ? 'Als bezahlt markiert.' : 'Nicht mehr bezahlt.') })) : null)),
     accessBox(r),
     el('div', { class: 'actions' }, statusButtons(r))));
-  return pick ? el('div', { class: 'reg-row' }, pick, d) : d;
+  // ✉️ direkt neben dem Namen: Mail an diese Anmeldung (klappt die Karte mit dem Mailfeld auf)
+  const quick = list.mailReady ? el('button', { class: 'btn btn-ghost btn-sm reg-mail', type: 'button', title: 'Mail an ' + r.email, 'aria-label': 'Mail an ' + (names[0] || r.email),
+      onclick: () => { mailOpen = { id: r.id, to: r.email, draft: { subject: '{Con}: ', tpl: '', body: 'Hallo {Vorname},\n\n\n\nViele Grüße\nDie Orga' } }; openRegs.add(r.id); render(); } }, '✉️')
+    : el('a', { class: 'btn btn-ghost btn-sm reg-mail', href: 'mailto:' + r.email, title: 'Mail an ' + r.email + ' (Mailprogramm)', 'aria-label': 'Mail an ' + (names[0] || r.email) }, '✉️');
+  return el('div', { class: 'reg-row' }, pick || el('span'), d, quick);
 }
 /** Pinnwand-Zugang (Konto): Stand und „Zugang schicken“ – sobald bestätigt und bezahlt (oder kostenlos). */
 function accessBox(r) {
