@@ -259,7 +259,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   const gone = old.filter(o => !keptIds.has(o.id) && o.person_id).map(o => o.person_id!);
   await env.DB.batch([
     ...gone.flatMap(pid => [env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ? AND person_id IN (SELECT id FROM people WHERE account_id IS NOT NULL)').bind(pid),
-      env.DB.prepare('UPDATE people SET account_id = NULL WHERE id = ?').bind(pid)]),
+      env.DB.prepare("UPDATE people SET account_id = '-' WHERE id = ? AND account_id IS NOT NULL").bind(pid)]),
     env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
     ...f.persons.map((p, i) => {
       const o = p.id ? byId.get(p.id) : undefined;

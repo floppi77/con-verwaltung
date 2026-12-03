@@ -29,7 +29,10 @@ export interface AccountRow {
   setup_hash: string; setup_expires: number; created_ms: number; last_login_ms: number;
 }
 interface Registrant { id: string; registration_id: string; con_id: string; first_name: string; last_name: string; nickname: string; email: string | null; person_id: string | null; account_id: string | null; sort: number }
-interface Reg { id: string; con_id: string; email: string; status: string; amount: number; amount_override: number | null; paid_ms: number | null; paid_amount: number | null; access_sent_ms: number | null }
+interface Reg { id: string; con_id: string; email: string; token_hash: string; status: string; amount: number; amount_override: number | null; paid_ms: number | null; paid_amount: number | null; access_sent_ms: number | null }
+/** people.account_id = REVOKED: Zugang beendet (Storno, Konto gelöscht) – Name bleibt gesperrt, niemand kann ihn per PIN übernehmen. */
+export const REVOKED = '-';
+const PURGED = "g.token_hash NOT LIKE 'geloescht:%'";
 
 /* ---------- Namen ---------- */
 export const matchKey = (email: string, first: string, last: string) => email.trim().toLowerCase() + '|' + nameKey(first) + '|' + nameKey(last);
@@ -94,8 +97,8 @@ async function ensureAccount(env: Env, reg: Reg, r: Registrant): Promise<Account
 async function ensurePerson(env: Env, conId: string, a: AccountRow, r: Registrant): Promise<{ id: string; name: string }> {
   if (r.person_id) {
     const p = await env.DB.prepare('SELECT id, name, account_id FROM people WHERE id = ? AND con_id = ?').bind(r.person_id, conId).first<{ id: string; name: string; account_id: string | null }>();
-    if (p && (!p.account_id || p.account_id === a.id)) {
-      if (!p.account_id) await env.DB.prepare('UPDATE people SET account_id = ? WHERE id = ?').bind(a.id, p.id).run();
+    if (p && (!p.account_id || p.account_id === REVOKED || p.account_id === a.id)) {
+      if (p.account_id !== a.id) await env.DB.prepare('UPDATE people SET account_id = ? WHERE id = ?').bind(a.id, p.id).run();
       return p;
     }
   }
@@ -115,7 +118,7 @@ async function ensurePerson(env: Env, conId: string, a: AccountRow, r: Registran
   await env.DB.prepare('UPDATE registrants SET person_id = ? WHERE id = ?').bind(p!.id, r.id).run();
   return p!;
 }
-const eligible = (g: Reg) => g.status === 'confirmed' && (g.paid_ms !== null || (g.amount_override ?? g.amount) === 0);
+const eligible = (g: Reg) => g.status === 'confirmed' && !g.token_hash.startsWith('geloescht:') && (g.paid_ms !== null || (g.amount_override ?? g.amount) === 0);
 async function newSetupLink(env: Env, a: AccountRow, origin: string, slugName: string) {
   const token = randomToken();
   await env.DB.prepare('UPDATE accounts SET setup_hash = ?, setup_expires = ? WHERE id = ?').bind(await sha256Hex(token), Date.now() + SETUP_MS, a.id).run();
@@ -164,15 +167,16 @@ async function publicOrigin(env: Env, origin?: string) {
  * Kehrschleife: fällige Zugangs-Mails verschicken (bestätigt + bezahlt/kostenlos, noch nicht verschickt, Con nicht vorbei).
  * Zeitgesteuert alle 20 Minuten und gleich nach „bezahlt“. Zeilen werden vor dem Versand beansprucht (negativer Zeitstempel).
  */
-export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: string): Promise<{ sent: number; failed: number }> {
+export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: string, onlyId?: string): Promise<{ sent: number; failed: number }> {
   const res = { sent: 0, failed: 0 };
   const base = await publicOrigin(env, origin);
   if (!base || !(await mailCfg(env))) return res;
   const now = Date.now(), today = new Date().toISOString().slice(0, 10);
   const { results } = await env.DB.prepare(`SELECT g.* FROM registrations g JOIN cons c ON c.id = g.con_id
       WHERE g.status = 'confirmed' AND (g.access_sent_ms IS NULL OR (g.access_sent_ms < 0 AND g.access_sent_ms > ?1))
-        AND (g.paid_ms IS NOT NULL OR COALESCE(g.amount_override, g.amount) = 0) AND c.status != 'archived' AND c.last_day >= ?2
-      ORDER BY g.created_ms LIMIT ?3`).bind(-(now - STALE_MS), today, max).all<Reg>();
+        AND (g.paid_ms IS NOT NULL OR COALESCE(g.amount_override, g.amount) = 0) AND c.status != 'archived' AND c.last_day >= ?2 AND ${PURGED}
+        AND (?4 = '' OR g.id = ?4)
+      ORDER BY g.created_ms LIMIT ?3`).bind(-(now - STALE_MS), today, max, onlyId || '').all<Reg>();
   for (const g of results) {
     const claim = await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ? AND (access_sent_ms IS NULL OR access_sent_ms = ?)').bind(-now, g.id, g.access_sent_ms).run();
     if (!claim.meta.changes) continue;
@@ -203,7 +207,7 @@ export function kickAccess(env: Env, origin: string) {
 export function revokeAccessStmts(env: Env, regId: string) {
   return [
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT person_id FROM registrants WHERE registration_id = ? AND person_id IS NOT NULL) AND person_id IN (SELECT id FROM people WHERE account_id IS NOT NULL)').bind(regId),
-    env.DB.prepare('UPDATE people SET account_id = NULL WHERE id IN (SELECT person_id FROM registrants WHERE registration_id = ? AND person_id IS NOT NULL)').bind(regId),
+    env.DB.prepare('UPDATE people SET account_id = ? WHERE id IN (SELECT person_id FROM registrants WHERE registration_id = ? AND person_id IS NOT NULL) AND account_id IS NOT NULL').bind(REVOKED, regId),
   ];
 }
 
@@ -222,7 +226,7 @@ export async function accessSend(req: Request, env: Env, con: ConRow, regId: str
     return json({ ok: true, mailed: false, people: people.map(p => ({ name: p.first + ' ' + p.last, display: p.display, username: p.username, link: p.link })) });
   }
   await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run();
-  const r = await processAccess(env, ACCESS_BATCH, origin);
+  const r = await processAccess(env, 1, origin, g.id);
   const now = await env.DB.prepare('SELECT access_sent_ms FROM registrations WHERE id = ?').bind(g.id).first<{ access_sent_ms: number | null }>();
   return json({ ok: true, mailed: !!(now?.access_sent_ms && now.access_sent_ms > 1), ...r });
 }
@@ -233,7 +237,7 @@ export async function accessSendAll(req: Request, env: Env, con: ConRow) {
   const origin = new URL(req.url).origin;
   await rememberOrigin(env, origin);
   const r = await env.DB.prepare(`UPDATE registrations SET access_sent_ms = NULL WHERE con_id = ? AND access_sent_ms = 1 AND status = 'confirmed'
-      AND (paid_ms IS NOT NULL OR COALESCE(amount_override, amount) = 0)`).bind(con.id).run();
+      AND (paid_ms IS NOT NULL OR COALESCE(amount_override, amount) = 0) AND token_hash NOT LIKE 'geloescht:%'`).bind(con.id).run();
   const sent = await processAccess(env, ACCESS_BATCH, origin);
   return json({ ok: true, queued: r.meta.changes, ...sent });
 }
@@ -286,7 +290,7 @@ async function personFor(env: Env, con: ConRow, a: AccountRow): Promise<{ id: st
   const p = await env.DB.prepare('SELECT id FROM people WHERE con_id = ? AND account_id = ?').bind(con.id, a.id).first<{ id: string }>();
   if (p) return p;
   const r = await env.DB.prepare(`SELECT p.* FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.account_id = ? AND p.con_id = ?
-      AND g.status = 'confirmed' AND (g.paid_ms IS NOT NULL OR COALESCE(g.amount_override, g.amount) = 0) LIMIT 1`).bind(a.id, con.id).first<Registrant>();
+      AND g.status = 'confirmed' AND (g.paid_ms IS NOT NULL OR COALESCE(g.amount_override, g.amount) = 0) AND ${PURGED} LIMIT 1`).bind(a.id, con.id).first<Registrant>();
   return r ? ensurePerson(env, con.id, a, r) : null;
 }
 async function personSession(env: Env, con: ConRow, a: AccountRow) {
@@ -431,7 +435,7 @@ export async function accountDelete(req: Request, env: Env) {
 async function deleteAccountStmts(env: Env, id: string) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT id FROM people WHERE account_id = ?)').bind(id),
-    env.DB.prepare('UPDATE people SET account_id = NULL WHERE account_id = ?').bind(id),
+    env.DB.prepare('UPDATE people SET account_id = ? WHERE account_id = ?').bind(REVOKED, id),
     env.DB.prepare('UPDATE registrants SET account_id = NULL WHERE account_id = ?').bind(id),
     env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ?').bind(id),
     env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(id),

@@ -32,8 +32,13 @@ export async function identifyCore(req: Request, env: Env, con: ConRow, b: Recor
   if (!raw) throw new ApiError(400, 'Bitte deinen Namen eingeben.');
   const key = nameKey(raw), ipKey = 'pin:' + con.id + ':' + key + ':' + clientIp(req), dayKey = 'pinday:' + con.id + ':' + key;
   const existing = await findPerson(env, con, raw);
-  // Personen mit Konto melden sich nur mit Benutzername und Passwort an (keine PIN, kein „Bist du das?“)
-  if (existing?.account_id) throw new ApiError(409, '„' + existing.name + '“ meldet sich mit Benutzername und Passwort an: unten „PIN & Benachrichtigungen“ › „Mit Benutzername anmelden“. Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen.', { accountName: existing.name });
+  // Personen mit Konto: nie per „Bist du das?“ übernehmbar; mit Passwort nur noch per Benutzername (PIN geht weiter, bis das Passwort festgelegt ist)
+  if (existing?.account_id) {
+    const acct = existing.account_id === '-' ? null : await env.DB.prepare("SELECT pw_hash != '' AS pw FROM accounts WHERE id = ?").bind(existing.account_id).first<{ pw: number }>();
+    if (!existing.pin_hash || existing.account_id === '-' || acct?.pw)
+      throw new ApiError(409, existing.account_id === '-' ? '„' + existing.name + '“ ist vergeben. Bitte einen anderen, eindeutigen Namen wählen.'
+        : '„' + existing.name + '“ meldet sich mit Benutzername und Passwort an: unten „Konto & Benachrichtigungen“ › „Mit Benutzername anmelden“. Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen.', { accountName: existing.name });
+  }
 
   if (existing?.pin_hash) {
     await checkLock(env, dayKey, 'Für „' + existing.name + '“ gab es heute zu viele falsche PINs. Bitte die Orga fragen.');

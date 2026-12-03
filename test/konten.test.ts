@@ -105,6 +105,10 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     const zl = (await call('c/zweite/orga/anmeldung/liste', undefined, T)).data.registrations[0];
     await call('c/zweite/orga/anmeldung/reg/' + zl.id, { status: 'cancelled' }, T);
     expect((await call('c/zweite/konto/sitzung', {}, { account: acc })).data.notHere).toBeTruthy();
+    // … und niemand kann den Namen per „Bist du das?“ + PIN übernehmen
+    const grab = await call('c/zweite/identify', { name: 'Anna Al.', pin: '6148', claim: true });
+    expect(grab.status).toBe(409);
+    expect(grab.data.error).toMatch(/vergeben/);
     expect((await call('c/konto/konto/sitzung', {}, { account: acc })).data.person.person.name).toBe('Anna Alb.');
 
     // Bestand von vor den Konten: kein automatischer Versand, erst auf Knopfdruck
@@ -118,6 +122,18 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     expect((await call(C + 'orga/anmeldung/zugang-alle', {}, T)).data.sent).toBe(1);
     expect(mails[0].to).toBe('cleo@example.org');
     void c3;
+
+    // Daten vor der Con löschen: übrige Einladungs-Zeilen bekommen nie einen Zugang
+    await call('cons', { name: 'Dritte', slug: 'dritte', firstDay: day(80), lastDay: day(81), startTime: '14:00', endTime: '13:00' }, T);
+    await call('cons/status', { slug: 'dritte', status: 'active' }, T);
+    await call('c/dritte/orga/anmeldung/einstellungen', { enabled: true, maxPeople: 10, refPrefix: 'DR', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
+    await call('c/dritte/anmeldung', { email: 'dora@example.org', persons: [p('Dora', 'Dorn', { days: [day(80)] })], inviteOk: true });
+    await call('c/dritte/orga/datenschutz/anmeldungen', { confirm: 'LÖSCHEN' }, T);
+    mails.length = 0;
+    await processAccess(env as any, 10, 'https://example.com');
+    expect(mails).toHaveLength(0);
+    expect((await call('c/dritte/orga/anmeldung/liste', undefined, T)).data.accessOpen).toBe(0);
+    expect((await DB().prepare("SELECT COUNT(*) AS n FROM accounts WHERE email = 'dora@example.org'").first()).n).toBe(0);
 
     // Zwei-Faktor Pflicht: erst einrichten, dann angemeldet
     await call('admin/konten/modus', { mode: 'required' }, T);
