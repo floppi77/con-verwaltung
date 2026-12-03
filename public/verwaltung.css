@@ -204,3 +204,28 @@ table.kitchen td.na{color:var(--faint)}
 .menu-rows label{display:grid;grid-template-columns:minmax(5.5em,auto) minmax(0,1fr);gap:8px;align-items:center;font-size:13px;color:var(--muted)}
 .menu-rows input{min-height:38px!important;padding:6px 10px!important;font-size:14px}
 @media (max-width:420px){.menu-rows label{grid-template-columns:1fr}.meal-plan-row .menu-rows{padding-left:0}}
+
+/* Allergien: deutlich sichtbar (Anmeldungen, Ankunft, Küche, Essensplan) */
+.allergy-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#fde7c7;color:#7a3e00;font-size:12px;font-weight:800;white-space:nowrap;vertical-align:middle}
+.allergy-box{background:#fff3e0;border:1px solid #f0b35b;color:#6b3600;border-radius:10px;padding:6px 10px;font-size:14px}
+.stat .allergy{color:#9a4b00;font-weight:700}
+.allergy-list{border:2px solid #f0b35b;background:#fff3e0;color:#5c2f00;border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.allergy-list h3{margin:0;font-size:16px}
+.allergy-list ul{margin:0;padding-left:18px;display:grid;gap:3px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .allergy-tag{background:#4a2c08;color:#ffcf8a}:root:not([data-theme="light"]) .allergy-box,:root:not([data-theme="light"]) .allergy-list{background:#2e1f0c;border-color:#8a5a1c;color:#ffd9a3}}
+:root[data-theme="dark"] .allergy-tag{background:#4a2c08;color:#ffcf8a}
+:root[data-theme="dark"] .allergy-box,:root[data-theme="dark"] .allergy-list{background:#2e1f0c;border-color:#8a5a1c;color:#ffd9a3}
+
+/* Ankunft */
+.arr-list{display:grid;gap:6px}
+.arr-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);cursor:pointer;min-height:52px}
+.arr-row input{width:24px;height:24px;margin:0;accent-color:var(--brand)}
+.arr-row.here{background:var(--brand-soft);border-color:color-mix(in srgb,var(--brand) 35%,var(--border))}
+.arr-name{min-width:0}
+.arr-sub{display:block;color:var(--muted);font-size:12.5px}
+.arr-room{font-weight:700;white-space:nowrap}
+.arr-room.missing{color:var(--danger)}
+.reg-names .allergy-tag{justify-self:start;width:max-content;margin:2px 0 0}
+.diet-list{border-color:#8cc27a;background:#eef7e9;color:#1f4a14}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .diet-list{background:#14260f;border-color:#3f6b30;color:#cdeebf}}
+:root[data-theme="dark"] .diet-list{background:#14260f;border-color:#3f6b30;color:#cdeebf}

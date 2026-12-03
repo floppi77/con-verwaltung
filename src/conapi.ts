@@ -1,6 +1,6 @@
 import type { Env } from './env';
 import { ApiError } from './http';
-import { loadCon, orgaOf, type ConRow } from './con';
+import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board, buildBoard } from './board';
 import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe, peopleList, orgaCreatePerson } from './people';
 import { addPlayer, createTable, drawGroups, editTable, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './tables';
@@ -119,6 +119,7 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   // Live-Verbindung (WebSocket) zum Durable Object dieser Con
   if (rest === 'live' && req.method === 'GET') {
     if (con.status === 'draft' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
+    if (con.status === 'archived' && !(await orgaOf(req, env, con)).admin) throw new ApiError(410, ARCHIVED_MSG, { archived: true });
     return env.HUB.get(env.HUB.idFromName(con.id)).fetch(req);
   }
   const res = await route(req, env, url, con, rest);
@@ -149,8 +150,12 @@ async function notify(env: Env, conId: string) {
 async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string): Promise<Response> {
   const isOrgaPath = rest.startsWith('orga/');
   if (con.status === 'draft' && rest !== 'orga/login' && rest !== 'board' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
-  // Archiviert: nur noch ansehen. „seen“ (Ungelesen-Zähler) und eigene Daten (me…) gehen weiter.
-  if (con.status === 'archived' && req.method === 'POST' && !isOrgaPath && !rest.startsWith('me') && rest !== 'seen' && rest !== 'einladung/abmelden') throw new ApiError(403, 'Diese Con ist archiviert – nur noch zum Ansehen.');
+  // Archiviert: nur noch der Admin sieht die Con (nur ansehen); alle anderen bekommen den Hinweis, dass sie vorbei ist.
+  // Abmelden von Einladungen geht immer (Datenschutz).
+  if (con.status === 'archived' && rest !== 'einladung/abmelden') {
+    if (!(await orgaOf(req, env, con)).admin) throw new ApiError(410, ARCHIVED_MSG, { archived: true });
+    if (req.method === 'POST' && !isOrgaPath && !rest.startsWith('me') && rest !== 'seen') throw new ApiError(403, 'Diese Con ist archiviert – nur noch zum Ansehen.');
+  }
   const h = plain[req.method + ' ' + rest];
   if (h) return h(req, env, con, url);
   let m = rest.match(/^tables\/([0-9a-f-]{36})\/chat$/);

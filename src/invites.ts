@@ -132,6 +132,7 @@ export async function processInvites(env: Env, max = INVITE_BATCH): Promise<{ se
 
 /** Einladungstext der Orga: Betreff und vollständiger Text mit Platzhaltern (Link und Abmelden hängt die App an). */
 export const DEFAULT_SUBJECT = 'Einladung: {Con}';
+const HELPER_LINE = 'Du bist als Helfer eingeladen: Für dich ist die Teilnahme kostenlos – du musst nichts überweisen. Bitte melde dich über den Link unten an, dann ist das schon vermerkt.';
 function letter(b: Record<string, unknown>) {
   const subject = line(b.subject, 120, 'einen Betreff', false) || DEFAULT_SUBJECT;
   const message = multiline(b.message, 4000);
@@ -141,7 +142,7 @@ function letter(b: Record<string, unknown>) {
 async function letterText(env: Env, con: ConRow, inv: Record<string, any>, token: string) {
   const p = JSON.parse(inv.persons || '[]')[0] || {}, base = inv.origin + '/c/' + con.slug + '/anmeldung';
   const vals = { ...conValues(con, await loadRegSettings(env, con), inv.origin), ...personValues({ Vorname: p.firstName, Nachname: p.lastName }) };
-  return { subject: fillText(inv.subject, vals), text: fillText(inv.message, vals) + '\n\n' +
+  return { subject: fillText(inv.subject, vals), text: fillText(inv.message, vals) + '\n\n' + (inv.helper ? HELPER_LINE + '\n\n' : '') +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
     '—\nDu bekommst diese Mail, weil du bei einer unserer Cons dabei warst oder die Orga dich eingeladen hat. Keine Einladungen mehr: ' + base + '#abmelden=' + token };
 }
@@ -153,7 +154,7 @@ async function inviteText(env: Env, con: ConRow, inv: Record<string, any>, token
   return 'Hallo' + (p.firstName ? ' ' + p.firstName : '') + ',\n\n' +
     (inv.message ? inv.message + '\n\n' : 'du warst bei einer unserer Cons dabei – deshalb laden wir dich herzlich ein:\n\n') +
     con.name + '\n' + dTxt(con.first_day) + (con.last_day !== con.first_day ? ' bis ' + dTxt(con.last_day) : '') + '\n\n' +
-    (info ? info + '\n\n' : '') +
+    (info ? info + '\n\n' : '') + (inv.helper ? HELPER_LINE + '\n\n' : '') +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
     '—\nDu bekommst diese Mail, weil du bei der Anmeldung „zu künftigen Cons einladen“ angehakt hast. Keine Einladungen mehr: ' + base + '#abmelden=' + token;
 }
@@ -165,7 +166,7 @@ async function inviteText(env: Env, con: ConRow, inv: Record<string, any>, token
  */
 export async function inviteManual(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  const b = await readBody(req), mode = b.mode === 'link' ? 'link' : 'mail';
+  const b = await readBody(req), mode = b.mode === 'link' ? 'link' : 'mail', helper = b.helper === true ? 1 : 0;
   const raw = Array.isArray(b.entries) ? b.entries as Record<string, unknown>[] : [];
   if (!raw.length) fail(400, 'Bitte mindestens eine E-Mail-Adresse eingeben.');
   if (raw.length > 50) fail(400, 'Höchstens 50 Adressen auf einmal.');
@@ -192,16 +193,16 @@ export async function inviteManual(req: Request, env: Env, con: ConRow) {
     if (!entries.length) return json({ ok: true, skipped });
     const e = entries[0], token = randomToken();
     // Neuer Link ersetzt einen früheren für dieselbe Adresse (der alte gilt dann nicht mehr)
-    await env.DB.prepare(`INSERT INTO invites (id, con_id, from_con_id, email, persons, message, origin, status, token_hash, created_ms, sent_ms) VALUES (?, ?, NULL, ?, ?, '', ?, 'link', ?, ?, ?)
-      ON CONFLICT (con_id, email) DO UPDATE SET status = 'link', token_hash = excluded.token_hash, sent_ms = excluded.sent_ms,
+    await env.DB.prepare(`INSERT INTO invites (id, con_id, from_con_id, email, persons, message, origin, status, token_hash, created_ms, sent_ms, helper) VALUES (?, ?, NULL, ?, ?, '', ?, 'link', ?, ?, ?, ?)
+      ON CONFLICT (con_id, email) DO UPDATE SET status = 'link', token_hash = excluded.token_hash, sent_ms = excluded.sent_ms, helper = excluded.helper,
         persons = CASE WHEN excluded.persons != '[]' THEN excluded.persons ELSE invites.persons END`)
-      .bind(crypto.randomUUID(), con.id, e.email, e.persons, origin, await sha256Hex(token), now, now).run();
+      .bind(crypto.randomUUID(), con.id, e.email, e.persons, origin, await sha256Hex(token), now, now, helper).run();
     return json({ ok: true, skipped, url: origin + '/c/' + con.slug + '/anmeldung#i=' + token });
   }
   let queued = 0;
   for (const e of entries) {
-    const r = await env.DB.prepare(`INSERT OR IGNORE INTO invites (id, con_id, from_con_id, email, persons, message, subject, origin, created_ms) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)`)
-      .bind(crypto.randomUUID(), con.id, e.email, e.persons, message, subject, origin, now).run();
+    const r = await env.DB.prepare(`INSERT OR IGNORE INTO invites (id, con_id, from_con_id, email, persons, message, subject, origin, created_ms, helper) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(crypto.randomUUID(), con.id, e.email, e.persons, message, subject, origin, now, helper).run();
     if (r.meta.changes) queued++; else skipped.push({ email: e.email, reason: 'schon eingeladen' });
   }
   if (queued) { const job = processInvites(env, INVITE_BATCH); if (env.CTX) env.CTX.waitUntil(job); else await job; }
@@ -217,7 +218,7 @@ async function inviteByToken(env: Env, token: string) {
 export async function invitePrefill(req: Request, env: Env, con: ConRow) {
   const inv = await inviteByToken(env, req.headers.get('x-invite') || '');
   if (!inv || inv.con_id !== con.id) fail(404, 'Dieser Einladungslink gilt nicht (mehr) – du kannst dich trotzdem ganz normal anmelden.');
-  return json({ email: inv!.email, persons: JSON.parse(inv!.persons || '[]') });
+  return json({ email: inv!.email, persons: JSON.parse(inv!.persons || '[]'), helper: !!inv!.helper });
 }
 /** Keine Einladungen mehr – nur per Knopf (POST), damit Mail-Vorschauen niemanden abmelden. */
 export async function inviteOptout(req: Request, env: Env, _con: ConRow) {

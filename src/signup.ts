@@ -121,7 +121,7 @@ const refText = (s: RegSettings, n: number) => (s.refPrefix ? s.refPrefix + '-' 
 const DIET: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
 const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 
-interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number }
+interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number }
 interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; account_id?: string | null }
 /** Vorschlag für den Pinnwand-Namen (höchstens 12 Zeichen): „Vorname N.“, sonst der Vorname gekürzt. */
 export function boardNameOf(first: string, last: string): string {
@@ -151,7 +151,7 @@ async function view(env: Env, con: ConRow, reg: RegRow) {
         board: b ? { name: b.name, nickname: b.nickname } : null, boardSuggest: { name: boardNameOf(p.firstName, p.lastName), nickname: [...p.nickname].slice(0, NICK_MAX).join('') } };
     }),
     boardOk: reg.status === 'confirmed' && con.status !== 'archived',
-    amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount,
+    amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount, helper: !!reg.helper,
     paid: !!reg.paid_ms, paymentText: s.paymentText,
     canEdit: reg.status !== 'cancelled' && Date.now() < w.editUntil, editUntilMs: w.editUntil, editUntilText: whenText(w.editUntil, con.time_zone),
   };
@@ -165,7 +165,7 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
   const people = v.persons.map(p => '• ' + p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') + ': ' +
     (p.stay === 'night' ? p.typeName + ', ' + p.days.length + (p.days.length === 1 ? ' Nacht' : ' Nächte') : 'Tagesgast, ' + p.days.map(dayTxt).join(', ')) +
     (p.meals ? ', mit Essen' : '') + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') + (p.minor ? ', unter 18 – Aufsicht: ' + p.guardian : '')).join('\n');
-  const pay = v.status === 'confirmed' && v.amount > 0 ? '\n\nBetrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + v.paymentText : '') : '';
+  const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\nBetrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + v.paymentText : '') : '';
   const head = kind === 'link' ? 'hier ist dein Link zu deiner Anmeldung.' : kind === 'geaendert' ? 'deine Anmeldung wurde geändert.' : 'danke für deine Anmeldung!';
   const body = 'Hallo ' + v.persons[0].firstName + ',\n\n' + head + '\n\n' + st + '\n\nAnmeldung ' + v.ref + ':\n' + people + pay +
     '\n\nAnsehen, ändern oder stornieren (bis ' + v.editUntilText + '):\n' + link + '\n\nDiesen Link bitte nicht weitergeben – wer ihn hat, kann die Anmeldung ändern.';
@@ -207,17 +207,25 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   if (!orga) await recordFail(env, ipKey, 10, 3600e3);
   const status = fits(s, types, await usage(env, con), f.persons) ? 'confirmed' : 'waitlist';
   const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), amount = costOf(s, types, f.persons).total;
+  // Über eine Helfer-Einladung angemeldet: kostenlos (gilt nur mit dem Einladungslink dieser Con)
+  const helper = await helperInvite(env, con, req.headers.get('x-invite') || '');
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms)
-                    SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9 FROM registrations WHERE con_id = ?2`)
-      .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now),
+    env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, amount_override)
+                    SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11 FROM registrations WHERE con_id = ?2`)
+      .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, helper ? 0 : null),
     ...f.persons.map((p, i) => insertPerson(env, con, id, i, p)),
   ]);
   const reg = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(id).first<RegRow>())!;
   const mailReady = !!(await mailCfg(env));
   later(env, confirmMail(env, con, reg, token, new URL(req.url).origin, 'neu'));
-  if (status === 'confirmed' && amount === 0) await kickAccess(env, new URL(req.url).origin); // kostenlos: Zugang gleich
+  if (status === 'confirmed' && (amount === 0 || helper)) await kickAccess(env, new URL(req.url).origin); // kostenlos: Zugang gleich
   return json({ ok: true, token, status, ref: refText(s, reg.ref_no), mailReady }, 201);
+}
+/** Einladungslink mit „Helfer, ohne Kosten“ für diese Con? */
+async function helperInvite(env: Env, con: ConRow, token: string) {
+  if (!token || token.length < 20) return false;
+  const inv = await env.DB.prepare('SELECT helper FROM invites WHERE token_hash = ? AND con_id = ?').bind(await sha256Hex(token), con.id).first<{ helper: number }>();
+  return !!inv?.helper;
 }
 const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null; account_id?: string | null } = {}) =>
   env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id)

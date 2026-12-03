@@ -66,6 +66,7 @@ let F = null;        // Formulardaten der Con (GET anmeldung)
 let mine = null;     // eigene Anmeldung (GET anmeldung/meine)
 let form = null;     // bearbeitete Eingaben
 let invite = null;   // Vorbelegung aus einem Einladungslink
+let inviteTok = '';  // Schlüssel dieses Links (Helfer-Einladung: kostenlos)
 const token = () => store.get();
 const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '', minor: false, guardian: '' });
 const rule = stay => F.meals[stay === 'night' ? 'night' : 'day'];
@@ -109,7 +110,7 @@ async function start() {
   const IK = 'cv.' + SLUG + '.invite', it = mi ? mi[1] : (() => { try { return sessionStorage.getItem(IK) || ''; } catch { return ''; } })();
   if (mi) { try { sessionStorage.setItem(IK, mi[1]); } catch { /* privat */ } }
   if (it && !token()) {
-    try { invite = await api('einladung', undefined, null, it); } catch (e) { if (mi) toast(e.message, 6000); try { sessionStorage.removeItem(IK); } catch { /* egal */ } }
+    try { invite = await api('einladung', undefined, null, it); inviteTok = it; } catch (e) { if (mi) toast(e.message, 6000); try { sessionStorage.removeItem(IK); } catch { /* egal */ } }
   }
   if (token()) {
     try { mine = await api('anmeldung/meine', undefined, token()); return showMine(); }
@@ -160,7 +161,7 @@ function formEl(edit) {
     try {
       if (edit) { mine = await api('anmeldung/meine', body, token()); toast('Änderungen gespeichert.'); showMine(); }
       else {
-        const r = await api('anmeldung', body);
+        const r = await api('anmeldung', body, null, inviteTok || undefined);
         store.set(r.token); mine = await api('anmeldung/meine', undefined, r.token);
         showMine({ fresh: true, mailReady: r.mailReady, token: r.token });
       }
@@ -245,6 +246,8 @@ function costEl() {
     if (!all[i].length) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: p.stay === 'night' ? 'Bitte Zimmer und Nächte wählen.' : 'Bitte Tage wählen.' }), el('span')));
     all[i].forEach(([t, c]) => { total += c; rows.push(el('div', { class: 'cost-row' }, el('span', { text: t }), el('span', { text: euro(c) }))); });
   });
+  if (invite && invite.helper) return [el('h3', { text: 'Kosten' }), el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer eingeladen – für dich ist die Teilnahme kostenlos.' })),
+    el('p', { class: 'help', text: 'Du musst nichts überweisen. Das ist mit deinem Einladungslink schon vermerkt.' })];
   return [el('h3', { text: 'Kosten' }), el('div', { class: 'cost' }, rows, el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: euro(total) }))),
     el('p', { class: 'help', text: 'Zahlungsinfo und Verwendungszweck bekommst du mit der Bestätigung.' })];
 }
@@ -303,11 +306,11 @@ function showMine(o = {}) {
     m.boardOk ? boardCard(m) : null,
     m.status !== 'cancelled' ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Kosten' }),
-      el('div', { class: 'cost' },
+      m.helper ? el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei – kostenlos, du musst nichts überweisen.' })) : el('div', { class: 'cost' },
         m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: p.firstName + ': ' + l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty }), el('span', { text: euro(l.sum) })))) : null,
         el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: m.amountText }))),
       m.paid ? el('div', { class: 'banner ok' }, el('b', { text: 'Zahlung ist eingegangen. Danke!' }))
-        : m.status === 'confirmed' && m.amount > 0 ? [el('p', { class: 'pay', text: (m.paymentText ? m.paymentText + '\n\n' : '') + 'Verwendungszweck: ' + m.ref })] : null) : null,
+        : !m.helper && m.status === 'confirmed' && m.amount > 0 ? [el('p', { class: 'pay', text: (m.paymentText ? m.paymentText + '\n\n' : '') + 'Verwendungszweck: ' + m.ref })] : null) : null,
     el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Dein persönlicher Link' }),
       el('p', { class: 'help', text: 'Damit siehst und änderst du deine Anmeldung auf jedem Gerät. Nicht weitergeben.' }),

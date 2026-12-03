@@ -194,7 +194,7 @@ export function orgaHinweise(w, o) {
     '<h3>Was die Verwaltung kann („⚙️ Einstellungen“)</h3>' + table([
       ['Con', '<b>Zeitraum</b> (Beginn/Ende, „Tische eröffnen ab“, Mitspielen nur während der Con), <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Essensplan</b> (Mahlzeiten, Zeiten, Gerichte).'],
       ['Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, Verpflegung und Preise.'],
-      ['Teilnehmende', '<b>Anmeldungen</b> (bezahlt, Pinnwand-Zugang schicken, Warteliste, Bemerkungen), <b>Zimmerplan</b>, <b>Export &amp; Druck</b> (CSV, Teilnehmerliste mit Schlüsseln, Namensschilder), <b>Küche</b> (wer isst wann mit), <b>Rundmail</b> und <b>Einladungen</b> (mit Textbausteinen).'],
+      ['Teilnehmende', '<b>Anmeldungen</b> (bezahlt, <b>Helfer, ohne Kosten</b>, Zugang schicken, Warteliste; 🌾 = Allergie), <b>Zimmerplan</b>, <b>Ankunft</b> (alle alphabetisch abhaken, mit Zimmer), <b>Export &amp; Druck</b> (CSV, Teilnehmerliste, Namensschilder), <b>Küche</b> (mit Allergien), <b>Rundmail</b>, <b>Einladungen</b> (auch als Helfer).'],
       ['Pinnwand', '<b>Spielräume &amp; Tische</b> (Räume, Tisch-Nr., Felder beim Tisch-Eröffnen), <b>Personen &amp; PINs</b> (wer darf drauf, Person anlegen, Name, PIN, löschen), <b>Mitteilungen</b> (mit Push), <b>Essensabfragen</b>, Aushang &amp; Orga-Hinweise.'],
       ['Admin (nur Admins)', '<b>Orga-Links</b>, Admin-Zugang (Passwort, Zwei-Faktor), <b>Admins</b> einladen (nur Haupt-Admin), <b>Teilnehmer-Konten</b> (zurücksetzen, löschen, Zwei-Faktor), Daten nach der Con löschen, <b>Bug melden / Wunsch</b>.'],
     ]) +
@@ -206,7 +206,7 @@ export function orgaHinweise(w, o) {
       'Alle Orga-Änderungen stehen im Verlauf des Tisches als <b>„von Orga“</b>.',
     ]) +
     '<h3>Häufige Fälle</h3>' + table([
-      ['Wichtige Ansage an alle', 'Pinnwand › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis, bis sie sie geöffnet haben; wer Benachrichtigungen an hat, bekommt sie aufs Handy.'],
+      ['Wichtige Ansage an alle', 'Pinnwand › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis; wer Benachrichtigungen an hat, bekommt sie aufs Handy.'],
       ['Wer darf auf die Pinnwand?', 'Pinnwand › <b>Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt (oder fest offen/zu). Helfer und Gäste: dort <b>„Person anlegen“</b>.'],
       ['Pinnwand-Zugang', 'Kommt per Mail, sobald <b>bezahlt</b>. Nochmal: Teilnehmende › Anmeldungen › <b>„Zugang erneut schicken“</b>. Passwort vergessen: selbst auf der Pinnwand oder Admin › Teilnehmer-Konten.'],
       ['PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Pinnwand › Personen &amp; PINs › <b>Neue PIN</b>, persönlich sagen.'],
@@ -214,16 +214,16 @@ export function orgaHinweise(w, o) {
       ['Zwei Personen, ein Handy', 'Mit Konto: nacheinander mit beiden Benutzernamen anmelden – beide bleiben auf dem Handy. Ohne Konto: <b>„Weitere Person“</b> mit eigenem Namen und PIN.'],
       ['Name doppelt oder unpassend', 'Mit Konto vergibt die App den Namen selbst („Anna Al.“, bei Gleichstand „Anna Alb.“). Namen sind je Con eindeutig. Ändern: Personen &amp; PINs › Name.'],
       ['Spaß- oder Doppeleintrag', 'Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.'],
-      ['Ankunft und Schlüssel', 'Teilnehmende › Export &amp; Druck › <b>Teilnehmerliste</b>: Name, ÜN/TG, Zimmer, Essen, bezahlt und Kästchen für da, Schlüssel aus und zurück.'],
-      ['Essen für die Küche', 'Teilnehmende › <b>Küche</b>: Zahlen je Tag und Mahlzeit (normal, vegetarisch, vegan) aus Anmeldung und Abfragen – zum Drucken.'],
+      ['Ankunft und Schlüssel', 'Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › <b>Teilnehmerliste</b>.'],
+      ['Helfer (kostenlos)', 'Anmeldungen › <b>„Helfer, ohne Kosten“</b> anhaken – oder gleich so einladen (Einladungen › Von Hand): Die Mail sagt, dass sie nichts zahlen.'],
+      ['Essen und Allergien', 'Teilnehmende › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber alle <b>Allergien</b> mit Namen – zum Drucken für die Küche.'],
     ]) +
     '<h3>Gut zu wissen</h3>' + list([
-      '<b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle, <b>archiviert</b> nur noch lesen (Startseite). Nächste Con: <b>neue Con aus Vorlage</b>.',
+      '<b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle. <b>Eine Woche nach dem Ende</b> wird die Con archiviert – dann sieht sie nur noch der Admin. Nächste Con: <b>neue Con aus Vorlage</b>.',
       'Partien bleiben bis <b>1 Std. nach ihrem geplanten Ende</b> auf der Pinnwand, danach im <b>Archiv</b>.',
-      'Alle Zeiten gelten in der Zeitzone der Con (Sommer-/Winterzeit automatisch), egal wie das Handy eingestellt ist.',
-      'Die Pinnwand aktualisiert sich live – kein Neuladen nötig.',
+      'Alle Zeiten gelten in der Zeitzone der Con, egal wie das Handy eingestellt ist. Die Pinnwand aktualisiert sich live.',
       '<b>„Will ich spielen“</b> bei mitgebrachten Spielen: nur wer bestätigt angemeldet ist und bezahlt hat (ohne Anmeldung: alle auf der Pinnwand). Sichtbar ist nur die Anzahl, keine Namen.',
-      '<b>Konten</b> gelten über die Con hinaus, bis die Person oder der Admin sie löscht – „Daten nach der Con löschen“ lässt sie stehen.',
+      '<b>Konten</b> gelten über die Con hinaus, bis die Person oder der Admin sie löscht.',
     ]) + '</main>' +
     '<footer><span>' + (orgaUrl ? 'Vertraulich – nur für die Orga der ' : 'Für die Orga der ') + esc(con.name) + '.</span></footer>';
   const foot = (orgaUrl ? 'Vertraulich – nur für die Orga der ' : 'Orga-Hinweise · ') + con.name;

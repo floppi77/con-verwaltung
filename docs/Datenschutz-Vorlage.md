@@ -25,7 +25,7 @@ Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [O
 - Vorname, Nachname, Nickname (freiwillig), E-Mail-Adresse (für Begleitpersonen freiwillig)
 - Tagesgast oder Übernachtung, deine Tage bzw. Nächte, Zimmerart, Zimmerwunsch, zugeteiltes Zimmer
 - Verpflegung, Ernährungsform (normal, vegetarisch, vegan) und – freiwillig – Allergien und Unverträglichkeiten
-- deine Bemerkung an die Orga, Betrag, Verwendungszweck, ob bezahlt ist, ob du vor Ort angekommen bist
+- deine Bemerkung an die Orga, Betrag, Verwendungszweck, ob bezahlt ist bzw. ob du als Helfer kostenlos dabei bist, ob du vor Ort angekommen bist
 - Notizen der Orga zu deiner Anmeldung
 - ob du Einladungen zu künftigen Cons möchtest
 
@@ -54,9 +54,10 @@ Eine Einwilligung kannst du jederzeit für die Zukunft widerrufen: Einladungen �
 ### Wer deine Daten sieht
 
 - **Die Orga** der Con sieht alle Angaben deiner Anmeldung.
-- **Die Küche** bekommt Zahlen je Mahlzeit sowie Ernährungsformen und Allergien, soweit sie fürs Essen nötig sind.
+- **Die Küche** bekommt Zahlen je Mahlzeit sowie Ernährungsformen und – mit Namen, damit sie dir das richtige Essen geben kann – deine Allergien und Unverträglichkeiten (auch Hinweise aus Essensabfragen der Pinnwand).
 - [Falls zutreffend: **Die Unterkunft** bekommt eine Liste mit Namen und Zimmern.]
 - **Andere Teilnehmende** sehen auf der Pinnwand nur deinen Pinnwand-Namen, Nickname, an welchen Tischen du spielst und was du dort schreibst – nicht deine Anmeldedaten, E-Mail-Adresse oder Zahlungen.
+- **Nach der Con:** Die Pinnwand bleibt noch **eine Woche** nach dem Ende für alle sichtbar. Danach wird die Con automatisch archiviert: Nur noch der Admin kann sie ansehen, alle anderen sehen nur den Hinweis, dass sie vorbei ist.
 
 ### Dienstleister und Übermittlung in Drittländer
 
@@ -71,7 +72,7 @@ Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
 - **Anmeldedaten** löschen wir spätestens [3] Monate nach der Con.
 - **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].
 - **Für Einladungen** behalten wir deinen Namen und deine E-Mail-Adresse, wenn du eingewilligt hast, bis du die Einwilligung widerrufst.
-- **Pinnwand-Daten** löschen wir spätestens [3] Monate nach der Con.
+- **Pinnwand-Daten** sind eine Woche nach der Con nur noch für den Admin sichtbar (Archiv) und werden spätestens [3] Monate nach der Con gelöscht.
 - **Dein Pinnwand-Konto** bleibt für künftige Cons bestehen, bis du es löschst (auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“) oder uns bittest, es zu löschen. So musst du dich nicht jedes Jahr neu einrichten. [Optional, falls ihr das von Hand unter Verwaltung › Admin › Teilnehmer-Konten erledigt: Konten, die 3 Jahre nicht benutzt wurden, löschen wir.]
 - **Sperr-Einträge mit IP-Adresse:** spätestens 24 Stunden nach Ablauf der Sperre.
 

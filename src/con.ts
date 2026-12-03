@@ -24,6 +24,8 @@ export interface ConSettings {
   boardClosed?: boolean;
   /** Essenszeiten je Datum. */
   essen?: Record<string, Record<string, string>>;
+  /** Admin hat die Con nach dem automatischen Archivieren bewusst wieder aktiv gesetzt: nicht erneut archivieren. */
+  keepActive?: boolean;
 }
 export interface TableFields { room: boolean; duration: boolean; description: boolean; extra: { on: boolean; label: string; required: boolean } }
 export function tableFieldsOf(v: unknown): TableFields {
@@ -71,8 +73,28 @@ export const when = (ms: number, r: Range) => whenText(ms, r.tz);
 export async function loadCon(env: Env, slug: string): Promise<ConRow> {
   const c = await env.DB.prepare('SELECT * FROM cons WHERE slug = ?').bind(String(slug).toLowerCase()).first<ConRow>();
   if (!c) throw new ApiError(404, 'Diese Con gibt es nicht.');
+  if (dueForArchive(c)) { await archiveStmt(env, c.id).run(); return { ...c, status: 'archived' }; }
   return c;
 }
+
+/* ---------- Vergangen → archiviert ---------- */
+/** Eine Woche nach dem Ende wird eine Con archiviert: Dann sieht sie nur noch der Admin. */
+export const ARCHIVE_CON_AFTER_MS = 7 * 864e5;
+/** Wann eine aktive Con archiviert wird (null: nie automatisch – Entwurf, schon archiviert oder bewusst wieder aktiv). */
+export function archiveAtMs(c: ConRow): number | null {
+  if (c.status !== 'active' || settingsOf(c).keepActive) return null;
+  return range(c).endMs + ARCHIVE_CON_AFTER_MS;
+}
+export const dueForArchive = (c: ConRow, now = Date.now()) => { const at = archiveAtMs(c); return at !== null && now >= at; };
+const archiveStmt = (env: Env, id: string) => env.DB.prepare("UPDATE cons SET status = 'archived', rev = rev + 1 WHERE id = ? AND status = 'active'").bind(id);
+/** Alle fälligen Cons archivieren (Zeitplan und Startseite). */
+export async function autoArchive(env: Env): Promise<number> {
+  const { results } = await env.DB.prepare("SELECT * FROM cons WHERE status = 'active' AND last_day < ?").bind(new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10)).all<ConRow>();
+  const due = results.filter(c => dueForArchive(c));
+  if (due.length) await env.DB.batch(due.map(c => archiveStmt(env, c.id)));
+  return due.length;
+}
+export const ARCHIVED_MSG = 'Diese Con ist vorbei. Ihre Daten sind nicht mehr einsehbar.';
 
 /** Orga-Recht für diese Con: Admin der Instanz oder Orga-Zugang der Con. */
 export async function orgaOf(req: Request, env: Env, con: ConRow): Promise<{ admin: boolean; orga: boolean }> {

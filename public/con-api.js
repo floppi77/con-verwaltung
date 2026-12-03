@@ -38,6 +38,7 @@ window.createConBackend = function (slug, opts) {
     catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
     let data = {};
     try { data = await res.json(); } catch { /* leer */ }
+    if (res.status === 410 && data.archived) showArchived(data.error);
     if (!res.ok) {
       const e = new Error(data.error || 'Fehler ' + res.status);
       e.status = res.status; e.data = data;
@@ -50,6 +51,20 @@ window.createConBackend = function (slug, opts) {
     return data;
   }
   const get = (p, o) => req('GET', p, undefined, o), post = (p, b, o) => req('POST', p, b || {}, o);
+  /** Archivierte Con (nur noch für Admins): statt der Pinnwand nur ein Hinweis – einmal, ohne Live-Verbindung. */
+  let archivedShown = false;
+  function showArchived() {
+    if (archivedShown) return;
+    archivedShown = true; onLive = null; try { if (ws) ws.close(); } catch { /* egal */ }
+    const box = document.createElement('main');
+    box.setAttribute('style', 'max-width:520px;margin:12vh auto;padding:28px 20px;text-align:center;display:grid;gap:14px;font-family:inherit');
+    const big = document.createElement('div'); big.textContent = '🗄️'; big.setAttribute('style', 'font-size:48px');
+    const h = document.createElement('h1'); h.textContent = 'Diese Con ist vorbei'; h.setAttribute('style', 'margin:0;font-size:24px');
+    const p = document.createElement('p'); p.textContent = 'Ihre Daten sind nicht mehr einsehbar. Danke fürs Mitspielen!'; p.setAttribute('style', 'margin:0;color:var(--muted,#666)');
+    const a = document.createElement('a'); a.href = '/'; a.textContent = 'Zu den aktuellen Cons'; a.className = 'btn btn-primary'; a.setAttribute('style', 'justify-self:center');
+    box.append(big, h, p, a);
+    document.body.replaceChildren(box);
+  }
   function forgetToken(token) { for (const k of Object.keys(people)) if (people[k].token === token) delete people[k]; savePeople(); }
   const myIds = () => new Set(Object.values(people).map(p => p.id));
 
@@ -158,6 +173,7 @@ window.createConBackend = function (slug, opts) {
   async function checkInbox() { try { await api.inbox(); await api.dmInbox(); await api.chatUnread(); onInbox(); } catch { /* egal */ } }
   function connectLive() {
     if (!onLive || (ws && ws.readyState <= 1) || document.visibilityState === 'hidden') return;
+    if (last && last.con && last.con.status === 'archived') return; // archiviert: nichts ändert sich mehr
     try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live?rev=' + (lastRev ?? 0)); } catch { return; }
     ws.onopen = () => { wsOk = true; backoff = 1000; registerPersons(); clearInterval(pingTimer); pingTimer = setInterval(() => { try { ws && ws.readyState === 1 && ws.send('ping'); } catch { /* egal */ } }, 240e3); };
     ws.onmessage = e => {

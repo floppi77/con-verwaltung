@@ -423,8 +423,9 @@ def build_orga(logo, con, url, slug, orga_url):
                 '<b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Essensplan</b> mit Zeiten und was es gibt.'),
         ('Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, '
                                  'Verpflegung und Preise.'),
-        ('Teilnehmende', '<b>Anmeldungen</b> (bezahlt, <b>Pinnwand-Zugang schicken</b>), Zimmerplan, Export &amp; Druck, Küche, '
-                         '<b>Rundmail</b> und <b>Einladungen</b> mit Textbausteinen ({Vorname}, {Con-Datum} …).'),
+        ('Teilnehmende', '<b>Anmeldungen</b> (bezahlt, <b>Helfer, ohne Kosten</b>, Zugang schicken; Allergie markiert), Zimmerplan, '
+                         '<b>Ankunft</b> (alle alphabetisch abhaken, mit Zimmer), Export &amp; Druck, <b>Küche</b> (mit Allergien), '
+                         '<b>Rundmail</b> und <b>Einladungen</b> (auch als Helfer) mit Textbausteinen ({Vorname}, {Con-Datum} …).'),
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> (Räume, Tisch-Nr.), <b>Personen &amp; PINs</b> (wer darf auf die Pinnwand, '
                      '<b>Person anlegen</b>, neue PIN), <b>Mitteilungen</b> an alle (mit Push), <b>Essensabfragen</b> (Tage, Mahlzeiten, '
                      'Schluss, Auswertung als CSV), Aushang &amp; Orga-Hinweise, <b>Spiele &amp; Flohmarkt</b> (prüfen, entfernen; '
@@ -462,12 +463,14 @@ def build_orga(logo, con, url, slug, orga_url):
         ('Spaß- oder Doppeleintrag', 'Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.'),
         ('Mitspielen vor Con-Beginn', 'Geht erst ab Beginn, wenn „Mitspielen nur während der Con“ an ist (Karten zeigen „Anmeldung ab …“). '
                                       'Die Orga kann immer eintragen.'),
-        ('Essen für die Küche', 'Teilnehmende › <b>Küche</b>: Zahlen je Tag und Mahlzeit (normal, vegetarisch, vegan) aus Anmeldung und Abfragen – zum Drucken.'),
+        ('Ankunft', 'Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › Teilnehmerliste.'),
+        ('Helfer (kostenlos)', 'Anmeldungen › <b>„Helfer, ohne Kosten“</b> anhaken – oder gleich so einladen (Einladungen › Von Hand).'),
+        ('Essen und Allergien', 'Teilnehmende › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber alle <b>Allergien</b> mit Namen – zum Drucken.'),
     ])
 
     y = heading(y, 'Gut zu wissen')
     y = bullets(y, [
-        'Status der Con (Startseite, Admin): <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle, <b>archiviert</b> nur noch lesen. '
+        'Status der Con (Startseite, Admin): <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle; <b>eine Woche nach dem Ende</b> archiviert – dann nur noch der Admin. '
         'Für die nächste Con: <b>neue Con aus Vorlage</b> (übernimmt Räume, Untertitel, Logo) – Löschen nur mit Eingabe der Kurz-Adresse.',
         'Partien bleiben bis <b>1 Std. nach ihrem geplanten Ende</b> auf der Pinnwand, danach im <b>Archiv</b>.',
         'Alle Zeiten gelten in der Zeitzone der Con (Sommer-/Winterzeit automatisch), egal wie das Handy eingestellt ist.',

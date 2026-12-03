@@ -134,9 +134,15 @@ describe('Mehrere Cons', () => {
     expect(b.con).toMatchObject({ subtitle: 'Vier Tage', logoUrl: 'https://x.de/l.png', signupOnlyDuring: false, tablesFrom: '' });
     expect((await call('cons/status', { slug: 'vps-2028', status: 'archived' })).status).toBe(401);
     expect((await call('cons/status', { slug: 'vps-2028', status: 'archived' }, t)).data.status).toBe('archived');
-    // archiviert: nur noch ansehen
-    expect((await (exports as any).default.fetch('https://example.com/api/c/vps-2028/identify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'X', pin: '4826' }) })).status).toBe(403);
-    expect((await (exports as any).default.fetch('https://example.com/api/c/vps-2028/seen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).not.toBe(403); // Ungelesen-Zähler stört nicht
+    // archiviert: nur noch der Admin sieht sie (nur ansehen); alle anderen bekommen „vorbei“
+    const arch = await (exports as any).default.fetch('https://example.com/api/c/vps-2028/identify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'X', pin: '4826' }) });
+    expect(arch.status).toBe(410);
+    expect(((await arch.json()) as any).archived).toBe(true);
+    expect((await call('c/vps-2028/board')).status).toBe(410);
+    expect((await call('c/vps-2028/board', undefined, t)).status).toBe(200);
+    expect((await call('cons')).data.cons.map((c: any) => c.slug)).not.toContain('vps-2028');
+    expect((await call('c/vps-2028/seen', {}, t)).status).not.toBe(403); // Ungelesen-Zähler stört beim Admin nicht
+    expect((await call('c/vps-2028/identify', { name: 'X', pin: '4826' }, t)).status).toBe(403); // Admin: nur ansehen
     await call('cons/status', { slug: 'vps-2028', status: 'active' }, t);
     const p = await (exports as any).default.fetch('https://example.com/api/c/vps-2028/identify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Anna', pin: '4826' }) }).then((x: Response) => x.json());
     await (exports as any).default.fetch('https://example.com/api/c/vps-2028/games', { method: 'POST', headers: { 'content-type': 'application/json', 'x-person': p.token }, body: JSON.stringify({ title: 'Azul' }) });

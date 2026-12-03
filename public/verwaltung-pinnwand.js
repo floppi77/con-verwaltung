@@ -376,6 +376,8 @@ export function pinSections(k) {
         on(d, m) ? k.text(() => (ed[d] || {})[m] || '', v => { (ed[d] = ed[d] || {})[m] = v; }, { max: 60, ph: 'Uhrzeit' }) : null,
         on(d, m) ? menuRows(d, m) : null))));
     return el('div', { class: 'vw-sec' },
+      allergyBox(true),
+      dietBox(),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Essen: Mahlzeiten und Zeiten' }),
         help('Anhaken, welche Mahlzeiten es an welchem Tag gibt – nur diese stehen auf der Pinnwand unter „Infos“ und zählen in der Küchenübersicht. Daneben die Zeit (leer = „noch offen“). Darunter, was es gibt – nur Ausgefülltes erscheint auf der Pinnwand' + (diets.length > 1 ? ', getrennt nach Ernährungsform.' : '.')),
@@ -391,6 +393,23 @@ export function pinSections(k) {
     kitchenReq = api('orga/kueche').then(r => { kitchenData = r; }).catch(e => { kitchenErr = e.message; }).finally(() => { kitchenReq = null; rerender(); });
   }
   const KNAMES = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
+  /** Allergien gut sichtbar (Küche und Essensplan). */
+  function allergyBox(withLink) {
+    if (!kitchenData) { if (!kitchenErr) loadKitchen(); return null; }
+    const a = kitchenData.allergies || [];
+    if (!a.length) return el('p', { class: 'help', text: '🌾 Keine Allergien angegeben (Anmeldung und Essensabfragen).' });
+    return el('div', { class: 'allergy-list', role: 'note' },
+      el('h3', { text: '🌾 Allergien – ' + a.length + (a.length === 1 ? ' Person' : ' Personen') }),
+      el('ul', null, a.map(x => el('li', null, el('b', { text: x.name + ': ' }), x.text, x.info ? el('small', { text: ' – ' + x.info }) : null))),
+      withLink ? el('a', { href: '#kueche', text: 'Zur Küche (mit Ausdruck)' }) : null);
+  }
+  /** Vegetarisch / vegan mit Namen – gleich sichtbar wie die Allergien. */
+  function dietBox() {
+    const ds = (kitchenData && kitchenData.diets) || [];
+    if (!kitchenData || !ds.length) return null;
+    const part = (k, t) => { const l = ds.filter(x => x.diet === k); return l.length ? [el('h3', { text: t + ' – ' + l.length + (l.length === 1 ? ' Person' : ' Personen') }), el('ul', null, l.map(x => el('li', null, el('b', { text: x.name }), x.info ? el('small', { text: ' – ' + x.info }) : null)))] : []; };
+    return el('div', { class: 'allergy-list diet-list', role: 'note' }, ...part('vegan', '🌱 Vegan'), ...part('veg', '🥕 Vegetarisch'));
+  }
   const cellTxt = c => !c.offered && !c.total ? '–' : c.total + (c.veg || c.vegan ? ' (' + [c.veg ? c.veg + ' veg.' : '', c.vegan ? c.vegan + ' vegan' : ''].filter(Boolean).join(', ') + ')' : '');
   function printKitchen() {
     const w = window.open('', '_blank'); if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
@@ -401,7 +420,10 @@ export function pinSections(k) {
       '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">A4 quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div><h1>Küche: Essen je Mahlzeit</h1><p>' + esc(board.con.name) + ' · Stand ' + esc(stamp) + ' · normal + vegetarisch + vegan = gesamt</p>' +
       '<table><thead><tr><th>Tag</th>' + Object.values(KNAMES).map(n => '<th>' + n + '</th>').join('') + '</tr></thead><tbody>' +
       kitchenData.days.map(d => '<tr><th>' + esc(dayLong(d.date)) + '</th>' + d.meals.map(c => cellTxt(c) === '–' ? '<td class="na">–</td>' : '<td><b>' + c.total + '</b>' + (c.total ? '<br><small>' + c.normal + ' normal · ' + c.veg + ' veg. · ' + c.vegan + ' vegan</small>' : '') + '</td>').join('') + '</tr>').join('') +
-      '</tbody></table></body></html>');
+      '</tbody></table>' + ((kitchenData.allergies || []).length ? '<h2 style="font-size:14pt;margin:16px 0 6px;color:#7a3e00">🌾 Allergien</h2><table><thead><tr><th>Name</th><th>Allergie</th><th>Wann / Essen</th></tr></thead><tbody>' +
+        kitchenData.allergies.map(x => '<tr><td><b>' + esc(x.name) + '</b></td><td style="background:#fff3e0"><b>' + esc(x.text) + '</b></td><td>' + esc(x.info) + '</td></tr>').join('') + '</tbody></table>' : '<p>Keine Allergien angegeben.</p>') +
+      ((kitchenData.diets || []).length ? '<h2 style="font-size:14pt;margin:16px 0 6px;color:#2e6b1f">🌱 Vegan und 🥕 vegetarisch</h2><table><thead><tr><th>Name</th><th>Essen</th><th>Wann</th></tr></thead><tbody>' +
+        kitchenData.diets.map(x => '<tr><td><b>' + esc(x.name) + '</b></td><td style="background:#eaf5e4"><b>' + (x.diet === 'vegan' ? 'vegan' : 'vegetarisch') + '</b></td><td>' + esc(x.info) + '</td></tr>').join('') + '</tbody></table>' : '') + '</body></html>');
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
   }
   function secKitchen() {
@@ -416,6 +438,8 @@ export function pinSections(k) {
           c.poll ? el('small', { text: 'davon ' + c.poll + ' aus Abfrage' }) : null,
           !c.offered && c.total ? el('small', { text: 'nicht im Essensplan' }) : null))))));
     return el('div', { class: 'vw-sec' },
+      allergyBox(false),
+      dietBox(),
       el('div', { class: 'card vw-sec' },
         el('div', { class: 'kitchen-wrap' }, table),
         el('div', { class: 'actions' }, btn('Drucken', 'btn-primary', printKitchen), btn('Neu laden', 'btn-ghost', () => { kitchenData = null; rerender(); }),
