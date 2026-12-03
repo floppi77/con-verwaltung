@@ -149,7 +149,8 @@ def build():
              'Die Adresse <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev</b> öffnen. Die Startseite führt dich durch: '
              '<b>1 · Zugang</b> – Einrichtungscode und Name deiner Con-Verwaltung; <b>2 · Admin-Zugang</b> – dein Benutzername und ein Passwort mit mindestens 10 Zeichen; '
              '<b>3 · Erste Con</b> – Name, Kürzel für die Adresse (z. B. <b>sommertreffen-2027</b>), Zeitraum mit Beginn und Ende. '
-             'Danach bist du der <b>Haupt-Admin</b> und angemeldet.')
+             'Danach bist du der <b>Haupt-Admin</b> und angemeldet. Auf der Startseite gleich <b>„Updates vorbereiten“</b> erledigen: '
+             'GitHub-Adresse eintragen, <b>„Update-Funktion einrichten“</b>, auf GitHub <b>„Commit changes“</b> – einmalig, eine Minute.')
     y = step(y, 5, 'Admin-Zugang absichern',
              'Die Pinnwand der Con liegt unter <b>…/c/&lt;kürzel&gt;</b>. Dort ganz unten <b>„Admin-Anmeldung“</b>, danach oben '
              '<b>„Einstellungen“</b> (Zahnrad) – das öffnet die <b>Verwaltungsseite</b> (am Handy erst die Liste der Bereiche). Unter '

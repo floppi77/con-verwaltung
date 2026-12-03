@@ -3,6 +3,7 @@
 // Phase 9e: die Pinnwand-Einstellungen stehen hier mit (verwaltung-pinnwand.js).
 import { pinSections } from './verwaltung-pinnwand.js';
 import { nameBadges, themeColors } from './verwaltung-druck.js';
+import { problems, textEditor } from './textbausteine.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
 const API = '/api/c/' + SLUG + '/';
@@ -642,7 +643,11 @@ function secExport() {
 }
 
 /* Einladungen (9d, nur Admin) */
-let inv = null, invErr = null, invLoading = null, invFrom = '', invMsg = 'Wir würden uns freuen, dich wiederzusehen!', invLines = '', invResult = null;
+let inv = null, invErr = null, invLoading = null, invFrom = '', invLines = '', invResult = null;
+const invDraft = { subject: 'Einladung: {Con}', tpl: '',
+  body: 'Hallo {Vorname},\n\nwir laden dich herzlich ein:\n\n{Con}\n{Con-Datum}\n\nWir würden uns freuen, dich wiederzusehen!' };
+/** Vor dem Abschicken: was der Server sicher ablehnen würde, gleich hier melden. */
+const invCheck = () => { const p = problems('einladung', [invDraft.subject, invDraft.body]); if (p.length) { toast('Nicht verschickt: ' + p.join('; ') + '.', 8000); return false; } return true; };
 function loadInv(force) {
   if (invLoading) return invLoading;
   if ((inv || invErr) && !force) return Promise.resolve(inv);
@@ -665,16 +670,18 @@ function secInvites() {
   const warn = [];
   if (!inv.mailReady) warn.push('Der E-Mail-Versand ist noch nicht eingerichtet: Startseite der Con-Verwaltung (als Admin) › „E-Mail-Versand einrichten“ (/#/e-mail-versand).');
   if (inv.regState !== 'open') warn.push('Die Anmeldung ist noch nicht offen – der Link in der Einladung zeigt dann nur einen Hinweis. Am besten erst unter „Anmeldung“ öffnen.');
-  const msg = el('textarea', { maxlength: 1000, rows: 3, value: invMsg, oninput: e => { invMsg = e.target.value; } });
   const go = el('button', { class: 'btn btn-primary', type: 'button', disabled: !n || !inv.mailReady ? true : null, onclick: async () => {
-    if (!confirm(n + (n === 1 ? ' Einladung' : ' Einladungen') + ' an Teilnehmende von „' + src.name + '“ verschicken?')) return;
+    if (!invCheck() || !confirm(n + (n === 1 ? ' Einladung' : ' Einladungen') + ' an Teilnehmende von „' + src.name + '“ verschicken?')) return;
     go.disabled = true;
-    try { const r = await api('orga/einladungen', { from: invFrom, message: invMsg }); toast(r.queued + ' Einladungen sind unterwegs. Der Rest geht automatisch in Portionen raus.', 6000); }
+    try { const r = await api('orga/einladungen', { from: invFrom, subject: invDraft.subject, message: invDraft.body }); toast(r.queued + ' Einladungen sind unterwegs. Der Rest geht automatisch in Portionen raus.', 6000); }
     catch (e) { toast(e.message, 6000); }
     loadInv(true);
   } }, n ? n + (n === 1 ? ' Einladung verschicken' : ' Einladungen verschicken') : 'Niemand mehr einzuladen');
   return el('div', { class: 'vw-sec' },
     warn.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: 'Hinweise' }), el('ul', null, warn.map(w => el('li', { text: w })))) : null,
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Einladungstext' }),
+      textEditor({ kind: 'einladung', api, toast, draft: invDraft, rerender: render, subjectPh: 'Einladung: {Con}',
+        note: 'Unten hängt die App den persönlichen Anmeldelink (Angaben schon eingetragen) und einen Link zum Abmelden an.' })),
     manualCard(),
     !inv.admin ? el('p', { class: 'help', text: 'Teilnehmende früherer Cons einladen kann nur der Admin – dafür werden Adressen anderer Cons gebraucht, die Orga-Links bewusst nicht sehen.' }) :
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Teilnehmende früherer Cons einladen' }),
@@ -682,7 +689,6 @@ function secInvites() {
         field('Teilnehmende von', el('select', { onchange: e => { invFrom = e.target.value; render(); } }, inv.sources.map(x =>
           el('option', { value: x.slug, selected: x.slug === invFrom ? true : null }, x.name + ' – ' + x.open + ' von ' + x.consented + ' noch nicht eingeladen')))),
         help('Eingeladen wird nur, wer bei der Anmeldung „zu künftigen Cons einladen“ angehakt hat – nur die Hauptperson, keine Begleitpersonen. Wer schon angemeldet, schon eingeladen oder abgemeldet ist, wird übersprungen.'),
-        field('Persönliche Nachricht', msg, 'Steht am Anfang der Mail. Danach folgen Name und Datum der Con, der Anfang des Infotexts und der persönliche Anmeldelink.', 'freiwillig'),
         el('div', { class: 'actions' }, go),
         help('Verschickt werden höchstens ' + inv.perDay + ' Einladungen am Tag, in Portionen alle 20 Minuten – ' + inv.reserve + ' Mails am Tag bleiben für Bestätigungen und PIN-Links frei. Heute gehen noch ' + Math.max(0, inv.mailLeft - inv.reserve) + '.'),
       ] : help('Es gibt noch keine andere Con mit Anmeldungen, die einer Einladung zugestimmt haben.')),
@@ -709,9 +715,9 @@ function manualCard() {
     if (!L.length) { toast('Bitte mindestens eine E-Mail-Adresse eingeben.'); return; }
     if (bad.length) { toast('Keine E-Mail-Adresse gefunden in: „' + bad[0].bad + '“', 6000); return; }
     if (mode === 'link' && L.length !== 1) { toast('Ein persönlicher Link geht immer nur für eine Adresse – bitte nur eine Zeile.', 6000); return; }
-    if (mode === 'mail' && !confirm(L.length + (L.length === 1 ? ' Einladung' : ' Einladungen') + ' per Mail verschicken?')) return;
+    if (mode === 'mail' && (!invCheck() || !confirm(L.length + (L.length === 1 ? ' Einladung' : ' Einladungen') + ' per Mail verschicken?'))) return;
     try {
-      const r = await api('orga/einladungen/manuell', { mode, message: invMsg, entries: L });
+      const r = await api('orga/einladungen/manuell', { mode, subject: invDraft.subject, message: invDraft.body, entries: L });
       invResult = r; if (mode === 'mail' || r.url) invLines = '';
       toast(mode === 'link' ? (r.url ? 'Link erzeugt.' : 'Nichts erzeugt.') : (r.queued ? r.queued + ' Einladungen sind unterwegs.' : 'Niemand neu eingeladen.'), 5000);
     } catch (e) { toast(e.message, 6000); }
@@ -728,8 +734,7 @@ function manualCard() {
       help('Gilt nur für diese Person (Name und E-Mail sind vorbelegt). Ein neuer Link für dieselbe Adresse ersetzt diesen.'));
   }
   return el('div', { class: 'card vw-sec' }, el('h3', { text: 'Von Hand einladen' }),
-    field('E-Mail-Adressen', ta, 'Eine pro Zeile, gern mit Namen – dann ist er bei der Anmeldung schon eingetragen. Nur an Leute schicken, die das auch möchten.'),
-    field('Persönliche Nachricht', el('textarea', { maxlength: 1000, rows: 2, value: invMsg, oninput: e => { invMsg = e.target.value; } }), 'Steht am Anfang der Mail.', 'freiwillig'),
+    field('E-Mail-Adressen', ta, 'Eine pro Zeile, gern mit Namen – dann ist er bei der Anmeldung schon eingetragen. Steht {Vorname} im Text, braucht jede Zeile einen Namen. Nur an Leute schicken, die das auch möchten. Verschickt wird der Einladungstext oben.'),
     el('div', { class: 'actions' },
       el('button', { class: 'btn btn-primary', type: 'button', disabled: inv.mailReady ? null : true, onclick: () => run('mail') }, 'Per Mail einladen'),
       el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => run('link') }, 'Link erzeugen (eine Adresse)')),

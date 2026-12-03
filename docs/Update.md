@@ -22,6 +22,12 @@ Deine Con-Verwaltung ist eine **eigene Kopie** des Projekts in deinem GitHub-Kon
 - Die Datenbank wird nur **erweitert**, nie geleert: Neue Tabellen und Spalten kommen dazu, bestehende Daten bleiben.
 - Eine bestimmte Version statt der neuesten: bei „Run workflow“ im Feld **Version** z. B. `v0.10.0` eintragen.
 
+## Gleich nach dem Einrichten
+
+Die Startseite zeigt dir als Admin **„Updates vorbereiten (einmalig)“**: Adresse deines GitHub-Projekts eintragen, dann **„Update-Funktion einrichten (GitHub)“** und auf GitHub **„Commit changes“**. Danach verschwindet der Hinweis – bis es eine neue Version gibt. Ganz automatisch geht es nicht: Dateien unter `.github/workflows` darf GitHub nur von einer Person (oder mit einem besonderen Zugangsschlüssel) anlegen lassen – weder die Kopie vom Deploy-Knopf noch die Aktion selbst dürfen das.
+
+Veröffentlichst du selbst vom PC aus (wrangler), brauchst du das nicht: **„Brauche ich nicht“**.
+
 ## Du siehst „Update holen“ nicht?
 
 Kopien, die der Deploy-Knopf von Cloudflare anlegt, bekommen die Update-Funktion nicht mit (GitHub zeigt bei **Actions** dann „Get started with GitHub Actions“). Einmalig ergänzen:

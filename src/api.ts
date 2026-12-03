@@ -136,6 +136,10 @@ const routes: Record<string, Handler> = {
     await requireAdmin(req, env);
     const raw = String((await readBody(req)).repo ?? '').trim();
     if (!raw) { await env.DB.prepare("DELETE FROM settings WHERE key = 'github_repo'").run(); return json({ repo: '' }); }
+    if (raw === '-') { // „Brauche ich nicht“: keine Update-Hinweise ohne neue Version
+      await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('github_repo', '\"-\"') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
+      return json({ repo: '-' });
+    }
     // Adresse oder „name/projekt“ annehmen: nur die ersten beiden Teile nach github.com zählen
     const parts = raw.replace(/^https?:\/\/(www\.)?github\.com\//i, '').split(/[?#]/)[0].split('/').filter(Boolean);
     const m = parts.length >= 2 ? (parts[0] + '/' + parts[1].replace(/\.git$/i, '')).match(/^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/) : null;

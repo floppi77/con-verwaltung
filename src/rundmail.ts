@@ -5,11 +5,12 @@ import { line, multiline } from './rules';
 import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from './mail';
 import { euro, loadRegSettings } from './registration';
 import { MAIL_RESERVE } from './invites';
+import { checkTexts, conValues, fillText, personValues } from './textvars';
 
 /**
  * Rundmail der Orga an angemeldete Teilnehmende einer Con (je Anmeldung eine Mail an die Anmelde-Adresse).
  * Versand über eine Warteschlange in kleinen Portionen; was heute nicht mehr geht, folgt automatisch an den nächsten Tagen.
- * Platzhalter: {vorname} {nummer} {betrag} – werden beim Versand aus der aktuellen Anmeldung gefüllt.
+ * Platzhalter ({Vorname}, {Nummer}, {Con-Datum} … siehe textvars.ts) werden vor dem Einreihen geprüft und beim Versand gefüllt.
  */
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 export const MAILING_BATCH = 10;
@@ -63,9 +64,12 @@ export async function mailingCreate(req: Request, env: Env, con: ConRow) {
   const seen = new Set<string>(), to = (await regsOf(env, con)).filter(r => inAudience(r, m.audience) && !seen.has(r.email) && !!seen.add(r.email));
   if (!to.length) fail(409, 'Für diese Auswahl gibt es keine Empfänger.');
   if (to.length > MAX_RECIPIENTS) fail(409, 'Höchstens ' + MAX_RECIPIENTS + ' Empfänger je Rundmail.');
+  const s = await loadRegSettings(env, con), origin = new URL(req.url).origin;
+  const names = await mainNames(env, con);
+  checkTexts('rundmail', [m.subject, m.body], conValues(con, s, origin), to.map(r => ({ who: r.email, vals: personValues(valsOf(r, s, names.get(r.id))) })));
   const id = crypto.randomUUID(), now = Date.now();
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO mailings (id, con_id, subject, body, audience, origin, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, con.id, m.subject, m.body, m.audience, new URL(req.url).origin, now),
+    env.DB.prepare('INSERT INTO mailings (id, con_id, subject, body, audience, origin, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, con.id, m.subject, m.body, m.audience, origin, now),
     ...to.map((r, i) => env.DB.prepare('INSERT INTO mailing_recipients (id, mailing_id, con_id, registration_id, email, created_ms) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(crypto.randomUUID(), id, con.id, r.id, r.email, now + i)),
   ]);
@@ -79,8 +83,10 @@ export async function mailingTest(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req), m = input(b), to = String(b.to ?? '').trim().toLowerCase();
   if (!EMAIL.test(to)) fail(400, 'Bitte eine gültige E-Mail-Adresse für die Probe eingeben.');
   if ((await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
-  const s = await loadRegSettings(env, con);
-  await sendMail(env, to, '[Probe] ' + m.subject, fill(m.body, { vorname: 'Anna', nummer: (s.refPrefix ? s.refPrefix + '-' : '') + '0042', betrag: euro(4200) }) + footer(con, new URL(req.url).origin));
+  const s = await loadRegSettings(env, con), origin = new URL(req.url).origin;
+  const sample = { ...conValues(con, s, origin), ...personValues({ Vorname: 'Anna', Nachname: 'Beispiel', Nummer: refNo(s, 42), Betrag: euro(4200) }) };
+  checkTexts('rundmail', [m.subject, m.body], sample);
+  await sendMail(env, to, '[Probe] ' + fillText(m.subject, sample), fillText(m.body, sample) + footer(con, origin));
   return json({ ok: true });
 }
 
@@ -89,7 +95,14 @@ export async function mailingSendNow(req: Request, env: Env, con: ConRow) {
   return json({ ok: true, ...(await processMailings(env, MAILING_BATCH)) });
 }
 
-const fill = (t: string, v: Record<string, string>) => t.replace(/\{(vorname|nummer|betrag)\}/gi, (_, k: string) => v[k.toLowerCase()] ?? '');
+const refNo = (s: { refPrefix: string }, n: number) => (s.refPrefix ? s.refPrefix + '-' : '') + String(n).padStart(4, '0');
+/** Vor- und Nachname der anmeldenden Person (erste Person) je Anmeldung. */
+async function mainNames(env: Env, con: ConRow) {
+  const { results } = await env.DB.prepare('SELECT registration_id, first_name, last_name FROM registrants WHERE con_id = ? AND sort = 0').bind(con.id).all<{ registration_id: string; first_name: string; last_name: string }>();
+  return new Map(results.map(r => [r.registration_id, r]));
+}
+const valsOf = (r: Reg, s: { refPrefix: string }, n?: { first_name: string; last_name: string }) =>
+  ({ Vorname: n?.first_name || '', Nachname: n?.last_name || '', Nummer: refNo(s, r.ref_no), Betrag: euro(r.amount_override ?? r.amount) });
 const footer = (con: ConRow, origin: string) => '\n\n—\n' + con.name + '\nDu bekommst diese Mail, weil du dich für ' + con.name + ' angemeldet hast. Deine Anmeldung ansehen oder ändern: über den persönlichen Link aus deiner Bestätigungsmail (' + origin + '/c/' + con.slug + '/anmeldung).';
 
 /**
@@ -115,10 +128,10 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
       if (!m || !con || !reg || !inAudience(reg, m.audience)) { await done('skipped'); res.skipped++; continue; }
       if ((await mailBudget(env)) <= 0) { await done('queued'); break; }
       const s = await loadRegSettings(env, con);
-      const first = await env.DB.prepare('SELECT first_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string }>();
-      const text = fill(m.body, { vorname: first?.first_name || '', nummer: (s.refPrefix ? s.refPrefix + '-' : '') + String(reg.ref_no).padStart(4, '0'), betrag: euro(reg.amount_override ?? reg.amount) });
+      const first = await env.DB.prepare('SELECT first_name, last_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string; last_name: string }>();
+      const vals = { ...conValues(con, s, m.origin), ...personValues(valsOf(reg, s, first || undefined)) };
       try {
-        await sendMail(env, reg.email, m.subject, text + footer(con, m.origin));
+        await sendMail(env, reg.email, fillText(m.subject, vals), fillText(m.body, vals) + footer(con, m.origin));
         await done('sent', ', sent_ms = ?, tries = tries + 1', Date.now()); res.sent++;
       } catch (e) {
         console.error('rundmail', e);

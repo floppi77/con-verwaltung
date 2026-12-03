@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.14.0 – Dezember 2026
+
+- **Textbausteine** für Rundmails und Einladungen: speichern, laden, überschreiben, löschen – gelten für alle Cons (praktisch für die nächste Con).
+- **Platzhalter** wie {Vorname}, {Name}, {Nummer}, {Betrag}, {Con}, {Con-Datum}, {Anmeldeschluss}, {Zahlungsinfo}, {Info}, {Anmeldelink}, {Pinnwand} – per Knopf einsetzen, auch im Betreff.
+- **Prüfung vor dem Versand:** Unbekannte Platzhalter oder leere Werte (z. B. kein Anmeldeschluss eingetragen, Adresse ohne Vornamen) – dann geht **nichts** raus, sondern eine Meldung sagt, was fehlt und wo man es einträgt. Schon beim Schreiben steht ein Hinweis unter dem Text.
+- **Einladungen als vollständiger Brief** mit eigenem Betreff; die App hängt nur den persönlichen Anmeldelink und den Abmelde-Link an. Ein Einladungstext für „von Hand“ und „frühere Cons“.
+- **Updates gleich nach dem Einrichten vorbereiten:** Die Startseite bietet die Update-Funktion an, bis sie eingerichtet ist (oder „Brauche ich nicht“).
+
 ## 0.13.3 – Dezember 2026
 
 - **Benachrichtigungen einfacher:** Die Pinnwand fragt einmal im passenden Moment („Benachrichtigungen einschalten?“) – nach dem Anmelden mit Name + PIN, beim Eintragen und auf der Warteliste. Ein Tipp genügt.

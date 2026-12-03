@@ -177,11 +177,15 @@ function updateCard() {
     fetch('https://raw.githubusercontent.com/' + UPSTREAM + '/main/package.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
     api('admin/github').catch(() => ({ repo: '' })),
   ]).then(([p, gh]) => {
-    if (!p || !p.version || !status || !newer(p.version, status.version)) return;
-    box.hidden = false;
-    let repo = gh.repo || '';
-    const head = el('div', null, el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). ',
-      a('https://github.com/' + UPSTREAM + '/blob/main/CHANGELOG.md', 'Was neu ist'), '.');
+    if (!status) return;
+    const isNew = !!(p && p.version && newer(p.version, status.version));
+    if (gh.repo === '-' && !isNew) return; // „Brauche ich nicht“ (z. B. selbst vom PC veröffentlicht)
+    let repo = gh.repo === '-' ? '' : (gh.repo || '');
+    // Ohne neue Version nur zeigen, solange die Update-Funktion noch nicht eingerichtet ist (Projekt unbekannt oder Workflow fehlt)
+    box.hidden = !isNew && !!repo;
+    const head = isNew
+      ? el('div', null, el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). ', a('https://github.com/' + UPSTREAM + '/blob/main/CHANGELOG.md', 'Was neu ist'), '.')
+      : el('div', null, el('b', { text: 'Updates vorbereiten (einmalig)' }), ' – damit du spätere Versionen mit einem Klick holst. Dauert eine Minute.');
     const body = el('div', { style: 'display:grid;gap:10px' });
     const draw = () => {
       if (!repo) {
@@ -190,17 +194,22 @@ function updateCard() {
         const err = el('div', { class: 'err', role: 'alert' });
         const save = el('button', { class: 'btn btn-primary btn-sm', type: 'button', text: 'Speichern', onclick: async () => {
           err.textContent = ''; save.disabled = true;
-          try { repo = (await api('admin/github', { repo: inp.value })).repo; draw(); } catch (e) { err.textContent = e.message; } finally { save.disabled = false; }
+          try { repo = (await api('admin/github', { repo: inp.value })).repo; box.hidden = !isNew; draw(); } catch (e) { err.textContent = e.message; } finally { save.disabled = false; }
         } });
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') save.click(); });
+        const skip = isNew ? null : el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Brauche ich nicht', title: 'Z. B. wenn du selbst vom PC aus veröffentlichst',
+          onclick: async () => { try { await api('admin/github', { repo: '-' }); box.hidden = true; } catch (e) { err.textContent = e.message; } } });
         body.replaceChildren(
           el('div', null, el('b', { text: 'Einmalig: Wo liegt dein Projekt auf GitHub?' }), ' Die Adresse steht in GitHub oben, z. B. github.com/anna/con-verwaltung (die Kopie, die der Deploy-Knopf angelegt hat). Danach bringen dich die Knöpfe hier direkt an die richtige Stelle.'),
-          el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' }, inp, save), err);
+          el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' }, inp, save, skip), err);
         return;
       }
       const base = 'https://github.com/' + repo;
       const setup = el('div', { style: 'display:grid;gap:6px' });
-      body.replaceChildren(
+      if (!isNew) { // nur noch prüfen, ob die Update-Funktion da ist
+        body.replaceChildren(el('div', null, 'Dein GitHub-Projekt: ', a(base, repo), ' · ',
+          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'ändern', style: 'min-height:0;padding:2px 8px', onclick: () => { repo = ''; box.hidden = false; draw(); } })), setup);
+      } else body.replaceChildren(
         el('div', null, 'Dein GitHub-Projekt: ', a(base, repo), ' · ',
           el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'ändern', style: 'min-height:0;padding:2px 8px', onclick: () => { repo = ''; draw(); } })),
         el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' },
@@ -210,9 +219,10 @@ function updateCard() {
         setup);
       // Fehlt der Workflow (Kopien vom Deploy-Knopf haben ihn anfangs nicht)? Bei öffentlichen Projekten prüfbar.
       fetch('https://api.github.com/repos/' + repo + '/contents/' + WF, { headers: { accept: 'application/vnd.github+json' } }).then(r => {
-        if (r.ok) return; // vorhanden
+        if (r.ok) { if (!isNew) box.hidden = true; return; } // vorhanden – ohne neue Version nichts zu tun
         return fetch('https://raw.githubusercontent.com/' + UPSTREAM + '/main/' + WF, { cache: 'no-store' }).then(x => x.ok ? x.text() : '').then(yml => {
           if (!yml) return;
+          box.hidden = false;
           const newFile = base + '/new/main?filename=' + encodeURIComponent(WF) + '&value=' + encodeURIComponent(yml);
           setup.replaceChildren(
             el('div', null, el('b', { text: 'Kein „Update holen“ in deinem Projekt? ' }), r.status === 404 ? 'GitHub findet die Update-Funktion bei dir nicht (oder dein Projekt ist privat). ' : '',

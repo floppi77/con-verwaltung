@@ -102,5 +102,7 @@ it('GitHub-Projekt der Instanz: Adresse oder name/projekt, nur für Admins', asy
   expect((await call('admin/github', { repo: 'https://github.com/anna/con-verwaltung/actions?x=1' }, t)).data.repo).toBe('anna/con-verwaltung');
   expect((await call('admin/github', { repo: 'nur-ein-teil' }, t)).status).toBe(400);
   expect((await call('admin/github', undefined, t)).data.repo).toBe('anna/con-verwaltung');
+  expect((await call('admin/github', { repo: '-' }, t)).data.repo).toBe('-');
+  expect((await call('admin/github', undefined, t)).data.repo).toBe('-');
   expect((await call('admin/github', { repo: '' }, t)).data.repo).toBe('');
 });

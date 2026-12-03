@@ -4,7 +4,7 @@ Spieltisch-Pinnwand und Verwaltung für Brettspiel-Cons: Tische eröffnen, mitsp
 
 Jeder Veranstalter betreibt seine **eigene Instanz im eigenen Cloudflare-Konto** (Worker + D1-Datenbank + Durable Object). Kosten im Free-Plan: 0 €.
 
-> Funktionen: Spieltisch-Pinnwand (Tische, Mitspielen, Warteliste mit Push beim Nachrücken, Tisch-Chat), Infos, Essensabfragen, mitgebrachte Spiele mit „Will ich spielen“-Heatmap, Con-Flohmarkt, Statistik, mehrere Cons, mehrere Admins, Orga-Links. Plan und Entscheidungen: [docs/Umzugsplan-2027.md](docs/Umzugsplan-2027.md)
+> Funktionen: Spieltisch-Pinnwand (Tische, Mitspielen, Warteliste mit Push beim Nachrücken, Tisch-Chat), Infos, Essensabfragen, mitgebrachte Spiele mit „Will ich spielen“-Heatmap, Rundmail und Einladungen mit Textbausteinen, Con-Flohmarkt, Statistik, mehrere Cons, mehrere Admins, Orga-Links. Plan und Entscheidungen: [docs/Umzugsplan-2027.md](docs/Umzugsplan-2027.md)
 
 ## Für Veranstalter: eigene Con-Verwaltung in 30 Minuten
 

@@ -53,7 +53,7 @@ it('Einladungen 9d: nur Admin, nur mit Einwilligung, Warteschlange, Vorbelegung,
     return orig(input as any, init);
   }) as typeof fetch;
   try {
-    const q = await call(C + 'orga/einladungen', { from: 'alt-26', message: 'Wir würden uns freuen!' }, T);
+    const q = await call(C + 'orga/einladungen', { from: 'alt-26', message: 'Hallo {Vorname},\n\nWir würden uns freuen!' }, T);
     expect(q.data.queued).toBe(2);
     await wait();
     expect(mails.map(m => m.to).sort()).toEqual(['vera@example.org', 'xaver@example.org']); // nie Begleitperson, nie ohne Einwilligung
@@ -126,13 +126,18 @@ it('Einladungen 9d: von Hand – per Mail oder als Link, auch für Orga-Links, o
   try {
     await DB.prepare('DELETE FROM lockouts').run(); // Tageskontingent für diesen Test frisch
     await DB.prepare("INSERT OR IGNORE INTO invite_optout (email, created_ms) VALUES ('nein@example.org', 1)").run();
-    const r = await call(C + 'orga/einladungen/manuell', { message: 'Komm doch mit!', entries: [{ email: 'otto@example.org', firstName: 'Otto' }, { email: 'nein@example.org' }, { email: 'OTTO@example.org' }, { email: 'neu@example.org' }] }, O);
+    // {Vorname} ohne Namen: nichts verschickt, klare Meldung
+    const bad = await call(C + 'orga/einladungen/manuell', { message: 'Hallo {Vorname}, komm doch mit!', entries: [{ email: 'ohne@example.org' }] }, O);
+    expect(bad.status).toBe(400);
+    expect(bad.data.error).toMatch(/\{Vorname\} fehlt bei 1 Empfänger \(z\. B\. ohne@example\.org\)/);
+    expect((await call(C + 'orga/einladungen/manuell', { message: 'Hallo {Vornahme}', entries: [{ email: 'ohne@example.org' }] }, O)).data.error).toMatch(/Unbekannter Platzhalter \{Vornahme\}/);
+    const r = await call(C + 'orga/einladungen/manuell', { message: 'Hallo {Vorname}, komm doch mit!', entries: [{ email: 'otto@example.org', firstName: 'Otto' }, { email: 'nein@example.org' }, { email: 'OTTO@example.org' }, { email: 'neu@example.org' }] }, O);
     expect(r.data.queued).toBe(1);
     expect(r.data.skipped).toEqual([{ email: 'nein@example.org', reason: 'möchte keine Einladungen' }, { email: 'neu@example.org', reason: 'schon eingeladen' }]);
     await wait();
     const m = mails.find(x => x.to === 'otto@example.org');
     expect(m.body).toContain('Hallo Otto');
-    expect(m.body).toContain('Komm doch mit!');
+    expect(m.body).toContain('komm doch mit!');
     // Orga sieht nur von Hand Eingeladene, keine Quellen anderer Cons
     const ov = (await call(C + 'orga/einladungen', undefined, O)).data;
     expect(ov.admin).toBe(false);

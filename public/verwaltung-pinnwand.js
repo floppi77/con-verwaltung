@@ -3,6 +3,7 @@
 // für den Admin Orga-Links und Admin-Passwort. Helfer kommen von verwaltung.js (k).
 import { aushang, orgaHinweise, themeColors } from './verwaltung-druck.js';
 import { printRecovery, tfaSetup } from './zwei-faktor.js';
+import { problems, textEditor } from './textbausteine.js';
 
 export function pinSections(k) {
   const { $, el, api, rootApi, toast, help, field, sw, SLUG } = k;
@@ -401,7 +402,7 @@ export function pinSections(k) {
 
   /* ---------- Rundmail an Angemeldete ---------- */
   let rm = null, rmReq = null, rmErr = '';
-  const rmDraft = { audience: 'confirmed', subject: '', body: '', to: '' };
+  const rmDraft = { audience: 'confirmed', subject: '', body: '', to: '', tpl: '' };
   function loadRm() {
     if (rmReq) return;
     rmErr = '';
@@ -412,14 +413,8 @@ export function pinSections(k) {
     const n = rm.counts[rmDraft.audience] || 0;
     const sel = el('select', { 'aria-label': 'Empfänger', onchange: e => { rmDraft.audience = e.target.value; rerender(); } },
       Object.entries(rm.audiences).map(([k, t]) => el('option', { value: k, selected: k === rmDraft.audience ? true : null, text: t + ' (' + rm.counts[k] + ')' })));
-    const subj = input({ max: 120, value: rmDraft.subject, ph: 'z. B. Infos zur Anreise', label: 'Betreff' });
-    subj.addEventListener('input', () => { rmDraft.subject = subj.value; });
-    const body = el('textarea', { class: 'big', maxlength: 8000, placeholder: 'Hallo {vorname},\n\n…', 'aria-label': 'Text' }); body.value = rmDraft.body;
-    body.addEventListener('input', () => { rmDraft.body = body.value; });
-    const chip = t => el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
-      const a = body.selectionStart ?? body.value.length, b2 = body.selectionEnd ?? a;
-      body.value = body.value.slice(0, a) + t + body.value.slice(b2); rmDraft.body = body.value; body.focus(); body.selectionStart = body.selectionEnd = a + t.length;
-    } }, t);
+    const editor = textEditor({ kind: 'rundmail', api, toast, draft: rmDraft, rerender, subjectPh: 'z. B. Infos zur Anreise', bodyPh: 'Hallo {Vorname},\n\n…',
+      note: 'Unten hängt die App einen Hinweis an, warum die Mail kommt.' });
     const to = input({ type: 'email', max: 200, value: rmDraft.to, ph: 'deine@adresse.de', label: 'Probe an' });
     to.addEventListener('input', () => { rmDraft.to = to.value; });
     const probe = btn('Probe senden', 'btn-ghost', () => busy(probe, async () => {
@@ -427,9 +422,10 @@ export function pinSections(k) {
     }));
     const send = btn('An ' + n + ' verschicken', 'btn-primary', () => busy(send, async () => {
       if (!rmDraft.subject.trim() || !rmDraft.body.trim()) throw new Error('Bitte Betreff und Text ausfüllen.');
+      const p = problems('rundmail', [rmDraft.subject, rmDraft.body]); if (p.length) throw new Error('Nicht verschickt: ' + p.join('; ') + '.');
       if (!confirm('Rundmail „' + rmDraft.subject.trim() + '“ an ' + n + (n === 1 ? ' Empfänger' : ' Empfänger') + ' verschicken?\n\n' + rm.audiences[rmDraft.audience] + '. Das lässt sich nicht zurückholen.')) return;
       const r = await api('orga/rundmail', rmDraft);
-      rmDraft.subject = ''; rmDraft.body = ''; rm = null; rerender();
+      rmDraft.subject = ''; rmDraft.body = ''; rmDraft.tpl = ''; rm = null; rerender();
       toast(r.sent + ' von ' + r.recipients + ' verschickt' + (r.recipients > r.sent ? ' – der Rest folgt automatisch' + (r.left ? ' (Tageskontingent)' : '') + '.' : '.'), 7000);
     }));
     send.disabled = !rm.mailReady || !n;
@@ -448,10 +444,7 @@ export function pinSections(k) {
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Neue Rundmail' }),
         field('Empfänger', sel, 'Je Anmeldung eine Mail an die Anmelde-Adresse (Begleitpersonen bekommen keine eigene). Stornierte nie.'),
-        field('Betreff', subj),
-        el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Text' }), body,
-          el('div', { class: 'actions' }, el('span', { class: 'help', text: 'Einsetzen:' }), chip('{vorname}'), chip('{nummer}'), chip('{betrag}')),
-          help('{vorname} = Vorname der anmeldenden Person, {nummer} = Verwendungszweck, {betrag} = offener Betrag. Unten hängt die App einen Hinweis an, warum die Mail kommt.')),
+        editor,
         el('div', { class: 'cols' }, field('Probe an', to, 'Erst sich selbst schicken und ansehen.', 'freiwillig'), el('div', { class: 'f', style: 'align-self:end' }, probe)),
         help('Heute gehen noch etwa ' + rm.left + ' Mails raus; ein Rest geht automatisch an den nächsten Tagen (alle 20 Minuten ein Stück).'),
         el('div', { class: 'actions' }, send)),
