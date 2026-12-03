@@ -14,7 +14,7 @@ import { cents, euro, loadRegSettings, mealRule } from './registration';
  * bezahlt, Betrag festsetzen, Orga-Bemerkung, Zimmer zuweisen, Check-in, löschen, CSV.
  */
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
-const STATUS = ['confirmed', 'waitlist', 'ghost', 'cancelled'] as const;
+const STATUS = ['pending', 'confirmed', 'waitlist', 'ghost', 'cancelled'] as const;
 
 interface Reg { id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
   paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number; access_sent_ms?: number | null; helper?: number }
@@ -74,7 +74,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     lodgingTypes: d.types.map(t => ({ id: t.id, name: t.name, short: t.short, beds: t.beds, booked: booked.get(t.id) || 0,
       rooms: d.rooms.filter(x => x.type_id === t.id).map(x => ({ id: x.id, label: x.label, used: used.get(x.id) || 0 })) })),
     summary: {
-      persons: { confirmed: persons('confirmed'), waitlist: persons('waitlist'), ghost: persons('ghost'), cancelled: persons('cancelled') },
+      persons: { pending: persons('pending'), confirmed: persons('confirmed'), waitlist: persons('waitlist'), ghost: persons('ghost'), cancelled: persons('cancelled') },
       perNight, perDay,
       meals: { total: conf.filter(p => p.meals).length, veg: conf.filter(p => p.meals && p.diet === 'veg').length, vegan: conf.filter(p => p.meals && p.diet === 'vegan').length },
       noRoom: conf.filter(p => p.stay === 'night' && !p.lodging_id).length,
@@ -94,10 +94,11 @@ async function regRow(env: Env, con: ConRow, id: string) {
 async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string) {
   if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
   const s = await loadRegSettings(env, con), token = randomToken();
-  await env.DB.prepare('UPDATE registrations SET token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
+  // eigener Mail-Link: der Link auf dem Gerät der Anmeldung bleibt gültig
+  await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
   const first = (await env.DB.prepare('SELECT first_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string }>())?.first_name || '';
   const amount = reg.amount_override ?? reg.amount, ref = refOf(s.refPrefix, reg.ref_no);
-  const body = 'Hallo ' + first + ',\n\ngute Nachricht: Für „' + con.name + '“ ist ein Platz frei geworden – du bist jetzt angemeldet (' + ref + ').' +
+  const body = 'Hallo ' + first + ',\n\ngute Nachricht: ' + (reg.status === 'pending' ? 'Du bist bei „' + con.name + '“ dabei' : 'Für „' + con.name + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
     (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : '') +
     (amount > 0 ? '\n\nBetrag: ' + euro(amount) + '\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + s.paymentText : '') : '') +
     '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';

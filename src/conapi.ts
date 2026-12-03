@@ -13,7 +13,7 @@ import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPol
 import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate } from './regadmin';
 import { purgeBoard, purgeOverview, purgeRegistrations, qrCode } from './purge';
-import { mailingCreate, mailingOverview, mailingSendNow, mailingTest } from './rundmail';
+import { mailingCreate, mailingOverview, mailingSendNow, mailingTest, decide, regMail } from './rundmail';
 import { templateDelete, templateSave, templatesOverview } from './textvars';
 import { accessReset, accessSend, accessSendAll, accountForgot, accountLogin, accountSession, accountSetup, accountSetupCheck } from './accounts';
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
@@ -74,6 +74,7 @@ const plain: Record<string, H> = {
   'POST orga/datenschutz/pinnwand': purgeBoard,
   'GET orga/rundmail': mailingOverview,
   'POST orga/rundmail': mailingCreate,
+  'POST orga/anmeldung/entscheiden': decide,
   'POST orga/rundmail/probe': mailingTest,
   'POST orga/rundmail/senden': mailingSendNow,
   'GET orga/textbausteine': templatesOverview,
@@ -173,6 +174,8 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   if (m && req.method === 'POST') return answerMeal(req, env, con, m[1]);
   m = rest.match(/^orga\/mealpolls\/([0-9a-f-]{36})\/(delete|report)$/);
   if (m) return (m[2] === 'delete' ? deleteMealPoll : mealReport)(req, env, con, m[1]);
+  m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/mail$/);
+  if (m && req.method === 'POST') return regMail(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/zugang$/);
   if (m && req.method === 'POST') return accessSend(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/zugang-zuruecksetzen$/);

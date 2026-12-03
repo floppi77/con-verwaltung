@@ -39,6 +39,9 @@ window.createConBackend = function (slug, opts) {
     let data = {};
     try { data = await res.json(); } catch { /* leer */ }
     if (res.status === 410 && data.archived) showArchived(data.error);
+    // Con gibt es nicht (mehr) oder ist ein Entwurf: statt leerer Pinnwand nur ein Hinweis (Orga-Link: erst anmelden lassen)
+    if (res.status === 404 && method === 'GET' && path === 'board' && !orgaAuth() && !/[?&]admin=/.test(location.search))
+      showGone('Diese Con gibt es nicht', 'Vielleicht ist die Adresse vertippt, oder die Con wurde gelöscht. Auf der Startseite stehen alle aktuellen Cons.', '🔍');
     if (!res.ok) {
       const e = new Error(data.error || 'Fehler ' + res.status);
       e.status = res.status; e.data = data;
@@ -53,15 +56,16 @@ window.createConBackend = function (slug, opts) {
   const get = (p, o) => req('GET', p, undefined, o), post = (p, b, o) => req('POST', p, b || {}, o);
   /** Archivierte Con (nur noch für Admins): statt der Pinnwand nur ein Hinweis – einmal, ohne Live-Verbindung. */
   let archivedShown = false;
-  function showArchived() {
+  function showArchived() { showGone('Diese Con ist vorbei', 'Ihre Daten sind nicht mehr einsehbar. Danke fürs Mitspielen!', '🗄️'); }
+  function showGone(title, text, icon) {
     if (archivedShown) return;
     archivedShown = true; onLive = null; try { if (ws) ws.close(); } catch { /* egal */ }
     const box = document.createElement('main');
     box.setAttribute('style', 'max-width:520px;margin:12vh auto;padding:28px 20px;text-align:center;display:grid;gap:14px;font-family:inherit');
-    const big = document.createElement('div'); big.textContent = '🗄️'; big.setAttribute('style', 'font-size:48px');
-    const h = document.createElement('h1'); h.textContent = 'Diese Con ist vorbei'; h.setAttribute('style', 'margin:0;font-size:24px');
-    const p = document.createElement('p'); p.textContent = 'Ihre Daten sind nicht mehr einsehbar. Danke fürs Mitspielen!'; p.setAttribute('style', 'margin:0;color:var(--muted,#666)');
-    const a = document.createElement('a'); a.href = '/'; a.textContent = 'Zu den aktuellen Cons'; a.className = 'btn btn-primary'; a.setAttribute('style', 'justify-self:center');
+    const big = document.createElement('div'); big.textContent = icon; big.setAttribute('style', 'font-size:48px');
+    const h = document.createElement('h1'); h.textContent = title; h.setAttribute('style', 'margin:0;font-size:24px');
+    const p = document.createElement('p'); p.textContent = text; p.setAttribute('style', 'margin:0;color:var(--muted,#666)');
+    const a = document.createElement('a'); a.href = '/'; a.textContent = 'Zur Startseite'; a.className = 'btn btn-primary'; a.setAttribute('style', 'justify-self:center');
     box.append(big, h, p, a);
     document.body.replaceChildren(box);
   }

@@ -2,6 +2,18 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.20.0 – Dezember 2026
+
+- **Anmeldung in drei Schritten** (Standard, abschaltbar unter Anmeldung einrichten › „Plätze vergibt die Orga“):
+  1. Wer sich anmeldet, bekommt nur eine **Eingangsbestätigung** – ohne Link, ohne Zahlungsinfos. Die Anmeldung steht auf „Eingegangen“.
+  2. Unter Teilnehmende › Anmeldungen hakst du an, wer kommen kann: **Zusage + Zahlungsaufforderung** (Betrag, Verwendungszweck und euer Zahlungstext über den Platzhalter {Zahlung}; Helfer und kostenlose Anmeldungen bekommen „nichts zu überweisen“ und gleich ihren Zugang), oder wer auf die **Warteliste** kommt (mit Entschuldigung). Beide Texte sind vorausgefüllt, als Textbausteine speicherbar und werden vor dem Versand geprüft; verschickt wird über die Warteschlange. Jede dieser Mails enthält den persönlichen Link zur Anmeldung.
+  3. Setzt du „Bezahlt“, kommt automatisch die **Zahlungsbestätigung mit dem Pinnwand-Zugang**.
+- **„✉️ Mail schreiben“** bei jeder Anmeldung: Mail an genau diese Person (oder eine Begleitperson mit eigener Adresse), mit Platzhaltern und Textbausteinen. Ohne Mailversand öffnet sich das Mailprogramm.
+- Der Link auf dem Gerät der Anmeldung bleibt gültig, auch wenn die Orga eine Mail mit neuem Link schickt (z. B. beim Nachrücken).
+- **Unbekannte Con-Adresse** (z. B. Tippfehler): nur noch der Hinweis „Diese Con gibt es nicht“ mit Knopf zur Startseite – keine leere Pinnwand und keine Eingabefelder mehr (Befund aus der QA-Prüfung).
+- „Neue Con aus Vorlage“ übernimmt auch die Einstellung „nur Nicknamen“. Namen und PINs gehören weiterhin nur zu ihrer Con.
+- Orga-Hinweise, Anleitung für Veranstalter und README nachgezogen.
+
 ## 0.19.0 – Dezember 2026
 
 - **Namen nach einem Schema:** Überall, wo man sich auf der Pinnwand einträgt (Tisch eröffnen, Mitspielen, Wiedererkennen, Spiele, Flohmarkt, Mitspieler ohne Handy, Person anlegen), gibt es Vorname und Nachname. Angezeigt wird „Anna Al.“, bei Gleichstand „Anna Alb.“, der Nickname freiwillig in Klammern. Wieder anmelden geht mit Vor- und Nachnamen und PIN.

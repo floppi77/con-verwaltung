@@ -30,7 +30,7 @@ async function requireAdmin(req: Request, env: Env, con: ConRow) {
 async function candidates(env: Env, con: ConRow, fromId: string) {
   return (await env.DB.prepare(`
     SELECT r.email, r.id AS reg_id, MIN(r.created_ms) AS first_ms FROM registrations r
-    WHERE r.con_id = ?1 AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'purged')
+    WHERE r.con_id = ?1 AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged')
       AND r.email NOT IN (SELECT email FROM invite_optout)
       AND r.email NOT IN (SELECT email FROM invites WHERE con_id = ?2)
       AND r.email NOT IN (SELECT email FROM registrations WHERE con_id = ?2 AND status NOT IN ('cancelled', 'purged'))
@@ -45,7 +45,7 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
   const sources = [];
   for (const c of cons) {
     const n = (await candidates(env, con, c.id)).length;
-    const all = await env.DB.prepare(`SELECT COUNT(DISTINCT email) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'purged')`).bind(c.id).first<{ n: number }>();
+    const all = await env.DB.prepare(`SELECT COUNT(DISTINCT email) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')`).bind(c.id).first<{ n: number }>();
     if (all?.n) sources.push({ slug: c.slug, name: c.name, firstDay: c.first_day, lastDay: c.last_day, consented: all.n, open: n });
   }
   const list = (await env.DB.prepare(`SELECT i.email, i.persons, i.status, i.created_ms, i.sent_ms, i.tries,

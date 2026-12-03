@@ -11,24 +11,26 @@ import { loadRegSettings } from './registration';
  * Adresse ohne Vornamen) verhindern den Versand mit einer klaren Meldung – es geht keine halbe Mail raus.
  */
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
-export type Kind = 'rundmail' | 'einladung';
-export const KINDS: Kind[] = ['rundmail', 'einladung'];
+/** rundmail, einladung; zusage (Zusage mit Zahlungsaufforderung) und warteliste (Absage mit Wartelistenplatz) aus der Anmeldeliste */
+export type Kind = 'rundmail' | 'einladung' | 'zusage' | 'warteliste';
+export const KINDS: Kind[] = ['rundmail', 'einladung', 'zusage', 'warteliste'];
 
 interface VarDef { key: string; label: string; person?: boolean; kinds: Kind[]; hint?: string }
-const BOTH: Kind[] = ['rundmail', 'einladung'];
+const ALL: Kind[] = KINDS, REG: Kind[] = ['rundmail', 'zusage', 'warteliste'];
 export const VARS: VarDef[] = [
-  { key: 'Vorname', label: 'Vorname der Person', person: true, kinds: BOTH },
-  { key: 'Nachname', label: 'Nachname der Person', person: true, kinds: BOTH },
-  { key: 'Name', label: 'Vor- und Nachname', person: true, kinds: BOTH },
-  { key: 'Nummer', label: 'Anmeldenummer (Verwendungszweck)', person: true, kinds: ['rundmail'] },
-  { key: 'Betrag', label: 'Betrag der Anmeldung', person: true, kinds: ['rundmail'] },
-  { key: 'Con', label: 'Name der Con', kinds: BOTH },
-  { key: 'Con-Datum', label: 'Zeitraum, z. B. 25.–28. November 2027', kinds: BOTH, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
-  { key: 'Anmeldeschluss', label: 'Anmeldeschluss mit Uhrzeit', kinds: BOTH, hint: 'Es ist kein Anmeldeschluss eingetragen (Anmeldung einrichten › Anmeldeschluss).' },
-  { key: 'Zahlungsinfo', label: 'Text zur Zahlung aus der Anmeldung', kinds: ['rundmail'], hint: 'Es gibt keinen Text zur Zahlung (Anmeldung einrichten › Texte › Zahlung).' },
+  { key: 'Vorname', label: 'Vorname der Person', person: true, kinds: ALL },
+  { key: 'Nachname', label: 'Nachname der Person', person: true, kinds: ALL },
+  { key: 'Name', label: 'Vor- und Nachname', person: true, kinds: ALL },
+  { key: 'Nummer', label: 'Anmeldenummer (Verwendungszweck)', person: true, kinds: REG },
+  { key: 'Betrag', label: 'Betrag der Anmeldung', person: true, kinds: ['rundmail', 'zusage'] },
+  { key: 'Zahlung', label: 'Betrag, Verwendungszweck und Text zur Zahlung – bei Helfern und kostenlosen Anmeldungen „nichts zu überweisen“', person: true, kinds: ['rundmail', 'zusage'] },
+  { key: 'Con', label: 'Name der Con', kinds: ALL },
+  { key: 'Con-Datum', label: 'Zeitraum, z. B. 25.–28. November 2027', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
+  { key: 'Anmeldeschluss', label: 'Anmeldeschluss mit Uhrzeit', kinds: ['rundmail', 'einladung'], hint: 'Es ist kein Anmeldeschluss eingetragen (Anmeldung einrichten › Anmeldeschluss).' },
+  { key: 'Zahlungsinfo', label: 'Text zur Zahlung aus der Anmeldung', kinds: ['rundmail', 'zusage'], hint: 'Es gibt keinen Text zur Zahlung (Anmeldung einrichten › Texte › Zahlung).' },
   { key: 'Info', label: 'Infotext der Anmeldung (Anfang)', kinds: ['einladung'], hint: 'Es gibt keinen Infotext (Anmeldung einrichten › Texte › Info).' },
   { key: 'Anmeldelink', label: 'Adresse der Anmeldeseite', kinds: ['rundmail'] },
-  { key: 'Pinnwand', label: 'Adresse der Pinnwand', kinds: BOTH },
+  { key: 'Pinnwand', label: 'Adresse der Pinnwand', kinds: ALL },
 ];
 const norm = (k: string) => k.toLowerCase().replace(/[\s_]/g, '-');
 const BY = new Map(VARS.map(v => [norm(v.key), v]));
@@ -57,10 +59,18 @@ export function conValues(con: ConRow, s: RegSettings, origin: string): Record<s
     'Info': infoShort(s.infoText || ''), 'Anmeldelink': origin + '/c/' + con.slug + '/anmeldung', 'Pinnwand': origin + '/c/' + con.slug,
   };
 }
-export type PersonVals = { Vorname?: string; Nachname?: string; Nummer?: string; Betrag?: string };
+export type PersonVals = { Vorname?: string; Nachname?: string; Nummer?: string; Betrag?: string; Zahlung?: string };
 export const personValues = (p: PersonVals): Record<string, string> => ({
   'Vorname': p.Vorname || '', 'Nachname': p.Nachname || '', 'Name': [p.Vorname, p.Nachname].filter(Boolean).join(' '), 'Nummer': p.Nummer || '', 'Betrag': p.Betrag || '',
+  ...(p.Zahlung !== undefined ? { 'Zahlung': p.Zahlung } : {}),
 });
+/** {Zahlung}: was zu überweisen ist – oder, bei Helfern / kostenlos / schon bezahlt, dass nichts zu tun ist. */
+export function paymentBlock(r: { amount: number; amount_override: number | null; paid_ms: number | null; helper?: number }, ref: string, s: RegSettings, euro: (c: number) => string): string {
+  const amount = r.amount_override ?? r.amount;
+  if (r.paid_ms) return 'Deine Zahlung ist schon bei uns eingegangen – danke!';
+  if (r.helper || amount <= 0) return (r.helper ? 'Als Helfer bist du kostenlos dabei' : 'Deine Teilnahme ist kostenlos') + ' – du musst nichts überweisen. Deinen Zugang zur Pinnwand bekommst du in einer eigenen Mail.';
+  return 'Bitte überweise ' + euro(amount) + '.\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + s.paymentText : '');
+}
 
 /**
  * Prüft Betreff und Text vor dem Versand. Unbekannte Platzhalter und leere Con-Werte → Fehler 400.

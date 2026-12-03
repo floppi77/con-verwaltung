@@ -163,15 +163,18 @@ async function view(env: Env, con: ConRow, reg: RegRow) {
 async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, origin: string, kind: 'neu' | 'link' | 'geaendert') {
   if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
   const v = await view(env, con, reg), link = origin + '/c/' + con.slug + '/anmeldung#t=' + token;
-  const st = v.status === 'confirmed' ? 'Du bist angemeldet.' : v.status === 'waitlist' ? 'Du stehst auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.' : 'Diese Anmeldung ist storniert.';
+  const st = v.status === 'confirmed' ? 'Du bist angemeldet.' : v.status === 'waitlist' ? 'Du stehst auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.'
+    : v.status === 'pending' ? 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.' : 'Diese Anmeldung ist storniert.';
   const people = v.persons.map(p => '• ' + p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') + ': ' +
     (p.stay === 'night' ? p.typeName + ', ' + p.days.length + (p.days.length === 1 ? ' Nacht' : ' Nächte') : 'Tagesgast, ' + p.days.map(dayTxt).join(', ')) +
     (p.meals ? ', mit Essen' : '') + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') + (p.minor ? ', unter 18 – Aufsicht: ' + p.guardian : '')).join('\n');
   const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\nBetrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + v.paymentText : '') : '';
   const head = kind === 'link' ? 'hier ist dein Link zu deiner Anmeldung.' : kind === 'geaendert' ? 'deine Anmeldung wurde geändert.' : 'danke für deine Anmeldung!';
-  const body = 'Hallo ' + v.persons[0].firstName + ',\n\n' + head + '\n\n' + st + '\n\nAnmeldung ' + v.ref + ':\n' + people + pay +
-    '\n\nAnsehen, ändern oder stornieren (bis ' + v.editUntilText + '):\n' + link + '\n\nDiesen Link bitte nicht weitergeben – wer ihn hat, kann die Anmeldung ändern.';
-  try { await sendMail(env, reg.email, (kind === 'link' ? 'Deine Anmeldung – ' : 'Anmeldung ' + v.ref + ' – ') + con.name, body); return true; }
+  // Neu und noch nicht entschieden: reine Eingangsbestätigung – ohne Link und ohne Zahlungsinfos
+  const plain = kind === 'neu' && v.status === 'pending';
+  const body = 'Hallo ' + v.persons[0].firstName + ',\n\n' + head + '\n\n' + st + '\n\nAnmeldung ' + v.ref + ':\n' + people + (plain ? '' : pay +
+    '\n\nAnsehen, ändern oder stornieren (bis ' + v.editUntilText + '):\n' + link + '\n\nDiesen Link bitte nicht weitergeben – wer ihn hat, kann die Anmeldung ändern.');
+  try { await sendMail(env, reg.email, (kind === 'link' ? 'Deine Anmeldung – ' : plain ? 'Anmeldung eingegangen – ' : 'Anmeldung ' + v.ref + ' – ') + con.name, body); return true; }
   catch (e) { console.error('mail', e); return false; }
 }
 const later = (env: Env, job: Promise<unknown>) => { if (env.CTX) env.CTX.waitUntil(job); else return job; };
@@ -207,7 +210,8 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, f.email).first();
   if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern – oder lass dir den Link neu schicken.', { exists: true });
   if (!orga) await recordFail(env, ipKey, 10, 3600e3);
-  const status = fits(s, types, await usage(env, con), f.persons) ? 'confirmed' : 'waitlist';
+  // Plätze vergibt die Orga: erst „eingegangen“, Zusage oder Warteliste kommt später per Mail; sonst wie früher sofort
+  const status = s.admission === 'orga' ? 'pending' : fits(s, types, await usage(env, con), f.persons) ? 'confirmed' : 'waitlist';
   const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), amount = costOf(s, types, f.persons).total;
   // Über eine Helfer-Einladung angemeldet: kostenlos (gilt nur mit dem Einladungslink dieser Con)
   const helper = await helperInvite(env, con, req.headers.get('x-invite') || '');
@@ -240,7 +244,9 @@ async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {
   const t = req.headers.get('x-reg') || '';
   const lk = 'reg-tok:' + clientIp(req);
   await checkLock(env, lk);
-  const r = t.length >= 20 ? await env.DB.prepare('SELECT * FROM registrations WHERE token_hash = ? AND con_id = ?').bind(await sha256Hex(t), con.id).first<RegRow>() : null;
+  // Link vom Gerät der Anmeldung oder aus einer Mail der Orga (Zusage/Warteliste) – beide gelten
+  const h = t.length >= 20 ? await sha256Hex(t) : '';
+  const r = h ? await env.DB.prepare('SELECT * FROM registrations WHERE (token_hash = ?1 OR mail_token_hash = ?1) AND con_id = ?2').bind(h, con.id).first<RegRow>() : null;
   if (!r) { await recordFail(env, lk, 10, 15 * 60e3); fail(404, 'Diese Anmeldung gibt es nicht (mehr). Bitte den Link aus der neuesten Bestätigungsmail benutzen.'); }
   return r!;
 }

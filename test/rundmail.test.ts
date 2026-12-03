@@ -35,7 +35,7 @@ it('Rundmail: Auswahl, Platzhalter, je Adresse einmal, Probe, Warteschlange übe
   }) as typeof fetch;
   try {
     const ov = (await call(C + 'orga/rundmail', undefined, T)).data;
-    expect(ov.counts).toEqual({ confirmed: 3, unpaid: 2, waitlist: 1, all: 4 });
+    expect(ov.counts).toEqual({ confirmed: 3, unpaid: 2, waitlist: 1, all: 4, pending: 0 });
     expect((await call(C + 'orga/rundmail', { subject: '', body: 'x', audience: 'confirmed' }, T)).data.error).toMatch(/Betreff/);
     expect((await call(C + 'orga/rundmail', { subject: 'x', body: 'x', audience: 'alle' }, T)).data.error).toMatch(/auswählen/);
 

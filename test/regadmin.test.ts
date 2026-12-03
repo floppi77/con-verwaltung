@@ -33,7 +33,7 @@ it('Anmeldung 9c: Liste mit Summen, Nachrücken durch die Orga (mit Mail), Ghost
   let L = (await call(C + 'orga/anmeldung/liste', undefined, T)).data;
   const id = (ref: string) => L.registrations.find((r: any) => r.ref === ref).id;
   expect(L.registrations.map((r: any) => [r.ref, r.status])).toEqual([['WI-0001', 'confirmed'], ['WI-0002', 'confirmed'], ['WI-0003', 'waitlist'], ['WI-0004', 'waitlist']]);
-  expect(L.summary.persons).toEqual({ confirmed: 3, waitlist: 2, ghost: 0, cancelled: 0 });
+  expect(L.summary.persons).toEqual({ pending: 0, confirmed: 3, waitlist: 2, ghost: 0, cancelled: 0 });
   expect(L.summary.perNight).toEqual([2, 2]);
   expect(L.summary.perDay).toEqual([0, 1, 0]);
   expect(L.summary.meals).toEqual({ total: 2, veg: 1, vegan: 1 });
@@ -66,7 +66,7 @@ it('Anmeldung 9c: Liste mit Summen, Nachrücken durch die Orga (mit Mail), Ghost
     expect(mails[0].body).toContain('WI-0004');
     const newTok = mails[0].body.match(/#t=([\w-]+)/)[1];
     expect((await call(C + 'anmeldung/meine', undefined, { reg: newTok })).data.status).toBe('confirmed');
-    expect((await call(C + 'anmeldung/meine', undefined, { reg: e.data.token })).status).toBe(404); // alter Link gilt nicht mehr
+    expect((await call(C + 'anmeldung/meine', undefined, { reg: e.data.token })).status).toBe(200); // der Link auf dem Gerät der Anmeldung bleibt gültig (eigener Mail-Link)
   } finally { globalThis.fetch = orig; }
 
   // Ghosten: Dora sieht weiter „Warteliste“, zählt nicht mit
@@ -82,7 +82,7 @@ it('Anmeldung 9c: Liste mit Summen, Nachrücken durch die Orga (mit Mail), Ghost
   expect((await call(C + 'orga/anmeldung/person/' + anna.id + '/checkin', { in: true }, T)).status).toBe(200);
 
   L = (await call(C + 'orga/anmeldung/liste', undefined, T)).data;
-  expect(L.summary.persons).toEqual({ confirmed: 4, waitlist: 0, ghost: 1, cancelled: 0 });
+  expect(L.summary.persons).toEqual({ pending: 0, confirmed: 4, waitlist: 0, ghost: 1, cancelled: 0 });
   expect(L.summary.money).toEqual({ due: 18000 + 0 + 9000, paid: 18000, open: 9000, openCount: 1 });
   expect(L.summary.checkedIn).toBe(1);
   expect(L.registrations[1]).toMatchObject({ amount: 0, amountCalc: 1000, orgaNote: 'Helfer – frei' });

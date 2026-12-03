@@ -489,7 +489,8 @@ const routes: Record<string, Handler> = {
     if (src) {
       let s: Record<string, unknown> = {};
       try { s = JSON.parse(src.settings || '{}'); } catch { /* leer */ }
-      const keep = { signupOnlyDuring: s.signupOnlyDuring, logoUrl: s.logoUrl, faviconUrl: s.faviconUrl, theme: s.theme, tableFields: s.tableFields }; // Zeitangaben und Essenszeiten gehören zur alten Con
+      // Zeitangaben, Essenszeiten und Personen gehören zur alten Con; Aussehen, Tischfelder und Namensregel werden übernommen
+      const keep = { signupOnlyDuring: s.signupOnlyDuring, logoUrl: s.logoUrl, faviconUrl: s.faviconUrl, theme: s.theme, tableFields: s.tableFields, ...(s.nameMode === 'nick' ? { nameMode: 'nick' } : {}) };
       stmts.push(env.DB.prepare('UPDATE cons SET settings = ?, subtitle = CASE WHEN subtitle = \'\' THEN ? ELSE subtitle END WHERE id = ?').bind(JSON.stringify(keep), src.subtitle, id));
       stmts.push(env.DB.prepare('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) SELECT lower(hex(randomblob(16))), ?, name, name_key, hint, sort FROM rooms WHERE con_id = ?').bind(id, src.id));
       stmts.push(...await copyRegistrationSetup(env, src.id, id, c.slug));
@@ -553,7 +554,7 @@ async function copyRegistrationSetup(env: Env, fromId: string, toId: string, slu
     let d: Record<string, unknown> = {};
     try { d = JSON.parse(rs.data); } catch { /* leer */ }
     const copy = { ...d, enabled: false, opensAt: '', closesAt: '', editUntil: '', refPrefix: defaultRegSettings({ slug }).refPrefix };
-    out.push(env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)').bind(toId, JSON.stringify(copy), Date.now()));
+    out.push(env.DB.prepare('INSERT OR REPLACE INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)').bind(toId, JSON.stringify(copy), Date.now()));
   }
   const types = (await env.DB.prepare('SELECT * FROM lodging_types WHERE con_id = ?').bind(fromId).all<Record<string, any>>()).results;
   const rooms = (await env.DB.prepare('SELECT type_id, label, label_key, sort FROM lodgings WHERE con_id = ?').bind(fromId).all<Record<string, any>>()).results;

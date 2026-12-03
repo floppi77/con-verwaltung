@@ -52,7 +52,7 @@ export function settingsOf(c: ConRow): ConSettings {
 export async function boardClosed(env: Env, c: ConRow): Promise<boolean> {
   const s = settingsOf(c);
   if (typeof s.boardClosed === 'boolean') return s.boardClosed;
-  const any = await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND status IN ('confirmed', 'waitlist') LIMIT 1").bind(c.id).first();
+  const any = await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND status IN ('confirmed', 'waitlist', 'pending') LIMIT 1").bind(c.id).first();
   if (any) return true;
   const r = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(c.id).first<{ data: string }>();
   try { return !!(r && JSON.parse(r.data).enabled); } catch { return false; }

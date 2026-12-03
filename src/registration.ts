@@ -22,6 +22,8 @@ export interface RegSettings {
   minors: boolean;
   meals: { offered: boolean; overnight: MealsOvernight; dayGuests: MealsDay; veg: boolean; vegan: boolean };
   prices: { dayGuest: number; mealsDay: number };
+  /** Plätze vergibt die Orga (Standard): neue Anmeldungen sind erst „eingegangen“; „auto“: wie früher sofort angemeldet bzw. Warteliste, wenn voll. */
+  admission: 'orga' | 'auto';
 }
 export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
   enabled: false, opensAt: '', closesAt: '', editUntil: '', maxPeople: null,
@@ -29,6 +31,7 @@ export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
   dayGuests: true, overnight: true, minors: true,
   meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
   prices: { dayGuest: 0, mealsDay: 0 },
+  admission: 'orga',
 });
 
 export async function loadRegSettings(env: Env, con: ConRow): Promise<RegSettings> {
@@ -85,6 +88,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
       veg: m.veg === true, vegan: m.vegan === true,
     },
     prices: { dayGuest: cents(p.dayGuest, 'Preis Tagesgast'), mealsDay: cents(p.mealsDay, 'Preis Verpflegung') },
+    admission: b.admission === undefined ? (old.admission === 'auto' ? 'auto' : 'orga') : b.admission === 'auto' ? 'auto' : 'orga',
   };
   if (s.maxPeople !== null && (!Number.isInteger(s.maxPeople) || s.maxPeople < 1 || s.maxPeople > 5000)) fail(400, 'Höchstzahl: bitte eine Zahl von 1 bis 5000 oder leer lassen.');
   if (!/^[A-Z0-9-]{0,10}$/.test(s.refPrefix)) fail(400, 'Kürzel für den Verwendungszweck: höchstens 10 Zeichen, nur Buchstaben, Ziffern und Bindestrich.');

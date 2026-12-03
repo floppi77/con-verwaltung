@@ -36,7 +36,7 @@ export async function purgeOverview(req: Request, env: Env, old: ConRow) {
     regs: {
       purgedMs: s.purgedMs || 0,
       total: await n('SELECT COUNT(*) AS n FROM registrations WHERE con_id = ?'),
-      keep: await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'purged')"),
+      keep: await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')"),
     },
     board: {
       purgedMs: (settingsOf(con) as unknown as { boardPurgedMs?: number }).boardPurgedMs || 0,
@@ -53,7 +53,7 @@ async function check(req: Request, env: Env, con: ConRow) {
 
 export async function purgeRegistrations(req: Request, env: Env, con: ConRow) {
   await check(req, env, con);
-  const keep = "invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'purged')";
+  const keep = "invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')";
   const s = await loadRegSettings(env, con);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM mailing_recipients WHERE con_id = ?').bind(con.id),

@@ -5,7 +5,10 @@ import { line, multiline } from './rules';
 import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from './mail';
 import { euro, loadRegSettings } from './registration';
 import { MAIL_RESERVE } from './invites';
-import { checkTexts, conValues, fillText, personValues } from './textvars';
+import { type Kind, checkTexts, conValues, fillText, paymentBlock, personValues } from './textvars';
+import { randomToken, sha256Hex } from './crypto';
+import type { RegSettings } from './registration';
+import { kickAccess } from './accounts';
 
 /**
  * Rundmail der Orga an angemeldete Teilnehmende einer Con (je Anmeldung eine Mail an die Anmelde-Adresse).
@@ -20,17 +23,22 @@ export const AUDIENCES = {
   unpaid: 'Angemeldete, die noch nicht bezahlt haben',
   waitlist: 'Warteliste',
   all: 'Angemeldete und Warteliste',
+  pending: 'Eingegangen (noch keine Zusage oder Warteliste)',
 } as const;
-type Audience = keyof typeof AUDIENCES;
+/** Mails aus der Anmeldeliste (ausgewählte Anmeldungen): Zusage mit Zahlungsaufforderung bzw. Warteliste. */
+export const DECISIONS = { zusage: 'Zusage mit Zahlungsaufforderung', warteliste: 'Warteliste (Absage)' } as const;
+type Audience = keyof typeof AUDIENCES | keyof typeof DECISIONS;
 
-interface Reg { id: string; email: string; status: string; ref_no: number; amount: number; amount_override: number | null; paid_ms: number | null }
+interface Reg { id: string; email: string; status: string; ref_no: number; amount: number; amount_override: number | null; paid_ms: number | null; helper?: number }
 const inAudience = (r: Reg, a: Audience) =>
-  a === 'confirmed' ? r.status === 'confirmed'
-  : a === 'waitlist' ? r.status === 'waitlist'
+  a === 'confirmed' || a === 'zusage' ? r.status === 'confirmed'
+  : a === 'waitlist' || a === 'warteliste' ? r.status === 'waitlist'
+  : a === 'pending' ? r.status === 'pending'
   : a === 'all' ? r.status === 'confirmed' || r.status === 'waitlist'
   : r.status === 'confirmed' && !r.paid_ms && (r.amount_override ?? r.amount) > 0;
+const kindOf = (a: Audience): Kind => a === 'zusage' ? 'zusage' : a === 'warteliste' ? 'warteliste' : 'rundmail';
 const regsOf = async (env: Env, con: ConRow) =>
-  (await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms FROM registrations WHERE con_id = ? AND status IN ('confirmed', 'waitlist')").bind(con.id).all<Reg>()).results;
+  (await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, helper FROM registrations WHERE con_id = ? AND status IN ('confirmed', 'waitlist', 'pending')").bind(con.id).all<Reg>()).results;
 
 /** Orga: Empfängerzahlen je Auswahl, Versandlage, bisherige Rundmails mit Fortschritt. */
 export async function mailingOverview(req: Request, env: Env, con: ConRow) {
@@ -42,7 +50,7 @@ export async function mailingOverview(req: Request, env: Env, con: ConRow) {
     FROM mailings m LEFT JOIN mailing_recipients r ON r.mailing_id = m.id WHERE m.con_id = ? GROUP BY m.id ORDER BY m.created_ms DESC LIMIT 30`).bind(con.id)
     .all<{ id: string; subject: string; audience: string; created_ms: number; sent: number; waiting: number; failed: number; skipped: number; total: number }>();
   return json({
-    mailReady: !!(await mailCfg(env)), left: Math.max(0, (await mailLeft(env)) - MAIL_RESERVE), audiences: AUDIENCES, counts,
+    mailReady: !!(await mailCfg(env)), left: Math.max(0, (await mailLeft(env)) - MAIL_RESERVE), audiences: AUDIENCES, decisions: DECISIONS, counts,
     mailings: results.map(m => ({ id: m.id, subject: m.subject, audience: m.audience, createdMs: m.created_ms, total: m.total, sent: m.sent || 0, waiting: m.waiting || 0, failed: m.failed || 0, skipped: m.skipped || 0 })),
   });
 }
@@ -84,10 +92,74 @@ export async function mailingTest(req: Request, env: Env, con: ConRow) {
   if (!EMAIL.test(to)) fail(400, 'Bitte eine gültige E-Mail-Adresse für die Probe eingeben.');
   if ((await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
   const s = await loadRegSettings(env, con), origin = new URL(req.url).origin;
-  const sample = { ...conValues(con, s, origin), ...personValues({ Vorname: 'Anna', Nachname: 'Beispiel', Nummer: refNo(s, 42), Betrag: euro(4200) }) };
+  const sample = { ...conValues(con, s, origin), ...personValues({ Vorname: 'Anna', Nachname: 'Beispiel', Nummer: refNo(s, 42), Betrag: euro(4200), Zahlung: paymentBlock({ amount: 4200, amount_override: null, paid_ms: null }, refNo(s, 42), s, euro) }) };
   checkTexts('rundmail', [m.subject, m.body], sample);
   await sendMail(env, to, '[Probe] ' + fillText(m.subject, sample), fillText(m.body, sample) + footer(con, origin));
   return json({ ok: true });
+}
+
+/**
+ * Orga wählt Anmeldungen aus: Zusage (→ angemeldet, Mail mit Zahlungsaufforderung) oder Warteliste (→ Mail mit Entschuldigung).
+ * Texte mit Platzhaltern (Textbausteine „zusage“/„warteliste“) werden vorher geprüft; die Mails laufen über die Warteschlange.
+ * Ohne Mailversand ändert sich nur der Status. Kostenlose/Helfer bekommen nach der Zusage gleich ihren Pinnwand-Zugang.
+ */
+export async function decide(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req), decision = String(b.decision ?? '') as keyof typeof DECISIONS;
+  if (!(decision in DECISIONS)) fail(400, 'Bitte Zusage oder Warteliste wählen.');
+  const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(String))] : [];
+  if (!ids.length) fail(400, 'Bitte mindestens eine Anmeldung auswählen.');
+  if (ids.length > MAX_RECIPIENTS) fail(400, 'Höchstens ' + MAX_RECIPIENTS + ' auf einmal.');
+  const all = await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, helper FROM registrations WHERE con_id = ? AND status NOT IN ('purged')").bind(con.id).all<Reg>();
+  const byId = new Map(all.results.map(r => [r.id, r]));
+  const allowed = decision === 'zusage' ? ['pending', 'waitlist', 'ghost'] : ['pending'];
+  const regs = ids.map(id => byId.get(id)).filter((r): r is Reg => !!r && allowed.includes(r.status));
+  if (!regs.length) fail(409, decision === 'zusage' ? 'Keine der ausgewählten Anmeldungen wartet noch auf eine Zusage.' : 'Auf die Warteliste kommen nur eingegangene Anmeldungen.');
+  const mail = !!(await mailCfg(env)), s = await loadRegSettings(env, con), origin = new URL(req.url).origin, kind = decision as Kind;
+  const subject = mail ? line(b.subject, 120, 'einen Betreff') : '', body = mail ? multiline(b.body, 8000) : '';
+  if (mail && !body.trim()) fail(400, 'Bitte einen Text schreiben.');
+  const names = await mainNames(env, con);
+  if (mail) checkTexts(kind, [subject, body], conValues(con, s, origin), regs.map(r => ({ who: r.email, vals: personValues(valsOf(r, s, names.get(r.id))) })));
+  // Hinweis, wenn die Zusagen die Höchstzahl überschreiten (die Orga darf das bewusst)
+  const warnings: string[] = [];
+  if (decision === 'zusage' && s.maxPeople !== null) {
+    const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.con_id = ? AND (g.status = 'confirmed' OR g.id IN (SELECT value FROM json_each(?)))")
+      .bind(con.id, JSON.stringify(regs.map(r => r.id))).first<{ n: number }>())?.n || 0;
+    if (n > s.maxPeople) warnings.push('Damit sind es ' + n + ' Teilnehmende – mehr als die Höchstzahl (' + s.maxPeople + ').');
+  }
+  const now = Date.now(), status = decision === 'zusage' ? 'confirmed' : 'waitlist', stmts: D1PreparedStatement[] = [];
+  for (const r of regs) stmts.push(env.DB.prepare('UPDATE registrations SET status = ?, status_ms = ?, updated_ms = ? WHERE id = ?').bind(status, now, now, r.id));
+  let queued = 0;
+  if (mail) {
+    const id = crypto.randomUUID(), seen = new Set<string>();
+    stmts.push(env.DB.prepare('INSERT INTO mailings (id, con_id, subject, body, audience, origin, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, con.id, subject, body, decision, origin, now));
+    regs.forEach((r, i) => { if (seen.has(r.id)) return; seen.add(r.id); queued++;
+      stmts.push(env.DB.prepare('INSERT INTO mailing_recipients (id, mailing_id, con_id, registration_id, email, created_ms) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), id, con.id, r.id, r.email, now + i)); });
+  }
+  for (let i = 0; i < stmts.length; i += 80) await env.DB.batch(stmts.slice(i, i + 80));
+  const sent = mail ? await processMailings(env, MAILING_BATCH) : { sent: 0, left: 0 };
+  if (decision === 'zusage') await kickAccess(env, origin); // kostenlos/Helfer: Pinnwand-Zugang gleich
+  return json({ ok: true, changed: regs.length, skipped: ids.length - regs.length, mailed: mail, queued, sent: sent.sent, left: sent.left, warnings });
+}
+
+/** Orga: Mail an eine einzelne Anmeldung (Hauptadresse oder eine eigene Adresse einer Person darin) – sofort, mit Platzhaltern. */
+export async function regMail(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  if (!(await mailCfg(env))) throw new ApiError(409, 'Der E-Mail-Versand ist noch nicht eingerichtet.', { noMail: true });
+  const b = await readBody(req), subject = line(b.subject, 120, 'einen Betreff'), body = multiline(b.body, 8000);
+  if (!body.trim()) fail(400, 'Bitte einen Text schreiben.');
+  const reg = await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, helper FROM registrations WHERE id = ? AND con_id = ? AND status != 'purged'").bind(id, con.id).first<Reg>();
+  if (!reg) return fail(404, 'Diese Anmeldung gibt es nicht mehr.');
+  const people = (await env.DB.prepare('SELECT first_name, last_name, email FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<{ first_name: string; last_name: string; email: string | null }>()).results;
+  const to = String(b.to ?? reg.email).trim().toLowerCase();
+  const who = to === reg.email.toLowerCase() ? people[0] : people.find(p => (p.email || '').toLowerCase() === to);
+  if (!who) fail(400, 'An diese Adresse geht es nur, wenn sie zur Anmeldung gehört.');
+  if ((await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
+  const s = await loadRegSettings(env, con), origin = new URL(req.url).origin;
+  const vals = { ...conValues(con, s, origin), ...personValues(valsOf(reg, s, who)) };
+  checkTexts('rundmail', [subject, body], conValues(con, s, origin), [{ who: to, vals: personValues(valsOf(reg, s, who)) }]);
+  await sendMail(env, to, fillText(subject, vals), fillText(body, vals) + footer(con, origin));
+  return json({ ok: true, to });
 }
 
 export async function mailingSendNow(req: Request, env: Env, con: ConRow) {
@@ -101,9 +173,9 @@ async function mainNames(env: Env, con: ConRow) {
   const { results } = await env.DB.prepare('SELECT registration_id, first_name, last_name FROM registrants WHERE con_id = ? AND sort = 0').bind(con.id).all<{ registration_id: string; first_name: string; last_name: string }>();
   return new Map(results.map(r => [r.registration_id, r]));
 }
-const valsOf = (r: Reg, s: { refPrefix: string }, n?: { first_name: string; last_name: string }) =>
-  ({ Vorname: n?.first_name || '', Nachname: n?.last_name || '', Nummer: refNo(s, r.ref_no), Betrag: euro(r.amount_override ?? r.amount) });
-const footer = (con: ConRow, origin: string) => '\n\n—\n' + con.name + '\nDu bekommst diese Mail, weil du dich für ' + con.name + ' angemeldet hast. Deine Anmeldung ansehen oder ändern: über den persönlichen Link aus deiner Bestätigungsmail (' + origin + '/c/' + con.slug + '/anmeldung).';
+export const valsOf = (r: Reg, s: RegSettings, n?: { first_name: string; last_name: string }) =>
+  ({ Vorname: n?.first_name || '', Nachname: n?.last_name || '', Nummer: refNo(s, r.ref_no), Betrag: euro(r.amount_override ?? r.amount), Zahlung: paymentBlock(r, refNo(s, r.ref_no), s, euro) });
+const footer = (con: ConRow, origin: string) => '\n\n—\n' + con.name + '\nDu bekommst diese Mail, weil du dich für ' + con.name + ' angemeldet hast. Deine Anmeldung ansehen oder ändern: über deinen persönlichen Link (aus der Mail mit der Zusage) oder auf der Anmeldeseite mit „Link neu schicken“ (' + origin + '/c/' + con.slug + '/anmeldung).';
 
 /**
  * Warteschlange abarbeiten (alle Cons, wie bei den Einladungen). Vor jeder Mail wird geprüft, ob die Anmeldung noch
@@ -124,14 +196,21 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
       if (!mailings.has(r.mailing_id)) mailings.set(r.mailing_id, await env.DB.prepare('SELECT subject, body, audience, origin FROM mailings WHERE id = ?').bind(r.mailing_id).first());
       if (!cons.has(r.con_id)) cons.set(r.con_id, await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(r.con_id).first<ConRow>());
       const m = mailings.get(r.mailing_id), con = cons.get(r.con_id);
-      const reg = await env.DB.prepare('SELECT id, email, status, ref_no, amount, amount_override, paid_ms FROM registrations WHERE id = ?').bind(r.registration_id).first<Reg>();
+      const reg = await env.DB.prepare('SELECT id, email, status, ref_no, amount, amount_override, paid_ms, helper FROM registrations WHERE id = ?').bind(r.registration_id).first<Reg>();
       if (!m || !con || !reg || !inAudience(reg, m.audience)) { await done('skipped'); res.skipped++; continue; }
       if ((await mailBudget(env)) <= 0) { await done('queued'); break; }
       const s = await loadRegSettings(env, con);
       const first = await env.DB.prepare('SELECT first_name, last_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string; last_name: string }>();
       const vals = { ...conValues(con, s, m.origin), ...personValues(valsOf(reg, s, first || undefined)) };
       try {
-        await sendMail(env, reg.email, fillText(m.subject, vals), fillText(m.body, vals) + footer(con, m.origin));
+        // Zusage/Warteliste: persönlicher Link zum Ansehen, Ändern und Stornieren (eigener Mail-Link, der Link auf dem Gerät bleibt gültig)
+        let foot = footer(con, m.origin);
+        if (kindOf(m.audience) !== 'rundmail') {
+          const token = randomToken();
+          await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
+          foot = '\n\n—\nDeine Anmeldung ansehen, ändern oder stornieren:\n' + m.origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\nDiesen Link bitte nicht weitergeben.';
+        }
+        await sendMail(env, reg.email, fillText(m.subject, vals), fillText(m.body, vals) + foot);
         await done('sent', ', sent_ms = ?, tries = tries + 1', Date.now()); res.sent++;
       } catch (e) {
         console.error('rundmail', e);

@@ -82,3 +82,14 @@ it('Vergangene Cons: eine Woche sichtbar, dann archiviert und nur noch für den 
   await call('cons/status', { slug: 'alt-lang', status: 'archived' }, T());
   expect((await call('c/alt-lang/board')).status).toBe(410);
 });
+
+it('Unbekannte Con-Adresse: nur ein Hinweis mit Rückweg, keine Pinnwand', async () => {
+  for (const p of ['/c/gibt-es-nicht', '/c/gibt-es-nicht/anmeldung', '/c/gibt-es-nicht/verwaltung']) {
+    const r = await (exports as any).default.fetch('https://example.com' + p);
+    expect(r.status).toBe(404);
+    const html = await r.text();
+    expect(html).toMatch(/Diese Con gibt es nicht/);
+    expect(html).toMatch(/href="\/"/);
+    expect(html).not.toMatch(/Tisch eröffnen/);
+  }
+});
