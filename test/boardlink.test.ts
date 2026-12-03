@@ -1,4 +1,4 @@
-import { exports } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 
 const call = async (path: string, body?: unknown, o: { token?: string; reg?: string; person?: string; ip?: string } = {}) => {
@@ -15,7 +15,7 @@ it('Anmeldung ↔ Pinnwand: Zugang aus „Meine Anmeldung“, vorhandene Person 
   const admin = (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
     con: { name: 'Winter', slug: 'winter', firstDay: day(20), lastDay: day(22), startTime: '14:00', endTime: '13:00' } })).data.token;
   const C = 'c/winter/', T = { token: admin };
-  await call('cons/status', { slug: 'winter', status: 'active' }, T);
+  await call('cons/status', { slug: 'winter', status: 'active' }, T); await (env as any).DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.boardClosed', json('false')) WHERE slug = ?").bind('winter').run(); // offene Pinnwand (Name + PIN)
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 3, refPrefix: 'WI', dayGuests: true, overnight: false, meals: { offered: false } }, T);
   const p = (first: string, last: string, nick = '') => ({ firstName: first, lastName: last, nickname: nick, stay: 'day', days: [day(20)] });
 

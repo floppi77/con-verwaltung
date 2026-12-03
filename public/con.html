@@ -785,7 +785,7 @@
     Neue Tische und Anmeldungen erscheinen automatisch. Partien bleiben bis eine Stunde nach ihrem geplanten Ende stehen und sind danach im Reiter „Archiv“.
     Ohne Login erkennt dich die Pinnwand an deinem Gerät. Klappt das nicht (neues Handy, privater Tab, im WhatsApp-Browser geöffnet),
     meldest du dich mit Name und PIN wieder an.
-    <br><button type="button" class="more" id="open-device" style="margin-top:8px">🔑 PIN &amp; Benachrichtigungen</button>
+    <br><button type="button" class="more" id="open-device" style="margin-top:8px">🔑 Anmelden &amp; Benachrichtigungen</button>
     <button type="button" class="more" id="open-admin" style="margin-top:8px;margin-left:16px">🛡️ Admin-Anmeldung</button>
   </p>
 </main>
@@ -874,7 +874,7 @@
     <div class="people-manage" id="people-list"></div>
     <form id="peopleform" novalidate style="display:grid;gap:12px;margin-top:8px">
       <div class="err" id="people-error" role="alert"></div>
-      <div class="f"><label for="people-name">Mitspieler hinzufügen</label><input type="text" id="people-name" maxlength="50" required autocomplete="off" placeholder="Vorname oder Spitzname"></div>
+      <div class="f"><label for="people-name">Mitspieler hinzufügen</label><input type="text" id="people-name" maxlength="50" required autocomplete="off" placeholder="Vorname oder Spitzname" list="people-options"><datalist id="people-options"></datalist><p class="help" id="people-hint" hidden></p></div>
       <div class="f"><label for="people-comment">Kommentar <span class="opt">(freiwillig)</span></label><textarea id="people-comment" maxlength="200" rows="2" placeholder="Optionaler Hinweis"></textarea></div>
       <button type="submit" class="btn btn-primary" id="people-save"><svg class="i"><use href="#i-plus"/></svg>Mitspieler hinzufügen</button>
       <p class="help">Manuell hinzugefügte Personen verwaltet der Ersteller. Jede Hinzufügung und Entfernung wird mit Uhrzeit protokolliert.</p>
@@ -1310,7 +1310,7 @@
     if ($('devicemodal').open) renderPushSec();
   }
   /* Einmal aktiv fragen – im passenden Moment (nach dem Anmelden, beim Eintragen, auf der Warteliste). „Nicht jetzt“ fragt nicht wieder;
-     ändern geht jederzeit unter „PIN & Benachrichtigungen“. Der Tipp auf „Einschalten“ ist die Nutzer-Geste, die iPhone und Browser verlangen. */
+     ändern geht jederzeit unter „Anmelden & Benachrichtigungen“. Der Tipp auf „Einschalten“ ist die Nutzer-Geste, die iPhone und Browser verlangen. */
   async function offerPush(waiting){
     const state = ls.get(KEY_PUSH);
     if (conOver || state === 'on' || state === 'off' || ls.get(KEY_PUSH + '.asked')) return;
@@ -1319,7 +1319,7 @@
     ls.set(KEY_PUSH + '.asked', '1');
     const why = waiting ? 'Dann meldet sich dein Handy, sobald du von der Warteliste nachrückst – und wenn die Orga etwas mitteilt.' : 'Dann meldet sich dein Handy, wenn du von einer Warteliste nachrückst oder die Orga etwas mitteilt.';
     const iosTab = isIOS && !standalone();
-    const yes = await confirmDialog('Benachrichtigungen einschalten?', why + (iosTab ? '\n\nAuf dem iPhone geht das nur in der App auf dem Home-Bildschirm.' : '') + '\n\nÄndern kannst du das jederzeit unter „PIN & Benachrichtigungen“.', iosTab ? 'Zeig mir, wie' : 'Einschalten', false, 'Nicht jetzt');
+    const yes = await confirmDialog('Benachrichtigungen einschalten?', why + (iosTab ? '\n\nAuf dem iPhone geht das nur in der App auf dem Home-Bildschirm.' : '') + '\n\nÄndern kannst du das jederzeit unter „Anmelden & Benachrichtigungen“.', iosTab ? 'Zeig mir, wie' : 'Einschalten', false, 'Nicht jetzt');
     if (yes) enablePush(); else if (!iosTab) { ls.set(KEY_PUSH, 'off'); renderPushHint(); }
   }
   /* Benachrichtigungen im Dialog „Wiedererkennung & PIN“: Zustand, Einschalten, Test, Ausschalten – jederzeit erreichbar */
@@ -2005,12 +2005,13 @@
   const signupLater = () => !adminKey && !!eventInfo && eventInfo.nurCon !== false && Number(eventInfo.startMs) > Date.now();
   const whenTxt = ms => { const p = berlinParts(ms); return SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '., ' + p.hour + ':' + p.minute + ' Uhr'; };
   function openNew(){
+    if (needLogin()) return;
     if (!adminKey && eventInfo && Number(eventInfo.tablesFromMs) > Date.now()) { toast('Tische können ab ' + whenTxt(eventInfo.tablesFromMs) + ' eröffnet werden.', true, 6000); return; }
     if (conOver) { toast('Die Con ist vorbei – neue Tische gibt es beim nächsten Mal.', true); return; }
     editing = null; copyFrom = null; copyNote = ''; $('editform').reset();
     setRadio('tag', active); setRadio('raum', ''); $('uhrzeit').value = '14:00'; syncQuick(); maxSp = 4; syncQuiz();
     $('dauer').value = 120; syncDauer();
-    $('ersteller').value = ls.get(KEY_NAME) || ''; $('creator-fields').hidden = false; $('erstellerpin').value = ''; $('erstellernick').value = ''; syncPinField('ersteller', 'ersteller-pin-f'); $('creator-comment').hidden = false;
+    $('ersteller').value = defaultName(); $('creator-fields').hidden = false; $('erstellerpin').value = ''; $('erstellernick').value = ''; syncPinField('ersteller', 'ersteller-pin-f'); $('creator-comment').hidden = false;
     $('modal-title').textContent = 'Spieltisch eröffnen'; $('save').textContent = 'Tisch eröffnen'; $('modal-error').textContent = '';
     syncClash(); $('modal').showModal(); centerSelectedQuick(); $('spiel').focus({preventScroll:true});
   }
@@ -2050,10 +2051,11 @@
     else if (wait && t) $('join-info').textContent = 'Der Tisch ist voll. Du wärst Platz ' + ((t.warteliste || []).length + 1) + ' auf der Warteliste. Wird ein Platz frei, rückst du automatisch nach und siehst es hier auf der Pinnwand.';
   }
   function openJoin(t, wait){
+    if (needLogin()) return;
     setJoinMode(!!wait, t);
     setTimeout(() => syncPinField('joinname', 'join-pin-f'), 0); $('joinpin').value = ''; $('joinnick').value = '';
     joining = t.id; $('join-title').textContent = t.mittag ? lunchTitle(t) + (lunchTime(t) ? ' · Essen: ' + lunchTime(t) : '') : t.spiel+' · '+DAYS[t.tag]+', '+t.uhrzeit+' Uhr · '+t.raum; $('join-error').textContent = '';
-    $('joinname').value = ls.get(KEY_NAME) || ''; $('joincomment').value = '';
+    $('joinname').value = defaultName(); $('joincomment').value = '';
     const clash = t.mittag ? [] : tables.filter(x => x.id !== t.id && x.tag === t.tag && x.teilnehmer.some(p => p.me) && Math.abs(x.startMs - t.startMs) < 120*60000);
     $('join-warn').hidden = !clash.length;
     if (clash.length) $('join-warn').textContent = 'Achtung: Du bist um '+clash.map(x => x.uhrzeit+' Uhr schon bei „'+x.spiel+'“').join(' und ')+' eingetragen.';
@@ -2069,7 +2071,7 @@
     if (isQuizName(t.spiel)) item(t.gruppen ? 'Gruppen ansehen / neu auslosen' : 'Gruppen auslosen', 'seat', () => ownerGroups(t));
     if (!closed) item('Anmeldung schließen', 'lock', async () => { if (await confirmDialog('Anmeldung schließen?', 'Niemand Neues kann sich mehr eintragen. Du kannst sie später wieder öffnen.', 'Schließen')) change('setTableStatus','Anmeldung geschlossen', t.id, 'geschlossen'); });
     else item('Anmeldung wieder öffnen', 'unlock', () => change('setTableStatus','Anmeldung wieder offen', t.id, 'offen'));
-    item('PIN & Benachrichtigungen', 'leave', () => openDevice());
+    item('Anmelden & Benachrichtigungen', 'leave', () => openDevice());
     item('Tisch löschen', 'trash', async () => { if (await confirmDialog('„'+t.spiel+'“ löschen?', 'Der Spieltisch verschwindet für alle aus der Übersicht. Das lässt sich nicht rückgängig machen.', 'Endgültig löschen', true)) change('setTableStatus','Spieltisch gelöscht', t.id, 'geloescht'); }, 'danger');
     $('managemodal').showModal();
   }
@@ -2108,9 +2110,26 @@
       row.append(info,remove); list.append(row);
     });
   }
+  /* Personen dieser Con zum Auswählen: beim Tippen grenzt die Liste sich ein (bei geschlossener Pinnwand nur diese) */
+  let peopleOptions = null, peopleOptionsAt = 0;
+  async function loadPeopleOptions(){
+    if (peopleOptions && Date.now() - peopleOptionsAt < 30000) return peopleOptions;
+    try { const r = await backend.peopleList(); peopleOptions = r.people; peopleOptionsAt = Date.now(); } catch (_) { peopleOptions = peopleOptions || []; }
+    const dl = $('people-options'); dl.replaceChildren(...peopleOptions.map(p => { const o = document.createElement('option'); o.value = p.name; if (p.nickname) o.label = p.name + ' (' + p.nickname + ')'; return o; }));
+    return peopleOptions;
+  }
+  const closedBoard = () => !!(eventInfo && eventInfo.boardClosed);
+  /** Geschlossene Pinnwand ohne eigene Person auf diesem Gerät: erst anmelden. */
+  function needLogin(){
+    if (!closedBoard() || adminKey || myNames().length) return false;
+    openDevice('Diese Pinnwand ist nur für angemeldete Teilnehmende. Melde dich mit Benutzername und Passwort an – die Zugangsdaten kommen per Mail, sobald deine Anmeldung bezahlt ist.');
+    return true;
+  }
   function openPeople(t) {
     if (!t.owner) return;
     managingPeople = t.id;
+    $('people-hint').hidden = !closedBoard(); $('people-hint').textContent = 'Nur angemeldete Teilnehmende: Namen tippen und aus der Liste wählen.';
+    loadPeopleOptions();
     $('people-error').textContent = '';
     $('people-name').value = '';
     $('people-comment').value = '';
@@ -2127,7 +2146,9 @@
     setBusy(true, $('people-save'));
     let listed = null;
     try {
-      try { listed = await write('addParticipant', t.id, name, $('people-comment').value, auth()); }
+      // Aus der Liste gewählt: das ist genau diese Person – keine Rückfrage „gibt es schon“
+      const picked = (await loadPeopleOptions()).find(p => nameKey(p.name) === nameKey(name));
+      try { listed = await write('addParticipant', t.id, picked ? picked.name : name, $('people-comment').value, auth(), !!picked); if (picked) name = picked.name; }
       catch (e) {
         if (!e.data || !e.data.name) throw e;
         // Name existiert schon: bestätigen lassen, dass es dieselbe Person ist (sonst anderer Name).
@@ -2656,6 +2677,19 @@
   const pinKnown = name => backend.knowsName(name);
   const rememberPin = name => { const l = readJson(KEY_PINS, []); if (!l.includes(nameKey(name))) { l.push(nameKey(name)); ls.set(KEY_PINS, JSON.stringify(l)); } };
   const myNames = () => backend.myPeople().map(p => p.name);
+  /** Name zum Vorbelegen: der zuletzt benutzte, wenn er zu diesem Gerät gehört – sonst die angemeldete Person (mit Konto zuerst). */
+  function defaultName(){
+    const mine = backend.myPeople(), last = ls.get(KEY_NAME) || '';
+    if (!mine.length) return closedBoard() ? '' : last;
+    if (last && mine.some(p => nameKey(p.name) === nameKey(last))) return mine.find(p => nameKey(p.name) === nameKey(last)).name;
+    return mine[0].name;
+  }
+  /** Geschlossene Pinnwand, niemand angemeldet: statt Name + PIN ein Knopf zum Anmelden. */
+  function loginPrompt(box, what){
+    const b = el('button', 'btn btn-soft btn-sm', 'Anmelden'); b.type = 'button';
+    b.addEventListener('click', () => { const d = box.closest('dialog'); if (d && d.open) d.close(); openDevice('Diese Pinnwand ist nur für angemeldete Teilnehmende. Melde dich mit Benutzername und Passwort an.'); });
+    box.append(el('p', 'help', what + ' geht mit deinem Konto: bitte zuerst anmelden.'), b);
+  }
   // Welche eigenen Namen haben schon eine PIN? (nach jedem Laden einmal abgleichen)
   let pinSyncedFor = '';
   async function syncPins(){
@@ -3251,6 +3285,7 @@
     const mine = backend.myPeople();
     let who = null, nm = null, nick = null, pin = null;
     if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Als wer?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
+    else if (!mine.length && closedBoard()) { loginPrompt(box, 'Das'); return async () => { throw new Error('Bitte zuerst anmelden (unten „Anmelden“).'); }; }
     else if (!mine.length) {
       box.append(el('p', 'help', 'Kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.'));
       nm = el('input'); nm.type = 'text'; nm.maxLength = 12; nm.placeholder = 'Dein Name (max. 12 Zeichen)'; nm.autocomplete = 'off'; nm.setAttribute('aria-label', 'Dein Name');
@@ -3437,6 +3472,7 @@
     box.append(el('b', null, 'Ich bringe mit'));
     let who = null, nm = null, nick = null, pin = null;
     if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Wer bringt es mit?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
+    else if (!mine.length && closedBoard()) { loginPrompt(box, 'Spiele eintragen'); return; }
     else if (!mine.length) {
       box.append(el('p', 'help', 'Zum Eintragen kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.'));
       nm = el('input'); nm.type = 'text'; nm.maxLength = 12; nm.placeholder = 'Dein Name (max. 12 Zeichen)'; nm.autocomplete = 'off'; nm.setAttribute('aria-label', 'Dein Name');

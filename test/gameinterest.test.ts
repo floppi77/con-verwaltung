@@ -1,4 +1,4 @@
-import { exports } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 
 const call = async (path: string, body?: unknown, o: { token?: string; reg?: string; person?: string } = {}) => {
@@ -15,7 +15,7 @@ it('Interesse an mitgebrachten Spielen: nur bestätigt und bezahlt, je Titel ein
   const admin = (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
     con: { name: 'Spiele', slug: 'spiele', firstDay: day(20), lastDay: day(22), startTime: '14:00', endTime: '13:00' } })).data.token;
   const C = 'c/spiele/', T = { token: admin };
-  await call('cons/status', { slug: 'spiele', status: 'active' }, T);
+  await call('cons/status', { slug: 'spiele', status: 'active' }, T); await (env as any).DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.boardClosed', json('false')) WHERE slug = ?").bind('spiele').run(); // offene Pinnwand (Name + PIN)
   // ohne Anmeldung: alle auf der Pinnwand dürfen
   const bea = (await call(C + 'identify', { name: 'Bea', pin: '6148' })).data.token;
   expect((await call(C + 'games', { title: 'Azul', lendable: true, note: '' }, { person: bea })).status).toBe(201);

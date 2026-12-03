@@ -1,6 +1,6 @@
 import type { Env } from './env';
 import { json } from './http';
-import { type ConRow, orgaOf, range } from './con';
+import { type ConRow, orgaOf, range, boardClosed, settingsOf } from './con';
 import { ApiError } from './http';
 import type { TableRow } from './tables';
 import { infosOf } from './extras';
@@ -34,10 +34,10 @@ export async function board(req: Request, env: Env, con: ConRow, url: URL) {
 export async function buildBoard(env: Env, con: ConRow) {
   const [tables, seats, hosts, acts, rooms, market] = await env.DB.batch([
     env.DB.prepare("SELECT * FROM game_tables WHERE con_id = ? AND status != 'deleted' ORDER BY start_ms, game").bind(con.id),
-    env.DB.prepare(`SELECT s.id, s.table_id, s.person_id, s.kind, s.comment, s.via, s.created_ms, p.name, p.nickname, p.pin_hash IS NULL AS manual
+    env.DB.prepare(`SELECT s.id, s.table_id, s.person_id, s.kind, s.comment, s.via, s.created_ms, p.name, p.nickname, (p.pin_hash IS NULL AND p.account_id IS NULL) AS manual
                     FROM seats s JOIN game_tables t ON t.id = s.table_id JOIN people p ON p.id = s.person_id
                     WHERE t.con_id = ? AND t.status != 'deleted' ORDER BY s.created_ms, s.id`).bind(con.id),
-    env.DB.prepare("SELECT DISTINCT p.id, p.name, p.nickname, p.pin_hash IS NULL AS manual FROM people p JOIN game_tables t ON t.host_id = p.id WHERE t.con_id = ? AND t.status != 'deleted'").bind(con.id),
+    env.DB.prepare("SELECT DISTINCT p.id, p.name, p.nickname, (p.pin_hash IS NULL AND p.account_id IS NULL) AS manual FROM people p JOIN game_tables t ON t.host_id = p.id WHERE t.con_id = ? AND t.status != 'deleted'").bind(con.id),
     env.DB.prepare(`SELECT table_id, action, person, actor, at_ms FROM (
                       SELECT a.*, ROW_NUMBER() OVER (PARTITION BY table_id ORDER BY id DESC) AS rn FROM activity a
                       WHERE con_id = ? AND table_id IS NOT NULL AND action IN (${SHOWN.map(() => '?').join(',')})) WHERE rn <= 10 ORDER BY table_id, at_ms DESC`)
@@ -61,7 +61,7 @@ export async function buildBoard(env: Env, con: ConRow) {
   }
   const seat = (s: Seat) => ({ id: s.id, personId: s.person_id, name: s.name, nickname: s.nickname, comment: s.comment, manual: !!s.manual, viaHost: s.via === 'host' });
   return {
-    rev: con.rev, now: Date.now(), con: publicCon(con), rooms: rooms.results, infos: await infosOf(env, con),
+    rev: con.rev, now: Date.now(), con: { ...publicCon(con), boardClosed: await boardClosed(env, con), boardClosedSetting: settingsOf(con).boardClosed ?? null }, rooms: rooms.results, infos: await infosOf(env, con),
     meals: await pollsOf(env, con, false, false), // aktive Essensabfragen ohne Summen (die sieht nur die Orga)
     marketStamp: (ms?.n || 0) + ':' + (ms?.last || 0),
     tables: (tables.results as TableRow[]).map(t => {

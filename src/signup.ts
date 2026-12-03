@@ -1,7 +1,7 @@
 import type { Env } from './env';
-import { kickAccess, revokeAccessStmts } from './accounts';
+import { kickAccess, registrantBoardSession, revokeAccessStmts } from './accounts';
 import { ApiError, json, readBody } from './http';
-import { type ConRow, type PersonRow as BoardPerson, orgaOf, range, settingsOf } from './con';
+import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, settingsOf } from './con';
 import { identifyCore, sessionFor } from './people';
 import { NAME_MAX, NICK_MAX } from './rules';
 import { line, multiline } from './rules';
@@ -337,6 +337,7 @@ export async function boardAccess(req: Request, env: Env, con: ConRow) {
     const p = await env.DB.prepare('SELECT * FROM people WHERE id = ? AND con_id = ?').bind(r.person_id, con.id).first<BoardPerson>();
     if (p) return json(await sessionFor(env, con, p));
   }
+  if (await boardClosed(env, con)) return json(await registrantBoardSession(env, con, reg.id, r.id)); // geschlossene Pinnwand: über das Konto
   const res = await identifyCore(req, env, con, { name: b.name, nickname: b.nickname, pin: b.pin, claim: b.claim === true });
   // Eine Pinnwand-Person gehört zu höchstens einer angemeldeten Person
   const other = await env.DB.prepare('SELECT 1 AS x FROM registrants WHERE person_id = ? AND id != ?').bind(res.person.id, r.id).first();

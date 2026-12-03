@@ -7,7 +7,7 @@
 .vw-title b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vw-title small{color:var(--muted);font-size:12.5px}
 .vw-body{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start;padding-top:18px}
-.vw-nav{position:sticky;top:76px;display:grid;gap:4px;align-content:start;max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
+.vw-nav{position:sticky;top:76px;display:grid;gap:4px;align-content:start;max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px;padding-bottom:56px}
 .vw-nav h3{margin:14px 10px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
 .vw-nav h3:first-child{margin-top:0}
 .vw-nav a{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border-radius:12px;color:var(--text);text-decoration:none;font-weight:600}
@@ -84,7 +84,7 @@
 /* Handy und kleine Tablets: eine Spalte – erst die Liste, dann der Bereich */
 @media (max-width:760px){
   .vw-body{display:block;padding-top:12px}
-  .vw-nav{position:static;max-height:none;overflow:visible;padding-right:0}
+  .vw-nav{position:static;max-height:none;overflow:visible;padding-right:0;padding-bottom:24px}
   .vw-nav a{min-height:58px;background:var(--surface);border:1px solid var(--border)}
   .vw-nav a .chev{display:inline}
   .vw:not(.list) .vw-nav{display:none}

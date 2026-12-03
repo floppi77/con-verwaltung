@@ -2,13 +2,13 @@ import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
-import { type ConRow, type PersonRow, bump, logStmt, personOf, requireOrga } from './con';
+import { type ConRow, type PersonRow, CLOSED_MSG, boardClosed, bump, logStmt, orgaOf, personOf, requireOrga } from './con';
 import { nameKey, nickname, personName, pinDigits, pinHash, strongPin } from './rules';
 
 const PIN_FAILS = 5, PIN_LOCK_MS = 15 * 60e3;          // je Name + Gerät/IP
 const PIN_DAY_FAILS = 30, PIN_DAY_LOCK_MS = 24 * 3600e3; // je Name insgesamt (Schutz gegen verteiltes Raten)
 
-export const publicPerson = (p: PersonRow) => ({ id: p.id, name: p.name, nickname: p.nickname, hasPin: !!p.pin_hash, hasEmail: !!p.email });
+export const publicPerson = (p: PersonRow) => ({ id: p.id, name: p.name, nickname: p.nickname, hasPin: !!p.pin_hash, hasEmail: !!p.email, account: !!p.account_id && p.account_id !== '-' });
 
 async function newPersonSession(env: Env, con: ConRow, personId: string) {
   const token = randomToken(), now = Date.now();
@@ -37,7 +37,7 @@ export async function identifyCore(req: Request, env: Env, con: ConRow, b: Recor
     const acct = existing.account_id === '-' ? null : await env.DB.prepare("SELECT pw_hash != '' AS pw FROM accounts WHERE id = ?").bind(existing.account_id).first<{ pw: number }>();
     if (!existing.pin_hash || existing.account_id === '-' || acct?.pw)
       throw new ApiError(409, existing.account_id === '-' ? '„' + existing.name + '“ ist vergeben. Bitte einen anderen, eindeutigen Namen wählen.'
-        : '„' + existing.name + '“ meldet sich mit Benutzername und Passwort an: unten „Konto & Benachrichtigungen“ › „Mit Benutzername anmelden“. Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen.', { accountName: existing.name });
+        : '„' + existing.name + '“ meldet sich mit Benutzername und Passwort an: unten „Anmelden & Benachrichtigungen“ › „Mit Benutzername anmelden“. Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen.', { accountName: existing.name });
   }
 
   if (existing?.pin_hash) {
@@ -57,6 +57,8 @@ export async function identifyCore(req: Request, env: Env, con: ConRow, b: Recor
     return { token: s.token, person: publicPerson(existing), created: false };
   }
 
+  // Geschlossene Pinnwand: niemand trägt sich selbst neu ein oder übernimmt Einträge (Konto oder Orga)
+  if ((!existing || !existing.pin_hash) && await boardClosed(env, con)) throw new ApiError(403, CLOSED_MSG, { closed: true });
   if (existing && !existing.pin_hash) {
     if (b.claim !== true) throw new ApiError(409, '„' + existing.name + '“ wurde ohne Handy eingetragen. Bist du das? Dann lege jetzt deine PIN fest und übernimm die Einträge.', { claimName: existing.name });
     const pin = strongPin(b.pin), salt = randomToken(12), s = await newPersonSession(env, con, existing.id);
@@ -129,7 +131,29 @@ export async function logoutPerson(req: Request, env: Env, con: ConRow) {
   return json({ ok: true });
 }
 
+/** Personen dieser Con zum Auswählen (Mitspieler eintragen) – nur für Angemeldete und die Orga. */
+export async function peopleList(req: Request, env: Env, con: ConRow) {
+  const p = await personOf(req, env, con, false);
+  if (!p && !(await orgaOf(req, env, con)).orga) throw new ApiError(401, 'Bitte zuerst anmelden.');
+  const { results } = await env.DB.prepare("SELECT id, name, nickname FROM people WHERE con_id = ? AND (account_id IS NULL OR account_id != '-') ORDER BY name_key LIMIT 2000").bind(con.id).all<{ id: string; name: string; nickname: string }>();
+  return json({ people: results, closed: await boardClosed(env, con) });
+}
+
 /* ---------- Orga ---------- */
+/** Orga legt eine Person an (Helfer, Gäste ohne Anmeldung) – mit PIN, die sie der Person sagt. */
+export async function orgaCreatePerson(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req);
+  const name = personName(b.name, 30), nick = nickname(b.nickname), pin = strongPin(b.pin), salt = randomToken(12), id = crypto.randomUUID();
+  try {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO people (id, con_id, name, name_key, nickname, pin_hash, pin_salt, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, con.id, name, nameKey(name), nick, await pinHash(pin, salt), salt, Date.now()),
+      logStmt(env, { con: con.id, action: 'angelegt', person: name, actor: 'Orga' }), bump(env, con.id),
+    ]);
+  } catch (e) { if (/UNIQUE/i.test(String((e as Error)?.message))) throw new ApiError(409, 'Den Namen „' + name + '“ gibt es schon. Bitte eindeutig wählen, z. B. „' + name + ' H.“.'); throw e; }
+  return json({ ok: true, person: { id, name, nickname: nick } }, 201);
+}
 export async function orgaPeople(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const { results } = await env.DB.prepare(

@@ -130,7 +130,9 @@ function shell(w, title, c, body, multi) {
 export function aushang(w, o) {
   const { con, url, logo, qr, kontakt, c } = o;
   const steps = [
-    ['Mitspielen', 'Mit deinem <b>Benutzernamen</b> aus der Zugangs-Mail anmelden – ohne Konto <b>„Mitspielen“</b> mit <b>Namen</b> und eigener <b>4-stelliger PIN</b>.'],
+    con.boardClosed
+      ? ['Anmelden', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b> mit <b>Benutzername</b> und <b>Passwort</b> aus der Zugangs-Mail. Helfer ohne Anmeldung: Name + PIN von der Orga.']
+      : ['Mitspielen', 'Mit deinem <b>Benutzernamen</b> aus der Zugangs-Mail anmelden – ohne Konto <b>„Mitspielen“</b> mit <b>Namen</b> und eigener <b>4-stelliger PIN</b>.'],
     ['Tisch eröffnen', '<b>„Tisch eröffnen“</b>: Spiel, Tag, Uhrzeit und Plätze. Noch eine Runde? <b>„Neuer Tisch mit diesen Mitspielern“</b>.'],
     ['Tisch voll?', '<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.'],
     ['Absprechen', 'Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? <b>„Nachricht an …“</b> den Ersteller.'],
@@ -141,7 +143,7 @@ export function aushang(w, o) {
     ['Erkennt mich nicht mehr?', 'Mit deinem <b>Namen</b> eintragen und bei <b>„Bist du …?“</b> deine <b>PIN</b> eingeben.'],
     ['„Name ist schon vergeben“', 'Bist du das? Dann <b>PIN</b> eingeben. Sonst eindeutig wählen, z. B. <b>„Chris S.“</b>'],
     ['PIN vergessen?', 'Mit E-Mail: <b>„PIN vergessen?“</b> antippen. Sonst gibt dir die Orga eine neue.'],
-    ['Keine Benachrichtigung?', 'Unten <b>„PIN &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.'],
+    ['Keine Benachrichtigung?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.'],
     ['Seite bleibt leer?', 'Im <b>WhatsApp-Browser</b>: Menü › <b>„Im Browser öffnen“</b>. Sonst Internet prüfen.'],
   ];
   shell(w, con.name + ' – Aushang', c, '<div class="page one">' +
@@ -177,7 +179,7 @@ export function orgaHinweise(w, o) {
       ['Teilnehmende', '<b>Anmeldungen</b> (bezahlt, Warteliste, Bemerkungen), <b>Zimmerplan</b>, <b>Export &amp; Druck</b> (CSV, Teilnehmerliste mit Schlüsseln), <b>Einladungen</b>, <b>Küche</b> (wer isst wann mit), <b>Rundmail</b> an alle Angemeldeten (mit Textbausteinen und Platzhaltern wie {Vorname}).'],
       ['Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, Verpflegung und Preise.'],
       ['Pinnwand', '<b>Spielräume &amp; Tische</b> (Räume, Tisch-Nr., Felder beim Tisch-Eröffnen), <b>Personen &amp; PINs</b> (Namen ändern, neue PIN, löschen), <b>Mitteilungen</b> an alle (mit Push), <b>Essensabfragen</b>, dieser Aushang und die Orga-Hinweise.'],
-      ['Nur Admin', 'Orga-Links, Admin-Zugang (Benutzername, Passwort, Zwei-Faktor mit Wiederherstellungscode), <b>Admins</b> (weitere einladen – nur der Haupt-Admin), <b>Teilnehmer-Konten</b> (Zugänge zurücksetzen, löschen, Zwei-Faktor-Einstellung), Daten nach der Con löschen.'],
+      ['Nur Admin', 'Orga-Links, Admin-Zugang (Benutzername, Passwort, Zwei-Faktor mit Wiederherstellungscode), <b>Admins</b> (weitere einladen – nur der Haupt-Admin), <b>Teilnehmer-Konten</b> (Zugänge zurücksetzen, löschen, Zwei-Faktor-Einstellung), Daten nach der Con löschen, <b>Bug melden / Wunsch</b> an den Entwickler.'],
     ]) +
     '<h3>Am Tisch (im Orga-Modus)</h3>' + list([
       'Jeden Tisch <b>bearbeiten</b> (Zeit, Dauer, Raum, Plätze, Hinweise), Anmeldung <b>schließen/öffnen</b>, Tisch <b>löschen</b>.',
@@ -188,6 +190,7 @@ export function orgaHinweise(w, o) {
     ]) +
     '<h3>Häufige Fälle</h3>' + table([
       ['Wichtige Ansage an alle', 'Einstellungen › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis, bis sie sie geöffnet haben; wer Benachrichtigungen an hat, bekommt sie aufs Handy.'],
+      ['Wer darf auf die Pinnwand?', 'Einstellungen › <b>Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt (oder fest offen/zu). Helfer und Gäste ohne Anmeldung: dort <b>„Person anlegen“</b> mit PIN. Mitspieler werden dann aus der Liste gewählt.'],
       ['Pinnwand-Zugang', 'Sobald eine Anmeldung <b>bezahlt</b> ist, kommt automatisch eine Mail mit Benutzername und Link zum Passwort-Festlegen. Anmeldungen › Anmeldung › <b>„Zugang (erneut) schicken“</b>; Passwort vergessen: auf der Pinnwand selbst oder Admin › Teilnehmer-Konten › <b>Zugang zurücksetzen</b>.'],
       ['PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Einstellungen › <b>Personen &amp; PINs</b> › Name › <b>Neue PIN</b> und der Person persönlich sagen.'],
       ['Person ohne Handy', 'Am Tisch <b>„Mitspieler“</b> › eintragen. Mit eigenem Handy übernimmt sie ihre Einträge später mit ihrem Namen und einer PIN.'],

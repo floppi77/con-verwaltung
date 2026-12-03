@@ -3,7 +3,7 @@ import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
-import { type ConRow, bump, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf } from './con';
+import { type ConRow, bump, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed } from './con';
 import { conInput } from './validate';
 import { line, nameKey } from './rules';
 import { zonedMs } from './tz';
@@ -112,7 +112,9 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
       if (raw?.on === true && !String(raw.label ?? '').trim()) fail(400, 'Bitte das eigene Feld beschriften (z. B. „Tisch-Nr.“) oder ausschalten.');
       if (String(raw?.label ?? '').trim().length > 20) fail(400, 'Die Beschriftung des eigenen Felds darf höchstens 20 Zeichen haben.');
       return t; })(),
-    theme: b.theme === undefined ? settingsOf(con).theme : (validTheme(b.theme) ?? fail(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.')) };
+    theme: b.theme === undefined ? settingsOf(con).theme : (validTheme(b.theme) ?? fail(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.')) } as Record<string, unknown>;
+  // Pinnwand nur für Angemeldete: true/false fest, null = automatisch
+  if (b.boardClosed !== undefined) { if (b.boardClosed === null) delete settings.boardClosed; else settings.boardClosed = b.boardClosed === true; }
   const status = ['draft', 'active', 'archived'].includes(String(b.status)) ? String(b.status) : con.status;
   await env.DB.batch([
     env.DB.prepare('UPDATE cons SET name = ?, subtitle = ?, first_day = ?, last_day = ?, start_time = ?, end_time = ?, settings = ?, status = ? WHERE id = ?')
@@ -121,5 +123,5 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
     bump(env, con.id),
   ]);
   const fresh = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(con.id).first<ConRow>();
-  return json({ ok: true, con: publicCon(fresh!) });
+  return json({ ok: true, con: { ...publicCon(fresh!), boardClosed: await boardClosed(env, fresh!), boardClosedSetting: settingsOf(fresh!).boardClosed ?? null } });
 }

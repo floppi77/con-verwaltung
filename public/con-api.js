@@ -183,7 +183,7 @@ window.createConBackend = function (slug, opts) {
       return {
         fromMs: c.fromMs, toMs: c.toMs, overMs: c.overMs, now: Date.now(), url: location.origin + '/c/' + slug,
         rooms: b.rooms, days: c.days.map(d => ({ key: d.date, date: d.date, wd: DAY_WD[d.wd] })),
-        startMs: c.startMs, endMs: c.endMs, tablesFromMs: c.tablesFromMs, nurCon: c.signupOnlyDuring,
+        startMs: c.startMs, endMs: c.endMs, tablesFromMs: c.tablesFromMs, nurCon: c.signupOnlyDuring, boardClosed: !!c.boardClosed,
         look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl, theme: c.theme, felder: c.tableFields }, infos: b.infos, status: c.status,
       };
     },
@@ -221,7 +221,10 @@ window.createConBackend = function (slug, opts) {
     pinNameForToken: async () => null,
     knowsName: n => !!people[nameKey(n)],
     async ensurePerson(name, pin, nickname) { await tokenFor(name, pin, nickname); return people[nameKey(name)]; },
-    myPeople: () => Object.values(people),
+    /** Personen dieser Con (zum Auswählen beim Mitspieler-Eintragen). */
+    async peopleList() { const p = Object.values(people)[0]; return get('people', p ? { person: p.token } : {}); },
+    /** Eigene Personen auf diesem Gerät – die mit Konto zuerst (sie ist „man selbst“). */
+    myPeople: () => Object.values(people).sort((a, b) => (b.account ? 1 : 0) - (a.account ? 1 : 0)),
 
     /* ---------- Konto (Benutzername + Passwort): gilt für alle Cons dieses Geräts ---------- */
     account: () => { try { return JSON.parse(ls.get('cv.account') || 'null'); } catch { return null; } },

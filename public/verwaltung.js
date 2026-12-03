@@ -161,7 +161,8 @@ function renderNav() {
   const out = (href, ic, title, sub) => el('a', { href }, el('span', { class: 'ic', 'aria-hidden': 'true', text: ic }), el('span', null, title, el('small', { text: sub })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
   nav.replaceChildren(...navOrder().flatMap(([g, title, list]) => [el('h3', { text: title }), ...list.map(link)]),
     out('/c/' + SLUG + '#spiele', '📦', 'Spiele & Flohmarkt', 'Prüfen und entfernen – direkt auf der Pinnwand'),
-    ...(isAdmin ? [el('h3', { text: 'Admin' }), ...SECTIONS.filter(s => s.group === 'admin').map(link), out('/', '🏠', 'Alle Cons', 'Übersicht, neue Con anlegen')] : []));
+    ...(isAdmin ? [el('h3', { text: 'Admin' }), ...SECTIONS.filter(s => s.group === 'admin').map(link), out('/', '🏠', 'Alle Cons', 'Übersicht, neue Con anlegen'),
+      out('/#/feedback', '🐞', 'Bug melden / Wunsch', 'Fehler oder Idee an den Entwickler')] : []));
 }
 function render() {
   if (!data) return;

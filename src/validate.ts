@@ -23,7 +23,7 @@ export function clock(value: unknown, label: string): string {
   return m![1].padStart(2, '0') + ':' + m![2];
 }
 
-const RESERVED = new Set(['api', 'admin', 'setup', 'einrichtung', 'static', 'assets', 'neu', 'passwort-vergessen', 'e-mail-versand', 'admin-einladung']);
+const RESERVED = new Set(['api', 'admin', 'setup', 'einrichtung', 'static', 'assets', 'neu', 'passwort-vergessen', 'e-mail-versand', 'admin-einladung', 'feedback']);
 /** Kürzel für die Adresse: 3–40 Zeichen, Kleinbuchstaben, Ziffern, Bindestriche. */
 export function slug(value: unknown): string {
   const v = String(value ?? '').trim().toLowerCase();

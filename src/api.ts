@@ -7,13 +7,15 @@ import { conInput, password, text } from './validate';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { handleConApi } from './conapi';
 import { pushKey } from './push';
-import { getMailCfg, saveMailCfg, testMail } from './mail';
+import { getMailCfg, mailBudget, mailCfg, saveMailCfg, sendMail, testMail } from './mail';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
 import { qrSvg } from './qr';
 import { themeCss, themeOf, validTheme } from './theme';
 import { accountDelete, accountInfo, accountLogout, accountPassword, accountTfaDisable, accountTfaEnable, accountTfaStart, adminAccountDelete, adminAccountMode, adminAccountReset, adminAccounts } from './accounts';
 
 export const VERSION: string = pkg.version;
+/** Bugs und Wünsche gehen an den Entwickler der Con-Verwaltung. */
+export const FEEDBACK_TO = 'jp@jpfa.eu';
 const SESSION_MS = 30 * 864e5;           // Admin bleibt 30 Tage angemeldet
 
 type Handler = (req: Request, env: Env, url: URL) => Promise<Response>;
@@ -425,6 +427,23 @@ const routes: Record<string, Handler> = {
     return json({ ok: true });
   },
 
+  /** Admin: Bug melden oder Feature-Wunsch an den Entwickler (über den eingerichteten Mailversand). */
+  'POST /api/admin/feedback': async (req, env) => {
+    const a = await requireAdmin(req, env);
+    const b = await readBody(req), kind = b.kind === 'feature' ? 'Feature' : 'Bug';
+    const text = String(b.text ?? '').replace(/\r\n/g, '\n').trim(), device = String(b.device ?? '').trim().slice(0, 300);
+    if (text.length < 10) throw new ApiError(400, 'Bitte etwas genauer beschreiben (mindestens 10 Zeichen).');
+    if (text.length > 5000) throw new ApiError(400, 'Bitte kürzer fassen (höchstens 5000 Zeichen).');
+    if (!(await mailCfg(env))) throw new ApiError(409, 'Kein Mailversand eingerichtet.', { noMail: true });
+    const lk = 'feedback:' + new Date().toISOString().slice(0, 10);
+    await checkLock(env, lk, 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.');
+    await recordFail(env, lk, 20, 864e5);
+    if ((await mailBudget(env)) <= 0) throw new ApiError(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
+    const origin = new URL(req.url).origin;
+    await sendMail(env, FEEDBACK_TO, 'Con-Verwaltung: ' + kind, text + '\n\n—\nGerät / Browser: ' + (device || 'nicht angegeben') +
+      '\nTechnisch: ' + (req.headers.get('user-agent') || '').slice(0, 300) + '\nInstanz: ' + ((await instanceName(env)) || '') + ' (' + origin + ') · Version ' + VERSION + ' · Admin: ' + a.username);
+    return json({ ok: true });
+  },
   /* ---------- Teilnehmer-Konto (Kopfzeile x-account) ---------- */
   'GET /api/konto': async (req, env) => accountInfo(req, env),
   'POST /api/konto/passwort': async (req, env) => accountPassword(req, env),

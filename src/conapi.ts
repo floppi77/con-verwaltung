@@ -2,7 +2,7 @@ import type { Env } from './env';
 import { ApiError } from './http';
 import { loadCon, orgaOf, type ConRow } from './con';
 import { board, buildBoard } from './board';
-import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe } from './people';
+import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe, peopleList, orgaCreatePerson } from './people';
 import { addPlayer, createTable, drawGroups, editTable, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './tables';
 import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, saveSettings } from './orga';
 import { dmInbox, dmRead, sendDm } from './dm';
@@ -94,6 +94,8 @@ const plain: Record<string, H> = {
   'POST anmeldung/meine/loeschen': deleteRegistration,
   'POST anmeldung/link': resendLink,
   'POST anmeldung/pinnwand': boardAccess,
+  'GET people': peopleList,
+  'POST orga/people/create': orgaCreatePerson,
   'POST konto/login': accountLogin,
   'POST konto/sitzung': accountSession,
   'POST konto/einrichten': accountSetup,

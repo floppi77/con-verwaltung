@@ -72,7 +72,7 @@ Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
 - **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].
 - **Für Einladungen** behalten wir deinen Namen und deine E-Mail-Adresse, wenn du eingewilligt hast, bis du die Einwilligung widerrufst.
 - **Pinnwand-Daten** löschen wir spätestens [3] Monate nach der Con.
-- **Dein Pinnwand-Konto** bleibt für künftige Cons bestehen, bis du es löschst (auf der Pinnwand unter „PIN & Benachrichtigungen“ › „Konto löschen“) oder uns bittest, es zu löschen. So musst du dich nicht jedes Jahr neu einrichten. [Optional, falls ihr das von Hand unter Verwaltung › Admin › Teilnehmer-Konten erledigt: Konten, die 3 Jahre nicht benutzt wurden, löschen wir.]
+- **Dein Pinnwand-Konto** bleibt für künftige Cons bestehen, bis du es löschst (auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“) oder uns bittest, es zu löschen. So musst du dich nicht jedes Jahr neu einrichten. [Optional, falls ihr das von Hand unter Verwaltung › Admin › Teilnehmer-Konten erledigt: Konten, die 3 Jahre nicht benutzt wurden, löschen wir.]
 - **Sperr-Einträge mit IP-Adresse:** spätestens 24 Stunden nach Ablauf der Sperre.
 
 ### Pflichtangaben

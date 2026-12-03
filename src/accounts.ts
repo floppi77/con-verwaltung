@@ -148,8 +148,8 @@ function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof pre
     (paid ? 'deine Zahlung über ' + euro(reg.paid_amount ?? reg.amount_override ?? reg.amount) + ' für ' + con.name + ' ist angekommen – danke!' : 'deine Anmeldung für ' + con.name + ' ist bestätigt.') + '\n\n' +
     'Dein Zugang zur Spieltisch-Pinnwand (' + conDate(con) + '):\n\n' + lines.join('\n\n') + '\n\n' +
     (forwarded.length ? forwarded.map(f => 'Den Zugang für ' + f.first + ' haben wir an ' + f.email + ' geschickt.').join('\n') + '\n\n' : '') +
-    'Pinnwand: ' + origin + '/c/' + con.slug + '\nDort unten „PIN & Benachrichtigungen“ › „Mit Benutzername anmelden“. Das Handy bleibt angemeldet – auch für künftige Cons.\n\n' +
-    '—\nDein Zugang bleibt für künftige Cons bestehen, bis du ihn löschst: auf der Pinnwand unter „PIN & Benachrichtigungen“ › „Konto löschen“, oder die Orga bitten.';
+    'Pinnwand: ' + origin + '/c/' + con.slug + '\nDort unten „Anmelden & Benachrichtigungen“ › „Mit Benutzername anmelden“. Das Handy bleibt angemeldet – auch für künftige Cons.\n\n' +
+    '—\nDein Zugang bleibt für künftige Cons bestehen, bis du ihn löschst: auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“, oder die Orga bitten.';
 }
 
 /** Die Orga-Anfrage merkt sich die öffentliche Adresse – für Mails aus der Zeitsteuerung (dort gibt es keine Anfrage). */
@@ -263,6 +263,19 @@ async function resetAccount(env: Env, id: string) {
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT id FROM people WHERE account_id = ?)').bind(id),
   ]);
   return (await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first<AccountRow>())!;
+}
+
+/** „Auf die Pinnwand“ aus „Meine Anmeldung“ bei geschlossener Pinnwand: Person über das Konto (sobald bezahlt). */
+export async function registrantBoardSession(env: Env, con: ConRow, regId: string, registrantId: string) {
+  const g = await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<Reg>();
+  if (!g || !eligible(g)) fail(409, 'Auf die Pinnwand geht es, sobald deine Anmeldung bestätigt und bezahlt ist – dann kommt auch dein Zugang per Mail.');
+  const r = await env.DB.prepare('SELECT * FROM registrants WHERE id = ? AND registration_id = ?').bind(registrantId, regId).first<Registrant>();
+  if (!r) return fail(404, 'Diese Person gehört nicht (mehr) zu deiner Anmeldung. Bitte die Seite neu laden.');
+  const a = await ensureAccount(env, g!, r), p = await ensurePerson(env, con.id, a, r);
+  const token = randomToken(), now = Date.now();
+  await env.DB.prepare('INSERT INTO person_sessions (token_hash, person_id, con_id, created_ms, last_ms) VALUES (?, ?, ?, ?, ?)').bind(await sha256Hex(token), p.id, con.id, now, now).run();
+  const row = await env.DB.prepare('SELECT id, name, nickname FROM people WHERE id = ?').bind(p.id).first<{ id: string; name: string; nickname: string }>();
+  return { token, person: { id: row!.id, name: row!.name, nickname: row!.nickname, hasPin: false, hasEmail: false, account: true }, created: false, claimed: false };
 }
 
 /* ---------- Anmeldung am Gerät ---------- */

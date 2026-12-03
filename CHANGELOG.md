@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.16.0 – Dezember 2026
+
+- **Pinnwand nur für Angemeldete** (Verwaltung › Personen & PINs › „Wer darf auf die Pinnwand?“): automatisch zu, sobald die Con eine Anmeldung nutzt – oder fest offen/zu. Dann trägt sich niemand mehr selbst mit Name + PIN ein; Teilnehmende melden sich mit ihrem Konto an. Wer noch nicht angemeldet ist, landet beim Tippen auf „Tisch eröffnen“, „Mitspielen“ oder „Spiele eintragen“ gleich bei der Anmeldung.
+- **Person anlegen** für Helfer und Gäste ohne Anmeldung (Name + PIN von der Orga).
+- **Mitspieler aus der Liste:** Beim Eintragen grenzt sich die Liste der Personen beim Tippen ein; bei geschlossener Pinnwand gehen nur Personen aus der Liste. Aus der Liste gewählt = keine Rückfrage „gibt es schon“.
+- **Angemeldete Person vorbelegt:** Beim Tisch-Eröffnen und Mitspielen steht die angemeldete Person schon im Namensfeld (mit Konto zuerst); „Auf die Pinnwand“ aus der Anmeldung läuft bei geschlossener Pinnwand über das Konto.
+- Personen mit Konto erscheinen nicht mehr als „ohne Handy eingetragen“; in Personen & PINs steht „Konto ✓“.
+- **Bug melden / Wunsch** (Verwaltung › Admin, unter „Alle Cons“): geht über den Mailversand an den Entwickler, sonst öffnet sich das Mailprogramm mit fertigem Text; Gerät und Browser sind vorbelegt.
+- Der Knopf unten auf der Pinnwand heißt jetzt einheitlich **„Anmelden & Benachrichtigungen“** (auch in Mails und Aushang).
+- Seitenleiste der Verwaltung: unten mehr Luft.
+
 ## 0.15.0 – Dezember 2026
 
 - **Teilnehmer-Konten** mit Benutzername und Passwort – über alle Cons hinweg: Sobald eine Anmeldung **bezahlt** ist (oder kostenlos bestätigt), kommt eine Mail mit Zahlungsbestätigung, Benutzername und Link zum **Passwort-Festlegen** (nie ein Passwort per Mail). Begleitpersonen ohne eigene Adresse stehen in derselben Mail.

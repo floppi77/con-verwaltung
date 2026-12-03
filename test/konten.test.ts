@@ -29,7 +29,7 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
   const admin = (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
     con: { name: 'Konto Con', slug: 'konto', firstDay: day(20), lastDay: day(22), startTime: '14:00', endTime: '13:00' } })).data.token;
   const T = { token: admin }, C = 'c/konto/';
-  await call('cons/status', { slug: 'konto', status: 'active' }, T);
+  await call('cons/status', { slug: 'konto', status: 'active' }, T); await (env as any).DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.boardClosed', json('false')) WHERE slug = ?").bind('konto').run(); // offene Pinnwand (Name + PIN)
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 10, refPrefix: 'KO', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
   await call('admin/mail', { url: 'https://script.google.com/macros/s/ABC_def-123/exec', secret: 'geheim-geheim-geheim' }, T);
   const mails: any[] = [], orig = globalThis.fetch;

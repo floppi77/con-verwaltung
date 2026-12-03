@@ -15,7 +15,7 @@ it('Daten nach der Con löschen: nur Admin, auch vor dem Ende möglich; Einladun
   const admin = (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
     con: { name: 'Alt', slug: 'alt', firstDay: day(5), lastDay: day(6), startTime: '10:00', endTime: '18:00' } })).data.token;
   const C = 'c/alt/', T = { token: admin }, DB = (env as any).DB;
-  await call('cons/status', { slug: 'alt', status: 'active' }, T);
+  await call('cons/status', { slug: 'alt', status: 'active' }, T); await (env as any).DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.boardClosed', json('false')) WHERE slug = ?").bind('alt').run(); // offene Pinnwand (Name + PIN)
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, dayGuests: true, overnight: false, meals: { offered: true, dayGuests: 'optional', veg: true }, prices: { dayGuest: 1000 } }, T);
   const p = (f: string, x: Record<string, unknown> = {}) => ({ firstName: f, lastName: 'Muster', stay: 'day', days: [day(5)], meals: true, diet: 'veg', allergies: 'Nüsse', ...x });
   const a = await call(C + 'anmeldung', { email: 'a@example.org', persons: [p('Anna'), p('Ben', { email: 'ben@example.org' })], note: 'spät', inviteOk: true });
@@ -64,7 +64,7 @@ it('Testdaten vor der Con löschen: Pinnwand leeren geht auch, wenn die Con noch
   const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
   const T = { token: admin };
   await call('cons', { name: 'Bald', slug: 'bald', firstDay: day(30), lastDay: day(31), startTime: '10:00', endTime: '18:00' }, T);
-  await call('cons/status', { slug: 'bald', status: 'active' }, T);
+  await call('cons/status', { slug: 'bald', status: 'active' }, T); await (env as any).DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.boardClosed', json('false')) WHERE slug = ?").bind('bald').run(); // offene Pinnwand (Name + PIN)
   await call('c/bald/identify', { name: 'Test Person', pin: '6148' });
   const before = (await call('c/bald/orga/datenschutz', undefined, T)).data;
   expect(before).toMatchObject({ ended: false, board: { people: 1 } });

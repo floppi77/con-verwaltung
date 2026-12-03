@@ -1,6 +1,6 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
-import { type ConRow, type PersonRow, type Range, bump, display, logStmt, orgaOf, personOf, range, settingsOf, when } from './con';
+import { type ConRow, type PersonRow, type Range, boardClosed, bump, display, logStmt, orgaOf, personOf, range, settingsOf, when } from './con';
 import { zonedMs } from './tz';
 import { DEFAULT_DURATION, duration, durationText, hasCoLead, isQuiz, line, makeGroups, maxPlayers, MAX_WAITLIST, multiline, nameKey, personName, tableClock } from './rules';
 import { findPerson } from './people';
@@ -247,6 +247,8 @@ export async function addPlayer(req: Request, env: Env, con: ConRow, id: string)
   const raw = String(b.name ?? '').trim();
   if (!raw) fail(400, 'Bitte den Namen eingeben.');
   let person = await findPerson(env, con, raw);
+  const closed = await boardClosed(env, con);
+  if (person?.account_id === '-' || (!person && closed)) fail(404, '„' + raw + '“ ist auf dieser Pinnwand nicht angemeldet. Bitte aus der Liste wählen' + (closed ? ' – eintragen kann man nur angemeldete Teilnehmende.' : '.'));
   const stmts: D1PreparedStatement[] = [];
   if (person) {
     const here = await ownSeat(env, t, person);
