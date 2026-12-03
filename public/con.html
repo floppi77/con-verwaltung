@@ -154,7 +154,7 @@
     .person{display:flex;gap:10px;align-items:flex-start;min-width:0}
     .ava{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:750;color:#fff;letter-spacing:.02em}
     .p-body{min-width:0;padding-top:5px;font-size:14px;line-height:1.3}
-    .p-name{font-weight:650;overflow-wrap:anywhere}
+    .p-name{font-weight:650;display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
     .p-tag{font-size:11.5px;font-weight:700;color:var(--muted);margin-left:5px}
     .p-comment{color:var(--muted);font-size:13px;margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere}
     .empty-people{font-size:13.5px;color:var(--faint)}
@@ -465,6 +465,9 @@
     .pin-input{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important;font-size:22px!important;letter-spacing:.45em;text-align:center;padding-left:.45em!important;-webkit-text-security:disc}
     .pin-input.pin-ph::placeholder{letter-spacing:0;font-size:15px;font-family:system-ui,sans-serif}
     .recrow{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px}
+    .acct-in{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
+    .acct-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+    @media (max-width:420px){.acct-row{grid-template-columns:1fr}}
     .f input[type=date]{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
     .signup-later{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px;border:1px dashed var(--border-strong);color:var(--muted);font-weight:650;font-size:14px;padding:6px 12px;text-align:center}
     .pin-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
@@ -548,7 +551,7 @@
     .rk-more{padding:2px 12px 12px 52px;display:grid;gap:9px}
     .rk-more h4{margin:0;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
     .tchips{display:flex;flex-wrap:wrap;gap:6px}
-    .tchip{display:inline-flex;gap:5px;align-items:center;padding:5px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:13px;font-weight:600;overflow-wrap:anywhere;max-width:100%}
+    .tchip{display:inline-block;padding:5px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:13px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
     .tchip em{font-style:normal;color:var(--brand-ink);font-weight:800}
     .tchip.me{border-color:var(--brand);color:var(--brand-ink)}
     .mlist{display:grid;gap:5px;margin:0;padding:0;list-style:none}
@@ -891,8 +894,17 @@
   <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="device-h">Wiedererkennung</h2><p class="sub" id="device-sub">Mit Name und PIN erkennt dich die Pinnwand auf jedem Gerät wieder.</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b">
     <div class="err" id="rec-error" role="alert"></div>
+    <section class="dlg-sec" id="acct-login">
+      <h3>Mit Benutzername anmelden</h3>
+      <p class="help" style="margin:0">Benutzername und Link zum Passwort-Festlegen kommen per Mail, sobald deine Anmeldung bestätigt und bezahlt ist. Das Handy bleibt angemeldet – auch für künftige Cons.</p>
+      <div class="acct-row"><input class="acct-in" type="text" id="acct-user" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Benutzername" aria-label="Benutzername"><input class="acct-in" type="password" id="acct-pw" maxlength="200" autocomplete="current-password" placeholder="Passwort" aria-label="Passwort" enterkeyhint="go"></div>
+      <input class="acct-in" type="text" id="acct-code" maxlength="30" autocomplete="one-time-code" placeholder="Code aus der Authenticator-App" aria-label="Code aus der Authenticator-App" hidden>
+      <button type="button" class="btn btn-primary" id="acct-go">Anmelden</button>
+      <button type="button" class="more" id="acct-forgot" style="margin-top:6px">Passwort vergessen?</button>
+    </section>
+    <section class="dlg-sec" id="acct-sec" hidden><h3>Dein Konto</h3><div id="acct-body" style="display:grid;gap:8px"></div></section>
     <section class="dlg-sec" id="pin-recover">
-      <h3>Schon eingetragen? Name + PIN</h3>
+      <h3>Ohne Konto: Name + PIN</h3>
       <div class="recrow"><input type="text" id="rec-name" maxlength="50" placeholder="Dein Name" autocomplete="nickname" aria-label="Dein Name"><input type="text" id="rec-pin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="PIN" aria-label="PIN" enterkeyhint="go"></div>
       <button type="button" class="btn btn-primary" id="rec-go">Wiedererkennen</button>
       <button type="button" class="more" id="rec-forgot" style="margin-top:6px">PIN vergessen?</button>
@@ -1362,7 +1374,7 @@
     const waiting = tables.filter(t => (t.warteliste || []).some(p => p.me));
     if (loaded && !conOver && !anyMine() && !myNames().length) {
       box.hidden = false; const row = el('div', 'nu-row'), b = el('button', 'nu-more'); b.type = 'button';
-      b.append(icon('leave'), 'Schon eingetragen? Mit Name + PIN wiedererkennen'); b.addEventListener('click', () => openDevice());
+      b.append(icon('leave'), 'Schon dabei? Hier anmelden (Benutzername oder Name + PIN)'); b.addEventListener('click', () => openDevice());
       row.append(b); box.replaceChildren(row); return;
     }
     // Erkannt (Einträge gehören diesem Gerät): klein „Angemeldet als …“ – Antippen öffnet Wiedererkennung & PIN.
@@ -1638,7 +1650,7 @@
       const shown = many && !isOpen ? [...t.teilnehmer.filter(p => p.me), ...t.teilnehmer.filter(p => !p.me)].slice(0, LIMIT) : t.teilnehmer;
       shown.forEach(p => {
         const li = el('li','person'); const a = el('span','ava', initials(p.name)); a.style.background = avatarColor(p.name); a.setAttribute('aria-hidden','true');
-        const body = el('div','p-body'); const nm = el('div'); nm.append(el('span','p-name', withNick(p.name, p.nick)));
+        const body = el('div','p-body'); const nm = el('div'); const pn = el('span','p-name', withNick(p.name, p.nick)); pn.title = withNick(p.name, p.nick); nm.append(pn);
         if (p.me) nm.append(el('span','p-tag','DU'));
         else if (p.name === t.ersteller) nm.append(el('span','p-tag','GASTGEBER'));
         body.append(nm); if (p.kommentar) body.append(el('div','p-comment', p.kommentar));
@@ -2701,13 +2713,13 @@
     });
   }
   async function openDevice(intro, prefillName){
-    const has = anyMine();
-    $('device-h').textContent = prefillName ? 'Bist du ' + prefillName + '?' : has ? 'PIN & Benachrichtigungen' : 'Schon eingetragen?';
-    $('device-sub').textContent = intro || (prefillName ? 'Dann gib deine PIN ein – danach bist du auf diesem Gerät wieder ' + prefillName + '.' : 'Mit Name und PIN erkennt dich die Pinnwand auf jedem Gerät wieder.');
+    const has = anyMine(), acc = !!backend.account();
+    $('device-h').textContent = prefillName ? 'Bist du ' + prefillName + '?' : acc ? 'Konto & Benachrichtigungen' : has ? 'PIN & Benachrichtigungen' : 'Schon eingetragen?';
+    $('device-sub').textContent = intro || (prefillName ? 'Dann gib deine PIN ein – danach bist du auf diesem Gerät wieder ' + prefillName + '.' : acc ? 'Dein Zugang gilt auf allen Geräten und für alle Cons.' : 'Mit Benutzername und Passwort – oder ohne Konto mit Name und PIN.');
     $('rec-error').textContent = ''; $('rec-name').value = prefillName || ''; $('rec-pin').value = '';
-    $('pin-recover').hidden = has && !prefillName; $('pin-orga').hidden = !adminKey; $('pin-mine').hidden = true;
+    $('pin-recover').hidden = (has || acc) && !prefillName; $('pin-orga').hidden = !adminKey; $('pin-mine').hidden = true;
     if (!$('devicemodal').open) $('devicemodal').showModal();
-    renderPushSec();
+    renderPushSec(); renderAccountSec();
     if (!$('pin-recover').hidden) (prefillName ? $('rec-pin') : $('rec-name')).focus();
     if (has && !prefillName) { renderPinList([]); try { renderPinList(await call('myPinNames', myNames(), auth())); } catch (_) {} }
   }
@@ -2795,6 +2807,132 @@
       catch (e) { err.textContent = e.message; } finally { ok.disabled = false; }
     });
     d.append(f); document.body.append(d); d.showModal(); inp.focus();
+  })();
+
+  /* ---------- Konto: Benutzername + Passwort (gilt für alle Cons dieses Geräts) ---------- */
+  let notHereMsg = '';
+  const acctErr = m => { $('rec-error').textContent = m || ''; };
+  async function accountDone(r, how){
+    if (r.recovered) toast('Mit dem Wiederherstellungscode angemeldet – die Zwei-Faktor-Anmeldung ist jetzt aus. Bitte unter „Dein Konto“ neu einrichten.', false, 9000);
+    if (r.account && r.account.pending) { if ($('devicemodal').open) $('devicemodal').close(); return accountTfaRequired(); }
+    notHereMsg = r.notHere || '';
+    if ($('devicemodal').open) $('devicemodal').close();
+    lastJson = ''; clearCache(); await refresh();
+    if (r.person) { const n = r.person.person.name; ls.set(KEY_NAME, n); toast((how || 'Willkommen') + ', ' + n + '! Du bist auf diesem Gerät angemeldet.', false, 5000); offerPush(false); }
+    else if (notHereMsg) await confirmDialog('Angemeldet', notHereMsg, 'OK', false, 'Schließen');
+  }
+  $('acct-pw').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('acct-go').click(); } });
+  $('acct-code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('acct-go').click(); } });
+  $('acct-go').addEventListener('click', async () => {
+    acctErr(''); const b = $('acct-go'), u = $('acct-user').value.trim(), pw = $('acct-pw').value;
+    if (!u) { acctErr('Bitte den Benutzernamen eingeben.'); $('acct-user').focus(); return; }
+    if (!pw) { acctErr('Bitte das Passwort eingeben.'); $('acct-pw').focus(); return; }
+    b.disabled = true; b.classList.add('loading');
+    try {
+      const r = await backend.accountLogin(u, pw, $('acct-code').hidden ? '' : $('acct-code').value.trim());
+      if (r.need2fa) { $('acct-code').hidden = false; $('acct-code').focus(); acctErr('Bitte noch den Code aus deiner Authenticator-App eingeben.'); return; }
+      $('acct-pw').value = ''; $('acct-code').value = ''; $('acct-code').hidden = true;
+      await accountDone(r);
+    } catch (e) { acctErr(e.message); }
+    finally { b.disabled = false; b.classList.remove('loading'); }
+  });
+  $('acct-forgot').addEventListener('click', async () => {
+    const u = $('acct-user').value.trim();
+    if (!u) { acctErr('Bitte zuerst deinen Benutzernamen eintragen, dann noch einmal auf „Passwort vergessen?“ tippen.'); $('acct-user').focus(); return; }
+    try { const r = await backend.accountForgot(u); acctErr(''); await confirmDialog('Passwort vergessen', r.message + ' Den Benutzernamen weißt du nicht mehr? Die Orga kann deinen Zugang zurücksetzen.', 'OK', false, 'Schließen'); }
+    catch (e) { acctErr(e.message); }
+  });
+  /** Eigener Dialog für Passwort festlegen / Zwei-Faktor. */
+  function acctDialog(title, ...kids){
+    const d = el('dialog'); d.setAttribute('aria-label', title);
+    const box = el('div'); box.style.cssText = 'display:grid;gap:12px;padding:18px;max-width:520px';
+    const x = el('button', 'x'); x.type = 'button'; x.setAttribute('aria-label', 'Schließen'); x.append(icon('x')); x.addEventListener('click', () => d.close());
+    const head = el('div', 'dlg-h'), hw = el('div'); hw.style.flex = '1'; hw.append(el('h2', null, title)); head.append(hw, x);
+    box.append(...kids); d.append(head, box); document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
+    return d;
+  }
+  async function accountTfaRequired(){
+    const { tfaSetup } = await import('/zwei-faktor.js');
+    let d;
+    const post = (path, body) => backend.accountApi(path.replace(/^admin\//, ''), body);
+    d = acctDialog('Zwei-Faktor einrichten',
+      el('p', 'help', 'Auf dieser Con-Verwaltung ist die Zwei-Faktor-Anmeldung Pflicht. Einmal einrichten – danach fragt die Anmeldung zusätzlich nach dem Code aus deiner Authenticator-App.'),
+      tfaSetup({ post, toast: m => toast(m), instance: (backend.board && backend.board.con && backend.board.con.name) || '', onDone: async () => {
+        const a = backend.account(); if (a) { a.pending = false; ls.set('cv.account', JSON.stringify(a)); }
+        d.close(); notHereMsg = (await backend.accountSync()) || ''; lastJson = ''; clearCache(); await refresh();
+        toast(notHereMsg || 'Zwei-Faktor ist eingerichtet – du bist angemeldet.', !!notHereMsg, 6000);
+      } }));
+  }
+  /** „Dein Konto“ im Dialog PIN & Benachrichtigungen */
+  async function renderAccountSec(){
+    const a = backend.account();
+    $('acct-login').hidden = !!a; $('acct-sec').hidden = !a;
+    if (!a) return;
+    const body = $('acct-body'); body.replaceChildren(el('p', 'help', 'Lädt …'));
+    let info;
+    try { info = await backend.accountApi(''); } catch (e) { body.replaceChildren(el('p', 'help', e.message)); renderAccountSecLoggedOut(); return; }
+    const btn2 = (t, cls, fn) => { const b = el('button', 'btn btn-sm ' + cls, t); b.type = 'button'; b.addEventListener('click', () => fn(b)); return b; };
+    const row = el('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
+    const pwBox = el('div'); pwBox.hidden = true; pwBox.style.cssText = 'display:grid;gap:8px';
+    const cur = el('input', 'acct-in'), n1 = el('input', 'acct-in');
+    cur.type = n1.type = 'password'; cur.placeholder = 'Bisheriges Passwort'; n1.placeholder = 'Neues Passwort (mind. 8 Zeichen)'; cur.autocomplete = 'current-password'; n1.autocomplete = 'new-password';
+    pwBox.append(el('div', 'acct-row'), btn2('Neues Passwort speichern', 'btn-primary', async b => {
+      b.disabled = true; try { await backend.accountApi('passwort', { current: cur.value, password: n1.value }); cur.value = n1.value = ''; pwBox.hidden = true; toast('Passwort geändert. Andere Geräte melden sich neu an.', false, 5000); } catch (e) { toast(e.message, true, 6000); } finally { b.disabled = false; }
+    }));
+    pwBox.firstChild.append(cur, n1);
+    row.append(btn2('Passwort ändern', 'btn-soft', () => { pwBox.hidden = !pwBox.hidden; if (!pwBox.hidden) cur.focus(); }));
+    if (info.tfa.mode !== 'off' && !info.tfa.enabled) row.append(btn2('Zwei-Faktor einrichten', 'btn-soft', async () => {
+      const { tfaSetup } = await import('/zwei-faktor.js'); let d;
+      d = acctDialog('Zwei-Faktor einrichten', tfaSetup({ post: (path, b) => backend.accountApi(path.replace(/^admin\//, ''), b), toast: m => toast(m), instance: '', onDone: () => { d.close(); toast('Zwei-Faktor ist eingeschaltet.', false, 5000); renderAccountSec(); }, onCancel: () => d.close() }));
+    }));
+    if (info.tfa.enabled && info.tfa.mode !== 'required') row.append(btn2('Zwei-Faktor ausschalten', 'btn-ghost', async () => {
+      const pw = prompt('Zum Ausschalten: dein Passwort'); if (pw == null) return; const code = prompt('Und der aktuelle Code aus der Authenticator-App'); if (code == null) return;
+      try { await backend.accountApi('2fa/disable', { password: pw, code: code.trim() }); toast('Zwei-Faktor ist aus.'); renderAccountSec(); } catch (e) { toast(e.message, true, 6000); }
+    }));
+    row.append(btn2('Abmelden', 'btn-ghost', async () => {
+      if (!(await confirmDialog('Auf diesem Gerät abmelden?', 'Für alle Cons auf diesem Gerät. Wieder rein geht es mit Benutzername und Passwort.', 'Abmelden'))) return;
+      await backend.accountLogout(); lastJson = ''; clearCache(); await refresh(); if ($('devicemodal').open) openDevice(); toast('Abgemeldet.');
+    }));
+    row.append(btn2('Konto löschen', 'btn-ghost danger-link', async () => {
+      if (!(await confirmDialog('Konto löschen?', 'Benutzername, Passwort und Anmeldung verschwinden – für alle Cons. Deine Einträge auf den Pinnwänden bleiben als Name stehen, bis die Orga die Daten der Con löscht. Für künftige Cons bekommst du nach der Zahlung einen neuen Zugang.', 'Weiter', true))) return;
+      const pw = prompt('Zur Bestätigung: dein Passwort'); if (pw == null) return;
+      try { await backend.accountApi('loeschen', { password: pw }); backend.clearAccountLocal(); lastJson = ''; clearCache(); await refresh(); if ($('devicemodal').open) openDevice(); toast('Dein Konto ist gelöscht.', false, 6000); }
+      catch (e) { toast(e.message, true, 6000); }
+    }));
+    const tfaTxt = info.tfa.enabled ? 'Zwei-Faktor: an' : info.tfa.mode === 'off' ? '' : 'Zwei-Faktor: aus';
+    const who = el('div', 'pin-row'), wl = el('div');
+    wl.append(el('b', null, info.username), el('small', null, [info.firstName + ' ' + info.lastName, tfaTxt].filter(Boolean).join(' · ')));
+    who.append(wl);
+    body.replaceChildren(...[who, notHereMsg ? el('p', 'help', notHereMsg) : null, row, pwBox].filter(Boolean));
+  }
+  function renderAccountSecLoggedOut(){ backend.clearAccountLocal(); $('acct-login').hidden = false; $('acct-sec').hidden = true; }
+  // Link aus der Zugangs-Mail: …/c/<kürzel>#konto=<token> → Passwort festlegen
+  (async () => {
+    const m = location.hash.match(/^#konto=([\w-]{20,})$/); if (!m) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+    let info; try { info = await backend.accountSetupCheck(m[1]); } catch (e) { await confirmDialog('Link gilt nicht mehr', e.message, 'OK', false, 'Schließen'); return; }
+    const err = el('div', 'err'), user = el('input', 'acct-in'), p1 = el('input', 'acct-in'), p2 = el('input', 'acct-in');
+    user.value = info.username; user.autocomplete = 'username'; user.maxLength = 32; user.setAttribute('autocapitalize', 'none');
+    p1.type = p2.type = 'password'; p1.autocomplete = p2.autocomplete = 'new-password'; p1.placeholder = 'Passwort (mind. 8 Zeichen)'; p2.placeholder = 'Passwort wiederholen';
+    const ok = el('button', 'btn btn-primary', 'Passwort speichern und anmelden'); ok.type = 'button';
+    const d = acctDialog('Zugang einrichten',
+      el('p', 'help', 'Hallo ' + info.firstName + '! Lege dein Passwort für die Pinnwand fest. Den Benutzernamen kannst du jetzt noch ändern.'),
+      err, el('label', 'help', 'Benutzername'), user, el('label', 'help', 'Passwort'), p1, p2, ok);
+    ok.addEventListener('click', async () => {
+      err.textContent = '';
+      if (p1.value.length < 8) { err.textContent = 'Das Passwort braucht mindestens 8 Zeichen.'; p1.focus(); return; }
+      if (p1.value !== p2.value) { err.textContent = 'Die beiden Passwörter sind verschieden.'; p2.focus(); return; }
+      ok.disabled = true;
+      try { const r = await backend.accountSetup(m[1], p1.value, user.value.trim()); d.close(); await accountDone(r, 'Willkommen'); }
+      catch (e) { err.textContent = e.message; } finally { ok.disabled = false; }
+    });
+    p1.focus();
+  })();
+  // Gerät ist schon mit Konto angemeldet (z. B. von einer anderen Con): Person dieser Con still dazuholen
+  (async () => {
+    const before = backend.myPeople().some(p => p.account);
+    notHereMsg = (await backend.accountSync()) || '';
+    if (!before && backend.myPeople().some(p => p.account)) { lastJson = ''; clearCache(); await refresh(); }
   })();
   $('open-device').addEventListener('click', () => openDevice());
   async function adoptToken(t, who){

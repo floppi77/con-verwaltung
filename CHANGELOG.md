@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.15.0 – Dezember 2026
+
+- **Teilnehmer-Konten** mit Benutzername und Passwort – über alle Cons hinweg: Sobald eine Anmeldung **bezahlt** ist (oder kostenlos bestätigt), kommt eine Mail mit Zahlungsbestätigung, Benutzername und Link zum **Passwort-Festlegen** (nie ein Passwort per Mail). Begleitpersonen ohne eigene Adresse stehen in derselben Mail.
+- **Anzeigename** auf der Pinnwand: Vorname + 2 Buchstaben des Nachnamens („Anna Al.“), bei Gleichstand ein Buchstabe mehr; Nickname in Klammern. Lange Namen werden mit „…“ gekürzt.
+- **Anmelden auf der Pinnwand** unter „Konto & Benachrichtigungen“ – das Handy bleibt angemeldet, auch für künftige Cons (dort automatisch, sobald die Anmeldung bezahlt ist). Passwort vergessen per Mail, Passwort ändern, abmelden, **Konto löschen**.
+- **Zwei-Faktor für Teilnehmende** schaltet der Admin: aus, freiwillig oder Pflicht.
+- Verwaltung: je Anmeldung Stand des Zugangs und **„Zugang (erneut) schicken“** (ohne Mailversand: Links zum Weitergeben); **„Zugang an alle schicken“** für bezahlte Anmeldungen von vor den Konten; Admin › **Teilnehmer-Konten** (zurücksetzen, löschen).
+- Storno oder gelöschte Anmeldung beendet den Zugang zu dieser Con; das Konto bleibt. Datenschutz-Vorlage ergänzt.
+- Startseite: „E-Mail-Versand ändern“, wenn er schon eingerichtet ist, mit deutlichem ✓.
+- Die Pinnwand bleibt in dieser Version offen wie bisher (Name + PIN geht weiter).
+
 ## 0.14.0 – Dezember 2026
 
 - **Textbausteine** für Rundmails und Einladungen: speichern, laden, überschreiben, löschen – gelten für alle Cons (praktisch für die nächste Con).

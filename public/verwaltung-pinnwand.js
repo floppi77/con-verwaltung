@@ -667,6 +667,45 @@ export function pinSections(k) {
         })))) : help('Noch kein Orga-Link.')));
   }
 
+  /* ---------- Admin: Teilnehmer-Konten (Benutzername + Passwort für die Pinnwand) ---------- */
+  let accts = null, acctsReq = null, acctsErr = '', acctQ = '', acctLink = null;
+  function loadAccts() {
+    if (acctsReq) return;
+    acctsErr = '';
+    acctsReq = rootApi('/api/admin/konten').then(r => { accts = r; }).catch(e => { acctsErr = e.message; }).finally(() => { acctsReq = null; rerender(); });
+  }
+  function secAccounts() {
+    if (!accts) { if (acctsErr) return failed(acctsErr, loadAccts); loadAccts(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    const MODES = [['off', 'Aus – nur Benutzername und Passwort'], ['optional', 'Freiwillig – jede Person kann sie einschalten'], ['required', 'Pflicht – beim ersten Anmelden einrichten']];
+    const mode = el('select', { 'aria-label': 'Zwei-Faktor für Teilnehmende', onchange: async e => {
+      try { await rootApi('/api/admin/konten/modus', { mode: e.target.value }); accts.mode = e.target.value; toast('Gespeichert.'); } catch (err) { toast(err.message, 6000); e.target.value = accts.mode; }
+    } }, MODES.map(([k, t]) => el('option', { value: k, selected: k === accts.mode ? true : null, text: t })));
+    const q = el('input', { type: 'search', value: acctQ, placeholder: 'Name, Benutzername oder E-Mail', 'aria-label': 'Konten durchsuchen', oninput: e => { acctQ = e.target.value; rerender(); } });
+    const when = ms => ms ? new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'nie';
+    const shown = accts.accounts.filter(a => !acctQ.trim() || (a.name + ' ' + a.username + ' ' + a.email).toLowerCase().includes(acctQ.trim().toLowerCase()));
+    const row = a => el('div', { class: 'type' }, el('div', { class: 'type-h' },
+      el('span', { class: 'grow' }, el('b', { text: a.name + ' · ' + a.username }),
+        el('small', { text: [a.email, a.hasPassword ? 'Passwort gesetzt' : 'Passwort noch nicht festgelegt', a.tfa ? 'Zwei-Faktor an' : '', 'zuletzt ' + when(a.lastLoginMs)].filter(Boolean).join(' · ') }),
+        a.cons ? el('small', { text: 'Cons: ' + a.cons }) : null),
+      btn('Zugang zurücksetzen', 'btn-ghost btn-sm', async e => {
+        if (!confirm('Zugang von ' + a.name + ' zurücksetzen?\n\nPasswort und Zwei-Faktor werden gelöscht, alle Geräte abgemeldet. Es gibt einen neuen Link zum Passwort-Festlegen' + ' (per Mail, falls eingerichtet).')) return;
+        await busy(e.currentTarget, async () => { const r = await rootApi('/api/admin/konten/zuruecksetzen', { id: a.id }); acctLink = { name: a.name, ...r }; accts = null; rerender(); toast(r.mailed ? 'Neuer Link ist per Mail unterwegs.' : 'Neuer Link – unten zum Weitergeben.', 6000); });
+      }),
+      btn('Löschen', 'btn-ghost btn-sm danger-link', async e => {
+        if (!confirm('Konto von ' + a.name + ' (' + a.username + ') löschen?\n\nAnmeldung und Konto verschwinden für alle Cons. Einträge auf den Pinnwänden bleiben als Name stehen. Bei der nächsten bezahlten Anmeldung entsteht ein neues Konto.')) return;
+        await busy(e.currentTarget, async () => { await rootApi('/api/admin/konten/loeschen', { id: a.id }); accts = null; rerender(); toast('Gelöscht.'); });
+      })));
+    const linkBox = acctLink ? el('div', { class: 'banner-ok vw-sec' }, el('span', { text: 'Neuer Link für ' + acctLink.name + ' (Benutzername ' + acctLink.username + ') – nur jetzt sichtbar:' }),
+      el('div', { class: 'linkrow' }, el('input', { type: 'text', readonly: true, value: acctLink.link }), btn('Kopieren', 'btn-soft btn-sm', async () => { try { await navigator.clipboard.writeText(acctLink.link); toast('Kopiert.'); } catch { /* markieren */ } }))) : null;
+    return el('div', { class: 'vw-sec' },
+      help('Wer zu einer Con angemeldet ist und bezahlt hat (oder kostenlos dabei ist), bekommt per Mail einen Benutzernamen und einen Link zum Passwort-Festlegen. Das Konto gilt für alle Cons, bis die Person es löscht oder du es löschst.'),
+      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Zwei-Faktor für Teilnehmende' }), field('Zwei-Faktor-Anmeldung', mode, 'Mit einer Authenticator-App auf dem Handy. „Pflicht“ macht den Einstieg für viele schwerer – meist reicht „Freiwillig“.')),
+      linkBox,
+      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Konten (' + accts.accounts.length + ')' }), q,
+        shown.length ? el('div', { class: 'types' }, shown.slice(0, 200).map(row)) : help(accts.accounts.length ? 'Nichts gefunden.' : 'Noch keine Konten – sie entstehen, sobald Anmeldungen bezahlt sind.'),
+        shown.length > 200 ? help('Es werden die ersten 200 gezeigt – bitte die Suche nutzen.') : null));
+  }
+
   /* ---------- Admin: weitere Admins (verwaltet der Haupt-Admin) ---------- */
   let admins = null, adminsReq = null, adminsErr = '', adminLink = null;
   function loadAdmins() {
@@ -813,6 +852,7 @@ export function pinSections(k) {
       { id: 'datenschutz', group: 'admin', ic: '🧹', title: 'Daten nach der Con', sub: 'Anmelde- und Pinnwand-Daten löschen, auch Testdaten', render: secPurge },
       { id: 'adminpw', group: 'admin', ic: '🔑', title: 'Admin-Zugang', sub: 'Dein Benutzername, Passwort, Zwei-Faktor', render: secAdminPw },
       { id: 'admins', group: 'admin', ic: '👥', title: 'Admins', sub: 'Weitere Admins einladen und entfernen', render: secAdmins },
+      { id: 'konten', group: 'admin', ic: '🪪', title: 'Teilnehmer-Konten', sub: 'Pinnwand-Zugänge, Zwei-Faktor-Einstellung', render: secAccounts },
     ],
   };
 }

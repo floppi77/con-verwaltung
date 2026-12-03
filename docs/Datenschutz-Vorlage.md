@@ -29,8 +29,12 @@ Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [O
 - Notizen der Orga zu deiner Anmeldung
 - ob du Einladungen zu künftigen Cons möchtest
 
+**Dein Pinnwand-Konto** (sobald deine Anmeldung bestätigt und bezahlt ist):
+- Vor- und Nachname, Nickname, E-Mail-Adresse, Benutzername, dein Passwort (nur als Prüfwert, nie im Klartext), falls eingeschaltet der Schlüssel für die Zwei-Faktor-Anmeldung, wann du dich zuletzt angemeldet hast
+- auf der Pinnwand erscheinst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), mit Nickname in Klammern
+
 **Auf der Spieltisch-Pinnwand** (wenn du sie nutzt):
-- dein Pinnwand-Name und Nickname, eine 4-stellige PIN (nur verschlüsselt gespeichert), freiwillig eine E-Mail-Adresse für „PIN vergessen“
+- dein Pinnwand-Name und Nickname; ohne Konto eine 4-stellige PIN (nur verschlüsselt gespeichert) und freiwillig eine E-Mail-Adresse für „PIN vergessen“
 - an welchen Spieltischen du teilnimmst oder auf der Warteliste stehst, Tische, die du eröffnest, deine Kommentare und Nachrichten im Tisch-Chat, Flohmarkt und Direktnachrichten, mitgebrachte Spiele, Antworten auf Essensabfragen
 - wenn du Benachrichtigungen einschaltest: eine technische Adresse deines Browsers für Push-Nachrichten
 
@@ -68,6 +72,7 @@ Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
 - **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].
 - **Für Einladungen** behalten wir deinen Namen und deine E-Mail-Adresse, wenn du eingewilligt hast, bis du die Einwilligung widerrufst.
 - **Pinnwand-Daten** löschen wir spätestens [3] Monate nach der Con.
+- **Dein Pinnwand-Konto** bleibt für künftige Cons bestehen, bis du es löschst (auf der Pinnwand unter „PIN & Benachrichtigungen“ › „Konto löschen“) oder uns bittest, es zu löschen. So musst du dich nicht jedes Jahr neu einrichten. [Optional, falls ihr das von Hand unter Verwaltung › Admin › Teilnehmer-Konten erledigt: Konten, die 3 Jahre nicht benutzt wurden, löschen wir.]
 - **Sperr-Einträge mit IP-Adresse:** spätestens 24 Stunden nach Ablauf der Sperre.
 
 ### Pflichtangaben

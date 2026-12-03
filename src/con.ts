@@ -77,7 +77,7 @@ export async function requireOrga(req: Request, env: Env, con: ConRow) {
   return o;
 }
 
-export interface PersonRow { id: string; con_id: string; name: string; name_key: string; nickname: string; pin_hash: string | null; pin_salt: string | null; email: string | null; }
+export interface PersonRow { id: string; con_id: string; name: string; name_key: string; nickname: string; pin_hash: string | null; pin_salt: string | null; email: string | null; account_id?: string | null; }
 /** Handelnde Person (Kopfzeile x-person). */
 export async function personOf(req: Request, env: Env, con: ConRow, required = true): Promise<(PersonRow & { tokenHash: string }) | null> {
   const t = (req.headers.get('x-person') || '').trim();

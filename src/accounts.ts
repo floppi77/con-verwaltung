@@ -1,0 +1,515 @@
+import type { Env } from './env';
+import { ApiError, json, readBody } from './http';
+import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from './crypto';
+import { checkLock, clearFails, clientIp, recordFail } from './lock';
+import { type ConRow, requireOrga } from './con';
+import { nameKey } from './rules';
+import { EMAIL, mailBudget, mailCfg, sendMail } from './mail';
+import { euro } from './registration';
+import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
+import { qrSvg } from './qr';
+import { conDate } from './textvars';
+
+/**
+ * Teilnehmer-Konten (Benutzername + Passwort, optional Zwei-Faktor) – über alle Cons hinweg.
+ *  - Entstehen, sobald eine Anmeldung bestätigt und bezahlt ist (kostenlos zählt als bezahlt): Zugangs-Mail mit
+ *    Benutzername und „Passwort festlegen“-Link (nie ein Passwort per Mail). Versand über eine Kehrschleife
+ *    (registrations.access_sent_ms), damit nichts doppelt oder verloren geht.
+ *  - Je Con gibt es weiter eine Pinnwand-Person (people) – sie gehört zum Konto (people.account_id). Die Anmeldung am
+ *    Gerät gilt für alle Cons; beim Öffnen einer anderen Con wird sie still gegen die Person dieser Con getauscht.
+ *  - Konten bleiben, bis die Person sie löscht oder löschen lässt (steht in der Zugangs-Mail).
+ */
+const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
+const SETUP_MS = 14 * 864e5, STALE_MS = 10 * 60e3, ACCESS_BATCH = 8;
+export type TfaMode = 'off' | 'optional' | 'required';
+
+export interface AccountRow {
+  id: string; username: string; first_name: string; last_name: string; nickname: string; email: string; match_key: string;
+  pw_hash: string; pw_salt: string; iterations: number; totp_secret: string; totp_pending: string; totp_last: number; totp_recovery: string;
+  setup_hash: string; setup_expires: number; created_ms: number; last_login_ms: number;
+}
+interface Registrant { id: string; registration_id: string; con_id: string; first_name: string; last_name: string; nickname: string; email: string | null; person_id: string | null; account_id: string | null; sort: number }
+interface Reg { id: string; con_id: string; email: string; status: string; amount: number; amount_override: number | null; paid_ms: number | null; paid_amount: number | null; access_sent_ms: number | null }
+
+/* ---------- Namen ---------- */
+export const matchKey = (email: string, first: string, last: string) => email.trim().toLowerCase() + '|' + nameKey(first) + '|' + nameKey(last);
+/** Kandidaten für den Anzeigenamen: „Anna Al.“, „Anna Alb.“ … „Anna Albers“, dann „Anna Albers 2“ … */
+export function nameCandidates(first: string, last: string): string[] {
+  const f = first.trim().replace(/\s+/g, ' '), l = [...last.trim().replace(/\s+/g, ' ')], out: string[] = [];
+  if (!l.length) out.push(f);
+  else for (let n = 2; n <= Math.max(2, l.length); n++) out.push(f + ' ' + (n >= l.length ? l.join('') : l.slice(0, n).join('') + '.'));
+  const full = l.length ? f + ' ' + l.join('') : f;
+  for (let i = 2; i <= 50; i++) out.push(full + ' ' + i);
+  return out;
+}
+/** Freier Anzeigename in dieser Con (verglichen mit allen Personen, auch denen mit PIN). */
+export async function freeDisplayName(env: Env, conId: string, first: string, last: string): Promise<string> {
+  const taken = new Set((await env.DB.prepare('SELECT name_key FROM people WHERE con_id = ?').bind(conId).all<{ name_key: string }>()).results.map(r => r.name_key));
+  return nameCandidates(first, last).find(n => !taken.has(nameKey(n))) || first + ' ' + crypto.randomUUID().slice(0, 4);
+}
+const slug = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  .normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
+async function freeUsername(env: Env, first: string, last: string): Promise<string> {
+  const base = ([slug(first), slug(last)].filter(Boolean).join('.') || 'gast').slice(0, 28).replace(/\.$/, '');
+  for (let i = 1; i < 200; i++) {
+    const u = i === 1 ? base : base + i;
+    if (!(await env.DB.prepare('SELECT 1 AS x FROM accounts WHERE username = ?').bind(u).first()) && !(await env.DB.prepare('SELECT 1 AS x FROM admins WHERE username = ?').bind(u).first())) return u;
+  }
+  return base + '.' + crypto.randomUUID().slice(0, 6);
+}
+export function validUsername(v: unknown): string {
+  const u = String(v ?? '').trim().toLowerCase();
+  if (!/^[a-z0-9äöüß._-]{3,32}$/.test(u)) fail(400, 'Der Benutzername braucht 3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, ohne Leerzeichen.');
+  return u;
+}
+function validPassword(v: unknown): string {
+  const p = String(v ?? '');
+  if (p.length < 8) fail(400, 'Das Passwort braucht mindestens 8 Zeichen.');
+  if (p.length > 200) fail(400, 'Das Passwort ist zu lang.');
+  return p;
+}
+
+/* ---------- Einstellung: Zwei-Faktor für Teilnehmende ---------- */
+export async function tfaMode(env: Env): Promise<TfaMode> {
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'account_2fa'").first<{ value: string }>();
+  const v = r ? JSON.parse(r.value) : 'off';
+  return v === 'optional' || v === 'required' ? v : 'off';
+}
+
+/* ---------- Konto und Pinnwand-Person zur angemeldeten Person ---------- */
+async function ensureAccount(env: Env, reg: Reg, r: Registrant): Promise<AccountRow> {
+  if (r.account_id) { const a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(r.account_id).first<AccountRow>(); if (a) return a; }
+  const email = (r.email || reg.email).trim().toLowerCase(), key = matchKey(email, r.first_name, r.last_name);
+  let a = await env.DB.prepare('SELECT * FROM accounts WHERE match_key = ? ORDER BY created_ms LIMIT 1').bind(key).first<AccountRow>();
+  if (!a) {
+    const id = crypto.randomUUID(), now = Date.now(), username = await freeUsername(env, r.first_name, r.last_name);
+    await env.DB.prepare('INSERT INTO accounts (id, username, first_name, last_name, nickname, email, match_key, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, username, r.first_name, r.last_name, r.nickname || '', email, key, now).run();
+    a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first<AccountRow>();
+  }
+  await env.DB.prepare('UPDATE registrants SET account_id = ? WHERE id = ?').bind(a!.id, r.id).run();
+  return a!;
+}
+/** Pinnwand-Person dieser Con zum Konto (vorhandene Verknüpfung nutzen, sonst mit freiem Anzeigenamen anlegen). */
+async function ensurePerson(env: Env, conId: string, a: AccountRow, r: Registrant): Promise<{ id: string; name: string }> {
+  if (r.person_id) {
+    const p = await env.DB.prepare('SELECT id, name, account_id FROM people WHERE id = ? AND con_id = ?').bind(r.person_id, conId).first<{ id: string; name: string; account_id: string | null }>();
+    if (p && (!p.account_id || p.account_id === a.id)) {
+      if (!p.account_id) await env.DB.prepare('UPDATE people SET account_id = ? WHERE id = ?').bind(a.id, p.id).run();
+      return p;
+    }
+  }
+  let p = await env.DB.prepare('SELECT id, name FROM people WHERE con_id = ? AND account_id = ?').bind(conId, a.id).first<{ id: string; name: string }>();
+  if (!p) {
+    const id = crypto.randomUUID();
+    for (let i = 0; i < 3 && !p; i++) {
+      const name = await freeDisplayName(env, conId, r.first_name, r.last_name);
+      try {
+        await env.DB.prepare('INSERT INTO people (id, con_id, name, name_key, nickname, account_id, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(id, conId, name, nameKey(name), (r.nickname || a.nickname || '').slice(0, 20), a.id, Date.now()).run();
+        p = { id, name };
+      } catch (e) { if (!/UNIQUE/i.test(String((e as Error)?.message))) throw e; }
+    }
+    if (!p) fail(409, 'Für ' + r.first_name + ' ließ sich kein freier Pinnwand-Name finden.');
+  }
+  await env.DB.prepare('UPDATE registrants SET person_id = ? WHERE id = ?').bind(p!.id, r.id).run();
+  return p!;
+}
+const eligible = (g: Reg) => g.status === 'confirmed' && (g.paid_ms !== null || (g.amount_override ?? g.amount) === 0);
+async function newSetupLink(env: Env, a: AccountRow, origin: string, slugName: string) {
+  const token = randomToken();
+  await env.DB.prepare('UPDATE accounts SET setup_hash = ?, setup_expires = ? WHERE id = ?').bind(await sha256Hex(token), Date.now() + SETUP_MS, a.id).run();
+  return origin + '/c/' + slugName + '#konto=' + token;
+}
+
+/**
+ * Zugang für alle Personen einer Anmeldung vorbereiten: Konten, Pinnwand-Personen, Links zum Passwort-Festlegen.
+ * Liefert je Person die Angaben für die Mail (oder zum Weitergeben, wenn kein Mailversand eingerichtet ist).
+ */
+async function prepareAccess(env: Env, con: ConRow, reg: Reg, origin: string) {
+  const { results } = await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<Registrant>();
+  const out: { first: string; last: string; email: string | null; display: string; username: string; link: string | null }[] = [];
+  for (const r of results) {
+    const a = await ensureAccount(env, reg, r), p = await ensurePerson(env, con.id, a, r);
+    out.push({ first: r.first_name, last: r.last_name, email: r.sort > 0 && r.email ? r.email.toLowerCase() : null, display: p.name, username: a.username,
+      link: a.pw_hash ? null : await newSetupLink(env, a, origin, con.slug) });
+  }
+  return out;
+}
+function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof prepareAccess>>, origin: string, greet: string, forwarded: { first: string; email: string }[]) {
+  const paid = reg.paid_ms !== null && (reg.paid_amount ?? reg.amount_override ?? reg.amount) > 0;
+  const lines = people.map(p => '• ' + p.first + ' ' + p.last + ' – auf der Pinnwand: „' + p.display + '“\n' +
+    '  Benutzername: ' + p.username + '\n' +
+    (p.link ? '  Passwort festlegen (einmal, 14 Tage gültig): ' + p.link : '  Du hast schon ein Passwort – einfach anmelden.'));
+  return 'Hallo ' + greet + ',\n\n' +
+    (paid ? 'deine Zahlung über ' + euro(reg.paid_amount ?? reg.amount_override ?? reg.amount) + ' für ' + con.name + ' ist angekommen – danke!' : 'deine Anmeldung für ' + con.name + ' ist bestätigt.') + '\n\n' +
+    'Dein Zugang zur Spieltisch-Pinnwand (' + conDate(con) + '):\n\n' + lines.join('\n\n') + '\n\n' +
+    (forwarded.length ? forwarded.map(f => 'Den Zugang für ' + f.first + ' haben wir an ' + f.email + ' geschickt.').join('\n') + '\n\n' : '') +
+    'Pinnwand: ' + origin + '/c/' + con.slug + '\nDort unten „PIN & Benachrichtigungen“ › „Mit Benutzername anmelden“. Das Handy bleibt angemeldet – auch für künftige Cons.\n\n' +
+    '—\nDein Zugang bleibt für künftige Cons bestehen, bis du ihn löschst: auf der Pinnwand unter „PIN & Benachrichtigungen“ › „Konto löschen“, oder die Orga bitten.';
+}
+
+/** Die Orga-Anfrage merkt sich die öffentliche Adresse – für Mails aus der Zeitsteuerung (dort gibt es keine Anfrage). */
+export async function rememberOrigin(env: Env, origin: string) {
+  if (!/^https:\/\//.test(origin)) return;
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('public_origin', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value != excluded.value").bind(JSON.stringify(origin)).run();
+}
+async function publicOrigin(env: Env, origin?: string) {
+  if (origin) return origin;
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'public_origin'").first<{ value: string }>();
+  return r ? JSON.parse(r.value) as string : '';
+}
+
+/**
+ * Kehrschleife: fällige Zugangs-Mails verschicken (bestätigt + bezahlt/kostenlos, noch nicht verschickt, Con nicht vorbei).
+ * Zeitgesteuert alle 20 Minuten und gleich nach „bezahlt“. Zeilen werden vor dem Versand beansprucht (negativer Zeitstempel).
+ */
+export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: string): Promise<{ sent: number; failed: number }> {
+  const res = { sent: 0, failed: 0 };
+  const base = await publicOrigin(env, origin);
+  if (!base || !(await mailCfg(env))) return res;
+  const now = Date.now(), today = new Date().toISOString().slice(0, 10);
+  const { results } = await env.DB.prepare(`SELECT g.* FROM registrations g JOIN cons c ON c.id = g.con_id
+      WHERE g.status = 'confirmed' AND (g.access_sent_ms IS NULL OR (g.access_sent_ms < 0 AND g.access_sent_ms > ?1))
+        AND (g.paid_ms IS NOT NULL OR COALESCE(g.amount_override, g.amount) = 0) AND c.status != 'archived' AND c.last_day >= ?2
+      ORDER BY g.created_ms LIMIT ?3`).bind(-(now - STALE_MS), today, max).all<Reg>();
+  for (const g of results) {
+    const claim = await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ? AND (access_sent_ms IS NULL OR access_sent_ms = ?)').bind(-now, g.id, g.access_sent_ms).run();
+    if (!claim.meta.changes) continue;
+    const con = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(g.con_id).first<ConRow>();
+    try {
+      if (!con) throw new Error('Con fehlt');
+      const people = await prepareAccess(env, con, g, base);
+      const own = people.filter(p => p.email && p.email !== g.email.toLowerCase() && EMAIL.test(p.email)), main = people.filter(p => !own.includes(p));
+      if ((await mailBudget(env)) <= 0) { await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run(); break; }
+      await sendMail(env, g.email, 'Dein Zugang zur Pinnwand: ' + con.name, accessText(con, g, main, base, main[0]?.first || people[0]?.first || '', own.map(p => ({ first: p.first, email: p.email! }))));
+      for (const p of own) if ((await mailBudget(env)) > 0) await sendMail(env, p.email!, 'Dein Zugang zur Pinnwand: ' + con.name, accessText(con, g, [p], base, p.first, []));
+      await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ?').bind(Date.now(), g.id).run();
+      res.sent++;
+    } catch (e) {
+      console.error('zugang', e);
+      await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run();
+      res.failed++;
+    }
+  }
+  return res;
+}
+/** Nach einer Orga-Änderung gleich eine Portion versuchen (im Hintergrund, die Antwort wartet nicht). */
+export function kickAccess(env: Env, origin: string) {
+  const job = rememberOrigin(env, origin).then(() => processAccess(env, ACCESS_BATCH, origin)).catch(e => console.error('zugang', e));
+  if (env.CTX) env.CTX.waitUntil(job); else return job;
+}
+/** Storno oder gelöschte Anmeldung: Zugang zu dieser Con endet (das Konto bleibt). */
+export function revokeAccessStmts(env: Env, regId: string) {
+  return [
+    env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT person_id FROM registrants WHERE registration_id = ? AND person_id IS NOT NULL) AND person_id IN (SELECT id FROM people WHERE account_id IS NOT NULL)').bind(regId),
+    env.DB.prepare('UPDATE people SET account_id = NULL WHERE id IN (SELECT person_id FROM registrants WHERE registration_id = ? AND person_id IS NOT NULL)').bind(regId),
+  ];
+}
+
+/* ---------- Orga: Zugang einer Anmeldung (Stand, schicken, Link zum Weitergeben) ---------- */
+export async function accessSend(req: Request, env: Env, con: ConRow, regId: string) {
+  await requireOrga(req, env, con);
+  const g = await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<Reg>();
+  if (!g) return fail(404, 'Diese Anmeldung gibt es nicht (mehr).');
+  if (!eligible(g)) fail(409, 'Den Zugang gibt es, sobald die Anmeldung bestätigt und bezahlt ist.');
+  const origin = new URL(req.url).origin;
+  await rememberOrigin(env, origin);
+  if (!(await mailCfg(env))) {
+    // Ohne Mailversand: Links zum Selbst-Weitergeben
+    const people = await prepareAccess(env, con, g, origin);
+    await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ?').bind(Date.now(), g.id).run();
+    return json({ ok: true, mailed: false, people: people.map(p => ({ name: p.first + ' ' + p.last, display: p.display, username: p.username, link: p.link })) });
+  }
+  await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run();
+  const r = await processAccess(env, ACCESS_BATCH, origin);
+  const now = await env.DB.prepare('SELECT access_sent_ms FROM registrations WHERE id = ?').bind(g.id).first<{ access_sent_ms: number | null }>();
+  return json({ ok: true, mailed: !!(now?.access_sent_ms && now.access_sent_ms > 1), ...r });
+}
+/** Orga: allen Bestätigten + Bezahlten, die noch keine Zugangs-Mail bekommen haben (Bestand vor den Konten), eine schicken. */
+export async function accessSendAll(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  if (!(await mailCfg(env))) fail(409, 'Erst den E-Mail-Versand einrichten: Startseite der Con-Verwaltung (als Admin) › „E-Mail-Versand einrichten“.');
+  const origin = new URL(req.url).origin;
+  await rememberOrigin(env, origin);
+  const r = await env.DB.prepare(`UPDATE registrations SET access_sent_ms = NULL WHERE con_id = ? AND access_sent_ms = 1 AND status = 'confirmed'
+      AND (paid_ms IS NOT NULL OR COALESCE(amount_override, amount) = 0)`).bind(con.id).run();
+  const sent = await processAccess(env, ACCESS_BATCH, origin);
+  return json({ ok: true, queued: r.meta.changes, ...sent });
+}
+/** Orga/Admin: Zugang einer angemeldeten Person zurücksetzen (Passwort, Zwei-Faktor weg, überall abgemeldet, neuer Link). */
+export async function accessReset(req: Request, env: Env, con: ConRow, registrantId: string) {
+  await requireOrga(req, env, con);
+  const r = await env.DB.prepare('SELECT account_id, first_name FROM registrants WHERE id = ? AND con_id = ?').bind(registrantId, con.id).first<{ account_id: string | null; first_name: string }>();
+  if (!r?.account_id) return fail(409, 'Diese Person hat noch keinen Zugang.');
+  const a = await resetAccount(env, r.account_id);
+  const origin = new URL(req.url).origin, link = await newSetupLink(env, a, origin, con.slug);
+  let mailed = false;
+  if ((await mailCfg(env)) && (await mailBudget(env)) > 0) {
+    await sendMail(env, a.email, 'Neuer Zugang zur Pinnwand: ' + con.name, 'Hallo ' + a.first_name + ',\n\ndie Orga hat deinen Pinnwand-Zugang zurückgesetzt.\n\nBenutzername: ' + a.username +
+      '\nNeues Passwort festlegen (einmal, 14 Tage gültig): ' + link + '\n\n—\nWar das nicht abgesprochen? Bitte bei der Orga melden.');
+    mailed = true;
+  }
+  return json({ ok: true, mailed, username: a.username, link });
+}
+async function resetAccount(env: Env, id: string) {
+  await env.DB.batch([
+    env.DB.prepare("UPDATE accounts SET pw_hash = '', pw_salt = '', iterations = 0, totp_secret = '', totp_pending = '', totp_last = 0, totp_recovery = '' WHERE id = ?").bind(id),
+    env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT id FROM people WHERE account_id = ?)').bind(id),
+  ]);
+  return (await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first<AccountRow>())!;
+}
+
+/* ---------- Anmeldung am Gerät ---------- */
+async function newAccountSession(env: Env, a: AccountRow, pending: boolean) {
+  const token = randomToken(), now = Date.now();
+  await env.DB.prepare('INSERT INTO account_sessions (token_hash, account_id, pending, created_ms, last_ms) VALUES (?, ?, ?, ?, ?)').bind(await sha256Hex(token), a.id, pending ? 1 : 0, now, now).run();
+  return token;
+}
+/** Konto zur Anfrage (Kopfzeile x-account). pending: auch halb angemeldete (Zwei-Faktor wird gerade eingerichtet). */
+export async function accountOf(req: Request, env: Env, allowPending = false): Promise<(AccountRow & { tokenHash: string; pending: number }) | null> {
+  const t = (req.headers.get('x-account') || '').trim();
+  if (!t) return null;
+  const h = await sha256Hex(t);
+  const a = await env.DB.prepare('SELECT a.*, s.pending FROM account_sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?').bind(h).first<AccountRow & { pending: number }>();
+  if (!a || (a.pending && !allowPending)) return null;
+  return { ...a, tokenHash: h };
+}
+async function requireAccount(req: Request, env: Env, allowPending = false) {
+  const a = await accountOf(req, env, allowPending);
+  if (!a) fail(401, 'Bitte mit Benutzername und Passwort anmelden.');
+  return a!;
+}
+/** Pinnwand-Person dieser Con für das Konto – bei bestätigter, bezahlter Anmeldung auch gleich angelegt. */
+async function personFor(env: Env, con: ConRow, a: AccountRow): Promise<{ id: string } | null> {
+  const p = await env.DB.prepare('SELECT id FROM people WHERE con_id = ? AND account_id = ?').bind(con.id, a.id).first<{ id: string }>();
+  if (p) return p;
+  const r = await env.DB.prepare(`SELECT p.* FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.account_id = ? AND p.con_id = ?
+      AND g.status = 'confirmed' AND (g.paid_ms IS NOT NULL OR COALESCE(g.amount_override, g.amount) = 0) LIMIT 1`).bind(a.id, con.id).first<Registrant>();
+  return r ? ensurePerson(env, con.id, a, r) : null;
+}
+async function personSession(env: Env, con: ConRow, a: AccountRow) {
+  const p = await personFor(env, con, a);
+  if (!p) return null;
+  const token = randomToken(), now = Date.now();
+  await env.DB.prepare('INSERT INTO person_sessions (token_hash, person_id, con_id, created_ms, last_ms) VALUES (?, ?, ?, ?, ?)').bind(await sha256Hex(token), p.id, con.id, now, now).run();
+  const row = await env.DB.prepare('SELECT id, name, nickname, email, pin_hash FROM people WHERE id = ?').bind(p.id).first<{ id: string; name: string; nickname: string; email: string | null; pin_hash: string | null }>();
+  return { token, person: { id: row!.id, name: row!.name, nickname: row!.nickname, hasPin: !!row!.pin_hash, hasEmail: !!row!.email, account: true } };
+}
+const NOT_HERE = 'Für diese Con ist dein Zugang noch nicht freigeschaltet – das passiert, sobald deine Anmeldung bestätigt und bezahlt ist.';
+async function loginAnswer(env: Env, con: ConRow, a: AccountRow, pending: boolean) {
+  const accountToken = await newAccountSession(env, a, pending);
+  await env.DB.prepare('UPDATE accounts SET last_login_ms = ? WHERE id = ?').bind(Date.now(), a.id).run();
+  if (pending) return { account: { token: accountToken, username: a.username, pending: true } };
+  const s = await personSession(env, con, a);
+  return { account: { token: accountToken, username: a.username }, ...(s ? { person: s } : { notHere: NOT_HERE }) };
+}
+const recoveryNorm = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+function newRecovery() { return base32Encode(crypto.getRandomValues(new Uint8Array(13))).slice(0, 20).replace(/(.{5})(?=.)/g, '$1-'); }
+async function useCode(env: Env, a: AccountRow, code: unknown) {
+  const step = await verifyCode(a.totp_secret, code, Date.now(), a.totp_last);
+  if (step === null) return false;
+  return (await env.DB.prepare('UPDATE accounts SET totp_last = ? WHERE id = ? AND totp_last < ?').bind(step, a.id, step).run()).meta.changes > 0;
+}
+
+/** Pinnwand: mit Benutzername + Passwort (+ Code) anmelden. */
+export async function accountLogin(req: Request, env: Env, con: ConRow) {
+  const b = await readBody(req), user = String(b.username ?? '').trim().toLowerCase();
+  const ipKey = 'acct:' + user + ':' + clientIp(req), dayKey = 'acctday:' + user;
+  await checkLock(env, dayKey, 'Für diesen Benutzernamen gab es heute zu viele Fehlversuche. Bitte die Orga fragen.');
+  await checkLock(env, ipKey);
+  const a = user ? await env.DB.prepare('SELECT * FROM accounts WHERE username = ?').bind(user).first<AccountRow>() : null;
+  const ok = a && a.pw_hash ? await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }) : (await hashPassword(String(b.password ?? '')), false);
+  if (!ok) {
+    await recordFail(env, dayKey, 30, 864e5); await recordFail(env, ipKey, 5, 15 * 60e3);
+    fail(403, a && !a.pw_hash ? 'Für dieses Konto ist noch kein Passwort festgelegt – bitte den Link aus der Zugangs-Mail nutzen (oder „Passwort vergessen?“).' : 'Benutzername oder Passwort stimmt nicht.');
+  }
+  let recovered = false;
+  if (a!.totp_secret) {
+    if (!String(b.code ?? '').trim()) return json({ need2fa: true });
+    if (recoveryNorm(b.code).length === 20) {
+      if (!a!.totp_recovery || !(await safeEqual(await sha256Hex(recoveryNorm(b.code)), a!.totp_recovery))) { await recordFail(env, ipKey, 5, 15 * 60e3); fail(403, 'Der Wiederherstellungscode stimmt nicht.'); }
+      await env.DB.prepare("UPDATE accounts SET totp_secret = '', totp_pending = '', totp_last = 0, totp_recovery = '' WHERE id = ?").bind(a!.id).run();
+      a!.totp_secret = ''; recovered = true;
+    } else if (!(await useCode(env, a!, b.code))) { await recordFail(env, ipKey, 5, 15 * 60e3); fail(403, 'Der Code aus der Authenticator-App stimmt nicht oder wurde schon benutzt.'); }
+  }
+  await clearFails(env, ipKey);
+  if (a!.iterations !== PBKDF2_ITERATIONS) { const h = await hashPassword(String(b.password)); await env.DB.prepare('UPDATE accounts SET pw_hash = ?, pw_salt = ?, iterations = ? WHERE id = ?').bind(h.hash, h.salt, h.iterations, a!.id).run(); }
+  const pending = !a!.totp_secret && (await tfaMode(env)) === 'required';
+  return json({ ...(await loginAnswer(env, con, a!, pending)), ...(recovered ? { recovered: true } : {}) });
+}
+/** Gerät ist schon (für eine andere Con) angemeldet: Person dieser Con dazu holen. */
+export async function accountSession(req: Request, env: Env, con: ConRow) {
+  const a = await requireAccount(req, env);
+  await env.DB.prepare('UPDATE account_sessions SET last_ms = ? WHERE token_hash = ?').bind(Date.now(), a.tokenHash).run();
+  const s = await personSession(env, con, a);
+  return json(s ? { person: s, username: a.username } : { notHere: NOT_HERE, username: a.username });
+}
+async function setupRow(env: Env, token: unknown) {
+  const t = String(token ?? '').trim();
+  if (t.length < 20 || t.length > 100) return null;
+  return env.DB.prepare("SELECT * FROM accounts WHERE setup_hash = ? AND setup_hash != '' AND setup_expires > ?").bind(await sha256Hex(t), Date.now()).first<AccountRow>();
+}
+export async function accountSetupCheck(req: Request, env: Env, _con: ConRow) {
+  const lk = 'acctsetup:' + clientIp(req);
+  await checkLock(env, lk);
+  const a = await setupRow(env, (await readBody(req)).token);
+  if (!a) { await recordFail(env, lk, 10); fail(404, 'Dieser Link gilt nicht (mehr). Auf der Pinnwand unter „Passwort vergessen?“ bekommst du einen neuen.'); }
+  return json({ username: a!.username, firstName: a!.first_name, tfa: await tfaMode(env) });
+}
+/** „Passwort festlegen“ aus der Zugangs-Mail (auch zum Zurücksetzen). Benutzername darf dabei noch geändert werden. */
+export async function accountSetup(req: Request, env: Env, con: ConRow) {
+  const lk = 'acctsetup:' + clientIp(req);
+  await checkLock(env, lk);
+  const b = await readBody(req), a = await setupRow(env, b.token);
+  if (!a) { await recordFail(env, lk, 10); fail(404, 'Dieser Link gilt nicht (mehr). Auf der Pinnwand unter „Passwort vergessen?“ bekommst du einen neuen.'); }
+  const pw = validPassword(b.password);
+  let username = a!.username;
+  if (b.username !== undefined && String(b.username).trim().toLowerCase() !== a!.username.toLowerCase()) {
+    username = validUsername(b.username);
+    if (await env.DB.prepare('SELECT 1 AS x FROM admins WHERE username = ?').bind(username).first()) fail(409, 'Den Benutzernamen „' + username + '“ gibt es schon.');
+  }
+  const h = await hashPassword(pw);
+  try {
+    const r = await env.DB.prepare("UPDATE accounts SET username = ?, pw_hash = ?, pw_salt = ?, iterations = ?, setup_hash = '', setup_expires = 0 WHERE id = ? AND setup_hash = ?")
+      .bind(username, h.hash, h.salt, h.iterations, a!.id, a!.setup_hash).run();
+    if (!r.meta.changes) fail(409, 'Dieser Link wurde gerade schon benutzt.');
+  } catch (e) { if (/UNIQUE/i.test(String((e as Error)?.message))) fail(409, 'Den Benutzernamen „' + username + '“ gibt es schon.'); throw e; }
+  await clearFails(env, lk);
+  const fresh = (await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(a!.id).first<AccountRow>())!;
+  return json(await loginAnswer(env, con, fresh, !fresh.totp_secret && (await tfaMode(env)) === 'required'));
+}
+/** Passwort vergessen: neuer Link an die hinterlegte Adresse. Antwort immer gleich (verrät nicht, ob es das Konto gibt). */
+export async function accountForgot(req: Request, env: Env, con: ConRow) {
+  const lk = 'acctforgot:' + clientIp(req);
+  await checkLock(env, lk, 'Zu viele Anfragen. Bitte später noch einmal.');
+  await recordFail(env, lk, 5, 60 * 60e3);
+  const user = String((await readBody(req)).username ?? '').trim().toLowerCase();
+  const msg = 'Wenn es den Benutzernamen gibt, ist ein Link zum Passwort-Festlegen an die hinterlegte E-Mail-Adresse unterwegs.';
+  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist nicht eingerichtet – bitte die Orga fragen, sie kann deinen Zugang zurücksetzen.');
+  const a = user ? await env.DB.prepare('SELECT * FROM accounts WHERE username = ?').bind(user).first<AccountRow>() : null;
+  if (a && (await mailBudget(env)) > 0) {
+    const link = await newSetupLink(env, a, new URL(req.url).origin, con.slug);
+    await sendMail(env, a.email, 'Passwort festlegen: Pinnwand ' + con.name, 'Hallo ' + a.first_name + ',\n\nhier kannst du ein neues Passwort für die Pinnwand festlegen (einmal, 14 Tage gültig):\n' + link +
+      '\n\nBenutzername: ' + a.username + '\n\n—\nDas warst du nicht? Dann einfach ignorieren – dein bisheriges Passwort gilt weiter.');
+  }
+  return json({ ok: true, message: msg });
+}
+
+/* ---------- Eigenes Konto (für alle Cons) ---------- */
+export async function accountInfo(req: Request, env: Env) {
+  const a = await requireAccount(req, env, true);
+  const { results } = await env.DB.prepare('SELECT c.name, c.slug FROM people p JOIN cons c ON c.id = p.con_id WHERE p.account_id = ? ORDER BY c.first_day DESC').bind(a.id).all<{ name: string; slug: string }>();
+  return json({ username: a.username, firstName: a.first_name, lastName: a.last_name, email: a.email, pending: !!a.pending, tfa: { enabled: !!a.totp_secret, recovery: !!a.totp_recovery, mode: await tfaMode(env) }, cons: results });
+}
+export async function accountPassword(req: Request, env: Env) {
+  const a = await requireAccount(req, env), b = await readBody(req), lk = 'acct:' + a.username + ':' + clientIp(req);
+  await checkLock(env, lk);
+  if (!(await verifyPassword(String(b.current ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) { await recordFail(env, lk, 5, 15 * 60e3); fail(403, 'Das bisherige Passwort stimmt nicht.'); }
+  const h = await hashPassword(validPassword(b.password));
+  await env.DB.batch([
+    env.DB.prepare('UPDATE accounts SET pw_hash = ?, pw_salt = ?, iterations = ? WHERE id = ?').bind(h.hash, h.salt, h.iterations, a.id),
+    env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ? AND token_hash != ?').bind(a.id, a.tokenHash),
+  ]);
+  await clearFails(env, lk);
+  return json({ ok: true });
+}
+export async function accountLogout(req: Request, env: Env) {
+  const t = (req.headers.get('x-account') || '').trim();
+  if (t) await env.DB.prepare('DELETE FROM account_sessions WHERE token_hash = ?').bind(await sha256Hex(t)).run();
+  return json({ ok: true });
+}
+/** Konto löschen (mit Passwort): Anmeldung und Konto weg; Pinnwand-Einträge der Cons bleiben als deren Daten (ohne Konto). */
+export async function accountDelete(req: Request, env: Env) {
+  const a = await requireAccount(req, env, true), b = await readBody(req), lk = 'acct:' + a.username + ':' + clientIp(req);
+  await checkLock(env, lk);
+  if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) { await recordFail(env, lk, 5, 15 * 60e3); fail(403, 'Das Passwort stimmt nicht.'); }
+  await deleteAccountStmts(env, a.id);
+  return json({ ok: true });
+}
+async function deleteAccountStmts(env: Env, id: string) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT id FROM people WHERE account_id = ?)').bind(id),
+    env.DB.prepare('UPDATE people SET account_id = NULL WHERE account_id = ?').bind(id),
+    env.DB.prepare('UPDATE registrants SET account_id = NULL WHERE account_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(id),
+  ]);
+}
+/* Zwei-Faktor für das eigene Konto (auch im halb angemeldeten Zustand, wenn der Betreiber es verlangt) */
+export async function accountTfaStart(req: Request, env: Env) {
+  const a = await requireAccount(req, env, true);
+  if ((await tfaMode(env)) === 'off') fail(409, 'Zwei-Faktor ist auf dieser Con-Verwaltung ausgeschaltet.');
+  if (a.totp_secret) fail(409, 'Die Zwei-Faktor-Anmeldung ist schon eingeschaltet.');
+  const inst = await env.DB.prepare("SELECT value FROM settings WHERE key = 'instance_name'").first<{ value: string }>();
+  const secret = newSecret(), uri = otpauthUri(secret, inst ? JSON.parse(inst.value) : 'Pinnwand', a.username);
+  await env.DB.prepare('UPDATE accounts SET totp_pending = ? WHERE id = ?').bind(secret, a.id).run();
+  return json({ secret: groupSecret(secret), uri, svg: qrSvg(uri, 'QR-Code für die Authenticator-App') });
+}
+export async function accountTfaEnable(req: Request, env: Env) {
+  const a = await requireAccount(req, env, true), lk = 'acct:' + a.username + ':' + clientIp(req);
+  await checkLock(env, lk);
+  if (!a.totp_pending) fail(409, 'Bitte die Einrichtung neu beginnen.');
+  const step = await verifyCode(a.totp_pending, (await readBody(req)).code, Date.now(), 0);
+  if (step === null) { await recordFail(env, lk, 5, 15 * 60e3); fail(403, 'Der Code stimmt nicht. Bitte prüfen, ob die Uhr des Handys stimmt, und den aktuellen Code eingeben.'); }
+  const recoveryCode = newRecovery();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE accounts SET totp_secret = totp_pending, totp_pending = '', totp_last = ?, totp_recovery = ? WHERE id = ?").bind(step, await sha256Hex(recoveryNorm(recoveryCode)), a.id),
+    env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ? AND token_hash != ?').bind(a.id, a.tokenHash),
+    env.DB.prepare('UPDATE account_sessions SET pending = 0 WHERE token_hash = ?').bind(a.tokenHash),
+  ]);
+  await clearFails(env, lk);
+  return json({ ok: true, enabled: true, recoveryCode });
+}
+export async function accountTfaDisable(req: Request, env: Env) {
+  const a = await requireAccount(req, env), b = await readBody(req), lk = 'acct:' + a.username + ':' + clientIp(req);
+  await checkLock(env, lk);
+  if ((await tfaMode(env)) === 'required') fail(409, 'Auf dieser Con-Verwaltung ist die Zwei-Faktor-Anmeldung Pflicht.');
+  if (!a.totp_secret) return json({ ok: true, enabled: false });
+  if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations })) || !(await useCode(env, a, b.code))) {
+    await recordFail(env, lk, 5, 15 * 60e3); fail(403, 'Passwort oder Code stimmt nicht.');
+  }
+  await env.DB.prepare("UPDATE accounts SET totp_secret = '', totp_pending = '', totp_last = 0, totp_recovery = '' WHERE id = ?").bind(a.id).run();
+  await clearFails(env, lk);
+  return json({ ok: true, enabled: false });
+}
+
+/* ---------- Admin: alle Teilnehmer-Konten, Zwei-Faktor-Einstellung ---------- */
+export async function adminAccounts(env: Env) {
+  const { results } = await env.DB.prepare(`SELECT a.id, a.username, a.first_name, a.last_name, a.email, a.pw_hash != '' AS has_pw, a.totp_secret != '' AS tfa, a.created_ms, a.last_login_ms,
+      (SELECT group_concat(c.name, ', ') FROM people p JOIN cons c ON c.id = p.con_id WHERE p.account_id = a.id) AS cons
+    FROM accounts a ORDER BY a.last_name COLLATE NOCASE, a.first_name COLLATE NOCASE LIMIT 2000`).all<Record<string, any>>();
+  return json({ mode: await tfaMode(env), accounts: results.map(r => ({ id: r.id, username: r.username, name: r.first_name + ' ' + r.last_name, email: r.email, hasPassword: !!r.has_pw, tfa: !!r.tfa, createdMs: r.created_ms, lastLoginMs: r.last_login_ms || null, cons: r.cons || '' })) });
+}
+export async function adminAccountMode(env: Env, mode: unknown) {
+  if (mode !== 'off' && mode !== 'optional' && mode !== 'required') fail(400, 'Bitte aus, freiwillig oder Pflicht wählen.');
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('account_2fa', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(mode)).run();
+  return json({ ok: true, mode });
+}
+/** Admin: Zugang zurücksetzen (neuer Link, optional per Mail) – Link zeigt auf die zuletzt freigeschaltete Con. */
+export async function adminAccountReset(env: Env, id: unknown, origin: string) {
+  const a0 = await env.DB.prepare('SELECT id FROM accounts WHERE id = ?').bind(String(id ?? '')).first<{ id: string }>();
+  if (!a0) return fail(404, 'Dieses Konto gibt es nicht (mehr).');
+  const a = await resetAccount(env, a0.id);
+  const c = await env.DB.prepare('SELECT c.slug, c.name FROM people p JOIN cons c ON c.id = p.con_id WHERE p.account_id = ? ORDER BY c.first_day DESC LIMIT 1').bind(a.id).first<{ slug: string; name: string }>()
+    || await env.DB.prepare("SELECT slug, name FROM cons WHERE status = 'active' ORDER BY first_day DESC LIMIT 1").first<{ slug: string; name: string }>();
+  if (!c) return fail(409, 'Es gibt keine Con, über die der Link laufen kann.');
+  const link = await newSetupLink(env, a, origin, c.slug);
+  let mailed = false;
+  if ((await mailCfg(env)) && (await mailBudget(env)) > 0) {
+    await sendMail(env, a.email, 'Neuer Zugang zur Pinnwand', 'Hallo ' + a.first_name + ',\n\ndein Pinnwand-Zugang wurde zurückgesetzt.\n\nBenutzername: ' + a.username + '\nNeues Passwort festlegen (einmal, 14 Tage gültig): ' + link + '\n\n—\nWar das nicht abgesprochen? Bitte bei der Orga melden.');
+    mailed = true;
+  }
+  return json({ ok: true, mailed, link, username: a.username });
+}
+export async function adminAccountDelete(env: Env, id: unknown) {
+  await deleteAccountStmts(env, String(id ?? ''));
+  return json({ ok: true });
+}
+/** Für die Orga-Liste: Konto der angemeldeten Personen einer Con (Benutzername, Passwort gesetzt). */
+export async function accountsOfCon(env: Env, conId: string) {
+  const { results } = await env.DB.prepare(`SELECT r.id AS registrant_id, a.username, a.pw_hash != '' AS has_pw FROM registrants r JOIN accounts a ON a.id = r.account_id WHERE r.con_id = ?`).bind(conId).all<{ registrant_id: string; username: string; has_pw: number }>();
+  return new Map(results.map(r => [r.registrant_id, { username: r.username, hasPassword: !!r.has_pw }]));
+}
+

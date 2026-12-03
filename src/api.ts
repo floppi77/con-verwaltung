@@ -11,6 +11,7 @@ import { getMailCfg, saveMailCfg, testMail } from './mail';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
 import { qrSvg } from './qr';
 import { themeCss, themeOf, validTheme } from './theme';
+import { accountDelete, accountInfo, accountLogout, accountPassword, accountTfaDisable, accountTfaEnable, accountTfaStart, adminAccountDelete, adminAccountMode, adminAccountReset, adminAccounts } from './accounts';
 
 export const VERSION: string = pkg.version;
 const SESSION_MS = 30 * 864e5;           // Admin bleibt 30 Tage angemeldet
@@ -424,6 +425,19 @@ const routes: Record<string, Handler> = {
     return json({ ok: true });
   },
 
+  /* ---------- Teilnehmer-Konto (Kopfzeile x-account) ---------- */
+  'GET /api/konto': async (req, env) => accountInfo(req, env),
+  'POST /api/konto/passwort': async (req, env) => accountPassword(req, env),
+  'POST /api/konto/abmelden': async (req, env) => accountLogout(req, env),
+  'POST /api/konto/loeschen': async (req, env) => accountDelete(req, env),
+  'POST /api/konto/2fa/start': async (req, env) => accountTfaStart(req, env),
+  'POST /api/konto/2fa/enable': async (req, env) => accountTfaEnable(req, env),
+  'POST /api/konto/2fa/disable': async (req, env) => accountTfaDisable(req, env),
+  /* Admin: Teilnehmer-Konten */
+  'GET /api/admin/konten': async (req, env) => { await requireAdmin(req, env); return adminAccounts(env); },
+  'POST /api/admin/konten/modus': async (req, env) => { await requireAdmin(req, env); return adminAccountMode(env, (await readBody(req)).mode); },
+  'POST /api/admin/konten/zuruecksetzen': async (req, env) => { await requireAdmin(req, env); return adminAccountReset(env, (await readBody(req)).id, new URL(req.url).origin); },
+  'POST /api/admin/konten/loeschen': async (req, env) => { await requireAdmin(req, env); return adminAccountDelete(env, (await readBody(req)).id); },
   'GET /api/push/key': async (req, env) => pushKey(req, env),
   'GET /api/admin/mail': async (req, env) => { await requireAdmin(req, env); return getMailCfg(env); },
   'POST /api/admin/mail': async (req, env) => { await requireAdmin(req, env); return saveMailCfg(env, await readBody(req)); },

@@ -63,7 +63,7 @@ it('Rundmail: Auswahl, Platzhalter, je Adresse einmal, Probe, Warteschlange übe
     await DB.prepare('UPDATE lockouts SET fails = 0 WHERE key = ?').bind(key).run(); // neuer Tag
     const later = await processMailings(env as any);
     expect(later).toMatchObject({ left: 0 });
-    expect(mails.map(m => m.to).sort()).toEqual(['a@example.org', 'b@example.org', 'd@example.org']);
+    expect(mails.filter(m => m.subject === 'Infos').map(m => m.to).sort()).toEqual(['a@example.org', 'b@example.org', 'd@example.org']); // (dazu die Zugangs-Mail für Ben, bezahlt)
     const ov2 = (await call(C + 'orga/rundmail', undefined, T)).data;
     expect(ov2.mailings[0]).toMatchObject({ subject: 'Infos', total: 4, sent: 3, skipped: 1, waiting: 0 });
   } finally { globalThis.fetch = orig; }

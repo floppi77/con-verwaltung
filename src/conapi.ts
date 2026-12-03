@@ -15,6 +15,7 @@ import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, re
 import { purgeBoard, purgeOverview, purgeRegistrations, qrCode } from './purge';
 import { mailingCreate, mailingOverview, mailingSendNow, mailingTest } from './rundmail';
 import { templateDelete, templateSave, templatesOverview } from './textvars';
+import { accessReset, accessSend, accessSendAll, accountForgot, accountLogin, accountSession, accountSetup, accountSetupCheck } from './accounts';
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './market';
@@ -93,6 +94,12 @@ const plain: Record<string, H> = {
   'POST anmeldung/meine/loeschen': deleteRegistration,
   'POST anmeldung/link': resendLink,
   'POST anmeldung/pinnwand': boardAccess,
+  'POST konto/login': accountLogin,
+  'POST konto/sitzung': accountSession,
+  'POST konto/einrichten': accountSetup,
+  'POST konto/einrichten/pruefen': accountSetupCheck,
+  'POST konto/vergessen': accountForgot,
+  'POST orga/anmeldung/zugang-alle': accessSendAll,
   'POST orga/anmeldung/einstellungen': saveRegSettings,
   'POST orga/anmeldung/zimmerarten': saveLodgingType,
 };
@@ -102,7 +109,7 @@ const tableActions: Record<string, HId> = {
 };
 
 /** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
-const QUIET = new Set(['identify', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/qr']);
+const QUIET = new Set(['identify', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/vergessen']);
 
 /** Alles unter /api/c/<kürzel>/… */
 export async function handleConApi(req: Request, env: Env, url: URL, slug: string, rest: string): Promise<Response> {
@@ -115,7 +122,7 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   const res = await route(req, env, url, con, rest);
   if (req.method === 'POST' && res.ok) {
     if (MESSAGE.test(rest)) { const to = res.headers.get('x-notify'); res.headers.delete('x-notify'); if (to) await notifyPersons(env, con.id, to.split(',')); }
-    else if (!QUIET.has(rest) && !/^(orga\/)?(anmeldung|einladung|rundmail|textbausteine)/.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
+    else if (!QUIET.has(rest) && !/^(orga\/)?(anmeldung|einladung|rundmail|textbausteine)/.test(rest) && !/^konto\//.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
   }
   return res;
 }
@@ -157,6 +164,10 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   if (m && req.method === 'POST') return answerMeal(req, env, con, m[1]);
   m = rest.match(/^orga\/mealpolls\/([0-9a-f-]{36})\/(delete|report)$/);
   if (m) return (m[2] === 'delete' ? deleteMealPoll : mealReport)(req, env, con, m[1]);
+  m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/zugang$/);
+  if (m && req.method === 'POST') return accessSend(req, env, con, m[1]);
+  m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/zugang-zuruecksetzen$/);
+  if (m && req.method === 'POST') return accessReset(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})(\/delete)?$/);
   if (m && req.method === 'POST') return (m[2] ? regDelete : regUpdate)(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/(zimmer|checkin|pinnwand)$/);

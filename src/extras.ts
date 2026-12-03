@@ -240,7 +240,7 @@ async function personById(env: Env, con: ConRow, id: string) {
 export async function orgaRename(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
   const p = await personById(env, con, id), b = await readBody(req);
-  const name = personName(b.name), nick = b.nickname === undefined ? p.nickname : nickInput(b.nickname);
+  const name = personName(b.name, 30), nick = b.nickname === undefined ? p.nickname : nickInput(b.nickname);
   const other = await findPerson(env, con, name);
   if (other && other.id !== p.id) fail(409, 'Den Namen „' + other.name + '“ gibt es schon. Bitte einen anderen wählen.');
   await env.DB.batch([

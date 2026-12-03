@@ -130,7 +130,7 @@ function shell(w, title, c, body, multi) {
 export function aushang(w, o) {
   const { con, url, logo, qr, kontakt, c } = o;
   const steps = [
-    ['Mitspielen', '<b>„Mitspielen“</b> antippen, <b>Namen</b> und eine eigene <b>4-stellige PIN</b> eintragen. Nickname freiwillig – er steht dann in Klammern dahinter.'],
+    ['Mitspielen', 'Mit deinem <b>Benutzernamen</b> aus der Zugangs-Mail anmelden – ohne Konto <b>„Mitspielen“</b> mit <b>Namen</b> und eigener <b>4-stelliger PIN</b>.'],
     ['Tisch eröffnen', '<b>„Tisch eröffnen“</b>: Spiel, Tag, Uhrzeit und Plätze. Noch eine Runde? <b>„Neuer Tisch mit diesen Mitspielern“</b>.'],
     ['Tisch voll?', '<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.'],
     ['Absprechen', 'Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? <b>„Nachricht an …“</b> den Ersteller.'],
@@ -177,7 +177,7 @@ export function orgaHinweise(w, o) {
       ['Teilnehmende', '<b>Anmeldungen</b> (bezahlt, Warteliste, Bemerkungen), <b>Zimmerplan</b>, <b>Export &amp; Druck</b> (CSV, Teilnehmerliste mit Schlüsseln), <b>Einladungen</b>, <b>Küche</b> (wer isst wann mit), <b>Rundmail</b> an alle Angemeldeten (mit Textbausteinen und Platzhaltern wie {Vorname}).'],
       ['Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, Verpflegung und Preise.'],
       ['Pinnwand', '<b>Spielräume &amp; Tische</b> (Räume, Tisch-Nr., Felder beim Tisch-Eröffnen), <b>Personen &amp; PINs</b> (Namen ändern, neue PIN, löschen), <b>Mitteilungen</b> an alle (mit Push), <b>Essensabfragen</b>, dieser Aushang und die Orga-Hinweise.'],
-      ['Nur Admin', 'Orga-Links, Admin-Zugang (Benutzername, Passwort, Zwei-Faktor mit Wiederherstellungscode), <b>Admins</b> (weitere einladen – nur der Haupt-Admin), Daten nach der Con löschen.'],
+      ['Nur Admin', 'Orga-Links, Admin-Zugang (Benutzername, Passwort, Zwei-Faktor mit Wiederherstellungscode), <b>Admins</b> (weitere einladen – nur der Haupt-Admin), <b>Teilnehmer-Konten</b> (Zugänge zurücksetzen, löschen, Zwei-Faktor-Einstellung), Daten nach der Con löschen.'],
     ]) +
     '<h3>Am Tisch (im Orga-Modus)</h3>' + list([
       'Jeden Tisch <b>bearbeiten</b> (Zeit, Dauer, Raum, Plätze, Hinweise), Anmeldung <b>schließen/öffnen</b>, Tisch <b>löschen</b>.',
@@ -188,6 +188,7 @@ export function orgaHinweise(w, o) {
     ]) +
     '<h3>Häufige Fälle</h3>' + table([
       ['Wichtige Ansage an alle', 'Einstellungen › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis, bis sie sie geöffnet haben; wer Benachrichtigungen an hat, bekommt sie aufs Handy.'],
+      ['Pinnwand-Zugang', 'Sobald eine Anmeldung <b>bezahlt</b> ist, kommt automatisch eine Mail mit Benutzername und Link zum Passwort-Festlegen. Anmeldungen › Anmeldung › <b>„Zugang (erneut) schicken“</b>; Passwort vergessen: auf der Pinnwand selbst oder Admin › Teilnehmer-Konten › <b>Zugang zurücksetzen</b>.'],
       ['PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Einstellungen › <b>Personen &amp; PINs</b> › Name › <b>Neue PIN</b> und der Person persönlich sagen.'],
       ['Person ohne Handy', 'Am Tisch <b>„Mitspieler“</b> › eintragen. Mit eigenem Handy übernimmt sie ihre Einträge später mit ihrem Namen und einer PIN.'],
       ['Zwei Personen, ein Handy', 'Im Menü <b>„Weitere Person“</b> – jede mit eigenem Namen und eigener PIN.'],

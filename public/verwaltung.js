@@ -426,7 +426,13 @@ function secRegs() {
         S.perDay.some(Boolean) ? el('span', { text: 'Tagesgäste: ' + list.days.map((d, i) => fmtDate(d).split(',')[0] + ' ' + S.perDay[i]).join(' · ') }) : null,
         S.meals.total ? el('span', { text: 'Essen ' + S.meals.total + ' (veg. ' + S.meals.veg + ', vegan ' + S.meals.vegan + ')' }) : null,
         S.noRoom ? el('span', { text: S.noRoom + ' ohne Zimmer' }) : null,
-        el('span', { text: 'Bezahlt ' + euroTxt(S.money.paid) + ' von ' + euroTxt(S.money.due) + (S.money.openCount ? ' · ' + S.money.openCount + ' offen' : '') }))),
+        el('span', { text: 'Bezahlt ' + euroTxt(S.money.paid) + ' von ' + euroTxt(S.money.due) + (S.money.openCount ? ' · ' + S.money.openCount + ' offen' : '') })),
+      list.accessOpen ? el('div', { class: 'warn', role: 'note' }, el('span', { text: list.accessOpen + (list.accessOpen === 1 ? ' bezahlte Anmeldung hat' : ' bezahlte Anmeldungen haben') + ' noch keinen Pinnwand-Zugang (von vor den Konten). ' }),
+        el('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: list.mailReady ? null : true, onclick: async e => {
+          if (!confirm('Allen ' + list.accessOpen + ' bezahlten Anmeldungen ohne Zugang jetzt die Zugangs-Mail schicken (Benutzername + Link zum Passwort-Festlegen)?')) return;
+          e.target.disabled = true;
+          try { const x = await api('orga/anmeldung/zugang-alle', {}); toast(x.sent + ' verschickt' + (x.queued > x.sent ? ' – der Rest folgt automatisch in Portionen.' : '.'), 7000); await loadList(true); } catch (err) { toast(err.message, 6000); } finally { e.target.disabled = false; }
+        } }, 'Zugang an alle schicken'), list.mailReady ? null : el('span', { class: 'help', text: ' Erst den E-Mail-Versand einrichten – oder je Anmeldung „Zugang schicken“ (zeigt Links zum Weitergeben).' })) : null),
     el('div', { class: 'reg-tools' }, search,
       el('select', { 'aria-label': 'Filter', onchange: e => { regFilter = e.target.value; render(); } },
         filters.map(([k, t, fn]) => el('option', { value: k, selected: k === regFilter ? true : null }, t + ' (' + regs.filter(fn).length + ')'))),
@@ -464,9 +470,38 @@ function regCard(r, pos) {
           return w; })(), 'Leer = berechneter Betrag. Z. B. 0 für Helfer.'),
         r.status === 'confirmed' || r.paidMs ? el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Bezahlt' }), el('small', { text: r.paidMs ? 'seit ' + whenTxt(r.paidMs) : 'Verwendungszweck ' + r.ref })),
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Bezahlt', checked: !!r.paidMs, onchange: e => act('orga/anmeldung/reg/' + r.id, { paid: e.target.checked }, e.target.checked ? 'Als bezahlt markiert.' : 'Nicht mehr bezahlt.') })) : null)),
+    accessBox(r),
     el('div', { class: 'actions' }, statusButtons(r))));
   return d;
 }
+/** Pinnwand-Zugang (Konto): Stand und „Zugang schicken“ – sobald bestätigt und bezahlt (oder kostenlos). */
+function accessBox(r) {
+  const ok = r.status === 'confirmed' && (r.paidMs || r.amount === 0);
+  if (!ok) return null;
+  const acc = r.persons.filter(p => p.account);
+  const txt = r.accessMs ? (list.mailReady ? 'Zugang verschickt am ' + whenTxt(r.accessMs) : 'Zugang erzeugt am ' + whenTxt(r.accessMs))
+    : !list.mailReady ? 'Noch kein Zugang. Ohne Mailversand: „Zugang schicken“ zeigt die Links zum Weitergeben.'
+    : r.accessLegacy ? 'Noch kein Zugang verschickt (Anmeldung von vor den Konten).' : 'Zugangs-Mail ist unterwegs (sonst gleich „Zugang schicken“).';
+  const send = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
+    if (r.accessMs && !confirm('Zugangs-Mail noch einmal an ' + r.email + ' schicken? Wer noch kein Passwort hat, bekommt einen neuen Link (der alte gilt dann nicht mehr).')) return;
+    send.disabled = true;
+    try {
+      const x = await api('orga/anmeldung/reg/' + r.id + '/zugang', {});
+      if (x.mailed === false && x.people) { accessLinks = { id: r.id, people: x.people }; toast('Kein Mailversand eingerichtet – die Links stehen unten zum Weitergeben.', 6000); }
+      else toast(x.mailed ? 'Zugang ist an ' + r.email + ' unterwegs.' : 'Gerade nicht verschickt – das Tageskontingent ist erreicht; es geht automatisch weiter.', 6000);
+      await loadList(true);
+    } catch (e) { toast(e.message, 6000); } finally { send.disabled = false; }
+  } }, r.accessMs ? 'Zugang erneut schicken' : 'Zugang schicken');
+  const links = accessLinks && accessLinks.id === r.id ? el('div', { class: 'warn' }, el('b', { text: 'Zum Weitergeben (nur jetzt sichtbar):' }),
+    el('ul', null, accessLinks.people.map(p => el('li', null, p.name + ' – „' + p.display + '“, Benutzername ' + p.username + (p.link ? ': ' + p.link : ' (hat schon ein Passwort)'))))) : null;
+  return el('div', { class: 'vw-sec', style: 'border-top:1px solid var(--border);padding-top:10px' },
+    el('div', { class: 'cols', style: 'align-items:center' },
+      el('div', null, el('b', { text: 'Pinnwand-Zugang' }), el('div', { class: 'help', text: txt }),
+        acc.length ? el('div', { class: 'help', text: acc.map(p => fullName(p) + ': ' + p.account.username + (p.account.hasPassword ? '' : ' (Passwort noch nicht festgelegt)')).join(' · ') }) : null),
+      el('div', null, send)),
+    links);
+}
+let accessLinks = null;
 function statusButtons(r) {
   const b = (t, cls, fn) => el('button', { class: 'btn btn-sm ' + cls, type: 'button', onclick: fn }, t);
   const set = (st, msg, ok) => () => { if (msg && !confirm(msg)) return; act('orga/anmeldung/reg/' + r.id, { status: st }, ok); };

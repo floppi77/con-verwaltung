@@ -32,6 +32,7 @@ window.createConBackend = function (slug, opts) {
     const bearer = o.bearer === undefined ? orgaAuth() : o.bearer;
     if (bearer) headers.authorization = 'Bearer ' + bearer;
     if (o.person) headers['x-person'] = o.person;
+    if (o.account) headers['x-account'] = o.account;
     let res;
     try { res = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
     catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
@@ -43,6 +44,7 @@ window.createConBackend = function (slug, opts) {
       if (data.relogin && o.person) forgetToken(o.person);
       if (data.samePerson) e.data = { name: data.samePerson.name, where: data.samePerson.where.map(w => ({ tag: w.day, uhrzeit: w.clock, spiel: w.game, host: w.host })), more: 0 };
       if (data.claimName) e.data = { claimName: data.claimName };
+      if (data.accountName) e.data = { accountName: data.accountName };
       throw e;
     }
     return data;
@@ -220,6 +222,42 @@ window.createConBackend = function (slug, opts) {
     knowsName: n => !!people[nameKey(n)],
     async ensurePerson(name, pin, nickname) { await tokenFor(name, pin, nickname); return people[nameKey(name)]; },
     myPeople: () => Object.values(people),
+
+    /* ---------- Konto (Benutzername + Passwort): gilt für alle Cons dieses Geräts ---------- */
+    account: () => { try { return JSON.parse(ls.get('cv.account') || 'null'); } catch { return null; } },
+    /** Antwort von Login/Einrichten übernehmen: Konto-Anmeldung merken, Person dieser Con eintragen. */
+    takeAccount(r) {
+      if (r.account) ls.set('cv.account', JSON.stringify({ token: r.account.token, username: r.account.username, pending: !!r.account.pending }));
+      const p = r.person;
+      if (p && p.token) { people[nameKey(p.person.name)] = { token: p.token, id: p.person.id, name: p.person.name, nickname: p.person.nickname, account: true }; savePeople(); }
+      return r;
+    },
+    async accountLogin(username, password, code) { return this.takeAccount(await post('konto/login', { username, password, code: code || undefined }, { bearer: '' })); },
+    async accountSetupCheck(token) { return post('konto/einrichten/pruefen', { token }, { bearer: '' }); },
+    async accountSetup(token, password, username) { return this.takeAccount(await post('konto/einrichten', { token, password, username }, { bearer: '' })); },
+    async accountForgot(username) { return post('konto/vergessen', { username }, { bearer: '' }); },
+    /** Gerät ist mit Konto angemeldet, aber für diese Con fehlt die Person: still dazuholen. Liefert notHere-Text oder null. */
+    async accountSync() {
+      const a = this.account();
+      if (!a || a.pending || Object.values(people).some(p => p.account)) return null;
+      try { const r = await post('konto/sitzung', {}, { bearer: '', account: a.token }); this.takeAccount({ person: r.person }); return r.notHere || null; }
+      catch (e) { if (e.status === 401) ls.set('cv.account', null); return null; }
+    },
+    /** Eigenes Konto verwalten (/api/konto/…) */
+    async accountApi(path, body) {
+      const a = this.account(), res = await fetch('/api/konto' + (path ? '/' + path : ''), { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', 'x-account': a ? a.token : '' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { if (res.status === 401) ls.set('cv.account', null); throw new Error(d.error || 'Fehler ' + res.status); }
+      return d;
+    },
+    async accountLogout() {
+      const a = this.account();
+      if (a) { try { await this.accountApi('abmelden', {}); } catch { /* egal */ } }
+      ls.set('cv.account', null);
+      for (const k of Object.keys(people)) if (people[k].account) { try { await post('me/logout', {}, { person: people[k].token, bearer: '' }); } catch { /* egal */ } delete people[k]; }
+      savePeople();
+    },
+    clearAccountLocal() { ls.set('cv.account', null); for (const k of Object.keys(people)) if (people[k].account) delete people[k]; savePeople(); },
     async setNickname(name, nickname) { const p = people[nameKey(name)]; if (!p) throw new Error('Unbekannte Person.'); const r = await post('me/update', { nickname }, { person: p.token }); p.nickname = r.person.nickname; savePeople(); return r; },
     async logoutPerson(name) { const p = people[nameKey(name)]; if (!p) return; try { await post('me/logout', {}, { person: p.token }); } catch { /* egal */ } delete people[nameKey(name)]; savePeople(); },
 

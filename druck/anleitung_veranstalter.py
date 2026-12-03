@@ -167,7 +167,8 @@ def build():
     y = step(y, 8, 'Anmeldung öffnen (wenn ihr sie nutzt)',
              'Unter <b>Anmeldung einrichten</b>: Zeitraum, Plätze, Zimmerarten, Verpflegung und Preise, Texte. Den '
              '<b>Datenschutzhinweis</b> aus der Vorlage ' + link(REPO + '/blob/main/docs/Datenschutz-Vorlage.md', 'docs/Datenschutz-Vorlage.md')
-             + ' ausfüllen und einfügen. Dann <b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken.')
+             + ' ausfüllen und einfügen. Dann <b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken. '
+             'Sobald du eine Anmeldung als <b>bezahlt</b> markierst, bekommt sie automatisch ihren <b>Pinnwand-Zugang</b> (Benutzername + Link zum Passwort-Festlegen) – gültig auch für künftige Cons.')
     y = step(y, 9, 'Bekannt machen',
              'Unter <b>Aushang &amp; Orga-Hinweise</b> den <b>Aushang</b> mit QR-Code zur Pinnwand und die <b>Orga-Hinweise</b> für Helfer '
              'öffnen – drucken oder als PDF sichern (geht auch am Handy). Für frühere Teilnehmende: <b>Einladungen</b>; '

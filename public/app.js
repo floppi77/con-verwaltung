@@ -242,12 +242,18 @@ function updateCard() {
   return box;
 }
 function mailCard() {
-  const st = el('p', { class: 'help', text: 'Lädt …' });
+  const st = el('div', { class: 'help', text: 'Lädt …' });
+  const go = el('a', { class: 'btn btn-primary btn-sm', href: '#/e-mail-versand', text: 'E-Mail-Versand einrichten' });
   const box = el('div', { class: 'card', style: 'margin-top:26px;display:grid;gap:10px' },
     el('h2', { style: 'margin:0;font-size:18px', text: 'E-Mail-Versand' }),
     el('p', { class: 'help', text: 'Für Anmeldebestätigungen, Rundmails, Einladungen und „PIN vergessen“. Die Mails gehen über ein kleines Skript aus deinem Google-Konto (kostenlos, bis ca. 100 am Tag).' }),
-    st, el('div', { class: 'row', style: 'justify-content:flex-start' }, el('a', { class: 'btn btn-primary btn-sm', href: '#/e-mail-versand', text: 'E-Mail-Versand einrichten' })));
-  api('admin/mail').then(r => { st.textContent = r.configured ? '✓ Eingerichtet.' : 'Noch nicht eingerichtet.'; }).catch(e => { st.textContent = e.message; });
+    st, el('div', { class: 'row', style: 'justify-content:flex-start' }, go));
+  api('admin/mail').then(r => {
+    if (r.configured) {
+      st.replaceChildren(el('span', { style: 'display:inline-flex;align-items:center;gap:8px;background:var(--brand-soft);color:var(--brand-ink);font-weight:700;border-radius:999px;padding:6px 14px' }, el('span', { 'aria-hidden': 'true', style: 'font-size:18px', text: '✓' }), 'Eingerichtet – Mails gehen raus.'));
+      go.textContent = 'E-Mail-Versand ändern'; go.className = 'btn btn-ghost btn-sm';
+    } else st.textContent = 'Noch nicht eingerichtet.';
+  }).catch(e => { st.textContent = e.message; });
   return box;
 }
 
@@ -303,6 +309,8 @@ async function renderMailSetup(main) {
   const url = inp('https://script.google.com/macros/s/…/exec'), to = inp('Deine E-Mail für einen Test', 'email');
   let secret = gen(), template = '';
   try { template = await (await fetch('/mail-relay.gs', { cache: 'no-store' })).text(); } catch { /* unten Hinweis */ }
+  let configured = false;
+  try { configured = !!(await api('admin/mail')).configured; } catch { /* egal */ }
   const code = el('textarea', { readonly: true, wrap: 'off', spellcheck: 'false', 'aria-label': 'Code für Google Apps Script', style: 'white-space:pre;overflow:auto;width:100%;min-height:220px;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);padding:10px' });
   const fill = () => { code.value = template.replace("'HIER-DEN-GEHEIMEN-SCHLUESSEL-EINTRAGEN'", "'" + secret + "'"); };
   fill();
@@ -310,7 +318,8 @@ async function renderMailSetup(main) {
   const p = t => el('p', { class: 'help', style: 'margin:0' }, ...t);
   main.replaceChildren(el('div', { style: 'display:grid;gap:14px' },
     el('div', null, el('a', { href: '#/', class: 'btn btn-ghost btn-sm', text: '‹ Zur Übersicht' })),
-    el('h2', { style: 'margin:0', text: 'E-Mail-Versand einrichten' }),
+    el('h2', { style: 'margin:0', text: configured ? 'E-Mail-Versand ändern' : 'E-Mail-Versand einrichten' }),
+    configured ? el('p', { class: 'help', text: 'Der Versand ist schon eingerichtet und läuft. Hier nur weitermachen, wenn du ein anderes Google-Konto nehmen oder das Skript erneuern willst (z. B. für längere Rundmails) – bis du in Schritt 4 speicherst, bleibt alles wie es ist.' }) : null,
     el('p', { class: 'help', text: 'Etwa 10 Minuten. Du brauchst ein Google-Konto (z. B. das eurer Orga). Die Mails kommen dann von dieser Adresse.' }),
     st,
     step(1, 'Code kopieren',

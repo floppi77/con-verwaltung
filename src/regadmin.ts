@@ -1,4 +1,6 @@
 import type { Env } from './env';
+import { accountsOfCon, kickAccess, revokeAccessStmts } from './accounts';
+import { mailCfg as mailReady } from './mail';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, range, requireOrga, settingsOf } from './con';
 import { multiline } from './rules';
@@ -15,7 +17,7 @@ const fail = (status: number, msg: string, data?: Record<string, unknown>): neve
 const STATUS = ['confirmed', 'waitlist', 'ghost', 'cancelled'] as const;
 
 interface Reg { id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
-  paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number }
+  paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number; access_sent_ms?: number | null }
 interface Per { id: string; registration_id: string; sort: number; first_name: string; last_name: string; nickname: string; email: string | null; stay: string; days: string;
   lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null; person_id: string | null; minor: number; guardian: string }
 
@@ -34,7 +36,7 @@ const refOf = (prefix: string, n: number) => (prefix ? prefix + '-' : '') + Stri
 /** Orga: alle Anmeldungen mit Personen, Zimmern und Summen. */
 export async function regList(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  const [s, d] = await Promise.all([loadRegSettings(env, con), loadAll(env, con)]);
+  const [s, d, accts] = await Promise.all([loadRegSettings(env, con), loadAll(env, con), accountsOfCon(env, con.id)]);
   const statusOf = new Map(d.regs.map(r => [r.id, r.status]));
   const typeName = new Map(d.types.map(t => [t.id, t.name])), roomLabel = new Map(d.rooms.map(r => [r.id, r.label]));
   const boardName = new Map(d.board.map(b => [b.id, b.name + (b.nickname ? ' (' + b.nickname + ')' : '')]));
@@ -45,11 +47,13 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     lodgingTypeId: p.lodging_type_id, typeName: p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', lodgingId: p.lodging_id, roomLabel: p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
     meals: !!p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommate_wish, checkedInMs: p.checked_in_ms, minor: !!p.minor, guardian: p.guardian || '',
     board: p.person_id ? boardName.get(p.person_id) || null : null, boardId: p.person_id,
+    account: accts.get(p.id) || null,
   });
   const registrations = d.regs.map(r => ({
     id: r.id, ref: refOf(s.refPrefix, r.ref_no), refNo: r.ref_no, email: r.email, status: r.status, statusMs: r.status_ms, createdMs: r.created_ms, updatedMs: r.updated_ms,
     note: r.note, orgaNote: r.orga_note, amount: r.amount_override ?? r.amount, amountCalc: r.amount, amountOverride: r.amount_override,
     paidMs: r.paid_ms, paidAmount: r.paid_amount, inviteOk: !!r.invite_ok, persons: (byReg.get(r.id) || []).map(person),
+    accessMs: r.access_sent_ms && r.access_sent_ms > 1 ? r.access_sent_ms : null, accessLegacy: r.access_sent_ms === 1,
   }));
   // Summen: nur bestätigte Anmeldungen zählen
   const conf = d.pers.filter(p => statusOf.get(p.registration_id) === 'confirmed');
@@ -64,7 +68,8 @@ export async function regList(req: Request, env: Env, con: ConRow) {
   const paid = confRegs.filter(x => x.paid_ms).reduce((a, x) => a + (x.paid_amount ?? x.amount_override ?? x.amount), 0);
   const persons = (st: string) => d.pers.filter(p => statusOf.get(p.registration_id) === st).length;
   return json({
-    refPrefix: s.refPrefix, maxPeople: s.maxPeople, days, nights, timeZone: con.time_zone, conName: con.name,
+    refPrefix: s.refPrefix, maxPeople: s.maxPeople, days, nights, timeZone: con.time_zone, conName: con.name, mailReady: !!(await mailReady(env)),
+    accessOpen: d.regs.filter(x => x.access_sent_ms === 1 && x.status === 'confirmed' && (x.paid_ms !== null || (x.amount_override ?? x.amount) === 0)).length,
     registrations,
     lodgingTypes: d.types.map(t => ({ id: t.id, name: t.name, short: t.short, beds: t.beds, booked: booked.get(t.id) || 0,
       rooms: d.rooms.filter(x => x.type_id === t.id).map(x => ({ id: x.id, label: x.label, used: used.get(x.id) || 0 })) })),
@@ -106,6 +111,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     if (!(STATUS as readonly string[]).includes(st)) fail(400, 'Ungültiger Status.');
     stmts.push(env.DB.prepare('UPDATE registrations SET status = ?, status_ms = ?, updated_ms = ? WHERE id = ?').bind(st, now, now, reg.id));
     if (st !== 'confirmed') stmts.push(env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE registration_id = ?').bind(reg.id)); // Zimmer werden frei
+    if (st === 'cancelled') stmts.push(...revokeAccessStmts(env, reg.id)); // Pinnwand-Zugang dieser Con endet, das Konto bleibt
     if (st === 'confirmed') {
       // Hinweis, wenn die Höchstzahl oder Betten überschritten werden – die Orga darf das bewusst
       const s = await loadRegSettings(env, con);
@@ -128,6 +134,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
   if (!stmts.length) fail(400, 'Nichts zu ändern.');
   await env.DB.batch(stmts);
   if (b.status === 'confirmed' && reg.status !== 'confirmed' && b.notify !== false) mailed = await promotedMail(env, con, reg, new URL(req.url).origin);
+  await kickAccess(env, new URL(req.url).origin); // bestätigt + bezahlt → Zugangs-Mail
   return json({ ok: true, warnings, mailed });
 }
 
@@ -136,7 +143,7 @@ export async function regDelete(req: Request, env: Env, con: ConRow, id: string)
   await requireOrga(req, env, con);
   const reg = await regRow(env, con, id);
   if (String((await readBody(req)).confirm ?? '') !== String(reg.ref_no)) fail(400, 'Zum Löschen bitte die Nummer der Anmeldung bestätigen.');
-  await env.DB.batch([env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id), env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id)]);
+  await env.DB.batch([...revokeAccessStmts(env, reg.id), env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id), env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id)]);
   return json({ ok: true });
 }
 

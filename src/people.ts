@@ -32,6 +32,8 @@ export async function identifyCore(req: Request, env: Env, con: ConRow, b: Recor
   if (!raw) throw new ApiError(400, 'Bitte deinen Namen eingeben.');
   const key = nameKey(raw), ipKey = 'pin:' + con.id + ':' + key + ':' + clientIp(req), dayKey = 'pinday:' + con.id + ':' + key;
   const existing = await findPerson(env, con, raw);
+  // Personen mit Konto melden sich nur mit Benutzername und Passwort an (keine PIN, kein „Bist du das?“)
+  if (existing?.account_id) throw new ApiError(409, '„' + existing.name + '“ meldet sich mit Benutzername und Passwort an: unten „PIN & Benachrichtigungen“ › „Mit Benutzername anmelden“. Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen.', { accountName: existing.name });
 
   if (existing?.pin_hash) {
     await checkLock(env, dayKey, 'Für „' + existing.name + '“ gab es heute zu viele falsche PINs. Bitte die Orga fragen.');

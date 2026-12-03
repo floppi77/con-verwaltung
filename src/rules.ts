@@ -11,10 +11,11 @@ export function nameKey(s: string): string {
 }
 const clean = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
 export const NAME_MAX = 12, NICK_MAX = 8;
-export function personName(v: unknown): string {
+/** Name auf der Pinnwand. Selbst gewählt: höchstens 12 Zeichen; die Orga darf längere (z. B. „Christopher Sch.“ aus der Anmeldung). */
+export function personName(v: unknown, max = NAME_MAX): string {
   const n = clean(v);
   if (!n) bad('Bitte deinen Namen eingeben.');
-  if ([...n].length > NAME_MAX) bad('Der Name darf höchstens ' + NAME_MAX + ' Zeichen haben, z. B. „Chris S.“.');
+  if ([...n].length > max) bad('Der Name darf höchstens ' + max + ' Zeichen haben, z. B. „Chris S.“.');
   if (!/[\p{L}\p{N}]/u.test(n)) bad('Der Name braucht mindestens einen Buchstaben oder eine Ziffer.');
   return n;
 }
