@@ -208,7 +208,7 @@ window.createConBackend = function (slug, opts) {
         fromMs: c.fromMs, toMs: c.toMs, overMs: c.overMs, now: Date.now(), url: location.origin + '/c/' + slug,
         rooms: b.rooms, days: c.days.map(d => ({ key: d.date, date: d.date, wd: DAY_WD[d.wd] })),
         startMs: c.startMs, endMs: c.endMs, tablesFromMs: c.tablesFromMs, nurCon: c.signupOnlyDuring, boardClosed: !!c.boardClosed,
-        look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl, theme: c.theme, felder: c.tableFields }, infos: b.infos, status: c.status,
+        look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl, theme: c.theme, felder: c.tableFields, quick: c.quickPicks }, infos: b.infos, status: c.status,
       };
     },
     async getBoard() {

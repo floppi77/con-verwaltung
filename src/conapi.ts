@@ -14,6 +14,7 @@ import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue,
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate } from './regadmin';
 import { purgeBoard, purgeOverview, purgeRegistrations, qrCode } from './purge';
 import { mailingCreate, mailingOverview, mailingSendNow, mailingTest, decide, regMail } from './rundmail';
+import { quickPicksGet, quickPicksSave } from './quickpicks';
 import { templateDelete, templateSave, templatesOverview } from './textvars';
 import { accessReset, accessSend, accessSendAll, accountForgot, accountLogin, accountSession, accountSetup, accountSetupCheck } from './accounts';
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './signup';
@@ -75,6 +76,8 @@ const plain: Record<string, H> = {
   'GET orga/rundmail': mailingOverview,
   'POST orga/rundmail': mailingCreate,
   'POST orga/anmeldung/entscheiden': decide,
+  'GET orga/schnellauswahl': quickPicksGet,
+  'POST orga/schnellauswahl': quickPicksSave,
   'POST orga/rundmail/probe': mailingTest,
   'POST orga/rundmail/senden': mailingSendNow,
   'GET orga/textbausteine': templatesOverview,

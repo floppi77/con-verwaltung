@@ -811,7 +811,7 @@
       <div class="err" id="modal-error" role="alert"></div>
       <div class="warn" id="modal-warn" hidden></div>
       <div class="f"><label for="spiel">Welches Spiel?</label><input type="text" id="spiel" maxlength="100" placeholder="z. B. Age of Steam" required autocomplete="off" list="game-list" enterkeyhint="next"><datalist id="game-list"></datalist>
-        <div class="presets">Schnellauswahl: <button type="button" class="preset" id="preset-quiz" aria-pressed="false">🍻 Kneipenquiz</button><button type="button" class="preset" id="preset-botc" aria-pressed="false">🩸 Blood on the Clocktower</button></div>
+        <div class="presets" id="presets">Schnellauswahl: <button type="button" class="preset" data-key="quiz" aria-pressed="false">🍻 Kneipenquiz</button><button type="button" class="preset" data-key="botc" aria-pressed="false">🩸 Blood on the Clocktower</button></div>
         <div class="quiz-info" id="quiz-info" hidden>Kneipenquiz: bis zu 100 Plätze. Zum Start lost du per Klick alle Angemeldeten zufällig in Vierergruppen aus (bei Rest auch Dreiergruppen). Jede Person sieht danach ihre Gruppe auf der Pinnwand.</div></div>
       <div class="f"><span class="lbl" id="tag-l">Tag</span>
         <div class="seg" role="radiogroup" aria-labelledby="tag-l" id="tag-seg"></div></div>
@@ -1968,20 +1968,43 @@
   };
   $('max-minus').addEventListener('click', () => setMax(maxSp - 1)); $('max-plus').addEventListener('click', () => setMax(maxSp + 1));
   $('maxSpieler').addEventListener('change', () => setMax($('maxSpieler').value));
+  /* Schnellauswahl (je Con in der Verwaltung: Kneipenquiz, Clocktower, Fillergames und eigene Titel mit Standardwerten) */
+  let PRESETS = [{ key: 'quiz', title: 'Kneipenquiz', icon: '🍻' }, { key: 'botc', title: BOTC, icon: '🩸' }];
+  const pk = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const presetOn = p => p.key === 'quiz' ? isQuizName($('spiel').value) : p.key === 'botc' ? isBotcName($('spiel').value) : pk($('spiel').value) === pk(p.title);
+  function renderPresets(list){
+    if (Array.isArray(list)) PRESETS = list;
+    const box = $('presets'); box.replaceChildren('Schnellauswahl: ');
+    for (const p of PRESETS) { const b = el('button', 'preset', p.icon + ' ' + p.title); b.type = 'button'; b.dataset.key = p.key; b.setAttribute('aria-pressed', String(presetOn(p))); box.append(b); }
+    box.hidden = !PRESETS.length;
+  }
+  let presetDesc = '';
+  function applyPreset(p){
+    // vorher automatisch eingesetzte, unveränderte Beschreibung wieder entfernen
+    if (presetDesc && $('beschreibung').value === presetDesc && !p.description) { $('beschreibung').value = ''; presetDesc = ''; }
+    if (p.key === 'quiz') {
+      $('spiel').value = 'Kneipenquiz'; if (maxSp <= MAX_NORMAL) maxSp = MAX_QUIZ;
+      if (!editing) { $('mitspielen').checked = false; $('creator-comment').hidden = true; }
+    } else if (p.key === 'botc') {
+      $('spiel').value = BOTC; if (maxSp < 5 || maxSp > MAX_NORMAL) maxSp = 15; // 5–15 Spielende (+ Erzähler/in)
+    } else {
+      // eigene Titel und Fillergames: Standardwerte übernehmen (Beschreibung nur, wenn noch nichts Eigenes drinsteht)
+      $('spiel').value = p.title;
+      if (p.maxPlayers) maxSp = p.maxPlayers;
+      if (p.durationMin && !$('dauer-f').hidden) { $('dauer').value = String(p.durationMin); syncDauer(); }
+      const d = $('beschreibung');
+      if (!$('beschreibung-f').hidden && (!d.value.trim() || d.value === presetDesc)) { d.value = p.description || ''; presetDesc = d.value; }
+      if (!editing && typeof p.hostPlays === 'boolean') { $('mitspielen').checked = p.hostPlays; $('creator-comment').hidden = !p.hostPlays; }
+    }
+    syncQuiz();
+  }
   function syncQuiz(){
     const q = isQuizName($('spiel').value);
-    $('preset-quiz').setAttribute('aria-pressed', String(q)); $('preset-botc').setAttribute('aria-pressed', String(isBotcName($('spiel').value))); $('quiz-info').hidden = !q; $('mitleitung-f').hidden = !hasMitleitung($('spiel').value); setMax(maxSp);
+    $('presets').querySelectorAll('.preset').forEach(b => { const p = PRESETS.find(x => x.key === b.dataset.key); b.setAttribute('aria-pressed', String(!!p && presetOn(p))); });
+    $('quiz-info').hidden = !q; $('mitleitung-f').hidden = !hasMitleitung($('spiel').value); setMax(maxSp);
   }
   $('spiel').addEventListener('input', syncQuiz);
-  $('preset-quiz').addEventListener('click', () => {
-    $('spiel').value = 'Kneipenquiz'; if (maxSp <= MAX_NORMAL) maxSp = MAX_QUIZ;
-    if (!editing) { $('mitspielen').checked = false; $('creator-comment').hidden = true; }
-    syncQuiz();
-  });
-  $('preset-botc').addEventListener('click', () => {
-    $('spiel').value = BOTC; if (maxSp < 5 || maxSp > MAX_NORMAL) maxSp = 15; // 5–15 Spielende (+ Erzähler/in)
-    syncQuiz();
-  });
+  $('presets').addEventListener('click', e => { const b = e.target.closest('.preset'); const p = b && PRESETS.find(x => x.key === b.dataset.key); if (p) applyPreset(p); });
   $('mitspielen').addEventListener('change', () => $('creator-comment').hidden = !$('mitspielen').checked);
 
   const radio = name => (document.querySelector(`input[name=${name}]:checked`) || {}).value;
@@ -2609,7 +2632,7 @@
     $('con-name').textContent = look.name; $('con-tagline').textContent = look.untertitel || ''; $('con-tagline').hidden = !look.untertitel;
     $('con-over-h').textContent = 'Die ' + look.name + ' ist vorbei'; $('stats-sub').textContent = look.name;
     document.title = look.name + ' · Spieltische';
-    lastLook = look; applyFields(look.felder);
+    lastLook = look; applyFields(look.felder); if (look.quick) renderPresets(look.quick);
     if (look.theme) { savedTheme = look.theme; applyScheme(look.theme); }
     const img = $('con-logo');
     if (look.logoUrl) { if (img.getAttribute('src') !== look.logoUrl) img.src = look.logoUrl; img.classList.add('logo-custom'); img.alt = look.name; }

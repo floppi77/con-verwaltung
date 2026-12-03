@@ -2,6 +2,15 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.21.0 – Dezember 2026
+
+- **Schnellauswahl beim Tisch eröffnen** – neuer Bereich Verwaltung › Pinnwand › „Schnellauswahl“ (Admin und Orga):
+  - Neu eingebaut: **🃏 Fillergames** – 1 Std., 6 Plätze, „Kleine Spiele, während auf andere Mitspieler gewartet wird.“
+  - Kneipenquiz, Blood on the Clocktower und Fillergames lassen sich je Con einzeln ein- und ausblenden.
+  - **Eigene Spiele** für die Con (bis 16): Symbol aus einer Auswahl, Titel, Dauer, Plätze, Beschreibung und ob der Ersteller mitspielt. Ein Tipp beim „Tisch eröffnen“ füllt alles vor; danach lässt sich alles ändern.
+  - „Neue Con aus Vorlage“ übernimmt die Schnellauswahl.
+- Orga-Hinweise, Anleitung für Veranstalter und README nachgezogen.
+
 ## 0.20.0 – Dezember 2026
 
 - **Anmeldung in drei Schritten** (Standard, abschaltbar unter Anmeldung einrichten › „Plätze vergibt die Orga“):

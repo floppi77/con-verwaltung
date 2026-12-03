@@ -347,6 +347,67 @@ export function pinSections(k) {
       el('div', { class: 'types' }, rows.length ? rows : help(people.length ? 'Kein Name passt zur Suche.' : 'Noch niemand auf der Pinnwand eingetragen.')));
   }
 
+  /* ---------- Schnellauswahl beim Tisch eröffnen (Orga und Admin) ---------- */
+  let qp = null, qpReq = null, qpErr = '', qpEdit = null; // qpEdit: Entwurf eines eigenen Titels (index -1 = neu)
+  function loadQp(force) {
+    if (qpReq || (qp && !force)) return;
+    qpErr = '';
+    qpReq = api('orga/schnellauswahl').then(r => { qp = r; }).catch(e => { qpErr = e.message; }).finally(() => { qpReq = null; rerender(); });
+  }
+  async function saveQp(next, msg) {
+    const r = await api('orga/schnellauswahl', { builtins: next.builtins, custom: next.custom });
+    qp = { ...qp, builtins: r.builtins, custom: r.custom }; toast(msg || 'Gespeichert – die Pinnwand zeigt es sofort.'); rerender();
+  }
+  const durName = m => m % 60 ? (m >= 60 ? Math.floor(m / 60) + ',5 Std.' : '30 Min.') : (m / 60) + (m === 60 ? ' Std.' : ' Std.');
+  function secQuick() {
+    if (!qp) { if (qpErr) return failed(qpErr, () => loadQp(true)); loadQp(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    const toggle = (key) => { const i = el('input', { type: 'checkbox', role: 'switch', 'aria-label': qp.builtinInfo[key].title, checked: qp.builtins[key] ? true : null,
+      onchange: async () => { try { await saveQp({ builtins: { ...qp.builtins, [key]: i.checked }, custom: qp.custom }, i.checked ? '„' + qp.builtinInfo[key].title + '“ steht in der Schnellauswahl.' : '„' + qp.builtinInfo[key].title + '“ ausgeblendet.'); } catch (e) { toast(e.message, 6000); rerender(); } } });
+      const b = qp.builtinInfo[key];
+      return el('label', { class: 'switch' }, el('span', null, el('b', { text: b.icon + ' ' + b.title }), el('small', { text: b.hint + (b.description ? ' – „' + b.description + '“' : '') })), i); };
+    const rows = qp.custom.map((p, i) => el('div', { class: 'type' },
+      el('div', { class: 'type-h' },
+        el('div', { class: 'grow' }, el('b', { text: p.icon + ' ' + p.title }), el('small', { text: durName(p.durationMin) + ' · ' + plural(p.maxPlayers, 'Platz', 'Plätze') + ' · ' + (p.hostPlays ? 'Ersteller spielt mit' : 'Ersteller spielt nicht mit') + (p.description ? ' · „' + p.description + '“' : '') })),
+        el('div', { class: 'actions' },
+          i > 0 ? btn('↑', 'btn-ghost btn-sm', () => { const c = qp.custom.slice(); [c[i - 1], c[i]] = [c[i], c[i - 1]]; saveQp({ builtins: qp.builtins, custom: c }, 'Reihenfolge gespeichert.').catch(e => toast(e.message, 6000)); }, { 'aria-label': 'Nach oben' }) : null,
+          btn('Bearbeiten', 'btn-ghost btn-sm', () => { qpEdit = { index: i, ...JSON.parse(JSON.stringify(p)) }; rerender(); }),
+          btn('Löschen', 'btn-ghost btn-sm danger-link', () => { if (!confirm('„' + p.title + '“ aus der Schnellauswahl löschen? Schon eröffnete Tische bleiben.')) return;
+            saveQp({ builtins: qp.builtins, custom: qp.custom.filter((_, j) => j !== i) }, 'Gelöscht.').catch(e => toast(e.message, 6000)); }))),
+      qpEdit && qpEdit.index === i ? qpForm() : null));
+    return el('div', { class: 'vw-sec' },
+      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Eingebaute Spiele' }),
+        help('Beim „Tisch eröffnen“ stehen diese Knöpfe über dem Spielnamen. Ein Tipp füllt Titel und Standardwerte aus; alles lässt sich danach noch ändern.'),
+        toggle('quiz'), toggle('botc'), toggle('filler')),
+      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Eigene Spiele für diese Con' }),
+        help('Z. B. ein Turnier, eine feste Demo-Runde oder ein Lieblingsspiel der Con: mit Symbol, Dauer, Plätzen, Beschreibung und ob der Ersteller mitspielt. Höchstens ' + qp.maxCustom + '. Gilt nur für diese Con – „Neue Con aus Vorlage“ übernimmt die Liste.'),
+        el('div', { class: 'types' }, rows.length ? rows : help('Noch keine eigenen Spiele.')),
+        qpEdit && qpEdit.index === -1 ? qpForm() : qp.custom.length < qp.maxCustom ? el('div', { class: 'actions' }, btn('+ Eigenes Spiel hinzufügen', 'btn-soft', () => { qpEdit = { index: -1, title: '', icon: '🎲', durationMin: 120, maxPlayers: 4, description: '', hostPlays: true }; rerender(); })) : null));
+  }
+  function qpForm() {
+    const d = qpEdit;
+    const title = el('input', { type: 'text', maxlength: 60, value: d.title, placeholder: 'z. B. Turnier: Carcassonne', 'aria-label': 'Titel', oninput: e => { d.title = e.target.value; } });
+    const icons = el('div', { class: 'icon-pick', role: 'radiogroup', 'aria-label': 'Symbol' }, qp.icons.map(ic => el('button', { type: 'button', class: 'icon-btn', role: 'radio', 'aria-checked': String(ic === d.icon), 'aria-label': 'Symbol ' + ic,
+      onclick: e => { d.icon = ic; e.currentTarget.parentElement.querySelectorAll('.icon-btn').forEach(b => b.setAttribute('aria-checked', String(b === e.currentTarget))); } }, ic)));
+    const dur = el('select', { 'aria-label': 'Dauer', onchange: e => { d.durationMin = Number(e.target.value); } },
+      Array.from({ length: 10 }, (_, i) => (i + 1) * 30).map(m => el('option', { value: m, selected: m === d.durationMin ? true : null, text: durName(m) })));
+    const max = el('input', { type: 'number', min: 1, max: qp.maxPlayers, value: d.maxPlayers, inputmode: 'numeric', 'aria-label': 'Plätze', oninput: e => { d.maxPlayers = Number(e.target.value); } });
+    const desc = el('textarea', { maxlength: 400, rows: 2, placeholder: 'z. B. Regeln werden erklärt, Einsteiger willkommen.', 'aria-label': 'Beschreibung', oninput: e => { d.description = e.target.value; } });
+    desc.value = d.description || '';
+    const host = el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Ersteller spielt mit', checked: d.hostPlays ? true : null, onchange: e => { d.hostPlays = e.target.checked; } });
+    const save = btn('Speichern', 'btn-primary', () => busy(save, async () => {
+      if (!d.title.trim()) { title.focus(); throw new Error('Bitte einen Titel eintragen.'); }
+      const item = { id: d.id, title: d.title.trim(), icon: d.icon, durationMin: d.durationMin, maxPlayers: d.maxPlayers, description: d.description.trim(), hostPlays: d.hostPlays };
+      const c = qp.custom.slice(); if (d.index === -1) c.push(item); else c[d.index] = item;
+      await saveQp({ builtins: qp.builtins, custom: c }, '„' + item.title + '“ steht in der Schnellauswahl.'); qpEdit = null; rerender();
+    }));
+    return el('div', { class: 'type-f' },
+      field('Symbol', icons),
+      el('div', { class: 'cols' }, field('Titel', title, 'Steht so als Spielname am Tisch.'), field('Plätze', max, 'Inklusive Ersteller, höchstens ' + qp.maxPlayers + '.')),
+      el('div', { class: 'cols' }, field('Dauer', dur), el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Ersteller spielt mit' }), el('small', { text: 'Belegt dann gleich einen Platz.' })), host)),
+      field('Beschreibung', desc, 'Wird als „Hinweise zur Partie“ vorgeschlagen.', 'freiwillig'),
+      el('div', { class: 'actions' }, save, btn('Abbrechen', 'btn-ghost', () => { qpEdit = null; rerender(); })));
+  }
+
   /* ---------- Mitteilungen & Essenszeiten ---------- */
   const MEALTIMES = [['fruehstueck', 'Frühstück'], ['mittag', 'Mittagessen'], ['abend', 'Abendessen']];
   const essenForm = {
@@ -924,6 +985,7 @@ export function pinSections(k) {
       { id: 'kueche', group: 'people', ic: '🍳', title: 'Küche', sub: 'Wie viele essen wann mit – zum Drucken', render: secKitchen },
       { id: 'rundmail', group: 'people', ic: '📨', title: 'Rundmail', sub: 'Mail an alle Angemeldeten, z. B. Zahlungserinnerung', render: secMailing },
       { id: 'raeume', group: 'pin', ic: '🚪', title: 'Spielräume & Tische', sub: 'Räume, Tisch-Nr. und Felder beim Tisch-Eröffnen', render: secRooms },
+      { id: 'schnellauswahl', group: 'pin', ic: '⚡', title: 'Schnellauswahl', sub: 'Kneipenquiz, Clocktower, Fillergames und eigene Spiele mit Standardwerten', render: secQuick },
       { id: 'personen', group: 'pin', ic: '🙋', title: 'Personen & PINs', sub: 'Wer darf auf die Pinnwand, Person anlegen, PINs', render: secPeople },
       { id: 'infos', group: 'pin', ic: '📣', title: 'Mitteilungen', sub: 'Mitteilungen an alle – mit Push-Nachricht', render: secInfos },
       { id: 'essensabfragen', group: 'pin', ic: '🥗', title: 'Essensabfragen', sub: 'Wer isst wann mit? Auswertung für die Küche', render: secPolls },

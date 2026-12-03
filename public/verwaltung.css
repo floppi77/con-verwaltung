@@ -239,3 +239,8 @@ table.kitchen td.na{color:var(--faint)}
 .decide-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .mail-line{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
 .mail-compose{border:1px solid var(--border-strong)}
+
+/* Schnellauswahl: Symbol wählen */
+.icon-pick{display:flex;flex-wrap:wrap;gap:6px}
+.icon-btn{width:44px;height:44px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-size:22px;cursor:pointer}
+.icon-btn[aria-checked=true]{border:2px solid var(--brand);background:var(--brand-soft)}

@@ -164,7 +164,7 @@ def build():
              'fertigen Code kopieren, in <b>Google Apps Script</b> einfügen, als Web-App bereitstellen, Adresse eintragen, Testmail schicken.')
     y = step(y, 7, 'Con einrichten',
              'In der Verwaltung unter <b>Con</b>: <b>Zeitraum</b>, <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon) und <b>Essensplan</b>; '
-             'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (auch Tisch-Nr. statt Räumen). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort). '
+             'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (auch Tisch-Nr. statt Räumen) und <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, eigene Spiele). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort). '
              'Auf der Startseite den Status setzen: <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle; nach der Con <b>„Archivieren“</b> – '
              'dann steht sie unter <b>„Archivierte Cons“</b> zum Nachlesen. Auf der Pinnwand führt der Admin-Balken mit <b>„Startseite“</b> zurück.')
     y = step(y, 8, 'Anmeldung öffnen (wenn ihr sie nutzt)',

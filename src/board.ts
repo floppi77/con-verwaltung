@@ -6,6 +6,7 @@ import { ApiError } from './http';
 import type { TableRow } from './tables';
 import { infosOf } from './extras';
 import { pollsOf } from './meals';
+import { quickButtons } from './quickpicks';
 
 /** Aktivitäten, die auf den Karten erscheinen (das volle Protokoll bleibt in der Datenbank). */
 const SHOWN = ['beigetreten', 'abgemeldet', 'hinzugefuegt', 'entfernt', 'nachgerueckt', 'warteliste', 'warteliste-entfernt', 'uebernommen', 'eroeffnet', 'bearbeitet', 'geschlossen', 'wieder-geoeffnet'];
@@ -17,6 +18,7 @@ export function publicCon(c: ConRow) {
     timeZone: c.time_zone, status: c.status, days: r.days, startMs: r.startMs, endMs: r.endMs, overMs: r.overMs, fromMs: r.fromMs, toMs: r.toMs,
     tablesFromMs: r.tablesFromMs, signupOnlyDuring: r.settings.signupOnlyDuring, tablesFrom: r.settings.tablesFrom,
     logoUrl: r.settings.logoUrl, faviconUrl: r.settings.faviconUrl, theme: r.settings.theme, tableFields: r.settings.tableFields,
+    quickPicks: quickButtons(c),
   };
 }
 
