@@ -149,7 +149,8 @@ async function notify(env: Env, conId: string) {
 async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string): Promise<Response> {
   const isOrgaPath = rest.startsWith('orga/');
   if (con.status === 'draft' && rest !== 'orga/login' && rest !== 'board' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
-  if (con.status === 'archived' && req.method === 'POST' && !isOrgaPath && !rest.startsWith('me') && rest !== 'einladung/abmelden') throw new ApiError(403, 'Diese Con ist archiviert – nur noch zum Ansehen.');
+  // Archiviert: nur noch ansehen. „seen“ (Ungelesen-Zähler) und eigene Daten (me…) gehen weiter.
+  if (con.status === 'archived' && req.method === 'POST' && !isOrgaPath && !rest.startsWith('me') && rest !== 'seen' && rest !== 'einladung/abmelden') throw new ApiError(403, 'Diese Con ist archiviert – nur noch zum Ansehen.');
   const h = plain[req.method + ' ' + rest];
   if (h) return h(req, env, con, url);
   let m = rest.match(/^tables\/([0-9a-f-]{36})\/chat$/);

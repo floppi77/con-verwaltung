@@ -82,7 +82,14 @@
 .type-h small{display:block;color:var(--muted);font-size:13px}
 .type-f{border-top:1px solid var(--border);padding:14px;display:grid;gap:12px;background:var(--surface-2)}
 .rooms{border-top:1px solid var(--border)}
-.rooms summary{cursor:pointer;padding:10px 14px;font-weight:600;font-size:14px;min-height:44px;display:flex;align-items:center}
+.rooms summary{cursor:pointer;padding:10px 14px;font-weight:600;font-size:14px;min-height:44px;display:flex;align-items:center;gap:10px;list-style:none;border:1px dashed var(--border-strong);border-radius:12px;background:var(--surface-2)}
+.rooms summary::-webkit-details-marker{display:none}
+.rooms summary:hover{border-style:solid}
+.rooms .sum-t{flex:1;display:grid}
+.rooms .sum-t small{font-weight:500;color:var(--muted);font-size:12.5px}
+.rooms .sum-chev{font-size:20px;color:var(--muted);transition:transform .15s}
+.rooms[open] .sum-chev{transform:rotate(90deg)}
+.rooms[open] summary{margin-bottom:8px}
 .room-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:8px;padding:0 14px 14px}
 .room{display:flex;align-items:center;gap:6px}
 .room input{min-height:40px!important;padding:6px 10px!important}

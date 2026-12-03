@@ -124,7 +124,7 @@ function renderSetup(main) {
 /* ---------- Startseite: Cons ---------- */
 
 function conCard(c) {
-  const st = c.status === 'draft' ? ['draft', 'Entwurf'] : c.status === 'archived' || c.lastDay < today() ? ['', 'Vorbei'] : ['active', c.firstDay <= today() ? 'Läuft' : 'Kommt'];
+  const st = c.status === 'draft' ? ['draft', 'Entwurf'] : c.status === 'archived' ? ['', 'Archiviert'] : c.lastDay < today() ? ['', 'Vorbei'] : ['active', c.firstDay <= today() ? 'Läuft' : 'Kommt'];
   return el('a', { class: 'card con', href: '/c/' + c.slug },
     el('span', { class: 'badge ' + st[0], text: st[1] }), el('h2', { text: c.name }),
     c.subtitle ? el('p', { class: 'help', text: c.subtitle }) : null,
@@ -152,13 +152,16 @@ function renderHome(main) {
   const admin = !!adminToken;
   const drafts = cons.filter(c => c.status === 'draft');
   const live = cons.filter(c => c.status === 'active' && c.lastDay >= today()).sort((a, b) => a.firstDay.localeCompare(b.firstDay));
-  const past = cons.filter(c => c.status !== 'draft' && !live.includes(c));
-  const sec = (title, list, extra) => list.length || extra ? [el('div', { class: 'section-h' }, el('h2', { text: title }), extra || null), list.length ? el('div', { class: 'cons' }, list.map(conCard)) : null] : [];
+  // Archiviert: archivierte und schon vorbei (neueste zuerst); Admins sehen bei Vorbei-aber-aktiv den Knopf „Archivieren“
+  const past = cons.filter(c => c.status !== 'draft' && !live.includes(c)).sort((a, b) => b.firstDay.localeCompare(a.firstDay));
+  // Admins sehen alle drei Bereiche immer (leer mit kurzem Hinweis), alle anderen nur Bereiche mit Cons.
+  const sec = (title, list, extra, empty) => list.length || extra || (admin && empty) ? [el('div', { class: 'section-h' }, el('h2', { text: title }), extra || null),
+    list.length ? el('div', { class: 'cons' }, list.map(conCard)) : empty && admin ? el('p', { class: 'help', text: empty }) : null] : [];
   const nodes = [
     ...sec('Laufende und kommende Cons', live, admin ? el('a', { class: 'btn btn-primary btn-sm', href: '#/neu', text: '+ Neue Con' }) : null),
     ...(live.length ? [] : [el('div', { class: 'card empty' }, el('div', { class: 'big', text: '🎲' }), el('p', { text: 'Gerade ist keine Con geplant.' }))]),
-    ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts) : []),
-    ...sec('Vergangene Cons', past),
+    ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts, null, 'Keine Entwürfe. Eine neue Con ist zuerst ein Entwurf – nur Admin und Orga sehen sie, bis du sie veröffentlichst.') : []),
+    ...sec('Archivierte Cons', past, null, 'Noch keine. Nach einer Con hier „Archivieren“ wählen – dann bleibt sie zum Nachlesen, Ändern geht nicht mehr.'),
     admin ? updateCard() : null,
     admin ? mailCard() : null,
     admin ? themeCard() : null,

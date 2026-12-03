@@ -136,6 +136,7 @@ describe('Mehrere Cons', () => {
     expect((await call('cons/status', { slug: 'vps-2028', status: 'archived' }, t)).data.status).toBe('archived');
     // archiviert: nur noch ansehen
     expect((await (exports as any).default.fetch('https://example.com/api/c/vps-2028/identify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'X', pin: '4826' }) })).status).toBe(403);
+    expect((await (exports as any).default.fetch('https://example.com/api/c/vps-2028/seen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).not.toBe(403); // Ungelesen-Zähler stört nicht
     await call('cons/status', { slug: 'vps-2028', status: 'active' }, t);
     const p = await (exports as any).default.fetch('https://example.com/api/c/vps-2028/identify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Anna', pin: '4826' }) }).then((x: Response) => x.json());
     await (exports as any).default.fetch('https://example.com/api/c/vps-2028/games', { method: 'POST', headers: { 'content-type': 'application/json', 'x-person': p.token }, body: JSON.stringify({ title: 'Azul' }) });

@@ -395,8 +395,8 @@ def build_orga(logo, con, url, slug, orga_url):
         qr(c, orga_url, M + 5 * mm, y - qs - 5 * mm, qs, 'M')
         rx = M + qs + 17 * mm; rw = W - M - rx
         yy = para(c, 'Orga-Modus einschalten', rx, y, rw, style(15, 'Sans-Black'))
-        yy = para(c, 'QR-Code mit dem eigenen Handy scannen. Oben erscheint der Balken <b>„Orga-Modus“</b> mit '
-                     '<b>Einstellungen</b> und <b>Beenden</b>. Der Modus bleibt auf diesem Gerät, bis du <b>„Beenden“</b> tippst.',
+        yy = para(c, 'QR-Code mit dem eigenen Handy scannen. Oben erscheint der Balken <b>„Orga“</b> mit '
+                     '<b>Einstellungen</b>. Der Modus bleibt auf diesem Gerät, bis du <b>„Orga-Modus beenden“</b> tippst.',
                   rx, yy - 2.5 * mm, rw, style(9.6, 'Sans', TEXT, 12.9))
         yy = para(c, '<b>Der QR-Code ist ein Schlüssel:</b> nicht fotografieren lassen, nicht teilen, Blatt nicht liegen lassen. '
                      'Weitergegeben oder Gerät verloren: Der Admin sperrt den Link unter <b>Admin › Orga-Links</b>.',

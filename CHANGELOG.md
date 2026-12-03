@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.18.0 – Dezember 2026
+
+- **Startseite in drei Bereichen:** „Laufende und kommende Cons“, „Entwürfe“ (nur Admins) und „Archivierte Cons“ (neueste zuerst). Archivierte Cons tragen das Abzeichen „Archiviert“, vorbei, aber noch nicht archiviert: „Vorbei“. Admins sehen alle drei Bereiche immer, leere mit kurzem Hinweis.
+- **Admin-/Orga-Balken auf der Pinnwand:** kurz „🛡️ Admin“ bzw. „🛡️ Orga“; als Admin neuer Knopf **„🏠 Startseite“**; der Knopf zum Beenden heißt jetzt **„Admin-Modus beenden“** bzw. **„Orga-Modus beenden“**.
+- **Zimmernamen** (Anmeldung einrichten › Übernachtung & Zimmer) sind deutlich als aufklappbar zu erkennen: „✏️ Zimmernamen ändern“ mit Pfeil und kurzer Anleitung.
+- Archivierte Cons: Die Pinnwand meldet beim Öffnen keinen Fehler mehr.
+
 ## 0.17.0 – Dezember 2026
 
 - **Übersichtlicheres Menü in der Verwaltung:** Links stehen nur noch die fünf Gruppen **Con**, **Anmeldung einrichten**, **Teilnehmende**, **Pinnwand** und **Admin**, jede mit einer kurzen Zeile, was drin ist, und der Zahl der Bereiche. Ein Klick klappt eine Gruppe auf und die anderen zu. „Anmeldung einrichten“ steht jetzt vor „Teilnehmende“. Am Handy dieselbe Liste mit großen Feldern; „‹ Alle Bereiche“ führt zurück, die zuletzt offene Gruppe bleibt offen. Wer über einen Link direkt in einen Bereich springt, sieht dessen Gruppe aufgeklappt.

@@ -279,7 +279,9 @@ function typeCard(t) {
       el('div', { class: 'grow' }, el('b', { text: t.name }), el('small', { text: t.count + ' Zimmer · ' + t.beds + (t.beds === 1 ? ' Bett' : ' Betten') + ' je Zimmer · ' + (t.beds * t.count) + ' Betten' + (occ ? ' · ' + occ + ' belegt' : '') }), el('small', { text: price + ' (pro Person)' })),
       editType === t.id ? null : el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { editType = t.id; render(); focusFirst('.type-f input'); } }, 'Bearbeiten')),
     editType === t.id ? typeForm(t) : null,
-    t.rooms.length ? el('details', { class: 'rooms' }, el('summary', { text: 'Zimmernamen (' + t.rooms.length + ')' }),
+    t.rooms.length ? el('details', { class: 'rooms' },
+      el('summary', null, el('span', { class: 'sum-t' }, el('b', { text: '✏️ Zimmernamen ändern' }), el('small', { text: t.rooms.length + ' Zimmer · aufklappen, um die Namen zu ändern' })), el('span', { class: 'sum-chev', 'aria-hidden': 'true', text: '›' })),
+      el('p', { class: 'help', style: 'margin:0 14px 8px', text: 'Namen antippen, ändern und Feld verlassen (oder Enter) – wird sofort gespeichert. Daneben: belegt/Betten.' }),
       el('div', { class: 'room-list' }, t.rooms.map(r => {
         const i = el('input', { type: 'text', value: r.label, maxlength: 30, 'aria-label': 'Name von Zimmer ' + r.label });
         const save = async () => { const v = i.value.trim(); if (!v || v === r.label) { i.value = r.label; return; }
