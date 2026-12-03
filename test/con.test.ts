@@ -184,9 +184,12 @@ describe('Orga', () => {
     expect((await call(C + 'orga/settings', { ...base, lastDay: today, startTime: '00:00' }, { token: admin })).data.error).toMatch(/außerhalb des neuen Zeitraums/);
     const p = await person('Otto', '8352'), q = await person('Paula', '9273');
     const tid = (await newTable(p)).data.id;
-    await call(C + 'orga/settings', { ...base, firstDay: today, startTime: '23:00', endTime: '23:00', lastDay: in2 }, { token: admin });
+    // Beginn morgen 00:00 → liegt immer in der Zukunft, egal wann der Test läuft (vorher: heute 23:00, nach 23 Uhr schlug der Test fehl)
+    const s = await call(C + 'orga/settings', { ...base, firstDay: tomorrow, startTime: '00:00', endTime: '23:00', lastDay: in2 }, { token: admin });
+    expect(s.data.error).toBeUndefined();
+    expect(Date.now()).toBeLessThan((await boardOf()).con.startMs);
     const j = await call(C + 'tables/' + tid + '/join', {}, { person: q });
-    if (Date.now() < (await boardOf()).con.startMs) { expect(j.status).toBe(403); expect(j.data.signupLater).toBe(true); }
+    expect(j.status).toBe(403); expect(j.data.signupLater).toBe(true);
     expect((await call(C + 'tables/' + tid + '/join', {}, { person: q, token: admin })).status).toBe(200);
     await call(C + 'orga/settings', { ...base, startTime: '00:00' }, { token: admin });
   });
