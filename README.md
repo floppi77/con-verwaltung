@@ -10,6 +10,8 @@ Jeder Veranstalter betreibt seine **eigene Instanz im eigenen Cloudflare-Konto**
 
 Ausführlich mit Bildern, Logo und Favicon: **[Anleitung für Veranstalter (PDF)](docs/Anleitung-Veranstalter.pdf)**
 
+Für neue Admins (Bedienung von der ersten Anmeldung bis nach der Con): **[Anleitung für Admins (PDF)](docs/Anleitung-Admins.pdf)**
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/floppi77/con-verwaltung)
 
 1. Kostenlose Konten anlegen (falls noch nicht vorhanden): [GitHub](https://github.com/signup) und [Cloudflare](https://dash.cloudflare.com/sign-up).

@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Erzeugt docs/Anleitung-Admins.pdf: Bedienungsanleitung für neue Admins einer laufenden Con-Verwaltung
+(Einladung annehmen, zurechtfinden, Ablauf einer Con von der Planung bis nach der Con, häufige Fragen).
+
+Aufruf (im Projektordner):  python3 druck/anleitung_admins.py
+Das PDF enthält keine Geheimnisse und wird eingecheckt, damit es auf GitHub abrufbar ist.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_pdfs import (A4, BORDER, GOLD, GOLD_SOFT, GREEN, GREEN_DARK, GREEN_SOFT, H, M, MUTED, ROOT, SURFACE2, TEXT, W,  # noqa: E402
+                        HexColor, Paragraph, canvas, header, logo_image, mm, para, rounded, style, white)
+
+REPO = 'https://github.com/floppi77/con-verwaltung'
+OUT = ROOT / 'docs' / 'Anleitung-Admins.pdf'
+
+
+def build():
+    c = canvas.Canvas(str(OUT), pagesize=A4)
+    c.setTitle('Con-Verwaltung – Anleitung für Admins'); c.setAuthor('Con-Verwaltung')
+    BOTTOM = 22 * mm
+    page = [1]
+    logo = logo_image('', {}, str(ROOT / 'public' / 'logo-512.png'))
+
+    def finish_page():
+        c.setStrokeColor(BORDER); c.setLineWidth(0.8); c.line(M, 17 * mm, W - M, 17 * mm)
+        c.setFillColor(MUTED); c.setFont('Sans-Medium', 9)
+        c.drawString(M, 11.5 * mm, 'Con-Verwaltung · Anleitung für Admins · ' + REPO.replace('https://', ''))
+        c.drawRightString(W - M, 11.5 * mm, 'Seite %d' % page[0])
+
+    def new_page():
+        finish_page(); c.showPage(); page[0] += 1
+        bh = 16 * mm
+        c.setFillColor(GREEN_DARK); c.rect(0, H - bh, W, bh, stroke=0, fill=1)
+        c.setFillColor(white); c.setFont('Sans-Black', 14); c.drawString(M, H - bh + 5.6 * mm, 'Die Con-Verwaltung bedienen')
+        c.setFont('Sans-Medium', 10); c.setFillColor(HexColor('#bfe3cc')); c.drawRightString(W - M, H - bh + 5.8 * mm, 'Anleitung für Admins')
+        return H - bh - 9 * mm
+
+    def need(y, h):
+        return new_page() if y - h < BOTTOM else y
+
+    def heading(y, t, h_next=30 * mm):
+        y = need(y - 4 * mm, 9 * mm + h_next)
+        c.setFillColor(TEXT); c.setFont('Sans-Black', 14); c.drawString(M, y, t)
+        return y - 3.5 * mm
+
+    def sub(y, t, h_next=22 * mm):
+        y = need(y - 1 * mm, 7 * mm + h_next)
+        c.setFillColor(GREEN_DARK); c.setFont('Sans-Bold', 11.5); c.drawString(M, y, t)
+        return y - 3 * mm
+
+    def text(y, t, size=9.6, color=TEXT):
+        st = style(size, 'Sans', color, size * 1.36)
+        _, h = Paragraph(t, st).wrap(W - 2 * M, 1000)
+        y = need(y, h)
+        return para(c, t, M, y, W - 2 * M, st) - 3 * mm
+
+    def bullets(y, items, size=9.3):
+        st = style(size, 'Sans', TEXT, size * 1.34)
+        for t in items:
+            _, h = Paragraph(t, st).wrap(W - 2 * M - 6 * mm, 1000)
+            y = need(y, h + 2 * mm)
+            c.setFillColor(GREEN); c.circle(M + 2 * mm, y - 3.9 * mm, 1.3 * mm, stroke=0, fill=1)
+            y = para(c, t, M + 5.5 * mm, y - 1.3 * mm, W - 2 * M - 6 * mm, st) - 0.6 * mm
+        return y - 5 * mm
+
+    def table(y, rows, lw=46 * mm):
+        st, lst = style(9, 'Sans', TEXT, 11.9), style(9.2, 'Sans-Bold', TEXT, 11.9)
+        for i, (t, body) in enumerate(rows):
+            p = Paragraph(body, st); _, h = p.wrap(W - 2 * M - lw - 5 * mm, 1000)
+            lp = Paragraph(t, lst); _, lh = lp.wrap(lw - 7 * mm, 1000)
+            rh = max(h, lh) + 3.4 * mm
+            y = need(y, rh)
+            if i % 2 == 0: rounded(c, M, y - rh, W - 2 * M, rh, 8, fill=SURFACE2)
+            lp.drawOn(c, M + 4 * mm, y - 1.9 * mm - lh)
+            p.drawOn(c, M + lw, y - 1.9 * mm - h)
+            y -= rh
+        return y - 6 * mm
+
+    def box(y, title, body, fill=GOLD_SOFT, color=GOLD):
+        st = style(9.3, 'Sans', TEXT, 12.6); bw = W - 2 * M - 12 * mm
+        _, h = Paragraph(body, st).wrap(bw, 1000)
+        bh = h + 13 * mm
+        y = need(y, bh)
+        rounded(c, M, y - bh, W - 2 * M, bh, 12, fill=fill)
+        c.setFillColor(color); c.setFont('Sans-Black', 11.5); c.drawString(M + 6 * mm, y - 7.2 * mm, title)
+        para(c, body, M + 6 * mm, y - 9.8 * mm, bw, st)
+        return y - bh - 7 * mm
+
+    def step(y, n, title, body):
+        st = style(9.4, 'Sans', TEXT, 12.8); bx = M + 13 * mm; bw = W - M - bx - 4 * mm
+        _, h = Paragraph(body, st).wrap(bw, 1000)
+        bh = h + 12.5 * mm
+        y = need(y, bh)
+        rounded(c, M, y - bh, W - 2 * M, bh, 12, fill=GREEN_SOFT)
+        c.setFillColor(GREEN_DARK); c.circle(M + 6.8 * mm, y - 6.6 * mm, 3.6 * mm, stroke=0, fill=1)
+        c.setFillColor(white); c.setFont('Sans-Black', 11); c.drawCentredString(M + 6.8 * mm, y - 7.9 * mm, str(n))
+        c.setFillColor(TEXT); c.setFont('Sans-Bold', 12); c.drawString(bx, y - 8 * mm, title)
+        para(c, body, bx, y - 10.3 * mm, bw, st)
+        return y - bh - 3 * mm
+
+    # ---------- Seite 1: Worum es geht ----------
+    y = header(c, logo, 'Anleitung für Admins', 'Die Con-Verwaltung bedienen', 'Für neue Admins – vom ersten Anmelden bis nach der Con')
+    y -= 8 * mm
+    y = text(y, 'Die Con-Verwaltung organisiert eure Brettspiel-Con an einem Ort: die <b>Anmeldung</b> (mit Zimmern, Essen, Kosten und Warteliste), '
+                'die <b>Spieltisch-Pinnwand</b> (Tische eröffnen, mitspielen, Mitteilungen, Essensabfragen, Spiele und Flohmarkt) und alles, '
+                'was die Orga dafür braucht. Du musst nichts installieren – alles läuft im Browser, am PC genauso wie am Handy. '
+                'Diese Anleitung erklärt, wo du was findest und wie eine Con typischerweise abläuft.', 10)
+
+    y = heading(y, 'Drei Teile, die du kennen solltest')
+    y = table(y, [
+        ('Startseite', 'Die Adresse eurer Con-Verwaltung (z. B. <b>con-verwaltung.…workers.dev</b>). Hier stehen alle Cons. Als Admin legst du '
+                       'hier neue Cons an, veröffentlichst und archivierst sie und richtest den E-Mail-Versand ein.'),
+        ('Pinnwand einer Con', 'Die Adresse <b>…/c/&lt;kürzel&gt;</b>, z. B. …/c/vps-con-2027. Das sehen die Teilnehmenden: Spieltische, '
+                               'Infos, Spiele &amp; Flohmarkt. Als Admin kannst du dort jeden Tisch bearbeiten und Leute eintragen.'),
+        ('Verwaltung', 'Die Einstellungen einer Con (<b>…/c/&lt;kürzel&gt;/verwaltung</b>). Du kommst über den Knopf <b>„Verwaltung“</b> '
+                       'auf der Startseite oder auf der Pinnwand oben über <b>„Einstellungen“</b> (Zahnrad) hin.'),
+    ])
+
+    y = heading(y, 'Wer darf was?')
+    y = table(y, [
+        ('Admin (du)', 'Alles: alle Cons, alle Einstellungen, Admin-Bereich (Orga-Links, Teilnehmer-Konten, Daten löschen). '
+                       'Anmeldung mit <b>Benutzername + Passwort</b> (und Zwei-Faktor-Code).'),
+        ('Haupt-Admin', 'Wer die Con-Verwaltung eingerichtet hat. Lädt weitere Admins ein und kümmert sich um Updates.'),
+        ('Orga (Helfer)', 'Bekommt einen <b>Orga-Link</b> für genau eine Con – ohne Passwort. Darf dort fast alles verwalten '
+                          '(Tische, Anmeldungen, Mitteilungen), aber nicht in den Admin-Bereich.'),
+        ('Teilnehmende', 'Melden sich über die Anmeldeseite an. Nach der Zahlung bekommen sie ein <b>Konto</b> für die Pinnwand '
+                         '(Benutzername + Passwort, gilt auch für künftige Cons).'),
+        ('Gäste', 'Ohne Konto: Name + 4-stellige PIN – nur wenn die Pinnwand offen ist oder die Orga sie als Person anlegt.'),
+    ])
+    y = box(y, 'Dein Admin-Zugang ist keine Pinnwand-Person',
+            'Als Admin bist du auf der Pinnwand im <b>Admin-Modus</b> (oben der Balken „Admin“) – ohne Namen. Willst du selbst mitspielen, '
+            'meldest du dich zusätzlich mit deiner eigenen Pinnwand-Person an (z. B. mit dem Konto aus deiner Anmeldung). Beides geht '
+            'gleichzeitig auf demselben Handy.', fill=GREEN_SOFT, color=GREEN_DARK)
+
+    # ---------- Erste Schritte ----------
+    y = heading(y, 'Erste Schritte', 60 * mm)
+    y = step(y, 1, 'Einladung annehmen',
+             'Der Haupt-Admin schickt dir einen <b>Einladungslink</b> (gilt 7 Tage, nur einmal). Öffnen, einen <b>Benutzernamen</b> '
+             '(3–32 Zeichen, ohne Leerzeichen) und ein <b>Passwort</b> (mindestens 10 Zeichen) festlegen. Fertig – du bist angemeldet.')
+    y = step(y, 2, 'Zwei-Faktor-Anmeldung einrichten (dringend empfohlen)',
+             'In der Verwaltung unter <b>Admin › Admin-Zugang › „Zwei-Faktor-Anmeldung einrichten“</b>: QR-Code mit einer Authenticator-App '
+             'scannen (z. B. Google Authenticator, Microsoft Authenticator, 2FAS, Aegis), Code eingeben. Den <b>Wiederherstellungscode</b> '
+             'ausdrucken und sicher weglegen – damit kommst du rein, falls das Handy weg ist.')
+    y = step(y, 3, 'Anmelden – später und auf anderen Geräten',
+             'Auf der <b>Startseite</b> oben rechts <b>„Admin“</b> – oder auf einer Pinnwand ganz unten <b>„Admin-Anmeldung“</b>. '
+             'Benutzername, Passwort, Code aus der App. Das Gerät bleibt angemeldet, bis du dich abmeldest.')
+    y = step(y, 4, 'Zurechtfinden',
+             'Auf der Pinnwand siehst du oben den Balken <b>„Admin“</b> mit <b>„Startseite“</b>, <b>„Einstellungen“</b> (Zahnrad) und '
+             '<b>„Admin-Modus beenden“</b> (meldet dich auf diesem Gerät ab). In der Verwaltung stehen links fünf Gruppen – '
+             'antippen klappt sie auf (am Handy als Liste).')
+
+    # ---------- Startseite ----------
+    y = heading(y, 'Die Startseite')
+    y = table(y, [
+        ('Laufende und kommende Cons', 'Für alle sichtbar. Hier oben auch <b>„+ Neue Con“</b>.'),
+        ('Entwürfe', 'Nur Admins und Orga sehen sie. Jede neue Con ist erst ein Entwurf – mit <b>„Veröffentlichen“</b> wird sie sichtbar.'),
+        ('Vergangene Cons', 'Nach dem Ende bleibt eine Con <b>eine Woche</b> für alle sichtbar (z. B. für die Statistik).'),
+        ('Archivierte Cons', 'Danach wird sie <b>automatisch archiviert</b>: nur noch Admins sehen sie, alle anderen nur „Diese Con ist vorbei“.'),
+        ('Knöpfe je Con', '<b>Verwaltung</b> · <b>Veröffentlichen</b> / <b>Als Entwurf</b> · <b>Archivieren</b> / <b>Wieder aktiv</b> · '
+                          '<b>Löschen</b> (nur mit Eingabe des Kürzels – löscht alles endgültig).'),
+        ('Darunter', 'E-Mail-Versand (einrichten/ändern), Hinweise zu Updates und das Farbschema der Startseite.'),
+    ])
+    y = text(y, '<b>Neue Con:</b> „+ Neue Con“, Name, Kürzel für die Adresse (z. B. sommertreffen-2027), Zeitraum. Unter <b>„Einstellungen übernehmen von“</b> '
+                'eine frühere Con wählen – dann kommen Räume, Aussehen, Schnellauswahl und Anmelde-Einstellungen mit (keine Personen, keine Anmeldungen).')
+
+    # ---------- Verwaltung ----------
+    y = heading(y, 'Die Verwaltung: fünf Gruppen', 50 * mm)
+    y = table(y, [
+        ('Con', '<b>Zeitraum</b> (Beginn, Ende, „Tische eröffnen ab“, Mitspielen nur während der Con) · <b>Name &amp; Aussehen</b> '
+                   '(Farbschema, Logo, Favicon) · <b>Essensplan</b> (welche Mahlzeiten wann, was es gibt).'),
+        ('Anmeldung einrichten', '<b>Anmeldung</b> (offen von–bis, Plätze, „Plätze vergibt die Orga“, Kürzel für den Verwendungszweck) · '
+                                   '<b>Texte</b> (Info, Datenschutz, Zahlung) · <b>Übernachtung &amp; Zimmer</b> · <b>Verpflegung &amp; Preise</b>.'),
+        ('Teilnehmende', '<b>Anmeldungen</b> · <b>Zimmerplan</b> · <b>Ankunft</b> · <b>Export &amp; Druck</b> · <b>Küche</b> · '
+                           '<b>Rundmail</b> · <b>Einladungen</b>.'),
+        ('Pinnwand', '<b>Spielräume &amp; Tische</b> · <b>Schnellauswahl</b> · <b>Personen &amp; PINs</b> (Namensregel, wer darf auf die Pinnwand, '
+                       'Person anlegen) · <b>Mitteilungen</b> · <b>Essensabfragen</b> · <b>Aushang &amp; Orga-Hinweise</b> · Spiele &amp; Flohmarkt.'),
+        ('Admin', '<b>Orga-Links</b> · <b>Daten nach der Con</b> · <b>Admin-Zugang</b> · <b>Admins</b> · <b>Teilnehmer-Konten</b> · '
+                    'Alle Cons · <b>Bug melden / Wunsch</b>.'),
+    ])
+    y = box(y, 'Speichern nicht vergessen',
+            'Bei Formularen (z. B. Zeitraum, Anmeldung, Texte) erscheint unten eine Leiste mit <b>„Speichern“</b> und <b>„Verwerfen“</b>. '
+            'Erst „Speichern“ übernimmt die Änderungen. Listen wie Anmeldungen, Ankunft oder Schnellauswahl speichern dagegen sofort.')
+
+    # ---------- Ablauf einer Con ----------
+    y = heading(y, 'So läuft eine Con ab', 50 * mm)
+    y = sub(y, 'Monate vorher: Con vorbereiten')
+    y = bullets(y, [
+        'Con anlegen (Entwurf). Unter <b>Con</b>: Zeitraum, <b>Name &amp; Aussehen</b> (Logo und Favicon als https-Adresse eines Bildes), Essensplan.',
+        'Unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (oder Tisch-Nummern), <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, '
+        'eigene Spiele mit Symbol und Standardwerten), <b>Personen &amp; PINs › Namen auf der Pinnwand</b>: Vor- und Nachname („Anna Al.“) oder nur Nicknamen.',
+        'Auf der Startseite <b>„Veröffentlichen“</b>, sobald die Con für alle sichtbar sein soll.',
+    ])
+    y = sub(y, 'Anmeldung öffnen')
+    y = bullets(y, [
+        'Unter <b>Anmeldung einrichten</b>: Plätze, Zimmerarten mit Preisen, Verpflegung, Tagesgäste, Kürzel für den Verwendungszweck.',
+        '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md im Projekt).',
+        '<b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verteilen.',
+        '<b>Einladungen</b> (Teilnehmende): an frühere Teilnehmende (nur mit deren Einwilligung) oder von Hand an einzelne Adressen – '
+        'mit dem Haken <b>„Helfer, ohne Kosten“</b>, wenn jemand nichts zahlen soll.',
+    ])
+    y = sub(y, 'Anmeldungen bearbeiten – in drei Schritten', 40 * mm)
+    y = step(y, 1, 'Eingegangen',
+             'Wer sich anmeldet, bekommt nur eine <b>Eingangsbestätigung</b> (ohne Zahlungsinfos). In <b>Teilnehmende › Anmeldungen</b> steht die '
+             'Anmeldung unter „Eingegangen“. Allergien sind mit <b>„Allergie!“</b> (Ähren-Symbol) markiert.')
+    y = step(y, 2, 'Zusage oder Warteliste',
+             'Links anhaken, wer kommen kann, dann <b>„Zusage + Zahlungsaufforderung“</b>; wer nicht mehr passt: <b>„Warteliste + Entschuldigung“</b>. '
+             'Die Texte sind vorausgefüllt und lassen sich als <b>Textbaustein</b> speichern. <b>{Zahlung}</b> setzt Betrag, Verwendungszweck '
+             'und Zahlungstext ein. Helfer bekommen „nichts zu überweisen“.')
+    y = step(y, 3, 'Bezahlt',
+             'Ist das Geld da: bei der Anmeldung <b>„Bezahlt“</b> einschalten. Dann geht automatisch die <b>Zahlungsbestätigung mit dem '
+             'Pinnwand-Zugang</b> raus (Benutzername + Link zum Passwort-Festlegen).')
+    y = bullets(y, [
+        '<b>Helfer, ohne Kosten</b>: Haken bei der Anmeldung – Betrag 0 €, Zugang ohne Zahlung.',
+        '<b>Briefsymbol neben jeder Anmeldung</b>: Mail an genau diese Person. <b>Rundmail</b>: an alle Angemeldeten, alle, die noch nicht bezahlt haben, '
+        'die Warteliste oder alle Eingegangenen. Platzhalter wie <b>{Vorname}</b>, <b>{Nummer}</b>, <b>{Con-Datum}</b> werden eingesetzt; '
+        'fehlt ein Wert, geht nichts raus und du bekommst eine Meldung.',
+        'Absage: <b>„Stornieren“</b> (Zimmer werden frei). Nachrücken von der Warteliste: anhaken und Zusage schicken, oder <b>„Nachrücken lassen“</b>.',
+    ])
+    y = sub(y, 'Kurz vor der Con')
+    y = bullets(y, [
+        '<b>Zimmerplan</b>: Zimmer zuweisen (Wünsche stehen dabei). <b>Küche</b>: Zahlen je Mahlzeit, darüber Allergien, vegan und vegetarisch mit Namen – <b>„Drucken“</b> für die Küche.',
+        '<b>Export &amp; Druck</b>: Teilnehmerliste (mit Kästchen für Ankunft und Schlüssel), Namensschilder, CSV für Excel.',
+        '<b>Aushang &amp; Orga-Hinweise</b> drucken: Aushang mit QR-Code zur Pinnwand fürs Haus, Orga-Hinweise für Helfer (auf Wunsch mit QR-Code eines Orga-Links).',
+        '<b>Orga-Links</b> (Admin) für Helfer erstellen – mit Bezeichnung, z. B. „Anna“. Wer den Link öffnet, ist auf dem Gerät im Orga-Modus.',
+    ])
+    y = sub(y, 'Während der Con')
+    y = bullets(y, [
+        '<b>Ankunft</b> (Teilnehmende): alle alphabetisch – Namen antippen = angekommen, daneben das Zimmer.',
+        'Auf der <b>Pinnwand</b> im Admin-Modus: jeden Tisch bearbeiten, schließen, löschen; Mitspieler eintragen und entfernen (die Warteliste rückt nach); '
+        'beim Kneipenquiz Gruppen auslosen. Alles steht im Verlauf als „von Orga“.',
+        '<b>Mitteilungen</b>: Ansage an alle, mit Push aufs Handy für alle, die Benachrichtigungen eingeschaltet haben.',
+        '<b>Essensabfragen</b>: z. B. „Wer isst am Sonntag mittag mit?“ – mit Auswertung für die Küche.',
+    ])
+    y = sub(y, 'Nach der Con')
+    y = bullets(y, [
+        'Eine Woche bleibt die Con für alle sichtbar, dann wird sie automatisch archiviert (nur noch für Admins).',
+        '<b>Admin › Daten nach der Con</b>: Anmelde- und Pinnwand-Daten löschen, wie im Datenschutzhinweis versprochen. Name und E-Mail bleiben nur bei '
+        'Einwilligung für Einladungen; Teilnehmer-Konten bleiben, bis jemand sie löscht.',
+        'Für die nächste Con: „+ Neue Con“ mit „Einstellungen übernehmen von“.',
+    ])
+
+    # ---------- Häufige Fragen ----------
+    y = heading(y, 'Häufige Fragen', 40 * mm)
+    y = table(y, [
+        ('Jemand hat keine Zugangs-Mail', 'Teilnehmende › Anmeldungen › Anmeldung öffnen › <b>„Zugang erneut schicken“</b>. Ohne Mailversand zeigt der Knopf '
+                                          'die Links zum Weitergeben. Spam-Ordner prüfen lassen.'),
+        ('Passwort vergessen (Teilnehmende)', 'Selbst auf der Pinnwand unter „Anmelden &amp; Benachrichtigungen“ › „Passwort vergessen?“ – oder '
+                                              '<b>Admin › Teilnehmer-Konten</b> › Zugang zurücksetzen.'),
+        ('PIN vergessen (ohne Konto)', 'Mit hinterlegter E-Mail selbst über „PIN vergessen?“. Sonst <b>Pinnwand › Personen &amp; PINs</b> › Person › '
+                                       '„Neue PIN setzen“ und der Person persönlich sagen.'),
+        ('Pinnwand nur für Angemeldete?', '<b>Pinnwand › Personen &amp; PINs › „Wer darf auf die Pinnwand?“</b>: automatisch (zu, sobald es eine '
+                                          'Anmeldung gibt), fest zu oder fest offen. Helfer ohne Anmeldung dort mit „Person anlegen“.'),
+        ('Jemand ohne Handy', 'Am Tisch „Mitspieler“ › aus der Liste wählen. Nicht in der Liste: erst „Person anlegen“.'),
+        ('Falscher Name, Doppeleintrag', '<b>Personen &amp; PINs</b> › Person › „Name ändern“ bzw. „Person löschen“ (Tische der Person bleiben).'),
+        ('Mail geht nicht raus', 'Startseite › E-Mail-Versand prüfen (Testmail). Am Tag gehen etwa 100 Mails; der Rest folgt automatisch am nächsten Tag.'),
+        ('Eigenes Passwort vergessen', 'Ein anderer Admin bzw. der Haupt-Admin hilft (neuer Einladungslink). Der Haupt-Admin selbst nutzt '
+                                       'Startseite › Admin › „Passwort vergessen?“ mit dem Einrichtungscode.'),
+        ('Handy mit Authenticator weg', 'Bei der Anmeldung den <b>Wiederherstellungscode</b> statt des App-Codes eingeben, danach Zwei-Faktor neu einrichten.'),
+        ('Fehler gefunden, Wunsch?', '<b>Admin › „Bug melden / Wunsch“</b> – möglichst genau beschreiben (was, wo, welches Gerät).'),
+    ], lw=52 * mm)
+
+    y = box(y, 'Sicherheit – bitte immer beachten',
+            'Admin-Passwort, Wiederherstellungscode und <b>Orga-Links</b> sind Schlüssel: nie in Gruppen-Chats posten, nicht weitergeben. '
+            'Zum Teilen der Pinnwand nur die normale Adresse oder den „Teilen“-Knopf benutzen. Ein verlorener Orga-Link lässt sich unter '
+            '<b>Admin › Orga-Links</b> sofort sperren. Fremde Geräte nach der Arbeit mit „Admin-Modus beenden“ abmelden.')
+
+    finish_page(); c.showPage(); c.save()
+    print('Anleitung für Admins: %d Seiten, unten %.1f mm -> %s' % (page[0], y / mm, OUT))
+
+
+if __name__ == '__main__':
+    build()
