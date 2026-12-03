@@ -4,6 +4,7 @@ import { sha256Hex } from './crypto';
 import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf } from './con';
 import { line, multiline, nameKey, personName, nickname as nickInput } from './rules';
 import { findPerson } from './people';
+import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from './names';
 import { logPromoted, waitIds, type TableRow } from './tables';
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
@@ -240,11 +241,21 @@ async function personById(env: Env, con: ConRow, id: string) {
 export async function orgaRename(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
   const p = await personById(env, con, id), b = await readBody(req);
-  const name = personName(b.name, 30), nick = b.nickname === undefined ? p.nickname : nickInput(b.nickname);
+  // Vor- und Nachname (Standard): Name wird neu gebildet („Anna Al.“); „nur Nicknamen“: der Nickname ist der Name
+  const full = nameModeOf(con) === 'voll' ? fullNameIn(b) : null;
+  let first = p.first_name || '', last = p.last_name || '', name: string, nick: string;
+  if (full) {
+    const dup = await findByFull(env, con.id, full);
+    if (dup && dup.id !== p.id) fail(409, full.first + ' ' + full.last + ' gibt es auf dieser Pinnwand schon („' + dup.name + '“).');
+    const same = nameKey(full.first) === nameKey(first) && nameKey(full.last) === nameKey(last);
+    name = same ? p.name : await freeDisplayName(env, con.id, full.first, full.last, p.id);
+    first = full.first; last = full.last; nick = b.nickname === undefined ? p.nickname : nickInput(b.nickname);
+  } else if (nameModeOf(con) === 'nick') { name = personName(b.nickname !== undefined && String(b.nickname).trim() ? b.nickname : b.name, 30); nick = ''; }
+  else { name = personName(b.name, 30); nick = b.nickname === undefined ? p.nickname : nickInput(b.nickname); }
   const other = await findPerson(env, con, name);
   if (other && other.id !== p.id) fail(409, 'Den Namen „' + other.name + '“ gibt es schon. Bitte einen anderen wählen.');
   await env.DB.batch([
-    env.DB.prepare('UPDATE people SET name = ?, name_key = ?, nickname = ? WHERE id = ?').bind(name, nameKey(name), nick, p.id),
+    env.DB.prepare('UPDATE people SET name = ?, name_key = ?, nickname = ?, first_name = ?, last_name = ? WHERE id = ?').bind(name, nameKey(name), nick, first, last, p.id),
     logStmt(env, { con: con.id, action: 'benutzer-umbenannt', person: name, actor: 'Orga', details: p.name + ' → ' + name }), bump(env, con.id),
   ]);
   return json({ ok: true, name });

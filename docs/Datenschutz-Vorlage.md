@@ -34,7 +34,8 @@ Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [O
 - auf der Pinnwand erscheinst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), mit Nickname in Klammern
 
 **Auf der Spieltisch-Pinnwand** (wenn du sie nutzt):
-- dein Pinnwand-Name und Nickname; ohne Konto eine 4-stellige PIN (nur verschlüsselt gespeichert) und freiwillig eine E-Mail-Adresse für „PIN vergessen“
+- dein Vor- und Nachname (damit dich die Pinnwand wiedererkennt) und freiwillig ein Nickname; angezeigt werden nur dein Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“) und der Nickname. [Falls ihr „nur Nicknamen“ eingestellt habt: Auf der Pinnwand gibst du nur einen Nickname an; Vor- und Nachname werden dort nicht abgefragt.]
+- ohne Konto eine 4-stellige PIN (nur verschlüsselt gespeichert) und freiwillig eine E-Mail-Adresse für „PIN vergessen“
 - an welchen Spieltischen du teilnimmst oder auf der Warteliste stehst, Tische, die du eröffnest, deine Kommentare und Nachrichten im Tisch-Chat, Flohmarkt und Direktnachrichten, mitgebrachte Spiele, Antworten auf Essensabfragen
 - wenn du Benachrichtigungen einschaltest: eine technische Adresse deines Browsers für Push-Nachrichten
 

@@ -130,6 +130,7 @@ function shell(w, title, c, body, multi) {
 export function aushang(w, o) {
   const { con, url, logo, qr, kontakt, c } = o;
   const zu = !!con.boardClosed; // Pinnwand nur für Angemeldete (Konto) – sonst Name + PIN
+  const nick = con.nameMode === 'nick', NAME = nick ? '<b>Nickname</b>' : '<b>Vor- und Nachnamen</b>'; // Namensregel der Con
   const steps = zu ? [
     ['Anmelden', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b>: <b>Benutzername</b> und <b>Passwort</b> aus deiner Zugangs-Mail. Das Handy bleibt angemeldet.'],
     ['Mitspielen', 'Tisch antippen › <b>„Mitspielen“</b> – oder selbst <b>„Tisch eröffnen“</b> und Mitspieler aus der Liste wählen.'],
@@ -138,7 +139,7 @@ export function aushang(w, o) {
     ['Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen. Spiele <b>verkaufen</b> oder kaufen.'],
     ['Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen der Orga, Essenszeiten und was es gibt. Gibt es eine <b>Essensabfrage</b>, einmal ausfüllen.'],
   ] : [
-    ['Mitspielen', '<b>„Mitspielen“</b> antippen, <b>Namen</b> und eine eigene <b>4-stellige PIN</b> eintragen. Nickname freiwillig – er steht dann in Klammern dahinter.'],
+    ['Mitspielen', '<b>„Mitspielen“</b> antippen, ' + NAME + ' und eine eigene <b>4-stellige PIN</b> eintragen.' + (nick ? ' Auf der Pinnwand steht nur dein Nickname.' : ' Angezeigt wird z. B. „Anna Al.“.')],
     ['Tisch eröffnen', '<b>„Tisch eröffnen“</b>: Spiel, Tag, Uhrzeit und Plätze. Noch eine Runde? <b>„Neuer Tisch mit diesen Mitspielern“</b>.'],
     ['Tisch voll?', '<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.'],
     ['Absprechen', 'Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? <b>„Nachricht an …“</b> den Ersteller.'],
@@ -152,15 +153,15 @@ export function aushang(w, o) {
     ['Keine Benachrichtigung?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.'],
     ['Seite bleibt leer?', 'Im <b>WhatsApp-Browser</b>: Menü › <b>„Im Browser öffnen“</b>. Sonst Internet prüfen.'],
   ] : [
-    ['Erkennt mich nicht mehr?', 'Mit deinem <b>Namen</b> eintragen und bei <b>„Bist du …?“</b> deine <b>PIN</b> eingeben.'],
-    ['„Name ist schon vergeben“', 'Bist du das? Dann <b>PIN</b> eingeben. Sonst eindeutig wählen, z. B. <b>„Chris S.“</b>'],
+    ['Erkennt mich nicht mehr?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b>: ' + NAME + ' und deine <b>PIN</b> eingeben.'],
+    ['„Name ist schon vergeben“', 'Bist du das? Dann <b>PIN</b> eingeben. Sonst ' + (nick ? 'einen anderen Nickname wählen.' : 'die Orga fragen.')],
     ['PIN vergessen?', 'Mit E-Mail: <b>„PIN vergessen?“</b> antippen. Sonst gibt dir die Orga eine neue.'],
     ['Keine Benachrichtigung?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.'],
     ['Seite bleibt leer?', 'Im <b>WhatsApp-Browser</b>: Menü › <b>„Im Browser öffnen“</b>. Sonst Internet prüfen.'],
   ];
   const tip = zu
     ? '<b class="t">Einmal anmelden – angemeldet bleiben</b><p>Benutzername und Passwort-Link kommen per Mail, sobald du bezahlt hast – das Konto gilt auch bei künftigen Cons. <b>Tipp:</b> Zum Home-Bildschirm hinzufügen.</p>'
-    : '<b class="t">Deine PIN gut merken!</b><p>Mit Namen und PIN erkennt dich die Pinnwand auf jedem Gerät wieder. <b>Tipp:</b> Zum Home-Bildschirm hinzufügen – dann ist sie mit einem Tipp da. Eine <b>E-Mail</b> (freiwillig) hilft, wenn du die PIN vergisst.</p>';
+    : '<b class="t">Deine PIN gut merken!</b><p>Mit ' + (nick ? 'Nickname' : 'Vor- und Nachnamen') + ' und PIN erkennt dich die Pinnwand auf jedem Gerät wieder. <b>Tipp:</b> Zum Home-Bildschirm hinzufügen – dann ist sie mit einem Tipp da. Eine <b>E-Mail</b> (freiwillig) hilft, wenn du die PIN vergisst.</p>';
   shell(w, con.name + ' – Aushang', c, '<div class="page one">' +
     '<div class="band"><img src="' + esc(logo) + '" alt=""><div><div class="kicker">Spieltisch-Pinnwand</div><h1>' + esc(con.name) + '</h1><div class="sub">' + esc(con.subtitle || span(con)) + '</div></div></div>' +
     '<main><div class="hero"><div class="qr">' + qr + '</div><div><h2>Scannen. Partie wählen.<br>Mitspielen.</h2>' +
@@ -212,7 +213,7 @@ export function orgaHinweise(w, o) {
       ['PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Pinnwand › Personen &amp; PINs › <b>Neue PIN</b>, persönlich sagen.'],
       ['Person ohne Handy', 'Am Tisch <b>„Mitspieler“</b> › aus der Liste wählen und eintragen. Ist sie nicht angemeldet (z. B. Helfer): erst <b>Personen &amp; PINs › Person anlegen</b>.'],
       ['Zwei Personen, ein Handy', 'Mit Konto: nacheinander mit beiden Benutzernamen anmelden – beide bleiben auf dem Handy. Ohne Konto: <b>„Weitere Person“</b> mit eigenem Namen und PIN.'],
-      ['Name doppelt oder unpassend', 'Mit Konto vergibt die App den Namen selbst („Anna Al.“, bei Gleichstand „Anna Alb.“). Namen sind je Con eindeutig. Ändern: Personen &amp; PINs › Name.'],
+      ['Namen', 'Alle geben <b>Vor- und Nachnamen</b> ein, angezeigt wird „Anna Al.“ (bei Gleichstand „Anna Alb.“). Oder <b>nur Nicknamen</b>: Pinnwand › Personen &amp; PINs. Ändern: dort je Person.'],
       ['Spaß- oder Doppeleintrag', 'Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.'],
       ['Ankunft und Schlüssel', 'Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › <b>Teilnehmerliste</b>.'],
       ['Helfer (kostenlos)', 'Anmeldungen › <b>„Helfer, ohne Kosten“</b> anhaken – oder gleich so einladen (Einladungen › Von Hand): Die Mail sagt, dass sie nichts zahlen.'],

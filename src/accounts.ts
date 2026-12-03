@@ -4,6 +4,7 @@ import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, ver
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { type ConRow, requireOrga } from './con';
 import { nameKey } from './rules';
+import { freeDisplayName, freeNickName } from './names';
 import { EMAIL, mailBudget, mailCfg, sendMail } from './mail';
 import { euro } from './registration';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
@@ -37,19 +38,7 @@ const PURGED = "g.token_hash NOT LIKE 'geloescht:%'";
 /* ---------- Namen ---------- */
 export const matchKey = (email: string, first: string, last: string) => email.trim().toLowerCase() + '|' + nameKey(first) + '|' + nameKey(last);
 /** Kandidaten für den Anzeigenamen: „Anna Al.“, „Anna Alb.“ … „Anna Albers“, dann „Anna Albers 2“ … */
-export function nameCandidates(first: string, last: string): string[] {
-  const f = first.trim().replace(/\s+/g, ' '), l = [...last.trim().replace(/\s+/g, ' ')], out: string[] = [];
-  if (!l.length) out.push(f);
-  else for (let n = 2; n <= Math.max(2, l.length); n++) out.push(f + ' ' + (n >= l.length ? l.join('') : l.slice(0, n).join('') + '.'));
-  const full = l.length ? f + ' ' + l.join('') : f;
-  for (let i = 2; i <= 50; i++) out.push(full + ' ' + i);
-  return out;
-}
-/** Freier Anzeigename in dieser Con (verglichen mit allen Personen, auch denen mit PIN). */
-export async function freeDisplayName(env: Env, conId: string, first: string, last: string): Promise<string> {
-  const taken = new Set((await env.DB.prepare('SELECT name_key FROM people WHERE con_id = ?').bind(conId).all<{ name_key: string }>()).results.map(r => r.name_key));
-  return nameCandidates(first, last).find(n => !taken.has(nameKey(n))) || first + ' ' + crypto.randomUUID().slice(0, 4);
-}
+export { nameCandidates } from './names';
 const slug = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
 async function freeUsername(env: Env, first: string, last: string): Promise<string> {
@@ -95,6 +84,7 @@ async function ensureAccount(env: Env, reg: Reg, r: Registrant): Promise<Account
 }
 /** Pinnwand-Person dieser Con zum Konto (vorhandene Verknüpfung nutzen, sonst mit freiem Anzeigenamen anlegen). */
 async function ensurePerson(env: Env, conId: string, a: AccountRow, r: Registrant): Promise<{ id: string; name: string }> {
+  const nickMode = (await env.DB.prepare("SELECT json_extract(settings, '$.nameMode') AS m FROM cons WHERE id = ?").bind(conId).first<{ m: string | null }>())?.m === 'nick';
   if (r.person_id) {
     const p = await env.DB.prepare('SELECT id, name, account_id FROM people WHERE id = ? AND con_id = ?').bind(r.person_id, conId).first<{ id: string; name: string; account_id: string | null }>();
     if (p && (!p.account_id || p.account_id === REVOKED || p.account_id === a.id)) {
@@ -106,10 +96,12 @@ async function ensurePerson(env: Env, conId: string, a: AccountRow, r: Registran
   if (!p) {
     const id = crypto.randomUUID();
     for (let i = 0; i < 3 && !p; i++) {
-      const name = await freeDisplayName(env, conId, r.first_name, r.last_name);
+      // „Nur Nicknamen“: der Nickname ist der Name (ohne Nickname: wie sonst „Anna Al.“)
+      const nickOnly = nickMode && !!(r.nickname || a.nickname || '').trim();
+      const name = nickOnly ? await freeNickName(env, conId, (r.nickname || a.nickname || '').trim()) : await freeDisplayName(env, conId, r.first_name, r.last_name);
       try {
-        await env.DB.prepare('INSERT INTO people (id, con_id, name, name_key, nickname, account_id, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .bind(id, conId, name, nameKey(name), (r.nickname || a.nickname || '').slice(0, 20), a.id, Date.now()).run();
+        await env.DB.prepare('INSERT INTO people (id, con_id, name, name_key, nickname, account_id, created_ms, first_name, last_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind(id, conId, name, nameKey(name), nickOnly ? '' : (r.nickname || a.nickname || '').slice(0, 20), a.id, Date.now(), r.first_name, r.last_name).run();
         p = { id, name };
       } catch (e) { if (!/UNIQUE/i.test(String((e as Error)?.message))) throw e; }
     }

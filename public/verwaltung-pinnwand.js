@@ -239,7 +239,8 @@ export function pinSections(k) {
   function secPeople() {
     if (!people) { if (peopleErr) return failed(peopleErr, loadPeople); loadPeople(); return el('p', { class: 'help', text: 'Lädt …' }); }
     if (!board) { if (boardErr) return failed(boardErr, () => loadBoard(true)); loadBoard(); return el('p', { class: 'help', text: 'Lädt …' }); }
-    const q = peopleQ.trim().toLowerCase(), shown = people.filter(p => !q || (p.name + ' ' + (p.nickname || '')).toLowerCase().includes(q));
+    const nmode = (board && board.con && board.con.nameMode) || 'voll', full = nmode === 'voll';
+    const q = peopleQ.trim().toLowerCase(), shown = people.filter(p => !q || (p.name + ' ' + (p.nickname || '') + ' ' + (p.firstName || '') + ' ' + (p.lastName || '')).toLowerCase().includes(q));
     const search = el('input', { type: 'search', placeholder: 'Name suchen', value: peopleQ, 'aria-label': 'Name suchen', id: 'people-q',
       oninput: e => { peopleQ = e.target.value; rerender(); } });
     const rows = shown.map(p => {
@@ -250,13 +251,23 @@ export function pinSections(k) {
       if (p.hasEmail) facts.push('E-Mail hinterlegt');
       const head = el('div', { class: 'type-h' },
         el('button', { class: 'linkish grow', type: 'button', 'aria-expanded': String(open), onclick: () => { personOpen = open ? '' : p.id; rerender(); } },
-          el('b', { text: p.name + (p.nickname ? ' (' + p.nickname + ')' : '') }), el('small', { text: facts.join(' · ') })),
+          el('b', { text: p.name + (p.nickname ? ' (' + p.nickname + ')' : '') }), el('small', { text: (p.firstName ? p.firstName + ' ' + p.lastName + ' · ' : '') + facts.join(' · ') })),
         el('span', { class: 'badge ' + (p.account || p.hasPin ? 'active' : 'draft'), text: p.account ? 'Konto ✓' : p.hasPin ? 'PIN ✓' : 'keine PIN' }));
       if (!open) return el('div', { class: 'type' }, head);
-      const nm = input({ max: 50, value: p.name, label: 'Name' }), nk = input({ max: 30, value: p.nickname || '', label: 'Nickname' });
+      // Vor- + Nachname (Name wird daraus gebildet) bzw. nur der Nickname – je nach Namensregel der Con
+      const fn = input({ max: 20, value: p.firstName || '', label: 'Vorname' }), ln = input({ max: 30, value: p.lastName || '', label: 'Nachname' });
+      const nm = input({ max: 50, value: p.name, label: full ? 'Pinnwand-Name' : nmode === 'nick' ? 'Nickname' : 'Name' }), nk = input({ max: 8, value: p.nickname || '', label: 'Nickname' });
+      if (full) nm.disabled = true;
       const ren = btn('Name ändern', 'btn-soft btn-sm', () => busy(ren, async () => {
-        const to = nm.value.trim().replace(/\s+/g, ' '); if (!to) throw new Error('Bitte einen Namen eintragen.');
-        const r = await api('orga/people/' + p.id + '/rename', { name: to, nickname: nk.value.trim() });
+        let body;
+        if (full) {
+          if (!fn.value.trim() || !ln.value.trim()) throw new Error('Bitte Vor- und Nachnamen eintragen – daraus wird der Name auf der Pinnwand („Anna Al.“).');
+          body = { firstName: fn.value.trim(), lastName: ln.value.trim(), nickname: nk.value.trim() };
+        } else {
+          const to = nm.value.trim().replace(/\s+/g, ' '); if (!to) throw new Error('Bitte einen Namen eintragen.');
+          body = nmode === 'nick' ? { nickname: to } : { name: to, nickname: nk.value.trim() };
+        }
+        const r = await api('orga/people/' + p.id + '/rename', body);
         await afterPeople('Gespeichert: „' + r.name + '“.');
       }));
       const pin = el('input', { type: 'text', inputmode: 'numeric', maxlength: 4, placeholder: 'Neue PIN', autocomplete: 'off', 'aria-label': 'Neue PIN für ' + p.name, class: 'pin-input' });
@@ -279,7 +290,8 @@ export function pinSections(k) {
         await api('orga/people/' + p.id + '/delete', {}); personOpen = ''; await afterPeople('„' + p.name + '“ gelöscht.');
       }));
       return el('div', { class: 'type' }, head, el('div', { class: 'type-f' },
-        el('div', { class: 'cols' }, field('Name', nm), field('Nickname', nk, null, 'freiwillig')), el('div', { class: 'actions' }, ren),
+        full ? el('div', { class: 'cols' }, field('Vorname', fn), field('Nachname', ln)) : null,
+        el('div', { class: 'cols' }, field(full ? 'Pinnwand-Name (wird gebildet)' : nmode === 'nick' ? 'Nickname' : 'Name', nm), nmode === 'nick' ? null : field('Nickname', nk, null, 'freiwillig')), el('div', { class: 'actions' }, ren),
         field('Neue PIN vergeben (z. B. PIN vergessen)', el('div', { class: 'linkrow' }, pin, setPin), 'Die alte PIN wird nicht gebraucht und gilt danach nicht mehr. Sag die neue PIN der Person persönlich.'),
         el('div', { class: 'actions' }, rmPin, del)));
     });
@@ -295,23 +307,40 @@ export function pinSections(k) {
       el('option', { value: 'zu', selected: cur === true ? true : null, text: 'Nur angemeldete Teilnehmende (und von der Orga angelegte Personen)' }),
       el('option', { value: 'offen', selected: cur === false ? true : null, text: 'Für alle offen (Name + PIN wie früher)' }));
     const nowClosed = board && board.con && board.con.boardClosed;
-    const nn = input({ max: 30, ph: 'z. B. Helga (Helferin)', label: 'Name' }), nnk = input({ max: 8, ph: 'freiwillig', label: 'Nickname' });
+    const nn = input({ max: full ? 20 : nmode === 'nick' ? 12 : 30, ph: full ? 'z. B. Helga' : nmode === 'nick' ? 'z. B. Helferlein' : 'z. B. Helga (Helferin)', label: full ? 'Vorname' : nmode === 'nick' ? 'Nickname' : 'Name' }),
+      nnl = input({ max: 30, ph: 'z. B. Hansen', label: 'Nachname' }), nnk = input({ max: 8, ph: 'freiwillig', label: 'Nickname' });
     const npin = el('input', { type: 'text', inputmode: 'numeric', maxlength: 4, placeholder: 'PIN', autocomplete: 'off', 'aria-label': 'PIN', class: 'pin-input' });
     const create = btn('Person anlegen', 'btn-primary', () => busy(create, async () => {
       const v = npin.value.trim();
-      if (!nn.value.trim()) { nn.focus(); throw new Error('Bitte einen Namen eintragen.'); }
+      if (!nn.value.trim()) { nn.focus(); throw new Error(full ? 'Bitte den Vornamen eintragen.' : 'Bitte einen Namen eintragen.'); }
+      if (full && !nnl.value.trim()) { nnl.focus(); throw new Error('Bitte auch den Nachnamen eintragen – daraus wird der Name auf der Pinnwand („Helga Ha.“).'); }
       if (!/^\d{4}$/.test(v)) { npin.focus(); throw new Error('Die PIN hat genau 4 Ziffern.'); }
       if (weak(v)) throw new Error('Diese PIN ist zu leicht zu erraten (z. B. 1234, 0000, 1212). Bitte eine andere wählen.');
-      const r = await api('orga/people/create', { name: nn.value.trim(), nickname: nnk.value.trim(), pin: v });
-      nn.value = nnk.value = npin.value = ''; await afterPeople('„' + r.person.name + '“ angelegt – Name und PIN der Person persönlich sagen.');
+      const body = full ? { firstName: nn.value.trim(), lastName: nnl.value.trim(), nickname: nnk.value.trim(), pin: v } : nmode === 'nick' ? { nickname: nn.value.trim(), pin: v } : { name: nn.value.trim(), nickname: nnk.value.trim(), pin: v };
+      const r = await api('orga/people/create', body);
+      nn.value = nnl.value = nnk.value = npin.value = '';
+      await afterPeople('„' + r.person.name + '“ angelegt – ' + (full ? 'Vor- und Nachname' : 'Name') + ' und PIN der Person persönlich sagen.');
     }));
+    // Namen auf der Pinnwand: Vor- + Nachname („Anna Al.“) oder nur Nicknamen
+    const nameSel = el('select', { 'aria-label': 'Namen auf der Pinnwand', onchange: async e => {
+      if (e.target.value === 'nick' && !confirm('Auf der Pinnwand nur noch Nicknamen verwenden?\n\nNeue Personen geben dann nur einen Nickname ein (Vor- und Nachname gesperrt), die Anmeldung fragt den Nickname als Pflichtfeld ab. Wer schon eingetragen ist, behält seinen Namen – ändern geht unten je Person.')) { rerender(); return; }
+      try { const r = await api('orga/settings', { ...conOf(board.con), nameMode: e.target.value }); board.con = r.con; toast('Gespeichert.'); rerender(); }
+      catch (err) { toast(err.message, 6000); rerender(); }
+    } },
+      el('option', { value: 'voll', selected: nmode !== 'nick' ? true : null, text: 'Vor- und Nachname – angezeigt als „Anna Al.“ (Nickname freiwillig in Klammern)' }),
+      el('option', { value: 'nick', selected: nmode === 'nick' ? true : null, text: 'Nur Nicknamen – Vor- und Nachname werden nicht abgefragt' }));
     return el('div', { class: 'vw-sec' },
+      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Namen auf der Pinnwand' }), nameSel,
+        help(nmode === 'nick' ? 'Gerade: nur Nicknamen. Wer sich einträgt, gibt nur einen Nickname (bis 12 Zeichen) ein; in der Anmeldung ist der Nickname Pflicht. Vor- und Nachname stehen nirgends auf der Pinnwand.'
+          : 'Gerade: Vor- und Nachname. Auf der Pinnwand steht der Vorname mit den ersten zwei Buchstaben des Nachnamens („Anna Al.“), bei Gleichstand drei („Anna Alb.“). Wieder anmelden geht mit Vor- und Nachnamen und der PIN.')),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Wer darf auf die Pinnwand?' }), mode,
         help(nowClosed ? 'Gerade: nur Angemeldete. Teilnehmende melden sich mit Benutzername und Passwort an (kommt per Mail, sobald bezahlt); Mitspieler werden aus der Liste gewählt. Helfer ohne Anmeldung legst du unten an.'
           : 'Gerade: für alle offen – jede Person trägt sich mit Name und PIN selbst ein.')),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Person anlegen' }),
-        help('Für Helfer, Gäste oder Leute ohne Anmeldung. Sie melden sich mit diesem Namen und der PIN an – sag ihnen beides persönlich.'),
-        el('div', { class: 'cols' }, field('Name', nn), field('Nickname', nnk, null, 'freiwillig')),
+        help(full ? 'Für Helfer, Gäste oder Leute ohne Anmeldung. Auf der Pinnwand steht dann z. B. „Helga Ha.“. Sie melden sich mit Vor- und Nachnamen und der PIN an – sag ihnen die PIN persönlich.'
+          : 'Für Helfer, Gäste oder Leute ohne Anmeldung. Sie melden sich mit diesem ' + (nmode === 'nick' ? 'Nickname' : 'Namen') + ' und der PIN an – sag ihnen beides persönlich.'),
+        full ? el('div', { class: 'cols' }, field('Vorname', nn), field('Nachname', nnl)) : null,
+        full ? field('Nickname', nnk, 'Steht in Klammern hinter dem Namen.', 'freiwillig') : el('div', { class: 'cols' }, field(nmode === 'nick' ? 'Nickname' : 'Name', nn), nmode === 'nick' ? null : field('Nickname', nnk, null, 'freiwillig')),
         field('PIN', el('div', { class: 'linkrow' }, npin, create), '4 Ziffern, nicht zu leicht zu erraten.')),
       el('div', { class: 'reg-tools' }, search, btn('Neu laden', 'btn-ghost btn-sm', () => { people = null; rerender(); })),
       el('div', { class: 'stat' }, el('span', { text: plural(people.length, 'Name', 'Namen') }), el('span', { text: withAcc + ' mit Konto' }), el('span', { text: withPin + ' mit PIN' })),

@@ -466,6 +466,9 @@
     .pin-input{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important;font-size:22px!important;letter-spacing:.45em;text-align:center;padding-left:.45em!important;-webkit-text-security:disc}
     .pin-input.pin-ph::placeholder{letter-spacing:0;font-size:15px;font-family:system-ui,sans-serif}
     .recrow{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px}
+    .recrow.full{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 100px}
+    @media (max-width:420px){.recrow.full{grid-template-columns:1fr 1fr}.recrow.full #rec-pin{grid-column:1/-1}}
+    .name2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
     .acct-in{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
     .acct-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
     @media (max-width:420px){.acct-row{grid-template-columns:1fr}}
@@ -829,8 +832,10 @@
       <div class="f" id="beschreibung-f"><label for="beschreibung">Hinweise zur Partie <span class="opt">(freiwillig)</span></label><textarea id="beschreibung" maxlength="400" rows="2" placeholder="z. B. Mit Erweiterung. Bitte Regeln vorher lesen."></textarea></div>
       <div class="f" id="mitleitung-f" hidden><label for="mitleitung">Mit-Leitung <span class="opt">(freiwillig)</span></label><input type="text" id="mitleitung" maxlength="50" placeholder="z. B. Chris S." autocomplete="off"><span class="help">Zweite Person, die mit dir leitet (z. B. Quiz-Co-Moderation oder zweite Erzählerin). Steht auf der Karte und belegt keinen Platz.</span></div>
       <div id="creator-fields" style="display:grid;gap:16px">
-        <div class="f"><label for="ersteller">Dein Name</label><input type="text" id="ersteller" maxlength="12" placeholder="z. B. Chris S. (max. 12 Zeichen)" required autocomplete="off"></div>
-        <div class="f" id="ersteller-pin-f"><label for="erstellernick">Nickname <span class="opt">(freiwillig, max. 8 Zeichen)</span></label><input type="text" id="erstellernick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="erstellerpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="erstellerpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder – gut merken!</span></div>
+        <div class="name2"><div class="f"><label for="ersteller" id="ersteller-l">Dein Name</label><input type="text" id="ersteller" maxlength="12" placeholder="z. B. Chris S. (max. 12 Zeichen)" required autocomplete="off"></div>
+          <div class="f" id="ersteller-last-f" hidden><label for="ersteller-last">Nachname</label><input type="text" id="ersteller-last" maxlength="30" autocomplete="off" placeholder="z. B. Albers"></div></div>
+        <span class="help name-help" id="ersteller-help" hidden></span>
+        <div class="f" id="ersteller-pin-f"><label for="erstellernick" class="nick-l">Nickname <span class="opt">(freiwillig, max. 8 Zeichen)</span></label><input type="text" id="erstellernick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="erstellerpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="erstellerpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder – gut merken!</span></div>
         <label class="switch"><span><b>Ich spiele selbst mit</b><small>Du belegst dann einen der Plätze.</small></span><input type="checkbox" id="mitspielen" checked></label>
         <div class="f" id="creator-comment"><label for="kommentar">Dein Kommentar <span class="opt">(freiwillig)</span></label><textarea id="kommentar" maxlength="200" rows="2" placeholder="z. B. Ich bringe das Spiel mit."></textarea></div>
       </div>
@@ -847,8 +852,10 @@
       <div class="err" id="join-error" role="alert"></div>
       <div class="quiz-info" id="join-info" hidden></div>
       <div class="warn" id="join-warn" hidden></div>
-      <div class="f"><label for="joinname">Dein Name</label><input type="text" id="joinname" maxlength="12" required placeholder="z. B. Chris S. (max. 12 Zeichen)" autocomplete="off"></div>
-      <div class="f" id="join-pin-f"><label for="joinnick">Nickname <span class="opt">(freiwillig, max. 8 Zeichen)</span></label><input type="text" id="joinnick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="joinpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="joinpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder – gut merken!</span></div>
+      <div class="name2"><div class="f"><label for="joinname" id="joinname-l">Dein Name</label><input type="text" id="joinname" maxlength="12" required placeholder="z. B. Chris S. (max. 12 Zeichen)" autocomplete="off"></div>
+        <div class="f" id="joinname-last-f" hidden><label for="joinname-last">Nachname</label><input type="text" id="joinname-last" maxlength="30" autocomplete="off" placeholder="z. B. Albers"></div></div>
+      <span class="help name-help" id="joinname-help" hidden></span>
+      <div class="f" id="join-pin-f"><label for="joinnick" class="nick-l">Nickname <span class="opt">(freiwillig, max. 8 Zeichen)</span></label><input type="text" id="joinnick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="joinpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="joinpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder – gut merken!</span></div>
       <div class="f"><label for="joincomment" id="joincomment-l">Kommentar <span class="opt">(freiwillig)</span></label><textarea id="joincomment" maxlength="200" rows="2" placeholder="z. B. Kenne die Regeln, bringe das Spiel mit."></textarea></div>
     </div>
     <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="submit" class="btn btn-primary" id="join-save"><svg class="i"><use href="#i-check"/></svg><span id="join-save-txt">Mitspielen</span></button></div>
@@ -875,7 +882,8 @@
     <div class="people-manage" id="people-list"></div>
     <form id="peopleform" novalidate style="display:grid;gap:12px;margin-top:8px">
       <div class="err" id="people-error" role="alert"></div>
-      <div class="f"><label for="people-name">Mitspieler hinzufügen</label><input type="text" id="people-name" maxlength="50" required autocomplete="off" placeholder="Vorname oder Spitzname" list="people-options"><datalist id="people-options"></datalist><p class="help" id="people-hint" hidden></p></div>
+      <div class="f"><label for="people-name">Mitspieler hinzufügen</label><input type="text" id="people-name" maxlength="50" required autocomplete="off" placeholder="Name tippen und aus der Liste wählen" list="people-options"><datalist id="people-options"></datalist><p class="help" id="people-hint" hidden></p></div>
+      <div class="f" id="people-last-f" hidden><label for="people-last">Nachname <span class="opt">(nur für neue Personen ohne Handy)</span></label><input type="text" id="people-last" maxlength="30" autocomplete="off" placeholder="Steht die Person nicht in der Liste: oben Vorname, hier Nachname"></div>
       <div class="f"><label for="people-comment">Kommentar <span class="opt">(freiwillig)</span></label><textarea id="people-comment" maxlength="200" rows="2" placeholder="Optionaler Hinweis"></textarea></div>
       <button type="submit" class="btn btn-primary" id="people-save"><svg class="i"><use href="#i-plus"/></svg>Mitspieler hinzufügen</button>
       <p class="help">Manuell hinzugefügte Personen verwaltet der Ersteller. Jede Hinzufügung und Entfernung wird mit Uhrzeit protokolliert.</p>
@@ -906,7 +914,7 @@
     <section class="dlg-sec" id="acct-sec" hidden><h3>Dein Konto</h3><div id="acct-body" style="display:grid;gap:8px"></div></section>
     <section class="dlg-sec" id="pin-recover">
       <h3>Ohne Konto: Name + PIN</h3>
-      <div class="recrow"><input type="text" id="rec-name" maxlength="50" placeholder="Dein Name" autocomplete="nickname" aria-label="Dein Name"><input type="text" id="rec-pin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="PIN" aria-label="PIN" enterkeyhint="go"></div>
+      <div class="recrow"><input type="text" id="rec-name" maxlength="50" placeholder="Dein Name" autocomplete="nickname" aria-label="Dein Name"><input type="text" id="rec-name-last" maxlength="30" placeholder="Nachname" autocomplete="family-name" aria-label="Nachname" hidden><input type="text" id="rec-pin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="PIN" aria-label="PIN" enterkeyhint="go"></div>
       <button type="button" class="btn btn-primary" id="rec-go">Wiedererkennen</button>
       <button type="button" class="more" id="rec-forgot" style="margin-top:6px">PIN vergessen?</button>
     </section>
@@ -1733,7 +1741,7 @@
       }, 'leave')));
       // Weitere Person von diesem Gerät dazu (z. B. Partner oder Kind)
       if (!closed && !ended && !conOver && f > 0 && !signupLater()) actions.append(btn('Weitere Person','btn-ghost btn-sm', () => {
-        openJoin(t); $('joinname').value = ''; $('join-h').textContent = 'Weitere Person'; syncPinField('joinname', 'join-pin-f'); $('joinname').focus();
+        openJoin(t); prefillWho('joinname', ''); $('join-h').textContent = 'Weitere Person'; syncPinField('joinname', 'join-pin-f'); $('joinname').focus();
       }, 'plus'));
     } else if (waitPos) {
       actions.append(btn('Warteliste verlassen','btn-ghost btn-sm grow', async () => {
@@ -2012,7 +2020,7 @@
     editing = null; copyFrom = null; copyNote = ''; $('editform').reset();
     setRadio('tag', active); setRadio('raum', ''); $('uhrzeit').value = '14:00'; syncQuick(); maxSp = 4; syncQuiz();
     $('dauer').value = 120; syncDauer();
-    $('ersteller').value = defaultName(); $('creator-fields').hidden = false; $('erstellerpin').value = ''; $('erstellernick').value = ''; syncPinField('ersteller', 'ersteller-pin-f'); $('creator-comment').hidden = false;
+    applyNameMode(); prefillWho('ersteller', defaultName()); $('creator-fields').hidden = false; $('erstellerpin').value = ''; $('erstellernick').value = ''; syncPinField('ersteller', 'ersteller-pin-f'); $('creator-comment').hidden = false;
     $('modal-title').textContent = 'Spieltisch eröffnen'; $('save').textContent = 'Tisch eröffnen'; $('modal-error').textContent = '';
     syncClash(); $('modal').showModal(); centerSelectedQuick(); $('spiel').focus({preventScroll:true});
   }
@@ -2025,7 +2033,7 @@
     const clock = next >= 24 * 60 ? '24:00' : String(Math.floor(next / 60)).padStart(2, '0') + ':' + String(next % 60).padStart(2, '0');
     setRadio('tag', t.tag); $('uhrzeit').value = clock; syncQuick(); ensureRoom(t.raum); setRadio('raum', t.raum);
     maxSp = Math.max(t.maxSpieler, t.anzahl); syncQuiz();
-    if (t.own) { $('ersteller').value = t.ersteller; syncPinField('ersteller', 'ersteller-pin-f'); }
+    if (t.own) { prefillWho('ersteller', t.ersteller); syncPinField('ersteller', 'ersteller-pin-f'); }
     $('mitspielen').checked = t.teilnehmer.some(p => nameKey(p.name) === nameKey($('ersteller').value));
     $('modal-title').textContent = 'Neuer Tisch mit diesen Mitspielern';
     copyNote = 'Übernommen werden ' + t.teilnehmer.map(p => p.name).join(', ') + ' (vom Tisch „' + t.spiel + '“). Sie sehen den neuen Tisch auf ihrem Handy und können sich selbst wieder abmelden.';
@@ -2056,7 +2064,7 @@
     setJoinMode(!!wait, t);
     setTimeout(() => syncPinField('joinname', 'join-pin-f'), 0); $('joinpin').value = ''; $('joinnick').value = '';
     joining = t.id; $('join-title').textContent = t.mittag ? lunchTitle(t) + (lunchTime(t) ? ' · Essen: ' + lunchTime(t) : '') : t.spiel+' · '+DAYS[t.tag]+', '+t.uhrzeit+' Uhr · '+t.raum; $('join-error').textContent = '';
-    $('joinname').value = defaultName(); $('joincomment').value = '';
+    applyNameMode(); prefillWho('joinname', defaultName()); $('joincomment').value = '';
     const clash = t.mittag ? [] : tables.filter(x => x.id !== t.id && x.tag === t.tag && x.teilnehmer.some(p => p.me) && Math.abs(x.startMs - t.startMs) < 120*60000);
     $('join-warn').hidden = !clash.length;
     if (clash.length) $('join-warn').textContent = 'Achtung: Du bist um '+clash.map(x => x.uhrzeit+' Uhr schon bei „'+x.spiel+'“').join(' und ')+' eingetragen.';
@@ -2132,8 +2140,9 @@
     $('people-hint').hidden = !closedBoard(); $('people-hint').textContent = 'Nur angemeldete Teilnehmende: Namen tippen und aus der Liste wählen.';
     loadPeopleOptions();
     $('people-error').textContent = '';
-    $('people-name').value = '';
+    $('people-name').value = ''; $('people-last').value = '';
     $('people-comment').value = '';
+    applyNameMode();
     renderPeople();
     $('peoplemodal').showModal();
   }
@@ -2142,7 +2151,18 @@
     $('people-error').textContent = '';
     const t = peopleTable(); if (!t || !t.owner) return;
     let name;
-    try { need('people-name','Bitte gib den Namen des Mitspielers ein.'); name = checkName('people-name', t, true); }
+    try {
+      need('people-name','Bitte gib den Namen des Mitspielers ein.');
+      // Aus der Liste: Pinnwand-Name; sonst (Vor- + Nachname) eine neue Person ohne Handy
+      const typed = $('people-name').value.trim(), inList = (await loadPeopleOptions()).some(p => nameKey(p.name) === nameKey(typed));
+      let disp = typed;
+      if (!inList && nameMode() === 'voll' && !closedBoard()) {
+        const last = $('people-last').value.trim();
+        if (!last) { $('people-last').focus(); throw new Error('„' + typed + '“ steht noch nicht in der Liste. Für eine neue Person bitte auch den Nachnamen eintragen (oben Vorname).'); }
+        disp = await backend.resolveName(typed, last);
+      }
+      name = checkName('people-name', t, true, disp);
+    }
     catch(e) { $('people-error').textContent = e.message; return; }
     setBusy(true, $('people-save'));
     let listed = null;
@@ -2161,7 +2181,7 @@
         listed = await write('addParticipant', t.id, name, $('people-comment').value, auth(), true);
         name = d.name;
       }
-      $('people-name').value = ''; $('people-comment').value = '';
+      $('people-name').value = ''; $('people-last').value = ''; $('people-comment').value = '';
       await applyList(listed); toast(name+' hinzugefügt');
     } catch(e) { $('people-error').textContent = e.message; }
     finally { setBusy(false, $('people-save')); renderPeople(); }
@@ -2707,9 +2727,59 @@
       renderNextUp();
     } catch (_) {}
   }
-  function syncPinField(inputId, fieldId){ $(fieldId).hidden = pinKnown($(inputId).value.trim()) && !!$(inputId).value.trim(); }
-  $('joinname').addEventListener('input', () => syncPinField('joinname', 'join-pin-f'));
-  $('ersteller').addEventListener('input', () => syncPinField('ersteller', 'ersteller-pin-f'));
+  /* ---------- Namen: Vor- + Nachname („Anna Al.“), nur Nicknamen oder frei – je nach Einstellung der Con ---------- */
+  const nameMode = () => backend.nameMode();
+  /** Beschriftungen der Namensfelder an die Regel der Con anpassen. */
+  function applyNameMode(){
+    const m = nameMode();
+    for (const id of ['ersteller', 'joinname']) {
+      const lab = $(id + '-l'), inp = $(id), lastF = $(id + '-last-f'), help = $(id + '-help'), nickL = $(id === 'ersteller' ? 'erstellernick' : 'joinnick');
+      lastF.hidden = m !== 'voll';
+      lab.textContent = m === 'voll' ? 'Vorname' : m === 'nick' ? 'Dein Nickname' : 'Dein Name';
+      inp.maxLength = m === 'voll' ? 20 : 12;
+      inp.placeholder = m === 'voll' ? 'z. B. Anna' : m === 'nick' ? 'z. B. Hobbit (max. 12 Zeichen)' : 'z. B. Chris S. (max. 12 Zeichen)';
+      help.hidden = m !== 'voll'; help.textContent = 'Auf der Pinnwand steht dann z. B. „Anna Al.“ – Vorname und die ersten Buchstaben des Nachnamens.';
+      // Nur Nicknamen: der Nickname ist schon der Name – kein zweites Feld
+      nickL.hidden = m === 'nick'; nickL.previousElementSibling.hidden = m === 'nick';
+    }
+    $('rec-name').placeholder = m === 'voll' ? 'Vorname' : m === 'nick' ? 'Dein Nickname' : 'Dein Name';
+    $('rec-name').setAttribute('aria-label', $('rec-name').placeholder);
+    $('rec-name-last').hidden = m !== 'voll'; $('rec-name').parentElement.classList.toggle('full', m === 'voll');
+    $('people-last-f').hidden = m !== 'voll' || closedBoard();
+  }
+  /** Eigene Person (auf diesem Gerät) mit Vor- und Nachnamen in die Felder schreiben – sonst den Pinnwand-Namen. */
+  function prefillWho(id, name){
+    const p = name ? backend.myPeople().find(x => nameKey(x.name) === nameKey(name)) : null, last = $(id + '-last');
+    if (nameMode() === 'voll' && p && p.firstName) { $(id).value = p.firstName; if (last) last.value = p.lastName; }
+    else { $(id).value = name || ''; if (last) last.value = ''; }
+  }
+  /**
+   * Pinnwand-Name aus den Feldern: Vor- + Nachname → „Anna Al.“ (der Server kennt vorhandene Personen und Gleichstände),
+   * sonst der eingegebene Name. Ohne Nachnamen geht nur ein schon bekannter Pinnwand-Name (z. B. vorbelegt).
+   */
+  async function whoName(id, anyKnown){
+    const first = $(id).value.trim().replace(/\s+/g, ' '), lastEl = $(id + '-last'), last = lastEl ? lastEl.value.trim().replace(/\s+/g, ' ') : '';
+    if (nameMode() !== 'voll') return first;
+    if (!first) { $(id).focus(); throw new Error('Bitte deinen Vornamen eingeben.'); }
+    if (!last) {
+      if (myNames().some(n => nameKey(n) === nameKey(first)) || anyKnown) return first;
+      if (lastEl) lastEl.focus();
+      throw new Error('Bitte auch deinen Nachnamen eingeben – auf der Pinnwand steht dann dein Vorname mit den ersten Buchstaben des Nachnamens, z. B. „Anna Al.“.');
+    }
+    return backend.resolveName(first, last);
+  }
+  /** Gehört der eingetragene Name schon zu diesem Gerät (dann keine PIN-Abfrage)? */
+  function knownWho(id){
+    const first = $(id).value.trim(), lastEl = $(id + '-last'), last = lastEl && !lastEl.closest('[hidden]') ? lastEl.value.trim() : '';
+    if (!first) return false;
+    if (last) return backend.myPeople().some(p => p.firstName && nameKey(p.firstName) === nameKey(first) && nameKey(p.lastName) === nameKey(last));
+    return pinKnown(first);
+  }
+  function syncPinField(inputId, fieldId){ $(fieldId).hidden = knownWho(inputId); }
+  for (const [id, f] of [['joinname', 'join-pin-f'], ['ersteller', 'ersteller-pin-f']]) {
+    $(id).addEventListener('input', () => syncPinField(id, f));
+    $(id + '-last').addEventListener('input', () => syncPinField(id, f));
+  }
   const WEAK = ['2580', '0852', '1004', '2000', '6969', '1122', '2026', '1230', '0007', '4321'];
   function weakPin(p){
     const d = p.split('').map(Number);
@@ -2754,7 +2824,7 @@
     const has = anyMine(), acc = !!backend.account();
     $('device-h').textContent = prefillName ? 'Bist du ' + prefillName + '?' : acc ? 'Konto & Benachrichtigungen' : has ? 'PIN & Benachrichtigungen' : 'Schon eingetragen?';
     $('device-sub').textContent = intro || (prefillName ? 'Dann gib deine PIN ein – danach bist du auf diesem Gerät wieder ' + prefillName + '.' : acc ? 'Dein Zugang gilt auf allen Geräten und für alle Cons.' : 'Mit Benutzername und Passwort – oder ohne Konto mit Name und PIN.');
-    $('rec-error').textContent = ''; $('rec-name').value = prefillName || ''; $('rec-pin').value = '';
+    applyNameMode(); $('rec-error').textContent = ''; $('rec-name').value = prefillName || ''; $('rec-name-last').value = ''; $('rec-pin').value = '';
     $('pin-recover').hidden = (has || acc) && !prefillName; $('pin-orga').hidden = !adminKey; $('pin-mine').hidden = true;
     if (!$('devicemodal').open) $('devicemodal').showModal();
     renderPushSec(); renderAccountSec();
@@ -2785,7 +2855,9 @@
   $('rec-pin').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('rec-go').click(); } });
   $('rec-go').addEventListener('click', async () => {
     $('rec-error').textContent = '';
-    const name = $('rec-name').value.trim(), pin = $('rec-pin').value.trim();
+    const pin = $('rec-pin').value.trim();
+    let name;
+    try { name = await whoName('rec-name', true); } catch (e) { $('rec-error').textContent = e.message; return; }
     if (!name) { $('rec-error').textContent = 'Bitte deinen Namen eingeben.'; $('rec-name').focus(); return; }
     if (!/^\d{4}$/.test(pin)) { $('rec-error').textContent = 'Die PIN hat genau 4 Ziffern.'; $('rec-pin').focus(); return; }
     const b = $('rec-go'); b.disabled = true; b.classList.add('loading');
@@ -2811,7 +2883,8 @@
   $('orga-pin-go').addEventListener('click', () => { location.href = VW + '#personen'; });
   /* ---------- PIN vergessen: Link per E-Mail ---------- */
   $('rec-forgot').addEventListener('click', async () => {
-    const name = $('rec-name').value.trim();
+    let name = '';
+    try { name = await whoName('rec-name', true); } catch (_) { /* unten */ }
     if (!name) { $('rec-error').textContent = 'Bitte zuerst deinen Namen eintragen, dann noch einmal auf „PIN vergessen?“ tippen.'; $('rec-name').focus(); return; }
     try { const r = await backend.requestReset(name); $('rec-error').textContent = ''; await confirmDialog('PIN vergessen', r.message, 'OK', false, 'Schließen'); }
     catch (e) { $('rec-error').textContent = e.message; }
@@ -3013,8 +3086,8 @@
   // Namen sind auf der ganzen Pinnwand eindeutig (Server prüft verbindlich, hier nur sofortige Rückmeldung).
   const takenMsg = (n, otherDevice) => 'Der Name „' + n + '“ ist schon vergeben. Bitte wähle einen eindeutigen Namen, z. B. „' + n + ' P.“.' + (otherDevice ? ' Bist du das selbst? Dann mit deiner PIN wiedererkennen lassen.' : '');
   const sameTableMsg = n => '„' + n + '“ ist an diesem Tisch schon eingetragen. Bitte einen anderen Namen verwenden, z. B. mit Initial des Nachnamens.';
-  function checkName(inputId, t, manual){
-    const v = $(inputId).value.trim().replace(/\s+/g, ' '), k = nameKey(v);
+  function checkName(inputId, t, manual, value){
+    const v = (value === undefined ? $(inputId).value : value).trim().replace(/\s+/g, ' '), k = nameKey(v);
     const fail = (msg, pinName, claimName) => { $(inputId).focus(); $(inputId).select(); const e = new Error(msg); if (pinName) e.pinName = pinName; if (claimName) e.claimName = claimName; throw e; };
     const same = t && t.teilnehmer.concat(t.warteliste || []).find(p => nameKey(p.name) === k);
     if (same) fail(sameTableMsg(same.name));
@@ -3040,7 +3113,7 @@
       const uhrzeit = normalizedTime(need('uhrzeit', 'Bitte gib eine Startzeit an.'));
       if (FIELDS.room && !radio('raum')) throw new Error('Bitte wähle einen Raum.');
       if (FIELDS.extra.on && FIELDS.extra.required && !$('extra').value.trim()) throw new Error('Bitte „' + FIELDS.extra.label + '“ angeben.');
-      const ersteller = editing ? $('ersteller').value : (need('ersteller','Bitte gib deinen Namen ein.'), checkName('ersteller', null, false));
+      const ersteller = editing ? $('ersteller').value : (need('ersteller','Bitte gib deinen Namen ein.'), checkName('ersteller', null, false, await whoName('ersteller')));
       const pin = editing ? '' : pinValue('erstellerpin', 'ersteller-pin-f');
       data = {spiel, tag:radio('tag'), uhrzeit, raum:radio('raum') || '', extra:$('extra').value.trim(), maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
     } catch (e) {
@@ -3067,7 +3140,7 @@
   $('joinform').addEventListener('submit', async ev => {
     ev.preventDefault(); if (busy) return; $('join-error').textContent = '';
     let name, pin;
-    try { need('joinname','Bitte gib deinen Namen ein.'); name = checkName('joinname', findT(joining), false); pin = pinValue('joinpin', 'join-pin-f'); }
+    try { need('joinname','Bitte gib deinen Namen ein.'); name = checkName('joinname', findT(joining), false, await whoName('joinname')); pin = pinValue('joinpin', 'join-pin-f'); }
     catch (e) {
       if (e.pinName) { askPin(e.pinName, () => $('joinform').requestSubmit()); return; }
       if (e.claimName) { askClaim(e.claimName, () => $('joinpin').value.trim(), () => $('joinform').requestSubmit(), m => { $('join-error').textContent = m; }); return; }
@@ -3084,7 +3157,7 @@
       catch (e) {
         lastJson = ''; await refresh();
         if (e.data && e.data.pinName) { // Server will doch die PIN: Dialog wieder öffnen und PIN abfragen
-          openJoin(findT(id) || tj); $('joinname').value = name; $('joincomment').value = kommentar;
+          openJoin(findT(id) || tj); prefillWho('joinname', name); $('joincomment').value = kommentar;
           askPin(e.data.pinName, () => $('joinform').requestSubmit());
         } else toast(/Warteliste/.test(e.message) ? 'Gerade ist der letzte Platz weggegangen – du bist nicht eingetragen. Du kannst dich auf die Warteliste setzen.' : e.message, true, 7000);
       }
@@ -3284,26 +3357,38 @@
   }
   ['brought', 'market', 'inbox'].forEach(k => $('tab-' + k).addEventListener('click', () => setGTab(k)));
 
+  /** Namensfelder für kleine Formulare (Spiele, Flohmarkt) – je nach Namensregel der Con. */
+  function nameInputs(){
+    const m = nameMode(), mk = (ph, max, label, ac) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.placeholder = ph; i.autocomplete = ac || 'off'; i.setAttribute('aria-label', label); return i; };
+    if (m === 'voll') return { nm: mk('Vorname', 20, 'Vorname'), nl: mk('Nachname', 30, 'Nachname'), nick: mk('Nickname (freiwillig)', 8, 'Nickname') };
+    if (m === 'nick') return { nm: mk('Dein Nickname (max. 12 Zeichen)', 12, 'Nickname'), nl: null, nick: null };
+    return { nm: mk('Dein Name (max. 12 Zeichen)', 12, 'Dein Name'), nl: null, nick: mk('Nickname (freiwillig)', 8, 'Nickname') };
+  }
+  async function nameFromInputs(nm, nl){
+    const first = nm.value.trim();
+    if (!first) { nm.focus(); throw new Error(nameMode() === 'nick' ? 'Bitte deinen Nickname eingeben.' : 'Bitte deinen Namen eingeben.'); }
+    if (!nl) return first;
+    const last = nl.value.trim();
+    if (!last) { nl.focus(); throw new Error('Bitte auch deinen Nachnamen eingeben – auf der Pinnwand steht dann z. B. „Anna Al.“.'); }
+    return backend.resolveName(first, last);
+  }
   /* Wer handelt? Auswahl bei mehreren Personen, sonst Name + PIN direkt im Formular. */
   function personPicker(box){
     const mine = backend.myPeople();
-    let who = null, nm = null, nick = null, pin = null;
+    let who = null, nm = null, nl = null, nick = null, pin = null;
     if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Als wer?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
     else if (!mine.length && closedBoard()) { loginPrompt(box, 'Das'); return async () => { throw new Error('Bitte zuerst anmelden (unten „Anmelden“).'); }; }
     else if (!mine.length) {
       box.append(el('p', 'help', 'Kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.'));
-      nm = el('input'); nm.type = 'text'; nm.maxLength = 12; nm.placeholder = 'Dein Name (max. 12 Zeichen)'; nm.autocomplete = 'off'; nm.setAttribute('aria-label', 'Dein Name');
-      nick = el('input'); nick.type = 'text'; nick.maxLength = 8; nick.placeholder = 'Nickname (freiwillig)'; nick.autocomplete = 'off'; nick.setAttribute('aria-label', 'Nickname');
-      pin = pinInput('Deine PIN', '····');
-      const g = el('div', 'gm-tools'); g.append(nm, nick, pin); box.append(g);
+      ({ nm, nl, nick } = nameInputs()); pin = pinInput('Deine PIN', '····');
+      const g = el('div', 'gm-tools'); g.append(...[nm, nl, nick].filter(Boolean), pin); box.append(g);
     } else box.append(el('p', 'help', 'als ' + withNick(mine[0].name, mine[0].nickname)));
     return async () => {
       if (who) return who.value;
       if (mine.length) return mine[0].name;
-      const name = nm.value.trim();
-      if (!name) { nm.focus(); throw new Error('Bitte deinen Namen eingeben.'); }
+      const name = await nameFromInputs(nm, nl);
       if (!/^\d{4}$/.test(pin.value.trim())) { pin.focus(); throw new Error('Bitte deine PIN (4 Ziffern) eingeben.'); }
-      await backend.ensurePerson(name, pin.value.trim(), nick.value.trim());
+      await backend.ensurePerson(name, pin.value.trim(), nick ? nick.value.trim() : '');
       lastJson = ''; refresh();
       return name;
     };
@@ -3474,15 +3559,13 @@
     const box = $('gm-add'); box.replaceChildren();
     const mine = backend.myPeople();
     box.append(el('b', null, 'Ich bringe mit'));
-    let who = null, nm = null, nick = null, pin = null;
+    let who = null, nm = null, nl = null, nick = null, pin = null;
     if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Wer bringt es mit?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
     else if (!mine.length && closedBoard()) { loginPrompt(box, 'Spiele eintragen'); return; }
     else if (!mine.length) {
       box.append(el('p', 'help', 'Zum Eintragen kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.'));
-      nm = el('input'); nm.type = 'text'; nm.maxLength = 12; nm.placeholder = 'Dein Name (max. 12 Zeichen)'; nm.autocomplete = 'off'; nm.setAttribute('aria-label', 'Dein Name');
-      nick = el('input'); nick.type = 'text'; nick.maxLength = 8; nick.placeholder = 'Nickname (freiwillig)'; nick.autocomplete = 'off'; nick.setAttribute('aria-label', 'Nickname');
-      pin = pinInput('Deine PIN', '····');
-      const g = el('div', 'gm-tools'); g.append(nm, nick, pin); box.append(g);
+      ({ nm, nl, nick } = nameInputs()); pin = pinInput('Deine PIN', '····');
+      const g = el('div', 'gm-tools'); g.append(...[nm, nl, nick].filter(Boolean), pin); box.append(g);
     } else box.append(el('p', 'help', 'als ' + withNick(mine[0].name, mine[0].nickname)));
     const title = el('input'); title.type = 'text'; title.maxLength = 100; title.placeholder = 'Welches Spiel?'; title.autocomplete = 'off'; title.setAttribute('aria-label', 'Spiel'); title.setAttribute('list', 'game-list');
     const note = el('input'); note.type = 'text'; note.maxLength = 120; note.placeholder = 'Notiz (freiwillig), z. B. mit Erweiterung'; note.autocomplete = 'off'; note.setAttribute('aria-label', 'Notiz');
@@ -3494,10 +3577,9 @@
         if (!title.value.trim()) { title.focus(); throw new Error('Bitte den Namen des Spiels eingeben.'); }
         let name = who ? who.value : mine.length ? mine[0].name : '';
         if (!mine.length) {
-          name = nm.value.trim();
-          if (!name) { nm.focus(); throw new Error('Bitte deinen Namen eingeben.'); }
+          name = await nameFromInputs(nm, nl);
           if (!/^\d{4}$/.test(pin.value.trim())) { pin.focus(); throw new Error('Bitte deine PIN (4 Ziffern) eingeben.'); }
-          await backend.ensurePerson(name, pin.value.trim(), nick.value.trim());
+          await backend.ensurePerson(name, pin.value.trim(), nick ? nick.value.trim() : '');
           lastJson = ''; refresh();
         }
         await backend.addGame(name, title.value.trim(), lend.checked, note.value.trim());

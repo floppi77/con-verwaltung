@@ -26,6 +26,8 @@ export interface ConSettings {
   essen?: Record<string, Record<string, string>>;
   /** Admin hat die Con nach dem automatischen Archivieren bewusst wieder aktiv gesetzt: nicht erneut archivieren. */
   keepActive?: boolean;
+  /** Namen auf der Pinnwand: Vor- + Nachname („Anna Al.“, Standard) oder nur Nicknamen. */
+  nameMode?: 'voll' | 'nick' | 'frei';
 }
 export interface TableFields { room: boolean; duration: boolean; description: boolean; extra: { on: boolean; label: string; required: boolean } }
 export function tableFieldsOf(v: unknown): TableFields {
@@ -114,7 +116,7 @@ export async function requireOrga(req: Request, env: Env, con: ConRow) {
   return o;
 }
 
-export interface PersonRow { id: string; con_id: string; name: string; name_key: string; nickname: string; pin_hash: string | null; pin_salt: string | null; email: string | null; account_id?: string | null; }
+export interface PersonRow { id: string; con_id: string; name: string; name_key: string; nickname: string; pin_hash: string | null; pin_salt: string | null; email: string | null; account_id?: string | null; first_name?: string; last_name?: string; }
 /** Handelnde Person (Kopfzeile x-person). */
 export async function personOf(req: Request, env: Env, con: ConRow, required = true): Promise<(PersonRow & { tokenHash: string }) | null> {
   const t = (req.headers.get('x-person') || '').trim();

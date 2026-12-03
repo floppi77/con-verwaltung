@@ -4,6 +4,7 @@ import { type ConRow, type PersonRow, type Range, boardClosed, bump, display, lo
 import { zonedMs } from './tz';
 import { DEFAULT_DURATION, duration, durationText, hasCoLead, isQuiz, line, makeGroups, maxPlayers, MAX_WAITLIST, multiline, nameKey, personName, tableClock } from './rules';
 import { findPerson } from './people';
+import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from './names';
 import { pushTo } from './push';
 import { whenText } from './tz';
 
@@ -244,9 +245,13 @@ export async function addPlayer(req: Request, env: Env, con: ConRow, id: string)
   signupOpen(range(con), m.orga);
   if (t.status === 'deleted') fail(404, 'Diesen Spieltisch gibt es nicht mehr.');
   const b = await readBody(req);
-  const raw = String(b.name ?? '').trim();
+  // Aus der Liste (Pinnwand-Name) oder neu: Vor- und Nachname (Standard) bzw. Nickname („nur Nicknamen“)
+  const full = nameModeOf(con) === 'voll' ? fullNameIn(b) : null;
+  let person = full ? await findByFull(env, con.id, full) : null;
+  let raw = person ? person.name : String(b.name ?? b.nickname ?? '').trim();
+  if (!raw && full) raw = await freeDisplayName(env, con.id, full.first, full.last);
   if (!raw) fail(400, 'Bitte den Namen eingeben.');
-  let person = await findPerson(env, con, raw);
+  if (!person && !full) person = await findPerson(env, con, raw);
   const closed = await boardClosed(env, con);
   if (person?.account_id === '-' || (!person && closed)) fail(404, '„' + raw + '“ ist auf dieser Pinnwand nicht angemeldet. Bitte aus der Liste wählen' + (closed ? ' – eintragen kann man nur angemeldete Teilnehmende.' : '.'));
   const stmts: D1PreparedStatement[] = [];
@@ -262,9 +267,11 @@ export async function addPlayer(req: Request, env: Env, con: ConRow, id: string)
         { samePerson: { name: person.name, where: results.map(r => ({ day: r.day, clock: r.clock, game: r.game, host: !!r.host })) } });
     }
   } else {
-    const name = personName(raw);
+    if (nameModeOf(con) === 'voll' && !full) fail(400, '„' + raw + '“ steht noch nicht auf der Pinnwand. Für eine neue Person bitte Vor- und Nachnamen eingeben.', { needFull: true });
+    const name = full ? raw : personName(raw);
     person = { id: crypto.randomUUID(), con_id: con.id, name, name_key: nameKey(name), nickname: '', pin_hash: null, pin_salt: null, email: null };
-    stmts.push(env.DB.prepare('INSERT INTO people (id, con_id, name, name_key, nickname, created_ms) VALUES (?, ?, ?, ?, ?, ?)').bind(person.id, con.id, name, person.name_key, '', Date.now()));
+    stmts.push(env.DB.prepare('INSERT INTO people (id, con_id, name, name_key, nickname, created_ms, first_name, last_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(person.id, con.id, name, person.name_key, '', Date.now(), full?.first || '', full?.last || ''));
   }
   stmts.push(seatIfFree(env, t.id, person.id, multiline(b.comment, 200), 'host'));
   let res: D1Result[];

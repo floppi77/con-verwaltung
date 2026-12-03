@@ -203,7 +203,8 @@ function personEl(p, i) {
       field('Vorname', inp(() => p.firstName, v => { p.firstName = v; }, { max: 40, ac: i ? 'off' : 'given-name' })),
       field('Nachname', inp(() => p.lastName, v => { p.lastName = v; }, { max: 40, ac: i ? 'off' : 'family-name' }))),
     el('div', { class: 'cols' },
-      field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen' }), 'So heißt du auf der Pinnwand in Klammern.', 'freiwillig'),
+      F.nameMode === 'nick' ? field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen' }), 'Auf der Pinnwand dieser Con steht nur der Nickname – Vor- und Nachname sieht nur die Orga.')
+        : field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen' }), 'Auf der Pinnwand stehst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), der Nickname in Klammern dahinter.', 'freiwillig'),
       i > 0 ? field('E-Mail', inp(() => p.email, v => { p.email = v.trim(); }, { type: 'email', max: 254, mode: 'email' }), null, 'freiwillig') : null),
     both ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Wie kommst du?' }),
       el('div', { class: 'seg', role: 'radiogroup' }, [['night', 'Mit Übernachtung'], ['day', 'Als Tagesgast']].map(([v, t]) =>
@@ -383,19 +384,23 @@ function boardCard(m) {
     }
     if (!boardOpen.has(p.id)) return el('div', { class: 'board-row' }, el('div', null, el('b', { text: who }), el('small', { text: 'Noch nicht auf der Pinnwand' })),
       el('button', { class: 'btn btn-primary btn-sm', type: 'button', text: 'Auf die Pinnwand', onclick: () => { boardOpen.add(p.id); showMine(); } }));
-    const name = el('input', { type: 'text', maxlength: 12, value: p.boardSuggest.name, autocomplete: 'off' });
+    // Name auf der Pinnwand nach der Regel der Con: aus Vor- + Nachname („Anna Al.“), nur Nickname oder (früher) frei
+    const mode = F.nameMode || 'voll';
+    const name = el('input', { type: 'text', maxlength: 12, value: mode === 'nick' ? (p.nickname || '') : p.boardSuggest.name, autocomplete: 'off' });
     const nick = el('input', { type: 'text', maxlength: 8, value: p.boardSuggest.nickname, autocomplete: 'off' });
     const pin = el('input', { type: 'password', inputmode: 'numeric', maxlength: 4, autocomplete: 'new-password', placeholder: '4 Ziffern' });
     const go = el('button', { class: 'btn btn-primary', type: 'button', text: 'Auf die Pinnwand', onclick: () => {
-      if (!name.value.trim()) { name.focus(); return toast('Bitte einen Namen für die Pinnwand eingeben.'); }
+      if (mode !== 'voll' && !name.value.trim()) { name.focus(); return toast(mode === 'nick' ? 'Bitte einen Nickname für die Pinnwand eingeben.' : 'Bitte einen Namen für die Pinnwand eingeben.'); }
       if (!/^\d{4}$/.test(pin.value)) { pin.focus(); return toast('Die PIN hat genau 4 Ziffern.'); }
-      boardGo(p, { name: name.value.trim(), nickname: nick.value.trim(), pin: pin.value }, go);
+      boardGo(p, mode === 'voll' ? { nickname: nick.value.trim(), pin: pin.value } : { name: name.value.trim(), nickname: mode === 'nick' ? '' : nick.value.trim(), pin: pin.value }, go);
     } });
     pin.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
     return el('div', { class: 'board-form' }, el('b', { text: who }),
-      el('div', { class: 'cols' }, field('Name auf der Pinnwand', name, 'Höchstens 12 Zeichen, so sehen ihn alle.'), field('Nickname', nick, null, 'freiwillig')),
+      mode === 'voll' ? [el('p', { class: 'help', text: 'Auf der Pinnwand stehst du mit Vornamen und den ersten Buchstaben des Nachnamens aus deiner Anmeldung (z. B. „Anna Al.“).' }), field('Nickname', nick, 'Steht in Klammern dahinter.', 'freiwillig')]
+        : mode === 'nick' ? field('Nickname auf der Pinnwand', name, 'Höchstens 12 Zeichen – auf dieser Pinnwand steht nur der Nickname.')
+        : el('div', { class: 'cols' }, field('Name auf der Pinnwand', name, 'Höchstens 12 Zeichen, so sehen ihn alle.'), field('Nickname', nick, null, 'freiwillig')),
       field('PIN', pin, 'Selbst gewählt, 4 Ziffern. Damit meldest du dich auf anderen Geräten an.'),
-      el('p', { class: 'help', text: 'Schon auf der Pinnwand? Dann genau diesen Namen und deine bisherige PIN eingeben – dann wird beides verknüpft.' }),
+      el('p', { class: 'help', text: mode === 'voll' ? 'Schon auf der Pinnwand (mit demselben Vor- und Nachnamen)? Dann deine bisherige PIN eingeben – dann wird beides verknüpft.' : 'Schon auf der Pinnwand? Dann genau diesen Namen und deine bisherige PIN eingeben – dann wird beides verknüpft.' }),
       el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => { boardOpen.delete(p.id); showMine(); } }), go));
   });
   return el('div', { class: 'card vw-sec' },

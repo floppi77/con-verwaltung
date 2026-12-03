@@ -229,6 +229,8 @@ def build_public(logo, con, url, slug, kontakt):
     hst, ist = style(21, 'Sans-Black', TEXT, 25), style(10.8, 'Sans', MUTED, 15)
     htxt = 'Scannen. Partie wählen.<br/>Mitspielen.'
     zu = bool(con.get('boardClosed'))  # Pinnwand nur für Angemeldete (Konto) – sonst Name + PIN
+    nick = con.get('nameMode') == 'nick'  # Namensregel der Con
+    NAME = '<b>Nickname</b>' if nick else '<b>Vor- und Nachnamen</b>'
     itxt = (f'Alle Spieltische mit freien Plätzen, Räumen und Uhrzeiten – {esc(span(con))}. '
             'Mitspielen, selbst einen Tisch eröffnen, Spiele tauschen. '
             + ('<b>Ohne App</b> – mit deinem Zugang aus der Zahlungsbestätigung.' if zu else '<b>Ohne App, ohne Konto.</b>'))
@@ -249,8 +251,8 @@ def build_public(logo, con, url, slug, kontakt):
                      'Zugangs-Mail. Das Handy bleibt angemeldet.'),
         ('Mitspielen', 'Tisch antippen › <b>„Mitspielen“</b> – oder selbst <b>„Tisch eröffnen“</b> und Mitspieler aus der Liste wählen.'),
     ] if zu else [
-        ('Mitspielen', '<b>„Mitspielen“</b> antippen, <b>Namen</b> und eine eigene <b>4-stellige PIN</b> eintragen. '
-                       'Nickname freiwillig – er steht dann in Klammern dahinter.'),
+        ('Mitspielen', '<b>„Mitspielen“</b> antippen, ' + NAME + ' und eine eigene <b>4-stellige PIN</b> eintragen. '
+                       + ('Auf der Pinnwand steht nur dein Nickname.' if nick else 'Angezeigt wird z. B. „Anna Al.“.')),
         ('Tisch eröffnen', '<b>„Tisch eröffnen“</b>: Spiel, Tag, Uhrzeit, Dauer, Raum und Plätze. '
                            'Noch eine Runde? <b>„Neuer Tisch mit diesen Mitspielern“</b>.'),
     ]) + [
@@ -290,7 +292,7 @@ def build_public(logo, con, url, slug, kontakt):
     ptitle = 'Einmal anmelden – angemeldet bleiben' if zu else 'Deine PIN gut merken!'
     ptxt = ('Benutzername und Passwort-Link kommen per Mail, sobald du bezahlt hast – das Konto gilt auch bei künftigen Cons. '
             '<b>Tipp:</b> Zum Home-Bildschirm hinzufügen.') if zu else (
-            'Mit Namen und PIN erkennt dich die Pinnwand auf jedem Gerät wieder. <b>Tipp:</b> Zum Home-Bildschirm '
+            'Mit ' + ('Nickname' if nick else 'Vor- und Nachnamen') + ' und PIN erkennt dich die Pinnwand auf jedem Gerät wieder. <b>Tipp:</b> Zum Home-Bildschirm '
             'hinzufügen – dann ist sie mit einem Tipp da. Eine <b>E-Mail</b> (freiwillig) hilft, wenn du die PIN vergisst.')
     pw = W - 2 * M - 12 * mm
     ph = 10.5 * mm + Paragraph(ptxt, pst).wrap(pw, 1000)[1] + 3 * mm
@@ -307,8 +309,8 @@ def build_public(logo, con, url, slug, kontakt):
         ('Passwort vergessen?', 'Beim Anmelden <b>„Passwort vergessen?“</b> – der Link kommt per Mail. Benutzername vergessen: die Orga fragen.'),
         ('Neues Handy?', 'Einfach wieder mit <b>Benutzername</b> und <b>Passwort</b> anmelden – deine Tische sind alle noch da.'),
     ] if zu else [
-        ('Erkennt mich nicht mehr?', 'Mit deinem <b>Namen</b> eintragen und bei <b>„Bist du …?“</b> deine <b>PIN</b> eingeben.'),
-        ('„Name ist schon vergeben“', 'Bist du das? Dann <b>PIN</b> eingeben. Sonst eindeutig wählen, z. B. <b>„Chris S.“</b>'),
+        ('Erkennt mich nicht mehr?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b>: ' + NAME + ' und deine <b>PIN</b> eingeben.'),
+        ('„Name ist schon vergeben“', 'Bist du das? Dann <b>PIN</b> eingeben. Sonst ' + ('einen anderen Nickname wählen.' if nick else 'die Orga fragen.')),
         ('PIN vergessen?', 'Mit E-Mail: <b>„PIN vergessen?“</b> antippen. Sonst gibt dir die Orga eine neue.'),
     ]) + [
         ('Keine Benachrichtigung?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.'),
@@ -458,8 +460,8 @@ def build_orga(logo, con, url, slug, orga_url):
                               'erst <b>Pinnwand › Personen &amp; PINs › Person anlegen</b>.'),
         ('Zwei Personen, ein Handy', 'Mit Konto: nacheinander mit beiden Benutzernamen anmelden. Ohne Konto: <b>„Weitere Person“</b> '
                                      'mit eigenem Namen und PIN.'),
-        ('Name doppelt oder unpassend', 'Mit Konto vergibt die App den Namen („Anna Al.“, bei Gleichstand „Anna Alb.“). '
-                                        'Namen sind je Con eindeutig. Ändern: Personen &amp; PINs › Name.'),
+        ('Namen', 'Alle geben <b>Vor- und Nachnamen</b> ein, angezeigt wird „Anna Al.“ (bei Gleichstand „Anna Alb.“). '
+                  'Oder <b>nur Nicknamen</b>: Pinnwand › Personen &amp; PINs. Ändern: dort je Person.'),
         ('Spaß- oder Doppeleintrag', 'Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.'),
         ('Mitspielen vor Con-Beginn', 'Geht erst ab Beginn, wenn „Mitspielen nur während der Con“ an ist (Karten zeigen „Anmeldung ab …“). '
                                       'Die Orga kann immer eintragen.'),

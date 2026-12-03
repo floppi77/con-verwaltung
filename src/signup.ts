@@ -3,6 +3,7 @@ import { kickAccess, registrantBoardSession, revokeAccessStmts } from './account
 import { ApiError, json, readBody } from './http';
 import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, settingsOf } from './con';
 import { identifyCore, sessionFor } from './people';
+import { nameModeOf } from './names';
 import { NAME_MAX, NICK_MAX } from './rules';
 import { line, multiline } from './rules';
 import { randomToken, sha256Hex } from './crypto';
@@ -67,6 +68,7 @@ function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: 
   const who = i === 0 ? '' : ' (Person ' + (i + 1) + ')';
   const firstName = line(raw.firstName, 40, 'den Vornamen' + who), lastName = line(raw.lastName, 40, 'den Nachnamen' + who);
   const nickname = line(raw.nickname, 8, 'den Nickname' + who, false);
+  if (!nickname && settingsOf(con).nameMode === 'nick') fail(400, 'Bitte einen Nickname eingeben' + who + ' – auf der Pinnwand dieser Con steht nur der Nickname.');
   const email = String(raw.email ?? '').trim();
   if (email && (!EMAIL.test(email) || email.length > 254)) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben' + who + '.');
   const stay = String(raw.stay) as 'day' | 'night';
@@ -191,7 +193,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
       available: (use.byType.get(t.id) || 0) < t.beds * t.rooms })),
     full: s.maxPeople !== null && use.people >= s.maxPeople,
-    maxPersons: MAX_PERSONS, mailReady: !!(await mailCfg(env)),
+    maxPersons: MAX_PERSONS, mailReady: !!(await mailCfg(env)), nameMode: nameModeOf(con),
   });
 }
 
@@ -346,7 +348,10 @@ export async function boardAccess(req: Request, env: Env, con: ConRow) {
     if (p) return json(await sessionFor(env, con, p));
   }
   if (await boardClosed(env, con)) return json(await registrantBoardSession(env, con, reg.id, r.id)); // geschlossene Pinnwand: über das Konto
-  const res = await identifyCore(req, env, con, { name: b.name, nickname: b.nickname, pin: b.pin, claim: b.claim === true });
+  // Name auf der Pinnwand nach dem Schema der Con: aus Vor- und Nachnamen der Anmeldung („Anna Al.“) bzw. Nickname
+  const res = await identifyCore(req, env, con, nameModeOf(con) === 'frei' ? { name: b.name, nickname: b.nickname, pin: b.pin, claim: b.claim === true } : nameModeOf(con) === 'nick'
+    ? { name: b.name || r.nickname, nickname: b.name || r.nickname, pin: b.pin, claim: b.claim === true }
+    : { firstName: r.first_name, lastName: r.last_name, nickname: b.nickname ?? r.nickname, pin: b.pin, claim: b.claim === true });
   // Eine Pinnwand-Person gehört zu höchstens einer angemeldeten Person
   const other = await env.DB.prepare('SELECT 1 AS x FROM registrants WHERE person_id = ? AND id != ?').bind(res.person.id, r.id).first();
   if (other) {

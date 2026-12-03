@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.19.0 – Dezember 2026
+
+- **Namen nach einem Schema:** Überall, wo man sich auf der Pinnwand einträgt (Tisch eröffnen, Mitspielen, Wiedererkennen, Spiele, Flohmarkt, Mitspieler ohne Handy, Person anlegen), gibt es Vorname und Nachname. Angezeigt wird „Anna Al.“, bei Gleichstand „Anna Alb.“, der Nickname freiwillig in Klammern. Wieder anmelden geht mit Vor- und Nachnamen und PIN.
+- **Nur Nicknamen** (Pinnwand › Personen & PINs): Dann ist der Nickname der Name, Vor- und Nachname werden auf der Pinnwand nicht abgefragt; in der Anmeldung ist der Nickname Pflicht. Bestehende Namen bleiben, ändern geht je Person.
+- **Helfer, ohne Kosten:** eigener Haken je Anmeldung statt Betrag 0 (bisher mit 0 € eingetragene Anmeldungen gelten als Helfer). Schon beim Einladen anhakbar: Die Einladungsmail sagt, dass sie nichts zahlen, die Anmeldeseite zeigt es, und die Anmeldung ist gleich kostenlos.
+- **Ankunft** (Teilnehmende): alle bestätigten Personen alphabetisch, „angekommen“ zum Abhaken, daneben das zugewiesene Zimmer. In der Anmeldeliste gibt es den Haken nicht mehr.
+- **Allergien, vegan, vegetarisch:** „🌾 Allergie!“ hinter dem Namen in der Anmeldeliste (Filter „Mit Allergie“); in Küche und Essensplan oben deutlich mit Namen, auch im Küchen-Ausdruck – ebenso, wer vegan oder vegetarisch isst.
+- **Vergangene Cons:** Die Startseite hat vier Bereiche: laufende und kommende, Entwürfe, vergangene (eine Woche nach dem Ende für alle sichtbar), archivierte (nur Admins). Archiviert wird automatisch; alle anderen sehen bei einer archivierten Con nur „Diese Con ist vorbei“.
+- Einladungen zeigen den aktuellen Stand der Anmeldung (vorher blieb nach dem Öffnen der Anmeldung im selben Fenster „noch nicht offen“ stehen).
+- Datenschutz-Vorlage, Aushang, Orga-Hinweise, Anleitung für Veranstalter und README nachgezogen.
+
 ## 0.18.0 – Dezember 2026
 
 - **Startseite in drei Bereichen:** „Laufende und kommende Cons“, „Entwürfe“ (nur Admins) und „Archivierte Cons“ (neueste zuerst). Archivierte Cons tragen das Abzeichen „Archiviert“, vorbei, aber noch nicht archiviert: „Vorbei“. Admins sehen alle drei Bereiche immer, leere mit kurzem Hinweis.
