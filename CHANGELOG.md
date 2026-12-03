@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.16.1 – Dezember 2026
+
+- **Aushang passt sich an:** Ist die Pinnwand nur für Angemeldete, erklärt er „Anmelden“ mit Benutzername und Passwort, „Einmal anmelden – angemeldet bleiben“ und hilft bei fehlender Zugangs-Mail, vergessenem Passwort und neuem Handy. Offen bleibt es bei Name + PIN.
+- **Orga-Hinweise** nachgezogen: Konten und Zugangs-Mail, wer auf die Pinnwand darf, Person anlegen, Mitspieler aus der Liste, Textbausteine, Teilnehmer-Konten, Bug melden – weiter auf zwei Seiten.
+- **Anleitung für Veranstalter** (PDF): neuer Abschnitt „Teilnehmende, Konten und Pinnwand“, Textbausteine, Bug melden; die PDF-Vorlagen (druck/build_pdfs.py) mit denselben Texten.
+
 ## 0.16.0 – Dezember 2026
 
 - **Pinnwand nur für Angemeldete** (Verwaltung › Personen & PINs › „Wer darf auf die Pinnwand?“): automatisch zu, sobald die Con eine Anmeldung nutzt – oder fest offen/zu. Dann trägt sich niemand mehr selbst mit Name + PIN ein; Teilnehmende melden sich mit ihrem Konto an. Wer noch nicht angemeldet ist, landet beim Tippen auf „Tisch eröffnen“, „Mitspielen“ oder „Spiele eintragen“ gleich bei der Anmeldung.

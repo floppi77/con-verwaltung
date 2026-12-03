@@ -129,30 +129,46 @@ function shell(w, title, c, body, multi) {
 /** Aushang für alle: QR-Code zur Pinnwand, so funktioniert’s, PIN, Hilfe. */
 export function aushang(w, o) {
   const { con, url, logo, qr, kontakt, c } = o;
-  const steps = [
-    con.boardClosed
-      ? ['Anmelden', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b> mit <b>Benutzername</b> und <b>Passwort</b> aus der Zugangs-Mail. Helfer ohne Anmeldung: Name + PIN von der Orga.']
-      : ['Mitspielen', 'Mit deinem <b>Benutzernamen</b> aus der Zugangs-Mail anmelden – ohne Konto <b>„Mitspielen“</b> mit <b>Namen</b> und eigener <b>4-stelliger PIN</b>.'],
+  const zu = !!con.boardClosed; // Pinnwand nur für Angemeldete (Konto) – sonst Name + PIN
+  const steps = zu ? [
+    ['Anmelden', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b>: <b>Benutzername</b> und <b>Passwort</b> aus deiner Zugangs-Mail. Das Handy bleibt angemeldet.'],
+    ['Mitspielen', 'Tisch antippen › <b>„Mitspielen“</b> – oder selbst <b>„Tisch eröffnen“</b> und Mitspieler aus der Liste wählen.'],
+    ['Tisch voll?', '<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.'],
+    ['Absprechen', 'Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? <b>„Nachricht an …“</b> den Ersteller.'],
+    ['Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen. Spiele <b>verkaufen</b> oder kaufen.'],
+    ['Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen der Orga, Essenszeiten und was es gibt. Gibt es eine <b>Essensabfrage</b>, einmal ausfüllen.'],
+  ] : [
+    ['Mitspielen', '<b>„Mitspielen“</b> antippen, <b>Namen</b> und eine eigene <b>4-stellige PIN</b> eintragen. Nickname freiwillig – er steht dann in Klammern dahinter.'],
     ['Tisch eröffnen', '<b>„Tisch eröffnen“</b>: Spiel, Tag, Uhrzeit und Plätze. Noch eine Runde? <b>„Neuer Tisch mit diesen Mitspielern“</b>.'],
     ['Tisch voll?', '<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.'],
     ['Absprechen', 'Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? <b>„Nachricht an …“</b> den Ersteller.'],
     ['Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen. Spiele <b>verkaufen</b> oder kaufen.'],
     ['Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen der Orga, Essenszeiten und was es gibt. Gibt es eine <b>Essensabfrage</b>, einmal ausfüllen.'],
   ];
-  const helps = [
+  const helps = zu ? [
+    ['Keine Zugangs-Mail?', 'Sie kommt, sobald deine Anmeldung <b>bezahlt</b> ist – auch im <b>Spam</b> nachsehen. Sonst die Orga fragen.'],
+    ['Passwort vergessen?', 'Beim Anmelden <b>„Passwort vergessen?“</b> – der Link kommt per Mail. Benutzername vergessen: die Orga fragen.'],
+    ['Neues Handy?', 'Einfach wieder mit <b>Benutzername</b> und <b>Passwort</b> anmelden – deine Tische sind alle noch da.'],
+    ['Keine Benachrichtigung?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.'],
+    ['Seite bleibt leer?', 'Im <b>WhatsApp-Browser</b>: Menü › <b>„Im Browser öffnen“</b>. Sonst Internet prüfen.'],
+  ] : [
     ['Erkennt mich nicht mehr?', 'Mit deinem <b>Namen</b> eintragen und bei <b>„Bist du …?“</b> deine <b>PIN</b> eingeben.'],
     ['„Name ist schon vergeben“', 'Bist du das? Dann <b>PIN</b> eingeben. Sonst eindeutig wählen, z. B. <b>„Chris S.“</b>'],
     ['PIN vergessen?', 'Mit E-Mail: <b>„PIN vergessen?“</b> antippen. Sonst gibt dir die Orga eine neue.'],
     ['Keine Benachrichtigung?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.'],
     ['Seite bleibt leer?', 'Im <b>WhatsApp-Browser</b>: Menü › <b>„Im Browser öffnen“</b>. Sonst Internet prüfen.'],
   ];
+  const tip = zu
+    ? '<b class="t">Einmal anmelden – angemeldet bleiben</b><p>Benutzername und Passwort-Link kommen per Mail, sobald du bezahlt hast – das Konto gilt auch bei künftigen Cons. <b>Tipp:</b> Zum Home-Bildschirm hinzufügen.</p>'
+    : '<b class="t">Deine PIN gut merken!</b><p>Mit Namen und PIN erkennt dich die Pinnwand auf jedem Gerät wieder. <b>Tipp:</b> Zum Home-Bildschirm hinzufügen – dann ist sie mit einem Tipp da. Eine <b>E-Mail</b> (freiwillig) hilft, wenn du die PIN vergisst.</p>';
   shell(w, con.name + ' – Aushang', c, '<div class="page one">' +
     '<div class="band"><img src="' + esc(logo) + '" alt=""><div><div class="kicker">Spieltisch-Pinnwand</div><h1>' + esc(con.name) + '</h1><div class="sub">' + esc(con.subtitle || span(con)) + '</div></div></div>' +
     '<main><div class="hero"><div class="qr">' + qr + '</div><div><h2>Scannen. Partie wählen.<br>Mitspielen.</h2>' +
-    '<p>Alle Spieltische mit freien Plätzen, Räumen und Uhrzeiten – ' + esc(span(con)) + '. Mitspielen, selbst einen Tisch eröffnen, Spiele tauschen. <b>Ohne App, ohne Konto.</b></p>' +
+    '<p>Alle Spieltische mit freien Plätzen, Räumen und Uhrzeiten – ' + esc(span(con)) + '. Mitspielen, selbst einen Tisch eröffnen, Spiele tauschen. ' +
+      (zu ? '<b>Ohne App</b> – mit deinem Zugang aus der Zahlungsbestätigung.' : '<b>Ohne App, ohne Konto.</b>') + '</p>' +
     '<p class="url">' + esc(url.replace(/^https?:\/\//, '')) + '</p></div></div>' +
-    '<h3>So funktioniert’s</h3><div class="steps">' + steps.map(([t, b], i) => '<div class="step' + (i < 2 ? ' first' : '') + '"><b class="t">' + t + '</b><p>' + b + '</p></div>').join('') + '<span class="or">oder</span></div>' +
-    '<div class="pin"><b class="t">Deine PIN gut merken!</b><p>Mit Namen und PIN erkennt dich die Pinnwand auf jedem Gerät wieder. <b>Tipp:</b> Zum Home-Bildschirm hinzufügen – dann ist sie mit einem Tipp da. Eine <b>E-Mail</b> (freiwillig) hilft, wenn du die PIN vergisst.</p></div>' +
+    '<h3>So funktioniert’s</h3><div class="steps">' + steps.map(([t, b], i) => '<div class="step' + (i < 2 ? ' first' : '') + '"><b class="t">' + t + '</b><p>' + b + '</p></div>').join('') + (zu ? '' : '<span class="or">oder</span>') + '</div>' +
+    '<div class="pin">' + tip + '</div>' +
     '<h3>Hilfe, es klappt nicht</h3><div>' + helps.map(([t, b]) => '<div class="help"><b class="t">' + t + '</b>  ' + b + '</div>').join('') + '</div></main>' +
     '<footer><span>Fragen oder Probleme? Sprich ' + esc(kontakt || 'die Orga') + ' an.</span></footer></div>');
 }
@@ -171,41 +187,43 @@ export function orgaHinweise(w, o) {
       '<p class="key"><b>Der QR-Code ist ein Schlüssel:</b> nicht fotografieren lassen, nicht teilen, Blatt nicht liegen lassen. Weitergegeben oder Gerät verloren: Der Admin sperrt den Link unter <b>Einstellungen › Orga-Links</b>.</p></div></div>' : '') +
     '<h3>Zugang</h3>' + table([
       ['Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit Benutzername und Passwort (und, falls eingeschaltet, dem Code aus der Authenticator-App). Dann oben <b>„⚙️ Einstellungen“</b>: die Verwaltungsseite mit allem an einem Ort.'],
+      ['Teilnehmende', 'Mit <b>Konto</b> (Benutzername + Passwort; die Zugangs-Mail kommt automatisch, sobald <b>bezahlt</b>). Ohne Anmeldung: <b>Person anlegen</b> mit PIN.'],
       ['Helfer (Orga-Link)', 'Admin: <b>Einstellungen › Orga-Links</b> › Orga-Link erstellen (mit Bezeichnung, z. B. „Anna“). Wer den Link öffnet, ist auf diesem Gerät im Orga-Modus – ohne Passwort. Sperren geht jederzeit.'],
       ['Wichtig', 'Orga-Links und Admin-Passwörter nie in Gruppen-Chats posten. Zum Teilen der Pinnwand nur die normale Adresse oder den <b>„Teilen“</b>-Knopf benutzen.'],
     ]) +
     '<h3>Was die Verwaltung kann („⚙️ Einstellungen“)</h3>' + table([
       ['Con', '<b>Zeitraum</b> (Beginn/Ende, „Tische eröffnen ab“, Mitspielen nur während der Con), <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Essensplan</b> (Mahlzeiten, Zeiten und was es gibt – normal, vegetarisch, vegan).'],
-      ['Teilnehmende', '<b>Anmeldungen</b> (bezahlt, Warteliste, Bemerkungen), <b>Zimmerplan</b>, <b>Export &amp; Druck</b> (CSV, Teilnehmerliste mit Schlüsseln), <b>Einladungen</b>, <b>Küche</b> (wer isst wann mit), <b>Rundmail</b> an alle Angemeldeten (mit Textbausteinen und Platzhaltern wie {Vorname}).'],
+      ['Teilnehmende', '<b>Anmeldungen</b> (bezahlt, Pinnwand-Zugang schicken, Warteliste, Bemerkungen), <b>Zimmerplan</b>, <b>Export &amp; Druck</b> (CSV, Teilnehmerliste mit Schlüsseln, Namensschilder), <b>Küche</b> (wer isst wann mit), <b>Rundmail</b> und <b>Einladungen</b> (mit Textbausteinen und Platzhaltern wie {Vorname}).'],
       ['Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, Verpflegung und Preise.'],
-      ['Pinnwand', '<b>Spielräume &amp; Tische</b> (Räume, Tisch-Nr., Felder beim Tisch-Eröffnen), <b>Personen &amp; PINs</b> (Namen ändern, neue PIN, löschen), <b>Mitteilungen</b> an alle (mit Push), <b>Essensabfragen</b>, dieser Aushang und die Orga-Hinweise.'],
+      ['Pinnwand', '<b>Spielräume &amp; Tische</b> (Räume, Tisch-Nr., Felder beim Tisch-Eröffnen), <b>Personen &amp; PINs</b> (wer darf auf die Pinnwand, Person anlegen, Namen ändern, neue PIN, löschen), <b>Mitteilungen</b> an alle (mit Push), <b>Essensabfragen</b>, dieser Aushang und die Orga-Hinweise.'],
       ['Nur Admin', 'Orga-Links, Admin-Zugang (Benutzername, Passwort, Zwei-Faktor mit Wiederherstellungscode), <b>Admins</b> (weitere einladen – nur der Haupt-Admin), <b>Teilnehmer-Konten</b> (Zugänge zurücksetzen, löschen, Zwei-Faktor-Einstellung), Daten nach der Con löschen, <b>Bug melden / Wunsch</b> an den Entwickler.'],
     ]) +
     '<h3>Am Tisch (im Orga-Modus)</h3>' + list([
       'Jeden Tisch <b>bearbeiten</b> (Zeit, Dauer, Raum, Plätze, Hinweise), Anmeldung <b>schließen/öffnen</b>, Tisch <b>löschen</b>.',
-      'Personen <b>eintragen</b> (auch vor Con-Beginn, z. B. ohne Handy) und <b>entfernen</b> – die Warteliste rückt automatisch nach; wer Benachrichtigungen an hat, bekommt eine Nachricht.',
+      'Mitspieler <b>eintragen</b> (auch vor Con-Beginn) und <b>entfernen</b> – die Warteliste rückt automatisch nach; wer Benachrichtigungen an hat, bekommt eine Nachricht. Beim Tippen grenzt sich die Liste der Personen ein; ist die Pinnwand nur für Angemeldete, geht nur jemand aus der Liste.',
       '<b>Kneipenquiz</b> und <b>Blood on the Clocktower</b>: <b>Mit-Leitung</b> eintragen (belegt keinen Platz). Kneipenquiz: <b>Gruppen auslosen</b>.',
       'Spiele &amp; Flohmarkt direkt auf der Pinnwand prüfen und unpassende Einträge entfernen. Die Zahl neben jedem mitgebrachten Spiel (Heatmap) zeigt, wie viele es spielen wollen – gut, um Tische zu planen.',
       'Alle Orga-Änderungen stehen im Verlauf des Tisches als <b>„von Orga“</b>.',
     ]) +
     '<h3>Häufige Fälle</h3>' + table([
       ['Wichtige Ansage an alle', 'Einstellungen › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis, bis sie sie geöffnet haben; wer Benachrichtigungen an hat, bekommt sie aufs Handy.'],
-      ['Wer darf auf die Pinnwand?', 'Einstellungen › <b>Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt (oder fest offen/zu). Helfer und Gäste ohne Anmeldung: dort <b>„Person anlegen“</b> mit PIN. Mitspieler werden dann aus der Liste gewählt.'],
-      ['Pinnwand-Zugang', 'Sobald eine Anmeldung <b>bezahlt</b> ist, kommt automatisch eine Mail mit Benutzername und Link zum Passwort-Festlegen. Anmeldungen › Anmeldung › <b>„Zugang (erneut) schicken“</b>; Passwort vergessen: auf der Pinnwand selbst oder Admin › Teilnehmer-Konten › <b>Zugang zurücksetzen</b>.'],
+      ['Wer darf auf die Pinnwand?', '<b>Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt (oder fest offen/zu). Helfer und Gäste: dort <b>„Person anlegen“</b>.'],
+      ['Pinnwand-Zugang', 'Kommt per Mail, sobald <b>bezahlt</b>. Nochmal: Anmeldungen › <b>„Zugang erneut schicken“</b>. Passwort vergessen: selbst auf der Pinnwand oder Teilnehmer-Konten › <b>Zugang zurücksetzen</b>.'],
       ['PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Einstellungen › <b>Personen &amp; PINs</b> › Name › <b>Neue PIN</b> und der Person persönlich sagen.'],
-      ['Person ohne Handy', 'Am Tisch <b>„Mitspieler“</b> › eintragen. Mit eigenem Handy übernimmt sie ihre Einträge später mit ihrem Namen und einer PIN.'],
-      ['Zwei Personen, ein Handy', 'Im Menü <b>„Weitere Person“</b> – jede mit eigenem Namen und eigener PIN.'],
-      ['Name doppelt oder unpassend', 'Namen sind je Con eindeutig, z. B. „Chris S.“ statt „Chris“. Ändern: Personen &amp; PINs › Name.'],
+      ['Person ohne Handy', 'Am Tisch <b>„Mitspieler“</b> › aus der Liste wählen und eintragen. Ist sie nicht angemeldet (z. B. Helfer): erst <b>Personen &amp; PINs › Person anlegen</b>.'],
+      ['Zwei Personen, ein Handy', 'Mit Konto: nacheinander mit beiden Benutzernamen anmelden – beide bleiben auf dem Handy. Ohne Konto: <b>„Weitere Person“</b> mit eigenem Namen und PIN.'],
+      ['Name doppelt oder unpassend', 'Mit Konto vergibt die App den Namen selbst („Anna Al.“, bei Gleichstand „Anna Alb.“). Namen sind je Con eindeutig. Ändern: Personen &amp; PINs › Name.'],
       ['Spaß- oder Doppeleintrag', 'Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.'],
       ['Ankunft und Schlüssel', 'Export &amp; Druck › <b>Teilnehmerliste</b>: Name, ÜN/TG, Zimmer, Essen, bezahlt und Kästchen für da, Schlüssel aus und zurück.'],
       ['Essen für die Küche', 'Einstellungen › <b>Küche</b>: Zahlen je Tag und Mahlzeit (normal, vegetarisch, vegan) aus Anmeldung und Abfragen – zum Drucken.'],
     ]) +
     '<h3>Gut zu wissen</h3>' + list([
-      'Status der Con (Startseite, Admin): <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle, <b>archiviert</b> nur noch lesen. Für die nächste Con: <b>neue Con aus Vorlage</b>.',
+      '<b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle, <b>archiviert</b> nur noch lesen (Startseite). Nächste Con: <b>neue Con aus Vorlage</b>.',
       'Partien bleiben bis <b>1 Std. nach ihrem geplanten Ende</b> auf der Pinnwand, danach im <b>Archiv</b>.',
       'Alle Zeiten gelten in der Zeitzone der Con (Sommer-/Winterzeit automatisch), egal wie das Handy eingestellt ist.',
       'Die Pinnwand aktualisiert sich live – kein Neuladen nötig.',
       '<b>„Will ich spielen“</b> bei mitgebrachten Spielen: nur wer bestätigt angemeldet ist und bezahlt hat (ohne Anmeldung: alle auf der Pinnwand). Sichtbar ist nur die Anzahl, keine Namen.',
+      '<b>Konten</b> gelten über die Con hinaus, bis die Person oder der Admin sie löscht – „Daten nach der Con löschen“ lässt sie stehen.',
     ]) + '</main>' +
     '<footer><span>' + (orgaUrl ? 'Vertraulich – nur für die Orga der ' : 'Für die Orga der ') + esc(con.name) + '.</span></footer>';
   const foot = (orgaUrl ? 'Vertraulich – nur für die Orga der ' : 'Orga-Hinweise · ') + con.name;
