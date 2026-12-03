@@ -145,24 +145,38 @@ function setHeader(c) {
   $('con-logo').src = c.logoUrl || '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t);
 }
 const narrow = () => matchMedia('(max-width:760px)').matches;
-/** Reihenfolge in der Navigation: Con, Teilnehmende, Anmeldung einrichten, Pinnwand (Admin extra). */
+/** Reihenfolge in der Navigation: Con, Anmeldung einrichten, Teilnehmende, Pinnwand, Admin. Jede Gruppe klappt einzeln auf. */
 const PEOPLE_ORDER = ['anmeldungen', 'zimmerplan', 'export', 'kueche', 'rundmail', 'einladungen'];
 function navOrder() {
   const by = g => SECTIONS.filter(s => (s.group || 'reg') === g);
-  return [['con', 'Con', by('con')], ['people', 'Teilnehmende', by('people').sort((a, b) => PEOPLE_ORDER.indexOf(a.id) - PEOPLE_ORDER.indexOf(b.id))],
-    ['reg', 'Anmeldung einrichten', by('reg')], ['pin', 'Pinnwand', by('pin')]];
+  return [['con', 'Con', '🗓️', by('con'), 'Zeitraum, Name & Aussehen, Essensplan'],
+    ['reg', 'Anmeldung einrichten', '📝', by('reg'), 'Das Anmeldeformular: Plätze, Zimmer, Preise, Texte'],
+    ['people', 'Teilnehmende', '👥', by('people').sort((a, b) => PEOPLE_ORDER.indexOf(a.id) - PEOPLE_ORDER.indexOf(b.id)), 'Anmeldungen, Zimmerplan, Küche, Mails'],
+    ['pin', 'Pinnwand', '📌', by('pin'), 'Räume, Personen, Mitteilungen, Aushang'],
+    ...(isAdmin ? [['admin', 'Admin', '🛡️', by('admin'), 'Zugänge, Admins, Konten, Daten löschen']] : [])];
 }
-const current = () => SECTIONS.find(s => s.id === location.hash.slice(1)) || (narrow() ? null : navOrder()[0][2][0]);
+const current = () => SECTIONS.find(s => s.id === location.hash.slice(1)) || (narrow() ? null : navOrder()[0][3][0]);
+/** Aufgeklappte Gruppe: anfangs keine; beim Öffnen über einen Link (#bereich) die Gruppe dieses Bereichs. */
+let openGroup = (SECTIONS.find(s => s.id === location.hash.slice(1)) || {}).group;
+if (openGroup === undefined && SECTIONS.some(s => s.id === location.hash.slice(1))) openGroup = 'reg';
 
 function renderNav() {
-  const nav = $('nav'), cur = current();
+  const nav = $('nav'), cur = current(), curGroup = cur ? (cur.group || 'reg') : null;
+  const chev = () => el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' });
   const link = s => el('a', { href: '#' + s.id, 'aria-current': cur && cur.id === s.id ? 'page' : null },
-      el('span', { class: 'ic', 'aria-hidden': 'true', text: s.ic }), el('span', null, s.title, el('small', { text: s.sub })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
-  const out = (href, ic, title, sub) => el('a', { href }, el('span', { class: 'ic', 'aria-hidden': 'true', text: ic }), el('span', null, title, el('small', { text: sub })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
-  nav.replaceChildren(...navOrder().flatMap(([g, title, list]) => [el('h3', { text: title }), ...list.map(link)]),
-    out('/c/' + SLUG + '#spiele', '📦', 'Spiele & Flohmarkt', 'Prüfen und entfernen – direkt auf der Pinnwand'),
-    ...(isAdmin ? [el('h3', { text: 'Admin' }), ...SECTIONS.filter(s => s.group === 'admin').map(link), out('/', '🏠', 'Alle Cons', 'Übersicht, neue Con anlegen'),
-      out('/#/feedback', '🐞', 'Bug melden / Wunsch', 'Fehler oder Idee an den Entwickler')] : []));
+      el('span', { class: 'ic', 'aria-hidden': 'true', text: s.ic }), el('span', null, s.title, el('small', { text: s.sub })), chev());
+  const out = (href, ic, title, sub) => el('a', { href }, el('span', { class: 'ic', 'aria-hidden': 'true', text: ic }), el('span', null, title, el('small', { text: sub })), chev());
+  const extra = { pin: [out('/c/' + SLUG + '#spiele', '📦', 'Spiele & Flohmarkt', 'Prüfen und entfernen – direkt auf der Pinnwand')],
+    admin: [out('/', '🏠', 'Alle Cons', 'Übersicht, neue Con anlegen'), out('/#/feedback', '🐞', 'Bug melden / Wunsch', 'Fehler oder Idee an den Entwickler')] };
+  nav.replaceChildren(el('p', { class: 'vw-navhint', text: 'Gruppe antippen, um sie auf- oder zuzuklappen.' }), ...navOrder().map(([g, title, ic, list, sub]) => {
+    const open = openGroup === g, id = 'nav-' + g;
+    return el('div', { class: 'vw-group' + (open ? ' open' : '') + (g === curGroup ? ' here' : '') },
+      el('button', { type: 'button', class: 'vw-ghead', 'aria-expanded': String(open), 'aria-controls': id,
+        onclick: () => { openGroup = open ? null : g; renderNav(); nav.querySelector('[aria-controls="' + id + '"]').focus(); } },
+        el('span', { class: 'ic', 'aria-hidden': 'true', text: ic }), el('span', { class: 'vw-gtitle' }, el('b', { text: title }), el('small', { text: sub })),
+        el('span', { class: 'vw-gcount', text: String(list.length + (extra[g] || []).length) }), el('span', { class: 'vw-gchev', 'aria-hidden': 'true', text: '›' })),
+      el('div', { class: 'vw-gitems', id, hidden: !open }, ...list.map(link), ...(extra[g] || [])));
+  }));
 }
 function render() {
   if (!data) return;
@@ -187,7 +201,7 @@ function route() {
   const nav = $('nav'), a = !narrow() && nav.querySelector('[aria-current=page]');
   if (a && (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight)) nav.scrollTop = a.offsetTop - 12;
 }
-window.addEventListener('hashchange', () => { route(); const m = $('main'); if (current() && narrow()) m.focus({ preventScroll: true }); });
+window.addEventListener('hashchange', () => { const c = SECTIONS.find(s => s.id === location.hash.slice(1)); if (c) openGroup = c.group || 'reg'; route(); const m = $('main'); if (current() && narrow()) m.focus({ preventScroll: true }); });
 matchMedia('(max-width:760px)').addEventListener('change', render);
 
 /** Adresse der Anmeldeseite zum Weitergeben (Orga sieht sie auch, solange die Anmeldung aus ist). */

@@ -154,7 +154,8 @@ def build():
              'GitHub-Adresse eintragen, <b>„Update-Funktion einrichten“</b>, auf GitHub <b>„Commit changes“</b> – einmalig, eine Minute.')
     y = step(y, 5, 'Admin-Zugang absichern',
              'Die Pinnwand der Con liegt unter <b>…/c/&lt;kürzel&gt;</b>. Dort ganz unten <b>„Admin-Anmeldung“</b>, danach oben '
-             '<b>„Einstellungen“</b> (Zahnrad) – das öffnet die <b>Verwaltungsseite</b> (am Handy erst die Liste der Bereiche). Unter '
+             '<b>„Einstellungen“</b> (Zahnrad) – das öffnet die <b>Verwaltungsseite</b>. Links stehen fünf Gruppen: <b>Con</b>, <b>Anmeldung einrichten</b>, '
+             '<b>Teilnehmende</b>, <b>Pinnwand</b> und <b>Admin</b>; ein Klick klappt eine Gruppe auf (am Handy als Liste). Unter '
              '<b>Admin › Admin-Zugang</b> die <b>Zwei-Faktor-Anmeldung</b> mit einer Authenticator-App einschalten (wird auch gleich nach der Einrichtung angeboten) '
              'und den <b>Wiederherstellungscode</b> ausdrucken. Mehr Admins? Unter <b>Admin › Admins</b> einladen: Jede Person bekommt einen '
              'Einladungslink und legt ihr eigenes Passwort fest.')
@@ -211,7 +212,7 @@ def build():
         '<b>Keine</b> vorhandenen Dateien überschreiben (etwa icon-192.png).',
         'Die Adresse ist dann <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev/eigenes-logo.png</b> – einmal im Browser öffnen: '
         'Es muss nur das Bild erscheinen.',
-        'Eintragen: Pinnwand › <b>Einstellungen › Name &amp; Aussehen</b> › <b>Logo-Adresse</b> bzw. <b>Favicon-Adresse</b>. Die Vorschau '
+        'Eintragen: Verwaltung › <b>Con › Name &amp; Aussehen</b> › <b>Logo-Adresse</b> bzw. <b>Favicon-Adresse</b>. Die Vorschau '
         'daneben zeigt, ob es klappt. Speichern.',
     ])
     y = box(y, 'Andere Ablageorte',

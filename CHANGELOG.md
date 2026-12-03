@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.17.0 – Dezember 2026
+
+- **Übersichtlicheres Menü in der Verwaltung:** Links stehen nur noch die fünf Gruppen **Con**, **Anmeldung einrichten**, **Teilnehmende**, **Pinnwand** und **Admin**, jede mit einer kurzen Zeile, was drin ist, und der Zahl der Bereiche. Ein Klick klappt eine Gruppe auf und die anderen zu. „Anmeldung einrichten“ steht jetzt vor „Teilnehmende“. Am Handy dieselbe Liste mit großen Feldern; „‹ Alle Bereiche“ führt zurück, die zuletzt offene Gruppe bleibt offen. Wer über einen Link direkt in einen Bereich springt, sieht dessen Gruppe aufgeklappt.
+- „Spiele & Flohmarkt“ steht jetzt in der Gruppe Pinnwand, „Alle Cons“ und „Bug melden / Wunsch“ in der Gruppe Admin.
+- **Orga-Hinweise, Anleitung für Veranstalter und README** beschreiben das neue Menü; alle Wege heißen jetzt so wie im Menü (z. B. „Pinnwand › Mitteilungen“, „Admin › Orga-Links“). Korrigiert: Logo und Favicon stehen unter „Con › Name & Aussehen“.
+
 ## 0.16.1 – Dezember 2026
 
 - **Aushang passt sich an:** Ist die Pinnwand nur für Angemeldete, erklärt er „Anmelden“ mit Benutzername und Passwort, „Einmal anmelden – angemeldet bleiben“ und hilft bei fehlender Zugangs-Mail, vergessenem Passwort und neuem Handy. Offen bleibt es bei Name + PIN.

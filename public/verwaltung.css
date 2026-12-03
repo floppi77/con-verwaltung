@@ -10,6 +10,24 @@
 .vw-nav{position:sticky;top:76px;display:grid;gap:4px;align-content:start;max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px;padding-bottom:56px}
 .vw-nav h3{margin:14px 10px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
 .vw-nav h3:first-child{margin-top:0}
+/* Gruppen: Kopf zum Auf- und Zuklappen, darunter die Bereiche */
+.vw-group{display:grid;gap:4px}
+.vw-ghead{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 12px;border:0;border-radius:12px;background:none;cursor:pointer;text-align:left;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.vw-ghead .ic{width:28px;text-align:center;font-size:18px;flex:none;letter-spacing:0}
+.vw-ghead:hover{background:var(--surface-2);color:var(--text)}
+.vw-ghead:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.vw-gtitle{flex:1;min-width:0;display:grid}
+.vw-gtitle b{font-weight:800}
+.vw-gtitle small{text-transform:none;letter-spacing:0;font-weight:500;font-size:12.5px;line-height:1.3;color:var(--muted)}
+.vw-navhint{margin:0 12px 4px;font-size:12.5px;color:var(--faint)}
+.vw-gcount{font-size:12px;font-weight:700;letter-spacing:0;color:var(--faint);min-width:22px;text-align:center;padding:1px 6px;border-radius:999px;background:var(--surface-2)}
+.vw-gchev{color:var(--faint);font-size:18px;letter-spacing:0;transition:transform .15s;display:inline-block}
+.vw-group.open .vw-gchev{transform:rotate(90deg)}
+.vw-group.open .vw-ghead{color:var(--text)}
+.vw-group.here:not(.open) .vw-ghead{color:var(--brand-ink);background:var(--brand-soft)}
+.vw-gitems{display:grid;gap:4px;padding:0 0 8px 8px;border-left:2px solid var(--border);margin-left:24px}
+.vw-gitems[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.vw-gchev{transition:none}}
 .vw-nav a{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border-radius:12px;color:var(--text);text-decoration:none;font-weight:600}
 .vw-nav a .ic{width:28px;text-align:center;font-size:18px;flex:none}
 .vw-nav a small{display:block;font-weight:500;color:var(--muted);font-size:12.5px;line-height:1.3}
@@ -87,6 +105,9 @@
   .vw-nav{position:static;max-height:none;overflow:visible;padding-right:0;padding-bottom:24px}
   .vw-nav a{min-height:58px;background:var(--surface);border:1px solid var(--border)}
   .vw-nav a .chev{display:inline}
+  .vw-ghead{min-height:58px;background:var(--surface);border:1px solid var(--border);font-size:14px}
+  .vw-gitems{margin-left:12px;padding-left:10px}
+  .vw-nav{gap:8px}
   .vw:not(.list) .vw-nav{display:none}
   .vw.list .vw-main{display:none}
   .vw-crumb{display:inline-flex}

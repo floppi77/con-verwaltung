@@ -9,7 +9,7 @@ Aufruf:
   python3 druck/build_pdfs.py https://<instanz>/c/<slug> [--kontakt "Anna, Ben oder Chris"]
                                [--logo bild.png] [--orga-link "https://<instanz>/c/<slug>?admin=…"]
 
---orga-link druckt den QR-Code eines Orga-Links (Einstellungen › Orga-Links) auf die Orga-Hinweise.
+--orga-link druckt den QR-Code eines Orga-Links (Verwaltung › Admin › Orga-Links) auf die Orga-Hinweise.
 Das Blatt ist dann ein Schlüssel: nicht aushängen, nicht ins Repo legen (druck/*.pdf ist ausgeschlossen).
 Benötigt: reportlab, Pillow, Noto-Schriften (/usr/share/fonts/noto).
 """
@@ -399,7 +399,7 @@ def build_orga(logo, con, url, slug, orga_url):
                      '<b>Einstellungen</b> und <b>Beenden</b>. Der Modus bleibt auf diesem Gerät, bis du <b>„Beenden“</b> tippst.',
                   rx, yy - 2.5 * mm, rw, style(9.6, 'Sans', TEXT, 12.9))
         yy = para(c, '<b>Der QR-Code ist ein Schlüssel:</b> nicht fotografieren lassen, nicht teilen, Blatt nicht liegen lassen. '
-                     'Weitergegeben oder Gerät verloren: Der Admin sperrt den Link unter <b>Einstellungen › Orga-Links</b>.',
+                     'Weitergegeben oder Gerät verloren: Der Admin sperrt den Link unter <b>Admin › Orga-Links</b>.',
                   rx, yy - 2.5 * mm, rw, style(9.1, 'Sans', LIVE, 12.2))
         y = min(y - qs - 16 * mm, yy - 6 * mm)
     else:
@@ -408,10 +408,10 @@ def build_orga(logo, con, url, slug, orga_url):
     y = heading(y, 'Zugang')
     y = table(y, [
         ('Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit Benutzername und Passwort. Dann oben '
-                  '<b>Einstellungen</b>: die Verwaltungsseite mit allem an einem Ort. Startseite der Instanz: alle Cons, neue Con anlegen.'),
+                  '<b>Einstellungen</b>: die Verwaltungsseite. Links fünf Gruppen – antippen klappt sie auf. Startseite der Instanz: alle Cons, neue Con anlegen.'),
         ('Teilnehmende', 'Mit <b>Konto</b> (Benutzername + Passwort; die Zugangs-Mail kommt automatisch, sobald <b>bezahlt</b>). '
                          'Ohne Anmeldung: <b>Person anlegen</b> mit PIN.'),
-        ('Helfer (Orga-Link)', 'Admin: <b>Einstellungen › Orga-Links › Orga-Link erstellen</b> (mit Bezeichnung, z. B. „Anna“). '
+        ('Helfer (Orga-Link)', '<b>Admin › Orga-Links › Orga-Link erstellen</b> (mit Bezeichnung, z. B. „Anna“). '
                                'Wer den Link öffnet, ist auf diesem Gerät im Orga-Modus – ohne Passwort. Sperren geht jederzeit.'),
         ('Wichtig', 'Orga-Links und Admin-Passwörter nie in Gruppen-Chats posten. Zum Teilen der Pinnwand nur '
                     'die normale Adresse oder den <b>„Teilen“</b>-Knopf benutzen.'),
@@ -419,21 +419,19 @@ def build_orga(logo, con, url, slug, orga_url):
 
     y = heading(y, 'Was unter „Einstellungen“ geht')
     y = table(y, [
-        ('Con', '<b>Zeitraum</b>, Beginn/Ende, <b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>; <b>Essensplan</b> mit Zeiten und was es gibt; '
-                              'Name, Farbschema, Logo und Favicon (direkte Bildadresse mit https://).'),
-        ('Spielräume &amp; Tische', 'Räume anlegen, umbenennen (Tische ziehen mit), sortieren, löschen; Felder beim Tisch-Eröffnen, z. B. Tisch-Nr.'),
-        ('Personen &amp; PINs', '<b>Wer darf auf die Pinnwand</b> (automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt), '
-                                   '<b>Person anlegen</b> (Helfer, Gäste), Namen ändern, <b>neue PIN</b>, Personen löschen.'),
+        ('Con', '<b>Zeitraum</b> (Beginn/Ende, <b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>), '
+                '<b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Essensplan</b> mit Zeiten und was es gibt.'),
+        ('Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, '
+                                 'Verpflegung und Preise.'),
         ('Teilnehmende', '<b>Anmeldungen</b> (bezahlt, <b>Pinnwand-Zugang schicken</b>), Zimmerplan, Export &amp; Druck, Küche, '
                          '<b>Rundmail</b> und <b>Einladungen</b> mit Textbausteinen ({Vorname}, {Con-Datum} …).'),
-        ('Mitteilungen', '<b>Mitteilungen</b> an alle (Hinweis auf der Pinnwand, Push an alle mit Benachrichtigungen).'),
-        ('Essensabfragen', 'Tage und Mahlzeiten wählen (auch <b>ganzer Tag</b>), vegetarisch/vegan, „offen ab“ – auch vor der Con. '
-                             'Schluss je Mahlzeit (Standard 21 Uhr am Vortag). <b>Auswertung</b> mit Namen und Summen, als CSV.'),
-        ('Spiele &amp; Flohmarkt', 'Direkt auf der Pinnwand: mitgebrachte Spiele und Flohmarkt-Angebote prüfen, unpassende entfernen. '
-                                   'Die Zahl neben jedem Spiel (Heatmap) zeigt, wie viele es spielen wollen.'),
-        ('Nur Admin', 'Orga-Links (Helfer-Zugänge erstellen und sperren); Admin-Zugang (Benutzername, Passwort, '
-                      'Zwei-Faktor mit Wiederherstellungscode); <b>Admins</b> einladen (nur der Haupt-Admin); <b>Teilnehmer-Konten</b> '
-                      '(zurücksetzen, löschen, Zwei-Faktor aus/freiwillig/Pflicht); Daten nach der Con löschen; <b>Bug melden / Wunsch</b>.'),
+        ('Pinnwand', '<b>Spielräume &amp; Tische</b> (Räume, Tisch-Nr.), <b>Personen &amp; PINs</b> (wer darf auf die Pinnwand, '
+                     '<b>Person anlegen</b>, neue PIN), <b>Mitteilungen</b> an alle (mit Push), <b>Essensabfragen</b> (Tage, Mahlzeiten, '
+                     'Schluss, Auswertung als CSV), Aushang &amp; Orga-Hinweise, <b>Spiele &amp; Flohmarkt</b> (prüfen, entfernen; '
+                     'die Zahl neben jedem Spiel zeigt, wie viele es spielen wollen).'),
+        ('Admin', 'Nur für Admins: Orga-Links (Helfer-Zugänge erstellen und sperren); Admin-Zugang (Benutzername, Passwort, '
+                  'Zwei-Faktor mit Wiederherstellungscode); <b>Admins</b> einladen (nur der Haupt-Admin); <b>Teilnehmer-Konten</b> '
+                  '(zurücksetzen, löschen, Zwei-Faktor aus/freiwillig/Pflicht); Daten nach der Con löschen; <b>Bug melden / Wunsch</b>.'),
     ], lw=52 * mm)
 
     y = heading(y, 'Am Tisch (im Orga-Modus)')
@@ -449,14 +447,14 @@ def build_orga(logo, con, url, slug, orga_url):
 
     y = heading(y, 'Häufige Fälle')
     y = table(y, [
-        ('Wichtige Ansage an alle', 'Einstellungen › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis, '
+        ('Wichtige Ansage an alle', 'Pinnwand › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis, '
                                     'bis sie sie geöffnet haben; wer Benachrichtigungen an hat, bekommt sie aufs Handy.'),
-        ('Pinnwand-Zugang', 'Kommt per Mail, sobald <b>bezahlt</b>. Nochmal: Anmeldungen › <b>„Zugang erneut schicken“</b>. '
-                            'Passwort vergessen: selbst auf der Pinnwand oder Teilnehmer-Konten › <b>Zugang zurücksetzen</b>.'),
-        ('PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Personen &amp; PINs › Name › '
-                          '<b>Neue PIN</b> und der Person persönlich sagen.'),
+        ('Pinnwand-Zugang', 'Kommt per Mail, sobald <b>bezahlt</b>. Nochmal: Teilnehmende › Anmeldungen › <b>„Zugang erneut schicken“</b>. '
+                            'Passwort vergessen: selbst auf der Pinnwand oder Admin › Teilnehmer-Konten.'),
+        ('PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Pinnwand › Personen &amp; PINs › '
+                          '<b>Neue PIN</b>, persönlich sagen.'),
         ('Person ohne Handy', 'Am Tisch <b>„Mitspieler“</b> › aus der Liste wählen und eintragen. Nicht angemeldet (z. B. Helfer): '
-                              'erst <b>Personen &amp; PINs › Person anlegen</b>.'),
+                              'erst <b>Pinnwand › Personen &amp; PINs › Person anlegen</b>.'),
         ('Zwei Personen, ein Handy', 'Mit Konto: nacheinander mit beiden Benutzernamen anmelden. Ohne Konto: <b>„Weitere Person“</b> '
                                      'mit eigenem Namen und PIN.'),
         ('Name doppelt oder unpassend', 'Mit Konto vergibt die App den Namen („Anna Al.“, bei Gleichstand „Anna Alb.“). '
@@ -464,7 +462,7 @@ def build_orga(logo, con, url, slug, orga_url):
         ('Spaß- oder Doppeleintrag', 'Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.'),
         ('Mitspielen vor Con-Beginn', 'Geht erst ab Beginn, wenn „Mitspielen nur während der Con“ an ist (Karten zeigen „Anmeldung ab …“). '
                                       'Die Orga kann immer eintragen.'),
-        ('Essen für die Küche', 'Einstellungen › <b>Küche</b>: Zahlen je Tag und Mahlzeit (normal, vegetarisch, vegan) aus Anmeldung und Abfragen – zum Drucken.'),
+        ('Essen für die Küche', 'Teilnehmende › <b>Küche</b>: Zahlen je Tag und Mahlzeit (normal, vegetarisch, vegan) aus Anmeldung und Abfragen – zum Drucken.'),
     ])
 
     y = heading(y, 'Gut zu wissen')
