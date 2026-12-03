@@ -36,7 +36,7 @@ export async function purgeOverview(req: Request, env: Env, old: ConRow) {
     regs: {
       purgedMs: s.purgedMs || 0,
       total: await n('SELECT COUNT(*) AS n FROM registrations WHERE con_id = ?'),
-      keep: await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist')"),
+      keep: await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'purged')"),
     },
     board: {
       purgedMs: (settingsOf(con) as unknown as { boardPurgedMs?: number }).boardPurgedMs || 0,
@@ -53,7 +53,7 @@ async function check(req: Request, env: Env, con: ConRow) {
 
 export async function purgeRegistrations(req: Request, env: Env, con: ConRow) {
   await check(req, env, con);
-  const keep = "invite_ok = 1 AND status IN ('confirmed', 'waitlist')";
+  const keep = "invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'purged')";
   const s = await loadRegSettings(env, con);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM mailing_recipients WHERE con_id = ?').bind(con.id),
@@ -67,7 +67,7 @@ export async function purgeRegistrations(req: Request, env: Env, con: ConRow) {
     env.DB.prepare(`UPDATE registrants SET nickname = '', email = NULL, days = '[]', lodging_type_id = NULL, lodging_id = NULL, meals = 0, diet = 'normal',
       allergies = '', roommate_wish = '', person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '' WHERE con_id = ?`).bind(con.id),
     env.DB.prepare(`UPDATE registrations SET token_hash = 'geloescht:' || id, note = '', orga_note = '', amount = 0, amount_override = NULL, paid_ms = NULL, paid_amount = NULL,
-      access_sent_ms = 2 WHERE con_id = ?`).bind(con.id), // 2 = nie: übrige Zeilen sind nur noch für Einladungen da
+      access_sent_ms = 2, status = 'purged' WHERE con_id = ?`).bind(con.id), // nur noch Quelle für Einladungen: zählt nirgends als angemeldet
     env.DB.prepare('UPDATE reg_settings SET data = ?, updated_ms = ? WHERE con_id = ?').bind(JSON.stringify({ ...s, enabled: false, purgedMs: Date.now() }), Date.now(), con.id),
   ]);
   return purgeOverview(req, env, con);

@@ -202,7 +202,7 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   if (!orga) { await checkLock(env, ipKey, 'Zu viele Anmeldungen von diesem Gerät. Bitte später noch einmal versuchen.'); }
   const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
   const f = formIn(await readBody(req), s, con, types);
-  const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status != 'cancelled'").bind(con.id, f.email).first();
+  const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, f.email).first();
   if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern – oder lass dir den Link neu schicken.', { exists: true });
   if (!orga) await recordFail(env, ipKey, 10, 3600e3);
   const status = fits(s, types, await usage(env, con), f.persons) ? 'confirmed' : 'waitlist';
@@ -245,7 +245,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
   const f = formIn(await readBody(req), s, con, types);
   if (f.email !== reg.email) {
-    const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status != 'cancelled' AND id != ?").bind(con.id, f.email, reg.id).first();
+    const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged') AND id != ?").bind(con.id, f.email, reg.id).first();
     if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine andere Anmeldung.');
   }
   // Bestätigte Anmeldung: Platz und Betten müssen weiter reichen (ohne die eigene Belegung gerechnet)
@@ -311,7 +311,7 @@ export async function resendLink(req: Request, env: Env, con: ConRow, url: URL) 
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   await recordFail(env, ipKey, 5, 3600e3);
   const done = json({ ok: true, message: 'Falls es mit dieser E-Mail-Adresse eine Anmeldung gibt, kommt gleich ein neuer Link. Der bisherige Link gilt dann nicht mehr.' });
-  const reg = await env.DB.prepare("SELECT * FROM registrations WHERE con_id = ? AND email = ? AND status != 'cancelled'").bind(con.id, email).first<RegRow>();
+  const reg = await env.DB.prepare("SELECT * FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, email).first<RegRow>();
   if (!reg || !(await mailCfg(env))) return done;
   const token = randomToken();
   await env.DB.prepare('UPDATE registrations SET token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();

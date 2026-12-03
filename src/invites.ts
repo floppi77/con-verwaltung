@@ -30,10 +30,10 @@ async function requireAdmin(req: Request, env: Env, con: ConRow) {
 async function candidates(env: Env, con: ConRow, fromId: string) {
   return (await env.DB.prepare(`
     SELECT r.email, r.id AS reg_id, MIN(r.created_ms) AS first_ms FROM registrations r
-    WHERE r.con_id = ?1 AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist')
+    WHERE r.con_id = ?1 AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'purged')
       AND r.email NOT IN (SELECT email FROM invite_optout)
       AND r.email NOT IN (SELECT email FROM invites WHERE con_id = ?2)
-      AND r.email NOT IN (SELECT email FROM registrations WHERE con_id = ?2 AND status != 'cancelled')
+      AND r.email NOT IN (SELECT email FROM registrations WHERE con_id = ?2 AND status NOT IN ('cancelled', 'purged'))
     GROUP BY r.email`).bind(fromId, con.id).all<{ email: string; reg_id: string }>()).results;
 }
 
@@ -45,11 +45,11 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
   const sources = [];
   for (const c of cons) {
     const n = (await candidates(env, con, c.id)).length;
-    const all = await env.DB.prepare(`SELECT COUNT(DISTINCT email) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist')`).bind(c.id).first<{ n: number }>();
+    const all = await env.DB.prepare(`SELECT COUNT(DISTINCT email) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'purged')`).bind(c.id).first<{ n: number }>();
     if (all?.n) sources.push({ slug: c.slug, name: c.name, firstDay: c.first_day, lastDay: c.last_day, consented: all.n, open: n });
   }
   const list = (await env.DB.prepare(`SELECT i.email, i.persons, i.status, i.created_ms, i.sent_ms, i.tries,
-      EXISTS (SELECT 1 FROM registrations r WHERE r.con_id = i.con_id AND r.email = i.email AND r.status != 'cancelled') AS registered,
+      EXISTS (SELECT 1 FROM registrations r WHERE r.con_id = i.con_id AND r.email = i.email AND r.status NOT IN ('cancelled', 'purged')) AS registered,
       EXISTS (SELECT 1 FROM invite_optout o WHERE o.email = i.email) AS optout
     FROM invites i WHERE i.con_id = ? ${o.admin ? '' : 'AND i.from_con_id IS NULL'} ORDER BY i.created_ms DESC, i.email`).bind(con.id).all<Record<string, any>>()).results;
   const s = await loadRegSettings(env, con), left = await mailLeft(env);
@@ -110,7 +110,7 @@ export async function processInvites(env: Env, max = INVITE_BATCH): Promise<{ se
   for (const inv of rows) {
     const done = (st: string, extra = '', ...vals: unknown[]) => env.DB.prepare(`UPDATE invites SET status = ?, claim_id = NULL${extra} WHERE id = ? AND claim_id = ?`).bind(st, ...vals, inv.id, claim).run();
     if (await env.DB.prepare('SELECT 1 AS x FROM invite_optout WHERE email = ?').bind(inv.email).first()
-      || await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND email = ? AND status != 'cancelled'").bind(inv.con_id, inv.email).first()) {
+      || await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(inv.con_id, inv.email).first()) {
       await done('skipped'); res.skipped++; continue;
     }
     if (!cons.has(inv.con_id)) { const c = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(inv.con_id).first<ConRow>(); if (c) cons.set(c.id, c); }
@@ -179,7 +179,7 @@ export async function inviteManual(req: Request, env: Env, con: ConRow) {
     seen.add(email);
     const firstName = line(e.firstName, 40, 'den Vornamen', false), lastName = line(e.lastName, 40, 'den Nachnamen', false);
     if (await env.DB.prepare('SELECT 1 AS x FROM invite_optout WHERE email = ?').bind(email).first()) { skipped.push({ email, reason: 'möchte keine Einladungen' }); continue; }
-    if (await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND email = ? AND status != 'cancelled'").bind(con.id, email).first()) { skipped.push({ email, reason: 'schon angemeldet' }); continue; }
+    if (await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, email).first()) { skipped.push({ email, reason: 'schon angemeldet' }); continue; }
     entries.push({ email, persons: JSON.stringify(firstName || lastName ? [{ firstName, lastName, nickname: '' }] : []) });
   }
   if (mode === 'mail' && !(await mailCfg(env))) fail(409, 'Der E-Mail-Versand ist noch nicht eingerichtet – du kannst aber einen Link erzeugen und selbst weitergeben.');

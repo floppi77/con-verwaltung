@@ -379,6 +379,7 @@ const plus1 = d => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().
 const whenTxt = ms => new Date(ms).toLocaleString('de-DE', { timeZone: list.timeZone, weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 const fullName = p => p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '');
 function nightsTxt(days) {
+  if (!days || !days.length) return 'keine Nächte';
   const n = days.length, run = days.every((d, i) => !i || plus1(days[i - 1]) === d);
   return run ? fmtDate(days[0]) + ' – ' + fmtDate(plus1(days[n - 1])) + ' (' + n + (n === 1 ? ' Nacht' : ' Nächte') + ')' : days.map(fmtDate).join(', ') + ' (Anreise)';
 }

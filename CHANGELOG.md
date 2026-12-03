@@ -11,6 +11,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - Verwaltung: je Anmeldung Stand des Zugangs und **„Zugang (erneut) schicken“** (ohne Mailversand: Links zum Weitergeben); **„Zugang an alle schicken“** für bezahlte Anmeldungen von vor den Konten; Admin › **Teilnehmer-Konten** (zurücksetzen, löschen).
 - Storno oder gelöschte Anmeldung beendet den Zugang zu dieser Con; das Konto bleibt. Datenschutz-Vorlage ergänzt.
 - Startseite: „E-Mail-Versand ändern“, wenn er schon eingerichtet ist, mit deutlichem ✓.
+- **Behoben:** Nach „Anmeldedaten löschen“ blieben Anmeldungen und Zimmerplan bei „Lädt …“ hängen. Gelöschte Anmeldungen haben jetzt einen eigenen Status: Sie zählen nirgends mehr als angemeldet (Liste, Plätze, Rundmail, Zugang) und dienen nur noch als Quelle für Einladungen.
 - Die Pinnwand bleibt in dieser Version offen wie bisher (Name + PIN geht weiter).
 
 ## 0.14.0 – Dezember 2026

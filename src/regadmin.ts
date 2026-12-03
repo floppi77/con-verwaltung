@@ -23,8 +23,8 @@ interface Per { id: string; registration_id: string; sort: number; first_name: s
 
 async function loadAll(env: Env, con: ConRow) {
   const [regs, pers, types, rooms, board] = await Promise.all([
-    env.DB.prepare('SELECT * FROM registrations WHERE con_id = ? ORDER BY created_ms').bind(con.id).all<Reg>(),
-    env.DB.prepare('SELECT * FROM registrants WHERE con_id = ? ORDER BY registration_id, sort').bind(con.id).all<Per>(),
+    env.DB.prepare("SELECT * FROM registrations WHERE con_id = ? AND status != 'purged' ORDER BY created_ms").bind(con.id).all<Reg>(),
+    env.DB.prepare("SELECT p.* FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.con_id = ? AND g.status != 'purged' ORDER BY p.registration_id, p.sort").bind(con.id).all<Per>(),
     env.DB.prepare('SELECT id, name, short, beds, sort FROM lodging_types WHERE con_id = ? ORDER BY sort, name').bind(con.id).all<{ id: string; name: string; short: string; beds: number; sort: number }>(),
     env.DB.prepare('SELECT id, type_id, label, sort FROM lodgings WHERE con_id = ? ORDER BY sort').bind(con.id).all<{ id: string; type_id: string; label: string; sort: number }>(),
     env.DB.prepare('SELECT id, name, nickname FROM people WHERE con_id = ?').bind(con.id).all<{ id: string; name: string; nickname: string }>(),
@@ -85,7 +85,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
 }
 
 async function regRow(env: Env, con: ConRow, id: string) {
-  return (await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(id, con.id).first<Reg>()) || fail(404, 'Diese Anmeldung gibt es nicht mehr.');
+  return (await env.DB.prepare("SELECT * FROM registrations WHERE id = ? AND con_id = ? AND status != 'purged'").bind(id, con.id).first<Reg>()) || fail(404, 'Diese Anmeldung gibt es nicht mehr.');
 }
 
 /** Mail an die Person, wenn sie nachrückt – mit neuem Link (der alte gilt dann nicht mehr). */

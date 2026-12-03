@@ -39,6 +39,11 @@ it('Daten nach der Con löschen: nur Admin, auch vor dem Ende möglich; Einladun
   expect(r.data.regs.purgedMs).toBeGreaterThan(0);
   const regs = (await DB.prepare("SELECT r.email, r.note, r.amount, p.first_name, p.last_name, p.allergies, p.diet, p.days, p.person_id FROM registrations r JOIN registrants p ON p.registration_id = r.id WHERE r.con_id = (SELECT id FROM cons WHERE slug = 'alt')").all()).results;
   expect(regs).toEqual([{ email: 'a@example.org', note: '', amount: 0, first_name: 'Anna', last_name: 'Muster', allergies: '', diet: 'normal', days: '[]', person_id: null }]);
+  // Übrige Zeilen zählen nirgends mehr als angemeldet (Liste, Plätze, Rundmail) – nur noch Einladungs-Quelle
+  const after = (await call(C + 'orga/anmeldung/liste', undefined, T)).data;
+  expect(after.registrations).toHaveLength(0);
+  expect(after.summary.persons.confirmed).toBe(0);
+  expect((await call(C + 'orga/rundmail', undefined, T)).data.counts.all).toBe(0);
   // „Meine Anmeldung“-Link gilt nicht mehr
   expect((await call(C + 'anmeldung/meine', undefined, { reg: a.data.token })).status).toBeGreaterThanOrEqual(400);
 
