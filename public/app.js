@@ -294,7 +294,7 @@ function themeCard() {
   sel.addEventListener('change', () => { col.hidden = sel.value !== 'eigen'; save(); });
   col.addEventListener('change', save);
   box.append(el('h2', { style: 'margin:0;font-size:18px', text: 'Farbschema der Startseite' }),
-    el('p', { class: 'help', text: 'Automatisch übernimmt die Startseite das Farbschema der laufenden oder nächsten Con. Die Farben der einzelnen Cons stellst du in deren Verwaltung unter „Name & Aussehen“ ein.' }),
+    el('p', { class: 'help', text: 'Automatisch übernimmt die Startseite das Farbschema der laufenden oder nächsten Con. Die Farben der einzelnen Cons stellst du in deren Verwaltung unter Con › „Name & Aussehen“ ein.' }),
     el('div', { class: 'row', style: 'justify-content:flex-start;gap:10px' }, sel, col));
   return box;
 }

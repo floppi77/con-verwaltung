@@ -172,8 +172,8 @@ def build():
              + ' ausfüllen und einfügen. Dann <b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken. '
              'Sobald du eine Anmeldung als <b>bezahlt</b> markierst, bekommt sie automatisch ihren <b>Pinnwand-Zugang</b> (Benutzername + Link zum Passwort-Festlegen) – gültig auch für künftige Cons.')
     y = step(y, 9, 'Bekannt machen',
-             'Unter <b>Aushang &amp; Orga-Hinweise</b> den <b>Aushang</b> mit QR-Code zur Pinnwand und die <b>Orga-Hinweise</b> für Helfer '
-             'öffnen – drucken oder als PDF sichern (geht auch am Handy). Für frühere Teilnehmende: <b>Einladungen</b>; '
+             'Unter <b>Pinnwand › Aushang &amp; Orga-Hinweise</b> den <b>Aushang</b> mit QR-Code zur Pinnwand und die <b>Orga-Hinweise</b> für Helfer '
+             'öffnen – drucken oder als PDF sichern (geht auch am Handy). Unter <b>Teilnehmende</b> für frühere Teilnehmende: <b>Einladungen</b>; '
              'für alle Angemeldeten: <b>Rundmail</b> – beide mit <b>Textbausteinen</b> zum Wiederverwenden und Platzhaltern wie {Vorname} oder {Con-Datum}.')
 
     # ---------- Teilnehmende, Konten, Pinnwand ----------
@@ -181,8 +181,8 @@ def build():
     y = bullets(y, [
         '<b>Zugang per Mail:</b> Sobald eine Anmeldung <b>bezahlt</b> ist (kostenlose: sobald bestätigt), kommt automatisch eine Mail mit '
         'Benutzername und Link zum <b>Passwort-Festlegen</b>. Auf der Pinnwand heißt die Person z. B. „Anna Al.“. Ohne Mailversand: '
-        'Anmeldungen › <b>„Zugang schicken“</b> zeigt die Links zum Weitergeben.',
-        '<b>Wer darf auf die Pinnwand?</b> Unter <b>Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt '
+        'Teilnehmende › Anmeldungen › <b>„Zugang schicken“</b> zeigt die Links zum Weitergeben.',
+        '<b>Wer darf auf die Pinnwand?</b> Unter <b>Pinnwand › Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt '
         '(oder fest offen/zu). Helfer und Gäste ohne Anmeldung legst du dort mit <b>„Person anlegen“</b> und PIN an. Mitspieler werden dann aus '
         'der Liste gewählt.',
         '<b>Konten</b> gelten für alle Cons, bis die Person sie löscht oder du unter <b>Admin › Teilnehmer-Konten</b>. Dort auch: Zugang '

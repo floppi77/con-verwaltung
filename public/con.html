@@ -913,7 +913,7 @@
     <section class="dlg-sec" id="push-sec" hidden><h3>Benachrichtigungen</h3><p class="help" id="push-state" style="margin:0"></p><div id="push-actions" style="display:flex;gap:8px;flex-wrap:wrap"></div></section>
     <section class="dlg-sec" id="pin-orga" hidden>
       <h3>Orga: Benutzer verwalten</h3>
-      <button type="button" class="btn btn-soft" id="orga-pin-go">Verwaltung › Personen &amp; PINs</button>
+      <button type="button" class="btn btn-soft" id="orga-pin-go">Verwaltung › Pinnwand › Personen &amp; PINs</button>
       <span class="help">Neue PIN vergeben (z. B. bei vergessener PIN), Namen ändern oder Personen löschen.</span>
     </section>
     <div class="tipbox"><b>Tipp:</b> Öffne die Pinnwand direkt in Safari oder Chrome (nicht im Browser von WhatsApp &amp; Co.) und füge sie zum Home-Bildschirm hinzu (Safari: Teilen › „Zum Home-Bildschirm“). Dann bleibst du angemeldet und kannst Benachrichtigungen einschalten.</div>
@@ -956,7 +956,7 @@
       <div class="f"><label for="admin-user">Benutzername</label><input type="text" id="admin-user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>
       <div class="f"><label for="admin-pw">Passwort</label><input type="password" id="admin-pw" autocomplete="current-password" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>
       <div class="f" id="admin-code-f" hidden><label for="admin-code">Code aus der Authenticator-App</label><input type="text" id="admin-code" autocomplete="one-time-code" maxlength="30" placeholder="6 Ziffern oder Wiederherstellungscode" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px;letter-spacing:.15em"></div>
-      <p class="help"><a href="/#/passwort-vergessen">Passwort vergessen?</a> · Für Helfer ohne Passwort gibt es Orga-Links (Verwaltung › Orga-Links).</p>
+      <p class="help"><a href="/#/passwort-vergessen">Passwort vergessen?</a> · Für Helfer ohne Passwort gibt es Orga-Links (Verwaltung › Admin › Orga-Links).</p>
     </div>
     <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="submit" class="btn btn-primary" id="admin-go">Anmelden</button></div>
   </form>
@@ -2593,7 +2593,7 @@
     const img = $('con-logo');
     if (look.logoUrl) { if (img.getAttribute('src') !== look.logoUrl) img.src = look.logoUrl; img.classList.add('logo-custom'); img.alt = look.name; }
     else if (img.classList.contains('logo-custom')) { img.classList.remove('logo-custom'); img.src = themeIcon(look.theme || savedTheme); }
-    // Favicon der Con (Verwaltung › Name & Aussehen); leer = Standardsymbol
+    // Favicon der Con (Verwaltung › Con › Name & Aussehen); leer = Standardsymbol
     const fav = document.querySelector('link[rel="icon"]'), want = look.faviconUrl || themeIcon(look.theme || savedTheme);
     if (fav && fav.getAttribute('href') !== want) { fav.setAttribute('href', want); if (look.faviconUrl) fav.removeAttribute('type'); else fav.setAttribute('type', 'image/svg+xml'); }
   }
