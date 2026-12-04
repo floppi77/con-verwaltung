@@ -1,15 +1,44 @@
 # E-Mail-Versand einrichten
 
-**Am einfachsten:** als Admin auf der Startseite der Con-Verwaltung **„E-Mail-Versand einrichten“** – dort steht alles Schritt für Schritt, mit fertigem Code (Schlüssel schon eingesetzt).
+**Am einfachsten:** als Admin auf der Startseite der Con-Verwaltung **„E-Mail-Versand einrichten“**. Dort wählst du den Versandweg; die Seite zeigt passend dazu eine Anleitung mit Links zum Anbieter, du schickst eine **Testmail** und speicherst erst, wenn sie ankommt. Bis dahin bleibt der bisherige Versand unverändert.
 
-Gebraucht für Anmeldebestätigungen, Rundmails, Einladungen und „PIN vergessen“. Die Mails gehen aus deinem Google-Konto über ein kleines Apps-Script (kostenlos, bis ca. 100 Mails am Tag).
+Gebraucht für Anmeldebestätigungen, Zusagen, Rundmails, Einladungen, Pinnwand-Zugänge und „PIN vergessen“.
+
+## Versandwege
+
+| Weg | Gut für | Tagesgrenze (Vorschlag) | Was du brauchst |
+|---|---|---|---|
+| **Eigenes Postfach (SMTP)** | schnell eingerichtet, Mails kommen von eurer Adresse | 100 (Gmail: 400) | Server, Port, Benutzername, Passwort – für GMX, WEB.DE, T-Online, Gmail und Posteo schon vorausgefüllt |
+| **Brevo** | viele Mails, gute Zustellung, Server in der EU | 300 (Gratis-Tarif) | Konto, bestätigte Absenderadresse, API-Schlüssel |
+| **Mailjet** | viele Mails, Anbieter aus Frankreich | 200 (Gratis-Tarif) | Konto, API-Schlüssel und geheimer Schlüssel |
+| **Mailgun** | Erfahrene mit eigener Domain, EU-Region | 100 (Gratis-Tarif) | Konto, eigene Domain mit DNS-Einträgen, API-Schlüssel |
+| **Google-Konto (Apps Script)** | wie bisher, ohne weiteres Konto | 90 | Google-Konto, fertiger Code von der Einrichtungsseite |
+
+Die Gratis-Grenzen stammen von den Anbietern (Stand Dezember 2026) und können sich ändern – bitte beim Anbieter prüfen. Die Tagesgrenze ist auf der Einrichtungsseite einstellbar. Ist sie erreicht, warten Rundmails und Einladungen bis zum nächsten Tag; ein Teil (bis zu 20) bleibt immer für Bestätigungen, Zusagen und PIN-Links frei.
+
+## Eigenes Postfach – Stolpersteine
+
+- **GMX und WEB.DE:** vorher in den E-Mail-Einstellungen „POP3/IMAP Abruf“ › „POP3 und IMAP Zugriff erlauben“ einschalten, sonst wird die Anmeldung abgelehnt.
+- **Gmail:** Bestätigung in zwei Schritten einschalten und ein **App-Passwort** anlegen (myaccount.google.com/apppasswords); das normale Passwort funktioniert nicht.
+- **T-Online:** ein eigenes **„Passwort für E-Mail-Programme“** im Telekom-Kundencenter anlegen.
+- **Absenderadresse** = die Adresse des Postfachs; andere Absender lehnen die Anbieter ab.
+- **Ports:** 465 (SSL/TLS) oder 587 (STARTTLS). Port 25 sperrt Cloudflare.
+
+## Sicherheit
+
+- Passwörter und API-Schlüssel werden **verschlüsselt** in der Datenbank gespeichert (AES-GCM). Der Schlüssel dafür wird aus dem **Einrichtungscode (SETUP_CODE)** abgeleitet und steht nie in der Datenbank. **Änderst du den Einrichtungscode, müssen Passwort bzw. API-Schlüssel auf der Einrichtungsseite neu eingetragen werden.**
+- Gespeicherte Passwörter und Schlüssel werden nie wieder angezeigt. Leer lassen = den gespeicherten behalten (z. B. wenn nur die Tagesgrenze geändert wird).
+- Adressen auf `.invalid` (z. B. Testdaten) bekommen nie eine Mail.
+
+## Datenschutz
+
+Der gewählte Anbieter erhält Empfängeradresse und Inhalt jeder Mail – er ist Auftragsverarbeiter. Mit Brevo, Mailjet und Mailgun schließt ihr dazu den **Auftragsverarbeitungsvertrag (AVV/DPA)** im Konto ab; beim eigenen Postfach gilt der Vertrag mit eurem Mail-Anbieter. In der Datenschutzerklärung den Anbieter nennen (Vorlage: [Datenschutz-Vorlage.md](Datenschutz-Vorlage.md)).
+
+## Google Apps Script von Hand
 
 1. https://script.google.com öffnen → **Neues Projekt**, Name z. B. „Con-Verwaltung Mail“.
 2. Den Inhalt von [`public/mail-relay.gs`](../public/mail-relay.gs) hineinkopieren.
-3. Bei `SECRET` einen langen, zufälligen Schlüssel eintragen (mind. 16 Zeichen; die Startseite der Con-Verwaltung schlägt einen vor). Speichern.
+3. Bei `SECRET` einen langen, zufälligen Schlüssel eintragen (mind. 16 Zeichen; die Einrichtungsseite setzt ihn automatisch ein). Speichern.
 4. **Bereitstellen › Neue Bereitstellung › Typ: Web-App**: „Ausführen als: **Ich**“, „Zugriff: **Jeder**“ → Bereitstellen.
 5. Google fragt einmal nach der Berechtigung „E-Mails in Ihrem Namen senden“ → zulassen.
-6. Die angezeigte **Web-App-URL** (`https://script.google.com/macros/s/…/exec`) kopieren.
-7. In der Con-Verwaltung als Admin auf der Startseite unter **„E-Mail-Versand einrichten“** URL und Schlüssel eintragen, speichern und eine **Testmail** schicken.
-
-Hinweise: Die Mail-Adressen der Teilnehmenden sieht niemand (auch die Orga nicht) – sie werden nur für den Link verwendet. Wer den Schlüssel nicht kennt, kann über das Skript keine Mails verschicken.
+6. Die **Web-App-URL** (`https://script.google.com/macros/s/…/exec`) auf der Einrichtungsseite eintragen, Testmail schicken, speichern.

@@ -270,11 +270,11 @@ function mailCard() {
   const go = el('a', { class: 'btn btn-primary btn-sm', href: '#/e-mail-versand', text: 'E-Mail-Versand einrichten' });
   const box = el('div', { class: 'card', style: 'margin-top:26px;display:grid;gap:10px' },
     el('h2', { style: 'margin:0;font-size:18px', text: 'E-Mail-Versand' }),
-    el('p', { class: 'help', text: 'Für Anmeldebestätigungen, Rundmails, Einladungen und „PIN vergessen“. Die Mails gehen über ein kleines Skript aus deinem Google-Konto (kostenlos, bis ca. 100 am Tag).' }),
+    el('p', { class: 'help', text: 'Für Anmeldebestätigungen, Zusagen, Rundmails, Einladungen und „PIN vergessen“ – über ein eigenes Postfach (z. B. GMX, WEB.DE), einen Versanddienst (Brevo, Mailjet, Mailgun) oder ein Google-Konto.' }),
     st, el('div', { class: 'row', style: 'justify-content:flex-start' }, go));
   api('admin/mail').then(r => {
     if (r.configured) {
-      st.replaceChildren(el('span', { style: 'display:inline-flex;align-items:center;gap:8px;background:var(--brand-soft);color:var(--brand-ink);font-weight:700;border-radius:999px;padding:6px 14px' }, el('span', { 'aria-hidden': 'true', style: 'font-size:18px', text: '✓' }), 'Eingerichtet – Mails gehen raus.'));
+      st.replaceChildren(el('span', { style: 'display:inline-flex;align-items:center;gap:8px;background:var(--brand-soft);color:var(--brand-ink);font-weight:700;border-radius:999px;padding:6px 14px' }, el('span', { 'aria-hidden': 'true', style: 'font-size:18px', text: '✓' }), 'Eingerichtet: ' + (KIND_NAME[r.kind] || 'E-Mail') + ' · höchstens ' + r.perDay + ' am Tag'));
       go.textContent = 'E-Mail-Versand ändern'; go.className = 'btn btn-ghost btn-sm';
     } else st.textContent = 'Noch nicht eingerichtet.';
   }).catch(e => { st.textContent = e.message; });
@@ -323,58 +323,207 @@ function themeCard() {
   return box;
 }
 
-/* ---------- E-Mail-Versand einrichten: Schritt für Schritt mit fertigem Skript ---------- */
+/* ---------- E-Mail-Versand einrichten: Weg wählen, Schritt für Schritt, erst testen, dann speichern ---------- */
+const MAIL_WAYS = [
+  { kind: 'smtp', title: 'Eigenes Postfach (SMTP)', sub: 'GMX, WEB.DE, T-Online, Gmail, Posteo oder das Postfach eures Vereins bzw. Webhosters. Die Mails kommen von dieser Adresse. Etwa 5 Minuten.' },
+  { kind: 'brevo', title: 'Brevo', sub: 'Versanddienst mit Servern in der EU. Gratis bis 300 Mails am Tag, gute Zustellung. Konto anlegen und Absender bestätigen, etwa 10 Minuten.' },
+  { kind: 'mailjet', title: 'Mailjet', sub: 'Versanddienst aus Frankreich. Gratis bis 200 Mails am Tag (6.000 im Monat). Konto anlegen und Absender bestätigen, etwa 10 Minuten.' },
+  { kind: 'mailgun', title: 'Mailgun', sub: 'Versanddienst mit EU-Region. Gratis bis 100 Mails am Tag. Braucht eine eigene Domain mit DNS-Einträgen – eher für Erfahrene.' },
+  { kind: 'appsscript', title: 'Google-Konto (Apps Script)', sub: 'Ein kleines Skript in eurem Google-Konto. Kostenlos, etwa 100 Mails am Tag. Die Mails kommen von dieser Gmail-Adresse. Etwa 10 Minuten.' },
+];
+/** Postfächer mit bekannten Servern (Angaben aus den Hilfeseiten der Anbieter). lock: Absender = Benutzername. */
+const SMTP_PRESETS = {
+  gmx: { name: 'GMX', host: 'mail.gmx.net', port: 587, security: 'starttls', lock: true, user: 'deine GMX-Adresse (z. B. orga@gmx.de)', pass: 'dein GMX-Passwort',
+    steps: ['Bei GMX einloggen › E-Mail › Einstellungen › „POP3/IMAP Abruf“ › Haken bei „POP3 und IMAP Zugriff erlauben“ setzen und speichern. Ohne diesen Haken lehnt GMX die Anmeldung ab.'],
+    links: [['GMX-Hilfe: POP3/IMAP freischalten', 'https://hilfe.gmx.net/pop-imap/index.html']] },
+  webde: { name: 'WEB.DE', host: 'smtp.web.de', port: 587, security: 'starttls', lock: true, user: 'deine WEB.DE-Adresse', pass: 'dein WEB.DE-Passwort',
+    steps: ['Bei WEB.DE einloggen › E-Mail › Einstellungen › „POP3/IMAP Abruf“ › Haken bei „POP3 und IMAP Zugriff erlauben“ setzen und speichern. Ohne diesen Haken lehnt WEB.DE die Anmeldung ab.'],
+    links: [['WEB.DE-Hilfe: POP3/IMAP freischalten', 'https://hilfe.web.de/pop-imap/index.html']] },
+  tonline: { name: 'T-Online (Telekom)', host: 'securesmtp.t-online.de', port: 465, security: 'tls', lock: true, user: 'deine T-Online-Adresse', pass: 'das „Passwort für E-Mail-Programme“',
+    steps: ['Im Telekom-Kundencenter ein „Passwort für E-Mail-Programme“ anlegen – das ist ein eigenes Passwort, nicht das normale Login-Passwort.'],
+    links: [['Telekom-Hilfe: E-Mail-Server', 'https://www.telekom.de/hilfe/festnetz-internet-tv/e-mail/e-mail-server-e-mail-protokolle-und-e-mail-einrichtung/wichtige-server-der-telekom']] },
+  gmail: { name: 'Gmail', host: 'smtp.gmail.com', port: 465, security: 'tls', lock: true, perDay: 400, user: 'deine Gmail-Adresse', pass: 'ein App-Passwort (16 Zeichen)',
+    steps: ['Im Google-Konto die „Bestätigung in zwei Schritten“ einschalten (ohne sie gibt es keine App-Passwörter).', 'Unter myaccount.google.com/apppasswords ein App-Passwort anlegen (Name z. B. „Con-Verwaltung“) und die 16 Zeichen kopieren. Das normale Gmail-Passwort funktioniert hier nicht.'],
+    links: [['App-Passwort anlegen (nach der Anmeldung)', 'https://myaccount.google.com/apppasswords'], ['Google-Hilfe zu App-Passwörtern', 'https://support.google.com/accounts/answer/185833?hl=de']] },
+  posteo: { name: 'Posteo', host: 'posteo.de', port: 465, security: 'tls', lock: true, user: 'deine Posteo-Adresse', pass: 'dein Posteo-Passwort',
+    steps: [], links: [['Posteo-Hilfe: Mailprogramm einrichten', 'https://posteo.de/hilfe/wie-richte-ich-posteo-in-einem-mailprogramm-ein-pop3-imap-und-smtp']] },
+  other: { name: 'Anderer Anbieter', host: '', port: 465, security: 'tls', lock: false, user: 'Benutzername (meist die E-Mail-Adresse)', pass: 'Passwort des Postfachs',
+    steps: ['Die Daten stehen in der Hilfe deines Anbieters unter „SMTP“, „Postausgangsserver“ oder „E-Mail-Programm einrichten“ – z. B. IONOS: smtp.ionos.de, STRATO: smtp.strato.de, mailbox.org: smtp.mailbox.org. Port 465 heißt „SSL/TLS“, Port 587 heißt „STARTTLS“.'],
+    links: [] },
+};
+const SERVICE_GUIDES = {
+  brevo: { name: 'Brevo', steps: [
+    ['Konto anlegen', 'Unter ', ['brevo.com', 'https://www.brevo.com/de/'], ' kostenlos registrieren (Gratis-Tarif reicht). Brevo prüft neue Konten kurz, bevor sie versenden dürfen.'],
+    ['Absender bestätigen', 'In Brevo oben rechts beim Konto › „Absender, Domains & dedizierte IPs“ › „Absender“ › „Absender hinzufügen“: Name und Adresse eintragen (z. B. orga@eure-con.de) und den Link in der Bestätigungsmail anklicken. Mit eigener Domain dort zusätzlich die Domain „authentifizieren“ – dann landen weniger Mails im Spam.'],
+    ['API-Schlüssel erzeugen', 'In Brevo unter ', ['SMTP & API › API-Schlüssel', 'https://app.brevo.com/settings/keys/api'], ' (nach der Anmeldung) › „Einen neuen API-Schlüssel generieren“, Name z. B. „Con-Verwaltung“, den Schlüssel (beginnt mit xkeysib-) gleich kopieren – er wird nur einmal angezeigt.'],
+  ], help: ['Brevo-Hilfe', 'https://help.brevo.com/hc/de'] },
+  mailjet: { name: 'Mailjet', steps: [
+    ['Konto anlegen', 'Unter ', ['mailjet.com', 'https://www.mailjet.com/de/'], ' kostenlos registrieren (Gratis-Tarif). Die Adresse, mit der du dich registrierst, ist meist gleich als Absender bestätigt.'],
+    ['Weitere Absender (falls nötig)', 'Unter ', ['Absenderadressen & Domains', 'https://app.mailjet.com/account/sender'], ' (nach der Anmeldung) eine andere Adresse hinzufügen und per Mail bestätigen.'],
+    ['API-Schlüssel kopieren', 'Unter ', ['API-Schlüssel', 'https://app.mailjet.com/account/apikeys'], ' (nach der Anmeldung) stehen der „API-Schlüssel“ und der „geheime Schlüssel“ (Secret Key). Beide brauchst du unten.'],
+  ], help: ['Mailjet-Hilfe', 'https://documentation.mailjet.com/hc/de'] },
+  mailgun: { name: 'Mailgun', steps: [
+    ['Konto anlegen', 'Unter ', ['mailgun.com', 'https://www.mailgun.com/'], ' registrieren (Gratis-Tarif). Mailgun kann je nach Konto eine Kreditkarte verlangen, bevor an beliebige Adressen versendet wird.'],
+    ['Domain hinzufügen (Region EU)', 'Unter „Sending“ › „Domains“ › „Add new domain“ eine Unterdomain eurer Website eintragen (z. B. mg.eure-con.de) und als Region „EU“ wählen. Mailgun zeigt dann DNS-Einträge (SPF, DKIM, MX), die bei eurem Domain-Anbieter eingetragen werden müssen; danach „Verify“. ', ['Anleitung: Domains', 'https://documentation.mailgun.com/docs/mailgun/user-manual/domains']],
+    ['API-Schlüssel', 'Unter ', ['API-Sicherheit (EU-Konto)', 'https://app.eu.mailgun.com/settings/api_security'], ' (nach der Anmeldung) einen API-Schlüssel erzeugen und kopieren. ', ['Anleitung: API-Schlüssel', 'https://documentation.mailgun.com/docs/mailgun/api-reference/authentication']],
+  ], help: ['Mailgun-Dokumentation', 'https://documentation.mailgun.com/'] },
+};
+const KIND_NAME = { appsscript: 'Google-Konto (Apps Script)', smtp: 'Eigenes Postfach (SMTP)', brevo: 'Brevo', mailjet: 'Mailjet', mailgun: 'Mailgun' };
+
 async function renderMailSetup(main) {
   if (!adminToken) { location.hash = '#/'; return; }
-  const inp = (ph, type) => el('input', { type: type || 'text', placeholder: ph, autocomplete: 'off', style: 'width:100%;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px' });
+  const field = 'width:100%;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px';
+  const inp = (ph, type, val) => el('input', { type: type || 'text', placeholder: ph, autocomplete: 'off', style: field, value: val ?? '' });
   const gen = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/[+/=]/g, '').slice(0, 32); };
   const b = (t, cls, fn) => el('button', { class: 'btn btn-sm ' + cls, type: 'button', text: t, onclick: fn });
-  const err = el('div', { class: 'err', role: 'alert' }), st = el('p', { class: 'help', text: '' });
-  const url = inp('https://script.google.com/macros/s/…/exec'), to = inp('Deine E-Mail für einen Test', 'email');
-  let secret = gen(), template = '';
-  try { template = await (await fetch('/mail-relay.gs', { cache: 'no-store' })).text(); } catch { /* unten Hinweis */ }
-  let configured = false;
-  try { configured = !!(await api('admin/mail')).configured; } catch { /* egal */ }
-  const code = el('textarea', { readonly: true, wrap: 'off', spellcheck: 'false', 'aria-label': 'Code für Google Apps Script', style: 'white-space:pre;overflow:auto;width:100%;min-height:220px;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);padding:10px' });
-  const fill = () => { code.value = template.replace("'HIER-DEN-GEHEIMEN-SCHLUESSEL-EINTRAGEN'", "'" + secret + "'"); };
-  fill();
+  const a = (text, href) => el('a', { href, target: '_blank', rel: 'noopener', text });
+  const p = (...kids) => el('p', { class: 'help', style: 'margin:0' }, ...kids.map(k => Array.isArray(k) ? a(k[0], k[1]) : k));
+  const lbl = (text, input, hint) => el('label', { style: 'display:grid;gap:4px' }, el('b', { style: 'font-size:14px', text }), input, hint ? el('span', { class: 'help', style: 'margin:0', text: hint }) : null);
   const step = (n, title, ...kids) => el('div', { class: 'card', style: 'display:grid;gap:8px' }, el('h3', { style: 'margin:0;font-size:16px', text: n + ' · ' + title }), ...kids);
-  const p = t => el('p', { class: 'help', style: 'margin:0' }, ...t);
-  main.replaceChildren(el('div', { style: 'display:grid;gap:14px' },
-    el('div', null, el('a', { href: '#/', class: 'btn btn-ghost btn-sm', text: '‹ Zur Übersicht' })),
-    el('h2', { style: 'margin:0', text: configured ? 'E-Mail-Versand ändern' : 'E-Mail-Versand einrichten' }),
-    configured ? el('p', { class: 'help', text: 'Der Versand ist schon eingerichtet und läuft. Hier nur weitermachen, wenn du ein anderes Google-Konto nehmen oder das Skript erneuern willst (z. B. für längere Rundmails) – bis du in Schritt 4 speicherst, bleibt alles wie es ist.' }) : null,
-    el('p', { class: 'help', text: 'Etwa 10 Minuten. Du brauchst ein Google-Konto (z. B. das eurer Orga). Die Mails kommen dann von dieser Adresse.' }),
-    st,
-    step(1, 'Code kopieren',
-      p(['Dieser Code enthält schon deinen persönlichen Schlüssel. Er bleibt nur in diesem Fenster – nicht weitergeben.']),
-      code,
+  let cur = {};
+  try { cur = await api('admin/mail'); } catch { /* unten Hinweis */ }
+  const defaults = cur.perDayDefaults || { appsscript: 90, smtp: 100, brevo: 300, mailjet: 200, mailgun: 100 };
+  // Formularstand: aus der gespeicherten Einstellung, sonst leer
+  const f = { kind: cur.configured ? cur.kind : '', preset: cur.preset || 'gmx', host: cur.host || '', port: cur.port || 587, security: cur.security || 'starttls', user: cur.user || '',
+    from: cur.from || '', fromName: cur.fromName || '', apiKey: cur.apiKey || '', domain: cur.domain || '', region: cur.region || 'eu', url: cur.url || '', perDay: cur.perDay || null, secret: '' };
+  let perDayTouched = !!cur.configured, lastTested = '', template = '', appsSecret = gen(), appsSecretNew = !cur.configured || cur.kind !== 'appsscript';
+  try { template = await (await fetch('/mail-relay.gs', { cache: 'no-store' })).text(); } catch { /* Hinweis im Schritt */ }
+  const defaultPerDay = () => f.kind === 'smtp' ? (SMTP_PRESETS[f.preset]?.perDay || defaults.smtp) : defaults[f.kind] || 90;
+  /** Was gespeichert bzw. getestet wird (leeres Passwort/Schlüssel = gespeicherten behalten). */
+  const payload = () => {
+    const per = Number(f.perDay) || defaultPerDay();
+    if (f.kind === 'appsscript') return { kind: 'appsscript', url: f.url.trim(), secret: appsSecretNew ? appsSecret : '', perDay: per };
+    const base = { kind: f.kind, from: f.from.trim(), fromName: f.fromName.trim(), secret: f.secret, perDay: per };
+    if (f.kind === 'smtp') return { ...base, preset: f.preset, host: f.host.trim(), port: Number(f.port), security: f.security, user: f.user.trim() };
+    if (f.kind === 'mailjet') return { ...base, apiKey: f.apiKey.trim() };
+    if (f.kind === 'mailgun') return { ...base, domain: f.domain.trim(), region: f.region };
+    return base;
+  };
+  const wrap = el('div', { style: 'display:grid;gap:14px' });
+  main.replaceChildren(wrap);
+  function draw() {
+    const err = el('div', { class: 'err', role: 'alert' });
+    const status = cur.configured
+      ? el('div', { class: 'note' }, el('b', { text: '✓ Zurzeit eingerichtet: ' + (KIND_NAME[cur.kind] || cur.kind) }),
+        el('span', { text: (cur.from ? ' · Absender ' + cur.from : '') + ' · höchstens ' + cur.perDay + ' Mails am Tag. Bis du unten speicherst, bleibt alles, wie es ist.' }))
+      : el('p', { class: 'help', style: 'margin:0', text: 'Noch nicht eingerichtet. Ohne E-Mail-Versand gehen keine Anmeldebestätigungen, Zusagen, Rundmails, Einladungen oder „PIN vergessen“-Links raus.' });
+    // 1) Weg wählen
+    const ways = el('div', { style: 'display:grid;gap:8px' }, MAIL_WAYS.map(w => el('label', { class: 'card', style: 'display:flex;gap:12px;align-items:flex-start;cursor:pointer;padding:12px;' + (f.kind === w.kind ? 'outline:2px solid var(--brand)' : '') },
+      el('input', { type: 'radio', name: 'mailway', checked: f.kind === w.kind, style: 'margin-top:4px;width:20px;height:20px;flex:none', onchange: () => {
+        f.kind = w.kind; f.secret = ''; if (!perDayTouched || cur.kind !== w.kind) { f.perDay = defaultPerDay(); perDayTouched = false; } draw(); } }),
+      el('span', { style: 'display:grid;gap:2px' }, el('b', { text: w.title }), el('span', { class: 'help', style: 'margin:0', text: w.sub })))));
+    const nodes = [
+      el('div', null, el('a', { href: '#/', class: 'btn btn-ghost btn-sm', text: '‹ Zur Übersicht' })),
+      el('h2', { style: 'margin:0', text: 'E-Mail-Versand' }), status,
+      step(1, 'Womit sollen die Mails verschickt werden?', ways,
+        p('Nicht sicher? Mit einem vorhandenen Postfach (GMX, WEB.DE …) geht es am schnellsten. Für viele Mails (Rundmails, Einladungen) ist ein Versanddienst wie Brevo zuverlässiger.')),
+    ];
+    if (f.kind) nodes.push(...guide(err), limitStep(), testStep(err));
+    wrap.replaceChildren(...nodes);
+  }
+  /** Anleitung und Eingaben je nach Weg. */
+  function guide(err) {
+    const bind = (key, input) => { input.addEventListener('input', () => { f[key] = input.value; if (key === 'user' && SMTP_PRESETS[f.preset]?.lock) { f.from = input.value.trim(); const fr = document.getElementById('mail-from'); if (fr) fr.value = f.from; } }); return input; };
+    const nameAndFrom = (lockFrom) => [
+      lbl('Absendername', bind('fromName', inp('z. B. Orga Würfelcon', 'text', f.fromName)), 'So steht es im Posteingang der Empfänger.'),
+      lbl('Absenderadresse', (() => { const i = bind('from', inp('orga@eure-con.de', 'email', f.from)); i.id = 'mail-from'; if (lockFrom) { i.readOnly = true; i.style.opacity = '.75'; } return i; })(),
+        lockFrom ? 'Gleich deiner Adresse beim Anbieter – eine andere Absenderadresse lehnt der Anbieter ab.' : f.kind === 'smtp' ? 'Muss zum Postfach passen, sonst lehnt der Server ab.' : 'Diese Adresse muss beim Anbieter bestätigt sein.'),
+    ];
+    // „gespeichert“ nur, solange Server/Benutzer bzw. Schlüssel/Domain wie gespeichert sind (sonst neu eingeben)
+    const sameTarget = cur.configured && cur.kind === f.kind && cur.hasSecret && (f.kind === 'smtp' ? cur.host === f.host && Number(cur.port) === Number(f.port) && cur.user === f.user
+      : f.kind === 'mailjet' ? cur.apiKey === f.apiKey : f.kind === 'mailgun' ? cur.domain === f.domain : true);
+    const secretInput = (label, ph) => lbl(label, bind('secret', inp(sameTarget ? '•••••••• (gespeichert – leer lassen, um es zu behalten)' : ph, 'password', f.secret)),
+      cur.configured && cur.kind === f.kind && cur.hasSecret && !sameTarget ? 'Server, Benutzer oder Schlüssel geändert – bitte neu eingeben.' : null);
+    if (f.kind === 'appsscript') return appsScriptSteps(err);
+    if (f.kind === 'smtp') {
+      const pr = SMTP_PRESETS[f.preset] || SMTP_PRESETS.other;
+      const sel = el('select', { style: field, onchange: e => {
+        f.preset = e.target.value; const q = SMTP_PRESETS[f.preset];
+        if (q.host || f.preset === 'other') { f.host = q.host; f.port = q.port; f.security = q.security; }
+        if (q.lock) f.from = f.user.trim();
+        if (!perDayTouched) f.perDay = defaultPerDay();
+        draw(); } }, Object.entries(SMTP_PRESETS).map(([k, q]) => el('option', { value: k, selected: f.preset === k ? true : null, text: q.name })));
+      if (!f.host && pr.host) { f.host = pr.host; f.port = pr.port; f.security = pr.security; }
+      const port = el('select', { style: field, onchange: e => { f.port = Number(e.target.value); f.security = f.port === 465 ? 'tls' : 'starttls'; } },
+        [[465, '465 – SSL/TLS'], [587, '587 – STARTTLS']].map(([v, t]) => el('option', { value: v, selected: Number(f.port) === v ? true : null, text: t })));
+      return [
+        step(2, 'Postfach vorbereiten', lbl('Anbieter', sel), ...pr.steps.map(t => p(t)), pr.links.length ? p(...pr.links.flatMap((l, i) => [i ? ' · ' : '', l])) : null,
+          pr.steps.length ? null : p('Hier ist nichts vorzubereiten – weiter mit Schritt 3.')),
+        step(3, 'Zugangsdaten eintragen',
+          lbl('Postausgangsserver (SMTP)', bind('host', inp('z. B. smtp.example.de', 'text', f.host)), f.preset === 'other' ? null : 'Für ' + pr.name + ' schon eingetragen.'),
+          lbl('Port und Verschlüsselung', port, 'Port 25 geht nicht (sperrt Cloudflare).'),
+          lbl('Benutzername', bind('user', inp(pr.user, 'email', f.user))),
+          secretInput('Passwort', pr.pass),
+          ...nameAndFrom(pr.lock),
+          p('Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.')),
+      ];
+    }
+    const g = SERVICE_GUIDES[f.kind];
+    const fields = f.kind === 'brevo' ? [secretInput('API-Schlüssel', 'xkeysib-…')]
+      : f.kind === 'mailjet' ? [lbl('API-Schlüssel (API Key)', bind('apiKey', inp('z. B. 8f3a…', 'text', f.apiKey))), secretInput('Geheimer Schlüssel (Secret Key)', 'z. B. 2c9e…')]
+      : [lbl('Versand-Domain', bind('domain', inp('z. B. mg.eure-con.de', 'text', f.domain)), 'Genau wie in Mailgun unter „Domains“.'),
+        lbl('Region', el('select', { style: field, onchange: e => { f.region = e.target.value; } }, [['eu', 'EU (empfohlen)'], ['us', 'USA']].map(([v, t]) => el('option', { value: v, selected: f.region === v ? true : null, text: t }))), 'So wie beim Anlegen der Domain gewählt.'),
+        secretInput('API-Schlüssel', 'z. B. key-…')];
+    return [
+      step(2, 'Bei ' + g.name + ' einrichten', ...g.steps.map(([t, ...rest]) => el('div', { style: 'display:grid;gap:2px' }, el('b', { style: 'font-size:14px', text: t }), p(...rest))), p('Weitere Fragen: ', g.help)),
+      step(3, 'Hier eintragen', ...fields, ...nameAndFrom(false), p('Schlüssel werden verschlüsselt gespeichert und nie wieder angezeigt.')),
+    ];
+  }
+  /** Google Apps Script: wie bisher Code kopieren, bereitstellen, URL eintragen. */
+  function appsScriptSteps(err) {
+    const code = el('textarea', { readonly: true, wrap: 'off', spellcheck: 'false', 'aria-label': 'Code für Google Apps Script', style: 'white-space:pre;overflow:auto;width:100%;min-height:200px;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);padding:10px' });
+    const fill = () => { code.value = template.replace("'HIER-DEN-GEHEIMEN-SCHLUESSEL-EINTRAGEN'", "'" + appsSecret + "'"); };
+    fill();
+    const url = inp('https://script.google.com/macros/s/…/exec', 'text', f.url); url.addEventListener('input', () => { f.url = url.value; });
+    return [
+      step(2, 'Code kopieren',
+        p(appsSecretNew ? 'Dieser Code enthält deinen persönlichen Schlüssel. Er bleibt nur in diesem Fenster – nicht weitergeben.' : 'Schon eingerichtet. Nur wenn du ein neues Skript anlegen willst: „Neuen Schlüssel erzeugen“, dann den Code kopieren und die Schritte 3 und 4 neu machen.'),
+        template ? code : p('Der Code ließ sich nicht laden. Bitte die Seite neu laden.'),
+        el('div', { class: 'row', style: 'justify-content:flex-start' },
+          b('Code kopieren', 'btn-primary', async () => { appsSecretNew = true; try { await navigator.clipboard.writeText(code.value); toast('Code kopiert.'); } catch { code.select(); toast('Bitte markierten Code kopieren.'); } }),
+          b('Neuen Schlüssel erzeugen', 'btn-ghost', () => { appsSecret = gen(); appsSecretNew = true; fill(); toast('Neuer Schlüssel – bitte den Code erneut kopieren.'); }))),
+      step(3, 'In Google Apps Script einfügen und bereitstellen',
+        p('Mit dem Google-Konto ', ['script.google.com/create', 'https://script.google.com/create'], ' öffnen – das legt ein neues Projekt an. Oben links den Namen anklicken und z. B. „Con-Verwaltung Mail“ nennen.'),
+        p('Im Editor alles markieren und löschen, den kopierten Code einfügen und speichern (Disketten-Symbol oder Strg+S).'),
+        p('Oben rechts „Bereitstellen“ › „Neue Bereitstellung“. Beim Zahnrad neben „Typ auswählen“ „Web-App“ wählen. „Ausführen als: Ich“ und „Wer hat Zugriff: Jeder“ einstellen › „Bereitstellen“.'),
+        p('Google fragt einmal nach Berechtigungen: „Zugriff autorisieren“, Konto wählen. Erscheint „Google hat diese App nicht überprüft“: „Erweitert“ › „Zu Con-Verwaltung Mail wechseln (unsicher)“ – das ist dein eigenes Skript – und „Zulassen“.'),
+        p('Zum Schluss die Web-App-URL kopieren (sie endet auf /exec).')),
+      step(4, 'Web-App-URL eintragen', lbl('Web-App-URL', url), p('Nach jeder Änderung am Skript braucht es eine neue Bereitstellung („Bereitstellungen verwalten“ › Version „Neu“).')),
+    ];
+  }
+  function limitStep() {
+    const n = f.kind === 'appsscript' ? 5 : 4, per = inp('', 'number', f.perDay || defaultPerDay());
+    per.min = 1; per.max = 5000; per.addEventListener('input', () => { f.perDay = per.value; perDayTouched = true; });
+    const preset = f.kind === 'smtp' ? (SMTP_PRESETS[f.preset]?.name || 'dein Postfach') : KIND_NAME[f.kind];
+    return step(n, 'Wie viele Mails am Tag?', lbl('Höchstens so viele Mails am Tag', per,
+      'Vorschlag für ' + preset + ': ' + defaultPerDay() + (f.kind === 'smtp' ? ' (die Grenzen der Postfach-Anbieter sind meist nicht veröffentlicht – lieber vorsichtig)' : f.kind === 'appsscript' ? ' (Google erlaubt mit einem normalen Konto etwa 100 Mails am Tag)' : ' (Gratis-Tarif laut Anbieter, Stand Dezember 2026 – bitte beim Anbieter prüfen)') + '. Darüber warten Rundmails und Einladungen bis zum nächsten Tag; ein Teil bleibt immer für Bestätigungen und Zusagen frei.'),
+      b('Vorschlag übernehmen', 'btn-ghost', () => { f.perDay = defaultPerDay(); perDayTouched = false; per.value = f.perDay; }));
+  }
+  function testStep(err) {
+    const n = f.kind === 'appsscript' ? 6 : 5, to = inp('Deine E-Mail-Adresse für den Test', 'email');
+    return step(n, 'Testen und speichern',
+      p('Erst eine Testmail schicken – wenn sie ankommt, speichern. Bis dahin bleibt der bisherige Versand, wie er ist.'),
+      err,
+      el('div', { class: 'row', style: 'justify-content:flex-start' }, to, b('Testmail senden', 'btn-soft', async e => {
+        err.textContent = ''; e.target.disabled = true;
+        try { const body = payload(); await api('admin/mail/test', { to: to.value.trim(), candidate: body }); lastTested = JSON.stringify(body); toast('Testmail verschickt – bitte Posteingang (und Spam-Ordner) prüfen. Kommt sie an: Speichern.', 7000); }
+        catch (x) { err.textContent = x.message; } finally { e.target.disabled = false; }
+      })),
       el('div', { class: 'row', style: 'justify-content:flex-start' },
-        b('Code kopieren', 'btn-primary', async () => { try { await navigator.clipboard.writeText(code.value); toast('Code kopiert.'); } catch { code.select(); toast('Bitte markierten Code kopieren.'); } }),
-        b('Neuen Schlüssel erzeugen', 'btn-ghost', () => { secret = gen(); fill(); toast('Neuer Schlüssel – bitte den Code erneut kopieren.'); }))),
-    step(2, 'In Google Apps Script einfügen',
-      p(['Mit deinem Google-Konto ', el('a', { href: 'https://script.google.com/create', target: '_blank', rel: 'noopener', text: 'script.google.com/create' }), ' öffnen – das legt ein neues Projekt an. Oben links den Namen anklicken und z. B. „Con-Verwaltung Mail“ nennen.']),
-      p(['Im Editor ', el('b', { text: 'alles markieren und löschen' }), ', den kopierten Code einfügen und ', el('b', { text: 'speichern' }), ' (Disketten-Symbol oder Strg+S).'])),
-    step(3, 'Als Web-App bereitstellen',
-      p(['Oben rechts ', el('b', { text: '„Bereitstellen“ › „Neue Bereitstellung“' }), '. Beim Zahnrad neben „Typ auswählen“ ', el('b', { text: '„Web-App“' }), ' wählen.']),
-      p([el('b', { text: 'Ausführen als: „Ich“' }), ' und ', el('b', { text: 'Wer hat Zugriff: „Jeder“' }), ' einstellen › ', el('b', { text: '„Bereitstellen“' }), '.']),
-      p(['Google fragt einmal nach Berechtigungen: ', el('b', { text: '„Zugriff autorisieren“' }), ', dein Konto wählen. Erscheint „Google hat diese App nicht überprüft“: ', el('b', { text: '„Erweitert“ › „Zu Con-Verwaltung Mail wechseln (unsicher)“' }), ' – das ist dein eigenes Skript – und ', el('b', { text: '„Zulassen“' }), '.']),
-      p(['Zum Schluss die ', el('b', { text: 'Web-App-URL' }), ' kopieren (sie endet auf ', el('code', { text: '/exec' }), ').'])),
-    step(4, 'Hier eintragen und testen',
-      p(['Die Web-App-URL einfügen und speichern – der Schlüssel aus Schritt 1 wird automatisch mitgespeichert.']),
-      err, url,
-      el('div', { class: 'row', style: 'justify-content:flex-start' }, b('Speichern', 'btn-primary', async () => {
-        err.textContent = '';
-        try { const r = await api('admin/mail', { url: url.value.trim(), secret }); toast(r.configured ? 'Gespeichert – jetzt eine Testmail schicken.' : 'E-Mail-Versand ausgeschaltet.'); loadSt(); } catch (e) { err.textContent = e.message; }
-      })),
-      el('div', { class: 'row', style: 'justify-content:flex-start' }, to, b('Testmail senden', 'btn-soft', async () => {
-        err.textContent = '';
-        try { await api('admin/mail/test', { to: to.value.trim() }); toast('Testmail verschickt – bitte Posteingang (und Spam-Ordner) prüfen.', 6000); } catch (e) { err.textContent = e.message; }
-      })),
-      p(['Kommt keine Mail an? URL und Schritt 3 prüfen („Zugriff: Jeder“). Nach jeder Änderung am Skript braucht es eine ', el('b', { text: 'neue Bereitstellung' }), ' (oder „Bereitstellungen verwalten“ › Version „Neu“).']))));
-  if (!template) err.textContent = 'Der Code ließ sich nicht laden. Bitte die Seite neu laden.';
-  const loadSt = () => api('admin/mail').then(r => { st.textContent = r.configured ? '✓ Zurzeit eingerichtet' + (r.url ? ' (' + r.url.replace(/^https:\/\//, '').slice(0, 48) + '…)' : '') + '. Neu einrichten ersetzt die bisherige Verbindung.' : 'Noch nicht eingerichtet.'; }).catch(() => {});
-  loadSt();
+        b('Speichern', 'btn-primary', async () => {
+          err.textContent = '';
+          const body = payload();
+          if (JSON.stringify(body) !== lastTested && !confirm('Mit diesen Angaben wurde noch keine Testmail verschickt. Trotzdem speichern?\n\nKlappt der Versand nicht, gehen Anmeldebestätigungen und Zusagen nicht raus.')) return;
+          try { const r = await api('admin/mail', body); toast('Gespeichert – Versand über ' + KIND_NAME[r.kind] + ', höchstens ' + r.perDay + ' Mails am Tag.', 6000); cur = await api('admin/mail'); perDayTouched = true; appsSecretNew = false; f.secret = ''; draw(); }
+          catch (x) { err.textContent = x.message; }
+        }),
+        cur.configured ? b('E-Mail-Versand ausschalten', 'btn-ghost', async () => {
+          if (!confirm('E-Mail-Versand ausschalten? Dann gehen keine Bestätigungen, Zusagen, Rundmails und Einladungen mehr raus.')) return;
+          try { await api('admin/mail', { off: true }); cur = await api('admin/mail'); toast('E-Mail-Versand ausgeschaltet.'); draw(); } catch (x) { err.textContent = x.message; }
+        }) : null));
+  }
+  if (!f.kind) f.perDay = null;
+  draw();
 }
 
 /* ---------- Neue Con (Admin) ---------- */

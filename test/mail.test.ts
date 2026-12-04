@@ -17,7 +17,9 @@ it('PIN vergessen per E-Mail: gleiche Antwort für alle, Link einmalig, alte Anm
   const anna = (await call(C + 'identify', { name: 'Anna', pin: '4826' })).data.token;
   expect((await call('admin/mail', { url: 'https://evil.example/x', secret: 'x'.repeat(20) }, { token: admin })).data.error).toMatch(/Apps-Scripts/);
   expect((await call('admin/mail', { url: 'https://script.google.com/macros/s/ABC_def-123/exec', secret: 'geheim-geheim-geheim' }, { token: admin })).data.configured).toBe(true);
-  expect((await call('admin/mail', undefined, { token: admin })).data).toEqual({ configured: true, url: 'https://script.google.com/macros/s/ABC_def-123/exec' });
+  const cfg = (await call('admin/mail', undefined, { token: admin })).data;
+  expect(cfg).toMatchObject({ configured: true, kind: 'appsscript', perDay: 90, hasSecret: true, url: 'https://script.google.com/macros/s/ABC_def-123/exec' });
+  expect(JSON.stringify(cfg)).not.toContain('geheim-geheim'); // Schlüssel kommt nie zurück
   expect((await call(C + 'me/email', { email: 'keine-mail' }, { person: anna })).status).toBe(400);
   expect((await call(C + 'me/email', { email: 'anna@example.org' }, { person: anna })).data.hasEmail).toBe(true);
 

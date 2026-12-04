@@ -3,7 +3,7 @@ import { ApiError, json, readBody } from './http';
 import { type ConRow, orgaOf, requireOrga } from './con';
 import { line, multiline } from './rules';
 import { randomToken, sha256Hex } from './crypto';
-import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from './mail';
+import { EMAIL, mailBudget, mailCfg, mailLeft, mailPerDay, mailReserve, sendMail } from './mail';
 import { loadRegSettings } from './registration';
 import { stateOf } from './signup';
 import { checkTexts, conValues, fillText, personValues } from './textvars';
@@ -18,7 +18,8 @@ import { checkTexts, conValues, fillText, personValues } from './textvars';
  */
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 export const INVITE_BATCH = 10;     // Mails je Aufruf (jede Mail kostet bis zu zwei Unteranfragen)
-export const MAIL_RESERVE = 20;     // so viele Mails am Tag bleiben für alles andere frei
+/** So viele Mails am Tag bleiben für alles andere frei (abhängig von der Tagesgrenze). */
+export const reserveOf = async (env: Env) => mailReserve(await mailPerDay(env));
 const STALE_MS = 10 * 60e3;         // hängengebliebener Versand wird nach 10 Minuten neu versucht
 const MAX_TRIES = 3;
 
@@ -64,10 +65,10 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
       EXISTS (SELECT 1 FROM registrations r WHERE r.con_id = i.con_id AND r.email = i.email AND r.status NOT IN ('cancelled', 'purged')) AS registered,
       EXISTS (SELECT 1 FROM invite_optout o WHERE o.email = i.email) AS optout
     FROM invites i WHERE i.con_id = ? ${o.admin ? '' : 'AND i.from_con_id IS NULL'} ORDER BY i.created_ms DESC, i.email`).bind(con.id).all<Record<string, any>>()).results;
-  const s = await loadRegSettings(env, con), left = await mailLeft(env);
+  const s = await loadRegSettings(env, con), left = await mailLeft(env), per = await mailPerDay(env), reserve = mailReserve(per);
   const count = (st: string) => list.filter(x => x.status === st).length;
   return json({
-    admin: o.admin, sources, mailReady: !!(await mailCfg(env)), mailLeft: left, perDay: 90 - MAIL_RESERVE, reserve: MAIL_RESERVE, regState: stateOf(s, con),
+    admin: o.admin, sources, mailReady: !!(await mailCfg(env)), mailLeft: left, perDay: per - reserve, reserve, regState: stateOf(s, con),
     counts: { queued: count('queued') + count('sending'), sent: count('sent'), links: count('link'), failed: count('failed'), skipped: count('skipped'), registered: list.filter(x => x.registered).length },
     invites: list.map(x => { const p = JSON.parse(x.persons || '[]')[0] || {}; return { email: x.email, name: [p.firstName, p.lastName].filter(Boolean).join(' '), status: x.status, createdMs: x.created_ms, sentMs: x.sent_ms, registered: !!x.registered, optout: !!x.optout }; }),
   });
@@ -115,7 +116,7 @@ export async function inviteSendNow(req: Request, env: Env, con: ConRow) {
 export async function processInvites(env: Env, max = INVITE_BATCH): Promise<{ sent: number; skipped: number; failed: number; left: number }> {
   const res = { sent: 0, skipped: 0, failed: 0, left: 0 };
   if (!(await mailCfg(env))) return res;
-  const room = Math.min(max, (await mailLeft(env)) - MAIL_RESERVE);
+  const room = Math.min(max, (await mailLeft(env)) - (await reserveOf(env)));
   if (room <= 0) return res;
   const claim = crypto.randomUUID(), now = Date.now();
   const rows = (await env.DB.prepare(`UPDATE invites SET status = 'sending', claim_id = ?1, claim_ms = ?2

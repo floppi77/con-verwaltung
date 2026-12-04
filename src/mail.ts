@@ -5,6 +5,7 @@ import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { type ConRow, type PersonRow, logStmt, personOf } from './con';
 import { strongPin, pinHash } from './rules';
 import { findPerson, publicPerson } from './people';
+import { DEFAULT_PER_DAY, MAIL_KINDS, type MailCfg, MailError, type MailKind, deliver, openSecret, parseCfg, sealSecret } from './mailsend';
 
 /**
  * E-Mail (freiwillig) nur für „PIN vergessen“. Versand über ein kleines Apps-Script im Google-Konto des Veranstalters
@@ -14,41 +15,52 @@ const fail = (status: number, msg: string): never => { throw new ApiError(status
 export const EMAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,}$/;
 const RESET_MS = 30 * 60e3;
 
-interface MailCfg { url: string; secret: string }
+/** Eingestellter Versandweg (null = noch nicht eingerichtet). Alte Einstellung {url, secret} = Google Apps Script. */
 export async function mailCfg(env: Env): Promise<MailCfg | null> {
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'mail'").first<{ value: string }>();
-  try { const c = r ? JSON.parse(r.value) : null; return c && c.url && c.secret ? c : null; } catch { return null; }
+  return parseCfg(r?.value);
+}
+/** Tagesgrenze laut Einstellung (Standard 90 wie bisher). */
+export async function mailPerDay(env: Env): Promise<number> { return (await mailCfg(env))?.perDay ?? DEFAULT_PER_DAY.appsscript; }
+/** So viele Mails am Tag bleiben für Bestätigungen, Zusagen und PIN-Links frei (Einladungen/Rundmails warten dann). */
+export const mailReserve = (perDay: number) => Math.min(20, Math.ceil(perDay * 0.25));
+const dayKey = () => 'mail-day:' + new Date().toISOString().slice(0, 10);
+async function heloName(env: Env) {
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'public_origin'").first<{ value: string }>();
+  try { return new URL(JSON.parse(r?.value || '""') || r?.value || '').hostname || 'localhost'; } catch { try { return new URL(r?.value || '').hostname || 'localhost'; } catch { return 'localhost'; } }
+}
+/** Mit einer Einstellung verschicken (Fehler mit Hinweis für den Admin). */
+async function deliverWith(env: Env, c: MailCfg, to: string, subject: string, body: string) {
+  const secret = c.kind === 'appsscript' ? '' : await openSecret(env.SETUP_CODE, c.enc);
+  await deliver(c, secret, { to, subject, body }, { helo: await heloName(env) });
 }
 /** Testadressen (…@irgendwas.invalid, RFC 2606) bekommen nie eine echte Mail – z. B. Testdaten (tools/testdaten). */
 export const isTestAddress = (to: string) => /\.invalid$/i.test(String(to).trim());
 export async function sendMail(env: Env, to: string, subject: string, body: string) {
   if (isTestAddress(to)) { // gilt als verschickt; das Tageskontingent (vorher gezählt) bekommt den Platz zurück
     await env.DB.prepare('UPDATE lockouts SET fails = MAX(0, fails - 1), locked_until = CASE WHEN fails - 1 < ? THEN 0 ELSE locked_until END WHERE key = ?')
-      .bind(MAIL_PER_DAY, 'mail-day:' + new Date().toISOString().slice(0, 10)).run();
+      .bind(await mailPerDay(env), dayKey()).run();
     return;
   }
   const c = await mailCfg(env);
   if (!c) throw new ApiError(503, 'Der E-Mail-Versand ist noch nicht eingerichtet.');
-  const res = await fetch(c.url, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: c.secret, to, subject, body }), redirect: 'follow' });
-  const txt = await res.text();
-  if (!res.ok || !/"ok"\s*:\s*true/.test(txt)) throw new ApiError(502, 'Der E-Mail-Versand hat nicht geklappt.');
+  try { await deliverWith(env, c, to, subject, body); }
+  catch (e) { console.error('mail', c.kind, e instanceof Error ? e.message : e); throw new ApiError(502, 'Der E-Mail-Versand hat nicht geklappt.'); }
 }
 
 /** Tagesgrenze für alle Mails der Instanz (Apps-Script-Kontingent ca. 100/Tag). Zählt einen Versand; liefert die verbleibende Anzahl (0 = keine Mail mehr heute). */
 /** Wie viele Mails gehen heute noch (ohne etwas zu verbrauchen)? */
 export async function mailLeft(env: Env): Promise<number> {
-  const key = 'mail-day:' + new Date().toISOString().slice(0, 10);
-  const r = await env.DB.prepare('SELECT fails, locked_until FROM lockouts WHERE key = ?').bind(key).first<{ fails: number; locked_until: number }>();
-  if (!r) return MAIL_PER_DAY;
+  const per = await mailPerDay(env);
+  const r = await env.DB.prepare('SELECT fails, locked_until FROM lockouts WHERE key = ?').bind(dayKey()).first<{ fails: number; locked_until: number }>();
+  if (!r) return per;
   if (r.locked_until > Date.now()) return 0;
-  return Math.max(0, MAIL_PER_DAY - r.fails);
+  return Math.max(0, per - r.fails);
 }
-export const MAIL_PER_DAY = 90;
 export async function mailBudget(env: Env): Promise<number> {
-  const key = 'mail-day:' + new Date().toISOString().slice(0, 10);
-  const r = await env.DB.prepare('SELECT locked_until FROM lockouts WHERE key = ?').bind(key).first<{ locked_until: number }>();
+  const r = await env.DB.prepare('SELECT locked_until FROM lockouts WHERE key = ?').bind(dayKey()).first<{ locked_until: number }>();
   if (r && r.locked_until > Date.now()) return 0;
-  return recordFail(env, key, MAIL_PER_DAY, 864e5);
+  return recordFail(env, dayKey(), await mailPerDay(env), 864e5);
 }
 
 /* ---------- Person: eigene E-Mail ---------- */
@@ -106,22 +118,71 @@ export async function confirmReset(req: Request, env: Env, con: ConRow) {
   return json({ token: session, person: publicPerson(p!) });
 }
 
-/* ---------- Admin: Mail-Relay einrichten ---------- */
+/* ---------- Admin: E-Mail-Versand einrichten ---------- */
+/** Stand für die Einrichtungsseite – nie Passwörter oder Schlüssel zurückgeben. */
 export async function getMailCfg(env: Env) {
   const c = await mailCfg(env);
-  return json({ configured: !!c, url: c ? c.url : '' });
+  if (!c) return json({ configured: false, perDayDefaults: DEFAULT_PER_DAY });
+  return json({ configured: true, perDayDefaults: DEFAULT_PER_DAY, kind: c.kind, perDay: c.perDay, url: c.kind === 'appsscript' ? c.url : '',
+    preset: c.preset || '', host: c.host || '', port: c.port || null, security: c.security || '', user: c.user || '',
+    apiKey: c.kind === 'mailjet' ? c.apiKey || '' : '', region: c.region || '', domain: c.domain || '', from: c.from || '', fromName: c.fromName || '',
+    hasSecret: c.kind === 'appsscript' ? !!c.secret : !!c.enc });
+}
+const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
+/** Eingaben prüfen und zu einer Einstellung machen; ohne neues Passwort/neuen Schlüssel bleibt der gespeicherte (gleicher Weg). */
+async function cfgFromInput(env: Env, b: Record<string, unknown>, old: MailCfg | null): Promise<MailCfg> {
+  const kind = String(b.kind ?? 'appsscript') as MailKind;
+  if (!MAIL_KINDS.includes(kind)) fail(400, 'Bitte einen Versandweg wählen.');
+  const t = (v: unknown) => String(v ?? '').replace(/[\r\n]+/g, ' ').trim();
+  const perDayIn = b.perDay === undefined || b.perDay === '' || b.perDay === null ? DEFAULT_PER_DAY[kind] : Number(b.perDay);
+  if (!Number.isInteger(perDayIn) || perDayIn < 1 || perDayIn > 5000) fail(400, 'Tagesgrenze: bitte eine Zahl von 1 bis 5000.');
+  const c: MailCfg = { kind, perDay: perDayIn };
+  const same = old && old.kind === kind;
+  if (kind === 'appsscript') {
+    c.url = t(b.url); c.secret = t(b.secret) || (same ? old!.secret : '');
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(c.url)) fail(400, 'Bitte die Web-App-Adresse des Apps-Scripts eintragen (https://script.google.com/macros/s/…/exec).');
+    if ((c.secret || '').length < 16) fail(400, 'Der geheime Schlüssel braucht mindestens 16 Zeichen.');
+    return c;
+  }
+  c.from = t(b.from).toLowerCase(); c.fromName = t(b.fromName).slice(0, 80);
+  if (!EMAIL.test(c.from)) fail(400, 'Bitte eine gültige Absenderadresse eingeben.');
+  const secretIn = String(b.secret ?? '');
+  if (kind === 'smtp') {
+    c.preset = t(b.preset).slice(0, 20); c.host = t(b.host).toLowerCase(); c.port = Number(b.port); c.user = t(b.user);
+    c.security = b.security === 'starttls' ? 'starttls' : 'tls';
+    if (!HOST.test(c.host)) fail(400, 'Bitte den Postausgangsserver eingeben (z. B. mail.gmx.net).');
+    if (![465, 587, 2525].includes(c.port)) fail(400, 'Port: 465 (SSL/TLS) oder 587 (STARTTLS). Port 25 sperrt Cloudflare.');
+    if (!c.user) fail(400, 'Bitte den Benutzernamen eingeben (meist die E-Mail-Adresse).');
+  } else if (kind === 'mailjet') {
+    c.apiKey = t(b.apiKey);
+    if (!/^[\w-]{16,}$/.test(c.apiKey)) fail(400, 'Bitte den API-Schlüssel (API Key) von Mailjet eingeben.');
+  } else if (kind === 'mailgun') {
+    c.domain = t(b.domain).toLowerCase(); c.region = b.region === 'us' ? 'us' : 'eu';
+    if (!HOST.test(c.domain)) fail(400, 'Bitte die Versand-Domain aus Mailgun eingeben (z. B. mg.eure-con.de).');
+  }
+  // Gespeichertes Passwort/Schlüssel nur für dasselbe Ziel weiterverwenden – nie an einen anderen Server oder ein anderes Konto schicken
+  const sameTarget = same && (kind === 'smtp' ? old!.host === c.host && old!.port === c.port && old!.user === c.user
+    : kind === 'mailjet' ? old!.apiKey === c.apiKey : kind === 'mailgun' ? old!.domain === c.domain : true);
+  if (secretIn.trim()) c.enc = await sealSecret(env.SETUP_CODE, secretIn.trim());
+  else if (sameTarget && old!.enc) c.enc = old!.enc;
+  else fail(400, kind === 'smtp' ? 'Bitte das Passwort eingeben.' : kind === 'mailjet' ? 'Bitte den geheimen Schlüssel (Secret Key) eingeben.' : 'Bitte den API-Schlüssel eingeben.');
+  return c;
 }
 export async function saveMailCfg(env: Env, b: Record<string, unknown>) {
-  const url = String(b.url ?? '').trim(), secret = String(b.secret ?? '').trim();
-  if (!url) { await env.DB.prepare("DELETE FROM settings WHERE key = 'mail'").run(); return json({ ok: true, configured: false }); }
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) fail(400, 'Bitte die Web-App-Adresse des Apps-Scripts eintragen (https://script.google.com/macros/s/…/exec).');
-  if (secret.length < 16) fail(400, 'Der geheime Schlüssel braucht mindestens 16 Zeichen.');
-  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('mail', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify({ url, secret })).run();
-  return json({ ok: true, configured: true });
+  if (b.off === true || (b.kind === undefined && !String(b.url ?? '').trim())) { await env.DB.prepare("DELETE FROM settings WHERE key = 'mail'").run(); return json({ ok: true, configured: false }); }
+  const old = await mailCfg(env), c = await cfgFromInput(env, b, old);
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('mail', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(c)).run();
+  // nur eine höhere Grenze hebt eine heute schon erreichte Sperre auf
+  if (c.perDay > (old?.perDay ?? DEFAULT_PER_DAY.appsscript)) await env.DB.prepare('UPDATE lockouts SET locked_until = 0 WHERE key = ?').bind(dayKey()).run();
+  return json({ ok: true, configured: true, kind: c.kind, perDay: c.perDay });
 }
+/** Testmail – mit der gespeicherten Einstellung oder (vor dem Speichern) mit den Eingaben im Formular. */
 export async function testMail(env: Env, b: Record<string, unknown>) {
   const to = String(b.to ?? '').trim();
   if (!EMAIL.test(to)) fail(400, 'Bitte eine gültige E-Mail-Adresse für den Test eingeben.');
-  await sendMail(env, to, 'Test: E-Mail-Versand der Con-Verwaltung', 'Der E-Mail-Versand für „PIN vergessen“ funktioniert. 🎲');
+  const c = b.candidate && typeof b.candidate === 'object' ? await cfgFromInput(env, b.candidate as Record<string, unknown>, await mailCfg(env)) : await mailCfg(env);
+  if (!c) fail(503, 'Der E-Mail-Versand ist noch nicht eingerichtet.');
+  try { await deliverWith(env, c!, to, 'Test: E-Mail-Versand der Con-Verwaltung', 'Der E-Mail-Versand der Con-Verwaltung funktioniert. 🎲\n\nVersandweg: ' + c!.kind); }
+  catch (e) { fail(502, e instanceof MailError ? e.message : 'Der Versand hat nicht geklappt: ' + (e instanceof Error ? e.message : String(e))); }
   return json({ ok: true });
 }

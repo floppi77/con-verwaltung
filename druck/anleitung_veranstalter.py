@@ -122,8 +122,8 @@ def build():
                              '<b>Dauerhaft sicher aufbewahren</b> (z. B. im Passwort-Manager): Er ist dein Notfall-Schlüssel.'),
         ('Logo (empfohlen)', 'Quadratisches Bild, PNG oder JPG, mindestens 512 × 512 Pixel. Details unten bei „Bilder“.'),
         ('Favicon (freiwillig)', 'Kleines quadratisches Symbol für den Browser-Tab, PNG, 192 × 192 Pixel.'),
-        ('Google-Konto (empfohlen)', 'Für den E-Mail-Versand: Anmeldebestätigungen, <b>Pinnwand-Zugänge</b>, Rundmails, Einladungen, '
-                                     '„Passwort/PIN vergessen“ (bis etwa 100 Mails am Tag). Ohne E-Mail geht vieles nur per Link zum Weitergeben.'),
+        ('E-Mail-Postfach (empfohlen)', 'Für Anmeldebestätigungen, <b>Pinnwand-Zugänge</b>, Rundmails, Einladungen, „Passwort/PIN vergessen“: '
+                                        'ein Postfach (z. B. GMX, WEB.DE, Gmail), ein Versanddienst (Brevo, Mailjet, Mailgun) oder ein Google-Konto. Ohne E-Mail geht vieles nur per Link zum Weitergeben.'),
     ])
     y -= 2 * mm
     y = box(y, 'Kosten und Lizenz',
@@ -160,8 +160,9 @@ def build():
              'und den <b>Wiederherstellungscode</b> ausdrucken. Mehr Admins? Unter <b>Admin › Admins</b> einladen: Jede Person bekommt einen '
              'Einladungslink und legt ihr eigenes Passwort fest.')
     y = step(y, 6, 'E-Mail-Versand einrichten',
-             'Auf der Startseite (als Admin) <b>„E-Mail-Versand einrichten“</b>: Die Seite führt in vier Schritten durch – '
-             'fertigen Code kopieren, in <b>Google Apps Script</b> einfügen, als Web-App bereitstellen, Adresse eintragen, Testmail schicken.')
+             'Auf der Startseite (als Admin) <b>„E-Mail-Versand einrichten“</b>: Versandweg wählen – <b>eigenes Postfach</b> (GMX, WEB.DE, T-Online, Gmail, Posteo …), '
+             '<b>Brevo</b>, <b>Mailjet</b>, <b>Mailgun</b> oder <b>Google-Konto</b>. Die Seite zeigt passend eine Anleitung mit Links, schlägt die Tagesgrenze vor; '
+             'erst eine <b>Testmail</b> schicken, dann speichern.')
     y = step(y, 7, 'Con einrichten',
              'In der Verwaltung unter <b>Con</b>: <b>Zeitraum</b>, <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon) und <b>Essensplan</b>; '
              'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (auch Tisch-Nr. statt Räumen) und <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, eigene Spiele). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort). '

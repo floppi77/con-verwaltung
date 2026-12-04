@@ -4,7 +4,7 @@ import { type ConRow, requireDecider, requireOrga } from './con';
 import { line, multiline } from './rules';
 import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from './mail';
 import { euro, loadRegSettings } from './registration';
-import { MAIL_RESERVE } from './invites';
+import { reserveOf } from './invites';
 import { type Kind, checkTexts, conValues, fillText, paymentBlock, personValues } from './textvars';
 import { randomToken, sha256Hex } from './crypto';
 import type { RegSettings } from './registration';
@@ -51,7 +51,7 @@ export async function mailingOverview(req: Request, env: Env, con: ConRow) {
     FROM mailings m LEFT JOIN mailing_recipients r ON r.mailing_id = m.id WHERE m.con_id = ? GROUP BY m.id ORDER BY m.created_ms DESC LIMIT 30`).bind(con.id)
     .all<{ id: string; subject: string; audience: string; created_ms: number; sent: number; waiting: number; failed: number; skipped: number; total: number }>();
   return json({
-    mailReady: !!(await mailCfg(env)), left: Math.max(0, (await mailLeft(env)) - MAIL_RESERVE), audiences: AUDIENCES, decisions: DECISIONS, counts,
+    mailReady: !!(await mailCfg(env)), left: Math.max(0, (await mailLeft(env)) - (await reserveOf(env))), audiences: AUDIENCES, decisions: DECISIONS, counts,
     mailings: results.map(m => ({ id: m.id, subject: m.subject, audience: m.audience, createdMs: m.created_ms, total: m.total, sent: m.sent || 0, waiting: m.waiting || 0, failed: m.failed || 0, skipped: m.skipped || 0 })),
   });
 }
@@ -185,7 +185,7 @@ const footer = (con: ConRow, origin: string) => '\n\n—\n' + con.name + '\nDu b
 export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ sent: number; skipped: number; failed: number; left: number }> {
   const res = { sent: 0, skipped: 0, failed: 0, left: 0 };
   if (!(await mailCfg(env))) return res;
-  const room = Math.min(max, (await mailLeft(env)) - MAIL_RESERVE);
+  const room = Math.min(max, (await mailLeft(env)) - (await reserveOf(env)));
   if (room > 0) {
     const claim = crypto.randomUUID(), now = Date.now();
     const rows = (await env.DB.prepare(`UPDATE mailing_recipients SET status = 'sending', claim_id = ?1, claim_ms = ?2

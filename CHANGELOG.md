@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.28.0 – Dezember 2026
+
+- **E-Mail-Versand: mehrere Wege.** Neben dem Google-Konto (Apps Script) jetzt auch **eigenes Postfach per SMTP** (vorausgefüllt für GMX, WEB.DE, T-Online, Gmail, Posteo; jeder andere Anbieter von Hand) sowie die Versanddienste **Brevo**, **Mailjet** und **Mailgun** (EU-Region). Die Einrichtungsseite zeigt je nach Wahl eine Schritt-für-Schritt-Anleitung mit Links zu den Seiten der Anbieter.
+- **Erst testen, dann speichern:** Die Testmail geht mit den eingegebenen Daten raus, bevor etwas gespeichert wird; bis zum Speichern bleibt der bisherige Versand unverändert. Fehlermeldungen sagen, was zu tun ist (z. B. „POP3/IMAP erlauben“, „App-Passwort verwenden“, „Absender beim Anbieter bestätigen“).
+- **Tagesgrenze einstellbar**, je nach Anbieter vorausgewählt (Gratis-Tarife laut Anbieter). Der für Bestätigungen freigehaltene Rest passt sich an.
+- Passwörter und API-Schlüssel werden verschlüsselt gespeichert und nie wieder angezeigt. Bestehende Einrichtungen (Google Apps Script) laufen unverändert weiter.
+- Doku (E-Mail-Versand, README, Anleitungen, Datenschutz-Vorlage) nachgezogen.
+
 ## 0.27.0 – Dezember 2026
 
 - Behoben: Archivierte Cons ließen sich auch als Admin nicht mehr öffnen („Diese Con ist vorbei …“). Eine Nebenanfrage der Pinnwand ohne Admin-Anmeldung löste den Hinweis aus; jetzt zeigt ihn nur noch die Pinnwand selbst, und ein gleichzeitig gespeicherter Orga-Zugang steht dem Admin nicht mehr im Weg.
