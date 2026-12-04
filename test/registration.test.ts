@@ -12,7 +12,7 @@ const day = (off: number) => new Date(Date.now() + off * 864e5).toLocaleDateStri
 const DB = (env as any).DB as D1Database;
 
 it('Kosten: Nacht, Nacht mit Essen, Tagesgast, Verpflegung', () => {
-  const s: RegSettings = { ...defaultRegSettings({ slug: 'x' }), meals: { offered: true, overnight: 'optional', dayGuests: 'optional', veg: true, vegan: false }, prices: { dayGuest: 1500, mealsDay: 2000 } };
+  const s: RegSettings = { ...defaultRegSettings({ slug: 'x' }), meals: { offered: true, overnight: 'optional', dayGuests: 'optional', veg: true, vegan: false }, prices: { dayGuest: 1500, mealsDay: 2000, night: 0, nightMeals: 0 } };
   const types = new Map<string, CostType>([['dz', { id: 'dz', name: 'Doppelzimmer', price_night: 3500, price_night_meals: 5200 }],
                                            ['mb', { id: 'mb', name: 'Mehrbett', price_night: 2500, price_night_meals: 0 }]]);
   const r = registrationCost(s, types, [

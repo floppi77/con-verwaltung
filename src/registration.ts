@@ -15,22 +15,28 @@ export type MealsDay = 'none' | 'optional' | 'required';
 export interface RegSettings {
   enabled: boolean;
   opensAt: string; closesAt: string; editUntil: string;
+  /** Höchstzahl insgesamt (freiwillig); Übernachtung zusätzlich begrenzt durch die Betten, Tagesgäste durch maxDayGuests (je Tag). */
   maxPeople: number | null;
+  maxDayGuests: number | null;
+  /** Plätze automatisch: so viele Personen dürfen auf die Warteliste (null = unbegrenzt, 0 = keine Warteliste); danach ist die Anmeldung zu. */
+  maxWaitlist: number | null;
+  /** Zimmerart bei der Anmeldung wählen (Standard). Aus: nur „Übernachtung“ + Zimmerwunsch, Preis pro Nacht unten, die Orga ordnet zu. */
+  roomChoice: boolean;
   infoText: string; privacyText: string; paymentText: string; refPrefix: string;
   dayGuests: boolean; overnight: boolean;
   /** „unter 18“ abfragen; Minderjährige nur mit Aufsichtsperson */
   minors: boolean;
   meals: { offered: boolean; overnight: MealsOvernight; dayGuests: MealsDay; veg: boolean; vegan: boolean };
-  prices: { dayGuest: number; mealsDay: number };
+  prices: { dayGuest: number; mealsDay: number; night: number; nightMeals: number };
   /** Plätze vergibt die Orga (Standard): neue Anmeldungen sind erst „eingegangen“; „auto“: wie früher sofort angemeldet bzw. Warteliste, wenn voll. */
   admission: 'orga' | 'auto';
 }
 export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
-  enabled: false, opensAt: '', closesAt: '', editUntil: '', maxPeople: null,
+  enabled: false, opensAt: '', closesAt: '', editUntil: '', maxPeople: null, maxDayGuests: null, maxWaitlist: null, roomChoice: true,
   infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(),
   dayGuests: true, overnight: true, minors: true,
   meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
-  prices: { dayGuest: 0, mealsDay: 0 },
+  prices: { dayGuest: 0, mealsDay: 0, night: 0, nightMeals: 0 },
   admission: 'orga',
 });
 
@@ -74,6 +80,9 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     closesAt: stamp(b.closesAt, 'Anmeldeschluss'),
     editUntil: stamp(b.editUntil, 'Ändern und Stornieren bis'),
     maxPeople: b.maxPeople === '' || b.maxPeople == null ? null : Number(b.maxPeople),
+    maxDayGuests: b.maxDayGuests === undefined ? old.maxDayGuests ?? null : b.maxDayGuests === '' || b.maxDayGuests === null ? null : Number(b.maxDayGuests),
+    maxWaitlist: b.maxWaitlist === undefined ? old.maxWaitlist ?? null : b.maxWaitlist === '' || b.maxWaitlist === null ? null : Number(b.maxWaitlist),
+    roomChoice: b.roomChoice === undefined ? old.roomChoice !== false : b.roomChoice !== false,
     infoText: multiline(b.infoText, 5000),
     privacyText: multiline(b.privacyText, 12000), // ganze Datenschutzerklärung passt hinein (Vorlage: docs/Datenschutz-Vorlage.md)
     paymentText: multiline(b.paymentText, 1000),
@@ -87,10 +96,13 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
       dayGuests: pick(m.dayGuests ?? 'optional', ['none', 'optional', 'required'] as const, 'Verpflegung für Tagesgäste'),
       veg: m.veg === true, vegan: m.vegan === true,
     },
-    prices: { dayGuest: cents(p.dayGuest, 'Preis Tagesgast'), mealsDay: cents(p.mealsDay, 'Preis Verpflegung') },
+    prices: { dayGuest: cents(p.dayGuest, 'Preis Tagesgast'), mealsDay: cents(p.mealsDay, 'Preis Verpflegung'),
+      night: cents(p.night === undefined ? old.prices.night : p.night, 'Preis pro Nacht'), nightMeals: cents(p.nightMeals === undefined ? old.prices.nightMeals : p.nightMeals, 'Preis pro Nacht mit Essen') },
     admission: b.admission === undefined ? (old.admission === 'auto' ? 'auto' : 'orga') : b.admission === 'auto' ? 'auto' : 'orga',
   };
   if (s.maxPeople !== null && (!Number.isInteger(s.maxPeople) || s.maxPeople < 1 || s.maxPeople > 5000)) fail(400, 'Höchstzahl: bitte eine Zahl von 1 bis 5000 oder leer lassen.');
+  if (s.maxDayGuests !== null && (!Number.isInteger(s.maxDayGuests) || s.maxDayGuests < 0 || s.maxDayGuests > 5000)) fail(400, 'Tagesgäste pro Tag: bitte eine Zahl von 0 bis 5000 oder leer lassen.');
+  if (s.maxWaitlist !== null && (!Number.isInteger(s.maxWaitlist) || s.maxWaitlist < 0 || s.maxWaitlist > 5000)) fail(400, 'Warteliste: bitte eine Zahl von 0 (keine Warteliste) bis 5000 oder leer lassen (unbegrenzt).');
   if (!/^[A-Z0-9-]{0,10}$/.test(s.refPrefix)) fail(400, 'Kürzel für den Verwendungszweck: höchstens 10 Zeichen, nur Buchstaben, Ziffern und Bindestrich.');
   if (!s.dayGuests && !s.overnight) fail(400, 'Bitte Tagesgäste, Übernachtung oder beides anbieten.');
   const tz = con.time_zone;
@@ -103,6 +115,7 @@ export function regWarnings(s: RegSettings, types: { beds: number; count: number
   const w: string[] = [];
   if (s.overnight && !types.length) w.push('Übernachtung ist angeboten, aber es gibt noch keine Zimmerart.');
   if (s.overnight && types.length && !types.some(t => t.count > 0)) w.push('Die Zimmerarten haben noch keine Zimmer (Anzahl 0).');
+  if (s.overnight && s.roomChoice === false && !s.prices.night) w.push('Ohne Zimmerwahl gilt der „Preis pro Nacht“ (Verpflegung & Preise) – er steht noch auf 0 €.');
   if (s.meals.offered && !s.meals.veg && !s.meals.vegan) w.push('Verpflegung ohne vegetarische oder vegane Auswahl – gewollt?');
   if (s.enabled && !s.privacyText) w.push('Es fehlt ein Datenschutztext für die Anmeldeseite.');
   return w;
@@ -126,7 +139,14 @@ export function personCost(s: RegSettings, types: Map<string, CostType>, p: Cost
   if (!n) return lines;
   if (p.stay === 'night') {
     const t = p.lodgingTypeId ? types.get(p.lodgingTypeId) : undefined;
-    if (!t) return lines;
+    if (!t) {
+      // ohne Zimmerwahl: Preis pro Nacht (mit Essen eigener Preis, sonst Verpflegung pro Tag dazu)
+      if (s.roomChoice !== false) return lines;
+      const unit = meals && s.prices.nightMeals ? s.prices.nightMeals : s.prices.night;
+      lines.push({ label: 'Übernachtung' + (meals && s.prices.nightMeals ? ' mit Essen' : '') + ' pro Nacht', qty: n, unit, sum: n * unit });
+      if (meals && !s.prices.nightMeals && s.prices.mealsDay) lines.push({ label: 'Verpflegung pro Tag', qty: n, unit: s.prices.mealsDay, sum: n * s.prices.mealsDay });
+      return lines;
+    }
     const unit = meals && t.price_night_meals ? t.price_night_meals : t.price_night;
     lines.push({ label: t.name + (meals ? ' mit Essen' : '') + ' pro Nacht', qty: n, unit, sum: n * unit });
     // Paketpreis fehlt, Essen aber dabei: Verpflegung pro Tag dazurechnen
@@ -145,19 +165,19 @@ export const euro = (c: number) => (c / 100).toLocaleString('de-DE', { style: 'c
 
 /* ---------- Zimmerarten und Zimmer ---------- */
 interface TypeRow { id: string; con_id: string; name: string; short: string; beds: number; price_night: number; price_night_meals: number; sort: number }
-interface RoomRow { id: string; type_id: string; label: string; label_key: string; sort: number }
+interface RoomRow { id: string; type_id: string; label: string; label_key: string; sort: number; beds: number | null }
 
 async function typesWithRooms(env: Env, con: ConRow) {
   const [types, rooms, occ] = await Promise.all([
     env.DB.prepare('SELECT * FROM lodging_types WHERE con_id = ? ORDER BY sort, name').bind(con.id).all<TypeRow>(),
-    env.DB.prepare('SELECT id, type_id, label, label_key, sort FROM lodgings WHERE con_id = ? ORDER BY sort').bind(con.id).all<RoomRow>(),
+    env.DB.prepare('SELECT id, type_id, label, label_key, sort, beds FROM lodgings WHERE con_id = ? ORDER BY sort').bind(con.id).all<RoomRow>(),
     env.DB.prepare(`SELECT r.lodging_id AS id, COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id
                     WHERE r.con_id = ? AND r.lodging_id IS NOT NULL AND g.status != 'cancelled' GROUP BY r.lodging_id`).bind(con.id).all<{ id: string; n: number }>(),
   ]);
   const used = new Map(occ.results.map(o => [o.id, o.n]));
   return types.results.map(t => {
-    const rs = rooms.results.filter(r => r.type_id === t.id).map(r => ({ id: r.id, label: r.label, occupied: used.get(r.id) || 0 }));
-    return { id: t.id, name: t.name, short: t.short, beds: t.beds, count: rs.length, priceNight: t.price_night, priceNightMeals: t.price_night_meals, sort: t.sort, rooms: rs };
+    const rs = rooms.results.filter(r => r.type_id === t.id).map(r => ({ id: r.id, label: r.label, occupied: used.get(r.id) || 0, beds: r.beds ?? t.beds, bedsOwn: r.beds }));
+    return { id: t.id, name: t.name, short: t.short, beds: t.beds, count: rs.length, capacity: rs.reduce((a, r) => a + r.beds, 0), priceNight: t.price_night, priceNightMeals: t.price_night_meals, sort: t.sort, rooms: rs };
   });
 }
 
@@ -240,13 +260,25 @@ export async function deleteLodgingType(req: Request, env: Env, con: ConRow, id:
   return getRegAdmin(req, env, con);
 }
 
-/** Zimmer umbenennen, z. B. „DZ 3“ → „Haus B 104“. */
+/** Zimmer umbenennen („DZ 3“ → „Haus B 104“) und/oder eigene Bettenzahl (leer = Standard der Zimmerart, z. B. Mehrbettzimmer mit 4). */
 export async function renameLodging(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
-  const label = line((await readBody(req)).label, 30, 'eine Zimmernummer oder einen Namen');
-  if (!(await env.DB.prepare('SELECT id FROM lodgings WHERE id = ? AND con_id = ?').bind(id, con.id).first())) fail(404, 'Dieses Zimmer gibt es nicht mehr.');
-  const clash = await env.DB.prepare('SELECT id FROM lodgings WHERE con_id = ? AND label_key = ? AND id != ?').bind(con.id, nameKey(label), id).first();
-  if (clash) fail(409, 'Ein Zimmer mit diesem Namen gibt es schon.');
-  await env.DB.prepare('UPDATE lodgings SET label = ?, label_key = ? WHERE id = ?').bind(label, nameKey(label), id).run();
+  const b = await readBody(req);
+  const room = await env.DB.prepare('SELECT l.id, l.label, t.beds AS typeBeds FROM lodgings l JOIN lodging_types t ON t.id = l.type_id WHERE l.id = ? AND l.con_id = ?').bind(id, con.id)
+    .first<{ id: string; label: string; typeBeds: number }>() || fail(404, 'Dieses Zimmer gibt es nicht mehr.');
+  if (b.label !== undefined) {
+    const label = line(b.label, 30, 'eine Zimmernummer oder einen Namen');
+    const clash = await env.DB.prepare('SELECT id FROM lodgings WHERE con_id = ? AND label_key = ? AND id != ?').bind(con.id, nameKey(label), id).first();
+    if (clash) fail(409, 'Ein Zimmer mit diesem Namen gibt es schon.');
+    await env.DB.prepare('UPDATE lodgings SET label = ?, label_key = ? WHERE id = ?').bind(label, nameKey(label), id).run();
+  }
+  if (b.beds !== undefined) {
+    const beds = b.beds === null || b.beds === '' ? null : Number(b.beds);
+    if (beds !== null && (!Number.isInteger(beds) || beds < 1 || beds > 30)) fail(400, 'Betten im Zimmer: 1 bis 30 (leer = Standard der Zimmerart).');
+    const used = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.lodging_id = ? AND g.status != 'cancelled'`)
+      .bind(id).first<{ n: number }>())?.n || 0;
+    if (used > (beds ?? room!.typeBeds)) fail(409, 'In „' + room!.label + '“ sind schon ' + used + ' Personen – erst im Zimmerplan umverteilen.');
+    await env.DB.prepare('UPDATE lodgings SET beds = ? WHERE id = ?').bind(beds === room!.typeBeds ? null : beds, id).run();
+  }
   return getRegAdmin(req, env, con);
 }

@@ -2,6 +2,16 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.22.0 – Dezember 2026
+
+- **Übernachtung und Tagesgäste getrennt:** Die Übernachtungsplätze sind die Betten der Zimmer; für Tagesgäste gibt es eine eigene Höchstzahl **pro Tag** (Anmeldung einrichten › Anmeldung). Die Höchstzahl insgesamt ist jetzt freiwillig.
+- **Betten je Zimmer:** Zimmerarten haben eine Standard-Bettenzahl (z. B. 2); einzelne Zimmer können abweichen – z. B. ein Mehrbettzimmer mit 4 Betten (Übernachtung & Zimmer › „Zimmer ändern“). Alle Zählungen, der Zimmerplan und die Anmeldung rechnen mit den echten Betten.
+- **Warteliste mit Höchstzahl:** Bei automatischer Platzvergabe („Plätze vergibt die Orga“ aus) wird getrennt geprüft, ob Betten bzw. Tagesplätze des Tages frei sind; sonst Warteliste bis zur eingestellten Zahl (0 = keine Warteliste). Ist auch sie voll, ist keine Anmeldung mehr möglich – die Anmeldeseite entschuldigt sich („ausgebucht“). Volle Tage sind beim Tagesgast markiert. Die Orga kann trotzdem eintragen.
+- **Ohne Zimmerwahl** (Schalter „Zimmerart bei der Anmeldung wählen“): Bei der Anmeldung gibt es nur „Übernachtung“ und Wunsch-Zimmerpartner; der Preis pro Nacht (ohne/mit Essen) steht unter Verpflegung & Preise.
+- **Zimmer automatisch zuordnen** (Zimmerplan › „Vorschlag machen“): Personen derselben Anmeldung und Wunsch-Zimmerpartner kommen zusammen, in die gebuchte Zimmerart, zu schon eingeteilten Wunschpartnern; Gruppen, die nicht in ein Zimmer passen, werden entlang der Wünsche aufgeteilt. Der Vorschlag lässt sich ansehen und je Person ändern („zu voll“ wird angezeigt) und wird erst mit „Vorschlag übernehmen“ in einem Schritt gespeichert.
+- Hinweise bei Zusagen über die Plätze hinaus (Betten, Tagesgäste je Tag, Höchstzahl) – in der Liste und vor dem Versand.
+- Anleitungen, Orga-Hinweise und README nachgezogen.
+
 ## 0.21.1 – Dezember 2026
 
 - Anmeldungen: Die Knöpfe „Zusage + Zahlungsaufforderung“ und „Warteliste + Entschuldigung“ zeigen jetzt, welcher gewählt ist (grün); nochmal tippen schließt ihn.

@@ -43,20 +43,29 @@ const STATE_MSG: Record<RegState, string> = {
 };
 
 /* ---------- Belegung ---------- */
-interface TypeRow extends CostType { beds: number; rooms: number; sort: number }
+interface TypeRow extends CostType { beds: number; rooms: number; sort: number; capacity: number }
 async function typesOf(env: Env, con: ConRow): Promise<TypeRow[]> {
-  return (await env.DB.prepare(`SELECT t.id, t.name, t.beds, t.price_night, t.price_night_meals, t.sort, (SELECT COUNT(*) FROM lodgings l WHERE l.type_id = t.id) AS rooms
+  return (await env.DB.prepare(`SELECT t.id, t.name, t.beds, t.price_night, t.price_night_meals, t.sort, (SELECT COUNT(*) FROM lodgings l WHERE l.type_id = t.id) AS rooms,
+                                       (SELECT COALESCE(SUM(COALESCE(l.beds, t.beds)), 0) FROM lodgings l WHERE l.type_id = t.id) AS capacity
                                 FROM lodging_types t WHERE t.con_id = ? ORDER BY t.sort, t.name`).bind(con.id).all<TypeRow>()).results;
 }
-/** Bestätigte Personen insgesamt und je Zimmerart (Warteliste, Geghostete und Stornierte belegen nichts). */
+/** Belegung: bestätigte Personen insgesamt, Übernachtung je Zimmerart und gesamt, Tagesgäste je Tag; Personen auf der Warteliste. */
 async function usage(env: Env, con: ConRow, exceptReg = '') {
-  const r = (await env.DB.prepare(`SELECT p.stay, p.lodging_type_id AS t, COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id
-                                   WHERE p.con_id = ? AND g.status = 'confirmed' AND g.id != ? GROUP BY p.stay, p.lodging_type_id`).bind(con.id, exceptReg).all<{ stay: string; t: string | null; n: number }>()).results;
-  const byType = new Map<string, number>();
-  let people = 0;
-  for (const x of r) { people += x.n; if (x.stay === 'night' && x.t) byType.set(x.t, (byType.get(x.t) || 0) + x.n); }
-  return { people, byType };
+  const r = (await env.DB.prepare(`SELECT p.stay, p.lodging_type_id AS t, p.days, g.status FROM registrants p JOIN registrations g ON g.id = p.registration_id
+                                   WHERE p.con_id = ? AND g.status IN ('confirmed', 'waitlist') AND g.id != ?`).bind(con.id, exceptReg).all<{ stay: string; t: string | null; days: string; status: string }>()).results;
+  const byType = new Map<string, number>(), byDay = new Map<string, number>();
+  let people = 0, nights = 0, waiting = 0;
+  for (const x of r) {
+    if (x.status === 'waitlist') { waiting++; continue; }
+    people++;
+    if (x.stay === 'night') { nights++; if (x.t) byType.set(x.t, (byType.get(x.t) || 0) + 1); }
+    else for (const d of JSON.parse(x.days || '[]') as string[]) byDay.set(d, (byDay.get(d) || 0) + 1);
+  }
+  return { people, byType, nights, byDay, waiting };
 }
+type Usage = Awaited<ReturnType<typeof usage>>;
+/** Gesamtzahl Betten (alle Zimmer, mit eigener Bettenzahl je Zimmer). */
+const allBeds = (types: Map<string, TypeRow> | TypeRow[]) => [...(types instanceof Map ? types.values() : types)].reduce((a, t) => a + t.capacity, 0);
 
 /* ---------- Eingaben prüfen ---------- */
 export interface PersonIn {
@@ -79,7 +88,7 @@ function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: 
   const days = [...new Set((Array.isArray(raw.days) ? raw.days : []).map(String))].filter(d => allowed.includes(d)).sort();
   if (!days.length) fail(400, (stay === 'night' ? 'Bitte mindestens eine Nacht wählen' : 'Bitte mindestens einen Tag wählen') + who + '.');
   let lodgingTypeId: string | null = null;
-  if (stay === 'night') {
+  if (stay === 'night' && s.roomChoice !== false) {
     lodgingTypeId = String(raw.lodgingTypeId ?? '');
     const t = types.get(lodgingTypeId);
     if (!t || !t.rooms) fail(400, 'Bitte eine Zimmerart wählen' + who + '.');
@@ -106,13 +115,25 @@ function formIn(b: Record<string, unknown>, s: RegSettings, con: ConRow, types: 
   return { email, persons, note: multiline(b.note, 1000), inviteOk: b.inviteOk === true };
 }
 /** Reicht der Platz? Sonst Warteliste (bei neuer Anmeldung) bzw. Fehler (beim Ändern einer bestätigten). */
-function fits(s: RegSettings, types: Map<string, TypeRow>, use: { people: number; byType: Map<string, number> }, persons: PersonIn[]) {
+function fits(s: RegSettings, types: Map<string, TypeRow>, use: Usage, persons: PersonIn[]) {
   if (s.maxPeople !== null && use.people + persons.length > s.maxPeople) return false;
+  // Übernachtung: Betten je Zimmerart (mit Zimmerwahl) bzw. alle Betten zusammen (ohne Zimmerwahl)
   const need = new Map<string, number>();
   for (const p of persons) if (p.stay === 'night' && p.lodgingTypeId) need.set(p.lodgingTypeId, (need.get(p.lodgingTypeId) || 0) + 1);
-  for (const [t, n] of need) { const x = types.get(t)!; if ((use.byType.get(t) || 0) + n > x.beds * x.rooms) return false; }
+  for (const [t, n] of need) { const x = types.get(t)!; if ((use.byType.get(t) || 0) + n > x.capacity) return false; }
+  const nights = persons.filter(p => p.stay === 'night').length;
+  if (nights && s.roomChoice === false && use.nights + nights > allBeds(types)) return false;
+  // Tagesgäste: je Tag höchstens maxDayGuests
+  if (s.maxDayGuests !== null) {
+    const add = new Map<string, number>();
+    for (const p of persons) if (p.stay === 'day') for (const d of p.days) add.set(d, (add.get(d) || 0) + 1);
+    for (const [d, n] of add) if ((use.byDay.get(d) || 0) + n > s.maxDayGuests) return false;
+  }
   return true;
 }
+const OVERBOOKED_MSG = 'Es tut uns leid: Die Con ist ausgebucht, und auch die Warteliste ist voll. Eine Anmeldung ist deshalb nicht mehr möglich.';
+/** Plätze automatisch: Ist auch die Warteliste voll (bzw. gibt es keine), geht keine Anmeldung mehr. */
+const waitlistFull = (s: RegSettings, use: Usage, add = 0) => s.maxWaitlist !== null && use.waiting + add > s.maxWaitlist;
 
 /* ---------- Kosten und Ansicht ---------- */
 const costOf = (s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) => {
@@ -194,8 +215,18 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     meals: { night: mealRule(s, 'night'), day: mealRule(s, 'day'), veg: s.meals.veg, vegan: s.meals.vegan },
     prices: s.prices,
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
-      available: (use.byType.get(t.id) || 0) < t.beds * t.rooms })),
+      available: (use.byType.get(t.id) || 0) < t.capacity })),
     full: s.maxPeople !== null && use.people >= s.maxPeople,
+    roomChoice: s.roomChoice !== false,
+    // Plätze automatisch: was ist ausgebucht (→ Warteliste), und ist auch die Warteliste voll (→ keine Anmeldung mehr)?
+    auto: s.admission === 'auto',
+    nightsFull: s.overnight && (s.roomChoice === false ? use.nights >= allBeds(types) : !types.some(t => t.rooms > 0 && (use.byType.get(t.id) || 0) < t.capacity)),
+    dayFull: s.maxDayGuests === null ? [] : days.filter(d => (use.byDay.get(d) || 0) >= s.maxDayGuests!),
+    waitlistFull: waitlistFull(s, use, 1),
+    overbooked: s.admission === 'auto' && waitlistFull(s, use, 1) && ((s.maxPeople !== null && use.people >= s.maxPeople)
+      || ((!s.overnight || (s.roomChoice === false ? use.nights >= allBeds(types) : !types.some(t => t.rooms > 0 && (use.byType.get(t.id) || 0) < t.capacity)))
+        && (!s.dayGuests || (s.maxDayGuests !== null && days.every(d => (use.byDay.get(d) || 0) >= s.maxDayGuests!))))),
+    overbookedMessage: OVERBOOKED_MSG,
     maxPersons: MAX_PERSONS, mailReady: !!(await mailCfg(env)), nameMode: nameModeOf(con),
   });
 }
@@ -210,8 +241,11 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, f.email).first();
   if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern – oder lass dir den Link neu schicken.', { exists: true });
   if (!orga) await recordFail(env, ipKey, 10, 3600e3);
-  // Plätze vergibt die Orga: erst „eingegangen“, Zusage oder Warteliste kommt später per Mail; sonst wie früher sofort
-  const status = s.admission === 'orga' ? 'pending' : fits(s, types, await usage(env, con), f.persons) ? 'confirmed' : 'waitlist';
+  // Plätze vergibt die Orga: erst „eingegangen“, Zusage oder Warteliste kommt später per Mail; sonst sofort angemeldet,
+  // wenn voll auf die Warteliste – und ist auch die voll (oder gibt es keine), geht keine Anmeldung mehr (die Orga darf trotzdem eintragen)
+  const use = await usage(env, con);
+  const status = s.admission === 'orga' ? 'pending' : fits(s, types, use, f.persons) ? 'confirmed' : 'waitlist';
+  if (status === 'waitlist' && !orga && waitlistFull(s, use, f.persons.length)) fail(409, OVERBOOKED_MSG, { overbooked: true });
   const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), amount = costOf(s, types, f.persons).total;
   // Über eine Helfer-Einladung angemeldet: kostenlos (gilt nur mit dem Einladungslink dieser Con)
   const helper = await helperInvite(env, con, req.headers.get('x-invite') || '');

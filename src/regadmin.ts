@@ -3,7 +3,7 @@ import { accountsOfCon, kickAccess, revokeAccessStmts } from './accounts';
 import { mailCfg as mailReady } from './mail';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, range, requireOrga, settingsOf } from './con';
-import { multiline } from './rules';
+import { multiline, nameKey } from './rules';
 import { randomToken, sha256Hex } from './crypto';
 import { mailBudget, mailCfg, sendMail } from './mail';
 import { datePlus, whenText } from './tz';
@@ -26,7 +26,7 @@ async function loadAll(env: Env, con: ConRow) {
     env.DB.prepare("SELECT * FROM registrations WHERE con_id = ? AND status != 'purged' ORDER BY created_ms").bind(con.id).all<Reg>(),
     env.DB.prepare("SELECT p.* FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.con_id = ? AND g.status != 'purged' ORDER BY p.registration_id, p.sort").bind(con.id).all<Per>(),
     env.DB.prepare('SELECT id, name, short, beds, sort FROM lodging_types WHERE con_id = ? ORDER BY sort, name').bind(con.id).all<{ id: string; name: string; short: string; beds: number; sort: number }>(),
-    env.DB.prepare('SELECT id, type_id, label, sort FROM lodgings WHERE con_id = ? ORDER BY sort').bind(con.id).all<{ id: string; type_id: string; label: string; sort: number }>(),
+    env.DB.prepare('SELECT l.id, l.type_id, l.label, l.sort, COALESCE(l.beds, t.beds) AS beds FROM lodgings l JOIN lodging_types t ON t.id = l.type_id WHERE l.con_id = ? ORDER BY l.sort').bind(con.id).all<{ id: string; type_id: string; label: string; sort: number; beds: number }>(),
     env.DB.prepare('SELECT id, name, nickname FROM people WHERE con_id = ?').bind(con.id).all<{ id: string; name: string; nickname: string }>(),
   ]);
   return { regs: regs.results, pers: pers.results, types: types.results, rooms: rooms.results, board: board.results };
@@ -71,8 +71,9 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     refPrefix: s.refPrefix, maxPeople: s.maxPeople, days, nights, timeZone: con.time_zone, conName: con.name, mailReady: !!(await mailReady(env)),
     accessOpen: d.regs.filter(x => x.access_sent_ms === 1 && x.status === 'confirmed' && (x.paid_ms !== null || (x.amount_override ?? x.amount) === 0)).length, // gelöschte haben 2
     registrations,
+    maxDayGuests: s.maxDayGuests, roomChoice: s.roomChoice !== false,
     lodgingTypes: d.types.map(t => ({ id: t.id, name: t.name, short: t.short, beds: t.beds, booked: booked.get(t.id) || 0,
-      rooms: d.rooms.filter(x => x.type_id === t.id).map(x => ({ id: x.id, label: x.label, used: used.get(x.id) || 0 })) })),
+      rooms: d.rooms.filter(x => x.type_id === t.id).map(x => ({ id: x.id, label: x.label, used: used.get(x.id) || 0, beds: x.beds })) })),
     summary: {
       persons: { pending: persons('pending'), confirmed: persons('confirmed'), waitlist: persons('waitlist'), ghost: persons('ghost'), cancelled: persons('cancelled') },
       perNight, perDay,
@@ -118,14 +119,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     if (st === 'cancelled') stmts.push(...revokeAccessStmts(env, reg.id)); // Pinnwand-Zugang dieser Con endet, das Konto bleibt
     if (st === 'confirmed') {
       // Hinweis, wenn die Höchstzahl oder Betten überschritten werden – die Orga darf das bewusst
-      const s = await loadRegSettings(env, con);
-      const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.con_id = ? AND g.status = 'confirmed'`).bind(con.id).first<{ n: number }>();
-      const mine = await env.DB.prepare('SELECT COUNT(*) AS n FROM registrants WHERE registration_id = ?').bind(reg.id).first<{ n: number }>();
-      if (s.maxPeople !== null && (n?.n || 0) + (mine?.n || 0) > s.maxPeople) warnings.push('Damit sind es mehr Teilnehmende als die Höchstzahl (' + s.maxPeople + ').');
-      const over = await env.DB.prepare(`SELECT t.name, t.beds * (SELECT COUNT(*) FROM lodgings l WHERE l.type_id = t.id) AS cap,
-          (SELECT COUNT(*) FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.lodging_type_id = t.id AND p.stay = 'night' AND (g.status = 'confirmed' OR g.id = ?2)) AS used
-        FROM lodging_types t WHERE t.con_id = ?1`).bind(con.id, reg.id).all<{ name: string; cap: number; used: number }>();
-      for (const o of over.results) if (o.used > o.cap) warnings.push('„' + o.name + '“ ist damit überbucht (' + o.used + ' von ' + o.cap + ' Betten).');
+      warnings.push(...await capacityWarnings(env, con, [reg.id]));
     }
   }
   if (b.orgaNote !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET orga_note = ? WHERE id = ?').bind(multiline(b.orgaNote, 2000), reg.id));
@@ -164,7 +158,7 @@ export async function assignRoom(req: Request, env: Env, con: ConRow, id: string
   if (room) {
     if (p.status !== 'confirmed') fail(409, 'Zimmer gibt es nur für bestätigte Anmeldungen.');
     if (p.stay !== 'night') fail(409, 'Tagesgäste bekommen kein Zimmer.');
-    const r = await env.DB.prepare('SELECT l.id, l.label, l.type_id, t.beds, t.name FROM lodgings l JOIN lodging_types t ON t.id = l.type_id WHERE l.id = ? AND l.con_id = ?').bind(room, con.id)
+    const r = await env.DB.prepare('SELECT l.id, l.label, l.type_id, COALESCE(l.beds, t.beds) AS beds, t.name FROM lodgings l JOIN lodging_types t ON t.id = l.type_id WHERE l.id = ? AND l.con_id = ?').bind(room, con.id)
       .first<{ id: string; label: string; type_id: string; beds: number; name: string }>() || fail(404, 'Dieses Zimmer gibt es nicht mehr.');
     const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.lodging_id = ? AND g.status != 'cancelled' AND p.id != ?`)
       .bind(room, p.id).first<{ n: number }>();
@@ -175,6 +169,137 @@ export async function assignRoom(req: Request, env: Env, con: ConRow, id: string
   }
   await env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE id = ?').bind(p.id).run();
   return json({ ok: true, warnings: [] });
+}
+
+/**
+ * Hinweise, wenn bestätigte Anmeldungen plus die genannten die Plätze überschreiten (die Orga darf das bewusst):
+ * Höchstzahl insgesamt, Betten je Zimmerart bzw. alle Betten (ohne Zimmerwahl), Tagesgäste je Tag.
+ */
+export async function capacityWarnings(env: Env, con: ConRow, regIds: string[]): Promise<string[]> {
+  const s = await loadRegSettings(env, con), w: string[] = [];
+  const { results: pers } = await env.DB.prepare(`SELECT p.stay, p.days, p.lodging_type_id AS t FROM registrants p JOIN registrations g ON g.id = p.registration_id
+      WHERE p.con_id = ?1 AND (g.status = 'confirmed' OR g.id IN (SELECT value FROM json_each(?2)))`).bind(con.id, JSON.stringify(regIds)).all<{ stay: string; days: string; t: string | null }>();
+  if (s.maxPeople !== null && pers.length > s.maxPeople) w.push('Damit sind es ' + pers.length + ' Teilnehmende – mehr als die Höchstzahl (' + s.maxPeople + ').');
+  const { results: types } = await env.DB.prepare(`SELECT t.id, t.name, (SELECT COALESCE(SUM(COALESCE(l.beds, t.beds)), 0) FROM lodgings l WHERE l.type_id = t.id) AS cap
+      FROM lodging_types t WHERE t.con_id = ?`).bind(con.id).all<{ id: string; name: string; cap: number }>();
+  const nights = pers.filter(p => p.stay === 'night');
+  if (s.roomChoice === false) { const cap = types.reduce((a, t) => a + t.cap, 0); if (nights.length > cap) w.push('Übernachtung ist damit überbucht (' + nights.length + ' von ' + cap + ' Betten).'); }
+  else for (const t of types) { const n = nights.filter(p => p.t === t.id).length; if (n > t.cap) w.push('„' + t.name + '“ ist damit überbucht (' + n + ' von ' + t.cap + ' Betten).'); }
+  if (s.maxDayGuests !== null) {
+    const by = new Map<string, number>();
+    for (const p of pers) if (p.stay === 'day') for (const d of JSON.parse(p.days || '[]') as string[]) by.set(d, (by.get(d) || 0) + 1);
+    const over = [...by].filter(([, n]) => n > s.maxDayGuests!).sort();
+    if (over.length) w.push('Tagesgäste über der Grenze (' + s.maxDayGuests + ' pro Tag): ' + over.map(([d, n]) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }) + ' ' + n).join(', ') + '.');
+  }
+  return w;
+}
+
+/* ---------- Zimmer automatisch zuordnen: Vorschlag (nichts wird gespeichert) und Übernehmen ---------- */
+interface RoomInfo { id: string; type_id: string; label: string; beds: number; used: number }
+/** Zimmerwunsch in Namen zerlegen: „Anna und Ben Becker, Clara“ → [„Anna“, „Ben Becker“, „Clara“]. */
+const wishParts = (w: string) => w.split(/[,;/&+]|\bund\b|\bmit\b|\boder\b/i).map(x => x.trim()).filter(x => x.replace(/[^\p{L}]/gu, '').length >= 2);
+/**
+ * Vorschlag: Wer noch kein Zimmer hat (bestätigt, Übernachtung), kommt in ein Zimmer – Personen derselben Anmeldung und
+ * gegenseitig/einseitig gewünschte Zimmerpartner zusammen, in die gebuchte Zimmerart (ohne Zimmerwahl: irgendeine),
+ * bevorzugt zu schon eingeteilten Wunschpartnern, sonst in das Zimmer, das am knappsten passt. Wer nicht passt, steht unter „offen“.
+ */
+export async function roomProposal(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const [s, d] = await Promise.all([loadRegSettings(env, con), loadAll(env, con)]);
+  const status = new Map(d.regs.map(r => [r.id, r.status]));
+  const people = d.pers.filter(p => status.get(p.registration_id) === 'confirmed' && p.stay === 'night');
+  const used = new Map<string, number>();
+  for (const p of d.pers) if (p.lodging_id && status.get(p.registration_id) !== 'cancelled') used.set(p.lodging_id, (used.get(p.lodging_id) || 0) + 1);
+  const rooms: RoomInfo[] = d.rooms.map(r => ({ id: r.id, type_id: r.type_id, label: r.label, beds: (r as { beds?: number }).beds ?? 2, used: used.get(r.id) || 0 }));
+  const full = (p: Per) => p.first_name + ' ' + p.last_name;
+  // Namen → Personen (voller Name, Nickname, Vorname + Anfang des Nachnamens, eindeutiger Vorname)
+  const k = (x: string) => nameKey(x);
+  const firstCount = new Map<string, number>();
+  for (const p of people) firstCount.set(k(p.first_name), (firstCount.get(k(p.first_name)) || 0) + 1);
+  const find = (part: string): Per[] => {
+    const q = k(part);
+    return people.filter(p => k(full(p)) === q || (p.nickname && k(p.nickname) === q) || (k(full(p)).startsWith(q) && q.startsWith(k(p.first_name)) && q.length > k(p.first_name).length)
+      || (k(p.first_name) === q && firstCount.get(q) === 1));
+  };
+  // Gruppen (Union-Find): gleiche Anmeldung + Zimmerwünsche
+  const parent = new Map(people.map(p => [p.id, p.id]));
+  const root = (x: string): string => { let r = x; while (parent.get(r) !== r) r = parent.get(r)!; parent.set(x, r); return r; };
+  const join = (a: string, b: string) => { const ra = root(a), rb = root(b); if (ra !== rb) parent.set(ra, rb); };
+  // Verbindungen mit Gewicht: gleiche Anmeldung 3, eigener Wunsch 2, Wunsch eines anderen an mich 1
+  const why = new Map<string, string>(), edges = new Map<string, { id: string; w: number }[]>(people.map(p => [p.id, []]));
+  const link = (a: string, b: string, wa: number, wb: number) => { join(a, b); edges.get(a)!.push({ id: b, w: wa }); edges.get(b)!.push({ id: a, w: wb }); };
+  for (const p of people) for (const q of people) if (p.id < q.id && p.registration_id === q.registration_id) { link(p.id, q.id, 3, 3); why.set(p.id, 'gleiche Anmeldung'); why.set(q.id, 'gleiche Anmeldung'); }
+  for (const p of people) for (const part of wishParts(p.roommate_wish || '')) {
+    const hits = find(part).filter(q => q.id !== p.id);
+    if (hits.length === 1) { link(p.id, hits[0].id, 2, 1); why.set(p.id, 'Wunsch: ' + full(hits[0])); if (!why.has(hits[0].id)) why.set(hits[0].id, 'Wunsch von ' + full(p)); }
+  }
+  const groups = new Map<string, Per[]>();
+  for (const p of people) { const r = root(p.id); if (!groups.has(r)) groups.set(r, []); groups.get(r)!.push(p); }
+  const roomOf = new Map(people.filter(p => p.lodging_id).map(p => [p.id, p.lodging_id!]));
+  const free = (r: RoomInfo) => r.beds - r.used;
+  const out: { personId: string; lodgingId: string; reason: string }[] = [], open: { personId: string; reason: string }[] = [];
+  // große Gruppen zuerst, damit sie zusammen bleiben
+  // bei gleicher Größe zuerst Gruppen aus gemeinsamen Anmeldungen (Familien gehören zusammen, Wünsche sind „nur“ Wünsche)
+  const sameReg = (g: Per[]) => g.length - new Set(g.map(p => p.registration_id)).size;
+  const list = [...groups.values()].map(g => ({ g, todo: g.filter(p => !roomOf.has(p.id)) })).filter(x => x.todo.length)
+    .sort((a, b) => b.todo.length - a.todo.length || sameReg(b.todo) - sameReg(a.todo));
+  for (const { g, todo } of list) {
+    // gebuchte Zimmerart: die häufigste in der Gruppe (ohne Zimmerwahl: egal)
+    const counts = new Map<string, number>();
+    for (const p of todo) if (p.lodging_type_id) counts.set(p.lodging_type_id, (counts.get(p.lodging_type_id) || 0) + 1);
+    const type = s.roomChoice === false ? null : [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    const ok = (r: RoomInfo) => !type || r.type_id === type;
+    const place = (p: Per, r: RoomInfo, reason: string) => { r.used++; roomOf.set(p.id, r.id); out.push({ personId: p.id, lodgingId: r.id, reason }); };
+    // Reihenfolge entlang der Verbindungen (Anmeldung, Wunsch): wer direkt zusammengehört, steht nebeneinander und landet beim Aufteilen im selben Zimmer
+    const left = new Set(todo.map(p => p.id)), order: Per[] = [];
+    while (left.size) {
+      const deg = (id: string) => edges.get(id)!.reduce((a, e) => a + e.w, 0);
+      const start = todo.filter(p => left.has(p.id)).sort((a, b) => deg(b.id) - deg(a.id) || a.id.localeCompare(b.id))[0], queue = [start.id];
+      left.delete(start.id);
+      while (queue.length) {
+        const id = queue.shift()!; order.push(todo.find(p => p.id === id)!);
+        for (const n of edges.get(id)!.slice().sort((a, b) => b.w - a.w || a.id.localeCompare(b.id))) if (left.has(n.id)) { left.delete(n.id); queue.push(n.id); }
+      }
+    }
+    let rest = order;
+    // 1) zu schon eingeteilten Gruppenmitgliedern (Wunschpartner im Zimmer)
+    for (const rid of new Set(g.map(p => roomOf.get(p.id)).filter(Boolean) as string[])) {
+      const r = rooms.find(x => x.id === rid)!;
+      while (rest.length && free(r) > 0 && ok(r)) { const p = rest.shift()!; place(p, r, why.get(p.id) || 'zum Wunschpartner'); }
+    }
+    // 2) ganze Gruppe in ein Zimmer, das am knappsten passt (leere vor angebrochenen nur, wenn knapper)
+    const fit = rooms.filter(r => ok(r) && free(r) >= rest.length).sort((a, b) => free(a) - free(b) || a.used - b.used)[0];
+    if (rest.length && fit) { for (const p of rest) place(p, fit, why.get(p.id) || (rest.length > 1 ? 'zusammen' : 'freies Bett')); rest = []; }
+    // 3) sonst aufteilen: Zimmer mit den meisten freien Betten zuerst
+    while (rest.length) {
+      const r = rooms.filter(x => ok(x) && free(x) > 0).sort((a, b) => free(b) - free(a))[0];
+      if (!r) break;
+      while (rest.length && free(r) > 0) { const p = rest.shift()!; place(p, r, (why.get(p.id) ? why.get(p.id) + ' – ' : '') + 'Gruppe passte in kein Zimmer zusammen'); }
+    }
+    for (const p of rest) open.push({ personId: p.id, reason: type ? 'kein freies Bett mehr in „' + (d.types.find(t => t.id === type)?.name || 'der Zimmerart') + '“' : 'kein freies Bett mehr' });
+  }
+  return json({ proposal: out, open, rooms: rooms.map(r => ({ id: r.id, label: r.label, beds: r.beds })) });
+}
+/** Vorschlag (ggf. von der Orga geändert) übernehmen: alles oder nichts, Betten je Zimmer werden geprüft. */
+export async function roomApply(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req), items = Array.isArray(b.assignments) ? b.assignments as Record<string, unknown>[] : [];
+  if (!items.length) fail(400, 'Nichts zu übernehmen.');
+  if (items.length > 1000) fail(400, 'Zu viele auf einmal.');
+  const d = await loadAll(env, con), status = new Map(d.regs.map(r => [r.id, r.status]));
+  const byId = new Map(d.pers.map(p => [p.id, p])), rooms = new Map(d.rooms.map(r => [r.id, r as typeof r & { beds: number }]));
+  const next = new Map(d.pers.filter(p => status.get(p.registration_id) !== 'cancelled').map(p => [p.id, p.lodging_id]));
+  for (const it of items) {
+    const p = byId.get(String(it.personId ?? '')), room = it.lodgingId ? String(it.lodgingId) : null;
+    if (!p || status.get(p.registration_id) !== 'confirmed' || p.stay !== 'night') fail(409, 'Eine Person ist nicht (mehr) bestätigt oder kein Übernachtungsgast – bitte neu laden.');
+    if (room && !rooms.has(room)) fail(404, 'Ein Zimmer gibt es nicht mehr – bitte neu laden.');
+    next.set(p!.id, room);
+  }
+  const count = new Map<string, number>();
+  for (const r of next.values()) if (r) count.set(r, (count.get(r) || 0) + 1);
+  for (const [r, n] of count) { const x = rooms.get(r)!; if (n > x.beds) fail(409, 'Zimmer „' + x.label + '“ hätte ' + n + ' Personen, aber nur ' + x.beds + (x.beds === 1 ? ' Bett' : ' Betten') + '.'); }
+  await env.DB.batch(items.map(it => env.DB.prepare('UPDATE registrants SET lodging_id = ? WHERE id = ? AND con_id = ?').bind(it.lodgingId ? String(it.lodgingId) : null, String(it.personId), con.id)));
+  return json({ ok: true, changed: items.length });
 }
 
 /** Vor Ort: angekommen ja/nein. */

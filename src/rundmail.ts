@@ -9,6 +9,7 @@ import { type Kind, checkTexts, conValues, fillText, paymentBlock, personValues 
 import { randomToken, sha256Hex } from './crypto';
 import type { RegSettings } from './registration';
 import { kickAccess } from './accounts';
+import { capacityWarnings } from './regadmin';
 
 /**
  * Rundmail der Orga an angemeldete Teilnehmende einer Con (je Anmeldung eine Mail an die Anmelde-Adresse).
@@ -120,13 +121,8 @@ export async function decide(req: Request, env: Env, con: ConRow) {
   if (mail && !body.trim()) fail(400, 'Bitte einen Text schreiben.');
   const names = await mainNames(env, con);
   if (mail) checkTexts(kind, [subject, body], conValues(con, s, origin), regs.map(r => ({ who: r.email, vals: personValues(valsOf(r, s, names.get(r.id))) })));
-  // Hinweis, wenn die Zusagen die Höchstzahl überschreiten (die Orga darf das bewusst)
-  const warnings: string[] = [];
-  if (decision === 'zusage' && s.maxPeople !== null) {
-    const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.con_id = ? AND (g.status = 'confirmed' OR g.id IN (SELECT value FROM json_each(?)))")
-      .bind(con.id, JSON.stringify(regs.map(r => r.id))).first<{ n: number }>())?.n || 0;
-    if (n > s.maxPeople) warnings.push('Damit sind es ' + n + ' Teilnehmende – mehr als die Höchstzahl (' + s.maxPeople + ').');
-  }
+  // Hinweis, wenn die Zusagen die Plätze überschreiten (Höchstzahl, Betten, Tagesgäste je Tag) – die Orga darf das bewusst
+  const warnings = decision === 'zusage' ? await capacityWarnings(env, con, regs.map(r => r.id)) : [];
   // Statuswechsel und Mailaufträge in EINER Transaktion: entweder alle Ausgewählten bekommen Status und Mail, oder (bei einem Fehler)
   // ändert sich gar nichts und die Orga kann es einfach noch einmal versuchen. Mengenbasiert, damit es auch bei großen Gruppen ein Schritt bleibt.
   const now = Date.now(), status = decision === 'zusage' ? 'confirmed' : 'waitlist', idsJson = JSON.stringify(regs.map(r => r.id));

@@ -194,7 +194,12 @@ def build():
     ])
     y = sub(y, 'Anmeldung öffnen')
     y = bullets(y, [
-        'Unter <b>Anmeldung einrichten</b>: Plätze, Zimmerarten mit Preisen, Verpflegung, Tagesgäste, Kürzel für den Verwendungszweck.',
+        'Unter <b>Anmeldung einrichten</b>: <b>Übernachtung &amp; Zimmer</b> – Zimmerarten mit Standard-Bettenzahl; einzelne Zimmer können abweichen '
+        '(„Zimmer ändern“, z. B. Mehrbettzimmer mit 4 Betten). Die Betten sind die Übernachtungsplätze. Schalter <b>„Zimmerart bei der Anmeldung wählen“</b>: '
+        'aus = nur „Übernachtung“ und Wunsch-Zimmerpartner, ein Preis pro Nacht, die Zimmer ordnest du zu.',
+        '<b>Anmeldung</b>: <b>Tagesgäste pro Tag</b> (getrennt von den Betten), <b>„Plätze vergibt die Orga“</b> (Standard) – oder aus: dann automatisch '
+        'angemeldet, solange Betten bzw. Tagesplätze frei sind, danach <b>Warteliste</b> bis zur eingestellten Zahl (0 = keine); ist auch sie voll, '
+        'zeigt die Anmeldeseite „ausgebucht“. Dazu Verpflegung, Preise und das Kürzel für den Verwendungszweck.',
         '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md im Projekt).',
         '<b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verteilen.',
         '<b>Einladungen</b> (Teilnehmende): an frühere Teilnehmende (nur mit deren Einwilligung) oder von Hand an einzelne Adressen – '
@@ -220,7 +225,8 @@ def build():
     ])
     y = sub(y, 'Kurz vor der Con')
     y = bullets(y, [
-        '<b>Zimmerplan</b>: Zimmer zuweisen (Wünsche stehen dabei). <b>Küche</b>: Zahlen je Mahlzeit, darüber Allergien, vegan und vegetarisch mit Namen – <b>„Drucken“</b> für die Küche.',
+        '<b>Zimmerplan</b>: <b>„Vorschlag machen“</b> ordnet alle ohne Zimmer automatisch zu – gemeinsame Anmeldungen und Wunsch-Zimmerpartner zusammen. '
+        'Vorschlag ansehen, einzelne Zimmer ändern, dann <b>„Vorschlag übernehmen“</b>; erst dann wird gespeichert. Von Hand geht es weiterhin. <b>Küche</b>: Zahlen je Mahlzeit, darüber Allergien, vegan und vegetarisch mit Namen – <b>„Drucken“</b> für die Küche.',
         '<b>Export &amp; Druck</b>: Teilnehmerliste (mit Kästchen für Ankunft und Schlüssel), Namensschilder, CSV für Excel.',
         '<b>Aushang &amp; Orga-Hinweise</b> drucken: Aushang mit QR-Code zur Pinnwand fürs Haus, Orga-Hinweise für Helfer (auf Wunsch mit QR-Code eines Orga-Links).',
         '<b>Orga-Links</b> (Admin) für Helfer erstellen – mit Bezeichnung, z. B. „Anna“. Wer den Link öffnet, ist auf dem Gerät im Orga-Modus.',

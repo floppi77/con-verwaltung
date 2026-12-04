@@ -168,7 +168,7 @@ def build():
              'Auf der Startseite den Status setzen: <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle; nach der Con <b>„Archivieren“</b> – '
              'dann steht sie unter <b>„Archivierte Cons“</b> zum Nachlesen. Auf der Pinnwand führt der Admin-Balken mit <b>„Startseite“</b> zurück.')
     y = step(y, 8, 'Anmeldung öffnen (wenn ihr sie nutzt)',
-             'Unter <b>Anmeldung einrichten</b>: Zeitraum, Plätze, Zimmerarten, Verpflegung und Preise, Texte. Den '
+             'Unter <b>Anmeldung einrichten</b>: Zeitraum, Plätze, Zimmer, Preise, Texte. Den '
              '<b>Datenschutzhinweis</b> aus der Vorlage ' + link(REPO + '/blob/main/docs/Datenschutz-Vorlage.md', 'docs/Datenschutz-Vorlage.md')
              + ' ausfüllen und einfügen. Dann <b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken. '
              'Wer sich anmeldet, bekommt nur eine <b>Eingangsbestätigung</b>. Unter <b>Teilnehmende › Anmeldungen</b> hakst du an, wer kommen kann (<b>Zusage</b> mit '
@@ -190,8 +190,7 @@ def build():
         'der Liste gewählt.',
         '<b>Namen:</b> Alle geben Vor- und Nachnamen ein, auf der Pinnwand steht „Anna Al.“ (bei Gleichstand „Anna Alb.“), Nickname '
         'freiwillig in Klammern. Oder unter <b>Personen &amp; PINs</b> „nur Nicknamen“ – dann ist der Nickname der Name.',
-        '<b>Helfer ohne Kosten:</b> in der Anmeldung <b>„Helfer, ohne Kosten“</b> anhaken – oder gleich so einladen (Einladungen › Von Hand). '
-        '<b>Bei Ankunft:</b> Teilnehmende › <b>Ankunft</b> abhaken. <b>Küche</b> zeigt Allergien, vegan und vegetarisch mit Namen.',
+        '<b>Helfer ohne Kosten</b> anhaken (auch beim Einladen); <b>Ankunft</b> abhaken; <b>Zimmerplan › „Vorschlag machen“</b> ordnet Zimmer automatisch zu.',
         '<b>Konten</b> gelten für alle Cons, bis die Person sie löscht oder du unter <b>Admin › Teilnehmer-Konten</b>. Dort auch: Zugang '
         'zurücksetzen und die <b>Zwei-Faktor-Anmeldung</b> für Teilnehmende (aus, freiwillig oder Pflicht).',
         '<b>Benachrichtigungen</b> prüft man unten unter <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b> (iPhone: nur als App auf dem Home-Bildschirm).',
@@ -245,18 +244,14 @@ def build():
     ])
 
     # ---------- Updates ----------
-    y = heading(y, 'Neue Versionen übernehmen', 40 * mm)
+    y = heading(y, 'Neue Versionen übernehmen', 18 * mm)
     y = text(y, 'Zeigt die Startseite (als Admin) <b>„Neue Version … verfügbar“</b>, übernimmst du sie mit einem Klick. Was neu ist: '
                 + link(REPO + '/blob/main/CHANGELOG.md', 'CHANGELOG.md') + ' · ausführlich: ' + link(REPO + '/blob/main/docs/Update.md', 'docs/Update.md') + '.')
     y = bullets(y, [
-        'Beim ersten Mal dort die Adresse deines GitHub-Projekts eintragen. Danach führt <b>„Update holen (GitHub)“</b> direkt hin: '
-        'rechts <b>„Run workflow“</b> › grüner Knopf <b>„Run workflow“</b>.',
-        '<b>Einmalig nötig:</b> Kopien vom Deploy-Knopf bringen die Update-Funktion nicht mit (unter Actions steht „Get started with GitHub Actions“). '
-        'Auf der Startseite <b>„Update-Funktion einrichten (GitHub)“</b> öffnet eine fertige Datei – nur noch <b>„Commit changes“</b>.',
-        'Nach etwa einer Minute ist der Lauf grün. Cloudflare veröffentlicht danach <b>von selbst</b> neu – meist in 1–3 Minuten, '
-        'inklusive nötiger Datenbank-Erweiterungen. Unten auf der Startseite steht dann die neue Versionsnummer.',
-        '<b>Bleibt erhalten:</b> alle Daten, Cloudflare-Einstellungen und eigene Bilder. <b>Nicht während einer Con</b> aktualisieren; '
-        'klappt etwas nicht: in Cloudflare unter <b>Deployments</b> die vorige Version zurückholen.',
+        'Beim ersten Mal die Adresse deines GitHub-Projekts eintragen; danach führt <b>„Update holen (GitHub)“</b> hin: <b>„Run workflow“</b> › grüner Knopf. '
+        '<b>Einmalig:</b> „Update-Funktion einrichten (GitHub)“ auf der Startseite, dort <b>„Commit changes“</b>.',
+        'Nach etwa einer Minute ist der Lauf grün; Cloudflare veröffentlicht <b>von selbst</b> (1–3 Minuten, mit Datenbank-Erweiterungen). '
+        'Daten, Einstellungen und Bilder bleiben. <b>Nicht während einer Con</b> aktualisieren; notfalls in Cloudflare unter <b>Deployments</b> zurück.',
     ])
 
     finish_page(); c.showPage(); c.save()
