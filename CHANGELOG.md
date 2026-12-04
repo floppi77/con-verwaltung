@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.28.1 – Dezember 2026
+
+- Startseite: Abstand zwischen den archivierten Cons und dem Kasten „Archivierte Cons automatisch löschen“.
+
 ## 0.28.0 – Dezember 2026
 
 - **E-Mail-Versand: mehrere Wege.** Neben dem Google-Konto (Apps Script) jetzt auch **eigenes Postfach per SMTP** (vorausgefüllt für GMX, WEB.DE, T-Online, Gmail, Posteo; jeder andere Anbieter von Hand) sowie die Versanddienste **Brevo**, **Mailjet** und **Mailgun** (EU-Region). Die Einrichtungsseite zeigt je nach Wahl eine Schritt-für-Schritt-Anleitung mit Links zu den Seiten der Anbieter.

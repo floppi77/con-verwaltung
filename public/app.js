@@ -142,7 +142,7 @@ function archiveDeleteCard() {
     if (months && !confirm('Archivierte Cons ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren automatisch löschen?\n\nGelöscht wird jeweils die ganze Con: Anmeldungen, Tische, Pinnwand. Wer Einladungen zu künftigen Cons zugestimmt hat, bleibt mit Name und E-Mail in der Einladungsliste. Teilnehmer-Konten bleiben. Das lässt sich nicht rückgängig machen.')) return;
     try { await api('admin/archiv-loeschen', { months }); toast(months ? 'Eingeschaltet.' : 'Ausgeschaltet – archivierte Cons bleiben.'); await load(); } catch (e) { toast(e.message); }
   };
-  return el('div', { class: 'note', style: 'display:grid;gap:8px;margin:0 0 14px' },
+  return el('div', { class: 'note', style: 'display:grid;gap:8px;margin:14px 0' },
     el('div', null, el('b', { text: 'Archivierte Cons automatisch löschen: ' + (on ? 'an (nach ' + archiveMonths + ' Monaten)' : 'aus') })),
     el('p', { class: 'help', style: 'margin:0', text: on
       ? 'Jede archivierte Con wird ' + archiveMonths + ' Monate nach dem Archivieren mit allen Daten gelöscht (Anmeldungen, Tische, Pinnwand). Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Der Termin steht bei der Con. „Wieder aktiv“ hält sie an.'
