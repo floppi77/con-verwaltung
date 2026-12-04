@@ -115,6 +115,13 @@ export async function requireOrga(req: Request, env: Env, con: ConRow) {
   if (!o.orga) throw new ApiError(401, 'Nur für die Orga dieser Con.');
   return o;
 }
+/** Zusage, Warteliste, Nachrücken, Ghosten: nur Admins (nicht über einen Orga-Link). */
+export const DECIDE_ADMIN_MSG = 'Zusage und Warteliste vergeben nur Admins.';
+export async function requireDecider(req: Request, env: Env, con: ConRow) {
+  const o = await requireOrga(req, env, con);
+  if (!o.admin) throw new ApiError(403, DECIDE_ADMIN_MSG);
+  return o;
+}
 
 export interface PersonRow { id: string; con_id: string; name: string; name_key: string; nickname: string; pin_hash: string | null; pin_salt: string | null; email: string | null; account_id?: string | null; first_name?: string; last_name?: string; }
 /** Handelnde Person (Kopfzeile x-person). */

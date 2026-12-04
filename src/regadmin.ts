@@ -2,7 +2,7 @@ import type { Env } from './env';
 import { accountsOfCon, kickAccess, revokeAccessStmts } from './accounts';
 import { mailCfg as mailReady } from './mail';
 import { ApiError, json, readBody } from './http';
-import { type ConRow, range, requireOrga, settingsOf } from './con';
+import { type ConRow, range, requireOrga, settingsOf, DECIDE_ADMIN_MSG } from './con';
 import { multiline, nameKey } from './rules';
 import { randomToken, sha256Hex } from './crypto';
 import { mailBudget, mailCfg, sendMail } from './mail';
@@ -108,8 +108,10 @@ async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string) {
 
 /** Orga ändert eine Anmeldung: Status, bezahlt, Betrag, Bemerkung. Nachrücken nur hier – nie automatisch. */
 export async function regUpdate(req: Request, env: Env, con: ConRow, id: string) {
-  await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con);
   const reg = await regRow(env, con, id), b = await readBody(req), now = Date.now(), stmts: D1PreparedStatement[] = [], warnings: string[] = [];
+  // Zusage, Warteliste, Ghosten entscheiden nur Admins; Stornieren darf die Orga
+  if (b.status !== undefined && b.status !== reg.status && b.status !== 'cancelled' && !who.admin) fail(403, DECIDE_ADMIN_MSG);
   let mailed: boolean | null = null;
   if (b.status !== undefined && b.status !== reg.status) {
     const st = String(b.status);

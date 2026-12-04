@@ -78,7 +78,7 @@ function personCost(p) {
   if (!n) return lines;
   if (p.stay === 'night') {
     const t = F.lodgingTypes.find(x => x.id === p.lodgingTypeId);
-    if (!t && F.roomChoice === false) { // ohne Zimmerwahl: Preis pro Nacht für alle
+    if (F.singlePrice) { // ein Preis pro Nacht für alle
       const unit = meals && F.prices.nightMeals ? F.prices.nightMeals : F.prices.night;
       lines.push(['Übernachtung' + (meals && F.prices.nightMeals ? ' mit Essen' : '') + ', ' + n + (n === 1 ? ' Nacht' : ' Nächte'), n * unit]);
       if (meals && !F.prices.nightMeals && F.prices.mealsDay) lines.push(['Verpflegung, ' + n + (n === 1 ? ' Tag' : ' Tage'), n * F.prices.mealsDay]);
@@ -227,7 +227,7 @@ function personEl(p, i) {
     : p.stay === 'night' ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Zimmer' }),
       types.length ? el('div', { class: 'rooms-pick', role: 'radiogroup' }, types.map(t => el('label', null,
         el('input', { type: 'radio', name: 'room' + i, value: t.id, checked: p.lodgingTypeId === t.id, onchange: () => { p.lodgingTypeId = t.id; refreshCost(); } }),
-        el('span', null, el('b', { text: t.name }), el('small', { text: t.beds + (t.beds === 1 ? ' Person' : ' Personen') + ' pro Zimmer' + ' · ' + euro(t.priceNight) + ' pro Nacht' + (r !== 'none' && t.priceNightMeals ? ' · mit Essen ' + euro(t.priceNightMeals) : '') })),
+        el('span', null, el('b', { text: t.name }), el('small', { text: t.beds + (t.beds === 1 ? ' Person' : ' Personen') + ' pro Zimmer' + (F.singlePrice ? '' : ' · ' + euro(t.priceNight) + ' pro Nacht' + (r !== 'none' && t.priceNightMeals ? ' · mit Essen ' + euro(t.priceNightMeals) : '')) })),
         t.available ? null : el('small', { class: 'full', text: 'ausgebucht – Warteliste' })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer.' }),
       field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'freiwillig')) : null,
     r === 'none' ? null : el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Verpflegung' }),

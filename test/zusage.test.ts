@@ -38,6 +38,18 @@ it('Anmeldung in drei Schritten: Eingang ohne Link → Zusage mit Zahlungsauffor
     expect((await call(C + 'anmeldung/meine', undefined, { reg: a.data.token })).data.status).toBe('pending');
 
     const list = async () => (await call(C + 'orga/anmeldung/liste', undefined, T)).data;
+    // Über einen Orga-Link: ansehen ja, Zusage/Warteliste nein (nur Admins), stornieren ja
+    const key = (await call(C + 'orga/keys', { label: 'Theke' }, T)).data.key;
+    const O = { token: (await call(C + 'orga/login', { key })).data.token };
+    const regsO = (await call(C + 'orga/anmeldung/liste', undefined, O)).data.registrations;
+    expect(regsO).toHaveLength(3);
+    const hid = regsO.find((r: any) => r.email === 'hugo@example.org').id;
+    const no = await call(C + 'orga/anmeldung/entscheiden', { decision: 'zusage', ids: [hid] }, O);
+    expect(no.status).toBe(403);
+    expect(no.data.error).toMatch(/nur Admins/);
+    expect((await call(C + 'orga/anmeldung/reg/' + hid, { status: 'confirmed', notify: false }, O)).status).toBe(403);
+    expect((await call(C + 'orga/anmeldung/reg/' + hid, { status: 'waitlist' }, O)).status).toBe(403);
+    expect((await call(C + 'orga/anmeldung/reg/' + hid, { orgaNote: 'ruft zurück' }, O)).status).toBe(200);
     let L = await list();
     expect(L.summary.persons.pending).toBe(3);
     const id = (mail: string) => L.registrations.find((r: any) => r.email === mail).id;
@@ -139,5 +151,19 @@ it('Sammelzusage ist ein Schritt: bricht das Speichern ab, ändert sich nichts �
     expect(ok.data).toMatchObject({ changed: 5, queued: 5, skipped: 0 });
     regs = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.filter((r: any) => ids.includes(r.id));
     expect(regs.every((r: any) => r.status === 'confirmed')).toBe(true);
+  } finally { globalThis.fetch = orig; }
+});
+
+it('Testadressen (….invalid) bekommen nie eine Mail und verbrauchen kein Tageskontingent', async () => {
+  const { sendMail, mailLeft } = await import('../src/mail');
+  const { env } = await import('cloudflare:workers');
+  const calls: string[] = [], orig = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo) => { calls.push(String(typeof input === 'string' ? input : (input as Request).url)); return new Response('{"ok":true}'); }) as typeof fetch;
+  try {
+    const { mailBudget } = await import('../src/mail');
+    const before = await mailLeft(env as any);
+    await mailBudget(env as any); await sendMail(env as any, 'anna.albers@testdaten.invalid', 'x', 'y');
+    expect(calls).toEqual([]);
+    expect(await mailLeft(env as any)).toBe(before);
   } finally { globalThis.fetch = orig; }
 });

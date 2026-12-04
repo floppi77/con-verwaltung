@@ -107,3 +107,20 @@ it('Ohne Zimmerwahl: nur „Übernachtung“ mit Preis pro Nacht; automatisch zu
   // nochmal: nichts mehr zu tun
   expect((await call(C + 'orga/anmeldung/zimmer-vorschlag', undefined, T)).data.proposal).toEqual([]);
 });
+
+it('Preise: je Zimmerart oder ein Preis für alle (auch mit Zimmerwahl)', async () => {
+  const C = 'c/zimmer3/';
+  await call('cons', { name: 'Zimmer 3', slug: 'zimmer3', firstDay: day(50), lastDay: day(52), startTime: '14:00', endTime: '13:00', status: 'active' }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { ...base, priceByType: false, prices: { dayGuest: 1000, night: 2000 } }, T);
+  const ty = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 3, priceNight: 5000 }, T)).data.lodgingTypes[0];
+  const form = (await call(C + 'anmeldung')).data;
+  expect(form).toMatchObject({ roomChoice: true, singlePrice: true });
+  const night = { stay: 'night', days: [day(50), day(51)], lodgingTypeId: ty.id };
+  await signup(C, 'eins@example.org', [person('Eva', 'Eins', night)]);
+  await call(C + 'orga/anmeldung/einstellungen', { ...base, priceByType: true, prices: { dayGuest: 1000, night: 2000 } }, T);
+  expect((await call(C + 'anmeldung')).data.singlePrice).toBe(false);
+  await signup(C, 'zwei@example.org', [person('Zoe', 'Zwei', night)]);
+  const L = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations;
+  expect(L.find((r: any) => r.email === 'eins@example.org').amount).toBe(4000); // 2 × 20 € (ein Preis)
+  expect(L.find((r: any) => r.email === 'zwei@example.org').amount).toBe(10000); // 2 × 50 € (Zimmerart)
+});

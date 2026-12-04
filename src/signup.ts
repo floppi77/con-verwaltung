@@ -10,7 +10,7 @@ import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clientIp, recordFail } from './lock';
 import { EMAIL, mailBudget, mailCfg, sendMail } from './mail';
 import { whenText, zonedMs } from './tz';
-import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost } from './registration';
+import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
 
 /**
  * Phase 9b: Anmeldung für Teilnehmende – Formulardaten, anmelden, „Meine Anmeldung“ (ansehen, ändern, stornieren),
@@ -219,7 +219,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     prices: s.prices,
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
       available: (use.byType.get(t.id) || 0) < t.capacity })),
-    roomChoice: s.roomChoice !== false,
+    roomChoice: s.roomChoice !== false, singlePrice: singleNightPrice(s),
     // Plätze automatisch: was ist ausgebucht (→ Warteliste), und ist auch die Warteliste voll (→ keine Anmeldung mehr)?
     auto: s.admission === 'auto',
     nightsFull: s.overnight && (s.roomChoice === false ? use.nights >= allBeds(types) : !types.some(t => t.rooms > 0 && (use.byType.get(t.id) || 0) < t.capacity)),

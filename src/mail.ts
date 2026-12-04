@@ -19,7 +19,14 @@ export async function mailCfg(env: Env): Promise<MailCfg | null> {
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'mail'").first<{ value: string }>();
   try { const c = r ? JSON.parse(r.value) : null; return c && c.url && c.secret ? c : null; } catch { return null; }
 }
+/** Testadressen (…@irgendwas.invalid, RFC 2606) bekommen nie eine echte Mail – z. B. Testdaten (tools/testdaten). */
+export const isTestAddress = (to: string) => /\.invalid$/i.test(String(to).trim());
 export async function sendMail(env: Env, to: string, subject: string, body: string) {
+  if (isTestAddress(to)) { // gilt als verschickt; das Tageskontingent (vorher gezählt) bekommt den Platz zurück
+    await env.DB.prepare('UPDATE lockouts SET fails = MAX(0, fails - 1), locked_until = CASE WHEN fails - 1 < ? THEN 0 ELSE locked_until END WHERE key = ?')
+      .bind(MAIL_PER_DAY, 'mail-day:' + new Date().toISOString().slice(0, 10)).run();
+    return;
+  }
   const c = await mailCfg(env);
   if (!c) throw new ApiError(503, 'Der E-Mail-Versand ist noch nicht eingerichtet.');
   const res = await fetch(c.url, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: c.secret, to, subject, body }), redirect: 'follow' });

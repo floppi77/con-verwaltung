@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.24.0 – Dezember 2026
+
+- **Zusage und Warteliste nur für Admins:** Über einen Orga-Link lassen sich Anmeldungen ansehen, bezahlt/Helfer/Bemerkungen pflegen und stornieren – Zusage, Warteliste, Nachrücken und Ghosten vergeben nur Admins (auch auf dem Server geprüft).
+- **Übernachtung: Preis je Zimmerart oder ein Preis für alle** (Verpflegung & Preise). Bei „je Zimmerart“ gibt es für jede Zimmerart eigene Felder; ohne Zimmerwahl gilt immer ein Preis.
+- **Testdaten:** `tools/testdaten/testdaten.mjs` füllt eine Con zum Ausprobieren bis ca. 80 % (Anmeldungen, Pinnwand, Tische, Mitbringspiele, Flohmarkt) und löscht alles wieder restlos. An Adressen `…@testdaten.invalid` geht nie eine Mail.
+- Anleitung für Admins, Orga-Hinweise und README nachgezogen.
+
 ## 0.23.0 – Dezember 2026
 
 - **Belegung und Betten:** Eine Zimmerart hat jetzt eine **Belegung** (so viele Personen kommen normal in ein Zimmer) und **Betten** (so viele gehen höchstens) – z. B. 5-Bett-Zimmer, normal mit 2 belegt. Die Anmeldung und „Automatisch zuordnen“ rechnen mit der Belegung; im Zimmerplan kann die Orga von Hand bis zur Bettenzahl mehr eintragen (mit Hinweis „über der Belegung“). Einzelne Zimmer können eine andere Bettenzahl haben (Übernachtung & Zimmer › „Zimmer ändern“).

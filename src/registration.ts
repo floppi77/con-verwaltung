@@ -21,6 +21,8 @@ export interface RegSettings {
   maxWaitlist: number | null;
   /** Zimmerart bei der Anmeldung wählen (Standard). Aus: nur „Übernachtung“ + Zimmerwunsch, Preis pro Nacht unten, die Orga ordnet zu. */
   roomChoice: boolean;
+  /** Übernachtungspreis je Zimmerart (Standard) oder ein Preis für alle (prices.night). Ohne Zimmerwahl gilt immer ein Preis. */
+  priceByType: boolean;
   infoText: string; privacyText: string; paymentText: string; refPrefix: string;
   dayGuests: boolean; overnight: boolean;
   /** „unter 18“ abfragen; Minderjährige nur mit Aufsichtsperson */
@@ -31,7 +33,7 @@ export interface RegSettings {
   admission: 'orga' | 'auto';
 }
 export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
-  enabled: false, opensAt: '', closesAt: '', editUntil: '', maxDayGuests: null, maxWaitlist: null, roomChoice: true,
+  enabled: false, opensAt: '', closesAt: '', editUntil: '', maxDayGuests: null, maxWaitlist: null, roomChoice: true, priceByType: true,
   infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(),
   dayGuests: true, overnight: true, minors: true,
   meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
@@ -81,6 +83,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     maxDayGuests: b.maxDayGuests === undefined ? old.maxDayGuests ?? null : b.maxDayGuests === '' || b.maxDayGuests === null ? null : Number(b.maxDayGuests),
     maxWaitlist: b.maxWaitlist === undefined ? old.maxWaitlist ?? null : b.maxWaitlist === '' || b.maxWaitlist === null ? null : Number(b.maxWaitlist),
     roomChoice: b.roomChoice === undefined ? old.roomChoice !== false : b.roomChoice !== false,
+    priceByType: b.priceByType === undefined ? old.priceByType !== false : b.priceByType !== false,
     infoText: multiline(b.infoText, 5000),
     privacyText: multiline(b.privacyText, 12000), // ganze Datenschutzerklärung passt hinein (Vorlage: docs/Datenschutz-Vorlage.md)
     paymentText: multiline(b.paymentText, 1000),
@@ -112,7 +115,7 @@ export function regWarnings(s: RegSettings, types: { beds: number; count: number
   const w: string[] = [];
   if (s.overnight && !types.length) w.push('Übernachtung ist angeboten, aber es gibt noch keine Zimmerart.');
   if (s.overnight && types.length && !types.some(t => t.count > 0)) w.push('Die Zimmerarten haben noch keine Zimmer (Anzahl 0).');
-  if (s.overnight && s.roomChoice === false && !s.prices.night) w.push('Ohne Zimmerwahl gilt der „Preis pro Nacht“ (Verpflegung & Preise) – er steht noch auf 0 €.');
+  if (s.overnight && singleNightPrice(s) && !s.prices.night) w.push('Für die Übernachtung gilt ein Preis für alle (Verpflegung & Preise) – er steht noch auf 0 €.');
   if (s.meals.offered && !s.meals.veg && !s.meals.vegan) w.push('Verpflegung ohne vegetarische oder vegane Auswahl – gewollt?');
   if (s.enabled && !s.privacyText) w.push('Es fehlt ein Datenschutztext für die Anmeldeseite.');
   return w;
@@ -130,20 +133,23 @@ export function mealRule(s: RegSettings, stay: 'day' | 'night'): 'none' | 'optio
   return s.meals.dayGuests;
 }
 
+/** Ein Übernachtungspreis für alle: ohne Zimmerwahl immer, sonst wenn so eingestellt. */
+export const singleNightPrice = (s: Pick<RegSettings, 'roomChoice' | 'priceByType'>) => s.roomChoice === false || s.priceByType === false;
+
 export function personCost(s: RegSettings, types: Map<string, CostType>, p: CostPerson): CostLine[] {
   const n = p.days.length, rule = mealRule(s, p.stay), meals = rule === 'required' || (rule === 'optional' && !!p.meals);
   const lines: CostLine[] = [];
   if (!n) return lines;
   if (p.stay === 'night') {
     const t = p.lodgingTypeId ? types.get(p.lodgingTypeId) : undefined;
-    if (!t) {
-      // ohne Zimmerwahl: Preis pro Nacht (mit Essen eigener Preis, sonst Verpflegung pro Tag dazu)
-      if (s.roomChoice !== false) return lines;
+    if (singleNightPrice(s)) {
+      // ein Preis pro Nacht für alle (mit Essen eigener Preis, sonst Verpflegung pro Tag dazu)
       const unit = meals && s.prices.nightMeals ? s.prices.nightMeals : s.prices.night;
       lines.push({ label: 'Übernachtung' + (meals && s.prices.nightMeals ? ' mit Essen' : '') + ' pro Nacht', qty: n, unit, sum: n * unit });
       if (meals && !s.prices.nightMeals && s.prices.mealsDay) lines.push({ label: 'Verpflegung pro Tag', qty: n, unit: s.prices.mealsDay, sum: n * s.prices.mealsDay });
       return lines;
     }
+    if (!t) return lines;
     const unit = meals && t.price_night_meals ? t.price_night_meals : t.price_night;
     lines.push({ label: t.name + (meals ? ' mit Essen' : '') + ' pro Nacht', qty: n, unit, sum: n * unit });
     // Paketpreis fehlt, Essen aber dabei: Verpflegung pro Tag dazurechnen

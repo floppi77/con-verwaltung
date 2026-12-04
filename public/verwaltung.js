@@ -95,6 +95,8 @@ const forms = [{
   },
   discard() { typePrices = {}; },
 }];
+/** Ein Übernachtungspreis für alle: ohne Zimmerwahl immer, sonst wenn so gewählt (wie auf dem Server). */
+const singlePrice = () => draft.roomChoice === false || draft.priceByType === false;
 /** Bearbeitete Preise je Zimmerart (id → {priceNight, priceNightMeals}), noch nicht gespeichert. */
 let typePrices = {};
 const typePrice = t => typePrices[t.id] || { priceNight: t.priceNight, priceNightMeals: t.priceNightMeals };
@@ -293,7 +295,7 @@ function secRooms() {
       sw('Tagesgäste', 'Anmeldung ohne Übernachtung, Tage einzeln wählbar.', () => draft.dayGuests, v => { draft.dayGuests = v; }),
       sw('Übernachtung', 'Anmeldung mit Zimmer; Nächte einzeln wählbar (' + data.nights.map(fmtDate).join(', ') + ').', () => draft.overnight, v => { draft.overnight = v; }),
       draft.overnight ? sw('Zimmerart bei der Anmeldung wählen', draft.roomChoice !== false
-        ? 'An: Teilnehmende wählen eine Zimmerart (Preis je Zimmerart unter „Verpflegung & Preise“). Aus: nur „Übernachtung“ und Wunsch-Zimmerpartner; Preis pro Nacht unter „Verpflegung & Preise“, die Zimmer ordnest du zu (Zimmerplan › „Automatisch zuordnen“).'
+        ? 'An: Teilnehmende wählen eine Zimmerart (Preise unter „Verpflegung & Preise“: je Zimmerart oder einer für alle). Aus: nur „Übernachtung“ und Wunsch-Zimmerpartner; Preis pro Nacht unter „Verpflegung & Preise“, die Zimmer ordnest du zu (Zimmerplan › „Automatisch zuordnen“).'
         : 'Aus: Bei der Anmeldung gibt es nur „Übernachtung“ und Wunsch-Zimmerpartner. Preis pro Nacht unter „Verpflegung & Preise“. Die Zimmer ordnest du zu (Zimmerplan › „Automatisch zuordnen“).',
         () => draft.roomChoice !== false, v => { draft.roomChoice = v; }) : null),
     draft.overnight ? el('div', { class: 'card vw-sec' },
@@ -307,7 +309,7 @@ const focusFirst = sel => setTimeout(() => { const i = document.querySelector(se
 const openRoomLists = new Set();
 function typeCard(t) {
   const occ = t.rooms.reduce((a, r) => a + r.occupied, 0);
-  const price = draft.roomChoice === false ? '' : euroTxt(t.priceNight) + ' / Nacht' + (t.priceNightMeals ? ' · mit Essen ' + euroTxt(t.priceNightMeals) : '') + ' pro Person (Preise unter „Verpflegung & Preise“)';
+  const price = singlePrice() ? '' : euroTxt(t.priceNight) + ' / Nacht' + (t.priceNightMeals ? ' · mit Essen ' + euroTxt(t.priceNightMeals) : '') + ' pro Person (Preise unter „Verpflegung & Preise“)';
   return el('div', { class: 'type' },
     el('div', { class: 'type-h' },
       el('div', { class: 'grow' }, el('b', { text: t.name }), el('small', { text: t.count + ' Zimmer · Belegung ' + t.beds + (t.maxBeds > t.beds ? ' (bis ' + t.maxBeds + ' Betten)' : '') + ' · ' + (t.capacity ?? t.beds * t.count) + ' Plätze' + (occ ? ' · ' + occ + ' belegt' : '') }), price ? el('small', { text: price }) : null),
@@ -389,12 +391,16 @@ function secMeals() {
         draft.dayGuests ? field('Tagesgast pro Tag', money(() => draft.prices.dayGuest, c => { draft.prices.dayGuest = c; }, 'Tagesgast pro Tag')) : null,
         m.offered ? field('Verpflegung pro Tag', money(() => draft.prices.mealsDay, c => { draft.prices.mealsDay = c; }, 'Verpflegung pro Tag'),
           'Für Tagesgäste – und für Übernachtung, wenn eine Zimmerart keinen Preis „mit Essen“ hat.') : null),
-      // ohne Zimmerwahl: ein Preis pro Nacht für alle (die Orga ordnet die Zimmer zu)
-      draft.overnight && draft.roomChoice === false ? el('div', { class: 'cols' },
-        field('Übernachtung pro Nacht', money(() => draft.prices.night, c => { draft.prices.night = c; }, 'Übernachtung pro Nacht'), 'Gilt für alle Zimmer – bei der Anmeldung wird keine Zimmerart gewählt.'),
+      // Übernachtung: Preis je Zimmerart oder ein Preis für alle (ohne Zimmerwahl immer ein Preis)
+      draft.overnight ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Übernachtung' }),
+        draft.roomChoice !== false ? seg('pbt', [['type', 'Preis je Zimmerart'], ['single', 'Ein Preis für alle']], () => draft.priceByType === false ? 'single' : 'type', v => { draft.priceByType = v === 'type'; }) : null,
+        help(draft.roomChoice === false ? 'Ohne Zimmerwahl bei der Anmeldung gilt ein Preis für alle.'
+          : draft.priceByType === false ? 'Alle zahlen denselben Preis pro Nacht, egal welche Zimmerart sie wählen.' : 'Jede Zimmerart hat ihren eigenen Preis pro Nacht.')) : null,
+      draft.overnight && singlePrice() ? el('div', { class: 'cols' },
+        field('Übernachtung pro Nacht', money(() => draft.prices.night, c => { draft.prices.night = c; }, 'Übernachtung pro Nacht'), 'Pro Person, für alle Zimmer gleich.'),
         m.offered ? field('pro Nacht mit Essen', money(() => draft.prices.nightMeals, c => { draft.prices.nightMeals = c; }, 'pro Nacht mit Essen'), 'Leer = Übernachtung + Verpflegung pro Tag.', 'freiwillig') : null) : null,
       // mit Zimmerwahl: Preis je Zimmerart (Zimmerarten selbst unter „Übernachtung & Zimmer“)
-      draft.overnight && draft.roomChoice !== false ? (data.lodgingTypes.length ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Übernachtung pro Person und Nacht, je Zimmerart' }),
+      draft.overnight && !singlePrice() ? (data.lodgingTypes.length ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Übernachtung pro Person und Nacht, je Zimmerart' }),
         data.lodgingTypes.map(t => el('div', { class: 'cols' },
           field(t.name, money(() => typePrice(t).priceNight, c => setTypePrice(t, 'priceNight', c), t.name + ' pro Nacht')),
           m.offered ? field(t.name + ' mit Essen', money(() => typePrice(t).priceNightMeals, c => setTypePrice(t, 'priceNightMeals', c), t.name + ' mit Essen'), 'Leer = Nachtpreis + Verpflegung pro Tag.', 'freiwillig') : null)))
@@ -411,7 +417,7 @@ const refreshExamples = () => { const o = $('examples'); if (o) o.replaceWith(ex
 function examples() {
   const n = data.nights.length, d = data.days.length, m = draft.meals, rows = [];
   const mealsDay = draft.prices.mealsDay;
-  if (draft.overnight && draft.roomChoice === false) {
+  if (draft.overnight && singlePrice()) {
     const inc = m.offered && m.overnight === 'included', opt = m.offered && m.overnight === 'optional';
     const withMeals = draft.prices.nightMeals || (draft.prices.night + mealsDay);
     if (!inc) rows.push(['Übernachtung, ' + n + (n === 1 ? ' Nacht' : ' Nächte'), n * draft.prices.night]);
@@ -552,6 +558,7 @@ function decideBar(shown) {
   for (const id of [...selRegs]) if (!regs.some(r => r.id === id && canZusage(r))) selRegs.delete(id); // inzwischen entschieden
   const selectable = shown.filter(canZusage);
   if (!selectable.length && !picked.length) return null;
+  if (!isAdmin) return el('p', { class: 'help', text: 'Zusage und Warteliste vergeben nur Admins. Du siehst die Anmeldungen, kannst bezahlt, Helfer und Bemerkungen pflegen und stornieren.' });
   const z = picked.filter(canZusage), w = picked.filter(canWait);
   const all = selectable.length && selectable.every(r => selRegs.has(r.id));
   const bar = el('div', { class: 'card vw-sec decide' },
@@ -639,7 +646,7 @@ function regCard(r, pos) {
       el('span', { class: 'badge ' + stCls, text: stTxt }),
       el('span', { class: 'reg-money' + (r.paidMs || r.helper ? ' paid' : ''), text: r.helper ? 'Helfer · kostenlos' : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
       el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
-  const pick = canZusage(r) ? el('label', { class: 'reg-pick', title: 'Für Zusage oder Warteliste auswählen' }, el('input', { type: 'checkbox', 'aria-label': 'Auswählen: ' + (names[0] || r.ref), checked: selRegs.has(r.id) ? true : null,
+  const pick = isAdmin && canZusage(r) ? el('label', { class: 'reg-pick', title: 'Für Zusage oder Warteliste auswählen' }, el('input', { type: 'checkbox', 'aria-label': 'Auswählen: ' + (names[0] || r.ref), checked: selRegs.has(r.id) ? true : null,
     onchange: e => { e.target.checked ? selRegs.add(r.id) : selRegs.delete(r.id); render(); } })) : null;
   d.append(el('div', { class: 'reg-body' },
     el('div', { class: 'mail-line' }, el('p', { class: 'help', style: 'margin:0' }, el('a', { href: 'mailto:' + r.email, text: r.email }), r.inviteOk ? ' · möchte Einladungen' : ''), mailButton(r)),
@@ -706,6 +713,7 @@ function statusButtons(r) {
     if (n === null) return; act('orga/anmeldung/reg/' + r.id + '/delete', { confirm: n.trim() }, 'Gelöscht.');
   });
   const cancel = b('Stornieren', 'btn-ghost', set('cancelled', 'Anmeldung ' + r.ref + ' stornieren? Zimmer werden frei.', 'Storniert.'));
+  if (!isAdmin) return [r.status === 'pending' ? el('span', { class: 'help', text: 'Zusage oder Warteliste vergeben die Admins.' }) : null, r.status !== 'cancelled' ? cancel : null, del];
   if (r.status === 'pending') return [el('span', { class: 'help', text: 'Zusage oder Warteliste: links anhaken, dann oben wählen.' }), cancel, del];
   if (r.status === 'confirmed') return [b('Auf Warteliste', 'btn-ghost', set('waitlist', 'Auf die Warteliste setzen? Zimmer werden frei.', 'Auf der Warteliste.')), cancel, del];
   if (r.status === 'waitlist') return [promote, b('Ghosten', 'btn-ghost', set('ghost', 'Ghosten? Die Person sieht weiter „Warteliste“, rückt aber nie nach und zählt nicht mit.', 'Geghostet.')), cancel, del];

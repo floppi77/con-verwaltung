@@ -124,7 +124,7 @@ def build():
                        'Anmeldung mit <b>Benutzername + Passwort</b> (und Zwei-Faktor-Code).'),
         ('Haupt-Admin', 'Wer die Con-Verwaltung eingerichtet hat. Lädt weitere Admins ein und kümmert sich um Updates.'),
         ('Orga (Helfer)', 'Bekommt einen <b>Orga-Link</b> für genau eine Con – ohne Passwort. Darf dort fast alles verwalten '
-                          '(Tische, Anmeldungen, Mitteilungen), aber nicht in den Admin-Bereich.'),
+                          '(Tische, Anmeldungen, Mitteilungen) – Zusage und Warteliste vergeben aber nur Admins, und der Admin-Bereich bleibt zu.'),
         ('Teilnehmende', 'Melden sich über die Anmeldeseite an. Nach der Zahlung bekommen sie ein <b>Konto</b> für die Pinnwand '
                          '(Benutzername + Passwort, gilt auch für künftige Cons).'),
         ('Gäste', 'Ohne Konto: Name + 4-stellige PIN – nur wenn die Pinnwand offen ist oder die Orga sie als Person anlegt.'),
@@ -199,7 +199,7 @@ def build():
         'aus = nur „Übernachtung“ und Wunsch-Zimmerpartner, ein Preis pro Nacht, die Zimmer ordnest du zu.',
         '<b>Anmeldung</b>: <b>Tagesgäste pro Tag</b> (getrennt von der Übernachtung), <b>„Plätze vergibt die Orga“</b> (Standard) – oder aus: dann automatisch '
         'angemeldet, solange Plätze laut Belegung bzw. Tagesplätze frei sind, danach <b>Warteliste</b> bis zur eingestellten Zahl (0 = keine); ist auch sie voll, '
-        'zeigt die Anmeldeseite „ausgebucht“. <b>Verpflegung &amp; Preise</b>: alle Preise, auch je Zimmerart. Dazu das Kürzel für den Verwendungszweck.',
+        'zeigt die Anmeldeseite „ausgebucht“. <b>Verpflegung &amp; Preise</b>: alle Preise – Übernachtung je Zimmerart oder ein Preis für alle. Dazu das Kürzel für den Verwendungszweck.',
         '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md im Projekt).',
         '<b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verteilen.',
         '<b>Einladungen</b> (Teilnehmende): an frühere Teilnehmende (nur mit deren Einwilligung) oder von Hand an einzelne Adressen – '

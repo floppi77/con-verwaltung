@@ -1,6 +1,6 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
-import { type ConRow, requireOrga } from './con';
+import { type ConRow, requireDecider, requireOrga } from './con';
 import { line, multiline } from './rules';
 import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from './mail';
 import { euro, loadRegSettings } from './registration';
@@ -105,7 +105,7 @@ export async function mailingTest(req: Request, env: Env, con: ConRow) {
  * Ohne Mailversand ändert sich nur der Status. Kostenlose/Helfer bekommen nach der Zusage gleich ihren Pinnwand-Zugang.
  */
 export async function decide(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  await requireDecider(req, env, con);
   const b = await readBody(req), decision = String(b.decision ?? '') as keyof typeof DECISIONS;
   if (!(decision in DECISIONS)) fail(400, 'Bitte Zusage oder Warteliste wählen.');
   const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(String))] : [];
