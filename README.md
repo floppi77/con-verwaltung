@@ -1,5 +1,7 @@
 # Con-Verwaltung
 
+[![Prüfen](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml/badge.svg)](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml)
+
 Spieltisch-Pinnwand und Verwaltung für Brettspiel-Cons: Tische eröffnen, mitspielen, Warteliste, Infos, Essensabfragen, Nachrichten und Push. Nachfolger der Apps-Script-Pinnwand der VPS Con 2026.
 
 Jeder Veranstalter betreibt seine **eigene Instanz im eigenen Cloudflare-Konto** (Worker + D1-Datenbank + Durable Object). Kosten im Free-Plan: 0 €.
@@ -11,8 +13,6 @@ Jeder Veranstalter betreibt seine **eigene Instanz im eigenen Cloudflare-Konto**
 Ausführlich mit Bildern, Logo und Favicon: **[Anleitung für Veranstalter (PDF)](docs/Anleitung-Veranstalter.pdf)**
 
 Für neue Admins (Bedienung von der ersten Anmeldung bis nach der Con): **[Anleitung für Admins (PDF)](docs/Anleitung-Admins.pdf)**
-
-[![Prüfen](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml/badge.svg)](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml)
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/floppi77/con-verwaltung)
 
