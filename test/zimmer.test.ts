@@ -92,6 +92,7 @@ it('Ohne Zimmerwahl: nur „Übernachtung“ mit Preis pro Nacht; automatisch zu
   const roomOf = new Map(v.proposal.map((x: any) => [who(x.personId), x.lodgingId]));
   expect(roomOf.size).toBe(6);
   expect(roomOf.get('Ben')).toBe(roomOf.get('Bea')); expect(roomOf.get('Bea')).toBe(roomOf.get('Bo')); // Familie zusammen (Mehrbett)
+  expect(v.proposal.find((x: any) => who(x.personId) === 'Ben').reason).toMatch(/^gleiche Anmeldung ZI-\d{4} mit Bea Becker, Bo Becker$/); // unterscheidbar
   expect(roomOf.get('Anna')).toBe(roomOf.get('Clara')); // Wunsch
   expect(roomOf.get('Dora')).not.toBe(roomOf.get('Ben'));
   expect((await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.flatMap((r: any) => r.persons).every((p: any) => !p.lodgingId)).toBe(true);

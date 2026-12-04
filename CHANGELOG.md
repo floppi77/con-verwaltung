@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.28.2 – Dezember 2026
+
+- Zimmerplan › Vorschlag: Der Grund „gleiche Anmeldung“ nennt jetzt Anmeldenummer und Mitbewohner, z. B. „gleiche Anmeldung VPSCON27-0012 mit Ben Becker, Clara Conrad“ – mehrere Gruppen sind so unterscheidbar. Wird eine Gruppe geteilt, steht dabei, mit wem die Person im Zimmer bleibt.
+
 ## 0.28.1 – Dezember 2026
 
 - Startseite: Abstand zwischen den archivierten Cons und dem Kasten „Archivierte Cons automatisch löschen“.

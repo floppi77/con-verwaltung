@@ -323,6 +323,16 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
   let res = allocate(true);
   if (res.open.length) { const alt = allocate(false); if (alt.open.length < res.open.length) res = alt; }
   const { out, open } = res;
+  // „gleiche Anmeldung“ unterscheidbar machen: mit wem (im selben Zimmer) und welche Anmeldenummer
+  const regNo = new Map(d.regs.map(r => [r.id, refOf(s.refPrefix, r.ref_no)])), byId = new Map(people.map(p => [p.id, p]));
+  const roomNow = new Map(people.filter(p => p.lodging_id).map(p => [p.id, p.lodging_id!]));
+  for (const x of out) roomNow.set(x.personId, x.lodgingId);
+  for (const x of out) {
+    if (!x.reason.startsWith('gleiche Anmeldung')) continue;
+    const p = byId.get(x.personId)!, mates = people.filter(q => q.id !== p.id && q.registration_id === p.registration_id);
+    const here = mates.filter(q => roomNow.get(q.id) === x.lodgingId).map(full), split = here.length < mates.length;
+    x.reason = 'gleiche Anmeldung ' + regNo.get(p.registration_id) + (here.length ? ' mit ' + here.join(', ') : '') + (split ? ' – Gruppe passte nicht in ein Zimmer' + (here.length ? '' : ', hier allein') : '');
+  }
   return json({ proposal: out, open });
 }
 /** Vorschau vor einer Zusage: Hinweise, wenn die ausgewählten Anmeldungen die Plätze überschreiten würden. */
