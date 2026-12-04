@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.31.1 – Dezember 2026
+
+- **Essensplan:** Ein Tag pro Karte, auf breiten Bildschirmen eine Zeile pro Mahlzeit. Hinweise und Gerichte lassen sich bei Bedarf aufklappen.
+- **Rezepte und allgemeine Einkaufsliste:** Auf dem Smartphone steht der Name oben, darunter Menge und Einheit nebeneinander. Auf breiten Bildschirmen steht alles in einer Zeile. Neue Rezepte starten mit nur einer leeren Zutatenzeile.
+
 ## 0.31.0 – Dezember 2026
 
 - **Selbstversorger-Cons** (Con › Essensplan, Schalter „Selbstversorger-Con“, aus = alles wie bisher): Für jede Mahlzeit stellt die Orga ein, ob **gemeinsam gekocht**, **bestellt** oder **jeder für sich** gegessen wird, mit Hinweis. Die Pinnwand zeigt das unter Infos › Essen.

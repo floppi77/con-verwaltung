@@ -193,12 +193,36 @@ fieldset.room-box legend{font-weight:700;padding:0 4px}
 .tfa-steps{margin:0;padding-left:20px;display:grid;gap:6px;line-height:1.45}
 .vw details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 @media (max-width:560px){.tfa-row{grid-template-columns:1fr}.tfa-qr{width:220px;justify-self:center}}
-/* Essensplan und Küche */
-.meal-plan-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
-.meal-plan-row>.checks{flex-wrap:nowrap;white-space:nowrap;gap:8px}
-.meal-plan-row input[type=text]{min-height:40px!important;padding:6px 10px!important}
-.meal-plan-row .checks{min-height:40px}
-.room-box.past{opacity:.65}
+/* Essensplan: ein Tag je Karte, bei genügend Platz eine Zeile je Mahlzeit. */
+.meal-plan-days{display:grid;gap:12px;min-width:0;container-type:inline-size}
+.meal-plan-day{min-width:0;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.meal-plan-day h4{margin:0;padding:10px 12px;border-radius:13px 13px 0 0;background:var(--surface-2);font-size:15px}
+.meal-plan-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(5.5rem,34%);grid-template-areas:"meal time" "details details";gap:6px 10px;align-items:center;padding:8px 12px;border-top:1px solid var(--border)}
+.self-cater .meal-plan-row{grid-template-areas:"meal time" "mode mode" "details details"}
+.meal-plan-days .meal-plan-row.is-off{grid-template-areas:"meal meal";padding-block:3px}
+.meal-plan-check{grid-area:meal;display:flex;align-items:center;gap:8px;min-height:44px;font-weight:650;cursor:pointer}
+.meal-plan-check input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--brand)}
+.is-off .meal-plan-check{color:var(--muted);font-weight:500}
+.meal-plan-time{grid-area:time;min-width:0}
+.meal-plan-mode{grid-area:mode;min-width:0}
+.meal-plan-details{grid-area:details;display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:44px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;background:transparent;color:var(--muted);cursor:pointer;font:inherit;font-size:14px;text-align:left}
+.meal-plan-details:hover,.meal-plan-details[aria-expanded=true]{background:var(--surface-2);color:var(--text)}
+.meal-plan-details:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.meal-plan-preview{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meal-plan-chevron{flex:none;font-size:20px;line-height:1}
+.meal-plan-details[aria-expanded=true] .meal-plan-chevron{transform:rotate(90deg)}
+.meal-plan-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.meal-plan-fields{grid-column:1/-1;display:grid;gap:10px;padding:10px;border-radius:10px;background:var(--surface-2)}
+.meal-plan-fields[hidden]{display:none}
+.meal-plan-fields label{display:grid;gap:4px;min-width:0;color:var(--muted);font-size:13px}
+@container (min-width:40rem){
+  .meal-plan-row{grid-template-columns:8.5rem 5.75rem minmax(0,1fr);grid-template-areas:"meal time details"}
+  .self-cater .meal-plan-row{grid-template-columns:8.5rem 5.75rem minmax(14rem,1fr) minmax(0,1.05fr);grid-template-areas:"meal time mode details"}
+  .meal-plan-days .meal-plan-row.is-off{grid-template-columns:1fr;grid-template-areas:"meal"}
+  .meal-plan-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
+  .meal-plan-note{grid-column:1/-1}
+}
+/* Küche */
 .kitchen-wrap{overflow-x:auto}
 table.kitchen{width:100%;border-collapse:collapse;min-width:300px}
 table.kitchen th,table.kitchen td{border-bottom:1px solid var(--border);padding:10px 8px;text-align:left;vertical-align:top}
@@ -206,10 +230,27 @@ table.kitchen thead th{font-size:13px;color:var(--muted)}
 table.kitchen td b{font-size:18px}
 table.kitchen td small{display:block;color:var(--muted);font-size:12.5px}
 table.kitchen td.na{color:var(--faint)}
-.meal-plan-row .menu-rows{grid-column:1/-1;display:grid;gap:6px;padding:0 0 6px 30px}
-.menu-rows label{display:grid;grid-template-columns:minmax(5.5em,auto) minmax(0,1fr);gap:8px;align-items:center;font-size:13px;color:var(--muted)}
-.menu-rows input{min-height:38px!important;padding:6px 10px!important;font-size:14px}
-@media (max-width:420px){.menu-rows label{grid-template-columns:1fr}.meal-plan-row .menu-rows{padding-left:0}}
+
+/* Zutateneditor: kompakte Maße unter dem Namen, auf breiten Karten als Spalten. */
+.recipe-items{container-type:inline-size;min-width:0}
+.recipe-rows{display:grid;gap:8px;min-width:0}
+.recipe-columns{display:none}
+.recipe-item{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"name remove" "measures measures";gap:8px;align-items:end;min-width:0;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
+.recipe-item label{display:grid;gap:4px;min-width:0}
+.recipe-field-label,.recipe-columns{color:var(--muted);font-size:13px;font-weight:600}
+.recipe-name{grid-area:name}
+.recipe-measures{grid-area:measures;display:grid;grid-template-columns:minmax(0,5.5rem) minmax(0,8.75rem);gap:8px}
+.recipe-remove{grid-area:remove;width:44px;height:46px}
+.recipe-remove:hover{color:var(--danger);border-color:var(--danger)}
+.recipe-remove:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@container (min-width:30rem){
+  .recipe-item,.recipe-columns{display:grid;grid-template-columns:minmax(0,1fr) 6rem 9rem 44px;gap:8px}
+  .recipe-item{grid-template-areas:"name amount unit remove";padding:0;border:0;background:transparent}
+  .recipe-measures{display:contents}
+  .recipe-amount{grid-area:amount}
+  .recipe-unit{grid-area:unit}
+  .recipe-field-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
 
 /* Allergien: deutlich sichtbar (Anmeldungen, Ankunft, Küche, Essensplan) */
 .allergy-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#fde7c7;color:#7a3e00;font-size:12px;font-weight:800;white-space:nowrap;vertical-align:middle}

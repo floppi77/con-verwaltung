@@ -410,6 +410,8 @@ export function pinSections(k) {
 
   /* ---------- Mitteilungen & Essenszeiten ---------- */
   const MEALTIMES = [['fruehstueck', 'Frühstück'], ['mittag', 'Mittagessen'], ['abend', 'Abendessen']];
+  const MEAL_MODES = [['kochen', 'Wir kochen gemeinsam'], ['bestellen', 'Wird bestellt'], ['selbst', 'Jeder für sich']];
+  const openMealDetails = new Set();
   const essenForm = {
     draft: null, saved: '', label: 'Essen',
     // essen: Zeiten je Tag und Mahlzeit; plan: angebotene Mahlzeiten je Tag (null = alle an allen Tagen)
@@ -450,29 +452,65 @@ export function pinSections(k) {
     // Was es gibt: je Ernährungsform, die die Anmeldung anbietet (ohne Angebot nur ein Feld)
     const rs = k.regSettings(), diets = [['normal', rs && rs.meals && (rs.meals.veg || rs.meals.vegan) ? 'Normal' : 'Gericht']]
       .concat(rs && rs.meals && rs.meals.veg ? [['veg', 'Vegetarisch']] : [], rs && rs.meals && rs.meals.vegan ? [['vegan', 'Vegan']] : []);
-    const mn = (d, m) => ((dr.menu[d] ||= {})[m] ||= {});
-    const menuRows = (d, m) => el('div', { class: 'menu-rows' }, diets.map(([k2, label]) =>
-      el('label', null, el('span', { text: label }), k.text(() => (((dr.menu[d] || {})[m] || {})[k2]) || '', v => { mn(d, m)[k2] = v; }, { max: 120, ph: 'Was gibt es? (freiwillig)' }))));
     const on = (d, m) => !dr.plan || (dr.plan[d] || []).includes(m);
-    // Selbstversorger: Art je Mahlzeit und Hinweis (z. B. „Pizza – bestellen bis 18 Uhr“)
-    const modeOf = (d, m) => ((dr.modes || {})[d] || {})[m] || 'kochen';
-    const modeRow = (d, m) => el('div', { class: 'menu-rows' },
-      el('label', null, el('span', { text: 'Art' }), el('select', { 'aria-label': 'Art: ' + dayLong(d) + ' ' + m, onchange: e => { ((dr.modes ||= {})[d] ||= {})[m] = e.target.value; k.changed(); } },
-        [['kochen', 'Wir kochen gemeinsam'], ['bestellen', 'Wird bestellt'], ['selbst', 'Jeder für sich']].map(([v, t]) => el('option', { value: v, selected: modeOf(d, m) === v ? true : null, text: t })))),
-      modeOf(d, m) === 'selbst' ? null : el('label', null, el('span', { text: 'Hinweis' }), k.text(() => ((dr.notes || {})[d] || {})[m] || '', v => { ((dr.notes ||= {})[d] ||= {})[m] = v; }, { max: 160, ph: modeOf(d, m) === 'bestellen' ? 'z. B. Pizza – Wunsch eintragen bis 18 Uhr' : 'z. B. Küche ab 17 Uhr frei' })));
     const toggle = (d, m, v) => {
       if (!dr.plan) dr.plan = Object.fromEntries(days.map(x => [x, MEALTIMES.map(([mm]) => mm)])); // erster Haken: Plan anlegen (bisher alles an)
       const cur = new Set(dr.plan[d] || []); v ? cur.add(m) : cur.delete(m);
       dr.plan[d] = MEALTIMES.map(([mm]) => mm).filter(mm => cur.has(mm));
       k.changed();
     };
-    const grid = days.map(d => el('div', { class: 'room-box' + (d < today() ? ' past' : '') },
-      el('div', { class: 'room-box-h' }, el('b', { text: dayLong(d) })),
-      ...MEALTIMES.map(([m, label]) => el('div', { class: 'meal-plan-row' },
-        el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: on(d, m), onchange: e => toggle(d, m, e.target.checked) }), label),
-        on(d, m) ? k.text(() => (ed[d] || {})[m] || '', v => { (ed[d] = ed[d] || {})[m] = v; }, { max: 60, ph: 'Uhrzeit' }) : null,
-        on(d, m) && dr.selfCater ? modeRow(d, m) : null,
-        on(d, m) ? menuRows(d, m) : null))));
+    function mealRow(d, m, label) {
+      const key = d + '-' + m, context = label + ', ' + dayLong(d), active = on(d, m);
+      const checkId = 'meal-plan-check-' + key;
+      const check = el('label', { class: 'meal-plan-check' }, el('input', { id: checkId, type: 'checkbox', checked: active,
+        'aria-label': context, onchange: e => {
+          const keepFocus = document.activeElement === e.target;
+          toggle(d, m, e.target.checked);
+          if (keepFocus) $(checkId)?.focus({ preventScroll: true });
+        } }), label);
+      const row = el('div', { class: 'meal-plan-row' + (!active ? ' is-off' : '') }, check);
+      if (!active) return row;
+
+      const modeOf = () => dr.modes[d]?.[m] || 'kochen';
+      const hasNoteField = () => dr.selfCater && modeOf() !== 'selbst';
+      const getNote = () => dr.notes[d]?.[m] || '';
+      const getMenu = k2 => dr.menu[d]?.[m]?.[k2] || '';
+      const preview = el('span', { class: 'meal-plan-preview' });
+      function refreshPreview() {
+        const note = hasNoteField() && getNote().trim(), n = diets.filter(([k2]) => getMenu(k2).trim()).length;
+        preview.textContent = note || (n ? plural(n, 'Gericht', 'Gerichte') : hasNoteField() ? '+ Hinweis oder Gericht' : '+ Gericht hinzufügen');
+      }
+      const panelId = 'meal-plan-details-' + key;
+      const panel = el('div', { class: 'meal-plan-fields', id: panelId, hidden: !openMealDetails.has(key) });
+      function renderFields() {
+        panel.replaceChildren(...[
+          hasNoteField() ? el('label', { class: 'meal-plan-note' }, el('span', { text: 'Hinweis (freiwillig)' }),
+            k.text(getNote, v => { (dr.notes[d] ||= {})[m] = v; refreshPreview(); }, { max: 160, ph: modeOf() === 'bestellen' ? 'z. B. Pizza bis 18 Uhr' : 'z. B. Küche ab 17 Uhr frei' })) : null,
+          ...diets.map(([k2, diet]) => el('label', null, el('span', { text: diet }),
+            k.text(() => getMenu(k2), v => { ((dr.menu[d] ||= {})[m] ||= {})[k2] = v; refreshPreview(); }, { max: 120, ph: 'Was gibt es? (freiwillig)' }))),
+        ].filter(Boolean));
+        refreshPreview();
+      }
+      const details = el('button', { type: 'button', class: 'meal-plan-details', 'aria-controls': panelId, 'aria-expanded': String(!panel.hidden),
+        onclick: () => {
+          panel.hidden = !panel.hidden;
+          if (panel.hidden) openMealDetails.delete(key); else openMealDetails.add(key);
+          details.setAttribute('aria-expanded', String(!panel.hidden));
+        } }, el('span', { class: 'meal-plan-sr', text: 'Details für ' + context + ': ' }), preview, el('span', { class: 'meal-plan-chevron', 'aria-hidden': 'true', text: '›' }));
+      const time = k.text(() => ed[d]?.[m] || '', v => { (ed[d] ||= {})[m] = v; }, { max: 60, ph: 'Uhrzeit' });
+      time.className = 'meal-plan-time'; time.setAttribute('aria-label', 'Uhrzeit: ' + context);
+      const mode = dr.selfCater ? el('select', { class: 'meal-plan-mode', 'aria-label': 'Art: ' + context,
+        onchange: e => { (dr.modes[d] ||= {})[m] = e.target.value; renderFields(); k.changed(false); } },
+        MEAL_MODES.map(([v, t]) => el('option', { value: v, selected: modeOf() === v, text: t }))) : null;
+      renderFields();
+      row.append(time);
+      if (mode) row.append(mode);
+      row.append(details, panel);
+      return row;
+    }
+    const cards = days.map(d => el('section', { class: 'meal-plan-day', 'aria-labelledby': 'meal-plan-day-' + d },
+      el('h4', { id: 'meal-plan-day-' + d, text: dayLong(d) }),
+      ...MEALTIMES.map(([m, label]) => mealRow(d, m, label))));
     return el('div', { class: 'vw-sec' },
       allergyBox(true),
       dietBox(),
@@ -483,8 +521,8 @@ export function pinSections(k) {
           'Die Küche kocht (oder es gibt kein Essen über die Con) – wie bisher.'), () => !!dr.selfCater, v => { dr.selfCater = v; })),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Essen: Mahlzeiten und Zeiten' }),
-        help('Anhaken, welche Mahlzeiten es an welchem Tag gibt – nur diese stehen auf der Pinnwand unter „Infos“ und zählen in der Küchenübersicht. Daneben die Zeit (leer = „noch offen“). Darunter, was es gibt – nur Ausgefülltes erscheint auf der Pinnwand' + (diets.length > 1 ? ', getrennt nach Ernährungsform.' : '.')),
-        el('div', { class: 'room-grid' }, grid),
+        help('Nur angehakte Mahlzeiten stehen auf der Pinnwand und zählen in der Küche. Ohne Uhrzeit steht dort „noch offen“. Hinweis und Gerichte kannst du je Mahlzeit aufklappen und freiwillig ergänzen.'),
+        el('div', { class: 'meal-plan-days' + (dr.selfCater ? ' self-cater' : '') }, cards),
         dr.plan ? null : help('Noch kein Plan gespeichert: Zurzeit gelten alle drei Mahlzeiten an allen Tagen.')));
   }
 
@@ -624,16 +662,27 @@ export function pinSections(k) {
     const title = input({ max: 80, value: r ? r.title : (general ? 'Allgemein' : ''), ph: general ? 'z. B. Grundvorrat' : 'z. B. Chili sin Carne', label: 'Name' });
     const base = el('select', { 'aria-label': 'Rezept für' }, [1, 2, 3, 4].map(n => el('option', { value: n, selected: (r ? r.base : 4) === n ? true : null, text: n + (n === 1 ? ' Person' : ' Personen') })));
     const target = el('select', { 'aria-label': 'Für wen' }, Object.entries(TARGET).map(([k2, t]) => el('option', { value: k2, selected: (r ? r.target : 'alle') === k2 ? true : null, text: t })));
-    const rows = el('div', { style: 'display:grid;gap:6px' });
-    const addRow = (it = { amount: null, unit: 'g', name: '' }) => {
-      const a = el('input', { type: 'text', inputmode: 'decimal', value: it.amount === null ? '' : String(it.amount).replace('.', ','), placeholder: 'Menge', 'aria-label': 'Menge', style: 'width:90px' });
-      const u = el('select', { 'aria-label': 'Einheit' }, cooking.units.map(x => el('option', { value: x, selected: x === it.unit ? true : null, text: x })));
-      const n = el('input', { type: 'text', value: it.name, maxlength: 80, placeholder: 'Zutat, z. B. Nudeln', 'aria-label': 'Zutat', style: 'flex:1;min-width:120px' });
-      const row = el('div', { class: 'linkrow', style: 'flex-wrap:wrap' }, a, u, n, el('button', { class: 'x-btn', type: 'button', 'aria-label': 'Zeile entfernen', text: '✕', onclick: () => row.remove() }));
+    const itemLabel = general ? 'Artikel' : 'Zutat';
+    const rows = el('div', { class: 'recipe-rows' });
+    const add = btn(general ? '+ Artikel' : '+ Zutat', 'btn-ghost btn-sm', () => addRow().focus());
+    const itemField = (kind, label, control) => el('label', { class: 'recipe-' + kind }, el('span', { class: 'recipe-field-label', text: label }), control);
+    function addRow(it = { amount: null, unit: 'g', name: '' }) {
+      const a = el('input', { type: 'text', inputmode: 'decimal', value: it.amount === null ? '' : String(it.amount).replace('.', ',') });
+      const u = el('select', null, cooking.units.map(x => el('option', { value: x, selected: x === it.unit, text: x })));
+      const n = el('input', { type: 'text', value: it.name, maxlength: 80, placeholder: general ? 'z. B. Olivenöl' : 'z. B. Nudeln' });
+      const row = el('div', { class: 'recipe-item' },
+        itemField('name', itemLabel, n),
+        el('div', { class: 'recipe-measures' }, itemField('amount', 'Menge', a), itemField('unit', 'Einheit', u)),
+        el('button', { class: 'x-btn recipe-remove', type: 'button', 'aria-label': itemLabel + ' entfernen', text: '✕', onclick: () => {
+          const next = row.nextElementSibling || row.previousElementSibling;
+          row.remove();
+          (next?.querySelector('.recipe-name input') || add).focus();
+        } }));
       row._get = () => ({ amount: a.value.trim(), unit: u.value, name: n.value.trim() });
       rows.append(row);
-    };
-    (r && r.items.length ? r.items : [undefined, undefined, undefined]).forEach(it => addRow(it));
+      return n;
+    }
+    (r && r.items.length ? r.items : [undefined]).forEach(it => addRow(it));
     const save = btn('Speichern', 'btn-primary', () => busy(save, async () => {
       await api('orga/kochen/rezept', { id: r ? r.id : undefined, day: v.day, meal: v.meal, title: title.value.trim(), base: Number(base.value), target: target.value, items: [...rows.children].map(x => x._get()).filter(x => x.name) });
       recEdit = null; cooking = null; rerender(); toast('Gespeichert.');
@@ -642,7 +691,9 @@ export function pinSections(k) {
       el('h3', { text: general ? 'Allgemeine Einkaufsliste' : (r ? 'Rezept bearbeiten' : 'Neues Rezept') + ' – ' + dayLong(v.day) + ' · ' + MEALN[v.meal] }),
       field('Name', title),
       general ? help('Feste Mengen – sie werden nicht hochgerechnet.') : el('div', { class: 'cols' }, field('Rezept für', base, 'Die Mengen unten gelten für so viele Personen.'), field('Für wen kochen?', target, 'Danach richtet sich die Hochrechnung (z. B. ein vegetarisches Gericht nur für die Vegetarier).')),
-      el('div', { class: 'f' }, el('span', { class: 'lbl', text: general ? 'Was einkaufen' : 'Zutaten' }), rows, el('div', null, btn('+ Zeile', 'btn-ghost btn-sm', () => addRow()))),
+      el('div', { class: 'f recipe-items' }, el('span', { class: 'lbl', text: general ? 'Was einkaufen' : 'Zutaten' }),
+        el('div', { class: 'recipe-columns', 'aria-hidden': 'true' }, el('span', { text: itemLabel }), el('span', { text: 'Menge' }), el('span', { text: 'Einheit' })),
+        rows, el('div', null, add)),
       el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost', () => { recEdit = null; rerender(); }), save));
   }
 
