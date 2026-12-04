@@ -309,7 +309,7 @@ const focusFirst = sel => setTimeout(() => { const i = document.querySelector(se
 const openRoomLists = new Set();
 function typeCard(t) {
   const occ = t.rooms.reduce((a, r) => a + r.occupied, 0);
-  const price = singlePrice() ? '' : euroTxt(t.priceNight) + ' / Nacht' + (t.priceNightMeals ? ' · mit Essen ' + euroTxt(t.priceNightMeals) : '') + ' pro Person (Preise unter „Verpflegung & Preise“)';
+  const nr = nightRule(), price = singlePrice() ? '' : euroTxt(t.priceNight) + ' / Nacht' + (nr === 'required' ? ' inkl. Verpflegung' : nr === 'optional' ? ' · mit Verpflegung ' + euroTxt(t.priceNightMeals) : '') + ' pro Person (Preise unter „Verpflegung & Preise“)';
   return el('div', { class: 'type' },
     el('div', { class: 'type-h' },
       el('div', { class: 'grow' }, el('b', { text: t.name }), el('small', { text: t.count + ' Zimmer · Belegung ' + t.beds + (t.maxBeds > t.beds ? ' (bis ' + t.maxBeds + ' Betten)' : '') + ' · ' + (t.capacity ?? t.beds * t.count) + ' Plätze' + (occ ? ' · ' + occ + ' belegt' : '') }), price ? el('small', { text: price }) : null),
@@ -377,9 +377,10 @@ function secMeals() {
       m.offered ? el('div', { class: 'sub' },
         draft.overnight ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Bei Übernachtung' }),
           seg('mo', [['included', 'Immer dabei'], ['optional', 'Wählbar']], () => m.overnight, v => { m.overnight = v; }),
-          help(m.overnight === 'included' ? 'Übernachtungsgäste zahlen den Preis „mit Essen“ der Zimmerart.' : 'Übernachtungsgäste wählen: Zimmer allein oder mit Essen.')) : null,
+          help(m.overnight === 'included' ? 'Der Übernachtungspreis enthält die Verpflegung – unter „Preise“ steht ein Preis pro Nacht.' : 'Übernachtungsgäste wählen mit oder ohne Verpflegung – unter „Preise“ stehen zwei Preise.')) : null,
         draft.dayGuests ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Für Tagesgäste' }),
-          seg('md', [['none', 'Keine'], ['optional', 'Wählbar'], ['required', 'Pflicht']], () => m.dayGuests, v => { m.dayGuests = v; })) : null,
+          seg('md', [['none', 'Keine'], ['optional', 'Wählbar'], ['required', 'Immer dabei']], () => m.dayGuests, v => { m.dayGuests = v; }),
+          help(m.dayGuests === 'required' ? 'Der Tagesgast-Preis enthält die Verpflegung – ein Preis pro Tag.' : m.dayGuests === 'optional' ? 'Tagesgäste wählen mit oder ohne Verpflegung – zwei Preise.' : 'Tagesgäste essen nicht über die Anmeldung.')) : null,
         el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Ernährung zur Auswahl' }),
           el('div', { class: 'checks' },
             el('label', null, el('input', { type: 'checkbox', checked: m.veg, onchange: e => { m.veg = e.target.checked; changed(); } }), 'vegetarisch'),
@@ -387,24 +388,18 @@ function secMeals() {
           help('Allergien und Unverträglichkeiten können immer als Freitext angegeben werden.'))) : null),
     el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Preise' }),
-      el('div', { class: 'cols' },
-        draft.dayGuests ? field('Tagesgast pro Tag', money(() => draft.prices.dayGuest, c => { draft.prices.dayGuest = c; }, 'Tagesgast pro Tag')) : null,
-        m.offered ? field('Verpflegung pro Tag', money(() => draft.prices.mealsDay, c => { draft.prices.mealsDay = c; }, 'Verpflegung pro Tag'),
-          'Für Tagesgäste – und für Übernachtung, wenn eine Zimmerart keinen Preis „mit Essen“ hat.') : null),
+      help(m.offered ? 'Die Felder richten sich nach der Verpflegung oben: „immer dabei“ = ein Preis inkl. Verpflegung, „wählbar“ = ein Preis ohne und einer mit Verpflegung.' : 'Ohne Verpflegung: nur die Preise für Übernachtung und Tagesgäste.'),
       // Übernachtung: Preis je Zimmerart oder ein Preis für alle (ohne Zimmerwahl immer ein Preis)
-      draft.overnight ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Übernachtung' }),
+      draft.overnight ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Übernachtung – pro Person und Nacht' }),
         draft.roomChoice !== false ? seg('pbt', [['type', 'Preis je Zimmerart'], ['single', 'Ein Preis für alle']], () => draft.priceByType === false ? 'single' : 'type', v => { draft.priceByType = v === 'type'; }) : null,
         help(draft.roomChoice === false ? 'Ohne Zimmerwahl bei der Anmeldung gilt ein Preis für alle.'
-          : draft.priceByType === false ? 'Alle zahlen denselben Preis pro Nacht, egal welche Zimmerart sie wählen.' : 'Jede Zimmerart hat ihren eigenen Preis pro Nacht.')) : null,
-      draft.overnight && singlePrice() ? el('div', { class: 'cols' },
-        field('Übernachtung pro Nacht', money(() => draft.prices.night, c => { draft.prices.night = c; }, 'Übernachtung pro Nacht'), 'Pro Person, für alle Zimmer gleich.'),
-        m.offered ? field('pro Nacht mit Essen', money(() => draft.prices.nightMeals, c => { draft.prices.nightMeals = c; }, 'pro Nacht mit Essen'), 'Leer = Übernachtung + Verpflegung pro Tag.', 'freiwillig') : null) : null,
-      // mit Zimmerwahl: Preis je Zimmerart (Zimmerarten selbst unter „Übernachtung & Zimmer“)
-      draft.overnight && !singlePrice() ? (data.lodgingTypes.length ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Übernachtung pro Person und Nacht, je Zimmerart' }),
-        data.lodgingTypes.map(t => el('div', { class: 'cols' },
-          field(t.name, money(() => typePrice(t).priceNight, c => setTypePrice(t, 'priceNight', c), t.name + ' pro Nacht')),
-          m.offered ? field(t.name + ' mit Essen', money(() => typePrice(t).priceNightMeals, c => setTypePrice(t, 'priceNightMeals', c), t.name + ' mit Essen'), 'Leer = Nachtpreis + Verpflegung pro Tag.', 'freiwillig') : null)))
-        : help('Noch keine Zimmerarten – erst unter „Übernachtung & Zimmer“ anlegen, dann hier die Preise eintragen.')) : null,
+          : draft.priceByType === false ? 'Alle zahlen denselben Preis, egal welche Zimmerart sie wählen.' : 'Jede Zimmerart hat ihren eigenen Preis.'),
+        singlePrice() ? el('div', { class: 'cols' }, pricePair('Übernachtung', nightRule(), () => draft.prices.night, c => { draft.prices.night = c; }, () => draft.prices.nightMeals, c => { draft.prices.nightMeals = c; }))
+          : data.lodgingTypes.length ? data.lodgingTypes.map(t => el('div', { class: 'cols' },
+            pricePair(t.name, nightRule(), () => typePrice(t).priceNight, c => setTypePrice(t, 'priceNight', c), () => typePrice(t).priceNightMeals, c => setTypePrice(t, 'priceNightMeals', c))))
+          : help('Noch keine Zimmerarten – erst unter „Übernachtung & Zimmer“ anlegen, dann hier die Preise eintragen.')) : null,
+      draft.dayGuests ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Tagesgäste – pro Person und Tag' }),
+        el('div', { class: 'cols' }, pricePair('Tagesgast', dayRule(), () => draft.prices.dayGuest, c => { draft.prices.dayGuest = c; }, () => draft.prices.dayGuestMeals, c => { draft.prices.dayGuestMeals = c; }))) : null,
       examples()),
     draft.meals.offered ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Auf der Pinnwand' }),
@@ -413,25 +408,26 @@ function secMeals() {
         el('a', { class: 'btn btn-ghost btn-sm', href: '#essensabfragen' }, 'Mittag am letzten Tag abfragen …'))) : null);
 }
 const refreshExamples = () => { const o = $('examples'); if (o) o.replaceWith(examples()); };
+/** Verpflegung je Aufenthalt wie auf dem Server: keine, immer dabei (required) oder wählbar (optional). */
+const nightRule = () => !draft.meals.offered ? 'none' : draft.meals.overnight === 'included' ? 'required' : 'optional';
+const dayRule = () => !draft.meals.offered ? 'none' : draft.meals.dayGuests;
+/** Preisfelder passend zur Verpflegung: ein Feld (ohne bzw. inkl. Verpflegung) oder zwei (ohne und mit). */
+function pricePair(name, rule, get, set, getMeals, setMeals) {
+  if (rule === 'optional') return [field(name + ' ohne Verpflegung', money(get, set, name + ' ohne Verpflegung')), field(name + ' mit Verpflegung', money(getMeals, setMeals, name + ' mit Verpflegung'))];
+  return [field(name + (rule === 'required' ? ' inkl. Verpflegung' : ''), money(get, set, name + (rule === 'required' ? ' inkl. Verpflegung' : ''))), el('div', null)];
+}
 /** Beispielrechnung, damit die Orga sieht, was herauskommt. */
 function examples() {
-  const n = data.nights.length, d = data.days.length, m = draft.meals, rows = [];
-  const mealsDay = draft.prices.mealsDay;
-  if (draft.overnight && singlePrice()) {
-    const inc = m.offered && m.overnight === 'included', opt = m.offered && m.overnight === 'optional';
-    const withMeals = draft.prices.nightMeals || (draft.prices.night + mealsDay);
-    if (!inc) rows.push(['Übernachtung, ' + n + (n === 1 ? ' Nacht' : ' Nächte'), n * draft.prices.night]);
-    if (inc || opt) rows.push(['Übernachtung mit Essen, ' + n + (n === 1 ? ' Nacht' : ' Nächte'), n * withMeals]);
-  } else if (draft.overnight) for (const t of data.lodgingTypes) {
-    const inc = m.offered && m.overnight === 'included', opt = m.offered && m.overnight === 'optional';
-    const tp = typePrice(t), withMeals = tp.priceNightMeals || (tp.priceNight + mealsDay);
-    if (!inc) rows.push([t.name + ', ' + n + (n === 1 ? ' Nacht' : ' Nächte'), n * tp.priceNight]);
-    if (inc || opt) rows.push([t.name + ' mit Essen, ' + n + (n === 1 ? ' Nacht' : ' Nächte'), n * withMeals]);
-  }
+  const n = data.nights.length, d = data.days.length, rows = [], nn = ', ' + n + (n === 1 ? ' Nacht' : ' Nächte');
+  const add = (name, rule, unit, unitMeals, qty, suffix) => {
+    if (rule === 'optional') { rows.push([name + ' ohne Verpflegung' + suffix, qty * unit]); rows.push([name + ' mit Verpflegung' + suffix, qty * unitMeals]); }
+    else rows.push([name + (rule === 'required' ? ' inkl. Verpflegung' : '') + suffix, qty * unit]);
+  };
+  if (draft.overnight && singlePrice()) add('Übernachtung', nightRule(), draft.prices.night, draft.prices.nightMeals, n, nn);
+  else if (draft.overnight) for (const t of data.lodgingTypes) { const tp = typePrice(t); add(t.name, nightRule(), tp.priceNight, tp.priceNightMeals, n, nn); }
   if (draft.dayGuests) {
-    rows.push(['Tagesgast, 1 Tag' + (m.offered && m.dayGuests === 'required' ? ' mit Essen' : ''), draft.prices.dayGuest + (m.offered && m.dayGuests === 'required' ? mealsDay : 0)]);
-    if (m.offered && m.dayGuests === 'optional') rows.push(['Tagesgast mit Essen, 1 Tag', draft.prices.dayGuest + mealsDay]);
-    if (d > 1) rows.push(['Tagesgast, alle ' + d + ' Tage' + (m.offered && m.dayGuests === 'required' ? ' mit Essen' : ''), d * (draft.prices.dayGuest + (m.offered && m.dayGuests === 'required' ? mealsDay : 0))]);
+    add('Tagesgast', dayRule(), draft.prices.dayGuest, draft.prices.dayGuestMeals, 1, ', 1 Tag');
+    if (d > 1) add('Tagesgast', dayRule(), draft.prices.dayGuest, draft.prices.dayGuestMeals, d, ', alle ' + d + ' Tage');
   }
   if (!rows.length) return el('div', { id: 'examples' });
   return el('div', { class: 'f', id: 'examples' }, el('span', { class: 'lbl', text: 'Beispiele pro Person' }),

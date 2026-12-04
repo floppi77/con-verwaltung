@@ -25,7 +25,7 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
   const tA = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 1, priceNight: 3500, priceNightMeals: 5000 }, { token: admin })).data.lodgingTypes[0];
   const tB = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Leeres Zimmer', short: 'LZ', beds: 2, count: 0 }, { token: admin })).data.lodgingTypes[1];
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 1, refPrefix: 'HB', paymentText: 'IBAN DE00 1234', privacyText: 'Datenschutz …', infoText: 'Hallo!',
-    dayGuests: true, overnight: true, meals: { offered: true, overnight: 'optional', dayGuests: 'required', veg: true, vegan: false }, prices: { dayGuest: 1000, mealsDay: 1500 } }, { token: admin });
+    dayGuests: true, overnight: true, meals: { offered: true, overnight: 'optional', dayGuests: 'required', veg: true, vegan: false }, prices: { dayGuest: 2500 } }, { token: admin });
   f = (await call(C + 'anmeldung')).data;
   expect(f).toMatchObject({ state: 'open', infoText: 'Hallo!', meals: { night: 'optional', day: 'required', veg: true, vegan: false }, full: false });
   expect(f.days).toEqual([day(30), day(31), day(32)]);

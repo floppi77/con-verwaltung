@@ -20,7 +20,7 @@ it('Anmeldung 9c: Liste mit Summen, Nachrücken durch die Orga (mit Mail), Ghost
   const C = 'c/winter/', T = { token: admin };
   const dz = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 1, maxBeds: 2, count: 2, priceNight: 3000, priceNightMeals: 4500 }, T)).data.lodgingTypes[0]; // Belegung 1 je Zimmer (2 Plätze), von Hand bis 2 Betten
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 3, refPrefix: 'WI', paymentText: 'IBAN …', dayGuests: true, overnight: true,
-    meals: { offered: true, overnight: 'optional', dayGuests: 'optional', veg: true, vegan: true }, prices: { dayGuest: 1000, mealsDay: 1500 } }, T);
+    meals: { offered: true, overnight: 'optional', dayGuests: 'optional', veg: true, vegan: true }, prices: { dayGuest: 1000, dayGuestMeals: 2500 } }, T);
   const night = (first: string, extra: Record<string, unknown> = {}) => ({ firstName: first, lastName: 'X', stay: 'night', days: [day(30), day(31)], lodgingTypeId: dz.id, meals: true, ...extra });
   const a = await call(C + 'anmeldung', { email: 'a@example.org', persons: [night('Anna', { diet: 'veg', roommateWish: 'Ben' }), night('Ben', { diet: 'vegan' })] }, { ip: '203.0.113.61' });
   const c = await call(C + 'anmeldung', { email: 'c@example.org', persons: [{ firstName: 'Carl', lastName: 'C', stay: 'day', days: [day(31)], meals: false }] }, { ip: '203.0.113.62' });

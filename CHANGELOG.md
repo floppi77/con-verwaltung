@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.25.0 – Dezember 2026
+
+- **Preisfelder passend zur Verpflegung:** Unter „Verpflegung & Preise“ erscheinen nur die Felder, die gebraucht werden – für Übernachtung und Tagesgäste gleich: Verpflegung „immer dabei“ → **ein Preis inkl. Verpflegung**; „wählbar“ → **Preis ohne und Preis mit Verpflegung**; keine Verpflegung → ein Preis. Die Felder wechseln sofort mit der Auswahl, die Beispiele rechnen mit.
+- Der Aufschlag „Verpflegung pro Tag“ entfällt. Bestehende Preise werden beim Update (Migration 0027) so umgerechnet, dass dieselben Beträge herauskommen.
+- Tagesgäste: „Pflicht“ heißt jetzt „Immer dabei“ (wie bei Übernachtung). Kosten und Anmeldeseite sagen „inkl. Verpflegung“ bzw. „mit Verpflegung“; je Person eine Kostenzeile.
+- Hinweis in der Verwaltung, wenn bei „wählbar“ ein Preis mit Verpflegung fehlt.
+
 ## 0.24.0 – Dezember 2026
 
 - **Zusage und Warteliste nur für Admins:** Über einen Orga-Link lassen sich Anmeldungen ansehen, bezahlt/Helfer/Bemerkungen pflegen und stornieren – Zusage, Warteliste, Nachrücken und Ghosten vergeben nur Admins (auch auf dem Server geprüft).

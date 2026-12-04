@@ -74,25 +74,17 @@ const daysFor = stay => stay === 'night' ? F.nights : F.days;
 
 /* ---------- Kosten (wie auf dem Server; maßgeblich ist der Server) ---------- */
 function personCost(p) {
-  const n = (p.days || daysFor(p.stay)).length, r = rule(p.stay), meals = r === 'required' || (r === 'optional' && p.meals), lines = [];
-  if (!n) return lines;
+  const n = (p.days || daysFor(p.stay)).length, r = rule(p.stay), chosen = r === 'optional' && p.meals;
+  if (!n) return [];
+  // „immer dabei“: Preis inkl. Verpflegung; „wählbar“: eigener Preis mit Verpflegung
+  const what = r === 'required' ? ' inkl. Verpflegung' : chosen ? ' mit Verpflegung' : '';
   if (p.stay === 'night') {
+    const nn = ', ' + n + (n === 1 ? ' Nacht' : ' Nächte');
+    if (F.singlePrice) return [['Übernachtung' + what + nn, n * (chosen ? F.prices.nightMeals : F.prices.night)]];
     const t = F.lodgingTypes.find(x => x.id === p.lodgingTypeId);
-    if (F.singlePrice) { // ein Preis pro Nacht für alle
-      const unit = meals && F.prices.nightMeals ? F.prices.nightMeals : F.prices.night;
-      lines.push(['Übernachtung' + (meals && F.prices.nightMeals ? ' mit Essen' : '') + ', ' + n + (n === 1 ? ' Nacht' : ' Nächte'), n * unit]);
-      if (meals && !F.prices.nightMeals && F.prices.mealsDay) lines.push(['Verpflegung, ' + n + (n === 1 ? ' Tag' : ' Tage'), n * F.prices.mealsDay]);
-      return lines;
-    }
-    if (!t) return lines;
-    const unit = meals && t.priceNightMeals ? t.priceNightMeals : t.priceNight;
-    lines.push([t.name + (meals ? ' mit Essen' : '') + ', ' + n + (n === 1 ? ' Nacht' : ' Nächte'), n * unit]);
-    if (meals && !t.priceNightMeals && F.prices.mealsDay) lines.push(['Verpflegung, ' + n + (n === 1 ? ' Tag' : ' Tage'), n * F.prices.mealsDay]);
-  } else {
-    lines.push(['Tagesgast, ' + n + (n === 1 ? ' Tag' : ' Tage'), n * F.prices.dayGuest]);
-    if (meals) lines.push(['Verpflegung, ' + n + (n === 1 ? ' Tag' : ' Tage'), n * F.prices.mealsDay]);
+    return t ? [[t.name + what + nn, n * (chosen ? t.priceNightMeals : t.priceNight)]] : [];
   }
-  return lines;
+  return [['Tagesgast' + what + ', ' + n + (n === 1 ? ' Tag' : ' Tage'), n * (chosen ? F.prices.dayGuestMeals : F.prices.dayGuest)]];
 }
 
 /* ---------- Start ---------- */
@@ -227,13 +219,13 @@ function personEl(p, i) {
     : p.stay === 'night' ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Zimmer' }),
       types.length ? el('div', { class: 'rooms-pick', role: 'radiogroup' }, types.map(t => el('label', null,
         el('input', { type: 'radio', name: 'room' + i, value: t.id, checked: p.lodgingTypeId === t.id, onchange: () => { p.lodgingTypeId = t.id; refreshCost(); } }),
-        el('span', null, el('b', { text: t.name }), el('small', { text: t.beds + (t.beds === 1 ? ' Person' : ' Personen') + ' pro Zimmer' + (F.singlePrice ? '' : ' · ' + euro(t.priceNight) + ' pro Nacht' + (r !== 'none' && t.priceNightMeals ? ' · mit Essen ' + euro(t.priceNightMeals) : '')) })),
+        el('span', null, el('b', { text: t.name }), el('small', { text: t.beds + (t.beds === 1 ? ' Person' : ' Personen') + ' pro Zimmer' + (F.singlePrice ? '' : ' · ' + euro(t.priceNight) + ' pro Nacht' + (r === 'required' ? ' inkl. Verpflegung' : r === 'optional' ? ' · mit Verpflegung ' + euro(t.priceNightMeals) : '')) })),
         t.available ? null : el('small', { class: 'full', text: 'ausgebucht – Warteliste' })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer.' }),
       field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'freiwillig')) : null,
     r === 'none' ? null : el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Verpflegung' }),
       r === 'required' ? el('p', { class: 'help', text: p.stay === 'night' ? 'Verpflegung ist bei der Übernachtung dabei.' : 'Für Tagesgäste ist Verpflegung dabei.' })
-        : el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Mit Essen' }), el('small', { text: 'Mahlzeiten an den gewählten Tagen' })),
-          el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Mit Essen', checked: p.meals, onchange: e => { p.meals = e.target.checked; rerender(); } }))),
+        : el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Mit Verpflegung' }), el('small', { text: 'Mahlzeiten an den gewählten Tagen' })),
+          el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Mit Verpflegung', checked: p.meals, onchange: e => { p.meals = e.target.checked; rerender(); } }))),
     r !== 'none' && (r === 'required' || p.meals) && (F.meals.veg || F.meals.vegan) ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Ernährung' }),
       el('div', { class: 'seg', role: 'radiogroup' }, [['normal', 'Alles'], F.meals.veg ? ['veg', 'Vegetarisch'] : null, F.meals.vegan ? ['vegan', 'Vegan'] : null].filter(Boolean).map(([v, t]) =>
         el('label', null, el('input', { type: 'radio', name: 'diet' + i, value: v, checked: p.diet === v, onchange: () => { p.diet = v; } }), t)))) : null,

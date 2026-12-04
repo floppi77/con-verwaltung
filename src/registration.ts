@@ -28,7 +28,9 @@ export interface RegSettings {
   /** „unter 18“ abfragen; Minderjährige nur mit Aufsichtsperson */
   minors: boolean;
   meals: { offered: boolean; overnight: MealsOvernight; dayGuests: MealsDay; veg: boolean; vegan: boolean };
-  prices: { dayGuest: number; mealsDay: number; night: number; nightMeals: number };
+  /** Preise in Cent, je Fall genau ein Feld: ohne Verpflegung (night, dayGuest) – bei „immer dabei“ inkl. Verpflegung –
+   *  und bei „wählbar“ zusätzlich mit Verpflegung (nightMeals, dayGuestMeals). Je Zimmerart entsprechend price_night / price_night_meals. */
+  prices: { dayGuest: number; dayGuestMeals: number; night: number; nightMeals: number };
   /** Plätze vergibt die Orga (Standard): neue Anmeldungen sind erst „eingegangen“; „auto“: wie früher sofort angemeldet bzw. Warteliste, wenn voll. */
   admission: 'orga' | 'auto';
 }
@@ -37,7 +39,7 @@ export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
   infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(),
   dayGuests: true, overnight: true, minors: true,
   meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
-  prices: { dayGuest: 0, mealsDay: 0, night: 0, nightMeals: 0 },
+  prices: { dayGuest: 0, dayGuestMeals: 0, night: 0, nightMeals: 0 },
   admission: 'orga',
 });
 
@@ -47,7 +49,8 @@ export async function loadRegSettings(env: Env, con: ConRow): Promise<RegSetting
   if (!r) return d;
   try {
     const s = JSON.parse(r.data);
-    return { ...d, ...s, meals: { ...d.meals, ...(s.meals || {}) }, prices: { ...d.prices, ...(s.prices || {}) } };
+    const { mealsDay: _old, ...prices } = s.prices || {}; // „Verpflegung pro Tag“ gibt es nicht mehr (Migration 0027)
+    return { ...d, ...s, meals: { ...d.meals, ...(s.meals || {}) }, prices: { ...d.prices, ...prices } };
   } catch { return d; }
 }
 
@@ -97,8 +100,10 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
       dayGuests: pick(m.dayGuests ?? 'optional', ['none', 'optional', 'required'] as const, 'Verpflegung für Tagesgäste'),
       veg: m.veg === true, vegan: m.vegan === true,
     },
-    prices: { dayGuest: cents(p.dayGuest, 'Preis Tagesgast'), mealsDay: cents(p.mealsDay, 'Preis Verpflegung'),
-      night: cents(p.night === undefined ? old.prices.night : p.night, 'Preis pro Nacht'), nightMeals: cents(p.nightMeals === undefined ? old.prices.nightMeals : p.nightMeals, 'Preis pro Nacht mit Essen') },
+    prices: { dayGuest: cents(p.dayGuest === undefined ? old.prices.dayGuest : p.dayGuest, 'Preis Tagesgast'),
+      dayGuestMeals: cents(p.dayGuestMeals === undefined ? old.prices.dayGuestMeals : p.dayGuestMeals, 'Preis Tagesgast mit Verpflegung'),
+      night: cents(p.night === undefined ? old.prices.night : p.night, 'Preis pro Nacht'),
+      nightMeals: cents(p.nightMeals === undefined ? old.prices.nightMeals : p.nightMeals, 'Preis pro Nacht mit Verpflegung') },
     admission: b.admission === undefined ? (old.admission === 'auto' ? 'auto' : 'orga') : b.admission === 'auto' ? 'auto' : 'orga',
   };
   if (s.maxDayGuests !== null && (!Number.isInteger(s.maxDayGuests) || s.maxDayGuests < 0 || s.maxDayGuests > 5000)) fail(400, 'Tagesgäste pro Tag: bitte eine Zahl von 0 bis 5000 oder leer lassen.');
@@ -111,11 +116,17 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
 }
 
 /** Hinweise für die Orga (blockieren nichts). */
-export function regWarnings(s: RegSettings, types: { beds: number; count: number }[]): string[] {
+export function regWarnings(s: RegSettings, types: { beds: number; count: number; name?: string; priceNight?: number; priceNightMeals?: number }[]): string[] {
   const w: string[] = [];
   if (s.overnight && !types.length) w.push('Übernachtung ist angeboten, aber es gibt noch keine Zimmerart.');
   if (s.overnight && types.length && !types.some(t => t.count > 0)) w.push('Die Zimmerarten haben noch keine Zimmer (Anzahl 0).');
-  if (s.overnight && singleNightPrice(s) && !s.prices.night) w.push('Für die Übernachtung gilt ein Preis für alle (Verpflegung & Preise) – er steht noch auf 0 €.');
+  const nightRule = mealRule(s, 'night'), dayRule = mealRule(s, 'day');
+  if (s.overnight && singleNightPrice(s) && !s.prices.night) w.push('Preis pro Nacht (Verpflegung & Preise) steht noch auf 0 €.');
+  if (s.overnight && nightRule === 'optional') {
+    if (singleNightPrice(s) ? !s.prices.nightMeals : types.some(t => t.count > 0 && !t.priceNightMeals))
+      w.push('Übernachtung mit Verpflegung: ' + (singleNightPrice(s) ? 'der Preis fehlt' : 'Preis fehlt bei ' + types.filter(t => t.count > 0 && !t.priceNightMeals).map(t => t.name).join(', ')) + ' (Verpflegung & Preise).');
+  }
+  if (s.dayGuests && dayRule === 'optional' && !s.prices.dayGuestMeals) w.push('Tagesgast mit Verpflegung: der Preis fehlt (Verpflegung & Preise).');
   if (s.meals.offered && !s.meals.veg && !s.meals.vegan) w.push('Verpflegung ohne vegetarische oder vegane Auswahl – gewollt?');
   if (s.enabled && !s.privacyText) w.push('Es fehlt ein Datenschutztext für die Anmeldeseite.');
   return w;
@@ -137,28 +148,18 @@ export function mealRule(s: RegSettings, stay: 'day' | 'night'): 'none' | 'optio
 export const singleNightPrice = (s: Pick<RegSettings, 'roomChoice' | 'priceByType'>) => s.roomChoice === false || s.priceByType === false;
 
 export function personCost(s: RegSettings, types: Map<string, CostType>, p: CostPerson): CostLine[] {
-  const n = p.days.length, rule = mealRule(s, p.stay), meals = rule === 'required' || (rule === 'optional' && !!p.meals);
-  const lines: CostLine[] = [];
-  if (!n) return lines;
+  const n = p.days.length, rule = mealRule(s, p.stay), chosen = rule === 'optional' && !!p.meals;
+  if (!n) return [];
+  // „immer dabei“: der Preis enthält die Verpflegung; „wählbar“: eigener Preis mit Verpflegung
+  const what = rule === 'required' ? ' inkl. Verpflegung' : chosen ? ' mit Verpflegung' : '';
+  const line = (label: string, unit: number): CostLine[] => [{ label, qty: n, unit, sum: n * unit }];
   if (p.stay === 'night') {
+    if (singleNightPrice(s)) return line('Übernachtung' + what + ' pro Nacht', chosen ? s.prices.nightMeals : s.prices.night);
     const t = p.lodgingTypeId ? types.get(p.lodgingTypeId) : undefined;
-    if (singleNightPrice(s)) {
-      // ein Preis pro Nacht für alle (mit Essen eigener Preis, sonst Verpflegung pro Tag dazu)
-      const unit = meals && s.prices.nightMeals ? s.prices.nightMeals : s.prices.night;
-      lines.push({ label: 'Übernachtung' + (meals && s.prices.nightMeals ? ' mit Essen' : '') + ' pro Nacht', qty: n, unit, sum: n * unit });
-      if (meals && !s.prices.nightMeals && s.prices.mealsDay) lines.push({ label: 'Verpflegung pro Tag', qty: n, unit: s.prices.mealsDay, sum: n * s.prices.mealsDay });
-      return lines;
-    }
-    if (!t) return lines;
-    const unit = meals && t.price_night_meals ? t.price_night_meals : t.price_night;
-    lines.push({ label: t.name + (meals ? ' mit Essen' : '') + ' pro Nacht', qty: n, unit, sum: n * unit });
-    // Paketpreis fehlt, Essen aber dabei: Verpflegung pro Tag dazurechnen
-    if (meals && !t.price_night_meals && s.prices.mealsDay) lines.push({ label: 'Verpflegung pro Tag', qty: n, unit: s.prices.mealsDay, sum: n * s.prices.mealsDay });
-  } else {
-    lines.push({ label: 'Tagesgast pro Tag', qty: n, unit: s.prices.dayGuest, sum: n * s.prices.dayGuest });
-    if (meals) lines.push({ label: 'Verpflegung pro Tag', qty: n, unit: s.prices.mealsDay, sum: n * s.prices.mealsDay });
+    if (!t) return [];
+    return line(t.name + what + ' pro Nacht', chosen ? t.price_night_meals : t.price_night);
   }
-  return lines;
+  return line('Tagesgast' + what + ' pro Tag', chosen ? s.prices.dayGuestMeals : s.prices.dayGuest);
 }
 export function registrationCost(s: RegSettings, types: Map<string, CostType>, persons: CostPerson[]) {
   const per = persons.map(p => personCost(s, types, p));

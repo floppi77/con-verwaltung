@@ -17,7 +17,7 @@ it('Essen aus der Anmeldung: nur für die verknüpfte, bestätigte Person, nicht
   const C = 'c/essen/', T = { token: admin };
   await call('cons/status', { slug: 'essen', status: 'active' }, T); await (env as any).DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.boardClosed', json('false')) WHERE slug = ?").bind('essen').run(); // offene Pinnwand (Name + PIN)
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 1, dayGuests: true, overnight: false,
-    meals: { offered: true, dayGuests: 'optional', veg: true, vegan: true }, prices: { dayGuest: 1000, mealsDay: 1200 } }, T);
+    meals: { offered: true, dayGuests: 'optional', veg: true, vegan: true }, prices: { dayGuest: 1000, dayGuestMeals: 2200 } }, T);
   const a = await call(C + 'anmeldung', { email: 'a@example.org', persons: [{ firstName: 'Ida', lastName: 'Imbiss', stay: 'day', days: [day(21), day(22)], meals: true, diet: 'vegan' }] });
   const me = (await call(C + 'anmeldung/meine', undefined, { reg: a.data.token })).data;
   const link = (await call(C + 'anmeldung/pinnwand', { personId: me.persons[0].id, name: 'Ida I.', pin: '5927' }, { reg: a.data.token })).data;
@@ -53,7 +53,7 @@ it('Küche: Essensplan, Zählung aus der Anmeldung (Tagesgast, Übernachtung) pl
   const C = 'c/kueche/', D = [day(40), day(41), day(42)];
   const lt = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 2, priceNight: 3000, priceNightMeals: 4500 }, T)).data.lodgingTypes[0];
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, dayGuests: true, overnight: true,
-    meals: { offered: true, overnight: 'included', dayGuests: 'optional', veg: true, vegan: true }, prices: { dayGuest: 1000, mealsDay: 1200 } }, T);
+    meals: { offered: true, overnight: 'included', dayGuests: 'optional', veg: true, vegan: true }, prices: { dayGuest: 1000, dayGuestMeals: 2200 } }, T);
   // Plan: Tag 1 nur Abend, Tag 2 alles, Tag 3 Frühstück und Mittag
   const plan = { [D[0]]: ['abend'], [D[1]]: ['fruehstueck', 'mittag', 'abend'], [D[2]]: ['fruehstueck', 'mittag'] };
   const saved = await call(C + 'orga/meals', { essen: { [D[0]]: { abend: '18:30', fruehstueck: 'gibt es nicht' } }, plan }, T);
