@@ -1,6 +1,7 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
-import { type ConRow, bump, orgaOf, personOf, range, requireOrga, when } from './con';
+import { type ConRow, bump, display, orgaOf, personOf, range, requireOrga, when } from './con';
+import { cookSettings, modeOf, offerText, setEntryStmts } from './cooking';
 import { line } from './rules';
 import { datePlus, zonedMs } from './tz';
 import { loadRegSettings, mealRule } from './registration';
@@ -56,7 +57,8 @@ export async function myMeals(req: Request, env: Env, con: ConRow) {
     env.DB.prepare('SELECT e.poll_id, e.diet, e.note FROM meal_entries e JOIN meal_polls m ON m.id = e.poll_id WHERE m.con_id = ? AND e.person_id = ?').bind(con.id, p.id),
     env.DB.prepare('SELECT c.slot_id FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls m ON m.id = s.poll_id WHERE m.con_id = ? AND c.person_id = ?').bind(con.id, p.id),
   ]);
-  return json({ entries: entries.results, slots: (choices.results as { slot_id: string }[]).map(c => c.slot_id), registration: await regMeals(env, con, p.id) });
+  const cook = (await env.DB.prepare('SELECT day, meal, kind, text FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'p:' + p.id).all<{ day: string; meal: string; kind: string; text: string }>()).results;
+  return json({ entries: entries.results, slots: (choices.results as { slot_id: string }[]).map(c => c.slot_id), registration: await regMeals(env, con, p.id), cook });
 }
 /** Essen laut Anmeldung für eine verknüpfte Pinnwand-Person (nur bestätigt und nur, wenn die Anmeldung Essen anbietet). Nie öffentlich. */
 async function regMeals(env: Env, con: ConRow, personId: string) {
@@ -97,6 +99,16 @@ export async function answerMeal(req: Request, env: Env, con: ConRow, pollId: st
     ? env.DB.prepare(`INSERT INTO meal_entries (poll_id, person_id, diet, note, updated_ms) VALUES (?, ?, ?, ?, ?)
                       ON CONFLICT(poll_id, person_id) DO UPDATE SET diet = excluded.diet, note = excluded.note, updated_ms = excluded.updated_ms`).bind(poll!.id, p.id, diet, note, now)
     : env.DB.prepare('DELETE FROM meal_entries WHERE poll_id = ? AND person_id = ?').bind(poll!.id, p.id));
+  // Selbstversorger: „Ich koche mit – was?“ bzw. „Ich bestelle mit – was?“ je gewählter Mahlzeit (abgewählt: Eintrag weg)
+  const cs = cookSettings(con), cook = (b.cook && typeof b.cook === 'object' ? b.cook : {}) as Record<string, unknown>, order = (b.order && typeof b.order === 'object' ? b.order : {}) as Record<string, unknown>;
+  if (cs.selfCater) for (const s of slots) {
+    const mode = modeOf(cs, s.day, s.meal); if (mode !== 'kochen' && mode !== 'bestellen') continue;
+    if (!orga && now >= s.deadline_ms) continue;
+    const src = mode === 'kochen' ? cook : order;
+    const text = want.has(s.id) && s.id in src && src[s.id] !== null && src[s.id] !== false ? offerText(src[s.id]) : null;
+    if (want.has(s.id) && !(s.id in src)) continue; // nichts dazu gesagt: bisherigen Eintrag lassen
+    stmts.push(...setEntryStmts(env, con, 'p:' + p.id, display(p.name, p.nickname), s.day, s.meal, mode, text));
+  }
   stmts.push(bump(env, con.id));
   await env.DB.batch(stmts);
   return json({ ok: true, count: want.size });

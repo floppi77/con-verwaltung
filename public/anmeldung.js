@@ -68,7 +68,7 @@ let form = null;     // bearbeitete Eingaben
 let invite = null;   // Vorbelegung aus einem Einladungslink
 let inviteTok = '';  // Schlüssel dieses Links (Helfer-Einladung: kostenlos)
 const token = () => store.get();
-const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '', minor: false, guardian: '', gender: '', smoker: '', mealAnswers: {} });
+const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '', minor: false, guardian: '', gender: '', smoker: '', mealAnswers: {}, cookOffers: {} });
 const rule = stay => F.meals[stay === 'night' ? 'night' : 'day'];
 const daysFor = stay => stay === 'night' ? F.nights : F.days;
 
@@ -120,7 +120,7 @@ async function start() {
 /* ---------- Formular ---------- */
 function showForm(edit) {
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true,
-    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) } })), edit: true }
+    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
     : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   renderForm(edit);
@@ -235,11 +235,14 @@ function personEl(p, i) {
         el('label', null, el('input', { type: 'radio', name: 'diet' + i, value: v, checked: p.diet === v, onchange: () => { p.diet = v; } }), t)))) : null,
     r !== 'none' ? field('Allergien, Unverträglichkeiten', inp(() => p.allergies, v => { p.allergies = v; }, { multi: true, max: 300 }),
       'Mit dieser Angabe willigst du ein, dass Orga und Küche sie nur für dein Essen nutzen. Du kannst sie jederzeit hier löschen.', 'freiwillig') : null,
-    mealQuestionsEl(p, i),
+    mealQuestionsEl(p, i, rerender),
     F.minors ? minorEl(p, i, rerender) : null);
 }
+/** Selbstversorger: Art der Mahlzeit (kochen/bestellen/selbst) und Hinweis laut Essensplan. */
+const cookMode = sl => !F.cooking || !['fruehstueck', 'mittag', 'abend'].includes(sl.meal) ? null : ((F.cooking.modes || {})[sl.day] || {})[sl.meal] || 'kochen';
+const cookNote = sl => ((F.cooking && F.cooking.notes || {})[sl.day] || {})[sl.meal] || '';
 /** Essensfrage bei der Anmeldung: je passender Mahlzeit ja/nein (Pflicht); nach dem Stichtag nur noch anzeigen. */
-function mealQuestionsEl(p, i) {
+function mealQuestionsEl(p, i, rerender) {
   const qs = F.mealQuestions || [];
   if (!qs.length) return null;
   const days = p.days || daysFor(p.stay), here = new Set(p.stay === 'night' ? [...days, ...days.map(plus1)] : days);
@@ -252,11 +255,21 @@ function mealQuestionsEl(p, i) {
     const open = !!q.editUntilMs && Date.now() < q.editUntilMs, saved = p.savedAnswers && sl.id in p.savedAnswers;
     const head = el('span', { class: 'lbl' }, MEALN[sl.meal] + ' am ' + DT(sl.day) + ' – isst ' + (i ? (p.firstName || 'diese Person') : 'du') + ' mit?');
     const hint = el('p', { class: 'help', text: (q.note ? q.note + ' ' : '') + (q.editUntilMs ? 'Ändern kannst du das bis ' + q.editUntilText + ' unter „Meine Anmeldung“.' : 'Ändern danach nur über die Orga.') });
-    if (form.edit && saved && !open) return el('div', { class: 'f' }, head, el('p', { style: 'margin:0', text: p.savedAnswers[sl.id] ? 'Ja' : 'Nein' }), el('p', { class: 'help', text: 'Ändern nur noch über die Orga.' }));
+    if (form.edit && saved && !open) return el('div', { class: 'f' }, head, el('p', { style: 'margin:0', text: (p.savedAnswers[sl.id] ? 'Ja' : 'Nein') + (p.cookOffers && sl.id in p.cookOffers ? ' · ' + (cookMode(sl) === 'bestellen' ? 'bestellt: ' : 'kocht mit: ') + (p.cookOffers[sl.id] || '–') : '') }), el('p', { class: 'help', text: 'Ändern nur noch über die Orga.' }));
+    // Selbstversorger: bei „ja“ gleich „Ich koche mit – was?“ bzw. „Ich bestelle mit – was?“ (freiwillig)
+    const mode = cookMode(sl);
+    p.cookOffers = p.cookOffers || {};
+    const extra = p.mealAnswers[sl.id] === true && (mode === 'kochen' || mode === 'bestellen') ? (mode === 'kochen'
+      ? el('div', { class: 'f' }, el('label', { class: 'consent' }, el('input', { type: 'checkbox', checked: typeof p.cookOffers[sl.id] === 'string', onchange: e => { p.cookOffers[sl.id] = e.target.checked ? (p.cookOffers[sl.id] || '') : null; rerender(); } }),
+          el('span', null, '🧑‍🍳 Ich koche mit', el('small', { class: 'help', style: 'display:block', text: 'Selbstversorger-Con: Wir kochen gemeinsam. Wer mag, übernimmt ein Gericht.' }))),
+        typeof p.cookOffers[sl.id] === 'string' ? inp(() => p.cookOffers[sl.id] || '', v => { p.cookOffers[sl.id] = v; }, { max: 120, ph: 'Was kochst du? (freiwillig, z. B. Chili, vegan)' }) : null)
+      : el('div', { class: 'f' }, el('span', { class: 'lbl' }, '📦 Ich bestelle mit – was?', el('span', { class: 'opt', text: ' (freiwillig)' })),
+        inp(() => p.cookOffers[sl.id] || '', v => { p.cookOffers[sl.id] = v.trim() ? v : null; }, { max: 120, ph: 'z. B. Pizza Salami – leer = nichts' }),
+        cookNote(sl) ? el('p', { class: 'help', text: cookNote(sl) }) : null)) : null;
     return el('div', { class: 'f' }, head,
       el('div', { class: 'seg', role: 'radiogroup', 'aria-label': q.title }, [[true, 'Ja, ich esse mit'], [false, 'Nein']].map(([v, t]) =>
-        el('label', null, el('input', { type: 'radio', name: 'mq' + i + sl.id, checked: p.mealAnswers[sl.id] === v, onchange: () => { p.mealAnswers[sl.id] = v; } }), i && v ? 'Ja, isst mit' : t))),
-      hint);
+        el('label', null, el('input', { type: 'radio', name: 'mq' + i + sl.id, checked: p.mealAnswers[sl.id] === v, onchange: () => { p.mealAnswers[sl.id] = v; if (!v && p.cookOffers) p.cookOffers[sl.id] = null; if (mode === 'kochen' || mode === 'bestellen') rerender(); } }), i && v ? 'Ja, isst mit' : t))),
+      hint, extra);
   });
 }
 /** Für die Zimmerverteilung (nur bei Übernachtung): Geschlecht (Pflicht, „divers“ nur wenn angeboten) und Rauchen (freiwillig). */
@@ -352,7 +365,7 @@ function showMine(o = {}) {
         p.roommateWish ? [el('dt', { text: 'Zimmerwunsch' }), el('dd', { text: p.roommateWish })] : null,
         p.stay === 'night' && p.gender ? [el('dt', { text: 'Geschlecht' }), el('dd', { text: GENDER[p.gender] || '' })] : null,
         p.stay === 'night' && p.smoker ? [el('dt', { text: 'Rauchen' }), el('dd', { text: SMOKER[p.smoker] || '' })] : null,
-        ...(F.mealQuestions || []).flatMap(q => q.slots.filter(sl => p.mealAnswers && sl.id in p.mealAnswers).map(sl => [el('dt', { text: q.title }), el('dd', { text: (p.mealAnswers[sl.id] ? 'isst mit' : 'isst nicht mit') + (q.editUntilMs ? ' (änderbar bis ' + q.editUntilText + ')' : '') })])),
+        ...(F.mealQuestions || []).flatMap(q => q.slots.filter(sl => p.mealAnswers && sl.id in p.mealAnswers).map(sl => [el('dt', { text: q.slots.length > 1 ? ({ ganztag: 'Essen', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' })[sl.meal] + ' ' + new Date(sl.day + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }) : q.title }), el('dd', { text: (p.mealAnswers[sl.id] ? 'isst mit' : 'isst nicht mit') + (p.cookOffers && sl.id in p.cookOffers ? (cookMode(sl) === 'bestellen' ? ' · bestellt: ' : ' · kocht mit') + (p.cookOffers[sl.id] ? (cookMode(sl) === 'bestellen' ? '' : ': ') + p.cookOffers[sl.id] : '') : '') + (q.editUntilMs ? ' (änderbar bis ' + q.editUntilText + ')' : '') })])),
         p.minor ? [el('dt', { text: 'Unter 18' }), el('dd', { text: 'Aufsicht: ' + p.guardian })] : null,
         p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
     m.boardOk ? boardCard(m) : null,

@@ -25,7 +25,7 @@ Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [O
 - Vorname, Nachname, Nickname (freiwillig), E-Mail-Adresse (für Begleitpersonen freiwillig)
 - Tagesgast oder Übernachtung, deine Tage bzw. Nächte, Zimmerart, Zimmerwunsch, zugeteiltes Zimmer
 - bei Übernachtung: Geschlecht (weiblich, männlich[, divers]) und – freiwillig – ob du rauchst; beides nur für die Zimmerverteilung
-- Verpflegung, Ernährungsform (normal, vegetarisch, vegan), ggf. deine Antwort, ob du zu einzelnen Mahlzeiten mitisst (z. B. Mittag am letzten Tag), und – freiwillig – Allergien und Unverträglichkeiten
+- Verpflegung, Ernährungsform (normal, vegetarisch, vegan), ggf. deine Antwort, ob du zu einzelnen Mahlzeiten mitisst (z. B. Mittag am letzten Tag), [bei Selbstversorger-Cons: ob du mitkochst und was bzw. was du mitbestellst,] und – freiwillig – Allergien und Unverträglichkeiten
 - deine Bemerkung an die Orga, Betrag, Verwendungszweck, ob bezahlt ist bzw. ob du als Helfer kostenlos dabei bist, ob du vor Ort angekommen bist
 - Notizen der Orga zu deiner Anmeldung
 - ob du Einladungen zu künftigen Cons möchtest
@@ -37,7 +37,7 @@ Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [O
 **Auf der Spieltisch-Pinnwand** (wenn du sie nutzt):
 - dein Vor- und Nachname (damit dich die Pinnwand wiedererkennt) und freiwillig ein Nickname; angezeigt werden nur dein Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“) und der Nickname. [Falls ihr „nur Nicknamen“ eingestellt habt: Auf der Pinnwand gibst du nur einen Nickname an; Vor- und Nachname werden dort nicht abgefragt.]
 - ohne Konto eine 4-stellige PIN (nur verschlüsselt gespeichert) und freiwillig eine E-Mail-Adresse für „PIN vergessen“
-- an welchen Spieltischen du teilnimmst oder auf der Warteliste stehst, Tische, die du eröffnest, deine Kommentare und Nachrichten im Tisch-Chat, Flohmarkt und Direktnachrichten, mitgebrachte Spiele, Antworten auf Essensabfragen
+- an welchen Spieltischen du teilnimmst oder auf der Warteliste stehst, Tische, die du eröffnest, deine Kommentare und Nachrichten im Tisch-Chat, Flohmarkt und Direktnachrichten, mitgebrachte Spiele, Antworten auf Essensabfragen [bei Selbstversorger-Cons: ob du mitkochst und was bzw. was du mitbestellst]
 - wenn du Benachrichtigungen einschaltest: eine technische Adresse deines Browsers für Push-Nachrichten
 
 **Technisch:**
@@ -58,7 +58,7 @@ Eine Einwilligung kannst du jederzeit für die Zukunft widerrufen: Einladungen �
 - **Die Orga** der Con sieht alle Angaben deiner Anmeldung.
 - **Die Küche** bekommt Zahlen je Mahlzeit sowie Ernährungsformen und – mit Namen, damit sie dir das richtige Essen geben kann – deine Allergien und Unverträglichkeiten (auch Hinweise aus Essensabfragen der Pinnwand).
 - [Falls zutreffend: **Die Unterkunft** bekommt eine Liste mit Namen und Zimmern.]
-- **Andere Teilnehmende** sehen auf der Pinnwand nur deinen Pinnwand-Namen, Nickname, an welchen Tischen du spielst und was du dort schreibst – nicht deine Anmeldedaten, E-Mail-Adresse oder Zahlungen.
+- **Andere Teilnehmende** sehen auf der Pinnwand nur deinen Pinnwand-Namen, Nickname, an welchen Tischen du spielst und was du dort schreibst – nicht deine Anmeldedaten, E-Mail-Adresse oder Zahlungen. [Bei Selbstversorger-Cons: Wer bei einer Mahlzeit mitkocht und was, steht für alle auf der Pinnwand; Bestellwünsche mit Namen sieht nur die Orga.]
 - **Nach der Con:** Die Pinnwand bleibt noch **eine Woche** nach dem Ende für alle sichtbar. Danach wird die Con automatisch archiviert: Nur noch der Admin kann sie ansehen, alle anderen sehen nur den Hinweis, dass sie vorbei ist.
 
 ### Dienstleister und Übermittlung in Drittländer

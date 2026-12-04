@@ -63,6 +63,7 @@ export async function purgeRegistrations(req: Request, env: Env, con: ConRow) {
     env.DB.prepare(`DELETE FROM registrants WHERE registration_id IN (SELECT id FROM registrations WHERE con_id = ? AND NOT (${keep}))`).bind(con.id),
     env.DB.prepare(`DELETE FROM registrations WHERE con_id = ? AND NOT (${keep})`).bind(con.id),
     // mit Einwilligung: nur Name und E-Mail der anmeldenden Person bleiben
+    env.DB.prepare("DELETE FROM cook_entries WHERE con_id = ? AND who LIKE 'r:%'").bind(con.id), // Koch-/Bestellangaben aus der Anmeldung
     env.DB.prepare('DELETE FROM registrants WHERE con_id = ? AND sort > 0').bind(con.id),
     env.DB.prepare(`UPDATE registrants SET nickname = '', email = NULL, days = '[]', lodging_type_id = NULL, lodging_id = NULL, meals = 0, diet = 'normal',
       allergies = '', roommate_wish = '', person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}' WHERE con_id = ?`).bind(con.id),
@@ -78,6 +79,7 @@ export async function purgeBoard(req: Request, env: Env, con: ConRow) {
   const settings = { ...settingsOf(con), boardPurgedMs: Date.now() };
   // Reihenfolge wegen Verweisen: erst Nachrichten/Tische, dann Personen (Rest hängt per CASCADE an Personen und Tischen)
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ?').bind(con.id), // wer kocht/bestellt, Kochteams
     env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM market_items WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM game_interest WHERE con_id = ?').bind(con.id),

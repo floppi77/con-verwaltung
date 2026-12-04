@@ -3,7 +3,7 @@ import { signupPolls } from './meals';
 import { accountsOfCon, kickAccess, revokeAccessStmts } from './accounts';
 import { mailCfg as mailReady } from './mail';
 import { ApiError, json, readBody } from './http';
-import { type ConRow, range, requireOrga, settingsOf, DECIDE_ADMIN_MSG } from './con';
+import { type ConRow, bump, range, requireOrga, settingsOf, DECIDE_ADMIN_MSG } from './con';
 import { multiline, nameKey } from './rules';
 import { randomToken, sha256Hex } from './crypto';
 import { mailBudget, mailCfg, sendMail } from './mail';
@@ -371,11 +371,14 @@ export async function roomApply(req: Request, env: Env, con: ConRow) {
 export async function personMeal(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
   const p = await perRow(env, con, id), b = await readBody(req), slot = String(b.slotId ?? '');
-  const ok = await env.DB.prepare('SELECT 1 AS x FROM meal_slots s JOIN meal_polls m ON m.id = s.poll_id WHERE s.id = ? AND m.con_id = ? AND m.signup = 1').bind(slot, con.id).first();
-  if (!ok) fail(404, 'Diese Mahlzeit gibt es nicht (mehr).');
+  const meal = await env.DB.prepare('SELECT s.day, s.meal FROM meal_slots s JOIN meal_polls m ON m.id = s.poll_id WHERE s.id = ? AND m.con_id = ? AND m.signup = 1').bind(slot, con.id).first<{ day: string; meal: string }>();
+  if (!meal) return fail(404, 'Diese Mahlzeit gibt es nicht (mehr).');
   const a = JSON.parse(p.meal_answers || '{}') as Record<string, boolean>;
   if (b.value === true || b.value === false) a[slot] = b.value; else delete a[slot];
-  await env.DB.prepare('UPDATE registrants SET meal_answers = ? WHERE id = ?').bind(JSON.stringify(a), p.id).run();
+  const update = env.DB.prepare('UPDATE registrants SET meal_answers = ? WHERE id = ?').bind(JSON.stringify(a), p.id);
+  if (b.value === true) await update.run();
+  else await env.DB.batch([update, env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ? AND day = ? AND meal = ?')
+    .bind(con.id, 'r:' + p.id, meal.day, meal.meal), bump(env, con.id)]);
   return json({ ok: true });
 }
 /** Admin: eine Allergie-Angabe löschen (z. B. Spaßeinträge) – aus der Anmeldung oder einem Hinweis in einer Essensabfrage. */

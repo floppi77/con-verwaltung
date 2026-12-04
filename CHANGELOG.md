@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.31.0 – Dezember 2026
+
+- **Selbstversorger-Cons** (Con › Essensplan, Schalter „Selbstversorger-Con“, aus = alles wie bisher): Für jede Mahlzeit stellt die Orga ein, ob **gemeinsam gekocht**, **bestellt** oder **jeder für sich** gegessen wird, mit Hinweis. Die Pinnwand zeigt das unter Infos › Essen.
+- **„Ich koche mit“ / „Ich bestelle mit“** in beiden Essensabfragen: in der Essensabfrage der Pinnwand und in der Essensfrage bei der Anmeldung. Wer mitisst, kann bei „kochen“ ankreuzen, dass er mitkocht (Gericht freiwillig), und bei „bestellen“ seinen Wunsch eintragen. Wer kocht, sehen alle auf der Pinnwand; Bestellwünsche mit Namen nur die Orga. „Meine Anmeldung“ zeigt die Angaben (bei mehreren Mahlzeiten je Frage jetzt mit Mahlzeit und Tag statt nur dem Titel).
+- **Teilnehmende › Kochen & Einkaufen** (Verwaltung): je Mahlzeit Mitessende, wer kocht, **Kochteams einteilen**, **Bestellliste** (auch von Hand ergänzen). **Rezepte** mit Mengen für 1–4 Personen und Zielgruppe (alle / normal / vegetarisch / vegan / vegetarisch und vegan) werden auf die Mitessenden laut Küche hochgerechnet; dazu eine **allgemeine Einkaufsliste** (Öl, Salz …). **Einkaufsliste drucken** (gesamt, allgemein, je Mahlzeit, zum Abhaken) und **Kochplan drucken**.
+- Datenschutz: Koch- und Bestellangaben aus der Anmeldung werden mit den Anmeldedaten gelöscht, die der Pinnwand mit den Pinnwand-Daten.
+- README, Anleitungen, Datenschutz-Vorlage nachgezogen. (Migration 0033)
+
 ## 0.30.0 – Dezember 2026
 
 - **Essensfrage bei der Anmeldung** (Con › Essensplan): z. B. „Mittag am letzten Tag abfragen“ – manche reisen früher ab. Die Anmeldung fragt das als Pflicht „ja oder nein“ für jede Person, die an diesem Tag da ist (Übernachtung bis zum Abreisetag oder Tagesgast an dem Tag). „Änderbar bis“ ist freiwillig: bis dahin ändern Teilnehmende ihre Antwort unter „Meine Anmeldung“, sonst nur die Orga. Die Antworten zählen in der Küche (ohne doppelt zu zählen), stehen mit Namen im Essensplan, in der Anmeldeliste (dort von der Orga änderbar) und im CSV. Diese Frage erscheint nicht auf der Pinnwand; die bisherigen Essensabfragen der Pinnwand bleiben, wie sie sind.

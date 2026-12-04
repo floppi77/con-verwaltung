@@ -2331,7 +2331,7 @@
   function applyInfos(i, seen){
     if (!i || !Array.isArray(i.meldungen)) return;
     if (seen !== undefined) { serverSeen = Math.max(serverSeen, Number(seen) || 0); boardSeen = true; }
-    INFOS = {meldungen: i.meldungen, essen: i.essen || {}, plan: i.plan || null, menu: i.menu || {}};
+    INFOS = {meldungen: i.meldungen, essen: i.essen || {}, plan: i.plan || null, menu: i.menu || {}, cooking: i.cooking || null};
     // Gelesen-Liste auf vorhandene Mitteilungen kürzen
     const ids = INFOS.meldungen.map(m => m.id), r = readIds().filter(x => ids.includes(x)); ls.set(KEY_READ, JSON.stringify(r));
     renderNews();
@@ -2388,6 +2388,16 @@
         // Was es gibt (nur wenn eingetragen), je Ernährungsform
         const mn = ((INFOS.menu || {})[d.date] || {})[k] || {}, items = [['normal', ''], ['veg', 'vegetarisch'], ['vegan', 'vegan']].filter(([x]) => mn[x]);
         if (items.length) { const ul = el('div', 'meal-menu'); items.forEach(([x, t]) => { const li = el('div'); if (t || items.length > 1) li.append(el('b', null, (t || 'normal') + ': ')); li.append(mn[x]); ul.append(li); }); c.append(ul); }
+        // Selbstversorger: gemeinsam kochen (wer kocht was), bestellen (Hinweis, Zahl der Wünsche) oder jeder für sich
+        const ck = INFOS.cooking && INFOS.cooking.selfCater ? INFOS.cooking : null;
+        if (ck && d.date) {
+          const mode = ((ck.modes || {})[d.date] || {})[k] || 'kochen', note = ((ck.notes || {})[d.date] || {})[k] || '', box = el('div', 'meal-menu');
+          if (mode === 'selbst') box.append(el('div', null, '🍽️ Jeder für sich'));
+          else if (mode === 'bestellen') { const n = ((ck.orders || []).find(o => o.day === d.date && o.meal === k) || {}).n || 0; box.append(el('div', null, '📦 Wird bestellt' + (n ? ' · ' + n + (n === 1 ? ' Wunsch' : ' Wünsche') : ''))); }
+          else { const cooks = (ck.cooks || []).filter(x => x.day === d.date && x.meal === k); const li = el('div'); li.append(el('b', null, '🧑‍🍳 Es kochen: ')); li.append(cooks.length ? cooks.map(x => (x.team ? '👥 ' : '') + x.name + (x.text ? ' (' + x.text + ')' : '')).join(', ') : 'noch offen – in der Essensabfrage eintragen'); box.append(li); }
+          if (note) box.append(el('div', 'help', note));
+          c.append(box);
+        }
       });
       grid.append(c);
     });
@@ -2650,7 +2660,7 @@
   function applyEventInfo(info){
     if (!info) return;
     eventInfo = info;
-    setRooms(info.rooms); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}, plan: info.infos.plan || null, menu: info.infos.menu || {}};
+    setRooms(info.rooms); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}, plan: info.infos.plan || null, menu: info.infos.menu || {}, cooking: info.infos.cooking || null};
     if (info.url) APP_URL = info.url;
     conOver = Date.now() >= overAt(info); // Sonntag eine Stunde nach Con-Ende (So 13:00)
     document.body.classList.toggle('over', conOver);
@@ -3268,6 +3278,24 @@
     if (mine.length > 1) { const sel = el('select'); sel.setAttribute('aria-label', 'Für wen?'); mine.forEach(x => sel.append(new Option(withNick(x.name, x.nickname), x.id))); sel.addEventListener('change', () => { who = sel.value; fill(); }); f.append(sel); }
     else if (!mine.length) getName = personPicker(f);
     const boxes = p.slots.map(s => { const l = el('label', 'gm-check'), i = el('input'); i.type = 'checkbox'; i.value = s.id; i.disabled = now >= s.deadlineMs; l.append(i, el('span', null, DAYS[s.day] + ' · ' + MEAL[s.meal] + (i.disabled ? ' (Schluss vorbei)' : ''))); f.append(l); return i; });
+    // Selbstversorger: je Mahlzeit „Ich koche mit – was?“ bzw. „Ich bestelle mit – was?“
+    const ck = INFOS.cooking && INFOS.cooking.selfCater ? INFOS.cooking : null;
+    const modeOfSlot = s => !ck || !['fruehstueck', 'mittag', 'abend'].includes(s.meal) ? null : (((ck.modes || {})[s.date || s.day] || {})[s.meal] || 'kochen');
+    const extras = p.slots.map((s, i) => {
+      const mode = modeOfSlot(s); if (mode !== 'kochen' && mode !== 'bestellen') return null;
+      const wrap = el('div', 'gm-add'), txt = el('input'); txt.type = 'text'; txt.maxLength = 120; txt.disabled = boxes[i].disabled;
+      let on = null;
+      if (mode === 'kochen') {
+        const l = el('label', 'gm-check'); on = el('input'); on.type = 'checkbox'; on.disabled = boxes[i].disabled; l.append(on, el('span', null, '🧑‍🍳 Ich koche mit' + (boxes.length > 1 ? ' (' + DAYS[s.day] + ' · ' + MEAL[s.meal] + ')' : '')));
+        txt.placeholder = 'Was kochst du? (freiwillig, z. B. Chili, vegan)'; txt.setAttribute('aria-label', 'Was kochst du?');
+        const sync = () => { txt.hidden = !on.checked; }; on.addEventListener('change', sync); wrap.append(l, txt); wrap._sync = sync; sync();
+      } else {
+        txt.placeholder = '📦 Ich bestelle mit – was? (z. B. Pizza Salami; leer = nichts)'; txt.setAttribute('aria-label', 'Was möchtest du bestellen?'); wrap.append(txt);
+        const n = ((ck.notes || {})[s.date || s.day] || {})[s.meal]; if (n) wrap.append(el('small', 'help', n));
+      }
+      f.append(wrap);
+      return { s, mode, on, txt, wrap };
+    }).filter(Boolean);
     // Nur eine Mahlzeit (z. B. Mittag am letzten Tag): kein extra Häkchen – „Ich esse mit“ heißt genau diese
     const single = boxes.length === 1;
     if (single) boxes[0].closest('label').hidden = true;
@@ -3290,6 +3318,7 @@
         if (e) { hadEntry = true; boxes.forEach(b => { b.checked = m.slots.includes(b.value); }); nope.hidden = !single || !boxes[0].checked || boxes[0].disabled; }
         if (e) { note.value = e.note; if (diet) diet.forEach(d => { d.checked = d.value === e.diet; }); }
         else if (diet && m.registration && diet.some(d => d.value === m.registration.diet)) diet.forEach(d => { d.checked = d.value === m.registration.diet; }); // wie in der Anmeldung
+        extras.forEach(x => { const c2 = (m.cook || []).find(c => c.day === (x.s.date || x.s.day) && c.meal === x.s.meal && c.kind === x.mode); if (x.on) { x.on.checked = !!c2; x.wrap._sync(); } x.txt.value = c2 ? c2.text : ''; });
         mealMine[p.id] = {slots: m.slots.filter(id => p.slots.some(s => s.id === id))};
       } catch (_) {}
     }
@@ -3298,7 +3327,9 @@
       try {
         if (!who) { const name = await getName(); who = backend.myPeople().find(x => nameKey(x.name) === nameKey(name)).id; }
         const slots = single ? (boxes[0].disabled ? [] : [boxes[0].value]) : boxes.filter(b => b.checked).map(b => b.value), d = diet ? diet.find(x => x.checked).value : 'normal';
-        await backend.answerMeal(p.id, who, {slots, diet: d, note: note.value.trim()});
+        const cook = {}, order = {};
+        extras.forEach(x => { if (x.txt.disabled) return; if (x.mode === 'kochen') cook[x.s.id] = x.on.checked ? x.txt.value.trim() : null; else order[x.s.id] = x.txt.value.trim() || null; });
+        await backend.answerMeal(p.id, who, {slots, diet: d, note: note.value.trim(), cook, order});
         mealMine[p.id] = {slots}; mealOpen = ''; backend.markMealAnswered(p.id, true); mealShow.delete(p.id);
         toast(slots.length ? 'Eingetragen – danke! Ändern kannst du es oben über „Essen: meine Auswahl“.' : 'Gespeichert: Du isst nicht mit.', false, 5000); lastJson = ''; refresh();
       } catch (e) { err.textContent = claimMsg(e); } finally { save.disabled = false; }

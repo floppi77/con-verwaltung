@@ -413,9 +413,10 @@ export function pinSections(k) {
   const essenForm = {
     draft: null, saved: '', label: 'Essen',
     // essen: Zeiten je Tag und Mahlzeit; plan: angebotene Mahlzeiten je Tag (null = alle an allen Tagen)
-    reset() { if (!board) return; this.draft = JSON.parse(JSON.stringify({ essen: board.infos.essen || {}, plan: board.infos.plan || null, menu: board.infos.menu || {} })); this.saved = JSON.stringify(this.draft); },
+    reset() { if (!board) return; const ck = board.infos.cooking || {};
+      this.draft = JSON.parse(JSON.stringify({ essen: board.infos.essen || {}, plan: board.infos.plan || null, menu: board.infos.menu || {}, selfCater: !!ck.selfCater, modes: ck.modes || {}, notes: ck.notes || {} })); this.saved = JSON.stringify(this.draft); },
     dirty() { return !!this.draft && JSON.stringify(this.draft) !== this.saved; },
-    async save() { const r = await api('orga/meals', this.draft); board.infos = r; this.reset(); kitchenData = null; },
+    async save() { const r = await api('orga/meals', this.draft); board.infos = { ...board.infos, ...r, cooking: { ...(board.infos.cooking || {}), selfCater: r.selfCater, modes: r.modes, notes: r.notes } }; this.reset(); kitchenData = null; cooking = null; },
     discard() { this.reset(); },
   };
   k.addForm(essenForm);
@@ -453,6 +454,12 @@ export function pinSections(k) {
     const menuRows = (d, m) => el('div', { class: 'menu-rows' }, diets.map(([k2, label]) =>
       el('label', null, el('span', { text: label }), k.text(() => (((dr.menu[d] || {})[m] || {})[k2]) || '', v => { mn(d, m)[k2] = v; }, { max: 120, ph: 'Was gibt es? (freiwillig)' }))));
     const on = (d, m) => !dr.plan || (dr.plan[d] || []).includes(m);
+    // Selbstversorger: Art je Mahlzeit und Hinweis (z. B. „Pizza – bestellen bis 18 Uhr“)
+    const modeOf = (d, m) => ((dr.modes || {})[d] || {})[m] || 'kochen';
+    const modeRow = (d, m) => el('div', { class: 'menu-rows' },
+      el('label', null, el('span', { text: 'Art' }), el('select', { 'aria-label': 'Art: ' + dayLong(d) + ' ' + m, onchange: e => { ((dr.modes ||= {})[d] ||= {})[m] = e.target.value; k.changed(); } },
+        [['kochen', 'Wir kochen gemeinsam'], ['bestellen', 'Wird bestellt'], ['selbst', 'Jeder für sich']].map(([v, t]) => el('option', { value: v, selected: modeOf(d, m) === v ? true : null, text: t })))),
+      modeOf(d, m) === 'selbst' ? null : el('label', null, el('span', { text: 'Hinweis' }), k.text(() => ((dr.notes || {})[d] || {})[m] || '', v => { ((dr.notes ||= {})[d] ||= {})[m] = v; }, { max: 160, ph: modeOf(d, m) === 'bestellen' ? 'z. B. Pizza – Wunsch eintragen bis 18 Uhr' : 'z. B. Küche ab 17 Uhr frei' })));
     const toggle = (d, m, v) => {
       if (!dr.plan) dr.plan = Object.fromEntries(days.map(x => [x, MEALTIMES.map(([mm]) => mm)])); // erster Haken: Plan anlegen (bisher alles an)
       const cur = new Set(dr.plan[d] || []); v ? cur.add(m) : cur.delete(m);
@@ -464,16 +471,179 @@ export function pinSections(k) {
       ...MEALTIMES.map(([m, label]) => el('div', { class: 'meal-plan-row' },
         el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: on(d, m), onchange: e => toggle(d, m, e.target.checked) }), label),
         on(d, m) ? k.text(() => (ed[d] || {})[m] || '', v => { (ed[d] = ed[d] || {})[m] = v; }, { max: 60, ph: 'Uhrzeit' }) : null,
+        on(d, m) && dr.selfCater ? modeRow(d, m) : null,
         on(d, m) ? menuRows(d, m) : null))));
     return el('div', { class: 'vw-sec' },
       allergyBox(true),
       dietBox(),
       signupQuestionCard(),
       el('div', { class: 'card vw-sec' },
+        k.sw('Selbstversorger-Con', k.onOff(!!dr.selfCater,
+          'Teilnehmende kochen selbst. Je Mahlzeit wählst du unten „Wir kochen gemeinsam“, „Wird bestellt“ oder „Jeder für sich“. In den Essensabfragen tragen sich alle mit „Ich koche mit – was?“ bzw. „Ich bestelle mit – was?“ ein; unter Teilnehmende › Kochen & Einkaufen stehen Köche, Kochteams, Bestellungen, Rezepte und die Einkaufsliste.',
+          'Die Küche kocht (oder es gibt kein Essen über die Con) – wie bisher.'), () => !!dr.selfCater, v => { dr.selfCater = v; })),
+      el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Essen: Mahlzeiten und Zeiten' }),
         help('Anhaken, welche Mahlzeiten es an welchem Tag gibt – nur diese stehen auf der Pinnwand unter „Infos“ und zählen in der Küchenübersicht. Daneben die Zeit (leer = „noch offen“). Darunter, was es gibt – nur Ausgefülltes erscheint auf der Pinnwand' + (diets.length > 1 ? ', getrennt nach Ernährungsform.' : '.')),
         el('div', { class: 'room-grid' }, grid),
         dr.plan ? null : help('Noch kein Plan gespeichert: Zurzeit gelten alle drei Mahlzeiten an allen Tagen.')));
+  }
+
+  /* ---------- Selbstversorger: Kochen & Einkaufen ---------- */
+  let cooking = null, cookingReq = null, cookingErr = '', recEdit = null, teamFor = null;
+  function loadCooking() {
+    if (cookingReq) return;
+    cookingErr = '';
+    cookingReq = api('orga/kochen').then(r => { cooking = r; }).catch(e => { cookingErr = e.message; }).finally(() => { cookingReq = null; rerender(); });
+  }
+  const MEALN = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
+  const TARGET = { alle: 'alle Mitessenden', normal: 'nur „normal“ (ohne vegetarisch/vegan)', veg: 'nur vegetarisch', vegan: 'nur vegan', vegveg: 'vegetarisch und vegan' };
+  const COUNT_UNITS = ['Stück', 'Packung', 'Dose', 'Glas', 'Flasche', 'Bund'];
+  /** Mitessende einer Mahlzeit laut Küchenzählung, je nach Zielgruppe des Rezepts. */
+  function eaters(day, meal, target) {
+    const d = kitchenData && kitchenData.days.find(x => x.date === day), c = d && d.meals.find(x => x.meal === meal);
+    if (!c) return 0;
+    return target === 'normal' ? c.normal : target === 'veg' ? c.veg : target === 'vegan' ? c.vegan : target === 'vegveg' ? c.veg + c.vegan : c.total;
+  }
+  /** Menge hochrechnen und sinnvoll runden: g/ml auf 5 bzw. 10, ab 1000 in kg/l; Stück, Dosen … ganze; EL/TL halbe. */
+  const toBase = (a, u) => u === 'kg' ? [a * 1000, 'g'] : u === 'l' ? [a * 1000, 'ml'] : [a, u];
+  function qtyTxt(a, u) {
+    if (u === 'nach Bedarf') return 'nach Bedarf';
+    if (a === null || a === undefined || Number.isNaN(a)) return u === 'Stück' ? '' : u;
+    let [x, v] = toBase(a, u);
+    if (v === 'g' || v === 'ml') { x = x >= 100 ? Math.ceil(x / 10 - 1e-9) * 10 : Math.ceil(x / 5 - 1e-9) * 5; return x >= 1000 ? (Math.ceil(x / 100 - 1e-9) / 10).toLocaleString('de-DE') + (v === 'g' ? ' kg' : ' l') : x + ' ' + v; }
+    if (COUNT_UNITS.includes(v)) return Math.ceil(x - 1e-9) + ' ' + v;
+    if (['EL', 'TL', 'Prise'].includes(v)) return (Math.ceil(x * 2 - 1e-9) / 2).toLocaleString('de-DE') + ' ' + v;
+    return (Math.ceil(x * 10 - 1e-9) / 10).toLocaleString('de-DE') + ' ' + v;
+  }
+  /** Zutaten eines Rezepts für n Personen (allgemeine Liste: feste Mengen). */
+  const scaled = (r, n) => r.items.map(it => ({ name: it.name, unit: it.unit, amount: it.amount === null ? null : (r.base ? it.amount * n / r.base : it.amount) }));
+  /** Alles zusammengezählt (gleicher Name und gleiche Einheit, g/kg und ml/l zusammen). */
+  function totals(lists) {
+    const m = new Map();
+    for (const it of lists.flat()) {
+      const [a, u] = it.amount === null ? [null, it.unit] : toBase(it.amount, it.unit), key = it.name.trim().toLowerCase() + '|' + u;
+      const o = m.get(key) || { name: it.name.trim(), unit: u, amount: null };
+      if (a !== null) o.amount = (o.amount || 0) + a;
+      m.set(key, o);
+    }
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  }
+  const slotTitle = x => dayLong(x.day) + ' · ' + MEALN[x.meal];
+  /** Einkaufsliste: je Mahlzeit (hochgerechnet), allgemein und gesamt. */
+  function shoppingLists() {
+    const per = cooking.slots.filter(x => x.mode === 'kochen').map(x => ({ x, recipes: cooking.recipes.filter(r => r.day === x.day && r.meal === x.meal).map(r => { const n = eaters(x.day, x.meal, r.target); return { r, n, items: scaled(r, n) }; }) })).filter(p => p.recipes.length);
+    const general = cooking.recipes.filter(r => !r.day).map(r => ({ r, items: scaled(r, 0) }));
+    return { per, general, total: totals([...per.flatMap(p => p.recipes.map(q => q.items)), ...general.map(g => g.items)]) };
+  }
+  function printShopping() {
+    const w = window.open('', '_blank'); if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const L = shoppingLists(), row = it => '<tr><td class="box">☐</td><td>' + esc(qtyTxt(it.amount, it.unit)) + '</td><td>' + esc(it.name) + '</td></tr>';
+    const table = items => '<table><tbody>' + items.map(row).join('') + '</tbody></table>';
+    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Einkaufsliste</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:16pt;margin:0 0 4px}h2{font-size:13pt;margin:16px 0 4px}h3{font-size:11pt;margin:10px 0 2px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
+      '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>Einkaufsliste – ' + esc(board.con.name) + '</h1><p>Mengen hochgerechnet auf die Mitessenden (Stand jetzt). Gerundet auf handliche Mengen.</p>' +
+      '<h2>Alles zusammen</h2>' + (L.total.length ? table(L.total) : '<p>Noch keine Rezepte.</p>') +
+      (L.general.length ? '<h2>Allgemein</h2>' + L.general.map(g => '<h3>' + esc(g.r.title) + '</h3>' + table(g.items)).join('') : '') +
+      (L.per.length ? '<h2>Je Mahlzeit</h2>' + L.per.map(p => '<h3>' + esc(slotTitle(p.x)) + '</h3>' + p.recipes.map(q => '<p><b>' + esc(q.r.title) + '</b> – für ' + q.n + ' ' + (q.n === 1 ? 'Person' : 'Personen') + ' (' + esc(TARGET[q.r.target]) + '; Rezept für ' + q.r.base + ')</p>' + table(q.items)).join('')).join('') : '') +
+      '</body></html>');
+    w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
+  }
+  function printCookPlan() {
+    const w = window.open('', '_blank'); if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const MODE = { kochen: 'Wir kochen gemeinsam', bestellen: 'Wird bestellt', selbst: 'Jeder für sich' };
+    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Kochplan</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:16pt;margin:0 0 6px}h2{font-size:12pt;margin:14px 0 2px}ul{margin:4px 0 0 18px;padding:0}.m{color:#555}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
+      '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>Kochplan und Bestellungen – ' + esc(board.con.name) + '</h1>' +
+      cooking.slots.map(x => '<h2>' + esc(slotTitle(x)) + ' <span class="m">· ' + MODE[x.mode] + ' · ' + eaters(x.day, x.meal, 'alle') + ' essen mit</span></h2>' + (x.note ? '<p>' + esc(x.note) + '</p>' : '') +
+        (x.mode === 'kochen' ? (x.cooks.length ? '<ul>' + x.cooks.map(c => '<li>' + (c.team ? '<b>Kochteam:</b> ' : '') + esc(c.name) + (c.text ? ' – ' + esc(c.text) : '') + '</li>').join('') + '</ul>' : '<p class="m">Noch niemand eingetragen.</p>') : '') +
+        (x.mode === 'bestellen' ? (x.orders.length ? '<ul>' + x.orders.map(o => '<li>' + esc(o.name) + (o.text ? ': ' + esc(o.text) : '') + '</li>').join('') + '</ul>' : '<p class="m">Noch keine Bestellwünsche.</p>') : '')).join('') +
+      '</body></html>');
+    w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
+  }
+  function secCooking() {
+    const wait = need(); if (wait) return wait;
+    if (!cooking) { if (cookingErr) return failed(cookingErr, loadCooking); loadCooking(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    if (!kitchenData) { if (kitchenErr) return failed(kitchenErr, loadKitchen); loadKitchen(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    if (!cooking.selfCater) return el('div', { class: 'card vw-sec' }, help('Für Selbstversorger-Cons: wer kocht wann was, Kochteams, Bestellungen, Rezepte und Einkaufsliste. Einschalten unter Con › Essensplan › „Selbstversorger-Con“.'),
+      el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft', href: '#essensplan' }, 'Zum Essensplan')));
+    if (recEdit) return recipeForm(recEdit);
+    const reload = () => { cooking = null; kitchenData = null; rerender(); };
+    const del = (id, what) => async e => { if (!confirm(what + ' entfernen?')) return; await busy(e.currentTarget, async () => { await api('orga/kochen/eintrag-loeschen', { id }); reload(); toast('Entfernt.'); }); };
+    const card = x => {
+      const n = eaters(x.day, x.meal, 'alle'), d = kitchenData.days.find(q => q.date === x.day), c = d && d.meals.find(q => q.meal === x.meal);
+      const head = el('div', { class: 'type-h' }, el('span', { class: 'grow' }, el('b', { text: slotTitle(x) }),
+        el('small', { text: { kochen: 'Wir kochen gemeinsam', bestellen: 'Wird bestellt', selbst: 'Jeder für sich' }[x.mode] + ' · ' + n + (n === 1 ? ' isst mit' : ' essen mit') + (c && (c.veg || c.vegan) ? ' (' + [c.veg ? c.veg + ' veg.' : '', c.vegan ? c.vegan + ' vegan' : ''].filter(Boolean).join(', ') + ')' : '') + (x.note ? ' · ' + x.note : '') })));
+      if (x.mode === 'selbst') return el('div', { class: 'type' }, head);
+      const body = [];
+      if (x.mode === 'kochen') {
+        body.push(el('b', { text: 'Wer kocht' }), x.cooks.length ? el('div', { class: 'persons' }, x.cooks.map(k2 => el('div', { class: 'occ-row' },
+          el('span', { text: (k2.team ? '👥 Kochteam: ' : '') + k2.name + (k2.text ? ' – ' + k2.text : '') + (k2.source === 'r' ? ' (Anmeldung)' : k2.source === 'p' ? ' (Pinnwand)' : '') }),
+          el('button', { class: 'x-btn', type: 'button', 'aria-label': k2.name + ' entfernen', text: '✕', onclick: del(k2.id, '„' + k2.name + '“') })))) : help('Noch niemand – Teilnehmende tragen sich in der Essensabfrage ein („Ich koche mit“), oder du teilst ein Kochteam ein.'));
+        const key = x.day + '|' + x.meal;
+        if (teamFor === key) {
+          const nm = input({ max: 80, ph: 'z. B. Team Nudel: Anna, Ben', label: 'Kochteam' }), tx = input({ max: 120, ph: 'Was wird gekocht? (freiwillig)', label: 'Gericht' });
+          const ok = btn('Eintragen', 'btn-primary btn-sm', () => busy(ok, async () => { await api('orga/kochen/eintrag', { day: x.day, meal: x.meal, kind: 'kochen', name: nm.value.trim(), text: tx.value.trim() }); teamFor = null; reload(); toast('Kochteam eingetragen.'); }));
+          body.push(el('div', { class: 'cols' }, field('Kochteam', nm), field('Gericht', tx, null, 'freiwillig')), el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost btn-sm', () => { teamFor = null; rerender(); }), ok));
+        } else body.push(el('div', { class: 'actions' }, btn('Kochteam einteilen', 'btn-soft btn-sm', () => { teamFor = key; rerender(); })));
+        const recs = cooking.recipes.filter(r => r.day === x.day && r.meal === x.meal);
+        body.push(el('b', { text: 'Rezepte und Einkauf' }), ...recs.map(r => { const m = eaters(x.day, x.meal, r.target); return el('div', { class: 'per' },
+          el('div', { class: 'per-h' }, el('b', { text: r.title }), el('small', { text: 'Rezept für ' + r.base + ' → für ' + m + (m === 1 ? ' Person' : ' Personen') + ' (' + TARGET[r.target] + ')' })),
+          el('div', { class: 'help', text: scaled(r, m).map(it => (qtyTxt(it.amount, it.unit) ? qtyTxt(it.amount, it.unit) + ' ' : '') + it.name).join(' · ') || 'Noch keine Zutaten.' }),
+          el('div', { class: 'actions' }, btn('Bearbeiten', 'btn-ghost btn-sm', () => { recEdit = { day: x.day, meal: x.meal, r }; rerender(); }),
+            btn('Löschen', 'btn-ghost btn-sm danger-link', async e => { if (!confirm('Rezept „' + r.title + '“ löschen?')) return; await busy(e.currentTarget, async () => { await api('orga/kochen/rezept-loeschen', { id: r.id }); reload(); }); }))); }),
+          el('div', { class: 'actions' }, btn('+ Rezept', 'btn-soft btn-sm', () => { recEdit = { day: x.day, meal: x.meal, r: null }; rerender(); })));
+      } else {
+        body.push(el('b', { text: 'Bestellungen (' + x.orders.length + ')' }), x.orders.length ? el('div', { class: 'persons' }, x.orders.map(o => el('div', { class: 'occ-row' },
+          el('span', { text: o.name + (o.text ? ': ' + o.text : '') }), el('button', { class: 'x-btn', type: 'button', 'aria-label': o.name + ' entfernen', text: '✕', onclick: del(o.id, 'Bestellung von „' + o.name + '“') })))) : help('Noch keine Bestellwünsche – Teilnehmende tragen sie in der Essensabfrage ein („Ich bestelle mit – was?“).'));
+        const key = 'b' + x.day + '|' + x.meal;
+        if (teamFor === key) {
+          const nm = input({ max: 80, ph: 'Name', label: 'Name' }), tx = input({ max: 120, ph: 'z. B. Pizza Margherita', label: 'Bestellung' });
+          const ok = btn('Eintragen', 'btn-primary btn-sm', () => busy(ok, async () => { await api('orga/kochen/eintrag', { day: x.day, meal: x.meal, kind: 'bestellen', name: nm.value.trim(), text: tx.value.trim() }); teamFor = null; reload(); }));
+          body.push(el('div', { class: 'cols' }, field('Name', nm), field('Bestellung', tx)), el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost btn-sm', () => { teamFor = null; rerender(); }), ok));
+        } else body.push(el('div', { class: 'actions' }, btn('Bestellung von Hand', 'btn-ghost btn-sm', () => { teamFor = key; rerender(); })));
+      }
+      return el('div', { class: 'type' }, head, el('div', { class: 'type-f', style: 'display:grid;gap:8px' }, body));
+    };
+    const L = shoppingLists();
+    return el('div', { class: 'vw-sec' },
+      help('Je Mahlzeit: wer isst mit (Küchenzählung), wer kocht – aus der Essensabfrage, der Anmeldung oder als von dir eingeteiltes Kochteam –, Bestellwünsche und Rezepte. Rezepte gibst du für 1–4 Personen ein; die Einkaufsliste rechnet sie auf die Mitessenden hoch (vegetarische Rezepte nur für die Vegetarier usw.).'),
+      el('div', { class: 'actions' }, btn('Einkaufsliste drucken', 'btn-primary', printShopping), btn('Kochplan & Bestellungen drucken', 'btn-soft', printCookPlan), btn('Neu laden', 'btn-ghost', reload)),
+      el('div', { class: 'types' }, cooking.slots.map(card)),
+      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Allgemeine Einkaufsliste' }), help('Was nicht zu einer Mahlzeit gehört: Öl, Salz, Gewürze, Kaffee, Spülmittel … – feste Mengen.'),
+        ...cooking.recipes.filter(r => !r.day).map(r => el('div', { class: 'per' }, el('div', { class: 'per-h' }, el('b', { text: r.title })),
+          el('div', { class: 'help', text: r.items.map(it => (qtyTxt(it.amount, it.unit) ? qtyTxt(it.amount, it.unit) + ' ' : '') + it.name).join(' · ') || 'Noch leer.' }),
+          el('div', { class: 'actions' }, btn('Bearbeiten', 'btn-ghost btn-sm', () => { recEdit = { day: '', meal: '', r }; rerender(); }),
+            btn('Löschen', 'btn-ghost btn-sm danger-link', async e => { if (!confirm('„' + r.title + '“ löschen?')) return; await busy(e.currentTarget, async () => { await api('orga/kochen/rezept-loeschen', { id: r.id }); reload(); }); })))),
+        el('div', { class: 'actions' }, btn('+ Liste', 'btn-soft btn-sm', () => { recEdit = { day: '', meal: '', r: null }; rerender(); }))),
+      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Einkaufsliste gesamt (' + L.total.length + ')' }),
+        L.total.length ? el('div', { class: 'persons' }, L.total.map(it => el('div', { class: 'occ-row' }, el('span', { text: it.name }), el('b', { text: qtyTxt(it.amount, it.unit) })))) : help('Noch keine Rezepte oder Listen.')));
+  }
+  /** Rezept bzw. allgemeine Liste bearbeiten: Zutaten mit Menge und Einheit; Rezepte für 1–4 Personen. */
+  function recipeForm(v) {
+    const r = v.r, general = !v.day;
+    const title = input({ max: 80, value: r ? r.title : (general ? 'Allgemein' : ''), ph: general ? 'z. B. Grundvorrat' : 'z. B. Chili sin Carne', label: 'Name' });
+    const base = el('select', { 'aria-label': 'Rezept für' }, [1, 2, 3, 4].map(n => el('option', { value: n, selected: (r ? r.base : 4) === n ? true : null, text: n + (n === 1 ? ' Person' : ' Personen') })));
+    const target = el('select', { 'aria-label': 'Für wen' }, Object.entries(TARGET).map(([k2, t]) => el('option', { value: k2, selected: (r ? r.target : 'alle') === k2 ? true : null, text: t })));
+    const rows = el('div', { style: 'display:grid;gap:6px' });
+    const addRow = (it = { amount: null, unit: 'g', name: '' }) => {
+      const a = el('input', { type: 'text', inputmode: 'decimal', value: it.amount === null ? '' : String(it.amount).replace('.', ','), placeholder: 'Menge', 'aria-label': 'Menge', style: 'width:90px' });
+      const u = el('select', { 'aria-label': 'Einheit' }, cooking.units.map(x => el('option', { value: x, selected: x === it.unit ? true : null, text: x })));
+      const n = el('input', { type: 'text', value: it.name, maxlength: 80, placeholder: 'Zutat, z. B. Nudeln', 'aria-label': 'Zutat', style: 'flex:1;min-width:120px' });
+      const row = el('div', { class: 'linkrow', style: 'flex-wrap:wrap' }, a, u, n, el('button', { class: 'x-btn', type: 'button', 'aria-label': 'Zeile entfernen', text: '✕', onclick: () => row.remove() }));
+      row._get = () => ({ amount: a.value.trim(), unit: u.value, name: n.value.trim() });
+      rows.append(row);
+    };
+    (r && r.items.length ? r.items : [undefined, undefined, undefined]).forEach(it => addRow(it));
+    const save = btn('Speichern', 'btn-primary', () => busy(save, async () => {
+      await api('orga/kochen/rezept', { id: r ? r.id : undefined, day: v.day, meal: v.meal, title: title.value.trim(), base: Number(base.value), target: target.value, items: [...rows.children].map(x => x._get()).filter(x => x.name) });
+      recEdit = null; cooking = null; rerender(); toast('Gespeichert.');
+    }));
+    return el('div', { class: 'card vw-sec' },
+      el('h3', { text: general ? 'Allgemeine Einkaufsliste' : (r ? 'Rezept bearbeiten' : 'Neues Rezept') + ' – ' + dayLong(v.day) + ' · ' + MEALN[v.meal] }),
+      field('Name', title),
+      general ? help('Feste Mengen – sie werden nicht hochgerechnet.') : el('div', { class: 'cols' }, field('Rezept für', base, 'Die Mengen unten gelten für so viele Personen.'), field('Für wen kochen?', target, 'Danach richtet sich die Hochrechnung (z. B. ein vegetarisches Gericht nur für die Vegetarier).')),
+      el('div', { class: 'f' }, el('span', { class: 'lbl', text: general ? 'Was einkaufen' : 'Zutaten' }), rows, el('div', null, btn('+ Zeile', 'btn-ghost btn-sm', () => addRow()))),
+      el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost', () => { recEdit = null; rerender(); }), save));
   }
 
   /* ---------- Essensfrage bei der Anmeldung (Pflicht, z. B. Mittag am Abreisetag) ---------- */
@@ -1052,6 +1222,7 @@ export function pinSections(k) {
       { id: 'aussehen', group: 'con', ic: '🎨', title: 'Name & Aussehen', sub: 'Name, Untertitel, Farbschema, Logo, Favicon', render: secLook },
       { id: 'essensplan', group: 'con', ic: '🍽️', title: 'Essensplan', sub: 'Welche Mahlzeiten an welchem Tag, mit Zeiten', render: secPlan },
       { id: 'kueche', group: 'people', ic: '🍳', title: 'Küche', sub: 'Wie viele essen wann mit – zum Drucken', render: secKitchen },
+      { id: 'kochen', group: 'people', ic: '🧑‍🍳', title: 'Kochen & Einkaufen', sub: 'Selbstversorger: wer kocht, Bestellungen, Rezepte, Einkaufsliste', render: secCooking },
       { id: 'rundmail', group: 'people', ic: '📨', title: 'Rundmail', sub: 'Mail an alle Angemeldeten, z. B. Zahlungserinnerung', render: secMailing },
       { id: 'raeume', group: 'pin', ic: '🚪', title: 'Spielräume & Tische', sub: 'Räume, Tisch-Nr. und Felder beim Tisch-Eröffnen', render: secRooms },
       { id: 'schnellauswahl', group: 'pin', ic: '⚡', title: 'Schnellauswahl', sub: 'Kneipenquiz, Clocktower, Fillergames und eigene Spiele mit Standardwerten', render: secQuick },

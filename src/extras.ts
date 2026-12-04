@@ -6,6 +6,7 @@ import { line, multiline, nameKey, personName, nickname as nickInput } from './r
 import { findPerson } from './people';
 import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from './names';
 import { logPromoted, waitIds, type TableRow } from './tables';
+import { cookInput, cookSettings, publicCooking } from './cooking';
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 
@@ -14,7 +15,8 @@ export const MEALS = ['fruehstueck', 'mittag', 'abend'] as const;
 export async function infosOf(env: Env, con: ConRow) {
   const { results } = await env.DB.prepare('SELECT id, text, created_ms FROM messages WHERE con_id = ? ORDER BY created_ms DESC').bind(con.id).all<{ id: string; text: string; created_ms: number }>();
   const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]>; menu?: Menu };
-  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: st.essen || {}, plan: st.mealPlan || null, menu: st.menu || {} };
+  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: st.essen || {}, plan: st.mealPlan || null, menu: st.menu || {},
+    cooking: await publicCooking(env, con) };
 }
 /** Was es zu essen gibt: {'2027-11-25': {abend: {normal: 'Gulasch', veg: 'Linsen', vegan: '…'}}} – leere Einträge fallen weg. */
 type Menu = Record<string, Record<string, Partial<Record<'normal' | 'veg' | 'vegan', string>>>>;
@@ -80,9 +82,11 @@ export async function saveMeals(req: Request, env: Env, con: ConRow) {
   }
   const prev = settingsOf(con) as unknown as { menu?: Menu };
   const menu = body.menu === undefined ? prev.menu || {} : menuInput(body.menu, new Set(range(con).days.map(d => d.date)));
-  const s = { ...settingsOf(con), essen: clean, mealPlan: plan, menu };
+  // Selbstversorger: Schalter, Art je Mahlzeit (kochen/bestellen/selbst) und Hinweis
+  const cs = cookInput(body, con, cookSettings(con)), prevCs = cookSettings(con);
+  const s = { ...settingsOf(con), essen: clean, mealPlan: plan, menu, selfCater: cs.selfCater ?? prevCs.selfCater, mealModes: cs.modes, mealNotes: cs.notes };
   await env.DB.batch([env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(s), con.id), bump(env, con.id)]);
-  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean, plan, menu });
+  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean, plan, menu, selfCater: s.selfCater, modes: s.mealModes, notes: s.mealNotes });
 }
 /** „Gelesen bis“ je Gerät (Kennung als Hash). Ohne atMs nur lesen. Nie rückwärts, nie in die Zukunft. */
 export async function seen(req: Request, env: Env, con: ConRow) {

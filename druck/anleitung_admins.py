@@ -170,13 +170,13 @@ def build():
     y = heading(y, 'Die Verwaltung: fünf Gruppen', 50 * mm)
     y = table(y, [
         ('Con', '<b>Zeitraum</b> (Beginn, Ende, „Tische eröffnen ab“, Mitspielen nur während der Con) · <b>Name &amp; Aussehen</b> '
-                   '(Farbschema, Logo, Favicon) · <b>Essensplan</b> (welche Mahlzeiten wann, was es gibt; <b>Essensfrage bei der Anmeldung</b>, z. B. Mittag am letzten Tag).'),
+                   '(Farbschema, Logo, Favicon) · <b>Essensplan</b> (welche Mahlzeiten wann, was es gibt; <b>Essensfrage bei der Anmeldung</b>, z. B. Mittag am letzten Tag; <b>Selbstversorger-Con</b>: je Mahlzeit kochen / bestellen / jeder für sich).'),
         ('Anmeldung einrichten', '<b>Anmeldung</b> (offen von–bis, Plätze, „Plätze vergibt die Orga“, Kürzel für den Verwendungszweck) · '
                                    '<b>Texte</b> (Info, Datenschutz, Zahlung) · <b>Übernachtung &amp; Zimmer</b> · <b>Verpflegung &amp; Preise</b>.'),
-        ('Teilnehmende', '<b>Anmeldungen</b> · <b>Zimmerplan</b> · <b>Ankunft</b> · <b>Export &amp; Druck</b> · <b>Küche</b> · '
+         ('Teilnehmende', '<b>Anmeldungen</b> · <b>Zimmerplan</b> · <b>Ankunft</b> · <b>Export &amp; Druck</b> · <b>Küche</b> · <b>Kochen &amp; Einkaufen</b> · '
                            '<b>Rundmail</b> · <b>Einladungen</b>.'),
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> · <b>Schnellauswahl</b> · <b>Personen &amp; PINs</b> (Namensregel, wer darf auf die Pinnwand, '
-                       'Person anlegen) · <b>Mitteilungen</b> · <b>Essensabfragen</b> · <b>Aushang &amp; Orga-Hinweise</b> · Spiele &amp; Flohmarkt.'),
+                        'Person anlegen) · <b>Mitteilungen</b> · <b>Essensabfragen</b> · <b>Aushang &amp; Orga-Hinweise</b> · Spiele &amp; Flohmarkt.'),
         ('Admin', '<b>Orga-Links</b> · <b>Daten nach der Con</b> · <b>Admin-Zugang</b> · <b>Admins</b> · <b>Teilnehmer-Konten</b> · '
                     'Alle Cons · <b>Bug melden / Wunsch</b>.'),
     ])
@@ -241,6 +241,14 @@ def build():
         '<b>Mitteilungen</b>: Ansage an alle, mit Push aufs Handy für alle, die Benachrichtigungen eingeschaltet haben.',
         '<b>Essensabfragen</b>: z. B. „Wer isst am Sonntag mittag mit?“ – mit Auswertung für die Küche.',
     ])
+    y = sub(y, 'Wenn ihr euch selbst verpflegt', 52 * mm)
+    y = bullets(y, [
+        '<b>Con › Essensplan</b>: „Selbstversorger-Con“ einschalten und je Mahlzeit wählen: gemeinsam kochen, bestellen oder jeder für sich. '
+        'In den Essensabfragen können Teilnehmende dann angeben, dass sie mitkochen oder was sie mitbestellen.',
+        '<b>Teilnehmende › Kochen &amp; Einkaufen</b>: Kochteams einteilen, Bestellungen ergänzen und Rezepte für 1–4 Personen eintragen. '
+        'Die Einkaufsliste rechnet die Mengen für die jeweilige Zielgruppe hoch (z. B. nur vegan). Allgemeine Einkäufe behalten ihre feste Menge.',
+        '<b>Einkaufsliste und Kochplan</b> lassen sich drucken. Auf der Pinnwand sehen alle, wer kocht; Bestellwünsche mit Namen sieht nur die Orga.',
+    ])
     y = sub(y, 'Nach der Con')
     y = bullets(y, [
         'Eine Woche bleibt die Con für alle sichtbar, dann wird sie automatisch archiviert (nur noch für Admins).',
@@ -250,7 +258,7 @@ def build():
     ])
 
     # ---------- Häufige Fragen ----------
-    y = heading(y, 'Häufige Fragen', 40 * mm)
+    y = heading(y, 'Häufige Fragen', 145 * mm)
     y = table(y, [
         ('Jemand hat keine Zugangs-Mail', 'Teilnehmende › Anmeldungen › Anmeldung öffnen › <b>„Zugang erneut schicken“</b>. Ohne Mailversand zeigt der Knopf '
                                           'die Links zum Weitergeben. Spam-Ordner prüfen lassen.'),

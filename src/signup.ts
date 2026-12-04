@@ -12,6 +12,7 @@ import { EMAIL, mailBudget, mailCfg, sendMail } from './mail';
 import { whenText, zonedMs } from './tz';
 import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from './meals';
+import { type CookSettings, cookSettings, modeOf, offerText, setEntryStmts } from './cooking';
 
 /**
  * Phase 9b: Anmeldung für Teilnehmende – Formulardaten, anmelden, „Meine Anmeldung“ (ansehen, ändern, stornieren),
@@ -77,6 +78,10 @@ export interface PersonIn {
   gender: '' | 'm' | 'w' | 'd'; smoker: '' | 'nein' | 'ja';
   /** Essensfrage bei der Anmeldung: Mahlzeit (slot id) → isst mit ja/nein */
   mealAnswers: Record<string, boolean>;
+  /** Selbstversorger: Mahlzeit (slot id) → „Ich koche/bestelle mit – was?“ (Text) bzw. null = nicht */
+  cookOffers: Record<string, string | null>;
+  /** intern: was davon gespeichert wird (nach den Stichtags-Regeln) */
+  cookSet?: { day: string; meal: string; kind: 'kochen' | 'bestellen'; text: string | null }[];
 }
 function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: ConRow, types: Map<string, TypeRow>): PersonIn {
   const who = i === 0 ? '' : ' (Person ' + (i + 1) + ')';
@@ -115,12 +120,19 @@ function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: 
     id: raw.id ? String(raw.id) : undefined, firstName, lastName, nickname, email: email || null, stay, days, lodgingTypeId, meals, diet,
     allergies: multiline(raw.allergies, 300), roommateWish: line(raw.roommateWish, 100, 'den Zimmerwunsch', false), minor, guardian, gender, smoker,
     mealAnswers: answersIn(raw.mealAnswers),
+    cookOffers: offersIn(raw.cookOffers),
   };
 }
 /** Antworten auf die Essensfrage: nur {„<uuid>“: true/false}. */
 function answersIn(v: unknown): Record<string, boolean> {
   const out: Record<string, boolean> = {};
   if (v && typeof v === 'object') for (const [k, x] of Object.entries(v as Record<string, unknown>).slice(0, 100)) if (/^[0-9a-f-]{36}$/.test(k) && typeof x === 'boolean') out[k] = x;
+  return out;
+}
+/** „Ich koche/bestelle mit“: {„<uuid>“: Text oder null}. */
+function offersIn(v: unknown): Record<string, string | null> {
+  const out: Record<string, string | null> = {};
+  if (v && typeof v === 'object') for (const [k, x] of Object.entries(v as Record<string, unknown>).slice(0, 100)) if (/^[0-9a-f-]{36}$/.test(k)) out[k] = x === null || x === false ? null : offerText(x);
   return out;
 }
 /** Bis wann Teilnehmende eine Antwort ändern dürfen: „änderbar bis“ der Frage, höchstens bis „Ändern bis“ der Anmeldung; null = nur die Orga. */
@@ -130,20 +142,28 @@ const answerUntil = (q: SignupPoll, editUntil: number) => q.editUntilMs ? Math.m
  * Ändern: vor dem Stichtag gilt die neue Antwort; danach bleibt die gespeicherte (nur die Orga ändert). Erste Antworten
  * (neue Person, neue Tage) sind immer möglich, aber nicht Pflicht. Antworten zu ausgeschalteten Fragen bleiben stehen.
  */
-function applyMealAnswers(persons: PersonIn[], polls: SignupPoll[], editUntil: number, old?: Map<string, Record<string, boolean>>) {
+function applyMealAnswers(persons: PersonIn[], polls: SignupPoll[], editUntil: number, old?: Map<string, Record<string, boolean>>, cs?: CookSettings) {
   const now = Date.now(), activeSlots = new Set(polls.flatMap(q => q.slots.map(x => x.id)));
   persons.forEach((p, i) => {
     const prev = (p.id && old?.get(p.id)) || {}, here = presentDays(p), out: Record<string, boolean> = {};
+    p.cookSet = [];
     for (const [k, v] of Object.entries(prev)) if (!activeSlots.has(k)) out[k] = v;
     for (const q of polls) for (const sl of q.slots) {
       if (!here.has(sl.day)) continue;
       const given = p.mealAnswers[sl.id], until = answerUntil(q, editUntil), open = until !== null && now < until;
+      let fromInput = false;
       if (!old) {
         if (typeof given !== 'boolean') fail(400, 'Bitte bei „' + q.title + '“ ja oder nein wählen' + (q.slots.length > 1 ? ' (' + sl.label.replace(/\.$/, '') + ')' : '') + ' – für ' + (p.firstName || (i ? 'Person ' + (i + 1) : 'dich')) + '.');
-        out[sl.id] = given;
+        out[sl.id] = given; fromInput = true;
       } else if (sl.id in prev && !open) out[sl.id] = prev[sl.id];
-      else if (typeof given === 'boolean') out[sl.id] = given;
+      else if (typeof given === 'boolean') { out[sl.id] = given; fromInput = true; }
       else if (sl.id in prev) out[sl.id] = prev[sl.id];
+      // Selbstversorger: mitkochen/mitbestellen nur, wenn die Antwort jetzt gilt (vor dem Stichtag bzw. neu)
+      const mode = cs ? modeOf(cs, sl.day, sl.meal) : null;
+      if (fromInput && (mode === 'kochen' || mode === 'bestellen')) {
+        if (!out[sl.id]) p.cookSet.push({ day: sl.day, meal: sl.meal, kind: mode, text: null });
+        else if (sl.id in p.cookOffers) p.cookSet.push({ day: sl.day, meal: sl.meal, kind: mode, text: p.cookOffers[sl.id] });
+      }
     }
     p.mealAnswers = out;
   });
@@ -205,13 +225,20 @@ export function boardNameOf(first: string, last: string): string {
 }
 const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, email: r.email, stay: r.stay,
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish,
-  minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')) });
+  minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {} });
 
 async function view(env: Env, con: ConRow, reg: RegRow) {
   const [s, types, rows] = await Promise.all([loadRegSettings(env, con), typesOf(env, con),
     env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), w = windowOf(s, con);
   const c = costOf(s, tmap, persons), amount = reg.amount_override ?? reg.amount;
+  const cs = cookSettings(con);
+  const [cook, slotList] = cs.selfCater ? await Promise.all([
+    env.DB.prepare(`SELECT who, day, meal, kind, text FROM cook_entries
+      WHERE con_id = ? AND who IN (SELECT 'r:' || id FROM registrants WHERE registration_id = ?)`)
+      .bind(con.id, reg.id).all<{ who: string; day: string; meal: string; kind: string; text: string }>().then(r => r.results),
+    signupPolls(env, con, true).then(polls => polls.flatMap(q => q.slots)),
+  ]) : [[], []];
   // Pinnwand-Verknüpfung je Person (Name auf der Pinnwand) und Vorschlag für neue
   const ids = rows.results.map(r => r.person_id).filter(Boolean) as string[];
   const linked = new Map<string, { id: string; name: string; nickname: string }>(ids.length ? (await env.DB.prepare('SELECT id, name, nickname FROM people WHERE id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all<{ id: string; name: string; nickname: string }>()).results.map(p => [p.id, p] as const) : []);
@@ -221,7 +248,12 @@ async function view(env: Env, con: ConRow, reg: RegRow) {
     status: reg.status === 'ghost' ? 'waitlist' : reg.status,
     persons: persons.map((p, i) => {
       const r = rows.results[i], b = r.person_id ? linked.get(r.person_id) : undefined;
-      return { ...p, typeName: p.lodgingTypeId ? tmap.get(p.lodgingTypeId)?.name || '' : '', cost: c.lines[i],
+      // Selbstversorger: eigene Koch-/Bestellangaben je Mahlzeit der Essensfrage (slot id → Text)
+      const offers: Record<string, string> = {};
+      for (const e of cook.filter(x => x.who === 'r:' + r.id && x.kind === modeOf(cs, x.day, x.meal))) {
+        for (const sl of slotList) if (p.mealAnswers[sl.id] === true && sl.day === e.day && sl.meal === e.meal) offers[sl.id] = e.text;
+      }
+      return { ...p, cookOffers: offers, typeName: p.lodgingTypeId ? tmap.get(p.lodgingTypeId)?.name || '' : '', cost: c.lines[i],
         board: b ? { name: b.name, nickname: b.nickname } : null, boardSuggest: { name: boardNameOf(p.firstName, p.lastName), nickname: [...p.nickname].slice(0, NICK_MAX).join('') } };
     }),
     boardOk: reg.status === 'confirmed' && con.status !== 'archived',
@@ -268,6 +300,8 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
       available: (use.byType.get(t.id) || 0) < t.capacity })),
     roomChoice: s.roomChoice !== false, singlePrice: singleNightPrice(s), genderDiverse: s.genderDiverse === true,
+    // Selbstversorger: Art je Mahlzeit (kochen/bestellen/selbst) und Hinweise – für „Ich koche/bestelle mit“
+    cooking: (cs => cs.selfCater ? { modes: cs.modes, notes: cs.notes } : null)(cookSettings(con)),
     // Essensfrage bei der Anmeldung (Pflicht für die passenden Tage); bis wann Antworten noch änderbar sind
     mealQuestions: (await signupPolls(env, con, true)).map(q => { const u = answerUntil(q, w.editUntil); return { id: q.id, title: q.title, note: q.note, slots: q.slots, editUntilMs: u, editUntilText: u ? whenText(u, con.time_zone) : '' }; }),
     // Plätze automatisch: was ist ausgebucht (→ Warteliste), und ist auch die Warteliste voll (→ keine Anmeldung mehr)?
@@ -289,7 +323,8 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   if (!orga) { await checkLock(env, ipKey, 'Zu viele Anmeldungen von diesem Gerät. Bitte später noch einmal versuchen.'); }
   const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
   const f = formIn(await readBody(req), s, con, types);
-  applyMealAnswers(f.persons, await signupPolls(env, con, true), windowOf(s, con).editUntil);
+  const cs = cookSettings(con);
+  applyMealAnswers(f.persons, await signupPolls(env, con, true), windowOf(s, con).editUntil, undefined, cs);
   const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, f.email).first();
   if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern – oder lass dir den Link neu schicken.', { exists: true });
   if (!orga) await recordFail(env, ipKey, 10, 3600e3);
@@ -298,14 +333,15 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   const use = await usage(env, con);
   const status = s.admission === 'orga' ? 'pending' : fits(s, types, use, f.persons) ? 'confirmed' : 'waitlist';
   if (status === 'waitlist' && !orga && waitlistFull(s, use, f.persons.length)) fail(409, OVERBOOKED_MSG, { overbooked: true });
-  const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), amount = costOf(s, types, f.persons).total;
+  const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), amount = costOf(s, types, f.persons).total, pids = f.persons.map(() => crypto.randomUUID());
   // Über eine Helfer-Einladung angemeldet: kostenlos (gilt nur mit dem Einladungslink dieser Con)
   const helper = await helperInvite(env, con, req.headers.get('x-invite') || '');
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, amount_override)
                     SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11 FROM registrations WHERE con_id = ?2`)
       .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, helper ? 0 : null),
-    ...f.persons.map((p, i) => insertPerson(env, con, id, i, p)),
+    ...f.persons.map((p, i) => insertPerson(env, con, id, i, p, { id: pids[i] })),
+    ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
   ]);
   const reg = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(id).first<RegRow>())!;
   const mailReady = !!(await mailCfg(env));
@@ -355,7 +391,8 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     fail(409, 'Dafür ist kein Platz mehr frei (Personenzahl oder Zimmerart). Bitte wende dich an die Orga.');
   const old = (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ?').bind(reg.id).all<PersonRow>()).results;
   const byId = new Map(old.map(o => [o.id, o]));
-  applyMealAnswers(f.persons, await signupPolls(env, con, true), w.editUntil, new Map(old.map(o => [o.id, JSON.parse(o.meal_answers || '{}') as Record<string, boolean>])));
+  applyMealAnswers(f.persons, await signupPolls(env, con, true), w.editUntil, new Map(old.map(o => [o.id, JSON.parse(o.meal_answers || '{}') as Record<string, boolean>])), cookSettings(con));
+  const pids = f.persons.map(p => (p.id && byId.has(p.id) ? p.id : crypto.randomUUID()));
   const amount = costOf(s, types, f.persons).total, now = Date.now();
   // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
   const keptIds = new Set(f.persons.map(p => p.id).filter(Boolean));
@@ -367,9 +404,12 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     ...f.persons.map((p, i) => {
       const o = p.id ? byId.get(p.id) : undefined;
       // Zugewiesenes Zimmer bleibt, solange die Zimmerart gleich bleibt; die Pinnwand-Verknüpfung bleibt immer
-      return insertPerson(env, con, reg.id, i, p, { id: o?.id, lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null });
+      return insertPerson(env, con, reg.id, i, p, { id: pids[i], lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null });
     }),
     env.DB.prepare('UPDATE registrations SET email = ?, note = ?, invite_ok = ?, amount = ?, updated_ms = ? WHERE id = ?').bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, reg.id),
+    // entfernte Personen: ihre Koch-/Bestelleinträge weg; übrige nach den Regeln der Essensfrage
+    ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
+    ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
   ]);
   const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
   return json(await view(env, con, fresh));
