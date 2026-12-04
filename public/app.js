@@ -139,13 +139,13 @@ const ARCHIVE_MONTHS = 3;
 function archiveDeleteCard() {
   const on = archiveMonths > 0;
   const set = async months => {
-    if (months && !confirm('Archivierte Cons ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren automatisch löschen?\n\nGelöscht wird jeweils die ganze Con: Anmeldungen, Tische, Pinnwand – auch die Einwilligungen für Einladungen aus dieser Con. Teilnehmer-Konten bleiben. Das lässt sich nicht rückgängig machen.')) return;
+    if (months && !confirm('Archivierte Cons ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren automatisch löschen?\n\nGelöscht wird jeweils die ganze Con: Anmeldungen, Tische, Pinnwand. Wer Einladungen zu künftigen Cons zugestimmt hat, bleibt mit Name und E-Mail in der Einladungsliste. Teilnehmer-Konten bleiben. Das lässt sich nicht rückgängig machen.')) return;
     try { await api('admin/archiv-loeschen', { months }); toast(months ? 'Eingeschaltet.' : 'Ausgeschaltet – archivierte Cons bleiben.'); await load(); } catch (e) { toast(e.message); }
   };
   return el('div', { class: 'note', style: 'display:grid;gap:8px;margin:0 0 14px' },
     el('div', null, el('b', { text: 'Archivierte Cons automatisch löschen: ' + (on ? 'an (nach ' + archiveMonths + ' Monaten)' : 'aus') })),
     el('p', { class: 'help', style: 'margin:0', text: on
-      ? 'Jede archivierte Con wird ' + archiveMonths + ' Monate nach dem Archivieren mit allen Daten gelöscht (Anmeldungen, Tische, Pinnwand, Einwilligungen für Einladungen). Der Termin steht bei der Con. „Wieder aktiv“ hält sie an.'
+      ? 'Jede archivierte Con wird ' + archiveMonths + ' Monate nach dem Archivieren mit allen Daten gelöscht (Anmeldungen, Tische, Pinnwand). Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Der Termin steht bei der Con. „Wieder aktiv“ hält sie an.'
       : 'Archivierte Cons bleiben, bis du sie selbst löschst. Eingeschaltet wird jede ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren mit allen Daten gelöscht.' }),
     el('div', null, el('button', { class: 'btn btn-sm ' + (on ? 'btn-ghost' : 'btn-soft'), type: 'button', text: on ? 'Ausschalten' : 'Einschalten (nach ' + ARCHIVE_MONTHS + ' Monaten)', onclick: () => set(on ? 0 : ARCHIVE_MONTHS) })));
 }
@@ -159,7 +159,7 @@ function adminActions(c) {
   if (c.status === 'active') row.append(b('Als Entwurf', () => setStatus('draft', 'Nur noch für Admin und Orga sichtbar.')), b('Archivieren', () => setStatus('archived', 'Archiviert – nur noch für Admins sichtbar.')));
   if (c.status === 'archived') row.append(b('Wieder aktiv', () => { if (c.lastDay < today() && !confirm('„' + c.name + '“ wieder für alle sichtbar machen? Sie wird dann nicht mehr automatisch archiviert – das machst du später selbst.')) return; setStatus('active', 'Wieder aktiv – für alle sichtbar.'); }));
   row.append(b('Löschen', async () => {
-    const typed = prompt('„' + c.name + '“ endgültig löschen – mit allen Tischen, Personen, Nachrichten, Spielen und Flohmarkt-Angeboten? Das lässt sich nicht rückgängig machen.\n\nZur Bestätigung das Kürzel eintippen: ' + c.slug);
+    const typed = prompt('„' + c.name + '“ endgültig löschen – mit allen Anmeldungen, Tischen, Personen, Nachrichten, Spielen und Flohmarkt-Angeboten? Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Das lässt sich nicht rückgängig machen.\n\nZur Bestätigung das Kürzel eintippen: ' + c.slug);
     if (typed == null) return;
     try { await api('cons/delete', { slug: c.slug, confirm: typed }); toast('„' + c.name + '“ gelöscht.'); await load(); } catch (e) { toast(e.message); }
   }));

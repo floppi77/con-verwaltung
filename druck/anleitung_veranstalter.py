@@ -238,7 +238,7 @@ def build():
         'Zwei-Faktor danach aus). Weitere Admins bekommen vom Haupt-Admin einen neuen Einladungslink.',
         '<b>Nächste Con:</b> auf der Startseite <b>„Neue Con“</b> und bei <b>„Einstellungen übernehmen von“</b> die alte wählen – '
         'Räume, Untertitel, Logo und Favicon werden übernommen. Eine Woche nach dem Ende wird eine Con automatisch <b>archiviert</b> – '
-        'dann sieht sie nur noch der Admin. Auf Wunsch löscht die Con-Verwaltung archivierte Cons <b>nach 3 Monaten</b> (Startseite › Archivierte Cons).',
+        'dann sieht sie nur noch der Admin. Auf Wunsch löscht die Con-Verwaltung archivierte Cons <b>nach 3 Monaten</b> (Startseite › Archivierte Cons); Einwilligungen für Einladungen bleiben erhalten.',
         '<b>Daten und Datenschutz:</b> Alles liegt in deinem Cloudflare-Konto; ihr seid dafür verantwortlich. PINs und Passwörter nur als Prüfwert. '
         'Nach der Con unter <b>Admin › Daten nach der Con</b> Anmelde- und Pinnwand-Daten löschen (Name und E-Mail bleiben nur bei '
         'Einwilligung für Einladungen; Teilnehmer-Konten bleiben, bis sie jemand löscht). Datenbank fest in der EU: vorher von Hand anlegen (siehe README).',

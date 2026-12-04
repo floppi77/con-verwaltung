@@ -26,8 +26,15 @@ async function requireAdmin(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).admin) fail(403, 'Einladungen verschickt nur der Admin – dafür werden Adressen anderer Cons gebraucht.');
 }
 
-/** Wer aus einer anderen Con eingeladen werden darf (noch nicht eingeladen, nicht angemeldet, nicht abgemeldet). */
+/** Quelle „gesicherte Einwilligungen“: aus gelöschten Cons (invite_contacts), unabhängig von einer Con. */
+export const CONTACTS = '_einladungsliste';
+/** Wer aus einer anderen Con bzw. der Einladungsliste eingeladen werden darf (noch nicht eingeladen, nicht angemeldet, nicht abgemeldet). */
 async function candidates(env: Env, con: ConRow, fromId: string) {
+  if (fromId === CONTACTS) return (await env.DB.prepare(`
+    SELECT k.email FROM invite_contacts k
+    WHERE k.email NOT IN (SELECT email FROM invite_optout)
+      AND k.email NOT IN (SELECT email FROM invites WHERE con_id = ?1)
+      AND k.email NOT IN (SELECT email FROM registrations WHERE con_id = ?1 AND status NOT IN ('cancelled', 'purged'))`).bind(con.id).all<{ email: string }>()).results;
   return (await env.DB.prepare(`
     SELECT r.email, r.id AS reg_id, MIN(r.created_ms) AS first_ms FROM registrations r
     WHERE r.con_id = ?1 AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged')
@@ -48,6 +55,11 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
     const all = await env.DB.prepare(`SELECT COUNT(DISTINCT email) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')`).bind(c.id).first<{ n: number }>();
     if (all?.n) sources.push({ slug: c.slug, name: c.name, firstDay: c.first_day, lastDay: c.last_day, consented: all.n, open: n });
   }
+  // Einwilligungen aus gelöschten Cons
+  if (o.admin) {
+    const k = await env.DB.prepare('SELECT COUNT(*) AS n FROM invite_contacts WHERE email NOT IN (SELECT email FROM invite_optout)').first<{ n: number }>();
+    if (k?.n) sources.push({ slug: CONTACTS, name: 'Einladungsliste (aus gelöschten Cons)', firstDay: '', lastDay: '', consented: k.n, open: (await candidates(env, con, CONTACTS)).length });
+  }
   const list = (await env.DB.prepare(`SELECT i.email, i.persons, i.status, i.created_ms, i.sent_ms, i.tries,
       EXISTS (SELECT 1 FROM registrations r WHERE r.con_id = i.con_id AND r.email = i.email AND r.status NOT IN ('cancelled', 'purged')) AS registered,
       EXISTS (SELECT 1 FROM invite_optout o WHERE o.email = i.email) AS optout
@@ -66,7 +78,8 @@ export async function inviteQueue(req: Request, env: Env, con: ConRow) {
   await requireAdmin(req, env, con);
   if (!(await mailCfg(env))) fail(409, 'Erst den E-Mail-Versand einrichten: Startseite der Con-Verwaltung (als Admin) › „E-Mail-Versand einrichten“.');
   const b = await readBody(req), from = String(b.from ?? '');
-  const src = await env.DB.prepare('SELECT id, name FROM cons WHERE slug = ? AND id != ?').bind(from, con.id).first<{ id: string; name: string }>() || fail(404, 'Diese Con gibt es nicht.');
+  const src = from === CONTACTS ? { id: CONTACTS, name: 'Einladungsliste' }
+    : await env.DB.prepare('SELECT id, name FROM cons WHERE slug = ? AND id != ?').bind(from, con.id).first<{ id: string; name: string }>() || fail(404, 'Diese Con gibt es nicht.');
   const now = Date.now(), origin = new URL(req.url).origin;
   const list = await candidates(env, con, src!.id);
   if (!list.length) return json({ ok: true, queued: 0 });
@@ -74,7 +87,9 @@ export async function inviteQueue(req: Request, env: Env, con: ConRow) {
   // Vorbelegung nur mit der Hauptperson der neuesten Anmeldung
   const found: { email: string; p: { first_name: string; last_name: string; nickname: string } | null }[] = [];
   for (const c of list) {
-    found.push({ email: c.email, p: await env.DB.prepare(`SELECT p.first_name, p.last_name, p.nickname FROM registrants p JOIN registrations r ON r.id = p.registration_id
+    found.push({ email: c.email, p: src!.id === CONTACTS
+      ? await env.DB.prepare('SELECT first_name, last_name, nickname FROM invite_contacts WHERE email = ?').bind(c.email).first<{ first_name: string; last_name: string; nickname: string }>()
+      : await env.DB.prepare(`SELECT p.first_name, p.last_name, p.nickname FROM registrants p JOIN registrations r ON r.id = p.registration_id
       WHERE r.con_id = ? AND r.email = ? ORDER BY r.created_ms DESC, p.sort LIMIT 1`).bind(src!.id, c.email).first<{ first_name: string; last_name: string; nickname: string }>() });
   }
   checkTexts('einladung', [subject, message], conValues(con, await loadRegSettings(env, con), origin),
@@ -224,7 +239,8 @@ export async function invitePrefill(req: Request, env: Env, con: ConRow) {
 export async function inviteOptout(req: Request, env: Env, _con: ConRow) {
   const inv = await inviteByToken(env, String((await readBody(req)).token ?? ''));
   if (!inv) fail(404, 'Dieser Link gilt nicht (mehr).');
-  await env.DB.prepare('INSERT OR IGNORE INTO invite_optout (email, created_ms) VALUES (?, ?)').bind(inv!.email, Date.now()).run();
+  await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO invite_optout (email, created_ms) VALUES (?, ?)').bind(inv!.email, Date.now()),
+    env.DB.prepare('DELETE FROM invite_contacts WHERE email = ?').bind(inv!.email)]); // abgemeldet: auch aus der Einladungsliste
   await env.DB.prepare("UPDATE invites SET status = 'skipped' WHERE email = ? AND status IN ('queued')").bind(inv!.email).run();
   return json({ ok: true, email: inv!.email });
 }

@@ -113,9 +113,17 @@ export function deleteAtMs(c: Pick<ConRow, 'status'> & { archived_ms?: number | 
   const d = new Date(c.archived_ms); d.setUTCMonth(d.getUTCMonth() + months);
   return d.getTime();
 }
-/** Con endgültig löschen – mit allen Anmeldungen, Tischen, Personen, Nachrichten (Konten der Teilnehmenden bleiben). */
+/** Con endgültig löschen – mit allen Anmeldungen, Tischen, Personen, Nachrichten (Konten der Teilnehmenden bleiben).
+ *  Wer zu künftigen Cons eingeladen werden möchte, bleibt vorher mit Name und E-Mail in der Einladungsliste (invite_contacts). */
 export function deleteConStmts(env: Env, id: string): D1PreparedStatement[] {
   return [
+    env.DB.prepare(`INSERT INTO invite_contacts (email, first_name, last_name, nickname, source_con, consent_ms, updated_ms)
+        SELECT r.email, COALESCE(p.first_name, ''), COALESCE(p.last_name, ''), COALESCE(p.nickname, ''), c.name, MAX(r.consent_ms), ?2
+        FROM registrations r JOIN cons c ON c.id = r.con_id LEFT JOIN registrants p ON p.registration_id = r.id AND p.sort = 0
+        WHERE r.con_id = ?1 AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged') AND r.email NOT IN (SELECT email FROM invite_optout)
+        GROUP BY r.email
+        ON CONFLICT (email) DO UPDATE SET first_name = excluded.first_name, last_name = excluded.last_name, nickname = excluded.nickname,
+          source_con = excluded.source_con, consent_ms = excluded.consent_ms, updated_ms = excluded.updated_ms WHERE excluded.consent_ms >= invite_contacts.consent_ms`).bind(id, Date.now()),
     env.DB.prepare('DELETE FROM mailing_recipients WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM mailings WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM registrants WHERE con_id = ?').bind(id),

@@ -151,3 +151,37 @@ it('Einladungen 9d: von Hand – per Mail oder als Link, auch für Orga-Links, o
     expect((await call(C + 'orga/einladungen', undefined, { token: admin })).data.invites.some((x: any) => x.email === 'fremd@example.org')).toBe(true);
   } finally { globalThis.fetch = orig; }
 });
+
+it('Einladungsliste: Einwilligungen überleben das Löschen einer Con; einladen daraus; Abmelden löscht auch dort', async () => {
+  const admin = (await call('admin/login', { password: 'geheim-genug-123' }, { ip: '203.0.113.96' })).data.token;
+  const T = { token: admin }, base = { enabled: true, dayGuests: true, overnight: false, meals: { offered: false } };
+  await call('cons', { name: 'Weg 25', slug: 'weg-25', firstDay: day(20), lastDay: day(21), startTime: '14:00', endTime: '13:00', status: 'active' }, T);
+  await call('c/weg-25/orga/anmeldung/einstellungen', base, T);
+  const reg = (email: string, first: string, inviteOk: boolean, ip: string) =>
+    call('c/weg-25/anmeldung', { email, inviteOk, persons: [{ firstName: first, lastName: 'Ito', nickname: 'In', stay: 'day', days: [day(20)] }] }, { ip });
+  await reg('ina@example.org', 'Ina', true, '203.0.113.97');
+  await reg('olaf@example.org', 'Olaf', false, '203.0.113.98');
+  expect((await call('cons/delete', { slug: 'weg-25', confirm: 'weg-25' }, T)).status).toBe(200);
+  expect((await DB.prepare("SELECT COUNT(*) AS n FROM registrations WHERE email IN ('ina@example.org', 'olaf@example.org')").first<{ n: number }>())!.n).toBe(0);
+  const k = await DB.prepare('SELECT email, first_name, last_name, source_con FROM invite_contacts').all();
+  expect(k.results).toEqual([{ email: 'ina@example.org', first_name: 'Ina', last_name: 'Ito', source_con: 'Weg 25' }]); // nur mit Einwilligung
+  const C = 'c/neu-27/';
+  const src = (await call(C + 'orga/einladungen', undefined, T)).data.sources.find((s: any) => s.slug === '_einladungsliste');
+  expect(src).toMatchObject({ consented: 1, open: 1 });
+  const mails: any[] = [], orig = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : (input as Request).url;
+    if (url.startsWith('https://script.google.com/')) { mails.push(JSON.parse(String(init?.body))); return new Response('{"ok":true}'); }
+    return orig(input as any, init);
+  }) as typeof fetch;
+  try {
+    expect((await call(C + 'orga/einladungen', { from: '_einladungsliste', message: 'Hallo {Vorname}!' }, T)).data.queued).toBe(1);
+    await wait(); await processInvites(env as any);
+    const m = mails.find(x => x.to === 'ina@example.org');
+    expect(m.body).toContain('Hallo Ina!');
+    const tok = m.body.match(/#i=([\w-]+)/)[1];
+    expect((await call(C + 'einladung', undefined, { invite: tok })).data.persons).toEqual([{ firstName: 'Ina', lastName: 'Ito', nickname: 'In' }]);
+    expect((await call(C + 'einladung/abmelden', { token: tok })).data.ok).toBe(true);
+    expect((await DB.prepare('SELECT COUNT(*) AS n FROM invite_contacts').first<{ n: number }>())!.n).toBe(0);
+  } finally { globalThis.fetch = orig; }
+});
