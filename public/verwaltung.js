@@ -497,8 +497,8 @@ function secRegs() {
   const S = list.summary, regs = list.registrations;
   const q = regQuery.trim().toLowerCase();
   const filters = [
-    ['pending', 'Eingegangen – noch keine Zusage', r => r.status === 'pending'],
     ['active', 'Eingegangen, angemeldet, Warteliste', r => r.status === 'pending' || r.status === 'confirmed' || r.status === 'waitlist'],
+    ['pending', 'Eingegangen – noch keine Zusage', r => r.status === 'pending'],
     ['confirmed', 'Angemeldet', r => r.status === 'confirmed'],
     ['waitlist', 'Warteliste', r => r.status === 'waitlist'],
     ['open', 'Noch nicht bezahlt', r => r.status === 'confirmed' && !r.paidMs && r.amount > 0],
@@ -509,8 +509,8 @@ function secRegs() {
     ['cancelled', 'Storniert', r => r.status === 'cancelled'],
     ['all', 'Alle', () => true],
   ];
-  if (!regFilter) regFilter = regs.some(r => r.status === 'pending') ? 'pending' : 'active'; // Neues zuerst
-  const f = filters.find(x => x[0] === regFilter) || filters[1];
+  if (!regFilter) regFilter = 'active'; // Standard: alles außer storniert/geghostet (Neues steht oben)
+  const f = filters.find(x => x[0] === regFilter) || filters[0];
   let shown = regs.filter(f[2]).filter(r => !q || (r.ref + ' ' + r.email + ' ' + r.persons.map(fullName).join(' ')).toLowerCase().includes(q));
   // Warteliste in Anmelde-Reihenfolge (älteste zuerst), sonst neueste zuerst
   shown = regFilter === 'waitlist' ? shown.sort((a, b) => a.createdMs - b.createdMs) : shown.sort((a, b) => b.createdMs - a.createdMs);

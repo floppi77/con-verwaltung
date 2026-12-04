@@ -8,6 +8,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - **Erst testen, dann speichern:** Die Testmail geht mit den eingegebenen Daten raus, bevor etwas gespeichert wird; bis zum Speichern bleibt der bisherige Versand unverändert. Fehlermeldungen sagen, was zu tun ist (z. B. „POP3/IMAP erlauben“, „App-Passwort verwenden“, „Absender beim Anbieter bestätigen“).
 - **Tagesgrenze einstellbar**, je nach Anbieter vorausgewählt (Gratis-Tarife laut Anbieter). Der für Bestätigungen freigehaltene Rest passt sich an.
 - Passwörter und API-Schlüssel werden verschlüsselt gespeichert und nie wieder angezeigt. Bestehende Einrichtungen (Google Apps Script) laufen unverändert weiter.
+- Anmeldungen: Die Liste zeigt zuerst „Eingegangen, angemeldet, Warteliste“ (alles außer storniert und geghostet); dieser Filter steht oben in der Auswahl.
 - Doku (E-Mail-Versand, README, Anleitungen, Datenschutz-Vorlage) nachgezogen.
 
 ## 0.27.0 – Dezember 2026
