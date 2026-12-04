@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.21.1 – Dezember 2026
+
+- Anmeldungen: Die Knöpfe „Zusage + Zahlungsaufforderung“ und „Warteliste + Entschuldigung“ zeigen jetzt, welcher gewählt ist (grün); nochmal tippen schließt ihn.
+- Sammelzusage und Warteliste werden in **einem** Schritt gespeichert: Status und Mailauftrag für alle Ausgewählten gemeinsam – bricht etwas ab, ändert sich nichts und es lässt sich einfach wiederholen.
+- Überbuchung schon vorher sichtbar: Im Mailfeld steht „Danach sind 42 von 40 Plätzen belegt“, und die Rückfrage vor dem Versand warnt („Trotzdem zusagen?“).
+- Zusage-Text: Der Satz „Sobald deine Zahlung eingegangen ist …“ steckt jetzt in {Zahlung} und erscheint nur bei offenem Betrag; Helfer und kostenlose Plätze lesen „Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.“
+- Anleitung für Admins (PDF) neu in docs/.
+
 ## 0.21.0 – Dezember 2026
 
 - **Schnellauswahl beim Tisch eröffnen** – neuer Bereich Verwaltung › Pinnwand › „Schnellauswahl“ (Admin und Orga):

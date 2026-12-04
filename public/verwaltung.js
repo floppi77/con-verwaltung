@@ -386,7 +386,7 @@ let list = null, listLoading = null, listErr = '', boardPeople = [], regFilter =
 const selRegs = new Set();
 let decideMode = null;
 const decideDraft = {
-  zusage: { subject: 'Zusage: {Con}', tpl: '', body: 'Hallo {Vorname},\n\ngute Nachricht: Du bist bei {Con} ({Con-Datum}) dabei!\n\n{Zahlung}\n\nSobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung mit deinem Zugang zur Pinnwand.\n\nViele Grüße\nDie Orga' },
+  zusage: { subject: 'Zusage: {Con}', tpl: '', body: 'Hallo {Vorname},\n\ngute Nachricht: Du bist bei {Con} ({Con-Datum}) dabei!\n\n{Zahlung}\n\nViele Grüße\nDie Orga' },
   warteliste: { subject: 'Deine Anmeldung zu {Con}: Warteliste', tpl: '', body: 'Hallo {Vorname},\n\nvielen Dank für deine Anmeldung zu {Con}. Leider sind alle Plätze vergeben – das tut uns sehr leid.\n\nWir haben dich auf die Warteliste gesetzt (Anmeldung {Nummer}). Wird ein Platz frei, melden wir uns sofort bei dir.\n\nViele Grüße\nDie Orga' },
 };
 const openRegs = new Set();
@@ -481,6 +481,8 @@ function secRegs() {
 
 /* Auswahl: Zusage (mit Zahlungsaufforderung) oder Warteliste (mit Entschuldigung) – für mehrere auf einmal */
 const canZusage = r => ['pending', 'waitlist', 'ghost'].includes(r.status), canWait = r => r.status === 'pending';
+/** Plätze nach der Zusage: schon Angemeldete plus alle Personen der Ausgewählten (Begleitpersonen zählen mit). */
+const afterZusage = targets => list.summary.persons.confirmed + targets.reduce((n, r) => n + r.persons.length, 0);
 function decideBar(shown) {
   const regs = list.registrations, picked = regs.filter(r => selRegs.has(r.id));
   for (const id of [...selRegs]) if (!regs.some(r => r.id === id && canZusage(r))) selRegs.delete(id); // inzwischen entschieden
@@ -494,8 +496,11 @@ function decideBar(shown) {
         all ? 'Alle abwählen' : 'Alle hier auswählen (' + selectable.length + ')'),
       el('b', { text: picked.length ? picked.length + ' ausgewählt' : 'Anmeldungen links anhaken' })),
     el('div', { class: 'actions' },
-      el('button', { class: 'btn btn-primary', type: 'button', disabled: z.length ? null : true, onclick: () => { decideMode = 'zusage'; render(); } }, 'Zusage + Zahlungsaufforderung' + (z.length ? ' (' + z.length + ')' : '')),
-      el('button', { class: 'btn btn-soft', type: 'button', disabled: w.length ? null : true, onclick: () => { decideMode = 'warteliste'; render(); } }, 'Warteliste + Entschuldigung' + (w.length ? ' (' + w.length + ')' : ''))),
+      // gewählter Schritt grün hinterlegt; nochmal tippen schließt ihn wieder
+      el('button', { class: 'btn ' + (decideMode === 'zusage' ? 'btn-primary' : 'btn-soft'), type: 'button', 'aria-pressed': String(decideMode === 'zusage'), disabled: z.length ? null : true,
+        onclick: () => { decideMode = decideMode === 'zusage' ? null : 'zusage'; render(); } }, 'Zusage + Zahlungsaufforderung' + (z.length ? ' (' + z.length + ')' : '')),
+      el('button', { class: 'btn ' + (decideMode === 'warteliste' ? 'btn-primary' : 'btn-soft'), type: 'button', 'aria-pressed': String(decideMode === 'warteliste'), disabled: w.length ? null : true,
+        onclick: () => { decideMode = decideMode === 'warteliste' ? null : 'warteliste'; render(); } }, 'Warteliste + Entschuldigung' + (w.length ? ' (' + w.length + ')' : ''))),
     help('So läuft es: Wer sich anmeldet, bekommt nur eine Eingangsbestätigung. Hier wählst du aus, wer kommen kann (Zusage mit Betrag und Zahlungsinfos) und wer auf die Warteliste kommt. Sobald du „Bezahlt“ setzt, kommt automatisch die Zahlungsbestätigung mit dem Zugang zur Pinnwand. Helfer und kostenlose Anmeldungen bekommen den Zugang gleich mit der Zusage.'));
   if (!decideMode) return bar;
   const targets = decideMode === 'zusage' ? z : w;
@@ -504,7 +509,10 @@ function decideBar(shown) {
   const send = el('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
     if (list.mailReady && problems(decideMode, [d.subject, d.body]).length) { toast('Nicht verschickt: ' + problems(decideMode, [d.subject, d.body]).join('; ') + '.', 8000); return; }
     const what = decideMode === 'zusage' ? 'zusagen' : 'auf die Warteliste setzen';
-    if (!confirm(targets.length + (targets.length === 1 ? ' Anmeldung ' : ' Anmeldungen ') + what + (list.mailReady ? ' und die Mail verschicken?' : '? (Ohne Mailversand – nur der Status ändert sich.)'))) return;
+    // Überbuchung vorher zeigen (die Orga darf bewusst mehr zusagen)
+    const after = afterZusage(targets), over = decideMode === 'zusage' && list.maxPeople && after > list.maxPeople;
+    if (!confirm((over ? 'Achtung: Mit dieser Zusage sind ' + after + ' von ' + list.maxPeople + ' Plätzen belegt.\n\n' : '') +
+      targets.length + (targets.length === 1 ? ' Anmeldung ' : ' Anmeldungen ') + what + (list.mailReady ? ' und die Mail verschicken?' : '? (Ohne Mailversand – nur der Status ändert sich.)') + (over ? ' Trotzdem zusagen?' : ''))) return;
     send.disabled = true;
     try {
       const x = await api('orga/anmeldung/entscheiden', { decision: decideMode, ids: targets.map(r => r.id), subject: d.subject, body: d.body });
@@ -517,6 +525,7 @@ function decideBar(shown) {
     el('div', { class: 'card vw-sec' },
       el('h3', { text: decideMode === 'zusage' ? 'Zusage mit Zahlungsaufforderung' : 'Warteliste mit Entschuldigung' }),
       el('p', { class: 'help', text: 'An: ' + targets.map(r => (r.persons[0] ? r.persons[0].firstName + ' ' + r.persons[0].lastName : r.email) + ' (' + r.ref + ')').join(', ') }),
+      decideMode === 'zusage' && list.maxPeople ? el('p', { class: afterZusage(targets) > list.maxPeople ? 'warn' : 'help', text: 'Danach sind ' + afterZusage(targets) + ' von ' + list.maxPeople + ' Plätzen belegt' + (afterZusage(targets) > list.maxPeople ? ' – mehr als die Höchstzahl.' : '.') }) : null,
       list.mailReady ? textEditor({ kind: decideMode, api, toast, draft: d, rerender: render, subjectPh: decideMode === 'zusage' ? 'Zusage: {Con}' : 'Warteliste: {Con}',
         note: decideMode === 'zusage' ? '{Zahlung} setzt Betrag, Verwendungszweck und euren Zahlungstext ein – bei Helfern und kostenlosen Anmeldungen „nichts zu überweisen“. Unten hängt die App den persönlichen Link zum Ansehen, Ändern und Stornieren an.'
           : 'Unten hängt die App den persönlichen Link zum Ansehen, Ändern und Stornieren an.' })

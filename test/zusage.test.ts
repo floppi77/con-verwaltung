@@ -113,3 +113,31 @@ it('Mail an eine einzelne Anmeldung: nur an Adressen dieser Anmeldung, Platzhalt
     expect(mails[0].body).toMatch(/^Hallo Ben, kurze Frage zu ZU-0002\./);
   } finally { globalThis.fetch = orig; }
 });
+
+it('Sammelzusage ist ein Schritt: bricht das Speichern ab, ändert sich nichts – wiederholen klappt dann für alle', async () => {
+  const { env } = await import('cloudflare:workers');
+  const admin = (await call('admin/login', { username: 'admin', password: 'geheim-genug-123' })).data.token, T = { token: admin }, C = 'c/zusage/';
+  const sign = (n: string) => call(C + 'anmeldung', { email: n + '@example.org', persons: [{ firstName: n, lastName: 'Gruppe', stay: 'day', days: [day(31)] }] });
+  for (const n of ['g1', 'g2', 'g3', 'g4', 'g5']) await sign(n);
+  const ids = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.filter((r: any) => /^g\d@/.test(r.email)).map((r: any) => r.id);
+  expect(ids).toHaveLength(5);
+  const orig = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : (input as Request).url;
+    return url.startsWith('https://script.google.com/') ? new Response('{"ok":true}') : orig(input as any, init);
+  }) as typeof fetch;
+  try {
+    // Fehler beim Einreihen der Mails erzwingen: nichts darf übernommen werden
+    await (env as any).DB.prepare("CREATE TRIGGER test_kaputt BEFORE INSERT ON mailing_recipients BEGIN SELECT RAISE(ABORT, 'kaputt'); END").run();
+    const bad = await call(C + 'orga/anmeldung/entscheiden', { decision: 'zusage', ids, subject: 'Zusage', body: 'Hallo {Vorname}' }, T);
+    expect(bad.status).toBeGreaterThanOrEqual(500);
+    let regs = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.filter((r: any) => ids.includes(r.id));
+    expect(regs.every((r: any) => r.status === 'pending')).toBe(true);
+    // repariert: noch einmal – alle fünf bekommen Status und Mailauftrag
+    await (env as any).DB.prepare('DROP TRIGGER test_kaputt').run();
+    const ok = await call(C + 'orga/anmeldung/entscheiden', { decision: 'zusage', ids, subject: 'Zusage', body: 'Hallo {Vorname}' }, T);
+    expect(ok.data).toMatchObject({ changed: 5, queued: 5, skipped: 0 });
+    regs = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.filter((r: any) => ids.includes(r.id));
+    expect(regs.every((r: any) => r.status === 'confirmed')).toBe(true);
+  } finally { globalThis.fetch = orig; }
+});
