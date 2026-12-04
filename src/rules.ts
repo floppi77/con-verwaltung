@@ -61,8 +61,9 @@ export const MAX_PLAYERS = 30, MAX_QUIZ = 100, MAX_WAITLIST = 20, DEFAULT_DURATI
 export const isQuiz = (g: string) => /kneipen\s*-?\s*quiz|pub\s*-?\s*quiz/i.test(g);
 export const isBotc = (g: string) => /clock\s*-?\s*tower|\bbotc\b/i.test(g);
 export const hasCoLead = (g: string) => isQuiz(g) || isBotc(g);
-export function maxPlayers(v: unknown, game: string, current = 0): number {
-  const n = Number(v), lim = isQuiz(game) ? MAX_QUIZ : MAX_PLAYERS;
+/** Plätze prüfen: normal bis 30; Kneipenquiz und eigene Spiele aus der Schnellauswahl der Con (big) bis 100. */
+export function maxPlayers(v: unknown, game: string, current = 0, big = false): number {
+  const n = Number(v), lim = isQuiz(game) || big ? MAX_QUIZ : MAX_PLAYERS;
   if (!Number.isInteger(n) || n < 1 || n > lim) bad('Bitte eine Spielerzahl zwischen 1 und ' + lim + ' wählen.' + (lim === MAX_PLAYERS ? ' Für mehr Plätze „Quiz“ wählen.' : ''));
   if (current && n < current) bad('Es sind schon ' + current + ' Personen angemeldet. Weniger Plätze gehen nicht.');
   return n;

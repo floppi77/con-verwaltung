@@ -6,6 +6,7 @@ import { DEFAULT_DURATION, duration, durationText, hasCoLead, isQuiz, line, make
 import { findPerson } from './people';
 import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from './names';
 import { pushTo } from './push';
+import { isCustomPick } from './quickpicks';
 import { whenText } from './tz';
 
 export interface TableRow {
@@ -92,7 +93,7 @@ export async function createTable(req: Request, env: Env, con: ConRow) {
   if (now >= r.overMs) fail(403, 'Die Con ist vorbei – neue Tische gibt es beim nächsten Mal.');
   const b = await readBody(req);
   const x = await tableInput(env, con, r, b);
-  const hostPlays = b.hostPlays === true, max = maxPlayers(b.maxPlayers, x.game, hostPlays ? 1 : 0);
+  const hostPlays = b.hostPlays === true, max = maxPlayers(b.maxPlayers, x.game, hostPlays ? 1 : 0, isCustomPick(con, x.game));
   if (x.startMs + x.dur * 60e3 <= now) fail(400, 'Diese Partie liegt bereits in der Vergangenheit.');
   if (x.startMs < r.startMs || x.startMs >= r.endMs) fail(400, 'Die Con läuft von ' + when(r.startMs, r) + ' bis ' + when(r.endMs, r) + '. Bitte eine Startzeit in diesem Zeitraum wählen.');
   const id = crypto.randomUUID();
@@ -126,7 +127,7 @@ export async function editTable(req: Request, env: Env, con: ConRow, id: string)
   const t = await loadTable(env, con, id), m = await manageOf(req, env, con, t), r = range(con);
   const b = await readBody(req);
   const x = await tableInput(env, con, r, b, t);
-  const c = await counts(env, t.id), max = maxPlayers(b.maxPlayers, x.game, c.players);
+  const c = await counts(env, t.id), max = maxPlayers(b.maxPlayers, x.game, c.players, isCustomPick(con, x.game));
   if (x.startMs + x.dur * 60e3 <= Date.now()) fail(400, 'Diese Uhrzeit liegt bereits in der Vergangenheit.');
   if (x.startMs !== t.start_ms && (x.startMs < r.startMs || x.startMs >= r.endMs)) fail(400, 'Die Con läuft von ' + when(r.startMs, r) + ' bis ' + when(r.endMs, r) + '.');
   const before: Record<string, string> = { Spiel: t.game, Tag: t.day, Zeit: t.clock, Dauer: durationText(t.duration_min), Raum: t.room || '–', [settingsOf(con).tableFields.extra.label || 'Feld']: t.extra || '–', Plätze: String(t.max_players), 'Mit-Leitung': t.co_lead || '–' };

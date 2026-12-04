@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, bump, requireOrga, settingsOf } from './con';
-import { MAX_PLAYERS, line, multiline } from './rules';
+import { MAX_QUIZ, line, multiline, nameKey } from './rules';
 
 /**
  * Schnellauswahl beim Tisch eröffnen (je Con, Orga und Admin): eingebaute Spiele an/aus und eigene Titel mit Symbol
@@ -30,6 +30,8 @@ export function quickPicksOf(c: ConRow): QuickPicks {
   };
 }
 /** Für die Pinnwand: die Knöpfe in Reihenfolge (eingebaute zuerst). */
+/** Ist das Spiel ein eigener Titel aus der Schnellauswahl dieser Con? (Dann bis zu 100 Plätze.) */
+export const isCustomPick = (c: ConRow, game: string) => { const k = nameKey(game); return !!k && quickPicksOf(c).custom.some(p => nameKey(p.title) === k); };
 export function quickButtons(c: ConRow) {
   // label: kurzer Knopftext (spart Platz); title: Spielname, der eingetragen wird (Sonderregeln hängen am Namen)
   const q = quickPicksOf(c), out: { key: string; title: string; label?: string; icon: string; durationMin?: number; maxPlayers?: number; description?: string; hostPlays?: boolean }[] = [];
@@ -49,7 +51,7 @@ function pickIn(v: Record<string, unknown>, i: number): QuickPick {
   const durationMin = Number(v.durationMin);
   if (!Number.isInteger(durationMin) || durationMin < 30 || durationMin > 300 || durationMin % 30) fail(400, 'Dauer' + no + ': 30 Minuten bis 5 Stunden in halben Stunden.');
   const maxPlayers = Number(v.maxPlayers);
-  if (!Number.isInteger(maxPlayers) || maxPlayers < 1 || maxPlayers > MAX_PLAYERS) fail(400, 'Plätze' + no + ': 1 bis ' + MAX_PLAYERS + '.');
+  if (!Number.isInteger(maxPlayers) || maxPlayers < 1 || maxPlayers > MAX_QUIZ) fail(400, 'Plätze' + no + ': 1 bis ' + MAX_QUIZ + '.');
   const id = /^[a-z0-9-]{6,40}$/.test(String(v.id ?? '')) ? String(v.id) : crypto.randomUUID();
   return { id, title, icon, durationMin, maxPlayers, description: multiline(v.description, 400), hostPlays: v.hostPlays !== false };
 }
@@ -57,7 +59,7 @@ function pickIn(v: Record<string, unknown>, i: number): QuickPick {
 /** Orga: Schnellauswahl lesen (mit Symbolen und den eingebauten Spielen zur Erklärung). */
 export async function quickPicksGet(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  return json({ ...quickPicksOf(con), icons: ICONS, builtinInfo: BUILTINS, maxCustom: MAX_CUSTOM, maxPlayers: MAX_PLAYERS });
+  return json({ ...quickPicksOf(con), icons: ICONS, builtinInfo: BUILTINS, maxCustom: MAX_CUSTOM, maxPlayers: MAX_QUIZ });
 }
 /** Orga: Schnellauswahl speichern (ganz: eingebaute an/aus und alle eigenen Titel in Reihenfolge). */
 export async function quickPicksSave(req: Request, env: Env, con: ConRow) {

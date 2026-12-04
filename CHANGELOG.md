@@ -7,6 +7,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - **Orga-Links wieder anzeigen:** Unter Admin › Orga-Links zeigt „Link anzeigen“ einen vergebenen Link erneut an (mit „Kopieren“). Gilt für Links, die ab diesem Update angelegt werden; sie werden dafür zusätzlich verschlüsselt gespeichert (Schlüssel aus dem Einrichtungscode). Ältere Links bleiben gültig, lassen sich aber nicht mehr anzeigen – bei Bedarf neu erstellen und den alten sperren.
 - **Allergie-Angaben löschen** (nur Admins): in der Anmeldeliste bei der Person und in der Küche bei jedem Eintrag ein „Löschen“ – für offensichtlich falsche oder Spaß-Einträge. In der Küche auch für Hinweise aus Essensabfragen.
 - **Schnellauswahl beim Tisch eröffnen kürzer:** Knöpfe „Quiz“, „BotC“ und „Filler“ (der volle Name wird weiterhin als Spiel eingetragen). Hinweise entsprechend: „Für mehr bitte „Quiz“ wählen.“
+- **Eigene Spiele in der Schnellauswahl: bis zu 100 Plätze** (bisher 30) – auch beim Tisch eröffnen mit diesem Spielnamen. Normale Spiele bleiben bei 30. Der Hinweis „Höchstens 16“ in der Verwaltung heißt jetzt klar „Bis zu 16 eigene Spiele“.
 
 ## 0.28.2 – Dezember 2026
 

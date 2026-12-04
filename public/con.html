@@ -1959,12 +1959,17 @@
   syncQuick();
   // Stepper
   let maxSp = 4;
-  const maxLimit = () => isQuizName($('spiel').value) ? MAX_QUIZ : MAX_NORMAL;
+  // Kneipenquiz und eigene Spiele aus der Schnellauswahl dieser Con: bis 100 Plätze
+  const isCustomPick = g => { // PRESETS steht weiter unten – erst zur Laufzeit lesen
+    const k = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    try { return !!k(g) && PRESETS.some(p => !['quiz', 'botc', 'filler'].includes(p.key) && k(p.title) === k(g)); } catch { return false; }
+  };
+  const maxLimit = () => isQuizName($('spiel').value) || isCustomPick($('spiel').value) ? MAX_QUIZ : MAX_NORMAL;
   const setMax = v => {
     const lim = maxLimit(); maxSp = Math.min(lim, Math.max(1, Math.round(Number(v)) || 1));
     $('maxSpieler').value = maxSp; $('maxSpieler').max = lim;
     $('max-minus').disabled = maxSp <= 1; $('max-plus').disabled = maxSp >= lim;
-    $('max-help').textContent = 'Höchstens '+lim+' Plätze'+(lim === MAX_QUIZ ? ' beim Kneipenquiz.' : '. Für mehr bitte „Quiz“ wählen.');
+    $('max-help').textContent = 'Höchstens '+lim+' Plätze'+(lim === MAX_QUIZ ? (isQuizName($('spiel').value) ? ' beim Kneipenquiz.' : '.') : '. Für mehr bitte „Quiz“ wählen.');
   };
   $('max-minus').addEventListener('click', () => setMax(maxSp - 1)); $('max-plus').addEventListener('click', () => setMax(maxSp + 1));
   $('maxSpieler').addEventListener('change', () => setMax($('maxSpieler').value));

@@ -379,7 +379,7 @@ export function pinSections(k) {
         help('Beim „Tisch eröffnen“ stehen diese Knöpfe über dem Spielnamen. Ein Tipp füllt Titel und Standardwerte aus; alles lässt sich danach noch ändern.'),
         toggle('quiz'), toggle('botc'), toggle('filler')),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Eigene Spiele für diese Con' }),
-        help('Z. B. ein Turnier, eine feste Demo-Runde oder ein Lieblingsspiel der Con: mit Symbol, Dauer, Plätzen, Beschreibung und ob der Ersteller mitspielt. Höchstens ' + qp.maxCustom + '. Gilt nur für diese Con – „Neue Con aus Vorlage“ übernimmt die Liste.'),
+        help('Z. B. ein Turnier, eine feste Demo-Runde oder ein Lieblingsspiel der Con: mit Symbol, Dauer, Plätzen, Beschreibung und ob der Ersteller mitspielt. Bis zu ' + qp.maxCustom + ' eigene Spiele. Gilt nur für diese Con – „Neue Con aus Vorlage“ übernimmt die Liste.'),
         el('div', { class: 'types' }, rows.length ? rows : help('Noch keine eigenen Spiele.')),
         qpEdit && qpEdit.index === -1 ? qpForm() : qp.custom.length < qp.maxCustom ? el('div', { class: 'actions' }, btn('+ Eigenes Spiel hinzufügen', 'btn-soft', () => { qpEdit = { index: -1, title: '', icon: '🎲', durationMin: 120, maxPlayers: 4, description: '', hostPlays: true }; rerender(); })) : null));
   }
