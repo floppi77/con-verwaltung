@@ -9,6 +9,24 @@ import { iconSvg, palette, themeCss, themeOf } from './theme';
 
 export { ConHub } from './hub';
 
+/**
+ * Sicherheits-Header für alles, was der Worker ausliefert (statische Dateien: public/_headers, gleiche Werte).
+ * Kein Einbetten in fremde Seiten (Clickjacking), kein Raten des Dateityps, keine Adresse (mit Orga-Link-Schlüssel) an fremde Seiten.
+ */
+export const SECURITY_HEADERS: Record<string, string> = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  'referrer-policy': 'same-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+};
+function secured(res: Response): Response {
+  if (res.status === 101 || res.webSocket) return res; // Live-Verbindung unverändert durchreichen
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
+
 /** Seite für eine Con-Adresse, die es nicht gibt (Tippfehler, gelöschte Con). */
 function notFoundPage(): Response {
   const html = '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">' +
@@ -36,8 +54,7 @@ function themeFrom(settings?: string | null): string {
 const conTheme = async (env: Env, slug: string) =>
   themeFrom((await env.DB.prepare('SELECT settings FROM cons WHERE slug = ?').bind(slug).first<{ settings: string }>())?.settings);
 
-export default {
-  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
       try { return await handleApi(req, { ...env, CTX: ctx, ORIGIN: url.origin }); }
@@ -75,6 +92,11 @@ export default {
     }
     // Normalerweise liefert Cloudflare die Dateien direkt aus; das hier ist nur die Rückfallebene.
     return env.ASSETS.fetch(req);
+}
+
+export default {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    return secured(await handle(req, env, ctx));
   },
   /** Zeitgesteuert (alle 20 Minuten): wartende Rundmails, dann Einladungen in kleinen Portionen verschicken. */
   async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext) {

@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.32.3 – Dezember 2026
+
+- **Sicherheits-Header** für alle Seiten: Die Verwaltung lässt sich nicht mehr in fremde Seiten einbetten (Schutz vor Clickjacking), Browser raten keine Dateitypen, und Adressen – z. B. mit Orga-Link-Schlüssel – gehen nicht an fremde Seiten (Referrer-Policy `same-origin`). Kamera, Mikrofon und Standort sind gesperrt (die App braucht sie nicht).
+- **Unbekannte Adressen** zeigen „Diese Seite gibt es nicht“ statt der Startseite.
+- **Barrierefreiheit:** Im Anmeldeformular sind „Wie kommst du?“, „Zimmer“ und „Ernährung“ für Screenreader mit ihrer Frage verbunden (bei Begleitpersonen mit Namen). „Alle hier auswählen“ in den Anmeldungen ist auf dem Handy leichter zu treffen.
+- **Sicherheit melden:** neue `SECURITY.md` – Lücken bitte privat über GitHub melden.
+- Planungsdokumente vom Dezember liegen jetzt unter `docs/archiv/`.
+
 ## 0.32.2 – Dezember 2026
 
 - **Automatische Prüfung auf GitHub** (Workflow „Prüfen“): bei jedem Push und Pull Request TypeScript, Syntax aller Browser-Skripte (auch der Skripte in den HTML-Seiten) und alle Tests. Läuft nur im Original-Projekt. Neu dafür: `npm run check:js`.

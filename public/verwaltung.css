@@ -73,6 +73,7 @@
 .seg label:has(input:checked){background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
 .seg label:has(input:focus-visible){outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:2px}
 .checks{display:flex;flex-wrap:wrap;gap:8px 18px}
+label.checks{align-items:center;min-height:44px;font-weight:600;cursor:pointer}
 .checks label{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600}
 .checks input{width:22px;height:22px;accent-color:var(--brand)}
 .sub{padding-left:14px;border-left:3px solid var(--border);display:grid;gap:12px}

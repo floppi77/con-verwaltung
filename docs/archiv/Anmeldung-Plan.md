@@ -1,5 +1,7 @@
 # Con-Anmeldung – Konzept (Phase 9)
 
+> **Archiv:** Planungsstand von Anfang Dezember 2026, nicht mehr gepflegt. Was die App heute kann, steht im [README](../../README.md) und im [CHANGELOG](../../CHANGELOG.md).
+
 Stand: 2.12.2026, Wunsch des Users. 9a–9f und die Verknüpfung Anmeldung–Pinnwand fertig (2.12.2026). Entscheidungen unten.
 
 ## Ziel

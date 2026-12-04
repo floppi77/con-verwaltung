@@ -1,5 +1,7 @@
 # Umzugsplan Spieltisch-Pinnwand 2027
 
+> **Archiv:** Planungsstand von Anfang Dezember 2026, nicht mehr gepflegt. Was die App heute kann, steht im [README](../../README.md) und im [CHANGELOG](../../CHANGELOG.md).
+
 Stand: 1. Dezember 2026 · Ausgangslage: Apps-Script-Web-App v35 (VPS Con 2026), Daten im Google Sheet.
 
 ## Ziele

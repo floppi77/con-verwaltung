@@ -1,0 +1,7 @@
+# Sicherheits-Header für die statischen Dateien (der Worker setzt dieselben für /c/* und /api/*, siehe src/index.ts).
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+  Referrer-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()

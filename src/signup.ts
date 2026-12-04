@@ -277,7 +277,7 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
 const later = (env: Env, job: Promise<unknown>) => { if (env.CTX) env.CTX.waitUntil(job); else return job; };
 
 /* ---------- Öffentlich ---------- */
-export async function signupForm(req: Request, env: Env, con: ConRow) {
+export async function signupForm(_req: Request, env: Env, con: ConRow) {
   const [s, types, use] = await Promise.all([loadRegSettings(env, con), typesOf(env, con), usage(env, con)]);
   const r = range(con), w = windowOf(s, con), state = stateOf(s, con), cs = settingsOf(con);
   const days = r.days.map(d => d.date);
