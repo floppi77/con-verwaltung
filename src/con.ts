@@ -7,6 +7,8 @@ import { themeOf } from './theme';
 export interface ConRow {
   id: string; slug: string; name: string; subtitle: string; first_day: string; last_day: string;
   start_time: string; end_time: string; time_zone: string; status: string; settings: string; rev: number;
+  /** seit wann im Archiv (ms), sonst null */
+  archived_ms?: number | null;
 }
 export interface ConSettings {
   /** Mitspielen/Warteliste nur zwischen Beginn und Ende (Orga immer). Standard an. */
@@ -88,7 +90,7 @@ export function archiveAtMs(c: ConRow): number | null {
   return range(c).endMs + ARCHIVE_CON_AFTER_MS;
 }
 export const dueForArchive = (c: ConRow, now = Date.now()) => { const at = archiveAtMs(c); return at !== null && now >= at; };
-const archiveStmt = (env: Env, id: string) => env.DB.prepare("UPDATE cons SET status = 'archived', rev = rev + 1 WHERE id = ? AND status = 'active'").bind(id);
+const archiveStmt = (env: Env, id: string) => env.DB.prepare("UPDATE cons SET status = 'archived', archived_ms = ?, rev = rev + 1 WHERE id = ? AND status = 'active'").bind(Date.now(), id);
 /** Alle fälligen Cons archivieren (Zeitplan und Startseite). */
 export async function autoArchive(env: Env): Promise<number> {
   const { results } = await env.DB.prepare("SELECT * FROM cons WHERE status = 'active' AND last_day < ?").bind(new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10)).all<ConRow>();
@@ -97,6 +99,53 @@ export async function autoArchive(env: Env): Promise<number> {
   return due.length;
 }
 export const ARCHIVED_MSG = 'Diese Con ist vorbei. Ihre Daten sind nicht mehr einsehbar.';
+
+/* ---------- Archivierte Cons automatisch löschen (auf Wunsch eines Admins) ---------- */
+/** Nach wie vielen Monaten im Archiv eine Con gelöscht wird (0 = nie, Standard). */
+export async function archiveDeleteMonths(env: Env): Promise<number> {
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'archive_delete_months'").first<{ value: string }>();
+  const n = Number(r?.value || 0);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+/** Löschtermin einer archivierten Con (null: wird nicht automatisch gelöscht). */
+export function deleteAtMs(c: Pick<ConRow, 'status'> & { archived_ms?: number | null }, months: number): number | null {
+  if (!months || c.status !== 'archived' || !c.archived_ms) return null;
+  const d = new Date(c.archived_ms); d.setUTCMonth(d.getUTCMonth() + months);
+  return d.getTime();
+}
+/** Con endgültig löschen – mit allen Anmeldungen, Tischen, Personen, Nachrichten (Konten der Teilnehmenden bleiben). */
+export function deleteConStmts(env: Env, id: string): D1PreparedStatement[] {
+  return [
+    env.DB.prepare('DELETE FROM mailing_recipients WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM mailings WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM registrants WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM registrations WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM lodgings WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM lodging_types WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM reg_settings WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM activity WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM seen WHERE con_id = ?').bind(id),
+    env.DB.prepare("DELETE FROM sessions WHERE kind = 'orga' AND con_id = ?").bind(id),
+    env.DB.prepare('DELETE FROM lockouts WHERE key LIKE ? OR key LIKE ? OR key LIKE ?').bind('pin:' + id + ':%', 'pinday:' + id + ':%', 'orga:' + id + ':%'),
+    // Reihenfolge wegen Verweisen: erst Nachrichten/Plätze/Tische, dann Personen, zuletzt die Con
+    env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM market_items WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM game_interest WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM brought_games WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM game_tables WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM people WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM cons WHERE id = ?').bind(id),
+  ];
+}
+/** Zeitplan: archivierte Cons löschen, deren Löschtermin vorbei ist (nur wenn ein Admin das eingeschaltet hat). */
+export async function autoDeleteArchived(env: Env, now = Date.now()): Promise<string[]> {
+  const months = await archiveDeleteMonths(env);
+  if (!months) return [];
+  const { results } = await env.DB.prepare("SELECT id, slug, status, archived_ms FROM cons WHERE status = 'archived' AND archived_ms IS NOT NULL").all<{ id: string; slug: string; status: string; archived_ms: number }>();
+  const due = results.filter(c => { const at = deleteAtMs(c, months); return at !== null && now >= at; });
+  for (const c of due) await env.DB.batch(deleteConStmts(env, c.id));
+  return due.map(c => c.slug);
+}
 
 /** Orga-Recht für diese Con: Admin der Instanz oder Orga-Zugang der Con. */
 export async function orgaOf(req: Request, env: Env, con: ConRow): Promise<{ admin: boolean; orga: boolean }> {

@@ -6,7 +6,7 @@ import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, ver
 import { conInput, password, text } from './validate';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { handleConApi } from './conapi';
-import { archiveAtMs, autoArchive, dueForArchive, type ConRow } from './con';
+import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, type ConRow } from './con';
 import { pushKey } from './push';
 import { getMailCfg, mailBudget, mailCfg, saveMailCfg, sendMail, testMail } from './mail';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
@@ -471,7 +471,19 @@ const routes: Record<string, Handler> = {
     // Entwürfe und archivierte Cons sieht nur der Admin
     const { results } = await env.DB.prepare(
       `SELECT * FROM cons ${admin ? '' : "WHERE status = 'active'"} ORDER BY first_day DESC, name`).all<ConRow>();
-    return json({ cons: results.map(c => ({ ...publicCon(c), ...(admin ? { archiveAtMs: archiveAtMs(c) } : {}) })) });
+    const months = admin ? await archiveDeleteMonths(env) : 0;
+    return json({ cons: results.map(c => ({ ...publicCon(c), ...(admin ? { archiveAtMs: archiveAtMs(c), deleteAtMs: deleteAtMs(c, months) } : {}) })),
+      ...(admin ? { archiveDeleteMonths: months } : {}) });
+  },
+
+  /** Admin: archivierte Cons nach … Monaten automatisch löschen (0 = nie). */
+  'POST /api/admin/archiv-loeschen': async (req, env) => {
+    await requireAdmin(req, env);
+    const n = Number((await readBody(req)).months ?? 0);
+    if (!Number.isInteger(n) || n < 0 || n > 60) throw new ApiError(400, 'Bitte 0 (nie) oder eine Zahl von Monaten wählen.');
+    if (n) await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('archive_delete_months', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(n)).run();
+    else await env.DB.prepare("DELETE FROM settings WHERE key = 'archive_delete_months'").run();
+    return json({ ok: true, months: n });
   },
 
   /** Neue Con; mit copyFrom (Kürzel einer bestehenden Con) werden Räume, Aussehen und Einstellungen übernommen. */
@@ -509,8 +521,9 @@ const routes: Record<string, Handler> = {
     if (!c) throw new ApiError(404, 'Diese Con gibt es nicht.');
     // Wieder aktiv nach dem automatischen Archivieren: bewusst sichtbar lassen (sonst gleich wieder archiviert)
     const keep = status === 'active' && dueForArchive({ ...c, status: 'active', settings: JSON.stringify({ ...JSON.parse(c.settings || '{}'), keepActive: false }) } as ConRow);
-    await env.DB.prepare(`UPDATE cons SET status = ?, rev = rev + 1, settings = ${keep ? "json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.keepActive', json('true'))" : "json_remove(COALESCE(NULLIF(settings, ''), '{}'), '$.keepActive')"} WHERE id = ?`)
-      .bind(status, c.id).run();
+    // archived_ms: seit wann im Archiv (für das automatische Löschen); beim Verlassen des Archivs wieder leer
+    await env.DB.prepare(`UPDATE cons SET status = ?, archived_ms = CASE WHEN ? = 'archived' THEN COALESCE(archived_ms, ?) ELSE NULL END, rev = rev + 1, settings = ${keep ? "json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.keepActive', json('true'))" : "json_remove(COALESCE(NULLIF(settings, ''), '{}'), '$.keepActive')"} WHERE id = ?`)
+      .bind(status, status, Date.now(), c.id).run();
     return json({ ok: true, status });
   },
 
@@ -521,27 +534,7 @@ const routes: Record<string, Handler> = {
     if (String(b.confirm ?? '').trim().toLowerCase() !== slug) throw new ApiError(400, 'Zur Bestätigung bitte das Kürzel „' + slug + '“ eintippen.');
     const c = await env.DB.prepare('SELECT id FROM cons WHERE slug = ?').bind(slug).first<{ id: string }>();
     if (!c) throw new ApiError(404, 'Diese Con gibt es nicht.');
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM mailing_recipients WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM mailings WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM registrants WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM registrations WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM lodgings WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM lodging_types WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM reg_settings WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM activity WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM seen WHERE con_id = ?').bind(c.id),
-      env.DB.prepare("DELETE FROM sessions WHERE kind = 'orga' AND con_id = ?").bind(c.id),
-      env.DB.prepare('DELETE FROM lockouts WHERE key LIKE ? OR key LIKE ? OR key LIKE ?').bind('pin:' + c.id + ':%', 'pinday:' + c.id + ':%', 'orga:' + c.id + ':%'),
-      // Reihenfolge wegen Verweisen: erst Nachrichten/Plätze/Tische, dann Personen, zuletzt die Con
-      env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM market_items WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM game_interest WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM brought_games WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM game_tables WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM people WHERE con_id = ?').bind(c.id),
-      env.DB.prepare('DELETE FROM cons WHERE id = ?').bind(c.id),
-    ]);
+    await env.DB.batch(deleteConStmts(env, c.id));
     return json({ ok: true });
   },
 };

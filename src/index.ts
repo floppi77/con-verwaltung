@@ -4,7 +4,7 @@ import { errorResponse } from './http';
 import { processInvites } from './invites';
 import { processMailings } from './rundmail';
 import { processAccess } from './accounts';
-import { autoArchive } from './con';
+import { autoArchive, autoDeleteArchived } from './con';
 import { iconSvg, palette, themeCss, themeOf } from './theme';
 
 export { ConHub } from './hub';
@@ -83,6 +83,7 @@ export default {
       try { const r = await processInvites(env); if (r.sent || r.failed) console.log('Einladungen', JSON.stringify(r)); } catch (e) { console.error('Einladungen', e); }
       try { const r = await processAccess(env); if (r.sent || r.failed) console.log('Zugang', JSON.stringify(r)); } catch (e) { console.error('Zugang', e); }
       try { const n = await autoArchive(env); if (n) console.log('Archiviert', n); } catch (e) { console.error('Archiv', e); }
+      try { const gone = await autoDeleteArchived(env); if (gone.length) console.log('Archiv gelöscht', gone.join(', ')); } catch (e) { console.error('Archiv löschen', e); }
       // Datensparsamkeit: Sperr-Einträge (enthalten IP-Adressen) und alte Tageszähler nach 24 Stunden löschen
       try { await env.DB.prepare('DELETE FROM lockouts WHERE locked_until < ?1 AND last_ms < ?1').bind(Date.now() - 864e5).run(); } catch (e) { console.error('Aufräumen', e); }
     })());

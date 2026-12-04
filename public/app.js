@@ -6,7 +6,7 @@ const store = {
   get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* privates Fenster */ } },
 };
-let status = null, cons = [], adminToken = store.get(KEY_ADMIN);
+let status = null, cons = [], adminToken = store.get(KEY_ADMIN), archiveMonths = 0;
 
 /* ---------- Helfer ---------- */
 function el(tag, attrs, ...kids) {
@@ -131,7 +131,23 @@ function conCard(c) {
     el('span', { class: 'when', text: rangeTxt(c) + ' · ' + c.startTime + ' bis ' + c.endTime + ' Uhr' }),
     el('span', { class: 'slug', text: '/c/' + c.slug }),
     adminToken && c.archiveAtMs && c.lastDay < today() ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.archiveAtMs).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' archiviert – danach sieht sie nur noch der Admin.' }) : null,
+    adminToken && c.deleteAtMs ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.deleteAtMs).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' }) + ' endgültig gelöscht.' }) : null,
     adminToken ? adminActions(c) : null);
+}
+/** Admin: archivierte Cons nach 3 Monaten automatisch löschen – ein- und ausschaltbar. */
+const ARCHIVE_MONTHS = 3;
+function archiveDeleteCard() {
+  const on = archiveMonths > 0;
+  const set = async months => {
+    if (months && !confirm('Archivierte Cons ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren automatisch löschen?\n\nGelöscht wird jeweils die ganze Con: Anmeldungen, Tische, Pinnwand – auch die Einwilligungen für Einladungen aus dieser Con. Teilnehmer-Konten bleiben. Das lässt sich nicht rückgängig machen.')) return;
+    try { await api('admin/archiv-loeschen', { months }); toast(months ? 'Eingeschaltet.' : 'Ausgeschaltet – archivierte Cons bleiben.'); await load(); } catch (e) { toast(e.message); }
+  };
+  return el('div', { class: 'note', style: 'display:grid;gap:8px;margin:0 0 14px' },
+    el('div', null, el('b', { text: 'Archivierte Cons automatisch löschen: ' + (on ? 'an (nach ' + archiveMonths + ' Monaten)' : 'aus') })),
+    el('p', { class: 'help', style: 'margin:0', text: on
+      ? 'Jede archivierte Con wird ' + archiveMonths + ' Monate nach dem Archivieren mit allen Daten gelöscht (Anmeldungen, Tische, Pinnwand, Einwilligungen für Einladungen). Der Termin steht bei der Con. „Wieder aktiv“ hält sie an.'
+      : 'Archivierte Cons bleiben, bis du sie selbst löschst. Eingeschaltet wird jede ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren mit allen Daten gelöscht.' }),
+    el('div', null, el('button', { class: 'btn btn-sm ' + (on ? 'btn-ghost' : 'btn-soft'), type: 'button', text: on ? 'Ausschalten' : 'Einschalten (nach ' + ARCHIVE_MONTHS + ' Monaten)', onclick: () => set(on ? 0 : ARCHIVE_MONTHS) })));
 }
 /* Admin-Knöpfe je Con: Verwaltung (dort auch Orga-Links), Status, Löschen */
 function adminActions(c) {
@@ -166,6 +182,7 @@ function renderHome(main) {
     ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts, null, 'Keine Entwürfe. Eine neue Con ist zuerst ein Entwurf – nur Admin und Orga sehen sie, bis du sie veröffentlichst.') : []),
     ...sec('Vergangene Cons', past, null, 'Gerade keine. Nach dem Ende bleibt eine Con hier noch eine Woche für alle sichtbar, dann wird sie archiviert.'),
     ...(admin ? sec('Archivierte Cons (nur für Admins sichtbar)', archived, null, 'Noch keine. Eine Woche nach dem Ende wird eine Con automatisch archiviert – oder vorher hier mit „Archivieren“. Alle anderen sehen dann nur noch, dass sie vorbei ist.') : []),
+    admin ? archiveDeleteCard() : null,
     admin ? updateCard() : null,
     admin ? mailCard() : null,
     admin ? themeCard() : null,
@@ -575,7 +592,8 @@ async function load() {
   try {
     status = await api('status');
     if (adminToken && status.setupDone && !(await api('admin/me')).admin) { adminToken = ''; store.set(KEY_ADMIN, ''); }
-    cons = status.setupDone ? (await api('cons')).cons : [];
+    const cr = status.setupDone ? await api('cons') : { cons: [] };
+    cons = cr.cons; archiveMonths = cr.archiveDeleteMonths || 0;
     $('title').textContent = status.instanceName || 'Con-Verwaltung';
     $('subtitle').textContent = status.setupDone ? 'Spieltische, Infos und Essen für eure Cons' : 'Ersteinrichtung';
     $('foot').textContent = 'Con-Verwaltung ' + status.version;

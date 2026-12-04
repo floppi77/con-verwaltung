@@ -74,7 +74,7 @@ Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
 - **Anmeldedaten** löschen wir spätestens [3] Monate nach der Con.
 - **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].
 - **Für Einladungen** behalten wir deinen Namen und deine E-Mail-Adresse, wenn du eingewilligt hast, bis du die Einwilligung widerrufst.
-- **Pinnwand-Daten** sind eine Woche nach der Con nur noch für den Admin sichtbar (Archiv) und werden spätestens [3] Monate nach der Con gelöscht.
+- **Pinnwand-Daten** sind eine Woche nach der Con nur noch für den Admin sichtbar (Archiv) und werden spätestens [3] Monate nach der Con gelöscht. [Falls „Archivierte Cons automatisch löschen“ eingeschaltet ist: Die ganze Con mit allen Daten wird 3 Monate nach dem Archivieren automatisch gelöscht.]
 - **Dein Pinnwand-Konto** bleibt für künftige Cons bestehen, bis du es löschst (auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“) oder uns bittest, es zu löschen. So musst du dich nicht jedes Jahr neu einrichten. [Optional, falls ihr das von Hand unter Verwaltung › Admin › Teilnehmer-Konten erledigt: Konten, die 3 Jahre nicht benutzt wurden, löschen wir.]
 - **Sperr-Einträge mit IP-Adresse:** spätestens 24 Stunden nach Ablauf der Sperre.
 

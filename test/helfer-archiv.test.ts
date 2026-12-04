@@ -93,3 +93,35 @@ it('Unbekannte Con-Adresse: nur ein Hinweis mit Rückweg, keine Pinnwand', async
     expect(html).not.toMatch(/Tisch eröffnen/);
   }
 });
+
+it('Archivierte Cons automatisch löschen: nur auf Admin-Wunsch, ab dem Archivieren gezählt, „Wieder aktiv“ hält an', async () => {
+  const { env } = await import('cloudflare:workers');
+  const { autoDeleteArchived } = await import('../src/con');
+  const DB = (env as any).DB as D1Database;
+  const mk = async (slug: string) => { await call('cons', { name: slug, slug, firstDay: day(-200), lastDay: day(-198), startTime: '10:00', endTime: '12:00', status: 'active' }, T()); await call('cons/status', { slug, status: 'archived' }, T()); };
+  await mk('archiv-alt'); await mk('archiv-neu'); await mk('archiv-zurueck');
+  const month = 31 * 864e5;
+  await DB.prepare("UPDATE cons SET archived_ms = ? WHERE slug IN ('archiv-alt', 'archiv-zurueck')").bind(Date.now() - 4 * month).run();
+  await DB.prepare("UPDATE cons SET archived_ms = ? WHERE slug = 'archiv-neu'").bind(Date.now() - 2 * month).run();
+  // aus (Standard): nichts passiert, kein Löschtermin
+  expect(await autoDeleteArchived(env as any)).toEqual([]);
+  let list = (await call('cons', undefined, T())).data;
+  expect(list.archiveDeleteMonths).toBe(0);
+  expect(list.cons.find((c: any) => c.slug === 'archiv-alt').deleteAtMs).toBeNull();
+  // nur Admins dürfen einschalten
+  expect((await call('admin/archiv-loeschen', { months: 3 })).status).toBe(401);
+  expect((await call('admin/archiv-loeschen', { months: 3 }, T())).data.months).toBe(3);
+  list = (await call('cons', undefined, T())).data;
+  expect(list.archiveDeleteMonths).toBe(3);
+  expect(list.cons.find((c: any) => c.slug === 'archiv-neu').deleteAtMs).toBeGreaterThan(Date.now());
+  // „Wieder aktiv“: kein Löschtermin mehr
+  await call('cons/status', { slug: 'archiv-zurueck', status: 'active' }, T());
+  expect(await autoDeleteArchived(env as any)).toEqual(['archiv-alt']);
+  const slugs = (await call('cons', undefined, T())).data.cons.map((c: any) => c.slug);
+  expect(slugs).not.toContain('archiv-alt');
+  expect(slugs).toContain('archiv-neu');
+  expect(slugs).toContain('archiv-zurueck');
+  // ausschalten
+  expect((await call('admin/archiv-loeschen', { months: 0 }, T())).data.months).toBe(0);
+  expect(await autoDeleteArchived(env as any, Date.now() + 12 * month)).toEqual([]);
+});

@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.27.0 – Dezember 2026
+
+- Behoben: Archivierte Cons ließen sich auch als Admin nicht mehr öffnen („Diese Con ist vorbei …“). Eine Nebenanfrage der Pinnwand ohne Admin-Anmeldung löste den Hinweis aus; jetzt zeigt ihn nur noch die Pinnwand selbst, und ein gleichzeitig gespeicherter Orga-Zugang steht dem Admin nicht mehr im Weg.
+- **Archivierte Cons automatisch löschen** (Startseite, unter „Archivierte Cons“, nur Admins): eingeschaltet wird jede archivierte Con **3 Monate nach dem Archivieren** mit allen Daten gelöscht – Anmeldungen, Tische, Pinnwand, auch die Einwilligungen für Einladungen aus dieser Con; Teilnehmer-Konten bleiben. Der Termin steht bei jeder archivierten Con; „Wieder aktiv“ hält ihn an. Standard: aus. Schon archivierte Cons zählen ab dem Update.
+- Anleitungen, README und Datenschutz-Vorlage nachgezogen.
+
 ## 0.26.1 – Dezember 2026
 
 - Zimmerplan und Vorschlag: Zeichen statt Buchstaben – ♀️ weiblich, ♂️ männlich, ⚧️ divers (? = keine Angabe), 🚭 Nichtraucher, 🚬 Raucher.

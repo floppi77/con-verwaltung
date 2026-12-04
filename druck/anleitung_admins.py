@@ -157,7 +157,8 @@ def build():
         ('Laufende und kommende Cons', 'Für alle sichtbar. Hier oben auch <b>„+ Neue Con“</b>.'),
         ('Entwürfe', 'Nur Admins und Orga sehen sie. Jede neue Con ist erst ein Entwurf – mit <b>„Veröffentlichen“</b> wird sie sichtbar.'),
         ('Vergangene Cons', 'Nach dem Ende bleibt eine Con <b>eine Woche</b> für alle sichtbar (z. B. für die Statistik).'),
-        ('Archivierte Cons', 'Danach wird sie <b>automatisch archiviert</b>: nur noch Admins sehen sie, alle anderen nur „Diese Con ist vorbei“.'),
+        ('Archivierte Cons', 'Danach wird sie <b>automatisch archiviert</b>: nur noch Admins sehen sie, alle anderen nur „Diese Con ist vorbei“. '
+                             'Auf Wunsch (Startseite) werden archivierte Cons <b>nach 3 Monaten</b> mit allen Daten gelöscht.'),
         ('Knöpfe je Con', '<b>Verwaltung</b> · <b>Veröffentlichen</b> / <b>Als Entwurf</b> · <b>Archivieren</b> / <b>Wieder aktiv</b> · '
                           '<b>Löschen</b> (nur mit Eingabe des Kürzels – löscht alles endgültig).'),
         ('Darunter', 'E-Mail-Versand (einrichten/ändern), Hinweise zu Updates und das Farbschema der Startseite.'),

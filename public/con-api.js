@@ -38,7 +38,12 @@ window.createConBackend = function (slug, opts) {
     catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
     let data = {};
     try { data = await res.json(); } catch { /* leer */ }
-    if (res.status === 410 && data.archived) showArchived(data.error);
+    if (res.status === 410 && data.archived) {
+      // Archiviert: nur der Admin darf noch hinein. Lag ein Orga-Zugang vorn, mit dem Admin-Zugang noch einmal versuchen.
+      if (bearer && adminToken() && bearer !== adminToken() && !o.retried) return req(method, path, body, { ...o, bearer: adminToken(), retried: true });
+      // Den Hinweis „vorbei“ nur, wenn die Pinnwand selbst nicht geladen werden darf – nicht bei Nebenanfragen ohne Anmeldung (z. B. „gesehen“)
+      if (path.split('?')[0] === 'board') showArchived(data.error);
+    }
     // Con gibt es nicht (mehr) oder ist ein Entwurf: statt leerer Pinnwand nur ein Hinweis (Orga-Link: erst anmelden lassen)
     if (res.status === 404 && method === 'GET' && path === 'board' && !orgaAuth() && !/[?&]admin=/.test(location.search))
       showGone('Diese Con gibt es nicht', 'Vielleicht ist die Adresse vertippt, oder die Con wurde gelöscht. Auf der Startseite stehen alle aktuellen Cons.', '🔍');
