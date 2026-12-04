@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.25.1 – Dezember 2026
+
+- „Zimmerart bei der Anmeldung wählen“: Die Erklärung zeigt immer beide Fälle – „An“ und „Aus“ je in einer eigenen Zeile, der eingestellte ist markiert (✓). Kürzer und ohne Verweise.
+
 ## 0.25.0 – Dezember 2026
 
 - **Preisfelder passend zur Verpflegung:** Unter „Verpflegung & Preise“ erscheinen nur die Felder, die gebraucht werden – für Übernachtung und Tagesgäste gleich: Verpflegung „immer dabei“ → **ein Preis inkl. Verpflegung**; „wählbar“ → **Preis ohne und Preis mit Verpflegung**; keine Verpflegung → ein Preis. Die Felder wechseln sofort mit der Auswahl, die Beispiele rechnen mit.

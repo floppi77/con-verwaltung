@@ -121,8 +121,12 @@ function field(label, input, hint, opt) {
 }
 function sw(title, sub, get, set) {
   const i = el('input', { type: 'checkbox', role: 'switch', 'aria-label': title, checked: get(), onchange: () => { set(i.checked); changed(); } });
-  return el('label', { class: 'switch' }, el('span', null, el('b', { text: title }), sub ? el('small', { text: sub }) : null), i);
+  return el('label', { class: 'switch' }, el('span', null, el('b', { text: title }), typeof sub === 'string' ? el('small', { text: sub }) : sub || null), i);
 }
+/** Erklärung für beide Stellungen eines Schalters, je eine Zeile; die aktuelle ist markiert. */
+const onOff = (on, onText, offText) => el('small', { class: 'sw-opts' },
+  el('span', { class: on ? 'cur' : null }, el('b', { text: (on ? '✓ ' : '') + 'An: ' }), onText),
+  el('span', { class: on ? null : 'cur' }, el('b', { text: (on ? '' : '✓ ') + 'Aus: ' }), offText));
 function seg(name, options, get, set) {
   return el('div', { class: 'seg', role: 'radiogroup' }, options.map(([v, t]) =>
     el('label', null, el('input', { type: 'radio', name, value: v, checked: get() === v, onchange: () => { set(v); changed(); } }), t)));
@@ -294,9 +298,9 @@ function secRooms() {
     el('div', { class: 'card vw-sec' },
       sw('Tagesgäste', 'Anmeldung ohne Übernachtung, Tage einzeln wählbar.', () => draft.dayGuests, v => { draft.dayGuests = v; }),
       sw('Übernachtung', 'Anmeldung mit Zimmer; Nächte einzeln wählbar (' + data.nights.map(fmtDate).join(', ') + ').', () => draft.overnight, v => { draft.overnight = v; }),
-      draft.overnight ? sw('Zimmerart bei der Anmeldung wählen', draft.roomChoice !== false
-        ? 'An: Teilnehmende wählen eine Zimmerart (Preise unter „Verpflegung & Preise“: je Zimmerart oder einer für alle). Aus: nur „Übernachtung“ und Wunsch-Zimmerpartner; Preis pro Nacht unter „Verpflegung & Preise“, die Zimmer ordnest du zu (Zimmerplan › „Automatisch zuordnen“).'
-        : 'Aus: Bei der Anmeldung gibt es nur „Übernachtung“ und Wunsch-Zimmerpartner. Preis pro Nacht unter „Verpflegung & Preise“. Die Zimmer ordnest du zu (Zimmerplan › „Automatisch zuordnen“).',
+      draft.overnight ? sw('Zimmerart bei der Anmeldung wählen', onOff(draft.roomChoice !== false,
+          'Teilnehmende wählen eine Zimmerart. Ist eine Art voll, steht dort „ausgebucht“. Der Preis gilt je Zimmerart oder einer für alle.',
+          'Teilnehmende wählen nur „Übernachtung“ und können einen Wunsch-Zimmerpartner angeben. Es gilt ein Preis für alle. Die Zimmer verteilst du im Zimmerplan, auf Wunsch automatisch.'),
         () => draft.roomChoice !== false, v => { draft.roomChoice = v; }) : null),
     draft.overnight ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Zimmerarten' }),
