@@ -468,11 +468,66 @@ export function pinSections(k) {
     return el('div', { class: 'vw-sec' },
       allergyBox(true),
       dietBox(),
+      signupQuestionCard(),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Essen: Mahlzeiten und Zeiten' }),
         help('Anhaken, welche Mahlzeiten es an welchem Tag gibt – nur diese stehen auf der Pinnwand unter „Infos“ und zählen in der Küchenübersicht. Daneben die Zeit (leer = „noch offen“). Darunter, was es gibt – nur Ausgefülltes erscheint auf der Pinnwand' + (diets.length > 1 ? ', getrennt nach Ernährungsform.' : '.')),
         el('div', { class: 'room-grid' }, grid),
         dr.plan ? null : help('Noch kein Plan gespeichert: Zurzeit gelten alle drei Mahlzeiten an allen Tagen.')));
+  }
+
+  /* ---------- Essensfrage bei der Anmeldung (Pflicht, z. B. Mittag am Abreisetag) ---------- */
+  let sq = null, sqReq = null, sqErr = '', sqEdit = undefined; // undefined = Liste, null = neue Frage, Objekt = bearbeiten
+  function loadSq() {
+    if (sqReq) return;
+    sqErr = '';
+    sqReq = api('orga/essensfragen').then(r => { sq = r.polls; }).catch(e => { sqErr = e.message; }).finally(() => { sqReq = null; rerender(); });
+  }
+  function signupQuestionCard() {
+    if (!sq) { if (sqErr) return failed(sqErr, loadSq); loadSq(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    if (sqEdit !== undefined) return sqForm(sqEdit);
+    const last = board.con.lastDay;
+    const lastLunch = btn('Mittag am letzten Tag abfragen', 'btn-primary', () => { sqEdit = { title: 'Mittagessen am ' + dayLong(last), note: 'Manche reisen früher ab – isst du am letzten Tag noch mit zu Mittag?', active: true, editUntilMs: null, slots: [{ day: last, meal: 'mittag' }], fresh: true }; rerender(); });
+    const has = sq.some(q => q.active && q.slots.some(x => x.day === last && x.meal === 'mittag'));
+    return el('div', { class: 'card vw-sec' },
+      el('h3', { text: 'Essensfrage bei der Anmeldung' }),
+      help('Fragt bei der Anmeldung als Pflicht „ja oder nein“ ab, ob jemand zu einer Mahlzeit mitisst. Sinnvoll vor allem für das Mittagessen am letzten Con-Tag: Manche reisen früher ab, und die Küche will wissen, für wie viele sie kocht.'),
+      help('Gefragt wird jede Person, die an diesem Tag da ist (Übernachtung bis zum Abreisetag oder Tagesgast an dem Tag). Die Antworten zählen in der Küche mit und stehen in der Anmeldeliste und im CSV. Wer sich schon vorher angemeldet hat, wurde noch nicht gefragt – unter Teilnehmende › Anmeldungen kannst du die Antwort nachtragen.'),
+      sq.length ? el('div', { class: 'types' }, sq.map(q => el('div', { class: 'type' },
+        el('div', { class: 'type-h' }, el('span', { class: 'grow' }, el('b', { text: q.title }),
+          el('small', { text: (q.active ? 'wird bei der Anmeldung gefragt' : 'ausgeschaltet') + ' · ' + (q.editUntilMs ? 'änderbar bis ' + whenTxt(q.editUntilMs) : 'nach der Anmeldung ändert nur die Orga') }))),
+        el('div', { class: 'type-f' },
+          el('div', { class: 'persons' }, q.slots.map(x => el('div', { class: 'occ-row' }, el('span', { text: dayTxt(x.day) + ' · ' + MEAL[x.meal] }),
+            el('b', { text: x.yes.length + ' ja · ' + x.no + ' nein', title: x.yes.join(', ') })))),
+          q.slots.some(x => x.yes.length) ? el('details', { class: 'more' }, el('summary', { text: 'Wer isst mit?' }), q.slots.map(x => el('p', { class: 'help', text: dayTxt(x.day) + ' · ' + MEAL[x.meal] + ': ' + (x.yes.join(', ') || '–') }))) : null,
+          el('div', { class: 'actions' },
+            btn('Bearbeiten', 'btn-soft btn-sm', () => { sqEdit = q; rerender(); }),
+            btn('Löschen', 'btn-ghost btn-sm danger-link', async e => {
+              if (!confirm('„' + q.title + '“ löschen?\n\nDie Frage verschwindet aus der Anmeldung; die Antworten zählen nicht mehr in der Küche.')) return;
+              await busy(e.currentTarget, async () => { await api('orga/mealpolls/' + q.id + '/delete', {}); sq = null; kitchenData = null; rerender(); toast('Gelöscht.'); });
+            })))))) : null,
+      el('div', { class: 'actions' }, has ? null : lastLunch, btn('Andere Mahlzeit abfragen', has ? 'btn-soft' : 'btn-ghost', () => { sqEdit = null; rerender(); })));
+  }
+  function sqForm(q) {
+    const title = input({ max: 80, value: q ? q.title : '', ph: 'z. B. Mittagessen am Sonntag', label: 'Titel' });
+    const note = input({ max: 300, value: q ? q.note : '', ph: 'z. B. Manche reisen früher ab …', label: 'Hinweis' });
+    const active = el('input', { type: 'checkbox', role: 'switch', checked: q ? q.active : true });
+    const until = input({ type: 'datetime-local', value: q && q.editUntilMs ? localOf(q.editUntilMs) : '', label: 'Änderbar bis' });
+    const checks = [];
+    const days = board.con.days.map(d => d.date).map(d => el('fieldset', { class: 'room-box' }, el('legend', { text: dayLong(d) }),
+      el('div', { class: 'checks' }, Object.keys(MEAL).map(m => { const i = el('input', { type: 'checkbox', checked: !!(q && q.slots.some(x => x.day === d && x.meal === m)) }); i.dataset.day = d; i.dataset.meal = m; checks.push(i); return el('label', null, i, MEAL[m]); }))));
+    const save = btn('Speichern', 'btn-primary', () => busy(save, async () => {
+      const slots = checks.filter(i => i.checked).map(i => ({ day: i.dataset.day, meal: i.dataset.meal }));
+      await api('orga/mealpolls', { signup: true, id: q && q.id ? q.id : undefined, title: title.value.trim(), note: note.value.trim(), active: active.checked, editUntil: until.value ? until.value.replace('T', ' ') : '', slots });
+      sqEdit = undefined; sq = null; kitchenData = null; rerender(); toast(active.checked ? 'Gespeichert – die Frage steht jetzt in der Anmeldung.' : 'Gespeichert (ausgeschaltet).', 5000);
+    }));
+    return el('div', { class: 'card vw-sec' },
+      el('h3', { text: q && q.id ? 'Essensfrage bearbeiten' : 'Neue Essensfrage bei der Anmeldung' }),
+      field('Titel', title, 'Steht so in der Anmeldung.'), field('Hinweis', note, null, 'freiwillig'),
+      el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Bei der Anmeldung fragen' }), el('small', { text: 'Pflichtfrage für alle, die an dem Tag da sind. Aus: wird nicht mehr gefragt, bisherige Antworten bleiben.' })), active),
+      field('Änderbar bis', until, 'Bis dahin können Teilnehmende ihre Antwort unter „Meine Anmeldung“ ändern (höchstens bis „Ändern und Stornieren bis“ der Anmeldung). Leer = nach der Anmeldung ändert nur die Orga.', 'freiwillig'),
+      el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Welche Mahlzeiten?' }), el('div', { class: 'room-grid' }, days)),
+      el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost', () => { sqEdit = undefined; rerender(); }), save));
   }
 
   /* ---------- Küche: wie viele essen wann mit ---------- */
@@ -729,7 +784,7 @@ export function pinSections(k) {
     }));
     return el('div', { class: 'vw-sec' },
       regMeals
-        ? el('div', { class: 'banner-ok', role: 'note', text: 'Das Essen fragt schon die Anmeldung ab. Wer seine Anmeldung mit der Pinnwand verknüpft hat, sieht dort seine Auswahl und muss nichts mehr eintragen. Hier ist meist nur noch das Mittagessen am letzten Tag offen.' })
+        ? el('div', { class: 'banner-ok', role: 'note', text: 'Das Essen fragt schon die Anmeldung ab. Wer seine Anmeldung mit der Pinnwand verknüpft hat, sieht dort seine Auswahl und muss nichts mehr eintragen. Meist ist nur noch das Mittagessen am letzten Tag offen – das fragst du am besten gleich bei der Anmeldung (Con › Essensplan › „Essensfrage bei der Anmeldung“). Eine Abfrage hier steht dagegen auf der Pinnwand und ist freiwillig.' })
         : help('Wer isst wann mit? Die Abfrage erscheint auf der Pinnwand; alle tragen sich mit Name und PIN ein. Beim Einschalten bekommen alle mit Benachrichtigungen eine Push-Nachricht (bei „offen ab“ erst dann). Alternativ fragt die Anmeldung die Verpflegung ab, wenn du sie dort einschaltest.'),
       el('div', { class: 'actions' }, hasLastLunch ? null : lastLunch, btn('Neue Essensabfrage', regMeals ? 'btn-soft' : 'btn-primary', () => { mpView = { edit: null }; rerender(); })),
       hasLastLunch ? help('Die Abfrage „Mittag am letzten Tag“ gibt es schon – unten bearbeiten, ausschalten oder auswerten.') : null,

@@ -16,14 +16,15 @@ type Meal = keyof typeof MEALS;
 const DIETS = ['veg', 'vegan'];
 const DEFAULT_DEADLINE = '21:00';
 
-interface Poll { id: string; con_id: string; title: string; active: number; open_from_ms: number; diets: string; note: string; created_ms: number }
+interface Poll { id: string; con_id: string; title: string; active: number; open_from_ms: number; diets: string; note: string; created_ms: number; signup?: number; edit_until_ms?: number | null }
 interface Slot { id: string; poll_id: string; day: string; meal: Meal; deadline_ms: number }
 const dietsOf = (p: Poll) => p.diets ? p.diets.split(',').filter(d => DIETS.includes(d)) : [];
 const slotLabel = (s: Slot) => MEALS[s.meal] + ' ' + s.day.slice(8, 10) + '.' + s.day.slice(5, 7) + '.';
 
 /** counts=false: ohne Summen (für alle); Summen und Namen sieht nur die Orga. */
 export async function pollsOf(env: Env, con: ConRow, all: boolean, withCounts = true) {
-  const polls = (await env.DB.prepare(`SELECT * FROM meal_polls WHERE con_id = ? ${all ? '' : 'AND active = 1'} ORDER BY created_ms`).bind(con.id).all<Poll>()).results;
+  // nur Abfragen der Pinnwand – die Essensfrage bei der Anmeldung (signup = 1) erscheint hier nie
+  const polls = (await env.DB.prepare(`SELECT * FROM meal_polls WHERE con_id = ? AND signup = 0 ${all ? '' : 'AND active = 1'} ORDER BY created_ms`).bind(con.id).all<Poll>()).results;
   if (!polls.length) return [];
   const ids = polls.map(p => p.id), qs = ids.map(() => '?').join(',');
   const [slots, counts] = await env.DB.batch([
@@ -70,7 +71,7 @@ async function regMeals(env: Env, con: ConRow, personId: string) {
 /** Antworten: gewählte Mahlzeiten, Ernährungsform, Hinweis. Nach dem Schluss einer Mahlzeit ändert sie nur die Orga. */
 export async function answerMeal(req: Request, env: Env, con: ConRow, pollId: string) {
   const p = (await personOf(req, env, con))!, orga = (await orgaOf(req, env, con)).orga, r = range(con), now = Date.now();
-  const poll = await env.DB.prepare('SELECT * FROM meal_polls WHERE id = ? AND con_id = ?').bind(pollId, con.id).first<Poll>();
+  const poll = await env.DB.prepare('SELECT * FROM meal_polls WHERE id = ? AND con_id = ? AND signup = 0').bind(pollId, con.id).first<Poll>();
   if (!poll || (!poll.active && !orga)) fail(404, 'Diese Essensabfrage gibt es nicht (mehr).');
   if (!orga && poll!.open_from_ms > now) fail(403, 'Die Essensabfrage öffnet am ' + when(poll!.open_from_ms, r) + '.');
   const b = await readBody(req);
@@ -115,6 +116,9 @@ export async function saveMealPoll(req: Request, env: Env, con: ConRow) {
   const note = line(b.note, 300, 'einen Hinweis', false);
   const diets = (Array.isArray(b.diets) ? b.diets.map(String) : []).filter((d: string) => DIETS.includes(d));
   const openFrom = b.openFrom ? stamp(b.openFrom, '„offen ab“', r.tz) : 0;
+  // Essensfrage bei der Anmeldung: kein „offen ab“, keine Pinnwand; „änderbar bis“ freiwillig (leer = nur die Orga ändert)
+  const signup = b.signup === true;
+  const editUntil = b.editUntil ? stamp(b.editUntil, '„änderbar bis“', r.tz) : null;
   const raw = Array.isArray(b.slots) ? b.slots as Record<string, unknown>[] : [];
   if (!raw.length) fail(400, 'Bitte mindestens eine Mahlzeit auswählen.');
   if (raw.length > 60) fail(400, 'Höchstens 60 Mahlzeiten je Abfrage.');
@@ -122,7 +126,7 @@ export async function saveMealPoll(req: Request, env: Env, con: ConRow) {
     const day = String(s.day ?? ''), meal = String(s.meal ?? '') as Meal;
     if (!r.days.some(d => d.date === day)) fail(400, 'Bitte nur Tage der Con wählen.');
     if (!(meal in MEALS)) fail(400, 'Unbekannte Mahlzeit.');
-    const deadline = s.deadline ? stamp(s.deadline, 'den Schluss von ' + MEALS[meal], r.tz) : zonedMs(datePlus(day, -1), DEFAULT_DEADLINE, r.tz);
+    const deadline = signup ? (editUntil ?? r.endMs) : s.deadline ? stamp(s.deadline, 'den Schluss von ' + MEALS[meal], r.tz) : zonedMs(datePlus(day, -1), DEFAULT_DEADLINE, r.tz);
     return { day, meal, deadline };
   });
   const keys = slots.map(s => s.day + s.meal);
@@ -131,10 +135,11 @@ export async function saveMealPoll(req: Request, env: Env, con: ConRow) {
   const stmts: D1PreparedStatement[] = [];
   let wasActive = false;
   if (id) {
-    const ex = await env.DB.prepare('SELECT id, active FROM meal_polls WHERE id = ? AND con_id = ?').bind(id, con.id).first<{ id: string; active: number }>();
+    const ex = await env.DB.prepare('SELECT id, active, signup FROM meal_polls WHERE id = ? AND con_id = ?').bind(id, con.id).first<{ id: string; active: number; signup: number }>();
     if (!ex) fail(404, 'Diese Essensabfrage gibt es nicht mehr.');
     wasActive = !!ex!.active;
-    stmts.push(env.DB.prepare('UPDATE meal_polls SET title = ?, active = ?, open_from_ms = ?, diets = ?, note = ? WHERE id = ?').bind(title, b.active === false ? 0 : 1, openFrom, diets.join(','), note, id));
+    if (!!ex!.signup !== signup) fail(400, 'Eine Abfrage der Pinnwand lässt sich nicht in eine Frage bei der Anmeldung umwandeln (und umgekehrt).');
+    stmts.push(env.DB.prepare('UPDATE meal_polls SET title = ?, active = ?, open_from_ms = ?, diets = ?, note = ?, edit_until_ms = ? WHERE id = ?').bind(title, b.active === false ? 0 : 1, signup ? 0 : openFrom, signup ? '' : diets.join(','), note, signup ? editUntil : null, id));
     const old = (await env.DB.prepare('SELECT id, day, meal FROM meal_slots WHERE poll_id = ?').bind(id).all<{ id: string; day: string; meal: string }>()).results;
     for (const o of old) if (!keys.includes(o.day + o.meal)) stmts.push(env.DB.prepare('DELETE FROM meal_slots WHERE id = ?').bind(o.id));
     for (const s of slots) {
@@ -144,13 +149,14 @@ export async function saveMealPoll(req: Request, env: Env, con: ConRow) {
     }
   } else {
     id = crypto.randomUUID();
-    stmts.push(env.DB.prepare('INSERT INTO meal_polls (id, con_id, title, active, open_from_ms, diets, note, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, con.id, title, b.active === false ? 0 : 1, openFrom, diets.join(','), note, Date.now()));
+    stmts.push(env.DB.prepare('INSERT INTO meal_polls (id, con_id, title, active, open_from_ms, diets, note, created_ms, signup, edit_until_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, con.id, title, b.active === false ? 0 : 1, signup ? 0 : openFrom, signup ? '' : diets.join(','), note, Date.now(), signup ? 1 : 0, signup ? editUntil : null));
     for (const s of slots) stmts.push(env.DB.prepare('INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES (?, ?, ?, ?, ?)').bind(crypto.randomUUID(), id, s.day, s.meal, s.deadline));
   }
   stmts.push(bump(env, con.id));
   await env.DB.batch(stmts);
-  // Neu eingeschaltet: Push an alle mit Benachrichtigungen – sofort oder ab „offen ab“
-  if (b.active !== false && !wasActive) {
+  // Neu eingeschaltet: Push an alle mit Benachrichtigungen – sofort oder ab „offen ab“ (nicht für die Frage bei der Anmeldung)
+  if (b.active !== false && !wasActive && !signup) {
     try {
       const origin = env.ORIGIN || new URL(req.url).origin, first = Math.min(...slots.map(s => s.deadline));
       const hub = env.HUB.get(env.HUB.idFromName(con.id)) as unknown as { pushAll(c: string, m: { title: string; body: string; url: string; tag?: string }, o: string, x: { at?: number; pollId?: string }): Promise<void> };
@@ -173,7 +179,7 @@ export async function deleteMealPoll(req: Request, env: Env, con: ConRow, id: st
 /** Orga: Auswertung mit Namen je Mahlzeit (für die Küche). */
 export async function mealReport(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
-  const poll = await env.DB.prepare('SELECT * FROM meal_polls WHERE id = ? AND con_id = ?').bind(id, con.id).first<Poll>();
+  const poll = await env.DB.prepare('SELECT * FROM meal_polls WHERE id = ? AND con_id = ? AND signup = 0').bind(id, con.id).first<Poll>();
   if (!poll) fail(404, 'Diese Essensabfrage gibt es nicht mehr.');
   const { results } = await env.DB.prepare(
     `SELECT s.id AS slot_id, p.name, p.nickname, coalesce(e.diet, 'normal') AS diet, coalesce(e.note, '') AS note
@@ -182,4 +188,37 @@ export async function mealReport(req: Request, env: Env, con: ConRow, id: string
      WHERE s.poll_id = ? ORDER BY p.name_key`).bind(id).all<{ slot_id: string; name: string; nickname: string; diet: string; note: string }>();
   const polls = await pollsOf(env, con, true), pl = polls.find(x => x.id === id)!;
   return json({ poll: pl, people: results.map(x => ({ slotId: x.slot_id, name: x.name, nickname: x.nickname, diet: x.diet, note: x.note })) });
+}
+
+/* ---------- Essensfrage bei der Anmeldung (Con › Essensplan) ---------- */
+export interface SignupPoll { id: string; title: string; note: string; active: boolean; editUntilMs: number | null; slots: { id: string; day: string; meal: Meal; label: string }[] }
+/** Fragen bei der Anmeldung (activeOnly: nur eingeschaltete). */
+export async function signupPolls(env: Env, con: ConRow, activeOnly: boolean): Promise<SignupPoll[]> {
+  const polls = (await env.DB.prepare(`SELECT * FROM meal_polls WHERE con_id = ? AND signup = 1 ${activeOnly ? 'AND active = 1' : ''} ORDER BY created_ms`).bind(con.id).all<Poll>()).results;
+  if (!polls.length) return [];
+  const ids = polls.map(p => p.id);
+  const slots = (await env.DB.prepare(`SELECT * FROM meal_slots WHERE poll_id IN (${ids.map(() => '?').join(',')}) ORDER BY day, CASE meal WHEN 'ganztag' THEN 0 WHEN 'fruehstueck' THEN 1 WHEN 'mittag' THEN 2 ELSE 3 END`).bind(...ids).all<Slot>()).results;
+  return polls.map(p => ({ id: p.id, title: p.title, note: p.note, active: !!p.active, editUntilMs: p.edit_until_ms ?? null,
+    slots: slots.filter(s => s.poll_id === p.id).map(s => ({ id: s.id, day: s.day, meal: s.meal, label: slotLabel(s) })) }));
+}
+/** An welchen Tagen ist eine Person da? Tagesgast: ihre Tage; Übernachtung: Nächte plus der Morgen danach (An- und Abreisetag). */
+export function presentDays(p: { stay: string; days: string[] }): Set<string> {
+  return new Set(p.stay === 'night' ? [...p.days, ...p.days.map(d => datePlus(d, 1))] : p.days);
+}
+/** Orga: Fragen bei der Anmeldung mit Antworten (bestätigte Anmeldungen) je Mahlzeit, mit Namen. */
+export async function signupPollsOverview(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const polls = await signupPolls(env, con, false);
+  const { results: pers } = await env.DB.prepare(`SELECT p.first_name, p.last_name, p.meal_answers, g.status FROM registrants p JOIN registrations g ON g.id = p.registration_id
+     WHERE p.con_id = ? AND g.status IN ('confirmed', 'pending', 'waitlist')`).bind(con.id).all<{ first_name: string; last_name: string; meal_answers: string; status: string }>();
+  const out = polls.map(p => ({ ...p, slots: p.slots.map(sl => {
+    const yes: string[] = [], no: string[] = [];
+    for (const x of pers) {
+      if (x.status !== 'confirmed') continue;
+      const a = (JSON.parse(x.meal_answers || '{}') as Record<string, boolean>)[sl.id];
+      if (a === true) yes.push(x.first_name + ' ' + x.last_name); else if (a === false) no.push(x.first_name + ' ' + x.last_name);
+    }
+    return { ...sl, yes: yes.sort((a, b) => a.localeCompare(b, 'de')), no: no.length };
+  }) }));
+  return json({ polls: out, meals: MEALS });
 }

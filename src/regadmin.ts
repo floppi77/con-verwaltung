@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { signupPolls } from './meals';
 import { accountsOfCon, kickAccess, revokeAccessStmts } from './accounts';
 import { mailCfg as mailReady } from './mail';
 import { ApiError, json, readBody } from './http';
@@ -19,7 +20,7 @@ const STATUS = ['pending', 'confirmed', 'waitlist', 'ghost', 'cancelled'] as con
 interface Reg { id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
   paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number; access_sent_ms?: number | null; helper?: number }
 interface Per { id: string; registration_id: string; sort: number; first_name: string; last_name: string; nickname: string; email: string | null; stay: string; days: string;
-  lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null; person_id: string | null; minor: number; guardian: string; gender: string; smoker: string }
+  lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null; person_id: string | null; minor: number; guardian: string; gender: string; smoker: string; meal_answers: string }
 
 async function loadAll(env: Env, con: ConRow) {
   const [regs, pers, types, rooms, board] = await Promise.all([
@@ -46,7 +47,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     id: p.id, firstName: p.first_name, lastName: p.last_name, nickname: p.nickname, email: p.email, stay: p.stay, days: JSON.parse(p.days || '[]'),
     lodgingTypeId: p.lodging_type_id, typeName: p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', lodgingId: p.lodging_id, roomLabel: p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
     meals: !!p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommate_wish, checkedInMs: p.checked_in_ms, minor: !!p.minor, guardian: p.guardian || '',
-    gender: p.gender || '', smoker: p.smoker || '',
+    gender: p.gender || '', smoker: p.smoker || '', mealAnswers: JSON.parse(p.meal_answers || '{}'),
     board: p.person_id ? boardName.get(p.person_id) || null : null, boardId: p.person_id,
     account: accts.get(p.id) || null,
   });
@@ -73,6 +74,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     accessOpen: d.regs.filter(x => x.access_sent_ms === 1 && x.status === 'confirmed' && (x.paid_ms !== null || (x.amount_override ?? x.amount) === 0)).length, // gelöschte haben 2
     registrations,
     maxDayGuests: s.maxDayGuests, roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true,
+    mealQuestions: await signupPolls(env, con, false),
     lodgingTypes: d.types.map(t => ({ id: t.id, name: t.name, short: t.short, beds: t.beds, booked: booked.get(t.id) || 0,
       rooms: d.rooms.filter(x => x.type_id === t.id).map(x => ({ id: x.id, label: x.label, used: used.get(x.id) || 0, beds: x.beds, maxBeds: x.max_beds })) })),
     summary: {
@@ -365,6 +367,17 @@ export async function roomApply(req: Request, env: Env, con: ConRow) {
 }
 
 /** Vor Ort: angekommen ja/nein. */
+/** Orga: Antwort auf die Essensfrage bei der Anmeldung setzen (true/false) oder entfernen (null) – unabhängig von Stichtagen. */
+export async function personMeal(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const p = await perRow(env, con, id), b = await readBody(req), slot = String(b.slotId ?? '');
+  const ok = await env.DB.prepare('SELECT 1 AS x FROM meal_slots s JOIN meal_polls m ON m.id = s.poll_id WHERE s.id = ? AND m.con_id = ? AND m.signup = 1').bind(slot, con.id).first();
+  if (!ok) fail(404, 'Diese Mahlzeit gibt es nicht (mehr).');
+  const a = JSON.parse(p.meal_answers || '{}') as Record<string, boolean>;
+  if (b.value === true || b.value === false) a[slot] = b.value; else delete a[slot];
+  await env.DB.prepare('UPDATE registrants SET meal_answers = ? WHERE id = ?').bind(JSON.stringify(a), p.id).run();
+  return json({ ok: true });
+}
 /** Admin: eine Allergie-Angabe löschen (z. B. Spaßeinträge) – aus der Anmeldung oder einem Hinweis in einer Essensabfrage. */
 export async function deleteAllergy(req: Request, env: Env, con: ConRow) {
   if (!(await requireOrga(req, env, con)).admin) fail(403, 'Allergie-Angaben löscht nur ein Admin.');
@@ -438,6 +451,22 @@ export async function kitchen(req: Request, env: Env, con: ConRow) {
       if (p.person_id) covered.add(p.person_id + '|' + day + '|' + m);
     }
   }
+  // Essensfrage bei der Anmeldung: „isst mit“ zählt, wenn die Anmeldung diese Mahlzeit nicht schon abdeckt
+  const sq = await signupPolls(env, con, true), slotOf = new Map(sq.flatMap(q => q.slots.map(x => [x.id, x] as const)));
+  if (slotOf.size) for (const p of d.pers) {
+    if (status.get(p.registration_id) !== 'confirmed') continue;
+    const own = new Set(s.meals.offered && (mealRule(s, p.stay as 'day' | 'night') === 'required' || (mealRule(s, p.stay as 'day' | 'night') === 'optional' && p.meals))
+      ? coveredMeals({ stay: p.stay, days: JSON.parse(p.days || '[]') }, offered).map(([dd, m]) => dd + '|' + m) : []);
+    for (const [id, yes] of Object.entries(JSON.parse(p.meal_answers || '{}') as Record<string, boolean>)) {
+      const sl = slotOf.get(id); if (!yes || !sl) continue;
+      const ms = sl.meal === 'ganztag' ? KITCHEN_MEALS.filter(m => offered(sl.day, m)) : [sl.meal as KMeal];
+      for (const m of ms) {
+        if (own.has(sl.day + '|' + m)) continue;
+        own.add(sl.day + '|' + m); add(sl.day, m, s.meals.offered ? p.diet : 'normal', true);
+        if (p.person_id) covered.add(p.person_id + '|' + sl.day + '|' + m);
+      }
+    }
+  }
   const { results: choices } = await env.DB.prepare(
     `SELECT s.day, s.meal, c.person_id, coalesce(e.diet, 'normal') AS diet FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id
      JOIN meal_polls m ON m.id = s.poll_id LEFT JOIN meal_entries e ON e.poll_id = s.poll_id AND e.person_id = c.person_id
@@ -504,15 +533,16 @@ export async function regCsv(req: Request, env: Env, con: ConRow) {
   const [s, d] = await Promise.all([loadRegSettings(env, con), loadAll(env, con)]);
   const reg = new Map(d.regs.map(r => [r.id, r])), typeName = new Map(d.types.map(t => [t.id, t.name])), roomLabel = new Map(d.rooms.map(r => [r.id, r.label]));
   const ST: Record<string, string> = { confirmed: 'angemeldet', waitlist: 'Warteliste', ghost: 'geghostet', cancelled: 'storniert' };
+  const qSlots = (await signupPolls(env, con, false)).flatMap(q => q.slots.map(x => ({ id: x.id, label: q.title + ': ' + x.label })));
   const DI: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
   const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const rows = [['Nummer', 'Status', 'Angemeldet am', 'Vorname', 'Nachname', 'Nickname', 'E-Mail', 'Art', 'Tage/Nächte', 'Zimmerart', 'Zimmer', 'Essen', 'Ernährung', 'Allergien',
-    'Zimmerwunsch', 'Geschlecht', 'Rauchen', 'Unter 18', 'Aufsichtsperson', 'Helfer (ohne Kosten)', 'Betrag Anmeldung', 'Bezahlt', 'Bemerkung', 'Orga-Bemerkung', 'Einladungen ok']];
+    'Zimmerwunsch', 'Geschlecht', 'Rauchen', ...qSlots.map(x => x.label), 'Unter 18', 'Aufsichtsperson', 'Helfer (ohne Kosten)', 'Betrag Anmeldung', 'Bezahlt', 'Bemerkung', 'Orga-Bemerkung', 'Einladungen ok']];
   for (const p of d.pers) {
     const r = reg.get(p.registration_id)!, first = p.sort === 0;
     rows.push([refOf(s.refPrefix, r.ref_no), ST[r.status] || r.status, whenText(r.created_ms, con.time_zone), p.first_name, p.last_name, p.nickname, p.email || (first ? r.email : ''),
       p.stay === 'night' ? 'Übernachtung' : 'Tagesgast', JSON.parse(p.days).join(', '), p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
-      p.meals ? 'ja' : 'nein', DI[p.diet] ?? p.diet, p.allergies, p.roommate_wish, GENDER[p.gender] || '', SMOKER[p.smoker] || '', p.minor ? 'ja' : '', p.guardian, r.helper ? 'ja' : '',
+      p.meals ? 'ja' : 'nein', DI[p.diet] ?? p.diet, p.allergies, p.roommate_wish, GENDER[p.gender] || '', SMOKER[p.smoker] || '', ...qSlots.map(x => { const v = (JSON.parse(p.meal_answers || '{}') as Record<string, boolean>)[x.id]; return v === true ? 'ja' : v === false ? 'nein' : ''; }), p.minor ? 'ja' : '', p.guardian, r.helper ? 'ja' : '',
       first ? ((r.amount_override ?? r.amount) / 100).toFixed(2).replace('.', ',') : '', first ? (r.paid_ms ? 'ja' : 'nein') : '', first ? r.note : '', first ? r.orga_note : '', first ? (r.invite_ok ? 'ja' : 'nein') : '']);
   }
   const csv = '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n') + '\r\n';

@@ -25,7 +25,7 @@ Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [O
 - Vorname, Nachname, Nickname (freiwillig), E-Mail-Adresse (für Begleitpersonen freiwillig)
 - Tagesgast oder Übernachtung, deine Tage bzw. Nächte, Zimmerart, Zimmerwunsch, zugeteiltes Zimmer
 - bei Übernachtung: Geschlecht (weiblich, männlich[, divers]) und – freiwillig – ob du rauchst; beides nur für die Zimmerverteilung
-- Verpflegung, Ernährungsform (normal, vegetarisch, vegan) und – freiwillig – Allergien und Unverträglichkeiten
+- Verpflegung, Ernährungsform (normal, vegetarisch, vegan), ggf. deine Antwort, ob du zu einzelnen Mahlzeiten mitisst (z. B. Mittag am letzten Tag), und – freiwillig – Allergien und Unverträglichkeiten
 - deine Bemerkung an die Orga, Betrag, Verwendungszweck, ob bezahlt ist bzw. ob du als Helfer kostenlos dabei bist, ob du vor Ort angekommen bist
 - Notizen der Orga zu deiner Anmeldung
 - ob du Einladungen zu künftigen Cons möchtest

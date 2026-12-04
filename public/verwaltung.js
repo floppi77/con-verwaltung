@@ -417,9 +417,9 @@ function secMeals() {
       examples()),
     draft.meals.offered ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Auf der Pinnwand' }),
-      help('Welche Mahlzeiten es an welchem Tag gibt, legst du im Essensplan fest (Con › Essensplan). Die Küchenübersicht zählt daraus, wer wann mitisst. Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du zusätzlich fragen, wer noch zu Mittag isst.'),
+      help('Welche Mahlzeiten es an welchem Tag gibt, legst du im Essensplan fest (Con › Essensplan). Die Küchenübersicht zählt daraus, wer wann mitisst. Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du im Essensplan eine Pflichtfrage für die Anmeldung anlegen, z. B. wer noch zu Mittag isst.'),
       el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#essensplan' }, 'Essensplan …'), el('a', { class: 'btn btn-soft btn-sm', href: '#kueche' }, 'Küche …'),
-        el('a', { class: 'btn btn-ghost btn-sm', href: '#essensabfragen' }, 'Mittag am letzten Tag abfragen …'))) : null);
+        el('a', { class: 'btn btn-ghost btn-sm', href: '#essensplan' }, 'Mittag am letzten Tag bei der Anmeldung abfragen …'))) : null);
 }
 const refreshExamples = () => { const o = $('examples'); if (o) o.replaceWith(examples()); };
 /** Verpflegung je Aufenthalt wie auf dem Server: keine, immer dabei (required) oder wählbar (optional). */
@@ -762,7 +762,22 @@ function personRow(r, p) {
     r.status === 'confirmed' ? boardLine(p) : null,
     r.status === 'confirmed' ? el('div', { class: 'per-tools' },
       p.stay === 'night' ? roomSelect(p) : null) : null,
-    p.stay === 'night' && r.status !== 'cancelled' ? factsLine(p) : null);
+    p.stay === 'night' && r.status !== 'cancelled' ? factsLine(p) : null,
+    r.status !== 'cancelled' ? mealAnswerLine(p) : null);
+}
+/** Essensfrage bei der Anmeldung: Antworten je Mahlzeit; die Orga darf jederzeit ändern oder nachtragen. */
+function mealAnswerLine(p) {
+  const qs = list.mealQuestions || [];
+  if (!qs.length) return null;
+  const here = new Set(p.stay === 'night' ? [...p.days, ...p.days.map(plus1)] : p.days), a = p.mealAnswers || {};
+  const rows = qs.flatMap(q => q.slots.filter(sl => here.has(sl.day) || sl.id in a).map(sl => [q, sl]));
+  if (!rows.length) return null;
+  return el('div', { class: 'per-tools' }, rows.map(([q, sl]) => {
+    const v = sl.id in a ? String(a[sl.id]) : '';
+    return el('label', { class: 'help', style: 'display:flex;gap:6px;align-items:center;margin:0' }, '🍽️ ' + sl.label + (q.active ? '' : ' (Frage aus)') + ':',
+      el('select', { 'aria-label': q.title + ' ' + sl.label + ' für ' + fullName(p), onchange: e => act('orga/anmeldung/person/' + p.id + '/essen', { slotId: sl.id, value: e.target.value === '' ? null : e.target.value === 'true' }, 'Gespeichert.') },
+        [['', 'keine Angabe'], ['true', 'isst mit'], ['false', 'isst nicht mit']].map(([k, t]) => el('option', { value: k, selected: k === v ? true : null, text: t }))));
+  }));
 }
 const GENDER = { w: 'weiblich', m: 'männlich', d: 'divers' }, SMOKER = { nein: 'Nichtraucher', ja: 'Raucher' };
 /** Kurz für Zimmerplan und Vorschlag: ♀️ ♂️ ⚧️ (? = keine Angabe), 🚭 Nichtraucher, 🚬 Raucher. */
@@ -985,6 +1000,8 @@ function secExport() {
 
 /* Einladungen (9d, nur Admin) */
 let inv = null, invErr = null, invLoading = null, invFrom = '', invLines = '', invResult = null, invHelper = false;
+/** Prüfseite vor dem Versand: { what, count, example, send } – erst dort wird wirklich verschickt. */
+let invReview = null;
 const invDraft = { subject: 'Einladung: {Con}', tpl: '',
   body: 'Hallo {Vorname},\n\nwir laden dich herzlich ein:\n\n{Con}\n{Con-Datum}\n\nWir würden uns freuen, dich wiederzusehen!' };
 /** Vor dem Abschicken: was der Server sicher ablehnen würde, gleich hier melden. */
@@ -1004,6 +1021,7 @@ function parseLine(t) {
   return { email: m[0], firstName: name[0] || '', lastName: name.slice(1).join(' ') };
 }
 function secInvites() {
+  if (invReview) return reviewPage();
   if (invErr) return el('div', { class: 'card lock' }, el('div', { style: 'font-size:34px', text: '🔒' }),
     el('p', { class: 'help', text: invErr.message }));
   if (!inv) { loadInv(); return el('p', { class: 'help', text: 'Lädt …' }); }
@@ -1013,13 +1031,11 @@ function secInvites() {
   if (inv.regState !== 'open') warn.push({ disabled: 'Die Anmeldung ist noch ausgeschaltet – der Link in der Einladung zeigt dann nur einen Hinweis. Erst unter Anmeldung einrichten › Anmeldung „Anmeldung ist offen“ einschalten.',
     before: 'Die Anmeldung öffnet erst später (Anmeldung einrichten › Anmeldung › „Offen ab“) – bis dahin zeigt der Link in der Einladung nur einen Hinweis.',
     closed: 'Die Anmeldung ist schon geschlossen (Anmeldeschluss vorbei) – der Link in der Einladung zeigt dann nur einen Hinweis.' }[inv.regState] || 'Die Anmeldung ist gerade nicht offen.');
-  const go = el('button', { class: 'btn btn-primary', type: 'button', disabled: !n || !inv.mailReady ? true : null, onclick: async () => {
-    if (!invCheck() || !confirm(n + (n === 1 ? ' Einladung' : ' Einladungen') + ' an Teilnehmende von „' + src.name + '“ verschicken?')) return;
-    go.disabled = true;
-    try { const r = await api('orga/einladungen', { from: invFrom, subject: invDraft.subject, message: invDraft.body }); toast(r.queued + ' Einladungen sind unterwegs. Der Rest geht automatisch in Portionen raus.', 6000); }
-    catch (e) { toast(e.message, 6000); }
-    loadInv(true);
-  } }, n ? n + (n === 1 ? ' Einladung verschicken' : ' Einladungen verschicken') : 'Niemand mehr einzuladen');
+  const go = el('button', { class: 'btn btn-primary', type: 'button', disabled: !n || !inv.mailReady ? true : null, onclick: () => {
+    if (!invCheck()) return;
+    openReview({ what: 'an Teilnehmende von „' + src.name + '“', count: () => (inv.sources.find(x => x.slug === invFrom) || { open: 0 }).open, example: { Vorname: 'Anna', Nachname: 'Beispiel' },
+      send: async () => { const r = await api('orga/einladungen', { from: invFrom, subject: invDraft.subject, message: invDraft.body }); toast(r.queued + ' Einladungen sind unterwegs. Der Rest geht automatisch in Portionen raus.', 6000); } });
+  } }, n ? n + (n === 1 ? ' Einladung prüfen und verschicken …' : ' Einladungen prüfen und verschicken …') : 'Niemand mehr einzuladen');
   return el('div', { class: 'vw-sec' },
     warn.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: 'Hinweise' }), el('ul', null, warn.map(w => el('li', { text: w })))) : null,
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Einladungstext' }),
@@ -1048,6 +1064,78 @@ function secInvites() {
             x.registered ? 'angemeldet ✓' : '', x.optout ? 'möchte keine Einladungen mehr' : ''].filter(Boolean).join(' · ') }))))) : help('Noch keine Einladungen verschickt.')));
 }
 
+/* ---------- Prüfseite vor dem Versand von Einladungen ---------- */
+/** Prüfseite öffnen: aktuellen Stand (gespeicherte Einstellungen, Essensfrage, Versandlage) neu laden. */
+async function openReview(r) {
+  invReview = { ...r, loading: true }; render(); window.scrollTo(0, 0);
+  try {
+    const [reg, iv, sq] = await Promise.all([api('orga/anmeldung'), api('orga/einladungen'), api('orga/essensfragen').catch(() => ({ polls: [] }))]);
+    inv = iv; invReview = { ...invReview, loading: false, reg, sq: sq.polls || [] };
+  } catch (e) { toast(e.message, 6000); invReview = null; }
+  render();
+}
+function reviewPage() {
+  const R = invReview;
+  if (R.loading) return el('p', { class: 'help', text: 'Prüfe Einstellungen …' });
+  const s = R.reg.settings, types = R.reg.lodgingTypes || [], count = R.count(), sq = (R.sq || []).filter(q => q.active);
+  const yes = (t, d, href) => ({ on: true, t, d, href }), no = (t, d, href) => ({ on: false, t, d, href });
+  const meals = s.meals || {}, cap = types.reduce((a, t) => a + (t.capacity ?? t.beds * t.count), 0);
+  const priced = (s.prices.dayGuest || s.prices.night || s.prices.nightMeals || s.prices.dayGuestMeals || types.some(t => t.priceNight)) > 0;
+  // oben: was die Einladung ins Leere laufen ließe
+  const warn = [];
+  const st = inv.regState;
+  if (st !== 'open') warn.push(st === 'disabled' ? 'Die Anmeldung ist ausgeschaltet – der Link in der Einladung zeigt nur „noch nicht offen“.' : st === 'before' ? 'Die Anmeldung öffnet erst später – bis dahin zeigt der Link nur einen Hinweis.' : st === 'closed' ? 'Der Anmeldeschluss ist vorbei – der Link zeigt nur einen Hinweis.' : 'Die Anmeldung ist gerade nicht offen.');
+  if (!s.privacyText) warn.push('Es fehlt der Datenschutztext (Anmeldung einrichten › Texte).');
+  if (priced && !s.paymentText) warn.push('Es gibt Preise, aber keine Zahlungsinfo (Anmeldung einrichten › Texte).');
+  if (!inv.mailReady) warn.push('Der E-Mail-Versand ist nicht eingerichtet (Startseite › „E-Mail-Versand einrichten“).');
+  const today = Math.max(0, inv.mailLeft - inv.reserve);
+  if (inv.mailReady && count > today) warn.push('Heute gehen noch ' + today + ' Einladungen raus, der Rest automatisch an den nächsten Tagen (Tagesgrenze ' + (inv.perDay + inv.reserve) + ').');
+  if (dirty()) warn.push('Unter „Anmeldung einrichten“ gibt es ungespeicherte Änderungen – die Eingeladenen sehen den gespeicherten Stand. Erst speichern (unten in der Leiste).');
+  const items = [
+    st === 'open' ? yes('Anmeldung ist offen', s.closesAt ? 'bis ' + s.closesAt.replace(' ', ', ') + ' Uhr' : 'bis zum Beginn der Con', '#anmeldung') : no('Anmeldung ist nicht offen', 'einschalten bzw. Zeitraum prüfen', '#anmeldung'),
+    s.admission === 'auto' ? no('Plätze vergibt die Orga', 'aus: angemeldet, solange Plätze frei sind, danach Warteliste', '#anmeldung') : yes('Plätze vergibt die Orga', 'Eingangsbestätigung, Zusage oder Warteliste schickst du selbst', '#anmeldung'),
+    s.overnight ? yes('Übernachtung', cap + ' Plätze laut Belegung' + (s.roomChoice === false ? ', ohne Zimmerwahl (Zimmer teilt die Orga zu)' : ', mit Wahl der Zimmerart'), '#zimmer') : no('Übernachtung', 'nicht angeboten', '#zimmer'),
+    s.dayGuests ? yes('Tagesgäste', s.maxDayGuests ? 'höchstens ' + s.maxDayGuests + ' pro Tag' : 'unbegrenzt', '#anmeldung') : no('Tagesgäste', 'nicht angeboten', '#zimmer'),
+    s.admission === 'auto' ? (s.maxWaitlist === 0 ? no('Warteliste', 'keine – wenn voll, „ausgebucht“', '#anmeldung') : yes('Warteliste', s.maxWaitlist ? 'höchstens ' + s.maxWaitlist + ' Personen' : 'unbegrenzt', '#anmeldung')) : null,
+    s.overnight ? yes('Geschlecht (bei Übernachtung, Pflicht)', 'weiblich, männlich' + (s.genderDiverse ? ', divers' : ' – „divers“ ist aus'), '#zimmer') : null,
+    s.overnight ? yes('Rauchen (bei Übernachtung, freiwillig)', 'für die Zimmerverteilung', null) : null,
+    meals.offered ? yes('Verpflegung', 'Übernachtung: ' + (meals.overnight === 'optional' ? 'wählbar' : 'immer dabei') + (s.dayGuests ? ' · Tagesgäste: ' + ({ none: 'keine', optional: 'wählbar', required: 'immer dabei' }[meals.dayGuests] || '') : ''), '#essen') : no('Verpflegung', 'kein Essen über die Anmeldung', '#essen'),
+    meals.offered ? (meals.veg || meals.vegan ? yes('Ernährungsform', [meals.veg ? 'vegetarisch' : '', meals.vegan ? 'vegan' : ''].filter(Boolean).join(', ') + ' zur Auswahl', '#essen') : no('Ernährungsform', 'vegetarisch/vegan nicht zur Auswahl', '#essen')) : null,
+    yes('Allergien, Unverträglichkeiten', 'freiwilliger Freitext (immer)', null),
+    sq.length ? yes('Essensfrage bei der Anmeldung', sq.map(q => q.title + (q.editUntilMs ? ' (änderbar bis ' + new Date(q.editUntilMs).toLocaleDateString('de-DE') + ')' : ' (danach nur Orga)')).join(' · '), '#essensplan') : no('Essensfrage bei der Anmeldung', 'z. B. Mittag am letzten Tag – nicht gestellt', '#essensplan'),
+    s.minors ? yes('„Unter 18“', 'mit volljähriger Aufsichtsperson', '#anmeldung') : no('„Unter 18“', 'wird nicht abgefragt', '#anmeldung'),
+    yes('Einladungen zu künftigen Cons', 'Pflichtfrage ja/nein (immer)', null),
+    priced ? yes('Preise', [s.dayGuests ? 'Tagesgast ' + euroTxt(s.prices.dayGuest) + '/Tag' : '', s.overnight ? (s.roomChoice === false || s.priceByType === false ? 'Übernachtung ' + euroTxt(s.prices.night) + '/Nacht' : 'Übernachtung je Zimmerart') : ''].filter(Boolean).join(' · '), '#essen') : no('Preise', 'alles kostenlos', '#essen'),
+    s.infoText ? yes('Infotext', 'steht oben auf der Anmeldeseite', '#texte') : no('Infotext', 'leer', '#texte'),
+    s.privacyText ? yes('Datenschutztext', 'vorhanden', '#texte') : no('Datenschutztext', 'fehlt', '#texte'),
+    priced ? (s.paymentText ? yes('Zahlungsinfo', 'vorhanden', '#texte') : no('Zahlungsinfo', 'fehlt', '#texte')) : null,
+  ].filter(Boolean);
+  const fillEx = t => t.replace(/\{Vorname\}/g, R.example.Vorname || 'Anna').replace(/\{Nachname\}/g, R.example.Nachname || '').replace(/\{Con\}/g, R.reg.con.name)
+    .replace(/\{Con-Datum\}/g, fmtDate(R.reg.days[0]) + (R.reg.days.length > 1 ? ' – ' + fmtDate(R.reg.days[R.reg.days.length - 1]) : ''));
+  const back = () => { invReview = null; render(); };
+  const send = el('button', { class: 'btn btn-primary', type: 'button', disabled: !count || !inv.mailReady ? true : null, onclick: async () => {
+    if (st !== 'open' && !confirm('Die Anmeldung ist gerade nicht offen. Trotzdem verschicken?')) return;
+    send.disabled = true;
+    try { await R.send(); invReview = null; } catch (e) { toast(e.message, 6000); send.disabled = false; return; }
+    loadInv(true); render();
+  } }, 'Jetzt ' + count + (count === 1 ? ' Einladung' : ' Einladungen') + ' verschicken');
+  return el('div', { class: 'vw-sec' },
+    el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: back }, '‹ Zurück und ändern')),
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Vor dem Versand prüfen' }),
+      help(count + (count === 1 ? ' Einladung ' : ' Einladungen ') + R.what + '. So sieht die Anmeldung für die Eingeladenen aus – stimmt alles? Mit „ändern“ kommst du zur Einstellung; danach hier wieder „prüfen und verschicken“.'),
+      warn.length ? el('div', { class: 'warn', role: 'alert' }, el('b', { text: 'Bitte beachten' }), el('ul', null, warn.map(w => el('li', { text: w })))) : el('div', { class: 'banner-ok', text: 'Keine Probleme gefunden.' })),
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Was die Anmeldung abfragt' }),
+      el('div', { class: 'review-list' }, items.map(x => el('div', { class: 'review-row' + (x.on ? '' : ' off') },
+        el('span', { class: 'review-ic', 'aria-hidden': 'true', text: x.on ? '✓' : '–' }),
+        el('span', { class: 'grow' }, el('b', { text: x.t }), el('small', { text: x.d })),
+        x.href ? el('a', { class: 'btn btn-ghost btn-sm', href: x.href, onclick: () => { invReview = null; } }, 'ändern') : null)))),
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Die Einladung (Beispiel)' }),
+      el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'Betreff: ' }), fillEx(invDraft.subject)),
+      el('pre', { class: 'mail-preview', text: fillEx(invDraft.body) + '\n\n[persönlicher Anmeldelink]\n[Link zum Abmelden von Einladungen]' }),
+      R.recipients ? el('details', { class: 'more' }, el('summary', { text: 'An (' + R.recipients.length + ')' }), el('p', { class: 'help', text: R.recipients.join(', ') })) : null),
+    el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost', type: 'button', onclick: back }, 'Zurück'), send));
+}
+
 /** Von Hand einladen: Adressen eintippen → per Mail, oder für eine Adresse einen Link zum Selbst-Weitergeben. */
 function manualCard() {
   const ta = el('textarea', { rows: 4, value: invLines, placeholder: 'anna@example.org, Anna Albers\nben@example.org', 'aria-label': 'E-Mail-Adressen, eine pro Zeile',
@@ -1058,7 +1146,13 @@ function manualCard() {
     if (!L.length) { toast('Bitte mindestens eine E-Mail-Adresse eingeben.'); return; }
     if (bad.length) { toast('Keine E-Mail-Adresse gefunden in: „' + bad[0].bad + '“', 6000); return; }
     if (mode === 'link' && L.length !== 1) { toast('Ein persönlicher Link geht immer nur für eine Adresse – bitte nur eine Zeile.', 6000); return; }
-    if (mode === 'mail' && (!invCheck() || !confirm(L.length + (L.length === 1 ? ' Einladung' : ' Einladungen') + ' per Mail verschicken?'))) return;
+    if (mode === 'mail') {
+      if (!invCheck()) return;
+      openReview({ what: 'von Hand' + (invHelper ? ' (als Helfer, ohne Kosten)' : ''), count: () => L.length, example: { Vorname: L[0].firstName || 'Anna', Nachname: L[0].lastName || '' }, recipients: L.map(x => x.email),
+        send: async () => { const r = await api('orga/einladungen/manuell', { mode, subject: invDraft.subject, message: invDraft.body, entries: L, helper: invHelper });
+          invResult = r; invLines = ''; invHelper = false; toast(r.queued ? r.queued + ' Einladungen sind unterwegs.' : 'Niemand neu eingeladen.', 5000); } });
+      return;
+    }
     try {
       const r = await api('orga/einladungen/manuell', { mode, subject: invDraft.subject, message: invDraft.body, entries: L, helper: invHelper });
       invResult = r; if (mode === 'mail' || r.url) { invLines = ''; invHelper = false; }

@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.30.0 – Dezember 2026
+
+- **Essensfrage bei der Anmeldung** (Con › Essensplan): z. B. „Mittag am letzten Tag abfragen“ – manche reisen früher ab. Die Anmeldung fragt das als Pflicht „ja oder nein“ für jede Person, die an diesem Tag da ist (Übernachtung bis zum Abreisetag oder Tagesgast an dem Tag). „Änderbar bis“ ist freiwillig: bis dahin ändern Teilnehmende ihre Antwort unter „Meine Anmeldung“, sonst nur die Orga. Die Antworten zählen in der Küche (ohne doppelt zu zählen), stehen mit Namen im Essensplan, in der Anmeldeliste (dort von der Orga änderbar) und im CSV. Diese Frage erscheint nicht auf der Pinnwand; die bisherigen Essensabfragen der Pinnwand bleiben, wie sie sind.
+- **Einladungen erst prüfen, dann verschicken:** „Per Mail einladen“ und „Einladungen prüfen und verschicken“ führen zu einer Prüfseite – oben Hinweise (Anmeldung nicht offen, Datenschutz- oder Zahlungstext fehlt, Mailversand, Tagesgrenze, ungespeicherte Änderungen), dann alles, was die Anmeldung abfragt und was nicht (je mit „ändern“), und die Einladung als Beispiel. Erst dort „Jetzt … verschicken“.
+- Behoben: Beim Ändern einer Anmeldung gingen Geschlecht und Rauchen im Formular verloren (Übernachtungsgäste mussten das Geschlecht neu wählen).
+- README, Admin-Anleitung, Datenschutz-Vorlage nachgezogen. (Migration 0032)
+
 ## 0.29.0 – Dezember 2026
 
 - **Orga-Links wieder anzeigen:** Unter Admin › Orga-Links zeigt „Link anzeigen“ einen vergebenen Link erneut an (mit „Kopieren“). Gilt für Links, die ab diesem Update angelegt werden; sie werden dafür zusätzlich verschlüsselt gespeichert (Schlüssel aus dem Einrichtungscode). Ältere Links bleiben gültig, lassen sich aber nicht mehr anzeigen – bei Bedarf neu erstellen und den alten sperren.
