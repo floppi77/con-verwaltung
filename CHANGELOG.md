@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.32.2 – Dezember 2026
+
+- **Automatische Prüfung auf GitHub** (Workflow „Prüfen“): bei jedem Push und Pull Request TypeScript, Syntax aller Browser-Skripte (auch der Skripte in den HTML-Seiten) und alle Tests. Läuft nur im Original-Projekt. Neu dafür: `npm run check:js`.
+- **Dependabot** schlägt Updates der npm-Pakete (wöchentlich, gebündelt) und der GitHub Actions (monatlich) vor.
+- An der App selbst ändert sich nichts.
+
 ## 0.32.1 – Dezember 2026
 
 - **Rezepte: „Ergibt ca. …“ wird mitgerechnet.** Steht im Hinweis eines Rezepts z. B. „Ergibt ca. 8 Stück“ (Eierkuchen), passt sich die Zahl jetzt der Personenzahl an – in der Rezeptsammlung, beim Drucken, in Kochen & Einkaufen und im Kochplan. Andere Zahlen im Hinweis („Pro Person 2 Eier“) bleiben, wie sie sind. In Kochen & Einkaufen ist der Hinweis auch ohne Zubereitungsschritte aufklappbar.

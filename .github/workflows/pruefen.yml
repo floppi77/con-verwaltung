@@ -1,0 +1,32 @@
+# „Prüfen“: bei jedem Push auf main und jedem Pull Request – TypeScript, Syntax der Browser-Skripte, alle Tests.
+# Läuft nur im Original-Projekt (in Kopien vom Deploy-Knopf nicht, dort braucht es das nicht).
+name: Prüfen
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pruefen-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pruefen:
+    if: github.repository == 'floppi77/con-verwaltung'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Abhängigkeiten installieren
+        run: npm ci
+      - name: TypeScript prüfen
+        run: npm run check
+      - name: Browser-Skripte prüfen (public/*.js und Skripte in den HTML-Seiten)
+        run: npm run check:js
+      - name: Tests
+        run: npm test

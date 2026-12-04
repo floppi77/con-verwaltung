@@ -12,6 +12,8 @@ Ausführlich mit Bildern, Logo und Favicon: **[Anleitung für Veranstalter (PDF)
 
 Für neue Admins (Bedienung von der ersten Anmeldung bis nach der Con): **[Anleitung für Admins (PDF)](docs/Anleitung-Admins.pdf)**
 
+[![Prüfen](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml/badge.svg)](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml)
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/floppi77/con-verwaltung)
 
 1. Kostenlose Konten anlegen (falls noch nicht vorhanden): [GitHub](https://github.com/signup) und [Cloudflare](https://dash.cloudflare.com/sign-up).
@@ -54,7 +56,10 @@ cp .dev.vars.example .dev.vars   # SETUP_CODE eintragen (mind. 12 Zeichen)
 npm run dev                      # http://localhost:8787 – lokale Datenbank
 npm test                         # Tests im Workers-Laufzeitsystem
 npm run check                    # TypeScript prüfen
+npm run check:js                 # Syntax der Browser-Skripte (public/*.js und Skripte in den HTML-Seiten)
 ```
+
+**Automatische Prüfung auf GitHub:** Der Workflow „Prüfen“ (`.github/workflows/pruefen.yml`) führt bei jedem Push auf `main` und jedem Pull Request genau diese drei Schritte aus (TypeScript, Browser-Skripte, Tests) – nur im Original-Projekt, nicht in Kopien vom Deploy-Knopf. Dependabot (`.github/dependabot.yml`) schlägt wöchentlich Updates der npm-Pakete und monatlich der GitHub Actions als Pull Request vor; „Prüfen“ testet sie, übernommen wird nur, was grün ist.
 
 ### Testdaten (vor dem Anmeldestart)
 
