@@ -12,9 +12,9 @@ import { MAX_PLAYERS, line, multiline } from './rules';
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 export const ICONS = ['🎲', '🃏', '♟️', '🧩', '🎯', '🏰', '🐉', '🚀', '🌍', '🚂', '🍻', '🩸', '🕵️', '🧙', '⚔️', '🎭', '🎨', '🎵', '🌱', '🐺', '👑', '💎', '🔥', '⭐'];
 export const BUILTINS = {
-  quiz: { title: 'Kneipenquiz', icon: '🍻', hint: 'bis 100 Plätze, Gruppen auslosen, Mit-Leitung' },
-  botc: { title: 'Blood on the Clocktower', icon: '🩸', hint: '15 Plätze, Mit-Leitung (Erzähler)' },
-  filler: { title: 'Fillergames', icon: '🃏', hint: '1 Std., 6 Plätze', durationMin: 60, maxPlayers: 6, description: 'Kleine Spiele, während auf andere Mitspieler gewartet wird.', hostPlays: true },
+  quiz: { title: 'Kneipenquiz', label: 'Quiz', icon: '🍻', hint: 'bis 100 Plätze, Gruppen auslosen, Mit-Leitung' },
+  botc: { title: 'Blood on the Clocktower', label: 'BotC', icon: '🩸', hint: '15 Plätze, Mit-Leitung (Erzähler)' },
+  filler: { title: 'Fillergames', label: 'Filler', icon: '🃏', hint: '1 Std., 6 Plätze', durationMin: 60, maxPlayers: 6, description: 'Kleine Spiele, während auf andere Mitspieler gewartet wird.', hostPlays: true },
 } as const;
 type BuiltinKey = keyof typeof BUILTINS;
 export interface QuickPick { id: string; title: string; icon: string; durationMin: number; maxPlayers: number; description: string; hostPlays: boolean }
@@ -31,10 +31,11 @@ export function quickPicksOf(c: ConRow): QuickPicks {
 }
 /** Für die Pinnwand: die Knöpfe in Reihenfolge (eingebaute zuerst). */
 export function quickButtons(c: ConRow) {
-  const q = quickPicksOf(c), out: { key: string; title: string; icon: string; durationMin?: number; maxPlayers?: number; description?: string; hostPlays?: boolean }[] = [];
-  if (q.builtins.quiz) out.push({ key: 'quiz', title: BUILTINS.quiz.title, icon: BUILTINS.quiz.icon });
-  if (q.builtins.botc) out.push({ key: 'botc', title: BUILTINS.botc.title, icon: BUILTINS.botc.icon });
-  if (q.builtins.filler) { const f = BUILTINS.filler; out.push({ key: 'filler', title: f.title, icon: f.icon, durationMin: f.durationMin, maxPlayers: f.maxPlayers, description: f.description, hostPlays: f.hostPlays }); }
+  // label: kurzer Knopftext (spart Platz); title: Spielname, der eingetragen wird (Sonderregeln hängen am Namen)
+  const q = quickPicksOf(c), out: { key: string; title: string; label?: string; icon: string; durationMin?: number; maxPlayers?: number; description?: string; hostPlays?: boolean }[] = [];
+  if (q.builtins.quiz) out.push({ key: 'quiz', title: BUILTINS.quiz.title, label: BUILTINS.quiz.label, icon: BUILTINS.quiz.icon });
+  if (q.builtins.botc) out.push({ key: 'botc', title: BUILTINS.botc.title, label: BUILTINS.botc.label, icon: BUILTINS.botc.icon });
+  if (q.builtins.filler) { const f = BUILTINS.filler; out.push({ key: 'filler', title: f.title, label: f.label, icon: f.icon, durationMin: f.durationMin, maxPlayers: f.maxPlayers, description: f.description, hostPlays: f.hostPlays }); }
   for (const p of q.custom) out.push({ key: p.id, title: p.title, icon: p.icon, durationMin: p.durationMin, maxPlayers: p.maxPlayers, description: p.description, hostPlays: p.hostPlays });
   return out;
 }

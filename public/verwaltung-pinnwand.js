@@ -364,7 +364,7 @@ export function pinSections(k) {
     const toggle = (key) => { const i = el('input', { type: 'checkbox', role: 'switch', 'aria-label': qp.builtinInfo[key].title, checked: qp.builtins[key] ? true : null,
       onchange: async () => { try { await saveQp({ builtins: { ...qp.builtins, [key]: i.checked }, custom: qp.custom }, i.checked ? '„' + qp.builtinInfo[key].title + '“ steht in der Schnellauswahl.' : '„' + qp.builtinInfo[key].title + '“ ausgeblendet.'); } catch (e) { toast(e.message, 6000); rerender(); } } });
       const b = qp.builtinInfo[key];
-      return el('label', { class: 'switch' }, el('span', null, el('b', { text: b.icon + ' ' + b.title }), el('small', { text: b.hint + (b.description ? ' – „' + b.description + '“' : '') })), i); };
+      return el('label', { class: 'switch' }, el('span', null, el('b', { text: b.icon + ' ' + b.title }), el('small', { text: (b.label ? 'Knopf „' + b.label + '“ · ' : '') + b.hint + (b.description ? ' – „' + b.description + '“' : '') })), i); };
     const rows = qp.custom.map((p, i) => el('div', { class: 'type' },
       el('div', { class: 'type-h' },
         el('div', { class: 'grow' }, el('b', { text: p.icon + ' ' + p.title }), el('small', { text: durName(p.durationMin) + ' · ' + plural(p.maxPlayers, 'Platz', 'Plätze') + ' · ' + (p.hostPlays ? 'Ersteller spielt mit' : 'Ersteller spielt nicht mit') + (p.description ? ' · „' + p.description + '“' : '') })),
@@ -483,6 +483,11 @@ export function pinSections(k) {
     kitchenReq = api('orga/kueche').then(r => { kitchenData = r; }).catch(e => { kitchenErr = e.message; }).finally(() => { kitchenReq = null; rerender(); });
   }
   const KNAMES = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
+  /** Admin: Allergie-Angabe löschen (z. B. Spaßeinträge); danach Küche neu laden. */
+  async function delAllergy(b, x) {
+    if (!confirm('Allergie-Angabe von „' + x.name + '“ löschen?\n\n„' + x.text + '“\n\nNur für offensichtlich falsche oder Spaß-Einträge – die Küche sieht sie danach nicht mehr.')) return;
+    await busy(b, async () => { await api('orga/kueche/allergie-loeschen', x.ref); kitchenData = null; loadKitchen(); toast('Allergie-Angabe gelöscht.'); });
+  }
   /** Allergien gut sichtbar (Küche und Essensplan). */
   function allergyBox(withLink) {
     if (!kitchenData) { if (!kitchenErr) loadKitchen(); return null; }
@@ -490,7 +495,8 @@ export function pinSections(k) {
     if (!a.length) return el('p', { class: 'help', text: '🌾 Keine Allergien angegeben (Anmeldung und Essensabfragen).' });
     return el('div', { class: 'allergy-list', role: 'note' },
       el('h3', { text: '🌾 Allergien – ' + a.length + (a.length === 1 ? ' Person' : ' Personen') }),
-      el('ul', null, a.map(x => el('li', null, el('b', { text: x.name + ': ' }), x.text, x.info ? el('small', { text: ' – ' + x.info }) : null))),
+      el('ul', null, a.map(x => el('li', null, el('b', { text: x.name + ': ' }), x.text, x.info ? el('small', { text: ' – ' + x.info }) : null,
+        k.isAdmin() && x.ref ? [' ', btn('Löschen', 'btn-ghost btn-sm danger-link', e => delAllergy(e.currentTarget, x))] : null))),
       withLink ? el('a', { href: '#kueche', text: 'Zur Küche (mit Ausdruck)' }) : null);
   }
   /** Vegetarisch / vegan mit Namen – gleich sichtbar wie die Allergien. */
@@ -782,6 +788,7 @@ export function pinSections(k) {
 
   /* ---------- Admin: Orga-Links ---------- */
   let keys = null, keysReq = null, keysErr = '', newLink = '';
+  const shownKeys = new Map(); // id → Link (nur in diesem Fenster, nach „Link anzeigen“)
   function loadKeys() {
     if (keysReq) return;
     keysErr = '';
@@ -796,18 +803,25 @@ export function pinSections(k) {
     }));
     const out = newLink ? (() => {
       const f = el('input', { type: 'text', readonly: true, value: newLink, 'aria-label': 'Neuer Orga-Link' });
-      return el('div', { class: 'banner-ok vw-sec' }, el('span', { text: 'Nur jetzt sichtbar – kopieren und nur an Orga-Leute geben.' }),
+      return el('div', { class: 'banner-ok vw-sec' }, el('span', { text: 'Kopieren und nur an Orga-Leute geben. Später wieder abrufbar unter „Link anzeigen“.' }),
         el('div', { class: 'linkrow' }, f, btn('Kopieren', 'btn-soft btn-sm', async () => { try { await navigator.clipboard.writeText(newLink); toast('Kopiert.'); } catch { f.select(); } })));
     })() : null;
     return el('div', { class: 'vw-sec' },
       help('Mit einem Orga-Link kommen Helfer in den Orga-Modus dieser Con – ohne Admin-Passwort. Sie können alle Tische verwalten und diese Verwaltungsseite nutzen, aber keine Orga-Links anlegen und keine Adressen anderer Cons sehen.'),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Neuer Orga-Link' }), label, el('div', { class: 'actions' }, make), out),
       el('div', { class: 'types' }, keys.length ? keys.map(x => el('div', { class: 'type' }, el('div', { class: 'type-h' },
-        el('span', { class: 'grow' }, el('b', { text: x.label || 'ohne Bezeichnung' }), el('small', { text: 'seit ' + new Date(x.createdMs).toLocaleDateString('de-DE') })),
+        el('span', { class: 'grow' }, el('b', { text: x.label || 'ohne Bezeichnung' }), el('small', { text: 'seit ' + new Date(x.createdMs).toLocaleDateString('de-DE') + (x.viewable ? '' : ' · vor dem Update angelegt, nicht mehr anzeigbar') })),
+        x.viewable ? btn(shownKeys.has(x.id) ? 'Ausblenden' : 'Link anzeigen', 'btn-soft btn-sm', async e => {
+          if (shownKeys.has(x.id)) { shownKeys.delete(x.id); rerender(); return; }
+          await busy(e.currentTarget, async () => { const r = await api('orga/keys/show', { id: x.id }); shownKeys.set(x.id, location.origin + '/c/' + SLUG + '?admin=' + r.key); rerender(); });
+        }) : null,
         btn('Sperren', 'btn-ghost btn-sm danger-link', async e => {
           if (!confirm('Orga-Link „' + (x.label || 'ohne Bezeichnung') + '“ sperren?\n\nWer diesen Link benutzt, ist danach nicht mehr im Orga-Modus. Alle Orga-Anmeldungen dieser Con enden; andere Links gelten weiter (einfach neu öffnen).')) return;
-          await busy(e.currentTarget, async () => { await api('orga/keys/delete', { id: x.id }); newLink = ''; keys = (await api('orga/keys')).keys; rerender(); toast('Gesperrt.'); });
-        })))) : help('Noch kein Orga-Link.')));
+          await busy(e.currentTarget, async () => { await api('orga/keys/delete', { id: x.id }); newLink = ''; shownKeys.delete(x.id); keys = (await api('orga/keys')).keys; rerender(); toast('Gesperrt.'); });
+        })), shownKeys.has(x.id) ? (() => {
+          const link = shownKeys.get(x.id), f = el('input', { type: 'text', readonly: true, value: link, 'aria-label': 'Orga-Link ' + (x.label || '') });
+          return el('div', { class: 'linkrow', style: 'margin:0 14px 12px' }, f, btn('Kopieren', 'btn-soft btn-sm', async () => { try { await navigator.clipboard.writeText(link); toast('Kopiert.'); } catch { f.select(); } }));
+        })() : null)) : help('Noch kein Orga-Link.')));
   }
 
   /* ---------- Admin: Teilnehmer-Konten (Benutzername + Passwort für die Pinnwand) ---------- */

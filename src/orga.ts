@@ -9,6 +9,7 @@ import { conInput } from './validate';
 import { line, nameKey } from './rules';
 import { zonedMs } from './tz';
 import { publicCon } from './board';
+import { openSecret, sealSecret } from './mailsend';
 
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 const SESSION_MS = 30 * 864e5;
@@ -31,15 +32,28 @@ async function requireAdmin(req: Request, env: Env, con: ConRow) {
 }
 export async function listOrgaKeys(req: Request, env: Env, con: ConRow) {
   await requireAdmin(req, env, con);
-  const { results } = await env.DB.prepare('SELECT key_hash, label, created_ms FROM orga_keys WHERE con_id = ? ORDER BY created_ms').bind(con.id).all<{ key_hash: string; label: string; created_ms: number }>();
-  return json({ keys: results.map(k => ({ id: k.key_hash.slice(0, 16), label: k.label, createdMs: k.created_ms })) });
+  const { results } = await env.DB.prepare('SELECT key_hash, label, created_ms, key_enc FROM orga_keys WHERE con_id = ? ORDER BY created_ms').bind(con.id).all<{ key_hash: string; label: string; created_ms: number; key_enc: string | null }>();
+  return json({ keys: results.map(k => ({ id: k.key_hash.slice(0, 16), label: k.label, createdMs: k.created_ms, viewable: !!k.key_enc })) });
+}
+/** Admin: einen vergebenen Orga-Link wieder anzeigen (nur Links, die seit dem Update verschlüsselt mitgespeichert sind). */
+export async function showOrgaKey(req: Request, env: Env, con: ConRow) {
+  await requireAdmin(req, env, con);
+  const id = String((await readBody(req)).id ?? '');
+  if (!/^[0-9a-f]{16}$/.test(id)) fail(400, 'Ungültiger Zugang.');
+  const k = await env.DB.prepare('SELECT key_enc FROM orga_keys WHERE con_id = ? AND substr(key_hash, 1, 16) = ?').bind(con.id, id).first<{ key_enc: string | null }>();
+  if (!k) fail(404, 'Diesen Zugang gibt es nicht mehr.');
+  if (!k!.key_enc) fail(409, 'Dieser Orga-Link wurde vor dem Update angelegt und lässt sich nicht mehr anzeigen. Bei Bedarf einen neuen erstellen und diesen sperren.');
+  try { return json({ key: await openSecret(env.SETUP_CODE, k!.key_enc!, 'orga-link') }); }
+  catch { return fail(409, 'Der Link lässt sich nicht mehr lesen (wurde der Einrichtungscode geändert?). Bitte einen neuen Orga-Link erstellen.'); }
 }
 /** Neuer Orga-Link; der Schlüssel wird nur jetzt einmal angezeigt. */
 export async function createOrgaKey(req: Request, env: Env, con: ConRow) {
   await requireAdmin(req, env, con);
   const label = line((await readBody(req)).label, 40, 'eine Bezeichnung', false);
   const key = randomToken(24);
-  await env.DB.prepare('INSERT INTO orga_keys (key_hash, con_id, label, created_ms) VALUES (?, ?, ?, ?)').bind(await sha256Hex(key), con.id, label, Date.now()).run();
+  // zusätzlich verschlüsselt, damit der Admin den Link später wieder anzeigen kann (ohne Einrichtungscode: nur Prüfwert)
+  const enc = await sealSecret(env.SETUP_CODE, key, 'orga-link').catch(() => null);
+  await env.DB.prepare('INSERT INTO orga_keys (key_hash, con_id, label, created_ms, key_enc) VALUES (?, ?, ?, ?, ?)').bind(await sha256Hex(key), con.id, label, Date.now(), enc).run();
   return json({ key }, 201);
 }
 /** Orga-Link sperren; laufende Orga-Sitzungen dieser Con enden mit. */

@@ -63,7 +63,7 @@ export const isBotc = (g: string) => /clock\s*-?\s*tower|\bbotc\b/i.test(g);
 export const hasCoLead = (g: string) => isQuiz(g) || isBotc(g);
 export function maxPlayers(v: unknown, game: string, current = 0): number {
   const n = Number(v), lim = isQuiz(game) ? MAX_QUIZ : MAX_PLAYERS;
-  if (!Number.isInteger(n) || n < 1 || n > lim) bad('Bitte eine Spielerzahl zwischen 1 und ' + lim + ' wählen.' + (lim === MAX_PLAYERS ? ' Für mehr Plätze „Kneipenquiz“ wählen.' : ''));
+  if (!Number.isInteger(n) || n < 1 || n > lim) bad('Bitte eine Spielerzahl zwischen 1 und ' + lim + ' wählen.' + (lim === MAX_PLAYERS ? ' Für mehr Plätze „Quiz“ wählen.' : ''));
   if (current && n < current) bad('Es sind schon ' + current + ' Personen angemeldet. Weniger Plätze gehen nicht.');
   return n;
 }

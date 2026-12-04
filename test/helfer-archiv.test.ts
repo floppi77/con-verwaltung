@@ -125,3 +125,25 @@ it('Archivierte Cons automatisch löschen: nur auf Admin-Wunsch, ab dem Archivie
   expect((await call('admin/archiv-loeschen', { months: 0 }, T())).data.months).toBe(0);
   expect(await autoDeleteArchived(env as any, Date.now() + 12 * month)).toEqual([]);
 });
+
+it('Admin: Orga-Links wieder anzeigen; Allergie-Angaben löschen (Anmeldung und Küche) – nicht über einen Orga-Link', async () => {
+  await call('cons', { name: 'Kueche', slug: 'kueche-x', firstDay: day(20), lastDay: day(21), startTime: '10:00', endTime: '12:00', status: 'active' }, T());
+  const C = 'c/kueche-x/';
+  const key = (await call(C + 'orga/keys', { label: 'Theke' }, T())).data.key;
+  const k = (await call(C + 'orga/keys', undefined, T())).data.keys[0];
+  expect(k).toMatchObject({ label: 'Theke', viewable: true });
+  expect((await call(C + 'orga/keys/show', { id: k.id }, T())).data.key).toBe(key);
+  const O = { token: (await call(C + 'orga/login', { key })).data.token };
+  expect([401, 403]).toContain((await call(C + 'orga/keys/show', { id: k.id }, O)).status);
+  // Spaß-Allergie
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'KX', dayGuests: true, overnight: false, meals: { offered: true, dayGuests: 'required' }, prices: { dayGuest: 1000 } }, T());
+  await call(C + 'anmeldung', { email: 'floppi@example.org', inviteOk: false, persons: [{ firstName: 'Jo', lastName: 'Spaß', stay: 'day', days: [day(20)], allergies: 'Arbeit' }] });
+  const reg = (await call(C + 'orga/anmeldung/liste', undefined, T())).data.registrations[0];
+  await call(C + 'orga/anmeldung/reg/' + reg.id, { status: 'confirmed', notify: false }, T());
+  const a = (await call(C + 'orga/kueche', undefined, T())).data.allergies;
+  expect(a).toEqual([expect.objectContaining({ text: 'Arbeit', ref: { kind: 'reg', id: reg.persons[0].id } })]);
+  expect((await call(C + 'orga/kueche/allergie-loeschen', a[0].ref, O)).status).toBe(403); // Orga-Link: nein
+  expect((await call(C + 'orga/kueche/allergie-loeschen', a[0].ref, T())).data.ok).toBe(true);
+  expect((await call(C + 'orga/kueche', undefined, T())).data.allergies).toEqual([]);
+  expect((await call(C + 'orga/anmeldung/liste', undefined, T())).data.registrations[0].persons[0].allergies).toBe('');
+});

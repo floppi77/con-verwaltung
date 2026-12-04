@@ -35,21 +35,21 @@ export function parseCfg(raw: string | null | undefined): MailCfg | null {
 }
 
 /* ---------- Verschlüsselung der Zugangsdaten (AES-GCM, zufälliger IV je Wert) ---------- */
-async function keyOf(setupCode: string | undefined): Promise<CryptoKey> {
+async function keyOf(setupCode: string | undefined, purpose = 'mail-zugang'): Promise<CryptoKey> {
   if (!setupCode || setupCode.length < 12) throw new MailError('Der Einrichtungscode (SETUP_CODE) fehlt – ohne ihn können Zugangsdaten nicht sicher gespeichert werden.');
-  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('con-verwaltung/mail-zugang/v1\n' + setupCode));
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('con-verwaltung/' + purpose + '/v1\n' + setupCode));
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
-export async function sealSecret(setupCode: string | undefined, plain: string): Promise<string> {
+export async function sealSecret(setupCode: string | undefined, plain: string, purpose?: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyOf(setupCode), new TextEncoder().encode(plain));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyOf(setupCode, purpose), new TextEncoder().encode(plain));
   return 'v1:' + toB64u(iv) + ':' + toB64u(ct);
 }
-export async function openSecret(setupCode: string | undefined, sealed: string | undefined): Promise<string> {
+export async function openSecret(setupCode: string | undefined, sealed: string | undefined, purpose?: string): Promise<string> {
   const m = /^v1:([\w-]+):([\w-]+)$/.exec(sealed || '');
   if (!m) throw new MailError('Zugangsdaten fehlen – bitte unter „E-Mail-Versand“ neu eintragen.');
   try {
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64u(m[1]) }, await keyOf(setupCode), fromB64u(m[2]));
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64u(m[1]) }, await keyOf(setupCode, purpose), fromB64u(m[2]));
     return new TextDecoder().decode(pt);
   } catch (e) {
     if (e instanceof MailError) throw e;

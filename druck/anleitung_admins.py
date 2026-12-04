@@ -230,7 +230,7 @@ def build():
         'Vorschlag ansehen, einzelne Zimmer ändern, dann <b>„Vorschlag übernehmen“</b>; erst dann wird gespeichert. Von Hand geht es weiterhin. <b>Küche</b>: Zahlen je Mahlzeit, darüber Allergien, vegan und vegetarisch mit Namen – <b>„Drucken“</b> für die Küche.',
         '<b>Export &amp; Druck</b>: Teilnehmerliste (mit Kästchen für Ankunft und Schlüssel), Namensschilder, CSV für Excel.',
         '<b>Aushang &amp; Orga-Hinweise</b> drucken: Aushang mit QR-Code zur Pinnwand fürs Haus, Orga-Hinweise für Helfer (auf Wunsch mit QR-Code eines Orga-Links).',
-        '<b>Orga-Links</b> (Admin) für Helfer erstellen – mit Bezeichnung, z. B. „Anna“. Wer den Link öffnet, ist auf dem Gerät im Orga-Modus.',
+        '<b>Orga-Links</b> (Admin) für Helfer erstellen – mit Bezeichnung, z. B. „Anna“; später mit „Link anzeigen“ wieder abrufbar. Wer den Link öffnet, ist auf dem Gerät im Orga-Modus.',
     ])
     y = sub(y, 'Während der Con')
     y = bullets(y, [

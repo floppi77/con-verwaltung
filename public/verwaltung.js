@@ -752,7 +752,11 @@ function personRow(r, p) {
   return el('div', { class: 'per' },
     el('div', { class: 'per-h' }, el('b', { text: fullName(p) }), p.email ? el('small', { text: p.email }) : null),
     el('div', { class: 'help', text: bits.filter(Boolean).join(' · ') }),
-    p.allergies ? el('div', { class: 'allergy-box' }, el('b', { text: '🌾 Allergie: ' }), p.allergies) : null,
+    p.allergies ? el('div', { class: 'allergy-box' }, el('b', { text: '🌾 Allergie: ' }), p.allergies,
+      isAdmin ? [' ', el('button', { class: 'btn btn-ghost btn-sm danger-link', type: 'button', text: 'Löschen', onclick: () => {
+        if (!confirm('Allergie-Angabe von ' + fullName(p) + ' löschen?\n\n„' + p.allergies + '“\n\nNur für offensichtlich falsche oder Spaß-Einträge – die Küche sieht sie danach nicht mehr.')) return;
+        act('orga/kueche/allergie-loeschen', { kind: 'reg', id: p.id }, 'Allergie-Angabe gelöscht.');
+      } })] : null) : null,
     p.roommateWish ? el('div', { class: 'help' }, el('b', { text: 'Zimmerwunsch: ' }), p.roommateWish) : null,
     p.minor ? el('div', { class: 'help' }, el('span', { class: 'badge draft', text: 'unter 18' }), ' Aufsicht: ', el('b', { text: p.guardian })) : null,
     r.status === 'confirmed' ? boardLine(p) : null,

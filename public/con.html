@@ -811,7 +811,7 @@
       <div class="err" id="modal-error" role="alert"></div>
       <div class="warn" id="modal-warn" hidden></div>
       <div class="f"><label for="spiel">Welches Spiel?</label><input type="text" id="spiel" maxlength="100" placeholder="z. B. Age of Steam" required autocomplete="off" list="game-list" enterkeyhint="next"><datalist id="game-list"></datalist>
-        <div class="presets" id="presets">Schnellauswahl: <button type="button" class="preset" data-key="quiz" aria-pressed="false">🍻 Kneipenquiz</button><button type="button" class="preset" data-key="botc" aria-pressed="false">🩸 Blood on the Clocktower</button></div>
+        <div class="presets" id="presets">Schnellauswahl: <button type="button" class="preset" data-key="quiz" aria-pressed="false" title="Kneipenquiz">🍻 Quiz</button><button type="button" class="preset" data-key="botc" aria-pressed="false" title="Blood on the Clocktower">🩸 BotC</button></div>
         <div class="quiz-info" id="quiz-info" hidden>Kneipenquiz: bis zu 100 Plätze. Zum Start lost du per Klick alle Angemeldeten zufällig in Vierergruppen aus (bei Rest auch Dreiergruppen). Jede Person sieht danach ihre Gruppe auf der Pinnwand.</div></div>
       <div class="f"><span class="lbl" id="tag-l">Tag</span>
         <div class="seg" role="radiogroup" aria-labelledby="tag-l" id="tag-seg"></div></div>
@@ -1964,18 +1964,18 @@
     const lim = maxLimit(); maxSp = Math.min(lim, Math.max(1, Math.round(Number(v)) || 1));
     $('maxSpieler').value = maxSp; $('maxSpieler').max = lim;
     $('max-minus').disabled = maxSp <= 1; $('max-plus').disabled = maxSp >= lim;
-    $('max-help').textContent = 'Höchstens '+lim+' Plätze'+(lim === MAX_QUIZ ? ' beim Kneipenquiz.' : '. Für mehr bitte „Kneipenquiz“ wählen.');
+    $('max-help').textContent = 'Höchstens '+lim+' Plätze'+(lim === MAX_QUIZ ? ' beim Kneipenquiz.' : '. Für mehr bitte „Quiz“ wählen.');
   };
   $('max-minus').addEventListener('click', () => setMax(maxSp - 1)); $('max-plus').addEventListener('click', () => setMax(maxSp + 1));
   $('maxSpieler').addEventListener('change', () => setMax($('maxSpieler').value));
   /* Schnellauswahl (je Con in der Verwaltung: Kneipenquiz, Clocktower, Fillergames und eigene Titel mit Standardwerten) */
-  let PRESETS = [{ key: 'quiz', title: 'Kneipenquiz', icon: '🍻' }, { key: 'botc', title: BOTC, icon: '🩸' }];
+  let PRESETS = [{ key: 'quiz', title: 'Kneipenquiz', label: 'Quiz', icon: '🍻' }, { key: 'botc', title: BOTC, label: 'BotC', icon: '🩸' }];
   const pk = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const presetOn = p => p.key === 'quiz' ? isQuizName($('spiel').value) : p.key === 'botc' ? isBotcName($('spiel').value) : pk($('spiel').value) === pk(p.title);
   function renderPresets(list){
     if (Array.isArray(list)) PRESETS = list;
     const box = $('presets'); box.replaceChildren('Schnellauswahl: ');
-    for (const p of PRESETS) { const b = el('button', 'preset', p.icon + ' ' + p.title); b.type = 'button'; b.dataset.key = p.key; b.setAttribute('aria-pressed', String(presetOn(p))); box.append(b); }
+    for (const p of PRESETS) { const b = el('button', 'preset', p.icon + ' ' + (p.label || p.title)); b.type = 'button'; b.dataset.key = p.key; if (p.label) b.title = p.title; b.setAttribute('aria-pressed', String(presetOn(p))); box.append(b); }
     box.hidden = !PRESETS.length;
   }
   let presetDesc = '';

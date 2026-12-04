@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.29.0 – Dezember 2026
+
+- **Orga-Links wieder anzeigen:** Unter Admin › Orga-Links zeigt „Link anzeigen“ einen vergebenen Link erneut an (mit „Kopieren“). Gilt für Links, die ab diesem Update angelegt werden; sie werden dafür zusätzlich verschlüsselt gespeichert (Schlüssel aus dem Einrichtungscode). Ältere Links bleiben gültig, lassen sich aber nicht mehr anzeigen – bei Bedarf neu erstellen und den alten sperren.
+- **Allergie-Angaben löschen** (nur Admins): in der Anmeldeliste bei der Person und in der Küche bei jedem Eintrag ein „Löschen“ – für offensichtlich falsche oder Spaß-Einträge. In der Küche auch für Hinweise aus Essensabfragen.
+- **Schnellauswahl beim Tisch eröffnen kürzer:** Knöpfe „Quiz“, „BotC“ und „Filler“ (der volle Name wird weiterhin als Spiel eingetragen). Hinweise entsprechend: „Für mehr bitte „Quiz“ wählen.“
+
 ## 0.28.2 – Dezember 2026
 
 - Zimmerplan › Vorschlag: Der Grund „gleiche Anmeldung“ nennt jetzt Anmeldenummer und Mitbewohner, z. B. „gleiche Anmeldung VPSCON27-0012 mit Ben Becker, Clara Conrad“ – mehrere Gruppen sind so unterscheidbar. Wird eine Gruppe geteilt, steht dabei, mit wem die Person im Zimmer bleibt.
