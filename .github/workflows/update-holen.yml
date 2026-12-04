@@ -17,7 +17,7 @@ jobs:
     if: github.repository != 'floppi77/con-verwaltung'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Neuen Stand holen (eigene Einstellungen und Bilder bleiben)
         id: up
         run: |
