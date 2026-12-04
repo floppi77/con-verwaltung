@@ -52,7 +52,7 @@ it('Geschlossene Pinnwand: nur Konten aus bezahlter Anmeldung und von der Orga a
   expect((await call(C + 'tables/' + t + '/add', { name: 'Frühe Fee', same: true }, { person: helga })).status).toBe(201);
 
   // „Auf die Pinnwand“ aus der Anmeldung: erst nach Zahlung, dann über das Konto mit Anzeigenamen
-  const a = await call(C + 'anmeldung', { email: 'ida@example.org', persons: [{ firstName: 'Ida', lastName: 'Imholz', stay: 'day', days: [day(1)] }] }, T); // Con läuft schon: Orga trägt ein
+  const a = await call(C + 'anmeldung', { inviteOk: false, email: 'ida@example.org', persons: [{ firstName: 'Ida', lastName: 'Imholz', stay: 'day', days: [day(1)] }] }, T); // Con läuft schon: Orga trägt ein
   expect(a.data.error).toBeUndefined();
   const me = (await call(C + 'anmeldung/meine', undefined, { reg: a.data.token })).data;
   expect((await call(C + 'anmeldung/pinnwand', { personId: me.persons[0].id, name: 'Ida', pin: '5927' }, { reg: a.data.token })).data.error).toMatch(/bezahlt/);

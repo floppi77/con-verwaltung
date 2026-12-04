@@ -25,7 +25,7 @@ it('Anmeldung ↔ Pinnwand: Zugang aus „Meine Anmeldung“, vorhandene Person 
   const tid = (await call(C + 'tables', { day: day(20), clock: '15:00', game: 'Azul', maxPlayers: 4, hostPlays: true, room: 'Saal' }, { person: host })).data.id;
   expect((await call(C + 'tables/' + tid + '/add', { name: 'Dora' }, T)).status).toBe(201);
 
-  const a = await call(C + 'anmeldung', { email: 'anna@example.org', persons: [p('Annalena', 'Müller', 'Ani'), p('Clara', 'Weiß'), p('Dora', 'Dietz')] });
+  const a = await call(C + 'anmeldung', { inviteOk: false, email: 'anna@example.org', persons: [p('Annalena', 'Müller', 'Ani'), p('Clara', 'Weiß'), p('Dora', 'Dietz')] });
   expect(a.data.status).toBe('confirmed');
   const R = { reg: a.data.token };
   let me = (await call(C + 'anmeldung/meine', undefined, R)).data;
@@ -79,7 +79,7 @@ it('Anmeldung ↔ Pinnwand: Zugang aus „Meine Anmeldung“, vorhandene Person 
   expect((await call(C + 'anmeldung/pinnwand', { personId: pa }, { reg: 'x'.repeat(30) })).status).toBe(404);
 
   // Warteliste: kein Zugang
-  const w = await call(C + 'anmeldung', { email: 'wait@example.org', persons: [p('Wim', 'Warte')] });
+  const w = await call(C + 'anmeldung', { inviteOk: false, email: 'wait@example.org', persons: [p('Wim', 'Warte')] });
   expect(w.data.status).toBe('waitlist');
   const wm = (await call(C + 'anmeldung/meine', undefined, { reg: w.data.token })).data;
   expect(wm.boardOk).toBe(false);

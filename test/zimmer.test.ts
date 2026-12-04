@@ -11,7 +11,7 @@ const day = (off: number) => new Date(Date.now() + off * 864e5).toLocaleDateStri
 let T: { token: string };
 const base = { enabled: true, refPrefix: 'ZI', dayGuests: true, overnight: true, admission: 'auto', prices: { dayGuest: 1000 } };
 const person = (first: string, last: string, x: Record<string, unknown>) => ({ firstName: first, lastName: last, ...(x.stay === 'night' ? { gender: 'w' } : {}), ...x });
-const signup = (C: string, mail: string, persons: Record<string, unknown>[]) => call(C + 'anmeldung', { email: mail, persons });
+const signup = (C: string, mail: string, persons: Record<string, unknown>[]) => call(C + 'anmeldung', { inviteOk: false, email: mail, persons });
 
 it('Plätze getrennt: Belegung je Zimmer (Mehrbettzimmer, von Hand mehr), Tagesgäste pro Tag, Warteliste mit Höchstzahl, dann ausgebucht', async () => {
   T = { token: (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',

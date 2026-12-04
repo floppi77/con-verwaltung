@@ -27,7 +27,7 @@ it('Anmeldung in drei Schritten: Eingang ohne Link → Zusage mit Zahlungsauffor
     return orig(input as any, init);
   }) as typeof fetch;
   try {
-    const sign = (n: string, mail: string) => call(C + 'anmeldung', { email: mail, persons: [{ firstName: n, lastName: 'Test', stay: 'day', days: [day(31)] }] });
+    const sign = (n: string, mail: string) => call(C + 'anmeldung', { inviteOk: false, email: mail, persons: [{ firstName: n, lastName: 'Test', stay: 'day', days: [day(31)] }] });
     const a = await sign('Anna', 'anna@example.org'), b = await sign('Ben', 'ben@example.org'), h = await sign('Hugo', 'hugo@example.org');
     expect([a.data.status, b.data.status, h.data.status]).toEqual(['pending', 'pending', 'pending']);
     // 1) Eingangsbestätigung: kein Link, keine Zahlungsinfos
@@ -129,7 +129,7 @@ it('Mail an eine einzelne Anmeldung: nur an Adressen dieser Anmeldung, Platzhalt
 it('Sammelzusage ist ein Schritt: bricht das Speichern ab, ändert sich nichts – wiederholen klappt dann für alle', async () => {
   const { env } = await import('cloudflare:workers');
   const admin = (await call('admin/login', { username: 'admin', password: 'geheim-genug-123' })).data.token, T = { token: admin }, C = 'c/zusage/';
-  const sign = (n: string) => call(C + 'anmeldung', { email: n + '@example.org', persons: [{ firstName: n, lastName: 'Gruppe', stay: 'day', days: [day(31)] }] });
+  const sign = (n: string) => call(C + 'anmeldung', { inviteOk: false, email: n + '@example.org', persons: [{ firstName: n, lastName: 'Gruppe', stay: 'day', days: [day(31)] }] });
   for (const n of ['g1', 'g2', 'g3', 'g4', 'g5']) await sign(n);
   const ids = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.filter((r: any) => /^g\d@/.test(r.email)).map((r: any) => r.id);
   expect(ids).toHaveLength(5);

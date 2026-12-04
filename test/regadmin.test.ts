@@ -22,10 +22,10 @@ it('Anmeldung 9c: Liste mit Summen, Nachrücken durch die Orga (mit Mail), Ghost
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 3, refPrefix: 'WI', paymentText: 'IBAN …', dayGuests: true, overnight: true,
     meals: { offered: true, overnight: 'optional', dayGuests: 'optional', veg: true, vegan: true }, prices: { dayGuest: 1000, dayGuestMeals: 2500 } }, T);
   const night = (first: string, extra: Record<string, unknown> = {}) => ({ firstName: first, lastName: 'X', stay: 'night', gender: 'w', days: [day(30), day(31)], lodgingTypeId: dz.id, meals: true, ...extra });
-  const a = await call(C + 'anmeldung', { email: 'a@example.org', persons: [night('Anna', { diet: 'veg', roommateWish: 'Ben' }), night('Ben', { diet: 'vegan' })] }, { ip: '203.0.113.61' });
-  const c = await call(C + 'anmeldung', { email: 'c@example.org', persons: [{ firstName: 'Carl', lastName: 'C', stay: 'day', days: [day(31)], meals: false }] }, { ip: '203.0.113.62' });
-  const d = await call(C + 'anmeldung', { email: 'd@example.org', persons: [night('Dora')] }, { ip: '203.0.113.63' });
-  const e = await call(C + 'anmeldung', { email: 'e@example.org', persons: [night('Emil')] }, { ip: '203.0.113.64' });
+  const a = await call(C + 'anmeldung', { inviteOk: false, email: 'a@example.org', persons: [night('Anna', { diet: 'veg', roommateWish: 'Ben' }), night('Ben', { diet: 'vegan' })] }, { ip: '203.0.113.61' });
+  const c = await call(C + 'anmeldung', { inviteOk: false, email: 'c@example.org', persons: [{ firstName: 'Carl', lastName: 'C', stay: 'day', days: [day(31)], meals: false }] }, { ip: '203.0.113.62' });
+  const d = await call(C + 'anmeldung', { inviteOk: false, email: 'd@example.org', persons: [night('Dora')] }, { ip: '203.0.113.63' });
+  const e = await call(C + 'anmeldung', { inviteOk: false, email: 'e@example.org', persons: [night('Emil')] }, { ip: '203.0.113.64' });
   expect([a.data.status, c.data.status, d.data.status, e.data.status]).toEqual(['confirmed', 'confirmed', 'waitlist', 'waitlist']);
 
   // Nur Orga

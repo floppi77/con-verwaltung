@@ -25,7 +25,7 @@ it('Interesse an mitgebrachten Spielen: nur bestätigt und bezahlt, je Titel ein
 
   // Anmeldung an: sobald es Anmeldungen gibt, darf Bea (nicht angemeldet) nicht mehr neu, Ida erst nach Bestätigung und Zahlung
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, dayGuests: true, overnight: false, prices: { dayGuest: 1000 } }, T);
-  const a = await call(C + 'anmeldung', { email: 'i@example.org', persons: [{ firstName: 'Ida', lastName: 'Interesse', stay: 'day', days: [day(21)] }] });
+  const a = await call(C + 'anmeldung', { inviteOk: false, email: 'i@example.org', persons: [{ firstName: 'Ida', lastName: 'Interesse', stay: 'day', days: [day(21)] }] });
   const bi = (await call(C + 'games/interest', undefined, { person: bea })).data;
   expect(bi).toMatchObject({ allowed: false, keys: ['azul'] });
   expect(bi.why).toMatch(/Auf die Pinnwand/);

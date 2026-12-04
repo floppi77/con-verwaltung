@@ -78,7 +78,7 @@ it('Nur Nicknamen: der Nickname ist der Name, Vor- und Nachname werden nicht geb
   // Anmeldeformular verlangt dann einen Nickname
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, dayGuests: true, overnight: false, prices: { dayGuest: 0 } }, T());
   expect((await call(C + 'anmeldung')).data.nameMode).toBe('nick');
-  const s = await call(C + 'anmeldung', { email: 'n@example.org', persons: [{ firstName: 'Nina', lastName: 'Nord', stay: 'day', days: [day(1)] }] }, T());
+  const s = await call(C + 'anmeldung', { inviteOk: false, email: 'n@example.org', persons: [{ firstName: 'Nina', lastName: 'Nord', stay: 'day', days: [day(1)] }] }, T());
   expect(s.data.error).toMatch(/Nickname/);
   // zurück auf Vor- + Nachname
   expect((await call(C + 'orga/settings', { ...con, nameMode: 'voll' }, T())).data.con.nameMode).toBe('voll');

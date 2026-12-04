@@ -19,7 +19,7 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
   // Vor dem Freischalten
   let f = (await call(C + 'anmeldung')).data;
   expect(f.state).toBe('disabled');
-  expect((await call(C + 'anmeldung', { email: 'a@example.org', persons: [] })).data.error).toMatch(/nicht freigeschaltet/);
+  expect((await call(C + 'anmeldung', { inviteOk: false, email: 'a@example.org', persons: [] })).data.error).toMatch(/nicht freigeschaltet/);
 
   // Orga richtet ein: 3 Plätze, 1 Doppelzimmer, Verpflegung bei Übernachtung wählbar, Tagesgäste Pflicht
   const tA = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 1, priceNight: 3500, priceNightMeals: 5000 }, { token: admin })).data.lodgingTypes[0];
@@ -45,11 +45,11 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     const anna = { firstName: 'Anna', lastName: 'Albers', nickname: 'Ani', stay: 'night', gender: 'w', days: [day(30), day(31), '2000-01-01'], lodgingTypeId: tA.id, meals: true, diet: 'veg', roommateWish: 'Ben' };
     const ben = { firstName: 'Ben', lastName: 'Berg', stay: 'night', gender: 'm', days: [day(31)], lodgingTypeId: tA.id, meals: false, diet: 'vegan' };
     // Prüfungen
-    expect((await call(C + 'anmeldung', { email: 'kaputt', persons: [anna] })).data.error).toMatch(/gültige E-Mail/);
-    expect((await call(C + 'anmeldung', { email: 'anna@example.org', persons: [{ ...anna, days: [day(32)] }] })).data.error).toMatch(/Nacht wählen/);
-    expect((await call(C + 'anmeldung', { email: 'anna@example.org', persons: [{ ...anna, lodgingTypeId: tB.id }] })).data.error).toMatch(/Zimmerart wählen/);
-    expect((await call(C + 'anmeldung', { email: 'anna@example.org', persons: [{ ...anna, lastName: '' }] })).data.error).toMatch(/Nachnamen/);
-    expect((await call(C + 'anmeldung', { email: 'anna@example.org', persons: Array(7).fill(anna) })).data.error).toMatch(/Höchstens 6/);
+    expect((await call(C + 'anmeldung', { inviteOk: false, email: 'kaputt', persons: [anna] })).data.error).toMatch(/gültige E-Mail/);
+    expect((await call(C + 'anmeldung', { inviteOk: false, email: 'anna@example.org', persons: [{ ...anna, days: [day(32)] }] })).data.error).toMatch(/Nacht wählen/);
+    expect((await call(C + 'anmeldung', { inviteOk: false, email: 'anna@example.org', persons: [{ ...anna, lodgingTypeId: tB.id }] })).data.error).toMatch(/Zimmerart wählen/);
+    expect((await call(C + 'anmeldung', { inviteOk: false, email: 'anna@example.org', persons: [{ ...anna, lastName: '' }] })).data.error).toMatch(/Nachnamen/);
+    expect((await call(C + 'anmeldung', { inviteOk: false, email: 'anna@example.org', persons: Array(7).fill(anna) })).data.error).toMatch(/Höchstens 6/);
 
     // Anna mit Ben: bestätigt, Kosten 2 × 50 € + 1 × 35 €
     const r1 = await call(C + 'anmeldung', { email: 'Anna@Example.org', persons: [anna, ben], note: 'Wir kommen spät', inviteOk: true });
@@ -67,17 +67,17 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     expect(mine.persons[0]).toMatchObject({ firstName: 'Anna', nickname: 'Ani', days: [day(30), day(31)], meals: true, diet: 'veg', typeName: 'Doppelzimmer' });
     expect(mine.persons[1].diet).toBe('normal'); // vegan nicht angeboten
     // Doppelt mit gleicher E-Mail
-    expect((await call(C + 'anmeldung', { email: 'anna@example.org', persons: [anna] }, { ip: '203.0.113.31' })).data.exists).toBe(true);
+    expect((await call(C + 'anmeldung', { inviteOk: false, email: 'anna@example.org', persons: [anna] }, { ip: '203.0.113.31' })).data.exists).toBe(true);
 
     // Das Doppelzimmer ist voll → Carla (Übernachtung) kommt auf die Warteliste; Dana als Tagesgast passt (Tagesplatz frei), isst Pflicht mit
-    const r2 = await call(C + 'anmeldung', { email: 'carla@example.org', persons: [{ firstName: 'Carla', lastName: 'C', stay: 'night', gender: 'w', days: [day(30)], lodgingTypeId: tA.id }] }, { ip: '203.0.113.32' });
+    const r2 = await call(C + 'anmeldung', { inviteOk: false, email: 'carla@example.org', persons: [{ firstName: 'Carla', lastName: 'C', stay: 'night', gender: 'w', days: [day(30)], lodgingTypeId: tA.id }] }, { ip: '203.0.113.32' });
     expect(r2.data.status).toBe('waitlist');
-    const r3 = await call(C + 'anmeldung', { email: 'dana@example.org', persons: [{ firstName: 'Dana', lastName: 'D', stay: 'day', days: [day(31), day(32)], meals: false }] }, { ip: '203.0.113.33' });
+    const r3 = await call(C + 'anmeldung', { inviteOk: false, email: 'dana@example.org', persons: [{ firstName: 'Dana', lastName: 'D', stay: 'day', days: [day(31), day(32)], meals: false }] }, { ip: '203.0.113.33' });
     expect(r3.data.status).toBe('confirmed');
     expect((await call(C + 'anmeldung/meine', undefined, { reg: r3.data.token })).data).toMatchObject({ amount: 5000, persons: [{ meals: true }] });
     // Tagesgäste: 1 pro Tag – Tag 31 ist belegt → Warteliste; das Formular kennt die vollen Tage
     expect((await call(C + 'anmeldung')).data.dayFull).toEqual([day(31), day(32)]);
-    const r4 = await call(C + 'anmeldung', { email: 'emil@example.org', persons: [{ firstName: 'Emil', lastName: 'E', stay: 'day', days: [day(31)] }] }, { ip: '203.0.113.34' });
+    const r4 = await call(C + 'anmeldung', { inviteOk: false, email: 'emil@example.org', persons: [{ firstName: 'Emil', lastName: 'E', stay: 'day', days: [day(31)] }] }, { ip: '203.0.113.34' });
     expect(r4.data.status).toBe('waitlist');
 
     // Geghostete sehen „Warteliste“
@@ -100,7 +100,7 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     expect(st.data.canEdit).toBe(false);
     expect((await call(C + 'anmeldung')).data.full).toBe(false);
     // Nach Storno darf dieselbe E-Mail neu anmelden
-    expect((await call(C + 'anmeldung', { email: 'dana@example.org', persons: [{ firstName: 'Dana', lastName: 'D', stay: 'day', days: [day(31)] }] }, { ip: '203.0.113.35' })).status).toBe(201);
+    expect((await call(C + 'anmeldung', { inviteOk: false, email: 'dana@example.org', persons: [{ firstName: 'Dana', lastName: 'D', stay: 'day', days: [day(31)] }] }, { ip: '203.0.113.35' })).status).toBe(201);
 
     // Link neu schicken: gleiche Antwort, neuer Schlüssel, alter gilt nicht mehr
     await new Promise(r => setTimeout(r, 30));
@@ -130,18 +130,18 @@ it('Anmeldung 9b: geschlossen, noch nicht offen, Orga darf trotzdem eintragen', 
   expect(f.state).toBe('before');
   expect(f.opensText).toMatch(/10:00/);
   const p = { firstName: 'Ola', lastName: 'O', stay: 'day', days: [day(30)] };
-  expect((await call(C + 'anmeldung', { email: 'ola@example.org', persons: [p] })).data.error).toMatch(/noch nicht geöffnet/);
-  expect((await call(C + 'anmeldung', { email: 'ola@example.org', persons: [p] }, { token: admin })).status).toBe(201); // Orga trägt ein
+  expect((await call(C + 'anmeldung', { inviteOk: false, email: 'ola@example.org', persons: [p] })).data.error).toMatch(/noch nicht geöffnet/);
+  expect((await call(C + 'anmeldung', { inviteOk: false, email: 'ola@example.org', persons: [p] }, { token: admin })).status).toBe(201); // Orga trägt ein
   await call(C + 'orga/anmeldung/einstellungen', { ...base, opensAt: day(-5) + ' 10:00', closesAt: day(-1) + ' 10:00' }, { token: admin });
   expect((await call(C + 'anmeldung')).data.state).toBe('closed');
-  expect((await call(C + 'anmeldung', { email: 'pia@example.org', persons: [p] })).data.error).toMatch(/geschlossen/);
+  expect((await call(C + 'anmeldung', { inviteOk: false, email: 'pia@example.org', persons: [p] })).data.error).toMatch(/geschlossen/);
 });
 
 it('Anmeldung selbst löschen: nur mit LÖSCHEN, nicht wenn bezahlt; danach weg', async () => {
   const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
   const C = 'c/herbst/', T = { token: admin };
   const p = { firstName: 'Lena', lastName: 'Lösch', stay: 'day', days: [day(31)], meals: true, diet: 'normal' };
-  const a = await call(C + 'anmeldung', { email: 'loesch@example.org', persons: [p] }, { token: admin });
+  const a = await call(C + 'anmeldung', { inviteOk: false, email: 'loesch@example.org', persons: [p] }, { token: admin });
   expect(a.status).toBe(201);
   const R = { reg: a.data.token };
   expect((await call(C + 'anmeldung/meine/loeschen', { confirm: 'ja' }, R)).status).toBe(400);
@@ -160,8 +160,8 @@ it('Unter 18: nur mit Aufsichtsperson; Orga kann die Frage ausschalten; Liste un
   const mum = { firstName: 'Mara', lastName: 'Mutter', stay: 'day', days: [day(31)], meals: false, diet: 'normal' };
   const kid = { firstName: 'Kai', lastName: 'Kind', stay: 'day', days: [day(31)], meals: false, diet: 'normal', minor: true };
   expect((await call(C + 'anmeldung')).data.minors).toBe(true);
-  expect((await call(C + 'anmeldung', { email: 'fam@example.org', persons: [mum, kid] }, { token: admin })).data.error).toMatch(/Aufsichtsperson \(Person 2\)/);
-  const r = await call(C + 'anmeldung', { email: 'fam@example.org', persons: [mum, { ...kid, guardian: 'Mara Mutter' }] }, { token: admin });
+  expect((await call(C + 'anmeldung', { inviteOk: false, email: 'fam@example.org', persons: [mum, kid] }, { token: admin })).data.error).toMatch(/Aufsichtsperson \(Person 2\)/);
+  const r = await call(C + 'anmeldung', { inviteOk: false, email: 'fam@example.org', persons: [mum, { ...kid, guardian: 'Mara Mutter' }] }, { token: admin });
   expect(r.status).toBe(201);
   const me = (await call(C + 'anmeldung/meine', undefined, { reg: r.data.token })).data;
   expect(me.persons[1]).toMatchObject({ minor: true, guardian: 'Mara Mutter' });
@@ -174,7 +174,7 @@ it('Unter 18: nur mit Aufsichtsperson; Orga kann die Frage ausschalten; Liste un
   const st = (await call(C + 'orga/anmeldung', undefined, T)).data.settings;
   await call(C + 'orga/anmeldung/einstellungen', { ...st, minors: false }, T);
   expect((await call(C + 'anmeldung')).data.minors).toBe(false);
-  const r2 = await call(C + 'anmeldung', { email: 'ohne@example.org', persons: [kid] }, { token: admin });
+  const r2 = await call(C + 'anmeldung', { inviteOk: false, email: 'ohne@example.org', persons: [kid] }, { token: admin });
   expect(r2.status).toBe(201);
   expect((await call(C + 'anmeldung/meine', undefined, { reg: r2.data.token })).data.persons[0].minor).toBe(false);
   await call(C + 'orga/anmeldung/einstellungen', { ...st, minors: true }, T);

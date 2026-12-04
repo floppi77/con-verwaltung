@@ -43,7 +43,7 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     // Pinnwand-Person mit PIN, die „Anna Al.“ schon belegt → Konto bekommt „Anna Alb.“
     await call(C + 'identify', { name: 'Anna Al.', pin: '6148' });
     const p = (f: string, l: string, x = {}) => ({ firstName: f, lastName: l, stay: 'day', days: [day(20)], ...x });
-    const a = await call(C + 'anmeldung', { email: 'anna@example.org', persons: [p('Anna', 'Albers', { nickname: 'Nanni' }), p('Ben', 'Albers')] });
+    const a = await call(C + 'anmeldung', { inviteOk: false, email: 'anna@example.org', persons: [p('Anna', 'Albers', { nickname: 'Nanni' }), p('Ben', 'Albers')] });
     expect(a.data.status).toBe('confirmed');
     const list = (await call(C + 'orga/anmeldung/liste', undefined, T)).data;
     const reg = list.registrations[0];
@@ -94,7 +94,7 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     expect((await call('c/zweite/konto/sitzung', {}, { account: acc })).data.notHere).toMatch(/noch nicht freigeschaltet/);
     await call('c/zweite/orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'ZW', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 0 } }, T);
     mails.length = 0;
-    const z = await call('c/zweite/anmeldung', { email: 'ANNA@example.org', persons: [p('Anna', 'Albers', { days: [day(60)] })] }); // kostenlos → gleich bestätigt + Zugang
+    const z = await call('c/zweite/anmeldung', { inviteOk: false, email: 'ANNA@example.org', persons: [p('Anna', 'Albers', { days: [day(60)] })] }); // kostenlos → gleich bestätigt + Zugang
     expect(z.data.status).toBe('confirmed');
     await waitMail(2);
     expect(mails.find(x => /Zugang zur Pinnwand/.test(x.subject)).body).toMatch(/Du hast schon ein Passwort/); // dasselbe Konto (E-Mail + Name)
@@ -112,7 +112,7 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     expect((await call('c/konto/konto/sitzung', {}, { account: acc })).data.person.person.name).toBe('Anna Alb.');
 
     // Bestand von vor den Konten: kein automatischer Versand, erst auf Knopfdruck
-    const c3 = await call(C + 'anmeldung', { email: 'cleo@example.org', persons: [p('Cleo', 'Clausen')] });
+    const c3 = await call(C + 'anmeldung', { inviteOk: false, email: 'cleo@example.org', persons: [p('Cleo', 'Clausen')] });
     const r3 = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.find((x: any) => x.email === 'cleo@example.org');
     await DB().prepare('UPDATE registrations SET paid_ms = 1, access_sent_ms = 1 WHERE id = ?').bind(r3.id).run();
     mails.length = 0;

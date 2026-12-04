@@ -73,7 +73,7 @@ it('Einladungen 9d: nur Admin, nur mit Einwilligung, Warteschlange, Vorbelegung,
     expect((await DB.prepare("SELECT COUNT(*) AS n FROM invite_optout WHERE email = 'xaver@example.org'").first<{ n: number }>())!.n).toBe(1);
     // Vera meldet sich an → in der Übersicht als angemeldet
     await call('c/neu-27/orga/anmeldung/einstellungen', base, T);
-    await call(C + 'anmeldung', { email: 'vera@example.org', persons: [{ firstName: 'Vera', lastName: 'L', stay: 'day', days: [day(400)] }] }, { ip: '203.0.113.90' });
+    await call(C + 'anmeldung', { inviteOk: false, email: 'vera@example.org', persons: [{ firstName: 'Vera', lastName: 'L', stay: 'day', days: [day(400)] }] }, { ip: '203.0.113.90' });
     o = (await call(C + 'orga/einladungen', undefined, T)).data;
     expect(o.counts).toMatchObject({ sent: 2, queued: 0, registered: 1 });
     expect(o.invites.find((x: any) => x.email === 'xaver@example.org')).toMatchObject({ name: 'Xaver X', optout: true });
@@ -184,4 +184,12 @@ it('Einladungsliste: Einwilligungen überleben das Löschen einer Con; einladen 
     expect((await call(C + 'einladung/abmelden', { token: tok })).data.ok).toBe(true);
     expect((await DB.prepare('SELECT COUNT(*) AS n FROM invite_contacts').first<{ n: number }>())!.n).toBe(0);
   } finally { globalThis.fetch = orig; }
+});
+
+it('Einladungen: bei der Anmeldung aktiv Ja oder Nein – nichts vorausgewählt', async () => {
+  const p = [{ firstName: 'Nora', lastName: 'Neu', stay: 'day', days: [day(400)] }];
+  const no = await call('c/neu-27/anmeldung', { email: 'nora@example.org', persons: p }, { ip: '203.0.113.99' });
+  expect(no.status).toBe(400);
+  expect(no.data.error).toMatch(/Ja oder Nein/);
+  expect((await call('c/neu-27/anmeldung', { email: 'nora@example.org', inviteOk: false, persons: p }, { ip: '203.0.113.99' })).status).toBe(201);
 });

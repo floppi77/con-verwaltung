@@ -18,7 +18,7 @@ it('Essen aus der Anmeldung: nur für die verknüpfte, bestätigte Person, nicht
   await call('cons/status', { slug: 'essen', status: 'active' }, T); await (env as any).DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.boardClosed', json('false')) WHERE slug = ?").bind('essen').run(); // offene Pinnwand (Name + PIN)
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 1, dayGuests: true, overnight: false,
     meals: { offered: true, dayGuests: 'optional', veg: true, vegan: true }, prices: { dayGuest: 1000, dayGuestMeals: 2200 } }, T);
-  const a = await call(C + 'anmeldung', { email: 'a@example.org', persons: [{ firstName: 'Ida', lastName: 'Imbiss', stay: 'day', days: [day(21), day(22)], meals: true, diet: 'vegan' }] });
+  const a = await call(C + 'anmeldung', { inviteOk: false, email: 'a@example.org', persons: [{ firstName: 'Ida', lastName: 'Imbiss', stay: 'day', days: [day(21), day(22)], meals: true, diet: 'vegan' }] });
   const me = (await call(C + 'anmeldung/meine', undefined, { reg: a.data.token })).data;
   const link = (await call(C + 'anmeldung/pinnwand', { personId: me.persons[0].id, name: 'Ida I.', pin: '5927' }, { reg: a.data.token })).data;
   // verknüpft und bestätigt: Essen laut Anmeldung
@@ -30,7 +30,7 @@ it('Essen aus der Anmeldung: nur für die verknüpfte, bestätigte Person, nicht
   const other = (await call(C + 'identify', { name: 'Otto', pin: '6148' })).data.token;
   expect((await call(C + 'meals/mine', undefined, { person: other })).data.registration).toBeNull();
   // Warteliste: nichts
-  const w = await call(C + 'anmeldung', { email: 'w@example.org', persons: [{ firstName: 'Wim', lastName: 'Warte', stay: 'day', days: [day(21)], meals: true, diet: 'normal' }] });
+  const w = await call(C + 'anmeldung', { inviteOk: false, email: 'w@example.org', persons: [{ firstName: 'Wim', lastName: 'Warte', stay: 'day', days: [day(21)], meals: true, diet: 'normal' }] });
   expect(w.data.status).toBe('waitlist');
   // Essen ausgeschaltet: nichts
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 1, dayGuests: true, overnight: false, meals: { offered: false } }, T);
@@ -65,8 +65,8 @@ it('Küche: Essensplan, Zählung aus der Anmeldung (Tagesgast, Übernachtung) pl
   expect((await call(C + 'orga/meals', { essen: { [D[0]]: { abend: '19:00' } }, plan }, T)).data.menu).toEqual({ [D[0]]: { abend: { normal: 'Gulasch', veg: 'Linsen-Dal' } } });
   expect((await call(C + 'board')).data.infos.menu[D[0]].abend.veg).toBe('Linsen-Dal');
   // Ü: zwei Nächte (Tag 1+2) vegan; Tagesgast Tag 2 mit Essen; Tagesgast Tag 3 ohne Essen
-  const ue = await call(C + 'anmeldung', { email: 'ue@example.org', persons: [{ firstName: 'Ute', lastName: 'Ü', stay: 'night', gender: 'w', days: [D[0], D[1]], lodgingTypeId: lt.id, diet: 'vegan' }] });
-  await call(C + 'anmeldung', { email: 'tg@example.org', persons: [{ firstName: 'Tom', lastName: 'G', stay: 'day', days: [D[1]], meals: true, diet: 'veg' }, { firstName: 'Tina', lastName: 'G', stay: 'day', days: [D[2]], meals: false, diet: 'normal' }] });
+  const ue = await call(C + 'anmeldung', { inviteOk: false, email: 'ue@example.org', persons: [{ firstName: 'Ute', lastName: 'Ü', stay: 'night', gender: 'w', days: [D[0], D[1]], lodgingTypeId: lt.id, diet: 'vegan' }] });
+  await call(C + 'anmeldung', { inviteOk: false, email: 'tg@example.org', persons: [{ firstName: 'Tom', lastName: 'G', stay: 'day', days: [D[1]], meals: true, diet: 'veg' }, { firstName: 'Tina', lastName: 'G', stay: 'day', days: [D[2]], meals: false, diet: 'normal' }] });
   const k = (await call(C + 'orga/kueche', undefined, T)).data;
   const cell = (d: number, m: string) => k.days[d].meals.find((x: any) => x.meal === m);
   expect(k.planSet).toBe(true);

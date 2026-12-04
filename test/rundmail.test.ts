@@ -18,7 +18,7 @@ it('Rundmail: Auswahl, Platzhalter, je Adresse einmal, Probe, Warteschlange übe
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 3, refPrefix: 'RU', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
   const p = (f: string) => ({ firstName: f, lastName: 'X', stay: 'day', days: [day(30)] });
   const regs = [];
-  for (const [mail, f] of [['a@example.org', 'Anna'], ['b@example.org', 'Ben'], ['c@example.org', 'Cleo'], ['d@example.org', 'Dora']]) regs.push((await call(C + 'anmeldung', { email: mail, persons: [p(f)] })).data);
+  for (const [mail, f] of [['a@example.org', 'Anna'], ['b@example.org', 'Ben'], ['c@example.org', 'Cleo'], ['d@example.org', 'Dora']]) regs.push((await call(C + 'anmeldung', { inviteOk: false, email: mail, persons: [p(f)] })).data);
   expect(regs.map(r => r.status)).toEqual(['confirmed', 'confirmed', 'confirmed', 'waitlist']);
   const list = (await call(C + 'orga/anmeldung/liste', undefined, T)).data;
   const id = (ref: string) => list.registrations.find((r: any) => r.ref === ref).id;

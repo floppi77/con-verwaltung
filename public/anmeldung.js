@@ -121,7 +121,7 @@ async function start() {
 function showForm(edit) {
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true,
     persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '' })) }
-    : { email: invite ? invite.email : '', note: '', inviteOk: false, consent: false, // Einwilligung nie vorab angehakt
+    : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   renderForm(edit);
 }
@@ -158,6 +158,7 @@ function formEl(edit) {
   const f = el('form', { novalidate: true, onsubmit: async e => {
     e.preventDefault(); err.textContent = '';
     if (!edit && !form.consent) { err.textContent = 'Bitte den Datenschutzhinweis bestätigen.'; err.scrollIntoView({ block: 'center' }); return; }
+    if (form.inviteOk !== true && form.inviteOk !== false) { err.textContent = 'Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).'; err.scrollIntoView({ block: 'center' }); return; }
     go.disabled = true;
     const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay) })) };
     try {
@@ -183,8 +184,10 @@ function formEl(edit) {
       edit ? null : el('label', { class: 'consent' }, el('input', { type: 'checkbox', checked: form.consent, onchange: e => { form.consent = e.target.checked; } }),
         el('span', null, 'Ich habe den Datenschutzhinweis gelesen und bin einverstanden, dass meine Angaben für die Con gespeichert werden.',
           F.privacyText ? el('details', { class: 'more' }, el('summary', { text: 'Datenschutzhinweis lesen' }), el('p', { class: 'priv', text: F.privacyText })) : null)),
-      el('label', { class: 'consent' }, el('input', { type: 'checkbox', checked: form.inviteOk, onchange: e => { form.inviteOk = e.target.checked; } }),
-        el('span', null, 'Ladet mich zu künftigen Cons per E-Mail ein.', el('small', { class: 'help', style: 'display:block', text: 'Freiwillig. Jede Einladung hat einen Abmelde-Link.' })))),
+      el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'invite-q', text: 'Sollen wir dich zu künftigen Cons per E-Mail einladen?' }),
+        el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'invite-q' }, [[true, 'Ja, gern'], [false, 'Nein']].map(([v, t]) =>
+          el('label', null, el('input', { type: 'radio', name: 'inviteOk', checked: form.inviteOk === v, onchange: () => { form.inviteOk = v; } }), t))),
+        el('p', { class: 'help', text: 'Bitte eins auswählen. Jede Einladung hat einen Abmelde-Link, und du kannst das hier jederzeit ändern.' }))),
     el('div', { class: 'actions' }, edit ? el('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => showMine() }) : null, go));
   return f;
 }

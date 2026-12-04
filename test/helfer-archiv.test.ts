@@ -21,7 +21,7 @@ it('Helfer ohne Kosten: Haken in der Anmeldung, Helfer-Einladung, Allergien für
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'HF', dayGuests: true, overnight: false, prices: { dayGuest: 1500 } }, T());
 
   // normale Anmeldung mit Allergie: kostet, Orga setzt „Helfer, ohne Kosten“ → 0 €, wieder aus → berechnet
-  const a = await call(C + 'anmeldung', { email: 'anna@example.org', persons: [{ firstName: 'Anna', lastName: 'Albers', stay: 'day', days: [day(21)], allergies: 'Erdnüsse' }] });
+  const a = await call(C + 'anmeldung', { inviteOk: false, email: 'anna@example.org', persons: [{ firstName: 'Anna', lastName: 'Albers', stay: 'day', days: [day(21)], allergies: 'Erdnüsse' }] });
   expect(a.data.error).toBeUndefined();
   let regs = (await call(C + 'orga/anmeldung/liste', undefined, T())).data;
   const ra = regs.registrations[0];
@@ -39,12 +39,12 @@ it('Helfer ohne Kosten: Haken in der Anmeldung, Helfer-Einladung, Allergien für
   const l = await call(C + 'orga/einladungen/manuell', { mode: 'link', helper: true, entries: [{ email: 'hugo@example.org', firstName: 'Hugo', lastName: 'Hilft' }] }, T());
   const tok = String(l.data.url).split('#i=')[1];
   expect((await call(C + 'einladung', undefined, { invite: tok })).data).toMatchObject({ email: 'hugo@example.org', helper: true });
-  const h = await call(C + 'anmeldung', { email: 'hugo@example.org', persons: [{ firstName: 'Hugo', lastName: 'Hilft', stay: 'day', days: [day(20)] }] }, { invite: tok });
+  const h = await call(C + 'anmeldung', { inviteOk: false, email: 'hugo@example.org', persons: [{ firstName: 'Hugo', lastName: 'Hilft', stay: 'day', days: [day(20)] }] }, { invite: tok });
   expect(h.data.error).toBeUndefined();
   const rh = (await call(C + 'orga/anmeldung/liste', undefined, T())).data.registrations.find((r: any) => r.email === 'hugo@example.org');
   expect(rh).toMatchObject({ helper: true, amount: 0, amountCalc: 1500 });
   // ohne Helfer-Haken: normaler Link bleibt kostenpflichtig; fremder Schlüssel ändert nichts
-  const n = await call(C + 'anmeldung', { email: 'nora@example.org', persons: [{ firstName: 'Nora', lastName: 'Normal', stay: 'day', days: [day(20)] }] }, { invite: 'x'.repeat(30) });
+  const n = await call(C + 'anmeldung', { inviteOk: false, email: 'nora@example.org', persons: [{ firstName: 'Nora', lastName: 'Normal', stay: 'day', days: [day(20)] }] }, { invite: 'x'.repeat(30) });
   expect((await call(C + 'orga/anmeldung/liste', undefined, T())).data.registrations.find((r: any) => r.email === 'nora@example.org')).toMatchObject({ helper: false, amount: 1500 });
   expect(n.status).toBe(201);
 

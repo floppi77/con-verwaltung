@@ -24,7 +24,7 @@ it('Textbausteine speichern und Platzhalter vor dem Versand prüfen (unbekannt, 
   const C = 'c/text/', T = { token: admin };
   await call('cons/status', { slug: 'text', status: 'active' }, T);
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'TX', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
-  await call(C + 'anmeldung', { email: 'a@example.org', persons: [{ firstName: 'Anna', lastName: 'Albers', stay: 'day', days: [day(30)] }] });
+  await call(C + 'anmeldung', { inviteOk: false, email: 'a@example.org', persons: [{ firstName: 'Anna', lastName: 'Albers', stay: 'day', days: [day(30)] }] });
   await call('admin/mail', { url: 'https://script.google.com/macros/s/ABC_def-123/exec', secret: 'geheim-geheim-geheim' }, T);
 
   // Übersicht: Platzhalter je Art, leere Con-Werte markiert

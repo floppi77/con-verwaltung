@@ -113,7 +113,7 @@ function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: 
     allergies: multiline(raw.allergies, 300), roommateWish: line(raw.roommateWish, 100, 'den Zimmerwunsch', false), minor, guardian, gender, smoker,
   };
 }
-function formIn(b: Record<string, unknown>, s: RegSettings, con: ConRow, types: Map<string, TypeRow>) {
+function formIn(b: Record<string, unknown>, s: RegSettings, con: ConRow, types: Map<string, TypeRow>, oldInviteOk?: boolean) {
   const email = String(b.email ?? '').trim().toLowerCase();
   if (!email) fail(400, 'Bitte deine E-Mail-Adresse eingeben – dorthin kommt die Bestätigung.');
   if (!EMAIL.test(email) || email.length > 254) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
@@ -121,6 +121,10 @@ function formIn(b: Record<string, unknown>, s: RegSettings, con: ConRow, types: 
   if (!raw.length) fail(400, 'Bitte mindestens eine Person anmelden.');
   if (raw.length > MAX_PERSONS) fail(400, 'Höchstens ' + MAX_PERSONS + ' Personen pro Anmeldung – für mehr bitte eine zweite Anmeldung.');
   const persons = raw.map((p, i) => personIn(p || {}, i, s, con, types));
+  // Einladungen zu künftigen Cons: aktiv Ja oder Nein (nichts vorausgewählt – sonst keine gültige Einwilligung)
+  // beim Ändern: ohne Angabe bleibt die bisherige Antwort
+  if (b.inviteOk === undefined && oldInviteOk !== undefined) b = { ...b, inviteOk: oldInviteOk };
+  if (b.inviteOk !== true && b.inviteOk !== false) fail(400, 'Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).');
   return { email, persons, note: multiline(b.note, 1000), inviteOk: b.inviteOk === true };
 }
 /** Reicht der Platz? Sonst Warteliste (bei neuer Anmeldung) bzw. Fehler (beim Ändern einer bestätigten). */
@@ -303,7 +307,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   if (reg.status === 'cancelled') fail(409, 'Diese Anmeldung ist storniert.');
   if (Date.now() >= w.editUntil) fail(403, 'Ändern geht nicht mehr – bitte wende dich an die Orga.');
   const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
-  const f = formIn(await readBody(req), s, con, types);
+  const f = formIn(await readBody(req), s, con, types, !!reg.invite_ok);
   if (f.email !== reg.email) {
     const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged') AND id != ?").bind(con.id, f.email, reg.id).first();
     if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine andere Anmeldung.');
