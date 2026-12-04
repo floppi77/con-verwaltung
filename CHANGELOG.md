@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.26.1 – Dezember 2026
+
+- Zimmerplan und Vorschlag: Zeichen statt Buchstaben – ♀️ weiblich, ♂️ männlich, ⚧️ divers (? = keine Angabe), 🚭 Nichtraucher, 🚬 Raucher.
+
 ## 0.26.0 – Dezember 2026
 
 - **Geschlecht und Rauchen bei Übernachtung:** Die Anmeldung fragt je Übernachtungsgast das Geschlecht ab (weiblich, männlich; **„divers“ nur, wenn ein Admin es unter Übernachtung & Zimmer anbietet**) und freiwillig, ob jemand raucht. Tagesgäste werden nicht gefragt.

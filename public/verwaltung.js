@@ -761,8 +761,9 @@ function personRow(r, p) {
     p.stay === 'night' && r.status !== 'cancelled' ? factsLine(p) : null);
 }
 const GENDER = { w: 'weiblich', m: 'männlich', d: 'divers' }, SMOKER = { nein: 'Nichtraucher', ja: 'Raucher' };
-/** Kurz für Zimmerplan und Vorschlag: „w“, „m“, „d“ und 🚬 für Raucher. */
-const factsShort = p => p.stay !== 'night' ? '' : [p.gender || '?', p.smoker === 'ja' ? '🚬' : p.smoker === 'nein' ? 'NR' : ''].filter(Boolean).join(' ');
+/** Kurz für Zimmerplan und Vorschlag: ♀️ ♂️ ⚧️ (? = keine Angabe), 🚭 Nichtraucher, 🚬 Raucher. */
+const GENDER_SIGN = { w: '♀️', m: '♂️', d: '⚧️' };
+const factsShort = p => p.stay !== 'night' ? '' : [GENDER_SIGN[p.gender] || '?', p.smoker === 'ja' ? '🚬' : p.smoker === 'nein' ? '🚭' : ''].filter(Boolean).join(' ');
 /** Geschlecht und Rauchen von Hand nachtragen oder ändern (z. B. ältere Anmeldungen ohne Angabe). */
 function factsLine(p) {
   const pick = (label, opts, val, key) => el('select', { 'aria-label': label + ' von ' + fullName(p), onchange: e => act('orga/anmeldung/person/' + p.id + '/angaben', { [key]: e.target.value }, label + ' gespeichert.') },
@@ -806,7 +807,7 @@ function secRoomPlan() {
         } }, 'Vorschlag machen (' + without.length + ')')),
       help('Ordnet alle ohne Zimmer zu: Personen derselben Anmeldung und gewünschte Zimmerpartner zusammen, ' + (list.roomChoice ? 'in die gebuchte Zimmerart' : 'in irgendein freies Zimmer') +
         ', zu schon eingeteilten Wunschpartnern. Alle anderen nach Geschlecht (nie gemischt) und möglichst nach Rauchen. Es wird erst gespeichert, wenn du den Vorschlag übernimmst – vorher kannst du jede Zuordnung ändern.'),
-      help('Kürzel: w / m / d = Geschlecht, ? = keine Angabe, NR = Nichtraucher, 🚬 = Raucher.')) : null,
+      help('Zeichen: ♀️ weiblich, ♂️ männlich, ⚧️ divers, ? keine Angabe · 🚭 Nichtraucher, 🚬 Raucher.')) : null,
     without.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Noch ohne Zimmer (' + without.length + ')' }),
       el('div', { class: 'persons' }, without.map(p => el('div', { class: 'per' },
         el('div', { class: 'per-h' }, el('b', { text: fullName(p) }), el('small', { text: p.reg.ref + (p.typeName ? ' · ' + p.typeName : '') + ' · ' + nightsTxt(p.days) + ' · ' + factsShort(p) })),
