@@ -42,8 +42,8 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     return orig(input as any, init);
   }) as typeof fetch;
   try {
-    const anna = { firstName: 'Anna', lastName: 'Albers', nickname: 'Ani', stay: 'night', days: [day(30), day(31), '2000-01-01'], lodgingTypeId: tA.id, meals: true, diet: 'veg', roommateWish: 'Ben' };
-    const ben = { firstName: 'Ben', lastName: 'Berg', stay: 'night', days: [day(31)], lodgingTypeId: tA.id, meals: false, diet: 'vegan' };
+    const anna = { firstName: 'Anna', lastName: 'Albers', nickname: 'Ani', stay: 'night', gender: 'w', days: [day(30), day(31), '2000-01-01'], lodgingTypeId: tA.id, meals: true, diet: 'veg', roommateWish: 'Ben' };
+    const ben = { firstName: 'Ben', lastName: 'Berg', stay: 'night', gender: 'm', days: [day(31)], lodgingTypeId: tA.id, meals: false, diet: 'vegan' };
     // Prüfungen
     expect((await call(C + 'anmeldung', { email: 'kaputt', persons: [anna] })).data.error).toMatch(/gültige E-Mail/);
     expect((await call(C + 'anmeldung', { email: 'anna@example.org', persons: [{ ...anna, days: [day(32)] }] })).data.error).toMatch(/Nacht wählen/);
@@ -70,7 +70,7 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     expect((await call(C + 'anmeldung', { email: 'anna@example.org', persons: [anna] }, { ip: '203.0.113.31' })).data.exists).toBe(true);
 
     // Das Doppelzimmer ist voll → Carla (Übernachtung) kommt auf die Warteliste; Dana als Tagesgast passt (Tagesplatz frei), isst Pflicht mit
-    const r2 = await call(C + 'anmeldung', { email: 'carla@example.org', persons: [{ firstName: 'Carla', lastName: 'C', stay: 'night', days: [day(30)], lodgingTypeId: tA.id }] }, { ip: '203.0.113.32' });
+    const r2 = await call(C + 'anmeldung', { email: 'carla@example.org', persons: [{ firstName: 'Carla', lastName: 'C', stay: 'night', gender: 'w', days: [day(30)], lodgingTypeId: tA.id }] }, { ip: '203.0.113.32' });
     expect(r2.data.status).toBe('waitlist');
     const r3 = await call(C + 'anmeldung', { email: 'dana@example.org', persons: [{ firstName: 'Dana', lastName: 'D', stay: 'day', days: [day(31), day(32)], meals: false }] }, { ip: '203.0.113.33' });
     expect(r3.data.status).toBe('confirmed');

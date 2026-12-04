@@ -301,7 +301,8 @@ function secRooms() {
       draft.overnight ? sw('Zimmerart bei der Anmeldung wählen', onOff(draft.roomChoice !== false,
           'Teilnehmende wählen eine Zimmerart. Ist eine Art voll, steht dort „ausgebucht“. Der Preis gilt je Zimmerart oder einer für alle.',
           'Teilnehmende wählen nur „Übernachtung“ und können einen Wunsch-Zimmerpartner angeben. Es gilt ein Preis für alle. Die Zimmer verteilst du im Zimmerplan, auf Wunsch automatisch.'),
-        () => draft.roomChoice !== false, v => { draft.roomChoice = v; }) : null),
+        () => draft.roomChoice !== false, v => { draft.roomChoice = v; }) : null,
+      draft.overnight ? divSwitch() : null),
     draft.overnight ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Zimmerarten' }),
       help(types.length ? rooms + ' Zimmer mit ' + beds + ' Plätzen (laut Belegung). ' + (draft.roomChoice !== false ? 'Die Anmeldeseite bietet nur Zimmerarten mit freien Plätzen an. ' : '') + 'Belegung = so viele Personen kommen normal in ein Zimmer (zählt für die Anmeldung und „Automatisch zuordnen“). Betten = so viele gehen höchstens – im Zimmerplan kannst du von Hand bis dahin mehr eintragen. Einzelne Zimmer mit anderer Bettenzahl: unter „Zimmer ändern“.' : 'Lege fest, welche Zimmer es gibt – z. B. Einzel-, Doppel- und Mehrbettzimmer.'),
@@ -309,6 +310,15 @@ function secRooms() {
       editType === 'neu' ? null : el('div', null, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { editType = 'neu'; render(); focusFirst('.type-f input'); } }, '+ Zimmerart hinzufügen'))) : null);
 }
 const focusFirst = sel => setTimeout(() => { const i = document.querySelector(sel); if (i) i.focus(); }, 0);
+/** „Divers“ anbieten: nur ein Admin schaltet um (Orga-Links sehen den Stand). */
+function divSwitch() {
+  const sw0 = sw('Geschlecht „divers“ anbieten', onOff(draft.genderDiverse === true,
+    'Bei Übernachtung gibt es weiblich, männlich und divers. Die Automatik bringt Personen mit „divers“ zusammen unter.',
+    'Bei Übernachtung gibt es weiblich und männlich.' + (isAdmin ? '' : ' Umschalten kann nur ein Admin.')),
+    () => draft.genderDiverse === true, v => { draft.genderDiverse = v; });
+  if (!isAdmin) sw0.querySelector('input').disabled = true;
+  return sw0;
+}
 /** Aufgeklappte Zimmerlisten bleiben beim Neuzeichnen offen. */
 const openRoomLists = new Set();
 function typeCard(t) {
@@ -512,6 +522,7 @@ function secRegs() {
         S.persons.pending ? el('span', { class: 'allergy', text: S.persons.pending + ' eingegangen – Zusage oder Warteliste fehlt' }) : null,
         el('span', { text: S.persons.confirmed + ' angemeldet' }),
         list.nightPlaces ? el('span', { text: 'Übernachtung ' + list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night').length + ' / ' + list.nightPlaces }) : null,
+        S.genders && (S.genders.m || S.genders.w || S.genders.d || S.genders.unknown) ? el('span', { text: 'Übernachtung: ' + [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? S.genders.unknown + ' ohne Angabe' : '', S.smokers ? S.smokers + ' Raucher' : ''].filter(Boolean).join(' · ') }) : null,
         el('span', { text: S.persons.waitlist + ' Warteliste' }),
         S.persons.ghost ? el('span', { text: S.persons.ghost + ' geghostet' }) : null,
         list.nights.length ? el('span', { text: 'Nächte: ' + list.nights.map((n, i) => fmtDate(n).split(',')[0] + ' ' + S.perNight[i]).join(' · ') }) : null,
@@ -737,15 +748,28 @@ function roomSelect(p, label) {
 function personRow(r, p) {
   const bits = [p.stay === 'night' ? (p.typeName || 'Übernachtung') + ' · ' + nightsTxt(p.days) : 'Tagesgast · ' + p.days.map(fmtDate).join(', '),
     p.meals ? 'Essen' + (DIET[p.diet] ? ' ' + DIET[p.diet] : '') : 'ohne Essen'];
+  if (p.stay === 'night') bits.push(p.gender ? GENDER[p.gender] : 'Geschlecht fehlt', SMOKER[p.smoker] || '');
   return el('div', { class: 'per' },
     el('div', { class: 'per-h' }, el('b', { text: fullName(p) }), p.email ? el('small', { text: p.email }) : null),
-    el('div', { class: 'help', text: bits.join(' · ') }),
+    el('div', { class: 'help', text: bits.filter(Boolean).join(' · ') }),
     p.allergies ? el('div', { class: 'allergy-box' }, el('b', { text: '🌾 Allergie: ' }), p.allergies) : null,
     p.roommateWish ? el('div', { class: 'help' }, el('b', { text: 'Zimmerwunsch: ' }), p.roommateWish) : null,
     p.minor ? el('div', { class: 'help' }, el('span', { class: 'badge draft', text: 'unter 18' }), ' Aufsicht: ', el('b', { text: p.guardian })) : null,
     r.status === 'confirmed' ? boardLine(p) : null,
     r.status === 'confirmed' ? el('div', { class: 'per-tools' },
-      p.stay === 'night' ? roomSelect(p) : null) : null);
+      p.stay === 'night' ? roomSelect(p) : null) : null,
+    p.stay === 'night' && r.status !== 'cancelled' ? factsLine(p) : null);
+}
+const GENDER = { w: 'weiblich', m: 'männlich', d: 'divers' }, SMOKER = { nein: 'Nichtraucher', ja: 'Raucher' };
+/** Kurz für Zimmerplan und Vorschlag: „w“, „m“, „d“ und 🚬 für Raucher. */
+const factsShort = p => p.stay !== 'night' ? '' : [p.gender || '?', p.smoker === 'ja' ? '🚬' : p.smoker === 'nein' ? 'NR' : ''].filter(Boolean).join(' ');
+/** Geschlecht und Rauchen von Hand nachtragen oder ändern (z. B. ältere Anmeldungen ohne Angabe). */
+function factsLine(p) {
+  const pick = (label, opts, val, key) => el('select', { 'aria-label': label + ' von ' + fullName(p), onchange: e => act('orga/anmeldung/person/' + p.id + '/angaben', { [key]: e.target.value }, label + ' gespeichert.') },
+    opts.map(([v, t]) => el('option', { value: v, selected: v === val ? true : null, text: t })));
+  return el('div', { class: 'per-tools' },
+    pick('Geschlecht', [['', '– Geschlecht –'], ['w', 'weiblich'], ['m', 'männlich']].concat(list.genderDiverse || p.gender === 'd' ? [['d', 'divers']] : []), p.gender || '', 'gender'),
+    pick('Rauchen', [['', 'Rauchen: keine Angabe'], ['nein', 'Nichtraucher'], ['ja', 'Raucher']], p.smoker || '', 'smoker'));
 }
 
 /** Pinnwand-Verknüpfung einer angemeldeten Person: Name auf der Pinnwand, von Hand verknüpfen oder lösen. */
@@ -781,10 +805,11 @@ function secRoomPlan() {
           catch (x) { toast(x.message, 6000); e.target.disabled = false; }
         } }, 'Vorschlag machen (' + without.length + ')')),
       help('Ordnet alle ohne Zimmer zu: Personen derselben Anmeldung und gewünschte Zimmerpartner zusammen, ' + (list.roomChoice ? 'in die gebuchte Zimmerart' : 'in irgendein freies Zimmer') +
-        ', zu schon eingeteilten Wunschpartnern. Es wird erst gespeichert, wenn du den Vorschlag übernimmst – vorher kannst du jede Zuordnung ändern.')) : null,
+        ', zu schon eingeteilten Wunschpartnern. Alle anderen nach Geschlecht (nie gemischt) und möglichst nach Rauchen. Es wird erst gespeichert, wenn du den Vorschlag übernimmst – vorher kannst du jede Zuordnung ändern.'),
+      help('Kürzel: w / m / d = Geschlecht, ? = keine Angabe, NR = Nichtraucher, 🚬 = Raucher.')) : null,
     without.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Noch ohne Zimmer (' + without.length + ')' }),
       el('div', { class: 'persons' }, without.map(p => el('div', { class: 'per' },
-        el('div', { class: 'per-h' }, el('b', { text: fullName(p) }), el('small', { text: p.reg.ref + (p.typeName ? ' · ' + p.typeName : '') + ' · ' + nightsTxt(p.days) })),
+        el('div', { class: 'per-h' }, el('b', { text: fullName(p) }), el('small', { text: p.reg.ref + (p.typeName ? ' · ' + p.typeName : '') + ' · ' + nightsTxt(p.days) + ' · ' + factsShort(p) })),
         p.roommateWish ? el('div', { class: 'help' }, el('b', { text: 'Wunsch: ' }), p.roommateWish) : null,
         el('div', { class: 'per-tools' }, roomSelect(p)))))) : el('div', { class: 'banner-ok', text: people.length ? 'Alle Übernachtungsgäste haben ein Zimmer.' : 'Noch keine bestätigten Übernachtungsgäste.' }),
     ...list.lodgingTypes.map(t => el('div', { class: 'card vw-sec' },
@@ -793,7 +818,7 @@ function secRoomPlan() {
       el('div', { class: 'room-grid' }, t.rooms.map(r => el('div', { class: 'room-box' + (r.used >= maxOf(r) ? ' full' : r.used > beds(r) ? ' over' : '') },
         el('div', { class: 'room-box-h' }, el('b', { text: r.label }), el('small', { text: r.used + '/' + beds(r) + (maxOf(r) > beds(r) ? ', bis ' + maxOf(r) : '') })),
         r.used > beds(r) ? el('small', { class: 'over-note', text: 'über der Belegung' }) : null,
-        inRoom(r.id).map(p => el('div', { class: 'occ-row' }, el('span', { text: fullName(p) }),
+        inRoom(r.id).map(p => el('div', { class: 'occ-row' }, el('span', { text: fullName(p) + ' · ' + factsShort(p) }),
           el('button', { class: 'x-btn', type: 'button', 'aria-label': fullName(p) + ' aus ' + r.label + ' nehmen', text: '✕',
             onclick: () => act('orga/anmeldung/person/' + p.id + '/zimmer', { lodgingId: null }, 'Zimmer freigegeben.') }))),
         r.used < maxOf(r) && without.length ? (() => {
@@ -817,7 +842,7 @@ function proposalCard(people) {
       list.lodgingTypes.map(t => el('optgroup', { label: t.name + (p.lodgingTypeId === t.id ? ' (gebucht)' : '') },
         t.rooms.map(r => el('option', { value: r.id, selected: r.id === x.lodgingId ? true : null, text: r.label + ' (' + load(r.id) + '/' + std(r) + (max(r) > std(r) ? ', bis ' + max(r) : '') + ')' })))));
     return el('div', { class: 'prop-row' },
-      el('div', null, el('b', { text: fullName(p) }), el('small', { text: p.reg.ref + (p.typeName ? ' · ' + p.typeName : '') + (p.roommateWish ? ' · Wunsch: ' + p.roommateWish : '') + (x.reason && !(p.roommateWish && /^Wunsch: /.test(x.reason)) ? ' · ' + x.reason : p.roommateWish && /^Wunsch: /.test(x.reason || '') ? ' ✓' : '') })), sel);
+      el('div', null, el('b', { text: fullName(p) }), el('small', { text: p.reg.ref + ' · ' + factsShort(p) + (p.typeName ? ' · ' + p.typeName : '') + (p.roommateWish ? ' · Wunsch: ' + p.roommateWish : '') + (x.reason && !(p.roommateWish && /^Wunsch: /.test(x.reason)) ? ' · ' + x.reason : p.roommateWish && /^Wunsch: /.test(x.reason || '') ? ' ✓' : '') })), sel);
   };
   const apply = el('button', { class: 'btn btn-primary', type: 'button', disabled: over.length ? true : null, onclick: async () => {
     apply.disabled = true;

@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.26.0 – Dezember 2026
+
+- **Geschlecht und Rauchen bei Übernachtung:** Die Anmeldung fragt je Übernachtungsgast das Geschlecht ab (weiblich, männlich; **„divers“ nur, wenn ein Admin es unter Übernachtung & Zimmer anbietet**) und freiwillig, ob jemand raucht. Tagesgäste werden nicht gefragt.
+- **Automatisch zuordnen** berücksichtigt das: gemeinsame Anmeldungen und Wunsch-Zimmerpartner gehen weiter vor; alle anderen kommen nach Geschlecht zusammen (Männer zu Männern, Frauen zu Frauen, divers zu divers) und möglichst Nichtraucher zu Nichtrauchern, Raucher zu Rauchern – das Geschlecht hat Vorrang. Ist kein passendes Zimmer frei, bleibt die Person offen („bitte von Hand entscheiden“) statt gemischt.
+- Verwaltung: Geschlecht und Rauchen stehen bei jeder Person und lassen sich nachtragen (ältere Anmeldungen haben keine Angabe); im Zimmerplan und im Vorschlag als Kürzel (w/m/d, NR, 🚬); Zählung in der Übersicht; in der CSV.
+- Datenschutz: Beides wird nach der Con mit den übrigen Anmeldedaten gelöscht; Datenschutz-Vorlage ergänzt. Testdaten-Skript angepasst (Geschlecht, Rauchen, neues Preismodell).
+- Anleitung für Veranstalter (jetzt 5 Seiten), Anleitung für Admins, Orga-Hinweise und README nachgezogen.
+
 ## 0.25.1 – Dezember 2026
 
 - „Zimmerart bei der Anmeldung wählen“: Die Erklärung zeigt immer beide Fälle – „An“ und „Aus“ je in einer eigenen Zeile, der eingestellte ist markiert (✓). Kürzer und ohne Verweise.

@@ -19,7 +19,7 @@ const STATUS = ['pending', 'confirmed', 'waitlist', 'ghost', 'cancelled'] as con
 interface Reg { id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
   paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number; access_sent_ms?: number | null; helper?: number }
 interface Per { id: string; registration_id: string; sort: number; first_name: string; last_name: string; nickname: string; email: string | null; stay: string; days: string;
-  lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null; person_id: string | null; minor: number; guardian: string }
+  lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null; person_id: string | null; minor: number; guardian: string; gender: string; smoker: string }
 
 async function loadAll(env: Env, con: ConRow) {
   const [regs, pers, types, rooms, board] = await Promise.all([
@@ -46,6 +46,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     id: p.id, firstName: p.first_name, lastName: p.last_name, nickname: p.nickname, email: p.email, stay: p.stay, days: JSON.parse(p.days || '[]'),
     lodgingTypeId: p.lodging_type_id, typeName: p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', lodgingId: p.lodging_id, roomLabel: p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
     meals: !!p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommate_wish, checkedInMs: p.checked_in_ms, minor: !!p.minor, guardian: p.guardian || '',
+    gender: p.gender || '', smoker: p.smoker || '',
     board: p.person_id ? boardName.get(p.person_id) || null : null, boardId: p.person_id,
     account: accts.get(p.id) || null,
   });
@@ -71,7 +72,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     refPrefix: s.refPrefix, nightPlaces: d.rooms.reduce((a, r) => a + r.beds, 0), days, nights, timeZone: con.time_zone, conName: con.name, mailReady: !!(await mailReady(env)),
     accessOpen: d.regs.filter(x => x.access_sent_ms === 1 && x.status === 'confirmed' && (x.paid_ms !== null || (x.amount_override ?? x.amount) === 0)).length, // gelöschte haben 2
     registrations,
-    maxDayGuests: s.maxDayGuests, roomChoice: s.roomChoice !== false,
+    maxDayGuests: s.maxDayGuests, roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true,
     lodgingTypes: d.types.map(t => ({ id: t.id, name: t.name, short: t.short, beds: t.beds, booked: booked.get(t.id) || 0,
       rooms: d.rooms.filter(x => x.type_id === t.id).map(x => ({ id: x.id, label: x.label, used: used.get(x.id) || 0, beds: x.beds, maxBeds: x.max_beds })) })),
     summary: {
@@ -79,6 +80,10 @@ export async function regList(req: Request, env: Env, con: ConRow) {
       perNight, perDay,
       meals: { total: conf.filter(p => p.meals).length, veg: conf.filter(p => p.meals && p.diet === 'veg').length, vegan: conf.filter(p => p.meals && p.diet === 'vegan').length },
       noRoom: conf.filter(p => p.stay === 'night' && !p.lodging_id).length,
+      // Übernachtung nach Geschlecht und Rauchen (für die Zimmer); „unbekannt“ = ältere Anmeldungen ohne Angabe
+      genders: { m: conf.filter(p => p.stay === 'night' && p.gender === 'm').length, w: conf.filter(p => p.stay === 'night' && p.gender === 'w').length,
+        d: conf.filter(p => p.stay === 'night' && p.gender === 'd').length, unknown: conf.filter(p => p.stay === 'night' && !p.gender).length },
+      smokers: conf.filter(p => p.stay === 'night' && p.smoker === 'ja').length,
       checkedIn: conf.filter(p => p.checked_in_ms).length,
       money: { due, paid, open: due - paid, openCount: confRegs.filter(x => !x.paid_ms && (x.amount_override ?? x.amount) > 0).length },
       helpers: d.pers.filter(p => statusOf.get(p.registration_id) === 'confirmed' && d.regs.find(x => x.id === p.registration_id)?.helper).length,
@@ -237,49 +242,87 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
   }
   const groups = new Map<string, Per[]>();
   for (const p of people) { const r = root(p.id); if (!groups.has(r)) groups.set(r, []); groups.get(r)!.push(p); }
-  const roomOf = new Map(people.filter(p => p.lodging_id).map(p => [p.id, p.lodging_id!]));
-  const free = (r: RoomInfo) => r.beds - r.used;
-  const out: { personId: string; lodgingId: string; reason: string }[] = [], open: { personId: string; reason: string }[] = [];
-  // große Gruppen zuerst, damit sie zusammen bleiben
-  // bei gleicher Größe zuerst Gruppen aus gemeinsamen Anmeldungen (Familien gehören zusammen, Wünsche sind „nur“ Wünsche)
-  const sameReg = (g: Per[]) => g.length - new Set(g.map(p => p.registration_id)).size;
-  const list = [...groups.values()].map(g => ({ g, todo: g.filter(p => !roomOf.has(p.id)) })).filter(x => x.todo.length)
-    .sort((a, b) => b.todo.length - a.todo.length || sameReg(b.todo) - sameReg(a.todo));
-  for (const { g, todo } of list) {
-    // gebuchte Zimmerart: die häufigste in der Gruppe (ohne Zimmerwahl: egal)
-    const counts = new Map<string, number>();
-    for (const p of todo) if (p.lodging_type_id) counts.set(p.lodging_type_id, (counts.get(p.lodging_type_id) || 0) + 1);
-    const type = s.roomChoice === false ? null : [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
-    const ok = (r: RoomInfo) => !type || r.type_id === type;
-    const place = (p: Per, r: RoomInfo, reason: string) => { r.used++; roomOf.set(p.id, r.id); out.push({ personId: p.id, lodgingId: r.id, reason }); };
-    // Reihenfolge entlang der Verbindungen (Anmeldung, Wunsch): wer direkt zusammengehört, steht nebeneinander und landet beim Aufteilen im selben Zimmer
-    const left = new Set(todo.map(p => p.id)), order: Per[] = [];
-    while (left.size) {
-      const deg = (id: string) => edges.get(id)!.reduce((a, e) => a + e.w, 0);
-      const start = todo.filter(p => left.has(p.id)).sort((a, b) => deg(b.id) - deg(a.id) || a.id.localeCompare(b.id))[0], queue = [start.id];
-      left.delete(start.id);
-      while (queue.length) {
-        const id = queue.shift()!; order.push(todo.find(p => p.id === id)!);
-        for (const n of edges.get(id)!.slice().sort((a, b) => b.w - a.w || a.id.localeCompare(b.id))) if (left.has(n.id)) { left.delete(n.id); queue.push(n.id); }
+  // Verteilen – erst mit Vorliebe „gleiches Rauchen“; bleibt dabei jemand offen, ohne diese Vorliebe noch einmal (Geschlecht geht vor Rauchen)
+  const baseRooms = rooms;
+  const allocate = (useSmoker: boolean) => {
+    const rooms = baseRooms.map(r => ({ ...r }));
+    const roomOf = new Map(people.filter(p => p.lodging_id).map(p => [p.id, p.lodging_id!]));
+    const free = (r: RoomInfo) => r.beds - r.used;
+    // Wer schon in welchem Zimmer ist (für „gleich zu gleich“: Geschlecht vor Rauchen)
+    const inRoom = new Map<string, Per[]>(rooms.map(r => [r.id, []]));
+    for (const p of d.pers) if (p.lodging_id && status.get(p.registration_id) === 'confirmed' && inRoom.has(p.lodging_id)) inRoom.get(p.lodging_id)!.push(p);
+    /** Würde das Zimmer gemischt? Nur gegenüber Personen außerhalb der eigenen Gruppe (Familie, Wunschpartner dürfen gemischt sein); keine Angabe passt zu allem. */
+    const mixes = (r: RoomInfo, ps: Per[], key: 'gender' | 'smoker', group: Set<string>, forSort = false) => {
+      if (forSort && key === 'smoker' && !useSmoker) return 0;
+      const there = new Set(inRoom.get(r.id)!.filter(o => !group.has(o.id)).map(o => o[key]).filter(Boolean));
+      if (!there.size) return 0;
+      for (const p of ps) if (p[key]) there.add(p[key]);
+      return there.size > 1 ? 1 : 0;
+    };
+    const out: { personId: string; lodgingId: string; reason: string }[] = [], open: { personId: string; reason: string }[] = [];
+    // große Gruppen zuerst, damit sie zusammen bleiben
+    // bei gleicher Größe zuerst Gruppen aus gemeinsamen Anmeldungen (Familien gehören zusammen, Wünsche sind „nur“ Wünsche);
+    // danach nach Geschlecht und Rauchen sortiert, damit Gleiche nacheinander drankommen und dieselben Zimmer füllen
+    const sameReg = (g: Per[]) => g.length - new Set(g.map(p => p.registration_id)).size;
+    const sig = (g: Per[]) => g.map(p => (p.gender || 'z') + (p.smoker || 'z')).sort().join();
+    const list = [...groups.values()].map(g => ({ g, todo: g.filter(p => !roomOf.has(p.id)) })).filter(x => x.todo.length)
+      .sort((a, b) => b.todo.length - a.todo.length || sameReg(b.todo) - sameReg(a.todo) || sig(a.todo).localeCompare(sig(b.todo)));
+    for (const { g, todo } of list) {
+      // gebuchte Zimmerart: die häufigste in der Gruppe (ohne Zimmerwahl: egal)
+      const counts = new Map<string, number>();
+      for (const p of todo) if (p.lodging_type_id) counts.set(p.lodging_type_id, (counts.get(p.lodging_type_id) || 0) + 1);
+      const type = s.roomChoice === false ? null : [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+      const ok = (r: RoomInfo) => !type || r.type_id === type;
+      const members = new Set(g.map(p => p.id));
+      const place = (p: Per, r: RoomInfo, reason: string) => { r.used++; roomOf.set(p.id, r.id); inRoom.get(r.id)!.push(p); out.push({ personId: p.id, lodgingId: r.id, reason }); };
+      // Reihenfolge entlang der Verbindungen (Anmeldung, Wunsch): wer direkt zusammengehört, steht nebeneinander und landet beim Aufteilen im selben Zimmer
+      const left = new Set(todo.map(p => p.id)), order: Per[] = [];
+      while (left.size) {
+        const deg = (id: string) => edges.get(id)!.reduce((a, e) => a + e.w, 0);
+        const start = todo.filter(p => left.has(p.id)).sort((a, b) => deg(b.id) - deg(a.id) || a.id.localeCompare(b.id))[0], queue = [start.id];
+        left.delete(start.id);
+        while (queue.length) {
+          const id = queue.shift()!; order.push(todo.find(p => p.id === id)!);
+          for (const n of edges.get(id)!.slice().sort((a, b) => b.w - a.w || a.id.localeCompare(b.id))) if (left.has(n.id)) { left.delete(n.id); queue.push(n.id); }
+        }
+      }
+      let rest = order;
+      // 1) zu schon eingeteilten Gruppenmitgliedern (Wunschpartner im Zimmer) – der Wunsch geht vor
+      for (const rid of new Set(g.map(p => roomOf.get(p.id)).filter(Boolean) as string[])) {
+        const r = rooms.find(x => x.id === rid)!;
+        while (rest.length && free(r) > 0 && ok(r)) { const p = rest.shift()!; place(p, r, why.get(p.id) || 'zum Wunschpartner'); }
+      }
+      // 2) ganze Gruppe in ein Zimmer: nie gemischtes Geschlecht, möglichst gleiches Rauchen, dann das knappste
+      const fit = rooms.filter(r => ok(r) && free(r) >= rest.length && !mixes(r, rest, 'gender', members))
+        .sort((a, b) => mixes(a, rest, 'smoker', members, true) - mixes(b, rest, 'smoker', members, true) || free(a) - free(b) || a.used - b.used)[0];
+      if (rest.length && fit) {
+        const note = mixes(fit, rest, 'smoker', members) ? ' (Rauchen gemischt – kein passendes Zimmer frei)' : '';
+        for (const p of rest) place(p, fit, (why.get(p.id) || (rest.length > 1 ? 'zusammen' : 'freies Bett')) + note);
+        rest = [];
+      }
+      // 3) sonst aufteilen, je Person: kein gemischtes Geschlecht, möglichst gleiches Rauchen, Zimmer mit den meisten freien Betten zuerst
+      // (das angefangene Zimmer erst füllen, damit direkt Verbundene zusammenbleiben)
+      const skipped: Per[] = [];
+      let cur: RoomInfo | undefined;
+      for (const p of rest) {
+        const r = cur && free(cur) > 0 && !mixes(cur, [p], 'gender', members) ? cur : rooms.filter(x => ok(x) && free(x) > 0 && !mixes(x, [p], 'gender', members))
+          .sort((a, b) => mixes(a, [p], 'smoker', members, true) - mixes(b, [p], 'smoker', members, true) || free(b) - free(a))[0];
+        cur = r || cur;
+        if (r) place(p, r, (why.get(p.id) ? why.get(p.id) + ' – Gruppe passte in kein Zimmer zusammen' : 'freies Bett') + (mixes(r, [p], 'smoker', members) ? ' (Rauchen gemischt)' : ''));
+        else skipped.push(p);
+      }
+      const typeName = type ? '„' + (d.types.find(t => t.id === type)?.name || 'der Zimmerart') + '“' : '';
+      for (const p of skipped) {
+        const anyBed = rooms.some(x => ok(x) && free(x) > 0);
+        open.push({ personId: p.id, reason: anyBed ? 'freie Betten nur in Zimmern mit anderem Geschlecht' + (typeName ? ' (' + typeName + ')' : '') + ' – bitte von Hand entscheiden'
+          : 'kein freies Bett mehr' + (typeName ? ' in ' + typeName : '') });
       }
     }
-    let rest = order;
-    // 1) zu schon eingeteilten Gruppenmitgliedern (Wunschpartner im Zimmer)
-    for (const rid of new Set(g.map(p => roomOf.get(p.id)).filter(Boolean) as string[])) {
-      const r = rooms.find(x => x.id === rid)!;
-      while (rest.length && free(r) > 0 && ok(r)) { const p = rest.shift()!; place(p, r, why.get(p.id) || 'zum Wunschpartner'); }
-    }
-    // 2) ganze Gruppe in ein Zimmer, das am knappsten passt (leere vor angebrochenen nur, wenn knapper)
-    const fit = rooms.filter(r => ok(r) && free(r) >= rest.length).sort((a, b) => free(a) - free(b) || a.used - b.used)[0];
-    if (rest.length && fit) { for (const p of rest) place(p, fit, why.get(p.id) || (rest.length > 1 ? 'zusammen' : 'freies Bett')); rest = []; }
-    // 3) sonst aufteilen: Zimmer mit den meisten freien Betten zuerst
-    while (rest.length) {
-      const r = rooms.filter(x => ok(x) && free(x) > 0).sort((a, b) => free(b) - free(a))[0];
-      if (!r) break;
-      while (rest.length && free(r) > 0) { const p = rest.shift()!; place(p, r, (why.get(p.id) ? why.get(p.id) + ' – ' : '') + 'Gruppe passte in kein Zimmer zusammen'); }
-    }
-    for (const p of rest) open.push({ personId: p.id, reason: type ? 'kein freies Bett mehr in „' + (d.types.find(t => t.id === type)?.name || 'der Zimmerart') + '“' : 'kein freies Bett mehr' });
-  }
+    return { out, open };
+  };
+  let res = allocate(true);
+  if (res.open.length) { const alt = allocate(false); if (alt.open.length < res.open.length) res = alt; }
+  const { out, open } = res;
   return json({ proposal: out, open });
 }
 /** Vorschau vor einer Zusage: Hinweise, wenn die ausgewählten Anmeldungen die Plätze überschreiten würden. */
@@ -312,6 +355,17 @@ export async function roomApply(req: Request, env: Env, con: ConRow) {
 }
 
 /** Vor Ort: angekommen ja/nein. */
+export const GENDER: Record<string, string> = { m: 'männlich', w: 'weiblich', d: 'divers' }, SMOKER: Record<string, string> = { nein: 'Nichtraucher', ja: 'Raucher' };
+/** Orga: Geschlecht und Rauchen einer Person nachtragen oder ändern (z. B. bei älteren Anmeldungen ohne Angabe). */
+export async function personFacts(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const p = await perRow(env, con, id), b = await readBody(req);
+  const gender = b.gender === undefined ? p.gender : String(b.gender), smoker = b.smoker === undefined ? p.smoker : String(b.smoker);
+  if (!['', 'm', 'w', 'd'].includes(gender)) fail(400, 'Geschlecht: ungültige Auswahl.');
+  if (!['', 'nein', 'ja'].includes(smoker)) fail(400, 'Rauchen: ungültige Auswahl.');
+  await env.DB.prepare('UPDATE registrants SET gender = ?, smoker = ? WHERE id = ?').bind(gender, smoker, p.id).run();
+  return json({ ok: true });
+}
 export async function checkIn(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
   const p = await perRow(env, con, id), on = (await readBody(req)).in !== false;
@@ -428,12 +482,12 @@ export async function regCsv(req: Request, env: Env, con: ConRow) {
   const DI: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
   const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const rows = [['Nummer', 'Status', 'Angemeldet am', 'Vorname', 'Nachname', 'Nickname', 'E-Mail', 'Art', 'Tage/Nächte', 'Zimmerart', 'Zimmer', 'Essen', 'Ernährung', 'Allergien',
-    'Zimmerwunsch', 'Unter 18', 'Aufsichtsperson', 'Helfer (ohne Kosten)', 'Betrag Anmeldung', 'Bezahlt', 'Bemerkung', 'Orga-Bemerkung', 'Einladungen ok']];
+    'Zimmerwunsch', 'Geschlecht', 'Rauchen', 'Unter 18', 'Aufsichtsperson', 'Helfer (ohne Kosten)', 'Betrag Anmeldung', 'Bezahlt', 'Bemerkung', 'Orga-Bemerkung', 'Einladungen ok']];
   for (const p of d.pers) {
     const r = reg.get(p.registration_id)!, first = p.sort === 0;
     rows.push([refOf(s.refPrefix, r.ref_no), ST[r.status] || r.status, whenText(r.created_ms, con.time_zone), p.first_name, p.last_name, p.nickname, p.email || (first ? r.email : ''),
       p.stay === 'night' ? 'Übernachtung' : 'Tagesgast', JSON.parse(p.days).join(', '), p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
-      p.meals ? 'ja' : 'nein', DI[p.diet] ?? p.diet, p.allergies, p.roommate_wish, p.minor ? 'ja' : '', p.guardian, r.helper ? 'ja' : '',
+      p.meals ? 'ja' : 'nein', DI[p.diet] ?? p.diet, p.allergies, p.roommate_wish, GENDER[p.gender] || '', SMOKER[p.smoker] || '', p.minor ? 'ja' : '', p.guardian, r.helper ? 'ja' : '',
       first ? ((r.amount_override ?? r.amount) / 100).toFixed(2).replace('.', ',') : '', first ? (r.paid_ms ? 'ja' : 'nein') : '', first ? r.note : '', first ? r.orga_note : '', first ? (r.invite_ok ? 'ja' : 'nein') : '']);
   }
   const csv = '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n') + '\r\n';

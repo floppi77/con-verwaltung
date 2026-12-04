@@ -225,7 +225,7 @@ def build():
     ])
     y = sub(y, 'Kurz vor der Con')
     y = bullets(y, [
-        '<b>Zimmerplan</b>: <b>„Vorschlag machen“</b> ordnet alle ohne Zimmer automatisch zu – gemeinsame Anmeldungen und Wunsch-Zimmerpartner zusammen. '
+        '<b>Zimmerplan</b>: <b>„Vorschlag machen“</b> ordnet alle ohne Zimmer automatisch zu – gemeinsame Anmeldungen und Wunsch-Zimmerpartner zusammen, alle anderen nach Geschlecht (nie gemischt), möglichst auch nach Rauchen. '
         'Vorschlag ansehen, einzelne Zimmer ändern, dann <b>„Vorschlag übernehmen“</b>; erst dann wird gespeichert. Von Hand geht es weiterhin. <b>Küche</b>: Zahlen je Mahlzeit, darüber Allergien, vegan und vegetarisch mit Namen – <b>„Drucken“</b> für die Küche.',
         '<b>Export &amp; Druck</b>: Teilnehmerliste (mit Kästchen für Ankunft und Schlüssel), Namensschilder, CSV für Excel.',
         '<b>Aushang &amp; Orga-Hinweise</b> drucken: Aushang mit QR-Code zur Pinnwand fürs Haus, Orga-Hinweise für Helfer (auf Wunsch mit QR-Code eines Orga-Links).',

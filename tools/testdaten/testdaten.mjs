@@ -114,7 +114,7 @@ const id = () => PREFIX + '4' + hex(3) + '-8' + hex(3) + '-' + hex(12);
 const nameKey = x => { const plain = String(x).trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-DE'); return plain.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, '') || plain; };
 
 const rs = JSON.parse(q(`SELECT data FROM reg_settings WHERE con_id = ${s(C)}`)[0]?.data || '{}');
-const prices = rs.prices || { dayGuest: 0, mealsDay: 0, night: 0, nightMeals: 0 };
+const prices = rs.prices || { dayGuest: 0, dayGuestMeals: 0, night: 0, nightMeals: 0 };
 const meals = rs.meals || { offered: false };
 const days = []; for (let d = new Date(con.first_day + 'T12:00:00Z'); d <= new Date(con.last_day + 'T12:00:00Z'); d = new Date(+d + 864e5)) days.push(d.toISOString().slice(0, 10));
 const nights = days.slice(0, -1);
@@ -138,6 +138,8 @@ const FIRST = ['Anna', 'Ben', 'Clara', 'David', 'Eva', 'Felix', 'Greta', 'Hannes
   'Sabine', 'Timo', 'Ute', 'Volker', 'Wiebke', 'Xaver', 'Anke', 'Bernd', 'Carla', 'Dirk', 'Elke', 'Frank', 'Gisela', 'Holger', 'Inga', 'Jörg'];
 const LAST = ['Albers', 'Brandt', 'Conrad', 'Dietz', 'Ebert', 'Fuchs', 'Graf', 'Hoffmann', 'Ilgner', 'Jansen', 'Keller', 'Lorenz', 'Möller', 'Nowak', 'Otto', 'Peters', 'Quast', 'Roth', 'Sauer',
   'Thiele', 'Ullrich', 'Vogt', 'Winter', 'Zander', 'Bauer', 'Engel', 'Frank', 'Haas', 'Kühn', 'Lang', 'Mayer', 'Neumann', 'Pohl', 'Ritter', 'Schulz', 'Wagner'];
+const WOMEN = new Set(['Anna', 'Clara', 'Eva', 'Greta', 'Ida', 'Katrin', 'Mara', 'Olga', 'Rieke', 'Tanja', 'Vera', 'Yvonne', 'Bettina', 'Doris', 'Frieda', 'Heike', 'Jana', 'Lena', 'Nele', 'Petra',
+  'Sabine', 'Ute', 'Wiebke', 'Anke', 'Carla', 'Elke', 'Gisela', 'Inga']);
 const NICKS = ['Würfelkönig', 'Meeple', 'Kniffel', 'Joker', 'Hobbit', 'Zocker', 'Strategin', 'Pöppel'];
 let fi = 0;
 const newName = () => { const f = FIRST[fi++ % FIRST.length]; let l, k; do { l = pick(LAST); k = nameKey(f + ' ' + l.slice(0, 2) + '.'); } while (taken.has(k)); taken.add(k); return { first: f, last: l, board: f + ' ' + l.slice(0, 2) + '.', key: k }; };
@@ -148,15 +150,18 @@ const NOTES = ['Komme erst gegen 21 Uhr.', 'Bringe meinen Tisch-Organizer mit.',
 function person(stay, pDays, x = {}) {
   const n = newName();
   return { id: id(), first: n.first, last: n.last, board: n.board, key: n.key, nickname: chance(0.15) ? pick(NICKS) : '', stay, days: pDays,
-    typeId: roomChoice && stay === 'night' ? pick(types).id : null, meals: meals.offered ? 1 : 0, diet: meals.veg && chance(0.1) ? 'veg' : 'normal', allergies: '', wish: '', minor: 0, guardian: '', ...x };
+    typeId: roomChoice && stay === 'night' ? pick(types).id : null, meals: meals.offered ? 1 : 0, diet: meals.veg && chance(0.1) ? 'veg' : 'normal', allergies: '', wish: '', minor: 0, guardian: '',
+    // Übernachtung: Geschlecht (nach Vorname), Rauchen freiwillig (ca. 15 % Raucher, 55 % Nichtraucher, sonst keine Angabe)
+    gender: stay === 'night' ? (WOMEN.has(n.first) ? 'w' : 'm') : '', smoker: stay === 'night' ? (chance(0.15) ? 'ja' : chance(0.65) ? 'nein' : '') : '', ...x };
 }
 function cost(p) {
-  const n = p.days.length;
-  if (p.stay === 'day') return n * (prices.dayGuest + (meals.offered && meals.dayGuests !== 'none' ? prices.mealsDay : 0));
-  const withMeals = meals.offered && meals.overnight === 'included';
-  if (single) return n * (withMeals && prices.nightMeals ? prices.nightMeals : prices.night + (withMeals ? prices.mealsDay : 0));
+  // wie die App: „immer dabei“ = Preis inkl. Verpflegung, „wählbar“ = Preis mit Verpflegung, sonst ohne
+  const n = p.days.length, rule = !meals.offered ? 'none' : p.stay === 'night' ? (meals.overnight === 'optional' ? 'optional' : 'required') : (meals.dayGuests || 'none');
+  const withMeals = rule === 'optional' && p.meals;
+  if (p.stay === 'day') return n * (withMeals ? prices.dayGuestMeals || 0 : prices.dayGuest || 0);
+  if (single) return n * (withMeals ? prices.nightMeals || 0 : prices.night || 0);
   const t = types.find(x => x.id === p.typeId) || types[0];
-  return n * (withMeals && t.price_night_meals ? t.price_night_meals : t.price_night + (withMeals ? prices.mealsDay : 0));
+  return n * (withMeals ? t.price_night_meals : t.price_night);
 }
 function reg(ps, status) {
   const g = { id: id(), ref: ++refNo, persons: ps, status, created: now - Math.floor(rnd() * 20 * 864e5), note: chance(0.25) ? pick(NOTES) : '', orgaNote: '' };
@@ -215,8 +220,8 @@ for (const g of regs) {
   const paidMs = g.paid ? g.created + 3 * 864e5 : null, statusMs = g.status === 'pending' ? g.created : g.created + 864e5;
   sql.push(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, orga_note, amount, amount_override, paid_ms, paid_amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, access_sent_ms, helper)
     VALUES (${s(g.id)}, ${s(C)}, ${g.ref}, ${s(g.email)}, ${s('testdaten-' + hex(56))}, ${s(g.status)}, ${s(g.note)}, ${s(g.orgaNote)}, ${g.amount}, ${g.helper ? 0 : 'NULL'}, ${paidMs ?? 'NULL'}, NULL, 0, ${g.created}, ${g.created}, ${statusMs}, ${statusMs}, ${g.paid || g.helper ? statusMs + 3 * 864e5 : 'NULL'}, ${g.helper ? 1 : 0});`);
-  g.persons.forEach((p, i) => sql.push(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, minor, guardian)
-    VALUES (${s(p.id)}, ${s(g.id)}, ${s(C)}, ${i}, ${s(p.first)}, ${s(p.last)}, ${s(p.nickname)}, NULL, ${s(p.stay)}, ${s(JSON.stringify(p.days))}, ${s(p.typeId)}, NULL, ${p.meals}, ${s(p.diet)}, ${s(p.allergies)}, ${s(p.wish)}, ${s(p.boardId ?? null)}, ${p.minor}, ${s(p.guardian)});`));
+  g.persons.forEach((p, i) => sql.push(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, minor, guardian, gender, smoker)
+    VALUES (${s(p.id)}, ${s(g.id)}, ${s(C)}, ${i}, ${s(p.first)}, ${s(p.last)}, ${s(p.nickname)}, NULL, ${s(p.stay)}, ${s(JSON.stringify(p.days))}, ${s(p.typeId)}, NULL, ${p.meals}, ${s(p.diet)}, ${s(p.allergies)}, ${s(p.wish)}, ${s(p.boardId ?? null)}, ${p.minor}, ${s(p.guardian)}, ${s(p.gender)}, ${s(p.smoker)});`));
 }
 // Tische: über alle Con-Tage, in den Räumen der Con, teils voll mit Warteliste
 const GAMES = [['Azul', 4, 45], ['Die Burgen von Burgund', 4, 90], ['Flügelschlag', 5, 75], ['Brass: Birmingham', 4, 150], ['Codenames', 8, 30], ['Cascadia', 4, 45],

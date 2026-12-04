@@ -23,6 +23,8 @@ export interface RegSettings {
   roomChoice: boolean;
   /** Übernachtungspreis je Zimmerart (Standard) oder ein Preis für alle (prices.night). Ohne Zimmerwahl gilt immer ein Preis. */
   priceByType: boolean;
+  /** Geschlecht „divers“ zur Auswahl anbieten (schaltet nur ein Admin um); männlich/weiblich gibt es immer bei Übernachtung. */
+  genderDiverse: boolean;
   infoText: string; privacyText: string; paymentText: string; refPrefix: string;
   dayGuests: boolean; overnight: boolean;
   /** „unter 18“ abfragen; Minderjährige nur mit Aufsichtsperson */
@@ -35,7 +37,7 @@ export interface RegSettings {
   admission: 'orga' | 'auto';
 }
 export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
-  enabled: false, opensAt: '', closesAt: '', editUntil: '', maxDayGuests: null, maxWaitlist: null, roomChoice: true, priceByType: true,
+  enabled: false, opensAt: '', closesAt: '', editUntil: '', maxDayGuests: null, maxWaitlist: null, roomChoice: true, priceByType: true, genderDiverse: false,
   infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(),
   dayGuests: true, overnight: true, minors: true,
   meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
@@ -87,6 +89,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     maxWaitlist: b.maxWaitlist === undefined ? old.maxWaitlist ?? null : b.maxWaitlist === '' || b.maxWaitlist === null ? null : Number(b.maxWaitlist),
     roomChoice: b.roomChoice === undefined ? old.roomChoice !== false : b.roomChoice !== false,
     priceByType: b.priceByType === undefined ? old.priceByType !== false : b.priceByType !== false,
+    genderDiverse: b.genderDiverse === undefined ? old.genderDiverse === true : b.genderDiverse === true,
     infoText: multiline(b.infoText, 5000),
     privacyText: multiline(b.privacyText, 12000), // ganze Datenschutzerklärung passt hinein (Vorlage: docs/Datenschutz-Vorlage.md)
     paymentText: multiline(b.paymentText, 1000),
@@ -204,8 +207,9 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
 }
 
 export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
-  const s = regSettingsInput(await readBody(req), con, await loadRegSettings(env, con));
+  const who = await requireOrga(req, env, con), old = await loadRegSettings(env, con);
+  const s = regSettingsInput(await readBody(req), con, old);
+  if (s.genderDiverse !== (old.genderDiverse === true) && !who.admin) fail(403, '„Divers“ anbieten oder nicht entscheidet ein Admin.');
   await env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms')
     .bind(con.id, JSON.stringify(s), Date.now()).run();
   return getRegAdmin(req, env, con);

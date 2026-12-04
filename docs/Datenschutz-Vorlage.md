@@ -24,6 +24,7 @@ Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [O
 **Bei der Anmeldung** (für dich und deine Begleitpersonen):
 - Vorname, Nachname, Nickname (freiwillig), E-Mail-Adresse (für Begleitpersonen freiwillig)
 - Tagesgast oder Übernachtung, deine Tage bzw. Nächte, Zimmerart, Zimmerwunsch, zugeteiltes Zimmer
+- bei Übernachtung: Geschlecht (weiblich, männlich[, divers]) und – freiwillig – ob du rauchst; beides nur für die Zimmerverteilung
 - Verpflegung, Ernährungsform (normal, vegetarisch, vegan) und – freiwillig – Allergien und Unverträglichkeiten
 - deine Bemerkung an die Orga, Betrag, Verwendungszweck, ob bezahlt ist bzw. ob du als Helfer kostenlos dabei bist, ob du vor Ort angekommen bist
 - Notizen der Orga zu deiner Anmeldung
@@ -46,11 +47,11 @@ Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [O
 ### Rechtsgrundlagen
 
 - **Durchführung der Veranstaltung** (Art. 6 Abs. 1 lit. b DSGVO): Anmeldung, Zimmer, Verpflegung, Bezahlung, Check-in, Pinnwand sowie organisatorische E-Mails an Angemeldete (z. B. Bestätigung, Infos zur Anreise, Zahlungserinnerung).
-- **Deine Einwilligung** (Art. 6 Abs. 1 lit. a DSGVO): Einladungen zu künftigen Cons, Push-Benachrichtigungen, E-Mail-Adresse auf der Pinnwand. Für Angaben zu **Allergien und Unverträglichkeiten** (Gesundheitsdaten) gilt Art. 9 Abs. 2 lit. a DSGVO: Du gibst sie freiwillig an und willigst damit ein, dass Orga und Küche sie für dein Essen nutzen.
+- **Deine Einwilligung** (Art. 6 Abs. 1 lit. a DSGVO): Einladungen zu künftigen Cons, Push-Benachrichtigungen, E-Mail-Adresse auf der Pinnwand. Für Angaben zu **Allergien und Unverträglichkeiten** (Gesundheitsdaten) gilt Art. 9 Abs. 2 lit. a DSGVO: Du gibst sie freiwillig an und willigst damit ein, dass Orga und Küche sie für dein Essen nutzen. Ebenso freiwillig ist die Angabe, ob du rauchst; die Orga nutzt sie nur, um Nichtraucher und Raucher jeweils zusammen unterzubringen.
 - **Berechtigtes Interesse** (Art. 6 Abs. 1 lit. f DSGVO): Schutz vor Missbrauch (Sperren nach Fehlversuchen), sicherer Betrieb der App.
 - **Gesetzliche Pflichten** (Art. 6 Abs. 1 lit. c DSGVO): Aufbewahrung von Zahlungsunterlagen, [falls zutreffend, z. B. als buchführungspflichtiger Verein].
 
-Eine Einwilligung kannst du jederzeit für die Zukunft widerrufen: Einladungen über den Abmelde-Link in jeder Einladung, Allergien und Pinnwand-E-Mail durch Löschen in der App, im Übrigen per Mail an [Kontaktadresse].
+Eine Einwilligung kannst du jederzeit für die Zukunft widerrufen: Einladungen über den Abmelde-Link in jeder Einladung, Allergien, Raucherangabe und Pinnwand-E-Mail durch Löschen bzw. „Keine Angabe“ in der App, im Übrigen per Mail an [Kontaktadresse].
 
 ### Wer deine Daten sieht
 

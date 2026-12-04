@@ -68,7 +68,7 @@ let form = null;     // bearbeitete Eingaben
 let invite = null;   // Vorbelegung aus einem Einladungslink
 let inviteTok = '';  // Schlüssel dieses Links (Helfer-Einladung: kostenlos)
 const token = () => store.get();
-const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '', minor: false, guardian: '' });
+const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '', minor: false, guardian: '', gender: '', smoker: '' });
 const rule = stay => F.meals[stay === 'night' ? 'night' : 'day'];
 const daysFor = stay => stay === 'night' ? F.nights : F.days;
 
@@ -222,6 +222,7 @@ function personEl(p, i) {
         el('span', null, el('b', { text: t.name }), el('small', { text: t.beds + (t.beds === 1 ? ' Person' : ' Personen') + ' pro Zimmer' + (F.singlePrice ? '' : ' · ' + euro(t.priceNight) + ' pro Nacht' + (r === 'required' ? ' inkl. Verpflegung' : r === 'optional' ? ' · mit Verpflegung ' + euro(t.priceNightMeals) : '')) })),
         t.available ? null : el('small', { class: 'full', text: 'ausgebucht – Warteliste' })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer.' }),
       field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'freiwillig')) : null,
+    p.stay === 'night' ? roomFacts(p, i) : null,
     r === 'none' ? null : el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Verpflegung' }),
       r === 'required' ? el('p', { class: 'help', text: p.stay === 'night' ? 'Verpflegung ist bei der Übernachtung dabei.' : 'Für Tagesgäste ist Verpflegung dabei.' })
         : el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Mit Verpflegung' }), el('small', { text: 'Mahlzeiten an den gewählten Tagen' })),
@@ -232,6 +233,20 @@ function personEl(p, i) {
     r !== 'none' ? field('Allergien, Unverträglichkeiten', inp(() => p.allergies, v => { p.allergies = v; }, { multi: true, max: 300 }),
       'Mit dieser Angabe willigst du ein, dass Orga und Küche sie nur für dein Essen nutzen. Du kannst sie jederzeit hier löschen.', 'freiwillig') : null,
     F.minors ? minorEl(p, i, rerender) : null);
+}
+/** Für die Zimmerverteilung (nur bei Übernachtung): Geschlecht (Pflicht, „divers“ nur wenn angeboten) und Rauchen (freiwillig). */
+const GENDER = { w: 'weiblich', m: 'männlich', d: 'divers' }, SMOKER = { nein: 'Nichtraucher', ja: 'Raucher' };
+function roomFacts(p, i) {
+  const radios = (name, opts, get, set) => el('div', { class: 'seg', role: 'radiogroup', 'aria-label': name }, opts.map(([v, t]) =>
+    el('label', null, el('input', { type: 'radio', name: name + i, value: v, checked: get() === v, onchange: () => set(v) }), t)));
+  const g = [['w', 'weiblich'], ['m', 'männlich']].concat(F.genderDiverse || p.gender === 'd' ? [['d', 'divers']] : []);
+  return [
+    el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Geschlecht' }), radios('Geschlecht', g, () => p.gender || '', v => { p.gender = v; }),
+      el('p', { class: 'help', text: 'Für die Zimmerverteilung: Wer keinen Zimmerwunsch angibt, kommt mit Personen gleichen Geschlechts in ein Zimmer.' })),
+    el('div', { class: 'f' }, el('span', { class: 'lbl' }, 'Rauchen', el('span', { class: 'opt', text: ' (freiwillig)' })),
+      radios('Rauchen', [['', 'Keine Angabe'], ['nein', 'Nichtraucher'], ['ja', 'Raucher']], () => p.smoker || '', v => { p.smoker = v; }),
+      el('p', { class: 'help', text: 'Wir bringen Nichtraucher möglichst mit Nichtrauchern unter und Raucher mit Rauchern. Die Angabe nutzt die Orga nur dafür.' })),
+  ];
 }
 /** „Unter 18“: nur mit volljähriger Aufsichtsperson vor Ort (Name; Vorschläge aus der eigenen Anmeldung). */
 function minorEl(p, i, rerender) {
@@ -310,6 +325,8 @@ function showMine(o = {}) {
         el('dt', { text: p.stay === 'night' ? 'Übernachtung' : 'Tagesgast' }), el('dd', { text: p.stay === 'night' ? p.typeName + ' · ' + nightsTxt(p.days) : p.days.map(dTxt).join(', ') }),
         rule(p.stay) !== 'none' ? [el('dt', { text: 'Essen' }), el('dd', { text: p.meals ? 'ja' + (p.diet === 'veg' ? ', vegetarisch' : p.diet === 'vegan' ? ', vegan' : '') : 'nein' })] : null,
         p.roommateWish ? [el('dt', { text: 'Zimmerwunsch' }), el('dd', { text: p.roommateWish })] : null,
+        p.stay === 'night' && p.gender ? [el('dt', { text: 'Geschlecht' }), el('dd', { text: GENDER[p.gender] || '' })] : null,
+        p.stay === 'night' && p.smoker ? [el('dt', { text: 'Rauchen' }), el('dd', { text: SMOKER[p.smoker] || '' })] : null,
         p.minor ? [el('dt', { text: 'Unter 18' }), el('dd', { text: 'Aufsicht: ' + p.guardian })] : null,
         p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
     m.boardOk ? boardCard(m) : null,

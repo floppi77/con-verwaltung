@@ -65,7 +65,7 @@ it('Küche: Essensplan, Zählung aus der Anmeldung (Tagesgast, Übernachtung) pl
   expect((await call(C + 'orga/meals', { essen: { [D[0]]: { abend: '19:00' } }, plan }, T)).data.menu).toEqual({ [D[0]]: { abend: { normal: 'Gulasch', veg: 'Linsen-Dal' } } });
   expect((await call(C + 'board')).data.infos.menu[D[0]].abend.veg).toBe('Linsen-Dal');
   // Ü: zwei Nächte (Tag 1+2) vegan; Tagesgast Tag 2 mit Essen; Tagesgast Tag 3 ohne Essen
-  const ue = await call(C + 'anmeldung', { email: 'ue@example.org', persons: [{ firstName: 'Ute', lastName: 'Ü', stay: 'night', days: [D[0], D[1]], lodgingTypeId: lt.id, diet: 'vegan' }] });
+  const ue = await call(C + 'anmeldung', { email: 'ue@example.org', persons: [{ firstName: 'Ute', lastName: 'Ü', stay: 'night', gender: 'w', days: [D[0], D[1]], lodgingTypeId: lt.id, diet: 'vegan' }] });
   await call(C + 'anmeldung', { email: 'tg@example.org', persons: [{ firstName: 'Tom', lastName: 'G', stay: 'day', days: [D[1]], meals: true, diet: 'veg' }, { firstName: 'Tina', lastName: 'G', stay: 'day', days: [D[2]], meals: false, diet: 'normal' }] });
   const k = (await call(C + 'orga/kueche', undefined, T)).data;
   const cell = (d: number, m: string) => k.days[d].meals.find((x: any) => x.meal === m);

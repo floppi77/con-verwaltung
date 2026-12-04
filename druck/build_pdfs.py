@@ -425,7 +425,7 @@ def build_orga(logo, con, url, slug, orga_url):
                 '<b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Essensplan</b> mit Zeiten und was es gibt.'),
         ('Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, '
                                  'Verpflegung und Preise.'),
-        ('Teilnehmende', '<b>Anmeldungen</b> (Zusage und Warteliste vergeben die Admins; du pflegst bezahlt, <b>Helfer</b>, Mail; Allergie markiert), Zimmerplan (automatisch zuordnen), '
+        ('Teilnehmende', '<b>Anmeldungen</b> (Zusage und Warteliste vergeben die Admins; du pflegst bezahlt, <b>Helfer</b>, Mail; Allergie markiert), Zimmerplan (automatisch zuordnen – nach Geschlecht, möglichst nach Rauchen), '
                          '<b>Ankunft</b> (alle alphabetisch abhaken, mit Zimmer), Export &amp; Druck, <b>Küche</b> (mit Allergien), '
                          '<b>Rundmail</b> und <b>Einladungen</b> (auch als Helfer) mit Textbausteinen ({Vorname}, {Con-Datum} …).'),
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> (Räume, Tisch-Nr.), <b>Schnellauswahl</b> (Quiz, Clocktower, Fillergames, eigene), <b>Personen &amp; PINs</b> (wer darf auf die Pinnwand, '

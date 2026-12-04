@@ -10,7 +10,7 @@ const call = async (path: string, body?: unknown, o: { token?: string } = {}) =>
 const day = (off: number) => new Date(Date.now() + off * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
 let T: { token: string };
 const base = { enabled: true, refPrefix: 'ZI', dayGuests: true, overnight: true, admission: 'auto', prices: { dayGuest: 1000 } };
-const person = (first: string, last: string, x: Record<string, unknown>) => ({ firstName: first, lastName: last, ...x });
+const person = (first: string, last: string, x: Record<string, unknown>) => ({ firstName: first, lastName: last, ...(x.stay === 'night' ? { gender: 'w' } : {}), ...x });
 const signup = (C: string, mail: string, persons: Record<string, unknown>[]) => call(C + 'anmeldung', { email: mail, persons });
 
 it('Plätze getrennt: Belegung je Zimmer (Mehrbettzimmer, von Hand mehr), Tagesgäste pro Tag, Warteliste mit Höchstzahl, dann ausgebucht', async () => {
@@ -123,4 +123,59 @@ it('Preise: je Zimmerart oder ein Preis für alle (auch mit Zimmerwahl)', async 
   const L = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations;
   expect(L.find((r: any) => r.email === 'eins@example.org').amount).toBe(4000); // 2 × 20 € (ein Preis)
   expect(L.find((r: any) => r.email === 'zwei@example.org').amount).toBe(10000); // 2 × 50 € (Zimmerart)
+});
+
+it('Geschlecht und Rauchen: gleich zu gleich (Geschlecht vor Rauchen), Wünsche gehen vor, nie gemischt ohne Wunsch; „divers“ nur auf Admin-Wunsch', async () => {
+  const C = 'c/zimmer4/';
+  await call('cons', { name: 'Zimmer 4', slug: 'zimmer4', firstDay: day(60), lastDay: day(62), startTime: '14:00', endTime: '13:00', status: 'active' }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { ...base, roomChoice: false, prices: { dayGuest: 1000, night: 2000 } }, T);
+  await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 6 }, T); // m: 2 Zimmer, w: 2, d: 1, Tom+Tina: 1
+  const n = (first: string, gender: string, smoker = '', x: Record<string, unknown> = {}) => ({ firstName: first, lastName: 'Test', stay: 'night', days: [day(60)], gender, smoker, ...x });
+  // ohne Geschlecht bei Übernachtung: abgelehnt; „divers“ erst, wenn ein Admin es anbietet
+  expect((await signup(C, 'x@example.org', [{ firstName: 'Xaver', lastName: 'Test', stay: 'night', days: [day(60)] }])).data.error).toMatch(/Geschlecht/);
+  expect((await signup(C, 'x@example.org', [n('Xaver', 'd')])).status).toBe(400);
+  expect((await call(C + 'anmeldung')).data.genderDiverse).toBe(false);
+  // Orga-Link darf „divers“ nicht umschalten, der Admin schon
+  const key = (await call(C + 'orga/keys', { label: 'Theke' }, T)).data.key;
+  const O = { token: (await call(C + 'orga/login', { key })).data.token };
+  expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, roomChoice: false, genderDiverse: true, prices: { dayGuest: 1000, night: 2000 } }, O)).status).toBe(403);
+  expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, roomChoice: false, genderDiverse: true, prices: { dayGuest: 1000, night: 2000 } }, T)).data.settings.genderDiverse).toBe(true);
+  expect((await call(C + 'anmeldung')).data.genderDiverse).toBe(true);
+  // Tagesgäste werden nicht gefragt
+  expect((await signup(C, 'tag@example.org', [{ firstName: 'Tara', lastName: 'Tag', stay: 'day', days: [day(60)] }])).status).toBe(201);
+  for (const [f, g, sm] of [['Max', 'm', 'nein'], ['Mia', 'w', 'nein'], ['Moritz', 'm', 'ja'], ['Pia', 'w', 'ja'], ['Paul', 'm', 'nein'], ['Mila', 'w', 'nein'], ['Dana', 'd', '']])
+    expect((await signup(C, f.toLowerCase() + '@example.org', [n(f, g, sm)])).status).toBe(201);
+  // Wunsch über das Geschlecht hinweg: geht vor
+  expect((await signup(C, 'tom@example.org', [n('Tom', 'm', 'nein', { roommateWish: 'Tina Test' })])).status).toBe(201);
+  expect((await signup(C, 'tina@example.org', [n('Tina', 'w', 'nein')])).status).toBe(201);
+  const L = (await call(C + 'orga/anmeldung/liste', undefined, T)).data;
+  const per = L.registrations.flatMap((r: any) => r.persons), byName = (f: string) => per.find((p: any) => p.firstName === f);
+  expect(byName('Pia')).toMatchObject({ gender: 'w', smoker: 'ja' });
+  expect(byName('Tara')).toMatchObject({ gender: '', smoker: '' });
+  expect(L.summary.genders).toMatchObject({ m: 4, w: 4, d: 1, unknown: 0 });
+  // Orga trägt nach / ändert
+  expect((await call(C + 'orga/anmeldung/person/' + byName('Dana').id + '/angaben', { smoker: 'nein' }, O)).status).toBe(200);
+  expect((await call(C + 'orga/anmeldung/person/' + byName('Dana').id + '/angaben', { gender: 'x' }, O)).status).toBe(400);
+  const v = (await call(C + 'orga/anmeldung/zimmer-vorschlag', undefined, T)).data;
+  const room = new Map(v.proposal.map((x: any) => [per.find((p: any) => p.id === x.personId).firstName, x.lodgingId]));
+  expect(room.get('Tom')).toBe(room.get('Tina')); // Wunsch
+  expect(room.get('Max')).toBe(room.get('Paul')); // Männer, Nichtraucher
+  expect(room.get('Mia')).toBe(room.get('Mila')); // Frauen, Nichtraucherinnen
+  expect(room.get('Moritz')).not.toBe(room.get('Pia')); // beide Raucher, aber Geschlecht geht vor
+  const g = new Map(per.map((p: any) => [p.firstName, p.gender]));
+  for (const r of new Set(room.values())) {
+    const who = [...room].filter(([, id]) => id === r).map(([f]) => f);
+    if (!who.includes('Tom')) expect(new Set(who.map(f => g.get(f))).size).toBe(1); // ohne Wunsch nie gemischt
+  }
+  // kein Zimmer mit passendem Geschlecht frei: nicht mischen, sondern offen lassen
+  const C2 = 'c/zimmer5/';
+  await call('cons', { name: 'Zimmer 5', slug: 'zimmer5', firstDay: day(70), lastDay: day(72), startTime: '14:00', endTime: '13:00', status: 'active' }, T);
+  await call(C2 + 'orga/anmeldung/einstellungen', { ...base, roomChoice: false, prices: { dayGuest: 1000, night: 2000 } }, T);
+  await call(C2 + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 1 }, T);
+  await signup(C2, 'a@example.org', [{ ...n('Arne', 'm'), days: [day(70)] }]);
+  await signup(C2, 'b@example.org', [{ ...n('Berta', 'w'), days: [day(70)] }]);
+  const v2 = (await call(C2 + 'orga/anmeldung/zimmer-vorschlag', undefined, T)).data;
+  expect(v2.proposal).toHaveLength(1);
+  expect(v2.open).toHaveLength(1);
+  expect(v2.open[0].reason).toMatch(/anderem Geschlecht/);
 });

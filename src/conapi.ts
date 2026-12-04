@@ -11,7 +11,7 @@ import { subscribe, testPush, unsubscribe } from './push';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
 import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
-import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview } from './regadmin';
+import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview, personFacts } from './regadmin';
 import { purgeBoard, purgeOverview, purgeRegistrations, qrCode } from './purge';
 import { mailingCreate, mailingOverview, mailingSendNow, mailingTest, decide, regMail } from './rundmail';
 import { quickPicksGet, quickPicksSave } from './quickpicks';
@@ -188,8 +188,8 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   if (m && req.method === 'POST') return accessReset(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})(\/delete)?$/);
   if (m && req.method === 'POST') return (m[2] ? regDelete : regUpdate)(req, env, con, m[1]);
-  m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/(zimmer|checkin|pinnwand)$/);
-  if (m && req.method === 'POST') return ({ zimmer: assignRoom, checkin: checkIn, pinnwand: linkBoard } as Record<string, HId>)[m[2]](req, env, con, m[1]);
+  m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/(zimmer|checkin|pinnwand|angaben)$/);
+  if (m && req.method === 'POST') return ({ zimmer: assignRoom, checkin: checkIn, pinnwand: linkBoard, angaben: personFacts } as Record<string, HId>)[m[2]](req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/(zimmerarten|zimmer)\/([0-9a-f-]{36})(\/delete)?$/);
   if (m && req.method === 'POST') {
     if (m[1] === 'zimmerarten' && m[3]) return deleteLodgingType(req, env, con, m[2]);

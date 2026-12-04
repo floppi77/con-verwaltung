@@ -190,7 +190,10 @@ def build():
         'der Liste gewählt.',
         '<b>Namen:</b> Alle geben Vor- und Nachnamen ein, auf der Pinnwand steht „Anna Al.“ (bei Gleichstand „Anna Alb.“), Nickname '
         'freiwillig in Klammern. Oder unter <b>Personen &amp; PINs</b> „nur Nicknamen“ – dann ist der Nickname der Name.',
-        '<b>Helfer ohne Kosten</b> anhaken (auch beim Einladen); <b>Ankunft</b> abhaken; <b>Zimmerplan › „Vorschlag machen“</b> ordnet Zimmer automatisch zu.',
+        '<b>Helfer ohne Kosten</b> anhaken (auch beim Einladen); <b>Ankunft</b> abhaken.',
+        '<b>Zimmer:</b> Übernachtungsgäste geben ihr Geschlecht an und freiwillig, ob sie rauchen („divers“ bietest du unter '
+        '<b>Übernachtung &amp; Zimmer</b> an). <b>Zimmerplan › „Vorschlag machen“</b> legt gemeinsame Anmeldungen und Wunschpartner zusammen, '
+        'alle anderen nach Geschlecht (nie gemischt) und möglichst Nichtraucher zu Nichtrauchern – ansehen, ändern, übernehmen.',
         '<b>Konten</b> gelten für alle Cons, bis die Person sie löscht oder du unter <b>Admin › Teilnehmer-Konten</b>. Dort auch: Zugang '
         'zurücksetzen und die <b>Zwei-Faktor-Anmeldung</b> für Teilnehmende (aus, freiwillig oder Pflicht).',
         '<b>Benachrichtigungen</b> prüft man unten unter <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b> (iPhone: nur als App auf dem Home-Bildschirm).',
@@ -244,7 +247,7 @@ def build():
     ])
 
     # ---------- Updates ----------
-    y = heading(y, 'Neue Versionen übernehmen', 18 * mm)
+    y = heading(y, 'Neue Versionen übernehmen', 45 * mm)  # ganzer Abschnitt zusammen
     y = text(y, 'Zeigt die Startseite (als Admin) <b>„Neue Version … verfügbar“</b>, übernimmst du sie mit einem Klick. Was neu ist: '
                 + link(REPO + '/blob/main/CHANGELOG.md', 'CHANGELOG.md') + ' · ausführlich: ' + link(REPO + '/blob/main/docs/Update.md', 'docs/Update.md') + '.')
     y = bullets(y, [
