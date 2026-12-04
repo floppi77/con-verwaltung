@@ -151,6 +151,8 @@ details.reg[open]>summary .chev{transform:rotate(90deg)}
 .room-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
 .room-box{border:1px solid var(--border);border-radius:12px;padding:10px;display:grid;gap:6px;background:var(--surface)}
 .room-box.full{background:var(--surface-2)}
+.room-box.over{border-color:var(--gold);background:var(--gold-soft)}
+.over-note{font-weight:600}
 .room-box-h{display:flex;justify-content:space-between;align-items:baseline}
 .room-box-h small{color:var(--muted)}
 .occ-row{display:flex;align-items:center;gap:6px;font-size:14px}

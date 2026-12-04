@@ -194,12 +194,12 @@ def build():
     ])
     y = sub(y, 'Anmeldung öffnen')
     y = bullets(y, [
-        'Unter <b>Anmeldung einrichten</b>: <b>Übernachtung &amp; Zimmer</b> – Zimmerarten mit Standard-Bettenzahl; einzelne Zimmer können abweichen '
-        '(„Zimmer ändern“, z. B. Mehrbettzimmer mit 4 Betten). Die Betten sind die Übernachtungsplätze. Schalter <b>„Zimmerart bei der Anmeldung wählen“</b>: '
+        'Unter <b>Anmeldung einrichten</b>: <b>Übernachtung &amp; Zimmer</b> – Zimmerarten mit <b>Belegung</b> (Personen pro Zimmer = Übernachtungsplätze) '
+        'und <b>Betten</b> (höchstens, z. B. 5-Bett-Zimmer mit Belegung 2: im Zimmerplan von Hand bis 5). Schalter <b>„Zimmerart bei der Anmeldung wählen“</b>: '
         'aus = nur „Übernachtung“ und Wunsch-Zimmerpartner, ein Preis pro Nacht, die Zimmer ordnest du zu.',
-        '<b>Anmeldung</b>: <b>Tagesgäste pro Tag</b> (getrennt von den Betten), <b>„Plätze vergibt die Orga“</b> (Standard) – oder aus: dann automatisch '
-        'angemeldet, solange Betten bzw. Tagesplätze frei sind, danach <b>Warteliste</b> bis zur eingestellten Zahl (0 = keine); ist auch sie voll, '
-        'zeigt die Anmeldeseite „ausgebucht“. Dazu Verpflegung, Preise und das Kürzel für den Verwendungszweck.',
+        '<b>Anmeldung</b>: <b>Tagesgäste pro Tag</b> (getrennt von der Übernachtung), <b>„Plätze vergibt die Orga“</b> (Standard) – oder aus: dann automatisch '
+        'angemeldet, solange Plätze laut Belegung bzw. Tagesplätze frei sind, danach <b>Warteliste</b> bis zur eingestellten Zahl (0 = keine); ist auch sie voll, '
+        'zeigt die Anmeldeseite „ausgebucht“. <b>Verpflegung &amp; Preise</b>: alle Preise, auch je Zimmerart. Dazu das Kürzel für den Verwendungszweck.',
         '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md im Projekt).',
         '<b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verteilen.',
         '<b>Einladungen</b> (Teilnehmende): an frühere Teilnehmende (nur mit deren Einwilligung) oder von Hand an einzelne Adressen – '

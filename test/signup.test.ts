@@ -24,7 +24,7 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
   // Orga richtet ein: 3 Plätze, 1 Doppelzimmer, Verpflegung bei Übernachtung wählbar, Tagesgäste Pflicht
   const tA = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 1, priceNight: 3500, priceNightMeals: 5000 }, { token: admin })).data.lodgingTypes[0];
   const tB = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Leeres Zimmer', short: 'LZ', beds: 2, count: 0 }, { token: admin })).data.lodgingTypes[1];
-  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 3, refPrefix: 'HB', paymentText: 'IBAN DE00 1234', privacyText: 'Datenschutz …', infoText: 'Hallo!',
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 1, refPrefix: 'HB', paymentText: 'IBAN DE00 1234', privacyText: 'Datenschutz …', infoText: 'Hallo!',
     dayGuests: true, overnight: true, meals: { offered: true, overnight: 'optional', dayGuests: 'required', veg: true, vegan: false }, prices: { dayGuest: 1000, mealsDay: 1500 } }, { token: admin });
   f = (await call(C + 'anmeldung')).data;
   expect(f).toMatchObject({ state: 'open', infoText: 'Hallo!', meals: { night: 'optional', day: 'required', veg: true, vegan: false }, full: false });
@@ -69,15 +69,15 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     // Doppelt mit gleicher E-Mail
     expect((await call(C + 'anmeldung', { email: 'anna@example.org', persons: [anna] }, { ip: '203.0.113.31' })).data.exists).toBe(true);
 
-    // Das Doppelzimmer ist voll → Carla (Übernachtung) kommt auf die Warteliste; Dana als Tagesgast passt (3. Platz), isst Pflicht mit
+    // Das Doppelzimmer ist voll → Carla (Übernachtung) kommt auf die Warteliste; Dana als Tagesgast passt (Tagesplatz frei), isst Pflicht mit
     const r2 = await call(C + 'anmeldung', { email: 'carla@example.org', persons: [{ firstName: 'Carla', lastName: 'C', stay: 'night', days: [day(30)], lodgingTypeId: tA.id }] }, { ip: '203.0.113.32' });
     expect(r2.data.status).toBe('waitlist');
     const r3 = await call(C + 'anmeldung', { email: 'dana@example.org', persons: [{ firstName: 'Dana', lastName: 'D', stay: 'day', days: [day(31), day(32)], meals: false }] }, { ip: '203.0.113.33' });
     expect(r3.data.status).toBe('confirmed');
     expect((await call(C + 'anmeldung/meine', undefined, { reg: r3.data.token })).data).toMatchObject({ amount: 5000, persons: [{ meals: true }] });
-    // Höchstzahl erreicht → Warteliste, Formular sagt „voll“
-    expect((await call(C + 'anmeldung')).data.full).toBe(true);
-    const r4 = await call(C + 'anmeldung', { email: 'emil@example.org', persons: [{ firstName: 'Emil', lastName: 'E', stay: 'day', days: [day(30)] }] }, { ip: '203.0.113.34' });
+    // Tagesgäste: 1 pro Tag – Tag 31 ist belegt → Warteliste; das Formular kennt die vollen Tage
+    expect((await call(C + 'anmeldung')).data.dayFull).toEqual([day(31), day(32)]);
+    const r4 = await call(C + 'anmeldung', { email: 'emil@example.org', persons: [{ firstName: 'Emil', lastName: 'E', stay: 'day', days: [day(31)] }] }, { ip: '203.0.113.34' });
     expect(r4.data.status).toBe('waitlist');
 
     // Geghostete sehen „Warteliste“
@@ -86,7 +86,7 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     expect((await call(C + 'anmeldung/meine', undefined, { reg: r4.data.token })).data.status).toBe('waitlist');
 
     // Ändern: Ben zieht aus dem Doppelzimmer aus (Tagesgast), Anna isst ohne → neuer Betrag; Platz reicht weiter
-    const upd = await call(C + 'anmeldung/meine', { email: 'anna@example.org', persons: [{ ...anna, id: mine.persons[0].id, meals: false }, { ...ben, id: mine.persons[1].id, stay: 'day', days: [day(31)] }], inviteOk: false }, { reg: r1.data.token });
+    const upd = await call(C + 'anmeldung/meine', { email: 'anna@example.org', persons: [{ ...anna, id: mine.persons[0].id, meals: false }, { ...ben, id: mine.persons[1].id, stay: 'day', days: [day(30)] }], inviteOk: false }, { reg: r1.data.token });
     expect(upd.status).toBe(200);
     expect(upd.data).toMatchObject({ amount: 2 * 3500 + 1000 + 1500, inviteOk: false });
     // Mehr Personen als Plätze → Fehler (bestätigte Anmeldung)

@@ -121,7 +121,7 @@ export async function decide(req: Request, env: Env, con: ConRow) {
   if (mail && !body.trim()) fail(400, 'Bitte einen Text schreiben.');
   const names = await mainNames(env, con);
   if (mail) checkTexts(kind, [subject, body], conValues(con, s, origin), regs.map(r => ({ who: r.email, vals: personValues(valsOf(r, s, names.get(r.id))) })));
-  // Hinweis, wenn die Zusagen die Plätze überschreiten (Höchstzahl, Betten, Tagesgäste je Tag) – die Orga darf das bewusst
+  // Hinweis, wenn die Zusagen die Plätze überschreiten (Übernachtung laut Belegung, Tagesgäste je Tag) – die Orga darf das bewusst
   const warnings = decision === 'zusage' ? await capacityWarnings(env, con, regs.map(r => r.id)) : [];
   // Statuswechsel und Mailaufträge in EINER Transaktion: entweder alle Ausgewählten bekommen Status und Mail, oder (bei einem Fehler)
   // ändert sich gar nichts und die Orga kann es einfach noch einmal versuchen. Mengenbasiert, damit es auch bei großen Gruppen ein Schritt bleibt.

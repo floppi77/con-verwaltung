@@ -21,7 +21,7 @@ it('Geschlossene Pinnwand: nur Konten aus bezahlter Anmeldung und von der Orga a
   const early = (await call(C + 'identify', { name: 'Frühe Fee', pin: '6148' })).data.token;
   expect(early).toBeTruthy();
   // Anmeldung offen → automatisch zu
-  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 10, refPrefix: 'ZU', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'ZU', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
   expect((await call(C + 'board')).data.con.boardClosed).toBe(true);
   const self = await call(C + 'identify', { name: 'Neu Hier', pin: '5927' });
   expect(self.status).toBe(403);

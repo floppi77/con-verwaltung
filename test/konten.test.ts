@@ -30,7 +30,7 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     con: { name: 'Konto Con', slug: 'konto', firstDay: day(20), lastDay: day(22), startTime: '14:00', endTime: '13:00' } })).data.token;
   const T = { token: admin }, C = 'c/konto/';
   await call('cons/status', { slug: 'konto', status: 'active' }, T); await (env as any).DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.boardClosed', json('false')) WHERE slug = ?").bind('konto').run(); // offene Pinnwand (Name + PIN)
-  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 10, refPrefix: 'KO', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'KO', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
   await call('admin/mail', { url: 'https://script.google.com/macros/s/ABC_def-123/exec', secret: 'geheim-geheim-geheim' }, T);
   const mails: any[] = [], orig = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo, init?: RequestInit) => {
@@ -92,7 +92,7 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     await call('cons', { name: 'Zweite', slug: 'zweite', firstDay: day(60), lastDay: day(61), startTime: '14:00', endTime: '13:00' }, T);
     await call('cons/status', { slug: 'zweite', status: 'active' }, T);
     expect((await call('c/zweite/konto/sitzung', {}, { account: acc })).data.notHere).toMatch(/noch nicht freigeschaltet/);
-    await call('c/zweite/orga/anmeldung/einstellungen', { enabled: true, maxPeople: 10, refPrefix: 'ZW', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 0 } }, T);
+    await call('c/zweite/orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'ZW', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 0 } }, T);
     mails.length = 0;
     const z = await call('c/zweite/anmeldung', { email: 'ANNA@example.org', persons: [p('Anna', 'Albers', { days: [day(60)] })] }); // kostenlos → gleich bestätigt + Zugang
     expect(z.data.status).toBe('confirmed');
@@ -126,7 +126,7 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     // Daten vor der Con löschen: übrige Einladungs-Zeilen bekommen nie einen Zugang
     await call('cons', { name: 'Dritte', slug: 'dritte', firstDay: day(80), lastDay: day(81), startTime: '14:00', endTime: '13:00' }, T);
     await call('cons/status', { slug: 'dritte', status: 'active' }, T);
-    await call('c/dritte/orga/anmeldung/einstellungen', { enabled: true, maxPeople: 10, refPrefix: 'DR', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
+    await call('c/dritte/orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'DR', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
     await call('c/dritte/anmeldung', { email: 'dora@example.org', persons: [p('Dora', 'Dorn', { days: [day(80)] })], inviteOk: true });
     await call('c/dritte/orga/datenschutz/anmeldungen', { confirm: 'LÖSCHEN' }, T);
     mails.length = 0;

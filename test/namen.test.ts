@@ -76,7 +76,7 @@ it('Nur Nicknamen: der Nickname ist der Name, Vor- und Nachname werden nicht geb
   expect(o.data.person.name).toBe('Fee');
   expect((await call(C + 'orga/people/create', { nickname: 'fee', pin: '7391' }, T())).status).toBe(409);
   // Anmeldeformular verlangt dann einen Nickname
-  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 10, dayGuests: true, overnight: false, prices: { dayGuest: 0 } }, T());
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, dayGuests: true, overnight: false, prices: { dayGuest: 0 } }, T());
   expect((await call(C + 'anmeldung')).data.nameMode).toBe('nick');
   const s = await call(C + 'anmeldung', { email: 'n@example.org', persons: [{ firstName: 'Nina', lastName: 'Nord', stay: 'day', days: [day(1)] }] }, T());
   expect(s.data.error).toMatch(/Nickname/);

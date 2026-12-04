@@ -23,7 +23,7 @@ it('Textbausteine speichern und Platzhalter vor dem Versand prüfen (unbekannt, 
     con: { name: 'Text', slug: 'text', firstDay: day(30), lastDay: day(31), startTime: '14:00', endTime: '13:00' } })).data.token;
   const C = 'c/text/', T = { token: admin };
   await call('cons/status', { slug: 'text', status: 'active' }, T);
-  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 5, refPrefix: 'TX', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'TX', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
   await call(C + 'anmeldung', { email: 'a@example.org', persons: [{ firstName: 'Anna', lastName: 'Albers', stay: 'day', days: [day(30)] }] });
   await call('admin/mail', { url: 'https://script.google.com/macros/s/ABC_def-123/exec', secret: 'geheim-geheim-geheim' }, T);
 

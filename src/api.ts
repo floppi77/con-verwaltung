@@ -557,13 +557,13 @@ async function copyRegistrationSetup(env: Env, fromId: string, toId: string, slu
     out.push(env.DB.prepare('INSERT OR REPLACE INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)').bind(toId, JSON.stringify(copy), Date.now()));
   }
   const types = (await env.DB.prepare('SELECT * FROM lodging_types WHERE con_id = ?').bind(fromId).all<Record<string, any>>()).results;
-  const rooms = (await env.DB.prepare('SELECT type_id, label, label_key, sort FROM lodgings WHERE con_id = ?').bind(fromId).all<Record<string, any>>()).results;
+  const rooms = (await env.DB.prepare('SELECT type_id, label, label_key, sort, beds FROM lodgings WHERE con_id = ?').bind(fromId).all<Record<string, any>>()).results;
   for (const t of types) {
     const nid = crypto.randomUUID();
-    out.push(env.DB.prepare('INSERT INTO lodging_types (id, con_id, name, short, beds, price_night, price_night_meals, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(nid, toId, t.name, t.short, t.beds, t.price_night, t.price_night_meals, t.sort));
+    out.push(env.DB.prepare('INSERT INTO lodging_types (id, con_id, name, short, beds, max_beds, price_night, price_night_meals, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(nid, toId, t.name, t.short, t.beds, t.max_beds ?? null, t.price_night, t.price_night_meals, t.sort));
     for (const r of rooms.filter(x => x.type_id === t.id))
-      out.push(env.DB.prepare('INSERT INTO lodgings (id, con_id, type_id, label, label_key, sort) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), toId, nid, r.label, r.label_key, r.sort));
+      out.push(env.DB.prepare('INSERT INTO lodgings (id, con_id, type_id, label, label_key, sort, beds) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), toId, nid, r.label, r.label_key, r.sort, r.beds ?? null));
   }
   return out;
 }

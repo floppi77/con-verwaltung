@@ -46,7 +46,7 @@ const STATE_MSG: Record<RegState, string> = {
 interface TypeRow extends CostType { beds: number; rooms: number; sort: number; capacity: number }
 async function typesOf(env: Env, con: ConRow): Promise<TypeRow[]> {
   return (await env.DB.prepare(`SELECT t.id, t.name, t.beds, t.price_night, t.price_night_meals, t.sort, (SELECT COUNT(*) FROM lodgings l WHERE l.type_id = t.id) AS rooms,
-                                       (SELECT COALESCE(SUM(COALESCE(l.beds, t.beds)), 0) FROM lodgings l WHERE l.type_id = t.id) AS capacity
+                                       (SELECT COALESCE(SUM(MIN(t.beds, COALESCE(l.beds, t.max_beds, t.beds))), 0) FROM lodgings l WHERE l.type_id = t.id) AS capacity
                                 FROM lodging_types t WHERE t.con_id = ? ORDER BY t.sort, t.name`).bind(con.id).all<TypeRow>()).results;
 }
 /** Belegung: bestätigte Personen insgesamt, Übernachtung je Zimmerart und gesamt, Tagesgäste je Tag; Personen auf der Warteliste. */
@@ -116,7 +116,6 @@ function formIn(b: Record<string, unknown>, s: RegSettings, con: ConRow, types: 
 }
 /** Reicht der Platz? Sonst Warteliste (bei neuer Anmeldung) bzw. Fehler (beim Ändern einer bestätigten). */
 function fits(s: RegSettings, types: Map<string, TypeRow>, use: Usage, persons: PersonIn[]) {
-  if (s.maxPeople !== null && use.people + persons.length > s.maxPeople) return false;
   // Übernachtung: Betten je Zimmerart (mit Zimmerwahl) bzw. alle Betten zusammen (ohne Zimmerwahl)
   const need = new Map<string, number>();
   for (const p of persons) if (p.stay === 'night' && p.lodgingTypeId) need.set(p.lodgingTypeId, (need.get(p.lodgingTypeId) || 0) + 1);
@@ -131,6 +130,10 @@ function fits(s: RegSettings, types: Map<string, TypeRow>, use: Usage, persons: 
   }
   return true;
 }
+/** Alle Plätze belegt: Übernachtung (Belegung der Zimmer) und Tagesgäste an allen Tagen – oder das jeweilige Angebot gibt es nicht. */
+const allFull = (s: RegSettings, types: TypeRow[], use: Usage, days: string[]) =>
+  (!s.overnight || (s.roomChoice === false ? use.nights >= allBeds(types) : !types.some(t => t.rooms > 0 && (use.byType.get(t.id) || 0) < t.capacity)))
+  && (!s.dayGuests || (s.maxDayGuests !== null && days.every(d => (use.byDay.get(d) || 0) >= s.maxDayGuests!)));
 const OVERBOOKED_MSG = 'Es tut uns leid: Die Con ist ausgebucht, und auch die Warteliste ist voll. Eine Anmeldung ist deshalb nicht mehr möglich.';
 /** Plätze automatisch: Ist auch die Warteliste voll (bzw. gibt es keine), geht keine Anmeldung mehr. */
 const waitlistFull = (s: RegSettings, use: Usage, add = 0) => s.maxWaitlist !== null && use.waiting + add > s.maxWaitlist;
@@ -216,16 +219,14 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     prices: s.prices,
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
       available: (use.byType.get(t.id) || 0) < t.capacity })),
-    full: s.maxPeople !== null && use.people >= s.maxPeople,
     roomChoice: s.roomChoice !== false,
     // Plätze automatisch: was ist ausgebucht (→ Warteliste), und ist auch die Warteliste voll (→ keine Anmeldung mehr)?
     auto: s.admission === 'auto',
     nightsFull: s.overnight && (s.roomChoice === false ? use.nights >= allBeds(types) : !types.some(t => t.rooms > 0 && (use.byType.get(t.id) || 0) < t.capacity)),
     dayFull: s.maxDayGuests === null ? [] : days.filter(d => (use.byDay.get(d) || 0) >= s.maxDayGuests!),
     waitlistFull: waitlistFull(s, use, 1),
-    overbooked: s.admission === 'auto' && waitlistFull(s, use, 1) && ((s.maxPeople !== null && use.people >= s.maxPeople)
-      || ((!s.overnight || (s.roomChoice === false ? use.nights >= allBeds(types) : !types.some(t => t.rooms > 0 && (use.byType.get(t.id) || 0) < t.capacity)))
-        && (!s.dayGuests || (s.maxDayGuests !== null && days.every(d => (use.byDay.get(d) || 0) >= s.maxDayGuests!))))),
+    overbooked: s.admission === 'auto' && waitlistFull(s, use, 1) && allFull(s, types, use, days),
+    full: s.admission === 'auto' && allFull(s, types, use, days),
     overbookedMessage: OVERBOOKED_MSG,
     maxPersons: MAX_PERSONS, mailReady: !!(await mailCfg(env)), nameMode: nameModeOf(con),
   });

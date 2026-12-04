@@ -16,7 +16,7 @@ it('Anmeldung ↔ Pinnwand: Zugang aus „Meine Anmeldung“, vorhandene Person 
     con: { name: 'Winter', slug: 'winter', firstDay: day(20), lastDay: day(22), startTime: '14:00', endTime: '13:00' } })).data.token;
   const C = 'c/winter/', T = { token: admin };
   await call('cons/status', { slug: 'winter', status: 'active' }, T); await (env as any).DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.boardClosed', json('false')) WHERE slug = ?").bind('winter').run(); // offene Pinnwand (Name + PIN)
-  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 3, refPrefix: 'WI', dayGuests: true, overnight: false, meals: { offered: false } }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 3, refPrefix: 'WI', dayGuests: true, overnight: false, meals: { offered: false } }, T);
   const p = (first: string, last: string, nick = '') => ({ firstName: first, lastName: last, nickname: nick, stay: 'day', days: [day(20)] });
 
   // Auf der Pinnwand gibt es schon „Clara W.“ mit PIN und „Dora“ ohne Handy

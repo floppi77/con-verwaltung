@@ -13,40 +13,60 @@ const base = { enabled: true, refPrefix: 'ZI', dayGuests: true, overnight: true,
 const person = (first: string, last: string, x: Record<string, unknown>) => ({ firstName: first, lastName: last, ...x });
 const signup = (C: string, mail: string, persons: Record<string, unknown>[]) => call(C + 'anmeldung', { email: mail, persons });
 
-it('Plätze getrennt: Betten je Zimmer (Mehrbettzimmer), Tagesgäste pro Tag, Warteliste mit Höchstzahl, dann ausgebucht', async () => {
+it('Plätze getrennt: Belegung je Zimmer (Mehrbettzimmer, von Hand mehr), Tagesgäste pro Tag, Warteliste mit Höchstzahl, dann ausgebucht', async () => {
   T = { token: (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
     con: { name: 'Zimmer', slug: 'zimmer', firstDay: day(30), lastDay: day(32), startTime: '14:00', endTime: '13:00' } })).data.token };
   const C = 'c/zimmer/';
   await call('cons/status', { slug: 'zimmer', status: 'active' }, T);
   await call(C + 'orga/anmeldung/einstellungen', { ...base, maxDayGuests: 1, maxWaitlist: 1 }, T);
-  const a = await call(C + 'orga/anmeldung/zimmerarten', { name: 'Zimmer', short: 'Z', beds: 2, count: 1, priceNight: 3000, priceNightMeals: 0 }, T);
+  // 5-Bett-Zimmer, normal mit 2 belegt
+  expect((await call(C + 'orga/anmeldung/zimmerarten', { name: 'X', short: 'X', beds: 3, maxBeds: 2, count: 1 }, T)).status).toBe(400);
+  const a = await call(C + 'orga/anmeldung/zimmerarten', { name: 'Mehrbett', short: 'MB', beds: 2, maxBeds: 5, count: 1, priceNight: 3000, priceNightMeals: 0 }, T);
   const type = a.data.lodgingTypes[0], room = type.rooms[0];
-  // Mehrbettzimmer: dieses eine Zimmer bekommt 3 Betten statt 2
+  expect(type).toMatchObject({ beds: 2, maxBeds: 5, capacity: 2 });
+  expect(room).toMatchObject({ beds: 2, maxBeds: 5, bedsOwn: null });
+  // Zimmerart bearbeiten ohne Preise (die stehen unter „Preise“): Preise bleiben
+  const e = await call(C + 'orga/anmeldung/zimmerarten', { id: type.id, name: 'Mehrbett', short: 'MB', beds: 2, maxBeds: 5, count: 1 }, T);
+  expect(e.data.lodgingTypes[0]).toMatchObject({ priceNight: 3000, maxBeds: 5 });
+  // dieses Zimmer hat nur 3 Betten: Belegung bleibt 2
   const b = await call(C + 'orga/anmeldung/zimmer/' + room.id, { beds: 3 }, T);
-  expect(b.data.lodgingTypes[0]).toMatchObject({ capacity: 3 });
-  expect(b.data.lodgingTypes[0].rooms[0]).toMatchObject({ beds: 3, bedsOwn: 3 });
+  expect(b.data.lodgingTypes[0].rooms[0]).toMatchObject({ beds: 2, maxBeds: 3, bedsOwn: 3 });
   expect((await call(C + 'orga/anmeldung/zimmer/' + room.id, { beds: 0 }, T)).status).toBe(400);
   const night = { stay: 'night', days: [day(30)], lodgingTypeId: type.id };
-  // drei Übernachtungen passen (3 Betten), die vierte → Warteliste
-  expect((await signup(C, 'n1@example.org', [person('Nina', 'Eins', night), person('Nils', 'Eins', night)])).data.status).toBe('confirmed');
-  expect((await signup(C, 'n2@example.org', [person('Nora', 'Zwei', night)])).data.status).toBe('confirmed');
-  // Tagesgäste getrennt: 1 pro Tag – am selben Tag der zweite auf die Warteliste
+  // zwei Übernachtungen passen (Belegung 2), die dritte → Warteliste
+  const n1 = await signup(C, 'n1@example.org', [person('Nina', 'Eins', night), person('Nils', 'Eins', night)]);
+  expect(n1.data.status).toBe('confirmed');
+  const w1 = await signup(C, 'w1@example.org', [person('Wim', 'Warte', night)]);
+  expect(w1.data.status).toBe('waitlist');
+  // Tagesgäste getrennt: 1 pro Tag
   expect((await signup(C, 't1@example.org', [person('Tom', 'Tag', { stay: 'day', days: [day(31)] })])).data.status).toBe('confirmed');
-  expect((await signup(C, 't2@example.org', [person('Tina', 'Tag', { stay: 'day', days: [day(32)] })])).data.status).toBe('confirmed'); // anderer Tag: frei
-  expect((await signup(C, 'w1@example.org', [person('Wim', 'Warte', night)])).data.status).toBe('waitlist');
+  expect((await signup(C, 't2@example.org', [person('Tina', 'Tag', { stay: 'day', days: [day(32)] })])).data.status).toBe('confirmed');
   // Warteliste (1 Person) voll: keine Anmeldung mehr, mit Entschuldigung
   const over = await signup(C, 'w2@example.org', [person('Wanda', 'Warte', { stay: 'day', days: [day(31)] })]);
   expect(over.status).toBe(409);
   expect(over.data.overbooked).toBe(true);
   expect(over.data.error).toMatch(/ausgebucht.*Warteliste ist voll/);
   const f = (await call(C + 'anmeldung')).data;
-  expect(f).toMatchObject({ auto: true, nightsFull: true, waitlistFull: true });
-  expect(f.dayFull).toEqual([day(31), day(32)]); // an beiden Tagen schon je ein Tagesgast
-  // Warteliste 0 = keine Warteliste: wer nicht passt, kann sich gar nicht anmelden
+  expect(f).toMatchObject({ auto: true, nightsFull: true, waitlistFull: true, full: false }); // Tag 30 ist für Tagesgäste noch frei
+  expect(f.dayFull).toEqual([day(31), day(32)]);
+  // Warteliste 0 = keine Warteliste
   await call(C + 'orga/anmeldung/einstellungen', { ...base, maxDayGuests: 1, maxWaitlist: 0 }, T);
-  expect((await signup(C, 'w3@example.org', [person('Wolf', 'Warte', { stay: 'day', days: [day(32)] })])).status).toBe(409);
-  // Bettenzahl nicht unter die Belegung (nicht kleiner als zugewiesene Personen) – hier noch niemand zugewiesen
-  expect((await call(C + 'orga/anmeldung/zimmer/' + room.id, { beds: '' }, T)).data.lodgingTypes[0].capacity).toBe(2);
+  expect((await signup(C, 'w3@example.org', [person('Wolf', 'Warte', { stay: 'day', days: [day(31)] })])).status).toBe(409);
+  // Von Hand: über die Belegung (2) hinaus bis zu den Betten (3) – mit Hinweis; mehr geht nicht
+  await call(C + 'orga/anmeldung/reg/' + (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.find((r: any) => r.email === 'w1@example.org').id, { status: 'confirmed', notify: false }, T);
+  const L = (await call(C + 'orga/anmeldung/liste', undefined, T)).data;
+  const nights = L.registrations.filter((r: any) => r.status === 'confirmed').flatMap((r: any) => r.persons).filter((p: any) => p.stay === 'night');
+  expect(nights).toHaveLength(3);
+  expect((await call(C + 'orga/anmeldung/person/' + nights[0].id + '/zimmer', { lodgingId: room.id }, T)).data.warnings).toEqual([]);
+  await call(C + 'orga/anmeldung/person/' + nights[1].id + '/zimmer', { lodgingId: room.id }, T);
+  const third = await call(C + 'orga/anmeldung/person/' + nights[2].id + '/zimmer', { lodgingId: room.id }, T);
+  expect(third.status).toBe(200);
+  expect(third.data.warnings.join(' ')).toMatch(/mehr als die übliche Belegung \(2\)/);
+  // Bettenzahl nicht unter die Belegung im Zimmer
+  expect((await call(C + 'orga/anmeldung/zimmer/' + room.id, { beds: 2 }, T)).status).toBe(409);
+  // Vorschlag zählt nur bis zur Belegung, Übernehmen bis zu den Betten
+  const apply = await call(C + 'orga/anmeldung/zimmer-zuweisen', { assignments: nights.map((p: any) => ({ personId: p.id, lodgingId: room.id })) }, T);
+  expect(apply.data.warnings.join(' ')).toMatch(/Über der üblichen Belegung: MB 1 \(3 statt 2\)/);
 });
 
 it('Ohne Zimmerwahl: nur „Übernachtung“ mit Preis pro Nacht; automatisch zuordnen mit Wunschpartnern, ansehen, übernehmen', async () => {

@@ -16,7 +16,7 @@ it('Anmeldung in drei Schritten: Eingang ohne Link → Zusage mit Zahlungsauffor
   const T = { token: admin }, C = 'c/zusage/';
   await call('cons/status', { slug: 'zusage', status: 'active' }, T);
   await call('admin/mail', { url: 'https://script.google.com/macros/s/ABC_def-123/exec', secret: 'geheim-geheim-geheim' }, T);
-  const set = await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 2, refPrefix: 'ZU', dayGuests: true, overnight: false, admission: 'orga',
+  const set = await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'ZU', dayGuests: true, overnight: false, admission: 'orga',
     paymentText: 'Bitte an IBAN DE00 1234.', prices: { dayGuest: 1500 } }, T);
   expect(set.data.settings.admission).toBe('orga');
 

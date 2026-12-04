@@ -24,7 +24,7 @@ it('Interesse an mitgebrachten Spielen: nur bestätigt und bezahlt, je Titel ein
   expect((await call(C + 'games/interest', { title: 'Gibts nicht', on: true }, { person: bea })).status).toBe(404);
 
   // Anmeldung an: sobald es Anmeldungen gibt, darf Bea (nicht angemeldet) nicht mehr neu, Ida erst nach Bestätigung und Zahlung
-  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 5, dayGuests: true, overnight: false, prices: { dayGuest: 1000 } }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, dayGuests: true, overnight: false, prices: { dayGuest: 1000 } }, T);
   const a = await call(C + 'anmeldung', { email: 'i@example.org', persons: [{ firstName: 'Ida', lastName: 'Interesse', stay: 'day', days: [day(21)] }] });
   const bi = (await call(C + 'games/interest', undefined, { person: bea })).data;
   expect(bi).toMatchObject({ allowed: false, keys: ['azul'] });
@@ -42,7 +42,7 @@ it('Interesse an mitgebrachten Spielen: nur bestätigt und bezahlt, je Titel ein
   expect((await call(C + 'games/interest', { title: 'Azul', on: true }, { person: ida })).data.count).toBe(1);
   expect((await call(C + 'games/interest', { title: 'AZUL', on: true }, { person: ida })).data.count).toBe(1); // nicht doppelt
   // Anmeldeschluss (Anmeldung aus): die Regel gilt weiter
-  await call(C + 'orga/anmeldung/einstellungen', { enabled: false, maxPeople: 5, dayGuests: true, overnight: false, prices: { dayGuest: 1000 } }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: false, dayGuests: true, overnight: false, prices: { dayGuest: 1000 } }, T);
   expect((await call(C + 'games/interest', { title: 'Azul', on: true }, { person: bea })).status).toBe(403);
   expect((await call(C + 'games/interest', undefined, { person: ida })).data.allowed).toBe(true);
   const g = (await call(C + 'games')).data;

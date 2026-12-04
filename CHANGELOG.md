@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.23.0 – Dezember 2026
+
+- **Belegung und Betten:** Eine Zimmerart hat jetzt eine **Belegung** (so viele Personen kommen normal in ein Zimmer) und **Betten** (so viele gehen höchstens) – z. B. 5-Bett-Zimmer, normal mit 2 belegt. Die Anmeldung und „Automatisch zuordnen“ rechnen mit der Belegung; im Zimmerplan kann die Orga von Hand bis zur Bettenzahl mehr eintragen (mit Hinweis „über der Belegung“). Einzelne Zimmer können eine andere Bettenzahl haben (Übernachtung & Zimmer › „Zimmer ändern“).
+- **Keine Gesamt-Höchstzahl mehr:** Plätze sind Übernachtung (Belegung aller Zimmer) und Tagesgäste pro Tag. Die Warnung vor einer Zusage kommt aus derselben Rechnung wie die Liste.
+- **Alle Preise unter „Verpflegung & Preise“:** Die Preise je Zimmerart stehen nicht mehr beim Zimmer, sondern bei den übrigen Preisen (gespeichert mit der Speichern-Leiste).
+- Behoben: In „Zimmer ändern“ sprang die Bettenzahl beim Pfeil nach oben auf 1, und der Bereich klappte zu. Das Feld zeigt jetzt die echte Bettenzahl, speichert beim Verlassen und bleibt offen.
+- Anleitung für Admins und README nachgezogen.
+
 ## 0.22.0 – Dezember 2026
 
 - **Übernachtung und Tagesgäste getrennt:** Die Übernachtungsplätze sind die Betten der Zimmer; für Tagesgäste gibt es eine eigene Höchstzahl **pro Tag** (Anmeldung einrichten › Anmeldung). Die Höchstzahl insgesamt ist jetzt freiwillig.

@@ -18,7 +18,7 @@ it('Helfer ohne Kosten: Haken in der Anmeldung, Helfer-Einladung, Allergien für
     con: { name: 'Helfer', slug: 'helfer', firstDay: day(20), lastDay: day(22), startTime: '14:00', endTime: '13:00' } })).data.token;
   const C = 'c/helfer/';
   await call('cons/status', { slug: 'helfer', status: 'active' }, T());
-  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxPeople: 20, refPrefix: 'HF', dayGuests: true, overnight: false, prices: { dayGuest: 1500 } }, T());
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'HF', dayGuests: true, overnight: false, prices: { dayGuest: 1500 } }, T());
 
   // normale Anmeldung mit Allergie: kostet, Orga setzt „Helfer, ohne Kosten“ → 0 €, wieder aus → berechnet
   const a = await call(C + 'anmeldung', { email: 'anna@example.org', persons: [{ firstName: 'Anna', lastName: 'Albers', stay: 'day', days: [day(21)], allergies: 'Erdnüsse' }] });

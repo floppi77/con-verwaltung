@@ -49,16 +49,16 @@ it('Anmeldung 9a: Einstellungen, Zimmerarten mit Zimmern, nur für die Orga, Vor
   expect(a.warnings.join(' ')).toMatch(/keine Zimmerart/);
 
   // Einstellungen prüfen
-  const base = { enabled: true, opensAt: day(1) + ' 10:00', closesAt: day(20) + ' 23:59', maxPeople: 80, infoText: 'Willkommen!\n\nAnreise ab 14 Uhr.',
+  const base = { enabled: true, opensAt: day(1) + ' 10:00', closesAt: day(20) + ' 23:59', maxDayGuests: 80, infoText: 'Willkommen!\n\nAnreise ab 14 Uhr.',
     privacyText: 'Wir speichern …', paymentText: 'IBAN DE00 …', refPrefix: 'som26', dayGuests: true, overnight: true,
     meals: { offered: true, overnight: 'optional', dayGuests: 'required', veg: true, vegan: true }, prices: { dayGuest: 1500, mealsDay: 2000 } };
   expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, closesAt: day(0) + ' 10:00' }, admin)).data.error).toMatch(/Anmeldeschluss/);
   expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, dayGuests: false, overnight: false }, admin)).data.error).toMatch(/Tagesgäste, Übernachtung/);
   expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, prices: { dayGuest: -5 } }, admin)).data.error).toMatch(/Preis Tagesgast/);
-  expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, maxPeople: 0 }, admin)).data.error).toMatch(/Höchstzahl/);
+  expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, maxDayGuests: -1 }, admin)).data.error).toMatch(/Tagesgäste pro Tag/);
   expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, meals: { ...base.meals, dayGuests: 'vielleicht' } }, admin)).data.error).toMatch(/ungültige Auswahl/);
   a = (await call(C + 'orga/anmeldung/einstellungen', base, admin)).data;
-  expect(a.settings).toMatchObject({ enabled: true, maxPeople: 80, refPrefix: 'SOM26', meals: { dayGuests: 'required', vegan: true }, prices: { mealsDay: 2000 } });
+  expect(a.settings).toMatchObject({ enabled: true, maxDayGuests: 80, refPrefix: 'SOM26', meals: { dayGuests: 'required', vegan: true }, prices: { mealsDay: 2000 } });
 
   // Zimmerarten: Anzahl legt Zimmer an
   a = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 3, priceNight: 3500, priceNightMeals: 5200 }, admin)).data;
@@ -105,7 +105,7 @@ it('Anmeldung 9a: Einstellungen, Zimmerarten mit Zimmern, nur für die Orga, Vor
   // Neue Con aus Vorlage: Einstellungen (ohne Termine, aus) und Zimmer kommen mit, Anmeldungen nicht
   expect((await call('cons', { name: 'Sommer 27', slug: 'sommer-27', firstDay: day(400), lastDay: day(402), startTime: '14:00', endTime: '13:00', copyFrom: 'sommer-26' }, admin)).status).toBe(201);
   const b = (await call('c/sommer-27/orga/anmeldung', undefined, admin)).data;
-  expect(b.settings).toMatchObject({ enabled: false, opensAt: '', closesAt: '', maxPeople: 80, refPrefix: 'SOMMER27', prices: { dayGuest: 1500 } });
+  expect(b.settings).toMatchObject({ enabled: false, opensAt: '', closesAt: '', maxDayGuests: 80, refPrefix: 'SOMMER27', prices: { dayGuest: 1500 } });
   expect(b.lodgingTypes[0].rooms.map((r: any) => r.label)).toEqual(['Haus B 104', 'DZ 2', 'DZ 3', 'DZ 1', 'DZ 4']);
   expect(b.lodgingTypes[0].rooms.every((r: any) => r.occupied === 0)).toBe(true);
   expect(b.counts).toEqual({});

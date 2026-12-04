@@ -11,7 +11,7 @@ import { subscribe, testPush, unsubscribe } from './push';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll } from './meals';
 import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
-import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal } from './regadmin';
+import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview } from './regadmin';
 import { purgeBoard, purgeOverview, purgeRegistrations, qrCode } from './purge';
 import { mailingCreate, mailingOverview, mailingSendNow, mailingTest, decide, regMail } from './rundmail';
 import { quickPicksGet, quickPicksSave } from './quickpicks';
@@ -78,6 +78,7 @@ const plain: Record<string, H> = {
   'POST orga/anmeldung/entscheiden': decide,
   'GET orga/anmeldung/zimmer-vorschlag': roomProposal,
   'POST orga/anmeldung/zimmer-zuweisen': roomApply,
+  'POST orga/anmeldung/plaetze-vorschau': capacityPreview,
   'GET orga/schnellauswahl': quickPicksGet,
   'POST orga/schnellauswahl': quickPicksSave,
   'POST orga/rundmail/probe': mailingTest,
