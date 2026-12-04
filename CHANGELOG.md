@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.31.2 – Dezember 2026
+
+- **Kochteam einteilen:** Unter Teilnehmende › Kochen & Einkaufen kannst du bestätigte Teilnehmende suchen und mehrere auswählen. Ein Teamname oder weitere Namen per Freitext bleiben möglich. Auf der Pinnwand erscheinen ausgewählte Personen mit ihrem Pinnwand-Namen, Nickname oder Kurznamen.
+- Kochteams und Bestellungen von Hand lassen sich nur noch für Mahlzeiten eintragen, deren Art dazu passt (gemeinsam kochen bzw. bestellen).
+- Admin-Anleitung und README nachgezogen.
+
 ## 0.31.1 – Dezember 2026
 
 - **Essensplan:** Ein Tag pro Karte, auf breiten Bildschirmen eine Zeile pro Mahlzeit. Hinweise und Gerichte lassen sich bei Bedarf aufklappen.

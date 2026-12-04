@@ -9,7 +9,7 @@ import { dmInbox, dmRead, sendDm } from './dm';
 import { chatUnread, getChat, postChat } from './chat';
 import { subscribe, testPush, unsubscribe } from './push';
 import { confirmReset, requestReset, setEmail } from './mail';
-import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOverview, cookingSaveRecipe } from './cooking';
+import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOverview, cookingSaveRecipe, cookingTeamPeople } from './cooking';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll, signupPollsOverview } from './meals';
 import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview, personFacts, deleteAllergy, personMeal } from './regadmin';
@@ -73,6 +73,7 @@ const plain: Record<string, H> = {
   'GET orga/kueche': kitchen,
   'GET orga/essensfragen': signupPollsOverview,
   'GET orga/kochen': cookingOverview,
+  'GET orga/kochen/team-personen': cookingTeamPeople,
   'POST orga/kochen/eintrag': cookingAddEntry,
   'POST orga/kochen/eintrag-loeschen': cookingDeleteEntry,
   'POST orga/kochen/rezept': cookingSaveRecipe,

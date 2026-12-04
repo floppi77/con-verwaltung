@@ -73,6 +73,18 @@ it('Selbstversorger: Art je Mahlzeit, „Ich koche/bestelle mit“ (Pinnwand und
   expect(r.status).toBe(201);
   k = (await call(C + 'orga/kochen', undefined, T)).data;
   expect(slot(day(32), 'mittag').cooks).toEqual([expect.objectContaining({ name: 'Dora D.', text: 'Kartoffelsalat', source: 'r' })]);
+  // Kochteam aus der Liste der bestätigten Teilnehmenden, Freitext zusätzlich
+  const tp = (await call(C + 'orga/kochen/team-personen', undefined, T)).data.people;
+  expect(tp).toEqual([{ id: expect.any(String), name: 'Dora Dahl' }]);
+  expect((await call(C + 'orga/kochen/team-personen')).status).toBe(401);
+  const team2 = (body: object) => call(C + 'orga/kochen/eintrag', { day: day(30), meal: 'abend', kind: 'kochen', ...body }, T);
+  expect((await team2({ personIds: [tp[0].id], name: 'Team Suppe', text: 'Linsensuppe' })).data.ok).toBe(true);
+  expect((await team2({ personIds: [tp[0].id] })).data.ok).toBe(true);
+  expect((await team2({ personIds: ['gibt-es-nicht'] })).status).toBe(409);
+  expect((await team2({ personIds: [] })).status).toBe(400);
+  k = (await call(C + 'orga/kochen', undefined, T)).data;
+  expect(slot(day(30), 'abend').cooks.map((c: any) => c.name)).toEqual(['Team Nudel: Ben, Clara', 'Team Suppe – Dora D.', 'Dora D.']);
+  expect((await call(C + 'orga/kochen/eintrag', { day: day(31), meal: 'abend', kind: 'kochen', name: 'X' }, T)).status).toBe(400); // dort wird bestellt
   // ausschalten: Pinnwand zeigt nichts mehr
   await call(C + 'orga/meals', { essen: {}, selfCater: false }, T);
   expect((await call(C + 'orga/kochen', undefined, T)).data.selfCater).toBe(false);

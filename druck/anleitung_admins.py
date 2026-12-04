@@ -245,7 +245,7 @@ def build():
     y = bullets(y, [
         '<b>Con › Essensplan</b>: „Selbstversorger-Con“ einschalten und je Mahlzeit wählen: gemeinsam kochen, bestellen oder jeder für sich. '
         'In den Essensabfragen können Teilnehmende dann angeben, dass sie mitkochen oder was sie mitbestellen.',
-        '<b>Teilnehmende › Kochen &amp; Einkaufen</b>: Kochteams einteilen, Bestellungen ergänzen und Rezepte für 1–4 Personen eintragen. '
+        '<b>Teilnehmende › Kochen &amp; Einkaufen</b>: Kochteams aus den bestätigten Teilnehmenden auswählen (Teamname oder weitere Namen als Freitext), Bestellungen ergänzen und Rezepte für 1–4 Personen eintragen. '
         'Die Einkaufsliste rechnet die Mengen für die jeweilige Zielgruppe hoch (z. B. nur vegan). Allgemeine Einkäufe behalten ihre feste Menge.',
         '<b>Einkaufsliste und Kochplan</b> lassen sich drucken. Auf der Pinnwand sehen alle, wer kocht; Bestellwünsche mit Namen sieht nur die Orga.',
     ])

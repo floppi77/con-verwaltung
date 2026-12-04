@@ -1,6 +1,7 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, bump, range, requireOrga, settingsOf } from './con';
+import { boardNameOf, nameModeOf } from './names';
 import { line } from './rules';
 
 /**
@@ -90,12 +91,40 @@ export async function cookingOverview(req: Request, env: Env, con: ConRow) {
   return json({ selfCater: cs.selfCater, slots, units: UNITS,
     recipes: recipes.map(r => ({ id: r.id, day: r.day, meal: r.meal, title: r.title, base: r.base, target: r.target, items: JSON.parse(r.items || '[]'), sort: r.sort })) });
 }
-/** Orga: Kochteam oder Eintrag von Hand (Name frei, z. B. „Team Nudel: Anna, Ben“). */
+interface TeamPerson { id: string; first_name: string; last_name: string; nickname: string; board_name: string | null }
+function confirmedTeamPeople(env: Env, con: ConRow, ids: string[] | null = null) {
+  return env.DB.prepare(`SELECT p.id, p.first_name, p.last_name, p.nickname, b.name AS board_name
+    FROM registrants p JOIN registrations g ON g.id = p.registration_id
+    LEFT JOIN people b ON b.id = p.person_id AND b.con_id = g.con_id
+    WHERE g.con_id = ?1 AND g.status = 'confirmed' AND (?2 IS NULL OR p.id IN (SELECT value FROM json_each(?2)))
+    ORDER BY p.last_name COLLATE NOCASE, p.first_name COLLATE NOCASE, p.id`)
+    .bind(con.id, ids === null ? null : JSON.stringify(ids)).all<TeamPerson>();
+}
+/** Bestätigte Anmeldungen zur Auswahl; volle Namen sind nur für die Orga sichtbar. */
+export async function cookingTeamPeople(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const { results } = await confirmedTeamPeople(env, con);
+  return json({ people: results.map(p => ({ id: p.id, name: [p.first_name, p.last_name].join(' ').trim() + (p.nickname ? ' (' + p.nickname + ')' : '') })) });
+}
+async function teamName(env: Env, con: ConRow, b: Record<string, unknown>) {
+  const free = line(b.name, 80, 'den Freitext fürs Kochteam', false), raw = b.personIds ?? [];
+  if (!Array.isArray(raw) || raw.some(id => typeof id !== 'string' || id.length > 64)) return fail(400, 'Bitte Teilnehmende aus der Liste auswählen.');
+  const ids = [...new Set<string>(raw)];
+  if (!ids.length) return free || fail(400, 'Bitte Teilnehmende auswählen oder einen Namen eingeben.');
+  if (ids.length > 50) return fail(400, 'Höchstens 50 Teilnehmende pro Kochteam.');
+  const { results } = await confirmedTeamPeople(env, con, ids);
+  if (results.length !== ids.length) return fail(409, 'Mindestens eine Person ist nicht mehr angemeldet. Bitte die Liste neu laden.');
+  const nickOnly = nameModeOf(con) === 'nick';
+  const names = results.map(p => nickOnly ? p.nickname || 'Teilnehmende Person' : p.board_name || boardNameOf(p.first_name, p.last_name));
+  return (free ? free + ' – ' : '') + names.join(', ');
+}
+/** Orga: Kochteam aus der Teilnehmendenliste oder per Freitext, oder Bestelleintrag von Hand. */
 export async function cookingAddEntry(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const b = await readBody(req), day = String(b.day ?? ''), meal = String(b.meal ?? ''), kind = b.kind === 'bestellen' ? 'bestellen' : 'kochen';
   if (!range(con).days.some(d => d.date === day) || !(COOK_MEALS as readonly string[]).includes(meal)) fail(400, 'Unbekannte Mahlzeit.');
-  const name = line(b.name, 80, kind === 'kochen' ? 'einen Namen für das Kochteam' : 'einen Namen'), text = offerText(b.text);
+  if (modeOf(cookSettings(con), day, meal) !== kind) fail(400, kind === 'kochen' ? 'Für diese Mahlzeit wird nicht gemeinsam gekocht (Con › Essensplan).' : 'Für diese Mahlzeit wird nicht bestellt (Con › Essensplan).');
+  const name = kind === 'kochen' ? await teamName(env, con, b) : line(b.name, 80, 'einen Namen'), text = offerText(b.text);
   await env.DB.batch([env.DB.prepare('INSERT INTO cook_entries (id, con_id, day, meal, kind, who, name, text, team, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(crypto.randomUUID(), con.id, day, meal, kind, 'o:' + crypto.randomUUID(), name, text, kind === 'kochen' ? 1 : 0, Date.now()), bump(env, con.id)]);
   return json({ ok: true });

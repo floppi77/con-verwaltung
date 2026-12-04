@@ -231,6 +231,18 @@ table.kitchen td b{font-size:18px}
 table.kitchen td small{display:block;color:var(--muted);font-size:12.5px}
 table.kitchen td.na{color:var(--faint)}
 
+/* Kochteams: Trefferliste mit einzeln anwählbaren Personen. */
+.cook-team-form,.cook-team-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.cook-team-form{padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.cook-team-fieldset{min-width:0;border:0;margin:0;padding:0}
+.cook-team-fieldset legend{padding:0 0 8px;font-size:14px;font-weight:700}
+.cook-team-options{max-height:14rem;overflow:auto;border:1px solid var(--border);border-radius:10px}
+.cook-team-options label{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;overflow-wrap:anywhere;cursor:pointer}
+.cook-team-options label+label{border-top:1px solid var(--border)}
+.cook-team-options label:hover,.cook-team-options label:has(input:checked){background:var(--surface-2)}
+.cook-team-options input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--brand)}
+.cook-team-options>.help{padding:8px 10px}
+
 /* Zutateneditor: kompakte Maße unter dem Namen, auf breiten Karten als Spalten. */
 .recipe-items{container-type:inline-size;min-width:0}
 .recipe-rows{display:grid;gap:8px;min-width:0}

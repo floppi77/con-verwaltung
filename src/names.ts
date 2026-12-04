@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { ApiError } from './http';
 import { type ConRow, type PersonRow, settingsOf } from './con';
-import { nameKey, nickname as nickIn, personName } from './rules';
+import { NAME_MAX, nameKey, nickname as nickIn, personName } from './rules';
 
 /**
  * Namen auf der Pinnwand – je Con einstellbar (Pinnwand › Personen & PINs):
@@ -17,6 +17,13 @@ export const FIRST_MAX = 20, LAST_MAX = 30, NICKNAME_NAME_MAX = 12;
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 const clean = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
 export const NEED_FULL = 'Bitte Vor- und Nachnamen eingeben – daraus wird der Name auf der Pinnwand (z. B. „Anna Al.“).';
+
+/** Vorschlag für den Pinnwand-Namen (höchstens 12 Zeichen): „Vorname N.“, sonst der Vorname gekürzt. */
+export function boardNameOf(first: string, last: string): string {
+  const f = [...first.trim()], l = [...last.trim()];
+  const full = f.join('') + (l.length ? ' ' + l[0] + '.' : '');
+  return [...full].length <= NAME_MAX ? full : f.slice(0, NAME_MAX).join('');
+}
 
 /** Anzeigenamen in Reihenfolge: „Anna Al.“, „Anna Alb.“, … „Anna Albers“, „Anna Albers 2“ … */
 export function nameCandidates(first: string, last: string): string[] {

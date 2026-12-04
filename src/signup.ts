@@ -3,9 +3,8 @@ import { kickAccess, registrantBoardSession, revokeAccessStmts } from './account
 import { ApiError, json, readBody } from './http';
 import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, settingsOf } from './con';
 import { identifyCore, sessionFor } from './people';
-import { nameModeOf } from './names';
-import { NAME_MAX, NICK_MAX } from './rules';
-import { line, multiline } from './rules';
+import { boardNameOf, nameModeOf } from './names';
+import { NICK_MAX, line, multiline } from './rules';
 import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clientIp, recordFail } from './lock';
 import { EMAIL, mailBudget, mailCfg, sendMail } from './mail';
@@ -217,12 +216,6 @@ const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-
 
 interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number }
 interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string }
-/** Vorschlag für den Pinnwand-Namen (höchstens 12 Zeichen): „Vorname N.“, sonst der Vorname gekürzt. */
-export function boardNameOf(first: string, last: string): string {
-  const f = [...first.trim()], l = [...last.trim()];
-  const full = f.join('') + (l.length ? ' ' + l[0] + '.' : '');
-  return [...full].length <= NAME_MAX ? full : f.slice(0, NAME_MAX).join('');
-}
 const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, email: r.email, stay: r.stay,
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish,
   minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {} });

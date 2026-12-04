@@ -598,6 +598,48 @@ export function pinSections(k) {
       '</body></html>');
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
   }
+  function cookTeamForm(x, reload) {
+    const picked = new Set(), picker = el('div', { class: 'cook-team-picker' });
+    const count = el('small', { class: 'help', 'aria-live': 'polite' });
+    const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('de-DE');
+    function showPeople(people) {
+      if (!people.length) { picker.replaceChildren(help('Noch keine bestätigten Teilnehmenden. Freitext ist trotzdem möglich.')); return; }
+      const search = input({ type: 'search', label: 'Teilnehmende suchen', ph: 'Name oder Nickname suchen' });
+      const list = el('div', { class: 'cook-team-options' });
+      const refreshCount = () => { count.textContent = picked.size + ' ausgewählt'; };
+      function filter() {
+        const terms = norm(search.value.trim()).split(/\s+/);
+        const matches = people.filter(p => terms.every(t => norm(p.name).includes(t)));
+        list.replaceChildren(...(matches.length ? matches.map(p => el('label', null,
+          el('input', { type: 'checkbox', checked: picked.has(p.id), onchange: e => {
+            if (e.target.checked) picked.add(p.id); else picked.delete(p.id);
+            refreshCount();
+          } }), p.name)) : [help('Keine passenden Namen.')]));
+        list.scrollTop = 0;
+      }
+      search.addEventListener('input', filter);
+      filter(); refreshCount();
+      picker.replaceChildren(search, count, list);
+    }
+    function load() {
+      picker.replaceChildren(help('Teilnehmende werden geladen …'));
+      api('orga/kochen/team-personen').then(r => showPeople(r.people)).catch(e => {
+        picker.replaceChildren(help('Teilnehmende konnten nicht geladen werden: ' + e.message), btn('Erneut laden', 'btn-ghost btn-sm', load));
+      });
+    }
+    const nm = input({ max: 80, ph: 'z. B. Team Nudel oder Helfer ohne Anmeldung' });
+    const tx = input({ max: 120, ph: 'Was wird gekocht?' });
+    const ok = btn('Eintragen', 'btn-primary btn-sm', () => busy(ok, async () => {
+      await api('orga/kochen/eintrag', { day: x.day, meal: x.meal, kind: 'kochen', personIds: [...picked], name: nm.value.trim(), text: tx.value.trim() });
+      teamFor = null; reload(); toast('Kochteam eingetragen.');
+    }));
+    load();
+    return el('div', { class: 'cook-team-form' },
+      el('fieldset', { class: 'cook-team-fieldset' }, el('legend', { text: 'Bestätigte Teilnehmende auswählen' }), picker),
+      el('div', { class: 'cols' }, field('Teamname oder weitere Namen', nm, null, 'freiwillig'), field('Gericht', tx, null, 'freiwillig')),
+      help('Ausgewählte Personen erscheinen auf der Pinnwand mit ihrem Pinnwand-Namen, Nickname oder Kurznamen. Der Freitext ist dort ebenfalls sichtbar.'),
+      el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost btn-sm', () => { teamFor = null; rerender(); }), ok));
+  }
   function secCooking() {
     const wait = need(); if (wait) return wait;
     if (!cooking) { if (cookingErr) return failed(cookingErr, loadCooking); loadCooking(); return el('p', { class: 'help', text: 'Lädt …' }); }
@@ -618,11 +660,8 @@ export function pinSections(k) {
           el('span', { text: (k2.team ? '👥 Kochteam: ' : '') + k2.name + (k2.text ? ' – ' + k2.text : '') + (k2.source === 'r' ? ' (Anmeldung)' : k2.source === 'p' ? ' (Pinnwand)' : '') }),
           el('button', { class: 'x-btn', type: 'button', 'aria-label': k2.name + ' entfernen', text: '✕', onclick: del(k2.id, '„' + k2.name + '“') })))) : help('Noch niemand – Teilnehmende tragen sich in der Essensabfrage ein („Ich koche mit“), oder du teilst ein Kochteam ein.'));
         const key = x.day + '|' + x.meal;
-        if (teamFor === key) {
-          const nm = input({ max: 80, ph: 'z. B. Team Nudel: Anna, Ben', label: 'Kochteam' }), tx = input({ max: 120, ph: 'Was wird gekocht? (freiwillig)', label: 'Gericht' });
-          const ok = btn('Eintragen', 'btn-primary btn-sm', () => busy(ok, async () => { await api('orga/kochen/eintrag', { day: x.day, meal: x.meal, kind: 'kochen', name: nm.value.trim(), text: tx.value.trim() }); teamFor = null; reload(); toast('Kochteam eingetragen.'); }));
-          body.push(el('div', { class: 'cols' }, field('Kochteam', nm), field('Gericht', tx, null, 'freiwillig')), el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost btn-sm', () => { teamFor = null; rerender(); }), ok));
-        } else body.push(el('div', { class: 'actions' }, btn('Kochteam einteilen', 'btn-soft btn-sm', () => { teamFor = key; rerender(); })));
+        if (teamFor === key) body.push(cookTeamForm(x, reload));
+        else body.push(el('div', { class: 'actions' }, btn('Kochteam einteilen', 'btn-soft btn-sm', () => { teamFor = key; rerender(); })));
         const recs = cooking.recipes.filter(r => r.day === x.day && r.meal === x.meal);
         body.push(el('b', { text: 'Rezepte und Einkauf' }), ...recs.map(r => { const m = eaters(x.day, x.meal, r.target); return el('div', { class: 'per' },
           el('div', { class: 'per-h' }, el('b', { text: r.title }), el('small', { text: 'Rezept für ' + r.base + ' → für ' + m + (m === 1 ? ' Person' : ' Personen') + ' (' + TARGET[r.target] + ')' })),
