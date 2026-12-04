@@ -89,7 +89,8 @@ input[type=text],input[type=password],input[type=date],input[type=time]{width:10
 dialog{border:0;border-radius:var(--r);padding:0;background:var(--surface);color:var(--text);box-shadow:var(--shadow-lg);width:min(480px,calc(100vw - 32px))}
 dialog::backdrop{background:rgb(0 0 0/.45)}
 dialog .card{box-shadow:none;border:0}
-.foot{margin-top:40px;color:var(--faint);font-size:12.5px;text-align:center}
+.foot{margin-top:40px;color:var(--faint);font-size:12.5px;text-align:center;line-height:1.6}
+.foot a{color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:var(--shadow-lg);max-width:calc(100vw - 32px)}
 
 @media (max-width:520px){.grid2{grid-template-columns:1fr}.top{padding-top:14px}.btn{padding:0 14px}}

@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.32.0 – Dezember 2026
+
+- **Rezeptsammlung** (Teilnehmende › Rezeptsammlung, für alle Cons der Instanz): 20 Vorlagen – 7 mit Fleisch, 6 vegetarisch, 7 vegan – mit Zutaten, Zubereitung und Allergenen, dazu eigene Rezepte. Suchen, nach Ernährung filtern, „ohne Allergen …“ ausblenden; jedes Rezept für beliebig viele Personen ansehen und drucken. Vorlagen lassen sich ändern (Original wiederherstellbar), kopieren und ausblenden; eigene Rezepte anlegen, ändern, löschen. Auf dem Handy eine Spalte, auf breiten Bildschirmen Kartenraster und Zutaten neben der Zubereitung.
+- **Allergendatenbank:** die 14 Hauptallergene der EU mit Beispielen; je Zutat „enthält“ oder „kann enthalten“. Beim Eintippen einer Zutat schlägt eine Allergen-Tabelle sie vor (z. B. Sahne → Milch, Brühe → vielleicht Sellerie), von Hand änderbar.
+- **Kleine Kochanleitung:** Richtwerte pro Person, Nudeln, Reis, Anbraten, Garpunkte und Sicherheit, Abschmecken, große Gruppen.
+- **Kochen & Einkaufen:** „📖 Aus der Rezeptsammlung“ übernimmt ein Rezept in eine Mahlzeit (Zielgruppe wählen, für diese Mahlzeit anpassbar). Rezepte haben jetzt Zubereitung, Hinweis und Allergene. Die Einkaufsliste führt Vorrat (Salz, Öl, Gewürze) getrennt unter „vorher prüfen“; der Kochplan zum Drucken enthält Mengen, Allergene und Zubereitung.
+- **Pinnwand › Infos:** bei jeder Kochmahlzeit das Gericht mit seinen Allergenen. Ganz unten, unauffällig: © 2026 Joachim Pfaffl, Lizenz PolyForm Noncommercial 1.0.0 und Link zum Quellcode auf GitHub (ebenso in der Fußzeile der Startseite). Der Lizenzhinweis (LICENSE.md) nennt jetzt Joachim Pfaffl.
+- **Verpflegung & Preise:** „Keine“ jetzt auch bei Übernachtung; die Auswahl steht bei Übernachtung und Tagesgästen in derselben Reihenfolge: Immer dabei · Wählbar · Keine.
+- **Startseite:** Der Update-Hinweis steht ganz oben, direkt unter der Kopfzeile.
+- README, Anleitungen, Aushang und Orga-Hinweise nachgezogen. (Migration 0034)
+
 ## 0.31.2 – Dezember 2026
 
 - **Kochteam einteilen:** Unter Teilnehmende › Kochen & Einkaufen kannst du bestätigte Teilnehmende suchen und mehrere auswählen. Ein Teamname oder weitere Namen per Freitext bleiben möglich. Auf der Pinnwand erscheinen ausgewählte Personen mit ihrem Pinnwand-Namen, Nickname oder Kurznamen.

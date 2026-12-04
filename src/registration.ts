@@ -10,7 +10,7 @@ import { zonedMs } from './tz';
  */
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 
-export type MealsOvernight = 'included' | 'optional';
+export type MealsOvernight = 'included' | 'optional' | 'none';
 export type MealsDay = 'none' | 'optional' | 'required';
 export interface RegSettings {
   enabled: boolean;
@@ -99,7 +99,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     minors: b.minors !== false,
     meals: {
       offered: m.offered === true,
-      overnight: pick(m.overnight ?? 'included', ['included', 'optional'] as const, 'Verpflegung bei Übernachtung'),
+      overnight: pick(m.overnight ?? 'included', ['included', 'optional', 'none'] as const, 'Verpflegung bei Übernachtung'),
       dayGuests: pick(m.dayGuests ?? 'optional', ['none', 'optional', 'required'] as const, 'Verpflegung für Tagesgäste'),
       veg: m.veg === true, vegan: m.vegan === true,
     },
@@ -143,7 +143,7 @@ export interface CostLine { label: string; qty: number; unit: number; sum: numbe
 /** Muss die Person Verpflegung haben, darf sie wählen, oder gibt es keine? */
 export function mealRule(s: RegSettings, stay: 'day' | 'night'): 'none' | 'optional' | 'required' {
   if (!s.meals.offered) return 'none';
-  if (stay === 'night') return s.meals.overnight === 'included' ? 'required' : 'optional';
+  if (stay === 'night') return s.meals.overnight === 'included' ? 'required' : s.meals.overnight === 'none' ? 'none' : 'optional';
   return s.meals.dayGuests;
 }
 

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig(async () => {
   const migrations = await readD1Migrations(path.join(import.meta.dirname, 'migrations'));
@@ -11,6 +11,6 @@ export default defineConfig(async () => {
         miniflare: { bindings: { TEST_MIGRATIONS: migrations, SETUP_CODE: 'test-einrichtungscode' } },
       }),
     ],
-    test: { setupFiles: ['./test/apply-migrations.ts'] },
+    test: { setupFiles: ['./test/apply-migrations.ts'], exclude: [...configDefaults.exclude, '.wrangler/**'] },
   };
 });

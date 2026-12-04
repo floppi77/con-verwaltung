@@ -433,6 +433,8 @@
     .has-dot .dot{position:absolute;top:6px;right:8px;min-width:9px;height:9px;border-radius:5px;background:var(--live);box-shadow:0 0 0 2px var(--bg)}
     .inf-sec{margin:0 0 22px}
     .inf-sec h3{margin:0 0 10px;font-size:16px}
+    .inf-foot{margin:28px 0 4px;padding-top:12px;border-top:1px solid var(--border);color:var(--faint);font-size:12.5px;line-height:1.5;text-align:center}
+    .inf-foot a{color:var(--muted)}
     .msg{position:relative;border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:0 0 8px;background:var(--surface)}
     .msg.unread{border-color:color-mix(in srgb,var(--gold) 55%,transparent);background:var(--gold-soft)}
     .msg p{margin:0;white-space:pre-line;overflow-wrap:anywhere;font-size:15px;line-height:1.45}
@@ -2394,7 +2396,11 @@
           const mode = ((ck.modes || {})[d.date] || {})[k] || 'kochen', note = ((ck.notes || {})[d.date] || {})[k] || '', box = el('div', 'meal-menu');
           if (mode === 'selbst') box.append(el('div', null, '🍽️ Jeder für sich'));
           else if (mode === 'bestellen') { const n = ((ck.orders || []).find(o => o.day === d.date && o.meal === k) || {}).n || 0; box.append(el('div', null, '📦 Wird bestellt' + (n ? ' · ' + n + (n === 1 ? ' Wunsch' : ' Wünsche') : ''))); }
-          else { const cooks = (ck.cooks || []).filter(x => x.day === d.date && x.meal === k); const li = el('div'); li.append(el('b', null, '🧑‍🍳 Es kochen: ')); li.append(cooks.length ? cooks.map(x => (x.team ? '👥 ' : '') + x.name + (x.text ? ' (' + x.text + ')' : '')).join(', ') : 'noch offen – in der Essensabfrage eintragen'); box.append(li); }
+          else { const cooks = (ck.cooks || []).filter(x => x.day === d.date && x.meal === k); const li = el('div'); li.append(el('b', null, '🧑‍🍳 Es kochen: ')); li.append(cooks.length ? cooks.map(x => (x.team ? '👥 ' : '') + x.name + (x.text ? ' (' + x.text + ')' : '')).join(', ') : 'noch offen – in der Essensabfrage eintragen'); box.append(li);
+            // Gerichte aus Kochen & Einkaufen mit Allergenen
+            (ck.recipes || []).filter(x => x.day === d.date && x.meal === k).forEach(x => { const g = el('div'); g.append(el('b', null, '🍲 ' + x.title));
+              const al = [(x.allergens || []).join(', '), (x.maybe || []).length ? 'kann enthalten: ' + x.maybe.join(', ') : ''].filter(Boolean).join(' · ');
+              g.append(' – ' + (al ? 'Allergene: ' + al : 'ohne Hauptallergene')); box.append(g); }); }
           if (note) box.append(el('div', 'help', note));
           c.append(box);
         }
@@ -2404,7 +2410,12 @@
     s2.append(grid);
     s2.append(el('p', 'help', 'Zeiten können sich noch ändern – hier steht immer der aktuelle Stand.'));
     if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Essensplan bearbeiten'); a.href = VW + '#essensplan'; s2.append(a); }
+    if (INFOS.cooking && INFOS.cooking.selfCater && (INFOS.cooking.recipes || []).length) s2.append(el('p', 'help', 'Allergene sind aus den Zutaten abgeleitet. Bei einer Allergie bitte vor dem Essen beim Kochteam nachfragen.'));
     body.append(s2);
+    // Impressum der Software: unauffällig ganz unten
+    const ft = el('p', 'inf-foot'), link = (href, t) => { const a = el('a', null, t); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
+    ft.append('Con-Verwaltung · © 2026 Joachim Pfaffl · Lizenz: ', link('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', link('https://github.com/floppi77/con-verwaltung', 'Quellcode auf GitHub'));
+    body.append(ft);
   }
   $('mobile-stats').addEventListener('click', openStats);
   $('stats-refresh').addEventListener('click', () => loadStats(true));

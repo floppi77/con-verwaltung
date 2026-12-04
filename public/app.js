@@ -177,13 +177,13 @@ function renderHome(main) {
   const sec = (title, list, extra, empty) => list.length || extra || (admin && empty) ? [el('div', { class: 'section-h' }, el('h2', { text: title }), extra || null),
     list.length ? el('div', { class: 'cons' }, list.map(conCard)) : empty && admin ? el('p', { class: 'help', text: empty }) : null] : [];
   const nodes = [
+    admin ? updateCard() : null, // Update-Hinweis ganz oben, direkt unter der Kopfzeile
     ...sec('Laufende und kommende Cons', live, admin ? el('a', { class: 'btn btn-primary btn-sm', href: '#/neu', text: '+ Neue Con' }) : null),
     ...(live.length ? [] : [el('div', { class: 'card empty' }, el('div', { class: 'big', text: '🎲' }), el('p', { text: 'Gerade ist keine Con geplant.' }))]),
     ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts, null, 'Keine Entwürfe. Eine neue Con ist zuerst ein Entwurf – nur Admin und Orga sehen sie, bis du sie veröffentlichst.') : []),
     ...sec('Vergangene Cons', past, null, 'Gerade keine. Nach dem Ende bleibt eine Con hier noch eine Woche für alle sichtbar, dann wird sie archiviert.'),
     ...(admin ? sec('Archivierte Cons (nur für Admins sichtbar)', archived, null, 'Noch keine. Eine Woche nach dem Ende wird eine Con automatisch archiviert – oder vorher hier mit „Archivieren“. Alle anderen sehen dann nur noch, dass sie vorbei ist.') : []),
     admin ? archiveDeleteCard() : null,
-    admin ? updateCard() : null,
     admin ? mailCard() : null,
     admin ? themeCard() : null,
   ].filter(Boolean);
@@ -745,7 +745,8 @@ async function load() {
     cons = cr.cons; archiveMonths = cr.archiveDeleteMonths || 0;
     $('title').textContent = status.instanceName || 'Con-Verwaltung';
     $('subtitle').textContent = status.setupDone ? 'Spieltische, Infos und Essen für eure Cons' : 'Ersteinrichtung';
-    $('foot').textContent = 'Con-Verwaltung ' + status.version;
+    const ln = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', text });
+    $('foot').replaceChildren('Con-Verwaltung ' + status.version + ' · © 2026 Joachim Pfaffl · Lizenz: ', ln('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', ln('https://github.com/' + UPSTREAM, 'GitHub'));
     applyStartTheme(status.theme);
   } catch (e) {
     $('main').replaceChildren(el('div', { class: 'err', text: 'Keine Verbindung: ' + e.message }));

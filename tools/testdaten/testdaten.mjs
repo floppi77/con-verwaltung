@@ -156,7 +156,7 @@ function person(stay, pDays, x = {}) {
 }
 function cost(p) {
   // wie die App: „immer dabei“ = Preis inkl. Verpflegung, „wählbar“ = Preis mit Verpflegung, sonst ohne
-  const n = p.days.length, rule = !meals.offered ? 'none' : p.stay === 'night' ? (meals.overnight === 'optional' ? 'optional' : 'required') : (meals.dayGuests || 'none');
+  const n = p.days.length, rule = !meals.offered ? 'none' : p.stay === 'night' ? (meals.overnight === 'optional' ? 'optional' : meals.overnight === 'none' ? 'none' : 'required') : (meals.dayGuests || 'none');
   const withMeals = rule === 'optional' && p.meals;
   if (p.stay === 'day') return n * (withMeals ? prices.dayGuestMeals || 0 : prices.dayGuest || 0);
   if (single) return n * (withMeals ? prices.nightMeals || 0 : prices.night || 0);

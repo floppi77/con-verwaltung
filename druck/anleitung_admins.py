@@ -173,7 +173,7 @@ def build():
                    '(Farbschema, Logo, Favicon) · <b>Essensplan</b> (welche Mahlzeiten wann, was es gibt; <b>Essensfrage bei der Anmeldung</b>, z. B. Mittag am letzten Tag; <b>Selbstversorger-Con</b>: je Mahlzeit kochen / bestellen / jeder für sich).'),
         ('Anmeldung einrichten', '<b>Anmeldung</b> (offen von–bis, Plätze, „Plätze vergibt die Orga“, Kürzel für den Verwendungszweck) · '
                                    '<b>Texte</b> (Info, Datenschutz, Zahlung) · <b>Übernachtung &amp; Zimmer</b> · <b>Verpflegung &amp; Preise</b>.'),
-         ('Teilnehmende', '<b>Anmeldungen</b> · <b>Zimmerplan</b> · <b>Ankunft</b> · <b>Export &amp; Druck</b> · <b>Küche</b> · <b>Kochen &amp; Einkaufen</b> · '
+         ('Teilnehmende', '<b>Anmeldungen</b> · <b>Zimmerplan</b> · <b>Ankunft</b> · <b>Export &amp; Druck</b> · <b>Küche</b> · <b>Kochen &amp; Einkaufen</b> · <b>Rezeptsammlung</b> · '
                            '<b>Rundmail</b> · <b>Einladungen</b>.'),
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> · <b>Schnellauswahl</b> · <b>Personen &amp; PINs</b> (Namensregel, wer darf auf die Pinnwand, '
                         'Person anlegen) · <b>Mitteilungen</b> · <b>Essensabfragen</b> · <b>Aushang &amp; Orga-Hinweise</b> · Spiele &amp; Flohmarkt.'),
@@ -200,7 +200,7 @@ def build():
         'aus = nur „Übernachtung“ und Wunsch-Zimmerpartner, ein Preis pro Nacht, die Zimmer ordnest du zu.',
         '<b>Anmeldung</b>: <b>Tagesgäste pro Tag</b> (getrennt von der Übernachtung), <b>„Plätze vergibt die Orga“</b> (Standard) – oder aus: dann automatisch '
         'angemeldet, solange Plätze laut Belegung bzw. Tagesplätze frei sind, danach <b>Warteliste</b> bis zur eingestellten Zahl (0 = keine); ist auch sie voll, '
-        'zeigt die Anmeldeseite „ausgebucht“. <b>Verpflegung &amp; Preise</b>: alle Preise – Übernachtung je Zimmerart oder einer für alle; Verpflegung „immer dabei“ = ein Preis inkl., „wählbar“ = ohne und mit. Dazu das Kürzel für den Verwendungszweck.',
+        'zeigt die Anmeldeseite „ausgebucht“. <b>Verpflegung &amp; Preise</b>: alle Preise – Übernachtung je Zimmerart oder einer für alle; Verpflegung „immer dabei“ = ein Preis inkl., „wählbar“ = ohne und mit, „keine“ = ohne (für Übernachtung und Tagesgäste getrennt). Dazu das Kürzel für den Verwendungszweck.',
         '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md im Projekt).',
         '<b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verteilen.',
         '<b>Einladungen</b> (Teilnehmende): an frühere Teilnehmende (nur mit deren Einwilligung) oder von Hand an einzelne Adressen – '
@@ -241,13 +241,17 @@ def build():
         '<b>Mitteilungen</b>: Ansage an alle, mit Push aufs Handy für alle, die Benachrichtigungen eingeschaltet haben.',
         '<b>Essensabfragen</b>: z. B. „Wer isst am Sonntag mittag mit?“ – mit Auswertung für die Küche.',
     ])
-    y = sub(y, 'Wenn ihr euch selbst verpflegt', 52 * mm)
+    y = sub(y, 'Wenn ihr euch selbst verpflegt', 70 * mm)
     y = bullets(y, [
         '<b>Con › Essensplan</b>: „Selbstversorger-Con“ einschalten und je Mahlzeit wählen: gemeinsam kochen, bestellen oder jeder für sich. '
         'In den Essensabfragen können Teilnehmende dann angeben, dass sie mitkochen oder was sie mitbestellen.',
         '<b>Teilnehmende › Kochen &amp; Einkaufen</b>: Kochteams aus den bestätigten Teilnehmenden auswählen (Teamname oder weitere Namen als Freitext), Bestellungen ergänzen und Rezepte für 1–4 Personen eintragen. '
         'Die Einkaufsliste rechnet die Mengen für die jeweilige Zielgruppe hoch (z. B. nur vegan). Allgemeine Einkäufe behalten ihre feste Menge.',
-        '<b>Einkaufsliste und Kochplan</b> lassen sich drucken. Auf der Pinnwand sehen alle, wer kocht; Bestellwünsche mit Namen sieht nur die Orga.',
+        '<b>Teilnehmende › Rezeptsammlung</b> (für alle Cons): 20 Vorlagen – mit Fleisch, vegetarisch, vegan – und eigene Rezepte, mit Zubereitung und Allergenen je Zutat; '
+        'suchen, filtern („ohne Gluten“ …), für beliebig viele Personen ansehen und drucken. Vorlagen ändern (Original wiederherstellbar) oder ausblenden, eigene anlegen. '
+        'Dazu eine kleine Kochanleitung und die 14 Hauptallergene. In Kochen &amp; Einkaufen holt <b>„Aus der Rezeptsammlung“</b> ein Rezept in die Mahlzeit.',
+        '<b>Einkaufsliste und Kochplan</b> lassen sich drucken – der Kochplan mit Mengen, Allergenen und Zubereitung, die Einkaufsliste mit dem Vorrat (Salz, Öl …) getrennt. '
+        'Auf der Pinnwand sehen alle, wer kocht und welche Allergene die Gerichte haben; Bestellwünsche mit Namen sieht nur die Orga.',
     ])
     y = sub(y, 'Nach der Con')
     y = bullets(y, [

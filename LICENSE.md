@@ -1,4 +1,4 @@
-Required Notice: Copyright 2026 floppi77 (https://github.com/floppi77/con-verwaltung)
+Required Notice: Copyright 2026 Joachim Pfaffl (https://github.com/floppi77/con-verwaltung)
 
 # PolyForm Noncommercial License 1.0.0
 

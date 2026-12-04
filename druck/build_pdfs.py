@@ -262,8 +262,7 @@ def build_public(logo, con, url, slug, kontakt):
                        '<b>„Nachricht an …“</b> den Ersteller.'),
         ('Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> '
                                    'tippen. Spiele <b>verkaufen</b> oder kaufen.'),
-        ('Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen der Orga, Essenszeiten und was es gibt. Gibt es eine '
-                              '<b>Essensabfrage</b>, einmal ausfüllen und abschicken – kocht ihr selbst, dort auch „Ich koche mit“ bzw. was du mitbestellst.'),
+        ('Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal ausfüllen.'),
     ]
     gap = 5 * mm; cw = (W - 2 * M - gap) / 2; rg = 2.2 * mm
     bst, bw = style(9, 'Sans', TEXT, 11.5), cw - 12 * mm
@@ -427,7 +426,7 @@ def build_orga(logo, con, url, slug, orga_url):
                                  'Verpflegung und Preise.'),
         ('Teilnehmende', '<b>Anmeldungen</b> (Zusage und Warteliste vergeben die Admins; du pflegst bezahlt, <b>Helfer</b>, Mail; Allergie markiert), Zimmerplan (automatisch zuordnen – nach Geschlecht, möglichst nach Rauchen), '
                          '<b>Ankunft</b> (alle alphabetisch abhaken, mit Zimmer), Export &amp; Druck, <b>Küche</b> (mit Allergien), '
-                         '<b>Kochen &amp; Einkaufen</b> (Selbstversorger: wer kocht, Bestellungen, Einkaufslisten), '
+                         '<b>Kochen &amp; Einkaufen</b> (Selbstversorger: wer kocht, Bestellungen, Einkaufslisten) und <b>Rezeptsammlung</b> (Vorlagen mit Allergenen), '
                          '<b>Rundmail</b> und <b>Einladungen</b> (auch als Helfer) mit Textbausteinen ({Vorname}, {Con-Datum} …).'),
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> (Räume, Tisch-Nr.), <b>Schnellauswahl</b> (Quiz, Clocktower, Fillergames, eigene), <b>Personen &amp; PINs</b> (wer darf auf die Pinnwand, '
                      '<b>Person anlegen</b>, neue PIN), <b>Mitteilungen</b> an alle (mit Push), <b>Essensabfragen</b> (Tage, Mahlzeiten, '
@@ -469,7 +468,7 @@ def build_orga(logo, con, url, slug, orga_url):
         ('Ankunft', 'Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › Teilnehmerliste.'),
         ('Helfer (kostenlos)', 'Anmeldungen › <b>„Helfer, ohne Kosten“</b> anhaken – oder gleich so einladen (Einladungen › Von Hand).'),
         ('Essen und Allergien', 'Teilnehmende › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber alle <b>Allergien</b> mit Namen – zum Drucken. '
-                                'Selbstversorger: Teilnehmende › <b>Kochen &amp; Einkaufen</b> rechnet Rezepte auf die Mitessenden hoch.'),
+                                'Selbstversorger: Teilnehmende › <b>Kochen &amp; Einkaufen</b> – Rezept „Aus der Rezeptsammlung“ wählen, die App rechnet es auf die Mitessenden hoch; Kochplan mit Allergenen und Zubereitung drucken.'),
     ])
 
     y = heading(y, 'Gut zu wissen')

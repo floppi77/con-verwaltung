@@ -390,10 +390,10 @@ function secMeals() {
       sw('Verpflegung anbieten', 'Essen über die Anmeldung buchen. Aus: Es gibt kein Essen über die Con.', () => m.offered, v => { m.offered = v; }),
       m.offered ? el('div', { class: 'sub' },
         draft.overnight ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Bei Übernachtung' }),
-          seg('mo', [['included', 'Immer dabei'], ['optional', 'Wählbar']], () => m.overnight, v => { m.overnight = v; }),
-          help(m.overnight === 'included' ? 'Der Übernachtungspreis enthält die Verpflegung – unter „Preise“ steht ein Preis pro Nacht.' : 'Übernachtungsgäste wählen mit oder ohne Verpflegung – unter „Preise“ stehen zwei Preise.')) : null,
+          seg('mo', [['included', 'Immer dabei'], ['optional', 'Wählbar'], ['none', 'Keine']], () => m.overnight, v => { m.overnight = v; }),
+          help(m.overnight === 'included' ? 'Der Übernachtungspreis enthält die Verpflegung – unter „Preise“ steht ein Preis pro Nacht.' : m.overnight === 'none' ? 'Übernachtungsgäste essen nicht über die Anmeldung – ein Preis pro Nacht ohne Verpflegung.' : 'Übernachtungsgäste wählen mit oder ohne Verpflegung – unter „Preise“ stehen zwei Preise.')) : null,
         draft.dayGuests ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Für Tagesgäste' }),
-          seg('md', [['none', 'Keine'], ['optional', 'Wählbar'], ['required', 'Immer dabei']], () => m.dayGuests, v => { m.dayGuests = v; }),
+          seg('md', [['required', 'Immer dabei'], ['optional', 'Wählbar'], ['none', 'Keine']], () => m.dayGuests, v => { m.dayGuests = v; }),
           help(m.dayGuests === 'required' ? 'Der Tagesgast-Preis enthält die Verpflegung – ein Preis pro Tag.' : m.dayGuests === 'optional' ? 'Tagesgäste wählen mit oder ohne Verpflegung – zwei Preise.' : 'Tagesgäste essen nicht über die Anmeldung.')) : null,
         el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Ernährung zur Auswahl' }),
           el('div', { class: 'checks' },
@@ -423,7 +423,7 @@ function secMeals() {
 }
 const refreshExamples = () => { const o = $('examples'); if (o) o.replaceWith(examples()); };
 /** Verpflegung je Aufenthalt wie auf dem Server: keine, immer dabei (required) oder wählbar (optional). */
-const nightRule = () => !draft.meals.offered ? 'none' : draft.meals.overnight === 'included' ? 'required' : 'optional';
+const nightRule = () => !draft.meals.offered || draft.meals.overnight === 'none' ? 'none' : draft.meals.overnight === 'included' ? 'required' : 'optional';
 const dayRule = () => !draft.meals.offered ? 'none' : draft.meals.dayGuests;
 /** Preisfelder passend zur Verpflegung: ein Feld (ohne bzw. inkl. Verpflegung) oder zwei (ohne und mit). */
 function pricePair(name, rule, get, set, getMeals, setMeals) {
@@ -1099,7 +1099,7 @@ function reviewPage() {
     s.admission === 'auto' ? (s.maxWaitlist === 0 ? no('Warteliste', 'keine – wenn voll, „ausgebucht“', '#anmeldung') : yes('Warteliste', s.maxWaitlist ? 'höchstens ' + s.maxWaitlist + ' Personen' : 'unbegrenzt', '#anmeldung')) : null,
     s.overnight ? yes('Geschlecht (bei Übernachtung, Pflicht)', 'weiblich, männlich' + (s.genderDiverse ? ', divers' : ' – „divers“ ist aus'), '#zimmer') : null,
     s.overnight ? yes('Rauchen (bei Übernachtung, freiwillig)', 'für die Zimmerverteilung', null) : null,
-    meals.offered ? yes('Verpflegung', 'Übernachtung: ' + (meals.overnight === 'optional' ? 'wählbar' : 'immer dabei') + (s.dayGuests ? ' · Tagesgäste: ' + ({ none: 'keine', optional: 'wählbar', required: 'immer dabei' }[meals.dayGuests] || '') : ''), '#essen') : no('Verpflegung', 'kein Essen über die Anmeldung', '#essen'),
+    meals.offered ? yes('Verpflegung', 'Übernachtung: ' + ({ none: 'keine', optional: 'wählbar', included: 'immer dabei' }[meals.overnight] || 'immer dabei') + (s.dayGuests ? ' · Tagesgäste: ' + ({ none: 'keine', optional: 'wählbar', required: 'immer dabei' }[meals.dayGuests] || '') : ''), '#essen') : no('Verpflegung', 'kein Essen über die Anmeldung', '#essen'),
     meals.offered ? (meals.veg || meals.vegan ? yes('Ernährungsform', [meals.veg ? 'vegetarisch' : '', meals.vegan ? 'vegan' : ''].filter(Boolean).join(', ') + ' zur Auswahl', '#essen') : no('Ernährungsform', 'vegetarisch/vegan nicht zur Auswahl', '#essen')) : null,
     yes('Allergien, Unverträglichkeiten', 'freiwilliger Freitext (immer)', null),
     sq.length ? yes('Essensfrage bei der Anmeldung', sq.map(q => q.title + (q.editUntilMs ? ' (änderbar bis ' + new Date(q.editUntilMs).toLocaleDateString('de-DE') + ')' : ' (danach nur Orga)')).join(' · '), '#essensplan') : no('Essensfrage bei der Anmeldung', 'z. B. Mittag am letzten Tag – nicht gestellt', '#essensplan'),

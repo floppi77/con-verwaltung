@@ -4,6 +4,7 @@
 import { aushang, orgaHinweise, themeColors } from './verwaltung-druck.js';
 import { printRecovery, tfaSetup } from './zwei-faktor.js';
 import { problems, textEditor } from './textbausteine.js';
+import { ALLERGEN_NOTE, recipeLibrary } from './verwaltung-rezepte.js';
 
 export function pinSections(k) {
   const { $, el, api, rootApi, toast, help, field, sw, SLUG } = k;
@@ -37,6 +38,7 @@ export function pinSections(k) {
     try { await fn(); } catch (e) { toast(e.message, 6000); } finally { b.disabled = false; }
   }
   const input = (o = {}) => el(o.multi ? 'textarea' : 'input', { type: o.multi ? null : (o.type || 'text'), maxlength: o.max, placeholder: o.ph, value: o.value ?? '', inputmode: o.mode, autocomplete: 'off', 'aria-label': o.label, rows: o.rows });
+  const LIB = recipeLibrary({ el, api, toast, help, field, btn, busy, input, failed, rerender, qtyTxt: (a, u) => qtyTxt(a, u), conName: () => board && board.con.name });
 
   /* ---------- Formular „Con“: Zeitraum, Felder, Aussehen (eine Speichern-Leiste) ---------- */
   const conOf = c => ({
@@ -527,7 +529,7 @@ export function pinSections(k) {
   }
 
   /* ---------- Selbstversorger: Kochen & Einkaufen ---------- */
-  let cooking = null, cookingReq = null, cookingErr = '', recEdit = null, teamFor = null;
+  let cooking = null, cookingReq = null, cookingErr = '', recEdit = null, teamFor = null, pickFor = null;
   function loadCooking() {
     if (cookingReq) return;
     cookingErr = '';
@@ -550,11 +552,11 @@ export function pinSections(k) {
     let [x, v] = toBase(a, u);
     if (v === 'g' || v === 'ml') { x = x >= 100 ? Math.ceil(x / 10 - 1e-9) * 10 : Math.ceil(x / 5 - 1e-9) * 5; return x >= 1000 ? (Math.ceil(x / 100 - 1e-9) / 10).toLocaleString('de-DE') + (v === 'g' ? ' kg' : ' l') : x + ' ' + v; }
     if (COUNT_UNITS.includes(v)) return Math.ceil(x - 1e-9) + ' ' + v;
-    if (['EL', 'TL', 'Prise'].includes(v)) return (Math.ceil(x * 2 - 1e-9) / 2).toLocaleString('de-DE') + ' ' + v;
+    if (['EL', 'TL', 'Prise', 'Handvoll'].includes(v)) return (Math.ceil(x * 2 - 1e-9) / 2).toLocaleString('de-DE') + ' ' + v;
     return (Math.ceil(x * 10 - 1e-9) / 10).toLocaleString('de-DE') + ' ' + v;
   }
   /** Zutaten eines Rezepts für n Personen (allgemeine Liste: feste Mengen). */
-  const scaled = (r, n) => r.items.map(it => ({ name: it.name, unit: it.unit, amount: it.amount === null ? null : (r.base ? it.amount * n / r.base : it.amount) }));
+  const scaled = (r, n) => r.items.map(it => ({ name: it.name, unit: it.unit, pantry: !!it.pantry, amount: it.amount === null ? null : (r.base ? it.amount * n / r.base : it.amount) }));
   /** Alles zusammengezählt (gleicher Name und gleiche Einheit, g/kg und ml/l zusammen). */
   function totals(lists) {
     const m = new Map();
@@ -571,18 +573,21 @@ export function pinSections(k) {
   function shoppingLists() {
     const per = cooking.slots.filter(x => x.mode === 'kochen').map(x => ({ x, recipes: cooking.recipes.filter(r => r.day === x.day && r.meal === x.meal).map(r => { const n = eaters(x.day, x.meal, r.target); return { r, n, items: scaled(r, n) }; }) })).filter(p => p.recipes.length);
     const general = cooking.recipes.filter(r => !r.day).map(r => ({ r, items: scaled(r, 0) }));
-    return { per, general, total: totals([...per.flatMap(p => p.recipes.map(q => q.items)), ...general.map(g => g.items)]) };
+    const all = [...per.flatMap(p => p.recipes.map(q => q.items)), ...general.map(g => g.items)].flat();
+    return { per, general, total: totals(all.filter(it => !it.pantry)), pantry: totals(all.filter(it => it.pantry)) };
   }
   function printShopping() {
     const w = window.open('', '_blank'); if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    const L = shoppingLists(), row = it => '<tr><td class="box">☐</td><td>' + esc(qtyTxt(it.amount, it.unit)) + '</td><td>' + esc(it.name) + '</td></tr>';
+    const L = shoppingLists(), row = it => '<tr><td class="box">☐</td><td>' + esc(qtyTxt(it.amount, it.unit)) + '</td><td>' + esc(it.name) + (it.pantry ? ' <span class="m">(Vorrat)</span>' : '') + '</td></tr>';
+    const al = r => r.allergens && (r.allergens.length || r.maybe.length) ? '<p class="m">Allergene: ' + esc([r.allergens.join(', '), r.maybe.length ? 'kann enthalten: ' + r.maybe.join(', ') : ''].filter(Boolean).join(' · ')) + '</p>' : '';
     const table = items => '<table><tbody>' + items.map(row).join('') + '</tbody></table>';
-    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Einkaufsliste</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:16pt;margin:0 0 4px}h2{font-size:13pt;margin:16px 0 4px}h3{font-size:11pt;margin:10px 0 2px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
+    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Einkaufsliste</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}.m{color:#555}h1{font-size:16pt;margin:0 0 4px}h2{font-size:13pt;margin:16px 0 4px}h3{font-size:11pt;margin:10px 0 2px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
       '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>Einkaufsliste – ' + esc(board.con.name) + '</h1><p>Mengen hochgerechnet auf die Mitessenden (Stand jetzt). Gerundet auf handliche Mengen.</p>' +
       '<h2>Alles zusammen</h2>' + (L.total.length ? table(L.total) : '<p>Noch keine Rezepte.</p>') +
+      (L.pantry.length ? '<h2>Aus dem Vorrat – vorher prüfen</h2><p class="m">Salz, Öl, Gewürze … meist schon da; nur kaufen, was fehlt.</p>' + table(L.pantry) : '') +
       (L.general.length ? '<h2>Allgemein</h2>' + L.general.map(g => '<h3>' + esc(g.r.title) + '</h3>' + table(g.items)).join('') : '') +
-      (L.per.length ? '<h2>Je Mahlzeit</h2>' + L.per.map(p => '<h3>' + esc(slotTitle(p.x)) + '</h3>' + p.recipes.map(q => '<p><b>' + esc(q.r.title) + '</b> – für ' + q.n + ' ' + (q.n === 1 ? 'Person' : 'Personen') + ' (' + esc(TARGET[q.r.target]) + '; Rezept für ' + q.r.base + ')</p>' + table(q.items)).join('')).join('') : '') +
+      (L.per.length ? '<h2>Je Mahlzeit</h2>' + L.per.map(p => '<h3>' + esc(slotTitle(p.x)) + '</h3>' + p.recipes.map(q => '<p><b>' + esc(q.r.title) + '</b> – für ' + q.n + ' ' + (q.n === 1 ? 'Person' : 'Personen') + ' (' + esc(TARGET[q.r.target]) + '; Rezept für ' + q.r.base + ')</p>' + al(q.r) + table(q.items)).join('')).join('') : '') +
       '</body></html>');
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
   }
@@ -590,10 +595,15 @@ export function pinSections(k) {
     const w = window.open('', '_blank'); if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const MODE = { kochen: 'Wir kochen gemeinsam', bestellen: 'Wird bestellt', selbst: 'Jeder für sich' };
-    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Kochplan</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:16pt;margin:0 0 6px}h2{font-size:12pt;margin:14px 0 2px}ul{margin:4px 0 0 18px;padding:0}.m{color:#555}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
-      '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>Kochplan und Bestellungen – ' + esc(board.con.name) + '</h1>' +
+    const recs = x => cooking.recipes.filter(r => r.day === x.day && r.meal === x.meal).map(r => { const n = eaters(x.day, x.meal, r.target);
+      return '<div class="rec"><h3>' + esc(r.title) + ' <span class="m">– für ' + n + ' (' + esc(TARGET[r.target]) + ')</span></h3>' +
+        (r.allergens.length || r.maybe.length ? '<p class="al">Allergene: ' + esc([r.allergens.join(', '), r.maybe.length ? 'kann enthalten: ' + r.maybe.join(', ') : ''].filter(Boolean).join(' · ')) + '</p>' : '') +
+        '<p>' + scaled(r, n).map(it => esc((qtyTxt(it.amount, it.unit) ? qtyTxt(it.amount, it.unit) + ' ' : '') + it.name)).join(' · ') + '</p>' +
+        (r.steps.length ? '<ol>' + r.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>' : '') + (r.note ? '<p class="m">' + esc(r.note) + '</p>' : '') + '</div>'; }).join('');
+    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Kochplan</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:16pt;margin:0 0 6px}h2{font-size:12pt;margin:14px 0 2px}h3{font-size:11pt;margin:8px 0 2px}.rec{border-left:3px solid #ccc;padding-left:8px;margin:6px 0;break-inside:avoid}.al{border:1px solid #e0a040;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0}ol{margin:4px 0 0 18px;padding:0}ul{margin:4px 0 0 18px;padding:0}.m{color:#555}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
+      '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>Kochplan und Bestellungen – ' + esc(board.con.name) + '</h1><p class="m">' + esc(ALLERGEN_NOTE) + '</p>' +
       cooking.slots.map(x => '<h2>' + esc(slotTitle(x)) + ' <span class="m">· ' + MODE[x.mode] + ' · ' + eaters(x.day, x.meal, 'alle') + ' essen mit</span></h2>' + (x.note ? '<p>' + esc(x.note) + '</p>' : '') +
-        (x.mode === 'kochen' ? (x.cooks.length ? '<ul>' + x.cooks.map(c => '<li>' + (c.team ? '<b>Kochteam:</b> ' : '') + esc(c.name) + (c.text ? ' – ' + esc(c.text) : '') + '</li>').join('') + '</ul>' : '<p class="m">Noch niemand eingetragen.</p>') : '') +
+        (x.mode === 'kochen' ? (x.cooks.length ? '<ul>' + x.cooks.map(c => '<li>' + (c.team ? '<b>Kochteam:</b> ' : '') + esc(c.name) + (c.text ? ' – ' + esc(c.text) : '') + '</li>').join('') + '</ul>' : '<p class="m">Noch niemand eingetragen.</p>') + recs(x) : '') +
         (x.mode === 'bestellen' ? (x.orders.length ? '<ul>' + x.orders.map(o => '<li>' + esc(o.name) + (o.text ? ': ' + esc(o.text) : '') + '</li>').join('') + '</ul>' : '<p class="m">Noch keine Bestellwünsche.</p>') : '')).join('') +
       '</body></html>');
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
@@ -665,10 +675,14 @@ export function pinSections(k) {
         const recs = cooking.recipes.filter(r => r.day === x.day && r.meal === x.meal);
         body.push(el('b', { text: 'Rezepte und Einkauf' }), ...recs.map(r => { const m = eaters(x.day, x.meal, r.target); return el('div', { class: 'per' },
           el('div', { class: 'per-h' }, el('b', { text: r.title }), el('small', { text: 'Rezept für ' + r.base + ' → für ' + m + (m === 1 ? ' Person' : ' Personen') + ' (' + TARGET[r.target] + ')' })),
-          el('div', { class: 'help', text: scaled(r, m).map(it => (qtyTxt(it.amount, it.unit) ? qtyTxt(it.amount, it.unit) + ' ' : '') + it.name).join(' · ') || 'Noch keine Zutaten.' }),
+          el('div', { class: 'help', text: scaled(r, m).map(it => (qtyTxt(it.amount, it.unit) ? qtyTxt(it.amount, it.unit) + ' ' : '') + it.name + (it.pantry ? ' (Vorrat)' : '')).join(' · ') || 'Noch keine Zutaten.' }),
+          r.allergens.length || r.maybe.length ? el('div', { class: 'rl-inline' }, el('small', { text: 'Allergene:' }), LIB.chips(r.allergens, r.maybe)) : null,
+          r.steps.length ? el('details', { class: 'rl-howto' }, el('summary', { text: 'Zubereitung (' + r.steps.length + ' Schritte)' }), el('ol', { class: 'rl-steps' }, r.steps.map(t => el('li', { text: t }))), r.note ? el('p', { class: 'help', text: r.note }) : null) : null,
           el('div', { class: 'actions' }, btn('Bearbeiten', 'btn-ghost btn-sm', () => { recEdit = { day: x.day, meal: x.meal, r }; rerender(); }),
             btn('Löschen', 'btn-ghost btn-sm danger-link', async e => { if (!confirm('Rezept „' + r.title + '“ löschen?')) return; await busy(e.currentTarget, async () => { await api('orga/kochen/rezept-loeschen', { id: r.id }); reload(); }); }))); }),
-          el('div', { class: 'actions' }, btn('+ Rezept', 'btn-soft btn-sm', () => { recEdit = { day: x.day, meal: x.meal, r: null }; rerender(); })));
+          pickFor === key ? LIB.picker(lr => { pickFor = null; recEdit = { day: x.day, meal: x.meal, r: null, from: lr }; rerender(); window.scrollTo({ top: 0 }); }, () => { pickFor = null; rerender(); })
+            : el('div', { class: 'actions' }, btn('📖 Aus der Rezeptsammlung', 'btn-soft btn-sm', () => { pickFor = key; teamFor = null; rerender(); }),
+              btn('+ Eigenes Rezept', 'btn-ghost btn-sm', () => { recEdit = { day: x.day, meal: x.meal, r: null }; rerender(); })));
       } else {
         body.push(el('b', { text: 'Bestellungen (' + x.orders.length + ')' }), x.orders.length ? el('div', { class: 'persons' }, x.orders.map(o => el('div', { class: 'occ-row' },
           el('span', { text: o.name + (o.text ? ': ' + o.text : '') }), el('button', { class: 'x-btn', type: 'button', 'aria-label': o.name + ' entfernen', text: '✕', onclick: del(o.id, 'Bestellung von „' + o.name + '“') })))) : help('Noch keine Bestellwünsche – Teilnehmende tragen sie in der Essensabfrage ein („Ich bestelle mit – was?“).'));
@@ -683,7 +697,7 @@ export function pinSections(k) {
     };
     const L = shoppingLists();
     return el('div', { class: 'vw-sec' },
-      help('Je Mahlzeit: wer isst mit (Küchenzählung), wer kocht – aus der Essensabfrage, der Anmeldung oder als von dir eingeteiltes Kochteam –, Bestellwünsche und Rezepte. Rezepte gibst du für 1–4 Personen ein; die Einkaufsliste rechnet sie auf die Mitessenden hoch (vegetarische Rezepte nur für die Vegetarier usw.).'),
+      help('Je Mahlzeit: wer isst mit (Küchenzählung), wer kocht – aus der Essensabfrage, der Anmeldung oder als von dir eingeteiltes Kochteam –, Bestellwünsche und Rezepte. Rezepte nimmst du aus der Rezeptsammlung oder gibst sie für 1–4 Personen ein; die Einkaufsliste rechnet sie auf die Mitessenden hoch (vegetarische Rezepte nur für die Vegetarier usw.). Der Kochplan zum Drucken enthält Mengen, Allergene und Zubereitung.'),
       el('div', { class: 'actions' }, btn('Einkaufsliste drucken', 'btn-primary', printShopping), btn('Kochplan & Bestellungen drucken', 'btn-soft', printCookPlan), btn('Neu laden', 'btn-ghost', reload)),
       el('div', { class: 'types' }, cooking.slots.map(card)),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Allgemeine Einkaufsliste' }), help('Was nicht zu einer Mahlzeit gehört: Öl, Salz, Gewürze, Kaffee, Spülmittel … – feste Mengen.'),
@@ -693,11 +707,13 @@ export function pinSections(k) {
             btn('Löschen', 'btn-ghost btn-sm danger-link', async e => { if (!confirm('„' + r.title + '“ löschen?')) return; await busy(e.currentTarget, async () => { await api('orga/kochen/rezept-loeschen', { id: r.id }); reload(); }); })))),
         el('div', { class: 'actions' }, btn('+ Liste', 'btn-soft btn-sm', () => { recEdit = { day: '', meal: '', r: null }; rerender(); }))),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Einkaufsliste gesamt (' + L.total.length + ')' }),
-        L.total.length ? el('div', { class: 'persons' }, L.total.map(it => el('div', { class: 'occ-row' }, el('span', { text: it.name }), el('b', { text: qtyTxt(it.amount, it.unit) })))) : help('Noch keine Rezepte oder Listen.')));
+        L.total.length ? el('div', { class: 'persons' }, L.total.map(it => el('div', { class: 'occ-row' }, el('span', { text: it.name }), el('b', { text: qtyTxt(it.amount, it.unit) })))) : help('Noch keine Rezepte oder Listen.'),
+        L.pantry.length ? el('details', { class: 'rl-howto' }, el('summary', { text: 'Aus dem Vorrat – vorher prüfen (' + L.pantry.length + ')' }),
+          el('div', { class: 'persons' }, L.pantry.map(it => el('div', { class: 'occ-row' }, el('span', { text: it.name }), el('b', { text: qtyTxt(it.amount, it.unit) }))))) : null));
   }
   /** Rezept bzw. allgemeine Liste bearbeiten: Zutaten mit Menge und Einheit; Rezepte für 1–4 Personen. */
   function recipeForm(v) {
-    const r = v.r, general = !v.day;
+    const general = !v.day, r = v.r || (v.from ? { title: v.from.title, base: v.from.base, target: 'alle', items: v.from.items, steps: v.from.steps, note: v.from.note } : null), isNew = !v.r;
     const title = input({ max: 80, value: r ? r.title : (general ? 'Allgemein' : ''), ph: general ? 'z. B. Grundvorrat' : 'z. B. Chili sin Carne', label: 'Name' });
     const base = el('select', { 'aria-label': 'Rezept für' }, [1, 2, 3, 4].map(n => el('option', { value: n, selected: (r ? r.base : 4) === n ? true : null, text: n + (n === 1 ? ' Person' : ' Personen') })));
     const target = el('select', { 'aria-label': 'Für wen' }, Object.entries(TARGET).map(([k2, t]) => el('option', { value: k2, selected: (r ? r.target : 'alle') === k2 ? true : null, text: t })));
@@ -717,22 +733,30 @@ export function pinSections(k) {
           row.remove();
           (next?.querySelector('.recipe-name input') || add).focus();
         } }));
-      row._get = () => ({ amount: a.value.trim(), unit: u.value, name: n.value.trim() });
+      // Allergene und „Vorrat“ bleiben erhalten, solange der Name gleich bleibt; sonst ergänzt sie der Server aus der Allergen-Tabelle
+      row._get = () => { const o = { amount: a.value.trim(), unit: u.value, name: n.value.trim() };
+        if (it.name && n.value.trim() === it.name) Object.assign(o, { allergens: it.allergens, maybe: it.maybe, pantry: it.pantry }); return o; };
       rows.append(row);
       return n;
     }
     (r && r.items.length ? r.items : [undefined]).forEach(it => addRow(it));
+    const steps = el('textarea', { rows: 5, placeholder: 'Ein Schritt pro Zeile (freiwillig)', 'aria-label': 'Zubereitung' }); steps.value = (r && r.steps || []).join('\n');
+    const note = input({ max: 300, value: r ? r.note || '' : '', ph: 'z. B. Dazu passt Reis.', label: 'Hinweis' });
     const save = btn('Speichern', 'btn-primary', () => busy(save, async () => {
-      await api('orga/kochen/rezept', { id: r ? r.id : undefined, day: v.day, meal: v.meal, title: title.value.trim(), base: Number(base.value), target: target.value, items: [...rows.children].map(x => x._get()).filter(x => x.name) });
+      await api('orga/kochen/rezept', { id: isNew ? undefined : r.id, day: v.day, meal: v.meal, title: title.value.trim(), base: Number(base.value), target: target.value, items: [...rows.children].map(x => x._get()).filter(x => x.name),
+        steps: steps.value, note: note.value.trim(), source: v.from ? v.from.id : undefined });
       recEdit = null; cooking = null; rerender(); toast('Gespeichert.');
     }));
     return el('div', { class: 'card vw-sec' },
-      el('h3', { text: general ? 'Allgemeine Einkaufsliste' : (r ? 'Rezept bearbeiten' : 'Neues Rezept') + ' – ' + dayLong(v.day) + ' · ' + MEALN[v.meal] }),
+      el('h3', { text: general ? 'Allgemeine Einkaufsliste' : (v.from ? 'Aus der Sammlung übernehmen' : isNew ? 'Neues Rezept' : 'Rezept bearbeiten') + ' – ' + dayLong(v.day) + ' · ' + MEALN[v.meal] }),
+      v.from ? help('Übernommen aus der Rezeptsammlung: „' + v.from.title + '“. Wähle, für wen gekocht wird; Änderungen hier gelten nur für diese Mahlzeit.') : null,
       field('Name', title),
       general ? help('Feste Mengen – sie werden nicht hochgerechnet.') : el('div', { class: 'cols' }, field('Rezept für', base, 'Die Mengen unten gelten für so viele Personen.'), field('Für wen kochen?', target, 'Danach richtet sich die Hochrechnung (z. B. ein vegetarisches Gericht nur für die Vegetarier).')),
       el('div', { class: 'f recipe-items' }, el('span', { class: 'lbl', text: general ? 'Was einkaufen' : 'Zutaten' }),
         el('div', { class: 'recipe-columns', 'aria-hidden': 'true' }, el('span', { text: itemLabel }), el('span', { text: 'Menge' }), el('span', { text: 'Einheit' })),
         rows, el('div', null, add)),
+      general ? null : field('Zubereitung', steps, 'Steht im Kochplan zum Drucken.'),
+      general ? null : field('Hinweis', note, null, 'freiwillig'),
       el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost', () => { recEdit = null; rerender(); }), save));
   }
 
@@ -1313,6 +1337,7 @@ export function pinSections(k) {
       { id: 'essensplan', group: 'con', ic: '🍽️', title: 'Essensplan', sub: 'Welche Mahlzeiten an welchem Tag, mit Zeiten', render: secPlan },
       { id: 'kueche', group: 'people', ic: '🍳', title: 'Küche', sub: 'Wie viele essen wann mit – zum Drucken', render: secKitchen },
       { id: 'kochen', group: 'people', ic: '🧑‍🍳', title: 'Kochen & Einkaufen', sub: 'Selbstversorger: wer kocht, Bestellungen, Rezepte, Einkaufsliste', render: secCooking },
+      { id: 'rezepte', group: 'people', ic: '📖', title: 'Rezeptsammlung', sub: 'Vorlagen und eigene Rezepte, Allergene, Kochanleitung', render: LIB.section },
       { id: 'rundmail', group: 'people', ic: '📨', title: 'Rundmail', sub: 'Mail an alle Angemeldeten, z. B. Zahlungserinnerung', render: secMailing },
       { id: 'raeume', group: 'pin', ic: '🚪', title: 'Spielräume & Tische', sub: 'Räume, Tisch-Nr. und Felder beim Tisch-Eröffnen', render: secRooms },
       { id: 'schnellauswahl', group: 'pin', ic: '⚡', title: 'Schnellauswahl', sub: 'Kneipenquiz, Clocktower, Fillergames und eigene Spiele mit Standardwerten', render: secQuick },

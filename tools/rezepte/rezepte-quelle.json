@@ -1,0 +1,2431 @@
+{
+ "version": 1,
+ "hinweis": "Entwurf, nicht eingebaut. Mengen für portionen_basis Portionen.",
+ "kochanleitung": [
+  {
+   "titel": "Vor dem Kochen",
+   "punkte": [
+    "Hände waschen, saubere Schneidbretter nutzen; rohes Fleisch und Gemüse getrennt schneiden (oder Brett zwischendurch heiß abspülen).",
+    "Alles vorbereiten, bevor der Herd angeht: Zwiebeln, Knoblauch, Gemüse schneiden, Dosen öffnen, Gewürze bereitstellen.",
+    "Rezept erst ganz lesen. Mengen für die Gruppe umrechnen: Portionen ÷ 4 × Menge.",
+    "Allergene des Rezepts prüfen und den Gästen mitteilen (Aushang am Topf)."
+   ]
+  },
+  {
+   "titel": "Richtwerte pro Person (roh, Hauptgericht)",
+   "punkte": [
+    "Nudeln 100 g, Reis 75 g, Kartoffeln 250 g.",
+    "Fleisch ohne Knochen 120–150 g, Hackfleisch 120 g, getrocknete Hülsenfrüchte 60–80 g (Dose: ca. 120 g Abtropfgewicht).",
+    "Suppe als Hauptgericht 350–400 ml, Soße zu Nudeln 150–200 g.",
+    "Eier 2 pro Person bei Eiergerichten, Pfannkuchen ca. 2 Stück pro Person."
+   ]
+  },
+  {
+   "titel": "Nudeln",
+   "punkte": [
+    "Reichlich Wasser: ca. 1 Liter pro 100 g Nudeln, dazu ca. 10 g Salz pro Liter (1 gestrichener EL).",
+    "Erst in sprudelnd kochendes Wasser geben, umrühren; Zeit nach Packung, 1 Min. früher probieren (bissfest).",
+    "Eine Tasse Nudelwasser aufheben: bindet Soßen. Nicht abschrecken (außer für Salat).",
+    "Große Mengen in mehreren Töpfen kochen; fertige Nudeln mit der Soße mischen, damit sie nicht verkleben."
+   ]
+  },
+  {
+   "titel": "Reis",
+   "punkte": [
+    "Langkornreis: 1 Teil Reis zu 2 Teilen Wasser/Brühe, Deckel drauf, bei kleiner Hitze ca. 15 Min., dann 5 Min. ohne Hitze quellen lassen.",
+    "Nicht ständig umrühren und den Deckel nicht heben.",
+    "Gekochten Reis nicht lange warm stehen lassen, sondern innerhalb von ca. 1 Std. kühlen."
+   ]
+  },
+  {
+   "titel": "Anbraten und Köcheln",
+   "punkte": [
+    "Pfanne/Topf erst heiß werden lassen, dann Öl, dann Fleisch. Nicht zu viel auf einmal braten, sonst kocht es statt zu bräunen.",
+    "Zwiebeln bei mittlerer Hitze glasig dünsten, Knoblauch erst später zugeben (verbrennt schnell und wird bitter).",
+    "Tomatenmark und Gewürzpulver 1 Min. mitrösten, dann ablöschen.",
+    "Soßen und Eintöpfe nur leise köcheln, gelegentlich umrühren, Deckel halb auflegen."
+   ]
+  },
+  {
+   "titel": "Garpunkte und Sicherheit",
+   "punkte": [
+    "Hähnchen, Hackfleisch und Würstchen immer durchgaren (Kerntemperatur mindestens 70 °C, kein rosa Kern).",
+    "Gerichte mit rohem Ei (z. B. Carbonara) nur mit heißen Nudeln fertigstellen und sofort servieren; bei Kindern, Schwangeren oder Älteren besser komplett durchgaren.",
+    "Reste innerhalb von 2 Std. abkühlen, im Kühlschrank lagern, innerhalb von 1–2 Tagen aufbrauchen und nur einmal auf mindestens 70 °C aufwärmen.",
+    "Kidneybohnen aus der Dose sind gebrauchsfertig; getrocknete Bohnen nie roh oder halbgar essen, mindestens 10 Min. sprudelnd kochen."
+   ]
+  },
+  {
+   "titel": "Abschmecken und Retten",
+   "punkte": [
+    "Erst am Ende nachwürzen, vorsichtig in Schritten (Salz, Pfeffer, Säure wie Essig oder Zitrone).",
+    "Zu salzig: mit mehr Flüssigkeit oder Basiszutat (Kartoffeln, Reis, Nudeln) strecken. Zu scharf: Kokosmilch, Joghurt oder etwas Zucker.",
+    "Soße zu dünn: ohne Deckel einkochen. Zu dick: Brühe oder Nudelwasser zugeben."
+   ]
+  },
+  {
+   "titel": "Für große Gruppen",
+   "punkte": [
+    "Gewürze, Salz und Schärfe nicht linear hochrechnen: erst 2/3 der rechnerischen Menge zugeben, dann nachwürzen.",
+    "Garzeiten wachsen mit der Topfgröße; Konsistenz und Kerntemperatur prüfen.",
+    "Vegane und vegetarische Gerichte mit eigenen Töpfen und Löffeln zubereiten und ausgeben; Allergene am Topf angeben.",
+    "Warmhalten bei mindestens 65 °C, Suppen und Eintöpfe zwischendurch umrühren."
+   ]
+  }
+ ],
+ "allergen_hinweis": "Allergene aus den Zutaten abgeleitet (EU-Hauptallergene). Bei Fertigprodukten (Brühe, Currypulver, Würstchen, Spätzle, Brot) immer die Packung prüfen; allergene_moeglich = häufig enthalten.",
+ "rezepte": [
+  {
+   "id": "spaghetti-bolognese",
+   "name": "Spaghetti Bolognese",
+   "kategorie": "Pasta",
+   "zeit_min": 45,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Spaghetti",
+     "menge": 500,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [
+      "Gluten"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Rinderhackfleisch oder gemischtes Hack",
+     "menge": 500,
+     "einheit": "g",
+     "typ": "fleisch",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Möhre",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Tomatenmark",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "menge": 800,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Oregano, getrocknet",
+     "menge": 1,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Zwiebel, Möhre und Knoblauch fein würfeln.",
+    "Öl erhitzen, Hack krümelig und kräftig anbraten, Gemüse 3 Min. mitbraten.",
+    "Tomatenmark kurz mitrösten, Dosentomaten und Oregano zugeben, 25–30 Min. leise köcheln, mit Salz und Pfeffer abschmecken.",
+    "Spaghetti in Salzwasser nach Packung kochen, mit der Soße servieren."
+   ],
+   "hinweis": "Optional Parmesan (nicht vegetarisch im strengen Sinn, Lab).",
+   "kern": {
+    "Spaghetti": [
+     100,
+     140
+    ]
+   },
+   "ernaehrung": "fleisch",
+   "aufwand": "leicht",
+   "allergene": [
+    "Gluten"
+   ],
+   "allergene_moeglich": [],
+   "laktosefrei": true
+  },
+  {
+   "id": "chili-con-carne",
+   "name": "Chili con Carne",
+   "kategorie": "Eintopf",
+   "zeit_min": 45,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Rinderhackfleisch",
+     "menge": 500,
+     "einheit": "g",
+     "typ": "fleisch",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprika",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Kidneybohnen (Dose, 400 g)",
+     "menge": 1,
+     "einheit": "Dose",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Mais (Dose, 285 g)",
+     "menge": 1,
+     "einheit": "Dose",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "menge": 800,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Tomatenmark",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprikapulver edelsüß",
+     "menge": 2,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Kreuzkümmel gemahlen",
+     "menge": 1,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Chilipulver",
+     "menge": 0.5,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Langkornreis",
+     "menge": 300,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Zwiebeln, Knoblauch, Paprika würfeln. Rinderhackfleisch in Öl scharf anbraten, Zwiebeln/Knoblauch zugeben.",
+    "Tomatenmark und Gewürze kurz mitrösten, Tomaten und Paprika zugeben, 20 Min. köcheln.",
+    "Abgetropfte Bohnen und Mais zugeben, weitere 10 Min. köcheln, abschmecken.",
+    "Reis nach Packung kochen, dazu servieren."
+   ],
+   "hinweis": "Schärfe über Chilipulver steuern; Kinder/Neulinge erst am Tisch nachschärfen.",
+   "kern": {
+    "Langkornreis": [
+     60,
+     90
+    ]
+   },
+   "ernaehrung": "fleisch",
+   "aufwand": "leicht",
+   "allergene": [],
+   "allergene_moeglich": [],
+   "laktosefrei": true
+  },
+  {
+   "id": "haehnchen-kokos-curry",
+   "name": "Hähnchen-Kokos-Curry mit Reis",
+   "kategorie": "Curry",
+   "zeit_min": 35,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Hähnchenbrustfilet",
+     "menge": 600,
+     "einheit": "g",
+     "typ": "fleisch",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Ingwer, frisch",
+     "menge": 20,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Currypulver",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": [
+      "Sellerie",
+      "Senf"
+     ]
+    },
+    {
+     "name": "Kokosmilch",
+     "menge": 400,
+     "einheit": "ml",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprika",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Langkornreis (oder Basmati)",
+     "menge": 300,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Reis nach Packung kochen.",
+    "Hähnchen in Würfel schneiden, in Öl rundum anbraten, herausnehmen.",
+    "Zwiebel, Knoblauch, Ingwer anbraten, Currypulver 1 Min. mitrösten, mit Kokosmilch ablöschen.",
+    "Paprikastreifen und Hähnchen zugeben, 10–12 Min. garen, salzen, über Reis servieren."
+   ],
+   "hinweis": "",
+   "kern": {
+    "Langkornreis": [
+     60,
+     90
+    ],
+    "Hähnchenbrustfilet": [
+     120,
+     190
+    ]
+   },
+   "ernaehrung": "fleisch",
+   "aufwand": "leicht",
+   "allergene": [],
+   "allergene_moeglich": [
+    "Sellerie",
+    "Senf"
+   ],
+   "laktosefrei": true
+  },
+  {
+   "id": "kartoffelsuppe-wuerstchen",
+   "name": "Kartoffelsuppe mit Würstchen",
+   "kategorie": "Suppe",
+   "zeit_min": 40,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Kartoffeln, mehligkochend",
+     "menge": 1000,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Möhre",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Gemüsebrühe",
+     "menge": 1.2,
+     "einheit": "l",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Wiener Würstchen",
+     "menge": 4,
+     "einheit": "Stk",
+     "typ": "fleisch",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": [
+      "Sellerie",
+      "Senf"
+     ]
+    },
+    {
+     "name": "Majoran, getrocknet",
+     "menge": 1,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Zwiebel würfeln und in Öl glasig dünsten; Kartoffeln und Möhren in Würfel schneiden und zugeben.",
+    "Mit Brühe aufgießen, 20 Min. weich kochen; einen Teil der Kartoffeln zerdrücken, damit sie sämig wird.",
+    "Würstchen in Scheiben 5 Min. miterhitzen, mit Majoran, Salz, Pfeffer würzen."
+   ],
+   "hinweis": "Ohne Würstchen ist die Suppe vegan (Brühe prüfen).",
+   "kern": {
+    "Kartoffeln, mehligkochend": [
+     200,
+     300
+    ]
+   },
+   "ernaehrung": "fleisch",
+   "aufwand": "leicht",
+   "allergene": [],
+   "allergene_moeglich": [
+    "Sellerie",
+    "Senf"
+   ],
+   "laktosefrei": true
+  },
+  {
+   "id": "gulaschsuppe",
+   "name": "Gulaschsuppe",
+   "kategorie": "Suppe",
+   "zeit_min": 90,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Rindergulasch",
+     "menge": 600,
+     "einheit": "g",
+     "typ": "fleisch",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 4,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprika",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Kartoffeln, festkochend",
+     "menge": 400,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Tomatenmark",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprikapulver edelsüß",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Rinder- oder Gemüsebrühe",
+     "menge": 1,
+     "einheit": "l",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 3,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Zwiebeln grob würfeln, Rindergulasch in Öl portionsweise scharf anbraten, Zwiebeln und Knoblauch zugeben.",
+    "Tomatenmark und Paprikapulver kurz mitrösten (nicht verbrennen lassen), mit Brühe ablöschen.",
+    "60 Min. bei kleiner Hitze schmoren, dann Paprika und Kartoffeln zugeben, weitere 20 Min. garen, abschmecken."
+   ],
+   "hinweis": "Gut vorzubereiten, am nächsten Tag noch besser.",
+   "kern": {
+    "Rindergulasch": [
+     120,
+     180
+    ]
+   },
+   "ernaehrung": "fleisch",
+   "aufwand": "leicht",
+   "allergene": [],
+   "allergene_moeglich": [],
+   "laktosefrei": true
+  },
+  {
+   "id": "spaghetti-carbonara",
+   "name": "Spaghetti Carbonara",
+   "kategorie": "Pasta",
+   "zeit_min": 25,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Spaghetti",
+     "menge": 400,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [
+      "Gluten"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Speckwürfel oder Guanciale",
+     "menge": 150,
+     "einheit": "g",
+     "typ": "fleisch",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": [
+      "Sellerie"
+     ]
+    },
+    {
+     "name": "Eier",
+     "menge": 4,
+     "einheit": "Stk",
+     "typ": "ei",
+     "basis": false,
+     "allergene": [
+      "Ei"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Parmesan oder Pecorino, gerieben",
+     "menge": 80,
+     "einheit": "g",
+     "typ": "milch",
+     "basis": false,
+     "allergene": [
+      "Milch"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Spaghetti in Salzwasser kochen, vorher eine Tasse Nudelwasser abschöpfen.",
+    "Speck in der Pfanne ohne Fett knusprig braten.",
+    "Eier mit Parmesan/Pecorino und reichlich Pfeffer verquirlen.",
+    "Heiße Spaghetti zum Speck geben (Herd aus), Eiermischung unterheben, mit Nudelwasser cremig rühren. Keine Sahne nötig."
+   ],
+   "hinweis": "Pfanne vom Herd nehmen, sonst stockt das Ei. Roh-Ei-Hinweis für Großgruppen beachten.",
+   "kern": {
+    "Spaghetti": [
+     90,
+     130
+    ]
+   },
+   "ernaehrung": "fleisch",
+   "aufwand": "leicht",
+   "allergene": [
+    "Ei",
+    "Gluten",
+    "Milch"
+   ],
+   "allergene_moeglich": [
+    "Sellerie"
+   ],
+   "laktosefrei": false
+  },
+  {
+   "id": "haehnchen-reispfanne",
+   "name": "Hähnchen-Gemüse-Reispfanne",
+   "kategorie": "Pfanne",
+   "zeit_min": 35,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Hähnchenbrustfilet",
+     "menge": 500,
+     "einheit": "g",
+     "typ": "fleisch",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Langkornreis",
+     "menge": 300,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprika",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Erbsen, TK",
+     "menge": 150,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Gemüsebrühe",
+     "menge": 600,
+     "einheit": "ml",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprikapulver edelsüß",
+     "menge": 1,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Hähnchen würfeln und in Öl anbraten, Zwiebel und Paprika zugeben.",
+    "Reis und Paprikapulver kurz mitrösten, Brühe zugeben, zugedeckt 15 Min. bei kleiner Hitze quellen lassen.",
+    "Erbsen untermischen, 5 Min. ziehen lassen, abschmecken."
+   ],
+   "hinweis": "Reis : Flüssigkeit = 1 : 2.",
+   "kern": {
+    "Langkornreis": [
+     60,
+     90
+    ]
+   },
+   "ernaehrung": "fleisch",
+   "aufwand": "leicht",
+   "allergene": [],
+   "allergene_moeglich": [],
+   "laktosefrei": true
+  },
+  {
+   "id": "kaesespaetzle",
+   "name": "Käsespätzle",
+   "kategorie": "Pfanne/Auflauf",
+   "zeit_min": 30,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Spätzle, frisch (Kühlregal)",
+     "menge": 500,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [
+      "Ei",
+      "Gluten"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Emmentaler oder Bergkäse, gerieben",
+     "menge": 250,
+     "einheit": "g",
+     "typ": "milch",
+     "basis": false,
+     "allergene": [
+      "Milch"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 3,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Butter",
+     "menge": 30,
+     "einheit": "g",
+     "typ": "milch",
+     "basis": false,
+     "allergene": [
+      "Milch"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Röstzwiebeln oder Schnittlauch",
+     "menge": 1,
+     "einheit": "Handvoll",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [
+      "Gluten"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Zwiebeln in Ringe schneiden und in Butter langsam goldbraun braten.",
+    "Spätzle schichtweise mit Käse in einer Pfanne oder Auflaufform erhitzen, bis der Käse schmilzt (Pfanne: zugedeckt; Ofen: 10–15 Min. bei 200 °C).",
+    "Mit Zwiebeln und Schnittlauch servieren."
+   ],
+   "hinweis": "Dazu passt grüner Salat.",
+   "kern": {
+    "Spätzle, frisch (Kühlregal)": [
+     100,
+     150
+    ]
+   },
+   "ernaehrung": "vegetarisch",
+   "aufwand": "leicht",
+   "allergene": [
+    "Ei",
+    "Gluten",
+    "Milch"
+   ],
+   "allergene_moeglich": [],
+   "laktosefrei": false
+  },
+  {
+   "id": "shakshuka",
+   "name": "Shakshuka",
+   "kategorie": "Pfanne",
+   "zeit_min": 30,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Eier",
+     "menge": 8,
+     "einheit": "Stk",
+     "typ": "ei",
+     "basis": false,
+     "allergene": [
+      "Ei"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "menge": 800,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprika",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Kreuzkümmel gemahlen",
+     "menge": 1,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprikapulver edelsüß",
+     "menge": 1,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Fladenbrot oder Baguette",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [
+      "Gluten"
+     ],
+     "allergene_moeglich": [
+      "Sesam"
+     ]
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Zwiebel und Paprika würfeln, in Öl 5 Min. anbraten, Knoblauch und Gewürze zugeben.",
+    "Tomaten zugeben, 10–15 Min. einkochen lassen.",
+    "Mulden in die Soße drücken, Eier hineinschlagen, zugedeckt 6–8 Min. stocken lassen. Mit Fladenbrot oder Baguette servieren."
+   ],
+   "hinweis": "Pro Person 2 Eier; bei großen Gruppen in mehreren Pfannen.",
+   "kern": {},
+   "ernaehrung": "vegetarisch",
+   "aufwand": "leicht",
+   "allergene": [
+    "Ei",
+    "Gluten"
+   ],
+   "allergene_moeglich": [
+    "Sesam"
+   ],
+   "laktosefrei": true
+  },
+  {
+   "id": "kartoffelgratin",
+   "name": "Kartoffelgratin",
+   "kategorie": "Auflauf",
+   "zeit_min": 75,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Kartoffeln, festkochend",
+     "menge": 1000,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Sahne",
+     "menge": 300,
+     "einheit": "ml",
+     "typ": "milch",
+     "basis": false,
+     "allergene": [
+      "Milch"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Milch",
+     "menge": 200,
+     "einheit": "ml",
+     "typ": "milch",
+     "basis": false,
+     "allergene": [
+      "Milch"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Käse, gerieben",
+     "menge": 100,
+     "einheit": "g",
+     "typ": "milch",
+     "basis": false,
+     "allergene": [
+      "Milch"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Butter",
+     "menge": 20,
+     "einheit": "g",
+     "typ": "milch",
+     "basis": false,
+     "allergene": [
+      "Milch"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Muskat",
+     "menge": null,
+     "einheit": "1 Prise",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Kartoffeln schälen und in dünne Scheiben (3 mm) schneiden. Form mit Knoblauch ausreiben und buttern.",
+    "Kartoffeln einschichten, Sahne und Milch mit Salz, Pfeffer, Muskat würzen und darübergießen, Käse darüber.",
+    "Bei 180 °C Umluft ca. 50–60 Min. backen, bis die Oberfläche goldbraun und die Kartoffeln weich sind."
+   ],
+   "hinweis": "Kartoffeln nicht waschen, die Stärke bindet die Soße.",
+   "kern": {
+    "Kartoffeln, festkochend": [
+     200,
+     300
+    ]
+   },
+   "ernaehrung": "vegetarisch",
+   "aufwand": "leicht",
+   "allergene": [
+    "Milch"
+   ],
+   "allergene_moeglich": [],
+   "laktosefrei": false
+  },
+  {
+   "id": "eierkuchen-apfelmus",
+   "name": "Eierkuchen mit Apfelmus",
+   "kategorie": "Süßspeise",
+   "zeit_min": 30,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Weizenmehl",
+     "menge": 250,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [
+      "Gluten"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Milch",
+     "menge": 500,
+     "einheit": "ml",
+     "typ": "milch",
+     "basis": false,
+     "allergene": [
+      "Milch"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Eier",
+     "menge": 3,
+     "einheit": "Stk",
+     "typ": "ei",
+     "basis": false,
+     "allergene": [
+      "Ei"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zucker",
+     "menge": 1,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Butter oder Öl zum Braten",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "milch",
+     "basis": true,
+     "allergene": [
+      "Milch"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Apfelmus",
+     "menge": 400,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Weizenmehl, Milch, Eier, Zucker und Prise Salz glatt verrühren, 10 Min. quellen lassen.",
+    "Fett in beschichteter Pfanne erhitzen, je eine Kelle Teig dünn verteilen, beidseitig goldgelb backen.",
+    "Mit Apfelmus (oder Zucker/Zimt) servieren."
+   ],
+   "hinweis": "Ergibt ca. 8 Stück. Als Süßspeise; für herzhafte Variante Zucker weglassen.",
+   "kern": {},
+   "ernaehrung": "vegetarisch",
+   "aufwand": "leicht",
+   "allergene": [
+    "Ei",
+    "Gluten",
+    "Milch"
+   ],
+   "allergene_moeglich": [],
+   "laktosefrei": false
+  },
+  {
+   "id": "spinat-frischkaese-pasta",
+   "name": "Pasta mit Spinat-Frischkäse-Soße",
+   "kategorie": "Pasta",
+   "zeit_min": 25,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Penne oder Fusilli",
+     "menge": 400,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [
+      "Gluten"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Blattspinat, TK",
+     "menge": 450,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Frischkäse natur",
+     "menge": 200,
+     "einheit": "g",
+     "typ": "milch",
+     "basis": false,
+     "allergene": [
+      "Milch"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Muskat",
+     "menge": null,
+     "einheit": "1 Prise",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Penne oder Fusilli in Salzwasser kochen.",
+    "Zwiebel und Knoblauch in Öl anbraten, gefrorenen Blattspinat zugeben und auftauen/garen lassen.",
+    "Frischkäse einrühren, mit Salz, Pfeffer, Muskat würzen, Nudeln untermischen; bei Bedarf Nudelwasser zugeben."
+   ],
+   "hinweis": "",
+   "kern": {
+    "Penne oder Fusilli": [
+     80,
+     130
+    ]
+   },
+   "ernaehrung": "vegetarisch",
+   "aufwand": "leicht",
+   "allergene": [
+    "Gluten",
+    "Milch"
+   ],
+   "allergene_moeglich": [],
+   "laktosefrei": false
+  },
+  {
+   "id": "ofengemuese-feta",
+   "name": "Ofengemüse mit Kartoffeln und Feta",
+   "kategorie": "Ofen",
+   "zeit_min": 55,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Kartoffeln, festkochend",
+     "menge": 800,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprika",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zucchini",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Rote Zwiebel",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Feta",
+     "menge": 200,
+     "einheit": "g",
+     "typ": "milch",
+     "basis": false,
+     "allergene": [
+      "Milch"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Olivenöl",
+     "menge": 4,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Oregano, getrocknet",
+     "menge": 1,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Kartoffeln in Spalten schneiden, mit Olivenöl, Salz, Oregano mischen und 20 Min. bei 200 °C backen.",
+    "Paprika, Zucchini und rote Zwiebeln grob schneiden, zugeben, weitere 20 Min. backen.",
+    "Feta zerbröckeln, darüber geben und 5 Min. weiterbacken."
+   ],
+   "hinweis": "",
+   "kern": {
+    "Kartoffeln, festkochend": [
+     150,
+     250
+    ]
+   },
+   "ernaehrung": "vegetarisch",
+   "aufwand": "leicht",
+   "allergene": [
+    "Milch"
+   ],
+   "allergene_moeglich": [],
+   "laktosefrei": false
+  },
+  {
+   "id": "spaghetti-aglio-e-olio",
+   "name": "Spaghetti aglio e olio",
+   "kategorie": "Pasta",
+   "zeit_min": 20,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Spaghetti",
+     "menge": 400,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [
+      "Gluten"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 4,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Olivenöl",
+     "menge": 6,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Chiliflocken",
+     "menge": 1,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Petersilie",
+     "menge": 1,
+     "einheit": "Bund",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Spaghetti in Salzwasser kochen, eine Tasse Nudelwasser aufheben.",
+    "Knoblauch in Scheiben bei kleiner Hitze im Olivenöl sanft goldgelb werden lassen (nicht braun), Chili zugeben.",
+    "Spaghetti und etwas Nudelwasser zugeben, 1 Min. schwenken, Petersilie unterheben."
+   ],
+   "hinweis": "Knoblauch darf nicht verbrennen, sonst bitter.",
+   "kern": {
+    "Spaghetti": [
+     90,
+     130
+    ]
+   },
+   "ernaehrung": "vegan",
+   "aufwand": "leicht",
+   "allergene": [
+    "Gluten"
+   ],
+   "allergene_moeglich": [],
+   "laktosefrei": true
+  },
+  {
+   "id": "pasta-pomodoro",
+   "name": "Spaghetti al Pomodoro",
+   "kategorie": "Pasta",
+   "zeit_min": 30,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Spaghetti",
+     "menge": 400,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [
+      "Gluten"
+     ],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "menge": 800,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Olivenöl",
+     "menge": 3,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Basilikum",
+     "menge": 1,
+     "einheit": "Topf/Bund",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zucker",
+     "menge": 1,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Zwiebel und Knoblauch fein würfeln, in Olivenöl glasig dünsten.",
+    "Tomaten, Zucker, Salz zugeben, 15–20 Min. einkochen lassen.",
+    "Spaghetti kochen, mit der Soße mischen, Basilikum zugeben."
+   ],
+   "hinweis": "Parmesan optional am Tisch (dann nicht vegan).",
+   "kern": {
+    "Spaghetti": [
+     90,
+     130
+    ]
+   },
+   "ernaehrung": "vegan",
+   "aufwand": "leicht",
+   "allergene": [
+    "Gluten"
+   ],
+   "allergene_moeglich": [],
+   "laktosefrei": true
+  },
+  {
+   "id": "rote-linsen-dal",
+   "name": "Rotes Linsen-Dal mit Reis",
+   "kategorie": "Curry",
+   "zeit_min": 30,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Rote Linsen",
+     "menge": 250,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Kokosmilch",
+     "menge": 400,
+     "einheit": "ml",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "menge": 400,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Ingwer, frisch",
+     "menge": 20,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Currypulver",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": [
+      "Sellerie",
+      "Senf"
+     ]
+    },
+    {
+     "name": "Wasser",
+     "menge": 600,
+     "einheit": "ml",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Langkornreis oder Basmati",
+     "menge": 300,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Reis nach Packung kochen.",
+    "Zwiebel, Knoblauch, Ingwer in Öl andünsten, Curry kurz mitrösten.",
+    "Linsen (nicht einweichen), Tomaten, Kokosmilch und Wasser zugeben, 15–20 Min. unter Rühren köcheln, bis die Linsen zerfallen. Salzen und mit Reis servieren."
+   ],
+   "hinweis": "Rote Linsen werden schnell gar; bei Bedarf Wasser nachgießen.",
+   "kern": {
+    "Rote Linsen": [
+     50,
+     90
+    ],
+    "Langkornreis": [
+     60,
+     90
+    ]
+   },
+   "ernaehrung": "vegan",
+   "aufwand": "leicht",
+   "allergene": [],
+   "allergene_moeglich": [
+    "Sellerie",
+    "Senf"
+   ],
+   "laktosefrei": true
+  },
+  {
+   "id": "kichererbsen-curry",
+   "name": "Kichererbsen-Curry",
+   "kategorie": "Curry",
+   "zeit_min": 30,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Kichererbsen (Dose, 400 g)",
+     "menge": 2,
+     "einheit": "Dose",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Kokosmilch",
+     "menge": 400,
+     "einheit": "ml",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "menge": 400,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Blattspinat, TK",
+     "menge": 300,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Currypulver",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": [
+      "Sellerie",
+      "Senf"
+     ]
+    },
+    {
+     "name": "Langkornreis",
+     "menge": 300,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Reis nach Packung kochen.",
+    "Zwiebel und Knoblauch in Öl anbraten, Curry kurz mitrösten.",
+    "Tomaten, Kokosmilch, abgetropfte Kichererbsen und Spinat zugeben, 15 Min. köcheln, abschmecken."
+   ],
+   "hinweis": "Eine Dose Kichererbsen hat ca. 240 g Abtropfgewicht.",
+   "kern": {
+    "Langkornreis": [
+     60,
+     90
+    ]
+   },
+   "ernaehrung": "vegan",
+   "aufwand": "leicht",
+   "allergene": [],
+   "allergene_moeglich": [
+    "Sellerie",
+    "Senf"
+   ],
+   "laktosefrei": true
+  },
+  {
+   "id": "chili-sin-carne",
+   "name": "Chili sin Carne",
+   "kategorie": "Eintopf",
+   "zeit_min": 40,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Kidneybohnen (Dose, 400 g)",
+     "menge": 1,
+     "einheit": "Dose",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Schwarze Bohnen oder weiße Bohnen (Dose, 400 g)",
+     "menge": 1,
+     "einheit": "Dose",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Mais (Dose, 285 g)",
+     "menge": 1,
+     "einheit": "Dose",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprika",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Knoblauchzehe",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "menge": 800,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Tomatenmark",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Paprikapulver edelsüß",
+     "menge": 2,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Kreuzkümmel gemahlen",
+     "menge": 1,
+     "einheit": "TL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Langkornreis",
+     "menge": 300,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Zwiebeln, Knoblauch, Paprika würfeln und in Öl anbraten, Tomatenmark und Gewürze kurz mitrösten.",
+    "Tomaten zugeben, 15 Min. köcheln, dann abgetropfte Bohnen und Mais zugeben und weitere 10 Min. garen.",
+    "Reis kochen, mit Chili servieren."
+   ],
+   "hinweis": "Vegane Variante des Klassikers; für mehr Biss Kürbis- oder Möhrenwürfel zugeben.",
+   "kern": {
+    "Langkornreis": [
+     60,
+     90
+    ]
+   },
+   "ernaehrung": "vegan",
+   "aufwand": "leicht",
+   "allergene": [],
+   "allergene_moeglich": [],
+   "laktosefrei": true
+  },
+  {
+   "id": "linsensuppe",
+   "name": "Linsensuppe",
+   "kategorie": "Suppe",
+   "zeit_min": 50,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Tellerlinsen",
+     "menge": 300,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Möhre",
+     "menge": 2,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Kartoffeln, festkochend",
+     "menge": 300,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Tomatenmark",
+     "menge": 1,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Gemüsebrühe",
+     "menge": 1.5,
+     "einheit": "l",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Essig (Apfel- oder Weißweinessig)",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": [
+      "Sulfite"
+     ]
+    },
+    {
+     "name": "Lorbeerblatt",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Zwiebel würfeln, in Öl anschwitzen, Tomatenmark kurz mitrösten.",
+    "Linsen, Möhren- und Kartoffelwürfel, Brühe und Lorbeer zugeben, 30–35 Min. köcheln.",
+    "Mit Essig, Salz und Pfeffer abschmecken."
+   ],
+   "hinweis": "Tellerlinsen brauchen kein Einweichen. Mit Würstchen ergibt es den Klassiker (dann nicht mehr vegan).",
+   "kern": {
+    "Tellerlinsen": [
+     60,
+     100
+    ]
+   },
+   "ernaehrung": "vegan",
+   "aufwand": "leicht",
+   "allergene": [],
+   "allergene_moeglich": [
+    "Sulfite"
+   ],
+   "laktosefrei": true
+  },
+  {
+   "id": "kartoffel-moehren-suppe",
+   "name": "Kartoffel-Möhren-Suppe",
+   "kategorie": "Suppe",
+   "zeit_min": 35,
+   "portionen_basis": 4,
+   "zutaten": [
+    {
+     "name": "Kartoffeln, mehligkochend",
+     "menge": 600,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Möhre",
+     "menge": 500,
+     "einheit": "g",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Zwiebel",
+     "menge": 1,
+     "einheit": "Stk",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Gemüsebrühe",
+     "menge": 1,
+     "einheit": "l",
+     "typ": "pflanzlich",
+     "basis": false,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Muskat",
+     "menge": null,
+     "einheit": "1 Prise",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pflanzenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "nach Geschmack",
+     "typ": "pflanzlich",
+     "basis": true,
+     "allergene": [],
+     "allergene_moeglich": []
+    }
+   ],
+   "schritte": [
+    "Zwiebel in Öl andünsten, Kartoffel- und Möhrenstücke zugeben.",
+    "Brühe zugeben, 20 Min. weich kochen.",
+    "Pürieren, mit Salz, Pfeffer, Muskat abschmecken."
+   ],
+   "hinweis": "Einlage nach Wunsch: Croûtons oder Kürbiskerne.",
+   "kern": {
+    "Kartoffeln, mehligkochend": [
+     120,
+     200
+    ]
+   },
+   "ernaehrung": "vegan",
+   "aufwand": "leicht",
+   "allergene": [],
+   "allergene_moeglich": [],
+   "laktosefrei": true
+  }
+ ]
+}
