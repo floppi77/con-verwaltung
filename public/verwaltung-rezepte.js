@@ -1,6 +1,13 @@
 // Rezeptsammlung (für alle Cons der Instanz): mitgelieferte Vorlagen und eigene Rezepte mit Allergenen und Zubereitung,
 // Kochanleitung und Allergen-Übersicht. Kochen & Einkaufen übernimmt daraus Rezepte in eine Mahlzeit (picker).
 export const DIET = { fleisch: { ic: '🥩', t: 'mit Fleisch' }, vegetarisch: { ic: '🥕', t: 'vegetarisch' }, vegan: { ic: '🌱', t: 'vegan' } };
+/** „Ergibt ca. 8 Stück“ im Hinweis gilt für die Grundmenge des Rezepts – auf n Personen umrechnen (auch „8–10“). Andere Zahlen bleiben. */
+export function scaleNote(note, base, n) {
+  if (!note || !base || !n || n === base) return note || '';
+  const f = x => String(Math.max(1, Math.round(Number(String(x).replace(',', '.')) * n / base)));
+  return note.replace(/(ergibt\s+(?:ca\.\s*|etwa\s+|rund\s+|circa\s+)?)(\d+(?:[.,]\d+)?)(?:(\s*[–-]\s*)(\d+(?:[.,]\d+)?))?/giu,
+    (_, pre, a, dash, b) => pre + f(a) + (b ? dash + f(b) : ''));
+}
 export const ALLERGEN_NOTE = 'Allergene sind aus den Zutaten abgeleitet – bei Fertigprodukten (Brühe, Gewürzmischungen, Würstchen, Brot …) immer die Packung prüfen.';
 
 export function recipeLibrary(h) {
@@ -48,7 +55,7 @@ export function recipeLibrary(h) {
       '<div class="al"><b>Allergene:</b> ' + esc(al) + '<br><small>' + esc(ALLERGEN_NOTE) + '</small></div>' +
       '<h2>Zutaten</h2><table><tbody>' + scaled(r, n).map(it => '<tr><td class="box">☐</td><td>' + esc(qtyTxt(it.amount, it.unit)) + '</td><td>' + esc(it.name) + (it.pantry ? ' <span class="m">(Vorrat)</span>' : '') + '</td></tr>').join('') + '</tbody></table>' +
       (r.steps.length ? '<h2>Zubereitung</h2><ol>' + r.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' : '') +
-      (r.note ? '<p><b>Hinweis:</b> ' + esc(r.note) + '</p>' : '') + '</body></html>');
+      (r.note ? '<p><b>Hinweis:</b> ' + esc(scaleNote(r.note, r.base, n)) + '</p>' : '') + '</body></html>');
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
   }
 
@@ -90,9 +97,9 @@ export function recipeLibrary(h) {
     const r = lib.recipes.find(x => x.id === openId);
     if (!r) { openId = null; return list(); }
     const n = el('input', { type: 'number', min: 1, max: 500, value: persons, inputmode: 'numeric', 'aria-label': 'Für wie viele Personen', class: 'rl-n' });
-    const ing = el('ul', { class: 'rl-ing' });
-    const draw = () => ing.replaceChildren(...scaled(r, persons).map(it => el('li', null, el('b', { text: qtyTxt(it.amount, it.unit) || '' }), el('span', { text: it.name }),
-      it.pantry ? el('small', { class: 'rl-pantry', text: 'Vorrat' }) : null, it.allergens.length || it.maybe.length ? chips(it.allergens, it.maybe) : null)));
+    const ing = el('ul', { class: 'rl-ing' }), noteEl = r.note ? el('p', { class: 'rl-note' }) : null;
+    const draw = () => { if (noteEl) noteEl.replaceChildren(el('b', { text: 'Hinweis: ' }), scaleNote(r.note, r.base, persons)); ing.replaceChildren(...scaled(r, persons).map(it => el('li', null, el('b', { text: qtyTxt(it.amount, it.unit) || '' }), el('span', { text: it.name }),
+      it.pantry ? el('small', { class: 'rl-pantry', text: 'Vorrat' }) : null, it.allergens.length || it.maybe.length ? chips(it.allergens, it.maybe) : null))); };
     const setN = v => { persons = Math.max(1, Math.min(500, Math.round(Number(v) || 1))); n.value = persons; draw(); };
     n.addEventListener('input', () => { if (n.value) setN(n.value); });
     draw();
@@ -110,7 +117,7 @@ export function recipeLibrary(h) {
           el('small', { class: 'help', text: 'Rezept für ' + r.base + (r.base === 1 ? ' Person' : ' Personen') + ', hochgerechnet und handlich gerundet.' }), ing),
         el('div', { class: 'rl-col' }, el('b', { text: 'Zubereitung' }),
           r.steps.length ? el('ol', { class: 'rl-steps' }, r.steps.map(s => el('li', { text: s }))) : help('Keine Schritte eingetragen.'),
-          r.note ? el('p', { class: 'rl-note' }, el('b', { text: 'Hinweis: ' }), r.note) : null)),
+          noteEl)),
       el('div', { class: 'actions' },
         btn('Bearbeiten', 'btn-soft', () => { edit = { r }; rerender(); }),
         btn('Als Kopie anlegen', 'btn-ghost', () => { edit = { r, copy: true }; rerender(); }),
@@ -179,7 +186,7 @@ export function recipeLibrary(h) {
         el('div', { class: 'recipe-columns', 'aria-hidden': 'true' }, el('span', { text: 'Zutat' }), el('span', { text: 'Menge' }), el('span', { text: 'Einheit' })),
         rows, el('div', null, add)),
       field('Zubereitung', steps, 'Ein Schritt pro Zeile.'),
-      field('Hinweis', note, null, 'freiwillig'),
+      field('Hinweis', note, 'Steht „Ergibt ca. 8 Stück“ darin, rechnet die App die Zahl mit der Personenzahl um.', 'freiwillig'),
       el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost', () => { edit = null; rerender(); }), save));
   }
 

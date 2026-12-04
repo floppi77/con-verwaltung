@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.32.1 – Dezember 2026
+
+- **Rezepte: „Ergibt ca. …“ wird mitgerechnet.** Steht im Hinweis eines Rezepts z. B. „Ergibt ca. 8 Stück“ (Eierkuchen), passt sich die Zahl jetzt der Personenzahl an – in der Rezeptsammlung, beim Drucken, in Kochen & Einkaufen und im Kochplan. Andere Zahlen im Hinweis („Pro Person 2 Eier“) bleiben, wie sie sind. In Kochen & Einkaufen ist der Hinweis auch ohne Zubereitungsschritte aufklappbar.
+
 ## 0.32.0 – Dezember 2026
 
 - **Rezeptsammlung** (Teilnehmende › Rezeptsammlung, für alle Cons der Instanz): 20 Vorlagen – 7 mit Fleisch, 6 vegetarisch, 7 vegan – mit Zutaten, Zubereitung und Allergenen, dazu eigene Rezepte. Suchen, nach Ernährung filtern, „ohne Allergen …“ ausblenden; jedes Rezept für beliebig viele Personen ansehen und drucken. Vorlagen lassen sich ändern (Original wiederherstellbar), kopieren und ausblenden; eigene Rezepte anlegen, ändern, löschen. Auf dem Handy eine Spalte, auf breiten Bildschirmen Kartenraster und Zutaten neben der Zubereitung.

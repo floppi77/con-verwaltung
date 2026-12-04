@@ -4,7 +4,7 @@
 import { aushang, orgaHinweise, themeColors } from './verwaltung-druck.js';
 import { printRecovery, tfaSetup } from './zwei-faktor.js';
 import { problems, textEditor } from './textbausteine.js';
-import { ALLERGEN_NOTE, recipeLibrary } from './verwaltung-rezepte.js';
+import { ALLERGEN_NOTE, recipeLibrary, scaleNote } from './verwaltung-rezepte.js';
 
 export function pinSections(k) {
   const { $, el, api, rootApi, toast, help, field, sw, SLUG } = k;
@@ -599,7 +599,7 @@ export function pinSections(k) {
       return '<div class="rec"><h3>' + esc(r.title) + ' <span class="m">– für ' + n + ' (' + esc(TARGET[r.target]) + ')</span></h3>' +
         (r.allergens.length || r.maybe.length ? '<p class="al">Allergene: ' + esc([r.allergens.join(', '), r.maybe.length ? 'kann enthalten: ' + r.maybe.join(', ') : ''].filter(Boolean).join(' · ')) + '</p>' : '') +
         '<p>' + scaled(r, n).map(it => esc((qtyTxt(it.amount, it.unit) ? qtyTxt(it.amount, it.unit) + ' ' : '') + it.name)).join(' · ') + '</p>' +
-        (r.steps.length ? '<ol>' + r.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>' : '') + (r.note ? '<p class="m">' + esc(r.note) + '</p>' : '') + '</div>'; }).join('');
+        (r.steps.length ? '<ol>' + r.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>' : '') + (r.note ? '<p class="m">' + esc(scaleNote(r.note, r.base, n)) + '</p>' : '') + '</div>'; }).join('');
     w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Kochplan</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:16pt;margin:0 0 6px}h2{font-size:12pt;margin:14px 0 2px}h3{font-size:11pt;margin:8px 0 2px}.rec{border-left:3px solid #ccc;padding-left:8px;margin:6px 0;break-inside:avoid}.al{border:1px solid #e0a040;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0}ol{margin:4px 0 0 18px;padding:0}ul{margin:4px 0 0 18px;padding:0}.m{color:#555}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
       '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>Kochplan und Bestellungen – ' + esc(board.con.name) + '</h1><p class="m">' + esc(ALLERGEN_NOTE) + '</p>' +
       cooking.slots.map(x => '<h2>' + esc(slotTitle(x)) + ' <span class="m">· ' + MODE[x.mode] + ' · ' + eaters(x.day, x.meal, 'alle') + ' essen mit</span></h2>' + (x.note ? '<p>' + esc(x.note) + '</p>' : '') +
@@ -677,7 +677,8 @@ export function pinSections(k) {
           el('div', { class: 'per-h' }, el('b', { text: r.title }), el('small', { text: 'Rezept für ' + r.base + ' → für ' + m + (m === 1 ? ' Person' : ' Personen') + ' (' + TARGET[r.target] + ')' })),
           el('div', { class: 'help', text: scaled(r, m).map(it => (qtyTxt(it.amount, it.unit) ? qtyTxt(it.amount, it.unit) + ' ' : '') + it.name + (it.pantry ? ' (Vorrat)' : '')).join(' · ') || 'Noch keine Zutaten.' }),
           r.allergens.length || r.maybe.length ? el('div', { class: 'rl-inline' }, el('small', { text: 'Allergene:' }), LIB.chips(r.allergens, r.maybe)) : null,
-          r.steps.length ? el('details', { class: 'rl-howto' }, el('summary', { text: 'Zubereitung (' + r.steps.length + ' Schritte)' }), el('ol', { class: 'rl-steps' }, r.steps.map(t => el('li', { text: t }))), r.note ? el('p', { class: 'help', text: r.note }) : null) : null,
+          r.steps.length || r.note ? el('details', { class: 'rl-howto' }, el('summary', { text: r.steps.length ? 'Zubereitung (' + r.steps.length + ' Schritte)' : 'Hinweis' }),
+            r.steps.length ? el('ol', { class: 'rl-steps' }, r.steps.map(t => el('li', { text: t }))) : null, r.note ? el('p', { class: 'help', text: scaleNote(r.note, r.base, m) }) : null) : null,
           el('div', { class: 'actions' }, btn('Bearbeiten', 'btn-ghost btn-sm', () => { recEdit = { day: x.day, meal: x.meal, r }; rerender(); }),
             btn('Löschen', 'btn-ghost btn-sm danger-link', async e => { if (!confirm('Rezept „' + r.title + '“ löschen?')) return; await busy(e.currentTarget, async () => { await api('orga/kochen/rezept-loeschen', { id: r.id }); reload(); }); }))); }),
           pickFor === key ? LIB.picker(lr => { pickFor = null; recEdit = { day: x.day, meal: x.meal, r: null, from: lr }; rerender(); window.scrollTo({ top: 0 }); }, () => { pickFor = null; rerender(); })
@@ -756,7 +757,7 @@ export function pinSections(k) {
         el('div', { class: 'recipe-columns', 'aria-hidden': 'true' }, el('span', { text: itemLabel }), el('span', { text: 'Menge' }), el('span', { text: 'Einheit' })),
         rows, el('div', null, add)),
       general ? null : field('Zubereitung', steps, 'Steht im Kochplan zum Drucken.'),
-      general ? null : field('Hinweis', note, null, 'freiwillig'),
+      general ? null : field('Hinweis', note, 'Steht „Ergibt ca. 8 Stück“ darin, rechnet die App die Zahl auf die Mitessenden um.', 'freiwillig'),
       el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost', () => { recEdit = null; rerender(); }), save));
   }
 
