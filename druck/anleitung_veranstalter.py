@@ -184,7 +184,7 @@ def build():
     y = heading(y, 'Teilnehmende, Konten und Pinnwand', 40 * mm)
     y = bullets(y, [
         '<b>Zugang per Mail:</b> Sobald eine Anmeldung <b>bezahlt</b> ist (kostenlose: sobald bestätigt), kommt automatisch eine Mail mit '
-        'Benutzername und Link zum <b>Passwort-Festlegen</b>. Auf der Pinnwand heißt die Person z. B. „Anna Al.“. Ohne Mailversand: '
+        'Benutzername und Link zum <b>Passwort-Festlegen</b>. Den Benutzernamen können Teilnehmende schon bei der Anmeldung selbst wählen – er dient nur zum Einloggen. Auf der Pinnwand heißt die Person weiter z. B. „Anna Al.“ (Nickname in Klammern). Ohne Mailversand: '
         'Teilnehmende › Anmeldungen › <b>„Zugang schicken“</b> zeigt die Links zum Weitergeben.',
         '<b>Wer darf auf die Pinnwand?</b> Unter <b>Pinnwand › Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt '
         '(oder fest offen/zu). Dann sehen <b>nur Angemeldete, Orga und Admins</b> die Pinnwand; alle anderen bekommen „Einloggen“ bzw. „Teilnehmen“. '

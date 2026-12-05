@@ -14,7 +14,7 @@ import { getMailCfg, mailBudget, mailCfg, saveMailCfg, sendMail, testMail } from
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
 import { qrSvg } from './qr';
 import { themeCss, themeOf, validTheme } from './theme';
-import { accountDelete, accountInfo, accountLogout, accountPassword, accountTfaDisable, accountTfaEnable, accountTfaStart, adminAccountDelete, adminAccountMode, adminAccountReset, adminAccounts } from './module/konten/accounts';
+import { accountDelete, accountInfo, accountLogout, accountPassword, accountUsername, accountTfaDisable, accountTfaEnable, accountTfaStart, adminAccountDelete, adminAccountMode, adminAccountReset, adminAccounts } from './module/konten/accounts';
 
 export const VERSION: string = pkg.version;
 /** Bugs und Wünsche gehen an den Entwickler der Con-Verwaltung. */
@@ -462,6 +462,7 @@ const routes: Record<string, Handler> = {
   /* ---------- Teilnehmer-Konto (Kopfzeile x-account) ---------- */
   'GET /api/konto': async (req, env) => accountInfo(req, env),
   'POST /api/konto/passwort': async (req, env) => accountPassword(req, env),
+  'POST /api/konto/benutzername': async (req, env) => accountUsername(req, env),
   'POST /api/konto/abmelden': async (req, env) => accountLogout(req, env),
   'POST /api/konto/loeschen': async (req, env) => accountDelete(req, env),
   'POST /api/konto/2fa/start': async (req, env) => accountTfaStart(req, env),

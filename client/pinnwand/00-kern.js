@@ -1880,6 +1880,20 @@
     }));
     pwBox.firstChild.append(cur, n1);
     row.append(btn2('Passwort ändern', 'btn-soft', () => { pwBox.hidden = !pwBox.hidden; if (!pwBox.hidden) cur.focus(); }));
+    // Benutzername ändern – nur zum Einloggen; auf der Pinnwand bleibt der Name (Nickname in Klammern)
+    const unBox = el('div'); unBox.hidden = true; unBox.style.cssText = 'display:grid;gap:8px';
+    const un = el('input', 'acct-in'), unPw = el('input', 'acct-in');
+    un.type = 'text'; un.value = a.username || info.username || ''; un.maxLength = 32; un.autocomplete = 'username'; un.setAttribute('autocapitalize', 'none'); un.spellcheck = false; un.setAttribute('aria-label', 'Neuer Benutzername');
+    unPw.type = 'password'; unPw.placeholder = 'Dein Passwort (zur Bestätigung)'; unPw.autocomplete = 'current-password'; unPw.setAttribute('aria-label', 'Passwort zur Bestätigung');
+    unBox.append(el('p', 'help', 'Nur zum Einloggen. Auf der Pinnwand stehst du weiter mit deinem Namen.'), (() => { const r2 = el('div', 'acct-row'); r2.append(un, unPw); return r2; })(), btn2('Benutzernamen speichern', 'btn-primary', async b => {
+      b.disabled = true;
+      try {
+        const r = await backend.accountApi('benutzername', { username: un.value.trim(), password: unPw.value });
+        const acc = backend.account(); if (acc) { acc.username = r.username; ls.set('cv.account', JSON.stringify(acc)); }
+        unPw.value = ''; unBox.hidden = true; toast('Benutzername geändert: ' + r.username); renderAccountSec();
+      } catch (e) { toast(e.message, true, 6000); } finally { b.disabled = false; }
+    }));
+    row.append(btn2('Benutzername ändern', 'btn-soft', () => { unBox.hidden = !unBox.hidden; if (!unBox.hidden) un.focus(); }));
     if (info.tfa.mode !== 'off' && !info.tfa.enabled) row.append(btn2('Zwei-Faktor einrichten', 'btn-soft', async () => {
       const { tfaSetup } = await import('/zwei-faktor.js'); let d;
       d = acctDialog('Zwei-Faktor einrichten', tfaSetup({ post: (path, b) => backend.accountApi(path.replace(/^admin\//, ''), b), toast: m => toast(m), instance: '', onDone: () => { d.close(); toast('Zwei-Faktor ist eingeschaltet.', false, 5000); renderAccountSec(); }, onCancel: () => d.close() }));
@@ -1902,7 +1916,7 @@
     const who = el('div', 'pin-row'), wl = el('div');
     wl.append(el('b', null, info.username), el('small', null, [info.firstName + ' ' + info.lastName, tfaTxt].filter(Boolean).join(' · ')));
     who.append(wl);
-    body.replaceChildren(...[who, notHereMsg ? el('p', 'help', notHereMsg) : null, row, pwBox].filter(Boolean));
+    body.replaceChildren(...[who, notHereMsg ? el('p', 'help', notHereMsg) : null, row, pwBox, unBox].filter(Boolean));
   }
   function renderAccountSecLoggedOut(){ backend.clearAccountLocal(); $('acct-login').hidden = false; $('acct-sec').hidden = true; }
   // Link aus der Zugangs-Mail: …/c/<kürzel>#konto=<token> → Passwort festlegen

@@ -1,5 +1,6 @@
 import type { Env } from '../../env';
 import { modulesOf } from '../../modulkatalog';
+import { usernameFree } from '../konten/accounts';
 import { kickAccess, registrantBoardSession, revokeAccessStmts } from '../konten/accounts';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, settingsOf } from '../../con';
@@ -119,6 +120,8 @@ const allBeds = (types: Map<string, TypeRow> | TypeRow[]) => [...(types instance
 /* ---------- Eingaben prüfen ---------- */
 export interface PersonIn {
   id?: string; firstName: string; lastName: string; nickname: string; email: string | null;
+  /** Wunsch-Benutzername für das Teilnehmer-Konto (nur zum Einloggen, leer = Vorschlag) */
+  usernameWish?: string;
   stay: 'day' | 'night'; days: string[]; lodgingTypeId: string | null; meals: boolean; diet: 'normal' | 'veg' | 'vegan';
   allergies: string; roommateWish: string; minor: boolean; guardian: string;
   /** nur bei Übernachtung: Geschlecht (Pflicht) und Rauchen (freiwillig) – für die Zimmerverteilung */
@@ -134,6 +137,10 @@ function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: 
   const who = i === 0 ? '' : ' (Person ' + (i + 1) + ')';
   const firstName = line(raw.firstName, 40, 'den Vornamen' + who), lastName = line(raw.lastName, 40, 'den Nachnamen' + who);
   const nickname = line(raw.nickname, 8, 'den Nickname' + who, false);
+  // Wunsch-Benutzername (nur mit Teilnehmer-Konten): Format hier, „frei?“ beim Speichern
+  const wishRaw = String(raw.usernameWish ?? '').trim().toLowerCase();
+  if (wishRaw && !/^[a-z0-9äöüß._-]{3,32}$/.test(wishRaw)) fail(400, 'Der Benutzername' + who + ' braucht 3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, ohne Leerzeichen.');
+  const usernameWish = modulesOf(con).konten ? wishRaw : '';
   if (!nickname && settingsOf(con).nameMode === 'nick') fail(400, 'Bitte einen Nickname eingeben' + who + ' – auf der Pinnwand dieser Con steht nur der Nickname.');
   const email = String(raw.email ?? '').trim();
   if (email && (!EMAIL.test(email) || email.length > 254)) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben' + who + '.');
@@ -164,7 +171,7 @@ function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: 
     smoker = raw.smoker === 'ja' || raw.smoker === 'nein' ? raw.smoker : '';
   }
   return {
-    id: raw.id ? String(raw.id) : undefined, firstName, lastName, nickname, email: email || null, stay, days, lodgingTypeId, meals, diet,
+    id: raw.id ? String(raw.id) : undefined, firstName, lastName, nickname, usernameWish, email: email || null, stay, days, lodgingTypeId, meals, diet,
     allergies: multiline(raw.allergies, 300), roommateWish: line(raw.roommateWish, 100, 'den Zimmerwunsch', false), minor, guardian, gender, smoker,
     mealAnswers: answersIn(raw.mealAnswers),
     cookOffers: offersIn(raw.cookOffers),
@@ -264,8 +271,8 @@ const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-
 
 interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number;
   status_ms: number; paid_amount: number | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
-interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string }
-const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, email: r.email, stay: r.stay,
+interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string }
+const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, usernameWish: r.username_wish || '', email: r.email, stay: r.stay,
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish,
   minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {} });
 
@@ -295,7 +302,7 @@ async function view(env: Env, con: ConRow, reg: RegRow) {
       for (const e of cook.filter(x => x.who === 'r:' + r.id && x.kind === modeOf(cs, x.day, x.meal))) {
         for (const sl of slotList) if (p.mealAnswers[sl.id] === true && sl.day === e.day && sl.meal === e.meal) offers[sl.id] = e.text;
       }
-      return { ...p, cookOffers: offers, typeName: p.lodgingTypeId ? tmap.get(p.lodgingTypeId)?.name || '' : '', cost: c.lines[i],
+      return { ...p, cookOffers: offers, hasAccount: !!r.account_id, typeName: p.lodgingTypeId ? tmap.get(p.lodgingTypeId)?.name || '' : '', cost: c.lines[i],
         board: b ? { name: b.name, nickname: b.nickname } : null, boardSuggest: { name: boardNameOf(p.firstName, p.lastName), nickname: [...p.nickname].slice(0, NICK_MAX).join('') } };
     }),
     boardOk: reg.status === 'confirmed' && con.status !== 'archived' && modulesOf(con).konten,
@@ -389,6 +396,7 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   const f = formIn(await readBody(req), s, con, types);
   const cs = cookSettings(con);
   applyMealAnswers(f.persons, await signupPolls(env, con, true), windowOf(s, con).editUntil, undefined, cs);
+  await checkWishes(env, f.persons);
   const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, f.email).first();
   if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern – oder lass dir den Link neu schicken.', { exists: true });
   if (!orga) await recordFail(env, ipKey, 10, 3600e3);
@@ -413,10 +421,30 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   if (status === 'confirmed' && (amount === 0 || helper)) await kickAccess(env, new URL(req.url).origin); // kostenlos: Zugang gleich
   return json({ ok: true, token, status, ref: refText(s, reg.ref_no), mailReady }, 201);
 }
+/** Wunsch-Benutzernamen: noch frei? (Vergeben wird erst beim Anlegen des Kontos – ist er bis dahin weg, gibt es den Vorschlag.) */
+async function checkWishes(env: Env, persons: PersonIn[]) {
+  const seen = new Set<string>();
+  for (const p of persons) {
+    const u = p.usernameWish || ''; if (!u) continue;
+    if (seen.has(u)) fail(409, 'Den Benutzernamen „' + u + '“ habt ihr zweimal gewählt – bitte für jede Person einen eigenen.');
+    seen.add(u);
+    if (!(await usernameFree(env, u))) fail(409, 'Den Benutzernamen „' + u + '“ gibt es schon – bitte einen anderen wählen (oder leer lassen).');
+  }
+}
+/** Öffentlich: Ist ein Wunsch-Benutzername noch frei? (für die Prüfung beim Tippen im Anmeldeformular) */
+export async function usernameCheck(req: Request, env: Env, con: ConRow, url: URL) {
+  if (!modulesOf(con).konten) fail(404, 'Bei dieser Con gibt es keine Teilnehmer-Konten.');
+  const ipKey = 'name-check:' + clientIp(req);
+  await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte kurz warten.');
+  await recordFail(env, ipKey, 120, 600e3); // höchstens 120 Prüfungen in 10 Minuten je Gerät
+  const u = String(url.searchParams.get('u') ?? '').trim().toLowerCase();
+  if (!/^[a-z0-9äöüß._-]{3,32}$/.test(u)) return json({ ok: false, error: '3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich' });
+  return json({ ok: true, free: await usernameFree(env, u) });
+}
 const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null; account_id?: string | null } = {}) =>
-  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(keep.id || crypto.randomUUID(), regId, con.id, i, p.firstName, p.lastName, p.nickname, p.email, p.stay, JSON.stringify(p.days), p.lodgingTypeId,
+  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, username_wish, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(keep.id || crypto.randomUUID(), regId, con.id, i, p.firstName, p.lastName, p.nickname, p.usernameWish || '', p.email, p.stay, JSON.stringify(p.days), p.lodgingTypeId,
       keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null, p.minor ? 1 : 0, p.guardian, keep.account_id ?? null, p.gender, p.smoker, JSON.stringify(p.mealAnswers || {}));
 
 /* ---------- „Meine Anmeldung“ ---------- */
@@ -449,6 +477,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     fail(409, 'Dafür ist kein Platz mehr frei (Personenzahl oder Zimmerart). Bitte wende dich an die Orga.');
   const old = (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ?').bind(reg.id).all<PersonRow>()).results;
   const byId = new Map(old.map(o => [o.id, o]));
+  await checkWishes(env, f.persons.filter(p => { const o = p.id ? byId.get(p.id) : undefined; return !o || (!o.account_id && (o.username_wish || '') !== (p.usernameWish || '')); }));
   applyMealAnswers(f.persons, await signupPolls(env, con, true), w.editUntil, new Map(old.map(o => [o.id, JSON.parse(o.meal_answers || '{}') as Record<string, boolean>])), cookSettings(con));
   const pids = f.persons.map(p => (p.id && byId.has(p.id) ? p.id : crypto.randomUUID()));
   const amount = costOf(s, types, f.persons).total, now = Date.now();

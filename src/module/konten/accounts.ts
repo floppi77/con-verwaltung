@@ -30,7 +30,7 @@ export interface AccountRow {
   pw_hash: string; pw_salt: string; iterations: number; totp_secret: string; totp_pending: string; totp_last: number; totp_recovery: string;
   setup_hash: string; setup_expires: number; created_ms: number; last_login_ms: number;
 }
-interface Registrant { id: string; registration_id: string; con_id: string; first_name: string; last_name: string; nickname: string; email: string | null; person_id: string | null; account_id: string | null; sort: number }
+interface Registrant { id: string; registration_id: string; con_id: string; first_name: string; last_name: string; nickname: string; email: string | null; person_id: string | null; account_id: string | null; sort: number; username_wish?: string }
 interface Reg { id: string; con_id: string; email: string; token_hash: string; status: string; amount: number; amount_override: number | null; paid_ms: number | null; paid_amount: number | null; access_sent_ms: number | null }
 /** people.account_id = REVOKED: Zugang beendet (Storno, Konto gelöscht) – Name bleibt gesperrt, niemand kann ihn per PIN übernehmen. */
 export const REVOKED = '-';
@@ -42,6 +42,11 @@ export const matchKey = (email: string, first: string, last: string) => email.tr
 export { nameCandidates } from '../../names';
 const slug = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
+/** Ist der Benutzername noch frei (Teilnehmer-Konten und Admins)? */
+export async function usernameFree(env: Env, u: string): Promise<boolean> {
+  return !(await env.DB.prepare('SELECT 1 AS x FROM accounts WHERE username = ?').bind(u).first()) && !(await env.DB.prepare('SELECT 1 AS x FROM admins WHERE username = ?').bind(u).first());
+}
+const USERNAME_RE = /^[a-z0-9äöüß._-]{3,32}$/;
 async function freeUsername(env: Env, first: string, last: string): Promise<string> {
   const base = ([slug(first), slug(last)].filter(Boolean).join('.') || 'gast').slice(0, 28).replace(/\.$/, '');
   for (let i = 1; i < 200; i++) {
@@ -75,9 +80,13 @@ async function ensureAccount(env: Env, reg: Reg, r: Registrant): Promise<Account
   const email = (r.email || reg.email).trim().toLowerCase(), key = matchKey(email, r.first_name, r.last_name);
   let a = await env.DB.prepare('SELECT * FROM accounts WHERE match_key = ? ORDER BY created_ms LIMIT 1').bind(key).first<AccountRow>();
   if (!a) {
-    const id = crypto.randomUUID(), now = Date.now(), username = await freeUsername(env, r.first_name, r.last_name);
-    await env.DB.prepare('INSERT INTO accounts (id, username, first_name, last_name, nickname, email, match_key, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, username, r.first_name, r.last_name, r.nickname || '', email, key, now).run();
+    // Wunsch aus dem Anmeldeformular, wenn er (noch) frei ist – sonst Vorschlag vorname.nachname
+    const wish = String(r.username_wish || '').trim().toLowerCase();
+    const id = crypto.randomUUID(), now = Date.now();
+    let username = wish && USERNAME_RE.test(wish) && await usernameFree(env, wish) ? wish : await freeUsername(env, r.first_name, r.last_name);
+    const insert = (u: string) => env.DB.prepare('INSERT INTO accounts (id, username, first_name, last_name, nickname, email, match_key, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, u, r.first_name, r.last_name, r.nickname || '', email, key, now).run();
+    try { await insert(username); } catch (e) { if (!/UNIQUE/i.test(String((e as Error)?.message))) throw e; username = await freeUsername(env, r.first_name, r.last_name); await insert(username); }
     a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first<AccountRow>();
   }
   await env.DB.prepare('UPDATE registrants SET account_id = ? WHERE id = ?').bind(a!.id, r.id).run();
@@ -124,18 +133,21 @@ async function newSetupLink(env: Env, a: AccountRow, origin: string, slugName: s
  */
 async function prepareAccess(env: Env, con: ConRow, reg: Reg, origin: string) {
   const { results } = await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<Registrant>();
-  const out: { first: string; last: string; email: string | null; display: string; username: string; link: string | null }[] = [];
+  const out: { first: string; last: string; email: string | null; display: string; username: string; link: string | null; wishMissed?: boolean; hadAccount?: boolean }[] = [];
   for (const r of results) {
     const a = await ensureAccount(env, reg, r), p = await ensurePerson(env, con.id, a, r);
+    const wish = String(r.username_wish || '').trim().toLowerCase();
     out.push({ first: r.first_name, last: r.last_name, email: r.sort > 0 && r.email ? r.email.toLowerCase() : null, display: p.name, username: a.username,
-      link: a.pw_hash ? null : await newSetupLink(env, a, origin, con.slug) });
+      link: a.pw_hash ? null : await newSetupLink(env, a, origin, con.slug), wishMissed: !!wish && wish !== a.username, hadAccount: !!a.pw_hash });
   }
   return out;
 }
 function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof prepareAccess>>, origin: string, greet: string, forwarded: { first: string; email: string }[], storno = '') {
   const paid = reg.paid_ms !== null && (reg.paid_amount ?? reg.amount_override ?? reg.amount) > 0;
   const lines = people.map(p => '• ' + p.first + ' ' + p.last + ' – auf der Pinnwand: „' + p.display + '“\n' +
-    '  Benutzername: ' + p.username + '\n' +
+    '  Benutzername: ' + p.username + ' (nur zum Einloggen)\n' +
+    (p.wishMissed ? (p.hadAccount ? '  Du hast schon ein Konto – es bleibt bei diesem Benutzernamen (ändern: auf der Pinnwand unter „Anmelden & Benachrichtigungen“).\n'
+      : '  Dein Wunsch war leider schon vergeben – beim Passwort-Festlegen kannst du den Benutzernamen noch ändern.\n') : '') +
     (p.link ? '  Passwort festlegen (einmal, 14 Tage gültig): ' + p.link : '  Du hast schon ein Passwort – einfach anmelden.'));
   return 'Hallo ' + greet + ',\n\n' +
     (paid ? 'deine Zahlung über ' + euro(reg.paid_amount ?? reg.amount_override ?? reg.amount) + ' für ' + con.name + ' ist angekommen – danke!' : 'deine Anmeldung für ' + con.name + ' ist bestätigt.') + '\n\n' +
@@ -428,6 +440,19 @@ export async function accountPassword(req: Request, env: Env) {
   ]);
   await clearFails(env, lk);
   return json({ ok: true });
+}
+/** Benutzername ändern (nur zum Einloggen; der Name auf der Pinnwand bleibt). Mit dem Passwort bestätigt. */
+export async function accountUsername(req: Request, env: Env) {
+  const a = await requireAccount(req, env), b = await readBody(req), lk = 'acct:' + a.username + ':' + clientIp(req);
+  await checkLock(env, lk);
+  if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) { await recordFail(env, lk, 5, 15 * 60e3); fail(403, 'Das Passwort stimmt nicht.'); }
+  const u = validUsername(b.username);
+  if (u === a.username) return json({ ok: true, username: u });
+  if (!(await usernameFree(env, u))) fail(409, 'Den Benutzernamen „' + u + '“ gibt es schon.');
+  try { await env.DB.prepare('UPDATE accounts SET username = ? WHERE id = ?').bind(u, a.id).run(); }
+  catch (e) { if (/UNIQUE/i.test(String((e as Error)?.message))) fail(409, 'Den Benutzernamen „' + u + '“ gibt es schon.'); throw e; }
+  await clearFails(env, lk);
+  return json({ ok: true, username: u });
 }
 export async function accountLogout(req: Request, env: Env) {
   const t = (req.headers.get('x-account') || '').trim();

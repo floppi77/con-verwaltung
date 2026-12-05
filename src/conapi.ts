@@ -26,7 +26,7 @@ import { mailingCreate, mailingOverview, mailingSendNow, mailingTest, decide, re
 import { quickPicksGet, quickPicksSave } from './module/pinnwand/quickpicks';
 import { templateDelete, templateSave, templatesOverview } from './textvars';
 import { accessReset, accessSend, accessSendAll, accountForgot, accountLogin, accountSession, accountSetup, accountSetupCheck } from './module/konten/accounts';
-import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, updateRegistration } from './module/anmeldung/signup';
+import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, usernameCheck, updateRegistration } from './module/anmeldung/signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './module/anmeldung/registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './module/flohmarkt/market';
 import { addMessage, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, seen } from './module/pinnwand/extras';
@@ -126,6 +126,7 @@ const plain: Record<string, H> = {
   'POST anmeldung/meine/storno': cancelRegistration,
   'POST anmeldung/meine/loeschen': deleteRegistration,
   'POST anmeldung/link': resendLink,
+  'GET anmeldung/benutzername': usernameCheck,
   'POST anmeldung/pinnwand': boardAccess,
   'GET people': peopleList,
   'POST name': resolveName,

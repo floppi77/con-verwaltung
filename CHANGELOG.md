@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.38.0 – Dezember 2026
+
+- **Benutzername selbst wählen:** Im Anmeldeformular gibt es je Person das Feld „Benutzername zum Einloggen“ (optional, nur mit Teilnehmer-Konten). Beim Tippen prüft die Seite, ob er noch frei ist. Vergeben wird er, wenn das Konto entsteht (bezahlt bzw. kostenlos) – ist er bis dahin vergeben, gibt es den Vorschlag vorname.nachname, und die Zugangs-Mail sagt das. Wer schon ein Konto hat, behält seinen Benutzernamen.
+- **Benutzername ändern** im eigenen Konto auf der Pinnwand („Anmelden & Benachrichtigungen“), mit dem Passwort bestätigt.
+- Der Benutzername dient nur zum Einloggen: Auf der Pinnwand steht weiter der Name nach der Namensregel der Con, ein Nickname in Klammern. So bleiben z. B. mehrere Sebastians unterscheidbar.
+- Die Zugangs-Mail kennzeichnet den Benutzernamen als „nur zum Einloggen“.
+- Datenbank: Migration `0037_benutzername_wunsch.sql` (rein ergänzend).
+
 ## 0.37.0 – Dezember 2026
 
 - **Pinnwand-Module mit fester Schnittstelle:** Tisch-Chat, Statistik, Essen und Spiele & Flohmarkt (samt Nachrichten) sind eigene Dateien (`public/pinnwand-<modul>.js`). Jedes Modul meldet sich beim Kern an und sieht nur ein festes Kontextobjekt – Werkzeuge, Zugang zur Schnittstelle, lesender Zustand (Tische, Infos, Con vorbei) und Aktionen (neu zeichnen, neu laden). Der Kern ruft Module nur über deren gemeldete Funktionen auf; fehlt ein Modul, passiert dort nichts.

@@ -68,7 +68,7 @@ let form = null;     // bearbeitete Eingaben
 let invite = null;   // Vorbelegung aus einem Einladungslink
 let inviteTok = '';  // Schlüssel dieses Links (Helfer-Einladung: kostenlos)
 const token = () => store.get();
-const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '', minor: false, guardian: '', gender: '', smoker: '', mealAnswers: {}, cookOffers: {} });
+const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', usernameWish: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '', minor: false, guardian: '', gender: '', smoker: '', mealAnswers: {}, cookOffers: {} });
 const rule = stay => F.meals[stay === 'night' ? 'night' : 'day'];
 const daysFor = stay => stay === 'night' ? F.nights : F.days;
 
@@ -121,7 +121,7 @@ async function start() {
 /* ---------- Formular ---------- */
 function showForm(edit) {
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true,
-    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
+    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
     : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   renderForm(edit);
@@ -148,6 +148,33 @@ function renderForm(edit) {
     locked ? inviteLostCard() : null,
     !edit ? linkCard() : null,
   ].filter(Boolean));
+}
+/** Wunsch-Benutzername (nur mit Teilnehmer-Konten): nur zum Einloggen – auf der Pinnwand steht weiter der Name (Nickname in Klammern). */
+function usernameField(p, i) {
+  if (!F.modules || F.modules.konten === false || p.hasAccount) return null;
+  const status = el('p', { class: 'help', 'aria-live': 'polite' });
+  let timer = 0, seq = 0;
+  const check = v => {
+    clearTimeout(timer); status.textContent = ''; status.className = 'help';
+    const u = v.trim().toLowerCase(); if (!u) return;
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      try {
+        const r = await api('anmeldung/benutzername?u=' + encodeURIComponent(u));
+        if (my !== seq) return;
+        status.textContent = !r.ok ? r.error : r.free ? '✓ „' + u + '“ ist noch frei.' : '„' + u + '“ ist schon vergeben – bitte einen anderen wählen.';
+        status.className = 'help ' + (r.ok && r.free ? 'ok-txt' : 'err-txt');
+      } catch { /* Prüfung ist nur eine Hilfe – beim Speichern prüft der Server */ }
+    }, 400);
+  };
+  const input = inp(() => p.usernameWish, v => { p.usernameWish = v.trim(); check(v); }, { max: 32, ac: 'off', ph: 'z. B. ' + ((p.firstName || 'anna').toLowerCase().replace(/[^a-zäöüß0-9]/g, '') || 'anna') + '42' });
+  input.setAttribute('autocapitalize', 'none'); input.setAttribute('spellcheck', 'false');
+  const f = field('Benutzername zum Einloggen', input,
+    'Nur zum Einloggen auf der Pinnwand – angezeigt wirst du dort weiter mit deinem Namen' + (F.nameMode === 'nick' ? ' (Nickname)' : ' (Nickname in Klammern)') + '. Leer = wir schlagen vorname.nachname vor. Vergeben wird er, sobald deine Anmeldung bezahlt ist; beim Passwort-Festlegen kannst du ihn noch ändern.',
+    'optional');
+  f.append(status);
+  if (p.usernameWish) check(p.usernameWish);
+  return f;
 }
 function field(label, input, hint, opt) {
   const id = input.id || ('f' + Math.random().toString(36).slice(2, 8)); input.id = id;
@@ -219,6 +246,7 @@ function personEl(p, i) {
       F.nameMode === 'nick' ? field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen' }), 'Auf der Pinnwand dieser Con steht nur der Nickname – Vor- und Nachname sieht nur die Orga.')
         : field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen' }), 'Auf der Pinnwand stehst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), der Nickname in Klammern dahinter.', 'optional'),
       i > 0 ? field('E-Mail', inp(() => p.email, v => { p.email = v.trim(); }, { type: 'email', max: 254, mode: 'email' }), null, 'optional') : null),
+    usernameField(p, i),
     both ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Wie kommst du?' }),
       el('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Wie kommst du?' + (i ? ' – ' + (p.firstName || 'Person ' + (i + 1)) : '') }, [['night', 'Mit Übernachtung'], ['day', 'Als Tagesgast']].map(([v, t]) =>
         el('label', null, el('input', { type: 'radio', name: 'stay' + i, value: v, checked: p.stay === v, onchange: () => { p.stay = v; p.days = null; rerender(); } }), t)))) : null,
@@ -389,6 +417,7 @@ function showMine(o = {}) {
     ...m.persons.map(p => el('div', { class: 'card vw-sec' },
       el('h3', { text: p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') }),
       el('dl', { class: 'kv' },
+        p.usernameWish && !p.hasAccount ? [el('dt', { text: 'Benutzername (Wunsch)' }), el('dd', { text: p.usernameWish })] : null,
         el('dt', { text: p.stay === 'night' ? 'Übernachtung' : 'Tagesgast' }), el('dd', { text: p.stay === 'night' ? p.typeName + ' · ' + nightsTxt(p.days) : p.days.map(dTxt).join(', ') }),
         rule(p.stay) !== 'none' ? [el('dt', { text: 'Essen' }), el('dd', { text: p.meals ? 'ja' + (p.diet === 'veg' ? ', vegetarisch' : p.diet === 'vegan' ? ', vegan' : '') : 'nein' })] : null,
         p.roommateWish ? [el('dt', { text: 'Zimmerwunsch' }), el('dd', { text: p.roommateWish })] : null,

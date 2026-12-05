@@ -53,3 +53,6 @@ details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex
 .board-form{display:grid;gap:12px;padding:12px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
 .board-form .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
 .board-form input[type=password]{max-width:10em;letter-spacing:.2em}
+
+.help.ok-txt{color:var(--brand-ink)}
+.help.err-txt{color:var(--danger,#c0392b)}

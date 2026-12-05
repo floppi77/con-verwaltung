@@ -31,7 +31,7 @@ Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [O
 - ob du Einladungen zu künftigen Cons möchtest
 
 **Dein Pinnwand-Konto** (sobald deine Anmeldung bestätigt und bezahlt ist):
-- Vor- und Nachname, Nickname, E-Mail-Adresse, Benutzername, dein Passwort (nur als Prüfwert, nie im Klartext), falls eingeschaltet der Schlüssel für die Zwei-Faktor-Anmeldung, wann du dich zuletzt angemeldet hast
+- Vor- und Nachname, Nickname, E-Mail-Adresse, Benutzername (auf Wunsch schon bei der Anmeldung gewählt; er dient nur zum Einloggen und steht nicht auf der Pinnwand), dein Passwort (nur als Prüfwert, nie im Klartext), falls eingeschaltet der Schlüssel für die Zwei-Faktor-Anmeldung, wann du dich zuletzt angemeldet hast
 - auf der Pinnwand erscheinst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), mit Nickname in Klammern
 
 **Auf der Spieltisch-Pinnwand** (wenn du sie nutzt):
