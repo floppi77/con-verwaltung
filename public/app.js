@@ -542,7 +542,7 @@ function renderNewCon(main) {
     el('option', { value: '', text: '– leer beginnen –' }), ...cons.map(x => el('option', { value: x.slug, text: x.name + ' (' + rangeTxt(x) + ')' })));
   const form = el('form', { class: 'card narrow', novalidate: true },
     el('h2', { style: 'margin:0', text: 'Neue Con' }), err,
-    cons.length ? el('div', { class: 'f' }, el('label', { for: 'n-tpl', text: 'Einstellungen übernehmen von' }), tpl, el('p', { class: 'help', text: 'Übernimmt Räume, Untertitel, Logo, Favicon, Farbschema, „Mitspielen nur während der Con“ sowie Zimmerarten und Einstellungen der Anmeldung (ohne Termine). Tische, Personen, Anmeldungen und Nachrichten bleiben bei der alten Con.' })) : null,
+    cons.length ? el('div', { class: 'f' }, el('label', { for: 'n-tpl', text: 'Einstellungen übernehmen von' }), tpl, el('p', { class: 'help', text: 'Übernimmt Räume, Untertitel, Logo, Favicon, Farbschema, „Mitspielen nur während der Con“, die Module sowie Zimmerarten und Einstellungen der Anmeldung (ohne Termine). Tische, Personen, Anmeldungen und Nachrichten bleiben bei der alten Con.' })) : null,
     ...con.nodes,
     el('label', { class: 'f', style: 'display:flex;gap:10px;align-items:center;font-weight:600' }, visible, 'Gleich für alle sichtbar (sonst Entwurf)'),
     el('div', { class: 'row' }, el('a', { class: 'btn btn-ghost', href: '#/', text: 'Abbrechen' }), save));

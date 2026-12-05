@@ -2,7 +2,7 @@ import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 
 // Zusammenspiel der Module und Einstellungen (QA-Lauf 0.38.1): Kalender, Entwurf/Archiv vor der Zugangsseite,
-// Vorlage ohne Stornofrist, Essen aus, wirksamer Stand der Anmeldung, Preiswarnung, Zimmer aus mit bestehenden Übernachtungen.
+// Vorlage ohne Stornofrist, mit Modulen, Essen aus, wirksamer Stand der Anmeldung, Preiswarnung, Zimmer aus mit bestehenden Übernachtungen.
 const call = async (path: string, body?: unknown, o: { token?: string; reg?: string; person?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.' + Math.floor(Math.random() * 200) };
   if (o.token) headers.authorization = 'Bearer ' + o.token;
@@ -75,9 +75,14 @@ it('Zusammenspiel: Kalender, Entwurf/Archiv, Vorlage, Essen aus, Stand der Anmel
   // Vorlage: Stornofrist gehört zur alten Con
   await call('cons/status', { slug: 'zs-27', status: 'active' }, T);
   await save({ freeCancelUntil: day(20) + ' 18:00', cancelNote: 'Danach nur mit Nachrücker.' });
+  await call(C + 'orga/module', { modules: { flohmarkt: false, statistik: false } }, T); // Module kommen mit
   expect((await call('cons', { name: 'Neue Con', slug: 'zs-28', firstDay: day(400), lastDay: day(402), startTime: '14:00', endTime: '13:00', copyFrom: 'zs-27', status: 'active' }, T)).status).toBe(201);
   const s28 = (await call('c/zs-28/orga/anmeldung', undefined, T)).data.settings;
   expect(s28).toMatchObject({ enabled: false, freeCancelUntil: '' });
+  const m28 = (await call('c/zs-28/orga/module', undefined, T)).data.choice;
+  expect(m28).toMatchObject({ flohmarkt: false, statistik: false, pinnwand: true, anmeldung: true, essen: true });
+  expect((await call('c/zs-28/stats', undefined, T)).status).toBe(404);
+  await call(C + 'orga/module', { modules: { flohmarkt: true, statistik: true } }, T);
 
   // Essen aus: keine Essensfragen in der Anmeldung
   const D = 'c/zs-28/';

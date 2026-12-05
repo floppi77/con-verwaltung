@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.38.2 – Dezember 2026
+
+- **Neue Con aus Vorlage** übernimmt jetzt auch die **Module** der alten Con (z. B. Flohmarkt oder Statistik aus). Vorher startete die neue Con immer mit allen Modulen.
+- Entwicklung: Tests laufen mit vitest 5. Vier Tests warten jetzt auf genau die Mail, die sie prüfen – Mails aus dem Hintergrund kommen mit vitest 5 etwas später an. Der Worker selbst ist dadurch unverändert.
+
 ## 0.38.1 – Dezember 2026
 
 Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellungen:

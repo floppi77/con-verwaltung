@@ -517,8 +517,8 @@ const routes: Record<string, Handler> = {
     if (src) {
       let s: Record<string, unknown> = {};
       try { s = JSON.parse(src.settings || '{}'); } catch { /* leer */ }
-      // Zeitangaben, Essenszeiten und Personen gehören zur alten Con; Aussehen, Tischfelder und Namensregel werden übernommen
-      const keep = { signupOnlyDuring: s.signupOnlyDuring, logoUrl: s.logoUrl, faviconUrl: s.faviconUrl, theme: s.theme, tableFields: s.tableFields, ...(s.nameMode === 'nick' ? { nameMode: 'nick' } : {}), ...(s.quickPicks ? { quickPicks: s.quickPicks } : {}) };
+      // Zeitangaben, Essenszeiten und Personen gehören zur alten Con; Aussehen, Tischfelder, Namensregel und Module werden übernommen
+      const keep = { signupOnlyDuring: s.signupOnlyDuring, logoUrl: s.logoUrl, faviconUrl: s.faviconUrl, theme: s.theme, tableFields: s.tableFields, ...(s.nameMode === 'nick' ? { nameMode: 'nick' } : {}), ...(s.quickPicks ? { quickPicks: s.quickPicks } : {}), ...(s.modules && typeof s.modules === 'object' ? { modules: s.modules } : {}) };
       stmts.push(env.DB.prepare('UPDATE cons SET settings = ?, subtitle = CASE WHEN subtitle = \'\' THEN ? ELSE subtitle END WHERE id = ?').bind(JSON.stringify(keep), src.subtitle, id));
       stmts.push(env.DB.prepare('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) SELECT lower(hex(randomblob(16))), ?, name, name_key, hint, sort FROM rooms WHERE con_id = ?').bind(id, src.id));
       stmts.push(...await copyRegistrationSetup(env, src.id, id, c.slug));

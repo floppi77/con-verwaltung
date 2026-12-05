@@ -164,7 +164,7 @@ def build():
         ('Darunter', 'E-Mail-Versand (einrichten/ändern), Hinweise zu Updates und das Farbschema der Startseite.'),
     ])
     y = text(y, '<b>Neue Con:</b> „+ Neue Con“, Name, Kürzel für die Adresse (z. B. sommertreffen-2027), Zeitraum. Unter <b>„Einstellungen übernehmen von“</b> '
-                'eine frühere Con wählen – dann kommen Räume, Aussehen, Schnellauswahl und Anmelde-Einstellungen mit (keine Personen, keine Anmeldungen).')
+                'eine frühere Con wählen – dann kommen Räume, Aussehen, Schnellauswahl, Module und Anmelde-Einstellungen mit (keine Personen, keine Anmeldungen).')
 
     # ---------- Verwaltung ----------
     y = heading(y, 'Die Verwaltung: fünf Gruppen', 50 * mm)
