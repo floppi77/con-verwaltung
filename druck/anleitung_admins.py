@@ -208,7 +208,8 @@ def build():
         '<b>„Wer darf sich anmelden?“</b>: <b>Alle</b> (wer die Adresse kennt), <b>Nur mit Einladung</b> oder <b>Erst Einladung, dann alle</b> – ab „Für alle offen ab“ '
         'öffnet sich die Anmeldung von selbst für die restlichen Plätze; ein paar Tage vorher bekommen Eingeladene ohne Anmeldung eine <b>Erinnerung</b>. Ohne Einladungslink sieht man nur einen Hinweis (mit „Einladung verloren?“); '
         'eine Einladung gilt für eine Anmeldung. Die Orga kann immer selbst eintragen.',
-        '<b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verteilen (bei „Nur mit Einladung“: Einladungen verschicken).',
+        '<b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verteilen (bei „Nur mit Einladung“: Einladungen verschicken). '
+        'Darunter zeigt <b>„Stand“</b>, was Teilnehmende gerade sehen – offen bis …, öffnet am …, nur mit Einladung oder „noch Entwurf“.',
         '<b>Einladungen</b> (Teilnehmende): an frühere Teilnehmende (nur mit deren Einwilligung) oder von Hand an einzelne Adressen – '
         'mit dem Haken <b>„Helfer, ohne Kosten“</b>, wenn jemand nichts zahlen soll. Vor dem Versand zeigt eine <b>Prüfseite</b>, was die Anmeldung abfragt '
         '(mit „ändern“) und was noch fehlt; erst dort „Jetzt verschicken“.',
@@ -280,7 +281,8 @@ def build():
         ('PIN vergessen (ohne Konto)', 'Mit hinterlegter E-Mail selbst über „PIN vergessen?“. Sonst <b>Pinnwand › Personen &amp; PINs</b> › Person › '
                                        '„Neue PIN setzen“ und der Person persönlich sagen.'),
         ('Pinnwand nur für Angemeldete?', '<b>Pinnwand › Personen &amp; PINs › „Wer darf auf die Pinnwand?“</b>: automatisch (zu, sobald es eine '
-                                          'Anmeldung gibt), fest zu oder fest offen. Zu: Inhalte sehen nur Angemeldete, Orga und Admins, alle anderen „Einloggen“/„Teilnehmen“. Helfer ohne Anmeldung dort mit „Person anlegen“.'),
+                                          'Anmeldung gibt), fest zu oder fest offen. Zu: Inhalte sehen nur Angemeldete, Orga und Admins, alle anderen „Einloggen“/„Teilnehmen“. Helfer ohne Anmeldung dort mit „Person anlegen“. '
+                                          'Wer den Zugang verliert (storniert, gelöscht), fliegt auch aus der Live-Verbindung. Kalender-Links einzelner Partien gehen ohne Anmeldung.'),
         ('Jemand ohne Handy', 'Am Tisch „Mitspieler“ › aus der Liste wählen. Nicht in der Liste: erst „Person anlegen“.'),
         ('Falscher Name, Doppeleintrag', '<b>Personen &amp; PINs</b> › Person › „Name ändern“ bzw. „Person löschen“ (Tische der Person bleiben).'),
         ('Mail geht nicht raus', 'Startseite › E-Mail-Versand: Testmail schicken – die Meldung sagt, was fehlt (z. B. Passwort, Absender). Über der Tagesgrenze folgt der Rest am nächsten Tag.'),

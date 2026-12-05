@@ -16,6 +16,8 @@ export class ConHub extends DurableObject<Env> {
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Nur WebSocket.', { status: 426 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
+    // Beim Verbinden geprüft (conapi.ts): Orga/Admin oder angemeldete Person dieser Con – bekommt auch bei geschlossener Pinnwand die Daten
+    pair[1].serializeAttachment({ viewer: req.headers.get('x-cv-viewer') === '1', persons: [] });
     const rev = Number(new URL(req.url).searchParams.get('rev')) || 0;
     pair[1].send(JSON.stringify({ hello: true, rev }));
     return new Response(null, { status: 101, webSocket: pair[0] });
@@ -25,21 +27,34 @@ export class ConHub extends DurableObject<Env> {
    * geht höchstens eine Nachricht pro Sekunde raus – immer mit dem neuesten Stand. Spart den Handys mobile Daten.
    */
   private pending: string | null = null;
+  private pendingClosed = false;
   private lastSent = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  async notify(rev: number, payload?: string): Promise<number> {
-    this.pending = payload || JSON.stringify({ rev });
+  async notify(rev: number, payload?: string, closed = false): Promise<number> {
+    this.pending = payload || JSON.stringify({ rev }); this.pendingRev = rev; this.pendingClosed = closed;
     const wait = this.lastSent + 1000 - Date.now();
     if (wait <= 0) return this.flush();
     if (!this.timer) this.timer = setTimeout(() => { this.timer = null; this.flush(); }, wait);
     return 0;
   }
+  private pendingRev = 0;
   private flush(): number {
     const msg = this.pending; this.pending = null;
     if (!msg) return 0;
     this.lastSent = Date.now();
     const all = this.ctx.getWebSockets();
-    for (const ws of all) { try { ws.send(msg); } catch { /* geschlossen */ } }
+    // Geschlossene Pinnwand: volle Daten nur an berechtigte Geräte; alle anderen nur „neu laden“ (→ Zugangsseite)
+    const bare = JSON.stringify({ rev: this.pendingRev });
+    for (const ws of all) {
+      const att = ws.deserializeAttachment() as { viewer?: boolean } | null;
+      try { ws.send(this.pendingClosed && !att?.viewer ? bare : msg); } catch { /* geschlossen */ }
+    }
+    return all.length;
+  }
+  /** Zugang beendet (Storno, gelöscht): alle Geräte neu verbinden lassen – dabei wird die Berechtigung neu geprüft. */
+  async reauth(): Promise<number> {
+    const all = this.ctx.getWebSockets();
+    for (const ws of all) { try { ws.close(4001, 'Zugang neu prüfen'); } catch { /* schon zu */ } }
     return all.length;
   }
   /** Nur an die Geräte der genannten Personen: „Du hast eine neue Nachricht“ (ohne Inhalt). */
@@ -56,7 +71,7 @@ export class ConHub extends DurableObject<Env> {
     // Die App meldet, welche Personen auf diesem Gerät angemeldet sind (Personen-IDs sind ohnehin öffentlich).
     try {
       const m = JSON.parse(String(msg));
-      if (Array.isArray(m.persons)) ws.serializeAttachment({ persons: m.persons.slice(0, 10).map(String) });
+      if (Array.isArray(m.persons)) { const att = (ws.deserializeAttachment() || {}) as { viewer?: boolean }; ws.serializeAttachment({ viewer: !!att.viewer, persons: m.persons.slice(0, 10).map(String) }); }
     } catch { /* unbekannt */ }
   }
   /** Push an alle Geräte der Con (z. B. Mitteilung der Orga). Je Gerät einmal; in Portionen über Alarme verschickt. */

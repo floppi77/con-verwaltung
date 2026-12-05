@@ -1,6 +1,6 @@
 import type { Env } from './env';
 import { withModules } from './modules';
-import { CLOSED_VIEW_MSG, viewerOk } from './con';
+import { CLOSED_VIEW_MSG, authViewer, boardClosed, viewerOk } from './con';
 import { loadRegSettings } from './module/anmeldung/registration';
 import { inviteOnly, stateOf, windowOf } from './module/anmeldung/signup';
 import { whenText, zonedMs } from './tz';
@@ -156,14 +156,22 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   // Ausgeschaltetes Modul: Adressen antworten nicht (Daten bleiben erhalten)
   const mod = routeModule(rest);
   if (mod && !modulesOf(con)[mod]) throw new ApiError(404, MODULE_OFF_MSG(mod), { moduleOff: mod });
+  // Entwurf und Archiv vor der Zugangsseite: ein Entwurf „gibt es nicht“ (verrät keinen Namen), ein Archiv ist „vorbei“
+  if (req.method === 'GET' && VIEW.test(rest) && con.status !== 'active') {
+    // Orga/Admin auch über ?o= (Live-Verbindung: ein WebSocket kann keine Kopfzeilen schicken)
+    const o = url.searchParams.get('o'), who = await orgaOf(o && !req.headers.get('authorization') ? new Request(req.url, { headers: { authorization: 'Bearer ' + o } }) : req, env, con);
+    if (con.status === 'draft' && !who.orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
+    if (con.status === 'archived' && !who.admin) throw new ApiError(410, ARCHIVED_MSG, { archived: true });
+  }
   // Geschlossene Pinnwand: Inhalte nur für Angemeldete, Orga und Admins – alle anderen bekommen die Zugangsseite
   if (req.method === 'GET' && VIEW.test(rest) && !(await viewerOk(req, env, con, url)))
     throw new ApiError(401, CLOSED_VIEW_MSG, { closed: true, gate: await gateInfo(env, con) });
   // Live-Verbindung (WebSocket) zum Durable Object dieser Con
-  if (rest === 'live' && req.method === 'GET') {
-    if (con.status === 'draft' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
-    if (con.status === 'archived' && !(await orgaOf(req, env, con)).admin) throw new ApiError(410, ARCHIVED_MSG, { archived: true });
-    return env.HUB.get(env.HUB.idFromName(con.id)).fetch(req);
+  if (rest === 'live' && req.method === 'GET') { // Entwurf/Archiv/Zugang sind oben schon geprüft (live gehört zu VIEW)
+    // Berechtigung für die Live-Daten bei geschlossener Pinnwand gleich beim Verbinden festhalten
+    const fwd = new Request(req, { headers: new Headers(req.headers) });
+    fwd.headers.set('x-cv-viewer', (await authViewer(req, env, con, url)) ? '1' : '0');
+    return env.HUB.get(env.HUB.idFromName(con.id)).fetch(fwd);
   }
   const res = await withModules(req, env, { kind: 'con', path: rest, con }, () => route(req, env, url, con, rest));
   if (req.method === 'POST' && res.ok) {
@@ -172,8 +180,9 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   }
   return res;
 }
-/** Lesende Adressen mit Inhalten der Pinnwand (bei geschlossener Pinnwand nur für Angemeldete). */
-const VIEW = /^(board|live|stats|games|market|people|meals|ics\/|chat\/unread|dm\/inbox)(\/|$|\?)/;
+/** Lesende Adressen mit Inhalten der Pinnwand (bei geschlossener Pinnwand nur für Angemeldete).
+ *  Nicht dabei: ics/<tisch> – ein normaler Link ohne Anmeldung (Kalender-App), enthält nur diesen einen Tisch, die Kennung ist nicht zu erraten. */
+const VIEW = /^(board|live|stats|games|market|people|meals|chat\/unread|dm\/inbox)(\/|$|\?)/;
 /** Für die Zugangsseite: Name der Con, ob und wann man sich anmelden kann, ob Einloggen mit Benutzername geht. */
 async function gateInfo(env: Env, con: ConRow) {
   const mods = modulesOf(con), s = await loadRegSettings(env, con), w = windowOf(s, con), st = stateOf(s, con);
@@ -196,8 +205,8 @@ async function notify(env: Env, conId: string) {
     if (!con) return;
     // Pinnwand einmal bauen und über die Live-Verbindung an alle schicken (ausgehend kostenlos) – die Geräte müssen nicht nachfragen.
     const b = JSON.stringify({ rev: con.rev, board: await buildBoard(env, con) });
-    const stub = env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notify(rev: number, payload?: string): Promise<number> };
-    await stub.notify(con.rev, b.length < 900_000 ? b : undefined);
+    const stub = env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notify(rev: number, payload?: string, closed?: boolean): Promise<number> };
+    await stub.notify(con.rev, b.length < 900_000 ? b : undefined, await boardClosed(env, con));
   } catch (e) { console.error('notify', e); }
 }
 

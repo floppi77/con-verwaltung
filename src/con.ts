@@ -68,6 +68,10 @@ export async function boardClosed(env: Env, c: ConRow): Promise<boolean> {
  */
 export async function viewerOk(req: Request, env: Env, con: ConRow, url?: URL): Promise<boolean> {
   if (!(await boardClosed(env, con))) return true;
+  return authViewer(req, env, con, url);
+}
+/** Berechtigt unabhängig vom Zustand der Pinnwand: Orga/Admin oder gültige Anmeldung einer Person dieser Con. */
+export async function authViewer(req: Request, env: Env, con: ConRow, url?: URL): Promise<boolean> {
   if ((await orgaOf(req, env, con)).orga) return true;
   // Live-Verbindung: Orga- bzw. Admin-Zugang als ?o= (ein WebSocket kann keine Kopfzeilen schicken)
   const o = url?.searchParams.get('o');
@@ -77,6 +81,17 @@ export async function viewerOk(req: Request, env: Env, con: ConRow, url?: URL): 
     if (await env.DB.prepare('SELECT 1 AS x FROM person_sessions WHERE token_hash = ? AND con_id = ?').bind(await sha256Hex(t), con.id).first()) return true;
   }
   return false;
+}
+/** Zugang beendet: Live-Verbindungen dieser Cons neu prüfen lassen (Geräte verbinden sich neu). Nur bei geschlossener Pinnwand –
+ *  bei offener darf ohnehin jeder mitlesen. Fehler hier halten nichts auf. */
+export async function reauthLive(env: Env, conIds: string[]) {
+  for (const id of [...new Set(conIds)]) {
+    try {
+      const c = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(id).first<ConRow>();
+      if (!c || !(await boardClosed(env, c))) continue;
+      await (env.HUB.get(env.HUB.idFromName(id)) as unknown as { reauth(): Promise<number> }).reauth();
+    } catch (e) { console.error('reauth', e); }
+  }
 }
 export const CLOSED_VIEW_MSG = 'Diese Pinnwand sehen nur angemeldete Teilnehmende. Bitte einloggen.';
 export const CLOSED_MSG = 'Diese Pinnwand ist nur für angemeldete Teilnehmende: Melde dich mit Benutzername und Passwort an – die Zugangsdaten kommen per Mail, sobald deine Anmeldung bezahlt ist. Ohne Anmeldung (z. B. Helfer): bitte die Orga fragen.';

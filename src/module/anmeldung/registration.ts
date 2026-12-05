@@ -2,7 +2,7 @@ import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, range, requireOrga, settingsOf } from '../../con';
 import { line, multiline, nameKey } from '../../rules';
-import { zonedMs } from '../../tz';
+import { whenText, zonedMs } from '../../tz';
 import { reminderInfo } from '../einladungen/invites';
 import { noteChanges } from '../protokoll/protokoll';
 import { modulesOf } from '../../modulkatalog';
@@ -181,6 +181,11 @@ export function regWarnings(s: RegSettings, types: { beds: number; count: number
   if (s.overnight && types.length && !types.some(t => t.count > 0)) w.push('Die Zimmerarten haben noch keine Zimmer (Anzahl 0).');
   const nightRule = mealRule(s, 'night'), dayRule = mealRule(s, 'day');
   if (s.overnight && singleNightPrice(s) && !s.prices.night) w.push('Preis pro Nacht (Verpflegung & Preise) steht noch auf 0 €.');
+  // Preis je Zimmerart: eine Art ohne Preis, während andere etwas kosten – wahrscheinlich vergessen
+  if (s.overnight && !singleNightPrice(s)) {
+    const withRooms = types.filter(t => t.count > 0), free = withRooms.filter(t => !t.priceNight);
+    if (free.length && free.length < withRooms.length) w.push('Preis pro Nacht fehlt bei ' + free.map(t => t.name).join(', ') + ' (Verpflegung & Preise) – andere Zimmerarten kosten etwas.');
+  }
   if (s.overnight && nightRule === 'optional') {
     if (singleNightPrice(s) ? !s.prices.nightMeals : types.some(t => t.count > 0 && !t.priceNightMeals))
       w.push('Übernachtung mit Verpflegung: ' + (singleNightPrice(s) ? 'der Preis fehlt' : 'Preis fehlt bei ' + types.filter(t => t.count > 0 && !t.priceNightMeals).map(t => t.name).join(', ')) + ' (Verpflegung & Preise).');
@@ -263,7 +268,25 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
     reminder: await reminderInfo(env, con, settings),
     // wirksame Module: die Verwaltung blendet Bereiche ausgeschalteter Module aus
     modules: modulesOf(con),
+    // was Teilnehmende gerade sehen (gespeicherter Stand, mit Modulen und Zeitraum)
+    regStatus: regStatusOf(await loadRegSettings(env, con), con),
   });
+}
+
+/** Wirksamer Stand der Anmeldung in einem Satz – für die Zeile unter „Anmeldung ist offen“. */
+function regStatusOf(s: RegSettings, con: ConRow, now = Date.now()) {
+  const tz = con.time_zone, r = range(con), at = (v: string) => v ? zonedMs(v.slice(0, 10), v.slice(11), tz) : 0;
+  const opens = at(s.opensAt), closes = at(s.closesAt) || r.startMs, pub = s.access === 'phase' ? at(s.publicFrom) : 0;
+  const state = !s.enabled ? 'disabled' : opens && now < opens ? 'before' : now >= closes ? 'closed' : 'open';
+  const until = (s.closesAt ? 'bis ' + whenText(closes, tz) : 'bis zum Beginn der Con');
+  const who = s.access === 'invite' ? ' – nur mit Einladung'
+    : s.access === 'phase' && pub && now < pub ? ' – zurzeit nur mit Einladung, für alle ab ' + whenText(pub, tz) : '';
+  const draft = con.status === 'draft' ? ' Die Con ist noch ein Entwurf: Die Anmeldeseite ist erst nach dem Veröffentlichen erreichbar.' : '';
+  const text = state === 'disabled' ? 'Gerade aus: Niemand sieht das Formular.'
+    : state === 'before' ? 'Eingeschaltet, öffnet am ' + whenText(opens, tz) + ' (' + until + ')' + who + '.'
+    : state === 'closed' ? (s.closesAt ? 'Geschlossen: Anmeldeschluss war ' + whenText(closes, tz) + '.' : 'Geschlossen: Die Con hat begonnen.')
+    : 'Gerade offen ' + until + who + '.';
+  return { state, text: text + draft };
 }
 
 export async function saveRegSettings(req: Request, env: Env, con: ConRow) {

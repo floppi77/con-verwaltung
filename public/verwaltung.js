@@ -296,6 +296,9 @@ const ACCESS_HELP = {
 };
 function accessField() {
   const a = draft.access || 'all';
+  if (!mods().einladungen) return el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Wer darf sich anmelden?' }),
+    help('Alle, die die Adresse der Anmeldeseite kennen. „Nur mit Einladung“ geht mit dem Modul „Einladungen“ (Con › Module).' +
+      (a !== 'all' ? ' Gespeichert ist „' + (ACCESS.find(x => x[0] === a) || [, a])[1] + '“ – das gilt wieder, sobald das Modul an ist.' : '')));
   return el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'acc-lbl', text: 'Wer darf sich anmelden?' }),
     (g => { g.setAttribute('aria-labelledby', 'acc-lbl'); return g; })(seg('access', ACCESS, () => a, v => { draft.access = v; if (v !== 'phase') draft.publicFrom = ''; })),
     help(ACCESS_HELP[a]),
@@ -315,6 +318,16 @@ function remindField() {
     (g => { g.setAttribute('aria-labelledby', 'rem-lbl'); return g; })(seg('remind', REMIND.map(([v, t]) => [String(v), t]), () => String(d), v => { draft.remindDays = Number(v); })),
     help('Eingeladene, die sich noch nicht angemeldet haben, bekommen so lange vor „Für alle offen ab“ eine Mail: Bis dahin ist die Anmeldung nur für Eingeladene offen, danach für alle. Mit ihrem Link, jede Person nur einmal. ' + st));
 }
+/** Zahlen oben in Anmeldungen zählen Personen, die Liste darunter Anmeldungen. */
+const pers = n => n + (n === 1 ? ' Person' : ' Personen');
+/** Was Teilnehmende gerade sehen – aus dem gespeicherten Stand (Schalter, Zeitraum, Einladungen, Entwurf). */
+function regStatusLine() {
+  const r = data.regStatus;
+  if (!r) return null;
+  const dot = { open: '🟢', before: '🟡', closed: '🔴', disabled: '⚪' }[r.state] || '⚪';
+  return el('p', { class: 'help', role: 'status' }, el('span', { 'aria-hidden': 'true', text: dot + ' ' }),
+    el('b', { text: dirty() ? 'Gespeicherter Stand: ' : 'Stand: ' }), r.text);
+}
 /* Anmeldung allgemein */
 function secGeneral() {
   const c = data.counts || {}, total = (c.pending || 0) + (c.confirmed || 0) + (c.waitlist || 0) + (c.ghost || 0);
@@ -322,9 +335,10 @@ function secGeneral() {
   return el('div', { class: 'vw-sec' },
     el('div', { class: 'card vw-sec' },
       sw('Anmeldung ist offen', 'Solange aus, sieht niemand das Formular. Die Orga kann trotzdem alles vorbereiten.', () => draft.enabled, v => { draft.enabled = v; }),
+      regStatusLine(),
       sw('Plätze vergibt die Orga', onOff(draft.admission !== 'auto',
           'Wer sich anmeldet, bekommt nur eine Eingangsbestätigung. Unter Teilnehmende › Anmeldungen wählst du aus, wer kommen kann (Zusage mit Zahlungsaufforderung) und wer auf die Warteliste kommt.',
-          'Automatisch: angemeldet, solange Plätze frei sind, danach Warteliste.'),
+          'Wer sich anmeldet, ist automatisch dabei, solange Plätze frei sind – danach Warteliste.'),
         () => draft.admission !== 'auto', v => { draft.admission = v ? 'orga' : 'auto'; }),
       accessField(),
       regLink(),
@@ -347,7 +361,7 @@ function secGeneral() {
           ? 'Plätze automatisch: Wer nicht mehr passt (Betten bzw. Tagesgäste des Tages voll), kommt auf die Warteliste – bis zu so vielen Personen. 0 = keine Warteliste. Ist auch sie voll, ist keine Anmeldung mehr möglich; die Seite zeigt eine Entschuldigung („ausgebucht“).'
           : 'Gilt nur, wenn „Plätze vergibt die Orga“ aus ist. Jetzt wählst du selbst aus, wer auf die Warteliste kommt.', 'leer = unbegrenzt, 0 = keine'),
       el('div', { class: 'stat' }, total
-        ? [c.pending ? el('span', { text: c.pending + ' eingegangen' }) : null, el('span', { text: (c.confirmed || 0) + ' bestätigt' }), el('span', { text: (c.waitlist || 0) + ' auf der Warteliste' }), c.ghost ? el('span', { text: c.ghost + ' geghostet' }) : null, c.cancelled ? el('span', { text: c.cancelled + ' storniert' }) : null]
+        ? [c.pending ? el('span', { text: pers(c.pending) + ' eingegangen' }) : null, el('span', { text: pers(c.confirmed || 0) + ' bestätigt' }), el('span', { text: pers(c.waitlist || 0) + ' auf der Warteliste' }), c.ghost ? el('span', { text: pers(c.ghost) + ' geghostet' }) : null, c.cancelled ? el('span', { text: pers(c.cancelled) + ' storniert' }) : null]
         : el('span', { text: 'Noch keine Anmeldungen' }))),
     el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Verwendungszweck' }),
@@ -605,12 +619,12 @@ function secRegs() {
   return el('div', { class: 'vw-sec' },
     el('div', { class: 'card vw-sec' },
       el('div', { class: 'stat' },
-        S.persons.pending ? el('span', { class: 'allergy', text: S.persons.pending + ' eingegangen – Zusage oder Warteliste fehlt' }) : null,
-        el('span', { text: S.persons.confirmed + ' angemeldet' }),
+        S.persons.pending ? el('span', { class: 'allergy', text: pers(S.persons.pending) + ' eingegangen – Zusage oder Warteliste fehlt' }) : null,
+        el('span', { text: pers(S.persons.confirmed) + ' angemeldet' }),
         list.nightPlaces ? el('span', { text: 'Übernachtung ' + list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night').length + ' / ' + list.nightPlaces }) : null,
         S.genders && (S.genders.m || S.genders.w || S.genders.d || S.genders.unknown) ? el('span', { text: 'Übernachtung: ' + [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? S.genders.unknown + ' ohne Angabe' : '', S.smokers ? S.smokers + ' Raucher' : ''].filter(Boolean).join(' · ') }) : null,
-        el('span', { text: S.persons.waitlist + ' Warteliste' }),
-        S.persons.ghost ? el('span', { text: S.persons.ghost + ' geghostet' }) : null,
+        el('span', { text: pers(S.persons.waitlist) + ' auf der Warteliste' }),
+        S.persons.ghost ? el('span', { text: pers(S.persons.ghost) + ' geghostet' }) : null,
         list.nights.length ? el('span', { text: 'Nächte: ' + list.nights.map((n, i) => fmtDate(n).split(',')[0] + ' ' + S.perNight[i]).join(' · ') }) : null,
         S.perDay.some(Boolean) ? el('span', { text: 'Tagesgäste: ' + list.days.map((d, i) => fmtDate(d).split(',')[0] + ' ' + S.perDay[i]).join(' · ') }) : null,
         S.meals.total ? el('span', { text: 'Essen ' + S.meals.total + ' (veg. ' + S.meals.veg + ', vegan ' + S.meals.vegan + ')' }) : null,
@@ -618,7 +632,7 @@ function secRegs() {
         S.helpers ? el('span', { text: S.helpers + ' Helfer' }) : null,
         S.allergies ? el('span', { class: 'allergy', text: '🌾 ' + S.allergies + ' mit Allergie' }) : null,
         el('span', { text: 'Bezahlt ' + euroTxt(S.money.paid) + ' von ' + euroTxt(S.money.due) + (S.money.openCount ? ' · ' + S.money.openCount + ' offen' : '') })),
-      list.accessOpen ? el('div', { class: 'warn', role: 'note' }, el('span', { text: list.accessOpen + (list.accessOpen === 1 ? ' bezahlte Anmeldung hat' : ' bezahlte Anmeldungen haben') + ' noch keinen Pinnwand-Zugang (von vor den Konten). ' }),
+      list.accessOpen && mods().konten ? el('div', { class: 'warn', role: 'note' }, el('span', { text: list.accessOpen + (list.accessOpen === 1 ? ' bezahlte Anmeldung hat' : ' bezahlte Anmeldungen haben') + ' noch keinen Pinnwand-Zugang (von vor den Konten). ' }),
         el('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: list.mailReady ? null : true, onclick: async e => {
           if (!confirm('Allen ' + list.accessOpen + ' bezahlten Anmeldungen ohne Zugang jetzt die Zugangs-Mail schicken (Benutzername + Link zum Passwort-Festlegen)?')) return;
           e.target.disabled = true;
@@ -669,7 +683,7 @@ function decideBar(shown) {
         onclick: () => { decideMode = decideMode === 'zusage' ? null : 'zusage'; render(); } }, 'Zusage + Zahlungsaufforderung' + (z.length ? ' (' + z.length + ')' : '')),
       el('button', { class: 'btn ' + (decideMode === 'warteliste' ? 'btn-primary' : 'btn-soft'), type: 'button', 'aria-pressed': String(decideMode === 'warteliste'), disabled: w.length ? null : true,
         onclick: () => { decideMode = decideMode === 'warteliste' ? null : 'warteliste'; render(); } }, 'Warteliste + Entschuldigung' + (w.length ? ' (' + w.length + ')' : ''))),
-    help('So läuft es: Wer sich anmeldet, bekommt nur eine Eingangsbestätigung. Hier wählst du aus, wer kommen kann (Zusage mit Betrag und Zahlungsinfos) und wer auf die Warteliste kommt. Sobald du „Bezahlt“ setzt, kommt automatisch die Zahlungsbestätigung mit dem Zugang zur Pinnwand. Helfer und kostenlose Anmeldungen bekommen den Zugang gleich mit der Zusage.'));
+    help('So läuft es: Wer sich anmeldet, bekommt nur eine Eingangsbestätigung. Hier wählst du aus, wer kommen kann (Zusage mit Betrag und Zahlungsinfos) und wer auf die Warteliste kommt. Sobald du „Bezahlt“ setzt, kommt automatisch die Zahlungsbestätigung' + (mods().konten ? ' mit dem Zugang zur Pinnwand. Helfer und kostenlose Anmeldungen bekommen den Zugang gleich mit der Zusage.' : '.')));
   if (!decideMode) return bar;
   const targets = decideMode === 'zusage' ? z : w;
   if (!targets.length) { decideMode = null; return bar; }
@@ -775,7 +789,7 @@ function regCard(r, pos) {
 /** Pinnwand-Zugang (Konto): Stand und „Zugang schicken“ – sobald bestätigt und bezahlt (oder kostenlos). */
 function accessBox(r) {
   const ok = r.status === 'confirmed' && (r.paidMs || r.amount === 0);
-  if (!ok) return null;
+  if (!ok || !mods().konten) return null; // ohne Teilnehmer-Konten gibt es keinen Pinnwand-Zugang zu verschicken
   const acc = r.persons.filter(p => p.account);
   const txt = r.accessMs ? (list.mailReady ? 'Zugang verschickt am ' + whenTxt(r.accessMs) : 'Zugang erzeugt am ' + whenTxt(r.accessMs))
     : !list.mailReady ? 'Noch kein Zugang. Ohne Mailversand: „Zugang schicken“ zeigt die Links zum Weitergeben.'

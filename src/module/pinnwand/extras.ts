@@ -3,7 +3,7 @@ import type { Menu } from '../essen/essensplan';
 import { modulesOf } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { sha256Hex } from '../../crypto';
-import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf } from '../../con';
+import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf, reauthLive } from '../../con';
 import { line, multiline, nameKey, personName, nickname as nickInput } from '../../rules';
 import { findPerson } from './people';
 import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names';
@@ -121,6 +121,7 @@ export async function orgaRemovePin(req: Request, env: Env, con: ConRow, id: str
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
     logStmt(env, { con: con.id, action: 'pin-entfernt', person: p.name, actor: 'Orga' }), bump(env, con.id),
   ]);
+  await reauthLive(env, [con.id]); // Gerät dieser Person verliert den Zugang zur Live-Verbindung
   return json({ ok: true, name: p.name });
 }
 /**
@@ -154,5 +155,6 @@ export async function orgaDelete(req: Request, env: Env, con: ConRow, id: string
     const t = await env.DB.prepare('SELECT * FROM game_tables WHERE id = ?').bind(tid).first<TableRow>();
     if (t) await logPromoted(env, con, t, (before.get(tid) || []).filter(w => w.person_id !== p.id));
   }
+  await reauthLive(env, [con.id]); // Gerät dieser Person verliert den Zugang zur Live-Verbindung
   return json({ ok: true, name: p.name, partien: seats.filter(s => s.kind === 'player').length, warteliste: seats.filter(s => s.kind === 'wait').length, pin: !!p.pin_hash });
 }

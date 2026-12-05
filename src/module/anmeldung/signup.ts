@@ -3,7 +3,7 @@ import { modulesOf } from '../../modulkatalog';
 import { usernameFree } from '../konten/accounts';
 import { kickAccess, registrantBoardSession, revokeAccessStmts } from '../konten/accounts';
 import { ApiError, json, readBody } from '../../http';
-import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, settingsOf } from '../../con';
+import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, reauthLive, settingsOf } from '../../con';
 import { identifyCore, sessionFor } from '../pinnwand/people';
 import { boardNameOf, nameModeOf } from '../../names';
 import { NICK_MAX, line, multiline } from '../../rules';
@@ -353,6 +353,7 @@ export async function signupForm(_req: Request, env: Env, con: ConRow) {
     state, message: STATE_MSG[state],
     cancelPolicy: cancelPolicy(s, con)?.text || '',
     modules: modulesOf(con), // Pinnwand aus: kein „Zur Pinnwand“
+    boardOpen: !(await boardClosed(env, con)), // Pinnwand nur für Angemeldete: „Zur Pinnwand“ erst mit Zugang
     // Einladungscon: ohne Einladungslink kein Formular, nur der Hinweis (mit „für alle offen ab“)
     inviteOnly: inviteOnly(s, con), inviteOnlyMessage: inviteOnlyMsg(s, con), access: s.access,
     publicFromText: s.access === 'phase' && s.publicFrom ? whenText(at(s.publicFrom, con.time_zone), con.time_zone) : '',
@@ -463,20 +464,30 @@ export async function myRegistration(req: Request, env: Env, con: ConRow) {
 }
 
 export async function updateRegistration(req: Request, env: Env, con: ConRow) {
-  const reg = await regOf(req, env, con), s = await loadRegSettings(env, con), w = windowOf(s, con);
+  const reg = await regOf(req, env, con), s0 = await loadRegSettings(env, con), w = windowOf(s0, con);
   if (reg.status === 'cancelled') fail(409, 'Diese Anmeldung ist storniert.');
   if (Date.now() >= w.editUntil) fail(403, 'Ändern geht nicht mehr – bitte wende dich an die Orga.');
   const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
+  const old = (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ?').bind(reg.id).all<PersonRow>()).results;
+  const byId = new Map(old.map(o => [o.id, o]));
+  // Übernachtung wird nicht (mehr) angeboten – ausgeschaltet oder Modul „Übernachtung & Zimmer“ aus –, die Anmeldung hat aber schon
+  // Übernachtungen: die bleiben, wie sie sind; alles andere lässt sich weiter ändern
+  const keepNights = !s0.overnight && old.some(o => o.stay === 'night');
+  const s: RegSettings = keepNights ? { ...s0, overnight: true } : s0;
   const f = formIn(await readBody(req), s, con, types, !!reg.invite_ok);
+  if (keepNights) for (const p of f.persons) {
+    if (p.stay !== 'night') continue;
+    const o = p.id ? byId.get(p.id) : undefined, same = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+    if (!o || o.stay !== 'night' || o.lodging_type_id !== p.lodgingTypeId || !same(JSON.parse(o.days || '[]'), p.days))
+      fail(400, 'Übernachtung wird gerade nicht angeboten. Bestehende Übernachtungen bleiben, wie sie sind – Nächte oder Zimmer ändert die Orga.');
+  }
   if (f.email !== reg.email) {
     const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged') AND id != ?").bind(con.id, f.email, reg.id).first();
     if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine andere Anmeldung.');
   }
   // Bestätigte Anmeldung: Platz und Betten müssen weiter reichen (ohne die eigene Belegung gerechnet)
-  if (reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), f.persons))
+  if (reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), keepNights ? f.persons.filter(p => p.stay !== 'night') : f.persons))
     fail(409, 'Dafür ist kein Platz mehr frei (Personenzahl oder Zimmerart). Bitte wende dich an die Orga.');
-  const old = (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ?').bind(reg.id).all<PersonRow>()).results;
-  const byId = new Map(old.map(o => [o.id, o]));
   await checkWishes(env, f.persons.filter(p => { const o = p.id ? byId.get(p.id) : undefined; return !o || (!o.account_id && (o.username_wish || '') !== (p.usernameWish || '')); }));
   applyMealAnswers(f.persons, await signupPolls(env, con, true), w.editUntil, new Map(old.map(o => [o.id, JSON.parse(o.meal_answers || '{}') as Record<string, boolean>])), cookSettings(con));
   const pids = f.persons.map(p => (p.id && byId.has(p.id) ? p.id : crypto.randomUUID()));
@@ -513,6 +524,7 @@ export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
     ...revokeAccessStmts(env, reg.id),
   ]);
   const done = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
+  await reauthLive(env, [con.id]); // Pinnwand-Zugang endet: Live-Verbindungen neu prüfen
   later(env, confirmMail(env, con, done, '', new URL(req.url).origin, 'storniert')); // Bestätigung, mit dem Satz zur Rückzahlung
   return json(await view(env, con, done));
 }
@@ -532,6 +544,7 @@ export async function deleteRegistration(req: Request, env: Env, con: ConRow) {
     env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
     env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id),
   ]);
+  await reauthLive(env, [con.id]);
   return json({ ok: true, deleted: true });
 }
 

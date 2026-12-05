@@ -562,7 +562,7 @@ async function copyRegistrationSetup(env: Env, fromId: string, toId: string, slu
   if (rs) {
     let d: Record<string, unknown> = {};
     try { d = JSON.parse(rs.data); } catch { /* leer */ }
-    const copy = { ...d, enabled: false, opensAt: '', closesAt: '', editUntil: '', publicFrom: '', access: d.access === 'phase' ? 'invite' : d.access, refPrefix: defaultRegSettings({ slug }).refPrefix };
+    const copy = { ...d, enabled: false, opensAt: '', closesAt: '', editUntil: '', publicFrom: '', freeCancelUntil: '', access: d.access === 'phase' ? 'invite' : d.access, refPrefix: defaultRegSettings({ slug }).refPrefix };
     out.push(env.DB.prepare('INSERT OR REPLACE INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)').bind(toId, JSON.stringify(copy), Date.now()));
   }
   const types = (await env.DB.prepare('SELECT * FROM lodging_types WHERE con_id = ?').bind(fromId).all<Record<string, any>>()).results;

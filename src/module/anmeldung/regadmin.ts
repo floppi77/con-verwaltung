@@ -3,7 +3,7 @@ import { signupPolls } from '../essen/meals';
 import { accountsOfCon, kickAccess, revokeAccessStmts } from '../konten/accounts';
 import { mailCfg as mailReady } from '../../mail';
 import { ApiError, json, readBody } from '../../http';
-import { type ConRow, bump, range, requireOrga, settingsOf, DECIDE_ADMIN_MSG } from '../../con';
+import { type ConRow, bump, range, requireOrga, settingsOf, DECIDE_ADMIN_MSG, reauthLive } from '../../con';
 import { multiline, nameKey } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
 import { mailBudget, mailCfg, sendMail } from '../../mail';
@@ -155,6 +155,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
   if (!stmts.length) fail(400, 'Nichts zu ändern.');
   await env.DB.batch(stmts);
   if (b.status === 'confirmed' && reg.status !== 'confirmed' && b.notify !== false) mailed = await promotedMail(env, con, reg, new URL(req.url).origin);
+  if (b.status === 'cancelled' && reg.status !== 'cancelled') await reauthLive(env, [con.id]); // Zugang endet: Live neu prüfen
   await kickAccess(env, new URL(req.url).origin); // bestätigt + bezahlt → Zugangs-Mail
   return json({ ok: true, warnings, mailed });
 }
@@ -165,6 +166,7 @@ export async function regDelete(req: Request, env: Env, con: ConRow, id: string)
   const reg = await regRow(env, con, id);
   if (String((await readBody(req)).confirm ?? '') !== String(reg.ref_no)) fail(400, 'Zum Löschen bitte die Nummer der Anmeldung bestätigen.');
   await env.DB.batch([...revokeAccessStmts(env, reg.id), env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id), env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id)]);
+  await reauthLive(env, [con.id]);
   return json({ ok: true });
 }
 

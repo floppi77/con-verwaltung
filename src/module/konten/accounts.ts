@@ -3,7 +3,7 @@ import { modulesOf } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from '../../crypto';
 import { checkLock, clearFails, clientIp, recordFail } from '../../lock';
-import { type ConRow, requireOrga } from '../../con';
+import { type ConRow, requireOrga, reauthLive } from '../../con';
 import { nameKey } from '../../rules';
 import { freeDisplayName, freeNickName } from '../../names';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
@@ -266,11 +266,13 @@ export async function accessReset(req: Request, env: Env, con: ConRow, registran
   return json({ ok: true, mailed, username: a.username, link });
 }
 async function resetAccount(env: Env, id: string) {
+  const cons = (await env.DB.prepare('SELECT DISTINCT con_id FROM people WHERE account_id = ?').bind(id).all<{ con_id: string }>()).results.map(r => r.con_id);
   await env.DB.batch([
     env.DB.prepare("UPDATE accounts SET pw_hash = '', pw_salt = '', iterations = 0, totp_secret = '', totp_pending = '', totp_last = 0, totp_recovery = '' WHERE id = ?").bind(id),
     env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ?').bind(id),
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT id FROM people WHERE account_id = ?)').bind(id),
   ]);
+  await reauthLive(env, cons);
   return (await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first<AccountRow>())!;
 }
 
@@ -468,6 +470,7 @@ export async function accountDelete(req: Request, env: Env) {
   return json({ ok: true });
 }
 async function deleteAccountStmts(env: Env, id: string) {
+  const cons = (await env.DB.prepare('SELECT DISTINCT con_id FROM people WHERE account_id = ?').bind(id).all<{ con_id: string }>()).results.map(r => r.con_id);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT id FROM people WHERE account_id = ?)').bind(id),
     env.DB.prepare('UPDATE people SET account_id = ? WHERE account_id = ?').bind(REVOKED, id),
@@ -475,6 +478,7 @@ async function deleteAccountStmts(env: Env, id: string) {
     env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ?').bind(id),
     env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(id),
   ]);
+  await reauthLive(env, cons); // Geräte mit diesem Konto verlieren die Live-Daten
 }
 /* Zwei-Faktor für das eigene Konto (auch im halb angemeldeten Zustand, wenn der Betreiber es verlangt) */
 export async function accountTfaStart(req: Request, env: Env) {

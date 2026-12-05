@@ -5,6 +5,7 @@ import { cookSettings, modeOf, offerText, setEntryStmts } from '../selbstversorg
 import { line } from '../../rules';
 import { datePlus, zonedMs } from '../../tz';
 import { loadRegSettings, mealRule } from '../anmeldung/registration';
+import { modulesOf } from '../../modulkatalog';
 
 /**
  * Essensabfragen: Die Orga legt fest, welche Mahlzeiten an welchen Tagen abgefragt werden, ab wann die Abfrage offen ist
@@ -206,6 +207,7 @@ export async function mealReport(req: Request, env: Env, con: ConRow, id: string
 export interface SignupPoll { id: string; title: string; note: string; active: boolean; editUntilMs: number | null; slots: { id: string; day: string; meal: Meal; label: string }[] }
 /** Fragen bei der Anmeldung (activeOnly: nur eingeschaltete). */
 export async function signupPolls(env: Env, con: ConRow, activeOnly: boolean): Promise<SignupPoll[]> {
+  if (!modulesOf(con).essen) return []; // Essen aus: keine Essensfragen in der Anmeldung
   const polls = (await env.DB.prepare(`SELECT * FROM meal_polls WHERE con_id = ? AND signup = 1 ${activeOnly ? 'AND active = 1' : ''} ORDER BY created_ms`).bind(con.id).all<Poll>()).results;
   if (!polls.length) return [];
   const ids = polls.map(p => p.id);

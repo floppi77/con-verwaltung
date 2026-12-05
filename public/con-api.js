@@ -206,7 +206,11 @@ window.createConBackend = function (slug, opts) {
       if (m.board && typeof m.rev === 'number' && (lastRev == null || m.rev >= lastRev)) { last = m.board; lastRev = m.rev; pushed = true; onLive(); return; }
       if (typeof m.rev === 'number' && m.rev !== lastRev) onLive();
     };
-    ws.onclose = () => { wsOk = false; ws = null; clearInterval(pingTimer); setTimeout(connectLive, backoff); backoff = Math.min(backoff * 2, 60e3); };
+    ws.onclose = e => {
+      wsOk = false; ws = null; clearInterval(pingTimer);
+      if (e && e.code === 4001) onLive(); // Zugang wird neu geprüft (z. B. Anmeldung storniert): Pinnwand neu laden – ohne Zugang kommt die Zugangsseite
+      setTimeout(connectLive, backoff); backoff = Math.min(backoff * 2, 60e3);
+    };
     ws.onerror = () => { /* onclose folgt */ };
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') connectLive(); });

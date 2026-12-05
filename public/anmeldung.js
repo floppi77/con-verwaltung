@@ -121,7 +121,7 @@ async function start() {
 /* ---------- Formular ---------- */
 function showForm(edit) {
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true,
-    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
+    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
     : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   renderForm(edit);
@@ -236,6 +236,8 @@ function personEl(p, i) {
       p.stay === 'night' ? dTxt(d) + ' → ' + dTxt(plus1(d)) : dTxt(d),
       p.stay === 'day' && F.auto && (F.dayFull || []).includes(d) ? el('small', { class: 'full', text: ' ausgebucht – Warteliste' }) : null)));
   const types = F.lodgingTypes;
+  // Übernachtung wird nicht mehr angeboten (Modul aus), diese Person hat aber schon eine: bleibt, wie sie ist
+  const locked = p.stay === 'night' && !F.overnight;
   return el('div', { class: 'card person' },
     el('div', { class: 'person-h' }, el('h3', { text: i === 0 ? 'Du' : 'Begleitperson ' + i }),
       i > 0 ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Entfernen', onclick: () => { form.persons.splice(i, 1); rerender(); } }) : null),
@@ -250,8 +252,10 @@ function personEl(p, i) {
     both ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Wie kommst du?' }),
       el('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Wie kommst du?' + (i ? ' – ' + (p.firstName || 'Person ' + (i + 1)) : '') }, [['night', 'Mit Übernachtung'], ['day', 'Als Tagesgast']].map(([v, t]) =>
         el('label', null, el('input', { type: 'radio', name: 'stay' + i, value: v, checked: p.stay === v, onchange: () => { p.stay = v; p.days = null; rerender(); } }), t)))) : null,
-    el('div', { class: 'f' }, el('span', { class: 'lbl', text: p.stay === 'night' ? 'Nächte' : 'Tage' }), dayBoxes),
-    p.stay === 'night' && F.roomChoice === false ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Zimmer' }),
+    locked ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Übernachtung' }),
+      el('p', { class: 'help', text: (p.typeName ? p.typeName + ' · ' : '') + nightsTxt(p.days || []) + ' – bleibt, wie sie ist. Nächte oder Zimmer ändern geht nur über die Orga.' }))
+    : el('div', { class: 'f' }, el('span', { class: 'lbl', text: p.stay === 'night' ? 'Nächte' : 'Tage' }), dayBoxes),
+    locked ? null : p.stay === 'night' && F.roomChoice === false ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Zimmer' }),
       el('p', { class: 'help', text: 'Die Zimmer teilt die Orga zu. Sag uns gern, mit wem du in ein Zimmer möchtest – Personen dieser Anmeldung kommen zusammen.' + (F.nightsFull ? ' Gerade sind alle Übernachtungsplätze belegt – du kommst auf die Warteliste.' : '') }),
       field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'optional'))
     : p.stay === 'night' ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Zimmer' }),
@@ -357,7 +361,7 @@ function linkCard() {
     msg.textContent = '';
     try { msg.textContent = (await api('anmeldung/link', { email: mail.value })).message; } catch (e) { msg.textContent = e.message; }
   } })), msg);
-  if (!F.mailReady) box.append(el('p', { class: 'help', text: 'Hinweis: Der Mailversand ist bei dieser Con noch nicht eingerichtet – dann hilft die Orga.' }));
+  if (!F.mailReady) box.append(el('p', { class: 'help', text: 'Hinweis: Der Mailversand ist noch nicht eingerichtet – dann hilft die Orga.' }));
   return box;
 }
 
@@ -371,7 +375,7 @@ function inviteLostCard() {
       msg.textContent = '';
       try { msg.textContent = (await api('einladung/link', { email: mail.value })).message; } catch (e) { msg.textContent = e.message; }
     } })), msg);
-  if (!F.mailReady) box.append(el('p', { class: 'help', text: 'Hinweis: Der Mailversand ist bei dieser Con noch nicht eingerichtet – dann hilft die Orga.' }));
+  if (!F.mailReady) box.append(el('p', { class: 'help', text: 'Hinweis: Der Mailversand ist noch nicht eingerichtet – dann hilft die Orga.' }));
   return box;
 }
 
@@ -426,7 +430,7 @@ function showMine(o = {}) {
         ...(F.mealQuestions || []).flatMap(q => q.slots.filter(sl => p.mealAnswers && sl.id in p.mealAnswers).map(sl => [el('dt', { text: q.slots.length > 1 ? ({ ganztag: 'Essen', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' })[sl.meal] + ' ' + new Date(sl.day + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }) : q.title }), el('dd', { text: (p.mealAnswers[sl.id] ? 'isst mit' : 'isst nicht mit') + (p.cookOffers && sl.id in p.cookOffers ? (cookMode(sl) === 'bestellen' ? ' · bestellt: ' : ' · kocht mit') + (p.cookOffers[sl.id] ? (cookMode(sl) === 'bestellen' ? '' : ': ') + p.cookOffers[sl.id] : '') : '') + (q.editUntilMs ? ' (änderbar bis ' + q.editUntilText + ')' : '') })])),
         p.minor ? [el('dt', { text: 'Unter 18' }), el('dd', { text: 'Aufsicht: ' + p.guardian })] : null,
         p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
-    m.boardOk ? boardCard(m) : null,
+    m.boardOk && (F.boardOpen !== false || m.paid || m.amount === 0) ? boardCard(m) : null,
     m.status !== 'cancelled' ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Kosten' }),
       m.helper ? el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei – kostenlos, du musst nichts überweisen.' })) : el('div', { class: 'cost' },
@@ -443,14 +447,25 @@ function showMine(o = {}) {
         try { await navigator.clipboard.writeText(link); toast('Link kopiert.'); } catch { linkIn.select(); toast('Bitte markierten Link kopieren.'); } } }))),
     el('div', { class: 'actions' },
       m.canEdit ? el('button', { class: 'btn btn-primary', type: 'button', text: 'Anmeldung ändern', onclick: () => { showForm(true); window.scrollTo(0, 0); } }) : null,
-      F.modules && F.modules.pinnwand === false ? null : el('a', { class: 'btn btn-ghost', href: '/c/' + SLUG, text: 'Zur Pinnwand' }),
+      boardLink(m) ? el('a', { class: 'btn btn-ghost', href: '/c/' + SLUG, text: 'Zur Pinnwand' }) : null,
       m.canEdit ? el('button', { class: 'btn btn-ghost danger-link', type: 'button', text: 'Stornieren', onclick: async () => {
         if (!confirm('Anmeldung ' + m.ref + ' wirklich stornieren? Der Platz wird frei.' + stornoHint(m))) return;
         try { mine = await api('anmeldung/meine/storno', {}, token()); showMine(); toast('Anmeldung storniert.'); } catch (e) { toast(e.message, 6000); } } }) : null,
       el('button', { class: 'btn btn-ghost', type: 'button', text: 'Andere Anmeldung', onclick: () => { store.set(''); mine = null; showForm(); } })),
     !m.canEdit && m.status !== 'cancelled' ? el('p', { class: 'help', text: 'Ändern geht nur noch über die Orga.' }) : null,
+    boardHint(m),
     deleteCard(m),
   ].filter(Boolean));
+}
+
+/** „Zur Pinnwand“ nur, wenn man auch hineinkommt: Pinnwand an und für alle offen – oder Zugang da (bestätigt und bezahlt bzw. kostenlos). */
+function boardLink(m) {
+  if (F.modules && F.modules.pinnwand === false) return false;
+  return F.boardOpen !== false || !!(m && m.boardOk && (m.paid || m.amount === 0));
+}
+function boardHint(m) {
+  if ((F.modules && F.modules.pinnwand === false) || boardLink(m) || m.status === 'cancelled') return null;
+  return el('p', { class: 'help', text: 'Die Pinnwand ist nur für Teilnehmende. Den Zugang bekommst du mit der Zahlungsbestätigung – bei kostenloser Teilnahme schon mit der Zusage.' });
 }
 
 /* ---------- Eigene Daten löschen ---------- */
@@ -466,7 +481,7 @@ function deleteCard(m) {
       store.set(''); mine = null;
       $('main').replaceChildren(el('div', { class: 'card vw-sec' }, el('h2', { text: 'Gelöscht' }),
         el('p', { text: 'Deine Anmeldung und alle Angaben dazu sind gelöscht. Der persönliche Link gilt nicht mehr.' }),
-        el('div', { class: 'actions' }, el('a', { class: 'btn btn-ghost', href: '/c/' + SLUG, text: 'Zur Pinnwand' }))));
+        boardLink() ? el('div', { class: 'actions' }, el('a', { class: 'btn btn-ghost', href: '/c/' + SLUG, text: 'Zur Pinnwand' })) : null));
       window.scrollTo(0, 0);
     } catch (e) { toast(e.message, 7000); } finally { go.disabled = false; }
   } });

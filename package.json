@@ -1,6 +1,6 @@
 {
   "name": "con-verwaltung",
-  "version": "0.38.0",
+  "version": "0.38.1",
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Spieltisch-Pinnwand und Con-Verwaltung für Brettspiel-Cons – läuft komplett im eigenen Cloudflare-Konto.",
   "private": true,
@@ -40,6 +40,7 @@
     "esbuild@0.28.1": true,
     "esbuild@0.28.2": true,
     "workerd@1.20260815.1": true,
-    "workerd@1.20261129.1": true
+    "workerd@1.20261129.1": true,
+    "workerd@1.20261201.1": true
   }
 }
