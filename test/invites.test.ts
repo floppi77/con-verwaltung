@@ -86,13 +86,14 @@ it('Einladungen 9d: nur Admin, nur mit Einwilligung, Warteschlange, Vorbelegung,
     await ins('xaver2@example.org'); await DB.prepare("INSERT INTO invite_optout (email, created_ms) VALUES ('xaver2@example.org', 1)").run();
     const key2 = 'mail-day:' + new Date().toISOString().slice(0, 10);
     await DB.prepare('UPDATE lockouts SET fails = 80 WHERE key = ?').bind(key2).run();
-    const n0 = mails.length;
+    // Nur Einladungs-Mails zählen: Zugangs-Mails aus dem Hintergrund (waitUntil) können später eintreffen.
+    const invs = () => mails.filter(m => /^Einladung:/.test(m.subject)), n0 = invs().length;
     expect(await processInvites(env as any)).toEqual({ sent: 0, skipped: 0, failed: 0, left: 0 }); // nichts beansprucht
-    expect(mails.length).toBe(n0);
+    expect(invs().length).toBe(n0);
     await DB.prepare('UPDATE lockouts SET fails = 0 WHERE key = ?').bind(key2).run();
     const r = await processInvites(env as any);
     expect(r).toEqual({ sent: 2, skipped: 1, failed: 0, left: 0 });
-    expect(mails.slice(n0).map(m => m.to).sort()).toEqual(['q1@example.org', 'q2@example.org']);
+    expect(invs().slice(n0).map(m => m.to).sort()).toEqual(['q1@example.org', 'q2@example.org']);
   } finally { globalThis.fetch = orig; }
 });
 

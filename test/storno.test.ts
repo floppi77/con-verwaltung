@@ -10,6 +10,8 @@ const call = async (path: string, body?: unknown, o: { token?: string; reg?: str
 };
 const day = (off: number) => new Date(Date.now() + off * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
 const wait = () => new Promise(r => setTimeout(r, 40));
+// Mails gehen im Hintergrund raus (waitUntil) – auf genau die erwartete Mail warten, nicht auf eine feste Zeit.
+const until = async <T>(f: () => T | undefined, ms = 2000): Promise<T | undefined> => { for (let t = 0; t < ms && !f(); t += 20) await new Promise(r => setTimeout(r, 20)); return f(); };
 
 it('Stornoregel: Frist einstellen, anzeigen, Rückzahlung fällig / nach der Frist / offen, vermerken, Mail', async () => {
   const admin = (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
@@ -54,8 +56,7 @@ it('Stornoregel: Frist einstellen, anzeigen, Rückzahlung fällig / nach der Fri
     expect(me.status).toBe('cancelled');
     expect(me.refund.state).toBe('due');
     expect(me.refund.text).toMatch(/20,00\s€ überweist dir die Orga zurück/);
-    await wait();
-    const sm = mails.find(m => m.to === 'anna@example.org');
+    const sm = await until(() => mails.find(m => m.to === 'anna@example.org' && /storniert/.test(m.subject)));
     expect(sm.subject).toMatch(/storniert/);
     expect(String(sm.body)).toMatch(/überweist dir die Orga zurück/);
 

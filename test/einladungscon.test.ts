@@ -120,8 +120,9 @@ it('Einladungscon: nur mit Einladung, eine Einladung = eine Anmeldung, erst Einl
     // Im Zeitfenster: Carl und Dora, je einmal
     await save({ access: 'phase', publicFrom: day(1) + ' 10:00', remindDays: 2 });
     expect(await processReminders(env as any)).toEqual({ sent: 2, failed: 0 });
-    expect(mails2.map(m => m.to).sort()).toEqual(['carl@example.org', 'dora@example.org']);
-    const text = String(mails2.find(m => m.to === 'carl@example.org').body || '');
+    // Nur Erinnerungen zählen: Zugangs-Mails aus dem Hintergrund (waitUntil) können hier noch eintreffen.
+    expect(mails2.filter(m => /^Erinnerung:/.test(m.subject)).map(m => m.to).sort()).toEqual(['carl@example.org', 'dora@example.org']);
+    const text = String(mails2.find(m => m.to === 'carl@example.org' && /^Erinnerung:/.test(m.subject)).body || '');
     expect(text).toMatch(/noch nicht angemeldet/);
     expect(text).toMatch(/nur für Eingeladene/);
     expect(await processReminders(env as any)).toEqual({ sent: 0, failed: 0 });

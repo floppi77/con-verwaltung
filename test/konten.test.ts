@@ -38,7 +38,9 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     if (url.startsWith('https://script.google.com/')) { mails.push(JSON.parse(String(init?.body))); return new Response('{"ok":true}'); }
     return orig(input as any, init);
   }) as typeof fetch;
-  const waitMail = async (n: number) => { for (let i = 0; i < 40 && mails.length < n; i++) await sleep(25); };
+  // Mails gehen im Hintergrund raus (waitUntil) und können später kommen – auf genau die erwartete Mail warten, nur Zugangs-Mails zählen.
+  const untilMail = async (f: (m: any) => boolean) => { for (let i = 0; i < 80 && !mails.some(f); i++) await sleep(25); return mails.find(f); };
+  const zugang = () => mails.filter(x => /Zugang zur Pinnwand/.test(x.subject));
   try {
     // Pinnwand-Person mit PIN, die „Anna Al.“ schon belegt → Konto bekommt „Anna Alb.“
     await call(C + 'identify', { name: 'Anna Al.', pin: '6148' });
@@ -50,8 +52,7 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     mails.length = 0;
     // bezahlt → Zugangs-Mail (eine an die Anmelde-Adresse, beide Personen)
     expect((await call(C + 'orga/anmeldung/reg/' + reg.id, { paid: true }, T)).status).toBe(200);
-    await waitMail(1);
-    const m = mails.find(x => /Zugang zur Pinnwand/.test(x.subject));
+    const m = await untilMail(x => /Zugang zur Pinnwand/.test(x.subject));
     expect(m.to).toBe('anna@example.org');
     expect(m.body).toMatch(/„Anna Alb\.“/);
     expect(m.body).toMatch(/„Ben Al\.“/);
@@ -59,10 +60,10 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     expect(m.body).not.toMatch(/Passwort: /);
     expect(m.body).toMatch(/bis du ihn löschst/);
     // nicht doppelt
-    const before = mails.length;
+    const before = zugang().length;
     await call(C + 'orga/anmeldung/reg/' + reg.id, { paid: false }, T); await call(C + 'orga/anmeldung/reg/' + reg.id, { paid: true }, T);
     await processAccess(env as any, 10, 'https://example.com');
-    expect(mails.length).toBe(before);
+    expect(zugang().length).toBe(before);
     const people = (await DB().prepare("SELECT name, nickname, account_id FROM people WHERE con_id = (SELECT id FROM cons WHERE slug = 'konto') ORDER BY name").all()).results;
     expect(people.map((x: any) => x.name)).toEqual(['Anna Al.', 'Anna Alb.', 'Ben Al.']);
     expect(people.find((x: any) => x.name === 'Anna Alb.').nickname).toBe('Nanni');
@@ -96,8 +97,7 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     mails.length = 0;
     const z = await call('c/zweite/anmeldung', { inviteOk: false, email: 'ANNA@example.org', persons: [p('Anna', 'Albers', { days: [day(60)] })] }); // kostenlos → gleich bestätigt + Zugang
     expect(z.data.status).toBe('confirmed');
-    await waitMail(2);
-    expect(mails.find(x => /Zugang zur Pinnwand/.test(x.subject)).body).toMatch(/Du hast schon ein Passwort/); // dasselbe Konto (E-Mail + Name)
+    expect((await untilMail(x => /Zugang zur Pinnwand/.test(x.subject))).body).toMatch(/Du hast schon ein Passwort/); // dasselbe Konto (E-Mail + Name)
     expect((await call('c/zweite/konto/sitzung', {}, { account: acc })).data.person.person.name).toBe('Anna Al.');
     expect((await call('konto', undefined, { account: acc })).data.cons.map((c: any) => c.slug).sort()).toEqual(['konto', 'zweite']);
 
@@ -117,10 +117,10 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     await DB().prepare('UPDATE registrations SET paid_ms = 1, access_sent_ms = 1 WHERE id = ?').bind(r3.id).run();
     mails.length = 0;
     await processAccess(env as any, 10, 'https://example.com');
-    expect(mails).toHaveLength(0);
+    expect(zugang()).toHaveLength(0);
     expect((await call(C + 'orga/anmeldung/liste', undefined, T)).data.accessOpen).toBe(1);
     expect((await call(C + 'orga/anmeldung/zugang-alle', {}, T)).data.sent).toBe(1);
-    expect(mails[0].to).toBe('cleo@example.org');
+    expect(zugang().map(x => x.to)).toEqual(['cleo@example.org']);
     void c3;
 
     // Daten vor der Con löschen: übrige Einladungs-Zeilen bekommen nie einen Zugang
@@ -131,7 +131,7 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     await call('c/dritte/orga/datenschutz/anmeldungen', { confirm: 'LÖSCHEN' }, T);
     mails.length = 0;
     await processAccess(env as any, 10, 'https://example.com');
-    expect(mails).toHaveLength(0);
+    expect(zugang()).toHaveLength(0);
     expect((await call('c/dritte/orga/anmeldung/liste', undefined, T)).data.accessOpen).toBe(0);
     expect((await DB().prepare("SELECT COUNT(*) AS n FROM accounts WHERE email = 'dora@example.org'").first()).n).toBe(0);
 
