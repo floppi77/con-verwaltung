@@ -10,10 +10,29 @@ export function moduleSection(k) {
     k.render();
   }
   const titleOf = id => (st.catalog.find(m => m.id === id) || {}).title || id;
-  /** Module, die wirksam an sind und (über Abhängigkeiten) an diesem hängen. */
-  function dependents(id) {
-    const out = new Set(), walk = x => { for (const m of st.catalog) if ((m.needs.includes(x) || (m.needsAny && m.needsAny.includes(x) && !m.needsAny.some(n => n !== x && st.active[n]))) && st.active[m.id] && !out.has(m.id)) { out.add(m.id); walk(m.id); } };
-    walk(id); return [...out];
+  const byId = id => st.catalog.find(m => m.id === id);
+  /** Ausschalten: alle eingeschalteten Module, die (auch über Umwege) dieses brauchen – deren Schalter gehen mit aus. */
+  function dependents(id, choice) {
+    const off = new Set([id]);
+    let more = true;
+    while (more) {
+      more = false;
+      for (const m of st.catalog) {
+        if (off.has(m.id) || !choice[m.id]) continue;
+        const needsGone = m.needs.some(n => off.has(n)) || (m.needsAny && m.needsAny.every(n => off.has(n) || !choice[n]));
+        if (needsGone) { off.add(m.id); more = true; }
+      }
+    }
+    off.delete(id); return [...off];
+  }
+  /** Einschalten: was dieses Modul braucht und aus ist – wird mit eingeschaltet (bei „Pinnwand oder Anmeldung“ die erste). */
+  function requirements(id, choice) {
+    const on = new Set(), walk = x => {
+      const m = byId(x);
+      for (const n of m.needs) if (!choice[n] && !on.has(n)) { on.add(n); walk(n); }
+      if (m.needsAny && !m.needsAny.some(n => choice[n] || on.has(n))) { on.add(m.needsAny[0]); walk(m.needsAny[0]); }
+    };
+    walk(id); return [...on];
   }
   async function save(changes, msg) {
     saving = true; k.render();
@@ -25,11 +44,18 @@ export function moduleSection(k) {
     saving = false; k.render();
   }
   function toggle(m, on) {
+    const changes = { [m.id]: on };
     if (!on) {
-      const dep = dependents(m.id);
-      if (dep.length && !confirm('„' + m.title + '“ ausschalten?\n\nDamit sind auch aus: ' + dep.map(titleOf).join(', ') + '.\n\nDaten bleiben erhalten – nach dem Einschalten ist alles wieder da.')) { k.render(); return; }
+      const dep = dependents(m.id, st.choice);
+      if (dep.length && !confirm('„' + m.title + '“ ausschalten?\n\nDamit gehen auch aus: ' + dep.map(titleOf).join(', ') + '.\n\nDaten bleiben erhalten – nach dem Einschalten ist alles wieder da.')) { k.render(); return; }
+      dep.forEach(d => { changes[d] = false; });
+      save(changes, '„' + m.title + '“ ausgeschaltet' + (dep.length ? ', dazu ' + dep.map(titleOf).join(', ') : '') + '.');
+    } else {
+      const req = requirements(m.id, st.choice);
+      if (req.length && !confirm('„' + m.title + '“ einschalten?\n\nDafür wird auch eingeschaltet: ' + req.map(titleOf).join(', ') + '.')) { k.render(); return; }
+      req.forEach(d => { changes[d] = true; });
+      save(changes, '„' + m.title + '“ eingeschaltet' + (req.length ? ', dazu ' + req.map(titleOf).join(', ') : '') + '.');
     }
-    save({ [m.id]: on }, '„' + m.title + '“ ' + (on ? 'eingeschaltet.' : 'ausgeschaltet.'));
   }
   const PRESETS = [
     ['Alles', () => Object.fromEntries(st.catalog.map(m => [m.id, true]))],

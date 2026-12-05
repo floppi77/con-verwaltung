@@ -5,6 +5,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 ## 0.36.1 – Dezember 2026
 
 - **Kein Aufblitzen mehr bei geschlossener Pinnwand:** Der Server liefert die Seite einer Pinnwand „nur für Angemeldete“ verborgen aus („Zugang wird geprüft …“); sichtbar wird sie erst, wenn der Server den Zugang bestätigt hat – sonst kommt gleich die Zugangsseite. Der Zwischenspeicher im Browser (Tische vom letzten Besuch) wird dabei erst nach der Bestätigung gezeigt und auf der Zugangsseite gelöscht.
+- **Module: Schalter folgen den Abhängigkeiten.** Wer ein Modul ausschaltet, schaltet die Module, die es brauchen, sichtbar mit aus (z. B. Anmeldung aus → Zimmer, Konten, Einladungen, Rundmail aus). Wer ein Modul einschaltet, schaltet mit ein, was es braucht (z. B. Konten an → Anmeldung und Pinnwand an). Vorher sagt eine Rückfrage, was mitgeht.
 - Die Pinnwand-Seite wird nicht mehr im Browser zwischengespeichert (`no-store`, ohne ETag): Sie hängt vom Stand der Con ab, und ein „unverändert“ hätte eine alte Fassung gezeigt.
 
 ## 0.36.0 – Dezember 2026
