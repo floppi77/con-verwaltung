@@ -1551,8 +1551,9 @@
     backend.mealPolls().filter(p => mealShow.has(p.id) || !backend.mealAnswered(p.id)).forEach(p => list.append(mealCard(p)));
     if (!data.length) { if (!conOver) list.append(emptyState(dayAll.length > 0)); return; }
 
+    // Je volle Stunde eine Gruppe: 17:00 und 17:30 stehen unter „17:00 Uhr“ (jede Karte zeigt ihre eigene Startzeit)
     const groups = new Map();
-    data.forEach(t => { const k = (isOver(t) ? 'x ' : '') + (all ? t.tag+' ' : '')+t.uhrzeit; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); });
+    data.forEach(t => { const k = (isOver(t) ? 'x ' : '') + (all ? t.tag+' ' : '')+hourOf(t); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); });
     let pastShown = false;
     groups.forEach(items => {
       if (!pastShown && isOver(items[0])) {
@@ -1561,13 +1562,16 @@
         list.append(el('div', 'past-h', n === 1 ? 'Vorbei · 1 Partie' : 'Vorbei · ' + n + ' Partien'));
       }
       const g = el('section','group'), t0 = items[0];
-      const h = el('h2','group-h'); h.append(el('span','t', (all ? DAYS[t0.tag]+', ' : '')+t0.uhrzeit+' Uhr'));
+      const h = el('h2','group-h'); h.append(el('span','t', (all ? DAYS[t0.tag]+', ' : '')+hourOf(t0)+' Uhr'));
       const end = Math.max(...items.map(endOf)); // Gruppe gilt als beendet, wenn alle ihre Partien vorbei sind
       const r = rel(items[0].startMs, end); const rs = el('span','rel '+r.cls, r.txt); rs.dataset.ms = items[0].startMs; rs.dataset.end = end; h.append(rs);
       const grid = el('div','cards'); items.forEach(t => grid.append(card(t)));
       g.append(h, grid); list.append(g);
     });
   }
+
+  /** Volle Stunde des Beginns („17:30“ → „17:00“) – Überschrift einer Gruppe. */
+  function hourOf(t){ return String(t.uhrzeit || '').slice(0, 2) + ':00'; }
 
   function renderArchive(list){
     const c = $('counts'); c.replaceChildren();
@@ -1580,10 +1584,10 @@
       list.append(e); return;
     }
     const groups = new Map();
-    data.forEach(t => { const k = t.tag + ' ' + t.uhrzeit; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); });
+    data.forEach(t => { const k = t.tag + ' ' + hourOf(t); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); });
     groups.forEach(items => {
       const g = el('section','group'), t0 = items[0];
-      const h = el('h2','group-h'); h.append(el('span','t', DAYS[t0.tag] + ', ' + t0.uhrzeit + ' Uhr'));
+      const h = el('h2','group-h'); h.append(el('span','t', DAYS[t0.tag] + ', ' + hourOf(t0) + ' Uhr'));
       const grid = el('div','cards'); items.forEach(t => grid.append(card(t)));
       g.append(h, grid); list.append(g);
     });

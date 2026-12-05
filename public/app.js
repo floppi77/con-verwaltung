@@ -203,13 +203,16 @@ function updateCard() {
     api('admin/github').catch(() => ({ repo: '' })),
   ]).then(([p, gh]) => {
     if (!status) return;
-    const isNew = !!(p && p.version && newer(p.version, status.version));
+    // Hinweis für genau diese Version ausgeblendet: erst bei der nächsten wieder zeigen
+    const isNew = !!(p && p.version && newer(p.version, status.version)) && gh.dismissed !== p.version;
     if (gh.repo === '-' && !isNew) return; // „Brauche ich nicht“ (z. B. selbst vom PC veröffentlicht)
     let repo = gh.repo === '-' ? '' : (gh.repo || '');
     // Ohne neue Version nur zeigen, solange die Update-Funktion noch nicht eingerichtet ist (Projekt unbekannt oder Workflow fehlt)
     box.hidden = !isNew && !!repo;
     const head = isNew
-      ? el('div', null, el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). ', a('https://github.com/' + UPSTREAM + '/blob/main/CHANGELOG.md', 'Was neu ist'), '.')
+      ? el('div', null, el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). ', a('https://github.com/' + UPSTREAM + '/blob/main/CHANGELOG.md', 'Was neu ist'), '. ',
+          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', style: 'min-height:0;padding:2px 8px', text: 'Nicht mehr anzeigen', title: 'Bis zur nächsten neuen Version ausblenden (für alle Admins)',
+            onclick: async () => { try { await api('admin/update-ausblenden', { version: p.version }); box.hidden = true; toast('Ausgeblendet – der Hinweis kommt bei der nächsten neuen Version wieder.'); } catch (e) { toast(e.message); } } }))
       : el('div', null, el('b', { text: 'Updates vorbereiten (einmalig)' }), ' – damit du spätere Versionen mit einem Klick holst. Dauert eine Minute.');
     const body = el('div', { style: 'display:grid;gap:10px' });
     const draw = () => {

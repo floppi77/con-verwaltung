@@ -226,7 +226,9 @@ for (const g of regs) {
 // Tische: über alle Con-Tage, in den Räumen der Con, teils voll mit Warteliste
 const GAMES = [['Azul', 4, 45], ['Die Burgen von Burgund', 4, 90], ['Flügelschlag', 5, 75], ['Brass: Birmingham', 4, 150], ['Codenames', 8, 30], ['Cascadia', 4, 45],
   ['Terraforming Mars', 5, 150], ['Kaskadia', 4, 45], ['Heat', 6, 60], ['Arche Nova', 4, 150], ['Just One', 7, 30], ['Spirit Island', 4, 120], ['Carcassonne', 5, 45], ['Dune: Imperium', 4, 120]];
-const SLOTS = { 0: ['19:30', '20:30'], 1: ['10:00', '14:00', '15:30', '20:00'], 2: ['10:00', '13:30', '16:00', '20:00', '21:00'], 3: ['10:00'] };
+// Mehrere Tische zur selben Zeit und innerhalb derselben Stunde (z. B. 17:00, 17:00, 17:30) – die Pinnwand fasst je volle Stunde zusammen
+const SLOTS = { 0: ['19:30', '19:30', '20:00', '20:30'], 1: ['10:00', '10:00', '10:30', '14:00', '15:30', '17:00', '17:00', '17:30', '17:45', '20:00', '20:00', '20:15'],
+  2: ['10:00', '10:00', '13:30', '16:00', '16:30', '20:00', '20:00', '20:30', '21:00'], 3: ['10:00', '10:00', '10:30'] };
 const startMs = (day, clock) => { const [h, m] = clock.split(':').map(Number), [y, mo, d] = day.split('-').map(Number); return Date.UTC(y, mo - 1, d, h, m) - (mo >= 4 && mo <= 10 ? 2 : 1) * 3600e3; };
 let gi = 0;
 const tables = [];

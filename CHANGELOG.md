@@ -2,6 +2,16 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.36.0 – Dezember 2026
+
+- **Pinnwand nur für Teilnehmende:** Ist die Pinnwand „nur für Angemeldete“ (automatisch, sobald die Con die Anmeldung nutzt), sehen ihre Inhalte – Tische, Infos, Spiele & Flohmarkt, Statistik, Personen, Essen, auch die Live-Verbindung – nur noch angemeldete Teilnehmende, von der Orga eingetragene Personen, die Orga und Admins. Alle anderen sehen eine **Zugangsseite**: „Einloggen“ (Benutzername und Passwort bzw. Name und PIN) und „Teilnehmen“, wenn die Anmeldung offen ist – sonst den Hinweis, dass sie noch nicht geöffnet ist, und ab wann. Der Server liefert ohne Anmeldung keine Inhalte mehr (vorher war nur das Eintragen gesperrt).
+- **Tische je volle Stunde:** Partien, die innerhalb einer Stunde beginnen, stehen unter dieser vollen Stunde (17:00 und 17:30 unter „17:00 Uhr“); jede Karte zeigt weiter ihre eigene Startzeit. Gilt auch im Archiv.
+- **Link zur Con-Übersicht** oben auf der Pinnwand („‹ Alle Cons“).
+- **Update-Hinweis ausblenden:** „Nicht mehr anzeigen“ blendet den Hinweis bis zur nächsten neuen Version aus (für alle Admins).
+- Menü „Con“: „Zeitraum, Aussehen, Essensplan, Module“.
+- **Update holen** entfernt jetzt Code-Dateien, die es im Original nicht mehr gibt (Vorbereitung für das Ordnen des Codes nach Modulen); eigene Bilder in `public/` bleiben.
+- Testdaten: mehrere Tische zur selben Zeit und innerhalb derselben Stunde.
+
 ## 0.35.0 – Dezember 2026
 
 - **Module je Con** (Verwaltung › Con › Module): Jede Con wählt, was sie nutzt – 14 Module, geordnet nach Pinnwand, Anmeldung, Kommunikation, Essen und Verwaltung, jedes mit kurzer Beschreibung und Schalter. „Schnell wählen“: Alles, Nur Pinnwand, Nur Anmeldung. Vorausgewählt ist alles; bestehende Cons ändern sich nicht.

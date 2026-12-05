@@ -176,6 +176,7 @@ const API_RULES: Rule[] = [
   { re: /^\/api\/admin\/mail\/test$/, area: 'E-Mail-Versand', action: 'Testmail verschickt' },
   { re: /^\/api\/admin\/theme$/, area: 'Admin', action: c => 'Farbschema der Startseite' + (c.b.theme ? ': ' + c.b.theme : '') },
   { re: /^\/api\/admin\/github$/, area: 'Admin', action: 'GitHub-Verknüpfung (Update holen) geändert' },
+  { re: /^\/api\/admin\/update-ausblenden$/, area: 'Admin', action: c => c.b.version ? 'Update-Hinweis für Version ' + c.b.version + ' ausgeblendet' : 'Update-Hinweis wieder eingeblendet' },
   { re: /^\/api\/admin\/archiv-loeschen$/, area: 'Admin', action: c => 'Archivierte Cons automatisch löschen: ' + (c.b.months ? 'nach ' + c.b.months + ' Monaten' : 'aus') },
   { re: /^\/api\/admin\/protokoll\/einstellungen$/, area: 'Protokoll', action: c => 'Protokoll aufbewahren: ' + (c.b.days ? Math.round(Number(c.b.days) / 30) + ' Monate' : '') },
   { re: /^\/api\/cons$/, area: 'Cons', action: c => 'Con angelegt: ' + quote(c.b.name) },

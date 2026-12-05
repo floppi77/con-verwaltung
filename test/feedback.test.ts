@@ -33,4 +33,10 @@ it('Bug melden / Feature-Wunsch: nur Admin, ohne Mailversand Hinweis, sonst Mail
     expect(mails[0].body).toMatch(/Testbrowser\/1\.0/);
     expect(mails[0].body).toMatch(/Admin: admin/);
   } finally { globalThis.fetch = orig; }
+  // Update-Hinweis bis zur nächsten Version ausblenden (für alle Admins)
+  expect((await call('admin/github', undefined, admin)).data.dismissed).toBe('');
+  expect((await call('admin/update-ausblenden', { version: 'quatsch' }, admin)).status).toBe(400);
+  expect((await call('admin/update-ausblenden', { version: '0.36.0' })).status).toBe(401);
+  expect((await call('admin/update-ausblenden', { version: '0.36.0' }, admin)).data.dismissed).toBe('0.36.0');
+  expect((await call('admin/github', undefined, admin)).data.dismissed).toBe('0.36.0');
 });

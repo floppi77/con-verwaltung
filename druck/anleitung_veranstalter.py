@@ -187,7 +187,8 @@ def build():
         'Benutzername und Link zum <b>Passwort-Festlegen</b>. Auf der Pinnwand heißt die Person z. B. „Anna Al.“. Ohne Mailversand: '
         'Teilnehmende › Anmeldungen › <b>„Zugang schicken“</b> zeigt die Links zum Weitergeben.',
         '<b>Wer darf auf die Pinnwand?</b> Unter <b>Pinnwand › Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt '
-        '(oder fest offen/zu). Helfer und Gäste ohne Anmeldung legst du dort mit <b>„Person anlegen“</b> und PIN an. Mitspieler werden dann aus '
+        '(oder fest offen/zu). Dann sehen <b>nur Angemeldete, Orga und Admins</b> die Pinnwand; alle anderen bekommen „Einloggen“ bzw. „Teilnehmen“. '
+        'Helfer und Gäste ohne Anmeldung legst du dort mit <b>„Person anlegen“</b> und PIN an. Mitspieler werden dann aus '
         'der Liste gewählt.',
         '<b>Namen:</b> Alle geben Vor- und Nachnamen ein, auf der Pinnwand steht „Anna Al.“ (bei Gleichstand „Anna Alb.“), Nickname '
         'freiwillig in Klammern. Oder unter <b>Personen &amp; PINs</b> „nur Nicknamen“ – dann ist der Nickname der Name.',
