@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
-import { processReminders } from '../src/invites';
+import { processReminders } from '../src/module/einladungen/invites';
 
 const call = async (path: string, body?: unknown, o: { token?: string; invite?: string; ip?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': o.ip || '203.0.113.' + Math.floor(Math.random() * 200) };

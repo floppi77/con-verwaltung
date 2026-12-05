@@ -1,11 +1,11 @@
-import type { Env } from './env';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, range, requireOrga, settingsOf } from './con';
-import { line, multiline, nameKey } from './rules';
-import { zonedMs } from './tz';
-import { reminderInfo } from './invites';
-import { noteChanges } from './protokoll';
-import { modulesOf } from './modulkatalog';
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, range, requireOrga, settingsOf } from '../../con';
+import { line, multiline, nameKey } from '../../rules';
+import { zonedMs } from '../../tz';
+import { reminderInfo } from '../einladungen/invites';
+import { noteChanges } from '../protokoll/protokoll';
+import { modulesOf } from '../../modulkatalog';
 
 /**
  * Phase 9: Con-Anmeldung – Teil 9a: Einstellungen, Zimmerarten/Zimmer, Kostenberechnung.

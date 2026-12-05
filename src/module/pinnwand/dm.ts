@@ -1,7 +1,7 @@
-import type { Env } from './env';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, personOf } from './con';
-import { line, multiline } from './rules';
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, personOf } from '../../con';
+import { line, multiline } from '../../rules';
 
 /** Direktnachrichten zwischen zwei Personen derselben Con. Nur die beiden sehen das Gespräch. */
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };

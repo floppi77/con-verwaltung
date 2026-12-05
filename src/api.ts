@@ -1,4 +1,4 @@
-import { defaultRegSettings } from './registration';
+import { defaultRegSettings } from './module/anmeldung/registration';
 import pkg from '../package.json';
 import type { Env } from './env';
 import { moduleRoute, withModules } from './modules';
@@ -9,12 +9,12 @@ import { conInput, password, text } from './validate';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { handleConApi } from './conapi';
 import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, type ConRow } from './con';
-import { pushKey } from './push';
+import { pushKey } from './module/pinnwand/push';
 import { getMailCfg, mailBudget, mailCfg, saveMailCfg, sendMail, testMail } from './mail';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
 import { qrSvg } from './qr';
 import { themeCss, themeOf, validTheme } from './theme';
-import { accountDelete, accountInfo, accountLogout, accountPassword, accountTfaDisable, accountTfaEnable, accountTfaStart, adminAccountDelete, adminAccountMode, adminAccountReset, adminAccounts } from './accounts';
+import { accountDelete, accountInfo, accountLogout, accountPassword, accountTfaDisable, accountTfaEnable, accountTfaStart, adminAccountDelete, adminAccountMode, adminAccountReset, adminAccounts } from './module/konten/accounts';
 
 export const VERSION: string = pkg.version;
 /** Bugs und Wünsche gehen an den Entwickler der Con-Verwaltung. */

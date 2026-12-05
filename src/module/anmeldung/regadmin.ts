@@ -1,15 +1,15 @@
-import type { Env } from './env';
-import { signupPolls } from './meals';
-import { accountsOfCon, kickAccess, revokeAccessStmts } from './accounts';
-import { mailCfg as mailReady } from './mail';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, bump, range, requireOrga, settingsOf, DECIDE_ADMIN_MSG } from './con';
-import { multiline, nameKey } from './rules';
-import { randomToken, sha256Hex } from './crypto';
-import { mailBudget, mailCfg, sendMail } from './mail';
-import { datePlus, whenText } from './tz';
+import type { Env } from '../../env';
+import { signupPolls } from '../essen/meals';
+import { accountsOfCon, kickAccess, revokeAccessStmts } from '../konten/accounts';
+import { mailCfg as mailReady } from '../../mail';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, bump, range, requireOrga, settingsOf, DECIDE_ADMIN_MSG } from '../../con';
+import { multiline, nameKey } from '../../rules';
+import { randomToken, sha256Hex } from '../../crypto';
+import { mailBudget, mailCfg, sendMail } from '../../mail';
+import { datePlus, whenText } from '../../tz';
 import { cents, euro, loadRegSettings, mealRule } from './registration';
-import { cancelText } from './textvars';
+import { cancelText } from '../../textvars';
 import { cancelFreeNow, cancelPolicy, refundOf } from './signup';
 
 /**

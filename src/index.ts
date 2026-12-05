@@ -1,16 +1,16 @@
 import type { Env } from './env';
 import { handleApi } from './api';
 import { errorResponse } from './http';
-import { processInvites, processReminders } from './invites';
+import { processInvites, processReminders } from './module/einladungen/invites';
 import { scheduledModules } from './modules';
-import { logSystem } from './protokoll';
-import { processMailings } from './rundmail';
-import { processAccess } from './accounts';
+import { logSystem } from './module/protokoll/protokoll';
+import { processMailings } from './module/rundmail/rundmail';
+import { processAccess } from './module/konten/accounts';
 import { autoArchive, autoDeleteArchived } from './con';
 import { iconSvg, palette, themeCss, themeOf } from './theme';
 import { modulesOf } from './modulkatalog';
 
-export { ConHub } from './hub';
+export { ConHub } from './module/pinnwand/hub';
 
 /**
  * Sicherheits-Header für alles, was der Worker ausliefert (statische Dateien: public/_headers, gleiche Werte).

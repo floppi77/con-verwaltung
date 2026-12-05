@@ -1,5 +1,5 @@
 import { validTheme } from './theme';
-import { noteChanges } from './protokoll';
+import { noteChanges } from './module/protokoll/protokoll';
 import type { Env } from './env';
 import { nameModeOf } from './names';
 import { ApiError, json, readBody } from './http';
@@ -9,7 +9,7 @@ import { type ConRow, bump, logStmt, orgaOf, requireOrga, settingsOf, tableField
 import { conInput } from './validate';
 import { line, nameKey } from './rules';
 import { zonedMs } from './tz';
-import { publicCon } from './board';
+import { publicCon } from './module/pinnwand/board';
 import { openSecret, sealSecret } from './mailsend';
 
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };

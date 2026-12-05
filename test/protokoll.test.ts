@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
-import { logSystem, purgeOld } from '../src/protokoll';
+import { logSystem, purgeOld } from '../src/module/protokoll/protokoll';
 
 const call = async (path: string, body?: unknown, o: { token?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.' + Math.floor(Math.random() * 200) };

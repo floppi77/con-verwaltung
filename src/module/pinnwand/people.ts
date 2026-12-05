@@ -1,10 +1,10 @@
-import type { Env } from './env';
-import { ApiError, json, readBody } from './http';
-import { randomToken, sha256Hex } from './crypto';
-import { checkLock, clearFails, clientIp, recordFail } from './lock';
-import { type ConRow, type PersonRow, CLOSED_MSG, boardClosed, bump, logStmt, orgaOf, personOf, requireOrga } from './con';
-import { nameKey, nickname, pinDigits, pinHash, strongPin } from './rules';
-import { findByFull, fullNameIn, nameModeOf, newPersonName, resolveFull } from './names';
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { randomToken, sha256Hex } from '../../crypto';
+import { checkLock, clearFails, clientIp, recordFail } from '../../lock';
+import { type ConRow, type PersonRow, CLOSED_MSG, boardClosed, bump, logStmt, orgaOf, personOf, requireOrga } from '../../con';
+import { nameKey, nickname, pinDigits, pinHash, strongPin } from '../../rules';
+import { findByFull, fullNameIn, nameModeOf, newPersonName, resolveFull } from '../../names';
 
 const PIN_FAILS = 5, PIN_LOCK_MS = 15 * 60e3;          // je Name + Gerät/IP
 const PIN_DAY_FAILS = 30, PIN_DAY_LOCK_MS = 24 * 3600e3; // je Name insgesamt (Schutz gegen verteiltes Raten)

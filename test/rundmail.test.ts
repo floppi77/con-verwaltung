@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
-import { processMailings } from '../src/rundmail';
+import { processMailings } from '../src/module/rundmail/rundmail';
 
 const call = async (path: string, body?: unknown, o: { token?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.60' };

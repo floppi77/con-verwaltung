@@ -1,12 +1,12 @@
-import type { Env } from './env';
-import { modulesOf } from './modulkatalog';
-import { nameModeOf } from './names';
-import { json } from './http';
-import { type ConRow, orgaOf, range, boardClosed, settingsOf } from './con';
-import { ApiError } from './http';
+import type { Env } from '../../env';
+import { modulesOf } from '../../modulkatalog';
+import { nameModeOf } from '../../names';
+import { json } from '../../http';
+import { type ConRow, orgaOf, range, boardClosed, settingsOf } from '../../con';
+import { ApiError } from '../../http';
 import type { TableRow } from './tables';
 import { infosOf } from './extras';
-import { pollsOf } from './meals';
+import { pollsOf } from '../essen/meals';
 import { quickButtons } from './quickpicks';
 
 /** Aktivitäten, die auf den Karten erscheinen (das volle Protokoll bleibt in der Datenbank). */

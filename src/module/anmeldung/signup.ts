@@ -1,18 +1,18 @@
-import type { Env } from './env';
-import { modulesOf } from './modulkatalog';
-import { kickAccess, registrantBoardSession, revokeAccessStmts } from './accounts';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, settingsOf } from './con';
-import { identifyCore, sessionFor } from './people';
-import { boardNameOf, nameModeOf } from './names';
-import { NICK_MAX, line, multiline } from './rules';
-import { randomToken, sha256Hex } from './crypto';
-import { checkLock, clientIp, recordFail } from './lock';
-import { EMAIL, mailBudget, mailCfg, sendMail } from './mail';
-import { whenText, zonedMs } from './tz';
+import type { Env } from '../../env';
+import { modulesOf } from '../../modulkatalog';
+import { kickAccess, registrantBoardSession, revokeAccessStmts } from '../konten/accounts';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, settingsOf } from '../../con';
+import { identifyCore, sessionFor } from '../pinnwand/people';
+import { boardNameOf, nameModeOf } from '../../names';
+import { NICK_MAX, line, multiline } from '../../rules';
+import { randomToken, sha256Hex } from '../../crypto';
+import { checkLock, clientIp, recordFail } from '../../lock';
+import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
+import { whenText, zonedMs } from '../../tz';
 import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
-import { type SignupPoll, presentDays, signupPolls } from './meals';
-import { type CookSettings, cookSettings, modeOf, offerText, setEntryStmts } from './cooking';
+import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
+import { type CookSettings, cookSettings, modeOf, offerText, setEntryStmts } from '../selbstversorger/cooking';
 
 /**
  * Phase 9b: Anmeldung für Teilnehmende – Formulardaten, anmelden, „Meine Anmeldung“ (ansehen, ändern, stornieren),

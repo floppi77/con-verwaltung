@@ -2,8 +2,8 @@ import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, requireOrga } from './con';
 import { line, multiline } from './rules';
-import type { RegSettings } from './registration';
-import { loadRegSettings } from './registration';
+import type { RegSettings } from './module/anmeldung/registration';
+import { loadRegSettings } from './module/anmeldung/registration';
 
 /**
  * Platzhalter für Rundmails und Einladungen ({Vorname}, {Con-Datum} …) und gespeicherte Textbausteine.

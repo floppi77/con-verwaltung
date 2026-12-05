@@ -3,7 +3,7 @@
 
 Quelle: tools/rezepte/rezepte-quelle.json (20 Standardrezepte + Kochanleitung, eigene Zusammenstellung, keine Fremdlizenz).
 Ziel:   src/data/rezepte.json – Einheiten wie in der App (Stück, Prise, nach Bedarf …), Felder auf Englisch.
-Allergene: wie in der Quelle je Zutat; die App ergänzt beim Laden zusätzlich aus ihrer Allergen-Tabelle (src/allergens.ts).
+Allergene: wie in der Quelle je Zutat; die App ergänzt beim Laden zusätzlich aus ihrer Allergen-Tabelle (src/module/rezepte/allergens.ts).
 
 Aufruf: python3 tools/rezepte/build.py
 """

@@ -1,6 +1,6 @@
 import { exports, env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
-import { defaultRegSettings, mealRule, registrationCost, type CostType, type RegSettings } from '../src/registration';
+import { defaultRegSettings, mealRule, registrationCost, type CostType, type RegSettings } from '../src/module/anmeldung/registration';
 
 const call = async (path: string, body?: unknown, token?: string) => {
   const headers: Record<string, string> = { 'content-type': 'application/json' };

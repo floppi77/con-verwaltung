@@ -1,6 +1,6 @@
 import type { Env } from './env';
 import type { Module, Scope } from './module';
-import { protokoll } from './protokoll';
+import { protokoll } from './module/protokoll/protokoll';
 
 /** Angemeldete Module (Reihenfolge = Reihenfolge der Hüllen von außen nach innen). Siehe module.ts. */
 export const MODULES: Module[] = [protokoll];

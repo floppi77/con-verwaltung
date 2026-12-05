@@ -1,7 +1,7 @@
-import type { Env } from './env';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, bump, orgaOf, personOf } from './con';
-import { line, multiline, nameKey } from './rules';
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, bump, orgaOf, personOf } from '../../con';
+import { line, multiline, nameKey } from '../../rules';
 
 /**
  * Con-Flohmarkt: Angebote (Spiele zum Verkauf) und Nachrichten zwischen Verkäufer und Interessenten.

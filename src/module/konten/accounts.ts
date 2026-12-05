@@ -1,16 +1,16 @@
-import type { Env } from './env';
-import { modulesOf } from './modulkatalog';
-import { ApiError, json, readBody } from './http';
-import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from './crypto';
-import { checkLock, clearFails, clientIp, recordFail } from './lock';
-import { type ConRow, requireOrga } from './con';
-import { nameKey } from './rules';
-import { freeDisplayName, freeNickName } from './names';
-import { EMAIL, mailBudget, mailCfg, sendMail } from './mail';
-import { euro, loadRegSettings } from './registration';
-import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
-import { qrSvg } from './qr';
-import { cancelText, conDate } from './textvars';
+import type { Env } from '../../env';
+import { modulesOf } from '../../modulkatalog';
+import { ApiError, json, readBody } from '../../http';
+import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from '../../crypto';
+import { checkLock, clearFails, clientIp, recordFail } from '../../lock';
+import { type ConRow, requireOrga } from '../../con';
+import { nameKey } from '../../rules';
+import { freeDisplayName, freeNickName } from '../../names';
+import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
+import { euro, loadRegSettings } from '../anmeldung/registration';
+import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from '../../totp';
+import { qrSvg } from '../../qr';
+import { cancelText, conDate } from '../../textvars';
 
 /**
  * Teilnehmer-Konten (Benutzername + Passwort, optional Zwei-Faktor) – über alle Cons hinweg.
@@ -39,7 +39,7 @@ const PURGED = "g.token_hash NOT LIKE 'geloescht:%'";
 /* ---------- Namen ---------- */
 export const matchKey = (email: string, first: string, last: string) => email.trim().toLowerCase() + '|' + nameKey(first) + '|' + nameKey(last);
 /** Kandidaten für den Anzeigenamen: „Anna Al.“, „Anna Alb.“ … „Anna Albers“, dann „Anna Albers 2“ … */
-export { nameCandidates } from './names';
+export { nameCandidates } from '../../names';
 const slug = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
 async function freeUsername(env: Env, first: string, last: string): Promise<string> {

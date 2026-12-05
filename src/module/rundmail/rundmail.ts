@@ -1,15 +1,15 @@
-import type { Env } from './env';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, requireDecider, requireOrga } from './con';
-import { line, multiline } from './rules';
-import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from './mail';
-import { euro, loadRegSettings } from './registration';
-import { reserveOf } from './invites';
-import { type Kind, checkTexts, conValues, fillText, paymentBlock, personValues } from './textvars';
-import { randomToken, sha256Hex } from './crypto';
-import type { RegSettings } from './registration';
-import { kickAccess } from './accounts';
-import { capacityWarnings } from './regadmin';
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, requireDecider, requireOrga } from '../../con';
+import { line, multiline } from '../../rules';
+import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from '../../mail';
+import { euro, loadRegSettings } from '../anmeldung/registration';
+import { reserveOf } from '../einladungen/invites';
+import { type Kind, checkTexts, conValues, fillText, paymentBlock, personValues } from '../../textvars';
+import { randomToken, sha256Hex } from '../../crypto';
+import type { RegSettings } from '../anmeldung/registration';
+import { kickAccess } from '../konten/accounts';
+import { capacityWarnings } from '../anmeldung/regadmin';
 
 /**
  * Rundmail der Orga an angemeldete Teilnehmende einer Con (je Anmeldung eine Mail an die Anmelde-Adresse).

@@ -2,7 +2,7 @@ import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, bump, orgaOf, requireOrga } from './con';
 import { MODULE_IDS, MODULE_INFO, type ModuleId, effective, isModuleId, moduleChoice } from './modulkatalog';
-import { note } from './protokoll';
+import { note } from './module/protokoll/protokoll';
 
 /** Verwaltung › Con › Module: Katalog mit Beschreibungen, eigene Wahl und was davon wirksam ist. */
 export async function modulesGet(req: Request, env: Env, con: ConRow) {

@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, bump, orgaOf, range, settingsOf } from './con';
-import { loadRegSettings } from './registration';
+import { loadRegSettings } from './module/anmeldung/registration';
 import { qrSvg } from './qr';
 
 /**

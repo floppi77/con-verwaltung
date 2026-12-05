@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { encryptPayload } from '../src/push';
+import { encryptPayload } from '../src/module/pinnwand/push';
 import { fromB64u, toB64u } from '../src/crypto';
 
 it('Web-Push-Verschlüsselung entspricht RFC 8291, Anhang A', async () => {

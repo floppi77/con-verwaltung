@@ -1,7 +1,7 @@
-import type { Env } from './env';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, personOf } from './con';
-import { multiline } from './rules';
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, personOf } from '../../con';
+import { multiline } from '../../rules';
 
 /**
  * Tisch-Chat: lesen und schreiben dürfen der Ersteller und alle eingetragenen Mitspieler (nicht die Warteliste).

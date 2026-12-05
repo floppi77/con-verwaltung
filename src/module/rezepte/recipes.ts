@@ -1,9 +1,9 @@
-import type { Env } from './env';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, requireOrga } from './con';
-import { line } from './rules';
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, requireOrga } from '../../con';
+import { line } from '../../rules';
 import { ALLERGENS, ALLERGEN_RULES, allergenList, allergensFor, recipeAllergens } from './allergens';
-import DATA from './data/rezepte.json';
+import DATA from '../../data/rezepte.json';
 
 /**
  * Rezeptsammlung (für alle Cons der Instanz): 20 mitgelieferte Vorlagen (Fleisch, vegetarisch, vegan) plus eigene Rezepte.

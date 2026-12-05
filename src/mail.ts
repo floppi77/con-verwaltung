@@ -4,7 +4,7 @@ import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { type ConRow, type PersonRow, logStmt, personOf } from './con';
 import { strongPin, pinHash } from './rules';
-import { findPerson, publicPerson } from './people';
+import { findPerson, publicPerson } from './module/pinnwand/people';
 import { DEFAULT_PER_DAY, MAIL_KINDS, type MailCfg, MailError, type MailKind, deliver, openSecret, parseCfg, sealSecret } from './mailsend';
 
 /**

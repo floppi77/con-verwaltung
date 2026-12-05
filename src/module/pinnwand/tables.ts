@@ -1,13 +1,13 @@
-import type { Env } from './env';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, type PersonRow, type Range, boardClosed, bump, display, logStmt, orgaOf, personOf, range, settingsOf, when } from './con';
-import { zonedMs } from './tz';
-import { DEFAULT_DURATION, duration, durationText, hasCoLead, isQuiz, line, makeGroups, maxPlayers, MAX_WAITLIST, multiline, nameKey, personName, tableClock } from './rules';
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, type PersonRow, type Range, boardClosed, bump, display, logStmt, orgaOf, personOf, range, settingsOf, when } from '../../con';
+import { zonedMs } from '../../tz';
+import { DEFAULT_DURATION, duration, durationText, hasCoLead, isQuiz, line, makeGroups, maxPlayers, MAX_WAITLIST, multiline, nameKey, personName, tableClock } from '../../rules';
 import { findPerson } from './people';
-import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from './names';
+import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names';
 import { pushTo } from './push';
 import { isCustomPick } from './quickpicks';
-import { whenText } from './tz';
+import { whenText } from '../../tz';
 
 export interface TableRow {
   id: string; con_id: string; day: string; clock: string; start_ms: number; duration_min: number; game: string; room: string; extra: string;

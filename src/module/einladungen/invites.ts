@@ -1,16 +1,16 @@
-import type { Env } from './env';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, orgaOf, requireOrga } from './con';
-import { line, multiline } from './rules';
-import { randomToken, sha256Hex } from './crypto';
-import { EMAIL, mailBudget, mailCfg, mailLeft, mailPerDay, mailReserve, sendMail } from './mail';
-import { type RegSettings, loadRegSettings } from './registration';
-import { inviteOnly, publicFromMs, stateOf } from './signup';
-import { whenText } from './tz';
-import { logSystem } from './protokoll';
-import { modulesOf } from './modulkatalog';
-import { checkLock, clientIp, recordFail } from './lock';
-import { checkTexts, conValues, fillText, personValues } from './textvars';
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, orgaOf, requireOrga } from '../../con';
+import { line, multiline } from '../../rules';
+import { randomToken, sha256Hex } from '../../crypto';
+import { EMAIL, mailBudget, mailCfg, mailLeft, mailPerDay, mailReserve, sendMail } from '../../mail';
+import { type RegSettings, loadRegSettings } from '../anmeldung/registration';
+import { inviteOnly, publicFromMs, stateOf } from '../anmeldung/signup';
+import { whenText } from '../../tz';
+import { logSystem } from '../protokoll/protokoll';
+import { modulesOf } from '../../modulkatalog';
+import { checkLock, clientIp, recordFail } from '../../lock';
+import { checkTexts, conValues, fillText, personValues } from '../../textvars';
 
 /**
  * Phase 9d: Einladungen an Teilnehmende früherer Cons.

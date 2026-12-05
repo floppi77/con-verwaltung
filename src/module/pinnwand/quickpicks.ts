@@ -1,7 +1,7 @@
-import type { Env } from './env';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, bump, requireOrga, settingsOf } from './con';
-import { MAX_QUIZ, line, multiline, nameKey } from './rules';
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, bump, requireOrga, settingsOf } from '../../con';
+import { MAX_QUIZ, line, multiline, nameKey } from '../../rules';
 
 /**
  * Schnellauswahl beim Tisch eröffnen (je Con, Orga und Admin): eingebaute Spiele an/aus und eigene Titel mit Symbol

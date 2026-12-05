@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { Env } from './env';
+import type { Env } from '../../env';
 import { type PushMsg, type PushSub, pushSubs } from './push';
 
 const PUSH_BATCH = 40; // Free-Plan: höchstens 50 Unteranfragen je Aufruf – größere Mengen in Portionen per Alarm

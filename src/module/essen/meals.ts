@@ -1,10 +1,10 @@
-import type { Env } from './env';
-import { ApiError, json, readBody } from './http';
-import { type ConRow, bump, display, orgaOf, personOf, range, requireOrga, when } from './con';
-import { cookSettings, modeOf, offerText, setEntryStmts } from './cooking';
-import { line } from './rules';
-import { datePlus, zonedMs } from './tz';
-import { loadRegSettings, mealRule } from './registration';
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, bump, display, orgaOf, personOf, range, requireOrga, when } from '../../con';
+import { cookSettings, modeOf, offerText, setEntryStmts } from '../selbstversorger/cooking';
+import { line } from '../../rules';
+import { datePlus, zonedMs } from '../../tz';
+import { loadRegSettings, mealRule } from '../anmeldung/registration';
 
 /**
  * Essensabfragen: Die Orga legt fest, welche Mahlzeiten an welchen Tagen abgefragt werden, ab wann die Abfrage offen ist

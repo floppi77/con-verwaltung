@@ -1,10 +1,10 @@
-import type { Env } from './env';
-import type { ConRow } from './con';
-import type { Module, Scope } from './module';
-import { ApiError, json, readBody } from './http';
-import { sha256Hex } from './crypto';
-import { loadRegSettings } from './registration';
-import { modulesOf } from './modulkatalog';
+import type { Env } from '../../env';
+import type { ConRow } from '../../con';
+import type { Module, Scope } from '../../module';
+import { ApiError, json, readBody } from '../../http';
+import { sha256Hex } from '../../crypto';
+import { loadRegSettings } from '../anmeldung/registration';
+import { modulesOf } from '../../modulkatalog';
 
 /**
  * Modul „Protokoll“: Wer hat wann was geändert – Admins, Orga-Links und das System (zeitgesteuerte Mails, Archiv).
