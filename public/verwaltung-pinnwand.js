@@ -160,7 +160,7 @@ export function pinSections(k) {
         el('h3', { text: 'Logo und Favicon' }),
         field('Logo-Adresse', url('logoUrl', logoPrev, 'Logo-Adresse', 'https://…/logo.png'), null, 'leer = Standardlogo'),
         field('Favicon-Adresse', url('faviconUrl', favPrev, 'Favicon-Adresse', 'https://…/icon.png'), null, 'leer = Standard'),
-        help('Bilder brauchen eine direkte Bildadresse (https://…, z. B. .png), keine Google-Drive-Freigabe. Das Logo erscheint rund und so groß wie bisher – am besten quadratisch. Das Favicon wirkt beim nächsten Aufruf der Seite.')));
+        help('Bilder brauchen eine direkte Bildadresse (https://…, z. B. .png), keine Google-Drive-Freigabe. Das Logo erscheint rund in der Kopfzeile – am besten quadratisch. Das Favicon wirkt beim nächsten Aufruf der Seite.')));
   }
 
   /* ---------- Räume ---------- */
@@ -307,7 +307,7 @@ export function pinSections(k) {
     } },
       el('option', { value: 'auto', selected: cur === null ? true : null, text: 'Automatisch – nur Angemeldete, sobald die Con eine Anmeldung nutzt' }),
       el('option', { value: 'zu', selected: cur === true ? true : null, text: 'Nur angemeldete Teilnehmende (und von der Orga angelegte Personen)' }),
-      el('option', { value: 'offen', selected: cur === false ? true : null, text: 'Für alle offen (Name + PIN wie früher)' }));
+      el('option', { value: 'offen', selected: cur === false ? true : null, text: 'Für alle offen (mit Name + PIN)' }));
     const nowClosed = board && board.con && board.con.boardClosed;
     const nn = input({ max: full ? 20 : nmode === 'nick' ? 12 : 30, ph: full ? 'z. B. Helga' : nmode === 'nick' ? 'z. B. Helferlein' : 'z. B. Helga (Helferin)', label: full ? 'Vorname' : nmode === 'nick' ? 'Nickname' : 'Name' }),
       nnl = input({ max: 30, ph: 'z. B. Hansen', label: 'Nachname' }), nnk = input({ max: 8, ph: 'freiwillig', label: 'Nickname' });
@@ -520,7 +520,7 @@ export function pinSections(k) {
       el('div', { class: 'card vw-sec' },
         k.sw('Selbstversorger-Con', k.onOff(!!dr.selfCater,
           'Teilnehmende kochen selbst. Je Mahlzeit wählst du unten „Wir kochen gemeinsam“, „Wird bestellt“ oder „Jeder für sich“. In den Essensabfragen tragen sich alle mit „Ich koche mit – was?“ bzw. „Ich bestelle mit – was?“ ein; unter Teilnehmende › Kochen & Einkaufen stehen Köche, Kochteams, Bestellungen, Rezepte und die Einkaufsliste.',
-          'Die Küche kocht (oder es gibt kein Essen über die Con) – wie bisher.'), () => !!dr.selfCater, v => { dr.selfCater = v; })),
+          'Die Küche kocht (oder es gibt kein Essen über die Con).'), () => !!dr.selfCater, v => { dr.selfCater = v; })),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Essen: Mahlzeiten und Zeiten' }),
         help('Nur angehakte Mahlzeiten stehen auf der Pinnwand und zählen in der Küche. Ohne Uhrzeit steht dort „noch offen“. Hinweis und Gerichte kannst du je Mahlzeit aufklappen und freiwillig ergänzen.'),

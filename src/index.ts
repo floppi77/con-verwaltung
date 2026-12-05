@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { handleApi } from './api';
 import { errorResponse } from './http';
-import { processInvites } from './invites';
+import { processInvites, processReminders } from './invites';
 import { processMailings } from './rundmail';
 import { processAccess } from './accounts';
 import { autoArchive, autoDeleteArchived } from './con';
@@ -103,6 +103,7 @@ export default {
     ctx.waitUntil((async () => {
       try { const r = await processMailings(env); if (r.sent || r.failed) console.log('Rundmail', JSON.stringify(r)); } catch (e) { console.error('Rundmail', e); }
       try { const r = await processInvites(env); if (r.sent || r.failed) console.log('Einladungen', JSON.stringify(r)); } catch (e) { console.error('Einladungen', e); }
+      try { const r = await processReminders(env); if (r.sent || r.failed) console.log('Erinnerungen', JSON.stringify(r)); } catch (e) { console.error('Erinnerungen', e); }
       try { const r = await processAccess(env); if (r.sent || r.failed) console.log('Zugang', JSON.stringify(r)); } catch (e) { console.error('Zugang', e); }
       try { const n = await autoArchive(env); if (n) console.log('Archiviert', n); } catch (e) { console.error('Archiv', e); }
       try { const gone = await autoDeleteArchived(env); if (gone.length) console.log('Archiv gelöscht', gone.join(', ')); } catch (e) { console.error('Archiv löschen', e); }

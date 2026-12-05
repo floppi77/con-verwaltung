@@ -29,6 +29,7 @@ export const VARS: VarDef[] = [
   { key: 'Anmeldeschluss', label: 'Anmeldeschluss mit Uhrzeit', kinds: ['rundmail', 'einladung'], hint: 'Es ist kein Anmeldeschluss eingetragen (Anmeldung einrichten › Anmeldeschluss).' },
   { key: 'Zahlungsinfo', label: 'Text zur Zahlung aus der Anmeldung', kinds: ['rundmail', 'zusage'], hint: 'Es gibt keinen Text zur Zahlung (Anmeldung einrichten › Texte › Zahlung).' },
   { key: 'Info', label: 'Infotext der Anmeldung (Anfang)', kinds: ['einladung'], hint: 'Es gibt keinen Infotext (Anmeldung einrichten › Texte › Info).' },
+  { key: 'Storno-Frist', label: 'Stornoregel, z. B. „Stornierung bis 15. Oktober 2027, 23:59 Uhr kostenfrei. Danach …“', kinds: ['rundmail', 'einladung', 'zusage'], hint: 'Es ist keine Frist eingetragen (Anmeldung einrichten › Anmeldung › „Kostenlos stornieren bis“).' },
   { key: 'Anmeldelink', label: 'Adresse der Anmeldeseite', kinds: ['rundmail'] },
   { key: 'Pinnwand', label: 'Adresse der Pinnwand', kinds: ALL },
 ];
@@ -50,13 +51,15 @@ export function conDate(con: ConRow): string {
   return d1 + '. ' + MON[m1 - 1] + (y1 !== y2 ? ' ' + y1 : '') + ' – ' + d2 + '. ' + MON[m2 - 1] + ' ' + y2;
 }
 const stampTxt = (s: string) => { if (!s) return ''; const [d, t] = s.split(' '), [y, m, dd] = d.split('-').map(Number); return dd + '. ' + MON[m - 1] + ' ' + y + ', ' + t + ' Uhr'; };
+/** Stornoregel als Satz (leer = keine Frist eingetragen). */
+export const cancelText = (s: RegSettings) => s.freeCancelUntil ? 'Stornierung bis ' + stampTxt(s.freeCancelUntil) + ' kostenfrei.' + (s.cancelNote ? ' ' + s.cancelNote : '') : '';
 const infoShort = (s: string) => s.length > 700 ? s.slice(0, 700).replace(/\s+\S*$/, '') + ' …' : s;
 
 /** Werte, die für die ganze Con gleich sind (leer = nicht eingetragen). */
 export function conValues(con: ConRow, s: RegSettings, origin: string): Record<string, string> {
   return {
     'Con': con.name, 'Con-Datum': conDate(con), 'Anmeldeschluss': stampTxt(s.closesAt), 'Zahlungsinfo': s.paymentText || '',
-    'Info': infoShort(s.infoText || ''), 'Anmeldelink': origin + '/c/' + con.slug + '/anmeldung', 'Pinnwand': origin + '/c/' + con.slug,
+    'Info': infoShort(s.infoText || ''), 'Storno-Frist': cancelText(s), 'Anmeldelink': origin + '/c/' + con.slug + '/anmeldung', 'Pinnwand': origin + '/c/' + con.slug,
   };
 }
 export type PersonVals = { Vorname?: string; Nachname?: string; Nummer?: string; Betrag?: string; Zahlung?: string };
@@ -70,7 +73,7 @@ export function paymentBlock(r: { amount: number; amount_override: number | null
   if (r.paid_ms) return 'Deine Zahlung ist schon bei uns eingegangen – danke!';
   if (r.helper || amount <= 0) return (r.helper ? 'Als Helfer bist du kostenlos dabei' : 'Deine Teilnahme ist kostenlos') + ' – du musst nichts überweisen. Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.';
   return 'Bitte überweise ' + euro(amount) + '.\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + s.paymentText : '') +
-    '\n\nSobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung mit deinem Zugang zur Pinnwand.';
+    '\n\nSobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung mit deinem Zugang zur Pinnwand.' + (cancelText(s) ? '\n\n' + cancelText(s) : '');
 }
 
 /**

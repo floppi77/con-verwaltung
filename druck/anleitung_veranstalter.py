@@ -177,7 +177,7 @@ def build():
              'kommt automatisch die Zahlungsbestätigung mit dem <b>Pinnwand-Zugang</b> (gilt auch für künftige Cons).')
     y = step(y, 9, 'Bekannt machen',
              'Unter <b>Pinnwand › Aushang &amp; Orga-Hinweise</b> den <b>Aushang</b> mit QR-Code zur Pinnwand und die <b>Orga-Hinweise</b> für Helfer '
-             'öffnen – drucken oder als PDF sichern (geht auch am Handy). Unter <b>Teilnehmende</b> für frühere Teilnehmende: <b>Einladungen</b>; '
+             'öffnen – drucken oder als PDF sichern (geht auch am Handy). Unter <b>Teilnehmende</b> für frühere Teilnehmende: <b>Einladungen</b> (bei einer Einladungscon unter Anmeldung „Wer darf sich anmelden?“ einstellen); '
              'für alle Angemeldeten: <b>Rundmail</b> – beide mit <b>Textbausteinen</b> zum Wiederverwenden und Platzhaltern wie {Vorname} oder {Con-Datum}.')
 
     # ---------- Teilnehmende, Konten, Pinnwand ----------

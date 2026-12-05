@@ -36,6 +36,53 @@ export function stateOf(s: RegSettings, con: ConRow, now = Date.now()): RegState
   if (now >= w.closes) return 'closed';
   return 'open';
 }
+/* ---------- Stornoregel ---------- */
+/** Kostenlos stornieren bis …; null = keine Regel eingestellt. */
+export function cancelPolicy(s: RegSettings, con: ConRow) {
+  if (!s.freeCancelUntil) return null;
+  const untilMs = at(s.freeCancelUntil, con.time_zone), untilText = whenText(untilMs, con.time_zone);
+  return { untilMs, untilText, note: s.cancelNote || '', text: 'Stornierung bis ' + untilText + ' kostenfrei.' + (s.cancelNote ? ' ' + s.cancelNote : '') };
+}
+/**
+ * Rückzahlung einer stornierten, bezahlten Anmeldung: due = vor der Frist storniert (fällig), late = danach (nicht garantiert),
+ * open = keine Stornoregel (klärt die Orga), done = zurückgezahlt. null = nichts zurückzuzahlen.
+ */
+export type RefundState = 'due' | 'late' | 'open' | 'done';
+/** Beim Stornieren festhalten, ob es noch kostenlos war (gilt dann, auch wenn die Orga die Frist später ändert). */
+export const cancelFreeNow = (pol: ReturnType<typeof cancelPolicy>, now = Date.now()) => pol ? (now <= pol.untilMs ? 1 : 0) : null;
+export function refundOf(r: { status: string; paid_ms: number | null; paid_amount: number | null; amount: number; amount_override: number | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }): { state: RefundState; paid: number; amount: number | null; ms: number | null } | null {
+  const paid = r.paid_amount ?? r.amount_override ?? r.amount;
+  if (r.status !== 'cancelled' || !r.paid_ms || paid <= 0) return null;
+  const state: RefundState = r.refund_ms ? 'done' : r.cancel_free === 1 ? 'due' : r.cancel_free === 0 ? 'late' : 'open';
+  return { state, paid, amount: r.refund_amount ?? null, ms: r.refund_ms ?? null };
+}
+/** Satz für Teilnehmende (Meine Anmeldung, Mail) – zur Rückzahlung nach dem Stornieren. */
+export function refundText(rf: NonNullable<ReturnType<typeof refundOf>>, pol: ReturnType<typeof cancelPolicy>) {
+  const paid = euro(rf.paid);
+  if (rf.state === 'done') return 'Zurückgezahlt' + (rf.amount !== null ? ': ' + euro(rf.amount) : '') + '.';
+  if (rf.state === 'due') return 'Du hast rechtzeitig storniert' + (pol ? ' (kostenfrei bis ' + pol.untilText + ')' : '') + '. Deine Zahlung über ' + paid + ' überweist dir die Orga zurück.';
+  if (rf.state === 'late') return (pol ? 'Die kostenlose Stornierung endete am ' + pol.untilText + '.' : 'Du hast nach der kostenlosen Frist storniert.') + ' Gezahlt: ' + paid + '.' + (pol?.note ? ' ' + pol.note : '') + ' Die Orga entscheidet und meldet sich.';
+  return 'Gezahlt: ' + paid + '. Wegen einer Rückzahlung meldet sich die Orga.';
+}
+/** „Für alle offen ab“ als Zeitpunkt (0 = keiner, nur bei „erst mit Einladung“). */
+export const publicFromMs = (s: RegSettings, con: ConRow) => s.access === 'phase' && s.publicFrom ? at(s.publicFrom, con.time_zone) : 0;
+/** Nur mit Einladung (gerade jetzt)? „Erst mit Einladung“ endet zum Termin „für alle offen ab“. */
+export function inviteOnly(s: RegSettings, con: ConRow, now = Date.now()) {
+  if (s.access === 'invite') return true;
+  return s.access === 'phase' && !!s.publicFrom && now < at(s.publicFrom, con.time_zone);
+}
+function inviteOnlyMsg(s: RegSettings, con: ConRow) {
+  return 'Die Anmeldung ist ' + (s.access === 'phase' && s.publicFrom ? 'zurzeit ' : '') + 'nur mit Einladung möglich – bitte den Link aus deiner Einladung verwenden.' +
+    (s.access === 'phase' && s.publicFrom ? ' Für alle offen ab ' + whenText(at(s.publicFrom, con.time_zone), con.time_zone) + '.' : '');
+}
+/** Einladung zu dieser Con aus dem Link (Kopfzeile x-invite) – und ob mit ihr schon jemand angemeldet ist. */
+async function inviteOf(env: Env, con: ConRow, token: string) {
+  if (!token || token.length < 20) return null;
+  const inv = await env.DB.prepare('SELECT id, helper FROM invites WHERE (token_hash = ?1 OR remind_hash = ?1) AND con_id = ?2').bind(await sha256Hex(token), con.id).first<{ id: string; helper: number }>();
+  if (!inv) return null;
+  const used = await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE invite_id = ? AND status NOT IN ('cancelled', 'purged')").bind(inv.id).first();
+  return { ...inv, used: !!used };
+}
 const STATE_MSG: Record<RegState, string> = {
   disabled: 'Die Anmeldung ist noch nicht freigeschaltet.',
   before: 'Die Anmeldung ist noch nicht geöffnet.',
@@ -214,7 +261,8 @@ const refText = (s: RegSettings, n: number) => (s.refPrefix ? s.refPrefix + '-' 
 const DIET: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
 const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 
-interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number }
+interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number;
+  status_ms: number; paid_amount: number | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
 interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string }
 const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, email: r.email, stay: r.stay,
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish,
@@ -252,12 +300,16 @@ async function view(env: Env, con: ConRow, reg: RegRow) {
     boardOk: reg.status === 'confirmed' && con.status !== 'archived',
     amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount, helper: !!reg.helper,
     paid: !!reg.paid_ms, paymentText: s.paymentText,
+    // Stornoregel: Text, ob gerade noch kostenlos; nach dem Stornieren: was mit dem Geld passiert
+    cancelPolicy: (p => p ? { text: p.text, untilText: p.untilText, free: Date.now() <= p.untilMs, note: p.note } : null)(cancelPolicy(s, con)),
+    paidAmount: reg.paid_ms ? reg.paid_amount ?? amount : 0,
+    refund: (rf => rf ? { state: rf.state, text: refundText(rf, cancelPolicy(s, con)) } : null)(refundOf(reg)),
     canEdit: reg.status !== 'cancelled' && Date.now() < w.editUntil, editUntilMs: w.editUntil, editUntilText: whenText(w.editUntil, con.time_zone),
   };
 }
 
 /* ---------- Mail ---------- */
-async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, origin: string, kind: 'neu' | 'link' | 'geaendert') {
+async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, origin: string, kind: 'neu' | 'link' | 'geaendert' | 'storniert') {
   if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
   const v = await view(env, con, reg), link = origin + '/c/' + con.slug + '/anmeldung#t=' + token;
   const st = v.status === 'confirmed' ? 'Du bist angemeldet.' : v.status === 'waitlist' ? 'Du stehst auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.'
@@ -265,7 +317,13 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
   const people = v.persons.map(p => '• ' + p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') + ': ' +
     (p.stay === 'night' ? p.typeName + ', ' + p.days.length + (p.days.length === 1 ? ' Nacht' : ' Nächte') : 'Tagesgast, ' + p.days.map(dayTxt).join(', ')) +
     (p.meals ? ', mit Essen' : '') + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') + (p.minor ? ', unter 18 – Aufsicht: ' + p.guardian : '')).join('\n');
-  const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\nBetrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + v.paymentText : '') : '';
+  const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\nBetrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + v.paymentText : '') +
+    (v.cancelPolicy ? '\n\n' + v.cancelPolicy.text : '') : '';
+  if (kind === 'storniert') {
+    const body = 'Hallo ' + v.persons[0].firstName + ',\n\ndeine Anmeldung ' + v.ref + ' für ' + con.name + ' ist storniert. Dein Platz ist wieder frei.' +
+      (v.refund ? '\n\n' + v.refund.text : '') + '\n\nDas warst nicht du? Dann melde dich bitte bei der Orga.';
+    try { await sendMail(env, reg.email, 'Anmeldung storniert – ' + con.name, body); return true; } catch (e) { console.error('mail', e); return false; }
+  }
   const head = kind === 'link' ? 'hier ist dein Link zu deiner Anmeldung.' : kind === 'geaendert' ? 'deine Anmeldung wurde geändert.' : 'danke für deine Anmeldung!';
   // Neu und noch nicht entschieden: reine Eingangsbestätigung – ohne Link und ohne Zahlungsinfos
   const plain = kind === 'neu' && v.status === 'pending';
@@ -285,6 +343,10 @@ export async function signupForm(_req: Request, env: Env, con: ConRow) {
     con: { name: con.name, subtitle: con.subtitle, firstDay: con.first_day, lastDay: con.last_day, startTime: con.start_time, endTime: con.end_time,
       logoUrl: cs.logoUrl, startMs: r.startMs, endMs: r.endMs, timeZone: con.time_zone },
     state, message: STATE_MSG[state],
+    cancelPolicy: cancelPolicy(s, con)?.text || '',
+    // Einladungscon: ohne Einladungslink kein Formular, nur der Hinweis (mit „für alle offen ab“)
+    inviteOnly: inviteOnly(s, con), inviteOnlyMessage: inviteOnlyMsg(s, con), access: s.access,
+    publicFromText: s.access === 'phase' && s.publicFrom ? whenText(at(s.publicFrom, con.time_zone), con.time_zone) : '',
     opensMs: w.opens, opensText: w.opens ? whenText(w.opens, con.time_zone) : '', closesMs: w.closes, closesText: whenText(w.closes, con.time_zone),
     infoText: s.infoText, privacyText: s.privacyText,
     dayGuests: s.dayGuests, overnight: s.overnight, minors: s.minors, days, nights: days.slice(0, -1),
@@ -312,6 +374,13 @@ export async function signupForm(_req: Request, env: Env, con: ConRow) {
 export async function signup(req: Request, env: Env, con: ConRow) {
   const s = await loadRegSettings(env, con), state = stateOf(s, con), orga = (await orgaOf(req, env, con)).orga;
   if (state !== 'open' && !orga) fail(403, STATE_MSG[state]);
+  // Einladung: nur bis zur ersten Anmeldung damit (nach einer Stornierung wieder frei); Pflicht, solange „nur mit Einladung“ gilt
+  const inv = await inviteOf(env, con, req.headers.get('x-invite') || '');
+  if (!orga && inviteOnly(s, con)) {
+    if (!inv) fail(403, inviteOnlyMsg(s, con), { inviteOnly: true });
+    if (inv!.used) fail(409, 'Mit dieser Einladung hat sich schon jemand angemeldet. Deine Anmeldung ändern: über den Link in deiner Bestätigung – oder lass ihn dir unten neu schicken.', { inviteUsed: true });
+  }
+  const invite = inv && !inv.used ? inv : null;
   const ipKey = 'reg-ip:' + con.id + ':' + clientIp(req);
   if (!orga) { await checkLock(env, ipKey, 'Zu viele Anmeldungen von diesem Gerät. Bitte später noch einmal versuchen.'); }
   const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
@@ -327,12 +396,12 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   const status = s.admission === 'orga' ? 'pending' : fits(s, types, use, f.persons) ? 'confirmed' : 'waitlist';
   if (status === 'waitlist' && !orga && waitlistFull(s, use, f.persons.length)) fail(409, OVERBOOKED_MSG, { overbooked: true });
   const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), amount = costOf(s, types, f.persons).total, pids = f.persons.map(() => crypto.randomUUID());
-  // Über eine Helfer-Einladung angemeldet: kostenlos (gilt nur mit dem Einladungslink dieser Con)
-  const helper = await helperInvite(env, con, req.headers.get('x-invite') || '');
+  // Über eine Helfer-Einladung angemeldet: kostenlos (gilt nur mit dem Einladungslink dieser Con, nur für eine Anmeldung)
+  const helper = !!invite?.helper;
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, amount_override)
-                    SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11 FROM registrations WHERE con_id = ?2`)
-      .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, helper ? 0 : null),
+    env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, amount_override, invite_id)
+                    SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11, ?12 FROM registrations WHERE con_id = ?2`)
+      .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, helper ? 0 : null, invite?.id ?? null),
     ...f.persons.map((p, i) => insertPerson(env, con, id, i, p, { id: pids[i] })),
     ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
   ]);
@@ -341,12 +410,6 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   later(env, confirmMail(env, con, reg, token, new URL(req.url).origin, 'neu'));
   if (status === 'confirmed' && (amount === 0 || helper)) await kickAccess(env, new URL(req.url).origin); // kostenlos: Zugang gleich
   return json({ ok: true, token, status, ref: refText(s, reg.ref_no), mailReady }, 201);
-}
-/** Einladungslink mit „Helfer, ohne Kosten“ für diese Con? */
-async function helperInvite(env: Env, con: ConRow, token: string) {
-  if (!token || token.length < 20) return false;
-  const inv = await env.DB.prepare('SELECT helper FROM invites WHERE token_hash = ? AND con_id = ?').bind(await sha256Hex(token), con.id).first<{ helper: number }>();
-  return !!inv?.helper;
 }
 const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null; account_id?: string | null } = {}) =>
   env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers)
@@ -414,11 +477,13 @@ export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
   if (Date.now() >= windowOf(s, con).editUntil) fail(403, 'Stornieren geht nicht mehr über die Seite – bitte wende dich an die Orga.');
   const now = Date.now();
   await env.DB.batch([
-    env.DB.prepare("UPDATE registrations SET status = 'cancelled', status_ms = ?, updated_ms = ? WHERE id = ?").bind(now, now, reg.id),
+    env.DB.prepare("UPDATE registrations SET status = 'cancelled', status_ms = ?, updated_ms = ?, cancel_free = ? WHERE id = ?").bind(now, now, cancelFreeNow(cancelPolicy(s, con), now), reg.id),
     env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE registration_id = ?').bind(reg.id),
     ...revokeAccessStmts(env, reg.id),
   ]);
-  return json(await view(env, con, (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!));
+  const done = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
+  later(env, confirmMail(env, con, done, '', new URL(req.url).origin, 'storniert')); // Bestätigung, mit dem Satz zur Rückzahlung
+  return json(await view(env, con, done));
 }
 
 /**

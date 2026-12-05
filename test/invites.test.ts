@@ -64,7 +64,7 @@ it('Einladungen 9d: nur Admin, nur mit Einwilligung, Warteschlange, Vorbelegung,
     const tok = xm.body.match(/#i=([\w-]+)/)[1];
     expect(xm.body).toContain('#abmelden=' + tok);
     // Vorbelegung nur für die eigene Con
-    expect((await call(C + 'einladung', undefined, { invite: tok })).data).toEqual({ email: 'xaver@example.org', persons: [{ firstName: 'Xaver', lastName: 'X', nickname: 'Xav' }], helper: false });
+    expect((await call(C + 'einladung', undefined, { invite: tok })).data).toEqual({ email: 'xaver@example.org', persons: [{ firstName: 'Xaver', lastName: 'X', nickname: 'Xav' }], helper: false, returning: true });
     expect((await call('c/alt-26/einladung', undefined, { invite: tok })).status).toBe(404);
     // Noch einmal einladen: niemand doppelt
     expect((await call(C + 'orga/einladungen', { from: 'alt-26' }, T)).data.queued).toBe(0);
@@ -109,7 +109,7 @@ it('Einladungen 9d: von Hand – per Mail oder als Link, auch für Orga-Links, o
   const l1 = await call(C + 'orga/einladungen/manuell', { mode: 'link', entries: [{ email: 'Neu@Example.org', firstName: 'Nele', lastName: 'Neu' }] }, O);
   expect(l1.data.url).toMatch(/\/c\/hand-28\/anmeldung#i=[\w-]{20,}$/);
   const t1 = l1.data.url.split('#i=')[1];
-  expect((await call(C + 'einladung', undefined, { invite: t1 })).data).toEqual({ email: 'neu@example.org', persons: [{ firstName: 'Nele', lastName: 'Neu', nickname: '' }], helper: false });
+  expect((await call(C + 'einladung', undefined, { invite: t1 })).data).toEqual({ email: 'neu@example.org', persons: [{ firstName: 'Nele', lastName: 'Neu', nickname: '' }], helper: false, returning: false });
   const l2 = await call(C + 'orga/einladungen/manuell', { mode: 'link', entries: [{ email: 'neu@example.org' }] }, O);
   expect((await call(C + 'einladung', undefined, { invite: t1 })).status).toBe(404);
   expect((await call(C + 'einladung', undefined, { invite: l2.data.url.split('#i=')[1] })).data.persons[0].firstName).toBe('Nele'); // Name bleibt

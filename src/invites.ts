@@ -4,8 +4,10 @@ import { type ConRow, orgaOf, requireOrga } from './con';
 import { line, multiline } from './rules';
 import { randomToken, sha256Hex } from './crypto';
 import { EMAIL, mailBudget, mailCfg, mailLeft, mailPerDay, mailReserve, sendMail } from './mail';
-import { loadRegSettings } from './registration';
-import { stateOf } from './signup';
+import { type RegSettings, loadRegSettings } from './registration';
+import { inviteOnly, publicFromMs, stateOf } from './signup';
+import { whenText } from './tz';
+import { checkLock, clientIp, recordFail } from './lock';
 import { checkTexts, conValues, fillText, personValues } from './textvars';
 
 /**
@@ -61,8 +63,8 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
     const k = await env.DB.prepare('SELECT COUNT(*) AS n FROM invite_contacts WHERE email NOT IN (SELECT email FROM invite_optout)').first<{ n: number }>();
     if (k?.n) sources.push({ slug: CONTACTS, name: 'Einladungsliste (aus gelöschten Cons)', firstDay: '', lastDay: '', consented: k.n, open: (await candidates(env, con, CONTACTS)).length });
   }
-  const list = (await env.DB.prepare(`SELECT i.email, i.persons, i.status, i.created_ms, i.sent_ms, i.tries,
-      EXISTS (SELECT 1 FROM registrations r WHERE r.con_id = i.con_id AND r.email = i.email AND r.status NOT IN ('cancelled', 'purged')) AS registered,
+  const list = (await env.DB.prepare(`SELECT i.email, i.persons, i.status, i.created_ms, i.sent_ms, i.tries, i.reminded_ms,
+      EXISTS (SELECT 1 FROM registrations r WHERE r.con_id = i.con_id AND (r.email = i.email OR r.invite_id = i.id) AND r.status NOT IN ('cancelled', 'purged')) AS registered,
       EXISTS (SELECT 1 FROM invite_optout o WHERE o.email = i.email) AS optout
     FROM invites i WHERE i.con_id = ? ${o.admin ? '' : 'AND i.from_con_id IS NULL'} ORDER BY i.created_ms DESC, i.email`).bind(con.id).all<Record<string, any>>()).results;
   const s = await loadRegSettings(env, con), left = await mailLeft(env), per = await mailPerDay(env), reserve = mailReserve(per);
@@ -70,7 +72,7 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
   return json({
     admin: o.admin, sources, mailReady: !!(await mailCfg(env)), mailLeft: left, perDay: per - reserve, reserve, regState: stateOf(s, con),
     counts: { queued: count('queued') + count('sending'), sent: count('sent'), links: count('link'), failed: count('failed'), skipped: count('skipped'), registered: list.filter(x => x.registered).length },
-    invites: list.map(x => { const p = JSON.parse(x.persons || '[]')[0] || {}; return { email: x.email, name: [p.firstName, p.lastName].filter(Boolean).join(' '), status: x.status, createdMs: x.created_ms, sentMs: x.sent_ms, registered: !!x.registered, optout: !!x.optout }; }),
+    invites: list.map(x => { const p = JSON.parse(x.persons || '[]')[0] || {}; return { email: x.email, name: [p.firstName, p.lastName].filter(Boolean).join(' '), status: x.status, createdMs: x.created_ms, sentMs: x.sent_ms, remindedMs: x.reminded_ms, registered: !!x.registered, optout: !!x.optout }; }),
   });
 }
 
@@ -146,6 +148,64 @@ export async function processInvites(env: Env, max = INVITE_BATCH): Promise<{ se
   return res;
 }
 
+/* ---------- Erinnerung vor „für alle offen“ ---------- */
+/** Wann die Erinnerung rausgeht (0 = keine): „erst mit Einladung“, Erinnerung an, Anmeldung eingeschaltet. */
+export function remindAt(s: RegSettings, con: ConRow) {
+  const pub = publicFromMs(s, con);
+  return pub && s.remindDays > 0 && s.enabled ? pub - s.remindDays * 864e5 : 0;
+}
+/** Eingeladene dieser Con ohne Anmeldung, die noch nicht erinnert wurden (Einladung verschickt oder Link erzeugt, nicht abgemeldet). */
+const REMIND_OPEN = `FROM invites i WHERE i.con_id = ?1 AND i.status IN ('sent', 'link') AND i.reminded_ms IS NULL
+    AND i.email NOT IN (SELECT email FROM invite_optout)
+    AND NOT EXISTS (SELECT 1 FROM registrations r WHERE r.con_id = i.con_id AND (r.email = i.email OR r.invite_id = i.id) AND r.status NOT IN ('cancelled', 'purged'))`;
+export async function reminderInfo(env: Env, con: ConRow, s: RegSettings) {
+  const at = remindAt(s, con);
+  const open = (await env.DB.prepare('SELECT COUNT(*) AS n ' + REMIND_OPEN).bind(con.id).first<{ n: number }>())?.n || 0;
+  const sent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM invites WHERE con_id = ? AND reminded_ms IS NOT NULL').bind(con.id).first<{ n: number }>())?.n || 0;
+  return { atMs: at, atText: at ? whenText(at, con.time_zone) : '', open, sent };
+}
+/**
+ * Zeitgesteuert: Eingeladene ohne Anmeldung kurz vor „für alle offen“ erinnern – mit eigenem Link (der aus der Einladung gilt weiter).
+ * Nur innerhalb des Zeitfensters (Erinnerung … für alle offen) und nur, solange die Anmeldung offen ist; jede Person höchstens einmal.
+ */
+export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.now()): Promise<{ sent: number; failed: number }> {
+  const res = { sent: 0, failed: 0 };
+  if (!(await mailCfg(env))) return res;
+  let room = Math.min(max, (await mailLeft(env)) - (await reserveOf(env)));
+  if (room <= 0) return res;
+  const cons = (await env.DB.prepare(`SELECT c.* FROM cons c JOIN reg_settings r ON r.con_id = c.id WHERE c.status = 'active' AND r.data LIKE '%"access":"phase"%'`).all<ConRow>()).results;
+  for (const con of cons) {
+    const s = await loadRegSettings(env, con), at = remindAt(s, con), pub = publicFromMs(s, con);
+    if (!at || now < at || now >= pub || stateOf(s, con, now) !== 'open') continue;
+    const rows = (await env.DB.prepare('SELECT i.* ' + REMIND_OPEN + ' ORDER BY i.created_ms LIMIT ?2').bind(con.id, room).all<Record<string, any>>()).results;
+    for (const inv of rows) {
+      // beanspruchen, damit zeitgesteuerter Lauf und „jetzt senden“ niemanden doppelt erinnern
+      if (!(await env.DB.prepare('UPDATE invites SET reminded_ms = ? WHERE id = ? AND reminded_ms IS NULL').bind(now, inv.id).run()).meta.changes) continue;
+      if ((await mailBudget(env)) <= 0) { await env.DB.prepare('UPDATE invites SET reminded_ms = NULL WHERE id = ?').bind(inv.id).run(); return res; }
+      const token = randomToken();
+      await env.DB.prepare('UPDATE invites SET remind_hash = ? WHERE id = ?').bind(await sha256Hex(token), inv.id).run();
+      try {
+        await sendMail(env, inv.email, 'Erinnerung: Anmeldung für ' + con.name, reminderText(con, inv, token, whenText(pub, con.time_zone)));
+        res.sent++; room--;
+      } catch (e) {
+        console.error('Erinnerung', e);
+        await env.DB.prepare('UPDATE invites SET reminded_ms = NULL, remind_hash = NULL WHERE id = ?').bind(inv.id).run(); res.failed++;
+      }
+    }
+    if (room <= 0) break;
+  }
+  return res;
+}
+function reminderText(con: ConRow, inv: Record<string, any>, token: string, pubText: string) {
+  const p = JSON.parse(inv.persons || '[]')[0] || {}, base = inv.origin + '/c/' + con.slug + '/anmeldung';
+  return 'Hallo' + (p.firstName ? ' ' + p.firstName : '') + ',\n\n' +
+    'du bist zu ' + con.name + ' (' + dTxt(con.first_day) + (con.last_day !== con.first_day ? ' bis ' + dTxt(con.last_day) : '') + ') eingeladen, hast dich aber noch nicht angemeldet.\n\n' +
+    'Bis ' + pubText + ' ist die Anmeldung nur für Eingeladene offen. Danach können sich alle anmelden, und die restlichen Plätze werden frei vergeben.\n\n' +
+    'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
+    (inv.helper ? HELPER_LINE + '\n\n' : '') + 'Du kannst diesmal nicht? Dann einfach diese Mail ignorieren – wir erinnern dich nicht noch einmal.\n\n' +
+    '—\nKeine Einladungen mehr: ' + base + '#abmelden=' + token;
+}
+
 /** Einladungstext der Orga: Betreff und vollständiger Text mit Platzhaltern (Link und Abmelden hängt die App an). */
 export const DEFAULT_SUBJECT = 'Einladung: {Con}';
 const HELPER_LINE = 'Du bist als Helfer eingeladen: Für dich ist die Teilnahme kostenlos – du musst nichts überweisen. Bitte melde dich über den Link unten an, dann ist das schon vermerkt.';
@@ -210,7 +270,7 @@ export async function inviteManual(req: Request, env: Env, con: ConRow) {
     const e = entries[0], token = randomToken();
     // Neuer Link ersetzt einen früheren für dieselbe Adresse (der alte gilt dann nicht mehr)
     await env.DB.prepare(`INSERT INTO invites (id, con_id, from_con_id, email, persons, message, origin, status, token_hash, created_ms, sent_ms, helper) VALUES (?, ?, NULL, ?, ?, '', ?, 'link', ?, ?, ?, ?)
-      ON CONFLICT (con_id, email) DO UPDATE SET status = 'link', token_hash = excluded.token_hash, sent_ms = excluded.sent_ms, helper = excluded.helper,
+      ON CONFLICT (con_id, email) DO UPDATE SET status = 'link', token_hash = excluded.token_hash, remind_hash = NULL, sent_ms = excluded.sent_ms, helper = excluded.helper,
         persons = CASE WHEN excluded.persons != '[]' THEN excluded.persons ELSE invites.persons END`)
       .bind(crypto.randomUUID(), con.id, e.email, e.persons, origin, await sha256Hex(token), now, now, helper).run();
     return json({ ok: true, skipped, url: origin + '/c/' + con.slug + '/anmeldung#i=' + token });
@@ -228,13 +288,45 @@ export async function inviteManual(req: Request, env: Env, con: ConRow) {
 /* ---------- Öffentlich: Einladungslink ---------- */
 async function inviteByToken(env: Env, token: string) {
   if (!token || token.length < 20) return null;
-  return env.DB.prepare('SELECT * FROM invites WHERE token_hash = ?').bind(await sha256Hex(token)).first<Record<string, any>>();
+  return env.DB.prepare('SELECT * FROM invites WHERE token_hash = ?1 OR remind_hash = ?1').bind(await sha256Hex(token)).first<Record<string, any>>();
 }
 /** Vorbelegung für das Formular (nur zur eigenen Con). */
 export async function invitePrefill(req: Request, env: Env, con: ConRow) {
   const inv = await inviteByToken(env, req.headers.get('x-invite') || '');
-  if (!inv || inv.con_id !== con.id) fail(404, 'Dieser Einladungslink gilt nicht (mehr) – du kannst dich trotzdem ganz normal anmelden.');
-  return json({ email: inv!.email, persons: JSON.parse(inv!.persons || '[]'), helper: !!inv!.helper });
+  const only = inviteOnly(await loadRegSettings(env, con), con);
+  if (!inv || inv.con_id !== con.id) fail(404, only
+    ? 'Dieser Einladungslink gilt nicht (mehr) – vielleicht gibt es einen neueren. Unten kannst du dir deinen Einladungslink neu schicken lassen.'
+    : 'Dieser Einladungslink gilt nicht (mehr) – du kannst dich trotzdem ganz normal anmelden.');
+  if (await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE invite_id = ? AND status NOT IN ('cancelled', 'purged')").bind(inv!.id).first())
+    fail(409, 'Mit dieser Einladung hat sich schon jemand angemeldet. Deine Anmeldung ändern: über den Link in deiner Bestätigung – oder lass ihn dir unten neu schicken.');
+  // returning: aus einer früheren Con eingeladen (sonst von Hand, z. B. neue Leute)
+  return json({ email: inv!.email, persons: JSON.parse(inv!.persons || '[]'), helper: !!inv!.helper, returning: !!inv!.from_con_id });
+}
+
+/**
+ * Einladung verloren? Wer eingeladen ist, bekommt den Einladungslink neu – nur an die eingeladene Adresse
+ * (neuer Schlüssel, der alte Link gilt dann nicht mehr). Antwort immer gleich, damit niemand Adressen ausprobieren kann.
+ */
+export async function inviteResend(req: Request, env: Env, con: ConRow) {
+  const email = String((await readBody(req)).email ?? '').trim().toLowerCase();
+  if (!EMAIL.test(email)) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
+  const ipKey = 'inv-link:' + clientIp(req);
+  await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
+  await recordFail(env, ipKey, 5, 3600e3);
+  const done = json({ ok: true, message: 'Falls diese Adresse eingeladen ist, kommt gleich eine Mail mit deinem Einladungslink. Ein früherer Einladungslink gilt dann nicht mehr.' });
+  // Noch in der Warteschlange: die Einladung kommt ohnehin; sonst neu ausstellen (auch nach Fehlversuchen)
+  const inv = await env.DB.prepare("SELECT * FROM invites WHERE con_id = ? AND email = ? AND status NOT IN ('queued', 'sending')").bind(con.id, email).first<Record<string, any>>();
+  if (!inv || !(await mailCfg(env)) || (await mailBudget(env)) <= 0) return done;
+  const token = randomToken(), origin = new URL(req.url).origin, base = origin + '/c/' + con.slug + '/anmeldung';
+  const p = JSON.parse(inv.persons || '[]')[0] || {};
+  const text = 'Hallo' + (p.firstName ? ' ' + p.firstName : '') + ',\n\nhier ist dein Einladungslink für ' + con.name + ' noch einmal:\n' + base + '#i=' + token + '\n\n' +
+    (inv.helper ? HELPER_LINE + '\n\n' : '') + 'Ein früherer Einladungslink gilt jetzt nicht mehr. Du hast das nicht angefordert? Dann kannst du diese Mail einfach ignorieren.\n\n' +
+    '—\nKeine Einladungen mehr: ' + base + '#abmelden=' + token;
+  await env.DB.prepare("UPDATE invites SET token_hash = ?, remind_hash = NULL, status = CASE WHEN status = 'failed' THEN 'sent' ELSE status END, sent_ms = COALESCE(sent_ms, ?) WHERE id = ?")
+    .bind(await sha256Hex(token), Date.now(), inv.id).run();
+  const job = sendMail(env, email, 'Dein Einladungslink: ' + con.name, text).catch(e => console.error('Einladung neu', e));
+  if (env.CTX) env.CTX.waitUntil(job); else await job;
+  return done;
 }
 /** Keine Einladungen mehr – nur per Knopf (POST), damit Mail-Vorschauen niemanden abmelden. */
 export async function inviteOptout(req: Request, env: Env, _con: ConRow) {

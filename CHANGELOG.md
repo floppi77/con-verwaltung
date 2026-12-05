@@ -2,6 +2,19 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.33.0 – Dezember 2026
+
+- **Einladungscon:** Unter Anmeldung einrichten › Anmeldung gibt es **„Wer darf sich anmelden?“** – *Alle*, *Nur mit Einladung* oder *Erst Einladung, dann alle*. Bei der dritten Stufe öffnet sich die Anmeldung zum Termin „Für alle offen ab“ von selbst, um restliche Plätze aufzufüllen. Ohne persönlichen Einladungslink zeigt die Anmeldeseite nur einen Hinweis (mit dem Termin) – die Prüfung macht der Server, nicht nur die Seite.
+- **Eine Einladung = eine Anmeldung** (Begleitpersonen eingeschlossen): Ein weitergeleiteter Link bringt keine zweite Anmeldung; nach einer Stornierung ist die Einladung wieder frei. Helfer-Einladungen sind ebenfalls nur einmal kostenlos.
+- **Erinnerung vor „für alle offen“:** Bei *Erst Einladung, dann alle* bekommen Eingeladene, die sich noch nicht angemeldet haben, 1 Tag bis 1 Woche vorher (Standard 2 Tage, abschaltbar) eine Mail: Bis zum Termin ist die Anmeldung nur für Eingeladene offen, danach für alle. Mit eigenem Link (der aus der Einladung gilt weiter), jede Person nur einmal, zeitgesteuert und innerhalb der Tagesgrenze. Die Verwaltung zeigt, wann sie rausgeht und wie viele erinnert sind; die Einladungsliste zeigt „erinnert“.
+- **„Einladung verloren?“** auf der Anmeldeseite: Wer eingeladen ist, bekommt den Einladungslink neu – nur an die eingeladene Adresse; die Antwort verrät nicht, ob eine Adresse eingeladen ist.
+- **Anmeldungen:** „mit Einladung“ in der Liste, Filter „Mit Einladung“ / „Ohne Einladung“. Die Übersicht der Einladungen erkennt Anmeldungen auch, wenn jemand eine andere Adresse angegeben hat. Die Prüfseite vor dem Versand zeigt, wer sich anmelden darf.
+- Neu Eingeladene (von Hand, nicht aus einer früheren Con) werden nicht mehr mit „wieder dabei … von letztem Mal“ begrüßt.
+- **Stornoregel:** „Kostenlos stornieren bis“ (Datum, Uhrzeit) und „Danach gilt“ unter Anmeldung einrichten › Anmeldung. Der Satz („Stornierung bis … kostenfrei. Danach ist eine Rückzahlung nicht garantiert.“) steht auf der Anmeldeseite, bei „Meine Anmeldung“, in Zusage, Zahlungsbestätigung und Anmeldebestätigung; neuer Platzhalter `{Storno-Frist}`. Die Rückfrage beim Stornieren sagt, was mit dem Geld passiert, und es kommt eine Bestätigung per Mail.
+- **Rückzahlung:** Wird eine bezahlte Anmeldung storniert, zeigt die Verwaltung „Rückzahlung fällig“ (vor der Frist), „nach der Frist“ (nicht garantiert) oder „klären“ (keine Regel) – festgehalten beim Stornieren, auch wenn die Orga storniert. „Zurückgezahlt“ mit Betrag (auch Teilbetrag) vermerken, Filter „Rückzahlung offen“. Teilnehmende sehen den Stand bei „Meine Anmeldung“.
+- **„Plätze vergibt die Orga“** erklärt An und Aus jetzt je in einer eigenen Zeile, die aktuelle Stellung ist markiert. Texte ohne „wie früher“/„wie bisher“ – wer neu einsteigt, weiß nicht, was früher war.
+- Datenbank: Migration `0035_einladung_anmeldung.sql` (rein ergänzend).
+
 ## 0.32.3 – Dezember 2026
 
 - **Sicherheits-Header** für alle Seiten: Die Verwaltung lässt sich nicht mehr in fremde Seiten einbetten (Schutz vor Clickjacking), Browser raten keine Dateitypen, und Adressen – z. B. mit Orga-Link-Schlüssel – gehen nicht an fremde Seiten (Referrer-Policy `same-origin`). Kamera, Mikrofon und Standort sind gesperrt (die App braucht sie nicht).

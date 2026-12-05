@@ -12,7 +12,7 @@ Gebraucht für Anmeldebestätigungen, Zusagen, Rundmails, Einladungen, Pinnwand-
 | **Brevo** | viele Mails, gute Zustellung, Server in der EU | 300 (Gratis-Tarif) | Konto, bestätigte Absenderadresse, API-Schlüssel |
 | **Mailjet** | viele Mails, Anbieter aus Frankreich | 200 (Gratis-Tarif) | Konto, API-Schlüssel und geheimer Schlüssel |
 | **Mailgun** | Erfahrene mit eigener Domain, EU-Region | 100 (Gratis-Tarif) | Konto, eigene Domain mit DNS-Einträgen, API-Schlüssel |
-| **Google-Konto (Apps Script)** | wie bisher, ohne weiteres Konto | 90 | Google-Konto, fertiger Code von der Einrichtungsseite |
+| **Google-Konto (Apps Script)** | ohne weiteres Konto | 90 | Google-Konto, fertiger Code von der Einrichtungsseite |
 
 Die Gratis-Grenzen stammen von den Anbietern (Stand Dezember 2026) und können sich ändern – bitte beim Anbieter prüfen. Die Tagesgrenze ist auf der Einrichtungsseite einstellbar. Ist sie erreicht, warten Rundmails und Einladungen bis zum nächsten Tag; ein Teil (bis zu 20) bleibt immer für Bestätigungen, Zusagen und PIN-Links frei.
 

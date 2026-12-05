@@ -171,7 +171,7 @@ def build():
     y = table(y, [
         ('Con', '<b>Zeitraum</b> (Beginn, Ende, „Tische eröffnen ab“, Mitspielen nur während der Con) · <b>Name &amp; Aussehen</b> '
                    '(Farbschema, Logo, Favicon) · <b>Essensplan</b> (welche Mahlzeiten wann, was es gibt; <b>Essensfrage bei der Anmeldung</b>, z. B. Mittag am letzten Tag; <b>Selbstversorger-Con</b>: je Mahlzeit kochen / bestellen / jeder für sich).'),
-        ('Anmeldung einrichten', '<b>Anmeldung</b> (offen von–bis, Plätze, „Plätze vergibt die Orga“, Kürzel für den Verwendungszweck) · '
+        ('Anmeldung einrichten', '<b>Anmeldung</b> (offen von–bis, Plätze, „Plätze vergibt die Orga“, „Wer darf sich anmelden?“, Kürzel für den Verwendungszweck) · '
                                    '<b>Texte</b> (Info, Datenschutz, Zahlung) · <b>Übernachtung &amp; Zimmer</b> · <b>Verpflegung &amp; Preise</b>.'),
          ('Teilnehmende', '<b>Anmeldungen</b> · <b>Zimmerplan</b> · <b>Ankunft</b> · <b>Export &amp; Druck</b> · <b>Küche</b> · <b>Kochen &amp; Einkaufen</b> · <b>Rezeptsammlung</b> · '
                            '<b>Rundmail</b> · <b>Einladungen</b>.'),
@@ -202,7 +202,10 @@ def build():
         'angemeldet, solange Plätze laut Belegung bzw. Tagesplätze frei sind, danach <b>Warteliste</b> bis zur eingestellten Zahl (0 = keine); ist auch sie voll, '
         'zeigt die Anmeldeseite „ausgebucht“. <b>Verpflegung &amp; Preise</b>: alle Preise – Übernachtung je Zimmerart oder einer für alle; Verpflegung „immer dabei“ = ein Preis inkl., „wählbar“ = ohne und mit, „keine“ = ohne (für Übernachtung und Tagesgäste getrennt). Dazu das Kürzel für den Verwendungszweck.',
         '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md im Projekt).',
-        '<b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verteilen.',
+        '<b>„Wer darf sich anmelden?“</b>: <b>Alle</b> (wer die Adresse kennt), <b>Nur mit Einladung</b> oder <b>Erst Einladung, dann alle</b> – ab „Für alle offen ab“ '
+        'öffnet sich die Anmeldung von selbst für die restlichen Plätze; ein paar Tage vorher bekommen Eingeladene ohne Anmeldung eine <b>Erinnerung</b>. Ohne Einladungslink sieht man nur einen Hinweis (mit „Einladung verloren?“); '
+        'eine Einladung gilt für eine Anmeldung. Die Orga kann immer selbst eintragen.',
+        '<b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verteilen (bei „Nur mit Einladung“: Einladungen verschicken).',
         '<b>Einladungen</b> (Teilnehmende): an frühere Teilnehmende (nur mit deren Einwilligung) oder von Hand an einzelne Adressen – '
         'mit dem Haken <b>„Helfer, ohne Kosten“</b>, wenn jemand nichts zahlen soll. Vor dem Versand zeigt eine <b>Prüfseite</b>, was die Anmeldung abfragt '
         '(mit „ändern“) und was noch fehlt; erst dort „Jetzt verschicken“.',
@@ -220,6 +223,9 @@ def build():
              'Pinnwand-Zugang</b> raus (Benutzername + Link zum Passwort-Festlegen).')
     y = bullets(y, [
         '<b>Helfer, ohne Kosten</b>: Haken bei der Anmeldung – Betrag 0 €, Zugang ohne Zahlung.',
+        '<b>Stornoregel</b> (Anmeldung › „Kostenlos stornieren bis“, dazu „Danach gilt“): steht auf der Anmeldeseite, in Zusage, Zahlungsbestätigung und beim Stornieren. '
+        'Storniert jemand nach dem Bezahlen, zeigt die Anmeldung <b>„Rückzahlung fällig“</b> (vor der Frist) bzw. „nach der Frist“; überweisen musst du selbst, dann '
+        '<b>„Zurückgezahlt“</b> anhaken (auch Teilbetrag). Filter <b>„Rückzahlung offen“</b>.',
         '<b>Briefsymbol neben jeder Anmeldung</b>: Mail an genau diese Person. <b>Rundmail</b>: an alle Angemeldeten, alle, die noch nicht bezahlt haben, '
         'die Warteliste oder alle Eingegangenen. Platzhalter wie <b>{Vorname}</b>, <b>{Nummer}</b>, <b>{Con-Datum}</b> werden eingesetzt; '
         'fehlt ein Wert, geht nichts raus und du bekommst eine Meldung.',

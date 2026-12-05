@@ -6,10 +6,10 @@ import { type ConRow, requireOrga } from './con';
 import { nameKey } from './rules';
 import { freeDisplayName, freeNickName } from './names';
 import { EMAIL, mailBudget, mailCfg, sendMail } from './mail';
-import { euro } from './registration';
+import { euro, loadRegSettings } from './registration';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
 import { qrSvg } from './qr';
-import { conDate } from './textvars';
+import { cancelText, conDate } from './textvars';
 
 /**
  * Teilnehmer-Konten (Benutzername + Passwort, optional Zwei-Faktor) – über alle Cons hinweg.
@@ -131,7 +131,7 @@ async function prepareAccess(env: Env, con: ConRow, reg: Reg, origin: string) {
   }
   return out;
 }
-function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof prepareAccess>>, origin: string, greet: string, forwarded: { first: string; email: string }[]) {
+function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof prepareAccess>>, origin: string, greet: string, forwarded: { first: string; email: string }[], storno = '') {
   const paid = reg.paid_ms !== null && (reg.paid_amount ?? reg.amount_override ?? reg.amount) > 0;
   const lines = people.map(p => '• ' + p.first + ' ' + p.last + ' – auf der Pinnwand: „' + p.display + '“\n' +
     '  Benutzername: ' + p.username + '\n' +
@@ -140,6 +140,7 @@ function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof pre
     (paid ? 'deine Zahlung über ' + euro(reg.paid_amount ?? reg.amount_override ?? reg.amount) + ' für ' + con.name + ' ist angekommen – danke!' : 'deine Anmeldung für ' + con.name + ' ist bestätigt.') + '\n\n' +
     'Dein Zugang zur Spieltisch-Pinnwand (' + conDate(con) + '):\n\n' + lines.join('\n\n') + '\n\n' +
     (forwarded.length ? forwarded.map(f => 'Den Zugang für ' + f.first + ' haben wir an ' + f.email + ' geschickt.').join('\n') + '\n\n' : '') +
+    (paid && storno ? 'Falls du doch nicht kommen kannst: ' + storno + '\n\n' : '') +
     'Pinnwand: ' + origin + '/c/' + con.slug + '\nDort unten „Anmelden & Benachrichtigungen“ › „Mit Benutzername anmelden“. Das Handy bleibt angemeldet – auch für künftige Cons.\n\n' +
     '—\nDein Zugang bleibt für künftige Cons bestehen, bis du ihn löschst: auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“, oder die Orga bitten.';
 }
@@ -178,7 +179,7 @@ export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: strin
       const people = await prepareAccess(env, con, g, base);
       const own = people.filter(p => p.email && p.email !== g.email.toLowerCase() && EMAIL.test(p.email)), main = people.filter(p => !own.includes(p));
       if ((await mailBudget(env)) <= 0) { await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run(); break; }
-      await sendMail(env, g.email, 'Dein Zugang zur Pinnwand: ' + con.name, accessText(con, g, main, base, main[0]?.first || people[0]?.first || '', own.map(p => ({ first: p.first, email: p.email! }))));
+      await sendMail(env, g.email, 'Dein Zugang zur Pinnwand: ' + con.name, accessText(con, g, main, base, main[0]?.first || people[0]?.first || '', own.map(p => ({ first: p.first, email: p.email! })), cancelText(await loadRegSettings(env, con))));
       for (const p of own) if ((await mailBudget(env)) > 0) await sendMail(env, p.email!, 'Dein Zugang zur Pinnwand: ' + con.name, accessText(con, g, [p], base, p.first, []));
       await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ?').bind(Date.now(), g.id).run();
       res.sent++;

@@ -112,6 +112,28 @@ function accept(d) {
 }
 window.addEventListener('beforeunload', e => { if (forms.some(f => f.dirty())) { e.preventDefault(); e.returnValue = ''; } });
 
+/* ---------- Rückzahlung nach Stornierung ---------- */
+const REFUND_SHORT = { due: '↩ Rückzahlung fällig', late: '↩ nach der Frist', open: '↩ Rückzahlung klären', done: '✓ zurückgezahlt' };
+const REFUND_TXT = {
+  due: 'Vor der Frist storniert – die Rückzahlung ist fällig. Überweisen musst du selbst, dann hier vermerken.',
+  late: 'Nach der Frist storniert – eine Rückzahlung ist nicht garantiert. Du entscheidest; wenn du etwas zurückzahlst, hier vermerken.',
+  open: 'Es gibt keine Stornoregel (Anmeldung einrichten › Anmeldung). Ob und wie viel zurückgezahlt wird, klärst du.',
+};
+function refundBox(r) {
+  const f = r.refund, done = f.state === 'done';
+  const amt = el('input', { type: 'text', inputmode: 'decimal', value: f.amount !== null ? euro(f.amount) : '', placeholder: euro(f.paid) + ' (alles)', 'aria-label': 'Zurückgezahlter Betrag' });
+  return el('div', { class: 'card vw-sec', style: 'margin:0' },
+    el('b', { text: 'Rückzahlung · gezahlt ' + euroTxt(f.paid) }),
+    help(done ? 'Zurückgezahlt am ' + whenTxt(f.ms) + (f.amount !== null ? ': ' + euroTxt(f.amount) : '') + '.' : REFUND_TXT[f.state]),
+    done ? null : field('Zurückgezahlter Betrag', amt, 'Leer = alles. Auch ein Teilbetrag geht.', 'freiwillig'),
+    el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Zurückgezahlt' }), el('small', { text: done ? 'Haken weg = wieder offen' : 'Anhaken, sobald überwiesen' })),
+      el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Zurückgezahlt', checked: done, onchange: e => {
+        const v = amt.value.trim(), c = v ? parseEuro(v) : null;
+        if (e.target.checked && v && (c === null || c === undefined)) { e.target.checked = false; toast('Betrag bitte wie „35,00“ eingeben.'); return; }
+        act('orga/anmeldung/reg/' + r.id, e.target.checked ? { refunded: true, refundAmount: c } : { refunded: false },
+          e.target.checked ? 'Rückzahlung vermerkt.' : 'Rückzahlung wieder offen.'); } })));
+}
+
 /* ---------- Bausteine ---------- */
 const help = t => el('p', { class: 'help', text: t });
 function field(label, input, hint, opt) {
@@ -237,7 +259,38 @@ function regLink() {
     el('div', { class: 'linkrow' }, i,
       el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(url); toast('Adresse kopiert.'); } catch { i.select(); } } }, 'Kopieren'),
       el('a', { class: 'btn btn-ghost btn-sm', href: url, target: '_blank', rel: 'noopener' }, 'Öffnen')),
-    help(saved && JSON.parse(saved).enabled ? 'Diese Adresse an die Teilnehmenden weitergeben (z. B. per Mail oder als QR-Code).' : 'Noch ausgeschaltet: Die Seite zeigt „noch nicht freigeschaltet“.'));
+    help(!(saved && JSON.parse(saved).enabled) ? 'Noch ausgeschaltet: Die Seite zeigt „noch nicht freigeschaltet“.'
+      : draft.access === 'invite' ? 'Nur mit Einladung: Die Adresse allein reicht nicht – ohne persönlichen Einladungslink zeigt die Seite nur einen Hinweis.'
+      : draft.access === 'phase' ? 'Bis „Für alle offen ab“ reicht die Adresse allein nicht (nur mit Einladungslink). Danach diese Adresse an alle weitergeben, z. B. per Mail oder als QR-Code.'
+      : 'Diese Adresse an die Teilnehmenden weitergeben (z. B. per Mail oder als QR-Code).'));
+}
+/** Wer darf sich anmelden? Alle, nur mit Einladung oder erst mit Einladung und ab einem Termin für alle. */
+const ACCESS = [['all', 'Alle'], ['invite', 'Nur mit Einladung'], ['phase', 'Erst Einladung, dann alle']];
+const ACCESS_HELP = {
+  all: 'Alle, die die Adresse der Anmeldeseite kennen, können sich anmelden. Einladungen füllen das Formular nur vor.',
+  invite: 'Nur wer einen persönlichen Einladungslink hat (Teilnehmende › Einladungen), kann sich anmelden. Eine Einladung gilt für eine Anmeldung (Begleitpersonen inklusive). Ohne Link zeigt die Seite einen Hinweis – und „Einladung verloren?“: Eingeladene bekommen ihren Link dann neu an die eingeladene Adresse.',
+  phase: 'Bis zum Termin wie „Nur mit Einladung“. Ab dem Termin öffnet sich die Anmeldung von selbst für alle – zum Auffüllen der restlichen Plätze. Einladungslinks gelten weiter.',
+};
+function accessField() {
+  const a = draft.access || 'all';
+  return el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'acc-lbl', text: 'Wer darf sich anmelden?' }),
+    (g => { g.setAttribute('aria-labelledby', 'acc-lbl'); return g; })(seg('access', ACCESS, () => a, v => { draft.access = v; if (v !== 'phase') draft.publicFrom = ''; })),
+    help(ACCESS_HELP[a]),
+    a === 'phase' ? field('Für alle offen ab', when('publicFrom'), 'Ab dann können sich alle anmelden, auch ohne Einladung. Muss zwischen „Offen ab“ und Anmeldeschluss liegen.') : null,
+    a === 'phase' ? remindField() : null);
+}
+/** Erinnerung an Eingeladene ohne Anmeldung, ein paar Tage vor „für alle offen“. */
+const REMIND = [[0, 'Keine'], [1, '1 Tag'], [2, '2 Tage'], [3, '3 Tage'], [7, '1 Woche']];
+function remindField() {
+  const d = draft.remindDays ?? 2, info = data.reminder || {};
+  const st = !d ? 'Keine Erinnerung.'
+    : dirty() ? 'Nach dem Speichern steht hier, wann sie rausgeht.'
+    : info.atMs ? (info.atMs > Date.now() ? 'Geht ab ' + info.atText + ' raus – an alle Eingeladenen, die dann noch nicht angemeldet sind (gerade ' + info.open + ').'
+      : 'Läuft seit ' + info.atText + ' – ' + info.sent + ' erinnert' + (info.open ? ', ' + info.open + ' noch offen' : '') + '.')
+    : 'Geht erst raus, wenn „Anmeldung ist offen“ eingeschaltet ist.';
+  return el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'rem-lbl', text: 'Erinnerung vorher' }),
+    (g => { g.setAttribute('aria-labelledby', 'rem-lbl'); return g; })(seg('remind', REMIND.map(([v, t]) => [String(v), t]), () => String(d), v => { draft.remindDays = Number(v); })),
+    help('Eingeladene, die sich noch nicht angemeldet haben, bekommen so lange vor „Für alle offen ab“ eine Mail: Bis dahin ist die Anmeldung nur für Eingeladene offen, danach für alle. Mit ihrem Link, jede Person nur einmal. ' + st));
 }
 /* Anmeldung allgemein */
 function secGeneral() {
@@ -246,13 +299,19 @@ function secGeneral() {
   return el('div', { class: 'vw-sec' },
     el('div', { class: 'card vw-sec' },
       sw('Anmeldung ist offen', 'Solange aus, sieht niemand das Formular. Die Orga kann trotzdem alles vorbereiten.', () => draft.enabled, v => { draft.enabled = v; }),
-      sw('Plätze vergibt die Orga', 'An: Wer sich anmeldet, bekommt nur eine Eingangsbestätigung. Unter Teilnehmende › Anmeldungen wählst du aus, wer kommen kann (Zusage mit Zahlungsaufforderung) und wer auf die Warteliste kommt. Aus: wie früher – angemeldet, solange Plätze frei sind, danach Warteliste.',
+      sw('Plätze vergibt die Orga', onOff(draft.admission !== 'auto',
+          'Wer sich anmeldet, bekommt nur eine Eingangsbestätigung. Unter Teilnehmende › Anmeldungen wählst du aus, wer kommen kann (Zusage mit Zahlungsaufforderung) und wer auf die Warteliste kommt.',
+          'Automatisch: angemeldet, solange Plätze frei sind, danach Warteliste.'),
         () => draft.admission !== 'auto', v => { draft.admission = v ? 'orga' : 'auto'; }),
+      accessField(),
       regLink(),
       el('div', { class: 'cols' },
         field('Offen ab', when('opensAt'), 'Leer = sofort, sobald eingeschaltet.', 'freiwillig'),
         field('Anmeldeschluss', when('closesAt'), 'Leer = bis zum Beginn der Con.', 'freiwillig')),
-      field('Ändern und Stornieren bis', when('editUntil'), 'Bis dahin können Teilnehmende ihre Anmeldung selbst ändern oder stornieren. Leer = bis zum Anmeldeschluss.', 'freiwillig')),
+      field('Ändern und Stornieren bis', when('editUntil'), 'Bis dahin können Teilnehmende ihre Anmeldung selbst ändern oder stornieren. Leer = bis zum Anmeldeschluss.', 'freiwillig'),
+      field('Kostenlos stornieren bis', when('freeCancelUntil'), 'Wer bis dahin storniert, bekommt Gezahltes zurück. Steht auf der Anmeldeseite, in Zusage und Zahlungsbestätigung und beim Stornieren. Darf nicht nach „Ändern und Stornieren bis“ liegen. Leer = keine Stornoregel.', 'freiwillig'),
+      draft.freeCancelUntil ? field('Danach gilt', text(() => draft.cancelNote ?? '', v => { draft.cancelNote = v; }, { max: 300, ph: 'z. B. Danach ist eine Rückzahlung nicht garantiert.' }),
+        'Steht hinter „Stornierung bis … kostenfrei.“ – z. B. „Danach ist eine Rückzahlung nicht garantiert, außer jemand rückt für dich nach.“') : null),
     el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Plätze und Warteliste' }),
       el('p', { class: 'help', text: 'Übernachtung: ' + data.lodgingTypes.reduce((a, t) => a + (t.capacity ?? t.beds * t.count), 0) + ' Plätze – das ist die Belegung aller Zimmer (Übernachtung & Zimmer). Tagesgäste stellst du hier pro Tag ein. Eine Gesamtzahl gibt es nicht: Übernachtung + Tagesgäste ergeben die Plätze.' }),
@@ -502,7 +561,11 @@ function secRegs() {
     ['confirmed', 'Angemeldet', r => r.status === 'confirmed'],
     ['waitlist', 'Warteliste', r => r.status === 'waitlist'],
     ['open', 'Noch nicht bezahlt', r => r.status === 'confirmed' && !r.paidMs && r.amount > 0],
+    ...(regs.some(r => r.refund) ? [['refund', 'Rückzahlung offen', r => r.refund && (r.refund.state === 'due' || r.refund.state === 'open' || r.refund.state === 'late')]] : []),
     ['helper', 'Helfer (ohne Kosten)', r => r.helper && r.status !== 'cancelled'],
+    ...(regs.some(r => r.invited) || (data && data.settings && data.settings.access && data.settings.access !== 'all') ? [
+      ['invited', 'Mit Einladung', r => r.invited && r.status !== 'cancelled'],
+      ['uninvited', 'Ohne Einladung', r => !r.invited && r.status !== 'cancelled']] : []),
     ['allergy', 'Mit Allergie', r => r.status !== 'cancelled' && r.persons.some(p => p.allergies)],
     ['noroom', 'Ohne Zimmer', r => r.status === 'confirmed' && r.persons.some(p => p.stay === 'night' && !p.lodgingId)],
     ['ghost', 'Geghostet', r => r.status === 'ghost'],
@@ -653,9 +716,9 @@ function regCard(r, pos) {
       el('span', { class: 'reg-ref', text: (pos ? pos + '. ' : '') + r.ref }),
       el('span', { class: 'reg-names' }, el('b', { text: names[0] || '–' }), names.length > 1 ? ' + ' + (names.length - 1) : null,
         r.persons.some(p => p.allergies) ? el('span', { class: 'allergy-tag', title: r.persons.filter(p => p.allergies).map(p => fullName(p) + ': ' + p.allergies).join(' · '), text: '🌾 Allergie!' }) : null,
-        el('small', { text: 'angemeldet ' + whenTxt(r.createdMs) + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? ' · ' + stTxt.toLowerCase() + ' seit ' + whenTxt(r.statusMs) : '') })),
+        el('small', { text: 'angemeldet ' + whenTxt(r.createdMs) + (r.invited ? ' · mit Einladung' : '') + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? ' · ' + stTxt.toLowerCase() + ' seit ' + whenTxt(r.statusMs) : '') })),
       el('span', { class: 'badge ' + stCls, text: stTxt }),
-      el('span', { class: 'reg-money' + (r.paidMs || r.helper ? ' paid' : ''), text: r.helper ? 'Helfer · kostenlos' : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
+      el('span', { class: 'reg-money' + (r.paidMs || r.helper ? ' paid' : ''), text: r.helper ? 'Helfer · kostenlos' : r.refund ? REFUND_SHORT[r.refund.state] : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
       el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
   const pick = isAdmin && canZusage(r) ? el('label', { class: 'reg-pick', title: 'Für Zusage oder Warteliste auswählen' }, el('input', { type: 'checkbox', 'aria-label': 'Auswählen: ' + (names[0] || r.ref), checked: selRegs.has(r.id) ? true : null,
     onchange: e => { e.target.checked ? selRegs.add(r.id) : selRegs.delete(r.id); render(); } })) : null;
@@ -677,6 +740,7 @@ function regCard(r, pos) {
           return w; })(), 'Leer = berechneter Betrag. Für Helfer oben den Haken setzen.'),
         !r.helper && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Bezahlt' }), el('small', { text: r.paidMs ? 'seit ' + whenTxt(r.paidMs) : 'Verwendungszweck ' + r.ref })),
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Bezahlt', checked: !!r.paidMs, onchange: e => act('orga/anmeldung/reg/' + r.id, { paid: e.target.checked }, e.target.checked ? 'Als bezahlt markiert.' : 'Nicht mehr bezahlt.') })) : null)),
+    r.refund ? refundBox(r) : null,
     accessBox(r),
     el('div', { class: 'actions' }, statusButtons(r))));
   // ✉️ direkt neben dem Namen: Mail an diese Anmeldung (klappt die Karte mit dem Mailfeld auf)
@@ -1061,6 +1125,7 @@ function secInvites() {
         el('div', { class: 'persons' }, inv.invites.map(x => el('div', { class: 'per' },
           el('div', { class: 'per-h' }, el('b', { text: x.name || x.email }), el('small', { text: x.email })),
           el('div', { class: 'help', text: [INV_ST[x.status] || x.status, x.sentMs ? new Date(x.sentMs).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
+            x.remindedMs ? 'erinnert ' + new Date(x.remindedMs).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
             x.registered ? 'angemeldet ✓' : '', x.optout ? 'möchte keine Einladungen mehr' : ''].filter(Boolean).join(' · ') }))))) : help('Noch keine Einladungen verschickt.')));
 }
 
@@ -1093,6 +1158,9 @@ function reviewPage() {
   if (dirty()) warn.push('Unter „Anmeldung einrichten“ gibt es ungespeicherte Änderungen – die Eingeladenen sehen den gespeicherten Stand. Erst speichern (unten in der Leiste).');
   const items = [
     st === 'open' ? yes('Anmeldung ist offen', s.closesAt ? 'bis ' + s.closesAt.replace(' ', ', ') + ' Uhr' : 'bis zum Beginn der Con', '#anmeldung') : no('Anmeldung ist nicht offen', 'einschalten bzw. Zeitraum prüfen', '#anmeldung'),
+    s.access === 'invite' ? yes('Nur mit Einladung', 'ohne Einladungslink keine Anmeldung', '#anmeldung')
+      : s.access === 'phase' ? yes('Erst mit Einladung', 'für alle ab ' + String(s.publicFrom || '').replace(' ', ', ') + ' Uhr' + (s.remindDays ? ', Erinnerung ' + (s.remindDays === 7 ? 'eine Woche' : s.remindDays === 1 ? 'einen Tag' : s.remindDays + ' Tage') + ' vorher' : ', ohne Erinnerung'), '#anmeldung')
+      : no('Nur mit Einladung', 'aus: alle mit der Adresse können sich anmelden', '#anmeldung'),
     s.admission === 'auto' ? no('Plätze vergibt die Orga', 'aus: angemeldet, solange Plätze frei sind, danach Warteliste', '#anmeldung') : yes('Plätze vergibt die Orga', 'Eingangsbestätigung, Zusage oder Warteliste schickst du selbst', '#anmeldung'),
     s.overnight ? yes('Übernachtung', cap + ' Plätze laut Belegung' + (s.roomChoice === false ? ', ohne Zimmerwahl (Zimmer teilt die Orga zu)' : ', mit Wahl der Zimmerart'), '#zimmer') : no('Übernachtung', 'nicht angeboten', '#zimmer'),
     s.dayGuests ? yes('Tagesgäste', s.maxDayGuests ? 'höchstens ' + s.maxDayGuests + ' pro Tag' : 'unbegrenzt', '#anmeldung') : no('Tagesgäste', 'nicht angeboten', '#zimmer'),

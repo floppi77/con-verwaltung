@@ -12,7 +12,7 @@ import { confirmReset, requestReset, setEmail } from './mail';
 import { libraryDelete, libraryList, libraryReset, librarySave } from './recipes';
 import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOverview, cookingSaveRecipe, cookingTeamPeople } from './cooking';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll, signupPollsOverview } from './meals';
-import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteSendNow } from './invites';
+import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteResend, inviteSendNow } from './invites';
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview, personFacts, deleteAllergy, personMeal } from './regadmin';
 import { purgeBoard, purgeOverview, purgeRegistrations, qrCode } from './purge';
 import { mailingCreate, mailingOverview, mailingSendNow, mailingTest, decide, regMail } from './rundmail';
@@ -107,6 +107,7 @@ const plain: Record<string, H> = {
   'POST orga/einladungen/manuell': inviteManual,
   'GET einladung': invitePrefill,
   'POST einladung/abmelden': inviteOptout,
+  'POST einladung/link': inviteResend,
   'GET orga/anmeldung/csv': regCsv,
   'GET anmeldung': signupForm,
   'POST anmeldung': signup,

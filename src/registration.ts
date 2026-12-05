@@ -3,6 +3,7 @@ import { ApiError, json, readBody } from './http';
 import { type ConRow, range, requireOrga, settingsOf } from './con';
 import { line, multiline, nameKey } from './rules';
 import { zonedMs } from './tz';
+import { reminderInfo } from './invites';
 
 /**
  * Phase 9: Con-Anmeldung – Teil 9a: Einstellungen, Zimmerarten/Zimmer, Kostenberechnung.
@@ -33,9 +34,21 @@ export interface RegSettings {
   /** Preise in Cent, je Fall genau ein Feld: ohne Verpflegung (night, dayGuest) – bei „immer dabei“ inkl. Verpflegung –
    *  und bei „wählbar“ zusätzlich mit Verpflegung (nightMeals, dayGuestMeals). Je Zimmerart entsprechend price_night / price_night_meals. */
   prices: { dayGuest: number; dayGuestMeals: number; night: number; nightMeals: number };
-  /** Plätze vergibt die Orga (Standard): neue Anmeldungen sind erst „eingegangen“; „auto“: wie früher sofort angemeldet bzw. Warteliste, wenn voll. */
+  /** Plätze vergibt die Orga (Standard): neue Anmeldungen sind erst „eingegangen“; „auto“: sofort angemeldet bzw. Warteliste, wenn voll. */
   admission: 'orga' | 'auto';
+  /** Wer darf sich anmelden? all = alle mit der Adresse, invite = nur mit Einladungslink,
+   *  phase = erst nur mit Einladung, ab publicFrom für alle. Die Orga darf immer eintragen. */
+  access: RegAccess;
+  /** nur bei access = phase: ab wann alle sich anmelden dürfen („JJJJ-MM-TT HH:MM“, Zeitzone der Con) */
+  publicFrom: string;
+  /** nur bei access = phase: so viele Tage vor „für alle offen“ Eingeladene ohne Anmeldung per Mail erinnern (0 = keine Erinnerung) */
+  remindDays: number;
+  /** Stornoregel: bis dahin kostenlos stornieren („JJJJ-MM-TT HH:MM“, leer = keine Regel) und was danach gilt */
+  freeCancelUntil: string; cancelNote: string;
 }
+export const DEFAULT_CANCEL_NOTE = 'Danach ist eine Rückzahlung nicht garantiert.';
+export const REMIND_DAYS = [0, 1, 2, 3, 7] as const;
+export type RegAccess = 'all' | 'invite' | 'phase';
 export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
   enabled: false, opensAt: '', closesAt: '', editUntil: '', maxDayGuests: null, maxWaitlist: null, roomChoice: true, priceByType: true, genderDiverse: false,
   infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(),
@@ -43,6 +56,7 @@ export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
   meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
   prices: { dayGuest: 0, dayGuestMeals: 0, night: 0, nightMeals: 0 },
   admission: 'orga',
+  access: 'all', publicFrom: '', remindDays: 2, freeCancelUntil: '', cancelNote: DEFAULT_CANCEL_NOTE,
 });
 
 export async function loadRegSettings(env: Env, con: ConRow): Promise<RegSettings> {
@@ -108,13 +122,31 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
       night: cents(p.night === undefined ? old.prices.night : p.night, 'Preis pro Nacht'),
       nightMeals: cents(p.nightMeals === undefined ? old.prices.nightMeals : p.nightMeals, 'Preis pro Nacht mit Verpflegung') },
     admission: b.admission === undefined ? (old.admission === 'auto' ? 'auto' : 'orga') : b.admission === 'auto' ? 'auto' : 'orga',
+    access: b.access === undefined ? old.access || 'all' : pick(b.access, ['all', 'invite', 'phase'] as const, 'Wer darf sich anmelden?'),
+    publicFrom: b.publicFrom === undefined ? old.publicFrom || '' : stamp(b.publicFrom, 'Für alle offen ab'),
+    remindDays: b.remindDays === undefined ? old.remindDays ?? 2 : Number(b.remindDays),
+    freeCancelUntil: b.freeCancelUntil === undefined ? old.freeCancelUntil || '' : stamp(b.freeCancelUntil, 'Kostenlos stornieren bis'),
+    cancelNote: b.cancelNote === undefined ? old.cancelNote ?? DEFAULT_CANCEL_NOTE : multiline(b.cancelNote, 300).trim(),
   };
+  if (s.access !== 'phase') s.publicFrom = '';
   if (s.maxDayGuests !== null && (!Number.isInteger(s.maxDayGuests) || s.maxDayGuests < 0 || s.maxDayGuests > 5000)) fail(400, 'Tagesgäste pro Tag: bitte eine Zahl von 0 bis 5000 oder leer lassen.');
   if (s.maxWaitlist !== null && (!Number.isInteger(s.maxWaitlist) || s.maxWaitlist < 0 || s.maxWaitlist > 5000)) fail(400, 'Warteliste: bitte eine Zahl von 0 (keine Warteliste) bis 5000 oder leer lassen (unbegrenzt).');
   if (!/^[A-Z0-9-]{0,10}$/.test(s.refPrefix)) fail(400, 'Kürzel für den Verwendungszweck: höchstens 10 Zeichen, nur Buchstaben, Ziffern und Bindestrich.');
   if (!s.dayGuests && !s.overnight) fail(400, 'Bitte Tagesgäste, Übernachtung oder beides anbieten.');
   const tz = con.time_zone;
   if (s.opensAt && s.closesAt && stampMs(s.closesAt, tz) <= stampMs(s.opensAt, tz)) fail(400, 'Der Anmeldeschluss muss nach dem Beginn der Anmeldung liegen.');
+  if (s.freeCancelUntil) {
+    // Nach „Ändern und Stornieren bis“ storniert niemand mehr selbst – eine spätere Frist wäre irreführend
+    const edit = s.editUntil || s.closesAt;
+    if (edit && stampMs(s.freeCancelUntil, tz) > stampMs(edit, tz)) fail(400, '„Kostenlos stornieren bis“ darf nicht nach „Ändern und Stornieren bis“ liegen' + (s.editUntil ? '' : ' (leer = Anmeldeschluss)') + '.');
+    if (!edit && stampMs(s.freeCancelUntil, tz) > zonedMs(con.first_day, con.start_time || '00:00', tz)) fail(400, '„Kostenlos stornieren bis“ darf nicht nach dem Beginn der Con liegen.');
+  }
+  if (!(REMIND_DAYS as readonly number[]).includes(s.remindDays)) fail(400, 'Erinnerung: ungültige Auswahl.');
+  if (s.access === 'phase') {
+    if (!s.publicFrom) fail(400, 'Bitte angeben, ab wann die Anmeldung für alle offen ist.');
+    if (s.opensAt && stampMs(s.publicFrom, tz) <= stampMs(s.opensAt, tz)) fail(400, '„Für alle offen ab“ muss nach „Offen ab“ liegen – sonst gibt es keine Zeit nur für Eingeladene.');
+    if (s.closesAt && stampMs(s.publicFrom, tz) >= stampMs(s.closesAt, tz)) fail(400, '„Für alle offen ab“ muss vor dem Anmeldeschluss liegen.');
+  }
   return s;
 }
 
@@ -203,6 +235,8 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
     settings, lodgingTypes: types, warnings: regWarnings(settings, types),
     days, nights: days.slice(0, -1), timeZone: con.time_zone,
     counts: Object.fromEntries(counts.results.map(c => [c.status, c.n])),
+    // Erinnerung vor „für alle offen“: wann, wie viele Eingeladene ohne Anmeldung noch offen, wie viele schon erinnert
+    reminder: await reminderInfo(env, con, settings),
   });
 }
 

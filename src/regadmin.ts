@@ -9,6 +9,8 @@ import { randomToken, sha256Hex } from './crypto';
 import { mailBudget, mailCfg, sendMail } from './mail';
 import { datePlus, whenText } from './tz';
 import { cents, euro, loadRegSettings, mealRule } from './registration';
+import { cancelText } from './textvars';
+import { cancelFreeNow, cancelPolicy, refundOf } from './signup';
 
 /**
  * Phase 9c: Anmeldungen verwalten (nur Orga) – Liste mit Summen, Status (Nachrücken wählt die Orga, Ghosten),
@@ -18,7 +20,7 @@ const fail = (status: number, msg: string, data?: Record<string, unknown>): neve
 const STATUS = ['pending', 'confirmed', 'waitlist', 'ghost', 'cancelled'] as const;
 
 interface Reg { id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
-  paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number; access_sent_ms?: number | null; helper?: number }
+  paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number; access_sent_ms?: number | null; helper?: number; invite_id?: string | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
 interface Per { id: string; registration_id: string; sort: number; first_name: string; last_name: string; nickname: string; email: string | null; stay: string; days: string;
   lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null; person_id: string | null; minor: number; guardian: string; gender: string; smoker: string; meal_answers: string }
 
@@ -54,8 +56,10 @@ export async function regList(req: Request, env: Env, con: ConRow) {
   const registrations = d.regs.map(r => ({
     id: r.id, ref: refOf(s.refPrefix, r.ref_no), refNo: r.ref_no, email: r.email, status: r.status, statusMs: r.status_ms, createdMs: r.created_ms, updatedMs: r.updated_ms,
     note: r.note, orgaNote: r.orga_note, amount: r.amount_override ?? r.amount, amountCalc: r.amount, amountOverride: r.amount_override,
-    paidMs: r.paid_ms, paidAmount: r.paid_amount, inviteOk: !!r.invite_ok, helper: !!r.helper, persons: (byReg.get(r.id) || []).map(person),
+    paidMs: r.paid_ms, paidAmount: r.paid_amount, inviteOk: !!r.invite_ok, helper: !!r.helper, invited: !!r.invite_id, persons: (byReg.get(r.id) || []).map(person),
     accessMs: r.access_sent_ms && r.access_sent_ms > 1 ? r.access_sent_ms : null, accessLegacy: r.access_sent_ms === 1,
+    // storniert und bezahlt: Rückzahlung fällig (vor der Frist), nicht garantiert (danach), offen (keine Regel) oder erledigt
+    refund: refundOf(r),
   }));
   // Summen: nur bestätigte Anmeldungen zählen
   const conf = d.pers.filter(p => statusOf.get(p.registration_id) === 'confirmed');
@@ -108,7 +112,7 @@ async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string) {
   const amount = reg.amount_override ?? reg.amount, ref = refOf(s.refPrefix, reg.ref_no);
   const body = 'Hallo ' + first + ',\n\ngute Nachricht: ' + (reg.status === 'pending' ? 'Du bist bei „' + con.name + '“ dabei' : 'Für „' + con.name + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
     (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : '') +
-    (amount > 0 ? '\n\nBetrag: ' + euro(amount) + '\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + s.paymentText : '') : '') +
+    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + euro(amount) + '\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + s.paymentText : '') + (cancelText(s) ? '\n\n' + cancelText(s) : '') : '') +
     '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';
   try { await sendMail(env, reg.email, 'Du bist dabei – ' + con.name, body); return true; } catch (e) { console.error('mail', e); return false; }
 }
@@ -123,7 +127,9 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
   if (b.status !== undefined && b.status !== reg.status) {
     const st = String(b.status);
     if (!(STATUS as readonly string[]).includes(st)) fail(400, 'Ungültiger Status.');
-    stmts.push(env.DB.prepare('UPDATE registrations SET status = ?, status_ms = ?, updated_ms = ? WHERE id = ?').bind(st, now, now, reg.id));
+    // Storniert die Orga: gleiche Frist wie beim Selbststornieren (festgehalten); sonst gilt sie nicht mehr
+    const free = st === 'cancelled' ? cancelFreeNow(cancelPolicy(await loadRegSettings(env, con), con), now) : null;
+    stmts.push(env.DB.prepare('UPDATE registrations SET status = ?, status_ms = ?, updated_ms = ?, cancel_free = ? WHERE id = ?').bind(st, now, now, free, reg.id));
     if (st !== 'confirmed') stmts.push(env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE registration_id = ?').bind(reg.id)); // Zimmer werden frei
     if (st === 'cancelled') stmts.push(...revokeAccessStmts(env, reg.id)); // Pinnwand-Zugang dieser Con endet, das Konto bleibt
     if (st === 'confirmed') {
@@ -138,6 +144,13 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     const amt = b.paidAmount === undefined || b.paidAmount === null || b.paidAmount === '' ? null : cents(b.paidAmount, 'Bezahlter Betrag');
     stmts.push(b.paid ? env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ? WHERE id = ?').bind(reg.paid_ms || now, amt, reg.id)
       : env.DB.prepare('UPDATE registrations SET paid_ms = NULL, paid_amount = NULL WHERE id = ?').bind(reg.id));
+  }
+  // Rückzahlung nach Stornierung vermerken (überweisen muss die Orga selbst)
+  if (b.refunded !== undefined) {
+    if (b.refunded && (reg.status !== 'cancelled' && b.status !== 'cancelled')) fail(400, 'Eine Rückzahlung gibt es nur bei stornierten Anmeldungen.');
+    const amt = b.refundAmount === undefined || b.refundAmount === null || b.refundAmount === '' ? null : cents(b.refundAmount, 'Zurückgezahlter Betrag');
+    stmts.push(b.refunded ? env.DB.prepare('UPDATE registrations SET refund_ms = ?, refund_amount = ?, updated_ms = ? WHERE id = ?').bind(reg.refund_ms || now, amt, now, reg.id)
+      : env.DB.prepare('UPDATE registrations SET refund_ms = NULL, refund_amount = NULL, updated_ms = ? WHERE id = ?').bind(now, reg.id));
   }
   if (!stmts.length) fail(400, 'Nichts zu ändern.');
   await env.DB.batch(stmts);
