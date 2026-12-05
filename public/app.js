@@ -57,7 +57,7 @@ function conFields(prefix) {
   const nodes = [
     f('name', ['Name der Con'], name),
     f('slug', ['Kürzel für die Adresse'], slug, 'Erscheint in der Adresse, z. B. …/c/vps-2027. Kleinbuchstaben, Ziffern, Bindestriche.'),
-    f('sub', ['Untertitel ', el('span', { class: 'opt', text: '(freiwillig)' })], sub),
+    f('sub', ['Untertitel ', el('span', { class: 'opt', text: '(optional)' })], sub),
     el('div', { class: 'grid2' }, f('from', ['Erster Tag'], from), f('start', ['Beginn'], start)),
     el('div', { class: 'grid2' }, f('to', ['Letzter Tag'], to), f('end', ['Ende'], end)),
   ];
@@ -684,6 +684,7 @@ async function renderFeedback(main) {
   const field = (label, input, help) => el('div', { class: 'f' }, el('label', { text: label }), input, help ? el('p', { class: 'help', text: help }) : null);
   const style = 'width:100%;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px;font-family:inherit';
   const text = el('textarea', { rows: 8, maxlength: 5000, style: style + ';min-height:180px;line-height:1.45', 'aria-label': 'Beschreibung' });
+  const sender = el('input', { type: 'text', maxlength: 120, value: (status && status.instanceName) || '', placeholder: 'z. B. Anna Schmidt, Spieleverein Musterstadt – VPS Con 2027', style: style + ';min-height:44px', 'aria-label': 'Absender und Con', autocomplete: 'off' });
   const device = el('input', { type: 'text', maxlength: 300, value: deviceGuess(), style: style + ';min-height:44px', 'aria-label': 'Gerät und Browser' });
   const hint = el('p', { class: 'help', style: 'margin:0' });
   const radios = el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' });
@@ -696,15 +697,16 @@ async function renderFeedback(main) {
     text.placeholder = kind === 'bug' ? 'z. B. Verwaltung › Zimmerplan: Nach dem Zuweisen von Zimmer AH 101 springt die Liste nach oben und …' : 'z. B. Beim Essensplan wäre es praktisch, wenn …';
   };
   sync();
-  const subject = () => 'Con-Verwaltung: ' + (kind === 'feature' ? 'Feature' : 'Bug');
-  const fullText = () => text.value.trim() + '\n\n—\nGerät / Browser: ' + (device.value.trim() || 'nicht angegeben') + '\nCon-Verwaltung ' + (status ? status.version : '') + ' (' + location.origin + ')';
+  const subject = () => 'Con-Verwaltung: ' + (kind === 'feature' ? 'Feature' : 'Bug') + (sender.value.trim() ? ' – ' + sender.value.trim() : '');
+  const fullText = () => text.value.trim() + '\n\n—\nAbsender / Con: ' + (sender.value.trim() || 'nicht angegeben') + '\nGerät / Browser: ' + (device.value.trim() || 'nicht angegeben') + '\nCon-Verwaltung ' + (status ? status.version : '') + ' (' + location.origin + ')';
   const send = el('button', { class: 'btn btn-primary', type: 'button', text: mailReady ? 'Abschicken' : 'Im Mailprogramm öffnen', onclick: async () => {
     err.textContent = '';
     if (text.value.trim().length < 10) { err.textContent = 'Bitte etwas genauer beschreiben (mindestens 10 Zeichen).'; text.focus(); return; }
+    if (sender.value.trim().length < 2) { err.textContent = 'Bitte angeben, von wem die Meldung kommt (Absender / Con).'; sender.focus(); return; }
     if (!mailReady) { location.href = 'mailto:' + FEEDBACK_TO + '?subject=' + encodeURIComponent(subject()) + '&body=' + encodeURIComponent(fullText()); return; }
     send.disabled = true;
     try {
-      await api('admin/feedback', { kind, text: text.value, device: device.value });
+      await api('admin/feedback', { kind, text: text.value, device: device.value, sender: sender.value });
       text.value = ''; toast(kind === 'bug' ? 'Danke! Die Fehlermeldung ist unterwegs.' : 'Danke! Dein Wunsch ist unterwegs.');
     } catch (e) {
       if (e.status === 409) { location.href = 'mailto:' + FEEDBACK_TO + '?subject=' + encodeURIComponent(subject()) + '&body=' + encodeURIComponent(fullText()); return; }
@@ -716,6 +718,7 @@ async function renderFeedback(main) {
     el('h2', { style: 'margin:0', text: 'Bug melden / Wunsch äußern' }),
     el('p', { class: 'help', style: 'margin:0', text: 'Geht direkt an den Entwickler der Con-Verwaltung (' + FEEDBACK_TO + ').' + (mailReady ? ' Verschickt wird über euren eingerichteten Mailversand.' : ' Ohne eingerichteten Mailversand öffnet sich dein Mailprogramm mit fertigem Text.') }),
     radios, hint, err,
+    field('Absender / Con', sender, 'Damit klar ist, von wem die Meldung kommt: dein Name bzw. Verein und um welche Con es geht. Vorausgefüllt mit dem Namen dieser Con-Verwaltung.'),
     field('Beschreibung', text),
     field('Gerät und Browser', device, 'Vorausgefüllt aus deinem Browser – bitte ergänzen, z. B. „iPhone 13, iOS 18, Safari“ oder „Pinnwand als App auf dem Home-Bildschirm“.'),
     el('div', { class: 'row', style: 'justify-content:flex-start' }, send)));

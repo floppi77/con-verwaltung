@@ -179,14 +179,14 @@ export function recipeLibrary(h) {
     return el('div', { class: 'card vw-sec' },
       el('h3', { text: r && !v.copy ? 'Rezept bearbeiten' + (r.builtin ? ' (Vorlage – das Original lässt sich wiederherstellen)' : '') : 'Neues Rezept' }),
       field('Name', title),
-      el('div', { class: 'cols' }, field('Kategorie', category, null, 'freiwillig'), field('Zeit in Minuten', minutes, null, 'ungefähr'), field('Rezept für', base, 'Die Mengen unten gelten für so viele Personen.')),
+      el('div', { class: 'cols' }, field('Kategorie', category, null, 'optional'), field('Zeit in Minuten', minutes, null, 'ungefähr'), field('Rezept für', base, 'Die Mengen unten gelten für so viele Personen.')),
       el('datalist', { id: 'rl-cats' }, cats.map(c => el('option', { value: c }))),
       el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Ernährung' }), dietSeg),
       el('div', { class: 'f recipe-items' }, el('span', { class: 'lbl', text: 'Zutaten' }),
         el('div', { class: 'recipe-columns', 'aria-hidden': 'true' }, el('span', { text: 'Zutat' }), el('span', { text: 'Menge' }), el('span', { text: 'Einheit' })),
         rows, el('div', null, add)),
       field('Zubereitung', steps, 'Ein Schritt pro Zeile.'),
-      field('Hinweis', note, 'Steht „Ergibt ca. 8 Stück“ darin, rechnet die App die Zahl mit der Personenzahl um.', 'freiwillig'),
+      field('Hinweis', note, 'Steht „Ergibt ca. 8 Stück“ darin, rechnet die App die Zahl mit der Personenzahl um.', 'optional'),
       el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost', () => { edit = null; rerender(); }), save));
   }
 

@@ -121,7 +121,7 @@ def build():
                              'Damit legst du das Admin-Passwort fest – und setzt es neu, falls du es vergisst. '
                              '<b>Dauerhaft sicher aufbewahren</b> (z. B. im Passwort-Manager): Er ist dein Notfall-Schlüssel.'),
         ('Logo (empfohlen)', 'Quadratisches Bild, PNG oder JPG, mindestens 512 × 512 Pixel. Details unten bei „Bilder“.'),
-        ('Favicon (freiwillig)', 'Kleines quadratisches Symbol für den Browser-Tab, PNG, 192 × 192 Pixel.'),
+        ('Favicon (optional)', 'Kleines quadratisches Symbol für den Browser-Tab, PNG, 192 × 192 Pixel.'),
         ('E-Mail-Postfach (empfohlen)', 'Für Anmeldebestätigungen, <b>Pinnwand-Zugänge</b>, Rundmails, Einladungen, „Passwort/PIN vergessen“: '
                                         'ein Postfach (z. B. GMX, WEB.DE, Gmail), ein Versanddienst (Brevo, Mailjet, Mailgun) oder ein Google-Konto. Ohne E-Mail geht vieles nur per Link zum Weitergeben.'),
     ])

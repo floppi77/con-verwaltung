@@ -3,6 +3,7 @@
 // Phase 9e: die Pinnwand-Einstellungen stehen hier mit (verwaltung-pinnwand.js).
 import { pinSections } from './verwaltung-pinnwand.js';
 import { nameBadges, themeColors } from './verwaltung-druck.js';
+import { protokollSection } from './verwaltung-protokoll.js';
 import { problems, textEditor } from './textbausteine.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
@@ -125,7 +126,7 @@ function refundBox(r) {
   return el('div', { class: 'card vw-sec', style: 'margin:0' },
     el('b', { text: 'Rückzahlung · gezahlt ' + euroTxt(f.paid) }),
     help(done ? 'Zurückgezahlt am ' + whenTxt(f.ms) + (f.amount !== null ? ': ' + euroTxt(f.amount) : '') + '.' : REFUND_TXT[f.state]),
-    done ? null : field('Zurückgezahlter Betrag', amt, 'Leer = alles. Auch ein Teilbetrag geht.', 'freiwillig'),
+    done ? null : field('Zurückgezahlter Betrag', amt, 'Leer = alles. Auch ein Teilbetrag geht.', 'optional'),
     el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Zurückgezahlt' }), el('small', { text: done ? 'Haken weg = wieder offen' : 'Anhaken, sobald überwiesen' })),
       el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Zurückgezahlt', checked: done, onchange: e => {
         const v = amt.value.trim(), c = v ? parseEuro(v) : null;
@@ -306,10 +307,10 @@ function secGeneral() {
       accessField(),
       regLink(),
       el('div', { class: 'cols' },
-        field('Offen ab', when('opensAt'), 'Leer = sofort, sobald eingeschaltet.', 'freiwillig'),
-        field('Anmeldeschluss', when('closesAt'), 'Leer = bis zum Beginn der Con.', 'freiwillig')),
-      field('Ändern und Stornieren bis', when('editUntil'), 'Bis dahin können Teilnehmende ihre Anmeldung selbst ändern oder stornieren. Leer = bis zum Anmeldeschluss.', 'freiwillig'),
-      field('Kostenlos stornieren bis', when('freeCancelUntil'), 'Wer bis dahin storniert, bekommt Gezahltes zurück. Steht auf der Anmeldeseite, in Zusage und Zahlungsbestätigung und beim Stornieren. Darf nicht nach „Ändern und Stornieren bis“ liegen. Leer = keine Stornoregel.', 'freiwillig'),
+        field('Offen ab', when('opensAt'), 'Leer = sofort, sobald eingeschaltet.', 'optional'),
+        field('Anmeldeschluss', when('closesAt'), 'Leer = bis zum Beginn der Con.', 'optional')),
+      field('Ändern und Stornieren bis', when('editUntil'), 'Bis dahin können Teilnehmende ihre Anmeldung selbst ändern oder stornieren. Leer = bis zum Anmeldeschluss.', 'optional'),
+      field('Kostenlos stornieren bis', when('freeCancelUntil'), 'Wer bis dahin storniert, bekommt Gezahltes zurück. Steht auf der Anmeldeseite, in Zusage und Zahlungsbestätigung und beim Stornieren. Darf nicht nach „Ändern und Stornieren bis“ liegen. Leer = keine Stornoregel.', 'optional'),
       draft.freeCancelUntil ? field('Danach gilt', text(() => draft.cancelNote ?? '', v => { draft.cancelNote = v; }, { max: 300, ph: 'z. B. Danach ist eine Rückzahlung nicht garantiert.' }),
         'Steht hinter „Stornierung bis … kostenfrei.“ – z. B. „Danach ist eine Rückzahlung nicht garantiert, außer jemand rückt für dich nach.“') : null),
     el('div', { class: 'card vw-sec' },
@@ -329,7 +330,7 @@ function secGeneral() {
     el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Verwendungszweck' }),
       field('Kürzel', text(() => draft.refPrefix, v => { draft.refPrefix = v.toUpperCase().replace(/[^A-Z0-9-]/g, ''); }, { max: 10, ph: 'z. B. VPS27' }),
-        'Jede Anmeldung bekommt eine Nummer für die Überweisung, z. B. „' + ex + '“.')),
+        'Jede Anmeldung bekommt eine fortlaufende Nummer für die Überweisung, z. B. „' + ex + '“.')),
     el('div', { class: 'card vw-sec' },
       sw('„Unter 18“ abfragen', 'Minderjährige melden sich nur mit einer volljährigen Aufsichtsperson vor Ort an (Name Pflicht). Erscheint in Liste, CSV und Teilnehmerliste.',
         () => draft.minors !== false, v => { draft.minors = v; })));
@@ -1269,7 +1270,7 @@ async function start() {
   $('vw-home').addEventListener('click', e => { e.preventDefault(); history.pushState(null, '', location.pathname); route(); });
   try {
     if (ls('cv.adminToken')) isAdmin = !!(await rootApi('/api/admin/me').catch(() => ({}))).admin;
-    if (isAdmin) SECTIONS.push(...PIN.adminSections);
+    if (isAdmin) SECTIONS.push(...PIN.adminSections, protokollSection({ el, rootApi, toast, help, SLUG, render: () => render() }));
     const d = await api('orga/anmeldung');
     accept(d);
     setHeader(d.con);

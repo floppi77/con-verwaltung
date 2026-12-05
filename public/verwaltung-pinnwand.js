@@ -151,7 +151,7 @@ export function pinSections(k) {
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
         field('Name der Con', k.text(() => d.name, v => { d.name = v; }, { max: 60, ph: 'z. B. VPS Con 2027' })),
-        field('Untertitel', k.text(() => d.subtitle, v => { d.subtitle = v; }, { multi: true, max: 200, ph: 'z. B. Vier Tage, viele Spiele.' }), null, 'freiwillig')),
+        field('Untertitel', k.text(() => d.subtitle, v => { d.subtitle = v; }, { multi: true, max: 200, ph: 'z. B. Vier Tage, viele Spiele.' }), null, 'optional')),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Farbschema' }), box,
         el('div', { class: 'swatch-custom' }, c, hex, el('span', { class: 'help', text: 'Farbwähler oder Farbcode' })),
@@ -187,7 +187,7 @@ export function pinSections(k) {
     const wait = need(); if (wait) return wait;
     const counts = {}; board.tables.forEach(t => { if (t.room) counts[t.room] = (counts[t.room] || 0) + 1; });
     const list = board.rooms.map(r => ({ name: r.name, hint: r.hint || '' }));
-    const nm = input({ max: 60, ph: 'Name, z. B. Saal', label: 'Neuer Raum' }), hi = input({ max: 60, ph: 'Zusatz (freiwillig)', label: 'Zusatz zum neuen Raum' });
+    const nm = input({ max: 60, ph: 'Name, z. B. Saal', label: 'Neuer Raum' }), hi = input({ max: 60, ph: 'Zusatz (optional)', label: 'Zusatz zum neuen Raum' });
     const add = btn('Raum hinzufügen', 'btn-primary', () => busy(add, async () => {
       const name = nm.value.trim(); if (!name) { nm.focus(); throw new Error('Bitte einen Raumnamen eingeben.'); }
       await saveRooms([...list, { name, hint: hi.value.trim() }]); toast('Raum „' + name + '“ hinzugefügt.');
@@ -217,7 +217,7 @@ export function pinSections(k) {
         roomOpen = ''; await saveRooms(others, sel ? { moveTo: { from: r.name, to: sel.value } } : undefined); toast('„' + r.name + '“ gelöscht.');
       }));
       return el('div', { class: 'type' }, head, el('div', { class: 'type-f' },
-        el('div', { class: 'cols' }, field('Name', en), field('Zusatz', eh, null, 'freiwillig')),
+        el('div', { class: 'cols' }, field('Name', en), field('Zusatz', eh, null, 'optional')),
         sel ? field(plural(n, 'Tisch', 'Tische') + ' umziehen nach', sel, 'Nur zum Löschen nötig.') : null,
         el('div', { class: 'actions' }, save, del)));
     });
@@ -293,7 +293,7 @@ export function pinSections(k) {
       }));
       return el('div', { class: 'type' }, head, el('div', { class: 'type-f' },
         full ? el('div', { class: 'cols' }, field('Vorname', fn), field('Nachname', ln)) : null,
-        el('div', { class: 'cols' }, field(full ? 'Pinnwand-Name (wird gebildet)' : nmode === 'nick' ? 'Nickname' : 'Name', nm), nmode === 'nick' ? null : field('Nickname', nk, null, 'freiwillig')), el('div', { class: 'actions' }, ren),
+        el('div', { class: 'cols' }, field(full ? 'Pinnwand-Name (wird gebildet)' : nmode === 'nick' ? 'Nickname' : 'Name', nm), nmode === 'nick' ? null : field('Nickname', nk, null, 'optional')), el('div', { class: 'actions' }, ren),
         field('Neue PIN vergeben (z. B. PIN vergessen)', el('div', { class: 'linkrow' }, pin, setPin), 'Die alte PIN wird nicht gebraucht und gilt danach nicht mehr. Sag die neue PIN der Person persönlich.'),
         el('div', { class: 'actions' }, rmPin, del)));
     });
@@ -310,7 +310,7 @@ export function pinSections(k) {
       el('option', { value: 'offen', selected: cur === false ? true : null, text: 'Für alle offen (mit Name + PIN)' }));
     const nowClosed = board && board.con && board.con.boardClosed;
     const nn = input({ max: full ? 20 : nmode === 'nick' ? 12 : 30, ph: full ? 'z. B. Helga' : nmode === 'nick' ? 'z. B. Helferlein' : 'z. B. Helga (Helferin)', label: full ? 'Vorname' : nmode === 'nick' ? 'Nickname' : 'Name' }),
-      nnl = input({ max: 30, ph: 'z. B. Hansen', label: 'Nachname' }), nnk = input({ max: 8, ph: 'freiwillig', label: 'Nickname' });
+      nnl = input({ max: 30, ph: 'z. B. Hansen', label: 'Nachname' }), nnk = input({ max: 8, ph: 'optional', label: 'Nickname' });
     const npin = el('input', { type: 'text', inputmode: 'numeric', maxlength: 4, placeholder: 'PIN', autocomplete: 'off', 'aria-label': 'PIN', class: 'pin-input' });
     const create = btn('Person anlegen', 'btn-primary', () => busy(create, async () => {
       const v = npin.value.trim();
@@ -329,7 +329,7 @@ export function pinSections(k) {
       try { const r = await api('orga/settings', { ...conOf(board.con), nameMode: e.target.value }); board.con = r.con; toast('Gespeichert.'); rerender(); }
       catch (err) { toast(err.message, 6000); rerender(); }
     } },
-      el('option', { value: 'voll', selected: nmode !== 'nick' ? true : null, text: 'Vor- und Nachname – angezeigt als „Anna Al.“ (Nickname freiwillig in Klammern)' }),
+      el('option', { value: 'voll', selected: nmode !== 'nick' ? true : null, text: 'Vor- und Nachname – angezeigt als „Anna Al.“ (Nickname optional in Klammern)' }),
       el('option', { value: 'nick', selected: nmode === 'nick' ? true : null, text: 'Nur Nicknamen – Vor- und Nachname werden nicht abgefragt' }));
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Namen auf der Pinnwand' }), nameSel,
@@ -342,7 +342,7 @@ export function pinSections(k) {
         help(full ? 'Für Helfer, Gäste oder Leute ohne Anmeldung. Auf der Pinnwand steht dann z. B. „Helga Ha.“. Sie melden sich mit Vor- und Nachnamen und der PIN an – sag ihnen die PIN persönlich.'
           : 'Für Helfer, Gäste oder Leute ohne Anmeldung. Sie melden sich mit diesem ' + (nmode === 'nick' ? 'Nickname' : 'Namen') + ' und der PIN an – sag ihnen beides persönlich.'),
         full ? el('div', { class: 'cols' }, field('Vorname', nn), field('Nachname', nnl)) : null,
-        full ? field('Nickname', nnk, 'Steht in Klammern hinter dem Namen.', 'freiwillig') : el('div', { class: 'cols' }, field(nmode === 'nick' ? 'Nickname' : 'Name', nn), nmode === 'nick' ? null : field('Nickname', nnk, null, 'freiwillig')),
+        full ? field('Nickname', nnk, 'Steht in Klammern hinter dem Namen.', 'optional') : el('div', { class: 'cols' }, field(nmode === 'nick' ? 'Nickname' : 'Name', nn), nmode === 'nick' ? null : field('Nickname', nnk, null, 'optional')),
         field('PIN', el('div', { class: 'linkrow' }, npin, create), '4 Ziffern, nicht zu leicht zu erraten.')),
       el('div', { class: 'reg-tools' }, search, btn('Neu laden', 'btn-ghost btn-sm', () => { people = null; rerender(); })),
       el('div', { class: 'stat' }, el('span', { text: plural(people.length, 'Name', 'Namen') }), el('span', { text: withAcc + ' mit Konto' }), el('span', { text: withPin + ' mit PIN' })),
@@ -406,7 +406,7 @@ export function pinSections(k) {
       field('Symbol', icons),
       el('div', { class: 'cols' }, field('Titel', title, 'Steht so als Spielname am Tisch.'), field('Plätze', max, 'Inklusive Ersteller, höchstens ' + qp.maxPlayers + '.')),
       el('div', { class: 'cols' }, field('Dauer', dur), el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Ersteller spielt mit' }), el('small', { text: 'Belegt dann gleich einen Platz.' })), host)),
-      field('Beschreibung', desc, 'Wird als „Hinweise zur Partie“ vorgeschlagen.', 'freiwillig'),
+      field('Beschreibung', desc, 'Wird als „Hinweise zur Partie“ vorgeschlagen.', 'optional'),
       el('div', { class: 'actions' }, save, btn('Abbrechen', 'btn-ghost', () => { qpEdit = null; rerender(); })));
   }
 
@@ -486,10 +486,10 @@ export function pinSections(k) {
       const panel = el('div', { class: 'meal-plan-fields', id: panelId, hidden: !openMealDetails.has(key) });
       function renderFields() {
         panel.replaceChildren(...[
-          hasNoteField() ? el('label', { class: 'meal-plan-note' }, el('span', { text: 'Hinweis (freiwillig)' }),
+          hasNoteField() ? el('label', { class: 'meal-plan-note' }, el('span', { text: 'Hinweis (optional)' }),
             k.text(getNote, v => { (dr.notes[d] ||= {})[m] = v; refreshPreview(); }, { max: 160, ph: modeOf() === 'bestellen' ? 'z. B. Pizza bis 18 Uhr' : 'z. B. Küche ab 17 Uhr frei' })) : null,
           ...diets.map(([k2, diet]) => el('label', null, el('span', { text: diet }),
-            k.text(() => getMenu(k2), v => { ((dr.menu[d] ||= {})[m] ||= {})[k2] = v; refreshPreview(); }, { max: 120, ph: 'Was gibt es? (freiwillig)' }))),
+            k.text(() => getMenu(k2), v => { ((dr.menu[d] ||= {})[m] ||= {})[k2] = v; refreshPreview(); }, { max: 120, ph: 'Was gibt es? (optional)' }))),
         ].filter(Boolean));
         refreshPreview();
       }
@@ -523,7 +523,7 @@ export function pinSections(k) {
           'Die Küche kocht (oder es gibt kein Essen über die Con).'), () => !!dr.selfCater, v => { dr.selfCater = v; })),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Essen: Mahlzeiten und Zeiten' }),
-        help('Nur angehakte Mahlzeiten stehen auf der Pinnwand und zählen in der Küche. Ohne Uhrzeit steht dort „noch offen“. Hinweis und Gerichte kannst du je Mahlzeit aufklappen und freiwillig ergänzen.'),
+        help('Nur angehakte Mahlzeiten stehen auf der Pinnwand und zählen in der Küche. Ohne Uhrzeit steht dort „noch offen“. Hinweis und Gerichte kannst du je Mahlzeit aufklappen und nach Bedarf ergänzen.'),
         el('div', { class: 'meal-plan-days' + (dr.selfCater ? ' self-cater' : '') }, cards),
         dr.plan ? null : help('Noch kein Plan gespeichert: Zurzeit gelten alle drei Mahlzeiten an allen Tagen.')));
   }
@@ -646,7 +646,7 @@ export function pinSections(k) {
     load();
     return el('div', { class: 'cook-team-form' },
       el('fieldset', { class: 'cook-team-fieldset' }, el('legend', { text: 'Bestätigte Teilnehmende auswählen' }), picker),
-      el('div', { class: 'cols' }, field('Teamname oder weitere Namen', nm, null, 'freiwillig'), field('Gericht', tx, null, 'freiwillig')),
+      el('div', { class: 'cols' }, field('Teamname oder weitere Namen', nm, null, 'optional'), field('Gericht', tx, null, 'optional')),
       help('Ausgewählte Personen erscheinen auf der Pinnwand mit ihrem Pinnwand-Namen, Nickname oder Kurznamen. Der Freitext ist dort ebenfalls sichtbar.'),
       el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost btn-sm', () => { teamFor = null; rerender(); }), ok));
   }
@@ -741,7 +741,7 @@ export function pinSections(k) {
       return n;
     }
     (r && r.items.length ? r.items : [undefined]).forEach(it => addRow(it));
-    const steps = el('textarea', { rows: 5, placeholder: 'Ein Schritt pro Zeile (freiwillig)', 'aria-label': 'Zubereitung' }); steps.value = (r && r.steps || []).join('\n');
+    const steps = el('textarea', { rows: 5, placeholder: 'Ein Schritt pro Zeile (optional)', 'aria-label': 'Zubereitung' }); steps.value = (r && r.steps || []).join('\n');
     const note = input({ max: 300, value: r ? r.note || '' : '', ph: 'z. B. Dazu passt Reis.', label: 'Hinweis' });
     const save = btn('Speichern', 'btn-primary', () => busy(save, async () => {
       await api('orga/kochen/rezept', { id: isNew ? undefined : r.id, day: v.day, meal: v.meal, title: title.value.trim(), base: Number(base.value), target: target.value, items: [...rows.children].map(x => x._get()).filter(x => x.name),
@@ -757,7 +757,7 @@ export function pinSections(k) {
         el('div', { class: 'recipe-columns', 'aria-hidden': 'true' }, el('span', { text: itemLabel }), el('span', { text: 'Menge' }), el('span', { text: 'Einheit' })),
         rows, el('div', null, add)),
       general ? null : field('Zubereitung', steps, 'Steht im Kochplan zum Drucken.'),
-      general ? null : field('Hinweis', note, 'Steht „Ergibt ca. 8 Stück“ darin, rechnet die App die Zahl auf die Mitessenden um.', 'freiwillig'),
+      general ? null : field('Hinweis', note, 'Steht „Ergibt ca. 8 Stück“ darin, rechnet die App die Zahl auf die Mitessenden um.', 'optional'),
       el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost', () => { recEdit = null; rerender(); }), save));
   }
 
@@ -808,9 +808,9 @@ export function pinSections(k) {
     }));
     return el('div', { class: 'card vw-sec' },
       el('h3', { text: q && q.id ? 'Essensfrage bearbeiten' : 'Neue Essensfrage bei der Anmeldung' }),
-      field('Titel', title, 'Steht so in der Anmeldung.'), field('Hinweis', note, null, 'freiwillig'),
+      field('Titel', title, 'Steht so in der Anmeldung.'), field('Hinweis', note, null, 'optional'),
       el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Bei der Anmeldung fragen' }), el('small', { text: 'Pflichtfrage für alle, die an dem Tag da sind. Aus: wird nicht mehr gefragt, bisherige Antworten bleiben.' })), active),
-      field('Änderbar bis', until, 'Bis dahin können Teilnehmende ihre Antwort unter „Meine Anmeldung“ ändern (höchstens bis „Ändern und Stornieren bis“ der Anmeldung). Leer = nach der Anmeldung ändert nur die Orga.', 'freiwillig'),
+      field('Änderbar bis', until, 'Bis dahin können Teilnehmende ihre Antwort unter „Meine Anmeldung“ ändern (höchstens bis „Ändern und Stornieren bis“ der Anmeldung). Leer = nach der Anmeldung ändert nur die Orga.', 'optional'),
       el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Welche Mahlzeiten?' }), el('div', { class: 'room-grid' }, days)),
       el('div', { class: 'actions' }, btn('Abbrechen', 'btn-ghost', () => { sqEdit = undefined; rerender(); }), save));
   }
@@ -934,7 +934,7 @@ export function pinSections(k) {
         el('h3', { text: 'Neue Rundmail' }),
         field('Empfänger', sel, 'Je Anmeldung eine Mail an die Anmelde-Adresse (Begleitpersonen bekommen keine eigene). Stornierte nie.'),
         editor,
-        el('div', { class: 'cols' }, field('Probe an', to, 'Erst sich selbst schicken und ansehen.', 'freiwillig'), el('div', { class: 'f', style: 'align-self:end' }, probe)),
+        el('div', { class: 'cols' }, field('Probe an', to, 'Erst sich selbst schicken und ansehen.', 'optional'), el('div', { class: 'f', style: 'align-self:end' }, probe)),
         help('Heute gehen noch etwa ' + rm.left + ' Mails raus; ein Rest geht automatisch an den nächsten Tagen (alle 20 Minuten ein Stück).'),
         el('div', { class: 'actions' }, send)),
       rm.mailings.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Bisherige Rundmails' }), el('div', { class: 'types' }, hist)) : null);
@@ -1017,7 +1017,7 @@ export function pinSections(k) {
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Aushang für alle' }),
         help('Eine Seite zum Aufhängen: QR-Code zur Pinnwand, so funktioniert’s, PIN-Tipp und Hilfe bei Problemen.'),
-        field('Ansprechpersonen für die Fußzeile', kontakt, '„Fragen oder Probleme? Sprich … an.“ Leer = „die Orga“.', 'freiwillig'),
+        field('Ansprechpersonen für die Fußzeile', kontakt, '„Fragen oder Probleme? Sprich … an.“ Leer = „die Orga“.', 'optional'),
         el('div', { class: 'actions' }, a)),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Orga-Hinweise' }),
@@ -1095,7 +1095,7 @@ export function pinSections(k) {
       el('div', { class: 'actions' }, btn('‹ Zurück zur Liste', 'btn-ghost btn-sm', () => { mpView = null; rerender(); })),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: p ? 'Essensabfrage bearbeiten' : 'Neue Essensabfrage' }),
-        field('Titel', title), field('Hinweis', note, null, 'freiwillig'),
+        field('Titel', title), field('Hinweis', note, null, 'optional'),
         el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Aktiv' }), el('small', { text: 'Für alle auf der Pinnwand sichtbar' })), active),
         field('Offen ab', from, 'Auch vor der Con möglich.', 'leer = sofort'),
         el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Ernährungsformen' }), el('div', { class: 'checks' }, el('label', null, veg, 'Vegetarisch anbieten'), el('label', null, vegan, 'Vegan anbieten')))),
@@ -1165,11 +1165,33 @@ export function pinSections(k) {
   }
 
   /* ---------- Admin: Teilnehmer-Konten (Benutzername + Passwort für die Pinnwand) ---------- */
-  let accts = null, acctsReq = null, acctsErr = '', acctQ = '', acctLink = null;
+  let accts = null, acctsReq = null, acctsErr = '', acctQ = '';
   function loadAccts() {
     if (acctsReq) return;
     acctsErr = '';
     acctsReq = rootApi('/api/admin/konten').then(r => { accts = r; }).catch(e => { acctsErr = e.message; }).finally(() => { acctsReq = null; rerender(); });
+  }
+  /** Was die beiden Knöpfe wirklich tun (steht so auch in der Rückfrage). */
+  const RESET_TXT = 'Zugang zurücksetzen: Passwort und Zwei-Faktor werden gelöscht, alle Geräte abgemeldet. Benutzername, Konto, Anmeldungen und Pinnwand-Einträge bleiben. Die Person bekommt einen neuen Link zum Passwort-Festlegen (14 Tage gültig) – per Mail, wenn der Versand eingerichtet ist, sonst steht er hier zum Weitergeben. Gedacht für: Passwort vergessen, Handy mit Zwei-Faktor verloren.';
+  const DELETE_TXT = 'Löschen: Das Konto (Benutzername, Passwort, Zwei-Faktor) ist weg, alle Geräte sind abgemeldet. Anmeldungen und Zahlungen bleiben unverändert. Auf den Pinnwänden bleiben Name und Einträge stehen, nur anmelden kann sich darüber niemand mehr. Schickt die Orga später wieder einen Pinnwand-Zugang (oder die Person zahlt eine neue Anmeldung), entsteht ein neues Konto und übernimmt den Namen wieder. Nicht rückgängig zu machen.';
+  let acctSel = new Set(), acctLinks = [];
+  async function acctRun(list, kind, b) {
+    const what = kind === 'reset' ? 'Zugang zurücksetzen' : 'Konto löschen';
+    const names = list.slice(0, 8).map(a => '• ' + a.name + ' (' + a.username + ')').join('\n') + (list.length > 8 ? '\n… und ' + (list.length - 8) + ' weitere' : '');
+    if (!confirm(what + (list.length > 1 ? ' für ' + list.length + ' Konten' : '') + '?\n\n' + names + '\n\n' + (kind === 'reset' ? RESET_TXT : DELETE_TXT))) return;
+    await busy(b, async () => {
+      let ok = 0, mailed = 0; const links = [], errs = [];
+      for (const a of list) {
+        try {
+          if (kind === 'reset') { const r = await rootApi('/api/admin/konten/zuruecksetzen', { id: a.id }); if (r.mailed) mailed++; else links.push({ name: a.name, username: r.username, link: r.link }); }
+          else await rootApi('/api/admin/konten/loeschen', { id: a.id });
+          ok++; acctSel.delete(a.id);
+        } catch (e) { errs.push(a.name + ': ' + e.message); }
+      }
+      acctLinks = kind === 'reset' ? links : acctLinks; accts = null; rerender();
+      toast((kind === 'reset' ? ok + (ok === 1 ? ' Zugang' : ' Zugänge') + ' zurückgesetzt' + (mailed ? ', ' + mailed + ' Link(s) per Mail' : '') + (links.length ? ', ' + links.length + ' Link(s) unten zum Weitergeben' : '')
+        : ok + (ok === 1 ? ' Konto' : ' Konten') + ' gelöscht') + (errs.length ? '. Nicht geklappt: ' + errs.join('; ') : '.'), errs.length ? 9000 : 6000);
+    });
   }
   function secAccounts() {
     if (!accts) { if (acctsErr) return failed(acctsErr, loadAccts); loadAccts(); return el('p', { class: 'help', text: 'Lädt …' }); }
@@ -1179,28 +1201,45 @@ export function pinSections(k) {
     } }, MODES.map(([k, t]) => el('option', { value: k, selected: k === accts.mode ? true : null, text: t })));
     const q = el('input', { type: 'search', value: acctQ, placeholder: 'Name, Benutzername oder E-Mail', 'aria-label': 'Konten durchsuchen', oninput: e => { acctQ = e.target.value; rerender(); } });
     const when = ms => ms ? new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'nie';
-    const shown = accts.accounts.filter(a => !acctQ.trim() || (a.name + ' ' + a.username + ' ' + a.email).toLowerCase().includes(acctQ.trim().toLowerCase()));
-    const row = a => el('div', { class: 'type' }, el('div', { class: 'type-h' },
-      el('span', { class: 'grow' }, el('b', { text: a.name + ' · ' + a.username }),
-        el('small', { text: [a.email, a.hasPassword ? 'Passwort gesetzt' : 'Passwort noch nicht festgelegt', a.tfa ? 'Zwei-Faktor an' : '', 'zuletzt ' + when(a.lastLoginMs)].filter(Boolean).join(' · ') }),
-        a.cons ? el('small', { text: 'Cons: ' + a.cons }) : null),
-      btn('Zugang zurücksetzen', 'btn-ghost btn-sm', async e => {
-        if (!confirm('Zugang von ' + a.name + ' zurücksetzen?\n\nPasswort und Zwei-Faktor werden gelöscht, alle Geräte abgemeldet. Es gibt einen neuen Link zum Passwort-Festlegen' + ' (per Mail, falls eingerichtet).')) return;
-        await busy(e.currentTarget, async () => { const r = await rootApi('/api/admin/konten/zuruecksetzen', { id: a.id }); acctLink = { name: a.name, ...r }; accts = null; rerender(); toast(r.mailed ? 'Neuer Link ist per Mail unterwegs.' : 'Neuer Link – unten zum Weitergeben.', 6000); });
-      }),
-      btn('Löschen', 'btn-ghost btn-sm danger-link', async e => {
-        if (!confirm('Konto von ' + a.name + ' (' + a.username + ') löschen?\n\nAnmeldung und Konto verschwinden für alle Cons. Einträge auf den Pinnwänden bleiben als Name stehen. Bei der nächsten bezahlten Anmeldung entsteht ein neues Konto.')) return;
-        await busy(e.currentTarget, async () => { await rootApi('/api/admin/konten/loeschen', { id: a.id }); accts = null; rerender(); toast('Gelöscht.'); });
-      })));
-    const linkBox = acctLink ? el('div', { class: 'banner-ok vw-sec' }, el('span', { text: 'Neuer Link für ' + acctLink.name + ' (Benutzername ' + acctLink.username + ') – nur jetzt sichtbar:' }),
-      el('div', { class: 'linkrow' }, el('input', { type: 'text', readonly: true, value: acctLink.link }), btn('Kopieren', 'btn-soft btn-sm', async () => { try { await navigator.clipboard.writeText(acctLink.link); toast('Kopiert.'); } catch { /* markieren */ } }))) : null;
+    const exists = new Set(accts.accounts.map(a => a.id));
+    for (const id of [...acctSel]) if (!exists.has(id)) acctSel.delete(id);
+    const shown = accts.accounts.filter(a => !acctQ.trim() || (a.name + ' ' + a.username + ' ' + a.email).toLowerCase().includes(acctQ.trim().toLowerCase())).slice(0, 200);
+    const picked = accts.accounts.filter(a => acctSel.has(a.id));
+    const row = a => el('div', { class: 'reg-row' },
+      el('label', { class: 'reg-pick', title: 'Auswählen' }, el('input', { type: 'checkbox', 'aria-label': 'Auswählen: ' + a.name, checked: acctSel.has(a.id) ? true : null,
+        onchange: e => { e.target.checked ? acctSel.add(a.id) : acctSel.delete(a.id); rerender(); } })),
+      el('div', { class: 'type' }, el('div', { class: 'type-h' },
+        el('span', { class: 'grow' }, el('b', { text: a.name + ' · ' + a.username }),
+          el('small', { text: [a.email, a.hasPassword ? 'Passwort gesetzt' : 'Passwort noch nicht festgelegt', a.tfa ? 'Zwei-Faktor an' : '', 'zuletzt ' + when(a.lastLoginMs)].filter(Boolean).join(' · ') }),
+          a.cons ? el('small', { text: 'Cons: ' + a.cons }) : null),
+        btn('Zugang zurücksetzen', 'btn-ghost btn-sm', e => acctRun([a], 'reset', e.currentTarget)),
+        btn('Löschen', 'btn-ghost btn-sm danger-link', e => acctRun([a], 'delete', e.currentTarget)))),
+      el('span'));
+    const allOn = shown.length > 0 && shown.every(a => acctSel.has(a.id));
+    const bar = el('div', { class: 'card vw-sec acct-bar' },
+      el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: allOn ? true : null, onchange: e => { for (const a of shown) e.target.checked ? acctSel.add(a.id) : acctSel.delete(a.id); rerender(); } }),
+        acctQ.trim() ? 'Alle gefundenen auswählen (' + shown.length + ')' : 'Alle auswählen (' + shown.length + ')'),
+      picked.length ? el('div', { class: 'actions' },
+        el('span', { class: 'grow', text: picked.length + ' ausgewählt' }),
+        btn('Zugang zurücksetzen (' + picked.length + ')', 'btn-soft btn-sm', e => acctRun(picked, 'reset', e.currentTarget)),
+        btn('Löschen (' + picked.length + ')', 'btn-ghost btn-sm danger-link', e => acctRun(picked, 'delete', e.currentTarget)),
+        btn('Auswahl aufheben', 'btn-ghost btn-sm', () => { acctSel.clear(); rerender(); })) : help('Zum Bearbeiten mehrerer Konten links anhaken.'));
+    const copy = async v => { try { await navigator.clipboard.writeText(v); toast('Kopiert.'); } catch { /* markieren */ } };
+    const linkBox = acctLinks.length ? el('div', { class: 'banner-ok vw-sec' },
+      el('span', { text: (acctLinks.length === 1 ? 'Neuer Link' : 'Neue Links') + ' zum Passwort-Festlegen – nur jetzt sichtbar, bitte nur an die jeweilige Person weitergeben:' }),
+      acctLinks.map(l => el('div', { class: 'f' }, el('span', { class: 'lbl', text: l.name + ' (Benutzername ' + l.username + ')' }),
+        el('div', { class: 'linkrow' }, el('input', { type: 'text', readonly: true, value: l.link, 'aria-label': 'Link für ' + l.name }), btn('Kopieren', 'btn-soft btn-sm', () => copy(l.link))))),
+      acctLinks.length > 1 ? el('div', null, btn('Alle kopieren', 'btn-ghost btn-sm', () => copy(acctLinks.map(l => l.name + ' (' + l.username + '): ' + l.link).join('\n')))) : null) : null;
     return el('div', { class: 'vw-sec' },
       help('Wer zu einer Con angemeldet ist und bezahlt hat (oder kostenlos dabei ist), bekommt per Mail einen Benutzernamen und einen Link zum Passwort-Festlegen. Das Konto gilt für alle Cons, bis die Person es löscht oder du es löschst.'),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Zwei-Faktor für Teilnehmende' }), field('Zwei-Faktor-Anmeldung', mode, 'Mit einer Authenticator-App auf dem Handy. „Pflicht“ macht den Einstieg für viele schwerer – meist reicht „Freiwillig“.')),
+      el('details', { class: 'card more' }, el('summary', { text: 'Was tun „Zugang zurücksetzen“ und „Löschen“?' }),
+        el('p', { class: 'help', text: RESET_TXT }), el('p', { class: 'help', text: DELETE_TXT })),
       linkBox,
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Konten (' + accts.accounts.length + ')' }), q,
-        shown.length ? el('div', { class: 'types' }, shown.slice(0, 200).map(row)) : help(accts.accounts.length ? 'Nichts gefunden.' : 'Noch keine Konten – sie entstehen, sobald Anmeldungen bezahlt sind.'),
-        shown.length > 200 ? help('Es werden die ersten 200 gezeigt – bitte die Suche nutzen.') : null));
+        accts.accounts.length ? bar : null,
+        shown.length ? el('div', { class: 'types' }, shown.map(row)) : help(accts.accounts.length ? 'Nichts gefunden.' : 'Noch keine Konten – sie entstehen, sobald Anmeldungen bezahlt sind.'),
+        shown.length >= 200 ? help('Es werden die ersten 200 gezeigt – bitte die Suche nutzen.') : null));
   }
 
   /* ---------- Admin: weitere Admins (verwaltet der Haupt-Admin) ---------- */

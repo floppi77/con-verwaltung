@@ -4,6 +4,7 @@ import { type ConRow, range, requireOrga, settingsOf } from './con';
 import { line, multiline, nameKey } from './rules';
 import { zonedMs } from './tz';
 import { reminderInfo } from './invites';
+import { noteChanges } from './protokoll';
 
 /**
  * Phase 9: Con-Anmeldung – Teil 9a: Einstellungen, Zimmerarten/Zimmer, Kostenberechnung.
@@ -69,6 +70,18 @@ export async function loadRegSettings(env: Env, con: ConRow): Promise<RegSetting
     return { ...d, ...s, meals: { ...d.meals, ...(s.meals || {}) }, prices: { ...d.prices, ...prices } };
   } catch { return d; }
 }
+
+const ACCESS_TXT: Record<string, string> = { all: 'Alle', invite: 'Nur mit Einladung', phase: 'Erst Einladung, dann alle' };
+/** Bezeichnungen der Einstellungen fürs Protokoll (wie in der Verwaltung). */
+const REG_LABELS: Record<string, string> = {
+  enabled: 'Anmeldung ist offen', opensAt: 'Offen ab', closesAt: 'Anmeldeschluss', editUntil: 'Ändern und Stornieren bis',
+  maxDayGuests: 'Tagesgäste pro Tag', maxWaitlist: 'Warteliste höchstens', roomChoice: 'Zimmerart bei der Anmeldung wählen', priceByType: 'Preis je Zimmerart',
+  genderDiverse: 'Geschlecht „divers“', infoText: 'Infotext', privacyText: 'Datenschutzhinweis', paymentText: 'Zahlungsinfo', refPrefix: 'Kürzel Verwendungszweck',
+  dayGuests: 'Tagesgäste', overnight: 'Übernachtung', minors: '„Unter 18“ abfragen', 'meals.offered': 'Verpflegung angeboten', 'meals.overnight': 'Verpflegung bei Übernachtung',
+  'meals.dayGuests': 'Verpflegung für Tagesgäste', 'meals.veg': 'Vegetarisch', 'meals.vegan': 'Vegan', 'prices.dayGuest': 'Preis Tagesgast|€', 'prices.dayGuestMeals': 'Preis Tagesgast mit Verpflegung|€',
+  'prices.night': 'Preis pro Nacht|€', 'prices.nightMeals': 'Preis pro Nacht mit Verpflegung|€', admission: 'Plätze vergibt die Orga',
+  access: 'Wer darf sich anmelden', publicFrom: 'Für alle offen ab', remindDays: 'Erinnerung (Tage vorher)', freeCancelUntil: 'Kostenlos stornieren bis', cancelNote: 'Danach gilt',
+};
 
 /* ---------- Prüfen ---------- */
 const MAX_CENTS = 1_000_000; // 10.000 €
@@ -246,6 +259,9 @@ export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
   if (s.genderDiverse !== (old.genderDiverse === true) && !who.admin) fail(403, '„Divers“ anbieten oder nicht entscheidet ein Admin.');
   await env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms')
     .bind(con.id, JSON.stringify(s), Date.now()).run();
+  // fürs Protokoll – Auswahlwerte so, wie sie in der Verwaltung heißen
+  const readable = (x: RegSettings) => ({ ...x, admission: x.admission !== 'auto', access: ACCESS_TXT[x.access] || x.access }) as unknown as Record<string, unknown>;
+  noteChanges(env, readable(old), readable(s), REG_LABELS);
   return getRegAdmin(req, env, con);
 }
 

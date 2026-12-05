@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { withModules } from './modules';
 import { ApiError } from './http';
 import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board, buildBoard } from './board';
@@ -146,7 +147,7 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
     if (con.status === 'archived' && !(await orgaOf(req, env, con)).admin) throw new ApiError(410, ARCHIVED_MSG, { archived: true });
     return env.HUB.get(env.HUB.idFromName(con.id)).fetch(req);
   }
-  const res = await route(req, env, url, con, rest);
+  const res = await withModules(req, env, { kind: 'con', path: rest, con }, () => route(req, env, url, con, rest));
   if (req.method === 'POST' && res.ok) {
     if (MESSAGE.test(rest)) { const to = res.headers.get('x-notify'); res.headers.delete('x-notify'); if (to) await notifyPersons(env, con.id, to.split(',')); }
     else if (!QUIET.has(rest) && !/^(orga\/)?(anmeldung|einladung|rundmail|textbausteine|rezeptsammlung)/.test(rest) && !/^konto\//.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht

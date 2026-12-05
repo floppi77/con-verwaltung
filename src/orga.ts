@@ -1,4 +1,5 @@
 import { validTheme } from './theme';
+import { noteChanges } from './protokoll';
 import type { Env } from './env';
 import { nameModeOf } from './names';
 import { ApiError, json, readBody } from './http';
@@ -14,17 +15,24 @@ import { openSecret, sealSecret } from './mailsend';
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 const SESSION_MS = 30 * 864e5;
 
+/** Bezeichnungen der Con-Einstellungen fürs Protokoll. */
+const CON_LABELS: Record<string, string> = {
+  name: 'Name', subtitle: 'Untertitel', firstDay: 'Erster Tag', lastDay: 'Letzter Tag', startTime: 'Beginn', endTime: 'Ende', status: 'Status',
+  signupOnlyDuring: 'Mitspielen nur während der Con', tablesFrom: 'Tische eröffnen ab', logoUrl: 'Logo', faviconUrl: 'Favicon', theme: 'Farbschema',
+  boardClosed: 'Pinnwand nur für Angemeldete', nameMode: 'Namen auf der Pinnwand', selfCater: 'Selbstversorger-Con',
+};
+
 /* ---------- Orga-Zugänge (Link mit Schlüssel) ---------- */
 /** Orga-Link einlösen: Schlüssel → Orga-Sitzung für diese Con. */
 export async function orgaLogin(req: Request, env: Env, con: ConRow) {
   const lk = 'orga:' + con.id + ':' + clientIp(req);
   await checkLock(env, lk);
   const key = String((await readBody(req)).key ?? '');
-  const hit = key.length >= 24 && await env.DB.prepare('SELECT 1 AS ok FROM orga_keys WHERE key_hash = ? AND con_id = ?').bind(await sha256Hex(key), con.id).first();
+  const hit = key.length >= 24 && await env.DB.prepare('SELECT label FROM orga_keys WHERE key_hash = ? AND con_id = ?').bind(await sha256Hex(key), con.id).first<{ label: string }>();
   if (!hit) { await recordFail(env, lk); fail(403, 'Dieser Orga-Link gilt nicht (mehr).'); }
   await clearFails(env, lk);
   const token = randomToken(), now = Date.now();
-  await env.DB.prepare("INSERT INTO sessions (token_hash, kind, con_id, expires_ms, created_ms) VALUES (?, 'orga', ?, ?, ?)").bind(await sha256Hex(token), con.id, now + SESSION_MS, now).run();
+  await env.DB.prepare("INSERT INTO sessions (token_hash, kind, con_id, expires_ms, created_ms, label) VALUES (?, 'orga', ?, ?, ?, ?)").bind(await sha256Hex(token), con.id, now + SESSION_MS, now, (hit as { label: string }).label || '').run();
   return json({ token, expiresMs: now + SESSION_MS });
 }
 async function requireAdmin(req: Request, env: Env, con: ConRow) {
@@ -138,6 +146,9 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
     logStmt(env, { con: con.id, action: 'con-einstellungen', actor: 'Orga', details: c.firstDay + '–' + c.lastDay + ' ' + c.startTime + '–' + c.endTime }),
     bump(env, con.id),
   ]);
+  // fürs Protokoll: was sich geändert hat
+  noteChanges(env, { name: con.name, subtitle: con.subtitle, firstDay: con.first_day, lastDay: con.last_day, startTime: con.start_time, endTime: con.end_time, status: con.status, ...settingsOf(con) },
+    { name: c.name, subtitle: c.subtitle, firstDay: c.firstDay, lastDay: c.lastDay, startTime: c.startTime, endTime: c.endTime, status, ...settings }, CON_LABELS);
   const fresh = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(con.id).first<ConRow>();
   return json({ ok: true, con: { ...publicCon(fresh!), boardClosed: await boardClosed(env, fresh!), boardClosedSetting: settingsOf(fresh!).boardClosed ?? null, nameMode: nameModeOf(fresh!) } });
 }

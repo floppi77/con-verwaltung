@@ -2,6 +2,8 @@ import type { Env } from './env';
 import { handleApi } from './api';
 import { errorResponse } from './http';
 import { processInvites, processReminders } from './invites';
+import { scheduledModules } from './modules';
+import { logSystem } from './protokoll';
 import { processMailings } from './rundmail';
 import { processAccess } from './accounts';
 import { autoArchive, autoDeleteArchived } from './con';
@@ -101,12 +103,15 @@ export default {
   /** Zeitgesteuert (alle 20 Minuten): wartende Rundmails, dann Einladungen in kleinen Portionen verschicken. */
   async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil((async () => {
-      try { const r = await processMailings(env); if (r.sent || r.failed) console.log('Rundmail', JSON.stringify(r)); } catch (e) { console.error('Rundmail', e); }
-      try { const r = await processInvites(env); if (r.sent || r.failed) console.log('Einladungen', JSON.stringify(r)); } catch (e) { console.error('Einladungen', e); }
-      try { const r = await processReminders(env); if (r.sent || r.failed) console.log('Erinnerungen', JSON.stringify(r)); } catch (e) { console.error('Erinnerungen', e); }
-      try { const r = await processAccess(env); if (r.sent || r.failed) console.log('Zugang', JSON.stringify(r)); } catch (e) { console.error('Zugang', e); }
-      try { const n = await autoArchive(env); if (n) console.log('Archiviert', n); } catch (e) { console.error('Archiv', e); }
-      try { const gone = await autoDeleteArchived(env); if (gone.length) console.log('Archiv gelöscht', gone.join(', ')); } catch (e) { console.error('Archiv löschen', e); }
+      // Ergebnisse auch ins Protokoll (als „System“) – nur wenn etwas passiert ist
+      const sys = (area: string, what: string, r: { sent: number; failed: number }) => (r.sent || r.failed) ? logSystem(env, area, what + ': ' + r.sent + ' verschickt' + (r.failed ? ', ' + r.failed + ' fehlgeschlagen' : '')) : undefined;
+      try { const r = await processMailings(env); if (r.sent || r.failed) console.log('Rundmail', JSON.stringify(r)); await sys('Rundmail', 'Rundmail (zeitgesteuert)', r); } catch (e) { console.error('Rundmail', e); }
+      try { const r = await processInvites(env); if (r.sent || r.failed) console.log('Einladungen', JSON.stringify(r)); await sys('Einladungen', 'Einladungen (zeitgesteuert)', r); } catch (e) { console.error('Einladungen', e); }
+      try { const r = await processReminders(env); if (r.sent || r.failed) console.log('Erinnerungen', JSON.stringify(r)); } catch (e) { console.error('Erinnerungen', e); } // je Con im Protokoll (invites.ts)
+      try { const r = await processAccess(env); if (r.sent || r.failed) console.log('Zugang', JSON.stringify(r)); await sys('Anmeldung', 'Pinnwand-Zugänge (zeitgesteuert)', r); } catch (e) { console.error('Zugang', e); }
+      try { const n = await autoArchive(env); if (n) { console.log('Archiviert', n); await logSystem(env, 'Cons', n + (n === 1 ? ' Con' : ' Cons') + ' automatisch archiviert (eine Woche nach dem Ende)'); } } catch (e) { console.error('Archiv', e); }
+      try { const gone = await autoDeleteArchived(env); if (gone.length) { console.log('Archiv gelöscht', gone.join(', ')); await logSystem(env, 'Cons', 'Archivierte Cons automatisch gelöscht: ' + gone.join(', ')); } } catch (e) { console.error('Archiv löschen', e); }
+      await scheduledModules(env); // z. B. Protokoll: alte Einträge löschen
       // Datensparsamkeit: Sperr-Einträge (enthalten IP-Adressen) und alte Tageszähler nach 24 Stunden löschen
       try { await env.DB.prepare('DELETE FROM lockouts WHERE locked_until < ?1 AND last_ms < ?1').bind(Date.now() - 864e5).run(); } catch (e) { console.error('Aufräumen', e); }
     })());

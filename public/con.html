@@ -827,19 +827,19 @@
         <span class="help" id="dauer-help">Die Partie bleibt bis 1 Stunde nach dem Ende auf der Pinnwand, danach steht sie im Archiv.</span></div>
       <div class="f" id="raum-f"><span class="lbl" id="raum-l">Raum</span>
         <div class="rooms" role="radiogroup" aria-labelledby="raum-l" id="rooms"></div></div>
-      <div class="f" id="extra-f" hidden><label for="extra"><span id="extra-l">Feld</span> <span class="opt" id="extra-opt">(freiwillig)</span></label><input type="text" id="extra" maxlength="40" autocomplete="off"></div>
+      <div class="f" id="extra-f" hidden><label for="extra"><span id="extra-l">Feld</span> <span class="opt" id="extra-opt">(optional)</span></label><input type="text" id="extra" maxlength="40" autocomplete="off"></div>
       <div class="f"><span class="lbl" id="max-l">Plätze insgesamt <span class="opt">(inkl. dir, falls du mitspielst)</span></span>
         <div class="stepper" aria-labelledby="max-l"><button type="button" id="max-minus" aria-label="Weniger">−</button><input id="maxSpieler" type="number" inputmode="numeric" min="1" max="30" value="4" aria-labelledby="max-l"><button type="button" id="max-plus" aria-label="Mehr">+</button></div>
         <span class="help" id="max-help">Höchstens 30 Plätze.</span></div>
-      <div class="f" id="beschreibung-f"><label for="beschreibung">Hinweise zur Partie <span class="opt">(freiwillig)</span></label><textarea id="beschreibung" maxlength="400" rows="2" placeholder="z. B. Mit Erweiterung. Bitte Regeln vorher lesen."></textarea></div>
-      <div class="f" id="mitleitung-f" hidden><label for="mitleitung">Mit-Leitung <span class="opt">(freiwillig)</span></label><input type="text" id="mitleitung" maxlength="50" placeholder="z. B. Chris S." autocomplete="off"><span class="help">Zweite Person, die mit dir leitet (z. B. Quiz-Co-Moderation oder zweite Erzählerin). Steht auf der Karte und belegt keinen Platz.</span></div>
+      <div class="f" id="beschreibung-f"><label for="beschreibung">Hinweise zur Partie <span class="opt">(optional)</span></label><textarea id="beschreibung" maxlength="400" rows="2" placeholder="z. B. Mit Erweiterung. Bitte Regeln vorher lesen."></textarea></div>
+      <div class="f" id="mitleitung-f" hidden><label for="mitleitung">Mit-Leitung <span class="opt">(optional)</span></label><input type="text" id="mitleitung" maxlength="50" placeholder="z. B. Chris S." autocomplete="off"><span class="help">Zweite Person, die mit dir leitet (z. B. Quiz-Co-Moderation oder zweite Erzählerin). Steht auf der Karte und belegt keinen Platz.</span></div>
       <div id="creator-fields" style="display:grid;gap:16px">
         <div class="name2"><div class="f"><label for="ersteller" id="ersteller-l">Dein Name</label><input type="text" id="ersteller" maxlength="12" placeholder="z. B. Chris S. (max. 12 Zeichen)" required autocomplete="off"></div>
           <div class="f" id="ersteller-last-f" hidden><label for="ersteller-last">Nachname</label><input type="text" id="ersteller-last" maxlength="30" autocomplete="off" placeholder="z. B. Albers"></div></div>
         <span class="help name-help" id="ersteller-help" hidden></span>
-        <div class="f" id="ersteller-pin-f"><label for="erstellernick" class="nick-l">Nickname <span class="opt">(freiwillig, max. 8 Zeichen)</span></label><input type="text" id="erstellernick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="erstellerpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="erstellerpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder – gut merken!</span></div>
+        <div class="f" id="ersteller-pin-f"><label for="erstellernick" class="nick-l">Nickname <span class="opt">(optional, max. 8 Zeichen)</span></label><input type="text" id="erstellernick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="erstellerpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="erstellerpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder – gut merken!</span></div>
         <label class="switch"><span><b>Ich spiele selbst mit</b><small>Du belegst dann einen der Plätze.</small></span><input type="checkbox" id="mitspielen" checked></label>
-        <div class="f" id="creator-comment"><label for="kommentar">Dein Kommentar <span class="opt">(freiwillig)</span></label><textarea id="kommentar" maxlength="200" rows="2" placeholder="z. B. Ich bringe das Spiel mit."></textarea></div>
+        <div class="f" id="creator-comment"><label for="kommentar">Dein Kommentar <span class="opt">(optional)</span></label><textarea id="kommentar" maxlength="200" rows="2" placeholder="z. B. Ich bringe das Spiel mit."></textarea></div>
       </div>
     </div>
     <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button class="btn btn-primary" id="save" type="submit">Tisch eröffnen</button></div>
@@ -857,8 +857,8 @@
       <div class="name2"><div class="f"><label for="joinname" id="joinname-l">Dein Name</label><input type="text" id="joinname" maxlength="12" required placeholder="z. B. Chris S. (max. 12 Zeichen)" autocomplete="off"></div>
         <div class="f" id="joinname-last-f" hidden><label for="joinname-last">Nachname</label><input type="text" id="joinname-last" maxlength="30" autocomplete="off" placeholder="z. B. Albers"></div></div>
       <span class="help name-help" id="joinname-help" hidden></span>
-      <div class="f" id="join-pin-f"><label for="joinnick" class="nick-l">Nickname <span class="opt">(freiwillig, max. 8 Zeichen)</span></label><input type="text" id="joinnick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="joinpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="joinpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder – gut merken!</span></div>
-      <div class="f"><label for="joincomment" id="joincomment-l">Kommentar <span class="opt">(freiwillig)</span></label><textarea id="joincomment" maxlength="200" rows="2" placeholder="z. B. Kenne die Regeln, bringe das Spiel mit."></textarea></div>
+      <div class="f" id="join-pin-f"><label for="joinnick" class="nick-l">Nickname <span class="opt">(optional, max. 8 Zeichen)</span></label><input type="text" id="joinnick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="joinpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="joinpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder – gut merken!</span></div>
+      <div class="f"><label for="joincomment" id="joincomment-l">Kommentar <span class="opt">(optional)</span></label><textarea id="joincomment" maxlength="200" rows="2" placeholder="z. B. Kenne die Regeln, bringe das Spiel mit."></textarea></div>
     </div>
     <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="submit" class="btn btn-primary" id="join-save"><svg class="i"><use href="#i-check"/></svg><span id="join-save-txt">Mitspielen</span></button></div>
   </form>
@@ -886,7 +886,7 @@
       <div class="err" id="people-error" role="alert"></div>
       <div class="f"><label for="people-name">Mitspieler hinzufügen</label><input type="text" id="people-name" maxlength="50" required autocomplete="off" placeholder="Name tippen und aus der Liste wählen" list="people-options"><datalist id="people-options"></datalist><p class="help" id="people-hint" hidden></p></div>
       <div class="f" id="people-last-f" hidden><label for="people-last">Nachname <span class="opt">(nur für neue Personen ohne Handy)</span></label><input type="text" id="people-last" maxlength="30" autocomplete="off" placeholder="Steht die Person nicht in der Liste: oben Vorname, hier Nachname"></div>
-      <div class="f"><label for="people-comment">Kommentar <span class="opt">(freiwillig)</span></label><textarea id="people-comment" maxlength="200" rows="2" placeholder="Optionaler Hinweis"></textarea></div>
+      <div class="f"><label for="people-comment">Kommentar <span class="opt">(optional)</span></label><textarea id="people-comment" maxlength="200" rows="2" placeholder="Optionaler Hinweis"></textarea></div>
       <button type="submit" class="btn btn-primary" id="people-save"><svg class="i"><use href="#i-plus"/></svg>Mitspieler hinzufügen</button>
       <p class="help">Manuell hinzugefügte Personen verwaltet der Ersteller. Jede Hinzufügung und Entfernung wird mit Uhrzeit protokolliert.</p>
     </form>
@@ -2859,7 +2859,7 @@
       });
       ed.append(inp, save); row.append(info, tg, ed);
       // Freiwillige E-Mail nur für „PIN vergessen“ (sieht niemand, auch nicht die Orga)
-      const mail = el('div', 'pin-edit'); const mi = el('input'); mi.type = 'email'; mi.placeholder = 'E-Mail für „PIN vergessen“ (freiwillig)'; mi.autocomplete = 'email'; mi.setAttribute('aria-label', 'E-Mail für ' + n);
+      const mail = el('div', 'pin-edit'); const mi = el('input'); mi.type = 'email'; mi.placeholder = 'E-Mail für „PIN vergessen“ (optional)'; mi.autocomplete = 'email'; mi.setAttribute('aria-label', 'E-Mail für ' + n);
       mi.style.cssText = 'flex:1;min-width:0;min-height:42px;border-radius:10px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:6px 10px;font-size:16px';
       const ms = btn('Speichern', 'btn-ghost btn-sm', async () => {
         $('rec-error').textContent = '';
@@ -3298,7 +3298,7 @@
       let on = null;
       if (mode === 'kochen') {
         const l = el('label', 'gm-check'); on = el('input'); on.type = 'checkbox'; on.disabled = boxes[i].disabled; l.append(on, el('span', null, '🧑‍🍳 Ich koche mit' + (boxes.length > 1 ? ' (' + DAYS[s.day] + ' · ' + MEAL[s.meal] + ')' : '')));
-        txt.placeholder = 'Was kochst du? (freiwillig, z. B. Chili, vegan)'; txt.setAttribute('aria-label', 'Was kochst du?');
+        txt.placeholder = 'Was kochst du? (optional, z. B. Chili, vegan)'; txt.setAttribute('aria-label', 'Was kochst du?');
         const sync = () => { txt.hidden = !on.checked; }; on.addEventListener('change', sync); wrap.append(l, txt); wrap._sync = sync; sync();
       } else {
         txt.placeholder = '📦 Ich bestelle mit – was? (z. B. Pizza Salami; leer = nichts)'; txt.setAttribute('aria-label', 'Was möchtest du bestellen?'); wrap.append(txt);
@@ -3317,7 +3317,7 @@
       diet = ['normal', ...p.diets].map(d => { const l = el('label'), i = el('input'); i.type = 'radio'; i.name = 'diet-' + p.id; i.value = d; if (d === 'normal') i.checked = true; l.append(i, el('span', null, DIET[d])); g.append(l); return i; });
       f.append(el('span', 'lbl', 'Ernährung'), g);
     }
-    const note = el('input'); note.type = 'text'; note.maxLength = 120; note.placeholder = 'Hinweis (freiwillig), z. B. Nussallergie'; note.setAttribute('aria-label', 'Hinweis');
+    const note = el('input'); note.type = 'text'; note.maxLength = 120; note.placeholder = 'Hinweis (optional), z. B. Nussallergie'; note.setAttribute('aria-label', 'Hinweis');
     f.append(note, err);
     async function fill(){
       // Wer neu „Ich esse mit“ wählt: alle noch offenen Mahlzeiten vorab angehakt (abwählen geht)
@@ -3430,9 +3430,9 @@
   /** Namensfelder für kleine Formulare (Spiele, Flohmarkt) – je nach Namensregel der Con. */
   function nameInputs(){
     const m = nameMode(), mk = (ph, max, label, ac) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.placeholder = ph; i.autocomplete = ac || 'off'; i.setAttribute('aria-label', label); return i; };
-    if (m === 'voll') return { nm: mk('Vorname', 20, 'Vorname'), nl: mk('Nachname', 30, 'Nachname'), nick: mk('Nickname (freiwillig)', 8, 'Nickname') };
+    if (m === 'voll') return { nm: mk('Vorname', 20, 'Vorname'), nl: mk('Nachname', 30, 'Nachname'), nick: mk('Nickname (optional)', 8, 'Nickname') };
     if (m === 'nick') return { nm: mk('Dein Nickname (max. 12 Zeichen)', 12, 'Nickname'), nl: null, nick: null };
-    return { nm: mk('Dein Name (max. 12 Zeichen)', 12, 'Dein Name'), nl: null, nick: mk('Nickname (freiwillig)', 8, 'Nickname') };
+    return { nm: mk('Dein Name (max. 12 Zeichen)', 12, 'Dein Name'), nl: null, nick: mk('Nickname (optional)', 8, 'Nickname') };
   }
   async function nameFromInputs(nm, nl){
     const first = nm.value.trim();
@@ -3475,7 +3475,7 @@
     const title = el('input'); title.type = 'text'; title.maxLength = 100; title.placeholder = 'Welches Spiel?'; title.autocomplete = 'off'; title.setAttribute('aria-label', 'Spiel');
     const price = el('input'); price.type = 'text'; price.maxLength = 20; price.placeholder = 'Preis, z. B. 15 €'; price.autocomplete = 'off'; price.setAttribute('aria-label', 'Preis');
     const cond = el('select'); cond.setAttribute('aria-label', 'Zustand'); cond.append(new Option('Zustand', '')); (market.conditions.length ? market.conditions : ['neu', 'wie neu', 'gut', 'bespielt', 'unvollständig']).forEach(c => cond.append(new Option(c, c)));
-    const note = el('input'); note.type = 'text'; note.maxLength = 300; note.placeholder = 'Notiz (freiwillig), z. B. mit Erweiterung, Sleeves'; note.autocomplete = 'off'; note.setAttribute('aria-label', 'Notiz');
+    const note = el('input'); note.type = 'text'; note.maxLength = 300; note.placeholder = 'Notiz (optional), z. B. mit Erweiterung, Sleeves'; note.autocomplete = 'off'; note.setAttribute('aria-label', 'Notiz');
     const add = btn('Anbieten', 'btn-primary', async () => {
       gErr(''); add.disabled = true;
       try {
@@ -3638,7 +3638,7 @@
       const g = el('div', 'gm-tools'); g.append(...[nm, nl, nick].filter(Boolean), pin); box.append(g);
     } else box.append(el('p', 'help', 'als ' + withNick(mine[0].name, mine[0].nickname)));
     const title = el('input'); title.type = 'text'; title.maxLength = 100; title.placeholder = 'Welches Spiel?'; title.autocomplete = 'off'; title.setAttribute('aria-label', 'Spiel'); title.setAttribute('list', 'game-list');
-    const note = el('input'); note.type = 'text'; note.maxLength = 120; note.placeholder = 'Notiz (freiwillig), z. B. mit Erweiterung'; note.autocomplete = 'off'; note.setAttribute('aria-label', 'Notiz');
+    const note = el('input'); note.type = 'text'; note.maxLength = 120; note.placeholder = 'Notiz (optional), z. B. mit Erweiterung'; note.autocomplete = 'off'; note.setAttribute('aria-label', 'Notiz');
     const lend = el('input'); lend.type = 'checkbox'; lend.id = 'gm-new-lend';
     const lab = el('label', 'gm-check'); lab.htmlFor = 'gm-new-lend'; lab.append(lend, el('span', null, 'Darf auch ohne mich gespielt werden (verleihbar)'));
     const add = btn('Eintragen', 'btn-primary', async () => {

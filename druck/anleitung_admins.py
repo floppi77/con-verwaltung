@@ -178,7 +178,7 @@ def build():
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> · <b>Schnellauswahl</b> · <b>Personen &amp; PINs</b> (Namensregel, wer darf auf die Pinnwand, '
                         'Person anlegen) · <b>Mitteilungen</b> · <b>Essensabfragen</b> · <b>Aushang &amp; Orga-Hinweise</b> · Spiele &amp; Flohmarkt.'),
         ('Admin', '<b>Orga-Links</b> · <b>Daten nach der Con</b> · <b>Admin-Zugang</b> · <b>Admins</b> · <b>Teilnehmer-Konten</b> · '
-                    'Alle Cons · <b>Bug melden / Wunsch</b>.'),
+                    '<b>Protokoll</b> (wer hat wann was geändert) · Alle Cons · <b>Bug melden / Wunsch</b> (mit Absender / Con).'),
     ])
     y = box(y, 'Speichern nicht vergessen',
             'Bei Formularen (z. B. Zeitraum, Anmeldung, Texte) erscheint unten eine Leiste mit <b>„Speichern“</b> und <b>„Verwerfen“</b>. '

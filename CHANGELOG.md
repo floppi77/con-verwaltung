@@ -2,6 +2,15 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.34.0 – Dezember 2026
+
+- **Protokoll** (Verwaltung › Admin › Protokoll, nur Admins): Jede Änderung von Admins und Orga-Links steht mit Zeit, Person (Benutzername bzw. Name des Orga-Links) und Bereich darin – bei Einstellungen mit der Änderung im Einzelnen, z. B. „Anmeldeschluss: leer → 25.12.2026, 18:00 Uhr“. Dazu Einträge des Systems: zeitgesteuerte Rundmails, Einladungen, Erinnerungen, Pinnwand-Zugänge, automatisches Archivieren und Löschen. Nie gespeichert: Passwörter, Codes, Zugangsdaten. Filter nach Con, Bereich, Person, Suche; alte Einträge werden nach 12 Monaten gelöscht (einstellbar: 3, 6, 12, 24 Monate).
+- **Modul-Schnittstelle:** Ein Modul meldet Adressen, eine Hülle um Anfragen und zeitgesteuerte Arbeit an einer Stelle an (`src/module.ts`, `src/modules.ts`). Das Protokoll ist das erste Modul.
+- **Teilnehmer-Konten:** mehrere Konten anhaken und zusammen zurücksetzen oder löschen; neue Links ohne Mailversand gesammelt zum Weitergeben. Aufklappbare Erklärung, was „Zugang zurücksetzen“ und „Löschen“ wirklich tun. Korrigiert: Die Rückfrage beim Löschen behauptete, die Anmeldung verschwinde mit – Anmeldungen und Zahlungen bleiben.
+- **Bug melden / Wunsch äußern:** neues Pflichtfeld „Absender / Con“ (vorausgefüllt mit dem Namen der Instanz), steht im Betreff und in der Mail.
+- Texte: „(optional)“ statt „(freiwillig)“ an Feldern; „freiwillig“ bleibt nur, wo es um freiwillige Angaben im Sinne des Datenschutzes geht (Allergien, Rauchen). „Jede Anmeldung bekommt eine fortlaufende Nummer für die Überweisung“.
+- Datenbank: Migration `0036_protokoll.sql` (rein ergänzend).
+
 ## 0.33.0 – Dezember 2026
 
 - **Einladungscon:** Unter Anmeldung einrichten › Anmeldung gibt es **„Wer darf sich anmelden?“** – *Alle*, *Nur mit Einladung* oder *Erst Einladung, dann alle*. Bei der dritten Stufe öffnet sich die Anmeldung zum Termin „Für alle offen ab“ von selbst, um restliche Plätze aufzufüllen. Ohne persönlichen Einladungslink zeigt die Anmeldeseite nur einen Hinweis (mit dem Termin) – die Prüfung macht der Server, nicht nur die Seite.

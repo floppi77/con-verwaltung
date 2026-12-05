@@ -1,6 +1,7 @@
 import { defaultRegSettings } from './registration';
 import pkg from '../package.json';
 import type { Env } from './env';
+import { moduleRoute, withModules } from './modules';
 import { ApiError, bearer, json, readBody } from './http';
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from './crypto';
 import { conInput, password, text } from './validate';
@@ -431,16 +432,17 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/feedback': async (req, env) => {
     const a = await requireAdmin(req, env);
     const b = await readBody(req), kind = b.kind === 'feature' ? 'Feature' : 'Bug';
-    const text = String(b.text ?? '').replace(/\r\n/g, '\n').trim(), device = String(b.device ?? '').trim().slice(0, 300);
+    const text = String(b.text ?? '').replace(/\r\n/g, '\n').trim(), device = String(b.device ?? '').trim().slice(0, 300), sender = String(b.sender ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
     if (text.length < 10) throw new ApiError(400, 'Bitte etwas genauer beschreiben (mindestens 10 Zeichen).');
     if (text.length > 5000) throw new ApiError(400, 'Bitte kürzer fassen (höchstens 5000 Zeichen).');
+    if (sender.length < 2) throw new ApiError(400, 'Bitte angeben, von wem die Meldung kommt (Absender / Con).');
     if (!(await mailCfg(env))) throw new ApiError(409, 'Kein Mailversand eingerichtet.', { noMail: true });
     const lk = 'feedback:' + new Date().toISOString().slice(0, 10);
     await checkLock(env, lk, 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.');
     await recordFail(env, lk, 20, 864e5);
     if ((await mailBudget(env)) <= 0) throw new ApiError(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
     const origin = new URL(req.url).origin;
-    await sendMail(env, FEEDBACK_TO, 'Con-Verwaltung: ' + kind, text + '\n\n—\nGerät / Browser: ' + (device || 'nicht angegeben') +
+    await sendMail(env, FEEDBACK_TO, 'Con-Verwaltung: ' + kind + ' – ' + sender, text + '\n\n—\nAbsender / Con: ' + sender + '\nGerät / Browser: ' + (device || 'nicht angegeben') +
       '\nTechnisch: ' + (req.headers.get('user-agent') || '').slice(0, 300) + '\nInstanz: ' + ((await instanceName(env)) || '') + ' (' + origin + ') · Version ' + VERSION + ' · Admin: ' + a.username);
     return json({ ok: true });
   },
@@ -565,7 +567,7 @@ export async function handleApi(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   const c = url.pathname.match(/^\/api\/c\/([a-z0-9-]{3,40})\/(.+)$/);
   if (c) return handleConApi(req, env, url, c[1], c[2]);
-  const h = routes[req.method + ' ' + url.pathname];
+  const key = req.method + ' ' + url.pathname, h = routes[key] || moduleRoute(key);
   if (!h) throw new ApiError(404, 'Unbekannte Adresse.');
-  return h(req, env, url);
+  return withModules(req, env, { kind: 'api', path: url.pathname }, () => h(req, env, url));
 }

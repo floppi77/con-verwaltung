@@ -7,6 +7,7 @@ import { EMAIL, mailBudget, mailCfg, mailLeft, mailPerDay, mailReserve, sendMail
 import { type RegSettings, loadRegSettings } from './registration';
 import { inviteOnly, publicFromMs, stateOf } from './signup';
 import { whenText } from './tz';
+import { logSystem } from './protokoll';
 import { checkLock, clientIp, recordFail } from './lock';
 import { checkTexts, conValues, fillText, personValues } from './textvars';
 
@@ -178,6 +179,7 @@ export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.
     const s = await loadRegSettings(env, con), at = remindAt(s, con), pub = publicFromMs(s, con);
     if (!at || now < at || now >= pub || stateOf(s, con, now) !== 'open') continue;
     const rows = (await env.DB.prepare('SELECT i.* ' + REMIND_OPEN + ' ORDER BY i.created_ms LIMIT ?2').bind(con.id, room).all<Record<string, any>>()).results;
+    const before = res.sent, failedBefore = res.failed;
     for (const inv of rows) {
       // beanspruchen, damit zeitgesteuerter Lauf und „jetzt senden“ niemanden doppelt erinnern
       if (!(await env.DB.prepare('UPDATE invites SET reminded_ms = ? WHERE id = ? AND reminded_ms IS NULL').bind(now, inv.id).run()).meta.changes) continue;
@@ -192,6 +194,7 @@ export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.
         await env.DB.prepare('UPDATE invites SET reminded_ms = NULL, remind_hash = NULL WHERE id = ?').bind(inv.id).run(); res.failed++;
       }
     }
+    if (res.sent > before || res.failed > failedBefore) await logSystem(env, 'Einladungen', 'Erinnerung vor „für alle offen“: ' + (res.sent - before) + ' verschickt' + (res.failed > failedBefore ? ', ' + (res.failed - failedBefore) + ' fehlgeschlagen' : ''), '', { id: con.id, name: con.name });
     if (room <= 0) break;
   }
   return res;

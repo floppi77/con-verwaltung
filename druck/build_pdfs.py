@@ -292,7 +292,7 @@ def build_public(logo, con, url, slug, kontakt):
     ptxt = ('Benutzername und Passwort-Link kommen per Mail, sobald du bezahlt hast – das Konto gilt auch bei künftigen Cons. '
             '<b>Tipp:</b> Zum Home-Bildschirm hinzufügen.') if zu else (
             'Mit ' + ('Nickname' if nick else 'Vor- und Nachnamen') + ' und PIN erkennt dich die Pinnwand auf jedem Gerät wieder. <b>Tipp:</b> Zum Home-Bildschirm '
-            'hinzufügen – dann ist sie mit einem Tipp da. Eine <b>E-Mail</b> (freiwillig) hilft, wenn du die PIN vergisst.')
+            'hinzufügen – dann ist sie mit einem Tipp da. Eine <b>E-Mail</b> (optional) hilft, wenn du die PIN vergisst.')
     pw = W - 2 * M - 12 * mm
     ph = 10.5 * mm + Paragraph(ptxt, pst).wrap(pw, 1000)[1] + 3 * mm
     rounded(c, M, y - ph, W - 2 * M, ph, 12, fill=GOLD_SOFT)
