@@ -1,6 +1,6 @@
 # Vorschlag: Modulsystem
 
-Stand: 5.12.2026 · Status: **Schritt 1 umgesetzt in 0.35.0** – Module je Con (nicht je Instanz), Pinnwand abschaltbar, Zuschnitt wie unten. Schritte 2 und 3 (Code je Modul ordnen, Pinnwand-Seite aufteilen) stehen noch aus.
+Stand: 5.12.2026 · Status: **umgesetzt** – Schritt 1 in 0.35.0 (Module je Con, Pinnwand abschaltbar), Schritte 2 und 3 in 0.36.0 (Server in `src/module/<modul>/`, Pinnwand-Skript in `client/pinnwand/`, zusammengefügt zu `public/pinnwand.js`). Ein Nachladen nur der eingeschalteten Pinnwand-Teile gibt es nicht – alle Teile stecken in einer Datei, ausgeschaltete Module blendet die Seite aus.
 
 ## Ziel
 
