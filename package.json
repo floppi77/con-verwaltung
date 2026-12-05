@@ -25,8 +25,9 @@
     "deploy:own": "wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc && wrangler deploy -c wrangler.local.jsonc",
     "test": "vitest run",
     "check": "tsc --noEmit",
-    "check:js": "node tools/pruefe-js.mjs",
-    "cf-typegen": "wrangler types"
+    "check:js": "node tools/pinnwand-bauen.mjs --pruefen && node tools/pruefe-js.mjs",
+    "cf-typegen": "wrangler types",
+    "build:pinnwand": "node tools/pinnwand-bauen.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.10.2",

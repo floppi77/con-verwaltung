@@ -59,7 +59,7 @@ function copyTree(from, to, rel = '') {
  * Code-Ordner (nie selbst bearbeitet): Dateien, die es im Original nicht mehr gibt, entfernen – z. B. nach dem
  * Umzug in Modul-Ordner. public/ bleibt unberührt (dort dürfen eigene Bilder liegen).
  */
-const CODE_DIRS = ['src', 'test', 'tools', 'migrations'];
+const CODE_DIRS = ['src', 'test', 'tools', 'migrations', 'client'];
 function pruneCode(from, to) {
   let n = 0;
   const walk = rel => {

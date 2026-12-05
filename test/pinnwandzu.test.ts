@@ -31,6 +31,9 @@ it('Geschlossene Pinnwand: nur Konten aus bezahlter Anmeldung und von der Orga a
   // Eine schon angemeldete Person dieser Con (Fee von vorher) sieht die Pinnwand weiter
   const fee = await (exports as any).default.fetch('https://example.com/api/' + C + 'board', { headers: { 'x-viewer': 'quatsch-quatsch-quatsch,' + early } });
   expect(fee.status).toBe(200);
+  // Live-Verbindung schickt Orga-/Admin-Zugang als ?o= (WebSocket ohne Kopfzeilen)
+  expect((await (exports as any).default.fetch('https://example.com/api/' + C + 'board?o=' + admin)).status).toBe(200);
+  expect((await (exports as any).default.fetch('https://example.com/api/' + C + 'board?o=falsch-falsch-falsch-falsch')).status).toBe(401);
   const self = await call(C + 'identify', { name: 'Neu Hier', pin: '5927' });
   expect(self.status).toBe(403);
   expect(self.data.error).toMatch(/nur für angemeldete Teilnehmende/);

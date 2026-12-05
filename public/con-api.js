@@ -194,8 +194,9 @@ window.createConBackend = function (slug, opts) {
   function connectLive() {
     if (!onLive || (ws && ws.readyState <= 1) || document.visibilityState === 'hidden') return;
     if (last && last.con && last.con.status === 'archived') return; // archiviert: nichts ändert sich mehr
-    const v = viewerTokens(); // geschlossene Pinnwand: Live nur mit Anmeldung (WebSocket kann keine Kopfzeilen)
-    try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live?rev=' + (lastRev ?? 0) + (v ? '&v=' + encodeURIComponent(v) : '')); } catch { return; }
+    // Geschlossene Pinnwand: Live nur mit Anmeldung bzw. Orga-/Admin-Zugang (ein WebSocket kann keine Kopfzeilen schicken)
+    const v = viewerTokens(), o = orgaAuth();
+    try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live?rev=' + (lastRev ?? 0) + (v ? '&v=' + encodeURIComponent(v) : '') + (o ? '&o=' + encodeURIComponent(o) : '')); } catch { return; }
     ws.onopen = () => { wsOk = true; backoff = 1000; registerPersons(); clearInterval(pingTimer); pingTimer = setInterval(() => { try { ws && ws.readyState === 1 && ws.send('ping'); } catch { /* egal */ } }, 240e3); };
     ws.onmessage = e => {
       if (e.data === 'pong') return;

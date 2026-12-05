@@ -33,6 +33,7 @@ Hinweise: Kosten im Free-Plan 0 €. Über den Knopf liegt die Datenbank nicht f
 | --- | --- |
 | Oberfläche (statisch, PWA) | `public/` – direkt von Cloudflare ausgeliefert, kostenlos |
 | API | `src/` – Worker, nur für `/api/*`. Kern direkt in `src/` (Cons, Admins, Mail, Rechte, Modulsystem), je Modul ein Ordner `src/module/<modul>/` (pinnwand, chat, spiele, flohmarkt, statistik, anmeldung, konten, einladungen, rundmail, essen, selbstversorger, rezepte, protokoll) |
+| Pinnwand-Skript | Quellen je Modul in `client/pinnwand/` (Kern, Statistik, Essen, Chat, Spiele & Flohmarkt, Start); `npm run build:pinnwand` fügt sie zu `public/pinnwand.js` zusammen (ein Block wie vorher). `npm run check:js` prüft, dass beides zusammenpasst. |
 | Datenbank | D1, Schema in `migrations/` |
 | Live-Verbindung je Con | Durable Object `ConHub` (`src/module/pinnwand/hub.ts`, ab Phase 4) |
 

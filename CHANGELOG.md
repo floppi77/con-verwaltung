@@ -11,6 +11,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - Menü „Con“: „Zeitraum, Aussehen, Essensplan, Module“.
 - **Update holen** entfernt jetzt Code-Dateien, die es im Original nicht mehr gibt (Vorbereitung für das Ordnen des Codes nach Modulen); eigene Bilder in `public/` bleiben.
 - Testdaten: mehrere Tische zur selben Zeit und innerhalb derselben Stunde.
+- **Code nach Modulen geordnet** (für die Bedienung ändert sich nichts): Server je Modul in `src/module/<modul>/`, Kern bleibt in `src/`; das Skript der Pinnwand liegt je Modul in `client/pinnwand/` und wird mit `npm run build:pinnwand` zu `public/pinnwand.js` zusammengefügt. `npm run check:js` (auch im GitHub-Prüflauf) meldet, wenn beides nicht zusammenpasst.
+- Bei geschlossener Pinnwand bekommen Orga und Admins weiter die Live-Verbindung (Zugang als Parameter, weil eine WebSocket-Verbindung keine Kopfzeilen schickt).
 
 ## 0.35.0 – Dezember 2026
 

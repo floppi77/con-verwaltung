@@ -69,6 +69,9 @@ export async function boardClosed(env: Env, c: ConRow): Promise<boolean> {
 export async function viewerOk(req: Request, env: Env, con: ConRow, url?: URL): Promise<boolean> {
   if (!(await boardClosed(env, con))) return true;
   if ((await orgaOf(req, env, con)).orga) return true;
+  // Live-Verbindung: Orga- bzw. Admin-Zugang als ?o= (ein WebSocket kann keine Kopfzeilen schicken)
+  const o = url?.searchParams.get('o');
+  if (o && (await orgaOf(new Request(req.url, { headers: { authorization: 'Bearer ' + o } }), env, con)).orga) return true;
   const raw = req.headers.get('x-viewer') || req.headers.get('x-person') || url?.searchParams.get('v') || '';
   for (const t of raw.split(',').map(s => s.trim()).filter(s => s.length >= 20).slice(0, 5)) {
     if (await env.DB.prepare('SELECT 1 AS x FROM person_sessions WHERE token_hash = ? AND con_id = ?').bind(await sha256Hex(t), con.id).first()) return true;
