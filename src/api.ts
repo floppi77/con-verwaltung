@@ -2,6 +2,7 @@ import { defaultRegSettings } from './registration';
 import pkg from '../package.json';
 import type { Env } from './env';
 import { moduleRoute, withModules } from './modules';
+import { modulesOf } from './modulkatalog';
 import { ApiError, bearer, json, readBody } from './http';
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from './crypto';
 import { conInput, password, text } from './validate';
@@ -113,6 +114,7 @@ async function startTheme(env: Env): Promise<{ theme: string; auto: boolean }> {
 const publicCon = (c: ConRow) => ({
   slug: c.slug, name: c.name, subtitle: c.subtitle, firstDay: c.first_day, lastDay: c.last_day,
   startTime: c.start_time, endTime: c.end_time, timeZone: c.time_zone, status: c.status,
+  board: modulesOf(c).pinnwand, // Pinnwand aus: Startseite verlinkt die Anmeldung
 });
 function insertCon(env: Env, c: ReturnType<typeof conInput>, status: string, id = crypto.randomUUID()) {
   return env.DB.prepare(

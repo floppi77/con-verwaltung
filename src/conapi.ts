@@ -1,5 +1,7 @@
 import type { Env } from './env';
 import { withModules } from './modules';
+import { MODULE_OFF_MSG, modulesOf, routeModule } from './modulkatalog';
+import { modulesGet, modulesSave } from './modulverwaltung';
 import { ApiError } from './http';
 import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board, buildBoard } from './board';
@@ -129,6 +131,8 @@ const plain: Record<string, H> = {
   'POST orga/anmeldung/zugang-alle': accessSendAll,
   'POST orga/anmeldung/einstellungen': saveRegSettings,
   'POST orga/anmeldung/zimmerarten': saveLodgingType,
+  'GET orga/module': modulesGet,
+  'POST orga/module': modulesSave,
 };
 const tableActions: Record<string, HId> = {
   edit: editTable, status: setStatus, join, leave, wait: joinWaitlist, unwait: leaveWaitlist,
@@ -141,6 +145,9 @@ const QUIET = new Set(['identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 
 /** Alles unter /api/c/<kürzel>/… */
 export async function handleConApi(req: Request, env: Env, url: URL, slug: string, rest: string): Promise<Response> {
   const con = await loadCon(env, slug);
+  // Ausgeschaltetes Modul: Adressen antworten nicht (Daten bleiben erhalten)
+  const mod = routeModule(rest);
+  if (mod && !modulesOf(con)[mod]) throw new ApiError(404, MODULE_OFF_MSG(mod), { moduleOff: mod });
   // Live-Verbindung (WebSocket) zum Durable Object dieser Con
   if (rest === 'live' && req.method === 'GET') {
     if (con.status === 'draft' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');

@@ -1,0 +1,106 @@
+import type { ConRow } from './con';
+
+/**
+ * Module je Con: was es gibt, wozu es dient, was es braucht. Gespeichert wird in cons.settings.modules nur,
+ * was ausgeschaltet ist ({ flohmarkt: false }); fehlt ein Eintrag, ist das Modul an (Standard: alles an).
+ * Wirksam ist ein Modul nur, wenn auch alles an ist, was es braucht – „Anmeldung aus“ schaltet so z. B.
+ * Zimmer, Konten, Einladungen und Rundmail mit aus, ohne deren eigene Einstellung zu ändern.
+ * Daten bleiben beim Ausschalten erhalten; nach dem Wiedereinschalten ist alles wieder da.
+ */
+export const MODULE_IDS = ['pinnwand', 'chat', 'spiele', 'flohmarkt', 'statistik', 'anmeldung', 'zimmer', 'konten', 'einladungen', 'rundmail',
+  'essen', 'selbstversorger', 'rezepte', 'protokoll'] as const;
+export type ModuleId = typeof MODULE_IDS[number];
+export interface ModuleInfo { id: ModuleId; area: string; title: string; ic: string; desc: string; needs: ModuleId[]; needsAny?: ModuleId[] }
+
+export const MODULE_INFO: ModuleInfo[] = [
+  { id: 'pinnwand', area: 'Pinnwand', ic: '📌', title: 'Pinnwand', needs: [],
+    desc: 'Spieltische eröffnen und mitspielen, Warteliste, Räume, Schnellauswahl, Personen und PINs, Mitteilungen, Infos und Aushang – live auf allen Geräten, mit Push-Nachrichten. Aus: Die Con nutzt nur die Anmeldung.' },
+  { id: 'chat', area: 'Pinnwand', ic: '💬', title: 'Tisch-Chat', needs: ['pinnwand'],
+    desc: 'Kurze Absprachen direkt am Spieltisch, z. B. wer das Spiel mitbringt oder ob noch jemand Regeln erklärt.' },
+  { id: 'spiele', area: 'Pinnwand', ic: '📦', title: 'Mitgebrachte Spiele', needs: ['pinnwand'],
+    desc: 'Wer bringt welches Spiel mit? Mit „Will ich spielen“ – eine Heatmap zeigt, worauf die meisten Lust haben.' },
+  { id: 'flohmarkt', area: 'Pinnwand', ic: '🏷️', title: 'Flohmarkt', needs: ['pinnwand'],
+    desc: 'Spiele verkaufen, verschenken oder tauschen – mit privaten Nachrichten zwischen Anbietenden und Interessierten.' },
+  { id: 'statistik', area: 'Pinnwand', ic: '📊', title: 'Statistik', needs: ['pinnwand'],
+    desc: 'Was kam auf den Tisch, wie viele haben mitgespielt, wer mit wem – für alle sichtbar, besonders schön nach der Con.' },
+  { id: 'anmeldung', area: 'Anmeldung', ic: '📝', title: 'Anmeldung', needs: [],
+    desc: 'Anmeldeformular mit Begleitpersonen, Plätzen, Warteliste, Preisen, Zahlung und Stornoregel; Anmeldungen bearbeiten, Ankunft abhaken, Listen und Namensschilder. Aus: Die Con nutzt nur die Pinnwand.' },
+  { id: 'zimmer', area: 'Anmeldung', ic: '🛏️', title: 'Übernachtung & Zimmer', needs: ['anmeldung'],
+    desc: 'Anmeldung mit Übernachtung: Zimmerarten, Belegung, Zimmerwahl und Zimmerplan, auf Wunsch automatisch verteilt. Aus: nur Tagesgäste.' },
+  { id: 'konten', area: 'Anmeldung', ic: '🪪', title: 'Teilnehmer-Konten', needs: ['anmeldung', 'pinnwand'],
+    desc: 'Wer bezahlt hat, bekommt Benutzername und Passwort für die Pinnwand – dann kann die Pinnwand nur für Angemeldete offen sein. Gilt für künftige Cons weiter.' },
+  { id: 'einladungen', area: 'Kommunikation', ic: '✉️', title: 'Einladungen', needs: ['anmeldung'],
+    desc: 'Frühere Teilnehmende (mit Einwilligung) oder neue Leute einladen; Einladungscon „nur mit Einladung“ bzw. „erst Einladung, dann alle“ mit Erinnerung.' },
+  { id: 'rundmail', area: 'Kommunikation', ic: '📨', title: 'Rundmail', needs: ['anmeldung'],
+    desc: 'Mail an alle Angemeldeten oder eine Auswahl, z. B. Zahlungserinnerung oder Infos zur Anreise – mit Textbausteinen.' },
+  { id: 'essen', area: 'Essen', ic: '🍽️', title: 'Essen', needs: [], needsAny: ['pinnwand', 'anmeldung'],
+    desc: 'Essensplan mit Zeiten und Gerichten, Essensabfragen auf der Pinnwand und bei der Anmeldung, Übersicht für die Küche mit Allergien.' },
+  { id: 'selbstversorger', area: 'Essen', ic: '🧑‍🍳', title: 'Kochen & Einkaufen', needs: ['essen'],
+    desc: 'Für Selbstversorger-Cons: wer kocht oder bestellt je Mahlzeit, Rezepte, Einkaufsliste und Kochplan zum Drucken.' },
+  { id: 'rezepte', area: 'Essen', ic: '📖', title: 'Rezeptsammlung', needs: ['selbstversorger'],
+    desc: 'Rezeptvorlagen und eigene Rezepte mit Allergenen und kleiner Kochanleitung, direkt in „Kochen & Einkaufen“ übernehmen.' },
+  { id: 'protokoll', area: 'Verwaltung', ic: '📜', title: 'Protokoll', needs: [],
+    desc: 'Wer hat wann was geändert – Admins, Orga-Links und System. Nur Admins sehen es. Aus: Änderungen an dieser Con werden nicht protokolliert.' },
+];
+const BY = new Map(MODULE_INFO.map(m => [m.id, m]));
+export const isModuleId = (v: unknown): v is ModuleId => typeof v === 'string' && BY.has(v as ModuleId);
+
+/** Eigene Einstellung (an/aus) je Modul, ohne Abhängigkeiten. */
+export function moduleChoice(con: Pick<ConRow, 'settings'>): Record<ModuleId, boolean> {
+  let m: Record<string, unknown> = {};
+  try { const s = JSON.parse(con.settings || '{}'); if (s.modules && typeof s.modules === 'object') m = s.modules; } catch { /* alles an */ }
+  return Object.fromEntries(MODULE_IDS.map(id => [id, m[id] !== false])) as Record<ModuleId, boolean>;
+}
+/** Wirksam an: selbst an und alles, was es braucht, ebenfalls wirksam an. */
+export function effective(choice: Record<ModuleId, boolean>): Record<ModuleId, boolean> {
+  const out = {} as Record<ModuleId, boolean>;
+  const on = (id: ModuleId, seen = new Set<ModuleId>()): boolean => {
+    if (id in out) return out[id];
+    if (seen.has(id)) return false;
+    seen.add(id);
+    const m = BY.get(id)!;
+    const v = choice[id] && m.needs.every(n => on(n, seen)) && (!m.needsAny || m.needsAny.some(n => on(n, seen)));
+    return (out[id] = v);
+  };
+  for (const id of MODULE_IDS) on(id);
+  return out;
+}
+/** Wirksame Module einer Con (zum Prüfen, Ausblenden und für die Pinnwand-Daten). */
+export const modulesOf = (con: Pick<ConRow, 'settings'>) => effective(moduleChoice(con));
+export const moduleOn = (con: Pick<ConRow, 'settings'>, id: ModuleId) => modulesOf(con)[id];
+
+/**
+ * Zu welchem Modul gehört eine Adresse der Con (/api/c/<kürzel>/<rest>)? null = Kern (immer erreichbar):
+ * Con-Einstellungen, Orga-Links, Daten nach der Con, Textbausteine (für Zusagen und Rundmail), Stand der
+ * Anmelde-Einstellungen für die Verwaltung (GET orga/anmeldung), Module selbst.
+ * Reihenfolge zählt: das Genauere zuerst.
+ */
+const ROUTES: [RegExp, ModuleId][] = [
+  // Chat, Spiele, Flohmarkt, Statistik
+  [/^(tables\/[0-9a-f-]{36}\/chat|chat\/unread)$/, 'chat'],
+  [/^games(\/|$)/, 'spiele'],
+  [/^market(\/|$)/, 'flohmarkt'],
+  [/^stats$/, 'statistik'],
+  // Essen
+  [/^orga\/(kochen)(\/|$)/, 'selbstversorger'],
+  [/^orga\/rezeptsammlung(\/|$)/, 'rezepte'],
+  [/^(meals|orga\/meals|orga\/mealpolls|orga\/kueche|orga\/essensfragen)(\/|$)/, 'essen'],
+  // Konten (Pinnwand-Zugang aus der Anmeldung)
+  [/^(konto\/|anmeldung\/pinnwand$|orga\/anmeldung\/zugang-alle$|orga\/anmeldung\/reg\/[0-9a-f-]{36}\/zugang$|orga\/anmeldung\/person\/[0-9a-f-]{36}\/zugang-zuruecksetzen$)/, 'konten'],
+  // Zimmer
+  [/^orga\/anmeldung\/(zimmerarten|zimmer|zimmer-vorschlag|zimmer-zuweisen)(\/|$)/, 'zimmer'],
+  [/^orga\/anmeldung\/person\/[0-9a-f-]{36}\/zimmer$/, 'zimmer'],
+  // Einladungen, Rundmail
+  [/^(orga\/einladungen|einladung)(\/|$)/, 'einladungen'],
+  [/^orga\/rundmail(\/|$)/, 'rundmail'],
+  // Anmeldung (GET orga/anmeldung ist Kern: Stand für die Verwaltung)
+  [/^(anmeldung|orga\/anmeldung\/.+)(\/|$)/, 'anmeldung'],
+  // Pinnwand
+  // Direktnachrichten (an Tisch-Ersteller, zu mitgebrachten Spielen) gehören zur Pinnwand
+  [/^(board|live|identify|me|seen|people|name|tables|dm|push|pin-reset|orga\/rooms|orga\/messages|orga\/schnellauswahl|orga\/people|orga\/qr|ics)(\/|$)/, 'pinnwand'],
+];
+export function routeModule(rest: string): ModuleId | null {
+  for (const [re, id] of ROUTES) if (re.test(rest)) return id;
+  return null;
+}
+export const MODULE_OFF_MSG = (id: ModuleId) => '„' + BY.get(id)!.title + '“ ist bei dieser Con ausgeschaltet.';

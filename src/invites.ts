@@ -8,6 +8,7 @@ import { type RegSettings, loadRegSettings } from './registration';
 import { inviteOnly, publicFromMs, stateOf } from './signup';
 import { whenText } from './tz';
 import { logSystem } from './protokoll';
+import { modulesOf } from './modulkatalog';
 import { checkLock, clientIp, recordFail } from './lock';
 import { checkTexts, conValues, fillText, personValues } from './textvars';
 
@@ -177,7 +178,7 @@ export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.
   const cons = (await env.DB.prepare(`SELECT c.* FROM cons c JOIN reg_settings r ON r.con_id = c.id WHERE c.status = 'active' AND r.data LIKE '%"access":"phase"%'`).all<ConRow>()).results;
   for (const con of cons) {
     const s = await loadRegSettings(env, con), at = remindAt(s, con), pub = publicFromMs(s, con);
-    if (!at || now < at || now >= pub || stateOf(s, con, now) !== 'open') continue;
+    if (!modulesOf(con).einladungen || !at || now < at || now >= pub || stateOf(s, con, now) !== 'open') continue;
     const rows = (await env.DB.prepare('SELECT i.* ' + REMIND_OPEN + ' ORDER BY i.created_ms LIMIT ?2').bind(con.id, room).all<Record<string, any>>()).results;
     const before = res.sent, failedBefore = res.failed;
     for (const inv of rows) {

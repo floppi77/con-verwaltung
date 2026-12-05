@@ -4,6 +4,7 @@
 import { pinSections } from './verwaltung-pinnwand.js';
 import { nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
+import { moduleSection } from './verwaltung-module.js';
 import { problems, textEditor } from './textbausteine.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
@@ -184,26 +185,47 @@ const SECTIONS = [
   { id: 'export', group: 'people', ic: '🖨️', title: 'Export & Druck', sub: 'CSV, Schlüsselliste, Teilnehmerliste', render: secExport },
   { id: 'einladungen', group: 'people', ic: '✉️', title: 'Einladungen', sub: 'Frühere Teilnehmende oder einzelne Adressen', render: secInvites },
 ];
-const PIN = pinSections({ $, el, api, rootApi, toast, help, field, sw, onOff, text, SLUG, render: () => render(), changed: (re) => changed(re),
+const PIN = pinSections({ $, el, api, rootApi, toast, help, field, sw, onOff, text, SLUG, render: () => render(), changed: (re) => changed(re), mods: () => mods(),
   addForm: f => forms.push(f), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null), isAdmin: () => isAdmin });
 SECTIONS.push(...PIN.sections);
+SECTIONS.push(moduleSection({ el, api, toast, help, render: () => render(),
+  reload: async () => { const d = await api('orga/anmeldung'); data.modules = d.modules; syncBoardLink(); } }));
 function setHeader(c) {
   document.title = c.name + ' · Verwaltung'; $('con-name').textContent = c.name;
   const t = c.theme || (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen';
   $('con-logo').src = c.logoUrl || '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t);
 }
 const narrow = () => matchMedia('(max-width:760px)').matches;
+/* ---------- Module: Bereiche ausgeschalteter Module ausblenden ---------- */
+const ALL_ON = new Proxy({}, { get: () => true });
+/** Wirksame Module dieser Con (kommen mit GET orga/anmeldung); bis dahin gilt alles als an. */
+const mods = () => (data && data.modules) || ALL_ON;
+/** Welches Modul ein Bereich braucht (mehrere: alle). Ohne Eintrag: immer da (Con, Aussehen, Module, Orga-Links …). */
+const SECTION_MODULES = {
+  anmeldung: ['anmeldung'], texte: ['anmeldung'], essen: ['anmeldung'], zimmer: ['zimmer'],
+  anmeldungen: ['anmeldung'], ankunft: ['anmeldung'], export: ['anmeldung'], zimmerplan: ['zimmer'], einladungen: ['einladungen'], rundmail: ['rundmail'],
+  essensplan: ['essen'], kueche: ['essen'], kochen: ['selbstversorger'], rezepte: ['rezepte'], essensabfragen: ['essen', 'pinnwand'],
+  raeume: ['pinnwand'], schnellauswahl: ['pinnwand'], personen: ['pinnwand'], infos: ['pinnwand'], druck: ['pinnwand'],
+  konten: ['konten'], protokoll: ['protokoll'],
+};
+const shown = s => (SECTION_MODULES[s.id] || []).every(m => mods()[m]);
+/** Kopfzeile: „Zur Pinnwand“ – bzw. „Zur Anmeldung“, wenn die Con keine Pinnwand nutzt. */
+function syncBoardLink() {
+  const b = $('to-board'), board = mods().pinnwand;
+  b.href = '/c/' + SLUG + (board ? '' : '/anmeldung'); b.textContent = board ? 'Zur Pinnwand' : 'Zur Anmeldung';
+}
 /** Reihenfolge in der Navigation: Con, Anmeldung einrichten, Teilnehmende, Pinnwand, Admin. Jede Gruppe klappt einzeln auf. */
 const PEOPLE_ORDER = ['anmeldungen', 'zimmerplan', 'ankunft', 'export', 'kueche', 'rundmail', 'einladungen'];
 function navOrder() {
-  const by = g => SECTIONS.filter(s => (s.group || 'reg') === g);
+  const by = g => SECTIONS.filter(s => (s.group || 'reg') === g && shown(s));
   return [['con', 'Con', '🗓️', by('con'), 'Zeitraum, Name & Aussehen, Essensplan'],
     ['reg', 'Anmeldung einrichten', '📝', by('reg'), 'Das Anmeldeformular: Plätze, Zimmer, Preise, Texte'],
     ['people', 'Teilnehmende', '👥', by('people').sort((a, b) => PEOPLE_ORDER.indexOf(a.id) - PEOPLE_ORDER.indexOf(b.id)), 'Anmeldungen, Zimmerplan, Küche, Mails'],
     ['pin', 'Pinnwand', '📌', by('pin'), 'Räume, Personen, Mitteilungen, Aushang'],
-    ...(isAdmin ? [['admin', 'Admin', '🛡️', by('admin'), 'Zugänge, Admins, Konten, Daten löschen']] : [])];
+    ...(isAdmin ? [['admin', 'Admin', '🛡️', by('admin'), 'Zugänge, Admins, Konten, Daten löschen']] : [])]
+    .filter(([, , , list]) => list.length); // Gruppen ohne Bereiche (Modul aus) ganz weglassen
 }
-const current = () => SECTIONS.find(s => s.id === location.hash.slice(1)) || (narrow() ? null : navOrder()[0][3][0]);
+const current = () => SECTIONS.find(s => s.id === location.hash.slice(1) && shown(s)) || (narrow() ? null : navOrder()[0][3][0]);
 /** Aufgeklappte Gruppe: anfangs keine; beim Öffnen über einen Link (#bereich) die Gruppe dieses Bereichs. */
 let openGroup = (SECTIONS.find(s => s.id === location.hash.slice(1)) || {}).group;
 if (openGroup === undefined && SECTIONS.some(s => s.id === location.hash.slice(1))) openGroup = 'reg';
@@ -214,7 +236,7 @@ function renderNav() {
   const link = s => el('a', { href: '#' + s.id, 'aria-current': cur && cur.id === s.id ? 'page' : null },
       el('span', { class: 'ic', 'aria-hidden': 'true', text: s.ic }), el('span', null, s.title, el('small', { text: s.sub })), chev());
   const out = (href, ic, title, sub) => el('a', { href }, el('span', { class: 'ic', 'aria-hidden': 'true', text: ic }), el('span', null, title, el('small', { text: sub })), chev());
-  const extra = { pin: [out('/c/' + SLUG + '#spiele', '📦', 'Spiele & Flohmarkt', 'Prüfen und entfernen – direkt auf der Pinnwand')],
+  const extra = { pin: mods().spiele || mods().flohmarkt ? [out('/c/' + SLUG + '#spiele', '📦', mods().spiele && mods().flohmarkt ? 'Spiele & Flohmarkt' : mods().spiele ? 'Mitgebrachte Spiele' : 'Flohmarkt', 'Prüfen und entfernen – direkt auf der Pinnwand')] : [],
     admin: [out('/', '🏠', 'Alle Cons', 'Übersicht, neue Con anlegen'), out('/#/feedback', '🐞', 'Bug melden / Wunsch', 'Fehler oder Idee an den Entwickler')] };
   nav.replaceChildren(el('p', { class: 'vw-navhint', text: 'Gruppe antippen, um sie auf- oder zuzuklappen.' }), ...navOrder().map(([g, title, ic, list, sub]) => {
     const open = openGroup === g, id = 'nav-' + g;
@@ -249,7 +271,7 @@ function route() {
   const nav = $('nav'), a = !narrow() && nav.querySelector('[aria-current=page]');
   if (a && (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight)) nav.scrollTop = a.offsetTop - 12;
 }
-window.addEventListener('hashchange', () => { const c = SECTIONS.find(s => s.id === location.hash.slice(1)); if (c) openGroup = c.group || 'reg'; if (c && c.id === 'einladungen' && inv) loadInv(true); route(); const m = $('main'); if (current() && narrow()) m.focus({ preventScroll: true }); });
+window.addEventListener('hashchange', () => { const c = SECTIONS.find(s => s.id === location.hash.slice(1)); if (c) openGroup = c.group || 'reg'; if (c && c.id === 'einladungen' && inv) loadInv(true); if (c && c.refresh) c.refresh(); route(); const m = $('main'); if (current() && narrow()) m.focus({ preventScroll: true }); });
 matchMedia('(max-width:760px)').addEventListener('change', render);
 
 /** Adresse der Anmeldeseite zum Weitergeben (Orga sieht sie auch, solange die Anmeldung aus ist). */
@@ -1273,6 +1295,7 @@ async function start() {
     if (isAdmin) SECTIONS.push(...PIN.adminSections, protokollSection({ el, rootApi, toast, help, SLUG, render: () => render() }));
     const d = await api('orga/anmeldung');
     accept(d);
+    syncBoardLink();
     setHeader(d.con);
     route();
   } catch (e) {

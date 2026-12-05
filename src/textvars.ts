@@ -71,9 +71,10 @@ export const personValues = (p: PersonVals): Record<string, string> => ({
 export function paymentBlock(r: { amount: number; amount_override: number | null; paid_ms: number | null; helper?: number }, ref: string, s: RegSettings, euro: (c: number) => string): string {
   const amount = r.amount_override ?? r.amount;
   if (r.paid_ms) return 'Deine Zahlung ist schon bei uns eingegangen – danke!';
-  if (r.helper || amount <= 0) return (r.helper ? 'Als Helfer bist du kostenlos dabei' : 'Deine Teilnahme ist kostenlos') + ' – du musst nichts überweisen. Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.';
+  const board = s.boardAccess !== false; // ohne Teilnehmer-Konten kein Pinnwand-Zugang per Mail
+  if (r.helper || amount <= 0) return (r.helper ? 'Als Helfer bist du kostenlos dabei' : 'Deine Teilnahme ist kostenlos') + ' – du musst nichts überweisen.' + (board ? ' Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.' : '');
   return 'Bitte überweise ' + euro(amount) + '.\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + s.paymentText : '') +
-    '\n\nSobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung mit deinem Zugang zur Pinnwand.' + (cancelText(s) ? '\n\n' + cancelText(s) : '');
+    '\n\nSobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung' + (board ? ' mit deinem Zugang zur Pinnwand' : '') + '.' + (cancelText(s) ? '\n\n' + cancelText(s) : '');
 }
 
 /**

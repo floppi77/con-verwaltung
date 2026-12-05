@@ -125,11 +125,12 @@ function renderSetup(main) {
 
 function conCard(c) {
   const st = c.status === 'draft' ? ['draft', 'Entwurf'] : c.status === 'archived' ? ['', 'Archiviert'] : c.lastDay < today() ? ['', 'Vorbei'] : ['active', c.firstDay <= today() ? 'Läuft' : 'Kommt'];
-  return el('a', { class: 'card con', href: '/c/' + c.slug },
+  const path = '/c/' + c.slug + (c.board === false ? '/anmeldung' : '');
+  return el('a', { class: 'card con', href: path },
     el('span', { class: 'badge ' + st[0], text: st[1] }), el('h2', { text: c.name }),
     c.subtitle ? el('p', { class: 'help', text: c.subtitle }) : null,
     el('span', { class: 'when', text: rangeTxt(c) + ' · ' + c.startTime + ' bis ' + c.endTime + ' Uhr' }),
-    el('span', { class: 'slug', text: '/c/' + c.slug }),
+    el('span', { class: 'slug', text: path }),
     adminToken && c.archiveAtMs && c.lastDay < today() ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.archiveAtMs).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' archiviert – danach sieht sie nur noch der Admin.' }) : null,
     adminToken && c.deleteAtMs ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.deleteAtMs).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' }) + ' endgültig gelöscht.' }) : null,
     adminToken ? adminActions(c) : null);

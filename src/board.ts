@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { modulesOf } from './modulkatalog';
 import { nameModeOf } from './names';
 import { json } from './http';
 import { type ConRow, orgaOf, range, boardClosed, settingsOf } from './con';
@@ -17,6 +18,7 @@ export function publicCon(c: ConRow) {
     slug: c.slug, name: c.name, subtitle: c.subtitle, firstDay: c.first_day, lastDay: c.last_day, startTime: c.start_time, endTime: c.end_time,
     timeZone: c.time_zone, status: c.status, days: r.days, startMs: r.startMs, endMs: r.endMs, overMs: r.overMs, fromMs: r.fromMs, toMs: r.toMs,
     tablesFromMs: r.tablesFromMs, signupOnlyDuring: r.settings.signupOnlyDuring, tablesFrom: r.settings.tablesFrom,
+    modules: modulesOf(c), // wirksame Module: blendet Reiter und Knöpfe aus
     logoUrl: r.settings.logoUrl, faviconUrl: r.settings.faviconUrl, theme: r.settings.theme, tableFields: r.settings.tableFields,
     quickPicks: quickButtons(c),
   };
@@ -35,6 +37,7 @@ export async function board(req: Request, env: Env, con: ConRow, url: URL) {
 
 /** Pinnwand-Daten (für Abruf und für das Live-Signal, das sie an alle verbundenen Geräte schickt). */
 export async function buildBoard(env: Env, con: ConRow) {
+  const mods = modulesOf(con);
   const [tables, seats, hosts, acts, rooms, market] = await env.DB.batch([
     env.DB.prepare("SELECT * FROM game_tables WHERE con_id = ? AND status != 'deleted' ORDER BY start_ms, game").bind(con.id),
     env.DB.prepare(`SELECT s.id, s.table_id, s.person_id, s.kind, s.comment, s.via, s.created_ms, p.name, p.nickname, (p.pin_hash IS NULL AND p.account_id IS NULL) AS manual
@@ -65,8 +68,8 @@ export async function buildBoard(env: Env, con: ConRow) {
   const seat = (s: Seat) => ({ id: s.id, personId: s.person_id, name: s.name, nickname: s.nickname, comment: s.comment, manual: !!s.manual, viaHost: s.via === 'host' });
   return {
     rev: con.rev, now: Date.now(), con: { ...publicCon(con), boardClosed: await boardClosed(env, con), boardClosedSetting: settingsOf(con).boardClosed ?? null, nameMode: nameModeOf(con) }, rooms: rooms.results, infos: await infosOf(env, con),
-    meals: await pollsOf(env, con, false, false), // aktive Essensabfragen ohne Summen (die sieht nur die Orga)
-    marketStamp: (ms?.n || 0) + ':' + (ms?.last || 0),
+    meals: mods.essen ? await pollsOf(env, con, false, false) : [], // aktive Essensabfragen ohne Summen (die sieht nur die Orga)
+    marketStamp: mods.flohmarkt ? (ms?.n || 0) + ':' + (ms?.last || 0) : '',
     tables: (tables.results as TableRow[]).map(t => {
       const all = byTable.get(t.id) || [], h = hostOf.get(t.host_id);
       let groups: string[][] | null = null, groupsCurrent = true;

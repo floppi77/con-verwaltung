@@ -5,6 +5,7 @@ import { line, multiline, nameKey } from './rules';
 import { zonedMs } from './tz';
 import { reminderInfo } from './invites';
 import { noteChanges } from './protokoll';
+import { modulesOf } from './modulkatalog';
 
 /**
  * Phase 9: Con-Anmeldung – Teil 9a: Einstellungen, Zimmerarten/Zimmer, Kostenberechnung.
@@ -46,6 +47,8 @@ export interface RegSettings {
   remindDays: number;
   /** Stornoregel: bis dahin kostenlos stornieren („JJJJ-MM-TT HH:MM“, leer = keine Regel) und was danach gilt */
   freeCancelUntil: string; cancelNote: string;
+  /** nur wirksam geladen, nie gespeichert: gibt es Pinnwand-Zugänge (Modul „Teilnehmer-Konten“)? Für Mailtexte. */
+  boardAccess?: boolean;
 }
 export const DEFAULT_CANCEL_NOTE = 'Danach ist eine Rückzahlung nicht garantiert.';
 export const REMIND_DAYS = [0, 1, 2, 3, 7] as const;
@@ -60,15 +63,23 @@ export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
   access: 'all', publicFrom: '', remindDays: 2, freeCancelUntil: '', cancelNote: DEFAULT_CANCEL_NOTE,
 });
 
-export async function loadRegSettings(env: Env, con: ConRow): Promise<RegSettings> {
+/** raw: so wie gespeichert (für die Verwaltung); sonst wirksam, d. h. mit den Folgen ausgeschalteter Module. */
+export async function loadRegSettings(env: Env, con: ConRow, raw = false): Promise<RegSettings> {
   const r = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(con.id).first<{ data: string }>();
   const d = defaultRegSettings(con);
-  if (!r) return d;
-  try {
-    const s = JSON.parse(r.data);
-    const { mealsDay: _old, ...prices } = s.prices || {}; // „Verpflegung pro Tag“ gibt es nicht mehr (Migration 0027)
-    return { ...d, ...s, meals: { ...d.meals, ...(s.meals || {}) }, prices: { ...d.prices, ...prices } };
-  } catch { return d; }
+  let out = d;
+  if (r) {
+    try {
+      const s = JSON.parse(r.data);
+      const { mealsDay: _old, ...prices } = s.prices || {}; // „Verpflegung pro Tag“ gibt es nicht mehr (Migration 0027)
+      out = { ...d, ...s, meals: { ...d.meals, ...(s.meals || {}) }, prices: { ...d.prices, ...prices } };
+    } catch { out = d; }
+  }
+  if (raw) return out;
+  // Wirksam: Modul „Übernachtung & Zimmer“ aus → nur Tagesgäste; „Einladungen“ aus → Anmeldung für alle.
+  // Die gespeicherte Einstellung bleibt für später erhalten.
+  const mods = modulesOf(con);
+  return { ...out, ...(mods.zimmer ? {} : { overnight: false, dayGuests: true }), ...(mods.einladungen ? {} : { access: 'all' as const }), boardAccess: mods.konten };
 }
 
 const ACCESS_TXT: Record<string, string> = { all: 'Alle', invite: 'Nur mit Einladung', phase: 'Erst Einladung, dann alle' };
@@ -239,7 +250,7 @@ async function typesWithRooms(env: Env, con: ConRow) {
 export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const [settings, types, counts] = await Promise.all([
-    loadRegSettings(env, con), typesWithRooms(env, con),
+    loadRegSettings(env, con, true), typesWithRooms(env, con),
     env.DB.prepare(`SELECT g.status, COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id WHERE r.con_id = ? GROUP BY g.status`).bind(con.id).all<{ status: string; n: number }>(),
   ]);
   const r = range(con), days = r.days.map(d => d.date);
@@ -250,11 +261,13 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
     counts: Object.fromEntries(counts.results.map(c => [c.status, c.n])),
     // Erinnerung vor „für alle offen“: wann, wie viele Eingeladene ohne Anmeldung noch offen, wie viele schon erinnert
     reminder: await reminderInfo(env, con, settings),
+    // wirksame Module: die Verwaltung blendet Bereiche ausgeschalteter Module aus
+    modules: modulesOf(con),
   });
 }
 
 export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
-  const who = await requireOrga(req, env, con), old = await loadRegSettings(env, con);
+  const who = await requireOrga(req, env, con), old = await loadRegSettings(env, con, true);
   const s = regSettingsInput(await readBody(req), con, old);
   if (s.genderDiverse !== (old.genderDiverse === true) && !who.admin) fail(403, '„Divers“ anbieten oder nicht entscheidet ein Admin.');
   await env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms')

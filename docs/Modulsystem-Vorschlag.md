@@ -1,6 +1,6 @@
 # Vorschlag: Modulsystem
 
-Stand: 5.12.2026 · Status: **Vorschlag, noch nicht umgesetzt** (nur die Schnittstelle und das Protokoll als erstes Modul gibt es seit 0.34.0).
+Stand: 5.12.2026 · Status: **Schritt 1 umgesetzt in 0.35.0** – Module je Con (nicht je Instanz), Pinnwand abschaltbar, Zuschnitt wie unten. Schritte 2 und 3 (Code je Modul ordnen, Pinnwand-Seite aufteilen) stehen noch aus.
 
 ## Ziel
 

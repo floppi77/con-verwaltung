@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { modulesOf } from './modulkatalog';
 import { ApiError, json, readBody } from './http';
 import { sha256Hex } from './crypto';
 import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf } from './con';
@@ -15,8 +16,10 @@ export const MEALS = ['fruehstueck', 'mittag', 'abend'] as const;
 export async function infosOf(env: Env, con: ConRow) {
   const { results } = await env.DB.prepare('SELECT id, text, created_ms FROM messages WHERE con_id = ? ORDER BY created_ms DESC').bind(con.id).all<{ id: string; text: string; created_ms: number }>();
   const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]>; menu?: Menu };
-  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: st.essen || {}, plan: st.mealPlan || null, menu: st.menu || {},
-    cooking: await publicCooking(env, con) };
+  // Essen bzw. Kochen & Einkaufen aus: diese Teile der Infos fehlen
+  const mods = modulesOf(con);
+  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: mods.essen ? st.essen || {} : {}, plan: mods.essen ? st.mealPlan || null : null, menu: mods.essen ? st.menu || {} : {},
+    cooking: mods.selbstversorger ? await publicCooking(env, con) : null };
 }
 /** Was es zu essen gibt: {'2027-11-25': {abend: {normal: 'Gulasch', veg: 'Linsen', vegan: '…'}}} – leere Einträge fallen weg. */
 type Menu = Record<string, Record<string, Partial<Record<'normal' | 'veg' | 'vegan', string>>>>;

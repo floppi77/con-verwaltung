@@ -4,6 +4,7 @@ import type { Module, Scope } from './module';
 import { ApiError, json, readBody } from './http';
 import { sha256Hex } from './crypto';
 import { loadRegSettings } from './registration';
+import { modulesOf } from './modulkatalog';
 
 /**
  * Modul „Protokoll“: Wer hat wann was geändert – Admins, Orga-Links und das System (zeitgesteuerte Mails, Archiv).
@@ -136,6 +137,7 @@ const CON_RULES: Rule[] = [
   { re: /^orga\/textbausteine$/, area: 'Textbausteine', action: c => 'Textbaustein gespeichert' + (c.b.name ? ': ' + quote(c.b.name) : '') },
   // Pinnwand
   { re: /^orga\/settings$/, area: 'Con', action: 'Con-Einstellungen gespeichert' },
+  { re: /^orga\/module$/, area: 'Module', action: 'Module geändert' },
   { re: /^orga\/rooms$/, area: 'Pinnwand', action: 'Spielräume & Tische gespeichert' },
   { re: /^orga\/messages\/delete$/, area: 'Pinnwand', action: 'Mitteilung gelöscht' },
   { re: /^orga\/messages$/, area: 'Pinnwand', action: c => 'Mitteilung ' + (c.b.id ? 'geändert' : 'veröffentlicht'), detail: c => c.b.title ? quote(c.b.title) : '' },
@@ -193,6 +195,8 @@ export async function logSystem(env: Env, area: string, action: string, detail =
 
 async function around(req: Request, env: Env, scope: Scope, run: () => Promise<Response>): Promise<Response> {
   if (req.method !== 'POST') return run();
+  // Modul „Protokoll“ bei dieser Con ausgeschaltet: nichts mitschreiben
+  if (scope.con && !modulesOf(scope.con).protokoll) return run();
   const rules = scope.kind === 'con' ? CON_RULES : API_RULES;
   let rule: Rule | undefined, m: RegExpMatchArray | null = null;
   for (const r of rules) { m = scope.path.match(r.re); if (m) { rule = r; break; } }

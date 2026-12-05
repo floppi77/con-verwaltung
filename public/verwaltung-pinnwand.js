@@ -335,8 +335,9 @@ export function pinSections(k) {
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Namen auf der Pinnwand' }), nameSel,
         help(nmode === 'nick' ? 'Gerade: nur Nicknamen. Wer sich einträgt, gibt nur einen Nickname (bis 12 Zeichen) ein; in der Anmeldung ist der Nickname Pflicht. Vor- und Nachname stehen nirgends auf der Pinnwand.'
           : 'Gerade: Vor- und Nachname. Auf der Pinnwand steht der Vorname mit den ersten zwei Buchstaben des Nachnamens („Anna Al.“), bei Gleichstand drei („Anna Alb.“). Wieder anmelden geht mit Vor- und Nachnamen und der PIN.')),
-      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Wer darf auf die Pinnwand?' }), mode,
-        help(nowClosed ? 'Gerade: nur Angemeldete. Teilnehmende melden sich mit Benutzername und Passwort an (kommt per Mail, sobald bezahlt); Mitspieler werden aus der Liste gewählt. Helfer ohne Anmeldung legst du unten an.'
+      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Wer darf auf die Pinnwand?' }), k.mods().konten ? mode : null,
+        !k.mods().konten ? help('Für alle offen – jede Person trägt sich mit Name und PIN selbst ein. „Nur Angemeldete“ geht nur mit dem Modul „Teilnehmer-Konten“ (Con › Module).')
+        : help(nowClosed ? 'Gerade: nur Angemeldete. Teilnehmende melden sich mit Benutzername und Passwort an (kommt per Mail, sobald bezahlt); Mitspieler werden aus der Liste gewählt. Helfer ohne Anmeldung legst du unten an.'
           : 'Gerade: für alle offen – jede Person trägt sich mit Name und PIN selbst ein.')),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Person anlegen' }),
         help(full ? 'Für Helfer, Gäste oder Leute ohne Anmeldung. Auf der Pinnwand steht dann z. B. „Helga Ha.“. Sie melden sich mit Vor- und Nachnamen und der PIN an – sag ihnen die PIN persönlich.'
@@ -516,8 +517,8 @@ export function pinSections(k) {
     return el('div', { class: 'vw-sec' },
       allergyBox(true),
       dietBox(),
-      signupQuestionCard(),
-      el('div', { class: 'card vw-sec' },
+      k.mods().anmeldung ? signupQuestionCard() : null,
+      !k.mods().selbstversorger ? null : el('div', { class: 'card vw-sec' },
         k.sw('Selbstversorger-Con', k.onOff(!!dr.selfCater,
           'Teilnehmende kochen selbst. Je Mahlzeit wählst du unten „Wir kochen gemeinsam“, „Wird bestellt“ oder „Jeder für sich“. In den Essensabfragen tragen sich alle mit „Ich koche mit – was?“ bzw. „Ich bestelle mit – was?“ ein; unter Teilnehmende › Kochen & Einkaufen stehen Köche, Kochteams, Bestellungen, Rezepte und die Einkaufsliste.',
           'Die Küche kocht (oder es gibt kein Essen über die Con).'), () => !!dr.selfCater, v => { dr.selfCater = v; })),

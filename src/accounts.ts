@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { modulesOf } from './modulkatalog';
 import { ApiError, json, readBody } from './http';
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from './crypto';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
@@ -170,10 +171,13 @@ export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: strin
         AND (g.paid_ms IS NOT NULL OR COALESCE(g.amount_override, g.amount) = 0) AND c.status != 'archived' AND c.last_day >= ?2 AND ${PURGED}
         AND (?4 = '' OR g.id = ?4)
       ORDER BY g.created_ms LIMIT ?3`).bind(-(now - STALE_MS), today, max, onlyId || '').all<Reg>();
+  const conCache = new Map<string, ConRow | null>();
   for (const g of results) {
+    if (!conCache.has(g.con_id)) conCache.set(g.con_id, await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(g.con_id).first<ConRow>());
+    const con = conCache.get(g.con_id) ?? null;
+    if (con && !modulesOf(con).konten) continue; // Teilnehmer-Konten bei dieser Con aus: keine Zugangs-Mails
     const claim = await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ? AND (access_sent_ms IS NULL OR access_sent_ms = ?)').bind(-now, g.id, g.access_sent_ms).run();
     if (!claim.meta.changes) continue;
-    const con = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(g.con_id).first<ConRow>();
     try {
       if (!con) throw new Error('Con fehlt');
       const people = await prepareAccess(env, con, g, base);

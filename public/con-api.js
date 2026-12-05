@@ -23,6 +23,8 @@ window.createConBackend = function (slug, opts) {
   const adminToken = () => ls.get('cv.adminToken') || '';
   const orgaAuth = () => orgaToken || adminToken();
   let last = null; // letzte vollständige Pinnwand (neues Format)
+  /** Modul bei dieser Con an? (Pinnwand-Daten; vor dem ersten Laden: an) */
+  const mod = id => !(last && last.con && last.con.modules && last.con.modules[id] === false);
   let chatUnreadMap = {}, chatTotalMap = {}, mealDone = new Set(), mealDoneLoaded = false, mealReg = [];
   let lastRev = null, seenCache = null, marketUnread = 0, dmUnread = 0, pushed = false, lastFetch = 0, seenSig = null, msgStamp = null;
 
@@ -328,7 +330,9 @@ window.createConBackend = function (slug, opts) {
     // Con, Räume, Personen, Infos, Orga-Links, Admin-Passwort: auf der Verwaltungsseite (verwaltung-pinnwand.js)
 
     /* Mitgebrachte Spiele */
-    async listGames() { const d = await get('games'); gameHeat = d.interest || {}; return d.games.map(g => ({ ...g, mine: myIds().has(g.personId) })); },
+    /** Wirksame Module der Con (aus den Pinnwand-Daten); vor dem ersten Laden gilt alles als an. */
+    modules: () => (last && last.con && last.con.modules) || null,
+    async listGames() { if (!mod('spiele')) { gameHeat = {}; return []; } const d = await get('games'); gameHeat = d.interest || {}; return d.games.map(g => ({ ...g, mine: myIds().has(g.personId) })); },
     /** Interesse je Spieltitel (Schlüssel wie nameKey) – Stand vom letzten listGames(). */
     gameHeat: () => gameHeat,
     /** Darf eine meiner Personen Interesse zeigen? Erste berechtigte gewinnt (sonst der Grund der ersten). */
@@ -363,6 +367,7 @@ window.createConBackend = function (slug, opts) {
     /** Gespräche aller eigenen Personen (je Gespräch: als wer). */
     async inbox() {
       const out = [];
+      if (!mod('flohmarkt')) { marketUnread = 0; return out; }
       for (const p of Object.values(people)) {
         try { const r = await get('market/inbox', { person: p.token, bearer: '' }); r.threads.forEach(t => out.push({ ...t, me: { id: p.id, name: p.name, nickname: p.nickname } })); } catch { /* Person ungültig */ }
       }
@@ -378,6 +383,7 @@ window.createConBackend = function (slug, opts) {
     markMealAnswered: (id, yes) => { if (yes) mealDone.add(id); else mealDone.delete(id); },
     async loadMealDone() {
       mealDone = new Set(); const reg = [];
+      if (!mod('essen')) { mealReg = reg; mealDoneLoaded = true; return mealDone; }
       for (const p of Object.values(people)) {
         try {
           const r = await get('meals/mine', { person: p.token, bearer: '' }); r.entries.forEach(e => mealDone.add(e.poll_id));
@@ -411,6 +417,7 @@ window.createConBackend = function (slug, opts) {
     async chatSend(tableId, text) { const tok = seatedToken(tableId, 'player') || hostToken(tableId); if (!tok) throw new Error('Nur für Ersteller und Mitspieler.'); return post('tables/' + tableId + '/chat', { text }, { person: tok, bearer: '' }); },
     async chatUnread() {
       const map = {}, total = {};
+      if (!mod('chat')) { chatUnreadMap = map; chatTotalMap = total; return map; }
       for (const p of Object.values(people)) {
         try { const r = await get('chat/unread', { person: p.token, bearer: '' }); for (const [k, v] of Object.entries(r.unread)) map[k] = (map[k] || 0) + v; for (const [k, v] of Object.entries(r.total)) total[k] = Math.max(total[k] || 0, v); } catch { /* egal */ }
       }

@@ -3,6 +3,7 @@ import { ApiError, bearer } from './http';
 import { sha256Hex } from './crypto';
 import { datePlus, whenText, zonedMs } from './tz';
 import { themeOf } from './theme';
+import { modulesOf } from './modulkatalog';
 
 export interface ConRow {
   id: string; slug: string; name: string; subtitle: string; first_day: string; last_day: string;
@@ -52,6 +53,7 @@ export function settingsOf(c: ConRow): ConSettings {
  * Automatisch: zu, sobald die Anmeldung offen ist oder es (nicht gelöschte, nicht stornierte) Anmeldungen gibt.
  */
 export async function boardClosed(env: Env, c: ConRow): Promise<boolean> {
+  if (!modulesOf(c).konten) return false; // ohne Teilnehmer-Konten kann sich niemand mit Benutzername anmelden
   const s = settingsOf(c);
   if (typeof s.boardClosed === 'boolean') return s.boardClosed;
   const any = await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND status IN ('confirmed', 'waitlist', 'pending') LIMIT 1").bind(c.id).first();

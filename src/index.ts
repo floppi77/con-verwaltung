@@ -8,6 +8,7 @@ import { processMailings } from './rundmail';
 import { processAccess } from './accounts';
 import { autoArchive, autoDeleteArchived } from './con';
 import { iconSvg, palette, themeCss, themeOf } from './theme';
+import { modulesOf } from './modulkatalog';
 
 export { ConHub } from './hub';
 
@@ -77,7 +78,12 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     const cp = url.pathname.match(/^\/c\/([a-z0-9-]{3,40})(\/verwaltung|\/anmeldung)?\/?$/);
     if (cp) {
       // Unbekanntes Kürzel: nur ein Hinweis mit Rückweg – keine Pinnwand, keine Eingabefelder
-      if (!(await env.DB.prepare('SELECT 1 AS x FROM cons WHERE slug = ?').bind(cp[1]).first())) return notFoundPage();
+      const row = await env.DB.prepare('SELECT settings FROM cons WHERE slug = ?').bind(cp[1]).first<{ settings: string }>();
+      if (!row) return notFoundPage();
+      // Pinnwand bzw. Anmeldung bei dieser Con ausgeschaltet: zur anderen Seite weiter (Verwaltung immer erreichbar)
+      const mods = modulesOf(row);
+      if (!cp[2] && !mods.pinnwand) return Response.redirect(url.origin + '/c/' + cp[1] + '/anmeldung', 302);
+      if (cp[2] === '/anmeldung' && !mods.anmeldung && mods.pinnwand) return Response.redirect(url.origin + '/c/' + cp[1], 302);
       const [page, theme] = await Promise.all([env.ASSETS.fetch(new Request(new URL(cp[2] || '/con', url.origin), req)), conTheme(env, cp[1])]);
       const icon = '/c/' + cp[1] + '/icon.svg?t=' + encodeURIComponent(theme), css = themeCss(theme);
       // Eigenes Manifest je Con: Die App auf dem Home-Bildschirm startet direkt diese Con (und bekommt Push).

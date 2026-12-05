@@ -99,6 +99,7 @@ async function start() {
     document.title = 'Anmeldung · ' + F.con.name; $('con-name').textContent = F.con.name;
     $('con-when').textContent = 'Anmeldung · ' + dTxt(F.con.firstDay) + (F.con.lastDay !== F.con.firstDay ? ' – ' + dTxt(F.con.lastDay) : '');
     if (F.con.logoUrl) $('con-logo').src = F.con.logoUrl;
+    if (F.modules && F.modules.pinnwand === false) $('to-board').hidden = true; // Con ohne Pinnwand
   } catch (e) {
     $('main').replaceChildren(el('div', { class: 'card lock' }, el('div', { style: 'font-size:40px', text: '🔒' }), el('h2', { text: 'Anmeldung nicht verfügbar' }), el('p', { class: 'help', text: e.message })));
     return;
@@ -413,7 +414,7 @@ function showMine(o = {}) {
         try { await navigator.clipboard.writeText(link); toast('Link kopiert.'); } catch { linkIn.select(); toast('Bitte markierten Link kopieren.'); } } }))),
     el('div', { class: 'actions' },
       m.canEdit ? el('button', { class: 'btn btn-primary', type: 'button', text: 'Anmeldung ändern', onclick: () => { showForm(true); window.scrollTo(0, 0); } }) : null,
-      el('a', { class: 'btn btn-ghost', href: '/c/' + SLUG, text: 'Zur Pinnwand' }),
+      F.modules && F.modules.pinnwand === false ? null : el('a', { class: 'btn btn-ghost', href: '/c/' + SLUG, text: 'Zur Pinnwand' }),
       m.canEdit ? el('button', { class: 'btn btn-ghost danger-link', type: 'button', text: 'Stornieren', onclick: async () => {
         if (!confirm('Anmeldung ' + m.ref + ' wirklich stornieren? Der Platz wird frei.' + stornoHint(m))) return;
         try { mine = await api('anmeldung/meine/storno', {}, token()); showMine(); toast('Anmeldung storniert.'); } catch (e) { toast(e.message, 6000); } } }) : null,

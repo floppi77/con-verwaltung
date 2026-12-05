@@ -420,3 +420,12 @@ table.kitchen td.na{color:var(--faint)}
 .log-d{margin:6px 0 0 28px;white-space:pre-wrap;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .acct-bar{margin:0;padding:10px 14px}
 .acct-bar .actions{align-items:center;flex-wrap:wrap}
+/* Con › Module */
+.mod-row{padding:10px 0;border-bottom:1px solid var(--border)}
+.mod-row:last-child{border-bottom:0}
+.mod-row b{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mod-row b>span{flex:0 0 auto}
+.mod-ic{font-size:18px}
+.mod-row small{display:block;margin-top:3px}
+.mod-needs{color:var(--muted);font-size:12px}
+.mod-blocked b{opacity:.75}

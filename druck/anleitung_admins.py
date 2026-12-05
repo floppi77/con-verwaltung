@@ -170,7 +170,7 @@ def build():
     y = heading(y, 'Die Verwaltung: fünf Gruppen', 50 * mm)
     y = table(y, [
         ('Con', '<b>Zeitraum</b> (Beginn, Ende, „Tische eröffnen ab“, Mitspielen nur während der Con) · <b>Name &amp; Aussehen</b> '
-                   '(Farbschema, Logo, Favicon) · <b>Essensplan</b> (welche Mahlzeiten wann, was es gibt; <b>Essensfrage bei der Anmeldung</b>, z. B. Mittag am letzten Tag; <b>Selbstversorger-Con</b>: je Mahlzeit kochen / bestellen / jeder für sich).'),
+                   '(Farbschema, Logo, Favicon) · <b>Essensplan</b> (welche Mahlzeiten wann, was es gibt; <b>Essensfrage bei der Anmeldung</b>, z. B. Mittag am letzten Tag; <b>Selbstversorger-Con</b>: je Mahlzeit kochen / bestellen / jeder für sich) · <b>Module</b> (was diese Con nutzt).'),
         ('Anmeldung einrichten', '<b>Anmeldung</b> (offen von–bis, Plätze, „Plätze vergibt die Orga“, „Wer darf sich anmelden?“, Kürzel für den Verwendungszweck) · '
                                    '<b>Texte</b> (Info, Datenschutz, Zahlung) · <b>Übernachtung &amp; Zimmer</b> · <b>Verpflegung &amp; Preise</b>.'),
          ('Teilnehmende', '<b>Anmeldungen</b> · <b>Zimmerplan</b> · <b>Ankunft</b> · <b>Export &amp; Druck</b> · <b>Küche</b> · <b>Kochen &amp; Einkaufen</b> · <b>Rezeptsammlung</b> · '
@@ -189,6 +189,9 @@ def build():
     y = sub(y, 'Monate vorher: Con vorbereiten')
     y = bullets(y, [
         'Con anlegen (Entwurf). Unter <b>Con</b>: Zeitraum, <b>Name &amp; Aussehen</b> (Logo und Favicon als https-Adresse eines Bildes), Essensplan.',
+        'Unter <b>Con › Module</b> festlegen, was die Con nutzt (Standard: alles): Pinnwand, Tisch-Chat, Spiele, Flohmarkt, Statistik, Anmeldung, Zimmer, Konten, '
+        'Einladungen, Rundmail, Essen, Kochen &amp; Einkaufen, Rezepte, Protokoll – jedes mit kurzer Beschreibung, „Schnell wählen“: Alles / Nur Pinnwand / Nur Anmeldung. '
+        'Ausgeschaltetes verschwindet aus Verwaltung, Pinnwand und Anmeldung; die Daten bleiben. Umschalten darf nur ein Admin.',
         'Unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (oder Tisch-Nummern), <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, '
         'eigene Spiele mit Symbol und Standardwerten), <b>Personen &amp; PINs › Namen auf der Pinnwand</b>: Vor- und Nachname („Anna Al.“) oder nur Nicknamen.',
         'Auf der Startseite <b>„Veröffentlichen“</b>, sobald die Con für alle sichtbar sein soll.',

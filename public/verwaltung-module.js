@@ -1,0 +1,69 @@
+// Con › Module: was diese Con nutzt. Je Modul ein Schalter mit kurzer Beschreibung, geordnet nach Bereichen.
+// Server: src/modulkatalog.ts (Katalog, Abhängigkeiten), src/modulverwaltung.ts (lesen, speichern – nur Admins).
+export function moduleSection(k) {
+  const { el, api, toast, help } = k;
+  let st = null, err = '', saving = false;
+
+  async function load() {
+    err = '';
+    try { st = await api('orga/module'); } catch (e) { err = e.message; }
+    k.render();
+  }
+  const titleOf = id => (st.catalog.find(m => m.id === id) || {}).title || id;
+  /** Module, die wirksam an sind und (über Abhängigkeiten) an diesem hängen. */
+  function dependents(id) {
+    const out = new Set(), walk = x => { for (const m of st.catalog) if ((m.needs.includes(x) || (m.needsAny && m.needsAny.includes(x) && !m.needsAny.some(n => n !== x && st.active[n]))) && st.active[m.id] && !out.has(m.id)) { out.add(m.id); walk(m.id); } };
+    walk(id); return [...out];
+  }
+  async function save(changes, msg) {
+    saving = true; k.render();
+    try {
+      st = await api('orga/module', { modules: changes });
+      toast(msg || 'Gespeichert.');
+      await k.reload(); // Verwaltung neu: Bereiche ein- bzw. ausblenden
+    } catch (e) { toast(e.message, 7000); }
+    saving = false; k.render();
+  }
+  function toggle(m, on) {
+    if (!on) {
+      const dep = dependents(m.id);
+      if (dep.length && !confirm('„' + m.title + '“ ausschalten?\n\nDamit sind auch aus: ' + dep.map(titleOf).join(', ') + '.\n\nDaten bleiben erhalten – nach dem Einschalten ist alles wieder da.')) { k.render(); return; }
+    }
+    save({ [m.id]: on }, '„' + m.title + '“ ' + (on ? 'eingeschaltet.' : 'ausgeschaltet.'));
+  }
+  const PRESETS = [
+    ['Alles', () => Object.fromEntries(st.catalog.map(m => [m.id, true]))],
+    ['Nur Pinnwand', () => Object.fromEntries(st.catalog.map(m => [m.id, ['pinnwand', 'chat', 'spiele', 'flohmarkt', 'statistik', 'essen', 'protokoll'].includes(m.id)]))],
+    ['Nur Anmeldung', () => Object.fromEntries(st.catalog.map(m => [m.id, ['anmeldung', 'zimmer', 'einladungen', 'rundmail', 'essen', 'protokoll'].includes(m.id)]))],
+  ];
+
+  function row(m) {
+    const on = st.choice[m.id], active = st.active[m.id];
+    const blockers = [...m.needs.filter(n => !st.active[n]), ...(m.needsAny && !m.needsAny.some(n => st.active[n]) ? [m.needsAny.map(titleOf).join(' oder ')] : [])];
+    const needs = [...m.needs.map(titleOf), ...(m.needsAny ? [m.needsAny.map(titleOf).join(' oder ')] : [])];
+    const i = el('input', { type: 'checkbox', role: 'switch', 'aria-label': m.title, checked: on ? true : null, disabled: !st.canEdit || saving ? true : null,
+      onchange: e => toggle(m, e.target.checked) });
+    return el('label', { class: 'switch mod-row' + (on && !active ? ' mod-blocked' : '') },
+      el('span', null,
+        el('b', null, el('span', { class: 'mod-ic', 'aria-hidden': 'true', text: m.ic }), m.title,
+          on && !active ? el('span', { class: 'badge', text: 'aus, weil ' + blockers.map(b => titleOf(b)).join(', ') + ' aus ist' }) : null),
+        el('small', { text: m.desc }),
+        needs.length ? el('small', { class: 'mod-needs', text: 'Braucht: ' + needs.join(', ') }) : null),
+      i);
+  }
+
+  function render() {
+    if (!st) { if (err) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('button', { class: 'btn btn-ghost', type: 'button', onclick: load }, 'Neu laden')); load(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    const areas = [...new Set(st.catalog.map(m => m.area))];
+    return el('div', { class: 'vw-sec' },
+      help('Wähle, was diese Con nutzt. Ausgeschaltete Module verschwinden aus Verwaltung, Pinnwand und Anmeldung, ihre Adressen antworten nicht mehr. Daten bleiben erhalten – nach dem Einschalten ist alles wieder da. Mindestens „Pinnwand“ oder „Anmeldung“ bleibt an.'),
+      st.canEdit ? null : el('div', { class: 'banner', role: 'note', text: 'Module schaltet nur ein Admin um. Du siehst hier, was diese Con nutzt.' }),
+      st.canEdit ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Schnell wählen' }),
+        el('div', { class: 'actions' }, PRESETS.map(([t, f]) => el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: saving ? true : null,
+          onclick: () => { if (confirm('„' + t + '“ übernehmen? Alle Schalter werden entsprechend gesetzt. Daten bleiben erhalten.')) save(f(), '„' + t + '“ übernommen.'); } }, t))),
+        help('„Nur Pinnwand“: ohne Anmeldung, Zimmer, Konten, Einladungen, Rundmail, Kochen. „Nur Anmeldung“: ohne Pinnwand und alles, was sie braucht.')) : null,
+      areas.map(a => el('div', { class: 'card vw-sec' }, el('h3', { text: a }), st.catalog.filter(m => m.area === a).map(row))));
+  }
+
+  return { id: 'module', group: 'con', ic: '🧩', title: 'Module', sub: 'Was diese Con nutzt: Pinnwand, Anmeldung, Essen …', render, refresh: () => { st = null; } };
+}

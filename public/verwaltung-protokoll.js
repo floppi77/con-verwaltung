@@ -68,5 +68,6 @@ export function protokollSection(k) {
           help('Ältere Einträge löscht die Con-Verwaltung automatisch. Einträge einer gelöschten Con bleiben bis dahin stehen.'))));
   }
 
-  return { id: 'protokoll', group: 'admin', ic: '📜', title: 'Protokoll', sub: 'Wer hat wann was geändert – Admins, Orga-Links, System', render };
+  // refresh: beim Öffnen des Bereichs neu laden (kein Selbstaktualisieren)
+  return { id: 'protokoll', group: 'admin', ic: '📜', title: 'Protokoll', sub: 'Wer hat wann was geändert – Admins, Orga-Links, System', render, refresh: () => { st = null; err = ''; } };
 }

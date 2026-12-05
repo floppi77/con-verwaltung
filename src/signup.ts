@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { modulesOf } from './modulkatalog';
 import { kickAccess, registrantBoardSession, revokeAccessStmts } from './accounts';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, settingsOf } from './con';
@@ -297,7 +298,7 @@ async function view(env: Env, con: ConRow, reg: RegRow) {
       return { ...p, cookOffers: offers, typeName: p.lodgingTypeId ? tmap.get(p.lodgingTypeId)?.name || '' : '', cost: c.lines[i],
         board: b ? { name: b.name, nickname: b.nickname } : null, boardSuggest: { name: boardNameOf(p.firstName, p.lastName), nickname: [...p.nickname].slice(0, NICK_MAX).join('') } };
     }),
-    boardOk: reg.status === 'confirmed' && con.status !== 'archived',
+    boardOk: reg.status === 'confirmed' && con.status !== 'archived' && modulesOf(con).konten,
     amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount, helper: !!reg.helper,
     paid: !!reg.paid_ms, paymentText: s.paymentText,
     // Stornoregel: Text, ob gerade noch kostenlos; nach dem Stornieren: was mit dem Geld passiert
@@ -344,6 +345,7 @@ export async function signupForm(_req: Request, env: Env, con: ConRow) {
       logoUrl: cs.logoUrl, startMs: r.startMs, endMs: r.endMs, timeZone: con.time_zone },
     state, message: STATE_MSG[state],
     cancelPolicy: cancelPolicy(s, con)?.text || '',
+    modules: modulesOf(con), // Pinnwand aus: kein „Zur Pinnwand“
     // Einladungscon: ohne Einladungslink kein Formular, nur der Hinweis (mit „für alle offen ab“)
     inviteOnly: inviteOnly(s, con), inviteOnlyMessage: inviteOnlyMsg(s, con), access: s.access,
     publicFromText: s.access === 'phase' && s.publicFrom ? whenText(at(s.publicFrom, con.time_zone), con.time_zone) : '',

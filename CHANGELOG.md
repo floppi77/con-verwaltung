@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.35.0 – Dezember 2026
+
+- **Module je Con** (Verwaltung › Con › Module): Jede Con wählt, was sie nutzt – 14 Module, geordnet nach Pinnwand, Anmeldung, Kommunikation, Essen und Verwaltung, jedes mit kurzer Beschreibung und Schalter. „Schnell wählen“: Alles, Nur Pinnwand, Nur Anmeldung. Vorausgewählt ist alles; bestehende Cons ändern sich nicht.
+- Ausgeschaltete Module verschwinden aus der Verwaltung (leere Gruppen ganz), von der Pinnwand (Chat-Knopf, Spiele/Flohmarkt-Reiter, Statistik, Essenszeiten in den Infos, Anmeldung mit Benutzername) und aus der Anmeldung; ihre Adressen antworten nicht mehr, ihre Zeitsteuerung ruht (Erinnerungen, Pinnwand-Zugänge). **Daten bleiben erhalten** – nach dem Einschalten ist alles wieder da.
+- Abhängigkeiten wirken automatisch: z. B. „Anmeldung“ aus schaltet Zimmer, Konten, Einladungen und Rundmail mit aus (deren Schalter bleiben, wie sie sind; die Modulseite zeigt „aus, weil Anmeldung aus ist“).
+- **Pinnwand abschaltbar:** Eine Con kann nur das Anmeldesystem nutzen – `/c/<kürzel>` leitet dann zur Anmeldung, die Startseite verlinkt die Anmeldung, die Verwaltung zeigt „Zur Anmeldung“. Umgekehrt leitet ohne Anmeldung die Anmeldeseite zur Pinnwand. Mindestens eins bleibt an.
+- Ohne „Übernachtung & Zimmer“ gibt es nur Tagesgäste; ohne „Teilnehmer-Konten“ ist die Pinnwand für alle offen und Mails versprechen keinen Pinnwand-Zugang; ohne „Einladungen“ ist die Anmeldung für alle offen. Gespeicherte Einstellungen bleiben dabei unverändert.
+- Module schalten nur Admins; Orga-Links sehen die Auswahl. Änderungen stehen im Protokoll; ist das Modul „Protokoll“ aus, wird für diese Con nichts protokolliert.
+- **Protokoll** lädt beim Öffnen neu.
+- Keine Datenbankänderung (Einstellung in `cons.settings`).
+
 ## 0.34.0 – Dezember 2026
 
 - **Protokoll** (Verwaltung › Admin › Protokoll, nur Admins): Jede Änderung von Admins und Orga-Links steht mit Zeit, Person (Benutzername bzw. Name des Orga-Links) und Bereich darin – bei Einstellungen mit der Änderung im Einzelnen, z. B. „Anmeldeschluss: leer → 25.12.2026, 18:00 Uhr“. Dazu Einträge des Systems: zeitgesteuerte Rundmails, Einladungen, Erinnerungen, Pinnwand-Zugänge, automatisches Archivieren und Löschen. Nie gespeichert: Passwörter, Codes, Zugangsdaten. Filter nach Con, Bereich, Person, Suche; alte Einträge werden nach 12 Monaten gelöscht (einstellbar: 3, 6, 12, 24 Monate).

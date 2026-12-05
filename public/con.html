@@ -1385,7 +1385,7 @@
     const waiting = tables.filter(t => (t.warteliste || []).some(p => p.me));
     if (loaded && !conOver && !anyMine() && !myNames().length) {
       box.hidden = false; const row = el('div', 'nu-row'), b = el('button', 'nu-more'); b.type = 'button';
-      b.append(icon('leave'), 'Schon dabei? Hier anmelden (Benutzername oder Name + PIN)'); b.addEventListener('click', () => openDevice());
+      b.append(icon('leave'), 'Schon dabei? Hier anmelden (' + (modOn('konten') ? 'Benutzername oder ' : '') + 'Name + PIN)'); b.addEventListener('click', () => openDevice());
       row.append(b); box.replaceChildren(row); return;
     }
     // Erkannt (Einträge gehören diesem Gerät): klein „Angemeldet als …“ – Antippen öffnet Wiedererkennung & PIN.
@@ -1758,9 +1758,11 @@
     }
     // Tisch-Chat für Ersteller und Mitspieler; alle anderen können dem Ersteller schreiben (wenn er ein Handy eingetragen hat)
     if (me || t.own) {
-      const n = backend.chatUnreadOf(t.id), tot = backend.chatTotalOf(t.id), cb = btn('Chat' + (tot && !n ? ' (' + tot + ')' : ''), 'btn-ghost btn-sm', () => openChat(t), 'chat');
-      if (n) cb.append(el('span', 'chat-n', String(n)));
-      actions.append(cb);
+      if (modOn('chat')) { // Modul „Tisch-Chat“
+        const n = backend.chatUnreadOf(t.id), tot = backend.chatTotalOf(t.id), cb = btn('Chat' + (tot && !n ? ' (' + tot + ')' : ''), 'btn-ghost btn-sm', () => openChat(t), 'chat');
+        if (n) cb.append(el('span', 'chat-n', String(n)));
+        actions.append(cb);
+      }
     } else if (t.hostId && !t.hostManual && !conOver) {
       actions.append(btn('Nachricht an ' + t.ersteller, 'btn-ghost btn-sm', () => openHostMsg(t), 'chat'));
     }
@@ -2350,6 +2352,16 @@
     b.addEventListener('click', openInfos);
     box.replaceChildren(b); box.hidden = false;
   }
+  /* ---------- Module der Con: Reiter und Knöpfe ausgeschalteter Module ausblenden ---------- */
+  function modOn(id){ const m = backend.modules(); return !m || m[id] !== false; }
+  function applyModules(){
+    const sp = modOn('spiele'), fm = modOn('flohmarkt'), st = modOn('statistik');
+    $('tab-brought').hidden = !sp; $('tab-market').hidden = !fm;
+    const label = { 'open-games': sp && fm ? 'Spiele & Flohmarkt' : sp ? 'Spiele' : fm ? 'Flohmarkt' : 'Nachrichten', 'mobile-games': sp ? 'Spiele' : fm ? 'Flohmarkt' : 'Nachrichten' };
+    for (const id of Object.keys(label)) { const t = [...$(id).childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (t) t.textContent = label[id]; }
+    for (const id of ['open-stats', 'mobile-stats', 'over-stats']) $(id).hidden = !st;
+    $('acct-login').hidden = !modOn('konten');
+  }
   function openInfos(){
     const fresh = unread().map(m => m.id);
     renderInfos(fresh); $('infosmodal').showModal(); $('infos-body').scrollTop = 0;
@@ -2411,7 +2423,7 @@
     s2.append(el('p', 'help', 'Zeiten können sich noch ändern – hier steht immer der aktuelle Stand.'));
     if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Essensplan bearbeiten'); a.href = VW + '#essensplan'; s2.append(a); }
     if (INFOS.cooking && INFOS.cooking.selfCater && (INFOS.cooking.recipes || []).length) s2.append(el('p', 'help', 'Allergene sind aus den Zutaten abgeleitet. Bei einer Allergie bitte vor dem Essen beim Kochteam nachfragen.'));
-    body.append(s2);
+    if (modOn('essen')) body.append(s2); // Modul „Essen“
     // Impressum der Software: unauffällig ganz unten
     const ft = el('p', 'inf-foot'), link = (href, t) => { const a = el('a', null, t); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
     ft.append('Con-Verwaltung · © 2026 Joachim Pfaffl · Lizenz: ', link('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', link('https://github.com/floppi77/con-verwaltung', 'Quellcode auf GitHub'));
@@ -2655,6 +2667,7 @@
   function applyLook(look){
     if (!look || !look.name) return;
     conName = look.name;
+    applyModules();
     $('con-name').textContent = look.name; $('con-tagline').textContent = look.untertitel || ''; $('con-tagline').hidden = !look.untertitel;
     $('con-over-h').textContent = 'Die ' + look.name + ' ist vorbei'; $('stats-sub').textContent = look.name;
     document.title = look.name + ' · Spieltische';
@@ -2677,7 +2690,7 @@
     document.body.classList.toggle('over', conOver);
     $('con-over').hidden = !conOver;
     if (loaded) render();
-    if (conOver && !statsAutoOpened && !anyOpen()) { statsAutoOpened = true; openStats(); } // einmal pro Seitenaufruf
+    if (conOver && modOn('statistik') && !statsAutoOpened && !anyOpen()) { statsAutoOpened = true; openStats(); } // einmal pro Seitenaufruf
   }
   call('getEventInfo').then(applyEventInfo).catch(() => {});
   $('over-stats').addEventListener('click', () => openStats());
@@ -3420,6 +3433,9 @@
     if (!$('gamesmodal').open) $('gamesmodal').showModal();
   }
   function setGTab(t){
+    // Mitgebrachte Spiele bzw. Flohmarkt aus: auf einen vorhandenen Reiter ausweichen
+    if (t === 'brought' && !modOn('spiele')) t = modOn('flohmarkt') ? 'market' : 'inbox';
+    if (t === 'market' && !modOn('flohmarkt')) t = modOn('spiele') ? 'brought' : 'inbox';
     gTab = t; gErr('');
     ['brought', 'market', 'inbox'].forEach(k => { $('tab-' + k).setAttribute('aria-selected', String(k === t)); $('sec-' + k).hidden = k !== t; });
     $('games-sub').textContent = t === 'brought' ? 'Wer bringt was mit – und was darf auch ohne die Person gespielt werden?' : t === 'market' ? 'Con-Flohmarkt: Spiele verkaufen und kaufen' : 'Deine Gespräche im Flohmarkt';
