@@ -1,5 +1,11 @@
+// ERZEUGT aus client/pinnwand/ mit tools/pinnwand-bauen.mjs – nicht von Hand ändern.
+(() => {
+  'use strict';
 // Module „Mitgebrachte Spiele“ und „Flohmarkt“ samt Nachrichten (ein Dialog mit Reitern).
-// Teil der Pinnwand – zusammengefügt von tools/pinnwand-bauen.mjs zu public/pinnwand.js (ein Block, gemeinsamer Gültigkeitsbereich).
+// Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
+// Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
+PinnwandModul.registrieren('spiele', ctx => {
+  const { $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, nameKey, norm, withNick, fmtWhen, plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, focusTable, openNew, renderMsgHint } = ctx;
   /* ---------- Mitgebrachte Spiele ---------- */
   let games = [], gmLend = false, gmHot = false, gmEdit = '', myInt = null;
   const gErr = m => { $('games-error').textContent = m || ''; };
@@ -23,43 +29,6 @@
   }
   ['brought', 'market', 'inbox'].forEach(k => $('tab-' + k).addEventListener('click', () => setGTab(k)));
 
-  /** Namensfelder für kleine Formulare (Spiele, Flohmarkt) – je nach Namensregel der Con. */
-  function nameInputs(){
-    const m = nameMode(), mk = (ph, max, label, ac) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.placeholder = ph; i.autocomplete = ac || 'off'; i.setAttribute('aria-label', label); return i; };
-    if (m === 'voll') return { nm: mk('Vorname', 20, 'Vorname'), nl: mk('Nachname', 30, 'Nachname'), nick: mk('Nickname (optional)', 8, 'Nickname') };
-    if (m === 'nick') return { nm: mk('Dein Nickname (max. 12 Zeichen)', 12, 'Nickname'), nl: null, nick: null };
-    return { nm: mk('Dein Name (max. 12 Zeichen)', 12, 'Dein Name'), nl: null, nick: mk('Nickname (optional)', 8, 'Nickname') };
-  }
-  async function nameFromInputs(nm, nl){
-    const first = nm.value.trim();
-    if (!first) { nm.focus(); throw new Error(nameMode() === 'nick' ? 'Bitte deinen Nickname eingeben.' : 'Bitte deinen Namen eingeben.'); }
-    if (!nl) return first;
-    const last = nl.value.trim();
-    if (!last) { nl.focus(); throw new Error('Bitte auch deinen Nachnamen eingeben – auf der Pinnwand steht dann z. B. „Anna Al.“.'); }
-    return backend.resolveName(first, last);
-  }
-  /* Wer handelt? Auswahl bei mehreren Personen, sonst Name + PIN direkt im Formular. */
-  function personPicker(box){
-    const mine = backend.myPeople();
-    let who = null, nm = null, nl = null, nick = null, pin = null;
-    if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Als wer?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
-    else if (!mine.length && closedBoard()) { loginPrompt(box, 'Das'); return async () => { throw new Error('Bitte zuerst anmelden (unten „Anmelden“).'); }; }
-    else if (!mine.length) {
-      box.append(el('p', 'help', 'Kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.'));
-      ({ nm, nl, nick } = nameInputs()); pin = pinInput('Deine PIN', '····');
-      const g = el('div', 'gm-tools'); g.append(...[nm, nl, nick].filter(Boolean), pin); box.append(g);
-    } else box.append(el('p', 'help', 'als ' + withNick(mine[0].name, mine[0].nickname)));
-    return async () => {
-      if (who) return who.value;
-      if (mine.length) return mine[0].name;
-      const name = await nameFromInputs(nm, nl);
-      if (!/^\d{4}$/.test(pin.value.trim())) { pin.focus(); throw new Error('Bitte deine PIN (4 Ziffern) eingeben.'); }
-      await backend.ensurePerson(name, pin.value.trim(), nick ? nick.value.trim() : '');
-      lastJson = ''; refresh();
-      return name;
-    };
-  }
-  const claimMsg = e => e.data && e.data.claimName ? '„' + e.data.claimName + '“ wurde ohne Handy eingetragen. Bitte zuerst über „Wiedererkennung & PIN“ übernehmen.' : e.message;
 
   /* ---------- Flohmarkt ---------- */
   let market = {items: [], conditions: []}, mkFree = false, mkCompose = '';
@@ -105,7 +74,7 @@
       if (i.note) row.append(el('p', 'gm-note', i.note));
       it.append(row);
       const acts = el('div', 'gm-owner');
-      if (mine || adminKey) {
+      if (mine || ctx.adminKey) {
         const setSt = (status, label) => btn(label, 'btn-ghost btn-sm', async () => { try { await backend.updateItem(i.id, i.seller.id, {status}); await loadMarket(); } catch (e) { gErr(e.message); } });
         if (i.status !== 'available') acts.append(setSt('available', 'Wieder verfügbar'));
         if (i.status === 'available') acts.append(setSt('reserved', 'Reserviert'));
@@ -246,7 +215,7 @@
           name = await nameFromInputs(nm, nl);
           if (!/^\d{4}$/.test(pin.value.trim())) { pin.focus(); throw new Error('Bitte deine PIN (4 Ziffern) eingeben.'); }
           await backend.ensurePerson(name, pin.value.trim(), nick ? nick.value.trim() : '');
-          lastJson = ''; refresh();
+          ctx.forceRefresh();
         }
         await backend.addGame(name, title.value.trim(), lend.checked, note.value.trim());
         toast('„' + title.value.trim() + '“ eingetragen');
@@ -258,7 +227,7 @@
     box.append(row, note, lab);
   }
   // Geplante (noch nicht vorbeie) Tische mit diesem Spiel
-  const tablesFor = title => tables.filter(t => nameKey(t.spiel) === nameKey(title) && endOf(t) > Date.now()).sort((a, b) => a.startMs - b.startMs);
+  const tablesFor = title => ctx.tables.filter(t => nameKey(t.spiel) === nameKey(title) && endOf(t) > Date.now()).sort((a, b) => a.startMs - b.startMs);
   let gmOpen = '', gmMsg = '';
   function renderGames(){
     const q = norm($('gm-q').value.trim()), list = $('gm-list'); list.replaceChildren();
@@ -323,7 +292,7 @@
           tb.append(r);
         });
         else tb.append(el('p', 'help', 'Noch kein Tisch mit diesem Spiel.'));
-        if (!conOver) tb.append(btn('Tisch mit diesem Spiel eröffnen', 'btn-soft btn-sm', () => { $('gamesmodal').close(); openNew(); $('spiel').value = items[0].title; $('spiel').dispatchEvent(new Event('input', {bubbles: true})); }, 'plus'));
+        if (!ctx.conOver) tb.append(btn('Tisch mit diesem Spiel eröffnen', 'btn-soft btn-sm', () => { $('gamesmodal').close(); openNew(); $('spiel').value = items[0].title; $('spiel').dispatchEvent(new Event('input', {bubbles: true})); }, 'plus'));
         it.append(tb);
       }
       // Mitbringer: je Person eine klare Zeile
@@ -336,7 +305,7 @@
         if (g.note) who.append(el('span', 'gm-note', g.note));
         row.append(who);
         const acts = el('div', 'acts');
-        if (g.mine || adminKey) {
+        if (g.mine || ctx.adminKey) {
           acts.append(btn(g.lendable ? 'Nicht verleihen' : 'Verleihbar', 'btn-ghost btn-sm', async () => {
             try { await backend.updateGame(g.id, g.personId, g.title, !g.lendable, g.note); await loadGames(); } catch (e) { gErr(e.message); }
           }));
@@ -373,3 +342,38 @@
   $('gm-hot').addEventListener('click', () => { gmHot = !gmHot; $('gm-hot').setAttribute('aria-pressed', String(gmHot)); renderGames(); });
   $('open-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
   $('mobile-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
+
+  /* ---------- Nachricht an den Ersteller eines Tisches ---------- */
+  function openHostMsg(t){
+    openGames('inbox');
+    const box = $('inbox-list'), c = el('div', 'gm-add');
+    c.append(el('b', null, 'Nachricht an ' + t.ersteller), el('p', 'help', 'Zum Tisch „' + t.spiel + '“ · ' + DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr. Die Antwort kommt hier unter „Nachrichten“.'));
+    const getName = personPicker(c);
+    const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'z. B. Kann ich auch ohne Regelkenntnis mitspielen?'; ta.setAttribute('aria-label', 'Nachricht an ' + t.ersteller);
+    const send = btn('Senden', 'btn-primary', async () => {
+      gErr(''); send.disabled = true;
+      try {
+        if (!ta.value.trim()) { ta.focus(); throw new Error('Bitte eine Nachricht eingeben.'); }
+        const name = await getName(), mePerson = backend.myPeople().find(p => nameKey(p.name) === nameKey(name));
+        await backend.sendDm(mePerson.id, t.hostId, ta.value.trim(), 'Tisch: ' + t.spiel + ' (' + SHORT[t.tag] + ' ' + t.uhrzeit + ')');
+        toast('Nachricht an ' + t.ersteller + ' gesendet'); await loadInbox();
+      } catch (e) { gErr(claimMsg(e)); }
+      finally { send.disabled = false; }
+    }, 'chat');
+    const wrap = el('div', 'mk-compose'); wrap.append(ta, send); c.append(wrap);
+    setTimeout(() => { box.prepend(c); ta.focus(); }, 400);
+  }
+
+
+  let lastInboxJson = '';
+  /** Nach jedem Abruf der Pinnwand: Punkt für Ungelesenes, offenes Postfach bei neuen Nachrichten neu laden. */
+  function onBoard(){
+    syncMarketDot();
+    if ($('gamesmodal').open && gTab === 'inbox' && String(backend.marketUnread()) !== lastInboxJson) { lastInboxJson = String(backend.marketUnread()); loadInbox(); }
+  }
+  /** Live: neue Nachricht. */
+  function onInbox(){ syncMarketDot(); if ($('gamesmodal').open && gTab === 'inbox') loadInbox(); }
+
+  return { openGames, openHostMsg, syncDot: syncMarketDot, onBoard, onInbox };
+});
+})();

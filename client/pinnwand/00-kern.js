@@ -52,6 +52,26 @@
   /* ---------- Backend: Brücke zur Schnittstelle ---------- */
   const live = true;
   const backend = window.createConBackend(SLUG, { device: () => token, onClosed: gate => showGate(gate) });
+
+  /* ---------- Module der Pinnwand: feste Schnittstelle ----------
+   * Jedes Modul ist eine eigene Datei (public/pinnwand-<datei>.js, Quelle client/pinnwand/modul-<datei>.js) und meldet sich mit
+   *   PinnwandModul.registrieren(id, ctx => ({ …Funktionen… }))
+   * an. Es sieht nur ctx (Werkzeuge, Zugang zur Schnittstelle, lesender Zustand, Aktionen – siehe CTX in 90-start.js), der Kern
+   * ruft es nur über die gemeldeten Funktionen auf (modCall). Fehlt ein Modul (aus oder noch nicht geladen), passiert dort nichts.
+   * Geladen werden Module erst, wenn der Server den Zugang bestätigt hat, und nur die eingeschalteten (loadModules). */
+  const MODS = {}, modWaiting = {};
+  const mod = id => MODS[id] || null;
+  function modCall(id, fn, ...args){ const m = MODS[id]; return m && typeof m[fn] === 'function' ? m[fn](...args) : undefined; }
+  /** fn ausführen, sobald das Modul da ist (z. B. „Spiele & Flohmarkt“ öffnen über #spiele). */
+  function whenModule(id, fn){ if (MODS[id]) fn(MODS[id]); else (modWaiting[id] = modWaiting[id] || []).push(fn); }
+  window.PinnwandModul = Object.freeze({
+    registrieren(id, factory){
+      if (MODS[id] || typeof factory !== 'function') return;
+      try { MODS[id] = factory(CTX) || {}; } catch (e) { console.error('Modul „' + id + '“ konnte nicht starten', e); return; }
+      (modWaiting[id] || []).splice(0).forEach(fn => { try { fn(MODS[id]); } catch (e) { console.error(e); } });
+      if (loaded) { render(); modCall('spiele', 'syncDot'); } // neu zeichnen mit dem Modul (z. B. Essensabfrage, Chat-Knöpfe)
+    },
+  });
   if (!adminKey && backend.isAdminSession()) adminKey = 'admin';
   const asError = e => e instanceof Error ? e : new Error(String((e && e.message) || e));
   const call = async (fn, ...args) => {
@@ -80,7 +100,6 @@
   let todayKey = todayOf();
   let active = todayKey || dayKeys[0], tables = [], lunch = null, loaded = false, lastJson = '', busy = false; // lunch = Mittagessen-Abfrage (oder null)
   let filterFree = false, filterMine = false, query = '';
-  let mealOpen = '', mealMine = {}; const mealShow = new Set(); // Essensabfrage (vor dem ersten Zeichnen anlegen)
   let editing = null, joining = null, commenting = null, managingPeople = null, userPickedDay = false;
   const expanded = new Set();
 
@@ -235,22 +254,10 @@
   function renderNextUp(){ renderNextUpInner(); renderMsgHint(); renderPushHint(); renderMealHint(); }
   function renderMealHint(){
     const old = $('meal-hint'); if (old) old.remove();
-    const done = backend.mealPolls().filter(p => backend.mealAnswered(p.id) && !mealShow.has(p.id)), reg = backend.mealRegistrations();
-    if (!loaded || (!done.length && !reg.length)) return;
-    const row = el('div', 'nu-row'); row.id = 'meal-hint';
-    // Essen aus der Anmeldung: nur anzeigen, nicht noch einmal abfragen
-    reg.forEach(r => {
-      const n = r.days.length, what = !r.meals ? 'ohne Essen'
-        : r.stay === 'night' ? 'Übernachtung mit Essen (' + n + (n === 1 ? ' Nacht)' : ' Nächte)')
-        : 'Tagesgast mit Essen (' + r.days.map(d => SHORT[d] || d.slice(8, 10) + '.' + d.slice(5, 7) + '.').join(', ') + ')';
-      const diet = r.meals && r.diet === 'veg' ? ' · vegetarisch' : r.meals && r.diet === 'vegan' ? ' · vegan' : '';
-      const s = el('span', 'nu-more meal-reg'); s.setAttribute('role', 'note');
-      s.append('🍽️ ' + (reg.length > 1 ? r.name + ' – ' : '') + 'Laut Anmeldung: ' + what + diet);
-      row.append(s);
-    });
-    done.forEach(p => { const b = el('button', 'nu-more'); b.type = 'button'; b.append('🍽️ Essen: meine Auswahl' + (done.length > 1 ? ' (' + p.title + ')' : ''));
-      b.addEventListener('click', () => { mealShow.add(p.id); mealOpen = p.id; render(); const c = document.querySelector('.card[data-meal="' + CSS.escape(p.id) + '"]'); if (c) c.scrollIntoView({block: 'center', behavior: 'smooth'}); }); row.append(b); });
-    const box = $('next-up'); box.hidden = false; box.append(row);
+    if (!loaded) return;
+    const row = modCall('essen', 'hint'); // Modul „Essen“: Essen laut Anmeldung, „Essen: meine Auswahl“
+    if (!row) return;
+    row.id = 'meal-hint'; const box = $('next-up'); box.hidden = false; box.append(row);
   }
   /* ---------- Push: „Benachrichtigen, wenn ich nachrücke“ ---------- */
   const KEY_PUSH = KP + 'push';
@@ -344,7 +351,7 @@
     if (!n || !loaded) return;
     const row = el('div', 'nu-row'); row.id = 'msg-hint';
     const b = el('button', 'nu-more'); b.type = 'button'; b.append(icon('chat'), (n === 1 ? '1 neue Nachricht' : n + ' neue Nachrichten'));
-    b.addEventListener('click', () => openGames('inbox')); row.append(b);
+    b.addEventListener('click', () => modCall('spiele', 'openGames', 'inbox')); row.append(b);
     box.hidden = false; box.prepend(row);
   }
   function renderNextUpInner(){
@@ -504,7 +511,7 @@
 
     if (lunch && !all && active === lunch.tag) list.append(lunchCard(lunch)); // angepinnt, unabhängig von Filtern
     // Essensabfrage: einmal zeigen, bis jemand von diesem Gerät abgeschickt hat (danach über „Essen: meine Auswahl“)
-    backend.mealPolls().filter(p => mealShow.has(p.id) || !backend.mealAnswered(p.id)).forEach(p => list.append(mealCard(p)));
+    (modCall('essen', 'cards') || []).forEach(c => list.append(c)); // Modul „Essen“: Essensabfragen
     if (!data.length) { if (!conOver) list.append(emptyState(dayAll.length > 0)); return; }
 
     // Je volle Stunde eine Gruppe: 17:00 und 17:30 stehen unter „17:00 Uhr“ (jede Karte zeigt ihre eigene Startzeit)
@@ -730,13 +737,13 @@
     }
     // Tisch-Chat für Ersteller und Mitspieler; alle anderen können dem Ersteller schreiben (wenn er ein Handy eingetragen hat)
     if (me || t.own) {
-      if (modOn('chat')) { // Modul „Tisch-Chat“
-        const n = backend.chatUnreadOf(t.id), tot = backend.chatTotalOf(t.id), cb = btn('Chat' + (tot && !n ? ' (' + tot + ')' : ''), 'btn-ghost btn-sm', () => openChat(t), 'chat');
+      if (modOn('chat') && mod('chat')) { // Modul „Tisch-Chat“ (geladen)
+        const n = backend.chatUnreadOf(t.id), tot = backend.chatTotalOf(t.id), cb = btn('Chat' + (tot && !n ? ' (' + tot + ')' : ''), 'btn-ghost btn-sm', () => modCall('chat', 'openChat', t), 'chat');
         if (n) cb.append(el('span', 'chat-n', String(n)));
         actions.append(cb);
       }
-    } else if (t.hostId && !t.hostManual && !conOver) {
-      actions.append(btn('Nachricht an ' + t.ersteller, 'btn-ghost btn-sm', () => openHostMsg(t), 'chat'));
+    } else if (t.hostId && !t.hostManual && !conOver && mod('spiele')) {
+      actions.append(btn('Nachricht an ' + t.ersteller, 'btn-ghost btn-sm', () => modCall('spiele', 'openHostMsg', t), 'chat'));
     }
     if (isQuizName(t.spiel) && t.owner && !t.gruppen) actions.append(btn('Gruppen auslosen','btn-soft btn-sm', () => ownerGroups(t), 'seat'));
     if (t.owner) {
@@ -820,8 +827,8 @@
       syncPins(); syncPush();
       $('status').classList.remove('err');
       $('status-txt').textContent = 'Aktualisiert '+fmtClock(Date.now());
-      syncMarketDot();
-      if ($('gamesmodal').open && gTab === 'inbox' && String(backend.marketUnread()) !== lastInboxJson) { lastInboxJson = String(backend.marketUnread()); loadInbox(); }
+      loadModules(); // Zugang bestätigt: eingeschaltete Module nachladen
+      modCall('spiele', 'onBoard');
       if (manual) toast('Auf dem neuesten Stand');
     } catch (e) {
       if (gateShown || (e && e.data && e.data.closed)) return; // Zugangsseite statt Fehlermeldung
@@ -1271,7 +1278,7 @@
   /* ---------- Spielnamen-Vorschläge (einheitliche Namen = saubere Statistik) ---------- */
   function updateGameList(){
     const seen = new Map();
-    [...tables.map(t => t.spiel), ...(stats ? stats.games.map(g => g.name) : [])].forEach(n => {
+    [...tables.map(t => t.spiel), ...(modCall('statistik', 'gameNames') || [])].forEach(n => {
       const k = norm(n).replace(/[^\p{L}\p{N}]+/gu, ''); if (k && !seen.has(k)) seen.set(k, n);
     });
     $('game-list').replaceChildren(...[...seen.values()].sort((a, b) => a.localeCompare(b, 'de')).map(n => { const o = el('option'); o.value = n; return o; }));
@@ -1342,6 +1349,46 @@
     // Nach dem Einloggen: Seite neu laden (dann mit Anmeldung)
     $('devicemodal').addEventListener('close', () => { if (backend.myPeople().length) location.reload(); });
   }
+
+  /* ---------- Gemeinsame Helfer (auch für Module): Namensfelder, Wer handelt?, Meldungen ---------- */
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  /** Namensfelder für kleine Formulare (Spiele, Flohmarkt) – je nach Namensregel der Con. */
+  function nameInputs(){
+    const m = nameMode(), mk = (ph, max, label, ac) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.placeholder = ph; i.autocomplete = ac || 'off'; i.setAttribute('aria-label', label); return i; };
+    if (m === 'voll') return { nm: mk('Vorname', 20, 'Vorname'), nl: mk('Nachname', 30, 'Nachname'), nick: mk('Nickname (optional)', 8, 'Nickname') };
+    if (m === 'nick') return { nm: mk('Dein Nickname (max. 12 Zeichen)', 12, 'Nickname'), nl: null, nick: null };
+    return { nm: mk('Dein Name (max. 12 Zeichen)', 12, 'Dein Name'), nl: null, nick: mk('Nickname (optional)', 8, 'Nickname') };
+  }
+  async function nameFromInputs(nm, nl){
+    const first = nm.value.trim();
+    if (!first) { nm.focus(); throw new Error(nameMode() === 'nick' ? 'Bitte deinen Nickname eingeben.' : 'Bitte deinen Namen eingeben.'); }
+    if (!nl) return first;
+    const last = nl.value.trim();
+    if (!last) { nl.focus(); throw new Error('Bitte auch deinen Nachnamen eingeben – auf der Pinnwand steht dann z. B. „Anna Al.“.'); }
+    return backend.resolveName(first, last);
+  }
+  /* Wer handelt? Auswahl bei mehreren Personen, sonst Name + PIN direkt im Formular. */
+  function personPicker(box){
+    const mine = backend.myPeople();
+    let who = null, nm = null, nl = null, nick = null, pin = null;
+    if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Als wer?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
+    else if (!mine.length && closedBoard()) { loginPrompt(box, 'Das'); return async () => { throw new Error('Bitte zuerst anmelden (unten „Anmelden“).'); }; }
+    else if (!mine.length) {
+      box.append(el('p', 'help', 'Kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.'));
+      ({ nm, nl, nick } = nameInputs()); pin = pinInput('Deine PIN', '····');
+      const g = el('div', 'gm-tools'); g.append(...[nm, nl, nick].filter(Boolean), pin); box.append(g);
+    } else box.append(el('p', 'help', 'als ' + withNick(mine[0].name, mine[0].nickname)));
+    return async () => {
+      if (who) return who.value;
+      if (mine.length) return mine[0].name;
+      const name = await nameFromInputs(nm, nl);
+      if (!/^\d{4}$/.test(pin.value.trim())) { pin.focus(); throw new Error('Bitte deine PIN (4 Ziffern) eingeben.'); }
+      await backend.ensurePerson(name, pin.value.trim(), nick ? nick.value.trim() : '');
+      lastJson = ''; refresh();
+      return name;
+    };
+  }
+  const claimMsg = e => e.data && e.data.claimName ? '„' + e.data.claimName + '“ wurde ohne Handy eingetragen. Bitte zuerst über „Wiedererkennung & PIN“ übernehmen.' : e.message;
 
   /* ---------- Module der Con: Reiter und Knöpfe ausgeschalteter Module ausblenden ---------- */
   function modOn(id){ const m = backend.modules(); return !m || m[id] !== false; }
@@ -1469,10 +1516,10 @@
     document.body.classList.toggle('over', conOver);
     $('con-over').hidden = !conOver;
     if (loaded) render();
-    if (conOver && modOn('statistik') && !statsAutoOpened && !anyOpen()) { statsAutoOpened = true; openStats(); } // einmal pro Seitenaufruf
+    if (conOver && modOn('statistik') && !statsAutoOpened) { statsAutoOpened = true; whenModule('statistik', m => { if (!anyOpen()) m.open(); }); } // einmal pro Seitenaufruf
   }
   call('getEventInfo').then(applyEventInfo).catch(() => {});
-  $('over-stats').addEventListener('click', () => openStats());
+  $('over-stats').addEventListener('click', () => modCall('statistik', 'open'));
 
   /* ---------- Orga-Modus ---------- */
   function renderOrgaBar(){
@@ -1741,7 +1788,7 @@
   if (location.hash === '#spiele') {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
     // Aus der Verwaltung gekommen: nach dem Schließen wieder dorthin zurück
-    setTimeout(() => { openGames('market'); if (adminKey) $('gamesmodal').addEventListener('close', () => setTimeout(() => { if (!anyOpen()) location.href = VW; }, 0), { once: true }); }, 300);
+    whenModule('spiele', m => setTimeout(() => { m.openGames('market'); if (adminKey) $('gamesmodal').addEventListener('close', () => setTimeout(() => { if (!anyOpen()) location.href = VW; }, 0), { once: true }); }, 300));
   }
   // Link aus der Mail: …/c/<kürzel>#reset=<token> → neue PIN festlegen
   (async () => {

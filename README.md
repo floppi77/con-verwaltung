@@ -33,7 +33,7 @@ Hinweise: Kosten im Free-Plan 0 €. Über den Knopf liegt die Datenbank nicht f
 | --- | --- |
 | Oberfläche (statisch, PWA) | `public/` – direkt von Cloudflare ausgeliefert, kostenlos |
 | API | `src/` – Worker, nur für `/api/*`. Kern direkt in `src/` (Cons, Admins, Mail, Rechte, Modulsystem), je Modul ein Ordner `src/module/<modul>/` (pinnwand, chat, spiele, flohmarkt, statistik, anmeldung, konten, einladungen, rundmail, essen, selbstversorger, rezepte, protokoll) |
-| Pinnwand-Skript | Quellen je Modul in `client/pinnwand/` (Kern, Statistik, Essen, Chat, Spiele & Flohmarkt, Start); `npm run build:pinnwand` fügt sie zu `public/pinnwand.js` zusammen (ein Block wie vorher). `npm run check:js` prüft, dass beides zusammenpasst. |
+| Pinnwand-Skript | Quellen in `client/pinnwand/`: **Kern** (`00-kern.js`, `90-start.js` → `public/pinnwand.js`) und **Module mit fester Schnittstelle** (`modul-chat.js`, `modul-statistik.js`, `modul-essen.js`, `modul-spiele.js` → je `public/pinnwand-<modul>.js`). Ein Modul meldet sich mit `PinnwandModul.registrieren(id, ctx => ({…}))` an und sieht nur `ctx` (Werkzeuge, Schnittstelle, lesender Zustand, Aktionen); der Kern ruft es nur über die gemeldeten Funktionen auf. Der Kern lädt Module erst nach bestätigtem Zugang und nur, wenn sie an sind. `npm run build:pinnwand` baut, `npm run check:js` prüft Aktualität, Syntax und unbekannte Namen. |
 | Datenbank | D1, Schema in `migrations/` |
 | Live-Verbindung je Con | Durable Object `ConHub` (`src/module/pinnwand/hub.ts`, ab Phase 4) |
 

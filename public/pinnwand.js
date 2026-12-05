@@ -1,7 +1,8 @@
-// ERZEUGT aus client/pinnwand/*.js mit tools/pinnwand-bauen.mjs – nicht von Hand ändern.
-// Spieltisch-Pinnwand: Oberfläche (/c/<kürzel>), spricht über die Brücke con-api.js mit der Schnittstelle.
+// ERZEUGT aus client/pinnwand/ mit tools/pinnwand-bauen.mjs – nicht von Hand ändern.
+// Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
+  const PINNWAND_BUILD = 'e0daf2af08da';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -56,6 +57,26 @@
   /* ---------- Backend: Brücke zur Schnittstelle ---------- */
   const live = true;
   const backend = window.createConBackend(SLUG, { device: () => token, onClosed: gate => showGate(gate) });
+
+  /* ---------- Module der Pinnwand: feste Schnittstelle ----------
+   * Jedes Modul ist eine eigene Datei (public/pinnwand-<datei>.js, Quelle client/pinnwand/modul-<datei>.js) und meldet sich mit
+   *   PinnwandModul.registrieren(id, ctx => ({ …Funktionen… }))
+   * an. Es sieht nur ctx (Werkzeuge, Zugang zur Schnittstelle, lesender Zustand, Aktionen – siehe CTX in 90-start.js), der Kern
+   * ruft es nur über die gemeldeten Funktionen auf (modCall). Fehlt ein Modul (aus oder noch nicht geladen), passiert dort nichts.
+   * Geladen werden Module erst, wenn der Server den Zugang bestätigt hat, und nur die eingeschalteten (loadModules). */
+  const MODS = {}, modWaiting = {};
+  const mod = id => MODS[id] || null;
+  function modCall(id, fn, ...args){ const m = MODS[id]; return m && typeof m[fn] === 'function' ? m[fn](...args) : undefined; }
+  /** fn ausführen, sobald das Modul da ist (z. B. „Spiele & Flohmarkt“ öffnen über #spiele). */
+  function whenModule(id, fn){ if (MODS[id]) fn(MODS[id]); else (modWaiting[id] = modWaiting[id] || []).push(fn); }
+  window.PinnwandModul = Object.freeze({
+    registrieren(id, factory){
+      if (MODS[id] || typeof factory !== 'function') return;
+      try { MODS[id] = factory(CTX) || {}; } catch (e) { console.error('Modul „' + id + '“ konnte nicht starten', e); return; }
+      (modWaiting[id] || []).splice(0).forEach(fn => { try { fn(MODS[id]); } catch (e) { console.error(e); } });
+      if (loaded) { render(); modCall('spiele', 'syncDot'); } // neu zeichnen mit dem Modul (z. B. Essensabfrage, Chat-Knöpfe)
+    },
+  });
   if (!adminKey && backend.isAdminSession()) adminKey = 'admin';
   const asError = e => e instanceof Error ? e : new Error(String((e && e.message) || e));
   const call = async (fn, ...args) => {
@@ -84,7 +105,6 @@
   let todayKey = todayOf();
   let active = todayKey || dayKeys[0], tables = [], lunch = null, loaded = false, lastJson = '', busy = false; // lunch = Mittagessen-Abfrage (oder null)
   let filterFree = false, filterMine = false, query = '';
-  let mealOpen = '', mealMine = {}; const mealShow = new Set(); // Essensabfrage (vor dem ersten Zeichnen anlegen)
   let editing = null, joining = null, commenting = null, managingPeople = null, userPickedDay = false;
   const expanded = new Set();
 
@@ -239,22 +259,10 @@
   function renderNextUp(){ renderNextUpInner(); renderMsgHint(); renderPushHint(); renderMealHint(); }
   function renderMealHint(){
     const old = $('meal-hint'); if (old) old.remove();
-    const done = backend.mealPolls().filter(p => backend.mealAnswered(p.id) && !mealShow.has(p.id)), reg = backend.mealRegistrations();
-    if (!loaded || (!done.length && !reg.length)) return;
-    const row = el('div', 'nu-row'); row.id = 'meal-hint';
-    // Essen aus der Anmeldung: nur anzeigen, nicht noch einmal abfragen
-    reg.forEach(r => {
-      const n = r.days.length, what = !r.meals ? 'ohne Essen'
-        : r.stay === 'night' ? 'Übernachtung mit Essen (' + n + (n === 1 ? ' Nacht)' : ' Nächte)')
-        : 'Tagesgast mit Essen (' + r.days.map(d => SHORT[d] || d.slice(8, 10) + '.' + d.slice(5, 7) + '.').join(', ') + ')';
-      const diet = r.meals && r.diet === 'veg' ? ' · vegetarisch' : r.meals && r.diet === 'vegan' ? ' · vegan' : '';
-      const s = el('span', 'nu-more meal-reg'); s.setAttribute('role', 'note');
-      s.append('🍽️ ' + (reg.length > 1 ? r.name + ' – ' : '') + 'Laut Anmeldung: ' + what + diet);
-      row.append(s);
-    });
-    done.forEach(p => { const b = el('button', 'nu-more'); b.type = 'button'; b.append('🍽️ Essen: meine Auswahl' + (done.length > 1 ? ' (' + p.title + ')' : ''));
-      b.addEventListener('click', () => { mealShow.add(p.id); mealOpen = p.id; render(); const c = document.querySelector('.card[data-meal="' + CSS.escape(p.id) + '"]'); if (c) c.scrollIntoView({block: 'center', behavior: 'smooth'}); }); row.append(b); });
-    const box = $('next-up'); box.hidden = false; box.append(row);
+    if (!loaded) return;
+    const row = modCall('essen', 'hint'); // Modul „Essen“: Essen laut Anmeldung, „Essen: meine Auswahl“
+    if (!row) return;
+    row.id = 'meal-hint'; const box = $('next-up'); box.hidden = false; box.append(row);
   }
   /* ---------- Push: „Benachrichtigen, wenn ich nachrücke“ ---------- */
   const KEY_PUSH = KP + 'push';
@@ -348,7 +356,7 @@
     if (!n || !loaded) return;
     const row = el('div', 'nu-row'); row.id = 'msg-hint';
     const b = el('button', 'nu-more'); b.type = 'button'; b.append(icon('chat'), (n === 1 ? '1 neue Nachricht' : n + ' neue Nachrichten'));
-    b.addEventListener('click', () => openGames('inbox')); row.append(b);
+    b.addEventListener('click', () => modCall('spiele', 'openGames', 'inbox')); row.append(b);
     box.hidden = false; box.prepend(row);
   }
   function renderNextUpInner(){
@@ -508,7 +516,7 @@
 
     if (lunch && !all && active === lunch.tag) list.append(lunchCard(lunch)); // angepinnt, unabhängig von Filtern
     // Essensabfrage: einmal zeigen, bis jemand von diesem Gerät abgeschickt hat (danach über „Essen: meine Auswahl“)
-    backend.mealPolls().filter(p => mealShow.has(p.id) || !backend.mealAnswered(p.id)).forEach(p => list.append(mealCard(p)));
+    (modCall('essen', 'cards') || []).forEach(c => list.append(c)); // Modul „Essen“: Essensabfragen
     if (!data.length) { if (!conOver) list.append(emptyState(dayAll.length > 0)); return; }
 
     // Je volle Stunde eine Gruppe: 17:00 und 17:30 stehen unter „17:00 Uhr“ (jede Karte zeigt ihre eigene Startzeit)
@@ -734,13 +742,13 @@
     }
     // Tisch-Chat für Ersteller und Mitspieler; alle anderen können dem Ersteller schreiben (wenn er ein Handy eingetragen hat)
     if (me || t.own) {
-      if (modOn('chat')) { // Modul „Tisch-Chat“
-        const n = backend.chatUnreadOf(t.id), tot = backend.chatTotalOf(t.id), cb = btn('Chat' + (tot && !n ? ' (' + tot + ')' : ''), 'btn-ghost btn-sm', () => openChat(t), 'chat');
+      if (modOn('chat') && mod('chat')) { // Modul „Tisch-Chat“ (geladen)
+        const n = backend.chatUnreadOf(t.id), tot = backend.chatTotalOf(t.id), cb = btn('Chat' + (tot && !n ? ' (' + tot + ')' : ''), 'btn-ghost btn-sm', () => modCall('chat', 'openChat', t), 'chat');
         if (n) cb.append(el('span', 'chat-n', String(n)));
         actions.append(cb);
       }
-    } else if (t.hostId && !t.hostManual && !conOver) {
-      actions.append(btn('Nachricht an ' + t.ersteller, 'btn-ghost btn-sm', () => openHostMsg(t), 'chat'));
+    } else if (t.hostId && !t.hostManual && !conOver && mod('spiele')) {
+      actions.append(btn('Nachricht an ' + t.ersteller, 'btn-ghost btn-sm', () => modCall('spiele', 'openHostMsg', t), 'chat'));
     }
     if (isQuizName(t.spiel) && t.owner && !t.gruppen) actions.append(btn('Gruppen auslosen','btn-soft btn-sm', () => ownerGroups(t), 'seat'));
     if (t.owner) {
@@ -824,8 +832,8 @@
       syncPins(); syncPush();
       $('status').classList.remove('err');
       $('status-txt').textContent = 'Aktualisiert '+fmtClock(Date.now());
-      syncMarketDot();
-      if ($('gamesmodal').open && gTab === 'inbox' && String(backend.marketUnread()) !== lastInboxJson) { lastInboxJson = String(backend.marketUnread()); loadInbox(); }
+      loadModules(); // Zugang bestätigt: eingeschaltete Module nachladen
+      modCall('spiele', 'onBoard');
       if (manual) toast('Auf dem neuesten Stand');
     } catch (e) {
       if (gateShown || (e && e.data && e.data.closed)) return; // Zugangsseite statt Fehlermeldung
@@ -1275,7 +1283,7 @@
   /* ---------- Spielnamen-Vorschläge (einheitliche Namen = saubere Statistik) ---------- */
   function updateGameList(){
     const seen = new Map();
-    [...tables.map(t => t.spiel), ...(stats ? stats.games.map(g => g.name) : [])].forEach(n => {
+    [...tables.map(t => t.spiel), ...(modCall('statistik', 'gameNames') || [])].forEach(n => {
       const k = norm(n).replace(/[^\p{L}\p{N}]+/gu, ''); if (k && !seen.has(k)) seen.set(k, n);
     });
     $('game-list').replaceChildren(...[...seen.values()].sort((a, b) => a.localeCompare(b, 'de')).map(n => { const o = el('option'); o.value = n; return o; }));
@@ -1346,6 +1354,46 @@
     // Nach dem Einloggen: Seite neu laden (dann mit Anmeldung)
     $('devicemodal').addEventListener('close', () => { if (backend.myPeople().length) location.reload(); });
   }
+
+  /* ---------- Gemeinsame Helfer (auch für Module): Namensfelder, Wer handelt?, Meldungen ---------- */
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  /** Namensfelder für kleine Formulare (Spiele, Flohmarkt) – je nach Namensregel der Con. */
+  function nameInputs(){
+    const m = nameMode(), mk = (ph, max, label, ac) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.placeholder = ph; i.autocomplete = ac || 'off'; i.setAttribute('aria-label', label); return i; };
+    if (m === 'voll') return { nm: mk('Vorname', 20, 'Vorname'), nl: mk('Nachname', 30, 'Nachname'), nick: mk('Nickname (optional)', 8, 'Nickname') };
+    if (m === 'nick') return { nm: mk('Dein Nickname (max. 12 Zeichen)', 12, 'Nickname'), nl: null, nick: null };
+    return { nm: mk('Dein Name (max. 12 Zeichen)', 12, 'Dein Name'), nl: null, nick: mk('Nickname (optional)', 8, 'Nickname') };
+  }
+  async function nameFromInputs(nm, nl){
+    const first = nm.value.trim();
+    if (!first) { nm.focus(); throw new Error(nameMode() === 'nick' ? 'Bitte deinen Nickname eingeben.' : 'Bitte deinen Namen eingeben.'); }
+    if (!nl) return first;
+    const last = nl.value.trim();
+    if (!last) { nl.focus(); throw new Error('Bitte auch deinen Nachnamen eingeben – auf der Pinnwand steht dann z. B. „Anna Al.“.'); }
+    return backend.resolveName(first, last);
+  }
+  /* Wer handelt? Auswahl bei mehreren Personen, sonst Name + PIN direkt im Formular. */
+  function personPicker(box){
+    const mine = backend.myPeople();
+    let who = null, nm = null, nl = null, nick = null, pin = null;
+    if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Als wer?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
+    else if (!mine.length && closedBoard()) { loginPrompt(box, 'Das'); return async () => { throw new Error('Bitte zuerst anmelden (unten „Anmelden“).'); }; }
+    else if (!mine.length) {
+      box.append(el('p', 'help', 'Kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.'));
+      ({ nm, nl, nick } = nameInputs()); pin = pinInput('Deine PIN', '····');
+      const g = el('div', 'gm-tools'); g.append(...[nm, nl, nick].filter(Boolean), pin); box.append(g);
+    } else box.append(el('p', 'help', 'als ' + withNick(mine[0].name, mine[0].nickname)));
+    return async () => {
+      if (who) return who.value;
+      if (mine.length) return mine[0].name;
+      const name = await nameFromInputs(nm, nl);
+      if (!/^\d{4}$/.test(pin.value.trim())) { pin.focus(); throw new Error('Bitte deine PIN (4 Ziffern) eingeben.'); }
+      await backend.ensurePerson(name, pin.value.trim(), nick ? nick.value.trim() : '');
+      lastJson = ''; refresh();
+      return name;
+    };
+  }
+  const claimMsg = e => e.data && e.data.claimName ? '„' + e.data.claimName + '“ wurde ohne Handy eingetragen. Bitte zuerst über „Wiedererkennung & PIN“ übernehmen.' : e.message;
 
   /* ---------- Module der Con: Reiter und Knöpfe ausgeschalteter Module ausblenden ---------- */
   function modOn(id){ const m = backend.modules(); return !m || m[id] !== false; }
@@ -1473,10 +1521,10 @@
     document.body.classList.toggle('over', conOver);
     $('con-over').hidden = !conOver;
     if (loaded) render();
-    if (conOver && modOn('statistik') && !statsAutoOpened && !anyOpen()) { statsAutoOpened = true; openStats(); } // einmal pro Seitenaufruf
+    if (conOver && modOn('statistik') && !statsAutoOpened) { statsAutoOpened = true; whenModule('statistik', m => { if (!anyOpen()) m.open(); }); } // einmal pro Seitenaufruf
   }
   call('getEventInfo').then(applyEventInfo).catch(() => {});
-  $('over-stats').addEventListener('click', () => openStats());
+  $('over-stats').addEventListener('click', () => modCall('statistik', 'open'));
 
   /* ---------- Orga-Modus ---------- */
   function renderOrgaBar(){
@@ -1745,7 +1793,7 @@
   if (location.hash === '#spiele') {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
     // Aus der Verwaltung gekommen: nach dem Schließen wieder dorthin zurück
-    setTimeout(() => { openGames('market'); if (adminKey) $('gamesmodal').addEventListener('close', () => setTimeout(() => { if (!anyOpen()) location.href = VW; }, 0), { once: true }); }, 300);
+    whenModule('spiele', m => setTimeout(() => { m.openGames('market'); if (adminKey) $('gamesmodal').addEventListener('close', () => setTimeout(() => { if (!anyOpen()) location.href = VW; }, 0), { once: true }); }, 300));
   }
   // Link aus der Mail: …/c/<kürzel>#reset=<token> → neue PIN festlegen
   (async () => {
@@ -2050,746 +2098,37 @@
   $('mobile-mine').addEventListener('click', toggleMine);
   const bar = $('bar'); new IntersectionObserver(([e]) => bar.classList.toggle('stuck', e.intersectionRatio < 1), {threshold:[1], rootMargin:'-1px 0px 0px 0px'}).observe(bar);
 
-  // ===== 10-statistik.js =====
-  /* ---------- Statistik ---------- */
-  const ST_VIEWS = [['overview','Überblick'], ['games','Spiele'], ['people','Personen']];
-  let stAgg = null, stats = null, statsLoading = false, stView = 'overview', stDay = 'all', stPlanned = false, stQuery = '';
-  const stOpen = new Set();
-  const fmtDay = ms => { const d = new Date(ms); return ['So','Mo','Di','Mi','Do','Fr','Sa'][new Date(d.toLocaleString('en-US', {timeZone:'Europe/Berlin'})).getDay()] + ' ' + d.toLocaleDateString('de-DE', {timeZone:'Europe/Berlin', day:'2-digit', month:'2-digit'}); };
-  const fmtTime = ms => new Date(ms).toLocaleTimeString('de-DE', {timeZone:'Europe/Berlin', hour:'2-digit', minute:'2-digit'});
-  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
-  const inc = (map, k, n = 1) => map.set(k, (map.get(k) || 0) + n);
-  const pName = i => stats.people[i].name;
-
-  function openStats(){
-    $('statsmodal').showModal(); renderStats(); loadStats(false);
-  }
-  async function loadStats(manual){
-    if (statsLoading) return;
-    statsLoading = true; $('stats-refresh').classList.add('loading');
-    if (!stats) renderStats();
-    try { stats = await call('getStats', auth()); updateGameList(); if (manual) toast('Statistik aktualisiert'); }
-    catch (e) { toast('Statistik konnte nicht geladen werden: ' + e.message, true); }
-    finally { statsLoading = false; $('stats-refresh').classList.remove('loading'); if ($('statsmodal').open) renderStats(); }
-  }
-  $('open-stats').addEventListener('click', openStats);
-
-  $('mobile-stats').addEventListener('click', openStats);
-  $('stats-refresh').addEventListener('click', () => loadStats(true));
-
-  function segButtons(box, items, current, onPick){
-    box.replaceChildren(...items.map(([k, label]) => {
-      const b = el('button', null, label); b.type = 'button'; b.setAttribute('aria-pressed', String(k === current));
-      b.addEventListener('click', () => onPick(k)); return b;
-    }));
-  }
-
-  function aggregate(){
-    const now = Date.now();
-    const inDay = stats.matches.filter(m => m.n > 0 && (stDay === 'all' || m.tag === stDay)).map(m => Object.assign({}, m, {planned: m.startMs > now}));
-    const M = inDay.filter(m => stPlanned || !m.planned);
-    const games = new Map(), people = new Map(), days = new Map(), rooms = new Map(), hours = new Map(), hosts = new Map();
-    const G = i => { if (!games.has(i)) games.set(i, {i, name: stats.games[i].name, count:0, seats:0, players:new Map(), matches:[]}); return games.get(i); };
-    const P = i => { if (!people.has(i)) people.set(i, {i, name: pName(i), me: stats.people[i].me, count:0, hosted:0, games:new Map(), matches:[]}); return people.get(i); };
-    M.forEach(m => {
-      const g = G(m.g); g.count++; g.seats += m.n; g.matches.push(m);
-      m.p.forEach(pi => { const p = P(pi); p.count++; p.matches.push(m); inc(p.games, m.g); inc(g.players, pi); });
-      inc(days, m.tag); inc(rooms, m.raum || '–'); inc(hours, m.uhrzeit === '24:00' ? '24' : m.uhrzeit.slice(0, 2));
-      if (m.host >= 0) inc(hosts, m.host);
-    });
-    hosts.forEach((n, pi) => { if (people.has(pi)) people.get(pi).hosted = n; });
-    // Spielpaare: wer saß wie oft zusammen am Tisch (ohne Kneipenquiz und Runden über 12 Personen).
-    const pairs = new Map();
-    M.forEach(m => {
-      if (m.p.length < 2 || m.n > 12 || isQuizName(stats.games[m.g].name)) return;
-      for (let a = 0; a < m.p.length; a++) for (let b = a + 1; b < m.p.length; b++) {
-        const x = Math.min(m.p[a], m.p[b]), y = Math.max(m.p[a], m.p[b]);
-        inc(pairs, x + '|' + y);
-      }
-    });
-    const ranked = (arr, val, sec) => {
-      arr.sort((a, b) => val(b) - val(a) || sec(b) - sec(a) || a.name.localeCompare(b.name, 'de'));
-      arr.forEach((x, i) => { x.rank = i && val(arr[i-1]) === val(x) ? arr[i-1].rank : i + 1; });
-      return arr;
-    };
-    return {
-      M, plannedCount: inDay.filter(m => m.planned).length,
-      games: ranked([...games.values()], x => x.count, x => x.seats),
-      people: ranked([...people.values()], x => x.count, x => x.games.size),
-      days, rooms, hours, hosts, pairs, seats: M.reduce((s, m) => s + m.n, 0)
-    };
-  }
-
-  function stEmpty(emoji, title, text, action){
-    const e = el('div', 'st-empty'); e.append(el('div', 'big', emoji), el('h3', null, title), el('p', null, text));
-    if (action) e.append(action);
-    return e;
-  }
-  function section(title, ...children){ const s = el('section', 'st-sec'); s.append(el('h3', 'st-h', title), ...children); return s; }
-  function hbars(entries){
-    const max = Math.max(1, ...entries.map(e => e[1])), box = el('div', 'hbars');
-    entries.forEach(([label, v]) => {
-      const r = el('div', 'hbar'); const tr = el('div', 'track'); const f = el('div'); f.style.width = (100 * v / max) + '%'; tr.append(f);
-      r.append(el('span', 'lab', label), tr, el('span', 'v', v)); box.append(r);
-    });
-    return box;
-  }
-  const topOf = (arr, val) => { if (!arr.length) return null; const best = val(arr[0]); const all = arr.filter(x => val(x) === best); return {best, names: all.slice(0, 3).map(x => x.name).join(', ') + (all.length > 3 ? ' +' + (all.length - 3) : '')}; };
-  function hl(emoji, label, main, sub){
-    const d = el('div', 'hl-item'); const t = el('div', 'hl-txt');
-    t.append(el('small', null, label), el('b', null, main)); if (sub) t.append(' · ' + sub);
-    d.append(el('span', 'hl-emoji', emoji), t); return d;
-  }
-
-  function renderStats(){
-    segButtons($('st-views'), ST_VIEWS, stView, k => { stView = k; stQuery = ''; renderStats(); $('st-body').scrollTop = 0; });
-    segButtons($('st-days'), [['all', 'Alle'], ...dayKeys.map(k => [k, SHORT[k]])], stDay, k => { stDay = k; renderStats(); });
-    const body = $('st-body'); body.replaceChildren();
-    if (!stats) {
-      if (statsLoading) { const sk = el('div', 'st-sec'); [['100%', 70], ['100%', 120], ['70%', 18], ['100%', 160]].forEach(([w, h]) => { const s = el('div', 'sk'); s.style.width = w; s.style.height = h + 'px'; sk.append(s); }); body.append(sk); }
-      else body.append(stEmpty('📊', 'Statistik nicht geladen', 'Bitte prüfe die Verbindung und versuche es erneut.', btn('Erneut laden', 'btn-soft', () => loadStats(true), 'refresh')));
-      return;
-    }
-    $('stats-sub').textContent = fmtDay(stats.fromMs) + ' – ' + fmtDay(stats.toMs - 1) + ' · Stand ' + fmtTime(stats.now);
-    const a = aggregate(); stAgg = a;
-
-    // Geplante Partien zählen erst ab Startzeit – optional zuschaltbar.
-    if (a.plannedCount || stPlanned) {
-      const top = el('div', 'st-top');
-      const chip = el('button', 'chip'); chip.type = 'button'; chip.setAttribute('aria-pressed', String(stPlanned));
-      chip.append(icon(stPlanned ? 'check' : 'clock'), stPlanned ? 'Geplante Partien mitgezählt' : 'Geplante mitzählen (' + a.plannedCount + ')');
-      chip.addEventListener('click', () => { stPlanned = !stPlanned; renderStats(); });
-      top.append(chip); body.append(top);
-    }
-    if (!a.M.length) {
-      const dayTxt = stDay === 'all' ? '' : ' am ' + DAYS[stDay];
-      body.append(a.plannedCount && !stPlanned
-        ? stEmpty('⏳', 'Noch keine Partie gestartet' + dayTxt, 'Gezählt wird ab der Startzeit. ' + plural(a.plannedCount, 'Partie ist', 'Partien sind') + ' schon geplant.', btn('Geplante anzeigen', 'btn-soft', () => { stPlanned = true; renderStats(); }, 'clock'))
-        : stEmpty('🎲', 'Noch keine Partien' + dayTxt, 'Sobald Spieltische eröffnet und gespielt werden, erscheint hier die Auswertung.'));
-      return;
-    }
-    if (stView === 'overview') renderOverview(body, a); else renderRanking(body, a, stView);
-  }
-
-  function renderOverview(body, a){
-    const me = a.people.find(p => p.me);
-    if (me) {
-      const b = el('button', 'st-me'); b.type = 'button';
-      const t = el('span'); t.append('Deine Con: ', el('b', null, plural(me.count, 'Partie', 'Partien')), ', ', el('b', null, plural(me.games.size, 'Spiel', 'Spiele')), ' · Platz ' + me.rank + ' von ' + a.people.length + (me.hosted ? ' · ' + plural(me.hosted, 'Tisch', 'Tische') + ' eröffnet' : ''));
-      b.append(el('span', 'big', '🎉'), t);
-      b.addEventListener('click', () => { stView = 'people'; stQuery = ''; stOpen.add('p' + me.i); renderStats(); const n = $('st-body').querySelector('.rk.me'); if (n) n.scrollIntoView({block:'center'}); });
-      body.append(b);
-    }
-    const kpis = el('div', 'kpis');
-    [[a.M.length, a.M.length === 1 ? 'Partie' : 'Partien'], [a.games.length, a.games.length === 1 ? 'Spiel' : 'Spiele'], [a.people.length, a.people.length === 1 ? 'Person' : 'Personen'], [a.seats, 'Plätze belegt']]
-      .forEach(([v, l]) => { const k = el('div', 'kpi'); k.append(el('b', null, v), el('span', null, l)); kpis.append(k); });
-    body.append(kpis);
-
-    const h = el('div', 'hl');
-    const tg = topOf(a.games, x => x.count); if (tg) h.append(hl('🏆', 'Meistgespielt', tg.names, plural(tg.best, 'Partie', 'Partien')));
-    const tp = topOf(a.people, x => x.count); if (tp) h.append(hl('🎲', 'Meiste Partien', tp.names, plural(tp.best, 'Partie', 'Partien')));
-    const variety = topOf(a.people.slice().sort((x, y) => y.games.size - x.games.size || x.name.localeCompare(y.name, 'de')), x => x.games.size);
-    if (variety && variety.best > 1) h.append(hl('🧭', 'Meiste verschiedene Spiele', variety.names, plural(variety.best, 'Spiel', 'Spiele')));
-    const big = a.M.reduce((m, x) => x.n > m.n ? x : m, a.M[0]);
-    h.append(hl('👥', 'Größte Runde', stats.games[big.g].name, plural(big.n, 'Person', 'Personen') + ', ' + SHORT[big.tag] + ' ' + big.uhrzeit));
-    const hosts = [...a.hosts].map(([i, n]) => ({name: pName(i), n})).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name, 'de'));
-    const th = topOf(hosts, x => x.n); if (th) h.append(hl('🎩', 'Meiste Tische eröffnet', th.names, plural(th.best, 'Tisch', 'Tische')));
-    const duos = [...a.pairs].filter(([, n]) => n >= 2).sort((x, y) => y[1] - x[1]).map(([k, n]) => { const [i, j] = k.split('|').map(Number); return {name: pName(i) + ' & ' + pName(j), n}; });
-    const duo = topOf(duos, x => x.n); if (duo) h.append(hl('🤝', 'Bestes Duo', duo.names, plural(duo.best, 'Partie', 'Partien') + ' zusammen'));
-    const hour = [...a.hours].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0];
-    if (hour) h.append(hl('🕗', 'Beliebteste Startzeit', Number(hour[0]) + ' Uhr', plural(hour[1], 'Partie', 'Partien')));
-    const room = [...a.rooms].sort((x, y) => y[1] - x[1])[0];
-    if (room && a.rooms.size > 1) h.append(hl('📍', 'Beliebtester Raum', room[0], plural(room[1], 'Partie', 'Partien')));
-    body.append(section('Highlights', h));
-
-    if (stDay === 'all') body.append(section('Partien pro Tag', hbars(dayKeys.map(k => [DAYS[k], a.days.get(k) || 0]))));
-    body.append(section('Startzeiten', hbars([...a.hours].sort((x, y) => x[0].localeCompare(y[0])).map(([k, v]) => [Number(k) + ' Uhr', v]))));
-    if (a.rooms.size > 1) body.append(section('Räume', hbars([...a.rooms].sort((x, y) => y[1] - x[1]))));
-    body.append(section('Top 5 Spiele', hbars(a.games.slice(0, 5).map(g => [g.name, g.count]))));
-    if (duos.length) body.append(section('Häufigste Spielpaare', hbars(duos.slice(0, 5).map(d => [d.name, d.n]))));
-    body.append(el('p', 'st-note', 'Gezählt werden Partien ab ihrer Startzeit mit mindestens einer angemeldeten Person; gelöschte Tische zählen nicht. Spiele und Personen werden über den Namen zusammengefasst, Groß-/Kleinschreibung und Satzzeichen spielen keine Rolle.'));
-  }
-
-  function renderRanking(body, a, view){
-    const isGames = view === 'games', items = isGames ? a.games : a.people;
-    const s = el('div', 'search');
-    const inp = el('input'); inp.type = 'search'; inp.placeholder = isGames ? 'Spiel suchen' : 'Name suchen'; inp.value = stQuery;
-    inp.setAttribute('aria-label', inp.placeholder); inp.autocomplete = 'off'; inp.setAttribute('enterkeyhint', 'search');
-    s.append(icon('search'), inp);
-    const list = el('ul', 'rank');
-    const draw = () => {
-      const q = norm(stQuery), max = Math.max(1, ...items.map(x => x.count));
-      const shown = items.filter(x => !q || norm(x.name).includes(q));
-      list.replaceChildren(...shown.map(x => rankRow(x, max, isGames)));
-      if (!shown.length) list.append(el('li', 'st-note', 'Nichts gefunden.'));
-    };
-    inp.addEventListener('input', () => { stQuery = inp.value; draw(); });
-    draw();
-    body.append(s, el('p', 'st-note', isGames
-      ? plural(items.length, 'Spiel', 'Spiele') + ' · antippen zeigt, wer wie oft mitgespielt hat.'
-      : plural(items.length, 'Person', 'Personen') + ' · antippen zeigt, wer welche Spiele gespielt hat.'), list);
-  }
-
-  function matchLine(m, isGames, selfIdx){
-    const li = el('li'); li.append(el('b', null, SHORT[m.tag] + ' ' + m.uhrzeit), ' · ');
-    if (isGames) {
-      const names = m.p.map(pName), more = names.length > 8 ? ' +' + (names.length - 8) : '';
-      li.append(names.slice(0, 8).join(', ') + more);
-    } else {
-      li.append(stats.games[m.g].name + (m.host === selfIdx ? ' (eröffnet)' : ''));
-    }
-    if (m.raum) li.append(' · ' + m.raum);
-    if (m.planned) li.append(el('span', 'plan', 'geplant'));
-    return li;
-  }
-
-  function rankRow(x, max, isGames){
-    const key = (isGames ? 'g' : 'p') + x.i, open = stOpen.has(key);
-    const li = el('li', 'rk' + (x.me ? ' me' : ''));
-    const b = el('button', 'rk-btn'); b.type = 'button'; b.setAttribute('aria-expanded', String(open));
-    const medal = ['🥇', '🥈', '🥉'][x.rank - 1];
-    const nm = el('span', 'rk-name', x.name); if (x.me) nm.append(el('span', 'p-tag', 'DU'));
-    const val = el('span', 'rk-val'); val.append(String(x.count), el('small', null, isGames ? '×' : (x.count === 1 ? 'Partie' : 'Partien')));
-    const chev = icon('chev'); chev.setAttribute('class', 'i rk-chev');
-    const sub = isGames
-      ? plural(x.players.size, 'Person', 'Personen') + ' · ' + plural(x.seats, 'Platz', 'Plätze') + ' belegt'
-      : plural(x.games.size, 'Spiel', 'verschiedene Spiele') + (x.hosted ? ' · ' + plural(x.hosted, 'Tisch', 'Tische') + ' eröffnet' : '');
-    const bar = el('span', 'rk-bar'); const f = el('span'); f.style.width = (100 * x.count / max) + '%'; bar.append(f);
-    b.append(el('span', 'rk-n' + (medal ? ' top' : ''), medal || x.rank + '.'), nm, val, chev, el('span', 'rk-sub', sub), bar);
-    b.addEventListener('click', () => {
-      open ? stOpen.delete(key) : stOpen.add(key);
-      const n = rankRow(x, max, isGames); li.replaceWith(n); n.querySelector('.rk-btn').focus({preventScroll:true});
-    });
-    li.append(b);
-    if (open) {
-      const more = el('div', 'rk-more');
-      const chips = el('div', 'tchips');
-      const counts = [...(isGames ? x.players : x.games)].sort((p, q) => q[1] - p[1] || (isGames ? pName(p[0]) : stats.games[p[0]].name).localeCompare(isGames ? pName(q[0]) : stats.games[q[0]].name, 'de'));
-      counts.forEach(([i, n]) => {
-        const c = el('span', 'tchip' + (isGames && stats.people[i].me ? ' me' : ''), isGames ? pName(i) : stats.games[i].name);
-        if (n > 1) c.append(el('em', null, n + '×'));
-        chips.append(c);
-      });
-      const ml = el('ul', 'mlist'); x.matches.forEach(m => ml.append(matchLine(m, isGames, x.i)));
-      more.append(el('h4', null, isGames ? 'Gespielt von' : 'Gespielte Spiele'), chips);
-      if (!isGames) {
-        const mates = [...stAgg.pairs].map(([k, n]) => { const [i, j] = k.split('|').map(Number); return i === x.i ? [j, n] : j === x.i ? [i, n] : null; })
-          .filter(Boolean).sort((p, q) => q[1] - p[1] || pName(p[0]).localeCompare(pName(q[0]), 'de')).slice(0, 6);
-        if (mates.length) {
-          const mc = el('div', 'tchips');
-          mates.forEach(([i, n]) => { const c = el('span', 'tchip' + (stats.people[i].me ? ' me' : ''), pName(i)); if (n > 1) c.append(el('em', null, n + '×')); mc.append(c); });
-          more.append(el('h4', null, 'Am häufigsten zusammen mit'), mc);
-        }
-      }
-      more.append(el('h4', null, 'Partien'), ml);
-      li.append(more);
-    }
-    return li;
-  }
-
-  // ===== 20-essen.js =====
-  /* ---------- Essensabfragen ---------- */
-  const MEAL = {ganztag: 'Ganzer Tag', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen'};
-  const DIET = {normal: 'normal', veg: 'vegetarisch', vegan: 'vegan'};
-  const mealCount = c => c.total + (c.total === 1 ? ' Person' : ' Personen') + (c.veg || c.vegan ? ' (' + [c.veg ? c.veg + ' veg.' : '', c.vegan ? c.vegan + ' vegan' : ''].filter(Boolean).join(', ') + ')' : '');
-  function mealCard(p){
-    const now = Date.now(), notYet = p.openFromMs > now, open = mealOpen === p.id;
-    const c = el('article', 'card lunch'); c.dataset.meal = p.id;
-    const top = el('div', 'card-top'); top.append(el('span', 'badge pinned', '🍽️ Essensabfrage'));
-    const myCount = (mealMine[p.id] || {slots: []}).slots.length || (backend.mealAnswered(p.id) ? 1 : 0); if (myCount) { const b = el('span', 'badge me'); b.append(icon('check'), 'Du bist eingetragen'); top.append(b); }
-    c.append(top, el('h3', 'game', '🍽️ ' + p.title));
-    if (p.note) c.append(el('p', 'lunch-q', p.note));
-    const list = el('div', 'meal-list');
-    p.slots.forEach(s => {
-      const r = el('div', 'meal-row' + (now >= s.deadlineMs ? ' done' : ''));
-      r.append(el('b', null, DAYS[s.day] + ' · ' + MEAL[s.meal]), el('span', 'meal-n', s.counts ? mealCount(s.counts) : ''),
-        el('small', null, now >= s.deadlineMs ? 'Schluss war ' + whenTxt(s.deadlineMs) : 'eintragen bis ' + whenTxt(s.deadlineMs)));
-      list.append(r);
-    });
-    c.append(list);
-    if (notYet) { const n = el('div', 'lunch-bis'); n.append(icon('lock'), 'Eintragen ab ' + whenTxt(p.openFromMs)); c.append(n); return c; }
-    if (!open) { c.append(btn(myCount ? 'Meine Auswahl ändern' : 'Ich esse mit – eintragen', myCount ? 'btn-soft' : 'btn-primary', () => { mealOpen = p.id; render(); }, 'plus')); return c; }
-    // Formular: als wer, welche Mahlzeiten, Ernährungsform, Hinweis
-    const f = el('div', 'gm-add'), err = el('div', 'err');
-    const mine = backend.myPeople(); let who = mine[0] ? mine[0].id : null, getName = null;
-    if (mine.length > 1) { const sel = el('select'); sel.setAttribute('aria-label', 'Für wen?'); mine.forEach(x => sel.append(new Option(withNick(x.name, x.nickname), x.id))); sel.addEventListener('change', () => { who = sel.value; fill(); }); f.append(sel); }
-    else if (!mine.length) getName = personPicker(f);
-    const boxes = p.slots.map(s => { const l = el('label', 'gm-check'), i = el('input'); i.type = 'checkbox'; i.value = s.id; i.disabled = now >= s.deadlineMs; l.append(i, el('span', null, DAYS[s.day] + ' · ' + MEAL[s.meal] + (i.disabled ? ' (Schluss vorbei)' : ''))); f.append(l); return i; });
-    // Selbstversorger: je Mahlzeit „Ich koche mit – was?“ bzw. „Ich bestelle mit – was?“
-    const ck = INFOS.cooking && INFOS.cooking.selfCater ? INFOS.cooking : null;
-    const modeOfSlot = s => !ck || !['fruehstueck', 'mittag', 'abend'].includes(s.meal) ? null : (((ck.modes || {})[s.date || s.day] || {})[s.meal] || 'kochen');
-    const extras = p.slots.map((s, i) => {
-      const mode = modeOfSlot(s); if (mode !== 'kochen' && mode !== 'bestellen') return null;
-      const wrap = el('div', 'gm-add'), txt = el('input'); txt.type = 'text'; txt.maxLength = 120; txt.disabled = boxes[i].disabled;
-      let on = null;
-      if (mode === 'kochen') {
-        const l = el('label', 'gm-check'); on = el('input'); on.type = 'checkbox'; on.disabled = boxes[i].disabled; l.append(on, el('span', null, '🧑‍🍳 Ich koche mit' + (boxes.length > 1 ? ' (' + DAYS[s.day] + ' · ' + MEAL[s.meal] + ')' : '')));
-        txt.placeholder = 'Was kochst du? (optional, z. B. Chili, vegan)'; txt.setAttribute('aria-label', 'Was kochst du?');
-        const sync = () => { txt.hidden = !on.checked; }; on.addEventListener('change', sync); wrap.append(l, txt); wrap._sync = sync; sync();
-      } else {
-        txt.placeholder = '📦 Ich bestelle mit – was? (z. B. Pizza Salami; leer = nichts)'; txt.setAttribute('aria-label', 'Was möchtest du bestellen?'); wrap.append(txt);
-        const n = ((ck.notes || {})[s.date || s.day] || {})[s.meal]; if (n) wrap.append(el('small', 'help', n));
-      }
-      f.append(wrap);
-      return { s, mode, on, txt, wrap };
-    }).filter(Boolean);
-    // Nur eine Mahlzeit (z. B. Mittag am letzten Tag): kein extra Häkchen – „Ich esse mit“ heißt genau diese
-    const single = boxes.length === 1;
-    if (single) boxes[0].closest('label').hidden = true;
-    let hadEntry = false;
-    let diet = null;
-    if (p.diets.length) {
-      const g = el('div', 'seg'); g.setAttribute('role', 'radiogroup'); g.style.gridTemplateColumns = 'repeat(' + (p.diets.length + 1) + ',1fr)';
-      diet = ['normal', ...p.diets].map(d => { const l = el('label'), i = el('input'); i.type = 'radio'; i.name = 'diet-' + p.id; i.value = d; if (d === 'normal') i.checked = true; l.append(i, el('span', null, DIET[d])); g.append(l); return i; });
-      f.append(el('span', 'lbl', 'Ernährung'), g);
-    }
-    const note = el('input'); note.type = 'text'; note.maxLength = 120; note.placeholder = 'Hinweis (optional), z. B. Nussallergie'; note.setAttribute('aria-label', 'Hinweis');
-    f.append(note, err);
-    async function fill(){
-      // Wer neu „Ich esse mit“ wählt: alle noch offenen Mahlzeiten vorab angehakt (abwählen geht)
-      boxes.forEach(b => { b.checked = !b.disabled; }); note.value = ''; if (diet) diet.forEach(d => { d.checked = d.value === 'normal'; });
-      hadEntry = false; nope.hidden = true;
-      if (!who) return;
-      try {
-        const m = await backend.myMeals(who), e = m.entries.find(x => x.poll_id === p.id);
-        if (e) { hadEntry = true; boxes.forEach(b => { b.checked = m.slots.includes(b.value); }); nope.hidden = !single || !boxes[0].checked || boxes[0].disabled; }
-        if (e) { note.value = e.note; if (diet) diet.forEach(d => { d.checked = d.value === e.diet; }); }
-        else if (diet && m.registration && diet.some(d => d.value === m.registration.diet)) diet.forEach(d => { d.checked = d.value === m.registration.diet; }); // wie in der Anmeldung
-        extras.forEach(x => { const c2 = (m.cook || []).find(c => c.day === (x.s.date || x.s.day) && c.meal === x.s.meal && c.kind === x.mode); if (x.on) { x.on.checked = !!c2; x.wrap._sync(); } x.txt.value = c2 ? c2.text : ''; });
-        mealMine[p.id] = {slots: m.slots.filter(id => p.slots.some(s => s.id === id))};
-      } catch (_) {}
-    }
-    const save = btn('Speichern', 'btn-primary', async () => {
-      err.textContent = ''; save.disabled = true;
-      try {
-        if (!who) { const name = await getName(); who = backend.myPeople().find(x => nameKey(x.name) === nameKey(name)).id; }
-        const slots = single ? (boxes[0].disabled ? [] : [boxes[0].value]) : boxes.filter(b => b.checked).map(b => b.value), d = diet ? diet.find(x => x.checked).value : 'normal';
-        const cook = {}, order = {};
-        extras.forEach(x => { if (x.txt.disabled) return; if (x.mode === 'kochen') cook[x.s.id] = x.on.checked ? x.txt.value.trim() : null; else order[x.s.id] = x.txt.value.trim() || null; });
-        await backend.answerMeal(p.id, who, {slots, diet: d, note: note.value.trim(), cook, order});
-        mealMine[p.id] = {slots}; mealOpen = ''; backend.markMealAnswered(p.id, true); mealShow.delete(p.id);
-        toast(slots.length ? 'Eingetragen – danke! Ändern kannst du es oben über „Essen: meine Auswahl“.' : 'Gespeichert: Du isst nicht mit.', false, 5000); lastJson = ''; refresh();
-      } catch (e) { err.textContent = claimMsg(e); } finally { save.disabled = false; }
-    }, 'check');
-    // Bei nur einer Mahlzeit: wieder austragen per eigenem Knopf
-    const nope = btn('Ich esse doch nicht mit', 'btn-ghost btn-sm', async () => {
-      err.textContent = ''; nope.disabled = true;
-      try {
-        const d = diet ? diet.find(x => x.checked).value : 'normal';
-        await backend.answerMeal(p.id, who, {slots: [], diet: d, note: note.value.trim()});
-        mealMine[p.id] = {slots: []}; mealOpen = ''; backend.markMealAnswered(p.id, true); mealShow.delete(p.id);
-        toast('Ausgetragen: Du isst nicht mit.', false, 4000); lastJson = ''; refresh();
-      } catch (e) { err.textContent = claimMsg(e); } finally { nope.disabled = false; }
-    });
-    nope.hidden = true;
-    if (single && !boxes[0].disabled) save.lastChild.textContent = 'Ich esse mit';
-    const row = el('div', 'row2'); row.append(btn('Abbrechen', 'btn-ghost', () => { mealOpen = ''; mealShow.delete(p.id); render(); }), save); f.append(row, nope);
-    c.append(f); fill();
-    return c;
-  }
-
-  // ===== 30-chat.js =====
-  /* ---------- Tisch-Chat ---------- */
-  let chatTable = null;
-  async function loadChat(){
-    const list = $('chat-list');
-    try {
-      const r = await backend.chatGet(chatTable.id); list.replaceChildren();
-      if (!r.messages.length) list.append(el('p', 'help', 'Noch keine Nachrichten. Schreib als Erstes etwas – z. B. wer das Spiel mitbringt oder ob ihr später startet.'));
-      r.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : '') + (m.host ? ' host' : '')); if (!m.mine) b.append(el('b', null, withNick(m.name, m.nickname) + (m.host ? ' · Gastgeber' : ''))); b.append(m.text); b.append(el('small', null, fmtWhen(m.atMs))); list.append(b); });
-      list.lastElementChild && list.lastElementChild.scrollIntoView({block: 'nearest'});
-      render();
-    } catch (e) { $('chat-error').textContent = e.message; }
-  }
-  function openChat(t){
-    chatTable = t; $('chat-error').textContent = ''; $('chat-text').value = '';
-    $('chat-sub').textContent = t.spiel + ' · ' + DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr';
-    $('chat-help').textContent = 'Sehen nur ' + (t.own ? 'du und deine Mitspieler' : t.ersteller + ' und alle Mitspieler') + '. Wer sich abmeldet, sieht den Chat nicht mehr.';
-    $('chat-list').replaceChildren(el('p', 'help', 'Lädt …')); $('chatmodal').showModal(); loadChat();
-  }
-  $('chat-send').addEventListener('click', async () => {
-    const v = $('chat-text').value.trim(); if (!v) { $('chat-text').focus(); return; }
-    const b = $('chat-send'); b.disabled = true; $('chat-error').textContent = '';
-    try { await backend.chatSend(chatTable.id, v); $('chat-text').value = ''; await loadChat(); } catch (e) { $('chat-error').textContent = e.message; }
-    finally { b.disabled = false; }
-  });
-
-  // ===== 40-spiele.js =====
-  /* ---------- Mitgebrachte Spiele ---------- */
-  let games = [], gmLend = false, gmHot = false, gmEdit = '', myInt = null;
-  const gErr = m => { $('games-error').textContent = m || ''; };
-  async function loadGames(){
-    try { const [g, m] = await Promise.all([backend.listGames(), backend.myGameInterest().catch(() => null)]); games = g; myInt = m; gErr(''); } catch (e) { gErr(e.message); }
-    renderGames();
-  }
-  let gTab = 'brought';
-  function openGames(tab){
-    gmEdit = ''; renderGameAdd(); setGTab(typeof tab === 'string' ? tab : gTab);
-    if (!$('gamesmodal').open) $('gamesmodal').showModal();
-  }
-  function setGTab(t){
-    // Mitgebrachte Spiele bzw. Flohmarkt aus: auf einen vorhandenen Reiter ausweichen
-    if (t === 'brought' && !modOn('spiele')) t = modOn('flohmarkt') ? 'market' : 'inbox';
-    if (t === 'market' && !modOn('flohmarkt')) t = modOn('spiele') ? 'brought' : 'inbox';
-    gTab = t; gErr('');
-    ['brought', 'market', 'inbox'].forEach(k => { $('tab-' + k).setAttribute('aria-selected', String(k === t)); $('sec-' + k).hidden = k !== t; });
-    $('games-sub').textContent = t === 'brought' ? 'Wer bringt was mit – und was darf auch ohne die Person gespielt werden?' : t === 'market' ? 'Con-Flohmarkt: Spiele verkaufen und kaufen' : 'Deine Gespräche im Flohmarkt';
-    if (t === 'brought') loadGames(); else if (t === 'market') { renderMarketAdd(); loadMarket(); } else loadInbox();
-  }
-  ['brought', 'market', 'inbox'].forEach(k => $('tab-' + k).addEventListener('click', () => setGTab(k)));
-
-  /** Namensfelder für kleine Formulare (Spiele, Flohmarkt) – je nach Namensregel der Con. */
-  function nameInputs(){
-    const m = nameMode(), mk = (ph, max, label, ac) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.placeholder = ph; i.autocomplete = ac || 'off'; i.setAttribute('aria-label', label); return i; };
-    if (m === 'voll') return { nm: mk('Vorname', 20, 'Vorname'), nl: mk('Nachname', 30, 'Nachname'), nick: mk('Nickname (optional)', 8, 'Nickname') };
-    if (m === 'nick') return { nm: mk('Dein Nickname (max. 12 Zeichen)', 12, 'Nickname'), nl: null, nick: null };
-    return { nm: mk('Dein Name (max. 12 Zeichen)', 12, 'Dein Name'), nl: null, nick: mk('Nickname (optional)', 8, 'Nickname') };
-  }
-  async function nameFromInputs(nm, nl){
-    const first = nm.value.trim();
-    if (!first) { nm.focus(); throw new Error(nameMode() === 'nick' ? 'Bitte deinen Nickname eingeben.' : 'Bitte deinen Namen eingeben.'); }
-    if (!nl) return first;
-    const last = nl.value.trim();
-    if (!last) { nl.focus(); throw new Error('Bitte auch deinen Nachnamen eingeben – auf der Pinnwand steht dann z. B. „Anna Al.“.'); }
-    return backend.resolveName(first, last);
-  }
-  /* Wer handelt? Auswahl bei mehreren Personen, sonst Name + PIN direkt im Formular. */
-  function personPicker(box){
-    const mine = backend.myPeople();
-    let who = null, nm = null, nl = null, nick = null, pin = null;
-    if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Als wer?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
-    else if (!mine.length && closedBoard()) { loginPrompt(box, 'Das'); return async () => { throw new Error('Bitte zuerst anmelden (unten „Anmelden“).'); }; }
-    else if (!mine.length) {
-      box.append(el('p', 'help', 'Kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.'));
-      ({ nm, nl, nick } = nameInputs()); pin = pinInput('Deine PIN', '····');
-      const g = el('div', 'gm-tools'); g.append(...[nm, nl, nick].filter(Boolean), pin); box.append(g);
-    } else box.append(el('p', 'help', 'als ' + withNick(mine[0].name, mine[0].nickname)));
-    return async () => {
-      if (who) return who.value;
-      if (mine.length) return mine[0].name;
-      const name = await nameFromInputs(nm, nl);
-      if (!/^\d{4}$/.test(pin.value.trim())) { pin.focus(); throw new Error('Bitte deine PIN (4 Ziffern) eingeben.'); }
-      await backend.ensurePerson(name, pin.value.trim(), nick ? nick.value.trim() : '');
-      lastJson = ''; refresh();
-      return name;
-    };
-  }
-  const claimMsg = e => e.data && e.data.claimName ? '„' + e.data.claimName + '“ wurde ohne Handy eingetragen. Bitte zuerst über „Wiedererkennung & PIN“ übernehmen.' : e.message;
-
-  /* ---------- Flohmarkt ---------- */
-  let market = {items: [], conditions: []}, mkFree = false, mkCompose = '';
-  const MK_STATUS = {available: ['', 'Verfügbar'], reserved: ['reserved', 'Reserviert'], sold: ['sold', 'Verkauft']};
-  async function loadMarket(){ try { market = await backend.listMarket(); } catch (e) { gErr(e.message); } renderMarket(); }
-  function renderMarketAdd(){
-    const box = $('mk-add'); box.replaceChildren(el('b', null, 'Ich verkaufe'));
-    const getName = personPicker(box);
-    const title = el('input'); title.type = 'text'; title.maxLength = 100; title.placeholder = 'Welches Spiel?'; title.autocomplete = 'off'; title.setAttribute('aria-label', 'Spiel');
-    const price = el('input'); price.type = 'text'; price.maxLength = 20; price.placeholder = 'Preis, z. B. 15 €'; price.autocomplete = 'off'; price.setAttribute('aria-label', 'Preis');
-    const cond = el('select'); cond.setAttribute('aria-label', 'Zustand'); cond.append(new Option('Zustand', '')); (market.conditions.length ? market.conditions : ['neu', 'wie neu', 'gut', 'bespielt', 'unvollständig']).forEach(c => cond.append(new Option(c, c)));
-    const note = el('input'); note.type = 'text'; note.maxLength = 300; note.placeholder = 'Notiz (optional), z. B. mit Erweiterung, Sleeves'; note.autocomplete = 'off'; note.setAttribute('aria-label', 'Notiz');
-    const add = btn('Anbieten', 'btn-primary', async () => {
-      gErr(''); add.disabled = true;
-      try {
-        if (!title.value.trim()) { title.focus(); throw new Error('Bitte den Namen des Spiels eingeben.'); }
-        const name = await getName();
-        await backend.addItem(name, {title: title.value.trim(), price: price.value.trim(), condition: cond.value, note: note.value.trim()});
-        toast('„' + title.value.trim() + '“ steht im Flohmarkt'); renderMarketAdd(); await loadMarket();
-      } catch (e) { gErr(claimMsg(e)); }
-      finally { add.disabled = false; }
-    }, 'plus');
-    const row = el('div', 'gm-tools'); row.append(price, cond);
-    const row2 = el('div', 'row2'); row2.append(title, add);
-    box.append(row2, row, note);
-  }
-  function renderMarket(){
-    const q = norm($('mk-q').value.trim()), list = $('mk-list'); list.replaceChildren();
-    const ids = new Set(backend.myPeople().map(p => p.id));
-    const shown = market.items.filter(i => (!mkFree || i.status === 'available') && (!q || norm(i.title + ' ' + i.seller.name + ' ' + i.seller.nickname + ' ' + i.note).includes(q)));
-    const avail = market.items.filter(i => i.status === 'available').length;
-    $('mk-count').textContent = market.items.length ? plural(market.items.length, 'Angebot', 'Angebote') + ' · ' + avail + ' verfügbar' : '';
-    if (!shown.length) { list.append(el('p', 'help', market.items.length ? 'Nichts passt zur Suche.' : 'Noch bietet niemand etwas an.')); return; }
-    shown.forEach(i => {
-      const mine = ids.has(i.seller.id), it = el('article', 'gm-item' + (i.status === 'sold' ? ' sold' : ''));
-      const h = el('div', 'gm-title'); h.append(el('span', null, i.title));
-      if (i.price) h.append(el('span', 'mk-price', i.price));
-      it.append(h);
-      const row = el('div', 'gm-owner');
-      row.append(el('span', null, (mine ? 'Dein Angebot' : 'von ' + withNick(i.seller.name, i.seller.nickname))));
-      if (i.condition) row.append(el('span', 'badge', i.condition));
-      const st = MK_STATUS[i.status] || MK_STATUS.available; row.append(el('span', 'badge ' + (st[0] || 'lend'), st[1]));
-      if (i.note) row.append(el('p', 'gm-note', i.note));
-      it.append(row);
-      const acts = el('div', 'gm-owner');
-      if (mine || adminKey) {
-        const setSt = (status, label) => btn(label, 'btn-ghost btn-sm', async () => { try { await backend.updateItem(i.id, i.seller.id, {status}); await loadMarket(); } catch (e) { gErr(e.message); } });
-        if (i.status !== 'available') acts.append(setSt('available', 'Wieder verfügbar'));
-        if (i.status === 'available') acts.append(setSt('reserved', 'Reserviert'));
-        if (i.status !== 'sold') acts.append(setSt('sold', 'Verkauft'));
-        acts.append(btn('Entfernen', 'btn-ghost btn-sm', async () => {
-          if (!(await confirmDialog('„' + i.title + '“ entfernen?', 'Das Angebot und alle Nachrichten dazu verschwinden.', 'Entfernen', true))) return;
-          try { await backend.deleteItem(i.id, i.seller.id); await loadMarket(); } catch (e) { gErr(e.message); }
-        }, 'trash'));
-        if (mine) acts.append(btn('Nachrichten', 'btn-soft btn-sm', () => setGTab('inbox'), 'chat'));
-      }
-      if (!mine && i.status !== 'sold') acts.append(btn(mkCompose === i.id ? 'Abbrechen' : 'Nachricht an ' + i.seller.name, mkCompose === i.id ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', () => { mkCompose = mkCompose === i.id ? '' : i.id; renderMarket(); }, mkCompose === i.id ? null : 'chat'));
-      if (acts.childElementCount) it.append(acts);
-      if (mkCompose === i.id && !mine) {
-        const c = el('div', 'mk-compose'), getName = personPicker(c);
-        const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'z. B. Ich hätte Interesse – wann und wo können wir uns treffen?'; ta.setAttribute('aria-label', 'Nachricht');
-        const send = btn('Senden', 'btn-primary', async () => {
-          gErr(''); send.disabled = true;
-          try {
-            if (!ta.value.trim()) { ta.focus(); throw new Error('Bitte eine Nachricht eingeben.'); }
-            const name = await getName(), me = backend.myPeople().find(p => nameKey(p.name) === nameKey(name));
-            if (me && me.id === i.seller.id) throw new Error('Das ist dein eigenes Angebot.');
-            await backend.sendMarketMessage(i.id, me.id, ta.value.trim());
-            mkCompose = ''; toast('Nachricht an ' + i.seller.name + ' gesendet'); setGTab('inbox');
-          } catch (e) { gErr(claimMsg(e)); }
-          finally { send.disabled = false; }
-        }, 'chat');
-        c.append(ta, send); it.append(c); setTimeout(() => ta.focus(), 0);
-      }
-      list.append(it);
-    });
-  }
-  $('mk-q').addEventListener('input', renderMarket);
-  $('mk-free').addEventListener('click', () => { mkFree = !mkFree; $('mk-free').setAttribute('aria-pressed', String(mkFree)); renderMarket(); });
-
-  /* ---------- Flohmarkt-Nachrichten ---------- */
-  let threads = [], dms = [], openThread = '', openDm = '';
-  const thKey = t => t.itemId + '|' + t.buyerId + '|' + t.me.id;
-  async function loadInbox(){
-    if (!backend.myPeople().length) { $('inbox-list').replaceChildren(el('p', 'help', 'Hier erscheinen deine Gespräche aus dem Flohmarkt. Schreib einem Verkäufer oder biete selbst etwas an.')); return; }
-    try { [threads, dms] = await Promise.all([backend.inbox(), backend.dmInbox()]); } catch (e) { gErr(e.message); }
-    renderInbox(); syncMarketDot();
-  }
-  function renderInbox(){
-    const list = $('inbox-list'); list.replaceChildren();
-    if (!threads.length && !dms.length) { list.append(el('p', 'help', 'Noch keine Gespräche. Unter „Mitgebracht“ kannst du Mitbringern schreiben, im „Flohmarkt“ Verkäufern.')); return; }
-    // Direktnachrichten (z. B. an Mitbringer)
-    const multiDm = new Set(dms.map(c => c.me.id)).size > 1;
-    dms.forEach(cv => {
-      const k = cv.me.id + '|' + cv.other.id, open = openDm === k, it = el('article', 'gm-item');
-      const head = el('button', 'th-head'); head.type = 'button'; head.setAttribute('aria-expanded', String(open));
-      const topic = [...cv.messages].reverse().find(m => m.topic);
-      head.append(el('b', null, withNick(cv.other.name, cv.other.nickname)), el('small', null, (topic ? topic.topic : 'Nachricht') + (multiDm ? ' · als ' + cv.me.name : '')));
-      if (cv.unread) head.append(el('span', 'tab-n', String(cv.unread)));
-      head.addEventListener('click', async () => {
-        openDm = open ? '' : k; renderInbox();
-        if (!open && cv.unread) { try { await backend.dmRead(cv.me.id, cv.other.id); cv.unread = 0; await loadInbox(); } catch (_) {} }
-      });
-      it.append(head);
-      if (!open) { const last = cv.messages[cv.messages.length - 1]; it.append(el('p', 'th-prev', (last.mine ? 'Du: ' : '') + last.text)); }
-      else {
-        const bub = el('div', 'bubbles');
-        cv.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : ''), m.text); b.append(el('small', null, (m.topic ? m.topic + ' · ' : '') + fmtWhen(m.atMs))); bub.append(b); });
-        const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'Antwort schreiben …'; ta.setAttribute('aria-label', 'Antwort');
-        const send = btn('Senden', 'btn-primary btn-sm', async () => {
-          if (!ta.value.trim()) { ta.focus(); return; }
-          send.disabled = true; gErr('');
-          try { await backend.sendDm(cv.me.id, cv.other.id, ta.value.trim(), topic ? topic.topic : ''); await loadInbox(); } catch (e) { gErr(e.message); } finally { send.disabled = false; }
-        }, 'chat');
-        const c = el('div', 'mk-compose'); c.append(ta, send);
-        it.append(bub, c);
-      }
-      list.append(it);
-    });
-    if (threads.length && dms.length) list.append(el('div', 'gm-sub-h', 'Flohmarkt'));
-    const multi = new Set(threads.map(t => t.me.id)).size > 1;
-    threads.forEach(t => {
-      const k = thKey(t), open = openThread === k, it = el('article', 'gm-item');
-      const head = el('button', 'th-head'); head.type = 'button'; head.setAttribute('aria-expanded', String(open));
-      head.append(el('b', null, t.title), el('small', null, (t.role === 'seller' ? 'Interesse von ' : 'Verkäufer: ') + withNick(t.other.name, t.other.nickname) + (multi ? ' · als ' + t.me.name : '')));
-      if (t.status !== 'available') head.append(el('span', 'badge ' + (t.status === 'sold' ? 'sold' : 'reserved'), (t.status === 'sold' ? 'Verkauft' : 'Reserviert') + (t.reservedForThem ? (t.status === 'sold' ? ' an ' : ' für ') + (t.role === 'seller' ? t.other.name : 'dich') : '')));
-      if (t.unread) head.append(el('span', 'tab-n', String(t.unread)));
-      head.addEventListener('click', async () => {
-        openThread = open ? '' : k; renderInbox();
-        if (!open && t.unread) { try { await backend.markRead(t.me.id, t.itemId, t.buyerId); t.unread = 0; await loadInbox(); } catch (_) {} }
-      });
-      it.append(head);
-      if (!open) { const last = t.messages[t.messages.length - 1]; it.append(el('p', 'th-prev', (last.mine ? 'Du: ' : '') + last.text)); }
-      else {
-        const bub = el('div', 'bubbles');
-        t.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : ''), m.text); b.append(el('small', null, fmtWhen(m.atMs))); bub.append(b); });
-        it.append(bub);
-        if (t.role === 'seller' && t.status !== 'sold') {
-          const acts = el('div', 'gm-owner');
-          acts.append(btn('Für ' + t.other.name + ' reservieren', 'btn-ghost btn-sm', async () => { try { await backend.updateItem(t.itemId, t.me.id, {status: 'reserved', buyerId: t.buyerId}); await loadInbox(); } catch (e) { gErr(e.message); } }));
-          acts.append(btn('An ' + t.other.name + ' verkauft', 'btn-soft btn-sm', async () => { try { await backend.updateItem(t.itemId, t.me.id, {status: 'sold', buyerId: t.buyerId}); await loadInbox(); toast('Als verkauft markiert'); } catch (e) { gErr(e.message); } }));
-          it.append(acts);
-        }
-        const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'Antwort schreiben …'; ta.setAttribute('aria-label', 'Antwort');
-        const send = btn('Senden', 'btn-primary btn-sm', async () => {
-          if (!ta.value.trim()) { ta.focus(); return; }
-          send.disabled = true; gErr('');
-          try { await backend.sendMarketMessage(t.itemId, t.me.id, ta.value.trim(), t.role === 'seller' ? t.buyerId : undefined); await loadInbox(); }
-          catch (e) { gErr(e.message); } finally { send.disabled = false; }
-        }, 'chat');
-        if (t.status !== 'sold' || t.role === 'seller') { const c = el('div', 'mk-compose'); c.append(ta, send); it.append(c); }
-      }
-      list.append(it);
-    });
-  }
-  function syncMarketDot(){
-    renderMsgHint();
-    const n = backend.marketUnread();
-    ['open-games', 'mobile-games'].forEach(id => { const d = $(id).querySelector('.dot'); if (d) d.hidden = !n; });
-    $('tab-inbox-n').hidden = !n; $('tab-inbox-n').textContent = String(n);
-  }
-  function renderGameAdd(){
-    const box = $('gm-add'); box.replaceChildren();
-    const mine = backend.myPeople();
-    box.append(el('b', null, 'Ich bringe mit'));
-    let who = null, nm = null, nl = null, nick = null, pin = null;
-    if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Wer bringt es mit?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
-    else if (!mine.length && closedBoard()) { loginPrompt(box, 'Spiele eintragen'); return; }
-    else if (!mine.length) {
-      box.append(el('p', 'help', 'Zum Eintragen kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.'));
-      ({ nm, nl, nick } = nameInputs()); pin = pinInput('Deine PIN', '····');
-      const g = el('div', 'gm-tools'); g.append(...[nm, nl, nick].filter(Boolean), pin); box.append(g);
-    } else box.append(el('p', 'help', 'als ' + withNick(mine[0].name, mine[0].nickname)));
-    const title = el('input'); title.type = 'text'; title.maxLength = 100; title.placeholder = 'Welches Spiel?'; title.autocomplete = 'off'; title.setAttribute('aria-label', 'Spiel'); title.setAttribute('list', 'game-list');
-    const note = el('input'); note.type = 'text'; note.maxLength = 120; note.placeholder = 'Notiz (optional), z. B. mit Erweiterung'; note.autocomplete = 'off'; note.setAttribute('aria-label', 'Notiz');
-    const lend = el('input'); lend.type = 'checkbox'; lend.id = 'gm-new-lend';
-    const lab = el('label', 'gm-check'); lab.htmlFor = 'gm-new-lend'; lab.append(lend, el('span', null, 'Darf auch ohne mich gespielt werden (verleihbar)'));
-    const add = btn('Eintragen', 'btn-primary', async () => {
-      gErr(''); add.disabled = true;
-      try {
-        if (!title.value.trim()) { title.focus(); throw new Error('Bitte den Namen des Spiels eingeben.'); }
-        let name = who ? who.value : mine.length ? mine[0].name : '';
-        if (!mine.length) {
-          name = await nameFromInputs(nm, nl);
-          if (!/^\d{4}$/.test(pin.value.trim())) { pin.focus(); throw new Error('Bitte deine PIN (4 Ziffern) eingeben.'); }
-          await backend.ensurePerson(name, pin.value.trim(), nick ? nick.value.trim() : '');
-          lastJson = ''; refresh();
-        }
-        await backend.addGame(name, title.value.trim(), lend.checked, note.value.trim());
-        toast('„' + title.value.trim() + '“ eingetragen');
-        renderGameAdd(); await loadGames();
-      } catch (e) { if (e.data && e.data.claimName) gErr('„' + e.data.claimName + '“ wurde ohne Handy eingetragen. Bitte zuerst über „Wiedererkennung & PIN“ übernehmen.'); else gErr(e.message); }
-      finally { add.disabled = false; }
-    }, 'plus');
-    const row = el('div', 'row2'); row.append(title, add);
-    box.append(row, note, lab);
-  }
-  // Geplante (noch nicht vorbeie) Tische mit diesem Spiel
-  const tablesFor = title => tables.filter(t => nameKey(t.spiel) === nameKey(title) && endOf(t) > Date.now()).sort((a, b) => a.startMs - b.startMs);
-  let gmOpen = '', gmMsg = '';
-  function renderGames(){
-    const q = norm($('gm-q').value.trim()), list = $('gm-list'); list.replaceChildren();
-    const shown = games.filter(g => (!gmLend || g.lendable) && (!q || norm(g.title + ' ' + g.name + ' ' + g.nickname + ' ' + g.note).includes(q)));
-    const groups = new Map();
-    shown.forEach(g => { const k = nameKey(g.title); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(g); });
-    const titles = new Set(games.map(g => nameKey(g.title))).size;
-    $('gm-count').textContent = games.length ? plural(titles, 'Spiel', 'Spiele') + ' von ' + plural(new Set(games.map(g => g.personId)).size, 'Person', 'Personen') + ' · ' + games.filter(g => g.lendable).length + ' verleihbar' : '';
-    // Heatmap: Interesse je Titel; Stufe 1–5 (ab 5 Stimmen skaliert am beliebtesten Spiel)
-    const heat = backend.gameHeat(), maxH = Math.max(5, ...Object.values(heat));
-    const lvl = n => n ? Math.max(1, Math.min(5, Math.ceil(5 * n / maxH))) : 0;
-    if (games.length) {
-      const lg = el('span', 'gm-legend'); lg.setAttribute('aria-hidden', 'true');
-      [1, 2, 3, 4, 5].forEach(i => { const c = el('i', 'gm-heat h' + i); c.style.cssText = 'width:12px;height:12px;border-radius:3px;display:inline-block'; lg.append(c); });
-      $('gm-count').append(' · Interesse: wenig ', lg, ' viel');
-    }
-    const hh = $('gm-heat-help');
-    hh.hidden = !games.length;
-    hh.textContent = !myInt ? '' : myInt.allowed ? 'Tippe auf „Will ich spielen“, damit alle sehen, welche Spiele gefragt sind.' : myInt.why;
-    if (!shown.length) { list.append(el('p', 'help', games.length ? 'Nichts passt zur Suche.' : 'Noch hat niemand ein Spiel eingetragen. Fang gern an!')); return; }
-    [...groups.entries()].sort((x, y) => (gmHot ? (heat[y[0]] || 0) - (heat[x[0]] || 0) : 0) || x[1][0].title.localeCompare(y[1][0].title, 'de')).forEach(([k, items]) => {
-      items.sort((x, y) => (y.lendable - x.lendable) || x.name.localeCompare(y.name, 'de')); // verleihbare zuerst
-      const open = gmOpen === k, planned = tablesFor(items[0].title), lend = items.filter(g => g.lendable).length;
-      const it = el('article', 'gm-item gm-group' + (open ? ' open' : ''));
-      // Kopf: Titel + Zusammenfassung; antippen = geplante Tische und Mitbringer im Detail
-      const head = el('button', 'gm-head'); head.type = 'button'; head.setAttribute('aria-expanded', String(open));
-      const tl = el('span', 'gm-ht'); tl.append(el('b', null, items[0].title));
-      const facts = [items.length === 1 ? 'von ' + withNick(items[0].name, items[0].nickname) : items.length + '× mitgebracht'];
-      if (items.length > 1) facts.push(lend ? lend + ' verleihbar' : 'keins verleihbar'); else facts.push(items[0].lendable ? 'verleihbar' : 'nur mit ' + items[0].name);
-      facts.push(planned.length ? plural(planned.length, 'Tisch geplant', 'Tische geplant') : 'noch kein Tisch');
-      tl.append(el('small', null, facts.join(' · ')));
-      const chev = icon('chev'); chev.setAttribute('class', 'i ct-i');
-      head.append(tl, chev);
-      head.addEventListener('click', () => { gmOpen = open ? '' : k; gmMsg = ''; renderGames(); });
-      const n = heat[k] || 0, hc = el('span', 'gm-heat' + (lvl(n) ? ' h' + lvl(n) : ''));
-      hc.setAttribute('role', 'img'); hc.setAttribute('aria-label', plural(n, 'Person will', 'Personen wollen') + ' das spielen');
-      hc.title = hc.getAttribute('aria-label');
-      hc.append(String(n), el('small', null, n === 1 ? 'will' : 'wollen'));
-      const top = el('div', 'gm-top'); top.append(hc, head);
-      if (myInt && myInt.allowed) {
-        const on = myInt.keys.has(k), w = el('button', 'gm-want'); w.type = 'button'; w.setAttribute('aria-pressed', String(on));
-        w.setAttribute('aria-label', (on ? 'Interesse zurücknehmen: ' : 'Will ich spielen: ') + items[0].title);
-        w.append(on ? '★' : '☆', el('span', 'gm-want-t', 'Will ich spielen'));
-        w.addEventListener('click', async () => {
-          w.disabled = true;
-          try {
-            const r = await backend.setGameInterest(myInt.personId, items[0].title, !on);
-            if (r.on) myInt.keys.add(k); else myInt.keys.delete(k);
-            heat[k] = r.count; renderGames();
-          } catch (e) { gErr(e.message); w.disabled = false; }
-        });
-        top.append(w);
-      }
-      it.append(top);
-      if (open) {
-        // Geplante Tische mit diesem Spiel
-        const tb = el('div', 'gm-sub'); tb.append(el('div', 'gm-sub-h', 'Geplante Tische'));
-        if (planned.length) planned.forEach(t => {
-          const r = el('button', 'gm-table'); r.type = 'button';
-          r.append(el('span', null, [SHORT[t.tag] + ' ' + t.uhrzeit, whereOf(t)].filter(Boolean).join(' · ')), el('small', null, t.anzahl + '/' + t.maxSpieler + (t.teilnehmer.some(p => p.me) ? ' · du bist dabei' : free(t) ? ' · ' + (free(t) === 1 ? '1 Platz frei' : free(t) + ' Plätze frei') : ' · voll')));
-          r.addEventListener('click', () => { $('gamesmodal').close(); focusTable(t.id); });
-          tb.append(r);
-        });
-        else tb.append(el('p', 'help', 'Noch kein Tisch mit diesem Spiel.'));
-        if (!conOver) tb.append(btn('Tisch mit diesem Spiel eröffnen', 'btn-soft btn-sm', () => { $('gamesmodal').close(); openNew(); $('spiel').value = items[0].title; $('spiel').dispatchEvent(new Event('input', {bubbles: true})); }, 'plus'));
-        it.append(tb);
-      }
-      // Mitbringer: je Person eine klare Zeile
-      const ow = el('div', 'gm-owners');
-      items.forEach(g => {
-        const row = el('div', 'gm-row');
-        const who = el('div', 'gm-who');
-        const nm = el('span', 'gm-name'); nm.append(withNick(g.name, g.nickname)); if (g.mine) nm.append(el('span', 'p-tag', 'DU'));
-        who.append(nm, el('span', 'badge ' + (g.lendable ? 'lend' : ''), g.lendable ? 'verleihbar' : 'nur mit ' + g.name));
-        if (g.note) who.append(el('span', 'gm-note', g.note));
-        row.append(who);
-        const acts = el('div', 'acts');
-        if (g.mine || adminKey) {
-          acts.append(btn(g.lendable ? 'Nicht verleihen' : 'Verleihbar', 'btn-ghost btn-sm', async () => {
-            try { await backend.updateGame(g.id, g.personId, g.title, !g.lendable, g.note); await loadGames(); } catch (e) { gErr(e.message); }
-          }));
-          acts.append(btn('Entfernen', 'btn-ghost btn-sm', async () => {
-            if (!(await confirmDialog('„' + g.title + '“ entfernen?', 'Der Eintrag von ' + g.name + ' verschwindet aus der Liste.', 'Entfernen', true))) return;
-            try { await backend.deleteGame(g.id, g.personId); await loadGames(); } catch (e) { gErr(e.message); }
-          }, 'trash'));
-        }
-        if (!g.mine) acts.append(btn(gmMsg === g.id ? 'Abbrechen' : 'Nachricht', gmMsg === g.id ? 'btn-ghost btn-sm' : 'btn-soft btn-sm', () => { gmMsg = gmMsg === g.id ? '' : g.id; renderGames(); }, gmMsg === g.id ? null : 'chat'));
-        if (acts.childElementCount) row.append(acts);
-        ow.append(row);
-        if (gmMsg === g.id) {
-          const c = el('div', 'mk-compose'), getName = personPicker(c);
-          const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'z. B. Bringst du „' + g.title + '“ am Samstag mit? Ich würde es gern spielen.'; ta.setAttribute('aria-label', 'Nachricht an ' + g.name);
-          const send = btn('Senden', 'btn-primary', async () => {
-            gErr(''); send.disabled = true;
-            try {
-              if (!ta.value.trim()) { ta.focus(); throw new Error('Bitte eine Nachricht eingeben.'); }
-              const name = await getName(), me = backend.myPeople().find(p => nameKey(p.name) === nameKey(name));
-              await backend.sendDm(me.id, g.personId, ta.value.trim(), 'Spiel: ' + g.title);
-              gmMsg = ''; toast('Nachricht an ' + g.name + ' gesendet'); setGTab('inbox');
-            } catch (e) { gErr(claimMsg(e)); }
-            finally { send.disabled = false; }
-          }, 'chat');
-          c.append(ta, send); ow.append(c); setTimeout(() => ta.focus(), 0);
-        }
-      });
-      it.append(ow);
-      list.append(it);
-    });
-  }
-  $('gm-q').addEventListener('input', renderGames);
-  $('gm-lend').addEventListener('click', () => { gmLend = !gmLend; $('gm-lend').setAttribute('aria-pressed', String(gmLend)); renderGames(); });
-  $('gm-hot').addEventListener('click', () => { gmHot = !gmHot; $('gm-hot').setAttribute('aria-pressed', String(gmHot)); renderGames(); });
-  $('open-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
-  $('mobile-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
-
   // ===== 90-start.js =====
+  /* ---------- Kontext für die Module (feste Schnittstelle, siehe PinnwandModul in 00-kern.js) ----------
+   * Werkzeuge und Aktionen als Funktionen; was sich zur Laufzeit ändert (Tische, Infos, Con vorbei, Admin), nur lesend über Getter. */
+  const CTX = Object.freeze({
+    // Werkzeuge
+    $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg,
+    nameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, dayKeys,
+    // Schnittstelle zum Server
+    backend, call, auth,
+    // Zustand (nur lesen)
+    get tables(){ return tables; }, get INFOS(){ return INFOS; }, get conOver(){ return conOver; }, get adminKey(){ return adminKey; },
+    closedBoard, nameMode, modOn, free, endOf, whereOf, anyOpen,
+    // Aktionen des Kerns
+    render, refresh, forceRefresh: () => { lastJson = ''; return refresh(); }, focusTable, openNew, renderMsgHint, updateGameList,
+  });
+  /** Dateien der Module und welches Modul sie einschaltet („Spiele & Flohmarkt“ enthält die Nachrichten, daher mit der Pinnwand). */
+  const MODULE_FILES = [['chat', 'chat'], ['statistik', 'statistik'], ['essen', 'essen'], ['spiele', 'pinnwand']];
+  const modRequested = new Set();
+  /** Eingeschaltete Module nachladen – erst nach bestätigtem Zugang (Aufruf nach dem ersten erfolgreichen Abruf). */
+  function loadModules(){
+    for (const [file, need] of MODULE_FILES) {
+      if (modRequested.has(file) || !modOn(need)) continue;
+      modRequested.add(file);
+      const s = document.createElement('script'); s.src = '/pinnwand-' + file + '.js?v=' + PINNWAND_BUILD; s.async = true;
+      s.onerror = () => { modRequested.delete(file); };
+      document.head.append(s);
+    }
+  }
+
+// Start der Pinnwand: Zwischenspeicher, erster Abruf, Live-Verbindung; Nachricht an den Ersteller; kleine Handys.
+// Teil der Pinnwand – zusammengefügt von tools/pinnwand-bauen.mjs zu public/pinnwand.js (ein Block, gemeinsamer Gültigkeitsbereich).
   // Geschlossene Pinnwand (Server setzt body.pending): nichts aus dem Zwischenspeicher zeigen, bevor der Server den Zugang bestätigt
   const pendingAccess = document.body.classList.contains('pending');
   if (!pendingAccess) loadCache();
@@ -2800,28 +2139,6 @@
     paramsDone = true; syncAddress(true);
     if (p.t) focusTable(String(p.t));
   });
-
-  /* ---------- Nachricht an den Ersteller eines Tisches ---------- */
-  function openHostMsg(t){
-    openGames('inbox');
-    const box = $('inbox-list'), c = el('div', 'gm-add');
-    c.append(el('b', null, 'Nachricht an ' + t.ersteller), el('p', 'help', 'Zum Tisch „' + t.spiel + '“ · ' + DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr. Die Antwort kommt hier unter „Nachrichten“.'));
-    const getName = personPicker(c);
-    const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'z. B. Kann ich auch ohne Regelkenntnis mitspielen?'; ta.setAttribute('aria-label', 'Nachricht an ' + t.ersteller);
-    const send = btn('Senden', 'btn-primary', async () => {
-      gErr(''); send.disabled = true;
-      try {
-        if (!ta.value.trim()) { ta.focus(); throw new Error('Bitte eine Nachricht eingeben.'); }
-        const name = await getName(), mePerson = backend.myPeople().find(p => nameKey(p.name) === nameKey(name));
-        await backend.sendDm(mePerson.id, t.hostId, ta.value.trim(), 'Tisch: ' + t.spiel + ' (' + SHORT[t.tag] + ' ' + t.uhrzeit + ')');
-        toast('Nachricht an ' + t.ersteller + ' gesendet'); await loadInbox();
-      } catch (e) { gErr(claimMsg(e)); }
-      finally { send.disabled = false; }
-    }, 'chat');
-    const wrap = el('div', 'mk-compose'); wrap.append(ta, send); c.append(wrap);
-    setTimeout(() => { box.prepend(c); ta.focus(); }, 400);
-  }
-
 
   /* ---------- Kleine Handys: Filterzeile beim Herunterscrollen einklappen ---------- */
   // Das Ein-/Ausklappen verschiebt den Inhalt; der Browser gleicht das per Scroll-Anker aus. Diese Ausgleichs-
@@ -2840,7 +2157,7 @@
   }, {passive: true});
 
   // Live-Verbindung: Änderungen kommen sofort. Ohne Verbindung (z. B. Funkloch) fragt die App ersatzweise jede Minute nach.
-  backend.startLive(() => { if (!busy) refresh(); }, () => { syncMarketDot(); if ($('gamesmodal').open && gTab === 'inbox') loadInbox(); if ($('chatmodal').open && chatTable) loadChat(); else if (!anyOpen()) render(); });
+  backend.startLive(() => { if (!busy) refresh(); }, () => { modCall('spiele', 'onInbox'); if (!modCall('chat', 'onInbox') && !anyOpen()) render(); });
   let lastPoll = Date.now();
   setInterval(() => {
     tick();

@@ -1,6 +1,6 @@
 {
   "name": "con-verwaltung",
-  "version": "0.36.1",
+  "version": "0.37.0",
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Spieltisch-Pinnwand und Con-Verwaltung für Brettspiel-Cons – läuft komplett im eigenen Cloudflare-Konto.",
   "private": true,
@@ -25,7 +25,7 @@
     "deploy:own": "wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc && wrangler deploy -c wrangler.local.jsonc",
     "test": "vitest run",
     "check": "tsc --noEmit",
-    "check:js": "node tools/pinnwand-bauen.mjs --pruefen && node tools/pruefe-js.mjs",
+    "check:js": "node tools/pinnwand-bauen.mjs --pruefen && node tools/pruefe-js.mjs && node tools/pruefe-namen.mjs",
     "cf-typegen": "wrangler types",
     "build:pinnwand": "node tools/pinnwand-bauen.mjs"
   },

@@ -1,12 +1,14 @@
 // Modul „Statistik“: Auswertung der Partien (Überblick, Spiele, Personen).
-// Teil der Pinnwand – zusammengefügt von tools/pinnwand-bauen.mjs zu public/pinnwand.js (ein Block, gemeinsamer Gültigkeitsbereich).
+// Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
+// Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
+PinnwandModul.registrieren('statistik', ctx => {
+  const { $, el, btn, icon, toast, norm, plural, isQuizName, DAYS, SHORT, dayKeys, call, auth, refresh, updateGameList } = ctx;
   /* ---------- Statistik ---------- */
   const ST_VIEWS = [['overview','Überblick'], ['games','Spiele'], ['people','Personen']];
   let stAgg = null, stats = null, statsLoading = false, stView = 'overview', stDay = 'all', stPlanned = false, stQuery = '';
   const stOpen = new Set();
   const fmtDay = ms => { const d = new Date(ms); return ['So','Mo','Di','Mi','Do','Fr','Sa'][new Date(d.toLocaleString('en-US', {timeZone:'Europe/Berlin'})).getDay()] + ' ' + d.toLocaleDateString('de-DE', {timeZone:'Europe/Berlin', day:'2-digit', month:'2-digit'}); };
   const fmtTime = ms => new Date(ms).toLocaleTimeString('de-DE', {timeZone:'Europe/Berlin', hour:'2-digit', minute:'2-digit'});
-  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const inc = (map, k, n = 1) => map.set(k, (map.get(k) || 0) + n);
   const pName = i => stats.people[i].name;
 
@@ -235,3 +237,9 @@
     }
     return li;
   }
+
+  /** Spielnamen aus der Statistik (für einheitliche Vorschläge beim Tisch eröffnen). */
+  const gameNames = () => stats ? stats.games.map(g => g.name) : [];
+
+  return { open: openStats, gameNames };
+});

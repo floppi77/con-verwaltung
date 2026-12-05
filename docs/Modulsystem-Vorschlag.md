@@ -1,6 +1,6 @@
 # Vorschlag: Modulsystem
 
-Stand: 5.12.2026 · Status: **umgesetzt** – Schritt 1 in 0.35.0 (Module je Con, Pinnwand abschaltbar), Schritte 2 und 3 in 0.36.0 (Server in `src/module/<modul>/`, Pinnwand-Skript in `client/pinnwand/`, zusammengefügt zu `public/pinnwand.js`). Ein Nachladen nur der eingeschalteten Pinnwand-Teile gibt es nicht – alle Teile stecken in einer Datei, ausgeschaltete Module blendet die Seite aus.
+Stand: 5.12.2026 · Status: **umgesetzt** – Schritt 1 in 0.35.0 (Module je Con, Pinnwand abschaltbar), Schritte 2 und 3 in 0.36.0 (Server in `src/module/<modul>/`, Pinnwand-Skript in `client/pinnwand/`, zusammengefügt zu `public/pinnwand.js`). Seit 0.37.0 haben die Pinnwand-Module eine feste Schnittstelle (PinnwandModul.registrieren, ctx) und werden nur geladen, wenn sie an sind und der Zugang bestätigt ist.
 
 ## Ziel
 

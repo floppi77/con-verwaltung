@@ -1,5 +1,8 @@
 // Modul „Tisch-Chat“.
-// Teil der Pinnwand – zusammengefügt von tools/pinnwand-bauen.mjs zu public/pinnwand.js (ein Block, gemeinsamer Gültigkeitsbereich).
+// Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
+// Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
+PinnwandModul.registrieren('chat', ctx => {
+  const { $, el, withNick, fmtWhen, DAYS, backend, render } = ctx;
   /* ---------- Tisch-Chat ---------- */
   let chatTable = null;
   async function loadChat(){
@@ -24,3 +27,9 @@
     try { await backend.chatSend(chatTable.id, v); $('chat-text').value = ''; await loadChat(); } catch (e) { $('chat-error').textContent = e.message; }
     finally { b.disabled = false; }
   });
+
+  /** Live: neue Nachricht – offenen Chat neu laden (true = erledigt). */
+  function onInbox(){ if ($('chatmodal').open && chatTable) { loadChat(); return true; } return false; }
+
+  return { openChat, onInbox };
+});
