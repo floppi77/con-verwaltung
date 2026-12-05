@@ -5,7 +5,7 @@
 // (z. B. Bilder in public/), .github/workflows (darf die Aktion nicht ändern). Überschreibt alles andere aus dem Original.
 // UPSTREAM_DIR=/pfad nimmt einen lokalen Ordner statt GitHub (für Tests).
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync, appendFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
@@ -55,12 +55,33 @@ function copyTree(from, to, rel = '') {
   return n;
 }
 
+/**
+ * Code-Ordner (nie selbst bearbeitet): Dateien, die es im Original nicht mehr gibt, entfernen – z. B. nach dem
+ * Umzug in Modul-Ordner. public/ bleibt unberührt (dort dürfen eigene Bilder liegen).
+ */
+const CODE_DIRS = ['src', 'test', 'tools', 'migrations'];
+function pruneCode(from, to) {
+  let n = 0;
+  const walk = rel => {
+    const dir = join(to, rel);
+    if (!existsSync(dir)) return;
+    for (const e of readdirSync(dir)) {
+      const r = rel + '/' + e;
+      if (statSync(join(to, r)).isDirectory()) { walk(r); if (!existsSync(join(from, r))) { rmSync(join(to, r), { recursive: true, force: true }); } }
+      else if (!existsSync(join(from, r))) { rmSync(join(to, r)); n++; }
+    }
+  };
+  for (const d of CODE_DIRS) if (existsSync(join(from, d))) walk(d);
+  return n;
+}
+
 const version = p => { try { return JSON.parse(readFileSync(join(p, 'package.json'), 'utf8')).version; } catch { return '?'; } };
 const up = fetchUpstream(), before = version(here), after = version(up);
 const ownText = existsSync(join(here, 'wrangler.jsonc')) ? readFileSync(join(here, 'wrangler.jsonc'), 'utf8') : '';
 const own = ownSettings(ownText);
+const removed = pruneCode(up, here);
 const files = copyTree(up, here);
 writeFileSync(join(here, 'wrangler.jsonc'), mergeWrangler(readFileSync(join(up, 'wrangler.jsonc'), 'utf8'), own));
-console.log(`Update: ${before} → ${after} (${files} Dateien aus ${process.env.UPSTREAM_DIR ? relative(here, up) || up : UPSTREAM + '@' + ref})`);
+console.log(`Update: ${before} → ${after} (${files} Dateien, ${removed} alte entfernt, aus ${process.env.UPSTREAM_DIR ? relative(here, up) || up : UPSTREAM + '@' + ref})`);
 console.log('Behalten: Worker-Name ' + (own.name || '–') + ', Datenbank ' + (own.dbName || '–') + (own.dbId ? ' (mit ID)' : '') + (own.accountId ? ', account_id' : ''));
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `before=${before}\nafter=${after}\n`);

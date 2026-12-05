@@ -22,7 +22,15 @@ it('Geschlossene Pinnwand: nur Konten aus bezahlter Anmeldung und von der Orga a
   expect(early).toBeTruthy();
   // Anmeldung offen → automatisch zu
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'ZU', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
-  expect((await call(C + 'board')).data.con.boardClosed).toBe(true);
+  expect((await call(C + 'board', undefined, T)).data.con.boardClosed).toBe(true);
+  // Ohne Anmeldung: nur die Zugangsseite (Name der Con, Anmeldung offen, Einloggen mit Benutzername möglich)
+  const gate = await call(C + 'board');
+  expect(gate.status).toBe(401);
+  expect(gate.data).toMatchObject({ closed: true, gate: { name: 'Zu', registration: true, accounts: true } });
+  for (const p of ['stats', 'games', 'market', 'people', 'meals']) expect((await call(C + p)).status).toBe(401);
+  // Eine schon angemeldete Person dieser Con (Fee von vorher) sieht die Pinnwand weiter
+  const fee = await (exports as any).default.fetch('https://example.com/api/' + C + 'board', { headers: { 'x-viewer': 'quatsch-quatsch-quatsch,' + early } });
+  expect(fee.status).toBe(200);
   const self = await call(C + 'identify', { name: 'Neu Hier', pin: '5927' });
   expect(self.status).toBe(403);
   expect(self.data.error).toMatch(/nur für angemeldete Teilnehmende/);
@@ -62,7 +70,7 @@ it('Geschlossene Pinnwand: nur Konten aus bezahlter Anmeldung und von der Orga a
   expect(ida.data.person).toMatchObject({ name: 'Ida Im.', account: true });
   // Konto-Personen gelten nicht als „ohne Handy eingetragen“
   await call(C + 'tables/' + t + '/join', {}, { person: ida.data.token });
-  const seat = (await call(C + 'board')).data.tables[0].players.find((p: any) => p.name === 'Ida Im.');
+  const seat = (await call(C + 'board', undefined, { person: ida.data.token })).data.tables[0].players.find((p: any) => p.name === 'Ida Im.'); // angemeldete Person sieht die Pinnwand
   expect(seat.manual).toBe(false);
 
   // Orga stellt fest auf offen
@@ -71,5 +79,6 @@ it('Geschlossene Pinnwand: nur Konten aus bezahlter Anmeldung und von der Orga a
   expect((await call(C + 'board')).data.con).toMatchObject({ boardClosed: false, boardClosedSetting: false });
   expect((await call(C + 'identify', { name: 'Neu Hier', pin: '5927' })).status).toBe(200);
   await call(C + 'orga/settings', { ...con, boardClosed: null }, T); // wieder automatisch
-  expect((await call(C + 'board')).data.con).toMatchObject({ boardClosed: true, boardClosedSetting: null });
+  expect((await call(C + 'board', undefined, T)).data.con).toMatchObject({ boardClosed: true, boardClosedSetting: null });
+  expect((await call(C + 'board')).status).toBe(401); // wieder zu: ohne Anmeldung nur die Zugangsseite
 });

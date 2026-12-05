@@ -61,6 +61,21 @@ export async function boardClosed(env: Env, c: ConRow): Promise<boolean> {
   const r = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(c.id).first<{ data: string }>();
   try { return !!(r && JSON.parse(r.data).enabled); } catch { return false; }
 }
+/**
+ * Darf diese Anfrage die Pinnwand ansehen? Offene Pinnwand: alle. Geschlossene („nur für Angemeldete“): Orga und Admins
+ * sowie Personen dieser Con mit gültiger Anmeldung (Kopfzeile x-viewer bzw. bei der Live-Verbindung ?v=, je bis zu 5 Schlüssel
+ * der auf dem Gerät gespeicherten Personen).
+ */
+export async function viewerOk(req: Request, env: Env, con: ConRow, url?: URL): Promise<boolean> {
+  if (!(await boardClosed(env, con))) return true;
+  if ((await orgaOf(req, env, con)).orga) return true;
+  const raw = req.headers.get('x-viewer') || req.headers.get('x-person') || url?.searchParams.get('v') || '';
+  for (const t of raw.split(',').map(s => s.trim()).filter(s => s.length >= 20).slice(0, 5)) {
+    if (await env.DB.prepare('SELECT 1 AS x FROM person_sessions WHERE token_hash = ? AND con_id = ?').bind(await sha256Hex(t), con.id).first()) return true;
+  }
+  return false;
+}
+export const CLOSED_VIEW_MSG = 'Diese Pinnwand sehen nur angemeldete Teilnehmende. Bitte einloggen.';
 export const CLOSED_MSG = 'Diese Pinnwand ist nur für angemeldete Teilnehmende: Melde dich mit Benutzername und Passwort an – die Zugangsdaten kommen per Mail, sobald deine Anmeldung bezahlt ist. Ohne Anmeldung (z. B. Helfer): bitte die Orga fragen.';
 export function range(c: ConRow) {
   const s = settingsOf(c), tz = c.time_zone, days: { date: string; wd: number }[] = [];

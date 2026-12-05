@@ -44,12 +44,12 @@ it('Module je Con: Standard alles an, nur Admins schalten, Abhängigkeiten, Sper
   const off = await call(C + 'market');
   expect(off.status).toBe(404);
   expect(off.data.moduleOff).toBe('flohmarkt');
-  let b = (await call(C + 'board')).data;
+  let b = (await call(C + 'board', undefined, T)).data;
   expect(b.con.modules.flohmarkt).toBe(false);
   expect(b.marketStamp).toBe('');
   // wieder an: Angebot ist noch da (falls es angelegt werden konnte)
   await set({ flohmarkt: true });
-  const back = await call(C + 'market');
+  const back = await call(C + 'market', undefined, T);
   expect(back.status).toBe(200);
   if (item.status === 201 || item.status === 200) expect(back.data.items.length).toBe(1);
 
@@ -63,7 +63,7 @@ it('Module je Con: Standard alles an, nur Admins schalten, Abhängigkeiten, Sper
   let r = await page('/c/mod-27/anmeldung');
   expect(r.status).toBe(302);
   expect(r.headers.get('location')).toBe('https://example.com/c/mod-27');
-  expect((await call(C + 'board')).data.con.boardClosed).toBe(false); // ohne Konten keine geschlossene Pinnwand
+  expect((await call(C + 'board')).data.con.boardClosed).toBe(false); // ohne Konten offen – auch ohne Anmeldung lesbar // ohne Konten keine geschlossene Pinnwand
 
   // Beides aus geht nicht
   expect((await set({ pinnwand: false })).status).toBe(400);
@@ -92,7 +92,7 @@ it('Module je Con: Standard alles an, nur Admins schalten, Abhängigkeiten, Sper
   // Essen aus: Essensabfragen gesperrt, Infos ohne Essensplan
   await set({ essen: false });
   expect((await call(C + 'meals')).status).toBe(404);
-  b = (await call(C + 'board')).data;
+  b = (await call(C + 'board', undefined, T)).data;
   expect(b.meals).toEqual([]);
   expect(b.infos.plan).toBeNull();
   expect(b.infos.cooking).toBeNull();

@@ -1,5 +1,9 @@
 import type { Env } from './env';
 import { withModules } from './modules';
+import { CLOSED_VIEW_MSG, viewerOk } from './con';
+import { loadRegSettings } from './registration';
+import { inviteOnly, stateOf, windowOf } from './signup';
+import { whenText, zonedMs } from './tz';
 import { MODULE_OFF_MSG, modulesOf, routeModule } from './modulkatalog';
 import { modulesGet, modulesSave } from './modulverwaltung';
 import { ApiError } from './http';
@@ -148,6 +152,9 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   // Ausgeschaltetes Modul: Adressen antworten nicht (Daten bleiben erhalten)
   const mod = routeModule(rest);
   if (mod && !modulesOf(con)[mod]) throw new ApiError(404, MODULE_OFF_MSG(mod), { moduleOff: mod });
+  // Geschlossene Pinnwand: Inhalte nur für Angemeldete, Orga und Admins – alle anderen bekommen die Zugangsseite
+  if (req.method === 'GET' && VIEW.test(rest) && !(await viewerOk(req, env, con, url)))
+    throw new ApiError(401, CLOSED_VIEW_MSG, { closed: true, gate: await gateInfo(env, con) });
   // Live-Verbindung (WebSocket) zum Durable Object dieser Con
   if (rest === 'live' && req.method === 'GET') {
     if (con.status === 'draft' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
@@ -160,6 +167,17 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
     else if (!QUIET.has(rest) && !/^(orga\/)?(anmeldung|einladung|rundmail|textbausteine|rezeptsammlung)/.test(rest) && !/^konto\//.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
   }
   return res;
+}
+/** Lesende Adressen mit Inhalten der Pinnwand (bei geschlossener Pinnwand nur für Angemeldete). */
+const VIEW = /^(board|live|stats|games|market|people|meals|ics\/|chat\/unread|dm\/inbox)(\/|$|\?)/;
+/** Für die Zugangsseite: Name der Con, ob und wann man sich anmelden kann, ob Einloggen mit Benutzername geht. */
+async function gateInfo(env: Env, con: ConRow) {
+  const mods = modulesOf(con), s = await loadRegSettings(env, con), w = windowOf(s, con), st = stateOf(s, con);
+  return {
+    name: con.name, registration: mods.anmeldung, regState: st, accounts: mods.konten,
+    opensText: st === 'before' && w.opens ? whenText(w.opens, con.time_zone) : '',
+    inviteOnly: mods.anmeldung && inviteOnly(s, con), publicFromText: s.access === 'phase' && s.publicFrom ? whenText(zonedMs(s.publicFrom.slice(0, 10), s.publicFrom.slice(11), con.time_zone), con.time_zone) : '',
+  };
 }
 /** Nachrichten ändern die Pinnwand nicht: nur die Empfänger bekommen ein Signal. */
 const MESSAGE = /^(dm|market\/[0-9a-f-]{36}\/message|tables\/[0-9a-f-]{36}\/chat)$/;

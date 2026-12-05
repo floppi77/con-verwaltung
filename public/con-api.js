@@ -35,6 +35,8 @@ window.createConBackend = function (slug, opts) {
     if (bearer) headers.authorization = 'Bearer ' + bearer;
     if (o.person) headers['x-person'] = o.person;
     if (o.account) headers['x-account'] = o.account;
+    // Geschlossene Pinnwand: Lesen nur mit Anmeldung einer Person dieses Geräts (bis zu 5 Schlüssel)
+    if (method === 'GET' && !o.person) { const v = viewerTokens(); if (v) headers['x-viewer'] = v; }
     let res;
     try { res = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
     catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
@@ -46,6 +48,8 @@ window.createConBackend = function (slug, opts) {
       // Den Hinweis „vorbei“ nur, wenn die Pinnwand selbst nicht geladen werden darf – nicht bei Nebenanfragen ohne Anmeldung (z. B. „gesehen“)
       if (path.split('?')[0] === 'board') showArchived(data.error);
     }
+    // Pinnwand nur für Angemeldete: die Oberfläche zeigt die Zugangsseite (Einloggen / Teilnehmen)
+    if (res.status === 401 && data.closed && method === 'GET' && path.split('?')[0] === 'board' && opts.onClosed) { onLive = null; try { if (ws) ws.close(); } catch { /* egal */ } opts.onClosed(data.gate || {}); }
     // Con gibt es nicht (mehr) oder ist ein Entwurf: statt leerer Pinnwand nur ein Hinweis (Orga-Link: erst anmelden lassen)
     if (res.status === 404 && method === 'GET' && path === 'board' && !orgaAuth() && !/[?&]admin=/.test(location.search))
       showGone('Diese Con gibt es nicht', 'Vielleicht ist die Adresse vertippt, oder die Con wurde gelöscht. Auf der Startseite stehen alle aktuellen Cons.', '🔍');
@@ -76,6 +80,7 @@ window.createConBackend = function (slug, opts) {
     box.append(big, h, p, a);
     document.body.replaceChildren(box);
   }
+  const viewerTokens = () => Object.values(people).map(p => p.token).filter(Boolean).slice(0, 5).join(',');
   function forgetToken(token) { for (const k of Object.keys(people)) if (people[k].token === token) delete people[k]; savePeople(); }
   const myIds = () => new Set(Object.values(people).map(p => p.id));
 
@@ -189,7 +194,8 @@ window.createConBackend = function (slug, opts) {
   function connectLive() {
     if (!onLive || (ws && ws.readyState <= 1) || document.visibilityState === 'hidden') return;
     if (last && last.con && last.con.status === 'archived') return; // archiviert: nichts ändert sich mehr
-    try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live?rev=' + (lastRev ?? 0)); } catch { return; }
+    const v = viewerTokens(); // geschlossene Pinnwand: Live nur mit Anmeldung (WebSocket kann keine Kopfzeilen)
+    try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live?rev=' + (lastRev ?? 0) + (v ? '&v=' + encodeURIComponent(v) : '')); } catch { return; }
     ws.onopen = () => { wsOk = true; backoff = 1000; registerPersons(); clearInterval(pingTimer); pingTimer = setInterval(() => { try { ws && ws.readyState === 1 && ws.send('ping'); } catch { /* egal */ } }, 240e3); };
     ws.onmessage = e => {
       if (e.data === 'pong') return;

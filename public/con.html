@@ -703,7 +703,19 @@
     }
     @keyframes up{from{transform:translateY(40px);opacity:.4}}
     @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-  </style>
+    /* Zugangsseite (Pinnwand nur für Angemeldete) */
+  body.gated #bar, body.gated .mobile-dock, body.gated .top-actions, body.gated #news, body.gated #next-up,
+  body.gated main > :not(#gate) { display: none !important; }
+  .gate { max-width: 560px; margin: 8vh auto 0; padding: 28px 22px; text-align: center; display: grid; gap: 12px; }
+  .gate h2 { margin: 0; font-size: 24px; }
+  .gate p { margin: 0; }
+  .gate-ic { font-size: 44px; }
+  .gate-acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+  .gate-acts .btn { min-width: 150px; justify-content: center; }
+  .gate-home { justify-self: center; margin-top: 6px; font-size: 14px; }
+  .eyebrow .back-home { color: inherit; text-decoration: none; }
+  .eyebrow .back-home:hover, .eyebrow .back-home:focus-visible { text-decoration: underline; }
+</style>
 </head>
 <body>
 <div class="orga-bar" id="orga-bar" hidden><span id="orga-txt">🛡️ Orga</span><a class="orga-home" id="orga-home" href="/" hidden>🏠 Startseite</a><button type="button" id="orga-hub">⚙️ Einstellungen</button><button type="button" id="orga-exit">Orga-Modus beenden</button></div>
@@ -742,7 +754,7 @@
   <header class="top">
     <img class="logo" id="con-logo" alt="" src="/icon.svg">
     <div class="brand-txt">
-      <div class="eyebrow">Spieltisch-Pinnwand</div>
+      <div class="eyebrow"><a class="back-home" href="/" title="Zur Übersicht aller Cons">‹ Alle Cons</a> · Spieltisch-Pinnwand</div>
       <h1 id="con-name">Spieltisch-Pinnwand</h1>
       <p class="tagline" id="con-tagline"></p>
     </div>
@@ -1083,7 +1095,7 @@
 
   /* ---------- Backend: Brücke zur Schnittstelle ---------- */
   const live = true;
-  const backend = window.createConBackend(SLUG, { device: () => token });
+  const backend = window.createConBackend(SLUG, { device: () => token, onClosed: gate => showGate(gate) });
   if (!adminKey && backend.isAdminSession()) adminKey = 'admin';
   const asError = e => e instanceof Error ? e : new Error(String((e && e.message) || e));
   const call = async (fn, ...args) => {
@@ -1851,6 +1863,7 @@
       if ($('gamesmodal').open && gTab === 'inbox' && String(backend.marketUnread()) !== lastInboxJson) { lastInboxJson = String(backend.marketUnread()); loadInbox(); }
       if (manual) toast('Auf dem neuesten Stand');
     } catch (e) {
+      if (gateShown || (e && e.data && e.data.closed)) return; // Zugangsseite statt Fehlermeldung
       $('status').classList.add('err'); $('status-txt').textContent = cachedAt && !gotServer ? 'Offline · Stand ' + fmtClock(cachedAt) + ' Uhr' : 'Aktualisierung fehlgeschlagen';
       if (manual || !loaded) toast('Keine Verbindung: '+e.message, true);
       if (!loaded) { loaded = true; render(); }
@@ -2352,6 +2365,37 @@
     b.addEventListener('click', openInfos);
     box.replaceChildren(b); box.hidden = false;
   }
+  /* ---------- Zugangsseite: Pinnwand nur für Angemeldete ---------- */
+  // Ohne Anmeldung zeigt der Server keine Inhalte. Hier: Einloggen (Benutzername bzw. Name + PIN) oder Teilnehmen
+  // (Anmeldeseite, nur wenn die Anmeldung offen ist), sonst der Hinweis, ab wann sie öffnet.
+  let gateShown = false;
+  function showGate(g){
+    if (gateShown) return; gateShown = true;
+    try { localStorage.removeItem(KEY_CACHE); } catch (_) {}
+    document.body.classList.add('gated');
+    if (g.name) { $('con-name').textContent = g.name; document.title = g.name + ' · Spieltisch-Pinnwand'; }
+    const box = el('section', 'gate card'); box.id = 'gate';
+    const p = (t, cls) => el('p', cls || null, t);
+    const login = el('button', 'btn btn-primary', 'Einloggen'); login.type = 'button'; login.addEventListener('click', () => openDevice());
+    const acts = el('div', 'gate-acts'); acts.append(login);
+    const notes = [];
+    if (g.registration) {
+      if (g.regState === 'open') {
+        const join = el('a', 'btn btn-soft', 'Teilnehmen'); join.href = '/c/' + SLUG + '/anmeldung'; acts.append(join);
+        if (g.inviteOnly) notes.push(p('Die Anmeldung ist zurzeit nur mit Einladung möglich – bitte den Link aus deiner Einladung verwenden.' + (g.publicFromText ? ' Für alle offen ab ' + g.publicFromText + '.' : ''), 'help'));
+      } else if (g.regState === 'closed') notes.push(p('Die Anmeldung ist geschlossen.', 'help'));
+      else notes.push(p('Die Anmeldung ist noch nicht geöffnet.' + (g.opensText ? ' Sie öffnet am ' + g.opensText + '.' : ''), 'help'));
+    }
+    const home = el('a', 'gate-home', '‹ Zur Übersicht aller Cons'); home.href = '/';
+    box.append(el('div', 'gate-ic', '🔒'), el('h2', null, 'Nur für Teilnehmende'),
+      p('Die Pinnwand' + (g.name ? ' von „' + g.name + '“' : '') + ' sehen nur angemeldete Teilnehmende, die Orga und Admins.'),
+      p(g.accounts ? 'Einloggen mit Benutzername und Passwort (kommt per Mail, sobald deine Anmeldung bezahlt ist) – oder mit Name und PIN, wenn die Orga dich eingetragen hat.' : 'Einloggen mit Name und PIN, wenn die Orga dich eingetragen hat.', 'help'),
+      acts, ...notes, home);
+    document.querySelector('main').prepend(box);
+    // Nach dem Einloggen: Seite neu laden (dann mit Anmeldung)
+    $('devicemodal').addEventListener('close', () => { if (backend.myPeople().length) location.reload(); });
+  }
+
   /* ---------- Module der Con: Reiter und Knöpfe ausgeschalteter Module ausblenden ---------- */
   function modOn(id){ const m = backend.modules(); return !m || m[id] !== false; }
   function applyModules(){

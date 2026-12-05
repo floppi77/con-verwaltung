@@ -100,7 +100,7 @@ it('Selbstversorger: eine Essensabsage durch die Orga entfernt die Kochzusage', 
   const r = await call(C + 'anmeldung', { email: 'dora@example.org', inviteOk: false, persons: [{ firstName: 'Dora', lastName: 'Dahl', stay: 'day', days: [d], mealAnswers: { [sl]: true }, cookOffers: { [sl]: 'Kartoffelsalat' } }] });
   expect(r.status).toBe(201);
   const [p] = (await call(C + 'anmeldung/meine', undefined, { reg: r.data.token })).data.persons;
-  const publicCooks = async () => (await call(C + 'board')).data.infos.cooking.cooks;
+  const publicCooks = async () => (await call(C + 'board', undefined, T)).data.infos.cooking.cooks;
   expect(await publicCooks()).toEqual([expect.objectContaining({ name: 'Dora D.', text: 'Kartoffelsalat' })]);
   expect((await call(C + 'orga/anmeldung/person/' + p.id + '/essen', { slotId: sl, value: false }, T)).status).toBe(200);
   expect(await publicCooks()).toEqual([]);
@@ -124,7 +124,7 @@ it('Selbstversorger: nach einem Wechsel zu Bestellen bleibt der Kochtext kein Be
   const p = await mine();
   expect(p.mealAnswers).toEqual({ [sl]: true });
   expect(p.cookOffers).toEqual({});
-  const overview = async () => (await call(C + 'board')).data.infos.cooking;
+  const overview = async () => (await call(C + 'board', undefined, T)).data.infos.cooking;
   expect(await overview()).toMatchObject({ cooks: [], orders: [] });
   expect((await call(C + 'anmeldung/meine', { email: 'dora@example.org', inviteOk: false, persons: [{ ...p, cookOffers: { [sl]: 'Pizza' } }] }, R)).status).toBe(200);
   expect((await mine()).cookOffers).toEqual({ [sl]: 'Pizza' });

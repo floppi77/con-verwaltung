@@ -23,9 +23,9 @@ it('Essensfrage bei der Anmeldung: Pflicht für passende Tage, nicht auf der Pin
   const q = await call(C + 'orga/mealpolls', { signup: true, title: 'Mittag am Abreisetag', note: 'Manche reisen früher ab.', slots: [{ day: day(32), meal: 'mittag' }], editUntil: day(20) + ' 18:00' }, T);
   expect(q.status).toBe(200);
   // nie auf der Pinnwand
-  expect((await call(C + 'meals')).data.polls).toEqual([]);
+  expect((await call(C + 'meals')).data.closed).toBe(true); // Anmeldung offen: Pinnwand nur für Angemeldete
   expect((await call(C + 'meals', undefined, T)).data.polls).toEqual([]);
-  expect((await call(C + 'board')).data.meals).toEqual([]);
+  expect((await call(C + 'board', undefined, T)).data.meals).toEqual([]);
   const form = (await call(C + 'anmeldung')).data;
   expect(form.mealQuestions).toHaveLength(1);
   const slot = form.mealQuestions[0].slots[0].id;
