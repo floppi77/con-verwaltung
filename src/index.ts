@@ -9,6 +9,7 @@ import { processAccess } from './module/konten/accounts';
 import { autoArchive, autoDeleteArchived } from './con';
 import { iconSvg, palette, themeCss, themeOf } from './theme';
 import { modulesOf } from './modulkatalog';
+import { type ConRow, boardClosed } from './con';
 
 export { ConHub } from './module/pinnwand/hub';
 
@@ -78,13 +79,16 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     const cp = url.pathname.match(/^\/c\/([a-z0-9-]{3,40})(\/verwaltung|\/anmeldung)?\/?$/);
     if (cp) {
       // Unbekanntes Kürzel: nur ein Hinweis mit Rückweg – keine Pinnwand, keine Eingabefelder
-      const row = await env.DB.prepare('SELECT settings FROM cons WHERE slug = ?').bind(cp[1]).first<{ settings: string }>();
+      const row = await env.DB.prepare('SELECT * FROM cons WHERE slug = ?').bind(cp[1]).first<ConRow>();
       if (!row) return notFoundPage();
       // Pinnwand bzw. Anmeldung bei dieser Con ausgeschaltet: zur anderen Seite weiter (Verwaltung immer erreichbar)
       const mods = modulesOf(row);
       if (!cp[2] && !mods.pinnwand) return Response.redirect(url.origin + '/c/' + cp[1] + '/anmeldung', 302);
       if (cp[2] === '/anmeldung' && !mods.anmeldung && mods.pinnwand) return Response.redirect(url.origin + '/c/' + cp[1], 302);
-      const [page, theme] = await Promise.all([env.ASSETS.fetch(new Request(new URL(cp[2] || '/con', url.origin), req)), conTheme(env, cp[1])]);
+      // Ohne Bedingungs-Kopfzeilen holen: die Seite wird je Anfrage angepasst (Farbschema, „verborgen“) – ein 304 auf die Vorlage wäre falsch
+      const assetReq = new Request(new URL(cp[2] || '/con', url.origin), { headers: { accept: req.headers.get('accept') || 'text/html' } });
+      const [page, theme, closed] = await Promise.all([env.ASSETS.fetch(assetReq), conTheme(env, cp[1]),
+        cp[2] ? Promise.resolve(false) : boardClosed(env, row)]);
       const icon = '/c/' + cp[1] + '/icon.svg?t=' + encodeURIComponent(theme), css = themeCss(theme);
       // Eigenes Manifest je Con: Die App auf dem Home-Bildschirm startet direkt diese Con (und bekommt Push).
       // Farbschema gleich in die Seite, damit nichts erst grün aufblitzt.
@@ -94,8 +98,11 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
         .on('img#con-logo', { element: e => { e.setAttribute('src', icon); } })
         .on('meta[name="theme-color"]', { element: e => { e.setAttribute('content', palette(theme).base); } })
         .on('head', { element: e => { e.append('<style id="con-theme" data-theme-key="' + theme + '">' + css + '</style>', { html: true }); } })
+        // Geschlossene Pinnwand: Seite bleibt verborgen, bis der Server den Zugang bestätigt (kein Aufblitzen)
+        .on('body', { element: e => { if (closed) e.setAttribute('class', 'pending'); } })
         .transform(new Response(page.body, page));
-      res.headers.set('cache-control', 'no-cache'); // immer beim Server nachfragen, damit Updates sofort ankommen
+      // Nie aus dem Browser-Zwischenspeicher: der Inhalt hängt vom Stand der Con ab (z. B. Pinnwand geschlossen)
+      res.headers.set('cache-control', 'no-store'); res.headers.delete('etag'); res.headers.delete('last-modified');
       return res;
     }
     // Normalerweise liefert Cloudflare die Dateien direkt aus; das hier ist nur die Rückfallebene.

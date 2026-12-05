@@ -813,6 +813,7 @@
       else { const b = await call('getBoard', auth()); data = b.tables; lun = b.mittag || null; applyInfos(b.infos, b.seenAt); }
       const json = JSON.stringify([data, lun, backend.mealPolls()]);
       const first = !gotServer; loaded = true; gotServer = true;
+      document.body.classList.remove('pending'); // Zugang bestätigt
       saveCache(data); checkPromotions(data);
       setTimeout(() => { checkReminders(); checkCalChanges(); }, 0);
       $('status').classList.remove('stale');
@@ -828,6 +829,11 @@
       if (manual) toast('Auf dem neuesten Stand');
     } catch (e) {
       if (gateShown || (e && e.data && e.data.closed)) return; // Zugangsseite statt Fehlermeldung
+      // Keine Verbindung bei geschlossener Pinnwand: Zwischenspeicher nur, wenn dieses Gerät eine Anmeldung oder Orga-Zugang hat
+      if (document.body.classList.contains('pending')) {
+        if (backend.myPeople().length || adminKey) loadCache(); else clearCache();
+        document.body.classList.remove('pending');
+      }
       $('status').classList.add('err'); $('status-txt').textContent = cachedAt && !gotServer ? 'Offline · Stand ' + fmtClock(cachedAt) + ' Uhr' : 'Aktualisierung fehlgeschlagen';
       if (manual || !loaded) toast('Keine Verbindung: '+e.message, true);
       if (!loaded) { loaded = true; render(); }
@@ -1315,7 +1321,9 @@
   function showGate(g){
     if (gateShown) return; gateShown = true;
     try { localStorage.removeItem(KEY_CACHE); } catch (_) {}
-    document.body.classList.add('gated');
+    document.body.classList.add('gated'); document.body.classList.remove('pending');
+    // Auch unsichtbar nichts stehen lassen: Liste leeren, Zwischenspeicher weg
+    tables = []; try { $('list').replaceChildren(); } catch (_) {}
     if (g.name) { $('con-name').textContent = g.name; document.title = g.name + ' · Spieltisch-Pinnwand'; }
     const box = el('section', 'gate card'); box.id = 'gate';
     const p = (t, cls) => el('p', cls || null, t);
@@ -2782,7 +2790,9 @@
   $('mobile-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
 
   // ===== 90-start.js =====
-  loadCache();
+  // Geschlossene Pinnwand (Server setzt body.pending): nichts aus dem Zwischenspeicher zeigen, bevor der Server den Zugang bestätigt
+  const pendingAccess = document.body.classList.contains('pending');
+  if (!pendingAccess) loadCache();
   render();
   let paramsDone = false;
   refresh().then(readParams).then(async p => {

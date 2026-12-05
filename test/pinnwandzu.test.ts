@@ -31,6 +31,9 @@ it('Geschlossene Pinnwand: nur Konten aus bezahlter Anmeldung und von der Orga a
   // Eine schon angemeldete Person dieser Con (Fee von vorher) sieht die Pinnwand weiter
   const fee = await (exports as any).default.fetch('https://example.com/api/' + C + 'board', { headers: { 'x-viewer': 'quatsch-quatsch-quatsch,' + early } });
   expect(fee.status).toBe(200);
+  // Die Seite selbst kommt bei geschlossener Pinnwand verborgen (body.pending) – kein Aufblitzen vor der Prüfung
+  const html = await (await (exports as any).default.fetch('https://example.com/c/pinzu')).text();
+  expect(html).toMatch(/<body class="pending"/);
   // Live-Verbindung schickt Orga-/Admin-Zugang als ?o= (WebSocket ohne Kopfzeilen)
   expect((await (exports as any).default.fetch('https://example.com/api/' + C + 'board?o=' + admin)).status).toBe(200);
   expect((await (exports as any).default.fetch('https://example.com/api/' + C + 'board?o=falsch-falsch-falsch-falsch')).status).toBe(401);
@@ -80,6 +83,7 @@ it('Geschlossene Pinnwand: nur Konten aus bezahlter Anmeldung und von der Orga a
   const s = await call(C + 'orga/settings', { ...con, boardClosed: false }, T);
   expect(s.status).toBe(200);
   expect((await call(C + 'board')).data.con).toMatchObject({ boardClosed: false, boardClosedSetting: false });
+  expect(await (await (exports as any).default.fetch('https://example.com/c/pinzu')).text()).not.toMatch(/class="pending"/); // offen: sofort sichtbar
   expect((await call(C + 'identify', { name: 'Neu Hier', pin: '5927' })).status).toBe(200);
   await call(C + 'orga/settings', { ...con, boardClosed: null }, T); // wieder automatisch
   expect((await call(C + 'board', undefined, T)).data.con).toMatchObject({ boardClosed: true, boardClosedSetting: null });

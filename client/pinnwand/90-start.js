@@ -1,6 +1,8 @@
 // Start der Pinnwand: Zwischenspeicher, erster Abruf, Live-Verbindung; Nachricht an den Ersteller; kleine Handys.
 // Teil der Pinnwand – zusammengefügt von tools/pinnwand-bauen.mjs zu public/pinnwand.js (ein Block, gemeinsamer Gültigkeitsbereich).
-  loadCache();
+  // Geschlossene Pinnwand (Server setzt body.pending): nichts aus dem Zwischenspeicher zeigen, bevor der Server den Zugang bestätigt
+  const pendingAccess = document.body.classList.contains('pending');
+  if (!pendingAccess) loadCache();
   render();
   let paramsDone = false;
   refresh().then(readParams).then(async p => {
