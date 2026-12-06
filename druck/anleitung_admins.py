@@ -210,7 +210,7 @@ def build():
         'eine Einladung gilt für eine Anmeldung. Die Orga kann immer selbst eintragen.',
         '<b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verteilen (bei „Nur mit Einladung“: Einladungen verschicken). '
         'Darunter zeigt <b>„Stand“</b>, was Teilnehmende gerade sehen – offen bis …, öffnet am …, nur mit Einladung oder „noch Entwurf“.',
-        '<b>Einladungen</b> (Teilnehmende): an frühere Teilnehmende (nur mit deren Einwilligung) oder von Hand an einzelne Adressen (auch aus einer <b>Excel- oder CSV-Datei</b>, Vorlage unter „Welches Format?“; <b>„Mailvorschau ansehen“</b> zeigt die Mail) – '
+        '<b>Einladungen</b> (Teilnehmende): an frühere Teilnehmende (nur mit deren Einwilligung; wählbar: letzte Con, alle früheren Cons oder eine bestimmte) oder von Hand an einzelne Adressen (auch aus einer <b>Excel- oder CSV-Datei</b>, Vorlage unter „Welches Format?“; <b>„Mailvorschau ansehen“</b> zeigt die Mail) – '
         'mit dem Haken <b>„Helfer, ohne Kosten“</b>, wenn jemand nichts zahlen soll. Vor dem Versand zeigt eine <b>Prüfseite</b>, was die Anmeldung abfragt '
         '(mit „ändern“) und was noch fehlt; erst dort „Jetzt verschicken“.',
     ])
@@ -266,8 +266,10 @@ def build():
     y = sub(y, 'Nach der Con')
     y = bullets(y, [
         'Eine Woche bleibt die Con für alle sichtbar, dann wird sie automatisch archiviert (nur noch für Admins).',
-        '<b>Admin › Daten nach der Con</b>: Anmelde- und Pinnwand-Daten löschen, wie im Datenschutzhinweis versprochen. Name und E-Mail bleiben nur bei '
-        'Einwilligung für Einladungen; Teilnehmer-Konten bleiben, bis jemand sie löscht.',
+        '<b>Admin › Daten nach der Con</b> – ein Fahrplan in vier Schritten, jeder einzeln bestätigt: <b>1. Sensible Daten</b> (direkt nach der Con: Gesundheitsdaten nach Art. 9 DSGVO wie Allergien, Ernährungsform, Rauchen, '
+        'dazu Bemerkungen, Geschlecht, „unter 18“, Zimmerwunsch), <b>2. Private Nachrichten</b> (Tisch-Chats, Direkt- und Flohmarkt-Nachrichten, Push-Abos), '
+        '<b>3. Anmeldedaten</b> (nach der Abrechnung; Name und E-Mail bleiben nur bei Einwilligung für Einladungen), <b>4. Pinnwand-Daten</b> (wenn die Statistik nicht mehr gebraucht wird). '
+        'Teilnehmer-Konten bleiben, bis jemand sie löscht.',
         'Für die nächste Con: „+ Neue Con“ mit „Einstellungen übernehmen von“.',
     ])
 

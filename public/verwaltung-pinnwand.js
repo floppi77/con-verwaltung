@@ -954,35 +954,66 @@ export function pinSections(k) {
     pgErr = '';
     pgReq = api('orga/datenschutz').then(r => { pg = r; }).catch(e => { pgErr = e.message; }).finally(() => { pgReq = null; rerender(); });
   }
-  function purgeCard(title, what, keep, path, done, count) {
+  const fmtMs = ms => new Date(ms).toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  /** Ein Lösch-Schritt: was weg ist, was bleibt, Zahlen, Bestätigung mit LÖSCHEN. Ohne Daten: nur „Nichts (mehr) zu löschen“. */
+  function purgeCard(o) {
+    const head = el('div', { class: 'purge-head' }, el('span', { class: 'purge-no', 'aria-hidden': 'true', text: String(o.no) }),
+      el('div', null, el('h3', { text: o.title, style: 'margin:0' }), el('div', { class: 'help', style: 'margin:0', text: o.when })));
+    const doneLine = o.done ? el('div', { class: 'banner-ok', text: '✓ Zuletzt gelöscht am ' + fmtMs(o.done) + '.' }) : null;
+    const body = [el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'Wird gelöscht: ' }), ...o.what), o.extra || null,
+      el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'Bleibt: ' }), o.keep)];
+    if (o.empty) return el('div', { class: 'card vw-sec purge-card done', id: 'purge-' + o.id }, head, doneLine, ...body,
+      el('p', { class: 'help', style: 'margin:0' }, el('b', { text: o.done ? 'Nichts mehr zu löschen.' : 'Gerade nichts zu löschen.' })));
     const word = input({ max: 10, ph: 'LÖSCHEN', label: 'Zur Bestätigung LÖSCHEN eintippen' }); word.style.maxWidth = '14em';
-    const go = btn(title, 'btn-danger', () => busy(go, async () => {
+    const go = btn(o.title, 'btn-danger', () => busy(go, async () => {
       if (word.value.trim().toUpperCase() !== 'LÖSCHEN') { word.focus(); throw new Error('Zur Bestätigung bitte LÖSCHEN eintippen.'); }
-      if (!confirm(title + '?\n\n' + (pg.ended ? '' : 'Achtung: Die Con ist noch nicht vorbei. Gelöscht wird alles – auch echte Daten, die schon da sind.\n\n') + 'Das lässt sich nicht rückgängig machen.')) return;
-      pg = await api(path, { confirm: word.value.trim() }); rerender(); toast('Gelöscht.', 5000);
+      if (!confirm(o.title + '?\n\n' + (pg.ended ? '' : 'Achtung: Die Con ist noch nicht vorbei. Gelöscht wird alles, was jetzt da ist – auch echte Daten.\n\n') + 'Das lässt sich nicht rückgängig machen.')) return;
+      pg = await api(o.path, { confirm: word.value.trim() }); rerender(); toast('Gelöscht.', 5000);
     }));
-    return el('div', { class: 'card vw-sec' },
-      el('h3', { text: title }),
-      done ? el('div', { class: 'banner-ok', text: 'Zuletzt gelöscht am ' + new Date(done).toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '.' }) : null,
-      el('p', { class: 'help', text: what }), keep ? el('p', { class: 'help', text: keep }) : null,
-      el('div', { class: 'stat' }, count),
+    return el('div', { class: 'card vw-sec purge-card', id: 'purge-' + o.id }, head, doneLine, ...body,
+      el('div', { class: 'stat' }, ...o.count.filter(Boolean).map(t => el('span', { text: t }))),
       field('Zur Bestätigung LÖSCHEN eintippen', word), el('div', { class: 'actions' }, go));
   }
   function secPurge() {
     if (!pg) { if (pgErr) return failed(pgErr, loadPg); loadPg(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    const S = pg.sensitive, M = pg.messages, R = pg.regs, B = pg.board;
+    const steps = [
+      { id: 'sensibel', no: 1, title: 'Sensible Daten löschen', when: 'Direkt nach der Con – die Küche und die Zimmerverteilung brauchen sie dann nicht mehr.',
+        path: 'orga/datenschutz/sensibel', done: S.purgedMs, empty: !(S.persons + S.notes + S.polls),
+        what: ['die Angaben im Kasten darunter – bei allen Anmeldungen und in den Essensabfragen der Pinnwand.'],
+        extra: el('div', { class: 'purge-box' },
+          el('b', { text: 'Was zählt als sensibel?' }),
+          el('ul', null,
+            el('li', null, el('b', { text: 'Gesundheitsdaten (Art. 9 DSGVO, besonders geschützt): ' }),
+              'Allergien und Unverträglichkeiten, die Ernährungsform (vegetarisch/vegan – sie kann auf Gesundheit oder eine religiöse oder weltanschauliche Überzeugung schließen lassen, die ebenfalls unter Art. 9 fällt), ob jemand raucht, und Hinweise aus den Essensabfragen der Pinnwand.'),
+            el('li', null, el('b', { text: 'Bemerkungen der Teilnehmenden an die Orga: ' }), 'freier Text – darin stehen oft Gesundheitsangaben (z. B. Rollstuhl, Medikamente, Schwangerschaft).'),
+            el('li', null, el('b', { text: 'Weitere persönliche Angaben: ' }), 'Geschlecht, „unter 18“ mit Aufsichtsperson, Wunsch-Zimmerpartner.'))),
+        keep: 'Anmeldungen mit Namen, Tagen, Zimmer, Essen ja/nein, Beträge und Zahlungsstand, die Pinnwand. Auch die Notizen der Orga bleiben – schreibt dort am besten keine Gesundheitsangaben hinein.',
+        count: [plural(S.persons, 'Person', 'Personen') + ' mit Angaben', S.notes ? plural(S.notes, 'Bemerkung', 'Bemerkungen') : '', S.polls ? plural(S.polls, 'Antwort', 'Antworten') + ' aus Essensabfragen' : ''] },
+      { id: 'nachrichten', no: 2, title: 'Private Nachrichten löschen', when: 'Direkt nach der Con – nach der Con schreibt niemand mehr am Tisch.',
+        path: 'orga/datenschutz/nachrichten', done: M.purgedMs, empty: !(M.chat + M.direct + M.market + M.push),
+        what: ['Tisch-Chats, Direktnachrichten, Nachrichten im Flohmarkt und die Push-Abos (Benachrichtigungen) der Geräte.'],
+        keep: 'Tische, Mitspielende, Flohmarkt-Angebote, Personen und die Statistik.',
+        count: [plural(M.chat, 'Chat-Nachricht', 'Chat-Nachrichten'), plural(M.direct, 'Direktnachricht', 'Direktnachrichten'), M.market ? plural(M.market, 'Flohmarkt-Nachricht', 'Flohmarkt-Nachrichten') : '', M.push ? plural(M.push, 'Push-Abo', 'Push-Abos') : ''] },
+      { id: 'anmeldungen', no: 3, title: 'Anmeldedaten löschen', when: 'Nach der Abrechnung – vorher bei Bedarf sichern: Export & Druck › CSV.',
+        path: 'orga/datenschutz/anmeldungen', done: R.purgedMs, empty: !R.open,
+        what: ['Begleitpersonen, Tage, Zimmer, Essen, Allergien, Zimmerwünsche, Bemerkungen, Beträge und Zahlungsstand, Check-in, die persönlichen Anmelde-Links, Rundmails und Einladungen zu dieser Con. Die Anmeldung wird geschlossen.'],
+        keep: 'Wer Einladungen zu künftigen Cons zugestimmt hat, behält nur Vor- und Nachname und E-Mail – damit die Einladung zur nächsten Con klappt. Alle anderen Anmeldungen verschwinden ganz.',
+        count: [plural(R.open, 'Anmeldung', 'Anmeldungen'), R.keep + ' davon mit Einladungs-Einwilligung'] },
+      { id: 'pinnwand', no: 4, title: 'Pinnwand-Daten löschen', when: 'Wenn ihr die Statistik der Con nicht mehr braucht.',
+        path: 'orga/datenschutz/pinnwand', done: B.purgedMs, empty: !(B.people + B.tables),
+        what: ['alle Pinnwand-Personen mit PINs und E-Mail-Adressen, Spieltische, Plätze, Tisch-Chats, Direktnachrichten, Flohmarkt, mitgebrachte Spiele, Antworten auf Essensabfragen und Push-Abos. Die Statistik der Con ist danach leer.'],
+        keep: 'Einstellungen, Räume, Mitteilungen der Orga und der Essensplan; die Con bleibt bestehen.',
+        count: [plural(B.people, 'Person', 'Personen'), plural(B.tables, 'Tisch', 'Tische')] },
+    ];
+    const plan = el('ol', { class: 'purge-plan' }, ...steps.map(x => el('li', { class: x.empty ? 'ok' : '' },
+      el('a', { href: '#datenschutz', onclick: e => { e.preventDefault(); document.getElementById('purge-' + x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, x.title),
+      el('span', { class: 'help', text: x.empty ? (x.done ? ' – erledigt ✓' : ' – nichts zu löschen') : ' – ' + x.when.split(' – ')[0] }))));
     return el('div', { class: 'vw-sec' },
-      pg.ended ? help('Was eure Datenschutzhinweise versprechen („spätestens … Monate nach der Con“), löschst du hier. Vorher bei Bedarf sichern: Export & Druck › CSV.')
-        : el('div', { class: 'warn', role: 'note', text: 'Die Con ist noch nicht vorbei (Ende ' + new Date(pg.endMs).toLocaleString('de-DE', { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '). Löschen geht trotzdem – z. B. um Test- oder importierte Daten vor der Con loszuwerden. Gelöscht wird dann alles, was da ist, auch echte Anmeldungen und Tische.' }),
-      purgeCard('Anmeldedaten löschen',
-        'Löscht Begleitpersonen, Tage, Zimmer, Essen, Allergien, Zimmerwünsche, Bemerkungen, Beträge und Zahlungsstand, Check-in, die persönlichen Anmelde-Links, Rundmails und Einladungen zu dieser Con. Die Anmeldung wird geschlossen.',
-        'Wer Einladungen zu künftigen Cons zugestimmt hat, behält nur Vor- und Nachname und E-Mail – damit die Einladung zur nächsten Con klappt. Alle anderen Anmeldungen verschwinden ganz.',
-        'orga/datenschutz/anmeldungen', pg.regs.purgedMs,
-        [el('span', { text: plural(pg.regs.total, 'Anmeldung', 'Anmeldungen') }), el('span', { text: pg.regs.keep + ' davon mit Einladungs-Einwilligung' })]),
-      purgeCard('Pinnwand-Daten löschen',
-        'Löscht alle Pinnwand-Personen mit PINs und E-Mail-Adressen, Spieltische, Plätze, Tisch-Chats, Direktnachrichten, Flohmarkt, mitgebrachte Spiele, Antworten auf Essensabfragen und Push-Abos. Die Statistik der Con ist danach leer.',
-        'Einstellungen, Räume, Mitteilungen der Orga und der Essensplan bleiben; die Con bleibt bestehen.',
-        'orga/datenschutz/pinnwand', pg.board.purgedMs,
-        [el('span', { text: plural(pg.board.people, 'Person', 'Personen') }), el('span', { text: plural(pg.board.tables, 'Tisch', 'Tische') })]));
+      pg.ended ? help('Die Con ist vorbei. Was eure Datenschutzhinweise versprechen („spätestens … Monate nach der Con“), löschst du hier – am besten Schritt für Schritt in dieser Reihenfolge. Jeder Schritt wird einzeln bestätigt und lässt sich nicht rückgängig machen.')
+        : el('div', { class: 'warn', role: 'note', text: 'Die Con ist noch nicht vorbei (Ende ' + fmtMs(pg.endMs) + '). Löschen geht trotzdem – z. B. um Test- oder importierte Daten vor der Con loszuwerden. Gelöscht wird dann alles, was da ist, auch echte Anmeldungen und Tische.' }),
+      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Fahrplan', style: 'margin:0' }), plan),
+      ...steps.map(purgeCard));
   }
 
   /* ---------- Aushang und Orga-Hinweise (Druck / PDF) ---------- */
@@ -1395,7 +1426,7 @@ export function pinSections(k) {
     ],
     adminSections: [
       { id: 'orgalinks', group: 'admin', ic: '🔗', title: 'Orga-Links', sub: 'Zugänge für Helfer erstellen und sperren', render: secKeys },
-      { id: 'datenschutz', group: 'admin', ic: '🧹', title: 'Daten nach der Con', sub: 'Anmelde- und Pinnwand-Daten löschen, auch Testdaten', render: secPurge },
+      { id: 'datenschutz', group: 'admin', ic: '🧹', title: 'Daten nach der Con', sub: 'Sensible Daten, Nachrichten, Anmelde- und Pinnwand-Daten löschen', render: secPurge },
       { id: 'adminpw', group: 'admin', ic: '🔑', title: 'Admin-Zugang', sub: 'Dein Benutzername, Passwort, Zwei-Faktor', render: secAdminPw },
       { id: 'admins', group: 'admin', ic: '👥', title: 'Admins', sub: 'Weitere Admins einladen und entfernen', render: secAdmins },
       { id: 'konten', group: 'admin', ic: '🪪', title: 'Teilnehmer-Konten', sub: 'Pinnwand-Zugänge, Zwei-Faktor-Einstellung', render: secAccounts },

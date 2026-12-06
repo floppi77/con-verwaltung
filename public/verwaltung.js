@@ -1140,7 +1140,7 @@ function secExport() {
 }
 
 /* Einladungen (9d, nur Admin) */
-let inv = null, invErr = null, invLoading = null, invFrom = '', invLines = '', invResult = null, invHelper = false;
+let inv = null, invErr = null, invLoading = null, invFrom = '', invScope = '', invLines = '', invResult = null, invHelper = false;
 /** Prüfseite vor dem Versand: { what, count, example, send } – erst dort wird wirklich verschickt. */
 let invReview = null;
 const invDraft = { subject: 'Einladung: {Con}', tpl: '',
@@ -1150,7 +1150,7 @@ const invCheck = () => { const p = problems('einladung', [invDraft.subject, invD
 function loadInv(force) {
   if (invLoading) return invLoading;
   if ((inv || invErr) && !force) return Promise.resolve(inv);
-  invLoading = api('orga/einladungen').then(d => { inv = d; invErr = null; if (!invFrom && d.sources[0]) invFrom = d.sources[0].slug; })
+  invLoading = api('orga/einladungen').then(d => { inv = d; invErr = null; if (!invFrom && d.sources[0]) invFrom = d.sources[0].slug; if (!invScope) invScope = d.last ? 'last' : 'all'; })
     .catch(e => { invErr = e; }).finally(() => { invLoading = null; render(); });
   return invLoading;
 }
@@ -1166,7 +1166,11 @@ function secInvites() {
   if (invErr) return el('div', { class: 'card lock' }, el('div', { style: 'font-size:34px', text: '🔒' }),
     el('p', { class: 'help', text: invErr.message }));
   if (!inv) { loadInv(); return el('p', { class: 'help', text: 'Lädt …' }); }
-  const src = inv.sources.find(x => x.slug === invFrom), n = src ? src.open : 0, c = inv.counts;
+  const c = inv.counts, lastSrc = inv.sources.find(x => x.slug === inv.last);
+  if (invScope === 'last' && !lastSrc) invScope = 'all';
+  const fromSlug = () => invScope === 'all' ? '_alle' : invScope === 'last' ? inv.last : invFrom;
+  const openOf = () => invScope === 'all' ? (inv.all ? inv.all.open : 0) : (inv.sources.find(x => x.slug === fromSlug()) || { open: 0 }).open;
+  const src = invScope === 'all' ? { name: 'allen früheren Cons' } : inv.sources.find(x => x.slug === fromSlug()), n = src ? openOf() : 0;
   const warn = [];
   if (!inv.mailReady) warn.push('Der E-Mail-Versand ist noch nicht eingerichtet: Startseite der Con-Verwaltung (als Admin) › „E-Mail-Versand einrichten“ (/#/e-mail-versand).');
   if (inv.regState !== 'open') warn.push({ disabled: 'Die Anmeldung ist noch ausgeschaltet – der Link in der Einladung zeigt dann nur einen Hinweis. Erst unter Anmeldung einrichten › Anmeldung „Anmeldung ist offen“ einschalten.',
@@ -1174,8 +1178,9 @@ function secInvites() {
     closed: 'Die Anmeldung ist schon geschlossen (Anmeldeschluss vorbei) – der Link in der Einladung zeigt dann nur einen Hinweis.' }[inv.regState] || 'Die Anmeldung ist gerade nicht offen.');
   const go = el('button', { class: 'btn btn-primary', type: 'button', disabled: !n || !inv.mailReady ? true : null, onclick: () => {
     if (!invCheck()) return;
-    openReview({ what: 'an Teilnehmende von „' + src.name + '“', count: () => (inv.sources.find(x => x.slug === invFrom) || { open: 0 }).open, example: { Vorname: 'Anna', Nachname: 'Beispiel' },
-      send: async () => { const r = await api('orga/einladungen', { from: invFrom, subject: invDraft.subject, message: invDraft.body }); toast(r.queued + ' Einladungen sind unterwegs. Der Rest geht automatisch in Portionen raus.', 6000); } });
+    const from = fromSlug();
+    openReview({ what: invScope === 'all' ? 'an Teilnehmende aller früheren Cons' : 'an Teilnehmende von „' + src.name + '“', count: openOf, example: { Vorname: 'Anna', Nachname: 'Beispiel' },
+      send: async () => { const r = await api('orga/einladungen', { from, subject: invDraft.subject, message: invDraft.body }); toast(r.queued + ' Einladungen sind unterwegs. Der Rest geht automatisch in Portionen raus.', 6000); } });
   } }, n ? n + (n === 1 ? ' Einladung prüfen und verschicken …' : ' Einladungen prüfen und verschicken …') : 'Niemand mehr einzuladen');
   return el('div', { class: 'vw-sec' },
     warn.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: 'Hinweise' }), el('ul', null, warn.map(w => el('li', { text: w })))) : null,
@@ -1187,8 +1192,16 @@ function secInvites() {
     !inv.admin ? el('p', { class: 'help', text: 'Teilnehmende früherer Cons einladen kann nur der Admin – dafür werden Adressen anderer Cons gebraucht, die Orga-Links bewusst nicht sehen.' }) :
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Teilnehmende früherer Cons einladen' }),
       inv.sources.length ? [
-        field('Teilnehmende von', el('select', { onchange: e => { invFrom = e.target.value; render(); } }, inv.sources.map(x =>
-          el('option', { value: x.slug, selected: x.slug === invFrom ? true : null }, x.name + ' – ' + x.open + ' von ' + x.consented + ' noch nicht eingeladen')))),
+        el('div', { class: 'f' }, el('label', { id: 'inv-scope-l', text: 'Wen einladen?' }),
+          el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'inv-scope-l' }, [
+            lastSrc ? ['last', 'Letzte Con: ' + lastSrc.name] : null, ['all', 'Alle früheren Cons'], ['one', 'Bestimmte Con']].filter(Boolean).map(([v, t]) =>
+            el('label', null, el('input', { type: 'radio', name: 'inv-scope', value: v, checked: invScope === v, onchange: () => { invScope = v; render(); } }), t)))),
+        invScope === 'one' ? field('Teilnehmende von', el('select', { onchange: e => { invFrom = e.target.value; render(); } }, inv.sources.map(x =>
+          el('option', { value: x.slug, selected: x.slug === invFrom ? true : null }, x.name + ' – ' + x.open + ' von ' + x.consented + ' noch nicht eingeladen')))) : null,
+        el('div', { class: 'stat' }, el('span', { text: invScope === 'all'
+          ? (inv.all ? inv.all.open + ' von ' + inv.all.consented + ' noch nicht eingeladen' : '–')
+          : src ? src.open + ' von ' + src.consented + ' noch nicht eingeladen' : '–' })),
+        invScope === 'all' ? help('Alle Cons dieser Con-Verwaltung zusammen, dazu die Einladungsliste aus gelöschten Cons. Wer bei mehreren Cons dabei war, bekommt nur eine Einladung – mit dem Namen aus der neuesten Anmeldung.') : null,
         help('Eingeladen wird nur, wer bei der Anmeldung „Sollen wir dich zu künftigen Cons einladen?“ mit „Ja, gern“ beantwortet hat – nur die Hauptperson, keine Begleitpersonen. Wer schon angemeldet, schon eingeladen oder abgemeldet ist, wird übersprungen. Wird eine Con gelöscht, bleiben ihre Einwilligungen in der „Einladungsliste (aus gelöschten Cons)“.'),
         el('div', { class: 'actions' }, go),
         help('Verschickt werden höchstens ' + inv.perDay + ' Einladungen am Tag, in Portionen alle 20 Minuten – ' + inv.reserve + ' Mails am Tag bleiben für Bestätigungen und PIN-Links frei. Heute gehen noch ' + Math.max(0, inv.mailLeft - inv.reserve) + '.'),
@@ -1323,7 +1336,7 @@ async function invitePreviewPopup() {
       el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'An: ' }), r.to + (first ? ' (erste Adresse unter „Von Hand einladen“)' : ' (Beispiel)')),
       el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'Betreff: ' }), r.subject),
       el('pre', { class: 'mail-preview', text: r.text }),
-      help('Der Link ist für jede Person anders. Bei Einladungen an Teilnehmende früherer Cons steht dort deren Name.'));
+      help('In der echten Mail steht an den Stellen in <…> der persönliche Link – für jede Person ein anderer. Bei Einladungen an Teilnehmende früherer Cons steht oben deren Name.'));
   } catch (e) { toast(e.message, 6000); }
 }
 /** Datei mit Adressen lesen und die Zeilen ins Feld übernehmen (anhängen). */

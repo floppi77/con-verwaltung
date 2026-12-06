@@ -445,3 +445,12 @@ table.kitchen td.na{color:var(--faint)}
 .file-btn{position:relative;cursor:pointer}
 .file-btn:focus-within{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:2px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* Daten nach der Con */
+.purge-head{display:flex;gap:12px;align-items:flex-start}
+.purge-no{flex:none;width:30px;height:30px;border-radius:50%;background:var(--brand-soft);color:var(--brand-ink);display:grid;place-items:center;font-weight:700}
+.purge-card.done .purge-no{background:var(--surface-2);color:var(--muted)}
+.purge-box{background:var(--surface-2);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45}
+.purge-box ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
+.purge-plan{margin:0;padding-left:22px;display:grid;gap:4px}
+.purge-plan li.ok a{color:var(--muted)}

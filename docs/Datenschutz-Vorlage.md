@@ -5,7 +5,7 @@
 1. Alles in [eckigen Klammern] ausfüllen oder streichen.
 2. Den Text ab „Datenschutzhinweise zur Anmeldung“ kopieren und in der Verwaltung unter **Anmeldung einrichten › Texte › Datenschutz** einfügen. Er erscheint auf der Anmeldeseite zum Aufklappen; die Teilnehmenden bestätigen ihn mit dem Häkchen.
 
-Die Vorlage beschreibt genau, was die Con-Verwaltung speichert und an wen etwas geht (Stand der App: Dezember 2026). Das Löschen nach der Con erledigt der Admin unter **Verwaltung › Admin › Daten nach der Con** (Anmeldedaten und Pinnwand-Daten getrennt; Name und E-Mail bleiben nur bei Einladungs-Einwilligung). Sie ist **keine Rechtsberatung**. Wer als Verein oder mit vielen Teilnehmenden arbeitet, lässt sie am besten einmal von einer fachkundigen Person prüfen, zum Beispiel vom Datenschutzbeauftragten des Dachverbands.
+Die Vorlage beschreibt genau, was die Con-Verwaltung speichert und an wen etwas geht (Stand der App: Dezember 2026). Das Löschen nach der Con erledigt der Admin unter **Verwaltung › Admin › Daten nach der Con** in vier Schritten: **sensible Daten** (direkt nach der Con), **private Nachrichten**, **Anmeldedaten** (nach der Abrechnung; Name und E-Mail bleiben nur bei Einladungs-Einwilligung) und **Pinnwand-Daten**. Die Fristen unten in [eckigen Klammern] sollten zu dem passen, was ihr dort tatsächlich löscht. Sie ist **keine Rechtsberatung**. Wer als Verein oder mit vielen Teilnehmenden arbeitet, lässt sie am besten einmal von einer fachkundigen Person prüfen, zum Beispiel vom Datenschutzbeauftragten des Dachverbands.
 
 ---
 
@@ -47,7 +47,7 @@ Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [O
 ### Rechtsgrundlagen
 
 - **Durchführung der Veranstaltung** (Art. 6 Abs. 1 lit. b DSGVO): Anmeldung, Zimmer, Verpflegung, Bezahlung, Check-in, Pinnwand sowie organisatorische E-Mails an Angemeldete (z. B. Bestätigung, Infos zur Anreise, Zahlungserinnerung).
-- **Deine Einwilligung** (Art. 6 Abs. 1 lit. a DSGVO): Einladungen zu künftigen Cons (je Con höchstens eine Erinnerung, falls die Anmeldung zuerst nur für Eingeladene offen ist), Push-Benachrichtigungen, E-Mail-Adresse auf der Pinnwand. Für Angaben zu **Allergien und Unverträglichkeiten** (Gesundheitsdaten) gilt Art. 9 Abs. 2 lit. a DSGVO: Du gibst sie freiwillig an und willigst damit ein, dass Orga und Küche sie für dein Essen nutzen. Ebenso freiwillig ist die Angabe, ob du rauchst; die Orga nutzt sie nur, um Nichtraucher und Raucher jeweils zusammen unterzubringen.
+- **Deine Einwilligung** (Art. 6 Abs. 1 lit. a DSGVO): Einladungen zu künftigen Cons (je Con höchstens [eine/zwei/…] Erinnerung(en), falls die Anmeldung zuerst nur für Eingeladene offen ist – so viele, wie unter Anmeldung › „Erinnerung vorher“ angekreuzt sind), Push-Benachrichtigungen, E-Mail-Adresse auf der Pinnwand. **Besonders geschützte Daten** (Art. 9 DSGVO): Angaben zu **Allergien und Unverträglichkeiten** sind Gesundheitsdaten; auch die **Ernährungsform** (vegetarisch, vegan), die Angabe, **ob du rauchst**, und Hinweise in deiner **Bemerkung** (z. B. zu Rollstuhl oder Medikamenten) können Rückschlüsse auf deine Gesundheit oder eine religiöse oder weltanschauliche Überzeugung zulassen. Dafür gilt Art. 9 Abs. 2 lit. a DSGVO: Du gibst sie freiwillig an und willigst damit ein, dass Orga und Küche sie nur für dein Essen bzw. die Zimmerverteilung nutzen.
 - **Berechtigtes Interesse** (Art. 6 Abs. 1 lit. f DSGVO): Schutz vor Missbrauch (Sperren nach Fehlversuchen), sicherer Betrieb der App.
 - **Gesetzliche Pflichten** (Art. 6 Abs. 1 lit. c DSGVO): Aufbewahrung von Zahlungsunterlagen, [falls zutreffend, z. B. als buchführungspflichtiger Verein].
 
@@ -71,7 +71,9 @@ Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
 
 ### Wie lange wir speichern
 
-- **Anmeldedaten** löschen wir spätestens [3] Monate nach der Con.
+- **Sensible Angaben** – Allergien und Unverträglichkeiten, Ernährungsform, Rauchen, Hinweise aus Essensabfragen, deine Bemerkung an die Orga, Geschlecht, „unter 18“ mit Aufsichtsperson und Zimmerwunsch – löschen wir [kurz, spätestens 2 Wochen] nach der Con; danach braucht sie niemand mehr.
+- **Private Nachrichten** auf der Pinnwand (Tisch-Chat, Direktnachrichten, Flohmarkt-Nachrichten) und Push-Abos löschen wir [spätestens 2 Wochen] nach der Con.
+- **Die übrigen Anmeldedaten** löschen wir spätestens [3] Monate nach der Con.
 - **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].
 - **Für Einladungen** behalten wir deinen Namen und deine E-Mail-Adresse, wenn du eingewilligt hast, bis du die Einwilligung widerrufst – auch dann, wenn die Con selbst gelöscht wird.
 - **Pinnwand-Daten** sind eine Woche nach der Con nur noch für den Admin sichtbar (Archiv) und werden spätestens [3] Monate nach der Con gelöscht. [Falls „Archivierte Cons automatisch löschen“ eingeschaltet ist: Die ganze Con mit allen Daten wird 3 Monate nach dem Archivieren automatisch gelöscht.]

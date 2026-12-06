@@ -73,3 +73,58 @@ it('Testdaten vor der Con löschen: Pinnwand leeren geht auch, wenn die Con noch
   expect(r.status).toBe(200);
   expect(r.data.board.people).toBe(0);
 });
+
+it('Sensible Daten und private Nachrichten getrennt löschen: Anmeldungen, Tische und Personen bleiben', async () => {
+  const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+  const T = { token: admin }, DB = (env as any).DB, C = 'c/sensibel/';
+  await call('cons', { name: 'Sensibel', slug: 'sensibel', firstDay: day(-4), lastDay: day(-3), startTime: '10:00', endTime: '18:00', status: 'active' }, T);
+  const con = (await DB.prepare("SELECT id FROM cons WHERE slug = 'sensibel'").first()).id;
+  await DB.prepare("UPDATE cons SET first_day = ?, last_day = ? WHERE id = ?").bind(day(20), day(21), con).run(); // zum Anmelden kurz in die Zukunft
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, dayGuests: true, overnight: false, meals: { offered: true, dayGuests: 'optional', veg: true }, prices: { dayGuest: 1000 } }, T);
+  const reg = await call(C + 'anmeldung', { email: 's@example.org', inviteOk: false, note: 'Ich brauche einen Platz nah am Ausgang', persons: [{ firstName: 'Sina', lastName: 'Sens', stay: 'day', days: [day(20)], meals: true, diet: 'vegan', allergies: 'Erdnüsse' }] });
+  expect(reg.status).toBe(201);
+  await DB.prepare("UPDATE cons SET first_day = ?, last_day = ? WHERE id = ?").bind(day(-4), day(-3), con).run();
+  await DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.boardClosed', json('false')) WHERE id = ?").bind(con).run();
+  // Pinnwand: zwei Personen, ein Tisch, Chat, Direktnachricht, Flohmarkt, Push, Essensabfrage
+  const a = (await call(C + 'identify', { name: 'Ali Alpha', pin: '4826' })).data, b = (await call(C + 'identify', { name: 'Bea Beta', pin: '5927' })).data;
+  const now = Date.now(), tab = crypto.randomUUID(), item = crypto.randomUUID(), poll = crypto.randomUUID();
+  const sess = (await DB.prepare('SELECT token_hash FROM person_sessions WHERE person_id = ?').bind(a.person.id).first()).token_hash;
+  await DB.batch([
+    DB.prepare("INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, max_players, host_id, created_ms) VALUES (?, ?, ?, '14:00', ?, 120, 'Azul', '', 4, ?, ?)").bind(tab, con, day(-4), now, a.person.id, now),
+    DB.prepare('INSERT INTO table_messages (id, table_id, person_id, text, created_ms) VALUES (?, ?, ?, ?, ?)').bind(crypto.randomUUID(), tab, a.person.id, 'Hallo Tisch', now),
+    DB.prepare('INSERT INTO table_reads (table_id, person_id, read_ms) VALUES (?, ?, ?)').bind(tab, b.person.id, now),
+    DB.prepare('INSERT INTO direct_messages (id, con_id, from_id, to_id, text, created_ms) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), con, a.person.id, b.person.id, 'privat', now),
+    DB.prepare("INSERT INTO market_items (id, con_id, seller_id, title, created_ms, updated_ms) VALUES (?, ?, ?, 'Catan', ?, ?)").bind(item, con, a.person.id, now, now),
+    DB.prepare('INSERT INTO market_messages (id, item_id, buyer_id, from_id, text, created_ms) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), item, b.person.id, b.person.id, 'Noch da?', now),
+    DB.prepare("INSERT INTO push_subs (endpoint, token_hash, person_id, con_id, p256dh, auth, created_ms) VALUES ('https://push.example/1', ?, ?, ?, 'k', 'a', ?)").bind(sess, a.person.id, con, now),
+    DB.prepare("INSERT INTO meal_polls (id, con_id, title, created_ms) VALUES (?, ?, 'Pizza', ?)").bind(poll, con, now),
+    DB.prepare("INSERT INTO meal_entries (poll_id, person_id, diet, note, updated_ms) VALUES (?, ?, 'veg', 'Laktose', ?)").bind(poll, a.person.id, now),
+  ]);
+  const o = (await call(C + 'orga/datenschutz', undefined, T)).data;
+  expect(o.sensitive).toMatchObject({ persons: 1, notes: 1, polls: 1, purgedMs: 0 });
+  expect(o.messages).toMatchObject({ chat: 1, direct: 1, market: 1, push: 1, purgedMs: 0 });
+  // nur Admin, mit Bestätigung
+  const key = (await call(C + 'orga/keys', { label: 'Helfer' }, T)).data.key;
+  const orga = { token: (await call(C + 'orga/login', { key })).data.token };
+  expect((await call(C + 'orga/datenschutz/sensibel', { confirm: 'LÖSCHEN' }, orga)).status).toBe(403);
+  expect((await call(C + 'orga/datenschutz/sensibel', { confirm: 'ja' }, T)).status).toBe(400);
+
+  const s = (await call(C + 'orga/datenschutz/sensibel', { confirm: 'LÖSCHEN' }, T)).data;
+  expect(s.sensitive).toMatchObject({ persons: 0, notes: 0, polls: 0 });
+  expect(s.sensitive.purgedMs).toBeGreaterThan(0);
+  expect(await DB.prepare("SELECT p.first_name, p.allergies, p.diet, p.meals, r.note, r.email FROM registrants p JOIN registrations r ON r.id = p.registration_id WHERE p.con_id = ?").bind(con).first())
+    .toEqual({ first_name: 'Sina', allergies: '', diet: 'normal', meals: 1, note: '', email: 's@example.org' });
+  expect(await DB.prepare('SELECT diet, note FROM meal_entries WHERE poll_id = ?').bind(poll).first()).toEqual({ diet: 'normal', note: '' });
+  expect(s.messages.chat).toBe(1); // Nachrichten unberührt
+
+  const m = (await call(C + 'orga/datenschutz/nachrichten', { confirm: 'LÖSCHEN' }, T)).data;
+  expect(m.messages).toMatchObject({ chat: 0, direct: 0, market: 0, push: 0 });
+  expect(m.messages.purgedMs).toBeGreaterThan(0);
+  expect((await DB.prepare('SELECT COUNT(*) AS n FROM table_reads WHERE table_id = ?').bind(tab).first()).n).toBe(0);
+  expect(m.board).toMatchObject({ people: 2, tables: 1 }); // Personen und Tische bleiben
+  expect(m.regs.total).toBe(1);
+  expect((await DB.prepare('SELECT COUNT(*) AS n FROM market_items WHERE id = ?').bind(item).first()).n).toBe(1);
+  // steht im Protokoll
+  const log = (await DB.prepare("SELECT action FROM audit_log WHERE con_id = ? AND area = 'Daten nach der Con' ORDER BY id").bind(con).all()).results.map((x: any) => x.action);
+  expect(log).toEqual(['Sensible Daten gelöscht', 'Private Nachrichten gelöscht']);
+});

@@ -11,7 +11,18 @@ import { qrSvg } from './qr';
  *    Rundmails dieser Con und offene Einladungen zu dieser Con werden ebenfalls gelöscht.
  *  - Pinnwand-Daten löschen: Personen, PINs, Tische, Plätze, Chats, Nachrichten, Flohmarkt, Spiele, Essensantworten, Push-Abos.
  *    Einstellungen, Räume, Mitteilungen und Essensplan bleiben; die Con bleibt als leere Hülle bestehen.
+ *  - Sensible Daten löschen (für direkt nach der Con): Gesundheitsdaten nach Art. 9 DSGVO (Allergien und Unverträglichkeiten,
+ *    Ernährungsform, Rauchen, Hinweise aus Essensabfragen), freie Bemerkungen der Teilnehmenden (können Gesundheitsangaben
+ *    enthalten) und weitere persönliche Angaben (Geschlecht, „unter 18“ mit Aufsichtsperson, Zimmerwunsch). Anmeldungen,
+ *    Zahlungen, Zimmer und Pinnwand bleiben.
+ *  - Private Nachrichten löschen: Tisch-Chats, Direktnachrichten, Flohmarkt-Nachrichten und Push-Abos. Tische, Personen,
+ *    Flohmarkt-Angebote und Statistik bleiben.
  */
+/** Anmeldungs-Angaben, die „Sensible Daten löschen“ leert (Spalten von registrants). */
+const SENSITIVE = "allergies != '' OR diet != 'normal' OR smoker != '' OR gender != '' OR minor != 0 OR guardian != '' OR roommate_wish != ''";
+const POLLS = 'poll_id IN (SELECT id FROM meal_polls WHERE con_id = ?)';
+const markDone = (env: Env, con: ConRow, key: string) =>
+  env.DB.prepare(`UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.${key}', ?) WHERE id = ?`).bind(Date.now(), con.id);
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 async function requireAdmin(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).admin) fail(403, 'Daten löschen kann nur der Admin.');
@@ -31,15 +42,30 @@ export async function purgeOverview(req: Request, env: Env, old: ConRow) {
   const con = (await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(old.id).first<ConRow>()) || old; // frisch (nach dem Löschen)
   const s = await loadRegSettings(env, con) as unknown as { purgedMs?: number };
   const n = async (sql: string) => (await env.DB.prepare(sql).bind(con.id).first<{ n: number }>())?.n || 0;
+  const cs = settingsOf(con) as unknown as { boardPurgedMs?: number; sensitivePurgedMs?: number; messagesPurgedMs?: number };
   return json({
     ended: ended(con), endMs: range(con).endMs,
     regs: {
       purgedMs: s.purgedMs || 0,
       total: await n('SELECT COUNT(*) AS n FROM registrations WHERE con_id = ?'),
+      open: await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND status != 'purged'"),
       keep: await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')"),
     },
+    sensitive: {
+      purgedMs: cs.sensitivePurgedMs || 0,
+      persons: await n(`SELECT COUNT(*) AS n FROM registrants WHERE con_id = ? AND (${SENSITIVE})`),
+      notes: await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND note != ''"),
+      polls: await n(`SELECT COUNT(*) AS n FROM meal_entries WHERE ${POLLS} AND (note != '' OR diet != 'normal')`),
+    },
+    messages: {
+      purgedMs: cs.messagesPurgedMs || 0,
+      chat: await n('SELECT COUNT(*) AS n FROM table_messages WHERE table_id IN (SELECT id FROM game_tables WHERE con_id = ?)'),
+      direct: await n('SELECT COUNT(*) AS n FROM direct_messages WHERE con_id = ?'),
+      market: await n('SELECT COUNT(*) AS n FROM market_messages WHERE item_id IN (SELECT id FROM market_items WHERE con_id = ?)'),
+      push: await n('SELECT COUNT(*) AS n FROM push_subs WHERE con_id = ?'),
+    },
     board: {
-      purgedMs: (settingsOf(con) as unknown as { boardPurgedMs?: number }).boardPurgedMs || 0,
+      purgedMs: cs.boardPurgedMs || 0,
       people: await n('SELECT COUNT(*) AS n FROM people WHERE con_id = ?'),
       tables: await n("SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND status != 'deleted'"),
     },
@@ -90,6 +116,32 @@ export async function purgeBoard(req: Request, env: Env, con: ConRow) {
     env.DB.prepare('DELETE FROM people WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM lockouts WHERE key LIKE ? OR key LIKE ?').bind('pin:' + con.id + ':%', 'pinday:' + con.id + ':%'),
     env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(settings), con.id),
+    bump(env, con.id),
+  ]);
+  return purgeOverview(req, env, con);
+}
+
+export async function purgeSensitive(req: Request, env: Env, con: ConRow) {
+  await check(req, env, con);
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE registrants SET allergies = '', diet = 'normal', smoker = '', gender = '', minor = 0, guardian = '', roommate_wish = '' WHERE con_id = ? AND (${SENSITIVE})`).bind(con.id),
+    env.DB.prepare("UPDATE registrations SET note = '' WHERE con_id = ? AND note != ''").bind(con.id),
+    env.DB.prepare(`UPDATE meal_entries SET note = '', diet = 'normal' WHERE ${POLLS} AND (note != '' OR diet != 'normal')`).bind(con.id),
+    markDone(env, con, 'sensitivePurgedMs'),
+    bump(env, con.id),
+  ]);
+  return purgeOverview(req, env, con);
+}
+
+export async function purgeMessages(req: Request, env: Env, con: ConRow) {
+  await check(req, env, con);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM table_messages WHERE table_id IN (SELECT id FROM game_tables WHERE con_id = ?)').bind(con.id),
+    env.DB.prepare('DELETE FROM table_reads WHERE table_id IN (SELECT id FROM game_tables WHERE con_id = ?)').bind(con.id),
+    env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(con.id),
+    env.DB.prepare('DELETE FROM market_messages WHERE item_id IN (SELECT id FROM market_items WHERE con_id = ?)').bind(con.id),
+    env.DB.prepare('DELETE FROM push_subs WHERE con_id = ?').bind(con.id),
+    markDone(env, con, 'messagesPurgedMs'),
     bump(env, con.id),
   ]);
   return purgeOverview(req, env, con);

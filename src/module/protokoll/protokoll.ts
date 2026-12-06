@@ -158,7 +158,7 @@ const CON_RULES: Rule[] = [
   { re: /^orga\/keys$/, area: 'Orga-Links', action: c => 'Orga-Link erstellt' + (c.b.label ? ': ' + quote(c.b.label) : '') },
   { re: /^orga\/keys\/delete$/, area: 'Orga-Links', action: 'Orga-Link gesperrt' },
   { re: /^orga\/keys\/show$/, area: 'Orga-Links', action: 'Orga-Link angezeigt' },
-  { re: /^orga\/datenschutz\/(anmeldungen|pinnwand)$/, area: 'Daten nach der Con', action: c => (c.m[1] === 'anmeldungen' ? 'Anmeldedaten' : 'Pinnwand-Daten') + ' gelöscht' },
+  { re: /^orga\/datenschutz\/(anmeldungen|pinnwand|sensibel|nachrichten)$/, area: 'Daten nach der Con', action: c => ({ anmeldungen: 'Anmeldedaten', pinnwand: 'Pinnwand-Daten', sensibel: 'Sensible Daten', nachrichten: 'Private Nachrichten' } as Record<string, string>)[c.m[1]] + ' gelöscht' },
 ];
 const API_RULES: Rule[] = [
   { re: /^\/api\/setup$/, area: 'Admin', action: 'Instanz eingerichtet', open: c => String(c.b.username || 'admin').toLowerCase() },
