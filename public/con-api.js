@@ -33,6 +33,7 @@ window.createConBackend = function (slug, opts) {
     const headers = { 'content-type': 'application/json' };
     const bearer = o.bearer === undefined ? orgaAuth() : o.bearer;
     if (bearer) headers.authorization = 'Bearer ' + bearer;
+    else if (orgaAuth()) headers['x-cv-orga'] = orgaAuth(); // Entwurf: nur zum Hineinkommen (zählt nicht als Orga)
     if (o.person) headers['x-person'] = o.person;
     if (o.account) headers['x-account'] = o.account;
     // Geschlossene Pinnwand: Lesen nur mit Anmeldung einer Person dieses Geräts (bis zu 5 Schlüssel)

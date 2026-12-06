@@ -2,6 +2,15 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.42.2 – Dezember 2026
+
+Befunde aus einer weiteren QA-Runde:
+
+- **Tisch im Entwurf:** Als Admin (oder mit Orga-Link) auf der Pinnwand eines noch nicht veröffentlichten Entwurfs „Tisch eröffnen“ endete mit „Diese Con gibt es nicht.“ – Anfragen als Person (Name + PIN) schicken den Orga-Zugang bewusst nicht mit. Jetzt legt die Pinnwand ihn getrennt bei; er öffnet nur den Entwurf, gibt aber keine Orga-Rechte. Gäste sehen einen Entwurf weiter nicht.
+- **„Tisch eröffnen“ direkt nach dem Öffnen der Pinnwand:** Bevor die Daten da waren, standen Standardtage (Do–So) zur Wahl; nach dem Laden war dann kein Tag gewählt. Jetzt kommt bis zum Laden kurz „Die Pinnwand lädt noch“, und ändern sich die Tage bei offenem Dialog, wird ein gültiger Tag gewählt.
+- **Anmeldung ohne Datenschutz-Haken (bzw. ohne Ja/Nein zu Einladungen):** Der Hinweis stand ganz oben, auf dem Handy außer Sicht. Er steht jetzt direkt bei den Feldern unten, die Seite springt hin, und das Feld bekommt den Fokus.
+- **Gast öffnet einen Entwurf:** Die Hinweisseite „Diese Con gibt es nicht“ meldete im Hintergrund einen Skriptfehler – behoben.
+
 ## 0.42.1 – Dezember 2026
 
 - **Orga-Bemerkung:** Unter dem Feld steht jetzt, dass die Person die Bemerkung über eine Datenauskunft (Art. 15 DSGVO) lesen kann – also so schreiben, dass sie das darf, und nichts über andere Personen. Der Platzhaltertext „nur für die Orga sichtbar“ ist durch ein Beispiel ersetzt.

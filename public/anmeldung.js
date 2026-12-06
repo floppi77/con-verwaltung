@@ -188,10 +188,15 @@ function inp(get, set, o = {}) {
 function formEl(edit) {
   const err = el('div', { class: 'err', role: 'alert', id: 'form-err' });
   const go = el('button', { class: 'btn btn-primary', type: 'submit', text: edit ? 'Änderungen speichern' : 'Verbindlich anmelden' });
+  const askErr = el('div', { class: 'err', role: 'alert' });
+  const consentBox = el('input', { type: 'checkbox', checked: form.consent, onchange: e => { form.consent = e.target.checked; if (e.target.checked) askErr.textContent = ''; } });
+  const inviteRadios = [[true, 'Ja, gern'], [false, 'Nein']].map(([v]) => el('input', { type: 'radio', name: 'inviteOk', checked: form.inviteOk === v, onchange: () => { form.inviteOk = v; askErr.textContent = ''; } }));
   const f = el('form', { novalidate: true, onsubmit: async e => {
-    e.preventDefault(); err.textContent = '';
-    if (!edit && !form.consent) { err.textContent = 'Bitte den Datenschutzhinweis bestätigen.'; err.scrollIntoView({ block: 'center' }); return; }
-    if (form.inviteOk !== true && form.inviteOk !== false) { err.textContent = 'Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).'; err.scrollIntoView({ block: 'center' }); return; }
+    e.preventDefault(); err.textContent = ''; askErr.textContent = '';
+    // Fehlende Angabe unten im Formular: Hinweis direkt dort, hinscrollen und das Feld fokussieren (nicht oben, außer Sicht)
+    const missing = (msg, at) => { askErr.textContent = msg; at.focus({ preventScroll: true }); at.scrollIntoView({ block: 'center' }); };
+    if (!edit && !form.consent) return missing('Bitte den Datenschutzhinweis bestätigen.', consentBox);
+    if (form.inviteOk !== true && form.inviteOk !== false) return missing('Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).', inviteRadios[0]);
     go.disabled = true;
     const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay) })) };
     try {
@@ -214,14 +219,13 @@ function formEl(edit) {
     el('div', { class: 'card vw-sec' }, field('Bemerkung an die Orga', inp(() => form.note, v => { form.note = v; }, { multi: true, max: 1000, ph: 'z. B. Anreise erst abends' }), null, 'optional')),
     el('div', { class: 'card vw-sec', id: 'cost' }, costEl()),
     el('div', { class: 'card vw-sec' },
-      edit ? null : el('label', { class: 'consent' }, el('input', { type: 'checkbox', checked: form.consent, onchange: e => { form.consent = e.target.checked; } }),
+      edit ? null : el('label', { class: 'consent' }, consentBox,
         el('span', null, 'Ich habe den Datenschutzhinweis gelesen und bin einverstanden, dass meine Angaben für die Con gespeichert werden.',
           F.privacyText ? el('details', { class: 'more' }, el('summary', { text: 'Datenschutzhinweis lesen' }), el('p', { class: 'priv', text: F.privacyText })) : null)),
       el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'invite-q', text: 'Sollen wir dich zu künftigen Cons per E-Mail einladen?' }),
-        el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'invite-q' }, [[true, 'Ja, gern'], [false, 'Nein']].map(([v, t]) =>
-          el('label', null, el('input', { type: 'radio', name: 'inviteOk', checked: form.inviteOk === v, onchange: () => { form.inviteOk = v; } }), t))),
+        el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'invite-q' }, ['Ja, gern', 'Nein'].map((t, i) => el('label', null, inviteRadios[i], t))),
         el('p', { class: 'help', text: 'Bitte eins auswählen. Jede Einladung hat einen Abmelde-Link, und du kannst das hier jederzeit ändern.' })),
-      !edit && F.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + F.cancelPolicy }) : null),
+      !edit && F.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + F.cancelPolicy }) : null, askErr),
     el('div', { class: 'actions' }, edit ? el('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => showMine() }) : null, go));
   return f;
 }

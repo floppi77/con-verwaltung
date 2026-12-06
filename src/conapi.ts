@@ -166,7 +166,7 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   if (req.method === 'GET' && VIEW.test(rest) && con.status !== 'active') {
     // Orga/Admin auch über ?o= (Live-Verbindung: ein WebSocket kann keine Kopfzeilen schicken)
     const o = url.searchParams.get('o'), who = await orgaOf(o && !req.headers.get('authorization') ? new Request(req.url, { headers: { authorization: 'Bearer ' + o } }) : req, env, con);
-    if (con.status === 'draft' && !who.orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
+    if (con.status === 'draft' && !who.orga && !(await draftOrga(req, env, con))) throw new ApiError(404, 'Diese Con gibt es nicht.');
     if (con.status === 'archived' && !who.admin) throw new ApiError(410, ARCHIVED_MSG, { archived: true });
   }
   // Geschlossene Pinnwand: Inhalte nur für Angemeldete, Orga und Admins – alle anderen bekommen die Zugangsseite
@@ -216,9 +216,16 @@ async function notify(env: Env, conId: string) {
   } catch (e) { console.error('notify', e); }
 }
 
+/** Entwurf: Anfragen als Person (Name + PIN, Tisch eröffnen …) schicken bewusst keinen Orga-Zugang mit, damit sie nicht als Orga
+ *  zählen. Die Pinnwand legt ihn dann in x-cv-orga bei – das öffnet nur die Tür zum Entwurf, gibt aber keine Orga-Rechte. */
+async function draftOrga(req: Request, env: Env, con: ConRow) {
+  const t = req.headers.get('x-cv-orga');
+  return !!t && (await orgaOf(new Request(req.url, { headers: { authorization: 'Bearer ' + t } }), env, con)).orga;
+}
+
 async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string): Promise<Response> {
   const isOrgaPath = rest.startsWith('orga/');
-  if (con.status === 'draft' && rest !== 'orga/login' && rest !== 'board' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
+  if (con.status === 'draft' && rest !== 'orga/login' && rest !== 'board' && !(await orgaOf(req, env, con)).orga && !(await draftOrga(req, env, con))) throw new ApiError(404, 'Diese Con gibt es nicht.');
   // Archiviert: nur noch der Admin sieht die Con (nur ansehen); alle anderen bekommen den Hinweis, dass sie vorbei ist.
   // Abmelden von Einladungen geht immer (Datenschutz).
   if (con.status === 'archived' && rest !== 'einladung/abmelden') {

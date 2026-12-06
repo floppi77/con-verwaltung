@@ -822,7 +822,8 @@
 
   /* ---------- Data ---------- */
   async function refresh(manual, given, givenLunch){
-    const rb = $('refresh'); rb.classList.add('loading');
+    const rb = $('refresh'); if (!rb) return; // Seite ist schon durch einen Hinweis ersetzt („gibt es nicht“, „vorbei“)
+    rb.classList.add('loading');
     try {
       let data, lun;
       if (Array.isArray(given)) { data = given; lun = givenLunch || null; }
@@ -845,6 +846,7 @@
       if (manual) toast('Auf dem neuesten Stand');
     } catch (e) {
       if (gateShown || (e && e.data && e.data.closed)) return; // Zugangsseite statt Fehlermeldung
+      if (!$('status')) return; // Seite ist durch einen Hinweis ersetzt („gibt es nicht“, „vorbei“) – nichts mehr anzuzeigen
       // Keine Verbindung bei geschlossener Pinnwand: Zwischenspeicher nur, wenn dieses Gerät eine Anmeldung oder Orga-Zugang hat
       if (document.body.classList.contains('pending')) {
         if (backend.myPeople().length || adminKey) loadCache(); else clearCache();
@@ -907,7 +909,8 @@
     const cur = document.querySelector('input[name=tag]:checked'), keep = cur ? cur.value : '';
     $('tag-seg').replaceChildren(); $('tag-seg').style.gridTemplateColumns = 'repeat(' + dayKeys.length + ',1fr)';
     dayKeys.forEach(k => { const l = el('label'); const i = el('input'); i.type = 'radio'; i.name = 'tag'; i.value = k; l.append(i, el('span', null, SHORT[k])); l.title = DAYS[k]; $('tag-seg').append(l); });
-    if (keep) setRadio('tag', keep);
+    // Tage haben sich geändert (z. B. erst nach dem Laden bekannt): gewählten Tag behalten, wenn es ihn noch gibt, sonst einen gültigen wählen
+    if (keep) setRadio('tag', dayKeys.includes(keep) ? keep : dayKeys.includes(active) ? active : dayKeys[0]);
   }
   function setDays(days){
     if (!Array.isArray(days) || !days.length) return;
@@ -1045,6 +1048,7 @@
   const signupLater = () => !adminKey && !!eventInfo && eventInfo.nurCon !== false && Number(eventInfo.startMs) > Date.now();
   const whenTxt = ms => { const p = berlinParts(ms); return SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '., ' + p.hour + ':' + p.minute + ' Uhr'; };
   function openNew(){
+    if (!loaded) { toast('Die Pinnwand lädt noch – einen Moment, dann geht es.', true); return; } // sonst stimmen Tage und Räume noch nicht
     if (needLogin()) return;
     if (!adminKey && eventInfo && Number(eventInfo.tablesFromMs) > Date.now()) { toast('Tische können ab ' + whenTxt(eventInfo.tablesFromMs) + ' eröffnet werden.', true, 6000); return; }
     if (conOver) { toast('Die Con ist vorbei – neue Tische gibt es beim nächsten Mal.', true); return; }
