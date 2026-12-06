@@ -170,8 +170,8 @@ def build():
              'dann steht sie unter <b>„Archivierte Cons“</b> zum Nachlesen. Auf der Pinnwand führt der Admin-Balken mit <b>„Startseite“</b> zurück.')
     y = step(y, 8, 'Anmeldung öffnen (wenn ihr sie nutzt)',
              'Unter <b>Anmeldung einrichten</b>: Zeitraum, Plätze, Zimmer, Preise, Texte. Den '
-             '<b>Datenschutzhinweis</b> aus der Vorlage ' + link(REPO + '/blob/main/docs/Datenschutz-Vorlage.md', 'docs/Datenschutz-Vorlage.md')
-             + ' ausfüllen und einfügen; Name und Zeitraum der Con setzt die App selbst ein. Dann <b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken. '
+             '<b>Datenschutzhinweis</b>: unter Texte <b>„Datenschutz-Vorlage einfügen“</b> und die Stellen in [eckigen Klammern] ausfüllen (Erklärungen: ' + link(REPO + '/blob/main/docs/Datenschutz-Vorlage.md', 'docs/Datenschutz-Vorlage.md')
+             + '); Name und Zeitraum der Con setzt die App selbst ein. Dann <b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken. '
              'Wer sich anmeldet, bekommt nur eine <b>Eingangsbestätigung</b>. Unter <b>Teilnehmende › Anmeldungen</b> hakst du an, wer kommen kann (<b>Zusage</b> mit '
              'Zahlungsaufforderung) und wer auf die <b>Warteliste</b> kommt – Texte als Bausteine speicherbar. Markierst du eine Anmeldung als <b>bezahlt</b>, '
              'kommt automatisch die Zahlungsbestätigung mit dem <b>Pinnwand-Zugang</b> (gilt auch für künftige Cons).')

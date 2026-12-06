@@ -1,7 +1,7 @@
 // Con-Verwaltung – Oberfläche (Phase 1: Einrichtung, Admin-Anmeldung, Cons anlegen und auflisten)
 const $ = id => document.getElementById(id);
 import { tfaSetup } from './zwei-faktor.js';
-const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser';
+const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender';
 const store = {
   get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* privates Fenster */ } },
@@ -186,6 +186,7 @@ function renderHome(main) {
     ...(admin ? sec('Archivierte Cons (nur für Admins sichtbar)', archived, null, 'Noch keine. Eine Woche nach dem Ende wird eine Con automatisch archiviert – oder vorher hier mit „Archivieren“. Alle anderen sehen dann nur noch, dass sie vorbei ist.') : []),
     admin ? archiveDeleteCard() : null,
     admin ? mailCard() : null,
+    admin ? nameCard() : null,
     admin ? themeCard() : null,
   ].filter(Boolean);
   main.replaceChildren(...nodes);
@@ -306,6 +307,28 @@ async function applyStartTheme(t) {
     st.textContent = css; themeShown = t;
     const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || meta.content;
   } catch { /* bleibt beim Standard */ }
+}
+function nameCard() {
+  const box = el('div', { class: 'card', style: 'margin-top:14px;display:grid;gap:10px' });
+  const inp = el('input', { type: 'text', maxlength: 60, value: status.instanceName || '', 'aria-label': 'Name der Con-Verwaltung', placeholder: 'z. B. Spieleverein Musterstadt – Cons',
+    style: 'flex:1;min-width:200px;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px' });
+  const save = el('button', { class: 'btn btn-soft', type: 'button', text: 'Speichern' });
+  const sync = () => { save.disabled = !inp.value.trim() || inp.value.trim() === (status.instanceName || ''); };
+  inp.addEventListener('input', sync);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !save.disabled) save.click(); });
+  save.addEventListener('click', async () => {
+    save.disabled = true;
+    try {
+      const r = await api('admin/name', { instanceName: inp.value });
+      status.instanceName = r.instanceName; inp.value = r.instanceName; $('title').textContent = r.instanceName; document.title = r.instanceName; toast('Name gespeichert.');
+    } catch (e) { toast(e.message); }
+    sync();
+  });
+  sync();
+  box.append(el('h2', { style: 'margin:0;font-size:18px', text: 'Name der Con-Verwaltung' }),
+    el('p', { class: 'help', text: 'Steht oben auf der Startseite und im Browser-Tab, in der Zwei-Faktor-App (bei neu eingerichteter Zwei-Faktor-Anmeldung) und als Absender-Vorschlag bei „Bug melden / Wunsch“. Die Namen der einzelnen Cons änderst du in deren Verwaltung unter Con › „Name & Aussehen“.' }),
+    el('div', { class: 'row', style: 'justify-content:flex-start;gap:10px;flex-wrap:wrap' }, inp, save));
+  return box;
 }
 function themeCard() {
   const box = el('div', { class: 'card', style: 'margin-top:14px;display:grid;gap:10px' });
@@ -688,7 +711,7 @@ async function renderFeedback(main) {
   const field = (label, input, help) => el('div', { class: 'f' }, el('label', { text: label }), input, help ? el('p', { class: 'help', text: help }) : null);
   const style = 'width:100%;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px;font-family:inherit';
   const text = el('textarea', { rows: 8, maxlength: 5000, style: style + ';min-height:180px;line-height:1.45', 'aria-label': 'Beschreibung' });
-  const sender = el('input', { type: 'text', maxlength: 120, value: (status && status.instanceName) || '', placeholder: 'z. B. Anna Schmidt, Spieleverein Musterstadt – VPS Con 2027', style: style + ';min-height:44px', 'aria-label': 'Absender und Con', autocomplete: 'off' });
+  const sender = el('input', { type: 'text', maxlength: 120, value: store.get(KEY_SENDER) || (status && status.instanceName) || '', placeholder: 'z. B. Anna Schmidt, Spieleverein Musterstadt – VPS Con 2027', style: style + ';min-height:44px', 'aria-label': 'Absender und Con', autocomplete: 'off' });
   const device = el('input', { type: 'text', maxlength: 300, value: deviceGuess(), style: style + ';min-height:44px', 'aria-label': 'Gerät und Browser' });
   const hint = el('p', { class: 'help', style: 'margin:0' });
   const radios = el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' });
@@ -711,6 +734,7 @@ async function renderFeedback(main) {
     send.disabled = true;
     try {
       await api('admin/feedback', { kind, text: text.value, device: device.value, sender: sender.value });
+      store.set(KEY_SENDER, sender.value.trim()); // nächstes Mal wieder vorausgefüllt
       text.value = ''; toast(kind === 'bug' ? 'Danke! Die Fehlermeldung ist unterwegs.' : 'Danke! Dein Wunsch ist unterwegs.');
     } catch (e) {
       if (e.status === 409) { location.href = 'mailto:' + FEEDBACK_TO + '?subject=' + encodeURIComponent(subject()) + '&body=' + encodeURIComponent(fullText()); return; }

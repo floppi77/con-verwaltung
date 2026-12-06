@@ -1,6 +1,8 @@
 import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { conDate } from '../src/textvars';
+// @ts-ignore – erzeugte JS-Datei (tools/datenschutz-vorlage.mjs) ohne Typen
+import { DATENSCHUTZ_VORLAGE } from '../public/datenschutz-vorlage.js';
 
 const call = async (path: string, body?: unknown, o: { token?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.170' };
@@ -68,6 +70,12 @@ it('Platzhalter in Infotext, Datenschutz und Zahlungsinfo: auf der Anmeldeseite,
   // unbekannte und Personen-Platzhalter werden beim Speichern abgelehnt
   expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, infoText: 'Hallo {Vorname}' }, T)).data.error).toMatch(/Infotext: unbekannter Platzhalter \{Vorname\}/);
   expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, privacyText: '{Kon}' }, T)).data.error).toMatch(/Datenschutz: unbekannter Platzhalter/);
+  // die Datenschutz-Vorlage (Knopf „Datenschutz-Vorlage einfügen“) lässt sich speichern; offene [Stellen] werden angemahnt
+  expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, privacyText: DATENSCHUTZ_VORLAGE }, T)).status).toBe(200);
+  expect((await call(C + 'orga/anmeldung', undefined, T)).data.warnings.join(' ')).toMatch(/eckigen Klammern/);
+  expect((await call(C + 'anmeldung')).data.privacyText).toMatch(/die Platz 27 \(25\.–28\. November 2027\) in \[Ort\]/);
+  await call(C + 'orga/anmeldung/einstellungen', { ...base, privacyText: DATENSCHUTZ_VORLAGE.replace(/\[[^\]\n]+\]/g, 'x') }, T);
+  expect((await call(C + 'orga/anmeldung', undefined, T)).data.warnings.join(' ')).not.toMatch(/eckigen Klammern/);
   const texts = {
     infoText: '{Con} vom {Startdatum} bis {Enddatum} ({Untertitel}, {Jahr})\nBeginn: {Beginn}\nEnde: {Ende}\n{Preise}\nAnmelden bis {Anmeldeschluss}: {Anmeldelink}',
     privacyText: 'Datenschutzhinweise zur {Con} ({Con-Datum}). {Storno-Frist}',

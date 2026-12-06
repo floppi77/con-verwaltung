@@ -387,15 +387,30 @@ function secGeneral() {
 }
 
 /* Texte */
+/** Stellen wie „[Kontaktadresse]“ aus der Datenschutz-Vorlage, die noch auszufüllen sind. */
+const openBrackets = v => (String(v || '').match(/\[[^\]\n]{2,}\]/g) || []).length;
+/** Datenschutz-Vorlage (Klartext aus docs/Datenschutz-Vorlage.md) ins Feld setzen – ersetzt einen vorhandenen Text erst nach Rückfrage. */
+async function insertPrivacyTemplate(t) {
+  try {
+    const { DATENSCHUTZ_VORLAGE } = await import('./datenschutz-vorlage.js');
+    if (t.value.trim() && !confirm('Den bisherigen Datenschutztext durch die Vorlage ersetzen?\n\nDer alte Text geht verloren, sobald du speicherst („Verwerfen“ holt ihn bis dahin zurück).')) return;
+    t.value = DATENSCHUTZ_VORLAGE; t.dispatchEvent(new Event('input')); t.focus(); t.selectionStart = t.selectionEnd = 0; t.scrollTop = 0;
+    toast('Vorlage eingefügt. Bitte alles in [eckigen Klammern] ausfüllen oder streichen, dann speichern. {Platzhalter} setzt die App selbst ein.', 9000);
+  } catch (e) { toast('Vorlage konnte nicht geladen werden: ' + e.message, 6000); }
+}
 let pageField = null; // zuletzt benutztes Textfeld (für die Platzhalter-Knöpfe)
 function secTexts() {
-  const box = (label, key, o, note) => {
+  const box = (label, key, o, note, extra) => {
     const t = text(() => draft[key], v => { draft[key] = v; check(); }, o), warn = el('div', { class: 'warn', role: 'status', hidden: true });
-    const check = () => { const p = problems('seite', [t.value]); warn.hidden = !p.length; warn.replaceChildren(el('ul', null, p.map(x => el('li', { text: x })))); };
+    const check = () => {
+      const p = problems('seite', [t.value]), open = key === 'privacyText' ? openBrackets(t.value) : 0;
+      if (open) p.push('Noch ' + (open === 1 ? 'eine Stelle' : open + ' Stellen') + ' in [eckigen Klammern] aus der Vorlage: bitte ausfüllen oder streichen.');
+      warn.hidden = !p.length; warn.replaceChildren(el('ul', null, p.map(x => el('li', { text: x }))));
+    };
     t.addEventListener('focus', () => { pageField = t; });
     if (!pageField) pageField = t;
     setTimeout(check);
-    return el('div', { class: 'card vw-sec' }, field(label, t, note), warn);
+    return el('div', { class: 'card vw-sec' }, field(label, t, note), extra ? extra(t) : null, warn);
   };
   const insert = tok => {
     const f = pageField; if (!f) return;
@@ -407,7 +422,10 @@ function secTexts() {
     box('Infotext zur Con', 'infoText', { multi: true, big: true, max: 5000, ph: 'Ort, Anreise, Ablauf, was mitbringen …' },
       'Steht über dem Anmeldeformular. Absätze mit einer Leerzeile; Adressen mit https:// werden anklickbar.'),
     box('Datenschutz', 'privacyText', { multi: true, big: true, max: 12000, ph: 'Wer speichert was wofür und wie lange …' },
-      'Teilnehmende müssen diesen Text bei der Anmeldung bestätigen. Eine Vorlage mit Platzhaltern: github.com/floppi77/con-verwaltung › docs › Datenschutz-Vorlage.md'),
+      'Teilnehmende müssen diesen Text bei der Anmeldung bestätigen.',
+      t => el('div', { class: 'actions', style: 'justify-content:flex-start' },
+        el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => insertPrivacyTemplate(t) }, 'Datenschutz-Vorlage einfügen'),
+        el('a', { class: 'btn btn-ghost btn-sm', href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/Datenschutz-Vorlage.md', target: '_blank', rel: 'noopener' }, 'Vorlage mit Erklärungen'))),
     box('Zahlungsinfo', 'paymentText', { multi: true, max: 1000, ph: 'Kontoinhaber, IBAN, Zahlungsfrist …' },
       'Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Die App bucht nichts ab.'),
   ];

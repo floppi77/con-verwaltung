@@ -204,6 +204,7 @@ export function regWarnings(s: RegSettings, types: { beds: number; count: number
   if (s.dayGuests && dayRule === 'optional' && !s.prices.dayGuestMeals) w.push('Tagesgast mit Verpflegung: der Preis fehlt (Verpflegung & Preise).');
   if (s.meals.offered && !s.meals.veg && !s.meals.vegan) w.push('Verpflegung ohne vegetarische oder vegane Auswahl – gewollt?');
   if (s.enabled && !s.privacyText) w.push('Es fehlt ein Datenschutztext für die Anmeldeseite.');
+  else if (/\[[^\]\n]{2,}\]/.test(s.privacyText)) w.push('Im Datenschutztext stehen noch Stellen in [eckigen Klammern] aus der Vorlage (Anmeldung einrichten › Texte).');
   return w;
 }
 

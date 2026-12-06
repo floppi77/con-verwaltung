@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.41.0 – Dezember 2026
+
+- **„Datenschutz-Vorlage einfügen“** unter Anmeldung einrichten › Texte › Datenschutz: setzt die Vorlage (aus docs/Datenschutz-Vorlage.md, ohne Formatierungszeichen) ins Feld – einen vorhandenen Text erst nach Rückfrage, und bis zum Speichern holt „Verwerfen“ ihn zurück. Solange noch Stellen in [eckigen Klammern] offen sind, zeigt das Feld, wie viele, und die Hinweise der Anmeldung erinnern daran. Daneben führt „Vorlage mit Erklärungen“ zur Datei auf GitHub.
+- **Name der Con-Verwaltung änderbar** (Startseite, nur Admins): bisher nur bei der Ersteinrichtung festgelegt. Er steht oben auf der Startseite, im Browser-Tab, in der Zwei-Faktor-App bei neu eingerichteter Zwei-Faktor-Anmeldung und als Absender-Vorschlag bei „Bug melden / Wunsch“.
+- **Bug melden / Wunsch** merkt sich den zuletzt eingetragenen Absender auf diesem Gerät.
+
 ## 0.40.0 – Dezember 2026
 
 - **Platzhalter in Infotext, Datenschutz und Zahlungsinfo** (Anmeldung einrichten › Texte): z. B. „{Con} vom {Startdatum} bis {Enddatum}“. Die App setzt sie überall ein, wo Teilnehmende die Texte sehen (Anmeldeseite, Meine Anmeldung, Mails). Nach „Neue Con aus Vorlage“ passen die Texte so von selbst. Möglich sind {Con}, {Untertitel}, {Jahr}, {Con-Datum}, {Startdatum}, {Enddatum}, {Beginn}, {Ende} (mit Wochentag und Uhrzeit), {Anmeldestart}, {Anmeldeschluss}, {Ändern-bis}, {Für-alle-ab}, {Storno-Frist}, {Preise} (Übernachtung je Zimmerart, Tagesgäste, mit Verpflegung), {Anmeldelink} und {Pinnwand}. Die neuen Platzhalter gehen auch in Rundmails, Einladungen, Zusage- und Wartelisten-Mails. Zum Einsetzen gibt es Knöpfe (leere sind blass), und „Vorschau: so sehen es Teilnehmende“ zeigt die drei Texte fertig befüllt. Unbekannte Platzhalter (Tippfehler) werden beim Speichern abgelehnt. Persönliche Platzhalter wie {Vorname} gibt es dort nicht.
