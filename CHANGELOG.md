@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.42.3 – Dezember 2026
+
+- **Verwaltung:** Oben neben „Zur Pinnwand“ führt jetzt auch „‹ Alle Cons“ zur Übersicht aller Cons.
+
 ## 0.42.2 – Dezember 2026
 
 Befunde aus einer weiteren QA-Runde:
