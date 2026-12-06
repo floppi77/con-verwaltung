@@ -135,6 +135,8 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     expect((await call('c/dritte/orga/anmeldung/liste', undefined, T)).data.accessOpen).toBe(0);
     expect((await DB().prepare("SELECT COUNT(*) AS n FROM accounts WHERE email = 'dora@example.org'").first()).n).toBe(0);
 
+    // Standard ohne gespeicherte Einstellung: Zwei-Faktor freiwillig
+    expect((await call('admin/konten', undefined, T)).data.mode).toBe('optional');
     // Zwei-Faktor Pflicht: erst einrichten, dann angemeldet
     await call('admin/konten/modus', { mode: 'required' }, T);
     const pend = await call(C + 'konto/login', { username: 'nanni', password: 'annas-passwort' }, { ip: '10.1.1.3' });

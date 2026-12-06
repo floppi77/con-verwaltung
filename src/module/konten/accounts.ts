@@ -70,8 +70,8 @@ function validPassword(v: unknown): string {
 /* ---------- Einstellung: Zwei-Faktor für Teilnehmende ---------- */
 export async function tfaMode(env: Env): Promise<TfaMode> {
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'account_2fa'").first<{ value: string }>();
-  const v = r ? JSON.parse(r.value) : 'off';
-  return v === 'optional' || v === 'required' ? v : 'off';
+  const v = r ? JSON.parse(r.value) : 'optional'; // Standard: freiwillig – jede Person kann Zwei-Faktor selbst einschalten
+  return v === 'off' || v === 'required' ? v : 'optional';
 }
 
 /* ---------- Konto und Pinnwand-Person zur angemeldeten Person ---------- */
