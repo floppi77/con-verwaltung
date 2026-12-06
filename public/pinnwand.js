@@ -622,7 +622,8 @@
 
     const title = el('h3','game', t.spiel);
     const meta = el('div','meta');
-    const s1 = el('span'); s1.append(icon('clock'), (allDays() || arch ? SHORT[t.tag]+', ' : '')+t.uhrzeit+' Uhr' + (FIELDS.duration ? ' · ca. ' + durTxt(t.dauerMin) : ''));
+    // Startzeit hervorgehoben (Farbschema, fett), Dauer normal dahinter
+    const s1 = el('span', 'start'); s1.append(icon('clock'), el('b', 'when', (allDays() || arch ? SHORT[t.tag]+', ' : '')+t.uhrzeit+' Uhr'), FIELDS.duration ? ' · ca. ' + durTxt(t.dauerMin) : '');
     const s2 = el('span'); s2.append(icon('pin'), whereOf(t));
     meta.append(s1); if (whereOf(t)) meta.append(s2);
 

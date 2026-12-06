@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.38.4 – Dezember 2026
+
+- **Startzeit auf der Tischkarte** deutlicher: fett und in der Farbe des Farbschemas (hell und dunkel lesbar). Die Dauer steht wie bisher dahinter.
+
 ## 0.38.3 – Dezember 2026
 
 - **Pinnwand-Dialoge** (z. B. „Tisch eröffnen“) schließen beim Klick daneben nur noch, wenn der Klick auch daneben beginnt. Wer im Dialog Text markiert und die Maus außerhalb loslässt, verliert seine Eingaben nicht mehr.
