@@ -34,14 +34,81 @@ export function problems(kind, texts) {
   return out;
 }
 
+const DIRECT = 'cv.platzhalterDirekt';
+const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const lsSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* privates Fenster */ } };
+const cursors = new Map();   // Feld-Schlüssel → [Anfang, Ende] der zuletzt gewählten Stelle (überlebt das Neuzeichnen der Seite)
+const pickState = new Map(); // Auswahl-Id → { key: angetippter Platzhalter, target: Zielfeld }
+
+/** Nach dem Speichern neu laden (z. B. neue Daten der Con → andere Werte in der Vorschau). */
+export function forgetTemplates() { cache = null; }
+
+/** Stelle im Feld merken – per Klick, Tippen oder Markieren (nicht beim Hineinspringen mit Tab, das markiert alles). */
+function trackCursor(key, f) {
+  const save = e => { if (e && e.key === 'Tab') return; cursors.set(key, [f.selectionStart ?? f.value.length, f.selectionEnd ?? f.value.length]); };
+  f.addEventListener('click', save); f.addEventListener('keyup', save); f.addEventListener('input', () => save());
+  f.addEventListener('mouseup', save); f.addEventListener('touchend', () => setTimeout(save));
+}
+/** Platzhalter an der gemerkten Stelle einsetzen (markierter Text wird ersetzt); ohne gemerkte Stelle ans Ende. */
+function insertAt(t, token) {
+  const f = t.field, n = f.value.length, [a0, b0] = cursors.get(t.key) || [n, n];
+  const a = Math.min(a0, n), b = Math.min(Math.max(b0, a), n);
+  f.value = f.value.slice(0, a) + token + f.value.slice(b); f.dispatchEvent(new Event('input'));
+  const c = a + token.length; cursors.set(t.key, [c, c]);
+  f.focus({ preventScroll: true }); f.setSelectionRange(c, c);
+}
+const flat = x => x.replace(/\n/g, ' ↵ ');
+/** Wo der Platzhalter landet: Text um die Stelle herum, der Platzhalter hervorgehoben. */
+function whereBox(t, token) {
+  const f = t.field, n = f.value.length, c = cursors.get(t.key);
+  if (!c) return el('div', { class: 'ph-where' }, el('span', { class: 'help', text: n ? 'Am Ende des Textes – oder erst im Feld an die gewünschte Stelle tippen: ' : 'Das Feld ist noch leer: ' }),
+    n ? (n > 40 ? '…' : '') + flat(f.value.slice(Math.max(0, n - 40))) : '', el('mark', { text: token }));
+  const a = Math.min(c[0], n), b = Math.min(Math.max(c[1], a), n), sel = f.value.slice(a, b);
+  return el('div', { class: 'ph-where' }, (a > 40 ? '…' : '') + flat(f.value.slice(Math.max(0, a - 40), a)), el('mark', { text: token }),
+    flat(f.value.slice(b, b + 40)) + (n > b + 40 ? '…' : ''), sel ? el('div', { class: 'help', text: 'Ersetzt den markierten Text „' + (sel.length > 60 ? sel.slice(0, 60) + '…' : sel) + '“.' }) : null);
+}
+const tip = v => v.label + (v.empty ? ' – gerade leer: ' + v.empty : v.value ? ' – ' + (v.person ? 'z. B. ' : 'jetzt: ') + (v.value.length > 80 ? v.value.slice(0, 80) + '…' : v.value) : '');
+
 /**
- * Platzhalter-Knöpfe für eine Art (z. B. „seite“): fügen {Name} in das zuletzt benutzte Feld ein.
- * o: { kind, api, rerender, insert(text) } – gerade leere Platzhalter sind blasser, mit Hinweis im Tooltip.
+ * Platzhalter wählen: Antippen zeigt darunter, was eingesetzt wird, in welches Feld und an welche Stelle – erst
+ * „Übernehmen“ setzt ihn ein. Mit „direkt einfügen“ (gemerkt auf diesem Gerät) geht es wie früher ohne Zwischenschritt.
+ * o: { id, kind, api, rerender, targets: [{ key, label, field }] } – Zielfeld ist das zuletzt benutzte (oder im Fenster gewählte).
  */
-export function placeholderChips(o) {
-  if (!cache) { loadTemplates(o.api).then(() => o.rerender()).catch(() => {}); return [el('span', { class: 'help', text: 'Lädt Platzhalter …' })]; }
-  return (cache.vars[o.kind] || []).map(v => el('button', { class: 'btn btn-ghost btn-sm', type: 'button', title: v.label + (v.empty ? ' – gerade leer: ' + v.empty : ''),
-    style: v.empty ? 'opacity:.55' : null, onclick: () => o.insert('{' + v.key + '}') }, '{' + v.key + '}'));
+export function placeholderPicker(o) {
+  if (!cache) { loadTemplates(o.api).then(() => o.rerender()).catch(() => {}); return el('span', { class: 'help', text: 'Lädt Platzhalter …' }); }
+  const st = pickState.get(o.id) || { key: '', target: o.targets[0].key }; pickState.set(o.id, st);
+  const vars = cache.vars[o.kind] || [], box = el('div', { class: 'ph-pick' }), panel = el('div', { class: 'ph-panel', role: 'region', 'aria-live': 'polite' });
+  const target = () => o.targets.find(t => t.key === st.target) || o.targets[0];
+  for (const t of o.targets) {
+    trackCursor(t.key, t.field);
+    t.field.addEventListener('focus', () => { if (st.target !== t.key) { st.target = t.key; draw(); } });
+    for (const e of ['click', 'keyup', 'input']) t.field.addEventListener(e, () => { if (st.key && st.target === t.key) draw(); });
+  }
+  const chips = vars.map(v => el('button', { class: 'btn btn-sm', type: 'button', title: tip(v), style: v.empty ? 'opacity:.55' : null, 'data-key': v.key,
+    onclick: () => { if (lsGet(DIRECT)) { insertAt(target(), '{' + v.key + '}'); return; } st.key = st.key === v.key ? '' : v.key; draw(); } }, '{' + v.key + '}'));
+  const direct = el('label', { class: 'ph-direct' }, el('input', { type: 'checkbox', checked: lsGet(DIRECT) ? true : null,
+    onchange: e => { lsSet(DIRECT, e.target.checked ? '1' : ''); if (e.target.checked) st.key = ''; draw(); } }), ' Beim Antippen direkt einfügen (ohne Vorschau)');
+  function draw() {
+    for (const c of chips) { const on = c.dataset.key === st.key; c.className = 'btn btn-sm ' + (on ? 'btn-soft' : 'btn-ghost'); c.setAttribute('aria-pressed', String(on)); }
+    const v = vars.find(x => x.key === st.key);
+    panel.hidden = !v; if (!v) { panel.replaceChildren(); return; }
+    const t = target(), token = '{' + v.key + '}';
+    panel.replaceChildren(
+      el('div', null, el('b', { text: token }), ' – ' + v.label),
+      v.empty ? el('div', { class: 'warn', text: 'Gerade leer: ' + v.empty + ' Bis das eingetragen ist, ' + (o.kind === 'seite' ? 'bleibt die Stelle leer.' : 'geht eine Mail damit nicht raus.') })
+        : el('pre', { class: 'mail-preview ph-value', text: v.value }),
+      v.person ? el('p', { class: 'help', style: 'margin:0', text: 'Beispiel – in jeder Mail stehen die Angaben der jeweiligen Person.' }) : null,
+      o.targets.length > 1 ? el('div', { class: 'actions', style: 'align-items:center;justify-content:flex-start' }, el('span', { class: 'help', text: 'Einfügen in:' }),
+        o.targets.map(x => el('button', { class: 'btn btn-sm ' + (x.key === t.key ? 'btn-primary' : 'btn-ghost'), type: 'button', 'aria-pressed': String(x.key === t.key),
+          onclick: () => { st.target = x.key; draw(); } }, x.label))) : null,
+      el('div', null, el('span', { class: 'help', text: 'Stelle in „' + t.label + '“:' }), whereBox(t, token)),
+      el('div', { class: 'actions', style: 'justify-content:flex-start' },
+        el('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => { insertAt(t, token); st.key = ''; draw(); } }, 'In „' + t.label + '“ übernehmen'),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { st.key = ''; draw(); } }, 'Schließen')));
+  }
+  draw();
+  box.append(el('div', { class: 'actions', style: 'align-items:center' }, chips), panel, direct);
+  return box;
 }
 
 /**
@@ -51,7 +118,7 @@ export function placeholderChips(o) {
 export function textEditor(o) {
   const d = o.draft, box = el('div', { class: 'vw-sec' });
   if (!cache) { box.append(el('p', { class: 'help', text: 'Lädt Textbausteine …' })); loadTemplates(o.api).then(() => o.rerender()).catch(e => { box.replaceChildren(el('p', { class: 'help', text: e.message })); }); return box; }
-  const list = cache.templates.filter(t => t.kind === o.kind), vars = cache.vars[o.kind];
+  const list = cache.templates.filter(t => t.kind === o.kind);
   const subj = el('input', { type: 'text', maxlength: 120, value: d.subject, placeholder: o.subjectPh || '', 'aria-label': 'Betreff' });
   const body = el('textarea', { class: 'big', maxlength: o.kind === 'einladung' ? 4000 : 8000, placeholder: o.bodyPh || '', 'aria-label': 'Text' });
   body.value = d.body;
@@ -63,14 +130,8 @@ export function textEditor(o) {
   };
   subj.addEventListener('input', () => { d.subject = subj.value; check(); });
   body.addEventListener('input', () => { d.body = body.value; check(); });
-  let last = body;
-  subj.addEventListener('focus', () => { last = subj; }); body.addEventListener('focus', () => { last = body; });
-  const insert = t => {
-    const f = last, a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a;
-    f.value = f.value.slice(0, a) + t + f.value.slice(b); f.dispatchEvent(new Event('input')); f.focus(); f.selectionStart = f.selectionEnd = a + t.length;
-  };
-  const chips = vars.map(v => el('button', { class: 'btn btn-ghost btn-sm', type: 'button', title: v.label + (v.empty ? ' – gerade leer: ' + v.empty : ''),
-    style: v.empty ? 'opacity:.55' : null, onclick: () => insert('{' + v.key + '}') }, '{' + v.key + '}'));
+  const picker = placeholderPicker({ id: 'mail-' + o.kind, kind: o.kind, api: o.api, rerender: o.rerender,
+    targets: [{ key: o.kind + ':body', label: 'Text', field: body }, { key: o.kind + ':subject', label: 'Betreff', field: subj }] });
 
   // Textbausteine
   const sel = el('select', { 'aria-label': 'Textbaustein', onchange: e => {
@@ -100,7 +161,7 @@ export function textEditor(o) {
       el('p', { class: 'help', text: 'Gespeicherte Texte gelten für alle Cons dieser Con-Verwaltung – praktisch für die nächste Con.' })),
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Betreff' }), subj),
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Text' }), body,
-      el('div', { class: 'actions', style: 'align-items:center' }, el('span', { class: 'help', text: 'Einsetzen:' }), chips),
+      el('span', { class: 'help', text: 'Platzhalter – antippen zeigt, was eingesetzt wird:' }), picker,
       el('p', { class: 'help', text: 'Platzhalter werden je Empfänger ersetzt. Fehlt ein Wert (z. B. kein Anmeldeschluss eingetragen, Adresse ohne Vornamen), geht nichts raus und es kommt ein Hinweis.' + (o.note ? ' ' + o.note : '') })),
     warn);
   check();

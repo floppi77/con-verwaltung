@@ -22,6 +22,7 @@ import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPol
 import { inviteManual, inviteOptout, invitePreview, inviteOverview, invitePrefill, inviteQueue, inviteResend, inviteSendNow } from './module/einladungen/invites';
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview, personFacts, deleteAllergy, personMeal } from './module/anmeldung/regadmin';
 import { purgeBoard, purgeMessages, purgeOverview, purgeRegistrations, purgeSensitive, qrCode } from './purge';
+import { dataReportPreview, dataReportSend } from './module/anmeldung/auskunft';
 import { mailingCreate, mailingOverview, mailingPreview, mailingSendNow, mailingTest, decide, regMail } from './module/rundmail/rundmail';
 import { quickPicksGet, quickPicksSave } from './module/pinnwand/quickpicks';
 import { pageTextPreview, templateDelete, templateSave, templatesOverview } from './textvars';
@@ -242,6 +243,8 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   if (m) return (m[2] === 'delete' ? deleteMealPoll : mealReport)(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/mail$/);
   if (m && req.method === 'POST') return regMail(req, env, con, m[1]);
+  m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/auskunft(\/senden)?$/);
+  if (m && req.method === 'POST') return (m[2] ? dataReportSend : dataReportPreview)(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/zugang$/);
   if (m && req.method === 'POST') return accessSend(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/zugang-zuruecksetzen$/);

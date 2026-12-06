@@ -116,6 +116,7 @@ const CON_RULES: Rule[] = [
   { re: /^orga\/anmeldung\/entscheiden$/, area: 'Anmeldung', action: c => (c.b.decision === 'zusage' ? 'Zusage' : c.b.decision === 'warteliste' ? 'Warteliste' : 'Entscheidung') + ' für ' + (Array.isArray(c.b.ids) ? c.b.ids.length : 0) + ' Anmeldung(en)', detail: c => c.b.subject ? 'Betreff: ' + quote(c.b.subject) : '' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/delete$/, area: 'Anmeldung', target: regTarget, action: c => (c as any).t + ' gelöscht' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/mail$/, area: 'Anmeldung', target: regTarget, action: c => 'Mail an ' + (c as any).t, detail: c => c.b.subject ? 'Betreff: ' + quote(c.b.subject) : '' },
+  { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/auskunft\/senden$/, area: 'Anmeldung', target: regTarget, action: c => 'Datenauskunft (Art. 15 DSGVO) geschickt: ' + (c as any).t, detail: c => c.res?.to ? 'an ' + c.res.to : '' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/zugang$/, area: 'Anmeldung', target: regTarget, action: c => 'Pinnwand-Zugang geschickt: ' + (c as any).t },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})$/, area: 'Anmeldung', target: regTarget, action: c => (c as any).t + ' geändert', detail: c => regFields(c.b) },
   { re: /^orga\/anmeldung\/person\/([0-9a-f-]{36})\/zugang-zuruecksetzen$/, area: 'Anmeldung', target: regPersonTarget, action: c => 'Pinnwand-Zugang zurückgesetzt: ' + (c as any).t },

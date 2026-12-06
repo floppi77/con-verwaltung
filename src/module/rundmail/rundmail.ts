@@ -5,7 +5,7 @@ import { line, multiline } from '../../rules';
 import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from '../../mail';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { reserveOf } from '../einladungen/invites';
-import { type Kind, checkTexts, conVals, fillText, paymentBlock, personValues, withTexts } from '../../textvars';
+import { type Kind, checkTexts, conVals, fillText, paymentBlock, personValues, refNo, samplePerson, withTexts } from '../../textvars';
 import { randomToken, sha256Hex } from '../../crypto';
 import type { RegSettings } from '../anmeldung/registration';
 import { kickAccess } from '../konten/accounts';
@@ -100,7 +100,7 @@ export async function mailingTest(req: Request, env: Env, con: ConRow) {
 /** Rundmail mit Beispielwerten (Anna Beispiel, Nummer 42, 42 €) füllen – für Probe und Vorschau. */
 async function sampleMail(req: Request, env: Env, con: ConRow, m: { subject: string; body: string }) {
   const origin = new URL(req.url).origin, s = await withTexts(env, con, await loadRegSettings(env, con), origin);
-  const sample = { ...await conVals(env, con, s, origin), ...personValues({ Vorname: 'Anna', Nachname: 'Beispiel', Nummer: refNo(s, 42), Betrag: euro(4200), Zahlung: paymentBlock({ amount: 4200, amount_override: null, paid_ms: null }, refNo(s, 42), s, euro) }) };
+  const sample = { ...await conVals(env, con, s, origin), ...samplePerson(s) };
   checkTexts('rundmail', [m.subject, m.body], sample);
   return { subject: fillText(m.subject, sample), text: fillText(m.body, sample) + footer(con, origin) };
 }
@@ -180,7 +180,6 @@ export async function mailingSendNow(req: Request, env: Env, con: ConRow) {
   return json({ ok: true, ...(await processMailings(env, MAILING_BATCH)) });
 }
 
-const refNo = (s: { refPrefix: string }, n: number) => (s.refPrefix ? s.refPrefix + '-' : '') + String(n).padStart(4, '0');
 /** Vor- und Nachname der anmeldenden Person (erste Person) je Anmeldung. */
 async function mainNames(env: Env, con: ConRow) {
   const { results } = await env.DB.prepare('SELECT registration_id, first_name, last_name FROM registrants WHERE con_id = ? AND sort = 0').bind(con.id).all<{ registration_id: string; first_name: string; last_name: string }>();

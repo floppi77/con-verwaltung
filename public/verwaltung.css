@@ -454,3 +454,11 @@ table.kitchen td.na{color:var(--faint)}
 .purge-box ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
 .purge-plan{margin:0;padding-left:22px;display:grid;gap:4px}
 .purge-plan li.ok a{color:var(--muted)}
+/* Platzhalter wählen: Vorschau, Zielfeld, Stelle */
+.ph-pick{display:grid;gap:8px}
+.ph-panel{display:grid;gap:8px;border:1px solid var(--border-strong);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.ph-value{max-height:180px;overflow:auto}
+.ph-where{font-size:14px;line-height:1.5;background:var(--surface-2);border-radius:10px;padding:8px 10px;margin-top:4px;overflow-wrap:anywhere}
+.ph-where mark{background:var(--brand);color:var(--on-brand);border-radius:6px;padding:0 4px;font-weight:600}
+.ph-direct{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);cursor:pointer}
+.ph-direct input{width:18px;height:18px;margin:0}

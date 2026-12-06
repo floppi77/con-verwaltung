@@ -5,7 +5,7 @@ import { pinSections } from './verwaltung-pinnwand.js';
 import { nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { moduleSection } from './verwaltung-module.js';
-import { placeholderChips, problems, textEditor } from './textbausteine.js';
+import { forgetTemplates, placeholderPicker, problems, textEditor } from './textbausteine.js';
 import { csvBlob, inviteRows, readTable, xlsxBlob } from './verwaltung-tabelle.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
@@ -38,6 +38,8 @@ async function api(path, body) {
   let data = {};
   try { data = await res.json(); } catch { /* leer */ }
   if (!res.ok) { const e = new Error(data.error || 'Unbekannter Fehler (' + res.status + ').'); e.status = res.status; throw e; }
+  // geänderte Angaben der Con (Zeitraum, Fristen, Preise …) → Platzhalter-Werte beim nächsten Zeichnen neu laden
+  if (body !== undefined && /^orga\/(settings|anmeldung\/(einstellungen|zimmerarten))/.test(path)) forgetTemplates();
   return data;
 }
 /** Schnittstelle außerhalb der Con (z. B. Admin-Passwort), immer mit Admin-Anmeldung. */
@@ -398,8 +400,8 @@ async function insertPrivacyTemplate(t) {
     toast('Vorlage eingefügt. Bitte alles in [eckigen Klammern] ausfüllen oder streichen, dann speichern. {Platzhalter} setzt die App selbst ein.', 9000);
   } catch (e) { toast('Vorlage konnte nicht geladen werden: ' + e.message, 6000); }
 }
-let pageField = null; // zuletzt benutztes Textfeld (für die Platzhalter-Knöpfe)
 function secTexts() {
+  const fields = [];
   const box = (label, key, o, note, extra) => {
     const t = text(() => draft[key], v => { draft[key] = v; check(); }, o), warn = el('div', { class: 'warn', role: 'status', hidden: true });
     const check = () => {
@@ -407,17 +409,10 @@ function secTexts() {
       if (open) p.push('Noch ' + (open === 1 ? 'eine Stelle' : open + ' Stellen') + ' in [eckigen Klammern] aus der Vorlage: bitte ausfüllen oder streichen.');
       warn.hidden = !p.length; warn.replaceChildren(el('ul', null, p.map(x => el('li', { text: x }))));
     };
-    t.addEventListener('focus', () => { pageField = t; });
-    if (!pageField) pageField = t;
+    fields.push({ key: 'seite:' + key, label: { infoText: 'Infotext', privacyText: 'Datenschutz', paymentText: 'Zahlungsinfo' }[key], field: t });
     setTimeout(check);
     return el('div', { class: 'card vw-sec' }, field(label, t, note), extra ? extra(t) : null, warn);
   };
-  const insert = tok => {
-    const f = pageField; if (!f) return;
-    const a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a;
-    f.value = f.value.slice(0, a) + tok + f.value.slice(b); f.dispatchEvent(new Event('input')); f.focus(); f.selectionStart = f.selectionEnd = a + tok.length;
-  };
-  pageField = null;
   const cards = [
     box('Infotext zur Con', 'infoText', { multi: true, big: true, max: 5000, ph: 'Ort, Anreise, Ablauf, was mitbringen …' },
       'Steht über dem Anmeldeformular. Absätze mit einer Leerzeile; Adressen mit https:// werden anklickbar.'),
@@ -429,11 +424,13 @@ function secTexts() {
     box('Zahlungsinfo', 'paymentText', { multi: true, max: 1000, ph: 'Kontoinhaber, IBAN, Zahlungsfrist …' },
       'Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Die App bucht nichts ab.'),
   ];
-  return el('div', { class: 'vw-sec' }, ...cards,
+  // Platzhalter oben: so sieht man beim Einfügen Zielfeld und Stelle, ohne zu den Feldern zu scrollen
+  return el('div', { class: 'vw-sec' },
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Platzhalter', style: 'margin:0' }),
-      help('Schreibt ihr z. B. „{Con} vom {Startdatum} bis {Enddatum}“, setzt die Anmeldeseite (und jede Mail) die Angaben dieser Con ein. So passen die Texte auch nach „Neue Con aus Vorlage“ ohne Abtippen. Knopf antippen = an der Stelle im zuletzt benutzten Textfeld einfügen; blasse Platzhalter sind für diese Con gerade leer.'),
-      el('div', { class: 'actions', style: 'align-items:center' }, placeholderChips({ kind: 'seite', api, rerender: render, insert })),
-      el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: pageTextsPreview }, 'Vorschau: so sehen es Teilnehmende'))));
+      help('Schreibt ihr z. B. „{Con} vom {Startdatum} bis {Enddatum}“, setzt die Anmeldeseite (und jede Mail) die Angaben dieser Con ein. So passen die Texte auch nach „Neue Con aus Vorlage“ ohne Abtippen. Platzhalter antippen: Du siehst, was eingesetzt wird, wählst das Feld und siehst die Stelle – die Stelle legst du fest, indem du vorher im Feld dorthin tippst. Blasse Platzhalter sind für diese Con gerade leer.'),
+      placeholderPicker({ id: 'texte', kind: 'seite', api, rerender: render, targets: fields }),
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: pageTextsPreview }, 'Vorschau: so sehen es Teilnehmende'))),
+    ...cards);
 }
 async function pageTextsPreview() {
   try {

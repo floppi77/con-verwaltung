@@ -124,6 +124,11 @@ export const personValues = (p: PersonVals): Record<string, string> => ({
   'Vorname': p.Vorname || '', 'Nachname': p.Nachname || '', 'Name': [p.Vorname, p.Nachname].filter(Boolean).join(' '), 'Nummer': p.Nummer || '', 'Betrag': p.Betrag || '',
   ...(p.Zahlung !== undefined ? { 'Zahlung': p.Zahlung } : {}),
 });
+/** Anmeldenummer, wie sie im Verwendungszweck steht (z. B. SC-0042). */
+export const refNo = (s: { refPrefix: string }, n: number) => (s.refPrefix ? s.refPrefix + '-' : '') + String(n).padStart(4, '0');
+/** Beispielperson für Vorschau, Probe und die Platzhalter-Knöpfe: Anna Beispiel, Nummer 42, 42 €. */
+export const samplePerson = (s: RegSettings) => personValues({ Vorname: 'Anna', Nachname: 'Beispiel', Nummer: refNo(s, 42), Betrag: euro(4200),
+  Zahlung: paymentBlock({ amount: 4200, amount_override: null, paid_ms: null }, refNo(s, 42), s, euro) });
 /** {Zahlung}: was zu überweisen ist – oder, bei Helfern / kostenlos / schon bezahlt, dass nichts zu tun ist. */
 export function paymentBlock(r: { amount: number; amount_override: number | null; paid_ms: number | null; helper?: number }, ref: string, s: RegSettings, euro: (c: number) => string): string {
   const amount = r.amount_override ?? r.amount;
@@ -181,8 +186,11 @@ async function listTemplates(env: Env) {
 /** Orga: gespeicherte Textbausteine und die Platzhalter je Art – mit Hinweis, welche für diese Con gerade leer wären. */
 export async function templatesOverview(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  const vals = await conVals(env, con, await loadRegSettings(env, con), new URL(req.url).origin);
-  const vars = Object.fromEntries([...KINDS, 'seite' as Kind].map(k => [k, VARS.filter(v => v.kinds.includes(k)).map(v => ({ key: v.key, label: v.label, person: !!v.person, empty: !v.person && !vals[v.key] ? (v.hint || 'leer') : '' }))]));
+  const origin = new URL(req.url).origin, s = await withTexts(env, con, await loadRegSettings(env, con), origin);
+  const vals = await conVals(env, con, s, origin), person = samplePerson(s);
+  // value: was eingesetzt würde (persönliche Platzhalter mit der Beispielperson) – für die Vorschau beim Antippen eines Platzhalters
+  const vars = Object.fromEntries([...KINDS, 'seite' as Kind].map(k => [k, VARS.filter(v => v.kinds.includes(k)).map(v => ({ key: v.key, label: v.label, person: !!v.person,
+    value: (v.person ? person[v.key] : vals[v.key]) || '', empty: !v.person && !vals[v.key] ? (v.hint || 'leer') : '' }))]));
   return json({ templates: await listTemplates(env), vars });
 }
 /** Speichern (neu oder überschreiben; gleicher Name derselben Art = überschreiben). */
