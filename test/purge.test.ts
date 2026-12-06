@@ -128,3 +128,32 @@ it('Sensible Daten und private Nachrichten getrennt löschen: Anmeldungen, Tisch
   const log = (await DB.prepare("SELECT action FROM audit_log WHERE con_id = ? AND area = 'Daten nach der Con' ORDER BY id").bind(con).all()).results.map((x: any) => x.action);
   expect(log).toEqual(['Sensible Daten gelöscht', 'Private Nachrichten gelöscht']);
 });
+
+it('Nach „Sensible Daten löschen“ geht die Abrechnung weiter: bezahlt, Betrag, Zimmer, Stornieren, Rückzahlung', async () => {
+  const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+  const T = { token: admin }, DB = (env as any).DB, C = 'c/abrechnung/';
+  await call('cons', { name: 'Abrechnung', slug: 'abrechnung', firstDay: day(20), lastDay: day(22), startTime: '14:00', endTime: '13:00', status: 'active' }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'AB', dayGuests: true, overnight: true, admission: 'auto', roomChoice: false, genderDiverse: false, prices: { dayGuest: 1000, night: 2000 } }, T);
+  const lt = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 2, priceNight: 2000, priceNightMeals: 0 }, T)).data;
+  const r = await call(C + 'anmeldung', { email: 'ue@example.org', inviteOk: false, persons: [
+    { firstName: 'Uwe', lastName: 'Über', stay: 'night', days: [day(20), day(21)], gender: 'm', smoker: 'ja', roommateWish: 'Ute Über', allergies: 'Soja', diet: 'veg', meals: true },
+    { firstName: 'Ute', lastName: 'Über', stay: 'night', days: [day(20), day(21)], gender: 'w', smoker: 'nein', meals: true }] });
+  expect(r.status).toBe(201);
+  const list = async () => (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations[0];
+  const before = await list();
+  expect((await call(C + 'orga/datenschutz/sensibel', { confirm: 'LÖSCHEN' }, T)).status).toBe(200);
+  const reg = await list();
+  expect(reg.persons.map((p: any) => [p.gender, p.smoker, p.allergies, p.roommateWish, p.diet])).toEqual([['', '', '', '', 'normal'], ['', '', '', '', 'normal']]);
+  expect(reg.amount).toBe(before.amount);
+  expect(reg.persons.map((p: any) => p.days)).toEqual(before.persons.map((p: any) => p.days));
+  const room = (await DB.prepare('SELECT id FROM lodgings WHERE con_id = (SELECT id FROM cons WHERE slug = ?) LIMIT 1').bind('abrechnung').first()).id;
+  expect((await call(C + 'orga/anmeldung/person/' + reg.persons[0].id + '/zimmer', { lodgingId: room }, T)).status).toBe(200);
+  expect((await call(C + 'orga/anmeldung/reg/' + reg.id, { paid: true }, T)).status).toBe(200);
+  expect((await call(C + 'orga/anmeldung/reg/' + reg.id, { amountOverride: 9000 }, T)).status).toBe(200);
+  expect((await call('c/abrechnung/anmeldung/meine', undefined, { reg: r.data.token })).status).toBe(200);
+  expect((await call(C + 'orga/anmeldung/reg/' + reg.id, { status: 'cancelled' }, T)).status).toBe(200);
+  expect((await call(C + 'orga/anmeldung/reg/' + reg.id, { refunded: true, refundAmount: 4000 }, T)).status).toBe(200);
+  expect(await DB.prepare('SELECT status, paid_ms > 0 AS paid, amount_override, refund_amount FROM registrations WHERE id = ?').bind(reg.id).first())
+    .toEqual({ status: 'cancelled', paid: 1, amount_override: 9000, refund_amount: 4000 });
+  expect(lt).toBeDefined();
+});

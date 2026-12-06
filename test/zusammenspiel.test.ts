@@ -76,9 +76,13 @@ it('Zusammenspiel: Kalender, Entwurf/Archiv, Vorlage, Essen aus, Stand der Anmel
   await call('cons/status', { slug: 'zs-27', status: 'active' }, T);
   await save({ freeCancelUntil: day(20) + ' 18:00', cancelNote: 'Danach nur mit Nachrücker.' });
   await call(C + 'orga/module', { modules: { flohmarkt: false, statistik: false } }, T); // Module kommen mit
+  // Wie jedes Jahr: alte Con löschen, dann neue aus ihr anlegen – der Lösch-Stand kommt nicht mit
+  expect((await call(C + 'orga/datenschutz/sensibel', { confirm: 'LÖSCHEN' }, T)).status).toBe(200);
+  expect((await call(C + 'orga/datenschutz/anmeldungen', { confirm: 'LÖSCHEN' }, T)).status).toBe(200);
   expect((await call('cons', { name: 'Neue Con', slug: 'zs-28', firstDay: day(400), lastDay: day(402), startTime: '14:00', endTime: '13:00', copyFrom: 'zs-27', status: 'active' }, T)).status).toBe(201);
   const s28 = (await call('c/zs-28/orga/anmeldung', undefined, T)).data.settings;
   expect(s28).toMatchObject({ enabled: false, freeCancelUntil: '' });
+  expect((await call('c/zs-28/orga/datenschutz', undefined, T)).data).toMatchObject({ regs: { purgedMs: 0 }, sensitive: { purgedMs: 0 }, messages: { purgedMs: 0 }, board: { purgedMs: 0 } });
   const m28 = (await call('c/zs-28/orga/module', undefined, T)).data.choice;
   expect(m28).toMatchObject({ flohmarkt: false, statistik: false, pinnwand: true, anmeldung: true, essen: true });
   expect((await call('c/zs-28/stats', undefined, T)).status).toBe(404);

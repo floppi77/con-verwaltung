@@ -195,7 +195,7 @@ it('Einladungen: bei der Anmeldung aktiv Ja oder Nein – nichts vorausgewählt'
   expect((await call('c/neu-27/anmeldung', { email: 'nora@example.org', inviteOk: false, persons: p }, { ip: '203.0.113.99' })).status).toBe(201);
 });
 
-it('Einladen aus allen früheren Cons: jede Adresse einmal, Name aus der neuesten Anmeldung; „letzte Con“ ist die zuletzt vor dieser', async () => {
+it('Einladen aus allen früheren Cons: nur Cons vor dieser, jede Adresse einmal, Name aus der neuesten Anmeldung; „letzte Con“ ist die zuletzt vor dieser', async () => {
   const admin = (await call('admin/login', { password: 'geheim-genug-123' }, { ip: '203.0.113.101' })).data.token;
   const T = { token: admin }, base = { enabled: true, dayGuests: true, overnight: false, meals: { offered: false } };
   const mk = async (slug: string, d: number) => {
@@ -212,7 +212,7 @@ it('Einladen aus allen früheren Cons: jede Adresse einmal, Name aus der neueste
   const C = 'c/ziel-29/';
   const o = (await call(C + 'orga/einladungen', undefined, T)).data;
   expect(o.last).toBe('quelle-b'); // nicht die spätere Con
-  const emails = async () => (await DB.prepare("SELECT email FROM (SELECT r.email FROM registrations r JOIN cons c ON c.id = r.con_id WHERE c.slug != 'ziel-29' AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged') UNION SELECT email FROM invite_contacts) WHERE email NOT IN (SELECT email FROM invite_optout)").all()).results.length;
+  const emails = async () => (await DB.prepare("SELECT email FROM (SELECT r.email FROM registrations r JOIN cons c ON c.id = r.con_id WHERE c.first_day < (SELECT first_day FROM cons WHERE slug = 'ziel-29') AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged') UNION SELECT email FROM invite_contacts) WHERE email NOT IN (SELECT email FROM invite_optout)").all()).results.length;
   expect(o.all).toEqual({ consented: await emails(), open: await emails() });
   // nur Admin
   const key = (await call(C + 'orga/keys', { label: 'Helfer' }, T)).data.key;
@@ -222,6 +222,6 @@ it('Einladen aus allen früheren Cons: jede Adresse einmal, Name aus der neueste
   const q = await call(C + 'orga/einladungen', { from: '_alle', message: 'Hallo {Vorname}!' }, T);
   expect(q.data.queued).toBe(o.all.open);
   const rows = (await DB.prepare("SELECT i.email, i.persons, c.slug FROM invites i LEFT JOIN cons c ON c.id = i.from_con_id WHERE i.con_id = (SELECT id FROM cons WHERE slug = 'ziel-29') AND i.email IN ('pia@example.org', 'quinn@example.org', 'sam@example.org') ORDER BY i.email").all()).results as any[];
-  expect(rows.map(r => [r.email, JSON.parse(r.persons)[0].lastName, r.slug])).toEqual([['pia@example.org', 'Neu', 'quelle-b'], ['quinn@example.org', 'Q', 'quelle-a'], ['sam@example.org', 'S', 'spaeter-30']]);
+  expect(rows.map(r => [r.email, JSON.parse(r.persons)[0].lastName, r.slug])).toEqual([['pia@example.org', 'Neu', 'quelle-b'], ['quinn@example.org', 'Q', 'quelle-a']]); // Sam war nur bei einer späteren Con
   expect((await call(C + 'orga/einladungen', { from: '_alle' }, T)).data.queued).toBe(0); // schon eingeladen
 });

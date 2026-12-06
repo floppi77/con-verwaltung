@@ -1201,7 +1201,7 @@ function secInvites() {
         el('div', { class: 'stat' }, el('span', { text: invScope === 'all'
           ? (inv.all ? inv.all.open + ' von ' + inv.all.consented + ' noch nicht eingeladen' : '–')
           : src ? src.open + ' von ' + src.consented + ' noch nicht eingeladen' : '–' })),
-        invScope === 'all' ? help('Alle Cons dieser Con-Verwaltung zusammen, dazu die Einladungsliste aus gelöschten Cons. Wer bei mehreren Cons dabei war, bekommt nur eine Einladung – mit dem Namen aus der neuesten Anmeldung.') : null,
+        invScope === 'all' ? help('Alle Cons, die vor dieser begonnen haben, zusammen, dazu die Einladungsliste aus gelöschten Cons. Wer bei mehreren Cons dabei war, bekommt nur eine Einladung – mit dem Namen aus der neuesten Anmeldung.') : null,
         help('Eingeladen wird nur, wer bei der Anmeldung „Sollen wir dich zu künftigen Cons einladen?“ mit „Ja, gern“ beantwortet hat – nur die Hauptperson, keine Begleitpersonen. Wer schon angemeldet, schon eingeladen oder abgemeldet ist, wird übersprungen. Wird eine Con gelöscht, bleiben ihre Einwilligungen in der „Einladungsliste (aus gelöschten Cons)“.'),
         el('div', { class: 'actions' }, go),
         help('Verschickt werden höchstens ' + inv.perDay + ' Einladungen am Tag, in Portionen alle 20 Minuten – ' + inv.reserve + ' Mails am Tag bleiben für Bestätigungen und PIN-Links frei. Heute gehen noch ' + Math.max(0, inv.mailLeft - inv.reserve) + '.'),

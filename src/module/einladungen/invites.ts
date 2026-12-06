@@ -36,10 +36,12 @@ export const CONTACTS = '_einladungsliste';
 /** Quelle „alle früheren Cons“: alle anderen Cons und die Einladungsliste zusammen, jede Adresse einmal. */
 export const ALL = '_alle';
 const OK_REG = "r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged')";
+/** Anmeldungen aus Cons, die vor dieser Con (?1) begonnen haben. */
+const EARLIER = 'r.con_id IN (SELECT id FROM cons WHERE id != ?1 AND first_day < (SELECT first_day FROM cons WHERE id = ?1))';
 /** Wer aus einer anderen Con bzw. der Einladungsliste eingeladen werden darf (noch nicht eingeladen, nicht angemeldet, nicht abgemeldet). */
 async function candidates(env: Env, con: ConRow, fromId: string): Promise<{ email: string }[]> {
   if (fromId === ALL) return (await env.DB.prepare(`
-    SELECT email FROM (SELECT r.email FROM registrations r WHERE r.con_id != ?1 AND ${OK_REG} UNION SELECT k.email FROM invite_contacts k)
+    SELECT email FROM (SELECT r.email FROM registrations r WHERE ${EARLIER} AND ${OK_REG} UNION SELECT k.email FROM invite_contacts k)
     WHERE email NOT IN (SELECT email FROM invite_optout)
       AND email NOT IN (SELECT email FROM invites WHERE con_id = ?1)
       AND email NOT IN (SELECT email FROM registrations WHERE con_id = ?1 AND status NOT IN ('cancelled', 'purged'))`).bind(con.id).all<{ email: string }>()).results;
@@ -75,7 +77,7 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
   }
   // „alle früheren Cons“ und „die letzte Con“ (die zuletzt vor dieser Con begonnen hat)
   const all = !o.admin || !sources.length ? null : {
-    consented: (await env.DB.prepare(`SELECT COUNT(*) AS n FROM (SELECT r.email FROM registrations r WHERE r.con_id != ? AND ${OK_REG} UNION SELECT email FROM invite_contacts)
+    consented: (await env.DB.prepare(`SELECT COUNT(*) AS n FROM (SELECT r.email FROM registrations r WHERE ${EARLIER} AND ${OK_REG} UNION SELECT email FROM invite_contacts)
       WHERE email NOT IN (SELECT email FROM invite_optout)`).bind(con.id).first<{ n: number }>())?.n || 0,
     open: (await candidates(env, con, ALL)).length,
   };
@@ -106,14 +108,18 @@ export async function inviteQueue(req: Request, env: Env, con: ConRow) {
   if (!list.length) return json({ ok: true, queued: 0 });
   const { subject, message } = letter(b);
   // Vorbelegung nur mit der Hauptperson der neuesten Anmeldung
-  const found: { email: string; from: string; p: { first_name: string; last_name: string; nickname: string } | null }[] = [];
+  type P = { first_name: string; last_name: string; nickname: string };
+  const found: { email: string; from: string; p: P | null }[] = [];
+  // Alle früheren Cons: mit zwei Abfragen statt einer je Adresse – neueste Anmeldung (Hauptperson), sonst die Einladungsliste
+  const newest = new Map<string, P & { con_id: string }>(), contacts = new Map<string, P>();
+  if (src!.id === ALL) {
+    for (const r of (await env.DB.prepare(`SELECT r.email, r.con_id, p.first_name, p.last_name, p.nickname FROM registrations r JOIN registrants p ON p.registration_id = r.id
+        WHERE ${EARLIER} AND ${OK_REG} ORDER BY r.created_ms DESC, p.sort`).bind(con.id).all<P & { email: string; con_id: string }>()).results)
+      if (!newest.has(r.email)) newest.set(r.email, r);
+    for (const k of (await env.DB.prepare('SELECT email, first_name, last_name, nickname FROM invite_contacts').all<P & { email: string }>()).results) contacts.set(k.email, k);
+  }
   for (const c of list) {
-    if (src!.id === ALL) { // neueste Anmeldung aus irgendeiner früheren Con, sonst die Einladungsliste
-      const r = await env.DB.prepare(`SELECT r.con_id, p.first_name, p.last_name, p.nickname FROM registrants p JOIN registrations r ON r.id = p.registration_id
-        WHERE r.con_id != ? AND r.email = ? AND ${OK_REG} ORDER BY r.created_ms DESC, p.sort LIMIT 1`).bind(con.id, c.email).first<{ con_id: string; first_name: string; last_name: string; nickname: string }>();
-      found.push({ email: c.email, from: r?.con_id || CONTACTS, p: r || await env.DB.prepare('SELECT first_name, last_name, nickname FROM invite_contacts WHERE email = ?').bind(c.email).first<{ first_name: string; last_name: string; nickname: string }>() });
-      continue;
-    }
+    if (src!.id === ALL) { const r = newest.get(c.email); found.push({ email: c.email, from: r?.con_id || CONTACTS, p: r || contacts.get(c.email) || null }); continue; }
     found.push({ email: c.email, from: src!.id, p: src!.id === CONTACTS
       ? await env.DB.prepare('SELECT first_name, last_name, nickname FROM invite_contacts WHERE email = ?').bind(c.email).first<{ first_name: string; last_name: string; nickname: string }>()
       : await env.DB.prepare(`SELECT p.first_name, p.last_name, p.nickname FROM registrants p JOIN registrations r ON r.id = p.registration_id
