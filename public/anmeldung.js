@@ -26,6 +26,7 @@ async function api(path, body, reg, inviteTok) {
   if (inviteTok) headers['x-invite'] = inviteTok;
   const t = (() => { try { return localStorage.getItem('cv.' + SLUG + '.orgaSession') || localStorage.getItem('cv.adminToken') || ''; } catch { return ''; } })();
   if (t && path === 'anmeldung' && body) headers.authorization = 'Bearer ' + t; // Orga darf auch außerhalb der Anmeldezeit eintragen
+  else if (t) headers['x-cv-orga'] = t; // Entwurf: Orga/Admin kommt hinein (zum Ansehen vor dem Veröffentlichen), zählt aber nicht als Orga
   let res;
   try { res = await fetch(API + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }

@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.42.4 – Dezember 2026
+
+- **Anmeldeseite im Entwurf:** Admins (und die Orga) sahen beim Öffnen der Anmeldeseite einer noch nicht veröffentlichten Con nur „Anmeldung nicht verfügbar“ – die Seite schickte den Zugang beim Laden nicht mit. Jetzt lässt sich das Formular vor dem Veröffentlichen ansehen; Gäste sehen den Entwurf weiter nicht.
+
 ## 0.42.3 – Dezember 2026
 
 - **Verwaltung:** Oben neben „Zur Pinnwand“ führt jetzt auch „‹ Alle Cons“ zur Übersicht aller Cons.
