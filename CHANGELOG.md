@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.42.0 – Dezember 2026
+
+- **Platzhalter mit Vorschau:** Antippen eines Platzhalters (z. B. {Startdatum}) zeigt darunter, was gerade eingesetzt würde (persönliche wie {Vorname} mit einer Beispielperson), in welches Feld er kommt (unter Texte: Infotext, Datenschutz oder Zahlungsinfo; in Mails: Text oder Betreff) und an welche Stelle – der Text rund um die Stelle, der Platzhalter hervorgehoben. Erst „übernehmen“ fügt ihn ein. Wer es schneller mag, kreuzt „Beim Antippen direkt einfügen“ an (merkt sich das Gerät). Beim Darüberfahren mit der Maus steht der Wert auch im Tooltip. Unter Texte steht die Platzhalter-Karte jetzt oben.
+- **Datenauskunft (Art. 15 DSGVO)** an jeder Anmeldung (nur Admins): eine Aufstellung von allem, was die Con-Verwaltung zu der Person gespeichert hat – Anmeldungen aus allen Cons, Pinnwand (Tische, eigene Nachrichten, Flohmarkt, Spiele, Essensabfragen), Konto, Einladungen –, dazu der Datenschutzhinweis mit Zwecken, Speicherdauer und Rechten. Erst Vorschau, dann „Verschicken“ (landet im Protokoll) oder „Text kopieren“. Nachrichten anderer stehen nicht drin, Passwort und PIN nur als „gesetzt“. Eine Begleitperson mit eigener Adresse bekommt nur ihre eigenen Angaben.
+- **Offene [Stellen] im Datenschutztext** sind im Feld farbig hinterlegt; „Zur nächsten offenen Stelle“ springt hin und markiert sie.
+- **Namensschilder:** Buchstaben mit Unterlänge (g, j, p, y) wurden unten abgeschnitten.
+- **Datenschutz-Vorlage:** Hinweis, dass wir auf Wunsch eine Aufstellung der Daten schicken.
+
 ## 0.41.0 – Dezember 2026
 
 - **„Datenschutz-Vorlage einfügen“** unter Anmeldung einrichten › Texte › Datenschutz: setzt die Vorlage (aus docs/Datenschutz-Vorlage.md, ohne Formatierungszeichen) ins Feld – einen vorhandenen Text erst nach Rückfrage, und bis zum Speichern holt „Verwerfen“ ihn zurück. Solange noch Stellen in [eckigen Klammern] offen sind, zeigt das Feld, wie viele, und die Hinweise der Anmeldung erinnern daran. Daneben führt „Vorlage mit Erklärungen“ zur Datei auf GitHub.

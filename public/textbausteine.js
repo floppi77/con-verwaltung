@@ -93,7 +93,7 @@ export function placeholderPicker(o) {
     const v = vars.find(x => x.key === st.key);
     panel.hidden = !v; if (!v) { panel.replaceChildren(); return; }
     const t = target(), token = '{' + v.key + '}';
-    panel.replaceChildren(
+    panel.replaceChildren(...[
       el('div', null, el('b', { text: token }), ' – ' + v.label),
       v.empty ? el('div', { class: 'warn', text: 'Gerade leer: ' + v.empty + ' Bis das eingetragen ist, ' + (o.kind === 'seite' ? 'bleibt die Stelle leer.' : 'geht eine Mail damit nicht raus.') })
         : el('pre', { class: 'mail-preview ph-value', text: v.value }),
@@ -104,7 +104,8 @@ export function placeholderPicker(o) {
       el('div', null, el('span', { class: 'help', text: 'Stelle in „' + t.label + '“:' }), whereBox(t, token)),
       el('div', { class: 'actions', style: 'justify-content:flex-start' },
         el('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => { insertAt(t, token); st.key = ''; draw(); } }, 'In „' + t.label + '“ übernehmen'),
-        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { st.key = ''; draw(); } }, 'Schließen')));
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { st.key = ''; draw(); } }, 'Schließen')),
+    ].filter(Boolean)); // replaceChildren schreibt sonst „null“
   }
   draw();
   box.append(el('div', { class: 'actions', style: 'align-items:center' }, chips), panel, direct);

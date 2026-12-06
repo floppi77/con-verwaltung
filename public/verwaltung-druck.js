@@ -272,7 +272,7 @@ export function nameBadges(w, o) {
 .badge{border:.3mm dashed #aaa;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4mm 5mm;overflow:hidden;position:relative}
 .badge .top{position:absolute;top:0;left:0;right:0;height:11mm;background:${c.brand};color:#fff;display:flex;align-items:center;gap:2.5mm;padding:0 4mm;font-weight:700;font-size:9pt}
 .badge .top img{width:7mm;height:7mm;border-radius:50%;background:#fff;padding:.4mm;object-fit:contain}
-.badge .name{margin-top:8mm;font-size:28pt;font-weight:900;line-height:1.05;color:#17231c;width:100%;white-space:nowrap;overflow:hidden}
+.badge .name{margin-top:8mm;font-size:28pt;font-weight:900;line-height:1.25;padding:0 0 .06em;color:#17231c;width:100%;white-space:nowrap;overflow:hidden}
 .badge .name.wrap{white-space:normal;overflow-wrap:anywhere}
 .badge .full{margin-top:1.5mm;font-size:11pt;color:#5b6a60}
 @media print{.sheet{margin:0;box-shadow:none}.sheet:last-child{break-after:auto}}.badge{break-inside:avoid}`;

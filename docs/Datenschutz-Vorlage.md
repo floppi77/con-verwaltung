@@ -88,7 +88,7 @@ Name, E-Mail-Adresse und die Angaben zu Tagen bzw. Übernachtung brauchen wir f�
 
 ### Deine Rechte
 
-Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch gegen Verarbeitungen auf Grund berechtigten Interesses (Art. 15–21 DSGVO). Vieles kannst du selbst über „Meine Anmeldung“ einsehen und ändern (über deinen persönlichen Link oder auf {Anmeldelink} mit „Link neu schicken“); sonst genügt eine Mail an [Kontaktadresse].
+Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch gegen Verarbeitungen auf Grund berechtigten Interesses (Art. 15–21 DSGVO). Auf Wunsch schicken wir dir eine Aufstellung aller zu dir gespeicherten Daten per Mail. Vieles kannst du selbst über „Meine Anmeldung“ einsehen und ändern (über deinen persönlichen Link oder auf {Anmeldelink} mit „Link neu schicken“); sonst genügt eine Mail an [Kontaktadresse].
 
 Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei [zuständige Landesbehörde, z. B. „dem/der Landesbeauftragten für Datenschutz in …“].
 

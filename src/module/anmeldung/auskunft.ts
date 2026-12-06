@@ -30,6 +30,8 @@ interface Person { id: string; registration_id: string; con_id: string; sort: nu
 
 const all = async <T>(env: Env, sql: string, ...v: unknown[]) => (await env.DB.prepare(sql).bind(...v).all<T>()).results;
 const marks = (n: number) => Array(n).fill('?').join(', ');
+/** 2027-01-05 → 5.1.2027 */
+const dd = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) ? +d.slice(8) + '.' + +d.slice(5, 7) + '.' + d.slice(0, 4) : d;
 const val = (v: unknown) => (v === null || v === undefined || v === '' ? '–' : String(v));
 
 /** Text der Auskunft und Empfänger – für Vorschau und Versand gleich. */
@@ -78,7 +80,7 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
   const row = (k: string, v: unknown) => { L.push(k + ': ' + val(v)); };
   const first = self!.first_name || '';
   L.push('Hallo' + (first ? ' ' + first : '') + ',', '',
-    'du hast Auskunft über deine bei uns gespeicherten Daten verlangt (Art. 15 DSGVO). Hier steht alles, was die ' + instName + ' am ' + when(Date.now()) + ' zu dir gespeichert hat.' +
+    'du hast Auskunft über deine bei uns gespeicherten Daten verlangt (Art. 15 DSGVO). Hier steht alles, was wir in unserer Con-Verwaltung („' + instName + '“) zu dir gespeichert haben – Stand ' + when(Date.now()) + '.' +
     (main && own.some(p => p.sort > 0 && p.email) ? ' Begleitpersonen mit eigener E-Mail-Adresse bekommen ihre Pinnwand- und Konto-Daten auf Wunsch selbst.' : ''));
 
   // --- Anmeldungen
@@ -91,11 +93,11 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
   };
   const types = new Map((await all<{ id: string; name: string }>(env, `SELECT id, name FROM lodging_types WHERE con_id IN (${marks(conIds.length)})`, ...conIds)).map(t => [t.id, t.name]));
   const rooms = new Map((await all<{ id: string; label: string }>(env, `SELECT id, label FROM lodgings WHERE con_id IN (${marks(conIds.length)})`, ...conIds)).map(t => [t.id, t.label]));
-  const personBlock = async (p: Person, c: ConRow | undefined, label: string) => {
+  const personBlock = async (p: Person, c: ConRow | undefined, label: string, regEmail = '') => {
     L.push('', label + ': ' + [p.first_name, p.last_name].filter(Boolean).join(' '));
-    row('  Nickname', p.nickname); row('  E-Mail-Adresse', p.email);
+    row('  Nickname', p.nickname); row('  E-Mail-Adresse', p.email || (p.sort === 0 ? regEmail : ''));
     row('  Art', p.stay === 'night' ? 'Übernachtung' : 'Tagesgast');
-    row('  ' + (p.stay === 'night' ? 'Nächte' : 'Tage'), (JSON.parse(p.days || '[]') as string[]).join(', '));
+    row('  ' + (p.stay === 'night' ? 'Nächte' : 'Tage'), (JSON.parse(p.days || '[]') as string[]).map(dd).join(', '));
     if (p.stay === 'night') { row('  Zimmerart', p.lodging_type_id ? types.get(p.lodging_type_id) : ''); row('  Zimmer', p.lodging_id ? rooms.get(p.lodging_id) : ''); row('  Zimmerwunsch', p.roommate_wish); }
     row('  Verpflegung', p.meals ? 'ja' : 'nein'); row('  Ernährungsform', DI[p.diet] || p.diet); row('  Allergien und Unverträglichkeiten', p.allergies);
     if (p.stay === 'night') { row('  Geschlecht', GENDER[p.gender] || ''); row('  Rauchen', SMOKER[p.smoker] || ''); }
@@ -116,7 +118,7 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     row('Deine Bemerkung an die Orga', r.note); row('Notiz der Orga zu deiner Anmeldung', r.orga_note);
     if (cs.sensitivePurgedMs) L.push('Sensible Angaben (z. B. Allergien, Ernährungsform, Rauchen, Bemerkung) wurden am ' + when(cs.sensitivePurgedMs) + ' gelöscht.');
     let i = 0;
-    for (const p of persons.filter(x => x.registration_id === r.id)) await personBlock(p, c, p.sort === 0 ? 'Du' : 'Begleitperson ' + (++i));
+    for (const p of persons.filter(x => x.registration_id === r.id)) await personBlock(p, c, p.sort === 0 ? 'Du' : 'Begleitperson ' + (++i), r.email);
   }
   for (const p of asCompanion) {
     const r = compRegs.find(x => x.id === p.registration_id); if (!r) continue;
@@ -134,10 +136,10 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     row('Name auf der Pinnwand', p.name); row('Nickname', p.nickname); row('Vor- und Nachname', [p.first_name, p.last_name].filter(Boolean).join(' '));
     row('E-Mail-Adresse für „PIN vergessen“', p.email); row('PIN', p.pin_hash ? 'gesetzt (nur als Prüfwert gespeichert, nicht lesbar)' : 'keine'); row('Angelegt am', when(p.created_ms));
     const tables = await all<{ day: string; clock: string; game: string; room: string; description: string }>(env, 'SELECT day, clock, game, room, description FROM game_tables WHERE host_id = ? ORDER BY start_ms', p.id);
-    if (tables.length) { L.push('Eröffnete Tische:'); for (const t of tables) L.push('  • ' + t.day + ' ' + t.clock + ' – ' + t.game + (t.room ? ' (' + t.room + ')' : '') + (t.description ? ': ' + t.description : '')); }
+    if (tables.length) { L.push('Eröffnete Tische:'); for (const t of tables) L.push('  • ' + dd(t.day) + ' ' + t.clock + ' – ' + t.game + (t.room ? ' (' + t.room + ')' : '') + (t.description ? ': ' + t.description : '')); }
     const seats = await all<{ kind: string; comment: string; day: string; clock: string; game: string }>(env,
       'SELECT s.kind, s.comment, t.day, t.clock, t.game FROM seats s JOIN game_tables t ON t.id = s.table_id WHERE s.person_id = ? ORDER BY t.start_ms', p.id);
-    if (seats.length) { L.push('Mitgespielt bzw. Warteliste:'); for (const x of seats) L.push('  • ' + x.day + ' ' + x.clock + ' – ' + x.game + (x.kind === 'wait' ? ' (Warteliste)' : '') + (x.comment ? ' – Kommentar: ' + x.comment : '')); }
+    if (seats.length) { L.push('Mitgespielt bzw. Warteliste:'); for (const x of seats) L.push('  • ' + dd(x.day) + ' ' + x.clock + ' – ' + x.game + (x.kind === 'wait' ? ' (Warteliste)' : '') + (x.comment ? ' – Kommentar: ' + x.comment : '')); }
     const msgs = async (title: string, sql: string) => {
       const r = await all<{ text: string; created_ms: number; ctx: string }>(env, sql + ' LIMIT ' + (MAX_MSG + 1), p.id);
       if (!r.length) return;
@@ -161,7 +163,7 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     for (const m of meals) row('Essensabfrage „' + m.title + '“', 'Ernährungsform ' + (DI[m.diet] || m.diet) + (m.note ? ', Hinweis: ' + m.note : ''));
     const picks = await all<{ title: string; day: string; meal: string }>(env,
       'SELECT q.title, s.day, s.meal FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls q ON q.id = s.poll_id WHERE c.person_id = ? ORDER BY s.day', p.id);
-    if (picks.length) row('Angemeldet zu Mahlzeiten', picks.map(x => x.day + ' ' + (MEALS[x.meal as keyof typeof MEALS] || x.meal)).join(', '));
+    if (picks.length) row('Angemeldet zu Mahlzeiten', picks.map(x => dd(x.day) + ' ' + (MEALS[x.meal as keyof typeof MEALS] || x.meal)).join(', '));
     const push = await env.DB.prepare('SELECT COUNT(*) AS n FROM push_subs WHERE person_id = ?').bind(p.id).first<{ n: number }>();
     if (push?.n) row('Push-Benachrichtigungen', 'auf ' + push.n + (push.n === 1 ? ' Gerät' : ' Geräten') + ' eingeschaltet (gespeichert ist nur eine technische Adresse des Browsers)');
   }

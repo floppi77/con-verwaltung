@@ -84,6 +84,12 @@ it('Platzhalter in Infotext, Datenschutz und Zahlungsinfo: auf der Anmeldeseite,
   expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, ...texts }, T)).status).toBe(200);
   // Verwaltung bekommt die Texte zum Bearbeiten unverändert
   expect((await call(C + 'orga/anmeldung', undefined, T)).data.settings.infoText).toBe(texts.infoText);
+  // Platzhalter-Knöpfe bekommen den Wert mit, der eingesetzt würde (persönliche mit der Beispielperson)
+  const tv = (await call(C + 'orga/textbausteine', undefined, T)).data.vars;
+  expect(tv.seite.find((v: any) => v.key === 'Con').value).toBe('Platz 27');
+  expect(tv.seite.find((v: any) => v.key === 'Startdatum').value).toBe('25. November 2027');
+  expect(tv.rundmail.find((v: any) => v.key === 'Vorname')).toMatchObject({ value: 'Anna', person: true });
+  expect(tv.rundmail.find((v: any) => v.key === 'Nummer').value).toBe('PL-0042');
   const form = (await call(C + 'anmeldung')).data;
   expect(form.infoText.replace(/\u00a0/g, ' ')).toBe('Platz 27 vom 25. November 2027 bis 28. November 2027 (Burg Spielstein, 2027)\nBeginn: Donnerstag, 25. November 2027, 14:00 Uhr\nEnde: Sonntag, 28. November 2027, 13:00 Uhr\n' +
     'Übernachtung pro Nacht:\n– Doppelzimmer: 30,00 € (mit Verpflegung 45,00 €)\nTagesgäste pro Tag: 15,00 € inkl. Verpflegung\nAnmelden bis 1. November 2027, 23:59 Uhr: https://example.com/c/platz-27/anmeldung');
