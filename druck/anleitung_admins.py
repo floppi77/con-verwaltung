@@ -233,7 +233,7 @@ def build():
         '<b>Stornoregel</b> (Anmeldung › „Kostenlos stornieren bis“, dazu „Danach gilt“): steht auf der Anmeldeseite, in Zusage, Zahlungsbestätigung und beim Stornieren. '
         'Storniert jemand nach dem Bezahlen, zeigt die Anmeldung <b>„Rückzahlung fällig“</b> (vor der Frist) bzw. „nach der Frist“; überweisen musst du selbst, dann '
         '<b>„Zurückgezahlt“</b> anhaken (auch Teilbetrag). Filter <b>„Rückzahlung offen“</b>.',
-        '<b>Briefsymbol neben jeder Anmeldung</b>: Mail an genau diese Person. <b>„Datenauskunft“</b> (nur Admins): alles, was zu der Person gespeichert ist (Art. 15 DSGVO) – erst ansehen, dann verschicken oder kopieren. <b>Rundmail</b>: an alle Angemeldeten, alle, die noch nicht bezahlt haben, '
+        '<b>Briefsymbol neben jeder Anmeldung</b>: Mail an genau diese Person. <b>„Datenauskunft“</b> (nur Admins): alles zu der Person Gespeicherte (Art. 15 DSGVO), auch die Orga-Bemerkung – erst ansehen, dann verschicken. <b>Rundmail</b>: an alle Angemeldeten, alle, die noch nicht bezahlt haben, '
         'die Warteliste oder alle Eingegangenen. Platzhalter wie <b>{Vorname}</b>, <b>{Nummer}</b>, <b>{Con-Datum}</b> werden eingesetzt; '
         'fehlt ein Wert, geht nichts raus und du bekommst eine Meldung. <b>„Mailvorschau ansehen“</b> zeigt die Mail vorher mit einer Beispielperson.',
         'Absage: <b>„Stornieren“</b> (Zimmer werden frei). Nachrücken von der Warteliste: anhaken und Zusage schicken, oder <b>„Nachrücken lassen“</b>.',

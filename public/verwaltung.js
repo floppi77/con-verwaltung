@@ -897,8 +897,9 @@ function regCard(r, pos) {
     r.note ? el('div', { class: 'warn', text: '„' + r.note + '“' }) : null,
     el('div', { class: 'persons' }, r.persons.map(p => personRow(r, p))),
     el('div', { class: 'cols' },
-      field('Orga-Bemerkung', (() => { const t = el('textarea', { maxlength: 2000, rows: 2, value: r.orgaNote, placeholder: 'nur für die Orga sichtbar' });
-        t.addEventListener('change', () => act('orga/anmeldung/reg/' + r.id, { orgaNote: t.value }, 'Bemerkung gespeichert.')); return t; })()),
+      field('Orga-Bemerkung', (() => { const t = el('textarea', { maxlength: 2000, rows: 2, value: r.orgaNote, placeholder: 'z. B. kommt mit Hund, zahlt bar vor Ort' });
+        t.addEventListener('change', () => act('orga/anmeldung/reg/' + r.id, { orgaNote: t.value }, 'Bemerkung gespeichert.')); return t; })(),
+        'Nicht in „Meine Anmeldung“ – aber die Person kann sie über eine Datenauskunft (Art. 15 DSGVO) lesen. Bitte so schreiben, dass sie das darf, und nichts über andere Personen.'),
       el('div', { class: 'vw-sec' },
         el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Helfer, ohne Kosten' }), el('small', { text: r.helper ? 'Zahlt nichts – der Pinnwand-Zugang kommt ohne Zahlung.' : 'Anhaken: Betrag 0 €, keine Zahlung nötig.' })),
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Helfer, ohne Kosten', checked: !!r.helper, onchange: e => act('orga/anmeldung/reg/' + r.id, { helper: e.target.checked }, e.target.checked ? 'Als Helfer markiert – kostenlos.' : 'Kein Helfer mehr – berechneter Betrag gilt wieder.') })),

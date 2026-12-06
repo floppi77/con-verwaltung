@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.42.1 – Dezember 2026
+
+- **Orga-Bemerkung:** Unter dem Feld steht jetzt, dass die Person die Bemerkung über eine Datenauskunft (Art. 15 DSGVO) lesen kann – also so schreiben, dass sie das darf, und nichts über andere Personen. Der Platzhaltertext „nur für die Orga sichtbar“ ist durch ein Beispiel ersetzt.
+
 ## 0.42.0 – Dezember 2026
 
 - **Platzhalter mit Vorschau:** Antippen eines Platzhalters (z. B. {Startdatum}) zeigt darunter, was gerade eingesetzt würde (persönliche wie {Vorname} mit einer Beispielperson), in welches Feld er kommt (unter Texte: Infotext, Datenschutz oder Zahlungsinfo; in Mails: Text oder Betreff) und an welche Stelle – der Text rund um die Stelle, der Platzhalter hervorgehoben. Erst „übernehmen“ fügt ihn ein. Wer es schneller mag, kreuzt „Beim Antippen direkt einfügen“ an (merkt sich das Gerät). Beim Darüberfahren mit der Maus steht der Wert auch im Tooltip. Unter Texte steht die Platzhalter-Karte jetzt oben.
