@@ -184,7 +184,12 @@
 
   /* ---------- Dialog helpers ---------- */
   document.querySelectorAll('dialog').forEach(d => {
-    d.addEventListener('click', e => { if (e.target === d && !busy) d.close(); });
+    // Klick daneben schließt – aber nur, wenn er auch daneben begann: Wer im Dialog Text markiert und die Maus
+    // draußen loslässt, erzeugt einen „Klick“ auf den Hintergrund; der darf die Eingaben nicht verwerfen.
+    let downOutside = false;
+    d.addEventListener('pointerdown', e => { downOutside = e.target === d; });
+    d.addEventListener('pointerup', e => { if (e.target !== d) downOutside = false; }); // daneben gedrückt, im Dialog losgelassen: bleibt auch offen
+    d.addEventListener('click', e => { const out = downOutside; downOutside = false; if (out && e.target === d && !busy) d.close(); });
     d.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => d.close()));
   });
   const anyOpen = () => [...document.querySelectorAll('dialog')].some(d => d.open);

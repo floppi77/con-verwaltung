@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.38.3 – Dezember 2026
+
+- **Pinnwand-Dialoge** (z. B. „Tisch eröffnen“) schließen beim Klick daneben nur noch, wenn der Klick auch daneben beginnt. Wer im Dialog Text markiert und die Maus außerhalb loslässt, verliert seine Eingaben nicht mehr.
+
 ## 0.38.2 – Dezember 2026
 
 - **Neue Con aus Vorlage** übernimmt jetzt auch die **Module** der alten Con (z. B. Flohmarkt oder Statistik aus). Vorher startete die neue Con immer mit allen Modulen.
