@@ -19,7 +19,7 @@ import { confirmReset, requestReset, setEmail } from './mail';
 import { libraryDelete, libraryList, libraryReset, librarySave } from './module/rezepte/recipes';
 import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOverview, cookingSaveRecipe, cookingTeamPeople } from './module/selbstversorger/cooking';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll, signupPollsOverview } from './module/essen/meals';
-import { inviteManual, inviteOptout, inviteOverview, invitePrefill, inviteQueue, inviteResend, inviteSendNow } from './module/einladungen/invites';
+import { inviteManual, inviteOptout, invitePreview, inviteOverview, invitePrefill, inviteQueue, inviteResend, inviteSendNow } from './module/einladungen/invites';
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview, personFacts, deleteAllergy, personMeal } from './module/anmeldung/regadmin';
 import { purgeBoard, purgeOverview, purgeRegistrations, qrCode } from './purge';
 import { mailingCreate, mailingOverview, mailingSendNow, mailingTest, decide, regMail } from './module/rundmail/rundmail';
@@ -115,6 +115,7 @@ const plain: Record<string, H> = {
   'POST orga/einladungen': inviteQueue,
   'POST orga/einladungen/senden': inviteSendNow,
   'POST orga/einladungen/manuell': inviteManual,
+  'POST orga/einladungen/vorschau': invitePreview,
   'GET einladung': invitePrefill,
   'POST einladung/abmelden': inviteOptout,
   'POST einladung/link': inviteResend,

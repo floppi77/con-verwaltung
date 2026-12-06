@@ -256,14 +256,14 @@ function personEl(p, i) {
       el('p', { class: 'help', text: (p.typeName ? p.typeName + ' · ' : '') + nightsTxt(p.days || []) + ' – bleibt, wie sie ist. Nächte oder Zimmer ändern geht nur über die Orga.' }))
     : el('div', { class: 'f' }, el('span', { class: 'lbl', text: p.stay === 'night' ? 'Nächte' : 'Tage' }), dayBoxes),
     locked ? null : p.stay === 'night' && F.roomChoice === false ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Zimmer' }),
-      el('p', { class: 'help', text: 'Die Zimmer teilt die Orga zu. Sag uns gern, mit wem du in ein Zimmer möchtest – Personen dieser Anmeldung kommen zusammen.' + (F.nightsFull ? ' Gerade sind alle Übernachtungsplätze belegt – du kommst auf die Warteliste.' : '') }),
-      field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'optional'))
+      el('p', { class: 'help', text: 'Die Zimmer teilt die Orga zu' + (F.roommateWish === false ? '. ' : '. Sag uns gern, mit wem du in ein Zimmer möchtest – ') + 'Personen dieser Anmeldung kommen zusammen.' + (F.nightsFull ? ' Gerade sind alle Übernachtungsplätze belegt – du kommst auf die Warteliste.' : '') }),
+      F.roommateWish === false ? null : field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'optional'))
     : p.stay === 'night' ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Zimmer' }),
       types.length ? el('div', { class: 'rooms-pick', role: 'radiogroup', 'aria-label': 'Zimmer' + (i ? ' – ' + (p.firstName || 'Person ' + (i + 1)) : '') }, types.map(t => el('label', null,
         el('input', { type: 'radio', name: 'room' + i, value: t.id, checked: p.lodgingTypeId === t.id, onchange: () => { p.lodgingTypeId = t.id; refreshCost(); } }),
         el('span', null, el('b', { text: t.name }), el('small', { text: t.beds + (t.beds === 1 ? ' Person' : ' Personen') + ' pro Zimmer' + (F.singlePrice ? '' : ' · ' + euro(t.priceNight) + ' pro Nacht' + (r === 'required' ? ' inkl. Verpflegung' : r === 'optional' ? ' · mit Verpflegung ' + euro(t.priceNightMeals) : '')) })),
         t.available ? null : el('small', { class: 'full', text: 'ausgebucht – Warteliste' })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer.' }),
-      field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'optional')) : null,
+      F.roommateWish === false ? null : field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'optional')) : null,
     p.stay === 'night' ? roomFacts(p, i) : null,
     r === 'none' ? null : el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Verpflegung' }),
       r === 'required' ? el('p', { class: 'help', text: p.stay === 'night' ? 'Verpflegung ist bei der Übernachtung dabei.' : 'Für Tagesgäste ist Verpflegung dabei.' })

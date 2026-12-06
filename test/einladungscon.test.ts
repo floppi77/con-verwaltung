@@ -136,5 +136,28 @@ it('Einladungscon: nur mit Einladung, eine Einladung = eine Anmeldung, erst Einl
     expect((await call(C + 'einladung', undefined, { invite: remTok })).status).toBe(200);
     expect((await call(C + 'anmeldung', form('carl@example.org', 'Carl'), { invite: remTok })).status).toBe(201);
     expect((await call(C + 'anmeldung', form('carl2@example.org', 'Carla'), { invite: carl })).status).toBe(409); // dieselbe Einladung
+
+    // Mehrere Erinnerungen: eine Woche und zwei Tage vorher – Dora (noch ohne Anmeldung) bekommt die zweite, Links der ersten gelten weiter
+    const doraRem1 = String(mails2.find(m => m.to === 'dora@example.org' && /^Erinnerung:/.test(m.subject)).body).match(/#i=([\w-]{20,})/)![1];
+    expect((await save({ access: 'phase', publicFrom: day(5) + ' 10:00', remindDays: [2, 7, 2] })).status).toBe(200);
+    let r2 = (await call(C + 'orga/anmeldung', undefined, T)).data;
+    expect(r2.settings.remindDays).toEqual([7, 2]);
+    expect(r2.reminder.times.map((t: any) => [t.days, t.done])).toEqual([[7, true], [2, false]]);
+    expect(r2.reminder.running).toBe(true);
+    expect(r2.reminder.open).toBe(0); // Woche-vorher-Erinnerung hat Dora schon (oben verschickt)
+    expect(await processReminders(env as any)).toEqual({ sent: 0, failed: 0 });
+    const t2 = r2.reminder.times[1].atMs as number, n2 = mails2.length;
+    expect(await processReminders(env as any, 50, t2 + 60e3)).toEqual({ sent: 1, failed: 0 });
+    const second = mails2.slice(n2).filter(m => /^Erinnerung:/.test(m.subject));
+    expect(second.map(m => m.to)).toEqual(['dora@example.org']);
+    expect(String(second[0].body)).toMatch(/nicht noch einmal/);
+    expect(await processReminders(env as any, 50, t2 + 120e3)).toEqual({ sent: 0, failed: 0 }); // je Erinnerung nur einmal
+    const doraRem2 = String(second[0].body).match(/#i=([\w-]{20,})/)![1];
+    expect((await call(C + 'einladung', undefined, { invite: doraRem1 })).status).toBe(200);
+    expect((await call(C + 'einladung', undefined, { invite: doraRem2 })).status).toBe(200);
+    // Alte Einstellung (eine Zahl) wird weiter verstanden; ungültige Werte nicht
+    expect((await save({ access: 'phase', publicFrom: day(5) + ' 10:00', remindDays: 3 })).status).toBe(200);
+    expect((await call(C + 'orga/anmeldung', undefined, T)).data.settings.remindDays).toEqual([3]);
+    expect((await save({ access: 'phase', publicFrom: day(5) + ' 10:00', remindDays: [2, 5] })).status).toBe(400);
   } finally { globalThis.fetch = orig; }
 });

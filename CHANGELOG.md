@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.39.0 – Dezember 2026
+
+- **Mehrere Erinnerungen** vor „Für alle offen ab“ (Anmeldung einrichten › Anmeldung): 1 Woche, 3 Tage, 2 Tage und 1 Tag frei kombinierbar. Jede Erinnerung geht an alle Eingeladenen, die sich bis dahin nicht angemeldet haben; die Links aller Erinnerungen bleiben gültig. Eine früher gespeicherte einzelne Erinnerung wird übernommen.
+- **Zahlen anklickbar:** „Plätze und Warteliste“ führt per Klick zu den passend gefilterten Anmeldungen. In **Anmeldungen** filtern die Zahlen oben die Liste (z. B. Übernachtung, Tagesgäste, Allergie, Essen), mit Überschrift und „Filter aufheben“. In **Ankunft** zeigen „angekommen“ und „fehlen noch“ nur diese Personen („Angekommene“ bzw. „Fehlen noch“).
+- **Wunsch-Zimmerpartner** lässt sich abschalten (Übernachtung & Zimmer, nur Admins). Dann fehlt das Feld in der Anmeldung; schon angegebene Wünsche bleiben sichtbar.
+- **Einladungen von Hand aus einer Datei:** Excel (.xlsx) oder CSV mit E-Mail, Vorname, Nachname. „Welches Format?“ zeigt das Format in einem Fenster, mit Vorlage als .xlsx und .csv. Die Adressen landen zum Prüfen im Feld „E-Mail-Adressen“.
+- **Mailvorschau** bei den Einladungen: zeigt Betreff und Text so, wie die erste Person die Mail bekommt (ohne den persönlichen Link).
+- **Bis zu drei eigene Felder** beim Tisch eröffnen (Pinnwand › Spielräume & Tische), jedes einzeln an- und abschaltbar, mit eigener Beschriftung und als Pflichtfeld möglich. Datenbank: Migration 0038.
+- **Namensschilder** mit Auswahl: Nickname groß und Name klein, Name groß und Nickname klein, nur Name oder nur Nickname. Die Wahl merkt sich das Gerät.
+- **Pinnwand-Name** einer Person kann die Orga unter Personen & PINs selbst ändern (z. B. „Helga vom Einlass“). Unverändert wird er wie bisher aus Vor- und Nachname gebildet.
+
 ## 0.38.4 – Dezember 2026
 
 - **Startzeit auf der Tischkarte** deutlicher: fett und in der Farbe des Farbschemas (hell und dunkel lesbar). Die Dauer steht wie bisher dahinter.

@@ -122,13 +122,15 @@
   const withNick = (n, nick) => nick ? n + ' (' + nick + ')' : n;
   const roomLabel = r => { const x = ROOMS.find(p => p[0] === r); return x ? x[1] : r; };
   /* ---------- Felder beim Tisch eröffnen (Orga wählt) ---------- */
-  let FIELDS = { room: true, duration: true, description: true, extra: { on: false, label: '', required: false } };
-  /** Wo findet die Partie statt? Raum und/oder eigenes Feld, z. B. „Saal · Tisch-Nr. 5“. */
-  const whereOf = t => [t.raum ? roomLabel(t.raum) : '', t.extra ? (FIELDS.extra.label ? FIELDS.extra.label + ' ' : '') + t.extra : ''].filter(Boolean).join(' · ');
+  /** Drei eigene Felder (Orga schaltet einzeln an, z. B. „Tisch-Nr.“, „Sprache“, „Level“) */
+  const EXTRAS = ['extra', 'extra2', 'extra3'], OFF = { on: false, label: '', required: false };
+  let FIELDS = { room: true, duration: true, description: true, extra: OFF, extra2: OFF, extra3: OFF };
+  /** Wo findet die Partie statt? Raum und eigene Felder, z. B. „Saal · Tisch-Nr. 5 · Sprache Englisch“. */
+  const whereOf = t => [t.raum ? roomLabel(t.raum) : '', ...EXTRAS.map(k => t[k] ? ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k] : '')].filter(Boolean).join(' · ');
   function applyFields(f){
-    if (f && typeof f === 'object') FIELDS = f;
+    if (f && typeof f === 'object') FIELDS = { ...FIELDS, ...f };
     $('raum-f').hidden = !FIELDS.room; $('dauer-f').hidden = !FIELDS.duration; $('beschreibung-f').hidden = !FIELDS.description;
-    $('extra-f').hidden = !FIELDS.extra.on; $('extra-l').textContent = FIELDS.extra.label || 'Feld'; $('extra-opt').hidden = !!FIELDS.extra.required;
+    EXTRAS.forEach(k => { const x = FIELDS[k] || OFF; $(k + '-f').hidden = !x.on; $(k + '-l').textContent = x.label || 'Feld'; $(k + '-opt').hidden = !!x.required; });
   }
   let conOver = false, eventInfo = null, statsAutoOpened = false;
 
@@ -1073,7 +1075,7 @@
     editing = t.id; $('editform').reset();
     $('spiel').value = t.spiel; setRadio('tag', t.tag); $('uhrzeit').value = String(t.uhrzeit).slice(0,5); syncQuick(); ensureRoom(t.raum); setRadio('raum', t.raum); maxSp = t.maxSpieler; syncQuiz();
     $('dauer').value = Number(t.dauerMin) || 120; syncDauer();
-    $('beschreibung').value = t.beschreibung || ''; $('extra').value = t.extra || ''; $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
+    $('beschreibung').value = t.beschreibung || ''; EXTRAS.forEach(k => { $(k).value = t[k] || ''; }); $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
     $('modal-title').textContent = 'Spieltisch bearbeiten'; $('save').textContent = 'Änderungen speichern'; $('modal-error').textContent = '';
     syncClash(); $('modal').showModal(); centerSelectedQuick();
   }
@@ -2025,10 +2027,10 @@
       if (!radio('tag')) throw new Error('Bitte wähle einen Tag.');
       const uhrzeit = normalizedTime(need('uhrzeit', 'Bitte gib eine Startzeit an.'));
       if (FIELDS.room && !radio('raum')) throw new Error('Bitte wähle einen Raum.');
-      if (FIELDS.extra.on && FIELDS.extra.required && !$('extra').value.trim()) throw new Error('Bitte „' + FIELDS.extra.label + '“ angeben.');
+      for (const k of EXTRAS) { const x = FIELDS[k] || OFF; if (x.on && x.required && !$(k).value.trim()) throw new Error('Bitte „' + x.label + '“ angeben.'); }
       const ersteller = editing ? $('ersteller').value : (need('ersteller','Bitte gib deinen Namen ein.'), checkName('ersteller', null, false, await whoName('ersteller')));
       const pin = editing ? '' : pinValue('erstellerpin', 'ersteller-pin-f');
-      data = {spiel, tag:radio('tag'), uhrzeit, raum:radio('raum') || '', extra:$('extra').value.trim(), maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
+      data = {spiel, tag:radio('tag'), uhrzeit, raum:radio('raum') || '', extra:$('extra').value.trim(), extra2:$('extra2').value.trim(), extra3:$('extra3').value.trim(), maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
     } catch (e) {
       if (e.pinName) { askPin(e.pinName, () => $('editform').requestSubmit()); return; }
       if (e.claimName) { askClaim(e.claimName, () => $('erstellerpin').value.trim(), () => $('editform').requestSubmit(), m => { $('modal-error').textContent = m; }); return; }

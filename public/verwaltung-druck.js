@@ -233,11 +233,14 @@ export function orgaHinweise(w, o) {
 
 /** Namensschilder: 10 je A4-Seite (90 × 55 mm, Visitenkartengröße, passt in übliche Namensschild-Hüllen), mit Schnittlinien. */
 export function nameBadges(w, o) {
-  const { people, conName, logo, c } = o;
+  const { people, conName, logo, c, mode = 'nick-big' } = o;
+  // mode: nick-big = Nickname groß, Name klein (Standard) · name-big = Name groß, Nickname klein · name = nur Name · nick = nur Nickname
+  // (ohne Nickname steht dort der Vorname). Leere Zeile klein fällt weg, ebenso wenn sie gleich groß wäre.
   const badge = p => {
-    const big = p.nickname || p.firstName, small = p.firstName + ' ' + p.lastName;
+    const full = (p.firstName + ' ' + p.lastName).trim(), nick = p.nickname || '';
+    const [big, small] = mode === 'name-big' ? [full, nick] : mode === 'name' ? [full, ''] : mode === 'nick' ? [nick || p.firstName, ''] : [nick || p.firstName, full];
     return '<div class="badge"><div class="top"><img src="' + esc(logo) + '" alt=""><span>' + esc(conName) + '</span></div>' +
-      '<div class="name' + ([...big].length > 10 ? ' long' : '') + '">' + esc(big) + '</div>' + (big !== small ? '<div class="full">' + esc(small) + '</div>' : '') + '</div>';
+      '<div class="name' + ([...big].length > 10 ? ' long' : '') + '">' + esc(big) + '</div>' + (small && big !== small ? '<div class="full">' + esc(small) + '</div>' : '') + '</div>';
   };
   const pages = [];
   for (let i = 0; i < people.length; i += 10) pages.push(people.slice(i, i + 10));

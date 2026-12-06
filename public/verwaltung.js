@@ -6,6 +6,7 @@ import { nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { moduleSection } from './verwaltung-module.js';
 import { problems, textEditor } from './textbausteine.js';
+import { csvBlob, inviteRows, readTable, xlsxBlob } from './verwaltung-tabelle.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
 const API = '/api/c/' + SLUG + '/';
@@ -305,18 +306,31 @@ function accessField() {
     a === 'phase' ? field('Für alle offen ab', when('publicFrom'), 'Ab dann können sich alle anmelden, auch ohne Einladung. Muss zwischen „Offen ab“ und Anmeldeschluss liegen.') : null,
     a === 'phase' ? remindField() : null);
 }
-/** Erinnerung an Eingeladene ohne Anmeldung, ein paar Tage vor „für alle offen“. */
-const REMIND = [[0, 'Keine'], [1, '1 Tag'], [2, '2 Tage'], [3, '3 Tage'], [7, '1 Woche']];
+/** Erinnerungen an Eingeladene ohne Anmeldung, ein paar Tage vor „für alle offen“ – mehrere wählbar. */
+const REMIND = [[7, '1 Woche'], [3, '3 Tage'], [2, '2 Tage'], [1, '1 Tag']];
+const remindTxt = d => d === 7 ? 'eine Woche' : d === 1 ? 'einen Tag' : d + ' Tage';
+/** alte Einzelzahl oder Liste → Liste, absteigend */
+const remindList = v => [...new Set((Array.isArray(v) ? v : v ? [v] : []).map(Number).filter(Boolean))].sort((a, b) => b - a);
 function remindField() {
-  const d = draft.remindDays ?? 2, info = data.reminder || {};
-  const st = !d ? 'Keine Erinnerung.'
-    : dirty() ? 'Nach dem Speichern steht hier, wann sie rausgeht.'
-    : info.atMs ? (info.atMs > Date.now() ? 'Geht ab ' + info.atText + ' raus – an alle Eingeladenen, die dann noch nicht angemeldet sind (gerade ' + info.open + ').'
-      : 'Läuft seit ' + info.atText + ' – ' + info.sent + ' erinnert' + (info.open ? ', ' + info.open + ' noch offen' : '') + '.')
-    : 'Geht erst raus, wenn „Anmeldung ist offen“ eingeschaltet ist.';
-  return el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'rem-lbl', text: 'Erinnerung vorher' }),
-    (g => { g.setAttribute('aria-labelledby', 'rem-lbl'); return g; })(seg('remind', REMIND.map(([v, t]) => [String(v), t]), () => String(d), v => { draft.remindDays = Number(v); })),
-    help('Eingeladene, die sich noch nicht angemeldet haben, bekommen so lange vor „Für alle offen ab“ eine Mail: Bis dahin ist die Anmeldung nur für Eingeladene offen, danach für alle. Mit ihrem Link, jede Person nur einmal. ' + st));
+  const list = remindList(draft.remindDays ?? [2]), info = data.reminder || {};
+  const st = !list.length ? 'Keine Erinnerung.'
+    : dirty() ? 'Nach dem Speichern steht hier, wann sie rausgehen.'
+    : info.times && info.times.length ? info.times.map(t => (t.done ? '✓ ' : '') + remindTxt(t.days) + ' vorher: ' + t.atText).join(' · ') +
+      (info.running ? ' – ' + info.sent + ' erinnert' + (info.open ? ', ' + info.open + ' noch offen' : '') + '.' : ' – gerade ' + info.open + ' Eingeladene ohne Anmeldung.')
+    : 'Gehen erst raus, wenn „Anmeldung ist offen“ eingeschaltet ist.';
+  const box = el('div', { class: 'seg', role: 'group', 'aria-labelledby': 'rem-lbl' }, REMIND.map(([v, t]) =>
+    el('label', null, el('input', { type: 'checkbox', value: String(v), checked: list.includes(v) ? true : null,
+      onchange: e => { const cur = remindList(draft.remindDays ?? [2]); draft.remindDays = e.target.checked ? remindList([...cur, v]) : cur.filter(x => x !== v); changed(); } }), t)));
+  return el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'rem-lbl', text: 'Erinnerung vorher' }), box,
+    help('Eingeladene, die sich noch nicht angemeldet haben, bekommen so lange vor „Für alle offen ab“ eine Mail: Bis dahin ist die Anmeldung nur für Eingeladene offen, danach für alle. Mehrere Zeitpunkte möglich – jede Erinnerung geht an jede Person höchstens einmal, mit eigenem Link. Nichts angekreuzt = keine Erinnerung. ' + st));
+}
+/** Zahl in einer Übersicht als Knopf: antippen filtert die Liste darunter (an = hervorgehoben). */
+function statChip(t, on, onclick, cls) {
+  return el('button', { type: 'button', class: 'stat-chip' + (on ? ' on' : '') + (cls ? ' ' + cls : ''), 'aria-pressed': String(!!on), title: on ? 'Wieder alle zeigen' : 'Liste danach filtern', onclick }, t);
+}
+/** Zahl unter „Plätze und Warteliste“: führt zu Teilnehmende › Anmeldungen, gefiltert. */
+function toRegs(t, key) {
+  return el('button', { type: 'button', class: 'stat-chip', title: 'Diese Anmeldungen ansehen', onclick: () => { regFilter = key; location.hash = '#anmeldungen'; } }, t, ' ›');
 }
 /** Zahlen oben in Anmeldungen zählen Personen, die Liste darunter Anmeldungen. */
 const pers = n => n + (n === 1 ? ' Person' : ' Personen');
@@ -361,7 +375,7 @@ function secGeneral() {
           ? 'Plätze automatisch: Wer nicht mehr passt (Betten bzw. Tagesgäste des Tages voll), kommt auf die Warteliste – bis zu so vielen Personen. 0 = keine Warteliste. Ist auch sie voll, ist keine Anmeldung mehr möglich; die Seite zeigt eine Entschuldigung („ausgebucht“).'
           : 'Gilt nur, wenn „Plätze vergibt die Orga“ aus ist. Jetzt wählst du selbst aus, wer auf die Warteliste kommt.', 'leer = unbegrenzt, 0 = keine'),
       el('div', { class: 'stat' }, total
-        ? [c.pending ? el('span', { text: pers(c.pending) + ' eingegangen' }) : null, el('span', { text: pers(c.confirmed || 0) + ' bestätigt' }), el('span', { text: pers(c.waitlist || 0) + ' auf der Warteliste' }), c.ghost ? el('span', { text: pers(c.ghost) + ' geghostet' }) : null, c.cancelled ? el('span', { text: pers(c.cancelled) + ' storniert' }) : null]
+        ? [c.pending ? toRegs(pers(c.pending) + ' eingegangen', 'pending') : null, toRegs(pers(c.confirmed || 0) + ' bestätigt', 'confirmed'), toRegs(pers(c.waitlist || 0) + ' auf der Warteliste', 'waitlist'), c.ghost ? toRegs(pers(c.ghost) + ' geghostet', 'ghost') : null, c.cancelled ? toRegs(pers(c.cancelled) + ' storniert', 'cancelled') : null]
         : el('span', { text: 'Noch keine Anmeldungen' }))),
     el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Verwendungszweck' }),
@@ -396,9 +410,10 @@ function secRooms() {
       sw('Übernachtung', 'Anmeldung mit Zimmer; Nächte einzeln wählbar (' + data.nights.map(fmtDate).join(', ') + ').', () => draft.overnight, v => { draft.overnight = v; }),
       draft.overnight ? sw('Zimmerart bei der Anmeldung wählen', onOff(draft.roomChoice !== false,
           'Teilnehmende wählen eine Zimmerart. Ist eine Art voll, steht dort „ausgebucht“. Der Preis gilt je Zimmerart oder einer für alle.',
-          'Teilnehmende wählen nur „Übernachtung“ und können einen Wunsch-Zimmerpartner angeben. Es gilt ein Preis für alle. Die Zimmer verteilst du im Zimmerplan, auf Wunsch automatisch.'),
+          'Teilnehmende wählen nur „Übernachtung“' + (draft.roommateWish === false ? '' : ' und können einen Wunsch-Zimmerpartner angeben') + '. Es gilt ein Preis für alle. Die Zimmer verteilst du im Zimmerplan, auf Wunsch automatisch.'),
         () => draft.roomChoice !== false, v => { draft.roomChoice = v; }) : null,
-      draft.overnight ? divSwitch() : null),
+      draft.overnight ? divSwitch() : null,
+      draft.overnight ? wishSwitch() : null),
     draft.overnight ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Zimmerarten' }),
       help(types.length ? rooms + ' Zimmer mit ' + beds + ' Plätzen (laut Belegung). ' + (draft.roomChoice !== false ? 'Die Anmeldeseite bietet nur Zimmerarten mit freien Plätzen an. ' : '') + 'Belegung = so viele Personen kommen normal in ein Zimmer (zählt für die Anmeldung und „Automatisch zuordnen“). Betten = so viele gehen höchstens – im Zimmerplan kannst du von Hand bis dahin mehr eintragen. Einzelne Zimmer mit anderer Bettenzahl: unter „Zimmer ändern“.' : 'Lege fest, welche Zimmer es gibt – z. B. Einzel-, Doppel- und Mehrbettzimmer.'),
@@ -412,6 +427,15 @@ function divSwitch() {
     'Bei Übernachtung gibt es weiblich, männlich und divers. Die Automatik bringt Personen mit „divers“ zusammen unter.',
     'Bei Übernachtung gibt es weiblich und männlich.' + (isAdmin ? '' : ' Umschalten kann nur ein Admin.')),
     () => draft.genderDiverse === true, v => { draft.genderDiverse = v; });
+  if (!isAdmin) sw0.querySelector('input').disabled = true;
+  return sw0;
+}
+/** „Wunsch-Zimmerpartner“ abfragen: nur ein Admin schaltet um. */
+function wishSwitch() {
+  const sw0 = sw('Wunsch-Zimmerpartner abfragen', onOff(draft.roommateWish !== false,
+    'Wer übernachtet, kann angeben, mit wem er oder sie ein Zimmer teilen möchte (optional). „Vorschlag machen“ im Zimmerplan berücksichtigt das.',
+    'Das Feld fehlt in der Anmeldung. Schon angegebene Wünsche bleiben sichtbar.' + (isAdmin ? '' : ' Umschalten kann nur ein Admin.')),
+    () => draft.roommateWish !== false, v => { draft.roommateWish = v; });
   if (!isAdmin) sw0.querySelector('input').disabled = true;
   return sw0;
 }
@@ -605,6 +629,9 @@ function secRegs() {
       ['uninvited', 'Ohne Einladung', r => !r.invited && r.status !== 'cancelled']] : []),
     ['allergy', 'Mit Allergie', r => r.status !== 'cancelled' && r.persons.some(p => p.allergies)],
     ['noroom', 'Ohne Zimmer', r => r.status === 'confirmed' && r.persons.some(p => p.stay === 'night' && !p.lodgingId)],
+    ['night', 'Angemeldet mit Übernachtung', r => r.status === 'confirmed' && r.persons.some(p => p.stay === 'night')],
+    ['day', 'Angemeldet als Tagesgast', r => r.status === 'confirmed' && r.persons.some(p => p.stay !== 'night')],
+    ['meals', 'Angemeldet mit Essen', r => r.status === 'confirmed' && r.persons.some(p => p.meals)],
     ['ghost', 'Geghostet', r => r.status === 'ghost'],
     ['cancelled', 'Storniert', r => r.status === 'cancelled'],
     ['all', 'Alle', () => true],
@@ -614,24 +641,27 @@ function secRegs() {
   let shown = regs.filter(f[2]).filter(r => !q || (r.ref + ' ' + r.email + ' ' + r.persons.map(fullName).join(' ')).toLowerCase().includes(q));
   // Warteliste in Anmelde-Reihenfolge (älteste zuerst), sonst neueste zuerst
   shown = regFilter === 'waitlist' ? shown.sort((a, b) => a.createdMs - b.createdMs) : shown.sort((a, b) => b.createdMs - a.createdMs);
+  // Zahl oben antippen = Liste danach filtern (nochmal = wieder Standard)
+  const chip = (t, key, cls) => statChip(t, regFilter === key, () => { regFilter = regFilter === key ? 'active' : key; render(); }, cls);
   const search = el('input', { type: 'search', id: 'reg-q', placeholder: 'Name, E-Mail oder Nummer', value: regQuery, 'aria-label': 'Anmeldungen durchsuchen',
     oninput: e => { regQuery = e.target.value; render(); } });
   return el('div', { class: 'vw-sec' },
     el('div', { class: 'card vw-sec' },
       el('div', { class: 'stat' },
-        S.persons.pending ? el('span', { class: 'allergy', text: pers(S.persons.pending) + ' eingegangen – Zusage oder Warteliste fehlt' }) : null,
-        el('span', { text: pers(S.persons.confirmed) + ' angemeldet' }),
-        list.nightPlaces ? el('span', { text: 'Übernachtung ' + list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night').length + ' / ' + list.nightPlaces }) : null,
-        S.genders && (S.genders.m || S.genders.w || S.genders.d || S.genders.unknown) ? el('span', { text: 'Übernachtung: ' + [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? S.genders.unknown + ' ohne Angabe' : '', S.smokers ? S.smokers + ' Raucher' : ''].filter(Boolean).join(' · ') }) : null,
-        el('span', { text: pers(S.persons.waitlist) + ' auf der Warteliste' }),
-        S.persons.ghost ? el('span', { text: pers(S.persons.ghost) + ' geghostet' }) : null,
-        list.nights.length ? el('span', { text: 'Nächte: ' + list.nights.map((n, i) => fmtDate(n).split(',')[0] + ' ' + S.perNight[i]).join(' · ') }) : null,
-        S.perDay.some(Boolean) ? el('span', { text: 'Tagesgäste: ' + list.days.map((d, i) => fmtDate(d).split(',')[0] + ' ' + S.perDay[i]).join(' · ') }) : null,
-        S.meals.total ? el('span', { text: 'Essen ' + S.meals.total + ' (veg. ' + S.meals.veg + ', vegan ' + S.meals.vegan + ')' }) : null,
-        S.noRoom ? el('span', { text: S.noRoom + ' ohne Zimmer' }) : null,
-        S.helpers ? el('span', { text: S.helpers + ' Helfer' }) : null,
-        S.allergies ? el('span', { class: 'allergy', text: '🌾 ' + S.allergies + ' mit Allergie' }) : null,
-        el('span', { text: 'Bezahlt ' + euroTxt(S.money.paid) + ' von ' + euroTxt(S.money.due) + (S.money.openCount ? ' · ' + S.money.openCount + ' offen' : '') })),
+        S.persons.pending ? chip(pers(S.persons.pending) + ' eingegangen – Zusage oder Warteliste fehlt', 'pending', 'allergy') : null,
+        chip(pers(S.persons.confirmed) + ' angemeldet', 'confirmed'),
+        list.nightPlaces ? chip('Übernachtung ' + list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night').length + ' / ' + list.nightPlaces, 'night') : null,
+        S.genders && (S.genders.m || S.genders.w || S.genders.d || S.genders.unknown) ? chip('Übernachtung: ' + [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? S.genders.unknown + ' ohne Angabe' : '', S.smokers ? S.smokers + ' Raucher' : ''].filter(Boolean).join(' · '), 'night') : null,
+        chip(pers(S.persons.waitlist) + ' auf der Warteliste', 'waitlist'),
+        S.persons.ghost ? chip(pers(S.persons.ghost) + ' geghostet', 'ghost') : null,
+        list.nights.length ? chip('Nächte: ' + list.nights.map((n, i) => fmtDate(n).split(',')[0] + ' ' + S.perNight[i]).join(' · '), 'night') : null,
+        S.perDay.some(Boolean) ? chip('Tagesgäste: ' + list.days.map((d, i) => fmtDate(d).split(',')[0] + ' ' + S.perDay[i]).join(' · '), 'day') : null,
+        S.meals.total ? chip('Essen ' + S.meals.total + ' (veg. ' + S.meals.veg + ', vegan ' + S.meals.vegan + ')', 'meals') : null,
+        S.noRoom ? chip(S.noRoom + ' ohne Zimmer', 'noroom') : null,
+        S.helpers ? chip(S.helpers + ' Helfer', 'helper') : null,
+        S.allergies ? chip('🌾 ' + S.allergies + ' mit Allergie', 'allergy', 'allergy') : null,
+        chip('Bezahlt ' + euroTxt(S.money.paid) + ' von ' + euroTxt(S.money.due) + (S.money.openCount ? ' · ' + S.money.openCount + ' offen' : ''), 'open')),
+      help('Zahl antippen: Die Liste unten zeigt nur diese Anmeldungen. Nochmal antippen zeigt wieder alle.'),
       list.accessOpen && mods().konten ? el('div', { class: 'warn', role: 'note' }, el('span', { text: list.accessOpen + (list.accessOpen === 1 ? ' bezahlte Anmeldung hat' : ' bezahlte Anmeldungen haben') + ' noch keinen Pinnwand-Zugang (von vor den Konten). ' }),
         el('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: list.mailReady ? null : true, onclick: async e => {
           if (!confirm('Allen ' + list.accessOpen + ' bezahlten Anmeldungen ohne Zugang jetzt die Zugangs-Mail schicken (Benutzername + Link zum Passwort-Festlegen)?')) return;
@@ -643,6 +673,7 @@ function secRegs() {
         filters.map(([k, t, fn]) => el('option', { value: k, selected: k === regFilter ? true : null }, t + ' (' + regs.filter(fn).length + ')'))),
       el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => loadList(true).catch(e => toast(e.message, 6000)) }, 'Neu laden')),
     decideBar(shown),
+    regFilter !== 'active' ? el('h3', { class: 'list-h' }, f[1] + ' (' + shown.length + ')', ' ', el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { regFilter = 'active'; render(); } }, 'Filter aufheben')) : null,
     shown.length ? el('div', { class: 'regs' }, shown.map((r, i) => regCard(r, regFilter === 'waitlist' ? i + 1 : 0)))
       : el('p', { class: 'help', text: regs.length ? 'Keine Anmeldung passt zu Filter oder Suche.' : 'Noch keine Anmeldungen.' }),
     el('p', { class: 'help' }, 'Jemanden selbst eintragen (z. B. ohne Internet): auf der ', el('a', { href: '/c/' + SLUG + '/anmeldung', target: '_blank', rel: 'noopener' }, 'Anmeldeseite'),
@@ -1040,13 +1071,15 @@ function secArrival() {
   };
   return el('div', { class: 'vw-sec' },
     el('div', { class: 'card vw-sec' },
-      el('div', { class: 'stat' }, el('span', { text: here + ' von ' + all.length + ' angekommen' }), all.length - here ? el('span', { text: (all.length - here) + ' fehlen noch' }) : null),
+      el('div', { class: 'stat' }, statChip(here + ' von ' + all.length + ' angekommen', arrFilter === 'here', () => { arrFilter = arrFilter === 'here' ? 'all' : 'here'; render(); }),
+        all.length - here ? statChip((all.length - here) + ' fehlen noch', arrFilter === 'open', () => { arrFilter = arrFilter === 'open' ? 'all' : 'open'; render(); }) : null),
       help('Beim Eintreffen den Namen antippen – der Haken wird sofort gespeichert. Rechts steht das zugewiesene Zimmer (Zimmer ändern unter „Zimmerplan“). Zum Ausdrucken: „Export & Druck“ › Teilnehmerliste.')),
     el('div', { class: 'reg-tools' },
       el('input', { type: 'search', id: 'arr-q', placeholder: 'Name oder Zimmer', value: arrQuery, 'aria-label': 'Ankunft durchsuchen', oninput: e => { arrQuery = e.target.value; render(); } }),
       el('select', { 'aria-label': 'Filter', onchange: e => { arrFilter = e.target.value; render(); } },
         [['all', 'Alle'], ['open', 'Noch nicht da'], ['here', 'Angekommen']].map(([k, t]) => el('option', { value: k, selected: k === arrFilter ? true : null }, t))),
       el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => loadList(true).catch(e => toast(e.message, 6000)) }, 'Neu laden')),
+    arrFilter !== 'all' ? el('h3', { class: 'list-h' }, (arrFilter === 'here' ? 'Angekommene' : 'Fehlen noch') + ' (' + shown.length + ')', ' ', el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { arrFilter = 'all'; render(); } }, 'Alle zeigen')) : null,
     shown.length ? el('div', { class: 'arr-list' }, shown.map(row)) : el('p', { class: 'help', text: all.length ? 'Niemand passt zu Filter oder Suche.' : 'Noch keine bestätigten Anmeldungen.' }));
 }
 
@@ -1067,7 +1100,10 @@ function peopleList(sort) {
   printList('Teilnehmerliste' + (sort === 'arrival' ? ' nach Anreisetag' : ''), ['Name', 'Art', 'Nächte / Tage', 'Zimmer', 'Essen', 'bezahlt', 'da', 'Schlüssel aus', 'zurück'],
     rows, { legend: 'ÜN = Übernachtung · TG = Tagesgast', compact: true, count: people.length });
 }
-/** Namensschilder für alle Angemeldeten (Nickname groß, sonst Vorname). */
+/** Namensschilder: was groß und was klein steht (gemerkt auf diesem Gerät). */
+const BADGE_MODES = [['nick-big', 'Nickname groß, Name klein'], ['name-big', 'Name groß, Nickname klein'], ['name', 'Nur Name'], ['nick', 'Nur Nickname']];
+let badgeMode = (() => { try { const v = localStorage.getItem('cv-badge-mode'); return BADGE_MODES.some(m => m[0] === v) ? v : 'nick-big'; } catch { return 'nick-big'; } })();
+/** Namensschilder für alle Angemeldeten. */
 async function badges() {
   const w = window.open('', '_blank');
   if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
@@ -1075,7 +1111,7 @@ async function badges() {
   const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).sort(sortName);
   const theme = (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen';
   const logo = data.con.logoUrl ? (/^https?:/.test(data.con.logoUrl) ? data.con.logoUrl : location.origin + data.con.logoUrl) : location.origin + '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(theme);
-  nameBadges(w, { people, conName: data.con.name, logo, c: await themeColors(SLUG) });
+  nameBadges(w, { people, conName: data.con.name, logo, c: await themeColors(SLUG), mode: badgeMode });
 }
 function secExport() {
   if (!list) return loading();
@@ -1090,7 +1126,11 @@ function secExport() {
         el('button', { class: 'btn btn-soft', type: 'button', onclick: () => peopleList('room') }, 'Nach Zimmer'),
         el('button', { class: 'btn btn-soft', type: 'button', onclick: () => peopleList('arrival') }, 'Nach Anreisetag'))),
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Namensschilder' }),
-      help('Ein Schild je angemeldeter Person, 90 × 55 mm (passt in übliche Namensschild-Hüllen), 10 pro A4-Seite. Groß steht der Nickname, sonst der Vorname.'),
+      help('Ein Schild je angemeldeter Person, 90 × 55 mm (passt in übliche Namensschild-Hüllen), 10 pro A4-Seite.'),
+      el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'badge-lbl', text: 'Was steht drauf?' }),
+        el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'badge-lbl' }, BADGE_MODES.map(([v, t]) => el('label', null,
+          el('input', { type: 'radio', name: 'badge-mode', value: v, checked: badgeMode === v, onchange: () => { badgeMode = v; try { localStorage.setItem('cv-badge-mode', v); } catch { /* egal */ } render(); } }), t))),
+        help('Name = Vor- und Nachname. Wer keinen Nickname hat, bekommt bei „Nickname groß“ und „Nur Nickname“ den Vornamen. „Name“ klein bzw. „Nickname“ klein fällt weg, wenn es nichts anderes zeigt.')),
       el('div', null, el('button', { class: 'btn btn-soft', type: 'button', onclick: badges }, 'Namensschilder öffnen'))),
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Nur Schlüsselausgabe' }),
       help('Nur die Übernachtungsgäste mit Zimmer und Kästchen zum Abhaken.'),
@@ -1141,7 +1181,8 @@ function secInvites() {
     warn.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: 'Hinweise' }), el('ul', null, warn.map(w => el('li', { text: w })))) : null,
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Einladungstext' }),
       textEditor({ kind: 'einladung', api, toast, draft: invDraft, rerender: render, subjectPh: 'Einladung: {Con}',
-        note: 'Unten hängt die App den persönlichen Anmeldelink (Angaben schon eingetragen) und einen Link zum Abmelden an.' })),
+        note: 'Unten hängt die App den persönlichen Anmeldelink (Angaben schon eingetragen) und einen Link zum Abmelden an.' }),
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: invitePreviewPopup }, 'Mailvorschau ansehen'))),
     manualCard(),
     !inv.admin ? el('p', { class: 'help', text: 'Teilnehmende früherer Cons einladen kann nur der Admin – dafür werden Adressen anderer Cons gebraucht, die Orga-Links bewusst nicht sehen.' }) :
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Teilnehmende früherer Cons einladen' }),
@@ -1196,12 +1237,13 @@ function reviewPage() {
   const items = [
     st === 'open' ? yes('Anmeldung ist offen', s.closesAt ? 'bis ' + s.closesAt.replace(' ', ', ') + ' Uhr' : 'bis zum Beginn der Con', '#anmeldung') : no('Anmeldung ist nicht offen', 'einschalten bzw. Zeitraum prüfen', '#anmeldung'),
     s.access === 'invite' ? yes('Nur mit Einladung', 'ohne Einladungslink keine Anmeldung', '#anmeldung')
-      : s.access === 'phase' ? yes('Erst mit Einladung', 'für alle ab ' + String(s.publicFrom || '').replace(' ', ', ') + ' Uhr' + (s.remindDays ? ', Erinnerung ' + (s.remindDays === 7 ? 'eine Woche' : s.remindDays === 1 ? 'einen Tag' : s.remindDays + ' Tage') + ' vorher' : ', ohne Erinnerung'), '#anmeldung')
+      : s.access === 'phase' ? yes('Erst mit Einladung', 'für alle ab ' + String(s.publicFrom || '').replace(' ', ', ') + ' Uhr' + (remindList(s.remindDays).length ? ', Erinnerung ' + remindList(s.remindDays).map(remindTxt).join(', ') + ' vorher' : ', ohne Erinnerung'), '#anmeldung')
       : no('Nur mit Einladung', 'aus: alle mit der Adresse können sich anmelden', '#anmeldung'),
     s.admission === 'auto' ? no('Plätze vergibt die Orga', 'aus: angemeldet, solange Plätze frei sind, danach Warteliste', '#anmeldung') : yes('Plätze vergibt die Orga', 'Eingangsbestätigung, Zusage oder Warteliste schickst du selbst', '#anmeldung'),
     s.overnight ? yes('Übernachtung', cap + ' Plätze laut Belegung' + (s.roomChoice === false ? ', ohne Zimmerwahl (Zimmer teilt die Orga zu)' : ', mit Wahl der Zimmerart'), '#zimmer') : no('Übernachtung', 'nicht angeboten', '#zimmer'),
     s.dayGuests ? yes('Tagesgäste', s.maxDayGuests ? 'höchstens ' + s.maxDayGuests + ' pro Tag' : 'unbegrenzt', '#anmeldung') : no('Tagesgäste', 'nicht angeboten', '#zimmer'),
     s.admission === 'auto' ? (s.maxWaitlist === 0 ? no('Warteliste', 'keine – wenn voll, „ausgebucht“', '#anmeldung') : yes('Warteliste', s.maxWaitlist ? 'höchstens ' + s.maxWaitlist + ' Personen' : 'unbegrenzt', '#anmeldung')) : null,
+    s.overnight ? (s.roommateWish !== false ? yes('Wunsch-Zimmerpartner', 'Teilnehmende können angeben, mit wem sie ein Zimmer teilen möchten', '#zimmer') : no('Wunsch-Zimmerpartner', 'aus: wird nicht abgefragt', '#zimmer')) : null,
     s.overnight ? yes('Geschlecht (bei Übernachtung, Pflicht)', 'weiblich, männlich' + (s.genderDiverse ? ', divers' : ' – „divers“ ist aus'), '#zimmer') : null,
     s.overnight ? yes('Rauchen (bei Übernachtung, freiwillig)', 'für die Zimmerverteilung', null) : null,
     meals.offered ? yes('Verpflegung', 'Übernachtung: ' + ({ none: 'keine', optional: 'wählbar', included: 'immer dabei' }[meals.overnight] || 'immer dabei') + (s.dayGuests ? ' · Tagesgäste: ' + ({ none: 'keine', optional: 'wählbar', required: 'immer dabei' }[meals.dayGuests] || '') : ''), '#essen') : no('Verpflegung', 'kein Essen über die Anmeldung', '#essen'),
@@ -1241,6 +1283,62 @@ function reviewPage() {
     el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost', type: 'button', onclick: back }, 'Zurück'), send));
 }
 
+/** Kleines Fenster über der Seite (Schließen-Knopf, Esc oder Klick daneben – nur wenn der Klick auch daneben beginnt). */
+function popup(title, ...kids) {
+  const d = el('dialog', { class: 'vw-pop', 'aria-label': title },
+    el('div', { class: 'card vw-sec' }, el('h3', { text: title }), ...kids,
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => d.close() }, 'Schließen'))));
+  let down = false;
+  d.addEventListener('pointerdown', e => { down = e.target === d; });
+  d.addEventListener('click', e => { if (down && e.target === d) d.close(); down = false; });
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d); d.showModal();
+  return d;
+}
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob), a = el('a', { href: url, download: name });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+const INV_TEMPLATE = [['E-Mail', 'Vorname', 'Nachname'], ['anna@example.org', 'Anna', 'Albers'], ['ben@example.org', 'Ben', '']];
+function importFormatPopup() {
+  popup('Adressen aus einer Datei',
+    el('p', { class: 'help', text: 'Eine Excel-Datei (.xlsx, erstes Tabellenblatt) oder CSV-Datei (Komma, Semikolon oder Tab getrennt) mit einer Zeile pro Person:' }),
+    el('table', { class: 'fmt-table' }, el('thead', null, el('tr', null, INV_TEMPLATE[0].map(h => el('th', { text: h })))),
+      el('tbody', null, INV_TEMPLATE.slice(1).map(r => el('tr', null, r.map(c => el('td', { text: c || '–' })))))),
+    el('ul', { class: 'help' },
+      el('li', { text: 'E-Mail ist Pflicht, Vor- und Nachname sind optional (steht {Vorname} im Text, braucht jede Zeile einen Vornamen).' }),
+      el('li', { text: 'Die erste Zeile darf Überschriften haben: „E-Mail“, „Vorname“, „Nachname“ – oder eine Spalte „Name“ mit dem ganzen Namen. Ohne Überschrift erkennt die Seite die Adresse am @.' }),
+      el('li', { text: 'Alte Excel-Dateien (.xls) bitte in Excel als .xlsx oder CSV speichern.' }),
+      el('li', { text: 'Die Adressen landen erst im Feld „E-Mail-Adressen“ – dort kannst du sie prüfen und ändern, bevor du einlädst. Doppelte, Abgemeldete und schon Angemeldete werden übersprungen.' })),
+    el('div', { class: 'actions' },
+      el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => saveBlob(xlsxBlob(INV_TEMPLATE, 'Einladungen'), 'einladungen-vorlage.xlsx') }, 'Vorlage .xlsx'),
+      el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => saveBlob(csvBlob(INV_TEMPLATE), 'einladungen-vorlage.csv') }, 'Vorlage .csv')));
+}
+/** Mailvorschau: so, wie die Einladung verschickt würde (Beispielperson = erste Zeile unter „Von Hand einladen“). */
+async function invitePreviewPopup() {
+  const first = invLines.split(/\n/).map(x => x.trim()).filter(Boolean).map(parseLine).find(x => !x.bad);
+  try {
+    const r = await api('orga/einladungen/vorschau', { subject: invDraft.subject, message: invDraft.body, helper: invHelper, example: first ? { firstName: first.firstName, lastName: first.lastName } : {} });
+    popup('Mailvorschau',
+      el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'An: ' }), r.to + (first ? ' (erste Adresse unter „Von Hand einladen“)' : ' (Beispiel)')),
+      el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'Betreff: ' }), r.subject),
+      el('pre', { class: 'mail-preview', text: r.text }),
+      help('Der Link ist für jede Person anders. Bei Einladungen an Teilnehmende früherer Cons steht dort deren Name.'));
+  } catch (e) { toast(e.message, 6000); }
+}
+/** Datei mit Adressen lesen und die Zeilen ins Feld übernehmen (anhängen). */
+async function importInviteFile(file) {
+  try {
+    const { entries, bad } = inviteRows(await readTable(file));
+    if (!entries.length) { toast('In der Datei wurde keine E-Mail-Adresse gefunden. Format: siehe „Welches Format?“.', 7000); return; }
+    const have = new Set(invLines.split(/\n/).map(x => (x.match(/[^\s<>,;]+@[^\s<>,;]+/) || [''])[0].toLowerCase()).filter(Boolean));
+    const fresh = entries.filter(x => !have.has(x.email.toLowerCase()) && have.add(x.email.toLowerCase()));
+    invLines = (invLines.trim() ? invLines.trim() + '\n' : '') + fresh.map(x => x.email + ([x.firstName, x.lastName].filter(Boolean).length ? ', ' + [x.firstName, x.lastName].filter(Boolean).join(' ') : '')).join('\n');
+    render();
+    toast(fresh.length + (fresh.length === 1 ? ' Adresse' : ' Adressen') + ' übernommen' + (entries.length > fresh.length ? ', ' + (entries.length - fresh.length) + ' waren schon im Feld' : '') + (bad.length ? ' – ' + bad.length + ' Zeilen ohne gültige Adresse übersprungen' : '') + '. Bitte prüfen, dann einladen.', 8000);
+  } catch (e) { toast(e.message, 7000); }
+}
+
 /** Von Hand einladen: Adressen eintippen → per Mail, oder für eine Adresse einen Link zum Selbst-Weitergeben. */
 function manualCard() {
   const ta = el('textarea', { rows: 4, value: invLines, placeholder: 'anna@example.org, Anna Albers\nben@example.org', 'aria-label': 'E-Mail-Adressen, eine pro Zeile',
@@ -1254,7 +1352,13 @@ function manualCard() {
     if (mode === 'mail') {
       if (!invCheck()) return;
       openReview({ what: 'von Hand' + (invHelper ? ' (als Helfer, ohne Kosten)' : ''), count: () => L.length, example: { Vorname: L[0].firstName || 'Anna', Nachname: L[0].lastName || '' }, recipients: L.map(x => x.email),
-        send: async () => { const r = await api('orga/einladungen/manuell', { mode, subject: invDraft.subject, message: invDraft.body, entries: L, helper: invHelper });
+        send: async () => {
+          // der Server nimmt höchstens 50 Adressen auf einmal – größere Listen in Portionen
+          const r = { queued: 0, skipped: [] };
+          for (let i = 0; i < L.length; i += 50) {
+            const x = await api('orga/einladungen/manuell', { mode, subject: invDraft.subject, message: invDraft.body, entries: L.slice(i, i + 50), helper: invHelper });
+            r.queued += x.queued || 0; r.skipped.push(...(x.skipped || []));
+          }
           invResult = r; invLines = ''; invHelper = false; toast(r.queued ? r.queued + ' Einladungen sind unterwegs.' : 'Niemand neu eingeladen.', 5000); } });
       return;
     }
@@ -1277,6 +1381,11 @@ function manualCard() {
   }
   return el('div', { class: 'card vw-sec' }, el('h3', { text: 'Von Hand einladen' }),
     field('E-Mail-Adressen', ta, 'Eine pro Zeile, gern mit Namen – dann ist er bei der Anmeldung schon eingetragen. Steht {Vorname} im Text, braucht jede Zeile einen Namen. Nur an Leute schicken, die das auch möchten. Verschickt wird der Einladungstext oben.'),
+    el('div', { class: 'actions' },
+      el('label', { class: 'btn btn-soft btn-sm file-btn' }, 'Aus Datei übernehmen (.xlsx, .csv) …',
+        el('input', { type: 'file', accept: '.xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', class: 'sr-only',
+          onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importInviteFile(f); } })),
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: importFormatPopup }, 'Welches Format? · Vorlage')),
     el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Helfer, ohne Kosten' }), el('small', { text: 'Für alle Adressen oben: Die Einladung sagt, dass sie nichts zahlen; wer sich über den Link anmeldet, ist gleich als Helfer markiert (0 €).' })),
       el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Helfer, ohne Kosten', checked: invHelper, onchange: e => { invHelper = e.target.checked; } })),
     el('div', { class: 'actions' },

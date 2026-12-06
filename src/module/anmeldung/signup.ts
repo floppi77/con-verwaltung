@@ -80,7 +80,7 @@ function inviteOnlyMsg(s: RegSettings, con: ConRow) {
 /** Einladung zu dieser Con aus dem Link (Kopfzeile x-invite) – und ob mit ihr schon jemand angemeldet ist. */
 async function inviteOf(env: Env, con: ConRow, token: string) {
   if (!token || token.length < 20) return null;
-  const inv = await env.DB.prepare('SELECT id, helper FROM invites WHERE (token_hash = ?1 OR remind_hash = ?1) AND con_id = ?2').bind(await sha256Hex(token), con.id).first<{ id: string; helper: number }>();
+  const inv = await env.DB.prepare("SELECT id, helper FROM invites WHERE (token_hash = ?1 OR remind_hash = ?1 OR instr(' ' || remind_hash || ' ', ' ' || ?1 || ' ') > 0) AND con_id = ?2").bind(await sha256Hex(token), con.id).first<{ id: string; helper: number }>();
   if (!inv) return null;
   const used = await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE invite_id = ? AND status NOT IN ('cancelled', 'purged')").bind(inv.id).first();
   return { ...inv, used: !!used };
@@ -172,7 +172,7 @@ function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: 
   }
   return {
     id: raw.id ? String(raw.id) : undefined, firstName, lastName, nickname, usernameWish, email: email || null, stay, days, lodgingTypeId, meals, diet,
-    allergies: multiline(raw.allergies, 300), roommateWish: line(raw.roommateWish, 100, 'den Zimmerwunsch', false), minor, guardian, gender, smoker,
+    allergies: multiline(raw.allergies, 300), roommateWish: s.roommateWish === false && !raw.id ? '' : line(raw.roommateWish, 100, 'den Zimmerwunsch', false), minor, guardian, gender, smoker,
     mealAnswers: answersIn(raw.mealAnswers),
     cookOffers: offersIn(raw.cookOffers),
   };
@@ -364,7 +364,7 @@ export async function signupForm(_req: Request, env: Env, con: ConRow) {
     prices: s.prices,
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
       available: (use.byType.get(t.id) || 0) < t.capacity })),
-    roomChoice: s.roomChoice !== false, singlePrice: singleNightPrice(s), genderDiverse: s.genderDiverse === true,
+    roomChoice: s.roomChoice !== false, singlePrice: singleNightPrice(s), genderDiverse: s.genderDiverse === true, roommateWish: s.roommateWish !== false,
     // Selbstversorger: Art je Mahlzeit (kochen/bestellen/selbst) und Hinweise – für „Ich koche/bestelle mit“
     cooking: (cs => cs.selfCater ? { modes: cs.modes, notes: cs.notes } : null)(cookSettings(con)),
     // Essensfrage bei der Anmeldung (Pflicht für die passenden Tage); bis wann Antworten noch änderbar sind

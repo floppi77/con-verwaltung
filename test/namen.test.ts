@@ -49,6 +49,11 @@ it('Standard: Vor- und Nachname, angezeigt als „Anna Al.“, bei Gleichstand �
   expect((await call(C + 'orga/people/create', { firstName: 'helga', lastName: 'helfer', pin: '7391' }, T())).status).toBe(409);
   const rn = await call(C + 'orga/people/' + h.data.person.id + '/rename', { firstName: 'Helga', lastName: 'Hansen' }, T());
   expect(rn.data.name).toBe('Helga Ha.');
+  // Orga legt den Pinnwand-Namen selbst fest – bleibt bei späterem Ändern ohne neuen Namen erhalten
+  expect((await call(C + 'orga/people/' + h.data.person.id + '/rename', { firstName: 'Helga', lastName: 'Hansen', name: 'Helga vom Einlass' }, T())).data.name).toBe('Helga vom Einlass');
+  expect((await call(C + 'orga/people/' + h.data.person.id + '/rename', { firstName: 'Helga', lastName: 'Hansen', nickname: 'Hel' }, T())).data.name).toBe('Helga vom Einlass');
+  expect((await call(C + 'orga/people/' + h.data.person.id + '/rename', { firstName: 'Helga', lastName: 'Hansen', name: 'Anna Al.' }, T())).status).toBe(409); // schon vergeben
+  expect((await call(C + 'orga/people/' + h.data.person.id + '/rename', { firstName: 'Helga', lastName: 'Hansen', name: 'Helga Ha.' }, T())).data.name).toBe('Helga Ha.');
 
   // Mitspieler ohne Handy: aus der Liste mit Pinnwand-Namen, neu nur mit Vor- und Nachnamen
   const t = (await call(C + 'tables', { day: day(1), clock: '14:00', durationMin: 120, game: 'Azul', room: 'Saal', maxPlayers: 6, hostPlays: true }, { person: a.data.token })).data.id;

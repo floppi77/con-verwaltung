@@ -28,6 +28,8 @@ export interface RegSettings {
   priceByType: boolean;
   /** Geschlecht „divers“ zur Auswahl anbieten (schaltet nur ein Admin um); männlich/weiblich gibt es immer bei Übernachtung. */
   genderDiverse: boolean;
+  /** Bei Übernachtung „Wunsch-Zimmerpartner“ abfragen (Standard an; umschalten nur Admins) */
+  roommateWish: boolean;
   infoText: string; privacyText: string; paymentText: string; refPrefix: string;
   dayGuests: boolean; overnight: boolean;
   /** „unter 18“ abfragen; Minderjährige nur mit Aufsichtsperson */
@@ -43,24 +45,30 @@ export interface RegSettings {
   access: RegAccess;
   /** nur bei access = phase: ab wann alle sich anmelden dürfen („JJJJ-MM-TT HH:MM“, Zeitzone der Con) */
   publicFrom: string;
-  /** nur bei access = phase: so viele Tage vor „für alle offen“ Eingeladene ohne Anmeldung per Mail erinnern (0 = keine Erinnerung) */
-  remindDays: number;
+  /** nur bei access = phase: so viele Tage vor „für alle offen“ Eingeladene ohne Anmeldung per Mail erinnern – mehrere möglich,
+   *  absteigend sortiert (leer = keine Erinnerung). Früher eine Zahl; remindList() liest beides. */
+  remindDays: number[];
   /** Stornoregel: bis dahin kostenlos stornieren („JJJJ-MM-TT HH:MM“, leer = keine Regel) und was danach gilt */
   freeCancelUntil: string; cancelNote: string;
   /** nur wirksam geladen, nie gespeichert: gibt es Pinnwand-Zugänge (Modul „Teilnehmer-Konten“)? Für Mailtexte. */
   boardAccess?: boolean;
 }
 export const DEFAULT_CANCEL_NOTE = 'Danach ist eine Rückzahlung nicht garantiert.';
-export const REMIND_DAYS = [0, 1, 2, 3, 7] as const;
+export const REMIND_DAYS = [1, 2, 3, 7] as const;
+/** Erinnerungen als Liste: alte Einzelzahl (0 = keine) oder Liste; doppelte raus, absteigend (früheste Erinnerung zuerst). */
+export function remindList(v: unknown): number[] {
+  const a = Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : [v];
+  return [...new Set(a.map(Number).filter(n => n !== 0))].sort((x, y) => y - x);
+}
 export type RegAccess = 'all' | 'invite' | 'phase';
 export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
-  enabled: false, opensAt: '', closesAt: '', editUntil: '', maxDayGuests: null, maxWaitlist: null, roomChoice: true, priceByType: true, genderDiverse: false,
+  enabled: false, opensAt: '', closesAt: '', editUntil: '', maxDayGuests: null, maxWaitlist: null, roomChoice: true, priceByType: true, genderDiverse: false, roommateWish: true,
   infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(),
   dayGuests: true, overnight: true, minors: true,
   meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
   prices: { dayGuest: 0, dayGuestMeals: 0, night: 0, nightMeals: 0 },
   admission: 'orga',
-  access: 'all', publicFrom: '', remindDays: 2, freeCancelUntil: '', cancelNote: DEFAULT_CANCEL_NOTE,
+  access: 'all', publicFrom: '', remindDays: [2], freeCancelUntil: '', cancelNote: DEFAULT_CANCEL_NOTE,
 });
 
 /** raw: so wie gespeichert (für die Verwaltung); sonst wirksam, d. h. mit den Folgen ausgeschalteter Module. */
@@ -73,6 +81,7 @@ export async function loadRegSettings(env: Env, con: ConRow, raw = false): Promi
       const s = JSON.parse(r.data);
       const { mealsDay: _old, ...prices } = s.prices || {}; // „Verpflegung pro Tag“ gibt es nicht mehr (Migration 0027)
       out = { ...d, ...s, meals: { ...d.meals, ...(s.meals || {}) }, prices: { ...d.prices, ...prices } };
+      out.remindDays = remindList(out.remindDays);
     } catch { out = d; }
   }
   if (raw) return out;
@@ -87,7 +96,7 @@ const ACCESS_TXT: Record<string, string> = { all: 'Alle', invite: 'Nur mit Einla
 const REG_LABELS: Record<string, string> = {
   enabled: 'Anmeldung ist offen', opensAt: 'Offen ab', closesAt: 'Anmeldeschluss', editUntil: 'Ändern und Stornieren bis',
   maxDayGuests: 'Tagesgäste pro Tag', maxWaitlist: 'Warteliste höchstens', roomChoice: 'Zimmerart bei der Anmeldung wählen', priceByType: 'Preis je Zimmerart',
-  genderDiverse: 'Geschlecht „divers“', infoText: 'Infotext', privacyText: 'Datenschutzhinweis', paymentText: 'Zahlungsinfo', refPrefix: 'Kürzel Verwendungszweck',
+  genderDiverse: 'Geschlecht „divers“', roommateWish: 'Wunsch-Zimmerpartner', infoText: 'Infotext', privacyText: 'Datenschutzhinweis', paymentText: 'Zahlungsinfo', refPrefix: 'Kürzel Verwendungszweck',
   dayGuests: 'Tagesgäste', overnight: 'Übernachtung', minors: '„Unter 18“ abfragen', 'meals.offered': 'Verpflegung angeboten', 'meals.overnight': 'Verpflegung bei Übernachtung',
   'meals.dayGuests': 'Verpflegung für Tagesgäste', 'meals.veg': 'Vegetarisch', 'meals.vegan': 'Vegan', 'prices.dayGuest': 'Preis Tagesgast|€', 'prices.dayGuestMeals': 'Preis Tagesgast mit Verpflegung|€',
   'prices.night': 'Preis pro Nacht|€', 'prices.nightMeals': 'Preis pro Nacht mit Verpflegung|€', admission: 'Plätze vergibt die Orga',
@@ -128,6 +137,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     roomChoice: b.roomChoice === undefined ? old.roomChoice !== false : b.roomChoice !== false,
     priceByType: b.priceByType === undefined ? old.priceByType !== false : b.priceByType !== false,
     genderDiverse: b.genderDiverse === undefined ? old.genderDiverse === true : b.genderDiverse === true,
+    roommateWish: b.roommateWish === undefined ? old.roommateWish !== false : b.roommateWish !== false,
     infoText: multiline(b.infoText, 5000),
     privacyText: multiline(b.privacyText, 12000), // ganze Datenschutzerklärung passt hinein (Vorlage: docs/Datenschutz-Vorlage.md)
     paymentText: multiline(b.paymentText, 1000),
@@ -148,7 +158,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     admission: b.admission === undefined ? (old.admission === 'auto' ? 'auto' : 'orga') : b.admission === 'auto' ? 'auto' : 'orga',
     access: b.access === undefined ? old.access || 'all' : pick(b.access, ['all', 'invite', 'phase'] as const, 'Wer darf sich anmelden?'),
     publicFrom: b.publicFrom === undefined ? old.publicFrom || '' : stamp(b.publicFrom, 'Für alle offen ab'),
-    remindDays: b.remindDays === undefined ? old.remindDays ?? 2 : Number(b.remindDays),
+    remindDays: b.remindDays === undefined ? remindList(old.remindDays ?? [2]) : remindList(b.remindDays),
     freeCancelUntil: b.freeCancelUntil === undefined ? old.freeCancelUntil || '' : stamp(b.freeCancelUntil, 'Kostenlos stornieren bis'),
     cancelNote: b.cancelNote === undefined ? old.cancelNote ?? DEFAULT_CANCEL_NOTE : multiline(b.cancelNote, 300).trim(),
   };
@@ -165,7 +175,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     if (edit && stampMs(s.freeCancelUntil, tz) > stampMs(edit, tz)) fail(400, '„Kostenlos stornieren bis“ darf nicht nach „Ändern und Stornieren bis“ liegen' + (s.editUntil ? '' : ' (leer = Anmeldeschluss)') + '.');
     if (!edit && stampMs(s.freeCancelUntil, tz) > zonedMs(con.first_day, con.start_time || '00:00', tz)) fail(400, '„Kostenlos stornieren bis“ darf nicht nach dem Beginn der Con liegen.');
   }
-  if (!(REMIND_DAYS as readonly number[]).includes(s.remindDays)) fail(400, 'Erinnerung: ungültige Auswahl.');
+  if (s.remindDays.some(n => !(REMIND_DAYS as readonly number[]).includes(n))) fail(400, 'Erinnerung: ungültige Auswahl.');
   if (s.access === 'phase') {
     if (!s.publicFrom) fail(400, 'Bitte angeben, ab wann die Anmeldung für alle offen ist.');
     if (s.opensAt && stampMs(s.publicFrom, tz) <= stampMs(s.opensAt, tz)) fail(400, '„Für alle offen ab“ muss nach „Offen ab“ liegen – sonst gibt es keine Zeit nur für Eingeladene.');
@@ -293,6 +303,7 @@ export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
   const who = await requireOrga(req, env, con), old = await loadRegSettings(env, con, true);
   const s = regSettingsInput(await readBody(req), con, old);
   if (s.genderDiverse !== (old.genderDiverse === true) && !who.admin) fail(403, '„Divers“ anbieten oder nicht entscheidet ein Admin.');
+  if (s.roommateWish !== (old.roommateWish !== false) && !who.admin) fail(403, 'Ob nach dem Wunsch-Zimmerpartner gefragt wird, entscheidet ein Admin.');
   await env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms')
     .bind(con.id, JSON.stringify(s), Date.now()).run();
   // fürs Protokoll – Auswahlwerte so, wie sie in der Verwaltung heißen

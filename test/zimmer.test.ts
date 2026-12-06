@@ -168,6 +168,15 @@ it('Geschlecht und Rauchen: gleich zu gleich (Geschlecht vor Rauchen), Wünsche 
     const who = [...room].filter(([, id]) => id === r).map(([f]) => f);
     if (!who.includes('Tom')) expect(new Set(who.map(f => g.get(f))).size).toBe(1); // ohne Wunsch nie gemischt
   }
+  // Wunsch-Zimmerpartner abschalten: nur ein Admin; danach wird ein mitgeschickter Wunsch nicht gespeichert
+  const noWish = { ...base, roomChoice: false, genderDiverse: true, roommateWish: false, prices: { dayGuest: 1000, night: 2000 } };
+  expect((await call(C + 'orga/anmeldung/einstellungen', noWish, O)).status).toBe(403);
+  expect((await call(C + 'orga/anmeldung/einstellungen', noWish, T)).data.settings.roommateWish).toBe(false);
+  expect((await call(C + 'anmeldung')).data.roommateWish).toBe(false);
+  expect((await signup(C, 'wim@example.org', [n('Wim', 'm', 'nein', { roommateWish: 'Tom Test' })])).status).toBe(201);
+  const wim = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.flatMap((r: any) => r.persons).find((p: any) => p.firstName === 'Wim');
+  expect(wim.roommateWish).toBe('');
+  expect(byName('Tom').roommateWish).toBe('Tina Test'); // schon angegebene Wünsche bleiben
   // kein Zimmer mit passendem Geschlecht frei: nicht mischen, sondern offen lassen
   const C2 = 'c/zimmer5/';
   await call('cons', { name: 'Zimmer 5', slug: 'zimmer5', firstDay: day(70), lastDay: day(72), startTime: '14:00', endTime: '13:00', status: 'active' }, T);

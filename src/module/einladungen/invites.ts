@@ -151,24 +151,34 @@ export async function processInvites(env: Env, max = INVITE_BATCH): Promise<{ se
 }
 
 /* ---------- Erinnerung vor „für alle offen“ ---------- */
-/** Wann die Erinnerung rausgeht (0 = keine): „erst mit Einladung“, Erinnerung an, Anmeldung eingeschaltet. */
-export function remindAt(s: RegSettings, con: ConRow) {
+/** Wann die Erinnerungen rausgehen (aufsteigend, leer = keine): „erst mit Einladung“, Erinnerung an, Anmeldung eingeschaltet. */
+export function remindTimes(s: RegSettings, con: ConRow): number[] {
   const pub = publicFromMs(s, con);
-  return pub && s.remindDays > 0 && s.enabled ? pub - s.remindDays * 864e5 : 0;
+  return pub && s.enabled ? s.remindDays.map(d => pub - d * 864e5) : [];
 }
-/** Eingeladene dieser Con ohne Anmeldung, die noch nicht erinnert wurden (Einladung verschickt oder Link erzeugt, nicht abgemeldet). */
-const REMIND_OPEN = `FROM invites i WHERE i.con_id = ?1 AND i.status IN ('sent', 'link') AND i.reminded_ms IS NULL
+/** Die gerade fällige Erinnerung (letzte, deren Zeit erreicht ist) – 0, wenn noch keine dran ist. */
+const dueAt = (times: number[], now: number) => times.filter(t => t <= now).pop() || 0;
+/**
+ * Eingeladene dieser Con ohne Anmeldung, die seit der Erinnerung ?3 noch nicht erinnert wurden
+ * (Einladung verschickt oder Link erzeugt, nicht abgemeldet). Jede Erinnerung erreicht jede Person höchstens einmal.
+ */
+const REMIND_OPEN = `FROM invites i WHERE i.con_id = ?1 AND i.status IN ('sent', 'link') AND (i.reminded_ms IS NULL OR i.reminded_ms < ?3)
     AND i.email NOT IN (SELECT email FROM invite_optout)
     AND NOT EXISTS (SELECT 1 FROM registrations r WHERE r.con_id = i.con_id AND (r.email = i.email OR r.invite_id = i.id) AND r.status NOT IN ('cancelled', 'purged'))`;
-export async function reminderInfo(env: Env, con: ConRow, s: RegSettings) {
-  const at = remindAt(s, con);
-  const open = (await env.DB.prepare('SELECT COUNT(*) AS n ' + REMIND_OPEN).bind(con.id).first<{ n: number }>())?.n || 0;
+export async function reminderInfo(env: Env, con: ConRow, s: RegSettings, now = Date.now()) {
+  const times = remindTimes(s, con), cur = dueAt(times, now), next = times.find(t => t > now) || 0;
+  // offen: wer bei der laufenden (oder sonst der nächsten) Erinnerung noch eine Mail bekäme
+  const ref = cur || next || 0;
+  const open = ref ? (await env.DB.prepare('SELECT COUNT(*) AS n ' + REMIND_OPEN).bind(con.id, 0, ref).first<{ n: number }>())?.n || 0 : 0;
   const sent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM invites WHERE con_id = ? AND reminded_ms IS NOT NULL').bind(con.id).first<{ n: number }>())?.n || 0;
-  return { atMs: at, atText: at ? whenText(at, con.time_zone) : '', open, sent };
+  const tz = con.time_zone;
+  return { atMs: next || cur, atText: next || cur ? whenText(next || cur, tz) : '', running: !!cur, open, sent,
+    times: times.map((t, i) => ({ days: s.remindDays[i], atMs: t, atText: whenText(t, tz), done: t <= now })) };
 }
 /**
- * Zeitgesteuert: Eingeladene ohne Anmeldung kurz vor „für alle offen“ erinnern – mit eigenem Link (der aus der Einladung gilt weiter).
- * Nur innerhalb des Zeitfensters (Erinnerung … für alle offen) und nur, solange die Anmeldung offen ist; jede Person höchstens einmal.
+ * Zeitgesteuert: Eingeladene ohne Anmeldung vor „für alle offen“ erinnern – mit eigenem Link (der aus der Einladung
+ * und die aus früheren Erinnerungen gelten weiter). Nur zwischen erster Erinnerung und „für alle offen“ und nur, solange
+ * die Anmeldung offen ist; je eingestellter Erinnerung jede Person höchstens einmal.
  */
 export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.now()): Promise<{ sent: number; failed: number }> {
   const res = { sent: 0, failed: 0 };
@@ -177,22 +187,26 @@ export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.
   if (room <= 0) return res;
   const cons = (await env.DB.prepare(`SELECT c.* FROM cons c JOIN reg_settings r ON r.con_id = c.id WHERE c.status = 'active' AND r.data LIKE '%"access":"phase"%'`).all<ConRow>()).results;
   for (const con of cons) {
-    const s = await loadRegSettings(env, con), at = remindAt(s, con), pub = publicFromMs(s, con);
-    if (!modulesOf(con).einladungen || !at || now < at || now >= pub || stateOf(s, con, now) !== 'open') continue;
-    const rows = (await env.DB.prepare('SELECT i.* ' + REMIND_OPEN + ' ORDER BY i.created_ms LIMIT ?2').bind(con.id, room).all<Record<string, any>>()).results;
+    const s = await loadRegSettings(env, con), times = remindTimes(s, con), at = dueAt(times, now), pub = publicFromMs(s, con);
+    if (!modulesOf(con).einladungen || !at || now >= pub || stateOf(s, con, now) !== 'open') continue;
+    const last = at === times[times.length - 1];
+    const rows = (await env.DB.prepare('SELECT i.* ' + REMIND_OPEN + ' ORDER BY i.created_ms LIMIT ?2').bind(con.id, room, at).all<Record<string, any>>()).results;
     const before = res.sent, failedBefore = res.failed;
     for (const inv of rows) {
       // beanspruchen, damit zeitgesteuerter Lauf und „jetzt senden“ niemanden doppelt erinnern
-      if (!(await env.DB.prepare('UPDATE invites SET reminded_ms = ? WHERE id = ? AND reminded_ms IS NULL').bind(now, inv.id).run()).meta.changes) continue;
-      if ((await mailBudget(env)) <= 0) { await env.DB.prepare('UPDATE invites SET reminded_ms = NULL WHERE id = ?').bind(inv.id).run(); return res; }
+      const prev = inv.reminded_ms ?? null, prevHash = inv.remind_hash ?? null;
+      const undo = () => env.DB.prepare('UPDATE invites SET reminded_ms = ?, remind_hash = ? WHERE id = ?').bind(prev, prevHash, inv.id).run();
+      if (!(await env.DB.prepare('UPDATE invites SET reminded_ms = ? WHERE id = ? AND (reminded_ms IS NULL OR reminded_ms < ?)').bind(now, inv.id, at).run()).meta.changes) continue;
+      if ((await mailBudget(env)) <= 0) { await undo(); return res; }
       const token = randomToken();
-      await env.DB.prepare('UPDATE invites SET remind_hash = ? WHERE id = ?').bind(await sha256Hex(token), inv.id).run();
+      // Links aus früheren Erinnerungen bleiben gültig: Prüfwerte mit Leerzeichen getrennt
+      await env.DB.prepare("UPDATE invites SET remind_hash = TRIM(COALESCE(remind_hash, '') || ' ' || ?) WHERE id = ?").bind(await sha256Hex(token), inv.id).run();
       try {
-        await sendMail(env, inv.email, 'Erinnerung: Anmeldung für ' + con.name, reminderText(con, inv, token, whenText(pub, con.time_zone)));
+        await sendMail(env, inv.email, 'Erinnerung: Anmeldung für ' + con.name, reminderText(con, inv, token, whenText(pub, con.time_zone), last));
         res.sent++; room--;
       } catch (e) {
         console.error('Erinnerung', e);
-        await env.DB.prepare('UPDATE invites SET reminded_ms = NULL, remind_hash = NULL WHERE id = ?').bind(inv.id).run(); res.failed++;
+        await undo(); res.failed++;
       }
     }
     if (res.sent > before || res.failed > failedBefore) await logSystem(env, 'Einladungen', 'Erinnerung vor „für alle offen“: ' + (res.sent - before) + ' verschickt' + (res.failed > failedBefore ? ', ' + (res.failed - failedBefore) + ' fehlgeschlagen' : ''), '', { id: con.id, name: con.name });
@@ -200,13 +214,14 @@ export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.
   }
   return res;
 }
-function reminderText(con: ConRow, inv: Record<string, any>, token: string, pubText: string) {
+function reminderText(con: ConRow, inv: Record<string, any>, token: string, pubText: string, last = true) {
   const p = JSON.parse(inv.persons || '[]')[0] || {}, base = inv.origin + '/c/' + con.slug + '/anmeldung';
   return 'Hallo' + (p.firstName ? ' ' + p.firstName : '') + ',\n\n' +
     'du bist zu ' + con.name + ' (' + dTxt(con.first_day) + (con.last_day !== con.first_day ? ' bis ' + dTxt(con.last_day) : '') + ') eingeladen, hast dich aber noch nicht angemeldet.\n\n' +
     'Bis ' + pubText + ' ist die Anmeldung nur für Eingeladene offen. Danach können sich alle anmelden, und die restlichen Plätze werden frei vergeben.\n\n' +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
-    (inv.helper ? HELPER_LINE + '\n\n' : '') + 'Du kannst diesmal nicht? Dann einfach diese Mail ignorieren – wir erinnern dich nicht noch einmal.\n\n' +
+    (inv.helper ? HELPER_LINE + '\n\n' : '') + (last ? 'Du kannst diesmal nicht? Dann einfach diese Mail ignorieren – wir erinnern dich nicht noch einmal.\n\n'
+      : 'Du kannst diesmal nicht? Dann einfach diese Mail ignorieren – kurz bevor die Anmeldung für alle öffnet, erinnern wir dich noch einmal.\n\n') +
     '—\nKeine Einladungen mehr: ' + base + '#abmelden=' + token;
 }
 
@@ -237,6 +252,19 @@ async function inviteText(env: Env, con: ConRow, inv: Record<string, any>, token
     (info ? info + '\n\n' : '') + (inv.helper ? HELPER_LINE + '\n\n' : '') +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
     '—\nDu bekommst diese Mail, weil du bei der Anmeldung „zu künftigen Cons einladen“ angehakt hast. Keine Einladungen mehr: ' + base + '#abmelden=' + token;
+}
+
+/**
+ * Orga: Vorschau der Einladungs-Mail, genau so, wie sie verschickt würde (mit Platzhaltern gefüllt, Links nur angedeutet).
+ * Beispielperson: erste eingetippte Zeile oder „Anna Beispiel“.
+ */
+export async function invitePreview(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req), { subject, message } = letter(b), ex = (b.example || {}) as Record<string, unknown>;
+  const firstName = line(ex.firstName, 60, 'den Vornamen', false) || 'Anna', lastName = line(ex.lastName, 60, 'den Nachnamen', false) || (ex.firstName ? '' : 'Beispiel');
+  const inv = { persons: JSON.stringify([{ firstName, lastName }]), subject, message, helper: b.helper === true ? 1 : 0, origin: new URL(req.url).origin };
+  const m = await letterText(env, con, inv, 'TOKEN');
+  return json({ subject: m.subject, text: m.text.replace(/#i=TOKEN/g, '#i=…(persönlicher Link)').replace(/#abmelden=TOKEN/g, '#abmelden=…'), to: firstName + (lastName ? ' ' + lastName : '') });
 }
 
 /**
@@ -292,7 +320,7 @@ export async function inviteManual(req: Request, env: Env, con: ConRow) {
 /* ---------- Öffentlich: Einladungslink ---------- */
 async function inviteByToken(env: Env, token: string) {
   if (!token || token.length < 20) return null;
-  return env.DB.prepare('SELECT * FROM invites WHERE token_hash = ?1 OR remind_hash = ?1').bind(await sha256Hex(token)).first<Record<string, any>>();
+  return env.DB.prepare(`SELECT * FROM invites WHERE token_hash = ?1 OR remind_hash = ?1 OR instr(' ' || remind_hash || ' ', ' ' || ?1 || ' ') > 0`).bind(await sha256Hex(token)).first<Record<string, any>>();
 }
 /** Vorbelegung für das Formular (nur zur eigenen Con). */
 export async function invitePrefill(req: Request, env: Env, con: ConRow) {

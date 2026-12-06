@@ -32,13 +32,22 @@ export interface ConSettings {
   /** Namen auf der Pinnwand: Vor- + Nachname („Anna Al.“, Standard) oder nur Nicknamen. */
   nameMode?: 'voll' | 'nick' | 'frei';
 }
-export interface TableFields { room: boolean; duration: boolean; description: boolean; extra: { on: boolean; label: string; required: boolean } }
+export interface ExtraField { on: boolean; label: string; required: boolean }
+export interface TableFields { room: boolean; duration: boolean; description: boolean; extra: ExtraField; extra2: ExtraField; extra3: ExtraField }
+/** Die drei eigenen Felder (Spalten in game_tables, Schlüssel in tableFields) */
+export const EXTRA_KEYS = ['extra', 'extra2', 'extra3'] as const;
+export type ExtraKey = typeof EXTRA_KEYS[number];
 export function tableFieldsOf(v: unknown): TableFields {
-  const f = (v && typeof v === 'object' ? v : {}) as Record<string, any>, x = (f.extra && typeof f.extra === 'object' ? f.extra : {}) as Record<string, any>;
-  const label = typeof x.label === 'string' ? x.label.trim().slice(0, 20) : '';
-  return { room: f.room !== false, duration: f.duration !== false, description: f.description !== false,
-    extra: { on: x.on === true && !!label, label, required: x.required === true } };
+  const f = (v && typeof v === 'object' ? v : {}) as Record<string, any>;
+  const one = (raw: unknown): ExtraField => {
+    const x = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>, label = typeof x.label === 'string' ? x.label.trim().slice(0, 20) : '';
+    return { on: x.on === true && !!label, label, required: x.required === true };
+  };
+  return { room: f.room !== false, duration: f.duration !== false, description: f.description !== false, extra: one(f.extra), extra2: one(f.extra2), extra3: one(f.extra3) };
 }
+/** Eigene Felder eines Tisches als „Beschriftung Wert“ (nur ausgefüllte; ausgeschaltete Felder zeigen ihren alten Wert weiter). */
+export const extrasText = (F: TableFields, t: Record<string, unknown>) =>
+  EXTRA_KEYS.map(k => t[k] ? (F[k].label ? F[k].label + ' ' : '') + t[k] : '').filter(Boolean).join(' · ');
 export const OVER_AFTER_MS = 3600e3;     // eine Stunde nach Ende: „Die Con ist vorbei“
 export const ARCHIVE_AFTER_MS = 3600e3;  // Partie eine Stunde nach ihrem Ende ins Archiv
 

@@ -5,7 +5,7 @@ import { nameModeOf } from './names';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
-import { type ConRow, bump, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed } from './con';
+import { type ConRow, EXTRA_KEYS, bump, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed } from './con';
 import { conInput } from './validate';
 import { line, nameKey } from './rules';
 import { zonedMs } from './tz';
@@ -131,9 +131,12 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   const settings = { ...settingsOf(con), signupOnlyDuring: b.signupOnlyDuring !== false, tablesFrom,
     logoUrl: b.logoUrl === undefined ? settingsOf(con).logoUrl : url(b.logoUrl, 'Logo'), faviconUrl: b.faviconUrl === undefined ? settingsOf(con).faviconUrl : url(b.faviconUrl, 'Favicon'),
     tableFields: b.tableFields === undefined ? settingsOf(con).tableFields : (() => {
-      const t = tableFieldsOf(b.tableFields), raw = (b.tableFields as any)?.extra;
-      if (raw?.on === true && !String(raw.label ?? '').trim()) fail(400, 'Bitte das eigene Feld beschriften (z. B. „Tisch-Nr.“) oder ausschalten.');
-      if (String(raw?.label ?? '').trim().length > 20) fail(400, 'Die Beschriftung des eigenen Felds darf höchstens 20 Zeichen haben.');
+      const t = tableFieldsOf(b.tableFields);
+      EXTRA_KEYS.forEach((k, i) => {
+        const raw = (b.tableFields as any)?.[k], n = i + 1;
+        if (raw?.on === true && !String(raw.label ?? '').trim()) fail(400, 'Bitte das eigene Feld ' + n + ' beschriften (z. B. „Tisch-Nr.“) oder ausschalten.');
+        if (String(raw?.label ?? '').trim().length > 20) fail(400, 'Die Beschriftung des eigenen Felds ' + n + ' darf höchstens 20 Zeichen haben.');
+      });
       return t; })(),
     theme: b.theme === undefined ? settingsOf(con).theme : (validTheme(b.theme) ?? fail(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.')) } as Record<string, unknown>;
   // Pinnwand nur für Angemeldete: true/false fest, null = automatisch

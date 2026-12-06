@@ -53,7 +53,7 @@ export function pinSections(k) {
     label: 'Con & Aussehen',
     async save() {
       const d = this.draft;
-      if (d.tableFields.extra.on && !d.tableFields.extra.label.trim()) throw new Error('Bitte das eigene Feld beschriften (z. B. „Tisch-Nr.“) oder ausschalten.');
+      ['extra', 'extra2', 'extra3'].forEach((x, i) => { const f = d.tableFields[x]; if (f && f.on && !f.label.trim()) throw new Error('Bitte das eigene Feld ' + (i + 1) + ' beschriften (z. B. „Tisch-Nr.“) oder ausschalten.'); });
       const r = await api('orga/settings', { ...d, name: d.name.trim(), subtitle: d.subtitle.trim(), logoUrl: d.logoUrl.trim(), faviconUrl: d.faviconUrl.trim() });
       board.con = r.con; this.reset(); applyLook(); k.setHeader(r.con);
     },
@@ -178,10 +178,14 @@ export function pinSections(k) {
         sw('Raum', 'Auswahl aus der Raumliste unten', () => f.room, v => { f.room = v; }),
         sw('Spieldauer', 'Aus: alle Partien gelten als ca. 2 Stunden', () => f.duration, v => { f.duration = v; }),
         sw('Hinweise zur Partie', 'Freitext, z. B. „mit Erweiterung“', () => f.description, v => { f.description = v; }),
-        sw('Eigenes Feld', 'Z. B. „Tisch-Nr.“, wenn es keine Räume, aber nummerierte Tische gibt', () => f.extra.on, v => { f.extra.on = v; }),
-        f.extra.on ? el('div', { class: 'sub' },
-          field('Beschriftung', k.text(() => f.extra.label, v => { f.extra.label = v; }, { max: 20, ph: 'z. B. Tisch-Nr.' })),
-          sw('Pflichtfeld', 'Ohne Angabe lässt sich kein Tisch eröffnen', () => f.extra.required, v => { f.extra.required = v; })) : null);
+        // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
+        [['extra', 'Z. B. „Tisch-Nr.“, wenn es keine Räume, aber nummerierte Tische gibt', 'z. B. Tisch-Nr.'], ['extra2', 'Z. B. „Sprache“ oder „Regeln erklärt?“', 'z. B. Sprache'], ['extra3', 'Z. B. „Level“ oder „Altersempfehlung“', 'z. B. Level']].map(([x, sub, ph], i) => {
+          if (!f[x]) f[x] = { on: false, label: '', required: false };
+          return [sw('Eigenes Feld ' + (i + 1) + (f[x].on && f[x].label.trim() ? ': ' + f[x].label.trim() : ''), sub, () => f[x].on, v => { f[x].on = v; }),
+            f[x].on ? el('div', { class: 'sub' },
+              field('Beschriftung', k.text(() => f[x].label, v => { f[x].label = v; }, { max: 20, ph })),
+              sw('Pflichtfeld', 'Ohne Angabe lässt sich kein Tisch eröffnen', () => f[x].required, v => { f[x].required = v; })) : null];
+        }).flat());
   }
   function secRooms() {
     const wait = need(); if (wait) return wait;
@@ -259,12 +263,14 @@ export function pinSections(k) {
       // Vor- + Nachname (Name wird daraus gebildet) bzw. nur der Nickname – je nach Namensregel der Con
       const fn = input({ max: 20, value: p.firstName || '', label: 'Vorname' }), ln = input({ max: 30, value: p.lastName || '', label: 'Nachname' });
       const nm = input({ max: 50, value: p.name, label: full ? 'Pinnwand-Name' : nmode === 'nick' ? 'Nickname' : 'Name' }), nk = input({ max: 8, value: p.nickname || '', label: 'Nickname' });
-      if (full) nm.disabled = true;
       const ren = btn('Name ändern', 'btn-soft btn-sm', () => busy(ren, async () => {
         let body;
         if (full) {
           if (!fn.value.trim() || !ln.value.trim()) throw new Error('Bitte Vor- und Nachnamen eintragen – daraus wird der Name auf der Pinnwand („Anna Al.“).');
           body = { firstName: fn.value.trim(), lastName: ln.value.trim(), nickname: nk.value.trim() };
+          // Pinnwand-Name nur mitschicken, wenn die Orga ihn selbst geändert hat – sonst bildet ihn der Server aus Vor- und Nachname
+          const to = nm.value.trim().replace(/\s+/g, ' ');
+          if (to && to !== p.name) body.name = to;
         } else {
           const to = nm.value.trim().replace(/\s+/g, ' '); if (!to) throw new Error('Bitte einen Namen eintragen.');
           body = nmode === 'nick' ? { nickname: to } : { name: to, nickname: nk.value.trim() };
@@ -293,7 +299,7 @@ export function pinSections(k) {
       }));
       return el('div', { class: 'type' }, head, el('div', { class: 'type-f' },
         full ? el('div', { class: 'cols' }, field('Vorname', fn), field('Nachname', ln)) : null,
-        el('div', { class: 'cols' }, field(full ? 'Pinnwand-Name (wird gebildet)' : nmode === 'nick' ? 'Nickname' : 'Name', nm), nmode === 'nick' ? null : field('Nickname', nk, null, 'optional')), el('div', { class: 'actions' }, ren),
+        el('div', { class: 'cols' }, field(full ? 'Pinnwand-Name' : nmode === 'nick' ? 'Nickname' : 'Name', nm, full ? 'So steht die Person auf der Pinnwand. Unverändert lassen: wird aus Vor- und Nachname gebildet („Anna Al.“). Selbst ändern geht auch, z. B. „Anni Albers“.' : null), nmode === 'nick' ? null : field('Nickname', nk, null, 'optional')), el('div', { class: 'actions' }, ren),
         field('Neue PIN vergeben (z. B. PIN vergessen)', el('div', { class: 'linkrow' }, pin, setPin), 'Die alte PIN wird nicht gebraucht und gilt danach nicht mehr. Sag die neue PIN der Person persönlich.'),
         el('div', { class: 'actions' }, rmPin, del)));
     });

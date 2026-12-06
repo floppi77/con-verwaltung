@@ -1,6 +1,6 @@
 import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
-import { type ConRow, type PersonRow, type Range, boardClosed, bump, display, logStmt, orgaOf, personOf, range, settingsOf, when } from '../../con';
+import { type ConRow, type PersonRow, type Range, EXTRA_KEYS, boardClosed, extrasText, bump, display, logStmt, orgaOf, personOf, range, settingsOf, when } from '../../con';
 import { zonedMs } from '../../tz';
 import { DEFAULT_DURATION, duration, durationText, hasCoLead, isQuiz, line, makeGroups, maxPlayers, MAX_WAITLIST, multiline, nameKey, personName, tableClock } from '../../rules';
 import { findPerson } from './people';
@@ -10,7 +10,7 @@ import { isCustomPick } from './quickpicks';
 import { whenText } from '../../tz';
 
 export interface TableRow {
-  id: string; con_id: string; day: string; clock: string; start_ms: number; duration_min: number; game: string; room: string; extra: string;
+  id: string; con_id: string; day: string; clock: string; start_ms: number; duration_min: number; game: string; room: string; extra: string; extra2: string; extra3: string;
   max_players: number; host_id: string; co_lead: string; description: string; status: string; groups_json: string | null; created_ms: number;
 }
 const endOf = (t: TableRow) => t.start_ms + t.duration_min * 60e3;
@@ -78,10 +78,10 @@ async function tableInput(env: Env, con: ConRow, r: Range, b: Record<string, unk
   const F = settingsOf(con).tableFields;
   const room = F.room ? await checkRoom(env, con, b.room, current?.room) : (current?.room ?? '');
   const clock = tableClock(b.clock), dur = F.duration ? duration(b.durationMin) : (current?.duration_min ?? DEFAULT_DURATION);
-  const extra = F.extra.on ? line(b.extra, 40, F.extra.label, F.extra.required) : (current?.extra ?? '');
+  const [extra, extra2, extra3] = EXTRA_KEYS.map(k => F[k].on ? line(b[k], 40, F[k].label, F[k].required) : (current?.[k] ?? ''));
   const startMs = zonedMs(day, clock, r.tz);
   return {
-    day, game, room, clock, dur, startMs, extra,
+    day, game, room, clock, dur, startMs, extra, extra2, extra3,
     description: F.description ? multiline(b.description, 400) : (current?.description ?? ''),
     coLead: hasCoLead(game) ? line(b.coLead, 30, 'die Mit-Leitung', false) : '',
   };
@@ -108,9 +108,9 @@ export async function createTable(req: Request, env: Env, con: ConRow) {
     if (copied.length + (hostPlays ? 1 : 0) > max) fail(400, 'Am alten Tisch sitzen ' + (copied.length + (hostPlays ? 1 : 0)) + ' Personen – bitte mindestens so viele Plätze wählen.');
   }
   const stmts = [
-    env.DB.prepare(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, extra, max_players, host_id, co_lead, description, status, created_ms)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`)
-      .bind(id, con.id, x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.extra, max, p.id, x.coLead, x.description, now),
+    env.DB.prepare(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, extra, extra2, extra3, max_players, host_id, co_lead, description, status, created_ms)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`)
+      .bind(id, con.id, x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.extra, x.extra2, x.extra3, max, p.id, x.coLead, x.description, now),
   ];
   if (hostPlays) stmts.push(env.DB.prepare("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', ?, 'self', ?)")
     .bind(crypto.randomUUID(), id, p.id, multiline(b.comment, 200), now));
@@ -118,9 +118,15 @@ export async function createTable(req: Request, env: Env, con: ConRow) {
     .bind(crypto.randomUUID(), id, c.person_id, now + 1 + i)));
   copied.forEach(c => stmts.push(logStmt(env, { con: con.id, table: id, action: 'hinzugefuegt', person: c.name, actor: p.name, details: 'vom Tisch „' + fromGame + '“ übernommen', game: x.game })));
   stmts.push(logStmt(env, { con: con.id, table: id, action: 'eroeffnet', person: hostPlays ? p.name : '', actor: p.name, game: x.game,
-    details: [x.day + ' ' + x.clock, durationText(x.dur), x.room, x.extra ? settingsOf(con).tableFields.extra.label + ' ' + x.extra : ''].filter(Boolean).join(' · ') + ' · ' + max + ' Plätze' + (hostPlays ? ' · spielt mit' : '') + (x.coLead ? ' · Mit-Leitung: ' + x.coLead : '') }), bump(env, con.id));
+    details: [x.day + ' ' + x.clock, durationText(x.dur), x.room, extrasText(settingsOf(con).tableFields, x)].filter(Boolean).join(' · ') + ' · ' + max + ' Plätze' + (hostPlays ? ' · spielt mit' : '') + (x.coLead ? ' · Mit-Leitung: ' + x.coLead : '') }), bump(env, con.id));
   await env.DB.batch(stmts);
   return json({ ok: true, id }, 201);
+}
+
+/** Eigene Felder fürs Protokoll „vorher → nachher“: Beschriftung (oder „Feld 2“) → Wert. */
+function extrasOf(con: ConRow, t: Record<string, any>) {
+  const F = settingsOf(con).tableFields;
+  return Object.fromEntries(EXTRA_KEYS.map((k, i) => [F[k].label || 'Feld ' + (i + 1), String(t[k] || '–')]));
 }
 
 export async function editTable(req: Request, env: Env, con: ConRow, id: string) {
@@ -130,13 +136,13 @@ export async function editTable(req: Request, env: Env, con: ConRow, id: string)
   const c = await counts(env, t.id), max = maxPlayers(b.maxPlayers, x.game, c.players, isCustomPick(con, x.game));
   if (x.startMs + x.dur * 60e3 <= Date.now()) fail(400, 'Diese Uhrzeit liegt bereits in der Vergangenheit.');
   if (x.startMs !== t.start_ms && (x.startMs < r.startMs || x.startMs >= r.endMs)) fail(400, 'Die Con läuft von ' + when(r.startMs, r) + ' bis ' + when(r.endMs, r) + '.');
-  const before: Record<string, string> = { Spiel: t.game, Tag: t.day, Zeit: t.clock, Dauer: durationText(t.duration_min), Raum: t.room || '–', [settingsOf(con).tableFields.extra.label || 'Feld']: t.extra || '–', Plätze: String(t.max_players), 'Mit-Leitung': t.co_lead || '–' };
-  const after: Record<string, string> = { Spiel: x.game, Tag: x.day, Zeit: x.clock, Dauer: durationText(x.dur), Raum: x.room || '–', [settingsOf(con).tableFields.extra.label || 'Feld']: x.extra || '–', Plätze: String(max), 'Mit-Leitung': x.coLead || '–' };
+  const before: Record<string, string> = { Spiel: t.game, Tag: t.day, Zeit: t.clock, Dauer: durationText(t.duration_min), Raum: t.room || '–', ...extrasOf(con, t), Plätze: String(t.max_players), 'Mit-Leitung': t.co_lead || '–' };
+  const after: Record<string, string> = { Spiel: x.game, Tag: x.day, Zeit: x.clock, Dauer: durationText(x.dur), Raum: x.room || '–', ...extrasOf(con, x), Plätze: String(max), 'Mit-Leitung': x.coLead || '–' };
   const diff = Object.keys(after).filter(k => before[k] !== after[k]).map(k => k + ': ' + before[k] + ' → ' + after[k]).join(' · ');
   const wait = await waitIds(env, t.id);
   await env.DB.batch([
-    env.DB.prepare('UPDATE game_tables SET day = ?, clock = ?, start_ms = ?, duration_min = ?, game = ?, room = ?, extra = ?, max_players = ?, co_lead = ?, description = ? WHERE id = ?')
-      .bind(x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.extra, max, x.coLead, x.description, t.id),
+    env.DB.prepare('UPDATE game_tables SET day = ?, clock = ?, start_ms = ?, duration_min = ?, game = ?, room = ?, extra = ?, extra2 = ?, extra3 = ?, max_players = ?, co_lead = ?, description = ? WHERE id = ?')
+      .bind(x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.extra, x.extra2, x.extra3, max, x.coLead, x.description, t.id),
     promoteStmt(env, t.id), // mehr Plätze: Warteliste rückt nach
     logStmt(env, { con: con.id, table: t.id, action: 'bearbeitet', actor: m.actor, details: diff || 'Hinweise geändert', game: x.game }),
     bump(env, con.id),

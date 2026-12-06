@@ -136,7 +136,7 @@ window.createConBackend = function (slug, opts) {
     }
     const person = p => ({ id: manage ? p.id : null, personId: p.personId, name: p.name, nick: p.nickname, kommentar: p.comment, me: ids.has(p.personId), manuell: p.manual, vomErsteller: p.viaHost });
     return {
-      id: t.id, tag: t.day, spiel: t.game, raum: t.room, extra: t.extra || '', uhrzeit: t.clock, startMs: t.startMs, dauerMin: t.durationMin, endMs: t.endMs,
+      id: t.id, tag: t.day, spiel: t.game, raum: t.room, extra: t.extra || '', extra2: t.extra2 || '', extra3: t.extra3 || '', uhrzeit: t.clock, startMs: t.startMs, dauerMin: t.durationMin, endMs: t.endMs,
       maxSpieler: t.maxPlayers, ersteller: t.host ? t.host.name : '', erstellerNick: t.host ? t.host.nickname : '', hostId: t.host ? t.host.id : null, hostManual: !t.host || !!t.host.manual, mitleitung: t.coLead,
       beschreibung: t.description, status: STATUS[t.status] || t.status, anzahl: t.players.length,
       teilnehmer: t.players.map(person), warteliste: t.waitlist.map(person), owner: manage, own,
@@ -175,10 +175,10 @@ window.createConBackend = function (slug, opts) {
     updateMyComment(id, kommentar) { const tok = seatedToken(id); if (!tok) throw new Error('Du bist bei dieser Partie nicht angemeldet.'); return post('tables/' + id + '/comment', { comment: kommentar }, { person: tok }); },
     async createTable(d) {
       const tok = await tokenFor(d.ersteller, d.pin, d.nickname);
-      return post('tables', { day: d.tag, clock: d.uhrzeit, durationMin: d.dauerMin, game: d.spiel, room: d.raum, extra: d.extra, maxPlayers: d.maxSpieler,
+      return post('tables', { day: d.tag, clock: d.uhrzeit, durationMin: d.dauerMin, game: d.spiel, room: d.raum, extra: d.extra, extra2: d.extra2, extra3: d.extra3, maxPlayers: d.maxSpieler,
         description: d.beschreibung, coLead: d.mitleitung, hostPlays: !!d.mitspielen, comment: d.kommentar, copyFrom: d.copyFrom || undefined }, { person: tok });
     },
-    editTable(id, d) { return post('tables/' + id + '/edit', { day: d.tag, clock: d.uhrzeit, durationMin: d.dauerMin, game: d.spiel, room: d.raum, extra: d.extra, maxPlayers: d.maxSpieler, description: d.beschreibung, coLead: d.mitleitung }, { person: hostToken(id) }); },
+    editTable(id, d) { return post('tables/' + id + '/edit', { day: d.tag, clock: d.uhrzeit, durationMin: d.dauerMin, game: d.spiel, room: d.raum, extra: d.extra, extra2: d.extra2, extra3: d.extra3, maxPlayers: d.maxSpieler, description: d.beschreibung, coLead: d.mitleitung }, { person: hostToken(id) }); },
     setTableStatus(id, action) { return post('tables/' + id + '/status', { status: { offen: 'open', geschlossen: 'closed', geloescht: 'deleted' }[action] || action }, { person: hostToken(id) }); },
     addParticipant(id, name, kommentar, _auth, same) { const full = !same && fullOf[nameKey(name)]; return post('tables/' + id + '/add', { ...(full || { name }), comment: kommentar, same: same === true }, { person: hostToken(id) }); },
     removeParticipant(id, seatId) { return post('tables/' + id + '/remove', { seatId }, { person: hostToken(id) }); },

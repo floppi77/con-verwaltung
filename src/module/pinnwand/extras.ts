@@ -101,6 +101,8 @@ export async function orgaRename(req: Request, env: Env, con: ConRow, id: string
     const same = nameKey(full.first) === nameKey(first) && nameKey(full.last) === nameKey(last);
     name = same ? p.name : await freeDisplayName(env, con.id, full.first, full.last, p.id);
     first = full.first; last = full.last; nick = b.nickname === undefined ? p.nickname : nickInput(b.nickname);
+    // Orga darf den Pinnwand-Namen selbst festlegen (z. B. „Anni Albers“ statt „Anna Al.“); ohne Angabe wird er gebildet
+    if (typeof b.name === 'string' && b.name.trim()) name = personName(b.name, 30);
   } else if (nameModeOf(con) === 'nick') { name = personName(b.nickname !== undefined && String(b.nickname).trim() ? b.nickname : b.name, 30); nick = ''; }
   else { name = personName(b.name, 30); nick = b.nickname === undefined ? p.nickname : nickInput(b.nickname); }
   const other = await findPerson(env, con, name);
