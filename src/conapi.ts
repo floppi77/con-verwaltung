@@ -22,9 +22,9 @@ import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPol
 import { inviteManual, inviteOptout, invitePreview, inviteOverview, invitePrefill, inviteQueue, inviteResend, inviteSendNow } from './module/einladungen/invites';
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview, personFacts, deleteAllergy, personMeal } from './module/anmeldung/regadmin';
 import { purgeBoard, purgeMessages, purgeOverview, purgeRegistrations, purgeSensitive, qrCode } from './purge';
-import { mailingCreate, mailingOverview, mailingSendNow, mailingTest, decide, regMail } from './module/rundmail/rundmail';
+import { mailingCreate, mailingOverview, mailingPreview, mailingSendNow, mailingTest, decide, regMail } from './module/rundmail/rundmail';
 import { quickPicksGet, quickPicksSave } from './module/pinnwand/quickpicks';
-import { templateDelete, templateSave, templatesOverview } from './textvars';
+import { pageTextPreview, templateDelete, templateSave, templatesOverview } from './textvars';
 import { accessReset, accessSend, accessSendAll, accountForgot, accountLogin, accountSession, accountSetup, accountSetupCheck } from './module/konten/accounts';
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, usernameCheck, updateRegistration } from './module/anmeldung/signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './module/anmeldung/registration';
@@ -109,6 +109,7 @@ const plain: Record<string, H> = {
   'GET orga/schnellauswahl': quickPicksGet,
   'POST orga/schnellauswahl': quickPicksSave,
   'POST orga/rundmail/probe': mailingTest,
+  'POST orga/rundmail/vorschau': mailingPreview,
   'POST orga/rundmail/senden': mailingSendNow,
   'GET orga/textbausteine': templatesOverview,
   'POST orga/textbausteine': templateSave,
@@ -141,6 +142,7 @@ const plain: Record<string, H> = {
   'POST konto/vergessen': accountForgot,
   'POST orga/anmeldung/zugang-alle': accessSendAll,
   'POST orga/anmeldung/einstellungen': saveRegSettings,
+  'POST orga/anmeldung/texte-vorschau': pageTextPreview,
   'POST orga/anmeldung/zimmerarten': saveLodgingType,
   'GET orga/module': modulesGet,
   'POST orga/module': modulesSave,

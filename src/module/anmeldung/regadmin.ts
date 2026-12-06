@@ -9,7 +9,7 @@ import { randomToken, sha256Hex } from '../../crypto';
 import { mailBudget, mailCfg, sendMail } from '../../mail';
 import { datePlus, whenText } from '../../tz';
 import { cents, euro, loadRegSettings, mealRule } from './registration';
-import { cancelText } from '../../textvars';
+import { cancelText, withTexts } from '../../textvars';
 import { cancelFreeNow, cancelPolicy, refundOf } from './signup';
 
 /**
@@ -105,7 +105,7 @@ async function regRow(env: Env, con: ConRow, id: string) {
 /** Mail an die Person, wenn sie nachrückt – mit neuem Link (der alte gilt dann nicht mehr). */
 async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string) {
   if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
-  const s = await loadRegSettings(env, con), token = randomToken();
+  const s = await withTexts(env, con, await loadRegSettings(env, con), origin), token = randomToken();
   // eigener Mail-Link: der Link auf dem Gerät der Anmeldung bleibt gültig
   await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
   const first = (await env.DB.prepare('SELECT first_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string }>())?.first_name || '';

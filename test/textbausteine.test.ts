@@ -57,3 +57,44 @@ it('Textbausteine speichern und Platzhalter vor dem Versand prüfen (unbekannt, 
   const d = await call(C + 'orga/textbausteine/loeschen', { id: t.id }, T);
   expect(d.data.templates.map((x: any) => x.name)).toEqual(['Standard']);
 });
+
+it('Platzhalter in Infotext, Datenschutz und Zahlungsinfo: auf der Anmeldeseite, in „Meine Anmeldung“ und nach „Neue Con aus Vorlage“ mit den neuen Angaben', async () => {
+  const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+  const T = { token: admin }, C = 'c/platz-27/';
+  await call('cons', { name: 'Platz 27', slug: 'platz-27', subtitle: 'Burg Spielstein', firstDay: '2027-11-25', lastDay: '2027-11-28', startTime: '14:00', endTime: '13:00', status: 'active' }, T);
+  const base = { enabled: true, refPrefix: 'PL', dayGuests: true, overnight: true, roomChoice: true, priceByType: true, closesAt: '2027-11-01 23:59', freeCancelUntil: '2027-10-15 23:59', cancelNote: '',
+    meals: { offered: true, overnight: 'optional', dayGuests: 'required', veg: true }, prices: { dayGuest: 1500, dayGuestMeals: 0, night: 0, nightMeals: 0 } };
+  await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 2, priceNight: 3000, priceNightMeals: 4500 }, T);
+  // unbekannte und Personen-Platzhalter werden beim Speichern abgelehnt
+  expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, infoText: 'Hallo {Vorname}' }, T)).data.error).toMatch(/Infotext: unbekannter Platzhalter \{Vorname\}/);
+  expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, privacyText: '{Kon}' }, T)).data.error).toMatch(/Datenschutz: unbekannter Platzhalter/);
+  const texts = {
+    infoText: '{Con} vom {Startdatum} bis {Enddatum} ({Untertitel}, {Jahr})\nBeginn: {Beginn}\nEnde: {Ende}\n{Preise}\nAnmelden bis {Anmeldeschluss}: {Anmeldelink}',
+    privacyText: 'Datenschutzhinweise zur {Con} ({Con-Datum}). {Storno-Frist}',
+    paymentText: 'Bitte bis zum {Anmeldeschluss} überweisen – Stichwort {Con}.',
+  };
+  expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, ...texts }, T)).status).toBe(200);
+  // Verwaltung bekommt die Texte zum Bearbeiten unverändert
+  expect((await call(C + 'orga/anmeldung', undefined, T)).data.settings.infoText).toBe(texts.infoText);
+  const form = (await call(C + 'anmeldung')).data;
+  expect(form.infoText.replace(/\u00a0/g, ' ')).toBe('Platz 27 vom 25. November 2027 bis 28. November 2027 (Burg Spielstein, 2027)\nBeginn: Donnerstag, 25. November 2027, 14:00 Uhr\nEnde: Sonntag, 28. November 2027, 13:00 Uhr\n' +
+    'Übernachtung pro Nacht:\n– Doppelzimmer: 30,00 € (mit Verpflegung 45,00 €)\nTagesgäste pro Tag: 15,00 € inkl. Verpflegung\nAnmelden bis 1. November 2027, 23:59 Uhr: https://example.com/c/platz-27/anmeldung');
+  expect(form.privacyText).toBe('Datenschutzhinweise zur Platz 27 (25.–28. November 2027). Stornierung bis 15. Oktober 2027, 23:59 Uhr kostenfrei.');
+  // Vorschau mit Hinweis auf leere Platzhalter
+  const pv = (await call(C + 'orga/anmeldung/texte-vorschau', { infoText: 'Ab {Anmeldestart}, für alle ab {Für-alle-ab}', privacyText: '', paymentText: '{Con}' }, T)).data;
+  expect(pv.paymentText).toBe('Platz 27');
+  expect(pv.empty).toHaveLength(2);
+  expect(pv.empty[0]).toMatch(/\{Anmeldestart\} ist leer/);
+  expect((await call(C + 'orga/textbausteine', undefined, T)).data.vars.seite.map((v: any) => v.key)).not.toContain('Vorname');
+  // Zahlungsinfo in „Meine Anmeldung“
+  const r = await call(C + 'anmeldung', { inviteOk: false, email: 'p@example.org', persons: [{ firstName: 'Pia', lastName: 'P', stay: 'day', days: ['2027-11-26'] }] });
+  expect(r.status).toBe(201);
+  const me = await (exports as any).default.fetch('https://example.com/api/' + C + 'anmeldung/meine', { headers: { 'x-reg': r.data.token, 'cf-connecting-ip': '203.0.113.171' } });
+  expect(((await me.json()) as any).paymentText).toBe('Bitte bis zum 1. November 2027, 23:59 Uhr überweisen – Stichwort Platz 27.');
+  // nächstes Jahr: Vorlage übernehmen, Texte passen sich an
+  await call('cons', { name: 'Platz 28', slug: 'platz-28', firstDay: '2028-11-23', lastDay: '2028-11-26', startTime: '15:00', endTime: '12:00', copyFrom: 'platz-27', status: 'active' }, T);
+  await call('c/platz-28/orga/anmeldung/einstellungen', { ...(await call('c/platz-28/orga/anmeldung', undefined, T)).data.settings, enabled: true, closesAt: '2028-11-01 18:00' }, T);
+  const f28 = (await call('c/platz-28/anmeldung')).data;
+  expect(f28.infoText).toMatch(/^Platz 28 vom 23\. November 2028 bis 26\. November 2028 \(Burg Spielstein, 2028\)\nBeginn: Donnerstag, 23\. November 2028, 15:00 Uhr/);
+  expect(f28.infoText).toContain('Anmelden bis 1. November 2028, 18:00 Uhr: https://example.com/c/platz-28/anmeldung');
+});

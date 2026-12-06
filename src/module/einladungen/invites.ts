@@ -10,7 +10,7 @@ import { whenText } from '../../tz';
 import { logSystem } from '../protokoll/protokoll';
 import { modulesOf } from '../../modulkatalog';
 import { checkLock, clientIp, recordFail } from '../../lock';
-import { checkTexts, conValues, fillText, personValues } from '../../textvars';
+import { checkTexts, conVals, fillText, personValues, withTexts } from '../../textvars';
 
 /**
  * Phase 9d: Einladungen an Teilnehmende früherer Cons.
@@ -125,7 +125,7 @@ export async function inviteQueue(req: Request, env: Env, con: ConRow) {
       : await env.DB.prepare(`SELECT p.first_name, p.last_name, p.nickname FROM registrants p JOIN registrations r ON r.id = p.registration_id
       WHERE r.con_id = ? AND r.email = ? ORDER BY r.created_ms DESC, p.sort LIMIT 1`).bind(src!.id, c.email).first<{ first_name: string; last_name: string; nickname: string }>() });
   }
-  checkTexts('einladung', [subject, message], conValues(con, await loadRegSettings(env, con), origin),
+  checkTexts('einladung', [subject, message], await conVals(env, con, await loadRegSettings(env, con), origin),
     found.map(f => ({ who: f.email, vals: personValues({ Vorname: f.p?.first_name, Nachname: f.p?.last_name }) })));
   const stmts = found.map(({ email, from, p }) => env.DB.prepare(`INSERT OR IGNORE INTO invites (id, con_id, from_con_id, email, persons, message, subject, origin, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(crypto.randomUUID(), con.id, from, email, JSON.stringify(p ? [{ firstName: p.first_name, lastName: p.last_name, nickname: p.nickname }] : []), message, subject, origin, now));
@@ -264,14 +264,14 @@ function letter(b: Record<string, unknown>) {
 }
 async function letterText(env: Env, con: ConRow, inv: Record<string, any>, token: string) {
   const p = JSON.parse(inv.persons || '[]')[0] || {}, base = inv.origin + '/c/' + con.slug + '/anmeldung';
-  const vals = { ...conValues(con, await loadRegSettings(env, con), inv.origin), ...personValues({ Vorname: p.firstName, Nachname: p.lastName }) };
+  const vals = { ...await conVals(env, con, await loadRegSettings(env, con), inv.origin), ...personValues({ Vorname: p.firstName, Nachname: p.lastName }) };
   return { subject: fillText(inv.subject, vals), text: fillText(inv.message, vals) + '\n\n' + (inv.helper ? HELPER_LINE + '\n\n' : '') +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
     '—\nDu bekommst diese Mail, weil du bei einer unserer Cons dabei warst oder die Orga dich eingeladen hat. Keine Einladungen mehr: ' + base + '#abmelden=' + token };
 }
 const dTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 async function inviteText(env: Env, con: ConRow, inv: Record<string, any>, token: string) {
-  const s = await loadRegSettings(env, con), p = JSON.parse(inv.persons || '[]')[0] || {};
+  const s = await withTexts(env, con, await loadRegSettings(env, con), inv.origin), p = JSON.parse(inv.persons || '[]')[0] || {};
   const base = inv.origin + '/c/' + con.slug + '/anmeldung';
   const info = s.infoText ? (s.infoText.length > 700 ? s.infoText.slice(0, 700).replace(/\s+\S*$/, '') + ' …' : s.infoText) : '';
   return 'Hallo' + (p.firstName ? ' ' + p.firstName : '') + ',\n\n' +
@@ -323,7 +323,7 @@ export async function inviteManual(req: Request, env: Env, con: ConRow) {
   const { subject, message } = mode === 'mail' ? letter(b) : { subject: '', message: '' };
   // geprüft wird nur, wer wirklich eine Mail bekäme (schon Eingeladene werden übersprungen)
   const fresh = mode !== 'mail' ? [] : (await Promise.all(entries.map(async e => (await env.DB.prepare('SELECT 1 AS x FROM invites WHERE con_id = ? AND email = ?').bind(con.id, e.email).first()) ? null : e))).filter(Boolean) as typeof entries;
-  if (mode === 'mail' && fresh.length) checkTexts('einladung', [subject, message], conValues(con, await loadRegSettings(env, con), origin),
+  if (mode === 'mail' && fresh.length) checkTexts('einladung', [subject, message], await conVals(env, con, await loadRegSettings(env, con), origin),
     fresh.map(e => { const p = JSON.parse(e.persons)[0] || {}; return { who: e.email, vals: personValues({ Vorname: p.firstName, Nachname: p.lastName }) }; }));
   if (mode === 'link') {
     if (!entries.length) return json({ ok: true, skipped });

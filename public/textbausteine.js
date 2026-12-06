@@ -35,6 +35,16 @@ export function problems(kind, texts) {
 }
 
 /**
+ * Platzhalter-Knöpfe für eine Art (z. B. „seite“): fügen {Name} in das zuletzt benutzte Feld ein.
+ * o: { kind, api, rerender, insert(text) } – gerade leere Platzhalter sind blasser, mit Hinweis im Tooltip.
+ */
+export function placeholderChips(o) {
+  if (!cache) { loadTemplates(o.api).then(() => o.rerender()).catch(() => {}); return [el('span', { class: 'help', text: 'Lädt Platzhalter …' })]; }
+  return (cache.vars[o.kind] || []).map(v => el('button', { class: 'btn btn-ghost btn-sm', type: 'button', title: v.label + (v.empty ? ' – gerade leer: ' + v.empty : ''),
+    style: v.empty ? 'opacity:.55' : null, onclick: () => o.insert('{' + v.key + '}') }, '{' + v.key + '}'));
+}
+
+/**
  * Editor mit Betreff, Text, Platzhaltern und Textbausteinen.
  * o: { kind, api, toast, draft: { subject, body, tpl }, rerender, subjectPh, bodyPh, note }
  */

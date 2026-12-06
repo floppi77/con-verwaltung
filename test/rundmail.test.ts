@@ -42,6 +42,14 @@ it('Rundmail: Auswahl, Platzhalter, je Adresse einmal, Probe, Warteschlange übe
     // Probe an eine Adresse mit Beispielwerten
     expect((await call(C + 'orga/rundmail/probe', { subject: 'Zahlung', body: 'Hallo {vorname}, bitte {betrag} mit {nummer} überweisen.', audience: 'unpaid', to: 'orga@example.org' }, T)).status).toBe(200);
     expect(mails.pop()).toMatchObject({ to: 'orga@example.org', subject: '[Probe] Zahlung' });
+    // Vorschau: dieselben Beispielwerte, nichts wird verschickt
+    const before = mails.length;
+    const pv = await call(C + 'orga/rundmail/vorschau', { subject: 'Zahlung für {Con}', body: 'Hallo {vorname}, bitte {betrag} überweisen.', audience: 'unpaid' }, T);
+    expect(pv.data.subject).toMatch(/^Zahlung für \S/);
+    expect(pv.data.text.replace(/\u00a0/g, ' ')).toMatch(/^Hallo Anna, bitte 42,00 € überweisen\.[\s\S]*Du bekommst diese Mail/);
+    expect(mails.length).toBe(before);
+    expect((await call(C + 'orga/rundmail/vorschau', { subject: 'x', body: '{Vornahme}', audience: 'unpaid' }, T)).status).toBe(400);
+    expect((await call(C + 'orga/rundmail/vorschau', { subject: 'x', body: 'y', audience: 'unpaid' })).status).toBe(401);
 
     // Zahlungserinnerung an alle Offenen
     const r = await call(C + 'orga/rundmail', { subject: 'Zahlung', body: 'Hallo {vorname}, bitte {betrag} mit {nummer} überweisen.', audience: 'unpaid' }, T);

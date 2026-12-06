@@ -5,7 +5,7 @@ import { line, multiline } from '../../rules';
 import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from '../../mail';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { reserveOf } from '../einladungen/invites';
-import { type Kind, checkTexts, conValues, fillText, paymentBlock, personValues } from '../../textvars';
+import { type Kind, checkTexts, conVals, fillText, paymentBlock, personValues, withTexts } from '../../textvars';
 import { randomToken, sha256Hex } from '../../crypto';
 import type { RegSettings } from '../anmeldung/registration';
 import { kickAccess } from '../konten/accounts';
@@ -73,9 +73,9 @@ export async function mailingCreate(req: Request, env: Env, con: ConRow) {
   const seen = new Set<string>(), to = (await regsOf(env, con)).filter(r => inAudience(r, m.audience) && !seen.has(r.email) && !!seen.add(r.email));
   if (!to.length) fail(409, 'Für diese Auswahl gibt es keine Empfänger.');
   if (to.length > MAX_RECIPIENTS) fail(409, 'Höchstens ' + MAX_RECIPIENTS + ' Empfänger je Rundmail.');
-  const s = await loadRegSettings(env, con), origin = new URL(req.url).origin;
+  const origin = new URL(req.url).origin, s = await withTexts(env, con, await loadRegSettings(env, con), origin);
   const names = await mainNames(env, con);
-  checkTexts('rundmail', [m.subject, m.body], conValues(con, s, origin), to.map(r => ({ who: r.email, vals: personValues(valsOf(r, s, names.get(r.id))) })));
+  checkTexts('rundmail', [m.subject, m.body], await conVals(env, con, s, origin), to.map(r => ({ who: r.email, vals: personValues(valsOf(r, s, names.get(r.id))) })));
   const id = crypto.randomUUID(), now = Date.now();
   await env.DB.batch([
     env.DB.prepare('INSERT INTO mailings (id, con_id, subject, body, audience, origin, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, con.id, m.subject, m.body, m.audience, origin, now),
@@ -92,11 +92,23 @@ export async function mailingTest(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req), m = input(b), to = String(b.to ?? '').trim().toLowerCase();
   if (!EMAIL.test(to)) fail(400, 'Bitte eine gültige E-Mail-Adresse für die Probe eingeben.');
   if ((await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
-  const s = await loadRegSettings(env, con), origin = new URL(req.url).origin;
-  const sample = { ...conValues(con, s, origin), ...personValues({ Vorname: 'Anna', Nachname: 'Beispiel', Nummer: refNo(s, 42), Betrag: euro(4200), Zahlung: paymentBlock({ amount: 4200, amount_override: null, paid_ms: null }, refNo(s, 42), s, euro) }) };
-  checkTexts('rundmail', [m.subject, m.body], sample);
-  await sendMail(env, to, '[Probe] ' + fillText(m.subject, sample), fillText(m.body, sample) + footer(con, origin));
+  const p = await sampleMail(req, env, con, m);
+  await sendMail(env, to, '[Probe] ' + p.subject, p.text);
   return json({ ok: true });
+}
+
+/** Rundmail mit Beispielwerten (Anna Beispiel, Nummer 42, 42 €) füllen – für Probe und Vorschau. */
+async function sampleMail(req: Request, env: Env, con: ConRow, m: { subject: string; body: string }) {
+  const origin = new URL(req.url).origin, s = await withTexts(env, con, await loadRegSettings(env, con), origin);
+  const sample = { ...await conVals(env, con, s, origin), ...personValues({ Vorname: 'Anna', Nachname: 'Beispiel', Nummer: refNo(s, 42), Betrag: euro(4200), Zahlung: paymentBlock({ amount: 4200, amount_override: null, paid_ms: null }, refNo(s, 42), s, euro) }) };
+  checkTexts('rundmail', [m.subject, m.body], sample);
+  return { subject: fillText(m.subject, sample), text: fillText(m.body, sample) + footer(con, origin) };
+}
+
+/** Orga: Vorschau der Rundmail, so wie sie bei einer Beispielperson ankäme (nichts wird verschickt). */
+export async function mailingPreview(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  return json(await sampleMail(req, env, con, input(await readBody(req))));
 }
 
 /**
@@ -116,11 +128,11 @@ export async function decide(req: Request, env: Env, con: ConRow) {
   const allowed = decision === 'zusage' ? ['pending', 'waitlist', 'ghost'] : ['pending'];
   const regs = ids.map(id => byId.get(id)).filter((r): r is Reg => !!r && allowed.includes(r.status));
   if (!regs.length) fail(409, decision === 'zusage' ? 'Keine der ausgewählten Anmeldungen wartet noch auf eine Zusage.' : 'Auf die Warteliste kommen nur eingegangene Anmeldungen.');
-  const mail = !!(await mailCfg(env)), s = await loadRegSettings(env, con), origin = new URL(req.url).origin, kind = decision as Kind;
+  const mail = !!(await mailCfg(env)), origin = new URL(req.url).origin, s = await withTexts(env, con, await loadRegSettings(env, con), origin), kind = decision as Kind;
   const subject = mail ? line(b.subject, 120, 'einen Betreff') : '', body = mail ? multiline(b.body, 8000) : '';
   if (mail && !body.trim()) fail(400, 'Bitte einen Text schreiben.');
   const names = await mainNames(env, con);
-  if (mail) checkTexts(kind, [subject, body], conValues(con, s, origin), regs.map(r => ({ who: r.email, vals: personValues(valsOf(r, s, names.get(r.id))) })));
+  if (mail) checkTexts(kind, [subject, body], await conVals(env, con, s, origin), regs.map(r => ({ who: r.email, vals: personValues(valsOf(r, s, names.get(r.id))) })));
   // Hinweis, wenn die Zusagen die Plätze überschreiten (Übernachtung laut Belegung, Tagesgäste je Tag) – die Orga darf das bewusst
   const warnings = decision === 'zusage' ? await capacityWarnings(env, con, regs.map(r => r.id)) : [];
   // Statuswechsel und Mailaufträge in EINER Transaktion: entweder alle Ausgewählten bekommen Status und Mail, oder (bei einem Fehler)
@@ -156,9 +168,9 @@ export async function regMail(req: Request, env: Env, con: ConRow, id: string) {
   const who = to === reg.email.toLowerCase() ? people[0] : people.find(p => (p.email || '').toLowerCase() === to);
   if (!who) fail(400, 'An diese Adresse geht es nur, wenn sie zur Anmeldung gehört.');
   if ((await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
-  const s = await loadRegSettings(env, con), origin = new URL(req.url).origin;
-  const vals = { ...conValues(con, s, origin), ...personValues(valsOf(reg, s, who)) };
-  checkTexts('rundmail', [subject, body], conValues(con, s, origin), [{ who: to, vals: personValues(valsOf(reg, s, who)) }]);
+  const origin = new URL(req.url).origin, s = await withTexts(env, con, await loadRegSettings(env, con), origin);
+  const vals = { ...await conVals(env, con, s, origin), ...personValues(valsOf(reg, s, who)) };
+  checkTexts('rundmail', [subject, body], await conVals(env, con, s, origin), [{ who: to, vals: personValues(valsOf(reg, s, who)) }]);
   await sendMail(env, to, fillText(subject, vals), fillText(body, vals) + footer(con, origin));
   return json({ ok: true, to });
 }
@@ -200,9 +212,9 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
       const reg = await env.DB.prepare('SELECT id, email, status, ref_no, amount, amount_override, paid_ms, helper FROM registrations WHERE id = ?').bind(r.registration_id).first<Reg>();
       if (!m || !con || !reg || !inAudience(reg, m.audience)) { await done('skipped'); res.skipped++; continue; }
       if ((await mailBudget(env)) <= 0) { await done('queued'); break; }
-      const s = await loadRegSettings(env, con);
+      const s = await withTexts(env, con, await loadRegSettings(env, con), m.origin);
       const first = await env.DB.prepare('SELECT first_name, last_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string; last_name: string }>();
-      const vals = { ...conValues(con, s, m.origin), ...personValues(valsOf(reg, s, first || undefined)) };
+      const vals = { ...await conVals(env, con, s, m.origin), ...personValues(valsOf(reg, s, first || undefined)) };
       try {
         // Zusage/Warteliste: persönlicher Link zum Ansehen, Ändern und Stornieren (eigener Mail-Link, der Link auf dem Gerät bleibt gültig)
         let foot = footer(con, m.origin);

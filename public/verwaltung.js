@@ -5,7 +5,7 @@ import { pinSections } from './verwaltung-pinnwand.js';
 import { nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { moduleSection } from './verwaltung-module.js';
-import { problems, textEditor } from './textbausteine.js';
+import { placeholderChips, problems, textEditor } from './textbausteine.js';
 import { csvBlob, inviteRows, readTable, xlsxBlob } from './verwaltung-tabelle.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
@@ -187,7 +187,7 @@ const SECTIONS = [
   { id: 'einladungen', group: 'people', ic: '✉️', title: 'Einladungen', sub: 'Frühere Teilnehmende oder einzelne Adressen', render: secInvites },
 ];
 const PIN = pinSections({ $, el, api, rootApi, toast, help, field, sw, onOff, text, SLUG, render: () => render(), changed: (re) => changed(re), mods: () => mods(),
-  addForm: f => forms.push(f), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null), isAdmin: () => isAdmin });
+  addForm: f => forms.push(f), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null), isAdmin: () => isAdmin, popup });
 SECTIONS.push(...PIN.sections);
 SECTIONS.push(moduleSection({ el, api, toast, help, render: () => render(),
   reload: async () => { const d = await api('orga/anmeldung'); data.modules = d.modules; syncBoardLink(); } }));
@@ -387,17 +387,45 @@ function secGeneral() {
 }
 
 /* Texte */
+let pageField = null; // zuletzt benutztes Textfeld (für die Platzhalter-Knöpfe)
 function secTexts() {
-  return el('div', { class: 'vw-sec' },
-    el('div', { class: 'card vw-sec' },
-      field('Infotext zur Con', text(() => draft.infoText, v => { draft.infoText = v; }, { multi: true, big: true, max: 5000, ph: 'Ort, Anreise, Ablauf, was mitbringen …' }),
-        'Steht über dem Anmeldeformular. Absätze mit einer Leerzeile; Adressen mit https:// werden anklickbar.')),
-    el('div', { class: 'card vw-sec' },
-      field('Datenschutz', text(() => draft.privacyText, v => { draft.privacyText = v; }, { multi: true, big: true, max: 12000, ph: 'Wer speichert was wofür und wie lange …' }),
-        'Teilnehmende müssen diesen Text bei der Anmeldung bestätigen. Eine Vorlage zum Ausfüllen: github.com/floppi77/con-verwaltung › docs › Datenschutz-Vorlage.md')),
-    el('div', { class: 'card vw-sec' },
-      field('Zahlungsinfo', text(() => draft.paymentText, v => { draft.paymentText = v; }, { multi: true, max: 1000, ph: 'Kontoinhaber, IBAN, Zahlungsfrist …' }),
-        'Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Die App bucht nichts ab.')));
+  const box = (label, key, o, note) => {
+    const t = text(() => draft[key], v => { draft[key] = v; check(); }, o), warn = el('div', { class: 'warn', role: 'status', hidden: true });
+    const check = () => { const p = problems('seite', [t.value]); warn.hidden = !p.length; warn.replaceChildren(el('ul', null, p.map(x => el('li', { text: x })))); };
+    t.addEventListener('focus', () => { pageField = t; });
+    if (!pageField) pageField = t;
+    setTimeout(check);
+    return el('div', { class: 'card vw-sec' }, field(label, t, note), warn);
+  };
+  const insert = tok => {
+    const f = pageField; if (!f) return;
+    const a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a;
+    f.value = f.value.slice(0, a) + tok + f.value.slice(b); f.dispatchEvent(new Event('input')); f.focus(); f.selectionStart = f.selectionEnd = a + tok.length;
+  };
+  pageField = null;
+  const cards = [
+    box('Infotext zur Con', 'infoText', { multi: true, big: true, max: 5000, ph: 'Ort, Anreise, Ablauf, was mitbringen …' },
+      'Steht über dem Anmeldeformular. Absätze mit einer Leerzeile; Adressen mit https:// werden anklickbar.'),
+    box('Datenschutz', 'privacyText', { multi: true, big: true, max: 12000, ph: 'Wer speichert was wofür und wie lange …' },
+      'Teilnehmende müssen diesen Text bei der Anmeldung bestätigen. Eine Vorlage mit Platzhaltern: github.com/floppi77/con-verwaltung › docs › Datenschutz-Vorlage.md'),
+    box('Zahlungsinfo', 'paymentText', { multi: true, max: 1000, ph: 'Kontoinhaber, IBAN, Zahlungsfrist …' },
+      'Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Die App bucht nichts ab.'),
+  ];
+  return el('div', { class: 'vw-sec' }, ...cards,
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Platzhalter', style: 'margin:0' }),
+      help('Schreibt ihr z. B. „{Con} vom {Startdatum} bis {Enddatum}“, setzt die Anmeldeseite (und jede Mail) die Angaben dieser Con ein. So passen die Texte auch nach „Neue Con aus Vorlage“ ohne Abtippen. Knopf antippen = an der Stelle im zuletzt benutzten Textfeld einfügen; blasse Platzhalter sind für diese Con gerade leer.'),
+      el('div', { class: 'actions', style: 'align-items:center' }, placeholderChips({ kind: 'seite', api, rerender: render, insert })),
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: pageTextsPreview }, 'Vorschau: so sehen es Teilnehmende'))));
+}
+async function pageTextsPreview() {
+  try {
+    const r = await api('orga/anmeldung/texte-vorschau', { infoText: draft.infoText, privacyText: draft.privacyText, paymentText: draft.paymentText });
+    popup('Vorschau der Texte',
+      r.empty.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: 'Gerade leer' }), el('ul', null, r.empty.map(x => el('li', { text: x })))) : null,
+      ...[['Infotext', r.infoText], ['Datenschutz', r.privacyText], ['Zahlungsinfo', r.paymentText]].map(([h, t]) =>
+        el('div', null, el('h3', { text: h, style: 'margin:8px 0 4px' }), t ? el('pre', { class: 'mail-preview', text: t }) : el('p', { class: 'help', text: '(leer)' }))),
+      help('Mit den gespeicherten Angaben der Con (Zeitraum, Fristen, Preise). Ungespeicherte Änderungen an den Texten sind schon dabei.'));
+  } catch (e) { toast(e.message, 7000); }
 }
 
 /* Übernachtung & Zimmer */

@@ -4,6 +4,7 @@
 
 1. Alles in [eckigen Klammern] ausfüllen oder streichen.
 2. Den Text ab „Datenschutzhinweise zur Anmeldung“ kopieren und in der Verwaltung unter **Anmeldung einrichten › Texte › Datenschutz** einfügen. Er erscheint auf der Anmeldeseite zum Aufklappen; die Teilnehmenden bestätigen ihn mit dem Häkchen.
+3. Was in {geschweiften Klammern} steht, sind **Platzhalter**: Die App setzt sie beim Anzeigen selbst ein – {Con} den Namen der Con, {Con-Datum} den Zeitraum, {Anmeldelink} und {Pinnwand} die Adressen. Diese Stellen also **nicht** ausfüllen. Weil der Text mit „Neue Con aus Vorlage“ ins nächste Jahr übernommen wird, passt er dann von selbst. Unter **Texte › Vorschau** seht ihr, wie er bei den Teilnehmenden ankommt. Alle Platzhalter stehen dort über den Textfeldern.
 
 Die Vorlage beschreibt genau, was die Con-Verwaltung speichert und an wen etwas geht (Stand der App: Dezember 2026). Das Löschen nach der Con erledigt der Admin unter **Verwaltung › Admin › Daten nach der Con** in vier Schritten: **sensible Daten** (direkt nach der Con), **private Nachrichten**, **Anmeldedaten** (nach der Abrechnung; Name und E-Mail bleiben nur bei Einladungs-Einwilligung) und **Pinnwand-Daten**. Die Fristen unten in [eckigen Klammern] sollten zu dem passen, was ihr dort tatsächlich löscht. Sie ist **keine Rechtsberatung**. Wer als Verein oder mit vielen Teilnehmenden arbeitet, lässt sie am besten einmal von einer fachkundigen Person prüfen, zum Beispiel vom Datenschutzbeauftragten des Dachverbands.
 
@@ -17,7 +18,7 @@ Die Vorlage beschreibt genau, was die Con-Verwaltung speichert und an wen etwas 
 
 ### Wofür wir deine Daten brauchen
 
-Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [Ort]: deine Anmeldung, Übernachtung und Zimmer, Verpflegung, Bezahlung, Check-in vor Ort und die Spieltisch-Pinnwand.
+Wir organisieren mit dieser App die {Con} ({Con-Datum}) in [Ort]: deine Anmeldung, Übernachtung und Zimmer, Verpflegung, Bezahlung, Check-in vor Ort und die Spieltisch-Pinnwand.
 
 ### Welche Daten wir speichern
 
@@ -30,7 +31,7 @@ Wir organisieren mit dieser App die [Name der Con] vom [Datum] bis [Datum] in [O
 - Notizen der Orga zu deiner Anmeldung
 - ob du Einladungen zu künftigen Cons möchtest
 
-**Dein Pinnwand-Konto** (sobald deine Anmeldung bestätigt und bezahlt ist):
+**Dein Pinnwand-Konto** (sobald deine Anmeldung bestätigt und bezahlt ist; Pinnwand: {Pinnwand}):
 - Vor- und Nachname, Nickname, E-Mail-Adresse, Benutzername (auf Wunsch schon bei der Anmeldung gewählt; er dient nur zum Einloggen und steht nicht auf der Pinnwand), dein Passwort (nur als Prüfwert, nie im Klartext), falls eingeschaltet der Schlüssel für die Zwei-Faktor-Anmeldung, wann du dich zuletzt angemeldet hast
 - auf der Pinnwand erscheinst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), mit Nickname in Klammern
 
@@ -71,7 +72,7 @@ Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
 
 ### Wie lange wir speichern
 
-- **Sensible Angaben** – Allergien und Unverträglichkeiten, Ernährungsform, Rauchen, Hinweise aus Essensabfragen, deine Bemerkung an die Orga, Geschlecht, „unter 18“ mit Aufsichtsperson und Zimmerwunsch – löschen wir [kurz, spätestens 2 Wochen] nach der Con; danach braucht sie niemand mehr.
+- **Sensible Angaben** – Allergien und Unverträglichkeiten, Ernährungsform, Rauchen, Hinweise aus Essensabfragen, deine Bemerkung an die Orga, Geschlecht, „unter 18“ mit Aufsichtsperson und Zimmerwunsch – löschen wir [kurz, spätestens 2 Wochen] nach der Con, die am {Enddatum} endet; danach braucht sie niemand mehr.
 - **Private Nachrichten** auf der Pinnwand (Tisch-Chat, Direktnachrichten, Flohmarkt-Nachrichten) und Push-Abos löschen wir [spätestens 2 Wochen] nach der Con.
 - **Die übrigen Anmeldedaten** löschen wir spätestens [3] Monate nach der Con.
 - **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].
@@ -87,7 +88,7 @@ Name, E-Mail-Adresse und die Angaben zu Tagen bzw. Übernachtung brauchen wir f�
 
 ### Deine Rechte
 
-Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch gegen Verarbeitungen auf Grund berechtigten Interesses (Art. 15–21 DSGVO). Vieles kannst du selbst über „Meine Anmeldung“ einsehen und ändern; sonst genügt eine Mail an [Kontaktadresse].
+Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch gegen Verarbeitungen auf Grund berechtigten Interesses (Art. 15–21 DSGVO). Vieles kannst du selbst über „Meine Anmeldung“ einsehen und ändern (über deinen persönlichen Link oder auf {Anmeldelink} mit „Link neu schicken“); sonst genügt eine Mail an [Kontaktadresse].
 
 Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei [zuständige Landesbehörde, z. B. „dem/der Landesbeauftragten für Datenschutz in …“].
 

@@ -916,6 +916,15 @@ export function pinSections(k) {
     const probe = btn('Probe senden', 'btn-ghost', () => busy(probe, async () => {
       await api('orga/rundmail/probe', { ...rmDraft, to: rmDraft.to.trim() }); toast('Probe an ' + rmDraft.to.trim() + ' verschickt.', 5000);
     }));
+    const look = btn('Mailvorschau ansehen', 'btn-soft', () => busy(look, async () => {
+      if (!rmDraft.subject.trim() || !rmDraft.body.trim()) throw new Error('Bitte erst Betreff und Text schreiben.');
+      const r = await api('orga/rundmail/vorschau', rmDraft);
+      k.popup('Mailvorschau',
+        el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'An: ' }), rm.audiences[rmDraft.audience] + ' (' + n + ')'),
+        el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'Betreff: ' }), r.subject),
+        el('pre', { class: 'mail-preview', text: r.text }),
+        help('Persönliche Angaben ({Vorname}, {Nummer}, {Betrag} …) sind hier mit einer Beispielperson gefüllt: Anna Beispiel, 42 €. In der echten Mail stehen die Angaben der jeweiligen Anmeldung.'));
+    }));
     const send = btn('An ' + n + ' verschicken', 'btn-primary', () => busy(send, async () => {
       if (!rmDraft.subject.trim() || !rmDraft.body.trim()) throw new Error('Bitte Betreff und Text ausfüllen.');
       const p = problems('rundmail', [rmDraft.subject, rmDraft.body]); if (p.length) throw new Error('Nicht verschickt: ' + p.join('; ') + '.');
@@ -941,7 +950,8 @@ export function pinSections(k) {
         el('h3', { text: 'Neue Rundmail' }),
         field('Empfänger', sel, 'Je Anmeldung eine Mail an die Anmelde-Adresse (Begleitpersonen bekommen keine eigene). Stornierte nie.'),
         editor,
-        el('div', { class: 'cols' }, field('Probe an', to, 'Erst sich selbst schicken und ansehen.', 'optional'), el('div', { class: 'f', style: 'align-self:end' }, probe)),
+        el('div', { class: 'actions', style: 'justify-content:flex-start' }, look),
+        el('div', { class: 'cols' }, field('Probe an', to, 'Oder erst sich selbst schicken und im Postfach ansehen.', 'optional'), el('div', { class: 'f', style: 'align-self:end' }, probe)),
         help('Heute gehen noch etwa ' + rm.left + ' Mails raus; ein Rest geht automatisch an den nächsten Tagen (alle 20 Minuten ein Stück).'),
         el('div', { class: 'actions' }, send)),
       rm.mailings.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Bisherige Rundmails' }), el('div', { class: 'types' }, hist)) : null);

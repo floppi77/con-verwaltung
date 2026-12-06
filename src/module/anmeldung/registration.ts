@@ -6,6 +6,7 @@ import { whenText, zonedMs } from '../../tz';
 import { reminderInfo } from '../einladungen/invites';
 import { noteChanges } from '../protokoll/protokoll';
 import { modulesOf } from '../../modulkatalog';
+import { checkPageTexts } from '../../textvars';
 
 /**
  * Phase 9: Con-Anmeldung – Teil 9a: Einstellungen, Zimmerarten/Zimmer, Kostenberechnung.
@@ -302,6 +303,7 @@ function regStatusOf(s: RegSettings, con: ConRow, now = Date.now()) {
 export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
   const who = await requireOrga(req, env, con), old = await loadRegSettings(env, con, true);
   const s = regSettingsInput(await readBody(req), con, old);
+  checkPageTexts([{ label: 'Infotext', text: s.infoText }, { label: 'Datenschutz', text: s.privacyText }, { label: 'Zahlungsinfo', text: s.paymentText }]);
   if (s.genderDiverse !== (old.genderDiverse === true) && !who.admin) fail(403, '„Divers“ anbieten oder nicht entscheidet ein Admin.');
   if (s.roommateWish !== (old.roommateWish !== false) && !who.admin) fail(403, 'Ob nach dem Wunsch-Zimmerpartner gefragt wird, entscheidet ein Admin.');
   await env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms')

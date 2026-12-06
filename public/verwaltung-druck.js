@@ -231,6 +231,30 @@ export function orgaHinweise(w, o) {
   shell(w, con.name + ' – Orga-Hinweise' + (orgaUrl ? ' (vertraulich)' : ''), c, body, foot);
 }
 
+/**
+ * Schriftgröße der Namensschilder (läuft im Druckfenster, nachdem die Schrift geladen ist): eine Größe für alle –
+ * die größte, bei der mindestens 9 von 10 Namen in eine Zeile passen. Nur Namen, die dann nicht passen, werden
+ * einzeln kleiner (bis 16 pt); noch längere brechen um.
+ */
+const BADGE_FIT = `(function(){
+  var names = Array.prototype.slice.call(document.querySelectorAll('.badge .name'));
+  var fits = function(n){ return n.scrollWidth <= n.clientWidth + 1; };
+  var set = function(n, pt){ n.style.fontSize = pt + 'pt'; };
+  var run = function(){
+    var sizes = [30, 28, 26, 24, 22, 20], base = 20;
+    for (var i = 0; i < sizes.length; i++) {
+      names.forEach(function(n){ set(n, sizes[i]); });
+      if (names.filter(fits).length >= Math.max(1, Math.floor(names.length * 0.9))) { base = sizes[i]; break; }
+    }
+    names.forEach(function(n){
+      var pt = base; set(n, pt);
+      while (!fits(n) && pt > 16) { pt -= 1; set(n, pt); }
+      if (!fits(n)) n.classList.add('wrap');
+    });
+  };
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(run);
+})();`;
+
 /** Namensschilder: 10 je A4-Seite (90 × 55 mm, Visitenkartengröße, passt in übliche Namensschild-Hüllen), mit Schnittlinien. */
 export function nameBadges(w, o) {
   const { people, conName, logo, c, mode = 'nick-big' } = o;
@@ -240,7 +264,7 @@ export function nameBadges(w, o) {
     const full = (p.firstName + ' ' + p.lastName).trim(), nick = p.nickname || '';
     const [big, small] = mode === 'name-big' ? [full, nick] : mode === 'name' ? [full, ''] : mode === 'nick' ? [nick || p.firstName, ''] : [nick || p.firstName, full];
     return '<div class="badge"><div class="top"><img src="' + esc(logo) + '" alt=""><span>' + esc(conName) + '</span></div>' +
-      '<div class="name' + ([...big].length > 10 ? ' long' : '') + '">' + esc(big) + '</div>' + (small && big !== small ? '<div class="full">' + esc(small) + '</div>' : '') + '</div>';
+      '<div class="name">' + esc(big) + '</div>' + (small && big !== small ? '<div class="full">' + esc(small) + '</div>' : '') + '</div>';
   };
   const pages = [];
   for (let i = 0; i < people.length; i += 10) pages.push(people.slice(i, i + 10));
@@ -248,13 +272,13 @@ export function nameBadges(w, o) {
 .badge{border:.3mm dashed #aaa;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4mm 5mm;overflow:hidden;position:relative}
 .badge .top{position:absolute;top:0;left:0;right:0;height:11mm;background:${c.brand};color:#fff;display:flex;align-items:center;gap:2.5mm;padding:0 4mm;font-weight:700;font-size:9pt}
 .badge .top img{width:7mm;height:7mm;border-radius:50%;background:#fff;padding:.4mm;object-fit:contain}
-.badge .name{margin-top:8mm;font-size:30pt;font-weight:900;line-height:1.05;color:#17231c;max-width:100%;overflow-wrap:anywhere}
-.badge .name.long{font-size:22pt}
+.badge .name{margin-top:8mm;font-size:28pt;font-weight:900;line-height:1.05;color:#17231c;width:100%;white-space:nowrap;overflow:hidden}
+.badge .name.wrap{white-space:normal;overflow-wrap:anywhere}
 .badge .full{margin-top:1.5mm;font-size:11pt;color:#5b6a60}
 @media print{.sheet{margin:0;box-shadow:none}.sheet:last-child{break-after:auto}}.badge{break-inside:avoid}`;
   w.document.open();
   w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(conName) + ' – Namensschilder</title><style>' + css(c) + extra + '</style></head><body>' +
     '<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>' + people.length + ' Namensschilder · 90 × 55 mm, an den gestrichelten Linien ausschneiden. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>' +
-    pages.map(pg => '<div class="sheet">' + pg.map(badge).join('') + '</div>').join('') + '</body></html>');
+    pages.map(pg => '<div class="sheet">' + pg.map(badge).join('') + '</div>').join('') + '<script>' + BADGE_FIT + '</script></body></html>');
   w.document.close(); w.focus();
 }

@@ -3,7 +3,7 @@ import { ApiError, json, readBody } from './http';
 import { type ConRow, requireOrga } from './con';
 import { line, multiline } from './rules';
 import type { RegSettings } from './module/anmeldung/registration';
-import { loadRegSettings } from './module/anmeldung/registration';
+import { euro, loadRegSettings, mealRule, singleNightPrice } from './module/anmeldung/registration';
 
 /**
  * Platzhalter für Rundmails und Einladungen ({Vorname}, {Con-Datum} …) und gespeicherte Textbausteine.
@@ -11,26 +11,38 @@ import { loadRegSettings } from './module/anmeldung/registration';
  * Adresse ohne Vornamen) verhindern den Versand mit einer klaren Meldung – es geht keine halbe Mail raus.
  */
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
-/** rundmail, einladung; zusage (Zusage mit Zahlungsaufforderung) und warteliste (Absage mit Wartelistenplatz) aus der Anmeldeliste */
-export type Kind = 'rundmail' | 'einladung' | 'zusage' | 'warteliste';
+/** rundmail, einladung; zusage (Zusage mit Zahlungsaufforderung) und warteliste (Absage mit Wartelistenplatz) aus der Anmeldeliste;
+ *  seite = Texte der Anmeldung (Infotext, Datenschutz, Zahlungsinfo) – nur Angaben der Con, keine Personen */
+export type Kind = 'rundmail' | 'einladung' | 'zusage' | 'warteliste' | 'seite';
+/** Arten mit Textbausteinen (Mails) */
 export const KINDS: Kind[] = ['rundmail', 'einladung', 'zusage', 'warteliste'];
 
 interface VarDef { key: string; label: string; person?: boolean; kinds: Kind[]; hint?: string }
-const ALL: Kind[] = KINDS, REG: Kind[] = ['rundmail', 'zusage', 'warteliste'];
+const MAILS: Kind[] = KINDS, ALL: Kind[] = [...KINDS, 'seite'], REG: Kind[] = ['rundmail', 'zusage', 'warteliste'];
 export const VARS: VarDef[] = [
-  { key: 'Vorname', label: 'Vorname der Person', person: true, kinds: ALL },
-  { key: 'Nachname', label: 'Nachname der Person', person: true, kinds: ALL },
-  { key: 'Name', label: 'Vor- und Nachname', person: true, kinds: ALL },
+  { key: 'Vorname', label: 'Vorname der Person', person: true, kinds: MAILS },
+  { key: 'Nachname', label: 'Nachname der Person', person: true, kinds: MAILS },
+  { key: 'Name', label: 'Vor- und Nachname', person: true, kinds: MAILS },
   { key: 'Nummer', label: 'Anmeldenummer (Verwendungszweck)', person: true, kinds: REG },
   { key: 'Betrag', label: 'Betrag der Anmeldung', person: true, kinds: ['rundmail', 'zusage'] },
   { key: 'Zahlung', label: 'Betrag, Verwendungszweck und Text zur Zahlung – bei Helfern und kostenlosen Anmeldungen „nichts zu überweisen“', person: true, kinds: ['rundmail', 'zusage'] },
   { key: 'Con', label: 'Name der Con', kinds: ALL },
+  { key: 'Untertitel', label: 'Untertitel der Con (z. B. Ort)', kinds: ALL, hint: 'Die Con hat keinen Untertitel (Con › Name & Aussehen).' },
+  { key: 'Jahr', label: 'Jahr der Con, z. B. 2027', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
   { key: 'Con-Datum', label: 'Zeitraum, z. B. 25.–28. November 2027', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
-  { key: 'Anmeldeschluss', label: 'Anmeldeschluss mit Uhrzeit', kinds: ['rundmail', 'einladung'], hint: 'Es ist kein Anmeldeschluss eingetragen (Anmeldung einrichten › Anmeldeschluss).' },
+  { key: 'Startdatum', label: 'erster Tag, z. B. 25. November 2027', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
+  { key: 'Enddatum', label: 'letzter Tag, z. B. 28. November 2027', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
+  { key: 'Beginn', label: 'Beginn mit Wochentag und Uhrzeit, z. B. Donnerstag, 25. November 2027, 14:00 Uhr', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
+  { key: 'Ende', label: 'Ende mit Wochentag und Uhrzeit, z. B. Sonntag, 28. November 2027, 13:00 Uhr', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
+  { key: 'Anmeldestart', label: 'ab wann die Anmeldung offen ist, mit Uhrzeit', kinds: ALL, hint: 'Es ist kein Anmeldebeginn eingetragen (Anmeldung einrichten › Anmeldung › „Offen ab“).' },
+  { key: 'Anmeldeschluss', label: 'Anmeldeschluss mit Uhrzeit', kinds: ['rundmail', 'einladung', 'seite'], hint: 'Es ist kein Anmeldeschluss eingetragen (Anmeldung einrichten › Anmeldeschluss).' },
+  { key: 'Ändern-bis', label: 'bis wann Teilnehmende ihre Anmeldung selbst ändern können', kinds: ALL, hint: 'Es ist keine Frist zum Ändern eingetragen (Anmeldung einrichten › Anmeldung).' },
+  { key: 'Für-alle-ab', label: 'ab wann die Anmeldung für alle offen ist (bei „Erst Einladung, dann alle“)', kinds: ALL, hint: 'Es gibt kein „Für alle offen ab“ (nur bei „Erst Einladung, dann alle“).' },
+  { key: 'Preise', label: 'Preise für Übernachtung (je Zimmerart) und Tagesgäste, mit Verpflegung', kinds: ALL, hint: 'Es sind keine Preise eingetragen (Verpflegung & Preise).' },
   { key: 'Zahlungsinfo', label: 'Text zur Zahlung aus der Anmeldung', kinds: ['rundmail', 'zusage'], hint: 'Es gibt keinen Text zur Zahlung (Anmeldung einrichten › Texte › Zahlung).' },
   { key: 'Info', label: 'Infotext der Anmeldung (Anfang)', kinds: ['einladung'], hint: 'Es gibt keinen Infotext (Anmeldung einrichten › Texte › Info).' },
-  { key: 'Storno-Frist', label: 'Stornoregel, z. B. „Stornierung bis 15. Oktober 2027, 23:59 Uhr kostenfrei. Danach …“', kinds: ['rundmail', 'einladung', 'zusage'], hint: 'Es ist keine Frist eingetragen (Anmeldung einrichten › Anmeldung › „Kostenlos stornieren bis“).' },
-  { key: 'Anmeldelink', label: 'Adresse der Anmeldeseite', kinds: ['rundmail'] },
+  { key: 'Storno-Frist', label: 'Stornoregel, z. B. „Stornierung bis 15. Oktober 2027, 23:59 Uhr kostenfrei. Danach …“', kinds: ['rundmail', 'einladung', 'zusage', 'seite'], hint: 'Es ist keine Frist eingetragen (Anmeldung einrichten › Anmeldung › „Kostenlos stornieren bis“).' },
+  { key: 'Anmeldelink', label: 'Adresse der Anmeldeseite', kinds: ['rundmail', 'seite'] },
   { key: 'Pinnwand', label: 'Adresse der Pinnwand', kinds: ALL },
 ];
 const norm = (k: string) => k.toLowerCase().replace(/[\s_]/g, '-');
@@ -50,17 +62,62 @@ export function conDate(con: ConRow): string {
   if (y1 === y2 && m1 === m2) return d1 + '.–' + d2 + '. ' + MON[m2 - 1] + ' ' + y2;
   return d1 + '. ' + MON[m1 - 1] + (y1 !== y2 ? ' ' + y1 : '') + ' – ' + d2 + '. ' + MON[m2 - 1] + ' ' + y2;
 }
+const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+/** „25. November 2027“; mit weekday „Donnerstag, 25. November 2027“ */
+const dayTxt = (d: string, weekday = false) => {
+  if (!d) return '';
+  const [y, m, dd] = d.split('-').map(Number);
+  return (weekday ? DAYS[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()] + ', ' : '') + dd + '. ' + MON[m - 1] + ' ' + y;
+};
 const stampTxt = (s: string) => { if (!s) return ''; const [d, t] = s.split(' '), [y, m, dd] = d.split('-').map(Number); return dd + '. ' + MON[m - 1] + ' ' + y + ', ' + t + ' Uhr'; };
 /** Stornoregel als Satz (leer = keine Frist eingetragen). */
 export const cancelText = (s: RegSettings) => s.freeCancelUntil ? 'Stornierung bis ' + stampTxt(s.freeCancelUntil) + ' kostenfrei.' + (s.cancelNote ? ' ' + s.cancelNote : '') : '';
 const infoShort = (s: string) => s.length > 700 ? s.slice(0, 700).replace(/\s+\S*$/, '') + ' …' : s;
 
-/** Werte, die für die ganze Con gleich sind (leer = nicht eingetragen). */
-export function conValues(con: ConRow, s: RegSettings, origin: string): Record<string, string> {
-  return {
-    'Con': con.name, 'Con-Datum': conDate(con), 'Anmeldeschluss': stampTxt(s.closesAt), 'Zahlungsinfo': s.paymentText || '',
-    'Info': infoShort(s.infoText || ''), 'Storno-Frist': cancelText(s), 'Anmeldelink': origin + '/c/' + con.slug + '/anmeldung', 'Pinnwand': origin + '/c/' + con.slug,
+/** Zimmerart mit Preisen (für {Preise}) */
+export interface PriceType { name: string; price_night: number; price_night_meals: number }
+/** {Preise}: Übernachtung (ein Preis oder je Zimmerart) und Tagesgäste, mit den Regeln zur Verpflegung. */
+export function pricesText(s: RegSettings, types: PriceType[]): string {
+  const one = (a: number, b: number, rule: string) => rule === 'optional' ? (a ? euro(a) : 'kostenlos') + ' (mit Verpflegung ' + euro(b) + ')'
+    : !a ? 'kostenlos' + (rule === 'required' ? ', mit Verpflegung' : '') : euro(a) + (rule === 'required' ? ' inkl. Verpflegung' : '');
+  const out: string[] = [], night = mealRule(s, 'night'), day = mealRule(s, 'day');
+  if (s.overnight) {
+    if (singleNightPrice(s) || !types.length) out.push('Übernachtung pro Nacht: ' + one(s.prices.night, s.prices.nightMeals, night));
+    else out.push('Übernachtung pro Nacht:', ...types.map(t => '– ' + t.name + ': ' + one(t.price_night, t.price_night_meals, night)));
+  }
+  if (s.dayGuests) out.push('Tagesgäste pro Tag: ' + one(s.prices.dayGuest, s.prices.dayGuestMeals, day));
+  return out.join('\n');
+}
+/** Werte, die für die ganze Con gleich sind (leer = nicht eingetragen). Infotext und Zahlungsinfo mit ihren Platzhaltern ersetzt. */
+export function conValues(con: ConRow, s: RegSettings, origin: string, types: PriceType[] = []): Record<string, string> {
+  const base: Record<string, string> = {
+    'Con': con.name, 'Untertitel': con.subtitle || '', 'Jahr': (con.first_day || '').slice(0, 4), 'Con-Datum': conDate(con),
+    'Startdatum': dayTxt(con.first_day), 'Enddatum': dayTxt(con.last_day),
+    'Beginn': con.first_day ? dayTxt(con.first_day, true) + (con.start_time ? ', ' + con.start_time + ' Uhr' : '') : '',
+    'Ende': con.last_day ? dayTxt(con.last_day, true) + (con.end_time ? ', ' + con.end_time + ' Uhr' : '') : '',
+    'Anmeldestart': stampTxt(s.opensAt), 'Anmeldeschluss': stampTxt(s.closesAt), 'Ändern-bis': stampTxt(s.editUntil),
+    'Für-alle-ab': s.access === 'phase' ? stampTxt(s.publicFrom) : '', 'Preise': (s.overnight || s.dayGuests) ? pricesText(s, types) : '',
+    'Storno-Frist': cancelText(s), 'Anmeldelink': origin + '/c/' + con.slug + '/anmeldung', 'Pinnwand': origin + '/c/' + con.slug,
   };
+  return { ...base, 'Zahlungsinfo': fillText(s.paymentText || '', base), 'Info': infoShort(fillText(s.infoText || '', base)) };
+}
+/** Zimmerarten mit Zimmern (für {Preise}) */
+export const priceTypes = async (env: Env, con: ConRow) => (await env.DB.prepare(
+  'SELECT t.name, t.price_night, t.price_night_meals FROM lodging_types t WHERE t.con_id = ? AND EXISTS (SELECT 1 FROM lodgings l WHERE l.type_id = t.id) ORDER BY t.sort, t.name').bind(con.id).all<PriceType>()).results;
+/** conValues mit den Zimmerarten aus der Datenbank. */
+export const conVals = async (env: Env, con: ConRow, s: RegSettings, origin: string) => conValues(con, s, origin, await priceTypes(env, con));
+/** Anmeldungs-Einstellungen mit ersetzten Platzhaltern in Infotext, Datenschutz und Zahlungsinfo – für alles, was Teilnehmende sehen. */
+export async function withTexts(env: Env, con: ConRow, s: RegSettings, origin: string): Promise<RegSettings> {
+  const v = await conVals(env, con, s, origin);
+  return { ...s, infoText: fillText(s.infoText || '', v), privacyText: fillText(s.privacyText || '', v), paymentText: fillText(s.paymentText || '', v) };
+}
+/** Platzhalter in den Texten der Anmeldung prüfen (beim Speichern): unbekannte → Fehler. */
+export function checkPageTexts(texts: { label: string; text: string }[]) {
+  const allowed = VARS.filter(v => v.kinds.includes('seite'));
+  for (const t of texts) for (const k of tokens(t.text)) {
+    const v = BY.get(norm(k));
+    if (!v || !v.kinds.includes('seite')) fail(400, t.label + ': unbekannter Platzhalter {' + k + '}. Möglich sind: ' + allowed.map(x => '{' + x.key + '}').join(', ') + '.');
+  }
 }
 export type PersonVals = { Vorname?: string; Nachname?: string; Nummer?: string; Betrag?: string; Zahlung?: string };
 export const personValues = (p: PersonVals): Record<string, string> => ({
@@ -104,6 +161,17 @@ export function checkTexts(kind: Kind, texts: string[], con: Record<string, stri
 export const fillText = (t: string, vals: Record<string, string>) =>
   t.replace(TOKEN, (all, k: string) => { const v = BY.get(norm(k)); return v ? (vals[v.key] ?? '') : all; });
 
+/** Orga: Vorschau der Anmeldungs-Texte mit den Angaben dieser Con – dazu, welche benutzten Platzhalter gerade leer wären. */
+export async function pageTextPreview(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req);
+  const t = { infoText: multiline(b.infoText, 5000), privacyText: multiline(b.privacyText, 12000), paymentText: multiline(b.paymentText, 1000) };
+  checkPageTexts([{ label: 'Infotext', text: t.infoText }, { label: 'Datenschutz', text: t.privacyText }, { label: 'Zahlungsinfo', text: t.paymentText }]);
+  const v = await conVals(env, con, await loadRegSettings(env, con), new URL(req.url).origin);
+  const empty = [...new Set(Object.values(t).flatMap(tokens).map(k => BY.get(norm(k))!).filter(x => !v[x.key]).map(x => '{' + x.key + '} ist leer: ' + (x.hint || 'kein Wert eingetragen.')))];
+  return json({ infoText: fillText(t.infoText, v), privacyText: fillText(t.privacyText, v), paymentText: fillText(t.paymentText, v), empty });
+}
+
 /* ---------- Textbausteine (für die ganze Instanz, damit sie bei der nächsten Con wieder da sind) ---------- */
 interface TplRow { id: string; kind: Kind; name: string; subject: string; body: string; updated_ms: number }
 async function listTemplates(env: Env) {
@@ -113,8 +181,8 @@ async function listTemplates(env: Env) {
 /** Orga: gespeicherte Textbausteine und die Platzhalter je Art – mit Hinweis, welche für diese Con gerade leer wären. */
 export async function templatesOverview(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  const vals = conValues(con, await loadRegSettings(env, con), new URL(req.url).origin);
-  const vars = Object.fromEntries(KINDS.map(k => [k, VARS.filter(v => v.kinds.includes(k)).map(v => ({ key: v.key, label: v.label, person: !!v.person, empty: !v.person && !vals[v.key] ? (v.hint || 'leer') : '' }))]));
+  const vals = await conVals(env, con, await loadRegSettings(env, con), new URL(req.url).origin);
+  const vars = Object.fromEntries([...KINDS, 'seite' as Kind].map(k => [k, VARS.filter(v => v.kinds.includes(k)).map(v => ({ key: v.key, label: v.label, person: !!v.person, empty: !v.person && !vals[v.key] ? (v.hint || 'leer') : '' }))]));
   return json({ templates: await listTemplates(env), vars });
 }
 /** Speichern (neu oder überschreiben; gleicher Name derselben Art = überschreiben). */

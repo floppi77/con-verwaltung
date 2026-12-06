@@ -11,6 +11,7 @@ import { randomToken, sha256Hex } from '../../crypto';
 import { checkLock, clientIp, recordFail } from '../../lock';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 import { whenText, zonedMs } from '../../tz';
+import { withTexts } from '../../textvars';
 import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
 import { type CookSettings, cookSettings, modeOf, offerText, setEntryStmts } from '../selbstversorger/cooking';
@@ -276,8 +277,8 @@ const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, l
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish,
   minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {} });
 
-async function view(env: Env, con: ConRow, reg: RegRow) {
-  const [s, types, rows] = await Promise.all([loadRegSettings(env, con), typesOf(env, con),
+async function view(env: Env, con: ConRow, reg: RegRow, origin: string) {
+  const [s, types, rows] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, origin)), typesOf(env, con),
     env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), w = windowOf(s, con);
   const c = costOf(s, tmap, persons), amount = reg.amount_override ?? reg.amount;
@@ -319,7 +320,7 @@ async function view(env: Env, con: ConRow, reg: RegRow) {
 /* ---------- Mail ---------- */
 async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, origin: string, kind: 'neu' | 'link' | 'geaendert' | 'storniert') {
   if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
-  const v = await view(env, con, reg), link = origin + '/c/' + con.slug + '/anmeldung#t=' + token;
+  const v = await view(env, con, reg, origin), link = origin + '/c/' + con.slug + '/anmeldung#t=' + token;
   const st = v.status === 'confirmed' ? 'Du bist angemeldet.' : v.status === 'waitlist' ? 'Du stehst auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.'
     : v.status === 'pending' ? 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.' : 'Diese Anmeldung ist storniert.';
   const people = v.persons.map(p => '• ' + p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') + ': ' +
@@ -343,8 +344,8 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
 const later = (env: Env, job: Promise<unknown>) => { if (env.CTX) env.CTX.waitUntil(job); else return job; };
 
 /* ---------- Öffentlich ---------- */
-export async function signupForm(_req: Request, env: Env, con: ConRow) {
-  const [s, types, use] = await Promise.all([loadRegSettings(env, con), typesOf(env, con), usage(env, con)]);
+export async function signupForm(req: Request, env: Env, con: ConRow) {
+  const [s, types, use] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, new URL(req.url).origin)), typesOf(env, con), usage(env, con)]);
   const r = range(con), w = windowOf(s, con), state = stateOf(s, con), cs = settingsOf(con);
   const days = r.days.map(d => d.date);
   return json({
@@ -460,7 +461,7 @@ async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {
   return r!;
 }
 export async function myRegistration(req: Request, env: Env, con: ConRow) {
-  return json(await view(env, con, await regOf(req, env, con)));
+  return json(await view(env, con, await regOf(req, env, con), new URL(req.url).origin));
 }
 
 export async function updateRegistration(req: Request, env: Env, con: ConRow) {
@@ -510,12 +511,12 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
   ]);
   const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
-  return json(await view(env, con, fresh));
+  return json(await view(env, con, fresh, new URL(req.url).origin));
 }
 
 export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
   const reg = await regOf(req, env, con), s = await loadRegSettings(env, con);
-  if (reg.status === 'cancelled') return json(await view(env, con, reg));
+  if (reg.status === 'cancelled') return json(await view(env, con, reg, new URL(req.url).origin));
   if (Date.now() >= windowOf(s, con).editUntil) fail(403, 'Stornieren geht nicht mehr über die Seite – bitte wende dich an die Orga.');
   const now = Date.now();
   await env.DB.batch([
@@ -526,7 +527,7 @@ export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
   const done = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
   await reauthLive(env, [con.id]); // Pinnwand-Zugang endet: Live-Verbindungen neu prüfen
   later(env, confirmMail(env, con, done, '', new URL(req.url).origin, 'storniert')); // Bestätigung, mit dem Satz zur Rückzahlung
-  return json(await view(env, con, done));
+  return json(await view(env, con, done, new URL(req.url).origin));
 }
 
 /**

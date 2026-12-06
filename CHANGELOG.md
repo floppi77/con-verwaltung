@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.40.0 – Dezember 2026
+
+- **Platzhalter in Infotext, Datenschutz und Zahlungsinfo** (Anmeldung einrichten › Texte): z. B. „{Con} vom {Startdatum} bis {Enddatum}“. Die App setzt sie überall ein, wo Teilnehmende die Texte sehen (Anmeldeseite, Meine Anmeldung, Mails). Nach „Neue Con aus Vorlage“ passen die Texte so von selbst. Möglich sind {Con}, {Untertitel}, {Jahr}, {Con-Datum}, {Startdatum}, {Enddatum}, {Beginn}, {Ende} (mit Wochentag und Uhrzeit), {Anmeldestart}, {Anmeldeschluss}, {Ändern-bis}, {Für-alle-ab}, {Storno-Frist}, {Preise} (Übernachtung je Zimmerart, Tagesgäste, mit Verpflegung), {Anmeldelink} und {Pinnwand}. Die neuen Platzhalter gehen auch in Rundmails, Einladungen, Zusage- und Wartelisten-Mails. Zum Einsetzen gibt es Knöpfe (leere sind blass), und „Vorschau: so sehen es Teilnehmende“ zeigt die drei Texte fertig befüllt. Unbekannte Platzhalter (Tippfehler) werden beim Speichern abgelehnt. Persönliche Platzhalter wie {Vorname} gibt es dort nicht.
+- **Datenschutz-Vorlage** nutzt die Platzhalter ({Con}, {Con-Datum}, {Enddatum}, {Anmeldelink}, {Pinnwand}). Name und Zeitraum der Con müssen nicht mehr jedes Jahr eingetragen werden.
+- **Mailvorschau bei der Rundmail:** „Mailvorschau ansehen“ zeigt Betreff und Text samt Hinweis am Ende, befüllt mit einer Beispielperson (Anna Beispiel, 42 €). Es wird nichts verschickt.
+- **Namensschilder** möglichst in einer Schriftgröße: Die App nimmt die größte Schrift, in die fast alle Namen passen (etwa 9 von 10). Nur besonders lange Namen werden kleiner, sehr lange brechen um.
+
 ## 0.39.0 – Dezember 2026
 
 - **Mehrere Erinnerungen** vor „Für alle offen ab“ (Anmeldung einrichten › Anmeldung): 1 Woche, 3 Tage, 2 Tage und 1 Tag frei kombinierbar. Jede Erinnerung geht an alle Eingeladenen, die sich bis dahin nicht angemeldet haben; die Links aller Erinnerungen bleiben gültig. Eine früher gespeicherte einzelne Erinnerung wird übernommen.
