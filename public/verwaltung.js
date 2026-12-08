@@ -633,6 +633,8 @@ function secMeals() {
         el('a', { class: 'btn btn-ghost btn-sm', href: '#essensplan' }, 'Mittag am letzten Tag bei der Anmeldung abfragen …'))) : null);
 }
 /** Tarife/Ermäßigungen: frei benannt, beliebig viele (bis 20); jede Person wählt bei der Anmeldung höchstens einen. */
+// Ungültige Betragsfelder der Tarife vergessen, wenn sie beim Neuzeichnen verschwinden (Entfernen, Art gewechselt) – sonst bliebe „Speichern“ gesperrt
+const dropTariffBad = () => { for (const k of [...bad]) if (String(k).startsWith('Betrag für ')) bad.delete(k); };
 const tariffEffect = t => t.kind === 'percent' ? '−' + (t.amount || 0) + ' %' : '−' + euroTxt(t.amount || 0) + (t.per === 'once' ? ' einmal' : ' pro Nacht/Tag');
 function tariffCard() {
   const ts = draft.tariffs = draft.tariffs || [];
@@ -645,13 +647,13 @@ function tariffCard() {
             ? el('input', { type: 'number', min: 1, max: 100, step: 1, value: t.amount || '', placeholder: '50', 'aria-label': 'Prozent für ' + (t.label || 'Tarif ' + (i + 1)),
                 oninput: e => { t.amount = Math.round(Number(e.target.value)) || 0; changed(false); } })
             : money(() => t.amount, c => { t.amount = c; }, 'Betrag für ' + (t.label || 'Tarif ' + (i + 1)) + ' (' + i + ')'),
-          el('select', { 'aria-label': 'Art der Ermäßigung für ' + (t.label || 'Tarif ' + (i + 1)), onchange: e => { const [k, per] = e.target.value.split(':'); if (k !== t.kind) t.amount = 0; t.kind = k; t.per = per; changed(); } },
+          el('select', { 'aria-label': 'Art der Ermäßigung für ' + (t.label || 'Tarif ' + (i + 1)), onchange: e => { const [k, per] = e.target.value.split(':'); if (k !== t.kind) t.amount = 0; t.kind = k; t.per = per; dropTariffBad(); changed(); } },
             [['percent:unit', '% vom Preis'], ['fixed:unit', '€ pro Nacht/Tag'], ['fixed:once', '€ einmal']].map(([v, txt]) => el('option', { value: v, text: txt, selected: v === t.kind + ':' + (t.kind === 'percent' ? 'unit' : t.per) ? true : null })))))),
     el('div', { class: 'cols' },
       field('Hinweis', text(() => t.hint, v => { t.hint = v; }, { max: 120, ph: 'z. B. Mitgliedsausweis bitte beim Check-in zeigen' }), null, 'optional'),
       el('div', { class: 'f', style: 'align-self:end' }, el('button', { class: 'btn btn-ghost btn-sm danger-link', type: 'button', text: 'Tarif entfernen', onclick: () => {
         if (t.id && !confirm('Tarif „' + (t.label || '') + '“ entfernen?\n\nWer ihn schon gewählt hat, behält den bisherigen Betrag; beim nächsten Ändern der Anmeldung gilt der Normalpreis.')) return;
-        ts.splice(i, 1); changed(); } }))));
+        ts.splice(i, 1); dropTariffBad(); changed(); } }))));
   return el('div', { class: 'card vw-sec' },
     el('h3', { text: 'Tarife und Ermäßigungen' }),
     help('Wer keine braucht, lässt das leer. Sonst wählt jede Person bei der Anmeldung „Normalpreis“ oder einen eurer Tarife – Name und Höhe legt ihr selbst fest. Beispiele: „Vereinsmitglied“ mit 5 € weniger pro Nacht, „Kind 6–13 Jahre“ mit 50 % vom Preis, „Schüler/Studierende“ mit 10 € einmal. Die Ermäßigung zieht vom Preis der Person ab, nie unter 0 €. Wer einen Tarif zu Unrecht wählt: in der Liste der Anmeldungen bei der Person ändern.'),
@@ -1107,7 +1109,9 @@ function secRoomPlan() {
           catch (x) { toast(x.message, 6000); e.target.disabled = false; }
         } }, 'Vorschlag machen (' + without.length + ')')),
       help('Ordnet alle ohne Zimmer zu: Personen derselben Anmeldung und gewünschte Zimmerpartner zusammen, ' + (list.roomChoice ? 'in die gebuchte Zimmerart' : 'in irgendein freies Zimmer') +
-        ', zu schon eingeteilten Wunschpartnern. Alle anderen nach Geschlecht (nie gemischt) und möglichst nach Rauchen. Es wird erst gespeichert, wenn du den Vorschlag übernimmst – vorher kannst du jede Zuordnung ändern.'),
+        ', zu schon eingeteilten Wunschpartnern. ' + (list.askGender === false
+          ? 'Alle anderen kommen in freie Betten – das Geschlecht wird bei dieser Con nicht abgefragt, Personen ohne Angabe können also gemischt zusammenkommen. Bitte den Vorschlag prüfen.' + (list.askSmoker === false ? '' : ' Möglichst Nichtraucher zu Nichtrauchern.')
+          : 'Alle anderen nach Geschlecht (nie gemischt) und möglichst nach Rauchen.') + ' Es wird erst gespeichert, wenn du den Vorschlag übernimmst – vorher kannst du jede Zuordnung ändern.'),
       help('Zeichen: ♀️ weiblich, ♂️ männlich, ⚧️ divers, ? keine Angabe · 🚭 Nichtraucher, 🚬 Raucher.')) : null,
     without.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Noch ohne Zimmer (' + without.length + ')' }),
       el('div', { class: 'persons' }, without.map(p => el('div', { class: 'per' },
