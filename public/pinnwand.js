@@ -259,7 +259,7 @@
     return (archiveMode ? archive || [] : tables).filter(t => all || onDay(t, active))
       .filter(t => !filterFree || (t.status === 'offen' && free(t) > 0 && endOf(t) > Date.now() && !t.teilnehmer.some(p => p.me)))
       .filter(t => !filterMine || isMine(t))
-      .filter(t => !q || norm([t.spiel, t.raum, t.ersteller, t.mitleitung || '', t.beschreibung, ...t.teilnehmer.map(p => p.name)].join(' ')).includes(q))
+      .filter(t => !q || norm([t.spiel, t.raum, t.tisch || '', t.ersteller, t.mitleitung || '', t.beschreibung, ...t.teilnehmer.map(p => p.name)].join(' ')).includes(q))
       // Chronologisch: erst nach Tag (Do → So), dann Startzeit; 24:00 bleibt beim gewählten Tag.
       .sort(archiveMode ? (a,b) => b.startMs - a.startMs || a.spiel.localeCompare(b.spiel,'de')
                         : (a,b) => isOver(a) - isOver(b) || !!b.dauer - !!a.dauer || dayKeys.indexOf(a.tag) - dayKeys.indexOf(b.tag) || a.startMs - b.startMs || a.spiel.localeCompare(b.spiel,'de'));
@@ -430,8 +430,8 @@
   const readJson = (k, d) => { try { return JSON.parse(ls.get(k) || '') || d; } catch (_) { return d; } };
   const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
   const gDate = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  function calChanged(t){ const c = readJson(KEY_CAL, {})[t.id]; return !!c && (c.s !== t.startMs || c.r !== t.raum); }
-  function markCal(t){ const c = readJson(KEY_CAL, {}); c[t.id] = {s: t.startMs, r: t.raum}; ls.set(KEY_CAL, JSON.stringify(c)); }
+  function calChanged(t){ const c = readJson(KEY_CAL, {})[t.id]; return !!c && (c.s !== t.startMs || c.r !== t.raum || (c.p || '') !== (t.tisch || '')); }
+  function markCal(t){ const c = readJson(KEY_CAL, {}); c[t.id] = {s: t.startMs, r: t.raum, p: t.tisch || ''}; ls.set(KEY_CAL, JSON.stringify(c)); }
   async function openCal(t){
     if (live && !APP_URL) { try { APP_URL = await call('getAppUrl'); } catch (_) {} }
     $('cal-title').textContent = [t.spiel, DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr', whereOf(t)].filter(Boolean).join(' · ');
@@ -602,7 +602,7 @@
   const openCards = new Set((() => { try { return JSON.parse(sessionStorage.getItem(KEY_OPEN) || '[]'); } catch (_) { return []; } })());
   // Bei einer Suche öffnen sich nur Karten, deren Treffer in den Details steckt (Mitspieler, Kommentare, Hinweise) –
   // nicht mehr alle (Android füllte das Suchfeld teils automatisch, dann waren alle Karten offen).
-  const headMatch = t => norm([t.spiel, t.raum, t.ersteller, t.mitleitung || ''].join(' ')).includes(norm(query.trim()));
+  const headMatch = t => norm([t.spiel, t.raum, t.tisch || '', t.ersteller, t.mitleitung || ''].join(' ')).includes(norm(query.trim()));
   const cardOpen = t => openCards.has(t.id) || (searching() && !headMatch(t));
   // Lange „Hinweise zur Partie“ (z. B. Rollenspielrunden): erst ein paar Zeilen, dann „Ganzen Text zeigen“ – bleibt beim Neuzeichnen offen
   const notesOpen = new Set();
@@ -1101,7 +1101,7 @@
     copyFrom = t.id;
     const end = berlinParts(endOf(t)), mins = +end.hour * 60 + +end.minute, next = Math.ceil(mins / 30) * 30;
     const clock = next >= 24 * 60 ? '24:00' : String(Math.floor(next / 60)).padStart(2, '0') + ':' + String(next % 60).padStart(2, '0');
-    setRadio('tag', t.tag); $('uhrzeit').value = clock; syncQuick(); ensureRoom(t.raum); setRadio('raum', t.raum);
+    setRadio('tag', t.tag); $('uhrzeit').value = clock; syncQuick(); ensureRoom(t.raum); setRadio('raum', t.raum); fillSpots(t.tisch || ''); // gleicher Tisch, wenn er frei ist
     maxSp = Math.max(t.maxSpieler, t.anzahl); syncQuiz();
     if (t.own) { prefillWho('ersteller', t.ersteller); syncPinField('ersteller', 'ersteller-pin-f'); }
     $('mitspielen').checked = t.teilnehmer.some(p => nameKey(p.name) === nameKey($('ersteller').value));
@@ -1134,7 +1134,7 @@
     if (needLogin()) return;
     setJoinMode(!!wait, t);
     setTimeout(() => syncPinField('joinname', 'join-pin-f'), 0); $('joinpin').value = ''; $('joinnick').value = '';
-    joining = t.id; $('join-title').textContent = t.mittag ? lunchTitle(t) + (lunchTime(t) ? ' · Essen: ' + lunchTime(t) : '') : t.spiel+' · '+DAYS[t.tag]+', '+t.uhrzeit+' Uhr · '+t.raum; $('join-error').textContent = '';
+    joining = t.id; $('join-title').textContent = t.mittag ? lunchTitle(t) + (lunchTime(t) ? ' · Essen: ' + lunchTime(t) : '') : t.spiel+' · '+DAYS[t.tag]+', '+t.uhrzeit+' Uhr · '+[t.raum, t.tisch ? spotLabel(t.tisch) : ''].filter(Boolean).join(' · '); $('join-error').textContent = '';
     applyNameMode(); prefillWho('joinname', defaultName()); $('joincomment').value = '';
     const clash = t.mittag ? [] : tables.filter(x => x.id !== t.id && x.tag === t.tag && x.teilnehmer.some(p => p.me) && Math.abs(x.startMs - t.startMs) < 120*60000);
     $('join-warn').hidden = !clash.length;

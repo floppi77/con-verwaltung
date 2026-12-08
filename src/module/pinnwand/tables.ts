@@ -94,8 +94,10 @@ async function tableInput(env: Env, con: ConRow, r: Range, b: Record<string, unk
     if (endMs > r.endMs) fail(400, 'Die Con endet ' + when(r.endMs, r) + ' – das Dauerspiel bitte bis dahin enden lassen.');
     dur = Math.round((endMs - startMs) / 60e3);
   } else dur = F.duration ? duration(b.durationMin) : (current && !current.multi_day ? current.duration_min : DEFAULT_DURATION);
-  // Ein Tisch trägt zur selben Zeit nur eine Partie (Dauerspiele brauchen keinen festen Tisch und zählen nicht)
-  if (spot && !multi) {
+  // Ein Tisch trägt zur selben Zeit nur eine Partie (Dauerspiele brauchen keinen festen Tisch und zählen nicht).
+  // Beim Bearbeiten nur prüfen, wenn sich Tisch oder Zeit ändern – sonst blockiert ein Umzug der Orga harmlose Änderungen.
+  const moved = !current || spot !== (current.spot ?? '') || startMs !== current.start_ms || dur !== current.duration_min || !!current.multi_day;
+  if (spot && !multi && moved) {
     const busy = await env.DB.prepare("SELECT game, clock FROM game_tables WHERE con_id = ? AND spot = ? AND id != ? AND status != 'deleted' AND COALESCE(multi_day, 0) = 0 AND start_ms < ? AND start_ms + duration_min * 60000 > ? LIMIT 1")
       .bind(con.id, spot, current?.id ?? '', startMs + dur * 60e3, startMs).first<{ game: string; clock: string }>();
     if (busy) fail(409, (/^\d/.test(spot) ? 'Tisch ' + spot : '„' + spot + '“') + ' ist um diese Zeit schon belegt (' + busy.game + ' ab ' + busy.clock + ' Uhr). Bitte einen anderen Tisch wählen.');

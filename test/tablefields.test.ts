@@ -79,6 +79,15 @@ it('Tischliste: Feld „Tisch“ an/aus, Auswahl aus der Liste, belegt, Umbenenn
   expect((await call(C + 'orga/tische', { spots: [{ name: '2' }] }, T)).data.error).toMatch(/Am Tisch „Eins“ sind noch 2 Partien geplant/);
   expect((await call(C + 'orga/tische', { spots: [{ name: '2' }], moveTo: { from: 'Eins', to: '2' } }, T)).status).toBe(200);
   expect((await call(C + 'board')).data.tables.filter((x: any) => x.spot === '2').length).toBe(2);
+  // Nach dem Umzug: Partien überschneiden sich jetzt evtl. am selben Tisch – reine Textänderungen gehen trotzdem
+  const w = (await call(C + 'board')).data.tables.find((x: any) => x.game === 'Wingspan');
+  expect((await call(C + 'orga/tische', { spots: [{ name: '2' }, { name: '7' }] }, T)).status).toBe(200);
+  const r7 = await call(C + 'tables', { ...t, game: 'Ark Nova', clock: '16:30', spot: '7' }, { person: anna });
+  expect(r7.status).toBe(201);
+  expect((await call(C + 'orga/tische', { spots: [{ name: '2' }], moveTo: { from: '7', to: '2' } }, T)).status).toBe(200);
+  expect((await call(C + 'tables/' + r7.data.id + '/edit', { ...t, game: 'Ark Nova', clock: '16:30', spot: '2', description: 'mit Erweiterung' }, { person: anna })).status).toBe(200);
+  expect((await call(C + 'tables/' + r7.data.id + '/edit', { ...t, game: 'Ark Nova', clock: '17:00', spot: '2' }, { person: anna })).data.error).toMatch(/Tisch 2 ist um diese Zeit schon belegt \(Wingspan/);
+  expect(w.spot).toBe('2');
   // Kalender: Raum und Tisch als Ort
   const ics = await (await (exports as any).default.fetch('https://example.com/api/' + C + 'ics/' + r1.data.id)).text();
   expect(ics).toMatch(/LOCATION:Saal\\, 2/);
