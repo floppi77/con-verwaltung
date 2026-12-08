@@ -7,7 +7,7 @@ import { problems, textEditor } from './textbausteine.js';
 import { ALLERGEN_NOTE, recipeLibrary, scaleNote } from './verwaltung-rezepte.js';
 
 export function pinSections(k) {
-  const { $, el, api, rootApi, toast, help, field, sw, SLUG } = k;
+  const { $, el, api, rootApi, toast, help, field, sw, onOff, SLUG } = k;
   const rerender = () => k.render();
 
   /* ---------- Pinnwand-Daten (einmal laden, nach Änderungen neu) ---------- */
@@ -178,7 +178,11 @@ export function pinSections(k) {
         sw('Raum', 'Auswahl aus der Raumliste unten', () => f.room, v => { f.room = v; }),
         sw('Spieldauer', 'Aus: alle Partien gelten als ca. 2 Stunden', () => f.duration, v => { f.duration = v; }),
         sw('Hinweise zur Partie', 'Freitext, z. B. „mit Erweiterung“ oder die Beschreibung einer Rollenspielrunde (bis 1500 Zeichen)', () => f.description, v => { f.description = v; }),
-        sw('Dauerspiele für alle', 'Dauerspiele laufen über mehrere Tage (z. B. Schnitzeljagd, Kennenlern-Bingo) und stehen jeden Tag oben auf der Pinnwand. Aus: nur Orga und Admins dürfen sie eröffnen.', () => f.multiDayAll === true, v => { f.multiDayAll = v; }),
+        // Dauerspiele (über mehrere Tage, z. B. Schnitzeljagd) gibt es immer – der Schalter regelt nur, wer sie eröffnen darf
+        sw('Dauerspiele für alle', onOff(f.multiDayAll === true,
+          'Alle dürfen beim Tisch eröffnen ein Dauerspiel anlegen.',
+          'Nur Orga und Admins dürfen Dauerspiele eröffnen.'), () => f.multiDayAll === true, v => { f.multiDayAll = v; }),
+        help('Dauerspiele laufen über mehrere Tage (z. B. Schnitzeljagd, Kennenlern-Bingo) und stehen an jedem ihrer Tage oben auf der Pinnwand.'),
         // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
         [['extra', 'Z. B. „Tisch-Nr.“, wenn es keine Räume, aber nummerierte Tische gibt', 'z. B. Tisch-Nr.'], ['extra2', 'Z. B. „Sprache“ oder „Regeln erklärt?“', 'z. B. Sprache'], ['extra3', 'Z. B. „Level“ oder „Altersempfehlung“', 'z. B. Level']].map(([x, sub, ph], i) => {
           if (!f[x]) f[x] = { on: false, label: '', required: false };
