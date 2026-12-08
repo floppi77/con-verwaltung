@@ -13,13 +13,13 @@ import { qrSvg } from './qr';
  *    Einstellungen, Räume, Mitteilungen und Essensplan bleiben; die Con bleibt als leere Hülle bestehen.
  *  - Sensible Daten löschen (für direkt nach der Con): Gesundheitsdaten nach Art. 9 DSGVO (Allergien und Unverträglichkeiten,
  *    Ernährungsform, Rauchen, Hinweise aus Essensabfragen), freie Bemerkungen der Teilnehmenden (können Gesundheitsangaben
- *    enthalten) und weitere persönliche Angaben (Geschlecht, „unter 18“ mit Aufsichtsperson, Zimmerwunsch). Anmeldungen,
+ *    enthalten) und weitere persönliche Angaben (Geschlecht, „unter 18“ mit Aufsichtsperson, Zimmerwunsch, Tarif). Anmeldungen,
  *    Zahlungen, Zimmer und Pinnwand bleiben.
  *  - Private Nachrichten löschen: Tisch-Chats, Direktnachrichten, Flohmarkt-Nachrichten und Push-Abos. Tische, Personen,
  *    Flohmarkt-Angebote und Statistik bleiben.
  */
 /** Anmeldungs-Angaben, die „Sensible Daten löschen“ leert (Spalten von registrants). */
-const SENSITIVE = "allergies != '' OR diet != 'normal' OR smoker != '' OR gender != '' OR minor != 0 OR guardian != '' OR roommate_wish != ''";
+const SENSITIVE = "allergies != '' OR diet != 'normal' OR smoker != '' OR gender != '' OR minor != 0 OR guardian != '' OR roommate_wish != '' OR tariff_id != ''";
 const POLLS = 'poll_id IN (SELECT id FROM meal_polls WHERE con_id = ?)';
 const markDone = (env: Env, con: ConRow, key: string) =>
   env.DB.prepare(`UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.${key}', ?) WHERE id = ?`).bind(Date.now(), con.id);
@@ -92,7 +92,7 @@ export async function purgeRegistrations(req: Request, env: Env, con: ConRow) {
     env.DB.prepare("DELETE FROM cook_entries WHERE con_id = ? AND who LIKE 'r:%'").bind(con.id), // Koch-/Bestellangaben aus der Anmeldung
     env.DB.prepare('DELETE FROM registrants WHERE con_id = ? AND sort > 0').bind(con.id),
     env.DB.prepare(`UPDATE registrants SET nickname = '', email = NULL, days = '[]', lodging_type_id = NULL, lodging_id = NULL, meals = 0, diet = 'normal',
-      allergies = '', roommate_wish = '', person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}' WHERE con_id = ?`).bind(con.id),
+      allergies = '', roommate_wish = '', person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}', tariff_id = '' WHERE con_id = ?`).bind(con.id),
     env.DB.prepare(`UPDATE registrations SET token_hash = 'geloescht:' || id, note = '', orga_note = '', amount = 0, amount_override = NULL, paid_ms = NULL, paid_amount = NULL,
       access_sent_ms = 2, status = 'purged' WHERE con_id = ?`).bind(con.id), // nur noch Quelle für Einladungen: zählt nirgends als angemeldet
     env.DB.prepare('UPDATE reg_settings SET data = ?, updated_ms = ? WHERE con_id = ?').bind(JSON.stringify({ ...s, enabled: false, purgedMs: Date.now() }), Date.now(), con.id),
@@ -125,7 +125,7 @@ export async function purgeBoard(req: Request, env: Env, con: ConRow) {
 export async function purgeSensitive(req: Request, env: Env, con: ConRow) {
   await check(req, env, con);
   await env.DB.batch([
-    env.DB.prepare(`UPDATE registrants SET allergies = '', diet = 'normal', smoker = '', gender = '', minor = 0, guardian = '', roommate_wish = '' WHERE con_id = ? AND (${SENSITIVE})`).bind(con.id),
+    env.DB.prepare(`UPDATE registrants SET allergies = '', diet = 'normal', smoker = '', gender = '', minor = 0, guardian = '', roommate_wish = '', tariff_id = '' WHERE con_id = ? AND (${SENSITIVE})`).bind(con.id),
     env.DB.prepare("UPDATE registrations SET note = '' WHERE con_id = ? AND note != ''").bind(con.id),
     env.DB.prepare(`UPDATE meal_entries SET note = '', diet = 'normal' WHERE ${POLLS} AND (note != '' OR diet != 'normal')`).bind(con.id),
     markDone(env, con, 'sensitivePurgedMs'),

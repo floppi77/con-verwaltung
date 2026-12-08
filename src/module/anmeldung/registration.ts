@@ -42,6 +42,8 @@ export interface RegSettings {
   /** Preise in Cent, je Fall genau ein Feld: ohne Verpflegung (night, dayGuest) – bei „immer dabei“ inkl. Verpflegung –
    *  und bei „wählbar“ zusätzlich mit Verpflegung (nightMeals, dayGuestMeals). Je Zimmerart entsprechend price_night / price_night_meals. */
   prices: { dayGuest: number; dayGuestMeals: number; night: number; nightMeals: number };
+  /** Tarife/Ermäßigungen (frei benannt, beliebig viele, leer = keine): jede Person wählt bei der Anmeldung höchstens einen. */
+  tariffs: Tariff[];
   /** Plätze vergibt die Orga (Standard): neue Anmeldungen sind erst „eingegangen“; „auto“: sofort angemeldet bzw. Warteliste, wenn voll. */
   admission: 'orga' | 'auto';
   /** Wer darf sich anmelden? all = alle mit der Adresse, invite = nur mit Einladungslink,
@@ -57,6 +59,9 @@ export interface RegSettings {
   /** nur wirksam geladen, nie gespeichert: gibt es Pinnwand-Zugänge (Modul „Teilnehmer-Konten“)? Für Mailtexte. */
   boardAccess?: boolean;
 }
+/** Ein Tarif: Ermäßigung in Prozent vom Preis der Person oder als fester Betrag (Cent) – pro Nacht/Tag oder einmal. */
+export interface Tariff { id: string; label: string; kind: 'percent' | 'fixed'; amount: number; per: 'unit' | 'once'; hint: string }
+export const MAX_TARIFFS = 20;
 export const DEFAULT_CANCEL_NOTE = 'Danach ist eine Rückzahlung nicht garantiert.';
 export const REMIND_DAYS = [1, 2, 3, 7] as const;
 /** Erinnerungen als Liste: alte Einzelzahl (0 = keine) oder Liste; doppelte raus, absteigend (früheste Erinnerung zuerst). */
@@ -71,6 +76,7 @@ export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
   dayGuests: true, overnight: true, minors: true,
   meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
   prices: { dayGuest: 0, dayGuestMeals: 0, night: 0, nightMeals: 0 },
+  tariffs: [],
   admission: 'orga',
   access: 'all', publicFrom: '', remindDays: [2], freeCancelUntil: '', cancelNote: DEFAULT_CANCEL_NOTE,
 });
@@ -103,7 +109,7 @@ const REG_LABELS: Record<string, string> = {
   genderDiverse: 'Geschlecht „divers“', roommateWish: 'Wunsch-Zimmerpartner', askGender: 'Geschlecht abfragen', askSmoker: 'Rauchen abfragen', infoText: 'Infotext', privacyText: 'Datenschutzhinweis', paymentText: 'Zahlungsinfo', refPrefix: 'Kürzel Verwendungszweck',
   dayGuests: 'Tagesgäste', overnight: 'Übernachtung', minors: '„Unter 18“ abfragen', 'meals.offered': 'Verpflegung angeboten', 'meals.overnight': 'Verpflegung bei Übernachtung',
   'meals.dayGuests': 'Verpflegung für Tagesgäste', 'meals.veg': 'Vegetarisch', 'meals.vegan': 'Vegan', 'prices.dayGuest': 'Preis Tagesgast|€', 'prices.dayGuestMeals': 'Preis Tagesgast mit Verpflegung|€',
-  'prices.night': 'Preis pro Nacht|€', 'prices.nightMeals': 'Preis pro Nacht mit Verpflegung|€', admission: 'Plätze vergibt die Orga',
+  'prices.night': 'Preis pro Nacht|€', 'prices.nightMeals': 'Preis pro Nacht mit Verpflegung|€', tariffs: 'Tarife', admission: 'Plätze vergibt die Orga',
   access: 'Wer darf sich anmelden', publicFrom: 'Für alle offen ab', remindDays: 'Erinnerung (Tage vorher)', freeCancelUntil: 'Kostenlos stornieren bis', cancelNote: 'Danach gilt',
 };
 
@@ -128,6 +134,27 @@ const pick = <T extends string>(v: unknown, list: readonly T[], label: string): 
   if (!list.includes(s)) fail(400, label + ': ungültige Auswahl.');
   return s;
 };
+
+/** Tarife prüfen; eine schon vorhandene id bleibt (Umbenennen behält die Auswahl der Angemeldeten), sonst neue id. */
+function tariffsIn(v: unknown, old: Tariff[]): Tariff[] {
+  const a = Array.isArray(v) ? v : [];
+  if (a.length > MAX_TARIFFS) fail(400, 'Höchstens ' + MAX_TARIFFS + ' Tarife.');
+  const known = new Set(old.map(t => t.id)), seen = new Set<string>();
+  return a.map((x: Record<string, unknown>, i) => {
+    const label = line(x?.label, 40, 'einen Namen für Tarif ' + (i + 1));
+    if (seen.has(nameKey(label))) fail(400, 'Den Tarif „' + label + '“ gibt es zweimal.');
+    seen.add(nameKey(label));
+    const kind = pick(x.kind, ['percent', 'fixed'] as const, 'Tarif „' + label + '“');
+    const amount = kind === 'percent' ? Number(x.amount) : cents(x.amount, 'Tarif „' + label + '“');
+    if (kind === 'percent' && (!Number.isInteger(amount) || amount < 1 || amount > 100)) fail(400, 'Tarif „' + label + '“: bitte 1 bis 100 % angeben.');
+    if (kind === 'fixed' && !amount) fail(400, 'Tarif „' + label + '“: bitte einen Betrag angeben.');
+    const per = kind === 'percent' ? 'unit' : pick(x.per ?? 'unit', ['unit', 'once'] as const, 'Tarif „' + label + '“');
+    const id = typeof x.id === 'string' && known.has(x.id) ? x.id : crypto.randomUUID();
+    return { id, label, kind, amount, per, hint: line(x.hint, 120, 'den Hinweis', false) };
+  });
+}
+/** „−50 %“, „−5,00 € pro Nacht/Tag“, „−10,00 € einmal“ */
+export const tariffEffect = (t: Tariff) => t.kind === 'percent' ? '−' + t.amount + ' %' : '−' + euro(t.amount) + (t.per === 'once' ? ' einmal' : ' pro Nacht/Tag');
 
 export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: RegSettings): RegSettings {
   const m = (b.meals || {}) as Record<string, unknown>, p = (b.prices || {}) as Record<string, unknown>;
@@ -161,6 +188,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
       dayGuestMeals: cents(p.dayGuestMeals === undefined ? old.prices.dayGuestMeals : p.dayGuestMeals, 'Preis Tagesgast mit Verpflegung'),
       night: cents(p.night === undefined ? old.prices.night : p.night, 'Preis pro Nacht'),
       nightMeals: cents(p.nightMeals === undefined ? old.prices.nightMeals : p.nightMeals, 'Preis pro Nacht mit Verpflegung') },
+    tariffs: b.tariffs === undefined ? old.tariffs || [] : tariffsIn(b.tariffs, old.tariffs || []),
     admission: b.admission === undefined ? (old.admission === 'auto' ? 'auto' : 'orga') : b.admission === 'auto' ? 'auto' : 'orga',
     access: b.access === undefined ? old.access || 'all' : pick(b.access, ['all', 'invite', 'phase'] as const, 'Wer darf sich anmelden?'),
     publicFrom: b.publicFrom === undefined ? old.publicFrom || '' : stamp(b.publicFrom, 'Für alle offen ab'),
@@ -215,8 +243,9 @@ export function regWarnings(s: RegSettings, types: { beds: number; count: number
 
 /* ---------- Kosten ---------- */
 export interface CostType { id: string; name: string; price_night: number; price_night_meals: number }
-export interface CostPerson { stay: 'day' | 'night'; days: string[]; lodgingTypeId?: string | null; meals?: boolean }
-export interface CostLine { label: string; qty: number; unit: number; sum: number }
+export interface CostPerson { stay: 'day' | 'night'; days: string[]; lodgingTypeId?: string | null; meals?: boolean; tariffId?: string }
+/** tariff: Ermäßigungszeile (sum negativ) */
+export interface CostLine { label: string; qty: number; unit: number; sum: number; tariff?: boolean }
 
 /** Muss die Person Verpflegung haben, darf sie wählen, oder gibt es keine? */
 export function mealRule(s: RegSettings, stay: 'day' | 'night'): 'none' | 'optional' | 'required' {
@@ -228,7 +257,15 @@ export function mealRule(s: RegSettings, stay: 'day' | 'night'): 'none' | 'optio
 /** Ein Übernachtungspreis für alle: ohne Zimmerwahl immer, sonst wenn so eingestellt. */
 export const singleNightPrice = (s: Pick<RegSettings, 'roomChoice' | 'priceByType'>) => s.roomChoice === false || s.priceByType === false;
 
+/** Preis der Person mit Tarif: Ermäßigung als eigene Zeile, höchstens so viel wie der Preis (nie unter 0). */
 export function personCost(s: RegSettings, types: Map<string, CostType>, p: CostPerson): CostLine[] {
+  const base = basePersonCost(s, types, p), t = p.tariffId ? (s.tariffs || []).find(x => x.id === p.tariffId) : undefined;
+  if (!t || !base.length) return base;
+  const n = base[0].qty, sum = base.reduce((a, l) => a + l.sum, 0);
+  const off = Math.min(sum, t.kind === 'percent' ? Math.round(sum * t.amount / 100) : t.per === 'once' ? t.amount : n * t.amount);
+  return off > 0 ? [...base, { label: t.label + ' (' + tariffEffect(t) + ')', qty: 1, unit: -off, sum: -off, tariff: true }] : base;
+}
+function basePersonCost(s: RegSettings, types: Map<string, CostType>, p: CostPerson): CostLine[] {
   const n = p.days.length, rule = mealRule(s, p.stay), chosen = rule === 'optional' && !!p.meals;
   if (!n) return [];
   // „immer dabei“: der Preis enthält die Verpflegung; „wählbar“: eigener Preis mit Verpflegung
@@ -317,7 +354,7 @@ export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
   await env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms')
     .bind(con.id, JSON.stringify(s), Date.now()).run();
   // fürs Protokoll – Auswahlwerte so, wie sie in der Verwaltung heißen
-  const readable = (x: RegSettings) => ({ ...x, admission: x.admission !== 'auto', access: ACCESS_TXT[x.access] || x.access }) as unknown as Record<string, unknown>;
+  const readable = (x: RegSettings) => ({ ...x, tariffs: (x.tariffs || []).map(t => t.label + ' (' + tariffEffect(t) + ')').join(', ') || 'keine', admission: x.admission !== 'auto', access: ACCESS_TXT[x.access] || x.access }) as unknown as Record<string, unknown>;
   noteChanges(env, readable(old), readable(s), REG_LABELS);
   return getRegAdmin(req, env, con);
 }

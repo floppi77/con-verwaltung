@@ -56,6 +56,10 @@
 .money{position:relative}
 .money input{padding-right:34px!important;text-align:right}
 .money::after{content:"€";position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:600}
+.tariff{border-top:1px solid var(--border);padding-top:12px;margin-top:4px}
+.tariff-amt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tariff-amt>.money,.tariff-amt>input{flex:1 1 110px;min-width:0}
+.tariff-amt>select{width:auto!important;flex:1 1 150px}
 .switch{display:flex;align-items:center;gap:14px;min-height:52px;padding:8px 0;cursor:pointer}
 .switch span{flex:1;display:grid;gap:2px}
 .switch b{font-size:15px}

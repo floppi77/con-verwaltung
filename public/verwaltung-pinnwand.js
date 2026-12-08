@@ -998,7 +998,7 @@ export function pinSections(k) {
             el('li', null, el('b', { text: 'Gesundheitsdaten (Art. 9 DSGVO, besonders geschützt): ' }),
               'Allergien und Unverträglichkeiten, die Ernährungsform (vegetarisch/vegan – sie kann auf Gesundheit oder eine religiöse oder weltanschauliche Überzeugung schließen lassen, die ebenfalls unter Art. 9 fällt), ob jemand raucht, und Hinweise aus den Essensabfragen der Pinnwand.'),
             el('li', null, el('b', { text: 'Bemerkungen der Teilnehmenden an die Orga: ' }), 'freier Text – darin stehen oft Gesundheitsangaben (z. B. Rollstuhl, Medikamente, Schwangerschaft).'),
-            el('li', null, el('b', { text: 'Weitere persönliche Angaben: ' }), 'Geschlecht, „unter 18“ mit Aufsichtsperson, Wunsch-Zimmerpartner.'))),
+            el('li', null, el('b', { text: 'Weitere persönliche Angaben: ' }), 'Geschlecht, „unter 18“ mit Aufsichtsperson, Wunsch-Zimmerpartner, der gewählte Tarif (z. B. „ermäßigt“ – kann auf Schwerbehinderung oder Einkommen schließen lassen; der Betrag bleibt).'))),
         keep: 'Anmeldungen mit Namen, Tagen, Zimmer, Essen ja/nein, Beträge und Zahlungsstand, die Pinnwand. Auch die Notizen der Orga bleiben – schreibt dort am besten keine Gesundheitsangaben hinein.',
         count: [plural(S.persons, 'Person', 'Personen') + ' mit Angaben', S.notes ? plural(S.notes, 'Bemerkung', 'Bemerkungen') : '', S.polls ? plural(S.polls, 'Antwort', 'Antworten') + ' aus Essensabfragen' : ''] },
       { id: 'nachrichten', no: 2, title: 'Private Nachrichten löschen', when: 'Direkt nach der Con – nach der Con schreibt niemand mehr am Tisch.',

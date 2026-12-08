@@ -25,7 +25,8 @@ Wir organisieren mit dieser App die {Con} ({Con-Datum}) in [Ort]: deine Anmeldun
 **Bei der Anmeldung** (für dich und deine Begleitpersonen):
 - Vorname, Nachname, Nickname (freiwillig), E-Mail-Adresse (für Begleitpersonen freiwillig)
 - Tagesgast oder Übernachtung, deine Tage bzw. Nächte, Zimmerart, Zimmerwunsch, zugeteiltes Zimmer
-- bei Übernachtung: Geschlecht (weiblich, männlich[, divers]) und – freiwillig – ob du rauchst; beides nur für die Zimmerverteilung
+- bei Übernachtung[, falls wir danach fragen]: Geschlecht (weiblich, männlich[, divers]) und – freiwillig – ob du rauchst; beides nur für die Zimmerverteilung
+- [falls ihr Tarife anbietet:] den Tarif, den du wählst (z. B. [Vereinsmitglied, Kind, ermäßigt]) – nur für den Preis
 - Verpflegung, Ernährungsform (normal, vegetarisch, vegan), ggf. deine Antwort, ob du zu einzelnen Mahlzeiten mitisst (z. B. Mittag am letzten Tag), [bei Selbstversorger-Cons: ob du mitkochst und was bzw. was du mitbestellst,] und – freiwillig – Allergien und Unverträglichkeiten
 - deine Bemerkung an die Orga, Betrag, Verwendungszweck, ob bezahlt ist bzw. ob du als Helfer kostenlos dabei bist, nach einer Stornierung ob und wie viel zurückgezahlt wurde, ob du vor Ort angekommen bist
 - Notizen der Orga zu deiner Anmeldung
@@ -38,7 +39,7 @@ Wir organisieren mit dieser App die {Con} ({Con-Datum}) in [Ort]: deine Anmeldun
 **Auf der Spieltisch-Pinnwand** (wenn du sie nutzt):
 - dein Vor- und Nachname (damit dich die Pinnwand wiedererkennt) und freiwillig ein Nickname; angezeigt werden nur dein Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“) und der Nickname. [Falls ihr „nur Nicknamen“ eingestellt habt: Auf der Pinnwand gibst du nur einen Nickname an; Vor- und Nachname werden dort nicht abgefragt.]
 - ohne Konto eine 4-stellige PIN (nur verschlüsselt gespeichert) und freiwillig eine E-Mail-Adresse für „PIN vergessen“
-- an welchen Spieltischen du teilnimmst oder auf der Warteliste stehst, Tische, die du eröffnest, deine Kommentare und Nachrichten im Tisch-Chat, Flohmarkt und Direktnachrichten, mitgebrachte Spiele, Antworten auf Essensabfragen [bei Selbstversorger-Cons: ob du mitkochst und was bzw. was du mitbestellst]
+- an welchen Spieltischen du teilnimmst oder auf der Warteliste stehst, Tische, die du eröffnest, deine Kommentare und Nachrichten im Tisch-Chat, Flohmarkt und Direktnachrichten, mitgebrachte Spiele, Spiele, die du dir wünschst oder bei denen du „will ich auch“ angibst, Antworten auf Essensabfragen [bei Selbstversorger-Cons: ob du mitkochst und was bzw. was du mitbestellst]
 - wenn du Benachrichtigungen einschaltest: eine technische Adresse deines Browsers für Push-Nachrichten
 
 **Technisch:**
@@ -72,7 +73,7 @@ Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
 
 ### Wie lange wir speichern
 
-- **Sensible Angaben** – Allergien und Unverträglichkeiten, Ernährungsform, Rauchen, Hinweise aus Essensabfragen, deine Bemerkung an die Orga, Geschlecht, „unter 18“ mit Aufsichtsperson und Zimmerwunsch – löschen wir [kurz, spätestens 2 Wochen] nach der Con, die am {Enddatum} endet; danach braucht sie niemand mehr.
+- **Sensible Angaben** – Allergien und Unverträglichkeiten, Ernährungsform, Rauchen, Hinweise aus Essensabfragen, deine Bemerkung an die Orga, Geschlecht, „unter 18“ mit Aufsichtsperson, Zimmerwunsch und [falls ihr Tarife anbietet:] der gewählte Tarif – löschen wir [kurz, spätestens 2 Wochen] nach der Con, die am {Enddatum} endet; danach braucht sie niemand mehr.
 - **Private Nachrichten** auf der Pinnwand (Tisch-Chat, Direktnachrichten, Flohmarkt-Nachrichten) und Push-Abos löschen wir [spätestens 2 Wochen] nach der Con.
 - **Die übrigen Anmeldedaten** löschen wir spätestens [3] Monate nach der Con.
 - **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].

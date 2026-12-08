@@ -26,7 +26,7 @@ interface Reg { id: string; con_id: string; ref_no: number; email: string; statu
   paid_ms: number | null; paid_amount: number | null; invite_ok: number; consent_ms: number | null; created_ms: number; helper: number; refund_ms: number | null; refund_amount: number | null }
 interface Person { id: string; registration_id: string; con_id: string; sort: number; first_name: string; last_name: string; nickname: string; email: string | null; stay: string; days: string;
   lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null;
-  minor: number; guardian: string; account_id: string | null; gender: string; smoker: string; meal_answers: string; username_wish: string }
+  minor: number; guardian: string; account_id: string | null; gender: string; smoker: string; meal_answers: string; username_wish: string; tariff_id: string }
 
 const all = async <T>(env: Env, sql: string, ...v: unknown[]) => (await env.DB.prepare(sql).bind(...v).all<T>()).results;
 const marks = (n: number) => Array(n).fill('?').join(', ');
@@ -101,6 +101,7 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     if (p.stay === 'night') { row('  Zimmerart', p.lodging_type_id ? types.get(p.lodging_type_id) : ''); row('  Zimmer', p.lodging_id ? rooms.get(p.lodging_id) : ''); row('  Zimmerwunsch', p.roommate_wish); }
     row('  Verpflegung', p.meals ? 'ja' : 'nein'); row('  Ernährungsform', DI[p.diet] || p.diet); row('  Allergien und Unverträglichkeiten', p.allergies);
     if (p.stay === 'night') { row('  Geschlecht', GENDER[p.gender] || ''); row('  Rauchen', SMOKER[p.smoker] || ''); }
+    if (p.tariff_id) row('  Tarif/Ermäßigung', (c && (await loadRegSettings(env, c)).tariffs?.find(t => t.id === p.tariff_id)?.label) || '(Tarif inzwischen gelöscht)');
     row('  Unter 18', p.minor ? 'ja, Aufsichtsperson: ' + (p.guardian || '–') : 'nein');
     const ans = Object.entries(JSON.parse(p.meal_answers || '{}') as Record<string, boolean>);
     if (ans.length && c) { const lb = await slotLabel(c); L.push('  Antworten zu Mahlzeiten: ' + ans.map(([k, v]) => (lb.get(k) || 'Mahlzeit') + ' – ' + (v ? 'ja' : 'nein')).join('; ')); }
@@ -116,7 +117,7 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     row('Bezahlt', r.paid_ms ? 'ja, am ' + when(r.paid_ms) + (r.paid_amount != null ? ' (' + euro(r.paid_amount) + ')' : '') : 'nein');
     if (r.refund_ms) row('Zurückgezahlt', when(r.refund_ms) + (r.refund_amount != null ? ' (' + euro(r.refund_amount) + ')' : ''));
     row('Deine Bemerkung an die Orga', r.note); row('Notiz der Orga zu deiner Anmeldung', r.orga_note);
-    if (cs.sensitivePurgedMs) L.push('Sensible Angaben (z. B. Allergien, Ernährungsform, Rauchen, Bemerkung) wurden am ' + when(cs.sensitivePurgedMs) + ' gelöscht.');
+    if (cs.sensitivePurgedMs) L.push('Sensible Angaben (z. B. Allergien, Ernährungsform, Rauchen, Tarif, Bemerkung) wurden am ' + when(cs.sensitivePurgedMs) + ' gelöscht.');
     let i = 0;
     for (const p of persons.filter(x => x.registration_id === r.id)) await personBlock(p, c, p.sort === 0 ? 'Du' : 'Begleitperson ' + (++i), r.email);
   }

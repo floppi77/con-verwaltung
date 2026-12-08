@@ -8,7 +8,7 @@ import { multiline, nameKey } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
 import { mailBudget, mailCfg, sendMail } from '../../mail';
 import { datePlus, whenText } from '../../tz';
-import { cents, euro, loadRegSettings, mealRule } from './registration';
+import { cents, euro, loadRegSettings, mealRule, registrationCost, tariffEffect } from './registration';
 import { cancelText, withTexts } from '../../textvars';
 import { cancelFreeNow, cancelPolicy, refundOf } from './signup';
 
@@ -22,7 +22,7 @@ const STATUS = ['pending', 'confirmed', 'waitlist', 'ghost', 'cancelled'] as con
 interface Reg { id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
   paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number; access_sent_ms?: number | null; helper?: number; invite_id?: string | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
 interface Per { id: string; registration_id: string; sort: number; first_name: string; last_name: string; nickname: string; email: string | null; stay: string; days: string;
-  lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null; person_id: string | null; minor: number; guardian: string; gender: string; smoker: string; meal_answers: string }
+  lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null; person_id: string | null; minor: number; guardian: string; gender: string; smoker: string; meal_answers: string; tariff_id: string }
 
 async function loadAll(env: Env, con: ConRow) {
   const [regs, pers, types, rooms, board] = await Promise.all([
@@ -42,6 +42,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
   const [s, d, accts] = await Promise.all([loadRegSettings(env, con), loadAll(env, con), accountsOfCon(env, con.id)]);
   const statusOf = new Map(d.regs.map(r => [r.id, r.status]));
   const typeName = new Map(d.types.map(t => [t.id, t.name])), roomLabel = new Map(d.rooms.map(r => [r.id, r.label]));
+  const tariffName = new Map((s.tariffs || []).map(t => [t.id, t.label + ' (' + tariffEffect(t) + ')']));
   const boardName = new Map(d.board.map(b => [b.id, b.name + (b.nickname ? ' (' + b.nickname + ')' : '')]));
   const byReg = new Map<string, Per[]>();
   for (const p of d.pers) { if (!byReg.has(p.registration_id)) byReg.set(p.registration_id, []); byReg.get(p.registration_id)!.push(p); }
@@ -50,6 +51,8 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     lodgingTypeId: p.lodging_type_id, typeName: p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', lodgingId: p.lodging_id, roomLabel: p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
     meals: !!p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommate_wish, checkedInMs: p.checked_in_ms, minor: !!p.minor, guardian: p.guardian || '',
     gender: p.gender || '', smoker: p.smoker || '', mealAnswers: JSON.parse(p.meal_answers || '{}'),
+    // Tarif: id und Name (gelöschter Tarif: „(gelöscht)“ – der Betrag bleibt, wie er war)
+    tariffId: p.tariff_id || '', tariffLabel: p.tariff_id ? tariffName.get(p.tariff_id) || '(gelöschter Tarif)' : '',
     board: p.person_id ? boardName.get(p.person_id) || null : null, boardId: p.person_id,
     account: accts.get(p.id) || null,
   });
@@ -78,6 +81,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     accessOpen: d.regs.filter(x => x.access_sent_ms === 1 && x.status === 'confirmed' && (x.paid_ms !== null || (x.amount_override ?? x.amount) === 0)).length, // gelöschte haben 2
     registrations,
     maxDayGuests: s.maxDayGuests, roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
+    tariffs: (s.tariffs || []).map(t => ({ id: t.id, label: t.label, effect: tariffEffect(t) })),
     mealQuestions: await signupPolls(env, con, false),
     lodgingTypes: d.types.map(t => ({ id: t.id, name: t.name, short: t.short, beds: t.beds, booked: booked.get(t.id) || 0,
       rooms: d.rooms.filter(x => x.type_id === t.id).map(x => ({ id: x.id, label: x.label, used: used.get(x.id) || 0, beds: x.beds, maxBeds: x.max_beds })) })),
@@ -411,15 +415,30 @@ export async function deleteAllergy(req: Request, env: Env, con: ConRow) {
   return json({ ok: true });
 }
 export const GENDER: Record<string, string> = { m: 'männlich', w: 'weiblich', d: 'divers' }, SMOKER: Record<string, string> = { nein: 'Nichtraucher', ja: 'Raucher' };
-/** Orga: Geschlecht und Rauchen einer Person nachtragen oder ändern (z. B. bei älteren Anmeldungen ohne Angabe). */
+/** Orga: Geschlecht, Rauchen und Tarif einer Person nachtragen oder ändern (z. B. bei älteren Anmeldungen ohne Angabe).
+ *  Ein anderer Tarif rechnet den Betrag der Anmeldung neu (wie beim Ändern durch die Person) – außer bei festem Betrag (Helfer, von Hand). */
 export async function personFacts(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
   const p = await perRow(env, con, id), b = await readBody(req);
   const gender = b.gender === undefined ? p.gender : String(b.gender), smoker = b.smoker === undefined ? p.smoker : String(b.smoker);
   if (!['', 'm', 'w', 'd'].includes(gender)) fail(400, 'Geschlecht: ungültige Auswahl.');
   if (!['', 'nein', 'ja'].includes(smoker)) fail(400, 'Rauchen: ungültige Auswahl.');
-  await env.DB.prepare('UPDATE registrants SET gender = ?, smoker = ? WHERE id = ?').bind(gender, smoker, p.id).run();
-  return json({ ok: true });
+  if (b.tariffId === undefined || String(b.tariffId) === (p.tariff_id || '')) {
+    await env.DB.prepare('UPDATE registrants SET gender = ?, smoker = ? WHERE id = ?').bind(gender, smoker, p.id).run();
+    return json({ ok: true });
+  }
+  const s = await loadRegSettings(env, con), tariffId = String(b.tariffId);
+  if (tariffId && !(s.tariffs || []).some(t => t.id === tariffId)) fail(400, 'Diesen Tarif gibt es nicht (mehr).');
+  await env.DB.prepare('UPDATE registrants SET gender = ?, smoker = ?, tariff_id = ? WHERE id = ?').bind(gender, smoker, tariffId, p.id).run();
+  const reg = (await env.DB.prepare('SELECT amount, amount_override FROM registrations WHERE id = ?').bind(p.registration_id).first<{ amount: number; amount_override: number | null }>())!;
+  if (reg.amount_override !== null) return json({ ok: true, amountText: euro(reg.amount_override), fixed: true });
+  const [types, pers] = await Promise.all([
+    env.DB.prepare('SELECT id, name, price_night, price_night_meals FROM lodging_types WHERE con_id = ?').bind(con.id).all<{ id: string; name: string; price_night: number; price_night_meals: number }>(),
+    env.DB.prepare('SELECT stay, days, lodging_type_id, meals, tariff_id FROM registrants WHERE registration_id = ? ORDER BY sort').bind(p.registration_id).all<{ stay: 'day' | 'night'; days: string; lodging_type_id: string | null; meals: number; tariff_id: string }>(),
+  ]);
+  const amount = registrationCost(s, new Map(types.results.map(t => [t.id, t])), pers.results.map(x => ({ stay: x.stay, days: JSON.parse(x.days || '[]'), lodgingTypeId: x.lodging_type_id, meals: !!x.meals, tariffId: x.tariff_id }))).total;
+  await env.DB.prepare('UPDATE registrations SET amount = ?, updated_ms = ? WHERE id = ?').bind(amount, Date.now(), p.registration_id).run();
+  return json({ ok: true, amountText: euro(amount), changed: amount !== reg.amount });
 }
 export async function checkIn(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
@@ -555,12 +574,12 @@ export async function regCsv(req: Request, env: Env, con: ConRow) {
   const DI: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
   const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const rows = [['Nummer', 'Status', 'Angemeldet am', 'Vorname', 'Nachname', 'Nickname', 'E-Mail', 'Art', 'Tage/Nächte', 'Zimmerart', 'Zimmer', 'Essen', 'Ernährung', 'Allergien',
-    'Zimmerwunsch', 'Geschlecht', 'Rauchen', ...qSlots.map(x => x.label), 'Unter 18', 'Aufsichtsperson', 'Helfer (ohne Kosten)', 'Betrag Anmeldung', 'Bezahlt', 'Bemerkung', 'Orga-Bemerkung', 'Einladungen ok']];
+    'Zimmerwunsch', 'Geschlecht', 'Rauchen', ...(s.tariffs?.length || d.pers.some(p => p.tariff_id) ? ['Tarif'] : []), ...qSlots.map(x => x.label), 'Unter 18', 'Aufsichtsperson', 'Helfer (ohne Kosten)', 'Betrag Anmeldung', 'Bezahlt', 'Bemerkung', 'Orga-Bemerkung', 'Einladungen ok']];
   for (const p of d.pers) {
     const r = reg.get(p.registration_id)!, first = p.sort === 0;
     rows.push([refOf(s.refPrefix, r.ref_no), ST[r.status] || r.status, whenText(r.created_ms, con.time_zone), p.first_name, p.last_name, p.nickname, p.email || (first ? r.email : ''),
       p.stay === 'night' ? 'Übernachtung' : 'Tagesgast', JSON.parse(p.days).join(', '), p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
-      p.meals ? 'ja' : 'nein', DI[p.diet] ?? p.diet, p.allergies, p.roommate_wish, GENDER[p.gender] || '', SMOKER[p.smoker] || '', ...qSlots.map(x => { const v = (JSON.parse(p.meal_answers || '{}') as Record<string, boolean>)[x.id]; return v === true ? 'ja' : v === false ? 'nein' : ''; }), p.minor ? 'ja' : '', p.guardian, r.helper ? 'ja' : '',
+      p.meals ? 'ja' : 'nein', DI[p.diet] ?? p.diet, p.allergies, p.roommate_wish, GENDER[p.gender] || '', SMOKER[p.smoker] || '', ...(s.tariffs?.length || d.pers.some(p => p.tariff_id) ? [p.tariff_id ? (s.tariffs || []).find(t => t.id === p.tariff_id)?.label || '(gelöschter Tarif)' : ''] : []), ...qSlots.map(x => { const v = (JSON.parse(p.meal_answers || '{}') as Record<string, boolean>)[x.id]; return v === true ? 'ja' : v === false ? 'nein' : ''; }), p.minor ? 'ja' : '', p.guardian, r.helper ? 'ja' : '',
       first ? ((r.amount_override ?? r.amount) / 100).toFixed(2).replace('.', ',') : '', first ? (r.paid_ms ? 'ja' : 'nein') : '', first ? r.note : '', first ? r.orga_note : '', first ? (r.invite_ok ? 'ja' : 'nein') : '']);
   }
   const csv = '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n') + '\r\n';

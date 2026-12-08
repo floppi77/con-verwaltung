@@ -2,6 +2,18 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.43.0 – Dezember 2026
+
+Wünsche aus GitHub (Issues #5–#9). **Datenbank-Migration 0039** (wird beim Update von selbst angewendet).
+
+- **Tarife und Ermäßigungen (#7):** Unter Anmeldung einrichten › Verpflegung & Preise legt ihr beliebig viele Tarife an (bis 20), frei benannt – je Tarif eine Ermäßigung in Prozent oder als fester Betrag pro Nacht/Tag bzw. einmal, dazu ein optionaler Hinweis. Beispiele: „Vereinsmitglied“ 5 € weniger pro Nacht, „Kind 6–13 Jahre“ 50 %. Bei der Anmeldung wählt jede Person „Normalpreis“ oder einen Tarif; die Ermäßigung steht als eigene Zeile in den Kosten (nie unter 0 €). In der Anmeldungsliste steht der Tarif bei der Person und lässt sich ändern – der Betrag wird dann neu berechnet (außer er ist von Hand festgelegt). Auch in CSV, Datenauskunft und Protokoll; „Sensible Daten löschen“ leert ihn. Wer keine Tarife braucht, lässt die Liste leer.
+- **Halb-/Vollpension:** Der Hinweis bei den Zimmerarten erklärt, wie es geht – je Verpflegung eine eigene Zimmerart, z. B. „Haus 1 · DZ · HP“ und „Haus 1 · DZ · VP“.
+- **Geschlecht und Rauchen abfragen (#6)** lässt sich abschalten (nur Admins, Anmeldung einrichten › Übernachtung & Zimmer). Aus: Die Felder fehlen in der Anmeldung, neu wird nichts gespeichert – sinnvoll, wenn ihr nie Fremde zusammen in ein Zimmer legt. Die Rauchen-Frage erklärt jetzt, wofür sie da ist: nicht für Raucherzimmer, sondern zum Schutz von Nichtrauchern – auch die Kleidung von Rauchern riecht im Zimmer.
+- **Dauerspiele (#8):** Ein Tisch kann über mehrere Tage laufen (z. B. Kennenlern-Bingo, Schnitzeljagd, Kampagne): „Dauerspiel über mehrere Tage“ mit Ende an Tag und Uhrzeit. Er steht an jedem seiner Tage oben unter „Über mehrere Tage“ und zählt nicht als Überschneidung. Eröffnen dürfen Orga und Admins – oder alle mit „Dauerspiele für alle“ (Verwaltung › Pinnwand).
+- **Wunschspiele (#9, neues Modul):** Unter Spiele › Wünsche wünschen sich Teilnehmende Spiele, andere stimmen mit „will ich auch“ zu. Bringt jemand das Spiel mit, wandern die Stimmen in die Heatmap des mitgebrachten Spiels, der Wunsch verschwindet, und wer es sich gewünscht hat, bekommt eine Push-Nachricht.
+- **Hinweise zur Partie (#5)** dürfen jetzt 1500 Zeichen lang sein (Tisch und Schnellauswahl). Auf der Karte werden lange Texte nach fünf Zeilen gekürzt („Ganzen Text zeigen“), das Eingabefeld wächst beim Schreiben mit.
+- **Datenschutz-Vorlage:** Geschlecht/Rauchen „falls wir danach fragen“, Tarif und Wunschspiele ergänzt.
+
 ## 0.42.4 – Dezember 2026
 
 - **Anmeldeseite im Entwurf:** Admins (und die Orga) sahen beim Öffnen der Anmeldeseite einer noch nicht veröffentlichten Con nur „Anmeldung nicht verfügbar“ – die Seite schickte den Zugang beim Laden nicht mit. Jetzt lässt sich das Formular vor dem Veröffentlichen ansehen; Gäste sehen den Entwurf weiter nicht.

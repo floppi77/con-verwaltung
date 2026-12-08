@@ -69,12 +69,22 @@ let form = null;     // bearbeitete Eingaben
 let invite = null;   // Vorbelegung aus einem Einladungslink
 let inviteTok = '';  // Schlüssel dieses Links (Helfer-Einladung: kostenlos)
 const token = () => store.get();
-const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', usernameWish: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '', minor: false, guardian: '', gender: '', smoker: '', mealAnswers: {}, cookOffers: {} });
+const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', usernameWish: '', email: '', stay: F.overnight ? 'night' : 'day', days: null, lodgingTypeId: '', meals: true, diet: 'normal', allergies: '', roommateWish: '', minor: false, guardian: '', gender: '', smoker: '', tariffId: '', mealAnswers: {}, cookOffers: {} });
 const rule = stay => F.meals[stay === 'night' ? 'night' : 'day'];
 const daysFor = stay => stay === 'night' ? F.nights : F.days;
 
 /* ---------- Kosten (wie auf dem Server; maßgeblich ist der Server) ---------- */
+/** „−50 %“, „−5,00 € pro Nacht/Tag“, „−10,00 € einmal“ */
+const tariffEffect = t => t.kind === 'percent' ? '−' + t.amount + ' %' : '−' + euro(t.amount) + (t.per === 'once' ? ' einmal' : ' pro Nacht/Tag');
+/** Mit Tarif: Ermäßigung als eigene Zeile, höchstens so viel wie der Preis. */
 function personCost(p) {
+  const base = basePersonCost(p), t = p.tariffId && (F.tariffs || []).find(x => x.id === p.tariffId);
+  if (!t || !base.length) return base;
+  const n = (p.days || daysFor(p.stay)).length, sum = base.reduce((a, l) => a + l[1], 0);
+  const off = Math.min(sum, t.kind === 'percent' ? Math.round(sum * t.amount / 100) : t.per === 'once' ? t.amount : n * t.amount);
+  return off > 0 ? [...base, [t.label + ' (' + tariffEffect(t) + ')', -off]] : base;
+}
+function basePersonCost(p) {
   const n = (p.days || daysFor(p.stay)).length, r = rule(p.stay), chosen = r === 'optional' && p.meals;
   if (!n) return [];
   // „immer dabei“: Preis inkl. Verpflegung; „wählbar“: eigener Preis mit Verpflegung
@@ -122,7 +132,7 @@ async function start() {
 /* ---------- Formular ---------- */
 function showForm(edit) {
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true,
-    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
+    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', tariffId: p.tariffId || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
     : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   renderForm(edit);
@@ -270,6 +280,7 @@ function personEl(p, i) {
         t.available ? null : el('small', { class: 'full', text: 'ausgebucht – Warteliste' })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer.' }),
       F.roommateWish === false ? null : field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'optional')) : null,
     p.stay === 'night' ? roomFacts(p, i) : null,
+    tariffEl(p, i),
     r === 'none' ? null : el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Verpflegung' }),
       r === 'required' ? el('p', { class: 'help', text: p.stay === 'night' ? 'Verpflegung ist bei der Übernachtung dabei.' : 'Für Tagesgäste ist Verpflegung dabei.' })
         : el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Mit Verpflegung' }), el('small', { text: 'Mahlzeiten an den gewählten Tagen' })),
@@ -315,6 +326,18 @@ function mealQuestionsEl(p, i, rerender) {
         el('label', null, el('input', { type: 'radio', name: 'mq' + i + sl.id, checked: p.mealAnswers[sl.id] === v, onchange: () => { p.mealAnswers[sl.id] = v; if (!v && p.cookOffers) p.cookOffers[sl.id] = null; if (mode === 'kochen' || mode === 'bestellen') rerender(); } }), i && v ? 'Ja, isst mit' : t))),
       hint, extra);
   });
+}
+/** Tarif/Ermäßigung (nur wenn die Orga welche anlegt): Normalpreis oder genau ein Tarif. */
+function tariffEl(p, i) {
+  const ts = F.tariffs || [];
+  if (!ts.length) return null;
+  if (p.tariffId && !ts.some(t => t.id === p.tariffId)) p.tariffId = '';
+  return el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Tarif' }),
+    el('div', { class: 'rooms-pick', role: 'radiogroup', 'aria-label': 'Tarif' + (i ? ' – ' + (p.firstName || 'Person ' + (i + 1)) : '') },
+      [{ id: '', label: 'Normalpreis', hint: '' }].concat(ts).map(t => el('label', null,
+        el('input', { type: 'radio', name: 'tariff' + i, value: t.id, checked: (p.tariffId || '') === t.id, onchange: () => { p.tariffId = t.id; refreshCost(); } }),
+        el('span', null, el('b', { text: t.label }), t.id || t.hint ? el('small', { text: [t.id ? tariffEffect(t) : '', t.hint].filter(Boolean).join(' · ') }) : null)))),
+    el('p', { class: 'help', text: 'Wähle einen Tarif nur, wenn er auf ' + (i ? 'diese Person' : 'dich') + ' zutrifft – die Orga kann einen Nachweis verlangen.' }));
 }
 /** Für die Zimmerverteilung (nur bei Übernachtung): Geschlecht (Pflicht, „divers“ nur wenn angeboten) und Rauchen (freiwillig). */
 const GENDER = { w: 'weiblich', m: 'männlich', d: 'divers' }, SMOKER = { nein: 'Nichtraucher', ja: 'Raucher' };
@@ -435,12 +458,13 @@ function showMine(o = {}) {
         p.stay === 'night' && p.smoker ? [el('dt', { text: 'Rauchen' }), el('dd', { text: SMOKER[p.smoker] || '' })] : null,
         ...(F.mealQuestions || []).flatMap(q => q.slots.filter(sl => p.mealAnswers && sl.id in p.mealAnswers).map(sl => [el('dt', { text: q.slots.length > 1 ? ({ ganztag: 'Essen', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' })[sl.meal] + ' ' + new Date(sl.day + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }) : q.title }), el('dd', { text: (p.mealAnswers[sl.id] ? 'isst mit' : 'isst nicht mit') + (p.cookOffers && sl.id in p.cookOffers ? (cookMode(sl) === 'bestellen' ? ' · bestellt: ' : ' · kocht mit') + (p.cookOffers[sl.id] ? (cookMode(sl) === 'bestellen' ? '' : ': ') + p.cookOffers[sl.id] : '') : '') + (q.editUntilMs ? ' (änderbar bis ' + q.editUntilText + ')' : '') })])),
         p.minor ? [el('dt', { text: 'Unter 18' }), el('dd', { text: 'Aufsicht: ' + p.guardian })] : null,
+        p.tariffId ? [el('dt', { text: 'Tarif' }), el('dd', { text: ((F.tariffs || []).find(t => t.id === p.tariffId) || { label: 'gelöscht' }).label })] : null,
         p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
     m.boardOk && (F.boardOpen !== false || m.paid || m.amount === 0) ? boardCard(m) : null,
     m.status !== 'cancelled' ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Kosten' }),
       m.helper ? el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei – kostenlos, du musst nichts überweisen.' })) : el('div', { class: 'cost' },
-        m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: p.firstName + ': ' + l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty }), el('span', { text: euro(l.sum) })))) : null,
+        m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: p.firstName + ': ' + (l.tariff ? l.label : l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty) }), el('span', { text: euro(l.sum) })))) : null,
         el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: m.amountText }))),
       m.paid ? el('div', { class: 'banner ok' }, el('b', { text: 'Zahlung ist eingegangen. Danke!' }))
         : !m.helper && m.status === 'confirmed' && m.amount > 0 ? [el('p', { class: 'pay', text: (m.paymentText ? m.paymentText + '\n\n' : '') + 'Verwendungszweck: ' + m.ref })] : null,

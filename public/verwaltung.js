@@ -181,7 +181,7 @@ const SECTIONS = [
   { id: 'anmeldung', ic: '📝', title: 'Anmeldung', sub: 'Offen von–bis, Plätze, Warteliste', render: secGeneral },
   { id: 'texte', ic: '📄', title: 'Texte', sub: 'Infotext, Datenschutz, Zahlungsinfo', render: secTexts },
   { id: 'zimmer', ic: '🛏️', title: 'Übernachtung & Zimmer', sub: 'Tagesgäste, Zimmerarten, Zimmer', render: secRooms },
-  { id: 'essen', ic: '🍽️', title: 'Verpflegung & Preise', sub: 'Essen, vegetarisch/vegan, Preise', render: secMeals },
+  { id: 'essen', ic: '🍽️', title: 'Verpflegung & Preise', sub: 'Essen, vegetarisch/vegan, Preise, Tarife', render: secMeals },
   { id: 'anmeldungen', group: 'people', ic: '👥', title: 'Anmeldungen', sub: 'Liste, bezahlt, Warteliste, Bemerkungen', render: secRegs },
   { id: 'zimmerplan', group: 'people', ic: '🗝️', title: 'Zimmerplan', sub: 'Zimmer zuweisen, Wünsche, Belegung', render: secRoomPlan },
   { id: 'ankunft', group: 'people', ic: '🧳', title: 'Ankunft', sub: 'Alle alphabetisch: angekommen abhaken, Zimmer sehen', render: secArrival },
@@ -498,10 +498,11 @@ function secRooms() {
       draft.overnight ? wishSwitch() : null),
     draft.overnight ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Zimmerarten' }),
-      help(types.length ? rooms + ' Zimmer mit ' + beds + ' Plätzen (laut Belegung). ' + (draft.roomChoice !== false ? 'Die Anmeldeseite bietet nur Zimmerarten mit freien Plätzen an. ' : '') + 'Belegung = so viele Personen kommen normal in ein Zimmer (zählt für die Anmeldung und „Automatisch zuordnen“). Betten = so viele gehen höchstens – im Zimmerplan kannst du von Hand bis dahin mehr eintragen. Einzelne Zimmer mit anderer Bettenzahl: unter „Zimmer ändern“.' : 'Lege fest, welche Zimmer es gibt – z. B. Einzel-, Doppel- und Mehrbettzimmer.'),
+      help(types.length ? rooms + ' Zimmer mit ' + beds + ' Plätzen (laut Belegung). ' + (draft.roomChoice !== false ? 'Die Anmeldeseite bietet nur Zimmerarten mit freien Plätzen an. ' : '') + 'Belegung = so viele Personen kommen normal in ein Zimmer (zählt für die Anmeldung und „Automatisch zuordnen“). Betten = so viele gehen höchstens – im Zimmerplan kannst du von Hand bis dahin mehr eintragen. Einzelne Zimmer mit anderer Bettenzahl: unter „Zimmer ändern“.' + HPVP : 'Lege fest, welche Zimmer es gibt – z. B. Einzel-, Doppel- und Mehrbettzimmer.' + HPVP),
       el('div', { class: 'types' }, types.map(typeCard), editType === 'neu' ? typeForm(null) : null),
       editType === 'neu' ? null : el('div', null, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { editType = 'neu'; render(); focusFirst('.type-f input'); } }, '+ Zimmerart hinzufügen'))) : null);
 }
+const HPVP = ' Halb- oder Vollpension zur Wahl (HP/VP)? Dafür je Verpflegung eine eigene Zimmerart mit eigenem Preis anlegen, z. B. „Haus 1 · DZ · HP“ und „Haus 1 · DZ · VP“, und die Zimmer auf beide aufteilen.';
 const focusFirst = sel => setTimeout(() => { const i = document.querySelector(sel); if (i) i.focus(); }, 0);
 /** „Divers“ anbieten: nur ein Admin schaltet um (Orga-Links sehen den Stand). */
 function divSwitch() {
@@ -624,11 +625,38 @@ function secMeals() {
       draft.dayGuests ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Tagesgäste – pro Person und Tag' }),
         el('div', { class: 'cols' }, pricePair('Tagesgast', dayRule(), () => draft.prices.dayGuest, c => { draft.prices.dayGuest = c; }, () => draft.prices.dayGuestMeals, c => { draft.prices.dayGuestMeals = c; }))) : null,
       examples()),
+    tariffCard(),
     draft.meals.offered ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Auf der Pinnwand' }),
       help('Welche Mahlzeiten es an welchem Tag gibt, legst du im Essensplan fest (Con › Essensplan). Die Küchenübersicht zählt daraus, wer wann mitisst. Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du im Essensplan eine Pflichtfrage für die Anmeldung anlegen, z. B. wer noch zu Mittag isst.'),
       el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#essensplan' }, 'Essensplan …'), el('a', { class: 'btn btn-soft btn-sm', href: '#kueche' }, 'Küche …'),
         el('a', { class: 'btn btn-ghost btn-sm', href: '#essensplan' }, 'Mittag am letzten Tag bei der Anmeldung abfragen …'))) : null);
+}
+/** Tarife/Ermäßigungen: frei benannt, beliebig viele (bis 20); jede Person wählt bei der Anmeldung höchstens einen. */
+const tariffEffect = t => t.kind === 'percent' ? '−' + (t.amount || 0) + ' %' : '−' + euroTxt(t.amount || 0) + (t.per === 'once' ? ' einmal' : ' pro Nacht/Tag');
+function tariffCard() {
+  const ts = draft.tariffs = draft.tariffs || [];
+  const row = (t, i) => el('div', { class: 'tariff' },
+    el('div', { class: 'cols' },
+      field('Name', text(() => t.label, v => { t.label = v; }, { max: 40, ph: i === 0 ? 'z. B. Vereinsmitglied' : 'z. B. Kind 6–13 Jahre' })),
+      el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Ermäßigung' }),
+        el('div', { class: 'tariff-amt' },
+          t.kind === 'percent'
+            ? el('input', { type: 'number', min: 1, max: 100, step: 1, value: t.amount || '', placeholder: '50', 'aria-label': 'Prozent für ' + (t.label || 'Tarif ' + (i + 1)),
+                oninput: e => { t.amount = Math.round(Number(e.target.value)) || 0; changed(false); } })
+            : money(() => t.amount, c => { t.amount = c; }, 'Betrag für ' + (t.label || 'Tarif ' + (i + 1)) + ' (' + i + ')'),
+          el('select', { 'aria-label': 'Art der Ermäßigung für ' + (t.label || 'Tarif ' + (i + 1)), onchange: e => { const [k, per] = e.target.value.split(':'); if (k !== t.kind) t.amount = 0; t.kind = k; t.per = per; changed(); } },
+            [['percent:unit', '% vom Preis'], ['fixed:unit', '€ pro Nacht/Tag'], ['fixed:once', '€ einmal']].map(([v, txt]) => el('option', { value: v, text: txt, selected: v === t.kind + ':' + (t.kind === 'percent' ? 'unit' : t.per) ? true : null })))))),
+    el('div', { class: 'cols' },
+      field('Hinweis', text(() => t.hint, v => { t.hint = v; }, { max: 120, ph: 'z. B. Mitgliedsausweis bitte beim Check-in zeigen' }), null, 'optional'),
+      el('div', { class: 'f', style: 'align-self:end' }, el('button', { class: 'btn btn-ghost btn-sm danger-link', type: 'button', text: 'Tarif entfernen', onclick: () => {
+        if (t.id && !confirm('Tarif „' + (t.label || '') + '“ entfernen?\n\nWer ihn schon gewählt hat, behält den bisherigen Betrag; beim nächsten Ändern der Anmeldung gilt der Normalpreis.')) return;
+        ts.splice(i, 1); changed(); } }))));
+  return el('div', { class: 'card vw-sec' },
+    el('h3', { text: 'Tarife und Ermäßigungen' }),
+    help('Wer keine braucht, lässt das leer. Sonst wählt jede Person bei der Anmeldung „Normalpreis“ oder einen eurer Tarife – Name und Höhe legt ihr selbst fest. Beispiele: „Vereinsmitglied“ mit 5 € weniger pro Nacht, „Kind 6–13 Jahre“ mit 50 % vom Preis, „Schüler/Studierende“ mit 10 € einmal. Die Ermäßigung zieht vom Preis der Person ab, nie unter 0 €. Wer einen Tarif zu Unrecht wählt: in der Liste der Anmeldungen bei der Person ändern.'),
+    ts.map(row),
+    ts.length < 20 ? el('div', null, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { ts.push({ label: '', kind: 'fixed', per: 'unit', amount: 0, hint: '' }); changed(); focusFirst('.tariff:last-of-type input'); } }, '+ Tarif hinzufügen')) : null);
 }
 const refreshExamples = () => { const o = $('examples'); if (o) o.replaceWith(examples()); };
 /** Verpflegung je Aufenthalt wie auf dem Server: keine, immer dabei (required) oder wählbar (optional). */
@@ -997,6 +1025,7 @@ function personRow(r, p) {
   const bits = [p.stay === 'night' ? (p.typeName || 'Übernachtung') + ' · ' + nightsTxt(p.days) : 'Tagesgast · ' + p.days.map(fmtDate).join(', '),
     p.meals ? 'Essen' + (DIET[p.diet] ? ' ' + DIET[p.diet] : '') : 'ohne Essen'];
   if (p.stay === 'night') bits.push(p.gender ? GENDER[p.gender] : list && list.askGender === false ? '' : 'Geschlecht fehlt', SMOKER[p.smoker] || '');
+  if (p.tariffLabel) bits.push('Tarif: ' + p.tariffLabel);
   return el('div', { class: 'per' },
     el('div', { class: 'per-h' }, el('b', { text: fullName(p) }), p.email ? el('small', { text: p.email }) : null),
     el('div', { class: 'help', text: bits.filter(Boolean).join(' · ') }),
@@ -1010,7 +1039,7 @@ function personRow(r, p) {
     r.status === 'confirmed' ? boardLine(p) : null,
     r.status === 'confirmed' ? el('div', { class: 'per-tools' },
       p.stay === 'night' ? roomSelect(p) : null) : null,
-    p.stay === 'night' && r.status !== 'cancelled' ? factsLine(p) : null,
+    r.status !== 'cancelled' ? factsLine(p) : null,
     r.status !== 'cancelled' ? mealAnswerLine(p) : null);
 }
 /** Essensfrage bei der Anmeldung: Antworten je Mahlzeit; die Orga darf jederzeit ändern oder nachtragen. */
@@ -1031,14 +1060,18 @@ const GENDER = { w: 'weiblich', m: 'männlich', d: 'divers' }, SMOKER = { nein: 
 /** Kurz für Zimmerplan und Vorschlag: ♀️ ♂️ ⚧️ (? = keine Angabe), 🚭 Nichtraucher, 🚬 Raucher. */
 const GENDER_SIGN = { w: '♀️', m: '♂️', d: '⚧️' };
 const factsShort = p => p.stay !== 'night' ? '' : [GENDER_SIGN[p.gender] || '?', p.smoker === 'ja' ? '🚬' : p.smoker === 'nein' ? '🚭' : ''].filter(Boolean).join(' ');
-/** Geschlecht und Rauchen von Hand nachtragen oder ändern (z. B. ältere Anmeldungen ohne Angabe). */
+/** Geschlecht und Rauchen (bei Übernachtung) und den Tarif von Hand nachtragen oder ändern (z. B. ältere Anmeldungen ohne Angabe). */
 function factsLine(p) {
   const pick = (label, opts, val, key) => el('select', { 'aria-label': label + ' von ' + fullName(p), onchange: e => act('orga/anmeldung/person/' + p.id + '/angaben', { [key]: e.target.value }, label + ' gespeichert.') },
     opts.map(([v, t]) => el('option', { value: v, selected: v === val ? true : null, text: t })));
   return el('div', { class: 'per-tools' },
     // Fragt die Con etwas nicht ab, gibt es hier nur noch „löschen“ für schon gespeicherte Angaben
-    list.askGender !== false || p.gender ? pick('Geschlecht', [['', list.askGender === false ? '– Geschlecht löschen –' : '– Geschlecht –']].concat(list.askGender === false ? [[p.gender, GENDER[p.gender]]] : [['w', 'weiblich'], ['m', 'männlich']].concat(list.genderDiverse || p.gender === 'd' ? [['d', 'divers']] : [])), p.gender || '', 'gender') : null,
-    list.askSmoker !== false || p.smoker ? pick('Rauchen', [['', list.askSmoker === false ? 'Rauchen: Angabe löschen' : 'Rauchen: keine Angabe']].concat(list.askSmoker === false ? [[p.smoker, SMOKER[p.smoker]]] : [['nein', 'Nichtraucher'], ['ja', 'Raucher']]), p.smoker || '', 'smoker') : null);
+    p.stay === 'night' && (list.askGender !== false || p.gender) ? pick('Geschlecht', [['', list.askGender === false ? '– Geschlecht löschen –' : '– Geschlecht –']].concat(list.askGender === false ? [[p.gender, GENDER[p.gender]]] : [['w', 'weiblich'], ['m', 'männlich']].concat(list.genderDiverse || p.gender === 'd' ? [['d', 'divers']] : [])), p.gender || '', 'gender') : null,
+    p.stay === 'night' && (list.askSmoker !== false || p.smoker) ? pick('Rauchen', [['', list.askSmoker === false ? 'Rauchen: Angabe löschen' : 'Rauchen: keine Angabe']].concat(list.askSmoker === false ? [[p.smoker, SMOKER[p.smoker]]] : [['nein', 'Nichtraucher'], ['ja', 'Raucher']]), p.smoker || '', 'smoker') : null,
+    (list.tariffs || []).length || p.tariffId ? el('select', { 'aria-label': 'Tarif von ' + fullName(p), onchange: e => act('orga/anmeldung/person/' + p.id + '/angaben', { tariffId: e.target.value },
+        r => r && r.fixed ? 'Tarif gespeichert. Der Betrag ist von Hand festgelegt und bleibt ' + r.amountText + '.' : r && r.changed ? 'Tarif gespeichert – Betrag der Anmeldung jetzt ' + r.amountText + '.' : 'Tarif gespeichert.') },
+      [['', 'Tarif: Normalpreis']].concat((list.tariffs || []).map(t => [t.id, 'Tarif: ' + t.label + ' (' + t.effect + ')']), p.tariffId && !(list.tariffs || []).some(t => t.id === p.tariffId) ? [[p.tariffId, 'Tarif: ' + p.tariffLabel]] : [])
+        .map(([v, t]) => el('option', { value: v, selected: v === (p.tariffId || '') ? true : null, text: t }))) : null);
 }
 
 /** Pinnwand-Verknüpfung einer angemeldeten Person: Name auf der Pinnwand, von Hand verknüpfen oder lösen. */

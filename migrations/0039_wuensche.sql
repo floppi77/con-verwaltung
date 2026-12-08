@@ -13,3 +13,6 @@ CREATE TABLE game_wishes (
   PRIMARY KEY (con_id, title_key)
 );
 CREATE INDEX game_wishes_person ON game_wishes (person_id);
+
+-- #7 Tarife/Ermäßigungen: welche(n) Tarif hat die Person gewählt? (id aus den Anmelde-Einstellungen, leer = Normalpreis)
+ALTER TABLE registrants ADD COLUMN tariff_id TEXT NOT NULL DEFAULT '';

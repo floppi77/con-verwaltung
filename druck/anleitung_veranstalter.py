@@ -105,7 +105,7 @@ def build():
     y -= 8 * mm
     y = text(y, 'Mit der Con-Verwaltung bekommt deine Con eine <b>Anmeldung</b> (mit Zimmern, Verpflegung, Kosten und Warteliste) und eine '
                 'eigene <b>Spieltisch-Pinnwand</b>: Tische eröffnen, mitspielen, Warteliste mit Benachrichtigung, Tisch-Chat, Mitteilungen '
-                'der Orga, Essen, mitgebrachte Spiele und Flohmarkt. Wer bezahlt hat, bekommt ein <b>Konto</b> für die Pinnwand – gültig auch '
+                'der Orga, Essen, mitgebrachte Spiele und Wunschspiele, Flohmarkt. Wer bezahlt hat, bekommt ein <b>Konto</b> für die Pinnwand – gültig auch '
                 'für künftige Cons. Du betreibst sie '
                 '<b>selbst</b>, in deinem eigenen Cloudflare-Konto – die Daten gehören dir, und du kannst beliebig viele Cons anlegen. '
                 'Programmieren musst du nicht. Rechne mit etwa <b>30 Minuten</b>.', 10)
@@ -169,7 +169,7 @@ def build():
              'Auf der Startseite den Status setzen: <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle; nach der Con <b>„Archivieren“</b> – '
              'dann steht sie unter <b>„Archivierte Cons“</b> zum Nachlesen. Auf der Pinnwand führt der Admin-Balken mit <b>„Startseite“</b> zurück.')
     y = step(y, 8, 'Anmeldung öffnen (wenn ihr sie nutzt)',
-             'Unter <b>Anmeldung einrichten</b>: Zeitraum, Plätze, Zimmer, Preise, Texte. Den '
+             'Unter <b>Anmeldung einrichten</b>: Zeitraum, Plätze, Zimmer, Preise, Texte. Unter <b>Verpflegung &amp; Preise</b> legst du auf Wunsch <b>Tarife</b> an – frei benannt, z. B. „Vereinsmitglied“ 5 € weniger pro Nacht oder „Kind 6–13 Jahre“ 50 %; jede Person wählt bei der Anmeldung einen (wer keine braucht, lässt das leer). Halb- oder Vollpension: je eine Zimmerart, z. B. „Haus 1 · DZ · HP“ und „Haus 1 · DZ · VP“. Den '
              '<b>Datenschutzhinweis</b>: unter Texte <b>„Datenschutz-Vorlage einfügen“</b> und die Stellen in [eckigen Klammern] ausfüllen (Erklärungen: ' + link(REPO + '/blob/main/docs/Datenschutz-Vorlage.md', 'docs/Datenschutz-Vorlage.md')
              + '); Name und Zeitraum der Con setzt die App selbst ein. Dann <b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken. '
              'Wer sich anmeldet, bekommt nur eine <b>Eingangsbestätigung</b>. Unter <b>Teilnehmende › Anmeldungen</b> hakst du an, wer kommen kann (<b>Zusage</b> mit '
@@ -193,8 +193,8 @@ def build():
         '<b>Namen:</b> Alle geben Vor- und Nachnamen ein, auf der Pinnwand steht „Anna Al.“ (bei Gleichstand „Anna Alb.“), Nickname '
         'freiwillig in Klammern. Oder unter <b>Personen &amp; PINs</b> „nur Nicknamen“ – dann ist der Nickname der Name.',
         '<b>Helfer ohne Kosten</b> anhaken (auch beim Einladen); <b>Ankunft</b> abhaken.',
-        '<b>Zimmer:</b> Übernachtungsgäste geben ihr Geschlecht an und freiwillig, ob sie rauchen („divers“ bietest du unter '
-        '<b>Übernachtung &amp; Zimmer</b> an). <b>Zimmerplan › „Vorschlag machen“</b> legt gemeinsame Anmeldungen und Wunschpartner zusammen, '
+        '<b>Zimmer:</b> Übernachtungsgäste geben ihr Geschlecht an und freiwillig, ob sie rauchen – dabei geht es um den Schutz von Nichtrauchern, auch die Kleidung riecht im Zimmer („divers“ bietest du unter '
+        '<b>Übernachtung &amp; Zimmer</b> an; legt ihr nie Fremde zusammen, schaltet ein Admin beide Fragen dort ab). <b>Zimmerplan › „Vorschlag machen“</b> legt gemeinsame Anmeldungen und Wunschpartner zusammen, '
         'alle anderen nach Geschlecht (nie gemischt) und möglichst Nichtraucher zu Nichtrauchern – ansehen, ändern, übernehmen.',
         '<b>Konten</b> gelten für alle Cons, bis die Person sie löscht oder du unter <b>Admin › Teilnehmer-Konten</b>. Dort auch: Zugang '
         'zurücksetzen und die <b>Zwei-Faktor-Anmeldung</b> für Teilnehmende (aus, freiwillig oder Pflicht; Standard: freiwillig).',

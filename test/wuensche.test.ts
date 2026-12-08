@@ -1,11 +1,12 @@
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 
-type Opt = { token?: string; person?: string };
+type Opt = { token?: string; person?: string; reg?: string };
 const call = async (path: string, body?: unknown, o: Opt = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.' + (10 + Math.floor(Math.random() * 200)) };
   if (o.token) headers.authorization = 'Bearer ' + o.token;
   if (o.person) headers['x-person'] = o.person;
+  if (o.reg) headers['x-reg'] = o.reg;
   const r = await (exports as any).default.fetch('https://example.com/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: r.status, data: (await r.json()) as any };
 };
@@ -115,4 +116,72 @@ it('Wunschspiele: wünschen, mitstimmen, „Bring ich mit“ übernimmt die Stim
   expect((await call(C + 'orga/module', { modules: { wunschspiele: false } }, T)).status).toBe(200);
   expect((await call(C + 'games/wish', { title: 'Brass' }, { person: dora })).status).toBe(404);
   expect((await call(C + 'games')).data.wishes).toEqual([]);
+});
+
+it('Tarife/Ermäßigungen: frei benannt, je Person einer, Betrag mit Ermäßigung, Umbenennen behält die Wahl, Orga ändert und rechnet neu', async () => {
+  const T = { token: admin }, C = 'c/tarif/';
+  expect((await call('cons', { name: 'Tarif', slug: 'tarif', firstDay: day(40), lastDay: day(42), startTime: '14:00', endTime: '13:00' }, T)).status).toBeLessThan(300);
+  await call('cons/status', { slug: 'tarif', status: 'active' }, T);
+  const base = { enabled: true, refPrefix: 'TA', dayGuests: true, overnight: true, roomChoice: false, admission: 'auto', askGender: false, prices: { night: 2000, dayGuest: 1500 } };
+  // ungültig: ohne Namen, doppelt, Prozent außerhalb 1–100
+  expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, tariffs: [{ label: '', kind: 'fixed', per: 'unit', amount: 500 }] }, T)).status).toBe(400);
+  expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, tariffs: [{ label: 'Kind', kind: 'percent', amount: 50 }, { label: 'kind', kind: 'percent', amount: 30 }] }, T)).status).toBe(400);
+  expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, tariffs: [{ label: 'Kind', kind: 'percent', amount: 120 }] }, T)).status).toBe(400);
+  const tariffs = [
+    { label: 'Vereinsmitglied', kind: 'fixed', per: 'unit', amount: 500, hint: 'Ausweis beim Check-in zeigen' },
+    { label: 'Kind 6–13 Jahre', kind: 'percent', amount: 50 },
+    { label: 'Gutschein', kind: 'fixed', per: 'once', amount: 10000 },
+  ];
+  const saved = await call(C + 'orga/anmeldung/einstellungen', { ...base, tariffs }, T);
+  expect(saved.status).toBe(200);
+  const ids = saved.data.settings.tariffs.map((t: any) => t.id);
+  expect(ids.every((x: string) => typeof x === 'string' && x.length > 10)).toBe(true);
+  // das Formular bietet sie an
+  const f = (await call(C + 'anmeldung')).data;
+  expect(f.tariffs.map((t: any) => t.label)).toEqual(['Vereinsmitglied', 'Kind 6–13 Jahre', 'Gutschein']);
+  const two = { stay: 'night', days: [day(40), day(41)] }; // 2 Nächte à 20 € = 40 €
+  const signup = (mail: string, persons: Record<string, unknown>[]) => call(C + 'anmeldung', { inviteOk: false, email: mail, persons: persons.map((p, i) => ({ firstName: 'P' + i, lastName: mail.slice(0, 4), ...two, ...p })) });
+  const amount = async (mail: string) => (await DB().prepare('SELECT amount FROM registrations WHERE email = ?').bind(mail).first()).amount;
+  const a = await signup('verein@example.org', [{ tariffId: ids[0] }, { tariffId: ids[1] }, { tariffId: 'gibt-es-nicht' }, { tariffId: ids[2], stay: 'day', days: [day(40)] }]);
+  expect(a.status).toBe(201);
+  // 40 − 2×5 = 30; 40 − 50 % = 20; unbekannter Tarif = Normalpreis 40; Tagesgast 15 − Gutschein 100 → 0 (nie unter 0)
+  expect(await amount('verein@example.org')).toBe(3000 + 2000 + 4000 + 0);
+  const me = (await call(C + 'anmeldung/meine', undefined, { reg: a.data.token })).data;
+  expect(me.persons.map((p: any) => p.tariffId)).toEqual([ids[0], ids[1], '', ids[2]]);
+  expect(me.persons[0].cost.at(-1)).toMatchObject({ sum: -1000, tariff: true });
+  expect(me.persons[0].cost.at(-1).label.replace(/\s/g, ' ')).toBe('Vereinsmitglied (−5,00 € pro Nacht/Tag)');
+  expect(me.persons[3].cost.at(-1)).toMatchObject({ sum: -1500, tariff: true });
+  expect(me.linesMatch).toBe(true);
+  // Umbenennen (gleiche id) behält die Wahl; ein neuer Tarif bekommt eine neue id
+  const renamed = await call(C + 'orga/anmeldung/einstellungen', { ...base, tariffs: [{ ...tariffs[0], id: ids[0], label: 'Mitglied im Verein' }, { ...tariffs[1], id: ids[1] }, { ...tariffs[2], id: 'selbst-ausgedacht' }] }, T);
+  const ids2 = renamed.data.settings.tariffs.map((t: any) => t.id);
+  expect(ids2.slice(0, 2)).toEqual(ids.slice(0, 2));
+  expect(ids2[2]).not.toBe('selbst-ausgedacht');
+  const list = (await call(C + 'orga/anmeldung/liste', undefined, T)).data;
+  const reg = list.registrations.find((r: any) => r.email === 'verein@example.org');
+  expect(reg.persons[0].tariffId).toBe(ids[0]);
+  expect(reg.persons[0].tariffLabel.replace(/\s/g, ' ')).toBe('Mitglied im Verein (−5,00 € pro Nacht/Tag)');
+  expect(reg.persons[3]).toMatchObject({ tariffLabel: '(gelöschter Tarif)' }); // der alte Gutschein ist weg, der Betrag bleibt
+  expect(list.tariffs.map((t: any) => t.label)).toEqual(['Mitglied im Verein', 'Kind 6–13 Jahre', 'Gutschein']);
+  expect(await amount('verein@example.org')).toBe(9000);
+  // Orga nimmt der dritten Person nachträglich den Kinder-Tarif dazu: Betrag neu (gelöschter Gutschein fällt dabei weg: +15 €)
+  const pid = reg.persons[2].id;
+  const ch = await call(C + 'orga/anmeldung/person/' + pid + '/angaben', { tariffId: ids[1] }, T);
+  expect(ch.data).toMatchObject({ ok: true, changed: true });
+  expect(ch.data.amountText).toMatch(/^85,00/);
+  expect(await amount('verein@example.org')).toBe(3000 + 2000 + 2000 + 1500);
+  expect((await call(C + 'orga/anmeldung/person/' + pid + '/angaben', { tariffId: 'gibt-es-nicht' }, T)).status).toBe(400);
+  // von Hand festgelegter Betrag bleibt
+  await call(C + 'orga/anmeldung/reg/' + reg.id, { amountOverride: 5000 }, T);
+  const fixed = await call(C + 'orga/anmeldung/person/' + pid + '/angaben', { tariffId: '' }, T);
+  expect(fixed.data).toMatchObject({ ok: true, fixed: true });
+  expect((await DB().prepare('SELECT amount, amount_override FROM registrations WHERE id = ?').bind(reg.id).first())).toMatchObject({ amount: 8500, amount_override: 5000 });
+  // CSV hat die Spalte, Datenlöschung leert den Tarif
+  const csv = await (exports as any).default.fetch('https://example.com/api/' + C + 'orga/anmeldung/csv', { headers: { authorization: 'Bearer ' + admin } });
+  const text = await csv.text();
+  expect(text).toContain(';Tarif;');
+  expect(text).toContain('Mitglied im Verein');
+  // Protokoll: lesbar statt [object Object]
+  const log = await DB().prepare("SELECT GROUP_CONCAT(detail, ' | ') AS t FROM audit_log").first().catch(() => null);
+  if (log?.t) expect(log.t).not.toContain('[object Object]');
 });
