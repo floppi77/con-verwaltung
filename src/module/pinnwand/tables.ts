@@ -2,7 +2,7 @@ import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, type PersonRow, type Range, EXTRA_KEYS, boardClosed, extrasText, bump, display, logStmt, orgaOf, personOf, range, settingsOf, when } from '../../con';
 import { zonedMs } from '../../tz';
-import { DEFAULT_DURATION, duration, durationText, hasCoLead, isQuiz, line, makeGroups, maxPlayers, MAX_WAITLIST, multiline, nameKey, personName, tableClock } from '../../rules';
+import { DEFAULT_DURATION, duration, durationText, hasCoLead, isQuiz, line, makeGroups, maxPlayers, MAX_DESCRIPTION, MAX_WAITLIST, multiline, nameKey, personName, tableClock } from '../../rules';
 import { findPerson } from './people';
 import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names';
 import { pushTo } from './push';
@@ -82,7 +82,7 @@ async function tableInput(env: Env, con: ConRow, r: Range, b: Record<string, unk
   const startMs = zonedMs(day, clock, r.tz);
   return {
     day, game, room, clock, dur, startMs, extra, extra2, extra3,
-    description: F.description ? multiline(b.description, 400) : (current?.description ?? ''),
+    description: F.description ? multiline(b.description, MAX_DESCRIPTION) : (current?.description ?? ''),
     coLead: hasCoLead(game) ? line(b.coLead, 30, 'die Mit-Leitung', false) : '',
   };
 }

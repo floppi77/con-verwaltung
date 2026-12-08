@@ -488,7 +488,13 @@ function secRooms() {
           'Teilnehmende wählen eine Zimmerart. Ist eine Art voll, steht dort „ausgebucht“. Der Preis gilt je Zimmerart oder einer für alle.',
           'Teilnehmende wählen nur „Übernachtung“' + (draft.roommateWish === false ? '' : ' und können einen Wunsch-Zimmerpartner angeben') + '. Es gilt ein Preis für alle. Die Zimmer verteilst du im Zimmerplan, auf Wunsch automatisch.'),
         () => draft.roomChoice !== false, v => { draft.roomChoice = v; }) : null,
-      draft.overnight ? divSwitch() : null,
+      draft.overnight ? askSwitch('askGender', 'Geschlecht abfragen',
+        'Pflichtfeld bei Übernachtung. „Vorschlag machen“ im Zimmerplan legt nur Personen gleichen Geschlechts zusammen (außer Anmeldungen und Wunschpartner).',
+        'Das Feld fehlt in der Anmeldung, neu wird nichts gespeichert. „Vorschlag machen“ achtet dann nicht aufs Geschlecht – sinnvoll, wenn ihr nie Fremde zusammenlegt.') : null,
+      draft.overnight && draft.askGender !== false ? divSwitch() : null,
+      draft.overnight ? askSwitch('askSmoker', 'Rauchen abfragen',
+        'Freiwillige Angabe bei Übernachtung. „Vorschlag machen“ bringt Nichtraucher möglichst mit Nichtrauchern unter. Beispiel, wofür: Es geht nicht um Raucherzimmer, sondern um den Schutz von Nichtrauchern – auch die Kleidung von Rauchern riecht im Zimmer.',
+        'Das Feld fehlt in der Anmeldung, neu wird nichts gespeichert – sinnvoll, wenn ihr nie Fremde zusammen in ein Zimmer legt.') : null,
       draft.overnight ? wishSwitch() : null),
     draft.overnight ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Zimmerarten' }),
@@ -503,6 +509,13 @@ function divSwitch() {
     'Bei Übernachtung gibt es weiblich, männlich und divers. Die Automatik bringt Personen mit „divers“ zusammen unter.',
     'Bei Übernachtung gibt es weiblich und männlich.' + (isAdmin ? '' : ' Umschalten kann nur ein Admin.')),
     () => draft.genderDiverse === true, v => { draft.genderDiverse = v; });
+  if (!isAdmin) sw0.querySelector('input').disabled = true;
+  return sw0;
+}
+/** Geschlecht / Rauchen abfragen (Datensparsamkeit): nur ein Admin schaltet um. Schon gespeicherte Angaben bleiben sichtbar. */
+function askSwitch(key, label, on, off) {
+  const sw0 = sw(label, onOff(draft[key] !== false, on, off + ' Schon gespeicherte Angaben bleiben.' + (isAdmin ? '' : ' Umschalten kann nur ein Admin.')),
+    () => draft[key] !== false, v => { draft[key] = v; });
   if (!isAdmin) sw0.querySelector('input').disabled = true;
   return sw0;
 }
@@ -727,7 +740,8 @@ function secRegs() {
         S.persons.pending ? chip(pers(S.persons.pending) + ' eingegangen – Zusage oder Warteliste fehlt', 'pending', 'allergy') : null,
         chip(pers(S.persons.confirmed) + ' angemeldet', 'confirmed'),
         list.nightPlaces ? chip('Übernachtung ' + list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night').length + ' / ' + list.nightPlaces, 'night') : null,
-        S.genders && (S.genders.m || S.genders.w || S.genders.d || S.genders.unknown) ? chip('Übernachtung: ' + [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? S.genders.unknown + ' ohne Angabe' : '', S.smokers ? S.smokers + ' Raucher' : ''].filter(Boolean).join(' · '), 'night') : null,
+        // Geschlecht nicht abgefragt und nichts gespeichert: keine „0 w · 0 m · 12 ohne Angabe“
+        S.genders && (S.genders.m || S.genders.w || S.genders.d || (S.genders.unknown && list.askGender !== false) || S.smokers) ? chip('Übernachtung: ' + (list.askGender === false && !(S.genders.m || S.genders.w || S.genders.d) ? [] : [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? S.genders.unknown + ' ohne Angabe' : '']).concat(S.smokers ? S.smokers + ' Raucher' : '').filter(Boolean).join(' · '), 'night') : null,
         chip(pers(S.persons.waitlist) + ' auf der Warteliste', 'waitlist'),
         S.persons.ghost ? chip(pers(S.persons.ghost) + ' geghostet', 'ghost') : null,
         list.nights.length ? chip('Nächte: ' + list.nights.map((n, i) => fmtDate(n).split(',')[0] + ' ' + S.perNight[i]).join(' · '), 'night') : null,
@@ -982,7 +996,7 @@ function roomSelect(p, label) {
 function personRow(r, p) {
   const bits = [p.stay === 'night' ? (p.typeName || 'Übernachtung') + ' · ' + nightsTxt(p.days) : 'Tagesgast · ' + p.days.map(fmtDate).join(', '),
     p.meals ? 'Essen' + (DIET[p.diet] ? ' ' + DIET[p.diet] : '') : 'ohne Essen'];
-  if (p.stay === 'night') bits.push(p.gender ? GENDER[p.gender] : 'Geschlecht fehlt', SMOKER[p.smoker] || '');
+  if (p.stay === 'night') bits.push(p.gender ? GENDER[p.gender] : list && list.askGender === false ? '' : 'Geschlecht fehlt', SMOKER[p.smoker] || '');
   return el('div', { class: 'per' },
     el('div', { class: 'per-h' }, el('b', { text: fullName(p) }), p.email ? el('small', { text: p.email }) : null),
     el('div', { class: 'help', text: bits.filter(Boolean).join(' · ') }),
@@ -1022,8 +1036,9 @@ function factsLine(p) {
   const pick = (label, opts, val, key) => el('select', { 'aria-label': label + ' von ' + fullName(p), onchange: e => act('orga/anmeldung/person/' + p.id + '/angaben', { [key]: e.target.value }, label + ' gespeichert.') },
     opts.map(([v, t]) => el('option', { value: v, selected: v === val ? true : null, text: t })));
   return el('div', { class: 'per-tools' },
-    pick('Geschlecht', [['', '– Geschlecht –'], ['w', 'weiblich'], ['m', 'männlich']].concat(list.genderDiverse || p.gender === 'd' ? [['d', 'divers']] : []), p.gender || '', 'gender'),
-    pick('Rauchen', [['', 'Rauchen: keine Angabe'], ['nein', 'Nichtraucher'], ['ja', 'Raucher']], p.smoker || '', 'smoker'));
+    // Fragt die Con etwas nicht ab, gibt es hier nur noch „löschen“ für schon gespeicherte Angaben
+    list.askGender !== false || p.gender ? pick('Geschlecht', [['', list.askGender === false ? '– Geschlecht löschen –' : '– Geschlecht –']].concat(list.askGender === false ? [[p.gender, GENDER[p.gender]]] : [['w', 'weiblich'], ['m', 'männlich']].concat(list.genderDiverse || p.gender === 'd' ? [['d', 'divers']] : [])), p.gender || '', 'gender') : null,
+    list.askSmoker !== false || p.smoker ? pick('Rauchen', [['', list.askSmoker === false ? 'Rauchen: Angabe löschen' : 'Rauchen: keine Angabe']].concat(list.askSmoker === false ? [[p.smoker, SMOKER[p.smoker]]] : [['nein', 'Nichtraucher'], ['ja', 'Raucher']]), p.smoker || '', 'smoker') : null);
 }
 
 /** Pinnwand-Verknüpfung einer angemeldeten Person: Name auf der Pinnwand, von Hand verknüpfen oder lösen. */
@@ -1359,8 +1374,8 @@ function reviewPage() {
     s.dayGuests ? yes('Tagesgäste', s.maxDayGuests ? 'höchstens ' + s.maxDayGuests + ' pro Tag' : 'unbegrenzt', '#anmeldung') : no('Tagesgäste', 'nicht angeboten', '#zimmer'),
     s.admission === 'auto' ? (s.maxWaitlist === 0 ? no('Warteliste', 'keine – wenn voll, „ausgebucht“', '#anmeldung') : yes('Warteliste', s.maxWaitlist ? 'höchstens ' + s.maxWaitlist + ' Personen' : 'unbegrenzt', '#anmeldung')) : null,
     s.overnight ? (s.roommateWish !== false ? yes('Wunsch-Zimmerpartner', 'Teilnehmende können angeben, mit wem sie ein Zimmer teilen möchten', '#zimmer') : no('Wunsch-Zimmerpartner', 'aus: wird nicht abgefragt', '#zimmer')) : null,
-    s.overnight ? yes('Geschlecht (bei Übernachtung, Pflicht)', 'weiblich, männlich' + (s.genderDiverse ? ', divers' : ' – „divers“ ist aus'), '#zimmer') : null,
-    s.overnight ? yes('Rauchen (bei Übernachtung, freiwillig)', 'für die Zimmerverteilung', null) : null,
+    s.overnight ? (s.askGender !== false ? yes('Geschlecht (bei Übernachtung, Pflicht)', 'weiblich, männlich' + (s.genderDiverse ? ', divers' : ' – „divers“ ist aus'), '#zimmer') : no('Geschlecht', 'aus: wird nicht abgefragt', '#zimmer')) : null,
+    s.overnight ? (s.askSmoker !== false ? yes('Rauchen (bei Übernachtung, freiwillig)', 'für die Zimmerverteilung', '#zimmer') : no('Rauchen', 'aus: wird nicht abgefragt', '#zimmer')) : null,
     meals.offered ? yes('Verpflegung', 'Übernachtung: ' + ({ none: 'keine', optional: 'wählbar', included: 'immer dabei' }[meals.overnight] || 'immer dabei') + (s.dayGuests ? ' · Tagesgäste: ' + ({ none: 'keine', optional: 'wählbar', required: 'immer dabei' }[meals.dayGuests] || '') : ''), '#essen') : no('Verpflegung', 'kein Essen über die Anmeldung', '#essen'),
     meals.offered ? (meals.veg || meals.vegan ? yes('Ernährungsform', [meals.veg ? 'vegetarisch' : '', meals.vegan ? 'vegan' : ''].filter(Boolean).join(', ') + ' zur Auswahl', '#essen') : no('Ernährungsform', 'vegetarisch/vegan nicht zur Auswahl', '#essen')) : null,
     yes('Allergien, Unverträglichkeiten', 'freiwilliger Freitext (immer)', null),

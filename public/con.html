@@ -145,6 +145,9 @@
     .meta .start .when{color:var(--brand-ink);font-weight:700}
     .meta .start .i{color:var(--brand-ink)}
     .note{font-size:14px;line-height:1.45;color:var(--text);background:var(--surface-2);border-radius:var(--r-sm);padding:9px 11px;white-space:pre-wrap;overflow-wrap:anywhere}
+    .note .clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;line-clamp:5;overflow:hidden}
+    .note-wrap{display:grid;gap:4px;justify-items:start}
+    .note-more{background:none;border:0;padding:4px 2px;font:inherit;font-size:13px;font-weight:600;color:var(--brand-ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:32px}
     .seats{display:flex;align-items:center;gap:10px}
     .seat-row{display:flex;flex-wrap:wrap;gap:4px}
     .seat{width:14px;height:14px;border-radius:50%;background:var(--seat-empty)}
@@ -850,7 +853,7 @@
       <div class="f"><span class="lbl" id="max-l">Plätze insgesamt <span class="opt">(inkl. dir, falls du mitspielst)</span></span>
         <div class="stepper" aria-labelledby="max-l"><button type="button" id="max-minus" aria-label="Weniger">−</button><input id="maxSpieler" type="number" inputmode="numeric" min="1" max="30" value="4" aria-labelledby="max-l"><button type="button" id="max-plus" aria-label="Mehr">+</button></div>
         <span class="help" id="max-help">Höchstens 30 Plätze.</span></div>
-      <div class="f" id="beschreibung-f"><label for="beschreibung">Hinweise zur Partie <span class="opt">(optional)</span></label><textarea id="beschreibung" maxlength="400" rows="2" placeholder="z. B. Mit Erweiterung. Bitte Regeln vorher lesen."></textarea></div>
+      <div class="f" id="beschreibung-f"><label for="beschreibung">Hinweise zur Partie <span class="opt">(optional)</span></label><textarea id="beschreibung" maxlength="1500" rows="2" placeholder="z. B. Mit Erweiterung. Bitte Regeln vorher lesen."></textarea></div>
       <div class="f" id="mitleitung-f" hidden><label for="mitleitung">Mit-Leitung <span class="opt">(optional)</span></label><input type="text" id="mitleitung" maxlength="50" placeholder="z. B. Chris S." autocomplete="off"><span class="help">Zweite Person, die mit dir leitet (z. B. Quiz-Co-Moderation oder zweite Erzählerin). Steht auf der Karte und belegt keinen Platz.</span></div>
       <div id="creator-fields" style="display:grid;gap:16px">
         <div class="name2"><div class="f"><label for="ersteller" id="ersteller-l">Dein Name</label><input type="text" id="ersteller" maxlength="12" placeholder="z. B. Chris S. (max. 12 Zeichen)" required autocomplete="off"></div>

@@ -164,12 +164,14 @@ function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: 
   // Minderjährige nur mit volljähriger Aufsichtsperson vor Ort (wenn die Orga das abfragt)
   const minor = s.minors && raw.minor === true;
   const guardian = minor ? line(raw.guardian, 80, 'die Aufsichtsperson' + who + ' (volljährig, vor Ort)') : '';
-  // Zimmerverteilung: Geschlecht bei Übernachtung Pflicht („divers“ nur, wenn angeboten – oder schon so gespeichert), Rauchen freiwillig
+  // Zimmerverteilung: Geschlecht bei Übernachtung Pflicht („divers“ nur, wenn angeboten – oder schon so gespeichert), Rauchen freiwillig.
+  // Fragt die Con das nicht ab: neue Personen ohne Angabe; schon gespeicherte Angaben bleiben beim Ändern (wie beim Zimmerwunsch).
   let gender: PersonIn['gender'] = '', smoker: PersonIn['smoker'] = '';
   if (stay === 'night') {
     gender = String(raw.gender ?? '') as PersonIn['gender'];
-    if (!(gender === 'm' || gender === 'w' || (gender === 'd' && (s.genderDiverse || !!raw.id)))) fail(400, 'Bitte das Geschlecht angeben' + who + ' – für die Zimmerverteilung.');
-    smoker = raw.smoker === 'ja' || raw.smoker === 'nein' ? raw.smoker : '';
+    if (s.askGender === false) gender = raw.id && ['m', 'w', 'd'].includes(gender) ? gender : '';
+    else if (!(gender === 'm' || gender === 'w' || (gender === 'd' && (s.genderDiverse || !!raw.id)))) fail(400, 'Bitte das Geschlecht angeben' + who + ' – für die Zimmerverteilung.');
+    smoker = (s.askSmoker !== false || raw.id) && (raw.smoker === 'ja' || raw.smoker === 'nein') ? raw.smoker : '';
   }
   return {
     id: raw.id ? String(raw.id) : undefined, firstName, lastName, nickname, usernameWish, email: email || null, stay, days, lodgingTypeId, meals, diet,
@@ -365,7 +367,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     prices: s.prices,
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
       available: (use.byType.get(t.id) || 0) < t.capacity })),
-    roomChoice: s.roomChoice !== false, singlePrice: singleNightPrice(s), genderDiverse: s.genderDiverse === true, roommateWish: s.roommateWish !== false,
+    roomChoice: s.roomChoice !== false, singlePrice: singleNightPrice(s), genderDiverse: s.genderDiverse === true, roommateWish: s.roommateWish !== false, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
     // Selbstversorger: Art je Mahlzeit (kochen/bestellen/selbst) und Hinweise – für „Ich koche/bestelle mit“
     cooking: (cs => cs.selfCater ? { modes: cs.modes, notes: cs.notes } : null)(cookSettings(con)),
     // Essensfrage bei der Anmeldung (Pflicht für die passenden Tage); bis wann Antworten noch änderbar sind

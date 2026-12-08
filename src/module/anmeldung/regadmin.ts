@@ -77,7 +77,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     refPrefix: s.refPrefix, nightPlaces: d.rooms.reduce((a, r) => a + r.beds, 0), days, nights, timeZone: con.time_zone, conName: con.name, mailReady: !!(await mailReady(env)),
     accessOpen: d.regs.filter(x => x.access_sent_ms === 1 && x.status === 'confirmed' && (x.paid_ms !== null || (x.amount_override ?? x.amount) === 0)).length, // gelöschte haben 2
     registrations,
-    maxDayGuests: s.maxDayGuests, roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true,
+    maxDayGuests: s.maxDayGuests, roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
     mealQuestions: await signupPolls(env, con, false),
     lodgingTypes: d.types.map(t => ({ id: t.id, name: t.name, short: t.short, beds: t.beds, booked: booked.get(t.id) || 0,
       rooms: d.rooms.filter(x => x.type_id === t.id).map(x => ({ id: x.id, label: x.label, used: used.get(x.id) || 0, beds: x.beds, maxBeds: x.max_beds })) })),

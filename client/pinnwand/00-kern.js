@@ -594,6 +594,18 @@
   // nicht mehr alle (Android füllte das Suchfeld teils automatisch, dann waren alle Karten offen).
   const headMatch = t => norm([t.spiel, t.raum, t.ersteller, t.mitleitung || ''].join(' ')).includes(norm(query.trim()));
   const cardOpen = t => openCards.has(t.id) || (searching() && !headMatch(t));
+  // Lange „Hinweise zur Partie“ (z. B. Rollenspielrunden): erst ein paar Zeilen, dann „Ganzen Text zeigen“ – bleibt beim Neuzeichnen offen
+  const notesOpen = new Set();
+  function noteEl(t){
+    const n = el('div','note', t.beschreibung), long = t.beschreibung.length > 280 || t.beschreibung.split('\n').length > 5;
+    if (!long) return n;
+    const wrap = el('div','note-wrap'), open = notesOpen.has(t.id);
+    // Eingeklappt wird der Text innen (sonst schaut die nächste Zeile durchs Innenpolster)
+    n.replaceChildren(el('div', open ? null : 'clamped', t.beschreibung));
+    const b = el('button','note-more', open ? 'Weniger zeigen' : 'Ganzen Text zeigen'); b.type = 'button'; b.setAttribute('aria-expanded', String(open));
+    b.addEventListener('click', e => { e.stopPropagation(); open ? notesOpen.delete(t.id) : notesOpen.add(t.id); const x = noteEl(t); wrap.replaceWith(x); x.querySelector('.note-more').focus(); });
+    wrap.append(n, b); return wrap;
+  }
   function setCardOpen(id, on){ on ? openCards.add(id) : openCards.delete(id); try { sessionStorage.setItem(KEY_OPEN, JSON.stringify([...openCards])); } catch (_) {} }
   function card(t){
     const f = free(t), closed = t.status === 'geschlossen', me = t.teilnehmer.find(p => p.me), m = minutesUntil(t.startMs);
@@ -628,7 +640,7 @@
     const open = cardOpen(t), head = el('div','card-head'), det = el('div','card-details'); det.id = 'det-' + t.id; det.hidden = !open;
     head.setAttribute('role', 'button'); head.tabIndex = 0; head.setAttribute('aria-expanded', String(open)); head.setAttribute('aria-controls', det.id);
     head.append(top, title, meta);
-    if (t.beschreibung) det.append(el('div','note', t.beschreibung));
+    if (t.beschreibung) det.append(noteEl(t));
 
     const seats = el('div','seats');
     if (t.maxSpieler <= 12) {
@@ -999,7 +1011,7 @@
       if (p.maxPlayers) maxSp = p.maxPlayers;
       if (p.durationMin && !$('dauer-f').hidden) { $('dauer').value = String(p.durationMin); syncDauer(); }
       const d = $('beschreibung');
-      if (!$('beschreibung-f').hidden && (!d.value.trim() || d.value === presetDesc)) { d.value = p.description || ''; presetDesc = d.value; }
+      if (!$('beschreibung-f').hidden && (!d.value.trim() || d.value === presetDesc)) { d.value = p.description || ''; presetDesc = d.value; growDesc(); }
       if (!editing && typeof p.hostPlays === 'boolean') { $('mitspielen').checked = p.hostPlays; $('creator-comment').hidden = !p.hostPlays; }
     }
     syncQuiz();
@@ -1039,6 +1051,9 @@
 
   function syncDauer(){ $('dauer-val').textContent = 'ca. ' + durTxt($('dauer').value); }
   $('dauer').addEventListener('input', syncDauer);
+  // „Hinweise zur Partie“ wächst mit dem Text (bis zur halben Bildschirmhöhe, danach scrollt das Feld)
+  const growDesc = () => { const d = $('beschreibung'); d.style.height = 'auto'; d.style.height = Math.min(d.scrollHeight + 2, Math.round(innerHeight * 0.5)) + 'px'; };
+  $('beschreibung').addEventListener('input', growDesc);
   // Vor Con-Beginn: Tische ansehen/eröffnen ja, anmelden nein (Orga ausgenommen).
   const signupLater = () => !adminKey && !!eventInfo && eventInfo.nurCon !== false && Number(eventInfo.startMs) > Date.now();
   const whenTxt = ms => { const p = berlinParts(ms); return SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '., ' + p.hour + ':' + p.minute + ' Uhr'; };
@@ -1052,7 +1067,7 @@
     $('dauer').value = 120; syncDauer();
     applyNameMode(); prefillWho('ersteller', defaultName()); $('creator-fields').hidden = false; $('erstellerpin').value = ''; $('erstellernick').value = ''; syncPinField('ersteller', 'ersteller-pin-f'); $('creator-comment').hidden = false;
     $('modal-title').textContent = 'Spieltisch eröffnen'; $('save').textContent = 'Tisch eröffnen'; $('modal-error').textContent = '';
-    syncClash(); $('modal').showModal(); centerSelectedQuick(); $('spiel').focus({preventScroll:true});
+    syncClash(); $('modal').showModal(); growDesc(); centerSelectedQuick(); $('spiel').focus({preventScroll:true});
   }
   // Neuer Tisch mit den Mitspielern eines bestehenden Tisches (z. B. „noch eine Runde, anderes Spiel“)
   let copyFrom = null, copyNote = '';
@@ -1076,7 +1091,7 @@
     $('dauer').value = Number(t.dauerMin) || 120; syncDauer();
     $('beschreibung').value = t.beschreibung || ''; EXTRAS.forEach(k => { $(k).value = t[k] || ''; }); $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
     $('modal-title').textContent = 'Spieltisch bearbeiten'; $('save').textContent = 'Änderungen speichern'; $('modal-error').textContent = '';
-    syncClash(); $('modal').showModal(); centerSelectedQuick();
+    syncClash(); $('modal').showModal(); growDesc(); centerSelectedQuick();
   }
   let joinWait = false;
   function setJoinMode(wait, t){

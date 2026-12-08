@@ -322,12 +322,13 @@ function roomFacts(p, i) {
   const radios = (name, opts, get, set) => el('div', { class: 'seg', role: 'radiogroup', 'aria-label': name }, opts.map(([v, t]) =>
     el('label', null, el('input', { type: 'radio', name: name + i, value: v, checked: get() === v, onchange: () => set(v) }), t)));
   const g = [['w', 'weiblich'], ['m', 'männlich']].concat(F.genderDiverse || p.gender === 'd' ? [['d', 'divers']] : []);
+  // Was die Con nicht abfragt, fehlt ganz (Datensparsamkeit)
   return [
-    el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Geschlecht' }), radios('Geschlecht', g, () => p.gender || '', v => { p.gender = v; }),
+    F.askGender === false ? null : el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Geschlecht' }), radios('Geschlecht', g, () => p.gender || '', v => { p.gender = v; }),
       el('p', { class: 'help', text: 'Für die Zimmerverteilung: Wer keinen Zimmerwunsch angibt, kommt mit Personen gleichen Geschlechts in ein Zimmer.' })),
-    el('div', { class: 'f' }, el('span', { class: 'lbl' }, 'Rauchen', el('span', { class: 'opt', text: ' (freiwillig)' })),
+    F.askSmoker === false ? null : el('div', { class: 'f' }, el('span', { class: 'lbl' }, 'Rauchen', el('span', { class: 'opt', text: ' (freiwillig)' })),
       radios('Rauchen', [['', 'Keine Angabe'], ['nein', 'Nichtraucher'], ['ja', 'Raucher']], () => p.smoker || '', v => { p.smoker = v; }),
-      el('p', { class: 'help', text: 'Wir bringen Nichtraucher möglichst mit Nichtrauchern unter und Raucher mit Rauchern. Die Angabe nutzt die Orga nur dafür.' })),
+      el('p', { class: 'help', text: 'Es geht nicht um Raucherzimmer, sondern um den Schutz von Nichtrauchern – auch die Kleidung von Rauchern riecht im Zimmer. Deshalb bringen wir Nichtraucher möglichst mit Nichtrauchern unter. Die Angabe nutzt die Orga nur dafür.' })),
   ];
 }
 /** „Unter 18“: nur mit volljähriger Aufsichtsperson vor Ort (Name; Vorschläge aus der eigenen Anmeldung). */

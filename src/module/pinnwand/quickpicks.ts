@@ -1,7 +1,7 @@
 import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, bump, requireOrga, settingsOf } from '../../con';
-import { MAX_QUIZ, line, multiline, nameKey } from '../../rules';
+import { MAX_DESCRIPTION, MAX_QUIZ, line, multiline, nameKey } from '../../rules';
 
 /**
  * Schnellauswahl beim Tisch eröffnen (je Con, Orga und Admin): eingebaute Spiele an/aus und eigene Titel mit Symbol
@@ -53,7 +53,7 @@ function pickIn(v: Record<string, unknown>, i: number): QuickPick {
   const maxPlayers = Number(v.maxPlayers);
   if (!Number.isInteger(maxPlayers) || maxPlayers < 1 || maxPlayers > MAX_QUIZ) fail(400, 'Plätze' + no + ': 1 bis ' + MAX_QUIZ + '.');
   const id = /^[a-z0-9-]{6,40}$/.test(String(v.id ?? '')) ? String(v.id) : crypto.randomUUID();
-  return { id, title, icon, durationMin, maxPlayers, description: multiline(v.description, 400), hostPlays: v.hostPlays !== false };
+  return { id, title, icon, durationMin, maxPlayers, description: multiline(v.description, MAX_DESCRIPTION), hostPlays: v.hostPlays !== false };
 }
 
 /** Orga: Schnellauswahl lesen (mit Symbolen und den eingebauten Spielen zur Erklärung). */

@@ -58,6 +58,8 @@ export const pinHash = (pin: string, salt: string) => sha256Hex('con-pin|' + sal
 
 /* ---------- Partien ---------- */
 export const MAX_PLAYERS = 30, MAX_QUIZ = 100, MAX_WAITLIST = 20, DEFAULT_DURATION = 120;
+/** „Hinweise zur Partie“ (Tisch und Schnellauswahl): genug für eine Rollenspielrunde; auf der Karte ab ein paar Zeilen eingeklappt. */
+export const MAX_DESCRIPTION = 1500;
 export const isQuiz = (g: string) => /kneipen\s*-?\s*quiz|pub\s*-?\s*quiz/i.test(g);
 export const isBotc = (g: string) => /clock\s*-?\s*tower|\bbotc\b/i.test(g);
 export const hasCoLead = (g: string) => isQuiz(g) || isBotc(g);

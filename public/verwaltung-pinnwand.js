@@ -400,7 +400,7 @@ export function pinSections(k) {
     const dur = el('select', { 'aria-label': 'Dauer', onchange: e => { d.durationMin = Number(e.target.value); } },
       Array.from({ length: 10 }, (_, i) => (i + 1) * 30).map(m => el('option', { value: m, selected: m === d.durationMin ? true : null, text: durName(m) })));
     const max = el('input', { type: 'number', min: 1, max: qp.maxPlayers, value: d.maxPlayers, inputmode: 'numeric', 'aria-label': 'Plätze', oninput: e => { d.maxPlayers = Number(e.target.value); } });
-    const desc = el('textarea', { maxlength: 400, rows: 2, placeholder: 'z. B. Regeln werden erklärt, Einsteiger willkommen.', 'aria-label': 'Beschreibung', oninput: e => { d.description = e.target.value; } });
+    const desc = el('textarea', { maxlength: 1500, rows: 2, placeholder: 'z. B. Regeln werden erklärt, Einsteiger willkommen.', 'aria-label': 'Beschreibung', oninput: e => { d.description = e.target.value; } });
     desc.value = d.description || '';
     const host = el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Ersteller spielt mit', checked: d.hostPlays ? true : null, onchange: e => { d.hostPlays = e.target.checked; } });
     const save = btn('Speichern', 'btn-primary', () => busy(save, async () => {
