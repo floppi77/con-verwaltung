@@ -110,6 +110,8 @@
   const minutesUntil = ms => Math.ceil((Number(ms) - Date.now()) / 60000);
   const norm = s => String(s || '').toLocaleLowerCase('de').normalize('NFD').replace(/[̀-ͯ]/g,'');
   const free = t => Math.max(0, t.maxSpieler - t.anzahl);
+  /** Dauerspiel (über mehrere Tage): steht an jedem Tag von seinem Beginn bis zu seinem Ende */
+  const onDay = (t, k) => t.tag === k || (!!t.dauer && dayKeys.indexOf(t.tag) <= dayKeys.indexOf(k) && dayKeys.indexOf(k) <= dayKeys.indexOf(t.bisTag));
   const isMine = t => !!(t.own || t.teilnehmer.some(p => p.me) || (t.warteliste || []).some(p => p.me));
   const withLunch = () => lunch ? tables.concat([lunch]) : tables; // für Namen/Wiedererkennung: Mittagessen zählt mit
   const anyMine = () => withLunch().some(isMine);
@@ -124,7 +126,7 @@
   const whereOf = t => [t.raum ? roomLabel(t.raum) : '', ...EXTRAS.map(k => t[k] ? ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k] : '')].filter(Boolean).join(' · ');
   function applyFields(f){
     if (f && typeof f === 'object') FIELDS = { ...FIELDS, ...f };
-    $('raum-f').hidden = !FIELDS.room; $('dauer-f').hidden = !FIELDS.duration; $('beschreibung-f').hidden = !FIELDS.description;
+    $('raum-f').hidden = !FIELDS.room; $('beschreibung-f').hidden = !FIELDS.description; syncMulti();
     EXTRAS.forEach(k => { const x = FIELDS[k] || OFF; $(k + '-f').hidden = !x.on; $(k + '-l').textContent = x.label || 'Feld'; $(k + '-opt').hidden = !!x.required; });
   }
   let conOver = false, eventInfo = null, statsAutoOpened = false;
@@ -225,7 +227,7 @@
     const nav = $('days'); nav.replaceChildren();
     const hits = allDays() && !archiveMode ? visibleTables() : null;
     dayKeys.forEach(k => {
-      const n = (hits || tables).filter(t => t.tag === k).length;
+      const n = (hits || tables).filter(t => onDay(t, k)).length;
       const b = el('button','day'); b.type = 'button'; b.setAttribute('role','tab'); b.setAttribute('aria-selected', String(!hits && !archiveMode && active === k));
       const name = el('span'); name.append(el('span','long',DAYS[k]), el('span','short',SHORT[k]));
       b.append(name, el('small', null, !loaded ? '…' : hits ? (n === 1 ? '1 Treffer' : n+' Treffer') : (n === 1 ? '1 Partie' : n+' Partien')));
@@ -248,13 +250,13 @@
 
   function visibleTables(){
     const q = norm(query.trim()), all = allDays() || archiveMode;
-    return (archiveMode ? archive || [] : tables).filter(t => all || t.tag === active)
+    return (archiveMode ? archive || [] : tables).filter(t => all || onDay(t, active))
       .filter(t => !filterFree || (t.status === 'offen' && free(t) > 0 && endOf(t) > Date.now() && !t.teilnehmer.some(p => p.me)))
       .filter(t => !filterMine || isMine(t))
       .filter(t => !q || norm([t.spiel, t.raum, t.ersteller, t.mitleitung || '', t.beschreibung, ...t.teilnehmer.map(p => p.name)].join(' ')).includes(q))
       // Chronologisch: erst nach Tag (Do → So), dann Startzeit; 24:00 bleibt beim gewählten Tag.
       .sort(archiveMode ? (a,b) => b.startMs - a.startMs || a.spiel.localeCompare(b.spiel,'de')
-                        : (a,b) => isOver(a) - isOver(b) || dayKeys.indexOf(a.tag) - dayKeys.indexOf(b.tag) || a.startMs - b.startMs || a.spiel.localeCompare(b.spiel,'de'));
+                        : (a,b) => isOver(a) - isOver(b) || !!b.dauer - !!a.dauer || dayKeys.indexOf(a.tag) - dayKeys.indexOf(b.tag) || a.startMs - b.startMs || a.spiel.localeCompare(b.spiel,'de'));
   }
 
   /* ---------- Deine nächste Partie ---------- */
@@ -363,7 +365,7 @@
   }
   function renderNextUpInner(){
     const box = $('next-up'), now = Date.now();
-    const mine = tables.filter(t => t.teilnehmer.some(p => p.me) || t.own).filter(t => t.startMs + 30*60000 > now).sort((a,b) => a.startMs - b.startMs);
+    const mine = tables.filter(t => !t.dauer && (t.teilnehmer.some(p => p.me) || t.own)).filter(t => t.startMs + 30*60000 > now).sort((a,b) => a.startMs - b.startMs);
     const waiting = tables.filter(t => (t.warteliste || []).some(p => p.me));
     if (loaded && !conOver && !anyMine() && !myNames().length) {
       box.hidden = false; const row = el('div', 'nu-row'), b = el('button', 'nu-more'); b.type = 'button';
@@ -506,7 +508,7 @@
     renderNextUp();
     if (archiveMode) return renderArchive(list);
     const all = allDays();
-    const dayAll = all ? tables : tables.filter(t => t.tag === active);
+    const dayAll = all ? tables : tables.filter(t => onDay(t, active));
     const seats = dayAll.filter(t => t.status === 'offen' && !isOver(t)).reduce((s,t) => s + free(t), 0);
     const data = visibleTables();
     const filtered = data.length !== dayAll.length;
@@ -523,7 +525,8 @@
 
     // Je volle Stunde eine Gruppe: 17:00 und 17:30 stehen unter „17:00 Uhr“ (jede Karte zeigt ihre eigene Startzeit)
     const groups = new Map();
-    data.forEach(t => { const k = (isOver(t) ? 'x ' : '') + (all ? t.tag+' ' : '')+hourOf(t); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); });
+    // Dauerspiele stehen gesammelt oben („Über mehrere Tage“)
+    data.forEach(t => { const k = (isOver(t) ? 'x ' : '') + (t.dauer ? 'dauer' : (all ? t.tag+' ' : '')+hourOf(t)); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); });
     let pastShown = false;
     groups.forEach(items => {
       if (!pastShown && isOver(items[0])) {
@@ -531,8 +534,8 @@
         const n = data.filter(isOver).length;
         list.append(el('div', 'past-h', n === 1 ? 'Vorbei · 1 Partie' : 'Vorbei · ' + n + ' Partien'));
       }
-      const g = el('section','group'), t0 = items[0];
-      const h = el('h2','group-h'); h.append(el('span','t', (all ? DAYS[t0.tag]+', ' : '')+hourOf(t0)+' Uhr'));
+      const g = el('section', t0Multi(items) ? 'group multi' : 'group'), t0 = items[0];
+      const h = el('h2','group-h'); h.append(el('span','t', t0.dauer ? 'Über mehrere Tage' : (all ? DAYS[t0.tag]+', ' : '')+hourOf(t0)+' Uhr'));
       const end = Math.max(...items.map(endOf)); // Gruppe gilt als beendet, wenn alle ihre Partien vorbei sind
       const r = rel(items[0].startMs, end); const rs = el('span','rel '+r.cls, r.txt); rs.dataset.ms = items[0].startMs; rs.dataset.end = end; h.append(rs);
       const grid = el('div','cards'); items.forEach(t => grid.append(card(t)));
@@ -540,6 +543,7 @@
     });
   }
 
+  const t0Multi = items => !!items[0].dauer;
   /** Volle Stunde des Beginns („17:30“ → „17:00“) – Überschrift einer Gruppe. */
   function hourOf(t){ return String(t.uhrzeit || '').slice(0, 2) + ':00'; }
 
@@ -632,7 +636,9 @@
     const title = el('h3','game', t.spiel);
     const meta = el('div','meta');
     // Startzeit hervorgehoben (Farbschema, fett), Dauer normal dahinter
-    const s1 = el('span', 'start'); s1.append(icon('clock'), el('b', 'when', (allDays() || arch ? SHORT[t.tag]+', ' : '')+t.uhrzeit+' Uhr'), FIELDS.duration ? ' · ca. ' + durTxt(t.dauerMin) : '');
+    const s1 = el('span', 'start');
+    if (t.dauer) s1.append(icon('clock'), el('b', 'when', SHORT[t.tag] + ' ' + t.uhrzeit + ' – ' + (SHORT[t.bisTag] || '') + ' ' + t.bisUhrzeit + ' Uhr'));
+    else s1.append(icon('clock'), el('b', 'when', (allDays() || arch ? SHORT[t.tag]+', ' : '')+t.uhrzeit+' Uhr'), FIELDS.duration ? ' · ca. ' + durTxt(t.dauerMin) : '');
     const s2 = el('span'); s2.append(icon('pin'), whereOf(t));
     meta.append(s1); if (whereOf(t)) meta.append(s2);
 
@@ -875,7 +881,7 @@
     try {
       const c = JSON.parse(localStorage.getItem(KEY_CACHE) || 'null');
       if (!c || c.who !== cacheWho() || Date.now() - c.at > 12*3600000 || !Array.isArray(c.data)) return;
-      tables = c.data.filter(t => t.startMs + 120*60000 > Date.now()); loaded = true; cachedAt = c.at;
+      tables = c.data.filter(t => (t.endMs || t.startMs + 120*60000) > Date.now()); loaded = true; cachedAt = c.at;
       if (!userPickedDay && !todayKey) { const k = dayKeys.find(k => tables.some(t => t.tag === k)); if (k) active = k; }
       $('status').classList.add('stale'); $('status-txt').textContent = 'Stand ' + fmtClock(c.at) + ' Uhr · wird aktualisiert …';
       updateGameList();
@@ -918,6 +924,17 @@
     dayKeys.forEach(k => { const l = el('label'); const i = el('input'); i.type = 'radio'; i.name = 'tag'; i.value = k; l.append(i, el('span', null, SHORT[k])); l.title = DAYS[k]; $('tag-seg').append(l); });
     // Tage haben sich geändert (z. B. erst nach dem Laden bekannt): gewählten Tag behalten, wenn es ihn noch gibt, sonst einen gültigen wählen
     if (keep) setRadio('tag', dayKeys.includes(keep) ? keep : dayKeys.includes(active) ? active : dayKeys[0]);
+    const bis = $('bis-tag'), keepBis = bis.value;
+    bis.replaceChildren(...dayKeys.map(k => { const o = el('option', null, DAYS[k]); o.value = k; return o; }));
+    bis.value = dayKeys.includes(keepBis) ? keepBis : dayKeys[dayKeys.length - 1];
+  }
+  /** Dauerspiel: „Läuft bis“ statt Spieldauer. Anbieten nur der Orga – oder allen, wenn die Orga das freigibt (bestehende Dauerspiele bleiben bearbeitbar). */
+  function syncMulti(){
+    const own = editing && tables.find(x => x.id === editing), may = !!adminKey || !!FIELDS.multiDayAll || !!(own && own.dauer);
+    if (!may) $('multi').checked = false;
+    $('multi-f').hidden = !may;
+    const on = $('multi').checked;
+    $('multi-until').hidden = !on; $('dauer-f').hidden = on || !FIELDS.duration;
   }
   function setDays(days){
     if (!Array.isArray(days) || !days.length) return;
@@ -1036,8 +1053,8 @@
       const own = editing && tables.find(x => x.id === editing);
       const playing = editing ? !!(own && own.teilnehmer.some(p => p.me)) : $('mitspielen').checked;
       const tag = radio('tag'), mins = toMin(normalizedTime($('uhrzeit').value));
-      if (playing && tag) {
-        const clash = tables.filter(x => x.id !== editing && x.tag === tag && x.teilnehmer.some(p => p.me) && Math.abs(toMin(x.uhrzeit) - mins) < 120);
+      if (playing && tag && !$('multi').checked) {
+        const clash = tables.filter(x => x.id !== editing && !x.dauer && x.tag === tag && x.teilnehmer.some(p => p.me) && Math.abs(toMin(x.uhrzeit) - mins) < 120);
         if (clash.length) txt = 'Achtung: Du bist um ' + clash.map(x => x.uhrzeit + ' Uhr schon bei „' + x.spiel + '“').join(' und ') + ' eingetragen.';
       }
     } catch (_) {}
@@ -1045,6 +1062,7 @@
     $('modal-warn').textContent = txt; $('modal-warn').hidden = !txt;
   }
   $('tag-seg').addEventListener('change', syncClash);
+  $('multi').addEventListener('change', () => { syncMulti(); syncClash(); });
   $('uhrzeit').addEventListener('input', syncClash);
   $('quick-times').addEventListener('click', syncClash);
   $('mitspielen').addEventListener('change', syncClash);
@@ -1065,6 +1083,7 @@
     editing = null; copyFrom = null; copyNote = ''; $('editform').reset();
     setRadio('tag', active); setRadio('raum', ''); $('uhrzeit').value = '14:00'; syncQuick(); maxSp = 4; syncQuiz();
     $('dauer').value = 120; syncDauer();
+    $('multi').checked = false; $('bis-tag').value = dayKeys[dayKeys.length - 1]; $('bis-uhrzeit').value = '18:00'; syncMulti();
     applyNameMode(); prefillWho('ersteller', defaultName()); $('creator-fields').hidden = false; $('erstellerpin').value = ''; $('erstellernick').value = ''; syncPinField('ersteller', 'ersteller-pin-f'); $('creator-comment').hidden = false;
     $('modal-title').textContent = 'Spieltisch eröffnen'; $('save').textContent = 'Tisch eröffnen'; $('modal-error').textContent = '';
     syncClash(); $('modal').showModal(); growDesc(); centerSelectedQuick(); $('spiel').focus({preventScroll:true});
@@ -1088,7 +1107,8 @@
     copyFrom = null; copyNote = '';
     editing = t.id; $('editform').reset();
     $('spiel').value = t.spiel; setRadio('tag', t.tag); $('uhrzeit').value = String(t.uhrzeit).slice(0,5); syncQuick(); ensureRoom(t.raum); setRadio('raum', t.raum); maxSp = t.maxSpieler; syncQuiz();
-    $('dauer').value = Number(t.dauerMin) || 120; syncDauer();
+    $('dauer').value = t.dauer ? 120 : Number(t.dauerMin) || 120; syncDauer();
+    $('multi').checked = !!t.dauer; if (t.dauer) { $('bis-tag').value = t.bisTag; $('bis-uhrzeit').value = t.bisUhrzeit; } syncMulti();
     $('beschreibung').value = t.beschreibung || ''; EXTRAS.forEach(k => { $(k).value = t[k] || ''; }); $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
     $('modal-title').textContent = 'Spieltisch bearbeiten'; $('save').textContent = 'Änderungen speichern'; $('modal-error').textContent = '';
     syncClash(); $('modal').showModal(); growDesc(); centerSelectedQuick();
@@ -2044,7 +2064,10 @@
       for (const k of EXTRAS) { const x = FIELDS[k] || OFF; if (x.on && x.required && !$(k).value.trim()) throw new Error('Bitte „' + x.label + '“ angeben.'); }
       const ersteller = editing ? $('ersteller').value : (need('ersteller','Bitte gib deinen Namen ein.'), checkName('ersteller', null, false, await whoName('ersteller')));
       const pin = editing ? '' : pinValue('erstellerpin', 'ersteller-pin-f');
-      data = {spiel, tag:radio('tag'), uhrzeit, raum:radio('raum') || '', extra:$('extra').value.trim(), extra2:$('extra2').value.trim(), extra3:$('extra3').value.trim(), maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
+      const multi = !$('multi-f').hidden && $('multi').checked;
+      const bisUhrzeit = multi ? normalizedTime(need('bis-uhrzeit', 'Bitte angeben, bis wann das Dauerspiel läuft.')) : '';
+      if (multi && dayKeys.indexOf($('bis-tag').value) < dayKeys.indexOf(radio('tag'))) throw new Error('Das Dauerspiel kann nicht vor seinem Beginn enden – bitte einen späteren Tag wählen.');
+      data = { dauer: multi, bisTag: multi ? $('bis-tag').value : '', bisUhrzeit,spiel, tag:radio('tag'), uhrzeit, raum:radio('raum') || '', extra:$('extra').value.trim(), extra2:$('extra2').value.trim(), extra3:$('extra3').value.trim(), maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
     } catch (e) {
       if (e.pinName) { askPin(e.pinName, () => $('editform').requestSubmit()); return; }
       if (e.claimName) { askClaim(e.claimName, () => $('erstellerpin').value.trim(), () => $('editform').requestSubmit(), m => { $('modal-error').textContent = m; }); return; }

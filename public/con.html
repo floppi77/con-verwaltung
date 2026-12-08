@@ -145,6 +145,8 @@
     .meta .start .when{color:var(--brand-ink);font-weight:700}
     .meta .start .i{color:var(--brand-ink)}
     .note{font-size:14px;line-height:1.45;color:var(--text);background:var(--surface-2);border-radius:var(--r-sm);padding:9px 11px;white-space:pre-wrap;overflow-wrap:anywhere}
+    .until{display:grid;gap:6px;margin-top:10px}.until-row{display:grid;grid-template-columns:1fr 110px;gap:8px}
+    .group.multi .group-h .t::before{content:'⏳ '}
     .note .clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;line-clamp:5;overflow:hidden}
     .note-wrap{display:grid;gap:4px;justify-items:start}
     .note-more{background:none;border:0;padding:4px 2px;font:inherit;font-size:13px;font-weight:600;color:var(--brand-ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:32px}
@@ -841,6 +843,10 @@
         <input type="text" id="uhrzeit" value="14:00" required maxlength="5" inputmode="numeric" autocomplete="off" placeholder="HH:MM" aria-describedby="quick-note">
         <div class="quick-note" id="quick-note">Eintippen geht auch ohne Doppelpunkt (z. B. 1430). Stündliche Schnellauswahl: horizontal wischen. 24:00 = Mitternacht zum Folgetag.</div>
         <div class="quick" id="quick-times" role="group" aria-label="Startzeit schnell auswählen"></div></div>
+      <div class="f" id="multi-f" hidden>
+        <label class="switch"><span><b>Dauerspiel über mehrere Tage</b><small>Z. B. Schnitzeljagd oder Kennenlern-Bingo: steht an jedem Tag oben auf der Pinnwand, bis es endet.</small></span><input type="checkbox" id="multi"></label>
+        <div class="until" id="multi-until" hidden><span class="lbl" id="bis-l">Läuft bis</span>
+          <div class="until-row"><select id="bis-tag" aria-label="Läuft bis – Tag"></select><input type="text" id="bis-uhrzeit" value="18:00" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="HH:MM" aria-label="Läuft bis – Uhrzeit"></div></div></div>
       <div class="f" id="dauer-f"><label for="dauer">Spieldauer <span class="dur-val" id="dauer-val">ca. 2 Std.</span></label>
         <input type="range" id="dauer" class="dur" min="30" max="300" step="30" value="120" aria-describedby="dauer-help">
         <div class="dur-scale" aria-hidden="true"><span>½</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5+ Std.</span></div>

@@ -59,3 +59,30 @@ it('Geschlecht und Rauchen abfragen: abschaltbar (nur Admins), dann ohne Pflicht
   // Verwaltung bekommt die Schalter mit
   expect((await call(C + 'orga/anmeldung/liste', undefined, T)).data).toMatchObject({ askGender: false, askSmoker: false });
 });
+
+it('Dauerspiele: über mehrere Tage, nur Orga (oder alle, wenn freigegeben), Ende im Rahmen der Con', async () => {
+  const T = { token: admin }, C = 'c/lang/';
+  const anna = (await call(C + 'identify', { name: 'Anna', pin: '4826' })).data.token;
+  const bingo = { day: day(0), clock: '18:00', game: 'Kennenlern-Bingo', room: 'Saal', maxPlayers: 30, hostPlays: false, multiDay: true, untilDay: day(2), untilClock: '12:00' };
+  // Person ohne Freigabe: nein; Orga: ja
+  expect((await call(C + 'tables', bingo, { person: anna })).status).toBe(403);
+  const r = await call(C + 'tables', bingo, { person: anna, token: admin });
+  expect(r.status).toBe(201);
+  let t = (await call(C + 'board')).data.tables.find((x: any) => x.id === r.data.id);
+  expect(t).toMatchObject({ multiDay: true, day: day(0), untilDay: day(2), untilClock: '12:00' });
+  expect(t.endMs - t.startMs).toBe(t.durationMin * 60e3);
+  expect(t.durationMin).toBeGreaterThan(24 * 60);
+  // Ende vor dem Beginn oder nach der Con: abgelehnt
+  expect((await call(C + 'tables', { ...bingo, untilDay: day(-1) }, { person: anna, token: admin })).status).toBe(400);
+  expect((await call(C + 'tables', { ...bingo, untilDay: day(2), untilClock: '23:30' }, { person: anna, token: admin })).status).toBe(400);
+  // freigegeben: alle dürfen
+  const base = { name: 'Lang', subtitle: '', firstDay: day(-1), lastDay: day(2), startTime: '00:00', endTime: '23:00' };
+  expect((await call(C + 'orga/settings', { ...base, tableFields: { multiDayAll: true } }, T)).status).toBe(200);
+  expect((await call(C + 'tables', { ...bingo, game: 'Schnitzeljagd' }, { person: anna })).status).toBe(201);
+  // Bearbeiten: wieder normale Partie mit Dauer
+  const e = await call(C + 'tables/' + r.data.id + '/edit', { ...bingo, multiDay: false, durationMin: 120 }, { person: anna });
+  expect(e.status).toBe(200);
+  t = (await call(C + 'board')).data.tables.find((x: any) => x.id === r.data.id);
+  expect(t.multiDay).toBeUndefined();
+  expect(t.durationMin).toBe(120);
+});

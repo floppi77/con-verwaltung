@@ -4,6 +4,7 @@ import { nameModeOf } from '../../names';
 import { json } from '../../http';
 import { type ConRow, orgaOf, range, boardClosed, settingsOf } from '../../con';
 import { ApiError } from '../../http';
+import { zonedParts } from '../../tz';
 import type { TableRow } from './tables';
 import { infosOf } from './extras';
 import { pollsOf } from '../essen/meals';
@@ -82,6 +83,7 @@ export async function buildBoard(env: Env, con: ConRow) {
       }
       return {
         id: t.id, day: t.day, clock: t.clock, startMs: t.start_ms, durationMin: t.duration_min, endMs: t.start_ms + t.duration_min * 60e3,
+        ...(t.multi_day ? { multiDay: true, untilDay: zonedParts(t.start_ms + t.duration_min * 60e3, con.time_zone).date, untilClock: zonedParts(t.start_ms + t.duration_min * 60e3, con.time_zone).clock } : {}),
         game: t.game, room: t.room, extra: t.extra, extra2: t.extra2 || '', extra3: t.extra3 || '', maxPlayers: t.max_players, status: t.status, description: t.description, coLead: t.co_lead,
         host: h ? { id: h.id, name: h.name, nickname: h.nickname, manual: !!h.manual } : null,
         players: all.filter(s => s.kind === 'player').map(seat), waitlist: all.filter(s => s.kind === 'wait').map(seat),

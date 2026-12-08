@@ -16,10 +16,10 @@ it('9f: Felder beim Tisch eröffnen wählbar, eigenes Feld mit Beschriftung', as
   const C = 'c/tische/', T = { token: admin };
   const base = { name: 'Tische', subtitle: '', firstDay: day(-1), lastDay: day(2), startTime: '00:00', endTime: '23:00' };
   // Standard: alles an, kein eigenes Feld
-  expect((await call(C + 'board')).data.con.tableFields).toEqual({ room: true, duration: true, description: true, extra: { on: false, label: '', required: false }, extra2: { on: false, label: '', required: false }, extra3: { on: false, label: '', required: false } });
+  expect((await call(C + 'board')).data.con.tableFields).toEqual({ room: true, duration: true, description: true, extra: { on: false, label: '', required: false }, extra2: { on: false, label: '', required: false }, extra3: { on: false, label: '', required: false }, multiDayAll: false });
   expect((await call(C + 'orga/settings', { ...base, tableFields: { room: false, extra: { on: true, label: '' } } }, T)).data.error).toMatch(/beschriften/);
   expect((await call(C + 'orga/settings', { ...base, tableFields: { room: false, duration: false, description: false, extra: { on: true, label: 'Tisch-Nr.', required: true }, extra3: { on: true, label: 'Sprache' } } }, T)).status).toBe(200);
-  expect((await call(C + 'board')).data.con.tableFields).toEqual({ room: false, duration: false, description: false, extra: { on: true, label: 'Tisch-Nr.', required: true }, extra2: { on: false, label: '', required: false }, extra3: { on: true, label: 'Sprache', required: false } });
+  expect((await call(C + 'board')).data.con.tableFields).toEqual({ room: false, duration: false, description: false, extra: { on: true, label: 'Tisch-Nr.', required: true }, extra2: { on: false, label: '', required: false }, extra3: { on: true, label: 'Sprache', required: false }, multiDayAll: false });
   expect((await call(C + 'orga/settings', { ...base, tableFields: { extra2: { on: true, label: ' ' } } }, T)).data.error).toMatch(/Feld 2 beschriften/);
 
   const anna = (await call(C + 'identify', { name: 'Anna', pin: '4826' })).data.token;
