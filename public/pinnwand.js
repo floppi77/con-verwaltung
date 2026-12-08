@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = 'e0daf2af08da';
+  const PINNWAND_BUILD = '824ec4366c8e';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -1446,7 +1446,7 @@
   function modOn(id){ const m = backend.modules(); return !m || m[id] !== false; }
   function applyModules(){
     const sp = modOn('spiele'), fm = modOn('flohmarkt'), st = modOn('statistik');
-    $('tab-brought').hidden = !sp; $('tab-market').hidden = !fm;
+    $('tab-brought').hidden = !sp; $('tab-market').hidden = !fm; $('tab-wish').hidden = !sp || !modOn('wunschspiele');
     const label = { 'open-games': sp && fm ? 'Spiele & Flohmarkt' : sp ? 'Spiele' : fm ? 'Flohmarkt' : 'Nachrichten', 'mobile-games': sp ? 'Spiele' : fm ? 'Flohmarkt' : 'Nachrichten' };
     for (const id of Object.keys(label)) { const t = [...$(id).childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (t) t.textContent = label[id]; }
     for (const id of ['open-stats', 'mobile-stats', 'over-stats']) $(id).hidden = !st;

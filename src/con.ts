@@ -184,6 +184,7 @@ export function deleteConStmts(env: Env, id: string): D1PreparedStatement[] {
     // Reihenfolge wegen Verweisen: erst Nachrichten/Plätze/Tische, dann Personen, zuletzt die Con
     env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM market_items WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM game_wishes WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM game_interest WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM brought_games WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM game_tables WHERE con_id = ?').bind(id),

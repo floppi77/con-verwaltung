@@ -32,7 +32,7 @@ import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveReg
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './module/flohmarkt/market';
 import { addMessage, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, seen } from './module/pinnwand/extras';
 import { stats } from './module/statistik/statistik';
-import { addBroughtGame, myGameInterest, setGameInterest, broughtGames, deleteBroughtGame, updateBroughtGame } from './module/spiele/spiele';
+import { addBroughtGame, myGameInterest, setGameInterest, addWish, deleteWish, broughtGames, deleteBroughtGame, updateBroughtGame } from './module/spiele/spiele';
 import { saveMeals } from './module/essen/essensplan';
 
 type H = (req: Request, env: Env, con: ConRow, url: URL) => Promise<Response>;
@@ -60,6 +60,8 @@ const plain: Record<string, H> = {
   'POST games': addBroughtGame,
   'GET games/interest': myGameInterest,
   'POST games/interest': setGameInterest,
+  'POST games/wish': addWish,
+  'POST games/wish/delete': deleteWish,
   'POST orga/messages': addMessage,
   'POST orga/messages/delete': deleteMessage,
   'POST orga/meals': saveMeals,

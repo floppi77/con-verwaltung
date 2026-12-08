@@ -8,7 +8,7 @@ window.createConBackend = function (slug, opts) {
   const KEY_PEOPLE = 'cv.' + slug + '.people', KEY_ORGA = 'cv.' + slug + '.orgaSession';
   const nameKey = s => { const n = String(s || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-DE').normalize('NFKD').replace(/[̀-ͯ]/g, ''); return n.replace(/[^\p{L}\p{N}]+/gu, '') || n; };
   /** Eigene Personen auf diesem Gerät: {nameKey: {token, id, name, nickname}} */
-  let people = {}, gameHeat = {};
+  let people = {}, gameHeat = {}, gameWishes = [];
   try { people = JSON.parse(ls.get(KEY_PEOPLE) || '{}') || {}; } catch { people = {}; }
   const savePeople = () => { ls.set(KEY_PEOPLE, JSON.stringify(people)); try { registerPersons(); } catch { /* vor dem Start */ } };
   // Übergabe von der Anmeldeseite („Auf die Pinnwand“): dort angemeldete Personen übernehmen
@@ -344,7 +344,11 @@ window.createConBackend = function (slug, opts) {
     /* Mitgebrachte Spiele */
     /** Wirksame Module der Con (aus den Pinnwand-Daten); vor dem ersten Laden gilt alles als an. */
     modules: () => (last && last.con && last.con.modules) || null,
-    async listGames() { if (!mod('spiele')) { gameHeat = {}; return []; } const d = await get('games'); gameHeat = d.interest || {}; return d.games.map(g => ({ ...g, mine: myIds().has(g.personId) })); },
+    async listGames() { if (!mod('spiele')) { gameHeat = {}; gameWishes = []; return []; } const d = await get('games'); gameHeat = d.interest || {}; gameWishes = (d.wishes || []).map(w => ({ ...w, mine: myIds().has(w.personId) })); return d.games.map(g => ({ ...g, mine: myIds().has(g.personId) })); },
+    /** Wunschspiele (noch von niemandem mitgebracht) – Stand vom letzten listGames(). */
+    gameWishes: () => gameWishes,
+    async addWish(personId, title) { const p = Object.values(people).find(x => x.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('games/wish', { title }, { person: p.token }); },
+    async deleteWish(title, personId) { const p = Object.values(people).find(x => x.id === personId); return post('games/wish/delete', { title }, { person: p ? p.token : undefined }); },
     /** Interesse je Spieltitel (Schlüssel wie nameKey) – Stand vom letzten listGames(). */
     gameHeat: () => gameHeat,
     /** Darf eine meiner Personen Interesse zeigen? Erste berechtigte gewinnt (sonst der Grund der ersten). */

@@ -86,3 +86,33 @@ it('Dauerspiele: über mehrere Tage, nur Orga (oder alle, wenn freigegeben), End
   expect(t.multiDay).toBeUndefined();
   expect(t.durationMin).toBe(120);
 });
+
+it('Wunschspiele: wünschen, mitstimmen, „Bring ich mit“ übernimmt die Stimmen, Entfernen nur selbst oder Orga, Modul abschaltbar', async () => {
+  const T = { token: admin }, C = 'c/lang/';
+  const id = async (name: string) => (await call(C + 'identify', { name, pin: '5937' })).data.token;
+  const bea = await id('Bea'), carl = await id('Carl'), dora = await id('Dora');
+  expect((await call(C + 'games/wish', { title: 'Gloomhaven' }, { person: bea })).status).toBe(201);
+  expect((await call(C + 'games/interest', { title: 'gloomhaven' }, { person: carl })).data).toMatchObject({ on: true, count: 2 });
+  // derselbe Wunsch noch einmal (andere Schreibweise): zählt als Stimme, Wunsch bleibt von Bea
+  expect((await call(C + 'games/wish', { title: 'GLOOMHAVEN' }, { person: dora })).status).toBe(201);
+  let g = (await call(C + 'games')).data;
+  expect(g.wishes).toHaveLength(1);
+  expect(g.wishes[0]).toMatchObject({ title: 'Gloomhaven', name: 'Bea' });
+  expect(g.interest[g.wishes[0].key]).toBe(3);
+  // nur wer ihn eingetragen hat (oder die Orga) entfernt einen Wunsch
+  expect((await call(C + 'games/wish', { title: 'Brass' }, { person: carl })).status).toBe(201);
+  expect((await call(C + 'games/wish/delete', { title: 'Brass' }, { person: bea })).status).toBe(401);
+  expect((await call(C + 'games/wish/delete', { title: 'Brass' }, T)).status).toBe(200);
+  // Carl bringt Gloomhaven mit: Wunsch weg, die drei Stimmen hängen jetzt am mitgebrachten Spiel
+  expect((await call(C + 'games', { title: 'Gloomhaven' }, { person: carl })).status).toBe(201);
+  g = (await call(C + 'games')).data;
+  expect(g.wishes).toHaveLength(0);
+  expect(g.games.map((x: any) => x.title)).toContain('Gloomhaven');
+  expect(Object.values(g.interest)).toContain(3);
+  // Wunsch für etwas, das schon jemand mitbringt: Hinweis
+  expect((await call(C + 'games/wish', { title: 'Gloomhaven' }, { person: dora })).status).toBe(409);
+  // Modul aus: Wünsche nicht erreichbar und nicht in der Liste
+  expect((await call(C + 'orga/module', { modules: { wunschspiele: false } }, T)).status).toBe(200);
+  expect((await call(C + 'games/wish', { title: 'Brass' }, { person: dora })).status).toBe(404);
+  expect((await call(C + 'games')).data.wishes).toEqual([]);
+});

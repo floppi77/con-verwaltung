@@ -23,7 +23,7 @@ it('Module je Con: Standard alles an, nur Admins schalten, Abhängigkeiten, Sper
   let m = (await call(C + 'orga/module', undefined, T)).data;
   expect(Object.values(m.choice).every(Boolean)).toBe(true);
   expect(Object.values(m.active).every(Boolean)).toBe(true);
-  expect(m.catalog.length).toBe(14);
+  expect(m.catalog.length).toBe(15);
   expect(m.catalog.every((x: any) => x.desc.length > 30 && x.area && x.title)).toBe(true);
   expect(m.canEdit).toBe(true);
 

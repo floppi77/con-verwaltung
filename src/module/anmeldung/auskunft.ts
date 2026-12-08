@@ -156,7 +156,10 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     if (items.length) { L.push('Flohmarkt-Angebote:'); for (const x of items) L.push('  • ' + x.title + (x.price ? ' – ' + x.price : '') + (x.condition ? ', ' + x.condition : '') + (x.note ? ', ' + x.note : '') + ' (' + ({ available: 'zu haben', reserved: 'reserviert', sold: 'verkauft' }[x.status] || x.status) + ')'); }
     const games = await all<{ title: string; lendable: number; note: string }>(env, 'SELECT title, lendable, note FROM brought_games WHERE person_id = ? ORDER BY title', p.id);
     if (games.length) { L.push('Mitgebrachte Spiele:'); for (const g of games) L.push('  • ' + g.title + (g.lendable ? ' (verleihbar)' : '') + (g.note ? ' – ' + g.note : '')); }
-    const want = await all<{ title: string }>(env, `SELECT COALESCE((SELECT b.title FROM brought_games b WHERE b.con_id = i.con_id AND b.title_key = i.title_key LIMIT 1), i.title_key) AS title
+    const wishes = await all<{ title: string }>(env, 'SELECT title FROM game_wishes WHERE person_id = ? ORDER BY title', p.id);
+    if (wishes.length) { L.push('Gewünschte Spiele (Wunschspiele):'); for (const w of wishes) L.push('  • ' + w.title); }
+    const want = await all<{ title: string }>(env, `SELECT COALESCE((SELECT b.title FROM brought_games b WHERE b.con_id = i.con_id AND b.title_key = i.title_key LIMIT 1),
+        (SELECT w.title FROM game_wishes w WHERE w.con_id = i.con_id AND w.title_key = i.title_key), i.title_key) AS title
       FROM game_interest i WHERE i.person_id = ? ORDER BY title`, p.id);
     if (want.length) row('„Will ich spielen“', want.map(w => w.title).join(', '));
     const meals = await all<{ title: string; diet: string; note: string }>(env, 'SELECT q.title, e.diet, e.note FROM meal_entries e JOIN meal_polls q ON q.id = e.poll_id WHERE e.person_id = ?', p.id);

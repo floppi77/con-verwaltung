@@ -331,7 +331,7 @@
     .gm-add,.gm-tools,.gm-item{min-width:0}
     .gm-tools .search{min-width:0}
     .gm-add .row2>*{min-width:0}
-    .mk-compose select,#mk-add input[type=text],#mk-add input.pin-input,#mk-add select,#gm-add input[type=text],#gm-add input.pin-input,#gm-add select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
+    .mk-compose select,#mk-add input[type=text],#mk-add input.pin-input,#mk-add select,#gm-add input[type=text],#wish-add input[type=text],#gm-add input.pin-input,#gm-add select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
     #gm-add .gm-tools input,#mk-add .gm-tools input,#mk-add .gm-tools select{flex:1 1 140px;width:auto;min-width:0}
     .gm-owner .acts{margin-left:auto;display:flex;gap:6px}
     .badge.lend{background:var(--brand-soft);color:var(--brand-ink)}
@@ -345,6 +345,7 @@
     .card.lunch .gm-add input[type=text],.card.lunch .gm-add select{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px}
     .gm-head{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:0;text-align:left;color:inherit;cursor:pointer}
     .gm-top{display:flex;align-items:center;gap:10px}
+    .wish-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
     .gm-top .gm-head{flex:1;min-width:0}
     /* Heatmap: Interesse je Spiel – je wärmer, desto mehr Leute wollen es spielen */
     .gm-heat{flex:none;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;align-content:center;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;background:var(--surface-2);color:var(--faint);border:1px solid var(--border)}
@@ -1006,6 +1007,7 @@
   <div class="dlg-b">
     <div class="gm-tabs" role="tablist" aria-label="Bereich">
       <button type="button" role="tab" id="tab-brought" aria-selected="true">Mitgebracht</button>
+      <button type="button" role="tab" id="tab-wish" aria-selected="false">Wünsche</button>
       <button type="button" role="tab" id="tab-market" aria-selected="false">Flohmarkt</button>
       <button type="button" role="tab" id="tab-inbox" aria-selected="false">Nachrichten<span class="tab-n" id="tab-inbox-n" hidden></span></button>
     </div>
@@ -1019,6 +1021,11 @@
       </div>
       <p class="help" id="mk-count"></p>
       <div class="gm-list" id="mk-list"></div>
+    </section>
+    <section id="sec-wish" hidden>
+      <p class="help">Welches Spiel würdest du gern spielen, das noch niemand mitbringt? Andere stimmen mit „Will ich auch“ ab. Wer das Spiel hat, tippt „Bring ich mit“ – dann steht es bei den mitgebrachten Spielen, und alle, die es sich gewünscht haben, bekommen Bescheid.</p>
+      <div class="gm-add" id="wish-add"></div>
+      <div class="gm-list" id="wish-list"></div>
     </section>
     <section id="sec-inbox" hidden><div class="gm-list" id="inbox-list"></div></section>
     <section id="sec-brought">

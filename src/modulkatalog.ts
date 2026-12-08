@@ -7,7 +7,7 @@ import type { ConRow } from './con';
  * Zimmer, Konten, Einladungen und Rundmail mit aus, ohne deren eigene Einstellung zu ändern.
  * Daten bleiben beim Ausschalten erhalten; nach dem Wiedereinschalten ist alles wieder da.
  */
-export const MODULE_IDS = ['pinnwand', 'chat', 'spiele', 'flohmarkt', 'statistik', 'anmeldung', 'zimmer', 'konten', 'einladungen', 'rundmail',
+export const MODULE_IDS = ['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'anmeldung', 'zimmer', 'konten', 'einladungen', 'rundmail',
   'essen', 'selbstversorger', 'rezepte', 'protokoll'] as const;
 export type ModuleId = typeof MODULE_IDS[number];
 export interface ModuleInfo { id: ModuleId; area: string; title: string; ic: string; desc: string; needs: ModuleId[]; needsAny?: ModuleId[] }
@@ -19,6 +19,8 @@ export const MODULE_INFO: ModuleInfo[] = [
     desc: 'Kurze Absprachen direkt am Spieltisch, z. B. wer das Spiel mitbringt oder ob noch jemand Regeln erklärt.' },
   { id: 'spiele', area: 'Pinnwand', ic: '📦', title: 'Mitgebrachte Spiele', needs: ['pinnwand'],
     desc: 'Wer bringt welches Spiel mit? Mit „Will ich spielen“ – eine Heatmap zeigt, worauf die meisten Lust haben.' },
+  { id: 'wunschspiele', area: 'Pinnwand', ic: '🌟', title: 'Wunschspiele', needs: ['spiele'],
+    desc: 'Welche Spiele wünscht ihr euch? Andere stimmen mit „Will ich auch“ ab; wer das Spiel hat, tippt „Bring ich mit“ – dann steht es bei den mitgebrachten Spielen und die Wünschenden bekommen Bescheid.' },
   { id: 'flohmarkt', area: 'Pinnwand', ic: '🏷️', title: 'Flohmarkt', needs: ['pinnwand'],
     desc: 'Spiele verkaufen, verschenken oder tauschen – mit privaten Nachrichten zwischen Anbietenden und Interessierten.' },
   { id: 'statistik', area: 'Pinnwand', ic: '📊', title: 'Statistik', needs: ['pinnwand'],
@@ -78,6 +80,7 @@ export const moduleOn = (con: Pick<ConRow, 'settings'>, id: ModuleId) => modules
 const ROUTES: [RegExp, ModuleId][] = [
   // Chat, Spiele, Flohmarkt, Statistik
   [/^(tables\/[0-9a-f-]{36}\/chat|chat\/unread)$/, 'chat'],
+  [/^games\/wish(\/|$)/, 'wunschspiele'],
   [/^games(\/|$)/, 'spiele'],
   [/^market(\/|$)/, 'flohmarkt'],
   [/^stats$/, 'statistik'],

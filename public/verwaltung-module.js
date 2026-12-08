@@ -59,7 +59,7 @@ export function moduleSection(k) {
   }
   const PRESETS = [
     ['Alles', () => Object.fromEntries(st.catalog.map(m => [m.id, true]))],
-    ['Nur Pinnwand', () => Object.fromEntries(st.catalog.map(m => [m.id, ['pinnwand', 'chat', 'spiele', 'flohmarkt', 'statistik', 'essen', 'protokoll'].includes(m.id)]))],
+    ['Nur Pinnwand', () => Object.fromEntries(st.catalog.map(m => [m.id, ['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'essen', 'protokoll'].includes(m.id)]))],
     ['Nur Anmeldung', () => Object.fromEntries(st.catalog.map(m => [m.id, ['anmeldung', 'zimmer', 'einladungen', 'rundmail', 'essen', 'protokoll'].includes(m.id)]))],
   ];
 
