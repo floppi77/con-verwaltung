@@ -193,10 +193,10 @@ export function orgaHinweise(w, o) {
       ['Wichtig', 'Orga-Links und Admin-Passwörter nie in Gruppen-Chats posten. Zum Teilen der Pinnwand nur die normale Adresse oder den <b>„Teilen“</b>-Knopf benutzen.'],
     ]) +
     '<h3>Was die Verwaltung kann („⚙️ Einstellungen“)</h3>' + table([
-      ['Con', '<b>Zeitraum</b> (Beginn/Ende, „Tische eröffnen ab“, Mitspielen nur während der Con), <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Essensplan</b> (Mahlzeiten, Zeiten, Gerichte).'],
+      ['Con', '<b>Zeitraum</b> (Beginn/Ende), <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Essensplan</b> (Mahlzeiten, Zeiten, Gerichte).'],
       ['Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, Verpflegung und Preise.'],
       ['Teilnehmende', '<b>Anmeldungen</b> (neue anhaken › <b>Zusage + Zahlungsaufforderung</b> oder <b>Warteliste</b>; bezahlt, <b>Helfer, ohne Kosten</b>, ✉️ Mail; 🌾 = Allergie), <b>Zimmerplan</b> (automatisch zuordnen), <b>Ankunft</b> (alle alphabetisch abhaken, mit Zimmer), <b>Export &amp; Druck</b> (CSV, Teilnehmerliste, Namensschilder), <b>Küche</b> (mit Allergien), <b>Kochen &amp; Einkaufen</b> und <b>Rezeptsammlung</b> (Selbstversorger), <b>Rundmail</b>, <b>Einladungen</b> (auch als Helfer).'],
-      ['Pinnwand', '<b>Spielräume &amp; Tische</b> (Räume, Tisch-Nr., Felder beim Tisch-Eröffnen), <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, eigene Spiele), <b>Personen &amp; PINs</b> (wer darf drauf, Person anlegen, Name, PIN, löschen), <b>Mitteilungen</b> (mit Push), <b>Essensabfragen</b>, Aushang &amp; Orga-Hinweise.'],
+      ['Pinnwand', '<b>Spielräume &amp; Tische</b> („Tische eröffnen ab“, Mitspielen nur während der Con, Felder beim Tisch-Eröffnen, Räume, Tisch-Nr.), <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, eigene Spiele), <b>Personen &amp; PINs</b> (wer darf drauf, Person anlegen, Name, PIN, löschen), <b>Mitteilungen</b> (mit Push), <b>Essensabfragen</b>, Aushang &amp; Orga-Hinweise.'],
       ['Admin (nur Admins)', '<b>Orga-Links</b>, Admin-Zugang (Passwort, Zwei-Faktor), <b>Admins</b> einladen (nur Haupt-Admin), <b>Teilnehmer-Konten</b> (zurücksetzen, löschen, Zwei-Faktor), <b>Daten nach der Con</b> (sensible Daten, Nachrichten, Anmelde- und Pinnwand-Daten – Schritt für Schritt), <b>Bug melden / Wunsch</b>.'],
     ]) +
     '<h3>Am Tisch (im Orga-Modus)</h3>' + list([

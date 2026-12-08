@@ -93,15 +93,13 @@ export function pinSections(k) {
     const o = $('con-sum'); if (!o || !cd()) return;
     const d = cd(), days = Math.round((Date.parse(d.lastDay + 'T12:00Z') - Date.parse(d.firstDay + 'T12:00Z')) / 864e5) + 1;
     o.textContent = days > 0
-      ? plural(days, 'Tag', 'Tage') + ': ' + dayTxt(d.firstDay) + ' ' + d.startTime + ' bis ' + dayTxt(d.lastDay) + ' ' + d.endTime + ' · ' + (d.tablesFrom ? 'Tische ab ' + dayTxt(d.tablesFrom.slice(0, 10)) + ' ' + d.tablesFrom.slice(11) : 'Tische ab sofort') + '.'
+      ? plural(days, 'Tag', 'Tage') + ': ' + dayTxt(d.firstDay) + ' ' + d.startTime + ' bis ' + dayTxt(d.lastDay) + ' ' + d.endTime+ '.'
       : 'Der letzte Tag liegt vor dem ersten.';
   }
 
   function secCon() {
     const wait = need(); if (wait) return wait;
     const d = cd();
-    const from = input({ type: 'datetime-local', value: d.tablesFrom.replace(' ', 'T'), label: 'Tische eröffnen ab' });
-    from.addEventListener('input', () => { d.tablesFrom = from.value ? from.value.replace('T', ' ').slice(0, 16) : ''; conChanged(false); summary(); });
     const sumP = el('p', { class: 'help', id: 'con-sum' });
     setTimeout(summary, 0);
     return el('div', { class: 'vw-sec' },
@@ -113,12 +111,11 @@ export function pinSections(k) {
         el('div', { class: 'cols' },
           field('Letzter Con-Tag', dateInput(() => d.lastDay, v => { d.lastDay = v; })),
           field('Ende', timeInput(() => d.endTime, v => { d.endTime = v; }))),
-        field('Tische eröffnen ab', from, 'Vorher kann niemand einen Tisch eröffnen.', 'leer = sofort'),
         sumP,
-        help('Neue Partien müssen zwischen Beginn und Ende starten. Eine Stunde nach dem Ende zeigt die Pinnwand „Die Con ist vorbei“ und die Statistik.')),
-      el('div', { class: 'card vw-sec' },
-        sw('Mitspielen nur während der Con', 'Mitspielen und Warteliste erst ab Beginn bis Ende. Wer einen Tisch eröffnet, kann den eigenen Platz schon vorher belegen; die Orga kann jederzeit Leute eintragen.',
-          () => d.signupOnlyDuring, v => { d.signupOnlyDuring = v; })));
+        help('Neue Partien müssen zwischen Beginn und Ende starten. Eine Stunde nach dem Ende zeigt die Pinnwand „Die Con ist vorbei“ und die Statistik.'),
+        // Regeln der Pinnwand („Tische eröffnen ab“, „Mitspielen nur während der Con“) stehen bei der Pinnwand
+        k.mods().pinnwand === false ? null : el('p', { class: 'help' }, 'Ab wann Tische eröffnet werden und ob man nur während der Con mitspielen kann, stellst du unter ',
+          el('a', { href: '#raeume', text: 'Pinnwand › Spielräume & Tische' }), ' ein.')));
   }
 
   function secLook() {
@@ -170,6 +167,23 @@ export function pinSections(k) {
     board = await api('board'); rerender();
   }
   /** Felder beim Tisch eröffnen (gehört zu Spielräume & Tische; gespeichert mit den Con-Einstellungen). */
+  /** Wann und wer: „Tische eröffnen ab“, „Mitspielen nur während der Con“, Dauerspiele – gespeichert mit dem Con-Formular. */
+  function tableRulesCard() {
+    const d = cd(), f = d.tableFields;
+    const from = input({ type: 'datetime-local', value: d.tablesFrom.replace(' ', 'T'), label: 'Tische eröffnen ab' });
+    from.addEventListener('input', () => { d.tablesFrom = from.value ? from.value.replace('T', ' ').slice(0, 16) : ''; conChanged(false); });
+    return el('div', { class: 'card vw-sec' },
+      el('h3', { text: 'Wann und wer' }),
+      field('Tische eröffnen ab', from, 'Vorher kann niemand einen Tisch eröffnen.', 'leer = sofort'),
+      sw('Mitspielen nur während der Con', onOff(d.signupOnlyDuring,
+        'Mitspielen und Warteliste erst ab Beginn bis zum Ende der Con. Wer einen Tisch eröffnet, belegt den eigenen Platz schon vorher; die Orga trägt jederzeit Leute ein.',
+        'Mitspielen geht, sobald ein Tisch eröffnet ist – auch schon vor der Con.'), () => d.signupOnlyDuring, v => { d.signupOnlyDuring = v; }),
+      // Dauerspiele (über mehrere Tage) gibt es immer – der Schalter regelt nur, wer sie eröffnen darf
+      sw('Dauerspiele für alle', onOff(f.multiDayAll === true,
+        'Alle dürfen beim Tisch eröffnen ein Dauerspiel anlegen.',
+        'Nur Orga und Admins dürfen Dauerspiele eröffnen.'), () => f.multiDayAll === true, v => { f.multiDayAll = v; }),
+      help('Dauerspiele laufen über mehrere Tage (z. B. Schnitzeljagd, Kennenlern-Bingo) und stehen an jedem ihrer Tage oben auf der Pinnwand.'));
+  }
   function tableFieldsCard() {
     const f = cd().tableFields;
     return el('div', { class: 'card vw-sec' },
@@ -178,11 +192,6 @@ export function pinSections(k) {
         sw('Raum', 'Auswahl aus der Raumliste unten', () => f.room, v => { f.room = v; }),
         sw('Spieldauer', 'Aus: alle Partien gelten als ca. 2 Stunden', () => f.duration, v => { f.duration = v; }),
         sw('Hinweise zur Partie', 'Freitext, z. B. „mit Erweiterung“ oder die Beschreibung einer Rollenspielrunde (bis 1500 Zeichen)', () => f.description, v => { f.description = v; }),
-        // Dauerspiele (über mehrere Tage, z. B. Schnitzeljagd) gibt es immer – der Schalter regelt nur, wer sie eröffnen darf
-        sw('Dauerspiele für alle', onOff(f.multiDayAll === true,
-          'Alle dürfen beim Tisch eröffnen ein Dauerspiel anlegen.',
-          'Nur Orga und Admins dürfen Dauerspiele eröffnen.'), () => f.multiDayAll === true, v => { f.multiDayAll = v; }),
-        help('Dauerspiele laufen über mehrere Tage (z. B. Schnitzeljagd, Kennenlern-Bingo) und stehen an jedem ihrer Tage oben auf der Pinnwand.'),
         // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
         [['extra', 'Z. B. „Tisch-Nr.“, wenn es keine Räume, aber nummerierte Tische gibt', 'z. B. Tisch-Nr.'], ['extra2', 'Z. B. „Sprache“ oder „Regeln erklärt?“', 'z. B. Sprache'], ['extra3', 'Z. B. „Level“ oder „Altersempfehlung“', 'z. B. Level']].map(([x, sub, ph], i) => {
           if (!f[x]) f[x] = { on: false, label: '', required: false };
@@ -231,11 +240,13 @@ export function pinSections(k) {
         el('div', { class: 'actions' }, save, del)));
     });
     return el('div', { class: 'vw-sec' },
+      tableRulesCard(),
       tableFieldsCard(),
-      el('h3', { text: 'Spielräume', style: 'margin:6px 0 0' }),
-      cd().tableFields.room ? help('In dieser Reihenfolge stehen sie beim Tisch-Eröffnen zur Auswahl.') : el('div', { class: 'warn', role: 'note', text: 'Das Feld „Raum“ ist oben ausgeschaltet – die Räume bleiben gespeichert, werden aber nicht abgefragt.' }),
-      el('div', { class: 'types' }, rows.length ? rows : help('Noch keine Räume.')),
-      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Neuer Raum' }), el('div', { class: 'cols' }, nm, hi), el('div', { class: 'actions' }, add)));
+      el('div', { class: 'card vw-sec' },
+        el('h3', { text: 'Spielräume' }),
+        cd().tableFields.room ? help('In dieser Reihenfolge stehen sie beim Tisch-Eröffnen zur Auswahl. Antippen zum Umbenennen oder Löschen.') : el('div', { class: 'warn', role: 'note', text: 'Das Feld „Raum“ ist unter „Felder beim Tisch eröffnen“ ausgeschaltet – die Räume bleiben gespeichert, werden aber nicht abgefragt.' }),
+        el('div', { class: 'types' }, rows.length ? rows : help('Noch keine Räume.')),
+        el('h4', { class: 'sub-h', text: 'Neuer Raum' }), el('div', { class: 'cols' }, nm, hi), el('div', { class: 'actions' }, add)));
   }
 
   /* ---------- Personen & PINs ---------- */
@@ -1425,14 +1436,14 @@ export function pinSections(k) {
   /* Beim ersten Aufruf eines Pinnwand-Bereichs laden; Verlassen der Seite mit offener Vorschau setzt nichts zurück (nur Vorschau). */
   return {
     sections: [
-      { id: 'con', group: 'con', ic: '🗓️', title: 'Zeitraum', sub: 'Beginn und Ende, „Tische ab“, Mitspielen nur während der Con', render: secCon },
+      { id: 'con', group: 'con', ic: '🗓️', title: 'Zeitraum', sub: 'Erster und letzter Tag, Beginn und Ende', render: secCon },
       { id: 'aussehen', group: 'con', ic: '🎨', title: 'Name & Aussehen', sub: 'Name, Untertitel, Farbschema, Logo, Favicon', render: secLook },
       { id: 'essensplan', group: 'con', ic: '🍽️', title: 'Essensplan', sub: 'Welche Mahlzeiten an welchem Tag, mit Zeiten', render: secPlan },
       { id: 'kueche', group: 'people', ic: '🍳', title: 'Küche', sub: 'Wie viele essen wann mit – zum Drucken', render: secKitchen },
       { id: 'kochen', group: 'people', ic: '🧑‍🍳', title: 'Kochen & Einkaufen', sub: 'Selbstversorger: wer kocht, Bestellungen, Rezepte, Einkaufsliste', render: secCooking },
       { id: 'rezepte', group: 'people', ic: '📖', title: 'Rezeptsammlung', sub: 'Vorlagen und eigene Rezepte, Allergene, Kochanleitung', render: LIB.section },
       { id: 'rundmail', group: 'people', ic: '📨', title: 'Rundmail', sub: 'Mail an alle Angemeldeten, z. B. Zahlungserinnerung', render: secMailing },
-      { id: 'raeume', group: 'pin', ic: '🚪', title: 'Spielräume & Tische', sub: 'Räume, Tisch-Nr. und Felder beim Tisch-Eröffnen', render: secRooms },
+      { id: 'raeume', group: 'pin', ic: '🚪', title: 'Spielräume & Tische', sub: '„Tische ab“, Mitspielen nur während der Con, Felder, Räume', render: secRooms },
       { id: 'schnellauswahl', group: 'pin', ic: '⚡', title: 'Schnellauswahl', sub: 'Kneipenquiz, Clocktower, Fillergames und eigene Spiele mit Standardwerten', render: secQuick },
       { id: 'personen', group: 'pin', ic: '🙋', title: 'Personen & PINs', sub: 'Wer darf auf die Pinnwand, Person anlegen, PINs', render: secPeople },
       { id: 'infos', group: 'pin', ic: '📣', title: 'Mitteilungen', sub: 'Mitteilungen an alle – mit Push-Nachricht', render: secInfos },

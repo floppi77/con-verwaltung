@@ -473,3 +473,4 @@ table.kitchen td.na{color:var(--faint)}
 .hl-back{position:absolute;left:0;top:0;box-sizing:border-box;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;color:transparent;pointer-events:none;border-style:solid;border-color:transparent;background:var(--bg)}
 .hl-back mark{color:transparent;background:color-mix(in srgb,var(--gold) 55%,transparent);border-radius:4px;box-shadow:0 0 0 1px color-mix(in srgb,var(--gold) 70%,transparent)}
 .vw .hl-wrap textarea{position:relative;background:transparent}
+.sub-h{margin:16px 0 8px;font-size:15px;font-weight:800}

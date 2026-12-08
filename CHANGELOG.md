@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.43.1 – Dezember 2026
+
+- **Verwaltung › Pinnwand › Spielräume & Tische** neu gegliedert: oben „Wann und wer“ mit **„Tische eröffnen ab“**, **„Mitspielen nur während der Con“** und **„Dauerspiele für alle“** (beide bisher unter Con › Zeitraum bzw. bei den Feldern), darunter „Felder beim Tisch eröffnen“ und die Spielräume samt „Neuer Raum“ in einer Karte. Con › Zeitraum enthält nur noch Tage und Uhrzeiten und verweist auf die neue Stelle. Ist die Pinnwand ausgeschaltet, sind diese Einstellungen jetzt mit ausgeblendet.
+- **Schalter mit An/Aus-Erklärung:** „Mitspielen nur während der Con“ und „Dauerspiele für alle“ zeigen beide Stellungen und markieren die gerade gültige – bisher stand bei „Dauerspiele für alle“ auch im eingeschalteten Zustand „Aus: nur Orga und Admins“.
+
 ## 0.43.0 – Dezember 2026
 
 Wünsche aus GitHub (Issues #5–#9). **Datenbank-Migration 0039** (wird beim Update von selbst angewendet).
