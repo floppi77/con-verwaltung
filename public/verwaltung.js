@@ -294,16 +294,16 @@ function regLink() {
 const ACCESS = [['all', 'Alle'], ['invite', 'Nur mit Einladung'], ['phase', 'Erst Einladung, dann alle']];
 const ACCESS_HELP = {
   all: 'Alle, die die Adresse der Anmeldeseite kennen, können sich anmelden. Einladungen füllen das Formular nur vor.',
-  invite: 'Nur wer einen persönlichen Einladungslink hat (Teilnehmende › Einladungen), kann sich anmelden. Eine Einladung gilt für eine Anmeldung (Begleitpersonen inklusive). Ohne Link zeigt die Seite einen Hinweis – und „Einladung verloren?“: Eingeladene bekommen ihren Link dann neu an die eingeladene Adresse.',
+  invite: 'Nur mit persönlichem Einladungslink (Teilnehmende › Einladungen) – eine Einladung gilt für eine Anmeldung samt Begleitpersonen. Ohne Link zeigt die Seite einen Hinweis mit „Einladung verloren?“.',
   phase: 'Bis zum Termin wie „Nur mit Einladung“. Ab dem Termin öffnet sich die Anmeldung von selbst für alle – zum Auffüllen der restlichen Plätze. Einladungslinks gelten weiter.',
 };
 function accessField() {
   const a = draft.access || 'all';
-  if (!mods().einladungen) return el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Wer darf sich anmelden?' }),
+  if (!mods().einladungen) return el('div', { class: 'f' },
     help('Alle, die die Adresse der Anmeldeseite kennen. „Nur mit Einladung“ geht mit dem Modul „Einladungen“ (Con › Module).' +
       (a !== 'all' ? ' Gespeichert ist „' + (ACCESS.find(x => x[0] === a) || [, a])[1] + '“ – das gilt wieder, sobald das Modul an ist.' : '')));
-  return el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'acc-lbl', text: 'Wer darf sich anmelden?' }),
-    (g => { g.setAttribute('aria-labelledby', 'acc-lbl'); return g; })(seg('access', ACCESS, () => a, v => { draft.access = v; if (v !== 'phase') draft.publicFrom = ''; })),
+  return el('div', { class: 'f' },
+    (g => { g.setAttribute('aria-label', 'Wer darf sich anmelden?'); return g; })(seg('access', ACCESS, () => a, v => { draft.access = v; if (v !== 'phase') draft.publicFrom = ''; })),
     help(ACCESS_HELP[a]),
     a === 'phase' ? field('Für alle offen ab', when('publicFrom'), 'Ab dann können sich alle anmelden, auch ohne Einladung. Muss zwischen „Offen ab“ und Anmeldeschluss liegen.') : null,
     a === 'phase' ? remindField() : null);
@@ -347,44 +347,48 @@ function regStatusLine() {
 /* Anmeldung allgemein */
 function secGeneral() {
   const c = data.counts || {}, total = (c.pending || 0) + (c.confirmed || 0) + (c.waitlist || 0) + (c.ghost || 0);
-  const ex = (draft.refPrefix || 'CON') + '-0042';
+  const ex = (draft.refPrefix || 'CON') + '-0042', auto = draft.admission === 'auto';
+  const beds = data.lodgingTypes.reduce((a, t) => a + (t.capacity ?? t.beds * t.count), 0);
+  const card = (title, ...kids) => el('div', { class: 'card vw-sec' }, el('h3', { text: title }), ...kids);
   return el('div', { class: 'vw-sec' },
-    el('div', { class: 'card vw-sec' },
-      sw('Anmeldung ist offen', 'Solange aus, sieht niemand das Formular. Die Orga kann trotzdem alles vorbereiten.', () => draft.enabled, v => { draft.enabled = v; }),
+    // 1. Ist sie offen, was sehen Teilnehmende, wo ist die Seite, wie viele sind angemeldet?
+    card('Status',
+      sw('Anmeldung ist offen', onOff(!!draft.enabled, 'Das Formular ist im Zeitraum unten erreichbar.', 'Niemand sieht das Formular – vorbereiten kannst du trotzdem.'), () => draft.enabled, v => { draft.enabled = v; }),
       regStatusLine(),
-      sw('Plätze vergibt die Orga', onOff(draft.admission !== 'auto',
-          'Wer sich anmeldet, bekommt nur eine Eingangsbestätigung. Unter Teilnehmende › Anmeldungen wählst du aus, wer kommen kann (Zusage mit Zahlungsaufforderung) und wer auf die Warteliste kommt.',
-          'Wer sich anmeldet, ist automatisch dabei, solange Plätze frei sind – danach Warteliste.'),
-        () => draft.admission !== 'auto', v => { draft.admission = v ? 'orga' : 'auto'; }),
-      accessField(),
       regLink(),
-      el('div', { class: 'cols' },
-        field('Offen ab', when('opensAt'), 'Leer = sofort, sobald eingeschaltet.', 'optional'),
-        field('Anmeldeschluss', when('closesAt'), 'Leer = bis zum Beginn der Con.', 'optional')),
-      field('Ändern und Stornieren bis', when('editUntil'), 'Bis dahin können Teilnehmende ihre Anmeldung selbst ändern oder stornieren. Leer = bis zum Anmeldeschluss.', 'optional'),
-      field('Kostenlos stornieren bis', when('freeCancelUntil'), 'Wer bis dahin storniert, bekommt Gezahltes zurück. Steht auf der Anmeldeseite, in Zusage und Zahlungsbestätigung und beim Stornieren. Darf nicht nach „Ändern und Stornieren bis“ liegen. Leer = keine Stornoregel.', 'optional'),
-      draft.freeCancelUntil ? field('Danach gilt', text(() => draft.cancelNote ?? '', v => { draft.cancelNote = v; }, { max: 300, ph: 'z. B. Danach ist eine Rückzahlung nicht garantiert.' }),
-        'Steht hinter „Stornierung bis … kostenfrei.“ – z. B. „Danach ist eine Rückzahlung nicht garantiert, außer jemand rückt für dich nach.“') : null),
-    el('div', { class: 'card vw-sec' },
-      el('h3', { text: 'Plätze und Warteliste' }),
-      el('p', { class: 'help', text: 'Übernachtung: ' + data.lodgingTypes.reduce((a, t) => a + (t.capacity ?? t.beds * t.count), 0) + ' Plätze – das ist die Belegung aller Zimmer (Übernachtung & Zimmer). Tagesgäste stellst du hier pro Tag ein. Eine Gesamtzahl gibt es nicht: Übernachtung + Tagesgäste ergeben die Plätze.' }),
-      el('div', { class: 'cols' },
-        field('Tagesgäste pro Tag', text(() => draft.maxDayGuests ?? '', v => { const n = v.trim() === '' ? null : Number(v); draft.maxDayGuests = Number.isFinite(n) ? n : v; }, { type: 'number', mode: 'numeric', ph: 'unbegrenzt' }),
-          'Höchstens so viele Tagesgäste an jedem Con-Tag.', 'leer = unbegrenzt'),
-        el('div', null)),
-      field('Warteliste höchstens', text(() => draft.maxWaitlist ?? '', v => { const n = v.trim() === '' ? null : Number(v); draft.maxWaitlist = Number.isFinite(n) ? n : v; }, { type: 'number', mode: 'numeric', ph: 'unbegrenzt' }),
-        draft.admission === 'auto'
-          ? 'Plätze automatisch: Wer nicht mehr passt (Betten bzw. Tagesgäste des Tages voll), kommt auf die Warteliste – bis zu so vielen Personen. 0 = keine Warteliste. Ist auch sie voll, ist keine Anmeldung mehr möglich; die Seite zeigt eine Entschuldigung („ausgebucht“).'
-          : 'Gilt nur, wenn „Plätze vergibt die Orga“ aus ist. Jetzt wählst du selbst aus, wer auf die Warteliste kommt.', 'leer = unbegrenzt, 0 = keine'),
       el('div', { class: 'stat' }, total
         ? [c.pending ? toRegs(pers(c.pending) + ' eingegangen', 'pending') : null, toRegs(pers(c.confirmed || 0) + ' bestätigt', 'confirmed'), toRegs(pers(c.waitlist || 0) + ' auf der Warteliste', 'waitlist'), c.ghost ? toRegs(pers(c.ghost) + ' geghostet', 'ghost') : null, c.cancelled ? toRegs(pers(c.cancelled) + ' storniert', 'cancelled') : null]
         : el('span', { text: 'Noch keine Anmeldungen' }))),
-    el('div', { class: 'card vw-sec' },
-      el('h3', { text: 'Verwendungszweck' }),
-      field('Kürzel', text(() => draft.refPrefix, v => { draft.refPrefix = v.toUpperCase().replace(/[^A-Z0-9-]/g, ''); }, { max: 10, ph: 'z. B. VPS27' }),
-        'Jede Anmeldung bekommt eine fortlaufende Nummer für die Überweisung, z. B. „' + ex + '“.')),
-    el('div', { class: 'card vw-sec' },
-      sw('„Unter 18“ abfragen', 'Minderjährige melden sich nur mit einer volljährigen Aufsichtsperson vor Ort an (Name Pflicht). Erscheint in Liste, CSV und Teilnehmerliste.',
+    // 2. Wann
+    card('Zeitraum',
+      el('div', { class: 'cols' },
+        field('Offen ab', when('opensAt'), null, 'leer = sofort'),
+        field('Anmeldeschluss', when('closesAt'), null, 'leer = bis Con-Beginn')),
+      field('Ändern und Stornieren bis', when('editUntil'), 'Bis dahin ändern oder stornieren Teilnehmende ihre Anmeldung selbst.', 'leer = bis Anmeldeschluss')),
+    // 3. Wer
+    card('Wer darf sich anmelden?', accessField()),
+    // 4. Plätze
+    card('Plätze und Warteliste',
+      sw('Plätze vergibt die Orga', onOff(!auto,
+          'Neue Anmeldungen bekommen eine Eingangsbestätigung. Unter Teilnehmende › Anmeldungen gibst du Zusage (mit Zahlungsaufforderung) oder Warteliste.',
+          'Automatisch dabei, solange Plätze frei sind – Betrag und Zahlungsinfos stehen gleich in der Bestätigung. Danach Warteliste; nachrücken lässt du die Leute selbst (Zusage unter Teilnehmende › Anmeldungen).'),
+        () => !auto, v => { draft.admission = v ? 'orga' : 'auto'; }),
+      help('Übernachtung: ' + beds + ' Plätze (Belegung aller Zimmer, unter Übernachtung & Zimmer). Tagesgäste zählen je Tag extra.'),
+      el('div', { class: 'cols' },
+        field('Tagesgäste pro Tag', text(() => draft.maxDayGuests ?? '', v => { const n = v.trim() === '' ? null : Number(v); draft.maxDayGuests = Number.isFinite(n) ? n : v; }, { type: 'number', mode: 'numeric', ph: 'unbegrenzt' }), null, 'leer = unbegrenzt'),
+        auto ? field('Warteliste höchstens', text(() => draft.maxWaitlist ?? '', v => { const n = v.trim() === '' ? null : Number(v); draft.maxWaitlist = Number.isFinite(n) ? n : v; }, { type: 'number', mode: 'numeric', ph: 'unbegrenzt' }),
+          'Ist auch die Warteliste voll, zeigt die Seite „ausgebucht“.', 'leer = unbegrenzt, 0 = keine') : el('div', null)),
+      auto ? null : help('Eine Höchstzahl für die Warteliste gibt es nur bei automatischer Platzvergabe – jetzt entscheidest du selbst.')),
+    // 5. Stornieren
+    card('Stornieren',
+      field('Kostenlos stornieren bis', when('freeCancelUntil'), 'Wer bis dahin storniert, bekommt Gezahltes zurück. Steht auf der Anmeldeseite, in den Mails und beim Stornieren. Höchstens bis „Ändern und Stornieren bis“.', 'leer = keine Regel'),
+      draft.freeCancelUntil ? field('Danach gilt', text(() => draft.cancelNote ?? '', v => { draft.cancelNote = v; }, { max: 300, ph: 'z. B. Danach ist eine Rückzahlung nicht garantiert.' }),
+        'Steht hinter „Stornierung bis … kostenfrei.“') : null),
+    // 6. Kleinkram
+    card('Weitere Einstellungen',
+      field('Kürzel für den Verwendungszweck', text(() => draft.refPrefix, v => { draft.refPrefix = v.toUpperCase().replace(/[^A-Z0-9-]/g, ''); }, { max: 10, ph: 'z. B. VPS27' }),
+        'Jede Anmeldung bekommt eine fortlaufende Nummer für die Überweisung, z. B. „' + ex + '“.'),
+      sw('„Unter 18“ abfragen', 'Minderjährige nur mit volljähriger Aufsichtsperson vor Ort (Name Pflicht).',
         () => draft.minors !== false, v => { draft.minors = v; })));
 }
 
@@ -834,7 +838,10 @@ function decideBar(shown) {
         onclick: () => { decideMode = decideMode === 'zusage' ? null : 'zusage'; render(); } }, 'Zusage + Zahlungsaufforderung' + (z.length ? ' (' + z.length + ')' : '')),
       el('button', { class: 'btn ' + (decideMode === 'warteliste' ? 'btn-primary' : 'btn-soft'), type: 'button', 'aria-pressed': String(decideMode === 'warteliste'), disabled: w.length ? null : true,
         onclick: () => { decideMode = decideMode === 'warteliste' ? null : 'warteliste'; render(); } }, 'Warteliste + Entschuldigung' + (w.length ? ' (' + w.length + ')' : ''))),
-    help('So läuft es: Wer sich anmeldet, bekommt nur eine Eingangsbestätigung. Hier wählst du aus, wer kommen kann (Zusage mit Betrag und Zahlungsinfos) und wer auf die Warteliste kommt. Sobald du „Bezahlt“ setzt, kommt automatisch die Zahlungsbestätigung' + (mods().konten ? ' mit dem Zugang zur Pinnwand. Helfer und kostenlose Anmeldungen bekommen den Zugang gleich mit der Zusage.' : '.')));
+    help((data && data.settings.admission === 'auto'
+      ? 'So läuft es („Plätze vergibt die Orga“ ist aus): Wer sich anmeldet, ist sofort dabei und bekommt Betrag und Zahlungsinfos gleich mit der Bestätigung – oder kommt automatisch auf die Warteliste, wenn alles voll ist. Von der Warteliste rückt niemand von selbst nach: Das machst du hier mit „Zusage + Zahlungsaufforderung“.'
+      : 'So läuft es: Wer sich anmeldet, bekommt nur eine Eingangsbestätigung. Hier wählst du aus, wer kommen kann (Zusage mit Betrag und Zahlungsinfos) und wer auf die Warteliste kommt.')
+      + ' Sobald du „Bezahlt“ setzt, kommt automatisch die Zahlungsbestätigung' + (mods().konten ? ' mit dem Zugang zur Pinnwand. Helfer und kostenlose Anmeldungen bekommen den Zugang gleich mit der Zusage.' : '.')));
   if (!decideMode) return bar;
   const targets = decideMode === 'zusage' ? z : w;
   if (!targets.length) { decideMode = null; return bar; }

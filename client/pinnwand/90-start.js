@@ -3,7 +3,7 @@
   const CTX = Object.freeze({
     // Werkzeuge
     $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg,
-    nameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, dayKeys,
+    nameKey, gameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, dayKeys,
     // Schnittstelle zum Server
     backend, call, auth,
     // Zustand (nur lesen)

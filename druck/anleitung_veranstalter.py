@@ -165,7 +165,7 @@ def build():
              'erst eine <b>Testmail</b> schicken, dann speichern.')
     y = step(y, 7, 'Con einrichten',
              'In der Verwaltung unter <b>Con</b>: <b>Module</b> (was die Con nutzt – z. B. nur Pinnwand oder nur Anmeldung; Standard: alles), <b>Zeitraum</b>, <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon) und <b>Essensplan</b> (bei Selbstversorgern: je Mahlzeit kochen / bestellen / jeder für sich; Einkaufslisten unter Teilnehmende › Kochen &amp; Einkaufen, 20 Rezeptvorlagen mit Allergenen unter Teilnehmende › Rezeptsammlung); '
-             'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (auch Tisch-Nr. statt Räumen, bis zu drei eigene Felder) und <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, eigene Spiele). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort). '
+             'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (Räume, auf Wunsch eine Tischliste mit belegt-Anzeige, bis zu drei eigene Felder) und <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, eigene Spiele). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort). '
              'Auf der Startseite den Status setzen: <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle; nach der Con <b>„Archivieren“</b> – '
              'dann steht sie unter <b>„Archivierte Cons“</b> zum Nachlesen. Auf der Pinnwand führt der Admin-Balken mit <b>„Startseite“</b> zurück.')
     y = step(y, 8, 'Anmeldung öffnen (wenn ihr sie nutzt)',

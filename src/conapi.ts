@@ -11,7 +11,7 @@ import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board, buildBoard } from './module/pinnwand/board';
 import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe, peopleList, orgaCreatePerson, resolveName } from './module/pinnwand/people';
 import { addPlayer, createTable, drawGroups, editTable, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './module/pinnwand/tables';
-import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, saveSettings, showOrgaKey } from './orga';
+import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, saveSettings, saveSpots, showOrgaKey } from './orga';
 import { dmInbox, dmRead, sendDm } from './module/pinnwand/dm';
 import { chatUnread, getChat, postChat } from './module/chat/chat';
 import { subscribe, testPush, unsubscribe } from './module/pinnwand/push';
@@ -52,6 +52,7 @@ const plain: Record<string, H> = {
   'POST orga/keys/delete': deleteOrgaKey,
   'POST orga/keys/show': showOrgaKey,
   'POST orga/rooms': saveRooms,
+  'POST orga/tische': saveSpots,
   'POST orga/settings': saveSettings,
   'GET orga/people': orgaPeople,
   'POST seen': seen,

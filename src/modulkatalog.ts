@@ -100,7 +100,7 @@ const ROUTES: [RegExp, ModuleId][] = [
   [/^(anmeldung|orga\/anmeldung\/.+)(\/|$)/, 'anmeldung'],
   // Pinnwand
   // Direktnachrichten (an Tisch-Ersteller, zu mitgebrachten Spielen) gehören zur Pinnwand
-  [/^(board|live|identify|me|seen|people|name|tables|dm|push|pin-reset|orga\/rooms|orga\/messages|orga\/schnellauswahl|orga\/people|orga\/qr|ics)(\/|$)/, 'pinnwand'],
+  [/^(board|live|identify|me|seen|people|name|tables|dm|push|pin-reset|orga\/rooms|orga\/tische|orga\/messages|orga\/schnellauswahl|orga\/people|orga\/qr|ics)(\/|$)/, 'pinnwand'],
 ];
 export function routeModule(rest: string): ModuleId | null {
   for (const [re, id] of ROUTES) if (re.test(rest)) return id;

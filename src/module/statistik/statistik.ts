@@ -3,7 +3,7 @@ import { modulesOf } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { sha256Hex } from '../../crypto';
 import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf } from '../../con';
-import { line, multiline, nameKey, personName, nickname as nickInput } from '../../rules';
+import { gameKey, line, multiline, nameKey, personName, nickname as nickInput } from '../../rules';
 import { findPerson } from '../pinnwand/people';
 import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names';
 import { logPromoted, waitIds, type TableRow } from '../pinnwand/tables';
@@ -21,7 +21,7 @@ export async function stats(_req: Request, env: Env, con: ConRow) {
     env.DB.prepare("SELECT s.table_id, s.person_id, p.name FROM seats s JOIN game_tables t ON t.id = s.table_id JOIN people p ON p.id = s.person_id WHERE t.con_id = ? AND t.status != 'deleted' AND s.kind = 'player'").bind(con.id),
   ]);
   const games: { name: string }[] = [], gi = new Map<string, number>(), people: { id: string; name: string }[] = [], pi = new Map<string, number>();
-  const game = (n: string) => { const k = nameKey(n); if (!gi.has(k)) { gi.set(k, games.length); games.push({ name: n }); } return gi.get(k)!; };
+  const game = (n: string) => { const k = gameKey(n); if (!gi.has(k)) { gi.set(k, games.length); games.push({ name: n }); } return gi.get(k)!; };
   const person = (id: string, name: string) => { if (!pi.has(id)) { pi.set(id, people.length); people.push({ id, name }); } return pi.get(id)!; };
   const byTable = new Map<string, number[]>();
   for (const s of seats.results as { table_id: string; person_id: string; name: string }[]) {

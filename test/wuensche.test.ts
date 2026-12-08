@@ -185,3 +185,28 @@ it('Tarife/Ermäßigungen: frei benannt, je Person einer, Betrag mit Ermäßigun
   const log = await DB().prepare("SELECT GROUP_CONCAT(detail, ' | ') AS t FROM audit_log").first().catch(() => null);
   if (log?.t) expect(log.t).not.toContain('[object Object]');
 });
+
+it('Spieletitel: Umlaute ausgeschrieben, ß/ss zählen gleich – bei Wünschen, Stimmen und Mitgebrachtem', async () => {
+  const C = 'c/lang/';
+  const id = async (name: string) => (await call(C + 'identify', { name, pin: '5937' })).data.token;
+  const emil = await id('Emil'), fine = await id('Fine');
+  expect((await call(C + 'orga/module', { modules: { wunschspiele: true } }, { token: admin })).status).toBe(200);
+  expect((await call(C + 'games/wish', { title: 'Die Pranken des Löwen' }, { person: emil })).status).toBe(201);
+  // andere Schreibweise: zählt als Stimme, kein zweiter Wunsch
+  expect((await call(C + 'games/wish', { title: 'die pranken des loewen' }, { person: fine })).status).toBe(201);
+  let g = (await call(C + 'games')).data;
+  const w = g.wishes.filter((x: any) => /pranken/i.test(x.title));
+  expect(w).toHaveLength(1);
+  expect(w[0].title).toBe('Die Pranken des Löwen');
+  expect(g.interest[w[0].key]).toBe(2);
+  // mitgebracht in anderer Schreibweise: erfüllt den Wunsch, die Stimmen bleiben
+  expect((await call(C + 'games', { title: 'Die Pranken des Loewen', lendable: true }, { person: fine })).status).toBeLessThan(300);
+  g = (await call(C + 'games')).data;
+  expect(g.wishes.some((x: any) => /pranken/i.test(x.title))).toBe(false);
+  expect(g.interest[w[0].key]).toBe(2);
+  // ß = ss
+  expect((await call(C + 'games/wish', { title: 'Straßenbahn' }, { person: emil })).status).toBe(201);
+  expect((await call(C + 'games/wish', { title: 'Strassenbahn' }, { person: fine })).status).toBe(201);
+  g = (await call(C + 'games')).data;
+  expect(g.wishes.filter((x: any) => /stra/i.test(x.title))).toHaveLength(1);
+});

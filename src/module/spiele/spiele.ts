@@ -3,7 +3,7 @@ import { modulesOf } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { sha256Hex } from '../../crypto';
 import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf } from '../../con';
-import { line, multiline, nameKey, personName, nickname as nickInput } from '../../rules';
+import { gameKey, line, multiline, personName, nickname as nickInput } from '../../rules';
 import { findPerson } from '../pinnwand/people';
 import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names';
 import { logPromoted, waitIds, type TableRow } from '../pinnwand/tables';
@@ -54,7 +54,7 @@ export async function myGameInterest(req: Request, env: Env, con: ConRow) {
 export async function setGameInterest(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!;
   const b = await readBody(req);
-  const key = nameKey(String(b.title ?? ''));
+  const key = gameKey(String(b.title ?? ''));
   if (!key) fail(400, 'Welches Spiel?');
   if (b.on !== false) {
     const right = await interestRight(env, con, p.id);
@@ -79,11 +79,11 @@ export async function addBroughtGame(req: Request, env: Env, con: ConRow) {
   try {
     await env.DB.batch([
       env.DB.prepare('INSERT INTO brought_games (id, con_id, person_id, title, title_key, lendable, note, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(crypto.randomUUID(), con.id, p.id, title, nameKey(title), b.lendable === true ? 1 : 0, note, Date.now()),
+        .bind(crypto.randomUUID(), con.id, p.id, title, gameKey(title), b.lendable === true ? 1 : 0, note, Date.now()),
       bump(env, con.id),
     ]);
   } catch (e) { if (/UNIQUE/i.test(String((e as Error)?.message))) fail(409, '„' + title + '“ hast du schon eingetragen.'); throw e; }
-  await wishFulfilled(env, con, nameKey(title), title, p);
+  await wishFulfilled(env, con, gameKey(title), title, p);
   return json({ ok: true }, 201);
 }
 
@@ -102,7 +102,7 @@ async function wishFulfilled(env: Env, con: ConRow, key: string, title: string, 
 /** Spiel wünschen (gleiche Hürde wie „Will ich spielen“); der Wünschende stimmt selbst mit. Je Person höchstens 30 Wünsche. */
 export async function addWish(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!;
-  const b = await readBody(req), title = line(b.title, 100, 'den Namen des Spiels'), key = nameKey(title);
+  const b = await readBody(req), title = line(b.title, 100, 'den Namen des Spiels'), key = gameKey(title);
   const right = await interestRight(env, con, p.id);
   if (!right.ok) fail(403, right.why.replace('Interesse zeigen', 'Spiele wünschen'));
   if (await env.DB.prepare('SELECT 1 AS ok FROM brought_games WHERE con_id = ? AND title_key = ? LIMIT 1').bind(con.id, key).first())
@@ -120,7 +120,7 @@ export async function addWish(req: Request, env: Env, con: ConRow) {
 }
 /** Wunsch zurückziehen: wer ihn eingetragen hat (oder die Orga). Die Stimmen dazu fallen mit weg. */
 export async function deleteWish(req: Request, env: Env, con: ConRow) {
-  const key = nameKey(String((await readBody(req)).title ?? ''));
+  const key = gameKey(String((await readBody(req)).title ?? ''));
   const w = await env.DB.prepare('SELECT person_id FROM game_wishes WHERE con_id = ? AND title_key = ?').bind(con.id, key).first<{ person_id: string }>();
   if (!w) fail(404, 'Diesen Wunsch gibt es nicht mehr.');
   const p = await personOf(req, env, con, false);
@@ -142,7 +142,7 @@ export async function updateBroughtGame(req: Request, env: Env, con: ConRow, id:
   const g = await ownGame(req, env, con, id), b = await readBody(req);
   const title = line(b.title, 100, 'den Namen des Spiels'), note = line(b.note, 120, 'eine Notiz', false);
   try {
-    await env.DB.batch([env.DB.prepare('UPDATE brought_games SET title = ?, title_key = ?, lendable = ?, note = ? WHERE id = ?').bind(title, nameKey(title), b.lendable === true ? 1 : 0, note, g.id), bump(env, con.id)]);
+    await env.DB.batch([env.DB.prepare('UPDATE brought_games SET title = ?, title_key = ?, lendable = ?, note = ? WHERE id = ?').bind(title, gameKey(title), b.lendable === true ? 1 : 0, note, g.id), bump(env, con.id)]);
   } catch (e) { if (/UNIQUE/i.test(String((e as Error)?.message))) fail(409, '„' + title + '“ hast du schon eingetragen.'); throw e; }
   return json({ ok: true });
 }

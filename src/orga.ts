@@ -75,35 +75,41 @@ export async function deleteOrgaKey(req: Request, env: Env, con: ConRow) {
   return json({ ok: true });
 }
 
-/* ---------- Räume ---------- */
-export async function saveRooms(req: Request, env: Env, con: ConRow) {
+/* ---------- Räume und Tische (Listen für die Auswahl beim Tisch eröffnen) ---------- */
+const PLACES = {
+  rooms: { table: 'rooms', col: 'room', key: 'rooms', max: 40, one: 'Raum', many: 'Räume', name: 'einen Raumnamen', inIt: 'Im Raum', at: 'Raum' },
+  spots: { table: 'table_spots', col: 'spot', key: 'spots', max: 200, one: 'Tisch', many: 'Tische', name: 'einen Tischnamen', inIt: 'Am Tisch', at: 'Tisch' },
+} as const;
+export const saveRooms = (req: Request, env: Env, con: ConRow) => savePlaces(req, env, con, PLACES.rooms);
+export const saveSpots = (req: Request, env: Env, con: ConRow) => savePlaces(req, env, con, PLACES.spots);
+async function savePlaces(req: Request, env: Env, con: ConRow, K: typeof PLACES[keyof typeof PLACES]) {
   await requireOrga(req, env, con);
   const b = await readBody(req);
-  const list = Array.isArray(b.rooms) ? b.rooms : fail(400, 'Ungültige Raumliste.');
-  if (list.length > 40) fail(400, 'Höchstens 40 Räume.');
-  const rooms = list.map((r: Record<string, unknown>, i: number) => ({ name: line(r?.name, 60, 'einen Raumnamen'), hint: line(r?.hint, 60, 'einen Hinweis', false), from: r?.from ? String(r.from) : '', sort: i }));
-  const keys = rooms.map(r => nameKey(r.name));
-  if (new Set(keys).size !== keys.length) fail(400, 'Jeder Raum darf nur einmal vorkommen.');
-  // Umbenennen: Tische ziehen mit. Entfernte Räume dürfen keine kommenden Tische mehr haben.
-  const { results: old } = await env.DB.prepare('SELECT name, name_key FROM rooms WHERE con_id = ?').bind(con.id).all<{ name: string; name_key: string }>();
-  // Raum löschen mit Umzug: Tische des alten Raums ziehen vorher in einen Raum der neuen Liste.
+  const list = Array.isArray(b[K.key]) ? b[K.key] as Record<string, unknown>[] : fail(400, 'Ungültige Liste.');
+  if (list.length > K.max) fail(400, 'Höchstens ' + K.max + ' ' + K.many + '.');
+  const places = list.map((r: Record<string, unknown>, i: number) => ({ name: line(r?.name, 60, K.name), hint: line(r?.hint, 60, 'einen Hinweis', false), from: r?.from ? String(r.from) : '', sort: i }));
+  const keys = places.map(r => nameKey(r.name));
+  if (new Set(keys).size !== keys.length) fail(400, 'Jeder ' + K.one + ' darf nur einmal vorkommen.');
+  // Umbenennen: Partien ziehen mit. Entfernte Einträge dürfen keine kommenden Partien mehr haben.
+  const { results: old } = await env.DB.prepare(`SELECT name, name_key FROM ${K.table} WHERE con_id = ?`).bind(con.id).all<{ name: string; name_key: string }>();
+  // Löschen mit Umzug: Partien des alten Eintrags ziehen vorher in einen Eintrag der neuen Liste.
   const mv = b.moveTo as { from?: string; to?: string } | undefined;
   if (mv?.from) {
-    const to = rooms.find(r => nameKey(r.name) === nameKey(String(mv.to ?? '')));
+    const to = places.find(r => nameKey(r.name) === nameKey(String(mv.to ?? '')));
     const from = old.find(o => o.name_key === nameKey(String(mv.from)));
     if (!to || !from) fail(400, 'Bitte wähle, wohin die Tische umziehen.');
-    await env.DB.prepare("UPDATE game_tables SET room = ? WHERE con_id = ? AND room = ? AND status != 'deleted'").bind(to!.name, con.id, from!.name).run();
+    await env.DB.prepare(`UPDATE game_tables SET ${K.col} = ? WHERE con_id = ? AND ${K.col} = ? AND status != 'deleted'`).bind(to!.name, con.id, from!.name).run();
   }
-  const renamed = rooms.filter(r => r.from && nameKey(r.from) !== nameKey(r.name) && old.some(o => o.name_key === nameKey(r.from)));
+  const renamed = places.filter(r => r.from && nameKey(r.from) !== nameKey(r.name) && old.some(o => o.name_key === nameKey(r.from)));
   const kept = new Set([...keys, ...renamed.map(r => nameKey(r.from))]);
   for (const o of old.filter(o => !kept.has(o.name_key))) {
-    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND room = ? AND status != 'deleted' AND start_ms + duration_min * 60000 > ?").bind(con.id, o.name, Date.now()).first<{ n: number }>();
-    if (n?.n) fail(409, 'Im Raum „' + o.name + '“ sind noch ' + n.n + (n.n === 1 ? ' Tisch' : ' Tische') + ' geplant. Bitte erst verlegen.');
+    const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND ${K.col} = ? AND status != 'deleted' AND start_ms + duration_min * 60000 > ?`).bind(con.id, o.name, Date.now()).first<{ n: number }>();
+    if (n?.n) fail(409, K.inIt + ' „' + o.name + '“ ' + (n.n === 1 ? 'ist noch eine Partie' : 'sind noch ' + n.n + ' Partien') + ' geplant. Bitte erst verlegen.');
   }
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM rooms WHERE con_id = ?').bind(con.id),
-    ...rooms.map(r => env.DB.prepare('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), con.id, r.name, nameKey(r.name), r.hint, r.sort)),
-    ...renamed.map(r => env.DB.prepare('UPDATE game_tables SET room = ? WHERE con_id = ? AND room = ?').bind(r.name, con.id, old.find(o => o.name_key === nameKey(r.from))!.name)),
+    env.DB.prepare(`DELETE FROM ${K.table} WHERE con_id = ?`).bind(con.id),
+    ...places.map(r => env.DB.prepare(`INSERT INTO ${K.table} (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), con.id, r.name, nameKey(r.name), r.hint, r.sort)),
+    ...renamed.map(r => env.DB.prepare(`UPDATE game_tables SET ${K.col} = ? WHERE con_id = ? AND ${K.col} = ?`).bind(r.name, con.id, old.find(o => o.name_key === nameKey(r.from))!.name)),
     bump(env, con.id),
   ]);
   return json({ ok: true, renamed: renamed.length });

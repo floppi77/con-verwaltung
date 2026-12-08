@@ -5,7 +5,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('spiele', ctx => {
-  const { $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, nameKey, norm, withNick, fmtWhen, plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, focusTable, openNew, renderMsgHint } = ctx;
+  const { $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, nameKey, gameKey, norm, withNick, fmtWhen, plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, focusTable, openNew, renderMsgHint } = ctx;
   /* ---------- Mitgebrachte Spiele ---------- */
   let games = [], gmLend = false, gmHot = false, gmEdit = '', myInt = null;
   const gErr = m => { $('games-error').textContent = m || ''; };
@@ -228,14 +228,14 @@ PinnwandModul.registrieren('spiele', ctx => {
     box.append(row, note, lab);
   }
   // Geplante (noch nicht vorbeie) Tische mit diesem Spiel
-  const tablesFor = title => ctx.tables.filter(t => nameKey(t.spiel) === nameKey(title) && endOf(t) > Date.now()).sort((a, b) => a.startMs - b.startMs);
+  const tablesFor = title => ctx.tables.filter(t => gameKey(t.spiel) === gameKey(title) && endOf(t) > Date.now()).sort((a, b) => a.startMs - b.startMs);
   let gmOpen = '', gmMsg = '';
   function renderGames(){
     const q = norm($('gm-q').value.trim()), list = $('gm-list'); list.replaceChildren();
     const shown = games.filter(g => (!gmLend || g.lendable) && (!q || norm(g.title + ' ' + g.name + ' ' + g.nickname + ' ' + g.note).includes(q)));
     const groups = new Map();
-    shown.forEach(g => { const k = nameKey(g.title); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(g); });
-    const titles = new Set(games.map(g => nameKey(g.title))).size;
+    shown.forEach(g => { const k = gameKey(g.title); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(g); });
+    const titles = new Set(games.map(g => gameKey(g.title))).size;
     $('gm-count').textContent = games.length ? plural(titles, 'Spiel', 'Spiele') + ' von ' + plural(new Set(games.map(g => g.personId)).size, 'Person', 'Personen') + ' · ' + games.filter(g => g.lendable).length + ' verleihbar' : '';
     // Heatmap: Interesse je Titel; Stufe 1–5 (ab 5 Stimmen skaliert am beliebtesten Spiel)
     const heat = backend.gameHeat(), maxH = Math.max(5, ...Object.values(heat));
@@ -347,17 +347,33 @@ PinnwandModul.registrieren('spiele', ctx => {
     add.append(el('b', null, 'Ich wünsche mir'));
     if (!myInt || !myInt.allowed) add.append(el('p', 'help', myInt ? myInt.why.replace('Interesse zeigen', 'Spiele wünschen').replace('Zum Interesse-Zeigen', 'Zum Wünschen') : 'Lädt …'));
     else {
-      const title = el('input'); title.type = 'text'; title.maxLength = 100; title.placeholder = 'Welches Spiel?'; title.autocomplete = 'off'; title.setAttribute('aria-label', 'Gewünschtes Spiel'); title.setAttribute('list', 'game-list');
+      const title = el('input'); title.type = 'text'; title.maxLength = 100; title.placeholder = 'Welches Spiel?'; title.autocomplete = 'off'; title.setAttribute('aria-label', 'Gewünschtes Spiel'); title.setAttribute('list', 'wish-game-list');
+      // Vorschläge: schon gewünschte und mitgebrachte Spiele zuerst, dann bekannte Spielnamen – gegen Doppeleinträge mit anderer Schreibweise
+      const known = new Map(), brought = new Map();
+      (games || []).forEach(g => { const k = gameKey(g.title); if (!brought.has(k)) brought.set(k, g.title); });
+      wishes.forEach(w => known.set(w.key, w.title));
+      brought.forEach((t, k) => { if (!known.has(k)) known.set(k, t); });
+      [...$('game-list').options].forEach(o => { const k = gameKey(o.value); if (k && !known.has(k)) known.set(k, o.value); });
+      const dl = el('datalist'); dl.id = 'wish-game-list';
+      dl.append(...[...known.values()].map(t => { const o = el('option'); o.value = t; return o; }));
+      // Sofort sagen, wenn es das Spiel (in anderer Schreibweise) schon gibt
+      const hint = el('p', 'help wish-hint'); hint.setAttribute('aria-live', 'polite');
+      const check = () => {
+        const k = gameKey(title.value.trim()), w = title.value.trim() && wishes.find(x => x.key === k);
+        hint.textContent = !title.value.trim() ? '' : brought.has(k) ? '„' + brought.get(k) + '“ bringt schon jemand mit – tippe unter „Mitgebracht“ auf „Will ich spielen“.'
+          : w ? '„' + w.title + '“ wünscht sich schon jemand' + (myInt.keys.has(k) ? ' – du auch.' : ' – „Wünschen“ zählt als deine Stimme.') : '';
+      };
+      title.addEventListener('input', check);
       const go = btn('Wünschen', 'btn-primary', async () => {
         gErr(''); go.disabled = true;
         try {
           if (!title.value.trim()) { title.focus(); throw new Error('Bitte den Namen des Spiels eingeben.'); }
           await backend.addWish(myInt.personId, title.value.trim()); toast('„' + title.value.trim() + '“ gewünscht');
-          myInt.keys.add(nameKey(title.value.trim())); await loadGames();
+          myInt.keys.add(gameKey(title.value.trim())); await loadGames();
         } catch (e) { gErr(e.message); } finally { go.disabled = false; }
       }, 'plus');
       title.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
-      const row = el('div', 'row2'); row.append(title, go); add.append(el('p', 'help', 'als ' + myInt.name), row);
+      const row = el('div', 'row2'); row.append(title, go); add.append(el('p', 'help', 'als ' + myInt.name), row, hint, dl);
     }
     if (!wishes.length) { list.append(el('p', 'help', 'Noch hat sich niemand ein Spiel gewünscht.')); return; }
     wishes.slice().sort((a, b) => (heat[b.key] || 0) - (heat[a.key] || 0) || a.title.localeCompare(b.title, 'de')).forEach(w => {

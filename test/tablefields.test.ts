@@ -10,16 +10,17 @@ const call = async (path: string, body?: unknown, o: { token?: string; person?: 
 };
 const day = (off: number) => new Date(Date.now() + off * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
 
+let admin = '';
 it('9f: Felder beim Tisch eröffnen wählbar, eigenes Feld mit Beschriftung', async () => {
-  const admin = (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
+  admin = (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
     con: { name: 'Tische', slug: 'tische', firstDay: day(-1), lastDay: day(2), startTime: '00:00', endTime: '23:00' } })).data.token;
   const C = 'c/tische/', T = { token: admin };
   const base = { name: 'Tische', subtitle: '', firstDay: day(-1), lastDay: day(2), startTime: '00:00', endTime: '23:00' };
   // Standard: alles an, kein eigenes Feld
-  expect((await call(C + 'board')).data.con.tableFields).toEqual({ room: true, duration: true, description: true, extra: { on: false, label: '', required: false }, extra2: { on: false, label: '', required: false }, extra3: { on: false, label: '', required: false }, multiDayAll: false });
+  expect((await call(C + 'board')).data.con.tableFields).toEqual({ room: true, spot: false, duration: true, description: true, extra: { on: false, label: '', required: false }, extra2: { on: false, label: '', required: false }, extra3: { on: false, label: '', required: false }, multiDayAll: false });
   expect((await call(C + 'orga/settings', { ...base, tableFields: { room: false, extra: { on: true, label: '' } } }, T)).data.error).toMatch(/beschriften/);
   expect((await call(C + 'orga/settings', { ...base, tableFields: { room: false, duration: false, description: false, extra: { on: true, label: 'Tisch-Nr.', required: true }, extra3: { on: true, label: 'Sprache' } } }, T)).status).toBe(200);
-  expect((await call(C + 'board')).data.con.tableFields).toEqual({ room: false, duration: false, description: false, extra: { on: true, label: 'Tisch-Nr.', required: true }, extra2: { on: false, label: '', required: false }, extra3: { on: true, label: 'Sprache', required: false }, multiDayAll: false });
+  expect((await call(C + 'board')).data.con.tableFields).toEqual({ room: false, spot: false, duration: false, description: false, extra: { on: true, label: 'Tisch-Nr.', required: true }, extra2: { on: false, label: '', required: false }, extra3: { on: true, label: 'Sprache', required: false }, multiDayAll: false });
   expect((await call(C + 'orga/settings', { ...base, tableFields: { extra2: { on: true, label: ' ' } } }, T)).data.error).toMatch(/Feld 2 beschriften/);
 
   const anna = (await call(C + 'identify', { name: 'Anna', pin: '4826' })).data.token;
@@ -42,4 +43,43 @@ it('9f: Felder beim Tisch eröffnen wählbar, eigenes Feld mit Beschriftung', as
   expect(r2.status).toBe(201);
   const b2 = (await call(C + 'board')).data.tables.find((x: any) => x.game === 'Brass');
   expect(b2).toMatchObject({ room: 'Saal', durationMin: 180, description: 'mit Erweiterung', extra: '' });
+});
+
+it('Tischliste: Feld „Tisch“ an/aus, Auswahl aus der Liste, belegt, Umbenennen, Löschen mit Umzug', async () => {
+  // gleiche Con wie oben (eine Einrichtung je Testdatei)
+  const C = 'c/tische/', T = { token: admin };
+  const base = { name: 'Tische', subtitle: '', firstDay: day(-1), lastDay: day(2), startTime: '00:00', endTime: '23:00' };
+  const anna = (await call(C + 'identify', { name: 'Anna', pin: '4826' })).data.token;
+  const t = { day: day(1), clock: '14:00', game: 'Carcassonne', maxPlayers: 4, hostPlays: true, room: 'Saal', durationMin: 120 };
+  // Aus (Standard): Tisch wird ignoriert
+  const r0 = await call(C + 'tables', { ...t, spot: '5' }, { person: anna });
+  expect(r0.status).toBe(201);
+  expect((await call(C + 'board')).data.tables.find((x: any) => x.id === r0.data.id).spot).toBe('');
+  // Liste anlegen (nur Orga), Feld einschalten
+  expect((await call(C + 'orga/tische', { spots: [{ name: '1' }] })).status).toBe(401);
+  expect((await call(C + 'orga/tische', { spots: [{ name: '1' }, { name: '2', hint: 'groß' }, { name: ' 1 ' }] }, T)).data.error).toMatch(/nur einmal/);
+  expect((await call(C + 'orga/tische', { spots: [{ name: '1' }, { name: '2', hint: 'groß' }] }, T)).status).toBe(200);
+  expect((await call(C + 'orga/settings', { ...base, tableFields: { spot: true } }, T)).status).toBe(200);
+  const b = (await call(C + 'board')).data;
+  expect(b.con.tableFields.spot).toBe(true);
+  expect(b.spots).toEqual([{ name: '1', hint: '' }, { name: '2', hint: 'groß' }]);
+  // Nur Tische aus der Liste; leer = noch offen
+  expect((await call(C + 'tables', { ...t, game: 'Tzolkin', spot: '9' }, { person: anna })).data.error).toMatch(/Tisch aus der Liste/);
+  const r1 = await call(C + 'tables', { ...t, game: 'Tzolkin', spot: '1' }, { person: anna });
+  expect(r1.status).toBe(201);
+  expect((await call(C + 'tables', { ...t, game: 'Cascadia', spot: '' }, { person: anna })).status).toBe(201);
+  // Belegt: gleiche Zeit am selben Tisch geht nicht, danach schon
+  expect((await call(C + 'tables', { ...t, game: 'Wingspan', clock: '15:00', spot: '1' }, { person: anna })).data.error).toMatch(/Tisch 1 ist um diese Zeit schon belegt \(Tzolkin ab 14:00/);
+  expect((await call(C + 'tables', { ...t, game: 'Wingspan', clock: '16:00', spot: '1' }, { person: anna })).status).toBe(201);
+  // Bearbeiten: eigener Tisch zählt nicht als belegt
+  expect((await call(C + 'tables/' + r1.data.id + '/edit', { ...t, game: 'Tzolkin', durationMin: 90, spot: '1' }, { person: anna })).status).toBe(200);
+  // Umbenennen zieht mit, Löschen nur mit Umzug
+  expect((await call(C + 'orga/tische', { spots: [{ name: 'Eins', from: '1' }, { name: '2', hint: 'groß' }] }, T)).status).toBe(200);
+  expect((await call(C + 'board')).data.tables.find((x: any) => x.game === 'Tzolkin').spot).toBe('Eins');
+  expect((await call(C + 'orga/tische', { spots: [{ name: '2' }] }, T)).data.error).toMatch(/Am Tisch „Eins“ sind noch 2 Partien geplant/);
+  expect((await call(C + 'orga/tische', { spots: [{ name: '2' }], moveTo: { from: 'Eins', to: '2' } }, T)).status).toBe(200);
+  expect((await call(C + 'board')).data.tables.filter((x: any) => x.spot === '2').length).toBe(2);
+  // Kalender: Raum und Tisch als Ort
+  const ics = await (await (exports as any).default.fetch('https://example.com/api/' + C + 'ics/' + r1.data.id)).text();
+  expect(ics).toMatch(/LOCATION:Saal\\, 2/);
 });

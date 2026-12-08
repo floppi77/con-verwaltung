@@ -9,6 +9,9 @@ export function nameKey(s: string): string {
   const key = plain.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
   return key || plain;
 }
+/** Spieletitel vergleichen: wie nameKey, dazu Umlaute ausgeschrieben = ohne Punkte („Löwe“ = „Loewe“ = „Lowe“) und ß = ss = s.
+ *  Nur ein Vergleichsschlüssel – angezeigt wird immer der eingegebene Titel. Migration 0040 stellt gespeicherte Schlüssel um (gleiche Ersetzungen). */
+export const gameKey = (s: string) => nameKey(s).replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/ß/g, 'ss').replace(/ss/g, 's');
 const clean = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
 export const NAME_MAX = 12, NICK_MAX = 8;
 /** Name auf der Pinnwand. Selbst gewählt: höchstens 12 Zeichen; die Orga darf längere (z. B. „Christopher Sch.“ aus der Anmeldung). */

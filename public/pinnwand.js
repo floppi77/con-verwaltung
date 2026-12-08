@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = '824ec4366c8e';
+  const PINNWAND_BUILD = '24412d58af81';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -124,14 +124,15 @@
   const withNick = (n, nick) => nick ? n + ' (' + nick + ')' : n;
   const roomLabel = r => { const x = ROOMS.find(p => p[0] === r); return x ? x[1] : r; };
   /* ---------- Felder beim Tisch eröffnen (Orga wählt) ---------- */
-  /** Drei eigene Felder (Orga schaltet einzeln an, z. B. „Tisch-Nr.“, „Sprache“, „Level“) */
+  /** Drei eigene Felder (Orga schaltet einzeln an, z. B. „Sprache“, „Level“, „Treffpunkt“) */
   const EXTRAS = ['extra', 'extra2', 'extra3'], OFF = { on: false, label: '', required: false };
-  let FIELDS = { room: true, duration: true, description: true, extra: OFF, extra2: OFF, extra3: OFF };
-  /** Wo findet die Partie statt? Raum und eigene Felder, z. B. „Saal · Tisch-Nr. 5 · Sprache Englisch“. */
-  const whereOf = t => [t.raum ? roomLabel(t.raum) : '', ...EXTRAS.map(k => t[k] ? ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k] : '')].filter(Boolean).join(' · ');
+  let FIELDS = { room: true, spot: false, duration: true, description: true, extra: OFF, extra2: OFF, extra3: OFF };
+  /** Wo findet die Partie statt? Raum, Tisch und eigene Felder, z. B. „Saal · Tisch 5 · Sprache Englisch“. */
+  const spotLabel = s => /^\d/.test(s) ? 'Tisch ' + s : s;
+  const whereOf = t => [t.raum ? roomLabel(t.raum) : '', t.tisch ? spotLabel(t.tisch) : '', ...EXTRAS.map(k => t[k] ? ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k] : '')].filter(Boolean).join(' · ');
   function applyFields(f){
     if (f && typeof f === 'object') FIELDS = { ...FIELDS, ...f };
-    $('raum-f').hidden = !FIELDS.room; $('beschreibung-f').hidden = !FIELDS.description; syncMulti();
+    $('raum-f').hidden = !FIELDS.room; $('tisch-f').hidden = !FIELDS.spot; $('beschreibung-f').hidden = !FIELDS.description; syncMulti();
     EXTRAS.forEach(k => { const x = FIELDS[k] || OFF; $(k + '-f').hidden = !x.on; $(k + '-l').textContent = x.label || 'Feld'; $(k + '-opt').hidden = !!x.required; });
   }
   let conOver = false, eventInfo = null, statsAutoOpened = false;
@@ -1088,7 +1089,7 @@
     editing = null; copyFrom = null; copyNote = ''; $('editform').reset();
     setRadio('tag', active); setRadio('raum', ''); $('uhrzeit').value = '14:00'; syncQuick(); maxSp = 4; syncQuiz();
     $('dauer').value = 120; syncDauer();
-    $('multi').checked = false; $('bis-tag').value = dayKeys[dayKeys.length - 1]; $('bis-uhrzeit').value = '18:00'; syncMulti();
+    $('multi').checked = false; $('bis-tag').value = dayKeys[dayKeys.length - 1]; $('bis-uhrzeit').value = '18:00'; syncMulti(); fillSpots('');
     applyNameMode(); prefillWho('ersteller', defaultName()); $('creator-fields').hidden = false; $('erstellerpin').value = ''; $('erstellernick').value = ''; syncPinField('ersteller', 'ersteller-pin-f'); $('creator-comment').hidden = false;
     $('modal-title').textContent = 'Spieltisch eröffnen'; $('save').textContent = 'Tisch eröffnen'; $('modal-error').textContent = '';
     syncClash(); $('modal').showModal(); growDesc(); centerSelectedQuick(); $('spiel').focus({preventScroll:true});
@@ -1114,7 +1115,7 @@
     $('spiel').value = t.spiel; setRadio('tag', t.tag); $('uhrzeit').value = String(t.uhrzeit).slice(0,5); syncQuick(); ensureRoom(t.raum); setRadio('raum', t.raum); maxSp = t.maxSpieler; syncQuiz();
     $('dauer').value = t.dauer ? 120 : Number(t.dauerMin) || 120; syncDauer();
     $('multi').checked = !!t.dauer; if (t.dauer) { $('bis-tag').value = t.bisTag; $('bis-uhrzeit').value = t.bisUhrzeit; } syncMulti();
-    $('beschreibung').value = t.beschreibung || ''; EXTRAS.forEach(k => { $(k).value = t[k] || ''; }); $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
+    fillSpots(t.tisch || ''); $('beschreibung').value = t.beschreibung || ''; EXTRAS.forEach(k => { $(k).value = t[k] || ''; }); $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
     $('modal-title').textContent = 'Spieltisch bearbeiten'; $('save').textContent = 'Änderungen speichern'; $('modal-error').textContent = '';
     syncClash(); $('modal').showModal(); growDesc(); centerSelectedQuick();
   }
@@ -1331,7 +1332,7 @@
   function updateGameList(){
     const seen = new Map();
     [...tables.map(t => t.spiel), ...(modCall('statistik', 'gameNames') || [])].forEach(n => {
-      const k = norm(n).replace(/[^\p{L}\p{N}]+/gu, ''); if (k && !seen.has(k)) seen.set(k, n);
+      const k = gameKey(n); if (k && !seen.has(k)) seen.set(k, n);
     });
     $('game-list').replaceChildren(...[...seen.values()].sort((a, b) => a.localeCompare(b, 'de')).map(n => { const o = el('option'); o.value = n; return o; }));
   }
@@ -1562,7 +1563,7 @@
   function applyEventInfo(info){
     if (!info) return;
     eventInfo = info;
-    setRooms(info.rooms); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}, plan: info.infos.plan || null, menu: info.infos.menu || {}, cooking: info.infos.cooking || null};
+    setRooms(info.rooms); setSpots(info.spots); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}, plan: info.infos.plan || null, menu: info.infos.menu || {}, cooking: info.infos.cooking || null};
     if (info.url) APP_URL = info.url;
     conOver = Date.now() >= overAt(info); // Sonntag eine Stunde nach Con-Ende (So 13:00)
     document.body.classList.toggle('over', conOver);
@@ -2022,6 +2023,29 @@
   let addressK = null;
   // Eigene Adresse (kein Google-Rahmen mehr): Der Browser merkt sich die Anmeldung selbst. Nur der Orga-Schlüssel bleibt
   // im Orga-Modus in der Adresse, damit „Zum Home-Bildschirm“ (eigener Speicher auf dem iPhone) den Orga-Modus mitnimmt.
+  // Tische (Liste der Orga; ohne Liste freier Text). Belegt = gleicher Tag, Zeiten überschneiden sich.
+  let SPOTS = [];
+  function setSpots(list){ if (Array.isArray(list)) { SPOTS = list; fillSpots(); } }
+  function fillSpots(keep){
+    const sel = $('tisch'), txt = $('tisch-txt'), cur = keep !== undefined ? keep : (SPOTS.length ? sel.value : txt.value);
+    sel.hidden = !SPOTS.length; txt.hidden = !!SPOTS.length; $('tisch-help').hidden = !SPOTS.length;
+    if (!SPOTS.length) { txt.value = cur || ''; return; }
+    let tag = radio('tag'), mins = null; try { mins = toMin(normalizedTime($('uhrzeit').value)); } catch (_) {}
+    const dur = Number($('dauer').value) || 120, multi = $('multi').checked;
+    const busy = name => multi || !tag || mins === null ? null : tables.find(x => x.id !== editing && !x.dauer && x.tisch === name && x.tag === tag
+      && toMin(x.uhrzeit) < mins + dur && mins < toMin(x.uhrzeit) + (Number(x.dauerMin) || 120));
+    const names = SPOTS.map(s => s.name); if (cur && !names.includes(cur)) names.push(cur);
+    sel.replaceChildren(el('option', null, '– noch offen –'), ...names.map(n => {
+      const s = SPOTS.find(x => x.name === n), b = busy(n), o = el('option', null, spotLabel(n) + (s && s.hint ? ' (' + s.hint + ')' : '') + (b ? ' – belegt: ' + b.spiel + ' ab ' + b.uhrzeit : ''));
+      o.value = n; return o;
+    }));
+    sel.firstChild.value = ''; sel.value = cur || '';
+  }
+  const spotValue = () => (SPOTS.length ? $('tisch').value : $('tisch-txt').value).trim();
+  ['tag-seg', 'quick-times'].forEach(id => $(id).addEventListener('change', () => fillSpots()));
+  $('quick-times').addEventListener('click', () => fillSpots());
+  ['uhrzeit', 'dauer'].forEach(id => $(id).addEventListener('input', () => fillSpots()));
+  $('multi').addEventListener('change', () => fillSpots());
   function syncAddress(force){
     const key = adminKey && adminKey !== 'admin' ? adminKey : '', want = key;
     if (!force && want === addressK) return;
@@ -2037,6 +2061,8 @@
   function need(id, msg){ const v = $(id).value.trim(); if (!v) { $(id).focus(); throw new Error(msg); } return v; }
   // Pro Tisch jeder Name nur einmal (gleiche Regel wie auf dem Server: Groß-/Kleinschreibung, Leer- und Satzzeichen egal).
   const nameKey = s => { const n = norm(String(s).trim().replace(/\s+/g, ' ')); return n.replace(/[^\p{L}\p{N}]+/gu, '') || n; };
+  // Spieletitel wie auf dem Server (gameKey): dazu „Löwe“ = „Loewe“, ß = ss = s
+  const gameKey = s => nameKey(s).replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/ß/g, 'ss').replace(/ss/g, 's');
   // Namen sind auf der ganzen Pinnwand eindeutig (Server prüft verbindlich, hier nur sofortige Rückmeldung).
   const takenMsg = (n, otherDevice) => 'Der Name „' + n + '“ ist schon vergeben. Bitte wähle einen eindeutigen Namen, z. B. „' + n + ' P.“.' + (otherDevice ? ' Bist du das selbst? Dann mit deiner PIN wiedererkennen lassen.' : '');
   const sameTableMsg = n => '„' + n + '“ ist an diesem Tisch schon eingetragen. Bitte einen anderen Namen verwenden, z. B. mit Initial des Nachnamens.';
@@ -2072,7 +2098,7 @@
       const multi = !$('multi-f').hidden && $('multi').checked;
       const bisUhrzeit = multi ? normalizedTime(need('bis-uhrzeit', 'Bitte angeben, bis wann das Dauerspiel läuft.')) : '';
       if (multi && dayKeys.indexOf($('bis-tag').value) < dayKeys.indexOf(radio('tag'))) throw new Error('Das Dauerspiel kann nicht vor seinem Beginn enden – bitte einen späteren Tag wählen.');
-      data = { dauer: multi, bisTag: multi ? $('bis-tag').value : '', bisUhrzeit,spiel, tag:radio('tag'), uhrzeit, raum:radio('raum') || '', extra:$('extra').value.trim(), extra2:$('extra2').value.trim(), extra3:$('extra3').value.trim(), maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
+      data = { dauer: multi, bisTag: multi ? $('bis-tag').value : '', bisUhrzeit,spiel, tag:radio('tag'), uhrzeit, raum:radio('raum') || '', tisch: FIELDS.spot ? spotValue() : undefined, extra:$('extra').value.trim(), extra2:$('extra2').value.trim(), extra3:$('extra3').value.trim(), maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
     } catch (e) {
       if (e.pinName) { askPin(e.pinName, () => $('editform').requestSubmit()); return; }
       if (e.claimName) { askClaim(e.claimName, () => $('erstellerpin').value.trim(), () => $('editform').requestSubmit(), m => { $('modal-error').textContent = m; }); return; }
@@ -2168,7 +2194,7 @@
   const CTX = Object.freeze({
     // Werkzeuge
     $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg,
-    nameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, dayKeys,
+    nameKey, gameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, dayKeys,
     // Schnittstelle zum Server
     backend, call, auth,
     // Zustand (nur lesen)

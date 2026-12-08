@@ -2,6 +2,16 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.44.0 – Dezember 2026
+
+**Datenbank-Migration 0040** (wird beim Update von selbst angewendet).
+
+- **Tischliste:** Unter Verwaltung › Pinnwand › Spielräume & Tische gibt es direkt unter „Raum“ den Schalter **„Tisch“**. Ist er an, erscheint darunter die **Tischliste** – aufgebaut wie die Spielräume (Reihenfolge, Umbenennen, Löschen mit Umzug der Partien), dazu „Tisch 1 bis …“ zum Anlegen vieler nummerierter Tische auf einmal. Beim Tisch eröffnen wählt man dann einen Tisch (oder „noch offen“); belegte Tische sind in der Auswahl markiert, und ein Tisch trägt zur selben Zeit nur eine Partie. Der Tisch steht auf der Karte („Saal · Tisch 5“), im Kalendereintrag und im Protokoll. Ist der Schalter aus, gibt es kein Tisch-Feld. „Eigenes Feld 1“ schlägt deshalb nicht mehr „Tisch-Nr.“ vor.
+- **Spieletitel mit Umlauten:** „Die Pranken des Löwen“, „Loewen“ und „Lowen“ zählen jetzt als dasselbe Spiel, ebenso ß und ss – bei Wunschspielen, mitgebrachten Spielen, „Will ich spielen“ und in der Statistik. Die Migration führt vorhandene doppelte Wünsche und Stimmen zusammen.
+- **Wunschspiele:** Beim Eintippen schlägt das Feld vorhandene Wünsche und mitgebrachte Spiele vor und sagt gleich, wenn jemand das Spiel schon mitbringt oder es sich schon wünscht.
+- **Anmeldung einrichten › Anmeldung** übersichtlicher: in Karten gegliedert – Status, Zeitraum, Wer darf sich anmelden?, Plätze und Warteliste, Stornieren, Weitere Einstellungen. „Anmeldung ist offen“ zeigt beide Stellungen und markiert die gültige.
+- **Plätze vergibt die Orga – aus:** Der Hinweis erklärt jetzt, dass Betrag und Zahlungsinfos dann gleich in der Bestätigung stehen und niemand von selbst von der Warteliste nachrückt. Auch der Hinweis über „Zusage + Zahlungsaufforderung“ unter Teilnehmende › Anmeldungen passt sich der Einstellung an.
+
 ## 0.43.1 – Dezember 2026
 
 - **Verwaltung › Pinnwand › Spielräume & Tische** neu gegliedert: oben „Wann und wer“ mit **„Tische eröffnen ab“**, **„Mitspielen nur während der Con“** und **„Dauerspiele für alle“** (beide bisher unter Con › Zeitraum bzw. bei den Feldern), darunter „Felder beim Tisch eröffnen“ und die Spielräume samt „Neuer Raum“ in einer Karte. Con › Zeitraum enthält nur noch Tage und Uhrzeiten und verweist auf die neue Stelle. Ist die Pinnwand ausgeschaltet, sind diese Einstellungen jetzt mit ausgeblendet.

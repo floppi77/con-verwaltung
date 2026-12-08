@@ -69,14 +69,14 @@ function icsFold(line: string) {
   return out.join('\r\n');
 }
 export async function ics(_req: Request, env: Env, con: ConRow, url: URL, tableId: string) {
-  const t = await env.DB.prepare("SELECT id, game, room, start_ms, duration_min FROM game_tables WHERE id = ? AND con_id = ? AND status != 'deleted'").bind(tableId, con.id)
-    .first<{ id: string; game: string; room: string; start_ms: number; duration_min: number }>();
+  const t = await env.DB.prepare("SELECT id, game, room, spot, start_ms, duration_min FROM game_tables WHERE id = ? AND con_id = ? AND status != 'deleted'").bind(tableId, con.id)
+    .first<{ id: string; game: string; room: string; spot: string; start_ms: number; duration_min: number }>();
   if (!t) return new Response('Diese Partie gibt es nicht mehr.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const now = Date.now(), link = url.origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t.id);
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Con-Verwaltung//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
     'UID:' + t.id + '@con-verwaltung', 'DTSTAMP:' + icsDate(now), 'SEQUENCE:' + (Math.floor(now / 1000) % 2147483647),
     'DTSTART:' + icsDate(t.start_ms), 'DTEND:' + icsDate(t.start_ms + t.duration_min * 60e3),
-    'SUMMARY:' + icsText('🎲 ' + t.game + ' (' + con.name + ')'), 'LOCATION:' + icsText(t.room),
+    'SUMMARY:' + icsText('🎲 ' + t.game + ' (' + con.name + ')'), 'LOCATION:' + icsText([t.room, t.spot].filter(Boolean).join(', ')),
     'DESCRIPTION:' + icsText('Spieltisch: ' + con.name + '\nZur Partie: ' + link), 'URL:' + link,
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(t.game + ' beginnt in 15 Minuten'), 'TRIGGER:-PT15M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
   return new Response(lines.map(icsFold).join('\r\n') + '\r\n', { headers: {

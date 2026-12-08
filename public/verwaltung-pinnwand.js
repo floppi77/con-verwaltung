@@ -160,13 +160,17 @@ export function pinSections(k) {
         help('Bilder brauchen eine direkte Bildadresse (https://…, z. B. .png), keine Google-Drive-Freigabe. Das Logo erscheint rund in der Kopfzeile – am besten quadratisch. Das Favicon wirkt beim nächsten Aufruf der Seite.')));
   }
 
-  /* ---------- Räume ---------- */
-  let roomOpen = '';
-  async function saveRooms(list, extra) {
-    await api('orga/rooms', { rooms: list, ...(extra || {}) });
+  /* ---------- Räume und Tische ---------- */
+  // Zwei gleich gebaute Listen: Spielräume (orga/rooms) und Tische (orga/tische). Partien ziehen beim Umbenennen mit.
+  const PLACE = {
+    room: { route: 'orga/rooms', key: 'rooms', col: 'room', title: 'Spielräume', one: 'Raum', many: 'Räume', newLbl: 'Neuer Raum', ph: 'Name, z. B. Saal', hintPh: 'z. B. Raum noch offen', label: n => n },
+    spot: { route: 'orga/tische', key: 'spots', col: 'spot', title: 'Tischliste', one: 'Tisch', many: 'Tische', newLbl: 'Neuer Tisch', ph: 'Name oder Nummer, z. B. 5', hintPh: 'z. B. großer Tisch, 8 Plätze', label: n => /^\d/.test(n) ? 'Tisch ' + n : n },
+  };
+  const placeOpen = { room: '', spot: '' };
+  async function savePlaces(kind, list, extra) {
+    await api(PLACE[kind].route, { [PLACE[kind].key]: list, ...(extra || {}) });
     board = await api('board'); rerender();
   }
-  /** Felder beim Tisch eröffnen (gehört zu Spielräume & Tische; gespeichert mit den Con-Einstellungen). */
   /** Wann und wer: „Tische eröffnen ab“, „Mitspielen nur während der Con“, Dauerspiele – gespeichert mit dem Con-Formular. */
   function tableRulesCard() {
     const d = cd(), f = d.tableFields;
@@ -190,10 +194,11 @@ export function pinSections(k) {
         el('h3', { text: 'Felder beim Tisch eröffnen' }),
         help('Was beim Eröffnen eines Tisches abgefragt und auf den Karten gezeigt wird. Ausgeschaltete Felder verschwinden; bestehende Tische behalten ihre Angaben.'),
         sw('Raum', 'Auswahl aus der Raumliste unten', () => f.room, v => { f.room = v; }),
+        sw('Tisch', onOff(f.spot === true, 'Auswahl aus der Tischliste unten; belegte Tische sind markiert, ein Tisch trägt zur selben Zeit nur eine Partie.', 'Kein Tisch-Feld beim Eröffnen.'), () => f.spot === true, v => { f.spot = v; }),
         sw('Spieldauer', 'Aus: alle Partien gelten als ca. 2 Stunden', () => f.duration, v => { f.duration = v; }),
         sw('Hinweise zur Partie', 'Freitext, z. B. „mit Erweiterung“ oder die Beschreibung einer Rollenspielrunde (bis 1500 Zeichen)', () => f.description, v => { f.description = v; }),
         // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
-        [['extra', 'Z. B. „Tisch-Nr.“, wenn es keine Räume, aber nummerierte Tische gibt', 'z. B. Tisch-Nr.'], ['extra2', 'Z. B. „Sprache“ oder „Regeln erklärt?“', 'z. B. Sprache'], ['extra3', 'Z. B. „Level“ oder „Altersempfehlung“', 'z. B. Level']].map(([x, sub, ph], i) => {
+        [['extra', 'Z. B. „Treffpunkt“ oder „Bitte mitbringen“', 'z. B. Treffpunkt'], ['extra2', 'Z. B. „Sprache“ oder „Regeln erklärt?“', 'z. B. Sprache'], ['extra3', 'Z. B. „Level“ oder „Altersempfehlung“', 'z. B. Level']].map(([x, sub, ph], i) => {
           if (!f[x]) f[x] = { on: false, label: '', required: false };
           return [sw('Eigenes Feld ' + (i + 1) + (f[x].on && f[x].label.trim() ? ': ' + f[x].label.trim() : ''), sub, () => f[x].on, v => { f[x].on = v; }),
             f[x].on ? el('div', { class: 'sub' },
@@ -201,52 +206,72 @@ export function pinSections(k) {
               sw('Pflichtfeld', 'Ohne Angabe lässt sich kein Tisch eröffnen', () => f[x].required, v => { f[x].required = v; })) : null];
         }).flat());
   }
-  function secRooms() {
-    const wait = need(); if (wait) return wait;
-    const counts = {}; board.tables.forEach(t => { if (t.room) counts[t.room] = (counts[t.room] || 0) + 1; });
-    const list = board.rooms.map(r => ({ name: r.name, hint: r.hint || '' }));
-    const nm = input({ max: 60, ph: 'Name, z. B. Saal', label: 'Neuer Raum' }), hi = input({ max: 60, ph: 'Zusatz (optional)', label: 'Zusatz zum neuen Raum' });
-    const add = btn('Raum hinzufügen', 'btn-primary', () => busy(add, async () => {
-      const name = nm.value.trim(); if (!name) { nm.focus(); throw new Error('Bitte einen Raumnamen eingeben.'); }
-      await saveRooms([...list, { name, hint: hi.value.trim() }]); toast('Raum „' + name + '“ hinzugefügt.');
+  /** Liste der Räume bzw. Tische: Reihenfolge, Umbenennen, Löschen mit Umzug der Partien. */
+  function placeCard(kind) {
+    const P = PLACE[kind], counts = {};
+    board.tables.forEach(t => { if (t[P.col]) counts[t[P.col]] = (counts[t[P.col]] || 0) + 1; });
+    const list = (board[P.key] || []).map(r => ({ name: r.name, hint: r.hint || '' }));
+    const save = (l, extra) => savePlaces(kind, l, extra);
+    const nm = input({ max: 60, ph: P.ph, label: P.newLbl }), hi = input({ max: 60, ph: 'Zusatz (optional)', label: 'Zusatz zum neuen ' + (kind === 'room' ? 'Raum' : 'Tisch') });
+    const add = btn(P.one + ' hinzufügen', 'btn-primary', () => busy(add, async () => {
+      const name = nm.value.trim(); if (!name) { nm.focus(); throw new Error('Bitte einen Namen eingeben.'); }
+      await save([...list, { name, hint: hi.value.trim() }]); toast(P.one + ' „' + P.label(name) + '“ hinzugefügt.');
     }));
     hi.addEventListener('keydown', e => { if (e.key === 'Enter') add.click(); });
     const rows = list.map((r, i) => {
-      const n = counts[r.name] || 0, open = roomOpen === r.name;
-      const move = (dir, label) => { const b = btn(dir < 0 ? '↑' : '↓', 'btn-ghost btn-sm', () => busy(b, async () => { const l = list.slice(); [l[i], l[i + dir]] = [l[i + dir], l[i]]; await saveRooms(l); }), { 'aria-label': r.name + ' ' + label }); b.disabled = i + dir < 0 || i + dir >= list.length; return b; };
+      const n = counts[r.name] || 0, open = placeOpen[kind] === r.name;
+      const move = (dir, label) => { const b = btn(dir < 0 ? '↑' : '↓', 'btn-ghost btn-sm', () => busy(b, async () => { const l = list.slice(); [l[i], l[i + dir]] = [l[i + dir], l[i]]; await save(l); }), { 'aria-label': P.label(r.name) + ' ' + label }); b.disabled = i + dir < 0 || i + dir >= list.length; return b; };
       const head = el('div', { class: 'type-h' },
-        el('button', { class: 'linkish grow', type: 'button', 'aria-expanded': String(open), onclick: () => { roomOpen = open ? '' : r.name; rerender(); } },
-          el('b', { text: r.name }), el('small', { text: [r.hint, n ? plural(n, 'Tisch', 'Tische') : 'keine Tische'].filter(Boolean).join(' · ') })),
+        el('button', { class: 'linkish grow', type: 'button', 'aria-expanded': String(open), onclick: () => { placeOpen[kind] = open ? '' : r.name; rerender(); } },
+          el('b', { text: P.label(r.name) }), el('small', { text: [r.hint, n ? plural(n, 'Partie', 'Partien') : 'keine Partien'].filter(Boolean).join(' · ') })),
         move(-1, 'nach oben'), move(1, 'nach unten'));
       if (!open) return el('div', { class: 'type' }, head);
-      const en = input({ max: 60, value: r.name, label: 'Name' }), eh = input({ max: 60, value: r.hint, ph: 'z. B. Raum noch offen', label: 'Zusatz' });
+      const en = input({ max: 60, value: r.name, label: 'Name' }), eh = input({ max: 60, value: r.hint, ph: P.hintPh, label: 'Zusatz' });
       const others = list.filter(x => x.name !== r.name);
-      const sel = n && others.length ? el('select', { 'aria-label': 'Tische umziehen nach' }, new Option('– Raum wählen –', ''), ...others.map(x => new Option(x.name, x.name))) : null;
-      const save = btn('Speichern', 'btn-primary btn-sm', () => busy(save, async () => {
-        const to = en.value.trim(); if (!to) throw new Error('Bitte einen Raumnamen eingeben.');
-        if (to !== r.name && n && !confirm(plural(n, 'Tisch zieht', 'Tische ziehen') + ' mit: Dort steht dann „' + to + '“. Angemeldete sehen den Hinweis, ihren Kalendereintrag zu aktualisieren.')) return;
+      const sel = n && others.length ? el('select', { 'aria-label': 'Partien umziehen nach' }, new Option('– ' + P.one + ' wählen –', ''), ...others.map(x => new Option(P.label(x.name), x.name))) : null;
+      const ok = btn('Speichern', 'btn-primary btn-sm', () => busy(ok, async () => {
+        const to = en.value.trim(); if (!to) throw new Error('Bitte einen Namen eingeben.');
+        if (to !== r.name && n && !confirm(plural(n, 'Partie zieht', 'Partien ziehen') + ' mit: Dort steht dann „' + P.label(to) + '“. Angemeldete sehen den Hinweis, ihren Kalendereintrag zu aktualisieren.')) return;
         const l = list.slice(); l[i] = { name: to, hint: eh.value.trim(), from: r.name };
-        roomOpen = to; await saveRooms(l); toast('Raum gespeichert.');
+        placeOpen[kind] = to; await save(l); toast(P.one + ' gespeichert.');
       }));
-      const del = btn('Raum löschen', 'btn-danger btn-sm', () => busy(del, async () => {
-        if (list.length <= 1) throw new Error('Mindestens ein Raum muss bleiben.');
-        if (sel && !sel.value) { sel.focus(); throw new Error('Bitte zuerst wählen, wohin ' + (n === 1 ? 'der Tisch' : 'die ' + n + ' Tische') + ' umziehen.'); }
-        if (!confirm('„' + r.name + '“ löschen?\n\n' + (sel ? plural(n, 'Tisch zieht', 'Tische ziehen') + ' nach „' + sel.value + '“ um.' : 'Der Raum verschwindet aus der Auswahl beim Tisch-Eröffnen.'))) return;
-        roomOpen = ''; await saveRooms(others, sel ? { moveTo: { from: r.name, to: sel.value } } : undefined); toast('„' + r.name + '“ gelöscht.');
+      const del = btn(P.one + ' löschen', 'btn-danger btn-sm', () => busy(del, async () => {
+        if (kind === 'room' && list.length <= 1) throw new Error('Mindestens ein Raum muss bleiben.');
+        if (sel && !sel.value) { sel.focus(); throw new Error('Bitte zuerst wählen, wohin ' + (n === 1 ? 'die Partie' : 'die ' + n + ' Partien') + ' umziehen.'); }
+        if (!confirm('„' + P.label(r.name) + '“ löschen?\n\n' + (sel ? plural(n, 'Partie zieht', 'Partien ziehen') + ' nach „' + P.label(sel.value) + '“ um.' : 'Der Eintrag verschwindet aus der Auswahl beim Tisch-Eröffnen.'))) return;
+        placeOpen[kind] = ''; await save(others, sel ? { moveTo: { from: r.name, to: sel.value } } : undefined); toast('„' + P.label(r.name) + '“ gelöscht.');
       }));
       return el('div', { class: 'type' }, head, el('div', { class: 'type-f' },
         el('div', { class: 'cols' }, field('Name', en), field('Zusatz', eh, null, 'optional')),
-        sel ? field(plural(n, 'Tisch', 'Tische') + ' umziehen nach', sel, 'Nur zum Löschen nötig.') : null,
-        el('div', { class: 'actions' }, save, del)));
+        sel ? field(plural(n, 'Partie', 'Partien') + ' umziehen nach', sel, 'Nur zum Löschen nötig.') : null,
+        el('div', { class: 'actions' }, ok, del)));
     });
-    return el('div', { class: 'vw-sec' },
-      tableRulesCard(),
-      tableFieldsCard(),
-      el('div', { class: 'card vw-sec' },
-        el('h3', { text: 'Spielräume' }),
-        cd().tableFields.room ? help('In dieser Reihenfolge stehen sie beim Tisch-Eröffnen zur Auswahl. Antippen zum Umbenennen oder Löschen.') : el('div', { class: 'warn', role: 'note', text: 'Das Feld „Raum“ ist unter „Felder beim Tisch eröffnen“ ausgeschaltet – die Räume bleiben gespeichert, werden aber nicht abgefragt.' }),
-        el('div', { class: 'types' }, rows.length ? rows : help('Noch keine Räume.')),
-        el('h4', { class: 'sub-h', text: 'Neuer Raum' }), el('div', { class: 'cols' }, nm, hi), el('div', { class: 'actions' }, add)));
+    // Tische: viele auf einmal nummeriert anlegen (1 bis N, vorhandene bleiben)
+    let bulk = null;
+    if (kind === 'spot') {
+      const upto = input({ type: 'number', mode: 'numeric', ph: 'z. B. 20', label: 'Tische nummerieren bis' }); upto.style.maxWidth = '9em';
+      const go = btn('Anlegen', 'btn-sm', () => busy(go, async () => {
+        const n = Math.floor(Number(upto.value)); if (!(n >= 1 && n <= 200)) { upto.focus(); throw new Error('Bitte eine Zahl von 1 bis 200 eingeben.'); }
+        const have = new Set(list.map(x => x.name.toLowerCase())), more = [];
+        for (let x = 1; x <= n; x++) if (!have.has(String(x))) more.push({ name: String(x), hint: '' });
+        if (!more.length) { toast('Die Tische 1 bis ' + n + ' gibt es schon.'); return; }
+        await save([...list, ...more]); toast(plural(more.length, 'Tisch', 'Tische') + ' angelegt.');
+      }));
+      upto.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
+      bulk = [el('h4', { class: 'sub-h', text: 'Nummerierte Tische auf einmal' }), el('div', { class: 'actions' }, el('span', { text: 'Tisch 1 bis' }), upto, go), help('Legt „Tisch 1“ bis zur gewählten Nummer an; vorhandene bleiben, wie sie sind.')];
+    }
+    const on = cd().tableFields[kind];
+    return el('div', { class: 'card vw-sec' },
+      el('h3', { text: P.title }),
+      on || kind === 'spot' ? help('In dieser Reihenfolge stehen sie beim Tisch-Eröffnen zur Auswahl. Antippen zum Umbenennen oder Löschen.') : el('div', { class: 'warn', role: 'note', text: 'Das Feld „Raum“ ist unter „Felder beim Tisch eröffnen“ ausgeschaltet – die Räume bleiben gespeichert, werden aber nicht abgefragt.' }),
+      kind === 'spot' && !list.length ? help('Ohne Liste tippen alle den Tisch frei ein.') : null,
+      el('div', { class: 'types' }, rows.length ? rows : help(kind === 'room' ? 'Noch keine Räume.' : 'Noch keine Tische.')),
+      el('h4', { class: 'sub-h', text: P.newLbl }), el('div', { class: 'cols' }, nm, hi), el('div', { class: 'actions' }, add),
+      ...(bulk || []));
+  }
+  function secRooms() {
+    const wait = need(); if (wait) return wait;
+    return el('div', { class: 'vw-sec' }, tableRulesCard(), tableFieldsCard(), placeCard('room'), cd().tableFields.spot === true ? placeCard('spot') : null);
   }
 
   /* ---------- Personen & PINs ---------- */

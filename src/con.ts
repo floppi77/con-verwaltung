@@ -33,7 +33,9 @@ export interface ConSettings {
   nameMode?: 'voll' | 'nick' | 'frei';
 }
 export interface ExtraField { on: boolean; label: string; required: boolean }
-export interface TableFields { room: boolean; duration: boolean; description: boolean; extra: ExtraField; extra2: ExtraField; extra3: ExtraField;
+export interface TableFields { room: boolean;
+  /** Feld „Tisch“: Auswahl aus der Tischliste (Standard aus) */
+  spot: boolean; duration: boolean; description: boolean; extra: ExtraField; extra2: ExtraField; extra3: ExtraField;
   /** Dauerspiele (über mehrere Tage) dürfen alle eröffnen – sonst nur Orga/Admin */
   multiDayAll: boolean }
 /** Die drei eigenen Felder (Spalten in game_tables, Schlüssel in tableFields) */
@@ -45,7 +47,7 @@ export function tableFieldsOf(v: unknown): TableFields {
     const x = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>, label = typeof x.label === 'string' ? x.label.trim().slice(0, 20) : '';
     return { on: x.on === true && !!label, label, required: x.required === true };
   };
-  return { room: f.room !== false, duration: f.duration !== false, description: f.description !== false, extra: one(f.extra), extra2: one(f.extra2), extra3: one(f.extra3), multiDayAll: f.multiDayAll === true };
+  return { room: f.room !== false, spot: f.spot === true, duration: f.duration !== false, description: f.description !== false, extra: one(f.extra), extra2: one(f.extra2), extra3: one(f.extra3), multiDayAll: f.multiDayAll === true };
 }
 /** Eigene Felder eines Tisches als „Beschriftung Wert“ (nur ausgefüllte; ausgeschaltete Felder zeigen ihren alten Wert weiter). */
 export const extrasText = (F: TableFields, t: Record<string, unknown>) =>

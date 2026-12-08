@@ -39,7 +39,7 @@ export async function board(req: Request, env: Env, con: ConRow, url: URL) {
 /** Pinnwand-Daten (für Abruf und für das Live-Signal, das sie an alle verbundenen Geräte schickt). */
 export async function buildBoard(env: Env, con: ConRow) {
   const mods = modulesOf(con);
-  const [tables, seats, hosts, acts, rooms, market] = await env.DB.batch([
+  const [tables, seats, hosts, acts, rooms, spots, market] = await env.DB.batch([
     env.DB.prepare("SELECT * FROM game_tables WHERE con_id = ? AND status != 'deleted' ORDER BY start_ms, game").bind(con.id),
     env.DB.prepare(`SELECT s.id, s.table_id, s.person_id, s.kind, s.comment, s.via, s.created_ms, p.name, p.nickname, (p.pin_hash IS NULL AND p.account_id IS NULL) AS manual
                     FROM seats s JOIN game_tables t ON t.id = s.table_id JOIN people p ON p.id = s.person_id
@@ -50,6 +50,7 @@ export async function buildBoard(env: Env, con: ConRow) {
                       WHERE con_id = ? AND table_id IS NOT NULL AND action IN (${SHOWN.map(() => '?').join(',')})) WHERE rn <= 10 ORDER BY table_id, at_ms DESC`)
       .bind(con.id, ...SHOWN),
     env.DB.prepare('SELECT name, hint FROM rooms WHERE con_id = ? ORDER BY sort, name').bind(con.id),
+    env.DB.prepare('SELECT name, hint FROM table_spots WHERE con_id = ? ORDER BY sort, name').bind(con.id),
     // Stempel für Flohmarkt-Nachrichten: Ändert er sich, fragt die App ihr Postfach ab (sonst nicht).
     env.DB.prepare(`SELECT (SELECT COUNT(*) FROM market_messages mm JOIN market_items mi ON mi.id = mm.item_id WHERE mi.con_id = ?1)
                          + (SELECT COUNT(*) FROM direct_messages WHERE con_id = ?1) AS n,
@@ -68,7 +69,7 @@ export async function buildBoard(env: Env, con: ConRow) {
   }
   const seat = (s: Seat) => ({ id: s.id, personId: s.person_id, name: s.name, nickname: s.nickname, comment: s.comment, manual: !!s.manual, viaHost: s.via === 'host' });
   return {
-    rev: con.rev, now: Date.now(), con: { ...publicCon(con), boardClosed: await boardClosed(env, con), boardClosedSetting: settingsOf(con).boardClosed ?? null, nameMode: nameModeOf(con) }, rooms: rooms.results, infos: await infosOf(env, con),
+    rev: con.rev, now: Date.now(), con: { ...publicCon(con), boardClosed: await boardClosed(env, con), boardClosedSetting: settingsOf(con).boardClosed ?? null, nameMode: nameModeOf(con) }, rooms: rooms.results, spots: spots.results, infos: await infosOf(env, con),
     meals: mods.essen ? await pollsOf(env, con, false, false) : [], // aktive Essensabfragen ohne Summen (die sieht nur die Orga)
     marketStamp: mods.flohmarkt ? (ms?.n || 0) + ':' + (ms?.last || 0) : '',
     tables: (tables.results as TableRow[]).map(t => {
@@ -84,7 +85,7 @@ export async function buildBoard(env: Env, con: ConRow) {
       return {
         id: t.id, day: t.day, clock: t.clock, startMs: t.start_ms, durationMin: t.duration_min, endMs: t.start_ms + t.duration_min * 60e3,
         ...(t.multi_day ? { multiDay: true, untilDay: zonedParts(t.start_ms + t.duration_min * 60e3, con.time_zone).date, untilClock: zonedParts(t.start_ms + t.duration_min * 60e3, con.time_zone).clock } : {}),
-        game: t.game, room: t.room, extra: t.extra, extra2: t.extra2 || '', extra3: t.extra3 || '', maxPlayers: t.max_players, status: t.status, description: t.description, coLead: t.co_lead,
+        game: t.game, room: t.room, spot: t.spot || '', extra: t.extra, extra2: t.extra2 || '', extra3: t.extra3 || '', maxPlayers: t.max_players, status: t.status, description: t.description, coLead: t.co_lead,
         host: h ? { id: h.id, name: h.name, nickname: h.nickname, manual: !!h.manual } : null,
         players: all.filter(s => s.kind === 'player').map(seat), waitlist: all.filter(s => s.kind === 'wait').map(seat),
         groups, groupsCurrent, activity: actOf.get(t.id) || [],

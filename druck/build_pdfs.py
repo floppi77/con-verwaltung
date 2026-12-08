@@ -428,7 +428,7 @@ def build_orga(logo, con, url, slug, orga_url):
                          '<b>Ankunft</b> (alle alphabetisch abhaken, mit Zimmer), Export &amp; Druck, <b>Küche</b> (mit Allergien), '
                          '<b>Kochen &amp; Einkaufen</b> (Selbstversorger: wer kocht, Bestellungen, Einkaufslisten) und <b>Rezeptsammlung</b> (Vorlagen mit Allergenen), '
                          '<b>Rundmail</b> und <b>Einladungen</b> (auch als Helfer) mit Textbausteinen ({Vorname}, {Con-Datum} …).'),
-        ('Pinnwand', '<b>Spielräume &amp; Tische</b> (<b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>, Räume, Tisch-Nr.), <b>Schnellauswahl</b> (Quiz, Clocktower, Fillergames, eigene), <b>Personen &amp; PINs</b> (wer darf auf die Pinnwand, '
+        ('Pinnwand', '<b>Spielräume &amp; Tische</b> (<b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>, Räume, Tischliste), <b>Schnellauswahl</b> (Quiz, Clocktower, Fillergames, eigene), <b>Personen &amp; PINs</b> (wer darf auf die Pinnwand, '
                      '<b>Person anlegen</b>, neue PIN), <b>Mitteilungen</b> an alle (mit Push), <b>Essensabfragen</b> (Tage, Mahlzeiten, '
                      'Schluss, Auswertung als CSV), Aushang &amp; Orga-Hinweise, <b>Spiele &amp; Flohmarkt</b> (prüfen, entfernen; '
                      'die Zahl neben jedem Spiel zeigt, wie viele es spielen wollen).'),

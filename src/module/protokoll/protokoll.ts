@@ -139,7 +139,8 @@ const CON_RULES: Rule[] = [
   // Pinnwand
   { re: /^orga\/settings$/, area: 'Con', action: 'Con-Einstellungen gespeichert' },
   { re: /^orga\/module$/, area: 'Module', action: 'Module geändert' },
-  { re: /^orga\/rooms$/, area: 'Pinnwand', action: 'Spielräume & Tische gespeichert' },
+  { re: /^orga\/rooms$/, area: 'Pinnwand', action: 'Raumliste gespeichert' },
+  { re: /^orga\/tische$/, area: 'Pinnwand', action: 'Tischliste gespeichert' },
   { re: /^orga\/messages\/delete$/, area: 'Pinnwand', action: 'Mitteilung gelöscht' },
   { re: /^orga\/messages$/, area: 'Pinnwand', action: c => 'Mitteilung ' + (c.b.id ? 'geändert' : 'veröffentlicht'), detail: c => c.b.title ? quote(c.b.title) : '' },
   { re: /^orga\/meals$/, area: 'Con', action: 'Essensplan gespeichert' },
