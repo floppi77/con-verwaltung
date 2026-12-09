@@ -408,9 +408,9 @@
     /* ---------- Orga-Modus, nächste Partie, Teilen, Warteliste, Con vorbei ---------- */
     .orga-bar{display:flex;align-items:center;justify-content:center;gap:8px 12px;flex-wrap:wrap;background:var(--live-soft);color:var(--live);font-size:13.5px;font-weight:700;padding:8px 14px;text-align:center;border-bottom:1px solid color-mix(in srgb,var(--live) 30%,transparent)}
     .orga-bar button,.orga-bar .orga-home{border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font-weight:750;font-size:13px;padding:0 14px;min-height:34px}
-    .orga-bar .orga-home{display:inline-flex;align-items:center;text-decoration:none}.orga-bar .orga-home[hidden]{display:none}
+    .orga-bar .orga-home{display:inline-flex;align-items:center;text-decoration:none}.orga-bar .orga-home[hidden]{display:none}.orga-bar .ob-s{display:none}
     /* Handy: Admin-Leiste in einer Zeile – kürzere Knöpfe */
-    @media (max-width:520px){.orga-bar{flex-wrap:nowrap;gap:6px;padding:6px 8px;font-size:12.5px}.orga-bar button,.orga-bar .orga-home{padding:0 10px;font-size:12.5px;white-space:nowrap}.orga-bar .ob-l{display:none}}
+    @media (max-width:520px){.orga-bar{flex-wrap:nowrap;gap:6px;padding:6px 8px;font-size:12.5px}.orga-bar button,.orga-bar .orga-home{padding:0 10px;font-size:12.5px;white-space:nowrap}.orga-bar .ob-l{display:none}.orga-bar .ob-s{display:inline}}
     .next-up{display:grid;gap:8px;margin:0 0 14px}
     .nu{display:grid;grid-template-columns:42px minmax(0,1fr) 18px;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid color-mix(in srgb,var(--brand) 45%,var(--border));background:var(--brand-soft);color:var(--text);border-radius:16px;padding:12px 14px;min-height:64px;box-shadow:var(--shadow);touch-action:manipulation}
     .nu-ic{width:42px;height:42px;border-radius:13px;background:var(--brand);color:var(--on-brand);display:grid;place-items:center}
@@ -733,7 +733,7 @@
 </style>
 </head>
 <body>
-<div class="orga-bar" id="orga-bar" hidden><span id="orga-txt">🛡️ Orga</span><a class="orga-home" id="orga-home" href="/" hidden>🏠 Startseite</a><button type="button" id="orga-hub">⚙️ Verwaltung</button><button type="button" id="orga-exit"><span class="ob-l">Orga-Modus </span>beenden</button></div>
+<div class="orga-bar" id="orga-bar" hidden><span id="orga-txt">🛡️ Orga</span><a class="orga-home" id="orga-home" href="/" hidden>🏠 Startseite</a><button type="button" id="orga-hub">⚙️ Verwaltung</button><button type="button" id="orga-exit"><span class="ob-l">Orga-Modus beenden</span><span class="ob-s">Beenden</span></button></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>

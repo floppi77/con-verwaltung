@@ -183,8 +183,8 @@ const onOff = (on, onText, offText) => {
   const key = 'sw:' + String(onText).slice(0, 50), box = el('small', { class: 'sw-opts' });
   const draw = () => { const open = OPENED.has(key);
     const line = (isOn, txt, cur) => el('span', { class: cur ? 'cur' : null }, el('b', { text: (cur ? '✓ ' : '') + (isOn ? 'An: ' : 'Aus: ') }), txt);
-    box.replaceChildren(line(on, on ? onText : offText, true),
-      open ? line(!on, on ? offText : onText, false) : null,
+    box.replaceChildren(...[line(on, on ? onText : offText, true),
+      open ? line(!on, on ? offText : onText, false) : null].filter(Boolean),
       el('span', null, el('button', { type: 'button', class: 'more-btn', 'aria-expanded': String(open),
         onclick: e => { e.preventDefault(); e.stopPropagation(); open ? OPENED.delete(key) : OPENED.add(key); draw(); box.querySelector('.more-btn').focus(); } },
         open ? 'weniger' : (on ? 'Und bei Aus?' : 'Und bei An?')))); };

@@ -1577,7 +1577,7 @@
     const isAdmin = adminKey === 'admin';
     $('orga-txt').textContent = isAdmin ? '🛡️ Admin' : '🛡️ Orga';
     $('orga-home').hidden = !isAdmin;
-    $('orga-exit').replaceChildren(el('span', 'ob-l', isAdmin ? 'Admin-Modus ' : 'Orga-Modus '), 'beenden');
+    $('orga-exit').replaceChildren(el('span', 'ob-l', isAdmin ? 'Admin-Modus beenden' : 'Orga-Modus beenden'), el('span', 'ob-s', 'Beenden'));
     $('orga-exit').setAttribute('aria-label', isAdmin ? 'Admin-Modus beenden' : 'Orga-Modus beenden');
     $('orga-home').replaceChildren('🏠', el('span', 'ob-l', ' Startseite'));
     $('orga-home').setAttribute('aria-label', 'Startseite');

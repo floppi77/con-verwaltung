@@ -191,7 +191,9 @@ function renderHome(main) {
     list.length ? el('div', { class: 'cons' }, list.map(conCard)) : null] : [];
   const nodes = [
     admin ? updateCard() : null, // Update-Hinweis ganz oben, direkt unter der Kopfzeile
-    ...sec('Laufende und kommende Cons', live, admin ? el('a', { class: 'btn btn-primary btn-sm', href: '#/neu', text: '+ Neue Con' }) : null),
+    ...sec('Laufende und kommende Cons', live, admin ? el('div', { class: 'row', style: 'gap:6px' },
+      el('a', { class: 'btn btn-ghost btn-sm narrow-only', href: '#/einstellungen', text: '⚙️ Einstellungen' }), // am Handy: statt oben in der Kopfzeile
+      el('a', { class: 'btn btn-primary btn-sm', href: '#/neu', text: '+ Neue Con' })) : null),
     ...(live.length ? [] : [el('div', { class: 'card empty' }, el('div', { class: 'big', text: '🎲' }), el('p', { text: 'Gerade ist keine Con geplant.' }))]),
     ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts) : []),
     ...sec('Vergangene Cons', past),
@@ -338,7 +340,7 @@ function renderSettings(main, id) {
     el('div', { class: 'section-h' }, el('h2', { text: '⚙️ Einstellungen der Con-Verwaltung' })),
     help('Gilt für alle Cons. Was nur eine Con betrifft, steht in deren Verwaltung.'),
     el('nav', { class: 'set-nav', 'aria-label': 'Einstellungen' }, list.map(x => el('a', { href: '#/einstellungen/' + x.id, 'aria-current': x === cur ? 'page' : null },
-      el('span', { 'aria-hidden': 'true', text: x.ic + ' ' }), x.title))),
+      el('span', { 'aria-hidden': 'true', text: x.ic }), x.title))),
     el('div', { class: 'set-body' }, el('h3', { text: cur.title }), help(cur.sub), cur.render()));
 }
 
@@ -846,4 +848,6 @@ async function load() {
   route();
 }
 window.addEventListener('hashchange', route);
+// Klick daneben schließt offene „⋯“-Menüs der Con-Karten
+document.addEventListener('click', e => { for (const m of document.querySelectorAll('.con-menu:not([hidden])')) if (!m.parentNode.contains(e.target)) { m.hidden = true; m.parentNode.querySelector('[aria-haspopup]')?.setAttribute('aria-expanded', 'false'); } });
 load();
