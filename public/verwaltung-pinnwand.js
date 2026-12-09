@@ -562,9 +562,6 @@ export function pinSections(k) {
       el('h4', { id: 'meal-plan-day-' + d, text: dayLong(d) }),
       ...MEALTIMES.map(([m, label]) => mealRow(d, m, label))));
     return el('div', { class: 'vw-sec' },
-      allergyBox(true),
-      dietBox(),
-      k.mods().anmeldung ? signupQuestionCard() : null,
       !k.mods().selbstversorger ? null : el('div', { class: 'card vw-sec' },
         k.sw('Selbstversorger-Con', k.onOff(!!dr.selfCater,
           'Teilnehmende kochen selbst. Je Mahlzeit wählst du unten „Wir kochen gemeinsam“, „Wird bestellt“ oder „Jeder für sich“. In den Essensabfragen tragen sich alle mit „Ich koche mit – was?“ bzw. „Ich bestelle mit – was?“ ein; unter Essen › Kochen & Einkaufen stehen Köche, Kochteams, Bestellungen, Rezepte und die Einkaufsliste.',
@@ -573,7 +570,9 @@ export function pinSections(k) {
         el('h3', { text: 'Essen: Mahlzeiten und Zeiten' }),
         help('Nur angehakte Mahlzeiten stehen auf der Pinnwand und zählen in der Küche. Ohne Uhrzeit steht dort „noch offen“. Hinweis und Gerichte kannst du je Mahlzeit aufklappen und nach Bedarf ergänzen.'),
         el('div', { class: 'meal-plan-days' + (dr.selfCater ? ' self-cater' : '') }, cards),
-        dr.plan ? null : help('Noch kein Plan gespeichert: Zurzeit gelten alle drei Mahlzeiten an allen Tagen.')));
+        dr.plan ? null : help('Noch kein Plan gespeichert: Zurzeit gelten alle drei Mahlzeiten an allen Tagen.')),
+      k.mods().anmeldung ? signupQuestionCard() : null,
+      dietHint());
   }
 
   /* ---------- Selbstversorger: Kochen & Einkaufen ---------- */
@@ -876,8 +875,8 @@ export function pinSections(k) {
     if (!confirm('Allergie-Angabe von „' + x.name + '“ löschen?\n\n„' + x.text + '“\n\nNur für offensichtlich falsche oder Spaß-Einträge – die Küche sieht sie danach nicht mehr.')) return;
     await busy(b, async () => { await api('orga/kueche/allergie-loeschen', x.ref); kitchenData = null; loadKitchen(); toast('Allergie-Angabe gelöscht.'); });
   }
-  /** Allergien gut sichtbar (Küche und Essensplan). */
-  function allergyBox(withLink) {
+  /** Allergien gut sichtbar (Küche). */
+  function allergyBox() {
     if (!kitchenData) { if (!kitchenErr) loadKitchen(); return null; }
     const a = kitchenData.allergies || [];
     if (!a.length) return el('p', { class: 'help', text: '🌾 Keine Allergien angegeben (Anmeldung und Essensabfragen).' });
@@ -885,7 +884,15 @@ export function pinSections(k) {
       el('h3', { text: '🌾 Allergien – ' + a.length + (a.length === 1 ? ' Person' : ' Personen') }),
       el('ul', null, a.map(x => el('li', null, el('b', { text: x.name + ': ' }), x.text, x.info ? el('small', { text: ' – ' + x.info }) : null,
         k.isAdmin() && x.ref ? [' ', btn('Löschen', 'btn-ghost btn-sm danger-link', e => delAllergy(e.currentTarget, x))] : null))),
-      withLink ? el('a', { href: '#kueche', text: 'Zur Küche (mit Ausdruck)' }) : null);
+      null);
+  }
+  /** Essensplan: nur eine Zeile, wie viele Allergien und vegetarisch/vegan – die Listen mit Namen stehen in der Küche. */
+  function dietHint() {
+    if (!kitchenData) { if (!kitchenErr) loadKitchen(); return null; }
+    const a = (kitchenData.allergies || []).length, ds = kitchenData.diets || [];
+    const veg = ds.filter(x => x.diet === 'veg').length, vegan = ds.filter(x => x.diet === 'vegan').length;
+    const parts = [a ? '🌾 ' + a + (a === 1 ? ' Allergie' : ' Allergien') : '🌾 keine Allergien', vegan ? '🌱 ' + vegan + ' vegan' : '', veg ? '🥕 ' + veg + ' vegetarisch' : ''].filter(Boolean);
+    return el('p', { class: 'help' }, parts.join(' · ') + ' – Namen und Ausdruck: ', el('a', { href: '#kueche', text: 'Küche' }));
   }
   /** Vegetarisch / vegan mit Namen – gleich sichtbar wie die Allergien. */
   function dietBox() {
@@ -922,7 +929,7 @@ export function pinSections(k) {
           c.poll ? el('small', { text: 'davon ' + c.poll + ' aus Abfrage' }) : null,
           !c.offered && c.total ? el('small', { text: 'nicht im Essensplan' }) : null))))));
     return el('div', { class: 'vw-sec' },
-      allergyBox(false),
+      allergyBox(),
       dietBox(),
       el('div', { class: 'card vw-sec' },
         el('div', { class: 'kitchen-wrap' }, table),

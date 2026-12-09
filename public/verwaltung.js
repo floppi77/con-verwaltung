@@ -886,8 +886,8 @@ function decideBar(shown) {
       el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: all ? true : null, onchange: e => { selectable.forEach(r => e.target.checked ? selRegs.add(r.id) : selRegs.delete(r.id)); render(); } }),
         all ? 'Alle abwählen' : 'Alle hier auswählen (' + selectable.length + ')'),
       el('b', { text: picked.length ? picked.length + ' ausgewählt' : 'Anmeldungen links anhaken' })),
-    el('div', { class: 'actions' },
-      // gewählter Schritt grün hinterlegt; nochmal tippen schließt ihn wieder
+    // Knöpfe erst, wenn etwas angehakt ist; gewählter Schritt grün hinterlegt, nochmal tippen schließt ihn wieder
+    !picked.length ? null : el('div', { class: 'actions' },
       el('button', { class: 'btn ' + (decideMode === 'zusage' ? 'btn-primary' : 'btn-soft'), type: 'button', 'aria-pressed': String(decideMode === 'zusage'), disabled: z.length ? null : true,
         onclick: () => { decideMode = decideMode === 'zusage' ? null : 'zusage'; render(); } }, 'Zusage + Zahlungsaufforderung' + (z.length ? ' (' + z.length + ')' : '')),
       el('button', { class: 'btn ' + (decideMode === 'warteliste' ? 'btn-primary' : 'btn-soft'), type: 'button', 'aria-pressed': String(decideMode === 'warteliste'), disabled: w.length ? null : true,
