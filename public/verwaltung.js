@@ -217,13 +217,16 @@ function syncBoardLink() {
   const b = $('to-board'), board = mods().pinnwand;
   b.href = '/c/' + SLUG + (board ? '' : '/anmeldung'); b.textContent = board ? 'Zur Pinnwand' : 'Zur Anmeldung';
 }
-/** Reihenfolge in der Navigation: Con, Anmeldung einrichten, Teilnehmende, Pinnwand, Admin. Jede Gruppe klappt einzeln auf. */
-const PEOPLE_ORDER = ['anmeldungen', 'zimmerplan', 'ankunft', 'export', 'kueche', 'rundmail', 'einladungen'];
+/** Reihenfolge in der Navigation: Con, Anmeldung einrichten, Teilnehmende, Essen, Pinnwand, Admin. Jede Gruppe klappt einzeln auf. */
+const PEOPLE_ORDER = ['anmeldungen', 'zimmerplan', 'ankunft', 'export', 'rundmail', 'einladungen'];
+const FOOD_ORDER = ['essensplan', 'essensabfragen', 'kueche', 'kochen', 'rezepte'];
 function navOrder() {
   const by = g => SECTIONS.filter(s => (s.group || 'reg') === g && shown(s));
-  return [['con', 'Con', '🗓️', by('con'), 'Zeitraum, Aussehen, Essensplan, Module'],
+  const sorted = (g, order) => by(g).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  return [['con', 'Con', '🗓️', by('con'), 'Zeitraum, Aussehen, Module'],
     ['reg', 'Anmeldung einrichten', '📝', by('reg'), 'Das Anmeldeformular: Plätze, Zimmer, Preise, Texte'],
-    ['people', 'Teilnehmende', '👥', by('people').sort((a, b) => PEOPLE_ORDER.indexOf(a.id) - PEOPLE_ORDER.indexOf(b.id)), 'Anmeldungen, Zimmerplan, Küche, Mails'],
+    ['people', 'Teilnehmende', '👥', sorted('people', PEOPLE_ORDER), 'Anmeldungen, Zimmerplan, Ankunft, Mails'],
+    ['food', 'Essen', '🍽️', sorted('food', FOOD_ORDER), 'Essensplan, Abfragen, Küche, Kochen'],
     ['pin', 'Pinnwand', '📌', by('pin'), 'Räume, Personen, Mitteilungen, Aushang'],
     ...(isAdmin ? [['admin', 'Admin', '🛡️', by('admin'), 'Zugänge, Admins, Konten, Daten löschen']] : [])]
     .filter(([, , , list]) => list.length); // Gruppen ohne Bereiche (Modul aus) ganz weglassen
@@ -632,7 +635,7 @@ function secMeals() {
     tariffCard(),
     draft.meals.offered ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Auf der Pinnwand' }),
-      help('Welche Mahlzeiten es an welchem Tag gibt, legst du im Essensplan fest (Con › Essensplan). Die Küchenübersicht zählt daraus, wer wann mitisst. Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du im Essensplan eine Pflichtfrage für die Anmeldung anlegen, z. B. wer noch zu Mittag isst.'),
+      help('Welche Mahlzeiten es an welchem Tag gibt, legst du im Essensplan fest (Essen › Essensplan). Die Küchenübersicht zählt daraus, wer wann mitisst. Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du im Essensplan eine Pflichtfrage für die Anmeldung anlegen, z. B. wer noch zu Mittag isst.'),
       el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#essensplan' }, 'Essensplan …'), el('a', { class: 'btn btn-soft btn-sm', href: '#kueche' }, 'Küche …'),
         el('a', { class: 'btn btn-ghost btn-sm', href: '#essensplan' }, 'Mittag am letzten Tag bei der Anmeldung abfragen …'))) : null);
 }

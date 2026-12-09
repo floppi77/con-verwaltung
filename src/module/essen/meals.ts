@@ -203,7 +203,7 @@ export async function mealReport(req: Request, env: Env, con: ConRow, id: string
   return json({ poll: pl, people: results.map(x => ({ slotId: x.slot_id, name: x.name, nickname: x.nickname, diet: x.diet, note: x.note })) });
 }
 
-/* ---------- Essensfrage bei der Anmeldung (Con › Essensplan) ---------- */
+/* ---------- Essensfrage bei der Anmeldung (Essen › Essensplan) ---------- */
 export interface SignupPoll { id: string; title: string; note: string; active: boolean; editUntilMs: number | null; slots: { id: string; day: string; meal: Meal; label: string }[] }
 /** Fragen bei der Anmeldung (activeOnly: nur eingeschaltete). */
 export async function signupPolls(env: Env, con: ConRow, activeOnly: boolean): Promise<SignupPoll[]> {

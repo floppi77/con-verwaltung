@@ -130,7 +130,7 @@ export async function cookingAddEntry(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const b = await readBody(req), day = String(b.day ?? ''), meal = String(b.meal ?? ''), kind = b.kind === 'bestellen' ? 'bestellen' : 'kochen';
   if (!range(con).days.some(d => d.date === day) || !(COOK_MEALS as readonly string[]).includes(meal)) fail(400, 'Unbekannte Mahlzeit.');
-  if (modeOf(cookSettings(con), day, meal) !== kind) fail(400, kind === 'kochen' ? 'Für diese Mahlzeit wird nicht gemeinsam gekocht (Con › Essensplan).' : 'Für diese Mahlzeit wird nicht bestellt (Con › Essensplan).');
+  if (modeOf(cookSettings(con), day, meal) !== kind) fail(400, kind === 'kochen' ? 'Für diese Mahlzeit wird nicht gemeinsam gekocht (Essen › Essensplan).' : 'Für diese Mahlzeit wird nicht bestellt (Essen › Essensplan).');
   const name = kind === 'kochen' ? await teamName(env, con, b) : line(b.name, 80, 'einen Namen'), text = offerText(b.text);
   await env.DB.batch([env.DB.prepare('INSERT INTO cook_entries (id, con_id, day, meal, kind, who, name, text, team, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(crypto.randomUUID(), con.id, day, meal, kind, 'o:' + crypto.randomUUID(), name, text, kind === 'kochen' ? 1 : 0, Date.now()), bump(env, con.id)]);
