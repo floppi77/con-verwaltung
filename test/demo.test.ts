@@ -126,3 +126,18 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     expect((await call('admin/me', undefined, vis)).data.admin, 'sitzung').toBe(true);
   } finally { E.DEMO_MODE = saved; }
 });
+
+it('Demo-Symbole: Con-Symbol und Manifest nur im Demo-Modus mit Abzeichen', async () => {
+  const get = (p: string) => (exports as any).default.fetch('https://example.com' + p);
+  const plain = await (await get('/c/irgendwas/icon.svg?t=gruen')).text();
+  expect(plain).not.toMatch(/f2b43c/);
+  const E = env as any, saved = E.DEMO_MODE;
+  E.DEMO_MODE = '1';
+  try {
+    const svg = await (await get('/c/irgendwas/icon.svg?t=gruen')).text();
+    expect(svg).toMatch(/f2b43c/);
+    expect(svg.endsWith('</svg>')).toBe(true);
+    const man = await (await get('/c/irgendwas/manifest.webmanifest')).json() as any;
+    expect(man.icons[0].src).toBe('/demo-icon-192.png');
+  } finally { E.DEMO_MODE = saved; }
+});

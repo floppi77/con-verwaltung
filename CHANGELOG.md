@@ -11,6 +11,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
   - Alles, was die Demo kaputt machen könnte, dürfen nur echte Admins: Cons löschen, archivieren oder veröffentlichen, Admins, Passwörter, Name, Farbschema, E-Mail-Versand, Orga-Links und Module.
   - Mails gehen nicht raus, sondern landen im **Demo-Postausgang**.
   - Nach „Demo-Daten anlegen“ entsteht jede Nacht eine frische, gerade laufende Demo-Con mit Anmeldungen, Zimmern, Spieltischen, Spielen und Flohmarkt. Der Orga-Link bleibt dabei immer gleich.
+  - Eigenes **Demo-Logo** (mit „DEMO“-Band) und Demo-Symbol (mit gelbem Reagenzglas) für Startseite, Favicon, App und Cons.
   - Ohne das Secret ändert sich nichts.
 - **Teilnehmende › Zimmerplan:** In der Zimmerauswahl heißt „über Belegung“ jetzt „Normalbelegung voll, Zusatzbett“ – das Zimmer ist nach der normalen Bettenzahl voll, nimmt aber noch Personen auf Zusatzbetten auf.
 

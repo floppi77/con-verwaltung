@@ -1,0 +1,27 @@
+{
+  "name": "Con-Verwaltung (Demo)",
+  "short_name": "Cons Demo",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#1e6b3c",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "/demo-logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/demo-logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/demo-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

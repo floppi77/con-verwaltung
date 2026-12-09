@@ -10,6 +10,7 @@ import { autoArchive, autoDeleteArchived } from './con';
 import { iconSvg, palette, themeCss, themeOf } from './theme';
 import { modulesOf } from './modulkatalog';
 import { type ConRow, boardClosed } from './con';
+import { isDemo, withDemoBadge } from './demo/demo-basis';
 
 export { ConHub } from './module/pinnwand/hub';
 
@@ -47,7 +48,7 @@ async function conManifest(env: Env, slug: string): Promise<Response> {
   return new Response(JSON.stringify({
     id: start, name, short_name: name.length > 12 ? 'Pinnwand' : name, start_url: start, scope: start, display: 'standalone', lang: 'de',
     background_color: '#0d1511', theme_color: palette(themeOf(themeFrom(c?.settings))).base,
-    icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
+    icons: [{ src: (isDemo(env) ? '/demo-icon-192.png' : '/icon-192.png'), sizes: '192x192', type: 'image/png' }, { src: (isDemo(env) ? '/demo-icon-512.png' : '/icon-512.png'), sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
   }), { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' } });
 }
 
@@ -72,7 +73,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     if (ca) {
       const t = url.searchParams.get('t') ? themeOf(url.searchParams.get('t')) : await conTheme(env, ca[1]);
       const svg = ca[2] === 'icon.svg';
-      return new Response(svg ? iconSvg(t) : themeCss(t), { headers: {
+      return new Response(svg ? (isDemo(env) ? withDemoBadge(iconSvg(t)) : iconSvg(t)) : themeCss(t), { headers: {
         'content-type': svg ? 'image/svg+xml' : 'text/css; charset=utf-8',
         'cache-control': url.searchParams.get('t') ? 'public, max-age=86400' : 'no-cache' } });
     }
@@ -96,6 +97,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
         .on('link[rel="manifest"]', { element: e => { e.setAttribute('href', '/c/' + cp[1] + '/manifest.webmanifest'); } })
         .on('link[rel="icon"]', { element: e => { e.setAttribute('href', icon); } })
         .on('img#con-logo', { element: e => { e.setAttribute('src', icon); } })
+        .on('link[rel="apple-touch-icon"]', { element: e => { if (isDemo(env)) e.setAttribute('href', '/demo-apple-touch-icon.png'); } })
         .on('meta[name="theme-color"]', { element: e => { e.setAttribute('content', palette(theme).base); } })
         .on('head', { element: e => { e.append('<style id="con-theme" data-theme-key="' + theme + '">' + css + '</style>', { html: true }); } })
         // Geschlossene Pinnwand: Seite bleibt verborgen, bis der Server den Zugang bestätigt (kein Aufblitzen)

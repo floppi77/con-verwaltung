@@ -24,6 +24,11 @@
     .demo-dlg .demo-close{float:right;font:inherit;border-radius:999px;border:1px solid #8885;background:transparent;padding:4px 12px;cursor:pointer;color:inherit}
     .demo-dlg small{opacity:.75}` });
   document.head.append(css);
+  // Demo-Logo und -Favicon statt der normalen (Con-Symbole liefert der Server im Demo-Modus schon mit Abzeichen)
+  const SWAP = { '/logo.svg': '/demo-logo.svg', '/logo-32.png': '/demo-logo-32.png', '/logo-180.png': '/demo-logo-180.png', '/icon.svg': '/demo-icon.svg',
+    '/apple-touch-icon.png': '/demo-apple-touch-icon.png', '/manifest.webmanifest': '/demo.webmanifest' };
+  document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]').forEach(l => { const v = SWAP[l.getAttribute('href')]; if (v) l.setAttribute('href', v); });
+  document.querySelectorAll('img[src="/logo.svg"], img[src="/icon.svg"]').forEach(i => { i.src = SWAP[i.getAttribute('src')]; });
 
   let me = { admin: false };
   if (tok()) { try { me = await get('admin/me', { headers: auth() }); } catch { /* egal */ } }
