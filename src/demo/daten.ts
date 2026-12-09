@@ -48,7 +48,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     meals: { offered: true, overnight: 'included' as const, dayGuests: 'optional' as const, veg: true, vegan: true },
     prices: { dayGuest: 1000, dayGuestMeals: 2200, night: 0, nightMeals: 0 },
     tariffs: [{ id: 'kind', label: 'Kind 6–13 Jahre', kind: 'percent' as const, amount: 50, per: 'unit' as const, hint: '' },
-      { id: 'verein', label: 'Vereinsmitglied', kind: 'fixed' as const, amount: 500, per: 'unit' as const, hint: '5 € weniger pro Nacht bzw. Tag' }],
+      { id: 'verein', label: 'Vereinsmitglied', kind: 'fixed' as const, amount: 500, per: 'unit' as const, hint: 'Bitte die Mitgliedsnummer unten bei „Bemerkung an die Orga“ angeben' }],
   };
   add('INSERT OR REPLACE INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)', C, JSON.stringify(rs), now);
   const TYPES = [{ name: 'Einzelzimmer', short: 'EZ', beds: 1, price: 5200, rooms: 5 }, { name: 'Doppelzimmer', short: 'DZ', beds: 2, price: 4200, rooms: 6 },

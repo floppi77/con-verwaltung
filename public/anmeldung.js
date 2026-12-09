@@ -160,9 +160,10 @@ function renderForm(edit) {
     !edit ? linkCard() : null,
   ].filter(Boolean));
 }
-/** Wunsch-Benutzername (nur mit Teilnehmer-Konten): nur zum Einloggen – auf der Pinnwand steht weiter der Name (Nickname in Klammern). */
+/** Wunsch-Benutzername (nur mit Teilnehmer-Konten): nur zum Einloggen – auf der Pinnwand steht weiter der Name (Nickname in Klammern).
+ *  Neu gewählt wird er beim Passwort-Festlegen; hier nur noch, wenn schon ein Wunsch gespeichert ist (zum Ändern). */
 function usernameField(p, i) {
-  if (!F.modules || F.modules.konten === false || p.hasAccount) return null;
+  if (!F.modules || F.modules.konten === false || p.hasAccount || !p.usernameWish) return null;
   const status = el('p', { class: 'help', 'aria-live': 'polite' });
   let timer = 0, seq = 0;
   const check = v => {
@@ -351,7 +352,7 @@ function roomFacts(p, i) {
       el('p', { class: 'help', text: 'Für die Zimmerverteilung: Wer keinen Zimmerwunsch angibt, kommt mit Personen gleichen Geschlechts in ein Zimmer.' })),
     F.askSmoker === false ? null : el('div', { class: 'f' }, el('span', { class: 'lbl' }, 'Rauchen', el('span', { class: 'opt', text: ' (freiwillig)' })),
       radios('Rauchen', [['', 'Keine Angabe'], ['nein', 'Nichtraucher'], ['ja', 'Raucher']], () => p.smoker || '', v => { p.smoker = v; }),
-      el('p', { class: 'help', text: 'Es geht nicht um Raucherzimmer, sondern um den Schutz von Nichtrauchern – auch die Kleidung von Rauchern riecht im Zimmer. Deshalb bringen wir Nichtraucher möglichst mit Nichtrauchern unter. Die Angabe nutzt die Orga nur dafür.' })),
+      el('p', { class: 'help', text: 'Nur für die Zimmer: Nichtraucher kommen möglichst zu Nichtrauchern.' })),
   ];
 }
 /** „Unter 18“: nur mit volljähriger Aufsichtsperson vor Ort (Name; Vorschläge aus der eigenen Anmeldung). */
