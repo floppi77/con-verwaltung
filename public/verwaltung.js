@@ -140,7 +140,34 @@ function refundBox(r) {
 }
 
 /* ---------- Bausteine ---------- */
-const help = t => el('p', { class: 'help', text: t });
+/* Lange Erklärungen: erst der erste Satz, „mehr“ zeigt den Rest. Aufgeklappt bleibt aufgeklappt (auch nach dem Neuzeichnen).
+   Texte mit Warnungen (Löschen, nicht rückgängig, Einwilligung …) bleiben immer ganz sichtbar. */
+const OPENED = new Set();
+const KEEP_FULL = /rückgängig|endgültig|gelöscht|löscht |Achtung|Einwillig|einwillig|DSGVO|Art\. \d|Vorsicht|Wichtig/;
+const ABBR = new Set(['z', 'B', 'd', 'h', 'u', 'a', 'ca', 'bzw', 'ggf', 'evtl', 'inkl', 'max', 'min', 'Nr', 'Art', 'usw', 'vgl', 'bspw', 'etc', 'Std', 'Min', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']);
+function firstSentence(t) {
+  const re = /([.!?])\s+(?=[A-ZÄÖÜ„"(])/g;
+  let m;
+  while ((m = re.exec(t))) {
+    if (m.index < 25) continue;
+    const word = (t.slice(0, m.index).match(/([\p{L}\d]+)$/u) || [, ''])[1];
+    if (m[1] === '.' && (ABBR.has(word) || /^\d+$/.test(word))) continue;
+    return m.index + 1;
+  }
+  return -1;
+}
+const moreBtn = (open, onclick) => el('button', { type: 'button', class: 'more-btn', 'aria-expanded': String(open),
+  onclick: e => { e.preventDefault(); e.stopPropagation(); onclick(); } }, open ? 'weniger' : 'mehr');
+function help(t) {
+  const s = String(t ?? '');
+  const cut = s.length > 200 && !KEEP_FULL.test(s) ? firstSentence(s) : -1;
+  if (cut < 0 || s.length - cut < 60) return el('p', { class: 'help', text: s });
+  const key = s.slice(0, 60), p = el('p', { class: 'help' });
+  const draw = () => { const open = OPENED.has(key);
+    p.replaceChildren(open ? s : s.slice(0, cut), ' ', moreBtn(open, () => { open ? OPENED.delete(key) : OPENED.add(key); draw(); p.querySelector('.more-btn').focus(); })); };
+  draw();
+  return p;
+}
 function field(label, input, hint, opt) {
   const target = input.matches('input,textarea,select') ? input : input.querySelector('input,textarea,select') || input;
   const id = target.id || ('f' + Math.random().toString(36).slice(2, 8)); target.id = id; target.removeAttribute('aria-label');
@@ -151,9 +178,19 @@ function sw(title, sub, get, set) {
   return el('label', { class: 'switch' }, el('span', null, el('b', { text: title }), typeof sub === 'string' ? el('small', { text: sub }) : sub || null), i);
 }
 /** Erklärung für beide Stellungen eines Schalters, je eine Zeile; die aktuelle ist markiert. */
-const onOff = (on, onText, offText) => el('small', { class: 'sw-opts' },
-  el('span', { class: on ? 'cur' : null }, el('b', { text: (on ? '✓ ' : '') + 'An: ' }), onText),
-  el('span', { class: on ? null : 'cur' }, el('b', { text: (on ? '' : '✓ ') + 'Aus: ' }), offText));
+/* Gezeigt wird nur die gültige Stellung; „Und bei Aus?“ bzw. „Und bei An?“ klappt die andere auf (bleibt beim Neuzeichnen offen). */
+const onOff = (on, onText, offText) => {
+  const key = 'sw:' + String(onText).slice(0, 50), box = el('small', { class: 'sw-opts' });
+  const draw = () => { const open = OPENED.has(key);
+    const line = (isOn, txt, cur) => el('span', { class: cur ? 'cur' : null }, el('b', { text: (cur ? '✓ ' : '') + (isOn ? 'An: ' : 'Aus: ') }), txt);
+    box.replaceChildren(line(on, on ? onText : offText, true),
+      open ? line(!on, on ? offText : onText, false) : null,
+      el('span', null, el('button', { type: 'button', class: 'more-btn', 'aria-expanded': String(open),
+        onclick: e => { e.preventDefault(); e.stopPropagation(); open ? OPENED.delete(key) : OPENED.add(key); draw(); box.querySelector('.more-btn').focus(); } },
+        open ? 'weniger' : (on ? 'Und bei Aus?' : 'Und bei An?')))); };
+  draw();
+  return box;
+};
 function seg(name, options, get, set) {
   return el('div', { class: 'seg', role: 'radiogroup' }, options.map(([v, t]) =>
     el('label', null, el('input', { type: 'radio', name, value: v, checked: get() === v, onchange: () => { set(v); changed(); } }), t)));
