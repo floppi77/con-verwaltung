@@ -1,6 +1,6 @@
 # E-Mail-Versand einrichten
 
-**Am einfachsten:** als Admin auf der Startseite der Con-Verwaltung **„E-Mail-Versand einrichten“**. Dort wählst du den Versandweg; die Seite zeigt passend dazu eine Anleitung mit Links zum Anbieter, du schickst eine **Testmail** und speicherst erst, wenn sie ankommt. Bis dahin bleibt der bisherige Versand unverändert.
+**Am einfachsten:** als Admin auf der Startseite der Con-Verwaltung **„⚙️ Einstellungen“ › „E-Mail-Versand“** (solange er fehlt, steht dort auch ein Hinweis mit **„Einrichten“**). Dort wählst du den Versandweg; die Seite zeigt passend dazu eine Anleitung mit Links zum Anbieter, du schickst eine **Testmail** und speicherst erst, wenn sie ankommt. Bis dahin bleibt der bisherige Versand unverändert.
 
 Gebraucht für Anmeldebestätigungen, Zusagen, Rundmails, Einladungen, Pinnwand-Zugänge und „PIN vergessen“.
 

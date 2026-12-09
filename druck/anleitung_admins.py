@@ -111,16 +111,16 @@ def build():
     y = heading(y, 'Drei Teile, die du kennen solltest')
     y = table(y, [
         ('Startseite', 'Die Adresse eurer Con-Verwaltung (z. B. <b>con-verwaltung.…workers.dev</b>). Hier stehen alle Cons. Als Admin legst du '
-                       'hier neue Cons an, veröffentlichst und archivierst sie und richtest den E-Mail-Versand ein.'),
+                       'hier neue Cons an und veröffentlichst und archivierst sie. Was für alle Cons gilt (E-Mail-Versand, Admins, Konten), steht unter <b>„Einstellungen“</b>.'),
         ('Pinnwand einer Con', 'Die Adresse <b>…/c/&lt;kürzel&gt;</b>, z. B. …/c/vps-con-2027. Das sehen die Teilnehmenden: Spieltische, '
                                'Infos, Spiele &amp; Flohmarkt. Als Admin kannst du dort jeden Tisch bearbeiten und Leute eintragen.'),
         ('Verwaltung', 'Die Einstellungen einer Con (<b>…/c/&lt;kürzel&gt;/verwaltung</b>). Du kommst über den Knopf <b>„Verwaltung“</b> '
-                       'auf der Startseite oder auf der Pinnwand oben über <b>„Einstellungen“</b> (Zahnrad) hin.'),
+                       'auf der Startseite oder auf der Pinnwand oben über <b>„Verwaltung“</b> hin.'),
     ])
 
     y = heading(y, 'Wer darf was?')
     y = table(y, [
-        ('Admin (du)', 'Alles: alle Cons, alle Einstellungen, Admin-Bereich (Orga-Links, Teilnehmer-Konten, Daten löschen). '
+        ('Admin (du)', 'Alles: alle Cons, alle Einstellungen, Orga-Links, Teilnehmer-Konten, Daten löschen. '
                        'Anmeldung mit <b>Benutzername + Passwort</b> (und Zwei-Faktor-Code).'),
         ('Haupt-Admin', 'Wer die Con-Verwaltung eingerichtet hat. Lädt weitere Admins ein und kümmert sich um Updates.'),
         ('Orga (Helfer)', 'Bekommt einen <b>Orga-Link</b> für genau eine Con – ohne Passwort. Darf dort fast alles verwalten '
@@ -140,15 +140,15 @@ def build():
              'Der Haupt-Admin schickt dir einen <b>Einladungslink</b> (gilt 7 Tage, nur einmal). Öffnen, einen <b>Benutzernamen</b> '
              '(3–32 Zeichen, ohne Leerzeichen) und ein <b>Passwort</b> (mindestens 10 Zeichen) festlegen. Fertig – du bist angemeldet.')
     y = step(y, 2, 'Zwei-Faktor-Anmeldung einrichten (dringend empfohlen)',
-             'In der Verwaltung unter <b>Admin › Admin-Zugang › „Zwei-Faktor-Anmeldung einrichten“</b>: QR-Code mit einer Authenticator-App '
+             'Auf der Startseite unter <b>Einstellungen › Dein Admin-Zugang › „Zwei-Faktor-Anmeldung einrichten“</b>: QR-Code mit einer Authenticator-App '
              'scannen (z. B. Google Authenticator, Microsoft Authenticator, 2FAS, Aegis), Code eingeben. Den <b>Wiederherstellungscode</b> '
              'ausdrucken und sicher weglegen – damit kommst du rein, falls das Handy weg ist.')
     y = step(y, 3, 'Anmelden – später und auf anderen Geräten',
              'Auf der <b>Startseite</b> oben rechts <b>„Admin“</b> – oder auf einer Pinnwand ganz unten <b>„Admin-Anmeldung“</b>. '
              'Benutzername, Passwort, Code aus der App. Das Gerät bleibt angemeldet, bis du dich abmeldest.')
     y = step(y, 4, 'Zurechtfinden',
-             'Auf der Pinnwand siehst du oben den Balken <b>„Admin“</b> mit <b>„Startseite“</b>, <b>„Einstellungen“</b> (Zahnrad) und '
-             '<b>„Admin-Modus beenden“</b> (meldet dich auf diesem Gerät ab). In der Verwaltung stehen links fünf Gruppen – '
+             'Auf der Pinnwand siehst du oben den Balken <b>„Admin“</b> mit <b>„Startseite“</b>, <b>„Verwaltung“</b> und '
+             '<b>„Admin-Modus beenden“</b> (meldet dich auf diesem Gerät ab). In der Verwaltung stehen links sechs Gruppen – '
              'antippen klappt sie auf (am Handy als Liste).')
 
     # ---------- Startseite ----------
@@ -167,18 +167,18 @@ def build():
                 'eine frühere Con wählen – dann kommen Räume, Aussehen, Schnellauswahl, Module und Anmelde-Einstellungen mit (keine Personen, keine Anmeldungen).')
 
     # ---------- Verwaltung ----------
-    y = heading(y, 'Die Verwaltung: fünf Gruppen', 50 * mm)
+    y = heading(y, 'Die Verwaltung: sechs Gruppen', 50 * mm)
     y = table(y, [
-        ('Con', '<b>Zeitraum</b> (Beginn, Ende) · <b>Name &amp; Aussehen</b> '
-                   '(Farbschema, Logo, Favicon) · <b>Essensplan</b> (welche Mahlzeiten wann, was es gibt; <b>Essensfrage bei der Anmeldung</b>, z. B. Mittag am letzten Tag; <b>Selbstversorger-Con</b>: je Mahlzeit kochen / bestellen / jeder für sich) · <b>Module</b> (was diese Con nutzt).'),
+        ('Con', '<b>Zeitraum</b> (Beginn, Ende) · <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon) · <b>Module</b> (was diese Con nutzt).'),
         ('Anmeldung einrichten', '<b>Anmeldung</b> (offen von–bis, Plätze, „Plätze vergibt die Orga“, „Wer darf sich anmelden?“, Kürzel für den Verwendungszweck) · '
                                    '<b>Texte</b> (Info, Datenschutz, Zahlung) · <b>Übernachtung &amp; Zimmer</b> · <b>Verpflegung &amp; Preise</b>.'),
-         ('Teilnehmende', '<b>Anmeldungen</b> · <b>Zimmerplan</b> · <b>Ankunft</b> · <b>Export &amp; Druck</b> · <b>Küche</b> · <b>Kochen &amp; Einkaufen</b> · <b>Rezeptsammlung</b> · '
-                           '<b>Rundmail</b> · <b>Einladungen</b>.'),
+         ('Teilnehmende', '<b>Anmeldungen</b> · <b>Zimmerplan</b> · <b>Ankunft</b> · <b>Export &amp; Druck</b> · <b>Rundmail</b> · <b>Einladungen</b>.'),
+        ('Essen', '<b>Essensplan</b> (Mahlzeiten, Zeiten, Gerichte; <b>Essensfrage bei der Anmeldung</b>; <b>Selbstversorger-Con</b>) · <b>Essensabfragen</b> · '
+                   '<b>Küche</b> · <b>Kochen &amp; Einkaufen</b> · <b>Rezeptsammlung</b>.'),
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> („Tische eröffnen ab“, Mitspielen nur während der Con, Felder, Räume) · <b>Schnellauswahl</b> · <b>Personen &amp; PINs</b> (Namensregel, wer darf auf die Pinnwand, '
-                        'Person anlegen) · <b>Mitteilungen</b> · <b>Essensabfragen</b> · <b>Aushang &amp; Orga-Hinweise</b> · Spiele &amp; Flohmarkt.'),
-        ('Admin', '<b>Orga-Links</b> · <b>Daten nach der Con</b> · <b>Admin-Zugang</b> · <b>Admins</b> · <b>Teilnehmer-Konten</b> · '
-                    '<b>Protokoll</b> (wer hat wann was geändert) · Alle Cons · <b>Bug melden / Wunsch</b> (mit Absender / Con).'),
+                        'Person anlegen) · <b>Mitteilungen</b> · <b>Aushang &amp; Orga-Hinweise</b> · Spiele &amp; Flohmarkt.'),
+        ('Admin', '<b>Orga-Links</b> · <b>Daten nach der Con</b> · <b>Protokoll</b> (wer hat wann was geändert) · <b>Bug melden / Wunsch</b>. '
+                    'Für alle Cons, auf der Startseite unter <b>Einstellungen</b>: E-Mail-Versand, Admin-Zugang, Admins, Teilnehmer-Konten, Name, Farben.'),
     ])
     y = box(y, 'Speichern nicht vergessen',
             'Bei Formularen (z. B. Zeitraum, Anmeldung, Texte) erscheint unten eine Leiste mit <b>„Speichern“</b> und <b>„Verwerfen“</b>. '
@@ -188,7 +188,7 @@ def build():
     y = heading(y, 'So läuft eine Con ab', 50 * mm)
     y = sub(y, 'Monate vorher: Con vorbereiten')
     y = bullets(y, [
-        'Con anlegen (Entwurf). Unter <b>Con</b>: Zeitraum, <b>Name &amp; Aussehen</b> (Logo und Favicon als https-Adresse eines Bildes), Essensplan.',
+        'Con anlegen (Entwurf). Unter <b>Con</b>: Zeitraum, <b>Name &amp; Aussehen</b> (Logo und Favicon als https-Adresse eines Bildes); unter <b>Essen</b> den Essensplan.',
         'Unter <b>Con › Module</b> festlegen, was die Con nutzt (Standard: alles): Pinnwand, Tisch-Chat, Spiele, Flohmarkt, Statistik, Anmeldung, Zimmer, Konten, '
         'Einladungen, Rundmail, Essen, Kochen &amp; Einkaufen, Rezepte, Protokoll – jedes mit kurzer Beschreibung, „Schnell wählen“: Alles / Nur Pinnwand / Nur Anmeldung. '
         'Ausgeschaltetes verschwindet aus Verwaltung, Pinnwand und Anmeldung; die Daten bleiben. Umschalten darf nur ein Admin.',
@@ -256,11 +256,11 @@ def build():
     ])
     y = sub(y, 'Wenn ihr euch selbst verpflegt', 70 * mm)
     y = bullets(y, [
-        '<b>Con › Essensplan</b>: „Selbstversorger-Con“ einschalten und je Mahlzeit wählen: gemeinsam kochen, bestellen oder jeder für sich. '
+        '<b>Essen › Essensplan</b>: „Selbstversorger-Con“ einschalten und je Mahlzeit wählen: gemeinsam kochen, bestellen oder jeder für sich. '
         'In den Essensabfragen können Teilnehmende dann angeben, dass sie mitkochen oder was sie mitbestellen.',
-        '<b>Teilnehmende › Kochen &amp; Einkaufen</b>: Kochteams aus den bestätigten Teilnehmenden auswählen (Teamname oder weitere Namen als Freitext), Bestellungen ergänzen und Rezepte für 1–4 Personen eintragen. '
+        '<b>Essen › Kochen &amp; Einkaufen</b>: Kochteams aus den bestätigten Teilnehmenden auswählen (Teamname oder weitere Namen als Freitext), Bestellungen ergänzen und Rezepte für 1–4 Personen eintragen. '
         'Die Einkaufsliste rechnet die Mengen für die jeweilige Zielgruppe hoch (z. B. nur vegan). Allgemeine Einkäufe behalten ihre feste Menge.',
-        '<b>Teilnehmende › Rezeptsammlung</b> (für alle Cons): 20 Vorlagen – mit Fleisch, vegetarisch, vegan – und eigene Rezepte, mit Zubereitung und Allergenen je Zutat; '
+        '<b>Essen › Rezeptsammlung</b> (für alle Cons): 20 Vorlagen – mit Fleisch, vegetarisch, vegan – und eigene Rezepte, mit Zubereitung und Allergenen je Zutat; '
         'suchen, filtern („ohne Gluten“ …), für beliebig viele Personen ansehen und drucken. Vorlagen ändern (Original wiederherstellbar) oder ausblenden, eigene anlegen. '
         'Dazu eine kleine Kochanleitung und die 14 Hauptallergene. In Kochen &amp; Einkaufen holt <b>„Aus der Rezeptsammlung“</b> ein Rezept in die Mahlzeit.',
         '<b>Einkaufsliste und Kochplan</b> lassen sich drucken – der Kochplan mit Mengen, Allergenen und Zubereitung, die Einkaufsliste mit dem Vorrat (Salz, Öl …) getrennt. '
@@ -282,7 +282,7 @@ def build():
         ('Jemand hat keine Zugangs-Mail', 'Teilnehmende › Anmeldungen › Anmeldung öffnen › <b>„Zugang erneut schicken“</b>. Ohne Mailversand zeigt der Knopf '
                                           'die Links zum Weitergeben. Spam-Ordner prüfen lassen.'),
         ('Passwort vergessen (Teilnehmende)', 'Selbst auf der Pinnwand unter „Anmelden &amp; Benachrichtigungen“ › „Passwort vergessen?“ – oder '
-                                              '<b>Admin › Teilnehmer-Konten</b> › Zugang zurücksetzen.'),
+                                              '<b>Einstellungen › Teilnehmer-Konten</b> › Zugang zurücksetzen.'),
         ('PIN vergessen (ohne Konto)', 'Mit hinterlegter E-Mail selbst über „PIN vergessen?“. Sonst <b>Pinnwand › Personen &amp; PINs</b> › Person › '
                                        '„Neue PIN setzen“ und der Person persönlich sagen.'),
         ('Pinnwand nur für Angemeldete?', '<b>Pinnwand › Personen &amp; PINs › „Wer darf auf die Pinnwand?“</b>: automatisch (zu, sobald es eine '
@@ -290,7 +290,7 @@ def build():
                                           'Wer den Zugang verliert (storniert, gelöscht), fliegt auch aus der Live-Verbindung. Kalender-Links einzelner Partien gehen ohne Anmeldung.'),
         ('Jemand ohne Handy', 'Am Tisch „Mitspieler“ › aus der Liste wählen. Nicht in der Liste: erst „Person anlegen“.'),
         ('Falscher Name, Doppeleintrag', '<b>Personen &amp; PINs</b> › Person › „Name ändern“ bzw. „Person löschen“ (Tische der Person bleiben).'),
-        ('Mail geht nicht raus', 'Startseite › E-Mail-Versand: Testmail schicken – die Meldung sagt, was fehlt (z. B. Passwort, Absender). Über der Tagesgrenze folgt der Rest am nächsten Tag.'),
+        ('Mail geht nicht raus', 'Startseite › Einstellungen › E-Mail-Versand: Testmail schicken – die Meldung sagt, was fehlt (z. B. Passwort, Absender). Über der Tagesgrenze folgt der Rest am nächsten Tag.'),
         ('Eigenes Passwort vergessen', 'Ein anderer Admin bzw. der Haupt-Admin hilft (neuer Einladungslink). Der Haupt-Admin selbst nutzt '
                                        'Startseite › Admin › „Passwort vergessen?“ mit dem Einrichtungscode.'),
         ('Handy mit Authenticator weg', 'Bei der Anmeldung den <b>Wiederherstellungscode</b> statt des App-Codes eingeben, danach Zwei-Faktor neu einrichten.'),

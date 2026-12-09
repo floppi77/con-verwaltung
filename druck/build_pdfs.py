@@ -409,7 +409,7 @@ def build_orga(logo, con, url, slug, orga_url):
     y = heading(y, 'Zugang')
     y = table(y, [
         ('Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit Benutzername und Passwort. Dann oben '
-                  '<b>Einstellungen</b>: die Verwaltungsseite. Links fünf Gruppen – antippen klappt sie auf. Startseite der Instanz: alle Cons, neue Con anlegen.'),
+                  '<b>Verwaltung</b>: die Verwaltungsseite. Links sechs Gruppen – antippen klappt sie auf. Startseite der Instanz: alle Cons, neue Con, Einstellungen für alle Cons.'),
         ('Teilnehmende', 'Mit <b>Konto</b> (Benutzername + Passwort; die Zugangs-Mail kommt automatisch, sobald <b>bezahlt</b>). '
                          'Ohne Anmeldung: <b>Person anlegen</b> mit PIN.'),
         ('Helfer (Orga-Link)', '<b>Admin › Orga-Links › Orga-Link erstellen</b> (mit Bezeichnung, z. B. „Anna“). '
@@ -418,23 +418,23 @@ def build_orga(logo, con, url, slug, orga_url):
                     'die normale Adresse oder den <b>„Teilen“</b>-Knopf benutzen.'),
     ])
 
-    y = heading(y, 'Was unter „Einstellungen“ geht')
+    y = heading(y, 'Was die „Verwaltung“ kann')
     y = table(y, [
         ('Con', '<b>Zeitraum</b> (Beginn/Ende), '
-                '<b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Essensplan</b> mit Zeiten und was es gibt.'),
+                '<b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Module</b>.'),
         ('Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, '
                                  'Verpflegung und Preise.'),
         ('Teilnehmende', '<b>Anmeldungen</b> (Zusage und Warteliste vergeben die Admins; du pflegst bezahlt, <b>Helfer</b>, Mail; Allergie markiert), Zimmerplan (automatisch zuordnen – nach Geschlecht, möglichst nach Rauchen), '
-                         '<b>Ankunft</b> (alle alphabetisch abhaken, mit Zimmer), Export &amp; Druck, <b>Küche</b> (mit Allergien), '
-                         '<b>Kochen &amp; Einkaufen</b> (Selbstversorger: wer kocht, Bestellungen, Einkaufslisten) und <b>Rezeptsammlung</b> (Vorlagen mit Allergenen), '
+                         '<b>Ankunft</b> (alle alphabetisch abhaken, mit Zimmer), Export &amp; Druck, '
                          '<b>Rundmail</b> und <b>Einladungen</b> (auch als Helfer) mit Textbausteinen ({Vorname}, {Con-Datum} …).'),
+        ('Essen', '<b>Essensplan</b> (Zeiten, Gerichte), <b>Essensabfragen</b> (Tage, Mahlzeiten, Schluss, CSV), <b>Küche</b> (mit Allergien), '
+                  '<b>Kochen &amp; Einkaufen</b> (Selbstversorger) und <b>Rezeptsammlung</b> (Vorlagen mit Allergenen).'),
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> (<b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>, Räume, Tischliste), <b>Schnellauswahl</b> (Quiz, Clocktower, Fillergames, eigene), <b>Personen &amp; PINs</b> (wer darf auf die Pinnwand, '
-                     '<b>Person anlegen</b>, neue PIN), <b>Mitteilungen</b> an alle (mit Push), <b>Essensabfragen</b> (Tage, Mahlzeiten, '
-                     'Schluss, Auswertung als CSV), Aushang &amp; Orga-Hinweise, <b>Spiele &amp; Flohmarkt</b> (prüfen, entfernen; '
+                     '<b>Person anlegen</b>, neue PIN), <b>Mitteilungen</b> an alle (mit Push), '
+                     'Aushang &amp; Orga-Hinweise, <b>Spiele &amp; Flohmarkt</b> (prüfen, entfernen; '
                      'die Zahl neben jedem Spiel zeigt, wie viele es spielen wollen).'),
-        ('Admin', 'Nur für Admins: Orga-Links (Helfer-Zugänge erstellen und sperren); Admin-Zugang (Benutzername, Passwort, '
-                  'Zwei-Faktor mit Wiederherstellungscode); <b>Admins</b> einladen (nur der Haupt-Admin); <b>Teilnehmer-Konten</b> '
-                  '(zurücksetzen, löschen, Zwei-Faktor aus/freiwillig/Pflicht); Daten nach der Con löschen; <b>Bug melden / Wunsch</b>.'),
+        ('Admin', 'Nur für Admins: Orga-Links (Helfer-Zugänge erstellen und sperren); Daten nach der Con löschen; Protokoll; <b>Bug melden / Wunsch</b>. '
+                  'Für alle Cons unter Startseite › <b>Einstellungen</b>: Admin-Zugang (Passwort, Zwei-Faktor), <b>Admins</b>, <b>Teilnehmer-Konten</b>, E-Mail-Versand.'),
     ], lw=52 * mm)
 
     y = heading(y, 'Am Tisch (im Orga-Modus)')
@@ -453,7 +453,7 @@ def build_orga(logo, con, url, slug, orga_url):
         ('Wichtige Ansage an alle', 'Pinnwand › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis, '
                                     'bis sie sie geöffnet haben; wer Benachrichtigungen an hat, bekommt sie aufs Handy.'),
         ('Pinnwand-Zugang', 'Kommt per Mail, sobald <b>bezahlt</b>. Nochmal: Teilnehmende › Anmeldungen › <b>„Zugang erneut schicken“</b>. '
-                            'Passwort vergessen: selbst auf der Pinnwand oder Admin › Teilnehmer-Konten.'),
+                            'Passwort vergessen: selbst auf der Pinnwand oder Einstellungen › Teilnehmer-Konten.'),
         ('PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Pinnwand › Personen &amp; PINs › '
                           '<b>Neue PIN</b>, persönlich sagen.'),
         ('Person ohne Handy', 'Am Tisch <b>„Mitspieler“</b> › aus der Liste wählen und eintragen. Nicht angemeldet (z. B. Helfer): '

@@ -25,7 +25,7 @@ Wer nur die Pinnwand braucht, sieht und lädt den Rest nicht – weder in der Ve
 | Essen | Essensplan, Essensabfragen, Küche | Pinnwand oder Anmeldung |
 | Selbstversorger | Kochen & Einkaufen | Essen |
 | Rezeptsammlung | Rezepte, Allergene, Kochanleitung | Selbstversorger |
-| Protokoll | Admin › Protokoll | – |
+| Protokoll | Admin › Protokoll, Einstellungen › Protokoll | – |
 
 Mindestens **Pinnwand oder Anmeldung** muss an sein.
 

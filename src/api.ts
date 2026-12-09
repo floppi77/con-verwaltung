@@ -396,7 +396,7 @@ const routes: Record<string, Handler> = {
     const id = Number((await readBody(req)).id);
     const a = await env.DB.prepare('SELECT * FROM admins WHERE id = ?').bind(id).first<AdminRow>();
     if (!a) throw new ApiError(404, 'Diesen Admin gibt es nicht mehr.');
-    if (a.id === me.id || a.owner) throw new ApiError(400, 'Den eigenen Zugang änderst du unter Admin › „Admin-Zugang“.');
+    if (a.id === me.id || a.owner) throw new ApiError(400, 'Den eigenen Zugang änderst du unter Einstellungen › „Dein Admin-Zugang“.');
     const token = randomToken(), now = Date.now();
     await env.DB.batch([
       env.DB.prepare(`UPDATE admins SET pw_hash = '', pw_salt = '', iterations = 0, ${TFA_OFF}, invite_hash = ?, invite_expires = ? WHERE id = ?`).bind(await sha256Hex(token), now + INVITE_MS, id),

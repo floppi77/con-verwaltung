@@ -11,7 +11,7 @@ import { modulesOf } from '../../modulkatalog';
  * Mitgeschrieben wird jede erfolgreiche Änderung (POST) der Orga, zentral in der Hülle um die Anfrage; Funktionen
  * können mit note() Einzelheiten beisteuern (z. B. welche Einstellung von was auf was). Nie gespeichert:
  * Passwörter, Codes, Schlüssel, Zugangsdaten – es wird nie die ganze Anfrage abgelegt, nur ausgewählte Felder.
- * Sehen nur Admins (Admin › Protokoll). Alte Einträge löscht die Zeitsteuerung (Standard 12 Monate).
+ * Sehen nur Admins (Verwaltung › Admin › Protokoll und Startseite › Einstellungen › Protokoll). Alte Einträge löscht die Zeitsteuerung (Standard 12 Monate).
  */
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 export const KEEP_DAYS = [90, 180, 365, 730] as const;

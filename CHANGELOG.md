@@ -2,6 +2,26 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.46.0 – Dezember 2026
+
+Übersichtlicher: weniger Text auf einmal, klarere Wege.
+
+- **Einstellungen der Con-Verwaltung als eigene Seite** (Startseite › **⚙️ Einstellungen**): Name & Farbschema, E-Mail-Versand, Archiv, dein Admin-Zugang, Admins, Teilnehmer-Konten und das Protokoll über alle Cons. Das gilt alles für die ganze Instanz.
+  - In der Verwaltung einer Con stehen unter **Admin** nur noch Orga-Links, „Daten nach der Con“ und das Protokoll dieser Con. Alte Lesezeichen auf Admin-Zugang, Admins und Teilnehmer-Konten leiten weiter.
+  - Die Startseite zeigt nur noch die Cons. Fehlt der E-Mail-Versand, steht dort ein kurzer Hinweis mit „Einrichten“.
+- **Neue Gruppe „Essen“ in der Verwaltung:** Essensplan, Essensabfragen, Küche, Kochen & Einkaufen und Rezeptsammlung stehen zusammen. „Teilnehmende“ beginnt mit den Anmeldungen.
+- **Kürzere Erklärungen:** Schalter zeigen nur die Wirkung der aktuellen Stellung, die andere klappt mit „Und bei Aus?“ bzw. „Und bei An?“ auf. Lange Hilfetexte zeigen den ersten Satz und „mehr“. Texte mit Warnungen bleiben ganz sichtbar.
+- **Essensplan** beginnt mit den Mahlzeiten. Allergien und vegetarisch/vegan stehen dort nur noch als eine Zeile, die Listen mit Namen in der Küche.
+- **Anmeldungen:** Die Knöpfe „Zusage + Zahlungsaufforderung“ und „Warteliste“ erscheinen erst, wenn etwas angehakt ist.
+- **Startseite:** Je Con nur noch „Verwaltung“ und ein Menü **„⋯“** (Entwurf, Archivieren, Löschen …). Leere Bereiche bleiben weg.
+- **Pinnwand:**
+  - Die Admin-Leiste heißt jetzt **„⚙️ Verwaltung“** und passt am Handy in eine Zeile.
+  - „Meine“ steht am Handy nur noch unten in der Leiste.
+  - „Schon dabei? Anmelden“ ist kürzer und erscheint nicht im Admin-Modus.
+  - Ohne eingetragene Essenszeiten steht unter Infos eine Zeile statt lauter „noch offen“.
+- **Spiele:** „+ Spiel eintragen“ öffnet das Formular erst bei Bedarf, die Liste steht oben. Jede Karte nennt den Namen nur einmal; wer was mitbringt, zeigt sie aufgeklappt. Die Reiter passen in eine Zeile.
+- **Anmeldeseite kürzer:** Den Benutzernamen wählt man erst beim Passwort-Festlegen. Die Frage nach dem Rauchen erklärt sich in einem Satz.
+
 ## 0.45.1 – Dezember 2026
 
 - **Teilnehmende › Anmeldungen aufgeräumt:**
