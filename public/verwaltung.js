@@ -143,7 +143,7 @@ function refundBox(r) {
 /* Lange Erklärungen: erst der erste Satz, „mehr“ zeigt den Rest. Aufgeklappt bleibt aufgeklappt (auch nach dem Neuzeichnen).
    Texte mit Warnungen (Löschen, nicht rückgängig, Einwilligung …) bleiben immer ganz sichtbar. */
 const OPENED = new Set();
-const KEEP_FULL = /rückgängig|endgültig|gelöscht|löscht |Achtung|Einwillig|einwillig|DSGVO|Art\. \d|Vorsicht|Wichtig/;
+const KEEP_FULL = /rückgängig|endgültig|gelöscht|löscht |Achtung|Einwillig|einwillig|DSGVO|Art\. \d|Vorsicht|Wichtig|Bitte vor|Gesundheit|verschwinden|noch nicht gefragt/;
 const ABBR = new Set(['z', 'B', 'd', 'h', 'u', 'a', 'ca', 'bzw', 'ggf', 'evtl', 'inkl', 'max', 'min', 'Nr', 'Art', 'usw', 'vgl', 'bspw', 'etc', 'Std', 'Min', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']);
 function firstSentence(t) {
   const re = /([.!?])\s+(?=[A-ZÄÖÜ„"(])/g;

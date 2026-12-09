@@ -315,7 +315,7 @@ function field(label, input, hint) {
 }
 const rootApi = (path, body) => api(path.replace(/^\/api\//, ''), body);
 const rerenderSettings = () => { if (/^#\/einstellungen/.test(location.hash)) { const keep = document.activeElement && document.activeElement.id; route(); if (keep && $(keep)) $(keep).focus(); } };
-let SETTINGS = null;
+let SETTINGS = null, lastSettingsId = '';
 function settingsSections() {
   if (SETTINGS) return SETTINGS;
   const kit = { el, rootApi, toast, help, field, render: rerenderSettings, instanceName: () => (status && status.instanceName) || '' };
@@ -333,7 +333,8 @@ function renderSettings(main, id) {
   if (!adminToken) { location.hash = '#/'; return; }
   const list = settingsSections().filter(x => !(x.real && demoAdmin)); // Demo: Name, Farben und Archiv nur für den echten Admin
   const cur = list.find(x => x.id === id) || list[0];
-  if (id !== cur.id && cur.refresh) cur.refresh();
+  if (cur.id !== lastSettingsId && cur.refresh) cur.refresh(); // beim Wechsel in einen Bereich neu laden (Protokoll), nicht bei jedem Neuzeichnen
+  lastSettingsId = cur.id;
   document.title = 'Einstellungen · ' + ((status && status.instanceName) || 'Con-Verwaltung');
   main.replaceChildren(
     el('div', null, el('a', { href: '#/', class: 'btn btn-ghost btn-sm', text: '‹ Alle Cons' })),
@@ -349,7 +350,7 @@ function offerTfa(main, instance) {
   const done = async () => { location.hash = '#/'; await load(); };
   main.replaceChildren(el('div', { class: 'card', style: 'display:grid;gap:12px' },
     el('h2', { style: 'margin:0', text: 'Admin-Zugang absichern' }),
-    el('p', { class: 'help', style: 'margin:0', text: 'Empfohlen: Zusätzlich zum Passwort fragt die Anmeldung nach einem Code aus einer Authenticator-App auf deinem Handy. Wer nur dein Passwort kennt, kommt so nicht hinein. Dauert etwa 2 Minuten – oder später in der Verwaltung unter Admin › Admin-Zugang.' }),
+    el('p', { class: 'help', style: 'margin:0', text: 'Empfohlen: Zusätzlich zum Passwort fragt die Anmeldung nach einem Code aus einer Authenticator-App auf deinem Handy. Wer nur dein Passwort kennt, kommt so nicht hinein. Dauert etwa 2 Minuten – oder später auf der Startseite unter Einstellungen › Dein Admin-Zugang.' }),
     tfaSetup({ post: (path, body) => api(path, body), toast, instance, onDone: done, onCancel: done, cancelText: 'Später' })));
 }
 
@@ -653,7 +654,7 @@ function syncAdminBtn() {
   const b = $('admin-btn');
   b.hidden = !status || !status.setupDone;
   b.textContent = adminToken ? 'Abmelden' : 'Admin';
-  $('settings-btn').hidden = !adminToken || !status || !status.setupDone;
+  const sb = $('settings-btn'); if (sb) sb.hidden = !adminToken || !status || !status.setupDone; // fehlt bei alter, zwischengespeicherter index.html
 }
 function logout(expired) {
   if (adminToken && !expired) api('admin/logout', {}).catch(() => {});
@@ -673,7 +674,7 @@ $('login-form').addEventListener('submit', async ev => {
     const r = await api('admin/login', { username: $('login-user').value.trim() || undefined, password: $('login-pw').value, code: $('login-code').value.trim() || undefined });
     if (r.need2fa) { $('login-code-f').hidden = false; $('login-err').textContent = ''; $('login-code').focus(); return; }
     adminToken = r.token; store.set(KEY_ADMIN, adminToken); store.set(KEY_USER, r.username || ''); $('login-dlg').close();
-    toast(r.recovered ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte in der Verwaltung neu einrichten.' : 'Angemeldet.'); await load();
+    toast(r.recovered ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › Dein Admin-Zugang neu einrichten.' : 'Angemeldet.'); await load();
   } catch (e) { $('login-err').textContent = e.message; }
   finally { b.disabled = false; }
 });
@@ -824,6 +825,7 @@ function route() {
   if (h === 'e-mail-versand') return renderMailSetup(main);
   if (h === 'feedback') return renderFeedback(main);
   if (h === 'einstellungen' || h.startsWith('einstellungen/')) return renderSettings(main, h.slice(14));
+  lastSettingsId = '';
   if (h.startsWith('admin-einladung/')) return renderInvite(main, h.slice(16));
   if (h) return renderCon(main, h);
   renderHome(main);
