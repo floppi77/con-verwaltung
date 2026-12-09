@@ -12,7 +12,7 @@ Wer anderen die Con-Verwaltung zum Ausprobieren zeigen will – auch die Admin-S
   - Teilnehmer-Konten verwalten, das Archiv löschen, das Protokoll einstellen, Updates ausblenden, Feedback senden.
   - In einer Con: Orga-Links anlegen oder löschen, Module ein- und ausschalten, Datenschutz-Löschungen.
 
-  Versucht man es trotzdem, kommt der Hinweis „Das geht in der Demo nicht“. Der echte Admin (mit Passwort) darf weiterhin alles.
+  Versucht man es trotzdem, kommt der Hinweis „Das geht in der Demo nicht“. Der echte Admin (mit Passwort) darf weiterhin alles. Auch „Passwort vergessen“ mit dem Einrichtungscode funktioniert weiter. Cons werden in der Demo nie automatisch archiviert.
 - **Keine Mail geht raus:** Alles, was verschickt würde (Bestätigungen, Zusagen, Rundmails, Testmails), landet im **📬 Postausgang** oben in der Hinweisleiste – sichtbar für Demo-Admin und Admin.
 - **Demo-Daten, jede Nacht frisch:** Eine laufende Demo-Con („Demo-Con“, gestern bis übermorgen) mit Anmeldungen, Zimmern, Tarifen, Spieltischen, Dauerspiel, mitgebrachten Spielen, Wunschspielen, Flohmarkt und Mitteilungen; dazu ein Entwurf für den Sommer. Jede Nacht ab 4 Uhr wird alles neu angelegt, mit Terminen passend zum Tag. Dabei werden **alle** Cons, Anmeldungen, Pinnwand-Personen, Konten und der Postausgang ersetzt. Admins, Name, Farbschema und andere Einstellungen der Instanz bleiben.
 - **Orga-Link:** Die Demo-Con hat immer denselben Orga-Link: `…/c/demo?admin=demo-orga-zum-ausprobieren`. Er bleibt nach jedem Zurücksetzen gleich und lässt sich weitergeben. Der echte Admin kopiert ihn oben mit „🔗 Orga-Link kopieren“.

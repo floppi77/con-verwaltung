@@ -54,12 +54,19 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
 
     // Gesperrt für Besucher, erlaubt für den echten Admin
     const blockedCalls: [string, unknown][] = [['cons/delete', { slug: 'alte-con' }], ['cons/status', { slug: 'alte-con', status: 'archived' }], ['admin/name', { instanceName: 'Kaputt' }],
-      ['admin/password', { current: 'x', password: 'neues-passwort-42' }], ['admin/admins/add', { username: 'boese' }], ['admin/mail', { kind: 'smtp' }], ['admin/reset', {}]];
+      ['admin/password', { current: 'x', password: 'neues-passwort-42' }], ['admin/admins/add', { username: 'boese' }], ['admin/mail', { kind: 'smtp' }], ['admin/protokoll/einstellungen', { days: 1 }]];
     for (const [p, b] of blockedCalls) {
       const r = await call(p, b, vis);
       expect(r.status, p).toBe(403);
       expect(r.data.error, p).toMatch(/Demo/);
     }
+    // Notfall-Zugang mit Einrichtungscode bleibt möglich (falscher Code → eigene Antwort, nicht die Demo-Sperre)
+    const rs = await call('admin/reset', { setupCode: 'falsch-falsch-falsch', password: 'neues-passwort-42' });
+    expect(rs.data.error || '').not.toMatch(/Demo/);
+    // Nichts wird automatisch archiviert, auch wenn das Datum in der Vergangenheit liegt
+    await DB().prepare("UPDATE cons SET first_day = '2020-01-01', last_day = '2020-01-02' WHERE slug = 'alte-con'").run();
+    await call('cons');
+    expect((await DB().prepare("SELECT status FROM cons WHERE slug = 'alte-con'").first<{ status: string }>())!.status).toBe('active');
     expect((await call('c/alte-con/orga/keys', { label: 'x' }, vis)).status).toBe(403);
     expect((await call('c/alte-con/orga/module', { modules: { pinnwand: false } }, vis)).status).toBe(403);
     // Erlaubt: Cons anlegen, Einstellungen ausprobieren

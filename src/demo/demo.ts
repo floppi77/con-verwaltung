@@ -24,12 +24,13 @@ export const DEMO_API_ALLOWED = new Set([
   'POST /api/konto/loeschen', 'POST /api/konto/2fa/start', 'POST /api/konto/2fa/enable', 'POST /api/konto/2fa/disable', 'GET /api/admin/konten', 'GET /api/push/key',
   'GET /api/admin/mail', 'POST /api/admin/mail/test', 'GET /api/admin/me', 'GET /api/cons', 'POST /api/cons', 'GET /api/admin/protokoll',
   // Einrichten geht nur einmal und nur mit dem Einrichtungscode; Einladung annehmen nur mit einem Link vom echten Admin
-  'POST /api/setup', 'POST /api/admin/invite/accept',
+  // Notfall-Zugang „Passwort vergessen“ braucht den Einrichtungscode – der echte Admin muss auch in der Demo wieder hineinkommen
+  'POST /api/setup', 'POST /api/admin/invite/accept', 'POST /api/admin/reset',
   'GET /api/demo', 'POST /api/demo/login', 'GET /api/demo/postausgang', 'POST /api/demo/zuruecksetzen', // prüfen selbst
 ]);
 export const DEMO_API_BLOCKED = new Set([
   'POST /api/admin/update-ausblenden', 'POST /api/admin/github', 'POST /api/admin/name', 'POST /api/admin/theme',
-  'POST /api/admin/password', 'POST /api/admin/username', 'POST /api/admin/reset',
+  'POST /api/admin/password', 'POST /api/admin/username',
   'POST /api/admin/2fa/start', 'POST /api/admin/2fa/enable', 'POST /api/admin/2fa/recovery', 'POST /api/admin/2fa/disable',
   'POST /api/admin/admins/add', 'POST /api/admin/admins/relink', 'POST /api/admin/admins/delete', 'POST /api/admin/feedback',
   'POST /api/admin/konten/modus', 'POST /api/admin/konten/zuruecksetzen', 'POST /api/admin/konten/loeschen', 'POST /api/admin/mail',
@@ -41,8 +42,8 @@ export const DEMO_CON_BLOCKED = new Set(['POST orga/keys', 'POST orga/keys/delet
 export const DEMO_BLOCKED_MSG = 'Das geht in der Demo nicht – hier soll nichts kaputtgehen. In deiner eigenen Con-Verwaltung funktioniert es.';
 
 const DEMO_USER = 'demo-besuch', DEMO_SESSION_MS = 12 * 3600e3, KEEP_SESSIONS = 500;
-/** Diese Tabellen bleiben beim Zurücksetzen: Admins und ihre Sitzungen, Einstellungen der Instanz, Datenbank-Stand. */
-const KEEP = new Set(['admins', 'admin', 'sessions', 'settings', 'd1_migrations']);
+/** Diese Tabellen bleiben beim Zurücksetzen: Admins und ihre Sitzungen, Einstellungen der Instanz, Datenbank-Stand, Anmelde-Sperren. */
+const KEEP = new Set(['admins', 'admin', 'sessions', 'settings', 'd1_migrations', 'lockouts']); // lockouts: Sperren nach Fehlversuchen bleiben
 
 /** Echter Admin (nicht der Demo-Besucher)? */
 async function realAdmin(req: Request, env: Env): Promise<boolean> {

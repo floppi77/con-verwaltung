@@ -4,6 +4,7 @@ import { sha256Hex } from './crypto';
 import { datePlus, whenText, zonedMs } from './tz';
 import { themeOf } from './theme';
 import { modulesOf } from './modulkatalog';
+import { isDemo } from './demo/demo-basis';
 
 export interface ConRow {
   id: string; slug: string; name: string; subtitle: string; first_day: string; last_day: string;
@@ -141,6 +142,7 @@ export const dueForArchive = (c: ConRow, now = Date.now()) => { const at = archi
 const archiveStmt = (env: Env, id: string) => env.DB.prepare("UPDATE cons SET status = 'archived', archived_ms = ?, rev = rev + 1 WHERE id = ? AND status = 'active'").bind(Date.now(), id);
 /** Alle fälligen Cons archivieren (Zeitplan und Startseite). */
 export async function autoArchive(env: Env): Promise<number> {
+  if (isDemo(env)) return 0; // Demo: nichts archivieren (sonst ginge es über ein Datum in der Vergangenheit doch); die Nacht setzt ohnehin zurück
   const { results } = await env.DB.prepare("SELECT * FROM cons WHERE status = 'active' AND last_day < ?").bind(new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10)).all<ConRow>();
   const due = results.filter(c => dueForArchive(c));
   if (due.length) await env.DB.batch(due.map(c => archiveStmt(env, c.id)));

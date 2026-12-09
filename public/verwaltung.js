@@ -1023,7 +1023,7 @@ function roomSelect(p, label) {
     for (const r of t.rooms) {
       const std = r.beds ?? t.beds, max = r.maxBeds ?? std, full = r.used >= max && r.id !== p.lodgingId;
       g.append(el('option', { value: r.id, selected: r.id === p.lodgingId ? true : null, disabled: full ? true : null },
-        r.label + ' (' + r.used + '/' + std + (max > std ? ', bis ' + max : '') + ')' + (full ? ' voll' : r.used >= std && r.id !== p.lodgingId ? ' – über Belegung' : '')));
+        r.label + ' (' + r.used + '/' + std + (max > std ? ', bis ' + max : '') + ')' + (full ? ' voll' : r.used >= std && r.id !== p.lodgingId ? ' – Normalbelegung voll, Zusatzbett' : '')));
     }
     if (t.rooms.length) sel.append(g);
   }

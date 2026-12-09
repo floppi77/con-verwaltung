@@ -12,6 +12,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
   - Mails gehen nicht raus, sondern landen im **Demo-Postausgang**.
   - Nach „Demo-Daten anlegen“ entsteht jede Nacht eine frische, gerade laufende Demo-Con mit Anmeldungen, Zimmern, Spieltischen, Spielen und Flohmarkt. Der Orga-Link bleibt dabei immer gleich.
   - Ohne das Secret ändert sich nichts.
+- **Teilnehmende › Zimmerplan:** In der Zimmerauswahl heißt „über Belegung“ jetzt „Normalbelegung voll, Zusatzbett“ – das Zimmer ist nach der normalen Bettenzahl voll, nimmt aber noch Personen auf Zusatzbetten auf.
 
 ## 0.44.0 – Dezember 2026
 
