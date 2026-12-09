@@ -374,8 +374,8 @@
     .gm-sub-h{font-size:12px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
     .gm-table{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:8px 10px;text-align:left;color:inherit;font:inherit;cursor:pointer}
     .gm-table small{color:var(--muted)}
-    .gm-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface-2);border-radius:14px;padding:4px}
-    .gm-tabs button{border:0;background:transparent;border-radius:11px;min-height:42px;font-weight:700;font-size:14px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+    .gm-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--surface-2);border-radius:14px;padding:4px}
+    .gm-tabs button{border:0;background:transparent;border-radius:11px;min-height:42px;padding:0 4px;font-weight:700;font-size:clamp(12px,3.4vw,14px);white-space:nowrap;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:6px}
     .gm-tabs button[aria-selected=true]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
     .tab-n{background:var(--live);color:#fff;border-radius:99px;font-size:11.5px;padding:1px 7px;font-weight:800}
     .mk-price{font-weight:800;color:var(--brand-ink)}
@@ -396,6 +396,7 @@
     .bubble.host{border:1px solid color-mix(in srgb,var(--gold) 50%,transparent)}
     .chat-n{background:var(--live);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;font-weight:800;margin-left:2px}
     .gm-add{border:1px dashed var(--border-strong);border-radius:14px;padding:12px 14px;display:grid;gap:10px}
+    .gm-add.closed{border:0;padding:0;justify-items:start}.gm-add>.row2:first-child{align-items:center}
     .gm-add .row2{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
     .gm-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
     .gm-check input{width:20px;height:20px;margin-top:1px;accent-color:var(--brand);flex:none}
@@ -408,6 +409,8 @@
     .orga-bar{display:flex;align-items:center;justify-content:center;gap:8px 12px;flex-wrap:wrap;background:var(--live-soft);color:var(--live);font-size:13.5px;font-weight:700;padding:8px 14px;text-align:center;border-bottom:1px solid color-mix(in srgb,var(--live) 30%,transparent)}
     .orga-bar button,.orga-bar .orga-home{border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font-weight:750;font-size:13px;padding:0 14px;min-height:34px}
     .orga-bar .orga-home{display:inline-flex;align-items:center;text-decoration:none}.orga-bar .orga-home[hidden]{display:none}
+    /* Handy: Admin-Leiste in einer Zeile – kürzere Knöpfe */
+    @media (max-width:520px){.orga-bar{flex-wrap:nowrap;gap:6px;padding:6px 8px;font-size:12.5px}.orga-bar button,.orga-bar .orga-home{padding:0 10px;font-size:12.5px;white-space:nowrap}.orga-bar .ob-l{display:none}}
     .next-up{display:grid;gap:8px;margin:0 0 14px}
     .nu{display:grid;grid-template-columns:42px minmax(0,1fr) 18px;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid color-mix(in srgb,var(--brand) 45%,var(--border));background:var(--brand-soft);color:var(--text);border-radius:16px;padding:12px 14px;min-height:64px;box-shadow:var(--shadow);touch-action:manipulation}
     .nu-ic{width:42px;height:42px;border-radius:13px;background:var(--brand);color:var(--on-brand);display:grid;place-items:center}
@@ -638,6 +641,7 @@
       .footer-note{font-size:12px;margin-top:26px;padding:14px 0 calc(112px + env(safe-area-inset-bottom))}
 
       /* Permanenter mobiler Hauptzugang; iPhone/Android Safe Area. */
+      #f-mine{display:none} /* „Meine“ steht am Handy unten in der Leiste */
       .mobile-dock{position:fixed;inset:auto 0 0;z-index:25;display:grid;grid-template-columns:60px 60px 60px 60px minmax(0,1fr);gap:8px;align-items:center;padding:9px 14px calc(9px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -8px 30px rgb(0 0 0/.08)}
       .mobile-dock .btn{min-width:0;min-height:51px;border-radius:13px;font-size:14px;white-space:nowrap;padding:0 10px}
       .mobile-dock .fab{position:static;display:inline-flex;width:100%;box-shadow:none;min-height:51px;font-size:15px;font-weight:750}
@@ -729,7 +733,7 @@
 </style>
 </head>
 <body>
-<div class="orga-bar" id="orga-bar" hidden><span id="orga-txt">🛡️ Orga</span><a class="orga-home" id="orga-home" href="/" hidden>🏠 Startseite</a><button type="button" id="orga-hub">⚙️ Einstellungen</button><button type="button" id="orga-exit">Orga-Modus beenden</button></div>
+<div class="orga-bar" id="orga-bar" hidden><span id="orga-txt">🛡️ Orga</span><a class="orga-home" id="orga-home" href="/" hidden>🏠 Startseite</a><button type="button" id="orga-hub">⚙️ Verwaltung</button><button type="button" id="orga-exit"><span class="ob-l">Orga-Modus </span>beenden</button></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>

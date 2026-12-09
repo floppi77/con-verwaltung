@@ -15,7 +15,7 @@ PinnwandModul.registrieren('spiele', ctx => {
   }
   let gTab = 'brought';
   function openGames(tab){
-    gmEdit = ''; renderGameAdd(); setGTab(typeof tab === 'string' ? tab : gTab);
+    gmEdit = ''; gmAddOpen = false; renderGameAdd(); setGTab(typeof tab === 'string' ? tab : gTab);
     if (!$('gamesmodal').open) $('gamesmodal').showModal();
   }
   function setGTab(t){
@@ -191,10 +191,18 @@ PinnwandModul.registrieren('spiele', ctx => {
     ['open-games', 'mobile-games'].forEach(id => { const d = $(id).querySelector('.dot'); if (d) d.hidden = !n; });
     $('tab-inbox-n').hidden = !n; $('tab-inbox-n').textContent = String(n);
   }
+  let gmAddOpen = false; // Formular „Ich bringe mit“ erst nach „+ Spiel eintragen“ – zuerst kommt die Liste
   function renderGameAdd(){
     const box = $('gm-add'); box.replaceChildren();
+    box.classList.toggle('closed', !gmAddOpen);
+    if (!gmAddOpen) {
+      if (ctx.conOver) return;
+      box.append(btn('Spiel eintragen', 'btn-soft', () => { gmAddOpen = true; renderGameAdd(); const f = box.querySelector('input,select'); if (f) f.focus(); }, 'plus'));
+      return;
+    }
     const mine = backend.myPeople();
-    box.append(el('b', null, 'Ich bringe mit'));
+    const head = el('div', 'row2'); head.append(el('b', null, 'Ich bringe mit'), btn('Schließen', 'btn-ghost btn-sm', () => { gmAddOpen = false; renderGameAdd(); }));
+    box.append(head);
     let who = null, nm = null, nl = null, nick = null, pin = null;
     if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Wer bringt es mit?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
     else if (!mine.length && closedBoard()) { loginPrompt(box, 'Spiele eintragen'); return; }
@@ -220,7 +228,7 @@ PinnwandModul.registrieren('spiele', ctx => {
         }
         await backend.addGame(name, title.value.trim(), lend.checked, note.value.trim());
         toast('„' + title.value.trim() + '“ eingetragen');
-        renderGameAdd(); await loadGames();
+        gmAddOpen = false; renderGameAdd(); await loadGames();
       } catch (e) { if (e.data && e.data.claimName) gErr('„' + e.data.claimName + '“ wurde ohne Handy eingetragen. Bitte zuerst über „Wiedererkennung & PIN“ übernehmen.'); else gErr(e.message); }
       finally { add.disabled = false; }
     }, 'plus');
@@ -256,8 +264,8 @@ PinnwandModul.registrieren('spiele', ctx => {
       // Kopf: Titel + Zusammenfassung; antippen = geplante Tische und Mitbringer im Detail
       const head = el('button', 'gm-head'); head.type = 'button'; head.setAttribute('aria-expanded', String(open));
       const tl = el('span', 'gm-ht'); tl.append(el('b', null, items[0].title));
-      const facts = [items.length === 1 ? 'von ' + withNick(items[0].name, items[0].nickname) : items.length + '× mitgebracht'];
-      if (items.length > 1) facts.push(lend ? lend + ' verleihbar' : 'keins verleihbar'); else facts.push(items[0].lendable ? 'verleihbar' : 'nur mit ' + items[0].name);
+      const facts = items.length > 1 ? [items.length + '× mitgebracht', lend ? lend + ' verleihbar' : 'keins verleihbar']
+        : [(items[0].lendable ? 'von ' : 'nur mit ') + withNick(items[0].name, items[0].nickname) + (items[0].lendable ? ' · verleihbar' : '')];
       facts.push(planned.length ? plural(planned.length, 'Tisch geplant', 'Tische geplant') : 'noch kein Tisch');
       tl.append(el('small', null, facts.join(' · ')));
       const chev = icon('chev'); chev.setAttribute('class', 'i ct-i');
@@ -302,7 +310,7 @@ PinnwandModul.registrieren('spiele', ctx => {
         const row = el('div', 'gm-row');
         const who = el('div', 'gm-who');
         const nm = el('span', 'gm-name'); nm.append(withNick(g.name, g.nickname)); if (g.mine) nm.append(el('span', 'p-tag', 'DU'));
-        who.append(nm, el('span', 'badge ' + (g.lendable ? 'lend' : ''), g.lendable ? 'verleihbar' : 'nur mit ' + g.name));
+        who.append(nm, el('span', 'badge ' + (g.lendable ? 'lend' : ''), g.lendable ? 'verleihbar' : 'spielt mit'));
         if (g.note) who.append(el('span', 'gm-note', g.note));
         row.append(who);
         const acts = el('div', 'acts');
@@ -334,7 +342,7 @@ PinnwandModul.registrieren('spiele', ctx => {
           c.append(ta, send); ow.append(c); setTimeout(() => ta.focus(), 0);
         }
       });
-      it.append(ow);
+      if (open) it.append(ow); // zugeklappt reicht die Kopfzeile
       list.append(it);
     });
   }

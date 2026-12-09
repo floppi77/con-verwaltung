@@ -1,8 +1,8 @@
-// Modul „Protokoll“ (Admin › Protokoll, nur Admins): wer hat wann was geändert – Admins, Orga-Links, System.
+// Modul „Protokoll“ (Verwaltung einer Con › Admin › Protokoll und Einstellungen der Con-Verwaltung, nur Admins): wer hat wann was geändert – Admins, Orga-Links, System.
 // Server: src/protokoll.ts. Neueste zuerst, Filter nach Con, Bereich und Person, Suche, „Ältere laden“, Aufbewahrung.
 export function protokollSection(k) {
   const { el, rootApi, toast, help, SLUG } = k;
-  let st = null, err = '', loading = false, filter = { scope: 'con', area: '', actor: '', q: '' }, qTimer = 0;
+  let st = null, err = '', loading = false, filter = { scope: SLUG ? 'con' : 'all', area: '', actor: '', q: '' }, qTimer = 0;
   const KEEP = { 90: '3 Monate', 180: '6 Monate', 365: '12 Monate', 730: '24 Monate' };
   const when = ms => new Date(ms).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   const ICON = { admin: '👤', orga: '🔗', system: '⚙️' };
@@ -46,7 +46,7 @@ export function protokollSection(k) {
     const set = (key, v) => { filter[key] = v; st = { ...st, entries: [] }; load(); };
     const q = el('input', { type: 'search', placeholder: 'Suchen (z. B. Anmeldung, Name, Einstellung)', value: filter.q, 'aria-label': 'Protokoll durchsuchen',
       oninput: e => { filter.q = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(() => load(), 350); } });
-    const scopes = [['con', 'Diese Con'], ['all', 'Alles (alle Cons und Instanz)'], ['_instanz', 'Nur Instanz (Admins, Mail, Cons anlegen)'],
+    const scopes = [...(SLUG ? [['con', 'Diese Con']] : []), ['all', 'Alles (alle Cons und Instanz)'], ['_instanz', 'Nur Instanz (Admins, Mail, Cons anlegen)'],
       ...st.cons.filter(c => c.id).map(c => [c.id, 'Con: ' + c.name])];
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },

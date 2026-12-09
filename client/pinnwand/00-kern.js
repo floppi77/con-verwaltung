@@ -368,9 +368,9 @@
     const box = $('next-up'), now = Date.now();
     const mine = tables.filter(t => !t.dauer && (t.teilnehmer.some(p => p.me) || t.own)).filter(t => t.startMs + 30*60000 > now).sort((a,b) => a.startMs - b.startMs);
     const waiting = tables.filter(t => (t.warteliste || []).some(p => p.me));
-    if (loaded && !conOver && !anyMine() && !myNames().length) {
+    if (loaded && !conOver && !anyMine() && !myNames().length && !adminKey) {
       box.hidden = false; const row = el('div', 'nu-row'), b = el('button', 'nu-more'); b.type = 'button';
-      b.append(icon('leave'), 'Schon dabei? Hier anmelden (' + (modOn('konten') ? 'Benutzername oder ' : '') + 'Name + PIN)'); b.addEventListener('click', () => openDevice());
+      b.append(icon('leave'), 'Schon dabei? Anmelden'); b.title = modOn('konten') ? 'Mit Benutzername oder Name + PIN' : 'Mit Name + PIN'; b.addEventListener('click', () => openDevice());
       row.append(b); box.replaceChildren(row); return;
     }
     // Erkannt (Einträge gehören diesem Gerät): klein „Angemeldet als …“ – Antippen öffnet Wiedererkennung & PIN.
@@ -1505,8 +1505,10 @@
       });
       grid.append(c);
     });
-    s2.append(grid);
-    s2.append(el('p', 'help', 'Zeiten können sich noch ändern – hier steht immer der aktuelle Stand.'));
+    // Noch gar nichts eingetragen (keine Zeit, kein Gericht, keine Selbstversorgung): eine Zeile statt lauter „noch offen“
+    const anyInfo = (INFOS.cooking && INFOS.cooking.selfCater) || days.some(d => d.date && (Object.values(INFOS.essen[d.date] || {}).some(Boolean) || Object.keys((INFOS.menu || {})[d.date] || {}).length));
+    if (days.length && !anyInfo) s2.append(el('p', 'help', 'Die Essenszeiten stehen hier, sobald die Orga sie eingetragen hat.'));
+    else if (days.length) { s2.append(grid); s2.append(el('p', 'help', 'Zeiten können sich noch ändern – hier steht immer der aktuelle Stand.')); }
     if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Essensplan bearbeiten'); a.href = VW + '#essensplan'; s2.append(a); }
     if (INFOS.cooking && INFOS.cooking.selfCater && (INFOS.cooking.recipes || []).length) s2.append(el('p', 'help', 'Allergene sind aus den Zutaten abgeleitet. Bei einer Allergie bitte vor dem Essen beim Kochteam nachfragen.'));
     if (modOn('essen')) body.append(s2); // Modul „Essen“
@@ -1575,7 +1577,10 @@
     const isAdmin = adminKey === 'admin';
     $('orga-txt').textContent = isAdmin ? '🛡️ Admin' : '🛡️ Orga';
     $('orga-home').hidden = !isAdmin;
-    $('orga-exit').textContent = isAdmin ? 'Admin-Modus beenden' : 'Orga-Modus beenden';
+    $('orga-exit').replaceChildren(el('span', 'ob-l', isAdmin ? 'Admin-Modus ' : 'Orga-Modus '), 'beenden');
+    $('orga-exit').setAttribute('aria-label', isAdmin ? 'Admin-Modus beenden' : 'Orga-Modus beenden');
+    $('orga-home').replaceChildren('🏠', el('span', 'ob-l', ' Startseite'));
+    $('orga-home').setAttribute('aria-label', 'Startseite');
   }
   /* ---------- Einstellungen: eigene Verwaltungsseite (Anmeldung, Con, Räume, Personen, Infos, Essen, Orga-Links) ---------- */
   $('orga-hub').addEventListener('click', () => { location.href = VW; });
