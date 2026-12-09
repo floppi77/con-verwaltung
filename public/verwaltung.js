@@ -760,7 +760,9 @@ function secRegs() {
     ['all', 'Alle', () => true],
   ];
   if (!regFilter) regFilter = 'active'; // Standard: alles außer storniert/geghostet (Neues steht oben)
-  const f = filters.find(x => x[0] === regFilter) || filters[0];
+  // Mehrere Kacheln können denselben Filter haben (z. B. drei für „mit Übernachtung“): Schlüssel „night:naechte“ filtert wie „night“, markiert aber nur die angetippte Kachel
+  const base = regFilter.split(':')[0];
+  const f = filters.find(x => x[0] === base) || filters[0];
   let shown = regs.filter(f[2]).filter(r => !q || (r.ref + ' ' + r.email + ' ' + r.persons.map(fullName).join(' ')).toLowerCase().includes(q));
   // Warteliste in Anmelde-Reihenfolge (älteste zuerst), sonst neueste zuerst
   shown = regFilter === 'waitlist' ? shown.sort((a, b) => a.createdMs - b.createdMs) : shown.sort((a, b) => b.createdMs - a.createdMs);
@@ -775,10 +777,10 @@ function secRegs() {
         chip(pers(S.persons.confirmed) + ' angemeldet', 'confirmed'),
         list.nightPlaces ? chip('Übernachtung ' + list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night').length + ' / ' + list.nightPlaces, 'night') : null,
         // Geschlecht nicht abgefragt und nichts gespeichert: keine „0 w · 0 m · 12 ohne Angabe“
-        S.genders && (S.genders.m || S.genders.w || S.genders.d || (S.genders.unknown && list.askGender !== false) || S.smokers) ? chip('Übernachtung: ' + (list.askGender === false && !(S.genders.m || S.genders.w || S.genders.d) ? [] : [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? S.genders.unknown + ' ohne Angabe' : '']).concat(S.smokers ? S.smokers + ' Raucher' : '').filter(Boolean).join(' · '), 'night') : null,
+        S.genders && (S.genders.m || S.genders.w || S.genders.d || (S.genders.unknown && list.askGender !== false) || S.smokers) ? chip('Übernachtung: ' + (list.askGender === false && !(S.genders.m || S.genders.w || S.genders.d) ? [] : [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? S.genders.unknown + ' ohne Angabe' : '']).concat(S.smokers ? S.smokers + ' Raucher' : '').filter(Boolean).join(' · '), 'night:personen') : null,
         chip(pers(S.persons.waitlist) + ' auf der Warteliste', 'waitlist'),
         S.persons.ghost ? chip(pers(S.persons.ghost) + ' geghostet', 'ghost') : null,
-        list.nights.length ? chip('Nächte: ' + list.nights.map((n, i) => fmtDate(n).split(',')[0] + ' ' + S.perNight[i]).join(' · '), 'night') : null,
+        list.nights.length ? chip('Nächte: ' + list.nights.map((n, i) => fmtDate(n).split(',')[0] + ' ' + S.perNight[i]).join(' · '), 'night:naechte') : null,
         S.perDay.some(Boolean) ? chip('Tagesgäste: ' + list.days.map((d, i) => fmtDate(d).split(',')[0] + ' ' + S.perDay[i]).join(' · '), 'day') : null,
         S.meals.total ? chip('Essen ' + S.meals.total + ' (veg. ' + S.meals.veg + ', vegan ' + S.meals.vegan + ')', 'meals') : null,
         S.noRoom ? chip(S.noRoom + ' ohne Zimmer', 'noroom') : null,
@@ -794,10 +796,10 @@ function secRegs() {
         } }, 'Zugang an alle schicken'), list.mailReady ? null : el('span', { class: 'help', text: ' Erst den E-Mail-Versand einrichten – oder je Anmeldung „Zugang schicken“ (zeigt Links zum Weitergeben).' })) : null),
     el('div', { class: 'reg-tools' }, search,
       el('select', { 'aria-label': 'Filter', onchange: e => { regFilter = e.target.value; render(); } },
-        filters.map(([k, t, fn]) => el('option', { value: k, selected: k === regFilter ? true : null }, t + ' (' + regs.filter(fn).length + ')'))),
+        filters.map(([k, t, fn]) => el('option', { value: k, selected: k === base ? true : null }, t + ' (' + regs.filter(fn).length + ')'))),
       el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => loadList(true).catch(e => toast(e.message, 6000)) }, 'Neu laden')),
     decideBar(shown),
-    regFilter !== 'active' ? el('h3', { class: 'list-h' }, f[1] + ' (' + shown.length + ')', ' ', el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { regFilter = 'active'; render(); } }, 'Filter aufheben')) : null,
+    base !== 'active' ? el('h3', { class: 'list-h' }, f[1] + ' (' + shown.length + ')', ' ', el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { regFilter = 'active'; render(); } }, 'Filter aufheben')) : null,
     shown.length ? el('div', { class: 'regs' }, shown.map((r, i) => regCard(r, regFilter === 'waitlist' ? i + 1 : 0)))
       : el('p', { class: 'help', text: regs.length ? 'Keine Anmeldung passt zu Filter oder Suche.' : 'Noch keine Anmeldungen.' }),
     el('p', { class: 'help' }, 'Jemanden selbst eintragen (z. B. ohne Internet): auf der ', el('a', { href: '/c/' + SLUG + '/anmeldung', target: '_blank', rel: 'noopener' }, 'Anmeldeseite'),

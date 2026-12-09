@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.45.1 – Dezember 2026
+
+- **Teilnehmende › Anmeldungen:** Die Kacheln „Übernachtung 19 / 29“, „Übernachtung: … w · … m“ und „Nächte: …“ filtern alle auf „Angemeldet mit Übernachtung“. Bisher waren nach dem Antippen alle drei markiert, jetzt nur die angetippte.
+
 ## 0.45.0 – Dezember 2026
 
 **Datenbank-Migration 0041** (wird beim Update von selbst angewendet).
