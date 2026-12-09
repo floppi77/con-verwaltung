@@ -8,7 +8,7 @@ Wer anderen die Con-Verwaltung zum Ausprobieren zeigen will – auch die Admin-S
 - **Nichts lässt sich kaputt-konfigurieren:** Der Demo-Admin darf fast alles ausprobieren – Cons anlegen, Anmeldung und Pinnwand einrichten, Anmeldungen zusagen, Zimmer verteilen, Rundmails schreiben. Gesperrt sind:
   - Cons löschen, archivieren, als Entwurf schalten oder veröffentlichen.
   - Name und Farbschema der Instanz ändern; E-Mail-Versand speichern.
-  - Admins anlegen oder löschen; Passwort, Benutzername, Zwei-Faktor und Admin-Zugang zurücksetzen.
+  - Admins anlegen oder löschen; Passwort, Benutzername und Zwei-Faktor ändern.
   - Teilnehmer-Konten verwalten, das Archiv löschen, das Protokoll einstellen, Updates ausblenden, Feedback senden.
   - In einer Con: Orga-Links anlegen oder löschen, Module ein- und ausschalten, Datenschutz-Löschungen.
 
