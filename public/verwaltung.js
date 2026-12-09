@@ -357,7 +357,7 @@ function secGeneral() {
       regStatusLine(),
       regLink(),
       el('div', { class: 'stat' }, total
-        ? [c.pending ? toRegs(pers(c.pending) + ' eingegangen', 'pending') : null, toRegs(pers(c.confirmed || 0) + ' bestätigt', 'confirmed'), toRegs(pers(c.waitlist || 0) + ' auf der Warteliste', 'waitlist'), c.ghost ? toRegs(pers(c.ghost) + ' geghostet', 'ghost') : null, c.cancelled ? toRegs(pers(c.cancelled) + ' storniert', 'cancelled') : null]
+        ? [c.pending ? toRegs(pers(c.pending) + ' zu entscheiden', 'pending') : null, toRegs(pers(c.confirmed || 0) + ' zugesagt', 'confirmed'), toRegs(pers(c.waitlist || 0) + ' auf der Warteliste', 'waitlist'), c.ghost ? toRegs(pers(c.ghost) + ' geghostet', 'ghost') : null, c.cancelled ? toRegs(pers(c.cancelled) + ' storniert', 'cancelled') : null]
         : el('span', { text: 'Noch keine Anmeldungen' }))),
     // 2. Wann
     card('Zeitraum',
@@ -711,7 +711,7 @@ function loadList(force) {
     .catch(e => { listErr = e.message; throw e; }).finally(() => { listLoading = null; render(); });
   return listLoading;
 }
-const ST = { pending: ['Eingegangen', 'draft'], confirmed: ['Angemeldet', 'active'], waitlist: ['Warteliste', 'draft'], ghost: ['Geghostet', 'ghost'], cancelled: ['Storniert', 'cancelled'] };
+const ST = { pending: ['Zu entscheiden', 'draft'], confirmed: ['Zugesagt', 'active'], waitlist: ['Warteliste', 'draft'], ghost: ['Geghostet', 'ghost'], cancelled: ['Storniert', 'cancelled'] };
 const DIET = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
 const plus1 = d => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
 const whenTxt = ms => new Date(ms).toLocaleString('de-DE', { timeZone: list.timeZone, weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -740,9 +740,9 @@ function secRegs() {
   const S = list.summary, regs = list.registrations;
   const q = regQuery.trim().toLowerCase();
   const filters = [
-    ['active', 'Eingegangen, angemeldet, Warteliste', r => r.status === 'pending' || r.status === 'confirmed' || r.status === 'waitlist'],
-    ['pending', 'Eingegangen – noch keine Zusage', r => r.status === 'pending'],
-    ['confirmed', 'Angemeldet', r => r.status === 'confirmed'],
+    ['active', 'Zu entscheiden, zugesagt, Warteliste', r => r.status === 'pending' || r.status === 'confirmed' || r.status === 'waitlist'],
+    ['pending', 'Zu entscheiden – noch keine Zusage oder Warteliste', r => r.status === 'pending'],
+    ['confirmed', 'Zugesagt', r => r.status === 'confirmed'],
     ['waitlist', 'Warteliste', r => r.status === 'waitlist'],
     ['open', 'Noch nicht bezahlt', r => r.status === 'confirmed' && !r.paidMs && r.amount > 0],
     ...(regs.some(r => r.refund) ? [['refund', 'Rückzahlung offen', r => r.refund && (r.refund.state === 'due' || r.refund.state === 'open' || r.refund.state === 'late')]] : []),
@@ -752,42 +752,54 @@ function secRegs() {
       ['uninvited', 'Ohne Einladung', r => !r.invited && r.status !== 'cancelled']] : []),
     ['allergy', 'Mit Allergie', r => r.status !== 'cancelled' && r.persons.some(p => p.allergies)],
     ['noroom', 'Ohne Zimmer', r => r.status === 'confirmed' && r.persons.some(p => p.stay === 'night' && !p.lodgingId)],
-    ['night', 'Angemeldet mit Übernachtung', r => r.status === 'confirmed' && r.persons.some(p => p.stay === 'night')],
-    ['day', 'Angemeldet als Tagesgast', r => r.status === 'confirmed' && r.persons.some(p => p.stay !== 'night')],
-    ['meals', 'Angemeldet mit Essen', r => r.status === 'confirmed' && r.persons.some(p => p.meals)],
+    ['night', 'Zugesagt mit Übernachtung', r => r.status === 'confirmed' && r.persons.some(p => p.stay === 'night')],
+    ['day', 'Zugesagt als Tagesgast', r => r.status === 'confirmed' && r.persons.some(p => p.stay !== 'night')],
+    ['meals', 'Zugesagt mit Essen', r => r.status === 'confirmed' && r.persons.some(p => p.meals)],
     ['ghost', 'Geghostet', r => r.status === 'ghost'],
     ['cancelled', 'Storniert', r => r.status === 'cancelled'],
     ['all', 'Alle', () => true],
   ];
   if (!regFilter) regFilter = 'active'; // Standard: alles außer storniert/geghostet (Neues steht oben)
-  // Mehrere Kacheln können denselben Filter haben (z. B. drei für „mit Übernachtung“): Schlüssel „night:naechte“ filtert wie „night“, markiert aber nur die angetippte Kachel
-  const base = regFilter.split(':')[0];
-  const f = filters.find(x => x[0] === base) || filters[0];
+  const f = filters.find(x => x[0] === regFilter) || filters[0], base = f[0];
   let shown = regs.filter(f[2]).filter(r => !q || (r.ref + ' ' + r.email + ' ' + r.persons.map(fullName).join(' ')).toLowerCase().includes(q));
   // Warteliste in Anmelde-Reihenfolge (älteste zuerst), sonst neueste zuerst
   shown = regFilter === 'waitlist' ? shown.sort((a, b) => a.createdMs - b.createdMs) : shown.sort((a, b) => b.createdMs - a.createdMs);
-  // Zahl oben antippen = Liste danach filtern (nochmal = wieder Standard)
-  const chip = (t, key, cls) => statChip(t, regFilter === key, () => { regFilter = regFilter === key ? 'active' : key; render(); }, cls);
+  // Filter antippen = Liste danach filtern (nochmal = wieder Standard); die Zahl zählt Anmeldungen wie die Liste darunter
+  const count = key => { const x = filters.find(y => y[0] === key); return x ? regs.filter(x[2]).length : 0; };
+  const fchip = (key, label, opts = {}) => {
+    const n = count(key);
+    if (!n && !opts.always && regFilter !== key) return null;
+    return el('button', { type: 'button', class: 'fchip' + (regFilter === key ? ' on' : '') + (opts.attention && n ? ' attention' : ''), 'aria-pressed': String(regFilter === key),
+      'aria-label': label.replace(/^\W+\s*/u, '') + ': ' + n + (n === 1 ? ' Anmeldung' : ' Anmeldungen') + (regFilter === key ? ' – angetippt: wieder alle zeigen' : ''), onclick: () => { regFilter = regFilter === key ? 'active' : key; render(); } },
+      el('span', { text: label }), el('span', { class: 'n', text: String(n) }));
+  };
+  const frow = (label, ...chips) => { const c = chips.filter(Boolean); return c.length ? el('div', { class: 'frow' }, el('span', { class: 'frow-l', text: label }), el('div', { class: 'fchips' }, c)) : null; };
+  // Überblick: nur Zahlen (Personen), nichts zum Antippen
+  const tile = (label, value, detail, cls) => el('div', { class: 'kpi' + (cls ? ' ' + cls : '') }, el('span', { class: 'kpi-l', text: label }), el('b', { class: 'kpi-v', text: value }), detail ? el('span', { class: 'kpi-d', text: detail }) : null);
+  const nightCount = regs.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night').length;
+  const showGender = S.genders && (S.genders.m || S.genders.w || S.genders.d || (S.genders.unknown && list.askGender !== false));
+  const genderTxt = showGender && !(list.askGender === false && !(S.genders.m || S.genders.w || S.genders.d))
+    ? [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? S.genders.unknown + ' ohne Angabe' : ''].filter(Boolean) : [];
+  const nightDetail = genderTxt.concat(S.smokers ? [S.smokers + ' Raucher'] : []).join(' · ');
+  const perList = (ds, nums) => ds.map((d, i) => fmtDate(d).split(',')[0] + ' ' + nums[i]).join(' · ');
   const search = el('input', { type: 'search', id: 'reg-q', placeholder: 'Name, E-Mail oder Nummer', value: regQuery, 'aria-label': 'Anmeldungen durchsuchen',
     oninput: e => { regQuery = e.target.value; render(); } });
   return el('div', { class: 'vw-sec' },
     el('div', { class: 'card vw-sec' },
-      el('div', { class: 'stat' },
-        S.persons.pending ? chip(pers(S.persons.pending) + ' eingegangen – Zusage oder Warteliste fehlt', 'pending', 'allergy') : null,
-        chip(pers(S.persons.confirmed) + ' angemeldet', 'confirmed'),
-        list.nightPlaces ? chip('Übernachtung ' + list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night').length + ' / ' + list.nightPlaces, 'night') : null,
-        // Geschlecht nicht abgefragt und nichts gespeichert: keine „0 w · 0 m · 12 ohne Angabe“
-        S.genders && (S.genders.m || S.genders.w || S.genders.d || (S.genders.unknown && list.askGender !== false) || S.smokers) ? chip('Übernachtung: ' + (list.askGender === false && !(S.genders.m || S.genders.w || S.genders.d) ? [] : [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? S.genders.unknown + ' ohne Angabe' : '']).concat(S.smokers ? S.smokers + ' Raucher' : '').filter(Boolean).join(' · '), 'night:personen') : null,
-        chip(pers(S.persons.waitlist) + ' auf der Warteliste', 'waitlist'),
-        S.persons.ghost ? chip(pers(S.persons.ghost) + ' geghostet', 'ghost') : null,
-        list.nights.length ? chip('Nächte: ' + list.nights.map((n, i) => fmtDate(n).split(',')[0] + ' ' + S.perNight[i]).join(' · '), 'night:naechte') : null,
-        S.perDay.some(Boolean) ? chip('Tagesgäste: ' + list.days.map((d, i) => fmtDate(d).split(',')[0] + ' ' + S.perDay[i]).join(' · '), 'day') : null,
-        S.meals.total ? chip('Essen ' + S.meals.total + ' (veg. ' + S.meals.veg + ', vegan ' + S.meals.vegan + ')', 'meals') : null,
-        S.noRoom ? chip(S.noRoom + ' ohne Zimmer', 'noroom') : null,
-        S.helpers ? chip(S.helpers + ' Helfer', 'helper') : null,
-        S.allergies ? chip('🌾 ' + S.allergies + ' mit Allergie', 'allergy', 'allergy') : null,
-        chip('Bezahlt ' + euroTxt(S.money.paid) + ' von ' + euroTxt(S.money.due) + (S.money.openCount ? ' · ' + S.money.openCount + ' offen' : ''), 'open')),
-      help('Zahl antippen: Die Liste unten zeigt nur diese Anmeldungen. Nochmal antippen zeigt wieder alle.'),
+      el('h3', { class: 'sub-h', text: 'Überblick' }),
+      el('div', { class: 'kpis' },
+        tile('Zugesagt', pers(S.persons.confirmed), [S.persons.pending ? S.persons.pending + ' zu entscheiden' : '', S.persons.waitlist ? S.persons.waitlist + ' auf der Warteliste' : ''].filter(Boolean).join(' · ')),
+        list.nightPlaces || nightCount ? tile('Übernachtung', list.nightPlaces ? nightCount + ' / ' + list.nightPlaces : String(nightCount), nightDetail) : null,
+        list.nights.length ? tile('Nächte', perList(list.nights, S.perNight), null, 'kpi-wide') : null,
+        S.perDay.some(Boolean) ? tile('Tagesgäste', perList(list.days, S.perDay), null, 'kpi-wide') : null,
+        S.meals.total ? tile('Essen', String(S.meals.total), 'veg. ' + S.meals.veg + ' · vegan ' + S.meals.vegan) : null,
+        tile('Bezahlt', euroTxt(S.money.paid), 'von ' + euroTxt(S.money.due) + (S.money.openCount ? ' · ' + S.money.openCount + ' offen' : ''))),
+      el('h3', { class: 'sub-h', text: 'Liste filtern' }),
+      el('div', { class: 'frows' },
+        frow('Stand', fchip('pending', 'Zu entscheiden', { attention: true }), fchip('confirmed', 'Zugesagt', { always: true }), fchip('waitlist', 'Warteliste'), fchip('ghost', 'Geghostet'), fchip('cancelled', 'Storniert')),
+        frow('Zu erledigen', fchip('open', 'Nicht bezahlt', { attention: true }), fchip('noroom', 'Ohne Zimmer', { attention: true }), fchip('refund', 'Rückzahlung offen', { attention: true })),
+        frow('Wer', fchip('night', 'Übernachtung'), fchip('day', 'Tagesgäste'), fchip('meals', 'Mit Essen'), fchip('helper', 'Helfer'), fchip('allergy', '🌾 Allergie'))),
+      help('Antippen zeigt unten nur diese Anmeldungen, nochmal antippen wieder alle. Die Zahlen bei den Filtern zählen Anmeldungen, der Überblick zählt Personen. Weitere Filter (z. B. mit oder ohne Einladung) in der Auswahl über der Liste.'),
       list.accessOpen && mods().konten ? el('div', { class: 'warn', role: 'note' }, el('span', { text: list.accessOpen + (list.accessOpen === 1 ? ' bezahlte Anmeldung hat' : ' bezahlte Anmeldungen haben') + ' noch keinen Pinnwand-Zugang (von vor den Konten). ' }),
         el('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: list.mailReady ? null : true, onclick: async e => {
           if (!confirm('Allen ' + list.accessOpen + ' bezahlten Anmeldungen ohne Zugang jetzt die Zugangs-Mail schicken (Benutzername + Link zum Passwort-Festlegen)?')) return;

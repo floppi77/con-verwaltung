@@ -569,7 +569,7 @@ export async function regCsv(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const [s, d] = await Promise.all([loadRegSettings(env, con), loadAll(env, con)]);
   const reg = new Map(d.regs.map(r => [r.id, r])), typeName = new Map(d.types.map(t => [t.id, t.name])), roomLabel = new Map(d.rooms.map(r => [r.id, r.label]));
-  const ST: Record<string, string> = { confirmed: 'angemeldet', waitlist: 'Warteliste', ghost: 'geghostet', cancelled: 'storniert' };
+  const ST: Record<string, string> = { pending: 'zu entscheiden', confirmed: 'zugesagt', waitlist: 'Warteliste', ghost: 'geghostet', cancelled: 'storniert' };
   const qSlots = (await signupPolls(env, con, false)).flatMap(q => q.slots.map(x => ({ id: x.id, label: q.title + ': ' + x.label })));
   const DI: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
   const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };

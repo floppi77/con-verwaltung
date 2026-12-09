@@ -101,7 +101,7 @@ it('Anmeldung 9c: Liste mit Summen, Nachrücken durch die Orga (mit Mail), Ghost
   expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // BOM, damit Excel UTF-8 erkennt
   const csv = new TextDecoder().decode(bytes);
   expect(csv).toContain('Nummer;Status;Angemeldet am;Vorname');
-  expect(csv).toContain('WI-0002;angemeldet;');
+  expect(csv).toContain('WI-0002;zugesagt;');
   expect(csv).toContain('Helfer – frei');
   expect(csv).toContain('WI-0003;geghostet;');
   expect((await raw(C + 'orga/anmeldung/csv')).status).toBe(401);

@@ -218,9 +218,9 @@ def build():
         '(mit „ändern“) und was noch fehlt; erst dort „Jetzt verschicken“.',
     ])
     y = sub(y, 'Anmeldungen bearbeiten – in drei Schritten', 40 * mm)
-    y = step(y, 1, 'Eingegangen',
+    y = step(y, 1, 'Zu entscheiden',
              'Wer sich anmeldet, bekommt nur eine <b>Eingangsbestätigung</b> (ohne Zahlungsinfos). In <b>Teilnehmende › Anmeldungen</b> steht die '
-             'Anmeldung unter „Eingegangen“. Allergien sind mit <b>„Allergie!“</b> (Ähren-Symbol) markiert.')
+             'Anmeldung unter „Zu entscheiden“. Allergien sind mit <b>„Allergie!“</b> (Ähren-Symbol) markiert.')
     y = step(y, 2, 'Zusage oder Warteliste',
              'Links anhaken, wer kommen kann, dann <b>„Zusage + Zahlungsaufforderung“</b>; wer nicht mehr passt: <b>„Warteliste + Entschuldigung“</b>. '
              'Die Texte sind vorausgefüllt und lassen sich als <b>Textbaustein</b> speichern. <b>{Zahlung}</b> setzt Betrag, Verwendungszweck '
@@ -233,8 +233,8 @@ def build():
         '<b>Stornoregel</b> (Anmeldung › „Kostenlos stornieren bis“, dazu „Danach gilt“): steht auf der Anmeldeseite, in Zusage, Zahlungsbestätigung und beim Stornieren. '
         'Storniert jemand nach dem Bezahlen, zeigt die Anmeldung <b>„Rückzahlung fällig“</b> (vor der Frist) bzw. „nach der Frist“; überweisen musst du selbst, dann '
         '<b>„Zurückgezahlt“</b> anhaken (auch Teilbetrag). Filter <b>„Rückzahlung offen“</b>.',
-        '<b>Briefsymbol neben jeder Anmeldung</b>: Mail an genau diese Person. <b>„Datenauskunft“</b> (nur Admins): alles zu der Person Gespeicherte (Art. 15 DSGVO), auch die Orga-Bemerkung – erst ansehen, dann verschicken. <b>Rundmail</b>: an alle Angemeldeten, alle, die noch nicht bezahlt haben, '
-        'die Warteliste oder alle Eingegangenen. Platzhalter wie <b>{Vorname}</b>, <b>{Nummer}</b>, <b>{Con-Datum}</b> werden eingesetzt; '
+        '<b>Briefsymbol neben jeder Anmeldung</b>: Mail an genau diese Person. <b>„Datenauskunft“</b> (nur Admins): alles zu der Person Gespeicherte (Art. 15 DSGVO), auch die Orga-Bemerkung – erst ansehen, dann verschicken. <b>Rundmail</b>: an alle Zugesagten, alle, die noch nicht bezahlt haben, '
+        'die Warteliste oder „Zu entscheiden“. Platzhalter wie <b>{Vorname}</b>, <b>{Nummer}</b>, <b>{Con-Datum}</b> werden eingesetzt; '
         'fehlt ein Wert, geht nichts raus und du bekommst eine Meldung. <b>„Mailvorschau ansehen“</b> zeigt die Mail vorher mit einer Beispielperson.',
         'Absage: <b>„Stornieren“</b> (Zimmer werden frei). Nachrücken von der Warteliste: anhaken und Zusage schicken, oder <b>„Nachrücken lassen“</b>.',
     ])

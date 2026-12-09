@@ -21,10 +21,10 @@ export const MAILING_BATCH = 10;
 const STALE_MS = 10 * 60e3, MAX_TRIES = 3, MAX_RECIPIENTS = 1000;
 export const AUDIENCES = {
   confirmed: 'Alle Angemeldeten',
-  unpaid: 'Angemeldete, die noch nicht bezahlt haben',
+  unpaid: 'Zugesagte, die noch nicht bezahlt haben',
   waitlist: 'Warteliste',
-  all: 'Angemeldete und Warteliste',
-  pending: 'Eingegangen (noch keine Zusage oder Warteliste)',
+  all: 'Zugesagte und Warteliste',
+  pending: 'Zu entscheiden (noch keine Zusage oder Warteliste)',
 } as const;
 /** Mails aus der Anmeldeliste (ausgewählte Anmeldungen): Zusage mit Zahlungsaufforderung bzw. Warteliste. */
 export const DECISIONS = { zusage: 'Zusage mit Zahlungsaufforderung', warteliste: 'Warteliste (Absage)' } as const;
@@ -127,7 +127,7 @@ export async function decide(req: Request, env: Env, con: ConRow) {
   const byId = new Map(all.results.map(r => [r.id, r]));
   const allowed = decision === 'zusage' ? ['pending', 'waitlist', 'ghost'] : ['pending'];
   const regs = ids.map(id => byId.get(id)).filter((r): r is Reg => !!r && allowed.includes(r.status));
-  if (!regs.length) fail(409, decision === 'zusage' ? 'Keine der ausgewählten Anmeldungen wartet noch auf eine Zusage.' : 'Auf die Warteliste kommen nur eingegangene Anmeldungen.');
+  if (!regs.length) fail(409, decision === 'zusage' ? 'Keine der ausgewählten Anmeldungen wartet noch auf eine Zusage.' : 'Auf die Warteliste kommen nur Anmeldungen, über die noch zu entscheiden ist.');
   const mail = !!(await mailCfg(env)), origin = new URL(req.url).origin, s = await withTexts(env, con, await loadRegSettings(env, con), origin), kind = decision as Kind;
   const subject = mail ? line(b.subject, 120, 'einen Betreff') : '', body = mail ? multiline(b.body, 8000) : '';
   if (mail && !body.trim()) fail(400, 'Bitte einen Text schreiben.');
