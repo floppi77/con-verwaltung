@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.45.0 – Dezember 2026
+
+**Datenbank-Migration 0041** (wird beim Update von selbst angewendet).
+
+- **Demo-Modus für eine eigene Demo-Instanz** (Anleitung: [docs/Demo.md](docs/Demo.md)). Ist auf einer Instanz das Cloudflare-Secret `DEMO_MODE` gesetzt, dann:
+  - Besucher melden sich mit **„Als Demo-Admin ausprobieren“** ohne Passwort als Admin an.
+  - Alles, was die Demo kaputt machen könnte, dürfen nur echte Admins: Cons löschen, archivieren oder veröffentlichen, Admins, Passwörter, Name, Farbschema, E-Mail-Versand, Orga-Links und Module.
+  - Mails gehen nicht raus, sondern landen im **Demo-Postausgang**.
+  - Nach „Demo-Daten anlegen“ entsteht jede Nacht eine frische, gerade laufende Demo-Con mit Anmeldungen, Zimmern, Spieltischen, Spielen und Flohmarkt. Der Orga-Link bleibt dabei immer gleich.
+  - Ohne das Secret ändert sich nichts.
+
 ## 0.44.0 – Dezember 2026
 
 **Datenbank-Migration 0040** (wird beim Update von selbst angewendet).

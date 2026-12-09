@@ -160,6 +160,9 @@ const tableActions: Record<string, HId> = {
 const QUIET = new Set(['identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/keys/show', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/vergessen']);
 
 /** Alles unter /api/c/<kürzel>/… */
+/** Feste Adressen einer Con (für den Test der Demo-Sperrliste). */
+export const conRouteKeys = () => Object.keys(plain);
+
 export async function handleConApi(req: Request, env: Env, url: URL, slug: string, rest: string): Promise<Response> {
   const con = await loadCon(env, slug);
   // Ausgeschaltetes Modul: Adressen antworten nicht (Daten bleiben erhalten)

@@ -1,9 +1,10 @@
 import type { Env } from './env';
 import type { Module, Scope } from './module';
 import { protokoll } from './module/protokoll/protokoll';
+import { demo } from './demo/demo';
 
 /** Angemeldete Module (Reihenfolge = Reihenfolge der Hüllen von außen nach innen). Siehe module.ts. */
-export const MODULES: Module[] = [protokoll];
+export const MODULES: Module[] = [demo, protokoll]; // demo zuerst: gesperrte Anfragen im Demo-Modus kommen gar nicht erst an
 
 /** Eigene Adresse eines Moduls (Instanz), z. B. 'GET /api/admin/protokoll'. */
 export const moduleRoute = (key: string) => { for (const m of MODULES) if (m.api?.[key]) return m.api[key]; return undefined; };

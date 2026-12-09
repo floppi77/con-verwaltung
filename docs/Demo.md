@@ -1,0 +1,40 @@
+# Demo-Instanz
+
+Wer anderen die Con-Verwaltung zum Ausprobieren zeigen will – auch die Admin-Seite –, richtet dafür eine **eigene Instanz** ein (wie jede andere über den Deploy-Knopf, siehe [README](../README.md)) und schaltet dort den **Demo-Modus** ein. Auf allen anderen Instanzen ist der Demo-Modus aus und ändert nichts.
+
+## Was der Demo-Modus macht
+
+- **„Als Demo-Admin ausprobieren“:** Oben auf jeder Seite steht ein Hinweis „Demo – alles hier ist öffentlich …“ mit diesem Knopf. Ein Klick meldet als Admin an, ganz ohne Passwort. Die Sitzung gilt 12 Stunden.
+- **Nichts lässt sich kaputt-konfigurieren:** Der Demo-Admin darf fast alles ausprobieren – Cons anlegen, Anmeldung und Pinnwand einrichten, Anmeldungen zusagen, Zimmer verteilen, Rundmails schreiben. Gesperrt sind:
+  - Cons löschen, archivieren, als Entwurf schalten oder veröffentlichen.
+  - Name und Farbschema der Instanz ändern; E-Mail-Versand speichern.
+  - Admins anlegen oder löschen; Passwort, Benutzername, Zwei-Faktor und Admin-Zugang zurücksetzen.
+  - Teilnehmer-Konten verwalten, das Archiv löschen, das Protokoll einstellen, Updates ausblenden, Feedback senden.
+  - In einer Con: Orga-Links anlegen oder löschen, Module ein- und ausschalten, Datenschutz-Löschungen.
+
+  Versucht man es trotzdem, kommt der Hinweis „Das geht in der Demo nicht“. Der echte Admin (mit Passwort) darf weiterhin alles.
+- **Keine Mail geht raus:** Alles, was verschickt würde (Bestätigungen, Zusagen, Rundmails, Testmails), landet im **📬 Postausgang** oben in der Hinweisleiste – sichtbar für Demo-Admin und Admin.
+- **Demo-Daten, jede Nacht frisch:** Eine laufende Demo-Con („Demo-Con“, gestern bis übermorgen) mit Anmeldungen, Zimmern, Tarifen, Spieltischen, Dauerspiel, mitgebrachten Spielen, Wunschspielen, Flohmarkt und Mitteilungen; dazu ein Entwurf für den Sommer. Jede Nacht ab 4 Uhr wird alles neu angelegt, mit Terminen passend zum Tag. Dabei werden **alle** Cons, Anmeldungen, Pinnwand-Personen, Konten und der Postausgang ersetzt. Admins, Name, Farbschema und andere Einstellungen der Instanz bleiben.
+- **Orga-Link:** Die Demo-Con hat immer denselben Orga-Link: `…/c/demo?admin=demo-orga-zum-ausprobieren`. Er bleibt nach jedem Zurücksetzen gleich und lässt sich weitergeben. Der echte Admin kopiert ihn oben mit „🔗 Orga-Link kopieren“.
+
+## Einschalten
+
+1. Instanz auf den aktuellen Stand bringen (Version 0.45.0 oder neuer; siehe [Update.md](Update.md)).
+2. Im [Cloudflare-Dashboard](https://dash.cloudflare.com/) › **Workers & Pages** › die Demo-Instanz › **Settings › Variables and Secrets** › **Add**:
+   - Type: **Secret**
+   - Name: `DEMO_MODE`
+   - Value: `1`
+
+   Speichern (**Deploy**). Als Secret bleibt der Schalter auch nach jedem „Update holen“ erhalten.
+3. Die Instanz öffnen und als Admin anmelden. Oben steht jetzt die Demo-Leiste mit **„Demo-Daten anlegen“**. Ein Klick ersetzt alle bisherigen Cons der Instanz durch die Demo-Daten. Das geht nicht rückgängig – vorher gebrauchte Orga-Links funktionieren danach nicht mehr.
+4. Ab jetzt setzt sich die Demo jede Nacht selbst zurück. Mit „Demo jetzt zurücksetzen“ geht es sofort.
+
+## Ausschalten
+
+Das Secret `DEMO_MODE` löschen (oder auf `0` setzen). Die Demo-Daten bleiben dann einfach stehen und werden nicht mehr zurückgesetzt; Cons lassen sich wie gewohnt löschen.
+
+## Gut zu wissen
+
+- Alles in der Demo ist öffentlich: Jeder kann sehen, was andere eingetragen haben – bis zur nächsten Nacht.
+- Der Demo-Admin taucht nicht in der Admin-Liste auf und kann sich nie mit Passwort anmelden.
+- Für Entwickler: Die Liste der erlaubten und gesperrten Adressen steht in `src/demo/demo.ts`. Ein Test prüft, dass jede Adresse der Instanz eingeordnet ist – eine neue Admin-Funktion muss dort bewusst landen.

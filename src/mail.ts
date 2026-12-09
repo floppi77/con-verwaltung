@@ -5,6 +5,7 @@ import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { type ConRow, type PersonRow, logStmt, personOf } from './con';
 import { strongPin, pinHash } from './rules';
 import { findPerson, publicPerson } from './module/pinnwand/people';
+import { DEMO_MAIL, demoOutbox, isDemo } from './demo/demo-basis';
 import { DEFAULT_PER_DAY, MAIL_KINDS, type MailCfg, MailError, type MailKind, deliver, openSecret, parseCfg, sealSecret } from './mailsend';
 
 /**
@@ -17,6 +18,7 @@ const RESET_MS = 30 * 60e3;
 
 /** Eingestellter Versandweg (null = noch nicht eingerichtet). Alte Einstellung {url, secret} = Google Apps Script. */
 export async function mailCfg(env: Env): Promise<MailCfg | null> {
+  if (isDemo(env)) return DEMO_MAIL; // Demo: nie der echte Versandweg – alles landet im Demo-Postausgang
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'mail'").first<{ value: string }>();
   return parseCfg(r?.value);
 }
@@ -31,13 +33,14 @@ async function heloName(env: Env) {
 }
 /** Mit einer Einstellung verschicken (Fehler mit Hinweis für den Admin). */
 async function deliverWith(env: Env, c: MailCfg, to: string, subject: string, body: string) {
+  if (isDemo(env)) { await demoOutbox(env, to, subject, body); return; }
   const secret = c.kind === 'appsscript' ? '' : await openSecret(env.SETUP_CODE, c.enc);
   await deliver(c, secret, { to, subject, body }, { helo: await heloName(env) });
 }
 /** Testadressen (…@irgendwas.invalid, RFC 2606) bekommen nie eine echte Mail – z. B. Testdaten (tools/testdaten). */
 export const isTestAddress = (to: string) => /\.invalid$/i.test(String(to).trim());
 export async function sendMail(env: Env, to: string, subject: string, body: string) {
-  if (isTestAddress(to)) { // gilt als verschickt; das Tageskontingent (vorher gezählt) bekommt den Platz zurück
+  if (isTestAddress(to) && !isDemo(env)) { // gilt als verschickt (in der Demo: in den Postausgang); das Tageskontingent (vorher gezählt) bekommt den Platz zurück
     await env.DB.prepare('UPDATE lockouts SET fails = MAX(0, fails - 1), locked_until = CASE WHEN fails - 1 < ? THEN 0 ELSE locked_until END WHERE key = ?')
       .bind(await mailPerDay(env), dayKey()).run();
     return;

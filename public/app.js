@@ -6,7 +6,7 @@ const store = {
   get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* privates Fenster */ } },
 };
-let status = null, cons = [], adminToken = store.get(KEY_ADMIN), archiveMonths = 0;
+let status = null, cons = [], adminToken = store.get(KEY_ADMIN), archiveMonths = 0, demoAdmin = false; // demoAdmin: Besucher-Admin der Demo-Instanz (eingeschränkt)
 
 /* ---------- Helfer ---------- */
 function el(tag, attrs, ...kids) {
@@ -156,6 +156,7 @@ function adminActions(c) {
   const setStatus = async (status, msg) => { try { await api('cons/status', { slug: c.slug, status }); toast(msg); await load(); } catch (e) { toast(e.message); } };
   const row = el('div', { class: 'row', style: 'justify-content:flex-start;margin-top:6px;gap:6px' });
   row.append(b('Verwaltung', () => { location.href = '/c/' + c.slug + '/verwaltung'; }, 'btn-soft'));
+  if (demoAdmin) return row; // Demo: Status ändern und Löschen gehen nur für den echten Admin
   if (c.status === 'draft') row.append(b('Veröffentlichen', () => setStatus('active', 'Für alle sichtbar.'), 'btn-soft'));
   if (c.status === 'active') row.append(b('Als Entwurf', () => setStatus('draft', 'Nur noch für Admin und Orga sichtbar.')), b('Archivieren', () => setStatus('archived', 'Archiviert – nur noch für Admins sichtbar.')));
   if (c.status === 'archived') row.append(b('Wieder aktiv', () => { if (c.lastDay < today() && !confirm('„' + c.name + '“ wieder für alle sichtbar machen? Sie wird dann nicht mehr automatisch archiviert – das machst du später selbst.')) return; setStatus('active', 'Wieder aktiv – für alle sichtbar.'); }));
@@ -184,10 +185,10 @@ function renderHome(main) {
     ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts, null, 'Keine Entwürfe. Eine neue Con ist zuerst ein Entwurf – nur Admin und Orga sehen sie, bis du sie veröffentlichst.') : []),
     ...sec('Vergangene Cons', past, null, 'Gerade keine. Nach dem Ende bleibt eine Con hier noch eine Woche für alle sichtbar, dann wird sie archiviert.'),
     ...(admin ? sec('Archivierte Cons (nur für Admins sichtbar)', archived, null, 'Noch keine. Eine Woche nach dem Ende wird eine Con automatisch archiviert – oder vorher hier mit „Archivieren“. Alle anderen sehen dann nur noch, dass sie vorbei ist.') : []),
-    admin ? archiveDeleteCard() : null,
+    admin && !demoAdmin ? archiveDeleteCard() : null,
     admin ? mailCard() : null,
-    admin ? nameCard() : null,
-    admin ? themeCard() : null,
+    admin && !demoAdmin ? nameCard() : null,
+    admin && !demoAdmin ? themeCard() : null,
   ].filter(Boolean);
   main.replaceChildren(...nodes);
 }
@@ -197,6 +198,7 @@ const UPSTREAM = 'floppi77/con-verwaltung';
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 function updateCard() {
   const box = el('div', { class: 'note', style: 'margin-top:14px;display:grid;gap:10px', hidden: true });
+  if (demoAdmin) return box; // Demo-Besucher: Updates sind Sache des echten Admins
   const a = (href, text, cls) => el('a', { href, target: '_blank', rel: 'noopener', text, class: cls || null });
   const WF = '.github/workflows/update-holen.yml';
   Promise.all([
@@ -771,7 +773,9 @@ function route() {
 async function load() {
   try {
     status = await api('status');
-    if (adminToken && status.setupDone && !(await api('admin/me')).admin) { adminToken = ''; store.set(KEY_ADMIN, ''); }
+    const me = adminToken && status.setupDone ? await api('admin/me') : null;
+    if (me && !me.admin) { adminToken = ''; store.set(KEY_ADMIN, ''); }
+    demoAdmin = !!(me && me.demo);
     const cr = status.setupDone ? await api('cons') : { cons: [] };
     cons = cr.cons; archiveMonths = cr.archiveDeleteMonths || 0;
     $('title').textContent = status.instanceName || 'Con-Verwaltung';

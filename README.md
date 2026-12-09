@@ -25,6 +25,8 @@ Für neue Admins (Bedienung von der ersten Anmeldung bis nach der Con): **[Anlei
 6. **Aushang und Orga-Hinweise** drucken oder als PDF sichern: Verwaltung › Pinnwand › „Aushang & Orga-Hinweise“ (das Skript `druck/build_pdfs.py` geht weiterhin).
 7. **Updates:** Zeigt die Startseite „Neue Version verfügbar“: auf GitHub in deinem Projekt **Actions › „Update holen“ › „Run workflow“**. Cloudflare veröffentlicht danach von selbst; Daten, Einstellungen und eigene Bilder bleiben. Anleitung: [docs/Update.md](docs/Update.md), Änderungen: [CHANGELOG.md](CHANGELOG.md).
 
+Zum Herzeigen: Eine eigene Instanz mit **Demo-Modus** lässt Besucher ohne Passwort als Admin ausprobieren – ohne dass etwas kaputtgeht. Dazu gibt es Demo-Daten, die jede Nacht frisch angelegt werden. Anleitung: [docs/Demo.md](docs/Demo.md).
+
 Hinweise: Kosten im Free-Plan 0 €. Über den Knopf liegt die Datenbank nicht fest in der EU (Cloudflare wählt den Standort nach Nähe); wer das braucht, legt die Datenbank vorher von Hand mit `wrangler d1 create con-verwaltung --jurisdiction=eu` an.
 
 ## Aufbau
@@ -32,7 +34,7 @@ Hinweise: Kosten im Free-Plan 0 €. Über den Knopf liegt die Datenbank nicht f
 | Teil | Ort |
 | --- | --- |
 | Oberfläche (statisch, PWA) | `public/` – direkt von Cloudflare ausgeliefert, kostenlos |
-| API | `src/` – Worker, nur für `/api/*`. Kern direkt in `src/` (Cons, Admins, Mail, Rechte, Modulsystem), je Modul ein Ordner `src/module/<modul>/` (pinnwand, chat, spiele, flohmarkt, statistik, anmeldung, konten, einladungen, rundmail, essen, selbstversorger, rezepte, protokoll) |
+| API | `src/` – Worker, nur für `/api/*`. Kern direkt in `src/` (Cons, Admins, Mail, Rechte, Modulsystem), je Modul ein Ordner `src/module/<modul>/` (pinnwand, chat, spiele, flohmarkt, statistik, anmeldung, konten, einladungen, rundmail, essen, selbstversorger, rezepte, protokoll); Demo-Modus in `src/demo/` |
 | Pinnwand-Skript | Quellen in `client/pinnwand/`: **Kern** (`00-kern.js`, `90-start.js` → `public/pinnwand.js`) und **Module mit fester Schnittstelle** (`modul-chat.js`, `modul-statistik.js`, `modul-essen.js`, `modul-spiele.js` → je `public/pinnwand-<modul>.js`). Ein Modul meldet sich mit `PinnwandModul.registrieren(id, ctx => ({…}))` an und sieht nur `ctx` (Werkzeuge, Schnittstelle, lesender Zustand, Aktionen); der Kern ruft es nur über die gemeldeten Funktionen auf. Der Kern lädt Module erst nach bestätigtem Zugang und nur, wenn sie an sind. `npm run build:pinnwand` baut, `npm run check:js` prüft Aktualität, Syntax und unbekannte Namen. |
 | Datenbank | D1, Schema in `migrations/` |
 | Live-Verbindung je Con | Durable Object `ConHub` (`src/module/pinnwand/hub.ts`, ab Phase 4) |

@@ -1,3 +1,4 @@
+import { isDemo } from './demo/demo-basis';
 import { defaultRegSettings } from './module/anmeldung/registration';
 import pkg from '../package.json';
 import type { Env } from './env';
@@ -36,6 +37,8 @@ interface AdminRow {
   id: number; username: string; owner: number; pw_hash: string; pw_salt: string; iterations: number;
   totp_secret: string; totp_pending: string; totp_last: number; totp_recovery: string;
   invite_hash: string; invite_expires: number; created_ms: number; created_by: number | null; last_login_ms: number;
+  /** Besucher-Admin der Demo (nur im Demo-Modus, siehe src/demo/) – nie mit Passwort anmeldbar */
+  demo?: number;
 }
 /** Angemeldeter Admin (Sitzung gehört zu einem noch vorhandenen Admin mit Passwort) – sonst null. */
 async function currentAdmin(req: Request, env: Env): Promise<(AdminRow & { tokenHash: string }) | null> {
@@ -86,7 +89,7 @@ const setupDone = async (env: Env) => !!(await env.DB.prepare('SELECT 1 AS ok FR
 /** Andere Anmeldungen dieses Admins beenden (diese bleibt). */
 const endOtherSessions = (env: Env, a: { id: number; tokenHash: string }) =>
   env.DB.prepare("DELETE FROM sessions WHERE kind = 'admin' AND COALESCE(admin_id, 1) = ? AND token_hash != ?").bind(a.id, a.tokenHash);
-const adminInfo = (a: AdminRow) => ({ id: a.id, username: a.username, owner: !!a.owner });
+const adminInfo = (a: AdminRow) => ({ id: a.id, username: a.username, owner: !!a.owner, ...(a.demo ? { demo: true } : {}) });
 /** Offene, noch gültige Einladung zum Link-Token. */
 async function inviteRow(env: Env, token: unknown): Promise<AdminRow | null> {
   const t = String(token ?? '').trim();
@@ -128,7 +131,7 @@ const isUniqueError = (e: unknown) => /UNIQUE constraint failed: cons\.slug/i.te
 const routes: Record<string, Handler> = {
   'GET /api/status': async (_req, env) => {
     const done = await setupDone(env);
-    return json({ version: VERSION, setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(await startTheme(env)) });
+    return json({ version: VERSION, setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });
   },
   /** Farbschema als CSS (Startseite; gleiche Farben wie bei den Cons). */
   'GET /api/theme.css': async (_req, _env, url) => new Response(themeCss(themeOf(url.searchParams.get('t'))), { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=86400' } }),
@@ -226,9 +229,9 @@ const routes: Record<string, Handler> = {
     if (!(await setupDone(env))) throw new ApiError(409, 'Diese Instanz ist noch nicht eingerichtet.');
     const user = String(b.username ?? '').trim().toLowerCase();
     let a: AdminRow | null;
-    if (user) a = await env.DB.prepare("SELECT * FROM admins WHERE username = ? AND pw_hash != ''").bind(user).first<AdminRow>();
+    if (user) a = await env.DB.prepare("SELECT * FROM admins WHERE username = ? AND pw_hash != '' AND demo = 0").bind(user).first<AdminRow>();
     else {
-      const { results } = await env.DB.prepare("SELECT * FROM admins WHERE pw_hash != '' LIMIT 2").all<AdminRow>();
+      const { results } = await env.DB.prepare("SELECT * FROM admins WHERE pw_hash != '' AND demo = 0 LIMIT 2").all<AdminRow>(); // Demo-Besucher zählt nicht
       if (results.length !== 1) throw new ApiError(400, 'Bitte deinen Benutzernamen eingeben.');
       a = results[0];
     }
@@ -369,7 +372,7 @@ const routes: Record<string, Handler> = {
   /* ---------- Weitere Admins (verwaltet der Haupt-Admin) ---------- */
   'GET /api/admin/admins': async (req, env) => {
     const me = await requireAdmin(req, env);
-    const { results } = await env.DB.prepare('SELECT * FROM admins ORDER BY owner DESC, username').all<AdminRow>();
+    const { results } = await env.DB.prepare('SELECT * FROM admins WHERE demo = 0 ORDER BY owner DESC, username').all<AdminRow>();
     const now = Date.now();
     return json({ me: adminInfo(me), admins: results.map(a => ({
       ...adminInfo(a), tfa: !!a.totp_secret, pending: !a.pw_hash, inviteValid: !!a.invite_hash && a.invite_expires > now,
@@ -584,6 +587,9 @@ async function copyRegistrationSetup(env: Env, fromId: string, toId: string, slu
   }
   return out;
 }
+
+/** Alle Adressen der Instanz (für den Test der Demo-Sperrliste). */
+export const apiRouteKeys = () => Object.keys(routes);
 
 export async function handleApi(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);

@@ -4,6 +4,8 @@ export interface Env {
   HUB: DurableObjectNamespace;
   /** Einrichtungscode (Secret). Ohne ihn ist keine Einrichtung möglich. */
   SETUP_CODE?: string;
+  /** Demo-Modus (Secret, nur auf der Demo-Instanz gesetzt): Besucher-Admin, Sperren, Mails nur im Demo-Postausgang, nächtliche Demo-Daten. Siehe src/demo/. */
+  DEMO_MODE?: string;
   /** Pro Anfrage gesetzt: für Arbeit nach der Antwort (Push) und für Links. */
   CTX?: ExecutionContext;
   ORIGIN?: string;

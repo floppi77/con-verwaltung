@@ -1,0 +1,77 @@
+// Demo-Modus (nur auf der Demo-Instanz aktiv, siehe docs/Demo.md): Hinweisleiste oben auf jeder Seite,
+// „Als Demo-Admin ausprobieren“, Demo-Postausgang und – für den echten Admin – Demo-Daten neu anlegen.
+// Auf allen anderen Instanzen meldet /api/status kein „demo“, und dieses Skript tut nichts.
+(async () => {
+  const KEY = 'cv.adminToken';
+  const tok = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
+  const get = async (p, o = {}) => { const r = await fetch('/api/' + p, o); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Fehler ' + r.status); return d; };
+  const auth = () => (tok() ? { authorization: 'Bearer ' + tok() } : {});
+  let st; try { st = await get('status'); } catch { return; }
+  if (!st.demo) return;
+  const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'text') n.textContent = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v); } n.append(...kids.filter(Boolean)); return n; };
+  const css = el('style', { text: `
+    .demo-bar{position:relative;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px;font:14px/1.4 system-ui,sans-serif;
+      background:#fff4d6;color:#3d2e00;border-bottom:1px solid #e8cf86}
+    [data-theme=dark] .demo-bar{background:#3a2f12;color:#ffe9a8;border-color:#6b5520}
+    @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .demo-bar{background:#3a2f12;color:#ffe9a8;border-color:#6b5520}}
+    .demo-bar b{font-weight:800}.demo-bar .demo-txt{flex:1 1 320px}
+    .demo-bar button{font:inherit;font-weight:700;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;padding:5px 12px;cursor:pointer;min-height:34px}
+    .demo-bar button.demo-main{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
+    .demo-dlg{max-width:min(760px,94vw);width:100%;border:0;border-radius:16px;padding:0;font:15px/1.45 system-ui,sans-serif}
+    .demo-dlg::backdrop{background:rgba(0,0,0,.45)}.demo-dlg .demo-in{padding:18px 20px;max-height:80vh;overflow:auto}
+    .demo-dlg h2{margin:0 0 6px;font-size:20px}.demo-dlg details{border:1px solid #ccc5;border-radius:10px;padding:8px 12px;margin:8px 0}
+    .demo-dlg summary{cursor:pointer}.demo-dlg pre{white-space:pre-wrap;word-break:break-word;font:13px/1.45 ui-monospace,monospace;margin:8px 0 0}
+    .demo-dlg .demo-close{float:right;font:inherit;border-radius:999px;border:1px solid #8885;background:transparent;padding:4px 12px;cursor:pointer;color:inherit}
+    .demo-dlg small{opacity:.75}` });
+  document.head.append(css);
+
+  let me = { admin: false };
+  if (tok()) { try { me = await get('admin/me', { headers: auth() }); } catch { /* egal */ } }
+  const when = ms => new Date(ms).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+  async function outbox() {
+    const box = el('div', { class: 'demo-in' }, el('button', { class: 'demo-close', type: 'button', text: 'Schließen', onclick: () => d.close() }),
+      el('h2', { text: '📬 Demo-Postausgang' }), el('p', { text: 'In der Demo geht keine Mail wirklich raus. Hier steht, was verschickt worden wäre (die letzten 100).' }));
+    const d = el('dialog', { class: 'demo-dlg', 'aria-label': 'Demo-Postausgang' }, box);
+    d.addEventListener('close', () => d.remove());
+    document.body.append(d); d.showModal();
+    try {
+      const { mails } = await get('demo/postausgang', { headers: auth() });
+      if (!mails.length) box.append(el('p', { text: 'Noch keine Mails – z. B. unter Teilnehmende › Anmeldungen eine Zusage schicken.' }));
+      mails.forEach(m => box.append(el('details', {}, el('summary', {}, el('b', { text: m.subject }), el('br'), el('small', { text: 'an ' + m.to + ' · ' + when(m.at) })), el('pre', { text: m.body }))));
+    } catch (e) { box.append(el('p', { text: e.message })); }
+  }
+  async function reseed(b) {
+    if (!confirm('Demo-Daten jetzt neu anlegen?\n\nAlle Cons, Anmeldungen, Pinnwand-Personen und Konten dieser Instanz werden ersetzt (Admins und Einstellungen bleiben). Das geht nicht rückgängig.')) return;
+    b.disabled = true;
+    try {
+      const r = await get('demo/zuruecksetzen', { method: 'POST', headers: { 'content-type': 'application/json', ...auth() }, body: '{}' });
+      alert('Demo-Daten sind angelegt.\n\nDemo-Con: ' + location.origin + '/c/' + r.conSlug + '\nOrga-Link: ' + location.origin + r.orgaLink);
+      location.reload();
+    } catch (e) { alert(e.message); b.disabled = false; }
+  }
+
+  const bar = el('div', { class: 'demo-bar', role: 'note' },
+    el('span', { class: 'demo-txt' }, el('b', { text: '🧪 Demo' }), ' – alles hier ist öffentlich und wird jede Nacht zurückgesetzt. Bitte keine echten Daten eingeben. Mails gehen nicht raus.'));
+  if (!me.admin) {
+    bar.append(el('button', { class: 'demo-main', type: 'button', text: 'Als Demo-Admin ausprobieren', onclick: async e => {
+      e.target.disabled = true;
+      try { const r = await get('demo/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); localStorage.setItem(KEY, r.token); localStorage.setItem('cv.adminUser', r.username || ''); location.reload(); }
+      catch (err) { alert(err.message); e.target.disabled = false; }
+    } }));
+  } else {
+    bar.append(el('button', { type: 'button', text: '📬 Postausgang', onclick: outbox }));
+    if (!me.demo) {
+      let info = null; try { info = await get('demo'); } catch { /* egal */ }
+      if (info?.seeded) bar.append(el('small', { text: 'Demo-Daten vom ' + when(info.seeded.at) }));
+      if (info?.orgaLink) bar.append(el('button', { type: 'button', text: '🔗 Orga-Link kopieren', title: 'Diesen Link kannst du weitergeben – er bleibt nach jedem Zurücksetzen gleich.', onclick: async e => {
+        const link = location.origin + info.orgaLink;
+        try { await navigator.clipboard.writeText(link); e.target.textContent = '✓ Kopiert'; setTimeout(() => { e.target.textContent = '🔗 Orga-Link kopieren'; }, 2500); } catch { prompt('Orga-Link der Demo-Con:', link); }
+      } }));
+      const b = el('button', { type: 'button', text: info?.seeded ? 'Demo jetzt zurücksetzen' : 'Demo-Daten anlegen' });
+      b.addEventListener('click', () => reseed(b));
+      bar.append(b);
+    }
+  }
+  document.body.prepend(bar);
+})();
