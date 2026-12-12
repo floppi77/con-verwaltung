@@ -196,6 +196,16 @@ export function checkTexts(kind: Kind, texts: string[], con: Record<string, stri
 }
 
 /** Platzhalter ersetzen (nach der Prüfung; Groß-/Kleinschreibung egal). */
+/** Platzhalter der Con im Text, die mit diesen Werten leer blieben (persönliche zählen nicht). */
+export function emptyUsed(t: string, vals: Record<string, string>): VarDef[] {
+  const seen = new Set<string>(), out: VarDef[] = [];
+  for (const k of tokens(t)) {
+    const v = BY.get(norm(k));
+    if (!v || v.person || seen.has(v.key)) continue;
+    seen.add(v.key); if (!vals[v.key]) out.push(v);
+  }
+  return out;
+}
 export const fillText = (t: string, vals: Record<string, string>) =>
   t.replace(TOKEN, (all, k: string) => { const v = BY.get(norm(k)); return v ? (vals[v.key] ?? '') : all; });
 

@@ -6,6 +6,7 @@ import { nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { moduleSection } from './verwaltung-module.js';
 import { forgetTemplates, placeholderPicker, problems, textEditor, varInfo } from './textbausteine.js';
+import { loadChecks, showChecks } from './pruefung.js';
 import { csvBlob, inviteRows, readTable, xlsxBlob } from './verwaltung-tabelle.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
@@ -85,6 +86,13 @@ const forms = [{
   label: 'Anmeldung', dirty,
   async save() {
     if (bad.size) throw new Error('Bitte die rot markierten Eingaben prüfen (Preise wie „35,00“).');
+    // Anmeldung wird geöffnet: erst die Vorabprüfung mit den ungespeicherten Einstellungen
+    if (draft.enabled && !JSON.parse(saved).enabled) {
+      let go;
+      try { go = await showChecks(await loadChecks(SLUG, token(), draft), { action: 'Anmeldung öffnen', title: 'Vor dem Öffnen der Anmeldung' }); }
+      catch (e) { go = confirm(e.message + '\n\nTrotzdem speichern und die Anmeldung öffnen?'); }
+      if (!go) throw new Error('Nicht gespeichert – die Anmeldung bleibt zu.');
+    }
     accept(await api('orga/anmeldung/einstellungen', draft));
   },
   discard() { draft = JSON.parse(saved); bad.clear(); },
@@ -402,6 +410,9 @@ function secGeneral() {
       sw('Anmeldung ist offen', onOff(!!draft.enabled, 'Das Formular ist im Zeitraum unten erreichbar.', 'Niemand sieht das Formular – vorbereiten kannst du trotzdem.'), () => draft.enabled, v => { draft.enabled = v; }),
       regStatusLine(),
       regLink(),
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
+        try { await showChecks(await loadChecks(SLUG, token(), dirty() ? draft : null)); } catch (e) { toast(e.message, 6000); }
+      } }, 'Vorab prüfen')),
       el('div', { class: 'stat' }, total
         ? [c.pending ? toRegs(pers(c.pending) + ' zu entscheiden', 'pending') : null, toRegs(pers(c.confirmed || 0) + ' zugesagt', 'confirmed'), toRegs(pers(c.waitlist || 0) + ' auf der Warteliste', 'waitlist'), c.ghost ? toRegs(pers(c.ghost) + ' geghostet', 'ghost') : null, c.cancelled ? toRegs(pers(c.cancelled) + ' storniert', 'cancelled') : null]
         : el('span', { text: 'Noch keine Anmeldungen' }))),

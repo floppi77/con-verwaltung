@@ -1,6 +1,7 @@
 // Con-Verwaltung – Oberfläche (Phase 1: Einrichtung, Admin-Anmeldung, Cons anlegen und auflisten)
 const $ = id => document.getElementById(id);
 import { tfaSetup } from './zwei-faktor.js';
+import { loadChecks, showChecks } from './pruefung.js';
 import { instanceSections } from './verwaltung-instanz.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender';
@@ -170,7 +171,13 @@ function adminActions(c) {
     onclick: ev => { ev.preventDefault(); ev.stopPropagation(); const open = menu.hidden; menu.hidden = !open; more.setAttribute('aria-expanded', String(open)); if (open) menu.querySelector('button')?.focus(); } });
   row.append(more, menu);
   const item = (text, fn, cls) => { const x = b(text, () => { close(); fn(); }, cls); x.setAttribute('role', 'menuitem'); menu.append(x); };
-  if (c.status === 'draft') row.insertBefore(b('Veröffentlichen', () => setStatus('active', 'Für alle sichtbar.'), 'btn-soft'), more);
+  // Vorabprüfung: kritische Punkte muss man bewusst bestätigen (pruefung.js)
+  const publish = async () => {
+    try { if (!await showChecks(await loadChecks(c.slug, adminToken), { action: 'Veröffentlichen', title: 'Vor dem Veröffentlichen' })) return; }
+    catch (e) { if (!confirm(e.message + '\n\nTrotzdem veröffentlichen?')) return; }
+    setStatus('active', 'Für alle sichtbar.');
+  };
+  if (c.status === 'draft') row.insertBefore(b('Veröffentlichen', publish, 'btn-soft'), more);
   if (c.status === 'active') { item('Als Entwurf', () => setStatus('draft', 'Nur noch für Admin und Orga sichtbar.')); item('Archivieren', () => setStatus('archived', 'Archiviert – nur noch für Admins sichtbar.')); }
   if (c.status === 'archived') item('Wieder aktiv', () => { if (c.lastDay < today() && !confirm('„' + c.name + '“ wieder für alle sichtbar machen? Sie wird dann nicht mehr automatisch archiviert – das machst du später selbst.')) return; setStatus('active', 'Wieder aktiv – für alle sichtbar.'); });
   item('Löschen …', async () => {

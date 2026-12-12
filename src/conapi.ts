@@ -26,6 +26,7 @@ import { dataReportPreview, dataReportSend } from './module/anmeldung/auskunft';
 import { mailingCreate, mailingOverview, mailingPreview, mailingSendNow, mailingTest, decide, regMail } from './module/rundmail/rundmail';
 import { quickPicksGet, quickPicksSave } from './module/pinnwand/quickpicks';
 import { pageTextPreview, templateDelete, templateSave, templatesOverview } from './textvars';
+import { checkCon } from './pruefung';
 import { accessReset, accessSend, accessSendAll, accountForgot, accountLogin, accountSession, accountSetup, accountSetupCheck } from './module/konten/accounts';
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, usernameCheck, updateRegistration } from './module/anmeldung/signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './module/anmeldung/registration';
@@ -105,6 +106,8 @@ const plain: Record<string, H> = {
   'POST orga/datenschutz/sensibel': purgeSensitive,
   'POST orga/datenschutz/nachrichten': purgeMessages,
   'POST orga/datenschutz/automatik': purgeAuto,
+  'GET orga/pruefung': checkCon,
+  'POST orga/pruefung': checkCon,
   'GET orga/rundmail': mailingOverview,
   'POST orga/rundmail': mailingCreate,
   'POST orga/anmeldung/entscheiden': decide,
