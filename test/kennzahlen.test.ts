@@ -64,23 +64,43 @@ it('Kennzahlen: gesichert vor dem Löschen, ohne Personen, „<3“, bleiben nac
   const raw = JSON.stringify(await DB().prepare('SELECT * FROM con_kennzahlen').all());
   for (const bad of ['Vera', 'Vertraulich', 'Cleo', 'Anna', 'p1@example.org', '"a"', '"b"']) expect(raw).not.toContain(bad);
 
-  // Anmeldedaten löschen: Anmelde-Teil bleibt, Pinnwand-Teil wird vorher neu gesichert (ein Tisch mehr)
-  await table('x4', 'Azul', '17:30', 30, 4, 'Saal');
+  // Ohne Knopf: „Anmeldedaten löschen“ sichert vorher den Anmelde-Teil neu (eine Person mehr) …
+  await reg(4, 'confirmed', start - 3 * 864e5, [{ stay: 'day', days: ['2026-06-07'] }]);
   expect((await call(C + 'orga/datenschutz/anmeldungen', { confirm: 'LÖSCHEN' }, T)).status).toBe(200);
-  await call(C + 'orga/kennzahlen', {}, T); // Knopf nach dem Löschen: Anmelde-Teil bleibt
   let k2 = (await call(C + 'orga/kennzahlen', undefined, T)).data.stats;
-  expect(k2.regs.persons).toBe(4);
-  expect(k2.board.tables).toBe(4);
-  // Pinnwand löschen, dann die ganze Con: Kennzahlen bleiben
+  expect(k2.regs.persons).toBe(5);
+  expect(k2.board.tables).toBe(3); // Pinnwand-Teil unverändert
+  // … und „Pinnwand-Daten löschen“ den Pinnwand-Teil (ein Tisch mehr); der Anmelde-Teil bleibt
+  await table('x4', 'Azul', '17:30', 30, 4, 'Saal');
   expect((await call(C + 'orga/datenschutz/pinnwand', { confirm: 'LÖSCHEN' }, T)).status).toBe(200);
   k2 = (await call(C + 'orga/kennzahlen', undefined, T)).data.stats;
   expect(k2.board.tables).toBe(4);
+  expect(k2.regs.persons).toBe(5);
   expect((await call(C + 'orga/kennzahlen', {}, T)).status).toBe(409); // nichts mehr zu sichern
   expect((await call('cons/delete', { slug: 'sommer-kz', confirm: 'sommer-kz' }, T)).status).toBe(200);
-  const list = (await call('admin/kennzahlen', undefined, T)).data.stats;
-  expect(list).toMatchObject([{ conName: 'Sommer 26', deleted: true, regs: { persons: 4 }, board: { tables: 4 } }]);
+  expect((await call('admin/kennzahlen', undefined, T)).data.stats).toMatchObject([{ conName: 'Sommer 26', deleted: true, regs: { persons: 5 }, board: { tables: 4 } }]);
   expect((await call('admin/kennzahlen')).status).toBe(401);
   expect((await call('admin/kennzahlen/loeschen', { conId: con }, T)).data.stats).toEqual([]);
+
+  // Con löschen ohne vorheriges Löschen der Daten: Kennzahlen werden vorher gesichert
+  await call('cons', { name: 'Herbst 26', slug: 'herbst-kz', firstDay: '2026-10-03', lastDay: '2026-10-04', startTime: '10:00', endTime: '18:00', status: 'active' }, T);
+  const herbst = (await DB().prepare("SELECT id FROM cons WHERE slug = 'herbst-kz'").first()).id;
+  await DB().prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, amount, consent_ms, created_ms, updated_ms, status_ms)
+    VALUES ('h1', ?, 1, 'h@example.org', 'hh', 'confirmed', 0, ?, ?, ?, ?)`).bind(herbst, now, now, now, now).run();
+  await DB().prepare("INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, stay, days) VALUES ('h1p', 'h1', ?, 0, 'X', 'Y', 'day', '[\"2026-10-03\"]')").bind(herbst).run();
+  expect((await call('cons/delete', { slug: 'herbst-kz', confirm: 'herbst-kz' }, T)).status).toBe(200);
+  expect((await call('admin/kennzahlen', undefined, T)).data.stats).toMatchObject([{ conName: 'Herbst 26', deleted: true, regs: { persons: 1, perDay: { '2026-10-03': '<3' } }, board: null }]);
+
+  // Scheitert das Sichern (Tabelle fehlt, z. B. Migration noch nicht gelaufen), wird trotzdem gelöscht
+  await call('cons', { name: 'Winter 26', slug: 'winter-kz', firstDay: '2026-01-10', lastDay: '2026-01-11', startTime: '10:00', endTime: '18:00', status: 'active' }, T);
+  const winter = (await DB().prepare("SELECT id FROM cons WHERE slug = 'winter-kz'").first()).id;
+  await DB().prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, amount, consent_ms, created_ms, updated_ms, status_ms)
+    VALUES ('w1', ?, 1, 'w@example.org', 'ww', 'confirmed', 0, ?, ?, ?, ?)`).bind(winter, now, now, now, now).run();
+  await DB().prepare('DROP TABLE con_kennzahlen').run();
+  expect((await call('c/winter-kz/orga/datenschutz/anmeldungen', { confirm: 'LÖSCHEN' }, T)).status).toBe(200);
+  expect((await DB().prepare("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND status != 'purged'").bind(winter).first()).n).toBe(0);
+  expect((await call('cons/delete', { slug: 'winter-kz', confirm: 'winter-kz' }, T)).status).toBe(200);
+  expect(await DB().prepare('SELECT id FROM cons WHERE id = ?').bind(winter).first()).toBeNull();
 
   // Vor dem Ende: nicht sichern
   await call('cons', { name: 'Zukunft', slug: 'zukunft-kz', firstDay: '2030-01-01', lastDay: '2030-01-02', startTime: '10:00', endTime: '18:00', status: 'active' }, T);

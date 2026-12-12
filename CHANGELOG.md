@@ -9,6 +9,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
   - Pinnwand (nur mit Modul Pinnwand und Tischen): Tische, davon mit Mitspielenden und voll, Plätze, verschiedene Spielende, Stoßzeiten (Plätze je Stunde), Räume in Stunden, gefragteste Spiele mit Partien, verschiedenen Spielenden und „Will ich spielen“, Wartelisten (eingetragen, nachgerückt, längste).
   - Nur Zahlen, keine Namen oder IDs. 1 und 2 je Spiel, Tag, Woche oder Warteliste stehen als „< 3“.
   - Jeder Teil wird nur gesichert, solange seine Daten noch da sind – ein späterer Knopfdruck überschreibt nichts mit leeren Zahlen.
+  - Klappt das Sichern nicht, wird trotzdem gelöscht (mit Eintrag im Protokoll) – die Kennzahlen sind freiwillig, das Löschen verspricht der Datenschutztext.
   - **Startseite › Einstellungen › Kennzahlen:** alle gesicherten Zahlen, auch von gelöschten Cons – ansehen und einzeln löschen.
 - **Datenbank:** neue Tabelle für die Kennzahlen (Migration 0042).
 - **Demo:** Kennzahlen einer früheren Con.

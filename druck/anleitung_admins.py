@@ -283,14 +283,14 @@ def build():
     y = heading(y, 'Häufige Fragen', 145 * mm)
     y = table(y, [
         ('Jemand hat keine Zugangs-Mail', 'Teilnehmende › Anmeldungen › Anmeldung öffnen › <b>„Zugang erneut schicken“</b>. Ohne Mailversand zeigt der Knopf '
-                                          'die Links zum Weitergeben. Spam-Ordner prüfen lassen.'),
+                                          'die Links zum Weitergeben.'),
         ('Passwort vergessen (Teilnehmende)', 'Selbst auf der Pinnwand unter „Anmelden &amp; Benachrichtigungen“ › „Passwort vergessen?“ – oder '
                                               '<b>Einstellungen › Teilnehmer-Konten</b> › Zugang zurücksetzen.'),
         ('PIN vergessen (ohne Konto)', 'Mit E-Mail selbst über „PIN vergessen?“, sonst <b>Pinnwand › Personen &amp; PINs</b> › Person › '
                                        '„Neue PIN setzen“ (persönlich sagen).'),
         ('Pinnwand nur für Angemeldete?', '<b>Pinnwand › Personen &amp; PINs › „Wer darf auf die Pinnwand?“</b>: automatisch (zu, sobald es eine '
                                           'Anmeldung gibt), fest zu oder fest offen. Zu: Inhalte sehen nur Angemeldete, Orga und Admins, alle anderen „Einloggen“/„Teilnehmen“. Helfer ohne Anmeldung dort mit „Person anlegen“. '
-                                          'Wer den Zugang verliert (storniert, gelöscht), fliegt auch aus der Live-Verbindung.'),
+                                          'Wer den Zugang verliert (storniert, gelöscht), fliegt auch aus der Live-Verbindung. Kalender-Links einzelner Partien gehen ohne Anmeldung.'),
         ('Jemand ohne Handy', 'Am Tisch „Mitspieler“ › aus der Liste wählen. Nicht in der Liste: erst „Person anlegen“.'),
         ('Falscher Name, Doppeleintrag', '<b>Personen &amp; PINs</b> › Person › „Name ändern“ bzw. „Person löschen“ (Tische der Person bleiben).'),
         ('Mail geht nicht raus', 'Startseite › Einstellungen › E-Mail-Versand: Testmail schicken – die Meldung sagt, was fehlt (z. B. Passwort, Absender). Über der Tagesgrenze folgt der Rest am nächsten Tag.'),

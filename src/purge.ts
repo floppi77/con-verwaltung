@@ -6,7 +6,7 @@ import { qrSvg } from './qr';
 import { isDemo } from './demo/demo-basis';
 import { logSystem } from './module/protokoll/protokoll';
 import { isDeleteWord } from './rules';
-import { captureStats } from './kennzahlen';
+import { captureSafe } from './kennzahlen';
 
 /**
  * Datenschutz nach der Con (nur Admin; vor dem Ende auch möglich, z. B. für Test- oder importierte Daten – die Oberfläche warnt dann):
@@ -89,7 +89,7 @@ export async function purgeRegistrations(req: Request, env: Env, con: ConRow) {
   return purgeOverview(req, env, con);
 }
 async function doRegistrations(env: Env, con: ConRow) {
-  await captureStats(env, con, 'regs'); // Kennzahlen zuerst (nur Zahlen, nach dem Ende)
+  await captureSafe(env, con, 'regs'); // Kennzahlen zuerst (nur Zahlen, nach dem Ende; Fehler halten das Löschen nicht auf)
   const keep = "invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')";
   const s = await loadRegSettings(env, con);
   await env.DB.batch([
@@ -116,7 +116,7 @@ export async function purgeBoard(req: Request, env: Env, con: ConRow) {
   return purgeOverview(req, env, con);
 }
 async function doBoard(env: Env, con: ConRow) {
-  await captureStats(env, con, 'board'); // Kennzahlen zuerst (nur Zahlen, nach dem Ende)
+  await captureSafe(env, con, 'board'); // Kennzahlen zuerst (nur Zahlen, nach dem Ende; Fehler halten das Löschen nicht auf)
   const settings = { ...settingsOf(con), boardPurgedMs: Date.now() };
   // Reihenfolge wegen Verweisen: erst Nachrichten/Tische, dann Personen (Rest hängt per CASCADE an Personen und Tischen)
   await env.DB.batch([

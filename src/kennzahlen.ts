@@ -6,6 +6,7 @@ import { gameKey } from './rules';
 import { zonedParts } from './tz';
 import { presentDays } from './module/essen/meals';
 import { doneMs } from './purge';
+import { logSystem } from './module/protokoll/protokoll';
 
 /**
  * Kennzahlen einer Con (Plan 12a) – nur Zahlen, keine Personen, Namen oder IDs.
@@ -30,6 +31,7 @@ export async function regsPart(env: Env, con: ConRow) {
   for (const p of persons) for (const d of presentDays({ stay: p.stay, days: parseDays(p.days) })) count.set(d, (count.get(d) || 0) + 1);
   for (const d of r.days) perDay[d.date] = few(count.get(d.date) || 0);
   const weeks = new Map<number, number>();
+  // Woche 0 enthält auch Anmeldungen nach Beginn (z. B. Tagesgäste an der Kasse)
   for (const c of created) { const w = Math.max(0, Math.floor((r.startMs - c.created_ms) / (7 * 864e5))); weeks.set(w, (weeks.get(w) || 0) + 1); }
   const maxW = Math.max(0, ...weeks.keys());
   // Betten wie im Zimmerplan (Belegung je Zimmer höchstens die der Zimmerart)
@@ -126,10 +128,19 @@ export async function captureStats(env: Env, con: ConRow, only?: 'regs' | 'board
   return true;
 }
 
+/** Vor dem Löschen: sichern, was geht – scheitert das (z. B. Tabelle fehlt, weil die Migration noch nicht lief), wird trotzdem gelöscht.
+ *  Die Kennzahlen sind freiwillig, das Löschen verspricht der Datenschutztext. */
+export async function captureSafe(env: Env, con: ConRow, only?: 'regs' | 'board') {
+  try { await captureStats(env, con, only); }
+  catch (e) {
+    console.error('Kennzahlen', con.slug, e);
+    try { await logSystem(env, 'Daten nach der Con', 'Kennzahlen konnten nicht gesichert werden', String((e as Error)?.message || e).slice(0, 200), { id: con.id, name: con.name }); } catch { /* Protokoll ist zweitrangig */ }
+  }
+}
 /** Vor dem Löschen einer ganzen Con: sichern, was noch da ist (nur nach dem Ende). */
 export async function captureBeforeDelete(env: Env, conId: string) {
-  const con = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(conId).first<ConRow>();
-  if (con) await captureStats(env, con);
+  const con = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(conId).first<ConRow>().catch(() => null);
+  if (con) await captureSafe(env, con);
 }
 
 interface StatRow { con_id: string; con_name: string; slug: string; first_day: string; last_day: string; regs: string | null; regs_ms: number | null; board: string | null; board_ms: number | null; updated_ms: number }
