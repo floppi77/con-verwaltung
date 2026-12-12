@@ -1,6 +1,6 @@
 # Plan: Verbesserungen (12 Vorschläge)
 
-Stand: 12.12.2026 · Status: **Plan**, noch nichts umgesetzt. Grundlage ist die Liste „Verbesserungsvorschläge für die Con-Verwaltung“ (Priorität 1–3). Jeder Punkt beschreibt drei Dinge: was es schon gibt, was neu dazukommt und was dafür nötig ist.
+Stand: 12.12.2026 · Status: **Plan, Entscheidungen vom 12.12. eingearbeitet**, noch nichts umgesetzt. Umsetzung beginnt nach der englischen Oberfläche (0.48). Grundlage ist die Liste „Verbesserungsvorschläge für die Con-Verwaltung“ (Priorität 1–3). Jeder Punkt beschreibt drei Dinge: was es schon gibt, was neu dazukommt und was dafür nötig ist.
 
 **Für alle Punkte gilt:**
 - Jede neue Oberfläche bekommt gleich die englische Fassung. Der Prüfer `tools/pruefe-uebersetzung.mjs` läuft in `check:js` mit.
@@ -11,17 +11,17 @@ Stand: 12.12.2026 · Status: **Plan**, noch nichts umgesetzt. Grundlage ist die 
 
 Aufwand: **S** = bis 1 Tag · **M** = 2–3 Tage · **L** = eine Woche oder mehr.
 
-## Reihenfolge (Vorschlag)
+## Reihenfolge
 
 | Version | Inhalt | Warum so |
 |---|---|---|
 | 0.48 | Englische Oberfläche (läuft) + QA-Befunde vom 12.12. | ist angefangen |
-| 0.49 | **3** Konfliktwarnung · **11** Vorabprüfung · **8** QR-Codes für Tische | klein, ohne Migration, sofort nützlich |
+| 0.49 | **3** Konfliktwarnung · **11** Vorabprüfung · Löschfristen im Datenschutztext (zu **9**) | klein, ohne Migration, sofort nützlich |
 | 0.50 | **1** Orga-Cockpit · **9** Con-Vorlagen | Cockpit nutzt die Prüfregeln aus 11 |
 | 0.51 | **12a** Kennzahlen sichern (vor dem Löschen) | muss vor dem nächsten Löschen nach einer Con fertig sein |
 | 0.52 | Programmpunkte (neu, Grundlage) · **2** Persönlicher Tagesplan | 2 und 3 brauchen Programmpunkte |
 | 0.53 | **6** Favoriten & Erinnerungen · **4** Offline-Ansicht | 4 zeigt den Tagesplan aus 2 offline |
-| 0.54 | **7** Raumübersicht · **5** Spielpartner finden | 5 schlägt Tische vor, 7 zeigt sie |
+| 0.54 | **7** Raumübersicht · **8** Tischansicht mit QR · **5** Spielpartner finden | 5 schlägt Tische vor, 7 zeigt sie, 8 nutzt dieselbe Tischansicht |
 | 0.55 | **10** Änderungshistorie mit Rückgängig · **12b** Vergleich über Cons | größter Umbau im Protokoll |
 
 ---
@@ -70,14 +70,13 @@ Aufwand: **S** = bis 1 Tag · **M** = 2–3 Tage · **L** = eine Woche oder mehr
 - **Persönliche Termine:**
   - Nur auf dem Gerät gespeichert (localStorage), nicht auf dem Server. Das ist datenschutzfreundlich.
   - Gerätewechsel heißt dann: neu eintragen.
-- **Kalenderexport:** ein `.ics` mit allem.
-  - Entweder als einmaliger Download.
-  - Oder als Abo-Link mit geheimem Schlüssel je Person. Den kann man zurücksetzen.
+- **Kalender als Abo-Link:** eine `.ics`-Adresse mit geheimem Schlüssel je Person (`/c/<con>/kalender/<schlüssel>.ics`).
+  - Der Kalender auf dem Handy aktualisiert sich selbst (Partien, Warteliste, Mahlzeiten, Programmpunkte).
+  - „Neuen Link erzeugen“ macht den alten ungültig. Der Schlüssel wird mit „Pinnwand-Daten löschen“ gelöscht.
+  - Persönliche Termine stehen nicht im Abo (sie liegen nur auf dem Gerät).
 - **Mehrere Personen auf einem Gerät:** Umschalter „Anna / Ben / beide“.
 
-**Zu entscheiden:**
-- Programmpunkte als neue Funktion bauen?
-- Kalender als Abo-Link (aktualisiert sich selbst) oder nur Download?
+**Entschieden (12.12.):** Programmpunkte werden als neue Funktion gebaut, der Kalender kommt als Abo-Link.
 
 ### 3 · Zeitliche Konfliktwarnung — S, keine Migration
 **Gibt es schon:** einen Hinweis beim Eröffnen und beim Mitspielen. Er prüft starr, ob die Startzeiten am selben Tag weniger als 2 Stunden auseinanderliegen, und ignoriert die Spieldauer und die Warteliste.
@@ -98,15 +97,15 @@ Aufwand: **S** = bis 1 Tag · **M** = 2–3 Tage · **L** = eine Woche oder mehr
   - Der Service Worker speichert con.html, die Pinnwand-Skripte, CSS und Wörterbuch.
   - Der Cache hat den Build-Hash als Namen. Nach „Update holen“ läuft also nie alter Code.
 - **Daten:**
-  - Die letzte erfolgreiche Pinnwand-Antwort und „Mein Plan“ werden je Con auf dem Gerät gespeichert.
+  - Gespeichert werden je Con nur „Mein Plan“ (eigene Partien mit Raum, Tisch, Zeit und Mitspielenden) und die Infos (Mitteilungen, Essenszeiten, Programm, Räume). Die übrige Pinnwand nicht.
   - Ohne Netz erscheint die Leiste „Offline – Stand Sa 13:23“. Alles Ändern ist dann gesperrt.
   - Beim Ereignis `online` wird sofort neu geladen.
 - **Datenschutz:**
-  - Gespeichert wird nur, was die Pinnwand ohnehin anzeigt: Anzeigenamen, keine E-Mails, keine Gesundheitsdaten.
+  - Gespeichert wird nur, was die Pinnwand ohnehin anzeigt: Anzeigenamen der eigenen Mitspielenden, keine E-Mails, keine Gesundheitsdaten.
   - Die Daten werden gelöscht beim Abmelden, wenn die Con archiviert ist, und spätestens 14 Tage nach ihrem Ende.
   - Die Verwaltung wird nie offline gespeichert.
 
-**Zu entscheiden:** ganze Pinnwand offline speichern oder nur den eigenen Plan und die Infos? Die ganze Pinnwand speichert auch fremde Anzeigenamen auf dem Gerät.
+**Entschieden (12.12.):** nur eigener Plan und Infos.
 
 ## Priorität 2
 
@@ -124,7 +123,9 @@ Aufwand: **S** = bis 1 Tag · **M** = 2–3 Tage · **L** = eine Woche oder mehr
 - **Neue Gäste:** ein Hinweis auf „Erste Con? Hier findest du eine Runde mit Regelerklärung“.
 - **Daten:** neue Tabelle `runde_gesucht`. Gelöscht wird sie im Schritt „Pinnwand-Daten löschen“.
 
-**Zu entscheiden:** Suchende mit Namen sichtbar oder nur als Anzahl, bis jemand einlädt?
+- **Sichtbar:** Suchende stehen mit ihrem Anzeigenamen in der Liste „Suchen eine Runde“; man kann sie direkt einladen oder anschreiben.
+
+**Entschieden (12.12.):** Suchende sind mit Namen sichtbar.
 
 ### 6 · Favoriten und Benachrichtigungen — M–L, Migration
 **Gibt es schon:**
@@ -133,7 +134,9 @@ Aufwand: **S** = bis 1 Tag · **M** = 2–3 Tage · **L** = eine Woche oder mehr
 - Push bei Nachrücken, Mitteilungen der Orga, neuen Essensabfragen und „Wunschspiel kommt mit“.
 
 **Neu:**
-- **Favoriten:** Spiele mit Stern als Favorit markieren.
+- **Favoriten = „Will ich spielen“ und Wunschspiele.** Kein drittes System.
+  - Der Stern erscheint überall, wo ein Spielname steht (Tischkarte, Spieleliste, Suche).
+  - Bringt jemand das Spiel mit, setzt der Stern „Will ich spielen“. Sonst legt der Stern ein neues Wunschspiel an (bzw. stimmt einem vorhandenen zu).
 - **Push-Nachrichten:**
   - Wenn ein Tisch mit einem Favoriten eröffnet wird.
   - Wenn bei einem solchen Tisch ein Platz frei wird.
@@ -144,7 +147,7 @@ Aufwand: **S** = bis 1 Tag · **M** = 2–3 Tage · **L** = eine Woche oder mehr
 - **Einstellungen:** je Person in „Anmelden & Benachrichtigungen“ ankreuzen, was man bekommen will. Standard ist aus, nur Nachrücken bleibt an.
 - **Grenzen:** höchstens eine Favoriten-Nachricht je Spiel und Stunde, damit es kein Spam wird.
 
-**Zu entscheiden:** Favoriten als eigener Stern oder dasselbe wie „Will ich spielen“ / Wunschspiel? Eins für alles wäre einfacher.
+**Entschieden (12.12.):** Favoriten sind dasselbe wie „Will ich spielen“ und Wunschspiel; per Stern darf man auch neue Wunschspiele anlegen.
 
 ### 7 · Grafische Raumübersicht — M (Stufe 1), L (Stufe 2)
 **Gibt es schon:** Räume und eine Tischliste je Con („belegt“ heißt: gleicher Tag, Zeiten überschneiden sich).
@@ -153,13 +156,13 @@ Aufwand: **S** = bis 1 Tag · **M** = 2–3 Tage · **L** = eine Woche oder mehr
   - Je Raum die Tische als Kacheln, eingefärbt nach Zustand: frei, belegt, voll, läuft gerade.
   - Ein Zeitregler (Tag + Uhrzeit, ±30 Min.) blättert durch die Belegung.
   - Antippen öffnet die Partie oder „Tisch hier eröffnen“.
-- **Stufe 2 (optional):**
+- **Stufe 2 (optional, „für Fortgeschrittene“):** wird nur angeboten, wer sie einschaltet; ohne Raumplan bleibt Stufe 1.
   - Raumplan als Bild hochladen und die Tische darauf platzieren.
   - Neue Spalten `x, y` an `table_spots` und ein Bild je Raum.
 
-**Zu entscheiden:** ob Stufe 2 überhaupt gebraucht wird.
+**Entschieden (12.12.):** Stufe 2 kommt als optionale, fortgeschrittene Einstellung.
 
-### 8 · QR-Codes für Spieltische — S–M, keine Migration
+### 8 · Tischansicht mit QR-Code — S (zusammen mit 7), keine Migration
 **Gibt es schon:** QR-Erzeugung (`src/qr.ts`), Druckansichten (Aushang, Namensschilder) und die Tischliste.
 **Neu:**
 - **Link je Tisch:** `/c/<con>?tisch=<id>` öffnet die Pinnwand auf diesen Tisch gefiltert.
@@ -169,7 +172,11 @@ Aufwand: **S** = bis 1 Tag · **M** = 2–3 Tage · **L** = eine Woche oder mehr
   - Je Tisch ein A6-Aufsteller zum Falten mit Tischnummer, Raum, QR-Code und Con-Farben.
   - Alle Tische auf einmal oder einzeln.
 
-**Zu entscheiden:** keine.
+**Bewertung (12.12.):**
+- Sinnvoll nur, wenn die Con eine **Tischliste** nutzt (Spielräume & Tische › Tische). Ohne Tischliste wird der Punkt gar nicht angeboten.
+- Gedruckt wird in der Vorbereitung, einmal; während der Con nutzt man nur den Link. Das ist eher Spezialbedarf großer Cons mit vielen nummerierten Tischen.
+- Der eigentliche Aufwand ist die **Tischansicht** (`?tisch=`). Die braucht die Raumübersicht (**7**) ohnehin, wenn man auf eine Kachel tippt. Der Aufsteller-Druck ist danach eine kleine Ergänzung.
+- **Darum:** kein eigener Schritt in 0.49, sondern zusammen mit **7** in 0.54. Der Druck „Tischaufsteller“ erscheint nur bei vorhandener Tischliste.
 
 ## Priorität 3
 
@@ -192,11 +199,17 @@ Termine werden dabei geleert. Personendaten werden nie übernommen.
   - Einstellungen zum automatischen Löschen.
 - **„Als Vorlage sichern“:** speichert die Einstellungen einer Con als eigene Vorlage. So bleibt sie erhalten, auch wenn die alte Con gelöscht wird. Es ist ein reiner Einstellungs-Schnappschuss ohne Personen.
 - **Test:** stellt sicher, dass keine Anmeldungen, Personen, PINs, Mails oder Nachrichten mitkommen.
+- **Löschfristen im Datenschutztext (vorgezogen in 0.49):**
+  - Neue Platzhalter für den Datenschutztext, die die App selbst füllt – wie heute schon `{Enddatum}`: `{Löschung sensible Daten}`, `{Löschung Nachrichten}`, `{Löschung Anmeldedaten}`, `{Löschung Pinnwand}`.
+  - Ist das automatische Löschen eingeschaltet, steht dort der echte Termin, z. B. „3 Tage nach der Con (am 1. Dezember 2027)“. Ändert die Orga den Fahrplan, ändert sich der Text mit – er stimmt also immer.
+  - Ist es aus, bleibt die Frist von Hand im Text. Die Vorabprüfung (**11**) erinnert dann daran, dass die Orga das Löschen selbst erledigen muss.
+  - Die Datenschutz-Vorlage nutzt die Platzhalter; bestehende Texte bekommen beim Öffnen einen Hinweis „Fristen automatisch einsetzen?“.
+  - Beim Anlegen aus einer Vorlage wird der Fahrplan mit übernommen, die Fristen im Text passen dadurch sofort zur neuen Con.
 
-**Zu entscheiden:** keine.
+**Entschieden (12.12.):** Löschfristen werden bei eingeschaltetem automatischem Löschen in den Datenschutztext übernommen.
 
 ### 10 · Änderungshistorie mit Rückgängig — L, Migration
-**Gibt es schon:** das Protokoll (wer, wann, was; bei Einstellungen oft „von … auf …“). Nur Admins sehen es, alte Einträge werden nach der eingestellten Frist gelöscht.
+**Gibt es schon:** das Protokoll (wer, wann, was; bei Einstellungen oft „von … auf …“). Bisher sehen es nur Admins, alte Einträge werden nach der eingestellten Frist gelöscht.
 **Neu:**
 - **Werte vorher/nachher:**
   - Bei Einstellungsänderungen wird zusätzlich der vorherige und der neue Wert gespeichert.
@@ -207,8 +220,9 @@ Termine werden dabei geleert. Personendaten werden nie übernommen.
   - Das Wiederherstellen erscheint selbst im Protokoll.
 - **Nicht rückgängig zu machen, und so gekennzeichnet:** verschickte Mails, gelöschte Daten, Zahlungen, Push.
 - **Datenschutz:** Für Anmeldungen und Personen werden keine Vorher-Werte gespeichert, nur „geändert von …“.
+- **Wer darf:** Admins und Orga-Links. Orga-Links sehen dafür eine „Änderungshistorie“ ihrer Con – nur Einstellungsänderungen, keine Einträge zu einzelnen Anmeldungen und nichts aus den Admin-Bereichen (Orga-Links, Admins, E-Mail-Versand). Das volle Protokoll bleibt bei den Admins.
 
-**Zu entscheiden:** nur Admins oder auch Orga-Links?
+**Entschieden (12.12.):** Rückgängig auch für Orga-Links.
 
 ### 11 · Vorabprüfung vor Veröffentlichung — M, keine Migration
 **Neu:**
@@ -246,23 +260,26 @@ Termine werden dabei geleert. Personendaten werden nie übernommen.
     - Eröffnete Tische gegenüber besetzten und vollen Tischen.
     - Plätze je Stunde (Heatmap der Stoßzeiten).
     - Raumnutzung in Stunden.
-    - Gefragteste Spiele, also Spielnamen mit Anzahl Partien und „Will ich spielen“.
+    - Gefragteste Spiele, also Spielnamen mit Anzahl Partien, **Anzahl verschiedener Spielender** je Spiel und „Will ich spielen“.
     - Wartelisten: wie oft, wie lang, wie viele nachgerückt.
+  - Tisch-Kennzahlen (Partien, Plätze, Spiele, Wartelisten, Raumnutzung) nur, wenn das Modul Pinnwand an ist und es Tische gab; sonst nur die Anmelde-Kennzahlen.
   - Kleine Zahlen unter 3 werden, wo sie auf Personen schließen lassen könnten, als „< 3“ gespeichert.
 - **12b · Vergleich:**
   - Startseite › Einstellungen › „Nachbetrachtung“: Cons nebeneinander, Entwicklung der Teilnehmerzahlen.
   - CSV-Export für die Planung.
 
-**Zu entscheiden:** Bleiben die Kennzahlen, wenn die Con selbst gelöscht wird? Vorschlag: ja, bis der Admin sie einzeln löscht.
+**Entschieden (12.12.):** Die Kennzahlen bleiben, auch wenn die Con gelöscht wird, bis der Admin sie einzeln löscht.
 
 ---
 
-## Offene Entscheidungen auf einen Blick
-1. Programmpunkte als neue Funktion (Grundlage für 2 und 3)?
-2. Tagesplan im Kalender: Abo-Link oder nur Download?
-3. Offline: ganze Pinnwand oder nur eigener Plan + Infos?
-4. Spielpartner: Suchende mit Namen sichtbar oder nur als Anzahl?
-5. Favoriten: eigener Stern oder dasselbe wie „Will ich spielen“?
-6. Raumplan als Bild (Stufe 2 von 7) gewünscht?
-7. Rückgängig nur für Admins oder auch für Orga-Links?
-8. Kennzahlen auch nach dem Löschen der Con behalten?
+## Entscheidungen vom 12.12.2026
+1. Programmpunkte: **ja**, als neue Funktion (Grundlage für 2 und 3).
+2. Tagesplan im Kalender: **Abo-Link**.
+3. Offline: **nur eigener Plan + Infos**.
+4. Spielpartner: Suchende **mit Namen** sichtbar.
+5. Favoriten: **dasselbe wie „Will ich spielen“ / Wunschspiel**; per Stern auch neue Wunschspiele anlegen.
+6. Raumplan als Bild: **optional**, als fortgeschrittene Einstellung.
+7. Rückgängig: **Admins und Orga-Links**.
+8. Kennzahlen: bleiben **bis der Admin sie einzeln löscht**; Tisch-Kennzahlen nur mit Pinnwand und Tischen; zusätzlich verschiedene Spielende je Spiel.
+9. QR-Codes für Tische: geprüft – nur mit Tischliste sinnvoll, darum zusammen mit der Raumübersicht (0.54).
+10. Löschfristen: bei automatischem Löschen **automatisch im Datenschutztext** (0.49).
