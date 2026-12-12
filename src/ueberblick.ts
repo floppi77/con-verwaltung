@@ -43,7 +43,8 @@ export async function overview(req: Request, env: Env, con: ConRow) {
         env.DB.prepare('SELECT id, type_id, beds FROM lodgings WHERE con_id = ?').bind(con.id).all<{ id: string; type_id: string; beds: number | null }>(),
         env.DB.prepare(`SELECT r.lodging_id AS id, COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id
           WHERE r.con_id = ? AND r.lodging_id IS NOT NULL AND g.status != 'cancelled' GROUP BY r.lodging_id`).bind(con.id).all<{ id: string; n: number }>(),
-        one<{ n: number }>(`SELECT COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id
+        // Anmeldungen (nicht Personen) – wie der Filter „Ohne Zimmer“
+        one<{ n: number }>(`SELECT COUNT(DISTINCT g.id) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id
           WHERE r.con_id = ? AND g.status = 'confirmed' AND r.stay = 'night' AND r.lodging_id IS NULL`),
       ]);
       // Belegung je Zimmer wie im Zimmerplan: höchstens die Belegung der Zimmerart
@@ -68,7 +69,8 @@ export async function overview(req: Request, env: Env, con: ConRow) {
   }
 
   // Zu erledigen: vor der Con die Prüfregeln (11), dazu Offenes aus dem Betrieb
-  const todo: Check[] = over ? [] : await pruefeCon(env, con, undefined, new URL(req.url).origin);
+  // Der E-Mail-Versand ist Admin-Sache (Startseite): Orga ohne Admin sieht den Punkt nicht
+  const todo: Check[] = over ? [] : (await pruefeCon(env, con, undefined, new URL(req.url).origin)).filter(c => who.admin || !c.link.startsWith('/#/'));
   const at = (sec: string, label: string) => ({ link: '/c/' + con.slug + '/verwaltung#' + sec, label });
   if (mods.anmeldung && !over && !(await loadRegSettings(env, con)).enabled)
     todo.unshift({ level: 'empfehlung', text: 'Die Anmeldung ist noch nicht geöffnet.', ...at('anmeldung', 'Anmeldung') });

@@ -67,6 +67,16 @@ it('Überblick: Kacheln, Zu erledigen, nach der Con die offenen Löschschritte',
   expect(o3.todo.some((c: any) => /Datenschutztext/.test(c.text))).toBe(false);
   expect(o3.todo.some((c: any) => c.text === 'Daten nach der Con: 4 Löschschritte sind noch offen.')).toBe(true);
 
+  // Orga ohne Admin: kein Punkt zum E-Mail-Versand (Startseite)
+  // (nach der Con ist die Orga-Sicht archiviert, Löschschritte gibt es dort ohnehin nur für Admins)
+  await DB().prepare("UPDATE cons SET first_day = ?, last_day = ?, status = 'active', archived_ms = NULL WHERE id = ?").bind(day(5), day(6), con).run();
+  const key = (await call(C + 'orga/keys', { label: 'Theke' }, T)).data.key;
+  const orga = { token: (await call(C + 'orga/login', { key })).data.token };
+  const [asAdmin, asOrga] = [(await call(C + 'orga/ueberblick', undefined, T)).data.todo, (await call(C + 'orga/ueberblick', undefined, orga)).data.todo];
+  expect(asAdmin.some((c: any) => c.link.startsWith('/#/'))).toBe(true); // Mailversand nicht eingerichtet
+  expect(asOrga.some((c: any) => c.link.startsWith('/#/'))).toBe(false);
+  expect(asOrga.length).toBe(asAdmin.length - 1);
+
   for (const c of [...todo, ...o3.todo]) {
     expect(t(c.text, 'en'), c.text).not.toBe(c.text);
     expect(t(c.label, 'en'), c.label).not.toBe(c.label);
