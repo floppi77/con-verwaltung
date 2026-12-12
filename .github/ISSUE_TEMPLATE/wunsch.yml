@@ -1,0 +1,36 @@
+name: Idee oder Wunsch
+description: Eine neue Funktion oder eine Verbesserung vorschlagen.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Idee! Bitte auch hier keine personenbezogenen Daten (Namen, E-Mails, Gesundheitsangaben, Orga- oder Anmelde-Links).
+  - type: textarea
+    id: wozu
+    attributes:
+      label: Wozu brauchst du das?
+      description: Beschreib die Situation auf eurer Con – was wollt ihr erreichen, was geht heute nicht oder nur umständlich?
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Wie könnte es aussehen?
+      description: Gern grob – wo in der Verwaltung oder Pinnwand, was man einstellen oder sehen könnte.
+  - type: dropdown
+    id: bereich
+    attributes:
+      label: Bereich
+      options:
+        - Anmeldung
+        - Teilnehmende und Zimmer
+        - Essen und Küche
+        - Pinnwand (Tische, Spiele, Nachrichten)
+        - Admin und Datenschutz
+        - Sonstiges
+  - type: textarea
+    id: mehr
+    attributes:
+      label: Sonst noch etwas?
+      description: Wie macht ihr es bisher? Beispiele, Skizzen.

@@ -62,6 +62,8 @@ npm run check                    # TypeScript prüfen
 npm run check:js                 # Syntax der Browser-Skripte (public/*.js und Skripte in den HTML-Seiten)
 ```
 
+Fehler melden, Ideen vorschlagen und Code beitragen: siehe [CONTRIBUTING.md](CONTRIBUTING.md).
+
 **Automatische Prüfung auf GitHub:** Der Workflow „Prüfen“ (`.github/workflows/pruefen.yml`) führt bei jedem Push auf `main` und jedem Pull Request genau diese drei Schritte aus (TypeScript, Browser-Skripte, Tests) – nur im Original-Projekt, nicht in Kopien vom Deploy-Knopf. Dependabot (`.github/dependabot.yml`) schlägt wöchentlich Updates der npm-Pakete und monatlich der GitHub Actions als Pull Request vor; „Prüfen“ testet sie, übernommen wird nur, was grün ist.
 
 ### Testdaten (vor dem Anmeldestart)

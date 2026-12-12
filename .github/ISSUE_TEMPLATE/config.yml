@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Sicherheitslücke melden (privat)
+    url: https://github.com/floppi77/con-verwaltung/security/advisories/new
+    about: Bitte nicht als öffentliches Issue – diese Meldung sieht nur der Betreuer.
+  - name: Demo ausprobieren
+    url: https://con-verwaltung.bgcondemo.workers.dev/
+    about: Zum Nachstellen ohne echte Daten.

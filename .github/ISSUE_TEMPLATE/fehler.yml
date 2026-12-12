@@ -1,0 +1,66 @@
+name: Fehler melden
+description: Etwas funktioniert nicht oder anders als erwartet.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! **Bitte keine personenbezogenen Daten:** keine echten Namen, E-Mail-Adressen, Allergie- oder Gesundheitsangaben, keine Orga-Links, PINs oder Anmelde-Links. Screenshots vorher schwärzen oder in der [Demo](https://con-verwaltung.bgcondemo.workers.dev/) nachstellen.
+
+        Eine **Sicherheitslücke** bitte nicht hier, sondern privat melden – siehe [SECURITY.md](https://github.com/floppi77/con-verwaltung/blob/main/SECURITY.md).
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert?
+      description: Und was hättest du stattdessen erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: So lässt es sich nachstellen
+      placeholder: |
+        1. In der Verwaltung › Anmeldung › …
+        2. Auf „…“ tippen
+        3. Es erscheint …
+    validations:
+      required: true
+  - type: dropdown
+    id: rolle
+    attributes:
+      label: Als wer?
+      options:
+        - Teilnehmende (Anmeldung oder Pinnwand)
+        - Helfer mit Orga-Link
+        - Admin
+        - Weiß ich nicht
+    validations:
+      required: true
+  - type: dropdown
+    id: instanz
+    attributes:
+      label: Wo?
+      options:
+        - Eigene Instanz (Deploy-Knopf)
+        - Demo
+        - Andere
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Steht auf der Startseite ganz unten, z. B. „Con-Verwaltung 0.47.0“.
+      placeholder: "0.47.0"
+    validations:
+      required: true
+  - type: input
+    id: geraet
+    attributes:
+      label: Gerät und Browser
+      placeholder: z. B. iPhone mit Safari, Windows-PC mit Firefox
+  - type: textarea
+    id: mehr
+    attributes:
+      label: Sonst noch etwas?
+      description: Screenshots (ohne personenbezogene Daten), Fehlermeldung, seit wann es auftritt.
