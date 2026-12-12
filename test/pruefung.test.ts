@@ -32,7 +32,7 @@ it('Vorabprüfung: kritische Punkte und Empfehlungen, nur für die Orga, alles �
   expect(r.status).toBe(200);
   const checks = r.data.checks as { level: string; text: string; link: string; label: string }[];
   const has = (level: string, re: RegExp) => expect(checks.some(c => c.level === level && re.test(c.text)), level + ' ' + re).toBe(true);
-  has('kritisch', /E-Mail-Versand ist nicht eingerichtet/);
+  has('empfehlung', /E-Mail-Versand ist nicht eingerichtet/); // Anmeldung noch zu
   has('empfehlung', /eine Stelle in \[eckigen Klammern\]/); // Anmeldung noch zu: nur Empfehlung
   has('empfehlung', /^Infotext: \{Anmeldestart\} bleibt leer\. Es ist kein Anmeldebeginn/);
   has('empfehlung', /Preise, aber keinen Text zur Zahlung/);
@@ -55,6 +55,7 @@ it('Vorabprüfung: kritische Punkte und Empfehlungen, nur für die Orga, alles �
   expect(r2.some(c => /Text zur Zahlung/.test(c.text))).toBe(false);
   expect(r2.some(c => /nur für Angemeldete/.test(c.text))).toBe(false);
   expect(r2.some(c => c.level === 'kritisch' && /keine E-Mail-Adresse/.test(c.text))).toBe(true);
+  expect(r2.some(c => c.level === 'kritisch' && /E-Mail-Versand ist nicht eingerichtet/.test(c.text))).toBe(true);
   expect(r2.some(c => c.level === 'empfehlung' && /kein Anmeldeschluss/.test(c.text))).toBe(true);
   const r3 = (await call(C + 'orga/pruefung', { reg: { ...draft, privacyText: '' } }, T)).data.checks as typeof checks;
   expect(r3.some(c => c.level === 'kritisch' && /keinen Datenschutztext/.test(c.text))).toBe(true);

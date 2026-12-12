@@ -33,7 +33,7 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
     s = regOverride ?? await loadRegSettings(env, con);
     // Anmeldung noch zu: alles zur Anmeldung nur als Empfehlung – beim Öffnen prüft die Verwaltung noch einmal
     const must = s.enabled ? crit : tip;
-    if (!(await mailCfg(env))) out.push({ level: 'kritisch', text: 'Der E-Mail-Versand ist nicht eingerichtet: Ohne ihn gehen keine Anmeldebestätigungen, Zusagen oder Rundmails raus.', link: '/#/e-mail-versand', label: 'E-Mail-Versand' });
+    if (!(await mailCfg(env))) out.push({ level: s.enabled ? 'kritisch' : 'empfehlung', text: 'Der E-Mail-Versand ist nicht eingerichtet: Ohne ihn gehen keine Anmeldebestätigungen, Zusagen oder Rundmails raus.', link: '/#/e-mail-versand', label: 'E-Mail-Versand' });
 
     // Texte der Anmeldung
     const privacy = s.privacyText || '';
