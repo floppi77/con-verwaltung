@@ -1017,11 +1017,11 @@ export function pinSections(k) {
     const head = el('div', { class: 'purge-head' }, el('span', { class: 'purge-no', 'aria-hidden': 'true', text: String(o.no) }),
       el('div', null, el('h3', { text: o.title, style: 'margin:0' }), el('div', { class: 'help', style: 'margin:0', text: o.when })));
     const au = (pg.auto || {})[AUTO_STEP[o.id]];
-    const doneLine = o.done ? el('div', { class: 'banner-ok', text: '✓ Zuletzt gelöscht am ' + fmtMs(o.done) + '.' })
-      : au ? el('div', { class: 'warn', role: 'note', text: '⏱ Automatisch: ' + daysTxt(au.days) + ' nach der Con, am ' + fmtMs(au.atMs) + ' Uhr. Ändern oder ausschalten oben im Fahrplan.' }) : null;
+    const doneLine = [o.done ? el('div', { class: 'banner-ok', text: '✓ Zuletzt gelöscht am ' + fmtMs(o.done) + '.' }) : null,
+      au && !(o.done && o.done >= pg.endMs) ? el('div', { class: 'warn', role: 'note', text: '⏱ Automatisch: ' + daysTxt(au.days) + ' nach der Con, am ' + fmtMs(au.atMs) + ' Uhr. Ändern oder ausschalten oben im Fahrplan.' }) : null];
     const body = [el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'Wird gelöscht: ' }), ...o.what), o.extra || null,
       el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'Bleibt: ' }), o.keep)];
-    if (o.empty) return el('div', { class: 'card vw-sec purge-card done', id: 'purge-' + o.id }, head, doneLine, ...body,
+    if (o.empty) return el('div', { class: 'card vw-sec purge-card done', id: 'purge-' + o.id }, head, ...doneLine, ...body,
       el('p', { class: 'help', style: 'margin:0' }, el('b', { text: o.done ? 'Nichts mehr zu löschen.' : 'Gerade nichts zu löschen.' })));
     const word = input({ max: 10, ph: 'LÖSCHEN', label: 'Zur Bestätigung LÖSCHEN eintippen' }); word.style.maxWidth = '14em';
     const go = btn(o.title, 'btn-danger', () => busy(go, async () => {
@@ -1029,7 +1029,7 @@ export function pinSections(k) {
       if (!confirm(o.title + '?\n\n' + (pg.ended ? '' : 'Achtung: Die Con ist noch nicht vorbei. Gelöscht wird alles, was jetzt da ist – auch echte Daten.\n\n') + 'Das lässt sich nicht rückgängig machen.')) return;
       pg = await api(o.path, { confirm: word.value.trim() }); rerender(); toast('Gelöscht.', 5000);
     }));
-    return el('div', { class: 'card vw-sec purge-card', id: 'purge-' + o.id }, head, doneLine, ...body,
+    return el('div', { class: 'card vw-sec purge-card', id: 'purge-' + o.id }, head, ...doneLine, ...body,
       el('div', { class: 'stat' }, ...o.count.filter(Boolean).map(t => el('span', { text: t }))),
       field('Zur Bestätigung LÖSCHEN eintippen', word), el('div', { class: 'actions' }, go));
   }
@@ -1093,7 +1093,7 @@ export function pinSections(k) {
       el('div', null,
         el('a', { href: '#datenschutz', onclick: e => { e.preventDefault(); document.getElementById('purge-' + x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, x.title),
         el('span', { class: 'help', text: x.empty ? (x.done ? ' – erledigt ✓' : ' – nichts zu löschen') : ' – ' + x.when.split(' – ')[0] })),
-      x.done ? null : autoPicker(x))));
+      x.done && x.done >= pg.endMs ? null : autoPicker(x))));
     return el('div', { class: 'vw-sec' },
       pg.ended ? help('Die Con ist vorbei. Was eure Datenschutzhinweise versprechen („spätestens … Monate nach der Con“), löschst du hier – am besten Schritt für Schritt in dieser Reihenfolge. Jeder Schritt wird einzeln bestätigt und lässt sich nicht rückgängig machen. Im Fahrplan kannst du jeden Schritt auch automatisch einige Tage nach der Con laufen lassen.')
         : el('div', { class: 'warn', role: 'note', text: 'Die Con ist noch nicht vorbei (Ende ' + fmtMs(pg.endMs) + '). Löschen geht trotzdem – z. B. um Test- oder importierte Daten vor der Con loszuwerden. Gelöscht wird dann alles, was da ist, auch echte Anmeldungen und Tische.' }),

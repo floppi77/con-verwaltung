@@ -183,11 +183,15 @@ it('Automatisch löschen: je Schritt X Tage nach der Con, Einschalten nur mit L�
   r = await call(C + 'orga/datenschutz/automatik', { step: 'messages', days: 0 }, T);
   expect(r.data.auto.messages).toBeNull();
 
+  // Pinnwand vor der Con geleert (Testdaten) – die Automatik läuft trotzdem nach der Con
+  expect((await call(C + 'orga/datenschutz/pinnwand', { confirm: 'LÖSCHEN' }, T)).status).toBe(200);
+  expect((await call(C + 'orga/datenschutz/automatik', { step: 'board', days: 3, confirm: 'LÖSCHEN' }, T)).status).toBe(200);
   // Noch nicht fällig: nichts passiert
   expect(await autoPurge(env as any)).toEqual([]);
   // 8 Tage nach der Con: sensible Daten weg, einmalig
   await DB.prepare('UPDATE cons SET first_day = ?, last_day = ? WHERE slug = ?').bind(day(-9), day(-8), 'automatik').run();
-  expect(await autoPurge(env as any)).toEqual(['Auto: Sensible Daten']);
+  await DB.prepare("UPDATE cons SET settings = json_set(settings, '$.boardPurgedMs', ?) WHERE slug = 'automatik'").bind(Date.now() - 20 * 864e5).run(); // war vor der Con
+  expect(await autoPurge(env as any)).toEqual(['Auto: Sensible Daten', 'Auto: Pinnwand-Daten']);
   const p = await DB.prepare("SELECT allergies, diet FROM registrants WHERE con_id = (SELECT id FROM cons WHERE slug = 'automatik')").first();
   expect(p).toMatchObject({ allergies: '', diet: 'normal' });
   expect((await call(C + 'orga/datenschutz', undefined, T)).data.sensitive.purgedMs).toBeGreaterThan(0);

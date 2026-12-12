@@ -208,7 +208,7 @@ export async function autoPurge(env: Env, now = Date.now()): Promise<string[]> {
     const auto = autoOf(con), endMs = range(con).endMs;
     for (const k of STEPS) {
       const d = auto[k];
-      if (!d || now < endMs + d * DAY || await doneMs(env, con, k)) continue;
+      if (!d || now < endMs + d * DAY || await doneMs(env, con, k) >= endMs) continue; // vor dem Ende gelöscht (Testdaten) zählt nicht
       const fresh = (await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(con.id).first<ConRow>()) || con;
       await RUN[k](env, fresh);
       await logSystem(env, 'Daten nach der Con', STEP_NAME[k] + ' automatisch gelöscht (' + d + (d === 1 ? ' Tag' : ' Tage') + ' nach der Con)', '', { id: con.id, name: con.name });
