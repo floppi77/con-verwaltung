@@ -15,8 +15,9 @@
       .sort(function (a, b) { return b.replace(/\{[*~]\}/g, '').length - a.replace(/\{[*~]\}/g, '').length; })
       .map(function (k) {
         var parts = k.split(/\{[*~]\}/), keep = (k.match(/\{[*~]\}/g) || []).map(function (x) { return x === '{~}'; }),
-          lit = parts.reduce(function (a, b) { return b.length > a.length ? b : a; }, '');
-        return { re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), to: EN[k], lit: lit, keep: keep }; // lit: schneller Vortest
+          lit = parts.reduce(function (a, b) { return b.length > a.length ? b : a; }, ''),
+          soft = keep.map(function (x, j) { return x || (parts[j].slice(-1) === '„' && parts[j + 1].charAt(0) === '“'); }); // „Name“: kein deutscher Rest
+        return { re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), to: EN[k], lit: lit, keep: keep, soft: soft }; // lit: schneller Vortest
       });
     return pats;
   }
@@ -33,7 +34,7 @@
       var m = s.match(ps[i].re);
       if (!m) continue;
       var keep = ps[i].keep, caps = m.slice(1), parts = caps.map(function (x, j) { return keep[j] ? x : tr(x, depth + 1); }), n = 0, bad = false;
-      for (var k = 0; k < caps.length; k++) if (!keep[k] && residue(caps[k], parts[k])) { bad = true; break; }
+      for (var k = 0; k < caps.length; k++) if (!ps[i].soft[k] && residue(caps[k], parts[k])) { bad = true; break; }
       if (bad) continue;
       return ps[i].to.replace(/\{(\d+|\*)\}/g, function (_, k) { var v = parts[k === '*' ? n++ : Number(k) - 1]; return v == null ? '' : v; });
     }
@@ -51,6 +52,8 @@
     if (m[2].indexOf('\n') >= 0) return m[1] + m[2].split(/(\n+)/).map(function (p) { return /^\n+$/.test(p) ? p : tr(p, depth); }).join('') + m[3];
     return s;
   }
+  // Allein stehendes Substantiv („Warteliste“ → „Waiting list“) groß; im Satz bleibt es klein (wie src/i18n/i18n.ts)
+  function cap(orig, out) { return /^\p{Lu}/u.test(orig) && /^\p{Ll}\p{L}{3}/u.test(out) ? out.charAt(0).toUpperCase() + out.slice(1) : out; }
   /** Deutschen Text übersetzen; {1}, {2} … im Ergebnis durch die weiteren Werte ersetzen. */
   function t(s) {
     var vars = Array.prototype.slice.call(arguments, 1);
@@ -59,7 +62,7 @@
     var out = s;
     if (LANG === 'en' && s) {
       if (cache.has(s)) out = cache.get(s);
-      else { out = tr(s, 0); if (cache.size < 20000) cache.set(s, out); }
+      else { out = cap(s, tr(s, 0)); if (cache.size < 20000) cache.set(s, out); }
     }
     return vars.length ? out.replace(/\{(\d+)\}/g, function (x, k) { var v = vars[Number(k) - 1]; return v == null ? x : String(v); }) : out;
   }

@@ -2958,7 +2958,7 @@
 "Noch keine Mails – z. B. unter Teilnehmende › Anmeldungen eine Zusage schicken.": "No emails yet – e.g. send an acceptance under Participants › Registrations.",
 "an {*} · {*}": "to {1} · {2}",
 "Demo-Daten jetzt neu anlegen?\n\nAlle Cons, Anmeldungen, Pinnwand-Personen und Konten dieser Instanz werden ersetzt (Admins und Einstellungen bleiben). Das geht nicht rückgängig.": "Create demo data again now?\n\nAll cons, registrations, board people and accounts of this instance will be replaced (admins and settings remain). This cannot be undone.",
-"Demo-Daten sind angelegt.\n\nDemo-Con: {*}/c/{*}\nOrga-Link: {*}": "Demo data has been created.\n\nDemo con: {1}/c/{2}\nOrganiser link: {3}",
+"Demo-Daten sind angelegt.\n\nDemo-Con: {~}/c/{~}\nOrga-Link: {~}": "Demo data has been created.\n\nDemo con: {1}/c/{2}\nOrganiser link: {3}",
 "🧪 Demo": "🧪 Demo",
 "– alles hier ist öffentlich und wird jede Nacht zurückgesetzt. Bitte keine echten Daten eingeben. Mails gehen nicht raus.": "– everything here is public and is reset every night. Please don't enter real data. Emails don't go out.",
 "📬 Postausgang": "📬 Outbox",
@@ -3780,5 +3780,11 @@
 "Die kostenlose Stornierung endete am {*}. Gezahlt: {*}. {~} Die Orga entscheidet und meldet sich.": "Free cancellation ended on {1}. Paid: {2}. {3} The organisers will decide and get in touch.",
 "Die kostenlose Stornierung endete am {*}. Gezahlt: {*}. Die Orga entscheidet und meldet sich.": "Free cancellation ended on {1}. Paid: {2}. The organisers will decide and get in touch.",
 "Du hast nach der kostenlosen Frist storniert. Gezahlt: {*}. {~} Die Orga entscheidet und meldet sich.": "You cancelled after the free period. Paid: {1}. {2} The organisers will decide and get in touch.",
-"Du hast nach der kostenlosen Frist storniert. Gezahlt: {*}. Die Orga entscheidet und meldet sich.": "You cancelled after the free period. Paid: {1}. The organisers will decide and get in touch."
+"Du hast nach der kostenlosen Frist storniert. Gezahlt: {*}. Die Orga entscheidet und meldet sich.": "You cancelled after the free period. Paid: {1}. The organisers will decide and get in touch.",
+"/ {*} belegt": "/ {1} taken",
+"beendet": "over",
+"mehr": "more",
+"weniger": "less",
+"Zusage an {*} schicken": "Send acceptance ({1})",
+"Warteliste an {*} schicken": "Send waiting-list notice ({1})"
 }

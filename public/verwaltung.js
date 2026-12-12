@@ -62,7 +62,7 @@ function toast(msg, ms = 3500) {
 /** Vorgabetext in der Sprache der Oberfläche (Felder werden vom Übersetzer nicht angefasst). */
 const T = s => (window.CV ? CV.t(s) : s);
 const euro = c => (c / 100).toLocaleString((window.CV?.locale || 'de-DE'), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const euroTxt = c => euro(c) + ' €';
+const euroTxt = c => window.CV?.lang === 'en' ? (c < 0 ? '−€' + euro(-c) : '€' + euro(c)) : euro(c) + ' €';
 function parseEuro(s) {
   const t = String(s ?? '').trim().replace(/\s|€/g, '');
   if (!t) return 0;

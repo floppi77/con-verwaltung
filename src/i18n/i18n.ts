@@ -11,7 +11,7 @@ export type Lang = 'de' | 'en';
 export const LANGS: Lang[] = ['de', 'en'];
 export const isLang = (v: unknown): v is Lang => v === 'de' || v === 'en';
 
-type Pat = { re: RegExp; to: string; lit: string; keep: boolean[] };
+type Pat = { re: RegExp; to: string; lit: string; keep: boolean[]; soft: boolean[] };
 let pats: Pat[] | null = null;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function patterns(): Pat[] {
@@ -21,7 +21,9 @@ function patterns(): Pat[] {
     .sort((a, b) => b[0].replace(/\{[*~]\}/g, '').length - a[0].replace(/\{[*~]\}/g, '').length) // genaueste zuerst
     .map(([k, v]) => {
       const parts = k.split(/\{[*~]\}/), keep = (k.match(/\{[*~]\}/g) || []).map(x => x === '{~}');
-      return { re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), to: v, lit: parts.reduce((a, b) => b.length > a.length ? b : a, ''), keep };
+      // „{*}“ in Anführungszeichen ist meist ein Name (Con, Spiel, Person): übersetzen, wenn möglich, aber nicht als deutscher Rest werten
+      const soft = keep.map((x, j) => x || (parts[j].endsWith('„') && parts[j + 1].startsWith('“')));
+      return { re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), to: v, lit: parts.reduce((a, b) => b.length > a.length ? b : a, ''), keep, soft };
     });
   return pats;
 }
@@ -38,7 +40,7 @@ function core(s: string, depth: number): string | undefined {
     const m = s.match(p.re);
     if (!m) continue;
     const caps = m.slice(1), parts = caps.map((x, j) => p.keep[j] ? x : tr(x, depth + 1));
-    if (parts.some((x, k) => !p.keep[k] && residue(caps[k], x))) continue;
+    if (parts.some((x, k) => !p.soft[k] && residue(caps[k], x))) continue;
     let i = 0;
     return p.to.replace(/\{(\d+|\*)\}/g, (_, n) => parts[n === '*' ? i++ : Number(n) - 1] ?? '');
   }
@@ -59,8 +61,11 @@ function tr(s: string, depth: number): string {
 }
 /** Deutschen Text in die Sprache übersetzen (ohne Eintrag bleibt er deutsch). */
 export function t(s: string, lang: Lang): string {
-  return lang === 'en' && s ? tr(s, 0) : s;
+  return lang === 'en' && s ? cap(s, tr(s, 0)) : s;
 }
+/** Deutsche Substantive sind groß, im Wörterbuch stehen sie fürs Satzinnere klein („3 nights“). Steht so ein Wort allein
+ *  (Überschrift, Knopf, Filter), beginnt es auch englisch groß. Kurze Einheiten (h, min, can) bleiben klein. */
+export const cap = (orig: string, out: string) => /^\p{Lu}/u.test(orig) && /^\p{Ll}\p{L}{3}/u.test(out) ? out.charAt(0).toUpperCase() + out.slice(1) : out;
 
 /** Fester Text mit Lücken {*}, erst übersetzen, dann füllen – so bleiben Namen, Datumsangaben und Texte von Admins unberührt.
  *  tf('„{*}“ bringt {*} mit.', 'en', title, name) → '{name} is bringing “{title}”.' (Reihenfolge laut Wörterbuch {1}, {2} …) */

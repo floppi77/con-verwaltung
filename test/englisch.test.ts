@@ -25,6 +25,12 @@ it('Wörterbuch: Muster, Inhalte von Menschen ({~}), Mails mit keep, LÖSCHEN/DE
   expect(t('Gibt es nicht im Wörterbuch.', 'de')).toBe('Gibt es nicht im Wörterbuch.');
   expect(tf('„{*}“ bringt {*} mit.', 'en', 'Azul', 'Ben')).toBe('Ben is bringing “Azul”.');
   expect(tf('„{*}“ bringt {*} mit.', 'de', 'Azul', 'Ben')).toBe('„Azul“ bringt Ben mit.');
+  // Namen in „…“ dürfen deutsche Wörter enthalten, ohne dass der ganze Satz deutsch bleibt
+  expect(t('„Spiele und Spaß“ ist schon vergeben – bitte einen anderen wählen.', 'en')).toBe('“Spiele und Spaß” is already taken – please choose another one.');
+  expect(t('Demo-Daten sind angelegt.\n\nDemo-Con: https://x.dev/c/demo\nOrga-Link: /c/demo?admin=demo-orga-zum-ausprobieren', 'en')).toMatch(/^Demo data has been created\./);
+  expect(t('Warteliste', 'en')).toBe('Waiting list'); // allein groß …
+  expect(t('3 Nächte', 'en')).toBe('3 nights'); // … im Satz klein
+  expect(t('Std.', 'en')).toBe('h');
   // Text der Orga bleibt, feste Sätze werden englisch, Beträge englisch geschrieben
   const body = 'Hallo ' + keep('Anna') + ',\n\n' + keep('Bitte bis Freitag zahlen.') + '\n\nBetrag: 1.234,50 €';
   expect(mailT(body, 'en')).toBe('Hello Anna,\n\nBitte bis Freitag zahlen.\n\nAmount: €1,234.50');

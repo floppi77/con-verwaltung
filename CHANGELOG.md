@@ -2,6 +2,20 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.48.0 – Dezember 2026
+
+- **Englische Oberfläche (English interface):** Alle Seiten gibt es auf Deutsch und Englisch – Startseite, Einstellungen, Verwaltung, Anmeldung, Pinnwand, Druckfenster (Teilnehmerliste, Namensschilder, Küche, Einkaufsliste, Aushang), Fehlermeldungen und Push-Nachrichten.
+  - **Sprache für alle:** Startseite › ⚙️ Einstellungen › **„Sprache · Language“** (nur Admins). Teilnehmende bekommen diese Sprache voreingestellt.
+  - **Jede Person für sich:** Der Sprachknopf oben (🌐 mit „English“ bzw. „Deutsch“) schaltet um – verständlich, ohne die andere Sprache zu können. Die Wahl gilt auf diesem Gerät.
+  - **Mails:** Was die Orga oder der Zeitplan verschickt (Zusage, Warteliste, Zugang, Einladungen, Erinnerungen, Rundmail, Datenauskunft), geht in der Sprache für alle raus. Was jemand selbst auslöst (Anmeldebestätigung, Link neu schicken, Stornieren, PIN oder Passwort vergessen), kommt in der Sprache, die die Person gewählt hat. Eigene Texte der Orga (Infotext, Zahlungsinfo, Textbausteine, Rundmail) bleiben genau so, wie sie geschrieben sind.
+  - Platzhalter wie {Con-Datum}, {Preise} oder {Zahlung} setzen Datum, Beträge und Sätze in der Sprache für alle ein (z. B. „Sat 12/12, 15:00“, „€25.00“).
+  - Nicht übersetzt: Inhalte der Orga (Con-Name, Infos, Räume, Tische), die Rezeptvorlagen und die Datenschutz-Vorlage.
+  - Für Entwickler: Wörterbuch `src/i18n/en.json`, `npm run check:js` meldet neue deutsche Texte ohne Übersetzung.
+- **Englische Anleitungen:** [Guide for organisers](docs/Guide-Organisers.pdf) und [Guide for admins](docs/Guide-Admins.pdf); die README hat unten einen englischen Teil (Link ganz oben).
+- **Pinnwand:** Stundengruppen heißen „ab 15:00 Uhr“ statt „15:00 Uhr“, damit man sie nicht als Startzeit liest.
+- **Tisch eröffnen:** Die Zurück-Taste von Browser oder Handy schließt das Formular, statt die Pinnwand zu verlassen. Spiel, Hinweise und Felder bleiben als Entwurf, bis der Tisch eröffnet ist.
+- **Demo:** Die Demo-Leiste baut sich nach An- und Abmelden ohne Neuladen neu auf.
+
 ## 0.47.0 – Dezember 2026
 
 - **Daten nach der Con automatisch löschen:** Im Fahrplan hat jeder der vier Schritte (sensible Daten, private Nachrichten, Anmeldedaten, Pinnwand-Daten) eine Auswahl **„Automatisch nach X Tagen“** (1, 3, 7, 14, 30, 60, 90, 180 oder 365 Tage nach dem Ende der Con).

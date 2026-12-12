@@ -1,5 +1,7 @@
 # Con-Verwaltung
 
+🇬🇧 **English version: [see below](#english)**
+
 [![Prüfen](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml/badge.svg)](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml)
 
 Spieltisch-Pinnwand und Verwaltung für Brettspiel-Cons: Tische eröffnen, mitspielen, Warteliste, Infos, Essensabfragen, Nachrichten und Push. Nachfolger der Apps-Script-Pinnwand der VPS Con 2026.
@@ -13,6 +15,8 @@ Jeder Veranstalter betreibt seine **eigene Instanz im eigenen Cloudflare-Konto**
 Ausführlich mit Bildern, Logo und Favicon: **[Anleitung für Veranstalter (PDF)](docs/Anleitung-Veranstalter.pdf)**
 
 Für neue Admins (Bedienung von der ersten Anmeldung bis nach der Con): **[Anleitung für Admins (PDF)](docs/Anleitung-Admins.pdf)**
+
+Sprache: Die Oberfläche gibt es auf Deutsch und Englisch. Der Admin stellt unter Startseite › ⚙️ Einstellungen › Sprache die Sprache für alle ein; jede Person kann oben mit dem Sprachknopf für sich umschalten. Mails gehen in der Sprache für alle raus, selbst ausgelöste Bestätigungen in der gewählten Sprache; eigene Texte der Orga bleiben, wie sie geschrieben sind. Englische Anleitungen: [Guide for organisers (PDF)](docs/Guide-Organisers.pdf), [Guide for admins (PDF)](docs/Guide-Admins.pdf).
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/floppi77/con-verwaltung)
 
@@ -138,3 +142,50 @@ Danach die angezeigte Adresse öffnen und mit dem Einrichtungscode Benutzername,
 © 2026 Joachim Pfaffl. Der Hinweis mit Lizenz und Link hierher steht unauffällig auf der Startseite (unten) und auf der Pinnwand unter Infos (ganz unten).
 
 Kurz: Kein „Open Source“ im strengen Sinn (die Definition verbietet Einschränkungen der Nutzung), sondern „Source-available“.
+
+---
+
+## English
+
+Game table board and management for board game cons: open tables, join in, waiting list, infos, meal polls, messages and push notifications – plus registration with rooms, meals, costs and waiting list.
+
+Every organiser runs their **own instance in their own Cloudflare account** (Worker + D1 database + Durable Object). Cost on the free plan: €0.
+
+> Features: game table board (tables, joining, waiting list with push when moving up, table chat), infos, meal polls, brought games with a “want to play” heatmap, wish games, multi-day games, rates/discounts at registration, group emails and invitations with text snippets, con flea market, statistics, several cons, several admins, organiser links, self-catering with cooking teams, shopping lists and a recipe collection, step-by-step data deletion after the con.
+
+### Language
+
+The interface is available in **German and English**. The admin sets the language for everyone under start page › ⚙️ Settings › Language; participants get that language by default and can switch for themselves with the language button at the top of every page (the button is understandable without knowing the other language). Emails go out in the language set for everyone; confirmations that people trigger themselves (registration, link resend, cancellation, forgotten PIN/password) come in the language they chose. Texts you write yourself (info, privacy notice, payment info, group emails, invitations) are sent exactly as written. Not translated: content entered by the organisers, the recipe templates and the privacy template [docs/Datenschutz-Vorlage.md](docs/Datenschutz-Vorlage.md).
+
+### For organisers: your own Con-Verwaltung in 30 minutes
+
+Detailed, with images, logo and favicon: **[Guide for organisers (PDF)](docs/Guide-Organisers.pdf)**
+
+For new admins (from the first sign-in to after the con): **[Guide for admins (PDF)](docs/Guide-Admins.pdf)**
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/floppi77/con-verwaltung)
+
+1. Create free accounts (if you don't have them yet): [GitHub](https://github.com/signup) and [Cloudflare](https://dash.cloudflare.com/sign-up).
+2. Click **“Deploy to Cloudflare”** above. Cloudflare copies this project into your GitHub account, creates the database and live connection and publishes the app. It asks for a **setup code** (`SETUP_CODE`, at least 12 characters) – keep it safe: it is also your emergency access later.
+3. Open the address shown (`https://con-verwaltung.<your-name>.workers.dev`) → switch to English with the language button if you like → enter the setup code → choose a username, admin password and first con. Done.
+   Finding your way: on the board of a con (`…/c/<short-name>`) at the very bottom **“Admin sign-in”**, then at the top **“⚙️ Management”**. Management has six groups on the left – **Con**, **Set up registration**, **Participants**, **Food**, **Board**, **Admin**. What applies to all cons – email sending, name and colour scheme, language, archive, your admin access, admins, participant accounts, log – is on the start page under **“⚙️ Settings”**.
+4. Recommended: set up **email sending** (start page › ⚙️ Settings › Email sending; confirmations, group emails, invitations, “forgot PIN”) – via your own mailbox (SMTP), Brevo, Mailjet, Mailgun or a Google account; with a test email before saving and an adjustable daily limit. Instructions (German): [docs/E-Mail-Versand.md](docs/E-Mail-Versand.md).
+5. For registration: fill in the **privacy notice** – template (German) in [docs/Datenschutz-Vorlage.md](docs/Datenschutz-Vorlage.md).
+6. Print the **notice and organiser notes** or save them as PDF: Management › Board › “Notice & organiser notes”.
+7. **Updates:** if the start page shows “New version available”: in your project on GitHub **Actions › “Update holen” › “Run workflow”**. Cloudflare then publishes by itself; data, settings and your own images remain. Changes: [CHANGELOG.md](CHANGELOG.md) (German).
+
+For demonstrations: an instance in **demo mode** lets visitors try everything as an admin without a password – without breaking anything, with demo data recreated every night. Instructions (German): [docs/Demo.md](docs/Demo.md).
+
+Notes: via the button the database is not pinned to the EU (Cloudflare picks the location by proximity); if you need that, create the database by hand beforehand with `wrangler d1 create con-verwaltung --jurisdiction=eu`.
+
+### Admin access in short
+
+- Sign-in with username and password for the whole instance; two-factor sign-in with an authenticator app is strongly recommended (with a printable recovery code).
+- The main admin invites further admins (invitation link, valid for 7 days, once only). Organisers/helpers get organiser links without a password for one con.
+- Forgot the password: start page › Admin › “Forgot password?” with the setup code. The setup code is therefore a master key – it only exists as a secret in your Cloudflare account.
+
+### Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): the code is openly visible. Anyone may use, change and pass it on, also for their own con – but not commercially. Private use, clubs, hobby cons and non-profit organisations are all fine; anyone who wants to make money with it (e.g. as a paid service) needs separate permission. Strictly speaking this is “source-available”, not “open source”.
+
+© 2026 Joachim Pfaffl.
