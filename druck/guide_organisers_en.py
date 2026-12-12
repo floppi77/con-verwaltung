@@ -173,7 +173,7 @@ def build():
     y = step(y, 8, 'Open registration (if you use it)',
              'Under <b>Set up registration</b>: period, places, rooms, prices, texts. Under <b>Meals &amp; prices</b> you can create <b>rates</b> – freely named, e.g. “Club member” €5 less per night or “Child 6–13 years” 50 %; each person chooses one when registering (leave it empty if you don\'t need any). Half or full board: one room type each, e.g. “House 1 · double · HB” and “House 1 · double · FB”. For the '
              '<b>privacy notice</b>: under Texts <b>“Insert privacy template”</b> and fill in the passages in [square brackets] (explanations, in German: ' + link(REPO + '/blob/main/docs/Datenschutz-Vorlage.md', 'docs/Datenschutz-Vorlage.md')
-             + '); the app fills in the name and period of the con itself. Then switch on <b>“Registration is open”</b> and send out the address <b>…/c/&lt;short name&gt;/anmeldung</b>. '
+             + '); the app fills in the name and period of the con itself. Then switch on <b>“Registration is open”</b> – the <b>pre-check</b> first shows what is still missing – and send out the address <b>…/c/&lt;short name&gt;/anmeldung</b>. '
              'Whoever registers only gets a <b>confirmation of receipt</b>. Under <b>Participants › Registrations</b> you tick who can come (<b>acceptance</b> with '
              'payment request) and who goes on the <b>waiting list</b> – texts can be saved as snippets. When you mark a registration as <b>paid</b>, '
              'the payment confirmation with <b>board access</b> comes automatically (also valid for future cons).')

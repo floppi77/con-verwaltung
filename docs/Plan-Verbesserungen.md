@@ -1,6 +1,6 @@
 # Plan: Verbesserungen (12 Vorschläge)
 
-Stand: 12.12.2026 · Status: **Plan, Entscheidungen vom 12.12. eingearbeitet**, noch nichts umgesetzt. Umsetzung beginnt nach der englischen Oberfläche (0.48). Grundlage ist die Liste „Verbesserungsvorschläge für die Con-Verwaltung“ (Priorität 1–3). Jeder Punkt beschreibt drei Dinge: was es schon gibt, was neu dazukommt und was dafür nötig ist.
+Stand: 12.12.2026 · Status: **Plan, Entscheidungen vom 12.12. eingearbeitet**. Umgesetzt: **0.49** (3 Konfliktwarnung, 11 Vorabprüfung, Löschfristen im Datenschutztext). Als Nächstes 0.50. Grundlage ist die Liste „Verbesserungsvorschläge für die Con-Verwaltung“ (Priorität 1–3). Jeder Punkt beschreibt drei Dinge: was es schon gibt, was neu dazukommt und was dafür nötig ist.
 
 **Für alle Punkte gilt:**
 - Jede neue Oberfläche bekommt gleich die englische Fassung. Der Prüfer `tools/pruefe-uebersetzung.mjs` läuft in `check:js` mit.

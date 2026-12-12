@@ -196,7 +196,7 @@ def build():
         'Switched-off parts disappear from management, board and registration; the data stays. Only an admin may switch.',
         'Under <b>Board</b>: <b>Game rooms &amp; tables</b> (optionally a <b>table list</b>; up to three <b>custom fields</b> when opening a table, e.g. “Language” or “Level”), <b>Quick picks</b> (pub quiz, Clocktower, filler games, '
         'your own games with icon and defaults), <b>People &amp; PINs › Names on the board</b>: first and last name (“Anna Al.”) or nicknames only; the organisers can also change a person\'s <b>board name</b> there.',
-        'On the start page <b>“Publish”</b> as soon as the con should be visible to everyone.',
+        'Finally <b>“Publish”</b> (start page); the <b>pre-check</b> first shows what is still missing.',
     ])
     y = sub(y, 'Opening registration')
     y = bullets(y, [
@@ -208,7 +208,7 @@ def build():
         'the registration page shows “fully booked”. <b>Meals &amp; prices</b>: all prices – overnight stay per room type or one for all; meals “always included” = one price incl., “optional” = without and with, “none” = without (separately for overnight stays and day guests), plus freely named <b>rates</b> (e.g. “Club member” −€5 per night, “Child” −50 %). Plus the short name for the payment reference.',
         '<b>Texts</b>: info text, payment info (IBAN, recipient) and the <b>privacy notice</b> (template: docs/Datenschutz-Vorlage.md in the project, German). '
         '<b>“Insert privacy template”</b> puts the template into the field; open [passages] are highlighted, “To the next open passage” jumps there. Then fill in or delete everything in [square brackets]. '
-        'Placeholders such as <b>{Con}</b>, <b>{Startdatum}</b>, <b>{Enddatum}</b>, <b>{Preise}</b> or <b>{Ändern-bis}</b> are filled in by the app when displayed – in the language set for everyone. This way the texts still fit after “New con from template”. '
+        'Placeholders such as <b>{Con}</b>, <b>{Startdatum}</b>, <b>{Enddatum}</b>, <b>{Preise}</b> or <b>{Löschung Anmeldedaten}</b> are filled in by the app when displayed – in the language set for everyone. This way the texts still fit after “New con from template”. '
         'Tapping a placeholder shows what is inserted, in which field and where; <b>“apply”</b> inserts it (or tick “insert directly”), and <b>“Preview”</b> shows the texts as participants see them.',
         '<b>“Who may register?”</b>: <b>Everyone</b> (who knows the address), <b>Invitation only</b> or <b>Invitation first, then everyone</b> – from “Open to everyone from” '
         'registration opens by itself for the remaining places; before that, invited people without a registration get a <b>reminder</b> (one or more: 1 week, 3 days, 2 days, 1 day). Without an invitation link people only see a note (with “Lost your invitation?”); '

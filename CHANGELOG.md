@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.49.0 – Dezember 2026
+
+- **Vorabprüfung:** Vor „Veröffentlichen“ (Startseite) und beim Speichern mit „Anmeldung ist offen“ zeigt ein Dialog, was noch fehlt oder nicht zusammenpasst – jeweils mit Link zur Einstellung. **Kritische** Punkte (z. B. kein E-Mail-Versand, kein Datenschutztext oder noch [offene Stellen] darin, keine Kontaktadresse, Preise ohne Zahlungstext, leere Platzhalter, Pinnwand nur für Angemeldete bei geschlossener Anmeldung) muss man ankreuzen; Abbrechen speichert nichts. **Empfehlungen:** Anmeldeschluss fehlt oder liegt nach Con-Beginn, „Ändern bis“ nach dem Anmeldeschluss, Zimmerart ohne Zimmer, Essensplan mit Tagen außerhalb der Con, automatisches Löschen aus. Ist die Anmeldung noch zu, sind die Punkte zur Anmeldung nur Empfehlungen. Jederzeit: Anmeldung einrichten › Anmeldung › **„Vorab prüfen“**.
+- **Löschfristen im Datenschutztext:** neue Platzhalter **{Löschung sensible Daten}**, **{Löschung Nachrichten}**, **{Löschung Anmeldedaten}** und **{Löschung Pinnwand}** – die App setzt den Termin aus dem automatischen Löschen ein, z. B. „3 Tage nach der Con (am 1. Dezember 2027)“. Die [Datenschutz-Vorlage](docs/Datenschutz-Vorlage.md) nutzt sie. Ältere Texte aus der Vorlage: Unter Texte erscheint **„Fristen automatisch einsetzen?“** mit einem Knopf (nur für Schritte mit Automatik). Ist ein Schritt nicht automatisch, bleibt der Platzhalter leer und Verwaltung und Vorabprüfung weisen darauf hin.
+- **Überschneidungen auf der Pinnwand:** gerechnet mit Beginn und Dauer der Tische (auch über Mitternacht) statt pauschal zwei Stunden; Dauerspiele und Essensabfragen zählen nicht.
+  - Spielst du zur selben Zeit schon: Hinweis mit Spiel und Uhrzeit, der Knopf heißt **„Trotzdem mitspielen“** (keine Sperre).
+  - Stehst du zur selben Zeit auf einer Warteliste: ein leiserer Hinweis.
+  - Essenszeiten aus den Infos zählen auch – abschaltbar unter „Dieses Gerät“ › **„Auch Essenszeiten prüfen“**.
+- **Englisch:** Platzhalter in Textfeldern, DU/GASTGEBER-Schilder, doppelter Punkt nach abgekürzten Namen am Satzende und weitere Kleinigkeiten.
+- **Demo:** Essenszeiten, ein Fahrplan fürs automatische Löschen und ein kurzer Datenschutztext mit den neuen Platzhaltern.
+
 ## 0.48.0 – Dezember 2026
 
 - **Englische Oberfläche (English interface):** Alle Seiten gibt es auf Deutsch und Englisch – Startseite, Einstellungen, Verwaltung, Anmeldung, Pinnwand, Druckfenster (Teilnehmerliste, Namensschilder, Küche, Einkaufsliste, Aushang), Fehlermeldungen und Push-Nachrichten.

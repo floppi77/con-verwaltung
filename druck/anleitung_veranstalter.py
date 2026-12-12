@@ -172,7 +172,7 @@ def build():
     y = step(y, 8, 'Anmeldung öffnen (wenn ihr sie nutzt)',
              'Unter <b>Anmeldung einrichten</b>: Zeitraum, Plätze, Zimmer, Preise, Texte. Unter <b>Verpflegung &amp; Preise</b> legst du auf Wunsch <b>Tarife</b> an – frei benannt, z. B. „Vereinsmitglied“ 5 € weniger pro Nacht oder „Kind 6–13 Jahre“ 50 %; jede Person wählt bei der Anmeldung einen (wer keine braucht, lässt das leer). Halb- oder Vollpension: je eine Zimmerart, z. B. „Haus 1 · DZ · HP“ und „Haus 1 · DZ · VP“. Den '
              '<b>Datenschutzhinweis</b>: unter Texte <b>„Datenschutz-Vorlage einfügen“</b> und die Stellen in [eckigen Klammern] ausfüllen (Erklärungen: ' + link(REPO + '/blob/main/docs/Datenschutz-Vorlage.md', 'docs/Datenschutz-Vorlage.md')
-             + '); Name und Zeitraum der Con setzt die App selbst ein. Dann <b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken. '
+             + '); Name und Zeitraum der Con setzt die App selbst ein. Dann <b>„Anmeldung ist offen“</b> einschalten – die <b>Vorabprüfung</b> zeigt vorher, was noch fehlt – und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken. '
              'Wer sich anmeldet, bekommt nur eine <b>Eingangsbestätigung</b>. Unter <b>Teilnehmende › Anmeldungen</b> hakst du an, wer kommen kann (<b>Zusage</b> mit '
              'Zahlungsaufforderung) und wer auf die <b>Warteliste</b> kommt – Texte als Bausteine speicherbar. Markierst du eine Anmeldung als <b>bezahlt</b>, '
              'kommt automatisch die Zahlungsbestätigung mit dem <b>Pinnwand-Zugang</b> (gilt auch für künftige Cons).')
