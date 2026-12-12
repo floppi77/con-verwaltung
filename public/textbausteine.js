@@ -34,6 +34,9 @@ export function problems(kind, texts) {
   return out;
 }
 
+/** Ein Platzhalter mit Wert und Hinweis (aus dem Speicher; null, solange nichts geladen ist). */
+export const varInfo = (kind, key) => cache?.vars[kind]?.find(v => norm(v.key) === norm(key)) || null;
+
 const DIRECT = 'cv.platzhalterDirekt';
 const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const lsSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* privates Fenster */ } };

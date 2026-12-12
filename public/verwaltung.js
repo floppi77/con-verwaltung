@@ -5,7 +5,7 @@ import { pinSections } from './verwaltung-pinnwand.js';
 import { nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { moduleSection } from './verwaltung-module.js';
-import { forgetTemplates, placeholderPicker, problems, textEditor } from './textbausteine.js';
+import { forgetTemplates, placeholderPicker, problems, textEditor, varInfo } from './textbausteine.js';
 import { csvBlob, inviteRows, readTable, xlsxBlob } from './verwaltung-tabelle.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
@@ -473,6 +473,21 @@ function nextBracket(t) {
   const lh = parseFloat(getComputedStyle(t).lineHeight) || 20, line = v.slice(0, m.index).split('\n').length - 1;
   t.scrollTop = Math.max(0, line * lh - t.clientHeight / 3);
 }
+/** Ältere Datenschutztexte (aus der Vorlage vor 0.49): Fristen-Sätze, die sich durch die Löschfristen-Platzhalter ersetzen lassen.
+ *  Nur Schritte, für die automatisches Löschen an ist – sonst bliebe der Platzhalter leer. */
+const PURGE_FIX = [
+  ['Löschung sensible Daten', /(Tarif\*{0,2} – löschen wir )([^.;\n]{1,80}?) nach der Con, die am \{Enddatum\} endet;/, '$1{Löschung sensible Daten}; die Con endet am {Enddatum},'],
+  ['Löschung Nachrichten', /(Push-Abos löschen wir )([^.;\n]{1,80}?) nach der Con\./, '$1{Löschung Nachrichten}.'],
+  ['Löschung Anmeldedaten', /(Anmeldedaten\*{0,2} löschen wir )([^.;\n]{1,80}?) nach der Con\./, '$1{Löschung Anmeldedaten}.'],
+  ['Löschung Pinnwand', /(\(Archiv\) und werden )([^.;\n]{1,80}?) nach der Con gelöscht\./, '$1{Löschung Pinnwand} gelöscht.'],
+];
+const purgeFixes = v => PURGE_FIX.filter(([k, re]) => re.test(v) && !(varInfo('seite', k)?.empty ?? true));
+function applyPurgeFixes(t) {
+  const fx = purgeFixes(t.value); let v = t.value;
+  for (const [, re, rep] of fx) v = v.replace(re, rep);
+  t.value = v; t.dispatchEvent(new Event('input'));
+  toast(fx.length === 1 ? 'Eine Frist ersetzt. Bitte prüfen und speichern.' : fx.length + ' Fristen ersetzt. Bitte prüfen und speichern.', 7000);
+}
 /** Datenschutz-Vorlage (Klartext aus docs/Datenschutz-Vorlage.md) ins Feld setzen – ersetzt einen vorhandenen Text erst nach Rückfrage. */
 async function insertPrivacyTemplate(t) {
   try {
@@ -489,8 +504,11 @@ function secTexts() {
     const check = () => {
       const p = problems('seite', [t.value]), open = key === 'privacyText' ? openBrackets(t.value) : 0;
       if (open) p.push('Noch ' + (open === 1 ? 'eine Stelle' : open + ' Stellen') + ' in [eckigen Klammern] aus der Vorlage (im Feld farbig hinterlegt): bitte ausfüllen oder streichen.');
+      const fix = key === 'privacyText' ? purgeFixes(t.value) : [];
+      if (fix.length) p.push('Fristen automatisch einsetzen? Automatisches Löschen ist eingeschaltet – mit Platzhaltern wie {' + fix[0][0] + '} nennt der Text immer den echten Termin.');
       warn.hidden = !p.length; warn.replaceChildren(...[el('ul', null, p.map(x => el('li', { text: x }))),
-        open ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => nextBracket(t) }, 'Zur nächsten offenen Stelle') : null].filter(Boolean));
+        open ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => nextBracket(t) }, 'Zur nächsten offenen Stelle') : null,
+        fix.length ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => applyPurgeFixes(t) }, 'Fristen einsetzen') : null].filter(Boolean));
     };
     fields.push({ key: 'seite:' + key, label: { infoText: 'Infotext', privacyText: 'Datenschutz', paymentText: 'Zahlungsinfo' }[key], field: t });
     setTimeout(check);

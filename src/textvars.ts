@@ -5,6 +5,7 @@ import { line, multiline } from './rules';
 import type { RegSettings } from './module/anmeldung/registration';
 import { euro as euroDe, loadRegSettings, mealRule, singleNightPrice } from './module/anmeldung/registration';
 import { type Lang, defaultLang, tf } from './i18n/i18n';
+import { type Step, autoOf } from './purge';
 
 /**
  * Platzhalter für Rundmails und Einladungen ({Vorname}, {Con-Datum} …) und gespeicherte Textbausteine.
@@ -44,6 +45,11 @@ export const VARS: VarDef[] = [
   { key: 'Info', label: 'Infotext der Anmeldung (Anfang)', kinds: ['einladung'], hint: 'Es gibt keinen Infotext (Anmeldung einrichten › Texte › Info).' },
   { key: 'Storno-Frist', label: 'Stornoregel, z. B. „Stornierung bis 15. Oktober 2027, 23:59 Uhr kostenfrei. Danach …“', kinds: ['rundmail', 'einladung', 'zusage', 'seite'], hint: 'Es ist keine Frist eingetragen (Anmeldung einrichten › Anmeldung › „Kostenlos stornieren bis“).' },
   { key: 'Anmeldelink', label: 'Adresse der Anmeldeseite', kinds: ['rundmail', 'seite'] },
+  // Löschfristen aus „Daten nach der Con“ (automatisches Löschen) – stimmen so immer mit dem Fahrplan überein
+  { key: 'Löschung sensible Daten', label: 'wann sensible Daten automatisch gelöscht werden, z. B. „3 Tage nach der Con (am 1. Dezember 2027)“', kinds: ['seite'], hint: 'Automatisches Löschen ist für diesen Schritt aus (Admin › Daten nach der Con). Dann die Frist selbst in den Text schreiben.' },
+  { key: 'Löschung Nachrichten', label: 'wann private Nachrichten automatisch gelöscht werden', kinds: ['seite'], hint: 'Automatisches Löschen ist für diesen Schritt aus (Admin › Daten nach der Con). Dann die Frist selbst in den Text schreiben.' },
+  { key: 'Löschung Anmeldedaten', label: 'wann die Anmeldedaten automatisch gelöscht werden', kinds: ['seite'], hint: 'Automatisches Löschen ist für diesen Schritt aus (Admin › Daten nach der Con). Dann die Frist selbst in den Text schreiben.' },
+  { key: 'Löschung Pinnwand', label: 'wann die Pinnwand-Daten automatisch gelöscht werden', kinds: ['seite'], hint: 'Automatisches Löschen ist für diesen Schritt aus (Admin › Daten nach der Con). Dann die Frist selbst in den Text schreiben.' },
   { key: 'Pinnwand', label: 'Adresse der Pinnwand', kinds: ALL },
 ];
 const norm = (k: string) => k.toLowerCase().replace(/[\s_]/g, '-');
@@ -82,6 +88,18 @@ const dayTxt = (d: string, weekday = false, L: Lang = 'de') => {
 };
 const stampTxt = (s: string, L: Lang = 'de') => { if (!s) return ''; const [d, t] = s.split(' '); return dayTxt(d, false, L) + ', ' + t + (L === 'en' ? '' : ' Uhr'); };
 const clock = (t: string, L: Lang) => t + (L === 'en' ? '' : ' Uhr');
+export const PURGE_VARS: Record<Step, string> = { sensitive: 'Löschung sensible Daten', messages: 'Löschung Nachrichten', regs: 'Löschung Anmeldedaten', board: 'Löschung Pinnwand' };
+/** „3 Tage nach der Con (am 1. Dezember 2027)“ – leer, wenn der Schritt nicht automatisch läuft. */
+export function purgeTexts(con: ConRow, L: Lang = 'de'): Record<string, string> {
+  const auto = autoOf(con), out: Record<string, string> = {};
+  for (const [k, key] of Object.entries(PURGE_VARS) as [Step, string][]) {
+    const n = auto[k];
+    if (!n || !con.last_day) { out[key] = ''; continue; }
+    const d = new Date(Date.parse(con.last_day + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    out[key] = tf(n === 1 ? '1 Tag nach der Con (am {*})' : '{*} Tage nach der Con (am {*})', L, ...(n === 1 ? [dayTxt(d, false, L)] : [n, dayTxt(d, false, L)]));
+  }
+  return out;
+}
 /** Stornoregel als Satz (leer = keine Frist eingetragen). */
 export const cancelText = (s: RegSettings, L: Lang = 'de') => s.freeCancelUntil ? tf('Stornierung bis {*} kostenfrei.', L, stampTxt(s.freeCancelUntil, L)) + (s.cancelNote ? ' ' + s.cancelNote : '') : '';
 const infoShort = (s: string) => s.length > 700 ? s.slice(0, 700).replace(/\s+\S*$/, '') + ' …' : s;
@@ -111,6 +129,7 @@ export function conValues(con: ConRow, s: RegSettings, origin: string, types: Pr
     'Anmeldestart': stampTxt(s.opensAt, L), 'Anmeldeschluss': stampTxt(s.closesAt, L), 'Ändern-bis': stampTxt(s.editUntil, L),
     'Für-alle-ab': s.access === 'phase' ? stampTxt(s.publicFrom, L) : '', 'Preise': (s.overnight || s.dayGuests) ? pricesText(s, types, L) : '',
     'Storno-Frist': cancelText(s, L), 'Anmeldelink': origin + '/c/' + con.slug + '/anmeldung', 'Pinnwand': origin + '/c/' + con.slug,
+    ...purgeTexts(con, L),
   };
   return { ...base, 'Zahlungsinfo': fillText(s.paymentText || '', base), 'Info': infoShort(fillText(s.infoText || '', base)) };
 }

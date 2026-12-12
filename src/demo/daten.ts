@@ -31,7 +31,9 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   // Essenszeiten: zeigen die Infos und die Überschneidungs-Hinweise beim Mitspielen und Tisch eröffnen
   const essen: Record<string, Record<string, string>> = {};
   days.forEach((d, i) => { essen[d] = { ...(i ? { fruehstueck: '8:30–10:00 Uhr', mittag: '12:30 Uhr' } : {}), ...(i < 3 ? { abend: '18:30–19:30 Uhr' } : {}) }; });
-  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true }, essen };
+  // Automatisch löschen (läuft in der Demo nie – die Nacht setzt zurück): zeigt die Löschfristen im Datenschutztext
+  const autoPurge = { sensitive: 3, messages: 14, regs: 90, board: 90 };
+  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true }, essen, autoPurge };
   add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev)
        VALUES (?, ?, 'Demo-Con', 'Zum Ausprobieren – wird jede Nacht zurückgesetzt', ?, ?, '15:00', '14:00', ?, 'active', ?, ?, 1)`,
     C, DEMO_SLUG, days[0], days[3], TZ, JSON.stringify(settings), now);
@@ -47,6 +49,9 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const rs = {
     ...defaultRegSettings({ slug: DEMO_SLUG }), enabled: true, closesAt: days[3] + ' 12:00', editUntil: days[3] + ' 12:00', maxDayGuests: 12,
     infoText: 'Willkommen zur Demo-Con! Hier kannst du alles ausprobieren – Anmeldungen, Zimmer, Tische. Jede Nacht wird alles zurückgesetzt.',
+    privacyText: 'Datenschutz (Beispiel für die Demo)\n\nWir speichern deine Anmeldung nur für die {Con} ({Con-Datum}).\n\nWie lange wir speichern\n'
+      + '• Sensible Angaben (Allergien, Ernährungsform, Bemerkung) löschen wir {Löschung sensible Daten}.\n• Private Nachrichten auf der Pinnwand löschen wir {Löschung Nachrichten}.\n'
+      + '• Die übrigen Anmeldedaten löschen wir {Löschung Anmeldedaten}.\n• Pinnwand-Daten löschen wir {Löschung Pinnwand}.\n\nDie Fristen setzt die App aus „Daten nach der Con“ ein.',
     paymentText: 'Bitte überweise den Betrag an: Demo-Verein, IBAN DE00 0000 0000 0000 0000 00 (nur ein Beispiel – bitte nichts überweisen).',
     meals: { offered: true, overnight: 'included' as const, dayGuests: 'optional' as const, veg: true, vegan: true },
     prices: { dayGuest: 1000, dayGuestMeals: 2200, night: 0, nightMeals: 0 },

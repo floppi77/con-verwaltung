@@ -3880,5 +3880,17 @@
 "„{*}“ angelegt – Name und PIN der Person persönlich sagen.": "“{1}” created – tell the person their name and PIN in person.",
 "DU": "YOU",
 "GASTGEBER": "HOST",
-"TG": "DG"
+"TG": "DG",
+"1 Tag nach der Con (am {*})": "1 day after the con (on {1})",
+"{*} Tage nach der Con (am {*})": "{1} days after the con (on {2})",
+"Automatisches Löschen ist für diesen Schritt aus (Admin › Daten nach der Con). Dann die Frist selbst in den Text schreiben.": "Automatic deletion is off for this step (Admin › Data after the con). Then write the period into the text yourself.",
+"wann sensible Daten automatisch gelöscht werden, z. B. „3 Tage nach der Con (am 1. Dezember 2027)“": "when sensitive data is deleted automatically, e.g. “3 days after the con (on 1 December 2027)”",
+"wann private Nachrichten automatisch gelöscht werden": "when private messages are deleted automatically",
+"wann die Anmeldedaten automatisch gelöscht werden": "when the registration data is deleted automatically",
+"wann die Pinnwand-Daten automatisch gelöscht werden": "when the board data is deleted automatically",
+"Eine Frist ersetzt. Bitte prüfen und speichern.": "One period replaced. Please check and save.",
+"{*} Fristen ersetzt. Bitte prüfen und speichern.": "{1} periods replaced. Please check and save.",
+"Fristen automatisch einsetzen? Automatisches Löschen ist eingeschaltet – mit Platzhaltern wie {{~}} nennt der Text immer den echten Termin.": "Fill in the periods automatically? Automatic deletion is switched on – with placeholders like {{1}} the text always names the actual date.",
+"Fristen einsetzen": "Fill in periods",
+"{*} Stellen": "{1} places"
 }
