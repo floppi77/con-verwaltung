@@ -7,7 +7,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - **Überblick (Orga-Cockpit):** oben in der Verwaltung, Kacheln mit Zahl – antippen führt zum Bereich, Anmeldungen gleich gefiltert.
   - Anmeldungen: zu entscheiden, zugesagt, Warteliste · noch nicht bezahlt mit Summe · ohne Zimmer und freie Betten · aktive Essensabfragen.
   - Während der Con: Tische heute mit belegten Plätzen, wer noch nicht angekommen ist.
-  - **„Zu erledigen“:** die Punkte der Vorabprüfung, dazu „Anmeldung noch nicht geöffnet“, ausstehende Zugangsmails, nicht zugestellte Rundmails; nach der Con für Admins offene Löschschritte. Den E-Mail-Versand sehen nur Admins.
+  - **„Zu erledigen“:** die Punkte der Vorabprüfung, dazu „Anmeldung noch nicht geöffnet“, ausstehende Zugangsmails, nicht zugestellte Rundmails; nach der Con für Admins offene Löschschritte. Punkte zum E-Mail-Versand und zu den Löschfristen sehen nur Admins.
   - Nur was die eingeschalteten Module liefern.
 - **Con-Vorlagen:**
   - **Termine verschieben statt leeren:** Anmeldung offen von–bis, Ändern bis, kostenlos stornieren bis, „Für alle offen ab“, „Tische ab“, Essensplan je Tag, Essensabfragen mit Schluss-Zeiten – alles um den Abstand der ersten Tage, auch über Sommer-/Winterzeit hinweg. Eine **Vorschau** zeigt jeden verschobenen Termin vor dem Anlegen; Tage außerhalb der neuen Con fallen weg (mit Hinweis).

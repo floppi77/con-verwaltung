@@ -70,7 +70,7 @@
   }
 
   /* ---------- Seite übersetzen ---------- */
-  var ATTRS = ['placeholder', 'aria-label', 'title', 'alt', 'data-label'];
+  var ATTRS = ['placeholder', 'aria-label', 'title', 'alt', 'data-label', 'label']; // label: Gruppen in Auswahllisten (optgroup)
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1, NOSCRIPT: 1 };
   function skipped(el) {
     for (var e = el; e && e.nodeType === 1; e = e.parentElement) {

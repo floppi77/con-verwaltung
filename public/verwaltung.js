@@ -231,7 +231,7 @@ if (movedTo(location.hash.slice(1))) location.replace(movedTo(location.hash.slic
 // Zahlen aus GET orga/ueberblick; jede Kachel führt zum passenden Bereich (Anmeldungen mit Filter). Neu geladen, wenn älter als 30 s.
 let ovw = null, ovwAt = 0, ovwErr = '', ovwBusy = false;
 function loadOverview(force) {
-  if (ovwBusy || (!force && ovw && Date.now() - ovwAt < 30000)) return;
+  if (ovwBusy || (!force && ovwAt && Date.now() - ovwAt < 30000)) return; // auch nach einem Fehler erst nach 30 s wieder (sonst Schleife über render)
   ovwBusy = true; ovwErr = '';
   api('orga/ueberblick').then(d => { ovw = d; ovwAt = Date.now(); }).catch(e => { ovwErr = e.message; ovwAt = Date.now(); })
     .finally(() => { ovwBusy = false; if (current()?.id === 'ueberblick') render(); });

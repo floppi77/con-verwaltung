@@ -75,7 +75,9 @@ it('Überblick: Kacheln, Zu erledigen, nach der Con die offenen Löschschritte',
   const [asAdmin, asOrga] = [(await call(C + 'orga/ueberblick', undefined, T)).data.todo, (await call(C + 'orga/ueberblick', undefined, orga)).data.todo];
   expect(asAdmin.some((c: any) => c.link.startsWith('/#/'))).toBe(true); // Mailversand nicht eingerichtet
   expect(asOrga.some((c: any) => c.link.startsWith('/#/'))).toBe(false);
-  expect(asOrga.length).toBe(asAdmin.length - 1);
+  expect(asAdmin.some((c: any) => c.link.endsWith('#datenschutz'))).toBe(true); // automatisches Löschen aus
+  expect(asOrga.some((c: any) => c.link.endsWith('#datenschutz'))).toBe(false);
+  expect(asOrga.length).toBe(asAdmin.length - 2);
 
   for (const c of [...todo, ...o3.todo]) {
     expect(t(c.text, 'en'), c.text).not.toBe(c.text);

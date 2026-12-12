@@ -69,8 +69,9 @@ export async function overview(req: Request, env: Env, con: ConRow) {
   }
 
   // Zu erledigen: vor der Con die Prüfregeln (11), dazu Offenes aus dem Betrieb
-  // Der E-Mail-Versand ist Admin-Sache (Startseite): Orga ohne Admin sieht den Punkt nicht
-  const todo: Check[] = over ? [] : (await pruefeCon(env, con, undefined, new URL(req.url).origin)).filter(c => who.admin || !c.link.startsWith('/#/'));
+  // Admin-Sache: E-Mail-Versand (Startseite) und die Admin-Bereiche der Verwaltung – Orga ohne Admin sieht diese Punkte nicht
+  const adminOnly = (link: string) => link.startsWith('/#/') || /#(datenschutz|orgalinks|protokoll)$/.test(link);
+  const todo: Check[] = over ? [] : (await pruefeCon(env, con, undefined, new URL(req.url).origin)).filter(c => who.admin || !adminOnly(c.link));
   const at = (sec: string, label: string) => ({ link: '/c/' + con.slug + '/verwaltung#' + sec, label });
   if (mods.anmeldung && !over && !(await loadRegSettings(env, con)).enabled)
     todo.unshift({ level: 'empfehlung', text: 'Die Anmeldung ist noch nicht geöffnet.', ...at('anmeldung', 'Anmeldung') });

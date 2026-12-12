@@ -48,6 +48,10 @@ it('Con-Vorlagen: Termine verschoben (auch über die Sommerzeit), Vorschau, gesi
   await DB().prepare("INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES ('s1', 'm1', '2026-03-20', 'abend', ?), ('s2', 'm1', '2026-03-22', 'mittag', ?)")
     .bind(at('2026-03-20', '18:00'), at('2026-03-22', '11:00')).run();
 
+  // Essensfrage der Anmeldung (bleibt eingeschaltet, Tag verschoben)
+  await DB().prepare("INSERT INTO meal_polls (id, con_id, title, active, created_ms, signup) VALUES ('m2', ?, 'Mittag Samstag', 1, ?, 1)").bind(src, now + 1).run();
+  await DB().prepare("INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES ('s3', 'm2', '2026-03-21', 'mittag', ?)").bind(at('2026-03-15', '23:59')).run();
+
   // Personendaten der alten Con: Anmeldung, Person mit PIN, Tisch mit Platz, Essenseintrag, Nachrichten, Rundmail
   await DB().prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, amount, consent_ms, created_ms, updated_ms, status_ms)
     VALUES ('g1', ?, 1, ?, 'h', 'confirmed', 3000, ?, ?, ?, ?)`).bind(src, MAIL, now, now, now, now).run();
@@ -88,7 +92,9 @@ it('Con-Vorlagen: Termine verschoben (auch über die Sommerzeit), Vorschau, gesi
     infoText: 'Bringt Spiele mit.', paymentText: 'IBAN folgt.', privacyText: 'Verantwortlich: orga@example.org', refPrefix: 'FRUEHLIN' });
   expect(reg.purgedMs).toBeUndefined();
   expect(reg.tariffs).toHaveLength(1);
-  const poll = await DB().prepare('SELECT * FROM meal_polls WHERE con_id = ?').bind(dst.id).first();
+  const mq = (await call('c/fruehling-27/orga/anmeldung/liste', undefined, T)).data.mealQuestions;
+  expect(mq).toMatchObject([{ title: 'Mittag Samstag', active: true, slots: [{ day: '2027-04-03', meal: 'mittag' }] }]);
+  const poll = await DB().prepare('SELECT * FROM meal_polls WHERE con_id = ? AND signup = 0').bind(dst.id).first();
   expect(poll.active).toBe(0); // Pinnwand-Abfrage kommt ausgeschaltet
   expect(local(poll.open_from_ms)).toBe('2027-03-31 09:00');
   expect(local(poll.edit_until_ms)).toBe('2027-04-03 10:00');
