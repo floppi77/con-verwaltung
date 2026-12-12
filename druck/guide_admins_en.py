@@ -298,6 +298,7 @@ def build():
         ('Forgot your own password', 'Another admin or the main admin helps (new invitation link). The main admin uses '
                                      'Start page › Admin › “Forgot password?” with the setup code.'),
         ('Phone with authenticator gone', 'When signing in, enter the <b>recovery code</b> instead of the app code, then set up two-factor again.'),
+        ('Figures from last year?', 'Start page › Settings › <b>Figures</b> – saved before deleting, numbers only.'),
         ('Found a bug, have a wish?', '<b>Admin › “Report a bug / wish”</b> – describe it as precisely as possible (what, where, which device).'),
     ], lw=52 * mm)
 
