@@ -30,6 +30,7 @@ export const DEMO_API_ALLOWED = new Set([
   'GET /api/demo', 'POST /api/demo/login', 'GET /api/demo/postausgang', 'POST /api/demo/zuruecksetzen', // prüfen selbst
   'GET /api/sprache.js', 'GET /api/i18n-en.js', // eigene Sprache wählt jeder per Cookie
   'GET /api/admin/vorlagen', 'POST /api/admin/vorlagen/loeschen', // Con-Vorlagen: der Demo-Reset räumt sie auf
+  'GET /api/admin/kennzahlen', 'POST /api/admin/kennzahlen/loeschen', // Kennzahlen: der Demo-Reset legt sie neu an
 ]);
 export const DEMO_API_BLOCKED = new Set([
   'POST /api/admin/update-ausblenden', 'POST /api/admin/github', 'POST /api/admin/name', 'POST /api/admin/theme',

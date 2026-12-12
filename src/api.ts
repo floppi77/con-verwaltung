@@ -1,5 +1,6 @@
 import { isDemo } from './demo/demo-basis';
 import { applyStmts, deleteTemplate, listTemplates, shiftSnapshot, templateSource } from './vorlagen';
+import { captureBeforeDelete, conStats, deleteStats, listStats } from './kennzahlen';
 import pkg from '../package.json';
 import type { Env } from './env';
 import { moduleRoute, withModules } from './modules';
@@ -555,6 +556,9 @@ const routes: Record<string, Handler> = {
 
   /** Gesicherte Con-Vorlagen: Einstellungs-Schnappschuss ohne Personen (bleibt, auch wenn die Con gelöscht wird). Sichern: POST c/<kürzel>/orga/vorlage. */
   'GET /api/admin/vorlagen': async (req, env) => { await requireAdmin(req, env); return listTemplates(env); },
+  /** Gesicherte Kennzahlen aller Cons (auch gelöschter); einzeln löschen. */
+  'GET /api/admin/kennzahlen': async (req, env) => { await requireAdmin(req, env); return listStats(env); },
+  'POST /api/admin/kennzahlen/loeschen': async (req, env) => { await requireAdmin(req, env); return deleteStats(req, env); },
   'POST /api/admin/vorlagen/loeschen': async (req, env) => { await requireAdmin(req, env); return deleteTemplate(req, env); },
 
   /** Status: Entwurf (nur Admin/Orga sehen sie), aktiv, archiviert (nur noch ansehen). */
@@ -579,6 +583,7 @@ const routes: Record<string, Handler> = {
     if (String(b.confirm ?? '').trim().toLowerCase() !== slug) throw new ApiError(400, 'Zur Bestätigung bitte das Kürzel „' + slug + '“ eintippen.');
     const c = await env.DB.prepare('SELECT id FROM cons WHERE slug = ?').bind(slug).first<{ id: string }>();
     if (!c) throw new ApiError(404, 'Diese Con gibt es nicht.');
+    await captureBeforeDelete(env, c.id); // Kennzahlen bleiben (nach dem Ende)
     await env.DB.batch(deleteConStmts(env, c.id));
     return json({ ok: true });
   },

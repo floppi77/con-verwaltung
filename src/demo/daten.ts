@@ -194,5 +194,16 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     id(), C, boardPeople[(i * 3) % boardPeople.length].boardId, title, price, cond, status, status === 'available' ? null : boardPeople[(i * 3 + 1) % boardPeople.length].boardId, now, now));
   add('INSERT INTO messages (id, con_id, text, created_ms) VALUES (?, ?, ?, ?)', id(), C, 'Willkommen zur Demo-Con! 🎲 Schau dich in Ruhe um – jede Nacht wird alles zurückgesetzt.', now - 7200e3);
   add('INSERT INTO messages (id, con_id, text, created_ms) VALUES (?, ?, ?, ?)', id(), C, 'Das Abendessen gibt es heute um 18:30 im Wintergarten.', now - 1800e3);
+  // Kennzahlen einer früheren (schon gelöschten) Con – zeigt Startseite › Einstellungen › Kennzahlen
+  const past = datePlus(today, -365), pd = [0, 1, 2, 3].map(n => datePlus(past, n));
+  const heat: Record<string, number> = {};
+  pd.slice(0, 3).forEach((d, i) => { for (let h = 10; h < 24; h++) heat[d + ' ' + h] = Math.round((h >= 14 && h <= 21 ? 30 : 12) * (i === 1 ? 1.3 : 1) + (h % 3) * 2); });
+  add(`INSERT INTO con_kennzahlen (con_id, con_name, slug, first_day, last_day, time_zone, regs, regs_ms, board, board_ms, updated_ms) VALUES ('demo-vorjahr', 'Demo-Con (Vorjahr)', 'demo-vorjahr', ?, ?, 'Europe/Berlin', ?, ?, ?, ?, ?)`,
+    pd[0], pd[3], JSON.stringify({ v: 1, persons: 64, overnight: 51, dayGuests: 13, registrations: 41, beds: 56, roomUse: 91, perDay: Object.fromEntries(pd.map((d, i) => [d, [38, 60, 58, 44][i]])),
+      perWeek: [4, 6, 3, 5, 9, 2, 0, 1, 7, '<3'] }), now - 300 * 864e5,
+    JSON.stringify({ v: 1, tables: 142, withPlayers: 137, full: 96, seats: 571, people: 63, heat, rooms: { Saal: 96.5, Wintergarten: 61, Kaminzimmer: 38.5 },
+      games: [{ game: 'Kneipenquiz', tables: 4, players: 48, want: 0 }, { game: 'Azul', tables: 9, players: 21, want: 6 }, { game: 'Clocktower', tables: 3, players: 30, want: 11 },
+        { game: 'Cascadia', tables: 7, players: 17, want: 4 }, { game: 'Ark Nova', tables: 5, players: 12, want: 9 }, { game: 'Splendor', tables: 6, players: 14, want: '<3' }],
+      waitlist: { joined: 38, promoted: 21, longest: 5 } }), now - 300 * 864e5, now - 300 * 864e5);
   return out;
 }

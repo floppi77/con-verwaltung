@@ -2,6 +2,7 @@
 // – Zeitraum, Name & Aussehen, Essensplan, Spielräume & Tische, Personen & PINs, Mitteilungen, Essensabfragen, Aushang,
 // für den Admin Orga-Links und „Daten nach der Con“. Helfer kommen von verwaltung.js (k).
 import { aushang, orgaHinweise, themeColors } from './verwaltung-druck.js';
+import { statsView } from './kennzahlen.js';
 import { problems, textEditor } from './textbausteine.js';
 import { ALLERGEN_NOTE, recipeLibrary, scaleNote } from './verwaltung-rezepte.js';
 
@@ -1109,7 +1110,20 @@ export function pinSections(k) {
       pg.ended ? help('Die Con ist vorbei. Was eure Datenschutzhinweise versprechen („spätestens … Monate nach der Con“), löschst du hier – am besten Schritt für Schritt in dieser Reihenfolge. Jeder Schritt wird einzeln bestätigt und lässt sich nicht rückgängig machen. Im Fahrplan kannst du jeden Schritt auch automatisch einige Tage nach der Con laufen lassen.')
         : el('div', { class: 'warn', role: 'note', text: 'Die Con ist noch nicht vorbei (Ende ' + fmtMs(pg.endMs) + '). Löschen geht trotzdem – z. B. um Test- oder importierte Daten vor der Con loszuwerden. Gelöscht wird dann alles, was da ist, auch echte Anmeldungen und Tische.' }),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Fahrplan', style: 'margin:0' }), plan),
+      statsCard(),
       ...steps.map(purgeCard));
+  }
+  // Kennzahlen: vor „Anmeldedaten“ und „Pinnwand-Daten löschen“ automatisch gesichert, hier auch per Knopf (nach dem Ende)
+  let kz = null, kzLoaded = false;
+  function statsCard() {
+    if (!kzLoaded) { kzLoaded = true; api('orga/kennzahlen').then(r => { kz = r.stats; rerender(); }).catch(() => {}); }
+    const go = btn('Kennzahlen jetzt sichern', 'btn-soft btn-sm', () => busy(go, async () => { kz = (await api('orga/kennzahlen', {})).stats; toast('Kennzahlen gesichert.'); rerender(); }));
+    if (!pg.ended) go.disabled = true;
+    return el('div', { class: 'card vw-sec', id: 'purge-kennzahlen' },
+      el('h3', { text: 'Kennzahlen', style: 'margin:0' }),
+      help('Bevor Anmelde- oder Pinnwand-Daten gelöscht werden, sichert die App Zahlen für die Nachbetrachtung: Teilnehmende je Tag, Zimmer, Anmeldungen je Woche, Tische, Stoßzeiten, Räume, gefragteste Spiele, Wartelisten – ohne Namen. Sie bleiben, auch wenn die Con gelöscht wird (Startseite › Einstellungen › Kennzahlen).'),
+      kz ? statsView(el, kz) : el('p', { class: 'help', text: pg.ended ? 'Noch nicht gesichert.' : 'Gibt es erst nach dem Ende der Con.' }),
+      el('div', { class: 'actions' }, go));
   }
 
   /* ---------- Aushang und Orga-Hinweise (Druck / PDF) ---------- */

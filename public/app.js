@@ -4,6 +4,7 @@ import { tfaSetup } from './zwei-faktor.js';
 import { loadChecks, showChecks } from './pruefung.js';
 import { instanceSections } from './verwaltung-instanz.js';
 import { protokollSection } from './verwaltung-protokoll.js';
+import { statsSection } from './kennzahlen.js';
 const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender';
 const store = {
   get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
@@ -335,6 +336,7 @@ function settingsSections() {
     { id: 'archiv', ic: '🗄️', title: 'Archiv', sub: 'Archivierte Cons automatisch löschen', render: archiveDeleteCard, real: true },
     { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache für alle', render: langCard, real: true },
     ...instanceSections(kit),
+    statsSection(kit),
     { ...proto, sub: 'Wer hat wann was geändert – alle Cons und die Instanz' },
   ];
   return SETTINGS;

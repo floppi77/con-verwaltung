@@ -29,6 +29,7 @@ import { pageTextPreview, templateDelete, templateSave, templatesOverview } from
 import { checkCon } from './pruefung';
 import { overview } from './ueberblick';
 import { saveTemplate } from './vorlagen';
+import { conStats } from './kennzahlen';
 import { accessReset, accessSend, accessSendAll, accountForgot, accountLogin, accountSession, accountSetup, accountSetupCheck } from './module/konten/accounts';
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, usernameCheck, updateRegistration } from './module/anmeldung/signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './module/anmeldung/registration';
@@ -58,6 +59,8 @@ const plain: Record<string, H> = {
   'POST orga/tische': saveSpots,
   'POST orga/settings': saveSettings,
   'GET orga/aushang': printContact,
+  'GET orga/kennzahlen': conStats,
+  'POST orga/kennzahlen': conStats,
   /** Admin: Einstellungen dieser Con als Vorlage sichern (Liste und Löschen unter /api/admin/vorlagen) */
   'POST orga/vorlage': async (req, env, con) => { if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Nur für Admins.'); return saveTemplate(req, env, con.slug); },
   'POST orga/aushang': printContact,

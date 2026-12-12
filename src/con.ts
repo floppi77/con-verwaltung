@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { captureBeforeDelete } from './kennzahlen';
 import { ApiError, bearer } from './http';
 import { sha256Hex } from './crypto';
 import { datePlus, whenText, zonedMs } from './tz';
@@ -202,7 +203,7 @@ export async function autoDeleteArchived(env: Env, now = Date.now()): Promise<st
   if (!months) return [];
   const { results } = await env.DB.prepare("SELECT id, slug, status, archived_ms FROM cons WHERE status = 'archived' AND archived_ms IS NOT NULL").all<{ id: string; slug: string; status: string; archived_ms: number }>();
   const due = results.filter(c => { const at = deleteAtMs(c, months); return at !== null && now >= at; });
-  for (const c of due) await env.DB.batch(deleteConStmts(env, c.id));
+  for (const c of due) { await captureBeforeDelete(env, c.id); await env.DB.batch(deleteConStmts(env, c.id)); }
   return due.map(c => c.slug);
 }
 
