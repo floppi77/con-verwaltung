@@ -106,7 +106,7 @@ def build():
     y -= 8 * mm
     y = text(y, 'With Con-Verwaltung your con gets a <b>registration</b> (with rooms, meals, costs and waiting list) and its '
                 'own <b>game table board</b>: open tables, join in, waiting list with notification, table chat, announcements '
-                'from the organisers, food, brought games and wish games, flea market. Whoever has paid gets an <b>account</b> for the board – also valid '
+                'and programme from the organisers, “My plan” with calendar subscription, food, brought games and wish games, flea market. Whoever has paid gets an <b>account</b> for the board – also valid '
                 'for future cons. You run it '
                 '<b>yourself</b>, in your own Cloudflare account – the data belongs to you, and you can create as many cons as you like. '
                 'You don\'t need to program. Allow about <b>30 minutes</b>. The interface is available in German and English; '
@@ -200,6 +200,8 @@ def build():
         'everyone else by gender (never mixed) and non-smokers with non-smokers where possible – look, change, apply.',
         '<b>Accounts</b> are valid for all cons until the person deletes them or you do under <b>Settings › Participant accounts</b>. There also: reset '
         'access and <b>two-factor sign-in</b> for participants (off, optional or required; default: optional).',
+        '<b>Programme</b> (welcome, tournaments, quiz) under <b>Board › Programme</b>: shown in “Infos” and in <b>“My plan”</b> – there everyone sees '
+        'their games, waiting list, meals and the programme as a timeline and can <b>subscribe in their calendar</b> (updates itself).',
         '<b>Notifications</b> can be checked at the bottom under <b>“Sign in &amp; notifications”</b> › <b>Send test</b> (iPhone: only as an app on the home screen).',
     ])
     # ---------- Images ----------

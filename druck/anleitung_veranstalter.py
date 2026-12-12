@@ -106,7 +106,7 @@ def build():
     y -= 8 * mm
     y = text(y, 'Mit der Con-Verwaltung bekommt deine Con eine <b>Anmeldung</b> (mit Zimmern, Verpflegung, Kosten und Warteliste) und eine '
                 'eigene <b>Spieltisch-Pinnwand</b>: Tische eröffnen, mitspielen, Warteliste mit Benachrichtigung, Tisch-Chat, Mitteilungen '
-                'der Orga, Essen, mitgebrachte Spiele und Wunschspiele, Flohmarkt. Wer bezahlt hat, bekommt ein <b>Konto</b> für die Pinnwand – gültig auch '
+                'und Programm der Orga, „Mein Plan“ mit Kalender-Abo, Essen, mitgebrachte Spiele und Wunschspiele, Flohmarkt. Wer bezahlt hat, bekommt ein <b>Konto</b> für die Pinnwand – gültig auch '
                 'für künftige Cons. Du betreibst sie '
                 '<b>selbst</b>, in deinem eigenen Cloudflare-Konto – die Daten gehören dir, und du kannst beliebig viele Cons anlegen. '
                 'Programmieren musst du nicht. Rechne mit etwa <b>30 Minuten</b>.', 10)
@@ -199,6 +199,8 @@ def build():
         'alle anderen nach Geschlecht (nie gemischt) und möglichst Nichtraucher zu Nichtrauchern – ansehen, ändern, übernehmen.',
         '<b>Konten</b> gelten für alle Cons, bis die Person sie löscht oder du unter <b>Einstellungen › Teilnehmer-Konten</b>. Dort auch: Zugang '
         'zurücksetzen und die <b>Zwei-Faktor-Anmeldung</b> für Teilnehmende (aus, freiwillig oder Pflicht; Standard: freiwillig).',
+        '<b>Programm</b> (Begrüßung, Turniere, Quiz) unter <b>Pinnwand › Programm</b>: steht in „Infos“ und in <b>„Mein Plan“</b> – dort sieht jede Person '
+        'ihre Partien, Warteliste, Mahlzeiten und das Programm als Zeitleiste und kann alles als <b>Kalender abonnieren</b> (aktualisiert sich selbst).',
         '<b>Benachrichtigungen</b> prüft man unten unter <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b> (iPhone: nur als App auf dem Home-Bildschirm).',
     ])
     # ---------- Bilder ----------

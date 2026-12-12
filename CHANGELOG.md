@@ -2,6 +2,21 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.52.0 – Dezember 2026
+
+- **Programm:** Unter Pinnwand › **Programm** trägt die Orga Programmpunkte ein – Titel, Tag, von–bis (auch über Mitternacht), Raum und Hinweis. Sie stehen auf der Pinnwand in „Infos“, in „Mein Plan“ und im Kalender-Abo. Neue Cons aus einer Vorlage übernehmen sie mit verschobenen Tagen.
+- **Mein Plan** (Knopf neben „Meine“): eine Zeitleiste je Tag mit allem, was ansteht.
+  - Eigene Tische, Partien zum Mitspielen, Wartelistenplätze (markiert), Mahlzeiten aus Essensabfrage und Anmeldung (wenn im Essensplan eine Uhrzeit steht) und das Programm.
+  - Ganz oben „Als Nächstes“ mit Countdown; Partien antippen springt zum Tisch.
+  - Essen, Programm und Vergangenes lassen sich je Gerät ein- und ausblenden. Mehrere Personen auf einem Gerät: Umschalter je Person oder alle.
+  - **Eigene Termine** (z. B. Abreise) bleiben nur auf dem Gerät und gehen nie an den Server.
+- **Kalender-Abo:** „Kalender-Link erzeugen“ gibt jeder Person eine geheime Adresse; der Handy-Kalender holt Partien, Warteliste, Essen und Programm selbst und bleibt aktuell.
+  - „Neuen Link erzeugen“ macht den alten ungültig, „Abo beenden“ schaltet ihn ab. Gespeichert wird nur ein Prüfwert des Schlüssels.
+  - Das Abo endet mit der Person, mit „Pinnwand-Daten löschen“ und mit der Con; bei „Pinnwand nur für Angemeldete“ nur, solange die Person Zugang hat.
+- **Datenschutz-Vorlage** (deutsch und englisch) nennt den Kalender-Schlüssel.
+- **Datenbank:** neue Tabellen für Programm und Kalender-Abos (Migration 0043).
+- **Demo:** vier Programmpunkte.
+
 ## 0.51.0 – Dezember 2026
 
 - **Kennzahlen sichern:** Bevor „Anmeldedaten löschen“ oder „Pinnwand-Daten löschen“ läuft (von Hand oder per Zeitplan) und bevor eine Con gelöscht wird, sichert die App Zahlen für die Nachbetrachtung – auch per Knopf unter „Daten nach der Con“ (erst nach dem Ende).

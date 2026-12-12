@@ -255,7 +255,7 @@ def build():
         '<b>Arrival</b> (Participants): everyone alphabetically – tap a name = arrived, the room next to it.',
         'On the <b>board</b> in admin mode: edit, close or delete any table; add and remove players (the waiting list moves up); '
         'draw groups for the pub quiz. Everything appears in the history as “by organisers”.',
-        '<b>Announcements</b>: a message to everyone, with a push to the phones of everyone who has switched on notifications.',
+        '<b>Announcements</b>: a message to everyone, with a push to their phones. <b>Programme</b>: shown in “Infos” and in “My plan” with calendar subscription.',
         '<b>Meal polls</b>: e.g. “Who is eating with us on Sunday lunchtime?” – with an overview for the kitchen.',
     ])
     y = sub(y, 'If you cater for yourselves', 70 * mm)

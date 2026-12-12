@@ -254,7 +254,7 @@ def build():
         '<b>Ankunft</b> (Teilnehmende): alle alphabetisch – Namen antippen = angekommen, daneben das Zimmer.',
         'Auf der <b>Pinnwand</b> im Admin-Modus: jeden Tisch bearbeiten, schließen, löschen; Mitspieler eintragen und entfernen (die Warteliste rückt nach); '
         'beim Kneipenquiz Gruppen auslosen. Alles steht im Verlauf als „von Orga“.',
-        '<b>Mitteilungen</b>: Ansage an alle, mit Push aufs Handy für alle, die Benachrichtigungen eingeschaltet haben.',
+        '<b>Mitteilungen</b>: Ansage an alle, mit Push. <b>Programm</b>: in „Infos“, „Mein Plan“ und Kalender-Abo.',
         '<b>Essensabfragen</b>: z. B. „Wer isst am Sonntag mittag mit?“ – mit Auswertung für die Küche.',
     ])
     y = sub(y, 'Wenn ihr euch selbst verpflegt', 70 * mm)
