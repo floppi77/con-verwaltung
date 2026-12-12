@@ -13,12 +13,13 @@ from build_pdfs import (A4, BORDER, GOLD, GOLD_SOFT, GREEN, GREEN_DARK, GREEN_SO
                         HexColor, Paragraph, canvas, header, logo_image, mm, para, rounded, style, white)
 
 REPO = 'https://github.com/floppi77/con-verwaltung'
+VERSION = __import__('json').loads((ROOT / 'package.json').read_text())['version']  # Stand, mit dem das PDF erzeugt wurde
 OUT = ROOT / 'docs' / 'Anleitung-Admins.pdf'
 
 
 def build():
     c = canvas.Canvas(str(OUT), pagesize=A4)
-    c.setTitle('Con-Verwaltung – Anleitung für Admins'); c.setAuthor('Con-Verwaltung')
+    c.setTitle('Con-Verwaltung – Anleitung für Admins'); c.setAuthor('Con-Verwaltung'); c.setSubject('Version ' + VERSION)
     BOTTOM = 22 * mm
     page = [1]
     logo = logo_image('', {}, str(ROOT / 'public' / 'logo-512.png'))
@@ -26,7 +27,7 @@ def build():
     def finish_page():
         c.setStrokeColor(BORDER); c.setLineWidth(0.8); c.line(M, 17 * mm, W - M, 17 * mm)
         c.setFillColor(MUTED); c.setFont('Sans-Medium', 9)
-        c.drawString(M, 11.5 * mm, 'Con-Verwaltung · Anleitung für Admins · ' + REPO.replace('https://', ''))
+        c.drawString(M, 11.5 * mm, 'Con-Verwaltung ' + VERSION + ' · Anleitung für Admins · ' + REPO.replace('https://', ''))
         c.drawRightString(W - M, 11.5 * mm, 'Seite %d' % page[0])
 
     def new_page():
