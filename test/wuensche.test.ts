@@ -64,13 +64,14 @@ it('Geschlecht und Rauchen abfragen: abschaltbar (nur Admins), dann ohne Pflicht
 it('Dauerspiele: über mehrere Tage, nur Orga (oder alle, wenn freigegeben), Ende im Rahmen der Con', async () => {
   const T = { token: admin }, C = 'c/lang/';
   const anna = (await call(C + 'identify', { name: 'Anna', pin: '4826' })).data.token;
-  const bingo = { day: day(0), clock: '18:00', game: 'Kennenlern-Bingo', room: 'Saal', maxPlayers: 30, hostPlays: false, multiDay: true, untilDay: day(2), untilClock: '12:00' };
+  const bingo = { day: day(1), clock: '10:00', // morgen: heute 18:00 läge abends schon in der Vergangenheit; bis übermorgen 12:00 = 26 Std.
+    game: 'Kennenlern-Bingo', room: 'Saal', maxPlayers: 30, hostPlays: false, multiDay: true, untilDay: day(2), untilClock: '12:00' };
   // Person ohne Freigabe: nein; Orga: ja
   expect((await call(C + 'tables', bingo, { person: anna })).status).toBe(403);
   const r = await call(C + 'tables', bingo, { person: anna, token: admin });
   expect(r.status).toBe(201);
   let t = (await call(C + 'board')).data.tables.find((x: any) => x.id === r.data.id);
-  expect(t).toMatchObject({ multiDay: true, day: day(0), untilDay: day(2), untilClock: '12:00' });
+  expect(t).toMatchObject({ multiDay: true, day: day(1), untilDay: day(2), untilClock: '12:00' });
   expect(t.endMs - t.startMs).toBe(t.durationMin * 60e3);
   expect(t.durationMin).toBeGreaterThan(24 * 60);
   // Ende vor dem Beginn oder nach der Con: abgelehnt
