@@ -28,7 +28,10 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const today = new Date(now).toLocaleDateString('sv-SE', { timeZone: TZ });
   const days = [-1, 0, 1, 2].map(n => datePlus(today, n)), nights = days.slice(0, -1);
   const C = id(), C2 = id();
-  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true } };
+  // Essenszeiten: zeigen die Infos und die Überschneidungs-Hinweise beim Mitspielen und Tisch eröffnen
+  const essen: Record<string, Record<string, string>> = {};
+  days.forEach((d, i) => { essen[d] = { ...(i ? { fruehstueck: '8:30–10:00 Uhr', mittag: '12:30 Uhr' } : {}), ...(i < 3 ? { abend: '18:30–19:30 Uhr' } : {}) }; });
+  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true }, essen };
   add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev)
        VALUES (?, ?, 'Demo-Con', 'Zum Ausprobieren – wird jede Nacht zurückgesetzt', ?, ?, '15:00', '14:00', ?, 'active', ?, ?, 1)`,
     C, DEMO_SLUG, days[0], days[3], TZ, JSON.stringify(settings), now);

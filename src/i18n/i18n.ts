@@ -61,8 +61,10 @@ function tr(s: string, depth: number): string {
 }
 /** Deutschen Text in die Sprache übersetzen (ohne Eintrag bleibt er deutsch). */
 export function t(s: string, lang: Lang): string {
-  return lang === 'en' && s ? tr(s, 0) : s;
+  return lang === 'en' && s ? dots(s, tr(s, 0)) : s;
 }
+/** „… eröffnet von Clara Fu..“: Steht ein abgekürzter Name englisch am Satzende, fällt der doppelte Punkt weg. */
+export const dots = (orig: string, out: string) => out === orig ? out : out.replace(/([^.])\.\.(?=\s|$)/g, '$1.');
 
 /** Fester Text mit Lücken {*}, erst übersetzen, dann füllen – so bleiben Namen, Datumsangaben und Texte von Admins unberührt.
  *  tf('„{*}“ bringt {*} mit.', 'en', title, name) → '{name} is bringing “{title}”.' (Reihenfolge laut Wörterbuch {1}, {2} …) */

@@ -150,6 +150,42 @@
   function durTxt(min){ min = Number(min) || 120; if (min >= 300) return '5+ Std.'; const h = Math.floor(min/60), half = min % 60 ? '½' : ''; return (h ? h + half : half) + ' Std.'; }
   const endOf = t => Number(t.endMs) || t.startMs + (Number(t.dauerMin) || 120) * 60000;
   const isOver = t => endOf(t) <= Date.now() ? 1 : 0; // beendete Partien stehen am Ende des Tages unter „Vorbei“
+  /* ---------- Zeitkonflikte: echte Zeitspannen (Beginn + Dauer, auch über Mitternacht); Dauerspiele und Essensabfragen zählen nicht ---------- */
+  const overlap = (a0, a1, b0, b1) => a0 < b1 && b0 < a1;
+  const KEY_CLASH_MEALS = KP + 'clashMeals';
+  const mealClashOn = () => ls.get(KEY_CLASH_MEALS) !== '0';
+  /** Eingetragene Essenszeiten („12:30“, „12:30–13:30 Uhr“) als Zeitspannen; ohne Ende eine Stunde. */
+  function mealSpans(){
+    const out = [];
+    CON_DAYS.forEach(d => {
+      if (!d.date) return;
+      const vals = (INFOS.essen || {})[d.date] || {};
+      MEALS.forEach(([k, label]) => {
+        if (INFOS.plan && !(INFOS.plan[d.date] || []).includes(k)) return;
+        const m = String(vals[k] || '').match(/(\d{1,2})[:.](\d{2})(?:\s*(?:–|-|bis)\s*(\d{1,2})[:.](\d{2}))?/);
+        if (!m) return;
+        const s = berlinMs(d.date, m[1].padStart(2, '0') + ':' + m[2]), e = m[3] ? berlinMs(d.date, m[3].padStart(2, '0') + ':' + m[4]) : 0;
+        out.push({label, s, e: e > s ? e : s + 60 * 60000});
+      });
+    });
+    return out;
+  }
+  /** Was überschneidet sich mit [s, e)? hard: eigene Plätze · soft: eigene Wartelistenplätze · meals: Essenszeiten (Schalter im Gerät). */
+  function clashesAt(s, e, exceptId){
+    const other = tables.filter(x => x.id !== exceptId && !x.dauer && !x.mittag && overlap(s, e, x.startMs, endOf(x)));
+    return {
+      hard: other.filter(x => x.teilnehmer.some(p => p.me)),
+      soft: other.filter(x => !x.teilnehmer.some(p => p.me) && (x.warteliste || []).some(p => p.me)),
+      meals: mealClashOn() ? mealSpans().filter(m => overlap(s, e, m.s, m.e)) : [],
+    };
+  }
+  function clashText(c){
+    return [
+      ...c.hard.map(x => 'Zu der Zeit spielst du schon „' + x.spiel + '“ (' + x.uhrzeit + '–' + fmtClock(endOf(x)) + ' Uhr).'),
+      ...c.soft.map(x => 'Du stehst um ' + x.uhrzeit + ' Uhr auf der Warteliste bei „' + x.spiel + '“.'),
+      ...c.meals.map(m => 'Um ' + fmtClock(m.s) + ' Uhr ist ' + m.label + '.'),
+    ].join('\n');
+  }
   /** Inhalte von Menschen (Spielname, Hinweise, Kommentare, Mitteilungen) nie automatisch übersetzen. */
   const noTr = n => { n.setAttribute('translate', 'no'); return n; };
   function fmtDur(m){ if (m < 1) return 'gerade eben'; if (m < 60) return m+' Min.'; const h = Math.floor(m/60), r = m%60; return h+' Std.'+(r ? ' '+r+' Min.' : ''); }
@@ -756,7 +792,7 @@
       }, 'leave')));
       // Weitere Person von diesem Gerät dazu (z. B. Partner oder Kind)
       if (!closed && !ended && !conOver && f > 0 && !signupLater()) actions.append(btn('Weitere Person','btn-ghost btn-sm', () => {
-        openJoin(t); prefillWho('joinname', ''); $('join-h').textContent = 'Weitere Person'; syncPinField('joinname', 'join-pin-f'); $('joinname').focus();
+        openJoin(t); prefillWho('joinname', ''); $('join-h').textContent = 'Weitere Person'; $('join-warn').hidden = true; $('join-save-txt').textContent = 'Mitspielen'; syncPinField('joinname', 'join-pin-f'); $('joinname').focus();
       }, 'plus'));
     } else if (waitPos) {
       actions.append(btn('Warteliste verlassen','btn-ghost btn-sm grow', async () => {
@@ -1060,10 +1096,11 @@
     try {
       const own = editing && tables.find(x => x.id === editing);
       const playing = editing ? !!(own && own.teilnehmer.some(p => p.me)) : $('mitspielen').checked;
-      const tag = radio('tag'), mins = toMin(normalizedTime($('uhrzeit').value));
-      if (playing && tag && !$('multi').checked) {
-        const clash = tables.filter(x => x.id !== editing && !x.dauer && x.tag === tag && x.teilnehmer.some(p => p.me) && Math.abs(toMin(x.uhrzeit) - mins) < 120);
-        if (clash.length) txt = 'Achtung: Du bist um ' + clash.map(x => x.uhrzeit + ' Uhr schon bei „' + x.spiel + '“').join(' und ') + ' eingetragen.';
+      const tag = radio('tag'), day = CON_DAYS.find(d => d.key === tag), time = normalizedTime($('uhrzeit').value);
+      if (tag && day && day.date && time && !$('multi').checked) {
+        const s = berlinMs(day.date, time), c = clashesAt(s, s + (Number($('dauer').value) || 120) * 60000, editing);
+        if (!playing) c.hard = [];
+        txt = clashText(c);
       }
     } catch (_) {}
     txt = [copyNote, txt].filter(Boolean).join('\n');
@@ -1072,6 +1109,7 @@
   $('tag-seg').addEventListener('change', syncClash);
   $('multi').addEventListener('change', () => { syncMulti(); syncClash(); });
   $('uhrzeit').addEventListener('input', syncClash);
+  $('dauer').addEventListener('input', syncClash);
   $('quick-times').addEventListener('click', syncClash);
   $('mitspielen').addEventListener('change', syncClash);
 
@@ -1164,9 +1202,10 @@
     setTimeout(() => syncPinField('joinname', 'join-pin-f'), 0); $('joinpin').value = ''; $('joinnick').value = '';
     joining = t.id; $('join-title').textContent = t.mittag ? lunchTitle(t) + (lunchTime(t) ? ' · Essen: ' + lunchTime(t) : '') : t.spiel+' · '+DAYS[t.tag]+', '+t.uhrzeit+' Uhr · '+[t.raum, t.tisch ? spotLabel(t.tisch) : ''].filter(Boolean).join(' · '); $('join-error').textContent = '';
     applyNameMode(); prefillWho('joinname', defaultName()); $('joincomment').value = '';
-    const clash = t.mittag ? [] : tables.filter(x => x.id !== t.id && x.tag === t.tag && x.teilnehmer.some(p => p.me) && Math.abs(x.startMs - t.startMs) < 120*60000);
-    $('join-warn').hidden = !clash.length;
-    if (clash.length) $('join-warn').textContent = 'Achtung: Du bist um '+clash.map(x => x.uhrzeit+' Uhr schon bei „'+x.spiel+'“').join(' und ')+' eingetragen.';
+    // Überschneidung: Hinweis; bei eigenem Platz zur selben Zeit heißt der Knopf „Trotzdem mitspielen“ (kein Verbot)
+    const c = t.mittag || t.dauer ? {hard: [], soft: [], meals: []} : clashesAt(t.startMs, endOf(t), t.id), txt = clashText(c);
+    $('join-warn').hidden = !txt; $('join-warn').textContent = txt;
+    if (c.hard.length && !wait) $('join-save-txt').textContent = 'Trotzdem mitspielen';
     $('joinmodal').showModal(); ($('joinname').value ? $('joincomment') : $('joinname')).focus();
   }
   function openComment(t, me){ commenting = t.id; $('comment-title').textContent = t.spiel; $('mycomment').value = me.kommentar || ''; $('comment-error').textContent = ''; $('commentmodal').showModal(); $('mycomment').focus(); }
@@ -2151,6 +2190,10 @@
     }
     finally { setBusy(false, $('save')); }
   });
+
+  // Gerät: Essenszeiten bei Überschneidungen mit prüfen (Standard an)
+  $('clash-meals').checked = mealClashOn();
+  $('clash-meals').addEventListener('change', e => ls.set(KEY_CLASH_MEALS, e.target.checked ? '1' : '0'));
 
   const joinedMsg = t => t && t.mittag ? 'Eingetragen – guten Appetit!' : 'Du bist dabei. Viel Spaß!';
   $('joinform').addEventListener('submit', async ev => {

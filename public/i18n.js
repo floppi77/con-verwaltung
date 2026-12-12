@@ -64,7 +64,7 @@
     var out = s;
     if (LANG === 'en' && s) {
       if (cache.has(s)) out = cache.get(s);
-      else { out = tr(s, 0); if (cache.size < 20000) cache.set(s, out); }
+      else { out = tr(s, 0); if (out !== s) out = out.replace(/([^.])\.\.(?=\s|$)/g, '$1.'); if (cache.size < 20000) cache.set(s, out); } // „… by Clara Fu..“ → ein Punkt
     }
     return vars.length ? out.replace(/\{(\d+)\}/g, function (x, k) { var v = vars[Number(k) - 1]; return v == null ? x : String(v); }) : out;
   }
@@ -94,7 +94,7 @@
     if (x !== v) n.nodeValue = x;
   }
   function doAttrs(el) {
-    if (skipped(el)) return;
+    if (el.tagName === 'TEXTAREA' ? skipped(el.parentElement) : skipped(el)) return; // Textfeld: Inhalt nie, Platzhalter schon
     for (var i = 0; i < ATTRS.length; i++) {
       var a = el.getAttribute(ATTRS[i]);
       if (a) { var x = cap(a, t(a)); if (x !== a) el.setAttribute(ATTRS[i], x); }
@@ -105,7 +105,7 @@
   function walk(root) {
     if (root.nodeType === 3) { doText(root); return; }
     if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
-    if (root.nodeType === 1) { if (SKIP[root.tagName]) return; doAttrs(root); }
+    if (root.nodeType === 1) { if (SKIP[root.tagName]) { if (root.tagName === 'TEXTAREA') doAttrs(root); return; } doAttrs(root); }
     var it = (root.nodeType === 9 ? root : root.ownerDocument).createTreeWalker(root, 5 /* ELEMENT | TEXT */, null), n;
     while ((n = it.nextNode())) {
       if (n.nodeType === 3) doText(n);

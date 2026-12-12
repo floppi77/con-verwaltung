@@ -3868,5 +3868,17 @@
 "Wed": "Wed",
 "Thu": "Thu",
 "Fri": "Fri",
-"Sat": "Sat"
+"Sat": "Sat",
+"Überschneidungen": "Overlaps",
+"Auch Essenszeiten prüfen": "Also check meal times",
+"Beim Mitspielen und Tisch eröffnen zeigt die Pinnwand, was sich zeitlich mit deinen Partien überschneidet – mit diesem Schalter auch die Mahlzeiten. Gilt nur auf diesem Gerät.": "When you join or open a table, the board shows what overlaps with your games – with this switch also the meals. Only applies on this device.",
+"Zu der Zeit spielst du schon „{*}“ ({*}–{*} Uhr).": "At that time you're already playing “{1}” ({2}–{3}).",
+"Du stehst um {*} Uhr auf der Warteliste bei „{*}“.": "You're on the waiting list for “{2}” at {1}.",
+"Um {*} Uhr ist {*}.": "{2} is at {1}.",
+"Trotzdem mitspielen": "Join anyway",
+"„{*}“ angelegt – Vor- und Nachname und PIN der Person persönlich sagen.": "“{1}” created – tell the person their first and last name and PIN in person.",
+"„{*}“ angelegt – Name und PIN der Person persönlich sagen.": "“{1}” created – tell the person their name and PIN in person.",
+"DU": "YOU",
+"GASTGEBER": "HOST",
+"TG": "DG"
 }

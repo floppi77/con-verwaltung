@@ -32,6 +32,7 @@ it('Wörterbuch: Muster, Inhalte von Menschen ({~}), Mails mit keep, LÖSCHEN/DE
   expect('3 ' + t('Nächte', 'en')).toBe('3 nights');
   expect(t('3 Nächte', 'en')).toBe('3 nights');
   expect(t('Std.', 'en')).toBe('h');
+  expect(t('Tisch am 12.12.2026 um 18:14 Uhr von Clara Fu. eröffnet.', 'en')).toMatch(/ opened by Clara Fu\.$/);
   // Text der Orga bleibt, feste Sätze werden englisch, Beträge englisch geschrieben
   const body = 'Hallo ' + keep('Anna') + ',\n\n' + keep('Bitte bis Freitag zahlen.') + '\n\nBetrag: 1.234,50 €';
   expect(mailT(body, 'en')).toBe('Hello Anna,\n\nBitte bis Freitag zahlen.\n\nAmount: €1,234.50');
