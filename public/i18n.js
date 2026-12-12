@@ -52,7 +52,9 @@
     if (m[2].indexOf('\n') >= 0) return m[1] + m[2].split(/(\n+)/).map(function (p) { return /^\n+$/.test(p) ? p : tr(p, depth); }).join('') + m[3];
     return s;
   }
-  // Allein stehendes Substantiv („Warteliste“ → „Waiting list“) groß; im Satz bleibt es klein (wie src/i18n/i18n.ts)
+  // Deutsche Substantive sind groß, im Wörterbuch stehen sie fürs Satzinnere klein („3 nights“). Steht so ein Wort als ganzer
+  // Textknoten allein (Überschrift, Knopf, Filter: „Warteliste“ → „Waiting list“), beginnt es groß. Nur auf der Seite, nicht in t():
+  // Teile wie ' Nächte' (mit Leerzeichen davor) und kurze Einheiten (h, min) bleiben klein.
   function cap(orig, out) { return /^\p{Lu}/u.test(orig) && /^\p{Ll}\p{L}{3}/u.test(out) ? out.charAt(0).toUpperCase() + out.slice(1) : out; }
   /** Deutschen Text übersetzen; {1}, {2} … im Ergebnis durch die weiteren Werte ersetzen. */
   function t(s) {
@@ -62,7 +64,7 @@
     var out = s;
     if (LANG === 'en' && s) {
       if (cache.has(s)) out = cache.get(s);
-      else { out = cap(s, tr(s, 0)); if (cache.size < 20000) cache.set(s, out); }
+      else { out = tr(s, 0); if (cache.size < 20000) cache.set(s, out); }
     }
     return vars.length ? out.replace(/\{(\d+)\}/g, function (x, k) { var v = vars[Number(k) - 1]; return v == null ? x : String(v); }) : out;
   }
@@ -79,17 +81,23 @@
     }
     return false;
   }
+  // „5“ + <small>Partien</small> ist eine Zahl mit Einheit: dann bleibt es klein („5 games“)
+  function afterNum(n) {
+    var p = n.previousSibling || (n.parentElement && n.parentElement.previousSibling);
+    return !!(p && /\d\s*$/.test(p.textContent || ''));
+  }
   function doText(n) {
     var v = n.nodeValue;
     if (!v || !/[A-Za-zÄÖÜäöüß]/.test(v) || !n.parentElement || skipped(n.parentElement)) return;
     var x = t(v);
+    if (!afterNum(n)) x = cap(v, x);
     if (x !== v) n.nodeValue = x;
   }
   function doAttrs(el) {
     if (skipped(el)) return;
     for (var i = 0; i < ATTRS.length; i++) {
       var a = el.getAttribute(ATTRS[i]);
-      if (a) { var x = t(a); if (x !== a) el.setAttribute(ATTRS[i], x); }
+      if (a) { var x = cap(a, t(a)); if (x !== a) el.setAttribute(ATTRS[i], x); }
     }
     // Knöpfe als <input type="submit|button" value="…">
     if (el.tagName === 'INPUT' && /^(submit|button|reset)$/.test(el.type) && el.value) { var y = t(el.value); if (y !== el.value) el.value = y; }

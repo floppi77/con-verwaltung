@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = 'ad468b114d8a';
+  const PINNWAND_BUILD = 'cd48cbcbf64d';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);

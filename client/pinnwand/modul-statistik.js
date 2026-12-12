@@ -7,7 +7,7 @@ PinnwandModul.registrieren('statistik', ctx => {
   const ST_VIEWS = [['overview','Überblick'], ['games','Spiele'], ['people','Personen']];
   let stAgg = null, stats = null, statsLoading = false, stView = 'overview', stDay = 'all', stPlanned = false, stQuery = '';
   const stOpen = new Set();
-  const fmtDay = ms => { const d = new Date(ms); return ['So','Mo','Di','Mi','Do','Fr','Sa'][new Date(d.toLocaleString('en-US', {timeZone:'Europe/Berlin'})).getDay()] + ' ' + d.toLocaleDateString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin', day:'2-digit', month:'2-digit'}); };
+  const fmtDay = ms => { const d = new Date(ms); return (window.CV?.lang === 'en' ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] : ['So','Mo','Di','Mi','Do','Fr','Sa'])[new Date(d.toLocaleString('en-US', {timeZone:'Europe/Berlin'})).getDay()] + ' ' + d.toLocaleDateString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin', day:'2-digit', month:'2-digit'}); };
   const fmtTime = ms => new Date(ms).toLocaleTimeString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin', hour:'2-digit', minute:'2-digit'});
   const inc = (map, k, n = 1) => map.set(k, (map.get(k) || 0) + n);
   const pName = i => stats.people[i].name;
@@ -132,7 +132,10 @@ PinnwandModul.registrieren('statistik', ctx => {
       body.append(b);
     }
     const kpis = el('div', 'kpis');
-    [[a.M.length, a.M.length === 1 ? 'Partie' : 'Partien'], [a.games.length, a.games.length === 1 ? 'Spiel' : 'Spiele'], [a.people.length, a.people.length === 1 ? 'Person' : 'Personen'], [a.seats, 'Plätze belegt']]
+    const EN = window.CV?.lang === 'en'; // Partie und Spiel heißen englisch beide „game“ – hier eindeutig
+    [[a.M.length, EN ? (a.M.length === 1 ? 'play' : 'plays') : a.M.length === 1 ? 'Partie' : 'Partien'],
+      [a.games.length, EN ? (a.games.length === 1 ? 'different game' : 'different games') : a.games.length === 1 ? 'Spiel' : 'Spiele'],
+      [a.people.length, a.people.length === 1 ? 'Person' : 'Personen'], [a.seats, 'Plätze belegt']]
       .forEach(([v, l]) => { const k = el('div', 'kpi'); k.append(el('b', null, v), el('span', null, l)); kpis.append(k); });
     body.append(kpis);
 
@@ -142,7 +145,7 @@ PinnwandModul.registrieren('statistik', ctx => {
     const variety = topOf(a.people.slice().sort((x, y) => y.games.size - x.games.size || x.name.localeCompare(y.name, 'de')), x => x.games.size);
     if (variety && variety.best > 1) h.append(hl('🧭', 'Meiste verschiedene Spiele', variety.names, plural(variety.best, 'Spiel', 'Spiele')));
     const big = a.M.reduce((m, x) => x.n > m.n ? x : m, a.M[0]);
-    h.append(hl('👥', 'Größte Runde', stats.games[big.g].name, plural(big.n, 'Person', 'Personen') + ', ' + SHORT[big.tag] + ' ' + big.uhrzeit));
+    h.append(hl('👥', 'Größte Runde', stats.games[big.g].name, plural(big.n, 'Person', 'Personen') + ', ' + (window.CV ? window.CV.t(SHORT[big.tag]) : SHORT[big.tag]) + ' ' + big.uhrzeit));
     const hosts = [...a.hosts].map(([i, n]) => ({name: pName(i), n})).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name, 'de'));
     const th = topOf(hosts, x => x.n); if (th) h.append(hl('🎩', 'Meiste Tische eröffnet', th.names, plural(th.best, 'Tisch', 'Tische')));
     const duos = [...a.pairs].filter(([, n]) => n >= 2).sort((x, y) => y[1] - x[1]).map(([k, n]) => { const [i, j] = k.split('|').map(Number); return {name: pName(i) + ' & ' + pName(j), n}; });

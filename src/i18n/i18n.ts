@@ -61,11 +61,8 @@ function tr(s: string, depth: number): string {
 }
 /** Deutschen Text in die Sprache übersetzen (ohne Eintrag bleibt er deutsch). */
 export function t(s: string, lang: Lang): string {
-  return lang === 'en' && s ? cap(s, tr(s, 0)) : s;
+  return lang === 'en' && s ? tr(s, 0) : s;
 }
-/** Deutsche Substantive sind groß, im Wörterbuch stehen sie fürs Satzinnere klein („3 nights“). Steht so ein Wort allein
- *  (Überschrift, Knopf, Filter), beginnt es auch englisch groß. Kurze Einheiten (h, min, can) bleiben klein. */
-export const cap = (orig: string, out: string) => /^\p{Lu}/u.test(orig) && /^\p{Ll}\p{L}{3}/u.test(out) ? out.charAt(0).toUpperCase() + out.slice(1) : out;
 
 /** Fester Text mit Lücken {*}, erst übersetzen, dann füllen – so bleiben Namen, Datumsangaben und Texte von Admins unberührt.
  *  tf('„{*}“ bringt {*} mit.', 'en', title, name) → '{name} is bringing “{title}”.' (Reihenfolge laut Wörterbuch {1}, {2} …) */
