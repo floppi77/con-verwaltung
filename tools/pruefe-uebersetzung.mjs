@@ -66,7 +66,7 @@ function uiText(s) {
   if (!x || !letters(x) || SKIP.has(x)) return false;
   if (/^(https?:|mailto:|\/|#|\.|data:|[a-z]+:\/\/)/.test(x)) return false;
   if (/^[a-z][\w.$-]*$/.test(x)) return false; // schlüssel, klasse, id
-  if (/^[a-z-]+(:| )[^ ]*;/.test(x) || /^[\w-]+:\s*[^;]+;?$/.test(x) && /(px|em|%|var\(|#[0-9a-f]{3}|none|auto|flex|grid|block|solid)/.test(x)) return false; // CSS
+  if (/^[a-z-]+(:| )[^ ]*;/.test(x) || /^[\w-]+:\s*[^;]+;?$/.test(x) && /(\d(px|em|rem|%|s)\b|var\(|#[0-9a-f]{3}\b|\b(none|auto|flex|grid|block|solid|inherit)\b)/.test(x) && !/[.!?] [A-ZÄÖÜ]/.test(x)) return false; // CSS
   if (/^[\w.-]+\.(js|css|png|svg|json|html|pdf|csv|ics|webmanifest)$/.test(x)) return false;
   if (/^[A-Z_]{2,}$/.test(x) && !/^(LÖSCHEN|OK)$/.test(x)) return false; // KONSTANTE
   if (/^(GET|POST) /.test(x)) return false;
@@ -125,6 +125,8 @@ function serverUnits(src, file) {
   for (const u of units(src, file)) {
     const lines = src.split('\n'), l = lines[u.line - 1] || '';
     if (/fail\(|ApiError\(|error:|throw /.test(l) || /fail\(|ApiError\(/.test(lines[u.line - 2] || '')) res.push(u);
+    // Texte, die der Server für die Oberfläche liefert: Hinweise (w.push), Beschreibungen von Modulen, Platzhaltern, Schnellauswahl, Allergenen
+    else if (/\b(w|warn|warnings|hints)\.push\(|\b(desc|hint|label|info|title|name|sub|cat|what|example):\s*['`]/.test(l)) res.push(u);
   }
   return res;
 }
@@ -140,7 +142,8 @@ for (const p of walk(join(ROOT, 'client/pinnwand')).filter(p => p.endsWith('.js'
 for (const p of walk(join(ROOT, 'src')).filter(p => p.endsWith('.ts') && !p.includes('/demo/daten') && !p.includes('/i18n/'))) all.push(...serverUnits(readFileSync(p, 'utf8'), relative(ROOT, p)));
 
 const keys = Object.keys(EN);
-const covered = k => k in EN || SKIP.has(k);
+const EN_KEYS = new Set(Object.keys(EN).map(k => k.replace(/\{~\}/g, '{*}')));
+const covered = k => EN_KEYS.has(k) || SKIP.has(k);
 const missing = all.filter(u => !covered(u.key));
 const uniq = new Map(); for (const u of missing) if (!uniq.has(u.key)) uniq.set(u.key, u.file + ':' + u.line);
 

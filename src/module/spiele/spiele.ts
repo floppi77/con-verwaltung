@@ -9,6 +9,7 @@ import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names
 import { logPromoted, waitIds, type TableRow } from '../pinnwand/tables';
 import { cookInput, cookSettings, publicCooking } from '../selbstversorger/cooking';
 import { pushTo } from '../pinnwand/push';
+import { defaultLang, tf } from '../../i18n/i18n';
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 
@@ -95,8 +96,8 @@ async function wishFulfilled(env: Env, con: ConRow, key: string, title: string, 
   const { results } = await env.DB.prepare('SELECT person_id FROM game_interest WHERE con_id = ? AND title_key = ?').bind(con.id, key).all<{ person_id: string }>();
   await env.DB.prepare('DELETE FROM game_wishes WHERE con_id = ? AND title_key = ?').bind(con.id, key).run();
   const ids = [...new Set([w.person_id, ...results.map(r => r.person_id)])].filter(id => id !== by.id);
-  const origin = env.ORIGIN || '', job = pushTo(env, ids, {
-    title: 'Wunschspiel kommt mit! 🎲', body: '„' + title + '“ bringt ' + by.name + ' mit.', url: origin + '/c/' + con.slug + '#spiele', tag: 'wunsch-' + key }, origin);
+  const origin = env.ORIGIN || '', L = await defaultLang(env), job = pushTo(env, ids, {
+    title: tf('Wunschspiel kommt mit! 🎲', L), body: tf('„{*}“ bringt {*} mit.', L, title, by.name), url: origin + '/c/' + con.slug + '#spiele', tag: 'wunsch-' + key }, origin);
   if (env.CTX) env.CTX.waitUntil(job); else await job;
 }
 /** Spiel wünschen (gleiche Hürde wie „Will ich spielen“); der Wünschende stimmt selbst mit. Je Person höchstens 30 Wünsche. */

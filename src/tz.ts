@@ -1,3 +1,4 @@
+import { shortWhen } from './i18n/i18n';
 /** Zeitrechnung in der Zeitzone der Con (Sommer-/Winterzeit über Intl). */
 const fmts = new Map<string, Intl.DateTimeFormat>();
 function fmt(tz: string) {
@@ -34,8 +35,9 @@ export function zonedMs(date: string, clock: string, tz: string): number {
   return t;
 }
 export const WD_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-export function whenText(ms: number, tz: string): string {
+export function whenText(ms: number, tz: string, lang: 'de' | 'en' = 'de'): string {
   const p = zonedParts(ms, tz);
+  if (lang === 'en') return shortWhen(p, 'en');
   const wd = WD_SHORT[new Date(p.date + 'T12:00:00Z').getUTCDay()];
   return `${wd} ${String(p.d).padStart(2, '0')}.${String(p.mo).padStart(2, '0')}., ${p.clock} Uhr`;
 }

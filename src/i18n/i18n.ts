@@ -11,35 +11,48 @@ export type Lang = 'de' | 'en';
 export const LANGS: Lang[] = ['de', 'en'];
 export const isLang = (v: unknown): v is Lang => v === 'de' || v === 'en';
 
-type Pat = { re: RegExp; to: string; lit: string };
+type Pat = { re: RegExp; to: string; lit: string; keep: boolean[] };
 let pats: Pat[] | null = null;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function patterns(): Pat[] {
   if (pats) return pats;
-  pats = Object.entries(EN as Record<string, string>).filter(([k]) => k.includes('{*}'))
-    .sort((a, b) => b[0].replace(/\{\*\}/g, '').length - a[0].replace(/\{\*\}/g, '').length) // genaueste zuerst
-    .map(([k, v]) => { const parts = k.split('{*}'); return { re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), to: v, lit: parts.reduce((a, b) => b.length > a.length ? b : a, '') }; });
+  // {*} = Teil wird mitübersetzt, {~} = Inhalt von Menschen (Name, Text der Orga) bleibt wie er ist
+  pats = Object.entries(EN as Record<string, string>).filter(([k]) => /\{[*~]\}/.test(k))
+    .sort((a, b) => b[0].replace(/\{[*~]\}/g, '').length - a[0].replace(/\{[*~]\}/g, '').length) // genaueste zuerst
+    .map(([k, v]) => {
+      const parts = k.split(/\{[*~]\}/), keep = (k.match(/\{[*~]\}/g) || []).map(x => x === '{~}');
+      return { re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), to: v, lit: parts.reduce((a, b) => b.length > a.length ? b : a, ''), keep };
+    });
   return pats;
 }
+/** Unübersetzter deutscher Satzteil (kleingeschriebenes Funktionswort oder Wort mit Umlaut)? Dann passt das Muster nicht –
+ *  lieber ganz deutsch als halb („Es fehlt ein Datenschutztext for die …“). Namen und Zahlen gelten als neutral. */
+const GERMAN = /(^|[\s(„"–-])(der|die|das|und|oder|nicht|ist|sind|ein|eine|einen|einem|dem|den|des|für|mit|von|vom|zu|zum|zur|bei|beim|auf|aus|nach|noch|nur|wird|werden|kann|bitte|hier|es|wir|du|dich|dir|ich|sie|er|dein|deine|wer|wie|wann|wo|als|auch|schon|gibt|fehlt|ab|bis|im|am|ohne|pro|jetzt|gerade|kein|keine|alle|neu|neue|offen|gesperrt|gelöscht|angemeldet|eingetragen|zugesagt|bezahlt|warten|wartet|z\. B\.)(?=$|[\s.,:;!?)“"–-])|(^|\s)[a-zäöüß]*[äöüß][a-zäöüß]*(?=$|[\s.,:;!?)“"])/;
+const residue = (orig: string, out: string) => out === orig && GERMAN.test(orig);
 function core(s: string, depth: number): string | undefined {
   const hit = (EN as Record<string, string>)[s];
   if (hit !== undefined) return hit;
-  if (depth > 2 || !/[A-Za-zÄÖÜäöüß]/.test(s)) return undefined;
+  if (depth > 7 || !/[A-Za-zÄÖÜäöüß]/.test(s)) return undefined;
   for (const p of patterns()) {
     if (p.lit && !s.includes(p.lit)) continue;
     const m = s.match(p.re);
     if (!m) continue;
-    const parts = m.slice(1).map(x => tr(x, depth + 1));
+    const caps = m.slice(1), parts = caps.map((x, j) => p.keep[j] ? x : tr(x, depth + 1));
+    if (parts.some((x, k) => !p.keep[k] && residue(caps[k], x))) continue;
     let i = 0;
     return p.to.replace(/\{(\d+|\*)\}/g, (_, n) => parts[n === '*' ? i++ : Number(n) - 1] ?? '');
   }
   return undefined;
 }
+const EMOJI = /^((?:[\u2190-\u2BFF\uFE0F\u200D]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF])+\s+)([\s\S]+)$/;
 function tr(s: string, depth: number): string {
   const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/)!;
   if (!m[2]) return s;
   const hit = core(m[2], depth);
   if (hit !== undefined) return m[1] + hit + m[3];
+  if (/\s\s|\n/.test(m[2])) { const flat = core(m[2].replace(/\s+/g, ' '), depth); if (flat !== undefined) return m[1] + flat + m[3]; }
+  const ic = m[2].match(EMOJI); // „🥩 mit Fleisch“: Symbol vorne, Rest übersetzen
+  if (ic) { const rest = tr(ic[2], depth); if (rest !== ic[2]) return m[1] + ic[1] + rest + m[3]; }
   // Absätze einzeln (z. B. Fehlermeldung aus mehreren Sätzen mit Zeilenumbruch)
   if (m[2].includes('\n')) return m[1] + m[2].split(/(\n+)/).map(p => /^\n+$/.test(p) ? p : tr(p, depth)).join('') + m[3];
   return s;
@@ -47,6 +60,21 @@ function tr(s: string, depth: number): string {
 /** Deutschen Text in die Sprache übersetzen (ohne Eintrag bleibt er deutsch). */
 export function t(s: string, lang: Lang): string {
   return lang === 'en' && s ? tr(s, 0) : s;
+}
+
+/** Fester Text mit Lücken {*}, erst übersetzen, dann füllen – so bleiben Namen, Datumsangaben und Texte von Admins unberührt.
+ *  tf('„{*}“ bringt {*} mit.', 'en', title, name) → '{name} is bringing “{title}”.' (Reihenfolge laut Wörterbuch {1}, {2} …) */
+export function tf(key: string, lang: Lang, ...args: (string | number)[]): string {
+  const to = lang === 'en' ? ((EN as Record<string, string>)[key] ?? key) : key;
+  let i = 0;
+  return to.replace(/\{(\d+|\*)\}/g, (_, n) => String(args[n === '*' ? i++ : Number(n) - 1] ?? ''));
+}
+const WD_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WD_DE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+/** Zeitpunkt kurz: „Sa 12.12., 15:00 Uhr“ bzw. „Sat 12/12, 15:00“ (Teile aus zonedParts). */
+export function shortWhen(p: { date: string; d: number; mo: number; clock: string }, lang: Lang): string {
+  const wd = new Date(p.date + 'T12:00:00Z').getUTCDay(), dd = String(p.d).padStart(2, '0'), mm = String(p.mo).padStart(2, '0');
+  return lang === 'en' ? `${WD_EN[wd]} ${dd}/${mm}, ${p.clock}` : `${WD_DE[wd]} ${dd}.${mm}., ${p.clock} Uhr`;
 }
 
 /** Voreinstellung der Instanz (Admin: „Sprache für alle“). */

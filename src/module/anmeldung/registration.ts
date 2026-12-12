@@ -3,6 +3,7 @@ import { ApiError, json, readBody } from '../../http';
 import { type ConRow, range, requireOrga, settingsOf } from '../../con';
 import { line, multiline, nameKey } from '../../rules';
 import { whenText, zonedMs } from '../../tz';
+import { type Lang, langOf, tf } from '../../i18n/i18n';
 import { reminderInfo } from '../einladungen/invites';
 import { noteChanges } from '../protokoll/protokoll';
 import { modulesOf } from '../../modulkatalog';
@@ -323,23 +324,23 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
     // wirksame Module: die Verwaltung blendet Bereiche ausgeschalteter Module aus
     modules: modulesOf(con),
     // was Teilnehmende gerade sehen (gespeicherter Stand, mit Modulen und Zeitraum)
-    regStatus: regStatusOf(await loadRegSettings(env, con), con),
+    regStatus: regStatusOf(await loadRegSettings(env, con), con, await langOf(req, env)),
   });
 }
 
 /** Wirksamer Stand der Anmeldung in einem Satz – für die Zeile unter „Anmeldung ist offen“. */
-function regStatusOf(s: RegSettings, con: ConRow, now = Date.now()) {
-  const tz = con.time_zone, r = range(con), at = (v: string) => v ? zonedMs(v.slice(0, 10), v.slice(11), tz) : 0;
+function regStatusOf(s: RegSettings, con: ConRow, L: Lang = 'de', now = Date.now()) {
+  const tz = con.time_zone, r = range(con), at = (v: string) => v ? zonedMs(v.slice(0, 10), v.slice(11), tz) : 0, w = (ms: number) => whenText(ms, tz, L);
   const opens = at(s.opensAt), closes = at(s.closesAt) || r.startMs, pub = s.access === 'phase' ? at(s.publicFrom) : 0;
   const state = !s.enabled ? 'disabled' : opens && now < opens ? 'before' : now >= closes ? 'closed' : 'open';
-  const until = (s.closesAt ? 'bis ' + whenText(closes, tz) : 'bis zum Beginn der Con');
-  const who = s.access === 'invite' ? ' – nur mit Einladung'
-    : s.access === 'phase' && pub && now < pub ? ' – zurzeit nur mit Einladung, für alle ab ' + whenText(pub, tz) : '';
-  const draft = con.status === 'draft' ? ' Die Con ist noch ein Entwurf: Die Anmeldeseite ist erst nach dem Veröffentlichen erreichbar.' : '';
-  const text = state === 'disabled' ? 'Gerade aus: Niemand sieht das Formular.'
-    : state === 'before' ? 'Eingeschaltet, öffnet am ' + whenText(opens, tz) + ' (' + until + ')' + who + '.'
-    : state === 'closed' ? (s.closesAt ? 'Geschlossen: Anmeldeschluss war ' + whenText(closes, tz) + '.' : 'Geschlossen: Die Con hat begonnen.')
-    : 'Gerade offen ' + until + who + '.';
+  const until = s.closesAt ? tf('bis {*}', L, w(closes)) : tf('bis zum Beginn der Con', L);
+  const who = s.access === 'invite' ? tf(' – nur mit Einladung', L)
+    : s.access === 'phase' && pub && now < pub ? tf(' – zurzeit nur mit Einladung, für alle ab {*}', L, w(pub)) : '';
+  const draft = con.status === 'draft' ? tf(' Die Con ist noch ein Entwurf: Die Anmeldeseite ist erst nach dem Veröffentlichen erreichbar.', L) : '';
+  const text = state === 'disabled' ? tf('Gerade aus: Niemand sieht das Formular.', L)
+    : state === 'before' ? tf('Eingeschaltet, öffnet am {*} ({*}){*}.', L, w(opens), until, who)
+    : state === 'closed' ? (s.closesAt ? tf('Geschlossen: Anmeldeschluss war {*}.', L, w(closes)) : tf('Geschlossen: Die Con hat begonnen.', L))
+    : tf('Gerade offen {*}{*}.', L, until, who);
   return { state, text: text + draft };
 }
 

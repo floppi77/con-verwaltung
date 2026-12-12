@@ -1389,7 +1389,7 @@
     const b = el('button', 'news-btn'); b.type = 'button';
     const tx = el('span', 'tx'); tx.append(el('b', null, u.length === 1 ? 'Neue Mitteilung der Orga' : u.length + ' neue Mitteilungen der Orga'), el('span', 'pv', u[0].text.replace(/\s+/g, ' ')));
     const go = icon('chev'); go.setAttribute('class', 'i nu-go');
-    b.append(icon('megaphone'), tx, go); b.setAttribute('aria-label', tx.textContent + '. Öffnen');
+    b.append(icon('megaphone'), tx, go); b.setAttribute('aria-label', tx.firstChild.textContent + ': ' + u[0].text.replace(/\s+/g, ' ') + '. Öffnen');
     b.addEventListener('click', openInfos);
     box.replaceChildren(b); box.hidden = false;
   }

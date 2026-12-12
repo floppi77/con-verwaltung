@@ -816,7 +816,7 @@ function secRegs() {
     const n = count(key);
     if (!n && !opts.always && regFilter !== key) return null;
     return el('button', { type: 'button', class: 'fchip' + (regFilter === key ? ' on' : '') + (opts.attention && n ? ' attention' : ''), 'aria-pressed': String(regFilter === key),
-      'aria-label': label.replace(/^\W+\s*/u, '') + ': ' + n + (n === 1 ? ' Anmeldung' : ' Anmeldungen') + (regFilter === key ? ' – angetippt: wieder alle zeigen' : ''), onclick: () => { regFilter = regFilter === key ? 'active' : key; render(); } },
+      'aria-label': label.replace(/^[^\p{L}\p{N}]+\s*/u, '') + ': ' + n + (n === 1 ? ' Anmeldung' : ' Anmeldungen') + (regFilter === key ? ' – angetippt: wieder alle zeigen' : ''), onclick: () => { regFilter = regFilter === key ? 'active' : key; render(); } },
       el('span', { text: label }), el('span', { class: 'n', text: String(n) }));
   };
   const frow = (label, ...chips) => { const c = chips.filter(Boolean); return c.length ? el('div', { class: 'frow' }, el('span', { class: 'frow-l', text: label }), el('div', { class: 'fchips' }, c)) : null; };
@@ -995,7 +995,7 @@ function regCard(r, pos) {
       el('span', { class: 'reg-ref', text: (pos ? pos + '. ' : '') + r.ref }),
       el('span', { class: 'reg-names' }, el('b', { text: names[0] || '–' }), names.length > 1 ? ' + ' + (names.length - 1) : null,
         r.persons.some(p => p.allergies) ? el('span', { class: 'allergy-tag', title: r.persons.filter(p => p.allergies).map(p => fullName(p) + ': ' + p.allergies).join(' · '), text: '🌾 Allergie!' }) : null,
-        el('small', { text: 'angemeldet ' + whenTxt(r.createdMs) + (r.invited ? ' · mit Einladung' : '') + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? ' · ' + stTxt.toLowerCase() + ' seit ' + whenTxt(r.statusMs) : '') })),
+        el('small', { text: 'angemeldet ' + whenTxt(r.createdMs) + (r.invited ? ' · mit Einladung' : '') + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? ' · ' + T(stTxt).toLowerCase() + ' seit ' + whenTxt(r.statusMs) : '') })),
       el('span', { class: 'badge ' + stCls, text: stTxt }),
       el('span', { class: 'reg-money' + (r.paidMs || r.helper ? ' paid' : ''), text: r.helper ? 'Helfer · kostenlos' : r.refund ? REFUND_SHORT[r.refund.state] : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
       el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));

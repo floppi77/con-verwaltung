@@ -2,6 +2,7 @@ import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { fromB64u, toB64u } from '../../crypto';
 import { type ConRow, personOf } from '../../con';
+import { langOf, tf } from '../../i18n/i18n';
 
 /**
  * Web Push (RFC 8291 aes128gcm + VAPID RFC 8292) mit WebCrypto – ohne Fremdbibliothek.
@@ -85,8 +86,8 @@ export async function testPush(req: Request, env: Env, con: ConRow) {
   await env.DB.prepare('INSERT INTO lockouts (key, fails, locked_until, last_ms) VALUES (?, 0, 0, ?) ON CONFLICT(key) DO UPDATE SET last_ms = excluded.last_ms').bind(key, now).run();
   const s = await env.DB.prepare('SELECT endpoint, token_hash, p256dh, auth FROM push_subs WHERE endpoint = ? AND person_id = ?').bind(String(b.endpoint ?? ''), p.id).first<PushSub>();
   if (!s) return json({ ok: false, registered: false });
-  const v = await vapid(env), origin = new URL(req.url).origin;
-  const res = await fetch(s.endpoint, { method: 'POST', body: await encryptPayload(enc.encode(JSON.stringify({ title: 'Test: ' + con.name, body: 'Benachrichtigungen funktionieren auf diesem Gerät.', url: '/c/' + con.slug, tag: 'test' })), s.p256dh, s.auth),
+  const v = await vapid(env), origin = new URL(req.url).origin, L = await langOf(req, env);
+  const res = await fetch(s.endpoint, { method: 'POST', body: await encryptPayload(enc.encode(JSON.stringify({ title: tf('Test: {*}', L, con.name), body: tf('Benachrichtigungen funktionieren auf diesem Gerät.', L), url: '/c/' + con.slug, tag: 'test' })), s.p256dh, s.auth),
     headers: { TTL: '600', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(v, s.endpoint, origin), Topic: 'test' } });
   const detail = res.ok ? '' : (await res.text().catch(() => '')).slice(0, 200);
   if (res.status === 404 || res.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND token_hash = ?').bind(s.endpoint, s.token_hash).run();

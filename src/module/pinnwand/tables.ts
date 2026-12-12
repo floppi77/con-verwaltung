@@ -8,6 +8,7 @@ import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names
 import { pushTo } from './push';
 import { isCustomPick } from './quickpicks';
 import { whenText } from '../../tz';
+import { defaultLang, tf } from '../../i18n/i18n';
 
 export interface TableRow {
   id: string; con_id: string; day: string; clock: string; start_ms: number; duration_min: number; game: string; room: string; spot?: string; extra: string; extra2: string; extra3: string;
@@ -45,8 +46,8 @@ export async function logPromoted(env: Env, con: ConRow, t: TableRow, before: { 
   const moved = before.filter(w => !still.has(w.id));
   if (moved.length) {
     await env.DB.batch(moved.map(m => logStmt(env, { con: con.id, table: t.id, action: 'nachgerueckt', person: m.name, actor: 'Warteliste', game: t.game })));
-    const origin = env.ORIGIN || '', job = pushTo(env, moved.map(m => m.person_id), {
-      title: 'Du bist nachgerückt! 🎉', body: [t.game, whenText(t.start_ms, con.time_zone), t.room, t.spot].filter(Boolean).join(' · '),
+    const origin = env.ORIGIN || '', L = await defaultLang(env), job = pushTo(env, moved.map(m => m.person_id), {
+      title: tf('Du bist nachgerückt! 🎉', L), body: [t.game, whenText(t.start_ms, con.time_zone, L), t.room, t.spot].filter(Boolean).join(' · '),
       url: origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t.id), tag: 'nachgerueckt' }, origin);
     if (env.CTX) env.CTX.waitUntil(job); else await job;
   }

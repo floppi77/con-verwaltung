@@ -10,33 +10,44 @@
   function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
   function patterns() {
     if (pats) return pats;
-    pats = Object.keys(EN).filter(function (k) { return k.indexOf('{*}') >= 0; })
-      .sort(function (a, b) { return b.replace(/\{\*\}/g, '').length - a.replace(/\{\*\}/g, '').length; })
+    // {*} = Teil wird mitübersetzt, {~} = Inhalt von Menschen (Name, Text der Orga) bleibt wie er ist
+    pats = Object.keys(EN).filter(function (k) { return /\{[*~]\}/.test(k); })
+      .sort(function (a, b) { return b.replace(/\{[*~]\}/g, '').length - a.replace(/\{[*~]\}/g, '').length; })
       .map(function (k) {
-        var parts = k.split('{*}'), lit = parts.reduce(function (a, b) { return b.length > a.length ? b : a; }, '');
-        return { re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), to: EN[k], lit: lit }; // lit: schneller Vortest
+        var parts = k.split(/\{[*~]\}/), keep = (k.match(/\{[*~]\}/g) || []).map(function (x) { return x === '{~}'; }),
+          lit = parts.reduce(function (a, b) { return b.length > a.length ? b : a; }, '');
+        return { re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), to: EN[k], lit: lit, keep: keep }; // lit: schneller Vortest
       });
     return pats;
   }
   var cache = new Map();
+  // Unübersetzter deutscher Satzteil in einem Musterteil? Dann passt das Muster nicht (lieber ganz deutsch als halb). Gleiche Regel wie src/i18n/i18n.ts.
+  var GERMAN = /(^|[\s(„"–-])(der|die|das|und|oder|nicht|ist|sind|ein|eine|einen|einem|dem|den|des|für|mit|von|vom|zu|zum|zur|bei|beim|auf|aus|nach|noch|nur|wird|werden|kann|bitte|hier|es|wir|du|dich|dir|ich|sie|er|dein|deine|wer|wie|wann|wo|als|auch|schon|gibt|fehlt|ab|bis|im|am|ohne|pro|jetzt|gerade|kein|keine|alle|neu|neue|offen|gesperrt|gelöscht|angemeldet|eingetragen|zugesagt|bezahlt|warten|wartet|z\. B\.)(?=$|[\s.,:;!?)“"–-])|(^|\s)[a-zäöüß]*[äöüß][a-zäöüß]*(?=$|[\s.,:;!?)“"])/;
+  function residue(orig, out) { return out === orig && GERMAN.test(orig); }
   function core(s, depth) {
     if (Object.prototype.hasOwnProperty.call(EN, s)) return EN[s];
-    if (depth > 2 || !/[A-Za-zÄÖÜäöüß]/.test(s)) return undefined;
+    if (depth > 7 || !/[A-Za-zÄÖÜäöüß]/.test(s)) return undefined;
     var ps = patterns();
     for (var i = 0; i < ps.length; i++) {
       if (ps[i].lit && s.indexOf(ps[i].lit) < 0) continue;
       var m = s.match(ps[i].re);
       if (!m) continue;
-      var parts = m.slice(1).map(function (x) { return tr(x, depth + 1); }), n = 0;
+      var keep = ps[i].keep, caps = m.slice(1), parts = caps.map(function (x, j) { return keep[j] ? x : tr(x, depth + 1); }), n = 0, bad = false;
+      for (var k = 0; k < caps.length; k++) if (!keep[k] && residue(caps[k], parts[k])) { bad = true; break; }
+      if (bad) continue;
       return ps[i].to.replace(/\{(\d+|\*)\}/g, function (_, k) { var v = parts[k === '*' ? n++ : Number(k) - 1]; return v == null ? '' : v; });
     }
     return undefined;
   }
+  var EMOJI = /^((?:[\u2190-\u2BFF\uFE0F\u200D]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF])+\s+)([\s\S]+)$/;
   function tr(s, depth) {
     var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/);
     if (!m[2]) return s;
     var hit = core(m[2], depth);
     if (hit !== undefined) return m[1] + hit + m[3];
+    if (/\s\s|\n/.test(m[2])) { var flat = core(m[2].replace(/\s+/g, ' '), depth); if (flat !== undefined) return m[1] + flat + m[3]; } // Zeilenumbrüche aus dem HTML
+    var ic = m[2].match(EMOJI); // „🥩 mit Fleisch“: Symbol vorne, Rest übersetzen
+    if (ic) { var rest = tr(ic[2], depth); if (rest !== ic[2]) return m[1] + ic[1] + rest + m[3]; }
     if (m[2].indexOf('\n') >= 0) return m[1] + m[2].split(/(\n+)/).map(function (p) { return /^\n+$/.test(p) ? p : tr(p, depth); }).join('') + m[3];
     return s;
   }

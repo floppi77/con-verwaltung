@@ -9,6 +9,7 @@ import { findPerson } from './people';
 import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names';
 import { logPromoted, waitIds, type TableRow } from './tables';
 import { cookInput, cookSettings, publicCooking } from '../selbstversorger/cooking';
+import { defaultLang, tf } from '../../i18n/i18n';
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 
@@ -33,7 +34,7 @@ export async function addMessage(req: Request, env: Env, con: ConRow) {
   try {
     const origin = env.ORIGIN || new URL(req.url).origin;
     const hub = env.HUB.get(env.HUB.idFromName(con.id)) as unknown as { pushAll(conId: string, msg: { title: string; body: string; url: string; tag?: string }, origin: string): Promise<void> };
-    await hub.pushAll(con.id, { title: '📣 Mitteilung der Orga', body: text.length > 180 ? text.slice(0, 177) + '…' : text, url: origin + '/c/' + con.slug + '#infos', tag: 'mitteilung' }, origin);
+    await hub.pushAll(con.id, { title: tf('📣 Mitteilung der Orga', await defaultLang(env)), body: text.length > 180 ? text.slice(0, 177) + '…' : text, url: origin + '/c/' + con.slug + '#infos', tag: 'mitteilung' }, origin);
   } catch (e) { console.error('push mitteilung', e); }
   return json(await infosOf(env, con));
 }

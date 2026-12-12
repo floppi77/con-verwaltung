@@ -6,6 +6,8 @@ import { line } from '../../rules';
 import { datePlus, zonedMs } from '../../tz';
 import { loadRegSettings, mealRule } from '../anmeldung/registration';
 import { modulesOf } from '../../modulkatalog';
+import { defaultLang, tf } from '../../i18n/i18n';
+import { whenText } from '../../tz';
 
 /**
  * Essensabfragen: Die Orga legt fest, welche Mahlzeiten an welchen Tagen abgefragt werden, ab wann die Abfrage offen ist
@@ -171,15 +173,14 @@ export async function saveMealPoll(req: Request, env: Env, con: ConRow) {
   // Neu eingeschaltet: Push an alle mit Benachrichtigungen – sofort oder ab „offen ab“ (nicht für die Frage bei der Anmeldung)
   if (b.active !== false && !wasActive && !signup) {
     try {
-      const origin = env.ORIGIN || new URL(req.url).origin, first = Math.min(...slots.map(s => s.deadline));
+      const origin = env.ORIGIN || new URL(req.url).origin, first = Math.min(...slots.map(s => s.deadline)), L = await defaultLang(env);
       const hub = env.HUB.get(env.HUB.idFromName(con.id)) as unknown as { pushAll(c: string, m: { title: string; body: string; url: string; tag?: string }, o: string, x: { at?: number; pollId?: string }): Promise<void> };
-      await hub.pushAll(con.id, { title: '🍽️ ' + title, body: (note ? note + ' ' : 'Isst du mit? ') + 'Eintragen bis ' + whenTxt(first, r.tz) + '.', url: origin + '/c/' + con.slug, tag: 'essen' },
+      await hub.pushAll(con.id, { title: '🍽️ ' + title, body: (note ? note + ' ' : tf('Isst du mit?', L) + ' ') + tf('Eintragen bis {*}.', L, whenText(first, r.tz, L)), url: origin + '/c/' + con.slug, tag: 'essen' },
         origin, { at: openFrom || undefined, pollId: id });
     } catch (e) { console.error('push essen', e); }
   }
   return json({ ok: true, id });
 }
-const whenTxt = (ms: number, tz: string) => new Date(ms).toLocaleString('de-DE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
 
 export async function deleteMealPoll(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
