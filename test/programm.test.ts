@@ -64,6 +64,20 @@ it('Programm: nur Orga, Zeiten über Mitternacht und Sommerzeit, in Infos, Plan,
   expect(plan.items.find((i: any) => i.kind === 'meal')).toMatchObject({ startMs: at('2027-03-27', '12:30'), endMs: at('2027-03-27', '13:15') });
   expect((await call(C + 'plan', undefined, { person: ben })).data.items.filter((i: any) => i.kind !== 'programm').map((i: any) => i.title)).toEqual(['Wingspan']);
 
+  // Anmeldung mit Essen: Fragen bei der Anmeldung zählen – alle „Nein“ heißt kein Essen (nicht „alle Mahlzeiten“), „Ja“ nur diese
+  await DB().prepare("INSERT OR REPLACE INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)").bind(con, JSON.stringify({ enabled: false, meals: { offered: true, overnight: 'included', dayGuests: 'required' } }), now).run();
+  await DB().prepare("INSERT INTO meal_polls (id, con_id, title, active, signup, created_ms) VALUES ('sp', ?, 'Bei der Anmeldung', 1, 1, ?)").bind(con, now).run();
+  await DB().prepare("INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES ('ss1', 'sp', '2027-03-27', 'mittag', ?)").bind(now).run();
+  await DB().prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, amount, consent_ms, created_ms, updated_ms, status_ms)
+    VALUES ('rg1', ?, 1, 'b@example.org', 'hb', 'confirmed', 0, ?, ?, ?, ?), ('rg2', ?, 2, 'c@example.org', 'hc', 'confirmed', 0, ?, ?, ?, ?)`).bind(con, now, now, now, now, con, now, now, now, now).run();
+  await DB().prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, stay, days, meals, meal_answers, person_id)
+    VALUES ('rb', 'rg1', ?, 0, 'Ben', 'B', 'night', '["2027-03-26","2027-03-27"]', 1, '{"ss1":false}', ?), ('rc', 'rg2', ?, 0, 'Cleo', 'C', 'night', '["2027-03-26"]', 1, '{}', ?)`).bind(con, B, con, CL).run();
+  expect((await call(C + 'plan', undefined, { person: ben })).data.items.filter((i: any) => i.kind === 'meal')).toEqual([]);
+  // nicht gefragt, Essen inklusive: alle Mahlzeiten an den Tagen da (nur mit lesbarer Uhrzeit: Sa Mittag)
+  expect((await call(C + 'plan', undefined, { person: cleo })).data.items.filter((i: any) => i.kind === 'meal').map((i: any) => i.uid)).toEqual(['m-2027-03-27-mittag']);
+  await DB().prepare("UPDATE registrants SET meal_answers = '{\"ss1\":true}' WHERE id = 'rb'").run();
+  expect((await call(C + 'plan', undefined, { person: ben })).data.items.filter((i: any) => i.kind === 'meal').map((i: any) => i.title)).toEqual(['Mittagessen']);
+
   // Kalender-Abo: Schlüssel nur als Hash gespeichert, Inhalt wie der Plan, Warteliste vorläufig
   const k1 = (await call(C + 'plan/kalender', {}, { person: anna })).data;
   expect(k1.path).toBe('/c/plan-con/kalender/' + k1.key + '.ics');
@@ -78,12 +92,32 @@ it('Programm: nur Orga, Zeiten über Mitternacht und Sommerzeit, in Infos, Plan,
   expect((await feed('/c/plan-con/kalender/' + 'x'.repeat(32) + '.ics')).status).toBe(404);
   expect((await feed('/c/andere-con/kalender/' + k1.key + '.ics')).status).toBe(404);
   // Neuer Link: alter gilt nicht mehr; Abo beenden
-  const k2 = (await call(C + 'plan/kalender', {}, { person: anna })).data;
+  const kn = (await call(C + 'plan/kalender', {}, { person: anna })).data;
   expect((await feed(k1.path)).status).toBe(404);
-  expect((await feed(k2.path)).status).toBe(200);
+  expect((await feed(kn.path)).status).toBe(200);
   const kb = (await call(C + 'plan/kalender', {}, { person: ben })).data;
   expect((await call(C + 'plan/kalender/aus', {}, { person: ben })).status).toBe(200);
   expect((await feed(kb.path)).status).toBe(404);
+  // Geschlossene Pinnwand: Abo nur, solange die Person Zugang hat (Abmelden beendet es nicht, entzogenes Konto oder entfernte PIN schon)
+  const kz = (await call(C + 'plan/kalender', {}, { person: anna })).data;
+  await DB().prepare(`UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.boardClosed', json('true')) WHERE id = ?`).bind(con).run();
+  expect((await feed(kz.path)).status).toBe(200);
+  await DB().prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(A).run(); // auf allen Geräten abgemeldet
+  expect((await feed(kz.path)).status).toBe(200);
+  await DB().prepare("UPDATE people SET account_id = '-' WHERE id = ?").bind(A).run(); // Zugang entzogen (Storno)
+  const gone = await feed(kz.path);
+  expect(gone.status).toBe(404);
+  expect(gone.text).toBe('Diesen Kalender gibt es nicht (mehr).');
+  await DB().prepare('UPDATE people SET account_id = NULL WHERE id = ?').bind(A).run();
+  expect((await feed(kz.path)).status).toBe(200); // ohne Konto, mit PIN
+  await DB().prepare(`UPDATE cons SET settings = json_set(settings, '$.boardClosed', json('false')) WHERE id = ?`).bind(con).run();
+  const anna2 = (await call(C + 'identify', { name: 'Anna', pin: '4826' })).data.token;
+  expect((await call(C + 'orga/people/' + A + '/remove-pin', {}, T)).status).toBe(200); // Orga entfernt die PIN: Abo endet
+  expect((await feed(kz.path)).status).toBe(404);
+  expect(anna2).toBeTruthy();
+  const k2 = (await call(C + 'plan/kalender', {}, { person: ben })).data;
+  expect((await feed(k2.path)).status).toBe(200);
+
   // Person gelöscht: Abo weg
   const kc = (await call(C + 'plan/kalender', {}, { person: cleo })).data;
   await DB().prepare("INSERT INTO people (id, con_id, name, name_key, created_ms) VALUES ('dd', ?, 'Dora', 'dora', ?)").bind(con, now).run();

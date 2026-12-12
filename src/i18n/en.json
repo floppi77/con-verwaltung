@@ -3870,8 +3870,8 @@
 "Fri": "Fri",
 "Sat": "Sat",
 "Überschneidungen": "Overlaps",
-"Auch Essenszeiten prüfen": "Also check meal times",
-"Beim Mitspielen und Tisch eröffnen zeigt die Pinnwand, was sich zeitlich mit deinen Partien überschneidet – mit diesem Schalter auch die Mahlzeiten. Gilt nur auf diesem Gerät.": "When you join or open a table, the board shows what overlaps with your games – with this switch also the meals. Only applies on this device.",
+"Auch Essen und Programm prüfen": "Also check meals and programme",
+"Beim Mitspielen und Tisch eröffnen zeigt die Pinnwand, was sich zeitlich mit deinen Partien überschneidet – mit diesem Schalter auch die Mahlzeiten und das Programm der Orga. Gilt nur auf diesem Gerät.": "When you join or open a table, the board shows what overlaps with your games – with this switch also the meals and the organisers' programme. Only applies on this device.",
 "Zu der Zeit spielst du schon „{*}“ ({*}–{*} Uhr).": "At that time you're already playing “{1}” ({2}–{3}).",
 "Du stehst um {*} Uhr auf der Warteliste bei „{*}“.": "You're on the waiting list for “{2}” at {1}.",
 "Um {*} Uhr ist {*}.": "{2} is at {1}.",
@@ -4080,12 +4080,13 @@
 "Deine Partien siehst du hier, sobald du dich auf der Pinnwand angemeldet hast (z. B. beim Mitspielen). Programm und eigene Termine gehen schon jetzt.": "You will see your games here once you have signed in on the board (e.g. when joining a game). Programme and own appointments work right away.",
 "Vergangenes": "Past",
 "Noch keine Termine. Spiel irgendwo mit oder eröffne einen Tisch – dann steht er hier.": "No appointments yet. Join a game or open a table – then it shows up here.",
-"Heute ·": "Today ·",
 "Das Programm ist vorbei.": "The programme is over.",
 "Bitte eine Uhrzeit für den Beginn eingeben (z. B. 19:00).": "Please enter a start time (e.g. 19:00).",
 "Bitte eine Uhrzeit für das Ende eingeben (z. B. 21:00) oder das Feld leer lassen.": "Please enter an end time (e.g. 21:00) or leave the field empty.",
 "Diesen Programmpunkt gibt es nicht mehr.": "This programme item no longer exists.",
 "Es gibt schon {*} Programmpunkte. Bitte zuerst alte löschen.": "There are already {1} programme items. Please delete old ones first.",
 "Programmpunkt": "Programme item",
-"Diesen Kalender gibt es nicht (mehr).": "This calendar does not exist (any more)."
+"Diesen Kalender gibt es nicht (mehr).": "This calendar does not exist (any more).",
+"Heute": "Today",
+"Google Kalender: am Computer unter „Weitere Kalender“ › „Per URL“ den Link einfügen – danach erscheint er auch auf dem Handy.": "Google Calendar: on a computer, paste the link under “Other calendars” › “From URL” – it then also appears on your phone."
 }

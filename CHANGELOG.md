@@ -12,7 +12,9 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
   - **Eigene Termine** (z. B. Abreise) bleiben nur auf dem Gerät und gehen nie an den Server.
 - **Kalender-Abo:** „Kalender-Link erzeugen“ gibt jeder Person eine geheime Adresse; der Handy-Kalender holt Partien, Warteliste, Essen und Programm selbst und bleibt aktuell.
   - „Neuen Link erzeugen“ macht den alten ungültig, „Abo beenden“ schaltet ihn ab. Gespeichert wird nur ein Prüfwert des Schlüssels.
-  - Das Abo endet mit der Person, mit „Pinnwand-Daten löschen“ und mit der Con; bei „Pinnwand nur für Angemeldete“ nur, solange die Person Zugang hat.
+  - Das Abo endet mit der Person, wenn die Orga ihre PIN entfernt, mit „Pinnwand-Daten löschen“ und mit der Con; bei „Pinnwand nur für Angemeldete“ auch, wenn der Zugang endet (Storno, gelöschtes Konto). Abmelden auf dem Gerät beendet es nicht.
+  - iPhone/Mac: „Im Kalender öffnen“; sonst Link kopieren (Google Kalender: „Weitere Kalender“ › „Per URL“).
+- **Überschneidungen:** Der Schalter „Auch Essen und Programm prüfen“ warnt beim Mitspielen und Tisch eröffnen jetzt auch vor Programmpunkten.
 - **Datenschutz-Vorlage** (deutsch und englisch) nennt den Kalender-Schlüssel.
 - **Datenbank:** neue Tabellen für Programm und Kalender-Abos (Migration 0043).
 - **Demo:** vier Programmpunkte.

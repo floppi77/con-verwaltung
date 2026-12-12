@@ -176,7 +176,7 @@
     return {
       hard: other.filter(x => x.teilnehmer.some(p => p.me)),
       soft: other.filter(x => !x.teilnehmer.some(p => p.me) && (x.warteliste || []).some(p => p.me)),
-      meals: mealClashOn() ? mealSpans().filter(m => overlap(s, e, m.s, m.e)) : [],
+      meals: mealClashOn() ? [...mealSpans(), ...((INFOS && INFOS.programm) || []).map(p => ({label: p.title, s: p.startMs, e: p.endMs}))].filter(m => overlap(s, e, m.s, m.e)) : [],
     };
   }
   function clashText(c){
@@ -2329,7 +2329,7 @@
     box.append(el('span', 'help', 'Als Nächstes'));
     const b = el('b'); b.append(KIND_IC[n.kind] + ' ', noTr(el('span', null, n.title))); box.append(b);
     const line = el('div');
-    line.append(el('span', 'cd', m <= 0 ? 'läuft seit ' + fmtDur(-m) : 'in ' + fmtDur(m)), ' · ', el('span', null, DAYS[dateOfMs(n.startMs)] + ', ' + hm(n.startMs) + ' Uhr'));
+    line.append(el('span', 'cd', m <= 0 ? 'läuft seit ' + fmtDur(-m) : 'in ' + fmtDur(m)), ' · ', el('span', null, DAYS[dateOfMs(n.startMs)]), ', ', el('span', null, hm(n.startMs) + ' Uhr'));
     if (n.room) line.append(' · ', noTr(el('span', null, n.room)));
     box.append(line);
     return box;
@@ -2409,8 +2409,9 @@
       if (has && url) {
         const inp = el('input'); inp.readOnly = true; inp.value = url; inp.setAttribute('aria-label', 'Kalender-Link'); inp.addEventListener('focus', () => inp.select());
         box.append(inp);
-        const open = el('a', 'btn btn-primary btn-sm'); open.href = url.replace(/^https?:/, 'webcal:'); open.append(icon('cal'), 'Im Kalender öffnen');
-        row.append(open, btn('Link kopieren', 'btn-soft btn-sm', async () => { try { await navigator.clipboard.writeText(url); toast('Link kopiert – im Kalender als Abo hinzufügen.'); } catch (_) { inp.select(); } }));
+        if (isApple) { const open = el('a', 'btn btn-primary btn-sm'); open.href = url.replace(/^https?:/, 'webcal:'); open.append(icon('cal'), 'Im Kalender öffnen'); row.append(open); }
+        row.append(btn('Link kopieren', isApple ? 'btn-soft btn-sm' : 'btn-primary btn-sm', async () => { try { await navigator.clipboard.writeText(url); toast('Link kopiert – im Kalender als Abo hinzufügen.'); } catch (_) { inp.select(); } }));
+        if (!isApple) box.append(el('p', 'help', 'Google Kalender: am Computer unter „Weitere Kalender“ › „Per URL“ den Link einfügen – danach erscheint er auch auf dem Handy.'));
       } else if (has) box.append(el('p', 'help', 'Für diese Person gibt es schon ein Abo (von einem anderen Gerät). Den Link kennt nur das Gerät, das ihn erzeugt hat – hier einen neuen erzeugen macht den alten ungültig.'));
       const make = btn(has ? 'Neuen Link erzeugen' : 'Kalender-Link erzeugen', has ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', async () => {
         if (has && !(await confirmDialog('Neuen Link erzeugen?', 'Der bisherige Link hört auf zu funktionieren – auch in Kalendern, die ihn schon abonniert haben.', 'Neuen Link erzeugen'))) return;
@@ -2465,7 +2466,7 @@
     else if (!byDay.size) body.append(el('p', 'help', 'Noch keine Termine. Spiel irgendwo mit oder eröffne einen Tisch – dann steht er hier.'));
     [...byDay.keys()].sort().forEach(d => {
       const sec = el('section', 'pl-day');
-      sec.append(el('h4', null, (d === today ? 'Heute · ' : '') + DAYS[d] + ', ' + fmtDate(d)));
+      const h = el('h4'); if (d === today) h.append(el('span', null, 'Heute'), ' · '); h.append(el('span', null, DAYS[d] + ', ' + fmtDate(d))); sec.append(h);
       byDay.get(d).forEach(i => sec.append(itemRow(i)));
       body.append(sec);
     });
@@ -2481,7 +2482,7 @@
     if (!list.length) { s.append(el('p', 'help', 'Das Programm ist vorbei.')); return s; }
     let last = '';
     list.forEach(p => {
-      if (p.day !== last) { last = p.day; s.append(el('h4', null, (p.day === today ? 'Heute · ' : '') + DAYS[p.day] + ', ' + fmtDate(p.day))); }
+      if (p.day !== last) { last = p.day; const h = el('h4'); if (p.day === today) h.append(el('span', null, 'Heute'), ' · '); h.append(el('span', null, DAYS[p.day] + ', ' + fmtDate(p.day))); s.append(h); }
       const r = el('div', 'prog-row');
       r.append(el('b', null, hm(p.startMs) + '–' + hm(p.endMs)));
       const t = el('span'); t.append(noTr(el('span', null, p.title))); if (p.room) t.append(' · ', noTr(el('span', null, p.room))); r.append(t);

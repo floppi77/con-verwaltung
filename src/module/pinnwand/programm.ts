@@ -9,6 +9,7 @@ import { datePlus, zonedMs } from '../../tz';
 import { icsDate, icsFold, icsText } from './extras';
 import { presentDays } from '../essen/meals';
 import { loadRegSettings, mealRule } from '../anmeldung/registration';
+import { REVOKED } from '../konten/accounts';
 
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -99,7 +100,7 @@ export async function planOf(env: Env, con: ConRow, personId: string): Promise<P
       let answers: Record<string, boolean> = {};
       try { answers = JSON.parse(reg.meal_answers || '{}'); } catch { /* leer */ }
       const yes = Object.keys(answers).filter(k => answers[k] === true);
-      if (yes.length) {
+      if (Object.keys(answers).length) { // bei der Anmeldung gefragt: nur die Mahlzeiten mit „Ja“ (alle „Nein“ = keine)
         const { results } = await env.DB.prepare(`SELECT s.id, s.day, s.meal FROM meal_slots s JOIN meal_polls m ON m.id = s.poll_id WHERE m.con_id = ? AND m.signup = 1`).bind(con.id).all<{ id: string; day: string; meal: string }>();
         results.filter(s => yes.includes(s.id)).forEach(s => want.add(s.day + '|' + s.meal));
       } else if (mods.anmeldung) {
@@ -156,8 +157,12 @@ export async function calendarFeed(env: Env, origin: string, slug: string, key: 
   if (!con || !modulesOf(con).pinnwand) return notFound();
   const k = await env.DB.prepare('SELECT person_id FROM calendar_keys WHERE key_hash = ? AND con_id = ?').bind(await sha256Hex(key), con.id).first<{ person_id: string }>();
   if (!k) return notFound();
-  // Pinnwand nur für Angemeldete: ohne gültige Anmeldung der Person (z. B. storniert) kein Abo mehr
-  if (await boardClosed(env, con) && !(await env.DB.prepare('SELECT 1 AS x FROM person_sessions WHERE person_id = ? AND con_id = ? LIMIT 1').bind(k.person_id, con.id).first())) return notFound();
+  // Pinnwand nur für Angemeldete: nur solange die Person Zugang hat – Konto nicht entzogen (Storno, gelöschtes Konto)
+  // bzw. ohne Konto mit PIN. Abmelden auf einem Gerät beendet das Abo nicht.
+  if (await boardClosed(env, con)) {
+    const who = await env.DB.prepare('SELECT account_id, pin_hash FROM people WHERE id = ?').bind(k.person_id).first<{ account_id: string | null; pin_hash: string | null }>();
+    if (!who || (who.account_id ? who.account_id === REVOKED : !who.pin_hash)) return notFound();
+  }
   const items = await planOf(env, con, k.person_id), now = Date.now(), base = origin + '/c/' + con.slug;
   const icon: Record<PlanItem['kind'], string> = { host: '🎲 ', player: '🎲 ', wait: '⏳ Warteliste: ', meal: '🍽️ ', programm: '📅 ' };
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Con-Verwaltung//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
@@ -168,7 +173,7 @@ export async function calendarFeed(env: Env, origin: string, slug: string, key: 
       'DTSTART:' + icsDate(i.startMs), 'DTEND:' + icsDate(i.endMs), 'SUMMARY:' + icsText(icon[i.kind] + i.title),
       ...(i.room ? ['LOCATION:' + icsText(i.room)] : []),
       'DESCRIPTION:' + icsText([i.note, con.name, link].filter(Boolean).join('\n')), 'URL:' + link,
-      'STATUS:' + (i.kind === 'wait' ? 'TENTATIVE' : 'CONFIRMED'), 'TRANSP:' + (i.kind === 'meal' || i.kind === 'programm' ? 'TRANSPARENT' : 'OPAQUE'), 'END:VEVENT');
+      'STATUS:' + (i.kind === 'wait' ? 'TENTATIVE' : 'CONFIRMED'), 'TRANSP:' + (i.kind === 'meal' || i.kind === 'programm' || i.multiDay ? 'TRANSPARENT' : 'OPAQUE'), 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return new Response(lines.map(icsFold).join('\r\n') + '\r\n', { headers: {

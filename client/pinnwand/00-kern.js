@@ -171,7 +171,7 @@
     return {
       hard: other.filter(x => x.teilnehmer.some(p => p.me)),
       soft: other.filter(x => !x.teilnehmer.some(p => p.me) && (x.warteliste || []).some(p => p.me)),
-      meals: mealClashOn() ? mealSpans().filter(m => overlap(s, e, m.s, m.e)) : [],
+      meals: mealClashOn() ? [...mealSpans(), ...((INFOS && INFOS.programm) || []).map(p => ({label: p.title, s: p.startMs, e: p.endMs}))].filter(m => overlap(s, e, m.s, m.e)) : [],
     };
   }
   function clashText(c){
