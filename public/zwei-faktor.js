@@ -17,7 +17,7 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 export function printRecovery(code, instance) {
   const w = window.open('', '_blank');
   if (!w) return false;
-  const when = new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+  const when = new Date().toLocaleDateString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'long', year: 'numeric' });
   w.document.open();
   w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Wiederherstellungscode</title><style>@page{size:A4;margin:20mm}body{font:12pt/1.5 system-ui,sans-serif;color:#111;margin:20px}h1{font-size:20pt;margin:0 0 4px}' +
     '.code{font:700 22pt/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em;border:2px solid #111;border-radius:10px;padding:16px 20px;margin:24px 0;text-align:center}.small{color:#555;font-size:10.5pt}' +

@@ -2,6 +2,8 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
+  <script src="/api/sprache.js"></script>
+  <script src="/i18n.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Con-Verwaltung</title>
   <meta name="theme-color" content="#1e6b3c">
@@ -18,6 +20,7 @@
       <a class="logo" href="#/" aria-label="Zur Startseite"><img src="/logo.svg" alt="" width="48" height="48"></a>
       <div class="grow"><h1 id="title">Con-Verwaltung</h1><p class="sub" id="subtitle"></p></div>
       <a class="btn btn-ghost btn-sm wide-only" id="settings-btn" href="#/einstellungen" hidden>⚙️ Einstellungen</a>
+      <span data-lang-switch="btn btn-ghost btn-sm"></span>
       <button class="btn btn-ghost btn-sm" id="admin-btn" type="button" hidden>Admin</button>
     </header>
     <main id="main" aria-live="polite"><p class="help">Lädt …</p></main>

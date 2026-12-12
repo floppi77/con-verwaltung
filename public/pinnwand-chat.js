@@ -13,7 +13,7 @@ PinnwandModul.registrieren('chat', ctx => {
     try {
       const r = await backend.chatGet(chatTable.id); list.replaceChildren();
       if (!r.messages.length) list.append(el('p', 'help', 'Noch keine Nachrichten. Schreib als Erstes etwas – z. B. wer das Spiel mitbringt oder ob ihr später startet.'));
-      r.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : '') + (m.host ? ' host' : '')); if (!m.mine) b.append(el('b', null, withNick(m.name, m.nickname) + (m.host ? ' · Gastgeber' : ''))); b.append(m.text); b.append(el('small', null, fmtWhen(m.atMs))); list.append(b); });
+      r.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : '') + (m.host ? ' host' : '')); if (!m.mine) b.append(el('b', null, withNick(m.name, m.nickname) + (m.host ? ' · Gastgeber' : ''))); { const tx = el('span', null, m.text); tx.setAttribute('translate', 'no'); b.append(tx); } b.append(el('small', null, fmtWhen(m.atMs))); list.append(b); });
       list.lastElementChild && list.lastElementChild.scrollIntoView({block: 'nearest'});
       render();
     } catch (e) { $('chat-error').textContent = e.message; }

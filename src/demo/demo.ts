@@ -27,6 +27,7 @@ export const DEMO_API_ALLOWED = new Set([
   // Notfall-Zugang „Passwort vergessen“ braucht den Einrichtungscode – der echte Admin muss auch in der Demo wieder hineinkommen
   'POST /api/setup', 'POST /api/admin/invite/accept', 'POST /api/admin/reset',
   'GET /api/demo', 'POST /api/demo/login', 'GET /api/demo/postausgang', 'POST /api/demo/zuruecksetzen', // prüfen selbst
+  'GET /api/sprache.js', 'GET /api/i18n-en.js', // eigene Sprache wählt jeder per Cookie
 ]);
 export const DEMO_API_BLOCKED = new Set([
   'POST /api/admin/update-ausblenden', 'POST /api/admin/github', 'POST /api/admin/name', 'POST /api/admin/theme',
@@ -35,6 +36,7 @@ export const DEMO_API_BLOCKED = new Set([
   'POST /api/admin/admins/add', 'POST /api/admin/admins/relink', 'POST /api/admin/admins/delete', 'POST /api/admin/feedback',
   'POST /api/admin/konten/modus', 'POST /api/admin/konten/zuruecksetzen', 'POST /api/admin/konten/loeschen', 'POST /api/admin/mail',
   'POST /api/admin/archiv-loeschen', 'POST /api/cons/status', 'POST /api/cons/delete', 'POST /api/admin/protokoll/einstellungen',
+  'POST /api/admin/sprache', // Sprache für alle: würde allen Demo-Besuchern die Sprache umstellen
 ]);
 /** Adressen einer Con, die nur echte Admins dürfen (alles andere setzt die nächtliche Rückkehr der Demo-Daten zurück). */
 export const DEMO_CON_BLOCKED = new Set(['POST orga/keys', 'POST orga/keys/delete', 'POST orga/module',

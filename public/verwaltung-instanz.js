@@ -49,7 +49,7 @@ export function instanceSections(k) {
       try { await rootApi('/api/admin/konten/modus', { mode: e.target.value }); accts.mode = e.target.value; toast('Gespeichert.'); } catch (err) { toast(err.message, 6000); e.target.value = accts.mode; }
     } }, MODES.map(([k, t]) => el('option', { value: k, selected: k === accts.mode ? true : null, text: t })));
     const q = el('input', { id: 'acct-q', type: 'search', value: acctQ, placeholder: 'Name, Benutzername oder E-Mail', 'aria-label': 'Konten durchsuchen', oninput: e => { acctQ = e.target.value; rerender(); } });
-    const when = ms => ms ? new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'nie';
+    const when = ms => ms ? new Date(ms).toLocaleDateString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'nie';
     const exists = new Set(accts.accounts.map(a => a.id));
     for (const id of [...acctSel]) if (!exists.has(id)) acctSel.delete(id);
     const shown = accts.accounts.filter(a => !acctQ.trim() || (a.name + ' ' + a.username + ' ' + a.email).toLowerCase().includes(acctQ.trim().toLowerCase())).slice(0, 200);
@@ -98,7 +98,7 @@ export function instanceSections(k) {
     adminsErr = '';
     adminsReq = rootApi('/api/admin/admins').then(r => { admins = r; }).catch(e => { adminsErr = e.message; }).finally(() => { adminsReq = null; rerender(); });
   }
-  const when = ms => new Date(ms).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const when = ms => new Date(ms).toLocaleString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   function linkBox(l) {
     const url = location.origin + '/#/admin-einladung/' + l.token;
     const f = el('input', { type: 'text', readonly: true, value: url, 'aria-label': 'Einladungslink für ' + l.username });

@@ -1,0 +1,164 @@
+// Zweite Sprache (Englisch) für alle Seiten. Lädt synchron im <head> nach /api/sprache.js.
+// Übersetzt alles, was auf der Seite erscheint (Texte, placeholder, aria-label, title, alt, Dialoge), über das
+// Wörterbuch Deutsch → Englisch (src/i18n/en.json, gleiche Logik wie src/i18n/i18n.ts). Ohne Eintrag bleibt ein Text deutsch.
+// Nicht übersetzt: Eingabefelder, Textbereiche und alles in [translate="no"] (Namen, Chats, Texte der Orga).
+(function () {
+  'use strict';
+  var LANG = window.CV_LANG === 'en' ? 'en' : 'de';
+  var EN = LANG === 'en' ? (window.CV_EN || {}) : {};
+  var pats = null;
+  function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function patterns() {
+    if (pats) return pats;
+    pats = Object.keys(EN).filter(function (k) { return k.indexOf('{*}') >= 0; })
+      .sort(function (a, b) { return b.replace(/\{\*\}/g, '').length - a.replace(/\{\*\}/g, '').length; })
+      .map(function (k) {
+        var parts = k.split('{*}'), lit = parts.reduce(function (a, b) { return b.length > a.length ? b : a; }, '');
+        return { re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), to: EN[k], lit: lit }; // lit: schneller Vortest
+      });
+    return pats;
+  }
+  var cache = new Map();
+  function core(s, depth) {
+    if (Object.prototype.hasOwnProperty.call(EN, s)) return EN[s];
+    if (depth > 2 || !/[A-Za-zÄÖÜäöüß]/.test(s)) return undefined;
+    var ps = patterns();
+    for (var i = 0; i < ps.length; i++) {
+      if (ps[i].lit && s.indexOf(ps[i].lit) < 0) continue;
+      var m = s.match(ps[i].re);
+      if (!m) continue;
+      var parts = m.slice(1).map(function (x) { return tr(x, depth + 1); }), n = 0;
+      return ps[i].to.replace(/\{(\d+|\*)\}/g, function (_, k) { var v = parts[k === '*' ? n++ : Number(k) - 1]; return v == null ? '' : v; });
+    }
+    return undefined;
+  }
+  function tr(s, depth) {
+    var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    if (!m[2]) return s;
+    var hit = core(m[2], depth);
+    if (hit !== undefined) return m[1] + hit + m[3];
+    if (m[2].indexOf('\n') >= 0) return m[1] + m[2].split(/(\n+)/).map(function (p) { return /^\n+$/.test(p) ? p : tr(p, depth); }).join('') + m[3];
+    return s;
+  }
+  /** Deutschen Text übersetzen; {1}, {2} … im Ergebnis durch die weiteren Werte ersetzen. */
+  function t(s) {
+    var vars = Array.prototype.slice.call(arguments, 1);
+    if (s == null) return s;
+    s = String(s);
+    var out = s;
+    if (LANG === 'en' && s) {
+      if (cache.has(s)) out = cache.get(s);
+      else { out = tr(s, 0); if (cache.size < 20000) cache.set(s, out); }
+    }
+    return vars.length ? out.replace(/\{(\d+)\}/g, function (x, k) { var v = vars[Number(k) - 1]; return v == null ? x : String(v); }) : out;
+  }
+
+  /* ---------- Seite übersetzen ---------- */
+  var ATTRS = ['placeholder', 'aria-label', 'title', 'alt', 'data-label'];
+  var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1, NOSCRIPT: 1 };
+  function skipped(el) {
+    for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
+      if (SKIP[e.tagName] || e.isContentEditable) return true;
+      var tn = e.getAttribute('translate');
+      if (tn === 'no') return true;
+      if (tn === 'yes') return false;
+    }
+    return false;
+  }
+  function doText(n) {
+    var v = n.nodeValue;
+    if (!v || !/[A-Za-zÄÖÜäöüß]/.test(v) || !n.parentElement || skipped(n.parentElement)) return;
+    var x = t(v);
+    if (x !== v) n.nodeValue = x;
+  }
+  function doAttrs(el) {
+    if (skipped(el)) return;
+    for (var i = 0; i < ATTRS.length; i++) {
+      var a = el.getAttribute(ATTRS[i]);
+      if (a) { var x = t(a); if (x !== a) el.setAttribute(ATTRS[i], x); }
+    }
+    // Knöpfe als <input type="submit|button" value="…">
+    if (el.tagName === 'INPUT' && /^(submit|button|reset)$/.test(el.type) && el.value) { var y = t(el.value); if (y !== el.value) el.value = y; }
+  }
+  function walk(root) {
+    if (root.nodeType === 3) { doText(root); return; }
+    if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+    if (root.nodeType === 1) { if (SKIP[root.tagName]) return; doAttrs(root); }
+    var it = (root.nodeType === 9 ? root : root.ownerDocument).createTreeWalker(root, 5 /* ELEMENT | TEXT */, null), n;
+    while ((n = it.nextNode())) {
+      if (n.nodeType === 3) doText(n);
+      else doAttrs(n);
+    }
+  }
+  function onMut(list) {
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (r.type === 'childList') for (var j = 0; j < r.addedNodes.length; j++) walk(r.addedNodes[j]);
+      else if (r.type === 'characterData') doText(r.target);
+      else if (r.type === 'attributes') doAttrs(r.target);
+    }
+  }
+  /** Dokument übersetzen und beobachten (die Seite selbst, aber auch Druckfenster aus window.open). */
+  function watch(doc, root) {
+    new MutationObserver(onMut).observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    walk(root);
+    if (doc.documentElement) doc.documentElement.lang = 'en';
+  }
+  if (LANG === 'en') {
+    watch(document, document.documentElement);
+    // Druckansichten (Aushang, Küche, Einkaufsliste, Namensschilder …) schreiben ihr HTML in ein neues Fenster:
+    // nach document.close() übersetzen und weiter beobachten (z. B. „Seite 1 von 3“ aus dem Seitenumbruch-Skript).
+    var wopen = window.open;
+    window.open = function () {
+      var w = wopen.apply(window, arguments);
+      try {
+        var d = w && w.document;
+        if (d && (!arguments[0] || arguments[0] === 'about:blank' || arguments[0] === '')) {
+          var close = d.close;
+          d.close = function () { var r = close.apply(d, arguments); try { watch(d, d.documentElement); } catch (e) { /* fremdes Fenster */ } return r; };
+        }
+      } catch (e) { /* fremdes Fenster */ }
+      return w;
+    };
+    // Dialoge des Browsers
+    var c = window.confirm, p = window.prompt, a = window.alert;
+    window.confirm = function (m) { return c.call(window, t(m)); };
+    window.prompt = function (m, d) { return p.call(window, t(m), d); };
+    window.alert = function (m) { return a.call(window, t(m)); };
+  }
+
+  /* ---------- Umschalten (persönlich, Cookie; ohne Wahl gilt die Voreinstellung der Instanz) ---------- */
+  function setLang(l) {
+    try { document.cookie = 'cv_lang=' + (l === 'en' ? 'en' : 'de') + '; Path=/; Max-Age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { /* egal */ }
+    location.reload();
+  }
+  /** Knopf zum Umschalten: 🌐 und der Name der anderen Sprache in ihrer eigenen Sprache – verständlich ohne die aktuelle. */
+  function langButton(cls) {
+    var other = LANG === 'en' ? 'de' : 'en';
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lang-btn' + (cls ? ' ' + cls : '');
+    b.setAttribute('translate', 'no');
+    b.setAttribute('lang', other);
+    b.setAttribute('aria-label', other === 'en' ? 'Switch to English' : 'Auf Deutsch umschalten');
+    b.title = other === 'en' ? 'English' : 'Deutsch';
+    var g = document.createElement('span'); g.setAttribute('aria-hidden', 'true'); g.textContent = '🌐';
+    var l = document.createElement('span'); l.className = 'lang-l'; l.textContent = other === 'en' ? 'English' : 'Deutsch';
+    var k = document.createElement('span'); k.className = 'lang-s'; k.textContent = other === 'en' ? 'EN' : 'DE';
+    b.append(g, l, k);
+    b.addEventListener('click', function () { setLang(other); });
+    return b;
+  }
+  // Platzhalter <span data-lang-switch></span> in den Seiten füllen
+  function fill() { document.querySelectorAll('[data-lang-switch]:empty').forEach(function (s) { s.appendChild(langButton(s.getAttribute('data-lang-switch'))); }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill();
+
+  window.CV = window.CV || {};
+  window.CV.t = t;
+  window.CV.lang = LANG;
+  window.CV.defaultLang = window.CV_DEFAULT_LANG === 'en' ? 'en' : 'de';
+  window.CV.locale = LANG === 'en' ? 'en-GB' : 'de-DE';
+  window.CV.setLang = setLang;
+  window.CV.langButton = langButton;
+  window.CV.fillLangSwitch = fill;
+})();

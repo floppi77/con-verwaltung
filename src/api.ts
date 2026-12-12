@@ -5,6 +5,10 @@ import type { Env } from './env';
 import { moduleRoute, withModules } from './modules';
 import { modulesOf } from './modulkatalog';
 import { ApiError, bearer, json, readBody } from './http';
+import { defaultLang, isLang, langOf } from './i18n/i18n';
+import EN from './i18n/en.json';
+/** Prüfsumme des Wörterbuchs: neue Adresse, sobald sich eine Übersetzung ändert (Datei ist sonst ein Jahr im Browser gespeichert). */
+const EN_HASH = (() => { const s = JSON.stringify(EN); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); })();
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from './crypto';
 import { conInput, password, text } from './validate';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
@@ -131,7 +135,25 @@ const isUniqueError = (e: unknown) => /UNIQUE constraint failed: cons\.slug/i.te
 const routes: Record<string, Handler> = {
   'GET /api/status': async (_req, env) => {
     const done = await setupDone(env);
-    return json({ version: VERSION, setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });
+    return json({ version: VERSION, lang: await defaultLang(env), setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });
+  },
+  /** Sprache für diese Seite: persönliche Wahl (Cookie) oder Voreinstellung der Instanz; bei Englisch das Wörterbuch dazu (vor dem ersten Zeichnen). */
+  'GET /api/sprache.js': async (req, env) => {
+    const lang = await langOf(req, env), def = await defaultLang(env);
+    return new Response('window.CV_LANG=' + JSON.stringify(lang) + ';window.CV_DEFAULT_LANG=' + JSON.stringify(def) + ';' +
+      (lang === 'en' ? 'document.write(\'<script src="/api/i18n-en.js?v=' + EN_HASH + '"><\\/script>\');' : ''),
+      { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
+  },
+  /** Englisches Wörterbuch (je Version zwischengespeichert). */
+  'GET /api/i18n-en.js': async () => new Response('window.CV_EN=' + JSON.stringify(EN) + ';',
+    { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } }),
+  /** Admin: Sprache für alle (Voreinstellung; jede Person kann für sich umschalten). */
+  'POST /api/admin/sprache': async (req, env) => {
+    await requireAdmin(req, env);
+    const lang = (await readBody(req)).lang;
+    if (!isLang(lang)) throw new ApiError(400, 'Unbekannte Sprache.');
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('lang', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(lang)).run();
+    return json({ lang });
   },
   /** Farbschema als CSS (Startseite; gleiche Farben wie bei den Cons). */
   'GET /api/theme.css': async (_req, _env, url) => new Response(themeCss(themeOf(url.searchParams.get('t'))), { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=86400' } }),

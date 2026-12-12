@@ -30,7 +30,7 @@
   document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]').forEach(l => { const v = SWAP[l.getAttribute('href')]; if (v) l.setAttribute('href', v); });
   document.querySelectorAll('img[src="/logo.svg"], img[src="/icon.svg"]').forEach(i => { i.src = SWAP[i.getAttribute('src')]; });
 
-  const when = ms => new Date(ms).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const when = ms => new Date(ms).toLocaleString((window.CV?.locale || 'de-DE'), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
   async function outbox() {
     const box = el('div', { class: 'demo-in' }, el('button', { class: 'demo-close', type: 'button', text: 'Schließen', onclick: () => d.close() }),

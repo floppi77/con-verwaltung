@@ -3,6 +3,8 @@
 <head>
   <base target="_top">
   <meta charset="UTF-8">
+  <script src="/api/sprache.js"></script>
+  <script src="/i18n.js"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Spieltisch-Pinnwand</title>
@@ -65,6 +67,10 @@
     header.top{padding:28px 0 18px;display:flex;align-items:center;gap:16px}
     .theme-btn{align-self:flex-start;margin-top:4px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text)}
     .theme-btn .i{width:20px;height:20px}
+    .lang-btn{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.lang-btn .lang-s{display:none}
+    @media (max-width:640px){.lang-btn .lang-l{display:none}.lang-btn .lang-s{display:inline}}
+    .lang-x{width:auto!important;padding:0 10px;font-size:13px;font-weight:600;align-self:flex-start;margin-top:4px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:999px}
+    [data-lang-switch]{display:contents}
     .logo{width:64px;height:64px;border-radius:50%;background:#fff;object-fit:contain;padding:3px;box-shadow:var(--shadow);flex:none}
     .brand-txt{min-width:0;flex:1}
     .eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--brand-ink)}
@@ -779,6 +785,7 @@
       <button class="btn btn-ghost" id="open-stats"><svg class="i"><use href="#i-chart"/></svg>Statistik</button>
       <button class="btn btn-primary" id="create"><svg class="i"><use href="#i-plus"/></svg>Tisch eröffnen</button>
     </div>
+    <span data-lang-switch="x lang-x"></span>
     <button type="button" class="x theme-btn" id="theme-btn" aria-label="Darstellung wechseln"><svg class="i"><use href="#i-auto"/></svg></button>
   </header>
 </div>

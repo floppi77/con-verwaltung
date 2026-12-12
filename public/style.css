@@ -110,3 +110,14 @@ dialog .card{box-shadow:none;border:0}
 .set-body>.help{margin:-6px 0 4px}
 .narrow-only{display:none}
 @media (max-width:560px){.wide-only{display:none!important}.narrow-only{display:inline-flex}}
+
+/* Sprache umschalten (i18n.js): 🌐 und die andere Sprache in ihrer eigenen Sprache */
+.lang-btn{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.lang-btn .lang-s{display:none}
+@media (max-width:640px){.lang-btn .lang-l{display:none}.lang-btn .lang-s{display:inline}}
+.lang-x{width:auto!important;padding:0 10px;font-size:13px;font-weight:600;align-self:flex-start;margin-top:4px}
+[data-lang-switch]{display:contents}
+/* Auswahl als Karte (z. B. Sprache für alle) */
+.radio-card{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 16px;border:1px solid var(--border-strong);border-radius:12px;cursor:pointer;background:var(--bg)}
+.radio-card:has(input:checked){border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset}
+.radio-card input{width:20px;height:20px;margin:0;accent-color:var(--brand)}

@@ -6,7 +6,7 @@ import { ApiError, json, readBody } from '../../http';
 import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, reauthLive, settingsOf } from '../../con';
 import { identifyCore, sessionFor } from '../pinnwand/people';
 import { boardNameOf, nameModeOf } from '../../names';
-import { NICK_MAX, line, multiline } from '../../rules';
+import { NICK_MAX, isDeleteWord, line, multiline } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
 import { checkLock, clientIp, recordFail } from '../../lock';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
@@ -544,7 +544,7 @@ export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
  */
 export async function deleteRegistration(req: Request, env: Env, con: ConRow) {
   const reg = await regOf(req, env, con), s = await loadRegSettings(env, con);
-  if (String((await readBody(req)).confirm ?? '') !== 'LÖSCHEN') fail(400, 'Zur Bestätigung bitte LÖSCHEN eintippen.');
+  if (!isDeleteWord((await readBody(req)).confirm)) fail(400, 'Zur Bestätigung bitte LÖSCHEN eintippen.');
   if (reg.paid_ms) fail(409, 'Deine Zahlung ist schon verbucht – bitte wende dich an die Orga, damit sie das mit dir klärt.');
   if (reg.status === 'confirmed' && Date.now() >= windowOf(s, con).editUntil) fail(403, 'Die Frist zum Ändern und Stornieren ist vorbei – bitte wende dich an die Orga.');
   await env.DB.batch([

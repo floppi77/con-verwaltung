@@ -1,6 +1,7 @@
 import type { Env } from './env';
 import { handleApi } from './api';
 import { errorResponse } from './http';
+import { langOf, t, type Lang } from './i18n/i18n';
 import { processInvites, processReminders } from './module/einladungen/invites';
 import { scheduledModules } from './modules';
 import { logSystem } from './module/protokoll/protokoll';
@@ -34,13 +35,13 @@ function secured(res: Response): Response {
 }
 
 /** Seite für eine Con-Adresse, die es nicht gibt (Tippfehler, gelöschte Con). */
-function notFoundPage(): Response {
-  const html = '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">' +
-    '<title>Con nicht gefunden</title><link rel="stylesheet" href="/style.css"></head><body>' +
+function notFoundPage(lang: Lang): Response {
+  const html = '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">' +
+    '<title>' + t('Con nicht gefunden', lang) + '</title><link rel="stylesheet" href="/style.css"></head><body>' +
     '<main style="max-width:520px;margin:12vh auto;padding:28px 16px;text-align:center;display:grid;gap:14px">' +
-    '<div style="font-size:48px" aria-hidden="true">🔍</div><h1 style="margin:0;font-size:24px">Diese Con gibt es nicht</h1>' +
-    '<p class="help" style="margin:0">Vielleicht ist die Adresse vertippt, oder die Con wurde gelöscht. Auf der Startseite stehen alle aktuellen Cons.</p>' +
-    '<a class="btn btn-primary" href="/" style="justify-self:center">Zur Startseite</a></main></body></html>';
+    '<div style="font-size:48px" aria-hidden="true">🔍</div><h1 style="margin:0;font-size:24px">' + t('Diese Con gibt es nicht', lang) + '</h1>' +
+    '<p class="help" style="margin:0">' + t('Vielleicht ist die Adresse vertippt, oder die Con wurde gelöscht. Auf der Startseite stehen alle aktuellen Cons.', lang) + '</p>' +
+    '<a class="btn btn-primary" href="/" style="justify-self:center">' + t('Zur Startseite', lang) + '</a></main></body></html>';
   return new Response(html, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
 }
 async function conManifest(env: Env, slug: string): Promise<Response> {
@@ -64,7 +65,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
       try { return await handleApi(req, { ...env, CTX: ctx, ORIGIN: url.origin }); }
-      catch (e) { return errorResponse(e); }
+      catch (e) { return errorResponse(e, await langOf(req, env)); }
     }
     // Pinnwand einer Con: /c/<kürzel> liefert immer dieselbe Seite (con.html); sie liest das Kürzel aus der Adresse.
     const cm = url.pathname.match(/^\/c\/([a-z0-9-]{3,40})\/manifest\.webmanifest$/);
@@ -82,7 +83,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     if (cp) {
       // Unbekanntes Kürzel: nur ein Hinweis mit Rückweg – keine Pinnwand, keine Eingabefelder
       const row = await env.DB.prepare('SELECT * FROM cons WHERE slug = ?').bind(cp[1]).first<ConRow>();
-      if (!row) return notFoundPage();
+      if (!row) return notFoundPage(await langOf(req, env));
       // Pinnwand bzw. Anmeldung bei dieser Con ausgeschaltet: zur anderen Seite weiter (Verwaltung immer erreichbar)
       const mods = modulesOf(row);
       if (!cp[2] && !mods.pinnwand) return Response.redirect(url.origin + '/c/' + cp[1] + '/anmeldung', 302);

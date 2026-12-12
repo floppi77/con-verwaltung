@@ -1,3 +1,4 @@
+import { t, type Lang } from './i18n/i18n';
 /** Fehler, deren Text so an die Oberfläche geht (deutsch, verständlich). */
 export class ApiError extends Error {
   constructor(public status: number, message: string, public data?: Record<string, unknown>) {
@@ -13,10 +14,10 @@ const HEADERS = {
 
 export const json = (data: unknown, status = 200): Response => new Response(JSON.stringify(data), { status, headers: HEADERS });
 
-export const errorResponse = (e: unknown): Response => {
-  if (e instanceof ApiError) return json({ error: e.message, ...(e.data || {}) }, e.status);
+export const errorResponse = (e: unknown, lang: Lang = 'de'): Response => {
+  if (e instanceof ApiError) return json({ error: t(e.message, lang), ...(e.data || {}) }, e.status);
   console.error(e);
-  return json({ error: 'Interner Fehler. Bitte später noch einmal versuchen.' }, 500);
+  return json({ error: t('Interner Fehler. Bitte später noch einmal versuchen.', lang) }, 500);
 };
 
 /** JSON-Körper lesen; max. 64 KB. */

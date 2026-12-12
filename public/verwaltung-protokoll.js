@@ -4,7 +4,7 @@ export function protokollSection(k) {
   const { el, rootApi, toast, help, SLUG } = k;
   let st = null, err = '', loading = false, filter = { scope: SLUG ? 'con' : 'all', area: '', actor: '', q: '' }, qTimer = 0;
   const KEEP = { 90: '3 Monate', 180: '6 Monate', 365: '12 Monate', 730: '24 Monate' };
-  const when = ms => new Date(ms).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const when = ms => new Date(ms).toLocaleString((window.CV?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   const ICON = { admin: '👤', orga: '🔗', system: '⚙️' };
 
   function query(before) {

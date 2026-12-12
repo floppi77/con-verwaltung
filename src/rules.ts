@@ -14,6 +14,8 @@ export function nameKey(s: string): string {
 export const gameKey = (s: string) => nameKey(s).replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/ß/g, 'ss').replace(/ss/g, 's');
 const clean = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
 export const NAME_MAX = 12, NICK_MAX = 8;
+/** Bestätigungswort zum Löschen: LÖSCHEN, auf der englischen Oberfläche DELETE – beides gilt. */
+export const isDeleteWord = (v: unknown) => /^(LÖSCHEN|DELETE)$/.test(String(v ?? '').trim().toUpperCase());
 /** Name auf der Pinnwand. Selbst gewählt: höchstens 12 Zeichen; die Orga darf längere (z. B. „Christopher Sch.“ aus der Anmeldung). */
 export function personName(v: unknown, max = NAME_MAX): string {
   const n = clean(v);

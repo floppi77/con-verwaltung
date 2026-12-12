@@ -7,6 +7,12 @@ const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'Augu
 /** „Do–So, 25. – 28. November 2027“ */
 export function span(con) {
   const a = new Date(con.firstDay + 'T12:00:00Z'), b = new Date(con.lastDay + 'T12:00:00Z');
+  if (window.CV?.lang === 'en') { // „Thu–Sun, 25–28 November 2027“
+    const f = (d, o) => d.toLocaleDateString('en-GB', { timeZone: 'UTC', ...o }), wd = d => f(d, { weekday: 'short' });
+    if (con.firstDay === con.lastDay) return wd(a) + ', ' + f(a, { day: 'numeric', month: 'long', year: 'numeric' });
+    const sameM = a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear(), sameY = a.getUTCFullYear() === b.getUTCFullYear();
+    return wd(a) + '–' + wd(b) + ', ' + (sameM ? a.getUTCDate() : f(a, sameY ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' })) + '–' + f(b, { day: 'numeric', month: 'long', year: 'numeric' });
+  }
   const wd = d => WD[d.getUTCDay()], m = d => MON[d.getUTCMonth()];
   if (con.firstDay === con.lastDay) return wd(a) + ', ' + a.getUTCDate() + '. ' + m(a) + ' ' + a.getUTCFullYear();
   const same = a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear();

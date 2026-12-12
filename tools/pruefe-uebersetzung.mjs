@@ -1,0 +1,158 @@
+// Englische Übersetzung prüfen: findet deutsche Oberflächentexte ohne Eintrag in src/i18n/en.json.
+// Quellen: Browser-Skripte (public/*.js ohne gebaute Pinnwand, client/pinnwand/*.js), HTML-Seiten (Texte und
+// placeholder/aria-label/title/alt) und die Fehlermeldungen des Servers (fail(…), ApiError(…)).
+// Zusammengesetzte Texte ('Löscht am ' + x + ' Uhr.') werden zu Mustern mit {*} („Löscht am {*} Uhr.“).
+// Aufruf: node tools/pruefe-uebersetzung.mjs            → Zusammenfassung, Fehler bei fehlenden Einträgen
+//         node tools/pruefe-uebersetzung.mjs --liste    → fehlende Texte als JSON (Datei:Zeile → Text)
+//         node tools/pruefe-uebersetzung.mjs --unbenutzt → Einträge, die im Code nicht (mehr) vorkommen
+// Texte, die keine Oberfläche sind (Schlüssel, CSS, Adressen), stehen in src/i18n/nicht-uebersetzen.json.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const ROOT = new URL('..', import.meta.url).pathname;
+const EN = JSON.parse(readFileSync(join(ROOT, 'src/i18n/en.json'), 'utf8'));
+const SKIP = new Set(JSON.parse(readFileSync(join(ROOT, 'src/i18n/nicht-uebersetzen.json'), 'utf8')));
+const SKIP_FILES = new Set(['pinnwand.js', 'pinnwand-chat.js', 'pinnwand-essen.js', 'pinnwand-spiele.js', 'pinnwand-statistik.js', // gebaut aus client/pinnwand
+  'datenschutz-vorlage.js', // gebaut aus docs/Datenschutz-Vorlage.md
+  'sw.js', 'i18n.js']);
+
+/* ---------- Zerlegen: Zeichenketten und Operatoren eines JS/TS-Quelltexts ---------- */
+function tokens(src) {
+  const out = []; let i = 0, line = 1, last = '';
+  const regexOk = () => !last || /[(,=:[!&|?{};+\-*%<>~^]$/.test(last) || /^(return|typeof|case|in|of|new|delete|void|throw|else)$/.test(last);
+  while (i < src.length) {
+    const c = src[i];
+    if (c === '\n') { line++; i++; continue; }
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+    if (c === '/' && src[i + 1] === '*') { const e = src.indexOf('*/', i + 2); for (let k = i; k < (e < 0 ? src.length : e); k++) if (src[k] === '\n') line++; i = e < 0 ? src.length : e + 2; continue; }
+    if (c === '"' || c === "'") {
+      let j = i + 1, v = '';
+      while (j < src.length && src[j] !== c) { if (src[j] === '\\') { const n = src[j + 1]; v += n === 'n' ? '\n' : n === 't' ? '\t' : n === 'u' ? String.fromCharCode(parseInt(src.slice(j + 2, j + 6), 16)) : n; j += n === 'u' ? 6 : 2; } else { if (src[j] === '\n') break; v += src[j++]; } }
+      out.push({ t: 's', v, line }); last = 's'; i = j + 1; continue;
+    }
+    if (c === '`') { // Vorlage: ${…} wird {*}
+      let j = i + 1, v = '', startLine = line, inner = [];
+      while (j < src.length && src[j] !== '`') {
+        if (src[j] === '\\') { v += src[j + 1] === 'n' ? '\n' : src[j + 1]; j += 2; continue; }
+        if (src[j] === '$' && src[j + 1] === '{') {
+          let d = 1, k = j + 2; while (k < src.length && d) { if (src[k] === '{') d++; else if (src[k] === '}') d--; k++; }
+          inner.push(src.slice(j + 2, k - 1)); v += '{*}'; j = k; continue;
+        }
+        if (src[j] === '\n') line++;
+        v += src[j++];
+      }
+      out.push({ t: 's', v, line: startLine, tpl: true });
+      for (const x of inner) for (const tk of tokens(x)) if (tk.t === 's') out.push({ ...tk, line: startLine });
+      last = 's'; i = j + 1; continue;
+    }
+    if (c === '/' && regexOk()) { let j = i + 1, cls = false; while (j < src.length && src[j] !== '\n') { if (src[j] === '\\') { j += 2; continue; } if (src[j] === '[') cls = true; else if (src[j] === ']') cls = false; else if (src[j] === '/' && !cls) break; j++; } j++; while (/[a-z]/.test(src[j] || '')) j++; i = j; last = 'r'; continue; }
+    const w = src.slice(i).match(/^[A-Za-z_$][\w$]*/);
+    if (w) { out.push({ t: 'w', v: w[0], line }); last = w[0]; i += w[0].length; continue; }
+    const num = src.slice(i).match(/^\d[\d._a-fA-FxXn]*/);
+    if (num) { out.push({ t: 'n', v: num[0], line }); last = 'n'; i += num[0].length; continue; }
+    const op = src.slice(i).match(/^(=>|===|!==|==|!=|<=|>=|&&|\|\||\?\?|\?\.|\.\.\.|\+\+|--|[-+*/%=<>!&|^~?:;,.(){}[\]])/);
+    const o = op ? op[0] : c;
+    out.push({ t: 'o', v: o, line }); last = o; i += o.length;
+  }
+  return out;
+}
+
+/* ---------- Einheiten: einzelne Texte und zusammengesetzte Muster ---------- */
+const letters = s => /[A-Za-zÄÖÜäöüß]{2,}/.test(s);
+/** Sieht nach Oberflächentext aus (nicht nach Schlüssel, CSS, Adresse, Selektor …). */
+function uiText(s) {
+  const x = s.trim();
+  if (!x || !letters(x) || SKIP.has(x)) return false;
+  if (/^(https?:|mailto:|\/|#|\.|data:|[a-z]+:\/\/)/.test(x)) return false;
+  if (/^[a-z][\w.$-]*$/.test(x)) return false; // schlüssel, klasse, id
+  if (/^[a-z-]+(:| )[^ ]*;/.test(x) || /^[\w-]+:\s*[^;]+;?$/.test(x) && /(px|em|%|var\(|#[0-9a-f]{3}|none|auto|flex|grid|block|solid)/.test(x)) return false; // CSS
+  if (/^[\w.-]+\.(js|css|png|svg|json|html|pdf|csv|ics|webmanifest)$/.test(x)) return false;
+  if (/^[A-Z_]{2,}$/.test(x) && !/^(LÖSCHEN|OK)$/.test(x)) return false; // KONSTANTE
+  if (/^(GET|POST) /.test(x)) return false;
+  if (/^\s*(SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|REPLACE)\b/.test(x) && /\b(FROM|INTO|SET|WHERE|TABLE)\b/.test(x)) return false; // SQL
+  if (/^<\?xml|^\[Content_Types\]|^xl\//.test(x)) return false; // Excel-Innereien
+  if (/^[a-z0-9{}*\/._-]+$/.test(x) && x.includes('/')) return false; // API-Pfad
+  if (/^[a-z]+(\.[a-z]+)+$/i.test(x)) return false; // cv.adminToken
+  if (/^[\w-]+(\s+[\w-]+)*$/.test(x) && /^[a-z]/.test(x) && !/[äöüß]/.test(x) && !/\b(und|oder|der|die|das|mit|für|nicht|ist|ein|eine)\b/.test(x)) return false; // „btn btn-ghost“
+  if (/[<>]/.test(x) && /<\/?[a-z]/i.test(x) && !/[A-ZÄÖÜ][a-zäöüß]+ [a-zäöüß]/.test(x)) return false; // HTML ohne Satz
+  return true;
+}
+const CLOSE = { '(': ')', '[': ']', '{': '}' };
+function units(src, file) {
+  const tk = tokens(src), res = [], used = new Set();
+  for (let i = 0; i < tk.length; i++) {
+    if (tk[i].t !== 's' || used.has(i)) continue;
+    // Kette aus Operanden mit + auf gleicher Klammerebene
+    const parts = [], idx = [];
+    let j = i, ok = true;
+    // Ein Operand vor dem Text („x + ' Tage'“)? Dann gehört er als {*} davor.
+    if (i >= 2 && tk[i - 1].v === '+' && tk[i - 2].t !== 's') parts.push('{*}');
+    for (;;) {
+      // Operand lesen
+      if (tk[j] && tk[j].t === 's' && (tk[j + 1]?.v === '+' || tk[j + 1]?.v !== '.' && tk[j + 1]?.v !== '[')) { parts.push(tk[j].v); idx.push(j); j++; }
+      else {
+        let d = 0, k = j;
+        while (k < tk.length) { const v = tk[k].v; if (tk[k].t === 'o') { if (v in CLOSE) d++; else if (')]}'.includes(v)) { if (!d) break; d--; } else if (!d && (v === '+' || /^(,|;|\?|:|&&|\|\||\?\?|=>|===|!==|==|!=)$/.test(v))) break; } k++; }
+        if (k === j) { ok = false; break; }
+        parts.push('{*}'); j = k;
+      }
+      if (tk[j] && tk[j].t === 'o' && tk[j].v === '+') { j++; continue; }
+      break;
+    }
+    if (!ok || idx.length < 1) { idx.length = 0; }
+    const joined = parts.join('').replace(/(\{\*\}){2,}/g, '{*}');
+    if (parts.length > 1 && idx.length && letters(joined.replace(/\{\*\}/g, ''))) {
+      idx.forEach(x => used.add(x));
+      if (!/^[\w{}*\/.?=#:-]+$/.test(joined) && uiText(joined.replace(/\{\*\}/g, ' x '))) res.push({ key: joined.trim(), line: tk[i].line, file });
+      continue;
+    }
+    if (uiText(tk[i].v)) res.push({ key: tk[i].v.trim(), line: tk[i].line, file });
+  }
+  return res;
+}
+function htmlUnits(html, file) {
+  const res = [], body = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, m => m.replace(/[^\n]/g, ' ')).replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' '));
+  const lineAt = p => body.slice(0, p).split('\n').length;
+  const ent = s => s.replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  for (const m of body.matchAll(/>([^<]+)</g)) { const v = ent(m[1]).trim(); if (uiText(v)) res.push({ key: v.replace(/\s+/g, ' '), line: lineAt(m.index), file }); }
+  for (const m of body.matchAll(/\s(placeholder|aria-label|title|alt)="([^"]*)"/g)) { const v = ent(m[2]).trim(); if (uiText(v)) res.push({ key: v, line: lineAt(m.index), file }); }
+  return res;
+}
+function serverUnits(src, file) {
+  // nur Texte in fail(…) / new ApiError(…) / json({ error: … })
+  const res = [];
+  for (const u of units(src, file)) {
+    const lines = src.split('\n'), l = lines[u.line - 1] || '';
+    if (/fail\(|ApiError\(|error:|throw /.test(l) || /fail\(|ApiError\(/.test(lines[u.line - 2] || '')) res.push(u);
+  }
+  return res;
+}
+const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
+
+const all = [];
+for (const f of readdirSync(join(ROOT, 'public')).sort()) {
+  const p = join(ROOT, 'public', f);
+  if (f.endsWith('.js') && !SKIP_FILES.has(f)) all.push(...units(readFileSync(p, 'utf8'), 'public/' + f));
+  if (f.endsWith('.html')) all.push(...htmlUnits(readFileSync(p, 'utf8'), 'public/' + f));
+}
+for (const p of walk(join(ROOT, 'client/pinnwand')).filter(p => p.endsWith('.js'))) all.push(...units(readFileSync(p, 'utf8'), relative(ROOT, p)));
+for (const p of walk(join(ROOT, 'src')).filter(p => p.endsWith('.ts') && !p.includes('/demo/daten') && !p.includes('/i18n/'))) all.push(...serverUnits(readFileSync(p, 'utf8'), relative(ROOT, p)));
+
+const keys = Object.keys(EN);
+const covered = k => k in EN || SKIP.has(k);
+const missing = all.filter(u => !covered(u.key));
+const uniq = new Map(); for (const u of missing) if (!uniq.has(u.key)) uniq.set(u.key, u.file + ':' + u.line);
+
+if (process.argv.includes('--liste')) {
+  const byFile = {}; for (const [k, w] of uniq) (byFile[w.split(':')[0]] ||= []).push([w.split(':')[1], k]);
+  console.log(JSON.stringify(byFile, null, 1));
+} else if (process.argv.includes('--unbenutzt')) {
+  const seen = new Set(all.map(u => u.key));
+  console.log(keys.filter(k => !seen.has(k)).join('\n'));
+} else {
+  const files = {}; for (const [, w] of uniq) { const f = w.split(':')[0]; files[f] = (files[f] || 0) + 1; }
+  console.log(`Übersetzung: ${uniq.size} Texte ohne Englisch (von ${new Set(all.map(u => u.key)).size}), ${keys.length} Einträge.`);
+  for (const [f, n] of Object.entries(files).sort((a, b) => b[1] - a[1])) console.log('  ' + String(n).padStart(4) + '  ' + f);
+  process.exit(uniq.size && process.argv.includes('--streng') ? 1 : 0);
+}

@@ -39,8 +39,10 @@ function toast(msg, ms = 3500) {
   document.body.append(t); setTimeout(() => t.remove(), ms);
 }
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-const dayTxt = d => { const x = new Date(d + 'T12:00:00Z'); return WD[x.getUTCDay()] + ' ' + d.slice(8, 10) + '.' + d.slice(5, 7) + '.'; };
-const rangeTxt = c => dayTxt(c.firstDay) + (c.lastDay !== c.firstDay ? '–' + dayTxt(c.lastDay) : '') + c.lastDay.slice(0, 4);
+const EN = window.CV?.lang === 'en';
+const dayTxt = d => { const x = new Date(d + 'T12:00:00Z');
+  return EN ? x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : WD[x.getUTCDay()] + ' ' + d.slice(8, 10) + '.' + d.slice(5, 7) + '.'; };
+const rangeTxt = c => dayTxt(c.firstDay) + (c.lastDay !== c.firstDay ? (EN ? ' – ' : '–') + dayTxt(c.lastDay) : '') + (EN ? ' ' : '') + c.lastDay.slice(0, 4);
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); // JJJJ-MM-TT
 const slugify = s => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
@@ -135,8 +137,8 @@ function conCard(c) {
     c.subtitle ? el('p', { class: 'help', text: c.subtitle }) : null,
     el('span', { class: 'when', text: rangeTxt(c) + ' · ' + c.startTime + ' bis ' + c.endTime + ' Uhr' }),
     el('span', { class: 'slug', text: path }),
-    adminToken && c.archiveAtMs && c.lastDay < today() ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.archiveAtMs).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' archiviert – danach sieht sie nur noch der Admin.' }) : null,
-    adminToken && c.deleteAtMs ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.deleteAtMs).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' }) + ' endgültig gelöscht.' }) : null,
+    adminToken && c.archiveAtMs && c.lastDay < today() ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.archiveAtMs).toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' archiviert – danach sieht sie nur noch der Admin.' }) : null,
+    adminToken && c.deleteAtMs ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.deleteAtMs).toLocaleDateString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'numeric', year: 'numeric' }) + ' endgültig gelöscht.' }) : null,
     adminToken ? adminActions(c) : null);
 }
 /** Admin: archivierte Cons nach 3 Monaten automatisch löschen – ein- und ausschaltbar. */
@@ -324,6 +326,7 @@ function settingsSections() {
     { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, nameCard(), themeCard()), real: true },
     { id: 'mail', ic: '✉️', title: 'E-Mail-Versand', sub: 'Postfach oder Versanddienst für alle Mails', render: mailCard },
     { id: 'archiv', ic: '🗄️', title: 'Archiv', sub: 'Archivierte Cons automatisch löschen', render: archiveDeleteCard, real: true },
+    { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache für alle', render: langCard, real: true },
     ...instanceSections(kit),
     { ...proto, sub: 'Wer hat wann was geändert – alle Cons und die Instanz' },
   ];
@@ -407,6 +410,26 @@ function themeCard() {
     el('p', { class: 'help', text: 'Automatisch übernimmt die Startseite das Farbschema der laufenden oder nächsten Con. Die Farben der einzelnen Cons stellst du in deren Verwaltung unter Con › „Name & Aussehen“ ein.' }),
     el('div', { class: 'row', style: 'justify-content:flex-start;gap:10px' }, sel, col));
   return box;
+}
+
+/* ---------- Sprache für alle (Voreinstellung der Instanz); jede Person kann mit 🌐 für sich selbst umschalten ---------- */
+function langCard() {
+  const cur = (status && status.lang) === 'en' ? 'en' : 'de';
+  const own = /(?:^|;\s*)cv_lang=(de|en)\b/.exec(document.cookie || '');
+  const opt = (v, label) => el('label', { class: 'radio-card', lang: v, translate: 'no' },
+    el('input', { type: 'radio', name: 'inst-lang', value: v, checked: cur === v, onchange: () => save(v) }), el('b', { text: label }));
+  const save = async v => {
+    try {
+      const r = await api('admin/sprache', { lang: v }); status.lang = r.lang;
+      if (!own) { location.reload(); return; } // ohne eigene Wahl gilt die neue Voreinstellung sofort auch hier
+      toast('Gespeichert. Für dich selbst gilt weiter deine eigene Wahl (🌐 oben).', 7000);
+    } catch (e) { toast(e.message, 6000); }
+  };
+  return el('div', { class: 'card', style: 'display:grid;gap:12px' },
+    el('h2', { style: 'margin:0;font-size:18px', text: 'Sprache für alle (Voreinstellung)' }),
+    el('p', { class: 'help', text: 'In dieser Sprache sehen alle die Startseite, Pinnwand, Anmeldung und Verwaltung – Teilnehmende, Orga und Admins –, solange sie nicht selbst umschalten. Umschalten geht für jede Person mit dem Knopf 🌐 oben rechts; das gilt nur auf ihrem Gerät.' }),
+    el('div', { role: 'radiogroup', 'aria-label': 'Sprache für alle · Language for everyone', style: 'display:flex;gap:10px;flex-wrap:wrap' }, opt('de', '🇩🇪 Deutsch'), opt('en', '🇬🇧 English')),
+    el('p', { class: 'help', text: 'Was ihr selbst schreibt (Infotexte, Mitteilungen, Mailtexte, Datenschutzhinweise), übersetzt die App nicht – das schreibt ihr in der Sprache, die ihr möchtet.' }));
 }
 
 /* ---------- E-Mail-Versand einrichten: Weg wählen, Schritt für Schritt, erst testen, dann speichern ---------- */
@@ -727,7 +750,7 @@ async function renderInvite(main, token) {
   const pw2 = el('input', { type: 'password', id: 'i-pw2', autocomplete: 'new-password', required: true });
   const go = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Zugang anlegen' });
   const other = adminToken ? el('div', { class: 'err', text: 'Auf diesem Gerät ist schon jemand als Admin angemeldet' + (store.get(KEY_USER) ? ' („' + store.get(KEY_USER) + '“)' : '') + '. Dieser Link ist für „' + info.username + '“ – wer ihn annimmt, ist danach hier als „' + info.username + '“ angemeldet.' }) : null;
-  const until = new Date(info.expiresMs).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const until = new Date(info.expiresMs).toLocaleString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const form = el('form', { class: 'card', novalidate: true },
     el('h2', { style: 'margin:0', text: 'Admin-Zugang einrichten' }),
     el('p', { class: 'help', text: 'Du wurdest als Admin für „' + (info.instanceName || 'Con-Verwaltung') + '“ eingeladen. Lege dein eigenes Passwort fest – danach bist du angemeldet. Der Link gilt einmal, bis ' + until + ' Uhr.' }),

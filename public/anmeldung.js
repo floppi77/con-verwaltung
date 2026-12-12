@@ -39,8 +39,8 @@ let toastT = 0;
 function toast(msg, ms = 3500) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
 
 /* ---------- Text und Zahlen ---------- */
-const euro = c => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
-const dTxt = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+const euro = c => (c / 100).toLocaleString((window.CV?.locale || 'de-DE'), { style: 'currency', currency: 'EUR' });
+const dTxt = d => new Date(d + 'T12:00:00Z').toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 /** Nächte kurz: zusammenhängend „Do., 25.11. – So., 28.11. (3 Nächte)“, sonst die Anreisetage. */
 function nightsTxt(days) {
   const n = days.length, run = days.every((d, i) => !i || plus1(days[i - 1]) === d);
@@ -150,7 +150,7 @@ function renderForm(edit) {
     ? el('div', { class: 'banner' }, el('b', { text: F.message }), F.state === 'before' && F.opensText ? 'Sie öffnet am ' + F.opensText + '.' : null)
     : !edit && F.full ? el('div', { class: 'banner' }, el('b', { text: 'Alle Plätze sind vergeben.' }), 'Du kannst dich trotzdem anmelden und kommst auf die Warteliste – die Orga meldet sich, wenn ein Platz frei wird.') : null;
   main.replaceChildren(...[
-    edit ? el('div', { class: 'vw-head' }, el('h2', { text: 'Anmeldung ändern' }), el('p', { text: 'Änderungen sind bis ' + mine.editUntilText + ' möglich.' })) : null,
+    edit ? el('div', { class: 'vw-head' }, el('h2', { text: 'Anmeldung ändern', 'data-edit': '1' }), el('p', { text: 'Änderungen sind bis ' + mine.editUntilText + ' möglich.' })) : null,
     !edit && invite ? el('div', { class: 'banner ok' }, el('b', { text: invite.returning ? 'Schön, dass du wieder dabei sein willst!' : 'Schön, dass du dabei sein willst!' }),
       invite.returning ? 'Deine Angaben von letztem Mal sind schon eingetragen – bitte prüfen und ergänzen.' : 'Du bist eingeladen. Was wir schon wissen, ist eingetragen – bitte prüfen und ergänzen.') : null,
     !edit && F.infoText ? el('div', { class: 'card' }, richText(F.infoText)) : null,
@@ -245,7 +245,7 @@ function personEl(p, i) {
   const both = F.dayGuests && F.overnight, list = daysFor(p.stay);
   if (!p.days) p.days = null; // null = alle
   const chosen = new Set(p.days || list), r = rule(p.stay);
-  const rerender = () => renderForm(!!mine && $('main').querySelector('h2')?.textContent === 'Anmeldung ändern');
+  const rerender = () => renderForm(!!mine && !!$('main').querySelector('h2[data-edit]'));
   const dayBoxes = el('div', { class: 'days', role: 'group', 'aria-label': p.stay === 'night' ? 'Nächte' : 'Tage' }, list.map(d =>
     el('label', null, el('input', { type: 'checkbox', checked: chosen.has(d), onchange: e => {
       const s = new Set(p.days || list); e.target.checked ? s.add(d) : s.delete(d); p.days = list.filter(x => s.has(x)); (F.mealQuestions || []).length ? rerender() : refreshCost(); } }),
@@ -305,7 +305,7 @@ function mealQuestionsEl(p, i, rerender) {
   const rows = qs.flatMap(q => q.slots.filter(sl => here.has(sl.day)).map(sl => [q, sl]));
   if (!rows.length) return null;
   p.mealAnswers = p.mealAnswers || {};
-  const DT = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+  const DT = d => new Date(d + 'T12:00:00Z').toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
   const MEALN = { ganztag: 'Essen (ganzer Tag)', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
   return rows.map(([q, sl]) => {
     const open = !!q.editUntilMs && Date.now() < q.editUntilMs, saved = p.savedAnswers && sl.id in p.savedAnswers;
@@ -457,7 +457,7 @@ function showMine(o = {}) {
         p.roommateWish ? [el('dt', { text: 'Zimmerwunsch' }), el('dd', { text: p.roommateWish })] : null,
         p.stay === 'night' && p.gender ? [el('dt', { text: 'Geschlecht' }), el('dd', { text: GENDER[p.gender] || '' })] : null,
         p.stay === 'night' && p.smoker ? [el('dt', { text: 'Rauchen' }), el('dd', { text: SMOKER[p.smoker] || '' })] : null,
-        ...(F.mealQuestions || []).flatMap(q => q.slots.filter(sl => p.mealAnswers && sl.id in p.mealAnswers).map(sl => [el('dt', { text: q.slots.length > 1 ? ({ ganztag: 'Essen', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' })[sl.meal] + ' ' + new Date(sl.day + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }) : q.title }), el('dd', { text: (p.mealAnswers[sl.id] ? 'isst mit' : 'isst nicht mit') + (p.cookOffers && sl.id in p.cookOffers ? (cookMode(sl) === 'bestellen' ? ' · bestellt: ' : ' · kocht mit') + (p.cookOffers[sl.id] ? (cookMode(sl) === 'bestellen' ? '' : ': ') + p.cookOffers[sl.id] : '') : '') + (q.editUntilMs ? ' (änderbar bis ' + q.editUntilText + ')' : '') })])),
+        ...(F.mealQuestions || []).flatMap(q => q.slots.filter(sl => p.mealAnswers && sl.id in p.mealAnswers).map(sl => [el('dt', { text: q.slots.length > 1 ? ({ ganztag: 'Essen', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' })[sl.meal] + ' ' + new Date(sl.day + 'T12:00:00Z').toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }) : q.title }), el('dd', { text: (p.mealAnswers[sl.id] ? 'isst mit' : 'isst nicht mit') + (p.cookOffers && sl.id in p.cookOffers ? (cookMode(sl) === 'bestellen' ? ' · bestellt: ' : ' · kocht mit') + (p.cookOffers[sl.id] ? (cookMode(sl) === 'bestellen' ? '' : ': ') + p.cookOffers[sl.id] : '') : '') + (q.editUntilMs ? ' (änderbar bis ' + q.editUntilText + ')' : '') })])),
         p.minor ? [el('dt', { text: 'Unter 18' }), el('dd', { text: 'Aufsicht: ' + p.guardian })] : null,
         p.tariffId ? [el('dt', { text: 'Tarif' }), el('dd', { text: ((F.tariffs || []).find(t => t.id === p.tariffId) || { label: 'gelöscht' }).label })] : null,
         p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
@@ -504,7 +504,7 @@ function deleteCard(m) {
   const word = el('input', { type: 'text', maxlength: 10, placeholder: 'LÖSCHEN', autocomplete: 'off', 'aria-label': 'Zur Bestätigung LÖSCHEN eintippen' });
   word.style.maxWidth = '12em';
   const go = el('button', { class: 'btn btn-ghost danger-link', type: 'button', text: 'Anmeldung und Daten löschen', onclick: async () => {
-    if (word.value.trim().toUpperCase() !== 'LÖSCHEN') { word.focus(); return toast('Zur Bestätigung bitte LÖSCHEN eintippen.'); }
+    if (!/^(LÖSCHEN|DELETE)$/.test(word.value.trim().toUpperCase())) { word.focus(); return toast('Zur Bestätigung bitte LÖSCHEN eintippen.'); }
     if (!confirm('Anmeldung ' + m.ref + ' mit allen Angaben endgültig löschen?' + (m.status !== 'cancelled' ? ' Dein Platz wird frei.' : ''))) return;
     go.disabled = true;
     try {

@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = 'd05bcaff2188';
+  const PINNWAND_BUILD = 'ad468b114d8a';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -150,12 +150,14 @@
   function durTxt(min){ min = Number(min) || 120; if (min >= 300) return '5+ Std.'; const h = Math.floor(min/60), half = min % 60 ? '½' : ''; return (h ? h + half : half) + ' Std.'; }
   const endOf = t => Number(t.endMs) || t.startMs + (Number(t.dauerMin) || 120) * 60000;
   const isOver = t => endOf(t) <= Date.now() ? 1 : 0; // beendete Partien stehen am Ende des Tages unter „Vorbei“
+  /** Inhalte von Menschen (Spielname, Hinweise, Kommentare, Mitteilungen) nie automatisch übersetzen. */
+  const noTr = n => { n.setAttribute('translate', 'no'); return n; };
   function fmtDur(m){ if (m < 1) return 'gerade eben'; if (m < 60) return m+' Min.'; const h = Math.floor(m/60), r = m%60; return h+' Std.'+(r ? ' '+r+' Min.' : ''); }
 
   function activityText(e){
     const dt = new Date(Number(e.atMs));
-    const day = dt.toLocaleDateString('de-DE', {timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
-    const time = dt.toLocaleTimeString('de-DE', {timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});
+    const day = dt.toLocaleDateString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
+    const time = dt.toLocaleTimeString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});
     const when = ' am ' + day + ' um ' + time + ' Uhr';
     if (e.action === 'nachgerueckt') return e.name + ' ist' + when + ' von der Warteliste nachgerückt.';
     if (e.action === 'uebernommen') return e.name + ' hat den Eintrag' + when + ' auf das eigene Handy übernommen.';
@@ -394,7 +396,7 @@
       const txt = el('span', 'nu-txt');
       const when = m <= 0 ? 'läuft seit ' + fmtDur(-m) : m < 12*60 ? 'in ' + fmtDur(m) : '';
       txt.append(el('span', 'nu-k', m <= 0 ? 'Läuft gerade' : m <= 15 ? 'Gleich geht’s los' : playing ? 'Deine nächste Partie' : 'Dein nächster Tisch'),
-        el('span', 'nu-t', t.spiel), el('span', 'nu-s', [DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr', whereOf(t), when].filter(Boolean).join(' · ')));
+        noTr(el('span', 'nu-t', t.spiel)), el('span', 'nu-s', [DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr', whereOf(t), when].filter(Boolean).join(' · ')));
       const go = icon('chev'); go.setAttribute('class', 'i nu-go');
       b.append(ic, txt, go); b.setAttribute('aria-label', txt.textContent + '. Zur Partie springen');
       b.addEventListener('click', () => focusTable(t.id));
@@ -607,7 +609,7 @@
   // Lange „Hinweise zur Partie“ (z. B. Rollenspielrunden): erst ein paar Zeilen, dann „Ganzen Text zeigen“ – bleibt beim Neuzeichnen offen
   const notesOpen = new Set();
   function noteEl(t){
-    const n = el('div','note', t.beschreibung), long = t.beschreibung.length > 280 || t.beschreibung.split('\n').length > 5;
+    const n = noTr(el('div','note', t.beschreibung)), long = t.beschreibung.length > 280 || t.beschreibung.split('\n').length > 5;
     if (!long) return n;
     const wrap = el('div','note-wrap'), open = notesOpen.has(t.id);
     // Eingeklappt wird der Text innen (sonst schaut die nächste Zeile durchs Innenpolster)
@@ -639,7 +641,7 @@
     if (isQuizName(t.spiel)) top.append(el('span','badge quiz','🍻 Quiz'));
     if (isBotcName(t.spiel)) top.append(el('span','badge botc','🩸 Clocktower'));
 
-    const title = el('h3','game', t.spiel);
+    const title = noTr(el('h3','game', t.spiel));
     const meta = el('div','meta');
     // Startzeit hervorgehoben (Farbschema, fett), Dauer normal dahinter
     const s1 = el('span', 'start');
@@ -675,7 +677,7 @@
         const body = el('div','p-body'); const nm = el('div'); const pn = el('span','p-name', withNick(p.name, p.nick)); pn.title = withNick(p.name, p.nick); nm.append(pn);
         if (p.me) nm.append(el('span','p-tag','DU'));
         else if (p.name === t.ersteller) nm.append(el('span','p-tag','GASTGEBER'));
-        body.append(nm); if (p.kommentar) body.append(el('div','p-comment', p.kommentar));
+        body.append(nm); if (p.kommentar) body.append(noTr(el('div','p-comment', p.kommentar)));
         li.append(a, body); ul.append(li);
       });
       det.append(ul);
@@ -806,7 +808,7 @@
       const open = cardOpen(t), det = el('div', 'card-details'); det.id = 'det-' + t.id; det.hidden = !open;
       const ul = el('ul', 'lunch-names');
       [...t.teilnehmer.filter(p => p.me), ...t.teilnehmer.filter(p => !p.me)].forEach(p => {
-        const li = el('li', p.me ? 'me' : '', p.me ? 'Du' : p.name); if (p.kommentar) li.append(el('small', null, ' · ' + p.kommentar)); ul.append(li);
+        const li = el('li', p.me ? 'me' : '', p.me ? 'Du' : p.name); if (p.kommentar) li.append(noTr(el('small', null, ' · ' + p.kommentar))); ul.append(li);
       });
       det.append(ul);
       const tg = el('button', 'card-toggle'); tg.type = 'button'; tg.setAttribute('aria-expanded', String(open)); tg.setAttribute('aria-controls', det.id);
@@ -877,7 +879,7 @@
     } finally { rb.classList.remove('loading'); }
   }
   let pendingRender = false, gotServer = false, cachedAt = 0, lastInboxJson = '';
-  const fmtClock = ms => new Date(ms).toLocaleTimeString('de-DE', {timeZone:'Europe/Berlin', hour:'2-digit', minute:'2-digit'});
+  const fmtClock = ms => new Date(ms).toLocaleTimeString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin', hour:'2-digit', minute:'2-digit'});
 
   /* ---------- Sofort-Anzeige: letzter Stand aus dem Browser ---------- */
   const cacheWho = () => token + (adminKey ? '|orga' : '');
@@ -1497,7 +1499,7 @@
     if (!INFOS.meldungen.length) s1.append(el('p', 'help', 'Zurzeit keine Mitteilungen.'));
     INFOS.meldungen.forEach(m => {
       const c = el('div', 'msg' + (hl.includes(m.id) ? ' unread' : ''));
-      c.append(el('p', null, m.text), el('small', null, fmtWhen(m.atMs) + ' Uhr'));
+      c.append(noTr(el('p', null, m.text)), el('small', null, fmtWhen(m.atMs) + ' Uhr'));
       s1.append(c);
     });
     if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Mitteilungen bearbeiten'); a.href = VW + '#infos'; s1.append(a); }

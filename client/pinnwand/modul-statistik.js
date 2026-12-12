@@ -7,8 +7,8 @@ PinnwandModul.registrieren('statistik', ctx => {
   const ST_VIEWS = [['overview','Überblick'], ['games','Spiele'], ['people','Personen']];
   let stAgg = null, stats = null, statsLoading = false, stView = 'overview', stDay = 'all', stPlanned = false, stQuery = '';
   const stOpen = new Set();
-  const fmtDay = ms => { const d = new Date(ms); return ['So','Mo','Di','Mi','Do','Fr','Sa'][new Date(d.toLocaleString('en-US', {timeZone:'Europe/Berlin'})).getDay()] + ' ' + d.toLocaleDateString('de-DE', {timeZone:'Europe/Berlin', day:'2-digit', month:'2-digit'}); };
-  const fmtTime = ms => new Date(ms).toLocaleTimeString('de-DE', {timeZone:'Europe/Berlin', hour:'2-digit', minute:'2-digit'});
+  const fmtDay = ms => { const d = new Date(ms); return ['So','Mo','Di','Mi','Do','Fr','Sa'][new Date(d.toLocaleString('en-US', {timeZone:'Europe/Berlin'})).getDay()] + ' ' + d.toLocaleDateString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin', day:'2-digit', month:'2-digit'}); };
+  const fmtTime = ms => new Date(ms).toLocaleTimeString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin', hour:'2-digit', minute:'2-digit'});
   const inc = (map, k, n = 1) => map.set(k, (map.get(k) || 0) + n);
   const pName = i => stats.people[i].name;
 
