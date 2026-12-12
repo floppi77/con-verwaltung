@@ -7,6 +7,8 @@ import { strongPin, pinHash } from './rules';
 import { findPerson, publicPerson } from './module/pinnwand/people';
 import { DEMO_MAIL, demoOutbox, isDemo } from './demo/demo-basis';
 import { DEFAULT_PER_DAY, MAIL_KINDS, type MailCfg, MailError, type MailKind, deliver, openSecret, parseCfg, sealSecret } from './mailsend';
+import { type Lang, mailT } from './i18n/i18n';
+import { keep, langOf } from './i18n/i18n';
 
 /**
  * E-Mail (freiwillig) nur für „PIN vergessen“. Versand über ein kleines Apps-Script im Google-Konto des Veranstalters
@@ -39,7 +41,8 @@ async function deliverWith(env: Env, c: MailCfg, to: string, subject: string, bo
 }
 /** Testadressen (…@irgendwas.invalid, RFC 2606) bekommen nie eine echte Mail – z. B. Testdaten (tools/testdaten). */
 export const isTestAddress = (to: string) => /\.invalid$/i.test(String(to).trim());
-export async function sendMail(env: Env, to: string, subject: string, body: string) {
+export async function sendMail(env: Env, to: string, subject: string, body: string, lang: Lang = 'de') {
+  subject = mailT(subject, lang); body = mailT(body, lang); // feste Teile übersetzen, keep(…) bleibt
   if (isTestAddress(to) && !isDemo(env)) { // gilt als verschickt (in der Demo: in den Postausgang); das Tageskontingent (vorher gezählt) bekommt den Platz zurück
     await env.DB.prepare('UPDATE lockouts SET fails = MAX(0, fails - 1), locked_until = CASE WHEN fails - 1 < ? THEN 0 ELSE locked_until END WHERE key = ?')
       .bind(await mailPerDay(env), dayKey()).run();
@@ -93,9 +96,9 @@ export async function requestReset(req: Request, env: Env, con: ConRow, url: URL
   const token = randomToken();
   await env.DB.prepare('INSERT INTO pin_resets (token_hash, person_id, expires_ms) VALUES (?, ?, ?)').bind(await sha256Hex(token), p.id, Date.now() + RESET_MS).run();
   const link = url.origin + '/c/' + con.slug + '#reset=' + token; // im Fragment: landet nicht in Server-Protokollen
-  const job = sendMail(env, p.email, 'PIN zurücksetzen – ' + con.name,
-    'Hallo ' + p.name + ',\n\nfür die Spieltisch-Pinnwand „' + con.name + '“ wurde eine neue PIN angefordert.\n\nMit diesem Link legst du eine neue PIN fest (30 Minuten gültig, nur einmal):\n' + link +
-    '\n\nWarst du das nicht? Dann einfach ignorieren – deine bisherige PIN bleibt gültig.').catch(e => console.error('mail', e));
+  const job = sendMail(env, p.email, 'PIN zurücksetzen – ' + keep(con.name),
+    'Hallo ' + keep(p.name) + ',\n\nfür die Spieltisch-Pinnwand „' + keep(con.name) + '“ wurde eine neue PIN angefordert.\n\nMit diesem Link legst du eine neue PIN fest (30 Minuten gültig, nur einmal):\n' + link +
+    '\n\nWarst du das nicht? Dann einfach ignorieren – deine bisherige PIN bleibt gültig.', await langOf(req, env)).catch(e => console.error('mail', e));
   if (env.CTX) env.CTX.waitUntil(job); else await job;
   return done;
 }

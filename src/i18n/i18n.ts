@@ -77,6 +77,19 @@ export function shortWhen(p: { date: string; d: number; mo: number; clock: strin
   return lang === 'en' ? `${WD_EN[wd]} ${dd}/${mm}, ${p.clock}` : `${WD_DE[wd]} ${dd}.${mm}., ${p.clock} Uhr`;
 }
 
+/* ---------- Mails: feste Teile übersetzen, Inhalte von Menschen bleiben ---------- */
+const K0 = '\uE000', K1 = '\uE001';
+/** Markiert einen Inhalt (Name, Con-Name, Text der Orga), der in der Mail nicht übersetzt wird. */
+export const keep = (v: string | number) => K0 + String(v).replace(/[\uE000\uE001]/g, '') + K1;
+/** Mailtext in die Sprache bringen: Zeile für Zeile übersetzen, markierte Inhalte unverändert, Beträge englisch (€1,234.50). */
+export function mailT(text: string, lang: Lang): string {
+  const kept: string[] = [];
+  let s = text.replace(/\uE000([\s\S]*?)\uE001/g, (_, x: string) => { kept.push(x); return K0 + (kept.length - 1) + K1; });
+  if (lang === 'en') s = s.split('\n').map(l => /[A-Za-zÄÖÜäöüß]{2}/.test(l.replace(/\uE000\d+\uE001/g, '')) ? t(l, 'en') : l).join('\n')
+    .replace(/(\d{1,3}(?:\.\d{3})*),(\d{2})[\s\u00A0\u202F]€/g, (_, a: string, b: string) => '€' + a.replace(/\./g, ',') + '.' + b);
+  return s.replace(/\uE000(\d+)\uE001/g, (_, i: string) => kept[Number(i)] ?? '');
+}
+
 /** Voreinstellung der Instanz (Admin: „Sprache für alle“). */
 export async function defaultLang(env: Env): Promise<Lang> {
   try {

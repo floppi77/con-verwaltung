@@ -5,11 +5,12 @@ import { line, multiline } from '../../rules';
 import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from '../../mail';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { reserveOf } from '../einladungen/invites';
-import { type Kind, checkTexts, conVals, fillText, paymentBlock, personValues, refNo, samplePerson, withTexts } from '../../textvars';
+import { type Kind, checkTexts, conVals, euroL, fillText, paymentBlock, personValues, refNo, samplePerson, withTexts } from '../../textvars';
 import { randomToken, sha256Hex } from '../../crypto';
 import type { RegSettings } from '../anmeldung/registration';
 import { kickAccess } from '../konten/accounts';
 import { capacityWarnings } from '../anmeldung/regadmin';
+import { defaultLang, keep, mailT, type Lang } from '../../i18n/i18n';
 
 /**
  * Rundmail der Orga an angemeldete Teilnehmende einer Con (je Anmeldung eine Mail an die Anmelde-Adresse).
@@ -100,9 +101,9 @@ export async function mailingTest(req: Request, env: Env, con: ConRow) {
 /** Rundmail mit Beispielwerten (Anna Beispiel, Nummer 42, 42 €) füllen – für Probe und Vorschau. */
 async function sampleMail(req: Request, env: Env, con: ConRow, m: { subject: string; body: string }) {
   const origin = new URL(req.url).origin, s = await withTexts(env, con, await loadRegSettings(env, con), origin);
-  const sample = { ...await conVals(env, con, s, origin), ...samplePerson(s) };
+  const L = await defaultLang(env), sample = { ...await conVals(env, con, s, origin, L), ...samplePerson(s, L) };
   checkTexts('rundmail', [m.subject, m.body], sample);
-  return { subject: fillText(m.subject, sample), text: fillText(m.body, sample) + footer(con, origin) };
+  return { subject: fillText(m.subject, sample), text: mailT(keep(fillText(m.body, sample)) + footer(con, origin), L) };
 }
 
 /** Orga: Vorschau der Rundmail, so wie sie bei einer Beispielperson ankäme (nichts wird verschickt). */
@@ -169,9 +170,9 @@ export async function regMail(req: Request, env: Env, con: ConRow, id: string) {
   if (!who) fail(400, 'An diese Adresse geht es nur, wenn sie zur Anmeldung gehört.');
   if ((await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
   const origin = new URL(req.url).origin, s = await withTexts(env, con, await loadRegSettings(env, con), origin);
-  const vals = { ...await conVals(env, con, s, origin), ...personValues(valsOf(reg, s, who)) };
-  checkTexts('rundmail', [subject, body], await conVals(env, con, s, origin), [{ who: to, vals: personValues(valsOf(reg, s, who)) }]);
-  await sendMail(env, to, fillText(subject, vals), fillText(body, vals) + footer(con, origin));
+  const L = await defaultLang(env), vals = { ...await conVals(env, con, s, origin, L), ...personValues(valsOf(reg, s, who, L)) };
+  checkTexts('rundmail', [subject, body], await conVals(env, con, s, origin, L), [{ who: to, vals: personValues(valsOf(reg, s, who, L)) }]);
+  await sendMail(env, to, keep(fillText(subject, vals)), keep(fillText(body, vals)) + footer(con, origin), L);
   return json({ ok: true, to });
 }
 
@@ -185,9 +186,10 @@ async function mainNames(env: Env, con: ConRow) {
   const { results } = await env.DB.prepare('SELECT registration_id, first_name, last_name FROM registrants WHERE con_id = ? AND sort = 0').bind(con.id).all<{ registration_id: string; first_name: string; last_name: string }>();
   return new Map(results.map(r => [r.registration_id, r]));
 }
-export const valsOf = (r: Reg, s: RegSettings, n?: { first_name: string; last_name: string }) =>
-  ({ Vorname: n?.first_name || '', Nachname: n?.last_name || '', Nummer: refNo(s, r.ref_no), Betrag: euro(r.amount_override ?? r.amount), Zahlung: paymentBlock(r, refNo(s, r.ref_no), s, euro) });
-const footer = (con: ConRow, origin: string) => '\n\n—\n' + con.name + '\nDu bekommst diese Mail, weil du dich für ' + con.name + ' angemeldet hast. Deine Anmeldung ansehen oder ändern: über deinen persönlichen Link (aus der Mail mit der Zusage) oder auf der Anmeldeseite mit „Link neu schicken“ (' + origin + '/c/' + con.slug + '/anmeldung).';
+export const valsOf = (r: Reg, s: RegSettings, n?: { first_name: string; last_name: string }, L: Lang = 'de') =>
+  ({ Vorname: n?.first_name || '', Nachname: n?.last_name || '', Nummer: refNo(s, r.ref_no), Betrag: euroL(r.amount_override ?? r.amount, L), Zahlung: paymentBlock(r, refNo(s, r.ref_no), s, c => euroL(c, L), L) });
+/** Fußzeile (deutsch; wird beim Versand in die Sprache der Instanz übersetzt – der Text der Orga davor ist mit keep geschützt) */
+const footer = (con: ConRow, origin: string) => '\n\n—\n' + keep(con.name) + '\nDu bekommst diese Mail, weil du dich für ' + keep(con.name) + ' angemeldet hast. Deine Anmeldung ansehen oder ändern: über deinen persönlichen Link (aus der Mail mit der Zusage) oder auf der Anmeldeseite mit „Link neu schicken“ (' + origin + '/c/' + con.slug + '/anmeldung).';
 
 /**
  * Warteschlange abarbeiten (alle Cons, wie bei den Einladungen). Vor jeder Mail wird geprüft, ob die Anmeldung noch
@@ -213,7 +215,7 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
       if ((await mailBudget(env)) <= 0) { await done('queued'); break; }
       const s = await withTexts(env, con, await loadRegSettings(env, con), m.origin);
       const first = await env.DB.prepare('SELECT first_name, last_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string; last_name: string }>();
-      const vals = { ...await conVals(env, con, s, m.origin), ...personValues(valsOf(reg, s, first || undefined)) };
+      const L = await defaultLang(env), vals = { ...await conVals(env, con, s, m.origin, L), ...personValues(valsOf(reg, s, first || undefined, L)) };
       try {
         // Zusage/Warteliste: persönlicher Link zum Ansehen, Ändern und Stornieren (eigener Mail-Link, der Link auf dem Gerät bleibt gültig)
         let foot = footer(con, m.origin);
@@ -222,7 +224,7 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
           await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
           foot = '\n\n—\nDeine Anmeldung ansehen, ändern oder stornieren:\n' + m.origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\nDiesen Link bitte nicht weitergeben.';
         }
-        await sendMail(env, reg.email, fillText(m.subject, vals), fillText(m.body, vals) + foot);
+        await sendMail(env, reg.email, keep(fillText(m.subject, vals)), keep(fillText(m.body, vals)) + foot, L); // Text der Orga bleibt, Fußzeile in der Sprache der Instanz
         await done('sent', ', sent_ms = ?, tries = tries + 1', Date.now()); res.sent++;
       } catch (e) {
         console.error('rundmail', e);

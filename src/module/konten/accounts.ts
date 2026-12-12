@@ -10,7 +10,8 @@ import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from '../../totp';
 import { qrSvg } from '../../qr';
-import { cancelText, conDate } from '../../textvars';
+import { cancelText, conDate, euroL } from '../../textvars';
+import { type Lang, defaultLang, keep, langOf } from '../../i18n/i18n';
 
 /**
  * Teilnehmer-Konten (Benutzername + Passwort, optional Zwei-Faktor) – über alle Cons hinweg.
@@ -142,18 +143,19 @@ async function prepareAccess(env: Env, con: ConRow, reg: Reg, origin: string) {
   }
   return out;
 }
-function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof prepareAccess>>, origin: string, greet: string, forwarded: { first: string; email: string }[], storno = '') {
+/** Zugangs-Mail (deutsch; feste Sätze werden beim Versand übersetzt, keep(…) bleibt). */
+function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof prepareAccess>>, origin: string, greet: string, forwarded: { first: string; email: string }[], storno = '', L: Lang = 'de') {
   const paid = reg.paid_ms !== null && (reg.paid_amount ?? reg.amount_override ?? reg.amount) > 0;
-  const lines = people.map(p => '• ' + p.first + ' ' + p.last + ' – auf der Pinnwand: „' + p.display + '“\n' +
-    '  Benutzername: ' + p.username + ' (nur zum Einloggen)\n' +
+  const lines = people.map(p => '• ' + keep(p.first + ' ' + p.last) + ' – auf der Pinnwand: „' + keep(p.display) + '“\n' +
+    '  Benutzername: ' + keep(p.username) + ' (nur zum Einloggen)\n' +
     (p.wishMissed ? (p.hadAccount ? '  Du hast schon ein Konto – es bleibt bei diesem Benutzernamen (ändern: auf der Pinnwand unter „Anmelden & Benachrichtigungen“).\n'
       : '  Dein Wunsch war leider schon vergeben – beim Passwort-Festlegen kannst du den Benutzernamen noch ändern.\n') : '') +
-    (p.link ? '  Passwort festlegen (einmal, 14 Tage gültig): ' + p.link : '  Du hast schon ein Passwort – einfach anmelden.'));
-  return 'Hallo ' + greet + ',\n\n' +
-    (paid ? 'deine Zahlung über ' + euro(reg.paid_amount ?? reg.amount_override ?? reg.amount) + ' für ' + con.name + ' ist angekommen – danke!' : 'deine Anmeldung für ' + con.name + ' ist bestätigt.') + '\n\n' +
-    'Dein Zugang zur Spieltisch-Pinnwand (' + conDate(con) + '):\n\n' + lines.join('\n\n') + '\n\n' +
-    (forwarded.length ? forwarded.map(f => 'Den Zugang für ' + f.first + ' haben wir an ' + f.email + ' geschickt.').join('\n') + '\n\n' : '') +
-    (paid && storno ? 'Falls du doch nicht kommen kannst: ' + storno + '\n\n' : '') +
+    (p.link ? '  Passwort festlegen (einmal, 14 Tage gültig): ' + keep(p.link) : '  Du hast schon ein Passwort – einfach anmelden.'));
+  return 'Hallo ' + keep(greet) + ',\n\n' +
+    (paid ? 'deine Zahlung über ' + keep(euroL(reg.paid_amount ?? reg.amount_override ?? reg.amount, L)) + ' für ' + keep(con.name) + ' ist angekommen – danke!' : 'deine Anmeldung für ' + keep(con.name) + ' ist bestätigt.') + '\n\n' +
+    'Dein Zugang zur Spieltisch-Pinnwand (' + keep(conDate(con, L)) + '):\n\n' + lines.join('\n\n') + '\n\n' +
+    (forwarded.length ? forwarded.map(f => 'Den Zugang für ' + keep(f.first) + ' haben wir an ' + keep(f.email) + ' geschickt.').join('\n') + '\n\n' : '') +
+    (paid && storno ? 'Falls du doch nicht kommen kannst: ' + keep(storno) + '\n\n' : '') +
     'Pinnwand: ' + origin + '/c/' + con.slug + '\nDort unten „Anmelden & Benachrichtigungen“ › „Mit Benutzername anmelden“. Das Handy bleibt angemeldet – auch für künftige Cons.\n\n' +
     '—\nDein Zugang bleibt für künftige Cons bestehen, bis du ihn löschst: auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“, oder die Orga bitten.';
 }
@@ -195,8 +197,9 @@ export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: strin
       const people = await prepareAccess(env, con, g, base);
       const own = people.filter(p => p.email && p.email !== g.email.toLowerCase() && EMAIL.test(p.email)), main = people.filter(p => !own.includes(p));
       if ((await mailBudget(env)) <= 0) { await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run(); break; }
-      await sendMail(env, g.email, 'Dein Zugang zur Pinnwand: ' + con.name, accessText(con, g, main, base, main[0]?.first || people[0]?.first || '', own.map(p => ({ first: p.first, email: p.email! })), cancelText(await loadRegSettings(env, con))));
-      for (const p of own) if ((await mailBudget(env)) > 0) await sendMail(env, p.email!, 'Dein Zugang zur Pinnwand: ' + con.name, accessText(con, g, [p], base, p.first, []));
+      const L = await defaultLang(env); // Zugang kommt nach Zahlung bzw. Zusage der Orga: Sprache der Instanz
+      await sendMail(env, g.email, 'Dein Zugang zur Pinnwand: ' + keep(con.name), accessText(con, g, main, base, main[0]?.first || people[0]?.first || '', own.map(p => ({ first: p.first, email: p.email! })), cancelText(await loadRegSettings(env, con), L), L), L);
+      for (const p of own) if ((await mailBudget(env)) > 0) await sendMail(env, p.email!, 'Dein Zugang zur Pinnwand: ' + keep(con.name), accessText(con, g, [p], base, p.first, [], '', L), L);
       await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ?').bind(Date.now(), g.id).run();
       res.sent++;
     } catch (e) {
@@ -259,8 +262,8 @@ export async function accessReset(req: Request, env: Env, con: ConRow, registran
   const origin = new URL(req.url).origin, link = await newSetupLink(env, a, origin, con.slug);
   let mailed = false;
   if ((await mailCfg(env)) && (await mailBudget(env)) > 0) {
-    await sendMail(env, a.email, 'Neuer Zugang zur Pinnwand: ' + con.name, 'Hallo ' + a.first_name + ',\n\ndie Orga hat deinen Pinnwand-Zugang zurückgesetzt.\n\nBenutzername: ' + a.username +
-      '\nNeues Passwort festlegen (einmal, 14 Tage gültig): ' + link + '\n\n—\nWar das nicht abgesprochen? Bitte bei der Orga melden.');
+    await sendMail(env, a.email, 'Neuer Zugang zur Pinnwand: ' + keep(con.name), 'Hallo ' + keep(a.first_name) + ',\n\ndie Orga hat deinen Pinnwand-Zugang zurückgesetzt.\n\nBenutzername: ' + keep(a.username) +
+      '\nNeues Passwort festlegen (einmal, 14 Tage gültig): ' + keep(link) + '\n\n—\nWar das nicht abgesprochen? Bitte bei der Orga melden.', await defaultLang(env));
     mailed = true;
   }
   return json({ ok: true, mailed, username: a.username, link });
@@ -419,8 +422,8 @@ export async function accountForgot(req: Request, env: Env, con: ConRow) {
   const a = user ? await env.DB.prepare('SELECT * FROM accounts WHERE username = ?').bind(user).first<AccountRow>() : null;
   if (a && (await mailBudget(env)) > 0) {
     const link = await newSetupLink(env, a, new URL(req.url).origin, con.slug);
-    await sendMail(env, a.email, 'Passwort festlegen: Pinnwand ' + con.name, 'Hallo ' + a.first_name + ',\n\nhier kannst du ein neues Passwort für die Pinnwand festlegen (einmal, 14 Tage gültig):\n' + link +
-      '\n\nBenutzername: ' + a.username + '\n\n—\nDas warst du nicht? Dann einfach ignorieren – dein bisheriges Passwort gilt weiter.');
+    await sendMail(env, a.email, 'Passwort festlegen: Pinnwand ' + keep(con.name), 'Hallo ' + keep(a.first_name) + ',\n\nhier kannst du ein neues Passwort für die Pinnwand festlegen (einmal, 14 Tage gültig):\n' + link +
+      '\n\nBenutzername: ' + keep(a.username) + '\n\n—\nDas warst du nicht? Dann einfach ignorieren – dein bisheriges Passwort gilt weiter.', await langOf(req, env));
   }
   return json({ ok: true, message: msg });
 }
@@ -541,7 +544,7 @@ export async function adminAccountReset(env: Env, id: unknown, origin: string) {
   const link = await newSetupLink(env, a, origin, c.slug);
   let mailed = false;
   if ((await mailCfg(env)) && (await mailBudget(env)) > 0) {
-    await sendMail(env, a.email, 'Neuer Zugang zur Pinnwand', 'Hallo ' + a.first_name + ',\n\ndein Pinnwand-Zugang wurde zurückgesetzt.\n\nBenutzername: ' + a.username + '\nNeues Passwort festlegen (einmal, 14 Tage gültig): ' + link + '\n\n—\nWar das nicht abgesprochen? Bitte bei der Orga melden.');
+    await sendMail(env, a.email, 'Neuer Zugang zur Pinnwand', 'Hallo ' + keep(a.first_name) + ',\n\ndein Pinnwand-Zugang wurde zurückgesetzt.\n\nBenutzername: ' + keep(a.username) + '\nNeues Passwort festlegen (einmal, 14 Tage gültig): ' + keep(link) + '\n\n—\nWar das nicht abgesprochen? Bitte bei der Orga melden.', await defaultLang(env));
     mailed = true;
   }
   return json({ ok: true, mailed, link, username: a.username });

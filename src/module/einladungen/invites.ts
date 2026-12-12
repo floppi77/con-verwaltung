@@ -11,6 +11,7 @@ import { logSystem } from '../protokoll/protokoll';
 import { modulesOf } from '../../modulkatalog';
 import { checkLock, clientIp, recordFail } from '../../lock';
 import { checkTexts, conVals, fillText, personValues, withTexts } from '../../textvars';
+import { type Lang, defaultLang, keep, langOf, mailT } from '../../i18n/i18n';
 
 /**
  * Phase 9d: Einladungen an Teilnehmende früherer Cons.
@@ -166,8 +167,9 @@ export async function processInvites(env: Env, max = INVITE_BATCH): Promise<{ se
     if (!con || (await mailBudget(env)) <= 0) { await done('queued'); break; }
     const token = randomToken();
     try {
-      const m = inv.subject ? await letterText(env, con, inv, token) : { subject: 'Einladung: ' + con.name, text: await inviteText(env, con, inv, token) };
-      await sendMail(env, inv.email, m.subject, m.text);
+      const L = await defaultLang(env); // Einladungen: Sprache der Instanz (Texte der Orga bleiben)
+      const m = inv.subject ? await letterText(env, con, inv, token) : { subject: 'Einladung: ' + keep(con.name), text: await inviteText(env, con, inv, token, L) };
+      await sendMail(env, inv.email, m.subject, m.text, L);
       await done('sent', ', token_hash = ?, sent_ms = ?, tries = tries + 1', await sha256Hex(token), Date.now()); res.sent++;
     } catch (e) {
       console.error('invite', e);
@@ -230,7 +232,8 @@ export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.
       // Links aus früheren Erinnerungen bleiben gültig: Prüfwerte mit Leerzeichen getrennt
       await env.DB.prepare("UPDATE invites SET remind_hash = TRIM(COALESCE(remind_hash, '') || ' ' || ?) WHERE id = ?").bind(await sha256Hex(token), inv.id).run();
       try {
-        await sendMail(env, inv.email, 'Erinnerung: Anmeldung für ' + con.name, reminderText(con, inv, token, whenText(pub, con.time_zone), last));
+        const L = await defaultLang(env);
+        await sendMail(env, inv.email, 'Erinnerung: Anmeldung für ' + keep(con.name), reminderText(con, inv, token, whenText(pub, con.time_zone, L), last, L), L);
         res.sent++; room--;
       } catch (e) {
         console.error('Erinnerung', e);
@@ -242,11 +245,12 @@ export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.
   }
   return res;
 }
-function reminderText(con: ConRow, inv: Record<string, any>, token: string, pubText: string, last = true) {
+/** Erinnerung (deutsch; feste Sätze werden beim Versand übersetzt, keep(…) bleibt). */
+function reminderText(con: ConRow, inv: Record<string, any>, token: string, pubText: string, last = true, L: Lang = 'de') {
   const p = JSON.parse(inv.persons || '[]')[0] || {}, base = inv.origin + '/c/' + con.slug + '/anmeldung';
-  return 'Hallo' + (p.firstName ? ' ' + p.firstName : '') + ',\n\n' +
-    'du bist zu ' + con.name + ' (' + dTxt(con.first_day) + (con.last_day !== con.first_day ? ' bis ' + dTxt(con.last_day) : '') + ') eingeladen, hast dich aber noch nicht angemeldet.\n\n' +
-    'Bis ' + pubText + ' ist die Anmeldung nur für Eingeladene offen. Danach können sich alle anmelden, und die restlichen Plätze werden frei vergeben.\n\n' +
+  return 'Hallo' + (p.firstName ? ' ' + keep(p.firstName) : '') + ',\n\n' +
+    'du bist zu ' + keep(con.name) + ' (' + keep(dTxt(con.first_day, L) + (con.last_day !== con.first_day ? (L === 'en' ? ' to ' : ' bis ') + dTxt(con.last_day, L) : '')) + ') eingeladen, hast dich aber noch nicht angemeldet.\n\n' +
+    'Bis ' + keep(pubText) + ' ist die Anmeldung nur für Eingeladene offen. Danach können sich alle anmelden, und die restlichen Plätze werden frei vergeben.\n\n' +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
     (inv.helper ? HELPER_LINE + '\n\n' : '') + (last ? 'Du kannst diesmal nicht? Dann einfach diese Mail ignorieren – wir erinnern dich nicht noch einmal.\n\n'
       : 'Du kannst diesmal nicht? Dann einfach diese Mail ignorieren – kurz bevor die Anmeldung für alle öffnet, erinnern wir dich noch einmal.\n\n') +
@@ -265,19 +269,19 @@ function letter(b: Record<string, unknown>) {
 async function letterText(env: Env, con: ConRow, inv: Record<string, any>, token: string) {
   const p = JSON.parse(inv.persons || '[]')[0] || {}, base = inv.origin + '/c/' + con.slug + '/anmeldung';
   const vals = { ...await conVals(env, con, await loadRegSettings(env, con), inv.origin), ...personValues({ Vorname: p.firstName, Nachname: p.lastName }) };
-  return { subject: fillText(inv.subject, vals), text: fillText(inv.message, vals) + '\n\n' + (inv.helper ? HELPER_LINE + '\n\n' : '') +
+  return { subject: keep(fillText(inv.subject, vals)), text: keep(fillText(inv.message, vals)) + '\n\n' + (inv.helper ? HELPER_LINE + '\n\n' : '') +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
     '—\nDu bekommst diese Mail, weil du bei einer unserer Cons dabei warst oder die Orga dich eingeladen hat. Keine Einladungen mehr: ' + base + '#abmelden=' + token };
 }
-const dTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-async function inviteText(env: Env, con: ConRow, inv: Record<string, any>, token: string) {
+const dTxt = (d: string, L: Lang = 'de') => new Date(d + 'T12:00:00Z').toLocaleDateString(L === 'en' ? 'en-GB' : 'de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+async function inviteText(env: Env, con: ConRow, inv: Record<string, any>, token: string, L: Lang = 'de') {
   const s = await withTexts(env, con, await loadRegSettings(env, con), inv.origin), p = JSON.parse(inv.persons || '[]')[0] || {};
   const base = inv.origin + '/c/' + con.slug + '/anmeldung';
   const info = s.infoText ? (s.infoText.length > 700 ? s.infoText.slice(0, 700).replace(/\s+\S*$/, '') + ' …' : s.infoText) : '';
-  return 'Hallo' + (p.firstName ? ' ' + p.firstName : '') + ',\n\n' +
-    (inv.message ? inv.message + '\n\n' : 'du warst bei einer unserer Cons dabei – deshalb laden wir dich herzlich ein:\n\n') +
-    con.name + '\n' + dTxt(con.first_day) + (con.last_day !== con.first_day ? ' bis ' + dTxt(con.last_day) : '') + '\n\n' +
-    (info ? info + '\n\n' : '') + (inv.helper ? HELPER_LINE + '\n\n' : '') +
+  return 'Hallo' + (p.firstName ? ' ' + keep(p.firstName) : '') + ',\n\n' +
+    (inv.message ? keep(inv.message) + '\n\n' : 'du warst bei einer unserer Cons dabei – deshalb laden wir dich herzlich ein:\n\n') +
+    keep(con.name) + '\n' + keep(dTxt(con.first_day, L) + (con.last_day !== con.first_day ? (L === 'en' ? ' to ' : ' bis ') + dTxt(con.last_day, L) : '')) + '\n\n' +
+    (info ? keep(info) + '\n\n' : '') + (inv.helper ? HELPER_LINE + '\n\n' : '') +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
     '—\nDu bekommst diese Mail, weil du bei der Anmeldung „zu künftigen Cons einladen“ angehakt hast. Keine Einladungen mehr: ' + base + '#abmelden=' + token;
 }
@@ -291,7 +295,7 @@ export async function invitePreview(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req), { subject, message } = letter(b), ex = (b.example || {}) as Record<string, unknown>;
   const firstName = line(ex.firstName, 60, 'den Vornamen', false) || 'Anna', lastName = line(ex.lastName, 60, 'den Nachnamen', false) || (ex.firstName ? '' : 'Beispiel');
   const inv = { persons: JSON.stringify([{ firstName, lastName }]), subject, message, helper: b.helper === true ? 1 : 0, origin: new URL(req.url).origin };
-  const m = await letterText(env, con, inv, 'TOKEN');
+  const L = await defaultLang(env), m0 = await letterText(env, con, inv, 'TOKEN'), m = { subject: mailT(m0.subject, L), text: mailT(m0.text, L) }; // so, wie sie ankommt
   return json({ subject: m.subject, text: m.text.replace(/\S*#i=TOKEN/g, '<hier steht der persönliche Einladungslink>').replace(/\S*#abmelden=TOKEN/g, '<hier steht der persönliche Abmeldelink>'), to: firstName + (lastName ? ' ' + lastName : '') });
 }
 
@@ -379,12 +383,12 @@ export async function inviteResend(req: Request, env: Env, con: ConRow) {
   if (!inv || !(await mailCfg(env)) || (await mailBudget(env)) <= 0) return done;
   const token = randomToken(), origin = new URL(req.url).origin, base = origin + '/c/' + con.slug + '/anmeldung';
   const p = JSON.parse(inv.persons || '[]')[0] || {};
-  const text = 'Hallo' + (p.firstName ? ' ' + p.firstName : '') + ',\n\nhier ist dein Einladungslink für ' + con.name + ' noch einmal:\n' + base + '#i=' + token + '\n\n' +
+  const text = 'Hallo' + (p.firstName ? ' ' + keep(p.firstName) : '') + ',\n\nhier ist dein Einladungslink für ' + keep(con.name) + ' noch einmal:\n' + base + '#i=' + token + '\n\n' +
     (inv.helper ? HELPER_LINE + '\n\n' : '') + 'Ein früherer Einladungslink gilt jetzt nicht mehr. Du hast das nicht angefordert? Dann kannst du diese Mail einfach ignorieren.\n\n' +
     '—\nKeine Einladungen mehr: ' + base + '#abmelden=' + token;
   await env.DB.prepare("UPDATE invites SET token_hash = ?, remind_hash = NULL, status = CASE WHEN status = 'failed' THEN 'sent' ELSE status END, sent_ms = COALESCE(sent_ms, ?) WHERE id = ?")
     .bind(await sha256Hex(token), Date.now(), inv.id).run();
-  const job = sendMail(env, email, 'Dein Einladungslink: ' + con.name, text).catch(e => console.error('Einladung neu', e));
+  const job = sendMail(env, email, 'Dein Einladungslink: ' + keep(con.name), text, await langOf(req, env)).catch(e => console.error('Einladung neu', e));
   if (env.CTX) env.CTX.waitUntil(job); else await job;
   return done;
 }

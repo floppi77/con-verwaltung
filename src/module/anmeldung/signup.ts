@@ -11,6 +11,7 @@ import { randomToken, sha256Hex } from '../../crypto';
 import { checkLock, clientIp, recordFail } from '../../lock';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 import { whenText, zonedMs } from '../../tz';
+import { type Lang, keep, langOf, tf } from '../../i18n/i18n';
 import { withTexts } from '../../textvars';
 import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
@@ -324,27 +325,30 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string) {
 }
 
 /* ---------- Mail ---------- */
-async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, origin: string, kind: 'neu' | 'link' | 'geaendert' | 'storniert') {
+async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, origin: string, kind: 'neu' | 'link' | 'geaendert' | 'storniert', L: Lang = 'de') {
   if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
-  const v = await view(env, con, reg, origin), link = origin + '/c/' + con.slug + '/anmeldung#t=' + token;
+  // Feste Sätze werden beim Versand übersetzt (sendMail … L); keep(…) = Inhalt von Menschen, bleibt wie er ist
+  const v = await view(env, con, reg, origin), link = origin + '/c/' + con.slug + '/anmeldung#t=' + token, cn = keep(con.name);
+  const day = (d: string) => L === 'en' ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : dayTxt(d);
   const st = v.status === 'confirmed' ? 'Du bist angemeldet.' : v.status === 'waitlist' ? 'Du stehst auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.'
     : v.status === 'pending' ? 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.' : 'Diese Anmeldung ist storniert.';
-  const people = v.persons.map(p => '• ' + p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') + ': ' +
-    (p.stay === 'night' ? p.typeName + ', ' + p.days.length + (p.days.length === 1 ? ' Nacht' : ' Nächte') : 'Tagesgast, ' + p.days.map(dayTxt).join(', ')) +
-    (p.meals ? ', mit Essen' : '') + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') + (p.minor ? ', unter 18 – Aufsicht: ' + p.guardian : '')).join('\n');
-  const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\nBetrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + v.paymentText : '') +
-    (v.cancelPolicy ? '\n\n' + v.cancelPolicy.text : '') : '';
+  const people = v.persons.map(p => '• ' + keep(p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '')) + ': ' +
+    [p.stay === 'night' ? p.typeName : tf('Tagesgast', L), p.stay === 'night' ? tf(p.days.length === 1 ? '{*} Nacht' : '{*} Nächte', L, p.days.length) : p.days.map(day).join(', '),
+      p.meals ? tf('mit Essen', L) : '', DIET[p.diet] ? tf(DIET[p.diet], L) : '', p.minor ? tf('unter 18 – Aufsicht: {*}', L, p.guardian) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
+  const pol = v.cancelPolicy ? 'Stornierung bis ' + v.cancelPolicy.untilText + ' kostenfrei.' + (v.cancelPolicy.note ? '\n' + keep(v.cancelPolicy.note) : '') : '';
+  const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\nBetrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + keep(v.paymentText) : '') +
+    (pol ? '\n\n' + pol : '') : '';
   if (kind === 'storniert') {
-    const body = 'Hallo ' + v.persons[0].firstName + ',\n\ndeine Anmeldung ' + v.ref + ' für ' + con.name + ' ist storniert. Dein Platz ist wieder frei.' +
+    const body = 'Hallo ' + keep(v.persons[0].firstName) + ',\n\ndeine Anmeldung ' + v.ref + ' für ' + cn + ' ist storniert. Dein Platz ist wieder frei.' +
       (v.refund ? '\n\n' + v.refund.text : '') + '\n\nDas warst nicht du? Dann melde dich bitte bei der Orga.';
-    try { await sendMail(env, reg.email, 'Anmeldung storniert – ' + con.name, body); return true; } catch (e) { console.error('mail', e); return false; }
+    try { await sendMail(env, reg.email, 'Anmeldung storniert – ' + cn, body, L); return true; } catch (e) { console.error('mail', e); return false; }
   }
   const head = kind === 'link' ? 'hier ist dein Link zu deiner Anmeldung.' : kind === 'geaendert' ? 'deine Anmeldung wurde geändert.' : 'danke für deine Anmeldung!';
   // Neu und noch nicht entschieden: reine Eingangsbestätigung – ohne Link und ohne Zahlungsinfos
   const plain = kind === 'neu' && v.status === 'pending';
-  const body = 'Hallo ' + v.persons[0].firstName + ',\n\n' + head + '\n\n' + st + '\n\nAnmeldung ' + v.ref + ':\n' + people + (plain ? '' : pay +
+  const body = 'Hallo ' + keep(v.persons[0].firstName) + ',\n\n' + head + '\n\n' + st + '\n\nAnmeldung ' + v.ref + ':\n' + people + (plain ? '' : pay +
     '\n\nAnsehen, ändern oder stornieren (bis ' + v.editUntilText + '):\n' + link + '\n\nDiesen Link bitte nicht weitergeben – wer ihn hat, kann die Anmeldung ändern.');
-  try { await sendMail(env, reg.email, (kind === 'link' ? 'Deine Anmeldung – ' : plain ? 'Anmeldung eingegangen – ' : 'Anmeldung ' + v.ref + ' – ') + con.name, body); return true; }
+  try { await sendMail(env, reg.email, (kind === 'link' ? 'Deine Anmeldung – ' : plain ? 'Anmeldung eingegangen – ' : 'Anmeldung ' + v.ref + ' – ') + cn, body, L); return true; }
   catch (e) { console.error('mail', e); return false; }
 }
 const later = (env: Env, job: Promise<unknown>) => { if (env.CTX) env.CTX.waitUntil(job); else return job; };
@@ -427,7 +431,7 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   ]);
   const reg = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(id).first<RegRow>())!;
   const mailReady = !!(await mailCfg(env));
-  later(env, confirmMail(env, con, reg, token, new URL(req.url).origin, 'neu'));
+  later(env, confirmMail(env, con, reg, token, new URL(req.url).origin, 'neu', await langOf(req, env)));
   if (status === 'confirmed' && (amount === 0 || helper)) await kickAccess(env, new URL(req.url).origin); // kostenlos: Zugang gleich
   return json({ ok: true, token, status, ref: refText(s, reg.ref_no), mailReady }, 201);
 }
@@ -534,7 +538,7 @@ export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
   ]);
   const done = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
   await reauthLive(env, [con.id]); // Pinnwand-Zugang endet: Live-Verbindungen neu prüfen
-  later(env, confirmMail(env, con, done, '', new URL(req.url).origin, 'storniert')); // Bestätigung, mit dem Satz zur Rückzahlung
+  later(env, confirmMail(env, con, done, '', new URL(req.url).origin, 'storniert', await langOf(req, env))); // Bestätigung, mit dem Satz zur Rückzahlung
   return json(await view(env, con, done, new URL(req.url).origin));
 }
 
@@ -569,7 +573,7 @@ export async function resendLink(req: Request, env: Env, con: ConRow, url: URL) 
   if (!reg || !(await mailCfg(env))) return done;
   const token = randomToken();
   await env.DB.prepare('UPDATE registrations SET token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
-  await later(env, confirmMail(env, con, reg, token, url.origin, 'link'));
+  await later(env, confirmMail(env, con, reg, token, url.origin, 'link', await langOf(req, env)));
   return done;
 }
 

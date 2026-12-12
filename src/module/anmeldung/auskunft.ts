@@ -6,6 +6,7 @@ import { conDate, refNo, withTexts } from '../../textvars';
 import { euro, loadRegSettings } from './registration';
 import { GENDER, SMOKER } from './regadmin';
 import { MEALS, signupPolls } from '../essen/meals';
+import { defaultLang } from '../../i18n/i18n';
 
 /*
  * Datenauskunft nach Art. 15 DSGVO: alles, was die Con-Verwaltung zu einer Person gespeichert hat, als Text –
@@ -217,6 +218,6 @@ export async function dataReportSend(req: Request, env: Env, con: ConRow, regId:
   const b = await readBody(req), r = await build(req, env, con, regId, b.to);
   if (!(await mailCfg(env))) fail(409, 'Der E-Mail-Versand ist noch nicht eingerichtet.');
   if ((await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
-  await sendMail(env, r.to, r.subject, r.text);
+  await sendMail(env, r.to, r.subject, r.text, await defaultLang(env)); // feste Bezeichnungen in der Sprache der Instanz
   return json({ ok: true, to: r.to });
 }

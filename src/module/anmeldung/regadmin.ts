@@ -9,8 +9,9 @@ import { randomToken, sha256Hex } from '../../crypto';
 import { mailBudget, mailCfg, sendMail } from '../../mail';
 import { datePlus, whenText } from '../../tz';
 import { cents, euro, loadRegSettings, mealRule, registrationCost, tariffEffect } from './registration';
-import { cancelText, withTexts } from '../../textvars';
+import { cancelText, euroL, withTexts } from '../../textvars';
 import { cancelFreeNow, cancelPolicy, refundOf } from './signup';
+import { defaultLang, keep } from '../../i18n/i18n';
 
 /**
  * Phase 9c: Anmeldungen verwalten (nur Orga) – Liste mit Summen, Status (Nachrücken wählt die Orga, Ghosten),
@@ -114,11 +115,13 @@ async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string) {
   await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
   const first = (await env.DB.prepare('SELECT first_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string }>())?.first_name || '';
   const amount = reg.amount_override ?? reg.amount, ref = refOf(s.refPrefix, reg.ref_no);
-  const body = 'Hallo ' + first + ',\n\ngute Nachricht: ' + (reg.status === 'pending' ? 'Du bist bei „' + con.name + '“ dabei' : 'Für „' + con.name + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
+  // Von der Orga ausgelöst: Sprache der Instanz; feste Sätze werden beim Versand übersetzt, keep(…) bleibt
+  const L = await defaultLang(env), cn = keep(con.name);
+  const body = 'Hallo ' + keep(first) + ',\n\n' + (reg.status === 'pending' ? 'gute Nachricht: Du bist bei „' + cn + '“ dabei' : 'gute Nachricht: Für „' + cn + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
     (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : '') +
-    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + euro(amount) + '\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + s.paymentText : '') + (cancelText(s) ? '\n\n' + cancelText(s) : '') : '') +
+    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + '\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + keep(s.paymentText) : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
     '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';
-  try { await sendMail(env, reg.email, 'Du bist dabei – ' + con.name, body); return true; } catch (e) { console.error('mail', e); return false; }
+  try { await sendMail(env, reg.email, 'Du bist dabei – ' + cn, body, L); return true; } catch (e) { console.error('mail', e); return false; }
 }
 
 /** Orga ändert eine Anmeldung: Status, bezahlt, Betrag, Bemerkung. Nachrücken nur hier – nie automatisch. */
