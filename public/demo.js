@@ -30,8 +30,6 @@
   document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]').forEach(l => { const v = SWAP[l.getAttribute('href')]; if (v) l.setAttribute('href', v); });
   document.querySelectorAll('img[src="/logo.svg"], img[src="/icon.svg"]').forEach(i => { i.src = SWAP[i.getAttribute('src')]; });
 
-  let me = { admin: false };
-  if (tok()) { try { me = await get('admin/me', { headers: auth() }); } catch { /* egal */ } }
   const when = ms => new Date(ms).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
   async function outbox() {
@@ -56,6 +54,13 @@
     } catch (e) { alert(e.message); b.disabled = false; }
   }
 
+  // Leiste je nach Rolle; nach An- oder Abmelden ohne Neuladen neu aufbauen (Ereignis „cv-admin“ aus app.js/con-api.js, „storage“ aus anderen Tabs)
+  let shown = null, run = 0;
+  async function build() {
+  const mine = ++run;
+  let me = { admin: false };
+  if (tok()) { try { me = await get('admin/me', { headers: auth() }); } catch { /* egal */ } }
+  if (mine !== run) return;
   const bar = el('div', { class: 'demo-bar', role: 'note' },
     el('span', { class: 'demo-txt' }, el('b', { text: '🧪 Demo' }), ' – alles hier ist öffentlich und wird jede Nacht zurückgesetzt. Bitte keine echten Daten eingeben. Mails gehen nicht raus.'));
   if (!me.admin) {
@@ -78,5 +83,11 @@
       bar.append(b);
     }
   }
-  document.body.prepend(bar);
+  if (mine !== run) return;
+  if (shown && shown.isConnected) shown.replaceWith(bar); else document.body.prepend(bar);
+  shown = bar;
+  }
+  await build();
+  addEventListener('cv-admin', build);
+  addEventListener('storage', e => { if (e.key === KEY || e.key == null) build(); });
 })();

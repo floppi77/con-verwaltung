@@ -4,7 +4,7 @@
 'use strict';
 window.createConBackend = function (slug, opts) {
   const API = '/api/c/' + encodeURIComponent(slug) + '/';
-  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* privat */ } } };
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* privat */ } if (k === 'cv.adminToken') dispatchEvent(new Event('cv-admin')); } };
   const KEY_PEOPLE = 'cv.' + slug + '.people', KEY_ORGA = 'cv.' + slug + '.orgaSession';
   const nameKey = s => { const n = String(s || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-DE').normalize('NFKD').replace(/[̀-ͯ]/g, ''); return n.replace(/[^\p{L}\p{N}]+/gu, '') || n; };
   /** Eigene Personen auf diesem Gerät: {nameKey: {token, id, name, nickname}} */

@@ -524,7 +524,7 @@
     (modCall('essen', 'cards') || []).forEach(c => list.append(c)); // Modul „Essen“: Essensabfragen
     if (!data.length) { if (!conOver) list.append(emptyState(dayAll.length > 0)); return; }
 
-    // Je volle Stunde eine Gruppe: 17:00 und 17:30 stehen unter „17:00 Uhr“ (jede Karte zeigt ihre eigene Startzeit)
+    // Je volle Stunde eine Gruppe: 17:00 und 17:30 stehen unter „ab 17:00 Uhr“ (jede Karte zeigt ihre eigene Startzeit)
     const groups = new Map();
     // Dauerspiele stehen gesammelt oben („Über mehrere Tage“)
     data.forEach(t => { const k = (isOver(t) ? 'x ' : '') + (t.dauer ? 'dauer' : (all ? t.tag+' ' : '')+hourOf(t)); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); });
@@ -536,7 +536,7 @@
         list.append(el('div', 'past-h', n === 1 ? 'Vorbei · 1 Partie' : 'Vorbei · ' + n + ' Partien'));
       }
       const g = el('section', t0Multi(items) ? 'group multi' : 'group'), t0 = items[0];
-      const h = el('h2','group-h'); h.append(el('span','t', t0.dauer ? 'Über mehrere Tage' : (all ? DAYS[t0.tag]+', ' : '')+hourOf(t0)+' Uhr'));
+      const h = el('h2','group-h'); h.append(el('span','t', t0.dauer ? 'Über mehrere Tage' : (all ? DAYS[t0.tag]+', ' : '')+'ab '+hourOf(t0)+' Uhr'));
       const end = Math.max(...items.map(endOf)); // Gruppe gilt als beendet, wenn alle ihre Partien vorbei sind
       const r = rel(items[0].startMs, end); const rs = el('span','rel '+r.cls, r.txt); rs.dataset.ms = items[0].startMs; rs.dataset.end = end; h.append(rs);
       const grid = el('div','cards'); items.forEach(t => grid.append(card(t)));
@@ -1076,7 +1076,7 @@
   // Vor Con-Beginn: Tische ansehen/eröffnen ja, anmelden nein (Orga ausgenommen).
   const signupLater = () => !adminKey && !!eventInfo && eventInfo.nurCon !== false && Number(eventInfo.startMs) > Date.now();
   const whenTxt = ms => { const p = berlinParts(ms); return SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '., ' + p.hour + ':' + p.minute + ' Uhr'; };
-  function openNew(){
+  function openNew(fromCopy){
     if (!loaded) { toast('Die Pinnwand lädt noch – einen Moment, dann geht es.', true); return; } // sonst stimmen Tage und Räume noch nicht
     if (needLogin()) return;
     if (!adminKey && eventInfo && Number(eventInfo.tablesFromMs) > Date.now()) { toast('Tische können ab ' + whenTxt(eventInfo.tablesFromMs) + ' eröffnet werden.', true, 6000); return; }
@@ -1087,12 +1087,13 @@
     $('multi').checked = false; $('bis-tag').value = dayKeys[dayKeys.length - 1]; $('bis-uhrzeit').value = '18:00'; syncMulti(); fillSpots('');
     applyNameMode(); prefillWho('ersteller', defaultName()); $('creator-fields').hidden = false; $('erstellerpin').value = ''; $('erstellernick').value = ''; syncPinField('ersteller', 'ersteller-pin-f'); $('creator-comment').hidden = false;
     $('modal-title').textContent = 'Spieltisch eröffnen'; $('save').textContent = 'Tisch eröffnen'; $('modal-error').textContent = '';
-    syncClash(); $('modal').showModal(); growDesc(); centerSelectedQuick(); $('spiel').focus({preventScroll:true});
+    if (fromCopy !== true) restoreDraft();
+    syncClash(); showTableModal(); growDesc(); centerSelectedQuick(); $('spiel').focus({preventScroll:true});
   }
   // Neuer Tisch mit den Mitspielern eines bestehenden Tisches (z. B. „noch eine Runde, anderes Spiel“)
   let copyFrom = null, copyNote = '';
   function openCopy(t){
-    openNew(); if (!$('modal').open) return;
+    openNew(true); if (!$('modal').open) return;
     copyFrom = t.id;
     const end = berlinParts(endOf(t)), mins = +end.hour * 60 + +end.minute, next = Math.ceil(mins / 30) * 30;
     const clock = next >= 24 * 60 ? '24:00' : String(Math.floor(next / 60)).padStart(2, '0') + ':' + String(next % 60).padStart(2, '0');
@@ -1112,8 +1113,33 @@
     $('multi').checked = !!t.dauer; if (t.dauer) { $('bis-tag').value = t.bisTag; $('bis-uhrzeit').value = t.bisUhrzeit; } syncMulti();
     fillSpots(t.tisch || ''); $('beschreibung').value = t.beschreibung || ''; EXTRAS.forEach(k => { $(k).value = t[k] || ''; }); $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
     $('modal-title').textContent = 'Spieltisch bearbeiten'; $('save').textContent = 'Änderungen speichern'; $('modal-error').textContent = '';
-    syncClash(); $('modal').showModal(); growDesc(); centerSelectedQuick();
+    syncClash(); showTableModal(); growDesc(); centerSelectedQuick();
   }
+  // Entwurf eines neuen Tisches: bleibt in diesem Tab erhalten (Schließen, Browser-Zurück, Neuladen), bis der Tisch eröffnet ist.
+  const KEY_DRAFT = KP + 'tableDraft', DRAFT_FIELDS = ['spiel', 'beschreibung', 'kommentar', ...EXTRAS];
+  function saveDraft(){
+    if (editing || copyFrom) return;
+    const d = {}; DRAFT_FIELDS.forEach(k => { const v = $(k).value; if (v && v.trim()) d[k] = v; });
+    try { Object.keys(d).length ? sessionStorage.setItem(KEY_DRAFT, JSON.stringify({ at: Date.now(), d })) : sessionStorage.removeItem(KEY_DRAFT); } catch (_) {}
+  }
+  function restoreDraft(){
+    let x = null; try { x = JSON.parse(sessionStorage.getItem(KEY_DRAFT) || 'null'); } catch (_) {}
+    if (!x || !x.d || Date.now() - Number(x.at) > 12 * 3600e3) return;
+    DRAFT_FIELDS.forEach(k => { if (typeof x.d[k] === 'string') $(k).value = x.d[k]; });
+  }
+  const dropDraft = () => { try { sessionStorage.removeItem(KEY_DRAFT); } catch (_) {} };
+  $('editform').addEventListener('input', saveDraft);
+  // Browser-Zurück (auch die Zurück-Taste am Handy) schließt das Formular, statt die Pinnwand zu verlassen.
+  // Ein eigener Verlaufseintrag je geöffnetem Formular; schließt es anders (✕, Esc, Speichern), wird er wieder entfernt.
+  function showTableModal(){
+    $('modal').showModal();
+    try { if (!(history.state && history.state.cvDlg)) history.pushState({ cvDlg: 'modal' }, ''); } catch (_) {}
+  }
+  addEventListener('popstate', () => { if ($('modal').open) $('modal').close(); });
+  $('modal').addEventListener('close', () => {
+    saveDraft();
+    if (history.state && history.state.cvDlg) try { history.back(); } catch (_) {}
+  });
   let joinWait = false;
   function setJoinMode(wait, t){
     joinWait = wait; const m = !!(t && t.mittag);
@@ -2108,7 +2134,7 @@
     try {
       let listed;
       if (editing) listed = await write('editTable', editing, data, auth());
-      else { listed = await write('createTable', data, auth()); ls.set(KEY_NAME, data.ersteller.trim()); rememberPin(data.ersteller); }
+      else { listed = await write('createTable', data, auth()); ls.set(KEY_NAME, data.ersteller.trim()); rememberPin(data.ersteller); $('editform').reset(); if (!copyFrom) dropDraft(); } // geleertes Formular: beim Schließen bleibt kein Entwurf
       const wasNew = !editing;
       active = data.tag; $('modal').close(); await applyList(listed); toast(wasNew ? 'Spieltisch eröffnet' : 'Änderungen gespeichert');
     } catch (e) {

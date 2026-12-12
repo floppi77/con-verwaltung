@@ -6,7 +6,7 @@ import { protokollSection } from './verwaltung-protokoll.js';
 const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender';
 const store = {
   get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
-  set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* privates Fenster */ } },
+  set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* privates Fenster */ } if (k === KEY_ADMIN) dispatchEvent(new Event('cv-admin')); }, // Demo-Leiste zeichnet sich neu
 };
 let status = null, cons = [], adminToken = store.get(KEY_ADMIN), archiveMonths = 0, demoAdmin = false; // demoAdmin: Besucher-Admin der Demo-Instanz (eingeschränkt)
 
