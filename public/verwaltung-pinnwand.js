@@ -114,7 +114,18 @@ export function pinSections(k) {
         help('Neue Partien müssen zwischen Beginn und Ende starten. Eine Stunde nach dem Ende zeigt die Pinnwand „Die Con ist vorbei“ und die Statistik.'),
         // Regeln der Pinnwand („Tische eröffnen ab“, „Mitspielen nur während der Con“) stehen bei der Pinnwand
         k.mods().pinnwand === false ? null : el('p', { class: 'help' }, 'Ab wann Tische eröffnet werden und ob man nur während der Con mitspielen kann, stellst du unter ',
-          el('a', { href: '#raeume', text: 'Pinnwand › Spielräume & Tische' }), ' ein.')));
+          el('a', { href: '#raeume', text: 'Pinnwand › Spielräume & Tische' }), ' ein.')),
+      // Admin: Einstellungen als Vorlage sichern (für „Neue Con“; bleibt, auch wenn diese Con gelöscht wird)
+      k.isAdmin() ? el('div', { class: 'card vw-sec' },
+        el('h3', { text: 'Als Vorlage sichern' }),
+        help('Sichert die Einstellungen dieser Con als eigene Vorlage – ohne Personen, Anmeldungen und Nachrichten. „Neue Con“ bietet sie dann an, auch wenn diese Con längst gelöscht ist. Gleicher Name: Die Vorlage wird mit dem jetzigen Stand überschrieben.'),
+        el('div', { class: 'actions' }, btn('Als Vorlage sichern', 'btn-soft btn-sm', async e => {
+          const name = prompt('Name der Vorlage:', board.con.name);
+          if (!name || !name.trim()) return;
+          e.target.disabled = true;
+          try { const r = await api('orga/vorlage', { name: name.trim() }); toast(r.replaced ? 'Vorlage aktualisiert.' : 'Als Vorlage gesichert.'); }
+          catch (x) { toast(x.message, 6000); } finally { e.target.disabled = false; }
+        }))) : null);
   }
 
   function secLook() {
@@ -1102,7 +1113,7 @@ export function pinSections(k) {
   }
 
   /* ---------- Aushang und Orga-Hinweise (Druck / PDF) ---------- */
-  const druck = { kontakt: '', withKey: false, keyLabel: 'Ausdruck Orga-Hinweise' };
+  const druck = { kontakt: '', withKey: false, keyLabel: 'Ausdruck Orga-Hinweise', loaded: false };
   async function openPrint(kind, b) {
     const w = window.open('', '_blank'); // sofort öffnen (sonst blockiert Safari das Fenster nach dem Laden)
     if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
@@ -1129,8 +1140,11 @@ export function pinSections(k) {
   }
   function secPrint() {
     const wait = need(); if (wait) return wait;
+    // Ansprechpersonen sind gespeichert (auch für Con-Vorlagen): einmal laden, beim Verlassen des Feldes sichern
+    if (!druck.loaded) { druck.loaded = true; api('orga/aushang').then(r => { if (!druck.kontakt) { druck.kontakt = r.kontakt; rerender(); } }).catch(() => {}); }
     const kontakt = input({ max: 80, value: druck.kontakt, ph: 'z. B. Anna, Ben oder Chris', label: 'Ansprechpersonen' });
     kontakt.addEventListener('input', () => { druck.kontakt = kontakt.value; });
+    kontakt.addEventListener('change', () => { api('orga/aushang', { kontakt: kontakt.value }).catch(e => toast(e.message)); });
     const a = btn('Aushang öffnen', 'btn-primary', () => openPrint('aushang', a));
     const o = btn('Orga-Hinweise öffnen', 'btn-primary', () => openPrint('orga', o));
     const label = input({ max: 40, value: druck.keyLabel, label: 'Bezeichnung des Orga-Links' });

@@ -1,5 +1,5 @@
 import { isDemo } from './demo/demo-basis';
-import { defaultRegSettings } from './module/anmeldung/registration';
+import { applyStmts, deleteTemplate, listTemplates, shiftSnapshot, templateSource } from './vorlagen';
 import pkg from '../package.json';
 import type { Env } from './env';
 import { moduleRoute, withModules } from './modules';
@@ -534,32 +534,28 @@ const routes: Record<string, Handler> = {
     return json({ ok: true, months: n });
   },
 
-  /** Neue Con; mit copyFrom (Kürzel einer bestehenden Con) werden Räume, Aussehen und Einstellungen übernommen. */
+  /** Neue Con; mit copyFrom (Kürzel einer bestehenden Con oder 'tpl:<id>' für eine gesicherte Vorlage) kommen die Einstellungen mit,
+   *  Termine um den Abstand der ersten Tage verschoben. dryRun: nur die Vorschau der verschobenen Termine, nichts anlegen. */
   'POST /api/cons': async (req, env) => {
     await requireAdmin(req, env);
     const b = await readBody(req);
     const c = conInput(b);
     const status = b.status === 'active' ? 'active' : 'draft';
-    let src: { id: string; subtitle: string; settings: string } | null = null;
-    if (b.copyFrom) {
-      src = await env.DB.prepare('SELECT id, subtitle, settings FROM cons WHERE slug = ?').bind(String(b.copyFrom)).first();
-      if (!src) throw new ApiError(404, 'Die Vorlage gibt es nicht.');
+    const shifted = b.copyFrom ? shiftSnapshot(await templateSource(env, String(b.copyFrom)), c.firstDay, c.lastDay, 'Europe/Berlin') : null;
+    if (b.dryRun) {
+      if (await env.DB.prepare('SELECT 1 AS x FROM cons WHERE slug = ?').bind(c.slug).first()) throw new ApiError(409, 'Das Kürzel „' + c.slug + '“ ist schon vergeben.');
+      return json({ preview: shifted ? { changes: shifted.changes, dropped: shifted.dropped, offsetDays: shifted.offsetDays } : null });
     }
     const id = crypto.randomUUID(), stmts: D1PreparedStatement[] = [insertCon(env, c, status, id)];
-    if (src) {
-      let s: Record<string, unknown> = {};
-      try { s = JSON.parse(src.settings || '{}'); } catch { /* leer */ }
-      // Zeitangaben, Essenszeiten und Personen gehören zur alten Con; Aussehen, Tischfelder, Namensregel und Module werden übernommen
-      const keep = { signupOnlyDuring: s.signupOnlyDuring, logoUrl: s.logoUrl, faviconUrl: s.faviconUrl, theme: s.theme, tableFields: s.tableFields, ...(s.nameMode === 'nick' ? { nameMode: 'nick' } : {}), ...(s.quickPicks ? { quickPicks: s.quickPicks } : {}), ...(s.modules && typeof s.modules === 'object' ? { modules: s.modules } : {}) };
-      stmts.push(env.DB.prepare('UPDATE cons SET settings = ?, subtitle = CASE WHEN subtitle = \'\' THEN ? ELSE subtitle END WHERE id = ?').bind(JSON.stringify(keep), src.subtitle, id));
-      stmts.push(env.DB.prepare('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) SELECT lower(hex(randomblob(16))), ?, name, name_key, hint, sort FROM rooms WHERE con_id = ?').bind(id, src.id));
-      stmts.push(env.DB.prepare('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort) SELECT lower(hex(randomblob(16))), ?, name, name_key, hint, sort FROM table_spots WHERE con_id = ?').bind(id, src.id));
-      stmts.push(...await copyRegistrationSetup(env, src.id, id, c.slug));
-    }
+    if (shifted) stmts.push(...applyStmts(env, shifted.snap, id, c.slug));
     try { await env.DB.batch(stmts); }
     catch (e) { if (isUniqueError(e)) throw new ApiError(409, 'Das Kürzel „' + c.slug + '“ ist schon vergeben.'); throw e; }
     return json({ ok: true, con: { ...c, status } }, 201);
   },
+
+  /** Gesicherte Con-Vorlagen: Einstellungs-Schnappschuss ohne Personen (bleibt, auch wenn die Con gelöscht wird). Sichern: POST c/<kürzel>/orga/vorlage. */
+  'GET /api/admin/vorlagen': async (req, env) => { await requireAdmin(req, env); return listTemplates(env); },
+  'POST /api/admin/vorlagen/loeschen': async (req, env) => { await requireAdmin(req, env); return deleteTemplate(req, env); },
 
   /** Status: Entwurf (nur Admin/Orga sehen sie), aktiv, archiviert (nur noch ansehen). */
   'POST /api/cons/status': async (req, env) => {
@@ -587,28 +583,6 @@ const routes: Record<string, Handler> = {
     return json({ ok: true });
   },
 };
-
-/** Vorlage: Anmelde-Einstellungen (ohne Termine, Anmeldung aus) und Zimmerarten mit Zimmern übernehmen – keine Anmeldungen. */
-async function copyRegistrationSetup(env: Env, fromId: string, toId: string, slug: string): Promise<D1PreparedStatement[]> {
-  const out: D1PreparedStatement[] = [];
-  const rs = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(fromId).first<{ data: string }>();
-  if (rs) {
-    let d: Record<string, unknown> = {};
-    try { d = JSON.parse(rs.data); } catch { /* leer */ }
-    const copy = { ...d, enabled: false, opensAt: '', closesAt: '', editUntil: '', publicFrom: '', freeCancelUntil: '', access: d.access === 'phase' ? 'invite' : d.access, refPrefix: defaultRegSettings({ slug }).refPrefix, purgedMs: undefined };
-    out.push(env.DB.prepare('INSERT OR REPLACE INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)').bind(toId, JSON.stringify(copy), Date.now()));
-  }
-  const types = (await env.DB.prepare('SELECT * FROM lodging_types WHERE con_id = ?').bind(fromId).all<Record<string, any>>()).results;
-  const rooms = (await env.DB.prepare('SELECT type_id, label, label_key, sort, beds FROM lodgings WHERE con_id = ?').bind(fromId).all<Record<string, any>>()).results;
-  for (const t of types) {
-    const nid = crypto.randomUUID();
-    out.push(env.DB.prepare('INSERT INTO lodging_types (id, con_id, name, short, beds, max_beds, price_night, price_night_meals, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(nid, toId, t.name, t.short, t.beds, t.max_beds ?? null, t.price_night, t.price_night_meals, t.sort));
-    for (const r of rooms.filter(x => x.type_id === t.id))
-      out.push(env.DB.prepare('INSERT INTO lodgings (id, con_id, type_id, label, label_key, sort, beds) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), toId, nid, r.label, r.label_key, r.sort, r.beds ?? null));
-  }
-  return out;
-}
 
 /** Alle Adressen der Instanz (für den Test der Demo-Sperrliste). */
 export const apiRouteKeys = () => Object.keys(routes);

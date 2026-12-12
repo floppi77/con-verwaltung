@@ -1,6 +1,7 @@
 import { exports, env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { defaultRegSettings, mealRule, registrationCost, type CostType, type RegSettings } from '../src/module/anmeldung/registration';
+import { datePlus } from '../src/tz';
 
 const call = async (path: string, body?: unknown, token?: string) => {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
@@ -105,10 +106,10 @@ it('Anmeldung 9a: Einstellungen, Zimmerarten mit Zimmern, nur für die Orga, Vor
   await call(C + 'orga/anmeldung/einstellungen', base, admin);
   expect((await call(C + 'board')).data.rev).toBe(rev);
 
-  // Neue Con aus Vorlage: Einstellungen (ohne Termine, aus) und Zimmer kommen mit, Anmeldungen nicht
+  // Neue Con aus Vorlage: Einstellungen (Termine um 370 Tage verschoben, Anmeldung aus) und Zimmer kommen mit, Anmeldungen nicht
   expect((await call('cons', { name: 'Sommer 27', slug: 'sommer-27', firstDay: day(400), lastDay: day(402), startTime: '14:00', endTime: '13:00', copyFrom: 'sommer-26' }, admin)).status).toBe(201);
   const b = (await call('c/sommer-27/orga/anmeldung', undefined, admin)).data;
-  expect(b.settings).toMatchObject({ enabled: false, opensAt: '', closesAt: '', maxDayGuests: 80, refPrefix: 'SOMMER27', prices: { dayGuest: 3500 } });
+  expect(b.settings).toMatchObject({ enabled: false, opensAt: datePlus(day(1), 370) + ' 10:00', closesAt: datePlus(day(20), 370) + ' 23:59', maxDayGuests: 80, refPrefix: 'SOMMER27', prices: { dayGuest: 3500 } });
   expect(b.lodgingTypes[0].rooms.map((r: any) => r.label)).toEqual(['Haus B 104', 'DZ 2', 'DZ 3', 'DZ 1', 'DZ 4']);
   expect(b.lodgingTypes[0].rooms.every((r: any) => r.occupied === 0)).toBe(true);
   expect(b.counts).toEqual({});

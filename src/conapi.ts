@@ -11,7 +11,7 @@ import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board, buildBoard } from './module/pinnwand/board';
 import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe, peopleList, orgaCreatePerson, resolveName } from './module/pinnwand/people';
 import { addPlayer, createTable, drawGroups, editTable, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './module/pinnwand/tables';
-import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, saveSettings, saveSpots, showOrgaKey } from './orga';
+import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, printContact, saveSettings, saveSpots, showOrgaKey } from './orga';
 import { dmInbox, dmRead, sendDm } from './module/pinnwand/dm';
 import { chatUnread, getChat, postChat } from './module/chat/chat';
 import { subscribe, testPush, unsubscribe } from './module/pinnwand/push';
@@ -28,6 +28,7 @@ import { quickPicksGet, quickPicksSave } from './module/pinnwand/quickpicks';
 import { pageTextPreview, templateDelete, templateSave, templatesOverview } from './textvars';
 import { checkCon } from './pruefung';
 import { overview } from './ueberblick';
+import { saveTemplate } from './vorlagen';
 import { accessReset, accessSend, accessSendAll, accountForgot, accountLogin, accountSession, accountSetup, accountSetupCheck } from './module/konten/accounts';
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, usernameCheck, updateRegistration } from './module/anmeldung/signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './module/anmeldung/registration';
@@ -56,6 +57,10 @@ const plain: Record<string, H> = {
   'POST orga/rooms': saveRooms,
   'POST orga/tische': saveSpots,
   'POST orga/settings': saveSettings,
+  'GET orga/aushang': printContact,
+  /** Admin: Einstellungen dieser Con als Vorlage sichern (Liste und Löschen unter /api/admin/vorlagen) */
+  'POST orga/vorlage': async (req, env, con) => { if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Nur für Admins.'); return saveTemplate(req, env, con.slug); },
+  'POST orga/aushang': printContact,
   'GET orga/people': orgaPeople,
   'POST seen': seen,
   'GET stats': stats,

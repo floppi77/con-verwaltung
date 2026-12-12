@@ -1,5 +1,6 @@
 import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
+import { datePlus } from '../src/tz';
 
 // Zusammenspiel der Module und Einstellungen (QA-Lauf 0.38.1): Kalender, Entwurf/Archiv vor der Zugangsseite,
 // Vorlage ohne Stornofrist, mit Modulen, Essen aus, wirksamer Stand der Anmeldung, Preiswarnung, Zimmer aus mit bestehenden Übernachtungen.
@@ -72,7 +73,7 @@ it('Zusammenspiel: Kalender, Entwurf/Archiv, Vorlage, Essen aus, Stand der Anmel
   }
   expect((await call(C + 'board', undefined, T)).status).toBe(200); // Admin sieht sie weiter
 
-  // Vorlage: Stornofrist gehört zur alten Con
+  // Vorlage: Stornofrist wandert mit (um den Abstand der ersten Tage verschoben)
   await call('cons/status', { slug: 'zs-27', status: 'active' }, T);
   await save({ freeCancelUntil: day(20) + ' 18:00', cancelNote: 'Danach nur mit Nachrücker.' });
   await call(C + 'orga/module', { modules: { flohmarkt: false, statistik: false } }, T); // Module kommen mit
@@ -81,7 +82,7 @@ it('Zusammenspiel: Kalender, Entwurf/Archiv, Vorlage, Essen aus, Stand der Anmel
   expect((await call(C + 'orga/datenschutz/anmeldungen', { confirm: 'LÖSCHEN' }, T)).status).toBe(200);
   expect((await call('cons', { name: 'Neue Con', slug: 'zs-28', firstDay: day(400), lastDay: day(402), startTime: '14:00', endTime: '13:00', copyFrom: 'zs-27', status: 'active' }, T)).status).toBe(201);
   const s28 = (await call('c/zs-28/orga/anmeldung', undefined, T)).data.settings;
-  expect(s28).toMatchObject({ enabled: false, freeCancelUntil: '' });
+  expect(s28).toMatchObject({ enabled: false, freeCancelUntil: datePlus(day(20), 370) + ' 18:00' });
   expect((await call('c/zs-28/orga/datenschutz', undefined, T)).data).toMatchObject({ regs: { purgedMs: 0 }, sensitive: { purgedMs: 0 }, messages: { purgedMs: 0 }, board: { purgedMs: 0 } });
   const m28 = (await call('c/zs-28/orga/module', undefined, T)).data.choice;
   expect(m28).toMatchObject({ flohmarkt: false, statistik: false, pinnwand: true, anmeldung: true, essen: true });

@@ -1,4 +1,5 @@
 import type { Env } from '../env';
+import { TPL, snapshotOf } from '../vorlagen';
 import type { Module, Scope } from '../module';
 import { ApiError, bearer, json } from '../http';
 import { randomToken, sha256Hex } from '../crypto';
@@ -28,6 +29,7 @@ export const DEMO_API_ALLOWED = new Set([
   'POST /api/setup', 'POST /api/admin/invite/accept', 'POST /api/admin/reset',
   'GET /api/demo', 'POST /api/demo/login', 'GET /api/demo/postausgang', 'POST /api/demo/zuruecksetzen', // prüfen selbst
   'GET /api/sprache.js', 'GET /api/i18n-en.js', // eigene Sprache wählt jeder per Cookie
+  'GET /api/admin/vorlagen', 'POST /api/admin/vorlagen/loeschen', // Con-Vorlagen: der Demo-Reset räumt sie auf
 ]);
 export const DEMO_API_BLOCKED = new Set([
   'POST /api/admin/update-ausblenden', 'POST /api/admin/github', 'POST /api/admin/name', 'POST /api/admin/theme',
@@ -77,7 +79,11 @@ export async function demoReset(env: Env, now = Date.now()) {
     env.DB.prepare("DELETE FROM sessions WHERE kind != 'admin'"), // Orga-Sitzungen gehörten zu den alten Cons
     ...await demoSeed(env, now),
     env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('demo_seeded', ?)").bind(JSON.stringify({ at: now, day })),
+    env.DB.prepare("DELETE FROM settings WHERE key LIKE 'con_template:%'"), // Vorlagen der Besucher weg …
   ]);
+  // … und eine gesicherte Vorlage aus der frischen Demo-Con, damit „Neue Con“ sie zeigt
+  await env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(TPL + '00000000-0000-4000-8000-00000000de30',
+    JSON.stringify({ name: 'Demo-Con (Vorlage)', from: 'Demo-Con', savedMs: now, snap: await snapshotOf(env, 'demo') })).run();
   return { day };
 }
 async function seededInfo(env: Env): Promise<{ at: number; day: string } | null> {

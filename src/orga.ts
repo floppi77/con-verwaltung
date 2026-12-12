@@ -116,6 +116,15 @@ async function savePlaces(req: Request, env: Env, con: ConRow, K: typeof PLACES[
 }
 
 /* ---------- Con-Einstellungen ---------- */
+/** Ansprechpersonen für die Fußzeile des Aushangs (gespeichert, damit eine Vorlage sie übernimmt). */
+export async function printContact(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  if (req.method === 'GET') return json({ kontakt: (settingsOf(con) as unknown as { printContact?: string }).printContact || '' });
+  const kontakt = line((await readBody(req)).kontakt, 80, 'die Ansprechpersonen', false);
+  await env.DB.prepare(`UPDATE cons SET settings = ${kontakt ? "json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.printContact', ?)" : "json_remove(COALESCE(NULLIF(settings, ''), '{}'), '$.printContact')"} WHERE id = ?`)
+    .bind(...(kontakt ? [kontakt, con.id] : [con.id])).run();
+  return json({ kontakt });
+}
 /** Orga: Name, Zeitraum, „Mitspielen nur während der Con“, „Tische ab“. Kommende Tische müssen im Zeitraum bleiben. */
 export async function saveSettings(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);

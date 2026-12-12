@@ -131,7 +131,7 @@ describe('Mehrere Cons', () => {
     expect(r.status).toBe(201);
     const b = (await call('c/vps-2028/board')).data;
     expect(b.rooms.map((x: any) => x.name)).toEqual(['Saal', 'Kapelle']);
-    expect(b.con).toMatchObject({ subtitle: 'Vier Tage', logoUrl: 'https://x.de/l.png', signupOnlyDuring: false, tablesFrom: '' });
+    expect(b.con).toMatchObject({ subtitle: 'Vier Tage', logoUrl: 'https://x.de/l.png', signupOnlyDuring: false, tablesFrom: '2028-11-18 10:00' }); // um den Abstand der ersten Tage verschoben
     expect((await call('cons/status', { slug: 'vps-2028', status: 'archived' })).status).toBe(401);
     expect((await call('cons/status', { slug: 'vps-2028', status: 'archived' }, t)).data.status).toBe('archived');
     // archiviert: nur noch der Admin sieht sie (nur ansehen); alle anderen bekommen „vorbei“

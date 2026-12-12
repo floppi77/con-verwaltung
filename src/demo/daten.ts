@@ -33,7 +33,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   days.forEach((d, i) => { essen[d] = { ...(i ? { fruehstueck: '8:30–10:00 Uhr', mittag: '12:30 Uhr' } : {}), ...(i < 3 ? { abend: '18:30–19:30 Uhr' } : {}) }; });
   // Automatisch löschen (läuft in der Demo nie – die Nacht setzt zurück): zeigt die Löschfristen im Datenschutztext
   const autoPurge = { sensitive: 3, messages: 14, regs: 90, board: 90 };
-  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true }, essen, autoPurge };
+  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true }, essen, autoPurge, printContact: 'Mia, Jonas oder Lea' };
   add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev)
        VALUES (?, ?, 'Demo-Con', 'Zum Ausprobieren – wird jede Nacht zurückgesetzt', ?, ?, '15:00', '14:00', ?, 'active', ?, ?, 1)`,
     C, DEMO_SLUG, days[0], days[3], TZ, JSON.stringify(settings), now);

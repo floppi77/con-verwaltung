@@ -88,6 +88,8 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     expect(z.status).toBe(200);
     const cons = (await call('cons', undefined, owner)).data.cons.map((c: any) => c.slug).sort();
     expect(cons).toEqual(['demo', 'demo-sommer']);
+    // eine gesicherte Con-Vorlage aus der Demo-Con (Vorlagen von Besuchern räumt der Reset weg)
+    expect((await call('admin/vorlagen', undefined, owner)).data.templates.map((t: any) => t.name)).toEqual(['Demo-Con (Vorlage)']);
     expect((await DB().prepare('SELECT COUNT(*) AS n FROM admins').first<{ n: number }>())!.n).toBe(adminsBefore);
     expect((await call('status')).data.instanceName).toBe('Demo-Instanz');
     expect((await DB().prepare('SELECT COUNT(*) AS n FROM demo_outbox').first<{ n: number }>())!.n).toBe(0);
