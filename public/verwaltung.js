@@ -227,8 +227,45 @@ function changed(rerender = true) { syncSave(); if (rerender) render(); }
 const MOVED = { adminpw: 'zugang', admins: 'admins', konten: 'konten' };
 const movedTo = h => MOVED[h] ? '/#/einstellungen/' + MOVED[h] : null;
 if (movedTo(location.hash.slice(1))) location.replace(movedTo(location.hash.slice(1)));
+/* ---------- Überblick (Orga-Cockpit) ---------- */
+// Zahlen aus GET orga/ueberblick; jede Kachel führt zum passenden Bereich (Anmeldungen mit Filter). Neu geladen, wenn älter als 30 s.
+let ovw = null, ovwAt = 0, ovwErr = '', ovwBusy = false;
+function loadOverview(force) {
+  if (ovwBusy || (!force && ovw && Date.now() - ovwAt < 30000)) return;
+  ovwBusy = true; ovwErr = '';
+  api('orga/ueberblick').then(d => { ovw = d; ovwAt = Date.now(); }).catch(e => { ovwErr = e.message; ovwAt = Date.now(); })
+    .finally(() => { ovwBusy = false; if (current()?.id === 'ueberblick') render(); });
+}
+function secOverview() {
+  loadOverview();
+  if (!ovw) return ovwErr ? el('div', { class: 'warn', role: 'alert' }, ovwErr) : el('p', { class: 'help', text: 'Lädt …' });
+  const o = ovw, go = hash => () => { location.hash = '#' + hash; };
+  const regs = key => () => { regFilter = key; location.hash = '#anmeldungen'; };
+  const tile = (n, label, sub, onclick, warn) => el('button', { type: 'button', class: 'ovw-tile' + (warn && n ? ' warn' : ''), onclick },
+    el('span', { text: label }), el('b', { text: String(n) }), sub ? el('small', { text: sub }) : null); // Zahl per CSS oben; Text zuerst, damit er übersetzt großgeschrieben wird
+  const tiles = [
+    ...(o.regs ? [tile(o.regs.pending, 'Zu entscheiden', null, regs('pending'), true), tile(o.regs.confirmed, 'Zugesagt', null, regs('confirmed')), tile(o.regs.waitlist, 'Warteliste', null, regs('waitlist'))] : []),
+    ...(o.pay ? [tile(o.pay.open, 'Noch nicht bezahlt', o.pay.open ? euroTxt(o.pay.sum) : null, regs('open'), true)] : []),
+    ...(o.rooms ? [tile(o.rooms.noRoom, 'Ohne Zimmer', null, regs('noroom'), true), tile(o.rooms.free, 'Freie Betten', o.rooms.beds + ' Betten insgesamt', go('zimmerplan'))] : []),
+    ...(o.polls ? [tile(o.polls.active, 'Aktive Essensabfragen', null, go(mods().pinnwand ? 'essensabfragen' : 'essensplan'))] : []),
+    ...(o.tables ? [tile(o.tables.today, 'Tische heute', o.tables.players + ' von ' + o.tables.seats + ' Plätzen belegt', () => { location.href = '/c/' + SLUG; })] : []),
+    ...(o.arrival ? [tile(o.arrival.missing, 'Noch nicht angekommen', o.arrival.total + ' Personen zugesagt', go('ankunft'))] : []),
+  ];
+  const todo = o.todo || [], crit = todo.filter(c => c.level === 'kritisch'), rest = todo.filter(c => c.level !== 'kritisch');
+  const item = c => el('li', null, el('span', { text: c.text }), ' ', el('a', { href: c.link }, '→ ', el('span', { text: c.label })));
+  return el('div', { class: 'vw-sec' },
+    tiles.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: o.during ? 'Während der Con' : o.over ? 'Nach der Con' : 'Stand jetzt' }),
+      el('div', { class: 'ovw-tiles' }, tiles)) : null,
+    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Zu erledigen' }),
+      !todo.length ? el('p', { class: 'help', text: 'Nichts offen.' }) : null,
+      crit.length ? el('div', { class: 'pf-box pf-crit', role: 'note' }, el('b', { text: 'Kritisch' }), el('ul', { class: 'pf-list' }, crit.map(item))) : null,
+      rest.length ? el('div', { class: 'pf-box pf-tip' }, el('b', { text: 'Empfehlungen' }), el('ul', { class: 'pf-list' }, rest.map(item))) : null,
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => loadOverview(true) }, 'Aktualisieren'))));
+}
+
 /* ---------- Bereiche ---------- */
 const SECTIONS = [
+  { id: 'ueberblick', group: 'start', ic: '🧭', title: 'Überblick', sub: 'Zahlen auf einen Blick und was zu tun ist', render: secOverview },
   { id: 'anmeldung', ic: '📝', title: 'Anmeldung', sub: 'Offen von–bis, Plätze, Warteliste', render: secGeneral },
   { id: 'texte', ic: '📄', title: 'Texte', sub: 'Infotext, Datenschutz, Zahlungsinfo', render: secTexts },
   { id: 'zimmer', ic: '🛏️', title: 'Übernachtung & Zimmer', sub: 'Tagesgäste, Zimmerarten, Zimmer', render: secRooms },
@@ -274,7 +311,7 @@ const FOOD_ORDER = ['essensplan', 'essensabfragen', 'kueche', 'kochen', 'rezepte
 function navOrder() {
   const by = g => SECTIONS.filter(s => (s.group || 'reg') === g && shown(s));
   const sorted = (g, order) => by(g).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  return [['con', 'Con', '🗓️', by('con'), 'Zeitraum, Aussehen, Module'],
+  return [['start', 'Überblick', '🧭', by('start'), 'Zahlen und Zu erledigen'], ['con', 'Con', '🗓️', by('con'), 'Zeitraum, Aussehen, Module'],
     ['reg', 'Anmeldung einrichten', '📝', by('reg'), 'Das Anmeldeformular: Plätze, Zimmer, Preise, Texte'],
     ['people', 'Teilnehmende', '👥', sorted('people', PEOPLE_ORDER), 'Anmeldungen, Zimmerplan, Ankunft, Mails'],
     ['food', 'Essen', '🍽️', sorted('food', FOOD_ORDER), 'Essensplan, Abfragen, Küche, Kochen'],
@@ -296,6 +333,8 @@ function renderNav() {
   const extra = { pin: mods().spiele || mods().flohmarkt ? [out('/c/' + SLUG + '#spiele', '📦', mods().spiele && mods().flohmarkt ? 'Spiele & Flohmarkt' : mods().spiele ? 'Mitgebrachte Spiele' : 'Flohmarkt', 'Prüfen und entfernen – direkt auf der Pinnwand')] : [],
     admin: [out('/#/einstellungen', '⚙️', 'Einstellungen der Con-Verwaltung', 'Für alle Cons: E-Mail, Admins, Konten, Aussehen'), out('/', '🏠', 'Alle Cons', 'Übersicht, neue Con anlegen'), out('/#/feedback', '🐞', 'Bug melden / Wunsch', 'Fehler oder Idee an den Entwickler')] };
   nav.replaceChildren(el('p', { class: 'vw-navhint', text: 'Gruppe antippen, um sie auf- oder zuzuklappen.' }), ...navOrder().map(([g, title, ic, list, sub]) => {
+    // Überblick: ein Bereich, ohne Aufklappen
+    if (g === 'start') return el('div', { class: 'vw-group open vw-solo' + (g === curGroup ? ' here' : '') }, el('div', { class: 'vw-gitems' }, ...list.map(link)));
     const open = openGroup === g, id = 'nav-' + g;
     return el('div', { class: 'vw-group' + (open ? ' open' : '') + (g === curGroup ? ' here' : '') },
       el('button', { type: 'button', class: 'vw-ghead', 'aria-expanded': String(open), 'aria-controls': id,

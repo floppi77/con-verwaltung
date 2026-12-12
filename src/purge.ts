@@ -180,7 +180,7 @@ export function autoOf(con: ConRow): Partial<Record<Step, number>> {
   return out;
 }
 /** Schon erledigt? (dann läuft der Schritt nicht noch einmal) */
-async function doneMs(env: Env, con: ConRow, k: Step): Promise<number> {
+export async function doneMs(env: Env, con: ConRow, k: Step): Promise<number> {
   if (k === 'regs') return ((await loadRegSettings(env, con)) as unknown as { purgedMs?: number }).purgedMs || 0;
   const cs = settingsOf(con) as unknown as Record<string, number | undefined>;
   return cs[{ sensitive: 'sensitivePurgedMs', messages: 'messagesPurgedMs', board: 'boardPurgedMs' }[k]] || 0;

@@ -27,6 +27,7 @@ import { mailingCreate, mailingOverview, mailingPreview, mailingSendNow, mailing
 import { quickPicksGet, quickPicksSave } from './module/pinnwand/quickpicks';
 import { pageTextPreview, templateDelete, templateSave, templatesOverview } from './textvars';
 import { checkCon } from './pruefung';
+import { overview } from './ueberblick';
 import { accessReset, accessSend, accessSendAll, accountForgot, accountLogin, accountSession, accountSetup, accountSetupCheck } from './module/konten/accounts';
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, usernameCheck, updateRegistration } from './module/anmeldung/signup';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './module/anmeldung/registration';
@@ -107,6 +108,7 @@ const plain: Record<string, H> = {
   'POST orga/datenschutz/nachrichten': purgeMessages,
   'POST orga/datenschutz/automatik': purgeAuto,
   'GET orga/pruefung': checkCon,
+  'GET orga/ueberblick': overview,
   'POST orga/pruefung': checkCon,
   'GET orga/rundmail': mailingOverview,
   'POST orga/rundmail': mailingCreate,

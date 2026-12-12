@@ -7,7 +7,7 @@
 .vw-title b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vw-title small{color:var(--muted);font-size:12.5px}
 .vw-top .btn-sm{white-space:nowrap}
-@media (max-width:420px){.vw-top{gap:8px}.vw-all{padding-inline:10px}}
+@media (max-width:420px){.vw-top{gap:8px;flex-wrap:wrap}.vw-back{flex-basis:100%}.vw-all{padding-inline:10px}} /* schmal: Name oben, Knöpfe darunter (englische Knöpfe sind breiter) */
 .vw-body{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start;padding-top:18px}
 .vw-nav{position:sticky;top:76px;display:grid;gap:4px;align-content:start;max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px;padding-bottom:56px}
 .vw-nav h3{margin:14px 10px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
@@ -508,3 +508,12 @@ table.kitchen td.na{color:var(--faint)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fchip.attention{border-color:#8a5a1c}:root:not([data-theme="light"]) .fchip.attention .n{background:#4a2c08;color:#ffcf8a}}
 :root[data-theme="dark"] .fchip.attention{border-color:#8a5a1c}
 :root[data-theme="dark"] .fchip.attention .n{background:#4a2c08;color:#ffcf8a}
+/* Überblick (Orga-Cockpit) */
+.ovw-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.ovw-tile{display:grid;gap:2px;text-align:left;background:var(--surface-2);border:1px solid transparent;border-radius:12px;padding:12px 14px;font:inherit;color:inherit;cursor:pointer}
+.ovw-tile:hover,.ovw-tile:focus-visible{border-color:var(--brand)}
+.ovw-tile b{font-size:26px;line-height:1.1;order:-1}
+.ovw-tile span{font-weight:600;font-size:14px}
+.ovw-tile small{color:var(--muted);font-size:12.5px}
+.ovw-tile.warn{background:var(--gold-soft)}
+.vw-solo .vw-gitems,.vw-solo .vw-gitems:is(*){display:block;margin:0 0 4px;padding:0;border:0}

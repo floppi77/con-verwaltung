@@ -1,0 +1,92 @@
+import type { Env } from './env';
+import { json } from './http';
+import { type ConRow, range, requireOrga } from './con';
+import { modulesOf } from './modulkatalog';
+import { loadRegSettings } from './module/anmeldung/registration';
+import { type Check, pruefeCon } from './pruefung';
+import { autoOf, doneMs, STEPS } from './purge';
+
+/**
+ * Orga-Cockpit (Plan 1): Zahlen für die Kacheln oben in der Verwaltung und „Zu erledigen“.
+ * Nur, was die eingeschalteten Module liefern; Löschschritte (Admin-Sache) nur für Admins.
+ * Die Kacheltexte setzt die Verwaltung zusammen (übersetzt dort); „Zu erledigen“ sind Prüfpunkte wie in der Vorabprüfung.
+ */
+export async function overview(req: Request, env: Env, con: ConRow) {
+  const who = await requireOrga(req, env, con);
+  const mods = modulesOf(con), r = range(con), now = Date.now();
+  const today = new Date(now).toLocaleDateString('sv-SE', { timeZone: r.tz });
+  const during = r.days.some(d => d.date === today), over = now >= r.endMs;
+  const one = async <T>(sql: string, ...v: unknown[]) => (await env.DB.prepare(sql).bind(con.id, ...v).first<T>()) as T;
+  const out: Record<string, unknown> = { during, over, today };
+
+  if (mods.anmeldung) {
+    const st = (await env.DB.prepare("SELECT status, COUNT(*) AS n FROM registrations WHERE con_id = ? AND status IN ('pending', 'confirmed', 'waitlist') GROUP BY status")
+      .bind(con.id).all<{ status: string; n: number }>()).results;
+    const n = (s: string) => st.find(x => x.status === s)?.n || 0;
+    out.regs = { pending: n('pending'), confirmed: n('confirmed'), waitlist: n('waitlist') };
+    // wie der Filter „Noch nicht bezahlt“ in den Anmeldungen
+    const pay = await one<{ n: number; sum: number | null }>(`SELECT COUNT(*) AS n, SUM(COALESCE(amount_override, amount)) AS sum FROM registrations
+      WHERE con_id = ? AND status = 'confirmed' AND paid_ms IS NULL AND COALESCE(amount_override, amount) > 0`);
+    out.pay = { open: pay?.n || 0, sum: pay?.sum || 0 };
+    if (during) {
+      const a = await one<{ total: number; missing: number }>(`SELECT COUNT(*) AS total, SUM(CASE WHEN r.checked_in_ms IS NULL THEN 1 ELSE 0 END) AS missing
+        FROM registrants r JOIN registrations g ON g.id = r.registration_id WHERE r.con_id = ? AND g.status = 'confirmed'`);
+      out.arrival = { total: a?.total || 0, missing: a?.missing || 0 };
+    }
+  }
+
+  if (mods.zimmer) {
+    const s = await loadRegSettings(env, con);
+    if (s.overnight) {
+      const [types, rooms, occ, noRoom] = await Promise.all([
+        env.DB.prepare('SELECT id, beds, max_beds FROM lodging_types WHERE con_id = ?').bind(con.id).all<{ id: string; beds: number; max_beds: number | null }>(),
+        env.DB.prepare('SELECT id, type_id, beds FROM lodgings WHERE con_id = ?').bind(con.id).all<{ id: string; type_id: string; beds: number | null }>(),
+        env.DB.prepare(`SELECT r.lodging_id AS id, COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id
+          WHERE r.con_id = ? AND r.lodging_id IS NOT NULL AND g.status != 'cancelled' GROUP BY r.lodging_id`).bind(con.id).all<{ id: string; n: number }>(),
+        one<{ n: number }>(`SELECT COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id
+          WHERE r.con_id = ? AND g.status = 'confirmed' AND r.stay = 'night' AND r.lodging_id IS NULL`),
+      ]);
+      // Belegung je Zimmer wie im Zimmerplan: höchstens die Belegung der Zimmerart
+      const used = new Map(occ.results.map(o => [o.id, o.n])), byType = new Map(types.results.map(t => [t.id, t]));
+      let beds = 0, free = 0;
+      for (const room of rooms.results) {
+        const t = byType.get(room.type_id); if (!t) continue;
+        const b = Math.min(t.beds, room.beds ?? t.max_beds ?? t.beds);
+        beds += b; free += Math.max(0, b - (used.get(room.id) || 0));
+      }
+      out.rooms = { noRoom: noRoom?.n || 0, beds, free };
+    }
+  }
+
+  if (mods.essen) out.polls = { active: (await one<{ n: number }>('SELECT COUNT(*) AS n FROM meal_polls WHERE con_id = ? AND active = 1'))?.n || 0 };
+
+  if (mods.pinnwand && during) {
+    const t = await one<{ tables: number; seats: number | null; players: number | null }>(`SELECT COUNT(*) AS tables, SUM(max_players) AS seats,
+      SUM((SELECT COUNT(*) FROM seats s WHERE s.table_id = t.id AND s.kind = 'player')) AS players
+      FROM game_tables t WHERE t.con_id = ? AND t.day = ? AND t.status != 'deleted' AND t.multi_day = 0`, today);
+    out.tables = { today: t?.tables || 0, seats: t?.seats || 0, players: t?.players || 0 };
+  }
+
+  // Zu erledigen: vor der Con die Prüfregeln (11), dazu Offenes aus dem Betrieb
+  const todo: Check[] = over ? [] : await pruefeCon(env, con, undefined, new URL(req.url).origin);
+  const at = (sec: string, label: string) => ({ link: '/c/' + con.slug + '/verwaltung#' + sec, label });
+  if (mods.anmeldung && !over && !(await loadRegSettings(env, con)).enabled)
+    todo.unshift({ level: 'empfehlung', text: 'Die Anmeldung ist noch nicht geöffnet.', ...at('anmeldung', 'Anmeldung') });
+  if (mods.konten && !over) {
+    const n = (await one<{ n: number }>(`SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND status = 'confirmed'
+      AND (paid_ms IS NOT NULL OR COALESCE(amount_override, amount) = 0) AND (access_sent_ms IS NULL OR access_sent_ms = 1)`))?.n || 0;
+    if (n) todo.push({ level: 'empfehlung', text: n === 1 ? 'Eine Zugangsmail zur Pinnwand ist noch nicht verschickt.' : n + ' Zugangsmails zur Pinnwand sind noch nicht verschickt.', ...at('anmeldungen', 'Anmeldungen') });
+  }
+  if (mods.rundmail) {
+    const n = (await one<{ n: number }>("SELECT COUNT(*) AS n FROM mailing_recipients WHERE con_id = ? AND status = 'failed'"))?.n || 0;
+    if (n) todo.push({ level: 'kritisch', text: n === 1 ? 'Eine Rundmail konnte nicht zugestellt werden.' : n + ' Rundmails konnten nicht zugestellt werden.', ...at('rundmail', 'Rundmail') });
+  }
+  if (who.admin && over) {
+    const auto = autoOf(con);
+    let open = 0;
+    for (const k of STEPS) if (!auto[k] && (await doneMs(env, con, k)) < r.endMs) open++;
+    if (open) todo.push({ level: 'empfehlung', text: open === 1 ? 'Daten nach der Con: Ein Löschschritt ist noch offen.' : 'Daten nach der Con: ' + open + ' Löschschritte sind noch offen.', ...at('datenschutz', 'Daten nach der Con') });
+  }
+  out.todo = todo;
+  return json(out);
+}
