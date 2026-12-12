@@ -887,7 +887,7 @@
       setTimeout(() => { checkReminders(); checkCalChanges(); }, 0);
       $('status').classList.remove('stale');
       if (first && !userPickedDay && !todayKey) { const k = dayKeys.find(k => data.some(t => t.tag === k)); if (k) active = k; }
-      if (json !== lastJson || first) { lastJson = json; tables = data; lunch = lun; updateGameList(); if (!anyOpen()) render(); else { pendingRender = true; if ($('groupmodal').open) renderGroups(); } }
+      if (json !== lastJson || first) { if (!first) planBoardChanged(); lastJson = json; tables = data; lunch = lun; updateGameList(); if (!anyOpen()) render(); else { pendingRender = true; if ($('groupmodal').open) renderGroups(); } }
       if (archiveMode && !archiveLoading) loadArchive();
       if (paramsDone) syncAddress(); // erst nach Übernahme der neuen Daten
       syncPins(); syncPush();
@@ -1415,7 +1415,7 @@
   function applyInfos(i, seen){
     if (!i || !Array.isArray(i.meldungen)) return;
     if (seen !== undefined) { serverSeen = Math.max(serverSeen, Number(seen) || 0); boardSeen = true; }
-    INFOS = {meldungen: i.meldungen, essen: i.essen || {}, plan: i.plan || null, menu: i.menu || {}, cooking: i.cooking || null};
+    INFOS = {meldungen: i.meldungen, essen: i.essen || {}, plan: i.plan || null, menu: i.menu || {}, cooking: i.cooking || null, programm: i.programm || []};
     // Gelesen-Liste auf vorhandene Mitteilungen kürzen
     const ids = INFOS.meldungen.map(m => m.id), r = readIds().filter(x => ids.includes(x)); ls.set(KEY_READ, JSON.stringify(r));
     renderNews();
@@ -1538,6 +1538,9 @@
     });
     if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Mitteilungen bearbeiten'); a.href = VW + '#infos'; s1.append(a); }
     body.append(s1);
+    // Programm der Con (Pinnwand › Programm)
+    const sp = programmeSection();
+    if (sp) { if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Programm bearbeiten'); a.href = VW + '#programm'; sp.append(a); } body.append(sp); }
     // Essenszeiten je Con-Tag
     const s2 = el('section', 'inf-sec'), head = el('div'); head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px';
     const h3 = el('h3', null, 'Essenszeiten'); h3.style.margin = '0'; head.append(h3);
@@ -1627,7 +1630,7 @@
   function applyEventInfo(info){
     if (!info) return;
     eventInfo = info;
-    setRooms(info.rooms); setSpots(info.spots); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}, plan: info.infos.plan || null, menu: info.infos.menu || {}, cooking: info.infos.cooking || null};
+    setRooms(info.rooms); setSpots(info.spots); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}, plan: info.infos.plan || null, menu: info.infos.menu || {}, cooking: info.infos.cooking || null, programm: info.infos.programm || []};
     if (info.url) APP_URL = info.url;
     conOver = Date.now() >= overAt(info); // Sonntag eine Stunde nach Con-Ende (So 13:00)
     document.body.classList.toggle('over', conOver);

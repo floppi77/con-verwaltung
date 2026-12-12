@@ -193,6 +193,8 @@ export function deleteConStmts(env: Env, id: string): D1PreparedStatement[] {
     env.DB.prepare('DELETE FROM game_interest WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM brought_games WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM game_tables WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM calendar_keys WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM programme WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM people WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM cons WHERE id = ?').bind(id),
   ];

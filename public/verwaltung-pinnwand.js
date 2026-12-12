@@ -506,6 +506,55 @@ export function pinSections(k) {
         ta, el('div', { class: 'actions' }, post)));
   }
 
+  /** Programm: Veranstaltungen der Orga (Infos, „Mein Plan“, Kalender-Abo). */
+  let progEdit = null; // Entwurf { id?, title, day, from, to, room, note }
+  function secProgramme() {
+    const wait = need(); if (wait) return wait;
+    const items = (board.infos && board.infos.programm) || [], days = board.con.days.map(d => d.date);
+    const clock = ms => new Date(ms).toLocaleTimeString('de-DE', { timeZone: tz(), hour: '2-digit', minute: '2-digit' });
+    const blank = () => ({ title: '', day: days.includes(today()) ? today() : days[0], from: '', to: '', room: '', note: '' });
+    const d = progEdit = progEdit || blank(); // Entwurf bleibt beim Neuzeichnen erhalten
+    const title = input({ max: 80, value: d.title, ph: 'z. B. Kneipenquiz, Turnier, Begrüßung', label: 'Titel' });
+    const day = el('select', { 'aria-label': 'Tag' }, days.map(x => el('option', { value: x, text: dayLong(x), selected: x === d.day })));
+    const from = input({ type: 'time', value: d.from, label: 'Beginn' }), to = input({ type: 'time', value: d.to, label: 'Ende' });
+    const room = input({ max: 60, value: d.room, ph: 'z. B. Saal', label: 'Raum' });
+    const dl = el('datalist', { id: 'prog-rooms' }, (board.rooms || []).map(r => el('option', { value: r.name })));
+    room.setAttribute('list', 'prog-rooms');
+    const note = input({ max: 200, value: d.note, ph: 'z. B. Anmeldung am Orga-Tisch', label: 'Hinweis' });
+    [['title', title], ['day', day], ['from', from], ['to', to], ['room', room], ['note', note]].forEach(([k2, i]) => i.addEventListener('input', () => { d[k2] = i.value; }));
+    const save = btn(d.id ? 'Änderung speichern' : 'Programmpunkt anlegen', 'btn-primary', () => busy(save, async () => {
+      const r = await api('orga/programm', { id: d.id || '', title: title.value, day: day.value, from: from.value, to: to.value, room: room.value, note: note.value });
+      board.infos.programm = r.programme; progEdit = null; rerender(); toast(d.id ? 'Programmpunkt geändert.' : 'Programmpunkt angelegt – steht in den Infos und im Plan aller.');
+    }));
+    const cancel = d.id || d.title ? btn(d.id ? 'Abbrechen' : 'Leeren', 'btn-ghost', () => { progEdit = null; rerender(); }) : null;
+    const rows = days.filter(x => items.some(p => p.day === x)).map(x => el('div', { class: 'room-box' }, el('b', { text: dayLong(x) }),
+      el('div', { class: 'persons' }, items.filter(p => p.day === x).map(p => el('div', { class: 'per' },
+        el('div', { class: 'per-h' },
+          el('span', { style: 'flex:1' }, el('b', { text: clock(p.startMs) + '–' + clock(p.endMs) }), ' ', el('span', { class: 'notranslate', translate: 'no', text: p.title }),
+            p.room ? el('span', { class: 'help' }, ' · ', el('span', { class: 'notranslate', translate: 'no', text: p.room })) : ''),
+          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
+            progEdit = { id: p.id, title: p.title, day: p.day, from: clock(p.startMs), to: clock(p.endMs), room: p.room, note: p.note }; rerender();
+            setTimeout(() => { const f = document.getElementById('prog-form'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 0);
+          } }, 'Ändern'),
+          el('button', { class: 'x-btn', type: 'button', 'aria-label': 'Programmpunkt löschen', onclick: async e => {
+            if (!confirm('Programmpunkt löschen?\n\n„' + p.title + '“\n\nEr verschwindet aus den Infos und aus allen Plänen.')) return;
+            await busy(e.currentTarget, async () => { board.infos.programm = (await api('orga/programm/delete', { id: p.id })).programme; if (progEdit && progEdit.id === p.id) progEdit = null; rerender(); toast('Programmpunkt gelöscht.'); });
+          } }, '✕')),
+        p.note ? el('small', { class: 'help notranslate', translate: 'no', text: p.note }) : '')))));
+    return el('div', { class: 'vw-sec' },
+      el('div', { class: 'card vw-sec' },
+        el('h3', { text: 'Programm der Con' }),
+        help('Veranstaltungen für alle, z. B. Begrüßung, Turnier oder Kneipenquiz. Sie stehen auf der Pinnwand unter „Infos“, in „Mein Plan“ jeder Person und in ihrem Kalender-Abo. Neue Cons aus einer Vorlage übernehmen sie (mit verschobenen Tagen).'),
+        rows.length ? el('div', null, rows) : help('Noch keine Programmpunkte.')),
+      el('div', { class: 'card vw-sec', id: 'prog-form' },
+        el('h3', { text: d.id ? 'Programmpunkt ändern' : 'Neuer Programmpunkt' }),
+        field('Titel', title), field('Tag', day),
+        el('div', { class: 'cols' }, field('Beginn', from), field('Ende (leer = 1 Stunde)', to)),
+        help('Endet er nach Mitternacht, einfach die Uhrzeit eintragen (z. B. 01:00) – das zählt dann zum nächsten Morgen.'),
+        field('Raum (optional)', room), dl, field('Hinweis (optional)', note),
+        el('div', { class: 'actions' }, save, cancel)));
+  }
+
   /** Essensplan: welche Mahlzeiten es an welchem Tag gibt, mit Zeiten (Infos der Pinnwand, Küche). */
   function secPlan() {
     const wait = need(); if (wait) return wait;
@@ -1097,7 +1146,7 @@ export function pinSections(k) {
         count: [plural(R.open, 'Anmeldung', 'Anmeldungen'), R.keep + ' davon mit Einladungs-Einwilligung'] },
       { id: 'pinnwand', no: 4, title: 'Pinnwand-Daten löschen', when: 'Wenn ihr die Statistik der Con nicht mehr braucht.',
         path: 'orga/datenschutz/pinnwand', done: B.purgedMs, empty: !(B.people + B.tables),
-        what: ['alle Pinnwand-Personen mit PINs und E-Mail-Adressen, Spieltische, Plätze, Tisch-Chats, Direktnachrichten, Flohmarkt, mitgebrachte Spiele und Wunschspiele, Antworten auf Essensabfragen und Push-Abos. Die Statistik der Con ist danach leer.'],
+        what: ['alle Pinnwand-Personen mit PINs und E-Mail-Adressen, Spieltische, Plätze, Tisch-Chats, Direktnachrichten, Flohmarkt, mitgebrachte Spiele und Wunschspiele, Antworten auf Essensabfragen, Push- und Kalender-Abos. Die Statistik der Con ist danach leer; das Programm bleibt.'],
         keep: 'Einstellungen, Räume, Mitteilungen der Orga und der Essensplan; die Con bleibt bestehen.',
         count: [plural(B.people, 'Person', 'Personen'), plural(B.tables, 'Tisch', 'Tische')] },
     ];
@@ -1329,6 +1378,7 @@ export function pinSections(k) {
       { id: 'schnellauswahl', group: 'pin', ic: '⚡', title: 'Schnellauswahl', sub: 'Kneipenquiz, Clocktower, Fillergames und eigene Spiele mit Standardwerten', render: secQuick },
       { id: 'personen', group: 'pin', ic: '🙋', title: 'Personen & PINs', sub: 'Wer darf auf die Pinnwand, Person anlegen, PINs', render: secPeople },
       { id: 'infos', group: 'pin', ic: '📣', title: 'Mitteilungen', sub: 'Mitteilungen an alle – mit Push-Nachricht', render: secInfos },
+      { id: 'programm', group: 'pin', ic: '📅', title: 'Programm', sub: 'Begrüßung, Turniere, Quiz – in Infos, „Mein Plan“ und Kalender', render: secProgramme },
       { id: 'essensabfragen', group: 'food', ic: '🥗', title: 'Essensabfragen', sub: 'Wer isst wann mit? Auswertung für die Küche', render: secPolls },
       { id: 'druck', group: 'pin', ic: '🖨️', title: 'Aushang & Orga-Hinweise', sub: 'Zum Drucken oder als PDF', render: secPrint },
     ],

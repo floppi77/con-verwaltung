@@ -16,6 +16,7 @@ export interface Snapshot {
   rooms: Row[]; spots: Row[];
   types: (Row & { rooms: Row[] })[];
   polls: (Row & { slots: Row[] })[];
+  programme?: Row[]; // Programmpunkte (ältere gesicherte Vorlagen haben keine)
 }
 export interface Change { what: string; name?: string; from: string; to: string }
 
@@ -41,18 +42,20 @@ export async function snapshotOf(env: Env, slug: string): Promise<Snapshot> {
   const rs = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(c.id).first<{ data: string }>();
   const reg = rs ? parse(rs.data) : null;
   if (reg) delete reg.purgedMs;
-  const [rooms, spots, types, lodgings, polls, slots] = await Promise.all([
+  const [rooms, spots, types, lodgings, polls, slots, programme] = await Promise.all([
     all('SELECT name, name_key, hint, sort FROM rooms WHERE con_id = ? ORDER BY sort'),
     all('SELECT name, name_key, hint, sort FROM table_spots WHERE con_id = ? ORDER BY sort'),
     all('SELECT id, name, short, beds, max_beds, price_night, price_night_meals, sort FROM lodging_types WHERE con_id = ? ORDER BY sort'),
     all('SELECT type_id, label, label_key, sort, beds FROM lodgings WHERE con_id = ? ORDER BY sort'),
     all('SELECT id, title, active, open_from_ms, diets, note, signup, edit_until_ms FROM meal_polls WHERE con_id = ? ORDER BY created_ms'),
     all('SELECT s.poll_id, s.day, s.meal, s.deadline_ms FROM meal_slots s JOIN meal_polls p ON p.id = s.poll_id WHERE p.con_id = ? ORDER BY s.day'),
+    all('SELECT title, day, start_ms, end_ms, room, note FROM programme WHERE con_id = ? ORDER BY start_ms'),
   ]);
   return {
     v: 1, firstDay: c.first_day, lastDay: c.last_day, tz: c.time_zone, subtitle: c.subtitle || '', settings, reg, rooms, spots,
     types: types.map(({ id, ...t }) => ({ ...t, rooms: lodgings.filter(l => l.type_id === id).map(({ type_id: _, ...l }) => l) })),
     polls: polls.map(({ id, ...p }) => ({ ...p, slots: slots.filter(x => x.poll_id === id).map(({ poll_id: _, ...x }) => x) })),
+    programme,
   };
 }
 
@@ -106,6 +109,15 @@ export function shiftSnapshot(snap: Snapshot, firstDay: string, lastDay: string,
     if (p.open_from_ms > 0) changes.push({ what: 'Essensabfrage sichtbar ab', name: p.title, from: stampTxt(p.open_from_ms, snap.tz), to: stampTxt(np.open_from_ms as number, tz) });
     if (p.edit_until_ms) changes.push({ what: 'Essensabfrage: Ändern bis', name: p.title, from: stampTxt(p.edit_until_ms, snap.tz), to: stampTxt(np.edit_until_ms as number, tz) });
   }
+  // Programmpunkte: Tag und Uhrzeit wie bisher, nur um den Abstand verschoben
+  out.programme = [];
+  for (const p of snap.programme || []) {
+    const day = datePlus(p.day, off);
+    if (!inRange(day)) { if (!dropped.includes(p.day)) dropped.push(p.day); continue; }
+    const np = { ...p, day, start_ms: ms(p.start_ms), end_ms: ms(p.end_ms) };
+    out.programme.push(np);
+    changes.push({ what: 'Programmpunkt', name: p.title, from: stampTxt(p.start_ms, snap.tz), to: stampTxt(np.start_ms as number, tz) });
+  }
   dropped.sort();
   return { snap: out, changes, dropped, offsetDays: off };
 }
@@ -132,6 +144,8 @@ export function applyStmts(env: Env, snap: Snapshot, conId: string, slug: string
       .bind(pid, conId, p.title, p.active ? 1 : 0, p.open_from_ms || 0, p.diets || '', p.note || '', now + i, p.signup ? 1 : 0, p.edit_until_ms ?? null));
     for (const x of p.slots) out.push(env.DB.prepare('INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES (?, ?, ?, ?, ?)').bind(id(), pid, x.day, x.meal, x.deadline_ms));
   }
+  for (const p of snap.programme || []) out.push(env.DB.prepare('INSERT INTO programme (id, con_id, title, day, start_ms, end_ms, room, note, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id(), conId, p.title, p.day, p.start_ms, p.end_ms, p.room || '', p.note || '', now));
   return out;
 }
 

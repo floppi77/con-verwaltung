@@ -98,6 +98,7 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
 
     // Pinnwand öffentlich, mit Tischen, Tischen in der Tischliste, Wünschen, Mitbringspielen
     const b = (await call('c/demo/board')).data;
+    expect(b.infos.programm.map((p: any) => p.title)).toEqual(['Begrüßung', 'Kneipenquiz', 'Azul-Turnier', 'Werwolf-Nacht']);
     expect(b.con.firstDay <= day(0) && b.con.lastDay >= day(0), 'Tage ' + b.con.firstDay + ' ' + b.con.lastDay).toBe(true);
     expect(b.tables.length).toBeGreaterThan(15);
     expect(b.spots.length).toBe(7);

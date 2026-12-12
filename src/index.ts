@@ -1,5 +1,6 @@
 import type { Env } from './env';
 import { handleApi } from './api';
+import { calendarFeed } from './module/pinnwand/programm';
 import { errorResponse } from './http';
 import { langOf, t, type Lang } from './i18n/i18n';
 import { processInvites, processReminders } from './module/einladungen/invites';
@@ -68,6 +69,9 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
       catch (e) { return errorResponse(e, await langOf(req, env)); }
     }
     // Pinnwand einer Con: /c/<kürzel> liefert immer dieselbe Seite (con.html); sie liest das Kürzel aus der Adresse.
+    // Kalender-Abo einer Person (geheimer Schlüssel in der Adresse)
+    const ck = url.pathname.match(/^\/c\/([a-z0-9-]{3,40})\/kalender\/([A-Za-z0-9_-]{20,80})\.ics$/);
+    if (ck) return calendarFeed(env, url.origin, ck[1], ck[2]);
     const cm = url.pathname.match(/^\/c\/([a-z0-9-]{3,40})\/manifest\.webmanifest$/);
     if (cm) return conManifest(env, cm[1]);
     // Farbschema der Con: Symbol (Logo/Favicon) und CSS, für Live-Wechsel nach dem Speichern auch einzeln abrufbar

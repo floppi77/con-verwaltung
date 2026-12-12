@@ -1,0 +1,176 @@
+/* ================= Programmpunkte, „Mein Plan“ und Kalender-Abo ================= */
+import type { Env } from '../../env';
+import { modulesOf } from '../../modulkatalog';
+import { ApiError, json, readBody } from '../../http';
+import { sha256Hex } from '../../crypto';
+import { type ConRow, boardClosed, bump, personOf, range, requireOrga, settingsOf } from '../../con';
+import { line } from '../../rules';
+import { datePlus, zonedMs } from '../../tz';
+import { icsDate, icsFold, icsText } from './extras';
+import { presentDays } from '../essen/meals';
+import { loadRegSettings, mealRule } from '../anmeldung/registration';
+
+const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MAX_POINTS = 60;
+
+export type Programme = { id: string; title: string; day: string; startMs: number; endMs: number; room: string; note: string };
+type Row = { id: string; title: string; day: string; start_ms: number; end_ms: number; room: string; note: string };
+
+/** Alle Programmpunkte der Con, nach Beginn. Öffentlich wie die übrigen Infos (keine Personendaten). */
+export async function programmeOf(env: Env, con: ConRow): Promise<Programme[]> {
+  const { results } = await env.DB.prepare('SELECT id, title, day, start_ms, end_ms, room, note FROM programme WHERE con_id = ? ORDER BY start_ms, title').bind(con.id).all<Row>();
+  return results.map(r => ({ id: r.id, title: r.title, day: r.day, startMs: r.start_ms, endMs: r.end_ms, room: r.room, note: r.note }));
+}
+
+/** Orga: Programmpunkt anlegen oder ändern (id). Zeit „bis“ vor „von“ = über Mitternacht. */
+export async function saveProgramme(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req), r = range(con);
+  const title = line(b.title, 80, 'einen Titel');
+  const day = String(b.day ?? '');
+  if (!r.days.some(d => d.date === day)) fail(400, 'Bitte einen Tag der Con wählen.');
+  const from = String(b.from ?? ''), to = String(b.to ?? '');
+  if (!CLOCK.test(from)) fail(400, 'Bitte eine Uhrzeit für den Beginn eingeben (z. B. 19:00).');
+  if (to && !CLOCK.test(to)) fail(400, 'Bitte eine Uhrzeit für das Ende eingeben (z. B. 21:00) oder das Feld leer lassen.');
+  const startMs = zonedMs(day, from, r.tz);
+  let endMs = to ? zonedMs(day, to, r.tz) : startMs + 60 * 60e3; // ohne Ende: eine Stunde
+  if (endMs <= startMs) endMs = zonedMs(datePlus(day, 1), to, r.tz); // über Mitternacht
+  const room = line(b.room, 60, 'einen Raum', false), note = line(b.note, 200, 'einen Hinweis', false);
+  const id = String(b.id ?? '');
+  if (id) {
+    const u = await env.DB.prepare('UPDATE programme SET title = ?, day = ?, start_ms = ?, end_ms = ?, room = ?, note = ? WHERE id = ? AND con_id = ?')
+      .bind(title, day, startMs, endMs, room, note, id, con.id).run();
+    if (!u.meta.changes) fail(404, 'Diesen Programmpunkt gibt es nicht mehr.');
+  } else {
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM programme WHERE con_id = ?').bind(con.id).first<{ n: number }>();
+    if ((n?.n || 0) >= MAX_POINTS) fail(409, 'Es gibt schon ' + MAX_POINTS + ' Programmpunkte. Bitte zuerst alte löschen.');
+    await env.DB.prepare('INSERT INTO programme (id, con_id, title, day, start_ms, end_ms, room, note, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(crypto.randomUUID(), con.id, title, day, startMs, endMs, room, note, Date.now()).run();
+  }
+  await bump(env, con.id).run();
+  return json({ programme: await programmeOf(env, con) });
+}
+export async function deleteProgramme(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const r = await env.DB.prepare('DELETE FROM programme WHERE id = ? AND con_id = ?').bind(String((await readBody(req)).id ?? ''), con.id).run();
+  if (!r.meta.changes) fail(404, 'Diesen Programmpunkt gibt es nicht mehr.');
+  await bump(env, con.id).run();
+  return json({ programme: await programmeOf(env, con) });
+}
+
+/* ---------- Mein Plan ---------- */
+export type PlanItem = { uid: string; kind: 'host' | 'player' | 'wait' | 'meal' | 'programm'; title: string; startMs: number; endMs: number; room: string; note: string; tableId?: string; multiDay?: boolean };
+const MEAL_LABEL: Record<string, string> = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
+/** Essenszeit aus dem Essensplan („12:30“, „12:30–13:30 Uhr“); ohne Ende eine Stunde. Nicht lesbar: null (dann kein Termin). */
+export function mealSpan(date: string, text: string, tz: string): { s: number; e: number } | null {
+  const m = String(text || '').match(/(\d{1,2})[:.](\d{2})(?:\s*(?:–|-|bis)\s*(\d{1,2})[:.](\d{2}))?/);
+  if (!m || +m[1] > 23 || +m[2] > 59) return null;
+  const s = zonedMs(date, m[1].padStart(2, '0') + ':' + m[2], tz);
+  const e = m[3] && +m[3] < 24 && +m[4] < 60 ? zonedMs(date, m[3].padStart(2, '0') + ':' + m[4], tz) : 0;
+  return { s, e: e > s ? e : s + 60 * 60e3 };
+}
+
+/** Termine einer Person: eigene Tische, Mitspielen, Warteliste, Mahlzeiten (Essensabfragen, Anmeldung) und alle Programmpunkte. */
+export async function planOf(env: Env, con: ConRow, personId: string): Promise<PlanItem[]> {
+  const mods = modulesOf(con), tz = con.time_zone, items: PlanItem[] = [];
+  const [own, seats] = await env.DB.batch([
+    env.DB.prepare("SELECT id, game, room, spot, start_ms, duration_min, multi_day FROM game_tables WHERE con_id = ? AND host_id = ? AND status != 'deleted'").bind(con.id, personId),
+    env.DB.prepare(`SELECT t.id, t.game, t.room, t.spot, t.start_ms, t.duration_min, t.multi_day, s.kind FROM seats s JOIN game_tables t ON t.id = s.table_id
+       WHERE t.con_id = ? AND s.person_id = ? AND t.status != 'deleted'`).bind(con.id, personId),
+  ]);
+  type T = { id: string; game: string; room: string; spot: string; start_ms: number; duration_min: number; multi_day: number; kind?: string };
+  const seen = new Set<string>();
+  for (const t of [...(own.results as T[]).map(t => ({ ...t, kind: 'host' })), ...(seats.results as T[])]) {
+    if (seen.has(t.id)) continue; seen.add(t.id);
+    items.push({ uid: 't-' + t.id, kind: t.kind === 'wait' ? 'wait' : t.kind === 'player' ? 'player' : 'host', title: t.game, startMs: t.start_ms, endMs: t.start_ms + t.duration_min * 60e3,
+      room: [t.room, t.spot].filter(Boolean).join(', '), note: '', tableId: t.id, ...(t.multi_day ? { multiDay: true } : {}) });
+  }
+  if (mods.essen) {
+    const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]> };
+    const want = new Set<string>(); // "<Tag>|<Mahlzeit>"
+    const { results: chosen } = await env.DB.prepare(`SELECT s.day, s.meal FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls m ON m.id = s.poll_id
+       WHERE m.con_id = ? AND c.person_id = ?`).bind(con.id, personId).all<{ day: string; meal: string }>();
+    chosen.forEach(c => want.add(c.day + '|' + c.meal));
+    // Anmeldung: Fragen bei der Anmeldung (Ja je Mahlzeit) bzw. „mit Essen“ an den Tagen, an denen die Person da ist
+    const reg = await env.DB.prepare(`SELECT p.stay, p.days, p.meals, p.meal_answers FROM registrants p JOIN registrations g ON g.id = p.registration_id
+       WHERE p.person_id = ? AND p.con_id = ? AND g.status = 'confirmed'`).bind(personId, con.id).first<{ stay: 'day' | 'night'; days: string; meals: number; meal_answers: string }>();
+    if (reg) {
+      let answers: Record<string, boolean> = {};
+      try { answers = JSON.parse(reg.meal_answers || '{}'); } catch { /* leer */ }
+      const yes = Object.keys(answers).filter(k => answers[k] === true);
+      if (yes.length) {
+        const { results } = await env.DB.prepare(`SELECT s.id, s.day, s.meal FROM meal_slots s JOIN meal_polls m ON m.id = s.poll_id WHERE m.con_id = ? AND m.signup = 1`).bind(con.id).all<{ id: string; day: string; meal: string }>();
+        results.filter(s => yes.includes(s.id)).forEach(s => want.add(s.day + '|' + s.meal));
+      } else if (mods.anmeldung) {
+        const rule = mealRule(await loadRegSettings(env, con), reg.stay);
+        if (rule === 'required' || (rule === 'optional' && reg.meals)) {
+          let days: string[] = [];
+          try { days = JSON.parse(reg.days || '[]'); } catch { /* leer */ }
+          for (const d of presentDays({ stay: reg.stay, days })) for (const k of Object.keys(MEAL_LABEL)) want.add(d + '|' + k);
+        }
+      }
+    }
+    for (const key of want) {
+      const [date, meal] = key.split('|');
+      const meals = meal === 'ganztag' ? Object.keys(MEAL_LABEL) : [meal];
+      for (const k of meals) {
+        if (!MEAL_LABEL[k] || (st.mealPlan && !(st.mealPlan[date] || []).includes(k))) continue;
+        const span = mealSpan(date, (st.essen?.[date] || {})[k] || '', tz);
+        if (!span || items.some(i => i.uid === 'm-' + date + '-' + k)) continue;
+        items.push({ uid: 'm-' + date + '-' + k, kind: 'meal', title: MEAL_LABEL[k], startMs: span.s, endMs: span.e, room: '', note: '' });
+      }
+    }
+  }
+  for (const p of await programmeOf(env, con)) items.push({ uid: 'p-' + p.id, kind: 'programm', title: p.title, startMs: p.startMs, endMs: p.endMs, room: p.room, note: p.note });
+  return items.sort((a, b) => a.startMs - b.startMs || a.title.localeCompare(b.title));
+}
+
+/** GET plan (Kopfzeile x-person): Termine der Person und ob ein Kalender-Abo besteht. */
+export async function myPlan(req: Request, env: Env, con: ConRow) {
+  const p = (await personOf(req, env, con))!;
+  const k = await env.DB.prepare('SELECT created_ms FROM calendar_keys WHERE person_id = ?').bind(p.id).first<{ created_ms: number }>();
+  return json({ personId: p.id, items: await planOf(env, con, p.id), calendar: k ? { createdMs: k.created_ms } : null });
+}
+
+const b64url = (a: Uint8Array) => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/** POST plan/kalender: neuen Abo-Schlüssel erzeugen (der alte gilt nicht mehr). Den Schlüssel sieht nur das Gerät, gespeichert wird der Hash. */
+export async function newCalendarKey(req: Request, env: Env, con: ConRow) {
+  const p = (await personOf(req, env, con))!;
+  const key = b64url(crypto.getRandomValues(new Uint8Array(24)));
+  await env.DB.prepare(`INSERT INTO calendar_keys (person_id, con_id, key_hash, created_ms) VALUES (?, ?, ?, ?)
+     ON CONFLICT (person_id) DO UPDATE SET key_hash = excluded.key_hash, created_ms = excluded.created_ms`).bind(p.id, con.id, await sha256Hex(key), Date.now()).run();
+  return json({ key, path: '/c/' + con.slug + '/kalender/' + key + '.ics' });
+}
+/** POST plan/kalender/aus: Abo beenden. */
+export async function deleteCalendarKey(req: Request, env: Env, con: ConRow) {
+  const p = (await personOf(req, env, con))!;
+  await env.DB.prepare('DELETE FROM calendar_keys WHERE person_id = ?').bind(p.id).run();
+  return json({ ok: true });
+}
+
+const notFound = () => new Response('Diesen Kalender gibt es nicht (mehr).', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+/** /c/<kürzel>/kalender/<schlüssel>.ics – Kalender-Abo einer Person (aktualisiert sich im Kalender des Handys selbst). */
+export async function calendarFeed(env: Env, origin: string, slug: string, key: string): Promise<Response> {
+  const con = await env.DB.prepare('SELECT * FROM cons WHERE slug = ?').bind(slug).first<ConRow>();
+  if (!con || !modulesOf(con).pinnwand) return notFound();
+  const k = await env.DB.prepare('SELECT person_id FROM calendar_keys WHERE key_hash = ? AND con_id = ?').bind(await sha256Hex(key), con.id).first<{ person_id: string }>();
+  if (!k) return notFound();
+  // Pinnwand nur für Angemeldete: ohne gültige Anmeldung der Person (z. B. storniert) kein Abo mehr
+  if (await boardClosed(env, con) && !(await env.DB.prepare('SELECT 1 AS x FROM person_sessions WHERE person_id = ? AND con_id = ? LIMIT 1').bind(k.person_id, con.id).first())) return notFound();
+  const items = await planOf(env, con, k.person_id), now = Date.now(), base = origin + '/c/' + con.slug;
+  const icon: Record<PlanItem['kind'], string> = { host: '🎲 ', player: '🎲 ', wait: '⏳ Warteliste: ', meal: '🍽️ ', programm: '📅 ' };
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Con-Verwaltung//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'X-WR-CALNAME:' + icsText(con.name), 'X-PUBLISHED-TTL:PT1H', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H'];
+  for (const i of items) {
+    const link = i.tableId ? base + '?t=' + encodeURIComponent(i.tableId) : base;
+    lines.push('BEGIN:VEVENT', 'UID:' + i.uid + (i.kind === 'meal' ? '-' + k.person_id : '') + '@con-verwaltung', 'DTSTAMP:' + icsDate(now),
+      'DTSTART:' + icsDate(i.startMs), 'DTEND:' + icsDate(i.endMs), 'SUMMARY:' + icsText(icon[i.kind] + i.title),
+      ...(i.room ? ['LOCATION:' + icsText(i.room)] : []),
+      'DESCRIPTION:' + icsText([i.note, con.name, link].filter(Boolean).join('\n')), 'URL:' + link,
+      'STATUS:' + (i.kind === 'wait' ? 'TENTATIVE' : 'CONFIRMED'), 'TRANSP:' + (i.kind === 'meal' || i.kind === 'programm' ? 'TRANSPARENT' : 'OPAQUE'), 'END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return new Response(lines.map(icsFold).join('\r\n') + '\r\n', { headers: {
+    'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="' + con.slug + '.ics"', 'cache-control': 'no-store' } });
+}

@@ -10,6 +10,7 @@ import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names
 import { logPromoted, waitIds, type TableRow } from './tables';
 import { cookInput, cookSettings, publicCooking } from '../selbstversorger/cooking';
 import { defaultLang, tf } from '../../i18n/i18n';
+import { programmeOf } from './programm';
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 
@@ -21,7 +22,7 @@ export async function infosOf(env: Env, con: ConRow) {
   // Essen bzw. Kochen & Einkaufen aus: diese Teile der Infos fehlen
   const mods = modulesOf(con);
   return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: mods.essen ? st.essen || {} : {}, plan: mods.essen ? st.mealPlan || null : null, menu: mods.essen ? st.menu || {} : {},
-    cooking: mods.selbstversorger ? await publicCooking(env, con) : null };
+    cooking: mods.selbstversorger ? await publicCooking(env, con) : null, programm: await programmeOf(env, con) };
 }
 export async function addMessage(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
@@ -57,9 +58,9 @@ export async function seen(req: Request, env: Env, con: ConRow) {
 }
 
 /* ================= Statistik ================= */
-const icsText = (v: string) => v.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-const icsDate = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-function icsFold(line: string) {
+export const icsText = (v: string) => v.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+export const icsDate = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+export function icsFold(line: string) {
   const out: string[] = []; let cur = '', bytes = 0;
   for (const ch of Array.from(line)) {
     const cp = ch.codePointAt(0)!, b = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;

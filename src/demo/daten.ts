@@ -194,6 +194,15 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     id(), C, boardPeople[(i * 3) % boardPeople.length].boardId, title, price, cond, status, status === 'available' ? null : boardPeople[(i * 3 + 1) % boardPeople.length].boardId, now, now));
   add('INSERT INTO messages (id, con_id, text, created_ms) VALUES (?, ?, ?, ?)', id(), C, 'Willkommen zur Demo-Con! 🎲 Schau dich in Ruhe um – jede Nacht wird alles zurückgesetzt.', now - 7200e3);
   add('INSERT INTO messages (id, con_id, text, created_ms) VALUES (?, ?, ?, ?)', id(), C, 'Das Abendessen gibt es heute um 18:30 im Wintergarten.', now - 1800e3);
+  // Programm der Orga: steht in Infos, „Mein Plan“ und im Kalender-Abo
+  const prog = (d: string, from: string, to: string, title: string, room: string, note: string) => {
+    const s = zonedMs(d, from, TZ); let e = zonedMs(d, to, TZ); if (e <= s) e = zonedMs(datePlus(d, 1), to, TZ);
+    add('INSERT INTO programme (id, con_id, title, day, start_ms, end_ms, room, note, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id(), C, title, d, s, e, room, note, now);
+  };
+  prog(days[0], '17:00', '17:30', 'Begrüßung', 'Saal', 'Kurz das Wichtigste: Räume, Essen, Pinnwand');
+  prog(days[1], '20:00', '22:00', 'Kneipenquiz', 'Wintergarten', 'Teams bis 6 Personen – Anmeldung am Orga-Tisch');
+  prog(days[2], '10:00', '13:00', 'Azul-Turnier', 'Saal', '');
+  prog(days[2], '23:00', '01:00', 'Werwolf-Nacht', 'Keller', '');
   // Kennzahlen einer früheren (schon gelöschten) Con – zeigt Startseite › Einstellungen › Kennzahlen
   const past = datePlus(today, -365), pd = [0, 1, 2, 3].map(n => datePlus(past, n));
   const heat: Record<string, number> = {};

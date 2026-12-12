@@ -35,6 +35,7 @@ import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, re
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './module/anmeldung/registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './module/flohmarkt/market';
 import { addMessage, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, seen } from './module/pinnwand/extras';
+import { deleteCalendarKey, deleteProgramme, myPlan, newCalendarKey, saveProgramme } from './module/pinnwand/programm';
 import { stats } from './module/statistik/statistik';
 import { addBroughtGame, myGameInterest, setGameInterest, addWish, deleteWish, broughtGames, deleteBroughtGame, updateBroughtGame } from './module/spiele/spiele';
 import { saveMeals } from './module/essen/essensplan';
@@ -75,6 +76,11 @@ const plain: Record<string, H> = {
   'POST games/wish/delete': deleteWish,
   'POST orga/messages': addMessage,
   'POST orga/messages/delete': deleteMessage,
+  'POST orga/programm': saveProgramme,
+  'POST orga/programm/delete': deleteProgramme,
+  'GET plan': myPlan,
+  'POST plan/kalender': newCalendarKey,
+  'POST plan/kalender/aus': deleteCalendarKey,
   'POST orga/meals': saveMeals,
   'GET market': listMarket,
   'POST market': addItem,

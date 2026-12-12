@@ -13,7 +13,7 @@ import { captureSafe } from './kennzahlen';
  *  - Anmeldedaten löschen: Wer Einladungen zu künftigen Cons zugestimmt hat, behält nur Vor-/Nachname und E-Mail
  *    (für die Einladung); alles andere – Begleitpersonen, Tage, Zimmer, Essen, Allergien, Bemerkungen, Zahlung – wird gelöscht.
  *    Rundmails dieser Con und offene Einladungen zu dieser Con werden ebenfalls gelöscht.
- *  - Pinnwand-Daten löschen: Personen, PINs, Tische, Plätze, Chats, Nachrichten, Flohmarkt, Spiele, Essensantworten, Push-Abos.
+ *  - Pinnwand-Daten löschen: Personen, PINs, Tische, Plätze, Chats, Nachrichten, Flohmarkt, Spiele, Essensantworten, Push- und Kalender-Abos.
  *    Einstellungen, Räume, Mitteilungen und Essensplan bleiben; die Con bleibt als leere Hülle bestehen.
  *  - Sensible Daten löschen (für direkt nach der Con): Gesundheitsdaten nach Art. 9 DSGVO (Allergien und Unverträglichkeiten,
  *    Ernährungsform, Rauchen, Hinweise aus Essensabfragen), freie Bemerkungen der Teilnehmenden (können Gesundheitsangaben
@@ -127,6 +127,7 @@ async function doBoard(env: Env, con: ConRow) {
     env.DB.prepare('DELETE FROM game_interest WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM brought_games WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM game_tables WHERE con_id = ?').bind(con.id),
+    env.DB.prepare('DELETE FROM calendar_keys WHERE con_id = ?').bind(con.id), // Kalender-Abos (Schlüssel je Person)
     env.DB.prepare('DELETE FROM activity WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM seen WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM people WHERE con_id = ?').bind(con.id),

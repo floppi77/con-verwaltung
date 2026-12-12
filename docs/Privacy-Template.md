@@ -43,6 +43,7 @@ With this app we organise {Con} ({Con-Datum}) in [place]: your registration, ove
 - without an account a 4-digit PIN (stored only in encrypted form) and optionally an email address for “Forgot PIN?”
 - which game tables you play at or are on the waiting list for, tables you open, your comments and messages in the table chat, flea market and direct messages, games you bring, games you wish for or mark with “Me too”, answers to meal polls [for self-catering cons: whether you cook along and what, or what you order along]
 - if you switch on notifications: a technical address of your browser for push messages
+- if you subscribe to your plan as a calendar: a secret key for the calendar link (stored only as a check value). Your own appointments in “My plan” stay on your device only.
 
 **Technical:**
 - After wrong PIN or password entries we briefly store your IP address to block further attempts (protection against misuse). We delete these entries at the latest 24 hours after the block ends.
