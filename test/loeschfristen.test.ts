@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { ConRow } from '../src/con';
 import { fillText, purgeTexts } from '../src/textvars';
 // @ts-expect-error – gebaute Browser-Datei ohne Typen
-import { DATENSCHUTZ_VORLAGE } from '../public/datenschutz-vorlage.js';
+import { DATENSCHUTZ_VORLAGE, DATENSCHUTZ_VORLAGE_EN } from '../public/datenschutz-vorlage.js';
 
 /* Löschfristen-Platzhalter: Termin aus „automatisch löschen“, leer ohne Automatik. */
 const con = (autoPurge: Record<string, number>, last_day = '2027-11-28') => ({ id: 'x', slug: 'x', name: 'Con', subtitle: '', first_day: '2027-11-25', last_day,
@@ -22,5 +22,14 @@ it('die Vorlage nutzt alle vier Platzhalter', () => {
   const out = fillText(DATENSCHUTZ_VORLAGE, purgeTexts(con({ sensitive: 3, messages: 14, regs: 90, board: 90 })));
   expect(out).toContain('löschen wir 3 Tage nach der Con (am 1. Dezember 2027); die Con endet am');
   expect(out).toContain('Push-Abos löschen wir 14 Tage nach der Con (am 12. Dezember 2027).');
+  expect(out).not.toMatch(/\{Löschung/);
+});
+
+it('die englische Vorlage hat dieselben Platzhalter wie die deutsche', () => {
+  const keys = (t: string) => [...new Set(t.match(/\{[^{}\n]+\}/g))].sort();
+  expect(keys(DATENSCHUTZ_VORLAGE_EN)).toEqual(keys(DATENSCHUTZ_VORLAGE));
+  expect(DATENSCHUTZ_VORLAGE_EN.startsWith('Privacy notice for registration')).toBe(true);
+  const out = fillText(DATENSCHUTZ_VORLAGE_EN, purgeTexts(con({ sensitive: 3, messages: 14, regs: 90, board: 90 }), 'en'));
+  expect(out).toContain('is deleted 3 days after the con (on 1 December 2027); the con ends on');
   expect(out).not.toMatch(/\{Löschung/);
 });

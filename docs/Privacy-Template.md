@@ -1,0 +1,100 @@
+# Privacy notice – template for registration (English)
+
+> This is an English translation of the German template [Datenschutz-Vorlage.md](Datenschutz-Vorlage.md). It is kept in step with it. **If the two differ, the German version applies.**
+
+**How to use this template**
+
+1. Fill in or delete everything in [square brackets].
+2. The easiest way: in the management under **Set up registration › Texts › Privacy**, tap **“Insert privacy template”**. With the interface set to English, the app inserts this English text from “Privacy notice for registration” onwards, without formatting characters, and shows how many places in [square brackets] are still open. Or copy the text from here and paste it there. It appears on the registration page as a collapsible section; participants confirm it with the tick box.
+3. Text in {curly brackets} are **placeholders**: the app fills them in itself when the text is displayed – {Con} with the name of the con, {Con-Datum} with its dates, {Anmeldelink} and {Pinnwand} with the addresses. So do **not** fill in these places. The placeholder names stay German; dates and amounts are written in the language set for everyone (start page › ⚙️ Settings › Language). Because “New con from template” carries the text over to next year, it then fits by itself. **Texts › Preview** shows how participants will see it. All placeholders are listed above the text fields.
+
+The template describes exactly what Con-Verwaltung stores and where data goes (state of the app: December 2026). After the con, the admin deletes data under **Management › Admin › Data after the con** in four steps: **sensitive data** (right after the con), **private messages**, **registration data** (after the accounts are settled; name and email only stay if the person agreed to invitations) and **board data**. The deletion periods are placeholders in the text ({Löschung sensible Daten}, {Löschung Nachrichten}, {Löschung Anmeldedaten}, {Löschung Pinnwand}): if **automatic deletion** is switched on for a step, the app inserts the actual date, e.g. “3 days after the con (on 1 December 2027)” – if you change the schedule, the text changes with it. If you prefer to delete a step by hand, replace the placeholder with your own period, e.g. “at the latest 3 months after the con”; the management points out empty placeholders. This template is **not legal advice**. If you run the con as an association or with many participants, it is best to have it checked once by someone qualified, for example the data protection officer of your umbrella organisation.
+
+---
+
+## Privacy notice for registration
+
+**The controller** responsible for processing your data is:
+[name of the association or the responsible person], [address], email: [contact address].
+[If applicable: data protection officer: name, email.]
+
+### What we need your data for
+
+With this app we organise {Con} ({Con-Datum}) in [place]: your registration, overnight stay and room, meals, payment, check-in on site and the game table board.
+
+### What data we store
+
+**When you register** (for you and the people you register with you):
+- first name, last name, nickname (optional), email address (optional for companions)
+- day guest or overnight stay, your days or nights, room type, room wish, assigned room
+- for overnight stays[, if we ask for it]: gender (female, male[, diverse]) and – optionally – whether you smoke; both only for allocating rooms
+- [if you offer rates:] the rate you choose (e.g. [club member, child, reduced]) – only for the price
+- meals, diet (normal, vegetarian, vegan), if applicable your answer whether you eat along at individual meals (e.g. lunch on the last day), [for self-catering cons: whether you cook along and what, or what you order along,] and – optionally – allergies and intolerances
+- your note to the organisers, amount, payment reference, whether you have paid or are taking part free of charge as a helper, after a cancellation whether and how much was refunded, whether you have arrived on site
+- the organisers' notes on your registration
+- whether you would like invitations to future cons
+
+**Your board account** (as soon as your registration is confirmed and paid; board: {Pinnwand}):
+- first and last name, nickname, email address, username (chosen during registration if you like; it is only used to sign in and is not shown on the board), your password (only as a check value, never in plain text), the key for two-factor sign-in if switched on, when you last signed in
+- on the board you appear as your first name with the first letters of your last name (e.g. “Anna Al.”), with your nickname in brackets
+
+**On the game table board** (if you use it):
+- your first and last name (so the board recognises you) and optionally a nickname; only your first name with the first letters of your last name (e.g. “Anna Al.”) and the nickname are shown. [If you have chosen “Nicknames only”: on the board you only enter a nickname; first and last name are not asked there.]
+- without an account a 4-digit PIN (stored only in encrypted form) and optionally an email address for “Forgot PIN?”
+- which game tables you play at or are on the waiting list for, tables you open, your comments and messages in the table chat, flea market and direct messages, games you bring, games you wish for or mark with “Me too”, answers to meal polls [for self-catering cons: whether you cook along and what, or what you order along]
+- if you switch on notifications: a technical address of your browser for push messages
+
+**Technical:**
+- After wrong PIN or password entries we briefly store your IP address to block further attempts (protection against misuse). We delete these entries at the latest 24 hours after the block ends.
+- In your browser's storage (localStorage) the app keeps your registration on this device, your board sign-in and settings such as light/dark. This is necessary for the app to work. We use no advertising or analytics cookies and no tracking.
+
+### Legal bases
+
+- **Running the event** (Art. 6(1)(b) GDPR): registration, rooms, meals, payment, check-in, board and organisational emails to registered people (e.g. confirmation, travel information, payment reminder).
+- **Your consent** (Art. 6(1)(a) GDPR): invitations to future cons (per con at most [one/two/…] reminder(s) if registration is at first open to invited people only – as many as are ticked under Registration › “Reminder before”), push notifications, email address on the board. **Special categories of data** (Art. 9 GDPR): information on **allergies and intolerances** is health data; your **diet** (vegetarian, vegan), whether **you smoke**, and remarks in your **note** (e.g. about a wheelchair or medication) can also allow conclusions about your health or a religious or philosophical belief. Art. 9(2)(a) GDPR applies: you give this information voluntarily and thereby consent to the organisers and the kitchen using it only for your meals or the room allocation.
+- **Legitimate interest** (Art. 6(1)(f) GDPR): protection against misuse (blocking after failed attempts), secure operation of the app.
+- **Legal obligations** (Art. 6(1)(c) GDPR): keeping payment records, [if applicable, e.g. as an association obliged to keep accounts].
+
+You can withdraw consent at any time with effect for the future: invitations via the unsubscribe link in every invitation; allergies, smoking and board email by deleting them or choosing “Not specified” in the app; everything else by email to [contact address].
+
+### Who sees your data
+
+- **The organisers** of the con see everything in your registration.
+- **The kitchen** gets numbers per meal and the diets and – with names, so it can give you the right food – your allergies and intolerances (also remarks from meal polls on the board).
+- [If applicable: **The accommodation** gets a list with names and rooms.]
+- **Other participants** only see your board name, nickname, which tables you play at and what you write there on the board – not your registration data, email address or payments. [For self-catering cons: who cooks what for a meal is shown to everyone on the board; order wishes with names are only seen by the organisers.]
+- **After the con:** the board stays visible to everyone for **one week** after the end. Then the con is archived automatically: only the admin can still view it, everyone else only sees a note that it is over.
+
+### Service providers and transfers to third countries
+
+- **Hosting:** the app runs at Cloudflare, Inc. (USA) or Cloudflare Germany GmbH. The database is [stored in the EU – please check for your instance: Cloudflare dashboard › D1 › database › location/jurisdiction]. Requests pass through Cloudflare's worldwide network. A data processing agreement (Data Processing Addendum) is in place with Cloudflare; Cloudflare is certified under the EU-US Data Privacy Framework.
+- **Sending email:** we send emails via [our email provider / Brevo (Sendinblue SAS, France) / Mailjet SAS (France) / Mailgun Technologies Inc. (EU region) / the organisers' Google account (Google Ireland Ltd. / Google LLC, USA; Data Privacy Framework)] – keep what applies. It receives your email address and the content of the email; a data processing agreement is in place with it.
+- **Push notifications** (only if you switch them on) go through the service of your browser vendor, e.g. Apple, Google or Mozilla.
+
+Beyond this we do not pass on your data and do not sell it.
+
+### How long we keep data
+
+- **Sensitive information** – allergies and intolerances, diet, smoking, remarks from meal polls, your note to the organisers, gender, “under 18” with supervising person, room wish and [if you offer rates:] the chosen rate – is deleted {Löschung sensible Daten}; the con ends on {Enddatum}, after that nobody needs it any more.
+- **Private messages** on the board (table chat, direct messages, flea market messages) and push subscriptions are deleted {Löschung Nachrichten}.
+- **The remaining registration data** is deleted {Löschung Anmeldedaten}.
+- **Payment records** (name, amount, payment reference, payment date) are kept as long as the law requires [e.g. up to 10 years under § 147 of the German Fiscal Code (AO) – only if this applies to you].
+- **For invitations** we keep your name and email address, if you have agreed, until you withdraw your consent – even if the con itself is deleted.
+- **Board data** is only visible to the admin one week after the con (archive) and is deleted {Löschung Pinnwand}. [If “Automatically delete archived cons” is switched on: the whole con with all its data is deleted automatically 3 months after archiving.]
+- **Your board account** stays for future cons until you delete it (on the board under “Sign in & notifications” › “Delete account”) or ask us to delete it. That way you don't have to set it up again every year. [Optional, if you do this by hand under start page › Settings › Participant accounts: we delete accounts that have not been used for 3 years.]
+- **Organisers' log:** changes the organisers make to your registration (e.g. “paid”, “cancelled”, room) are recorded with your name and registration number in a log that only admins see – so it is clear who changed what (legitimate interest, Art. 6(1)(f) GDPR). The entries are deleted automatically after [12] months.
+- **Block entries with IP address:** at the latest 24 hours after the block ends.
+
+### Required information
+
+We need your name, email address and the information on days or overnight stay for the registration; without them it is not possible. You can leave out everything marked “optional”.
+
+### Your rights
+
+You have the right of access, rectification, erasure, restriction of processing, data portability and to object to processing based on legitimate interest (Art. 15–21 GDPR). On request we will email you a list of all data stored about you. You can view and change much of it yourself under “My registration” (via your personal link, or on {Anmeldelink} with “Already registered? Resend the link to your registration”); otherwise an email to [contact address] is enough.
+
+You can also lodge a complaint with a data protection supervisory authority, for example [the competent authority, e.g. “the State Commissioner for Data Protection in …”].
+
+[If you also publish the German version: If the German and English versions differ, the German version applies.]
+
+Last updated: [month year]

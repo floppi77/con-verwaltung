@@ -1,5 +1,7 @@
 # Datenschutzhinweise – Vorlage für die Anmeldung
 
+> 🇬🇧 English version: [Privacy-Template.md](Privacy-Template.md) (Übersetzung; bei Abweichungen gilt diese deutsche Fassung).
+
 **So benutzt ihr diese Vorlage**
 
 1. Alles in [eckigen Klammern] ausfüllen oder streichen.

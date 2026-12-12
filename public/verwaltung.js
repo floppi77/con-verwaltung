@@ -502,9 +502,10 @@ function applyPurgeFixes(t) {
 /** Datenschutz-Vorlage (Klartext aus docs/Datenschutz-Vorlage.md) ins Feld setzen – ersetzt einen vorhandenen Text erst nach Rückfrage. */
 async function insertPrivacyTemplate(t) {
   try {
-    const { DATENSCHUTZ_VORLAGE } = await import('./datenschutz-vorlage.js');
+    // Vorlage in der Sprache der Oberfläche (englisch: Übersetzung, bei Abweichungen gilt die deutsche)
+    const { DATENSCHUTZ_VORLAGE, DATENSCHUTZ_VORLAGE_EN } = await import('./datenschutz-vorlage.js');
     if (t.value.trim() && !confirm('Den bisherigen Datenschutztext durch die Vorlage ersetzen?\n\nDer alte Text geht verloren, sobald du speicherst („Verwerfen“ holt ihn bis dahin zurück).')) return;
-    t.value = DATENSCHUTZ_VORLAGE; t.dispatchEvent(new Event('input')); t.focus(); t.selectionStart = t.selectionEnd = 0; t.scrollTop = 0;
+    t.value = window.CV?.lang === 'en' ? DATENSCHUTZ_VORLAGE_EN : DATENSCHUTZ_VORLAGE; t.dispatchEvent(new Event('input')); t.focus(); t.selectionStart = t.selectionEnd = 0; t.scrollTop = 0;
     toast('Vorlage eingefügt. Bitte alles in [eckigen Klammern] ausfüllen oder streichen, dann speichern. {Platzhalter} setzt die App selbst ein.', 9000);
   } catch (e) { toast('Vorlage konnte nicht geladen werden: ' + e.message, 6000); }
 }
@@ -532,7 +533,7 @@ function secTexts() {
       'Teilnehmende müssen diesen Text bei der Anmeldung bestätigen.',
       t => el('div', { class: 'actions', style: 'justify-content:flex-start' },
         el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => insertPrivacyTemplate(t) }, 'Datenschutz-Vorlage einfügen'),
-        el('a', { class: 'btn btn-ghost btn-sm', href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/Datenschutz-Vorlage.md', target: '_blank', rel: 'noopener' }, 'Vorlage mit Erklärungen'))),
+        el('a', { class: 'btn btn-ghost btn-sm', href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/' + (window.CV?.lang === 'en' ? 'Privacy-Template.md' : 'Datenschutz-Vorlage.md'), target: '_blank', rel: 'noopener' }, 'Vorlage mit Erklärungen'))),
     box('Zahlungsinfo', 'paymentText', { multi: true, max: 1000, ph: 'Kontoinhaber, IBAN, Zahlungsfrist …' },
       'Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Die App bucht nichts ab.'),
   ];

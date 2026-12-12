@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.49.1 – Dezember 2026
+
+- **Englische Datenschutz-Vorlage:** [docs/Privacy-Template.md](docs/Privacy-Template.md) ist eine Übersetzung der [deutschen Vorlage](docs/Datenschutz-Vorlage.md) mit denselben Platzhaltern (auch den Löschfristen). Bei Abweichungen gilt die deutsche Fassung; dafür gibt es am Ende einen optionalen Satz in [eckigen Klammern]. **„Datenschutz-Vorlage einfügen“** nimmt die Fassung in der Sprache der Oberfläche, ebenso der Link „Vorlage mit Erklärungen“.
+
 ## 0.49.0 – Dezember 2026
 
 - **Vorabprüfung:** Vor „Veröffentlichen“ (Startseite) und beim Speichern mit „Anmeldung ist offen“ zeigt ein Dialog, was noch fehlt oder nicht zusammenpasst – jeweils mit Link zur Einstellung. **Kritische** Punkte (z. B. kein E-Mail-Versand, kein Datenschutztext oder noch [offene Stellen] darin, keine Kontaktadresse, Preise ohne Zahlungstext, leere Platzhalter, Pinnwand nur für Angemeldete bei geschlossener Anmeldung) muss man ankreuzen; Abbrechen speichert nichts. **Empfehlungen:** Anmeldeschluss fehlt oder liegt nach Con-Beginn, „Ändern bis“ nach dem Anmeldeschluss, Zimmerart ohne Zimmer, Essensplan mit Tagen außerhalb der Con, automatisches Löschen aus. Ist die Anmeldung noch zu, sind die Punkte zur Anmeldung nur Empfehlungen. Jederzeit: Anmeldung einrichten › Anmeldung › **„Vorab prüfen“**.
