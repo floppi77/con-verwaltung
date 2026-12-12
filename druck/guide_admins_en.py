@@ -150,8 +150,8 @@ def build():
              'Username, password, code from the app. The device stays signed in until you sign out.')
     y = step(y, 4, 'Finding your way',
              'On the board you see the <b>“Admin”</b> bar at the top with <b>“Start page”</b>, <b>“Management”</b> and '
-             '<b>“Leave admin mode”</b> (signs you out on this device). In Management there are six groups on the left – '
-             'tap to open them (as a list on a phone).')
+             '<b>“Leave admin mode”</b> (signs you out on this device). At the top of Management is the <b>Overview</b> (figures and “To do” – tap to go there), '
+             'below it six groups – tap to open them (as a list on a phone).')
 
     # ---------- Start page ----------
     y = heading(y, 'The start page')
@@ -166,7 +166,8 @@ def build():
         ('Below that', 'Email sending (set up/change), notes on updates, the <b>name of the Con-Verwaltung</b> (header, browser tab), the colour scheme of the start page and the <b>language for everyone</b>.'),
     ])
     y = text(y, '<b>New con:</b> “+ New con”, name, short name for the address (e.g. summer-meet-2027), period. Under <b>“Copy settings from”</b> '
-                'choose an earlier con – then rooms, appearance, quick picks, modules and registration settings come along (no people, no registrations).')
+                'choose an earlier con or a saved template – then rooms, appearance, modules, registration with texts and prices, meal plan and deletion periods come along (no people, no registrations). '
+                'Dates move by the gap between the first days; a <b>preview</b> shows them before creating. <b>“Save as template”</b> (Management › Period) keeps the settings even after the con is deleted.')
 
     # ---------- Management ----------
     y = heading(y, 'Management: six groups', 50 * mm)

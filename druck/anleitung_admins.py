@@ -150,8 +150,8 @@ def build():
              'Benutzername, Passwort, Code aus der App. Das Gerät bleibt angemeldet, bis du dich abmeldest.')
     y = step(y, 4, 'Zurechtfinden',
              'Auf der Pinnwand siehst du oben den Balken <b>„Admin“</b> mit <b>„Startseite“</b>, <b>„Verwaltung“</b> und '
-             '<b>„Admin-Modus beenden“</b> (meldet dich auf diesem Gerät ab). In der Verwaltung stehen links sechs Gruppen – '
-             'antippen klappt sie auf (am Handy als Liste).')
+             '<b>„Admin-Modus beenden“</b> (meldet dich auf diesem Gerät ab). In der Verwaltung steht oben der <b>Überblick</b> (Zahlen und „Zu erledigen“ – antippen führt hin), '
+             'darunter sechs Gruppen – antippen klappt sie auf (am Handy als Liste).')
 
     # ---------- Startseite ----------
     y = heading(y, 'Die Startseite')
@@ -166,7 +166,8 @@ def build():
         ('Darunter', 'E-Mail-Versand (einrichten/ändern), Hinweise zu Updates, der <b>Name der Con-Verwaltung</b> (Kopfzeile, Browser-Tab), das Farbschema der Startseite und die <b>Sprache für alle</b>.'),
     ])
     y = text(y, '<b>Neue Con:</b> „+ Neue Con“, Name, Kürzel für die Adresse (z. B. sommertreffen-2027), Zeitraum. Unter <b>„Einstellungen übernehmen von“</b> '
-                'eine frühere Con wählen – dann kommen Räume, Aussehen, Schnellauswahl, Module und Anmelde-Einstellungen mit (keine Personen, keine Anmeldungen).')
+                'eine frühere Con oder eine gesicherte Vorlage wählen – dann kommen Räume, Aussehen, Module, Anmeldung mit Texten und Preisen, Essensplan und Löschfristen mit (keine Personen, keine Anmeldungen). '
+                'Termine rücken um den Abstand der ersten Tage; eine <b>Vorschau</b> zeigt sie vor dem Anlegen. <b>„Als Vorlage sichern“</b> (Verwaltung › Zeitraum) hebt die Einstellungen auf, auch wenn die Con gelöscht wird.')
 
     # ---------- Verwaltung ----------
     y = heading(y, 'Die Verwaltung: sechs Gruppen', 50 * mm)

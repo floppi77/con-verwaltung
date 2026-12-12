@@ -156,7 +156,7 @@ def build():
              'enter the GitHub address, <b>“Set up the update function”</b>, on GitHub <b>“Commit changes”</b> – once, one minute.')
     y = step(y, 5, 'Secure your admin access',
              'The board of the con is at <b>…/c/&lt;short name&gt;</b>. There at the very bottom <b>“Admin sign-in”</b>, then at the top '
-             '<b>“Management”</b> – this opens the <b>management page</b>. On the left are six groups: <b>Con</b>, <b>Set up registration</b>, '
+             '<b>“Management”</b> – this opens the <b>management page</b>. At the top is the <b>Overview</b> (key figures, “To do”), on the left six groups: <b>Con</b>, <b>Set up registration</b>, '
              '<b>Participants</b>, <b>Food</b>, <b>Board</b> and <b>Admin</b>; a click opens a group (as a list on a phone). What applies to all cons is on the start page under <b>“Settings”</b>: there under '
              '<b>Your admin access</b> switch on <b>two-factor sign-in</b> with an authenticator app (also offered right after setup) '
              'and print the <b>recovery code</b>. More admins? Invite them under <b>Settings › Admins</b>: each person gets an '

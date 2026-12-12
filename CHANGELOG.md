@@ -2,6 +2,22 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.50.0 – Dezember 2026
+
+- **Überblick (Orga-Cockpit):** oben in der Verwaltung, Kacheln mit Zahl – antippen führt zum Bereich, Anmeldungen gleich gefiltert.
+  - Anmeldungen: zu entscheiden, zugesagt, Warteliste · noch nicht bezahlt mit Summe · ohne Zimmer und freie Betten · aktive Essensabfragen.
+  - Während der Con: Tische heute mit belegten Plätzen, wer noch nicht angekommen ist.
+  - **„Zu erledigen“:** die Punkte der Vorabprüfung, dazu „Anmeldung noch nicht geöffnet“, ausstehende Zugangsmails, nicht zugestellte Rundmails; nach der Con für Admins offene Löschschritte. Den E-Mail-Versand sehen nur Admins.
+  - Nur was die eingeschalteten Module liefern.
+- **Con-Vorlagen:**
+  - **Termine verschieben statt leeren:** Anmeldung offen von–bis, Ändern bis, kostenlos stornieren bis, „Für alle offen ab“, „Tische ab“, Essensplan je Tag, Essensabfragen mit Schluss-Zeiten – alles um den Abstand der ersten Tage, auch über Sommer-/Winterzeit hinweg. Eine **Vorschau** zeigt jeden verschobenen Termin vor dem Anlegen; Tage außerhalb der neuen Con fallen weg (mit Hinweis).
+  - **Mehr übernehmen:** Essensplan mit Zeiten, Gerichten und Kochen, Essensabfragen (auf der Pinnwand zunächst ausgeschaltet), Ansprechpersonen für den Aushang, Fahrplan fürs automatische Löschen.
+  - **„Als Vorlage sichern“** (Verwaltung › Con › Zeitraum, nur Admins): Einstellungen ohne Personen als eigene Vorlage – bleibt, auch wenn die Con gelöscht wird. „Neue Con“ zeigt Cons und gesicherte Vorlagen getrennt, Vorlagen lassen sich dort löschen.
+  - Nie dabei: Anmeldungen, Personen, PINs, Mails, Nachrichten (Test prüft jede Tabelle).
+- **Aushang:** Die Ansprechpersonen für die Fußzeile werden jetzt gespeichert.
+- **Handy:** In der Verwaltung bricht die Kopfzeile um, damit der Con-Name neben den Knöpfen Platz hat.
+- **Demo:** eine gesicherte Vorlage aus der Demo-Con (der nächtliche Reset räumt Vorlagen von Besuchern weg) und Ansprechpersonen für den Aushang.
+
 ## 0.49.1 – Dezember 2026
 
 - **Englische Datenschutz-Vorlage:** [docs/Privacy-Template.md](docs/Privacy-Template.md) ist eine Übersetzung der [deutschen Vorlage](docs/Datenschutz-Vorlage.md) mit denselben Platzhaltern (auch den Löschfristen). Bei Abweichungen gilt die deutsche Fassung; dafür gibt es am Ende einen optionalen Satz in [eckigen Klammern]. **„Datenschutz-Vorlage einfügen“** nimmt die Fassung in der Sprache der Oberfläche, ebenso der Link „Vorlage mit Erklärungen“.
