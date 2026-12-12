@@ -21,7 +21,7 @@ import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOvervi
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll, signupPollsOverview } from './module/essen/meals';
 import { inviteManual, inviteOptout, invitePreview, inviteOverview, invitePrefill, inviteQueue, inviteResend, inviteSendNow } from './module/einladungen/invites';
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview, personFacts, deleteAllergy, personMeal } from './module/anmeldung/regadmin';
-import { purgeBoard, purgeMessages, purgeOverview, purgeRegistrations, purgeSensitive, qrCode } from './purge';
+import { purgeAuto, purgeBoard, purgeMessages, purgeOverview, purgeRegistrations, purgeSensitive, qrCode } from './purge';
 import { dataReportPreview, dataReportSend } from './module/anmeldung/auskunft';
 import { mailingCreate, mailingOverview, mailingPreview, mailingSendNow, mailingTest, decide, regMail } from './module/rundmail/rundmail';
 import { quickPicksGet, quickPicksSave } from './module/pinnwand/quickpicks';
@@ -104,6 +104,7 @@ const plain: Record<string, H> = {
   'POST orga/datenschutz/pinnwand': purgeBoard,
   'POST orga/datenschutz/sensibel': purgeSensitive,
   'POST orga/datenschutz/nachrichten': purgeMessages,
+  'POST orga/datenschutz/automatik': purgeAuto,
   'GET orga/rundmail': mailingOverview,
   'POST orga/rundmail': mailingCreate,
   'POST orga/anmeldung/entscheiden': decide,

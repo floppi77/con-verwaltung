@@ -271,7 +271,7 @@ def build():
         'Eine Woche bleibt die Con für alle sichtbar, dann wird sie automatisch archiviert (nur noch für Admins).',
         '<b>Admin › Daten nach der Con</b> – ein Fahrplan in vier Schritten, jeder einzeln bestätigt: <b>1. Sensible Daten</b> (direkt nach der Con: Gesundheitsdaten nach Art. 9 DSGVO wie Allergien, Ernährungsform, Rauchen, '
         'dazu Bemerkungen, Geschlecht, „unter 18“, Zimmerwunsch), <b>2. Private Nachrichten</b> (Tisch-Chats, Direkt- und Flohmarkt-Nachrichten, Push-Abos), '
-        '<b>3. Anmeldedaten</b> (nach der Abrechnung; Name und E-Mail bleiben nur bei Einwilligung für Einladungen), <b>4. Pinnwand-Daten</b> (wenn die Statistik nicht mehr gebraucht wird). '
+        '<b>3. Anmeldedaten</b> (nach der Abrechnung; Name und E-Mail bleiben nur bei Einwilligung für Einladungen), <b>4. Pinnwand-Daten</b> (wenn die Statistik nicht mehr gebraucht wird). Jeder Schritt geht auch <b>automatisch</b> X Tage nach der Con. '
         'Teilnehmer-Konten bleiben, bis jemand sie löscht.',
         'Für die nächste Con: „+ Neue Con“ mit „Einstellungen übernehmen von“.',
     ])

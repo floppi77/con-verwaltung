@@ -7,6 +7,7 @@ import { logSystem } from './module/protokoll/protokoll';
 import { processMailings } from './module/rundmail/rundmail';
 import { processAccess } from './module/konten/accounts';
 import { autoArchive, autoDeleteArchived } from './con';
+import { autoPurge } from './purge';
 import { iconSvg, palette, themeCss, themeOf } from './theme';
 import { modulesOf } from './modulkatalog';
 import { type ConRow, boardClosed } from './con';
@@ -126,6 +127,7 @@ export default {
       try { const r = await processAccess(env); if (r.sent || r.failed) console.log('Zugang', JSON.stringify(r)); await sys('Anmeldung', 'Pinnwand-Zugänge (zeitgesteuert)', r); } catch (e) { console.error('Zugang', e); }
       try { const n = await autoArchive(env); if (n) { console.log('Archiviert', n); await logSystem(env, 'Cons', n + (n === 1 ? ' Con' : ' Cons') + ' automatisch archiviert (eine Woche nach dem Ende)'); } } catch (e) { console.error('Archiv', e); }
       try { const gone = await autoDeleteArchived(env); if (gone.length) { console.log('Archiv gelöscht', gone.join(', ')); await logSystem(env, 'Cons', 'Archivierte Cons automatisch gelöscht: ' + gone.join(', ')); } } catch (e) { console.error('Archiv löschen', e); }
+      try { const done = await autoPurge(env); if (done.length) console.log('Automatisch gelöscht', done.join('; ')); } catch (e) { console.error('Automatisch löschen', e); } // je Con im Protokoll (purge.ts)
       await scheduledModules(env); // z. B. Protokoll: alte Einträge löschen
       // Datensparsamkeit: Sperr-Einträge (enthalten IP-Adressen) und alte Tageszähler nach 24 Stunden löschen
       try { await env.DB.prepare('DELETE FROM lockouts WHERE locked_until < ?1 AND last_ms < ?1').bind(Date.now() - 864e5).run(); } catch (e) { console.error('Aufräumen', e); }

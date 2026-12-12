@@ -157,3 +157,42 @@ it('Nach „Sensible Daten löschen“ geht die Abrechnung weiter: bezahlt, Betr
     .toEqual({ status: 'cancelled', paid: 1, amount_override: 9000, refund_amount: 4000 });
   expect(lt).toBeDefined();
 });
+
+it('Automatisch löschen: je Schritt X Tage nach der Con, Einschalten nur mit LÖSCHEN, läuft einmal im Zeitplan', async () => {
+  const { autoPurge } = await import('../src/purge');
+  const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
+  await call('cons', { name: 'Auto', slug: 'automatik', firstDay: day(5), lastDay: day(6), startTime: '10:00', endTime: '18:00', status: 'active' }, { token: admin });
+  const C = 'c/automatik/', T = { token: admin }, DB = (env as any).DB;
+  await call('cons/status', { slug: 'automatik', status: 'active' }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, dayGuests: true, overnight: false, meals: { offered: true, dayGuests: 'optional', veg: true }, prices: { dayGuest: 1000 } }, T);
+  const su = await call(C + 'anmeldung', { email: 'a@example.org', persons: [{ firstName: 'Anna', lastName: 'Muster', stay: 'day', days: [day(5)], meals: true, diet: 'veg', allergies: 'Nüsse' }], note: 'Rollstuhl', inviteOk: false });
+  expect(su.status).toBe(201);
+
+  // Einschalten: ohne LÖSCHEN abgelehnt, falsche Frist abgelehnt, Orga-Link darf nicht
+  expect((await call(C + 'orga/datenschutz/automatik', { step: 'sensitive', days: 7 }, T)).data.error).toMatch(/LÖSCHEN/);
+  expect((await call(C + 'orga/datenschutz/automatik', { step: 'sensitive', days: 5, confirm: 'LÖSCHEN' }, T)).status).toBe(400);
+  const key = (await call(C + 'orga/keys', { label: 'Helfer' }, T)).data.key;
+  const orgaTok = (await call(C + 'orga/login', { key })).data.token;
+  expect((await call(C + 'orga/datenschutz/automatik', { step: 'sensitive', days: 7, confirm: 'LÖSCHEN' }, { token: orgaTok })).status).toBe(403);
+  let r = await call(C + 'orga/datenschutz/automatik', { step: 'sensitive', days: 7, confirm: 'LÖSCHEN' }, T);
+  expect(r.status).toBe(200);
+  expect(r.data.auto.sensitive.days).toBe(7);
+  expect(r.data.auto.sensitive.atMs).toBe(r.data.endMs + 7 * 864e5);
+  r = await call(C + 'orga/datenschutz/automatik', { step: 'messages', days: 1, confirm: 'LÖSCHEN' }, T);
+  // Ausschalten braucht keine Bestätigung
+  r = await call(C + 'orga/datenschutz/automatik', { step: 'messages', days: 0 }, T);
+  expect(r.data.auto.messages).toBeNull();
+
+  // Noch nicht fällig: nichts passiert
+  expect(await autoPurge(env as any)).toEqual([]);
+  // 8 Tage nach der Con: sensible Daten weg, einmalig
+  await DB.prepare('UPDATE cons SET first_day = ?, last_day = ? WHERE slug = ?').bind(day(-9), day(-8), 'automatik').run();
+  expect(await autoPurge(env as any)).toEqual(['Auto: Sensible Daten']);
+  const p = await DB.prepare("SELECT allergies, diet FROM registrants WHERE con_id = (SELECT id FROM cons WHERE slug = 'automatik')").first();
+  expect(p).toMatchObject({ allergies: '', diet: 'normal' });
+  expect((await call(C + 'orga/datenschutz', undefined, T)).data.sensitive.purgedMs).toBeGreaterThan(0);
+  expect(await autoPurge(env as any)).toEqual([]);
+  // Im Protokoll als System
+  const log = await DB.prepare("SELECT action FROM audit_log WHERE action LIKE '%automatisch gelöscht%'").first();
+  expect(log?.action).toMatch(/Sensible Daten automatisch gelöscht \(7 Tage nach der Con\)/);
+});

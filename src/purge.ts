@@ -3,6 +3,8 @@ import { ApiError, json, readBody } from './http';
 import { type ConRow, bump, orgaOf, range, settingsOf } from './con';
 import { loadRegSettings } from './module/anmeldung/registration';
 import { qrSvg } from './qr';
+import { isDemo } from './demo/demo-basis';
+import { logSystem } from './module/protokoll/protokoll';
 
 /**
  * Datenschutz nach der Con (nur Admin; vor dem Ende auch möglich, z. B. für Test- oder importierte Daten – die Oberfläche warnt dann):
@@ -43,8 +45,10 @@ export async function purgeOverview(req: Request, env: Env, old: ConRow) {
   const s = await loadRegSettings(env, con) as unknown as { purgedMs?: number };
   const n = async (sql: string) => (await env.DB.prepare(sql).bind(con.id).first<{ n: number }>())?.n || 0;
   const cs = settingsOf(con) as unknown as { boardPurgedMs?: number; sensitivePurgedMs?: number; messagesPurgedMs?: number };
+  const auto = autoOf(con), endMs = range(con).endMs;
   return json({
-    ended: ended(con), endMs: range(con).endMs,
+    ended: ended(con), endMs, autoDays: AUTO_DAYS,
+    auto: Object.fromEntries(STEPS.map(k => [k, auto[k] ? { days: auto[k], atMs: endMs + auto[k] * DAY } : null])),
     regs: {
       purgedMs: s.purgedMs || 0,
       total: await n('SELECT COUNT(*) AS n FROM registrations WHERE con_id = ?'),
@@ -79,6 +83,10 @@ async function check(req: Request, env: Env, con: ConRow) {
 
 export async function purgeRegistrations(req: Request, env: Env, con: ConRow) {
   await check(req, env, con);
+  await doRegistrations(env, con);
+  return purgeOverview(req, env, con);
+}
+async function doRegistrations(env: Env, con: ConRow) {
   const keep = "invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')";
   const s = await loadRegSettings(env, con);
   await env.DB.batch([
@@ -97,11 +105,14 @@ export async function purgeRegistrations(req: Request, env: Env, con: ConRow) {
       access_sent_ms = 2, status = 'purged' WHERE con_id = ?`).bind(con.id), // nur noch Quelle für Einladungen: zählt nirgends als angemeldet
     env.DB.prepare('UPDATE reg_settings SET data = ?, updated_ms = ? WHERE con_id = ?').bind(JSON.stringify({ ...s, enabled: false, purgedMs: Date.now() }), Date.now(), con.id),
   ]);
-  return purgeOverview(req, env, con);
 }
 
 export async function purgeBoard(req: Request, env: Env, con: ConRow) {
   await check(req, env, con);
+  await doBoard(env, con);
+  return purgeOverview(req, env, con);
+}
+async function doBoard(env: Env, con: ConRow) {
   const settings = { ...settingsOf(con), boardPurgedMs: Date.now() };
   // Reihenfolge wegen Verweisen: erst Nachrichten/Tische, dann Personen (Rest hängt per CASCADE an Personen und Tischen)
   await env.DB.batch([
@@ -119,11 +130,14 @@ export async function purgeBoard(req: Request, env: Env, con: ConRow) {
     env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(settings), con.id),
     bump(env, con.id),
   ]);
-  return purgeOverview(req, env, con);
 }
 
 export async function purgeSensitive(req: Request, env: Env, con: ConRow) {
   await check(req, env, con);
+  await doSensitive(env, con);
+  return purgeOverview(req, env, con);
+}
+async function doSensitive(env: Env, con: ConRow) {
   await env.DB.batch([
     env.DB.prepare(`UPDATE registrants SET allergies = '', diet = 'normal', smoker = '', gender = '', minor = 0, guardian = '', roommate_wish = '', tariff_id = '' WHERE con_id = ? AND (${SENSITIVE})`).bind(con.id),
     env.DB.prepare("UPDATE registrations SET note = '' WHERE con_id = ? AND note != ''").bind(con.id),
@@ -131,11 +145,14 @@ export async function purgeSensitive(req: Request, env: Env, con: ConRow) {
     markDone(env, con, 'sensitivePurgedMs'),
     bump(env, con.id),
   ]);
-  return purgeOverview(req, env, con);
 }
 
 export async function purgeMessages(req: Request, env: Env, con: ConRow) {
   await check(req, env, con);
+  await doMessages(env, con);
+  return purgeOverview(req, env, con);
+}
+async function doMessages(env: Env, con: ConRow) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM table_messages WHERE table_id IN (SELECT id FROM game_tables WHERE con_id = ?)').bind(con.id),
     env.DB.prepare('DELETE FROM table_reads WHERE table_id IN (SELECT id FROM game_tables WHERE con_id = ?)').bind(con.id),
@@ -145,5 +162,58 @@ export async function purgeMessages(req: Request, env: Env, con: ConRow) {
     markDone(env, con, 'messagesPurgedMs'),
     bump(env, con.id),
   ]);
+}
+
+/* ---------- Automatisch löschen: je Schritt „X Tage nach der Con“ (Admin schaltet ein, mit Bestätigung) ---------- */
+const DAY = 864e5;
+const STEPS = ['sensitive', 'messages', 'regs', 'board'] as const;
+type Step = typeof STEPS[number];
+export const AUTO_DAYS = [1, 3, 7, 14, 30, 60, 90, 180, 365] as const;
+const STEP_NAME: Record<Step, string> = { sensitive: 'Sensible Daten', messages: 'Private Nachrichten', regs: 'Anmeldedaten', board: 'Pinnwand-Daten' };
+const RUN: Record<Step, (env: Env, con: ConRow) => Promise<void>> = { sensitive: doSensitive, messages: doMessages, regs: doRegistrations, board: doBoard };
+/** Eingestellte Automatik einer Con: Schritt → Tage nach dem Ende (fehlt = aus). */
+function autoOf(con: ConRow): Partial<Record<Step, number>> {
+  const a = (settingsOf(con) as unknown as { autoPurge?: Record<string, unknown> }).autoPurge || {};
+  const out: Partial<Record<Step, number>> = {};
+  for (const k of STEPS) { const n = Number(a[k]); if ((AUTO_DAYS as readonly number[]).includes(n)) out[k] = n; }
+  return out;
+}
+/** Schon erledigt? (dann läuft der Schritt nicht noch einmal) */
+async function doneMs(env: Env, con: ConRow, k: Step): Promise<number> {
+  if (k === 'regs') return ((await loadRegSettings(env, con)) as unknown as { purgedMs?: number }).purgedMs || 0;
+  const cs = settingsOf(con) as unknown as Record<string, number | undefined>;
+  return cs[{ sensitive: 'sensitivePurgedMs', messages: 'messagesPurgedMs', board: 'boardPurgedMs' }[k]] || 0;
+}
+
+/** Admin: Automatik für einen Schritt ein- (Tage, mit „LÖSCHEN“) oder ausschalten (days: 0). */
+export async function purgeAuto(req: Request, env: Env, con: ConRow) {
+  await requireAdmin(req, env, con);
+  const b = await readBody(req), step = String(b.step ?? '') as Step, days = Number(b.days ?? 0);
+  if (!STEPS.includes(step)) fail(400, 'Unbekannter Schritt.');
+  if (days && !(AUTO_DAYS as readonly number[]).includes(days)) fail(400, 'Bitte eine der angebotenen Fristen wählen.');
+  if (days && String(b.confirm ?? '').trim().toUpperCase() !== 'LÖSCHEN') fail(400, 'Zur Bestätigung bitte LÖSCHEN eintippen.');
+  await env.DB.batch([
+    days ? env.DB.prepare(`UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.autoPurge.${step}', ?) WHERE id = ?`).bind(days, con.id)
+      : env.DB.prepare(`UPDATE cons SET settings = json_remove(COALESCE(NULLIF(settings, ''), '{}'), '$.autoPurge.${step}') WHERE id = ?`).bind(con.id),
+  ]);
   return purgeOverview(req, env, con);
+}
+
+/** Zeitplan: fällige Schritte ausführen (je Con und Schritt höchstens einmal). Ergebnis für Log und Protokoll. */
+export async function autoPurge(env: Env, now = Date.now()): Promise<string[]> {
+  if (isDemo(env)) return []; // Demo: die Nacht setzt ohnehin zurück
+  const { results } = await env.DB.prepare("SELECT * FROM cons WHERE settings LIKE '%autoPurge%'").all<ConRow>();
+  const done: string[] = [];
+  for (const con of results) {
+    const auto = autoOf(con), endMs = range(con).endMs;
+    for (const k of STEPS) {
+      const d = auto[k];
+      if (!d || now < endMs + d * DAY || await doneMs(env, con, k)) continue;
+      const fresh = (await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(con.id).first<ConRow>()) || con;
+      await RUN[k](env, fresh);
+      await logSystem(env, 'Daten nach der Con', STEP_NAME[k] + ' automatisch gelöscht (' + d + (d === 1 ? ' Tag' : ' Tage') + ' nach der Con)', '', { id: con.id, name: con.name });
+      done.push(con.name + ': ' + STEP_NAME[k]);
+    }
+  }
+  return done;
 }

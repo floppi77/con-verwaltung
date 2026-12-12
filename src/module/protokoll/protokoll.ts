@@ -160,6 +160,8 @@ const CON_RULES: Rule[] = [
   { re: /^orga\/keys$/, area: 'Orga-Links', action: c => 'Orga-Link erstellt' + (c.b.label ? ': ' + quote(c.b.label) : '') },
   { re: /^orga\/keys\/delete$/, area: 'Orga-Links', action: 'Orga-Link gesperrt' },
   { re: /^orga\/keys\/show$/, area: 'Orga-Links', action: 'Orga-Link angezeigt' },
+  { re: /^orga\/datenschutz\/automatik$/, area: 'Daten nach der Con', action: c => ({ regs: 'Anmeldedaten', board: 'Pinnwand-Daten', sensitive: 'Sensible Daten', messages: 'Private Nachrichten' } as Record<string, string>)[String(c.b.step)] +
+    ' automatisch löschen: ' + (Number(c.b.days) ? Number(c.b.days) + (Number(c.b.days) === 1 ? ' Tag' : ' Tage') + ' nach der Con' : 'aus') },
   { re: /^orga\/datenschutz\/(anmeldungen|pinnwand|sensibel|nachrichten)$/, area: 'Daten nach der Con', action: c => ({ anmeldungen: 'Anmeldedaten', pinnwand: 'Pinnwand-Daten', sensibel: 'Sensible Daten', nachrichten: 'Private Nachrichten' } as Record<string, string>)[c.m[1]] + ' gelöscht' },
 ];
 const API_RULES: Rule[] = [

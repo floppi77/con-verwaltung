@@ -1016,7 +1016,9 @@ export function pinSections(k) {
   function purgeCard(o) {
     const head = el('div', { class: 'purge-head' }, el('span', { class: 'purge-no', 'aria-hidden': 'true', text: String(o.no) }),
       el('div', null, el('h3', { text: o.title, style: 'margin:0' }), el('div', { class: 'help', style: 'margin:0', text: o.when })));
-    const doneLine = o.done ? el('div', { class: 'banner-ok', text: '✓ Zuletzt gelöscht am ' + fmtMs(o.done) + '.' }) : null;
+    const au = (pg.auto || {})[AUTO_STEP[o.id]];
+    const doneLine = o.done ? el('div', { class: 'banner-ok', text: '✓ Zuletzt gelöscht am ' + fmtMs(o.done) + '.' })
+      : au ? el('div', { class: 'warn', role: 'note', text: '⏱ Automatisch: ' + daysTxt(au.days) + ' nach der Con, am ' + fmtMs(au.atMs) + ' Uhr. Ändern oder ausschalten oben im Fahrplan.' }) : null;
     const body = [el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'Wird gelöscht: ' }), ...o.what), o.extra || null,
       el('p', { class: 'help', style: 'margin:0' }, el('b', { text: 'Bleibt: ' }), o.keep)];
     if (o.empty) return el('div', { class: 'card vw-sec purge-card done', id: 'purge-' + o.id }, head, doneLine, ...body,
@@ -1030,6 +1032,30 @@ export function pinSections(k) {
     return el('div', { class: 'card vw-sec purge-card', id: 'purge-' + o.id }, head, doneLine, ...body,
       el('div', { class: 'stat' }, ...o.count.filter(Boolean).map(t => el('span', { text: t }))),
       field('Zur Bestätigung LÖSCHEN eintippen', word), el('div', { class: 'actions' }, go));
+  }
+  /** Automatisch löschen: je Schritt „X Tage nach der Con“. Einschalten wird doppelt bestätigt (Dialog, dann LÖSCHEN eintippen). */
+  const AUTO_STEP = { sensibel: 'sensitive', nachrichten: 'messages', anmeldungen: 'regs', pinnwand: 'board' };
+  const daysTxt = d => d === 1 ? '1 Tag' : d + ' Tage';
+  function autoPicker(x) {
+    const step = AUTO_STEP[x.id], cur = (pg.auto || {})[step];
+    const sel = el('select', { 'aria-label': 'Automatisch löschen: ' + x.title.replace(/ löschen$/, ''), onchange: async e => {
+      const days = Number(e.target.value);
+      try {
+        let word = '';
+        if (days) {
+          const at = fmtMs(pg.endMs + days * 864e5);
+          if (!confirm(x.title + ' – automatisch ' + daysTxt(days) + ' nach der Con einschalten?\n\nDann löscht die Con-Verwaltung am ' + at + ' Uhr von selbst, ohne weitere Nachfrage: ' + x.what.join(' ') +
+            (pg.endMs + days * 864e5 <= Date.now() ? '\n\nAchtung: Dieser Termin ist schon vorbei – gelöscht wird beim nächsten Durchlauf, also in den nächsten 20 Minuten.' : '') + '\n\nDas lässt sich nicht rückgängig machen.')) { e.target.value = String(cur ? cur.days : 0); return; }
+          word = prompt('Zweite Bestätigung: Zum Einschalten bitte LÖSCHEN eintippen.') || '';
+          if (word.trim().toUpperCase() !== 'LÖSCHEN') { e.target.value = String(cur ? cur.days : 0); toast('Nicht eingeschaltet – dafür LÖSCHEN eintippen.', 5000); return; }
+        }
+        pg = await api('orga/datenschutz/automatik', { step, days, confirm: word.trim() });
+        toast(days ? 'Automatik eingeschaltet: ' + daysTxt(days) + ' nach der Con.' : 'Automatik ausgeschaltet.', 5000); rerender();
+      } catch (err) { toast(err.message, 6000); e.target.value = String(cur ? cur.days : 0); }
+    } }, el('option', { value: '0', text: 'Nicht automatisch' }),
+      ...(pg.autoDays || []).map(d => el('option', { value: String(d), selected: cur && cur.days === d ? true : null, text: 'Automatisch nach ' + (d === 1 ? '1 Tag' : d + ' Tagen') })));
+    return el('div', { class: 'purge-auto' }, sel,
+      cur ? el('small', { text: (cur.atMs <= Date.now() ? 'Fällig – wird in den nächsten 20 Minuten gelöscht' : 'Löscht am ' + fmtMs(cur.atMs) + ' Uhr') + ' (ohne weitere Nachfrage).' }) : null);
   }
   function secPurge() {
     if (!pg) { if (pgErr) return failed(pgErr, loadPg); loadPg(); return el('p', { class: 'help', text: 'Lädt …' }); }
@@ -1064,10 +1090,12 @@ export function pinSections(k) {
         count: [plural(B.people, 'Person', 'Personen'), plural(B.tables, 'Tisch', 'Tische')] },
     ];
     const plan = el('ol', { class: 'purge-plan' }, ...steps.map(x => el('li', { class: x.empty ? 'ok' : '' },
-      el('a', { href: '#datenschutz', onclick: e => { e.preventDefault(); document.getElementById('purge-' + x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, x.title),
-      el('span', { class: 'help', text: x.empty ? (x.done ? ' – erledigt ✓' : ' – nichts zu löschen') : ' – ' + x.when.split(' – ')[0] }))));
+      el('div', null,
+        el('a', { href: '#datenschutz', onclick: e => { e.preventDefault(); document.getElementById('purge-' + x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, x.title),
+        el('span', { class: 'help', text: x.empty ? (x.done ? ' – erledigt ✓' : ' – nichts zu löschen') : ' – ' + x.when.split(' – ')[0] })),
+      x.done ? null : autoPicker(x))));
     return el('div', { class: 'vw-sec' },
-      pg.ended ? help('Die Con ist vorbei. Was eure Datenschutzhinweise versprechen („spätestens … Monate nach der Con“), löschst du hier – am besten Schritt für Schritt in dieser Reihenfolge. Jeder Schritt wird einzeln bestätigt und lässt sich nicht rückgängig machen.')
+      pg.ended ? help('Die Con ist vorbei. Was eure Datenschutzhinweise versprechen („spätestens … Monate nach der Con“), löschst du hier – am besten Schritt für Schritt in dieser Reihenfolge. Jeder Schritt wird einzeln bestätigt und lässt sich nicht rückgängig machen. Im Fahrplan kannst du jeden Schritt auch automatisch einige Tage nach der Con laufen lassen.')
         : el('div', { class: 'warn', role: 'note', text: 'Die Con ist noch nicht vorbei (Ende ' + fmtMs(pg.endMs) + '). Löschen geht trotzdem – z. B. um Test- oder importierte Daten vor der Con loszuwerden. Gelöscht wird dann alles, was da ist, auch echte Anmeldungen und Tische.' }),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Fahrplan', style: 'margin:0' }), plan),
       ...steps.map(purgeCard));

@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.47.0 – Dezember 2026
+
+- **Daten nach der Con automatisch löschen:** Im Fahrplan hat jeder der vier Schritte (sensible Daten, private Nachrichten, Anmeldedaten, Pinnwand-Daten) eine Auswahl **„Automatisch nach X Tagen“** (1, 3, 7, 14, 30, 60, 90, 180 oder 365 Tage nach dem Ende der Con).
+  - Einschalten wird doppelt bestätigt: erst ein Dialog mit Termin und dem, was gelöscht wird, dann LÖSCHEN eintippen. Ausschalten geht ohne Nachfrage.
+  - Der Fahrplan und die Karte des Schritts zeigen, wann gelöscht wird. Der Zeitplan prüft alle 20 Minuten, jeder Schritt läuft höchstens einmal und steht als „System“ im Protokoll.
+  - Nur Admins; in der Demo nur der echte Admin. Eine neue Con aus einer Vorlage übernimmt die Automatik nicht.
+
 ## 0.46.0 – Dezember 2026
 
 Übersichtlicher: weniger Text auf einmal, klarere Wege.

@@ -460,7 +460,10 @@ table.kitchen td.na{color:var(--faint)}
 .purge-card.done .purge-no{background:var(--surface-2);color:var(--muted)}
 .purge-box{background:var(--surface-2);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45}
 .purge-box ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
-.purge-plan{margin:0;padding-left:22px;display:grid;gap:4px}
+.purge-plan{margin:0;padding-left:22px;display:grid;gap:10px}
+.purge-auto{display:grid;gap:2px;margin-top:4px}
+.purge-auto select{max-width:100%;min-width:0;width:fit-content}
+.purge-auto small{color:var(--muted);font-size:12.5px}
 .purge-plan li.ok a{color:var(--muted)}
 /* Platzhalter wählen: Vorschau, Zielfeld, Stelle */
 .ph-pick{display:grid;gap:8px}
