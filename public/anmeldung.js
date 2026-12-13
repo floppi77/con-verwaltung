@@ -73,6 +73,46 @@ const blankPerson = () => ({ firstName: '', lastName: '', nickname: '', username
 const rule = stay => F.meals[stay === 'night' ? 'night' : 'day'];
 const daysFor = stay => stay === 'night' ? F.nights : F.days;
 
+/* ---------- Entwurf auf diesem Gerät ----------
+ * Halb ausgefüllt und Seite zu? Beim nächsten Öffnen sind die Eingaben wieder da – aber nur unkritische:
+ * E-Mail, Namen, Nickname, Wunsch-Benutzername, Übernachtung/Tagesgast, Tage, Zimmerart.
+ * Nie gespeichert: Ernährung, Allergien, Geschlecht, Rauchen, Minderjährig/Begleitung, Zimmerwunsch,
+ * Essensantworten, Kommentar, Einwilligungen (geteilte Geräte!). Weg beim Absenden, nach der Con und per Knopf. */
+const DRAFT = 'cv.' + SLUG + '.entwurf';
+const DRAFT_P = ['firstName', 'lastName', 'nickname', 'usernameWish', 'email', 'stay', 'days', 'lodgingTypeId'];
+let draftBack = false; // Entwurf wurde beim Öffnen wiederhergestellt
+const draft = {
+  clear() { try { localStorage.removeItem(DRAFT); } catch { /* privat */ } },
+  get() {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT) || 'null');
+      if (!d || !Array.isArray(d.persons) || !(d.until >= new Date().toLocaleDateString('sv-SE'))) { this.clear(); return null; }
+      return d;
+    } catch { return null; }
+  },
+  save() {
+    if (!form) return;
+    const persons = form.persons.map(p => Object.fromEntries(DRAFT_P.map(k => [k, p[k] ?? null])));
+    const any = form.email || persons.some(p => p.firstName || p.lastName || p.nickname);
+    try { any ? localStorage.setItem(DRAFT, JSON.stringify({ until: F.con.lastDay, email: form.email, persons })) : this.clear(); } catch { /* voll/privat */ }
+  },
+  /** Gespeicherten Stand prüfen: nur, was dieses Formular gerade anbietet. */
+  apply(d) {
+    const ids = new Set((F.lodgingTypes || []).map(t => t.id));
+    form.email = typeof d.email === 'string' ? d.email : '';
+    form.persons = d.persons.slice(0, F.maxPersons).map(x => {
+      const p = blankPerson();
+      for (const k of ['firstName', 'lastName', 'nickname', 'usernameWish', 'email']) if (typeof x[k] === 'string') p[k] = x[k];
+      if ((x.stay === 'night' && F.overnight) || (x.stay === 'day' && F.dayGuests)) p.stay = x.stay;
+      const ok = daysFor(p.stay) || [];
+      if (Array.isArray(x.days)) { const days = x.days.filter(v => ok.includes(v)); p.days = days.length ? days : null; }
+      if (ids.has(x.lodgingTypeId)) p.lodgingTypeId = x.lodgingTypeId;
+      return p;
+    });
+    if (!form.persons.length) form.persons = [blankPerson()];
+  },
+};
+
 /* ---------- Kosten (wie auf dem Server; maßgeblich ist der Server) ---------- */
 /** „−50 %“, „−5,00 € pro Nacht/Tag“, „−10,00 € einmal“ */
 const tariffEffect = t => t.kind === 'percent' ? '−' + t.amount + ' %' : '−' + euro(t.amount) + (t.per === 'once' ? ' einmal' : ' pro Nacht/Tag');
@@ -135,6 +175,9 @@ function showForm(edit) {
     persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', tariffId: p.tariffId || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
     : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
+  // Entwurf von diesem Gerät (nicht beim Bearbeiten, nicht mit Einladung – die bringt eigene Angaben mit)
+  draftBack = false;
+  if (!edit && !invite) { const d = draft.get(); if (d) { draft.apply(d); draftBack = true; } }
   renderForm(edit);
 }
 /** Orga/Admin auf diesem Gerät: darf auch bei ausgebuchter Con eintragen. */
@@ -238,7 +281,13 @@ function formEl(edit) {
   const askErr = el('div', { class: 'err', role: 'alert' });
   const consentBox = el('input', { type: 'checkbox', checked: form.consent, onchange: e => { form.consent = e.target.checked; if (e.target.checked) askErr.textContent = ''; } });
   const inviteRadios = [[true, 'Ja, gern'], [false, 'Nein']].map(([v]) => el('input', { type: 'radio', name: 'inviteOk', checked: form.inviteOk === v, onchange: () => { form.inviteOk = v; askErr.textContent = ''; } }));
-  const f = el('form', { novalidate: true, onsubmit: async e => {
+  // Entwurf mitschreiben (nur Neuanmeldung); Hinweis, wenn er wiederhergestellt wurde
+  if (!edit) draft.save();
+  const draftNote = !edit && draftBack ? el('div', { class: 'banner draft-note' },
+    el('span', { text: 'Deine Eingaben von diesem Gerät sind wieder da – Ernährung, Allergien, Geschlecht und Kommentar werden nie gespeichert. ' }),
+    el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Entwurf löschen', onclick: () => { draft.clear(); showForm(); window.scrollTo(0, 0); } })) : null;
+  const draftHelp = !edit ? el('p', { class: 'help', text: 'Namen, E-Mail, Tage und Zimmer merkt sich dieses Gerät bis zum Absenden (höchstens bis zum Ende der Con) – nie Ernährung, Allergien oder Geschlecht.' }) : null;
+  const f = el('form', { novalidate: true, oninput: () => { if (!edit) draft.save(); }, onchange: () => { if (!edit) draft.save(); }, onsubmit: async e => {
     e.preventDefault(); err.textContent = ''; askErr.textContent = '';
     // Fehlende Angabe unten im Formular: Hinweis direkt dort, hinscrollen und das Feld fokussieren (nicht oben, außer Sicht)
     const missing = (msg, at) => { askErr.textContent = msg; at.focus({ preventScroll: true }); at.scrollIntoView({ block: 'center' }); };
@@ -253,6 +302,7 @@ function formEl(edit) {
       if (edit) { mine = await api('anmeldung/meine', body, token()); toast('Änderungen gespeichert.'); showMine(); }
       else {
         const r = await api('anmeldung', body, null, inviteTok || undefined);
+        draft.clear(); draftBack = false;
         store.set(r.token); mine = await api('anmeldung/meine', undefined, r.token);
         showMine({ fresh: true, mailReady: r.mailReady, token: r.token });
       }
@@ -261,6 +311,7 @@ function formEl(edit) {
       err.textContent = x.message; err.scrollIntoView({ block: 'center' }); go.disabled = false;
     }
   } },
+    draftNote,
     err,
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Kontakt' }),
       field('E-Mail-Adresse', inp(() => form.email, v => { form.email = v.trim(); }, { type: 'email', ac: 'email', max: 254, mode: 'email', k: 'email' }), 'Hierhin kommt die Bestätigung mit dem Link zu deiner Anmeldung.')),
@@ -276,7 +327,8 @@ function formEl(edit) {
         el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'invite-q' }, ['Ja, gern', 'Nein'].map((t, i) => el('label', null, inviteRadios[i], t))),
         el('p', { class: 'help', text: 'Bitte eins auswählen. Jede Einladung hat einen Abmelde-Link, und du kannst das hier jederzeit ändern.' })),
       !edit && F.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + F.cancelPolicy }) : null, askErr),
-    el('div', { class: 'actions' }, edit ? el('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => showMine() }) : null, go));
+    el('div', { class: 'actions' }, edit ? el('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => showMine() }) : null, go),
+    draftHelp);
   return f;
 }
 function personEl(p, i) {

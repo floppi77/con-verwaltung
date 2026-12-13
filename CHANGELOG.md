@@ -10,6 +10,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - **Verwaltung:** Ab 14 Bereichen gibt es oben in der Navigation „Springe zu …“ (findet auch ohne Umlaute und auf Englisch). Die Verwaltung öffnet wieder die zuletzt besuchte Seite.
 - **Änderungshistorie:** Filter nach Person und Zeitraum (ab 8 Einträgen), Markierung „neu“ für alles seit dem letzten Besuch, und direkt nach einem Wiederherstellen ein Hinweis mit „Rückgängig“.
 - **Anmeldeformular:** Fehlt mehr als eine Angabe, steht oben eine Liste „Es fehlen noch N Angaben“ – jeder Eintrag springt zum Feld.
+- **Anmeldeformular merkt sich den Entwurf:** Wer die Seite halb ausgefüllt schließt, findet beim nächsten Öffnen auf demselben Gerät E-Mail, Namen, Nickname, Tage und Zimmerwahl wieder. Ernährung, Allergien, Geschlecht, Rauchen, Zimmerwunsch, Essensantworten und Kommentar werden nie gespeichert – wichtig auf geteilten Geräten. Der Entwurf verschwindet beim Absenden, nach dem letzten Con-Tag und per Knopf „Entwurf löschen“.
 - **Demo:** Die Demo-Leiste lässt sich einklappen („🧪 Demo“ bleibt stehen); das Gerät merkt sich die Wahl.
 
 ## 0.57.0 – Dezember 2026
