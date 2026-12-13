@@ -26,6 +26,16 @@ describe('Einrichtung', () => {
     await (env as any).DB.prepare('DELETE FROM lockouts').run();
   });
 
+  it('Schritt 1: nur den Code prüfen – zählt als Fehlversuch, legt nichts an', async () => {
+    const chk = (code: string) => call('setup', { setupCode: code, checkOnly: true });
+    expect((await chk('test-einrichtungscode')).data).toEqual({ ok: true });
+    expect((await call('status')).data.setupDone).toBe(false);
+    for (let i = 0; i < 5; i++) expect((await chk('falsch')).status).toBe(403);
+    expect((await chk('test-einrichtungscode')).status).toBe(429); // gleiche Sperre wie die Einrichtung
+    expect((await setup()).status).toBe(429);
+    await (env as any).DB.prepare('DELETE FROM lockouts').run();
+  });
+
   it('prüft Eingaben', async () => {
     expect((await setup({ password: 'kurz' })).data.error).toMatch(/mindestens 10/);
     expect((await setup({ con: { ...con, slug: 'API' } })).data.error).toMatch(/reserviert/);

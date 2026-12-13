@@ -223,6 +223,8 @@ const routes: Record<string, Handler> = {
       await recordFail(env, lk);
       throw new ApiError(403, 'Der Einrichtungscode stimmt nicht.');
     }
+    // Schritt 1 des Assistenten prüft nur den Code (gleiche Sperre und Fehlversuchszählung wie die eigentliche Einrichtung)
+    if (b.checkOnly === true) return json({ ok: true });
     const user = String(b.username ?? '').trim() ? username(b.username) : 'admin';
     const pw = password(b.password);
     const name = text(b.instanceName, 60, 'einen Namen für eure Con-Verwaltung');

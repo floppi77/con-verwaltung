@@ -112,7 +112,14 @@ function renderSetup(main) {
   const form = el('form', { class: 'card narrow', novalidate: true }, bar, h, err, s1, s2, s3, el('div', { class: 'row' }, back, next));
   form.addEventListener('submit', async ev => {
     ev.preventDefault(); err.textContent = '';
-    if (step === 1) { if (!code.value.trim()) return (err.textContent = 'Bitte den Einrichtungscode eingeben.'); if (!inst.value.trim()) return (err.textContent = 'Bitte einen Namen eingeben.'); step = 2; return show(); }
+    if (step === 1) {
+      if (!code.value.trim()) return (err.textContent = 'Bitte den Einrichtungscode eingeben.'); if (!inst.value.trim()) return (err.textContent = 'Bitte einen Namen eingeben.');
+      // Code gleich prüfen, damit niemand drei Schritte umsonst ausfüllt
+      next.disabled = true;
+      try { await api('setup', { setupCode: code.value.trim(), checkOnly: true }); }
+      catch (e) { err.textContent = e.message; code.focus(); return; }
+      finally { next.disabled = false; }
+      step = 2; return show(); }
     if (step === 2) { if (!/^[a-zA-Z0-9äöüÄÖÜß._-]{3,32}$/.test(user.value.trim())) return (err.textContent = 'Der Benutzername braucht 3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, ohne Leerzeichen.'); if (pw.value.length < 10) return (err.textContent = 'Das Passwort braucht mindestens 10 Zeichen.'); if (pw.value !== pw2.value) return (err.textContent = 'Die beiden Passwörter sind verschieden.'); step = 3; return show(); }
     next.disabled = true;
     try {
