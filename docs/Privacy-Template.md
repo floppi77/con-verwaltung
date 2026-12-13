@@ -44,6 +44,7 @@ With this app we organise {Con} ({Con-Datum}) in [place]: your registration, ove
 - which game tables you play at or are on the waiting list for, tables you open, your comments and messages in the table chat, flea market and direct messages, games you bring, games you wish for or mark with “Me too”, answers to meal polls [for self-catering cons: whether you cook along and what, or what you order along]
 - if you switch on notifications: a technical address of your browser for push messages and what else you want to receive (favourites, reminder before your games)
 - if you mark games with the star: which games you want to play (like “I want to play”)
+- if you use “I'm looking for a game”: when you are free and what you would like to play – everyone on the board sees this with your display name; the entry ends by itself
 - if you subscribe to your plan as a calendar: a secret key for the calendar link (stored only as a check value). Your own appointments in “My plan” stay on your device only.
 - on your device (for use without a connection): your plan and the board information, as long as you are signed in – deleted when you sign out and at the latest 14 days after the con
 

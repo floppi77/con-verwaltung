@@ -384,6 +384,23 @@
     .spot-row b{display:block}
     .spot-row .grow{flex:1;min-width:0}
     .spot-actions{margin-top:14px;flex-wrap:wrap}
+    .sk-sec{margin:0 0 18px}
+    .sk-sec h3{margin:0 0 8px;font-size:16px}
+    .sk-form{display:grid;gap:10px}
+    .sk-row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+    .sk-row label{display:grid;gap:3px;font-size:13px;color:var(--muted)}
+    .sk-row input,.sk-row select{min-height:40px}
+    .sk-kinds{display:flex;flex-wrap:wrap;gap:6px}
+    .sk-kinds label{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid var(--border);border-radius:999px;font-size:14px;cursor:pointer}
+    .sk-kinds label:has(input:checked){background:var(--brand-soft,rgba(46,160,90,.14));border-color:var(--brand)}
+    .sk-item{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+    .sk-item .grow{flex:1;min-width:0}
+    .sk-item b{display:block}
+    .sk-item small{display:block;color:var(--muted);font-size:13px}
+    .sk-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+    .sk-hint{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(232,180,30,.14);display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+    .sk-hint span{flex:1;min-width:12em}
+    .meta .lv{color:var(--muted)}
     /* Stern (Favorit) an der Tischkarte und Benachrichtigungs-Einstellungen */
     .game-row{display:flex;align-items:flex-start;gap:8px}.game-row .game{flex:1;min-width:0}
     .fav-star{flex:none;width:40px;height:40px;margin:-6px -6px 0 0;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}
@@ -860,6 +877,7 @@
       <button class="chip" id="f-mine" aria-pressed="false"><svg class="i"><use href="#i-star"/></svg>Meine</button>
       <button class="chip" id="f-plan" type="button" aria-haspopup="dialog"><svg class="i"><use href="#i-cal"/></svg>Mein Plan</button>
       <button class="chip" id="f-rooms" type="button" aria-haspopup="dialog" hidden><svg class="i"><use href="#i-pin"/></svg>Räume</button>
+      <button class="chip" id="f-seek" type="button" aria-haspopup="dialog" hidden><svg class="i"><use href="#i-search"/></svg>Runde suchen</button>
       <button class="btn btn-ghost btn-icon" id="refresh" aria-label="Aktualisieren" title="Aktualisieren"><svg class="i"><use href="#i-refresh"/></svg></button>
     </div>
   </div>
@@ -927,6 +945,8 @@
       <div class="f" id="extra-f" hidden><label for="extra"><span id="extra-l">Feld</span> <span class="opt" id="extra-opt">(optional)</span></label><input type="text" id="extra" maxlength="40" autocomplete="off"></div>
       <div class="f" id="extra2-f" hidden><label for="extra2"><span id="extra2-l">Feld</span> <span class="opt" id="extra2-opt">(optional)</span></label><input type="text" id="extra2" maxlength="40" autocomplete="off"></div>
       <div class="f" id="extra3-f" hidden><label for="extra3"><span id="extra3-l">Feld</span> <span class="opt" id="extra3-opt">(optional)</span></label><input type="text" id="extra3" maxlength="40" autocomplete="off"></div>
+      <div class="f" id="level-f" hidden><label for="level">Schwierigkeit <span class="opt">(optional)</span></label><select id="level"><option value="">– offen –</option><option value="leicht">leicht</option><option value="mittel">mittel</option><option value="schwer">schwer</option></select></div>
+      <div class="f" id="explains-f" hidden><label class="switch"><span><b>Ich erkläre die Regeln</b><small>Gut für alle, die das Spiel noch nicht kennen.</small></span><input type="checkbox" id="explains"></label></div>
       <div class="f"><span class="lbl" id="max-l">Plätze insgesamt <span class="opt">(inkl. dir, falls du mitspielst)</span></span>
         <div class="stepper" aria-labelledby="max-l"><button type="button" id="max-minus" aria-label="Weniger">−</button><input id="maxSpieler" type="number" inputmode="numeric" min="1" max="30" value="4" aria-labelledby="max-l"><button type="button" id="max-plus" aria-label="Mehr">+</button></div>
         <span class="help" id="max-help">Höchstens 30 Plätze.</span></div>
@@ -1138,6 +1158,11 @@
     </div>
   </div>
   <div class="dlg-b" id="ro-body"></div>
+</dialog>
+
+<dialog id="seekmodal" class="full" aria-labelledby="seek-h">
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="seek-h">Spielpartner finden</h2><p class="sub">Sag, wann du Zeit hast – die Pinnwand zeigt passende Tische.</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-b" id="seek-body"></div>
 </dialog>
 
 <dialog id="spotmodal" aria-labelledby="spot-h">

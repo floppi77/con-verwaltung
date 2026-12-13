@@ -208,6 +208,8 @@ export function pinSections(k) {
         sw('Tisch', onOff(f.spot === true, 'Auswahl aus der Tischliste unten; belegte Tische sind markiert, ein Tisch trägt zur selben Zeit nur eine Partie.', 'Kein Tisch-Feld beim Eröffnen.'), () => f.spot === true, v => { f.spot = v; }),
         sw('Spieldauer', 'Aus: alle Partien gelten als ca. 2 Stunden', () => f.duration, v => { f.duration = v; }),
         sw('Hinweise zur Partie', 'Freitext, z. B. „mit Erweiterung“ oder die Beschreibung einer Rollenspielrunde (bis 1500 Zeichen)', () => f.description, v => { f.description = v; }),
+        sw('Schwierigkeit', 'leicht, mittel oder schwer – hilft beim Spielpartner-Finden', () => f.level === true, v => { f.level = v; }),
+        sw('Ich erkläre die Regeln', 'Schalter beim Eröffnen; solche Tische schlägt „Runde suchen“ zuerst vor, wer eine Regelerklärung möchte', () => f.explains === true, v => { f.explains = v; }),
         // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
         [['extra', 'Z. B. „Treffpunkt“ oder „Bitte mitbringen“', 'z. B. Treffpunkt'], ['extra2', 'Z. B. „Sprache“ oder „Regeln erklärt?“', 'z. B. Sprache'], ['extra3', 'Z. B. „Level“ oder „Altersempfehlung“', 'z. B. Level']].map(([x, sub, ph], i) => {
           if (!f[x]) f[x] = { on: false, label: '', required: false };
@@ -1151,7 +1153,7 @@ export function pinSections(k) {
         count: [plural(R.open, 'Anmeldung', 'Anmeldungen'), R.keep + ' davon mit Einladungs-Einwilligung'] },
       { id: 'pinnwand', no: 4, title: 'Pinnwand-Daten löschen', when: 'Wenn ihr die Statistik der Con nicht mehr braucht.',
         path: 'orga/datenschutz/pinnwand', done: B.purgedMs, empty: !(B.people + B.tables),
-        what: ['alle Pinnwand-Personen mit PINs und E-Mail-Adressen, Spieltische, Plätze, Tisch-Chats, Direktnachrichten, Flohmarkt, mitgebrachte Spiele und Wunschspiele, Antworten auf Essensabfragen, Push- und Kalender-Abos. Die Statistik der Con ist danach leer; das Programm bleibt.'],
+        what: ['alle Pinnwand-Personen mit PINs und E-Mail-Adressen, Spieltische, Plätze, Tisch-Chats, Direktnachrichten, Flohmarkt, mitgebrachte Spiele und Wunschspiele, Antworten auf Essensabfragen, Push- und Kalender-Abos, „Ich suche eine Runde“. Die Statistik der Con ist danach leer; das Programm bleibt.'],
         keep: 'Einstellungen, Räume, Mitteilungen der Orga und der Essensplan; die Con bleibt bestehen.',
         count: [plural(B.people, 'Person', 'Personen'), plural(B.tables, 'Tisch', 'Tische')] },
     ];

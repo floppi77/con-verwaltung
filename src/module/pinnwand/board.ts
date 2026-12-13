@@ -1,6 +1,7 @@
 import type { Env } from '../../env';
 import { modulesOf } from '../../modulkatalog';
 import { nameModeOf } from '../../names';
+import { seekersOf } from '../spielpartner/runde';
 import { json } from '../../http';
 import { type ConRow, orgaOf, range, boardClosed, settingsOf } from '../../con';
 import { ApiError } from '../../http';
@@ -70,7 +71,8 @@ export async function buildBoard(env: Env, con: ConRow) {
   const seat = (s: Seat) => ({ id: s.id, personId: s.person_id, name: s.name, nickname: s.nickname, comment: s.comment, manual: !!s.manual, viaHost: s.via === 'host' });
   return {
     rev: con.rev, now: Date.now(), con: { ...publicCon(con), boardClosed: await boardClosed(env, con), boardClosedSetting: settingsOf(con).boardClosed ?? null, nameMode: nameModeOf(con) }, rooms: rooms.results, spots: spots.results, infos: await infosOf(env, con),
-    meals: mods.essen ? await pollsOf(env, con, false, false) : [], // aktive Essensabfragen ohne Summen (die sieht nur die Orga)
+    meals: mods.essen ? await pollsOf(env, con, false, false) : [],
+    seekers: mods.spielpartner ? await seekersOf(env, con) : [], // Spielpartner: „Ich suche eine Runde“ (mit Anzeigenamen) // aktive Essensabfragen ohne Summen (die sieht nur die Orga)
     marketStamp: mods.flohmarkt ? (ms?.n || 0) + ':' + (ms?.last || 0) : '',
     tables: (tables.results as TableRow[]).map(t => {
       const all = byTable.get(t.id) || [], h = hostOf.get(t.host_id);
@@ -85,7 +87,7 @@ export async function buildBoard(env: Env, con: ConRow) {
       return {
         id: t.id, day: t.day, clock: t.clock, startMs: t.start_ms, durationMin: t.duration_min, endMs: t.start_ms + t.duration_min * 60e3,
         ...(t.multi_day ? { multiDay: true, untilDay: zonedParts(t.start_ms + t.duration_min * 60e3, con.time_zone).date, untilClock: zonedParts(t.start_ms + t.duration_min * 60e3, con.time_zone).clock } : {}),
-        game: t.game, room: t.room, spot: t.spot || '', extra: t.extra, extra2: t.extra2 || '', extra3: t.extra3 || '', maxPlayers: t.max_players, status: t.status, description: t.description, coLead: t.co_lead,
+        game: t.game, room: t.room, spot: t.spot || '', extra: t.extra, extra2: t.extra2 || '', extra3: t.extra3 || '', level: t.level || '', explains: !!t.explains, maxPlayers: t.max_players, status: t.status, description: t.description, coLead: t.co_lead,
         host: h ? { id: h.id, name: h.name, nickname: h.nickname, manual: !!h.manual } : null,
         players: all.filter(s => s.kind === 'player').map(seat), waitlist: all.filter(s => s.kind === 'wait').map(seat),
         groups, groupsCurrent, activity: actOf.get(t.id) || [],

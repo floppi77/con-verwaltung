@@ -44,6 +44,7 @@ Wir organisieren mit dieser App die {Con} ({Con-Datum}) in [Ort]: deine Anmeldun
 - an welchen Spieltischen du teilnimmst oder auf der Warteliste stehst, Tische, die du eröffnest, deine Kommentare und Nachrichten im Tisch-Chat, Flohmarkt und Direktnachrichten, mitgebrachte Spiele, Spiele, die du dir wünschst oder bei denen du „will ich auch“ angibst, Antworten auf Essensabfragen [bei Selbstversorger-Cons: ob du mitkochst und was bzw. was du mitbestellst]
 - wenn du Benachrichtigungen einschaltest: eine technische Adresse deines Browsers für Push-Nachrichten und, was du zusätzlich bekommen willst (Favoriten, Erinnerung vor deinen Partien)
 - wenn du Spiele mit dem Stern merkst: welche Spiele du spielen willst (wie „Will ich spielen“)
+- wenn du „Ich suche eine Runde“ nutzt: wann du Zeit hast und was du gern spielen würdest – alle auf der Pinnwand sehen das mit deinem Anzeigenamen; der Eintrag endet von selbst
 - wenn du deinen Plan als Kalender abonnierst: einen geheimen Schlüssel für den Kalender-Link (nur als Prüfwert gespeichert). Eigene Termine in „Mein Plan“ bleiben nur auf deinem Gerät.
 - auf deinem Gerät (für unterwegs ohne Netz): dein Plan und die Infos der Pinnwand, solange du angemeldet bist – gelöscht beim Abmelden und spätestens 14 Tage nach der Con
 

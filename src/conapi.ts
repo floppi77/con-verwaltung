@@ -16,6 +16,7 @@ import { dmInbox, dmRead, sendDm } from './module/pinnwand/dm';
 import { chatUnread, getChat, postChat } from './module/chat/chat';
 import { subscribe, testPush, unsubscribe } from './module/pinnwand/push';
 import { getNotifyPrefs, setNotifyPrefs } from './module/pinnwand/benachrichtigungen';
+import { endSeek, inviteSeekers, saveSeek } from './module/spielpartner/runde';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { libraryDelete, libraryList, libraryReset, librarySave } from './module/rezepte/recipes';
 import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOverview, cookingSaveRecipe, cookingTeamPeople } from './module/selbstversorger/cooking';
@@ -97,6 +98,9 @@ const plain: Record<string, H> = {
   'POST push/test': testPush,
   'GET push/einstellungen': getNotifyPrefs,
   'POST push/einstellungen': setNotifyPrefs,
+  'POST runde': saveSeek,
+  'POST runde/ende': endSeek,
+  'POST runde/einladen': inviteSeekers,
   'POST me/email': setEmail,
   'POST pin-reset/request': requestReset,
   'POST pin-reset/confirm': confirmReset,

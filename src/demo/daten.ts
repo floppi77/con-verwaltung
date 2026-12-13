@@ -169,6 +169,10 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     add("INSERT INTO activity (con_id, table_id, action, person, actor, details, game, at_ms) VALUES (?, ?, 'eroeffnet', ?, ?, ?, ?, ?)",
       C, tid, host.board, host.board, [day + ' ' + clock, room, spot && 'Tisch ' + spot, max + ' Plätze · spielt mit'].filter(Boolean).join(' · '), game, now);
   }));
+  // Spielpartner: zwei suchen morgen eine Runde (eine davon zum ersten Mal auf einer Con, mit Regelerklärung)
+  const seekers: [number, string, string, string, string, number, number][] = [[3, '10:00', '17:00', '["Koop","Familie"]', 'leicht', 1, 1], [5, '14:00', '22:00', '["Strategie"]', 'schwer', 0, 0]];
+  seekers.forEach(([i, from, until, kinds, level, explain, extra]) => { const p = boardPeople[i]; if (p) add('INSERT INTO runde_gesucht (id, con_id, person_id, from_ms, until_ms, dur_min, kinds, level, explain, extra, created_ms) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)',
+    id(), C, p.boardId, zonedMs(days[2], from, TZ), zonedMs(days[2], until, TZ), kinds, level, explain, extra, now); });
   // Ein Dauerspiel über die ganze Con
   const bingo = id(), bingoHost = boardPeople[0];
   add(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, max_players, host_id, co_lead, description, status, created_ms, multi_day)

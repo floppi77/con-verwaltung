@@ -134,9 +134,11 @@ async function doBoard(env: Env, con: ConRow) {
     env.DB.prepare('DELETE FROM game_wishes WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM game_interest WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM brought_games WHERE con_id = ?').bind(con.id),
+    env.DB.prepare('DELETE FROM runde_einladung WHERE con_id = ?').bind(con.id), // Spielpartner: Einladungen (vor den Tischen)
     env.DB.prepare('DELETE FROM game_tables WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM calendar_keys WHERE con_id = ?').bind(con.id), // Kalender-Abos (Schlüssel je Person)
     env.DB.prepare('DELETE FROM notify_prefs WHERE con_id = ?').bind(con.id), // Benachrichtigungs-Einstellungen
+    env.DB.prepare('DELETE FROM runde_gesucht WHERE con_id = ?').bind(con.id), // Spielpartner: „Ich suche eine Runde“
     env.DB.prepare('DELETE FROM activity WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM seen WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM people WHERE con_id = ?').bind(con.id),

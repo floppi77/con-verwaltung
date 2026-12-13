@@ -174,6 +174,8 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     const np = await env.DB.prepare('SELECT fav_new, fav_free, remind_min FROM notify_prefs WHERE person_id = ?').bind(p.id).first<{ fav_new: number; fav_free: number; remind_min: number }>();
     if (np && (np.fav_new || np.fav_free || np.remind_min)) row('Benachrichtigungen nach Wahl', [np.fav_new ? 'neuer Tisch mit Favorit' : '', np.fav_free ? 'Platz frei bei Favorit' : '',
       np.remind_min ? 'Erinnerung ' + np.remind_min + ' Minuten vor eigenen Partien' : ''].filter(Boolean).join(', '));
+    const sk = await env.DB.prepare('SELECT from_ms, until_ms FROM runde_gesucht WHERE person_id = ?').bind(p.id).first<{ from_ms: number; until_ms: number }>();
+    if (sk) row('Sucht eine Runde', when(sk.from_ms) + ' bis ' + when(sk.until_ms) + ' (für alle auf der Pinnwand mit Anzeigenamen sichtbar)');
     const cal = await env.DB.prepare('SELECT created_ms FROM calendar_keys WHERE person_id = ?').bind(p.id).first<{ created_ms: number }>();
     if (cal) row('Kalender-Abo', 'eingerichtet am ' + when(cal.created_ms) + ' (gespeichert ist nur ein Prüfwert des geheimen Schlüssels)');
   }

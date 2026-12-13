@@ -7,7 +7,7 @@ import type { ConRow } from './con';
  * Zimmer, Konten, Einladungen und Rundmail mit aus, ohne deren eigene Einstellung zu ändern.
  * Daten bleiben beim Ausschalten erhalten; nach dem Wiedereinschalten ist alles wieder da.
  */
-export const MODULE_IDS = ['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'anmeldung', 'zimmer', 'konten', 'einladungen', 'rundmail',
+export const MODULE_IDS = ['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'anmeldung', 'zimmer', 'konten', 'einladungen', 'rundmail',
   'essen', 'selbstversorger', 'rezepte', 'protokoll'] as const;
 export type ModuleId = typeof MODULE_IDS[number];
 export interface ModuleInfo { id: ModuleId; area: string; title: string; ic: string; desc: string; needs: ModuleId[]; needsAny?: ModuleId[] }
@@ -25,6 +25,8 @@ export const MODULE_INFO: ModuleInfo[] = [
     desc: 'Spiele verkaufen, verschenken oder tauschen – mit privaten Nachrichten zwischen Anbietenden und Interessierten.' },
   { id: 'statistik', area: 'Pinnwand', ic: '📊', title: 'Statistik', needs: ['pinnwand'],
     desc: 'Was kam auf den Tisch, wie viele haben mitgespielt, wer mit wem – für alle sichtbar, besonders schön nach der Con.' },
+  { id: 'spielpartner', area: 'Pinnwand', ic: '🤝', title: 'Spielpartner finden', needs: ['pinnwand'],
+    desc: '„Ich suche eine Runde“: Zeit, Spielarten, Schwierigkeit, Regelerklärung. Die Pinnwand schlägt passende Tische vor; wer einen Tisch eröffnet hat, sieht die Suchenden (mit Anzeigenamen) und lädt sie ein.' },
   { id: 'anmeldung', area: 'Anmeldung', ic: '📝', title: 'Anmeldung', needs: [],
     desc: 'Anmeldeformular mit Begleitpersonen, Plätzen, Warteliste, Preisen, Zahlung und Stornoregel; Anmeldungen bearbeiten, Ankunft abhaken, Listen und Namensschilder. Aus: Die Con nutzt nur die Pinnwand.' },
   { id: 'zimmer', area: 'Anmeldung', ic: '🛏️', title: 'Übernachtung & Zimmer', needs: ['anmeldung'],
@@ -84,6 +86,7 @@ const ROUTES: [RegExp, ModuleId][] = [
   [/^games(\/|$)/, 'spiele'],
   [/^market(\/|$)/, 'flohmarkt'],
   [/^stats$/, 'statistik'],
+  [/^runde(\/|$)/, 'spielpartner'],
   // Essen
   [/^orga\/(kochen)(\/|$)/, 'selbstversorger'],
   [/^orga\/rezeptsammlung(\/|$)/, 'rezepte'],
