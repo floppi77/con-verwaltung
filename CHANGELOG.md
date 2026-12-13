@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.56.1 – Dezember 2026
+
+- **Kein stilles Überschreiben mehr:** Speichert jemand die Con-Einstellungen (Zeitraum, Name und Aussehen, Felder beim Tisch eröffnen) aus einer Seite, die einen älteren Stand zeigt – weil inzwischen jemand anderes oder ein anderes Gerät etwas geändert hat oder die Demo zurückgesetzt wurde –, speichert die App nicht mehr still darüber, sondern meldet „inzwischen geändert“ und bietet an, die Seite neu zu laden.
+- **Änderungshistorie auf Englisch:** Aktion, betroffene Teile, Orga-Link und Details erscheinen in der gewählten Sprache; Namen und Texte in Anführungszeichen bleiben, wie sie sind. Felder beim Tisch eröffnen heißen im Protokoll jetzt wie in der Verwaltung (z. B. „Feld „Schwierigkeit“: aus → an“) statt mit internen Namen.
+- **Raumübersicht – Plan-Ansicht:** Räume ohne Plan stehen dort nicht mehr als Kacheln zwischen den Plänen, sondern als kurzer Hinweis mit „Als Kacheln zeigen“.
+- **Demo:** Das Kaminzimmer hat jetzt ein Foto als Raumplan (Tische 3, 4, 7 und 8 sitzen auf den Tischen im Bild) – so sieht man, wie mehrere Räume mit Plan aussehen und dass ein Plan auch ein Foto sein darf. Im Postausgang liegt gleich nach dem Zurücksetzen eine Beispiel-Mail (Zusage an eine Demo-Anmeldung).
+
 ## 0.56.0 – Dezember 2026
 
 - **Raumpläne (für Fortgeschrittene):** Unter Verwaltung › Pinnwand › Spielräume & Tische gibt es den Schalter „Raumpläne“. Dann lässt sich je Raum ein Bild hochladen (Foto, Skizze oder Grundriss) und jeder Tisch des Raums darauf platzieren – Tisch antippen und auf den Plan tippen, danach ziehen oder mit den Pfeiltasten verschieben. Die Raumübersicht der Pinnwand zeigt dann den Plan mit farbigen Punkten (frei, Plätze frei, voll) und den Zeitregler wie bisher; „Plan / Kacheln“ schaltet um, nicht platzierte Tische stehen darunter. Der Browser verkleinert das Bild vor dem Hochladen (höchstens 1600 Pixel, dabei fallen Ortsangaben aus Fotos weg). Plätze bleiben beim Umbenennen und Umsortieren der Tische; wechselt ein Tisch den Raum, muss er neu platziert werden. Beim Kopieren einer früheren Con kommen Pläne und Plätze mit (gespeicherte Vorlagen enthalten nur die Plätze). Die Demo zeigt einen Plan für den Saal; Hochladen ist dort gesperrt.

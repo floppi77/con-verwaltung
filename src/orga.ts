@@ -5,7 +5,7 @@ import { nameModeOf } from './names';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
-import { type ConRow, EXTRA_KEYS, bump, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed } from './con';
+import { type ConRow, EXTRA_KEYS, bump, conFormStamp, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed } from './con';
 import { conInput } from './validate';
 import { line, nameKey } from './rules';
 import { zonedMs } from './tz';
@@ -20,6 +20,12 @@ export const CON_LABELS: Record<string, string> = {
   name: 'Name', subtitle: 'Untertitel', firstDay: 'Erster Tag', lastDay: 'Letzter Tag', startTime: 'Beginn', endTime: 'Ende', status: 'Status',
   signupOnlyDuring: 'Mitspielen nur während der Con', tablesFrom: 'Tische eröffnen ab', logoUrl: 'Logo', faviconUrl: 'Favicon', theme: 'Farbschema',
   boardClosed: 'Pinnwand nur für Angemeldete', nameMode: 'Namen auf der Pinnwand', selfCater: 'Selbstversorger-Con',
+  // Felder beim Tisch eröffnen (sonst stünden interne Namen wie „tableFields.level“ im Protokoll)
+  'tableFields.room': 'Feld „Raum“', 'tableFields.spot': 'Feld „Tisch“', 'tableFields.duration': 'Feld „Spieldauer“',
+  'tableFields.description': 'Feld „Hinweise zur Partie“', 'tableFields.level': 'Feld „Schwierigkeit“', 'tableFields.explains': 'Feld „Ich erkläre die Regeln“',
+  'tableFields.multiDayAll': 'Dauerspiele für alle', 'tableFields.roomPlan': 'Raumpläne',
+  ...Object.fromEntries([1, 2, 3].flatMap(n => { const k = 'tableFields.extra' + (n > 1 ? n : '');
+    return [[k + '.on', 'Eigenes Feld ' + n], [k + '.label', 'Eigenes Feld ' + n + ': Beschriftung'], [k + '.required', 'Eigenes Feld ' + n + ': Pflichtfeld']]; })),
 };
 
 /* ---------- Orga-Zugänge (Link mit Schlüssel) ---------- */
@@ -178,6 +184,10 @@ export async function printContact(req: Request, env: Env, con: ConRow) {
 export async function saveSettings(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const b = await readBody(req);
+  // Seite mit altem Stand (andere Person, anderes Gerät, Demo zurückgesetzt): nicht überschreiben
+  if (b.stamp !== undefined && b.stamp !== conFormStamp(con)) {
+    throw new ApiError(409, 'Die Einstellungen der Con wurden inzwischen geändert (von jemand anderem oder auf einem anderen Gerät). Bitte die Seite neu laden und die Änderung noch einmal machen.', { stale: true });
+  }
   const c = conInput({ ...b, slug: con.slug });
   let tablesFrom = String(b.tablesFrom ?? '').trim();
   if (tablesFrom) {
@@ -217,5 +227,5 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   noteChanges(env, { name: con.name, subtitle: con.subtitle, firstDay: con.first_day, lastDay: con.last_day, startTime: con.start_time, endTime: con.end_time, status: con.status, ...settingsOf(con) },
     { name: c.name, subtitle: c.subtitle, firstDay: c.firstDay, lastDay: c.lastDay, startTime: c.startTime, endTime: c.endTime, status, ...settings }, CON_LABELS);
   const fresh = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(con.id).first<ConRow>();
-  return json({ ok: true, con: { ...publicCon(fresh!), boardClosed: await boardClosed(env, fresh!), boardClosedSetting: settingsOf(fresh!).boardClosed ?? null, nameMode: nameModeOf(fresh!) } });
+  return json({ ok: true, con: { ...publicCon(fresh!), boardClosed: await boardClosed(env, fresh!), boardClosedSetting: settingsOf(fresh!).boardClosed ?? null, nameMode: nameModeOf(fresh!), formStamp: conFormStamp(fresh!) } });
 }

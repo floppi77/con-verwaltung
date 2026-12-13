@@ -3,7 +3,7 @@ import { modulesOf } from '../../modulkatalog';
 import { nameModeOf } from '../../names';
 import { seekersOf } from '../spielpartner/runde';
 import { json } from '../../http';
-import { type ConRow, orgaOf, range, boardClosed, settingsOf } from '../../con';
+import { type ConRow, conFormStamp, orgaOf, range, boardClosed, settingsOf } from '../../con';
 import { ApiError } from '../../http';
 import { zonedParts } from '../../tz';
 import type { TableRow } from './tables';
@@ -72,7 +72,7 @@ export async function buildBoard(env: Env, con: ConRow) {
   }
   const seat = (s: Seat) => ({ id: s.id, personId: s.person_id, name: s.name, nickname: s.nickname, comment: s.comment, manual: !!s.manual, viaHost: s.via === 'host' });
   return {
-    rev: con.rev, now: Date.now(), con: { ...publicCon(con), boardClosed: await boardClosed(env, con), boardClosedSetting: settingsOf(con).boardClosed ?? null, nameMode: nameModeOf(con) }, rooms: rooms.results, spots: spots.results, infos: await infosOf(env, con),
+    rev: con.rev, now: Date.now(), con: { ...publicCon(con), boardClosed: await boardClosed(env, con), boardClosedSetting: settingsOf(con).boardClosed ?? null, nameMode: nameModeOf(con), formStamp: conFormStamp(con) }, rooms: rooms.results, spots: spots.results, infos: await infosOf(env, con),
     meals: mods.essen ? await pollsOf(env, con, false, false) : [],
     seekers: mods.spielpartner ? await seekersOf(env, con) : [], // Spielpartner: „Ich suche eine Runde“ (mit Anzeigenamen) // aktive Essensabfragen ohne Summen (die sieht nur die Orga)
     marketStamp: mods.flohmarkt ? (ms?.n || 0) + ':' + (ms?.last || 0) : '',

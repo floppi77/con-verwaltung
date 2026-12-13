@@ -4,6 +4,18 @@ import { ApiError, json, readBody } from '../../http';
 import { CON_LABELS, restorePlaces } from '../../orga';
 import { REG_LABELS } from '../anmeldung/registration';
 import { DEMO_BLOCKED_MSG, isDemo } from '../../demo/demo-basis';
+import { type Lang, langOf, t, tf } from '../../i18n/i18n';
+
+/** Zeile aus dem Protokoll („Untertitel: „A“ → „B““) übersetzen: Bezeichnung und an/aus/leer ja, Texte in „…“ nie. */
+const val = (v: string, lang: Lang) => lang !== 'en' ? v : /^„[\s\S]*“$/.test(v) ? '“' + v.slice(1, -1) + '”' : t(v, lang);
+function detailLine(line: string, lang: Lang): string {
+  if (lang !== 'en') return line;
+  const m = line.match(/^(.+?): ([\s\S]*) → ([\s\S]*)$/);
+  if (m) return t(m[1], lang) + ': ' + val(m[2], lang) + ' → ' + val(m[3], lang);
+  const g = line.match(/^(.+?): geändert$/);
+  if (g) return t(g[1], lang) + ': ' + t('geändert', lang);
+  return t(line, lang);
+}
 
 /**
  * Änderungshistorie mit „Wiederherstellen“ (Plan 10). Für Einstellungen – nie für Anmeldungen oder Personen – merkt sich das
@@ -112,14 +124,16 @@ const nowText = (v: unknown): string => {
 
 /** GET orga/historie: Einstellungsänderungen dieser Con mit „Wiederherstellen“ (Admins und Orga-Links). */
 export async function listHistory(req: Request, env: Env, con: ConRow) {
-  const who = await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con), lang = await langOf(req, env);
   const rows = (await env.DB.prepare(`SELECT id, ms, actor_kind, actor, area, action, detail, undo, restored_ms FROM audit_log
       WHERE con_id = ? AND undo IS NOT NULL ORDER BY id DESC LIMIT 200`).bind(con.id)
     .all<{ id: number; ms: number; actor_kind: string; actor: string; area: string; action: string; detail: string; undo: string; restored_ms: number | null }>()).results;
   return json({ entries: rows.map(r => {
     const u = parse(r.undo) as unknown as Undo;
-    return { id: r.id, ms: r.ms, actor: r.actor, actorKind: r.actor_kind, area: r.area, action: r.action, detail: r.detail, restoredMs: r.restored_ms,
-      parts: [...new Set(Object.keys(u.before || {}).map(partLabel))], canRestore: who.admin || !adminOnly(u) };
+    // gespeichert ist Deutsch; übersetzt wird beim Abrufen (Namen von Orga-Links und Texte in „…“ bleiben, wie sie sind)
+    return { id: r.id, ms: r.ms, actor: t(r.actor, lang), actorKind: r.actor_kind, area: r.area, action: t(r.action, lang),
+      detail: (r.detail || '').split('\n').map(l => detailLine(l, lang)).join('\n'), restoredMs: r.restored_ms,
+      parts: [...new Set(Object.keys(u.before || {}).map(k => t(partLabel(k), lang)))], canRestore: who.admin || !adminOnly(u) };
   }) });
 }
 
@@ -137,10 +151,10 @@ export async function restoreHistory(req: Request, env: Env, con: ConRow, log: (
   const keys = Object.keys(u.before);
   const changed = keys.filter(k => stable(k in now ? now[k] : ABSENT) !== stable(u.after[k]));
   if (changed.length && b.force !== true) {
-    const parts = [...new Set(changed.map(partLabel))];
+    const lang = await langOf(req, env), parts = [...new Set(changed.map(k => t(partLabel(k), lang)))];
     // mit dem jetzigen Wert, wo er sich kurz zeigen lässt
-    const txt = [...new Set(changed.map(k => { const v = nowText(now[k]); return partLabel(k) + (v ? ' (jetzt ' + v + ')' : ''); }))];
-    return json({ error: 'Seitdem wurde schon wieder geändert: ' + txt.join(', ') + '. Trotzdem auf den Stand vor dieser Änderung zurücksetzen?', conflict: true, parts }, 409);
+    const txt = [...new Set(changed.map(k => { const v = val(nowText(now[k]), lang); return t(partLabel(k), lang) + (v ? tf(' (jetzt {*})', lang, v) : ''); }))];
+    return json({ error: tf('Seitdem wurde schon wieder geändert: {*}. Trotzdem auf den Stand vor dieser Änderung zurücksetzen?', lang, txt.join(', ')), conflict: true, parts }, 409);
   }
   // Zielstand: „gab es nicht“ heißt weglassen – daraus der Eintrag fürs Protokoll (selbst wieder rückgängig zu machen)
   const target: State = { ...now };

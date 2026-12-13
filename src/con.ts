@@ -260,3 +260,17 @@ export const logStmt = (env: Env, a: { con: string; table?: string | null; actio
 
 /** Darstellung „Name (Nick)“. */
 export const display = (name: string, nick: string) => nick ? name + ' (' + nick + ')' : name;
+
+/**
+ * Prüfwert der Felder, die das Con-Formular der Verwaltung speichert (Name, Zeitraum, „Tische ab“, Felder, Aussehen).
+ * Die Verwaltung schickt ihn beim Speichern mit; passt er nicht mehr, hat inzwischen jemand anderes (oder das
+ * Zurücksetzen der Demo) etwas geändert – dann wird nicht still mit dem alten Stand der Seite überschrieben.
+ */
+export function conFormStamp(con: ConRow): string {
+  const s = settingsOf(con);
+  const v = JSON.stringify([con.name, con.subtitle, con.first_day, con.last_day, con.start_time, con.end_time,
+    s.signupOnlyDuring, s.tablesFrom, s.logoUrl, s.faviconUrl, s.theme, s.tableFields]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36) + '.' + v.length.toString(36);
+}

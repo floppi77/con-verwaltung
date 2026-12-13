@@ -48,15 +48,21 @@ export function pinSections(k) {
     tablesFrom: c.tablesFrom || '', signupOnlyDuring: c.signupOnlyDuring !== false,
     tableFields: JSON.parse(JSON.stringify(c.tableFields)),
     name: c.name, subtitle: c.subtitle || '', logoUrl: c.logoUrl || '', faviconUrl: c.faviconUrl || '', theme: c.theme || 'gruen' });
+  /** Seite hat einen alten Stand (Server: 409 stale) → anbieten, neu zu laden, statt fremde Änderungen zu überschreiben. */
+  const staleReload = e => {
+    if (!e?.data?.stale) throw e;
+    if (confirm(e.message + '\n\nJetzt neu laden? Deine ungespeicherten Änderungen auf dieser Seite gehen dabei verloren.')) location.reload();
+    throw new Error('Nicht gespeichert: Die Einstellungen wurden inzwischen geändert. Bitte die Seite neu laden.');
+  };
   const conForm = {
-    draft: null, saved: '',
-    reset() { if (!board) return; this.draft = conOf(board.con); this.saved = JSON.stringify(this.draft); },
+    draft: null, saved: '', stamp: '',
+    reset() { if (!board) return; this.draft = conOf(board.con); this.saved = JSON.stringify(this.draft); this.stamp = board.con.formStamp || ''; },
     dirty() { return !!this.draft && JSON.stringify(this.draft) !== this.saved; },
     label: 'Con & Aussehen',
     async save() {
       const d = this.draft;
       ['extra', 'extra2', 'extra3'].forEach((x, i) => { const f = d.tableFields[x]; if (f && f.on && !f.label.trim()) throw new Error('Bitte das eigene Feld ' + (i + 1) + ' beschriften (z. B. „Tisch-Nr.“) oder ausschalten.'); });
-      const r = await api('orga/settings', { ...d, name: d.name.trim(), subtitle: d.subtitle.trim(), logoUrl: d.logoUrl.trim(), faviconUrl: d.faviconUrl.trim() });
+      const r = await api('orga/settings', { ...d, name: d.name.trim(), subtitle: d.subtitle.trim(), logoUrl: d.logoUrl.trim(), faviconUrl: d.faviconUrl.trim(), stamp: this.stamp }).catch(staleReload);
       board.con = r.con; this.reset(); applyLook(); k.setHeader(r.con);
     },
     discard() { this.reset(); applyScheme(this.draft ? this.draft.theme : null); },
@@ -375,7 +381,7 @@ export function pinSections(k) {
     const cur = board && board.con ? board.con.boardClosedSetting : null;
     const mode = el('select', { 'aria-label': 'Wer darf auf die Pinnwand?', onchange: async e => {
       const v = e.target.value === 'auto' ? null : e.target.value === 'zu';
-      try { const r = await api('orga/settings', { ...conOf(board.con), boardClosed: v }); board.con = r.con; toast('Gespeichert.'); rerender(); }
+      try { const r = await api('orga/settings', { ...conOf(board.con), boardClosed: v, stamp: board.con.formStamp }).catch(staleReload); board.con = r.con; if (!conForm.dirty()) conForm.reset(); toast('Gespeichert.'); rerender(); }
       catch (err) { toast(err.message, 6000); rerender(); }
     } },
       el('option', { value: 'auto', selected: cur === null ? true : null, text: 'Automatisch – nur Angemeldete, sobald die Con eine Anmeldung nutzt' }),
@@ -399,7 +405,7 @@ export function pinSections(k) {
     // Namen auf der Pinnwand: Vor- + Nachname („Anna Al.“) oder nur Nicknamen
     const nameSel = el('select', { 'aria-label': 'Namen auf der Pinnwand', onchange: async e => {
       if (e.target.value === 'nick' && !confirm('Auf der Pinnwand nur noch Nicknamen verwenden?\n\nNeue Personen geben dann nur einen Nickname ein (Vor- und Nachname gesperrt), die Anmeldung fragt den Nickname als Pflichtfeld ab. Wer schon eingetragen ist, behält seinen Namen – ändern geht unten je Person.')) { rerender(); return; }
-      try { const r = await api('orga/settings', { ...conOf(board.con), nameMode: e.target.value }); board.con = r.con; toast('Gespeichert.'); rerender(); }
+      try { const r = await api('orga/settings', { ...conOf(board.con), nameMode: e.target.value, stamp: board.con.formStamp }).catch(staleReload); board.con = r.con; if (!conForm.dirty()) conForm.reset(); toast('Gespeichert.'); rerender(); }
       catch (err) { toast(err.message, 6000); rerender(); }
     } },
       el('option', { value: 'voll', selected: nmode !== 'nick' ? true : null, text: 'Vor- und Nachname – angezeigt als „Anna Al.“ (Nickname optional in Klammern)' }),

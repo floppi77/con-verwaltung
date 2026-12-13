@@ -1,4 +1,4 @@
-import { DEMO_PLAN } from './raumplan-bild';
+import { DEMO_PLAN, DEMO_PLAN_2 } from './raumplan-bild';
 import type { Env } from '../env';
 import { gameKey, nameKey } from '../rules';
 import { datePlus, zonedMs } from '../tz';
@@ -19,7 +19,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.56';
+export const DEMO_DATA_VERSION = '0.56.1';
 
 export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedStatement[]> {
   const out: D1PreparedStatement[] = [];
@@ -151,17 +151,36 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   }
 
   // Räume, Tische, Partien (jede Partie an einem freien Tisch)
-  const ROOMS = ['Saal', 'Kaminzimmer', 'Wintergarten'], SPOTS = ['1', '2', '3', '4', '5', '6', 'Großer Tisch'];
+  const ROOMS = ['Saal', 'Kaminzimmer', 'Wintergarten'], SPOTS = ['1', '2', '3', '4', '5', '6', 'Großer Tisch', '7', '8'];
+  // Postausgang der Demo: eine Beispiel-Mail (Zusage an eine echte Demo-Anmeldung), damit „📬 Postausgang“ gleich etwas zeigt
+  const mailTo = conf.find(g => !g.paid && !g.helper && g.amount > 0) || conf[0];
+  if (mailTo) {
+    const dd = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    const eur = (c: number) => (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const names = mailTo.persons.map(p => p.first + ' ' + p.last).join(', ');
+    add('INSERT INTO demo_outbox (to_addr, subject, body, created_ms) VALUES (?, ?, ?, ?)', mailTo.email, 'Zusage: Deine Anmeldung zur Demo-Con (Nr. ' + mailTo.ref + ')',
+      'Hallo ' + mailTo.persons[0].first + ',\n\nschön, dass du dabei bist! Deine Anmeldung zur Demo-Con ist bestätigt.\n\n'
+      + 'Angemeldet: ' + names + '\nZeitraum: ' + dd(days[0]) + ' bis ' + dd(days[3]) + '\nBetrag: ' + eur(mailTo.amount) + '\n\n'
+      + 'Bitte überweise den Betrag an: Demo-Verein, IBAN DE00 0000 0000 0000 0000 00 (nur ein Beispiel – bitte nichts überweisen).\n'
+      + 'Verwendungszweck: Demo-Con Nr. ' + mailTo.ref + '\n\n'
+      + 'Ändern oder stornieren kannst du deine Anmeldung über den Link aus deiner ersten Mail. Die Pinnwand mit allen Spieltischen findest du unter /c/' + DEMO_SLUG + '.\n\n'
+      + 'Bis bald!\nDie Orga der Demo-Con\n\n'
+      + '(Das ist eine Beispiel-Mail der Demo. Verschickt wird hier nichts – alle Mails landen in diesem Postausgang.)',
+      now - 2 * 864e5);
+  }
   const roomIds = ROOMS.map(() => id());
   ROOMS.forEach((r, i) => add('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)', roomIds[i], C, r, nameKey(r), i === 2 ? 'ruhig' : '', i));
   // Raum je Tisch (Raumübersicht): Saal 1, 2 und der große Tisch, Kaminzimmer 3 und 4, Wintergarten 5 und 6
-  const SPOT_ROOM: Record<string, string> = { '1': 'Saal', '2': 'Saal', 'Großer Tisch': 'Saal', '3': 'Kaminzimmer', '4': 'Kaminzimmer', '5': 'Wintergarten', '6': 'Wintergarten' };
-  // Raumplan (für Fortgeschrittene): nur der Saal hat ein Bild, darauf stehen 1, 2 und der große Tisch
-  const XY: Record<string, [number, number]> = { '1': [0.27, 0.36], '2': [0.27, 0.70], 'Großer Tisch': [0.63, 0.55] };
+  const SPOT_ROOM: Record<string, string> = { '1': 'Saal', '2': 'Saal', 'Großer Tisch': 'Saal', '3': 'Kaminzimmer', '4': 'Kaminzimmer', '7': 'Kaminzimmer', '8': 'Kaminzimmer', '5': 'Wintergarten', '6': 'Wintergarten' };
+  // Raumpläne (für Fortgeschrittene): Saal als Grundriss (1, 2, großer Tisch), Kaminzimmer als Foto (3, 4, 7, 8); Wintergarten ohne Plan
+  const XY: Record<string, [number, number]> = { '1': [0.27, 0.36], '2': [0.27, 0.70], 'Großer Tisch': [0.63, 0.55],
+    '3': [0.42, 0.59], '4': [0.16, 0.44], '7': [0.575, 0.41], '8': [0.355, 0.385] };
   SPOTS.forEach((s, i) => add('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room, x, y) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id(), C, s, nameKey(s),
     s === 'Großer Tisch' ? 'bis 8 Personen' : '', i, SPOT_ROOM[s], XY[s]?.[0] ?? null, XY[s]?.[1] ?? null));
   add('INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev) VALUES (?, ?, ?, ?, ?, ?, ?)', C, roomIds[0],
     Uint8Array.from(atob(DEMO_PLAN.b64), c => c.charCodeAt(0)), DEMO_PLAN.type, DEMO_PLAN.w, DEMO_PLAN.h, now);
+  add('INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev) VALUES (?, ?, ?, ?, ?, ?, ?)', C, roomIds[1],
+    Uint8Array.from(atob(DEMO_PLAN_2.b64), c => c.charCodeAt(0)), DEMO_PLAN_2.type, DEMO_PLAN_2.w, DEMO_PLAN_2.h, now);
   const GAMES: [string, number, number][] = [['Azul', 4, 45], ['Die Burgen von Burgund', 4, 90], ['Flügelschlag', 5, 75], ['Brass: Birmingham', 4, 150], ['Codenames', 8, 30],
     ['Cascadia', 4, 45], ['Terraforming Mars', 5, 150], ['Heat', 6, 60], ['Arche Nova', 4, 150], ['Just One', 7, 30], ['Spirit Island', 4, 120], ['Carcassonne', 5, 45], ['Dune: Imperium', 4, 120]];
   const SLOTS: string[][] = [['19:30', '19:30', '20:00', '20:30'], ['10:00', '10:00', '10:30', '14:00', '15:30', '17:00', '17:00', '17:30', '20:00', '20:00', '20:15'],

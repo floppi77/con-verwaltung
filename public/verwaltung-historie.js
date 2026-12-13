@@ -25,16 +25,19 @@ export function historieSection(k) {
     } catch (e) { busy = 0; if (e.message) toast(e.message, 6000); k.render(); }
   }
   function entry(x) {
-    const restoreTxt = x.restoredMs ? 'Wiederhergestellt am ' + when(x.restoredMs) : '';
+    // jeder Teil ein eigenes Element, damit „Betrifft:“ usw. übersetzt werden (Name des Orga-Links bleibt, wie er ist)
+    const meta = [el('span', { text: when(x.ms) }), el('span', { translate: 'no', text: x.actor }), el('span', { text: 'Betrifft: ' + x.parts.join(', ') }),
+      x.restoredMs ? el('span', { text: 'Wiederhergestellt am ' + when(x.restoredMs) }) : null].filter(Boolean)
+      .flatMap((m, i) => i ? [' · ', m] : [m]);
     return el('div', { class: 'log-e' },
       el('div', { class: 'log-h' },
         el('span', { class: 'log-ic', 'aria-hidden': 'true', text: ICON[x.actorKind] || '•' }),
         el('div', { class: 'log-main' },
-          el('b', { text: x.action }),
-          el('small', { text: [when(x.ms), x.actor, 'Betrifft: ' + x.parts.join(', '), restoreTxt].filter(Boolean).join(' · ') })),
+          el('b', { translate: 'no', text: x.action }), // kommt schon übersetzt vom Server
+          el('small', null, ...meta)),
         x.canRestore ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', disabled: busy ? true : null, onclick: () => restore(x) }, busy === x.id ? 'Setzt zurück …' : 'Wiederherstellen')
           : el('small', { class: 'help', text: 'nur Admins' })),
-      x.detail ? el('div', { class: 'log-d', text: x.detail }) : null);
+      x.detail ? el('div', { class: 'log-d', translate: 'no', text: x.detail }) : null);
   }
   function render() {
     if (!st && !err) { load(); return el('p', { class: 'help', text: 'Lädt …' }); }

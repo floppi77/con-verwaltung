@@ -2717,8 +2717,10 @@
       });
       out.push(seg);
     }
+    const noPlan = []; // Plan-Ansicht: Räume ohne Plan nicht als Kacheln dazwischen, nur als Hinweis
     for (const [room, spots] of groups) {
       if (!spots.length) continue;
+      if (anyPlan && roView === 'plan' && !planOf(room)) { noPlan.push(roomsOn ? (room || 'Ohne festen Raum') : 'Tische'); continue; }
       const h = roomsOn ? (room || 'Ohne festen Raum') : 'Tische';
       const p = roView === 'plan' ? planOf(room) : null, placed = p ? spots.filter(s => s.x != null && s.y != null) : [];
       out.push(el('h3', 'ro-h', h));
@@ -2738,6 +2740,12 @@
       }
       const rest = p && placed.length ? spots.filter(s => !placed.includes(s)) : spots;
       if (rest.length) { const grid = el('div', 'ro-grid'); rest.forEach(s => grid.append(tileOf(s))); out.push(grid); }
+    }
+    if (noPlan.length) {
+      const np = el('p', 'ro-noplan', 'Ohne Raumplan: ' + noPlan.join(', ') + ' ');
+      const sw = el('button', 'link', 'Als Kacheln zeigen'); sw.type = 'button';
+      sw.addEventListener('click', () => { roView = 'tiles'; ls.set(KP + 'roView', 'tiles'); renderRooms(); });
+      np.append(sw); out.push(np);
     }
     out.push(el('p', 'ro-legend', 'Grün: frei · Gelb: Partie mit freien Plätzen · Grau: voll. Antippen zeigt den Tisch.'));
     body.replaceChildren(...out);

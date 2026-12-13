@@ -17,7 +17,7 @@ it('Demo zurücksetzen: Tische mit Schwierigkeit und Regelerklärung, Suchende, 
   expect(Object.keys(st.mealPlan)).toHaveLength(4);
   expect(await n('SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND explains = 1', con.id)).toBeGreaterThan(2);
   expect(await n("SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND level != ''", con.id)).toBeGreaterThan(10);
-  expect(await n('SELECT COUNT(*) AS n FROM table_spots WHERE con_id = ? AND room != ?', con.id, '')).toBe(7);
+  expect(await n('SELECT COUNT(*) AS n FROM table_spots WHERE con_id = ? AND room != ?', con.id, '')).toBe(9);
   // Spielpartner: mehrere Suchende, eine Person mit zwei Zeiten, eigene Spielart, eine Einladung samt Nachricht
   expect(await n('SELECT COUNT(*) AS n FROM runde_gesucht WHERE con_id = ?', con.id)).toBe(5);
   expect(await n('SELECT COUNT(*) AS n FROM (SELECT person_id FROM runde_gesucht WHERE con_id = ? GROUP BY person_id HAVING COUNT(*) > 1)', con.id)).toBe(1);
@@ -36,6 +36,11 @@ it('Demo zurücksetzen: Tische mit Schwierigkeit und Regelerklärung, Suchende, 
   const own = await DB().prepare('SELECT regs, board FROM con_kennzahlen WHERE con_id = ?').bind(con.id).first();
   expect(JSON.parse(own.regs).persons).toBeGreaterThan(20);
   expect(JSON.parse(own.board).tables).toBeGreaterThan(20);
+  // Postausgang: eine Beispiel-Mail an eine echte Demo-Anmeldung
+  const mail = await DB().prepare('SELECT to_addr, subject FROM demo_outbox').all();
+  expect(mail.results).toHaveLength(1);
+  expect(mail.results[0].subject).toMatch(/^Zusage: Deine Anmeldung zur Demo-Con/);
+  expect(await n('SELECT COUNT(*) AS n FROM registrations WHERE email = ?', mail.results[0].to_addr)).toBe(1);
   // Änderungshistorie: drei Einträge, „nachher“ = jetziger Stand (Wiederherstellen ohne Rückfrage)
   const undo = (await DB().prepare('SELECT undo FROM audit_log WHERE con_id = ? AND undo IS NOT NULL').bind(con.id).all()).results.map((r: any) => JSON.parse(r.undo));
   expect(undo).toHaveLength(3);

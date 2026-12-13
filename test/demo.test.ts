@@ -95,7 +95,8 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
       { conName: 'Demo-Con (Vorjahr)', deleted: true, regs: { persons: 23 } }, { conName: 'Demo-Con (vor zwei Jahren)', deleted: true, regs: { persons: 19 } }]);
     expect((await DB().prepare('SELECT COUNT(*) AS n FROM admins').first<{ n: number }>())!.n).toBe(adminsBefore);
     expect((await call('status')).data.instanceName).toBe('Demo-Instanz');
-    expect((await DB().prepare('SELECT COUNT(*) AS n FROM demo_outbox').first<{ n: number }>())!.n).toBe(0);
+    // Postausgang nach dem Zurücksetzen: nur die Beispiel-Mail der Demo-Daten
+    expect((await DB().prepare('SELECT subject FROM demo_outbox').all()).results.map((r: any) => r.subject)).toEqual([expect.stringMatching(/^Zusage: Deine Anmeldung zur Demo-Con/)]);
     expect((await call('demo')).data).toMatchObject({ seeded: { day: day(0) }, conSlug: 'demo', orgaLink: '/c/demo?admin=' + DEMO_ORGA_KEY });
 
     // Pinnwand öffentlich, mit Tischen, Tischen in der Tischliste, Wünschen, Mitbringspielen
@@ -103,7 +104,7 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     expect(b.infos.programm.map((p: any) => p.title)).toEqual(['Begrüßung', 'Kneipenquiz', 'Azul-Turnier', 'Werwolf-Nacht']);
     expect(b.con.firstDay <= day(0) && b.con.lastDay >= day(0), 'Tage ' + b.con.firstDay + ' ' + b.con.lastDay).toBe(true);
     expect(b.tables.length).toBeGreaterThan(15);
-    expect(b.spots.length).toBe(7);
+    expect(b.spots.length).toBe(9);
     expect(b.tables.some((t: any) => t.spot), 'spot').toBe(true);
     expect(b.tables.some((t: any) => t.multiDay), 'dauer').toBe(true);
     const g = (await call('c/demo/games')).data;
