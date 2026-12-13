@@ -37,7 +37,7 @@
     if (p.admin && String(p.admin) !== adminKey) await enableAdmin(String(p.admin)); // schon aktiv (z. B. Home-Bildschirm-App) → kein erneuter Hinweis
     paramsDone = true; syncAddress(true);
     if (p.t) focusTable(String(p.t));
-    else if (p.tisch) openSpot(String(p.tisch)); // Tischaufsteller mit QR-Code
+    else if (p.tisch) openSpotLater(String(p.tisch)); // Tischaufsteller mit QR-Code (auch erst nach dem Anmelden)
   });
 
   /* ---------- Kleine Handys: Filterzeile beim Herunterscrollen einklappen ---------- */

@@ -116,5 +116,15 @@
     const url = location.origin + location.pathname + '?tisch=' + encodeURIComponent(s.id);
     try { await navigator.clipboard.writeText(url); toast('Link zum Tisch kopiert.'); } catch (_) { toast(url, false, 8000); }
   });
+  /** Tischlink (?tisch=): Die Adresse wird gleich bereinigt, darum merkt sich der Tab den Tisch – bei einer Pinnwand nur für
+   *  Angemeldete öffnet die Tischansicht dann nach dem Anmelden, sobald die Tischliste da ist. */
+  const KEY_SPOT_LINK = KP + 'spotLink';
+  function openSpotLater(id){ try { sessionStorage.setItem(KEY_SPOT_LINK, id); } catch (_) {} pendingSpotLink(); }
+  function pendingSpotLink(){
+    let id = ''; try { id = sessionStorage.getItem(KEY_SPOT_LINK) || ''; } catch (_) {}
+    if (!id || !SPOTS.length || document.body.classList.contains('pending')) return; // Tischliste noch nicht geladen
+    try { sessionStorage.removeItem(KEY_SPOT_LINK); } catch (_) {}
+    openSpot(id);
+  }
   /** Pinnwand neu geladen: offene Übersicht bzw. Tischansicht mitziehen. */
-  function roomsBoardChanged(){ syncRoomsChip(); if ($('roomsmodal').open) renderRooms(); if ($('spotmodal').open) renderSpot(); }
+  function roomsBoardChanged(){ syncRoomsChip(); if ($('roomsmodal').open) renderRooms(); if ($('spotmodal').open) renderSpot(); pendingSpotLink(); }
