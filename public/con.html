@@ -503,7 +503,12 @@
     .pl-next .cd{font-weight:750;color:var(--brand-ink)}
     .pl-day{margin:0 0 16px}
     .pl-day h4{margin:0 0 6px;font-size:14.5px}
-    .pl-item{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:8px 0;border-top:1px solid var(--border)}
+    .pl-item{display:grid;grid-template-columns:92px var(--pl-tag-w,max-content) minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:8px 0;border-top:1px solid var(--border)}
+    .pl-item > .pl-tag{justify-self:stretch;text-align:center;margin:2px 0 0;white-space:nowrap}
+    @media (max-width:520px){ /* schmal: Art über dem Titel, beide in derselben Spalte */
+      .pl-item{grid-template-columns:96px minmax(0,1fr) auto;grid-template-areas:"t tag x" "t w x"}
+      .pl-item > .t{grid-area:t} .pl-item > .pl-tag{grid-area:tag;justify-self:start} .pl-item > .w{grid-area:w} .pl-item > :last-child{grid-area:x}
+    }
     .pl-item .t{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
     .pl-item .t small{font-weight:500;color:var(--muted)}
     .pl-item .w{min-width:0}

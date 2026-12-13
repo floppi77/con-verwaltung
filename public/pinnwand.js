@@ -2428,7 +2428,7 @@
     let title;
     if (i.tableId && tables.some(t => t.id === i.tableId)) { title = el('button', 'link'); title.type = 'button'; title.append(noTr(el('span', null, i.title))); title.addEventListener('click', () => { $('planmodal').close(); focusTable(i.tableId); }); }
     else title = noTr(el('b', null, i.title));
-    w.append(tag, KIND_IC[i.kind] + ' ', title);
+    r.append(tag); w.append(KIND_IC[i.kind] + ' ', title);
     const sub = [];
     if (i.room) sub.push(noTr(el('span', null, i.room)));
     if (i.names && i.names.length && backend.myPeople().length > 1) sub.push(noTr(el('span', null, i.names.join(', '))));
@@ -2554,6 +2554,9 @@
       body.append(sec);
     });
     body.append(ownForm(), calendarSection());
+    // Art-Spalte („Du spielst mit“ …) überall gleich breit, damit die Titel untereinander beginnen – in jeder Sprache
+    const tw = Math.max(0, ...[...body.querySelectorAll('.pl-item .pl-tag')].map(x => x.offsetWidth));
+    if (tw) body.style.setProperty('--pl-tag-w', Math.ceil(tw) + 'px');
   }
 
   /** Infos: Programm der Con je Tag (ab heute). */
