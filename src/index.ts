@@ -5,6 +5,7 @@ import { errorResponse } from './http';
 import { langOf, t, type Lang } from './i18n/i18n';
 import { processInvites, processReminders } from './module/einladungen/invites';
 import { scheduledModules } from './modules';
+import { kickAllReminders } from './module/pinnwand/benachrichtigungen';
 import { logSystem } from './module/protokoll/protokoll';
 import { processMailings } from './module/rundmail/rundmail';
 import { processAccess } from './module/konten/accounts';
@@ -134,6 +135,7 @@ export default {
       try { const gone = await autoDeleteArchived(env); if (gone.length) { console.log('Archiv gelöscht', gone.join(', ')); await logSystem(env, 'Cons', 'Archivierte Cons automatisch gelöscht: ' + gone.join(', ')); } } catch (e) { console.error('Archiv löschen', e); }
       try { const done = await autoPurge(env); if (done.length) console.log('Automatisch gelöscht', done.join('; ')); } catch (e) { console.error('Automatisch löschen', e); } // je Con im Protokoll (purge.ts)
       await scheduledModules(env); // z. B. Protokoll: alte Einträge löschen
+      try { await kickAllReminders(env); } catch (e) { console.error('Erinnerungen (Push)', e); } // Sicherheitsnetz: Wecker der Live-Objekte
       // Datensparsamkeit: Sperr-Einträge (enthalten IP-Adressen) und alte Tageszähler nach 24 Stunden löschen
       try { await env.DB.prepare('DELETE FROM lockouts WHERE locked_until < ?1 AND last_ms < ?1').bind(Date.now() - 864e5).run(); } catch (e) { console.error('Aufräumen', e); }
     })());

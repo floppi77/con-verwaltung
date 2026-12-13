@@ -123,6 +123,7 @@ export async function orgaRemovePin(req: Request, env: Env, con: ConRow, id: str
   await env.DB.batch([
     env.DB.prepare('UPDATE people SET pin_hash = NULL, pin_salt = NULL WHERE id = ?').bind(p.id),
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
+    env.DB.prepare('DELETE FROM notify_prefs WHERE person_id = ?').bind(p.id),
     env.DB.prepare('DELETE FROM calendar_keys WHERE person_id = ?').bind(p.id), // Kalender-Abo endet mit
     logStmt(env, { con: con.id, action: 'pin-entfernt', person: p.name, actor: 'Orga' }), bump(env, con.id),
   ]);
@@ -154,6 +155,7 @@ export async function orgaDelete(req: Request, env: Env, con: ConRow, id: string
     env.DB.prepare('DELETE FROM direct_messages WHERE from_id = ? OR to_id = ?').bind(p.id, p.id),
     hosts?.n ? env.DB.prepare('UPDATE people SET pin_hash = NULL, pin_salt = NULL, email = NULL WHERE id = ?').bind(p.id) : env.DB.prepare('DELETE FROM people WHERE id = ?').bind(p.id),
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
+    env.DB.prepare('DELETE FROM notify_prefs WHERE person_id = ?').bind(p.id),
     env.DB.prepare('DELETE FROM calendar_keys WHERE person_id = ?').bind(p.id), // Kalender-Abo endet mit
     logStmt(env, { con: con.id, action: 'benutzer-geloescht', person: p.name, actor: 'Orga' }), bump(env, con.id),
   ]);

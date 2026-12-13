@@ -70,6 +70,39 @@ export async function setGameInterest(req: Request, env: Env, con: ConRow) {
   const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM game_interest WHERE con_id = ? AND title_key = ?').bind(con.id, key).first<{ n: number }>();
   return json({ ok: true, on: b.on !== false, count: n?.n || 0 });
 }
+/** Stern (Favorit) an einem Spielnamen, z. B. auf der Tischkarte: Bringt jemand das Spiel mit (oder ist es schon gewünscht),
+ *  zählt der Stern als „Will ich spielen“; sonst legt er ein neues Wunschspiel an (nur mit Modul „Wunschspiele“).
+ *  Stern weg: Interesse zurück; ein eigener Wunsch ohne weitere Stimmen fällt dabei mit weg. */
+export async function setFavorite(req: Request, env: Env, con: ConRow) {
+  const p = (await personOf(req, env, con))!;
+  const b = await readBody(req), title = line(b.title, 100, 'den Namen des Spiels'), key = gameKey(title);
+  const on = b.on !== false, now = Date.now();
+  if (!on) {
+    const stmts = [env.DB.prepare('DELETE FROM game_interest WHERE con_id = ? AND title_key = ? AND person_id = ?').bind(con.id, key, p.id)];
+    const w = await env.DB.prepare('SELECT person_id FROM game_wishes WHERE con_id = ? AND title_key = ?').bind(con.id, key).first<{ person_id: string }>();
+    if (w?.person_id === p.id) {
+      const others = await env.DB.prepare('SELECT 1 AS ok FROM game_interest WHERE con_id = ? AND title_key = ? AND person_id != ? LIMIT 1').bind(con.id, key, p.id).first();
+      if (!others) stmts.push(env.DB.prepare('DELETE FROM game_wishes WHERE con_id = ? AND title_key = ?').bind(con.id, key));
+    }
+    await env.DB.batch([...stmts, bump(env, con.id)]);
+    return json({ ok: true, on: false });
+  }
+  const right = await interestRight(env, con, p.id);
+  if (!right.ok) fail(403, right.why);
+  const known = await env.DB.prepare(`SELECT 1 AS ok FROM brought_games WHERE con_id = ?1 AND title_key = ?2
+      UNION ALL SELECT 1 FROM game_wishes WHERE con_id = ?1 AND title_key = ?2 LIMIT 1`).bind(con.id, key).first();
+  const stmts = [env.DB.prepare('INSERT OR IGNORE INTO game_interest (con_id, title_key, person_id, created_ms) VALUES (?, ?, ?, ?)').bind(con.id, key, p.id, now), bump(env, con.id)];
+  let wished = false;
+  if (!known) {
+    if (!modulesOf(con).wunschspiele) fail(404, 'Dieses Spiel bringt niemand mit – merken geht nur bei mitgebrachten Spielen.');
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM game_wishes WHERE con_id = ? AND person_id = ?').bind(con.id, p.id).first<{ n: number }>();
+    if ((n?.n || 0) >= 30) fail(409, 'Du hast dir schon 30 Spiele gewünscht.');
+    stmts.unshift(env.DB.prepare('INSERT OR IGNORE INTO game_wishes (con_id, title_key, title, person_id, created_ms) VALUES (?, ?, ?, ?, ?)').bind(con.id, key, title, p.id, now));
+    wished = true;
+  }
+  await env.DB.batch(stmts);
+  return json({ ok: true, on: true, wished });
+}
 /** Eintragen geht jederzeit (auch vor Con-Beginn); je Person höchstens 60 Spiele. */
 export async function addBroughtGame(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!;

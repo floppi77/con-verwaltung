@@ -9,6 +9,7 @@ import { pushTo } from './push';
 import { isCustomPick } from './quickpicks';
 import { whenText } from '../../tz';
 import { defaultLang, tf } from '../../i18n/i18n';
+import { favoritePush, seatFreed } from './benachrichtigungen';
 
 export interface TableRow {
   id: string; con_id: string; day: string; clock: string; start_ms: number; duration_min: number; game: string; room: string; spot?: string; extra: string; extra2: string; extra3: string;
@@ -144,6 +145,11 @@ export async function createTable(req: Request, env: Env, con: ConRow) {
   stmts.push(logStmt(env, { con: con.id, table: id, action: 'eroeffnet', person: hostPlays ? p.name : '', actor: p.name, game: x.game,
     details: [x.day + ' ' + x.clock, durText(x, r), x.room, x.spot, extrasText(settingsOf(con).tableFields, x)].filter(Boolean).join(' · ') + ' · ' + max + ' Plätze' + (hostPlays ? ' · spielt mit' : '') + (x.coLead ? ' · Mit-Leitung: ' + x.coLead : '') }), bump(env, con.id));
   await env.DB.batch(stmts);
+  // Favoriten: „Neuer Tisch mit …“ – nur, wenn noch Plätze frei sind (Gastgeber und übernommene Mitspieler bekommen nichts)
+  if (max > copied.length + (hostPlays ? 1 : 0)) {
+    const t = await env.DB.prepare('SELECT * FROM game_tables WHERE id = ?').bind(id).first<TableRow>();
+    if (t) await favoritePush(env, con, t, 'new', copied.map(c => c.person_id));
+  }
   return json({ ok: true, id }, 201);
 }
 
@@ -174,7 +180,9 @@ export async function editTable(req: Request, env: Env, con: ConRow, id: string)
     logStmt(env, { con: con.id, table: t.id, action: 'bearbeitet', actor: m.actor, details: diff || 'Hinweise geändert', game: x.game }),
     bump(env, con.id),
   ]);
-  return json({ ok: true, promoted: await logPromoted(env, con, { ...t, game: x.game }, wait) });
+  const promoted = await logPromoted(env, con, { ...t, game: x.game }, wait);
+  if (max > t.max_players) await seatFreed(env, con, t.id); // mehr Plätze, als die Warteliste füllt
+  return json({ ok: true, promoted });
 }
 
 export async function setStatus(req: Request, env: Env, con: ConRow, id: string) {
@@ -229,7 +237,9 @@ export async function leave(req: Request, env: Env, con: ConRow, id: string) {
     env.DB.prepare('DELETE FROM seats WHERE id = ?').bind(s!.id), promoteStmt(env, t.id),
     logStmt(env, { con: con.id, table: t.id, action: 'abgemeldet', person: p.name, actor: p.name, game: t.game }), bump(env, con.id),
   ]);
-  return json({ ok: true, promoted: await logPromoted(env, con, t, wait) });
+  const promoted = await logPromoted(env, con, t, wait);
+  await seatFreed(env, con, t.id);
+  return json({ ok: true, promoted });
 }
 
 export async function joinWaitlist(req: Request, env: Env, con: ConRow, id: string) {
@@ -330,7 +340,9 @@ export async function removeSeat(req: Request, env: Env, con: ConRow, id: string
     env.DB.prepare('DELETE FROM seats WHERE id = ?').bind(s!.id), promoteStmt(env, t.id),
     logStmt(env, { con: con.id, table: t.id, action: s!.kind === 'wait' ? 'warteliste-entfernt' : 'entfernt', person: s!.name, actor: m.actor, game: t.game }), bump(env, con.id),
   ]);
-  return json({ ok: true, promoted: await logPromoted(env, con, t, wait.filter(w => w.id !== s!.id)) });
+  const promoted = await logPromoted(env, con, t, wait.filter(w => w.id !== s!.id));
+  if (s!.kind !== 'wait') await seatFreed(env, con, t.id);
+  return json({ ok: true, promoted });
 }
 
 /** Kneipenquiz: Gruppen auslosen (Vierer, Rest Dreier). Für alle sichtbar. */

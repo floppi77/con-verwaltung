@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from '../../env';
 import { type PushMsg, type PushSub, pushSubs } from './push';
+import { REMINDER_BATCH, dueReminders, nextReminderMs, sendReminder } from './benachrichtigungen';
 
 const PUSH_BATCH = 40; // Free-Plan: höchstens 50 Unteranfragen je Aufruf – größere Mengen in Portionen per Alarm
 /** at: frühestens dann senden; pollId: nur, wenn diese Essensabfrage dann noch existiert und eingeschaltet ist */
@@ -31,6 +32,7 @@ export class ConHub extends DurableObject<Env> {
   private lastSent = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   async notify(rev: number, payload?: string, closed = false): Promise<number> {
+    this.reminderSoon();
     this.pending = payload || JSON.stringify({ rev }); this.pendingRev = rev; this.pendingClosed = closed;
     const wait = this.lastSent + 1000 - Date.now();
     if (wait <= 0) return this.flush();
@@ -85,26 +87,88 @@ export class ConHub extends DurableObject<Env> {
   }
   private async schedule(jobs: PushJob[]) {
     if (!jobs.length) return;
-    const when = Math.max(Date.now(), jobs[0].at || 0), cur = await this.ctx.storage.getAlarm();
+    await this.armAt(Math.max(Date.now(), jobs[0].at || 0));
+  }
+  /** Wecker stellen, wenn er noch nicht oder später steht (ein Wecker für Push-Aufträge und Erinnerungen). */
+  private async armAt(when: number) {
+    const cur = await this.ctx.storage.getAlarm();
     if (!cur || cur > when) await this.ctx.storage.setAlarm(when);
   }
-  async alarm() {
-    const jobs = (await this.ctx.storage.get<PushJob[]>('pushJobs')) || [];
-    const j = jobs[0];
-    if (!j) return;
-    if ((j.at || 0) > Date.now()) { await this.ctx.storage.setAlarm(j.at!); return; }
-    if (j.pollId && !j.after) { // geplante Essensabfrage: gibt es sie noch und ist sie eingeschaltet?
-      const p = await this.env.DB.prepare('SELECT active FROM meal_polls WHERE id = ?').bind(j.pollId).first<{ active: number }>();
-      if (!p || !p.active) { jobs.shift(); await this.ctx.storage.put('pushJobs', jobs); await this.schedule(jobs); return; }
+
+  /* ---------- Erinnerungen vor eigenen Partien ---------- */
+  /** Erinnerungen für diese Con einschalten (nach dem Speichern der Einstellung, und im 20-Minuten-Takt als Sicherheitsnetz). */
+  async kickReminders(conId: string): Promise<void> {
+    if ((await this.ctx.storage.get<string>('remCon')) !== conId) await this.ctx.storage.put('remCon', conId);
+    const now = Date.now();
+    if ((await this.unsent(await dueReminders(this.env, conId, now))).length) { await this.armAt(now); return; }
+    const next = await nextReminderMs(this.env, conId, now);
+    if (next != null) await this.armAt(next);
+  }
+  private remKey = (d: { person_id: string; table_id: string; start_ms: number }) => 'rem:' + d.person_id + ':' + d.table_id + ':' + d.start_ms;
+  /** Nur die noch nicht verschickten (Merkzettel im Speicher des Live-Objekts). */
+  private async unsent<T extends { person_id: string; table_id: string; start_ms: number }>(due: T[]): Promise<T[]> {
+    const keys = due.map(this.remKey), sent = new Set<string>();
+    for (let i = 0; i < keys.length; i += 128) (await this.ctx.storage.get(keys.slice(i, i + 128))).forEach((_, k) => sent.add(k));
+    return due.filter((_, i) => !sent.has(keys[i]));
+  }
+  /** Nach einer Änderung (Partie verlegt, jemand steigt ein …): Wecker neu berechnen – höchstens alle 2 Sekunden. */
+  private remTimer: ReturnType<typeof setTimeout> | null = null;
+  private reminderSoon() {
+    if (this.remTimer) return;
+    this.remTimer = setTimeout(() => {
+      this.remTimer = null;
+      this.ctx.storage.get<string>('remCon').then(c => c ? this.kickReminders(c) : undefined).catch(e => console.error('reminders', e));
+    }, 2000);
+  }
+  /** Fällige Erinnerungen verschicken – je Person und Partie (und Startzeit) nur einmal. true: es sind noch welche übrig. */
+  private async sendDueReminders(): Promise<boolean> {
+    const conId = await this.ctx.storage.get<string>('remCon');
+    if (!conId) return false;
+    const con = await this.env.DB.prepare('SELECT slug, time_zone FROM cons WHERE id = ?').bind(conId).first<{ slug: string; time_zone: string }>();
+    if (!con) { await this.ctx.storage.delete('remCon'); return false; }
+    const now = Date.now(), todo = await this.unsent(await dueReminders(this.env, conId, now));
+    const batch = todo.slice(0, REMINDER_BATCH);
+    for (const d of batch) {
+      // erst merken, dann senden: lieber eine Erinnerung verpassen als doppelt schicken
+      await this.ctx.storage.put(this.remKey(d), d.start_ms);
+      try { await sendReminder(this.env, con, d, now); } catch (e) { console.error('reminder', e); }
     }
-    try {
-      const { results } = await this.env.DB.prepare(`SELECT endpoint, MIN(token_hash) AS token_hash, p256dh, auth FROM push_subs
-          WHERE con_id = ? AND endpoint > ? GROUP BY endpoint ORDER BY endpoint LIMIT ?`).bind(j.conId, j.after, PUSH_BATCH).all<PushSub>();
-      await pushSubs(this.env, results, j.msg, j.origin);
-      if (results.length === PUSH_BATCH) j.after = results[results.length - 1].endpoint; else jobs.shift();
-    } catch (e) { console.error('pushAll', e); jobs.shift(); }
-    await this.ctx.storage.put('pushJobs', jobs);
-    if (jobs.length) await this.ctx.storage.setAlarm(Math.max(Date.now() + 200, jobs[0].at || 0));
+    // Aufräumen: Merkzettel von Partien, die seit einem Tag vorbei sind
+    const old = [...(await this.ctx.storage.list<number>({ prefix: 'rem:', limit: 500 })).entries()].filter(([, v]) => v < now - 864e5).map(([k]) => k).slice(0, 128);
+    if (old.length) await this.ctx.storage.delete(old);
+    return todo.length > batch.length;
+  }
+
+  async alarm() {
+    let more = false;
+    try { more = await this.sendDueReminders(); } catch (e) { console.error('reminders', e); }
+    const jobs = (await this.ctx.storage.get<PushJob[]>('pushJobs')) || [];
+    let nextJob: number | null = null;
+    const j = jobs[0];
+    if (j && (j.at || 0) > Date.now()) nextJob = j.at!;
+    else if (j) {
+      let skip = false;
+      if (j.pollId && !j.after) { // geplante Essensabfrage: gibt es sie noch und ist sie eingeschaltet?
+        const p = await this.env.DB.prepare('SELECT active FROM meal_polls WHERE id = ?').bind(j.pollId).first<{ active: number }>();
+        if (!p || !p.active) { jobs.shift(); skip = true; }
+      }
+      if (!skip) {
+        try {
+          const { results } = await this.env.DB.prepare(`SELECT endpoint, MIN(token_hash) AS token_hash, p256dh, auth FROM push_subs
+              WHERE con_id = ? AND endpoint > ? GROUP BY endpoint ORDER BY endpoint LIMIT ?`).bind(j.conId, j.after, PUSH_BATCH).all<PushSub>();
+          await pushSubs(this.env, results, j.msg, j.origin);
+          if (results.length === PUSH_BATCH) j.after = results[results.length - 1].endpoint; else jobs.shift();
+        } catch (e) { console.error('pushAll', e); jobs.shift(); }
+      }
+      await this.ctx.storage.put('pushJobs', jobs);
+      if (jobs.length) nextJob = skip ? Math.max(Date.now(), jobs[0].at || 0) : Math.max(Date.now() + 200, jobs[0].at || 0);
+    }
+    let nextRem: number | null = null;
+    const conId = await this.ctx.storage.get<string>('remCon');
+    if (more) nextRem = Date.now() + 200;
+    else if (conId) { try { nextRem = await nextReminderMs(this.env, conId, Date.now()); } catch (e) { console.error('reminders', e); } }
+    const when = [nextJob, nextRem].filter((x): x is number => x != null);
+    if (when.length) await this.ctx.storage.setAlarm(Math.min(...when));
   }
   async webSocketClose(ws: WebSocket, code: number) { try { ws.close(code, 'bye'); } catch { /* schon zu */ } }
   async webSocketError() { /* nichts zu tun */ }

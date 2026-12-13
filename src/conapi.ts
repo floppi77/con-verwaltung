@@ -15,6 +15,7 @@ import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, print
 import { dmInbox, dmRead, sendDm } from './module/pinnwand/dm';
 import { chatUnread, getChat, postChat } from './module/chat/chat';
 import { subscribe, testPush, unsubscribe } from './module/pinnwand/push';
+import { getNotifyPrefs, setNotifyPrefs } from './module/pinnwand/benachrichtigungen';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { libraryDelete, libraryList, libraryReset, librarySave } from './module/rezepte/recipes';
 import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOverview, cookingSaveRecipe, cookingTeamPeople } from './module/selbstversorger/cooking';
@@ -37,7 +38,7 @@ import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateIt
 import { addMessage, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, seen } from './module/pinnwand/extras';
 import { deleteCalendarKey, deleteProgramme, myPlan, newCalendarKey, saveProgramme } from './module/pinnwand/programm';
 import { stats } from './module/statistik/statistik';
-import { addBroughtGame, myGameInterest, setGameInterest, addWish, deleteWish, broughtGames, deleteBroughtGame, updateBroughtGame } from './module/spiele/spiele';
+import { addBroughtGame, myGameInterest, setGameInterest, addWish, deleteWish, setFavorite, broughtGames, deleteBroughtGame, updateBroughtGame } from './module/spiele/spiele';
 import { saveMeals } from './module/essen/essensplan';
 
 type H = (req: Request, env: Env, con: ConRow, url: URL) => Promise<Response>;
@@ -74,6 +75,7 @@ const plain: Record<string, H> = {
   'POST games/interest': setGameInterest,
   'POST games/wish': addWish,
   'POST games/wish/delete': deleteWish,
+  'POST games/favorit': setFavorite,
   'POST orga/messages': addMessage,
   'POST orga/messages/delete': deleteMessage,
   'POST orga/programm': saveProgramme,
@@ -93,6 +95,8 @@ const plain: Record<string, H> = {
   'POST push/subscribe': subscribe,
   'POST push/unsubscribe': unsubscribe,
   'POST push/test': testPush,
+  'GET push/einstellungen': getNotifyPrefs,
+  'POST push/einstellungen': setNotifyPrefs,
   'POST me/email': setEmail,
   'POST pin-reset/request': requestReset,
   'POST pin-reset/confirm': confirmReset,
@@ -177,7 +181,7 @@ const tableActions: Record<string, HId> = {
 };
 
 /** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
-const QUIET = new Set(['identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/keys/show', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/vergessen']);
+const QUIET = new Set(['identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'push/einstellungen', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/keys/show', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/vergessen']);
 
 /** Alles unter /api/c/<kürzel>/… */
 /** Feste Adressen einer Con (für den Test der Demo-Sperrliste). */
