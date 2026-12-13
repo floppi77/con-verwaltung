@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.58.2 – Dezember 2026
+
+- **Anmeldeformular, Entwurf:** Nach dem Wiederherstellen eines Entwurfs sind Tarif und Ernährung nicht mehr still vorbelegt (vorher: Normalpreis und „Alles“ – so konnte aus einem Mitgliedstarif unbemerkt der teurere Normalpreis werden). Beide müssen neu gewählt werden und stehen bis dahin in der Liste der fehlenden Angaben; der Hinweis oben sagt das. Mit oder ohne Verpflegung merkt sich der Entwurf jetzt mit.
+- **Anmeldeformular:** Die Liste „Es fehlen noch …“ erscheint auch, wenn nur eine Angabe fehlt, und steht am Handy nicht mehr unter der Kopfzeile.
+- **Demo-Leiste:** Eingeklappt bleibt nur ein kleiner Reiter „🧪 Demo ▾“ oben links – er nimmt keinen Platz weg, bleibt beim Scrollen sichtbar (auch am Handy) und klappt beim Antippen wieder auf.
+- **Raumpläne:** Der Schalter unter Pinnwand › Spielräume & Tische lässt sich erst einschalten, wenn das Feld „Tisch“ an ist und es Räume und Tische gibt; sonst steht dabei, was noch fehlt.
+- **Verwaltung › Springe zu …:** versteht auch „ae“, „oe“, „ue“ (z. B. „raeume“, „aenderung“).
+
 ## 0.58.1 – Dezember 2026
 
 - **Handy (iPhone):** In der Verwaltung überdecken die Knöpfe „Alle Cons“ und „Zur Pinnwand“ den Con-Namen nicht mehr – auf schmalen Bildschirmen stehen sie unter dem Namen. Datums- und Uhrzeitfelder ragen nicht mehr über den Rand der Karte, der Inhalt steht links.

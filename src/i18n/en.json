@@ -4465,7 +4465,14 @@
 "Knöpfe beim Tisch eröffnen für Kneipenquiz, Clocktower, Fillergames und eigene Spiele mit Standardwerten. Aus: Tische werden nur von Hand eingetragen.": "Buttons when opening a table for pub quiz, Clocktower, filler games and own games with default values. Off: tables are entered by hand only.",
 "neu": "new",
 "Rückgängig gemacht: {*}": "Undone: {*}",
-"Deine Eingaben von diesem Gerät sind wieder da – Ernährung, Allergien, Geschlecht und Kommentar werden nie gespeichert.": "Your entries from this device are back – diet, allergies, gender and comments are never stored.",
+"Deine Eingaben von diesem Gerät sind wieder da. Bitte Tarif und Ernährung neu wählen – die werden, wie Allergien, Geschlecht und Kommentar, nie gespeichert.": "Your entries from this device are back. Please choose the rate and diet again – like allergies, gender and comments, they are never stored.",
 "Entwurf löschen": "Delete draft",
-"Namen, E-Mail, Tage und Zimmer merkt sich dieses Gerät bis zum Absenden (höchstens bis zum Ende der Con) – nie Ernährung, Allergien oder Geschlecht.": "This device remembers names, email, days and room until you submit (at most until the end of the con) – never diet, allergies or gender."
+"Namen, E-Mail, Tage, Zimmer und Verpflegung merkt sich dieses Gerät bis zum Absenden (höchstens bis zum Ende der Con) – nie Tarif, Ernährung, Allergien oder Geschlecht.": "This device remembers names, email, days, room and meals until you submit (at most until the end of the con) – never rate, diet, allergies or gender.",
+"Es fehlt noch eine Angabe:": "One entry is still missing:",
+"Demo-Leiste aufklappen": "Expand demo bar",
+"das Feld „Tisch“ (hier oben)": "the “Table” field (above)",
+"mindestens einen Raum (Liste „Spielräume“ unten)": "at least one room (“Game rooms” list below)",
+"Tische (Liste „Tische“ unten)": "tables (“Tables” list below)",
+"Damit Raumpläne etwas zeigen, fehlt noch:": "For room plans to show anything, this is still missing:",
+"Raumpläne gehen erst mit:": "Room plans need:"
 }

@@ -361,7 +361,8 @@ if (openGroup === undefined && SECTIONS.some(s => s.id === location.hash.slice(1
 const JUMP_FROM = 14, KEY_LAST = 'cv.' + SLUG + '.vwLast';
 let jumpQ = '';
 const trn = s => (window.CV && window.CV.t ? window.CV.t(s) : s);
-const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+// „räume“, „raume“ und „raeume“ finden dasselbe: Umlaute und ae/oe/ue auf beiden Seiten gleich falten
+const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/([aou])e/g, '$1');
 function jumpBox(groups) {
   const all = groups.flatMap(([g, gt, , list]) => list.map(s => ({ s, hay: fold([s.title, s.sub, gt, trn(s.title), trn(s.sub), trn(gt)].join(' ')) })));
   if (all.length < JUMP_FROM) return null;

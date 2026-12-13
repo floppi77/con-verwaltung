@@ -207,6 +207,21 @@ export function pinSections(k) {
         'Nur Orga und Admins dürfen Dauerspiele eröffnen.'), () => f.multiDayAll === true, v => { f.multiDayAll = v; }),
       help('Dauerspiele laufen über mehrere Tage (z. B. Schnitzeljagd, Kennenlern-Bingo) und stehen an jedem ihrer Tage oben auf der Pinnwand.'));
   }
+  /** Raumpläne zeigen erst etwas mit Tisch-Feld, Räumen und Tischen. Fehlt etwas: Schalter gesperrt (aus) bzw. Hinweis (an). */
+  function roomPlanSwitch(f) {
+    const missing = [f.spot === true ? null : 'das Feld „Tisch“ (hier oben)',
+      (board.rooms || []).length ? null : 'mindestens einen Raum (Liste „Spielräume“ unten)',
+      f.spot === true && !(board.spots || []).length ? 'Tische (Liste „Tische“ unten)' : null].filter(Boolean);
+    const s = sw('Raumpläne (für Fortgeschrittene)', onOff(f.roomPlan === true,
+      'Je Raum ein Bild (Foto, Skizze oder Grundriss) mit den Tischen darauf – einzurichten unten in der Raumliste, Raum antippen. Die Raumübersicht der Pinnwand zeigt dann den Plan.',
+      'Die Raumübersicht zeigt die Tische als Kacheln.'), () => f.roomPlan === true, v => { f.roomPlan = v; });
+    if (!missing.length) return s;
+    const i = s.querySelector('input');
+    if (f.roomPlan !== true) { i.disabled = true; s.classList.add('sw-blocked'); }
+    // je Teil ein eigener Text (wird so einzeln übersetzt)
+    return [s, el('p', { class: 'help sw-need' }, el('span', { text: f.roomPlan === true ? 'Damit Raumpläne etwas zeigen, fehlt noch:' : 'Raumpläne gehen erst mit:' }), ' ',
+      ...missing.flatMap((m, j) => [j ? ', ' : '', el('span', { text: m })]), '.')];
+  }
   function tableFieldsCard() {
     const f = cd().tableFields;
     return el('div', { class: 'card vw-sec' },
@@ -217,9 +232,7 @@ export function pinSections(k) {
         sw('Spieldauer', 'Aus: alle Partien gelten als ca. 2 Stunden', () => f.duration, v => { f.duration = v; }),
         sw('Hinweise zur Partie', 'Freitext, z. B. „mit Erweiterung“ oder die Beschreibung einer Rollenspielrunde (bis 1500 Zeichen)', () => f.description, v => { f.description = v; }),
         sw('Schwierigkeit', 'leicht, mittel oder schwer – hilft beim Spielpartner-Finden', () => f.level === true, v => { f.level = v; }),
-        sw('Raumpläne (für Fortgeschrittene)', onOff(f.roomPlan === true,
-          'Je Raum ein Bild (Foto, Skizze oder Grundriss) mit den Tischen darauf – einzurichten unten in der Raumliste, Raum antippen. Die Raumübersicht der Pinnwand zeigt dann den Plan.',
-          'Die Raumübersicht zeigt die Tische als Kacheln.'), () => f.roomPlan === true, v => { f.roomPlan = v; }),
+        roomPlanSwitch(f),
         sw('Ich erkläre die Regeln', 'Schalter beim Eröffnen; solche Tische schlägt „Runde suchen“ zuerst vor, wer eine Regelerklärung möchte', () => f.explains === true, v => { f.explains = v; }),
         // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
         [['extra', 'Z. B. „Treffpunkt“ oder „Bitte mitbringen“', 'z. B. Treffpunkt'], ['extra2', 'Z. B. „Sprache“ oder „Regeln erklärt?“', 'z. B. Sprache'], ['extra3', 'Z. B. „Level“ oder „Altersempfehlung“', 'z. B. Level']].map(([x, sub, ph], i) => {

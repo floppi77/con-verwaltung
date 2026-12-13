@@ -18,8 +18,17 @@
     .demo-bar button{font:inherit;font-weight:700;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;padding:5px 12px;cursor:pointer;min-height:34px}
     .demo-bar button.demo-main{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
     .demo-bar button.demo-tog{margin-left:auto;padding:3px 10px;min-height:30px;font-weight:600}
-    .demo-bar.demo-min{padding:4px 14px}.demo-bar.demo-min .demo-more,.demo-bar.demo-min>:not(.demo-txt):not(.demo-tog){display:none}
-    .demo-bar.demo-min .demo-txt{flex:0 1 auto}
+    .demo-bar .demo-open{display:none}
+    .demo-bar.demo-min{position:fixed;top:0;left:0;z-index:60;padding:1px 10px 2px 8px;font-size:11.5px;line-height:1.45;
+      border:0;border-radius:0 0 10px 0;cursor:pointer;box-shadow:0 2px 8px #0004;flex-wrap:nowrap;gap:4px;white-space:nowrap}
+    .demo-bar.demo-min>:not(.demo-txt){display:none}.demo-bar.demo-min .demo-more{display:none}
+    .demo-bar.demo-min .demo-txt{flex:none}.demo-bar.demo-min .demo-open{display:inline}
+    .demo-bar.demo-min:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+    .demo-bar .demo-short{display:none}
+    @media (max-width:520px){.demo-bar.demo-min .demo-txt>b{display:none}.demo-bar.demo-min .demo-short{display:inline}
+      body.demo-chip .orga-bar{padding-left:40px}}
+    /* oben links Platz für den Reiter lassen – nur dort, wo sonst etwas darunter läge (gemessen, s. u.) */
+    body.demo-chip .demo-dodge{padding-top:20px}
     .demo-dlg{max-width:min(760px,94vw);width:100%;border:0;border-radius:16px;padding:0;font:15px/1.45 system-ui,sans-serif}
     .demo-dlg::backdrop{background:rgba(0,0,0,.45)}.demo-dlg .demo-in{padding:18px 20px;max-height:80vh;overflow:auto}
     .demo-dlg h2{margin:0 0 6px;font-size:20px}.demo-dlg details{border:1px solid #ccc5;border-radius:10px;padding:8px 12px;margin:8px 0}
@@ -75,7 +84,8 @@
   }
 
   // Leiste je nach Rolle; nach An- oder Abmelden ohne Neuladen neu aufbauen (Ereignis „cv-admin“ aus app.js/con-api.js, „storage“ aus anderen Tabs)
-  let shown = null, run = 0;
+  let shown = null, run = 0, dodgeNow = () => {};
+  addEventListener('resize', () => requestAnimationFrame(() => dodgeNow()));
   async function build() {
   const mine = ++run;
   let me = { admin: false };
@@ -104,15 +114,42 @@
       bar.append(b);
     }
   }
-  // Einklappen (vor allem fürs Handy): nur „🧪 Demo“ bleibt stehen; gemerkt im Browser
+  // Einklappen: dann nur ein kleiner Reiter „🧪 Demo ▾“ oben in der Mitte – fest stehend, braucht keinen Platz und
+  // bleibt beim Scrollen sichtbar (auch am Handy). Antippen klappt wieder auf. Gemerkt im Browser.
   const KEY_MIN = 'cv.demo.barMin', isMin = () => { try { return localStorage.getItem(KEY_MIN) === '1'; } catch { return false; } };
-  const tog = el('button', { class: 'demo-tog', type: 'button' });
-  const sync = () => { const m = isMin(); bar.classList.toggle('demo-min', m); tog.textContent = m ? 'Mehr ▾' : 'Einklappen ▴'; tog.setAttribute('aria-expanded', String(!m)); };
-  tog.addEventListener('click', () => { try { localStorage.setItem(KEY_MIN, isMin() ? '0' : '1'); } catch { /* privat */ } sync(); });
+  const setMin = v => { try { localStorage.setItem(KEY_MIN, v ? '1' : '0'); } catch { /* privat */ } sync(); };
+  const tog = el('button', { class: 'demo-tog', type: 'button', text: 'Einklappen ▴', 'aria-expanded': 'true' });
+  bar.querySelector('.demo-txt').append(el('span', { class: 'demo-short', translate: 'no', text: '🧪' }), el('span', { class: 'demo-open', 'aria-hidden': 'true', text: ' ▾' }));
+  const sync = () => {
+    const m = isMin(); bar.classList.toggle('demo-min', m); document.body.classList.toggle('demo-chip', m);
+    dodge();
+    if (m) { bar.setAttribute('role', 'button'); bar.tabIndex = 0; bar.setAttribute('aria-expanded', 'false'); bar.title = 'Demo-Leiste aufklappen'; bar.setAttribute('aria-label', 'Demo-Leiste aufklappen'); }
+    else { bar.setAttribute('role', 'note'); bar.removeAttribute('tabindex'); bar.removeAttribute('aria-expanded'); bar.removeAttribute('title'); bar.removeAttribute('aria-label'); }
+  };
+  // Liegt oben links unter dem Reiter etwas Anklickbares (Logo, Link)? Dann rückt nur diese Kopfzeile etwas nach unten.
+  function dodge() {
+    if (!bar.isConnected || scrollY > 2) return; // alte Leiste (neu gebaut) bzw. gemessen wird nur ganz oben
+    const heads = document.querySelectorAll('.vw-top, header.top, .hero, .orga-bar:not([hidden])');
+    heads.forEach(h => h.classList.remove('demo-dodge'));
+    if (!isMin()) return;
+    const r = bar.getBoundingClientRect();
+    for (const h of heads) {
+      if (h.classList.contains('orga-bar')) continue; // hat eigenen Abstand links
+      const hit = [...h.querySelectorAll(['a', 'button', 'img', 'svg', 'input', 'h1'].join())].some(x => {
+        const b = x.getBoundingClientRect();
+        return b.width && b.left < r.right + 4 && b.top + scrollY < r.bottom + 4;
+      });
+      if (hit) h.classList.add('demo-dodge');
+    }
+  }
+  tog.addEventListener('click', e => { e.stopPropagation(); setMin(true); });
+  bar.addEventListener('click', () => { if (isMin()) setMin(false); });
+  bar.addEventListener('keydown', e => { if (isMin() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setMin(false); } });
   bar.append(tog); sync();
   if (mine !== run) return;
   if (shown && shown.isConnected) shown.replaceWith(bar); else document.body.prepend(bar);
   shown = bar;
+  dodgeNow = dodge; dodge(); setTimeout(dodge, 800); setTimeout(dodge, 2500); // Seiten bauen ihre Kopfzeile teils erst nach dem Laden
   }
   await build();
   addEventListener('cv-admin', build);

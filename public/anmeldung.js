@@ -75,11 +75,13 @@ const daysFor = stay => stay === 'night' ? F.nights : F.days;
 
 /* ---------- Entwurf auf diesem Gerät ----------
  * Halb ausgefüllt und Seite zu? Beim nächsten Öffnen sind die Eingaben wieder da – aber nur unkritische:
- * E-Mail, Namen, Nickname, Wunsch-Benutzername, Übernachtung/Tagesgast, Tage, Zimmerart.
- * Nie gespeichert: Ernährung, Allergien, Geschlecht, Rauchen, Minderjährig/Begleitung, Zimmerwunsch,
- * Essensantworten, Kommentar, Einwilligungen (geteilte Geräte!). Weg beim Absenden, nach der Con und per Knopf. */
+ * E-Mail, Namen, Nickname, Wunsch-Benutzername, Übernachtung/Tagesgast, Tage, Zimmerart, mit/ohne Verpflegung.
+ * Nie gespeichert: Tarif (kann auf Lebensumstände schließen lassen), Ernährung, Allergien, Geschlecht, Rauchen,
+ * Minderjährig/Begleitung, Zimmerwunsch, Essensantworten, Kommentar, Einwilligungen (geteilte Geräte!).
+ * Tarif und Ernährung stehen nach dem Wiederherstellen auf „nicht gewählt“ – sonst ginge eine Vorbelegung
+ * (Normalpreis, „Alles“) still als Auswahl durch. Weg beim Absenden, nach der Con und per Knopf. */
 const DRAFT = 'cv.' + SLUG + '.entwurf';
-const DRAFT_P = ['firstName', 'lastName', 'nickname', 'usernameWish', 'email', 'stay', 'days', 'lodgingTypeId'];
+const DRAFT_P = ['firstName', 'lastName', 'nickname', 'usernameWish', 'email', 'stay', 'days', 'lodgingTypeId', 'meals'];
 let draftBack = false; // Entwurf wurde beim Öffnen wiederhergestellt
 const draft = {
   clear() { try { localStorage.removeItem(DRAFT); } catch { /* privat */ } },
@@ -107,6 +109,8 @@ const draft = {
       const ok = daysFor(p.stay) || [];
       if (Array.isArray(x.days)) { const days = x.days.filter(v => ok.includes(v)); p.days = days.length ? days : null; }
       if (ids.has(x.lodgingTypeId)) p.lodgingTypeId = x.lodgingTypeId;
+      if (typeof x.meals === 'boolean') p.meals = x.meals;
+      p.tariffId = null; p.diet = ''; // neu wählen lassen (zählt bis dahin als fehlende Angabe)
       return p;
     });
     if (!form.persons.length) form.persons = [blankPerson()];
@@ -271,9 +275,12 @@ function gapsOf(f, edit, consentBox, inviteEl) {
 }
 function showGaps(box, gaps) {
   const jump = g => { g.at.focus({ preventScroll: true }); g.at.scrollIntoView({ block: 'center' }); };
-  box.replaceChildren(el('b', { text: 'Es fehlen noch ' + gaps.length + ' Angaben:' }),
+  box.replaceChildren(el('b', { text: gaps.length === 1 ? 'Es fehlt noch eine Angabe:' : 'Es fehlen noch ' + gaps.length + ' Angaben:' }),
     el('ul', { class: 'gaps' }, gaps.map(g => el('li', null, el('a', { href: '#', onclick: e => { e.preventDefault(); jump(g); } }, g.msg)))));
-  box.tabIndex = -1; box.scrollIntoView({ block: 'start' }); box.focus({ preventScroll: true });
+  // unter die (am Handy zweizeilige) Kopfzeile scrollen – Überschrift und erster Eintrag sichtbar
+  const head = document.querySelector('.vw-top'), off = head ? head.getBoundingClientRect().height : 0;
+  box.tabIndex = -1; box.focus({ preventScroll: true });
+  window.scrollTo({ top: Math.max(0, box.getBoundingClientRect().top + window.scrollY - off - 12) });
 }
 function formEl(edit) {
   const err = el('div', { class: 'err', role: 'alert', id: 'form-err' });
@@ -284,9 +291,9 @@ function formEl(edit) {
   // Entwurf mitschreiben (nur Neuanmeldung); Hinweis, wenn er wiederhergestellt wurde
   if (!edit) draft.save();
   const draftNote = !edit && draftBack ? el('div', { class: 'banner draft-note' },
-    el('span', { text: 'Deine Eingaben von diesem Gerät sind wieder da – Ernährung, Allergien, Geschlecht und Kommentar werden nie gespeichert. ' }),
+    el('span', { text: 'Deine Eingaben von diesem Gerät sind wieder da. Bitte Tarif und Ernährung neu wählen – die werden, wie Allergien, Geschlecht und Kommentar, nie gespeichert. ' }),
     el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Entwurf löschen', onclick: () => { draft.clear(); showForm(); window.scrollTo(0, 0); } })) : null;
-  const draftHelp = !edit ? el('p', { class: 'help', text: 'Namen, E-Mail, Tage und Zimmer merkt sich dieses Gerät bis zum Absenden (höchstens bis zum Ende der Con) – nie Ernährung, Allergien oder Geschlecht.' }) : null;
+  const draftHelp = !edit ? el('p', { class: 'help', text: 'Namen, E-Mail, Tage, Zimmer und Verpflegung merkt sich dieses Gerät bis zum Absenden (höchstens bis zum Ende der Con) – nie Tarif, Ernährung, Allergien oder Geschlecht.' }) : null;
   const f = el('form', { novalidate: true, oninput: () => { if (!edit) draft.save(); }, onchange: () => { if (!edit) draft.save(); }, onsubmit: async e => {
     e.preventDefault(); err.textContent = ''; askErr.textContent = '';
     // Fehlende Angabe unten im Formular: Hinweis direkt dort, hinscrollen und das Feld fokussieren (nicht oben, außer Sicht)
@@ -296,8 +303,9 @@ function formEl(edit) {
     if (gaps.length > 1) return showGaps(err, gaps);
     if (!edit && !form.consent) return missing('Bitte den Datenschutzhinweis bestätigen.', consentBox);
     if (form.inviteOk !== true && form.inviteOk !== false) return missing('Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).', inviteRadios[0]);
+    if (gaps.length) return showGaps(err, gaps); // z. B. nur der Tarif nach einem wiederhergestellten Entwurf
     go.disabled = true;
-    const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay) })) };
+    const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay), tariffId: p.tariffId || '', diet: p.diet || 'normal' })) }; // nicht angezeigte Auswahl: Standard
     try {
       if (edit) { mine = await api('anmeldung/meine', body, token()); toast('Änderungen gespeichert.'); showMine(); }
       else {
@@ -426,7 +434,7 @@ function tariffEl(p, i) {
   return el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Tarif' }),
     el('div', { class: 'rooms-pick', role: 'radiogroup', 'aria-label': 'Tarif' + (i ? ' – ' + (p.firstName || 'Person ' + (i + 1)) : '') },
       [{ id: '', label: 'Normalpreis', hint: '' }].concat(ts).map(t => el('label', null,
-        el('input', { type: 'radio', name: 'tariff' + i, value: t.id, checked: (p.tariffId || '') === t.id, onchange: () => { p.tariffId = t.id; refreshCost(); } }),
+        el('input', { type: 'radio', name: 'tariff' + i, value: t.id, checked: p.tariffId != null && (p.tariffId || '') === t.id, onchange: () => { p.tariffId = t.id; refreshCost(); } }),
         el('span', null, el('b', { text: t.label }), t.id || t.hint ? el('small', { text: [t.id ? tariffEffect(t) : '', t.hint].filter(Boolean).join(' · ') }) : null)))),
     el('p', { class: 'help', text: 'Wähle einen Tarif nur, wenn er auf ' + (i ? 'diese Person' : 'dich') + ' zutrifft – die Orga kann einen Nachweis verlangen.' }));
 }

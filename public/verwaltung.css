@@ -564,3 +564,5 @@ table.kitchen td.na{color:var(--faint)}
 .log-e.log-new{border-left:3px solid var(--brand);padding-left:8px}
 .log-main .badge{display:inline-block;width:auto;justify-self:start;margin:0 0 2px}
 .hist-undo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.switch.sw-blocked{opacity:.6}.switch.sw-blocked input{cursor:not-allowed}
+.help.sw-need{margin:-4px 0 6px;color:var(--muted)}
