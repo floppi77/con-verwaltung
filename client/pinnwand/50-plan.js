@@ -48,7 +48,7 @@
   }
 
   function openPlan(){
-    planAdd = null; renderPlan(); $('planmodal').showModal(); $('plan-body').scrollTop = 0;
+    planAdd = null; $('planmodal').showModal(); renderPlan(); $('plan-body').scrollTop = 0;
     loadPlan();
     clearInterval(planTick); planTick = setInterval(() => { if ($('planmodal').open) renderNextOnly(); else clearInterval(planTick); }, 30000);
   }
@@ -209,9 +209,16 @@
       body.append(sec);
     });
     body.append(ownForm(), calendarSection());
-    // Art-Spalte („Du spielst mit“ …) überall gleich breit, damit die Titel untereinander beginnen – in jeder Sprache
-    const tw = Math.max(0, ...[...body.querySelectorAll('.pl-item .pl-tag')].map(x => x.offsetWidth));
-    if (tw) body.style.setProperty('--pl-tag-w', Math.ceil(tw) + 'px');
+    alignTags(body);
+  }
+  /** Art-Spalte („Du spielst mit“ …) überall gleich breit, damit die Titel untereinander beginnen – in jeder Sprache.
+   *  Erst danach messen: Die Übersetzung tauscht die Texte nach dem Einfügen aus (Mikrotask, also vor diesem Zeitgeber). */
+  function alignTags(body){
+    setTimeout(() => {
+      body.style.removeProperty('--pl-tag-w'); // natürliche Breite messen, sonst wächst die Spalte nie mit
+      const tw = Math.max(0, ...[...body.querySelectorAll('.pl-item .pl-tag')].map(x => x.getBoundingClientRect().width));
+      if (tw) body.style.setProperty('--pl-tag-w', Math.ceil(tw) + 'px');
+    }, 0);
   }
 
   /** Infos: Programm der Con je Tag (ab heute). */
