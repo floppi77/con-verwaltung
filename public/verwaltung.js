@@ -31,7 +31,22 @@ function el(tag, attrs, ...kids) {
   for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
   return n;
 }
-async function api(path, body) {
+/**
+ * Abgelaufene Anmeldung beim Speichern (401): Fenster über die Seite, Eingaben bleiben; nach neuer Anmeldung bzw.
+ * neu geöffnetem Orga-Link wird der Vorgang einmal wiederholt (public/sitzung.js). Nur wenn die Sitzung wirklich
+ * nicht mehr gilt – „Nur für den Admin“ bei einem gültigen Orga-Link bleibt eine normale Fehlermeldung.
+ */
+async function expired(t) {
+  const kind = t && t === ls('cv.adminToken') ? 'admin' : 'orga';
+  try {
+    const valid = kind === 'admin'
+      ? (await fetch('/api/admin/me', { headers: { authorization: 'Bearer ' + t } }).then(r => r.json())).admin
+      : (await fetch(API + 'orga/module', { headers: { authorization: 'Bearer ' + t } })).ok;
+    if (valid) return false;
+  } catch { return false; } // keine Verbindung: normale Fehlermeldung
+  return (await import('/sitzung.js')).sessionExpired(kind);
+}
+async function api(path, body, again) {
   const headers = { 'content-type': 'application/json' }, t = token();
   if (t) headers.authorization = 'Bearer ' + t;
   let res;
@@ -39,6 +54,7 @@ async function api(path, body) {
   catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
   let data = {};
   try { data = await res.json(); } catch { /* leer */ }
+  if ((res.status === 401 || res.status === 403) && body !== undefined && !again && t && await expired(t)) return api(path, body, true);
   if (!res.ok) { const e = new Error(data.error || 'Unbekannter Fehler (' + res.status + ').'); e.status = res.status; e.data = data; throw e; }
   // geänderte Angaben der Con (Zeitraum, Fristen, Preise …) → Platzhalter-Werte beim nächsten Zeichnen neu laden
   if (body !== undefined && /^orga\/(settings|anmeldung\/(einstellungen|zimmerarten))/.test(path)) forgetTemplates();
@@ -46,21 +62,23 @@ async function api(path, body) {
 }
 /** Schnittstelle außerhalb der Con (z. B. Admin-Passwort), immer mit Admin-Anmeldung. */
 /** Datei hochladen (Raumplan-Bild): Rumpf ist die Datei selbst, kein JSON. */
-async function apiUpload(path, blob) {
-  let res;
-  try { res = await fetch(API + path, { method: 'POST', headers: { 'content-type': blob.type || 'application/octet-stream', authorization: 'Bearer ' + token() }, body: blob }); }
+async function apiUpload(path, blob, again) {
+  let res; const t = token();
+  try { res = await fetch(API + path, { method: 'POST', headers: { 'content-type': blob.type || 'application/octet-stream', authorization: 'Bearer ' + t }, body: blob }); }
   catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
   let data = {};
   try { data = await res.json(); } catch { /* leer */ }
+  if ((res.status === 401 || res.status === 403) && !again && t && await expired(t)) return apiUpload(path, blob, true);
   if (!res.ok) throw new Error(data.error || 'Unbekannter Fehler (' + res.status + ').');
   return data;
 }
-async function rootApi(path, body) {
-  let res;
-  try { res = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ls('cv.adminToken') }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+async function rootApi(path, body, again) {
+  let res; const t = ls('cv.adminToken');
+  try { res = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t }, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
   let data = {};
   try { data = await res.json(); } catch { /* leer */ }
+  if ((res.status === 401 || res.status === 403) && body !== undefined && !again && t && await expired(t)) return rootApi(path, body, true);
   if (!res.ok) throw new Error(data.error || 'Unbekannter Fehler (' + res.status + ').');
   return data;
 }
@@ -308,7 +326,7 @@ const SECTION_MODULES = {
   anmeldung: ['anmeldung'], texte: ['anmeldung'], essen: ['anmeldung'], zimmer: ['zimmer'],
   anmeldungen: ['anmeldung'], ankunft: ['anmeldung'], export: ['anmeldung'], zimmerplan: ['zimmer'], einladungen: ['einladungen'], rundmail: ['rundmail'],
   essensplan: ['essen'], kueche: ['essen'], kochen: ['selbstversorger'], rezepte: ['rezepte'], essensabfragen: ['essen', 'pinnwand'],
-  raeume: ['pinnwand'], schnellauswahl: ['pinnwand'], personen: ['pinnwand'], infos: ['pinnwand'], druck: ['pinnwand'],
+  raeume: ['pinnwand'], schnellauswahl: ['schnellauswahl'], programm: ['programm'], personen: ['pinnwand'], infos: ['pinnwand'], druck: ['pinnwand'],
   konten: ['konten'], protokoll: ['protokoll'], historie: ['protokoll'],
 };
 const shown = s => (SECTION_MODULES[s.id] || []).every(m => mods()[m]);
@@ -336,6 +354,35 @@ const current = () => SECTIONS.find(s => s.id === location.hash.slice(1) && show
 let openGroup = (SECTIONS.find(s => s.id === location.hash.slice(1)) || {}).group;
 if (openGroup === undefined && SECTIONS.some(s => s.id === location.hash.slice(1))) openGroup = 'reg';
 
+/**
+ * Sprungleiste („Springe zu …“): erst ab vielen Bereichen – bei schlanken Cons mit wenigen Modulen bleibt die Leiste weg.
+ * Sucht in Titel, Untertitel und Gruppe, deutsch und in der angezeigten Sprache. Der zuletzt geöffnete Bereich wird je Con gemerkt.
+ */
+const JUMP_FROM = 14, KEY_LAST = 'cv.' + SLUG + '.vwLast';
+let jumpQ = '';
+const trn = s => (window.CV && window.CV.t ? window.CV.t(s) : s);
+const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+function jumpBox(groups) {
+  const all = groups.flatMap(([g, gt, , list]) => list.map(s => ({ s, hay: fold([s.title, s.sub, gt, trn(s.title), trn(s.sub), trn(gt)].join(' ')) })));
+  if (all.length < JUMP_FROM) return null;
+  const res = el('ul', { class: 'vw-jump-res', id: 'vw-jump-res', role: 'listbox', 'aria-label': 'Treffer' });
+  const input = el('input', { type: 'search', id: 'vw-jump', placeholder: 'Springe zu …', 'aria-label': 'Springe zu Bereich', 'aria-controls': 'vw-jump-res', autocomplete: 'off', value: jumpQ });
+  const hits = () => { const w = fold(jumpQ).split(/\s+/).filter(Boolean); return w.length ? all.filter(x => w.every(q => x.hay.includes(q))).slice(0, 8) : []; };
+  const go = s => { jumpQ = ''; location.hash = '#' + s.id; };
+  const fill = () => {
+    const h = hits();
+    res.replaceChildren(...h.map(({ s }) => el('li', null, el('a', { href: '#' + s.id, onclick: () => { jumpQ = ''; } }, el('span', { class: 'ic', 'aria-hidden': 'true', text: s.ic }), s.title))));
+    res.hidden = !h.length;
+    if (jumpQ.trim() && !h.length) res.replaceChildren(el('li', { class: 'muted', text: 'Nichts gefunden.' })), res.hidden = false;
+  };
+  input.addEventListener('input', () => { jumpQ = input.value; fill(); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const h = hits(); if (h.length) { e.preventDefault(); go(h[0].s); } }
+    else if (e.key === 'Escape' && jumpQ) { e.preventDefault(); jumpQ = ''; input.value = ''; fill(); }
+  });
+  fill();
+  return el('div', { class: 'vw-jump' }, input, res);
+}
 function renderNav() {
   const nav = $('nav'), cur = current(), curGroup = cur ? (cur.group || 'reg') : null;
   const chev = () => el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' });
@@ -344,7 +391,8 @@ function renderNav() {
   const out = (href, ic, title, sub) => el('a', { href }, el('span', { class: 'ic', 'aria-hidden': 'true', text: ic }), el('span', null, title, el('small', { text: sub })), chev());
   const extra = { pin: mods().spiele || mods().flohmarkt ? [out('/c/' + SLUG + '#spiele', '📦', mods().spiele && mods().flohmarkt ? 'Spiele & Flohmarkt' : mods().spiele ? 'Mitgebrachte Spiele' : 'Flohmarkt', 'Prüfen und entfernen – direkt auf der Pinnwand')] : [],
     admin: [out('/#/einstellungen', '⚙️', 'Einstellungen der Con-Verwaltung', 'Für alle Cons: E-Mail, Admins, Konten, Aussehen'), out('/', '🏠', 'Alle Cons', 'Übersicht, neue Con anlegen'), out('/#/feedback', '🐞', 'Bug melden / Wunsch', 'Fehler oder Idee an den Entwickler')] };
-  nav.replaceChildren(el('p', { class: 'vw-navhint', text: 'Gruppe antippen, um sie auf- oder zuzuklappen.' }), ...navOrder().map(([g, title, ic, list, sub]) => {
+  const focusJump = document.activeElement && document.activeElement.id === 'vw-jump';
+  nav.replaceChildren(jumpBox(navOrder()) || '', el('p', { class: 'vw-navhint', text: 'Gruppe antippen, um sie auf- oder zuzuklappen.' }), ...navOrder().map(([g, title, ic, list, sub]) => {
     // Überblick: ein Bereich, ohne Aufklappen
     if (g === 'start') return el('div', { class: 'vw-group open vw-solo' + (g === curGroup ? ' here' : '') }, el('div', { class: 'vw-gitems' }, ...list.map(link)));
     const open = openGroup === g, id = 'nav-' + g;
@@ -355,6 +403,7 @@ function renderNav() {
         el('span', { class: 'vw-gcount', text: String(list.length + (extra[g] || []).length) }), el('span', { class: 'vw-gchev', 'aria-hidden': 'true', text: '›' })),
       el('div', { class: 'vw-gitems', id, hidden: !open }, ...list.map(link), ...(extra[g] || [])));
   }));
+  if (focusJump && $('vw-jump')) { const i = $('vw-jump'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 function render() {
   if (!data) return;
@@ -374,6 +423,7 @@ function render() {
 function route() {
   render();
   if (!current()) return;
+  if (location.hash.length > 1) { try { localStorage.setItem(KEY_LAST, current().id); } catch { /* privat */ } }
   window.scrollTo(0, 0);
   // Breite Ansicht: Die Leiste scrollt für sich und bleibt stehen; nur falls der aktive Eintrag außer Sicht ist, dorthin.
   const nav = $('nav'), a = !narrow() && nav.querySelector('[aria-current=page]');
@@ -1735,6 +1785,9 @@ async function start() {
     accept(d);
     syncBoardLink();
     setHeader(d.con);
+    // ohne #bereich: dort weitermachen, wo man zuletzt war (je Con)
+    if (location.hash.length <= 1) { let last = ''; try { last = localStorage.getItem(KEY_LAST) || ''; } catch { /* privat */ }
+      const s = SECTIONS.find(x => x.id === last && shown(x)); if (s) { openGroup = s.group || 'reg'; history.replaceState(null, '', '#' + s.id); } }
     route();
   } catch (e) {
     if (e.status !== 410 && (!token() || e.status === 403)) e.status = 401; // ohne Anmeldung: Entwürfe melden 404 – trotzdem den Hinweis zur Anmeldung zeigen

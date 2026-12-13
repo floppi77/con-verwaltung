@@ -1611,6 +1611,7 @@
     for (const id of Object.keys(label)) { const t = [...$(id).childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (t) t.textContent = label[id]; }
     for (const id of ['open-stats', 'mobile-stats', 'over-stats']) $(id).hidden = !st;
     $('acct-login').hidden = !modOn('konten');
+    $('f-plan').hidden = !modOn('meinplan'); // Modul „Mein Plan & Kalender“
   }
   function openInfos(){
     const fresh = unread().map(m => m.id);

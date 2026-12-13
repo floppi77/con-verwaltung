@@ -25,11 +25,21 @@ it('Änderungshistorie: nur geänderte Teile, Wiederherstellen, Rückfrage bei s
   expect(h.map(e => e.action)).toEqual(['Essensplan gespeichert', 'Essensplan gespeichert']);
   expect(h[0].parts).toEqual(['Essenszeiten']);
   // letzte Änderung zurück → wieder 18:30, Eintrag „Wiederhergestellt …“ (selbst wieder rückgängig zu machen)
-  expect((await call(C + 'orga/historie/wiederherstellen', { id: h[0].id }, T)).status).toBe(200);
+  const rs = await call(C + 'orga/historie/wiederherstellen', { id: h[0].id }, T);
+  expect(rs.status).toBe(200);
   expect((await settings()).essen[day(20)].abend).toBe('18:30');
   h = await hist();
   expect(h[0].action).toMatch(/^Wiederhergestellt: Essensplan gespeichert/);
   expect(h[1].restoredMs).toBeGreaterThan(0);
+  // „Rückgängig“ in der Verwaltung = den neuen Eintrag wiederherstellen (seine id kommt mit der Antwort)
+  expect(rs.data.undoId).toBe(h[0].id);
+  expect((await call(C + 'orga/historie/wiederherstellen', { id: rs.data.undoId, force: true }, T)).status).toBe(200);
+  expect((await settings()).essen[day(20)].abend).toBe('19:00');
+  h = await hist();
+  expect(h[0].action).toBe('Rückgängig gemacht: Essensplan gespeichert');
+  expect((await call(C + 'orga/historie/wiederherstellen', { id: h[0].id, force: true }, T)).status).toBe(200);
+  expect((await settings()).essen[day(20)].abend).toBe('18:30');
+  h = await hist();
   // erste Änderung zurück, obwohl seitdem geändert: Rückfrage (409), mit force geht es – vorher gab es keine Essenszeiten
   await call(C + 'orga/meals', { essen: { [day(20)]: { abend: '20:00' } } }, T);
   h = await hist();

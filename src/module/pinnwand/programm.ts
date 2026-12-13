@@ -20,6 +20,7 @@ type Row = { id: string; title: string; day: string; start_ms: number; end_ms: n
 
 /** Alle Programmpunkte der Con, nach Beginn. Öffentlich wie die übrigen Infos (keine Personendaten). */
 export async function programmeOf(env: Env, con: ConRow): Promise<Programme[]> {
+  if (!modulesOf(con).programm) return []; // Modul „Programm“ aus: nirgends Programmpunkte (Daten bleiben)
   const { results } = await env.DB.prepare('SELECT id, title, day, start_ms, end_ms, room, note FROM programme WHERE con_id = ? ORDER BY start_ms, title').bind(con.id).all<Row>();
   return results.map(r => ({ id: r.id, title: r.title, day: r.day, startMs: r.start_ms, endMs: r.end_ms, room: r.room, note: r.note }));
 }
@@ -160,7 +161,7 @@ const notFound = () => new Response('Diesen Kalender gibt es nicht (mehr).', { s
 /** /c/<kürzel>/kalender/<schlüssel>.ics – Kalender-Abo einer Person (aktualisiert sich im Kalender des Handys selbst). */
 export async function calendarFeed(env: Env, origin: string, slug: string, key: string): Promise<Response> {
   const con = await env.DB.prepare('SELECT * FROM cons WHERE slug = ?').bind(slug).first<ConRow>();
-  if (!con || !modulesOf(con).pinnwand) return notFound();
+  if (!con || !modulesOf(con).meinplan) return notFound();
   const k = await env.DB.prepare('SELECT person_id FROM calendar_keys WHERE key_hash = ? AND con_id = ?').bind(await sha256Hex(key), con.id).first<{ person_id: string }>();
   if (!k) return notFound();
   // Pinnwand nur für Angemeldete: nur solange die Person Zugang hat – Konto nicht entzogen (Storno, gelöschtes Konto)

@@ -27,14 +27,22 @@ function el(tag, attrs, ...kids) {
   for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
   return n;
 }
-async function api(path, body) {
-  const headers = { 'content-type': 'application/json' };
-  if (adminToken) headers.authorization = 'Bearer ' + adminToken;
+async function api(path, body, again) {
+  const headers = { 'content-type': 'application/json' }, t = adminToken;
+  if (t) headers.authorization = 'Bearer ' + t;
   const res = await fetch('/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
   let data = {};
   try { data = await res.json(); } catch { /* leer */ }
+  // Anmeldung beim Speichern abgelaufen: neu anmelden im Fenster darüber, Eingaben bleiben, dann einmal wiederholen (sitzung.js)
+  if ((res.status === 401 || res.status === 403) && body !== undefined && !again && t && path !== 'admin/login' && await adminExpired(t)) {
+    adminToken = store.get(KEY_ADMIN); syncAdminBtn(); return api(path, body, true);
+  }
   if (!res.ok) { const e = new Error(data.error || 'Keine Verbindung zum Server.'); e.status = res.status; throw e; }
   return data;
+}
+async function adminExpired(t) {
+  try { if ((await fetch('/api/admin/me', { headers: { authorization: 'Bearer ' + t } }).then(r => r.json())).admin) return false; } catch { return false; }
+  return (await import('/sitzung.js')).sessionExpired('admin');
 }
 function toast(msg, ms = 3500) {
   const t = el('div', { class: 'toast', role: 'status', text: msg });
@@ -710,7 +718,7 @@ function renderNewCon(main) {
       if (tpl.value && shown !== key()) { const r = await api('cons', { ...body, dryRun: true }); shown = key(); showPreview(r.preview); return; }
       await api('cons', body); toast('Con angelegt.'); location.hash = '#/'; await load();
     }
-    catch (e) { err.textContent = e.message; if (e.status === 401) logout(true); }
+    catch (e) { err.textContent = e.message; } // abgelaufene Anmeldung fängt api() ab – die Eingaben bleiben
     finally { save.disabled = false; }
   });
   main.replaceChildren(form); con.focus();

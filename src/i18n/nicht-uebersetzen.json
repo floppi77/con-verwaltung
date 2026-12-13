@@ -209,5 +209,12 @@
   "Delete",
   "Backspace",
   "{*}px system-ui, sans-serif",
-  "orga/raumplan/skizze?raum={*}"
+  "orga/raumplan/skizze?raum={*}",
+  "[data-k=email]",
+  "[data-k=first]",
+  "[data-k=last]",
+  "[data-k=nick]",
+  "input[type=radio]",
+  "[role=radiogroup]",
+  "Failed to fetch"
 ]

@@ -17,6 +17,9 @@
     .demo-bar b{font-weight:800}.demo-bar .demo-txt{flex:1 1 320px}
     .demo-bar button{font:inherit;font-weight:700;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;padding:5px 12px;cursor:pointer;min-height:34px}
     .demo-bar button.demo-main{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
+    .demo-bar button.demo-tog{margin-left:auto;padding:3px 10px;min-height:30px;font-weight:600}
+    .demo-bar.demo-min{padding:4px 14px}.demo-bar.demo-min .demo-more,.demo-bar.demo-min>:not(.demo-txt):not(.demo-tog){display:none}
+    .demo-bar.demo-min .demo-txt{flex:0 1 auto}
     .demo-dlg{max-width:min(760px,94vw);width:100%;border:0;border-radius:16px;padding:0;font:15px/1.45 system-ui,sans-serif}
     .demo-dlg::backdrop{background:rgba(0,0,0,.45)}.demo-dlg .demo-in{padding:18px 20px;max-height:80vh;overflow:auto}
     .demo-dlg h2{margin:0 0 6px;font-size:20px}.demo-dlg details{border:1px solid #ccc5;border-radius:10px;padding:8px 12px;margin:8px 0}
@@ -80,7 +83,7 @@
   if (mine !== run) return;
   if (me.admin && me.demo) linkPlayer();
   const bar = el('div', { class: 'demo-bar', role: 'note' },
-    el('span', { class: 'demo-txt' }, el('b', { text: '🧪 Demo' }), ' – alles hier ist öffentlich und wird jede Nacht zurückgesetzt. Bitte keine echten Daten eingeben. Mails gehen nicht raus.'));
+    el('span', { class: 'demo-txt' }, el('b', { text: '🧪 Demo' }), el('span', { class: 'demo-more', text: ' – alles hier ist öffentlich und wird jede Nacht zurückgesetzt. Bitte keine echten Daten eingeben. Mails gehen nicht raus.' })));
   if (!me.admin) {
     bar.append(el('button', { class: 'demo-main', type: 'button', text: 'Als Demo-Admin ausprobieren', onclick: async e => {
       e.target.disabled = true;
@@ -101,6 +104,12 @@
       bar.append(b);
     }
   }
+  // Einklappen (vor allem fürs Handy): nur „🧪 Demo“ bleibt stehen; gemerkt im Browser
+  const KEY_MIN = 'cv.demo.barMin', isMin = () => { try { return localStorage.getItem(KEY_MIN) === '1'; } catch { return false; } };
+  const tog = el('button', { class: 'demo-tog', type: 'button' });
+  const sync = () => { const m = isMin(); bar.classList.toggle('demo-min', m); tog.textContent = m ? 'Mehr ▾' : 'Einklappen ▴'; tog.setAttribute('aria-expanded', String(!m)); };
+  tog.addEventListener('click', () => { try { localStorage.setItem(KEY_MIN, isMin() ? '0' : '1'); } catch { /* privat */ } sync(); });
+  bar.append(tog); sync();
   if (mine !== run) return;
   if (shown && shown.isConnected) shown.replaceWith(bar); else document.body.prepend(bar);
   shown = bar;

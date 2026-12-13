@@ -2,6 +2,16 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.58.0 – Dezember 2026
+
+- **Schlanker, wenn wenig gebraucht wird:** Drei neue Module unter Verwaltung › Con › Module – **Programm** (Programmpunkte auf der Pinnwand und in der Verwaltung), **Mein Plan & Kalender** (Knopf „Mein Plan“ und Kalender-Abo) und **Schnellauswahl** (Knöpfe beim Tisch eröffnen). Neue Vorlage **„Schlank: nur Spieltische“**: nur Pinnwand, Tisch-Chat und Protokoll. Wer nichts umstellt, sieht alles wie bisher.
+- **Anmeldung abgelaufen – nichts geht verloren:** Läuft beim Speichern die Admin-Anmeldung ab, erscheint ein Fenster über der Seite (mit Zwei-Faktor-Code, falls eingerichtet). Nach dem Anmelden wird gleich gespeichert, die Eingaben bleiben stehen. Bei Orga-Links gibt es einen Hinweis mit „Nochmal versuchen“.
+- **Raumübersicht:** Räume ohne Raumplan stehen in der Plan-Ansicht als antippbare Tischliste unter dem Raumnamen. Frei, offen und voll sind zusätzlich zur Farbe an einem Zeichen erkennbar (○ ◐ ●) – auch bei Farbsehschwäche. Der Raumname bleibt beim Scrollen oben stehen. In der Tischansicht gibt es „Mitspielen“ direkt neben jeder Partie mit freien Plätzen.
+- **Verwaltung:** Ab 14 Bereichen gibt es oben in der Navigation „Springe zu …“ (findet auch ohne Umlaute und auf Englisch). Die Verwaltung öffnet wieder die zuletzt besuchte Seite.
+- **Änderungshistorie:** Filter nach Person und Zeitraum (ab 8 Einträgen), Markierung „neu“ für alles seit dem letzten Besuch, und direkt nach einem Wiederherstellen ein Hinweis mit „Rückgängig“.
+- **Anmeldeformular:** Fehlt mehr als eine Angabe, steht oben eine Liste „Es fehlen noch N Angaben“ – jeder Eintrag springt zum Feld.
+- **Demo:** Die Demo-Leiste lässt sich einklappen („🧪 Demo“ bleibt stehen); das Gerät merkt sich die Wahl.
+
 ## 0.57.0 – Dezember 2026
 
 - **Raumskizze zeichnen** (Verwaltung › Pinnwand › Spielräume & Tische › Raum antippen, Schalter „Raumpläne“ an): Statt ein Bild hochzuladen, zeichnet man den Raum direkt in der Verwaltung. Raumform Rechteck, Quadrat, rund, oval, L-Form (mit frei wählbarer Ecke und Aussparung), Trapez (Einzug oben links und rechts) oder Dreieck (Lage der Spitze wählbar); Trapez und Dreieck lassen sich auf den Kopf stellen. Maße in Metern. Tische des Raums einzeichnen, Plätze wählen – die Stühle erscheinen von selbst, eckig oder rund. Dazu Rechtecke mit eigener Beschriftung (auch senkrecht, von unten nach oben – z. B. ein Spieleregal), Türen mit Aufschlag, Fenster und freie Texte. Teile per Antippen und Ziehen verschieben, mit den Pfeiltasten fein (mit Umschalt in größeren Schritten), „Drehen“ und „Entfernen“. „Skizze zeichnen“ schlägt beim ersten Öffnen eine fertige Skizze aus den Tischen des Raums vor (Tische mit „bis 8 Personen“ werden größer); „Neu vorschlagen“ fängt noch einmal an. Beim Speichern wird daraus das Bild des Raumplans, und die Tische stehen auf der Pinnwand gleich an ihrer Stelle. Die Skizze bleibt bearbeitbar; ein hochgeladenes Bild ersetzt sie (nach Rückfrage auch umgekehrt). Beim Kopieren einer Con kommt die Skizze mit (Migration 0051).

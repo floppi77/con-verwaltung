@@ -195,10 +195,11 @@ const API_RULES: Rule[] = [
 ];
 
 /* ---------- Schreiben ---------- */
-async function write(env: Env, e: { actor: Actor; con?: { id: string; name: string } | null; area: string; action: string; detail?: string; undo?: Undo | null }) {
-  await env.DB.prepare('INSERT INTO audit_log (ms, actor_kind, actor, con_id, con_name, area, action, detail, undo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+async function write(env: Env, e: { actor: Actor; con?: { id: string; name: string } | null; area: string; action: string; detail?: string; undo?: Undo | null }): Promise<number> {
+  const r = await env.DB.prepare('INSERT INTO audit_log (ms, actor_kind, actor, con_id, con_name, area, action, detail, undo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(Date.now(), e.actor.kind, e.actor.name.slice(0, 120), e.con?.id ?? null, e.con?.name ?? '', e.area, e.action.slice(0, 300), (e.detail || '').slice(0, 2000),
       e.undo ? JSON.stringify(e.undo) : null).run();
+  return Number(r.meta.last_row_id) || 0;
 }
 /** Eintrag des Systems (Zeitsteuerung): z. B. „Erinnerung an 5 Eingeladene verschickt“. Fehler werden nur geloggt. */
 export async function logSystem(env: Env, area: string, action: string, detail = '', con?: { id: string; name: string } | null) {
@@ -244,7 +245,7 @@ export const historyList = listHistory;
 /** Wiederherstellen; der Eintrag dazu ist selbst wieder rückgängig zu machen. Nur, wenn das Modul Protokoll an ist (siehe Modul-Adressen). */
 export const historyRestore = (req: Request, env: Env, con: ConRow) => restoreHistory(req, env, con, async (u, action) => {
   const who = (await actorOf(req, env)) || { kind: 'orga' as const, name: 'Orga' };
-  await write(env, { actor: who, con: { id: con.id, name: con.name }, area: 'Änderungshistorie', action, undo: u });
+  return write(env, { actor: who, con: { id: con.id, name: con.name }, area: 'Änderungshistorie', action, undo: u });
 });
 
 /* ---------- Ansehen (nur Admins) ---------- */

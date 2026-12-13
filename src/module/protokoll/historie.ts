@@ -139,7 +139,7 @@ export async function listHistory(req: Request, env: Env, con: ConRow) {
 }
 
 /** POST orga/historie/wiederherstellen {id, force}: Teile auf „vorher“ zurücksetzen; geändert seitdem → 409 mit Rückfrage. */
-export async function restoreHistory(req: Request, env: Env, con: ConRow, log: (u: Undo, action: string) => Promise<void>) {
+export async function restoreHistory(req: Request, env: Env, con: ConRow, log: (u: Undo, action: string) => Promise<number>) {
   const who = await requireOrga(req, env, con);
   const b = await readBody(req), id = Number(b.id);
   const r = await env.DB.prepare('SELECT id, ms, action, undo FROM audit_log WHERE id = ? AND con_id = ? AND undo IS NOT NULL').bind(id, con.id)
@@ -164,6 +164,10 @@ export async function restoreHistory(req: Request, env: Env, con: ConRow, log: (
   await writeState(env, con.id, u.kind, u.before);
   await env.DB.prepare('UPDATE audit_log SET restored_ms = ? WHERE id = ?').bind(Date.now(), r.id).run();
   const when = new Date(r.ms).toLocaleString('de-DE', { timeZone: con.time_zone, day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
-  if (back) await log(back, 'Wiederhergestellt: ' + r.action + ' (vom ' + when + ')');
-  return json({ ok: true });
+  // id des neuen Eintrags: damit bietet die Verwaltung gleich „Rückgängig“ an (= diesen Eintrag wiederherstellen)
+  // eine Wiederherstellung zurücknehmen heißt „Rückgängig gemacht“ – kein „Wiederhergestellt: Wiederhergestellt: …“
+  const orig = /^Wiederhergestellt: (.*) \(vom [^)]*\)$/.exec(r.action)?.[1];
+  const title = orig != null ? 'Rückgängig gemacht: ' + orig : 'Wiederhergestellt: ' + r.action.replace(/^Rückgängig gemacht: /, '') + ' (vom ' + when + ')';
+  const undoId = back ? await log(back, title) : 0;
+  return json({ ok: true, undoId });
 }

@@ -23,7 +23,7 @@ it('Module je Con: Standard alles an, nur Admins schalten, Abhängigkeiten, Sper
   let m = (await call(C + 'orga/module', undefined, T)).data;
   expect(Object.values(m.choice).every(Boolean)).toBe(true);
   expect(Object.values(m.active).every(Boolean)).toBe(true);
-  expect(m.catalog.length).toBe(16);
+  expect(m.catalog.length).toBe(19);
   expect(m.catalog.every((x: any) => x.desc.length > 30 && x.area && x.title)).toBe(true);
   expect(m.canEdit).toBe(true);
 
@@ -107,4 +107,27 @@ it('Module je Con: Standard alles an, nur Admins schalten, Abhängigkeiten, Sper
   await set({ statistik: false });
   expect((await log()).length).toBe(n);
   expect((await call(C + 'stats')).status).toBe(404);
+
+  // Neu in 0.58: Programm, Mein Plan & Kalender, Schnellauswahl – einzeln abschaltbar, Daten bleiben
+  await set({ protokoll: true, statistik: true });
+  expect((await call(C + 'orga/programm', { title: 'Begrüßung', day: day(1), from: '18:00' }, T)).status).toBe(200);
+  b = (await call(C + 'board', undefined, T)).data;
+  expect(b.infos.programm.map((p: any) => p.title)).toEqual(['Begrüßung']);
+  expect(b.con.quickPicks.length).toBeGreaterThan(0);
+  expect((await call(C + 'plan', undefined, { person })).data.moduleOff).toBeUndefined();
+  m = (await set({ programm: false, meinplan: false, schnellauswahl: false })).data;
+  expect(m.active).toMatchObject({ programm: false, meinplan: false, schnellauswahl: false, pinnwand: true });
+  b = (await call(C + 'board', undefined, T)).data;
+  expect(b.infos.programm).toEqual([]);
+  expect(b.con.quickPicks).toEqual([]);
+  expect(b.con.modules).toMatchObject({ programm: false, meinplan: false, schnellauswahl: false });
+  expect((await call(C + 'orga/programm', { title: 'Quiz', day: day(1), from: '20:00' }, T)).data.moduleOff).toBe('programm');
+  expect((await call(C + 'orga/schnellauswahl', undefined, T)).data.moduleOff).toBe('schnellauswahl');
+  expect((await call(C + 'plan', undefined, { person })).data.moduleOff).toBe('meinplan');
+  expect((await call(C + 'plan/kalender', {}, { person })).status).toBe(404);
+  await set({ programm: true, meinplan: true, schnellauswahl: true });
+  expect((await call(C + 'board', undefined, T)).data.infos.programm.map((p: any) => p.title)).toEqual(['Begrüßung']);
+  // Pinnwand aus nimmt die drei mit
+  m = (await set({ pinnwand: false })).data;
+  expect(m.active).toMatchObject({ programm: false, meinplan: false, schnellauswahl: false });
 });

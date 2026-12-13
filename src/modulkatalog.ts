@@ -7,7 +7,7 @@ import type { ConRow } from './con';
  * Zimmer, Konten, Einladungen und Rundmail mit aus, ohne deren eigene Einstellung zu ändern.
  * Daten bleiben beim Ausschalten erhalten; nach dem Wiedereinschalten ist alles wieder da.
  */
-export const MODULE_IDS = ['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'anmeldung', 'zimmer', 'konten', 'einladungen', 'rundmail',
+export const MODULE_IDS = ['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'programm', 'meinplan', 'schnellauswahl', 'anmeldung', 'zimmer', 'konten', 'einladungen', 'rundmail',
   'essen', 'selbstversorger', 'rezepte', 'protokoll'] as const;
 export type ModuleId = typeof MODULE_IDS[number];
 export interface ModuleInfo { id: ModuleId; area: string; title: string; ic: string; desc: string; needs: ModuleId[]; needsAny?: ModuleId[] }
@@ -27,6 +27,12 @@ export const MODULE_INFO: ModuleInfo[] = [
     desc: 'Was kam auf den Tisch, wie viele haben mitgespielt, wer mit wem – für alle sichtbar, besonders schön nach der Con.' },
   { id: 'spielpartner', area: 'Pinnwand', ic: '🤝', title: 'Spielpartner finden', needs: ['pinnwand'],
     desc: '„Ich suche eine Runde“: Zeit, Spielarten, Schwierigkeit, Regelerklärung. Die Pinnwand schlägt passende Tische vor; wer einen Tisch eröffnet hat, sieht die Suchenden (mit Anzeigenamen) und lädt sie ein.' },
+  { id: 'programm', area: 'Pinnwand', ic: '📅', title: 'Programm', needs: ['pinnwand'],
+    desc: 'Programmpunkte wie Begrüßung, Turniere oder Quiz – in den Infos, als kleine Banner zwischen den Tischen, in „Mein Plan“ und im Kalender. Aus: Wer kein festes Programm hat, sieht nichts davon.' },
+  { id: 'meinplan', area: 'Pinnwand', ic: '🗓️', title: 'Mein Plan & Kalender', needs: ['pinnwand'],
+    desc: '„Mein Plan“ auf der Pinnwand: eigene Partien, Warteliste, Essen und Programm auf einen Blick, auch offline, mit Kalender-Abo fürs Handy.' },
+  { id: 'schnellauswahl', area: 'Pinnwand', ic: '⚡', title: 'Schnellauswahl', needs: ['pinnwand'],
+    desc: 'Knöpfe beim Tisch eröffnen für Kneipenquiz, Clocktower, Fillergames und eigene Spiele mit Standardwerten. Aus: Tische werden nur von Hand eingetragen.' },
   { id: 'anmeldung', area: 'Anmeldung', ic: '📝', title: 'Anmeldung', needs: [],
     desc: 'Anmeldeformular mit Begleitpersonen, Plätzen, Warteliste, Preisen, Zahlung und Stornoregel; Anmeldungen bearbeiten, Ankunft abhaken, Listen und Namensschilder. Aus: Die Con nutzt nur die Pinnwand.' },
   { id: 'zimmer', area: 'Anmeldung', ic: '🛏️', title: 'Übernachtung & Zimmer', needs: ['anmeldung'],
@@ -89,6 +95,9 @@ const ROUTES: [RegExp, ModuleId][] = [
   [/^runde(\/|$)/, 'spielpartner'],
   [/^orga\/historie(\/|$)/, 'protokoll'],
   [/^(raumplan|orga\/raumplan)\//, 'pinnwand'],
+  [/^orga\/programm(\/|$)/, 'programm'],
+  [/^orga\/schnellauswahl(\/|$)/, 'schnellauswahl'],
+  [/^plan(\/|$)/, 'meinplan'],
   // Essen
   [/^orga\/(kochen)(\/|$)/, 'selbstversorger'],
   [/^orga\/rezeptsammlung(\/|$)/, 'rezepte'],

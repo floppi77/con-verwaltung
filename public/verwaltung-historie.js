@@ -1,25 +1,55 @@
 // Änderungshistorie (Verwaltung einer Con › Con › Änderungshistorie; Admins und Orga-Links, Modul „Protokoll“):
 // Einstellungen, die geändert wurden – mit „Wiederherstellen“. Server: src/module/protokoll/historie.ts.
+// Filter nach Person und Zeitraum erst ab vielen Einträgen; „neu“ = seit dem letzten Besuch (je Con im Browser gemerkt);
+// nach „Wiederherstellen“ ein Hinweis mit „Rückgängig“ (stellt den neuen Eintrag wieder her).
+const FILTER_FROM = 8;
 export function historieSection(k) {
   const { el, api, toast, help } = k;
-  let st = null, err = '', busy = 0;
+  let st = null, err = '', busy = 0, who = '', span = 'all', seenBefore = null;
+  const slug = (location.pathname.match(/^\/c\/([^/]+)/) || [])[1] || '';
+  const KEY_SEEN = 'cv.' + slug + '.histSeen', KEY_UNDO = 'cv.' + slug + '.histUndo';
+  const get = (store, key) => { try { return store.getItem(key); } catch { return null; } };
+  const set = (store, key, v) => { try { v == null ? store.removeItem(key) : store.setItem(key, v); } catch { /* privat */ } };
   const when = ms => new Date(ms).toLocaleString((window.CV?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   const ICON = { admin: '👤', orga: '🔗', system: '⚙️' };
   async function load() {
-    try { st = await api('orga/historie'); err = ''; } catch (e) { err = e.message; }
+    try {
+      st = await api('orga/historie'); err = '';
+      // „neu“: alles nach dem höchsten Eintrag des letzten Besuchs (beim allerersten Besuch nichts markieren)
+      const top = st.entries.reduce((m, x) => Math.max(m, x.id), 0);
+      if (seenBefore === null) { const s = get(localStorage, KEY_SEEN); seenBefore = s == null ? top : Number(s) || 0; }
+      set(localStorage, KEY_SEEN, String(top));
+    } catch (e) { err = e.message; }
     k.render();
+  }
+  /** Nach dem Neuladen: „Wiederhergestellt … – Rückgängig“ (einmal, bis man es schließt oder nutzt). */
+  function undoBanner() {
+    let u = null; try { u = JSON.parse(get(sessionStorage, KEY_UNDO) || 'null'); } catch { /* kaputt */ }
+    if (!u || !u.id) return null;
+    const close = () => { set(sessionStorage, KEY_UNDO, null); k.render(); };
+    return el('div', { class: 'banner-ok hist-undo', role: 'status' },
+      el('span', null, 'Wiederhergestellt: ', el('b', { translate: 'no', text: u.action })),
+      el('div', { class: 'actions' },
+        el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: busy ? true : null, onclick: async () => {
+          busy = -1; k.render();
+          try { await api('orga/historie/wiederherstellen', { id: u.id, force: true }); set(sessionStorage, KEY_UNDO, null); location.hash = 'historie'; location.reload(); }
+          catch (e) { busy = 0; toast(e.message, 6000); k.render(); }
+        } }, 'Rückgängig'),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: close }, 'Schließen')));
   }
   async function restore(x) {
     if (!confirm('Auf den Stand vor dieser Änderung zurücksetzen?\n\n' + x.action + ' (' + when(x.ms) + ')\nBetrifft: ' + x.parts.join(', '))) return;
     busy = x.id; k.render();
     try {
-      try { await api('orga/historie/wiederherstellen', { id: x.id }); }
+      let r;
+      try { r = await api('orga/historie/wiederherstellen', { id: x.id }); }
       catch (e) {
         // seitdem schon wieder geändert: nachfragen
         if (!e.data?.conflict) throw e;
         if (!confirm(e.message)) { busy = 0; k.render(); return; }
-        await api('orga/historie/wiederherstellen', { id: x.id, force: true });
+        r = await api('orga/historie/wiederherstellen', { id: x.id, force: true });
       }
+      if (r && r.undoId) set(sessionStorage, KEY_UNDO, JSON.stringify({ id: r.undoId, action: x.action }));
       // Einstellungen stecken in vielen Bereichen: Seite neu laden, damit überall der wiederhergestellte Stand gilt
       location.hash = 'historie'; location.reload();
     } catch (e) { busy = 0; if (e.message) toast(e.message, 6000); k.render(); }
@@ -29,15 +59,30 @@ export function historieSection(k) {
     const meta = [el('span', { text: when(x.ms) }), el('span', { translate: 'no', text: x.actor }), el('span', { text: 'Betrifft: ' + x.parts.join(', ') }),
       x.restoredMs ? el('span', { text: 'Wiederhergestellt am ' + when(x.restoredMs) }) : null].filter(Boolean)
       .flatMap((m, i) => i ? [' · ', m] : [m]);
-    return el('div', { class: 'log-e' },
+    const isNew = seenBefore !== null && x.id > seenBefore;
+    return el('div', { class: 'log-e' + (isNew ? ' log-new' : '') },
       el('div', { class: 'log-h' },
         el('span', { class: 'log-ic', 'aria-hidden': 'true', text: ICON[x.actorKind] || '•' }),
         el('div', { class: 'log-main' },
+          isNew ? el('span', { class: 'badge', text: 'neu' }) : null,
           el('b', { translate: 'no', text: x.action }), // kommt schon übersetzt vom Server
           el('small', null, ...meta)),
         x.canRestore ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', disabled: busy ? true : null, onclick: () => restore(x) }, busy === x.id ? 'Setzt zurück …' : 'Wiederherstellen')
           : el('small', { class: 'help', text: 'nur Admins' })),
       x.detail ? el('div', { class: 'log-d', translate: 'no', text: x.detail }) : null);
+  }
+  const SPANS = [['all', 'Alle Zeiten'], ['day', 'Letzte 24 Stunden'], ['week', 'Letzte 7 Tage'], ['month', 'Letzte 30 Tage']];
+  const SPAN_MS = { day: 864e5, week: 7 * 864e5, month: 30 * 864e5 };
+  const list = () => st.entries.filter(x => (!who || x.actor === who) && (span === 'all' || x.ms >= Date.now() - SPAN_MS[span]));
+  function filterBar() {
+    if (st.entries.length < FILTER_FROM) return null;
+    const people = [...new Set(st.entries.map(x => x.actor))].sort((a, b) => a.localeCompare(b));
+    const p = el('select', { 'aria-label': 'Wer', onchange: e => { who = e.target.value; k.render(); } },
+      el('option', { value: '', text: 'Alle Personen' }), ...people.map(n => { const o = el('option', { value: n, translate: 'no', text: n }); o.selected = n === who; return o; }));
+    const z = el('select', { 'aria-label': 'Zeitraum', onchange: e => { span = e.target.value; k.render(); } },
+      ...SPANS.map(([v, t]) => { const o = el('option', { value: v, text: t }); o.selected = v === span; return o; }));
+    const n = list().length;
+    return el('div', { class: 'hist-filter' }, p, z, el('small', { class: 'help', text: n === st.entries.length ? n + ' Einträge' : n + ' von ' + st.entries.length + ' Einträgen' }));
   }
   function render() {
     if (!st && !err) { load(); return el('p', { class: 'help', text: 'Lädt …' }); }
@@ -46,8 +91,10 @@ export function historieSection(k) {
       el('div', { class: 'card vw-sec' },
         help('Geänderte Einstellungen der Con: Zeitraum, Name und Aussehen, Module, Anmeldung, Essensplan, Räume und Tische, Schnellauswahl. „Wiederherstellen“ setzt genau das zurück, was bei diesem Eintrag geändert wurde – auch ein Wiederherstellen lässt sich so wieder zurücknehmen.'),
         help('Nicht rückgängig zu machen: verschickte Mails und Push-Nachrichten, gelöschte Daten, Zahlungen sowie Änderungen an Anmeldungen und Personen. Die stehen nur im Protokoll (für Admins).')),
+      undoBanner(),
+      filterBar(),
       el('div', { class: 'card vw-sec log-list' },
-        st.entries.length ? st.entries.map(entry) : help('Noch keine geänderten Einstellungen.')));
+        st.entries.length ? (list().length ? list().map(entry) : help('Keine Einträge für diese Auswahl.')) : help('Noch keine geänderten Einstellungen.')));
   }
   return { id: 'historie', group: 'con', ic: '↩️', title: 'Änderungshistorie', sub: 'Geänderte Einstellungen ansehen und wiederherstellen', render, refresh: () => { st = null; err = ''; busy = 0; } };
 }

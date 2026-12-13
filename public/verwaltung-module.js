@@ -57,9 +57,11 @@ export function moduleSection(k) {
       save(changes, '„' + m.title + '“ eingeschaltet' + (req.length ? ', dazu ' + req.map(titleOf).join(', ') : '') + '.');
     }
   }
+  const only = ids => () => Object.fromEntries(st.catalog.map(m => [m.id, ids.includes(m.id)]));
   const PRESETS = [
     ['Alles', () => Object.fromEntries(st.catalog.map(m => [m.id, true]))],
-    ['Nur Pinnwand', () => Object.fromEntries(st.catalog.map(m => [m.id, ['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'essen', 'protokoll'].includes(m.id)]))],
+    ['Nur Pinnwand', only(['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'programm', 'meinplan', 'schnellauswahl', 'essen', 'protokoll'])],
+    ['Schlank: nur Spieltische', only(['pinnwand', 'chat', 'protokoll'])],
     ['Nur Anmeldung', () => Object.fromEntries(st.catalog.map(m => [m.id, ['anmeldung', 'zimmer', 'einladungen', 'rundmail', 'essen', 'protokoll'].includes(m.id)]))],
   ];
 
@@ -87,7 +89,7 @@ export function moduleSection(k) {
       st.canEdit ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Schnell wählen' }),
         el('div', { class: 'actions' }, PRESETS.map(([t, f]) => el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: saving ? true : null,
           onclick: () => { if (confirm('„' + t + '“ übernehmen? Alle Schalter werden entsprechend gesetzt. Daten bleiben erhalten.')) save(f(), '„' + t + '“ übernommen.'); } }, t))),
-        help('„Nur Pinnwand“: ohne Anmeldung, Zimmer, Konten, Einladungen, Rundmail, Kochen. „Nur Anmeldung“: ohne Pinnwand und alles, was sie braucht.')) : null,
+        help('„Nur Pinnwand“: ohne Anmeldung, Zimmer, Konten, Einladungen, Rundmail, Kochen. „Schlank“: Spieltische mit Tisch-Chat, sonst nichts – für kleine Spieletreffen. „Nur Anmeldung“: ohne Pinnwand und alles, was sie braucht.')) : null,
       areas.map(a => el('div', { class: 'card vw-sec' }, el('h3', { text: a }), st.catalog.filter(m => m.area === a).map(row))));
   }
 

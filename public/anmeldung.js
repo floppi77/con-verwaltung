@@ -193,9 +193,44 @@ function field(label, input, hint, opt) {
   return el('div', { class: 'f' }, el('label', { for: id }, label, opt ? el('span', { class: 'opt', text: ' (' + opt + ')' }) : null), input, hint ? el('p', { class: 'help', text: hint }) : null);
 }
 function inp(get, set, o = {}) {
-  const i = el(o.multi ? 'textarea' : 'input', { type: o.multi ? null : (o.type || 'text'), maxlength: o.max, autocomplete: o.ac, placeholder: o.ph, value: get() ?? '', inputmode: o.mode, required: o.req, style: o.multi ? 'min-height:80px' : null,
+  const i = el(o.multi ? 'textarea' : 'input', { 'data-k': o.k, type: o.multi ? null : (o.type || 'text'), maxlength: o.max, autocomplete: o.ac, placeholder: o.ph, value: get() ?? '', inputmode: o.mode, required: o.req, style: o.multi ? 'min-height:80px' : null,
     oninput: () => { set(i.value); if (o.cost) refreshCost(); } });
   return i;
+}
+/**
+ * Was fehlt noch? Pflichtangaben, die sich im Browser prüfen lassen: E-Mail, Vor- und Nachname (Nickname, wenn nur er
+ * angezeigt wird), jede Auswahl ohne Antwort (Tagesgast/Übernachtung, Zimmer, Geschlecht, Essensfrage), Tage, Datenschutz
+ * und Einladungen. Den Rest prüft weiter der Server.
+ */
+function gapsOf(f, edit, consentBox, inviteEl) {
+  const out = [], add = (msg, at) => { if (at) out.push({ msg, at }); };
+  const mail = f.querySelector('[data-k=email]');
+  if (!form.email) add('E-Mail-Adresse', mail); else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) add('E-Mail-Adresse (ungültig)', mail);
+  f.querySelectorAll('.person').forEach((card, i) => {
+    const p = form.persons[i]; if (!p) return;
+    const who = i === 0 ? '' : ' – ' + (p.firstName || 'Begleitperson ' + i);
+    if (!String(p.firstName || '').trim()) add('Vorname' + who, card.querySelector('[data-k=first]'));
+    if (!String(p.lastName || '').trim()) add('Nachname' + who, card.querySelector('[data-k=last]'));
+    if (F.nameMode === 'nick' && !String(p.nickname || '').trim()) add('Nickname' + who, card.querySelector('[data-k=nick]'));
+    const days = card.querySelector('.days');
+    if (days && !days.querySelector('input:checked')) add((p.stay === 'night' ? 'Nächte' : 'Tage') + who, days.querySelector('input'));
+    const groups = new Map();
+    card.querySelectorAll('input[type=radio]').forEach(r => { if (!groups.has(r.name)) groups.set(r.name, []); groups.get(r.name).push(r); });
+    for (const rs of groups.values()) {
+      if (rs.some(r => r.checked)) continue;
+      const box = rs[0].closest('.f'), lbl = box && box.querySelector('.lbl');
+      add((lbl ? lbl.textContent.replace(/\s+/g, ' ').trim() : rs[0].closest('[role=radiogroup]')?.getAttribute('aria-label') || 'Auswahl') + who, rs[0]);
+    }
+  });
+  if (!edit && !form.consent) add('Datenschutzhinweis bestätigen', consentBox);
+  if (form.inviteOk !== true && form.inviteOk !== false) add('Einladungen zu künftigen Cons (Ja oder Nein)', inviteEl);
+  return out;
+}
+function showGaps(box, gaps) {
+  const jump = g => { g.at.focus({ preventScroll: true }); g.at.scrollIntoView({ block: 'center' }); };
+  box.replaceChildren(el('b', { text: 'Es fehlen noch ' + gaps.length + ' Angaben:' }),
+    el('ul', { class: 'gaps' }, gaps.map(g => el('li', null, el('a', { href: '#', onclick: e => { e.preventDefault(); jump(g); } }, g.msg)))));
+  box.tabIndex = -1; box.scrollIntoView({ block: 'start' }); box.focus({ preventScroll: true });
 }
 function formEl(edit) {
   const err = el('div', { class: 'err', role: 'alert', id: 'form-err' });
@@ -207,6 +242,9 @@ function formEl(edit) {
     e.preventDefault(); err.textContent = ''; askErr.textContent = '';
     // Fehlende Angabe unten im Formular: Hinweis direkt dort, hinscrollen und das Feld fokussieren (nicht oben, außer Sicht)
     const missing = (msg, at) => { askErr.textContent = msg; at.focus({ preventScroll: true }); at.scrollIntoView({ block: 'center' }); };
+    // Fehlt mehr als eine Angabe: oben eine Liste mit Sprungmarken; fehlt nur eine, wie bisher direkt beim Feld
+    const gaps = gapsOf(f, edit, consentBox, inviteRadios[0]);
+    if (gaps.length > 1) return showGaps(err, gaps);
     if (!edit && !form.consent) return missing('Bitte den Datenschutzhinweis bestätigen.', consentBox);
     if (form.inviteOk !== true && form.inviteOk !== false) return missing('Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).', inviteRadios[0]);
     go.disabled = true;
@@ -225,7 +263,7 @@ function formEl(edit) {
   } },
     err,
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Kontakt' }),
-      field('E-Mail-Adresse', inp(() => form.email, v => { form.email = v.trim(); }, { type: 'email', ac: 'email', max: 254, mode: 'email' }), 'Hierhin kommt die Bestätigung mit dem Link zu deiner Anmeldung.')),
+      field('E-Mail-Adresse', inp(() => form.email, v => { form.email = v.trim(); }, { type: 'email', ac: 'email', max: 254, mode: 'email', k: 'email' }), 'Hierhin kommt die Bestätigung mit dem Link zu deiner Anmeldung.')),
     form.persons.map((p, i) => personEl(p, i)),
     form.persons.length < F.maxPersons ? el('div', null, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { form.persons.push(blankPerson()); renderForm(edit); setTimeout(() => { const c = document.querySelectorAll('.person'); c[c.length - 1]?.querySelector('input')?.focus(); }, 0); } }, '+ Begleitperson hinzufügen')) : null,
     el('div', { class: 'card vw-sec' }, field('Bemerkung an die Orga', inp(() => form.note, v => { form.note = v; }, { multi: true, max: 1000, ph: 'z. B. Anreise erst abends' }), null, 'optional')),
@@ -258,10 +296,10 @@ function personEl(p, i) {
     el('div', { class: 'person-h' }, el('h3', { text: i === 0 ? 'Du' : 'Begleitperson ' + i }),
       i > 0 ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Entfernen', onclick: () => { form.persons.splice(i, 1); rerender(); } }) : null),
     el('div', { class: 'cols' },
-      field('Vorname', inp(() => p.firstName, v => { p.firstName = v; }, { max: 40, ac: i ? 'off' : 'given-name' })),
-      field('Nachname', inp(() => p.lastName, v => { p.lastName = v; }, { max: 40, ac: i ? 'off' : 'family-name' }))),
+      field('Vorname', inp(() => p.firstName, v => { p.firstName = v; }, { max: 40, ac: i ? 'off' : 'given-name', k: 'first' })),
+      field('Nachname', inp(() => p.lastName, v => { p.lastName = v; }, { max: 40, ac: i ? 'off' : 'family-name', k: 'last' }))),
     el('div', { class: 'cols' },
-      F.nameMode === 'nick' ? field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen' }), 'Auf der Pinnwand dieser Con steht nur der Nickname – Vor- und Nachname sieht nur die Orga.')
+      F.nameMode === 'nick' ? field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen', k: 'nick' }), 'Auf der Pinnwand dieser Con steht nur der Nickname – Vor- und Nachname sieht nur die Orga.')
         : field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen' }), 'Auf der Pinnwand stehst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), der Nickname in Klammern dahinter.', 'optional'),
       i > 0 ? field('E-Mail', inp(() => p.email, v => { p.email = v.trim(); }, { type: 'email', max: 254, mode: 'email' }), null, 'optional') : null),
     usernameField(p, i),

@@ -1616,6 +1616,7 @@
     for (const id of Object.keys(label)) { const t = [...$(id).childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (t) t.textContent = label[id]; }
     for (const id of ['open-stats', 'mobile-stats', 'over-stats']) $(id).hidden = !st;
     $('acct-login').hidden = !modOn('konten');
+    $('f-plan').hidden = !modOn('meinplan'); // Modul „Mein Plan & Kalender“
   }
   function openInfos(){
     const fresh = unread().map(m => m.id);
@@ -2738,9 +2739,9 @@
       : [['', SPOTS.slice()]];
     const out = [];
     const tileOf = s => {
-      const st = spotState(s.name, at), cur = st.cur;
-      const tile = el('button', 'ro-tile ' + (cur ? (st.full ? 'full' : 'open') : 'free')); tile.type = 'button';
-      tile.append(noTr(el('b', null, spotLabel(s.name))));
+      const st = spotState(s.name, at), cur = st.cur, kind = cur ? (st.full ? 'full' : 'open') : 'free';
+      const tile = el('button', 'ro-tile ' + kind); tile.type = 'button';
+      const name = el('b', null); name.append(symOf(kind), noTr(el('span', null, spotLabel(s.name)))); tile.append(name);
       if (cur) {
         const running = cur.startMs <= now && now < endOf(cur);
         const when = cur.startMs > at ? 'ab ' + cur.uhrzeit : running ? 'läuft gerade' : 'bis ' + hm(endOf(cur));
@@ -2765,40 +2766,60 @@
       });
       out.push(seg);
     }
-    const noPlan = []; // Plan-Ansicht: Räume ohne Plan nicht als Kacheln dazwischen, nur als Hinweis
+    const noPlan = []; // Plan-Ansicht: Räume ohne Plan nicht als Kacheln dazwischen, sondern unten als kurze Liste zum Antippen
     for (const [room, spots] of groups) {
       if (!spots.length) continue;
-      if (anyPlan && roView === 'plan' && !planOf(room)) { noPlan.push(roomsOn ? (room || 'Ohne festen Raum') : 'Tische'); continue; }
+      if (anyPlan && roView === 'plan' && !planOf(room)) { noPlan.push([roomsOn ? (room || 'Ohne festen Raum') : 'Tische', spots]); continue; }
       const h = roomsOn ? (room || 'Ohne festen Raum') : 'Tische';
       const p = roView === 'plan' ? planOf(room) : null, placed = p ? spots.filter(s => s.x != null && s.y != null) : [];
-      out.push(el('h3', 'ro-h', h));
+      // je Raum ein Abschnitt: der Raumname läuft beim Scrollen mit, solange man in diesem Raum ist
+      const sec = el('section', 'ro-room'); out.push(sec);
+      sec.append(el('h3', 'ro-h', h));
       if (p && placed.length) {
         const box = el('div', 'ro-plan'); box.style.aspectRatio = p.planW + ' / ' + p.planH;
         const img = el('img'); img.src = '/api/c/' + SLUG + '/raumplan/' + p.id + '?v=' + p.planRev; img.alt = 'Raumplan ' + room; img.loading = 'lazy'; img.decoding = 'async';
         box.append(img);
         for (const s of placed) {
-          const t = tileOf(s), pin = el('button', 'ro-pin ' + t.className.replace('ro-tile ', '')); pin.type = 'button';
-          pin.append(noTr(el('b', null, s.name)));
+          const t = tileOf(s), kind = t.className.replace('ro-tile ', ''), pin = el('button', 'ro-pin ' + kind); pin.type = 'button';
+          pin.append(symOf(kind), noTr(el('b', null, s.name)));
           pin.style.left = s.x * 100 + '%'; pin.style.top = s.y * 100 + '%';
           pin.setAttribute('aria-label', t.getAttribute('aria-label')); pin.title = t.getAttribute('aria-label');
           pin.addEventListener('click', () => openSpot(s.id));
           box.append(pin);
         }
         planSize.observe(box);
-        out.push(box);
+        sec.append(box);
       }
       const rest = p && placed.length ? spots.filter(s => !placed.includes(s)) : spots;
-      if (rest.length) { const grid = el('div', 'ro-grid'); rest.forEach(s => grid.append(tileOf(s))); out.push(grid); }
+      if (rest.length) { const grid = el('div', 'ro-grid'); rest.forEach(s => grid.append(tileOf(s))); sec.append(grid); }
+    }
+    for (const [h, spots] of noPlan) {
+      const sec = el('section', 'ro-room'); out.push(sec);
+      const head = el('h3', 'ro-h'); head.append(noTr(el('span', null, h)), el('small', 'muted', ' · ohne Raumplan')); sec.append(head);
+      const row = el('div', 'ro-chips');
+      for (const s of spots) {
+        const t = tileOf(s), kind = t.className.replace('ro-tile ', ''), c = el('button', 'ro-chip ' + kind); c.type = 'button';
+        const st = spotState(s.name, at);
+        c.append(symOf(kind), noTr(el('b', null, spotLabel(s.name))), st.cur ? noTr(el('span', null, st.cur.spiel)) : el('span', null, 'frei'));
+        c.setAttribute('aria-label', t.getAttribute('aria-label'));
+        c.addEventListener('click', () => openSpot(s.id));
+        row.append(c);
+      }
+      sec.append(row);
     }
     if (noPlan.length) {
-      const np = el('p', 'ro-noplan', 'Ohne Raumplan: ' + noPlan.join(', ') + ' ');
-      const sw = el('button', 'link', 'Als Kacheln zeigen'); sw.type = 'button';
+      const sw = el('button', 'link', 'Alle als Kacheln zeigen'); sw.type = 'button';
       sw.addEventListener('click', () => { roView = 'tiles'; ls.set(KP + 'roView', 'tiles'); renderRooms(); });
-      np.append(sw); out.push(np);
+      const np = el('p', 'ro-noplan'); np.append(sw); out.push(np);
     }
-    out.push(el('p', 'ro-legend', 'Grün: frei · Gelb: Partie mit freien Plätzen · Grau: voll. Antippen zeigt den Tisch.'));
+    const leg = el('p', 'ro-legend');
+    leg.append(symOf('free'), ' Grün: frei · ', symOf('open'), ' Gelb: Partie mit freien Plätzen · ', symOf('full'), ' Grau: voll. Antippen zeigt den Tisch.');
+    out.push(leg);
     body.replaceChildren(...out);
   }
+
+  /** Zustand auch ohne Farbe erkennbar (Farbfehlsichtigkeit): leerer, halber, voller Kreis. */
+  function symOf(kind){ const s = el('span', 'ro-sym', {free: '○', open: '◐', full: '●'}[kind] || ''); s.setAttribute('aria-hidden', 'true'); return s; }
 
   /** Tischansicht: läuft gerade, als Nächstes, später – mit „Ansehen“ und „Tisch hier eröffnen“. */
   function openSpot(id){
@@ -2821,7 +2842,12 @@
       const info = el('div', 'grow');
       const when = el('small', 'muted'); when.append(el('span', null, lbl), ' · ', el('span', null, SHORT[t.tag]), ' ' + t.uhrzeit + '–' + hm(endOf(t)));
       info.append(when, noTr(el('b', null, t.spiel)), el('div', 'muted', freeTxt(t)));
-      row.append(info, btn('Ansehen', 'btn-sm', () => { $('spotmodal').close(); if ($('roomsmodal').open) $('roomsmodal').close(); focusTable(t.id); }));
+      // „Mitspielen“ gleich hier – derselbe Dialog wie auf der Karte (Name, PIN, Überschneidungen); danach zeichnet die Tischansicht neu
+      const canJoin = t.status !== 'geschlossen' && !conOver && !signupLater() && free(t) > 0 && !t.teilnehmer.some(p => p.me) && !(t.warteliste || []).some(p => p.me);
+      const acts = el('div', 'spot-acts');
+      if (canJoin) acts.append(btn('Mitspielen', 'btn-primary btn-sm', () => openJoin(t), 'plus'));
+      acts.append(btn('Ansehen', 'btn-sm', () => { $('spotmodal').close(); if ($('roomsmodal').open) $('roomsmodal').close(); focusTable(t.id); }));
+      row.append(info, acts);
       out.push(row);
     });
     body.replaceChildren(...out);

@@ -22,7 +22,7 @@ export function publicCon(c: ConRow) {
     tablesFromMs: r.tablesFromMs, signupOnlyDuring: r.settings.signupOnlyDuring, tablesFrom: r.settings.tablesFrom,
     modules: modulesOf(c), // wirksame Module: blendet Reiter und Knöpfe aus
     logoUrl: r.settings.logoUrl, faviconUrl: r.settings.faviconUrl, theme: r.settings.theme, tableFields: r.settings.tableFields,
-    quickPicks: quickButtons(c),
+    quickPicks: modulesOf(c).schnellauswahl ? quickButtons(c) : [],
   };
 }
 
