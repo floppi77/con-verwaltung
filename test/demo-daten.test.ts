@@ -20,16 +20,16 @@ it('Demo zurücksetzen: Tische mit Schwierigkeit und Regelerklärung, Suchende, 
   expect(await n('SELECT COUNT(*) AS n FROM table_spots WHERE con_id = ? AND room != ?', con.id, '')).toBe(11);
   expect(await n('SELECT COUNT(*) AS n FROM table_spots WHERE con_id = ? AND room = ? AND x BETWEEN 0 AND 1 AND y BETWEEN 0 AND 1', con.id, 'Kaminzimmer')).toBe(6);
   // Spielpartner: mehrere Suchende, eine Person mit zwei Zeiten, eigene Spielart, eine Einladung samt Nachricht
-  expect(await n('SELECT COUNT(*) AS n FROM runde_gesucht WHERE con_id = ?', con.id)).toBe(5);
+  expect(await n('SELECT COUNT(*) AS n FROM runde_gesucht WHERE con_id = ?', con.id)).toBe(6); // fünf Gäste und der Demo-Admin
   expect(await n('SELECT COUNT(*) AS n FROM (SELECT person_id FROM runde_gesucht WHERE con_id = ? GROUP BY person_id HAVING COUNT(*) > 1)', con.id)).toBe(1);
-  expect(await n("SELECT COUNT(*) AS n FROM runde_gesucht WHERE con_id = ? AND kind_text != ''", con.id)).toBe(3);
-  expect(await n('SELECT COUNT(*) AS n FROM runde_einladung WHERE con_id = ?', con.id)).toBe(1);
+  expect(await n("SELECT COUNT(*) AS n FROM runde_gesucht WHERE con_id = ? AND kind_text != ''", con.id)).toBe(4);
+  expect(await n('SELECT COUNT(*) AS n FROM runde_einladung WHERE con_id = ?', con.id)).toBe(2);
   // Essen: Frage bei der Anmeldung mit Antworten, Pinnwand-Abfrage mit Einträgen
   expect(await n('SELECT COUNT(*) AS n FROM meal_polls WHERE con_id = ? AND signup = 1', con.id)).toBe(1);
   expect(await n("SELECT COUNT(*) AS n FROM registrants WHERE con_id = ? AND meal_answers != '{}'", con.id)).toBeGreaterThan(5);
   expect(await n('SELECT COUNT(*) AS n FROM meal_entries e JOIN meal_polls m ON m.id = e.poll_id WHERE m.con_id = ? AND m.signup = 0', con.id)).toBeGreaterThan(2);
   // Nachrichten
-  expect(await n('SELECT COUNT(*) AS n FROM table_messages t JOIN game_tables g ON g.id = t.table_id WHERE g.con_id = ?', con.id)).toBe(6);
+  expect(await n('SELECT COUNT(*) AS n FROM table_messages t JOIN game_tables g ON g.id = t.table_id WHERE g.con_id = ?', con.id)).toBe(7);
   expect(await n('SELECT COUNT(*) AS n FROM direct_messages WHERE con_id = ?', con.id)).toBeGreaterThan(2);
   expect(await n('SELECT COUNT(*) AS n FROM market_messages')).toBe(3);
   // Kennzahlen: zwei frühere Cons und die laufende Demo-Con selbst

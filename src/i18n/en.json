@@ -4362,5 +4362,6 @@
 "Eigenes Feld 3: Beschriftung": "Own field 3: label",
 "Eigenes Feld 3: Pflichtfeld": "Own field 3: required",
 "Ohne Raumplan: {~}": "Without room plan: {1}",
-"Als Kacheln zeigen": "Show as tiles"
+"Als Kacheln zeigen": "Show as tiles",
+"Die Demo-Daten fehlen gerade.": "The demo data is missing right now."
 }

@@ -13,13 +13,15 @@ import { defaultRegSettings } from '../module/anmeldung/registration';
  * Vorbild: tools/testdaten. E-Mails enden auf .invalid – an solche Adressen geht nie eine Mail.
  */
 export const DEMO_SLUG = 'demo';
+/** Pinnwand-Person des Demo-Admins: „Als Demo-Admin ausprobieren“ verbindet das Gerät damit (POST /api/demo/person). */
+export const DEMO_PLAYER = { name: 'Demo-Admin', first: 'Demo', last: 'Admin' };
 /** Fester Orga-Link der Demo: /c/demo?admin=<DEMO_ORGA_KEY> (die Demo ist ohnehin öffentlich). */
 export const DEMO_ORGA_KEY = 'demo-orga-zum-ausprobieren';
 const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.56.2';
+export const DEMO_DATA_VERSION = '0.57';
 
 export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedStatement[]> {
   const out: D1PreparedStatement[] = [];
@@ -234,6 +236,59 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     ['Kann jemand die Regeln erklären? Ich spiele es zum ersten Mal.', 'Mache ich, keine Sorge.']];
   tbl.filter(t => t.day === days[1] && t.players.length).slice(0, 3).forEach((t, k) => CHAT[k].forEach((text, j) =>
     add('INSERT INTO table_messages (id, table_id, person_id, text, created_ms) VALUES (?, ?, ?, ?, ?)', id(), t.tid, (j ? t.host : t.players[0]).boardId, text, now - (90 - k * 20 - j * 5) * 60e3)));
+  // Angekommen (Check-in): Übernachtende mit Anreise gestern bis auf zwei Nachzügler, später Anreisende und Tagesgäste von heute,
+  // sobald ihre Zeit vorbei ist. Nur Zugesagte, ohne rnd().
+  let late = 0;
+  conf.forEach(g => g.persons.forEach((p, i) => {
+    const first = p.days[0];
+    if (!first || first > days[1]) return;
+    if (p.stay === 'night' && first === days[0] && late < 2 && (g.ref + i) % 7 === 3) { late++; return; }
+    const at = zonedMs(first, p.stay === 'night' ? '15:00' : '10:00', TZ) + ((g.ref * 37 + i * 11) % 240) * 60e3;
+    if (at <= now) add('UPDATE registrants SET checked_in_ms = ? WHERE id = ?', at, p.id);
+  }));
+  // Der Demo-Admin spielt mit: eigene Partien, Mitspielen, Warteliste, eine Suche, Favoriten, Spielnachrichten an.
+  // Ohne rnd(), damit sich die übrigen Demo-Daten nicht verschieben.
+  {
+    const me = id(), seatAt = (tid: string, kind: 'player' | 'wait', k: number) =>
+      add("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, ?, '', 'self', ?)", id(), tid, me, kind, now + 500 + k);
+    add('INSERT INTO people (id, con_id, name, name_key, nickname, created_ms, first_name, last_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      me, C, DEMO_PLAYER.name, nameKey(DEMO_PLAYER.name), '', now - 86400e3, DEMO_PLAYER.first, DEMO_PLAYER.last);
+    const spotFor = (start: number, dur: number) => { const s = SPOTS.find(x => x !== 'Großer Tisch' && (busyUntil.get(x) ?? 0) <= start) ?? ''; if (s) busyUntil.set(s, start + dur * 60e3); return s; };
+    // eigene Partien: gestern (vorbei), heute Abend und morgen Nachmittag (mit Regelerklärung)
+    const OWN: [string, string, string, number, number, string, boolean][] = [[days[0], '21:00', 'Azul', 4, 45, 'leicht', false],
+      [days[1], '21:30', 'Heat', 6, 60, 'mittel', false], [days[2], '14:30', 'Die Burgen von Burgund', 4, 90, 'mittel', true]];
+    OWN.forEach(([day, clock, game, max, dur, level, explains], k) => {
+      const tid = id(), start = zonedMs(day, clock, TZ), spot = spotFor(start, dur), room = spot ? SPOT_ROOM[spot] : 'Wintergarten';
+      const others = boardPeople.filter(p => p.stay === 'night').slice(k * 3, k * 3 + (k === 2 ? 1 : 2));
+      add(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, max_players, host_id, co_lead, description, status, created_ms, level, explains)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '', ?, 'open', ?, ?, ?)`, tid, C, day, clock, start, dur, game, room, spot, max, me,
+        explains ? 'Ich erkläre die Regeln, Neulinge willkommen.' : '', now - (3 - k) * 3600e3, level, explains ? 1 : 0);
+      seatAt(tid, 'player', k * 10);
+      others.forEach((p, j) => add("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', '', 'self', ?)", id(), tid, p.boardId, now + 510 + k * 10 + j));
+      add("INSERT INTO activity (con_id, table_id, action, person, actor, details, game, at_ms) VALUES (?, ?, 'eroeffnet', ?, ?, ?, ?, ?)",
+        C, tid, DEMO_PLAYER.name, DEMO_PLAYER.name, [day + ' ' + clock, room, spot && 'Tisch ' + spot, max + ' Plätze · spielt mit'].filter(Boolean).join(' · '), game, now - (3 - k) * 3600e3);
+      if (k === 1 && others[0]) add('INSERT INTO table_messages (id, table_id, person_id, text, created_ms) VALUES (?, ?, ?, ?, ?)', id(), tid, others[0].boardId, 'Bin dabei! Bringst du die Erweiterung mit?', now - 40 * 60e3);
+    });
+    // bei anderen mitspielen (heute Abend, morgen) und auf einer Warteliste stehen
+    const free = (t: typeof tbl[number]) => t.players.length + 1 < t.max;
+    const join = [tbl.find(t => t.day === days[1] && t.start >= zonedMs(days[1], '20:00', TZ) && free(t)), tbl.find(t => t.day === days[2] && t.start < zonedMs(days[2], '12:00', TZ) && free(t))];
+    join.forEach((t, k) => { if (t) { seatAt(t.tid, 'player', 40 + k); t.players.push({ boardId: me } as typeof boardPeople[number]); } });
+    const full = tbl.find(t => t.day === days[2] && !free(t) && !join.includes(t));
+    if (full) seatAt(full.tid, 'wait', 50);
+    // Suche „Runde gesucht“: morgen 13–18 Uhr, Worker Placement, mittel, mit Regelerklärung (passend u. a. die eigene Burgund-Partie ausgenommen)
+    add('INSERT INTO runde_gesucht (id, con_id, person_id, from_ms, until_ms, dur_min, kinds, kind_text, level, explain, extra, created_ms) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, 1, 0, ?)',
+      id(), C, me, zonedMs(days[2], '13:00', TZ), zonedMs(days[2], '18:00', TZ), '["Strategie"]', 'Worker Placement', 'mittel', now - 3600e3);
+    // Spielnachrichten an (Favorit neu/Platz frei, Erinnerung 30 Min.) und drei Favoriten
+    add('INSERT INTO notify_prefs (person_id, con_id, fav_new, fav_free, remind_min, updated_ms) VALUES (?, ?, 1, 1, 30, ?)', me, C, now);
+    ['Spirit Island', 'Arche Nova', 'Flügelschlag'].forEach(g => add('INSERT OR IGNORE INTO game_interest (con_id, title_key, person_id, created_ms) VALUES (?, ?, ?, ?)', C, gameKey(g), me, now));
+    // eine Einladung zu einer passenden Partie in der Suchzeit, mit Direktnachricht
+    const inv2 = tbl.find(t => t.day === days[2] && t.start >= zonedMs(days[2], '13:00', TZ) && t.start < zonedMs(days[2], '18:00', TZ) && free(t) && !t.players.some(p => p.boardId === me));
+    if (inv2) {
+      add('INSERT INTO runde_einladung (table_id, person_id, con_id, at_ms) VALUES (?, ?, ?, ?)', inv2.tid, me, C, now - 1800e3);
+      add('INSERT INTO direct_messages (id, con_id, from_id, to_id, topic, text, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)', id(), C, inv2.host.boardId, me, 'Einladung: ' + inv2.game,
+        'Hast du Lust auf ' + inv2.game + '? Morgen ' + new Date(inv2.start).toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) + ' Uhr – es ist noch Platz. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', now - 1800e3);
+    }
+  }
   // Ein Dauerspiel über die ganze Con
   const bingo = id(), bingoHost = boardPeople[0];
   add(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, max_players, host_id, co_lead, description, status, created_ms, multi_day)

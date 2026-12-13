@@ -54,6 +54,23 @@
     } catch (e) { alert(e.message); b.disabled = false; }
   }
 
+  // Demo-Admin spielt mit: Gerät mit der Pinnwand-Person „Demo-Admin“ der Demo-Con verbinden (eigene Partien, Suche, Nachrichten).
+  // Einmal je Stand der Demo-Daten – nach dem Zurücksetzen gibt es die Person neu.
+  async function linkPlayer() {
+    let info = null; try { info = await get('demo'); } catch { return; }
+    if (!info?.seeded || !info.conSlug) return;
+    const MARK = 'cv.' + info.conSlug + '.demoPlayer', PEOPLE = 'cv.' + info.conSlug + '.people';
+    try { if (localStorage.getItem(MARK) === String(info.seeded.at)) return; } catch { return; }
+    let r; try { r = await get('demo/person', { method: 'POST', headers: { 'content-type': 'application/json', ...auth() }, body: '{}' }); } catch { return; }
+    let people = {}; try { people = JSON.parse(localStorage.getItem(PEOPLE) || '{}') || {}; } catch { people = {}; }
+    for (const k of Object.keys(people)) if (people[k] && people[k].name === r.person.name) delete people[k]; // alte Person von vor dem Zurücksetzen
+    const key = r.person.name.toLocaleLowerCase('de-DE').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
+    people[key] = { token: r.person.token, id: r.person.id, name: r.person.name, nickname: r.person.nickname || '', firstName: r.person.firstName || '', lastName: r.person.lastName || '' };
+    try { localStorage.setItem(PEOPLE, JSON.stringify(people)); localStorage.setItem(MARK, String(info.seeded.at)); } catch { return; }
+    // auf der Pinnwand der Demo-Con gleich neu laden, damit „Meine“, Suche und Nachrichten erscheinen
+    if (location.pathname.replace(/\/$/, '') === '/c/' + info.conSlug) location.reload();
+  }
+
   // Leiste je nach Rolle; nach An- oder Abmelden ohne Neuladen neu aufbauen (Ereignis „cv-admin“ aus app.js/con-api.js, „storage“ aus anderen Tabs)
   let shown = null, run = 0;
   async function build() {
@@ -61,6 +78,7 @@
   let me = { admin: false };
   if (tok()) { try { me = await get('admin/me', { headers: auth() }); } catch { /* egal */ } }
   if (mine !== run) return;
+  if (me.admin && me.demo) linkPlayer();
   const bar = el('div', { class: 'demo-bar', role: 'note' },
     el('span', { class: 'demo-txt' }, el('b', { text: '🧪 Demo' }), ' – alles hier ist öffentlich und wird jede Nacht zurückgesetzt. Bitte keine echten Daten eingeben. Mails gehen nicht raus.'));
   if (!me.admin) {

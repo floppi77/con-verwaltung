@@ -3,7 +3,8 @@ import { TPL, snapshotOf } from '../vorlagen';
 import type { Module, Scope } from '../module';
 import { ApiError, bearer, json } from '../http';
 import { randomToken, sha256Hex } from '../crypto';
-import { DEMO_DATA_VERSION, DEMO_ORGA_KEY, DEMO_SLUG, demoSeed } from './daten';
+import { DEMO_DATA_VERSION, DEMO_ORGA_KEY, DEMO_PLAYER, DEMO_SLUG, demoSeed } from './daten';
+import { nameKey } from '../rules';
 import { DEMO_BLOCKED_MSG, isDemo } from './demo-basis';
 export { DEMO_BLOCKED_MSG };
 import { captureStats } from '../kennzahlen';
@@ -30,7 +31,7 @@ export const DEMO_API_ALLOWED = new Set([
   // Einrichten geht nur einmal und nur mit dem Einrichtungscode; Einladung annehmen nur mit einem Link vom echten Admin
   // Notfall-Zugang „Passwort vergessen“ braucht den Einrichtungscode – der echte Admin muss auch in der Demo wieder hineinkommen
   'POST /api/setup', 'POST /api/admin/invite/accept', 'POST /api/admin/reset',
-  'GET /api/demo', 'POST /api/demo/login', 'GET /api/demo/postausgang', 'POST /api/demo/zuruecksetzen', // prüfen selbst
+  'GET /api/demo', 'POST /api/demo/login', 'POST /api/demo/person', 'GET /api/demo/postausgang', 'POST /api/demo/zuruecksetzen', // prüfen selbst
   'GET /api/sprache.js', 'GET /api/i18n-en.js', // eigene Sprache wählt jeder per Cookie
   'GET /api/admin/vorlagen', 'POST /api/admin/vorlagen/loeschen', // Con-Vorlagen: der Demo-Reset räumt sie auf
   'GET /api/admin/kennzahlen', 'POST /api/admin/kennzahlen/loeschen', // Kennzahlen: der Demo-Reset legt sie neu an
@@ -123,6 +124,20 @@ export const demo: Module = {
         env.DB.prepare(`DELETE FROM sessions WHERE admin_id = ?1 AND token_hash NOT IN (SELECT token_hash FROM sessions WHERE admin_id = ?1 ORDER BY created_ms DESC LIMIT ${KEEP_SESSIONS})`).bind(a.id),
       ]);
       return json({ token, expiresMs: now + DEMO_SESSION_MS, username: 'Demo-Admin', demo: true });
+    },
+    /** Pinnwand-Person „Demo-Admin“ für dieses Gerät (nur Admins/Demo-Admins): eigene Partien, Suche, Nachrichten der Demo-Daten. */
+    'POST /api/demo/person': async (req, env) => {
+      if (!isDemo(env)) notFound();
+      if (!(await anyAdmin(req, env))) throw new ApiError(401, 'Bitte als (Demo-)Admin anmelden.');
+      const p = await env.DB.prepare(`SELECT p.id, p.con_id, p.name, p.nickname, p.first_name, p.last_name FROM people p JOIN cons c ON c.id = p.con_id
+          WHERE c.slug = ? AND p.name_key = ?`).bind(DEMO_SLUG, nameKey(DEMO_PLAYER.name))
+        .first<{ id: string; con_id: string; name: string; nickname: string; first_name: string; last_name: string }>();
+      if (!p) throw new ApiError(404, 'Die Demo-Daten fehlen gerade.');
+      const token = randomToken(), now = Date.now(), s = await seededInfo(env);
+      await env.DB.prepare('INSERT INTO person_sessions (token_hash, person_id, con_id, created_ms, last_ms) VALUES (?, ?, ?, ?, ?)')
+        .bind(await sha256Hex(token), p.id, p.con_id, now, now).run();
+      return json({ conSlug: DEMO_SLUG, seededAt: s?.at ?? null,
+        person: { token, id: p.id, name: p.name, nickname: p.nickname, firstName: p.first_name, lastName: p.last_name } });
     },
     /** Demo-Postausgang: Mails, die verschickt worden wären (nur für Admins und Demo-Admins). */
     'GET /api/demo/postausgang': async (req, env) => {
