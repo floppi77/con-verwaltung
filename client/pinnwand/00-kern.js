@@ -938,7 +938,7 @@
     try {
       let data, lun;
       if (Array.isArray(given)) { data = given; lun = givenLunch || null; }
-      else { const b = await call('getBoard', auth()); data = b.tables; lun = b.mittag || null; applyInfos(b.infos, b.seenAt); }
+      else { const b = await call('getBoard', auth()); data = b.tables; lun = b.mittag || null; applyInfos(b.infos, b.seenAt); offlineSaved(b.infos); }
       const json = JSON.stringify([data, lun, backend.mealPolls()]);
       const first = !gotServer; loaded = true; gotServer = true;
       document.body.classList.remove('pending'); // Zugang bestätigt
@@ -949,7 +949,7 @@
       if (json !== lastJson || first) { if (!first) planBoardChanged(); lastJson = json; tables = data; lunch = lun; updateGameList(); if (!anyOpen()) render(); else { pendingRender = true; if ($('groupmodal').open) renderGroups(); } }
       if (archiveMode && !archiveLoading) loadArchive();
       if (paramsDone) syncAddress(); // erst nach Übernahme der neuen Daten
-      syncPins(); syncPush(); loadFavs().then(ch => { if (ch && !anyOpen()) render(); });
+      syncOffBar(null); syncPins(); syncPush(); loadFavs().then(ch => { if (ch && !anyOpen()) render(); });
       $('status').classList.remove('err');
       $('status-txt').textContent = 'Aktualisiert '+fmtClock(Date.now());
       loadModules(); // Zugang bestätigt: eingeschaltete Module nachladen
@@ -963,6 +963,8 @@
         if (backend.myPeople().length || adminKey) loadCache(); else clearCache();
         document.body.classList.remove('pending');
       }
+      if (!gotServer && backend.myPeople().length) offlineInfos();
+      syncOffBar(e);
       $('status').classList.add('err'); $('status-txt').textContent = cachedAt && !gotServer ? 'Offline · Stand ' + fmtClock(cachedAt) + ' Uhr' : 'Aktualisierung fehlgeschlagen';
       if (manual || !loaded) toast('Keine Verbindung: '+e.message, true);
       if (!loaded) { loaded = true; render(); }
@@ -995,7 +997,7 @@
   document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => { if (pendingRender && !anyOpen()) { pendingRender = false; render(); } }));
 
   // Schreiben + neue Liste in einem Server-Aufruf. Liefert {result, tables}; die Liste übernimmt danach applyList().
-  const write = (fn, ...args) => call('writeAndList', fn, args, auth());
+  const write = (fn, ...args) => { if (!navigator.onLine) return Promise.reject(new Error('Offline – Ändern geht erst wieder mit Verbindung.')); return call('writeAndList', fn, args, auth()); };
   const applyList = r => refresh(false, r && r.tables, r && r.mittag);
   // Sofort-Anzeige: Änderung erst lokal zeigen, dann speichern; bei Fehler zurück auf den Server-Stand.
   function optimistic(id, mutate){

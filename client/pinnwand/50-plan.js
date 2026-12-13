@@ -2,7 +2,7 @@
 // Teil der Pinnwand – zusammengefügt von tools/pinnwand-bauen.mjs zu public/pinnwand.js (ein Block, gemeinsamer Gültigkeitsbereich).
   // Eigene Termine liegen nur auf diesem Gerät (localStorage), nie auf dem Server – und stehen daher nicht im Kalender-Abo.
   const KEY_OWN = KP + 'ownEvents', KEY_PLAN_OPTS = KP + 'planOpts', KEY_PLAN_WHO = KP + 'planWho', calFeedKey = id => KP + 'calFeed.' + id;
-  let planData = {}, planErr = '', planLoading = false, planTick = 0, planAdd = null, planReload = 0;
+  let planData = {}, planErr = '', planLoading = false, planTick = 0, planAdd = null, planReload = 0, planOffAt = 0;
   const planOpts = () => Object.assign({meal: true, prog: true, past: false}, readJson(KEY_PLAN_OPTS, {}));
   const hm = ms => { const p = berlinParts(ms); return p.hour + ':' + p.minute; };
   const dateOfMs = ms => { const p = berlinParts(ms); return p.year + '-' + p.month + '-' + p.day; };
@@ -19,8 +19,13 @@
     try {
       const out = {};
       for (const p of backend.myPeople()) out[p.id] = await backend.myPlan(p.id);
-      planData = out;
-    } catch (e) { planErr = e.message || 'Der Plan ließ sich nicht laden.'; }
+      planData = out; planOffAt = 0; saveOffline('plan', out);
+    } catch (e) {
+      // Ohne Netz: zuletzt gespeicherter Stand (nur Personen, die noch auf dem Gerät angemeldet sind)
+      const c = offline().plan, ids = backend.myPeople().map(p => p.id);
+      if (c && c.data && isOffline(e)) { planData = Object.fromEntries(Object.entries(c.data).filter(([id]) => ids.includes(id))); planOffAt = c.at; }
+      else planErr = e.message || 'Der Plan ließ sich nicht laden.';
+    }
     finally { planLoading = false; if ($('planmodal').open) renderPlan(); }
   }
   /** Termine der Auswahl, zusammengeführt (gleiche Partie bei zwei Personen nur einmal, mit beiden Namen). */
@@ -169,6 +174,7 @@
   function renderPlan(){
     const body = $('plan-body'), mine = backend.myPeople(), o = planOpts();
     body.replaceChildren();
+    if (planOffAt) body.append(offNote(planOffAt, 'pl-off'));
     // Wer: Anna / Ben / alle
     if (mine.length > 1) {
       const w = el('div', 'pl-who'), who = planWho();
@@ -223,3 +229,48 @@
     });
     return s;
   }
+
+  /* ---------- Offline (Plan 4): eigener Plan und Infos bleiben auf dem Gerät ----------
+   * Gespeichert wird nur, was die Pinnwand ohnehin zeigt (eigene Partien mit Mitspielenden, Mitteilungen, Essenszeiten, Programm) –
+   * und nur, solange hier jemand angemeldet ist. Weg beim Abmelden der letzten Person und spätestens 14 Tage nach dem Ende der Con.
+   * Die Seite selbst hält der Service Worker bereit (sw.js); die Verwaltung gibt es nie offline. */
+  const KEY_OFF = KP + 'offline', OFF_KEEP_MS = 14 * 864e5;
+  const offUntil = () => { const last = CON_DAYS.length ? CON_DAYS[CON_DAYS.length - 1].date : ''; return (last ? berlinMs(last, '23:59') : Date.now()) + OFF_KEEP_MS; };
+  function offline(){
+    const o = readJson(KEY_OFF, null);
+    if (!o || typeof o !== 'object' || !(o.until > Date.now())) { if (o) clearOffline(); return {}; }
+    return o;
+  }
+  function clearOffline(){ try { localStorage.removeItem(KEY_OFF); } catch (_) {} }
+  function saveOffline(part, data){
+    if (!backend.myPeople().length) { clearOffline(); return; }
+    const o = offline(); o[part] = {at: Date.now(), data}; o.until = offUntil();
+    try { ls.set(KEY_OFF, JSON.stringify(o)); } catch (_) { /* Speicher voll: dann eben nicht */ }
+  }
+  /** Fehler wegen fehlender Verbindung (nicht: Server sagt nein)? */
+  const isOffline = e => !navigator.onLine || !(e && e.status);
+  let netDown = false; // letzter Abruf ging mangels Verbindung nicht (auch wenn der Browser „online“ meint)
+  /** „Offline · Stand Sa 13:23“ (in Teilen, damit die Übersetzung greift). */
+  function offNote(at, cls){
+    const d = dateOfMs(at), n = el('p', 'off-note' + (cls ? ' ' + cls : ''));
+    n.append(el('span', null, 'Offline · Stand'), ' ', el('span', null, SHORT[d] || ''), ' ' + hm(at));
+    return n;
+  }
+  /** Nach erfolgreichem Abruf: Infos sichern; ohne angemeldete Person alles vergessen. */
+  function offlineSaved(infos){ if (!backend.myPeople().length) { clearOffline(); return; } if (infos) saveOffline('infos', infos); }
+  /** Erster Abruf ging nicht: gesicherte Infos zeigen (Mitteilungen, Essen, Programm). */
+  function offlineInfos(){ const c = offline().infos; if (c && c.data && !INFOS.meldungen.length) { applyInfos(c.data); return c.at; } return 0; }
+  /** Leiste oben, solange das Gerät offline ist; mit Verbindung sofort neu laden. */
+  function syncOffBar(err){
+    if (err !== undefined) netDown = !!err && isOffline(err);
+    let bar = $('offbar');
+    if (navigator.onLine && !netDown) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = el('div', 'offbar'); bar.id = 'offbar'; bar.setAttribute('role', 'status'); document.body.prepend(bar); }
+    const o = offline(), at = Math.max(o.infos ? o.infos.at : 0, o.plan ? o.plan.at : 0, cachedAt || 0);
+    bar.replaceChildren();
+    if (at) bar.append(offNote(at)); else bar.append(el('p', 'off-note', 'Offline'));
+    bar.append(el('span', 'off-sub', 'Ändern geht erst wieder mit Verbindung.'));
+  }
+  window.addEventListener('offline', syncOffBar);
+  window.addEventListener('online', () => { syncOffBar(); if (!busy) { lastJson = ''; refresh(); } if ($('planmodal').open) loadPlan(); });
+
