@@ -104,6 +104,18 @@ it('Änderungshistorie: nur geänderte Teile, Wiederherstellen, Rückfrage bei s
   expect((await hist(orga)).length).toBeGreaterThan(5);
   expect((await call(C + 'orga/historie')).status).toBe(401);
   expect((await hist(orga)).every(e => e.parts.length > 0)).toBe(true);
+  // Module schaltet nur ein Admin um – also stellt auch nur ein Admin sie wieder her
+  const modEntry = (await hist(orga)).find(e => e.action === 'Module geändert');
+  expect(modEntry.canRestore).toBe(false);
+  expect((await hist()).find(e => e.action === 'Module geändert').canRestore).toBe(true);
+  expect((await call(C + 'orga/historie/wiederherstellen', { id: modEntry.id }, orga)).status).toBe(403);
+  // Rückfrage nennt den jetzigen Wert
+  await call(C + 'orga/settings', { ...base, subtitle: 'Frühling' }, T);
+  await call(C + 'orga/settings', { ...base, subtitle: 'Sommer' }, T);
+  const sub = (await hist()).filter(e => e.parts.join() === 'Untertitel');
+  const q = await call(C + 'orga/historie/wiederherstellen', { id: sub[1].id }, orga);
+  expect(q.status).toBe(409);
+  expect(q.data.error).toMatch(/Untertitel \(jetzt „Sommer“\)/);
   // Modul Protokoll aus: keine Historie
   await call(C + 'orga/module', { modules: { protokoll: false } }, T);
   expect((await call(C + 'orga/historie', undefined, T)).status).toBe(404);

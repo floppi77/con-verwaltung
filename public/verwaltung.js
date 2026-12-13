@@ -39,7 +39,7 @@ async function api(path, body) {
   catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
   let data = {};
   try { data = await res.json(); } catch { /* leer */ }
-  if (!res.ok) { const e = new Error(data.error || 'Unbekannter Fehler (' + res.status + ').'); e.status = res.status; throw e; }
+  if (!res.ok) { const e = new Error(data.error || 'Unbekannter Fehler (' + res.status + ').'); e.status = res.status; e.data = data; throw e; }
   // geänderte Angaben der Con (Zeitraum, Fristen, Preise …) → Platzhalter-Werte beim nächsten Zeichnen neu laden
   if (body !== undefined && /^orga\/(settings|anmeldung\/(einstellungen|zimmerarten))/.test(path)) forgetTemplates();
   return data;

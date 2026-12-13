@@ -4259,5 +4259,7 @@
 "Zeitraum, Aussehen, Module, Änderungshistorie": "Dates, look, modules, change history",
 "Diesen Eintrag gibt es nicht (mehr).": "This entry no longer exists.",
 "Seitdem wurde schon wieder geändert: {*}. Trotzdem auf den Stand vor dieser Änderung zurücksetzen?": "Changed again since then: {*}. Reset to the state before this change anyway?",
-"Ansprechpersonen (Aushang)": "Contact people (notice)"
+"Ansprechpersonen (Aushang)": "Contact people (notice)",
+"Diesen Eintrag stellt nur ein Admin wieder her (Module bzw. Fragen, über die ein Admin entscheidet).": "Only an admin can restore this entry (modules or questions an admin decides on).",
+"nur Admins": "admins only"
 }

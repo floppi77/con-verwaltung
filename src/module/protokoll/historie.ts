@@ -98,22 +98,34 @@ export const partLabel = (k: string) => LABEL[k]
   || (k.startsWith('reg.') ? 'Anmeldung: ' + (REG_PART[k.slice(4)] || REG_LABELS[k.slice(4)] || 'weitere Einstellung') : '')
   || (k.startsWith('set.') ? CON_LABELS[k.slice(4)] || 'Weitere Einstellung' : k);
 
+/** Diese Teile ändern nur Admins (wie beim Speichern) – also auch nur Admins stellen sie wieder her. */
+const ADMIN_ONLY = new Set(['set.modules', 'reg.genderDiverse', 'reg.roommateWish', 'reg.askGender', 'reg.askSmoker']);
+const adminOnly = (u: Undo) => Object.keys(u.before || {}).some(k => ADMIN_ONLY.has(k));
+/** Jetziger Wert für die Rückfrage (nur einfache Werte; Listen und Gruppen nur mit Namen). */
+const nowText = (v: unknown): string => {
+  if (v === true) return 'an'; if (v === false) return 'aus';
+  if (v === null || v === undefined || v === '' || isAbsent(v)) return 'leer';
+  if (typeof v === 'number') return String(v);
+  if (typeof v === 'string' && v.length <= 60 && !v.includes('\n')) return '„' + v + '“';
+  return '';
+};
+
 /** GET orga/historie: Einstellungsänderungen dieser Con mit „Wiederherstellen“ (Admins und Orga-Links). */
 export async function listHistory(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con);
   const rows = (await env.DB.prepare(`SELECT id, ms, actor_kind, actor, area, action, detail, undo, restored_ms FROM audit_log
       WHERE con_id = ? AND undo IS NOT NULL ORDER BY id DESC LIMIT 200`).bind(con.id)
     .all<{ id: number; ms: number; actor_kind: string; actor: string; area: string; action: string; detail: string; undo: string; restored_ms: number | null }>()).results;
   return json({ entries: rows.map(r => {
     const u = parse(r.undo) as unknown as Undo;
     return { id: r.id, ms: r.ms, actor: r.actor, actorKind: r.actor_kind, area: r.area, action: r.action, detail: r.detail, restoredMs: r.restored_ms,
-      parts: [...new Set(Object.keys(u.before || {}).map(partLabel))] };
+      parts: [...new Set(Object.keys(u.before || {}).map(partLabel))], canRestore: who.admin || !adminOnly(u) };
   }) });
 }
 
 /** POST orga/historie/wiederherstellen {id, force}: Teile auf „vorher“ zurücksetzen; geändert seitdem → 409 mit Rückfrage. */
 export async function restoreHistory(req: Request, env: Env, con: ConRow, log: (u: Undo, action: string) => Promise<void>) {
-  await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con);
   const b = await readBody(req), id = Number(b.id);
   const r = await env.DB.prepare('SELECT id, ms, action, undo FROM audit_log WHERE id = ? AND con_id = ? AND undo IS NOT NULL').bind(id, con.id)
     .first<{ id: number; ms: number; action: string; undo: string }>();
@@ -121,11 +133,14 @@ export async function restoreHistory(req: Request, env: Env, con: ConRow, log: (
   const u = parse(r.undo) as unknown as Undo, now = await readState(env, con.id, u.kind);
   // Demo: Module umschalten ist dort gesperrt – auch nicht über den Umweg Wiederherstellen
   if (isDemo(env) && 'set.modules' in u.before) throw new ApiError(403, DEMO_BLOCKED_MSG, { demo: true });
+  if (adminOnly(u) && !who.admin) throw new ApiError(403, 'Diesen Eintrag stellt nur ein Admin wieder her (Module bzw. Fragen, über die ein Admin entscheidet).');
   const keys = Object.keys(u.before);
   const changed = keys.filter(k => stable(k in now ? now[k] : ABSENT) !== stable(u.after[k]));
   if (changed.length && b.force !== true) {
     const parts = [...new Set(changed.map(partLabel))];
-    return json({ error: 'Seitdem wurde schon wieder geändert: ' + parts.join(', ') + '. Trotzdem auf den Stand vor dieser Änderung zurücksetzen?', conflict: true, parts }, 409);
+    // mit dem jetzigen Wert, wo er sich kurz zeigen lässt
+    const txt = [...new Set(changed.map(k => { const v = nowText(now[k]); return partLabel(k) + (v ? ' (jetzt ' + v + ')' : ''); }))];
+    return json({ error: 'Seitdem wurde schon wieder geändert: ' + txt.join(', ') + '. Trotzdem auf den Stand vor dieser Änderung zurücksetzen?', conflict: true, parts }, 409);
   }
   // Zielstand: „gab es nicht“ heißt weglassen – daraus der Eintrag fürs Protokoll (selbst wieder rückgängig zu machen)
   const target: State = { ...now };

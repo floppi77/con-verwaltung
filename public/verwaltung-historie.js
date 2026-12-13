@@ -16,7 +16,8 @@ export function historieSection(k) {
       try { await api('orga/historie/wiederherstellen', { id: x.id }); }
       catch (e) {
         // seitdem schon wieder geändert: nachfragen
-        if (e.status !== 409 || !confirm(e.message)) throw e;
+        if (!e.data?.conflict) throw e;
+        if (!confirm(e.message)) { busy = 0; k.render(); return; }
         await api('orga/historie/wiederherstellen', { id: x.id, force: true });
       }
       // Einstellungen stecken in vielen Bereichen: Seite neu laden, damit überall der wiederhergestellte Stand gilt
@@ -31,7 +32,8 @@ export function historieSection(k) {
         el('div', { class: 'log-main' },
           el('b', { text: x.action }),
           el('small', { text: [when(x.ms), x.actor, 'Betrifft: ' + x.parts.join(', '), restoreTxt].filter(Boolean).join(' · ') })),
-        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', disabled: busy ? true : null, onclick: () => restore(x) }, busy === x.id ? 'Setzt zurück …' : 'Wiederherstellen')),
+        x.canRestore ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', disabled: busy ? true : null, onclick: () => restore(x) }, busy === x.id ? 'Setzt zurück …' : 'Wiederherstellen')
+          : el('small', { class: 'help', text: 'nur Admins' })),
       x.detail ? el('div', { class: 'log-d', text: x.detail }) : null);
   }
   function render() {
