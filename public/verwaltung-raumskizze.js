@@ -45,6 +45,13 @@ async function openEditor(k, r, spots) {
   const corner = el('select'); CORNERS.forEach(([v, t]) => corner.append(new Option(t, v, false, sk.room.corner === v)));
   const cw = num(sk.room.cutW || Math.round(sk.room.w / 3), 0, 99), ch = num(sk.room.cutH || Math.round(sk.room.h / 3), 0, 99);
   const lBox = el('span', { class: 'sk-l' }, fld('Ecke frei', corner), fld('Aussparung Breite (m)', cw), fld('Aussparung Tiefe (m)', ch));
+  // Trapez und Dreieck
+  const inL = num(sk.room.inL ?? 0, 0, 100), inR = num(sk.room.inR ?? 0, 0, 100), apex = num(sk.room.apex ?? 0, 0, 100);
+  const flip = el('input', { type: 'checkbox' }); flip.checked = !!sk.room.flip;
+  const flipF = el('label', { class: 'sk-chk sk-chk-bar' }, flip, el('span', { text: 'Auf den Kopf stellen' }));
+  const trapBox = el('span', { class: 'sk-l' }, fld('Einzug oben links (m)', inL), fld('Einzug oben rechts (m)', inR));
+  const triBox = el('span', { class: 'sk-l' }, fld('Spitze ab links (m)', apex));
+  const shapeBoxes = () => { const s = sk.room.shape; lBox.hidden = s !== 'L'; trapBox.hidden = s !== 'trap'; triBox.hidden = s !== 'tri'; flipF.hidden = s !== 'trap' && s !== 'tri'; };
   const roomIn = () => {
     const R = sk.room; R.shape = shape.value;
     R.w = Math.min(100, Math.max(2, Number(rw.value) || R.w));
@@ -52,10 +59,15 @@ async function openEditor(k, r, spots) {
     if (R.shape === 'square' || R.shape === 'round') rh.value = String(R.w);
     rh.disabled = R.shape === 'square' || R.shape === 'round';
     R.corner = corner.value; R.cutW = Math.max(0, Math.min(R.w - 1, Number(cw.value) || 0)); R.cutH = Math.max(0, Math.min(R.h - 1, Number(ch.value) || 0));
-    lBox.hidden = R.shape !== 'L'; dirty = true; paint();
+    // beim ersten Wechsel zu Trapez/Dreieck sinnvolle Werte vorschlagen
+    if (R.shape === 'trap' && !(Number(inL.value) || Number(inR.value))) { inL.value = inR.value = String(Math.round(R.w / 4 * 10) / 10); }
+    if (R.shape === 'tri' && !Number(apex.value)) apex.value = String(Math.round(R.w / 2 * 10) / 10);
+    R.inL = Math.max(0, Math.min(R.w, Number(inL.value) || 0)); R.inR = Math.max(0, Math.min(R.w - R.inL, Number(inR.value) || 0));
+    R.apex = Math.max(0, Math.min(R.w, Number(apex.value) || 0)); R.flip = flip.checked;
+    shapeBoxes(); dirty = true; paint();
   };
-  [shape, rw, rh, corner, cw, ch].forEach(x => x.addEventListener('input', roomIn));
-  lBox.hidden = sk.room.shape !== 'L'; rh.disabled = sk.room.shape === 'square' || sk.room.shape === 'round';
+  [shape, rw, rh, corner, cw, ch, inL, inR, apex].forEach(x => x.addEventListener('input', roomIn)); flip.addEventListener('change', roomIn);
+  shapeBoxes(); rh.disabled = sk.room.shape === 'square' || sk.room.shape === 'round';
 
   /* ---------- Hinzufügen ---------- */
   const freeSpots = () => spots.filter(s => !sk.items.some(it => it.t === 'table' && it.spot === s.id));
@@ -76,7 +88,7 @@ async function openEditor(k, r, spots) {
       sk = suggestSketch(spots); sel = null; dirty = true; syncRoom(); paint(); props();
     }),
   ];
-  const syncRoom = () => { shape.value = sk.room.shape; rw.value = String(sk.room.w); rh.value = String(sk.room.h); lBox.hidden = sk.room.shape !== 'L'; };
+  const syncRoom = () => { shape.value = sk.room.shape; rw.value = String(sk.room.w); rh.value = String(sk.room.h); flip.checked = false; shapeBoxes(); };
   function tableBar() {
     const f = freeSpots(); tablePick.replaceChildren(...f.map(s => new Option(label(s.name), s.id)));
     tablePick.hidden = addTable.hidden = !f.length; // alle Tische des Raums sind schon eingezeichnet
@@ -174,7 +186,7 @@ async function openEditor(k, r, spots) {
   dlg.append(...[
     el('div', { class: 'sk-head' }, el('h2', { id: 'sk-h' }, 'Raumskizze: ', el('span', { translate: 'no', text: r.name })), k.btn('Schließen', 'btn-ghost btn-sm', close)),
     gone.length ? el('p', { class: 'help', text: 'Nicht mehr in diesem Raum und deshalb weggelassen: ' + gone.join(', ') }) : null,
-    el('div', { class: 'sk-bar' }, fld('Raumform', shape), fld('Breite (m)', rw), fld('Tiefe (m)', rh), lBox),
+    el('div', { class: 'sk-bar' }, fld('Raumform', shape), fld('Breite (m)', rw), fld('Tiefe (m)', rh), lBox, trapBox, triBox, flipF),
     el('div', { class: 'sk-bar' }, tablePick, addTable, ...addBtns),
     el('div', { class: 'sk-main' }, stage, panel),
     el('div', { class: 'sk-foot' }, el('p', { class: 'help', text: 'Stühle erscheinen von selbst nach der Zahl der Plätze. Die Pinnwand zeigt die Skizze in der Raumübersicht; die Tische stehen dort, wo sie hier eingezeichnet sind.' }),

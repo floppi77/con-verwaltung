@@ -4420,5 +4420,11 @@
 "Raumplan gelöscht: „{~}“": "Room plan deleted: “{1}”",
 "Tische auf dem Raumplan platziert: „{~}“": "Tables placed on the room plan: “{1}”",
 "Raumskizze gespeichert: „{~}“": "Room sketch saved: “{1}”",
-"Ein hochgeladenes Bild ersetzt die gezeichnete Skizze von „{~}“. Trotzdem ein Bild hochladen?": "An uploaded image replaces the drawn sketch of “{1}”. Upload an image anyway?"
+"Ein hochgeladenes Bild ersetzt die gezeichnete Skizze von „{~}“. Trotzdem ein Bild hochladen?": "An uploaded image replaces the drawn sketch of “{1}”. Upload an image anyway?",
+"Trapez": "Trapezoid",
+"Dreieck": "Triangle",
+"Auf den Kopf stellen": "Turn upside down",
+"Einzug oben links (m)": "Inset top left (m)",
+"Einzug oben rechts (m)": "Inset top right (m)",
+"Spitze ab links (m)": "Apex from left (m)"
 }

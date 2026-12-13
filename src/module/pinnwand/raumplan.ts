@@ -75,7 +75,7 @@ export async function savePositions(req: Request, env: Env, con: ConRow) {
 
 /* ---------- Raumskizze: gezeichneter Plan als Daten (Maße in Metern) ---------- */
 export const SKETCH_MAX_CHARS = 60_000;
-const SHAPES = ['rect', 'square', 'round', 'oval', 'L'], KINDS = ['table', 'box', 'door', 'window', 'text'], CORNERS = ['ne', 'nw', 'se', 'sw'];
+const SHAPES = ['rect', 'square', 'round', 'oval', 'L', 'trap', 'tri'], KINDS = ['table', 'box', 'door', 'window', 'text'], CORNERS = ['ne', 'nw', 'se', 'sw'];
 /** Skizze prüfen und auf bekannte Felder kürzen (nie fremde Felder speichern). */
 export function cleanSketch(v: unknown): Record<string, unknown> {
   const o = (v && typeof v === 'object' ? v : fail(400, 'Ungültige Skizze.')) as Record<string, unknown>;
@@ -83,7 +83,8 @@ export function cleanSketch(v: unknown): Record<string, unknown> {
   const str = (x: unknown, max: number) => String(x ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
   const r = (o.room || {}) as Record<string, unknown>;
   const shape = SHAPES.includes(String(r.shape)) ? String(r.shape) : 'rect';
-  const room = { shape, w: num(r.w, 2, 100), h: num(r.h, 2, 100), corner: CORNERS.includes(String(r.corner)) ? String(r.corner) : 'ne', cutW: num(r.cutW ?? 0, 0, 99), cutH: num(r.cutH ?? 0, 0, 99) };
+  const room = { shape, w: num(r.w, 2, 100), h: num(r.h, 2, 100), corner: CORNERS.includes(String(r.corner)) ? String(r.corner) : 'ne', cutW: num(r.cutW ?? 0, 0, 99), cutH: num(r.cutH ?? 0, 0, 99),
+    inL: num(r.inL ?? 0, 0, 100), inR: num(r.inR ?? 0, 0, 100), apex: num(r.apex ?? 0, 0, 100), flip: r.flip === true };
   const items = Array.isArray(o.items) ? o.items : [];
   if (items.length > 300) fail(400, 'Höchstens 300 Teile in einer Skizze.');
   return { v: 1, room, items: items.map(x => {

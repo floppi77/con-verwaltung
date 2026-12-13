@@ -6,7 +6,7 @@
 /** Rand um den Raum (Meter): Platz für Wände, Türen und Fenster außen. */
 export const MARGIN = 0.6;
 
-export const ROOM_SHAPES = [['rect', 'Rechteck'], ['square', 'Quadrat'], ['round', 'Rund'], ['oval', 'Oval'], ['L', 'L-Form']];
+export const ROOM_SHAPES = [['rect', 'Rechteck'], ['square', 'Quadrat'], ['round', 'Rund'], ['oval', 'Oval'], ['L', 'L-Form'], ['trap', 'Trapez'], ['tri', 'Dreieck']];
 export const CORNERS = [['ne', 'oben rechts'], ['nw', 'oben links'], ['se', 'unten rechts'], ['sw', 'unten links']];
 
 const C = { floor: '#f7f2e8', wall: '#3d3a36', table: '#c9a273', tableLine: '#7d5f3a', chair: '#8ea3ba', chairLine: '#5d7187',
@@ -27,6 +27,14 @@ export function tableSpot(sk, it) {
 function roomPath(g, r, s) {
   g.beginPath();
   if (r.shape === 'round' || r.shape === 'oval') { g.ellipse(r.w / 2 * s, r.h / 2 * s, r.w / 2 * s, r.h / 2 * s, 0, 0, Math.PI * 2); return; }
+  if (r.shape === 'trap' || r.shape === 'tri') {
+    // Trapez: oben um inL/inR eingezogen; Dreieck: Spitze oben bei apex (m von links). flip stellt die Form auf den Kopf.
+    const W = r.w, H = r.h, a = Math.min(W, Math.max(0, r.apex ?? W / 2));
+    const top = r.shape === 'tri' ? [[a, 0]] : [[Math.min(W, Math.max(0, r.inL || 0)), 0], [Math.max(0, W - (r.inR || 0)), 0]];
+    const pts = [[0, H], ...top, [W, H]].map(([x, y]) => [x, r.flip ? H - y : y]);
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s)));
+    g.closePath(); return;
+  }
   if (r.shape !== 'L' || !(r.cutW > 0 && r.cutH > 0 && r.cutW < r.w && r.cutH < r.h)) { g.rect(0, 0, r.w * s, r.h * s); return; }
   const W = r.w, H = r.h, cw = r.cutW, ch = r.cutH;
   const pts = { ne: [[0, 0], [W - cw, 0], [W - cw, ch], [W, ch], [W, H], [0, H]], nw: [[cw, 0], [W, 0], [W, H], [0, H], [0, ch], [cw, ch]],

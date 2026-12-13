@@ -24,7 +24,9 @@ it('cleanSketch: nur bekannte Formen, Teile und Felder; Zahlen begrenzt', () => 
     { t: 'box', x: 1, y: 1, w: 0.6, h: 3, label: 'Spiele\nregal', vertical: true },
     { t: 'door', x: 1, y: 7, w: 1, h: 0.2, flip: true },
   ] }) as any;
-  expect(s.room).toEqual({ shape: 'rect', w: 100, h: 2, corner: 'ne', cutW: 0, cutH: 0 });
+  expect(s.room).toEqual({ shape: 'rect', w: 100, h: 2, corner: 'ne', cutW: 0, cutH: 0, inL: 0, inR: 0, apex: 0, flip: false });
+  expect((cleanSketch({ room: { shape: 'tri', w: 8, h: 6, apex: 3, flip: true } }) as any).room).toMatchObject({ shape: 'tri', apex: 3, flip: true });
+  expect((cleanSketch({ room: { shape: 'trap', w: 8, h: 6, inL: 2, inR: 1.5 } }) as any).room).toMatchObject({ shape: 'trap', inL: 2, inR: 1.5, flip: false });
   expect(s.items[0]).toEqual({ t: 'table', x: 1, y: 2, w: 1.6, h: 0.9, spot: '', label: 'x'.repeat(40), round: false, seats: 24 });
   expect(s.items[1]).toMatchObject({ t: 'box', label: 'Spiele regal', vertical: true });
   expect(s.items[2]).toEqual({ t: 'door', x: 1, y: 7, w: 1, h: 0.2, flip: true });
@@ -59,7 +61,7 @@ it('Raumskizze: speichern nur mit Bild und nur als Orga, lesen, neues Bild verwi
   const ok = await call(C + 'orga/raumplan/skizze', { raum: saal, sketch }, T);
   expect(ok.status, JSON.stringify(ok.data)).toBe(200);
   const got = (await call(C + 'orga/raumplan/skizze?raum=' + saal, undefined, T)).data.sketch;
-  expect(got.room).toEqual(sketch.room);
+  expect(got.room).toMatchObject(sketch.room);
   expect(got.items).toHaveLength(3);
   expect(got.items[0]).toMatchObject({ t: 'table', spot, seats: 6 });
   expect(got.items[1]).toMatchObject({ label: 'Spieleregal', vertical: true });

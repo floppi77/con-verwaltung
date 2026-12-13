@@ -544,5 +544,7 @@ table.kitchen td.na{color:var(--faint)}
 .sk-props{display:grid;gap:8px;align-content:start}
 .sk-props .sk-f input[type=text],.sk-props select{width:100%}
 .sk-chk{display:flex;gap:8px;align-items:center;font-size:14px}
+.sk-chk[hidden]{display:none}
+.sk-chk-bar{min-height:36px}
 .sk-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
 .sk-foot .help{flex:1 1 300px;margin:0}
