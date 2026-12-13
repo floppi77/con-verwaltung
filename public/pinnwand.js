@@ -637,7 +637,13 @@
     // Dauerspiele stehen gesammelt oben („Über mehrere Tage“)
     data.forEach(t => { const k = (isOver(t) ? 'x ' : '') + (t.dauer ? 'dauer' : (all ? t.tag+' ' : '')+hourOf(t)); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); });
     let pastShown = false;
+    // Programmpunkte des Tages als kleine Banner vor der passenden Stundengruppe (nur in der normalen Tagesansicht ohne Filter)
+    const progs = !all && !filtered ? ((INFOS && INFOS.programm) || []).filter(p => p.day === active && p.endMs > Date.now()).sort((a, b) => a.startMs - b.startMs) : [];
+    const progsBefore = ms => { const out = []; while (progs.length && progs[0].startMs < ms) out.push(progBanner(progs.shift())); return out; };
     groups.forEach(items => {
+      // Gruppe „ab 17:00“: Programm bis 17:59 davor; vor „Vorbei“ alle übrigen
+      if (isOver(items[0])) list.append(...progsBefore(Infinity));
+      else if (!items[0].dauer) list.append(...progsBefore(items[0].startMs - (items[0].startMs % 3600e3) + 3600e3));
       if (!pastShown && isOver(items[0])) {
         pastShown = true;
         const n = data.filter(isOver).length;
@@ -650,6 +656,24 @@
       const grid = el('div','cards'); items.forEach(t => grid.append(card(t)));
       g.append(h, grid); list.append(g);
     });
+    list.append(...progsBefore(Infinity));
+  }
+
+  /** Programmpunkt als Banner in der Partienliste; antippen zeigt Zeit, Raum und Hinweis. */
+  function progBanner(p){
+    const b = el('button', 'prog-banner' + (p.startMs <= Date.now() ? ' now' : '')); b.type = 'button';
+    b.append(el('span', null, '📅'), el('b', null, hm(p.startMs) + '–' + hm(p.endMs)), noTr(el('span', 'pt', p.title)));
+    if (p.room) b.append(noTr(el('small', null, p.room)));
+    b.addEventListener('click', () => {
+      $('prog-h').replaceChildren(noTr(el('span', null, p.title)));
+      const body = $('prog-b'); body.replaceChildren();
+      const w = el('p'); w.append(el('span', null, DAYS[p.day]), ', ' + fmtDate(p.day) + ' · ' + hm(p.startMs) + '–' + hm(p.endMs)); body.append(w);
+      if (p.room) { const r = el('p'); r.append('Ort: ', noTr(el('span', null, p.room))); body.append(r); }
+      if (p.note) body.append(noTr(el('p', null, p.note)));
+      $('prog-close').onclick = () => $('progmodal').close();
+      $('progmodal').showModal();
+    });
+    return b;
   }
 
   const t0Multi = items => !!items[0].dauer;
