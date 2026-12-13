@@ -104,7 +104,7 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     expect(b.infos.programm.map((p: any) => p.title)).toEqual(['Begrüßung', 'Kneipenquiz', 'Azul-Turnier', 'Werwolf-Nacht']);
     expect(b.con.firstDay <= day(0) && b.con.lastDay >= day(0), 'Tage ' + b.con.firstDay + ' ' + b.con.lastDay).toBe(true);
     expect(b.tables.length).toBeGreaterThan(15);
-    expect(b.spots.length).toBe(9);
+    expect(b.spots.length).toBe(11);
     expect(b.tables.some((t: any) => t.spot), 'spot').toBe(true);
     expect(b.tables.some((t: any) => t.multiDay), 'dauer').toBe(true);
     const g = (await call('c/demo/games')).data;

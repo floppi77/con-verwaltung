@@ -16,6 +16,9 @@ it('Änderungshistorie: englisch, ohne interne Schlüssel', async () => {
     con: { name: 'Hist EN', slug: 'hist-en', firstDay: day(20), lastDay: day(22), startTime: '14:00', endTime: '15:00' } })).data.token;
   const C = 'c/hist-en/', base = { name: 'Hist EN', firstDay: day(20), lastDay: day(22), startTime: '14:00', endTime: '15:00' };
   await call(C + 'orga/settings', { ...base, subtitle: 'Alt', tableFields: { level: false } }, T);
+  // Beim ersten Speichern ergänzt das Formular Standardwerte. Das ist keine Änderung.
+  const initial = (await call(C + 'orga/historie', undefined, T, 'en')).data.entries[0];
+  expect(initial.parts).toEqual(['Subtitle']);
   await call(C + 'orga/settings', { ...base, subtitle: 'Neu und schön', tableFields: { level: true } }, T);
   const de = (await call(C + 'orga/historie', undefined, T, 'de')).data.entries[0];
   expect(de.detail).toContain('Feld „Schwierigkeit“: aus → an');

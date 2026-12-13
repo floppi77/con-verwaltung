@@ -1,5 +1,5 @@
 import type { Env } from '../../env';
-import { type ConRow, bump, requireOrga } from '../../con';
+import { type ConRow, bump, requireOrga, settingsOf } from '../../con';
 import { ApiError, json, readBody } from '../../http';
 import { CON_LABELS, restorePlaces } from '../../orga';
 import { REG_LABELS } from '../anmeldung/registration';
@@ -44,7 +44,8 @@ export async function readState(env: Env, conId: string, kind: UndoKind): Promis
     const r = await env.DB.prepare(`SELECT ${CON_COLS.join(', ')}, settings FROM cons WHERE id = ?`).bind(conId).first<Record<string, string>>();
     if (!r) return out;
     for (const c of CON_COLS) out['col.' + c] = r[c] ?? '';
-    for (const [k, v] of Object.entries(parse(r.settings))) if (!SECRET.test(k)) out['set.' + k] = v;
+    // Wie das Formular vergleichen: fehlende und explizite Standardwerte sind gleich.
+    for (const [k, v] of Object.entries(settingsOf({ settings: r.settings }))) if (!SECRET.test(k)) out['set.' + k] = v;
   } else if (kind === 'reg') {
     const r = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(conId).first<{ data: string }>();
     for (const [k, v] of Object.entries(parse(r?.data))) if (!SECRET.test(k)) out['reg.' + k] = v;

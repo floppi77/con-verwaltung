@@ -61,7 +61,7 @@ export const extrasText = (F: TableFields, t: Record<string, unknown>) =>
 export const OVER_AFTER_MS = 3600e3;     // eine Stunde nach Ende: „Die Con ist vorbei“
 export const ARCHIVE_AFTER_MS = 3600e3;  // Partie eine Stunde nach ihrem Ende ins Archiv
 
-export function settingsOf(c: ConRow): ConSettings {
+export function settingsOf(c: Pick<ConRow, 'settings'>): ConSettings {
   let s: Partial<ConSettings> = {};
   try { s = JSON.parse(c.settings || '{}'); } catch { /* Standard */ }
   const str = (v: unknown) => typeof v === 'string' ? v : '';

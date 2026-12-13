@@ -17,7 +17,8 @@ it('Demo zurücksetzen: Tische mit Schwierigkeit und Regelerklärung, Suchende, 
   expect(Object.keys(st.mealPlan)).toHaveLength(4);
   expect(await n('SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND explains = 1', con.id)).toBeGreaterThan(2);
   expect(await n("SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND level != ''", con.id)).toBeGreaterThan(10);
-  expect(await n('SELECT COUNT(*) AS n FROM table_spots WHERE con_id = ? AND room != ?', con.id, '')).toBe(9);
+  expect(await n('SELECT COUNT(*) AS n FROM table_spots WHERE con_id = ? AND room != ?', con.id, '')).toBe(11);
+  expect(await n('SELECT COUNT(*) AS n FROM table_spots WHERE con_id = ? AND room = ? AND x BETWEEN 0 AND 1 AND y BETWEEN 0 AND 1', con.id, 'Kaminzimmer')).toBe(6);
   // Spielpartner: mehrere Suchende, eine Person mit zwei Zeiten, eigene Spielart, eine Einladung samt Nachricht
   expect(await n('SELECT COUNT(*) AS n FROM runde_gesucht WHERE con_id = ?', con.id)).toBe(5);
   expect(await n('SELECT COUNT(*) AS n FROM (SELECT person_id FROM runde_gesucht WHERE con_id = ? GROUP BY person_id HAVING COUNT(*) > 1)', con.id)).toBe(1);

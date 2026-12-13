@@ -19,7 +19,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.56.1';
+export const DEMO_DATA_VERSION = '0.56.2';
 
 export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedStatement[]> {
   const out: D1PreparedStatement[] = [];
@@ -151,7 +151,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   }
 
   // Räume, Tische, Partien (jede Partie an einem freien Tisch)
-  const ROOMS = ['Saal', 'Kaminzimmer', 'Wintergarten'], SPOTS = ['1', '2', '3', '4', '5', '6', 'Großer Tisch', '7', '8'];
+  const ROOMS = ['Saal', 'Kaminzimmer', 'Wintergarten'], SPOTS = ['1', '2', '3', '4', '5', '6', 'Großer Tisch', '7', '8', '9', '10'];
   // Postausgang der Demo: eine Beispiel-Mail (Zusage an eine echte Demo-Anmeldung), damit „📬 Postausgang“ gleich etwas zeigt
   const mailTo = conf.find(g => !g.paid && !g.helper && g.amount > 0) || conf[0];
   if (mailTo) {
@@ -170,11 +170,10 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   }
   const roomIds = ROOMS.map(() => id());
   ROOMS.forEach((r, i) => add('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)', roomIds[i], C, r, nameKey(r), i === 2 ? 'ruhig' : '', i));
-  // Raum je Tisch (Raumübersicht): Saal 1, 2 und der große Tisch, Kaminzimmer 3 und 4, Wintergarten 5 und 6
-  const SPOT_ROOM: Record<string, string> = { '1': 'Saal', '2': 'Saal', 'Großer Tisch': 'Saal', '3': 'Kaminzimmer', '4': 'Kaminzimmer', '7': 'Kaminzimmer', '8': 'Kaminzimmer', '5': 'Wintergarten', '6': 'Wintergarten' };
-  // Raumpläne (für Fortgeschrittene): Saal als Grundriss (1, 2, großer Tisch), Kaminzimmer als Foto (3, 4, 7, 8); Wintergarten ohne Plan
+  // Saal als Grundriss, Kaminzimmer als Foto mit sechs Tischen, Wintergarten ohne Plan.
+  const SPOT_ROOM: Record<string, string> = { '1': 'Saal', '2': 'Saal', 'Großer Tisch': 'Saal', '3': 'Kaminzimmer', '4': 'Kaminzimmer', '7': 'Kaminzimmer', '8': 'Kaminzimmer', '9': 'Kaminzimmer', '10': 'Kaminzimmer', '5': 'Wintergarten', '6': 'Wintergarten' };
   const XY: Record<string, [number, number]> = { '1': [0.27, 0.36], '2': [0.27, 0.70], 'Großer Tisch': [0.63, 0.55],
-    '3': [0.42, 0.59], '4': [0.16, 0.44], '7': [0.575, 0.41], '8': [0.355, 0.385] };
+    '3': [0.42, 0.59], '4': [0.16, 0.44], '7': [0.55, 0.41], '8': [0.34, 0.38], '9': [0.45, 0.355], '10': [0.615, 0.37] };
   SPOTS.forEach((s, i) => add('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room, x, y) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id(), C, s, nameKey(s),
     s === 'Großer Tisch' ? 'bis 8 Personen' : '', i, SPOT_ROOM[s], XY[s]?.[0] ?? null, XY[s]?.[1] ?? null));
   add('INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev) VALUES (?, ?, ?, ?, ?, ?, ?)', C, roomIds[0],

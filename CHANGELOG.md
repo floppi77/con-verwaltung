@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.56.2 – Dezember 2026
+
+- **Raumübersicht:** Mehrere Raumpläne stehen vollständig untereinander. Eng benachbarte Tischmarkierungen werden bei Bedarf mit einer Linie zum Tisch versetzt. Im Foto des Demo-Kaminzimmers sind alle sechs Tische markiert (3, 4, 7, 8, 9 und 10).
+- **Änderungshistorie:** Beim Speichern ergänzte Standardwerte zählen nicht mehr als Änderungen. Wer nur den Untertitel ändert, sieht im neuen Eintrag auch nur den Untertitel.
+
 ## 0.56.1 – Dezember 2026
 
 - **Kein stilles Überschreiben mehr:** Speichert jemand die Con-Einstellungen (Zeitraum, Name und Aussehen, Felder beim Tisch eröffnen) aus einer Seite, die einen älteren Stand zeigt – weil inzwischen jemand anderes oder ein anderes Gerät etwas geändert hat oder die Demo zurückgesetzt wurde –, speichert die App nicht mehr still darüber, sondern meldet „inzwischen geändert“ und bietet an, die Seite neu zu laden.
