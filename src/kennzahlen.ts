@@ -111,11 +111,11 @@ export async function boardPart(env: Env, con: ConRow) {
 }
 
 /** Sichern, was noch da ist: jeder Teil nur, solange seine Daten nicht gelöscht sind (sonst bleibt der alte Stand). */
-export async function captureStats(env: Env, con: ConRow, only?: 'regs' | 'board') {
+export async function captureStats(env: Env, con: ConRow, only?: 'regs' | 'board', demo = false) {
   const endMs = range(con).endMs, now = Date.now();
-  if (now < endMs) return false; // vor dem Ende (Test- oder importierte Daten) nichts sichern
-  const regsOk = only !== 'board' && modulesOf(con).anmeldung && (await doneMs(env, con, 'regs')) < endMs;
-  const boardOk = only !== 'regs' && (await doneMs(env, con, 'board')) < endMs;
+  if (now < endMs && !demo) return false; // vor dem Ende (Test- oder importierte Daten) nichts sichern – außer in der Demo (Stand jetzt)
+  const regsOk = only !== 'board' && modulesOf(con).anmeldung && (demo || (await doneMs(env, con, 'regs')) < endMs);
+  const boardOk = only !== 'regs' && (demo || (await doneMs(env, con, 'board')) < endMs);
   const regs = regsOk ? await regsPart(env, con) : null, board = boardOk ? await boardPart(env, con) : null;
   if (!regs && !board) return false;
   await env.DB.prepare(`INSERT INTO con_kennzahlen (con_id, con_name, slug, first_day, last_day, time_zone, regs, regs_ms, board, board_ms, updated_ms)

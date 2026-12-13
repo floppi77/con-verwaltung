@@ -5,6 +5,8 @@ import { ApiError, bearer, json } from '../http';
 import { randomToken, sha256Hex } from '../crypto';
 import { DEMO_ORGA_KEY, DEMO_SLUG, demoSeed } from './daten';
 import { isDemo } from './demo-basis';
+import { captureStats } from '../kennzahlen';
+import type { ConRow } from '../con';
 
 /**
  * Demo-Modus (Modul). Nur aktiv, wenn auf der Instanz das Cloudflare-Secret DEMO_MODE gesetzt ist – sonst tut dieses Modul nichts
@@ -85,6 +87,9 @@ export async function demoReset(env: Env, now = Date.now()) {
   // … und eine gesicherte Vorlage aus der frischen Demo-Con, damit „Neue Con“ sie zeigt
   await env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(TPL + '00000000-0000-4000-8000-00000000de30',
     JSON.stringify({ name: 'Demo-Con (Vorlage)', from: 'Demo-Con', savedMs: now, snap: await snapshotOf(env, 'demo') })).run();
+  // … und Kennzahlen der laufenden Demo-Con (sonst gäbe es sie erst nach dem Ende), damit Verwaltung › Kennzahlen und der Vergleich etwas zeigen
+  const con = await env.DB.prepare('SELECT * FROM cons WHERE slug = ?').bind(DEMO_SLUG).first<ConRow>();
+  if (con) await captureStats(env, con, undefined, true).catch(e => console.error('Demo-Kennzahlen', e));
   return { day };
 }
 async function seededInfo(env: Env): Promise<{ at: number; day: string } | null> {

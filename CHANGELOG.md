@@ -4,6 +4,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 ## 0.55.0 – in Arbeit
 
+- **Demo mit allem Neuen:** Die Demo zeigt jetzt Kennzahlen der laufenden Demo-Con (Verwaltung › Daten nach der Con) und zweier früherer Cons, eine Essensfrage bei der Anmeldung mit Antworten, eine Pizza-Abfrage auf der Pinnwand, Essens- und Speiseplan, Schwierigkeit und „Ich erkläre die Regeln“ an den Tischen, fünf Suchende (eine Person mit zwei Zeiten, mit eigener Spielart) samt Einladung, Tisch-Chats, Direkt- und Flohmarkt-Nachrichten. Ein Test prüft das nächtliche Zurücksetzen.
 - **Runde suchen – eigene Spielart:** Neben den festen Spielarten gibt es ein freies Feld „Eigene Spielart oder Wunsch“ (bis 60 Zeichen), das in der Liste „Suchen eine Runde“ mit angezeigt wird (Migration 0048).
 
 ## 0.54.1 – Dezember 2026
