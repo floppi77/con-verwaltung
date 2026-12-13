@@ -1,4 +1,5 @@
-import { exports } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
+import { planOf } from '../src/module/pinnwand/programm';
 import { expect, it } from 'vitest';
 
 const call = async (path: string, body?: unknown, o: { token?: string; reg?: string; ip?: string } = {}) => {
@@ -71,3 +72,34 @@ it('Essensfrage bei der Anmeldung: Pflicht für passende Tage, nicht auf der Pin
   expect((await call(C + 'anmeldung', { email: 'ole@example.org', inviteOk: false, persons: [{ ...night, firstName: 'Ole' }] })).status).toBe(201);
   expect((await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.find((r: any) => r.email === 'nora@example.org').persons[0].mealAnswers).toEqual({ [slot]: true });
 });
+
+it('Mein Plan: Übernachtung mit Essen plus Essensfrage – alle Mahlzeiten der Tage, die Frage ergänzt nur', async () => {
+  const DB = (env as any).DB;
+  const T = { token: (await call('admin/login', { password: 'geheim-genug-123' })).data.token }; // Einrichtung lief schon im ersten Test
+  expect((await call('cons', { name: 'Plan', slug: 'essen-plan', firstDay: day(30), lastDay: day(32), startTime: '14:00', endTime: '15:00' }, T)).status).toBeLessThan(300);
+  const C = 'c/essen-plan/';
+  await call('cons/status', { slug: 'essen-plan', status: 'active' }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'EP', dayGuests: false, overnight: true, roomChoice: false, admission: 'auto',
+    meals: { offered: true, overnight: 'included', dayGuests: 'none', veg: true }, prices: { night: 3000 } }, T);
+  await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 5 }, T);
+  const essen = { [day(30)]: { abend: '18:00' }, [day(31)]: { fruehstueck: '08:30', mittag: '12:30', abend: '18:00' }, [day(32)]: { fruehstueck: '08:30', mittag: '12:00' } };
+  await call(C + 'orga/meals', { essen, plan: { [day(30)]: ['abend'], [day(31)]: ['fruehstueck', 'mittag', 'abend'], [day(32)]: ['fruehstueck', 'mittag'] } }, T);
+  await call(C + 'orga/mealpolls', { signup: true, title: 'Mittag am Abreisetag', slots: [{ day: day(32), meal: 'mittag' }] }, T);
+  const slot = (await call(C + 'anmeldung')).data.mealQuestions[0].slots[0].id;
+  const nights = [day(30), day(31)];
+  const reg = (first: string, yes: boolean) => call(C + 'anmeldung', { email: first.toLowerCase() + '@example.org', inviteOk: false,
+    persons: [{ firstName: first, lastName: 'Nacht', stay: 'night', gender: 'w', days: nights, mealAnswers: { [slot]: yes } }] });
+  expect((await reg('Nora', true)).status).toBe(201);
+  expect((await reg('Olga', false)).status).toBe(201);
+  const con = await DB.prepare("SELECT * FROM cons WHERE slug = 'essen-plan'").first();
+  const meals = async (first: string) => {
+    const id = crypto.randomUUID();
+    await DB.prepare("INSERT INTO people (id, con_id, name, name_key, nickname, pin_hash, pin_salt, created_ms) VALUES (?, ?, ?, ?, '', 'x', 'y', ?)").bind(id, con.id, first, first.toLowerCase(), Date.now()).run();
+    await DB.prepare('UPDATE registrants SET person_id = ? WHERE first_name = ? AND con_id = ?').bind(id, first, con.id).run();
+    return (await planOf(env as any, con, id)).filter(i => i.kind === 'meal').map(i => i.uid.slice(2));
+  };
+  const all = [day(30) + '-abend', day(31) + '-fruehstueck', day(31) + '-mittag', day(31) + '-abend', day(32) + '-fruehstueck'];
+  expect(await meals('Nora')).toEqual([...all, day(32) + '-mittag']); // vorher: nur das Mittag am Abreisetag
+  expect(await meals('Olga')).toEqual(all);
+});
+

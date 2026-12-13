@@ -92,18 +92,14 @@ export async function planOf(env: Env, con: ConRow, personId: string): Promise<P
     const want = new Set<string>(); // "<Tag>|<Mahlzeit>"
     const { results: chosen } = await env.DB.prepare(`SELECT s.day, s.meal FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls m ON m.id = s.poll_id
        WHERE m.con_id = ? AND c.person_id = ?`).bind(con.id, personId).all<{ day: string; meal: string }>();
-    chosen.forEach(c => want.add(c.day + '|' + c.meal));
     // Anmeldung: Fragen bei der Anmeldung (Ja je Mahlzeit) bzw. „mit Essen“ an den Tagen, an denen die Person da ist
     const reg = await env.DB.prepare(`SELECT p.stay, p.days, p.meals, p.meal_answers FROM registrants p JOIN registrations g ON g.id = p.registration_id
        WHERE p.person_id = ? AND p.con_id = ? AND g.status = 'confirmed'`).bind(personId, con.id).first<{ stay: 'day' | 'night'; days: string; meals: number; meal_answers: string }>();
     if (reg) {
       let answers: Record<string, boolean> = {};
       try { answers = JSON.parse(reg.meal_answers || '{}'); } catch { /* leer */ }
-      const yes = Object.keys(answers).filter(k => answers[k] === true);
-      if (Object.keys(answers).length) { // bei der Anmeldung gefragt: nur die Mahlzeiten mit „Ja“ (alle „Nein“ = keine)
-        const { results } = await env.DB.prepare(`SELECT s.id, s.day, s.meal FROM meal_slots s JOIN meal_polls m ON m.id = s.poll_id WHERE m.con_id = ? AND m.signup = 1`).bind(con.id).all<{ id: string; day: string; meal: string }>();
-        results.filter(s => yes.includes(s.id)).forEach(s => want.add(s.day + '|' + s.meal));
-      } else if (mods.anmeldung) {
+      // „mit Essen“ an den Tagen, an denen die Person da ist (je nach Regel der Anmeldung)
+      if (mods.anmeldung) {
         const rule = mealRule(await loadRegSettings(env, con), reg.stay);
         if (rule === 'required' || (rule === 'optional' && reg.meals)) {
           let days: string[] = [];
@@ -111,7 +107,17 @@ export async function planOf(env: Env, con: ConRow, personId: string): Promise<P
           for (const d of presentDays({ stay: reg.stay, days })) for (const k of Object.keys(MEAL_LABEL)) want.add(d + '|' + k);
         }
       }
+      // Fragen bei der Anmeldung (z. B. „Mittagessen am Abreisetag?“) ergänzen das: Ja nimmt die Mahlzeit dazu, Nein nimmt sie heraus
+      if (Object.keys(answers).length) {
+        const { results } = await env.DB.prepare(`SELECT s.id, s.day, s.meal FROM meal_slots s JOIN meal_polls m ON m.id = s.poll_id WHERE m.con_id = ? AND m.signup = 1`).bind(con.id).all<{ id: string; day: string; meal: string }>();
+        for (const s of results) {
+          const keys = s.meal === 'ganztag' ? Object.keys(MEAL_LABEL).map(k => s.day + '|' + k) : [s.day + '|' + s.meal];
+          if (answers[s.id] === true) want.add(s.day + '|' + s.meal);
+          else if (answers[s.id] === false) keys.forEach(k => want.delete(k));
+        }
+      }
     }
+    chosen.forEach(c => want.add(c.day + '|' + c.meal)); // Essensabfragen auf der Pinnwand zuletzt: die eigene Auswahl dort gilt
     for (const key of want) {
       const [date, meal] = key.split('|');
       const meals = meal === 'ganztag' ? Object.keys(MEAL_LABEL) : [meal];

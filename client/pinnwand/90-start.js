@@ -7,7 +7,8 @@
     // Schnittstelle zum Server
     backend, call, auth,
     // Zustand (nur lesen)
-    get tables(){ return tables; }, get dayKeys(){ return dayKeys; }, // Con-Tage kommen erst mit dem ersten Abruf (vorher Do–So) get INFOS(){ return INFOS; }, get conOver(){ return conOver; }, get adminKey(){ return adminKey; },
+    get tables(){ return tables; }, get INFOS(){ return INFOS; }, get conOver(){ return conOver; }, get adminKey(){ return adminKey; },
+    get dayKeys(){ return dayKeys; }, // Con-Tage kommen erst mit dem ersten Abruf (vorher Do–So)
     closedBoard, nameMode, modOn, free, endOf, whereOf, anyOpen,
     // Aktionen des Kerns
     render, refresh, forceRefresh: () => { lastJson = ''; return refresh(); }, focusTable, openNew, renderMsgHint, updateGameList,
