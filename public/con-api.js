@@ -25,6 +25,8 @@ window.createConBackend = function (slug, opts) {
   let last = null; // letzte vollständige Pinnwand (neues Format)
   /** Modul bei dieser Con an? (Pinnwand-Daten; vor dem ersten Laden: an) */
   const mod = id => !(last && last.con && last.con.modules && last.con.modules[id] === false);
+  /** Favoriten geändert (Stern, „Will ich spielen“, Wunsch): die Pinnwand lädt ihren Stand neu. */
+  const favsChanged = () => { try { window.dispatchEvent(new CustomEvent('cv-favs')); } catch (_) { /* egal */ } };
   let chatUnreadMap = {}, chatTotalMap = {}, mealDone = new Set(), mealDoneLoaded = false, mealReg = [];
   let lastRev = null, seenCache = null, marketUnread = 0, dmUnread = 0, pushed = false, lastFetch = 0, seenSig = null, msgStamp = null;
 
@@ -347,8 +349,8 @@ window.createConBackend = function (slug, opts) {
     async listGames() { if (!mod('spiele')) { gameHeat = {}; gameWishes = []; return []; } const d = await get('games'); gameHeat = d.interest || {}; gameWishes = (d.wishes || []).map(w => ({ ...w, mine: myIds().has(w.personId) })); return d.games.map(g => ({ ...g, mine: myIds().has(g.personId) })); },
     /** Wunschspiele (noch von niemandem mitgebracht) – Stand vom letzten listGames(). */
     gameWishes: () => gameWishes,
-    async addWish(personId, title) { const p = Object.values(people).find(x => x.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('games/wish', { title }, { person: p.token }); },
-    async deleteWish(title, personId) { const p = Object.values(people).find(x => x.id === personId); return post('games/wish/delete', { title }, { person: p ? p.token : undefined }); },
+    async addWish(personId, title) { const p = Object.values(people).find(x => x.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('games/wish', { title }, { person: p.token }).then(r => { favsChanged(); return r; }); },
+    async deleteWish(title, personId) { const p = Object.values(people).find(x => x.id === personId); return post('games/wish/delete', { title }, { person: p ? p.token : undefined }).then(r => { favsChanged(); return r; }); },
     /** Interesse je Spieltitel (Schlüssel wie gameKey) – Stand vom letzten listGames(). */
     gameHeat: () => gameHeat,
     /** Darf eine meiner Personen Interesse zeigen? Erste berechtigte gewinnt (sonst der Grund der ersten). */
@@ -369,7 +371,21 @@ window.createConBackend = function (slug, opts) {
     async setGameInterest(personId, title, on) {
       const p = Object.values(people).find(x => x.id === personId);
       if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.');
-      return post('games/interest', { title, on }, { person: p.token });
+      const r = await post('games/interest', { title, on }, { person: p.token }); favsChanged(); return r;
+    },
+    /** Stern am Spielnamen (Tischkarte): „Will ich spielen“ bzw. neues Wunschspiel. */
+    async setFavorite(personId, title, on) {
+      const p = Object.values(people).find(x => x.id === personId);
+      if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.');
+      const r = await post('games/favorit', { title, on }, { person: p.token }); favsChanged(); return r;
+    },
+    /** Benachrichtigungen je Person (Favoriten, Erinnerung) – gelesen von der ersten, gespeichert für alle Personen auf dem Gerät. */
+    async notifyPrefs() { const p = Object.values(people)[0]; if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return get('push/einstellungen', { person: p.token }); },
+    async setNotifyPrefs(prefs) {
+      let ok = null, err = null;
+      for (const p of Object.values(people)) { try { ok = await post('push/einstellungen', prefs, { person: p.token, bearer: '' }); } catch (e) { err = err || e; } }
+      if (!ok) throw err || new Error('Bitte zuerst mit Name und PIN anmelden.');
+      return ok;
     },
     async addGame(name, title, lendable, note) { const p = people[nameKey(name)]; if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('games', { title, lendable, note }, { person: p.token }); },
     async updateGame(id, personId, title, lendable, note) { const p = Object.values(people).find(x => x.id === personId); return post('games/' + id + '/update', { title, lendable, note }, { person: p ? p.token : undefined }); },

@@ -4093,5 +4093,22 @@
 "Dieses Spiel bringt niemand mit – merken geht nur bei mitgebrachten Spielen.": "Nobody is bringing this game – you can only mark games that someone brings.",
 "⭐ Neuer Tisch: {*}": "⭐ New table: {*}",
 "⭐ Platz frei: {*}": "⭐ Place free: {*}",
-"⏰ In {*} Min.: {*}": "⏰ In {*} min: {*}"
+"⏰ In {*} Min.: {*}": "⏰ In {*} min: {*}",
+"Nicht mehr merken:": "Unmark:",
+"Als Favorit merken:": "Mark as favourite:",
+"Favorit – nicht mehr merken": "Favourite – unmark",
+"Als Favorit merken": "Mark as favourite",
+"Nicht mehr gemerkt.": "No longer marked.",
+"⭐ Gemerkt – und als Wunschspiel eingetragen. Benachrichtigungen dazu unter „Anmelden & Benachrichtigungen“.": "⭐ Marked – and added as a wished-for game. Notifications for it under “Sign in & notifications”.",
+"⭐ Gemerkt. Benachrichtigungen dazu unter „Anmelden & Benachrichtigungen“.": "⭐ Marked. Notifications for it under “Sign in & notifications”.",
+"⭐ Gemerkt – und als Wunschspiel eingetragen.": "⭐ Marked – and added as a wished-for game.",
+"⭐ Gemerkt.": "⭐ Marked.",
+"Außerdem benachrichtigen:": "Also notify me:",
+"Neuer Tisch mit einem meiner Favoriten ★": "New table with one of my favourites ★",
+"Platz frei an einem Tisch mit Favorit": "Place free at a table with a favourite",
+"Keine Erinnerung": "No reminder",
+"30 Minuten vor eigenen Partien": "30 minutes before my games",
+"60 Minuten vor eigenen Partien": "60 minutes before my games",
+"Erinnerung": "Reminder",
+"Gilt für alle, die auf diesem Gerät angemeldet sind. Nachrücken, Mitteilungen der Orga und Essensabfragen kommen immer.": "Applies to everyone signed in on this device. Moving up, announcements from the organisers and meal polls always come."
 }

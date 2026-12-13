@@ -361,6 +361,64 @@
     const yes = await confirmDialog('Benachrichtigungen einschalten?', why + (iosTab ? '\n\nAuf dem iPhone geht das nur in der App auf dem Home-Bildschirm.' : '') + '\n\nÄndern kannst du das jederzeit unter „Anmelden & Benachrichtigungen“.', iosTab ? 'Zeig mir, wie' : 'Einschalten', false, 'Nicht jetzt');
     if (yes) enablePush(); else if (!iosTab) { ls.set(KEY_PUSH, 'off'); renderPushHint(); }
   }
+  /* ---------- Favoriten: Stern am Spielnamen (= „Will ich spielen“ bzw. Wunschspiel), Modul „Mitgebrachte Spiele“ ---------- */
+  let favs = null, favLoading = null, favWho = '';
+  const favsOn = () => modOn('spiele') && backend.myPeople().length > 0;
+  async function loadFavs(force){
+    const who = backend.myPeople().map(p => p.id).sort().join(',');
+    if (!favsOn()) { favs = null; favWho = ''; return false; }
+    if (favs && !force && who === favWho) return false;
+    if (!favLoading) favLoading = backend.myGameInterest().then(m => { favs = m; favWho = who; }).catch(() => {}).finally(() => { favLoading = null; });
+    await favLoading; return true;
+  }
+  window.addEventListener('cv-favs', () => { loadFavs(true).then(ch => { if (ch && !anyOpen()) render(); }); });
+  function favStar(title){
+    const k = gameKey(title), on = !!(favs && favs.keys.has(k));
+    const b = el('button', 'fav-star'); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', (on ? 'Nicht mehr merken: ' : 'Als Favorit merken: ') + title); b.title = on ? 'Favorit – nicht mehr merken' : 'Als Favorit merken';
+    b.textContent = on ? '★' : '☆';
+    b.addEventListener('click', async e => {
+      e.stopPropagation();
+      if (!favs) await loadFavs(true);
+      if (!favs || !favs.allowed) { toast(favs ? favs.why : 'Bitte zuerst mit Name und PIN anmelden.', true, 8000); return; }
+      b.disabled = true;
+      try {
+        const r = await backend.setFavorite(favs.personId, title, !on);
+        if (r.on) favs.keys.add(k); else favs.keys.delete(k);
+        const first = r.on && !ls.get(KP + 'favHint'); if (first) ls.set(KP + 'favHint', '1');
+        if (!r.on) toast('Nicht mehr gemerkt.');
+        else if (first) toast(r.wished ? '⭐ Gemerkt – und als Wunschspiel eingetragen. Benachrichtigungen dazu unter „Anmelden & Benachrichtigungen“.' : '⭐ Gemerkt. Benachrichtigungen dazu unter „Anmelden & Benachrichtigungen“.', false, 8000);
+        else toast(r.wished ? '⭐ Gemerkt – und als Wunschspiel eingetragen.' : '⭐ Gemerkt.');
+        render();
+      } catch (err) { toast(err.message, true, 7000); b.disabled = false; }
+    });
+    return b;
+  }
+
+  /* Was soll außerdem kommen? Favoriten (neuer Tisch, Platz frei) und Erinnerung vor eigenen Partien – Standard aus. */
+  async function renderPushPrefs(on){
+    let box = $('push-prefs');
+    if (!box) { box = el('div', 'np-box'); box.id = 'push-prefs'; $('push-actions').after(box); }
+    box.replaceChildren(); if (!on) return;
+    let p; try { p = await backend.notifyPrefs(); } catch (_) { return; }
+    const save = async ch => {
+      Object.assign(p, ch);
+      try { await backend.setNotifyPrefs({ favNew: p.favNew, favFree: p.favFree, remindMin: p.remindMin }); toast('Gespeichert.'); }
+      catch (e) { toast(e.message, true); }
+    };
+    box.append(el('p', 'np-h', 'Außerdem benachrichtigen:'));
+    const chk = (key, label) => {
+      const l = el('label', 'np-row'), c = el('input'); c.type = 'checkbox'; c.checked = !!p[key];
+      c.addEventListener('change', () => save({ [key]: c.checked })); l.append(c, el('span', null, label)); box.append(l);
+    };
+    if (p.favorites) { chk('favNew', 'Neuer Tisch mit einem meiner Favoriten ★'); chk('favFree', 'Platz frei an einem Tisch mit Favorit'); }
+    const row = el('label', 'np-row np-sel'), s = el('select');
+    [['0', 'Keine Erinnerung'], ['30', '30 Minuten vor eigenen Partien'], ['60', '60 Minuten vor eigenen Partien']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.append(o); });
+    s.value = String(p.remindMin || 0); s.addEventListener('change', () => save({ remindMin: Number(s.value) }));
+    row.append(el('span', null, 'Erinnerung'), s); box.append(row);
+    box.append(el('p', 'help', 'Gilt für alle, die auf diesem Gerät angemeldet sind. Nachrücken, Mitteilungen der Orga und Essensabfragen kommen immer.'));
+  }
+
   /* Benachrichtigungen im Dialog „Wiedererkennung & PIN“: Zustand, Einschalten, Test, Ausschalten – jederzeit erreichbar */
   async function renderPushSec(){
     const sec = $('push-sec'), st = $('push-state'), acts = $('push-actions');
@@ -372,8 +430,8 @@
     let sub = null; try { sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); } catch (_) {}
     const on = sub && Notification.permission === 'granted';
     const b = (t, cls, fn) => { const x = el('button', 'btn btn-sm ' + cls, t); x.type = 'button'; x.addEventListener('click', () => fn(x)); acts.append(x); return x; };
-    if (!on) { say('Aus. Einschalten, um zu erfahren, wenn du nachrückst oder die Orga etwas mitteilt.'); b('Einschalten', 'btn-primary', () => enablePush()); return; }
-    say('An auf diesem Gerät.');
+    if (!on) { say('Aus. Einschalten, um zu erfahren, wenn du nachrückst oder die Orga etwas mitteilt.'); b('Einschalten', 'btn-primary', () => enablePush()); renderPushPrefs(false); return; }
+    say('An auf diesem Gerät.'); renderPushPrefs(true);
     b('Test senden', 'btn-soft', async x => {
       x.disabled = true;
       try {
@@ -677,7 +735,8 @@
     if (isQuizName(t.spiel)) top.append(el('span','badge quiz','🍻 Quiz'));
     if (isBotcName(t.spiel)) top.append(el('span','badge botc','🩸 Clocktower'));
 
-    const title = noTr(el('h3','game', t.spiel));
+    const title = el('div', 'game-row'); title.append(noTr(el('h3','game', t.spiel)));
+    if (!arch && favsOn()) title.append(favStar(t.spiel));
     const meta = el('div','meta');
     // Startzeit hervorgehoben (Farbschema, fett), Dauer normal dahinter
     const s1 = el('span', 'start');
@@ -895,7 +954,7 @@
       if (json !== lastJson || first) { if (!first) planBoardChanged(); lastJson = json; tables = data; lunch = lun; updateGameList(); if (!anyOpen()) render(); else { pendingRender = true; if ($('groupmodal').open) renderGroups(); } }
       if (archiveMode && !archiveLoading) loadArchive();
       if (paramsDone) syncAddress(); // erst nach Übernahme der neuen Daten
-      syncPins(); syncPush();
+      syncPins(); syncPush(); loadFavs().then(ch => { if (ch && !anyOpen()) render(); });
       $('status').classList.remove('err');
       $('status-txt').textContent = 'Aktualisiert '+fmtClock(Date.now());
       loadModules(); // Zugang bestätigt: eingeschaltete Module nachladen

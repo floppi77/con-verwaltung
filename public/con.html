@@ -363,6 +363,13 @@
     .gm-heat.h5{background:#c92a2a;color:#fff;border-color:transparent}
     .gm-want{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:650;cursor:pointer}
     .gm-want[aria-pressed=true]{background:#e8590c;border-color:#e8590c;color:#fff}
+    /* Stern (Favorit) an der Tischkarte und Benachrichtigungs-Einstellungen */
+    .game-row{display:flex;align-items:flex-start;gap:8px}.game-row .game{flex:1;min-width:0}
+    .fav-star{flex:none;width:40px;height:40px;margin:-6px -6px 0 0;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}
+    .fav-star:hover{background:rgba(127,127,127,.14)}.fav-star[aria-pressed=true]{color:#e8590c}.fav-star:disabled{opacity:.5}
+    .np-box{display:grid;gap:6px;margin-top:12px}.np-box:empty{display:none}.np-h{margin:4px 0 0;font-weight:700;font-size:14px}
+    .np-row{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}.np-row input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:var(--brand)}
+    .np-sel select{flex:1;min-height:40px}
     .gm-legend{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-left:4px}
     .gm-legend i{display:inline-block;width:12px;height:12px;border-radius:3px}
     @media (max-width:520px){.gm-want .gm-want-t{display:none}.gm-want{padding:6px 10px}}
