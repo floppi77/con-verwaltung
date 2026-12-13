@@ -4245,5 +4245,19 @@
 "Vergleich": "Comparison",
 "Die letzten sechs Cons nebeneinander, älteste links. „–“: dieser Teil wurde nicht gesichert.": "The last six cons side by side, oldest on the left. “–”: this part was not saved.",
 "Als CSV (Excel)": "As CSV (Excel)",
-"läuft noch": "still running"
+"läuft noch": "still running",
+"Auf den Stand vor dieser Änderung zurücksetzen?\n\n{*} ({*})\nBetrifft: {*}": "Reset to the state before this change?\n\n{*} ({*})\nAffects: {*}",
+"Wiederhergestellt am {*}": "Restored on {*}",
+"Betrifft: {*}": "Affects: {*}",
+"Setzt zurück …": "Restoring …",
+"Wiederherstellen": "Restore",
+"Geänderte Einstellungen der Con: Zeitraum, Name und Aussehen, Module, Anmeldung, Essensplan, Räume und Tische, Schnellauswahl. „Wiederherstellen“ setzt genau das zurück, was bei diesem Eintrag geändert wurde – auch ein Wiederherstellen lässt sich so wieder zurücknehmen.": "Changed settings of the con: dates, name and look, modules, registration, meal plan, rooms and tables, quick picks. “Restore” resets exactly what was changed in that entry – and a restore can itself be taken back the same way.",
+"Nicht rückgängig zu machen: verschickte Mails und Push-Nachrichten, gelöschte Daten, Zahlungen sowie Änderungen an Anmeldungen und Personen. Die stehen nur im Protokoll (für Admins).": "Cannot be undone: sent mails and push messages, deleted data, payments, and changes to registrations and people. These only appear in the log (for admins).",
+"Noch keine geänderten Einstellungen.": "No changed settings yet.",
+"Änderungshistorie": "Change history",
+"Geänderte Einstellungen ansehen und wiederherstellen": "View and restore changed settings",
+"Zeitraum, Aussehen, Module, Änderungshistorie": "Dates, look, modules, change history",
+"Diesen Eintrag gibt es nicht (mehr).": "This entry no longer exists.",
+"Seitdem wurde schon wieder geändert: {*}. Trotzdem auf den Stand vor dieser Änderung zurücksetzen?": "Changed again since then: {*}. Reset to the state before this change anyway?",
+"Ansprechpersonen (Aushang)": "Contact people (notice)"
 }

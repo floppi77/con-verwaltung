@@ -167,7 +167,7 @@ def build():
              'send a <b>test email</b> first, then save. Emails go out in the language set for everyone.')
     y = step(y, 7, 'Set up the con',
              'In Management under <b>Con</b>: <b>Modules</b> (what the con uses – e.g. board only or registration only; default: everything), <b>Period</b>, <b>Name &amp; appearance</b> (colour scheme, logo, favicon); under <b>Food</b> the <b>meal plan</b> (for self-catering: cook / order / everyone for themselves per meal; shopping lists under Cooking &amp; shopping, 20 recipe templates with allergens under Recipe collection); '
-             'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields) and <b>Quick picks</b> (pub quiz, Clocktower, filler games, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password). '
+             'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields) and <b>Quick picks</b> (pub quiz, Clocktower, filler games, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password). Changed something by mistake? <b>Con › Change history</b> restores any changed setting. '
              'On the start page set the status (menu with the three dots on the con): <b>draft</b> is seen only by admin and organisers, <b>active</b> by everyone; after the con <b>“Archive”</b> – '
              'then it is listed under <b>“Archived cons”</b> to look back at. On the board, the admin bar leads back with <b>“Start page”</b>.')
     y = step(y, 8, 'Open registration (if you use it)',

@@ -1,0 +1,139 @@
+import type { Env } from '../../env';
+import { type ConRow, bump, requireOrga } from '../../con';
+import { ApiError, json, readBody } from '../../http';
+import { CON_LABELS, restorePlaces } from '../../orga';
+import { REG_LABELS } from '../anmeldung/registration';
+import { DEMO_BLOCKED_MSG, isDemo } from '../../demo/demo-basis';
+
+/**
+ * Änderungshistorie mit „Wiederherstellen“ (Plan 10). Für Einstellungen – nie für Anmeldungen oder Personen – merkt sich das
+ * Protokoll den Stand vor und nach einer Änderung, aber nur die Teile, die sich geändert haben (z. B. nur der Essensplan).
+ * „Wiederherstellen“ schreibt genau diese Teile zurück. Hat sie seitdem jemand anders geändert, fragt die App erst nach.
+ * Sehen und nutzen: Admins und Orga-Links der Con (Verwaltung › Admin › Änderungshistorie).
+ */
+export type UndoKind = 'con' | 'reg' | 'places';
+type State = Record<string, unknown>;
+export interface Undo { kind: UndoKind; before: State; after: State }
+
+const CON_COLS = ['name', 'subtitle', 'first_day', 'last_day', 'start_time', 'end_time'] as const;
+const SECRET = /pass|secret|token|code|key|hash|salt|smtp|api/i;
+/** Marker für „gab es vorher nicht“ (Einstellung fehlte) – beim Wiederherstellen wird sie entfernt. */
+const ABSENT = { $absent: true };
+const isAbsent = (v: unknown) => !!v && typeof v === 'object' && (v as Record<string, unknown>).$absent === true;
+/** Vergleich unabhängig von der Reihenfolge der Schlüssel (Speichern baut Einstellungen teils neu zusammen). */
+const stable = (v: unknown): string => JSON.stringify(v, (_k, x) => x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map(k => [k, (x as Record<string, unknown>)[k]])) : x) ?? 'undefined';
+const parse = (s: string | null | undefined): Record<string, unknown> => { try { const v = JSON.parse(s || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+
+/** Jetziger Stand der Einstellungen einer Art, flach: „col.name“, „set.essen“, „reg.prices“, „rooms“, „spots“. */
+export async function readState(env: Env, conId: string, kind: UndoKind): Promise<State> {
+  const out: State = {};
+  if (kind === 'con') {
+    const r = await env.DB.prepare(`SELECT ${CON_COLS.join(', ')}, settings FROM cons WHERE id = ?`).bind(conId).first<Record<string, string>>();
+    if (!r) return out;
+    for (const c of CON_COLS) out['col.' + c] = r[c] ?? '';
+    for (const [k, v] of Object.entries(parse(r.settings))) if (!SECRET.test(k)) out['set.' + k] = v;
+  } else if (kind === 'reg') {
+    const r = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(conId).first<{ data: string }>();
+    for (const [k, v] of Object.entries(parse(r?.data))) if (!SECRET.test(k)) out['reg.' + k] = v;
+  } else {
+    // mit id: beim Wiederherstellen werden umbenannte Einträge zurückbenannt (Partien und Tische ziehen mit)
+    out.rooms = (await env.DB.prepare('SELECT id, name, hint FROM rooms WHERE con_id = ? ORDER BY sort, name').bind(conId).all<{ id: string; name: string; hint: string }>()).results
+      .map(r => ({ id: r.id, name: r.name, hint: r.hint }));
+    out.spots = (await env.DB.prepare('SELECT id, name, hint, room FROM table_spots WHERE con_id = ? ORDER BY sort, name').bind(conId).all<{ id: string; name: string; hint: string; room: string }>()).results
+      .map(r => ({ id: r.id, name: r.name, hint: r.hint, room: r.room }));
+  }
+  return out;
+}
+
+/** Nur die geänderten Teile (vorher/nachher); null = nichts geändert. */
+export function diffState(kind: UndoKind, a: State, b: State): Undo | null {
+  const before: State = {}, after: State = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (stable(a[k]) === stable(b[k])) continue;
+    before[k] = k in a ? a[k] : ABSENT;
+    after[k] = k in b ? b[k] : ABSENT;
+  }
+  return Object.keys(before).length ? { kind, before, after } : null;
+}
+
+/** Teile zurückschreiben (Werte aus „vorher“ bzw. dem jetzigen Stand beim Rückgängig-Rückgängig). */
+async function writeState(env: Env, conId: string, kind: UndoKind, part: State) {
+  const stmts: D1PreparedStatement[] = [];
+  if (kind === 'con') {
+    const r = await env.DB.prepare('SELECT settings FROM cons WHERE id = ?').bind(conId).first<{ settings: string }>();
+    const s = parse(r?.settings), cols: string[] = [], vals: unknown[] = [];
+    for (const [k, v] of Object.entries(part)) {
+      if (k.startsWith('col.') && (CON_COLS as readonly string[]).includes(k.slice(4))) { cols.push(k.slice(4) + ' = ?'); vals.push(isAbsent(v) ? '' : v); }
+      else if (k.startsWith('set.')) { if (isAbsent(v)) delete s[k.slice(4)]; else s[k.slice(4)] = v; }
+    }
+    stmts.push(env.DB.prepare(`UPDATE cons SET ${[...cols, 'settings = ?'].join(', ')} WHERE id = ?`).bind(...vals, JSON.stringify(s), conId));
+  } else if (kind === 'reg') {
+    const r = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(conId).first<{ data: string }>();
+    const d = parse(r?.data);
+    for (const [k, v] of Object.entries(part)) if (k.startsWith('reg.')) { if (isAbsent(v)) delete d[k.slice(4)]; else d[k.slice(4)] = v; }
+    stmts.push(env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms')
+      .bind(conId, JSON.stringify(d), Date.now()));
+  } else {
+    const con = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(conId).first<ConRow>();
+    if (!con) return;
+    const list = (v: unknown) => (Array.isArray(v) ? v : []) as { id?: string; name: string; hint?: string; room?: string }[];
+    if ('rooms' in part) await restorePlaces(env, con, 'rooms', list(part.rooms));
+    if ('spots' in part) await restorePlaces(env, con, 'spots', list(part.spots));
+    return; // zählt rev selbst hoch
+  }
+  stmts.push(bump(env, conId));
+  await env.DB.batch(stmts);
+}
+
+/** Bezeichnung eines Teils für Rückfragen und die Anzeige. */
+const LABEL: Record<string, string> = {
+  'col.name': 'Name der Con', 'col.subtitle': 'Untertitel', 'col.first_day': 'Erster Tag', 'col.last_day': 'Letzter Tag', 'col.start_time': 'Beginn', 'col.end_time': 'Ende',
+  'set.essen': 'Essenszeiten', 'set.mealPlan': 'Essensplan', 'set.menu': 'Speiseplan', 'set.modules': 'Module', 'set.quickPicks': 'Schnellauswahl',
+  'set.tableFields': 'Felder beim Tisch eröffnen', 'set.look': 'Aussehen', 'set.boardClosed': 'Pinnwand nur für Angemeldete', 'set.printContact': 'Ansprechpersonen (Aushang)', rooms: 'Raumliste', spots: 'Tischliste',
+};
+const REG_PART: Record<string, string> = { meals: 'Verpflegung', prices: 'Preise', tariffs: 'Tarife', admission: 'Zusage', questions: 'Eigene Fragen', texts: 'Texte', mails: 'Mailtexte' };
+/** Bezeichnung wie in der Verwaltung; unbekannte Einstellungen allgemein (nie interne Schlüssel zeigen). */
+export const partLabel = (k: string) => LABEL[k]
+  || (k.startsWith('reg.') ? 'Anmeldung: ' + (REG_PART[k.slice(4)] || REG_LABELS[k.slice(4)] || 'weitere Einstellung') : '')
+  || (k.startsWith('set.') ? CON_LABELS[k.slice(4)] || 'Weitere Einstellung' : k);
+
+/** GET orga/historie: Einstellungsänderungen dieser Con mit „Wiederherstellen“ (Admins und Orga-Links). */
+export async function listHistory(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const rows = (await env.DB.prepare(`SELECT id, ms, actor_kind, actor, area, action, detail, undo, restored_ms FROM audit_log
+      WHERE con_id = ? AND undo IS NOT NULL ORDER BY id DESC LIMIT 200`).bind(con.id)
+    .all<{ id: number; ms: number; actor_kind: string; actor: string; area: string; action: string; detail: string; undo: string; restored_ms: number | null }>()).results;
+  return json({ entries: rows.map(r => {
+    const u = parse(r.undo) as unknown as Undo;
+    return { id: r.id, ms: r.ms, actor: r.actor, actorKind: r.actor_kind, area: r.area, action: r.action, detail: r.detail, restoredMs: r.restored_ms,
+      parts: [...new Set(Object.keys(u.before || {}).map(partLabel))] };
+  }) });
+}
+
+/** POST orga/historie/wiederherstellen {id, force}: Teile auf „vorher“ zurücksetzen; geändert seitdem → 409 mit Rückfrage. */
+export async function restoreHistory(req: Request, env: Env, con: ConRow, log: (u: Undo, action: string) => Promise<void>) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req), id = Number(b.id);
+  const r = await env.DB.prepare('SELECT id, ms, action, undo FROM audit_log WHERE id = ? AND con_id = ? AND undo IS NOT NULL').bind(id, con.id)
+    .first<{ id: number; ms: number; action: string; undo: string }>();
+  if (!r) throw new ApiError(404, 'Diesen Eintrag gibt es nicht (mehr).');
+  const u = parse(r.undo) as unknown as Undo, now = await readState(env, con.id, u.kind);
+  // Demo: Module umschalten ist dort gesperrt – auch nicht über den Umweg Wiederherstellen
+  if (isDemo(env) && 'set.modules' in u.before) throw new ApiError(403, DEMO_BLOCKED_MSG, { demo: true });
+  const keys = Object.keys(u.before);
+  const changed = keys.filter(k => stable(k in now ? now[k] : ABSENT) !== stable(u.after[k]));
+  if (changed.length && b.force !== true) {
+    const parts = [...new Set(changed.map(partLabel))];
+    return json({ error: 'Seitdem wurde schon wieder geändert: ' + parts.join(', ') + '. Trotzdem auf den Stand vor dieser Änderung zurücksetzen?', conflict: true, parts }, 409);
+  }
+  // Zielstand: „gab es nicht“ heißt weglassen – daraus der Eintrag fürs Protokoll (selbst wieder rückgängig zu machen)
+  const target: State = { ...now };
+  for (const k of keys) { if (isAbsent(u.before[k])) delete target[k]; else target[k] = u.before[k]; }
+  const back = diffState(u.kind, now, target);
+  await writeState(env, con.id, u.kind, u.before);
+  await env.DB.prepare('UPDATE audit_log SET restored_ms = ? WHERE id = ?').bind(Date.now(), r.id).run();
+  const when = new Date(r.ms).toLocaleString('de-DE', { timeZone: con.time_zone, day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  if (back) await log(back, 'Wiederhergestellt: ' + r.action + ' (vom ' + when + ')');
+  return json({ ok: true });
+}

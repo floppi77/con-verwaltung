@@ -5,6 +5,9 @@ import type { MailCfg } from '../mailsend';
  * Demo-Modus – Grundlagen ohne weitere Abhängigkeiten (Mailversand und Modul nutzen sie).
  * Eingeschaltet nur über das Cloudflare-Secret DEMO_MODE auf der Demo-Instanz. Auf allen anderen Instanzen ist nichts davon aktiv.
  */
+/** Antwort auf gesperrte Aktionen in der Demo. */
+export const DEMO_BLOCKED_MSG = 'Das geht in der Demo nicht – hier soll nichts kaputtgehen. In deiner eigenen Con-Verwaltung funktioniert es.';
+
 export const isDemo = (env: Env) => /^(1|an|ja|true|on)$/i.test(String(env.DEMO_MODE ?? '').trim());
 
 /** Versandweg im Demo-Modus: die App hält den Versand für eingerichtet, verschickt wird aber nichts (siehe demoOutbox). */

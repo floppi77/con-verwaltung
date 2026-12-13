@@ -147,7 +147,8 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
 
   // Räume, Tische, Partien (jede Partie an einem freien Tisch)
   const ROOMS = ['Saal', 'Kaminzimmer', 'Wintergarten'], SPOTS = ['1', '2', '3', '4', '5', '6', 'Großer Tisch'];
-  ROOMS.forEach((r, i) => add('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)', id(), C, r, nameKey(r), i === 2 ? 'ruhig' : '', i));
+  const roomIds = ROOMS.map(() => id());
+  ROOMS.forEach((r, i) => add('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)', roomIds[i], C, r, nameKey(r), i === 2 ? 'ruhig' : '', i));
   // Raum je Tisch (Raumübersicht): Saal 1, 2 und der große Tisch, Kaminzimmer 3 und 4, Wintergarten 5 und 6
   const SPOT_ROOM: Record<string, string> = { '1': 'Saal', '2': 'Saal', 'Großer Tisch': 'Saal', '3': 'Kaminzimmer', '4': 'Kaminzimmer', '5': 'Wintergarten', '6': 'Wintergarten' };
   SPOTS.forEach((s, i) => add('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room) VALUES (?, ?, ?, ?, ?, ?, ?)', id(), C, s, nameKey(s), s === 'Großer Tisch' ? 'bis 8 Personen' : '', i, SPOT_ROOM[s]));
@@ -282,6 +283,18 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
           { game: 'Cascadia', tables: n(7), players: n(17), want: 4 }, { game: 'Ark Nova', tables: n(5), players: n(12), want: 9 }, { game: 'Splendor', tables: n(6), players: n(14), want: '<3' }],
         waitlist: { joined: n(38), promoted: n(21), longest: 5 } }), ms, ms);
   };
+  // Änderungshistorie (Verwaltung › Con › Änderungshistorie): drei Einstellungen mit Vorher/Nachher – „nachher“ ist der jetzige Stand,
+  // „Wiederherstellen“ geht also ohne Rückfrage
+  const hist = (hAgo: number, kind: string, actor: string, area: string, action: string, detail: string, before: object, after: object) =>
+    add(`INSERT INTO audit_log (ms, actor_kind, actor, con_id, con_name, area, action, detail, undo) VALUES (?, ?, ?, ?, 'Demo-Con', ?, ?, ?, ?)`,
+      now - hAgo * 3600e3, kind, actor, C, area, action, detail, JSON.stringify({ kind: area === 'Pinnwand' ? 'places' : 'con', before, after }));
+  hist(50, 'orga', 'Orga-Link „Theke“', 'Con', 'Con-Einstellungen gespeichert', 'Untertitel: „Zum Ausprobieren“ → „Zum Ausprobieren – wird jede Nacht zurückgesetzt“',
+    { 'col.subtitle': 'Zum Ausprobieren' }, { 'col.subtitle': 'Zum Ausprobieren – wird jede Nacht zurückgesetzt' });
+  const rooms = (hint3: string) => ROOMS.map((r, i) => ({ id: roomIds[i], name: r, hint: i === 2 ? hint3 : '' }));
+  hist(26, 'admin', 'mia', 'Pinnwand', 'Raumliste gespeichert', '', { rooms: rooms('') }, { rooms: rooms('ruhig') });
+  hist(3, 'orga', 'Orga-Link „Küche“', 'Con', 'Con-Einstellungen gespeichert', 'Ansprechpersonen (Aushang): „Mia oder Jonas“ → „Mia, Jonas oder Lea“',
+    { 'set.printContact': 'Mia oder Jonas' }, { 'set.printContact': 'Mia, Jonas oder Lea' });
+
   // passend zur Größe der Demo-Con: langsam gewachsen
   pastCon('demo-vorjahr', 'Demo-Con (Vorjahr)', 365, 0.36);
   pastCon('demo-vor-zwei-jahren', 'Demo-Con (vor zwei Jahren)', 730, 0.3);

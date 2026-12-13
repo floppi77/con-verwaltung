@@ -5,6 +5,7 @@ import { ApiError, json, readBody } from '../../http';
 import { sha256Hex } from '../../crypto';
 import { loadRegSettings } from '../anmeldung/registration';
 import { modulesOf } from '../../modulkatalog';
+import { type Undo, type UndoKind, diffState, listHistory, readState, restoreHistory } from './historie';
 
 /**
  * Modul „Protokoll“: Wer hat wann was geändert – Admins, Orga-Links und das System (zeitgesteuerte Mails, Archiv).
@@ -52,7 +53,7 @@ export function noteChanges(env: Env, old: Record<string, unknown>, neu: Record<
 
 /* ---------- Wer ---------- */
 interface Actor { kind: 'admin' | 'orga' | 'system'; name: string }
-async function actorOf(req: Request, env: Env): Promise<Actor | null> {
+export async function actorOf(req: Request, env: Env): Promise<Actor | null> {
   const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!t) return null;
   const r = await env.DB.prepare(`SELECT s.kind, s.label, a.username FROM sessions s
@@ -76,6 +77,8 @@ interface Rule {
   detail?: (c: Ctx) => string;
   /** auch ohne Sitzung mitschreiben (Einrichtung, Passwort mit Einrichtungscode, Admin-Einladung annehmen, Anmeldung) */
   open?: (c: Ctx) => string;
+  /** Einstellungen: Stand vorher/nachher merken, damit „Wiederherstellen“ geht (Änderungshistorie) */
+  undo?: UndoKind;
 }
 const yn = (v: unknown) => v ? 'ja' : 'nein';
 const euro = (c: unknown) => typeof c === 'number' ? (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €' : '';
@@ -112,7 +115,7 @@ const regFields = (b: B) => [
 
 const CON_RULES: Rule[] = [
   // Anmeldung
-  { re: /^orga\/anmeldung\/einstellungen$/, area: 'Anmeldung', action: 'Einstellungen der Anmeldung gespeichert' },
+  { re: /^orga\/anmeldung\/einstellungen$/, area: 'Anmeldung', action: 'Einstellungen der Anmeldung gespeichert', undo: 'reg' },
   { re: /^orga\/anmeldung\/entscheiden$/, area: 'Anmeldung', action: c => (c.b.decision === 'zusage' ? 'Zusage' : c.b.decision === 'warteliste' ? 'Warteliste' : 'Entscheidung') + ' für ' + (Array.isArray(c.b.ids) ? c.b.ids.length : 0) + ' Anmeldung(en)', detail: c => c.b.subject ? 'Betreff: ' + quote(c.b.subject) : '' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/delete$/, area: 'Anmeldung', target: regTarget, action: c => (c as any).t + ' gelöscht' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/mail$/, area: 'Anmeldung', target: regTarget, action: c => 'Mail an ' + (c as any).t, detail: c => c.b.subject ? 'Betreff: ' + quote(c.b.subject) : '' },
@@ -137,16 +140,16 @@ const CON_RULES: Rule[] = [
   { re: /^orga\/textbausteine\/loeschen$/, area: 'Textbausteine', action: 'Textbaustein gelöscht' },
   { re: /^orga\/textbausteine$/, area: 'Textbausteine', action: c => 'Textbaustein gespeichert' + (c.b.name ? ': ' + quote(c.b.name) : '') },
   // Pinnwand
-  { re: /^orga\/settings$/, area: 'Con', action: 'Con-Einstellungen gespeichert' },
-  { re: /^orga\/module$/, area: 'Module', action: 'Module geändert' },
-  { re: /^orga\/rooms$/, area: 'Pinnwand', action: 'Raumliste gespeichert' },
-  { re: /^orga\/tische$/, area: 'Pinnwand', action: 'Tischliste gespeichert' },
+  { re: /^orga\/settings$/, area: 'Con', action: 'Con-Einstellungen gespeichert', undo: 'con' },
+  { re: /^orga\/module$/, area: 'Module', action: 'Module geändert', undo: 'con' },
+  { re: /^orga\/rooms$/, area: 'Pinnwand', action: 'Raumliste gespeichert', undo: 'places' },
+  { re: /^orga\/tische$/, area: 'Pinnwand', action: 'Tischliste gespeichert', undo: 'places' },
   { re: /^orga\/messages\/delete$/, area: 'Pinnwand', action: 'Mitteilung gelöscht' },
   { re: /^orga\/messages$/, area: 'Pinnwand', action: c => 'Mitteilung ' + (c.b.id ? 'geändert' : 'veröffentlicht'), detail: c => c.b.title ? quote(c.b.title) : '' },
-  { re: /^orga\/meals$/, area: 'Con', action: 'Essensplan gespeichert' },
+  { re: /^orga\/meals$/, area: 'Con', action: 'Essensplan gespeichert', undo: 'con' },
   { re: /^orga\/mealpolls\/([0-9a-f-]{36})\/delete$/, area: 'Pinnwand', action: 'Essensabfrage gelöscht' },
   { re: /^orga\/mealpolls$/, area: 'Pinnwand', action: c => 'Essensabfrage ' + (c.b.id ? 'geändert' : 'angelegt') + (c.b.title ? ': ' + quote(c.b.title) : '') },
-  { re: /^orga\/schnellauswahl$/, area: 'Pinnwand', action: 'Schnellauswahl gespeichert' },
+  { re: /^orga\/schnellauswahl$/, area: 'Pinnwand', action: 'Schnellauswahl gespeichert', undo: 'con' },
   { re: /^orga\/people\/create$/, area: 'Pinnwand', action: c => 'Person angelegt' + (c.b.name ? ': ' + quote(c.b.name) : '') },
   { re: /^orga\/people\/([0-9a-f-]{36})\/(pin|rename|remove-pin|delete)$/, area: 'Pinnwand', target: boardTarget,
     action: c => (c as any).t + ': ' + ({ pin: 'PIN gesetzt', rename: 'umbenannt', 'remove-pin': 'PIN entfernt', delete: 'gelöscht' } as Record<string, string>)[c.m[2]] },
@@ -190,9 +193,10 @@ const API_RULES: Rule[] = [
 ];
 
 /* ---------- Schreiben ---------- */
-async function write(env: Env, e: { actor: Actor; con?: { id: string; name: string } | null; area: string; action: string; detail?: string }) {
-  await env.DB.prepare('INSERT INTO audit_log (ms, actor_kind, actor, con_id, con_name, area, action, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(Date.now(), e.actor.kind, e.actor.name.slice(0, 120), e.con?.id ?? null, e.con?.name ?? '', e.area, e.action.slice(0, 300), (e.detail || '').slice(0, 2000)).run();
+async function write(env: Env, e: { actor: Actor; con?: { id: string; name: string } | null; area: string; action: string; detail?: string; undo?: Undo | null }) {
+  await env.DB.prepare('INSERT INTO audit_log (ms, actor_kind, actor, con_id, con_name, area, action, detail, undo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(Date.now(), e.actor.kind, e.actor.name.slice(0, 120), e.con?.id ?? null, e.con?.name ?? '', e.area, e.action.slice(0, 300), (e.detail || '').slice(0, 2000),
+      e.undo ? JSON.stringify(e.undo) : null).run();
 }
 /** Eintrag des Systems (Zeitsteuerung): z. B. „Erinnerung an 5 Eingeladene verschickt“. Fehler werden nur geloggt. */
 export async function logSystem(env: Env, area: string, action: string, detail = '', con?: { id: string; name: string } | null) {
@@ -216,6 +220,9 @@ async function around(req: Request, env: Env, scope: Scope, run: () => Promise<R
     if (!actor && !rule.open) return run();   // Teilnehmende und Fremde: nicht ins Protokoll
     if (rule.target) ctx.t = await rule.target(ctx);
   } catch (e) { console.error('Protokoll', e); return run(); }
+  // Einstellungen: Stand vorher (für „Wiederherstellen“); scheitert das, wird trotzdem gespeichert
+  let before: Record<string, unknown> | null = null;
+  if (rule.undo && scope.con) { try { before = await readState(env, scope.con.id, rule.undo); } catch (e) { console.error('Protokoll', e); } }
   env.AUDIT = [];
   const res = await run();
   if (!res.ok) return res;
@@ -224,10 +231,19 @@ async function around(req: Request, env: Env, scope: Scope, run: () => Promise<R
     const who = actor || { kind: 'admin' as const, name: rule.open!(ctx) || 'unbekannt' };
     const action = typeof rule.action === 'string' ? rule.action : await rule.action(ctx);
     const detail = [rule.detail ? rule.detail(ctx) : '', ...env.AUDIT].filter(Boolean).join('\n');
-    await write(env, { actor: who, con: scope.con ? { id: scope.con.id, name: scope.con.name } : null, area: rule.area, action, detail });
+    const undo = before && rule.undo && scope.con ? diffState(rule.undo, before, await readState(env, scope.con.id, rule.undo)) : null;
+    await write(env, { actor: who, con: scope.con ? { id: scope.con.id, name: scope.con.name } : null, area: rule.area, action, detail, undo });
   } catch (e) { console.error('Protokoll', e); }
   return res;
 }
+
+/* ---------- Änderungshistorie (Admins und Orga-Links der Con) ---------- */
+export const historyList = listHistory;
+/** Wiederherstellen; der Eintrag dazu ist selbst wieder rückgängig zu machen. Nur, wenn das Modul Protokoll an ist (siehe Modul-Adressen). */
+export const historyRestore = (req: Request, env: Env, con: ConRow) => restoreHistory(req, env, con, async (u, action) => {
+  const who = (await actorOf(req, env)) || { kind: 'orga' as const, name: 'Orga' };
+  await write(env, { actor: who, con: { id: con.id, name: con.name }, area: 'Änderungshistorie', action, undo: u });
+});
 
 /* ---------- Ansehen (nur Admins) ---------- */
 async function requireAdmin(req: Request, env: Env) {

@@ -87,6 +87,7 @@ const ROUTES: [RegExp, ModuleId][] = [
   [/^market(\/|$)/, 'flohmarkt'],
   [/^stats$/, 'statistik'],
   [/^runde(\/|$)/, 'spielpartner'],
+  [/^orga\/historie(\/|$)/, 'protokoll'],
   // Essen
   [/^orga\/(kochen)(\/|$)/, 'selbstversorger'],
   [/^orga\/rezeptsammlung(\/|$)/, 'rezepte'],

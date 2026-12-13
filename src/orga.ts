@@ -16,7 +16,7 @@ const fail = (status: number, msg: string): never => { throw new ApiError(status
 const SESSION_MS = 30 * 864e5;
 
 /** Bezeichnungen der Con-Einstellungen fürs Protokoll. */
-const CON_LABELS: Record<string, string> = {
+export const CON_LABELS: Record<string, string> = {
   name: 'Name', subtitle: 'Untertitel', firstDay: 'Erster Tag', lastDay: 'Letzter Tag', startTime: 'Beginn', endTime: 'Ende', status: 'Status',
   signupOnlyDuring: 'Mitspielen nur während der Con', tablesFrom: 'Tische eröffnen ab', logoUrl: 'Logo', faviconUrl: 'Favicon', theme: 'Farbschema',
   boardClosed: 'Pinnwand nur für Angemeldete', nameMode: 'Namen auf der Pinnwand', selfCater: 'Selbstversorger-Con',
@@ -84,7 +84,19 @@ export const saveRooms = (req: Request, env: Env, con: ConRow) => savePlaces(req
 export const saveSpots = (req: Request, env: Env, con: ConRow) => savePlaces(req, env, con, PLACES.spots);
 async function savePlaces(req: Request, env: Env, con: ConRow, K: typeof PLACES[keyof typeof PLACES]) {
   await requireOrga(req, env, con);
-  const b = await readBody(req);
+  return json(await applyPlaces(env, con, K, await readBody(req)));
+}
+/**
+ * Änderungshistorie: Raum- bzw. Tischliste auf einen früheren Stand setzen. Über die gleichen Regeln wie beim Speichern –
+ * Einträge, die es (unter anderem Namen) noch gibt, werden umbenannt, damit Partien und Tische mitziehen.
+ */
+export async function restorePlaces(env: Env, con: ConRow, which: 'rooms' | 'spots', want: { id?: string; name: string; hint?: string; room?: string }[]) {
+  const K = PLACES[which];
+  const now = (await env.DB.prepare(`SELECT id, name FROM ${K.table} WHERE con_id = ?`).bind(con.id).all<{ id: string; name: string }>()).results;
+  const list = want.map(w => ({ name: w.name, hint: w.hint || '', from: now.find(n => n.id === w.id)?.name || '', ...(which === 'spots' ? { room: w.room || '' } : {}) }));
+  await applyPlaces(env, con, K, { [K.key]: list });
+}
+async function applyPlaces(env: Env, con: ConRow, K: typeof PLACES[keyof typeof PLACES], b: Record<string, unknown>) {
   const list = Array.isArray(b[K.key]) ? b[K.key] as Record<string, unknown>[] : fail(400, 'Ungültige Liste.');
   if (list.length > K.max) fail(400, 'Höchstens ' + K.max + ' ' + K.many + '.');
   const places = list.map((r: Record<string, unknown>, i: number) => ({ name: line(r?.name, 60, K.name), hint: line(r?.hint, 60, 'einen Hinweis', false), from: r?.from ? String(r.from) : '', sort: i,
@@ -140,7 +152,7 @@ async function savePlaces(req: Request, env: Env, con: ConRow, K: typeof PLACES[
     ] : []),
     bump(env, con.id),
   ]);
-  return json({ ok: true, renamed: renamed.length });
+  return { ok: true, renamed: renamed.length };
 }
 
 /* ---------- Con-Einstellungen ---------- */

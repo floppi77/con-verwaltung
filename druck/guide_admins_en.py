@@ -172,7 +172,7 @@ def build():
     # ---------- Management ----------
     y = heading(y, 'Management: six groups', 50 * mm)
     y = table(y, [
-        ('Con', '<b>Period</b> (start, end) · <b>Name &amp; appearance</b> (colour scheme, logo, favicon) · <b>Modules</b> (what this con uses).'),
+        ('Con', '<b>Period</b> (start, end) · <b>Name &amp; appearance</b> (colour scheme, logo, favicon) · <b>Modules</b> (what this con uses) · <b>Change history</b> (restore settings).'),
         ('Set up registration', '<b>Registration</b> (open from–until, places, “Organisers allocate places”, “Who may register?”, short name for the payment reference) · '
                                 '<b>Texts</b> (info, privacy, payment) · <b>Overnight stay &amp; rooms</b> · <b>Meals &amp; prices</b>.'),
         ('Participants', '<b>Registrations</b> · <b>Room plan</b> · <b>Arrival</b> · <b>Export &amp; print</b> · <b>Group email</b> · <b>Invitations</b>.'),
@@ -298,7 +298,7 @@ def build():
         ('Forgot your own password', 'Another admin or the main admin helps (new invitation link). The main admin uses '
                                      'Start page › Admin › “Forgot password?” with the setup code.'),
         ('Phone with authenticator gone', 'When signing in, enter the <b>recovery code</b> instead of the app code, then set up two-factor again.'),
-        ('Figures from last year?', 'Start page › Settings › <b>Figures</b> – saved before deleting, numbers only.'),
+        ('Figures from last year?', 'Start page › Settings › <b>Figures</b> – saved before deleting, numbers only, with comparison and CSV.'),
         ('Found a bug, have a wish?', '<b>Admin › “Report a bug / wish”</b> – describe it as precisely as possible (what, where, which device).'),
     ], lw=52 * mm)
 

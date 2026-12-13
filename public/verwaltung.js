@@ -4,6 +4,7 @@
 import { pinSections } from './verwaltung-pinnwand.js';
 import { nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
+import { historieSection } from './verwaltung-historie.js';
 import { moduleSection } from './verwaltung-module.js';
 import { forgetTemplates, placeholderPicker, problems, textEditor, varInfo } from './textbausteine.js';
 import { loadChecks, showChecks } from './pruefung.js';
@@ -281,6 +282,7 @@ const PIN = pinSections({ $, el, api, rootApi, toast, help, field, sw, onOff, te
 SECTIONS.push(...PIN.sections);
 SECTIONS.push(moduleSection({ el, api, toast, help, render: () => render(),
   reload: async () => { const d = await api('orga/anmeldung'); data.modules = d.modules; syncBoardLink(); } }));
+SECTIONS.push(historieSection({ el, api, toast, help, render: () => render() }));
 function setHeader(c) {
   document.title = c.name + ' · Verwaltung'; $('con-name').textContent = c.name;
   const t = c.theme || (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen';
@@ -297,7 +299,7 @@ const SECTION_MODULES = {
   anmeldungen: ['anmeldung'], ankunft: ['anmeldung'], export: ['anmeldung'], zimmerplan: ['zimmer'], einladungen: ['einladungen'], rundmail: ['rundmail'],
   essensplan: ['essen'], kueche: ['essen'], kochen: ['selbstversorger'], rezepte: ['rezepte'], essensabfragen: ['essen', 'pinnwand'],
   raeume: ['pinnwand'], schnellauswahl: ['pinnwand'], personen: ['pinnwand'], infos: ['pinnwand'], druck: ['pinnwand'],
-  konten: ['konten'], protokoll: ['protokoll'],
+  konten: ['konten'], protokoll: ['protokoll'], historie: ['protokoll'],
 };
 const shown = s => (SECTION_MODULES[s.id] || []).every(m => mods()[m]);
 /** Kopfzeile: „Zur Pinnwand“ – bzw. „Zur Anmeldung“, wenn die Con keine Pinnwand nutzt. */
@@ -311,7 +313,7 @@ const FOOD_ORDER = ['essensplan', 'essensabfragen', 'kueche', 'kochen', 'rezepte
 function navOrder() {
   const by = g => SECTIONS.filter(s => (s.group || 'reg') === g && shown(s));
   const sorted = (g, order) => by(g).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  return [['start', 'Überblick', '🧭', by('start'), 'Zahlen und Zu erledigen'], ['con', 'Con', '🗓️', by('con'), 'Zeitraum, Aussehen, Module'],
+  return [['start', 'Überblick', '🧭', by('start'), 'Zahlen und Zu erledigen'], ['con', 'Con', '🗓️', by('con'), 'Zeitraum, Aussehen, Module, Änderungshistorie'],
     ['reg', 'Anmeldung einrichten', '📝', by('reg'), 'Das Anmeldeformular: Plätze, Zimmer, Preise, Texte'],
     ['people', 'Teilnehmende', '👥', sorted('people', PEOPLE_ORDER), 'Anmeldungen, Zimmerplan, Ankunft, Mails'],
     ['food', 'Essen', '🍽️', sorted('food', FOOD_ORDER), 'Essensplan, Abfragen, Küche, Kochen'],

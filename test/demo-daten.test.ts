@@ -4,6 +4,7 @@
 import { env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { demoReset } from '../src/demo/demo';
+import { readState } from '../src/module/protokoll/historie';
 
 const DB = () => (env as any).DB;
 const n = async (sql: string, ...v: unknown[]) => (await DB().prepare(sql).bind(...v).first()).n as number;
@@ -35,4 +36,11 @@ it('Demo zurücksetzen: Tische mit Schwierigkeit und Regelerklärung, Suchende, 
   const own = await DB().prepare('SELECT regs, board FROM con_kennzahlen WHERE con_id = ?').bind(con.id).first();
   expect(JSON.parse(own.regs).persons).toBeGreaterThan(20);
   expect(JSON.parse(own.board).tables).toBeGreaterThan(20);
+  // Änderungshistorie: drei Einträge, „nachher“ = jetziger Stand (Wiederherstellen ohne Rückfrage)
+  const undo = (await DB().prepare('SELECT undo FROM audit_log WHERE con_id = ? AND undo IS NOT NULL').bind(con.id).all()).results.map((r: any) => JSON.parse(r.undo));
+  expect(undo).toHaveLength(3);
+  for (const u of undo) {
+    const now = await readState(env as any, con.id, u.kind);
+    for (const k of Object.keys(u.after)) expect(now[k]).toEqual(u.after[k]);
+  }
 });
