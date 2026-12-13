@@ -1,3 +1,4 @@
+import { DEMO_PLAN } from './raumplan-bild';
 import type { Env } from '../env';
 import { gameKey, nameKey } from '../rules';
 import { datePlus, zonedMs } from '../tz';
@@ -15,6 +16,10 @@ export const DEMO_SLUG = 'demo';
 /** Fester Orga-Link der Demo: /c/demo?admin=<DEMO_ORGA_KEY> (die Demo ist ohnehin öffentlich). */
 export const DEMO_ORGA_KEY = 'demo-orga-zum-ausprobieren';
 const TZ = 'Europe/Berlin';
+
+/** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
+ *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
+export const DEMO_DATA_VERSION = '0.56';
 
 export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedStatement[]> {
   const out: D1PreparedStatement[] = [];
@@ -38,7 +43,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const menu = { [days[1]]: { abend: { normal: 'Gulasch mit Spätzle', veg: 'Pilzgulasch mit Spätzle', vegan: 'Linsen-Dal mit Reis' } },
     [days[2]]: { mittag: { normal: 'Lasagne', veg: 'Gemüselasagne', vegan: 'Gemüselasagne (vegan)' } } };
   // Tisch-Felder: Tisch aus der Liste, Schwierigkeit und „Ich erkläre die Regeln“ (Spielpartner finden)
-  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true, level: true, explains: true }, essen, mealPlan, menu, autoPurge, printContact: 'Mia, Jonas oder Lea' };
+  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true, level: true, explains: true, roomPlan: true }, essen, mealPlan, menu, autoPurge, printContact: 'Mia, Jonas oder Lea' };
   add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev)
        VALUES (?, ?, 'Demo-Con', 'Zum Ausprobieren – wird jede Nacht zurückgesetzt', ?, ?, '15:00', '14:00', ?, 'active', ?, ?, 1)`,
     C, DEMO_SLUG, days[0], days[3], TZ, JSON.stringify(settings), now);
@@ -151,7 +156,12 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   ROOMS.forEach((r, i) => add('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)', roomIds[i], C, r, nameKey(r), i === 2 ? 'ruhig' : '', i));
   // Raum je Tisch (Raumübersicht): Saal 1, 2 und der große Tisch, Kaminzimmer 3 und 4, Wintergarten 5 und 6
   const SPOT_ROOM: Record<string, string> = { '1': 'Saal', '2': 'Saal', 'Großer Tisch': 'Saal', '3': 'Kaminzimmer', '4': 'Kaminzimmer', '5': 'Wintergarten', '6': 'Wintergarten' };
-  SPOTS.forEach((s, i) => add('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room) VALUES (?, ?, ?, ?, ?, ?, ?)', id(), C, s, nameKey(s), s === 'Großer Tisch' ? 'bis 8 Personen' : '', i, SPOT_ROOM[s]));
+  // Raumplan (für Fortgeschrittene): nur der Saal hat ein Bild, darauf stehen 1, 2 und der große Tisch
+  const XY: Record<string, [number, number]> = { '1': [0.27, 0.36], '2': [0.27, 0.70], 'Großer Tisch': [0.63, 0.55] };
+  SPOTS.forEach((s, i) => add('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room, x, y) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id(), C, s, nameKey(s),
+    s === 'Großer Tisch' ? 'bis 8 Personen' : '', i, SPOT_ROOM[s], XY[s]?.[0] ?? null, XY[s]?.[1] ?? null));
+  add('INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev) VALUES (?, ?, ?, ?, ?, ?, ?)', C, roomIds[0],
+    Uint8Array.from(atob(DEMO_PLAN.b64), c => c.charCodeAt(0)), DEMO_PLAN.type, DEMO_PLAN.w, DEMO_PLAN.h, now);
   const GAMES: [string, number, number][] = [['Azul', 4, 45], ['Die Burgen von Burgund', 4, 90], ['Flügelschlag', 5, 75], ['Brass: Birmingham', 4, 150], ['Codenames', 8, 30],
     ['Cascadia', 4, 45], ['Terraforming Mars', 5, 150], ['Heat', 6, 60], ['Arche Nova', 4, 150], ['Just One', 7, 30], ['Spirit Island', 4, 120], ['Carcassonne', 5, 45], ['Dune: Imperium', 4, 120]];
   const SLOTS: string[][] = [['19:30', '19:30', '20:00', '20:30'], ['10:00', '10:00', '10:30', '14:00', '15:30', '17:00', '17:00', '17:30', '20:00', '20:00', '20:15'],

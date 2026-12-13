@@ -206,7 +206,7 @@ def build():
         'There everyone can also choose a push for a new table or a free place with a <b>favourite</b> (star next to the game) and a <b>reminder</b> before their own games. '
         'Without a connection the board shows the plan and information as last loaded.',
         'With a table list, <b>“Rooms”</b> shows which table in each room is free when; every table has its own view, '
-        'also as a <b>table tent</b> with a QR code (Management › Notice &amp; organiser notes). '
+        'also as a <b>table tent</b> with a QR code (Management › Notice &amp; organiser notes). Advanced: <b>room plans</b> – a picture per room with the tables on it (Game rooms &amp; tables, tap a room). '
         'Under <b>“Find a game”</b> people say when they are free; the board shows matching tables, and table hosts invite people who are looking.',
     ])
     # ---------- Images ----------

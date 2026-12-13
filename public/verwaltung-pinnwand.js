@@ -5,9 +5,11 @@ import { aushang, orgaHinweise, themeColors, tischAufsteller } from './verwaltun
 import { statsView } from './kennzahlen.js';
 import { problems, textEditor } from './textbausteine.js';
 import { ALLERGEN_NOTE, recipeLibrary, scaleNote } from './verwaltung-rezepte.js';
+import { planEditor } from './verwaltung-raumplan.js';
 
 export function pinSections(k) {
-  const { $, el, api, rootApi, toast, help, field, sw, onOff, SLUG } = k;
+  const { $, el, api, apiUpload, rootApi, toast, help, field, sw, onOff, SLUG } = k;
+  const planState = {};
   const rerender = () => k.render();
 
   /* ---------- Pinnwand-Daten (einmal laden, nach Änderungen neu) ---------- */
@@ -209,6 +211,9 @@ export function pinSections(k) {
         sw('Spieldauer', 'Aus: alle Partien gelten als ca. 2 Stunden', () => f.duration, v => { f.duration = v; }),
         sw('Hinweise zur Partie', 'Freitext, z. B. „mit Erweiterung“ oder die Beschreibung einer Rollenspielrunde (bis 1500 Zeichen)', () => f.description, v => { f.description = v; }),
         sw('Schwierigkeit', 'leicht, mittel oder schwer – hilft beim Spielpartner-Finden', () => f.level === true, v => { f.level = v; }),
+        sw('Raumpläne (für Fortgeschrittene)', onOff(f.roomPlan === true,
+          'Je Raum ein Bild (Foto, Skizze oder Grundriss) mit den Tischen darauf – einzurichten unten in der Raumliste, Raum antippen. Die Raumübersicht der Pinnwand zeigt dann den Plan.',
+          'Die Raumübersicht zeigt die Tische als Kacheln.'), () => f.roomPlan === true, v => { f.roomPlan = v; }),
         sw('Ich erkläre die Regeln', 'Schalter beim Eröffnen; solche Tische schlägt „Runde suchen“ zuerst vor, wer eine Regelerklärung möchte', () => f.explains === true, v => { f.explains = v; }),
         // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
         [['extra', 'Z. B. „Treffpunkt“ oder „Bitte mitbringen“', 'z. B. Treffpunkt'], ['extra2', 'Z. B. „Sprache“ oder „Regeln erklärt?“', 'z. B. Sprache'], ['extra3', 'Z. B. „Level“ oder „Altersempfehlung“', 'z. B. Level']].map(([x, sub, ph], i) => {
@@ -262,7 +267,10 @@ export function pinSections(k) {
         el('div', { class: 'cols' }, field('Name', en), field('Zusatz', eh, null, 'optional')),
         er ? field('Raum', er, 'Beim Tisch eröffnen steht der Tisch nur in diesem Raum zur Auswahl.', 'leer = jeder Raum') : null,
         sel ? field(plural(n, 'Partie', 'Partien') + ' umziehen nach', sel, 'Nur zum Löschen nötig.') : null,
-        el('div', { class: 'actions' }, ok, del)));
+        el('div', { class: 'actions' }, ok, del),
+        // Raumplan: nur mit eingeschalteten Raumplänen und Tisch-Feld
+        kind === 'room' && cd().tableFields.roomPlan === true && cd().tableFields.spot === true
+          ? planEditor({ el, api, upload: apiUpload, toast, help, btn, busy, SLUG, board: () => board, state: planState, reload: async () => { board = await api('board'); rerender(); } }, r.name) : null));
     });
     // Tische: viele auf einmal nummeriert anlegen (1 bis N, vorhandene bleiben)
     let bulk = null;

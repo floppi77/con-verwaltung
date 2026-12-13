@@ -549,6 +549,10 @@ const routes: Record<string, Handler> = {
     }
     const id = crypto.randomUUID(), stmts: D1PreparedStatement[] = [insertCon(env, c, status, id)];
     if (shifted) stmts.push(...applyStmts(env, shifted.snap, id, c.slug));
+    // Raumpläne (Bilder) nur beim Kopieren einer früheren Con – gespeicherte Vorlagen enthalten sie nicht (zu groß); Zuordnung über den Raumnamen
+    if (shifted && !String(b.copyFrom).startsWith('tpl:')) stmts.push(env.DB.prepare(`INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev)
+      SELECT ?1, rn.id, p.image, p.type, p.w, p.h, p.rev FROM room_plans p JOIN cons co ON co.id = p.con_id AND co.slug = ?2
+      JOIN rooms ro ON ro.id = p.room_id JOIN rooms rn ON rn.con_id = ?1 AND rn.name_key = ro.name_key`).bind(id, String(b.copyFrom)));
     try { await env.DB.batch(stmts); }
     catch (e) { if (isUniqueError(e)) throw new ApiError(409, 'Das Kürzel „' + c.slug + '“ ist schon vergeben.'); throw e; }
     return json({ ok: true, con: { ...c, status } }, 201);

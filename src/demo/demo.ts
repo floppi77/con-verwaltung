@@ -3,7 +3,7 @@ import { TPL, snapshotOf } from '../vorlagen';
 import type { Module, Scope } from '../module';
 import { ApiError, bearer, json } from '../http';
 import { randomToken, sha256Hex } from '../crypto';
-import { DEMO_ORGA_KEY, DEMO_SLUG, demoSeed } from './daten';
+import { DEMO_DATA_VERSION, DEMO_ORGA_KEY, DEMO_SLUG, demoSeed } from './daten';
 import { DEMO_BLOCKED_MSG, isDemo } from './demo-basis';
 export { DEMO_BLOCKED_MSG };
 import { captureStats } from '../kennzahlen';
@@ -45,7 +45,7 @@ export const DEMO_API_BLOCKED = new Set([
   'POST /api/admin/sprache', // Sprache für alle: würde allen Demo-Besuchern die Sprache umstellen
 ]);
 /** Adressen einer Con, die nur echte Admins dürfen (alles andere setzt die nächtliche Rückkehr der Demo-Daten zurück). */
-export const DEMO_CON_BLOCKED = new Set(['POST orga/keys', 'POST orga/keys/delete', 'POST orga/module',
+export const DEMO_CON_BLOCKED = new Set(['POST orga/keys', 'POST orga/keys/delete', 'POST orga/module', 'POST orga/raumplan/bild',
   'POST orga/datenschutz/anmeldungen', 'POST orga/datenschutz/pinnwand', 'POST orga/datenschutz/sensibel', 'POST orga/datenschutz/nachrichten', 'POST orga/datenschutz/automatik']);
 
 const DEMO_USER = 'demo-besuch', DEMO_SESSION_MS = 12 * 3600e3, KEEP_SESSIONS = 500;
@@ -81,7 +81,7 @@ export async function demoReset(env: Env, now = Date.now()) {
     ...wipe.map(t => env.DB.prepare(`DELETE FROM ${t}`)),
     env.DB.prepare("DELETE FROM sessions WHERE kind != 'admin'"), // Orga-Sitzungen gehörten zu den alten Cons
     ...await demoSeed(env, now),
-    env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('demo_seeded', ?)").bind(JSON.stringify({ at: now, day })),
+    env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('demo_seeded', ?)").bind(JSON.stringify({ at: now, day, v: DEMO_DATA_VERSION })),
     env.DB.prepare("DELETE FROM settings WHERE key LIKE 'con_template:%'"), // Vorlagen der Besucher weg …
   ]);
   // … und eine gesicherte Vorlage aus der frischen Demo-Con, damit „Neue Con“ sie zeigt
@@ -92,7 +92,7 @@ export async function demoReset(env: Env, now = Date.now()) {
   if (con) await captureStats(env, con, undefined, true).catch(e => console.error('Demo-Kennzahlen', e));
   return { day };
 }
-async function seededInfo(env: Env): Promise<{ at: number; day: string } | null> {
+async function seededInfo(env: Env): Promise<{ at: number; day: string; v?: string } | null> {
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'demo_seeded'").first<{ value: string }>();
   try { return r ? JSON.parse(r.value) : null; } catch { return null; }
 }
@@ -145,7 +145,8 @@ export const demo: Module = {
     if (await realAdmin(req, env)) return run();
     throw new ApiError(403, DEMO_BLOCKED_MSG, { demo: true });
   },
-  /** Jede Nacht gegen 4 Uhr frische Demo-Daten – erst, nachdem der Admin sie einmal angelegt hat. */
+  /** Jede Nacht gegen 4 Uhr frische Demo-Daten – erst, nachdem der Admin sie einmal angelegt hat. Nach einem Update mit neuen
+   *  Demo-Daten (anderer DEMO_DATA_VERSION) sofort beim nächsten Lauf, damit Besucher das Neue gleich sehen. */
   scheduled: async env => {
     if (!isDemo(env)) return;
     const now = Date.now(), s = await seededInfo(env);
@@ -153,6 +154,6 @@ export const demo: Module = {
     const p = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now));
     const v = (t: string) => p.find(x => x.type === t)?.value ?? '';
     const day = v('year') + '-' + v('month') + '-' + v('day');
-    if (Number(v('hour')) >= 4 && s.day !== day) await demoReset(env, now);
+    if (s.v !== DEMO_DATA_VERSION || (Number(v('hour')) >= 4 && s.day !== day)) await demoReset(env, now);
   },
 };

@@ -201,5 +201,11 @@
 "<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{*} – Tischaufsteller</title><style>{*}</style></head><body><div class=\"bar\"><button onclick=\"print()\">Drucken / als PDF sichern</button><span>{*} Tischaufsteller · A4 quer, je Blatt zwei. An der gestrichelten Linie in der Mitte schneiden, dann jede Hälfte an der Linie falten. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>{*}</body></html>",
 "input:checked",
 "--pl-tag-w",
-"width:{*}%"
+"width:{*}%",
+  "image/jpeg,image/png,image/webp",
+  "orga/raumplan/bild?raum={*}&w={*}&h={*}",
+  "left:{*}%;top:{*}%",
+  "[data-id=\"{*}\"]",
+  "Delete",
+  "Backspace"
 ]

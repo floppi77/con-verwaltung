@@ -3,7 +3,7 @@
 // Prüft, dass jede Funktion in der Demo etwas zu zeigen hat.
 import { env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
-import { demoReset } from '../src/demo/demo';
+import { demo, demoReset } from '../src/demo/demo';
 import { readState } from '../src/module/protokoll/historie';
 
 const DB = () => (env as any).DB;
@@ -43,4 +43,18 @@ it('Demo zurücksetzen: Tische mit Schwierigkeit und Regelerklärung, Suchende, 
     const now = await readState(env as any, con.id, u.kind);
     for (const k of Object.keys(u.after)) expect(now[k]).toEqual(u.after[k]);
   }
+});
+
+it('Demo nach einem Update: alter Stand der Demo-Daten → der nächste Zeitplan-Lauf setzt sie sofort neu auf', async () => {
+  await demoReset(env as any);
+  // Stand wie vor dem Update (ohne Versionsangabe), Kennzahlen fehlen
+  await DB().prepare("UPDATE settings SET value = json_remove(value, '$.v') WHERE key = 'demo_seeded'").run();
+  await DB().prepare('DELETE FROM con_kennzahlen').run();
+  await demo.scheduled!({ ...(env as any), DEMO_MODE: '1' });
+  expect(await n('SELECT COUNT(*) AS n FROM con_kennzahlen')).toBe(3);
+  // gleicher Stand: kein weiteres Zurücksetzen tagsüber
+  await DB().prepare('DELETE FROM con_kennzahlen').run();
+  await demo.scheduled!({ ...(env as any), DEMO_MODE: '1' });
+  const h = Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  if (h >= 4) expect(await n('SELECT COUNT(*) AS n FROM con_kennzahlen')).toBe(0);
 });

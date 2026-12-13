@@ -18,6 +18,7 @@ import { subscribe, testPush, unsubscribe } from './module/pinnwand/push';
 import { getNotifyPrefs, setNotifyPrefs } from './module/pinnwand/benachrichtigungen';
 import { endSeek, inviteSeekers, saveSeek } from './module/spielpartner/runde';
 import { historyList, historyRestore } from './module/protokoll/protokoll';
+import { deletePlan, planImage, savePositions, uploadPlan } from './module/pinnwand/raumplan';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { libraryDelete, libraryList, libraryReset, librarySave } from './module/rezepte/recipes';
 import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOverview, cookingSaveRecipe, cookingTeamPeople } from './module/selbstversorger/cooking';
@@ -61,6 +62,9 @@ const plain: Record<string, H> = {
   'POST orga/keys/show': showOrgaKey,
   'POST orga/rooms': saveRooms,
   'POST orga/tische': saveSpots,
+  'POST orga/raumplan/bild': uploadPlan,
+  'POST orga/raumplan/loeschen': deletePlan,
+  'POST orga/raumplan/plaetze': savePositions,
   'POST orga/settings': saveSettings,
   'GET orga/aushang': printContact,
   'GET orga/kennzahlen': conStats,
@@ -262,6 +266,9 @@ async function draftOrga(req: Request, env: Env, con: ConRow) {
 
 async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string): Promise<Response> {
   const isOrgaPath = rest.startsWith('orga/');
+  // Raumplan-Bild: kommt über <img> ohne Zugang mit – auch bei Entwurf und Archiv (nur das Bild, keine Daten)
+  const plan = req.method === 'GET' ? rest.match(/^raumplan\/([0-9a-f-]{36})$/) : null;
+  if (plan) return planImage(env, con, plan[1], url);
   if (con.status === 'draft' && rest !== 'orga/login' && rest !== 'board' && !(await orgaOf(req, env, con)).orga && !(await draftOrga(req, env, con))) throw new ApiError(404, 'Diese Con gibt es nicht.');
   // Archiviert: nur noch der Admin sieht die Con (nur ansehen); alle anderen bekommen den Hinweis, dass sie vorbei ist.
   // Abmelden von Einladungen geht immer (Datenschutz).

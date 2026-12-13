@@ -88,6 +88,7 @@ const ROUTES: [RegExp, ModuleId][] = [
   [/^stats$/, 'statistik'],
   [/^runde(\/|$)/, 'spielpartner'],
   [/^orga\/historie(\/|$)/, 'protokoll'],
+  [/^(raumplan|orga\/raumplan)\//, 'pinnwand'],
   // Essen
   [/^orga\/(kochen)(\/|$)/, 'selbstversorger'],
   [/^orga\/rezeptsammlung(\/|$)/, 'rezepte'],

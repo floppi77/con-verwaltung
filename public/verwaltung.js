@@ -45,6 +45,16 @@ async function api(path, body) {
   return data;
 }
 /** Schnittstelle außerhalb der Con (z. B. Admin-Passwort), immer mit Admin-Anmeldung. */
+/** Datei hochladen (Raumplan-Bild): Rumpf ist die Datei selbst, kein JSON. */
+async function apiUpload(path, blob) {
+  let res;
+  try { res = await fetch(API + path, { method: 'POST', headers: { 'content-type': blob.type || 'application/octet-stream', authorization: 'Bearer ' + token() }, body: blob }); }
+  catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
+  let data = {};
+  try { data = await res.json(); } catch { /* leer */ }
+  if (!res.ok) throw new Error(data.error || 'Unbekannter Fehler (' + res.status + ').');
+  return data;
+}
 async function rootApi(path, body) {
   let res;
   try { res = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ls('cv.adminToken') }, body: body === undefined ? undefined : JSON.stringify(body) }); }
@@ -277,7 +287,7 @@ const SECTIONS = [
   { id: 'export', group: 'people', ic: '🖨️', title: 'Export & Druck', sub: 'CSV, Schlüsselliste, Teilnehmerliste', render: secExport },
   { id: 'einladungen', group: 'people', ic: '✉️', title: 'Einladungen', sub: 'Frühere Teilnehmende oder einzelne Adressen', render: secInvites },
 ];
-const PIN = pinSections({ $, el, api, rootApi, toast, help, field, sw, onOff, text, SLUG, render: () => render(), changed: (re) => changed(re), mods: () => mods(),
+const PIN = pinSections({ $, el, api, apiUpload, rootApi, toast, help, field, sw, onOff, text, SLUG, render: () => render(), changed: (re) => changed(re), mods: () => mods(),
   addForm: f => forms.push(f), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null), isAdmin: () => isAdmin, popup });
 SECTIONS.push(...PIN.sections);
 SECTIONS.push(moduleSection({ el, api, toast, help, render: () => render(),

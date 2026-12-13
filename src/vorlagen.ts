@@ -44,7 +44,7 @@ export async function snapshotOf(env: Env, slug: string): Promise<Snapshot> {
   if (reg) delete reg.purgedMs;
   const [rooms, spots, types, lodgings, polls, slots, programme] = await Promise.all([
     all('SELECT name, name_key, hint, sort FROM rooms WHERE con_id = ? ORDER BY sort'),
-    all('SELECT name, name_key, hint, sort, room FROM table_spots WHERE con_id = ? ORDER BY sort'),
+    all('SELECT name, name_key, hint, sort, room, x, y FROM table_spots WHERE con_id = ? ORDER BY sort'),
     all('SELECT id, name, short, beds, max_beds, price_night, price_night_meals, sort FROM lodging_types WHERE con_id = ? ORDER BY sort'),
     all('SELECT type_id, label, label_key, sort, beds FROM lodgings WHERE con_id = ? ORDER BY sort'),
     all('SELECT id, title, active, open_from_ms, diets, note, signup, edit_until_ms FROM meal_polls WHERE con_id = ? ORDER BY created_ms'),
@@ -127,7 +127,12 @@ export function applyStmts(env: Env, snap: Snapshot, conId: string, slug: string
   const out: D1PreparedStatement[] = [], id = () => crypto.randomUUID(), now = Date.now();
   out.push(env.DB.prepare("UPDATE cons SET settings = ?, subtitle = CASE WHEN subtitle = '' THEN ? ELSE subtitle END WHERE id = ?").bind(JSON.stringify(snap.settings), snap.subtitle, conId));
   for (const r of snap.rooms) out.push(env.DB.prepare('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)').bind(id(), conId, r.name, r.name_key, r.hint ?? '', r.sort ?? 0));
-  for (const r of snap.spots) out.push(env.DB.prepare('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id(), conId, r.name, r.name_key, r.hint ?? '', r.sort ?? 0, String((r as { room?: string }).room ?? '')));
+  for (const r of snap.spots) {
+    // Platz auf dem Raumplan (nur sinnvoll, wenn der Plan mitkommt – sonst bleibt er unsichtbar, bis ein Bild hochgeladen ist)
+    const xy = (v: unknown) => typeof v === 'number' && v >= 0 && v <= 1 ? v : null, s = r as { room?: string; x?: unknown; y?: unknown };
+    out.push(env.DB.prepare('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room, x, y) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id(), conId, r.name, r.name_key, r.hint ?? '', r.sort ?? 0, String(s.room ?? ''), xy(s.x), xy(s.y)));
+  }
   if (snap.reg) {
     const reg = { ...snap.reg, enabled: false, refPrefix: defaultRegSettings({ slug }).refPrefix };
     out.push(env.DB.prepare('INSERT OR REPLACE INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)').bind(conId, JSON.stringify(reg), now));

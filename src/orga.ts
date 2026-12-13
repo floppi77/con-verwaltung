@@ -104,7 +104,7 @@ async function applyPlaces(env: Env, con: ConRow, K: typeof PLACES[keyof typeof 
   const keys = places.map(r => nameKey(r.name));
   if (new Set(keys).size !== keys.length) fail(400, 'Jeder ' + K.one + ' darf nur einmal vorkommen.');
   // Umbenennen: Partien ziehen mit. Entfernte Einträge dürfen keine kommenden Partien mehr haben.
-  const { results: old } = await env.DB.prepare(`SELECT * FROM ${K.table} WHERE con_id = ?`).bind(con.id).all<{ id: string; name: string; name_key: string; room?: string }>();
+  const { results: old } = await env.DB.prepare(`SELECT * FROM ${K.table} WHERE con_id = ?`).bind(con.id).all<{ id: string; name: string; name_key: string; room?: string; x?: number | null; y?: number | null }>();
   // Gleiche Einträge behalten ihre ID (Tischlinks mit QR-Code bleiben beim Umsortieren und Umbenennen gültig)
   const usedIds = new Set<string>();
   const keepId = (r: { name: string; from: string }) => {
@@ -141,7 +141,13 @@ async function applyPlaces(env: Env, con: ConRow, K: typeof PLACES[keyof typeof 
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM ${K.table} WHERE con_id = ?`).bind(con.id),
     ...places.map(r => K.table === 'table_spots'
-      ? env.DB.prepare('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(keepId(r), con.id, r.name, nameKey(r.name), r.hint, r.sort, spotRoom.get(r.name) || '')
+      ? (() => {
+        // Platz auf dem Raumplan bleibt, solange der Tisch im selben Raum steht
+        const tid = keepId(r), prev = old.find(o => o.id === tid), room = spotRoom.get(r.name) || '';
+        const keep = prev && (prev.room || '') === room;
+        return env.DB.prepare('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room, x, y) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind(tid, con.id, r.name, nameKey(r.name), r.hint, r.sort, room, keep ? prev!.x ?? null : null, keep ? prev!.y ?? null : null);
+      })()
       : env.DB.prepare(`INSERT INTO ${K.table} (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)`).bind(keepId(r), con.id, r.name, nameKey(r.name), r.hint, r.sort)),
     ...renamed.map(r => env.DB.prepare(`UPDATE game_tables SET ${K.col} = ? WHERE con_id = ? AND ${K.col} = ?`).bind(r.name, con.id, old.find(o => o.name_key === nameKey(r.from))!.name)),
     // Räume: Tische ziehen beim Umbenennen mit; gelöschter Raum → Tische in den Raum, in den die Partien umziehen (sonst „jeder Raum“)
@@ -149,6 +155,9 @@ async function applyPlaces(env: Env, con: ConRow, K: typeof PLACES[keyof typeof 
       ...renamed.map(r => env.DB.prepare('UPDATE table_spots SET room = ? WHERE con_id = ? AND room = ?').bind(r.name, con.id, old.find(o => o.name_key === nameKey(r.from))!.name)),
       ...old.filter(o => !kept.has(o.name_key)).map(o => env.DB.prepare('UPDATE table_spots SET room = ? WHERE con_id = ? AND room = ?')
         .bind(mv?.from && nameKey(String(mv.from)) === o.name_key ? (places.find(r => nameKey(r.name) === nameKey(String(mv.to ?? '')))?.name || '') : '', con.id, o.name)),
+      // Tische, die dabei den Raum wechseln, verlieren ihren Platz auf dem Plan; Pläne gelöschter Räume fallen weg
+      env.DB.prepare(`UPDATE table_spots SET x = NULL, y = NULL WHERE con_id = ? AND x IS NOT NULL AND room NOT IN (SELECT name FROM rooms WHERE con_id = ?)`).bind(con.id, con.id),
+      env.DB.prepare('DELETE FROM room_plans WHERE con_id = ? AND room_id NOT IN (SELECT id FROM rooms WHERE con_id = ?)').bind(con.id, con.id),
     ] : []),
     bump(env, con.id),
   ]);

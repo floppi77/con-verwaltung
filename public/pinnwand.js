@@ -2643,6 +2643,8 @@
   // Nur mit Tischliste (Spielräume & Tische › Tische) und eingeschaltetem Feld „Tisch“.
   function roomsUsable(){ return FIELDS.spot === true && SPOTS.length > 0; } // Funktion: wird schon beim Start aus dem Kern aufgerufen
   let roDay = '', roMin = 0, roSpot = '';
+  // Raumplan (für Fortgeschrittene): Plan oder Kacheln – gemerkt auf diesem Gerät
+  let roView = ls.get(KP + 'roView') === 'tiles' ? 'tiles' : 'plan';
   const roDate = k => (CON_DAYS.find(d => d.key === k) || {}).date || localDate();
   const clockOf = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const roMs = () => berlinMs(roDate(roDay), clockOf(roMin));
@@ -2687,28 +2689,55 @@
       ? [...ROOMS.map(([v]) => [v, SPOTS.filter(s => s.room === v)]), ['', SPOTS.filter(s => !s.room || !known.has(s.room))]]
       : [['', SPOTS.slice()]];
     const out = [];
+    const tileOf = s => {
+      const st = spotState(s.name, at), cur = st.cur;
+      const tile = el('button', 'ro-tile ' + (cur ? (st.full ? 'full' : 'open') : 'free')); tile.type = 'button';
+      tile.append(noTr(el('b', null, spotLabel(s.name))));
+      if (cur) {
+        const running = cur.startMs <= now && now < endOf(cur);
+        const when = cur.startMs > at ? 'ab ' + cur.uhrzeit : running ? 'läuft gerade' : 'bis ' + hm(endOf(cur));
+        tile.append(noTr(el('span', 'ro-game', cur.spiel)), el('small', null, when + ' · ' + freeTxt(cur)));
+      } else {
+        const nx = st.next && st.next.tag === roDay ? 'frei bis ' + st.next.uhrzeit : 'frei';
+        tile.append(el('span', 'ro-game', nx));
+      }
+      const say = cur ? cur.spiel + ', ' + freeTxt(cur) : 'frei';
+      tile.setAttribute('aria-label', spotLabel(s.name) + ': ' + say);
+      tile.addEventListener('click', () => openSpot(s.id));
+      return tile;
+    };
+    // Raumplan: Bild des Raums, darauf die platzierten Tische als Punkte in den Farben der Kacheln
+    const planOf = room => FIELDS.roomPlan === true && roomsOn && room ? ROOM_LIST.find(r => r.name === room && r.id && r.planRev) : null;
+    const anyPlan = groups.some(([room, spots]) => spots.length && planOf(room));
+    if (anyPlan) {
+      const seg = el('div', 'segbtn small ro-view'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Ansicht');
+      [['plan', 'Plan'], ['tiles', 'Kacheln']].forEach(([v, t]) => {
+        const b = el('button', null, t); b.type = 'button'; b.setAttribute('aria-pressed', String(roView === v));
+        b.addEventListener('click', () => { roView = v; ls.set(KP + 'roView', v); renderRooms(); }); seg.append(b);
+      });
+      out.push(seg);
+    }
     for (const [room, spots] of groups) {
       if (!spots.length) continue;
       const h = roomsOn ? (room || 'Ohne festen Raum') : 'Tische';
-      const grid = el('div', 'ro-grid');
-      for (const s of spots) {
-        const st = spotState(s.name, at), cur = st.cur;
-        const tile = el('button', 'ro-tile ' + (cur ? (st.full ? 'full' : 'open') : 'free')); tile.type = 'button';
-        tile.append(noTr(el('b', null, spotLabel(s.name))));
-        if (cur) {
-          const running = cur.startMs <= now && now < endOf(cur);
-          const when = cur.startMs > at ? 'ab ' + cur.uhrzeit : running ? 'läuft gerade' : 'bis ' + hm(endOf(cur));
-          tile.append(noTr(el('span', 'ro-game', cur.spiel)), el('small', null, when + ' · ' + freeTxt(cur)));
-        } else {
-          const nx = st.next && st.next.tag === roDay ? 'frei bis ' + st.next.uhrzeit : 'frei';
-          tile.append(el('span', 'ro-game', nx));
+      const p = roView === 'plan' ? planOf(room) : null, placed = p ? spots.filter(s => s.x != null && s.y != null) : [];
+      out.push(el('h3', 'ro-h', h));
+      if (p && placed.length) {
+        const box = el('div', 'ro-plan'); box.style.aspectRatio = p.planW + ' / ' + p.planH;
+        const img = el('img'); img.src = '/api/c/' + SLUG + '/raumplan/' + p.id + '?v=' + p.planRev; img.alt = 'Raumplan ' + room; img.loading = 'lazy'; img.decoding = 'async';
+        box.append(img);
+        for (const s of placed) {
+          const t = tileOf(s), pin = el('button', 'ro-pin ' + t.className.replace('ro-tile ', '')); pin.type = 'button';
+          pin.append(noTr(el('b', null, s.name)));
+          pin.style.left = s.x * 100 + '%'; pin.style.top = s.y * 100 + '%';
+          pin.setAttribute('aria-label', t.getAttribute('aria-label')); pin.title = t.getAttribute('aria-label');
+          pin.addEventListener('click', () => openSpot(s.id));
+          box.append(pin);
         }
-        const say = cur ? cur.spiel + ', ' + freeTxt(cur) : 'frei';
-        tile.setAttribute('aria-label', spotLabel(s.name) + ': ' + say);
-        tile.addEventListener('click', () => openSpot(s.id));
-        grid.append(tile);
+        out.push(box);
       }
-      out.push(el('h3', 'ro-h', h), grid);
+      const rest = p && placed.length ? spots.filter(s => !placed.includes(s)) : spots;
+      if (rest.length) { const grid = el('div', 'ro-grid'); rest.forEach(s => grid.append(tileOf(s))); out.push(grid); }
     }
     out.push(el('p', 'ro-legend', 'Grün: frei · Gelb: Partie mit freien Plätzen · Grau: voll. Antippen zeigt den Tisch.'));
     body.replaceChildren(...out);

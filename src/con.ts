@@ -41,7 +41,9 @@ export interface TableFields { room: boolean;
   /** Dauerspiele (über mehrere Tage) dürfen alle eröffnen – sonst nur Orga/Admin */
   multiDayAll: boolean;
   /** Standardfelder für „Spielpartner finden“: Schwierigkeit, „Ich erkläre die Regeln“ (Standard aus) */
-  level: boolean; explains: boolean }
+  level: boolean; explains: boolean;
+  /** Raumpläne (für Fortgeschrittene): Bild je Raum mit platzierten Tischen in der Raumübersicht (Standard aus) */
+  roomPlan: boolean }
 /** Die drei eigenen Felder (Spalten in game_tables, Schlüssel in tableFields) */
 export const EXTRA_KEYS = ['extra', 'extra2', 'extra3'] as const;
 export type ExtraKey = typeof EXTRA_KEYS[number];
@@ -51,7 +53,7 @@ export function tableFieldsOf(v: unknown): TableFields {
     const x = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>, label = typeof x.label === 'string' ? x.label.trim().slice(0, 20) : '';
     return { on: x.on === true && !!label, label, required: x.required === true };
   };
-  return { room: f.room !== false, spot: f.spot === true, duration: f.duration !== false, description: f.description !== false, extra: one(f.extra), extra2: one(f.extra2), extra3: one(f.extra3), multiDayAll: f.multiDayAll === true, level: f.level === true, explains: f.explains === true };
+  return { room: f.room !== false, spot: f.spot === true, duration: f.duration !== false, description: f.description !== false, extra: one(f.extra), extra2: one(f.extra2), extra3: one(f.extra3), multiDayAll: f.multiDayAll === true, level: f.level === true, explains: f.explains === true, roomPlan: f.roomPlan === true };
 }
 /** Eigene Felder eines Tisches als „Beschriftung Wert“ (nur ausgefüllte; ausgeschaltete Felder zeigen ihren alten Wert weiter). */
 export const extrasText = (F: TableFields, t: Record<string, unknown>) =>
