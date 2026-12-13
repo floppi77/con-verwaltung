@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.58.1 – Dezember 2026
+
+- **Handy (iPhone):** In der Verwaltung überdecken die Knöpfe „Alle Cons“ und „Zur Pinnwand“ den Con-Namen nicht mehr – auf schmalen Bildschirmen stehen sie unter dem Namen. Datums- und Uhrzeitfelder ragen nicht mehr über den Rand der Karte, der Inhalt steht links.
+- **Überblick › Zu erledigen:** „Pinnwand nur für Angemeldete, aber niemand kommt hinein“ erscheint nur noch, wenn das wirklich stimmt – also ohne Anmeldungen und ohne von der Orga angelegte Personen –, als Empfehlung statt als kritischer Punkt, und verlinkt zur Anmeldung.
+
 ## 0.58.0 – Dezember 2026
 
 - **Schlanker, wenn wenig gebraucht wird:** Drei neue Module unter Verwaltung › Con › Module – **Programm** (Programmpunkte auf der Pinnwand und in der Verwaltung), **Mein Plan & Kalender** (Knopf „Mein Plan“ und Kalender-Abo) und **Schnellauswahl** (Knöpfe beim Tisch eröffnen). Neue Vorlage **„Schlank: nur Spieltische“**: nur Pinnwand, Tisch-Chat und Protokoll. Wer nichts umstellt, sieht alles wie bisher.

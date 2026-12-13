@@ -50,6 +50,8 @@
     }
     :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
     *{box-sizing:border-box}[hidden]{display:none!important}
+    input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%}
+    input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
     html{scroll-padding-top:132px;overflow-x:clip}
     body{overflow-x:clip}
     .btn,.chip,.day,.more,.seg span,.rooms span{touch-action:manipulation}

@@ -37,7 +37,8 @@ it('Vorabprüfung: kritische Punkte und Empfehlungen, nur für die Orga, alles �
   has('empfehlung', /^Infotext: \{Anmeldestart\} bleibt leer\. Es ist kein Anmeldebeginn/);
   has('empfehlung', /Preise, aber keinen Text zur Zahlung/);
   expect((await call(C + 'orga/pruefung', { reg: { ...rs, enabled: true } }, T)).data.checks.some((c: any) => c.level === 'kritisch' && /Text zur Zahlung/.test(c.text))).toBe(true);
-  has('kritisch', /nur für Angemeldete, aber die Anmeldung ist aus/);
+  has('empfehlung', /nur für Angemeldete, aber noch kann niemand hinein/);
+  expect(checks.find(c => /nur für Angemeldete/.test(c.text))!.link).toBe('/c/pruef/verwaltung#anmeldung');
   has('empfehlung', /endet erst nach Beginn der Con/);
   has('empfehlung', /„Ändern bis“ liegt nach dem Anmeldeschluss/);
   has('empfehlung', /Zimmerart „Doppelzimmer“ hat keine Zimmer/);
@@ -46,6 +47,11 @@ it('Vorabprüfung: kritische Punkte und Empfehlungen, nur für die Orga, alles �
   has('empfehlung', /Automatisches Löschen nach der Con ist aus/);
   expect(checks.find(c => /E-Mail-Versand/.test(c.text))!.link).toBe('/#/e-mail-versand');
   expect(checks.find(c => /Zahlung/.test(c.text))!.link).toBe('/c/pruef/verwaltung#texte');
+
+  // Gibt es schon eine Person (von der Orga angelegt), kommt sie hinein – kein Hinweis mehr
+  expect((await call(C + 'orga/people/create', { name: 'Helga', firstName: 'Helga', lastName: 'Helfer', pin: '7391' }, T)).status).toBeLessThan(300);
+  expect((await call(C + 'orga/pruefung', undefined, T)).data.checks.some((c: any) => /nur für Angemeldete/.test(c.text))).toBe(false);
+  await DB().prepare('DELETE FROM people WHERE con_id = ?').bind(con.id).run();
 
   // Ungespeicherte Einstellungen (beim Öffnen der Anmeldung): Zahlungstext da, Datenschutz ohne Klammern, aber ohne E-Mail
   const draft = { ...rs, enabled: true, closesAt: '', editUntil: '', paymentText: 'IBAN folgt', infoText: '', privacyText: 'Verantwortlich ist der Testverein.' };

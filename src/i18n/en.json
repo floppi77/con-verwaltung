@@ -3907,7 +3907,7 @@
 "„Ändern bis“ liegt nach dem Anmeldeschluss.": "“Changes until” is after the registration deadline.",
 "Übernachtung ist an, aber es gibt keine Zimmerart.": "Overnight stays are on, but there is no room type.",
 "Die Zimmerart „{~}“ hat keine Zimmer.": "The room type “{1}” has no rooms.",
-"Die Pinnwand ist nur für Angemeldete, aber die Anmeldung ist aus – so kommt niemand hinein.": "The board is for registered people only, but registration is off – so nobody can get in.",
+"Die Pinnwand ist nur für Angemeldete, aber noch kann niemand hinein: Die Anmeldung ist zu und es gibt noch keine Teilnehmenden. Anmeldung öffnen – oder unter Pinnwand › Personen & PINs „Für alle offen“ wählen.": "The board is for registered people only, but nobody can get in yet: registration is closed and there are no participants yet. Open registration – or choose “Open to everyone” under Board › People & PINs.",
 "Im Essensplan stehen Tage außerhalb der Con ({~}).": "The meal plan contains days outside the con ({1}).",
 "Kochen & Einkaufen ist an, aber der Essensplan hat keine Mahlzeiten.": "Cooking & shopping is on, but the meal plan has no meals.",
 "Automatisches Löschen nach der Con ist aus: Die Daten löscht ihr selbst.": "Automatic deletion after the con is off: you delete the data yourselves.",

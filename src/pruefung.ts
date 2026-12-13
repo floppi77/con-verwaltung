@@ -64,8 +64,13 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
     }
   }
 
-  // Pinnwand nur für Angemeldete, aber niemand kann sich anmelden
-  if (mods.konten && st.boardClosed === true && !(s && s.enabled)) crit('Die Pinnwand ist nur für Angemeldete, aber die Anmeldung ist aus – so kommt niemand hinein.', 'personen', 'Personen & PINs');
+  // Pinnwand nur für Angemeldete, aber niemand kann hinein: Anmeldung zu, noch keine Anmeldungen und keine von der Orga angelegten
+  // Personen (beide kommen auch bei geschlossener Pinnwand hinein). Vor der Con nur eine Empfehlung – meist kommt die Anmeldung noch.
+  if (mods.konten && st.boardClosed === true && !(s && s.enabled)) {
+    const someone = await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ?1 AND status IN ('confirmed', 'waitlist', 'pending') UNION ALL SELECT 1 FROM people WHERE con_id = ?1 LIMIT 1")
+      .bind(con.id).first();
+    if (!someone) tip('Die Pinnwand ist nur für Angemeldete, aber noch kann niemand hinein: Die Anmeldung ist zu und es gibt noch keine Teilnehmenden. Anmeldung öffnen – oder unter Pinnwand › Personen & PINs „Für alle offen“ wählen.', 'anmeldung', 'Anmeldung');
+  }
 
   // Essen
   if (mods.essen) {

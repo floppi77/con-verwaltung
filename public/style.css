@@ -28,6 +28,10 @@
   --shadow:0 1px 2px rgb(0 0 0/.3);--shadow-lg:0 24px 64px rgb(0 0 0/.6);color-scheme:dark;
 }
 *{box-sizing:border-box}[hidden]{display:none!important}
+/* iOS: Datums-/Zeitfelder haben eine eigene Mindestbreite und ragen sonst über die Karte; Inhalt links wie bei Textfeldern */
+input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block}
+input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
+
 html,body{margin:0;background:var(--bg);overflow-x:clip}
 body{min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button,input,select,textarea{font:inherit;color:inherit}
