@@ -5,7 +5,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('statistik', ctx => {
-  const { $, el, btn, icon, toast, norm, plural, isQuizName, DAYS, SHORT, dayKeys, call, auth, refresh, updateGameList } = ctx;
+  const { $, el, btn, icon, toast, norm, plural, isQuizName, DAYS, SHORT, call, auth, refresh, updateGameList } = ctx;
   /* ---------- Statistik ---------- */
   const ST_VIEWS = [['overview','Überblick'], ['games','Spiele'], ['people','Personen']];
   let stAgg = null, stats = null, statsLoading = false, stView = 'overview', stDay = 'all', stPlanned = false, stQuery = '';
@@ -97,7 +97,7 @@ PinnwandModul.registrieren('statistik', ctx => {
 
   function renderStats(){
     segButtons($('st-views'), ST_VIEWS, stView, k => { stView = k; stQuery = ''; renderStats(); $('st-body').scrollTop = 0; });
-    segButtons($('st-days'), [['all', 'Alle'], ...dayKeys.map(k => [k, SHORT[k]])], stDay, k => { stDay = k; renderStats(); });
+    segButtons($('st-days'), [['all', 'Alle'], ...ctx.dayKeys.map(k => [k, SHORT[k]])], stDay, k => { stDay = k; renderStats(); });
     const body = $('st-body'); body.replaceChildren();
     if (!stats) {
       if (statsLoading) { const sk = el('div', 'st-sec'); [['100%', 70], ['100%', 120], ['70%', 18], ['100%', 160]].forEach(([w, h]) => { const s = el('div', 'sk'); s.style.width = w; s.style.height = h + 'px'; sk.append(s); }); body.append(sk); }
@@ -159,7 +159,7 @@ PinnwandModul.registrieren('statistik', ctx => {
     if (room && a.rooms.size > 1) h.append(hl('📍', 'Beliebtester Raum', room[0], plural(room[1], 'Partie', 'Partien')));
     body.append(section('Highlights', h));
 
-    if (stDay === 'all') body.append(section('Partien pro Tag', hbars(dayKeys.map(k => [DAYS[k], a.days.get(k) || 0]))));
+    if (stDay === 'all') body.append(section('Partien pro Tag', hbars(ctx.dayKeys.map(k => [DAYS[k], a.days.get(k) || 0]))));
     body.append(section('Startzeiten', hbars([...a.hours].sort((x, y) => x[0].localeCompare(y[0])).map(([k, v]) => [Number(k) + ' Uhr', v]))));
     if (a.rooms.size > 1) body.append(section('Räume', hbars([...a.rooms].sort((x, y) => y[1] - x[1]))));
     body.append(section('Top 5 Spiele', hbars(a.games.slice(0, 5).map(g => [g.name, g.count]))));

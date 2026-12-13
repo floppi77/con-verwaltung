@@ -5,7 +5,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('spielpartner', ctx => {
-  const { $, el, btn, toast, SHORT, dayKeys, backend, focusTable, render, free, endOf, confirmDialog } = ctx;
+  const { $, el, btn, toast, SHORT, backend, focusTable, render, free, endOf, confirmDialog } = ctx;
   const KINDS = ['Strategie', 'Familie', 'Party', 'Koop', 'Kartenspiel', 'Rätsel', 'Rollenspiel', 'Würfelspiel'];
   const DURS = [[0, 'egal'], [60, 'bis 1 Std.'], [120, 'bis 2 Std.'], [180, 'bis 3 Std.'], [300, 'länger']];
   const KEY_HINT = 'cv.' + location.pathname.split('/')[2] + '.seekHintOff';
@@ -44,8 +44,8 @@ PinnwandModul.registrieren('spielpartner', ctx => {
       pSel = el('select'); people.forEach(p => { const o = new Option(p.name, p.id); o.selected = p.id === who; pSel.append(o); });
       pSel.addEventListener('change', () => { who = pSel.value; editing = !mine().some(s => s.personId === who); render$(); });
     }
-    const today = dayOf(Date.now()), d0 = cur ? dayOf(cur.fromMs) : (dayKeys.includes(today) ? today : dayKeys[0]);
-    const day = el('select'); dayKeys.forEach(k => { const o = new Option(SHORT[k], k); o.selected = k === d0; day.append(o); });
+    const today = dayOf(Date.now()), d0 = cur ? dayOf(cur.fromMs) : (ctx.dayKeys.includes(today) ? today : ctx.dayKeys[0]);
+    const day = el('select'); ctx.dayKeys.forEach(k => { const o = new Option(SHORT[k], k); o.selected = k === d0; day.append(o); });
     const from = el('input'); from.type = 'time'; from.value = cur ? hm(cur.fromMs) : '14:00';
     const until = el('input'); until.type = 'time'; until.value = cur ? hm(cur.untilMs) : '18:00';
     const dur = el('select'); DURS.forEach(([v, l]) => { const o = new Option(l, v); o.selected = (cur ? cur.durMin : 0) === v; dur.append(o); });
