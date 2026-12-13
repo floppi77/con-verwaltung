@@ -9,10 +9,11 @@ PinnwandModul.registrieren('spielpartner', ctx => {
   const hm = ms => new Date(ms).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
   const dayOf = ms => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const span = s => SHORT[dayOf(s.fromMs)] + ' ' + hm(s.fromMs) + '–' + hm(s.untilMs);
-  let who = '', editing = false;
+  let who = '', editId = null; // editId: null = Übersicht, 'new' = neue Suche, sonst die Suche, die gerade geändert wird
+  const MAX = 6;
 
   const me = () => backend.myPeople();
-  const mine = () => { const ids = new Set(me().map(p => p.id)); return backend.seekers().filter(s => ids.has(s.personId)); };
+  const mine = () => { const ids = new Set(me().map(p => p.id)); return backend.seekers().filter(s => ids.has(s.personId)).sort((a, b) => a.fromMs - b.fromMs); };
   const tablesNow = () => ctx.tables.filter(t => !t.dauer && !t.mittag && t.status === 'offen' && endOf(t) > Date.now());
   /** Passende Tische für einen Eintrag: Beginn in der Zeit, genug freie Plätze, noch nicht dabei – nach Übereinstimmung sortiert. */
   function suggestions(s){
@@ -27,19 +28,19 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     && !t.teilnehmer.some(p => p.personId === s.personId) && !t.warteliste.some(p => p.personId === s.personId));
 
   function syncChip(){ const c = $('f-seek'); if (c) c.hidden = !!ctx.conOver; }
-  function open(){ editing = !mine().length; render$(); $('seekmodal').showModal(); $('seek-body').scrollTop = 0; }
+  function open(){ editId = mine().length ? null : 'new'; render$(); $('seekmodal').showModal(); $('seek-body').scrollTop = 0; }
   $('f-seek').addEventListener('click', open);
 
   function formEl(cur){
     const people = me();
     if (!people.length) return el('p', 'help', 'Bitte zuerst unten mit Name und PIN anmelden – dann kannst du eine Runde suchen.');
-    if (!who || !people.some(p => p.id === who)) who = people[0].id;
+    if (cur) who = cur.personId; else if (!who || !people.some(p => p.id === who)) who = people[0].id;
     const f = el('div', 'sk-form');
     const lab = (t, x) => { const l = el('label'); l.append(el('span', null, t), x); return l; };
     let pSel = null;
-    if (people.length > 1) {
+    if (people.length > 1 && !cur) {
       pSel = el('select'); people.forEach(p => { const o = new Option(p.name, p.id); o.selected = p.id === who; pSel.append(o); });
-      pSel.addEventListener('change', () => { who = pSel.value; editing = !mine().some(s => s.personId === who); render$(); });
+      pSel.addEventListener('change', () => { who = pSel.value; });
     }
     const today = dayOf(Date.now()), d0 = cur ? dayOf(cur.fromMs) : (ctx.dayKeys.includes(today) ? today : ctx.dayKeys[0]);
     const day = el('select'); ctx.dayKeys.forEach(k => { const o = new Option(SHORT[k], k); o.selected = k === d0; day.append(o); });
@@ -55,15 +56,15 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     const save = btn(cur ? 'Speichern' : 'Ich suche eine Runde', 'btn-primary', async () => {
       save.disabled = true;
       try {
-        await backend.saveSeek(who, { day: day.value, from: from.value, until: until.value, durMin: Number(dur.value), level: lvl.value, extra: Number(extra.value),
+        await backend.saveSeek(who, { id: cur ? cur.id : undefined, day: day.value, from: from.value, until: until.value, durMin: Number(dur.value), level: lvl.value, extra: Number(extra.value),
           explain: ei.checked, kinds: [...kinds.querySelectorAll('input:checked')].map(i => i.value) });
-        editing = false; toast(cur ? 'Gespeichert.' : 'Du stehst jetzt in der Liste „Suchen eine Runde“.'); render$(); render();
+        editId = null; toast(cur ? 'Gespeichert.' : 'Du stehst jetzt in der Liste „Suchen eine Runde“.'); render$(); render();
       } catch (e) { toast(e.message, true); } finally { save.disabled = false; }
     });
     const r1 = el('div', 'sk-row'); if (pSel) r1.append(lab('Wer?', pSel)); r1.append(lab('Tag', day), lab('von', from), lab('bis', until));
     const r2 = el('div', 'sk-row'); r2.append(lab('Dauer', dur), lab('Schwierigkeit', lvl), lab('Es kommen mit', extra));
     f.append(r1, r2, el('div', 'help', 'Spielarten (optional)'), kinds, expl, el('p', 'help', 'Andere sehen dich mit deinem Anzeigenamen in der Liste und können dich einladen oder anschreiben. Der Eintrag endet von selbst – oder sobald du in dieser Zeit irgendwo mitspielst.'));
-    const acts = el('div', 'actions'); acts.append(save); if (cur) acts.append(btn('Abbrechen', 'btn-ghost', () => { editing = false; render$(); }));
+    const acts = el('div', 'actions'); acts.append(save); if (cur || mine().length) acts.append(btn('Abbrechen', 'btn-ghost', () => { editId = null; render$(); }));
     f.append(acts);
     return f;
   }
@@ -108,20 +109,28 @@ PinnwandModul.registrieren('spielpartner', ctx => {
 
   function render$(){
     const body = $('seek-body'); if (!body) return;
-    const out = [], all = backend.seekers(), myIds = new Set(me().map(p => p.id)), own = mine().find(s => s.personId === who) || mine()[0];
-    if (own && !who) who = own.personId;
+    const out = [], all = backend.seekers(), myIds = new Set(me().map(p => p.id)), own = mine();
     const sec = (title, ...kids) => { const s = el('section', 'sk-sec'); s.append(el('h3', null, title), ...kids); return s; };
-    if (own && !editing) {
-      const sum = el('div', 'sk-item'), info = el('div', 'grow');
-      info.append(el('b', null, 'Du suchst: ' + span(own)), el('small', null, [own.kinds.join(', '), own.level, own.explain ? 'mit Regelerklärung' : ''].filter(Boolean).join(' · ')));
-      const box = el('div', 'sk-btns');
-      box.append(btn('Ändern', 'btn-soft btn-sm', () => { editing = true; render$(); }), btn('Suche beenden', 'btn-ghost btn-sm', async () => {
-        try { await backend.endSeek(own.personId); toast('Suche beendet.'); render$(); render(); } catch (e) { toast(e.message, true); }
-      }));
-      sum.append(info, box);
-      const sug = suggestions(own);
-      out.push(sec('Ich suche eine Runde', sum), sec('Passende Tische', ...(sug.length ? sug.slice(0, 12).map(tableRow) : [el('p', 'help', 'Gerade passt kein offener Tisch. Sobald einer eröffnet wird, steht er hier – und wer einen Tisch hat, kann dich einladen.')])));
-    } else out.push(sec(own ? 'Suche ändern' : 'Ich suche eine Runde', formEl(own && editing ? own : null)));
+    const many = me().length > 1;
+    if (own.length) {
+      const kids = [];
+      own.forEach(s => {
+        if (editId === s.id) { kids.push(formEl(s)); return; }
+        const sum = el('div', 'sk-item'), info = el('div', 'grow');
+        info.append(el('b', null, (many ? (s.nickname || s.name) + ': ' : '') + span(s)), el('small', null, [s.kinds.join(', '), s.level, s.explain ? 'mit Regelerklärung' : ''].filter(Boolean).join(' · ')));
+        const box = el('div', 'sk-btns');
+        box.append(btn('Ändern', 'btn-soft btn-sm', () => { editId = s.id; render$(); }), btn('Beenden', 'btn-ghost btn-sm', async () => {
+          try { await backend.endSeek(s.personId, s.id); toast('Suche beendet.'); render$(); render(); } catch (e) { toast(e.message, true); }
+        }));
+        sum.append(info, box);
+        const sug = suggestions(s), sub = el('div', 'sk-sub');
+        sub.append(el('small', 'sk-sub-h', sug.length ? 'Passende Tische' : 'Gerade passt kein offener Tisch. Sobald einer eröffnet wird, steht er hier – und wer einen Tisch hat, kann dich einladen.'), ...sug.slice(0, 6).map(tableRow));
+        kids.push(sum, sub);
+      });
+      if (editId !== 'new' && own.length < MAX) kids.push(btn('Weitere Zeit suchen', 'btn-soft btn-sm', () => { editId = 'new'; render$(); }, 'plus'));
+      out.push(sec('Ich suche eine Runde', ...kids));
+    }
+    if (editId === 'new' || !own.length) out.push(sec(own.length ? 'Weitere Zeit suchen' : 'Ich suche eine Runde', formEl(null)));
     const others = all.filter(s => !myIds.has(s.personId));
     out.push(sec('Suchen eine Runde', ...(others.length ? others.map(s => seekerRow(s, myIds)) : [el('p', 'help', 'Gerade sucht niemand.')])));
     body.replaceChildren(...out);

@@ -4223,5 +4223,9 @@
 "🎲 Einladung: {*}": "🎲 Invitation: {1}",
 "Hast du Lust auf {*}? {*} – noch {*} frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.": "Fancy {1}? {2} – {3} places left. On the board, tap “Join” at the table.",
 "leicht, mittel oder schwer – hilft beim Spielpartner-Finden": "easy, medium or hard – helps when finding players",
-"Schalter beim Eröffnen; solche Tische schlägt „Runde suchen“ zuerst vor, wer eine Regelerklärung möchte": "A switch when opening a table; “Find a game” suggests such tables first to anyone who wants the rules explained"
+"Schalter beim Eröffnen; solche Tische schlägt „Runde suchen“ zuerst vor, wer eine Regelerklärung möchte": "A switch when opening a table; “Find a game” suggests such tables first to anyone who wants the rules explained",
+"Weitere Zeit suchen": "Look for another time",
+"Diese Suche gibt es nicht (mehr).": "This search no longer exists.",
+"Zu dieser Zeit suchst du schon eine Runde – bitte die Zeiten nicht überschneiden.": "You are already looking for a game at this time – please don't let the times overlap.",
+"Höchstens 6 Suchen gleichzeitig.": "At most 6 searches at the same time."
 }

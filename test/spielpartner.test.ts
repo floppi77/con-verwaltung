@@ -30,9 +30,14 @@ it('Spielpartner: Eintrag, Sichtbarkeit, Einladen (einmal, nur Gastgeber), Mitsp
   expect((await call(C + 'runde', { ...seek, extra: 9 }, { person: anna })).status).toBe(400);
   expect((await call(C + 'runde', { ...seek, day: day(9) }, { person: anna })).status).toBe(400);
   expect((await call(C + 'runde', seek, { person: anna })).status).toBe(200);
-  expect((await call(C + 'runde', { ...seek, until: '20:00' }, { person: anna })).status).toBe(200); // ändern statt doppelt
+  // zweite Suche zur selben Zeit: abgelehnt; eine eigene ändern per id
+  expect((await call(C + 'runde', { ...seek, from: '17:00', until: '20:00' }, { person: anna })).status).toBe(409);
+  const aid = (await call(C + 'board')).data.seekers[0].id;
+  expect((await call(C + 'runde', { ...seek, id: aid, until: '20:00' }, { person: anna })).status).toBe(200);
+  expect((await call(C + 'runde', { ...seek, id: aid }, { person: bea })).status).toBe(404); // fremde Suche
   let b = (await call(C + 'board')).data;
   expect(b.seekers).toHaveLength(1);
+  expect(b.seekers[0].untilMs - b.seekers[0].fromMs).toBe(8 * 3600e3);
   expect(b.seekers[0]).toMatchObject({ name: 'Anna', kinds: ['Strategie', 'Koop'], level: 'mittel', explain: true, extra: 1, durMin: 90 });
 
   // Tisch mit Schwierigkeit und Regelerklärung (Felder erst einschalten)
@@ -62,8 +67,15 @@ it('Spielpartner: Eintrag, Sichtbarkeit, Einladen (einmal, nur Gastgeber), Mitsp
   expect((await call(C + 'board')).data.seekers).toHaveLength(0);
 
   // Eintrag beenden; Orga löscht Person → Eintrag weg
+  // mehrere Suchen je Person (verschiedene Zeiten), einzeln beenden, ohne id alle
   await call(C + 'runde', { ...seek, day: day(2) }, { person: carl });
-  expect((await call(C + 'board')).data.seekers.map((s: any) => s.name)).toEqual(['Carl']);
+  expect((await call(C + 'runde', { ...seek, day: day(2), from: '19:00', until: '23:00' }, { person: carl })).status).toBe(200);
+  let cs = (await call(C + 'board')).data.seekers;
+  expect(cs.map((s: any) => s.name)).toEqual(['Carl', 'Carl']);
+  expect((await call(C + 'runde/ende', { id: cs[1].id }, { person: carl })).status).toBe(200);
+  cs = (await call(C + 'board')).data.seekers;
+  expect(cs).toHaveLength(1);
+  expect((await call(C + 'runde', { ...seek, day: day(2), from: '19:00', until: '23:00' }, { person: carl })).status).toBe(200);
   expect((await call(C + 'runde/ende', {}, { person: carl })).status).toBe(200);
   expect((await call(C + 'board')).data.seekers).toHaveLength(0);
   await call(C + 'runde', { ...seek, day: day(2) }, { person: carl });

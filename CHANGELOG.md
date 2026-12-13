@@ -4,6 +4,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 ## 0.54.1 – Dezember 2026
 
+- **Runde suchen – mehrere Zeiten:** Man kann jetzt bis zu 6 Suchen gleichzeitig haben (z. B. Samstag Nachmittag und Samstag Abend), jede mit eigenen passenden Tischen, einzeln „Ändern“ und „Beenden“, dazu „Weitere Zeit suchen“. Zeiten derselben Person dürfen sich nicht überschneiden. Mitspielen beendet nur die Suche, in deren Zeit die Partie beginnt (Migration 0047).
 - **Behoben – Essen auf der Pinnwand:** „Essen: meine Auswahl“ ließ in 0.54.0 die Abfrage verschwinden und blendete alle Tische aus, bis man die Seite neu lud. Seit 0.54.0 durfte die Orga außerdem fremde Spiele und Wunschspiele nicht mehr bearbeiten oder entfernen, und nach dem Ende der Con blieben manche Knöpfe stehen. Eine neue Prüfung (`check:js`) stellt sicher, dass Module nur auf Werte zugreifen, die die Pinnwand ihnen gibt.
 - **Behoben – Mein Plan:** Wer bei der Anmeldung eine Essensfrage beantwortet hatte (z. B. Mittag am Abreisetag), sah im Plan nur diese Mahlzeit – die Mahlzeiten aus „Übernachtung mit Essen“ fehlten. Jetzt ergänzt die Frage den Plan: Ja nimmt die Mahlzeit dazu, Nein nimmt sie heraus.
 

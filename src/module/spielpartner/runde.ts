@@ -8,13 +8,13 @@ import { pushTo } from '../pinnwand/push';
 import { LEVELS } from '../pinnwand/tables';
 
 /**
- * Spielpartner finden: „Ich suche eine Runde“ (je Person höchstens ein Eintrag), sichtbar mit Anzeigenamen für alle auf
+ * Spielpartner finden: „Ich suche eine Runde“ (je Person mehrere Zeiten, ohne Überschneidung), sichtbar mit Anzeigenamen für alle auf
  * der Pinnwand. Der Eintrag läuft am Ende der Verfügbarkeit ab; wer in dieser Zeit irgendwo mitspielt, ist raus.
  * Wer einen Tisch eröffnet hat (oder die Orga), lädt Suchende ein: Push und eine Direktnachricht, je Tisch und Person einmal.
  */
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 export const KINDS = ['Strategie', 'Familie', 'Party', 'Koop', 'Kartenspiel', 'Rätsel', 'Rollenspiel', 'Würfelspiel'];
-const MAX_WINDOW_MS = 24 * 3600e3;
+const MAX_WINDOW_MS = 24 * 3600e3, MAX_PER_PERSON = 6;
 
 export interface Seeker { id: string; person_id: string; name: string; nickname: string; from_ms: number; until_ms: number; dur_min: number; kinds: string; level: string; explain: number; extra: number }
 /** Aktive Einträge einer Con (für die Pinnwand). */
@@ -27,7 +27,7 @@ export async function seekersOf(env: Env, con: ConRow) {
   });
 }
 
-/** Eintrag anlegen oder ändern: Tag, von–bis (Uhrzeit), Dauer, Spielarten, Schwierigkeit, Regelerklärung, wie viele mitkommen. */
+/** Eintrag anlegen oder ändern (mit id: diesen eigenen Eintrag): Tag, von–bis (Uhrzeit), Dauer, Spielarten, Schwierigkeit, Regelerklärung, wie viele mitkommen. */
 export async function saveSeek(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!, b = await readBody(req), r = range(con), now = Date.now();
   const day = String(b.day ?? '');
@@ -47,19 +47,28 @@ export async function saveSeek(req: Request, env: Env, con: ConRow) {
   if (!LEVELS.includes(level)) fail(400, 'Ungültige Schwierigkeit.');
   const extra = Number(b.extra ?? 0);
   if (!(Number.isInteger(extra) && extra >= 0 && extra <= 5)) fail(400, 'Mitkommen können höchstens 5 weitere Personen.');
+  const id = b.id ? String(b.id) : '';
+  const { results: own } = await env.DB.prepare('SELECT id, from_ms, until_ms FROM runde_gesucht WHERE person_id = ? AND con_id = ? AND until_ms > ?')
+    .bind(p.id, con.id, now).all<{ id: string; from_ms: number; until_ms: number }>();
+  if (id && !own.some(o => o.id === id)) fail(404, 'Diese Suche gibt es nicht (mehr).');
+  if (own.some(o => o.id !== id && o.from_ms < untilMs && o.until_ms > fromMs)) fail(409, 'Zu dieser Zeit suchst du schon eine Runde – bitte die Zeiten nicht überschneiden.');
+  if (!id && own.length >= MAX_PER_PERSON) fail(400, 'Höchstens 6 Suchen gleichzeitig.');
+  const vals = [fromMs, untilMs, dur, JSON.stringify(kinds), level, b.explain === true ? 1 : 0, extra] as const;
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO runde_gesucht (id, con_id, person_id, from_ms, until_ms, dur_min, kinds, level, explain, extra, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(person_id) DO UPDATE SET from_ms = excluded.from_ms, until_ms = excluded.until_ms, dur_min = excluded.dur_min, kinds = excluded.kinds,
-        level = excluded.level, explain = excluded.explain, extra = excluded.extra`)
-      .bind(crypto.randomUUID(), con.id, p.id, fromMs, untilMs, dur, JSON.stringify(kinds), level, b.explain === true ? 1 : 0, extra, now),
+    id ? env.DB.prepare('UPDATE runde_gesucht SET from_ms = ?, until_ms = ?, dur_min = ?, kinds = ?, level = ?, explain = ?, extra = ? WHERE id = ? AND person_id = ?').bind(...vals, id, p.id)
+      : env.DB.prepare('INSERT INTO runde_gesucht (id, con_id, person_id, from_ms, until_ms, dur_min, kinds, level, explain, extra, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(crypto.randomUUID(), con.id, p.id, ...vals, now),
     bump(env, con.id),
   ]);
   return json({ ok: true });
 }
 
+/** Suche beenden: eine (id) oder alle eigenen. */
 export async function endSeek(req: Request, env: Env, con: ConRow) {
-  const p = (await personOf(req, env, con))!;
-  await env.DB.batch([env.DB.prepare('DELETE FROM runde_gesucht WHERE person_id = ? AND con_id = ?').bind(p.id, con.id), bump(env, con.id)]);
+  const p = (await personOf(req, env, con))!, b = await readBody(req).catch(() => ({} as Record<string, unknown>));
+  const del = b.id ? env.DB.prepare('DELETE FROM runde_gesucht WHERE id = ? AND person_id = ? AND con_id = ?').bind(String(b.id), p.id, con.id)
+    : env.DB.prepare('DELETE FROM runde_gesucht WHERE person_id = ? AND con_id = ?').bind(p.id, con.id);
+  await env.DB.batch([del, bump(env, con.id)]);
   return json({ ok: true });
 }
 

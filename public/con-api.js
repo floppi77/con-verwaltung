@@ -388,9 +388,9 @@ window.createConBackend = function (slug, opts) {
       const p = Object.values(people).find(x => x.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.');
       const r = await post('runde', data, { person: p.token, bearer: '' }); await loadBoard(true); return r;
     },
-    async endSeek(personId) {
+    async endSeek(personId, id) {
       const p = Object.values(people).find(x => x.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.');
-      const r = await post('runde/ende', {}, { person: p.token, bearer: '' }); await loadBoard(true); return r;
+      const r = await post('runde/ende', id ? { id } : {}, { person: p.token, bearer: '' }); await loadBoard(true); return r;
     },
     /** Einladen: als Gastgeber (eigener Tisch) oder als Orga. */
     async inviteSeekers(tableId, hostId, personIds) {
