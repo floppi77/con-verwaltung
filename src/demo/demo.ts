@@ -45,7 +45,7 @@ export const DEMO_API_BLOCKED = new Set([
   'POST /api/admin/sprache', // Sprache für alle: würde allen Demo-Besuchern die Sprache umstellen
 ]);
 /** Adressen einer Con, die nur echte Admins dürfen (alles andere setzt die nächtliche Rückkehr der Demo-Daten zurück). */
-export const DEMO_CON_BLOCKED = new Set(['POST orga/keys', 'POST orga/keys/delete', 'POST orga/module', 'POST orga/raumplan/bild',
+export const DEMO_CON_BLOCKED = new Set(['POST orga/keys', 'POST orga/keys/delete', 'POST orga/module', 'POST orga/raumplan/bild', 'POST orga/raumplan/loeschen',
   'POST orga/datenschutz/anmeldungen', 'POST orga/datenschutz/pinnwand', 'POST orga/datenschutz/sensibel', 'POST orga/datenschutz/nachrichten', 'POST orga/datenschutz/automatik']);
 
 const DEMO_USER = 'demo-besuch', DEMO_SESSION_MS = 12 * 3600e3, KEEP_SESSIONS = 500;
