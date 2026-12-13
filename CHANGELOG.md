@@ -2,6 +2,20 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.53.0 – Dezember 2026
+
+- **Favoriten (Stern):** Neben jedem Spielnamen auf der Tischkarte steht ☆. Der Stern ist dasselbe wie „Will ich spielen“ – bringt niemand das Spiel mit, trägt er es als Wunschspiel ein (Modul „Wunschspiele“). Es gilt dieselbe Hürde wie bei „Will ich spielen“ (angemeldet und bezahlt).
+- **Benachrichtigungen nach Wahl** unter „Anmelden & Benachrichtigungen“ (bei eingeschaltetem Push), Standard aus:
+  - **Neuer Tisch** mit einem Favoriten (nur, wenn noch Plätze frei sind).
+  - **Platz frei** an einem Tisch mit Favorit – erst nachdem die Warteliste nachgerückt ist, also nur, wenn wirklich ein Platz frei ist.
+  - Höchstens eine Favoriten-Nachricht je Spiel und Stunde; wer den Tisch eröffnet hat, dort sitzt oder wartet, bekommt keine.
+  - **Erinnerung** 30 oder 60 Minuten vor eigenen Partien (mitspielen oder Tisch eröffnet), zeitgenau. Verlegte Partien erinnern zur neuen Zeit; wer erst kurz vorher einsteigt, bekommt keine.
+  - Nachrücken, Mitteilungen der Orga, Essensabfragen und „Wunschspiel kommt mit“ kommen wie bisher immer.
+- **Offline:** Ohne Netz öffnet die Pinnwand weiter (als App oder im Browser, der sie schon einmal geladen hat). „Mein Plan“ und die Infos (Mitteilungen, Essen, Programm) zeigen den letzten Stand mit „Offline · Stand …“; Ändern ist gesperrt, mit Verbindung lädt alles sofort neu.
+  - Auf dem Gerät bleiben nur Plan und Infos, solange dort jemand angemeldet ist – gelöscht beim Abmelden und spätestens 14 Tage nach der Con. Die Verwaltung gibt es nie offline.
+- **Datenschutz-Vorlage** (deutsch und englisch) nennt Favoriten, Benachrichtigungs-Wahl und die Daten auf dem Gerät.
+- **Datenbank:** neue Tabelle für Benachrichtigungen (Migration 0044).
+
 ## 0.52.0 – Dezember 2026
 
 - **Programm:** Unter Pinnwand › **Programm** trägt die Orga Programmpunkte ein – Titel, Tag, von–bis (auch über Mitternacht), Raum und Hinweis. Sie stehen auf der Pinnwand in „Infos“, in „Mein Plan“ und im Kalender-Abo. Neue Cons aus einer Vorlage übernehmen sie mit verschobenen Tagen.

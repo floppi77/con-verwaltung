@@ -201,7 +201,9 @@ def build():
         'zurücksetzen und die <b>Zwei-Faktor-Anmeldung</b> für Teilnehmende (aus, freiwillig oder Pflicht; Standard: freiwillig).',
         '<b>Programm</b> (Begrüßung, Turniere, Quiz) unter <b>Pinnwand › Programm</b>: steht in „Infos“ und in <b>„Mein Plan“</b> – dort sieht jede Person '
         'ihre Partien, Warteliste, Mahlzeiten und das Programm als Zeitleiste und kann alles als <b>Kalender abonnieren</b> (aktualisiert sich selbst).',
-        '<b>Benachrichtigungen</b> prüft man unten unter <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b> (iPhone: nur als App auf dem Home-Bildschirm).',
+        '<b>Benachrichtigungen</b> prüft man unten unter <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b> (iPhone: nur als App auf dem Home-Bildschirm). '
+        'Dort wählt jede Person auch Push bei neuem Tisch oder freiem Platz mit einem <b>Favoriten</b> (Stern am Spielnamen) und eine <b>Erinnerung</b> vor eigenen Partien. '
+        'Ohne Netz zeigt die Pinnwand Plan und Infos mit dem letzten Stand.',
     ])
     # ---------- Bilder ----------
     y = heading(y, 'Bilder: Logo und Favicon', 22 * mm)

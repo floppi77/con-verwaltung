@@ -42,8 +42,10 @@ Wir organisieren mit dieser App die {Con} ({Con-Datum}) in [Ort]: deine Anmeldun
 - dein Vor- und Nachname (damit dich die Pinnwand wiedererkennt) und freiwillig ein Nickname; angezeigt werden nur dein Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“) und der Nickname. [Falls ihr „nur Nicknamen“ eingestellt habt: Auf der Pinnwand gibst du nur einen Nickname an; Vor- und Nachname werden dort nicht abgefragt.]
 - ohne Konto eine 4-stellige PIN (nur verschlüsselt gespeichert) und freiwillig eine E-Mail-Adresse für „PIN vergessen“
 - an welchen Spieltischen du teilnimmst oder auf der Warteliste stehst, Tische, die du eröffnest, deine Kommentare und Nachrichten im Tisch-Chat, Flohmarkt und Direktnachrichten, mitgebrachte Spiele, Spiele, die du dir wünschst oder bei denen du „will ich auch“ angibst, Antworten auf Essensabfragen [bei Selbstversorger-Cons: ob du mitkochst und was bzw. was du mitbestellst]
-- wenn du Benachrichtigungen einschaltest: eine technische Adresse deines Browsers für Push-Nachrichten
+- wenn du Benachrichtigungen einschaltest: eine technische Adresse deines Browsers für Push-Nachrichten und, was du zusätzlich bekommen willst (Favoriten, Erinnerung vor deinen Partien)
+- wenn du Spiele mit dem Stern merkst: welche Spiele du spielen willst (wie „Will ich spielen“)
 - wenn du deinen Plan als Kalender abonnierst: einen geheimen Schlüssel für den Kalender-Link (nur als Prüfwert gespeichert). Eigene Termine in „Mein Plan“ bleiben nur auf deinem Gerät.
+- auf deinem Gerät (für unterwegs ohne Netz): dein Plan und die Infos der Pinnwand, solange du angemeldet bist – gelöscht beim Abmelden und spätestens 14 Tage nach der Con
 
 **Technisch:**
 - Nach falschen PIN- oder Passworteingaben speichern wir kurzzeitig deine IP-Adresse, um weitere Versuche zu sperren (Schutz vor Missbrauch). Diese Einträge löschen wir spätestens 24 Stunden nach Ablauf der Sperre.
