@@ -28,7 +28,7 @@ export function planEditor(k, room) {
   // Bearbeitungsstand bleibt beim Neuzeichnen erhalten (je Raum)
   if (state.room !== r.id || state.rev !== r.planRev) Object.assign(state, { room: r.id, rev: r.planRev, sel: '', dirty: false, pos: new Map(spots.map(s => [s.id, s.x != null && s.y != null ? [s.x, s.y] : null])) });
   const file = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', 'aria-label': 'Bild des Raumplans wählen', hidden: true });
-  const pick = btn(r.planRev ? 'Bild ersetzen' : 'Raumplan hochladen', r.planRev ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', () => file.click());
+  const pick = btn(r.planRev ? 'Bild ersetzen' : 'Raumplan hochladen', r.planRev ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', () => { if (r.planSketch && !confirm('Ein hochgeladenes Bild ersetzt die gezeichnete Skizze von „' + r.name + '“. Trotzdem ein Bild hochladen?')) return; file.click(); });
   file.addEventListener('change', () => busy(pick, async () => {
     const f = file.files && file.files[0]; if (!f) return;
     const s = await shrink(f);

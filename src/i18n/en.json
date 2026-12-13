@@ -4415,5 +4415,10 @@
 "eckig": "square-cornered",
 "rund": "round",
 "Rechteck „{~}“": "Rectangle “{1}”",
-"Text „{~}“": "Text “{1}”"
+"Text „{~}“": "Text “{1}”",
+"Raumplan hochgeladen: „{~}“": "Room plan uploaded: “{1}”",
+"Raumplan gelöscht: „{~}“": "Room plan deleted: “{1}”",
+"Tische auf dem Raumplan platziert: „{~}“": "Tables placed on the room plan: “{1}”",
+"Raumskizze gespeichert: „{~}“": "Room sketch saved: “{1}”",
+"Ein hochgeladenes Bild ersetzt die gezeichnete Skizze von „{~}“. Trotzdem ein Bild hochladen?": "An uploaded image replaces the drawn sketch of “{1}”. Upload an image anyway?"
 }
