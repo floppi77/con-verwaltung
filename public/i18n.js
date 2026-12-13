@@ -154,7 +154,30 @@
     try { document.cookie = 'cv_lang=' + (l === 'en' ? 'en' : 'de') + '; Path=/; Max-Age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { /* egal */ }
     location.reload();
   }
-  /** Knopf zum Umschalten: 🌐 und der Name der anderen Sprache in ihrer eigenen Sprache – verständlich ohne die aktuelle. */
+  /** Flagge der Zielsprache als SVG (Emoji-Flaggen fehlen z. B. unter Windows): Deutschland bzw. diagonal geteilt USA/Großbritannien. */
+  var flagN = 0;
+  function flagSvg(lang) {
+    var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
+    s.setAttribute('viewBox', '0 0 30 20'); s.setAttribute('class', 'lang-flag'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('focusable', 'false');
+    if (lang === 'de') {
+      s.innerHTML = '<rect width="30" height="20" fill="#000"/><rect y="6.67" width="30" height="6.67" fill="#dd0000"/><rect y="13.33" width="30" height="6.67" fill="#ffce00"/>';
+      return s;
+    }
+    var id = 'lf' + (++flagN), stripes = '';
+    for (var i = 0; i < 13; i++) stripes += '<rect y="' + (i * 20 / 13).toFixed(3) + '" width="30" height="' + (20 / 13).toFixed(3) + '" fill="' + (i % 2 ? '#fff' : '#b22234') + '"/>';
+    var stars = '';
+    for (var r = 0; r < 4; r++) for (var c = 0; c < 5; c++) stars += '<circle cx="' + (1.3 + c * 2.4 + (r % 2) * 1.2).toFixed(2) + '" cy="' + (1.3 + r * 2.4).toFixed(2) + '" r="0.45" fill="#fff"/>';
+    s.innerHTML = '<defs><clipPath id="' + id + 'a"><path d="M0 0H30L0 20Z"/></clipPath><clipPath id="' + id + 'b"><path d="M30 0V20H0Z"/></clipPath></defs>'
+      // oben links: USA
+      + '<g clip-path="url(#' + id + 'a)">' + stripes + '<rect width="12" height="10.77" fill="#3c3b6e"/>' + stars + '</g>'
+      // unten rechts: Großbritannien
+      + '<g clip-path="url(#' + id + 'b)"><rect width="30" height="20" fill="#012169"/>'
+      + '<path d="M0 0L30 20M30 0L0 20" stroke="#fff" stroke-width="4"/><path d="M0 0L30 20M30 0L0 20" stroke="#c8102e" stroke-width="1.4"/>'
+      + '<path d="M15 0V20M0 10H30" stroke="#fff" stroke-width="6"/><path d="M15 0V20M0 10H30" stroke="#c8102e" stroke-width="3.4"/></g>'
+      + '<path d="M0 20L30 0" stroke="rgba(0,0,0,.25)" stroke-width="0.4"/>';
+    return s;
+  }
+  /** Knopf zum Umschalten: Flagge der aktiven Sprache; Tippen schaltet auf die andere (Beschriftung für Vorleser und Tooltip). */
   function langButton(cls) {
     var other = LANG === 'en' ? 'de' : 'en';
     var b = document.createElement('button');
@@ -163,11 +186,8 @@
     b.setAttribute('translate', 'no');
     b.setAttribute('lang', other);
     b.setAttribute('aria-label', other === 'en' ? 'Switch to English' : 'Auf Deutsch umschalten');
-    b.title = other === 'en' ? 'English' : 'Deutsch';
-    var g = document.createElement('span'); g.setAttribute('aria-hidden', 'true'); g.textContent = '🌐';
-    var l = document.createElement('span'); l.className = 'lang-l'; l.textContent = other === 'en' ? 'English' : 'Deutsch';
-    var k = document.createElement('span'); k.className = 'lang-s'; k.textContent = other === 'en' ? 'EN' : 'DE';
-    b.append(g, l, k);
+    b.title = other === 'en' ? 'Deutsch · Switch to English' : 'English · Auf Deutsch umschalten';
+    b.append(flagSvg(LANG === 'en' ? 'en' : 'de'));
     b.addEventListener('click', function () { setLang(other); });
     return b;
   }
