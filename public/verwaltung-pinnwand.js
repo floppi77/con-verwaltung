@@ -221,12 +221,16 @@ export function pinSections(k) {
   function placeCard(kind) {
     const P = PLACE[kind], counts = {};
     board.tables.forEach(t => { if (t[P.col]) counts[t[P.col]] = (counts[t[P.col]] || 0) + 1; });
-    const list = (board[P.key] || []).map(r => ({ name: r.name, hint: r.hint || '' }));
+    // Tische: Raum je Tisch (nur mit Feld „Raum“ und Raumliste; leer = in jedem Raum)
+    const roomsOn = kind === 'spot' && cd().tableFields.room !== false && (board.rooms || []).length > 0;
+    const list = (board[P.key] || []).map(r => roomsOn ? { name: r.name, hint: r.hint || '', room: r.room || '' } : { name: r.name, hint: r.hint || '' });
+    const roomSel = (value, label) => el('select', { 'aria-label': label }, new Option('– jeder Raum –', ''), ...(board.rooms || []).map(x => { const o = new Option(x.name, x.name); o.selected = x.name === value; return o; }));
     const save = (l, extra) => savePlaces(kind, l, extra);
     const nm = input({ max: 60, ph: P.ph, label: P.newLbl }), hi = input({ max: 60, ph: 'Zusatz (optional)', label: 'Zusatz zum neuen ' + (kind === 'room' ? 'Raum' : 'Tisch') });
+    const nr = roomsOn ? roomSel('', 'Raum des neuen Tisches') : null;
     const add = btn(P.one + ' hinzufügen', 'btn-primary', () => busy(add, async () => {
       const name = nm.value.trim(); if (!name) { nm.focus(); throw new Error('Bitte einen Namen eingeben.'); }
-      await save([...list, { name, hint: hi.value.trim() }]); toast(P.one + ' „' + P.label(name) + '“ hinzugefügt.');
+      await save([...list, { name, hint: hi.value.trim(), ...(nr ? { room: nr.value } : {}) }]); toast(P.one + ' „' + P.label(name) + '“ hinzugefügt.');
     }));
     hi.addEventListener('keydown', e => { if (e.key === 'Enter') add.click(); });
     const rows = list.map((r, i) => {
@@ -234,16 +238,16 @@ export function pinSections(k) {
       const move = (dir, label) => { const b = btn(dir < 0 ? '↑' : '↓', 'btn-ghost btn-sm', () => busy(b, async () => { const l = list.slice(); [l[i], l[i + dir]] = [l[i + dir], l[i]]; await save(l); }), { 'aria-label': P.label(r.name) + ' ' + label }); b.disabled = i + dir < 0 || i + dir >= list.length; return b; };
       const head = el('div', { class: 'type-h' },
         el('button', { class: 'linkish grow', type: 'button', 'aria-expanded': String(open), onclick: () => { placeOpen[kind] = open ? '' : r.name; rerender(); } },
-          el('b', { text: P.label(r.name) }), el('small', { text: [r.hint, n ? plural(n, 'Partie', 'Partien') : 'keine Partien'].filter(Boolean).join(' · ') })),
+          el('b', { text: P.label(r.name) }), el('small', { text: [roomsOn ? r.room || 'jeder Raum' : '', r.hint, n ? plural(n, 'Partie', 'Partien') : 'keine Partien'].filter(Boolean).join(' · ') })),
         move(-1, 'nach oben'), move(1, 'nach unten'));
       if (!open) return el('div', { class: 'type' }, head);
-      const en = input({ max: 60, value: r.name, label: 'Name' }), eh = input({ max: 60, value: r.hint, ph: P.hintPh, label: 'Zusatz' });
+      const en = input({ max: 60, value: r.name, label: 'Name' }), eh = input({ max: 60, value: r.hint, ph: P.hintPh, label: 'Zusatz' }), er = roomsOn ? roomSel(r.room, 'Raum') : null;
       const others = list.filter(x => x.name !== r.name);
       const sel = n && others.length ? el('select', { 'aria-label': 'Partien umziehen nach' }, new Option('– ' + P.one + ' wählen –', ''), ...others.map(x => new Option(P.label(x.name), x.name))) : null;
       const ok = btn('Speichern', 'btn-primary btn-sm', () => busy(ok, async () => {
         const to = en.value.trim(); if (!to) throw new Error('Bitte einen Namen eingeben.');
         if (to !== r.name && n && !confirm(plural(n, 'Partie zieht', 'Partien ziehen') + ' mit: Dort steht dann „' + P.label(to) + '“. Angemeldete sehen den Hinweis, ihren Kalendereintrag zu aktualisieren.')) return;
-        const l = list.slice(); l[i] = { name: to, hint: eh.value.trim(), from: r.name };
+        const l = list.slice(); l[i] = { name: to, hint: eh.value.trim(), from: r.name, ...(er ? { room: er.value } : {}) };
         placeOpen[kind] = to; await save(l); toast(P.one + ' gespeichert.');
       }));
       const del = btn(P.one + ' löschen', 'btn-danger btn-sm', () => busy(del, async () => {
@@ -254,6 +258,7 @@ export function pinSections(k) {
       }));
       return el('div', { class: 'type' }, head, el('div', { class: 'type-f' },
         el('div', { class: 'cols' }, field('Name', en), field('Zusatz', eh, null, 'optional')),
+        er ? field('Raum', er, 'Beim Tisch eröffnen steht der Tisch nur in diesem Raum zur Auswahl.', 'leer = jeder Raum') : null,
         sel ? field(plural(n, 'Partie', 'Partien') + ' umziehen nach', sel, 'Nur zum Löschen nötig.') : null,
         el('div', { class: 'actions' }, ok, del)));
     });
@@ -264,7 +269,7 @@ export function pinSections(k) {
       const go = btn('Anlegen', 'btn-sm', () => busy(go, async () => {
         const n = Math.floor(Number(upto.value)); if (!(n >= 1 && n <= 200)) { upto.focus(); throw new Error('Bitte eine Zahl von 1 bis 200 eingeben.'); }
         const have = new Set(list.map(x => x.name.toLowerCase())), more = [];
-        for (let x = 1; x <= n; x++) if (!have.has(String(x))) more.push({ name: String(x), hint: '' });
+        for (let x = 1; x <= n; x++) if (!have.has(String(x))) more.push({ name: String(x), hint: '', ...(nr ? { room: nr.value } : {}) });
         if (!more.length) { toast('Die Tische 1 bis ' + n + ' gibt es schon.'); return; }
         await save([...list, ...more]); toast(plural(more.length, 'Tisch', 'Tische') + ' angelegt.');
       }));
@@ -277,7 +282,7 @@ export function pinSections(k) {
       on || kind === 'spot' ? help('In dieser Reihenfolge stehen sie beim Tisch-Eröffnen zur Auswahl. Antippen zum Umbenennen oder Löschen.') : el('div', { class: 'warn', role: 'note', text: 'Das Feld „Raum“ ist unter „Felder beim Tisch eröffnen“ ausgeschaltet – die Räume bleiben gespeichert, werden aber nicht abgefragt.' }),
       kind === 'spot' && !list.length ? help('Ohne Liste tippen alle den Tisch frei ein.') : null,
       el('div', { class: 'types' }, rows.length ? rows : help(kind === 'room' ? 'Noch keine Räume.' : 'Noch keine Tische.')),
-      el('h4', { class: 'sub-h', text: P.newLbl }), el('div', { class: 'cols' }, nm, hi), el('div', { class: 'actions' }, add),
+      el('h4', { class: 'sub-h', text: P.newLbl }), el('div', { class: 'cols' }, nm, hi), nr ? field('Raum', nr, 'Gilt auch für „Nummerierte Tische auf einmal“.', 'leer = jeder Raum') : null, el('div', { class: 'actions' }, add),
       ...(bulk || []));
   }
   function secRooms() {

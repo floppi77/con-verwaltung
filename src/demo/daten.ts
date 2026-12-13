@@ -143,7 +143,9 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   // Räume, Tische, Partien (jede Partie an einem freien Tisch)
   const ROOMS = ['Saal', 'Kaminzimmer', 'Wintergarten'], SPOTS = ['1', '2', '3', '4', '5', '6', 'Großer Tisch'];
   ROOMS.forEach((r, i) => add('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)', id(), C, r, nameKey(r), i === 2 ? 'ruhig' : '', i));
-  SPOTS.forEach((s, i) => add('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)', id(), C, s, nameKey(s), s === 'Großer Tisch' ? 'bis 8 Personen' : '', i));
+  // Raum je Tisch (Raumübersicht): Saal 1, 2 und der große Tisch, Kaminzimmer 3 und 4, Wintergarten 5 und 6
+  const SPOT_ROOM: Record<string, string> = { '1': 'Saal', '2': 'Saal', 'Großer Tisch': 'Saal', '3': 'Kaminzimmer', '4': 'Kaminzimmer', '5': 'Wintergarten', '6': 'Wintergarten' };
+  SPOTS.forEach((s, i) => add('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room) VALUES (?, ?, ?, ?, ?, ?, ?)', id(), C, s, nameKey(s), s === 'Großer Tisch' ? 'bis 8 Personen' : '', i, SPOT_ROOM[s]));
   const GAMES: [string, number, number][] = [['Azul', 4, 45], ['Die Burgen von Burgund', 4, 90], ['Flügelschlag', 5, 75], ['Brass: Birmingham', 4, 150], ['Codenames', 8, 30],
     ['Cascadia', 4, 45], ['Terraforming Mars', 5, 150], ['Heat', 6, 60], ['Arche Nova', 4, 150], ['Just One', 7, 30], ['Spirit Island', 4, 120], ['Carcassonne', 5, 45], ['Dune: Imperium', 4, 120]];
   const SLOTS: string[][] = [['19:30', '19:30', '20:00', '20:30'], ['10:00', '10:00', '10:30', '14:00', '15:30', '17:00', '17:00', '17:30', '20:00', '20:00', '20:15'],
@@ -158,7 +160,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     const host = pick(here), others = here.filter(p => p !== host).sort(() => rnd() - 0.5);
     const fill = Math.min(others.length, max - 1, Math.max(1, Math.round((max - 1) * (0.4 + rnd() * 0.7))));
     const players = others.slice(0, fill), wait = fill === max - 1 && chance(0.6) ? others.slice(fill, fill + 1 + Math.floor(rnd() * 2)) : [];
-    const tid = id(), room = max >= 8 ? 'Saal' : pick(ROOMS);
+    const tid = id(), room = spot ? SPOT_ROOM[spot] : max >= 8 ? 'Saal' : pick(ROOMS);
     add(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, max_players, host_id, co_lead, description, status, created_ms)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '', ?, 'open', ?)`, tid, C, day, clock, start, dur, game, room, spot, max, host.boardId, chance(0.4) ? 'Erklärung inklusive, Neulinge willkommen.' : '', now);
     add("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', '', 'self', ?)", id(), tid, host.boardId, now);

@@ -50,7 +50,7 @@ export async function buildBoard(env: Env, con: ConRow) {
                       WHERE con_id = ? AND table_id IS NOT NULL AND action IN (${SHOWN.map(() => '?').join(',')})) WHERE rn <= 10 ORDER BY table_id, at_ms DESC`)
       .bind(con.id, ...SHOWN),
     env.DB.prepare('SELECT name, hint FROM rooms WHERE con_id = ? ORDER BY sort, name').bind(con.id),
-    env.DB.prepare('SELECT name, hint FROM table_spots WHERE con_id = ? ORDER BY sort, name').bind(con.id),
+    env.DB.prepare('SELECT name, hint, room FROM table_spots WHERE con_id = ? ORDER BY sort, name').bind(con.id),
     // Stempel für Flohmarkt-Nachrichten: Ändert er sich, fragt die App ihr Postfach ab (sonst nicht).
     env.DB.prepare(`SELECT (SELECT COUNT(*) FROM market_messages mm JOIN market_items mi ON mi.id = mm.item_id WHERE mi.con_id = ?1)
                          + (SELECT COUNT(*) FROM direct_messages WHERE con_id = ?1) AS n,

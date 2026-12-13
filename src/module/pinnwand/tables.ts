@@ -83,6 +83,11 @@ async function tableInput(env: Env, con: ConRow, r: Range, b: Record<string, unk
   const F = settingsOf(con).tableFields;
   const room = F.room ? await checkPlace(env, con, 'room', b.room, current?.room) : (current?.room ?? '');
   const spot = F.spot ? await checkPlace(env, con, 'spot', b.spot, current?.spot) : (current?.spot ?? '');
+  // Tisch mit festem Raum: nur in diesem Raum (mit Feld „Raum“; leer = in jedem Raum)
+  if (F.room && spot && room && !(current && current.spot === spot && current.room === room)) {
+    const sr = await env.DB.prepare('SELECT room FROM table_spots WHERE con_id = ? AND name = ?').bind(con.id, spot).first<{ room: string }>();
+    if (sr?.room && nameKey(sr.room) !== nameKey(room)) fail(400, 'Tisch „' + spot + '“ steht im Raum „' + sr.room + '“. Bitte dort eröffnen oder einen anderen Tisch wählen.');
+  }
   const clock = tableClock(b.clock), startMs = zonedMs(day, clock, r.tz);
   // Dauerspiel (Schnitzeljagd, Kennenlern-Bingo …): läuft bis zu einem späteren Tag; Ende wie bei allen Tischen = Beginn + Dauer
   const multi = b.multiDay === true;

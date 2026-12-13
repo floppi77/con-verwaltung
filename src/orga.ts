@@ -87,11 +87,24 @@ async function savePlaces(req: Request, env: Env, con: ConRow, K: typeof PLACES[
   const b = await readBody(req);
   const list = Array.isArray(b[K.key]) ? b[K.key] as Record<string, unknown>[] : fail(400, 'Ungültige Liste.');
   if (list.length > K.max) fail(400, 'Höchstens ' + K.max + ' ' + K.many + '.');
-  const places = list.map((r: Record<string, unknown>, i: number) => ({ name: line(r?.name, 60, K.name), hint: line(r?.hint, 60, 'einen Hinweis', false), from: r?.from ? String(r.from) : '', sort: i }));
+  const places = list.map((r: Record<string, unknown>, i: number) => ({ name: line(r?.name, 60, K.name), hint: line(r?.hint, 60, 'einen Hinweis', false), from: r?.from ? String(r.from) : '', sort: i,
+    room: r?.room === undefined ? undefined : line(r.room, 60, 'einen Raum', false) }));
   const keys = places.map(r => nameKey(r.name));
   if (new Set(keys).size !== keys.length) fail(400, 'Jeder ' + K.one + ' darf nur einmal vorkommen.');
   // Umbenennen: Partien ziehen mit. Entfernte Einträge dürfen keine kommenden Partien mehr haben.
-  const { results: old } = await env.DB.prepare(`SELECT name, name_key FROM ${K.table} WHERE con_id = ?`).bind(con.id).all<{ name: string; name_key: string }>();
+  const { results: old } = await env.DB.prepare(`SELECT * FROM ${K.table} WHERE con_id = ?`).bind(con.id).all<{ name: string; name_key: string; room?: string }>();
+  // Tische: Raum aus der Raumliste (leer = in jedem Raum); ohne Angabe bleibt der bisherige Raum des Tisches
+  const spotRoom = new Map<string, string>();
+  if (K.table === 'table_spots') {
+    const rooms = (await env.DB.prepare('SELECT name, name_key FROM rooms WHERE con_id = ?').bind(con.id).all<{ name: string; name_key: string }>()).results;
+    for (const r of places) {
+      const prev = old.find(o => o.name_key === nameKey(r.from || r.name));
+      const want = r.room === undefined ? (prev?.room || '') : r.room;
+      const hit = want ? rooms.find(x => x.name_key === nameKey(want)) : null;
+      if (want && !hit && r.room !== undefined) fail(400, 'Tisch „' + r.name + '“: Bitte einen Raum aus der Raumliste wählen.');
+      spotRoom.set(r.name, hit ? hit.name : '');
+    }
+  }
   // Löschen mit Umzug: Partien des alten Eintrags ziehen vorher in einen Eintrag der neuen Liste.
   const mv = b.moveTo as { from?: string; to?: string } | undefined;
   if (mv?.from) {
@@ -108,8 +121,16 @@ async function savePlaces(req: Request, env: Env, con: ConRow, K: typeof PLACES[
   }
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM ${K.table} WHERE con_id = ?`).bind(con.id),
-    ...places.map(r => env.DB.prepare(`INSERT INTO ${K.table} (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), con.id, r.name, nameKey(r.name), r.hint, r.sort)),
+    ...places.map(r => K.table === 'table_spots'
+      ? env.DB.prepare('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), con.id, r.name, nameKey(r.name), r.hint, r.sort, spotRoom.get(r.name) || '')
+      : env.DB.prepare(`INSERT INTO ${K.table} (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), con.id, r.name, nameKey(r.name), r.hint, r.sort)),
     ...renamed.map(r => env.DB.prepare(`UPDATE game_tables SET ${K.col} = ? WHERE con_id = ? AND ${K.col} = ?`).bind(r.name, con.id, old.find(o => o.name_key === nameKey(r.from))!.name)),
+    // Räume: Tische ziehen beim Umbenennen mit; gelöschter Raum → Tische in den Raum, in den die Partien umziehen (sonst „jeder Raum“)
+    ...(K.table === 'rooms' ? [
+      ...renamed.map(r => env.DB.prepare('UPDATE table_spots SET room = ? WHERE con_id = ? AND room = ?').bind(r.name, con.id, old.find(o => o.name_key === nameKey(r.from))!.name)),
+      ...old.filter(o => !kept.has(o.name_key)).map(o => env.DB.prepare('UPDATE table_spots SET room = ? WHERE con_id = ? AND room = ?')
+        .bind(mv?.from && nameKey(String(mv.from)) === o.name_key ? (places.find(r => nameKey(r.name) === nameKey(String(mv.to ?? '')))?.name || '') : '', con.id, o.name)),
+    ] : []),
     bump(env, con.id),
   ]);
   return json({ ok: true, renamed: renamed.length });

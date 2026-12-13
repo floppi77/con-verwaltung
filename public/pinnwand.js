@@ -2163,14 +2163,18 @@
   let SPOTS = [];
   function setSpots(list){ if (Array.isArray(list)) { SPOTS = list; fillSpots(); } }
   function fillSpots(keep){
-    const sel = $('tisch'), txt = $('tisch-txt'), cur = keep !== undefined ? keep : (SPOTS.length ? sel.value : txt.value);
+    const sel = $('tisch'), txt = $('tisch-txt'), cur0 = keep !== undefined ? keep : (SPOTS.length ? sel.value : txt.value);
     sel.hidden = !SPOTS.length; txt.hidden = !!SPOTS.length; $('tisch-help').hidden = !SPOTS.length;
-    if (!SPOTS.length) { txt.value = cur || ''; return; }
+    if (!SPOTS.length) { txt.value = cur0 || ''; return; }
     let tag = radio('tag'), mins = null; try { mins = toMin(normalizedTime($('uhrzeit').value)); } catch (_) {}
     const dur = Number($('dauer').value) || 120, multi = $('multi').checked;
     const busy = name => multi || !tag || mins === null ? null : tables.find(x => x.id !== editing && !x.dauer && x.tisch === name && x.tag === tag
       && toMin(x.uhrzeit) < mins + dur && mins < toMin(x.uhrzeit) + (Number(x.dauerMin) || 120));
-    const names = SPOTS.map(s => s.name); if (cur && !names.includes(cur)) names.push(cur);
+    // Tische mit festem Raum nur in diesem Raum (leer = in jedem Raum; ohne Feld „Raum“ alle)
+    const room = FIELDS.room !== false ? (radio('raum') || '') : '';
+    // gewählter Tisch steht in einem anderen Raum: Auswahl zurücksetzen (beim Bearbeiten bleibt der bisherige Tisch)
+    const cs = SPOTS.find(x => x.name === cur0), cur = keep === undefined && cs && cs.room && room && cs.room !== room ? '' : cur0;
+    const names = SPOTS.filter(s => !room || !s.room || s.room === room).map(s => s.name); if (cur && !names.includes(cur)) names.push(cur);
     sel.replaceChildren(el('option', null, '– noch offen –'), ...names.map(n => {
       const s = SPOTS.find(x => x.name === n), b = busy(n), o = el('option', null, spotLabel(n) + (s && s.hint ? ' (' + s.hint + ')' : '') + (b ? ' – belegt: ' + b.spiel + ' ab ' + b.uhrzeit : ''));
       o.value = n; return o;
@@ -2178,7 +2182,7 @@
     sel.firstChild.value = ''; sel.value = cur || '';
   }
   const spotValue = () => (SPOTS.length ? $('tisch').value : $('tisch-txt').value).trim();
-  ['tag-seg', 'quick-times'].forEach(id => $(id).addEventListener('change', () => fillSpots()));
+  ['tag-seg', 'quick-times', 'rooms'].forEach(id => $(id).addEventListener('change', () => fillSpots()));
   $('quick-times').addEventListener('click', () => fillSpots());
   ['uhrzeit', 'dauer'].forEach(id => $(id).addEventListener('input', () => fillSpots()));
   $('multi').addEventListener('change', () => fillSpots());

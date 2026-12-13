@@ -62,7 +62,7 @@ it('Tischliste: Feld „Tisch“ an/aus, Auswahl aus der Liste, belegt, Umbenenn
   expect((await call(C + 'orga/settings', { ...base, tableFields: { spot: true } }, T)).status).toBe(200);
   const b = (await call(C + 'board')).data;
   expect(b.con.tableFields.spot).toBe(true);
-  expect(b.spots).toEqual([{ name: '1', hint: '' }, { name: '2', hint: 'groß' }]);
+  expect(b.spots).toEqual([{ name: '1', hint: '', room: '' }, { name: '2', hint: 'groß', room: '' }]);
   // Nur Tische aus der Liste; leer = noch offen
   expect((await call(C + 'tables', { ...t, game: 'Tzolkin', spot: '9' }, { person: anna })).data.error).toMatch(/Tisch aus der Liste/);
   const r1 = await call(C + 'tables', { ...t, game: 'Tzolkin', spot: '1' }, { person: anna });
@@ -91,4 +91,40 @@ it('Tischliste: Feld „Tisch“ an/aus, Auswahl aus der Liste, belegt, Umbenenn
   // Kalender: Raum und Tisch als Ort
   const ics = await (await (exports as any).default.fetch('https://example.com/api/' + C + 'ics/' + r1.data.id)).text();
   expect(ics).toMatch(/LOCATION:Saal\\, 2/);
+});
+
+it('Raum je Tisch (0.54): Tisch nur im eigenen Raum, leer = jeder Raum, Raum umbenennen/löschen zieht mit, ohne Feld „Raum“ keine Prüfung', async () => {
+  const C = 'c/tische/', T = { token: admin };
+  // Tische aus dem Test davor (mit geplanten Partien) bleiben in der Liste
+  const prev = (await call(C + 'board')).data.spots.map((s: any) => ({ name: s.name }));
+  const ok = async (p: Promise<{ status: number; data: any }>) => { const r = await p; return r.data?.error ?? r.status; };
+  const base = { name: 'Tische', subtitle: '', firstDay: day(-1), lastDay: day(2), startTime: '00:00', endTime: '23:00' };
+  await call(C + 'orga/settings', { ...base, tableFields: { room: true, spot: true } }, T);
+  const rr = await call(C + 'orga/rooms', { rooms: [{ name: 'Saal' }, { name: 'Keller' }] }, T); expect(rr.data.error ?? rr.status).toBe(200);
+  expect(await ok(call(C + 'orga/tische', { spots: [{ name: 'S1', room: 'Saal' }, { name: 'K1', room: 'keller' }, { name: 'Frei' }, ...prev] }, T))).toBe(200);
+  expect((await call(C + 'orga/tische', { spots: [{ name: 'X', room: 'Dachboden' }, ...prev] }, T)).data.error).toMatch(/Raumliste/);
+  let spots = (await call(C + 'board')).data.spots;
+  expect(spots.slice(0, 3).map((s: any) => [s.name, s.room])).toEqual([['S1', 'Saal'], ['K1', 'Keller'], ['Frei', '']]);
+  // Speichern ohne Raum-Angabe (ältere Verwaltung) behält den Raum
+  await call(C + 'orga/tische', { spots: [{ name: 'S1' }, { name: 'K1' }, { name: 'Frei', hint: 'rund' }, ...prev] }, T);
+  spots = (await call(C + 'board')).data.spots;
+  expect(spots.slice(0, 3).map((s: any) => s.room)).toEqual(['Saal', 'Keller', '']);
+
+  const bea = (await call(C + 'identify', { name: 'Bea', pin: '5937' })).data.token;
+  const t = { day: day(1), clock: '11:00', game: 'Heat', maxPlayers: 4, hostPlays: true, durationMin: 60 };
+  expect((await call(C + 'tables', { ...t, room: 'Saal', spot: 'K1' }, { person: bea })).data.error).toMatch(/steht im Raum „Keller“/);
+  expect(await ok(call(C + 'tables', { ...t, room: 'Keller', spot: 'K1' }, { person: bea }))).toBe(201);
+  expect(await ok(call(C + 'tables', { ...t, clock: '13:00', room: 'Saal', spot: 'Frei' }, { person: bea }))).toBe(201); // jeder Raum
+
+  // Raum umbenennen: Tische ziehen mit; Raum löschen mit Umzug: Tische in den neuen Raum
+  await call(C + 'orga/rooms', { rooms: [{ name: 'Saal' }, { name: 'Gewölbe', from: 'Keller' }] }, T);
+  expect((await call(C + 'board')).data.spots.find((s: any) => s.name === 'K1').room).toBe('Gewölbe');
+  await call(C + 'orga/rooms', { rooms: [{ name: 'Saal' }], moveTo: { from: 'Gewölbe', to: 'Saal' } }, T);
+  expect((await call(C + 'board')).data.spots.find((s: any) => s.name === 'K1').room).toBe('Saal');
+
+  // Feld „Raum“ aus: Tische ohne Raumprüfung
+  await call(C + 'orga/rooms', { rooms: [{ name: 'Saal' }, { name: 'Keller' }] }, T);
+  await call(C + 'orga/tische', { spots: [{ name: 'S1', room: 'Saal' }, { name: 'K1', room: 'Keller' }, { name: 'Frei' }, ...prev] }, T);
+  await call(C + 'orga/settings', { ...base, tableFields: { room: false, spot: true } }, T);
+  expect(await ok(call(C + 'tables', { ...t, clock: '16:00', spot: 'K1' }, { person: bea }))).toBe(201);
 });

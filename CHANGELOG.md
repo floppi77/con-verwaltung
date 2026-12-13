@@ -4,6 +4,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 ## 0.54.0 – Dezember 2026
 
+- **Raum je Tisch:** Unter Spielräume & Tische › Tischliste bekommt jeder Tisch einen Raum (leer = jeder Raum). Beim Tisch eröffnen stehen nur die Tische des gewählten Raums zur Auswahl; umbenannte oder gelöschte Räume nehmen ihre Tische mit. Ist das Feld „Raum“ ausgeschaltet, gibt es keine Raumzuordnung. Bestehende Tische, an denen bisher nur in einem Raum gespielt wurde, kommen automatisch in diesen Raum (Migration 0045).
 - **Aushang** (Pinnwand nur für Angemeldete): Der Kasten „Einmal anmelden – angemeldet bleiben“ und „Keine Zugangs-Mail?“ fallen weg – der Aushang hängt auf der Con, die Anmeldung ist dann längst vorbei. So bleibt mehr Platz.
 
 ## 0.53.0 – Dezember 2026

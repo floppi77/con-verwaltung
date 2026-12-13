@@ -4114,5 +4114,13 @@
 "Offline – Ändern geht erst wieder mit Verbindung.": "Offline – changes are possible again once you have a connection.",
 "Offline · Stand": "Offline · as of",
 "Offline": "Offline",
-"Ändern geht erst wieder mit Verbindung.": "Changes are possible again once you have a connection."
+"Ändern geht erst wieder mit Verbindung.": "Changes are possible again once you have a connection.",
+"– jeder Raum –": "– any room –",
+"Raum des neuen Tisches": "Room of the new table",
+"jeder Raum": "any room",
+"Beim Tisch eröffnen steht der Tisch nur in diesem Raum zur Auswahl.": "When opening a table, this table is only offered in this room.",
+"leer = jeder Raum": "empty = any room",
+"Gilt auch für „Nummerierte Tische auf einmal“.": "Also applies to “Numbered tables at once”.",
+"Tisch „{*}“ steht im Raum „{*}“. Bitte dort eröffnen oder einen anderen Tisch wählen.": "Table “{1}” is in room “{2}”. Please open it there or choose another table.",
+"Tisch „{*}“: Bitte einen Raum aus der Raumliste wählen.": "Table “{1}”: please choose a room from the room list."
 }
