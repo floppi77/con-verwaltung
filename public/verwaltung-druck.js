@@ -153,7 +153,6 @@ export function aushang(w, o) {
     ['Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal ausfüllen.'],
   ];
   const helps = zu ? [
-    ['Keine Zugangs-Mail?', 'Sie kommt, sobald deine Anmeldung <b>bezahlt</b> ist – auch im <b>Spam</b> nachsehen. Sonst die Orga fragen.'],
     ['Passwort vergessen?', 'Beim Anmelden <b>„Passwort vergessen?“</b> – der Link kommt per Mail. Benutzername vergessen: die Orga fragen.'],
     ['Neues Handy?', 'Einfach wieder mit <b>Benutzername</b> und <b>Passwort</b> anmelden – deine Tische sind alle noch da.'],
     ['Keine Benachrichtigung?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.'],
@@ -165,9 +164,10 @@ export function aushang(w, o) {
     ['Keine Benachrichtigung?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.'],
     ['Seite bleibt leer?', 'Im <b>WhatsApp-Browser</b>: Menü › <b>„Im Browser öffnen“</b>. Sonst Internet prüfen.'],
   ];
-  const tip = zu
-    ? '<b class="t">Einmal anmelden – angemeldet bleiben</b><p>Benutzername und Passwort-Link kommen per Mail, sobald du bezahlt hast – das Konto gilt auch bei künftigen Cons. <b>Tipp:</b> Zum Home-Bildschirm hinzufügen.</p>'
+  // Mit Konten kein Kasten zur Anmeldung: Der Aushang hängt auf der Con, die Anmeldung (und die Zugangs-Mail) ist dann längst vorbei.
+  const tip = zu ? ''
     : '<b class="t">Deine PIN gut merken!</b><p>Mit ' + (nick ? 'Nickname' : 'Vor- und Nachnamen') + ' und PIN erkennt dich die Pinnwand auf jedem Gerät wieder. <b>Tipp:</b> Zum Home-Bildschirm hinzufügen – dann ist sie mit einem Tipp da. Eine <b>E-Mail</b> (optional) hilft, wenn du die PIN vergisst.</p>';
+  const pinBox = tip ? '<div class="pin">' + tip + '</div>' : '';
   shell(w, con.name + ' – Aushang', c, '<div class="page one">' +
     '<div class="band"><img src="' + esc(logo) + '" alt=""><div><div class="kicker">Spieltisch-Pinnwand</div><h1>' + esc(con.name) + '</h1><div class="sub">' + esc(con.subtitle || span(con)) + '</div></div></div>' +
     '<main><div class="hero"><div class="qr">' + qr + '</div><div><h2>Scannen. Partie wählen.<br>Mitspielen.</h2>' +
@@ -175,7 +175,7 @@ export function aushang(w, o) {
       (zu ? '<b>Ohne App</b> – mit deinem Zugang aus der Zahlungsbestätigung.' : '<b>Ohne App, ohne Konto.</b>') + '</p>' +
     '<p class="url">' + esc(url.replace(/^https?:\/\//, '')) + '</p></div></div>' +
     '<h3>So funktioniert’s</h3><div class="steps">' + steps.map(([t, b], i) => '<div class="step' + (i < 2 ? ' first' : '') + '"><b class="t">' + t + '</b><p>' + b + '</p></div>').join('') + (zu ? '' : '<span class="or">oder</span>') + '</div>' +
-    '<div class="pin">' + tip + '</div>' +
+    pinBox +
     '<h3>Hilfe, es klappt nicht</h3><div>' + helps.map(([t, b]) => '<div class="help"><b class="t">' + t + '</b>  ' + b + '</div>').join('') + '</div></main>' +
     '<footer><span>Fragen oder Probleme? Sprich ' + esc(kontakt || 'die Orga') + ' an.</span></footer></div>');
 }

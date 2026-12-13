@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.54.0 – Dezember 2026
+
+- **Aushang** (Pinnwand nur für Angemeldete): Der Kasten „Einmal anmelden – angemeldet bleiben“ und „Keine Zugangs-Mail?“ fallen weg – der Aushang hängt auf der Con, die Anmeldung ist dann längst vorbei. So bleibt mehr Platz.
+
 ## 0.53.0 – Dezember 2026
 
 - **Favoriten (Stern):** Neben jedem Spielnamen auf der Tischkarte steht ☆. Der Stern ist dasselbe wie „Will ich spielen“ – bringt niemand das Spiel mit, trägt er es als Wunschspiel ein (Modul „Wunschspiele“). Es gilt dieselbe Hürde wie bei „Will ich spielen“ (angemeldet und bezahlt).

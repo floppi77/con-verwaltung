@@ -286,25 +286,24 @@ def build_public(logo, con, url, slug, kontakt):
         c.setFillColor(white); c.setFont('Sans-Black', 9); c.drawCentredString(ox, or_y - 1.1 * mm, 'oder')
     y = y - 3 * (ch + rg) - 1 * mm
 
-    # PIN – das Wichtigste für die Wiedererkennung
-    pst = style(9.4, 'Sans', TEXT, 12.4)
-    ptitle = 'Einmal anmelden – angemeldet bleiben' if zu else 'Deine PIN gut merken!'
-    ptxt = ('Benutzername und Passwort-Link kommen per Mail, sobald du bezahlt hast – das Konto gilt auch bei künftigen Cons. '
-            '<b>Tipp:</b> Zum Home-Bildschirm hinzufügen.') if zu else (
-            'Mit ' + ('Nickname' if nick else 'Vor- und Nachnamen') + ' und PIN erkennt dich die Pinnwand auf jedem Gerät wieder. <b>Tipp:</b> Zum Home-Bildschirm '
-            'hinzufügen – dann ist sie mit einem Tipp da. Eine <b>E-Mail</b> (optional) hilft, wenn du die PIN vergisst.')
-    pw = W - 2 * M - 12 * mm
-    ph = 10.5 * mm + Paragraph(ptxt, pst).wrap(pw, 1000)[1] + 3 * mm
-    rounded(c, M, y - ph, W - 2 * M, ph, 12, fill=GOLD_SOFT)
-    c.setFillColor(GOLD); c.setFont('Sans-Black', 12); c.drawString(M + 6 * mm, y - 7.5 * mm, ptitle)
-    para(c, ptxt, M + 6 * mm, y - 10 * mm, pw, pst)
-    y -= ph + 6 * mm
+    # PIN – das Wichtigste für die Wiedererkennung. Mit Konten entfällt der Kasten: Der Aushang hängt auf der Con,
+    # die Anmeldung (und die Zugangs-Mail) ist dann längst vorbei.
+    if not zu:
+        pst = style(9.4, 'Sans', TEXT, 12.4)
+        ptitle = 'Deine PIN gut merken!'
+        ptxt = ('Mit ' + ('Nickname' if nick else 'Vor- und Nachnamen') + ' und PIN erkennt dich die Pinnwand auf jedem Gerät wieder. <b>Tipp:</b> Zum Home-Bildschirm '
+                'hinzufügen – dann ist sie mit einem Tipp da. Eine <b>E-Mail</b> (optional) hilft, wenn du die PIN vergisst.')
+        pw = W - 2 * M - 12 * mm
+        ph = 10.5 * mm + Paragraph(ptxt, pst).wrap(pw, 1000)[1] + 3 * mm
+        rounded(c, M, y - ph, W - 2 * M, ph, 12, fill=GOLD_SOFT)
+        c.setFillColor(GOLD); c.setFont('Sans-Black', 12); c.drawString(M + 6 * mm, y - 7.5 * mm, ptitle)
+        para(c, ptxt, M + 6 * mm, y - 10 * mm, pw, pst)
+        y -= ph + 6 * mm
 
     # Hilfe: Problem → Lösung
     c.setFillColor(TEXT); c.setFont('Sans-Black', 14); c.drawString(M, y, 'Hilfe, es klappt nicht')
     y -= 3.5 * mm
     helps = ([
-        ('Keine Zugangs-Mail?', 'Sie kommt, sobald deine Anmeldung <b>bezahlt</b> ist – auch im <b>Spam</b> nachsehen. Sonst die Orga fragen.'),
         ('Passwort vergessen?', 'Beim Anmelden <b>„Passwort vergessen?“</b> – der Link kommt per Mail. Benutzername vergessen: die Orga fragen.'),
         ('Neues Handy?', 'Einfach wieder mit <b>Benutzername</b> und <b>Passwort</b> anmelden – deine Tische sind alle noch da.'),
     ] if zu else [
