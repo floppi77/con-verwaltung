@@ -2571,9 +2571,17 @@
     return o;
   }
   function clearOffline(){ try { localStorage.removeItem(KEY_OFF); } catch (_) {} }
+  /** Nur Personen behalten, die noch auf dem Gerät angemeldet sind; ohne Person alles weg. */
+  function pruneOffline(){
+    const ids = backend.myPeople().map(p => p.id);
+    if (!ids.length) { clearOffline(); return null; }
+    const o = offline();
+    if (o.plan && o.plan.data) o.plan.data = Object.fromEntries(Object.entries(o.plan.data).filter(([id]) => ids.includes(id)));
+    return o;
+  }
   function saveOffline(part, data){
-    if (!backend.myPeople().length) { clearOffline(); return; }
-    const o = offline(); o[part] = {at: Date.now(), data}; o.until = offUntil();
+    const o = pruneOffline(); if (!o) return;
+    o[part] = {at: Date.now(), data}; o.until = offUntil();
     try { ls.set(KEY_OFF, JSON.stringify(o)); } catch (_) { /* Speicher voll: dann eben nicht */ }
   }
   /** Fehler wegen fehlender Verbindung (nicht: Server sagt nein)? */
@@ -2600,7 +2608,9 @@
     if (at) bar.append(offNote(at)); else bar.append(el('p', 'off-note', 'Offline'));
     bar.append(el('span', 'off-sub', 'Ändern geht erst wieder mit Verbindung.'));
   }
-  window.addEventListener('offline', syncOffBar);
+  window.addEventListener('offline', () => syncOffBar());
+  window.addEventListener('cv-people', () => { const o = pruneOffline(); if (o) { try { ls.set(KEY_OFF, JSON.stringify(o)); } catch (_) {} } planData = Object.fromEntries(Object.entries(planData).filter(([id]) => backend.myPeople().some(p => p.id === id))); });
+  window.addEventListener('cv-gone', clearOffline); // Con archiviert oder gelöscht
   window.addEventListener('online', () => { syncOffBar(); if (!busy) { lastJson = ''; refresh(); } if ($('planmodal').open) loadPlan(); });
 
   // ===== 90-start.js =====

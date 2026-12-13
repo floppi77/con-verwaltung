@@ -10,7 +10,7 @@ window.createConBackend = function (slug, opts) {
   /** Eigene Personen auf diesem Gerät: {nameKey: {token, id, name, nickname}} */
   let people = {}, gameHeat = {}, gameWishes = [];
   try { people = JSON.parse(ls.get(KEY_PEOPLE) || '{}') || {}; } catch { people = {}; }
-  const savePeople = () => { ls.set(KEY_PEOPLE, JSON.stringify(people)); try { registerPersons(); } catch { /* vor dem Start */ } };
+  const savePeople = () => { ls.set(KEY_PEOPLE, JSON.stringify(people)); try { registerPersons(); } catch { /* vor dem Start */ } try { window.dispatchEvent(new CustomEvent('cv-people')); } catch { /* egal */ } };
   // Übergabe von der Anmeldeseite („Auf die Pinnwand“): dort angemeldete Personen übernehmen
   try {
     const KEY_HANDOFF = 'cv.' + slug + '.handoff', h = JSON.parse(ls.get(KEY_HANDOFF) || '[]');
@@ -74,6 +74,7 @@ window.createConBackend = function (slug, opts) {
   function showGone(title, text, icon) {
     if (archivedShown) return;
     archivedShown = true; onLive = null; try { if (ws) ws.close(); } catch { /* egal */ }
+    try { window.dispatchEvent(new CustomEvent('cv-gone')); } catch { /* egal */ } // z. B. Offline-Daten der Pinnwand löschen
     const box = document.createElement('main');
     box.setAttribute('style', 'max-width:520px;margin:12vh auto;padding:28px 20px;text-align:center;display:grid;gap:14px;font-family:inherit');
     const big = document.createElement('div'); big.textContent = icon; big.setAttribute('style', 'font-size:48px');

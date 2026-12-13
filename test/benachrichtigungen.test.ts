@@ -59,9 +59,17 @@ it('Favoriten: Stern, Einstellungen (Standard aus), Push bei neuem Tisch und fre
     await pause(50);
     expect(to()).toEqual(['fritz']);
     // Zweiter Azul-Tisch in derselben Stunde: keine weitere Nachricht
-    await call(C + 'tables', { day: day(1), clock: '16:00', game: 'Azul', room: 'Saal', maxPlayers: 4, hostPlays: true }, { person: hanna });
+    const t2 = (await call(C + 'tables', { day: day(1), clock: '16:00', game: 'Azul', room: 'Saal', maxPlayers: 4, hostPlays: true }, { person: hanna })).data.id;
     await pause(50);
     expect(to()).toEqual(['fritz']);
+    // Die Bremse gilt je Person: Gerd (nur „Platz frei“) bekam noch nichts – er erfährt vom freien Platz
+    await call(C + 'push/einstellungen', { favFree: true }, { person: gerd });
+    await call(C + 'tables/' + t2 + '/join', {}, { person: anton });
+    await call(C + 'tables/' + t2 + '/leave', {}, { person: anton });
+    await pause(50);
+    expect(to()).toEqual(['fritz', 'gerd']);
+    await call(C + 'push/einstellungen', { favFree: false }, { person: gerd });
+    sent.length = 0; sent.push({ url: 'https://push.example/fritz' });
     await DB().prepare("DELETE FROM lockouts WHERE key LIKE 'fav:%'").run(); // „eine Stunde später“
 
     // Platz frei, aber die Warteliste füllt ihn: kein Favoriten-Push (nur Nachrücken an Wanda)

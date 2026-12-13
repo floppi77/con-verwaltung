@@ -38,7 +38,7 @@ export async function setNotifyPrefs(req: Request, env: Env, con: ConRow) {
 
 /* ---------- Favoriten: neuer Tisch bzw. Platz frei ---------- */
 /** Push an alle, die das Spiel als Favorit haben und diese Art eingeschaltet haben – außer `exclude` (Gastgeber, Sitzende, Wartende).
- *  Höchstens einmal je Spiel und Stunde (über alle Tische und beide Arten). Fehler nie nach außen. */
+ *  Je Person höchstens eine Nachricht je Spiel und Stunde (über alle Tische und beide Arten). Fehler nie nach außen. */
 export async function favoritePush(env: Env, con: ConRow, t: TableRow, kind: 'new' | 'free', exclude: string[] = []) {
   try {
     if (!modulesOf(con).spiele) return 0;
@@ -49,12 +49,19 @@ export async function favoritePush(env: Env, con: ConRow, t: TableRow, kind: 'ne
         WHERE i.con_id = ?1 AND i.title_key = ?2 AND n.${col} = 1
           AND i.person_id != ?3 AND i.person_id NOT IN (SELECT person_id FROM seats WHERE table_id = ?4)`)
       .bind(con.id, key, t.host_id, t.id).all<{ person_id: string }>();
-    const ids = results.map(r => r.person_id).filter(id => !exclude.includes(id));
+    const now = Date.now(), lk = (id: string) => 'fav:' + id + ':' + key;
+    let ids = results.map(r => r.person_id).filter(id => !exclude.includes(id));
+    // Mengenbremse je Person: wer in der letzten Stunde schon eine Nachricht zu diesem Spiel bekam, bekommt keine weitere
+    const recent = new Set<string>();
+    for (let i = 0; i < ids.length; i += 90) {
+      const part = ids.slice(i, i + 90).map(lk);
+      const { results: l } = await env.DB.prepare(`SELECT key FROM lockouts WHERE last_ms > ? AND key IN (${part.map(() => '?').join(',')})`).bind(now - FAV_GAP_MS, ...part).all<{ key: string }>();
+      l.forEach(r => recent.add(r.key));
+    }
+    ids = ids.filter(id => !recent.has(lk(id)));
     if (!ids.length) return 0;
-    const lk = 'fav:' + con.id + ':' + key, now = Date.now();
-    const last = await env.DB.prepare('SELECT last_ms FROM lockouts WHERE key = ?').bind(lk).first<{ last_ms: number }>();
-    if (last && now - last.last_ms < FAV_GAP_MS) return 0;
-    await env.DB.prepare('INSERT INTO lockouts (key, fails, locked_until, last_ms) VALUES (?, 0, 0, ?) ON CONFLICT(key) DO UPDATE SET last_ms = excluded.last_ms').bind(lk, now).run();
+    const up = env.DB.prepare('INSERT INTO lockouts (key, fails, locked_until, last_ms) VALUES (?, 0, 0, ?) ON CONFLICT(key) DO UPDATE SET last_ms = excluded.last_ms');
+    for (let i = 0; i < ids.length; i += 50) await env.DB.batch(ids.slice(i, i + 50).map(id => up.bind(lk(id), now)));
     const L = await defaultLang(env), origin = env.ORIGIN || '';
     const where = [whenText(t.start_ms, con.time_zone, L), t.room, t.spot].filter(Boolean).join(' · ');
     const job = pushTo(env, ids, {
