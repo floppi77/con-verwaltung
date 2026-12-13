@@ -1,6 +1,6 @@
 import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
-import { type ConRow, type PersonRow, type Range, EXTRA_KEYS, boardClosed, extrasText, bump, display, logStmt, orgaOf, personOf, range, settingsOf, when } from '../../con';
+import { type ConRow, type PersonRow, type Range, EXTRA_KEYS, boardClosed, extrasText, bump, liveTableFields, display, logStmt, orgaOf, personOf, range, settingsOf, when } from '../../con';
 import { zonedMs } from '../../tz';
 import { DEFAULT_DURATION, duration, durationText, hasCoLead, isQuiz, line, makeGroups, maxPlayers, MAX_DESCRIPTION, MAX_WAITLIST, multiline, nameKey, personName, tableClock } from '../../rules';
 import { findPerson } from './people';
@@ -81,8 +81,8 @@ async function tableInput(env: Env, con: ConRow, r: Range, b: Record<string, unk
   const day = String(b.day ?? '');
   if (!r.days.some(d => d.date === day)) fail(400, 'Bitte einen Tag der Con wählen.');
   const game = line(b.game, 100, 'den Namen des Spiels');
-  // Felder, die die Orga ausgeschaltet hat, behalten ihren bisherigen Wert (bzw. Standard)
-  const F = settingsOf(con).tableFields;
+  // Felder, die die Orga ausgeschaltet hat (oder das Modul „Räume & Tische“), behalten ihren bisherigen Wert (bzw. Standard)
+  const F = liveTableFields(con);
   const room = F.room ? await checkPlace(env, con, 'room', b.room, current?.room) : (current?.room ?? '');
   const spot = F.spot ? await checkPlace(env, con, 'spot', b.spot, current?.spot) : (current?.spot ?? '');
   // Tisch mit festem Raum: nur in diesem Raum (mit Feld „Raum“; leer = in jedem Raum)

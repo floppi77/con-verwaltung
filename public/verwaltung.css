@@ -41,6 +41,8 @@
 .vw-main h2{margin:0;font-size:22px}
 .vw-head{display:grid;gap:4px}
 .vw-head p{margin:0;color:var(--muted);font-size:14px}
+.vw-all{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;border:1px dashed var(--border-strong);border-radius:10px;background:var(--surface-2)}
+.vw-all .help{margin:0;flex:1 1 14em}
 .vw-crumb{display:none}
 .vw-sec{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .vw-sec h3{margin:0;font-size:16px}

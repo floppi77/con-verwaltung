@@ -288,7 +288,7 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string) {
   const [s, types, rows] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, origin)), typesOf(env, con),
     env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), w = windowOf(s, con);
-  const c = costOf(s, tmap, persons), amount = reg.amount_override ?? reg.amount;
+  const c = costOf(s, tmap, persons), amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount; // „Preise & Zahlung“ aus: kostenlos, auch bei altem Betrag
   const cs = cookSettings(con);
   const [cook, slotList] = cs.selfCater ? await Promise.all([
     env.DB.prepare(`SELECT who, day, meal, kind, text FROM cook_entries
@@ -331,7 +331,8 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
   const v = await view(env, con, reg, origin), link = origin + '/c/' + con.slug + '/anmeldung#t=' + token, cn = keep(con.name);
   const day = (d: string) => L === 'en' ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : dayTxt(d);
   const st = v.status === 'confirmed' ? 'Du bist angemeldet.' : v.status === 'waitlist' ? 'Du stehst auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.'
-    : v.status === 'pending' ? 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.' : 'Diese Anmeldung ist storniert.';
+    : v.status === 'pending' ? (!modulesOf(con).zahlung ? 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage oder mit einem Platz auf der Warteliste.'
+      : 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.') : 'Diese Anmeldung ist storniert.';
   const people = v.persons.map(p => '• ' + keep(p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '')) + ': ' +
     [p.stay === 'night' ? p.typeName : tf('Tagesgast', L), p.stay === 'night' ? tf(p.days.length === 1 ? '{*} Nacht' : '{*} Nächte', L, p.days.length) : p.days.map(day).join(', '),
       p.meals ? tf('mit Essen', L) : '', DIET[p.diet] ? tf(DIET[p.diet], L) : '', p.minor ? tf('unter 18 – Aufsicht: {*}', L, p.guardian) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt

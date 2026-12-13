@@ -7,7 +7,7 @@ import type { ConRow } from './con';
  * Zimmer, Konten, Einladungen und Rundmail mit aus, ohne deren eigene Einstellung zu ändern.
  * Daten bleiben beim Ausschalten erhalten; nach dem Wiedereinschalten ist alles wieder da.
  */
-export const MODULE_IDS = ['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'programm', 'meinplan', 'schnellauswahl', 'anmeldung', 'zimmer', 'konten', 'einladungen', 'rundmail',
+export const MODULE_IDS = ['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'programm', 'meinplan', 'schnellauswahl', 'raeume', 'anmeldung', 'zimmer', 'zahlung', 'konten', 'einladungen', 'rundmail',
   'essen', 'selbstversorger', 'rezepte', 'protokoll'] as const;
 export type ModuleId = typeof MODULE_IDS[number];
 export interface ModuleInfo { id: ModuleId; area: string; title: string; ic: string; desc: string; needs: ModuleId[]; needsAny?: ModuleId[] }
@@ -33,12 +33,16 @@ export const MODULE_INFO: ModuleInfo[] = [
     desc: '„Mein Plan“ auf der Pinnwand: eigene Partien, Warteliste, Essen und Programm auf einen Blick, auch offline, mit Kalender-Abo fürs Handy.' },
   { id: 'schnellauswahl', area: 'Pinnwand', ic: '⚡', title: 'Schnellauswahl', needs: ['pinnwand'],
     desc: 'Knöpfe beim Tisch eröffnen für Kneipenquiz, Clocktower, Fillergames und eigene Spiele mit Standardwerten. Aus: Tische werden nur von Hand eingetragen.' },
+  { id: 'raeume', area: 'Pinnwand', ic: '🚪', title: 'Räume & Tische', needs: ['pinnwand'],
+    desc: 'Raum- und Tischliste beim Tisch eröffnen, Raumübersicht auf der Pinnwand, Tischaufsteller mit QR-Code, Raumpläne und Raumskizzen. Aus: Tische haben nur Spiel, Zeit und Plätze – genug für einen Spieleabend in einem Raum.' },
   { id: 'anmeldung', area: 'Anmeldung', ic: '📝', title: 'Anmeldung', needs: [],
     desc: 'Anmeldeformular mit Begleitpersonen, Plätzen, Warteliste, Preisen, Zahlung und Stornoregel; Anmeldungen bearbeiten, Ankunft abhaken, Listen und Namensschilder. Aus: Die Con nutzt nur die Pinnwand.' },
   { id: 'zimmer', area: 'Anmeldung', ic: '🛏️', title: 'Übernachtung & Zimmer', needs: ['anmeldung'],
     desc: 'Anmeldung mit Übernachtung: Zimmerarten, Belegung, Zimmerwahl und Zimmerplan, auf Wunsch automatisch verteilt. Aus: nur Tagesgäste.' },
+  { id: 'zahlung', area: 'Anmeldung', ic: '💶', title: 'Preise & Zahlung', needs: ['anmeldung'],
+    desc: 'Preise je Nacht oder Tag, mit und ohne Verpflegung, Tarife (z. B. Kinder, Mitglieder), Zahlungsinfo mit Verwendungszweck, „bezahlt“ abhaken, Stornoregel und Zahlungserinnerung. Aus: Die Teilnahme ist kostenlos – das Konto für die Pinnwand kommt schon mit der Zusage.' },
   { id: 'konten', area: 'Anmeldung', ic: '🪪', title: 'Teilnehmer-Konten', needs: ['anmeldung', 'pinnwand'],
-    desc: 'Wer bezahlt hat, bekommt Benutzername und Passwort für die Pinnwand – dann kann die Pinnwand nur für Angemeldete offen sein. Gilt für künftige Cons weiter.' },
+    desc: 'Wer bezahlt hat – ohne „Preise & Zahlung“ schon mit der Zusage –, bekommt Benutzername und Passwort für die Pinnwand. Dann kann die Pinnwand nur für Angemeldete offen sein. Gilt für künftige Cons weiter.' },
   { id: 'einladungen', area: 'Kommunikation', ic: '✉️', title: 'Einladungen', needs: ['anmeldung'],
     desc: 'Frühere Teilnehmende (mit Einwilligung) oder neue Leute einladen; Einladungscon „nur mit Einladung“ bzw. „erst Einladung, dann alle“ mit Erinnerung.' },
   { id: 'rundmail', area: 'Kommunikation', ic: '📨', title: 'Rundmail', needs: ['anmeldung'],
@@ -85,6 +89,15 @@ export function choiceFromInput(raw: Record<string, unknown>): { off: Record<str
 /** Wirksame Module einer Con (zum Prüfen, Ausblenden und für die Pinnwand-Daten). */
 export const modulesOf = (con: Pick<ConRow, 'settings'>) => effective(moduleChoice(con));
 export const moduleOn = (con: Pick<ConRow, 'settings'>, id: ModuleId) => modulesOf(con)[id];
+/**
+ * SQL: Zahlung erledigt – bezahlt, kostenlos, oder die Con nutzt „Preise & Zahlung“ nicht (dann zählt schon die Zusage;
+ * auch für Anmeldungen, die noch aus der Zeit mit Preisen einen Betrag haben). r = Kürzel der Tabelle registrations mit Punkt, z. B. 'g.'.
+ */
+export const paidOkSql = (r: string) => `(${r}paid_ms IS NOT NULL OR COALESCE(${r}amount_override, ${r}amount) = 0
+  OR (SELECT json_extract(COALESCE(NULLIF(pc.settings, ''), '{}'), '$.modules.zahlung') FROM cons pc WHERE pc.id = ${r}con_id) = 0)`;
+/** Dasselbe für eine geladene Anmeldung. */
+export const paidOk = (con: Pick<ConRow, 'settings'>, g: { paid_ms: number | null; amount: number; amount_override: number | null }) =>
+  g.paid_ms !== null || (g.amount_override ?? g.amount) === 0 || !modulesOf(con).zahlung;
 
 /**
  * Zu welchem Modul gehört eine Adresse der Con (/api/c/<kürzel>/<rest>)? null = Kern (immer erreichbar):
@@ -101,7 +114,8 @@ const ROUTES: [RegExp, ModuleId][] = [
   [/^stats$/, 'statistik'],
   [/^runde(\/|$)/, 'spielpartner'],
   [/^orga\/historie(\/|$)/, 'protokoll'],
-  [/^(raumplan|orga\/raumplan)\//, 'pinnwand'],
+  [/^(raumplan|orga\/raumplan)\//, 'raeume'],
+  [/^(orga\/rooms|orga\/tische)(\/|$)/, 'raeume'], // orga/qr bleibt Pinnwand: auch der Aushang braucht QR-Codes
   [/^orga\/programm(\/|$)/, 'programm'],
   [/^orga\/schnellauswahl(\/|$)/, 'schnellauswahl'],
   [/^plan(\/|$)/, 'meinplan'],

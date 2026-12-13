@@ -11,6 +11,7 @@ import type { RegSettings } from '../anmeldung/registration';
 import { kickAccess } from '../konten/accounts';
 import { capacityWarnings } from '../anmeldung/regadmin';
 import { defaultLang, keep, mailT, type Lang } from '../../i18n/i18n';
+import { modulesOf } from '../../modulkatalog';
 
 /**
  * Rundmail der Orga an angemeldete Teilnehmende einer Con (je Anmeldung eine Mail an die Anmelde-Adresse).
@@ -45,14 +46,17 @@ const regsOf = async (env: Env, con: ConRow) =>
 /** Orga: Empfängerzahlen je Auswahl, Versandlage, bisherige Rundmails mit Fortschritt. */
 export async function mailingOverview(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  const regs = await regsOf(env, con);
-  const counts = Object.fromEntries((Object.keys(AUDIENCES) as Audience[]).map(a => [a, new Set(regs.filter(r => inAudience(r, a)).map(r => r.email)).size]));
+  const regs = await regsOf(env, con), pay = modulesOf(con).zahlung;
+  // „Preise & Zahlung“ aus: keine Auswahl „noch nicht bezahlt“, Zusage ohne Zahlungsaufforderung
+  const audiences = pay ? AUDIENCES : Object.fromEntries(Object.entries(AUDIENCES).filter(([k]) => k !== 'unpaid'));
+  const decisions = pay ? DECISIONS : { ...DECISIONS, zusage: 'Zusage' };
+  const counts = Object.fromEntries((Object.keys(audiences) as Audience[]).map(a => [a, new Set(regs.filter(r => inAudience(r, a)).map(r => r.email)).size]));
   const { results } = await env.DB.prepare(`SELECT m.id, m.subject, m.audience, m.created_ms,
       SUM(r.status = 'sent') AS sent, SUM(r.status IN ('queued', 'sending')) AS waiting, SUM(r.status = 'failed') AS failed, SUM(r.status = 'skipped') AS skipped, COUNT(r.id) AS total
     FROM mailings m LEFT JOIN mailing_recipients r ON r.mailing_id = m.id WHERE m.con_id = ? GROUP BY m.id ORDER BY m.created_ms DESC LIMIT 30`).bind(con.id)
     .all<{ id: string; subject: string; audience: string; created_ms: number; sent: number; waiting: number; failed: number; skipped: number; total: number }>();
   return json({
-    mailReady: !!(await mailCfg(env)), left: Math.max(0, (await mailLeft(env)) - (await reserveOf(env))), audiences: AUDIENCES, decisions: DECISIONS, counts,
+    mailReady: !!(await mailCfg(env)), left: Math.max(0, (await mailLeft(env)) - (await reserveOf(env))), audiences, decisions, counts,
     mailings: results.map(m => ({ id: m.id, subject: m.subject, audience: m.audience, createdMs: m.created_ms, total: m.total, sent: m.sent || 0, waiting: m.waiting || 0, failed: m.failed || 0, skipped: m.skipped || 0 })),
   });
 }
@@ -71,6 +75,7 @@ export async function mailingCreate(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist noch nicht eingerichtet: Startseite der Con-Verwaltung (als Admin) › Einstellungen › E-Mail-Versand.');
   const m = input(await readBody(req));
+  if (m.audience === 'unpaid' && !modulesOf(con).zahlung) fail(400, 'Bitte auswählen, wer die Rundmail bekommt.');
   const seen = new Set<string>(), to = (await regsOf(env, con)).filter(r => inAudience(r, m.audience) && !seen.has(r.email) && !!seen.add(r.email));
   if (!to.length) fail(409, 'Für diese Auswahl gibt es keine Empfänger.');
   if (to.length > MAX_RECIPIENTS) fail(409, 'Höchstens ' + MAX_RECIPIENTS + ' Empfänger je Rundmail.');

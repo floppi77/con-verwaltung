@@ -1,5 +1,5 @@
 import type { Env } from '../../env';
-import { modulesOf } from '../../modulkatalog';
+import { modulesOf, paidOkSql } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { sha256Hex } from '../../crypto';
 import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf } from '../../con';
@@ -36,7 +36,7 @@ export async function broughtGames(_req: Request, env: Env, con: ConRow) {
 async function interestRight(env: Env, con: ConRow, personId: string): Promise<{ ok: boolean; why: string }> {
   const any = await env.DB.prepare('SELECT 1 AS ok FROM registrations WHERE con_id = ? LIMIT 1').bind(con.id).first();
   if (!any) return { ok: true, why: '' };
-  const r = await env.DB.prepare(`SELECT g.status, (g.paid_ms IS NOT NULL OR COALESCE(g.amount_override, g.amount) = 0) AS paid
+  const r = await env.DB.prepare(`SELECT g.status, ${paidOkSql('g.')} AS paid
      FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.person_id = ? AND p.con_id = ?
      ORDER BY (g.status = 'confirmed') DESC, paid DESC LIMIT 1`).bind(personId, con.id).first<{ status: string; paid: number }>();
   if (!r) return { ok: false, why: 'Interesse zeigen können alle, die zur Con angemeldet sind und bezahlt haben. Verknüpfe dazu deine Anmeldung mit der Pinnwand: „Meine Anmeldung“ › „Auf die Pinnwand“.' };

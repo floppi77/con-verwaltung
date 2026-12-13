@@ -25,7 +25,7 @@ it('Einrichtung ohne erste Con; neue Con mit Modulwahl, Vorschau mit Katalog, Vo
   const d = await call('cons', { ...base, name: 'Klein', slug: 'klein', dryRun: true }, T);
   expect(d.status).toBe(200);
   expect(d.data.preview).toBeNull();
-  expect(d.data.catalog.length).toBe(19);
+  expect(d.data.catalog.length).toBe(21);
   expect(Object.values(d.data.choice).every(Boolean)).toBe(true);
   expect((await call('cons', { ...base, name: 'Klein', slug: 'klein', dryRun: true, modules: { pinnwand: false, anmeldung: false } }, T)).status).toBe(400);
 

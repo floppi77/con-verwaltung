@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { json } from './http';
 import { type ConRow, range, requireOrga } from './con';
-import { modulesOf } from './modulkatalog';
+import { modulesOf, paidOkSql } from './modulkatalog';
 import { loadRegSettings } from './module/anmeldung/registration';
 import { type Check, pruefeCon } from './pruefung';
 import { autoOf, doneMs, STEPS } from './purge';
@@ -25,9 +25,11 @@ export async function overview(req: Request, env: Env, con: ConRow) {
     const n = (s: string) => st.find(x => x.status === s)?.n || 0;
     out.regs = { pending: n('pending'), confirmed: n('confirmed'), waitlist: n('waitlist') };
     // wie der Filter „Noch nicht bezahlt“ in den Anmeldungen
-    const pay = await one<{ n: number; sum: number | null }>(`SELECT COUNT(*) AS n, SUM(COALESCE(amount_override, amount)) AS sum FROM registrations
-      WHERE con_id = ? AND status = 'confirmed' AND paid_ms IS NULL AND COALESCE(amount_override, amount) > 0`);
-    out.pay = { open: pay?.n || 0, sum: pay?.sum || 0 };
+    if (mods.zahlung) { // „Preise & Zahlung“ aus: keine Kachel „Noch nicht bezahlt“
+      const pay = await one<{ n: number; sum: number | null }>(`SELECT COUNT(*) AS n, SUM(COALESCE(amount_override, amount)) AS sum FROM registrations
+        WHERE con_id = ? AND status = 'confirmed' AND paid_ms IS NULL AND COALESCE(amount_override, amount) > 0`);
+      out.pay = { open: pay?.n || 0, sum: pay?.sum || 0 };
+    }
     if (during) {
       const a = await one<{ total: number; missing: number }>(`SELECT COUNT(*) AS total, SUM(CASE WHEN r.checked_in_ms IS NULL THEN 1 ELSE 0 END) AS missing
         FROM registrants r JOIN registrations g ON g.id = r.registration_id WHERE r.con_id = ? AND g.status = 'confirmed'`);
@@ -77,7 +79,7 @@ export async function overview(req: Request, env: Env, con: ConRow) {
     todo.unshift({ level: 'empfehlung', text: 'Die Anmeldung ist noch nicht geöffnet.', ...at('anmeldung', 'Anmeldung') });
   if (mods.konten && !over) {
     const n = (await one<{ n: number }>(`SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND status = 'confirmed'
-      AND (paid_ms IS NOT NULL OR COALESCE(amount_override, amount) = 0) AND (access_sent_ms IS NULL OR access_sent_ms = 1)`))?.n || 0;
+      AND ${paidOkSql('registrations.')} AND (access_sent_ms IS NULL OR access_sent_ms = 1)`))?.n || 0;
     if (n) todo.push({ level: 'empfehlung', text: n === 1 ? 'Eine Zugangsmail zur Pinnwand ist noch nicht verschickt.' : n + ' Zugangsmails zur Pinnwand sind noch nicht verschickt.', ...at('anmeldungen', 'Anmeldungen') });
   }
   if (mods.rundmail) {

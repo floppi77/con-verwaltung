@@ -59,6 +59,8 @@ export interface RegSettings {
   freeCancelUntil: string; cancelNote: string;
   /** nur wirksam geladen, nie gespeichert: gibt es Pinnwand-Zugänge (Modul „Teilnehmer-Konten“)? Für Mailtexte. */
   boardAccess?: boolean;
+  /** nur wirksam geladen, nie gespeichert: Modul „Preise & Zahlung“ an? Aus: alles kostenlos, kein Zahlungstext, keine Stornoregel. */
+  payment?: boolean;
 }
 /** Ein Tarif: Ermäßigung in Prozent vom Preis der Person oder als fester Betrag (Cent) – pro Nacht/Tag oder einmal. */
 export interface Tariff { id: string; label: string; kind: 'percent' | 'fixed'; amount: number; per: 'unit' | 'once'; hint: string }
@@ -96,10 +98,13 @@ export async function loadRegSettings(env: Env, con: ConRow, raw = false): Promi
     } catch { out = d; }
   }
   if (raw) return out;
-  // Wirksam: Modul „Übernachtung & Zimmer“ aus → nur Tagesgäste; „Einladungen“ aus → Anmeldung für alle.
+  // Wirksam: Modul „Übernachtung & Zimmer“ aus → nur Tagesgäste; „Einladungen“ aus → Anmeldung für alle;
+  // „Preise & Zahlung“ aus → alle Preise 0, keine Tarife, kein Zahlungstext, keine Stornoregel (neue Anmeldungen kosten nichts).
   // Die gespeicherte Einstellung bleibt für später erhalten.
   const mods = modulesOf(con);
-  return { ...out, ...(mods.zimmer ? {} : { overnight: false, dayGuests: true }), ...(mods.einladungen ? {} : { access: 'all' as const }), boardAccess: mods.konten };
+  return { ...out, ...(mods.zimmer ? {} : { overnight: false, dayGuests: true }), ...(mods.einladungen ? {} : { access: 'all' as const }),
+    ...(mods.zahlung ? {} : { prices: { dayGuest: 0, dayGuestMeals: 0, night: 0, nightMeals: 0 }, priceByType: false, tariffs: [], paymentText: '', freeCancelUntil: '', cancelNote: '' }),
+    boardAccess: mods.konten, payment: mods.zahlung };
 }
 
 const ACCESS_TXT: Record<string, string> = { all: 'Alle', invite: 'Nur mit Einladung', phase: 'Erst Einladung, dann alle' };

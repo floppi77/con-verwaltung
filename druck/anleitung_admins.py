@@ -193,7 +193,7 @@ def build():
     y = sub(y, 'Monate vorher: Con vorbereiten')
     y = bullets(y, [
         'Con anlegen (Entwurf). Unter <b>Con</b>: Zeitraum, <b>Name &amp; Aussehen</b> (Logo und Favicon als https-Adresse eines Bildes); unter <b>Essen</b> den Essensplan.',
-        'Unter <b>Con › Module</b> festlegen, was die Con nutzt (Standard: alles): Pinnwand, Tisch-Chat, Spiele, Flohmarkt, Statistik, Programm, Mein Plan, Anmeldung, Zimmer, Konten, '
+        'Unter <b>Con › Module</b> festlegen, was die Con nutzt (Standard: alles): Pinnwand, Räume, Tisch-Chat, Spiele, Flohmarkt, Statistik, Programm, Mein Plan, Anmeldung, Zimmer, Preise (aus: kostenlos), Konten, '
         'Einladungen, Rundmail, Essen, Kochen &amp; Einkaufen, Rezepte, Protokoll – jedes mit kurzer Beschreibung, „Schnell wählen“: Alles / Nur Pinnwand / Schlank / Nur Anmeldung. '
         'Ausgeschaltetes verschwindet aus Verwaltung, Pinnwand und Anmeldung; die Daten bleiben. Umschalten darf nur ein Admin.',
         'Unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (dazu auf Wunsch eine <b>Tischliste</b>; bis zu drei <b>eigene Felder</b> beim Tisch eröffnen, z. B. „Sprache“ oder „Level“), <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, '

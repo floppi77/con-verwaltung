@@ -1,5 +1,5 @@
 import type { Env } from '../../env';
-import { modulesOf } from '../../modulkatalog';
+import { modulesOf, paidOk, paidOkSql } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from '../../crypto';
 import { checkLock, clearFails, clientIp, recordFail } from '../../lock';
@@ -121,7 +121,7 @@ async function ensurePerson(env: Env, conId: string, a: AccountRow, r: Registran
   await env.DB.prepare('UPDATE registrants SET person_id = ? WHERE id = ?').bind(p!.id, r.id).run();
   return p!;
 }
-const eligible = (g: Reg) => g.status === 'confirmed' && !g.token_hash.startsWith('geloescht:') && (g.paid_ms !== null || (g.amount_override ?? g.amount) === 0);
+const eligible = (g: Reg, con: ConRow) => g.status === 'confirmed' && !g.token_hash.startsWith('geloescht:') && paidOk(con, g);
 async function newSetupLink(env: Env, a: AccountRow, origin: string, slugName: string) {
   const token = randomToken();
   await env.DB.prepare('UPDATE accounts SET setup_hash = ?, setup_expires = ? WHERE id = ?').bind(await sha256Hex(token), Date.now() + SETUP_MS, a.id).run();
@@ -182,7 +182,7 @@ export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: strin
   const now = Date.now(), today = new Date().toISOString().slice(0, 10);
   const { results } = await env.DB.prepare(`SELECT g.* FROM registrations g JOIN cons c ON c.id = g.con_id
       WHERE g.status = 'confirmed' AND (g.access_sent_ms IS NULL OR (g.access_sent_ms < 0 AND g.access_sent_ms > ?1))
-        AND (g.paid_ms IS NOT NULL OR COALESCE(g.amount_override, g.amount) = 0) AND c.status != 'archived' AND c.last_day >= ?2 AND ${PURGED}
+        AND ${paidOkSql('g.')} AND c.status != 'archived' AND c.last_day >= ?2 AND ${PURGED}
         AND (?4 = '' OR g.id = ?4)
       ORDER BY g.created_ms LIMIT ?3`).bind(-(now - STALE_MS), today, max, onlyId || '').all<Reg>();
   const conCache = new Map<string, ConRow | null>();
@@ -228,7 +228,7 @@ export async function accessSend(req: Request, env: Env, con: ConRow, regId: str
   await requireOrga(req, env, con);
   const g = await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<Reg>();
   if (!g) return fail(404, 'Diese Anmeldung gibt es nicht (mehr).');
-  if (!eligible(g)) fail(409, 'Den Zugang gibt es, sobald die Anmeldung bestätigt und bezahlt ist.');
+  if (!eligible(g, con)) fail(409, 'Den Zugang gibt es, sobald die Anmeldung bestätigt und bezahlt ist.');
   const origin = new URL(req.url).origin;
   await rememberOrigin(env, origin);
   if (!(await mailCfg(env))) {
@@ -249,7 +249,7 @@ export async function accessSendAll(req: Request, env: Env, con: ConRow) {
   const origin = new URL(req.url).origin;
   await rememberOrigin(env, origin);
   const r = await env.DB.prepare(`UPDATE registrations SET access_sent_ms = NULL WHERE con_id = ? AND access_sent_ms = 1 AND status = 'confirmed'
-      AND (paid_ms IS NOT NULL OR COALESCE(amount_override, amount) = 0) AND token_hash NOT LIKE 'geloescht:%'`).bind(con.id).run();
+      AND ${paidOkSql('registrations.')} AND token_hash NOT LIKE 'geloescht:%'`).bind(con.id).run();
   const sent = await processAccess(env, ACCESS_BATCH, origin);
   return json({ ok: true, queued: r.meta.changes, ...sent });
 }
@@ -282,7 +282,7 @@ async function resetAccount(env: Env, id: string) {
 /** „Auf die Pinnwand“ aus „Meine Anmeldung“ bei geschlossener Pinnwand: Person über das Konto (sobald bezahlt). */
 export async function registrantBoardSession(env: Env, con: ConRow, regId: string, registrantId: string) {
   const g = await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<Reg>();
-  if (!g || !eligible(g)) fail(409, 'Auf die Pinnwand geht es, sobald deine Anmeldung bestätigt und bezahlt ist – dann kommt auch dein Zugang per Mail.');
+  if (!g || !eligible(g, con)) fail(409, 'Auf die Pinnwand geht es, sobald deine Anmeldung bestätigt und bezahlt ist – dann kommt auch dein Zugang per Mail.');
   const r = await env.DB.prepare('SELECT * FROM registrants WHERE id = ? AND registration_id = ?').bind(registrantId, regId).first<Registrant>();
   if (!r) return fail(404, 'Diese Person gehört nicht (mehr) zu deiner Anmeldung. Bitte die Seite neu laden.');
   const a = await ensureAccount(env, g!, r), p = await ensurePerson(env, con.id, a, r);
@@ -317,7 +317,7 @@ async function personFor(env: Env, con: ConRow, a: AccountRow): Promise<{ id: st
   const p = await env.DB.prepare('SELECT id FROM people WHERE con_id = ? AND account_id = ?').bind(con.id, a.id).first<{ id: string }>();
   if (p) return p;
   const r = await env.DB.prepare(`SELECT p.* FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.account_id = ? AND p.con_id = ?
-      AND g.status = 'confirmed' AND (g.paid_ms IS NOT NULL OR COALESCE(g.amount_override, g.amount) = 0) AND ${PURGED} LIMIT 1`).bind(a.id, con.id).first<Registrant>();
+      AND g.status = 'confirmed' AND ${paidOkSql('g.')} AND ${PURGED} LIMIT 1`).bind(a.id, con.id).first<Registrant>();
   return r ? ensurePerson(env, con.id, a, r) : null;
 }
 async function personSession(env: Env, con: ConRow, a: AccountRow) {

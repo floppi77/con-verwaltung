@@ -202,10 +202,10 @@ export function pinSections(k) {
         'Mitspielen und Warteliste erst ab Beginn bis zum Ende der Con. Wer einen Tisch eröffnet, belegt den eigenen Platz schon vorher; die Orga trägt jederzeit Leute ein.',
         'Mitspielen geht, sobald ein Tisch eröffnet ist – auch schon vor der Con.'), () => d.signupOnlyDuring, v => { d.signupOnlyDuring = v; }),
       // Dauerspiele (über mehrere Tage) gibt es immer – der Schalter regelt nur, wer sie eröffnen darf
-      sw('Dauerspiele für alle', onOff(f.multiDayAll === true,
+      k.rare('multiDayAll', f.multiDayAll !== true, [sw('Dauerspiele für alle', onOff(f.multiDayAll === true,
         'Alle dürfen beim Tisch eröffnen ein Dauerspiel anlegen.',
         'Nur Orga und Admins dürfen Dauerspiele eröffnen.'), () => f.multiDayAll === true, v => { f.multiDayAll = v; }),
-      help('Dauerspiele laufen über mehrere Tage (z. B. Schnitzeljagd, Kennenlern-Bingo) und stehen an jedem ihrer Tage oben auf der Pinnwand.'));
+      help('Dauerspiele laufen über mehrere Tage (z. B. Schnitzeljagd, Kennenlern-Bingo) und stehen an jedem ihrer Tage oben auf der Pinnwand.')]));
   }
   /** Raumpläne zeigen erst etwas mit Tisch-Feld, Räumen und Tischen. Fehlt etwas: Schalter gesperrt (aus) bzw. Hinweis (an). */
   function roomPlanSwitch(f) {
@@ -227,16 +227,17 @@ export function pinSections(k) {
     return el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Felder beim Tisch eröffnen' }),
         help('Was beim Eröffnen eines Tisches abgefragt und auf den Karten gezeigt wird. Ausgeschaltete Felder verschwinden; bestehende Tische behalten ihre Angaben.'),
-        sw('Raum', 'Auswahl aus der Raumliste unten', () => f.room, v => { f.room = v; }),
-        sw('Tisch', onOff(f.spot === true, 'Auswahl aus der Tischliste unten; belegte Tische sind markiert, ein Tisch trägt zur selben Zeit nur eine Partie.', 'Kein Tisch-Feld beim Eröffnen.'), () => f.spot === true, v => { f.spot = v; }),
+        k.mods().raeume === false ? null : sw('Raum', 'Auswahl aus der Raumliste unten', () => f.room, v => { f.room = v; }),
+        k.mods().raeume === false ? null : sw('Tisch', onOff(f.spot === true, 'Auswahl aus der Tischliste unten; belegte Tische sind markiert, ein Tisch trägt zur selben Zeit nur eine Partie.', 'Kein Tisch-Feld beim Eröffnen.'), () => f.spot === true, v => { f.spot = v; }),
         sw('Spieldauer', 'Aus: alle Partien gelten als ca. 2 Stunden', () => f.duration, v => { f.duration = v; }),
         sw('Hinweise zur Partie', 'Freitext, z. B. „mit Erweiterung“ oder die Beschreibung einer Rollenspielrunde (bis 1500 Zeichen)', () => f.description, v => { f.description = v; }),
-        sw('Schwierigkeit', 'leicht, mittel oder schwer – hilft beim Spielpartner-Finden', () => f.level === true, v => { f.level = v; }),
-        roomPlanSwitch(f),
-        sw('Ich erkläre die Regeln', 'Schalter beim Eröffnen; solche Tische schlägt „Runde suchen“ zuerst vor, wer eine Regelerklärung möchte', () => f.explains === true, v => { f.explains = v; }),
+        k.rare('level', f.level !== true, sw('Schwierigkeit', 'leicht, mittel oder schwer – hilft beim Spielpartner-Finden', () => f.level === true, v => { f.level = v; })),
+        k.mods().raeume === false ? null : k.rare('roomPlan', f.roomPlan !== true, roomPlanSwitch(f)),
+        k.rare('explains', f.explains !== true, sw('Ich erkläre die Regeln', 'Schalter beim Eröffnen; solche Tische schlägt „Runde suchen“ zuerst vor, wer eine Regelerklärung möchte', () => f.explains === true, v => { f.explains = v; })),
         // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
         [['extra', 'Z. B. „Treffpunkt“ oder „Bitte mitbringen“', 'z. B. Treffpunkt'], ['extra2', 'Z. B. „Sprache“ oder „Regeln erklärt?“', 'z. B. Sprache'], ['extra3', 'Z. B. „Level“ oder „Altersempfehlung“', 'z. B. Level']].map(([x, sub, ph], i) => {
           if (!f[x]) f[x] = { on: false, label: '', required: false };
+          if (i > 0 && !k.rare(x, !f[x].on, true)) return []; // Feld 2 und 3: selten gebraucht
           return [sw('Eigenes Feld ' + (i + 1) + (f[x].on && f[x].label.trim() ? ': ' + f[x].label.trim() : ''), sub, () => f[x].on, v => { f[x].on = v; }),
             f[x].on ? el('div', { class: 'sub' },
               field('Beschriftung', k.text(() => f[x].label, v => { f[x].label = v; }, { max: 20, ph })),
@@ -316,6 +317,11 @@ export function pinSections(k) {
   }
   function secRooms() {
     const wait = need(); if (wait) return wait;
+    // Modul „Räume & Tische“ aus: nur Regeln und Felder – ohne Raum- und Tischliste
+    if (k.mods().raeume === false) return el('div', { class: 'vw-sec' }, tableRulesCard(), tableFieldsCard(),
+      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Räume und Tische' }),
+        help('Das Modul „Räume & Tische“ ist aus: Beim Tisch eröffnen gibt es kein Raum- und kein Tisch-Feld, die Pinnwand zeigt keine Raumübersicht. Für mehrere Räume, Tischnummern, Tischaufsteller und Raumpläne unter „Module“ einschalten.'),
+        el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#module' }, 'Module …'))));
     return el('div', { class: 'vw-sec' }, tableRulesCard(), tableFieldsCard(), placeCard('room'), cd().tableFields.spot === true ? placeCard('spot') : null);
   }
 
@@ -1254,7 +1260,7 @@ export function pinSections(k) {
     const o = btn('Orga-Hinweise öffnen', 'btn-primary', () => openPrint('orga', o));
     const label = input({ max: 40, value: druck.keyLabel, label: 'Bezeichnung des Orga-Links' });
     // Tischaufsteller nur mit Tischliste (Feld „Tisch“ an)
-    const spots = cd().tableFields.spot === true ? (board.spots || []) : [];
+    const spots = cd().tableFields.spot === true && k.mods().raeume !== false ? (board.spots || []) : [];
     let tents = null;
     if (spots.length) {
       const rooms = cd().tableFields.room !== false ? [...new Set(spots.map(s => s.room).filter(Boolean))] : [];

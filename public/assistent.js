@@ -125,12 +125,12 @@ export function setupWizard(k) {
 }
 
 /* ---------- Neue Con: leer oder Vorlage → Eckdaten → Module ---------- */
-// Fragen statt 19 Schalter: je Frage ein Hauptschalter, darunter Extras. Alles andere bleibt, wie es ist (Standard: an).
+// Fragen statt 21 Schalter: je Frage ein Hauptschalter, darunter Extras. Alles andere bleibt, wie es ist (Standard: an).
 const QUESTIONS = [
   { ids: ['pinnwand'], ic: '📌', title: 'Spieltisch-Pinnwand', desc: 'Tische eröffnen und mitspielen, live auf allen Handys – mit Warteliste, Räumen und Push-Nachrichten.',
-    extras: [[['spiele', 'wunschspiele'], 'Mitgebrachte Spiele und Wunschspiele'], [['flohmarkt'], 'Flohmarkt'], [['programm', 'meinplan'], 'Programm (Begrüßung, Turniere …) und „Mein Plan“']] },
+    extras: [[['raeume'], 'Räume und Tischnummern, Tischaufsteller mit QR-Code'], [['spiele', 'wunschspiele'], 'Mitgebrachte Spiele und Wunschspiele'], [['flohmarkt'], 'Flohmarkt'], [['programm', 'meinplan'], 'Programm (Begrüßung, Turniere …) und „Mein Plan“']] },
   { ids: ['anmeldung'], ic: '📝', title: 'Anmeldung', desc: 'Anmeldeformular mit Plätzen, Warteliste, Preisen und Zahlung; Teilnehmerliste und Namensschilder.',
-    extras: [[['zimmer'], 'Mit Übernachtung und Zimmern']] },
+    extras: [[['zahlung'], 'Kostenpflichtig: Preise, Tarife und Zahlung'], [['zimmer'], 'Mit Übernachtung und Zimmern']] },
   { ids: ['essen'], ic: '🍽️', title: 'Essen', desc: 'Essensplan, Essensabfragen und eine Übersicht für die Küche mit Allergien.',
     extras: [[['selbstversorger', 'rezepte'], 'Selbstversorger: Kochen, Einkaufen, Rezepte']] },
 ];

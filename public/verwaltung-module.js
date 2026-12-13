@@ -60,9 +60,9 @@ export function moduleSection(k) {
   const only = ids => () => Object.fromEntries(st.catalog.map(m => [m.id, ids.includes(m.id)]));
   const PRESETS = [
     ['Alles', () => Object.fromEntries(st.catalog.map(m => [m.id, true]))],
-    ['Nur Pinnwand', only(['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'programm', 'meinplan', 'schnellauswahl', 'essen', 'protokoll'])],
+    ['Nur Pinnwand', only(['pinnwand', 'raeume', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'programm', 'meinplan', 'schnellauswahl', 'essen', 'protokoll'])],
     ['Schlank: nur Spieltische', only(['pinnwand', 'chat', 'protokoll'])],
-    ['Nur Anmeldung', () => Object.fromEntries(st.catalog.map(m => [m.id, ['anmeldung', 'zimmer', 'einladungen', 'rundmail', 'essen', 'protokoll'].includes(m.id)]))],
+    ['Nur Anmeldung', () => Object.fromEntries(st.catalog.map(m => [m.id, ['anmeldung', 'zimmer', 'zahlung', 'einladungen', 'rundmail', 'essen', 'protokoll'].includes(m.id)]))],
   ];
 
   function row(m) {

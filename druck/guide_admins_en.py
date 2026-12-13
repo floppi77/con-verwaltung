@@ -193,7 +193,7 @@ def build():
     y = sub(y, 'Months before: preparing the con')
     y = bullets(y, [
         'Create the con (draft). Under <b>Con</b>: period, <b>Name &amp; appearance</b> (logo and favicon as the https address of an image); under <b>Food</b> the meal plan.',
-        'Under <b>Con › Modules</b> decide what the con uses (default: everything): board, table chat, games, programme, my plan, registration, rooms, '
+        'Under <b>Con › Modules</b> decide what the con uses (default: everything): board, rooms &amp; tables, table chat, games, programme, my plan, registration, prices (off: free), '
         'food, cooking &amp; shopping, log and more – each with a short description; “Quick choice”: everything / board only / lean / registration only. '
         'Switched-off parts disappear from management, board and registration; the data stays. Only an admin may switch.',
         'Under <b>Board</b>: <b>Game rooms &amp; tables</b> (optionally a <b>table list</b>; up to three <b>custom fields</b> when opening a table, e.g. “Language” or “Level”), <b>Quick picks</b> (pub quiz, Clocktower, filler games, '

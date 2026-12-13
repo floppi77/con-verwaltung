@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.60.0 – Dezember 2026
+
+- **Neues Modul „Preise & Zahlung“** (Verwaltung › Con › Module): Preise, Tarife, Zahlungsinfo mit Verwendungszweck, „bezahlt“, Stornoregel und Zahlungserinnerung gehören jetzt zu einem Modul. **Aus = kostenlose Con:** Anmeldeformular und „Meine Anmeldung“ ohne Kosten und Tarif, Mails ohne Betrag und Bankdaten, Verwaltung ohne Preise, Zahlungsinfo, Storno-Frist, „Bezahlt“ und „Noch nicht bezahlt“. Der **Pinnwand-Zugang** (Teilnehmer-Konten) kommt dann **schon mit der Zusage** – auch für Anmeldungen, die noch einen Betrag aus der Zeit mit Preisen haben. Die gespeicherten Preise bleiben für ein späteres Wiedereinschalten erhalten.
+- **Neues Modul „Räume & Tische“:** Raum- und Tischliste, Raumübersicht auf der Pinnwand, Tischaufsteller und Raumpläne. Aus: Beim Tisch eröffnen gibt es weder Raum noch Tisch – genug für einen Spieleabend in einem Raum. Räume und Tische bleiben gespeichert.
+- **Verwaltung: Wichtiges zuerst.** Selten gebrauchte Schalter (z. B. „divers“, Rauchen, Wunsch-Zimmerpartner, „Unter 18“, Schwierigkeit, „Ich erkläre die Regeln“, Raumpläne, Dauerspiele für alle, eigene Felder 2 und 3) erscheinen nur, wenn sie verstellt sind. Oben im Bereich steht, wie viele ausgeblendet sind – „Alle Einstellungen zeigen“ holt sie hervor (gemerkt auf diesem Gerät).
+- **Neue Con:** Der Assistent fragt bei Anmeldung „Kostenpflichtig: Preise, Tarife und Zahlung“ und bei der Pinnwand „Räume und Tischnummern“ mit ab; „Nur Anmeldung“ unter „Schnell wählen“ schließt Preise & Zahlung ein.
+
 ## 0.59.0 – Dezember 2026
 
 - **Einrichtungsassistent:** Die Ersteinrichtung fragt nur noch Einrichtungscode, Namen und Admin-Zugang. Danach führt ein Assistent in fünf Schritten durch **Sprache und Farben**, **Zwei-Faktor-Anmeldung**, **E-Mail-Versand** (mit Absprung in den E-Mail-Assistenten und zurück), **Updates** (GitHub-Projekt oder „Brauche ich nicht“) und **die erste Con**. Jeder Schritt lässt sich überspringen, bei jedem steht, dass es später unter ⚙️ Einstellungen geht; „Einrichtung beenden“ führt direkt zur Startseite.

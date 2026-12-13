@@ -11,6 +11,7 @@ import { datePlus, whenText } from '../../tz';
 import { cents, euro, loadRegSettings, mealRule, registrationCost, tariffEffect } from './registration';
 import { cancelText, euroL, withTexts } from '../../textvars';
 import { cancelFreeNow, cancelPolicy, refundOf } from './signup';
+import { modulesOf, paidOk } from '../../modulkatalog';
 import { defaultLang, keep } from '../../i18n/i18n';
 
 /**
@@ -78,8 +79,9 @@ export async function regList(req: Request, env: Env, con: ConRow) {
   const paid = confRegs.filter(x => x.paid_ms).reduce((a, x) => a + (x.paid_amount ?? x.amount_override ?? x.amount), 0);
   const persons = (st: string) => d.pers.filter(p => statusOf.get(p.registration_id) === st).length;
   return json({
+    payment: modulesOf(con).zahlung, // „Preise & Zahlung“ aus: Liste ohne Beträge und „bezahlt“
     refPrefix: s.refPrefix, nightPlaces: d.rooms.reduce((a, r) => a + r.beds, 0), days, nights, timeZone: con.time_zone, conName: con.name, mailReady: !!(await mailReady(env)),
-    accessOpen: d.regs.filter(x => x.access_sent_ms === 1 && x.status === 'confirmed' && (x.paid_ms !== null || (x.amount_override ?? x.amount) === 0)).length, // gelöschte haben 2
+    accessOpen: d.regs.filter(x => x.access_sent_ms === 1 && x.status === 'confirmed' && paidOk(con, x)).length, // gelöschte haben 2
     registrations,
     maxDayGuests: s.maxDayGuests, roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
     tariffs: (s.tariffs || []).map(t => ({ id: t.id, label: t.label, effect: tariffEffect(t) })),

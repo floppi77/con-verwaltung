@@ -44,11 +44,12 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
       else if (!new RegExp(EMAIL.source.slice(1, -1)).test(privacy)) must('Im Datenschutztext steht keine E-Mail-Adresse, an die man sich wenden kann.', 'texte', 'Texte');
     }
     const vals = await conVals(env, con, s, origin);
-    for (const [label, text] of [['Infotext', s.infoText], ['Datenschutz', privacy], ['Zahlungsinfo', s.paymentText]] as const)
+    for (const [label, text] of [['Infotext', s.infoText], ['Datenschutz', privacy], ...(mods.zahlung ? [['Zahlungsinfo', s.paymentText] as const] : [])] as const)
       for (const v of emptyUsed(text || '', vals)) must((label + ': {' + v.key + '} bleibt leer. ' + (v.hint || '')).trim(), 'texte', 'Texte');
     const types = (await env.DB.prepare('SELECT t.name, t.price_night, t.price_night_meals, (SELECT COUNT(*) FROM lodgings l WHERE l.type_id = t.id) AS rooms FROM lodging_types t WHERE t.con_id = ? ORDER BY t.sort, t.name')
       .bind(con.id).all<{ name: string; price_night: number; price_night_meals: number; rooms: number }>()).results;
-    const p = s.prices, paid = (s.dayGuests && (p.dayGuest > 0 || p.dayGuestMeals > 0)) || (s.overnight && (p.night > 0 || p.nightMeals > 0 || types.some(t => t.price_night > 0 || t.price_night_meals > 0)));
+    // ohne „Preise & Zahlung“ ist die Con kostenlos – gespeicherte Preise (z. B. im Entwurf) zählen nicht
+    const p = s.prices, paid = mods.zahlung && ((s.dayGuests && (p.dayGuest > 0 || p.dayGuestMeals > 0)) || (s.overnight && (p.night > 0 || p.nightMeals > 0 || types.some(t => t.price_night > 0 || t.price_night_meals > 0))));
     if (paid && !(s.paymentText || '').trim()) must('Es gibt Preise, aber keinen Text zur Zahlung (Kontoverbindung, Frist).', 'texte', 'Texte');
 
     // Fristen

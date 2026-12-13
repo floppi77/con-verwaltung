@@ -119,6 +119,8 @@ const draft = {
 
 /* ---------- Kosten (wie auf dem Server; maßgeblich ist der Server) ---------- */
 /** „−50 %“, „−5,00 € pro Nacht/Tag“, „−10,00 € einmal“ */
+/** Modul „Preise & Zahlung“ an? Aus: kostenlose Con – keine Kosten, kein Tarif, kein Zahlungstext. */
+const payOn = () => !(F && F.modules && F.modules.zahlung === false);
 const tariffEffect = t => t.kind === 'percent' ? '−' + t.amount + ' %' : '−' + euro(t.amount) + (t.per === 'once' ? ' einmal' : ' pro Nacht/Tag');
 /** Mit Tarif: Ermäßigung als eigene Zeile, höchstens so viel wie der Preis. */
 function personCost(p) {
@@ -326,7 +328,7 @@ function formEl(edit) {
     form.persons.map((p, i) => personEl(p, i)),
     form.persons.length < F.maxPersons ? el('div', null, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { form.persons.push(blankPerson()); renderForm(edit); setTimeout(() => { const c = document.querySelectorAll('.person'); c[c.length - 1]?.querySelector('input')?.focus(); }, 0); } }, '+ Begleitperson hinzufügen')) : null,
     el('div', { class: 'card vw-sec' }, field('Bemerkung an die Orga', inp(() => form.note, v => { form.note = v; }, { multi: true, max: 1000, ph: 'z. B. Anreise erst abends' }), null, 'optional')),
-    el('div', { class: 'card vw-sec', id: 'cost' }, costEl()),
+    payOn() ? el('div', { class: 'card vw-sec', id: 'cost' }, costEl()) : null,
     el('div', { class: 'card vw-sec' },
       edit ? null : el('label', { class: 'consent' }, consentBox,
         el('span', null, 'Ich habe den Datenschutzhinweis gelesen und bin einverstanden, dass meine Angaben für die Con gespeichert werden.',
@@ -538,12 +540,13 @@ function showMine(o = {}) {
   const linkIn = el('input', { type: 'text', readonly: true, value: link, 'aria-label': 'Persönlicher Link' });
   $('main').replaceChildren(...[
     o.fresh ? el('div', { class: 'banner ok', role: 'status' }, el('b', { text: m.status === 'pending' ? 'Danke – deine Anmeldung ist eingegangen!' : m.status === 'confirmed' ? 'Danke – du bist angemeldet!' : 'Danke – du stehst auf der Warteliste.' }),
-      m.status === 'pending' ? (o.mailReady ? 'Eine Eingangsbestätigung geht an ' + m.email + '. ' : '') + 'Die Orga meldet sich per Mail mit einer Zusage und den Infos zur Zahlung – oder mit einem Platz auf der Warteliste.'
+      m.status === 'pending' ? (payOn() ? (o.mailReady ? 'Eine Eingangsbestätigung geht an ' + m.email + '. ' : '') + 'Die Orga meldet sich per Mail mit einer Zusage und den Infos zur Zahlung – oder mit einem Platz auf der Warteliste.'
+        : (o.mailReady ? 'Eine Eingangsbestätigung geht an ' + m.email + '. ' : '') + 'Die Orga meldet sich per Mail mit einer Zusage – oder mit einem Platz auf der Warteliste.')
         : o.mailReady ? 'Eine Bestätigung mit deinem persönlichen Link geht an ' + m.email + '.' : 'Bitte speichere den Link unten – damit kannst du deine Anmeldung später ansehen und ändern.') : null,
     el('div', { class: 'card vw-sec' },
       el('div', { class: 'person-h' }, el('h2', { text: 'Meine Anmeldung' }), el('span', { class: 'status ' + m.status, text: stIc + ' ' + stTxt })),
       m.status === 'waitlist' ? el('p', { class: 'help', text: 'Sobald ein Platz frei wird, meldet sich die Orga bei dir.' }) : null,
-      m.status === 'pending' ? el('p', { class: 'help', text: 'Deine Anmeldung ist eingegangen. Die Orga sichtet alle Anmeldungen und meldet sich per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.' }) : null,
+      m.status === 'pending' ? el('p', { class: 'help', text: payOn() ? 'Deine Anmeldung ist eingegangen. Die Orga sichtet alle Anmeldungen und meldet sich per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.' : 'Deine Anmeldung ist eingegangen. Die Orga sichtet alle Anmeldungen und meldet sich per Mail – mit einer Zusage oder mit einem Platz auf der Warteliste.' }) : null,
       el('dl', { class: 'kv' }, el('dt', { text: 'Nummer' }), el('dd', { text: m.ref }), el('dt', { text: 'E-Mail' }), el('dd', { text: m.email }),
         m.note ? [el('dt', { text: 'Bemerkung' }), el('dd', { text: m.note })] : null)),
     ...m.persons.map(p => el('div', { class: 'card vw-sec' },
@@ -559,8 +562,8 @@ function showMine(o = {}) {
         p.minor ? [el('dt', { text: 'Unter 18' }), el('dd', { text: 'Aufsicht: ' + p.guardian })] : null,
         p.tariffId ? [el('dt', { text: 'Tarif' }), el('dd', { text: ((F.tariffs || []).find(t => t.id === p.tariffId) || { label: 'gelöscht' }).label })] : null,
         p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
-    m.boardOk && (F.boardOpen !== false || m.paid || m.amount === 0) ? boardCard(m) : null,
-    m.status !== 'cancelled' ? el('div', { class: 'card vw-sec' },
+    m.boardOk && (F.boardOpen !== false || m.paid || m.amount === 0 || !payOn()) ? boardCard(m) : null,
+    m.status !== 'cancelled' && payOn() ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Kosten' }),
       m.helper ? el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei – kostenlos, du musst nichts überweisen.' })) : el('div', { class: 'cost' },
         m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: p.firstName + ': ' + (l.tariff ? l.label : l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty) }), el('span', { text: euro(l.sum) })))) : null,
@@ -590,11 +593,11 @@ function showMine(o = {}) {
 /** „Zur Pinnwand“ nur, wenn man auch hineinkommt: Pinnwand an und für alle offen – oder Zugang da (bestätigt und bezahlt bzw. kostenlos). */
 function boardLink(m) {
   if (F.modules && F.modules.pinnwand === false) return false;
-  return F.boardOpen !== false || !!(m && m.boardOk && (m.paid || m.amount === 0));
+  return F.boardOpen !== false || !!(m && m.boardOk && (m.paid || m.amount === 0 || !payOn()));
 }
 function boardHint(m) {
   if ((F.modules && F.modules.pinnwand === false) || boardLink(m) || m.status === 'cancelled') return null;
-  return el('p', { class: 'help', text: 'Die Pinnwand ist nur für Teilnehmende. Den Zugang bekommst du mit der Zahlungsbestätigung – bei kostenloser Teilnahme schon mit der Zusage.' });
+  return el('p', { class: 'help', text: payOn() ? 'Die Pinnwand ist nur für Teilnehmende. Den Zugang bekommst du mit der Zahlungsbestätigung – bei kostenloser Teilnahme schon mit der Zusage.' : 'Die Pinnwand ist nur für Teilnehmende. Den Zugang bekommst du mit der Zusage.' });
 }
 
 /* ---------- Eigene Daten löschen ---------- */

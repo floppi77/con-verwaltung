@@ -41,9 +41,9 @@ export const VARS: VarDef[] = [
   { key: 'Ändern-bis', label: 'bis wann Teilnehmende ihre Anmeldung selbst ändern können', kinds: ALL, hint: 'Es ist keine Frist zum Ändern eingetragen (Anmeldung einrichten › Anmeldung).' },
   { key: 'Für-alle-ab', label: 'ab wann die Anmeldung für alle offen ist (bei „Erst Einladung, dann alle“)', kinds: ALL, hint: 'Es gibt kein „Für alle offen ab“ (nur bei „Erst Einladung, dann alle“).' },
   { key: 'Preise', label: 'Preise für Übernachtung (je Zimmerart) und Tagesgäste, mit Verpflegung', kinds: ALL, hint: 'Es sind keine Preise eingetragen (Verpflegung & Preise).' },
-  { key: 'Zahlungsinfo', label: 'Text zur Zahlung aus der Anmeldung', kinds: ['rundmail', 'zusage'], hint: 'Es gibt keinen Text zur Zahlung (Anmeldung einrichten › Texte › Zahlung).' },
+  { key: 'Zahlungsinfo', label: 'Text zur Zahlung aus der Anmeldung', kinds: ['rundmail', 'zusage'], hint: 'Es gibt keinen Text zur Zahlung (Anmeldung einrichten › Texte › Zahlung; nur mit dem Modul „Preise & Zahlung“).' },
   { key: 'Info', label: 'Infotext der Anmeldung (Anfang)', kinds: ['einladung'], hint: 'Es gibt keinen Infotext (Anmeldung einrichten › Texte › Info).' },
-  { key: 'Storno-Frist', label: 'Stornoregel, z. B. „Stornierung bis 15. Oktober 2027, 23:59 Uhr kostenfrei. Danach …“', kinds: ['rundmail', 'einladung', 'zusage', 'seite'], hint: 'Es ist keine Frist eingetragen (Anmeldung einrichten › Anmeldung › „Kostenlos stornieren bis“).' },
+  { key: 'Storno-Frist', label: 'Stornoregel, z. B. „Stornierung bis 15. Oktober 2027, 23:59 Uhr kostenfrei. Danach …“', kinds: ['rundmail', 'einladung', 'zusage', 'seite'], hint: 'Es ist keine Frist eingetragen (Anmeldung einrichten › Anmeldung › „Kostenlos stornieren bis“; nur mit dem Modul „Preise & Zahlung“).' },
   { key: 'Anmeldelink', label: 'Adresse der Anmeldeseite', kinds: ['rundmail', 'seite'] },
   // Löschfristen aus „Daten nach der Con“ (automatisches Löschen) – stimmen so immer mit dem Fahrplan überein
   { key: 'Löschung sensible Daten', label: 'wann sensible Daten automatisch gelöscht werden, z. B. „3 Tage nach der Con (am 1. Dezember 2027)“', kinds: ['seite'], hint: 'Automatisches Löschen ist für diesen Schritt aus (Admin › Daten nach der Con). Dann die Frist selbst in den Text schreiben.' },
@@ -164,8 +164,9 @@ export const samplePerson = (s: RegSettings, L: Lang = 'de') => personValues({ V
   Zahlung: paymentBlock({ amount: 4200, amount_override: null, paid_ms: null }, refNo(s, 42), s, c => euroL(c, L), L) });
 /** {Zahlung}: was zu überweisen ist – oder, bei Helfern / kostenlos / schon bezahlt, dass nichts zu tun ist. */
 export function paymentBlock(r: { amount: number; amount_override: number | null; paid_ms: number | null; helper?: number }, ref: string, s: RegSettings, euro: (c: number) => string, L: Lang = 'de'): string {
-  const amount = r.amount_override ?? r.amount, T = (x: string, ...a: (string | number)[]) => tf(x, L, ...a);
-  if (r.paid_ms) return T('Deine Zahlung ist schon bei uns eingegangen – danke!');
+  // Modul „Preise & Zahlung“ aus: kostenlos – auch für Anmeldungen, die noch aus der Zeit mit Preisen einen Betrag haben
+  const amount = s.payment === false ? 0 : r.amount_override ?? r.amount, T = (x: string, ...a: (string | number)[]) => tf(x, L, ...a);
+  if (r.paid_ms && s.payment !== false) return T('Deine Zahlung ist schon bei uns eingegangen – danke!');
   const board = s.boardAccess !== false; // ohne Teilnehmer-Konten kein Pinnwand-Zugang per Mail
   if (r.helper || amount <= 0) return T(r.helper ? 'Als Helfer bist du kostenlos dabei' : 'Deine Teilnahme ist kostenlos') + T(' – du musst nichts überweisen.') + (board ? T(' Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.') : '');
   return T('Bitte überweise {*}.', euro(amount)) + '\n' + T('Verwendungszweck: {*}', ref) + (s.paymentText ? '\n\n' + s.paymentText : '') +
@@ -232,7 +233,9 @@ export async function templatesOverview(req: Request, env: Env, con: ConRow) {
   const origin = new URL(req.url).origin, s = await withTexts(env, con, await loadRegSettings(env, con), origin);
   const vals = await conVals(env, con, s, origin), person = samplePerson(s);
   // value: was eingesetzt würde (persönliche Platzhalter mit der Beispielperson) – für die Vorschau beim Antippen eines Platzhalters
-  const vars = Object.fromEntries([...KINDS, 'seite' as Kind].map(k => [k, VARS.filter(v => v.kinds.includes(k)).map(v => ({ key: v.key, label: v.label, person: !!v.person,
+  // „Preise & Zahlung“ aus: keine Platzhalter für Preise, Zahlungstext und Stornoregel zur Auswahl
+  const payOff = s.payment === false ? new Set(['Preise', 'Zahlungsinfo', 'Storno-Frist']) : new Set<string>();
+  const vars = Object.fromEntries([...KINDS, 'seite' as Kind].map(k => [k, VARS.filter(v => v.kinds.includes(k) && !payOff.has(v.key)).map(v => ({ key: v.key, label: v.label, person: !!v.person,
     value: (v.person ? person[v.key] : vals[v.key]) || '', empty: !v.person && !vals[v.key] ? (v.hint || 'leer') : '' }))]));
   return json({ templates: await listTemplates(env), vars });
 }

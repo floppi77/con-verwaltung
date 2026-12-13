@@ -212,6 +212,29 @@ function field(label, input, hint, opt) {
   const id = target.id || ('f' + Math.random().toString(36).slice(2, 8)); target.id = id; target.removeAttribute('aria-label');
   return el('div', { class: 'f' }, el('label', { for: id }, label, opt ? el('span', { class: 'opt', text: ' (' + opt + ')' }) : null), input, hint ? help(hint) : null);
 }
+/*
+ * „Wichtiges“ / „Alle Einstellungen“: Selten gebrauchte Schalter erscheinen nur, wenn sie verstellt sind (nicht auf dem Standard)
+ * oder „Alle Einstellungen“ an ist. Gemerkt auf diesem Gerät, für alle Cons.
+ */
+const KEY_ALL = 'cv.vwAll';
+let showAll = (() => { try { return localStorage.getItem(KEY_ALL) === '1'; } catch (_) { return false; } })(), rareSeen = 0, rareHidden = 0;
+// Einmal gezeigt (weil verstellt), bleibt ein Schalter sichtbar, bis man den Bereich verlässt – er verschwindet nicht beim Zurückstellen unter dem Finger.
+const rareKeep = new Set();
+let rareSection = '';
+function rare(key, atDefault, node) {
+  rareSeen++;
+  if (!atDefault) rareKeep.add(key);
+  if (showAll || !atDefault || rareKeep.has(key)) return node;
+  rareHidden++; return null;
+}
+function allBar() {
+  if (!rareSeen || (!showAll && !rareHidden)) return null;
+  return el('div', { class: 'vw-all' },
+    el('span', { class: 'help', text: showAll ? 'Alle Einstellungen werden gezeigt.' : rareHidden === 1 ? 'Eine selten gebrauchte Einstellung ist ausgeblendet.' : rareHidden + ' selten gebrauchte Einstellungen sind ausgeblendet.' }),
+    el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-pressed': String(showAll), onclick: () => {
+      showAll = !showAll; try { localStorage.setItem(KEY_ALL, showAll ? '1' : '0'); } catch (_) { /* nur für diese Seite */ }
+      render(); } }, showAll ? 'Nur Wichtiges zeigen' : 'Alle Einstellungen zeigen'));
+}
 function sw(title, sub, get, set) {
   const i = el('input', { type: 'checkbox', role: 'switch', 'aria-label': title, checked: get(), onchange: () => { set(i.checked); changed(); } });
   return el('label', { class: 'switch' }, el('span', null, el('b', { text: title }), typeof sub === 'string' ? el('small', { text: sub }) : sub || null), i);
@@ -296,16 +319,16 @@ function secOverview() {
 const SECTIONS = [
   { id: 'ueberblick', group: 'start', ic: '🧭', title: 'Überblick', sub: 'Zahlen auf einen Blick und was zu tun ist', render: secOverview },
   { id: 'anmeldung', ic: '📝', title: 'Anmeldung', sub: 'Offen von–bis, Plätze, Warteliste', render: secGeneral },
-  { id: 'texte', ic: '📄', title: 'Texte', sub: 'Infotext, Datenschutz, Zahlungsinfo', render: secTexts },
+  { id: 'texte', ic: '📄', title: 'Texte', get sub() { return payOn() ? 'Infotext, Datenschutz, Zahlungsinfo' : 'Infotext, Datenschutz'; }, render: secTexts },
   { id: 'zimmer', ic: '🛏️', title: 'Übernachtung & Zimmer', sub: 'Tagesgäste, Zimmerarten, Zimmer', render: secRooms },
-  { id: 'essen', ic: '🍽️', title: 'Verpflegung & Preise', sub: 'Essen, vegetarisch/vegan, Preise, Tarife', render: secMeals },
-  { id: 'anmeldungen', group: 'people', ic: '👥', title: 'Anmeldungen', sub: 'Liste, bezahlt, Warteliste, Bemerkungen', render: secRegs },
+  { id: 'essen', ic: '🍽️', get title() { return payOn() ? 'Verpflegung & Preise' : 'Verpflegung'; }, get sub() { return payOn() ? 'Essen, vegetarisch/vegan, Preise, Tarife' : 'Essen, vegetarisch/vegan'; }, render: secMeals },
+  { id: 'anmeldungen', group: 'people', ic: '👥', title: 'Anmeldungen', get sub() { return payOn() ? 'Liste, bezahlt, Warteliste, Bemerkungen' : 'Liste, Warteliste, Bemerkungen'; }, render: secRegs },
   { id: 'zimmerplan', group: 'people', ic: '🗝️', title: 'Zimmerplan', sub: 'Zimmer zuweisen, Wünsche, Belegung', render: secRoomPlan },
   { id: 'ankunft', group: 'people', ic: '🧳', title: 'Ankunft', sub: 'Alle alphabetisch: angekommen abhaken, Zimmer sehen', render: secArrival },
   { id: 'export', group: 'people', ic: '🖨️', title: 'Export & Druck', sub: 'CSV, Schlüsselliste, Teilnehmerliste', render: secExport },
   { id: 'einladungen', group: 'people', ic: '✉️', title: 'Einladungen', sub: 'Frühere Teilnehmende oder einzelne Adressen', render: secInvites },
 ];
-const PIN = pinSections({ $, el, api, apiUpload, rootApi, toast, help, field, sw, onOff, text, SLUG, render: () => render(), changed: (re) => changed(re), mods: () => mods(),
+const PIN = pinSections({ $, el, api, apiUpload, rootApi, toast, help, field, sw, onOff, text, SLUG, rare: (key, d, n) => rare(key, d, n), render: () => render(), changed: (re) => changed(re), mods: () => mods(),
   addForm: f => forms.push(f), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null), isAdmin: () => isAdmin, popup });
 SECTIONS.push(...PIN.sections);
 SECTIONS.push(moduleSection({ el, api, toast, help, render: () => render(),
@@ -330,6 +353,8 @@ const SECTION_MODULES = {
   konten: ['konten'], protokoll: ['protokoll'], historie: ['protokoll'],
 };
 const shown = s => (SECTION_MODULES[s.id] || []).every(m => mods()[m]);
+/** Modul „Preise & Zahlung“ an? Aus: kostenlose Con – ohne Preise, Tarife, Zahlungsinfo, Stornoregel und „bezahlt“. */
+const payOn = () => mods().zahlung !== false;
 /** Kopfzeile: „Zur Pinnwand“ – bzw. „Zur Anmeldung“, wenn die Con keine Pinnwand nutzt. */
 function syncBoardLink() {
   const b = $('to-board'), board = mods().pinnwand;
@@ -414,11 +439,15 @@ function render() {
   if (!cur) return;
   const keep = document.activeElement && document.activeElement.id;
   const main = $('main');
+  rareSeen = rareHidden = 0;
+  if (rareSection !== cur.id) { rareSection = cur.id; rareKeep.clear(); }
+  const body = cur.render();
   main.replaceChildren(...[
     el('a', { class: 'btn btn-ghost btn-sm vw-crumb', href: '#', onclick: e => { e.preventDefault(); history.pushState(null, '', location.pathname); route(); } }, '‹ Alle Bereiche'),
     el('div', { class: 'vw-head' }, el('h2', { text: cur.title }), el('p', { text: cur.sub })),
+    allBar(),
     !cur.group && data.warnings.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: 'Hinweise' }), el('ul', null, data.warnings.map(w => el('li', { text: w })))) : null,
-    cur.render()].filter(Boolean));
+    body].filter(Boolean));
   if (keep && $(keep)) $(keep).focus();
 }
 function route() {
@@ -529,8 +558,10 @@ function secGeneral() {
     // 4. Plätze
     card('Plätze und Warteliste',
       sw('Plätze vergibt die Orga', onOff(!auto,
-          'Neue Anmeldungen bekommen eine Eingangsbestätigung. Unter Teilnehmende › Anmeldungen gibst du Zusage (mit Zahlungsaufforderung) oder Warteliste.',
-          'Automatisch dabei, solange Plätze frei sind – Betrag und Zahlungsinfos stehen gleich in der Bestätigung. Danach Warteliste; nachrücken lässt du die Leute selbst (Zusage unter Teilnehmende › Anmeldungen).'),
+          payOn() ? 'Neue Anmeldungen bekommen eine Eingangsbestätigung. Unter Teilnehmende › Anmeldungen gibst du Zusage (mit Zahlungsaufforderung) oder Warteliste.'
+            : 'Neue Anmeldungen bekommen eine Eingangsbestätigung. Unter Teilnehmende › Anmeldungen gibst du Zusage oder Warteliste.',
+          payOn() ? 'Automatisch dabei, solange Plätze frei sind – Betrag und Zahlungsinfos stehen gleich in der Bestätigung. Danach Warteliste; nachrücken lässt du die Leute selbst (Zusage unter Teilnehmende › Anmeldungen).'
+            : 'Automatisch dabei, solange Plätze frei sind. Danach Warteliste; nachrücken lässt du die Leute selbst (Zusage unter Teilnehmende › Anmeldungen).'),
         () => !auto, v => { draft.admission = v ? 'orga' : 'auto'; }),
       help('Übernachtung: ' + beds + ' Plätze (Belegung aller Zimmer, unter Übernachtung & Zimmer). Tagesgäste zählen je Tag extra.'),
       el('div', { class: 'cols' },
@@ -538,17 +569,17 @@ function secGeneral() {
         auto ? field('Warteliste höchstens', text(() => draft.maxWaitlist ?? '', v => { const n = v.trim() === '' ? null : Number(v); draft.maxWaitlist = Number.isFinite(n) ? n : v; }, { type: 'number', mode: 'numeric', ph: 'unbegrenzt' }),
           'Ist auch die Warteliste voll, zeigt die Seite „ausgebucht“.', 'leer = unbegrenzt, 0 = keine') : el('div', null)),
       auto ? null : help('Eine Höchstzahl für die Warteliste gibt es nur bei automatischer Platzvergabe – jetzt entscheidest du selbst.')),
-    // 5. Stornieren
-    card('Stornieren',
+    // 5. Stornieren (nur mit „Preise & Zahlung“: ohne Zahlung gibt es nichts zurückzuzahlen)
+    !payOn() ? null : card('Stornieren',
       field('Kostenlos stornieren bis', when('freeCancelUntil'), 'Wer bis dahin storniert, bekommt Gezahltes zurück. Steht auf der Anmeldeseite, in den Mails und beim Stornieren. Höchstens bis „Ändern und Stornieren bis“.', 'leer = keine Regel'),
       draft.freeCancelUntil ? field('Danach gilt', text(() => draft.cancelNote ?? '', v => { draft.cancelNote = v; }, { max: 300, ph: 'z. B. Danach ist eine Rückzahlung nicht garantiert.' }),
         'Steht hinter „Stornierung bis … kostenfrei.“') : null),
-    // 6. Kleinkram
-    card('Weitere Einstellungen',
-      field('Kürzel für den Verwendungszweck', text(() => draft.refPrefix, v => { draft.refPrefix = v.toUpperCase().replace(/[^A-Z0-9-]/g, ''); }, { max: 10, ph: 'z. B. VPS27' }),
-        'Jede Anmeldung bekommt eine fortlaufende Nummer für die Überweisung, z. B. „' + ex + '“.'),
-      sw('„Unter 18“ abfragen', 'Minderjährige nur mit volljähriger Aufsichtsperson vor Ort (Name Pflicht).',
-        () => draft.minors !== false, v => { draft.minors = v; })));
+    // 6. Kleinkram (Kürzel nur mit Zahlung; „Unter 18“ selten verstellt)
+    ...((kids => kids.length ? [card('Weitere Einstellungen', ...kids)] : [])([
+      payOn() ? field('Kürzel für den Verwendungszweck', text(() => draft.refPrefix, v => { draft.refPrefix = v.toUpperCase().replace(/[^A-Z0-9-]/g, ''); }, { max: 10, ph: 'z. B. VPS27' }),
+        'Jede Anmeldung bekommt eine fortlaufende Nummer für die Überweisung, z. B. „' + ex + '“.') : null,
+      rare('minors', draft.minors !== false, sw('„Unter 18“ abfragen', 'Minderjährige nur mit volljähriger Aufsichtsperson vor Ort (Name Pflicht).',
+        () => draft.minors !== false, v => { draft.minors = v; }))].filter(Boolean))));
 }
 
 /* Texte */
@@ -636,7 +667,7 @@ function secTexts() {
       t => el('div', { class: 'actions', style: 'justify-content:flex-start' },
         el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => insertPrivacyTemplate(t) }, 'Datenschutz-Vorlage einfügen'),
         el('a', { class: 'btn btn-ghost btn-sm', href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/' + (window.CV?.lang === 'en' ? 'Privacy-Template.md' : 'Datenschutz-Vorlage.md'), target: '_blank', rel: 'noopener' }, 'Vorlage mit Erklärungen'))),
-    box('Zahlungsinfo', 'paymentText', { multi: true, max: 1000, ph: 'Kontoinhaber, IBAN, Zahlungsfrist …' },
+    !payOn() ? null : box('Zahlungsinfo', 'paymentText', { multi: true, max: 1000, ph: 'Kontoinhaber, IBAN, Zahlungsfrist …' },
       'Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Die App bucht nichts ab.'),
   ];
   // Platzhalter oben: so sieht man beim Einfügen Zielfeld und Stelle, ohne zu den Feldern zu scrollen
@@ -645,7 +676,7 @@ function secTexts() {
       help('Schreibt ihr z. B. „{Con} vom {Startdatum} bis {Enddatum}“, setzt die Anmeldeseite (und jede Mail) die Angaben dieser Con ein. So passen die Texte auch nach „Neue Con aus Vorlage“ ohne Abtippen. Platzhalter antippen: Du siehst, was eingesetzt wird, wählst das Feld und siehst die Stelle – die Stelle legst du fest, indem du vorher im Feld dorthin tippst. Blasse Platzhalter sind für diese Con gerade leer.'),
       placeholderPicker({ id: 'texte', kind: 'seite', api, rerender: render, targets: fields }),
       el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: pageTextsPreview }, 'Vorschau: so sehen es Teilnehmende'))),
-    ...cards);
+    ...cards.filter(Boolean));
 }
 async function pageTextsPreview() {
   try {
@@ -670,14 +701,14 @@ function secRooms() {
           'Teilnehmende wählen eine Zimmerart. Ist eine Art voll, steht dort „ausgebucht“. Der Preis gilt je Zimmerart oder einer für alle.',
           'Teilnehmende wählen nur „Übernachtung“' + (draft.roommateWish === false ? '' : ' und können einen Wunsch-Zimmerpartner angeben') + '. Es gilt ein Preis für alle. Die Zimmer verteilst du im Zimmerplan, auf Wunsch automatisch.'),
         () => draft.roomChoice !== false, v => { draft.roomChoice = v; }) : null,
-      draft.overnight ? askSwitch('askGender', 'Geschlecht abfragen',
+      draft.overnight ? rare('askGender', draft.askGender !== false, askSwitch('askGender', 'Geschlecht abfragen',
         'Pflichtfeld bei Übernachtung. „Vorschlag machen“ im Zimmerplan legt nur Personen gleichen Geschlechts zusammen (außer Anmeldungen und Wunschpartner).',
-        'Das Feld fehlt in der Anmeldung, neu wird nichts gespeichert. „Vorschlag machen“ achtet dann nicht aufs Geschlecht – sinnvoll, wenn ihr nie Fremde zusammenlegt.') : null,
-      draft.overnight && draft.askGender !== false ? divSwitch() : null,
-      draft.overnight ? askSwitch('askSmoker', 'Rauchen abfragen',
+        'Das Feld fehlt in der Anmeldung, neu wird nichts gespeichert. „Vorschlag machen“ achtet dann nicht aufs Geschlecht – sinnvoll, wenn ihr nie Fremde zusammenlegt.')) : null,
+      draft.overnight && draft.askGender !== false ? rare('genderDiverse', draft.genderDiverse !== true, divSwitch()) : null,
+      draft.overnight ? rare('askSmoker', draft.askSmoker !== false, askSwitch('askSmoker', 'Rauchen abfragen',
         'Freiwillige Angabe bei Übernachtung. „Vorschlag machen“ bringt Nichtraucher möglichst mit Nichtrauchern unter. Beispiel, wofür: Es geht nicht um Raucherzimmer, sondern um den Schutz von Nichtrauchern – auch die Kleidung von Rauchern riecht im Zimmer.',
-        'Das Feld fehlt in der Anmeldung, neu wird nichts gespeichert – sinnvoll, wenn ihr nie Fremde zusammen in ein Zimmer legt.') : null,
-      draft.overnight ? wishSwitch() : null),
+        'Das Feld fehlt in der Anmeldung, neu wird nichts gespeichert – sinnvoll, wenn ihr nie Fremde zusammen in ein Zimmer legt.')) : null,
+      draft.overnight ? rare('roommateWish', draft.roommateWish !== false, wishSwitch()) : null),
     draft.overnight ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Zimmerarten' }),
       help(types.length ? rooms + ' Zimmer mit ' + beds + ' Plätzen (laut Belegung). ' + (draft.roomChoice !== false ? 'Die Anmeldeseite bietet nur Zimmerarten mit freien Plätzen an. ' : '') + 'Belegung = so viele Personen kommen normal in ein Zimmer (zählt für die Anmeldung und „Automatisch zuordnen“). Betten = so viele gehen höchstens – im Zimmerplan kannst du von Hand bis dahin mehr eintragen. Einzelne Zimmer mit anderer Bettenzahl: unter „Zimmer ändern“.' + HPVP : 'Lege fest, welche Zimmer es gibt – z. B. Einzel-, Doppel- und Mehrbettzimmer.' + HPVP),
@@ -715,7 +746,7 @@ function wishSwitch() {
 const openRoomLists = new Set();
 function typeCard(t) {
   const occ = t.rooms.reduce((a, r) => a + r.occupied, 0);
-  const nr = nightRule(), price = singlePrice() ? '' : euroTxt(t.priceNight) + ' / Nacht' + (nr === 'required' ? ' inkl. Verpflegung' : nr === 'optional' ? ' · mit Verpflegung ' + euroTxt(t.priceNightMeals) : '') + ' pro Person (Preise unter „Verpflegung & Preise“)';
+  const nr = nightRule(), price = singlePrice() || !payOn() ? '' : euroTxt(t.priceNight) + ' / Nacht' + (nr === 'required' ? ' inkl. Verpflegung' : nr === 'optional' ? ' · mit Verpflegung ' + euroTxt(t.priceNightMeals) : '') + ' pro Person (Preise unter „Verpflegung & Preise“)';
   return el('div', { class: 'type' },
     el('div', { class: 'type-h' },
       el('div', { class: 'grow' }, el('b', { text: t.name }), el('small', { text: t.count + ' Zimmer · Belegung ' + t.beds + (t.maxBeds > t.beds ? ' (bis ' + t.maxBeds + ' Betten)' : '') + ' · ' + (t.capacity ?? t.beds * t.count) + ' Plätze' + (occ ? ' · ' + occ + ' belegt' : '') }), price ? el('small', { text: price }) : null),
@@ -783,15 +814,18 @@ function secMeals() {
       m.offered ? el('div', { class: 'sub' },
         draft.overnight ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Bei Übernachtung' }),
           seg('mo', [['included', 'Immer dabei'], ['optional', 'Wählbar'], ['none', 'Keine']], () => m.overnight, v => { m.overnight = v; }),
-          help(m.overnight === 'included' ? 'Der Übernachtungspreis enthält die Verpflegung – unter „Preise“ steht ein Preis pro Nacht.' : m.overnight === 'none' ? 'Übernachtungsgäste essen nicht über die Anmeldung – ein Preis pro Nacht ohne Verpflegung.' : 'Übernachtungsgäste wählen mit oder ohne Verpflegung – unter „Preise“ stehen zwei Preise.')) : null,
+          !payOn() ? null : help(m.overnight === 'included' ? 'Der Übernachtungspreis enthält die Verpflegung – unter „Preise“ steht ein Preis pro Nacht.' : m.overnight === 'none' ? 'Übernachtungsgäste essen nicht über die Anmeldung – ein Preis pro Nacht ohne Verpflegung.' : 'Übernachtungsgäste wählen mit oder ohne Verpflegung – unter „Preise“ stehen zwei Preise.')) : null,
         draft.dayGuests ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Für Tagesgäste' }),
           seg('md', [['required', 'Immer dabei'], ['optional', 'Wählbar'], ['none', 'Keine']], () => m.dayGuests, v => { m.dayGuests = v; }),
-          help(m.dayGuests === 'required' ? 'Der Tagesgast-Preis enthält die Verpflegung – ein Preis pro Tag.' : m.dayGuests === 'optional' ? 'Tagesgäste wählen mit oder ohne Verpflegung – zwei Preise.' : 'Tagesgäste essen nicht über die Anmeldung.')) : null,
+          !payOn() ? null : help(m.dayGuests === 'required' ? 'Der Tagesgast-Preis enthält die Verpflegung – ein Preis pro Tag.' : m.dayGuests === 'optional' ? 'Tagesgäste wählen mit oder ohne Verpflegung – zwei Preise.' : 'Tagesgäste essen nicht über die Anmeldung.')) : null,
         el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Ernährung zur Auswahl' }),
           el('div', { class: 'checks' },
             el('label', null, el('input', { type: 'checkbox', checked: m.veg, onchange: e => { m.veg = e.target.checked; changed(); } }), 'vegetarisch'),
             el('label', null, el('input', { type: 'checkbox', checked: m.vegan, onchange: e => { m.vegan = e.target.checked; changed(); } }), 'vegan')),
           help('Allergien und Unverträglichkeiten können immer als Freitext angegeben werden.'))) : null),
+    !payOn() ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Preise' }),
+      help('Die Teilnahme ist kostenlos – das Modul „Preise & Zahlung“ ist aus. Wer Preise, Tarife und Zahlungsinfo braucht, schaltet es unter „Module“ ein.'),
+      el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#module' }, 'Module …'))) :
     el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Preise' }),
       help(m.offered ? 'Die Felder richten sich nach der Verpflegung oben: „immer dabei“ = ein Preis inkl. Verpflegung, „wählbar“ = ein Preis ohne und einer mit Verpflegung.' : 'Ohne Verpflegung: nur die Preise für Übernachtung und Tagesgäste.'),
@@ -807,7 +841,7 @@ function secMeals() {
       draft.dayGuests ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Tagesgäste – pro Person und Tag' }),
         el('div', { class: 'cols' }, pricePair('Tagesgast', dayRule(), () => draft.prices.dayGuest, c => { draft.prices.dayGuest = c; }, () => draft.prices.dayGuestMeals, c => { draft.prices.dayGuestMeals = c; }))) : null,
       examples()),
-    tariffCard(),
+    payOn() ? tariffCard() : null,
     draft.meals.offered ? el('div', { class: 'card vw-sec' },
       el('h3', { text: 'Auf der Pinnwand' }),
       help('Welche Mahlzeiten es an welchem Tag gibt, legst du im Essensplan fest (Essen › Essensplan). Die Küchenübersicht zählt daraus, wer wann mitisst. Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du im Essensplan eine Pflichtfrage für die Anmeldung anlegen, z. B. wer noch zu Mittag isst.'),
@@ -922,9 +956,9 @@ function secRegs() {
     ['pending', 'Zu entscheiden – noch keine Zusage oder Warteliste', r => r.status === 'pending'],
     ['confirmed', 'Zugesagt', r => r.status === 'confirmed'],
     ['waitlist', 'Warteliste', r => r.status === 'waitlist'],
-    ['open', 'Noch nicht bezahlt', r => r.status === 'confirmed' && !r.paidMs && r.amount > 0],
+    ...(payOn() ? [['open', 'Noch nicht bezahlt', r => r.status === 'confirmed' && !r.paidMs && r.amount > 0]] : []),
     ...(regs.some(r => r.refund) ? [['refund', 'Rückzahlung offen', r => r.refund && (r.refund.state === 'due' || r.refund.state === 'open' || r.refund.state === 'late')]] : []),
-    ['helper', 'Helfer (ohne Kosten)', r => r.helper && r.status !== 'cancelled'],
+    [payOn() ? ['helper', 'Helfer (ohne Kosten)', r => r.helper && r.status !== 'cancelled'] : ['helper', 'Helfer', r => r.helper && r.status !== 'cancelled']][0],
     ...(regs.some(r => r.invited) || (data && data.settings && data.settings.access && data.settings.access !== 'all') ? [
       ['invited', 'Mit Einladung', r => r.invited && r.status !== 'cancelled'],
       ['uninvited', 'Ohne Einladung', r => !r.invited && r.status !== 'cancelled']] : []),
@@ -971,16 +1005,17 @@ function secRegs() {
         list.nights.length ? tile('Nächte', perList(list.nights, S.perNight), null, 'kpi-wide') : null,
         S.perDay.some(Boolean) ? tile('Tagesgäste', perList(list.days, S.perDay), null, 'kpi-wide') : null,
         S.meals.total ? tile('Essen', String(S.meals.total), 'veg. ' + S.meals.veg + ' · vegan ' + S.meals.vegan) : null,
-        tile('Bezahlt', euroTxt(S.money.paid), 'von ' + euroTxt(S.money.due) + (S.money.openCount ? ' · ' + S.money.openCount + ' offen' : ''))),
+        payOn() ? tile('Bezahlt', euroTxt(S.money.paid), 'von ' + euroTxt(S.money.due) + (S.money.openCount ? ' · ' + S.money.openCount + ' offen' : '')) : null),
       el('h3', { class: 'sub-h', text: 'Liste filtern' }),
       el('div', { class: 'frows' },
         frow('Stand', fchip('pending', 'Zu entscheiden', { attention: true }), fchip('confirmed', 'Zugesagt', { always: true }), fchip('waitlist', 'Warteliste'), fchip('ghost', 'Geghostet'), fchip('cancelled', 'Storniert')),
-        frow('Zu erledigen', fchip('open', 'Nicht bezahlt', { attention: true }), fchip('noroom', 'Ohne Zimmer', { attention: true }), fchip('refund', 'Rückzahlung offen', { attention: true })),
+        frow('Zu erledigen', payOn() ? fchip('open', 'Nicht bezahlt', { attention: true }) : null, fchip('noroom', 'Ohne Zimmer', { attention: true }), fchip('refund', 'Rückzahlung offen', { attention: true })),
         frow('Wer', fchip('night', 'Übernachtung'), fchip('day', 'Tagesgäste'), fchip('meals', 'Mit Essen'), fchip('helper', 'Helfer'), fchip('allergy', '🌾 Allergie'))),
       help('Antippen zeigt unten nur diese Anmeldungen, nochmal antippen wieder alle. Die Zahlen bei den Filtern zählen Anmeldungen, der Überblick zählt Personen. Weitere Filter (z. B. mit oder ohne Einladung) in der Auswahl über der Liste.'),
-      list.accessOpen && mods().konten ? el('div', { class: 'warn', role: 'note' }, el('span', { text: list.accessOpen + (list.accessOpen === 1 ? ' bezahlte Anmeldung hat' : ' bezahlte Anmeldungen haben') + ' noch keinen Pinnwand-Zugang (von vor den Konten). ' }),
+      list.accessOpen && mods().konten ? el('div', { class: 'warn', role: 'note' }, el('span', { text: list.accessOpen === 1 ? (payOn() ? 'Eine bezahlte Anmeldung hat noch keinen Pinnwand-Zugang (von vor den Konten). ' : 'Eine zugesagte Anmeldung hat noch keinen Pinnwand-Zugang (von vor den Konten). ')
+        : payOn() ? list.accessOpen + ' bezahlte Anmeldungen haben noch keinen Pinnwand-Zugang (von vor den Konten). ' : list.accessOpen + ' zugesagte Anmeldungen haben noch keinen Pinnwand-Zugang (von vor den Konten). ' }),
         el('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: list.mailReady ? null : true, onclick: async e => {
-          if (!confirm('Allen ' + list.accessOpen + ' bezahlten Anmeldungen ohne Zugang jetzt die Zugangs-Mail schicken (Benutzername + Link zum Passwort-Festlegen)?')) return;
+          if (!confirm(payOn() ? 'Allen ' + list.accessOpen + ' bezahlten Anmeldungen ohne Zugang jetzt die Zugangs-Mail schicken (Benutzername + Link zum Passwort-Festlegen)?' : 'Allen ' + list.accessOpen + ' zugesagten Anmeldungen ohne Zugang jetzt die Zugangs-Mail schicken (Benutzername + Link zum Passwort-Festlegen)?')) return;
           e.target.disabled = true;
           try { const x = await api('orga/anmeldung/zugang-alle', {}); toast(x.sent + ' verschickt' + (x.queued > x.sent ? ' – der Rest folgt automatisch in Portionen.' : '.'), 7000); await loadList(true); } catch (err) { toast(err.message, 6000); } finally { e.target.disabled = false; }
         } }, 'Zugang an alle schicken'), list.mailReady ? null : el('span', { class: 'help', text: ' Erst den E-Mail-Versand einrichten – oder je Anmeldung „Zugang schicken“ (zeigt Links zum Weitergeben).' })) : null),
@@ -1027,7 +1062,7 @@ function decideBar(shown) {
     // Knöpfe erst, wenn etwas angehakt ist; gewählter Schritt grün hinterlegt, nochmal tippen schließt ihn wieder
     !picked.length ? null : el('div', { class: 'actions' },
       el('button', { class: 'btn ' + (decideMode === 'zusage' ? 'btn-primary' : 'btn-soft'), type: 'button', 'aria-pressed': String(decideMode === 'zusage'), disabled: z.length ? null : true,
-        onclick: () => { decideMode = decideMode === 'zusage' ? null : 'zusage'; render(); } }, 'Zusage + Zahlungsaufforderung' + (z.length ? ' (' + z.length + ')' : '')),
+        onclick: () => { decideMode = decideMode === 'zusage' ? null : 'zusage'; render(); } }, payOn() ? 'Zusage + Zahlungsaufforderung' + (z.length ? ' (' + z.length + ')' : '') : 'Zusage' + (z.length ? ' (' + z.length + ')' : '')),
       el('button', { class: 'btn ' + (decideMode === 'warteliste' ? 'btn-primary' : 'btn-soft'), type: 'button', 'aria-pressed': String(decideMode === 'warteliste'), disabled: w.length ? null : true,
         onclick: () => { decideMode = decideMode === 'warteliste' ? null : 'warteliste'; render(); } }, 'Warteliste + Entschuldigung' + (w.length ? ' (' + w.length + ')' : ''))),
     help((data && data.settings.admission === 'auto'
@@ -1055,7 +1090,7 @@ function decideBar(shown) {
   } }, (decideMode === 'zusage' ? 'Zusage an ' : 'Warteliste an ') + targets.length + ' schicken');
   return el('div', { class: 'vw-sec' }, bar,
     el('div', { class: 'card vw-sec' },
-      el('h3', { text: decideMode === 'zusage' ? 'Zusage mit Zahlungsaufforderung' : 'Warteliste mit Entschuldigung' }),
+      el('h3', { text: decideMode === 'zusage' ? (payOn() ? 'Zusage mit Zahlungsaufforderung' : 'Zusage') : 'Warteliste mit Entschuldigung' }),
       el('p', { class: 'help', text: 'An: ' + targets.map(r => (r.persons[0] ? r.persons[0].firstName + ' ' + r.persons[0].lastName : r.email) + ' (' + r.ref + ')').join(', ') }),
       decideMode === 'zusage' ? previewNote(targets) : null,
       list.mailReady ? textEditor({ kind: decideMode, api, toast, draft: d, rerender: render, subjectPh: decideMode === 'zusage' ? 'Zusage: {Con}' : 'Warteliste: {Con}',
@@ -1129,7 +1164,7 @@ function regCard(r, pos) {
         r.persons.some(p => p.allergies) ? el('span', { class: 'allergy-tag', title: r.persons.filter(p => p.allergies).map(p => fullName(p) + ': ' + p.allergies).join(' · '), text: '🌾 Allergie!' }) : null,
         el('small', { text: 'angemeldet ' + whenTxt(r.createdMs) + (r.invited ? ' · mit Einladung' : '') + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? ' · ' + T(stTxt).toLowerCase() + ' seit ' + whenTxt(r.statusMs) : '') })),
       el('span', { class: 'badge ' + stCls, text: stTxt }),
-      el('span', { class: 'reg-money' + (r.paidMs || r.helper ? ' paid' : ''), text: r.helper ? 'Helfer · kostenlos' : r.refund ? REFUND_SHORT[r.refund.state] : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
+      !payOn() && !r.refund ? (r.helper ? el('span', { class: 'reg-money paid', text: 'Helfer' }) : null) : el('span', { class: 'reg-money' + (r.paidMs || r.helper ? ' paid' : ''), text: r.helper ? 'Helfer · kostenlos' : r.refund ? REFUND_SHORT[r.refund.state] : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
       el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
   const pick = isAdmin && canZusage(r) ? el('label', { class: 'reg-pick', title: 'Für Zusage oder Warteliste auswählen' }, el('input', { type: 'checkbox', 'aria-label': 'Auswählen: ' + (names[0] || r.ref), checked: selRegs.has(r.id) ? true : null,
     onchange: e => { e.target.checked ? selRegs.add(r.id) : selRegs.delete(r.id); render(); } })) : null;
@@ -1144,14 +1179,15 @@ function regCard(r, pos) {
         t.addEventListener('change', () => act('orga/anmeldung/reg/' + r.id, { orgaNote: t.value }, 'Bemerkung gespeichert.')); return t; })(),
         'Nicht in „Meine Anmeldung“ – aber die Person kann sie über eine Datenauskunft (Art. 15 DSGVO) lesen. Bitte so schreiben, dass sie das darf, und nichts über andere Personen.'),
       el('div', { class: 'vw-sec' },
-        el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Helfer, ohne Kosten' }), el('small', { text: r.helper ? 'Zahlt nichts – der Pinnwand-Zugang kommt ohne Zahlung.' : 'Anhaken: Betrag 0 €, keine Zahlung nötig.' })),
+        el('label', { class: 'switch' }, el('span', null, el('b', { text: payOn() ? 'Helfer, ohne Kosten' : 'Helfer' }),
+          el('small', { text: !payOn() ? 'Hilft bei der Con mit – zählt im Überblick bei den Helfern.' : r.helper ? 'Zahlt nichts – der Pinnwand-Zugang kommt ohne Zahlung.' : 'Anhaken: Betrag 0 €, keine Zahlung nötig.' })),
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Helfer, ohne Kosten', checked: !!r.helper, onchange: e => act('orga/anmeldung/reg/' + r.id, { helper: e.target.checked }, e.target.checked ? 'Als Helfer markiert – kostenlos.' : 'Kein Helfer mehr – berechneter Betrag gilt wieder.') })),
-        r.helper ? null : field('Betrag', (() => { const i = el('input', { type: 'text', inputmode: 'decimal', value: r.amountOverride !== null ? euro(r.amountOverride) : '', placeholder: euro(r.amountCalc) + ' (berechnet)' });
+        r.helper || !payOn() ? null : field('Betrag', (() => { const i = el('input', { type: 'text', inputmode: 'decimal', value: r.amountOverride !== null ? euro(r.amountOverride) : '', placeholder: euro(r.amountCalc) + ' (berechnet)' });
           const w = el('div', { class: 'money' }, i);
           i.addEventListener('change', () => { const c = i.value.trim() === '' ? null : parseEuro(i.value); if (c === undefined || (i.value.trim() && c === null)) { toast('Betrag bitte wie „35,00“ eingeben.'); return; }
             act('orga/anmeldung/reg/' + r.id, { amountOverride: c }, c === null ? 'Wieder berechneter Betrag.' : 'Betrag festgesetzt.'); });
           return w; })(), 'Leer = berechneter Betrag. Für Helfer oben den Haken setzen.'),
-        !r.helper && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Bezahlt' }), el('small', { text: r.paidMs ? 'seit ' + whenTxt(r.paidMs) : 'Verwendungszweck ' + r.ref })),
+        !r.helper && payOn() && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Bezahlt' }), el('small', { text: r.paidMs ? 'seit ' + whenTxt(r.paidMs) : 'Verwendungszweck ' + r.ref })),
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Bezahlt', checked: !!r.paidMs, onchange: e => act('orga/anmeldung/reg/' + r.id, { paid: e.target.checked }, e.target.checked ? 'Als bezahlt markiert.' : 'Nicht mehr bezahlt.') })) : null)),
     r.refund ? refundBox(r) : null,
     accessBox(r),
@@ -1164,7 +1200,7 @@ function regCard(r, pos) {
 }
 /** Pinnwand-Zugang (Konto): Stand und „Zugang schicken“ – sobald bestätigt und bezahlt (oder kostenlos). */
 function accessBox(r) {
-  const ok = r.status === 'confirmed' && (r.paidMs || r.amount === 0);
+  const ok = r.status === 'confirmed' && (r.paidMs || r.amount === 0 || !payOn());
   if (!ok || !mods().konten) return null; // ohne Teilnehmer-Konten gibt es keinen Pinnwand-Zugang zu verschicken
   const acc = r.persons.filter(p => p.account);
   const txt = r.accessMs ? (list.mailReady ? 'Zugang verschickt am ' + whenTxt(r.accessMs) : 'Zugang erzeugt am ' + whenTxt(r.accessMs))
@@ -1443,14 +1479,14 @@ function peopleList(sort) {
     : sort === 'arrival' ? (a, b) => arrival(a).localeCompare(arrival(b)) || sortName(a, b) : sortName);
   const night = p => p.stay === 'night';
   const row = p => [lastFirst(p), night(p) ? 'ÜN' : 'TG', night(p) ? nightsTxt(p.days) : p.days.map(d => fmtDate(d).split(',')[0]).join(', '),
-    night(p) ? p.roomLabel || 'noch offen' : '–', p.meals ? 'ja' + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') : 'nein', p.paid ? 'ja' : 'offen',
+    night(p) ? p.roomLabel || 'noch offen' : '–', p.meals ? 'ja' + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') : 'nein', ...(payOn() ? [p.paid ? 'ja' : 'offen'] : []),
     '☐', night(p) ? '☐' : '–', night(p) ? '☐' : '–'];
   const rows = [];
   people.forEach((p, i) => {
     if (sort === 'arrival' && (i === 0 || arrival(people[i - 1]) !== arrival(p))) { const n = people.filter(x => arrival(x) === arrival(p)).length; rows.push({ group: 'Anreise ' + fmtDate(arrival(p)) + ' – ' + n + (n === 1 ? ' Person' : ' Personen') }); }
     rows.push(row(p));
   });
-  printList('Teilnehmerliste' + (sort === 'arrival' ? ' nach Anreisetag' : ''), ['Name', 'Art', 'Nächte / Tage', 'Zimmer', 'Essen', 'bezahlt', 'da', 'Schlüssel aus', 'zurück'],
+  printList('Teilnehmerliste' + (sort === 'arrival' ? ' nach Anreisetag' : ''), ['Name', 'Art', 'Nächte / Tage', 'Zimmer', 'Essen', ...(payOn() ? ['bezahlt'] : []), 'da', 'Schlüssel aus', 'zurück'],
     rows, { legend: 'ÜN = Übernachtung · TG = Tagesgast', compact: true, count: people.length });
 }
 /** Namensschilder: was groß und was klein steht (gemerkt auf diesem Gerät). */
@@ -1595,7 +1631,7 @@ function reviewPage() {
   const st = inv.regState;
   if (st !== 'open') warn.push(st === 'disabled' ? 'Die Anmeldung ist ausgeschaltet – der Link in der Einladung zeigt nur „noch nicht offen“.' : st === 'before' ? 'Die Anmeldung öffnet erst später – bis dahin zeigt der Link nur einen Hinweis.' : st === 'closed' ? 'Der Anmeldeschluss ist vorbei – der Link zeigt nur einen Hinweis.' : 'Die Anmeldung ist gerade nicht offen.');
   if (!s.privacyText) warn.push('Es fehlt der Datenschutztext (Anmeldung einrichten › Texte).');
-  if (priced && !s.paymentText) warn.push('Es gibt Preise, aber keine Zahlungsinfo (Anmeldung einrichten › Texte).');
+  if (priced && payOn() && !s.paymentText) warn.push('Es gibt Preise, aber keine Zahlungsinfo (Anmeldung einrichten › Texte).');
   if (!inv.mailReady) warn.push('Der E-Mail-Versand ist nicht eingerichtet (Startseite › „E-Mail-Versand einrichten“).');
   const today = Math.max(0, inv.mailLeft - inv.reserve);
   if (inv.mailReady && count > today) warn.push('Heute gehen noch ' + today + ' Einladungen raus, der Rest automatisch an den nächsten Tagen (Tagesgrenze ' + (inv.perDay + inv.reserve) + ').');
@@ -1621,7 +1657,7 @@ function reviewPage() {
     priced ? yes('Preise', [s.dayGuests ? 'Tagesgast ' + euroTxt(s.prices.dayGuest) + '/Tag' : '', s.overnight ? (s.roomChoice === false || s.priceByType === false ? 'Übernachtung ' + euroTxt(s.prices.night) + '/Nacht' : 'Übernachtung je Zimmerart') : ''].filter(Boolean).join(' · '), '#essen') : no('Preise', 'alles kostenlos', '#essen'),
     s.infoText ? yes('Infotext', 'steht oben auf der Anmeldeseite', '#texte') : no('Infotext', 'leer', '#texte'),
     s.privacyText ? yes('Datenschutztext', 'vorhanden', '#texte') : no('Datenschutztext', 'fehlt', '#texte'),
-    priced ? (s.paymentText ? yes('Zahlungsinfo', 'vorhanden', '#texte') : no('Zahlungsinfo', 'fehlt', '#texte')) : null,
+    priced && payOn() ? (s.paymentText ? yes('Zahlungsinfo', 'vorhanden', '#texte') : no('Zahlungsinfo', 'fehlt', '#texte')) : null,
   ].filter(Boolean);
   const fillEx = t => t.replace(/\{Vorname\}/g, R.example.Vorname || 'Anna').replace(/\{Nachname\}/g, R.example.Nachname || '').replace(/\{Con\}/g, R.reg.con.name)
     .replace(/\{Con-Datum\}/g, fmtDate(R.reg.days[0]) + (R.reg.days.length > 1 ? ' – ' + fmtDate(R.reg.days[R.reg.days.length - 1]) : ''));

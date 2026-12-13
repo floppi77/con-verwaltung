@@ -44,6 +44,11 @@ export interface TableFields { room: boolean;
   level: boolean; explains: boolean;
   /** Raumpläne (für Fortgeschrittene): Bild je Raum mit platzierten Tischen in der Raumübersicht (Standard aus) */
   roomPlan: boolean }
+/** Wirksame Felder beim Tisch eröffnen: Modul „Räume & Tische“ aus → ohne Raum, Tisch und Raumpläne (gespeichert bleibt die Einstellung). */
+export function liveTableFields(c: Pick<ConRow, 'settings'>): TableFields {
+  const F = settingsOf(c).tableFields;
+  return modulesOf(c).raeume ? F : { ...F, room: false, spot: false, roomPlan: false };
+}
 /** Die drei eigenen Felder (Spalten in game_tables, Schlüssel in tableFields) */
 export const EXTRA_KEYS = ['extra', 'extra2', 'extra3'] as const;
 export type ExtraKey = typeof EXTRA_KEYS[number];
