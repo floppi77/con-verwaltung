@@ -32,7 +32,7 @@ PinnwandModul.registrieren('spiele', ctx => {
 
 
   /* ---------- Flohmarkt ---------- */
-  let market = {items: [], conditions: []}, mkFree = false, mkCompose = '';
+  let market = {items: [], conditions: []}, mkFree = false, mkMine = false, mkCompose = '';
   const MK_STATUS = {available: ['', 'Verfügbar'], reserved: ['reserved', 'Reserviert'], sold: ['sold', 'Verkauft']};
   async function loadMarket(){ try { market = await backend.listMarket(); } catch (e) { gErr(e.message); } renderMarket(); }
   function renderMarketAdd(){
@@ -58,10 +58,13 @@ PinnwandModul.registrieren('spiele', ctx => {
   }
   function renderMarket(){
     const q = norm($('mk-q').value.trim()), list = $('mk-list'); list.replaceChildren();
-    const ids = new Set(backend.myPeople().map(p => p.id));
-    const shown = market.items.filter(i => (!mkFree || i.status === 'available') && (!q || norm(i.title + ' ' + i.seller.name + ' ' + i.seller.nickname + ' ' + i.note).includes(q)));
+    const ids = new Set(backend.myPeople().map(p => p.id)), own = market.items.filter(i => ids.has(i.seller.id)).length;
+    // „Nur eigene“: nur mit angemeldeter Person, die etwas anbietet
+    $('mk-mine').hidden = !own; if (!own) mkMine = false; $('mk-mine').setAttribute('aria-pressed', String(mkMine));
+    const shown = market.items.filter(i => (!mkFree || i.status === 'available') && (!mkMine || ids.has(i.seller.id)) && (!q || norm(i.title + ' ' + i.seller.name + ' ' + i.seller.nickname + ' ' + i.note).includes(q)));
     const avail = market.items.filter(i => i.status === 'available').length;
-    $('mk-count').textContent = market.items.length ? plural(market.items.length, 'Angebot', 'Angebote') + ' · ' + avail + ' verfügbar' : '';
+    const availTxt = avail + ' verfügbar', ownTxt = own ? own + ' von dir' : '';
+    $('mk-count').textContent = market.items.length ? [plural(market.items.length, 'Angebot', 'Angebote'), availTxt, ownTxt].filter(Boolean).join(' · ') : '';
     if (!shown.length) { list.append(el('p', 'help', market.items.length ? 'Nichts passt zur Suche.' : 'Noch bietet niemand etwas an.')); return; }
     shown.forEach(i => {
       const mine = ids.has(i.seller.id), it = el('article', 'gm-item' + (i.status === 'sold' ? ' sold' : ''));
@@ -109,6 +112,7 @@ PinnwandModul.registrieren('spiele', ctx => {
   }
   $('mk-q').addEventListener('input', renderMarket);
   $('mk-free').addEventListener('click', () => { mkFree = !mkFree; $('mk-free').setAttribute('aria-pressed', String(mkFree)); renderMarket(); });
+  $('mk-mine').addEventListener('click', () => { mkMine = !mkMine; renderMarket(); });
 
   /* ---------- Flohmarkt-Nachrichten ---------- */
   let threads = [], dms = [], openThread = '', openDm = '';

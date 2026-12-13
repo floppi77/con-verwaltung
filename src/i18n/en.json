@@ -4227,5 +4227,7 @@
 "Weitere Zeit suchen": "Look for another time",
 "Diese Suche gibt es nicht (mehr).": "This search no longer exists.",
 "Zu dieser Zeit suchst du schon eine Runde – bitte die Zeiten nicht überschneiden.": "You are already looking for a game at this time – please don't let the times overlap.",
-"Höchstens 6 Suchen gleichzeitig.": "At most 6 searches at the same time."
+"Höchstens 6 Suchen gleichzeitig.": "At most 6 searches at the same time.",
+"Nur eigene": "Only mine",
+"{*} verfügbar": "{*} available"
 }
