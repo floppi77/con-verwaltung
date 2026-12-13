@@ -16,14 +16,14 @@ const fail = (status: number, msg: string): never => { throw new ApiError(status
 export const KINDS = ['Strategie', 'Familie', 'Party', 'Koop', 'Kartenspiel', 'Rätsel', 'Rollenspiel', 'Würfelspiel'];
 const MAX_WINDOW_MS = 24 * 3600e3, MAX_PER_PERSON = 6;
 
-export interface Seeker { id: string; person_id: string; name: string; nickname: string; from_ms: number; until_ms: number; dur_min: number; kinds: string; level: string; explain: number; extra: number }
+export interface Seeker { id: string; person_id: string; name: string; nickname: string; from_ms: number; until_ms: number; dur_min: number; kinds: string; kind_text: string; level: string; explain: number; extra: number }
 /** Aktive Einträge einer Con (für die Pinnwand). */
 export async function seekersOf(env: Env, con: ConRow) {
   const { results } = await env.DB.prepare(`SELECT r.*, p.name, p.nickname FROM runde_gesucht r JOIN people p ON p.id = r.person_id
     WHERE r.con_id = ? AND r.until_ms > ? ORDER BY r.from_ms, p.name`).bind(con.id, Date.now()).all<Seeker>();
   return results.map(r => {
     let kinds: string[] = []; try { kinds = JSON.parse(r.kinds); } catch { /* leer */ }
-    return { id: r.id, personId: r.person_id, name: r.name, nickname: r.nickname, fromMs: r.from_ms, untilMs: r.until_ms, durMin: r.dur_min, kinds, level: r.level, explain: !!r.explain, extra: r.extra };
+    return { id: r.id, personId: r.person_id, name: r.name, nickname: r.nickname, fromMs: r.from_ms, untilMs: r.until_ms, durMin: r.dur_min, kinds, kindText: r.kind_text || '', level: r.level, explain: !!r.explain, extra: r.extra };
   });
 }
 
@@ -43,6 +43,7 @@ export async function saveSeek(req: Request, env: Env, con: ConRow) {
   if (!(dur === 0 || (Number.isInteger(dur) && dur >= 15 && dur <= 600))) fail(400, 'Ungültige Dauer.');
   const kinds = Array.isArray(b.kinds) ? [...new Set(b.kinds.map(String))] : [];
   if (kinds.some(k => !KINDS.includes(k))) fail(400, 'Unbekannte Spielart.');
+  const kindText = line(b.kindText ?? '', 60, 'die eigene Spielart', false);
   const level = String(b.level ?? '');
   if (!LEVELS.includes(level)) fail(400, 'Ungültige Schwierigkeit.');
   const extra = Number(b.extra ?? 0);
@@ -53,10 +54,10 @@ export async function saveSeek(req: Request, env: Env, con: ConRow) {
   if (id && !own.some(o => o.id === id)) fail(404, 'Diese Suche gibt es nicht (mehr).');
   if (own.some(o => o.id !== id && o.from_ms < untilMs && o.until_ms > fromMs)) fail(409, 'Zu dieser Zeit suchst du schon eine Runde – bitte die Zeiten nicht überschneiden.');
   if (!id && own.length >= MAX_PER_PERSON) fail(400, 'Höchstens 6 Suchen gleichzeitig.');
-  const vals = [fromMs, untilMs, dur, JSON.stringify(kinds), level, b.explain === true ? 1 : 0, extra] as const;
+  const vals = [fromMs, untilMs, dur, JSON.stringify(kinds), kindText, level, b.explain === true ? 1 : 0, extra] as const;
   await env.DB.batch([
-    id ? env.DB.prepare('UPDATE runde_gesucht SET from_ms = ?, until_ms = ?, dur_min = ?, kinds = ?, level = ?, explain = ?, extra = ? WHERE id = ? AND person_id = ?').bind(...vals, id, p.id)
-      : env.DB.prepare('INSERT INTO runde_gesucht (id, con_id, person_id, from_ms, until_ms, dur_min, kinds, level, explain, extra, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    id ? env.DB.prepare('UPDATE runde_gesucht SET from_ms = ?, until_ms = ?, dur_min = ?, kinds = ?, kind_text = ?, level = ?, explain = ?, extra = ? WHERE id = ? AND person_id = ?').bind(...vals, id, p.id)
+      : env.DB.prepare('INSERT INTO runde_gesucht (id, con_id, person_id, from_ms, until_ms, dur_min, kinds, kind_text, level, explain, extra, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .bind(crypto.randomUUID(), con.id, p.id, ...vals, now),
     bump(env, con.id),
   ]);

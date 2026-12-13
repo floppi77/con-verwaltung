@@ -4229,5 +4229,8 @@
 "Zu dieser Zeit suchst du schon eine Runde – bitte die Zeiten nicht überschneiden.": "You are already looking for a game at this time – please don't let the times overlap.",
 "Höchstens 6 Suchen gleichzeitig.": "At most 6 searches at the same time.",
 "Nur eigene": "Only mine",
-"{*} verfügbar": "{*} available"
+"{*} verfügbar": "{*} available",
+"Eigene Spielart oder Wunsch (optional), z. B. Worker Placement, kurz und knackig": "Your own kind of game or wish (optional), e.g. worker placement, short and snappy",
+"Eigene Spielart oder Wunsch": "Your own kind of game or wish",
+"die eigene Spielart": "your own kind of game"
 }

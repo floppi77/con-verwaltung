@@ -51,19 +51,20 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     const extra = el('select'); [0, 1, 2, 3, 4, 5].forEach(n => { const o = new Option(n === 0 ? 'nur ich' : '+' + n, n); o.selected = (cur ? cur.extra : 0) === n; extra.append(o); });
     const kinds = el('div', 'sk-kinds');
     KINDS.forEach(k => { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = k; i.checked = !!cur && cur.kinds.includes(k); l.append(i, el('span', null, k)); kinds.append(l); });
+    const kt = el('input'); kt.type = 'text'; kt.maxLength = 60; kt.value = cur ? cur.kindText || '' : ''; kt.placeholder = 'Eigene Spielart oder Wunsch (optional), z. B. Worker Placement, kurz und knackig'; kt.setAttribute('aria-label', 'Eigene Spielart oder Wunsch');
     const expl = el('label', 'switch'); const ei = el('input'); ei.type = 'checkbox'; ei.checked = !!cur && cur.explain;
     const es = el('span'); es.append(el('b', null, 'Regelerklärung gewünscht'), el('small', null, 'Tische, an denen jemand erklärt, stehen oben.')); expl.append(es, ei);
     const save = btn(cur ? 'Speichern' : 'Ich suche eine Runde', 'btn-primary', async () => {
       save.disabled = true;
       try {
         await backend.saveSeek(who, { id: cur ? cur.id : undefined, day: day.value, from: from.value, until: until.value, durMin: Number(dur.value), level: lvl.value, extra: Number(extra.value),
-          explain: ei.checked, kinds: [...kinds.querySelectorAll('input:checked')].map(i => i.value) });
+          explain: ei.checked, kinds: [...kinds.querySelectorAll('input:checked')].map(i => i.value), kindText: kt.value.trim() });
         editId = null; toast(cur ? 'Gespeichert.' : 'Du stehst jetzt in der Liste „Suchen eine Runde“.'); render$(); render();
       } catch (e) { toast(e.message, true); } finally { save.disabled = false; }
     });
     const r1 = el('div', 'sk-row'); if (pSel) r1.append(lab('Wer?', pSel)); r1.append(lab('Tag', day), lab('von', from), lab('bis', until));
     const r2 = el('div', 'sk-row'); r2.append(lab('Dauer', dur), lab('Schwierigkeit', lvl), lab('Es kommen mit', extra));
-    f.append(r1, r2, el('div', 'help', 'Spielarten (optional)'), kinds, expl, el('p', 'help', 'Andere sehen dich mit deinem Anzeigenamen in der Liste und können dich einladen oder anschreiben. Der Eintrag endet von selbst – oder sobald du in dieser Zeit irgendwo mitspielst.'));
+    f.append(r1, r2, el('div', 'help', 'Spielarten (optional)'), kinds, kt, expl, el('p', 'help', 'Andere sehen dich mit deinem Anzeigenamen in der Liste und können dich einladen oder anschreiben. Der Eintrag endet von selbst – oder sobald du in dieser Zeit irgendwo mitspielst.'));
     const acts = el('div', 'actions'); acts.append(save); if (cur || mine().length) acts.append(btn('Abbrechen', 'btn-ghost', () => { editId = null; render$(); }));
     f.append(acts);
     return f;
@@ -80,7 +81,7 @@ PinnwandModul.registrieren('spielpartner', ctx => {
   function seekerRow(s, myIds){
     const r = el('div', 'sk-item'), info = el('div', 'grow');
     const name = s.nickname || s.name, plus = s.extra ? ' +' + s.extra : '';
-    const bits = [s.kinds.join(', '), s.level ? 'Schwierigkeit: ' + s.level : '', s.explain ? 'möchte Regeln erklärt bekommen' : ''].filter(Boolean).join(' · ');
+    const bits = [[...s.kinds, s.kindText].filter(Boolean).join(', '), s.level ? 'Schwierigkeit: ' + s.level : '', s.explain ? 'möchte Regeln erklärt bekommen' : ''].filter(Boolean).join(' · ');
     info.append(el('b', null, name + plus), el('small', null, span(s)), bits ? el('small', null, bits) : '');
     const box = el('div', 'sk-btns');
     if (!myIds.has(s.personId)) {
@@ -117,7 +118,7 @@ PinnwandModul.registrieren('spielpartner', ctx => {
       own.forEach(s => {
         if (editId === s.id) { kids.push(formEl(s)); return; }
         const sum = el('div', 'sk-item'), info = el('div', 'grow');
-        info.append(el('b', null, (many ? (s.nickname || s.name) + ': ' : '') + span(s)), el('small', null, [s.kinds.join(', '), s.level, s.explain ? 'mit Regelerklärung' : ''].filter(Boolean).join(' · ')));
+        info.append(el('b', null, (many ? (s.nickname || s.name) + ': ' : '') + span(s)), el('small', null, [[...s.kinds, s.kindText].filter(Boolean).join(', '), s.level, s.explain ? 'mit Regelerklärung' : ''].filter(Boolean).join(' · ')));
         const box = el('div', 'sk-btns');
         box.append(btn('Ändern', 'btn-soft btn-sm', () => { editId = s.id; render$(); }), btn('Beenden', 'btn-ghost btn-sm', async () => {
           try { await backend.endSeek(s.personId, s.id); toast('Suche beendet.'); render$(); render(); } catch (e) { toast(e.message, true); }

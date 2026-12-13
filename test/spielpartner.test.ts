@@ -39,6 +39,10 @@ it('Spielpartner: Eintrag, Sichtbarkeit, Einladen (einmal, nur Gastgeber), Mitsp
   expect(b.seekers).toHaveLength(1);
   expect(b.seekers[0].untilMs - b.seekers[0].fromMs).toBe(8 * 3600e3);
   expect(b.seekers[0]).toMatchObject({ name: 'Anna', kinds: ['Strategie', 'Koop'], level: 'mittel', explain: true, extra: 1, durMin: 90 });
+  // eigene Spielart als freier Text (höchstens 60 Zeichen)
+  expect((await call(C + 'runde', { ...seek, id: aid, until: '20:00', kindText: 'x'.repeat(61) }, { person: anna })).status).toBe(400);
+  expect((await call(C + 'runde', { ...seek, id: aid, until: '20:00', kindText: '  Worker Placement ' }, { person: anna })).status).toBe(200);
+  expect((await call(C + 'board')).data.seekers[0].kindText).toBe('Worker Placement');
 
   // Tisch mit Schwierigkeit und Regelerklärung (Felder erst einschalten)
   const t = { day: day(1), clock: '14:00', game: 'Spirit Island', maxPlayers: 4, hostPlays: true, room: 'Saal', durationMin: 120, level: 'mittel', explains: true };

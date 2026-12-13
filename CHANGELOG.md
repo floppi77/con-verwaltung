@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.55.0 – in Arbeit
+
+- **Runde suchen – eigene Spielart:** Neben den festen Spielarten gibt es ein freies Feld „Eigene Spielart oder Wunsch“ (bis 60 Zeichen), das in der Liste „Suchen eine Runde“ mit angezeigt wird (Migration 0048).
+
 ## 0.54.1 – Dezember 2026
 
 - **Runde suchen – mehrere Zeiten:** Man kann jetzt bis zu 6 Suchen gleichzeitig haben (z. B. Samstag Nachmittag und Samstag Abend), jede mit eigenen passenden Tischen, einzeln „Ändern“ und „Beenden“, dazu „Weitere Zeit suchen“. Zeiten derselben Person dürfen sich nicht überschneiden. Mitspielen beendet nur die Suche, in deren Zeit die Partie beginnt (Migration 0047).
