@@ -165,8 +165,9 @@ def build():
                           '<b>Löschen</b> (nur mit Eingabe des Kürzels – löscht alles endgültig).'),
         ('Darunter', 'E-Mail-Versand (einrichten/ändern), Hinweise zu Updates, der <b>Name der Con-Verwaltung</b> (Kopfzeile, Browser-Tab), das Farbschema der Startseite und die <b>Sprache für alle</b>.'),
     ])
-    y = text(y, '<b>Neue Con:</b> „+ Neue Con“, Name, Kürzel für die Adresse (z. B. sommertreffen-2027), Zeitraum. Unter <b>„Einstellungen übernehmen von“</b> '
-                'eine frühere Con oder eine gesicherte Vorlage wählen – dann kommen Räume, Aussehen, Module, Anmeldung mit Texten und Preisen, Essensplan und Löschfristen mit (keine Personen, keine Anmeldungen). '
+    y = text(y, '<b>Neue Con:</b> „+ Neue Con“ – leer oder aus einer Vorlage beginnen, dann Name, Kürzel für die Adresse (z. B. sommertreffen-2027), Zeitraum, '
+                'zuletzt per Frage, was die Con nutzt (Pinnwand, Anmeldung, Essen; „Genauer einstellen“ zeigt alle Module). Danach geht es direkt in ihre Verwaltung. Mit Vorlage '
+                '(frühere Con oder gesicherte Vorlage) kommen Räume, Aussehen, Module, Anmeldung mit Texten und Preisen, Essensplan und Löschfristen mit (keine Personen, keine Anmeldungen). '
                 'Termine rücken um den Abstand der ersten Tage; eine <b>Vorschau</b> zeigt sie vor dem Anlegen. <b>„Als Vorlage sichern“</b> (Verwaltung › Zeitraum) hebt die Einstellungen auf, auch wenn die Con gelöscht wird.')
 
     # ---------- Verwaltung ----------

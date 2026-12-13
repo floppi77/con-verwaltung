@@ -5,6 +5,7 @@ import { loadChecks, showChecks } from './pruefung.js';
 import { instanceSections } from './verwaltung-instanz.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { statsSection } from './kennzahlen.js';
+import { setupWizard, newConWizard, startWizard, wizBackLink } from './assistent.js';
 const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender';
 const store = {
   get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
@@ -91,13 +92,12 @@ function renderSetup(main) {
   }
   let step = 1;
   const err = el('div', { class: 'err', role: 'alert' });
-  const bar = el('div', { class: 'steps', 'aria-hidden': 'true' }, el('span'), el('span'), el('span'));
+  const bar = el('div', { class: 'steps', 'aria-hidden': 'true' }, el('span'), el('span'));
   const code = el('input', { type: 'password', id: 's-code', autocomplete: 'off', required: true });
   const inst = el('input', { type: 'text', id: 's-inst', maxlength: 60, placeholder: 'z. B. VPS Spieletreffen', autocomplete: 'off', required: true });
   const user = el('input', { type: 'text', id: 's-user', maxlength: 32, autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', placeholder: 'z. B. flo', required: true });
   const pw = el('input', { type: 'password', id: 's-pw', autocomplete: 'new-password', required: true });
   const pw2 = el('input', { type: 'password', id: 's-pw2', autocomplete: 'new-password', required: true });
-  const con = conFields('s-');
   const s1 = el('div', { class: 'f' },
     el('div', { class: 'f' }, el('label', { for: 's-code', text: 'Einrichtungscode' }), code, el('p', { class: 'help', text: 'Den Code hast du beim Veröffentlichen festgelegt (Secret „SETUP_CODE“).' })),
     el('div', { class: 'f' }, el('label', { for: 's-inst', text: 'Name eurer Con-Verwaltung' }), inst, el('p', { class: 'help', text: 'Steht oben auf der Startseite, über allen Cons.' })));
@@ -105,19 +105,20 @@ function renderSetup(main) {
     el('div', { class: 'f' }, el('label', { for: 's-user', text: 'Dein Benutzername' }), user, el('p', { class: 'help', text: 'Du bist der Haupt-Admin: Du kannst später weitere Admins einladen. 3–32 Zeichen, ohne Leerzeichen.' })),
     el('div', { class: 'f' }, el('label', { for: 's-pw', text: 'Admin-Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen. Damit legst du später Cons an. Gut aufbewahren. Vergessen? Dann setzt du es mit dem Einrichtungscode neu – den also auch aufheben.' })),
     el('div', { class: 'f' }, el('label', { for: 's-pw2', text: 'Passwort wiederholen' }), pw2));
-  const s3 = el('div', { class: 'f' }, el('p', { class: 'help', text: 'Die erste Con. Weitere legst du danach als Admin an.' }), ...con.nodes);
   const back = el('button', { class: 'btn btn-ghost', type: 'button', text: 'Zurück' });
   const next = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Weiter' });
   const h = el('h2', { style: 'margin:0' });
   const show = () => {
-    [s1, s2, s3].forEach((s, i) => { s.hidden = i + 1 !== step; });
+    [s1, s2].forEach((s, i) => { s.hidden = i + 1 !== step; });
     [...bar.children].forEach((s, i) => s.classList.toggle('on', i < step));
-    h.textContent = ['Einrichten · 1 von 3: Zugang', 'Einrichten · 2 von 3: Admin-Zugang', 'Einrichten · 3 von 3: Erste Con'][step - 1];
-    back.hidden = step === 1; next.textContent = step === 3 ? 'Einrichtung abschließen' : 'Weiter'; err.textContent = '';
-    ({ 1: () => code.focus(), 2: () => user.focus(), 3: () => con.focus() })[step]();
+    h.textContent = ['Einrichten · 1 von 2: Zugang', 'Einrichten · 2 von 2: Admin-Zugang'][step - 1];
+    back.hidden = step === 1; next.textContent = step === 2 ? 'Einrichten' : 'Weiter'; err.textContent = '';
+    ({ 1: () => code.focus(), 2: () => user.focus() })[step]();
   };
   back.addEventListener('click', () => { step--; show(); });
-  const form = el('form', { class: 'card narrow', novalidate: true }, bar, h, err, s1, s2, s3, el('div', { class: 'row' }, back, next));
+  const form = el('form', { class: 'card narrow', novalidate: true }, bar, h, err, s1, s2,
+    el('p', { class: 'help', text: 'Danach führt dich ein kurzer Assistent durch die Grundeinstellungen und die erste Con – jeder Schritt lässt sich überspringen.' }),
+    el('div', { class: 'row' }, back, next));
   form.addEventListener('submit', async ev => {
     ev.preventDefault(); err.textContent = '';
     if (step === 1) {
@@ -128,13 +129,16 @@ function renderSetup(main) {
       catch (e) { err.textContent = e.message; code.focus(); return; }
       finally { next.disabled = false; }
       step = 2; return show(); }
-    if (step === 2) { if (!/^[a-zA-Z0-9äöüÄÖÜß._-]{3,32}$/.test(user.value.trim())) return (err.textContent = 'Der Benutzername braucht 3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, ohne Leerzeichen.'); if (pw.value.length < 10) return (err.textContent = 'Das Passwort braucht mindestens 10 Zeichen.'); if (pw.value !== pw2.value) return (err.textContent = 'Die beiden Passwörter sind verschieden.'); step = 3; return show(); }
+    if (!/^[a-zA-Z0-9äöüÄÖÜß._-]{3,32}$/.test(user.value.trim())) return (err.textContent = 'Der Benutzername braucht 3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, ohne Leerzeichen.');
+    if (pw.value.length < 10) return (err.textContent = 'Das Passwort braucht mindestens 10 Zeichen.');
+    if (pw.value !== pw2.value) return (err.textContent = 'Die beiden Passwörter sind verschieden.');
     next.disabled = true;
     try {
-      const r = await api('setup', { setupCode: code.value.trim(), instanceName: inst.value, username: user.value.trim(), password: pw.value, con: con.values() });
+      // die erste Con legt der Assistent danach an (oder später „+ Neue Con“)
+      const r = await api('setup', { setupCode: code.value.trim(), instanceName: inst.value, username: user.value.trim(), password: pw.value });
       adminToken = r.token; store.set(KEY_ADMIN, adminToken); store.set(KEY_USER, r.username || '');
       toast('Eingerichtet. Willkommen!');
-      offerTfa(main, inst.value);
+      startWizard(); history.replaceState(null, '', '#/einrichtung'); await load();
     } catch (e) {
       err.textContent = e.message;
       if (/Einrichtungscode/.test(e.message)) { step = 1; show(); err.textContent = e.message; }
@@ -214,8 +218,10 @@ function renderHome(main) {
   // Nur Bereiche mit Cons (bzw. mit Knopf) – leere Bereiche bleiben weg.
   const sec = (title, list, extra) => list.length || extra ? [el('div', { class: 'section-h' }, el('h2', { text: title }), extra || null),
     list.length ? el('div', { class: 'cons' }, list.map(conCard)) : null] : [];
+  const quiet = admin && WIZARD().quiet(); // „Einrichtung fortsetzen“ sagt schon, was fehlt – E-Mail- und Update-Hinweis schweigen dann
   const nodes = [
-    admin ? updateCard() : null, // Update-Hinweis ganz oben, direkt unter der Kopfzeile
+    admin ? updateCard(quiet) : null, // Update-Hinweis ganz oben, direkt unter der Kopfzeile
+    quiet ? WIZARD().resumeCard() : null,
     ...sec('Laufende und kommende Cons', live, admin ? el('div', { class: 'row', style: 'gap:6px' },
       el('a', { class: 'btn btn-ghost btn-sm narrow-only', href: '#/einstellungen', text: '⚙️ Einstellungen' }), // am Handy: statt oben in der Kopfzeile
       el('a', { class: 'btn btn-primary btn-sm', href: '#/neu', text: '+ Neue Con' })) : null),
@@ -223,7 +229,7 @@ function renderHome(main) {
     ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts) : []),
     ...sec('Vergangene Cons', past),
     ...(admin ? sec('Archivierte Cons (nur für Admins sichtbar)', archived) : []),
-    admin ? mailHint() : null,
+    admin && !quiet ? mailHint() : null,
   ].filter(Boolean);
   main.replaceChildren(...nodes);
 }
@@ -231,7 +237,7 @@ function renderHome(main) {
 /* ---------- Update-Hinweis (Admin): neue Version im Original-Projekt? ---------- */
 const UPSTREAM = 'floppi77/con-verwaltung';
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
-function updateCard() {
+function updateCard(quiet) {
   const box = el('div', { class: 'note', style: 'margin-top:14px;display:grid;gap:10px', hidden: true });
   if (demoAdmin) return box; // Demo-Besucher: Updates sind Sache des echten Admins
   const a = (href, text, cls) => el('a', { href, target: '_blank', rel: 'noopener', text, class: cls || null });
@@ -245,6 +251,7 @@ function updateCard() {
     const isNew = !!(p && p.version && newer(p.version, status.version)) && gh.dismissed !== p.version;
     if (gh.repo === '-' && !isNew) return; // „Brauche ich nicht“ (z. B. selbst vom PC veröffentlicht)
     let repo = gh.repo === '-' ? '' : (gh.repo || '');
+    if (quiet && !repo && !isNew) return; // fragt der Einrichtungsassistent
     // Ohne neue Version nur zeigen, solange die Update-Funktion noch nicht eingerichtet ist (Projekt unbekannt oder Workflow fehlt)
     box.hidden = !isNew && !!repo;
     const head = isNew
@@ -366,7 +373,8 @@ function renderSettings(main, id) {
   main.replaceChildren(
     el('div', null, el('a', { href: '#/', class: 'btn btn-ghost btn-sm', text: '‹ Alle Cons' })),
     el('div', { class: 'section-h' }, el('h2', { text: '⚙️ Einstellungen der Con-Verwaltung' })),
-    help('Gilt für alle Cons. Was nur eine Con betrifft, steht in deren Verwaltung.'),
+    el('div', { class: 'row', style: 'justify-content:space-between;align-items:center;gap:8px' }, help('Gilt für alle Cons. Was nur eine Con betrifft, steht in deren Verwaltung.'),
+      demoAdmin ? null : el('a', { class: 'btn btn-ghost btn-sm', href: '#/einrichtung', text: '🧭 Einrichtungsassistent', onclick: () => startWizard() })),
     el('nav', { class: 'set-nav', 'aria-label': 'Einstellungen' }, list.map(x => el('a', { href: '#/einstellungen/' + x.id, 'aria-current': x === cur ? 'page' : null },
       el('span', { 'aria-hidden': 'true', text: x.ic }), x.title))),
     el('div', { class: 'set-body' }, el('h3', { text: cur.title }), help(cur.sub), cur.render()));
@@ -533,7 +541,7 @@ async function renderMailSetup(main) {
     return base;
   };
   const wrap = el('div', { style: 'display:grid;gap:14px' });
-  main.replaceChildren(wrap);
+  main.replaceChildren(...[wizBackLink(el)].filter(Boolean), wrap);
   function draw() {
     const err = el('div', { class: 'err', role: 'alert' });
     const status = cur.configured
@@ -662,67 +670,11 @@ async function renderMailSetup(main) {
 /* ---------- Neue Con (Admin) ---------- */
 // Termin „JJJJ-MM-TT“ oder „JJJJ-MM-TT HH:MM“ für die Vorschau
 const stampTxt = v => dayTxt(v.slice(0, 10)) + (EN ? ' ' : '') + v.slice(0, 4) + (v.length > 10 ? (EN ? ', ' : ', ') + v.slice(11) + (EN ? '' : ' Uhr') : '');
-function renderNewCon(main) {
-  if (!adminToken) { location.hash = '#/'; return; }
-  const err = el('div', { class: 'err', role: 'alert' });
-  const con = conFields('n-');
-  const visible = el('input', { type: 'checkbox', id: 'n-vis' });
-  const save = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Con anlegen' });
-  // Vorlage: eine bestehende Con oder eine gesicherte Vorlage; Termine werden um den Abstand der ersten Tage verschoben
-  const tpl = el('select', { id: 'n-tpl', style: 'width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px' });
-  let saved = [];
-  const fillTpl = () => tpl.replaceChildren(el('option', { value: '', text: '– leer beginnen –' }),
-    cons.length ? el('optgroup', { label: 'Cons' }, ...cons.map(x => el('option', { value: x.slug, text: x.name + ' (' + rangeTxt(x) + ')' }))) : null,
-    saved.length ? el('optgroup', { label: 'Gesicherte Vorlagen' }, ...saved.map(t => el('option', { value: 'tpl:' + t.id, text: t.name + ' (' + rangeTxt(t) + ')' }))) : null);
-  fillTpl();
-  const preview = el('div', { class: 'tpl-preview', 'aria-live': 'polite' });
-  const del = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', hidden: true, text: 'Diese Vorlage löschen' });
-  let shown = ''; // Eingaben, für die die Vorschau gezeigt wurde
-  const key = () => JSON.stringify([con.values(), tpl.value]);
-  const reset = () => { if (shown && shown !== key()) { shown = ''; preview.replaceChildren(); save.textContent = 'Con anlegen'; } };
-  const syncDel = () => { del.hidden = !tpl.value.startsWith('tpl:'); reset(); };
-  tpl.addEventListener('change', syncDel);
-  del.addEventListener('click', async () => {
-    const t = saved.find(x => 'tpl:' + x.id === tpl.value);
-    if (!t || !confirm('Vorlage „' + t.name + '“ löschen? Die Cons selbst bleiben, wie sie sind.')) return;
-    try { await api('admin/vorlagen/loeschen', { id: t.id }); saved = saved.filter(x => x !== t); fillTpl(); syncDel(); toast('Vorlage gelöscht.'); }
-    catch (e) { err.textContent = e.message; }
-  });
-  api('admin/vorlagen').then(r => { saved = r.templates || []; const v = tpl.value; fillTpl(); tpl.value = v; tplField.hidden = !cons.length && !saved.length; }).catch(() => {});
-  const showPreview = p => {
-    const rows = p.changes.map(c => el('li', null, el('span', { text: c.what }), c.name ? ' „' + c.name + '“' : '', ': ', el('s', { text: stampTxt(c.from) }), ' → ', el('b', { text: stampTxt(c.to) })));
-    preview.replaceChildren(el('div', { class: 'card', style: 'background:var(--surface-2)' },
-      el('h3', { style: 'margin:0 0 6px', text: 'Vorschau: verschobene Termine' }),
-      el('p', { class: 'help', text: p.offsetDays === 0 ? 'Gleicher erster Tag – die Termine bleiben.' : p.offsetDays > 0 ? 'Alle Termine ' + p.offsetDays + ' Tage später.' : 'Alle Termine ' + (-p.offsetDays) + ' Tage früher.' }),
-      rows.length ? el('ul', { class: 'tpl-list' }, rows) : el('p', { class: 'help', text: 'Die Vorlage hat keine Termine.' }),
-      p.dropped.length ? el('p', { class: 'tpl-warn', role: 'note', text: 'Diese Tage liegen außerhalb der neuen Con und fallen weg: ' + p.dropped.map(stampTxt).join(', ') }) : null,
-      el('p', { class: 'help', text: 'Die Anmeldung bleibt zu, Essensabfragen auf der Pinnwand kommen ausgeschaltet. Bitte prüfen und dann anlegen.' })));
-    save.textContent = 'So anlegen';
-    preview.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  };
-  const tplField = el('div', { class: 'f', hidden: !cons.length }, el('label', { for: 'n-tpl', text: 'Einstellungen übernehmen von' }), tpl,
-      el('p', { class: 'help', text: 'Übernimmt Aussehen, Module, Räume und Tische, die Anmeldung mit Texten, Preisen, Tarifen und Zimmern, den Essensplan mit Essensabfragen, die Ansprechpersonen für den Aushang und das automatische Löschen. Termine werden um den Abstand der ersten Tage verschoben – vor dem Anlegen gibt es eine Vorschau. Personen, Anmeldungen, PINs, Mails und Nachrichten bleiben bei der alten Con.' }), del);
-  const form = el('form', { class: 'card narrow', novalidate: true },
-    el('h2', { style: 'margin:0', text: 'Neue Con' }), err,
-    tplField,
-    ...con.nodes,
-    el('label', { class: 'f', style: 'display:flex;gap:10px;align-items:center;font-weight:600' }, visible, 'Gleich für alle sichtbar (sonst Entwurf)'),
-    preview,
-    el('div', { class: 'row' }, el('a', { class: 'btn btn-ghost', href: '#/', text: 'Abbrechen' }), save));
-  form.addEventListener('input', reset);
-  form.addEventListener('submit', async ev => {
-    ev.preventDefault(); err.textContent = ''; save.disabled = true;
-    const body = { ...con.values(), status: visible.checked ? 'active' : 'draft', copyFrom: tpl.value || undefined };
-    try {
-      // mit Vorlage: erst die Vorschau, beim zweiten Klick anlegen
-      if (tpl.value && shown !== key()) { const r = await api('cons', { ...body, dryRun: true }); shown = key(); showPreview(r.preview); return; }
-      await api('cons', body); toast('Con angelegt.'); location.hash = '#/'; await load();
-    }
-    catch (e) { err.textContent = e.message; } // abgelaufene Anmeldung fängt api() ab – die Eingaben bleiben
-    finally { save.disabled = false; }
-  });
-  main.replaceChildren(form); con.focus();
-}
+/** Werkzeuge für den Einrichtungsassistenten (assistent.js) */
+const KIT = () => ({ el, api, toast, conFields, langCard, themeCard, tfaSetup, rangeTxt, stampTxt,
+  token: () => adminToken, demo: () => demoAdmin, status: () => status || {}, cons: () => cons, rerender: route });
+let wizard = null;
+const WIZARD = () => wizard || (wizard = setupWizard(KIT()));
 
 /* ---------- Seite einer Con (Pinnwand folgt in Phase 2) ---------- */
 function renderCon(main, slug) {
@@ -907,7 +859,8 @@ function route() {
   syncAdminBtn();
   if (!status) return;
   if (!status.setupDone) return renderSetup(main);
-  if (h === 'neu') return renderNewCon(main);
+  if (h === 'neu') return newConWizard(KIT())(main);
+  if (h === 'einrichtung') return WIZARD().renderWizard(main);
   if (h === 'passwort-vergessen') return renderReset(main);
   if (h === 'e-mail-versand') return renderMailSetup(main);
   if (h === 'feedback') return renderFeedback(main);

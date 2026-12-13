@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.59.0 – Dezember 2026
+
+- **Einrichtungsassistent:** Die Ersteinrichtung fragt nur noch Einrichtungscode, Namen und Admin-Zugang. Danach führt ein Assistent in fünf Schritten durch **Sprache und Farben**, **Zwei-Faktor-Anmeldung**, **E-Mail-Versand** (mit Absprung in den E-Mail-Assistenten und zurück), **Updates** (GitHub-Projekt oder „Brauche ich nicht“) und **die erste Con**. Jeder Schritt lässt sich überspringen, bei jedem steht, dass es später unter ⚙️ Einstellungen geht; „Einrichtung beenden“ führt direkt zur Startseite.
+- **Startseite:** Solange etwas offen ist, steht oben „Einrichtung fortsetzen – noch offen: …“ (ausblendbar). Der Assistent ist jederzeit unter ⚙️ Einstellungen › „🧭 Einrichtungsassistent“ erreichbar.
+- **Neue Con als Assistent:** erst „Leer beginnen“ oder „Aus einer Vorlage oder früheren Con“, dann die Eckdaten, zuletzt **„Was nutzt eure Con?“** – drei Fragen (Spieltisch-Pinnwand, Anmeldung, Essen) mit Extras wie Flohmarkt, Zimmer oder Selbstversorger; „Genauer einstellen“ zeigt alle 19 Module. Darunter steht live, was damit an ist. Mit Vorlage kommen deren Module mit („Anpassen“ ändert sie), die Terminvorschau steht dabei. Nach dem Anlegen geht es direkt in die Verwaltung der neuen Con.
+
 ## 0.58.2 – Dezember 2026
 
 - **Anmeldeformular, Entwurf:** Nach dem Wiederherstellen eines Entwurfs sind Tarif und Ernährung nicht mehr still vorbelegt (vorher: Normalpreis und „Alles“ – so konnte aus einem Mitgliedstarif unbemerkt der teurere Normalpreis werden). Beide müssen neu gewählt werden und stehen bis dahin in der Liste der fehlenden Angaben; der Hinweis oben sagt das. Mit oder ohne Verpflegung merkt sich der Entwurf jetzt mit.

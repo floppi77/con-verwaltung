@@ -75,6 +75,13 @@ export function effective(choice: Record<ModuleId, boolean>): Record<ModuleId, b
   for (const id of MODULE_IDS) on(id);
   return out;
 }
+/** Auswahl aus einer Anfrage (Modul → an/aus; fehlt = an). Ergebnis: nur die ausgeschalteten (so wird gespeichert) und ob
+ *  mindestens Pinnwand oder Anmeldung wirksam an bleibt. Unbekannte Schlüssel zählen nicht. */
+export function choiceFromInput(raw: Record<string, unknown>): { off: Record<string, false>; ok: boolean } {
+  const choice = Object.fromEntries(MODULE_IDS.map(id => [id, raw[id] !== false])) as Record<ModuleId, boolean>;
+  const active = effective(choice);
+  return { off: Object.fromEntries(MODULE_IDS.filter(id => !choice[id]).map(id => [id, false])), ok: active.pinnwand || active.anmeldung };
+}
 /** Wirksame Module einer Con (zum Prüfen, Ausblenden und für die Pinnwand-Daten). */
 export const modulesOf = (con: Pick<ConRow, 'settings'>) => effective(moduleChoice(con));
 export const moduleOn = (con: Pick<ConRow, 'settings'>, id: ModuleId) => modulesOf(con)[id];

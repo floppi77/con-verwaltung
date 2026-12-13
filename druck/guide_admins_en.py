@@ -165,8 +165,9 @@ def build():
                             '<b>Delete</b> (only by typing the short name – deletes everything for good).'),
         ('Below that', 'Email sending (set up/change), notes on updates, the <b>name of the Con-Verwaltung</b> (header, browser tab), the colour scheme of the start page and the <b>language for everyone</b>.'),
     ])
-    y = text(y, '<b>New con:</b> “+ New con”, name, short name for the address (e.g. summer-meet-2027), period. Under <b>“Copy settings from”</b> '
-                'choose an earlier con or a saved template – then rooms, appearance, modules, registration with texts and prices, meal plan and deletion periods come along (no people, no registrations). '
+    y = text(y, '<b>New con:</b> “+ New con” – start empty or from a template, then name, short name for the address (e.g. summer-meet-2027), period, '
+                'finally a few questions on what the con uses (board, registration, food; “More settings” shows all modules). Then you land in its management. With a template '
+                '(earlier con or saved template), rooms, appearance, modules, registration with texts and prices, meal plan and deletion periods come along (no people, no registrations). '
                 'Dates move by the gap between the first days; a <b>preview</b> shows them before creating. <b>“Save as template”</b> (Management › Period) keeps the settings even after the con is deleted.')
 
     # ---------- Management ----------

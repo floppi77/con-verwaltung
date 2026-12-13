@@ -154,3 +154,35 @@ dialog .card{box-shadow:none;border:0}
 .kz-bar b{text-align:right;font-variant-numeric:tabular-nums}
 .kz-bar-t{height:12px;border-radius:6px;background:var(--surface-2,rgba(127,127,127,.15));overflow:hidden}
 .kz-bar-f{display:block;height:100%;border-radius:6px;background:var(--brand,#2e9e5a)}
+/* Einrichtungsassistent und „Neue Con“ (assistent.js) */
+.wiz{display:grid;gap:12px}
+.wiz .steps{margin:0}
+.wiz-count{margin:0;font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.wiz-done{margin:0;padding:10px 14px;border-radius:12px;background:var(--brand-soft);color:var(--brand-ink);font-weight:700}
+.wiz-later{margin:4px 0 0;font-size:13px;color:var(--muted);border-top:1px solid var(--border);padding-top:10px}
+.wiz-nav{margin-top:2px}
+.wiz-end{justify-self:center;font-size:13.5px;color:var(--muted)}
+.wiz .card{margin:0}
+.wiz-picks{display:grid;gap:10px}
+.wiz-pick{align-items:flex-start}
+.wiz-pick input{margin-top:2px;flex:none}
+.wiz-pick span,.wiz-sw span{display:grid;gap:2px;min-width:0}
+.wiz-pick small,.wiz-sw small{color:var(--muted);font-size:13px;line-height:1.4;font-weight:400}
+.wiz-q{border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:grid;gap:8px;background:var(--bg)}
+.wiz-sw{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.wiz-sw input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--brand)}
+.wiz-sw-sm{font-size:14.5px}
+.wiz-sw-sm input{width:19px;height:19px}
+.wiz-extras{display:grid;gap:8px;padding-left:34px}
+.wiz-full{display:grid;gap:14px}
+.wiz-area{display:grid;gap:10px}
+.wiz-area h3{margin:0;font-size:15px;color:var(--muted)}
+.wiz-need{margin:2px 0 0 31px}
+.wiz-sum{font-size:14px;line-height:1.6;background:var(--surface-2);border-radius:12px;padding:8px 12px}
+.wiz-sum-off{color:var(--muted)}
+.wiz-mod{white-space:nowrap}
+.wiz-select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
+.wiz-preview{border:1px solid var(--border);border-radius:12px;padding:8px 12px}
+.wiz-preview summary{cursor:pointer;font-weight:700}
+.wiz-resume{margin-top:14px;display:grid;gap:10px}
+.wiz input[type=text]{font-size:16px}

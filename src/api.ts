@@ -4,7 +4,7 @@ import { captureBeforeDelete, conStats, deleteStats, listStats } from './kennzah
 import pkg from '../package.json';
 import type { Env } from './env';
 import { moduleRoute, withModules } from './modules';
-import { modulesOf } from './modulkatalog';
+import { MODULE_INFO, choiceFromInput, moduleChoice, modulesOf } from './modulkatalog';
 import { ApiError, bearer, json, readBody } from './http';
 import { defaultLang, isLang, langOf } from './i18n/i18n';
 import EN from './i18n/en.json';
@@ -228,13 +228,14 @@ const routes: Record<string, Handler> = {
     const user = String(b.username ?? '').trim() ? username(b.username) : 'admin';
     const pw = password(b.password);
     const name = text(b.instanceName, 60, 'einen Namen für eure Con-Verwaltung');
-    const con = conInput((b.con as Record<string, unknown>) || {});
+    // Die erste Con ist freiwillig: der Assistent legt sie danach (oder später) über „Neue Con“ an
+    const con = b.con && typeof b.con === 'object' ? conInput(b.con as Record<string, unknown>) : null;
     const h = await hashPassword(pw), s = await newSession(env, 'admin', 1), now = Date.now();
     try {
       await env.DB.batch([ // eine Transaktion: alles oder nichts
         env.DB.prepare('INSERT INTO admins (id, username, owner, pw_hash, pw_salt, iterations, created_ms) VALUES (1, ?, 1, ?, ?, ?, ?)').bind(user, h.hash, h.salt, h.iterations, now),
         env.DB.prepare("INSERT INTO settings (key, value) VALUES ('instance_name', ?)").bind(JSON.stringify(name)),
-        insertCon(env, con, 'active'),
+        ...(con ? [insertCon(env, con, 'active')] : []),
         s.stmt,
       ]);
     } catch (e) {
@@ -545,12 +546,21 @@ const routes: Record<string, Handler> = {
     const c = conInput(b);
     const status = b.status === 'active' ? 'active' : 'draft';
     const shifted = b.copyFrom ? shiftSnapshot(await templateSource(env, String(b.copyFrom)), c.firstDay, c.lastDay, 'Europe/Berlin') : null;
+    // Module aus dem Assistenten (fehlt = wie Vorlage bzw. alles an)
+    const mods = b.modules && typeof b.modules === 'object' ? choiceFromInput(b.modules as Record<string, unknown>) : null;
+    if (mods && !mods.ok) throw new ApiError(400, 'Mindestens „Pinnwand“ oder „Anmeldung“ muss an sein.');
     if (b.dryRun) {
       if (await env.DB.prepare('SELECT 1 AS x FROM cons WHERE slug = ?').bind(c.slug).first()) throw new ApiError(409, 'Das Kürzel „' + c.slug + '“ ist schon vergeben.');
-      return json({ preview: shifted ? { changes: shifted.changes, dropped: shifted.dropped, offsetDays: shifted.offsetDays } : null });
+      // Katalog und Modulwahl (der Vorlage bzw. alles an) für den Schritt „Was nutzt eure Con?“
+      const choice = moduleChoice({ settings: JSON.stringify(shifted ? shifted.snap.settings : {}) });
+      return json({ preview: shifted ? { changes: shifted.changes, dropped: shifted.dropped, offsetDays: shifted.offsetDays } : null, catalog: MODULE_INFO, choice });
     }
     const id = crypto.randomUUID(), stmts: D1PreparedStatement[] = [insertCon(env, c, status, id)];
     if (shifted) stmts.push(...applyStmts(env, shifted.snap, id, c.slug));
+    // zuletzt: die Vorlage bringt eigene Module mit – die Wahl im Assistenten gewinnt
+    if (mods) stmts.push(Object.keys(mods.off).length
+      ? env.DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.modules', json(?)) WHERE id = ?").bind(JSON.stringify(mods.off), id)
+      : env.DB.prepare("UPDATE cons SET settings = json_remove(COALESCE(NULLIF(settings, ''), '{}'), '$.modules') WHERE id = ?").bind(id));
     // Raumpläne (Bilder) nur beim Kopieren einer früheren Con – gespeicherte Vorlagen enthalten sie nicht (zu groß); Zuordnung über den Raumnamen
     if (shifted && !String(b.copyFrom).startsWith('tpl:')) stmts.push(env.DB.prepare(`INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev, sketch)
       SELECT ?1, rn.id, p.image, p.type, p.w, p.h, p.rev, p.sketch FROM room_plans p JOIN cons co ON co.id = p.con_id AND co.slug = ?2
