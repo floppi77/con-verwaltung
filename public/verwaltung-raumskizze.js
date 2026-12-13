@@ -1,0 +1,188 @@
+// Raumskizze-Editor (Verwaltung › Pinnwand › Spielräume & Tische › Raum › Raumplan): kleines Zeichenprogramm in einem Fenster.
+// Raumform (Rechteck, Quadrat, rund, oval, L-Form) mit Maßen in Metern; Tische des Raums mit Plätzen (Stühle erscheinen von selbst),
+// Rechtecke mit Text (auch senkrecht), Türen, Fenster und Texte. „Speichern“ zeichnet daraus das Bild, lädt es hoch,
+// speichert die Skizze und setzt die Tische auf der Pinnwand an ihre Stelle. Zeichnen: public/raumskizze.js.
+import { MARGIN, ROOM_SHAPES, CORNERS, drawSketch, suggestSketch, sketchBlob, tableSpot, seatsGuess } from './raumskizze.js';
+
+const snap = v => Math.round(v * 20) / 20; // 5 cm
+const clone = o => JSON.parse(JSON.stringify(o));
+const KIND = { table: 'Tisch', box: 'Rechteck', door: 'Tür', window: 'Fenster', text: 'Text' };
+
+export function sketchButton(k, r, spots) {
+  return k.btn(r.planSketch ? 'Skizze bearbeiten' : 'Skizze zeichnen', r.planRev && !r.planSketch ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', () => openEditor(k, r, spots).catch(e => k.toast(e.message, 6000)));
+}
+
+async function openEditor(k, r, spots) {
+  const { el, api, upload, toast, busy, reload } = k;
+  if (r.planRev && !r.planSketch && !confirm('Für „' + r.name + '“ gibt es ein hochgeladenes Bild. Eine Skizze ersetzt es beim Speichern.\n\nTrotzdem eine Skizze zeichnen?')) return;
+  let sk = null;
+  if (r.planSketch) sk = (await api('orga/raumplan/skizze?raum=' + encodeURIComponent(r.id))).sketch;
+  const names = new Map(spots.map(s => [s.id, s.name]));
+  const gone = [];
+  if (sk) {
+    // Tische über ihre id zuordnen, sonst über den Namen (z. B. nach dem Kopieren einer Con); fehlende fallen weg
+    sk.items = sk.items.filter(it => {
+      if (it.t !== 'table') return true;
+      if (names.has(it.spot)) return true;
+      const by = spots.find(s => s.name === it.label);
+      if (by) { it.spot = by.id; return true; }
+      gone.push(it.label || '?'); return false;
+    });
+  } else sk = suggestSketch(spots);
+  let sel = null, dirty = !r.planSketch;
+  const label = n => /^\d/.test(n) ? 'Tisch ' + n : n;
+
+  const dlg = el('dialog', { class: 'sk-dlg', 'aria-labelledby': 'sk-h' });
+  const close = () => { if (dirty && !confirm('Die Skizze ist nicht gespeichert. Trotzdem schließen?')) return; dlg.close(); };
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  dlg.addEventListener('close', () => dlg.remove());
+
+  /* ---------- Raum ---------- */
+  const num = (v, min, max, step = 0.1) => el('input', { type: 'number', inputmode: 'decimal', min: String(min), max: String(max), step: String(step), value: String(v) });
+  const fld = (txt, input) => el('label', { class: 'sk-f' }, el('span', { text: txt }), input);
+  const shape = el('select', { 'aria-label': 'Raumform' }); ROOM_SHAPES.forEach(([v, t]) => shape.append(new Option(t, v, false, sk.room.shape === v)));
+  const rw = num(sk.room.w, 2, 100), rh = num(sk.room.h, 2, 100);
+  const corner = el('select'); CORNERS.forEach(([v, t]) => corner.append(new Option(t, v, false, sk.room.corner === v)));
+  const cw = num(sk.room.cutW || Math.round(sk.room.w / 3), 0, 99), ch = num(sk.room.cutH || Math.round(sk.room.h / 3), 0, 99);
+  const lBox = el('span', { class: 'sk-l' }, fld('Ecke frei', corner), fld('Aussparung Breite (m)', cw), fld('Aussparung Tiefe (m)', ch));
+  const roomIn = () => {
+    const R = sk.room; R.shape = shape.value;
+    R.w = Math.min(100, Math.max(2, Number(rw.value) || R.w));
+    R.h = R.shape === 'square' || R.shape === 'round' ? R.w : Math.min(100, Math.max(2, Number(rh.value) || R.h));
+    if (R.shape === 'square' || R.shape === 'round') rh.value = String(R.w);
+    rh.disabled = R.shape === 'square' || R.shape === 'round';
+    R.corner = corner.value; R.cutW = Math.max(0, Math.min(R.w - 1, Number(cw.value) || 0)); R.cutH = Math.max(0, Math.min(R.h - 1, Number(ch.value) || 0));
+    lBox.hidden = R.shape !== 'L'; dirty = true; paint();
+  };
+  [shape, rw, rh, corner, cw, ch].forEach(x => x.addEventListener('input', roomIn));
+  lBox.hidden = sk.room.shape !== 'L'; rh.disabled = sk.room.shape === 'square' || sk.room.shape === 'round';
+
+  /* ---------- Hinzufügen ---------- */
+  const freeSpots = () => spots.filter(s => !sk.items.some(it => it.t === 'table' && it.spot === s.id));
+  const tablePick = el('select', { 'aria-label': 'Tisch zum Einzeichnen' });
+  const add = it => { sk.items.push(it); sel = it; dirty = true; paint(); props(); canvas.focus(); };
+  const mid = () => [snap(sk.room.w / 2), snap(sk.room.h / 2)];
+  const addTable = k.btn('Tisch einzeichnen', 'btn-sm', () => {
+    const s = spots.find(x => x.id === tablePick.value); if (!s) return;
+    const seats = seatsGuess(s), [x, y] = mid(); add({ t: 'table', spot: s.id, label: s.name, round: false, seats, w: seats > 6 ? 2.4 : 1.6, h: seats > 6 ? 1.0 : 0.9, x, y });
+  });
+  const addBtns = [
+    k.btn('Rechteck mit Text', 'btn-ghost btn-sm', () => { const [x, y] = mid(); add({ t: 'box', label: 'Regal', vertical: false, w: 2, h: 0.6, x, y }); }),
+    k.btn('Tür', 'btn-ghost btn-sm', () => add({ t: 'door', x: snap(Math.min(1.2, sk.room.w / 2)), y: sk.room.h, w: 1, h: 0.2, flip: true })),
+    k.btn('Fenster', 'btn-ghost btn-sm', () => add({ t: 'window', x: snap(sk.room.w / 2), y: 0, w: Math.min(2, sk.room.w / 2), h: 0.2 })),
+    k.btn('Text', 'btn-ghost btn-sm', () => { const [x, y] = mid(); add({ t: 'text', label: 'Text', vertical: false, w: 2, h: 0.5, x, y }); }),
+    k.btn('Neu vorschlagen', 'btn-ghost btn-sm', () => {
+      if (!confirm('Die Skizze neu aus den Tischen des Raums vorschlagen? Was hier gezeichnet ist, wird ersetzt.')) return;
+      sk = suggestSketch(spots); sel = null; dirty = true; syncRoom(); paint(); props();
+    }),
+  ];
+  const syncRoom = () => { shape.value = sk.room.shape; rw.value = String(sk.room.w); rh.value = String(sk.room.h); lBox.hidden = sk.room.shape !== 'L'; };
+  function tableBar() {
+    const f = freeSpots(); tablePick.replaceChildren(...f.map(s => new Option(label(s.name), s.id)));
+    tablePick.hidden = addTable.hidden = !f.length; // alle Tische des Raums sind schon eingezeichnet
+  }
+
+  /* ---------- Zeichenfläche ---------- */
+  const canvas = el('canvas', { class: 'sk-canvas', tabindex: '0', role: 'img', 'aria-label': 'Skizze des Raums ' + r.name + '. Teil antippen und ziehen; Pfeiltasten verschieben, Entf entfernt, R dreht.' });
+  const stage = el('div', { class: 'sk-stage' }, canvas);
+  let scale = 40;
+  function paint() {
+    const R = sk.room, W = R.w + 2 * MARGIN, H = R.h + 2 * MARGIN, dpr = window.devicePixelRatio || 1;
+    const avail = Math.max(240, (stage.clientWidth || 600) - 12), maxH = Math.max(260, window.innerHeight * 0.55);
+    scale = Math.min(avail / W, maxH / H);
+    canvas.style.width = Math.round(W * scale) + 'px'; canvas.style.height = Math.round(H * scale) + 'px';
+    canvas.width = Math.round(W * scale * dpr); canvas.height = Math.round(H * scale * dpr);
+    drawSketch(canvas.getContext('2d'), sk, { scale: scale * dpr, sel, names });
+    tableBar();
+  }
+  const toM = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) / scale - MARGIN, (e.clientY - b.top) / scale - MARGIN]; };
+  const hit = ([mx, my]) => {
+    const order = { text: 0, table: 1, box: 2, door: 3, window: 4 };
+    return sk.items.slice().sort((a, b) => order[a.t] - order[b.t]).find(it => {
+      const pad = it.t === 'table' && it.seats ? 0.6 : 0.1, w = Math.max(it.w, 0.4) / 2 + pad, h = Math.max(it.h, 0.4) / 2 + pad;
+      return Math.abs(mx - it.x) <= w && Math.abs(my - it.y) <= h;
+    }) || null;
+  };
+  canvas.addEventListener('pointerdown', e => {
+    const p = toM(e), it = hit(p); sel = it; paint(); props();
+    if (!it) return;
+    canvas.setPointerCapture(e.pointerId);
+    const ox = p[0] - it.x, oy = p[1] - it.y, lim = (v, max) => Math.min(max + MARGIN * 0.8, Math.max(-MARGIN * 0.8, v));
+    const mv = ev => { const q = toM(ev); it.x = lim(snap(q[0] - ox), sk.room.w); it.y = lim(snap(q[1] - oy), sk.room.h); dirty = true; paint(); };
+    const up = () => { canvas.removeEventListener('pointermove', mv); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); props(); };
+    canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  });
+  canvas.addEventListener('keydown', e => {
+    if (!sel) return;
+    const d = e.shiftKey ? 0.5 : 0.1, mv = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
+    if (mv) { e.preventDefault(); sel.x = snap(sel.x + mv[0]); sel.y = snap(sel.y + mv[1]); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); return; }
+    else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); rotate(); return; }
+    else return;
+    dirty = true; paint(); props();
+  });
+  const rotate = () => { if (!sel) return; [sel.w, sel.h] = [sel.h, sel.w]; dirty = true; paint(); props(); };
+  const remove = () => { if (!sel) return; sk.items = sk.items.filter(x => x !== sel); sel = null; dirty = true; paint(); props(); };
+
+  /* ---------- Eigenschaften des gewählten Teils ---------- */
+  const panel = el('div', { class: 'sk-props', 'aria-live': 'polite' });
+  const nameOf = it => it.t === 'table' ? label(names.get(it.spot) || it.label || '?') : it.label ? KIND[it.t] + ' „' + it.label + '“' : KIND[it.t];
+  function props() {
+    const pick = el('select', { 'aria-label': 'Teil wählen' });
+    pick.append(new Option('– Teil wählen –', ''));
+    sk.items.forEach((it, i) => pick.append(new Option(nameOf(it), String(i), false, it === sel)));
+    pick.addEventListener('change', () => { sel = sk.items[Number(pick.value)] || null; paint(); props(); });
+    const out = [fld('Teil', pick)];
+    if (!sel) {
+      out.push(el('p', { class: 'help', text: 'Teil antippen oder oben wählen. Ziehen verschiebt, Pfeiltasten auch (mit Umschalt in größeren Schritten).' }));
+      panel.replaceChildren(...out); return;
+    }
+    const it = sel, set = (key, v) => { it[key] = v; dirty = true; paint(); };
+    const size = (key, txt, min) => { const i = num(it[key], min, 100); i.addEventListener('input', () => { const v = Number(i.value); if (v >= min) set(key, Math.min(100, v)); }); return fld(txt, i); };
+    if (it.t === 'table') {
+      const sp = el('select'); [...spots.filter(s => s.id === it.spot), ...freeSpots()].forEach(s => sp.append(new Option(label(s.name), s.id, false, s.id === it.spot)));
+      sp.addEventListener('change', () => { it.spot = sp.value; it.label = names.get(sp.value) || ''; dirty = true; paint(); props(); });
+      const form = el('select'); [['eckig', false], ['rund', true]].forEach(([t, v]) => form.append(new Option(t, String(v), false, !!it.round === v)));
+      form.addEventListener('change', () => set('round', form.value === 'true'));
+      const seats = num(it.seats, 0, 24, 1); seats.addEventListener('input', () => { const v = Math.round(Number(seats.value)); if (v >= 0 && v <= 24) set('seats', v); });
+      out.push(fld('Tisch', sp), fld('Form', form), fld('Plätze', seats), size('w', 'Breite (m)', 0.4), size('h', 'Tiefe (m)', 0.4));
+    } else if (it.t === 'box' || it.t === 'text') {
+      const t = el('input', { type: 'text', maxlength: '60', value: it.label || '' }); t.addEventListener('input', () => set('label', t.value));
+      const v = el('input', { type: 'checkbox' }); v.checked = !!it.vertical; v.addEventListener('change', () => set('vertical', v.checked));
+      out.push(fld('Beschriftung', t), el('label', { class: 'sk-chk' }, v, el('span', { text: 'Senkrecht (von unten nach oben)' })), size('w', 'Breite (m)', 0.1), size('h', 'Tiefe (m)', 0.1));
+    } else {
+      const len = num(Math.max(it.w, it.h), 0.4, 20); len.addEventListener('input', () => { const v = Number(len.value); if (v >= 0.4) { if (it.w >= it.h) it.w = Math.min(20, v); else it.h = Math.min(20, v); dirty = true; paint(); } });
+      out.push(fld('Breite (m)', len), el('p', { class: 'help', text: it.t === 'door' ? 'Auf die Wand ziehen. „Drehen“ stellt die Tür für eine senkrechte Wand quer.' : 'Auf die Wand ziehen. „Drehen“ stellt das Fenster für eine senkrechte Wand quer.' }));
+      if (it.t === 'door') out.push(k.btn('Aufschlag wechseln', 'btn-ghost btn-sm', () => { it.flip = !it.flip; dirty = true; paint(); }));
+    }
+    out.push(el('div', { class: 'actions' }, k.btn('Drehen', 'btn-ghost btn-sm', rotate), k.btn('Entfernen', 'btn-danger btn-sm', remove)));
+    panel.replaceChildren(...out);
+  }
+
+  /* ---------- Speichern ---------- */
+  const save = k.btn('Speichern', 'btn-primary', () => busy(save, async () => {
+    sk.items.forEach(it => { if (it.t === 'table') it.label = names.get(it.spot) || it.label || ''; });
+    const b = await sketchBlob(sk, names);
+    await upload('orga/raumplan/bild?raum=' + r.id + '&w=' + b.w + '&h=' + b.h, b.blob);
+    await api('orga/raumplan/skizze', { raum: r.id, sketch: sk });
+    const at = new Map(sk.items.filter(it => it.t === 'table' && it.spot).map(it => [it.spot, tableSpot(sk, it)]));
+    await api('orga/raumplan/plaetze', { raum: r.id, tische: spots.map(s => { const p = at.get(s.id); return { id: s.id, x: p ? p[0] : null, y: p ? p[1] : null }; }) });
+    dirty = false; dlg.close(); await reload(); toast('Raumskizze für „' + r.name + '“ gespeichert.');
+  }));
+  const cancel = k.btn('Abbrechen', 'btn-ghost', close);
+
+  dlg.append(...[
+    el('div', { class: 'sk-head' }, el('h2', { id: 'sk-h' }, 'Raumskizze: ', el('span', { translate: 'no', text: r.name })), k.btn('Schließen', 'btn-ghost btn-sm', close)),
+    gone.length ? el('p', { class: 'help', text: 'Nicht mehr in diesem Raum und deshalb weggelassen: ' + gone.join(', ') }) : null,
+    el('div', { class: 'sk-bar' }, fld('Raumform', shape), fld('Breite (m)', rw), fld('Tiefe (m)', rh), lBox),
+    el('div', { class: 'sk-bar' }, tablePick, addTable, ...addBtns),
+    el('div', { class: 'sk-main' }, stage, panel),
+    el('div', { class: 'sk-foot' }, el('p', { class: 'help', text: 'Stühle erscheinen von selbst nach der Zahl der Plätze. Die Pinnwand zeigt die Skizze in der Raumübersicht; die Tische stehen dort, wo sie hier eingezeichnet sind.' }),
+      el('div', { class: 'actions' }, cancel, save))].filter(Boolean));
+  document.body.append(dlg);
+  dlg.showModal();
+  paint(); props();
+  const ro = new ResizeObserver(() => paint()); ro.observe(stage);
+  dlg.addEventListener('close', () => ro.disconnect());
+  canvas.focus();
+}

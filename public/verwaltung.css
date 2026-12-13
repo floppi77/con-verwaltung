@@ -525,3 +525,24 @@ table.kitchen td.na{color:var(--faint)}
 .rp-plan img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .rp-pin{position:absolute;transform:translate(-50%,-50%);min-width:34px;min-height:34px;padding:0 8px;border-radius:999px;border:2px solid #fff;background:var(--brand);color:var(--on-brand);font-weight:800;font-size:13px;cursor:grab;box-shadow:0 1px 4px rgba(0,0,0,.4);touch-action:none}
 .rp-pin.sel,.rp-pin:focus-visible{outline:3px solid var(--text);outline-offset:1px}
+
+/* Raumskizze-Editor (verwaltung-raumskizze.js) */
+.sk-dlg{width:min(1100px,96vw);max-width:96vw;max-height:94vh;border:0;border-radius:16px;padding:14px 16px;background:var(--surface);color:var(--text);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.sk-dlg::backdrop{background:rgba(0,0,0,.5)}
+.sk-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sk-head h2{margin:0;font-size:19px}
+.sk-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px;margin:10px 0 0}
+.sk-l{display:contents}.sk-l[hidden]{display:none}
+.sk-f{display:grid;gap:2px;font-size:13px;color:var(--muted)}
+.sk-f input,.sk-f select,.sk-bar>select{font:inherit;font-size:14px;color:var(--text);min-height:36px}
+.sk-f input[type=number]{width:6.5em}
+.sk-main{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:12px;margin-top:10px;align-items:start}
+@media (max-width:760px){.sk-main{grid-template-columns:1fr}}
+.sk-stage{min-width:0;overflow:auto;border:1px solid var(--border);border-radius:12px;background:#fff;padding:4px}
+.sk-canvas{display:block;margin:0 auto;touch-action:none;cursor:grab;outline:none}
+.sk-canvas:focus-visible{box-shadow:0 0 0 3px var(--brand)}
+.sk-props{display:grid;gap:8px;align-content:start}
+.sk-props .sk-f input[type=text],.sk-props select{width:100%}
+.sk-chk{display:flex;gap:8px;align-items:center;font-size:14px}
+.sk-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.sk-foot .help{flex:1 1 300px;margin:0}

@@ -37,7 +37,7 @@ export async function uploadPlan(req: Request, env: Env, con: ConRow, url: URL) 
   const type = sniffImage(buf) || fail(400, 'Bitte ein Bild als JPEG, PNG oder WebP hochladen.');
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev) VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (con_id, room_id) DO UPDATE SET image = excluded.image, type = excluded.type, w = excluded.w, h = excluded.h, rev = excluded.rev`)
+      ON CONFLICT (con_id, room_id) DO UPDATE SET image = excluded.image, type = excluded.type, w = excluded.w, h = excluded.h, rev = excluded.rev, sketch = NULL`)
       .bind(con.id, room.id, buf, type, w, h, Date.now()),
     bump(env, con.id),
   ]);
@@ -71,6 +71,46 @@ export async function savePositions(req: Request, env: Env, con: ConRow) {
   });
   await env.DB.batch([...stmts, bump(env, con.id)]);
   return json({ ok: true, room: room.name, placed: list.filter(t => t.x != null && t.y != null).length });
+}
+
+/* ---------- Raumskizze: gezeichneter Plan als Daten (Maße in Metern) ---------- */
+export const SKETCH_MAX_CHARS = 60_000;
+const SHAPES = ['rect', 'square', 'round', 'oval', 'L'], KINDS = ['table', 'box', 'door', 'window', 'text'], CORNERS = ['ne', 'nw', 'se', 'sw'];
+/** Skizze prüfen und auf bekannte Felder kürzen (nie fremde Felder speichern). */
+export function cleanSketch(v: unknown): Record<string, unknown> {
+  const o = (v && typeof v === 'object' ? v : fail(400, 'Ungültige Skizze.')) as Record<string, unknown>;
+  const num = (x: unknown, lo: number, hi: number) => { const n = Number(x); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 100) / 100)) : fail(400, 'Ungültige Zahl in der Skizze.'); };
+  const str = (x: unknown, max: number) => String(x ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
+  const r = (o.room || {}) as Record<string, unknown>;
+  const shape = SHAPES.includes(String(r.shape)) ? String(r.shape) : 'rect';
+  const room = { shape, w: num(r.w, 2, 100), h: num(r.h, 2, 100), corner: CORNERS.includes(String(r.corner)) ? String(r.corner) : 'ne', cutW: num(r.cutW ?? 0, 0, 99), cutH: num(r.cutH ?? 0, 0, 99) };
+  const items = Array.isArray(o.items) ? o.items : [];
+  if (items.length > 300) fail(400, 'Höchstens 300 Teile in einer Skizze.');
+  return { v: 1, room, items: items.map(x => {
+    const i = (x || {}) as Record<string, unknown>, t = KINDS.includes(String(i.t)) ? String(i.t) : fail(400, 'Unbekanntes Teil in der Skizze.');
+    const base = { t, x: num(i.x, -5, 105), y: num(i.y, -5, 105), w: num(i.w, 0.1, 100), h: num(i.h, 0.05, 100) };
+    if (t === 'table') return { ...base, spot: UUID.test(String(i.spot ?? '')) ? String(i.spot) : '', label: str(i.label, 40), round: i.round === true, seats: Math.round(num(i.seats ?? 0, 0, 24)) };
+    if (t === 'box' || t === 'text') return { ...base, label: str(i.label, 60), vertical: i.vertical === true };
+    return { ...base, flip: i.flip === true }; // Tür: Aufschlag zur anderen Seite
+  }) };
+}
+/** GET orga/raumplan/skizze?raum=<id> → {sketch} oder {sketch: null} */
+export async function getSketch(req: Request, env: Env, con: ConRow, url: URL) {
+  await requireOrga(req, env, con);
+  const room = await roomOf(env, con, url.searchParams.get('raum'));
+  const r = await env.DB.prepare('SELECT sketch FROM room_plans WHERE con_id = ? AND room_id = ?').bind(con.id, room.id).first<{ sketch: string | null }>();
+  let sketch = null; try { sketch = r?.sketch ? JSON.parse(r.sketch) : null; } catch { /* kaputt = keine */ }
+  return json({ sketch });
+}
+/** POST orga/raumplan/skizze {raum, sketch}: nach dem Hochladen des daraus gezeichneten Bildes (das Bild löscht eine alte Skizze). */
+export async function saveSketch(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req), room = await roomOf(env, con, b.raum);
+  const text = JSON.stringify(cleanSketch(b.sketch));
+  if (text.length > SKETCH_MAX_CHARS) fail(413, 'Die Skizze ist zu groß.');
+  const r = await env.DB.prepare('UPDATE room_plans SET sketch = ? WHERE con_id = ? AND room_id = ?').bind(text, con.id, room.id).run();
+  if (!r.meta.changes) fail(409, 'Bitte zuerst das Bild der Skizze speichern.');
+  return json({ ok: true, room: room.name });
 }
 
 /** GET raumplan/<raum-id>: das Bild. Mit ?v=<stand> lange zwischenspeicherbar (neuer Stand = neue Adresse). */

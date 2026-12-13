@@ -1,4 +1,4 @@
-import { DEMO_PLAN, DEMO_PLAN_2 } from './raumplan-bild';
+import { DEMO_PLAN, DEMO_PLAN_2, DEMO_SKETCH } from './raumplan-bild';
 import type { Env } from '../env';
 import { gameKey, nameKey } from '../rules';
 import { datePlus, zonedMs } from '../tz';
@@ -172,14 +172,20 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   }
   const roomIds = ROOMS.map(() => id());
   ROOMS.forEach((r, i) => add('INSERT INTO rooms (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)', roomIds[i], C, r, nameKey(r), i === 2 ? 'ruhig' : '', i));
-  // Saal als Grundriss, Kaminzimmer als Foto mit sechs Tischen, Wintergarten ohne Plan.
+  // Saal als Raumskizze (im Editor bearbeitbar), Kaminzimmer als Foto mit sechs Tischen, Wintergarten ohne Plan.
   const SPOT_ROOM: Record<string, string> = { '1': 'Saal', '2': 'Saal', 'Großer Tisch': 'Saal', '3': 'Kaminzimmer', '4': 'Kaminzimmer', '7': 'Kaminzimmer', '8': 'Kaminzimmer', '9': 'Kaminzimmer', '10': 'Kaminzimmer', '5': 'Wintergarten', '6': 'Wintergarten' };
-  const XY: Record<string, [number, number]> = { '1': [0.27, 0.36], '2': [0.27, 0.70], 'Großer Tisch': [0.63, 0.55],
+  // Saal: Mitte der Tische aus der Skizze (wie tableSpot in public/raumskizze.js: Rand 0,6 m um den Raum)
+  const SK_W = DEMO_SKETCH.room.w + 1.2, SK_H = DEMO_SKETCH.room.h + 1.2;
+  const fromSketch = (n: string): [number, number] => { const t = DEMO_SKETCH.items.find(i => i.t === 'table' && i.label === n)!;
+    return [Math.round((t.x + 0.6) / SK_W * 10000) / 10000, Math.round((t.y + 0.6) / SK_H * 10000) / 10000]; };
+  const XY: Record<string, [number, number]> = { '1': fromSketch('1'), '2': fromSketch('2'), 'Großer Tisch': fromSketch('Großer Tisch'),
     '3': [0.42, 0.59], '4': [0.16, 0.44], '7': [0.55, 0.41], '8': [0.34, 0.38], '9': [0.45, 0.355], '10': [0.615, 0.37] };
-  SPOTS.forEach((s, i) => add('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room, x, y) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id(), C, s, nameKey(s),
+  const spotIds = new Map(SPOTS.map(s => [s, id()]));
+  SPOTS.forEach((s, i) => add('INSERT INTO table_spots (id, con_id, name, name_key, hint, sort, room, x, y) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', spotIds.get(s), C, s, nameKey(s),
     s === 'Großer Tisch' ? 'bis 8 Personen' : '', i, SPOT_ROOM[s], XY[s]?.[0] ?? null, XY[s]?.[1] ?? null));
-  add('INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev) VALUES (?, ?, ?, ?, ?, ?, ?)', C, roomIds[0],
-    Uint8Array.from(atob(DEMO_PLAN.b64), c => c.charCodeAt(0)), DEMO_PLAN.type, DEMO_PLAN.w, DEMO_PLAN.h, now);
+  const saalSketch = { ...DEMO_SKETCH, items: DEMO_SKETCH.items.map(i => i.t === 'table' ? { ...i, spot: spotIds.get(i.label!) ?? '' } : i) };
+  add('INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev, sketch) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', C, roomIds[0],
+    Uint8Array.from(atob(DEMO_PLAN.b64), c => c.charCodeAt(0)), DEMO_PLAN.type, DEMO_PLAN.w, DEMO_PLAN.h, now, JSON.stringify(saalSketch));
   add('INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev) VALUES (?, ?, ?, ?, ?, ?, ?)', C, roomIds[1],
     Uint8Array.from(atob(DEMO_PLAN_2.b64), c => c.charCodeAt(0)), DEMO_PLAN_2.type, DEMO_PLAN_2.w, DEMO_PLAN_2.h, now);
   const GAMES: [string, number, number][] = [['Azul', 4, 45], ['Die Burgen von Burgund', 4, 90], ['Flügelschlag', 5, 75], ['Brass: Birmingham', 4, 150], ['Codenames', 8, 30],

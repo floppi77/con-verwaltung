@@ -105,6 +105,17 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     expect(b.con.firstDay <= day(0) && b.con.lastDay >= day(0), 'Tage ' + b.con.firstDay + ' ' + b.con.lastDay).toBe(true);
     expect(b.tables.length).toBeGreaterThan(15);
     expect(b.spots.length).toBe(11);
+    // Saal als Raumskizze mit senkrechtem Spieleregal; Tische der Skizze gehören zu den Tischen der Pinnwand
+    const saalId = b.rooms.find((r: any) => r.name === 'Saal').id;
+    expect(b.rooms.find((r: any) => r.name === 'Saal').planSketch).toBe(1);
+    const sk = JSON.parse((await DB().prepare('SELECT sketch FROM room_plans WHERE room_id = ?').bind(saalId).first<{ sketch: string }>())!.sketch);
+    expect(sk.items.find((i: any) => i.label === 'Spieleregal')).toMatchObject({ t: 'box', vertical: true });
+    expect(sk.items.filter((i: any) => i.t === 'table').map((i: any) => b.spots.find((s: any) => s.id === i.spot)?.name)).toEqual(['1', '2', 'Großer Tisch']);
+    expect(sk.items.filter((i: any) => i.t === 'door').length + sk.items.filter((i: any) => i.t === 'window').length).toBe(4);
+    // zeichnen ja, speichern nein (Demo-Sperre): Skizze lesen geht, speichern nicht
+    expect((await call('c/demo/orga/raumplan/skizze?raum=' + saalId, undefined, vis)).data.sketch.room.w).toBe(12);
+    const save = await call('c/demo/orga/raumplan/skizze', { raum: saalId, sketch: sk }, vis);
+    expect(save.status).toBe(403); expect(save.data.error).toMatch(/Demo/);
     expect(b.tables.some((t: any) => t.spot), 'spot').toBe(true);
     expect(b.tables.some((t: any) => t.multiDay), 'dauer').toBe(true);
     const g = (await call('c/demo/games')).data;

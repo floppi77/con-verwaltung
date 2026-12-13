@@ -1,5 +1,6 @@
 // Raumplan (Verwaltung › Pinnwand › Spielräume & Tische, je Raum; für Fortgeschrittene): Bild hochladen, Tische darauf platzieren.
 // Server: src/module/pinnwand/raumplan.ts. Das Bild verkleinert der Browser vorher (höchstens 1600 Pixel, WebP bzw. JPEG).
+import { sketchButton } from './verwaltung-raumskizze.js';
 const MAX_SIDE = 1600, MAX_BYTES = 1_500_000;
 
 /** Bilddatei → verkleinertes WebP/JPEG (neu gezeichnet: Ortsangaben und andere Metadaten aus Fotos fallen dabei weg). */
@@ -35,7 +36,10 @@ export function planEditor(k, room) {
     await reload(); toast('Raumplan für „' + r.name + '“ gespeichert.');
   }));
   const intro = help('Für Fortgeschrittene: ein Bild des Raums (Foto, Skizze oder Grundriss), darauf die Tische dieses Raums. Die Pinnwand zeigt ihn in der Raumübersicht; ohne Plan bleiben die Kacheln.');
-  if (!r.planRev) return el('div', { class: 'rp' }, el('h4', { class: 'sub-h', text: 'Raumplan' }), intro, el('div', { class: 'actions' }, pick, file));
+  const sketchBtn = sketchButton(k, r, spots);
+  if (!r.planRev) return el('div', { class: 'rp' }, el('h4', { class: 'sub-h', text: 'Raumplan' }), intro,
+    help('Kein Bild zur Hand? „Skizze zeichnen“ schlägt eine Skizze aus den Tischen des Raums vor – mit Stühlen, Türen und Fenstern zum Anpassen.'),
+    el('div', { class: 'actions' }, sketchBtn, pick, file));
 
   const pos = state.pos, label = n => /^\d/.test(n) ? 'Tisch ' + n : n;
   const wrap = el('div', { class: 'rp-plan', style: 'aspect-ratio:' + r.planW + '/' + r.planH });
@@ -95,5 +99,5 @@ export function planEditor(k, room) {
     spots.length ? null : help('Diesem Raum ist noch kein Tisch zugeordnet (Tischliste unten, „Raum“ je Tisch).'),
     chips, hint, wrap,
     unplaced && spots.length ? help(unplaced === 1 ? '1 Tisch steht noch nicht auf dem Plan – er erscheint auf der Pinnwand unter dem Plan.' : unplaced + ' Tische stehen noch nicht auf dem Plan – sie erscheinen auf der Pinnwand unter dem Plan.') : null,
-    el('div', { class: 'actions' }, save, pick, del, file));
+    el('div', { class: 'actions' }, save, sketchButton(k, r, spots), pick, del, file));
 }

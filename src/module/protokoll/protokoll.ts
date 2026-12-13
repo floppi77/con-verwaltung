@@ -144,7 +144,7 @@ const CON_RULES: Rule[] = [
   { re: /^orga\/module$/, area: 'Module', action: 'Module geändert', undo: 'con' },
   { re: /^orga\/rooms$/, area: 'Pinnwand', action: 'Raumliste gespeichert', undo: 'places' },
   { re: /^orga\/tische$/, area: 'Pinnwand', action: 'Tischliste gespeichert', undo: 'places' },
-  { re: /^orga\/raumplan\/(bild|loeschen|plaetze)$/, area: 'Pinnwand', action: c => ({ bild: 'Raumplan hochgeladen', loeschen: 'Raumplan gelöscht', plaetze: 'Tische auf dem Raumplan platziert' } as Record<string, string>)[c.m[1]]
+  { re: /^orga\/raumplan\/(bild|loeschen|plaetze|skizze)$/, area: 'Pinnwand', action: c => ({ bild: 'Raumplan hochgeladen', loeschen: 'Raumplan gelöscht', plaetze: 'Tische auf dem Raumplan platziert', skizze: 'Raumskizze gespeichert' } as Record<string, string>)[c.m[1]]
     + (c.res?.room ? ': ' + quote(c.res.room) : '') },
   { re: /^orga\/messages\/delete$/, area: 'Pinnwand', action: 'Mitteilung gelöscht' },
   { re: /^orga\/messages$/, area: 'Pinnwand', action: c => 'Mitteilung ' + (c.b.id ? 'geändert' : 'veröffentlicht'), detail: c => c.b.title ? quote(c.b.title) : '' },

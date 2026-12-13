@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.57.0 – Dezember 2026
+
+- **Raumskizze zeichnen** (Verwaltung › Pinnwand › Spielräume & Tische › Raum antippen, Schalter „Raumpläne“ an): Statt ein Bild hochzuladen, zeichnet man den Raum direkt in der Verwaltung. Raumform Rechteck, Quadrat, rund, oval oder L-Form (mit frei wählbarer Ecke und Aussparung), Maße in Metern. Tische des Raums einzeichnen, Plätze wählen – die Stühle erscheinen von selbst, eckig oder rund. Dazu Rechtecke mit eigener Beschriftung (auch senkrecht, von unten nach oben – z. B. ein Spieleregal), Türen mit Aufschlag, Fenster und freie Texte. Teile per Antippen und Ziehen verschieben, mit den Pfeiltasten fein (mit Umschalt in größeren Schritten), „Drehen“ und „Entfernen“. „Skizze zeichnen“ schlägt beim ersten Öffnen eine fertige Skizze aus den Tischen des Raums vor (Tische mit „bis 8 Personen“ werden größer); „Neu vorschlagen“ fängt noch einmal an. Beim Speichern wird daraus das Bild des Raumplans, und die Tische stehen auf der Pinnwand gleich an ihrer Stelle. Die Skizze bleibt bearbeitbar; ein hochgeladenes Bild ersetzt sie (nach Rückfrage auch umgekehrt). Beim Kopieren einer Con kommt die Skizze mit (Migration 0051).
+- **Programmpunkte zwischen den Tischen:** In der Tischübersicht der Pinnwand stehen die Programmpunkte des Tages als kleine Banner zur passenden Uhrzeit (z. B. „20:00 Kneipenquiz · Wintergarten“). Antippen öffnet Zeit, Ort und Beschreibung.
+- **Demo zum Durchprobieren:** Der Demo-Saal ist jetzt eine Raumskizze mit senkrecht beschriftetem Spieleregal, Theke, Tür und Fenstern – im Editor sofort bearbeitbar (Speichern ist in der Demo gesperrt). Wer die Demo als Admin öffnet, spielt als „Demo-Admin“ gleich mit: drei eigene Tische (einer mit Tisch-Chat), Plätze an fremden Tischen, ein Wartelistenplatz, eine Suche „So 13–18 Uhr, Worker Placement, mittel, mit Regelerklärung“ mit passenden Tischen, Merkliste, Spielenachrichten (neue Partien und frei gewordene Plätze, Erinnerung 30 Minuten vorher), eine Einladung und eine Direktnachricht. Bereits angereiste Personen sind als angekommen eingecheckt.
+- **Einrichtung:** Der Einrichtungscode wird schon im ersten Schritt geprüft – ein Tippfehler fällt sofort auf, nicht erst am Ende.
+
 ## 0.56.2 – Dezember 2026
 
 - **Raumübersicht:** Mehrere Raumpläne stehen vollständig untereinander. Eng benachbarte Tischmarkierungen werden bei Bedarf mit einer Linie zum Tisch versetzt. Im Foto des Demo-Kaminzimmers sind alle sechs Tische markiert (3, 4, 7, 8, 9 und 10).

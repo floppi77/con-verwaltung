@@ -51,7 +51,7 @@ export async function buildBoard(env: Env, con: ConRow) {
                       WHERE con_id = ? AND table_id IS NOT NULL AND action IN (${SHOWN.map(() => '?').join(',')})) WHERE rn <= 10 ORDER BY table_id, at_ms DESC`)
       .bind(con.id, ...SHOWN),
     // Raumplan: nur Stand und Größe (das Bild selbst kommt einzeln über GET raumplan/<id>?v=<stand>)
-    env.DB.prepare(`SELECT r.id, r.name, r.hint, p.rev AS planRev, p.w AS planW, p.h AS planH FROM rooms r LEFT JOIN room_plans p ON p.con_id = r.con_id AND p.room_id = r.id
+    env.DB.prepare(`SELECT r.id, r.name, r.hint, p.rev AS planRev, p.w AS planW, p.h AS planH, (p.sketch IS NOT NULL) AS planSketch FROM rooms r LEFT JOIN room_plans p ON p.con_id = r.con_id AND p.room_id = r.id
       WHERE r.con_id = ? ORDER BY r.sort, r.name`).bind(con.id),
     env.DB.prepare('SELECT id, name, hint, room, x, y FROM table_spots WHERE con_id = ? ORDER BY sort, name').bind(con.id),
     // Stempel für Flohmarkt-Nachrichten: Ändert er sich, fragt die App ihr Postfach ab (sonst nicht).

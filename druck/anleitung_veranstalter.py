@@ -205,7 +205,7 @@ def build():
         'Dort wählt jede Person auch Push bei neuem Tisch oder freiem Platz mit einem <b>Favoriten</b> (Stern am Spielnamen) und eine <b>Erinnerung</b> vor eigenen Partien. '
         'Ohne Netz zeigt die Pinnwand Plan und Infos mit dem letzten Stand.',
         'Mit Tischliste zeigt <b>„Räume“</b> je Raum, welcher Tisch wann frei ist; jeder Tisch hat eine eigene Ansicht, '
-        'auch als <b>Tischaufsteller</b> mit QR-Code (Verwaltung › Aushang &amp; Orga-Hinweise). Für Fortgeschrittene: <b>Raumpläne</b> – ein Bild je Raum, darauf die Tische (Spielräume &amp; Tische, Raum antippen). '
+        'auch als <b>Tischaufsteller</b> mit QR-Code (Verwaltung › Aushang &amp; Orga-Hinweise). Für Fortgeschrittene: <b>Raumpläne</b> – ein Bild oder eine selbst gezeichnete Raumskizze je Raum, darauf die Tische (Spielräume &amp; Tische, Raum antippen). '
         'Unter <b>„Runde suchen“</b> sagt man, wann man Zeit hat; die Pinnwand zeigt passende Tische, und wer einen Tisch eröffnet hat, lädt Suchende ein.',
     ])
     # ---------- Bilder ----------

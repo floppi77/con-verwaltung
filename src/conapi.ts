@@ -18,7 +18,7 @@ import { subscribe, testPush, unsubscribe } from './module/pinnwand/push';
 import { getNotifyPrefs, setNotifyPrefs } from './module/pinnwand/benachrichtigungen';
 import { endSeek, inviteSeekers, saveSeek } from './module/spielpartner/runde';
 import { historyList, historyRestore } from './module/protokoll/protokoll';
-import { deletePlan, planImage, savePositions, uploadPlan } from './module/pinnwand/raumplan';
+import { deletePlan, getSketch, planImage, savePositions, saveSketch, uploadPlan } from './module/pinnwand/raumplan';
 import { confirmReset, requestReset, setEmail } from './mail';
 import { libraryDelete, libraryList, libraryReset, librarySave } from './module/rezepte/recipes';
 import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOverview, cookingSaveRecipe, cookingTeamPeople } from './module/selbstversorger/cooking';
@@ -65,6 +65,8 @@ const plain: Record<string, H> = {
   'POST orga/raumplan/bild': uploadPlan,
   'POST orga/raumplan/loeschen': deletePlan,
   'POST orga/raumplan/plaetze': savePositions,
+  'POST orga/raumplan/skizze': saveSketch,
+  'GET orga/raumplan/skizze': getSketch,
   'POST orga/settings': saveSettings,
   'GET orga/aushang': printContact,
   'GET orga/kennzahlen': conStats,
