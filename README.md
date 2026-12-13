@@ -122,6 +122,8 @@ Danach die angezeigte Adresse öffnen und mit dem Einrichtungscode Benutzername,
 - **Programm und „Mein Plan“:** Die Orga trägt Programmpunkte ein (Begrüßung, Turnier, Quiz – mit Tag, Zeit und Raum); sie stehen in den Infos. Unter „Mein Plan“ sieht jede Person ihre Partien, Wartelistenplätze, Mahlzeiten und das Programm als Zeitleiste mit „Als Nächstes“, dazu eigene Termine, die nur auf dem Gerät bleiben. Der ganze Plan lässt sich als **Kalender abonnieren** und aktualisiert sich im Handy-Kalender selbst.
 - **Favoriten und Erinnerungen:** Ein Stern am Spielnamen merkt das Spiel („Will ich spielen“ bzw. Wunschspiel). Auf Wunsch kommt eine Push-Nachricht bei einem neuen Tisch oder freien Platz mit einem Favoriten und eine Erinnerung 30 oder 60 Minuten vor den eigenen Partien.
 - **Offline:** Ohne Netz zeigt die Pinnwand den eigenen Plan und die Infos mit dem letzten Stand.
+- **Raumübersicht und Tischaufsteller:** Unter „Räume“ zeigt die Pinnwand je Raum die Tische als Kacheln (frei, Plätze frei, voll) und blättert per Zeitregler durch den Tag. Jeder Tisch hat eine eigene Ansicht (`?tisch=…`) mit „Tisch hier eröffnen“; dazu gibt es Tischaufsteller mit QR-Code zum Drucken (A6, zwei je A4). Tische lassen sich einem Raum zuordnen.
+- **Spielpartner finden** (Modul): „Ich suche eine Runde“ mit Zeit, Spielarten, Schwierigkeit und Regelerklärung; die Pinnwand schlägt passende Tische vor, wer einen Tisch eröffnet hat, lädt Suchende ein.
 - **Überschneidungen auf der Pinnwand:** Beim Mitspielen und Tisch eröffnen warnt die Pinnwand, wenn man zur selben Zeit schon spielt (Knopf „Trotzdem mitspielen“), auf einer Warteliste steht oder Essenszeit ist (abschaltbar im Gerät). Gerechnet wird mit Beginn und Dauer der Tische.
 - **Platzhalter mit Vorschau:** Antippen zeigt Wert, Zielfeld und Stelle im Text, erst dann übernehmen (oder „direkt einfügen“).
 - **Datenauskunft (Art. 15 DSGVO)** an jeder Anmeldung (nur Admins): alle gespeicherten Daten der Person als Mail – erst Vorschau, dann verschicken.
@@ -200,6 +202,8 @@ Notes: via the button the database is not pinned to the EU (Cloudflare picks the
 - **Programme and “My plan”:** organisers add programme items (welcome, tournament, quiz); everyone sees their games, waiting list places, meals and the programme as a timeline, adds own appointments (kept on the device only) and can subscribe to it all in their phone calendar.
 - **Favourites and reminders:** a star next to a game marks it (“I want to play” or a wished-for game). Optional push messages for a new table or a free place with a favourite, and a reminder 30 or 60 minutes before your own games.
 - **Offline:** without a connection the board still shows your plan and the information as last loaded.
+- **Room overview and table tents:** under “Rooms” the board shows each room's tables as tiles (free, places free, full) with a time slider. Every table has its own view (`?tisch=…`) with “Open a table here”, plus printable table tents with a QR code (A6, two per A4). Tables can be assigned to a room.
+- **Find players** (module): “I'm looking for a game” with time, kinds of game, difficulty and rules explanation; the board suggests matching tables, and table hosts invite people who are looking.
 
 ### Licence
 
