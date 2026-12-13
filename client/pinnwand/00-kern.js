@@ -127,7 +127,7 @@
   const whereOf = t => [t.raum ? roomLabel(t.raum) : '', t.tisch ? spotLabel(t.tisch) : '', ...EXTRAS.map(k => t[k] ? ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k] : '')].filter(Boolean).join(' · ');
   function applyFields(f){
     if (f && typeof f === 'object') FIELDS = { ...FIELDS, ...f };
-    $('raum-f').hidden = !FIELDS.room; $('tisch-f').hidden = !FIELDS.spot; $('beschreibung-f').hidden = !FIELDS.description; syncMulti();
+    $('raum-f').hidden = !FIELDS.room; $('tisch-f').hidden = !FIELDS.spot; syncRoomsChip(); $('beschreibung-f').hidden = !FIELDS.description; syncMulti();
     EXTRAS.forEach(k => { const x = FIELDS[k] || OFF; $(k + '-f').hidden = !x.on; $(k + '-l').textContent = x.label || 'Feld'; $(k + '-opt').hidden = !!x.required; });
   }
   let conOver = false, eventInfo = null, statsAutoOpened = false;
@@ -946,7 +946,7 @@
       setTimeout(() => { checkReminders(); checkCalChanges(); }, 0);
       $('status').classList.remove('stale');
       if (first && !userPickedDay && !todayKey) { const k = dayKeys.find(k => data.some(t => t.tag === k)); if (k) active = k; }
-      if (json !== lastJson || first) { if (!first) planBoardChanged(); lastJson = json; tables = data; lunch = lun; updateGameList(); if (!anyOpen()) render(); else { pendingRender = true; if ($('groupmodal').open) renderGroups(); } }
+      if (json !== lastJson || first) { if (!first) planBoardChanged(); lastJson = json; tables = data; lunch = lun; updateGameList(); roomsBoardChanged(); if (!anyOpen()) render(); else { pendingRender = true; if ($('groupmodal').open) renderGroups(); } }
       if (archiveMode && !archiveLoading) loadArchive();
       if (paramsDone) syncAddress(); // erst nach Übernahme der neuen Daten
       syncOffBar(null); syncPins(); syncPush(); loadFavs().then(ch => { if (ch && !anyOpen()) render(); });
@@ -2156,7 +2156,7 @@
   // im Orga-Modus in der Adresse, damit „Zum Home-Bildschirm“ (eigener Speicher auf dem iPhone) den Orga-Modus mitnimmt.
   // Tische (Liste der Orga; ohne Liste freier Text). Belegt = gleicher Tag, Zeiten überschneiden sich.
   let SPOTS = [];
-  function setSpots(list){ if (Array.isArray(list)) { SPOTS = list; fillSpots(); } }
+  function setSpots(list){ if (Array.isArray(list)) { SPOTS = list; fillSpots(); roomsBoardChanged(); } }
   function fillSpots(keep){
     const sel = $('tisch'), txt = $('tisch-txt'), cur0 = keep !== undefined ? keep : (SPOTS.length ? sel.value : txt.value);
     sel.hidden = !SPOTS.length; txt.hidden = !!SPOTS.length; $('tisch-help').hidden = !SPOTS.length;

@@ -62,7 +62,7 @@ it('Tischliste: Feld „Tisch“ an/aus, Auswahl aus der Liste, belegt, Umbenenn
   expect((await call(C + 'orga/settings', { ...base, tableFields: { spot: true } }, T)).status).toBe(200);
   const b = (await call(C + 'board')).data;
   expect(b.con.tableFields.spot).toBe(true);
-  expect(b.spots).toEqual([{ name: '1', hint: '', room: '' }, { name: '2', hint: 'groß', room: '' }]);
+  expect(b.spots.map(({ id, ...s }: any) => s)).toEqual([{ name: '1', hint: '', room: '' }, { name: '2', hint: 'groß', room: '' }]);
   // Nur Tische aus der Liste; leer = noch offen
   expect((await call(C + 'tables', { ...t, game: 'Tzolkin', spot: '9' }, { person: anna })).data.error).toMatch(/Tisch aus der Liste/);
   const r1 = await call(C + 'tables', { ...t, game: 'Tzolkin', spot: '1' }, { person: anna });
@@ -105,6 +105,14 @@ it('Raum je Tisch (0.54): Tisch nur im eigenen Raum, leer = jeder Raum, Raum umb
   expect((await call(C + 'orga/tische', { spots: [{ name: 'X', room: 'Dachboden' }, ...prev] }, T)).data.error).toMatch(/Raumliste/);
   let spots = (await call(C + 'board')).data.spots;
   expect(spots.slice(0, 3).map((s: any) => [s.name, s.room])).toEqual([['S1', 'Saal'], ['K1', 'Keller'], ['Frei', '']]);
+  // IDs bleiben beim Umsortieren und Umbenennen (Tischlinks mit QR-Code)
+  const idOf = (l: any[], n: string) => l.find((s: any) => s.name === n).id;
+  const k1 = idOf(spots, 'K1');
+  await call(C + 'orga/tische', { spots: [{ name: 'K1' }, { name: 'S1' }, { name: 'Frei' }, ...prev] }, T);
+  expect(idOf((await call(C + 'board')).data.spots, 'K1')).toBe(k1);
+  await call(C + 'orga/tische', { spots: [{ name: 'K-1', from: 'K1' }, { name: 'S1' }, { name: 'Frei' }, ...prev] }, T);
+  expect(idOf((await call(C + 'board')).data.spots, 'K-1')).toBe(k1);
+  await call(C + 'orga/tische', { spots: [{ name: 'S1' }, { name: 'K1', from: 'K-1' }, { name: 'Frei' }, ...prev] }, T);
   // Speichern ohne Raum-Angabe (ältere Verwaltung) behält den Raum
   await call(C + 'orga/tische', { spots: [{ name: 'S1' }, { name: 'K1' }, { name: 'Frei', hint: 'rund' }, ...prev] }, T);
   spots = (await call(C + 'board')).data.spots;
@@ -127,4 +135,14 @@ it('Raum je Tisch (0.54): Tisch nur im eigenen Raum, leer = jeder Raum, Raum umb
   await call(C + 'orga/tische', { spots: [{ name: 'S1', room: 'Saal' }, { name: 'K1', room: 'Keller' }, { name: 'Frei' }, ...prev] }, T);
   await call(C + 'orga/settings', { ...base, tableFields: { room: false, spot: true } }, T);
   expect(await ok(call(C + 'tables', { ...t, clock: '16:00', spot: 'K1' }, { person: bea }))).toBe(201);
+});
+
+it('Tischaufsteller: mehrere QR-Codes auf einmal (nur Orga, höchstens 200)', async () => {
+  const C = 'c/tische/', T = { token: admin };
+  expect((await call(C + 'orga/qr', { texts: ['https://example.com/c/tische?tisch=a'] })).status).toBe(401);
+  const r = await call(C + 'orga/qr', { texts: ['https://example.com/c/tische?tisch=a', 'https://example.com/c/tische?tisch=b'] }, T);
+  expect(r.data.svgs).toHaveLength(2);
+  expect(r.data.svgs[0]).toMatch(/^<svg/);
+  expect((await call(C + 'orga/qr', { texts: ['javascript:alert(1)'] }, T)).status).toBe(400);
+  expect((await call(C + 'orga/qr', { texts: Array(201).fill('https://example.com/x') }, T)).status).toBe(400);
 });

@@ -4,6 +4,9 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 ## 0.54.0 – Dezember 2026
 
+- **Raumübersicht** (Pinnwand › „Räume“, nur mit Tischliste): je Raum die Tische als Kacheln – grün frei, gelb Partie mit freien Plätzen, grau voll. Tag wählen und mit −30/+30 durch die Uhrzeit blättern; „Jetzt“ springt auf die aktuelle Zeit. Tische ohne festen Raum stehen gesammelt darunter, ohne Feld „Raum“ alle zusammen.
+- **Tischansicht:** Antippen einer Kachel – oder der Link `/c/<con>?tisch=…` – zeigt, was an diesem Tisch läuft und als Nächstes kommt, mit „Ansehen“ und „Tisch hier eröffnen“ (Tag, Uhrzeit, Raum und Tisch sind schon gewählt). Die Tisch-Links bleiben beim Umsortieren und Umbenennen gültig.
+- **Tischaufsteller** (Verwaltung › Aushang & Orga-Hinweise, nur mit Tischliste): je Tisch ein A6-Aufsteller zum Falten, zwei je A4-Blatt, mit Tischname, Raum, Con-Farben und QR-Code zur Tischansicht – alle Tische, alle eines Raums oder einzeln.
 - **Raum je Tisch:** Unter Spielräume & Tische › Tischliste bekommt jeder Tisch einen Raum (leer = jeder Raum). Beim Tisch eröffnen stehen nur die Tische des gewählten Raums zur Auswahl; umbenannte oder gelöschte Räume nehmen ihre Tische mit. Ist das Feld „Raum“ ausgeschaltet, gibt es keine Raumzuordnung. Bestehende Tische, an denen bisher nur in einem Raum gespielt wurde, kommen automatisch in diesen Raum (Migration 0045).
 - **Aushang** (Pinnwand nur für Angemeldete): Der Kasten „Einmal anmelden – angemeldet bleiben“ und „Keine Zugangs-Mail?“ fallen weg – der Aushang hängt auf der Con, die Anmeldung ist dann längst vorbei. So bleibt mehr Platz.
 

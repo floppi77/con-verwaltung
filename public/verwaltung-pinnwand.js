@@ -1,7 +1,7 @@
 // Verwaltungsseite, Teil Pinnwand (Phase 9e): die bisherigen Einstellungsfenster der Pinnwand
 // – Zeitraum, Name & Aussehen, Essensplan, Spielräume & Tische, Personen & PINs, Mitteilungen, Essensabfragen, Aushang,
 // für den Admin Orga-Links und „Daten nach der Con“. Helfer kommen von verwaltung.js (k).
-import { aushang, orgaHinweise, themeColors } from './verwaltung-druck.js';
+import { aushang, orgaHinweise, themeColors, tischAufsteller } from './verwaltung-druck.js';
 import { statsView } from './kennzahlen.js';
 import { problems, textEditor } from './textbausteine.js';
 import { ALLERGEN_NOTE, recipeLibrary, scaleNote } from './verwaltung-rezepte.js';
@@ -1181,7 +1181,7 @@ export function pinSections(k) {
   }
 
   /* ---------- Aushang und Orga-Hinweise (Druck / PDF) ---------- */
-  const druck = { kontakt: '', withKey: false, keyLabel: 'Ausdruck Orga-Hinweise', loaded: false };
+  const druck = { kontakt: '', withKey: false, keyLabel: 'Ausdruck Orga-Hinweise', loaded: false, spots: '' };
   async function openPrint(kind, b) {
     const w = window.open('', '_blank'); // sofort öffnen (sonst blockiert Safari das Fenster nach dem Laden)
     if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.', 6000); return; }
@@ -1191,7 +1191,15 @@ export function pinSections(k) {
       const con = board.con, url = location.origin + '/c/' + SLUG;
       const c = await themeColors(SLUG);
       const logo = con.logoUrl ? (/^https?:/.test(con.logoUrl) ? con.logoUrl : location.origin + con.logoUrl) : location.origin + themeIcon(con.theme);
-      if (kind === 'aushang') {
+      if (kind === 'tische') {
+        // Auswahl: alle, alle eines Raums (r:<Raum>) oder ein Tisch (s:<id>)
+        const all = board.spots || [], pick = druck.spots;
+        const roomsOn = cd().tableFields.room !== false;
+        const list = pick.startsWith('r:') ? all.filter(s => s.room === pick.slice(2)) : pick.startsWith('s:') ? all.filter(s => s.id === pick.slice(2)) : all;
+        if (!list.length) throw new Error('Keine Tische ausgewählt.');
+        const svgs = (await api('orga/qr', { texts: list.map(s => url + '?tisch=' + encodeURIComponent(s.id)) })).svgs;
+        tischAufsteller(w, { conName: con.name, logo, c, spots: list.map((s, i) => ({ label: /^\d/.test(s.name) ? 'Tisch ' + s.name : s.name, room: roomsOn ? s.room || '' : '', qr: svgs[i] })) });
+      } else if (kind === 'aushang') {
         const qr = (await api('orga/qr', { text: url })).svg;
         aushang(w, { con, url, logo, qr, kontakt: druck.kontakt.trim(), c });
       } else {
@@ -1216,6 +1224,21 @@ export function pinSections(k) {
     const a = btn('Aushang öffnen', 'btn-primary', () => openPrint('aushang', a));
     const o = btn('Orga-Hinweise öffnen', 'btn-primary', () => openPrint('orga', o));
     const label = input({ max: 40, value: druck.keyLabel, label: 'Bezeichnung des Orga-Links' });
+    // Tischaufsteller nur mit Tischliste (Feld „Tisch“ an)
+    const spots = cd().tableFields.spot === true ? (board.spots || []) : [];
+    let tents = null;
+    if (spots.length) {
+      const rooms = cd().tableFields.room !== false ? [...new Set(spots.map(s => s.room).filter(Boolean))] : [];
+      const pick = el('select', { 'aria-label': 'Welche Tische' }, new Option('Alle Tische (' + spots.length + ')', ''),
+        ...rooms.map(r => new Option('Alle im Raum ' + r, 'r:' + r)), ...spots.map(s => new Option(/^\d/.test(s.name) ? 'Tisch ' + s.name : s.name, 's:' + s.id)));
+      pick.value = druck.spots; pick.addEventListener('change', () => { druck.spots = pick.value; });
+      const t = btn('Tischaufsteller öffnen', 'btn-primary', () => openPrint('tische', t));
+      tents = el('div', { class: 'card vw-sec' },
+        el('h3', { text: 'Tischaufsteller' }),
+        help('Je Tisch ein Aufsteller (A6, zwei je A4-Blatt) mit Tischname, Raum und QR-Code. Wer ihn scannt, sieht, was an diesem Tisch läuft und als Nächstes kommt – mit „Mitspielen“ oder „Tisch hier eröffnen“.'),
+        field('Welche Tische', pick),
+        el('div', { class: 'actions' }, t));
+    }
     label.addEventListener('input', () => { druck.keyLabel = label.value; });
     return el('div', { class: 'vw-sec' },
       help('Beide öffnen eine Druckansicht im Format A4 mit dem Farbschema und Logo der Con. Dort „Drucken“ wählen – oder „Als PDF sichern“ (PC, iPad, Handy). Fehlen die Farben, im Druckdialog „Hintergrundgrafiken“ einschalten.'),
@@ -1224,6 +1247,7 @@ export function pinSections(k) {
         help('Eine Seite zum Aufhängen: QR-Code zur Pinnwand, so funktioniert’s, PIN-Tipp und Hilfe bei Problemen.'),
         field('Ansprechpersonen für die Fußzeile', kontakt, '„Fragen oder Probleme? Sprich … an.“ Leer = „die Orga“.', 'optional'),
         el('div', { class: 'actions' }, a)),
+      tents,
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Orga-Hinweise' }),
         help('Für Helfer: Zugang, was die Verwaltung kann, was im Orga-Modus am Tisch geht, häufige Fälle.'),

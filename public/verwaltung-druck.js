@@ -289,3 +289,36 @@ export function nameBadges(w, o) {
     pages.map(pg => '<div class="sheet">' + pg.map(badge).join('') + '</div>').join('') + '<script>' + BADGE_FIT + '</script></body></html>');
   w.document.close(); w.focus();
 }
+
+/** Tischaufsteller: je Tisch ein A6-Aufsteller zum Falten (zwei je A4 quer), Tischname, Raum, QR-Code zur Tischansicht. */
+export function tischAufsteller(w, o) {
+  const { conName, logo, c, spots } = o;
+  const face = s => '<div class="face"><div class="top"><img src="' + esc(logo) + '" alt=""><span>' + esc(conName) + '</span></div>' +
+    '<div class="mid"><div class="who"><div class="nr">' + esc(s.label) + '</div>' + (s.room ? '<div class="room">' + esc(s.room) + '</div>' : '') +
+    '<p>Scannen: Wer spielt hier? Mitspielen oder Tisch eröffnen.</p></div><div class="qr">' + s.qr + '</div></div></div>';
+  const tent = s => '<div class="tent"><div class="half up">' + face(s) + '</div><div class="half">' + face(s) + '</div></div>';
+  const pages = [];
+  for (let i = 0; i < spots.length; i += 2) pages.push(spots.slice(i, i + 2));
+  const extra = `@page{size:A4 landscape;margin:0}
+.sheet{width:297mm;height:209mm;margin:12px auto;background:#fff;display:grid;grid-template-columns:148.5mm 148.5mm;box-shadow:0 2px 12px rgb(0 0 0/.2);break-after:page;overflow:hidden}
+.tent{display:grid;grid-template-rows:104.5mm 104.5mm;border-right:.3mm dashed #bbb}
+.tent:last-child{border-right:0}
+.half{position:relative;overflow:hidden}
+.half.up{transform:rotate(180deg);border-bottom:.3mm dashed #888}
+.face{position:absolute;inset:6mm 7mm;display:flex;flex-direction:column;border:1.2pt solid ${c.soft};border-radius:4mm;overflow:hidden}
+.face .top{height:13mm;background:${c.brand};color:#fff;display:flex;align-items:center;gap:3mm;padding:0 5mm;font-weight:700;font-size:11pt}
+.face .top img{width:8mm;height:8mm;border-radius:50%;background:#fff;padding:.4mm;object-fit:contain}
+.face .mid{flex:1;display:flex;align-items:center;gap:5mm;padding:3mm 5mm}
+.face .who{flex:1;min-width:0}
+.face .nr{font-size:34pt;font-weight:900;line-height:1.05;color:#17231c;overflow-wrap:anywhere}
+.face .room{margin-top:1.5mm;font-size:14pt;font-weight:700;color:${c.ink}}
+.face p{margin:3mm 0 0;font-size:9.5pt;color:#5b6a60}
+.face .qr{width:46mm;height:46mm;flex:none;padding:2mm;background:#fff;border:0}
+.face .qr svg{display:block;width:100%;height:100%}
+@media print{.sheet{margin:0;box-shadow:none}.sheet:last-child{break-after:auto}}`;
+  w.document.open();
+  w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(conName) + ' – Tischaufsteller</title><style>' + css(c) + extra + '</style></head><body>' +
+    '<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>' + spots.length + ' Tischaufsteller · A4 quer, je Blatt zwei. An der gestrichelten Linie in der Mitte schneiden, dann jede Hälfte an der Linie falten. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>' +
+    pages.map(pg => '<div class="sheet">' + pg.map(tent).join('') + '</div>').join('') + '</body></html>');
+  w.document.close(); w.focus();
+}

@@ -36,8 +36,16 @@ const ended = (con: ConRow) => Date.now() >= range(con).endMs;
 /** Orga: QR-Code als SVG für die Druckansichten (Aushang, Orga-Hinweise). Per POST, damit Orga-Links nicht in Adressen landen. */
 export async function qrCode(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).orga) fail(401, 'Nur für die Orga.');
-  const text = String((await readBody(req)).text ?? '');
-  if (!/^https:\/\/\S{1,200}$/.test(text) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/\S{1,180}$/.test(text)) fail(400, 'Nur Adressen (https://…) bis 200 Zeichen.');
+  const b = await readBody(req);
+  const ok = (text: string) => /^https:\/\/\S{1,200}$/.test(text) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/\S{1,180}$/.test(text);
+  // Mehrere auf einmal (Tischaufsteller, bis 200 Tische)
+  if (Array.isArray(b.texts)) {
+    const texts = b.texts.map(t => String(t ?? ''));
+    if (texts.length > 200 || !texts.every(ok)) fail(400, 'Nur Adressen (https://…) bis 200 Zeichen, höchstens 200 auf einmal.');
+    return json({ svgs: texts.map(t => qrSvg(t, 'QR-Code')) });
+  }
+  const text = String(b.text ?? '');
+  if (!ok(text)) fail(400, 'Nur Adressen (https://…) bis 200 Zeichen.');
   return json({ svg: qrSvg(text, 'QR-Code') });
 }
 

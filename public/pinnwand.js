@@ -132,7 +132,7 @@
   const whereOf = t => [t.raum ? roomLabel(t.raum) : '', t.tisch ? spotLabel(t.tisch) : '', ...EXTRAS.map(k => t[k] ? ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k] : '')].filter(Boolean).join(' · ');
   function applyFields(f){
     if (f && typeof f === 'object') FIELDS = { ...FIELDS, ...f };
-    $('raum-f').hidden = !FIELDS.room; $('tisch-f').hidden = !FIELDS.spot; $('beschreibung-f').hidden = !FIELDS.description; syncMulti();
+    $('raum-f').hidden = !FIELDS.room; $('tisch-f').hidden = !FIELDS.spot; syncRoomsChip(); $('beschreibung-f').hidden = !FIELDS.description; syncMulti();
     EXTRAS.forEach(k => { const x = FIELDS[k] || OFF; $(k + '-f').hidden = !x.on; $(k + '-l').textContent = x.label || 'Feld'; $(k + '-opt').hidden = !!x.required; });
   }
   let conOver = false, eventInfo = null, statsAutoOpened = false;
@@ -951,7 +951,7 @@
       setTimeout(() => { checkReminders(); checkCalChanges(); }, 0);
       $('status').classList.remove('stale');
       if (first && !userPickedDay && !todayKey) { const k = dayKeys.find(k => data.some(t => t.tag === k)); if (k) active = k; }
-      if (json !== lastJson || first) { if (!first) planBoardChanged(); lastJson = json; tables = data; lunch = lun; updateGameList(); if (!anyOpen()) render(); else { pendingRender = true; if ($('groupmodal').open) renderGroups(); } }
+      if (json !== lastJson || first) { if (!first) planBoardChanged(); lastJson = json; tables = data; lunch = lun; updateGameList(); roomsBoardChanged(); if (!anyOpen()) render(); else { pendingRender = true; if ($('groupmodal').open) renderGroups(); } }
       if (archiveMode && !archiveLoading) loadArchive();
       if (paramsDone) syncAddress(); // erst nach Übernahme der neuen Daten
       syncOffBar(null); syncPins(); syncPush(); loadFavs().then(ch => { if (ch && !anyOpen()) render(); });
@@ -2161,7 +2161,7 @@
   // im Orga-Modus in der Adresse, damit „Zum Home-Bildschirm“ (eigener Speicher auf dem iPhone) den Orga-Modus mitnimmt.
   // Tische (Liste der Orga; ohne Liste freier Text). Belegt = gleicher Tag, Zeiten überschneiden sich.
   let SPOTS = [];
-  function setSpots(list){ if (Array.isArray(list)) { SPOTS = list; fillSpots(); } }
+  function setSpots(list){ if (Array.isArray(list)) { SPOTS = list; fillSpots(); roomsBoardChanged(); } }
   function fillSpots(keep){
     const sel = $('tisch'), txt = $('tisch-txt'), cur0 = keep !== undefined ? keep : (SPOTS.length ? sel.value : txt.value);
     sel.hidden = !SPOTS.length; txt.hidden = !!SPOTS.length; $('tisch-help').hidden = !SPOTS.length;
@@ -2617,6 +2617,126 @@
   window.addEventListener('cv-gone', clearOffline); // Con archiviert oder gelöscht
   window.addEventListener('online', () => { syncOffBar(); if (!busy) { lastJson = ''; refresh(); } if ($('planmodal').open) loadPlan(); });
 
+  // ===== 60-raeume.js =====
+  // Nur mit Tischliste (Spielräume & Tische › Tische) und eingeschaltetem Feld „Tisch“.
+  function roomsUsable(){ return FIELDS.spot === true && SPOTS.length > 0; } // Funktion: wird schon beim Start aus dem Kern aufgerufen
+  let roDay = '', roMin = 0, roSpot = '';
+  const roDate = k => (CON_DAYS.find(d => d.key === k) || {}).date || localDate();
+  const clockOf = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const roMs = () => berlinMs(roDate(roDay), clockOf(roMin));
+  /** Partien an einem Tisch (ohne Dauerspiele), zeitlich sortiert. */
+  const spotGames = name => tables.filter(t => t.tisch === name && !t.dauer && !t.mittag).sort((a, b) => a.startMs - b.startMs);
+  /** Zustand einer Kachel zur gewählten Zeit: läuft (Partie zu dieser Zeit), bald (beginnt in den nächsten 30 Min.), frei. */
+  function spotState(name, at){
+    const list = spotGames(name);
+    const cur = list.find(t => t.startMs <= at && at < endOf(t)) || list.find(t => at <= t.startMs && t.startMs < at + 30 * 60000);
+    const next = list.find(t => t.startMs >= at + (cur ? 0 : 30 * 60000) && t !== cur);
+    return { cur, next, full: !!cur && cur.anzahl >= cur.maxSpieler };
+  }
+  const freeTxt = t => { const n = t.maxSpieler - t.anzahl; return n > 0 ? (n === 1 ? '1 Platz frei' : n + ' Plätze frei') : 'voll'; };
+  const nowSlot = () => { const p = berlinParts(Date.now()); return Math.floor((+p.hour * 60 + +p.minute) / 30) * 30; };
+  function syncRoomsChip(){ const c = $('f-rooms'); if (c) c.hidden = !roomsUsable(); }
+
+  function openRooms(){
+    if (!roomsUsable()) return;
+    if (!roDay || !dayKeys.includes(roDay)) {
+      const today = dayKeys.includes(todayKey) ? todayKey : '';
+      roDay = today || (dayKeys.includes(active) ? active : dayKeys[0]); roMin = today ? nowSlot() : 14 * 60;
+    }
+    renderRooms(); $('roomsmodal').showModal(); $('ro-body').scrollTop = 0;
+  }
+  $('f-rooms').addEventListener('click', openRooms);
+  function stepRooms(d){ roMin = Math.max(0, Math.min(23 * 60 + 30, roMin + d)); renderRooms(); }
+  $('ro-prev').addEventListener('click', () => stepRooms(-30));
+  $('ro-next').addEventListener('click', () => stepRooms(30));
+  $('ro-now').addEventListener('click', () => { if (dayKeys.includes(todayKey)) roDay = todayKey; roMin = nowSlot(); renderRooms(); });
+
+  function renderRooms(){
+    $('ro-days').replaceChildren(...dayKeys.map(k => {
+      const b = el('button', null, SHORT[k]); b.type = 'button'; b.setAttribute('aria-pressed', String(k === roDay));
+      b.addEventListener('click', () => { roDay = k; renderRooms(); }); return b;
+    }));
+    $('ro-time').textContent = clockOf(roMin);
+    $('ro-now').hidden = !dayKeys.includes(todayKey);
+    const at = roMs(), now = Date.now(), body = $('ro-body');
+    // Gruppen: je Raum (Reihenfolge der Raumliste), dann Tische ohne festen Raum; ohne Feld „Raum“ alle zusammen
+    const roomsOn = FIELDS.room !== false && ROOMS.length > 0, known = new Set(ROOMS.map(([v]) => v));
+    const groups = roomsOn
+      ? [...ROOMS.map(([v]) => [v, SPOTS.filter(s => s.room === v)]), ['', SPOTS.filter(s => !s.room || !known.has(s.room))]]
+      : [['', SPOTS.slice()]];
+    const out = [];
+    for (const [room, spots] of groups) {
+      if (!spots.length) continue;
+      const h = roomsOn ? (room || 'Ohne festen Raum') : 'Tische';
+      const grid = el('div', 'ro-grid');
+      for (const s of spots) {
+        const st = spotState(s.name, at), cur = st.cur;
+        const tile = el('button', 'ro-tile ' + (cur ? (st.full ? 'full' : 'open') : 'free')); tile.type = 'button';
+        tile.append(noTr(el('b', null, spotLabel(s.name))));
+        if (cur) {
+          const running = cur.startMs <= now && now < endOf(cur);
+          const when = cur.startMs > at ? 'ab ' + cur.uhrzeit : running ? 'läuft gerade' : 'bis ' + hm(endOf(cur));
+          tile.append(noTr(el('span', 'ro-game', cur.spiel)), el('small', null, when + ' · ' + freeTxt(cur)));
+        } else {
+          const nx = st.next && st.next.tag === roDay ? 'frei bis ' + st.next.uhrzeit : 'frei';
+          tile.append(el('span', 'ro-game', nx));
+        }
+        const say = cur ? cur.spiel + ', ' + freeTxt(cur) : 'frei';
+        tile.setAttribute('aria-label', spotLabel(s.name) + ': ' + say);
+        tile.addEventListener('click', () => openSpot(s.id));
+        grid.append(tile);
+      }
+      out.push(el('h3', 'ro-h', h), grid);
+    }
+    out.push(el('p', 'ro-legend', 'Grün: frei · Gelb: Partie mit freien Plätzen · Grau: voll. Antippen zeigt den Tisch.'));
+    body.replaceChildren(...out);
+  }
+
+  /** Tischansicht: läuft gerade, als Nächstes, später – mit „Ansehen“ und „Tisch hier eröffnen“. */
+  function openSpot(id){
+    const s = SPOTS.find(x => x.id === id);
+    if (!s) { toast('Diesen Tisch gibt es nicht mehr.', true); return; }
+    roSpot = id; renderSpot(); if (!$('spotmodal').open) $('spotmodal').showModal();
+  }
+  function renderSpot(){
+    const s = SPOTS.find(x => x.id === roSpot); if (!s) { $('spotmodal').close(); return; }
+    $('spot-h').textContent = spotLabel(s.name);
+    const sub = [FIELDS.room !== false ? s.room : '', s.hint].filter(Boolean).join(' · ');
+    $('spot-sub').textContent = sub; $('spot-sub').hidden = !sub;
+    const now = Date.now(), list = spotGames(s.name).filter(t => endOf(t) > now);
+    const body = $('spot-body'), out = [];
+    if (!list.length) out.push(el('p', 'muted', 'Hier ist gerade nichts geplant – der Tisch ist frei.'));
+    list.slice(0, 6).forEach((t, i) => {
+      const running = t.startMs <= now;
+      const lbl = running ? 'Läuft gerade' : i === 0 || (i === 1 && list[0].startMs <= now) ? 'Als Nächstes' : 'Später';
+      const row = el('div', 'spot-row');
+      const info = el('div', 'grow');
+      const when = el('small', 'muted'); when.append(el('span', null, lbl), ' · ', el('span', null, SHORT[t.tag]), ' ' + t.uhrzeit + '–' + hm(endOf(t)));
+      info.append(when, noTr(el('b', null, t.spiel)), el('div', 'muted', freeTxt(t)));
+      row.append(info, btn('Ansehen', 'btn-sm', () => { $('spotmodal').close(); if ($('roomsmodal').open) $('roomsmodal').close(); focusTable(t.id); }));
+      out.push(row);
+    });
+    body.replaceChildren(...out);
+  }
+  $('spot-open').addEventListener('click', () => {
+    const s = SPOTS.find(x => x.id === roSpot); if (!s) return;
+    // Zeit: die gewählte Zeit der Raumübersicht, sonst die nächste halbe Stunde
+    const fromRooms = $('roomsmodal').open, day = fromRooms ? roDay : (dayKeys.includes(todayKey) ? todayKey : active);
+    const min = fromRooms ? roMin : Math.min(23 * 60 + 30, nowSlot() + 30);
+    $('spotmodal').close(); if (fromRooms) $('roomsmodal').close();
+    openNew(); if (!$('modal').open) return;
+    setRadio('tag', day); $('uhrzeit').value = clockOf(min); syncQuick();
+    if (FIELDS.room !== false && s.room) { ensureRoom(s.room); setRadio('raum', s.room); }
+    fillSpots(s.name); syncClash();
+  });
+  $('spot-link').addEventListener('click', async () => {
+    const s = SPOTS.find(x => x.id === roSpot); if (!s) return;
+    const url = location.origin + location.pathname + '?tisch=' + encodeURIComponent(s.id);
+    try { await navigator.clipboard.writeText(url); toast('Link zum Tisch kopiert.'); } catch (_) { toast(url, false, 8000); }
+  });
+  /** Pinnwand neu geladen: offene Übersicht bzw. Tischansicht mitziehen. */
+  function roomsBoardChanged(){ syncRoomsChip(); if ($('roomsmodal').open) renderRooms(); if ($('spotmodal').open) renderSpot(); }
+
   // ===== 90-start.js =====
   /* ---------- Kontext für die Module (feste Schnittstelle, siehe PinnwandModul in 00-kern.js) ----------
    * Werkzeuge und Aktionen als Funktionen; was sich zur Laufzeit ändert (Tische, Infos, Con vorbei, Admin), nur lesend über Getter. */
@@ -2657,6 +2777,7 @@
     if (p.admin && String(p.admin) !== adminKey) await enableAdmin(String(p.admin)); // schon aktiv (z. B. Home-Bildschirm-App) → kein erneuter Hinweis
     paramsDone = true; syncAddress(true);
     if (p.t) focusTable(String(p.t));
+    else if (p.tisch) openSpot(String(p.tisch)); // Tischaufsteller mit QR-Code
   });
 
   /* ---------- Kleine Handys: Filterzeile beim Herunterscrollen einklappen ---------- */

@@ -367,6 +367,23 @@
     .offbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:8px 16px;background:#5c4a12;color:#fff6d8;font-size:14px}
     .offbar .off-note{margin:0;font-weight:700}.offbar .off-sub{opacity:.9}
     .pl-off{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(232,180,30,.16);font-size:14px;font-weight:600}
+    .ro-clock{display:flex;align-items:center;gap:8px}
+    .ro-clock b{min-width:3.2em;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}
+    .ro-h{margin:14px 0 8px;font-size:15px}
+    .ro-h:first-child{margin-top:4px}
+    .ro-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+    .ro-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:76px;padding:8px 10px;border-radius:12px;border:1px solid var(--border);text-align:left;color:var(--text);font:inherit;cursor:pointer}
+    .ro-tile b{font-size:15px}
+    .ro-tile .ro-game{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+    .ro-tile small{font-size:12px;color:var(--muted)}
+    .ro-tile.free{background:rgba(46,160,90,.14);border-color:rgba(46,160,90,.45)}
+    .ro-tile.open{background:rgba(232,180,30,.16);border-color:rgba(232,180,30,.55)}
+    .ro-tile.full{background:var(--surface-2);opacity:.8}
+    .ro-legend{margin:14px 0 0;font-size:13px;color:var(--muted)}
+    .spot-row{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+    .spot-row b{display:block}
+    .spot-row .grow{flex:1;min-width:0}
+    .spot-actions{margin-top:14px;flex-wrap:wrap}
     /* Stern (Favorit) an der Tischkarte und Benachrichtigungs-Einstellungen */
     .game-row{display:flex;align-items:flex-start;gap:8px}.game-row .game{flex:1;min-width:0}
     .fav-star{flex:none;width:40px;height:40px;margin:-6px -6px 0 0;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}
@@ -842,6 +859,7 @@
       <button class="chip" id="f-free" aria-pressed="false"><svg class="i"><use href="#i-seat"/></svg>Freie Plätze</button>
       <button class="chip" id="f-mine" aria-pressed="false"><svg class="i"><use href="#i-star"/></svg>Meine</button>
       <button class="chip" id="f-plan" type="button" aria-haspopup="dialog"><svg class="i"><use href="#i-cal"/></svg>Mein Plan</button>
+      <button class="chip" id="f-rooms" type="button" aria-haspopup="dialog" hidden><svg class="i"><use href="#i-pin"/></svg>Räume</button>
       <button class="btn btn-ghost btn-icon" id="refresh" aria-label="Aktualisieren" title="Aktualisieren"><svg class="i"><use href="#i-refresh"/></svg></button>
     </div>
   </div>
@@ -1106,6 +1124,31 @@
 <dialog id="planmodal" class="full" aria-labelledby="plan-h">
   <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="plan-h">Mein Plan</h2><p class="sub" id="plan-sub">Partien, Essen, Programm und eigene Termine</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b" id="plan-body"></div>
+</dialog>
+
+<dialog id="roomsmodal" class="full" aria-labelledby="ro-h">
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="ro-h">Raumübersicht</h2><p class="sub">Welcher Tisch ist wann frei?</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="st-controls">
+    <div class="segbtn small" id="ro-days" role="group" aria-label="Tag"></div>
+    <div class="ro-clock" role="group" aria-label="Uhrzeit">
+      <button type="button" class="btn btn-sm" id="ro-prev" aria-label="30 Minuten früher">−30</button>
+      <b id="ro-time" aria-live="polite">14:00</b>
+      <button type="button" class="btn btn-sm" id="ro-next" aria-label="30 Minuten später">+30</button>
+      <button type="button" class="btn btn-sm btn-ghost" id="ro-now">Jetzt</button>
+    </div>
+  </div>
+  <div class="dlg-b" id="ro-body"></div>
+</dialog>
+
+<dialog id="spotmodal" aria-labelledby="spot-h">
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="spot-h" translate="no">Tisch</h2><p class="sub" id="spot-sub"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-b">
+    <div id="spot-body"></div>
+    <div class="actions spot-actions">
+      <button type="button" class="btn btn-primary" id="spot-open"><svg class="i"><use href="#i-plus"/></svg>Tisch hier eröffnen</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="spot-link">Link kopieren</button>
+    </div>
+  </div>
 </dialog>
 
 <dialog id="statsmodal" class="full" aria-labelledby="stats-h">
