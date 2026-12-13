@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.60.1 – Dezember 2026
+
+- **Einrichtungsassistent am Handy:** Bei 320 und 375 Pixel Breite passen Auswahllisten und „Weiter“ wieder vollständig in die Karte (vorher ragte „Weiter“ aus dem Bild).
+- **Verwaltung passt sich den Modulen an:** Die Gruppen im Menü nennen nur, was die Con nutzt (z. B. „Plätze, Verpflegung, Texte“ statt „Zimmer, Preise“; „Tische“ statt „Räume“), ebenso Rundmail und Spieltische. Die Hinweise oben im Bereich warnen nicht mehr vor fehlenden Zimmerarten oder Preisen, wenn „Übernachtung & Zimmer“ bzw. „Preise & Zahlung“ aus ist.
+- **Springe zu … findet Aufgaben:** „Check-in“ → Ankunft, „Namensschilder“ → Export & Druck, „Allergien“ → Küche. Genaue Treffer stehen oben („Küche“ vor „Essensabfragen“). Sucht man etwas aus einem ausgeschalteten Modul (z. B. „Preise“), steht da „Preise & Zahlung ist ausgeschaltet“ – für Admins mit Link zu den Modulen, für Orga-Links mit dem Hinweis, dass ein Admin es einschalten kann.
+- **Anmeldeformular:** Ist nach dem Wiederherstellen eines Entwurfs noch kein Tarif gewählt, steht im Kostenblock „Grundpreis – Tarif noch wählen“ statt „Gesamt“.
+
 ## 0.60.0 – Dezember 2026
 
 - **Neues Modul „Preise & Zahlung“** (Verwaltung › Con › Module): Preise, Tarife, Zahlungsinfo mit Verwendungszweck, „bezahlt“, Stornoregel und Zahlungserinnerung gehören jetzt zu einem Modul. **Aus = kostenlose Con:** Anmeldeformular und „Meine Anmeldung“ ohne Kosten und Tarif, Mails ohne Betrag und Bankdaten, Verwaltung ohne Preise, Zahlungsinfo, Storno-Frist, „Bezahlt“ und „Noch nicht bezahlt“. Der **Pinnwand-Zugang** (Teilnehmer-Konten) kommt dann **schon mit der Zusage** – auch für Anmeldungen, die noch einen Betrag aus der Zeit mit Preisen haben. Die gespeicherten Preise bleiben für ein späteres Wiedereinschalten erhalten.

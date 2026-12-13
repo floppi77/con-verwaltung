@@ -83,6 +83,15 @@ it('Modul „Preise & Zahlung“ aus: kostenlos, Konto schon mit der Zusage (auc
     expect(await untilMail(x => x.to === 'neu@example.org' && /Zugang zur Pinnwand/.test(x.subject))).toBeTruthy();
     list = (await call(C + 'orga/anmeldung/liste', undefined, T)).data;
     expect(list.registrations.find((r: any) => r.email === 'neu@example.org').amount).toBe(0);
+
+    // Hinweise der Verwaltung nach den wirksamen Einstellungen: ohne Zimmer-Modul keine Zimmerwarnung, ohne Zahlung keine Preiswarnung
+    await call(C + 'orga/anmeldung/einstellungen', { ...raw.settings, overnight: true, prices: { ...raw.settings.prices, night: 0 } }, T);
+    let w = (await call(C + 'orga/anmeldung', undefined, T)).data.warnings.join(' ');
+    expect(w).toMatch(/keine Zimmerart/); // Zimmer-Modul an: Hinweis berechtigt
+    expect(w).not.toMatch(/Preis/);
+    await call(C + 'orga/module', { modules: { zimmer: false } }, T);
+    w = (await call(C + 'orga/anmeldung', undefined, T)).data.warnings.join(' ');
+    expect(w).not.toMatch(/Zimmerart|Preis/);
   } finally { globalThis.fetch = orig; }
 });
 

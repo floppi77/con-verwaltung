@@ -321,7 +321,7 @@ export function pinSections(k) {
     if (k.mods().raeume === false) return el('div', { class: 'vw-sec' }, tableRulesCard(), tableFieldsCard(),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Räume und Tische' }),
         help('Das Modul „Räume & Tische“ ist aus: Beim Tisch eröffnen gibt es kein Raum- und kein Tisch-Feld, die Pinnwand zeigt keine Raumübersicht. Für mehrere Räume, Tischnummern, Tischaufsteller und Raumpläne unter „Module“ einschalten.'),
-        el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#module' }, 'Module …'))));
+        k.isAdmin() ? el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#module' }, 'Module …')) : null));
     return el('div', { class: 'vw-sec' }, tableRulesCard(), tableFieldsCard(), placeCard('room'), cd().tableFields.spot === true ? placeCard('spot') : null);
   }
 
@@ -1434,11 +1434,12 @@ export function pinSections(k) {
       { id: 'con', group: 'con', ic: '🗓️', title: 'Zeitraum', sub: 'Erster und letzter Tag, Beginn und Ende', render: secCon },
       { id: 'aussehen', group: 'con', ic: '🎨', title: 'Name & Aussehen', sub: 'Name, Untertitel, Farbschema, Logo, Favicon', render: secLook },
       { id: 'essensplan', group: 'food', ic: '🍽️', title: 'Essensplan', sub: 'Welche Mahlzeiten an welchem Tag, mit Zeiten', render: secPlan },
-      { id: 'kueche', group: 'food', ic: '🍳', title: 'Küche', sub: 'Wie viele essen wann mit – zum Drucken', render: secKitchen },
+      { id: 'kueche', group: 'food', ic: '🍳', title: 'Küche', sub: 'Wie viele essen wann mit – zum Drucken', keys: 'Allergien Unverträglichkeiten vegetarisch vegan Küchenliste', render: secKitchen },
       { id: 'kochen', group: 'food', ic: '🧑‍🍳', title: 'Kochen & Einkaufen', sub: 'Selbstversorger: wer kocht, Bestellungen, Rezepte, Einkaufsliste', render: secCooking },
       { id: 'rezepte', group: 'food', ic: '📖', title: 'Rezeptsammlung', sub: 'Vorlagen und eigene Rezepte, Allergene, Kochanleitung', render: LIB.section },
-      { id: 'rundmail', group: 'people', ic: '📨', title: 'Rundmail', sub: 'Mail an alle Zugesagten, z. B. Zahlungserinnerung', render: secMailing },
-      { id: 'raeume', group: 'pin', ic: '🚪', title: 'Spielräume & Tische', sub: '„Tische ab“, Mitspielen nur während der Con, Felder, Räume', render: secRooms },
+      { id: 'rundmail', group: 'people', ic: '📨', title: 'Rundmail', get sub() { return k.mods().zahlung === false ? 'Mail an alle Zugesagten, z. B. Infos kurz vor der Con' : 'Mail an alle Zugesagten, z. B. Zahlungserinnerung'; }, render: secMailing },
+      { id: 'raeume', group: 'pin', ic: '🚪', get title() { return k.mods().raeume === false ? 'Spieltische' : 'Spielräume & Tische'; },
+        get sub() { return k.mods().raeume === false ? '„Tische ab“, Mitspielen nur während der Con, Felder' : '„Tische ab“, Mitspielen nur während der Con, Felder, Räume'; }, render: secRooms },
       { id: 'schnellauswahl', group: 'pin', ic: '⚡', title: 'Schnellauswahl', sub: 'Kneipenquiz, Clocktower, Fillergames und eigene Spiele mit Standardwerten', render: secQuick },
       { id: 'personen', group: 'pin', ic: '🙋', title: 'Personen & PINs', sub: 'Wer darf auf die Pinnwand, Person anlegen, PINs', render: secPeople },
       { id: 'infos', group: 'pin', ic: '📣', title: 'Mitteilungen', sub: 'Mitteilungen an alle – mit Push-Nachricht', render: secInfos },

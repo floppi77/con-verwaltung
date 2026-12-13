@@ -469,16 +469,20 @@ function minorEl(p, i, rerender) {
 }
 function costEl() {
   const rows = [], all = form.persons.map(personCost);
+  // Tarif noch nicht gewählt (z. B. nach dem Wiederherstellen eines Entwurfs): Betrag steht noch nicht fest
+  const noTariff = p => (F.tariffs || []).length > 0 && p.tariffId == null;
   let total = 0;
   form.persons.forEach((p, i) => {
     rows.push(el('div', { class: 'cost-who', text: (p.firstName || (i ? 'Begleitperson ' + i : 'Du')) }));
     if (!all[i].length) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: p.stay === 'night' ? 'Bitte Zimmer und Nächte wählen.' : 'Bitte Tage wählen.' }), el('span')));
     all[i].forEach(([t, c]) => { total += c; rows.push(el('div', { class: 'cost-row' }, el('span', { text: t }), el('span', { text: euro(c) }))); });
+    if (all[i].length && noTariff(p)) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: 'Tarif noch wählen' }), el('span', { text: '?' })));
   });
+  const open = form.persons.some(noTariff);
   if (invite && invite.helper) return [el('h3', { text: 'Kosten' }), el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer eingeladen – für dich ist die Teilnahme kostenlos.' })),
     el('p', { class: 'help', text: 'Du musst nichts überweisen. Das ist mit deinem Einladungslink schon vermerkt.' })];
-  return [el('h3', { text: 'Kosten' }), el('div', { class: 'cost' }, rows, el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: euro(total) }))),
-    el('p', { class: 'help', text: 'Zahlungsinfo und Verwendungszweck bekommst du mit der Bestätigung.' })];
+  return [el('h3', { text: 'Kosten' }), el('div', { class: 'cost' }, rows, el('div', { class: 'cost-row sum' }, el('span', { text: open ? 'Grundpreis – Tarif noch wählen' : 'Gesamt' }), el('span', { text: euro(total) }))),
+    el('p', { class: 'help', text: open ? 'Den Endbetrag zeigen wir, sobald für jede Person ein Tarif gewählt ist (auch „Normalpreis“).' : 'Zahlungsinfo und Verwendungszweck bekommst du mit der Bestätigung.' })];
 }
 function refreshCost() { const c = $('cost'); if (c) c.replaceChildren(...costEl()); }
 

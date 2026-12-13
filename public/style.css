@@ -155,7 +155,9 @@ dialog .card{box-shadow:none;border:0}
 .kz-bar-t{height:12px;border-radius:6px;background:var(--surface-2,rgba(127,127,127,.15));overflow:hidden}
 .kz-bar-f{display:block;height:100%;border-radius:6px;background:var(--brand,#2e9e5a)}
 /* Einrichtungsassistent und „Neue Con“ (assistent.js) */
-.wiz{display:grid;gap:12px}
+.wiz{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+/* Rasterspalten dürfen schmaler werden als lange Auswahllisten – sonst ragt am Handy (320 px) „Weiter“ aus der Karte */
+.wiz .card,.wiz-picks,.wiz-q,.wiz-extras,.wiz-full,.wiz-area{min-width:0;grid-template-columns:minmax(0,1fr)}
 .wiz .steps{margin:0}
 .wiz-count{margin:0;font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .wiz-done{margin:0;padding:10px 14px;border-radius:12px;background:var(--brand-soft);color:var(--brand-ink);font-weight:700}
@@ -181,8 +183,10 @@ dialog .card{box-shadow:none;border:0}
 .wiz-sum{font-size:14px;line-height:1.6;background:var(--surface-2);border-radius:12px;padding:8px 12px}
 .wiz-sum-off{color:var(--muted)}
 .wiz-mod{white-space:nowrap}
-.wiz-select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
+.wiz-select{width:100%;max-width:100%;min-width:0;text-overflow:ellipsis;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
 .wiz-preview{border:1px solid var(--border);border-radius:12px;padding:8px 12px}
 .wiz-preview summary{cursor:pointer;font-weight:700}
 .wiz-resume{margin-top:14px;display:grid;gap:10px}
 .wiz input[type=text]{font-size:16px}
+.wiz .row>*{min-width:0}
+.wiz select{max-width:100%;min-width:0}
