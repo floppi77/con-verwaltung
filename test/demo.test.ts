@@ -92,7 +92,7 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     expect((await call('admin/vorlagen', undefined, owner)).data.templates.map((t: any) => t.name)).toEqual(['Demo-Con (Vorlage)']);
     // laufende Demo-Con (Stand jetzt) und zwei frühere, schon gelöschte Cons für den Vergleich
     expect((await call('admin/kennzahlen', undefined, owner)).data.stats).toMatchObject([{ conName: 'Demo-Con', deleted: false },
-      { conName: 'Demo-Con (Vorjahr)', deleted: true, regs: { persons: 64 } }, { conName: 'Demo-Con (vor zwei Jahren)', deleted: true, regs: { persons: 48 } }]);
+      { conName: 'Demo-Con (Vorjahr)', deleted: true, regs: { persons: 23 } }, { conName: 'Demo-Con (vor zwei Jahren)', deleted: true, regs: { persons: 19 } }]);
     expect((await DB().prepare('SELECT COUNT(*) AS n FROM admins').first<{ n: number }>())!.n).toBe(adminsBefore);
     expect((await call('status')).data.instanceName).toBe('Demo-Instanz');
     expect((await DB().prepare('SELECT COUNT(*) AS n FROM demo_outbox').first<{ n: number }>())!.n).toBe(0);

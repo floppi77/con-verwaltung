@@ -141,3 +141,12 @@ dialog .card{box-shadow:none;border:0}
 .kz-games{border-collapse:collapse;font-size:14px;margin:6px 0;width:100%}
 .kz-games th,.kz-games td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--border)}
 .kz-games td:not(:first-child),.kz-games th:not(:first-child){text-align:right}
+.kz-scroll{overflow-x:auto}
+.kz-cmp th{vertical-align:bottom;white-space:nowrap}
+.kz-cmp td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.kz-bars{display:grid;gap:6px;margin:6px 0 12px}
+.kz-bar{display:grid;grid-template-columns:minmax(8em,14em) 1fr 3em;gap:8px;align-items:center;font-size:14px}
+.kz-bar-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kz-bar b{text-align:right;font-variant-numeric:tabular-nums}
+.kz-bar-t{height:12px;border-radius:6px;background:var(--surface-2,rgba(127,127,127,.15));overflow:hidden}
+.kz-bar-f{display:block;height:100%;border-radius:6px;background:var(--brand,#2e9e5a)}

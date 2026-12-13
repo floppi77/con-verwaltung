@@ -275,14 +275,15 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     pd.slice(0, 3).forEach((d, i) => { for (let h = 10; h < 24; h++) heat[d + ' ' + h] = n((h >= 14 && h <= 21 ? 30 : 12) * (i === 1 ? 1.3 : 1) + (h % 3) * 2); });
     const ms = now - (back - 65) * 864e5;
     add(`INSERT INTO con_kennzahlen (con_id, con_name, slug, first_day, last_day, time_zone, regs, regs_ms, board, board_ms, updated_ms) VALUES (?, ?, ?, ?, ?, 'Europe/Berlin', ?, ?, ?, ?, ?)`,
-      key, name, key, pd[0], pd[3], JSON.stringify({ v: 1, persons: n(64), overnight: n(51), dayGuests: n(13), registrations: n(41), beds: 56, roomUse: Math.min(100, n(91)),
+      key, name, key, pd[0], pd[3], JSON.stringify({ v: 1, persons: n(64), overnight: n(51), dayGuests: n(13), registrations: n(41), beds: n(56) + 4, roomUse: f < 0.33 ? 82 : 87,
         perDay: Object.fromEntries(pd.map((d, i) => [d, n([38, 60, 58, 44][i])])), perWeek: [4, 6, 3, 5, 9, 2, 0, 1, 7, '<3'].map(x => typeof x === 'number' && x >= 3 ? n(x) : x) }), ms,
       JSON.stringify({ v: 1, tables: n(142), withPlayers: n(137), full: n(96), seats: n(571), people: n(63), heat, rooms: { Saal: n(96.5), Wintergarten: n(61), Kaminzimmer: n(38.5) },
         games: [{ game: 'Kneipenquiz', tables: 4, players: n(48), want: 0 }, { game: 'Azul', tables: n(9), players: n(21), want: 6 }, { game: 'Clocktower', tables: 3, players: n(30), want: 11 },
           { game: 'Cascadia', tables: n(7), players: n(17), want: 4 }, { game: 'Ark Nova', tables: n(5), players: n(12), want: 9 }, { game: 'Splendor', tables: n(6), players: n(14), want: '<3' }],
         waitlist: { joined: n(38), promoted: n(21), longest: 5 } }), ms, ms);
   };
-  pastCon('demo-vorjahr', 'Demo-Con (Vorjahr)', 365, 1);
-  pastCon('demo-vor-zwei-jahren', 'Demo-Con (vor zwei Jahren)', 730, 0.75);
+  // passend zur Größe der Demo-Con: langsam gewachsen
+  pastCon('demo-vorjahr', 'Demo-Con (Vorjahr)', 365, 0.36);
+  pastCon('demo-vor-zwei-jahren', 'Demo-Con (vor zwei Jahren)', 730, 0.3);
   return out;
 }

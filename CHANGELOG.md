@@ -4,6 +4,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 ## 0.55.0 – in Arbeit
 
+- **Vergleich über Cons** (Startseite › Einstellungen › Kennzahlen, ab zwei gesicherten Cons): die letzten sechs Cons nebeneinander – Teilnehmende, Übernachtung, Tagesgäste, Anmeldungen, Zimmerbelegung, Tische, volle Tische, Plätze, verschiedene Spielende, Wartelisten, Raumnutzung – mit Veränderung zur vorherigen Con und Balken der Teilnehmenden. Noch laufende Cons sind als „läuft noch“ markiert. „Als CSV (Excel)“ lädt alles für die Planung herunter.
 - **Demo mit allem Neuen:** Die Demo zeigt jetzt Kennzahlen der laufenden Demo-Con (Verwaltung › Daten nach der Con) und zweier früherer Cons, eine Essensfrage bei der Anmeldung mit Antworten, eine Pizza-Abfrage auf der Pinnwand, Essens- und Speiseplan, Schwierigkeit und „Ich erkläre die Regeln“ an den Tischen, fünf Suchende (eine Person mit zwei Zeiten, mit eigener Spielart) samt Einladung, Tisch-Chats, Direkt- und Flohmarkt-Nachrichten. Ein eigener Test (test/demo-daten.test.ts) prüft das nächtliche Zurücksetzen.
 - **Runde suchen – eigene Spielart:** Neben den festen Spielarten gibt es ein freies Feld „Eigene Spielart oder Wunsch“ (bis 60 Zeichen), das in der Liste „Suchen eine Runde“ mit angezeigt wird (Migration 0048).
 

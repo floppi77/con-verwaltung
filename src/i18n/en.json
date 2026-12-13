@@ -4232,5 +4232,18 @@
 "{*} verfügbar": "{*} available",
 "Eigene Spielart oder Wunsch (optional), z. B. Worker Placement, kurz und knackig": "Your own kind of game or wish (optional), e.g. worker placement, short and snappy",
 "Eigene Spielart oder Wunsch": "Your own kind of game or wish",
-"die eigene Spielart": "your own kind of game"
+"die eigene Spielart": "your own kind of game",
+"Zimmer belegt (%)": "Rooms occupied (%)",
+"Verschiedene Spielende": "Different players",
+"Warteliste eingetragen": "Joined waiting list",
+"Nachgerückt": "Moved up",
+"Raumnutzung (Stunden)": "Room use (hours)",
+"Bis": "To",
+"Kennzahl": "Figure",
+"Veränderung": "Change",
+"Teilnehmende je Con": "Participants per con",
+"Vergleich": "Comparison",
+"Die letzten sechs Cons nebeneinander, älteste links. „–“: dieser Teil wurde nicht gesichert.": "The last six cons side by side, oldest on the left. “–”: this part was not saved.",
+"Als CSV (Excel)": "As CSV (Excel)",
+"läuft noch": "still running"
 }
