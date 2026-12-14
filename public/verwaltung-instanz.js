@@ -48,6 +48,13 @@ export function instanceSections(k) {
     const mode = el('select', { 'aria-label': 'Zwei-Faktor für Teilnehmende', onchange: async e => {
       try { await rootApi('/api/admin/konten/modus', { mode: e.target.value }); accts.mode = e.target.value; toast('Gespeichert.'); } catch (err) { toast(err.message, 6000); e.target.value = accts.mode; }
     } }, MODES.map(([k, t]) => el('option', { value: k, selected: k === accts.mode ? true : null, text: t })));
+    const YEARS = [[0, 'Aus – Konten bleiben, bis die Person oder du sie löschst'], [1, 'Nach 1 Jahr ohne Nutzung'], [2, 'Nach 2 Jahren ohne Nutzung'], [3, 'Nach 3 Jahren ohne Nutzung'], [5, 'Nach 5 Jahren ohne Nutzung']];
+    const purge = el('select', { 'aria-label': 'Konten ohne Nutzung automatisch löschen', onchange: async e => {
+      const n = Number(e.target.value);
+      try { await rootApi('/api/admin/konten/loeschfrist', { years: n }); accts.purgeYears = n; toast('Gespeichert. Der Datenschutztext nennt die Frist über den Platzhalter {Löschung Konten}.', 7000); rerender(); }
+      catch (err) { toast(err.message, 6000); e.target.value = String(accts.purgeYears || 0); }
+    } }, YEARS.map(([n, t]) => el('option', { value: String(n), selected: n === (accts.purgeYears || 0) ? true : null, text: t })));
+    const stale = accts.purgeYears ? accts.accounts.filter(a => (a.lastActiveMs || 0) < Date.now() - accts.purgeYears * 365.25 * 864e5).length : 0;
     const q = el('input', { id: 'acct-q', type: 'search', value: acctQ, placeholder: 'Name, Benutzername oder E-Mail', 'aria-label': 'Konten durchsuchen', oninput: e => { acctQ = e.target.value; rerender(); } });
     const when = ms => ms ? new Date(ms).toLocaleDateString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'nie';
     const exists = new Set(accts.accounts.map(a => a.id));
@@ -59,7 +66,7 @@ export function instanceSections(k) {
         onchange: e => { e.target.checked ? acctSel.add(a.id) : acctSel.delete(a.id); rerender(); } })),
       el('div', { class: 'type' }, el('div', { class: 'type-h' },
         el('span', { class: 'grow' }, el('b', { text: a.name + ' · ' + a.username }),
-          el('small', { text: [a.email, a.hasPassword ? 'Passwort gesetzt' : 'Passwort noch nicht festgelegt', a.tfa ? 'Zwei-Faktor an' : '', 'zuletzt ' + when(a.lastLoginMs)].filter(Boolean).join(' · ') }),
+          el('small', { text: [a.email, a.hasPassword ? 'Passwort gesetzt' : 'Passwort noch nicht festgelegt', a.tfa ? 'Zwei-Faktor an' : '', 'zuletzt aktiv ' + when(a.lastActiveMs), 'zuletzt angemeldet ' + when(a.lastLoginMs)].filter(Boolean).join(' · ') }),
           a.cons ? el('small', { text: 'Cons: ' + a.cons }) : null),
         btn('Zugang zurücksetzen', 'btn-ghost btn-sm', e => acctRun([a], 'reset', e.currentTarget)),
         btn('Löschen', 'btn-ghost btn-sm danger-link', e => acctRun([a], 'delete', e.currentTarget)))),
@@ -81,6 +88,10 @@ export function instanceSections(k) {
       acctLinks.length > 1 ? el('div', null, btn('Alle kopieren', 'btn-ghost btn-sm', () => copy(acctLinks.map(l => l.name + ' (' + l.username + '): ' + l.link).join('\n')))) : null) : null;
     return el('div', { class: 'vw-sec' },
       help('Wer zu einer Con angemeldet ist und bezahlt hat (oder kostenlos dabei ist), bekommt per Mail einen Benutzernamen und einen Link zum Passwort-Festlegen. Das Konto gilt für alle Cons, bis die Person es löscht oder du es löschst.'),
+      el('div', { class: 'card vw-sec' }, el('h3', { text: 'Ungenutzte Konten löschen' }),
+        field('Konten ohne Nutzung automatisch löschen', purge, 'Als Nutzung zählt jede Anmeldung, jeder Tag mit geöffneter Pinnwand (auch wenn das Gerät angemeldet bleibt) und jede neue Anmeldung zu einer Con. Ist der Mailversand eingerichtet, bekommt die Person einen Monat vorher eine E-Mail – meldet sie sich bis dahin, bleibt das Konto. Ohne Mailversand wird ohne Vorwarnung gelöscht. Konten mit einer Anmeldung zu einer kommenden oder laufenden Con werden nie gelöscht. Gelöscht wird nur das Konto; Anmeldungen und Pinnwand-Einträge der Cons bleiben.'),
+        accts.purgeYears ? help(stale === 1 ? 'Ein Konto liegt schon über der Frist – es bekommt beim nächsten Durchlauf (alle 20 Minuten) die Vorwarnung.' : stale ? stale + ' Konten liegen schon über der Frist – sie bekommen beim nächsten Durchlauf (alle 20 Minuten) die Vorwarnung.' : 'Zurzeit liegt kein Konto über der Frist.') : null,
+        help('Im Datenschutztext steht dazu der Platzhalter {Löschung Konten} (in der Datenschutz-Vorlage schon drin): Er wird zu „bleibt für künftige Cons bestehen, bis du es löschst …“ und nennt die Frist, sobald sie eingestellt ist.')),
       el('div', { class: 'card vw-sec' }, el('h3', { text: 'Zwei-Faktor für Teilnehmende' }), field('Zwei-Faktor-Anmeldung', mode, 'Mit einer Authenticator-App auf dem Handy. „Pflicht“ macht den Einstieg für viele schwerer – meist reicht „Freiwillig“.')),
       el('details', { class: 'card more' }, el('summary', { text: 'Was tun „Zugang zurücksetzen“ und „Löschen“?' }),
         el('p', { class: 'help', text: RESET_TXT }), el('p', { class: 'help', text: DELETE_TXT })),

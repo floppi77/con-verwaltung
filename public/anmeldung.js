@@ -271,7 +271,7 @@ function gapsOf(f, edit, consentBox, inviteEl) {
       add((lbl ? lbl.textContent.replace(/\s+/g, ' ').trim() : rs[0].closest('[role=radiogroup]')?.getAttribute('aria-label') || 'Auswahl') + who, rs[0]);
     }
   });
-  if (!edit && !form.consent) add('Datenschutzhinweis bestätigen', consentBox);
+  if (!edit && !F.privacyOff && !form.consent) add('Datenschutzhinweis bestätigen', consentBox);
   if (form.inviteOk !== true && form.inviteOk !== false) add('Einladungen zu künftigen Cons (Ja oder Nein)', inviteEl);
   return out;
 }
@@ -303,7 +303,7 @@ function formEl(edit) {
     // Fehlt mehr als eine Angabe: oben eine Liste mit Sprungmarken; fehlt nur eine, wie bisher direkt beim Feld
     const gaps = gapsOf(f, edit, consentBox, inviteRadios[0]);
     if (gaps.length > 1) return showGaps(err, gaps);
-    if (!edit && !form.consent) return missing('Bitte den Datenschutzhinweis bestätigen.', consentBox);
+    if (!edit && !F.privacyOff && !form.consent) return missing('Bitte den Datenschutzhinweis bestätigen.', consentBox);
     if (form.inviteOk !== true && form.inviteOk !== false) return missing('Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).', inviteRadios[0]);
     if (gaps.length) return showGaps(err, gaps); // z. B. nur der Tarif nach einem wiederhergestellten Entwurf
     go.disabled = true;
@@ -330,7 +330,7 @@ function formEl(edit) {
     el('div', { class: 'card vw-sec' }, field('Bemerkung an die Orga', inp(() => form.note, v => { form.note = v; }, { multi: true, max: 1000, ph: 'z. B. Anreise erst abends' }), null, 'optional')),
     payOn() ? el('div', { class: 'card vw-sec', id: 'cost' }, costEl()) : null,
     el('div', { class: 'card vw-sec' },
-      edit ? null : el('label', { class: 'consent' }, consentBox,
+      edit || F.privacyOff ? null : el('label', { class: 'consent' }, consentBox,
         el('span', null, 'Ich habe den Datenschutzhinweis gelesen und bin einverstanden, dass meine Angaben für die Con gespeichert werden.',
           F.privacyText ? el('details', { class: 'more' }, el('summary', { text: 'Datenschutzhinweis lesen' }), el('p', { class: 'priv', text: F.privacyText })) : null)),
       el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'invite-q', text: 'Sollen wir dich zu künftigen Cons per E-Mail einladen?' }),

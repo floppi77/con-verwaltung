@@ -370,7 +370,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     inviteOnly: inviteOnly(s, con), inviteOnlyMessage: inviteOnlyMsg(s, con), access: s.access,
     publicFromText: s.access === 'phase' && s.publicFrom ? whenText(at(s.publicFrom, con.time_zone), con.time_zone) : '',
     opensMs: w.opens, opensText: w.opens ? whenText(w.opens, con.time_zone) : '', closesMs: w.closes, closesText: whenText(w.closes, con.time_zone),
-    infoText: s.infoText, privacyText: s.privacyText,
+    infoText: s.infoText, privacyText: s.privacyOff ? '' : s.privacyText, privacyOff: s.privacyOff === true,
     dayGuests: s.dayGuests, overnight: s.overnight, minors: s.minors, days, nights: days.slice(0, -1),
     meals: { night: mealRule(s, 'night'), day: mealRule(s, 'day'), veg: s.meals.veg, vegan: s.meals.vegan },
     prices: s.prices,

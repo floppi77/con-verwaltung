@@ -7,7 +7,7 @@ import { moduleRoute, withModules } from './modules';
 import { MODULE_INFO, choiceFromInput, moduleChoice, modulesOf } from './modulkatalog';
 import { ApiError, bearer, json, readBody } from './http';
 import { defaultLang, isLang, langOf, timeFormatOf } from './i18n/i18n';
-import { IMPRESSUM_MAX, impressumOf } from './impressum';
+import { IMPRESSUM_MAX, impressumOf, impressumOff } from './impressum';
 import EN from './i18n/en.json';
 /** Prüfsumme des Wörterbuchs: neue Adresse, sobald sich eine Übersetzung ändert (Datei ist sonst ein Jahr im Browser gespeichert). */
 const EN_HASH = (() => { const s = JSON.stringify(EN); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); })();
@@ -21,7 +21,7 @@ import { getMailCfg, mailBudget, mailCfg, saveMailCfg, sendMail, testMail } from
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
 import { qrSvg } from './qr';
 import { themeCss, themeOf, validTheme } from './theme';
-import { accountDelete, accountInfo, accountLogout, accountPassword, accountUsername, accountTfaDisable, accountTfaEnable, accountTfaStart, adminAccountDelete, adminAccountMode, adminAccountReset, adminAccounts } from './module/konten/accounts';
+import { accountDelete, accountInfo, accountLogout, accountPassword, accountUsername, accountTfaDisable, accountTfaEnable, accountTfaStart, adminAccountDelete, adminAccountMode, adminAccountPurge, adminAccountReset, adminAccounts } from './module/konten/accounts';
 
 export const VERSION: string = pkg.version;
 /** Bugs und Wünsche gehen an den Entwickler der Con-Verwaltung. */
@@ -204,15 +204,17 @@ const routes: Record<string, Handler> = {
   /** Admin: Impressum der Instanz lesen (Text) und speichern (leer = keins). */
   'GET /api/admin/impressum': async (req, env) => {
     await requireAdmin(req, env);
-    return json({ text: await impressumOf(env) });
+    return json({ text: await impressumOf(env, true), off: await impressumOff(env) });
   },
   'POST /api/admin/impressum': async (req, env) => {
     await requireAdmin(req, env);
-    const v = (await readBody(req)).text;
+    const b = await readBody(req), v = b.text;
     const s = typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim() : '';
     if (s.length > IMPRESSUM_MAX) throw new ApiError(400, 'Das Impressum ist zu lang (höchstens ' + IMPRESSUM_MAX + ' Zeichen).');
     await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('impressum', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(s)).run();
-    return json({ text: s });
+    // rein private Veranstaltungen: Impressum abschalten (der Text bleibt gespeichert)
+    if (b.off !== undefined) await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('impressum_off', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(b.off === true)).run();
+    return json({ text: s, off: await impressumOff(env) });
   },
   'POST /api/admin/name': async (req, env) => {
     await requireAdmin(req, env);
@@ -528,6 +530,7 @@ const routes: Record<string, Handler> = {
   'POST /api/konto/2fa/disable': async (req, env) => accountTfaDisable(req, env),
   /* Admin: Teilnehmer-Konten */
   'GET /api/admin/konten': async (req, env) => { await requireAdmin(req, env); return adminAccounts(env); },
+  'POST /api/admin/konten/loeschfrist': async (req, env) => { await requireAdmin(req, env); return adminAccountPurge(env, (await readBody(req)).years); },
   'POST /api/admin/konten/modus': async (req, env) => { await requireAdmin(req, env); return adminAccountMode(env, (await readBody(req)).mode); },
   'POST /api/admin/konten/zuruecksetzen': async (req, env) => { await requireAdmin(req, env); return adminAccountReset(env, (await readBody(req)).id, new URL(req.url).origin); },
   'POST /api/admin/konten/loeschen': async (req, env) => { await requireAdmin(req, env); return adminAccountDelete(env, (await readBody(req)).id); },

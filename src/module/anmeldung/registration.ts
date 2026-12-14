@@ -36,6 +36,8 @@ export interface RegSettings {
    *  Aus: Feld fehlt, nichts wird gespeichert (Datensparsamkeit, z. B. wenn nie Fremde zusammen in ein Zimmer kommen). */
   askGender: boolean; askSmoker: boolean;
   infoText: string; privacyText: string; paymentText: string; refPrefix: string;
+  /** rein private Veranstaltung: kein Datenschutzhinweis auf der Anmeldeseite, keine Bestätigung */
+  privacyOff?: boolean;
   dayGuests: boolean; overnight: boolean;
   /** „unter 18“ abfragen; Minderjährige nur mit Aufsichtsperson */
   minors: boolean;
@@ -112,7 +114,7 @@ const ACCESS_TXT: Record<string, string> = { all: 'Alle', invite: 'Nur mit Einla
 export const REG_LABELS: Record<string, string> = {
   enabled: 'Anmeldung ist offen', opensAt: 'Offen ab', closesAt: 'Anmeldeschluss', editUntil: 'Ändern und Stornieren bis',
   maxDayGuests: 'Tagesgäste pro Tag', maxWaitlist: 'Warteliste höchstens', roomChoice: 'Zimmerart bei der Anmeldung wählen', priceByType: 'Preis je Zimmerart',
-  genderDiverse: 'Geschlecht „divers“', roommateWish: 'Wunsch-Zimmerpartner', askGender: 'Geschlecht abfragen', askSmoker: 'Rauchen abfragen', infoText: 'Infotext', privacyText: 'Datenschutzhinweis', paymentText: 'Zahlungsinfo', refPrefix: 'Kürzel Verwendungszweck',
+  genderDiverse: 'Geschlecht „divers“', roommateWish: 'Wunsch-Zimmerpartner', askGender: 'Geschlecht abfragen', askSmoker: 'Rauchen abfragen', privacyOff: 'Kein Datenschutzhinweis (private Veranstaltung)', infoText: 'Infotext', privacyText: 'Datenschutzhinweis', paymentText: 'Zahlungsinfo', refPrefix: 'Kürzel Verwendungszweck',
   dayGuests: 'Tagesgäste', overnight: 'Übernachtung', minors: '„Unter 18“ abfragen', 'meals.offered': 'Verpflegung angeboten', 'meals.overnight': 'Verpflegung bei Übernachtung',
   'meals.dayGuests': 'Verpflegung für Tagesgäste', 'meals.veg': 'Vegetarisch', 'meals.vegan': 'Vegan', 'prices.dayGuest': 'Preis Tagesgast|€', 'prices.dayGuestMeals': 'Preis Tagesgast mit Verpflegung|€',
   'prices.night': 'Preis pro Nacht|€', 'prices.nightMeals': 'Preis pro Nacht mit Verpflegung|€', tariffs: 'Tarife', admission: 'Plätze vergibt die Orga',
@@ -178,6 +180,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     askGender: b.askGender === undefined ? old.askGender !== false : b.askGender !== false,
     askSmoker: b.askSmoker === undefined ? old.askSmoker !== false : b.askSmoker !== false,
     infoText: multiline(b.infoText, 5000),
+    privacyOff: b.privacyOff === undefined ? old.privacyOff === true : b.privacyOff === true,
     privacyText: multiline(b.privacyText, 12000), // ganze Datenschutzerklärung passt hinein (Vorlage: docs/Datenschutz-Vorlage.md)
     paymentText: multiline(b.paymentText, 1000),
     refPrefix: String(b.refPrefix ?? old.refPrefix).trim().toUpperCase(),
@@ -242,7 +245,8 @@ export function regWarnings(s: RegSettings, types: { beds: number; count: number
   }
   if (pay && s.dayGuests && dayRule === 'optional' && !s.prices.dayGuestMeals) w.push('Tagesgast mit Verpflegung: der Preis fehlt (Verpflegung & Preise).');
   if (s.meals.offered && !s.meals.veg && !s.meals.vegan) w.push('Verpflegung ohne vegetarische oder vegane Auswahl – gewollt?');
-  if (s.enabled && !s.privacyText) w.push('Es fehlt ein Datenschutztext für die Anmeldeseite.');
+  if (s.privacyOff) { /* private Veranstaltung: ohne Datenschutzhinweis */ }
+  else if (s.enabled && !s.privacyText) w.push('Es fehlt ein Datenschutztext für die Anmeldeseite.');
   else if (/\[[^\]\n]{2,}\]/.test(s.privacyText)) w.push('Im Datenschutztext stehen noch Stellen in [eckigen Klammern] aus der Vorlage (Anmeldung einrichten › Texte).');
   return w;
 }

@@ -7,6 +7,7 @@ import { processInvites, processReminders } from './module/einladungen/invites';
 import { scheduledModules } from './modules';
 import { kickAllReminders } from './module/pinnwand/benachrichtigungen';
 import { pruneSeeks } from './module/spielpartner/runde';
+import { processAccountPurge } from './module/konten/aufraeumen';
 import { logSystem } from './module/protokoll/protokoll';
 import { processMailings } from './module/rundmail/rundmail';
 import { processAccess } from './module/konten/accounts';
@@ -141,6 +142,7 @@ export default {
       try { const n = await autoArchive(env); if (n) { console.log('Archiviert', n); await logSystem(env, 'Cons', n + (n === 1 ? ' Con' : ' Cons') + ' automatisch archiviert (eine Woche nach dem Ende)'); } } catch (e) { console.error('Archiv', e); }
       try { const gone = await autoDeleteArchived(env); if (gone.length) { console.log('Archiv gelöscht', gone.join(', ')); await logSystem(env, 'Cons', 'Archivierte Cons automatisch gelöscht: ' + gone.join(', ')); } } catch (e) { console.error('Archiv löschen', e); }
       try { const done = await autoPurge(env); if (done.length) console.log('Automatisch gelöscht', done.join('; ')); } catch (e) { console.error('Automatisch löschen', e); } // je Con im Protokoll (purge.ts)
+      try { await processAccountPurge(env); } catch (e) { console.error('Konten löschen', e); } // nach X Jahren ohne Nutzung (Einstellung)
       await scheduledModules(env); // z. B. Protokoll: alte Einträge löschen
       try { await pruneSeeks(env); } catch (e) { console.error('Spielpartner (abgelaufen)', e); }
       try { await kickAllReminders(env); } catch (e) { console.error('Erinnerungen (Push)', e); } // Sicherheitsnetz: Wecker der Live-Objekte

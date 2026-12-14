@@ -6,6 +6,7 @@ import { datePlus, whenText, zonedMs } from './tz';
 import { themeOf } from './theme';
 import { modulesOf } from './modulkatalog';
 import { isDemo } from './demo/demo-basis';
+import { touchAccount } from './module/konten/aktiv';
 
 export interface ConRow {
   id: string; slug: string; name: string; subtitle: string; first_day: string; last_day: string;
@@ -102,7 +103,8 @@ export async function authViewer(req: Request, env: Env, con: ConRow, url?: URL)
   if (o && (await orgaOf(new Request(req.url, { headers: { authorization: 'Bearer ' + o } }), env, con)).orga) return true;
   const raw = req.headers.get('x-viewer') || req.headers.get('x-person') || url?.searchParams.get('v') || '';
   for (const t of raw.split(',').map(s => s.trim()).filter(s => s.length >= 20).slice(0, 5)) {
-    if (await env.DB.prepare('SELECT 1 AS x FROM person_sessions WHERE token_hash = ? AND con_id = ?').bind(await sha256Hex(t), con.id).first()) return true;
+    const v = await env.DB.prepare('SELECT p.account_id FROM person_sessions s JOIN people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.con_id = ?').bind(await sha256Hex(t), con.id).first<{ account_id: string | null }>();
+    if (v) { await touchAccount(env, v.account_id); return true; } // Mitlesen mit Konto = Konto aktiv
   }
   return false;
 }
@@ -255,6 +257,7 @@ export async function personOf(req: Request, env: Env, con: ConRow, required = t
   const p = await env.DB.prepare(
     `SELECT p.* FROM person_sessions s JOIN people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.con_id = ?`).bind(h, con.id).first<PersonRow>();
   if (!p) { if (required) throw new ApiError(401, 'Deine Anmeldung gilt nicht mehr. Bitte mit Name und PIN neu anmelden.', { relogin: true }); return null; }
+  await touchAccount(env, p.account_id); // Pinnwand mit Konto benutzt = Konto aktiv (für „nach X Jahren ohne Nutzung löschen“)
   return { ...p, tokenHash: h };
 }
 

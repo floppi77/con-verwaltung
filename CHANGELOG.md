@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.64.0 – Dezember 2026
+
+- **Ungenutzte Teilnehmer-Konten automatisch löschen:** Unter ⚙️ Einstellungen › Teilnehmer-Konten lässt sich „Konten ohne Nutzung automatisch löschen“ auf 1, 2, 3 oder 5 Jahre stellen (Voreinstellung: aus). Mit Mailversand kommt einen Monat vorher eine Vorwarnung; wer sich bis dahin anmeldet oder die Pinnwand öffnet, behält das Konto. Konten mit Anmeldung zu einer kommenden Con werden nie gelöscht; Anmeldungen und Pinnwand-Einträge bleiben.
+- **„Zuletzt aktiv“ statt nur „zuletzt angemeldet“:** Wer angemeldet bleibt, loggt sich nie neu ein – jetzt zählt auch jeder Tag, an dem jemand mit dem Konto die Pinnwand nutzt, und jede neue Anmeldung zu einer Con. Die Kontenliste zeigt beides. Bestehende Konten, die noch irgendwo angemeldet sind, gelten nach dem Update als gerade aktiv (es wird also niemand sofort gelöscht).
+- **Datenschutz-Vorlage:** neuer Platzhalter {Löschung Konten} – ein Satz, wie lange das Pinnwand-Konto bleibt, mit oder ohne Frist. Ältere Datenschutztexte bietet „Fristen einsetzen“ zum Umstellen an. Auch die Zugangs-Mail nennt die Frist.
+- **Private Veranstaltungen:** Datenschutzhinweis (je Con unter Anmeldung einrichten › Texte) und Impressum (⚙️ Einstellungen › Impressum) lassen sich abschalten – dann fragt die Anmeldung keine Bestätigung ab, es gibt keinen Impressum-Link und die Vorabprüfung erinnert nicht mehr daran. Nur für Treffen im privaten Kreis gedacht.
+
 ## 0.63.0 – Dezember 2026
 
 - **Impressum:** Neu unter ⚙️ Einstellungen › Impressum – ein Text für alle Cons der Instanz, mit „Impressum-Vorlage einfügen“ (deutsch bzw. englisch, Vorlage in docs/Impressum-Vorlage.md) und Zähler für offene [Stellen]. Gezeigt auf der Seite /impressum (E-Mail-Adressen und Links anklickbar); sobald es einen Text gibt, steht der Link „Impressum“ unten auf Startseite, Pinnwand (auch in „Infos“) und Anmeldeseite. Die Vorabprüfung jeder Con erinnert, solange es fehlt oder noch [Stellen] offen sind. Die Demo zeigt ein erkennbar erfundenes Beispiel-Impressum.

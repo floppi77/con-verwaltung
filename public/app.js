@@ -466,11 +466,17 @@ function langCard() {
 }
 
 /* ---------- Zeitformat für alle: 24 Stunden (Standard) oder 12 Stunden mit AM/PM ---------- */
+/** Fußzeile der Startseite: Version, Lizenzhinweis (verlangt die Lizenz), GitHub und – falls vorhanden – Impressum. */
+function renderFoot() {
+  const ln = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', text });
+  $('foot').replaceChildren('Con-Verwaltung ' + status.version + ' · © 2026 Joachim Pfaffl · Lizenz: ', ln('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', ln('https://github.com/' + UPSTREAM, 'GitHub'),
+      ...(status.impressum ? [' · ', el('a', { href: '/impressum', text: 'Impressum' })] : [])); // Impressum der Instanz (§ 5 DDG)
+}
 /* ---------- Impressum (§ 5 DDG): ein Text für alle Cons; Link unten auf Startseite, Pinnwand und Anmeldung ---------- */
-let impText = null, impDraft = null, impErr = '';
+let impText = null, impDraft = null, impErr = '', impOff = false;
 function impressumCard() {
   if (impText === null) {
-    api('admin/impressum').then(r => { impText = r.text || ''; impDraft = impText; rerenderSettings(); })
+    api('admin/impressum').then(r => { impText = r.text || ''; impDraft = impText; impOff = !!r.off; rerenderSettings(); })
       .catch(e => { impErr = e.message; impText = ''; rerenderSettings(); });
     return el('div', { class: 'card' }, el('p', { class: 'help', text: 'Lädt …' }));
   }
@@ -482,7 +488,7 @@ function impressumCard() {
   const dirty = () => ta.value.trim() !== impText.trim();
   const save = el('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
     save.disabled = true;
-    try { const r = await api('admin/impressum', { text: ta.value }); impText = r.text; impDraft = r.text; status.impressum = !!r.text; toast(r.text ? 'Impressum gespeichert – der Link steht jetzt unten auf den Seiten.' : 'Impressum entfernt.'); rerenderSettings(); }
+    try { const r = await api('admin/impressum', { text: ta.value }); impText = r.text; impDraft = r.text; status.impressum = !!r.text; renderFoot(); toast(r.text ? 'Impressum gespeichert – der Link steht jetzt unten auf den Seiten.' : 'Impressum entfernt.'); rerenderSettings(); }
     catch (e) { toast(e.message, 6000); save.disabled = false; }
   } }, 'Speichern');
   const upd = () => {
@@ -502,8 +508,16 @@ function impressumCard() {
       toast('Vorlage eingefügt. Bitte alles in [eckigen Klammern] ausfüllen oder die Zeile streichen, dann speichern.', 9000);
     } catch (e) { toast('Vorlage konnte nicht geladen werden: ' + e.message, 6000); }
   } }, 'Impressum-Vorlage einfügen');
+  // rein private Veranstaltungen: Impressum abschalten (Text bleibt gespeichert, Links und Hinweise verschwinden)
+  const offBox = el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: impOff ? true : null, onchange: async e => {
+    try { const r = await api('admin/impressum', { text: impText, off: e.target.checked }); impOff = r.off; status.impressum = !r.off && !!r.text; renderFoot(); toast(r.off ? 'Impressum abgeschaltet.' : 'Impressum wieder eingeschaltet.'); rerenderSettings(); }
+    catch (err) { toast(err.message, 6000); e.target.checked = impOff; }
+  } }), 'Kein Impressum – nur private Veranstaltungen');
+  if (impOff) return el('div', { class: 'card', style: 'display:grid;gap:12px' },
+    el('h2', { style: 'margin:0;font-size:18px', text: 'Impressum' }), offBox,
+    el('p', { class: 'help', text: 'Abgeschaltet: Es gibt keinen Impressum-Link und keinen Hinweis in der Vorabprüfung; /impressum zeigt „kein Impressum“. Das passt nur, wenn alle Cons dieser Instanz privat sind (Freunde, Familie, keine öffentliche Einladung, kein Verein). Ein schon eingegebener Text bleibt gespeichert. Keine Rechtsberatung.' }));
   return el('div', { class: 'card', style: 'display:grid;gap:12px' },
-    el('h2', { style: 'margin:0;font-size:18px', text: 'Impressum' }),
+    el('h2', { style: 'margin:0;font-size:18px', text: 'Impressum' }), offBox,
     el('p', { class: 'help', text: 'Wer eine Con mit öffentlicher Anmeldung und Teilnahmebeitrag anbietet, braucht in Deutschland meist ein Impressum (§ 5 Digitale-Dienste-Gesetz). Es gilt für alle Cons dieser Instanz und steht unter /impressum; unten auf Startseite, Pinnwand und Anmeldeseite erscheint dann der Link „Impressum“.' }),
     el('p', { class: 'help', text: 'Hinein gehören Name und Anschrift (kein Postfach), E-Mail und ein zweiter schneller Kontaktweg; bei einem eingetragenen Verein auch Vorstand, Registergericht und Registernummer. Die Vorlage ist keine Rechtsberatung.' }),
     impErr ? el('div', { class: 'err', text: impErr }) : null,
@@ -943,9 +957,7 @@ async function load() {
     cons = cr.cons; archiveMonths = cr.archiveDeleteMonths || 0;
     $('title').textContent = status.instanceName || 'Con-Verwaltung';
     $('subtitle').textContent = status.setupDone ? 'Spieltische, Infos und Essen für eure Cons' : 'Ersteinrichtung';
-    const ln = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', text });
-    $('foot').replaceChildren('Con-Verwaltung ' + status.version + ' · © 2026 Joachim Pfaffl · Lizenz: ', ln('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', ln('https://github.com/' + UPSTREAM, 'GitHub'),
-      ...(status.impressum ? [' · ', el('a', { href: '/impressum', text: 'Impressum' })] : [])); // Impressum der Instanz (§ 5 DDG)
+    renderFoot();
     applyStartTheme(status.theme);
   } catch (e) {
     $('main').replaceChildren(el('div', { class: 'err', text: 'Keine Verbindung: ' + e.message }));

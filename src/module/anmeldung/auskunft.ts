@@ -67,8 +67,8 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
   const regOf = new Map([...mainRegs, ...compRegs].map(r => [r.id, r]));
   const covered = persons.filter(p => mineP(p, regOf.get(p.registration_id)!));
   const accIds = [...new Set(covered.map(p => p.account_id).filter(Boolean) as string[])];
-  const accounts = await all<{ id: string; username: string; first_name: string; last_name: string; nickname: string; email: string; pw_hash: string; totp_secret: string; created_ms: number; last_login_ms: number | null }>(env,
-    `SELECT id, username, first_name, last_name, nickname, email, pw_hash, totp_secret, created_ms, last_login_ms FROM accounts WHERE lower(email) = ?${accIds.length ? ` OR id IN (${marks(accIds.length)})` : ''}`, to, ...accIds);
+  const accounts = await all<{ id: string; username: string; first_name: string; last_name: string; nickname: string; email: string; pw_hash: string; totp_secret: string; created_ms: number; last_login_ms: number | null; last_active_ms: number | null }>(env,
+    `SELECT id, username, first_name, last_name, nickname, email, pw_hash, totp_secret, created_ms, last_login_ms, last_active_ms FROM accounts WHERE lower(email) = ?${accIds.length ? ` OR id IN (${marks(accIds.length)})` : ''}`, to, ...accIds);
   const pIds = [...new Set(covered.map(p => p.person_id).filter(Boolean) as string[])], aIds = accounts.map(a => a.id);
   const people = await all<{ id: string; con_id: string; name: string; nickname: string; first_name: string; last_name: string; email: string | null; pin_hash: string | null; created_ms: number }>(env,
     `SELECT id, con_id, name, nickname, first_name, last_name, email, pin_hash, created_ms FROM people WHERE lower(email) = ?` +
@@ -191,7 +191,7 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     L.push('');
     row('Benutzername', a.username); row('Vor- und Nachname', [a.first_name, a.last_name].filter(Boolean).join(' ')); row('Nickname', a.nickname); row('E-Mail-Adresse', a.email);
     row('Passwort', a.pw_hash ? 'gesetzt (nur als Prüfwert gespeichert, nicht lesbar)' : 'noch nicht festgelegt');
-    row('Zwei-Faktor-Anmeldung', a.totp_secret ? 'an' : 'aus'); row('Angelegt am', when(a.created_ms)); row('Zuletzt angemeldet', when(a.last_login_ms));
+    row('Zwei-Faktor-Anmeldung', a.totp_secret ? 'an' : 'aus'); row('Angelegt am', when(a.created_ms)); row('Zuletzt angemeldet', when(a.last_login_ms)); row('Zuletzt aktiv', when(a.last_active_ms));
   }
 
   // --- Einladungen

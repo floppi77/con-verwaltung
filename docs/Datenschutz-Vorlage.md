@@ -10,6 +10,8 @@
 
 Die Vorlage beschreibt genau, was die Con-Verwaltung speichert und an wen etwas geht (Stand der App: Dezember 2026). Das Löschen nach der Con erledigt der Admin unter **Verwaltung › Admin › Daten nach der Con** in vier Schritten: **sensible Daten** (direkt nach der Con), **private Nachrichten**, **Anmeldedaten** (nach der Abrechnung; Name und E-Mail bleiben nur bei Einladungs-Einwilligung) und **Pinnwand-Daten**. Die Löschfristen stehen als Platzhalter im Text ({Löschung sensible Daten}, {Löschung Nachrichten}, {Löschung Anmeldedaten}, {Löschung Pinnwand}): Ist dort für einen Schritt **automatisches Löschen** eingeschaltet, setzt die App den echten Termin ein, z. B. „3 Tage nach der Con (am 1. Dezember 2027)“ – ändert ihr den Fahrplan, ändert sich der Text mit. Löscht ihr einen Schritt lieber von Hand, ersetzt den Platzhalter durch eure Frist, z. B. „spätestens 3 Monate nach der Con“; die Verwaltung weist auf leere Platzhalter hin. Sie ist **keine Rechtsberatung**. Wer als Verein oder mit vielen Teilnehmenden arbeitet, lässt sie am besten einmal von einer fachkundigen Person prüfen, zum Beispiel vom Datenschutzbeauftragten des Dachverbands.
 
+Wie lange **Pinnwand-Konten** bleiben, steht im Platzhalter {Löschung Konten}: Er wird zum Satz „bleibt für künftige Cons bestehen, bis du es löschst …“ und – wenn unter **Startseite › ⚙️ Einstellungen › Teilnehmer-Konten** „Konten ohne Nutzung automatisch löschen“ eingestellt ist – zusätzlich „Wird es 3 Jahre lang nicht benutzt …, löschen wir es automatisch; einen Monat vorher bekommst du eine E-Mail.“ Als Nutzung zählt jede Anmeldung und jeder Tag, an dem jemand angemeldet die Pinnwand öffnet.
+
 ---
 
 ## Datenschutzhinweise zur Anmeldung
@@ -35,7 +37,7 @@ Wir organisieren mit dieser App die {Con} ({Con-Datum}) in [Ort]: deine Anmeldun
 - ob du Einladungen zu künftigen Cons möchtest
 
 **Dein Pinnwand-Konto** (sobald deine Anmeldung bestätigt und bezahlt ist; Pinnwand: {Pinnwand}):
-- Vor- und Nachname, Nickname, E-Mail-Adresse, Benutzername (auf Wunsch schon bei der Anmeldung gewählt; er dient nur zum Einloggen und steht nicht auf der Pinnwand), dein Passwort (nur als Prüfwert, nie im Klartext), falls eingeschaltet der Schlüssel für die Zwei-Faktor-Anmeldung, wann du dich zuletzt angemeldet hast
+- Vor- und Nachname, Nickname, E-Mail-Adresse, Benutzername (auf Wunsch schon bei der Anmeldung gewählt; er dient nur zum Einloggen und steht nicht auf der Pinnwand), dein Passwort (nur als Prüfwert, nie im Klartext), falls eingeschaltet der Schlüssel für die Zwei-Faktor-Anmeldung, wann du dich zuletzt angemeldet und wann du das Konto zuletzt benutzt hast (Tag, an dem du angemeldet die Pinnwand geöffnet hast – nötig für das Löschen ungenutzter Konten)
 - auf der Pinnwand erscheinst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), mit Nickname in Klammern
 
 **Auf der Spieltisch-Pinnwand** (wenn du sie nutzt):
@@ -85,7 +87,7 @@ Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
 - **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].
 - **Für Einladungen** behalten wir deinen Namen und deine E-Mail-Adresse, wenn du eingewilligt hast, bis du die Einwilligung widerrufst – auch dann, wenn die Con selbst gelöscht wird.
 - **Pinnwand-Daten** sind eine Woche nach der Con nur noch für den Admin sichtbar (Archiv) und werden {Löschung Pinnwand} gelöscht. [Falls „Archivierte Cons automatisch löschen“ eingeschaltet ist: Die ganze Con mit allen Daten wird 3 Monate nach dem Archivieren automatisch gelöscht.]
-- **Dein Pinnwand-Konto** bleibt für künftige Cons bestehen, bis du es löschst (auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“) oder uns bittest, es zu löschen. So musst du dich nicht jedes Jahr neu einrichten. [Optional, falls ihr das von Hand unter Startseite › Einstellungen › Teilnehmer-Konten erledigt: Konten, die 3 Jahre nicht benutzt wurden, löschen wir.]
+- **Dein Pinnwand-Konto** {Löschung Konten} So musst du dich nicht jedes Jahr neu einrichten.
 - **Protokoll der Orga:** Änderungen, die die Orga an deiner Anmeldung vornimmt (z. B. „bezahlt“, „storniert“, Zimmer), stehen mit deinem Namen und deiner Anmeldenummer in einem Protokoll, das nur Admins sehen – damit nachvollziehbar ist, wer was geändert hat (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Die Einträge werden nach [12] Monaten automatisch gelöscht.
 - **Sperr-Einträge mit IP-Adresse:** spätestens 24 Stunden nach Ablauf der Sperre.
 

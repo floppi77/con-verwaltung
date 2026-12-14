@@ -12,6 +12,8 @@ import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from '..
 import { qrSvg } from '../../qr';
 import { cancelText, conDate, euroL } from '../../textvars';
 import { type Lang, defaultLang, keep, langOf } from '../../i18n/i18n';
+import { touchAccount } from './aktiv';
+import { PURGE_YEARS, accountPurgeYears } from './frist';
 
 /**
  * Teilnehmer-Konten (Benutzername + Passwort, optional Zwei-Faktor) – über alle Cons hinweg.
@@ -85,12 +87,14 @@ async function ensureAccount(env: Env, reg: Reg, r: Registrant): Promise<Account
     const wish = String(r.username_wish || '').trim().toLowerCase();
     const id = crypto.randomUUID(), now = Date.now();
     let username = wish && USERNAME_RE.test(wish) && await usernameFree(env, wish) ? wish : await freeUsername(env, r.first_name, r.last_name);
-    const insert = (u: string) => env.DB.prepare('INSERT INTO accounts (id, username, first_name, last_name, nickname, email, match_key, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, u, r.first_name, r.last_name, r.nickname || '', email, key, now).run();
+    const insert = (u: string) => env.DB.prepare('INSERT INTO accounts (id, username, first_name, last_name, nickname, email, match_key, created_ms, last_active_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, u, r.first_name, r.last_name, r.nickname || '', email, key, now, now).run();
     try { await insert(username); } catch (e) { if (!/UNIQUE/i.test(String((e as Error)?.message))) throw e; username = await freeUsername(env, r.first_name, r.last_name); await insert(username); }
     a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first<AccountRow>();
   }
-  await env.DB.prepare('UPDATE registrants SET account_id = ? WHERE id = ?').bind(a!.id, r.id).run();
+  // neue Anmeldung zu einer Con zählt als Nutzung des Kontos
+  await env.DB.batch([env.DB.prepare('UPDATE registrants SET account_id = ? WHERE id = ?').bind(a!.id, r.id),
+    env.DB.prepare('UPDATE accounts SET last_active_ms = ?, purge_warned_ms = 0 WHERE id = ?').bind(Date.now(), a!.id)]);
   return a!;
 }
 /** Pinnwand-Person dieser Con zum Konto (vorhandene Verknüpfung nutzen, sonst mit freiem Anzeigenamen anlegen). */
@@ -144,7 +148,7 @@ async function prepareAccess(env: Env, con: ConRow, reg: Reg, origin: string) {
   return out;
 }
 /** Zugangs-Mail (deutsch; feste Sätze werden beim Versand übersetzt, keep(…) bleibt). */
-function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof prepareAccess>>, origin: string, greet: string, forwarded: { first: string; email: string }[], storno = '', L: Lang = 'de') {
+function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof prepareAccess>>, origin: string, greet: string, forwarded: { first: string; email: string }[], storno = '', L: Lang = 'de', purge = 0) {
   const paid = reg.paid_ms !== null && (reg.paid_amount ?? reg.amount_override ?? reg.amount) > 0;
   const lines = people.map(p => '• ' + keep(p.first + ' ' + p.last) + ' – auf der Pinnwand: „' + keep(p.display) + '“\n' +
     '  Benutzername: ' + keep(p.username) + ' (nur zum Einloggen)\n' +
@@ -157,7 +161,9 @@ function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof pre
     (forwarded.length ? forwarded.map(f => 'Den Zugang für ' + keep(f.first) + ' haben wir an ' + keep(f.email) + ' geschickt.').join('\n') + '\n\n' : '') +
     (paid && storno ? 'Falls du doch nicht kommen kannst: ' + keep(storno) + '\n\n' : '') +
     'Pinnwand: ' + origin + '/c/' + con.slug + '\nDort unten „Anmelden & Benachrichtigungen“ › „Mit Benutzername anmelden“. Das Handy bleibt angemeldet – auch für künftige Cons.\n\n' +
-    '—\nDein Zugang bleibt für künftige Cons bestehen, bis du ihn löschst: auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“, oder die Orga bitten.';
+    '—\nDein Zugang bleibt für künftige Cons bestehen, bis du ihn löschst: auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“, oder die Orga bitten.' +
+    (purge === 1 ? '\nWird er ein Jahr lang nicht benutzt, löschen wir ihn automatisch (einen Monat vorher kommt eine E-Mail).'
+      : purge ? '\nWird er ' + purge + ' Jahre lang nicht benutzt, löschen wir ihn automatisch (einen Monat vorher kommt eine E-Mail).' : '');
 }
 
 /** Die Orga-Anfrage merkt sich die öffentliche Adresse – für Mails aus der Zeitsteuerung (dort gibt es keine Anfrage). */
@@ -165,7 +171,7 @@ export async function rememberOrigin(env: Env, origin: string) {
   if (!/^https:\/\//.test(origin)) return;
   await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('public_origin', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value != excluded.value").bind(JSON.stringify(origin)).run();
 }
-async function publicOrigin(env: Env, origin?: string) {
+export async function publicOrigin(env: Env, origin?: string) {
   if (origin) return origin;
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'public_origin'").first<{ value: string }>();
   return r ? JSON.parse(r.value) as string : '';
@@ -185,6 +191,7 @@ export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: strin
         AND ${paidOkSql('g.')} AND c.status != 'archived' AND c.last_day >= ?2 AND ${PURGED}
         AND (?4 = '' OR g.id = ?4)
       ORDER BY g.created_ms LIMIT ?3`).bind(-(now - STALE_MS), today, max, onlyId || '').all<Reg>();
+  const purge = await accountPurgeYears(env);
   const conCache = new Map<string, ConRow | null>();
   for (const g of results) {
     if (!conCache.has(g.con_id)) conCache.set(g.con_id, await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(g.con_id).first<ConRow>());
@@ -198,8 +205,8 @@ export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: strin
       const own = people.filter(p => p.email && p.email !== g.email.toLowerCase() && EMAIL.test(p.email)), main = people.filter(p => !own.includes(p));
       if ((await mailBudget(env)) <= 0) { await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run(); break; }
       const L = await defaultLang(env); // Zugang kommt nach Zahlung bzw. Zusage der Orga: Sprache der Instanz
-      await sendMail(env, g.email, 'Dein Zugang zur Pinnwand: ' + keep(con.name), accessText(con, g, main, base, main[0]?.first || people[0]?.first || '', own.map(p => ({ first: p.first, email: p.email! })), cancelText(await loadRegSettings(env, con), L), L), L);
-      for (const p of own) if ((await mailBudget(env)) > 0) await sendMail(env, p.email!, 'Dein Zugang zur Pinnwand: ' + keep(con.name), accessText(con, g, [p], base, p.first, [], '', L), L);
+      await sendMail(env, g.email, 'Dein Zugang zur Pinnwand: ' + keep(con.name), accessText(con, g, main, base, main[0]?.first || people[0]?.first || '', own.map(p => ({ first: p.first, email: p.email! })), cancelText(await loadRegSettings(env, con), L), L, purge), L);
+      for (const p of own) if ((await mailBudget(env)) > 0) await sendMail(env, p.email!, 'Dein Zugang zur Pinnwand: ' + keep(con.name), accessText(con, g, [p], base, p.first, [], '', L, purge), L);
       await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ?').bind(Date.now(), g.id).run();
       res.sent++;
     } catch (e) {
@@ -305,6 +312,7 @@ export async function accountOf(req: Request, env: Env, allowPending = false): P
   const h = await sha256Hex(t);
   const a = await env.DB.prepare('SELECT a.*, s.pending FROM account_sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?').bind(h).first<AccountRow & { pending: number }>();
   if (!a || (a.pending && !allowPending)) return null;
+  await touchAccount(env, a.id);
   return { ...a, tokenHash: h };
 }
 async function requireAccount(req: Request, env: Env, allowPending = false) {
@@ -331,7 +339,7 @@ async function personSession(env: Env, con: ConRow, a: AccountRow) {
 const NOT_HERE = 'Für diese Con ist dein Zugang noch nicht freigeschaltet – das passiert, sobald deine Anmeldung bestätigt und bezahlt ist.';
 async function loginAnswer(env: Env, con: ConRow, a: AccountRow, pending: boolean) {
   const accountToken = await newAccountSession(env, a, pending);
-  await env.DB.prepare('UPDATE accounts SET last_login_ms = ? WHERE id = ?').bind(Date.now(), a.id).run();
+  await env.DB.prepare('UPDATE accounts SET last_login_ms = ?1, last_active_ms = ?1, purge_warned_ms = 0 WHERE id = ?2').bind(Date.now(), a.id).run();
   if (pending) return { account: { token: accountToken, username: a.username, pending: true } };
   const s = await personSession(env, con, a);
   return { account: { token: accountToken, username: a.username }, ...(s ? { person: s } : { notHere: NOT_HERE }) };
@@ -469,10 +477,11 @@ export async function accountDelete(req: Request, env: Env) {
   const a = await requireAccount(req, env, true), b = await readBody(req), lk = 'acct:' + a.username + ':' + clientIp(req);
   await checkLock(env, lk);
   if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) { await recordFail(env, lk, 5, 15 * 60e3); fail(403, 'Das Passwort stimmt nicht.'); }
-  await deleteAccountStmts(env, a.id);
+  await deleteAccount(env, a.id);
   return json({ ok: true });
 }
-async function deleteAccountStmts(env: Env, id: string) {
+/** Konto löschen: Anmeldung und Konto weg; Pinnwand-Einträge der Cons bleiben (ohne Konto). Auch für das automatische Löschen. */
+export async function deleteAccount(env: Env, id: string) {
   const cons = (await env.DB.prepare('SELECT DISTINCT con_id FROM people WHERE account_id = ?').bind(id).all<{ con_id: string }>()).results.map(r => r.con_id);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT id FROM people WHERE account_id = ?)').bind(id),
@@ -523,10 +532,19 @@ export async function accountTfaDisable(req: Request, env: Env) {
 
 /* ---------- Admin: alle Teilnehmer-Konten, Zwei-Faktor-Einstellung ---------- */
 export async function adminAccounts(env: Env) {
-  const { results } = await env.DB.prepare(`SELECT a.id, a.username, a.first_name, a.last_name, a.email, a.pw_hash != '' AS has_pw, a.totp_secret != '' AS tfa, a.created_ms, a.last_login_ms,
+  const { results } = await env.DB.prepare(`SELECT a.id, a.username, a.first_name, a.last_name, a.email, a.pw_hash != '' AS has_pw, a.totp_secret != '' AS tfa, a.created_ms, a.last_login_ms, a.last_active_ms,
       (SELECT group_concat(c.name, ', ') FROM people p JOIN cons c ON c.id = p.con_id WHERE p.account_id = a.id) AS cons
     FROM accounts a ORDER BY a.last_name COLLATE NOCASE, a.first_name COLLATE NOCASE LIMIT 2000`).all<Record<string, any>>();
-  return json({ mode: await tfaMode(env), accounts: results.map(r => ({ id: r.id, username: r.username, name: r.first_name + ' ' + r.last_name, email: r.email, hasPassword: !!r.has_pw, tfa: !!r.tfa, createdMs: r.created_ms, lastLoginMs: r.last_login_ms || null, cons: r.cons || '' })) });
+  return json({ mode: await tfaMode(env), purgeYears: await accountPurgeYears(env), accounts: results.map(r => ({ id: r.id, username: r.username, name: r.first_name + ' ' + r.last_name, email: r.email, hasPassword: !!r.has_pw, tfa: !!r.tfa, createdMs: r.created_ms, lastLoginMs: r.last_login_ms || null, lastActiveMs: r.last_active_ms || null, cons: r.cons || '' })) });
+}
+/** Admin: Konten nach X Jahren ohne Nutzung automatisch löschen (0 = aus). */
+export async function adminAccountPurge(env: Env, years: unknown) {
+  const n = Number(years);
+  if (!(PURGE_YEARS as readonly number[]).includes(n)) fail(400, 'Bitte „Aus“ oder eine der angebotenen Fristen wählen.');
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('account_purge_years', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(n)).run();
+  // Frist geändert: offene Vorwarnungen gelten nicht mehr (bei Bedarf kommt eine neue)
+  await env.DB.prepare('UPDATE accounts SET purge_warned_ms = 0 WHERE purge_warned_ms != 0').run();
+  return json({ ok: true, purgeYears: n });
 }
 export async function adminAccountMode(env: Env, mode: unknown) {
   if (mode !== 'off' && mode !== 'optional' && mode !== 'required') fail(400, 'Bitte aus, freiwillig oder Pflicht wählen.');
@@ -550,7 +568,7 @@ export async function adminAccountReset(env: Env, id: unknown, origin: string) {
   return json({ ok: true, mailed, link, username: a.username });
 }
 export async function adminAccountDelete(env: Env, id: unknown) {
-  await deleteAccountStmts(env, String(id ?? ''));
+  await deleteAccount(env, String(id ?? ''));
   return json({ ok: true });
 }
 /** Für die Orga-Liste: Konto der angemeldeten Personen einer Con (Benutzername, Passwort gesetzt). */

@@ -15,9 +15,16 @@ const DEMO_DE = 'Beispiel: Dies ist die Demo der Con-Verwaltung. Alle Angaben hi
   + 'Vertreten durch: Maxi Mustermann (Vorsitz)\nRegistergericht: Amtsgericht Musterstadt, Registernummer: VR 0000\n\n'
   + 'Kontakt\nE-Mail: kontakt@example.org\nTelefon: 0000 000000\n\nDiese Seiten laufen mit der Software Con-Verwaltung. Verantwortlich für die Inhalte ist der oben genannte Betreiber.';
 
-/** Gespeicherter Impressumstext ('' = keiner); in der Demo das Beispiel. */
-export async function impressumOf(env: Env): Promise<string> {
+/** „Kein Impressum – nur private Veranstaltungen“ (Einstellungen › Impressum): keine Links, kein Hinweis in der Vorabprüfung. */
+export async function impressumOff(env: Env): Promise<boolean> {
+  if (isDemo(env)) return false;
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'impressum_off'").first<{ value: string }>().catch(() => null);
+  return !!r && JSON.parse(r.value) === true;
+}
+/** Gezeigter Impressumstext ('' = keiner oder abgeschaltet); in der Demo das Beispiel. */
+export async function impressumOf(env: Env, evenIfOff = false): Promise<string> {
   if (isDemo(env)) return DEMO_DE;
+  if (!evenIfOff && await impressumOff(env)) return '';
   try {
     const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'impressum'").first<{ value: string }>();
     const v = r ? JSON.parse(r.value) : '';

@@ -4,7 +4,8 @@ import { randomToken, sha256Hex } from '../../crypto';
 import { checkLock, clearFails, clientIp, recordFail } from '../../lock';
 import { type ConRow, type PersonRow, CLOSED_MSG, boardClosed, bump, logStmt, orgaOf, personOf, requireOrga } from '../../con';
 import { nameKey, nickname, pinDigits, pinHash, strongPin } from '../../rules';
-import { findByFull, fullNameIn, nameModeOf, newPersonName, resolveFull } from '../../names';
+import { findByFull, fullNameIn, nameModeOf, newPersonName, resolveFull } from '../../names';import { touchAccount } from '../konten/aktiv';
+
 
 const PIN_FAILS = 5, PIN_LOCK_MS = 15 * 60e3;          // je Name + Gerät/IP
 const PIN_DAY_FAILS = 30, PIN_DAY_LOCK_MS = 24 * 3600e3; // je Name insgesamt (Schutz gegen verteiltes Raten)
@@ -106,7 +107,7 @@ export async function me(req: Request, env: Env, con: ConRow) {
   for (let i = 0; i < tokens.length; i++) {
     const h = await sha256Hex(tokens[i]);
     const p = await env.DB.prepare('SELECT p.* FROM person_sessions s JOIN people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.con_id = ?').bind(h, con.id).first<PersonRow>();
-    if (p) out.push({ index: i, person: publicPerson(p) });
+    if (p) { out.push({ index: i, person: publicPerson(p) }); await touchAccount(env, p.account_id); } // Pinnwand geöffnet = Konto aktiv
   }
   return json({ people: out });
 }

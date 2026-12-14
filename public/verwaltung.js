@@ -703,6 +703,8 @@ const PURGE_FIX = [
   ['Löschung Nachrichten', /(Push-Abos löschen wir )([^.;\n]{1,80}?) nach der Con\./, '$1{Löschung Nachrichten}.'],
   ['Löschung Anmeldedaten', /(Anmeldedaten\*{0,2} löschen wir )([^.;\n]{1,80}?) nach der Con\./, '$1{Löschung Anmeldedaten}.'],
   ['Löschung Pinnwand', /(\(Archiv\) und werden )([^.;\n]{1,80}?) nach der Con gelöscht\./, '$1{Löschung Pinnwand} gelöscht.'],
+  // Vorlage vor 0.64: fester Satz zum Pinnwand-Konto (mit der eckigen „3 Jahre“-Klammer) → Satz aus Einstellungen › Teilnehmer-Konten
+  ['Löschung Konten', /(Dein Pinnwand-Konto\*{0,2} )bleibt für künftige Cons bestehen, bis du es löschst \([^)\n]*\) oder uns bittest, es zu löschen\.( So musst du dich nicht jedes Jahr neu einrichten\.)(?: ?\[Optional, falls ihr das von Hand[^\]\n]*\])?/, '$1{Löschung Konten}$2'],
 ];
 const purgeFixes = v => PURGE_FIX.filter(([k, re]) => re.test(v) && !(varInfo('seite', k)?.empty ?? true));
 function applyPurgeFixes(t) {
@@ -726,10 +728,11 @@ function secTexts() {
   const box = (label, key, o, note, extra) => {
     const t = text(() => draft[key], v => { draft[key] = v; check(); }, o), warn = el('div', { class: 'warn', role: 'status', hidden: true });
     const check = () => {
-      const p = problems('seite', [t.value]), open = key === 'privacyText' ? openBrackets(t.value) : 0;
+      const off = key === 'privacyText' && draft.privacyOff;
+      const p = off ? [] : problems('seite', [t.value]), open = key === 'privacyText' && !off ? openBrackets(t.value) : 0;
       if (open) p.push('Noch ' + (open === 1 ? 'eine Stelle' : open + ' Stellen') + ' in [eckigen Klammern] aus der Vorlage (im Feld farbig hinterlegt): bitte ausfüllen oder streichen.');
-      const fix = key === 'privacyText' ? purgeFixes(t.value) : [];
-      if (fix.length) p.push('Fristen automatisch einsetzen? Automatisches Löschen ist eingeschaltet – mit Platzhaltern wie {' + fix[0][0] + '} nennt der Text immer den echten Termin.');
+      const fix = key === 'privacyText' && !off ? purgeFixes(t.value) : [];
+      if (fix.length) p.push('Fristen automatisch einsetzen? Mit Platzhaltern wie {' + fix[0][0] + '} nennt der Text immer die aktuelle Frist aus „Daten nach der Con“ bzw. den Teilnehmer-Konten.');
       warn.hidden = !p.length; warn.replaceChildren(...[el('ul', null, p.map(x => el('li', { text: x }))),
         open ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => nextBracket(t) }, 'Zur nächsten offenen Stelle') : null,
         fix.length ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => applyPurgeFixes(t) }, 'Fristen einsetzen') : null].filter(Boolean));
@@ -743,9 +746,13 @@ function secTexts() {
       'Steht über dem Anmeldeformular. Absätze mit einer Leerzeile; Adressen mit https:// werden anklickbar.'),
     box('Datenschutz', 'privacyText', { multi: true, big: true, max: 12000, ph: 'Wer speichert was wofür und wie lange …' },
       'Teilnehmende müssen diesen Text bei der Anmeldung bestätigen.',
-      t => el('div', { class: 'actions', style: 'justify-content:flex-start' },
+      t => el('div', null, el('label', { class: 'checks', style: 'margin:0 0 10px' },
+        el('input', { type: 'checkbox', checked: draft.privacyOff ? true : null, onchange: e => { draft.privacyOff = e.target.checked; syncSave(); render(); } }),
+        'Kein Datenschutzhinweis – rein private Veranstaltung'),
+        draft.privacyOff ? help('Die Anmeldeseite zeigt dann keinen Datenschutzhinweis und fragt keine Bestätigung ab; die Vorabprüfung meldet nichts. Das passt nur für Treffen im privaten Kreis (Freunde, Familie) – dafür gilt die DSGVO meist nicht. Für öffentliche Cons oder Veranstaltungen eines Vereins ist ein Datenschutzhinweis Pflicht. Keine Rechtsberatung.') : null,
+        el('div', { class: 'actions', style: 'justify-content:flex-start' },
         el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => insertPrivacyTemplate(t) }, 'Datenschutz-Vorlage einfügen'),
-        el('a', { class: 'btn btn-ghost btn-sm', href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/' + (window.CV?.lang === 'en' ? 'Privacy-Template.md' : 'Datenschutz-Vorlage.md'), target: '_blank', rel: 'noopener' }, 'Vorlage mit Erklärungen'))),
+        el('a', { class: 'btn btn-ghost btn-sm', href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/' + (window.CV?.lang === 'en' ? 'Privacy-Template.md' : 'Datenschutz-Vorlage.md'), target: '_blank', rel: 'noopener' }, 'Vorlage mit Erklärungen')))),
     !payOn() ? null : box('Zahlungsinfo', 'paymentText', { multi: true, max: 1000, ph: 'Kontoinhaber, IBAN, Zahlungsfrist …' },
       'Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Die App bucht nichts ab.'),
   ];
@@ -1709,7 +1716,7 @@ function reviewPage() {
   const warn = [];
   const st = inv.regState;
   if (st !== 'open') warn.push(st === 'disabled' ? 'Die Anmeldung ist ausgeschaltet – der Link in der Einladung zeigt nur „noch nicht offen“.' : st === 'before' ? 'Die Anmeldung öffnet erst später – bis dahin zeigt der Link nur einen Hinweis.' : st === 'closed' ? 'Der Anmeldeschluss ist vorbei – der Link zeigt nur einen Hinweis.' : 'Die Anmeldung ist gerade nicht offen.');
-  if (!s.privacyText) warn.push('Es fehlt der Datenschutztext (Anmeldung einrichten › Texte).');
+  if (!s.privacyText && !s.privacyOff) warn.push('Es fehlt der Datenschutztext (Anmeldung einrichten › Texte).');
   if (priced && payOn() && !s.paymentText) warn.push('Es gibt Preise, aber keine Zahlungsinfo (Anmeldung einrichten › Texte).');
   if (!inv.mailReady) warn.push('Der E-Mail-Versand ist nicht eingerichtet (Startseite › „E-Mail-Versand einrichten“).');
   const today = Math.max(0, inv.mailLeft - inv.reserve);
@@ -1735,7 +1742,7 @@ function reviewPage() {
     yes('Einladungen zu künftigen Cons', 'Pflichtfrage ja/nein (immer)', null),
     priced ? yes('Preise', [s.dayGuests ? 'Tagesgast ' + euroTxt(s.prices.dayGuest) + '/Tag' : '', s.overnight ? (s.roomChoice === false || s.priceByType === false ? 'Übernachtung ' + euroTxt(s.prices.night) + '/Nacht' : 'Übernachtung je Zimmerart') : ''].filter(Boolean).join(' · '), '#essen') : no('Preise', 'alles kostenlos', '#essen'),
     s.infoText ? yes('Infotext', 'steht oben auf der Anmeldeseite', '#texte') : no('Infotext', 'leer', '#texte'),
-    s.privacyText ? yes('Datenschutztext', 'vorhanden', '#texte') : no('Datenschutztext', 'fehlt', '#texte'),
+    s.privacyOff ? yes('Datenschutztext', 'abgeschaltet (private Veranstaltung)', '#texte') : s.privacyText ? yes('Datenschutztext', 'vorhanden', '#texte') : no('Datenschutztext', 'fehlt', '#texte'),
     priced && payOn() ? (s.paymentText ? yes('Zahlungsinfo', 'vorhanden', '#texte') : no('Zahlungsinfo', 'fehlt', '#texte')) : null,
   ].filter(Boolean);
   const fillEx = t => t.replace(/\{Vorname\}/g, R.example.Vorname || 'Anna').replace(/\{Nachname\}/g, R.example.Nachname || '').replace(/\{Con\}/g, R.reg.con.name)

@@ -6,6 +6,7 @@ import type { RegSettings } from './module/anmeldung/registration';
 import { euro as euroDe, loadRegSettings, mealRule, singleNightPrice } from './module/anmeldung/registration';
 import { type Lang, defaultLang, tf } from './i18n/i18n';
 import { type Step, autoOf } from './purge';
+import { accountPurgeText, accountPurgeYears } from './module/konten/frist';
 
 /**
  * Platzhalter für Rundmails und Einladungen ({Vorname}, {Con-Datum} …) und gespeicherte Textbausteine.
@@ -51,6 +52,8 @@ export const VARS: VarDef[] = [
   { key: 'Löschung Anmeldedaten', label: 'wann die Anmeldedaten automatisch gelöscht werden', kinds: ['seite'], hint: 'Automatisches Löschen ist für diesen Schritt aus (Admin › Daten nach der Con). Dann die Frist selbst in den Text schreiben.' },
   { key: 'Löschung Pinnwand', label: 'wann die Pinnwand-Daten automatisch gelöscht werden', kinds: ['seite'], hint: 'Automatisches Löschen ist für diesen Schritt aus (Admin › Daten nach der Con). Dann die Frist selbst in den Text schreiben.' },
   { key: 'Pinnwand', label: 'Adresse der Pinnwand', kinds: ALL },
+  // Satz zum Pinnwand-Konto aus Einstellungen › Teilnehmer-Konten (automatisch löschen nach X Jahren ohne Nutzung – oder nicht)
+  { key: 'Löschung Konten', label: 'Satz, wie lange das Pinnwand-Konto bleibt (mit oder ohne automatisches Löschen)', kinds: ['seite'] },
 ];
 const norm = (k: string) => k.toLowerCase().replace(/[\s_]/g, '-');
 const BY = new Map(VARS.map(v => [norm(v.key), v]));
@@ -138,7 +141,10 @@ export const priceTypes = async (env: Env, con: ConRow) => (await env.DB.prepare
   'SELECT t.name, t.price_night, t.price_night_meals FROM lodging_types t WHERE t.con_id = ? AND EXISTS (SELECT 1 FROM lodgings l WHERE l.type_id = t.id) ORDER BY t.sort, t.name').bind(con.id).all<PriceType>()).results;
 /** conValues mit den Zimmerarten aus der Datenbank. */
 /** Platzhalter füllen die Texte der Orga – in deren Sprache (Voreinstellung der Instanz). */
-export const conVals = async (env: Env, con: ConRow, s: RegSettings, origin: string, L?: Lang) => conValues(con, s, origin, await priceTypes(env, con), L ?? await defaultLang(env));
+export const conVals = async (env: Env, con: ConRow, s: RegSettings, origin: string, L?: Lang): Promise<Record<string, string>> => {
+  const lang = L ?? await defaultLang(env);
+  return { ...conValues(con, s, origin, await priceTypes(env, con), lang), 'Löschung Konten': accountPurgeText(await accountPurgeYears(env), lang) };
+};
 /** Anmeldungs-Einstellungen mit ersetzten Platzhaltern in Infotext, Datenschutz und Zahlungsinfo – für alles, was Teilnehmende sehen. */
 export async function withTexts(env: Env, con: ConRow, s: RegSettings, origin: string): Promise<RegSettings> {
   const v = await conVals(env, con, s, origin);

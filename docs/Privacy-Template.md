@@ -10,6 +10,8 @@
 
 The template describes exactly what Con-Verwaltung stores and where data goes (state of the app: December 2026). After the con, the admin deletes data under **Management › Admin › Data after the con** in four steps: **sensitive data** (right after the con), **private messages**, **registration data** (after the accounts are settled; name and email only stay if the person agreed to invitations) and **board data**. The deletion periods are placeholders in the text ({Löschung sensible Daten}, {Löschung Nachrichten}, {Löschung Anmeldedaten}, {Löschung Pinnwand}): if **automatic deletion** is switched on for a step, the app inserts the actual date, e.g. “3 days after the con (on 1 December 2027)” – if you change the schedule, the text changes with it. If you prefer to delete a step by hand, replace the placeholder with your own period, e.g. “at the latest 3 months after the con”; the management points out empty placeholders. This template is **not legal advice**. If you run the con as an association or with many participants, it is best to have it checked once by someone qualified, for example the data protection officer of your umbrella organisation.
 
+How long **board accounts** stay is in the placeholder {Löschung Konten}: it becomes the sentence “stays for future cons until you delete it …” and – if “Delete unused accounts automatically” is set under **start page › ⚙️ Settings › Participant accounts** – also “If it is not used for 3 years …, we delete it automatically; you get an email a month before.” Every sign-in and every day someone opens the board while signed in counts as use.
+
 ---
 
 ## Privacy notice for registration
@@ -35,7 +37,7 @@ With this app we organise {Con} ({Con-Datum}) in [place]: your registration, ove
 - whether you would like invitations to future cons
 
 **Your board account** (as soon as your registration is confirmed and paid; board: {Pinnwand}):
-- first and last name, nickname, email address, username (chosen during registration if you like; it is only used to sign in and is not shown on the board), your password (only as a check value, never in plain text), the key for two-factor sign-in if switched on, when you last signed in
+- first and last name, nickname, email address, username (chosen during registration if you like; it is only used to sign in and is not shown on the board), your password (only as a check value, never in plain text), the key for two-factor sign-in if switched on, when you last signed in and when you last used the account (the day you opened the board while signed in – needed to delete unused accounts)
 - on the board you appear as your first name with the first letters of your last name (e.g. “Anna Al.”), with your nickname in brackets
 
 **On the game table board** (if you use it):
@@ -85,7 +87,7 @@ Beyond this we do not pass on your data and do not sell it.
 - **Payment records** (name, amount, payment reference, payment date) are kept as long as the law requires [e.g. up to 10 years under § 147 of the German Fiscal Code (AO) – only if this applies to you].
 - **For invitations** we keep your name and email address, if you have agreed, until you withdraw your consent – even if the con itself is deleted.
 - **Board data** is only visible to the admin one week after the con (archive) and is deleted {Löschung Pinnwand}. [If “Automatically delete archived cons” is switched on: the whole con with all its data is deleted automatically 3 months after archiving.]
-- **Your board account** stays for future cons until you delete it (on the board under “Sign in & notifications” › “Delete account”) or ask us to delete it. That way you don't have to set it up again every year. [Optional, if you do this by hand under start page › Settings › Participant accounts: we delete accounts that have not been used for 3 years.]
+- **Your board account** {Löschung Konten} That way you don't have to set it up again every year.
 - **Organisers' log:** changes the organisers make to your registration (e.g. “paid”, “cancelled”, room) are recorded with your name and registration number in a log that only admins see – so it is clear who changed what (legitimate interest, Art. 6(1)(f) GDPR). The entries are deleted automatically after [12] months.
 - **Block entries with IP address:** at the latest 24 hours after the block ends.
 
