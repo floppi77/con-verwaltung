@@ -32,8 +32,25 @@ export async function impressumOf(env: Env, evenIfOff = false): Promise<string> 
   } catch { return ''; }
 }
 
-/** Seite /impressum: der Text wie eingegeben (Zeilenumbrüche bleiben), E-Mail-Adressen und Links anklickbar. */
-export function impressumPage(text: string, lang: Lang): Response {
+/** Kontaktformular unter dem Impressum (nur mit Empfangsadresse und Mailversand; Senden über /kontakt.js). */
+function contactForm(lang: Lang): string {
+  const T = (s: string) => escapeHtml(t(s, lang));
+  return '<form class="card kontakt" id="kontakt" style="display:grid;gap:12px" data-ok="' + T('Danke! Deine Nachricht ist unterwegs – wir antworten an die angegebene E-Mail-Adresse.') + '"' +
+    ' data-fail="' + T('Das hat nicht geklappt. Bitte später noch einmal versuchen oder die Kontaktangaben oben nutzen.') + '">' +
+    '<h2 style="margin:0;font-size:20px">' + T('Kontaktformular') + '</h2>' +
+    '<label class="lbl" for="k-name">' + T('Name') + '</label><input id="k-name" name="name" type="text" maxlength="80" required autocomplete="name">' +
+    '<label class="lbl" for="k-mail">' + T('E-Mail-Adresse (für die Antwort)') + '</label><input id="k-mail" name="email" type="email" maxlength="200" required autocomplete="email">' +
+    '<label class="lbl" for="k-msg">' + T('Nachricht') + '</label><textarea id="k-msg" name="message" rows="7" maxlength="3000" required minlength="5"></textarea>' +
+    // für Bots: unsichtbares Feld – wer es ausfüllt, verschickt nichts
+    '<div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="k-web">Website</label><input id="k-web" name="website" type="text" tabindex="-1" autocomplete="off"></div>' +
+    '<p class="help">' + T('Deine Nachricht geht per E-Mail an die Betreiber dieser Seiten. Name, E-Mail-Adresse und Nachricht nutzen wir nur, um dir zu antworten; die Con-Verwaltung speichert sie nicht.') + '</p>' +
+    '<div class="err" role="alert"></div><p class="help kontakt-ok" role="status" hidden></p>' +
+    '<button class="btn btn-primary" type="submit" style="justify-self:start">' + T('Nachricht senden') + '</button></form>' +
+    '<script src="/kontakt.js" defer></script>';
+}
+
+/** Seite /impressum: der Text wie eingegeben (Zeilenumbrüche bleiben), E-Mail-Adressen und Links anklickbar; darunter ggf. das Kontaktformular. */
+export function impressumPage(text: string, lang: Lang, form = false): Response {
   const body = escapeHtml(text.trim())
     .replace(/\bhttps?:\/\/[^\s<]+/g, u => '<a href="' + u + '" rel="noopener">' + u + '</a>')
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, m => '<a href="mailto:' + m + '">' + m + '</a>');
@@ -45,6 +62,7 @@ export function impressumPage(text: string, lang: Lang): Response {
     (text.trim()
       ? '<div class="card" translate="no" style="white-space:pre-line;line-height:1.55;overflow-wrap:anywhere">' + body + '</div>'
       : '<p class="help">' + t('Für diese Seiten ist noch kein Impressum hinterlegt.', lang) + '</p>') +
+    (form && text.trim() ? contactForm(lang) : '') +
     '</main></body></html>';
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
 }

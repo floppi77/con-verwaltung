@@ -8,6 +8,7 @@ import { MODULE_INFO, choiceFromInput, moduleChoice, modulesOf } from './modulka
 import { ApiError, bearer, json, readBody } from './http';
 import { defaultLang, isLang, langOf, timeFormatOf } from './i18n/i18n';
 import { IMPRESSUM_MAX, impressumOf, impressumOff } from './impressum';
+import { contactAddress, saveContactAddress, sendContact } from './kontakt';
 import EN from './i18n/en.json';
 /** Prüfsumme des Wörterbuchs: neue Adresse, sobald sich eine Übersetzung ändert (Datei ist sonst ein Jahr im Browser gespeichert). */
 const EN_HASH = (() => { const s = JSON.stringify(EN); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); })();
@@ -15,7 +16,7 @@ import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, ver
 import { conInput, password, text } from './validate';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { handleConApi } from './conapi';
-import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, type ConRow } from './con';
+import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, settingsOf, type ConRow } from './con';
 import { pushKey } from './module/pinnwand/push';
 import { getMailCfg, mailBudget, mailCfg, saveMailCfg, sendMail, testMail } from './mail';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
@@ -127,9 +128,9 @@ const publicCon = (c: ConRow) => ({
 });
 function insertCon(env: Env, c: ReturnType<typeof conInput>, status: string, id = crypto.randomUUID()) {
   return env.DB.prepare(
-    `INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, status, created_ms)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(id, c.slug, c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, status, Date.now());
+    `INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, status, created_ms, settings)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(id, c.slug, c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, status, Date.now(), JSON.stringify({ place: c.place }));
 }
 const isUniqueError = (e: unknown) => /UNIQUE constraint failed: cons\.slug/i.test(String((e as Error)?.message || e));
 
@@ -204,18 +205,22 @@ const routes: Record<string, Handler> = {
   /** Admin: Impressum der Instanz lesen (Text) und speichern (leer = keins). */
   'GET /api/admin/impressum': async (req, env) => {
     await requireAdmin(req, env);
-    return json({ text: await impressumOf(env, true), off: await impressumOff(env) });
+    return json({ text: await impressumOf(env, true), off: await impressumOff(env), contact: await contactAddress(env), mail: !!(await mailCfg(env)) });
   },
   'POST /api/admin/impressum': async (req, env) => {
     await requireAdmin(req, env);
     const b = await readBody(req), v = b.text;
-    const s = typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim() : '';
+    // ohne „text“ bleibt der Text, wie er ist (z. B. nur Empfangsadresse speichern)
+    const s = v === undefined ? await impressumOf(env, true) : typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim() : '';
     if (s.length > IMPRESSUM_MAX) throw new ApiError(400, 'Das Impressum ist zu lang (höchstens ' + IMPRESSUM_MAX + ' Zeichen).');
-    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('impressum', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(s)).run();
+    if (v !== undefined) await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('impressum', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(s)).run();
     // rein private Veranstaltungen: Impressum abschalten (der Text bleibt gespeichert)
     if (b.off !== undefined) await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('impressum_off', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(b.off === true)).run();
-    return json({ text: s, off: await impressumOff(env) });
+    // Empfangsadresse fürs Kontaktformular unter dem Impressum (fehlt = unverändert)
+    if (b.contact !== undefined) await saveContactAddress(env, b.contact);
+    return json({ text: s, off: await impressumOff(env), contact: await contactAddress(env), mail: !!(await mailCfg(env)) });
   },
+  'POST /api/kontakt': (req, env) => sendContact(req, env),
   'POST /api/admin/name': async (req, env) => {
     await requireAdmin(req, env);
     const name = text((await readBody(req)).instanceName, 60, 'einen Namen für eure Con-Verwaltung');
@@ -549,7 +554,7 @@ const routes: Record<string, Handler> = {
     const { results } = await env.DB.prepare(
       `SELECT * FROM cons ${admin ? '' : "WHERE status = 'active'"} ORDER BY first_day DESC, name`).all<ConRow>();
     const months = admin ? await archiveDeleteMonths(env) : 0;
-    return json({ cons: results.map(c => ({ ...publicCon(c), ...(admin ? { archiveAtMs: archiveAtMs(c), deleteAtMs: deleteAtMs(c, months) } : {}) })),
+    return json({ cons: results.map(c => ({ ...publicCon(c), ...(admin ? { place: settingsOf(c).place, archiveAtMs: archiveAtMs(c), deleteAtMs: deleteAtMs(c, months) } : {}) })),
       ...(admin ? { archiveDeleteMonths: months } : {}) });
   },
 
@@ -581,7 +586,11 @@ const routes: Record<string, Handler> = {
       return json({ preview: shifted ? { changes: shifted.changes, dropped: shifted.dropped, offsetDays: shifted.offsetDays } : null, catalog: MODULE_INFO, choice });
     }
     const id = crypto.randomUUID(), stmts: D1PreparedStatement[] = [insertCon(env, c, status, id)];
-    if (shifted) stmts.push(...applyStmts(env, shifted.snap, id, c.slug));
+    if (shifted) {
+      // Ältere Clients senden keinen Ort. Nur dann den der Vorlage unverändert übernehmen.
+      if (c.place !== undefined) shifted.snap.settings.place = c.place;
+      stmts.push(...applyStmts(env, shifted.snap, id, c.slug));
+    }
     // zuletzt: die Vorlage bringt eigene Module mit – die Wahl im Assistenten gewinnt
     if (mods) stmts.push(Object.keys(mods.off).length
       ? env.DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.modules', json(?)) WHERE id = ?").bind(JSON.stringify(mods.off), id)

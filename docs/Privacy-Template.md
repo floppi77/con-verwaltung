@@ -14,7 +14,7 @@ The template describes exactly what Con-Verwaltung stores and where data goes (s
 
 How long **board accounts** stay is in the placeholder {Löschung Konten}: it becomes the sentence “stays for future cons until you delete it …” and – if “Delete unused accounts automatically” is set under **start page › ⚙️ Settings › Participant accounts** – also “If it is not used for 3 years …, we delete it automatically; you get an email a month before.” Every sign-in and every day someone opens the board while signed in counts as use.
 
-Since version 0.65.0, the app fills many places that used to be in [square brackets] **itself from the settings** – and adapts them when you change something: {Angaben Zimmer} (gender with or without “diverse”, smoking – only what is asked for overnight stays), {Angaben Tarif} and {Tarif sensibel} (your rates), {Angaben Mitkochen} and {Hinweis Mitkochen} (self-catering cons only), {Angaben Pinnwand-Name} and {Anzeige Pinnwand-Name} (name rule of the board), {Einladungs-Erinnerungen} (with “Invitation first, then everyone”), {Mail-Anbieter} (email sending as set up; with your own SMTP server please write it in yourself), {Löschung Archiv}, {Löschung Protokoll} and {Stand} (month of the last change to the text). If a place does not apply, it is left out – including whole bullet points. For older privacy texts, the management offers “Insert placeholders” under Texts › Privacy.
+Since version 0.65.0, the app fills many places that used to be in [square brackets] **itself from the settings** – and adapts them when you change something: {Angaben Zimmer} (gender with or without “diverse”, smoking – only what is asked for overnight stays), {Angaben Tarif} and {Tarif sensibel} (your rates), {Angaben Mitkochen} and {Hinweis Mitkochen} (self-catering cons only), {Angaben Pinnwand-Name} and {Anzeige Pinnwand-Name} (name rule of the board), {Einladungs-Erinnerungen} (with “Invitation first, then everyone”), {Mail-Anbieter} (email sending as set up; with your own SMTP server please write it in yourself), {Löschung Archiv}, {Löschung Protokoll} and {Stand} (month of the last change to the text); since 0.66.0 also {Con-Ort} (location from Con › Period & location). If a place does not apply, it is left out – including whole bullet points. For older privacy texts, the management offers “Insert placeholders” under Texts › Privacy.
 
 ---
 
@@ -26,7 +26,7 @@ Since version 0.65.0, the app fills many places that used to be in [square brack
 
 ### What we need your data for
 
-With this app we organise {Con} ({Con-Datum}) in [place]: your registration, overnight stay and room, meals, payment, check-in on site and the game table board.
+With this app we organise {Con} ({Con-Datum}) in {Con-Ort}: your registration, overnight stay and room, meals, payment, check-in on site and the game table board.
 
 ### What data we store
 

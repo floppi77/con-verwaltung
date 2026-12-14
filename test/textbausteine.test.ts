@@ -63,7 +63,7 @@ it('Textbausteine speichern und Platzhalter vor dem Versand prüfen (unbekannt, 
 it('Platzhalter in Infotext, Datenschutz und Zahlungsinfo: auf der Anmeldeseite, in „Meine Anmeldung“ und nach „Neue Con aus Vorlage“ mit den neuen Angaben', async () => {
   const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
   const T = { token: admin }, C = 'c/platz-27/';
-  await call('cons', { name: 'Platz 27', slug: 'platz-27', subtitle: 'Burg Spielstein', firstDay: '2027-11-25', lastDay: '2027-11-28', startTime: '14:00', endTime: '13:00', status: 'active' }, T);
+  await call('cons', { name: 'Platz 27', slug: 'platz-27', subtitle: 'Burg Spielstein', place: 'Musterstadt', firstDay: '2027-11-25', lastDay: '2027-11-28', startTime: '14:00', endTime: '13:00', status: 'active' }, T);
   const base = { enabled: true, refPrefix: 'PL', dayGuests: true, overnight: true, roomChoice: true, priceByType: true, closesAt: '2027-11-01 23:59', freeCancelUntil: '2027-10-15 23:59', cancelNote: '',
     meals: { offered: true, overnight: 'optional', dayGuests: 'required', veg: true }, prices: { dayGuest: 1500, dayGuestMeals: 0, night: 0, nightMeals: 0 } };
   await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 2, priceNight: 3000, priceNightMeals: 4500 }, T);
@@ -73,7 +73,7 @@ it('Platzhalter in Infotext, Datenschutz und Zahlungsinfo: auf der Anmeldeseite,
   // die Datenschutz-Vorlage (Knopf „Datenschutz-Vorlage einfügen“) lässt sich speichern; offene [Stellen] werden angemahnt
   expect((await call(C + 'orga/anmeldung/einstellungen', { ...base, privacyText: DATENSCHUTZ_VORLAGE }, T)).status).toBe(200);
   expect((await call(C + 'orga/anmeldung', undefined, T)).data.warnings.join(' ')).toMatch(/eckigen Klammern/);
-  expect((await call(C + 'anmeldung')).data.privacyText).toMatch(/die Platz 27 \(25\.–28\. November 2027\) in \[Ort\]/);
+  expect((await call(C + 'anmeldung')).data.privacyText).toContain('die Platz 27 (25.–28. November 2027) in Musterstadt:');
   await call(C + 'orga/anmeldung/einstellungen', { ...base, privacyText: DATENSCHUTZ_VORLAGE.replace(/\[[^\]\n]+\]/g, 'x') }, T);
   expect((await call(C + 'orga/anmeldung', undefined, T)).data.warnings.join(' ')).not.toMatch(/eckigen Klammern/);
   const texts = {

@@ -14,7 +14,7 @@ Die Vorlage beschreibt genau, was die Con-Verwaltung speichert und an wen etwas 
 
 Wie lange **Pinnwand-Konten** bleiben, steht im Platzhalter {Löschung Konten}: Er wird zum Satz „bleibt für künftige Cons bestehen, bis du es löschst …“ und – wenn unter **Startseite › ⚙️ Einstellungen › Teilnehmer-Konten** „Konten ohne Nutzung automatisch löschen“ eingestellt ist – zusätzlich „Wird es 3 Jahre lang nicht benutzt …, löschen wir es automatisch; einen Monat vorher bekommst du eine E-Mail.“ Als Nutzung zählt jede Anmeldung und jeder Tag, an dem jemand angemeldet die Pinnwand öffnet.
 
-Viele Stellen, die früher in [eckigen Klammern] standen, füllt die App seit Version 0.65.0 **selbst aus den Einstellungen** – und passt sie an, wenn ihr etwas umstellt: {Angaben Zimmer} (Geschlecht mit oder ohne „divers“, Rauchen – nur was bei Übernachtung abgefragt wird), {Angaben Tarif} und {Tarif sensibel} (eure Tarife), {Angaben Mitkochen} und {Hinweis Mitkochen} (nur bei Selbstversorger-Cons), {Angaben Pinnwand-Name} und {Anzeige Pinnwand-Name} (Namensregel der Pinnwand), {Einladungs-Erinnerungen} (bei „Erst Einladung, dann alle“), {Mail-Anbieter} (eingerichteter Mailversand; bei eigenem SMTP-Server bitte selbst eintragen), {Löschung Archiv}, {Löschung Protokoll} und {Stand} (Monat der letzten Änderung am Text). Trifft eine Stelle nicht zu, fällt sie weg – ganze Aufzählungspunkte eingeschlossen. Ältere Datenschutztexte bietet die Verwaltung unter Texte › Datenschutz mit „Platzhalter einsetzen“ zum Umstellen an.
+Viele Stellen, die früher in [eckigen Klammern] standen, füllt die App seit Version 0.65.0 **selbst aus den Einstellungen** – und passt sie an, wenn ihr etwas umstellt: {Angaben Zimmer} (Geschlecht mit oder ohne „divers“, Rauchen – nur was bei Übernachtung abgefragt wird), {Angaben Tarif} und {Tarif sensibel} (eure Tarife), {Angaben Mitkochen} und {Hinweis Mitkochen} (nur bei Selbstversorger-Cons), {Angaben Pinnwand-Name} und {Anzeige Pinnwand-Name} (Namensregel der Pinnwand), {Einladungs-Erinnerungen} (bei „Erst Einladung, dann alle“), {Mail-Anbieter} (eingerichteter Mailversand; bei eigenem SMTP-Server bitte selbst eintragen), {Löschung Archiv}, {Löschung Protokoll} und {Stand} (Monat der letzten Änderung am Text); seit 0.66.0 außerdem {Con-Ort} (Ort aus Con › Zeitraum & Ort). Trifft eine Stelle nicht zu, fällt sie weg – ganze Aufzählungspunkte eingeschlossen. Ältere Datenschutztexte bietet die Verwaltung unter Texte › Datenschutz mit „Platzhalter einsetzen“ zum Umstellen an.
 
 ---
 
@@ -26,7 +26,7 @@ Viele Stellen, die früher in [eckigen Klammern] standen, füllt die App seit Ve
 
 ### Wofür wir deine Daten brauchen
 
-Wir organisieren mit dieser App die {Con} ({Con-Datum}) in [Ort]: deine Anmeldung, Übernachtung und Zimmer, Verpflegung, Bezahlung, Check-in vor Ort und die Spieltisch-Pinnwand.
+Wir organisieren mit dieser App die {Con} ({Con-Datum}) in {Con-Ort}: deine Anmeldung, Übernachtung und Zimmer, Verpflegung, Bezahlung, Check-in vor Ort und die Spieltisch-Pinnwand.
 
 ### Welche Daten wir speichern
 

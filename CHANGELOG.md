@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.66.0 – Dezember 2026
+
+- **Kontaktformular unter dem Impressum:** Unter ⚙️ Einstellungen › Impressum lässt sich eine Empfangsadresse eintragen. Dann steht unter dem Impressum ein Formular (Name, E-Mail, Nachricht); es verschickt über den eingerichteten E-Mail-Versand, „Antworten“ geht direkt an die Person, die geschrieben hat (Antwort-an), gespeichert wird nichts. Schutz vor Missbrauch: unsichtbares Feld gegen Bots, je Adresse höchstens 3 Nachrichten pro Stunde, höchstens 30 am Tag, und Bestätigungsmails behalten ihr Tageskontingent. Die Empfangsadresse steht nicht auf der Seite. Ohne E-Mail-Versand gibt es kein Formular – die Einstellung sagt dann, dass ein zweiter schneller Kontaktweg (z. B. Telefon) ins Impressum gehört. Die Vorabprüfung meldet ein Impressum ohne E-Mail-Adresse bzw. ohne zweiten Kontaktweg (Telefon oder Formular).
+- **Antwort-an beim Mailversand:** SMTP, Brevo, Mailjet und Mailgun setzen es sofort; beim Google-Konto erst mit dem aktualisierten Skript (docs/E-Mail-Versand.md bzw. Einstellungen › E-Mail-Versand) – vorher steht die Adresse nur im Text der Mail.
+- **Ort der Con:** Den Ort könnt ihr schon im Einrichtungsassistenten und bei „Neue Con“ eintragen. Bei einer Vorlage oder früheren Con ist der Ort vorausgefüllt und lässt sich ändern oder leeren. Unter Con › Zeitraum & Ort könnt ihr ihn später bearbeiten. **{Con-Ort}** setzt ihn in Anmeldetexte, Rundmails und Einladungen ein. Die Datenschutz-Vorlage nutzt {Con-Ort} statt „[Ort]“; „Platzhalter einsetzen“ stellt ältere Texte um.
+
 ## 0.65.0 – Dezember 2026
 
 - **Datenschutz-Vorlage füllt sich aus den Einstellungen:** 13 Stellen, die bisher in [eckigen Klammern] von Hand auszufüllen waren, sind jetzt Platzhalter: Geschlecht (mit oder ohne „divers“) und Rauchen, so wie bei Übernachtung abgefragt; eure Tarife; Mitkochen und Bestellen nur bei Selbstversorger-Cons; welcher Name auf der Pinnwand abgefragt wird und wie man erscheint („nur Nicknamen“); die Zahl der Einladungs-Erinnerungen; der Mail-Anbieter (Google-Konto, Brevo, Mailjet, Mailgun EU/USA); das automatische Löschen archivierter Cons; wie lange das Protokoll bleibt; und „Stand: Monat Jahr“ (wird beim Speichern eines geänderten Datenschutztexts gesetzt). Stellt ihr später etwas um, stimmt der Text sofort wieder. Trifft eine Stelle nicht zu, fällt sie weg – ganze Aufzählungspunkte eingeschlossen. Bei eigenem SMTP-Server kennt die App den Anbieter nicht; die Vorabprüfung erinnert dann daran, ihn selbst einzutragen.

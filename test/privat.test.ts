@@ -34,9 +34,10 @@ it('Private Veranstaltung: Datenschutzhinweis und Impressum abschaltbar', async 
   await call('admin/impressum', { text: 'Verein\nStraße 1' }, admin);
   expect((await call('status')).data.impressum).toBe(true);
   const off = await call('admin/impressum', { text: 'Verein\nStraße 1', off: true }, admin);
-  expect(off.data).toEqual({ text: 'Verein\nStraße 1', off: true });
+  const disabled = { text: 'Verein\nStraße 1', off: true, contact: '', mail: false };
+  expect(off.data).toEqual(disabled);
   expect((await call('status')).data.impressum).toBe(false);
-  expect((await call('admin/impressum', undefined, admin)).data).toEqual({ text: 'Verein\nStraße 1', off: true });
+  expect((await call('admin/impressum', undefined, admin)).data).toEqual(disabled);
   expect((await checks()).some(t => /Impressum/.test(t))).toBe(false);
   const page = await (await (exports as any).default.fetch('https://example.com/c/privat')).text();
   expect(page).not.toContain('data-impressum');

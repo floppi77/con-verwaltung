@@ -34,14 +34,15 @@ async function heloName(env: Env) {
   try { return new URL(JSON.parse(r?.value || '""') || r?.value || '').hostname || 'localhost'; } catch { try { return new URL(r?.value || '').hostname || 'localhost'; } catch { return 'localhost'; } }
 }
 /** Mit einer Einstellung verschicken (Fehler mit Hinweis für den Admin). */
-async function deliverWith(env: Env, c: MailCfg, to: string, subject: string, body: string) {
+async function deliverWith(env: Env, c: MailCfg, to: string, subject: string, body: string, replyTo?: string) {
   if (isDemo(env)) { await demoOutbox(env, to, subject, body); return; }
   const secret = c.kind === 'appsscript' ? '' : await openSecret(env.SETUP_CODE, c.enc);
-  await deliver(c, secret, { to, subject, body }, { helo: await heloName(env) });
+  await deliver(c, secret, { to, subject, body, replyTo }, { helo: await heloName(env) });
 }
 /** Testadressen (…@irgendwas.invalid, RFC 2606) bekommen nie eine echte Mail – z. B. Testdaten (tools/testdaten). */
 export const isTestAddress = (to: string) => /\.invalid$/i.test(String(to).trim());
-export async function sendMail(env: Env, to: string, subject: string, body: string, lang: Lang = 'de') {
+/** replyTo: Antwort-an (Kontaktformular) */
+export async function sendMail(env: Env, to: string, subject: string, body: string, lang: Lang = 'de', replyTo?: string) {
   const time12 = (await timeFormatOf(env)) === '12h'; // Zeitformat der Instanz auch in Mails
   subject = mailT(subject, lang, time12); body = mailT(body, lang, time12); // feste Teile übersetzen, keep(…) bleibt
   if (isTestAddress(to) && !isDemo(env)) { // gilt als verschickt (in der Demo: in den Postausgang); das Tageskontingent (vorher gezählt) bekommt den Platz zurück
@@ -51,7 +52,7 @@ export async function sendMail(env: Env, to: string, subject: string, body: stri
   }
   const c = await mailCfg(env);
   if (!c) throw new ApiError(503, 'Der E-Mail-Versand ist noch nicht eingerichtet.');
-  try { await deliverWith(env, c, to, subject, body); }
+  try { await deliverWith(env, c, to, subject, body, replyTo); }
   catch (e) { console.error('mail', c.kind, e instanceof Error ? e.message : e); throw new ApiError(502, 'Der E-Mail-Versand hat nicht geklappt.'); }
 }
 

@@ -21,7 +21,7 @@ export interface Snapshot {
 export interface Change { what: string; name?: string; from: string; to: string }
 
 /** Diese Con-Einstellungen kommen mit (Termine darin werden verschoben); Personen, Zeitstempel und „bewusst aktiv“ nicht. */
-const KEEP = ['signupOnlyDuring', 'logoUrl', 'faviconUrl', 'theme', 'tableFields', 'nameMode', 'quickPicks', 'modules', 'boardClosed',
+const KEEP = ['signupOnlyDuring', 'place', 'logoUrl', 'faviconUrl', 'theme', 'tableFields', 'nameMode', 'quickPicks', 'modules', 'boardClosed',
   'tablesFrom', 'essen', 'mealPlan', 'menu', 'selfCater', 'mealModes', 'mealNotes', 'autoPurge', 'printContact'] as const;
 /** Einstellungen mit dem Datum als Schlüssel ({'2027-11-25': …}) */
 const DAY_MAPS = ['essen', 'mealPlan', 'menu', 'mealModes', 'mealNotes'] as const;
@@ -166,7 +166,7 @@ export async function templateSource(env: Env, from: string): Promise<Snapshot> 
 /* ---------- Gesicherte Vorlagen (Admin) ---------- */
 export async function listTemplates(env: Env) {
   const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key LIKE 'con_template:%'").all<{ key: string; value: string }>();
-  const list = results.map(r => { const t = parse(r.value); return { id: r.key.slice(TPL.length), name: String(t.name || ''), from: String(t.from || ''), savedMs: Number(t.savedMs) || 0, firstDay: t.snap?.firstDay || '', lastDay: t.snap?.lastDay || '' }; });
+  const list = results.map(r => { const t = parse(r.value); return { id: r.key.slice(TPL.length), name: String(t.name || ''), from: String(t.from || ''), savedMs: Number(t.savedMs) || 0, firstDay: t.snap?.firstDay || '', lastDay: t.snap?.lastDay || '', place: t.snap?.settings?.place || '' }; });
   return json({ templates: list.sort((a, b) => a.name.localeCompare(b.name, 'de')) });
 }
 export async function saveTemplate(req: Request, env: Env, slug: string) {

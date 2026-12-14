@@ -35,9 +35,12 @@ export function slug(value: unknown): string {
 
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
 
-export interface ConInput { slug: string; name: string; subtitle: string; firstDay: string; lastDay: string; startTime: string; endTime: string; }
+export interface ConInput { slug: string; name: string; subtitle: string; place?: string; firstDay: string; lastDay: string; startTime: string; endTime: string; }
 export function conInput(d: Record<string, unknown>): ConInput {
+  const place = d.place === undefined ? undefined : String(d.place ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (place && place.length > 120) bad('Der Ort darf höchstens 120 Zeichen haben.');
   const c = {
+    place,
     slug: slug(d.slug),
     name: text(d.name, 60, 'einen Namen für die Con'),
     subtitle: text(d.subtitle, 200, 'einen Untertitel', false),

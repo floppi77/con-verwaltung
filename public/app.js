@@ -66,6 +66,7 @@ function conFields(prefix) {
   slug.addEventListener('input', () => { slugTouched = true; });
   name.addEventListener('input', () => { if (!slugTouched) slug.value = slugify(name.value); });
   const sub = el('input', { type: 'text', id: prefix + 'sub', maxlength: 200, placeholder: 'z. B. Vier Tage, viele Spiele.', autocomplete: 'off' });
+  const place = el('input', { type: 'text', id: prefix + 'place', maxlength: 120, placeholder: 'z. B. Jugendherberge Musterstadt, Burgweg 1', autocomplete: 'off' });
   const from = el('input', { type: 'date', id: prefix + 'from', required: true });
   const to = el('input', { type: 'date', id: prefix + 'to', required: true });
   const start = el('input', { type: 'time', id: prefix + 'start', value: '14:00', required: true });
@@ -75,11 +76,12 @@ function conFields(prefix) {
     f('name', ['Name der Con'], name),
     f('slug', ['Kürzel für die Adresse'], slug, 'Erscheint in der Adresse, z. B. …/c/vps-2027. Kleinbuchstaben, Ziffern, Bindestriche.'),
     f('sub', ['Untertitel ', el('span', { class: 'opt', text: '(optional)' })], sub),
+    f('place', ['Ort ', el('span', { class: 'opt', text: '(optional)' })], place, 'Wird in Texten und E-Mails für {Con-Ort} eingesetzt.'),
     el('div', { class: 'grid2' }, f('from', ['Erster Tag'], from), f('start', ['Beginn'], start)),
     el('div', { class: 'grid2' }, f('to', ['Letzter Tag'], to), f('end', ['Ende'], end)),
   ];
-  const values = () => ({ name: name.value, slug: slug.value, subtitle: sub.value, firstDay: from.value, lastDay: to.value, startTime: start.value, endTime: end.value });
-  return { nodes, values, focus: () => name.focus() };
+  const values = () => ({ name: name.value, slug: slug.value, subtitle: sub.value, place: place.value, firstDay: from.value, lastDay: to.value, startTime: start.value, endTime: end.value });
+  return { nodes, values, place, focus: () => name.focus() };
 }
 
 /* ---------- Einrichtung (einmalig) ---------- */
@@ -475,10 +477,10 @@ function renderFoot() {
       ...(status.impressum ? [' · ', el('a', { href: '/impressum', text: 'Impressum' })] : [])); // Impressum der Instanz (§ 5 DDG)
 }
 /* ---------- Impressum (§ 5 DDG): ein Text für alle Cons; Link unten auf Startseite, Pinnwand und Anmeldung ---------- */
-let impText = null, impDraft = null, impErr = '', impOff = false;
+let impText = null, impDraft = null, impErr = '', impOff = false, impContact = '', impMail = false;
 function impressumCard() {
   if (impText === null) {
-    api('admin/impressum').then(r => { impText = r.text || ''; impDraft = impText; impOff = !!r.off; rerenderSettings(); })
+    api('admin/impressum').then(r => { impText = r.text || ''; impDraft = impText; impOff = !!r.off; impContact = r.contact || ''; impMail = !!r.mail; rerenderSettings(); })
       .catch(e => { impErr = e.message; impText = ''; rerenderSettings(); });
     return el('div', { class: 'card' }, el('p', { class: 'help', text: 'Lädt …' }));
   }
@@ -525,7 +527,28 @@ function impressumCard() {
     impErr ? el('div', { class: 'err', text: impErr }) : null,
     el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, insert, el('a', { class: 'btn btn-ghost btn-sm', href: '/impressum', target: '_blank', rel: 'noopener', text: 'Seite ansehen' })),
     ta, state,
-    el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save));
+    el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save),
+    contactBox());
+}
+/** Kontaktformular unter dem Impressum: Empfangsadresse (Versand über den eingerichteten E-Mail-Versand). */
+function contactBox() {
+  const inp = el('input', { type: 'text', inputmode: 'email', autocomplete: 'email', maxlength: '200', placeholder: 'kontakt@example.org', 'aria-label': 'Empfangsadresse für das Kontaktformular', translate: 'no' });
+  inp.value = impContact;
+  const btn = el('button', { class: 'btn btn-soft', type: 'button', disabled: true, onclick: async () => {
+    btn.disabled = true;
+    try { const r = await api('admin/impressum', { contact: inp.value.trim() }); impContact = r.contact || ''; impMail = !!r.mail;
+      toast(!impContact ? 'Empfangsadresse entfernt – kein Kontaktformular mehr.' : impMail ? 'Gespeichert – das Kontaktformular steht jetzt unter dem Impressum.' : 'Gespeichert. Das Formular erscheint, sobald der E-Mail-Versand eingerichtet ist.', 7000); rerenderSettings(); }
+    catch (e) { toast(e.message, 6000); btn.disabled = false; }
+  } }, 'Speichern');
+  inp.addEventListener('input', () => { btn.disabled = inp.value.trim() === impContact; });
+  const live = impContact && impMail && impText.trim();
+  return el('div', { style: 'display:grid;gap:8px;border-top:1px solid var(--border);padding-top:12px' },
+    el('h3', { style: 'margin:0;font-size:16px', text: 'Kontaktformular' }),
+    el('p', { class: 'help', text: 'Steht hier eine Empfangsadresse, erscheint unter dem Impressum ein Kontaktformular. Nachrichten gehen über den eingerichteten E-Mail-Versand an diese Adresse; „Antworten“ geht direkt an die Person, die geschrieben hat. Gespeichert wird nichts. Das Formular zählt als zweiter schneller Kontaktweg neben der E-Mail-Adresse im Impressum.' }),
+    el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, el('div', { style: 'flex:1 1 260px' }, inp), btn),
+    !impMail ? el('div', { role: 'note', style: 'background:var(--gold-soft);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45', text: 'Der E-Mail-Versand ist noch nicht eingerichtet (⚙️ Einstellungen › E-Mail-Versand) – bis dahin gibt es kein Kontaktformular. Dann gehören eine E-Mail-Adresse und ein zweiter schneller Kontaktweg, z. B. eine Telefonnummer, direkt ins Impressum.' })
+      : live ? el('p', { class: 'help', text: '✓ Das Kontaktformular steht unter dem Impressum.' })
+      : !impContact ? el('p', { class: 'help', text: 'Ohne Empfangsadresse gibt es kein Formular – dann gehört ein zweiter schneller Kontaktweg (z. B. Telefonnummer) direkt ins Impressum.' }) : null);
 }
 function timeCard() {
   const cur = (status && status.timeFormat) === '12h' ? '12h' : '24h';

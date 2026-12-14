@@ -45,7 +45,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const menu = { [days[1]]: { abend: { normal: 'Gulasch mit Spätzle', veg: 'Pilzgulasch mit Spätzle', vegan: 'Linsen-Dal mit Reis' } },
     [days[2]]: { mittag: { normal: 'Lasagne', veg: 'Gemüselasagne', vegan: 'Gemüselasagne (vegan)' } } };
   // Tisch-Felder: Tisch aus der Liste, Schwierigkeit und „Ich erkläre die Regeln“ (Spielpartner finden)
-  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true, level: true, explains: true, roomPlan: true }, essen, mealPlan, menu, autoPurge, printContact: 'Mia, Jonas oder Lea' };
+  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true, level: true, explains: true, roomPlan: true }, essen, mealPlan, menu, autoPurge, printContact: 'Mia, Jonas oder Lea', place: 'Jugendherberge Musterstadt, Burgweg 1' };
   add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev)
        VALUES (?, ?, 'Demo-Con', 'Zum Ausprobieren – wird jede Nacht zurückgesetzt', ?, ?, '15:00', '14:00', ?, 'active', ?, ?, 1)`,
     C, DEMO_SLUG, days[0], days[3], TZ, JSON.stringify(settings), now);

@@ -12,7 +12,7 @@
 2. Fill in everything in [square brackets] or delete the whole line if it does not apply (e.g. the register court without a registered association).
 3. Save. From then on, a **“Legal notice”** link appears at the bottom of the start page, the board and the registration page; it leads to the page **/impressum**. As long as the field is empty, every con's pre-check points it out.
 
-**What must be in it:** name and an address where legal documents can be served (no P.O. box), an email address and a second quick way of contact (phone or contact form). For a registered association also the authorised board members and the register court and number; if you have a VAT ID, that too.
+**What must be in it:** name and an address where legal documents can be served (no P.O. box), an email address and a second quick way of contact (phone or contact form). The app comes with its own **contact form** (from version 0.66.0): enter a receiving address under **⚙️ Settings › Legal notice** – messages are then sent there via the email sending you have set up. Without email sending there is no form; then put e.g. a phone number into the legal notice. For a registered association also the authorised board members and the register court and number; if you have a VAT ID, that too.
 
 This template is **not legal advice**. If in doubt, ask your umbrella organisation or an expert.
 
@@ -32,6 +32,6 @@ VAT ID: [if any, otherwise delete the line]
 
 **Contact**
 Email: [contact address]
-Phone: [phone number – or another quick way of contact, e.g. a contact form]
+Phone: [phone number – or delete the line if the contact form is shown below the legal notice]
 
 These pages run on the Con-Verwaltung software. The operator named above is responsible for the content.

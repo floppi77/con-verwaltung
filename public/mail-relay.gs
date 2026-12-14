@@ -14,7 +14,11 @@ function doPost(e) {
   if (SECRET.length < 16 || SECRET.indexOf('HIER-') === 0 || d.secret !== SECRET) return out_({ ok: false, error: 'secret' });
   const to = String(d.to || '').trim();
   if (!/^[^\s@<>"']+@[^\s@<>"']+\.[A-Za-z]{2,}$/.test(to)) return out_({ ok: false, error: 'to' });
-  MailApp.sendEmail({ to: to, subject: String(d.subject || '').slice(0, 200), body: String(d.body || '').slice(0, 20000), name: 'Con-Verwaltung' });
+  const mail = { to: to, subject: String(d.subject || '').slice(0, 200), body: String(d.body || '').slice(0, 20000), name: 'Con-Verwaltung' };
+  // Antwort-an (Kontaktformular unter dem Impressum): „Antworten“ geht direkt an die Person, die geschrieben hat
+  const replyTo = String(d.replyTo || '').trim();
+  if (/^[^\s@<>"']+@[^\s@<>"']+\.[A-Za-z]{2,}$/.test(replyTo)) mail.replyTo = replyTo;
+  MailApp.sendEmail(mail);
   return out_({ ok: true });
 }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

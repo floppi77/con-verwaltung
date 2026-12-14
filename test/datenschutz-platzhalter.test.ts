@@ -10,7 +10,7 @@ import { DATENSCHUTZ_VORLAGE, DATENSCHUTZ_VORLAGE_EN } from '../public/datenschu
 /* Datenschutz-Platzhalter aus den Einstellungen: alles an bzw. alles aus – der Text bleibt in beiden Fällen sauber. */
 const env = rawEnv as unknown as Env;
 const con = (settings: Record<string, unknown>) => ({ id: 'x', slug: 'x', name: 'Con', subtitle: '', first_day: '2027-11-25', last_day: '2027-11-28',
-  start_time: '15:00', end_time: '14:00', time_zone: 'Europe/Berlin', status: 'active', settings: JSON.stringify({ autoPurge: { sensitive: 3, messages: 14, regs: 90, board: 90 }, ...settings }), rev: 1 }) as ConRow;
+  start_time: '15:00', end_time: '14:00', time_zone: 'Europe/Berlin', status: 'active', settings: JSON.stringify({ autoPurge: { sensitive: 3, messages: 14, regs: 90, board: 90 }, place: 'Burg Musterstein', ...settings }), rev: 1 }) as ConRow;
 const reg = (o: Partial<RegSettings>) => ({ ...defaultRegSettings(con({})), ...o }) as RegSettings;
 const set = (k: string, v: string) => env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, v).run();
 beforeEach(async () => { await env.DB.prepare("DELETE FROM settings WHERE key IN ('mail', 'archive_delete_months', 'audit_days')").run(); });

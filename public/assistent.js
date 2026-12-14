@@ -78,7 +78,7 @@ export function setupWizard(k) {
       }
       // erste Con
       return st.con ? [done('✓ Es gibt schon eine Con.'), el('p', { class: 'help', text: 'Weitere legst du auf der Startseite mit „+ Neue Con“ an.' })] : [
-        el('p', { class: 'help', text: 'Jetzt die erste Con: Name, Termine und welche Teile ihr nutzt – Pinnwand, Anmeldung, Essen. Dauert etwa 2 Minuten.' }),
+        el('p', { class: 'help', text: 'Jetzt die erste Con: Name, Ort, Termine und welche Teile ihr nutzt – Pinnwand, Anmeldung, Essen. Dauert etwa 2 Minuten.' }),
         el('div', null, el('a', { class: 'btn btn-primary', href: '#/neu', text: 'Erste Con anlegen', onclick: () => ses.set(WIZ, '') }))];
     }
     function draw() {
@@ -174,12 +174,19 @@ export function newConWizard(k) {
       try { await api('admin/vorlagen/loeschen', { id: t.id }); saved = saved.filter(x => x !== t); fillTpl(); draw(); toast('Vorlage gelöscht.'); }
       catch (e) { err.textContent = e.message; }
     });
-    tpl.addEventListener('change', () => { del.hidden = !tpl.value.startsWith('tpl:'); });
-    del.hidden = !tpl.value.startsWith('tpl:');
-
     let step = sources() ? 1 : 2, mode = sources() ? '' : 'leer';
     let pre = null, choice = null, touched = false, custom = false, detail = false, checkedFor = '';
     const key = () => mode + '|' + (mode === 'tpl' ? tpl.value : ''); // Quelle der Modulwahl: leer oder welche Vorlage
+    // Zurück und Vorlagenwechsel behalten auch einen bewusst geleerten Ort je Quelle.
+    const places = new Map();
+    con.place.addEventListener('input', () => places.set(key(), con.place.value));
+    function syncPlace() {
+      const isSaved = tpl.value.startsWith('tpl:');
+      del.hidden = !isSaved;
+      const source = mode !== 'tpl' ? null : isSaved ? saved.find(t => 'tpl:' + t.id === tpl.value) : k.cons().find(c => c.slug === tpl.value);
+      con.place.value = places.get(key()) ?? source?.place ?? '';
+    }
+    tpl.addEventListener('change', syncPlace);
     const btn = (text, cls, onclick, type) => el('button', { class: 'btn ' + cls, type: type || 'button', text, onclick });
     const count = n => el('p', { class: 'wiz-count', text: 'Neue Con · Schritt ' + n + ' von ' + (sources() ? 3 : 2) });
 
@@ -222,6 +229,7 @@ export function newConWizard(k) {
     }
     /* Schritt 2: Eckdaten */
     function stepData() {
+      syncPlace();
       const go = btn('Weiter', 'btn-primary', null, 'submit');
       const form = el('form', { class: 'card narrow wiz', novalidate: true }, count(sources() ? 2 : 1),
         el('h2', { style: 'margin:0', text: mode === 'tpl' ? 'Vorlage und Eckdaten' : 'Eckdaten der Con' }), err,

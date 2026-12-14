@@ -18,7 +18,7 @@ const SESSION_MS = 30 * 864e5;
 /** Bezeichnungen der Con-Einstellungen fürs Protokoll. */
 export const CON_LABELS: Record<string, string> = {
   name: 'Name', subtitle: 'Untertitel', firstDay: 'Erster Tag', lastDay: 'Letzter Tag', startTime: 'Beginn', endTime: 'Ende', status: 'Status',
-  signupOnlyDuring: 'Mitspielen nur während der Con', tablesFrom: 'Tische eröffnen ab', logoUrl: 'Logo', faviconUrl: 'Favicon', theme: 'Farbschema',
+  signupOnlyDuring: 'Mitspielen nur während der Con', tablesFrom: 'Tische eröffnen ab', logoUrl: 'Logo', faviconUrl: 'Favicon', theme: 'Farbschema', place: 'Ort',
   boardClosed: 'Pinnwand nur für Angemeldete', nameMode: 'Namen auf der Pinnwand', selfCater: 'Selbstversorger-Con',
   // Felder beim Tisch eröffnen (sonst stünden interne Namen wie „tableFields.level“ im Protokoll)
   'tableFields.room': 'Feld „Raum“', 'tableFields.spot': 'Feld „Tisch“', 'tableFields.duration': 'Feld „Spieldauer“',
@@ -212,6 +212,7 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
         if (String(raw?.label ?? '').trim().length > 20) fail(400, 'Die Beschriftung des eigenen Felds ' + n + ' darf höchstens 20 Zeichen haben.');
       });
       return t; })(),
+    place: c.place ?? settingsOf(con).place,
     theme: b.theme === undefined ? settingsOf(con).theme : (validTheme(b.theme) ?? fail(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.')) } as Record<string, unknown>;
   // Pinnwand nur für Angemeldete: true/false fest, null = automatisch
   if (b.boardClosed !== undefined) { if (b.boardClosed === null) delete settings.boardClosed; else settings.boardClosed = b.boardClosed === true; }

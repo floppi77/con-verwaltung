@@ -18,6 +18,7 @@ import { modulesOf } from './modulkatalog';
 import { type ConRow, boardClosed } from './con';
 import { isDemo, withDemoBadge } from './demo/demo-basis';
 import { impressumOf, impressumPage } from './impressum';
+import { contactFormOn } from './kontakt';
 
 export { ConHub } from './module/pinnwand/hub';
 
@@ -69,7 +70,7 @@ const conTheme = async (env: Env, slug: string) =>
 async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     // Impressum der Instanz (§ 5 DDG)
-    if (url.pathname === '/impressum' || url.pathname === '/impressum/') return impressumPage(await impressumOf(env), await langOf(req, env));
+    if (url.pathname === '/impressum' || url.pathname === '/impressum/') return impressumPage(await impressumOf(env), await langOf(req, env), await contactFormOn(env));
     if (url.pathname.startsWith('/api/')) {
       try { return await handleApi(req, { ...env, CTX: ctx, ORIGIN: url.origin }); }
       catch (e) { return errorResponse(e, await langOf(req, env)); }

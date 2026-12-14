@@ -9,6 +9,7 @@ import { autoOf, STEPS } from './purge';
 import { conVals, emptyUsed } from './textvars';
 import { zonedMs } from './tz';
 import { impressumOf, impressumOff } from './impressum';
+import { contactFormOn } from './kontakt';
 
 /**
  * Vorabprüfung (Plan 11): Was vor dem Veröffentlichen oder dem Öffnen der Anmeldung noch fehlt oder nicht zusammenpasst.
@@ -89,6 +90,10 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
   if (!imp)
     out.push({ level: 'empfehlung', text: 'Es gibt kein Impressum. Für eine öffentliche Con mit Teilnahmebeitrag ist es in Deutschland meist Pflicht (§ 5 DDG). Bei rein privaten Veranstaltungen lässt es sich dort abschalten.', link: '/#/einstellungen/impressum', label: 'Impressum' });
   else if (/\[[^\]\n]*\]/.test(imp)) out.push({ level: 'empfehlung', text: 'Im Impressum sind noch Stellen in [eckigen Klammern] aus der Vorlage offen.', link: '/#/einstellungen/impressum', label: 'Impressum' });
+  else if (imp !== 'egal' && !/[\w.+-]+@[\w-]+(\.[\w-]+)+/.test(imp)) out.push({ level: 'empfehlung', text: 'Im Impressum fehlt eine E-Mail-Adresse (Pflichtangabe nach § 5 DDG).', link: '/#/einstellungen/impressum', label: 'Impressum' });
+  // neben der E-Mail ein zweiter schneller Kontaktweg: Telefonnummer im Text oder das Kontaktformular unter dem Impressum
+  else if (imp !== 'egal' && !/(\+|\b0)\d[\d \/()-]{4,}\d/.test(imp) && !(await contactFormOn(env)))
+    out.push({ level: 'empfehlung', text: 'Im Impressum fehlt neben der E-Mail ein zweiter schneller Kontaktweg – z. B. eine Telefonnummer oder das Kontaktformular (Empfangsadresse unter Einstellungen › Impressum; braucht den E-Mail-Versand).', link: '/#/einstellungen/impressum', label: 'Impressum' });
 
   // Löschen nach der Con (Datenschutz): ohne Automatik muss es jemand von Hand erledigen
   if (mods.anmeldung || mods.pinnwand) {

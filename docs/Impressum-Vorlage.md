@@ -12,7 +12,7 @@
 2. Alles in [eckigen Klammern] ausfüllen oder die ganze Zeile streichen, wenn sie nicht passt (z. B. Registergericht ohne eingetragenen Verein).
 3. Speichern. Ab dann steht unten auf der Startseite, der Pinnwand und der Anmeldeseite der Link **„Impressum“**; er führt zur Seite **/impressum**. Solange das Feld leer ist, weist die Vorabprüfung jeder Con darauf hin.
 
-**Was hinein muss:** Name und ladungsfähige Anschrift (kein Postfach), eine E-Mail-Adresse und ein zweiter schneller Kontaktweg (Telefon oder Kontaktformular). Bei einem eingetragenen Verein zusätzlich der vertretungsberechtigte Vorstand sowie Registergericht und Registernummer, bei einer Umsatzsteuer-Identifikationsnummer auch diese. Eine „Verantwortlich nach § 18 Abs. 2 MStV“-Angabe braucht ihr nur, wenn ihr journalistisch-redaktionelle Inhalte veröffentlicht (z. B. ein Blog mit Berichten) – für Anmeldung und Pinnwand normalerweise nicht.
+**Was hinein muss:** Name und ladungsfähige Anschrift (kein Postfach), eine E-Mail-Adresse und ein zweiter schneller Kontaktweg (Telefon oder Kontaktformular). Das **Kontaktformular** bringt die App selbst mit (ab Version 0.66.0): unter **⚙️ Einstellungen › Impressum** eine Empfangsadresse eintragen – Nachrichten gehen dann über den eingerichteten E-Mail-Versand dorthin. Ohne E-Mail-Versand gibt es kein Formular; dann gehört z. B. eine Telefonnummer ins Impressum. Bei einem eingetragenen Verein zusätzlich der vertretungsberechtigte Vorstand sowie Registergericht und Registernummer, bei einer Umsatzsteuer-Identifikationsnummer auch diese. Eine „Verantwortlich nach § 18 Abs. 2 MStV“-Angabe braucht ihr nur, wenn ihr journalistisch-redaktionelle Inhalte veröffentlicht (z. B. ein Blog mit Berichten) – für Anmeldung und Pinnwand normalerweise nicht.
 
 Die Vorlage ist **keine Rechtsberatung**. Im Zweifel fragt euren Dachverband oder eine fachkundige Person.
 
@@ -32,6 +32,6 @@ Umsatzsteuer-Identifikationsnummer: [falls vorhanden, sonst Zeile streichen]
 
 **Kontakt**
 E-Mail: [Kontaktadresse]
-Telefon: [Telefonnummer – oder ein anderer schneller Kontaktweg, z. B. ein Kontaktformular]
+Telefon: [Telefonnummer – oder Zeile streichen, wenn unter dem Impressum das Kontaktformular steht]
 
 Diese Seiten laufen mit der Software Con-Verwaltung. Verantwortlich für die Inhalte ist der oben genannte Betreiber.

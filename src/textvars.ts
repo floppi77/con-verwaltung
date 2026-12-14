@@ -1,6 +1,6 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
-import { type ConRow, requireOrga } from './con';
+import { type ConRow, requireOrga, settingsOf } from './con';
 import { line, multiline } from './rules';
 import type { RegSettings } from './module/anmeldung/registration';
 import { euro as euroDe, loadRegSettings, mealRule, singleNightPrice } from './module/anmeldung/registration';
@@ -32,7 +32,8 @@ export const VARS: VarDef[] = [
   { key: 'Betrag', label: 'Betrag der Anmeldung', person: true, kinds: ['rundmail', 'zusage'] },
   { key: 'Zahlung', label: 'Betrag, Verwendungszweck und Text zur Zahlung – bei Helfern und kostenlosen Anmeldungen „nichts zu überweisen“', person: true, kinds: ['rundmail', 'zusage'] },
   { key: 'Con', label: 'Name der Con', kinds: ALL },
-  { key: 'Untertitel', label: 'Untertitel der Con (z. B. Ort)', kinds: ALL, hint: 'Die Con hat keinen Untertitel (Con › Name & Aussehen).' },
+  { key: 'Untertitel', label: 'Untertitel der Con', kinds: ALL, hint: 'Die Con hat keinen Untertitel (Con › Name & Aussehen).' },
+  { key: 'Con-Ort', label: 'Ort der Con, z. B. „Jugendherberge Musterstadt“', kinds: ALL, hint: 'Es ist kein Ort eingetragen (Con › Zeitraum & Ort).' },
   { key: 'Jahr', label: 'Jahr der Con, z. B. 2027', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
   { key: 'Con-Datum', label: 'Zeitraum, z. B. 25.–28. November 2027', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
   { key: 'Startdatum', label: 'erster Tag, z. B. 25. November 2027', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
@@ -140,7 +141,7 @@ export function pricesText(s: RegSettings, types: PriceType[], L: Lang = 'de'): 
 /** Werte, die für die ganze Con gleich sind (leer = nicht eingetragen). Infotext und Zahlungsinfo mit ihren Platzhaltern ersetzt. */
 export function conValues(con: ConRow, s: RegSettings, origin: string, types: PriceType[] = [], L: Lang = 'de'): Record<string, string> {
   const base: Record<string, string> = {
-    'Con': con.name, 'Untertitel': con.subtitle || '', 'Jahr': (con.first_day || '').slice(0, 4), 'Con-Datum': conDate(con, L),
+    'Con': con.name, 'Untertitel': con.subtitle || '', 'Con-Ort': settingsOf(con).place, 'Jahr': (con.first_day || '').slice(0, 4), 'Con-Datum': conDate(con, L),
     'Startdatum': dayTxt(con.first_day, false, L), 'Enddatum': dayTxt(con.last_day, false, L),
     'Beginn': con.first_day ? dayTxt(con.first_day, true, L) + (con.start_time ? ', ' + clock(con.start_time, L) : '') : '',
     'Ende': con.last_day ? dayTxt(con.last_day, true, L) + (con.end_time ? ', ' + clock(con.end_time, L) : '') : '',
@@ -233,6 +234,8 @@ const fillOne = (t: string, vals: Record<string, string>) => t.replace(TOKEN, (a
  *  so verschwinden z. B. „• {Angaben Tarif}“ ohne Tarife oder „{Stand}“ ohne Datum. Leerzeilen, die schon vorher leer waren, bleiben. */
 export const fillText = (t: string, vals: Record<string, string>) => {
   if (!t.includes('{')) return t;
+  // Deutsche und englische Datenschutz-Vorlage: ohne optionalen Ort kein „in :“.
+  if (!vals['Con-Ort']) t = t.replaceAll('({Con-Datum}) in {Con-Ort}:', '({Con-Datum}):');
   let dropped = false;
   const out = t.split('\n').flatMap(l => {
     if (!l.includes('{')) return [l];

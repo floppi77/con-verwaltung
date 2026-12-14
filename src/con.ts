@@ -24,6 +24,8 @@ export interface ConSettings {
   faviconUrl: string;
   /** Farbschema: Vorlage (gruen, blau …) oder #rrggbb. */
   theme: string;
+  /** Ort der Con (z. B. „Jugendherberge Musterstadt“) – für {Con-Ort} in Texten und Mails; leer = nicht angegeben. */
+  place: string;
   /** Felder beim Tisch eröffnen: Raum, Dauer, Hinweise an/aus; eigenes Feld mit Beschriftung (z. B. „Tisch-Nr.“). */
   tableFields: TableFields;
   /** Pinnwand nur für Angemeldete (true), für alle (false), automatisch (fehlt: zu, sobald die Con Anmeldungen hat). */
@@ -71,7 +73,7 @@ export function settingsOf(c: Pick<ConRow, 'settings'>): ConSettings {
   let s: Partial<ConSettings> = {};
   try { s = JSON.parse(c.settings || '{}'); } catch { /* Standard */ }
   const str = (v: unknown) => typeof v === 'string' ? v : '';
-  return { ...s, signupOnlyDuring: s.signupOnlyDuring !== false, tablesFrom: str(s.tablesFrom), logoUrl: str(s.logoUrl), faviconUrl: str(s.faviconUrl), theme: themeOf(s.theme), tableFields: tableFieldsOf(s.tableFields) };
+  return { ...s, signupOnlyDuring: s.signupOnlyDuring !== false, tablesFrom: str(s.tablesFrom), logoUrl: str(s.logoUrl), faviconUrl: str(s.faviconUrl), theme: themeOf(s.theme), place: str(s.place), tableFields: tableFieldsOf(s.tableFields) };
 }
 /**
  * Ist die Pinnwand geschlossen (nur Personen mit Konto aus einer bezahlten Anmeldung und von der Orga angelegte)?
@@ -277,7 +279,7 @@ export const display = (name: string, nick: string) => nick ? name + ' (' + nick
 export function conFormStamp(con: ConRow): string {
   const s = settingsOf(con);
   const v = JSON.stringify([con.name, con.subtitle, con.first_day, con.last_day, con.start_time, con.end_time,
-    s.signupOnlyDuring, s.tablesFrom, s.logoUrl, s.faviconUrl, s.theme, s.tableFields]);
+    s.signupOnlyDuring, s.tablesFrom, s.logoUrl, s.faviconUrl, s.theme, s.tableFields, s.place]);
   let h = 0x811c9dc5;
   for (let i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(36) + '.' + v.length.toString(36);

@@ -15,6 +15,7 @@ const PAARE = [
   ["Löschung Archiv", "{Löschung Pinnwand} gelöscht. [Falls „Archivierte Cons automatisch löschen“ eingeschaltet ist: Die ganze Con mit allen Daten wird 3 Monate nach dem Archivieren automatisch gelöscht.]", "{Löschung Pinnwand} gelöscht.{Löschung Archiv}"],
   ["Löschung Protokoll", "Die Einträge werden nach [12] Monaten automatisch gelöscht.", "Die Einträge werden {Löschung Protokoll} automatisch gelöscht."],
   ["Stand", "Stand: [Monat Jahr]", "{Stand}"],
+  ["Con-Ort", "({Con-Datum}) in [Ort]: ", "({Con-Datum}) in {Con-Ort}: "],
   ["Angaben Zimmer", "• for overnight stays[, if we ask for it]: gender (female, male[, diverse]) and – optionally – whether you smoke; both only for allocating rooms", "• {Angaben Zimmer}"],
   ["Angaben Tarif", "• [if you offer rates:] the rate you choose (e.g. [club member, child, reduced]) – only for the price", "• {Angaben Tarif}"],
   ["Angaben Mitkochen", "(e.g. lunch on the last day), [for self-catering cons: whether you cook along and what, or what you order along,] and – optionally – allergies", "(e.g. lunch on the last day){Angaben Mitkochen} and – optionally – allergies"],
@@ -27,7 +28,8 @@ const PAARE = [
   ["Tarif sensibel", "room wish and [if you offer rates:] the chosen rate – is deleted", "room wish{Tarif sensibel} – is deleted"],
   ["Löschung Archiv", "is deleted {Löschung Pinnwand}. [If “Automatically delete archived cons” is switched on: the whole con with all its data is deleted automatically 3 months after archiving.]", "is deleted {Löschung Pinnwand}.{Löschung Archiv}"],
   ["Löschung Protokoll", "The entries are deleted automatically after [12] months.", "The entries are deleted automatically {Löschung Protokoll}."],
-  ["Stand", "Last updated: [month year]", "{Stand}"]
+  ["Stand", "Last updated: [month year]", "{Stand}"],
+  ["Con-Ort", "({Con-Datum}) in [place]: ", "({Con-Datum}) in {Con-Ort}: "]
 ];
 const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** [Platzhalter, Muster der alten Stelle, Ersatz] – wie PURGE_FIX in verwaltung.js */

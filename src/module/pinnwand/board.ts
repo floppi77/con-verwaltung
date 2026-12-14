@@ -21,7 +21,7 @@ export function publicCon(c: ConRow) {
     timeZone: c.time_zone, status: c.status, days: r.days, startMs: r.startMs, endMs: r.endMs, overMs: r.overMs, fromMs: r.fromMs, toMs: r.toMs,
     tablesFromMs: r.tablesFromMs, signupOnlyDuring: r.settings.signupOnlyDuring, tablesFrom: r.settings.tablesFrom,
     modules: modulesOf(c), // wirksame Module: blendet Reiter und Knöpfe aus
-    logoUrl: r.settings.logoUrl, faviconUrl: r.settings.faviconUrl, theme: r.settings.theme, tableFields: r.settings.tableFields,
+    logoUrl: r.settings.logoUrl, faviconUrl: r.settings.faviconUrl, theme: r.settings.theme, tableFields: r.settings.tableFields, place: r.settings.place,
     quickPicks: modulesOf(c).schnellauswahl ? quickButtons(c) : [],
   };
 }

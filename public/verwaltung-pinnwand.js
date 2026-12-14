@@ -47,7 +47,7 @@ export function pinSections(k) {
     firstDay: c.firstDay, lastDay: c.lastDay, startTime: c.startTime, endTime: c.endTime === '24:00' ? '23:59' : c.endTime,
     tablesFrom: c.tablesFrom || '', signupOnlyDuring: c.signupOnlyDuring !== false,
     tableFields: JSON.parse(JSON.stringify(c.tableFields)),
-    name: c.name, subtitle: c.subtitle || '', logoUrl: c.logoUrl || '', faviconUrl: c.faviconUrl || '', theme: c.theme || 'gruen' });
+    name: c.name, subtitle: c.subtitle || '', place: c.place || '', logoUrl: c.logoUrl || '', faviconUrl: c.faviconUrl || '', theme: c.theme || 'gruen' });
   /** Seite hat einen alten Stand (Server: 409 stale) → anbieten, neu zu laden, statt fremde Änderungen zu überschreiben. */
   const staleReload = e => {
     if (!e?.data?.stale) throw e;
@@ -62,7 +62,7 @@ export function pinSections(k) {
     async save() {
       const d = this.draft;
       ['extra', 'extra2', 'extra3'].forEach((x, i) => { const f = d.tableFields[x]; if (f && f.on && !f.label.trim()) throw new Error('Bitte das eigene Feld ' + (i + 1) + ' beschriften (z. B. „Tisch-Nr.“) oder ausschalten.'); });
-      const r = await api('orga/settings', { ...d, name: d.name.trim(), subtitle: d.subtitle.trim(), logoUrl: d.logoUrl.trim(), faviconUrl: d.faviconUrl.trim(), stamp: this.stamp }).catch(staleReload);
+      const r = await api('orga/settings', { ...d, name: d.name.trim(), subtitle: d.subtitle.trim(), place: d.place.trim(), logoUrl: d.logoUrl.trim(), faviconUrl: d.faviconUrl.trim(), stamp: this.stamp }).catch(staleReload);
       board.con = r.con; this.reset(); applyLook(); k.setHeader(r.con);
     },
     discard() { this.reset(); applyScheme(this.draft ? this.draft.theme : null); },
@@ -112,7 +112,9 @@ export function pinSections(k) {
     setTimeout(summary, 0);
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
-        el('h3', { text: 'Zeitraum' }),
+        el('h3', { text: 'Zeitraum & Ort' }),
+        field('Ort', k.text(() => d.place, v => { d.place = v; }, { max: 120, ph: 'z. B. Jugendherberge Musterstadt, Burgweg 1' }), null, 'optional'),
+        help('Steht in Texten und Mails überall dort, wo {Con-Ort} vorkommt (Anmeldung einrichten › Texte, Rundmails, Einladungen).'),
         el('div', { class: 'cols' },
           field('Erster Con-Tag', dateInput(() => d.firstDay, v => { d.firstDay = v; })),
           field('Beginn', timeInput(() => d.startTime, v => { d.startTime = v; }))),
@@ -1437,7 +1439,7 @@ export function pinSections(k) {
   /* Beim ersten Aufruf eines Pinnwand-Bereichs laden; Verlassen der Seite mit offener Vorschau setzt nichts zurück (nur Vorschau). */
   return {
     sections: [
-      { id: 'con', group: 'con', ic: '🗓️', title: 'Zeitraum', sub: 'Erster und letzter Tag, Beginn und Ende', render: secCon },
+      { id: 'con', group: 'con', ic: '🗓️', title: 'Zeitraum & Ort', sub: 'Ort, erster und letzter Tag, Beginn und Ende', render: secCon },
       { id: 'aussehen', group: 'con', ic: '🎨', title: 'Name & Aussehen', sub: 'Name, Untertitel, Farbschema, Logo, Favicon', render: secLook },
       { id: 'essensplan', group: 'food', ic: '🍽️', title: 'Essensplan', sub: 'Welche Mahlzeiten an welchem Tag, mit Zeiten', render: secPlan },
       { id: 'kueche', group: 'food', ic: '🍳', title: 'Küche', sub: 'Wie viele essen wann mit – zum Drucken', keys: 'Allergien Unverträglichkeiten vegetarisch vegan Küchenliste', render: secKitchen },

@@ -383,7 +383,7 @@ const FOOD_ORDER = ['essensplan', 'essensabfragen', 'kueche', 'kochen', 'rezepte
 function navOrder() {
   const by = g => SECTIONS.filter(s => (s.group || 'reg') === g && shown(s));
   const sorted = (g, order) => by(g).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  return [['start', 'Überblick', '🧭', by('start'), 'Zahlen und Zu erledigen'], ['con', 'Con', '🗓️', by('con'), 'Zeitraum, Aussehen, Module, Änderungshistorie'],
+  return [['start', 'Überblick', '🧭', by('start'), 'Zahlen und Zu erledigen'], ['con', 'Con', '🗓️', by('con'), 'Zeitraum & Ort, Aussehen, Module, Änderungshistorie'],
     ['reg', 'Anmeldung einrichten', '📝', by('reg'), mods().zimmer && payOn() ? 'Das Anmeldeformular: Plätze, Zimmer, Preise, Texte' : mods().zimmer ? 'Das Anmeldeformular: Plätze, Zimmer, Texte'
       : payOn() ? 'Das Anmeldeformular: Plätze, Preise, Texte' : 'Das Anmeldeformular: Plätze, Verpflegung, Texte'],
     ['people', 'Teilnehmende', '👥', sorted('people', PEOPLE_ORDER), mods().zimmer ? 'Anmeldungen, Zimmerplan, Ankunft, Mails' : 'Anmeldungen, Ankunft, Export, Mails'],
