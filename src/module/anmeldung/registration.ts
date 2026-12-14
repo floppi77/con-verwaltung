@@ -38,6 +38,8 @@ export interface RegSettings {
   infoText: string; privacyText: string; paymentText: string; refPrefix: string;
   /** rein private Veranstaltung: kein Datenschutzhinweis auf der Anmeldeseite, keine Bestätigung */
   privacyOff?: boolean;
+  /** Monat der letzten Änderung am Datenschutztext (JJJJ-MM) – für {Stand} */
+  privacyStand?: string;
   dayGuests: boolean; overnight: boolean;
   /** „unter 18“ abfragen; Minderjährige nur mit Aufsichtsperson */
   minors: boolean;
@@ -181,6 +183,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     askSmoker: b.askSmoker === undefined ? old.askSmoker !== false : b.askSmoker !== false,
     infoText: multiline(b.infoText, 5000),
     privacyOff: b.privacyOff === undefined ? old.privacyOff === true : b.privacyOff === true,
+    privacyStand: multiline(b.privacyText, 12000) !== (old.privacyText || '') ? new Date().toISOString().slice(0, 7) : old.privacyStand || '',
     privacyText: multiline(b.privacyText, 12000), // ganze Datenschutzerklärung passt hinein (Vorlage: docs/Datenschutz-Vorlage.md)
     paymentText: multiline(b.paymentText, 1000),
     refPrefix: String(b.refPrefix ?? old.refPrefix).trim().toUpperCase(),

@@ -706,12 +706,14 @@ const PURGE_FIX = [
   // Vorlage vor 0.64: fester Satz zum Pinnwand-Konto (mit der eckigen „3 Jahre“-Klammer) → Satz aus Einstellungen › Teilnehmer-Konten
   ['Löschung Konten', /(Dein Pinnwand-Konto\*{0,2} )bleibt für künftige Cons bestehen, bis du es löschst \([^)\n]*\) oder uns bittest, es zu löschen\.( So musst du dich nicht jedes Jahr neu einrichten\.)(?: ?\[Optional, falls ihr das von Hand[^\]\n]*\])?/, '$1{Löschung Konten}$2'],
 ];
+// Vorlage vor 0.65: [eckige Klammern], die die App jetzt aus den Einstellungen füllt (Daten in datenschutz-umstellung.js)
+import('./datenschutz-umstellung.js').then(m => { for (const f of m.UMSTELLUNG) PURGE_FIX.push(f); }).catch(() => {});
 const purgeFixes = v => PURGE_FIX.filter(([k, re]) => re.test(v) && !(varInfo('seite', k)?.empty ?? true));
 function applyPurgeFixes(t) {
   const fx = purgeFixes(t.value); let v = t.value;
   for (const [, re, rep] of fx) v = v.replace(re, rep);
   t.value = v; t.dispatchEvent(new Event('input'));
-  toast(fx.length === 1 ? 'Eine Frist ersetzt. Bitte prüfen und speichern.' : fx.length + ' Fristen ersetzt. Bitte prüfen und speichern.', 7000);
+  toast(fx.length === 1 ? 'Eine Stelle ersetzt. Bitte prüfen und speichern.' : fx.length + ' Stellen ersetzt. Bitte prüfen und speichern.', 7000);
 }
 /** Datenschutz-Vorlage (Klartext aus docs/Datenschutz-Vorlage.md) ins Feld setzen – ersetzt einen vorhandenen Text erst nach Rückfrage. */
 async function insertPrivacyTemplate(t) {
@@ -720,7 +722,7 @@ async function insertPrivacyTemplate(t) {
     const { DATENSCHUTZ_VORLAGE, DATENSCHUTZ_VORLAGE_EN } = await import('./datenschutz-vorlage.js');
     if (t.value.trim() && !confirm('Den bisherigen Datenschutztext durch die Vorlage ersetzen?\n\nDer alte Text geht verloren, sobald du speicherst („Verwerfen“ holt ihn bis dahin zurück).')) return;
     t.value = window.CV?.lang === 'en' ? DATENSCHUTZ_VORLAGE_EN : DATENSCHUTZ_VORLAGE; t.dispatchEvent(new Event('input')); t.focus(); t.selectionStart = t.selectionEnd = 0; t.scrollTop = 0;
-    toast('Vorlage eingefügt. Bitte alles in [eckigen Klammern] ausfüllen oder streichen, dann speichern. {Platzhalter} setzt die App selbst ein.', 9000);
+    toast('Vorlage eingefügt – nur ein Vorschlag, keine Rechtsberatung. Bitte alles in [eckigen Klammern] ausfüllen oder streichen, den Text prüfen und speichern. {Platzhalter} setzt die App selbst ein.', 10000);
   } catch (e) { toast('Vorlage konnte nicht geladen werden: ' + e.message, 6000); }
 }
 function secTexts() {
@@ -732,10 +734,10 @@ function secTexts() {
       const p = off ? [] : problems('seite', [t.value]), open = key === 'privacyText' && !off ? openBrackets(t.value) : 0;
       if (open) p.push('Noch ' + (open === 1 ? 'eine Stelle' : open + ' Stellen') + ' in [eckigen Klammern] aus der Vorlage (im Feld farbig hinterlegt): bitte ausfüllen oder streichen.');
       const fix = key === 'privacyText' && !off ? purgeFixes(t.value) : [];
-      if (fix.length) p.push('Fristen automatisch einsetzen? Mit Platzhaltern wie {' + fix[0][0] + '} nennt der Text immer die aktuelle Frist aus „Daten nach der Con“ bzw. den Teilnehmer-Konten.');
+      if (fix.length) p.push('Platzhalter einsetzen? Mit Platzhaltern wie {' + fix[0][0] + '} passt die App den Text selbst an die Einstellungen an – z. B. Fristen, Abfragen und Mail-Anbieter.');
       warn.hidden = !p.length; warn.replaceChildren(...[el('ul', null, p.map(x => el('li', { text: x }))),
         open ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => nextBracket(t) }, 'Zur nächsten offenen Stelle') : null,
-        fix.length ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => applyPurgeFixes(t) }, 'Fristen einsetzen') : null].filter(Boolean));
+        fix.length ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => applyPurgeFixes(t) }, 'Platzhalter einsetzen') : null].filter(Boolean));
     };
     fields.push({ key: 'seite:' + key, label: { infoText: 'Infotext', privacyText: 'Datenschutz', paymentText: 'Zahlungsinfo' }[key], field: t });
     setTimeout(check);
@@ -752,7 +754,8 @@ function secTexts() {
         draft.privacyOff ? help('Die Anmeldeseite zeigt dann keinen Datenschutzhinweis und fragt keine Bestätigung ab; die Vorabprüfung meldet nichts. Das passt nur für Treffen im privaten Kreis (Freunde, Familie) – dafür gilt die DSGVO meist nicht. Für öffentliche Cons oder Veranstaltungen eines Vereins ist ein Datenschutzhinweis Pflicht. Keine Rechtsberatung.') : null,
         el('div', { class: 'actions', style: 'justify-content:flex-start' },
         el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => insertPrivacyTemplate(t) }, 'Datenschutz-Vorlage einfügen'),
-        el('a', { class: 'btn btn-ghost btn-sm', href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/' + (window.CV?.lang === 'en' ? 'Privacy-Template.md' : 'Datenschutz-Vorlage.md'), target: '_blank', rel: 'noopener' }, 'Vorlage mit Erklärungen')))),
+        el('a', { class: 'btn btn-ghost btn-sm', href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/' + (window.CV?.lang === 'en' ? 'Privacy-Template.md' : 'Datenschutz-Vorlage.md'), target: '_blank', rel: 'noopener' }, 'Vorlage mit Erklärungen')),
+        draft.privacyOff ? null : help('Die Vorlage ist nur ein Vorschlag und keine Rechtsberatung: Sie beschreibt, was die App speichert und weitergibt. Ob der Text für eure Veranstaltung vollständig und richtig ist, prüft ihr selbst – verantwortlich seid ihr als Veranstalter. Viele Stellen (Abfragen, Tarife, Mail-Anbieter, Fristen) füllt die App über Platzhalter aus euren Einstellungen.'))),
     !payOn() ? null : box('Zahlungsinfo', 'paymentText', { multi: true, max: 1000, ph: 'Kontoinhaber, IBAN, Zahlungsfrist …' },
       'Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Die App bucht nichts ab.'),
   ];

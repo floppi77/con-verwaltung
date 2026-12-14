@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.65.0 – Dezember 2026
+
+- **Datenschutz-Vorlage füllt sich aus den Einstellungen:** 13 Stellen, die bisher in [eckigen Klammern] von Hand auszufüllen waren, sind jetzt Platzhalter: Geschlecht (mit oder ohne „divers“) und Rauchen, so wie bei Übernachtung abgefragt; eure Tarife; Mitkochen und Bestellen nur bei Selbstversorger-Cons; welcher Name auf der Pinnwand abgefragt wird und wie man erscheint („nur Nicknamen“); die Zahl der Einladungs-Erinnerungen; der Mail-Anbieter (Google-Konto, Brevo, Mailjet, Mailgun EU/USA); das automatische Löschen archivierter Cons; wie lange das Protokoll bleibt; und „Stand: Monat Jahr“ (wird beim Speichern eines geänderten Datenschutztexts gesetzt). Stellt ihr später etwas um, stimmt der Text sofort wieder. Trifft eine Stelle nicht zu, fällt sie weg – ganze Aufzählungspunkte eingeschlossen. Bei eigenem SMTP-Server kennt die App den Anbieter nicht; die Vorabprüfung erinnert dann daran, ihn selbst einzutragen.
+- **Ältere Datenschutztexte umstellen:** Unter Texte › Datenschutz heißt der Knopf jetzt „Platzhalter einsetzen“ und ersetzt neben den Fristen auch diese Stellen – aber nur, wo noch der unveränderte Vorlagentext steht (deutsch und englisch).
+- **Nur ein Vorschlag:** Vorlage, Hinweis unter „Datenschutz-Vorlage einfügen“ und die Meldung nach dem Einfügen sagen jetzt deutlich, dass die Vorlage keine Rechtsberatung ist und ihr den Text selbst prüft.
+- **Sprache für alle:** Die Auswahl unter ⚙️ Einstellungen › Sprache zeigt dieselben Flaggen wie der Umschaltknopf oben – für Englisch die geteilte USA/Großbritannien-Flagge statt nur der britischen (und ohne Emoji-Flaggen, die z. B. unter Windows fehlen).
+
 ## 0.64.1 – Dezember 2026
 
 - **Einladungen › Stand:** Die Zahlen („2 verschickt“, „1 angemeldet“, „fehlgeschlagen“ …) sind jetzt Filterknöpfe – antippen zeigt darunter nur diese Einladungen, nochmal antippen oder „Alle zeigen“ wieder alle.

@@ -7,6 +7,7 @@ import { euro as euroDe, loadRegSettings, mealRule, singleNightPrice } from './m
 import { type Lang, defaultLang, tf } from './i18n/i18n';
 import { type Step, autoOf } from './purge';
 import { accountPurgeText, accountPurgeYears } from './module/konten/frist';
+import { privacyValues } from './datenschutz-werte';
 
 /**
  * Platzhalter für Rundmails und Einladungen ({Vorname}, {Con-Datum} …) und gespeicherte Textbausteine.
@@ -20,7 +21,8 @@ export type Kind = 'rundmail' | 'einladung' | 'zusage' | 'warteliste' | 'seite';
 /** Arten mit Textbausteinen (Mails) */
 export const KINDS: Kind[] = ['rundmail', 'einladung', 'zusage', 'warteliste'];
 
-interface VarDef { key: string; label: string; person?: boolean; kinds: Kind[]; hint?: string }
+/** optional: darf leer sein (Stelle trifft nicht zu) – dann fällt der Satzteil weg, keine Warnung „bleibt leer“. */
+interface VarDef { key: string; label: string; person?: boolean; kinds: Kind[]; hint?: string; optional?: boolean }
 const MAILS: Kind[] = KINDS, ALL: Kind[] = [...KINDS, 'seite'], REG: Kind[] = ['rundmail', 'zusage', 'warteliste'];
 export const VARS: VarDef[] = [
   { key: 'Vorname', label: 'Vorname der Person', person: true, kinds: MAILS },
@@ -54,6 +56,19 @@ export const VARS: VarDef[] = [
   { key: 'Pinnwand', label: 'Adresse der Pinnwand', kinds: ALL },
   // Satz zum Pinnwand-Konto aus Einstellungen › Teilnehmer-Konten (automatisch löschen nach X Jahren ohne Nutzung – oder nicht)
   { key: 'Löschung Konten', label: 'Satz, wie lange das Pinnwand-Konto bleibt (mit oder ohne automatisches Löschen)', kinds: ['seite'] },
+  // Datenschutz: aus den Einstellungen statt [eckiger Klammern] (src/datenschutz-werte.ts)
+  { key: 'Angaben Zimmer', label: 'Geschlecht/Rauchen bei Übernachtung – so, wie es abgefragt wird (sonst leer)', kinds: ['seite'], optional: true },
+  { key: 'Angaben Tarif', label: 'Tarif mit den Namen der Tarife (ohne Tarife leer)', kinds: ['seite'], optional: true },
+  { key: 'Tarif sensibel', label: '„, der gewählte Tarif“ (ohne Tarife leer)', kinds: ['seite'], optional: true },
+  { key: 'Angaben Mitkochen', label: '„, ob du mitkochst …“ bei Selbstversorger-Cons (sonst leer)', kinds: ['seite'], optional: true },
+  { key: 'Hinweis Mitkochen', label: 'Satz, wer Mitkochen und Bestellungen sieht (nur Selbstversorger-Cons)', kinds: ['seite'], optional: true },
+  { key: 'Angaben Pinnwand-Name', label: 'welcher Name auf der Pinnwand abgefragt wird (Namensregel)', kinds: ['seite'] },
+  { key: 'Anzeige Pinnwand-Name', label: 'wie man auf der Pinnwand erscheint (Namensregel)', kinds: ['seite'] },
+  { key: 'Einladungs-Erinnerungen', label: 'Anzahl Erinnerungen bei „Erst Einladung, dann alle“ (sonst leer)', kinds: ['seite'], optional: true },
+  { key: 'Mail-Anbieter', label: 'Anbieter des E-Mail-Versands', kinds: ['seite'], hint: 'Die App kennt den Anbieter nicht (kein Mailversand eingerichtet oder eigener SMTP-Server) – bitte den Anbieter selbst in den Text schreiben.' },
+  { key: 'Löschung Archiv', label: 'Satz zum automatischen Löschen archivierter Cons (wenn eingeschaltet)', kinds: ['seite'], optional: true },
+  { key: 'Löschung Protokoll', label: 'wann Protokolleinträge gelöscht werden, z. B. „nach 12 Monaten“', kinds: ['seite'] },
+  { key: 'Stand', label: '„Stand: Monat Jahr“ – wann der Datenschutztext zuletzt geändert wurde', kinds: ['seite'], optional: true },
 ];
 const norm = (k: string) => k.toLowerCase().replace(/[\s_]/g, '-');
 const BY = new Map(VARS.map(v => [norm(v.key), v]));
@@ -143,7 +158,7 @@ export const priceTypes = async (env: Env, con: ConRow) => (await env.DB.prepare
 /** Platzhalter füllen die Texte der Orga – in deren Sprache (Voreinstellung der Instanz). */
 export const conVals = async (env: Env, con: ConRow, s: RegSettings, origin: string, L?: Lang): Promise<Record<string, string>> => {
   const lang = L ?? await defaultLang(env);
-  return { ...conValues(con, s, origin, await priceTypes(env, con), lang), 'Löschung Konten': accountPurgeText(await accountPurgeYears(env), lang) };
+  return { ...conValues(con, s, origin, await priceTypes(env, con), lang), 'Löschung Konten': accountPurgeText(await accountPurgeYears(env), lang), ...await privacyValues(env, con, s, lang) };
 };
 /** Anmeldungs-Einstellungen mit ersetzten Platzhaltern in Infotext, Datenschutz und Zahlungsinfo – für alles, was Teilnehmende sehen. */
 export async function withTexts(env: Env, con: ConRow, s: RegSettings, origin: string): Promise<RegSettings> {
@@ -208,13 +223,25 @@ export function emptyUsed(t: string, vals: Record<string, string>): VarDef[] {
   const seen = new Set<string>(), out: VarDef[] = [];
   for (const k of tokens(t)) {
     const v = BY.get(norm(k));
-    if (!v || v.person || seen.has(v.key)) continue;
+    if (!v || v.person || v.optional || seen.has(v.key)) continue;
     seen.add(v.key); if (!vals[v.key]) out.push(v);
   }
   return out;
 }
-export const fillText = (t: string, vals: Record<string, string>) =>
-  t.replace(TOKEN, (all, k: string) => { const v = BY.get(norm(k)); return v ? (vals[v.key] ?? '') : all; });
+const fillOne = (t: string, vals: Record<string, string>) => t.replace(TOKEN, (all, k: string) => { const v = BY.get(norm(k)); return v ? (vals[v.key] ?? '') : all; });
+/** Platzhalter ersetzen. Eine Zeile mit Platzhaltern, von der danach nur ein Aufzählungszeichen (oder nichts) übrig bleibt, fällt weg –
+ *  so verschwinden z. B. „• {Angaben Tarif}“ ohne Tarife oder „{Stand}“ ohne Datum. Leerzeilen, die schon vorher leer waren, bleiben. */
+export const fillText = (t: string, vals: Record<string, string>) => {
+  if (!t.includes('{')) return t;
+  let dropped = false;
+  const out = t.split('\n').flatMap(l => {
+    if (!l.includes('{')) return [l];
+    const f = fillOne(l, vals);
+    if (f !== l && /^\s*([•\-–*]\s*)?$/.test(f)) { dropped = true; return []; }
+    return [f];
+  }).join('\n');
+  return dropped ? out.replace(/\n{3,}/g, '\n\n') : out;
+};
 
 /** Orga: Vorschau der Anmeldungs-Texte mit den Angaben dieser Con – dazu, welche benutzten Platzhalter gerade leer wären. */
 export async function pageTextPreview(req: Request, env: Env, con: ConRow) {
@@ -223,7 +250,7 @@ export async function pageTextPreview(req: Request, env: Env, con: ConRow) {
   const t = { infoText: multiline(b.infoText, 5000), privacyText: multiline(b.privacyText, 12000), paymentText: multiline(b.paymentText, 1000) };
   checkPageTexts([{ label: 'Infotext', text: t.infoText }, { label: 'Datenschutz', text: t.privacyText }, { label: 'Zahlungsinfo', text: t.paymentText }]);
   const v = await conVals(env, con, await loadRegSettings(env, con), new URL(req.url).origin);
-  const empty = [...new Set(Object.values(t).flatMap(tokens).map(k => BY.get(norm(k))!).filter(x => !v[x.key]).map(x => '{' + x.key + '} ist leer: ' + (x.hint || 'kein Wert eingetragen.')))];
+  const empty = [...new Set(Object.values(t).flatMap(tokens).map(k => BY.get(norm(k))!).filter(x => !x.optional && !v[x.key]).map(x => '{' + x.key + '} ist leer: ' + (x.hint || 'kein Wert eingetragen.')))];
   return json({ infoText: fillText(t.infoText, v), privacyText: fillText(t.privacyText, v), paymentText: fillText(t.paymentText, v), empty });
 }
 
@@ -242,7 +269,7 @@ export async function templatesOverview(req: Request, env: Env, con: ConRow) {
   // „Preise & Zahlung“ aus: keine Platzhalter für Preise, Zahlungstext und Stornoregel zur Auswahl
   const payOff = s.payment === false ? new Set(['Preise', 'Zahlungsinfo', 'Storno-Frist']) : new Set<string>();
   const vars = Object.fromEntries([...KINDS, 'seite' as Kind].map(k => [k, VARS.filter(v => v.kinds.includes(k) && !payOff.has(v.key)).map(v => ({ key: v.key, label: v.label, person: !!v.person,
-    value: (v.person ? person[v.key] : vals[v.key]) || '', empty: !v.person && !vals[v.key] ? (v.hint || 'leer') : '' }))]));
+    value: (v.person ? person[v.key] : vals[v.key]) || '', empty: !v.person && !v.optional && !vals[v.key] ? (v.hint || 'leer') : '' }))]));
   return json({ templates: await listTemplates(env), vars });
 }
 /** Speichern (neu oder überschreiben; gleicher Name derselben Art = überschreiben). */

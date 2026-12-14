@@ -213,6 +213,7 @@
 
   window.CV = window.CV || {};
   window.CV.t = t;
+  window.CV.flag = flagSvg;
   window.CV.time12 = TIME12;
   window.CV.lang = LANG;
   window.CV.defaultLang = window.CV_DEFAULT_LANG === 'en' ? 'en' : 'de';

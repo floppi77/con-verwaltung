@@ -449,8 +449,10 @@ function themeCard() {
 function langCard() {
   const cur = (status && status.lang) === 'en' ? 'en' : 'de';
   const own = /(?:^|;\s*)cv_lang=(de|en)\b/.exec(document.cookie || '');
+  // Flagge wie der Umschalt-Knopf oben (SVG, Englisch geteilt USA/Großbritannien – Emoji-Flaggen fehlen z. B. unter Windows)
   const opt = (v, label) => el('label', { class: 'radio-card', lang: v, translate: 'no' },
-    el('input', { type: 'radio', name: 'inst-lang', value: v, checked: cur === v, onchange: () => save(v) }), el('b', { text: label }));
+    el('input', { type: 'radio', name: 'inst-lang', value: v, checked: cur === v, onchange: () => save(v) }),
+    el('b', { style: 'display:inline-flex;align-items:center;gap:8px' }, window.CV?.flag ? window.CV.flag(v) : null, label));
   const save = async v => {
     try {
       const r = await api('admin/sprache', { lang: v }); status.lang = r.lang;
@@ -461,7 +463,7 @@ function langCard() {
   return el('div', { class: 'card', style: 'display:grid;gap:12px' },
     el('h2', { style: 'margin:0;font-size:18px', text: 'Sprache für alle (Voreinstellung)' }),
     el('p', { class: 'help', text: 'In dieser Sprache sehen alle die Startseite, Pinnwand, Anmeldung und Verwaltung – Teilnehmende, Orga und Admins –, solange sie nicht selbst umschalten. Umschalten geht für jede Person mit der Flagge oben rechts; das gilt nur auf ihrem Gerät.' }),
-    el('div', { role: 'radiogroup', 'aria-label': 'Sprache für alle · Language for everyone', style: 'display:flex;gap:10px;flex-wrap:wrap' }, opt('de', '🇩🇪 Deutsch'), opt('en', '🇬🇧 English')),
+    el('div', { role: 'radiogroup', 'aria-label': 'Sprache für alle · Language for everyone', style: 'display:flex;gap:10px;flex-wrap:wrap' }, opt('de', 'Deutsch'), opt('en', 'English')),
     el('p', { class: 'help', text: 'Was ihr selbst schreibt (Infotexte, Mitteilungen, Mailtexte, Datenschutzhinweise), übersetzt die App nicht – das schreibt ihr in der Sprache, die ihr möchtet.' }));
 }
 
