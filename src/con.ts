@@ -194,7 +194,7 @@ export function deleteConStmts(env: Env, id: string): D1PreparedStatement[] {
     env.DB.prepare('DELETE FROM mailings WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM registrants WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM registrations WHERE con_id = ?').bind(id),
-    env.DB.prepare('DELETE FROM reg_guard WHERE con_id = ?').bind(id),
+    env.DB.prepare("DELETE FROM reg_guard WHERE con_id = ?1 OR con_id = 'tisch:' || ?1").bind(id),
     env.DB.prepare('DELETE FROM lodgings WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM lodging_types WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM reg_settings WHERE con_id = ?').bind(id),

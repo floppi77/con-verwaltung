@@ -1,4 +1,5 @@
 import type { Env } from '../../env';
+import { guarded } from '../../folge';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, type PersonRow, type Range, EXTRA_KEYS, boardClosed, extrasText, bump, liveTableFields, display, logStmt, orgaOf, personOf, range, settingsOf, when } from '../../con';
 import { zonedMs } from '../../tz';
@@ -76,6 +77,7 @@ async function manageOf(req: Request, env: Env, con: ConRow, t: TableRow) {
 }
 
 /* ---------- Eröffnen und Bearbeiten ---------- */
+const TABLES_BUSY = 'Gerade werden sehr viele Tische gleichzeitig gespeichert. Bitte noch einmal versuchen.';
 export const LEVELS = ['', 'leicht', 'mittel', 'schwer'];
 async function tableInput(env: Env, con: ConRow, r: Range, b: Record<string, unknown>, current?: TableRow, orga = false) {
   const day = String(b.day ?? '');
@@ -128,34 +130,38 @@ export async function createTable(req: Request, env: Env, con: ConRow) {
   if (!o.orga && r.tablesFromMs && now < r.tablesFromMs) fail(403, 'Tische können ab ' + when(r.tablesFromMs, r) + ' eröffnet werden.');
   if (now >= r.overMs) fail(403, 'Die Con ist vorbei – neue Tische gibt es beim nächsten Mal.');
   const b = await readBody(req);
-  const x = await tableInput(env, con, r, b, undefined, o.orga);
-  const hostPlays = b.hostPlays === true, max = maxPlayers(b.maxPlayers, x.game, hostPlays ? 1 : 0, isCustomPick(con, x.game));
-  if (x.startMs + x.dur * 60e3 <= now) fail(400, 'Diese Partie liegt bereits in der Vergangenheit.');
-  if (x.startMs < r.startMs || x.startMs >= r.endMs) fail(400, 'Die Con läuft von ' + when(r.startMs, r) + ' bis ' + when(r.endMs, r) + '. Bitte eine Startzeit in diesem Zeitraum wählen.');
-  const id = crypto.randomUUID();
-  // Neuer Tisch mit den Mitspielern eines bestehenden Tisches (Gastgeber oder Orga des alten Tisches)
-  let copied: { person_id: string; name: string }[] = [], fromGame = '';
-  if (b.copyFrom) {
-    const src = await loadTable(env, con, String(b.copyFrom));
-    if (!o.orga && src.host_id !== p.id) fail(403, 'Mitspieler übernehmen kann nur, wer den alten Tisch eröffnet hat (oder die Orga).');
-    copied = (await env.DB.prepare("SELECT s.person_id, pe.name FROM seats s JOIN people pe ON pe.id = s.person_id WHERE s.table_id = ? AND s.kind = 'player' ORDER BY s.created_ms, s.id")
-      .bind(src.id).all<{ person_id: string; name: string }>()).results.filter(x => !(hostPlays && x.person_id === p.id));
-    fromGame = src.game;
-    if (copied.length + (hostPlays ? 1 : 0) > max) fail(400, 'Am alten Tisch sitzen ' + (copied.length + (hostPlays ? 1 : 0)) + ' Personen – bitte mindestens so viele Plätze wählen.');
-  }
-  const stmts = [
-    env.DB.prepare(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, extra2, extra3, max_players, host_id, co_lead, description, status, created_ms, multi_day, level, explains)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)`)
-      .bind(id, con.id, x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.spot, x.extra, x.extra2, x.extra3, max, p.id, x.coLead, x.description, now, x.multi ? 1 : 0, x.level, x.explains ? 1 : 0),
-  ];
-  if (hostPlays) stmts.push(env.DB.prepare("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', ?, 'self', ?)")
-    .bind(crypto.randomUUID(), id, p.id, multiline(b.comment, 200), now), foundStmt(env, p.id, x.startMs));
-  copied.forEach((c, i) => stmts.push(env.DB.prepare("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', '', 'host', ?)")
-    .bind(crypto.randomUUID(), id, c.person_id, now + 1 + i)));
-  copied.forEach(c => stmts.push(logStmt(env, { con: con.id, table: id, action: 'hinzugefuegt', person: c.name, actor: p.name, details: 'vom Tisch „' + fromGame + '“ übernommen', game: x.game })));
-  stmts.push(logStmt(env, { con: con.id, table: id, action: 'eroeffnet', person: hostPlays ? p.name : '', actor: p.name, game: x.game,
-    details: [x.day + ' ' + x.clock, durText(x, r), x.room, x.spot, extrasText(settingsOf(con).tableFields, x)].filter(Boolean).join(' · ') + ' · ' + max + ' Plätze' + (hostPlays ? ' · spielt mit' : '') + (x.coLead ? ' · Mit-Leitung: ' + x.coLead : '') }), bump(env, con.id));
-  await env.DB.batch(stmts);
+  // Tisch frei? und speichern wie ein Schritt – sonst belegen gleichzeitige Anfragen denselben Tisch
+  const { id, x, max, hostPlays, copied } = await guarded(env, 'tisch:' + con.id, TABLES_BUSY, async guard => {
+    const x = await tableInput(env, con, r, b, undefined, o.orga);
+    const hostPlays = b.hostPlays === true, max = maxPlayers(b.maxPlayers, x.game, hostPlays ? 1 : 0, isCustomPick(con, x.game));
+    if (x.startMs + x.dur * 60e3 <= now) fail(400, 'Diese Partie liegt bereits in der Vergangenheit.');
+    if (x.startMs < r.startMs || x.startMs >= r.endMs) fail(400, 'Die Con läuft von ' + when(r.startMs, r) + ' bis ' + when(r.endMs, r) + '. Bitte eine Startzeit in diesem Zeitraum wählen.');
+    const id = crypto.randomUUID();
+    // Neuer Tisch mit den Mitspielern eines bestehenden Tisches (Gastgeber oder Orga des alten Tisches)
+    let copied: { person_id: string; name: string }[] = [], fromGame = '';
+    if (b.copyFrom) {
+      const src = await loadTable(env, con, String(b.copyFrom));
+      if (!o.orga && src.host_id !== p.id) fail(403, 'Mitspieler übernehmen kann nur, wer den alten Tisch eröffnet hat (oder die Orga).');
+      copied = (await env.DB.prepare("SELECT s.person_id, pe.name FROM seats s JOIN people pe ON pe.id = s.person_id WHERE s.table_id = ? AND s.kind = 'player' ORDER BY s.created_ms, s.id")
+        .bind(src.id).all<{ person_id: string; name: string }>()).results.filter(x => !(hostPlays && x.person_id === p.id));
+      fromGame = src.game;
+      if (copied.length + (hostPlays ? 1 : 0) > max) fail(400, 'Am alten Tisch sitzen ' + (copied.length + (hostPlays ? 1 : 0)) + ' Personen – bitte mindestens so viele Plätze wählen.');
+    }
+    const stmts = [
+      env.DB.prepare(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, extra2, extra3, max_players, host_id, co_lead, description, status, created_ms, multi_day, level, explains)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)`)
+        .bind(id, con.id, x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.spot, x.extra, x.extra2, x.extra3, max, p.id, x.coLead, x.description, now, x.multi ? 1 : 0, x.level, x.explains ? 1 : 0),
+    ];
+    if (hostPlays) stmts.push(env.DB.prepare("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', ?, 'self', ?)")
+      .bind(crypto.randomUUID(), id, p.id, multiline(b.comment, 200), now), foundStmt(env, p.id, x.startMs));
+    copied.forEach((c, i) => stmts.push(env.DB.prepare("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', '', 'host', ?)")
+      .bind(crypto.randomUUID(), id, c.person_id, now + 1 + i)));
+    copied.forEach(c => stmts.push(logStmt(env, { con: con.id, table: id, action: 'hinzugefuegt', person: c.name, actor: p.name, details: 'vom Tisch „' + fromGame + '“ übernommen', game: x.game })));
+    stmts.push(logStmt(env, { con: con.id, table: id, action: 'eroeffnet', person: hostPlays ? p.name : '', actor: p.name, game: x.game,
+      details: [x.day + ' ' + x.clock, durText(x, r), x.room, x.spot, extrasText(settingsOf(con).tableFields, x)].filter(Boolean).join(' · ') + ' · ' + max + ' Plätze' + (hostPlays ? ' · spielt mit' : '') + (x.coLead ? ' · Mit-Leitung: ' + x.coLead : '') }), bump(env, con.id));
+    await env.DB.batch([...guard, ...stmts]);
+    return { id, x, max, hostPlays, copied };
+  });
   // Favoriten: „Neuer Tisch mit …“ – nur, wenn noch Plätze frei sind (Gastgeber und übernommene Mitspieler bekommen nichts)
   if (max > copied.length + (hostPlays ? 1 : 0)) {
     const t = await env.DB.prepare('SELECT * FROM game_tables WHERE id = ?').bind(id).first<TableRow>();
@@ -176,21 +182,25 @@ function extrasOf(con: ConRow, t: Record<string, any>) {
 export async function editTable(req: Request, env: Env, con: ConRow, id: string) {
   const t = await loadTable(env, con, id), m = await manageOf(req, env, con, t), r = range(con);
   const b = await readBody(req);
-  const x = await tableInput(env, con, r, b, t, m.orga);
-  const c = await counts(env, t.id), max = maxPlayers(b.maxPlayers, x.game, c.players, isCustomPick(con, x.game));
-  if (x.startMs + x.dur * 60e3 <= Date.now()) fail(400, 'Diese Uhrzeit liegt bereits in der Vergangenheit.');
-  if (x.startMs !== t.start_ms && (x.startMs < r.startMs || x.startMs >= r.endMs)) fail(400, 'Die Con läuft von ' + when(r.startMs, r) + ' bis ' + when(r.endMs, r) + '.');
-  const before: Record<string, string> = { Spiel: t.game, Tag: t.day, Zeit: t.clock, Dauer: durText({ multi: !!t.multi_day, startMs: t.start_ms, dur: t.duration_min }, r), Raum: t.room || '–', Tisch: t.spot || '–', ...extrasOf(con, t), Plätze: String(t.max_players), 'Mit-Leitung': t.co_lead || '–' };
-  const after: Record<string, string> = { Spiel: x.game, Tag: x.day, Zeit: x.clock, Dauer: durText(x, r), Raum: x.room || '–', Tisch: x.spot || '–', ...extrasOf(con, x), Plätze: String(max), 'Mit-Leitung': x.coLead || '–' };
-  const diff = Object.keys(after).filter(k => before[k] !== after[k]).map(k => k + ': ' + before[k] + ' → ' + after[k]).join(' · ');
-  const wait = await waitIds(env, t.id);
-  await env.DB.batch([
-    env.DB.prepare('UPDATE game_tables SET day = ?, clock = ?, start_ms = ?, duration_min = ?, game = ?, room = ?, spot = ?, extra = ?, extra2 = ?, extra3 = ?, max_players = ?, co_lead = ?, description = ?, multi_day = ?, level = ?, explains = ? WHERE id = ?')
-      .bind(x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.spot, x.extra, x.extra2, x.extra3, max, x.coLead, x.description, x.multi ? 1 : 0, x.level, x.explains ? 1 : 0, t.id),
-    promoteStmt(env, t.id), // mehr Plätze: Warteliste rückt nach
-    logStmt(env, { con: con.id, table: t.id, action: 'bearbeitet', actor: m.actor, details: diff || 'Hinweise geändert', game: x.game }),
-    bump(env, con.id),
-  ]);
+  const { x, max, wait } = await guarded(env, 'tisch:' + con.id, TABLES_BUSY, async guard => {
+    const x = await tableInput(env, con, r, b, t, m.orga);
+    const c = await counts(env, t.id), max = maxPlayers(b.maxPlayers, x.game, c.players, isCustomPick(con, x.game));
+    if (x.startMs + x.dur * 60e3 <= Date.now()) fail(400, 'Diese Uhrzeit liegt bereits in der Vergangenheit.');
+    if (x.startMs !== t.start_ms && (x.startMs < r.startMs || x.startMs >= r.endMs)) fail(400, 'Die Con läuft von ' + when(r.startMs, r) + ' bis ' + when(r.endMs, r) + '.');
+    const before: Record<string, string> = { Spiel: t.game, Tag: t.day, Zeit: t.clock, Dauer: durText({ multi: !!t.multi_day, startMs: t.start_ms, dur: t.duration_min }, r), Raum: t.room || '–', Tisch: t.spot || '–', ...extrasOf(con, t), Plätze: String(t.max_players), 'Mit-Leitung': t.co_lead || '–' };
+    const after: Record<string, string> = { Spiel: x.game, Tag: x.day, Zeit: x.clock, Dauer: durText(x, r), Raum: x.room || '–', Tisch: x.spot || '–', ...extrasOf(con, x), Plätze: String(max), 'Mit-Leitung': x.coLead || '–' };
+    const diff = Object.keys(after).filter(k => before[k] !== after[k]).map(k => k + ': ' + before[k] + ' → ' + after[k]).join(' · ');
+    const wait = await waitIds(env, t.id);
+    await env.DB.batch([
+      ...guard,
+      env.DB.prepare('UPDATE game_tables SET day = ?, clock = ?, start_ms = ?, duration_min = ?, game = ?, room = ?, spot = ?, extra = ?, extra2 = ?, extra3 = ?, max_players = ?, co_lead = ?, description = ?, multi_day = ?, level = ?, explains = ? WHERE id = ?')
+        .bind(x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.spot, x.extra, x.extra2, x.extra3, max, x.coLead, x.description, x.multi ? 1 : 0, x.level, x.explains ? 1 : 0, t.id),
+      promoteStmt(env, t.id), // mehr Plätze: Warteliste rückt nach
+      logStmt(env, { con: con.id, table: t.id, action: 'bearbeitet', actor: m.actor, details: diff || 'Hinweise geändert', game: x.game }),
+      bump(env, con.id),
+    ]);
+    return { x, max, wait };
+  });
   const promoted = await logPromoted(env, con, { ...t, game: x.game }, wait);
   if (max > t.max_players) await seatFreed(env, con, t.id); // mehr Plätze, als die Warteliste füllt
   return json({ ok: true, promoted });

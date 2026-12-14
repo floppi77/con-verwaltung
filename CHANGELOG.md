@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.68.1 – Dezember 2026
+
+- **Orga-Link:** Über „Einstellungen speichern“ ließ sich auch ohne Admin-Rechte eine Con archivieren oder auf Entwurf setzen. Das geht jetzt nur noch Admins.
+- **Benachrichtigungen:** Push-Abos gehen nur noch an die Dienste der Browser (Google, Mozilla, Apple, Microsoft) – bisher rief der Server jede eingetragene Adresse auf. Je Person bleiben die 10 neuesten Geräte.
+- **Spieltische:** Gleichzeitig eröffnete oder geänderte Partien konnten denselben Tisch zur selben Zeit belegen (bei eingeschaltetem Feld „Tisch“).
+
 ## 0.68.0 – Dezember 2026
 
 Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**

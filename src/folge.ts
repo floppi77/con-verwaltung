@@ -1,0 +1,24 @@
+/*
+ * „Prüfen und speichern wie ein Schritt“ ohne Transaktion über mehrere Anfragen (D1): Wer speichert, belegt die nächste Nummer
+ * seines Schlüssels (z. B. die Con-Kennung für Anmeldungen). Zwei, die vom selben Stand ausgehen, stoßen am Schlüssel der
+ * Tabelle reg_guard zusammen – der zweite liest neu und prüft noch einmal.
+ */
+import type { Env } from './env';
+import { ApiError } from './http';
+
+/** run liest den Stand, prüft und speichert in einem Batch mit den guard-Anweisungen; bei einem Zusammenstoß läuft es erneut.
+ *  busy = Meldung, falls es auch nach vielen Versuchen nicht klappt. */
+export async function guarded<T>(env: Env, key: string, busy: string, run: (guard: D1PreparedStatement[]) => Promise<T>): Promise<T> {
+  for (let round = 1; ; round++) {
+    const n = (await env.DB.prepare('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM reg_guard WHERE con_id = ?').bind(key).first<{ n: number }>())!.n;
+    try {
+      return await run([env.DB.prepare('INSERT INTO reg_guard (con_id, seq) VALUES (?, ?)').bind(key, n),
+        // alte Nummern lange behalten: Wer noch mit einem veralteten Stand rechnet, muss an seiner Nummer scheitern
+        env.DB.prepare('DELETE FROM reg_guard WHERE con_id = ? AND seq < ?').bind(key, n - 1000)]);
+    } catch (e) {
+      if (!/reg_guard/.test(String((e as Error)?.message))) throw e;
+      if (round >= 40) throw new ApiError(503, busy);
+      await new Promise(r => setTimeout(r, Math.random() * Math.min(200, 15 * round)));
+    }
+  }
+}

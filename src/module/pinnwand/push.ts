@@ -59,15 +59,28 @@ async function vapidHeader(v: Vapid, endpoint: string, subject: string) {
 }
 
 /* ---------- Abo ---------- */
+/** Push-Dienste der Browser: Chrome, Edge, Brave, Opera, Samsung (Google), Firefox (Mozilla), Safari (Apple), Edge unter Windows. */
+const PUSH_HOSTS = [/^(fcm|android)\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)notify\.windows\.com$/];
+/** Nur an diese Dienste schickt der Server – sonst ließe er sich als Absender für Anfragen an beliebige Adressen benutzen. */
+export function isPushService(endpoint: string) {
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === 'https:' && !u.port && !u.username && !u.password && PUSH_HOSTS.some(r => r.test(u.hostname));
+  } catch { return false; }
+}
+const MAX_SUBS = 10; // Geräte je Person
 export async function pushKey(_req: Request, env: Env) { return json({ publicKey: (await vapid(env)).publicKey }); }
 
 export async function subscribe(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!, b = await readBody(req);
   const endpoint = String(b.endpoint ?? ''), keys = (b.keys || {}) as { p256dh?: string; auth?: string };
   if (!/^https:\/\/[^\s]+$/.test(endpoint) || endpoint.length > 1000 || !keys.p256dh || !keys.auth) throw new ApiError(400, 'Ungültiges Push-Abo.');
+  if (!isPushService(endpoint)) throw new ApiError(400, 'Dieser Browser nutzt einen unbekannten Benachrichtigungsdienst – bitte Chrome, Firefox, Safari oder Edge verwenden.');
   await env.DB.prepare(`INSERT INTO push_subs (endpoint, token_hash, person_id, con_id, p256dh, auth, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(endpoint, token_hash) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth`)
     .bind(endpoint, p.tokenHash, p.id, con.id, String(keys.p256dh), String(keys.auth), Date.now()).run();
+  // je Person nur die neuesten Geräte behalten
+  await env.DB.prepare('DELETE FROM push_subs WHERE person_id = ?1 AND rowid NOT IN (SELECT rowid FROM push_subs WHERE person_id = ?1 ORDER BY created_ms DESC, rowid DESC LIMIT ?2)').bind(p.id, MAX_SUBS).run();
   return json({ ok: true });
 }
 export async function unsubscribe(req: Request, env: Env, con: ConRow) {
@@ -85,7 +98,7 @@ export async function testPush(req: Request, env: Env, con: ConRow) {
   if (last && now - last.last_ms < 20e3) throw new ApiError(429, 'Bitte einen Moment warten und dann noch einmal testen.');
   await env.DB.prepare('INSERT INTO lockouts (key, fails, locked_until, last_ms) VALUES (?, 0, 0, ?) ON CONFLICT(key) DO UPDATE SET last_ms = excluded.last_ms').bind(key, now).run();
   const s = await env.DB.prepare('SELECT endpoint, token_hash, p256dh, auth FROM push_subs WHERE endpoint = ? AND person_id = ?').bind(String(b.endpoint ?? ''), p.id).first<PushSub>();
-  if (!s) return json({ ok: false, registered: false });
+  if (!s || !isPushService(s.endpoint)) return json({ ok: false, registered: false });
   const v = await vapid(env), origin = new URL(req.url).origin, L = await langOf(req, env);
   const res = await fetch(s.endpoint, { method: 'POST', body: await encryptPayload(enc.encode(JSON.stringify({ title: tf('Test: {*}', L, con.name), body: tf('Benachrichtigungen funktionieren auf diesem Gerät.', L), url: '/c/' + con.slug, tag: 'test' })), s.p256dh, s.auth),
     headers: { TTL: '600', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(v, s.endpoint, origin), Topic: 'test' } });
@@ -115,6 +128,10 @@ export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origi
     const v = await vapid(env), payload = enc.encode(JSON.stringify(msg));
     let sent = 0;
     for (const s of results) {
+      if (!isPushService(s.endpoint)) { // früher angenommene fremde Adresse: nie aufrufen, entfernen
+        await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND token_hash = ?').bind(s.endpoint, s.token_hash).run();
+        continue;
+      }
       try {
         const body = await encryptPayload(payload, s.p256dh, s.auth);
         const res = await fetch(s.endpoint, { method: 'POST', body, headers: {

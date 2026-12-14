@@ -4830,5 +4830,8 @@
   "Von diesem Anschluss kamen gerade schon mehrere Nachrichten. Bitte in einer Stunde noch einmal versuchen oder die Kontaktangaben im Impressum nutzen.": "Several messages have just come from this connection. Please try again in an hour or use the contact details in the legal notice.",
   "Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte überweise sie.": "Your first payment has arrived. Because of a change, {1} is still open – please transfer it.",
   "Schon gezahlt: {*}": "Already paid: {1}",
-  "Noch offen: {*}": "Still open: {1}"
+  "Noch offen: {*}": "Still open: {1}",
+  "Dieser Browser nutzt einen unbekannten Benachrichtigungsdienst – bitte Chrome, Firefox, Safari oder Edge verwenden.": "This browser uses an unknown notification service – please use Chrome, Firefox, Safari or Edge.",
+  "Ob eine Con Entwurf, aktiv oder archiviert ist, stellt nur ein Admin auf der Startseite um.": "Only an admin can switch a con between draft, active and archived, on the start page.",
+  "Gerade werden sehr viele Tische gleichzeitig gespeichert. Bitte noch einmal versuchen.": "A great many tables are being saved at the same moment. Please try again."
 }

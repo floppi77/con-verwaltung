@@ -8,6 +8,7 @@ import { identifyCore, sessionFor } from '../pinnwand/people';
 import { boardNameOf, nameModeOf } from '../../names';
 import { NICK_MAX, isDeleteWord, line, multiline } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
+import { guarded } from '../../folge';
 import { attempt, checkLock, clientIp, recordFail } from '../../lock';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 import { whenText, zonedMs } from '../../tz';
@@ -276,25 +277,7 @@ const OVERBOOKED_MSG = 'Es tut uns leid: Die Con ist ausgebucht, und auch die Wa
 /** Plätze automatisch: Ist auch die Warteliste voll (bzw. gibt es keine), geht keine Anmeldung mehr. */
 const waitlistFull = (s: RegSettings, use: Usage, add = 0) => s.maxWaitlist !== null && use.waiting + add > s.maxWaitlist;
 
-/**
- * Plätze prüfen und speichern wie ein Schritt: run liest die Belegung und speichert zusammen mit den guard-Anweisungen.
- * Hat inzwischen eine andere Anmeldung derselben Con gespeichert, scheitert das Speichern am Schlüssel von reg_guard –
- * dann läuft run noch einmal mit dem neuen Stand.
- */
-async function guarded<T>(env: Env, con: ConRow, run: (guard: D1PreparedStatement[]) => Promise<T>): Promise<T> {
-  for (let round = 1; ; round++) {
-    const n = (await env.DB.prepare('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM reg_guard WHERE con_id = ?').bind(con.id).first<{ n: number }>())!.n;
-    try {
-      return await run([env.DB.prepare('INSERT INTO reg_guard (con_id, seq) VALUES (?, ?)').bind(con.id, n),
-        // alte Nummern lange behalten: Wer noch mit einem veralteten Stand rechnet, muss an seiner Nummer scheitern
-        env.DB.prepare('DELETE FROM reg_guard WHERE con_id = ? AND seq < ?').bind(con.id, n - 1000)]);
-    } catch (e) {
-      if (!/reg_guard/.test(String((e as Error)?.message))) throw e;
-      if (round >= 40) fail(503, 'Gerade melden sich sehr viele gleichzeitig an. Bitte noch einmal auf „Anmelden“ tippen.');
-      await new Promise(r => setTimeout(r, Math.random() * Math.min(200, 15 * round)));
-    }
-  }
-}
+const BUSY = 'Gerade melden sich sehr viele gleichzeitig an. Bitte noch einmal auf „Anmelden“ tippen.';
 
 /* ---------- Kosten und Ansicht ---------- */
 const costOf = (s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) => {
@@ -451,7 +434,7 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   if (!orga) await attempt(env, ipKey, 10, 3600e3, 'Zu viele Anmeldungen von diesem Gerät. Bitte später noch einmal versuchen.');
   // Plätze vergibt die Orga: erst „eingegangen“, Zusage oder Warteliste kommt später per Mail; sonst sofort angemeldet,
   // wenn voll auf die Warteliste – und ist auch die voll (oder gibt es keine), geht keine Anmeldung mehr (die Orga darf trotzdem eintragen)
-  const { id, token, status, amount, helper, ref } = await guarded(env, con, async guard => {
+  const { id, token, status, amount, helper, ref } = await guarded(env, con.id, BUSY, async guard => {
     // inzwischen kann jemand anderes gespeichert haben: Adresse, Einladung und Plätze mit dem neuen Stand prüfen
     if (await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, f.email).first())
       fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern – oder lass dir den Link neu schicken.', { exists: true });
@@ -552,7 +535,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
   const keptIds = new Set(f.persons.map(p => p.id).filter(Boolean));
   const gone = old.filter(o => !keptIds.has(o.id) && o.person_id).map(o => o.person_id!);
-  await guarded(env, con, async guard => {
+  await guarded(env, con.id, BUSY, async guard => {
     // Bestätigte Anmeldung: Platz und Betten müssen weiter reichen (ohne die eigene Belegung gerechnet)
     if (reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), keepNights ? f.persons.filter(p => p.stay !== 'night') : f.persons))
       fail(409, 'Dafür ist kein Platz mehr frei (Personenzahl oder Zimmerart). Bitte wende dich an die Orga.');

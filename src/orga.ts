@@ -217,7 +217,9 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   // Pinnwand nur für Angemeldete: true/false fest, null = automatisch
   if (b.boardClosed !== undefined) { if (b.boardClosed === null) delete settings.boardClosed; else settings.boardClosed = b.boardClosed === true; }
   if (b.nameMode !== undefined) { if (b.nameMode === 'nick') settings.nameMode = 'nick'; else delete settings.nameMode; } // nur für neue Einträge
-  const status = ['draft', 'active', 'archived'].includes(String(b.status)) ? String(b.status) : con.status;
+  // Entwurf/aktiv/Archiv stellt nur ein Admin um (POST cons/status) – nicht über den Umweg der Con-Einstellungen
+  if (b.status !== undefined && b.status !== con.status) fail(403, 'Ob eine Con Entwurf, aktiv oder archiviert ist, stellt nur ein Admin auf der Startseite um.');
+  const status = con.status;
   await env.DB.batch([
     env.DB.prepare('UPDATE cons SET name = ?, subtitle = ?, first_day = ?, last_day = ?, start_time = ?, end_time = ?, settings = ?, status = ? WHERE id = ?')
       .bind(c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, JSON.stringify(settings), status, con.id),

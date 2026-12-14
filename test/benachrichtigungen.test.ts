@@ -28,7 +28,7 @@ it('Favoriten: Stern, Einstellungen (Standard aus), Push bei neuem Tisch und fre
   // Geräte abonnieren Push
   const ua = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
   const keys = { p256dh: toB64u(await crypto.subtle.exportKey('raw', ua.publicKey) as ArrayBuffer), auth: toB64u(crypto.getRandomValues(new Uint8Array(16))) };
-  for (const [n, t] of [['anton', anton], ['fritz', fritz], ['gerd', gerd], ['wanda', wanda]]) await call(C + 'push/subscribe', { endpoint: 'https://push.example/' + n, keys }, { person: t });
+  for (const [n, t] of [['anton', anton], ['fritz', fritz], ['gerd', gerd], ['wanda', wanda]]) await call(C + 'push/subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/' + n, keys }, { person: t });
 
   // Standard: alles aus; Favoriten-Teil nur mit Modul „Mitgebrachte Spiele“
   expect((await call(C + 'push/einstellungen', undefined, { person: fritz })).data).toEqual({ favNew: false, favFree: false, remindMin: 0, favorites: true });
@@ -49,10 +49,10 @@ it('Favoriten: Stern, Einstellungen (Standard aus), Push bei neuem Tisch und fre
   const sent: { url: string; title?: string }[] = [], orig = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : (input as Request).url;
-    if (url.startsWith('https://push.example/')) { sent.push({ url }); return new Response(null, { status: 201 }); }
+    if (url.startsWith('https://fcm.googleapis.com/fcm/send/')) { sent.push({ url }); return new Response(null, { status: 201 }); }
     return orig(input as any, init);
   }) as typeof fetch;
-  const to = () => sent.map(s => s.url.replace('https://push.example/', ''));
+  const to = () => sent.map(s => s.url.replace('https://fcm.googleapis.com/fcm/send/', ''));
   try {
     // Neuer Tisch mit Favorit: nur Fritz (Gerd hat es nicht eingeschaltet, Hanna eröffnet selbst)
     const t1 = (await call(C + 'tables', { day: day(1), clock: '14:00', game: 'Azul', room: 'Saal', maxPlayers: 2, hostPlays: true }, { person: hanna })).data.id;
@@ -69,7 +69,7 @@ it('Favoriten: Stern, Einstellungen (Standard aus), Push bei neuem Tisch und fre
     await pause(50);
     expect(to()).toEqual(['fritz', 'gerd']);
     await call(C + 'push/einstellungen', { favFree: false }, { person: gerd });
-    sent.length = 0; sent.push({ url: 'https://push.example/fritz' });
+    sent.length = 0; sent.push({ url: 'https://fcm.googleapis.com/fcm/send/fritz' });
     await DB().prepare("DELETE FROM lockouts WHERE key LIKE 'fav:%'").run(); // „eine Stunde später“
 
     // Platz frei, aber die Warteliste füllt ihn: kein Favoriten-Push (nur Nachrücken an Wanda)

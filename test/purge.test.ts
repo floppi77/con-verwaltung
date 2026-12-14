@@ -96,7 +96,7 @@ it('Sensible Daten und private Nachrichten getrennt löschen: Anmeldungen, Tisch
     DB.prepare('INSERT INTO direct_messages (id, con_id, from_id, to_id, text, created_ms) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), con, a.person.id, b.person.id, 'privat', now),
     DB.prepare("INSERT INTO market_items (id, con_id, seller_id, title, created_ms, updated_ms) VALUES (?, ?, ?, 'Catan', ?, ?)").bind(item, con, a.person.id, now, now),
     DB.prepare('INSERT INTO market_messages (id, item_id, buyer_id, from_id, text, created_ms) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), item, b.person.id, b.person.id, 'Noch da?', now),
-    DB.prepare("INSERT INTO push_subs (endpoint, token_hash, person_id, con_id, p256dh, auth, created_ms) VALUES ('https://push.example/1', ?, ?, ?, 'k', 'a', ?)").bind(sess, a.person.id, con, now),
+    DB.prepare("INSERT INTO push_subs (endpoint, token_hash, person_id, con_id, p256dh, auth, created_ms) VALUES ('https://fcm.googleapis.com/fcm/send/1', ?, ?, ?, 'k', 'a', ?)").bind(sess, a.person.id, con, now),
     DB.prepare("INSERT INTO meal_polls (id, con_id, title, created_ms) VALUES (?, ?, 'Pizza', ?)").bind(poll, con, now),
     DB.prepare("INSERT INTO meal_entries (poll_id, person_id, diet, note, updated_ms) VALUES (?, ?, 'veg', 'Laktose', ?)").bind(poll, a.person.id, now),
   ]);
