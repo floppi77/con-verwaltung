@@ -534,7 +534,7 @@
       .pl-item{grid-template-columns:96px minmax(0,1fr) auto;grid-template-areas:"t tag x" "t w x"}
       .pl-item > .t{grid-area:t} .pl-item > .pl-tag{grid-area:tag;justify-self:start} .pl-item > .w{grid-area:w} .pl-item > :last-child{grid-area:x}
     }
-    .pl-item .t{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+    .pl-item .t{font-variant-numeric:tabular-nums;font-weight:700;overflow-wrap:normal} /* 12 Std.: „9:00 PM–11:00 PM“ bricht nach dem Strich um */
     .pl-item .t small{font-weight:500;color:var(--muted)}
     .pl-item .w{min-width:0}
     .pl-item .w small{display:block;color:var(--muted)}

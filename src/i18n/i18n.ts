@@ -85,12 +85,33 @@ export function shortWhen(p: { date: string; d: number; mo: number; clock: strin
 const K0 = '\uE000', K1 = '\uE001';
 /** Markiert einen Inhalt (Name, Con-Name, Text der Orga), der in der Mail nicht übersetzt wird. */
 export const keep = (v: string | number) => K0 + String(v).replace(/[\uE000\uE001]/g, '') + K1;
-/** Mailtext in die Sprache bringen: Zeile für Zeile übersetzen, markierte Inhalte unverändert, Beträge englisch (€1,234.50). */
-export function mailT(text: string, lang: Lang): string {
+/** Zeitformat der Instanz (Admin: „Zeitformat“): 24 Stunden (Standard) oder 12 Stunden mit AM/PM. */
+export type TimeFormat = '24h' | '12h';
+export async function timeFormatOf(env: Env): Promise<TimeFormat> {
+  try {
+    const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'timeFormat'").first<{ value: string }>();
+    return r && JSON.parse(r.value) === '12h' ? '12h' : '24h';
+  } catch { return '24h'; }
+}
+/** Uhrzeiten auf 12 Stunden: „21:00 Uhr“ → „9:00 PM“, „12:30–13:15“ → „12:30 PM–1:15 PM“, „ab 18 Uhr“ → „ab 6 PM“.
+ *  Schon umgestellte Zeiten (mit AM/PM) bleiben, damit zweimal umstellen nichts ändert. Gleiche Regel wie public/i18n.js. */
+const EXAMPLE = /(z\.\s?B\.|e\.\s?g\.|[Zz]um Beispiel|[Ff]or example|\bwie|\blike)\s*[„"“(]?\s*$/;
+export function to12h(s: string): string {
+  const ap = (h: number) => (h < 12 ? 'AM' : 'PM'), h12 = (h: number) => h % 12 || 12;
+  // Beispiele für Eingabefelder („z. B. 14:30“) und „24:00“ (Eingaberegel) bleiben wie sie sind
+  const ex = (str: string, at: number) => EXAMPLE.test(str.slice(Math.max(0, at - 18), at));
+  return s.replace(/(^|[^\d:.])(\d{1,2}):(\d{2})(?![\d:])(?![\s\u00A0]*[AP]M\b)(?:\s*Uhr\b)?/g, (m, pre: string, h: string, mi: string, at: number, str: string) =>
+    +h > 23 || +mi > 59 || ex(str, at + pre.length) ? m : pre + h12(+h) + ':' + mi + '\u00A0' + ap(+h))
+    .replace(/(^|[^\d:.,])(\d{1,2})\s+Uhr\b/g, (m, pre: string, h: string, at: number, str: string) => +h > 23 || ex(str, at + pre.length) ? m : pre + h12(+h) + '\u00A0' + ap(+h));
+}
+/** Mailtext in die Sprache bringen: Zeile für Zeile übersetzen, markierte Inhalte unverändert, Beträge englisch (€1,234.50).
+ *  Mit time12 stehen erzeugte Uhrzeiten im 12-Stunden-Format (markierte Inhalte, z. B. Texte der Orga, bleiben wie geschrieben). */
+export function mailT(text: string, lang: Lang, time12 = false): string {
   const kept: string[] = [];
   let s = text.replace(/\uE000([\s\S]*?)\uE001/g, (_, x: string) => { kept.push(x); return K0 + (kept.length - 1) + K1; });
   if (lang === 'en') s = s.split('\n').map(l => /[A-Za-zÄÖÜäöüß]{2}/.test(l.replace(/\uE000\d+\uE001/g, '')) ? t(l, 'en') : l).join('\n')
     .replace(/(\d{1,3}(?:\.\d{3})*),(\d{2})[\s\u00A0\u202F]€/g, (_, a: string, b: string) => '€' + a.replace(/\./g, ',') + '.' + b);
+  if (time12) s = to12h(s);
   return s.replace(/\uE000(\d+)\uE001/g, (_, i: string) => kept[Number(i)] ?? '');
 }
 

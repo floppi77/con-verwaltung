@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.61.0 – Dezember 2026
+
+- **Zeitformat für alle:** Unter ⚙️ Einstellungen › Sprache stellt der Admin 24 Stunden (Standard) oder 12 Stunden mit AM/PM ein. Das gilt auf allen Seiten, in Druckansichten und in Mails, in beiden Sprachen („Dienstag, 9:00 PM“). Eingabefelder, Platzhalter und Beispiele zu Eingaben bleiben bei 24 Stunden; Texte der Orga bleiben, wie sie geschrieben sind.
+- **Essen zu einer Uhrzeit oder in einem Zeitraum:** Im Essensplan wählt die Orga „Essen gibt es zu einer Uhrzeit“ (z. B. 12:30) oder „in einem Zeitraum“ (z. B. 12:00–13:30). „Mein Plan“ und das Kalender-Abo zeigen dann nur die Uhrzeit bzw. von–bis – vorher stand dort immer eine erfundene Stunde. Bestehende Cons mit eingetragenen Zeiträumen bleiben beim Zeitraum.
+- **Pinnwand – „Meine“ und „Freie Plätze“ zusammen:** zeigt jetzt die eigenen Partien, in denen noch Plätze frei sind (vorher immer 0 Partien). „Freie Plätze“ allein blendet eigene Partien weiter aus.
+- **Pinnwand aufgeräumt:** „Alle X eigenen Partien“ oben entfällt – dasselbe macht „Meine“ in der Filterleiste. „Laut Anmeldung: …“ und „Essen: meine Auswahl“ stehen nicht mehr ständig oben, sondern unter Infos › „Mein Essen“ ganz unten.
+- **Englisch:** Raumnamen und eigene Felder der Orga werden nicht mehr übersetzt (aus dem Raum „Essen“ wurde „Food“, aus „Kapelle unten“ „Chapel downstairs“). Mahlzeiten in „Mein Plan“ heißen auf Englisch „Lunch“, „Dinner“ usw. Der Knopf „Food: meine Auswahl“ ist durch „Change my choice“ unter Infos ersetzt. Der Hinweis „Höchstens 30 Plätze. Für mehr bitte „Kneipenquiz“ wählen.“ beim Tisch eröffnen ist jetzt übersetzt.
+
 ## 0.60.2 – Dezember 2026
 
 - **Direkt zur Aufgabe:** „Namensschilder“ springt in „Export & Druck“ direkt zum Abschnitt. „Zimmerverteilung“ findet den Zimmerplan, „Zahlungseingang“ zeigt Anmeldungen mit noch offenen Beträgen. Die Suche selbst verbucht keine Zahlungen.

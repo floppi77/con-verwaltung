@@ -4604,5 +4604,16 @@
 "Zum Beispiel „12:00–13:30“. In „Mein Plan“ und im Kalender steht die Mahlzeit dann von–bis.": "For example “12:00–13:30”. “My plan” and the calendar then show the meal from–to.",
 "Zum Beispiel „12:30“. In „Mein Plan“ und im Kalender steht nur die Uhrzeit, ohne Ende.": "For example “12:30”. “My plan” and the calendar show only the time, without an end.",
 "Eingetragen – danke! Ändern kannst du es unter „Infos“ › „Mein Essen“.": "Saved – thanks! You can change it under “Info” › “My meals”.",
-"Mein Essen": "My meals"
+"Mein Essen": "My meals",
+"Voreingestellte Sprache und Zeitformat für alle": "Default language and time format for everyone",
+"Zeitformat": "Time format",
+"So stehen Uhrzeiten auf allen Seiten und in den Mails – für alle, in beiden Sprachen.": "How times appear on all pages and in emails – for everyone, in both languages.",
+"24 Stunden": "24-hour",
+"12 Stunden (AM/PM)": "12-hour (AM/PM)",
+"9:00 PM": "9:00 PM",
+"Eingabefelder für Uhrzeiten bleiben bei 24 Stunden. Texte, die ihr selbst schreibt, ändert die App nicht.": "Time input fields stay 24-hour. The app doesn’t change texts you write yourselves.",
+"Unbekanntes Zeitformat.": "Unknown time format.",
+"Höchstens {*} Plätze. Für mehr bitte „Kneipenquiz“ wählen.": "At most {1} places. For more, please choose “Pub quiz”.",
+"Höchstens {*} Plätze beim Kneipenquiz.": "At most {1} places for the pub quiz.",
+"Höchstens {*} Plätze.": "At most {1} places."
 }

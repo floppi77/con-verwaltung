@@ -1096,10 +1096,10 @@
   renderRoomRadios();
   // Schnellauswahl 08:00–24:00, in zwei horizontal scrollbaren Zeilen.
   function syncQuick(){
-    $('quick-times').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === $('uhrzeit').value)));
+    $('quick-times').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === $('uhrzeit').value))); // Beschriftung kann 12-Stunden-Format sein
   }
   QUICK.forEach(t => {
-    const b = el('button', null, t); b.type = 'button'; b.setAttribute('aria-pressed','false');
+    const b = el('button', null, t); b.type = 'button'; b.dataset.t = t; b.setAttribute('aria-pressed','false');
     b.addEventListener('click', () => { $('uhrzeit').value = t; syncQuick(); });
     $('quick-times').append(b);
   });
@@ -1134,7 +1134,9 @@
     const lim = maxLimit(); maxSp = Math.min(lim, Math.max(1, Math.round(Number(v)) || 1));
     $('maxSpieler').value = maxSp; $('maxSpieler').max = lim;
     $('max-minus').disabled = maxSp <= 1; $('max-plus').disabled = maxSp >= lim;
-    $('max-help').textContent = 'Höchstens '+lim+' Plätze'+(lim === MAX_QUIZ ? (isQuizName($('spiel').value) ? ' beim Kneipenquiz.' : '.') : '. Für mehr bitte „Quiz“ wählen.');
+    // ganze Sätze je Fall, damit die Übersetzung greift
+    $('max-help').textContent = lim !== MAX_QUIZ ? 'Höchstens ' + lim + ' Plätze. Für mehr bitte „Kneipenquiz“ wählen.'
+      : isQuizName($('spiel').value) ? 'Höchstens ' + lim + ' Plätze beim Kneipenquiz.' : 'Höchstens ' + lim + ' Plätze.';
   };
   $('max-minus').addEventListener('click', () => setMax(maxSp - 1)); $('max-plus').addEventListener('click', () => setMax(maxSp + 1));
   $('maxSpieler').addEventListener('change', () => setMax($('maxSpieler').value));

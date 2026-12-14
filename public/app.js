@@ -356,7 +356,7 @@ function settingsSections() {
     { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, nameCard(), themeCard()), real: true },
     { id: 'mail', ic: '✉️', title: 'E-Mail-Versand', sub: 'Postfach oder Versanddienst für alle Mails', render: mailCard },
     { id: 'archiv', ic: '🗄️', title: 'Archiv', sub: 'Archivierte Cons automatisch löschen', render: archiveDeleteCard, real: true },
-    { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache für alle', render: langCard, real: true },
+    { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache und Zeitformat für alle', render: () => el('div', { style: 'display:grid;gap:16px' }, langCard(), timeCard()), real: true },
     ...instanceSections(kit),
     statsSection(kit),
     { ...proto, sub: 'Wer hat wann was geändert – alle Cons und die Instanz' },
@@ -462,6 +462,23 @@ function langCard() {
     el('p', { class: 'help', text: 'In dieser Sprache sehen alle die Startseite, Pinnwand, Anmeldung und Verwaltung – Teilnehmende, Orga und Admins –, solange sie nicht selbst umschalten. Umschalten geht für jede Person mit der Flagge oben rechts; das gilt nur auf ihrem Gerät.' }),
     el('div', { role: 'radiogroup', 'aria-label': 'Sprache für alle · Language for everyone', style: 'display:flex;gap:10px;flex-wrap:wrap' }, opt('de', '🇩🇪 Deutsch'), opt('en', '🇬🇧 English')),
     el('p', { class: 'help', text: 'Was ihr selbst schreibt (Infotexte, Mitteilungen, Mailtexte, Datenschutzhinweise), übersetzt die App nicht – das schreibt ihr in der Sprache, die ihr möchtet.' }));
+}
+
+/* ---------- Zeitformat für alle: 24 Stunden (Standard) oder 12 Stunden mit AM/PM ---------- */
+function timeCard() {
+  const cur = (status && status.timeFormat) === '12h' ? '12h' : '24h';
+  const opt = (v, label, ex) => el('label', { class: 'radio-card' },
+    el('input', { type: 'radio', name: 'inst-time', value: v, checked: cur === v, onchange: () => save(v) }), el('b', { text: label }), el('small', { class: 'muted', translate: 'no', text: ' ' + ex }));
+  const save = async v => {
+    try { const r = await api('admin/zeitformat', { timeFormat: v }); status.timeFormat = r.timeFormat; location.reload(); }
+    catch (e) { toast(e.message, 6000); }
+  };
+  return el('div', { class: 'card', style: 'display:grid;gap:12px' },
+    el('h2', { style: 'margin:0;font-size:18px', text: 'Zeitformat' }),
+    el('p', { class: 'help', text: 'So stehen Uhrzeiten auf allen Seiten und in den Mails – für alle, in beiden Sprachen.' }),
+    el('div', { role: 'radiogroup', 'aria-label': 'Zeitformat', style: 'display:flex;gap:10px;flex-wrap:wrap' },
+      opt('24h', '24 Stunden', '21:00'), opt('12h', '12 Stunden (AM/PM)', '9:00 PM')),
+    el('p', { class: 'help', text: 'Eingabefelder für Uhrzeiten bleiben bei 24 Stunden. Texte, die ihr selbst schreibt, ändert die App nicht.' }));
 }
 
 /* ---------- E-Mail-Versand einrichten: Weg wählen, Schritt für Schritt, erst testen, dann speichern ---------- */

@@ -64,7 +64,7 @@
     if (!n) { box.append(el('b', null, 'Keine Termine mehr')); box.append(el('span', 'help', 'Neue Partien und Programmpunkte erscheinen hier automatisch.')); return box; }
     const m = Math.round((n.startMs - now) / 60000);
     box.append(el('span', 'help', 'Als Nächstes'));
-    const b = el('b'); b.append(KIND_IC[n.kind] + ' ', noTr(el('span', null, n.title))); box.append(b);
+    const b = el('b'); b.append(KIND_IC[n.kind] + ' ', n.kind === 'meal' ? el('span', null, n.title) : noTr(el('span', null, n.title))); box.append(b);
     const line = el('div');
     line.append(el('span', 'cd', m <= 0 ? 'läuft seit ' + fmtDur(-m) : 'in ' + fmtDur(m)), ' · ', el('span', null, DAYS[dateOfMs(n.startMs)]), ', ', el('span', null, hm(n.startMs) + ' Uhr'));
     if (n.room) line.append(' · ', noTr(el('span', null, n.room)));
@@ -83,7 +83,7 @@
     const w = el('div', 'w'), tag = el('span', 'pl-tag' + (i.kind === 'wait' ? ' wait' : ''), KIND[i.kind]);
     let title;
     if (i.tableId && tables.some(t => t.id === i.tableId)) { title = el('button', 'link'); title.type = 'button'; title.append(noTr(el('span', null, i.title))); title.addEventListener('click', () => { $('planmodal').close(); focusTable(i.tableId); }); }
-    else title = noTr(el('b', null, i.title));
+    else title = i.kind === 'meal' ? el('b', null, i.title) : noTr(el('b', null, i.title)); // Mahlzeiten sind feste Begriffe (übersetzen), alles andere Eingaben
     r.append(tag); w.append(KIND_IC[i.kind] + ' ', title);
     const sub = [];
     if (i.room) sub.push(noTr(el('span', null, i.room)));

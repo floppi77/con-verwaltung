@@ -7,7 +7,7 @@ import { strongPin, pinHash } from './rules';
 import { findPerson, publicPerson } from './module/pinnwand/people';
 import { DEMO_MAIL, demoOutbox, isDemo } from './demo/demo-basis';
 import { DEFAULT_PER_DAY, MAIL_KINDS, type MailCfg, MailError, type MailKind, deliver, openSecret, parseCfg, sealSecret } from './mailsend';
-import { type Lang, mailT } from './i18n/i18n';
+import { type Lang, mailT, timeFormatOf } from './i18n/i18n';
 import { keep, langOf } from './i18n/i18n';
 
 /**
@@ -42,7 +42,8 @@ async function deliverWith(env: Env, c: MailCfg, to: string, subject: string, bo
 /** Testadressen (…@irgendwas.invalid, RFC 2606) bekommen nie eine echte Mail – z. B. Testdaten (tools/testdaten). */
 export const isTestAddress = (to: string) => /\.invalid$/i.test(String(to).trim());
 export async function sendMail(env: Env, to: string, subject: string, body: string, lang: Lang = 'de') {
-  subject = mailT(subject, lang); body = mailT(body, lang); // feste Teile übersetzen, keep(…) bleibt
+  const time12 = (await timeFormatOf(env)) === '12h'; // Zeitformat der Instanz auch in Mails
+  subject = mailT(subject, lang, time12); body = mailT(body, lang, time12); // feste Teile übersetzen, keep(…) bleibt
   if (isTestAddress(to) && !isDemo(env)) { // gilt als verschickt (in der Demo: in den Postausgang); das Tageskontingent (vorher gezählt) bekommt den Platz zurück
     await env.DB.prepare('UPDATE lockouts SET fails = MAX(0, fails - 1), locked_until = CASE WHEN fails - 1 < ? THEN 0 ELSE locked_until END WHERE key = ?')
       .bind(await mailPerDay(env), dayKey()).run();

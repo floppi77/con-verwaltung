@@ -6,6 +6,19 @@
   'use strict';
   var LANG = window.CV_LANG === 'en' ? 'en' : 'de';
   var EN = LANG === 'en' ? (window.CV_EN || {}) : {};
+  // Zeitformat der Instanz (Admin › Sprache & Zeitformat): 12 Stunden zeigt Uhrzeiten mit AM/PM. Eingabefelder bleiben bei 24 Stunden.
+  var TIME12 = window.CV_TIME === '12h';
+  var EXAMPLE = /(z\.\s?B\.|e\.\s?g\.|[Zz]um Beispiel|[Ff]or example|\bwie|\blike)\s*[„"“(]?\s*$/;
+  /** „21:00 Uhr“ → „9:00 PM“, „ab 18 Uhr“ → „ab 6 PM“; schon umgestellte Zeiten, Beispiele („z. B. 14:30“) und 24:00 bleiben. Gleiche Regel wie to12h in src/i18n/i18n.ts. */
+  function to12(s) {
+    if (!TIME12 || !s || !/\d/.test(s)) return s;
+    var ap = function (h) { return h < 12 ? 'AM' : 'PM'; }, h12 = function (h) { return h % 12 || 12; };
+    // Beispiele für Eingabefelder („z. B. 14:30“, „wie 14:30“) und „24:00“ (Eingaberegel) bleiben wie sie sind
+    var ex = function (str, at) { return EXAMPLE.test(str.slice(Math.max(0, at - 18), at)); };
+    return s.replace(/(^|[^\d:.])(\d{1,2}):(\d{2})(?![\d:])(?![\s\u00A0]*[AP]M\b)(?:\s*Uhr\b)?/g, function (m, pre, h, mi, at, str) {
+      return +h > 23 || +mi > 59 || ex(str, at + pre.length) ? m : pre + h12(+h) + ':' + mi + '\u00A0' + ap(+h);
+    }).replace(/(^|[^\d:.,])(\d{1,2})\s+Uhr\b/g, function (m, pre, h, at, str) { return +h > 23 || ex(str, at + pre.length) ? m : pre + h12(+h) + '\u00A0' + ap(+h); });
+  }
   var pats = null;
   function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
   function patterns() {
@@ -88,16 +101,17 @@
   }
   function doText(n) {
     var v = n.nodeValue;
-    if (!v || !/[A-Za-zÄÖÜäöüß]/.test(v) || !n.parentElement || skipped(n.parentElement)) return;
-    var x = t(v);
-    if (!afterNum(n)) x = cap(v, x);
+    if (!v || !n.parentElement || skipped(n.parentElement)) return;
+    var x = v;
+    if (LANG === 'en' && /[A-Za-zÄÖÜäöüß]/.test(v)) { x = t(v); if (!afterNum(n)) x = cap(v, x); }
+    x = to12(x);
     if (x !== v) n.nodeValue = x;
   }
   function doAttrs(el) {
     if (el.tagName === 'TEXTAREA' ? skipped(el.parentElement) : skipped(el)) return; // Textfeld: Inhalt nie, Platzhalter schon
     for (var i = 0; i < ATTRS.length; i++) {
       var a = el.getAttribute(ATTRS[i]);
-      if (a) { var x = cap(a, t(a)); if (x !== a) el.setAttribute(ATTRS[i], x); }
+      if (a) { var x = LANG === 'en' ? cap(a, t(a)) : a; if (ATTRS[i] !== 'placeholder') x = to12(x); if (x !== a) el.setAttribute(ATTRS[i], x); } // Platzhalter zeigen das Eingabeformat (24 Std.)
     }
     // Knöpfe als <input type="submit|button" value="…">
     if (el.tagName === 'INPUT' && /^(submit|button|reset)$/.test(el.type) && el.value) { var y = t(el.value); if (y !== el.value) el.value = y; }
@@ -124,9 +138,9 @@
   function watch(doc, root) {
     new MutationObserver(onMut).observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     walk(root);
-    if (doc.documentElement) doc.documentElement.lang = 'en';
+    if (doc.documentElement && LANG === 'en') doc.documentElement.lang = 'en';
   }
-  if (LANG === 'en') {
+  if (LANG === 'en' || TIME12) {
     watch(document, document.documentElement);
     // Druckansichten (Aushang, Küche, Einkaufsliste, Namensschilder …) schreiben ihr HTML in ein neues Fenster:
     // nach document.close() übersetzen und weiter beobachten (z. B. „Seite 1 von 3“ aus dem Seitenumbruch-Skript).
@@ -144,9 +158,9 @@
     };
     // Dialoge des Browsers
     var c = window.confirm, p = window.prompt, a = window.alert;
-    window.confirm = function (m) { return c.call(window, t(m)); };
-    window.prompt = function (m, d) { return p.call(window, t(m), d); };
-    window.alert = function (m) { return a.call(window, t(m)); };
+    window.confirm = function (m) { return c.call(window, to12(t(m))); };
+    window.prompt = function (m, d) { return p.call(window, to12(t(m)), d); };
+    window.alert = function (m) { return a.call(window, to12(t(m))); };
   }
 
   /* ---------- Umschalten (persönlich, Cookie; ohne Wahl gilt die Voreinstellung der Instanz) ---------- */
@@ -197,6 +211,7 @@
 
   window.CV = window.CV || {};
   window.CV.t = t;
+  window.CV.time12 = TIME12;
   window.CV.lang = LANG;
   window.CV.defaultLang = window.CV_DEFAULT_LANG === 'en' ? 'en' : 'de';
   window.CV.locale = LANG === 'en' ? 'en-GB' : 'de-DE';

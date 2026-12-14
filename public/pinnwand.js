@@ -1101,10 +1101,10 @@
   renderRoomRadios();
   // Schnellauswahl 08:00–24:00, in zwei horizontal scrollbaren Zeilen.
   function syncQuick(){
-    $('quick-times').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === $('uhrzeit').value)));
+    $('quick-times').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === $('uhrzeit').value))); // Beschriftung kann 12-Stunden-Format sein
   }
   QUICK.forEach(t => {
-    const b = el('button', null, t); b.type = 'button'; b.setAttribute('aria-pressed','false');
+    const b = el('button', null, t); b.type = 'button'; b.dataset.t = t; b.setAttribute('aria-pressed','false');
     b.addEventListener('click', () => { $('uhrzeit').value = t; syncQuick(); });
     $('quick-times').append(b);
   });
@@ -1139,7 +1139,9 @@
     const lim = maxLimit(); maxSp = Math.min(lim, Math.max(1, Math.round(Number(v)) || 1));
     $('maxSpieler').value = maxSp; $('maxSpieler').max = lim;
     $('max-minus').disabled = maxSp <= 1; $('max-plus').disabled = maxSp >= lim;
-    $('max-help').textContent = 'Höchstens '+lim+' Plätze'+(lim === MAX_QUIZ ? (isQuizName($('spiel').value) ? ' beim Kneipenquiz.' : '.') : '. Für mehr bitte „Quiz“ wählen.');
+    // ganze Sätze je Fall, damit die Übersetzung greift
+    $('max-help').textContent = lim !== MAX_QUIZ ? 'Höchstens ' + lim + ' Plätze. Für mehr bitte „Kneipenquiz“ wählen.'
+      : isQuizName($('spiel').value) ? 'Höchstens ' + lim + ' Plätze beim Kneipenquiz.' : 'Höchstens ' + lim + ' Plätze.';
   };
   $('max-minus').addEventListener('click', () => setMax(maxSp - 1)); $('max-plus').addEventListener('click', () => setMax(maxSp + 1));
   $('maxSpieler').addEventListener('change', () => setMax($('maxSpieler').value));
@@ -2436,7 +2438,7 @@
     if (!n) { box.append(el('b', null, 'Keine Termine mehr')); box.append(el('span', 'help', 'Neue Partien und Programmpunkte erscheinen hier automatisch.')); return box; }
     const m = Math.round((n.startMs - now) / 60000);
     box.append(el('span', 'help', 'Als Nächstes'));
-    const b = el('b'); b.append(KIND_IC[n.kind] + ' ', noTr(el('span', null, n.title))); box.append(b);
+    const b = el('b'); b.append(KIND_IC[n.kind] + ' ', n.kind === 'meal' ? el('span', null, n.title) : noTr(el('span', null, n.title))); box.append(b);
     const line = el('div');
     line.append(el('span', 'cd', m <= 0 ? 'läuft seit ' + fmtDur(-m) : 'in ' + fmtDur(m)), ' · ', el('span', null, DAYS[dateOfMs(n.startMs)]), ', ', el('span', null, hm(n.startMs) + ' Uhr'));
     if (n.room) line.append(' · ', noTr(el('span', null, n.room)));
@@ -2455,7 +2457,7 @@
     const w = el('div', 'w'), tag = el('span', 'pl-tag' + (i.kind === 'wait' ? ' wait' : ''), KIND[i.kind]);
     let title;
     if (i.tableId && tables.some(t => t.id === i.tableId)) { title = el('button', 'link'); title.type = 'button'; title.append(noTr(el('span', null, i.title))); title.addEventListener('click', () => { $('planmodal').close(); focusTable(i.tableId); }); }
-    else title = noTr(el('b', null, i.title));
+    else title = i.kind === 'meal' ? el('b', null, i.title) : noTr(el('b', null, i.title)); // Mahlzeiten sind feste Begriffe (übersetzen), alles andere Eingaben
     r.append(tag); w.append(KIND_IC[i.kind] + ' ', title);
     const sub = [];
     if (i.room) sub.push(noTr(el('span', null, i.room)));

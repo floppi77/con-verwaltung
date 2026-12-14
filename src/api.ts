@@ -6,7 +6,7 @@ import type { Env } from './env';
 import { moduleRoute, withModules } from './modules';
 import { MODULE_INFO, choiceFromInput, moduleChoice, modulesOf } from './modulkatalog';
 import { ApiError, bearer, json, readBody } from './http';
-import { defaultLang, isLang, langOf } from './i18n/i18n';
+import { defaultLang, isLang, langOf, timeFormatOf } from './i18n/i18n';
 import EN from './i18n/en.json';
 /** Prüfsumme des Wörterbuchs: neue Adresse, sobald sich eine Übersetzung ändert (Datei ist sonst ein Jahr im Browser gespeichert). */
 const EN_HASH = (() => { const s = JSON.stringify(EN); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); })();
@@ -136,12 +136,12 @@ const isUniqueError = (e: unknown) => /UNIQUE constraint failed: cons\.slug/i.te
 const routes: Record<string, Handler> = {
   'GET /api/status': async (_req, env) => {
     const done = await setupDone(env);
-    return json({ version: VERSION, lang: await defaultLang(env), setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });
+    return json({ version: VERSION, lang: await defaultLang(env), timeFormat: await timeFormatOf(env), setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });
   },
   /** Sprache für diese Seite: persönliche Wahl (Cookie) oder Voreinstellung der Instanz; bei Englisch das Wörterbuch dazu (vor dem ersten Zeichnen). */
   'GET /api/sprache.js': async (req, env) => {
-    const lang = await langOf(req, env), def = await defaultLang(env);
-    return new Response('window.CV_LANG=' + JSON.stringify(lang) + ';window.CV_DEFAULT_LANG=' + JSON.stringify(def) + ';' +
+    const lang = await langOf(req, env), def = await defaultLang(env), time = await timeFormatOf(env);
+    return new Response('window.CV_LANG=' + JSON.stringify(lang) + ';window.CV_DEFAULT_LANG=' + JSON.stringify(def) + ';window.CV_TIME=' + JSON.stringify(time) + ';' +
       (lang === 'en' ? 'document.write(\'<script src="/api/i18n-en.js?v=' + EN_HASH + '"><\\/script>\');' : ''),
       { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
   },
@@ -155,6 +155,14 @@ const routes: Record<string, Handler> = {
     if (!isLang(lang)) throw new ApiError(400, 'Unbekannte Sprache.');
     await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('lang', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(lang)).run();
     return json({ lang });
+  },
+  /** Admin: Zeitformat für alle – 24 Stunden (Standard) oder 12 Stunden mit AM/PM. Eingabefelder bleiben bei 24 Stunden. */
+  'POST /api/admin/zeitformat': async (req, env) => {
+    await requireAdmin(req, env);
+    const f = (await readBody(req)).timeFormat;
+    if (f !== '24h' && f !== '12h') throw new ApiError(400, 'Unbekanntes Zeitformat.');
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('timeFormat', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(f)).run();
+    return json({ timeFormat: f });
   },
   /** Farbschema als CSS (Startseite; gleiche Farben wie bei den Cons). */
   'GET /api/theme.css': async (_req, _env, url) => new Response(themeCss(themeOf(url.searchParams.get('t'))), { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=86400' } }),

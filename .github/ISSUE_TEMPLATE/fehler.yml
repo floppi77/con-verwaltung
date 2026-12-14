@@ -50,8 +50,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: Steht auf der Startseite ganz unten, z. B. „Con-Verwaltung 0.60.2“.
-      placeholder: "0.60.2"
+      description: Steht auf der Startseite ganz unten, z. B. „Con-Verwaltung 0.61.0“.
+      placeholder: "0.61.0"
     validations:
       required: true
   - type: input
