@@ -57,7 +57,7 @@ async function rows(env: Env) { return (await env.DB.prepare('SELECT * FROM reci
 
 /** Orga: die ganze Sammlung mit Allergen-Datenbank und Kochanleitung. */
 export async function libraryList(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con);
   const rs = await rows(env), byId = new Map(rs.map(r => [r.id, r]));
   const recipes: (LibRecipe & { builtin: boolean; modified: boolean })[] = [], hidden: { id: string; title: string }[] = [];
   for (const b of BUILTIN) {
@@ -67,13 +67,16 @@ export async function libraryList(req: Request, env: Env, con: ConRow) {
   }
   for (const r of rs) if (!r.builtin && !BUILTIN_IDS.has(r.id)) recipes.push({ ...fromRow(r), builtin: false, modified: false });
   recipes.sort((a, b) => a.title.localeCompare(b.title, 'de'));
-  return json({ recipes: recipes.map(withAllergens), hidden, units: UNITS, allergens: ALLERGENS, rules: ALLERGEN_RULES, guide: DATA.guide });
+  return json({ canEdit: who.admin, recipes: recipes.map(withAllergens), hidden, units: UNITS, allergens: ALLERGENS, rules: ALLERGEN_RULES, guide: DATA.guide });
 }
 
 /** Orga: Rezept der Sammlung speichern (neu, eigenes ändern oder eine Vorlage anpassen). */
+/** Die Sammlung gilt für alle Cons: neue Rezepte darf jede Orga anlegen, vorhandene ändert nur ein Admin. */
+const ADMIN_RECIPES = 'Die Rezeptsammlung gilt für alle Cons – vorhandene Rezepte ändern, ausblenden oder löschen kann nur ein Admin. Lege stattdessen eine Kopie an.';
 export async function librarySave(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con);
   const b = await readBody(req);
+  if (b.id && !who.admin) throw new ApiError(403, ADMIN_RECIPES);
   const title = line(b.title, 80, 'einen Namen für das Rezept'), category = line(b.category, 40, 'die Kategorie', false);
   const diet = String(b.diet ?? '');
   if (!(DIETS as readonly string[]).includes(diet)) fail(400, 'Bitte wählen: mit Fleisch, vegetarisch oder vegan.');
@@ -105,7 +108,7 @@ export async function librarySave(req: Request, env: Env, con: ConRow) {
 
 /** Orga: eigenes Rezept löschen bzw. eine Vorlage ausblenden. */
 export async function libraryDelete(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  if (!(await requireOrga(req, env, con)).admin) throw new ApiError(403, ADMIN_RECIPES);
   const id = String((await readBody(req)).id ?? ''), now = Date.now();
   if (BUILTIN_IDS.has(id)) {
     const b = BUILTIN.find(r => r.id === id)!;
@@ -121,7 +124,7 @@ export async function libraryDelete(req: Request, env: Env, con: ConRow) {
 
 /** Orga: Vorlage wie ausgeliefert wiederherstellen (auch wieder einblenden). */
 export async function libraryReset(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  if (!(await requireOrga(req, env, con)).admin) throw new ApiError(403, ADMIN_RECIPES);
   const id = String((await readBody(req)).id ?? '');
   if (!BUILTIN_IDS.has(id)) fail(400, 'Nur mitgelieferte Vorlagen lassen sich wiederherstellen.');
   await env.DB.prepare('DELETE FROM recipe_library WHERE id = ? AND builtin = 1').bind(id).run();

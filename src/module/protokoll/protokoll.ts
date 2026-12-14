@@ -6,6 +6,7 @@ import { sha256Hex } from '../../crypto';
 import { loadRegSettings } from '../anmeldung/registration';
 import { modulesOf } from '../../modulkatalog';
 import { type Undo, type UndoKind, diffState, listHistory, readState, restoreHistory } from './historie';
+import { DEMO_USER, isDemo } from '../../demo/demo-basis';
 
 /**
  * Modul „Protokoll“: Wer hat wann was geändert – Admins, Orga-Links und das System (zeitgesteuerte Mails, Archiv).
@@ -262,6 +263,9 @@ const PAGE = 100;
 async function list(req: Request, env: Env, url: URL) {
   await requireAdmin(req, env);
   const p = url.searchParams, where: string[] = [], vals: unknown[] = [];
+  // Demo-Besucher sehen nicht, was die echten Admins getan haben (sonst stünden deren Namen da)
+  const visitor = isDemo(env) && (await actorOf(req, env))?.name === DEMO_USER;
+  if (visitor) { where.push("(actor_kind != 'admin' OR actor = ?)"); vals.push(DEMO_USER); }
   let con = p.get('con') || '';
   // aus der Verwaltung einer Con: Kürzel statt id
   if (p.get('slug')) con = (await env.DB.prepare('SELECT id FROM cons WHERE slug = ?').bind(p.get('slug')).first<{ id: string }>())?.id || '_keine';
@@ -277,7 +281,7 @@ async function list(req: Request, env: Env, url: URL) {
     .all<{ id: number; ms: number; actor_kind: string; actor: string; con_id: string | null; con_name: string; area: string; action: string; detail: string }>()).results;
   const [areas, actors, cons] = await Promise.all([
     env.DB.prepare('SELECT DISTINCT area FROM audit_log ORDER BY area').all<{ area: string }>(),
-    env.DB.prepare('SELECT DISTINCT actor FROM audit_log ORDER BY actor').all<{ actor: string }>(),
+    env.DB.prepare('SELECT DISTINCT actor FROM audit_log' + (visitor ? " WHERE actor_kind != 'admin' OR actor = '" + DEMO_USER + "'" : '') + ' ORDER BY actor').all<{ actor: string }>(),
     env.DB.prepare("SELECT con_id, MAX(con_name) AS name FROM audit_log WHERE con_id IS NOT NULL GROUP BY con_id ORDER BY MAX(ms) DESC").all<{ con_id: string; name: string }>(),
   ]);
   return json({

@@ -8,6 +8,8 @@ import type { MailCfg } from '../mailsend';
 /** Antwort auf gesperrte Aktionen in der Demo. */
 export const DEMO_BLOCKED_MSG = 'Das geht in der Demo nicht – hier soll nichts kaputtgehen. In deiner eigenen Con-Verwaltung funktioniert es.';
 
+/** Benutzername des Besucher-Admins in der Demo. */
+export const DEMO_USER = 'demo-besuch';
 export const isDemo = (env: Env) => /^(1|an|ja|true|on)$/i.test(String(env.DEMO_MODE ?? '').trim());
 
 /** Versandweg im Demo-Modus: die App hält den Versand für eingerichtet, verschickt wird aber nichts (siehe demoOutbox). */

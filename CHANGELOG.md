@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.68.3 – Dezember 2026
+
+- **CSV der Essensabfrage:** Ein Hinweis oder Nickname, der mit =, +, - oder @ beginnt, lief in Excel als Formel. Jetzt kommt er als Text an (auch in den anderen Tabellen-Exporten der Oberfläche).
+- **Textbausteine und Rezeptsammlung** gelten für alle Cons. Vorhandene Einträge ändern, ausblenden oder löschen kann jetzt nur noch ein Admin; neue anlegen darf die Orga weiterhin.
+- **Demo:** Besucher können keine Benachrichtigungen mehr an die Geräte anderer schicken (die Test-Benachrichtigung ans eigene Gerät geht weiter) und sehen keine Namen der echten Admins mehr, auch nicht im Protokoll und in der Änderungshistorie.
+
 ## 0.68.2 – Dezember 2026
 
 Bitte aktualisieren, wenn bei euch „automatisch löschen“ eingeschaltet ist.

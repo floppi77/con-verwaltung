@@ -1,6 +1,7 @@
 // Verwaltungsseite, Teil Pinnwand (Phase 9e): die bisherigen Einstellungsfenster der Pinnwand
 // – Zeitraum, Name & Aussehen, Essensplan, Spielräume & Tische, Personen & PINs, Mitteilungen, Essensabfragen, Aushang,
 // für den Admin Orga-Links und „Daten nach der Con“. Helfer kommen von verwaltung.js (k).
+import { csvSafe } from './verwaltung-tabelle.js';
 import { aushang, orgaHinweise, themeColors, tischAufsteller } from './verwaltung-druck.js';
 import { statsView } from './kennzahlen.js';
 import { problems, textEditor } from './textbausteine.js';
@@ -1392,7 +1393,7 @@ export function pinSections(k) {
     const r = v.data, csv = [['Tag', 'Mahlzeit', 'Name', 'Nickname', 'Ernährung', 'Hinweis'].join(';')];
     const blocks = r.poll.slots.map(s => {
       const ppl = r.people.filter(x => x.slotId === s.id);
-      ppl.forEach(x => csv.push([s.day, MEAL[s.meal], x.name, x.nickname, DIET[x.diet], x.note].map(c => '"' + String(c || '').replace(/"/g, '""') + '"').join(';')));
+      ppl.forEach(x => csv.push([s.day, MEAL[s.meal], x.name, x.nickname, DIET[x.diet], x.note].map(c => '"' + csvSafe(c || '').replace(/"/g, '""') + '"').join(';')));
       return el('div', { class: 'card vw-sec' }, el('h3', { text: dayLong(s.day) + ' · ' + MEAL[s.meal] + ' – ' + mealCount(s.counts) }),
         ppl.length ? el('div', { class: 'persons' }, ppl.map(x => el('div', { class: 'occ-row' }, el('span', { text: x.name + (x.nickname ? ' (' + x.nickname + ')' : '') + (x.note ? ' – ' + x.note : '') }), x.diet !== 'normal' ? el('span', { class: 'badge', text: DIET[x.diet] }) : null)))
           : help('Noch niemand.'));

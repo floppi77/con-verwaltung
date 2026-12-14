@@ -424,6 +424,7 @@ const routes: Record<string, Handler> = {
     const me = await requireAdmin(req, env);
     const { results } = await env.DB.prepare('SELECT * FROM admins WHERE demo = 0 ORDER BY owner DESC, username').all<AdminRow>();
     const now = Date.now();
+    if (isDemo(env) && me.demo) return json({ me: adminInfo(me), admins: [] }); // Demo-Besucher sehen keine echten Namen
     return json({ me: adminInfo(me), admins: results.map(a => ({
       ...adminInfo(a), tfa: !!a.totp_secret, pending: !a.pw_hash, inviteValid: !!a.invite_hash && a.invite_expires > now,
       inviteExpires: a.invite_expires || null, createdMs: a.created_ms, lastLoginMs: a.last_login_ms || null,

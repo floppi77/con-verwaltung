@@ -178,7 +178,7 @@ export function textEditor(o) {
       o.toast(r.replaced ? 'Textbaustein „' + name.trim() + '“ aktualisiert.' : 'Als Textbaustein „' + name.trim() + '“ gespeichert.'); o.rerender();
     } catch (e) { o.toast(e.message, 6000); }
   } }, cur ? 'Speichern' : 'Als Textbaustein speichern');
-  const del = cur ? el('button', { class: 'btn btn-ghost btn-sm danger-link', type: 'button', onclick: async () => {
+  const del = cur && cache.canEdit !== false ? el('button', { class: 'btn btn-ghost btn-sm danger-link', type: 'button', onclick: async () => {
     if (!confirm('Textbaustein „' + cur.name + '“ löschen?')) return;
     try { const r = await o.api('orga/textbausteine/loeschen', { id: cur.id }); cache.templates = r.templates; d.tpl = ''; o.toast('Gelöscht.'); o.rerender(); } catch (e) { o.toast(e.message, 6000); }
   } }, 'Löschen') : null;

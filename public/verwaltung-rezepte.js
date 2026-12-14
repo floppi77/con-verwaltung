@@ -91,7 +91,7 @@ export function recipeLibrary(h) {
       grid,
       lib.hidden.length ? el('details', { class: 'card rl-hidden' }, el('summary', { text: 'Ausgeblendete Vorlagen (' + lib.hidden.length + ')' }),
         el('div', { class: 'persons' }, lib.hidden.map(x => el('div', { class: 'occ-row' }, el('span', { text: x.title }),
-          btn('Wieder einblenden', 'btn-ghost btn-sm', e => busy(e.currentTarget, async () => { await api('orga/rezeptsammlung/zuruecksetzen', { id: x.id }); reload(); toast('Wieder da.'); })))))) : null);
+          lib.canEdit === false ? null : btn('Wieder einblenden', 'btn-ghost btn-sm', e => busy(e.currentTarget, async () => { await api('orga/rezeptsammlung/zuruecksetzen', { id: x.id }); reload(); toast('Wieder da.'); })))))) : null);
   }
   function detail() {
     const r = lib.recipes.find(x => x.id === openId);
@@ -119,11 +119,12 @@ export function recipeLibrary(h) {
           r.steps.length ? el('ol', { class: 'rl-steps' }, r.steps.map(s => el('li', { text: s }))) : help('Keine Schritte eingetragen.'),
           noteEl)),
       el('div', { class: 'actions' },
-        btn('Bearbeiten', 'btn-soft', () => { edit = { r }; rerender(); }),
+        lib.canEdit === false ? null : btn('Bearbeiten', 'btn-soft', () => { edit = { r }; rerender(); }),
         btn('Als Kopie anlegen', 'btn-ghost', () => { edit = { r, copy: true }; rerender(); }),
         btn('🖨️ Drucken', 'btn-ghost', () => printRecipe(r, persons)),
-        r.builtin && r.modified ? btn('Original wiederherstellen', 'btn-ghost', e => { if (!confirm('Deine Änderungen an „' + r.title + '“ verwerfen und die Vorlage wiederherstellen?')) return; busy(e.currentTarget, async () => { await api('orga/rezeptsammlung/zuruecksetzen', { id: r.id }); reload(); toast('Vorlage wiederhergestellt.'); }); }) : null,
-        del));
+        lib.canEdit !== false && r.builtin && r.modified ? btn('Original wiederherstellen', 'btn-ghost', e => { if (!confirm('Deine Änderungen an „' + r.title + '“ verwerfen und die Vorlage wiederherstellen?')) return; busy(e.currentTarget, async () => { await api('orga/rezeptsammlung/zuruecksetzen', { id: r.id }); reload(); toast('Vorlage wiederhergestellt.'); }); }) : null,
+        lib.canEdit === false ? null : del),
+      lib.canEdit === false ? help('Die Sammlung gilt für alle Cons: Ändern und Löschen kann nur ein Admin. Mit „Als Kopie anlegen“ machst du dein eigenes Rezept daraus.') : null);
   }
 
   /* ---------- Rezept bearbeiten oder neu anlegen ---------- */

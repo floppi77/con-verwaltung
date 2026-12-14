@@ -5,7 +5,7 @@ import { ApiError, bearer, json } from '../http';
 import { randomToken, sha256Hex } from '../crypto';
 import { DEMO_DATA_VERSION, DEMO_ORGA_KEY, DEMO_PLAYER, DEMO_SLUG, demoSeed } from './daten';
 import { nameKey } from '../rules';
-import { DEMO_BLOCKED_MSG, isDemo } from './demo-basis';
+import { DEMO_BLOCKED_MSG, isDemo, DEMO_USER } from './demo-basis';
 export { DEMO_BLOCKED_MSG };
 import { captureStats } from '../kennzahlen';
 import type { ConRow } from '../con';
@@ -49,7 +49,7 @@ export const DEMO_API_BLOCKED = new Set([
 export const DEMO_CON_BLOCKED = new Set(['POST orga/keys', 'POST orga/keys/delete', 'POST orga/module', 'POST orga/raumplan/bild', 'POST orga/raumplan/loeschen', 'POST orga/raumplan/skizze',
   'POST orga/datenschutz/anmeldungen', 'POST orga/datenschutz/pinnwand', 'POST orga/datenschutz/sensibel', 'POST orga/datenschutz/nachrichten', 'POST orga/datenschutz/automatik']);
 
-const DEMO_USER = 'demo-besuch', DEMO_SESSION_MS = 12 * 3600e3, KEEP_SESSIONS = 500;
+const DEMO_SESSION_MS = 12 * 3600e3, KEEP_SESSIONS = 500;
 /** Diese Tabellen bleiben beim Zurücksetzen: Admins und ihre Sitzungen, Einstellungen der Instanz, Datenbank-Stand, Anmelde-Sperren. */
 const KEEP = new Set(['admins', 'admin', 'sessions', 'settings', 'd1_migrations', 'lockouts']); // lockouts: Sperren nach Fehlversuchen bleiben
 

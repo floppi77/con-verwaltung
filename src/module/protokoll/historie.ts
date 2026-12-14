@@ -4,7 +4,7 @@ import { zonedMs } from '../../tz';
 import { ApiError, json, readBody } from '../../http';
 import { CON_LABELS, restorePlaces } from '../../orga';
 import { REG_LABELS } from '../anmeldung/registration';
-import { DEMO_BLOCKED_MSG, isDemo } from '../../demo/demo-basis';
+import { DEMO_BLOCKED_MSG, DEMO_USER, isDemo } from '../../demo/demo-basis';
 import { type Lang, langOf, t, tf } from '../../i18n/i18n';
 
 /** Zeile aus dem Protokoll („Untertitel: „A“ → „B““) übersetzen: Bezeichnung und an/aus/leer ja, Texte in „…“ nie. */
@@ -133,7 +133,9 @@ export async function listHistory(req: Request, env: Env, con: ConRow) {
   return json({ entries: rows.map(r => {
     const u = parse(r.undo) as unknown as Undo;
     // gespeichert ist Deutsch; übersetzt wird beim Abrufen (Namen von Orga-Links und Texte in „…“ bleiben, wie sie sind)
-    return { id: r.id, ms: r.ms, actor: t(r.actor, lang), actorKind: r.actor_kind, area: r.area, action: t(r.action, lang),
+    // Demo: keine Namen echter Admins
+    const name = isDemo(env) && r.actor_kind === 'admin' && r.actor !== DEMO_USER ? 'Admin' : r.actor;
+    return { id: r.id, ms: r.ms, actor: t(name, lang), actorKind: r.actor_kind, area: r.area, action: t(r.action, lang),
       detail: (r.detail || '').split('\n').map(l => detailLine(l, lang)).join('\n'), restoredMs: r.restored_ms,
       parts: [...new Set(Object.keys(u.before || {}).map(k => t(partLabel(k), lang)))], canRestore: who.admin || !adminOnly(u) };
   }) });

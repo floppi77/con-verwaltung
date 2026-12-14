@@ -3,6 +3,7 @@ import { ApiError, json, readBody } from '../../http';
 import { fromB64u, toB64u } from '../../crypto';
 import { type ConRow, personOf } from '../../con';
 import { langOf, tf, timeFormatOf, to12h } from '../../i18n/i18n';
+import { isDemo } from '../../demo/demo-basis';
 
 /**
  * Web Push (RFC 8291 aes128gcm + VAPID RFC 8292) mit WebCrypto – ohne Fremdbibliothek.
@@ -121,7 +122,8 @@ export async function pushTo(env: Env, personIds: string[], msg: PushMsg, origin
 }
 /** An eine Liste von Abos senden (höchstens so viele, wie ein Aufruf Unteranfragen hat – Aufrufer teilen größere Mengen auf). */
 export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origin: string) {
-  if (!results.length) return 0;
+  // Öffentliche Demo: nichts an die Geräte anderer (wie bei Mails) – nur die Test-Benachrichtigung ans eigene Gerät geht
+  if (!results.length || isDemo(env)) return 0;
   try {
     // Zeitformat der Instanz auch in Benachrichtigungen („Di 15.12., 9:00 PM“)
     if ((await timeFormatOf(env)) === '12h') msg = { ...msg, title: to12h(msg.title), body: to12h(msg.body) };

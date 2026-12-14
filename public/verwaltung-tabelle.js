@@ -110,9 +110,11 @@ export function xlsxBlob(rows, sheetName = 'Tabelle1') {
     ['xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="' + ns + 'spreadsheetml/2006/main"><cols><col min="1" max="1" width="32" customWidth="1"/><col min="2" max="3" width="18" customWidth="1"/></cols><sheetData>' + data + '</sheetData></worksheet>'],
   ]);
 }
+/** Zelle für CSV: Was Excel als Formel ausführen würde (beginnt mit = + - @), bekommt ein ' davor – Zahlen bleiben Zahlen. */
+export const csvSafe = x => { const v = String(x ?? ''); return /^[=+\-@\t\r]/.test(v) && !/^-?\d+([.,]\d+)?$/.test(v) ? "'" + v : v; };
 /** Zeilen → CSV mit Semikolon und BOM (öffnet in deutschem Excel richtig). */
 export function csvBlob(rows) {
-  const q = v => /[";\n\r]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  const q = x => { const v = csvSafe(x); return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   return new Blob(['﻿' + rows.map(r => r.map(q).join(';')).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
 }
 

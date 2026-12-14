@@ -283,7 +283,7 @@ async function listTemplates(env: Env) {
 }
 /** Orga: gespeicherte Textbausteine und die Platzhalter je Art – mit Hinweis, welche für diese Con gerade leer wären. */
 export async function templatesOverview(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con);
   const origin = new URL(req.url).origin, s = await loadRegSettings(env, con);
   const [vals, templates] = await Promise.all([conVals(env, con, s, origin), listTemplates(env)]);
   vals.Zahlungsinfo = paymentInfo(s, vals, 42);
@@ -293,11 +293,11 @@ export async function templatesOverview(req: Request, env: Env, con: ConRow) {
   const payOff = s.payment === false ? new Set(['Preise', 'Zahlungsinfo', 'Verwendungszweck', 'Storno-Frist']) : new Set<string>();
   const vars = Object.fromEntries([...KINDS, 'seite' as Kind].map(k => [k, VARS.filter(v => v.kinds.includes(k) && !payOff.has(v.key)).map(v => ({ key: v.key, english: english[v.key], label: v.label, person: !!v.person, paymentOnly: k === 'seite' && v.person,
     value: (v.person ? person[v.key] : vals[v.key]) || '', empty: !v.person && !v.optional && !vals[v.key] ? (v.hint || 'leer') : '' }))]));
-  return json({ templates, vars });
+  return json({ templates, vars, canEdit: who.admin }); // Textbausteine gelten für alle Cons: ändern und löschen nur Admins
 }
 /** Speichern (neu oder überschreiben; gleicher Name derselben Art = überschreiben). */
 export async function templateSave(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con);
   const b = await readBody(req);
   const kind = String(b.kind ?? '') as Kind;
   if (!KINDS.includes(kind)) fail(400, 'Unbekannte Art.');
@@ -308,6 +308,8 @@ export async function templateSave(req: Request, env: Env, con: ConRow) {
   if (unknown.length) fail(400, 'Unbekannter Platzhalter {' + unknown[0] + '}. Möglich sind: ' + VARS.filter(v => v.kinds.includes(kind)).map(v => '{' + v.key + '}').join(', ') + '.');
   const now = Date.now();
   const old = await env.DB.prepare('SELECT id FROM text_templates WHERE kind = ? AND name = ? COLLATE NOCASE').bind(kind, name).first<{ id: string }>();
+  // Bausteine gelten für alle Cons dieser Instanz (z. B. die Zahlungsmail): vorhandene ändert nur ein Admin
+  if (old && !who.admin) fail(403, 'Diesen Textbaustein gibt es schon, und er gilt für alle Cons – ändern kann ihn nur ein Admin. Speichere deinen Text unter einem anderen Namen.');
   if (old) await env.DB.prepare('UPDATE text_templates SET subject = ?, body = ?, updated_ms = ? WHERE id = ?').bind(subject, body, now, old.id).run();
   else {
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM text_templates').first<{ n: number }>();
@@ -317,7 +319,7 @@ export async function templateSave(req: Request, env: Env, con: ConRow) {
   return json({ ok: true, replaced: !!old, templates: await listTemplates(env) });
 }
 export async function templateDelete(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  if (!(await requireOrga(req, env, con)).admin) fail(403, 'Textbausteine gelten für alle Cons – löschen kann sie nur ein Admin.');
   await env.DB.prepare('DELETE FROM text_templates WHERE id = ?').bind(String((await readBody(req)).id ?? '')).run();
   return json({ ok: true, templates: await listTemplates(env) });
 }
