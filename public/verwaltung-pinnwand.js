@@ -209,7 +209,7 @@ export function pinSections(k) {
   }
   /** Raumpläne zeigen erst etwas mit Tisch-Feld, Räumen und Tischen. Fehlt etwas: Schalter gesperrt (aus) bzw. Hinweis (an). */
   function roomPlanSwitch(f) {
-    const missing = [f.spot === true ? null : 'das Feld „Tisch“ (hier oben)',
+    const missing = [f.spot === true ? null : 'das Feld „Tisch“ (unter „Felder beim Tisch eröffnen“)',
       (board.rooms || []).length ? null : 'mindestens einen Raum (Liste „Spielräume“ unten)',
       f.spot === true && !(board.spots || []).length ? 'Tische (Liste „Tische“ unten)' : null].filter(Boolean);
     const s = sw('Raumpläne (für Fortgeschrittene)', onOff(f.roomPlan === true,
@@ -237,11 +237,11 @@ export function pinSections(k) {
         // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
         [['extra', 'Z. B. „Treffpunkt“ oder „Bitte mitbringen“', 'z. B. Treffpunkt'], ['extra2', 'Z. B. „Sprache“ oder „Regeln erklärt?“', 'z. B. Sprache'], ['extra3', 'Z. B. „Level“ oder „Altersempfehlung“', 'z. B. Level']].map(([x, sub, ph], i) => {
           if (!f[x]) f[x] = { on: false, label: '', required: false };
-          if (i > 0 && !k.rare(x, !f[x].on, true)) return []; // Feld 2 und 3: selten gebraucht
-          return [sw('Eigenes Feld ' + (i + 1) + (f[x].on && f[x].label.trim() ? ': ' + f[x].label.trim() : ''), sub, () => f[x].on, v => { f[x].on = v; }),
+          const nodes = [sw('Eigenes Feld ' + (i + 1) + (f[x].on && f[x].label.trim() ? ': ' + f[x].label.trim() : ''), sub, () => f[x].on, v => { f[x].on = v; }),
             f[x].on ? el('div', { class: 'sub' },
               field('Beschriftung', k.text(() => f[x].label, v => { f[x].label = v; }, { max: 20, ph })),
               sw('Pflichtfeld', 'Ohne Angabe lässt sich kein Tisch eröffnen', () => f[x].required, v => { f[x].required = v; })) : null];
+          return i > 0 ? k.rare(x, !f[x].on, nodes) : nodes; // Feld 2 und 3: selten gebraucht
         }).flat());
   }
   /** Liste der Räume bzw. Tische: Reihenfolge, Umbenennen, Löschen mit Umzug der Partien. */
@@ -570,10 +570,10 @@ export function pinSections(k) {
     const rows = days.filter(x => items.some(p => p.day === x)).map(x => el('div', { class: 'room-box' }, el('b', { text: dayLong(x) }),
       el('div', { class: 'persons' }, items.filter(p => p.day === x).map(p => el('div', { class: 'per' },
         el('div', { class: 'per-h' },
-          el('span', { style: 'flex:1' }, el('b', { text: clock(p.startMs) + '–' + clock(p.endMs) }), ' ', el('span', { class: 'notranslate', translate: 'no', text: p.title }),
+          el('span', { style: 'flex:1' }, el('b', { text: p.point ? clock(p.startMs) : clock(p.startMs) + '–' + clock(p.endMs) }), ' ', el('span', { class: 'notranslate', translate: 'no', text: p.title }),
             p.room ? el('span', { class: 'help' }, ' · ', el('span', { class: 'notranslate', translate: 'no', text: p.room })) : ''),
           el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
-            progEdit = { id: p.id, title: p.title, day: p.day, from: clock(p.startMs), to: clock(p.endMs), room: p.room, note: p.note }; rerender();
+            progEdit = { id: p.id, title: p.title, day: p.day, from: clock(p.startMs), to: p.point ? '' : clock(p.endMs), room: p.room, note: p.note }; rerender();
             setTimeout(() => { const f = document.getElementById('prog-form'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 0);
           } }, 'Ändern'),
           el('button', { class: 'x-btn', type: 'button', 'aria-label': 'Programmpunkt löschen', onclick: async e => {
@@ -589,7 +589,7 @@ export function pinSections(k) {
       el('div', { class: 'card vw-sec', id: 'prog-form' },
         el('h3', { text: d.id ? 'Programmpunkt ändern' : 'Neuer Programmpunkt' }),
         field('Titel', title), field('Tag', day),
-        el('div', { class: 'cols' }, field('Beginn', from), field('Ende (leer = 1 Stunde)', to)),
+        el('div', { class: 'cols' }, field('Beginn', from), field('Ende (leer = nur Beginn)', to)),
         help('Endet er nach Mitternacht, einfach die Uhrzeit eintragen (z. B. 01:00) – das zählt dann zum nächsten Morgen.'),
         field('Raum (optional)', room), dl, field('Hinweis (optional)', note),
         el('div', { class: 'actions' }, save, cancel)));

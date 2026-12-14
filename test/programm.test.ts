@@ -22,11 +22,12 @@ it('Programm: nur Orga, Zeiten über Mitternacht und Sommerzeit, in Infos, Plan,
   await call('cons/status', { slug: 'plan-con', status: 'active' }, T);
   const con = (await DB().prepare("SELECT id FROM cons WHERE slug = 'plan-con'").first()).id;
 
-  // Programmpunkte: nur Orga; ohne Ende eine Stunde; „bis“ vor „von“ = nächster Morgen; Sommerzeit stimmt
+  // Programmpunkte: nur Orga; ohne Ende ein Zeitpunkt (point, intern 30 Minuten); „bis“ vor „von“ = nächster Morgen; Sommerzeit stimmt
   expect((await call(C + 'orga/programm', { title: 'Begrüßung', day: '2027-03-26', from: '18:00' })).status).toBe(401);
   let r = await call(C + 'orga/programm', { title: 'Begrüßung', day: '2027-03-26', from: '18:00', room: 'Saal', note: 'Alle da?' }, T);
   expect(r.status).toBe(200);
-  expect(r.data.programme[0]).toMatchObject({ title: 'Begrüßung', day: '2027-03-26', startMs: at('2027-03-26', '18:00'), endMs: at('2027-03-26', '19:00'), room: 'Saal' });
+  expect(r.data.programme[0]).toMatchObject({ title: 'Begrüßung', day: '2027-03-26', startMs: at('2027-03-26', '18:00'), endMs: at('2027-03-26', '18:30'), point: true, room: 'Saal' });
+  expect(await DB().prepare("SELECT end_ms - start_ms AS d FROM programme WHERE title = 'Begrüßung'").first('d')).toBe(0); // gespeichert ohne Ende
   await call(C + 'orga/programm', { title: 'Nachtquiz', day: '2027-03-27', from: '23:00', to: '01:00' }, T);
   r = await call(C + 'orga/programm', { title: 'Turnier', day: '2027-03-28', from: '10:00', to: '12:00' }, T);
   const quiz = r.data.programme.find((p: any) => p.title === 'Nachtquiz'), turnier = r.data.programme.find((p: any) => p.title === 'Turnier');
@@ -62,6 +63,8 @@ it('Programm: nur Orga, Zeiten über Mitternacht und Sommerzeit, in Infos, Plan,
   expect(plan.calendar).toBeNull();
   expect(plan.items.map((i: any) => i.kind + ':' + i.title)).toEqual(['programm:Begrüßung', 'meal:Mittagessen', 'host:Azul', 'player:Wingspan', 'wait:Brass', 'programm:Nachtquiz', 'programm:Azul-Turnier']);
   expect(plan.items.find((i: any) => i.kind === 'meal')).toMatchObject({ startMs: at('2027-03-27', '12:30'), endMs: at('2027-03-27', '13:15') });
+  expect(plan.items.find((i: any) => i.title === 'Begrüßung').point).toBe(true); // Programmpunkt ohne Ende: Zeitpunkt
+  expect(plan.items.find((i: any) => i.title === 'Nachtquiz').point).toBeUndefined();
   expect(plan.items.find((i: any) => i.kind === 'meal').point).toBeUndefined(); // Zeitraum eingetragen, nichts eingestellt: Zeitraum
   // „Essen gibt es zu einer Uhrzeit“: nur der Beginn zählt (point), kein Ende aus dem Text
   await DB().prepare(`UPDATE cons SET settings = json_set(settings, '$.mealTimeMode', 'point') WHERE id = ?`).bind(con).run();

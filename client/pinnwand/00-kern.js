@@ -562,7 +562,10 @@
       const m = minutesUntil(t.startMs);
       if (m > 15 || m < -5 || done.includes(t.id)) return;
       done.push(t.id);
-      toast('⏰ ' + (m > 0 ? 'In ' + fmtDur(m) : 'Jetzt') + ': ' + [t.spiel, whereOf(t)].filter(Boolean).join(' · '), false, 12000);
+      // Spiel und Raum unübersetzt, nur „In 10 Min.“/„Jetzt“ übersetzt
+      const msg = el('span'); msg.append(el('span', null, m > 0 ? '⏰ In ' + m + ' Min.:' : '⏰ Jetzt:'), ' ', noTr(el('span', null, t.spiel)));
+      if (whereOf(t)) msg.append(' · ', whereEl(t));
+      toast(msg, false, 12000);
       try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([200, 100, 200]); } catch (_) {}
     });
     ls.set(KEY_REM, JSON.stringify(done.slice(-50)));
@@ -659,12 +662,12 @@
   /** Programmpunkt als Banner in der Partienliste; antippen zeigt Zeit, Raum und Hinweis. */
   function progBanner(p){
     const b = el('button', 'prog-banner' + (p.startMs <= Date.now() ? ' now' : '')); b.type = 'button';
-    b.append(el('span', null, '📅'), el('b', null, hm(p.startMs) + '–' + hm(p.endMs)), noTr(el('span', 'pt', p.title)));
+    b.append(el('span', null, '📅'), el('b', null, p.point ? hm(p.startMs) : hm(p.startMs) + '–' + hm(p.endMs)), noTr(el('span', 'pt', p.title)));
     if (p.room) b.append(noTr(el('small', null, p.room)));
     b.addEventListener('click', () => {
       $('prog-h').replaceChildren(noTr(el('span', null, p.title)));
       const body = $('prog-b'); body.replaceChildren();
-      const w = el('p'); w.append(el('span', null, DAYS[p.day]), ', ' + fmtDate(p.day) + ' · ' + hm(p.startMs) + '–' + hm(p.endMs)); body.append(w);
+      const w = el('p'); w.append(el('span', null, DAYS[p.day]), ', ' + fmtDate(p.day) + ' · ' + (p.point ? hm(p.startMs) : hm(p.startMs) + '–' + hm(p.endMs))); body.append(w);
       if (p.room) { const r = el('p'); r.append('Ort: ', noTr(el('span', null, p.room))); body.append(r); }
       if (p.note) body.append(noTr(el('p', null, p.note)));
       $('prog-close').onclick = () => $('progmodal').close();

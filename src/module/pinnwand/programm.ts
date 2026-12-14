@@ -15,14 +15,16 @@ const fail = (status: number, msg: string): never => { throw new ApiError(status
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_POINTS = 60;
 
-export type Programme = { id: string; title: string; day: string; startMs: number; endMs: number; room: string; note: string };
+/** point: ohne Ende (gespeichert mit end_ms = start_ms); endMs ist dann intern Beginn + 30 Minuten, angezeigt wird nur der Beginn. */
+export type Programme = { id: string; title: string; day: string; startMs: number; endMs: number; room: string; note: string; point?: boolean };
 type Row = { id: string; title: string; day: string; start_ms: number; end_ms: number; room: string; note: string };
 
 /** Alle Programmpunkte der Con, nach Beginn. Öffentlich wie die übrigen Infos (keine Personendaten). */
 export async function programmeOf(env: Env, con: ConRow): Promise<Programme[]> {
   if (!modulesOf(con).programm) return []; // Modul „Programm“ aus: nirgends Programmpunkte (Daten bleiben)
   const { results } = await env.DB.prepare('SELECT id, title, day, start_ms, end_ms, room, note FROM programme WHERE con_id = ? ORDER BY start_ms, title').bind(con.id).all<Row>();
-  return results.map(r => ({ id: r.id, title: r.title, day: r.day, startMs: r.start_ms, endMs: r.end_ms, room: r.room, note: r.note }));
+  return results.map(r => ({ id: r.id, title: r.title, day: r.day, startMs: r.start_ms, room: r.room, note: r.note,
+    ...(r.end_ms > r.start_ms ? { endMs: r.end_ms } : { endMs: r.start_ms + 30 * 60e3, point: true }) }));
 }
 
 /** Orga: Programmpunkt anlegen oder ändern (id). Zeit „bis“ vor „von“ = über Mitternacht. */
@@ -36,8 +38,8 @@ export async function saveProgramme(req: Request, env: Env, con: ConRow) {
   if (!CLOCK.test(from)) fail(400, 'Bitte eine Uhrzeit für den Beginn eingeben (z. B. 19:00).');
   if (to && !CLOCK.test(to)) fail(400, 'Bitte eine Uhrzeit für das Ende eingeben (z. B. 21:00) oder das Feld leer lassen.');
   const startMs = zonedMs(day, from, r.tz);
-  let endMs = to ? zonedMs(day, to, r.tz) : startMs + 60 * 60e3; // ohne Ende: eine Stunde
-  if (endMs <= startMs) endMs = zonedMs(datePlus(day, 1), to, r.tz); // über Mitternacht
+  let endMs = to ? zonedMs(day, to, r.tz) : startMs; // ohne Ende: Zeitpunkt (end = start)
+  if (to && endMs <= startMs) endMs = zonedMs(datePlus(day, 1), to, r.tz); // über Mitternacht
   const room = line(b.room, 60, 'einen Raum', false), note = line(b.note, 200, 'einen Hinweis', false);
   const id = String(b.id ?? '');
   if (id) {
@@ -144,7 +146,7 @@ export async function planOf(env: Env, con: ConRow, personId: string): Promise<P
       }
     }
   }
-  for (const p of await programmeOf(env, con)) items.push({ uid: 'p-' + p.id, kind: 'programm', title: p.title, startMs: p.startMs, endMs: p.endMs, room: p.room, note: p.note });
+  for (const p of await programmeOf(env, con)) items.push({ uid: 'p-' + p.id, kind: 'programm', title: p.title, startMs: p.startMs, endMs: p.endMs, room: p.room, note: p.note, ...(p.point ? { point: true } : {}) });
   return items.sort((a, b) => a.startMs - b.startMs || a.title.localeCompare(b.title));
 }
 

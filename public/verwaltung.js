@@ -213,27 +213,44 @@ function field(label, input, hint, opt) {
   return el('div', { class: 'f' }, el('label', { for: id }, label, opt ? el('span', { class: 'opt', text: ' (' + opt + ')' }) : null), input, hint ? help(hint) : null);
 }
 /*
- * „Wichtiges“ / „Alle Einstellungen“: Selten gebrauchte Schalter erscheinen nur, wenn sie verstellt sind (nicht auf dem Standard)
- * oder „Alle Einstellungen“ an ist. Gemerkt auf diesem Gerät, für alle Cons.
+ * Selten gebrauchte Schalter: Stehen sie auf dem Standard, sammelt die Seite sie oben im Bereich unter einem Hinweis, der sie beim
+ * Namen nennt; „Einblenden“ klappt sie genau dort auf. Verstellte stehen an ihrem Platz. Erst ab zwei lohnt das Ausblenden –
+ * eine einzelne bleibt an ihrem Platz (der Hinweis wäre sonst so groß wie der Schalter). Auf- oder zugeklappt merkt sich das Gerät.
  */
 const KEY_ALL = 'cv.vwAll';
-let showAll = (() => { try { return localStorage.getItem(KEY_ALL) === '1'; } catch (_) { return false; } })(), rareSeen = 0, rareHidden = 0;
-// Einmal gezeigt (weil verstellt), bleibt ein Schalter sichtbar, bis man den Bereich verlässt – er verschwindet nicht beim Zurückstellen unter dem Finger.
-const rareKeep = new Set();
+let rareOpen = (() => { try { return localStorage.getItem(KEY_ALL) === '1'; } catch (_) { return false; } })(), rareItems = [];
+// Einmal verstellt, bleibt ein Schalter an seinem Platz, bis man den Bereich verlässt; einmal oben aufgeklappt, bleibt er oben –
+// so springt nichts unter dem Finger weg.
+const rareKeep = new Set(), rarePanel = new Set();
 let rareSection = '';
+/** Platzhalter zurückgeben; wohin der Schalter kommt, entscheidet placeRare() nach dem Aufbau des Bereichs. */
 function rare(key, atDefault, node) {
-  rareSeen++;
+  if (!node) return null;
   if (!atDefault) rareKeep.add(key);
-  if (showAll || !atDefault || rareKeep.has(key)) return node;
-  rareHidden++; return null;
+  const slot = el('div', { class: 'rare-slot' });
+  rareItems.push({ key, node, slot, fixed: (!atDefault || rareKeep.has(key)) && !rarePanel.has(key) });
+  return slot;
 }
-function allBar() {
-  if (!rareSeen || (!showAll && !rareHidden)) return null;
-  return el('div', { class: 'vw-all' },
-    el('span', { class: 'help', text: showAll ? 'Alle Einstellungen werden gezeigt.' : rareHidden === 1 ? 'Eine selten gebrauchte Einstellung ist ausgeblendet.' : rareHidden + ' selten gebrauchte Einstellungen sind ausgeblendet.' }),
-    el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-pressed': String(showAll), onclick: () => {
-      showAll = !showAll; try { localStorage.setItem(KEY_ALL, showAll ? '1' : '0'); } catch (_) { /* nur für diese Seite */ }
-      render(); } }, showAll ? 'Nur Wichtiges zeigen' : 'Alle Einstellungen zeigen'));
+const rareNodes = r => [].concat(r.node).flat(Infinity).filter(Boolean);
+/** Name eines Schalters für den Hinweis (Überschrift des Schalters). */
+const rareLabel = r => { const n = rareNodes(r)[0]; return ((n.querySelector && n.querySelector('.switch b, b')) || n).textContent.trim(); };
+/** Platzhalter auflösen; liefert den Hinweis mit aufklappbaren Schaltern (oder null). */
+function placeRare() {
+  const items = rareItems; rareItems = [];
+  const hide = items.filter(r => !r.fixed);
+  const inPlace = hide.length < 2 ? items : items.filter(r => r.fixed);
+  inPlace.forEach(r => r.slot.replaceWith(...rareNodes(r)));
+  if (hide.length < 2) return null;
+  hide.forEach(r => { r.slot.remove(); rarePanel.add(r.key); });
+  const body = el('div', { class: 'vw-rare-body', id: 'vw-rare-body', hidden: !rareOpen }, hide.flatMap(rareNodes));
+  const names = el('span', { class: 'vw-rare-names' }, ...hide.flatMap((r, i) => [i ? ', ' : '', el('span', { text: rareLabel(r) })]));
+  const btnT = () => rareOpen ? 'Wieder ausblenden' : 'Einblenden';
+  const b = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-expanded': String(rareOpen), 'aria-controls': 'vw-rare-body', onclick: () => {
+    rareOpen = !rareOpen; try { localStorage.setItem(KEY_ALL, rareOpen ? '1' : '0'); } catch (_) { /* nur für diese Seite */ }
+    body.hidden = !rareOpen; b.setAttribute('aria-expanded', String(rareOpen)); b.textContent = btnT(); } }, btnT());
+  return el('div', { class: 'vw-rare' },
+    el('div', { class: 'vw-rare-head' }, el('p', { class: 'help' }, el('span', { text: 'Selten gebraucht:' }), ' ', names), b),
+    body);
 }
 function sw(title, sub, get, set) {
   const i = el('input', { type: 'checkbox', role: 'switch', 'aria-label': title, checked: get(), onchange: () => { set(i.checked); changed(); } });
@@ -244,7 +261,7 @@ function sw(title, sub, get, set) {
 const onOff = (on, onText, offText) => {
   const key = 'sw:' + String(onText).slice(0, 50), box = el('small', { class: 'sw-opts' });
   const draw = () => { const open = OPENED.has(key);
-    const line = (isOn, txt, cur) => el('span', { class: cur ? 'cur' : null }, el('b', { text: (cur ? '✓ ' : '') + (isOn ? 'An: ' : 'Aus: ') }), txt);
+    const line = (isOn, txt, cur) => el('span', { class: cur ? 'cur' : null }, el('b', { text: isOn ? (cur ? '✓ Eingeschaltet:' : 'Eingeschaltet:') : (cur ? '✓ Ausgeschaltet:' : 'Ausgeschaltet:') }), ' ', txt); // „An:“ hieße auf Englisch „To:“
     box.replaceChildren(...[line(on, on ? onText : offText, true),
       open ? line(!on, on ? offText : onText, false) : null].filter(Boolean),
       el('span', null, el('button', { type: 'button', class: 'more-btn', 'aria-expanded': String(open),
@@ -489,13 +506,13 @@ function render() {
   if (!cur) return;
   const keep = document.activeElement && document.activeElement.id;
   const main = $('main');
-  rareSeen = rareHidden = 0;
-  if (rareSection !== cur.id) { rareSection = cur.id; rareKeep.clear(); }
-  const body = cur.render();
+  rareItems = [];
+  if (rareSection !== cur.id) { rareSection = cur.id; rareKeep.clear(); rarePanel.clear(); }
+  const body = cur.render(), rareBar = placeRare();
   main.replaceChildren(...[
     el('a', { class: 'btn btn-ghost btn-sm vw-crumb', href: '#', onclick: e => { e.preventDefault(); history.pushState(null, '', location.pathname); route(); } }, '‹ Alle Bereiche'),
     el('div', { class: 'vw-head' }, el('h2', { text: cur.title }), el('p', { text: cur.sub })),
-    allBar(),
+    rareBar,
     !cur.group && data.warnings.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: 'Hinweise' }), el('ul', null, data.warnings.map(w => el('li', { text: w })))) : null,
     body].filter(Boolean));
   if (keep && $(keep)) $(keep).focus();

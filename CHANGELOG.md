@@ -13,6 +13,10 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - **12-Stunden-Format auch beim Eintippen von Essenszeiten:** „6:00 PM“ oder „6:00–7:30 PM“ werden richtig gelesen; Push-Benachrichtigungen nutzen ebenfalls das eingestellte Zeitformat.
 - **Weitere Übersetzungen:** Mitbringspiele („nur mit …“, „verleihbar“, „noch kein Tisch“, Zählzeile, „viel“), Flohmarkt („als …“, Zustände, Zählzeile), Essensabfrage („eintragen bis …“), Essenszeiten („noch offen“), Statistik („5 Spiele“, „Platz … von …“, „Noch keine Partie gestartet“). Grundsätzlich behoben: Sätze mit einem leeren Zusatz am Ende blieben deutsch.
 - **Pinnwand:** Mit „Meine“ + „Freie Plätze“ steht bei vollen eigenen Partien „Keine passenden Partien“ statt „Noch keine eigenen Partien“.
+- **Selten gebrauchte Einstellungen verständlich:** Der Hinweis oben im Bereich nennt sie jetzt beim Namen („Selten gebraucht: Schwierigkeit, Raumpläne, …“), „Einblenden“ klappt sie direkt darunter auf. Ausgeblendet wird erst ab zwei – eine einzelne bleibt an ihrem Platz.
+- **Programmpunkte und eigene Termine ohne Ende:** stehen in „Mein Plan“, den Infos und im Kalender-Abo als Zeitpunkt statt mit einer angenommenen Stunde („Ende (leer = nur Beginn)“). Schon gespeicherte Punkte ohne Ende behalten ihre Stunde, bis man sie einmal öffnet, „Ende“ leert und speichert.
+- **Englisch:** Raumname in der Erinnerung „⏰ In 10 Min.“, im Mitspielen-Dialog und beim Kalender wird nicht mehr übersetzt; Schalter zeigen „On:“/„Off:“ statt „To:“ (dafür heißt es auf Deutsch jetzt „Eingeschaltet:“/„Ausgeschaltet:“).
+- **Handy:** Die Filterknöpfe der Pinnwand stehen immer zu zweit nebeneinander – „Runde suchen“ bricht nicht mehr dreizeilig um, wenn „Meine“ fehlt.
 
 ## 0.60.2 – Dezember 2026
 

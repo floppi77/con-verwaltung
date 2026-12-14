@@ -4033,7 +4033,6 @@
 "Noch keine Programmpunkte.": "No programme items yet.",
 "Programmpunkt ändern": "Change programme item",
 "Neuer Programmpunkt": "New programme item",
-"Ende (leer = 1 Stunde)": "End (empty = 1 hour)",
 "Endet er nach Mitternacht, einfach die Uhrzeit eintragen (z. B. 01:00) – das zählt dann zum nächsten Morgen.": "If it ends after midnight, just enter the time (e.g. 01:00) – it then counts as the next morning.",
 "Raum (optional)": "Room (optional)",
 "Programm": "Programme",
@@ -4470,7 +4469,7 @@
 "Namen, E-Mail, Tage, Zimmer und Verpflegung merkt sich dieses Gerät bis zum Absenden (höchstens bis zum Ende der Con) – nie Tarif, Ernährung, Allergien oder Geschlecht.": "This device remembers names, email, days, room and meals until you submit (at most until the end of the con) – never rate, diet, allergies or gender.",
 "Es fehlt noch eine Angabe:": "One entry is still missing:",
 "Demo-Leiste aufklappen": "Expand demo bar",
-"das Feld „Tisch“ (hier oben)": "the “Table” field (above)",
+"das Feld „Tisch“ (unter „Felder beim Tisch eröffnen“)": "the “Table” field (under “Fields when opening a table”)",
 "mindestens einen Raum (Liste „Spielräume“ unten)": "at least one room (“Game rooms” list below)",
 "Tische (Liste „Tische“ unten)": "tables (“Tables” list below)",
 "Damit Raumpläne etwas zeigen, fehlt noch:": "For room plans to show anything, this is still missing:",
@@ -4642,5 +4641,15 @@
 "Platz {*} von {*}": "place {1} of {2}",
 "1 Tisch eröffnet": "1 table opened",
 "Gezählt wird ab der Startzeit. 1 Partie ist schon geplant.": "Counting starts at the start time. 1 game is already planned.",
-"Gezählt wird ab der Startzeit. {*} Partien sind schon geplant.": "Counting starts at the start time. {1} games are already planned."
+"Gezählt wird ab der Startzeit. {*} Partien sind schon geplant.": "Counting starts at the start time. {1} games are already planned.",
+"Selten gebraucht:": "Rarely needed:",
+"Einblenden": "Show",
+"Wieder ausblenden": "Hide again",
+"Ende (leer = nur Beginn)": "End (empty = start time only)",
+"⏰ In {*} Min.:": "⏰ In {1} min:",
+"⏰ Jetzt:": "⏰ Now:",
+"Eingeschaltet:": "On:",
+"✓ Eingeschaltet:": "✓ On:",
+"Ausgeschaltet:": "Off:",
+"✓ Ausgeschaltet:": "✓ Off:"
 }

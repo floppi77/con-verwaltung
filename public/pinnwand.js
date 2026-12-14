@@ -567,7 +567,10 @@
       const m = minutesUntil(t.startMs);
       if (m > 15 || m < -5 || done.includes(t.id)) return;
       done.push(t.id);
-      toast('⏰ ' + (m > 0 ? 'In ' + fmtDur(m) : 'Jetzt') + ': ' + [t.spiel, whereOf(t)].filter(Boolean).join(' · '), false, 12000);
+      // Spiel und Raum unübersetzt, nur „In 10 Min.“/„Jetzt“ übersetzt
+      const msg = el('span'); msg.append(el('span', null, m > 0 ? '⏰ In ' + m + ' Min.:' : '⏰ Jetzt:'), ' ', noTr(el('span', null, t.spiel)));
+      if (whereOf(t)) msg.append(' · ', whereEl(t));
+      toast(msg, false, 12000);
       try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([200, 100, 200]); } catch (_) {}
     });
     ls.set(KEY_REM, JSON.stringify(done.slice(-50)));
@@ -664,12 +667,12 @@
   /** Programmpunkt als Banner in der Partienliste; antippen zeigt Zeit, Raum und Hinweis. */
   function progBanner(p){
     const b = el('button', 'prog-banner' + (p.startMs <= Date.now() ? ' now' : '')); b.type = 'button';
-    b.append(el('span', null, '📅'), el('b', null, hm(p.startMs) + '–' + hm(p.endMs)), noTr(el('span', 'pt', p.title)));
+    b.append(el('span', null, '📅'), el('b', null, p.point ? hm(p.startMs) : hm(p.startMs) + '–' + hm(p.endMs)), noTr(el('span', 'pt', p.title)));
     if (p.room) b.append(noTr(el('small', null, p.room)));
     b.addEventListener('click', () => {
       $('prog-h').replaceChildren(noTr(el('span', null, p.title)));
       const body = $('prog-b'); body.replaceChildren();
-      const w = el('p'); w.append(el('span', null, DAYS[p.day]), ', ' + fmtDate(p.day) + ' · ' + hm(p.startMs) + '–' + hm(p.endMs)); body.append(w);
+      const w = el('p'); w.append(el('span', null, DAYS[p.day]), ', ' + fmtDate(p.day) + ' · ' + (p.point ? hm(p.startMs) : hm(p.startMs) + '–' + hm(p.endMs))); body.append(w);
       if (p.room) { const r = el('p'); r.append('Ort: ', noTr(el('span', null, p.room))); body.append(r); }
       if (p.note) body.append(noTr(el('p', null, p.note)));
       $('prog-close').onclick = () => $('progmodal').close();
@@ -2420,8 +2423,8 @@
       }
     }
     // Programm auch ohne angemeldete Person (aus den Infos)
-    if (!mine.length && o.prog) ((INFOS && INFOS.programm) || []).forEach(p => map.set('p-' + p.id, {uid: 'p-' + p.id, kind: 'programm', title: p.title, startMs: p.startMs, endMs: p.endMs, room: p.room, note: p.note, names: []}));
-    ownEvents().forEach(e => map.set('o-' + e.id, {uid: 'o-' + e.id, kind: 'own', ownId: e.id, title: e.title, startMs: Number(e.startMs), endMs: Number(e.endMs) || Number(e.startMs) + 3600e3, room: e.room || '', note: '', names: []}));
+    if (!mine.length && o.prog) ((INFOS && INFOS.programm) || []).forEach(p => map.set('p-' + p.id, {uid: 'p-' + p.id, kind: 'programm', title: p.title, startMs: p.startMs, endMs: p.endMs, room: p.room, note: p.note, point: !!p.point, names: []}));
+    ownEvents().forEach(e => map.set('o-' + e.id, {uid: 'o-' + e.id, kind: 'own', ownId: e.id, title: e.title, startMs: Number(e.startMs), endMs: Number(e.endMs) || Number(e.startMs) + 30 * 60e3, point: !!e.point || !Number(e.endMs), room: e.room || '', note: '', names: []}));
     return [...map.values()].sort((a, b) => a.startMs - b.startMs || a.title.localeCompare(b.title));
   }
 
@@ -2498,10 +2501,11 @@
       if (!t.value.trim()) { err.textContent = 'Bitte eingeben, was ansteht.'; t.focus(); return; }
       if (!day.value || !/^\d{2}:\d{2}$/.test(from.value)) { err.textContent = 'Bitte Tag und Uhrzeit wählen.'; from.focus(); return; }
       const s = berlinMs(day.value, from.value);
-      let e = /^\d{2}:\d{2}$/.test(to.value) ? berlinMs(day.value, to.value) : s + 3600e3;
+      const point = !/^\d{2}:\d{2}$/.test(to.value); // ohne „bis“: Zeitpunkt (intern 30 Minuten)
+      let e = point ? s + 30 * 60e3 : berlinMs(day.value, to.value);
       if (e <= s) e += 24 * 3600e3; // über Mitternacht
       const list = ownEvents(); if (list.length >= 50) { err.textContent = 'Es sind schon 50 eigene Termine gespeichert. Bitte zuerst alte löschen.'; return; }
-      list.push({id: Math.random().toString(36).slice(2, 10), title: t.value.trim().slice(0, 80), startMs: s, endMs: e, room: room.value.trim().slice(0, 60)});
+      list.push({id: Math.random().toString(36).slice(2, 10), title: t.value.trim().slice(0, 80), startMs: s, endMs: e, room: room.value.trim().slice(0, 60), ...(point ? {point: true} : {})});
       saveOwn(list); planAdd = null; renderPlan(); toast('Termin gespeichert (nur auf diesem Gerät).');
     }, 'check');
     const cancel = btn('Abbrechen', 'btn-ghost btn-sm', () => { planAdd = null; renderPlan(); });
@@ -2611,7 +2615,7 @@
     list.forEach(p => {
       if (p.day !== last) { last = p.day; const h = el('h4'); if (p.day === today) h.append(el('span', null, 'Heute'), ' · '); h.append(el('span', null, DAYS[p.day] + ', ' + fmtDate(p.day))); s.append(h); }
       const r = el('div', 'prog-row');
-      r.append(el('b', null, hm(p.startMs) + '–' + hm(p.endMs)));
+      r.append(el('b', null, p.point ? hm(p.startMs) : hm(p.startMs) + '–' + hm(p.endMs)));
       const t = el('span'); t.append(noTr(el('span', null, p.title))); if (p.room) t.append(' · ', noTr(el('span', null, p.room))); r.append(t);
       if (p.note) r.append(noTr(el('small', null, p.note)));
       s.append(r);

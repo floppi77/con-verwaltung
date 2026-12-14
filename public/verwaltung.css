@@ -7,7 +7,7 @@
 .vw-title b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vw-title small{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vw-top .btn-sm{white-space:nowrap;flex:none}
-@media (max-width:600px){.vw-top{gap:8px;flex-wrap:wrap}.vw-back{flex-basis:100%}.vw-all{padding-inline:10px}} /* schmal: Name oben, Knöpfe darunter (englische Knöpfe sind breiter) */
+@media (max-width:600px){.vw-top{gap:8px;flex-wrap:wrap}.vw-back{flex-basis:100%}.vw-all{padding-inline:10px}.vw-rare{padding-inline:10px}} /* schmal: Name oben, Knöpfe darunter (englische Knöpfe sind breiter) */
 .vw-body{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start;padding-top:18px}
 .vw-nav{position:sticky;top:76px;display:grid;gap:4px;align-content:start;max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px;padding-bottom:56px}
 .vw-nav h3{margin:14px 10px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
@@ -41,8 +41,12 @@
 .vw-main h2{margin:0;font-size:22px}
 .vw-head{display:grid;gap:4px}
 .vw-head p{margin:0;color:var(--muted);font-size:14px}
-.vw-all{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;border:1px dashed var(--border-strong);border-radius:10px;background:var(--surface-2)}
-.vw-all .help{margin:0;flex:1 1 14em}
+.vw-rare{display:grid;gap:10px;padding:8px 12px;border:1px dashed var(--border-strong);border-radius:10px;background:var(--surface-2)}
+.vw-rare-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.vw-rare-head .help{margin:0;flex:1 1 14em}
+.vw-rare-names{color:var(--text)}
+.vw-rare-body{display:grid;gap:12px;padding-top:10px;border-top:1px solid var(--border)}
+.vw-rare-body[hidden]{display:none}
 .vw-crumb{display:none}
 .vw-sec{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .vw-sec h3{margin:0;font-size:16px}
