@@ -112,7 +112,7 @@ export function pinSections(k) {
     setTimeout(summary, 0);
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
-        el('h3', { text: 'Zeitraum & Ort' }),
+        el('h3', { text: 'Ort & Zeitraum' }),
         field('Ort', k.text(() => d.place, v => { d.place = v; }, { max: 120, ph: 'z. B. Jugendherberge Musterstadt, Burgweg 1' }), null, 'optional'),
         help('Steht in Texten und Mails überall dort, wo {Con-Ort} vorkommt (Anmeldung einrichten › Texte, Rundmails, Einladungen).'),
         el('div', { class: 'cols' },
@@ -1439,7 +1439,7 @@ export function pinSections(k) {
   /* Beim ersten Aufruf eines Pinnwand-Bereichs laden; Verlassen der Seite mit offener Vorschau setzt nichts zurück (nur Vorschau). */
   return {
     sections: [
-      { id: 'con', group: 'con', ic: '🗓️', title: 'Zeitraum & Ort', sub: 'Ort, erster und letzter Tag, Beginn und Ende', render: secCon },
+      { id: 'con', group: 'con', ic: '🗓️', title: 'Ort & Zeitraum', sub: 'Ort, erster und letzter Tag, Beginn und Ende', render: secCon },
       { id: 'aussehen', group: 'con', ic: '🎨', title: 'Name & Aussehen', sub: 'Name, Untertitel, Farbschema, Logo, Favicon', render: secLook },
       { id: 'essensplan', group: 'food', ic: '🍽️', title: 'Essensplan', sub: 'Welche Mahlzeiten an welchem Tag, mit Zeiten', render: secPlan },
       { id: 'kueche', group: 'food', ic: '🍳', title: 'Küche', sub: 'Wie viele essen wann mit – zum Drucken', keys: 'Allergien Unverträglichkeiten vegetarisch vegan Küchenliste', render: secKitchen },

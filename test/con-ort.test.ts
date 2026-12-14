@@ -1,4 +1,4 @@
-// Ort der Con: Feld unter Con › Zeitraum & Ort, Platzhalter {Con-Ort} in Texten und Mails.
+// Ort der Con: Feld unter Con › Ort & Zeitraum, Platzhalter {Con-Ort} in Texten und Mails.
 import { exports } from 'cloudflare:workers';
 import { beforeAll, expect, it } from 'vitest';
 import type { ConRow } from '../src/con';

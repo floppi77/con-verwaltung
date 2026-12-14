@@ -33,7 +33,7 @@ export const VARS: VarDef[] = [
   { key: 'Zahlung', label: 'Betrag, Verwendungszweck und Text zur Zahlung – bei Helfern und kostenlosen Anmeldungen „nichts zu überweisen“', person: true, kinds: ['rundmail', 'zusage'] },
   { key: 'Con', label: 'Name der Con', kinds: ALL },
   { key: 'Untertitel', label: 'Untertitel der Con', kinds: ALL, hint: 'Die Con hat keinen Untertitel (Con › Name & Aussehen).' },
-  { key: 'Con-Ort', label: 'Ort der Con, z. B. „Jugendherberge Musterstadt“', kinds: ALL, hint: 'Es ist kein Ort eingetragen (Con › Zeitraum & Ort).' },
+  { key: 'Con-Ort', label: 'Ort der Con, z. B. „Jugendherberge Musterstadt“', kinds: ALL, hint: 'Es ist kein Ort eingetragen (Con › Ort & Zeitraum).' },
   { key: 'Jahr', label: 'Jahr der Con, z. B. 2027', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
   { key: 'Con-Datum', label: 'Zeitraum, z. B. 25.–28. November 2027', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
   { key: 'Startdatum', label: 'erster Tag, z. B. 25. November 2027', kinds: ALL, hint: 'Für die Con ist kein Zeitraum eingetragen (Con › Zeitraum).' },
