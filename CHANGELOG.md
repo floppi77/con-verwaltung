@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.60.2 – Dezember 2026
+
+- **Direkt zur Aufgabe:** „Namensschilder“ springt in „Export & Druck“ direkt zum Abschnitt. „Zimmerverteilung“ findet den Zimmerplan, „Zahlungseingang“ zeigt Anmeldungen mit noch offenen Beträgen. Die Suche selbst verbucht keine Zahlungen.
+
 ## 0.60.1 – Dezember 2026
 
 - **Einrichtungsassistent am Handy:** Bei 320 und 375 Pixel Breite passen Auswahllisten und „Weiter“ wieder vollständig in die Karte (vorher ragte „Weiter“ aus dem Bild).
