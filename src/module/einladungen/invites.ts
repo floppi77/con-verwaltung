@@ -9,7 +9,7 @@ import { inviteOnly, publicFromMs, stateOf } from '../anmeldung/signup';
 import { whenText } from '../../tz';
 import { logSystem } from '../protokoll/protokoll';
 import { modulesOf } from '../../modulkatalog';
-import { checkLock, clientIp, recordFail } from '../../lock';
+import { attempt, checkLock, clientIp } from '../../lock';
 import { checkTexts, conVals, fillText, personValues, withTexts } from '../../textvars';
 import { type Lang, defaultLang, keep, langOf, mailT } from '../../i18n/i18n';
 
@@ -376,7 +376,7 @@ export async function inviteResend(req: Request, env: Env, con: ConRow) {
   if (!EMAIL.test(email)) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
   const ipKey = 'inv-link:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
-  await recordFail(env, ipKey, 5, 3600e3);
+  await attempt(env, ipKey, 5, 3600e3, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   const done = json({ ok: true, message: 'Falls diese Adresse eingeladen ist, kommt gleich eine Mail mit deinem Einladungslink. Ein früherer Einladungslink gilt dann nicht mehr.' });
   // Noch in der Warteschlange: die Einladung kommt ohnehin; sonst neu ausstellen (auch nach Fehlversuchen)
   const inv = await env.DB.prepare("SELECT * FROM invites WHERE con_id = ? AND email = ? AND status NOT IN ('queued', 'sending')").bind(con.id, email).first<Record<string, any>>();

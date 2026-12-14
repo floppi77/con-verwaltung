@@ -2,7 +2,7 @@ import type { Env } from '../../env';
 import { modulesOf, paidOk, paidOkSql } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from '../../crypto';
-import { checkLock, clearFails, clientIp, recordFail } from '../../lock';
+import { attempt, giveBack, checkLock, clearFails, clientIp, recordFail } from '../../lock';
 import { type ConRow, requireOrga, reauthLive } from '../../con';
 import { nameKey } from '../../rules';
 import { freeDisplayName, freeNickName } from '../../names';
@@ -357,23 +357,24 @@ export async function accountLogin(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req), user = String(b.username ?? '').trim().toLowerCase();
   const ipKey = 'acct:' + user + ':' + clientIp(req), dayKey = 'acctday:' + user;
   await checkLock(env, dayKey, 'Für diesen Benutzernamen gab es heute zu viele Fehlversuche. Bitte die Orga fragen.');
-  await checkLock(env, ipKey);
+  // vor dem Prüfen zählen: gleichzeitige Versuche dürfen die Sperren nicht umgehen (erst je Gerät, dann je Name am Tag)
+  await attempt(env, ipKey);
+  await attempt(env, dayKey, 30, 864e5, 'Für diesen Benutzernamen gab es heute zu viele Fehlversuche. Bitte die Orga fragen.');
   const a = user ? await env.DB.prepare('SELECT * FROM accounts WHERE username = ?').bind(user).first<AccountRow>() : null;
   const ok = a && a.pw_hash ? await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }) : (await hashPassword(String(b.password ?? '')), false);
   if (!ok) {
-    await recordFail(env, dayKey, 30, 864e5); await recordFail(env, ipKey, 5, 15 * 60e3);
     fail(403, a && !a.pw_hash ? 'Für dieses Konto ist noch kein Passwort festgelegt – bitte den Link aus der Zugangs-Mail nutzen (oder „Passwort vergessen?“).' : 'Benutzername oder Passwort stimmt nicht.');
   }
   let recovered = false;
   if (a!.totp_secret) {
-    if (!String(b.code ?? '').trim()) return json({ need2fa: true });
+    if (!String(b.code ?? '').trim()) { await giveBack(env, ipKey); await giveBack(env, dayKey, 30); return json({ need2fa: true }); }
     if (recoveryNorm(b.code).length === 20) {
-      if (!a!.totp_recovery || !(await safeEqual(await sha256Hex(recoveryNorm(b.code)), a!.totp_recovery))) { await recordFail(env, ipKey, 5, 15 * 60e3); fail(403, 'Der Wiederherstellungscode stimmt nicht.'); }
+      if (!a!.totp_recovery || !(await safeEqual(await sha256Hex(recoveryNorm(b.code)), a!.totp_recovery))) fail(403, 'Der Wiederherstellungscode stimmt nicht.');
       await env.DB.prepare("UPDATE accounts SET totp_secret = '', totp_pending = '', totp_last = 0, totp_recovery = '' WHERE id = ?").bind(a!.id).run();
       a!.totp_secret = ''; recovered = true;
-    } else if (!(await useCode(env, a!, b.code))) { await recordFail(env, ipKey, 5, 15 * 60e3); fail(403, 'Der Code aus der Authenticator-App stimmt nicht oder wurde schon benutzt.'); }
+    } else if (!(await useCode(env, a!, b.code))) fail(403, 'Der Code aus der Authenticator-App stimmt nicht oder wurde schon benutzt.');
   }
-  await clearFails(env, ipKey);
+  await clearFails(env, ipKey); await giveBack(env, dayKey, 30);
   if (a!.iterations !== PBKDF2_ITERATIONS) { const h = await hashPassword(String(b.password)); await env.DB.prepare('UPDATE accounts SET pw_hash = ?, pw_salt = ?, iterations = ? WHERE id = ?').bind(h.hash, h.salt, h.iterations, a!.id).run(); }
   const pending = !a!.totp_secret && (await tfaMode(env)) === 'required';
   return json({ ...(await loginAnswer(env, con, a!, pending)), ...(recovered ? { recovered: true } : {}) });
@@ -423,7 +424,7 @@ export async function accountSetup(req: Request, env: Env, con: ConRow) {
 export async function accountForgot(req: Request, env: Env, con: ConRow) {
   const lk = 'acctforgot:' + clientIp(req);
   await checkLock(env, lk, 'Zu viele Anfragen. Bitte später noch einmal.');
-  await recordFail(env, lk, 5, 60 * 60e3);
+  await attempt(env, lk, 5, 60 * 60e3, 'Zu viele Anfragen. Bitte später noch einmal.');
   const user = String((await readBody(req)).username ?? '').trim().toLowerCase();
   const msg = 'Wenn es den Benutzernamen gibt, ist ein Link zum Passwort-Festlegen an die hinterlegte E-Mail-Adresse unterwegs.';
   if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist nicht eingerichtet – bitte die Orga fragen, sie kann deinen Zugang zurücksetzen.');
@@ -444,8 +445,9 @@ export async function accountInfo(req: Request, env: Env) {
 }
 export async function accountPassword(req: Request, env: Env) {
   const a = await requireAccount(req, env), b = await readBody(req), lk = 'acct:' + a.username + ':' + clientIp(req);
-  await checkLock(env, lk);
-  if (!(await verifyPassword(String(b.current ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) { await recordFail(env, lk, 5, 15 * 60e3); fail(403, 'Das bisherige Passwort stimmt nicht.'); }
+  await attempt(env, lk);
+  if (!(await verifyPassword(String(b.current ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) fail(403, 'Das bisherige Passwort stimmt nicht.');
+  await clearFails(env, lk);
   const h = await hashPassword(validPassword(b.password));
   await env.DB.batch([
     env.DB.prepare('UPDATE accounts SET pw_hash = ?, pw_salt = ?, iterations = ? WHERE id = ?').bind(h.hash, h.salt, h.iterations, a.id),
@@ -457,8 +459,9 @@ export async function accountPassword(req: Request, env: Env) {
 /** Benutzername ändern (nur zum Einloggen; der Name auf der Pinnwand bleibt). Mit dem Passwort bestätigt. */
 export async function accountUsername(req: Request, env: Env) {
   const a = await requireAccount(req, env), b = await readBody(req), lk = 'acct:' + a.username + ':' + clientIp(req);
-  await checkLock(env, lk);
-  if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) { await recordFail(env, lk, 5, 15 * 60e3); fail(403, 'Das Passwort stimmt nicht.'); }
+  await attempt(env, lk);
+  if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) fail(403, 'Das Passwort stimmt nicht.');
+  await clearFails(env, lk);
   const u = validUsername(b.username);
   if (u === a.username) return json({ ok: true, username: u });
   if (!(await usernameFree(env, u))) fail(409, 'Den Benutzernamen „' + u + '“ gibt es schon.');
@@ -475,8 +478,9 @@ export async function accountLogout(req: Request, env: Env) {
 /** Konto löschen (mit Passwort): Anmeldung und Konto weg; Pinnwand-Einträge der Cons bleiben als deren Daten (ohne Konto). */
 export async function accountDelete(req: Request, env: Env) {
   const a = await requireAccount(req, env, true), b = await readBody(req), lk = 'acct:' + a.username + ':' + clientIp(req);
-  await checkLock(env, lk);
-  if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) { await recordFail(env, lk, 5, 15 * 60e3); fail(403, 'Das Passwort stimmt nicht.'); }
+  await attempt(env, lk);
+  if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations }))) fail(403, 'Das Passwort stimmt nicht.');
+  await clearFails(env, lk);
   await deleteAccount(env, a.id);
   return json({ ok: true });
 }
@@ -504,10 +508,11 @@ export async function accountTfaStart(req: Request, env: Env) {
 }
 export async function accountTfaEnable(req: Request, env: Env) {
   const a = await requireAccount(req, env, true), lk = 'acct:' + a.username + ':' + clientIp(req);
-  await checkLock(env, lk);
   if (!a.totp_pending) fail(409, 'Bitte die Einrichtung neu beginnen.');
-  const step = await verifyCode(a.totp_pending, (await readBody(req)).code, Date.now(), 0);
-  if (step === null) { await recordFail(env, lk, 5, 15 * 60e3); fail(403, 'Der Code stimmt nicht. Bitte prüfen, ob die Uhr des Handys stimmt, und den aktuellen Code eingeben.'); }
+  const code = (await readBody(req)).code;
+  await attempt(env, lk);
+  const step = await verifyCode(a.totp_pending, code, Date.now(), 0);
+  if (step === null) { fail(403, 'Der Code stimmt nicht. Bitte prüfen, ob die Uhr des Handys stimmt, und den aktuellen Code eingeben.'); }
   const recoveryCode = newRecovery();
   await env.DB.batch([
     env.DB.prepare("UPDATE accounts SET totp_secret = totp_pending, totp_pending = '', totp_last = ?, totp_recovery = ? WHERE id = ?").bind(step, await sha256Hex(recoveryNorm(recoveryCode)), a.id),
@@ -519,12 +524,10 @@ export async function accountTfaEnable(req: Request, env: Env) {
 }
 export async function accountTfaDisable(req: Request, env: Env) {
   const a = await requireAccount(req, env), b = await readBody(req), lk = 'acct:' + a.username + ':' + clientIp(req);
-  await checkLock(env, lk);
   if ((await tfaMode(env)) === 'required') fail(409, 'Auf dieser Con-Verwaltung ist die Zwei-Faktor-Anmeldung Pflicht.');
   if (!a.totp_secret) return json({ ok: true, enabled: false });
-  if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations })) || !(await useCode(env, a, b.code))) {
-    await recordFail(env, lk, 5, 15 * 60e3); fail(403, 'Passwort oder Code stimmt nicht.');
-  }
+  await attempt(env, lk);
+  if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations })) || !(await useCode(env, a, b.code))) fail(403, 'Passwort oder Code stimmt nicht.');
   await env.DB.prepare("UPDATE accounts SET totp_secret = '', totp_pending = '', totp_last = 0, totp_recovery = '' WHERE id = ?").bind(a.id).run();
   await clearFails(env, lk);
   return json({ ok: true, enabled: false });

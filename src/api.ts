@@ -9,12 +9,13 @@ import { ApiError, bearer, json, readBody } from './http';
 import { defaultLang, isLang, langOf, timeFormatOf } from './i18n/i18n';
 import { IMPRESSUM_MAX, impressumOf, impressumOff } from './impressum';
 import { contactAddress, saveContactAddress, sendContact } from './kontakt';
+import { paymentCsv, paymentDelete, paymentGroups } from './zahlungen';
 import EN from './i18n/en.json';
 /** Prüfsumme des Wörterbuchs: neue Adresse, sobald sich eine Übersetzung ändert (Datei ist sonst ein Jahr im Browser gespeichert). */
 const EN_HASH = (() => { const s = JSON.stringify(EN); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); })();
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from './crypto';
 import { conInput, password, text } from './validate';
-import { checkLock, clearFails, clientIp, recordFail } from './lock';
+import { attempt, checkLock, clearFails, clientIp, giveBack, recordFail } from './lock';
 import { handleConApi } from './conapi';
 import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, settingsOf, type ConRow } from './con';
 import { pushKey } from './module/pinnwand/push';
@@ -246,12 +247,10 @@ const routes: Record<string, Handler> = {
       throw new ApiError(503, 'Die Einrichtung ist gesperrt: Der Einrichtungscode (SETUP_CODE) fehlt oder ist kürzer als 12 Zeichen. Bitte im Cloudflare-Dashboard als Secret hinterlegen.');
     if (await setupDone(env)) throw new ApiError(409, 'Diese Instanz ist schon eingerichtet. Bitte als Admin anmelden.');
     const lk = lockKey(req, 'setup');
-    await checkLock(env, lk);
     const b = await readBody(req);
-    if (!(await safeEqual(String(b.setupCode ?? ''), env.SETUP_CODE))) {
-      await recordFail(env, lk);
-      throw new ApiError(403, 'Der Einrichtungscode stimmt nicht.');
-    }
+    await attempt(env, lk);
+    if (!(await safeEqual(String(b.setupCode ?? ''), env.SETUP_CODE))) throw new ApiError(403, 'Der Einrichtungscode stimmt nicht.');
+    await clearFails(env, lk);
     // Schritt 1 des Assistenten prüft nur den Code (gleiche Sperre und Fehlversuchszählung wie die eigentliche Einrichtung)
     if (b.checkOnly === true) return json({ ok: true });
     const user = String(b.username ?? '').trim() ? username(b.username) : 'admin';
@@ -279,7 +278,6 @@ const routes: Record<string, Handler> = {
    *  Ohne Benutzernamen geht es nur, solange es genau einen Admin gibt (so wie vor den weiteren Admins). */
   'POST /api/admin/login': async (req, env) => {
     const lk = lockKey(req, 'admin');
-    await checkLock(env, lk);
     const b = await readBody(req);
     if (!(await setupDone(env))) throw new ApiError(409, 'Diese Instanz ist noch nicht eingerichtet.');
     const user = String(b.username ?? '').trim().toLowerCase();
@@ -290,20 +288,20 @@ const routes: Record<string, Handler> = {
       if (results.length !== 1) throw new ApiError(400, 'Bitte deinen Benutzernamen eingeben.');
       a = results[0];
     }
+    await attempt(env, lk); // vor dem Prüfen zählen: gleichzeitige Versuche dürfen die Sperre nicht umgehen
     if (!a || !(await pwOk(a, b.password))) {
       if (!a) await hashPassword(String(b.password ?? '')); // gleich lange Antwortzeit wie bei falschem Passwort
-      await recordFail(env, lk);
       throw new ApiError(403, user ? 'Benutzername oder Passwort stimmt nicht.' : 'Das Passwort stimmt nicht.');
     }
     let recovered = false;
     if (a.totp_secret) {
-      if (!String(b.code ?? '').trim()) return json({ need2fa: true });
+      if (!String(b.code ?? '').trim()) { await giveBack(env, lk); return json({ need2fa: true }); }
       if (isRecovery(b.code)) {
         // Wiederherstellungscode: einmalig – meldet an und schaltet die Zwei-Faktor-Anmeldung ab (danach neu einrichten)
-        if (!a.totp_recovery || !(await safeEqual(await sha256Hex(recoveryNorm(b.code)), a.totp_recovery))) { await recordFail(env, lk); throw new ApiError(403, 'Der Wiederherstellungscode stimmt nicht.'); }
+        if (!a.totp_recovery || !(await safeEqual(await sha256Hex(recoveryNorm(b.code)), a.totp_recovery))) throw new ApiError(403, 'Der Wiederherstellungscode stimmt nicht.');
         await env.DB.prepare(`UPDATE admins SET ${TFA_OFF} WHERE id = ?`).bind(a.id).run();
         recovered = true;
-      } else if (!(await useCode(env, a, b.code))) { await recordFail(env, lk); throw new ApiError(403, CODE_WRONG); }
+      } else if (!(await useCode(env, a, b.code))) throw new ApiError(403, CODE_WRONG);
     }
     await clearFails(env, lk);
     const s = await newSession(env, 'admin', a.id), now = Date.now();
@@ -320,12 +318,10 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/password': async (req, env) => {
     const a = await requireAdmin(req, env);
     const lk = lockKey(req, 'admin');
-    await checkLock(env, lk);
     const b = await readBody(req);
-    if (!(await pwOk(a, b.current))) {
-      await recordFail(env, lk);
-      throw new ApiError(403, 'Das bisherige Passwort stimmt nicht.');
-    }
+    await attempt(env, lk);
+    if (!(await pwOk(a, b.current))) throw new ApiError(403, 'Das bisherige Passwort stimmt nicht.');
+    await clearFails(env, lk);
     const pw = password(b.password);
     if (pw === String(b.current)) throw new ApiError(400, 'Das neue Passwort ist dasselbe wie das alte.');
     const h = await hashPassword(pw);
@@ -352,12 +348,10 @@ const routes: Record<string, Handler> = {
     const o = await ownerRow(env);
     if (!o) throw new ApiError(409, 'Diese Instanz ist noch nicht eingerichtet.');
     const lk = lockKey(req, 'setup');
-    await checkLock(env, lk);
     const b = await readBody(req);
-    if (!(await safeEqual(String(b.setupCode ?? ''), env.SETUP_CODE!))) {
-      await recordFail(env, lk);
-      throw new ApiError(403, 'Der Einrichtungscode stimmt nicht.');
-    }
+    await attempt(env, lk);
+    if (!(await safeEqual(String(b.setupCode ?? ''), env.SETUP_CODE!))) throw new ApiError(403, 'Der Einrichtungscode stimmt nicht.');
+    await clearFails(env, lk);
     const pw = password(b.password), h = await hashPassword(pw), s = await newSession(env, 'admin', o.id);
     await env.DB.batch([
       env.DB.prepare(`UPDATE admins SET pw_hash = ?, pw_salt = ?, iterations = ?, ${TFA_OFF} WHERE id = ?`).bind(h.hash, h.salt, h.iterations, o.id),
@@ -385,11 +379,11 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/2fa/enable': async (req, env) => {
     const a = await requireAdmin(req, env);
     const lk = lockKey(req, 'admin');
-    await checkLock(env, lk);
     const b = await readBody(req);
     if (!a.totp_pending) throw new ApiError(409, 'Bitte die Einrichtung neu beginnen.');
+    await attempt(env, lk);
     const step = await verifyCode(a.totp_pending, b.code, Date.now(), 0);
-    if (step === null) { await recordFail(env, lk); throw new ApiError(403, 'Der Code stimmt nicht. Bitte prüfen, ob die Uhr des Handys stimmt, und den aktuellen Code eingeben.'); }
+    if (step === null) { throw new ApiError(403, 'Der Code stimmt nicht. Bitte prüfen, ob die Uhr des Handys stimmt, und den aktuellen Code eingeben.'); }
     const recoveryCode = newRecovery();
     await env.DB.batch([
       env.DB.prepare("UPDATE admins SET totp_secret = totp_pending, totp_pending = '', totp_last = ?, totp_recovery = ? WHERE id = ?").bind(step, await sha256Hex(recoveryNorm(recoveryCode)), a.id),
@@ -402,9 +396,10 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/2fa/recovery': async (req, env) => {
     const a = await requireAdmin(req, env);
     const lk = lockKey(req, 'admin');
-    await checkLock(env, lk);
     if (!a.totp_secret) throw new ApiError(409, 'Die Zwei-Faktor-Anmeldung ist nicht eingeschaltet.');
-    if (!(await useCode(env, a, (await readBody(req)).code))) { await recordFail(env, lk); throw new ApiError(403, CODE_WRONG); }
+    const code = (await readBody(req)).code;
+    await attempt(env, lk);
+    if (!(await useCode(env, a, code))) throw new ApiError(403, CODE_WRONG);
     const recoveryCode = newRecovery();
     await env.DB.prepare('UPDATE admins SET totp_recovery = ? WHERE id = ?').bind(await sha256Hex(recoveryNorm(recoveryCode)), a.id).run();
     await clearFails(env, lk);
@@ -414,11 +409,11 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/2fa/disable': async (req, env) => {
     const a = await requireAdmin(req, env);
     const lk = lockKey(req, 'admin');
-    await checkLock(env, lk);
     const b = await readBody(req);
     if (!a.totp_secret) return json({ ok: true, enabled: false });
-    if (!(await pwOk(a, b.password))) { await recordFail(env, lk); throw new ApiError(403, 'Das Passwort stimmt nicht.'); }
-    if (!(await useCode(env, a, b.code))) { await recordFail(env, lk); throw new ApiError(403, CODE_WRONG); }
+    await attempt(env, lk);
+    if (!(await pwOk(a, b.password))) throw new ApiError(403, 'Das Passwort stimmt nicht.');
+    if (!(await useCode(env, a, b.code))) throw new ApiError(403, CODE_WRONG);
     await env.DB.prepare(`UPDATE admins SET ${TFA_OFF} WHERE id = ?`).bind(a.id).run();
     await clearFails(env, lk);
     return json({ ok: true, enabled: false });
@@ -517,7 +512,7 @@ const routes: Record<string, Handler> = {
     if (!(await mailCfg(env))) throw new ApiError(409, 'Kein Mailversand eingerichtet.', { noMail: true });
     const lk = 'feedback:' + new Date().toISOString().slice(0, 10);
     await checkLock(env, lk, 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.');
-    await recordFail(env, lk, 20, 864e5);
+    await attempt(env, lk, 20, 864e5, 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.');
     if ((await mailBudget(env)) <= 0) throw new ApiError(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
     const origin = new URL(req.url).origin;
     await sendMail(env, FEEDBACK_TO, 'Con-Verwaltung: ' + kind + ' – ' + sender, text + '\n\n—\nAbsender / Con: ' + sender + '\nGerät / Browser: ' + (device || 'nicht angegeben') +
@@ -534,6 +529,10 @@ const routes: Record<string, Handler> = {
   'POST /api/konto/2fa/enable': async (req, env) => accountTfaEnable(req, env),
   'POST /api/konto/2fa/disable': async (req, env) => accountTfaDisable(req, env),
   /* Admin: Teilnehmer-Konten */
+  /* ---------- Zahlungsunterlagen gelöschter Anmeldungen ---------- */
+  'GET /api/admin/zahlungen': async (req, env) => { await requireAdmin(req, env); return paymentGroups(env); },
+  'POST /api/admin/zahlungen/csv': async (req, env) => { await requireAdmin(req, env); return paymentCsv(env, (await readBody(req)).conId); },
+  'POST /api/admin/zahlungen/loeschen': async (req, env) => { await requireAdmin(req, env); return paymentDelete(env, await readBody(req)); },
   'GET /api/admin/konten': async (req, env) => { await requireAdmin(req, env); return adminAccounts(env); },
   'POST /api/admin/konten/loeschfrist': async (req, env) => { await requireAdmin(req, env); return adminAccountPurge(env, (await readBody(req)).years); },
   'POST /api/admin/konten/modus': async (req, env) => { await requireAdmin(req, env); return adminAccountMode(env, (await readBody(req)).mode); },

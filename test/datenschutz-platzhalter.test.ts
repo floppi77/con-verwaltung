@@ -42,7 +42,7 @@ it('alles an: Angaben aus den Einstellungen stehen im Text', async () => {
   expect(out).toContain('Einladungen zu künftigen Cons (je Con höchstens 2 Erinnerungen, solange');
   expect(out).toContain('Mails verschicken wir über Brevo (Sendinblue SAS, Frankreich). Er erhält');
   expect(out).toContain('Zimmerwunsch und der gewählte Tarif – löschen wir');
-  expect(out).toContain('Die ganze Con mit allen Daten wird 3 Monate nach dem Archivieren automatisch gelöscht.');
+  expect(out).toContain('Die ganze Con wird 3 Monate nach dem Archivieren automatisch gelöscht; nur Zahlungsunterlagen bleiben erhalten.');
   expect(out).toContain('Die Einträge werden nach 6 Monaten automatisch gelöscht.');
   expect(out).toContain('Bestellwünsche mit Namen sieht nur die Orga.');
   expect(out.trimEnd().endsWith('Stand: Dezember 2026')).toBe(true);

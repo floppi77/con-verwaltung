@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.68.0 – Dezember 2026
+
+Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
+
+- **Bezahlt und danach teurer geworden** (Person ergänzt, anderer Tarif): Der Aufpreis galt bisher als bezahlt, und bei einem Storno wäre zu viel zurückgezahlt worden. Jetzt speichert der Haken „Bezahlt“ den Betrag; der Rest steht als „offen“ in der Liste (mit „Nachzahlung erhalten“), im Überblick, unter „Meine Anmeldung“, in Mails und in der Rundmail-Auswahl „noch nicht bezahlt“. Für schon abgehakte Anmeldungen gilt der Betrag zum Zeitpunkt des Updates als gezahlt – bitte bei nachträglich geänderten Anmeldungen einmal prüfen.
+- **Sperren nach Fehlversuchen** ließen sich mit vielen gleichzeitigen Anfragen umgehen (PIN, Passwörter, Codes, Kontaktformular). Versuche werden jetzt vor der Prüfung gezählt. Beim Kontaktformular zählen Versuche nicht mehr, bei denen keine Mail zustande kommt, und die Grenzen richten sich nach dem Tagesmaximum für Mails: je Anschluss und Stunde ein Zehntel (mindestens 3), insgesamt am Tag ein Drittel (mindestens 10) – beim Standard von 90 also 9 und 30.
+- **Gleichzeitige Anmeldungen** (z. B. beim Anmeldestart) konnten mehr Zusagen als Plätze ergeben oder eine Adresse doppelt anmelden.
+- **E-Mail-Versand über das Google-Konto:** Die Seite zeigt bei bestehender Einrichtung deutlich, dass kopierter Code einen neuen Schlüssel enthält; ein kopierter Schlüssel bleibt bis zum Speichern erhalten. Passt er nicht, sagt die Testmail das jetzt.
+- **„Link neu schicken“:** Geht keine Mail raus, gilt der bisherige Link weiter.
+- **Zahlungsunterlagen bleiben erhalten:** „Anmeldedaten löschen“ (auch automatisch) und das Löschen einer Con entfernten bisher auch die Zahlungen, obwohl die Datenschutz-Vorlage deren Aufbewahrung zusagt. Jetzt bleiben Name, Betrag, Verwendungszweck und Zahlungsdatum unter ⚙️ Einstellungen › Zahlungsunterlagen (CSV herunterladen, nach Ablauf der Frist löschen). Schon früher gelöschte Daten lassen sich nicht zurückholen.
+
 ## 0.67.0 – Dezember 2026
 
 - **Zahlungsinfo:** {Verwendungszweck} setzt die Referenz der jeweiligen Anmeldung ein. Der Knopf unter „Texte“ wählt dafür direkt die Zahlungsinfo aus. Die Vorschau zeigt eine Beispielreferenz.

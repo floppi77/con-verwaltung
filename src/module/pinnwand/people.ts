@@ -1,7 +1,7 @@
 import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { randomToken, sha256Hex } from '../../crypto';
-import { checkLock, clearFails, clientIp, recordFail } from '../../lock';
+import { attempt, giveBack, checkLock, clearFails, clientIp } from '../../lock';
 import { type ConRow, type PersonRow, CLOSED_MSG, boardClosed, bump, logStmt, orgaOf, personOf, requireOrga } from '../../con';
 import { nameKey, nickname, pinDigits, pinHash, strongPin } from '../../rules';
 import { findByFull, fullNameIn, nameModeOf, newPersonName, resolveFull } from '../../names';import { touchAccount } from '../konten/aktiv';
@@ -49,16 +49,16 @@ export async function identifyCore(req: Request, env: Env, con: ConRow, b: Recor
 
   if (existing?.pin_hash) {
     await checkLock(env, dayKey, 'Für „' + existing.name + '“ gab es heute zu viele falsche PINs. Bitte die Orga fragen.');
-    await checkLock(env, ipKey);
     const pin = pinDigits(b.pin);
+    // vor dem Prüfen zählen: gleichzeitige Versuche dürfen die Sperren nicht umgehen (erst je Gerät, dann je Name am Tag)
+    const left = await attempt(env, ipKey, PIN_FAILS, PIN_LOCK_MS);
+    await attempt(env, dayKey, PIN_DAY_FAILS, PIN_DAY_LOCK_MS, 'Für „' + existing.name + '“ gab es heute zu viele falsche PINs. Bitte die Orga fragen.');
     if ((await pinHash(pin, existing.pin_salt!)) !== existing.pin_hash) {
-      await recordFail(env, dayKey, PIN_DAY_FAILS, PIN_DAY_LOCK_MS);
-      const left = await recordFail(env, ipKey, PIN_FAILS, PIN_LOCK_MS);
       throw new ApiError(403, 'Der Name „' + existing.name + '“ ist schon vergeben und die PIN stimmt nicht.' +
         (left ? ' Noch ' + left + (left === 1 ? ' Versuch.' : ' Versuche.') : ' Jetzt 15 Minuten gesperrt.') +
         ' Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen, z. B. „' + existing.name.slice(0, 9) + ' P.“.', { pinWrong: true });
     }
-    await clearFails(env, ipKey);
+    await clearFails(env, ipKey); await giveBack(env, dayKey, PIN_DAY_FAILS);
     const s = await newPersonSession(env, con, existing.id);
     await s.stmt.run();
     return { token: s.token, person: publicPerson(existing), created: false };

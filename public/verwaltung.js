@@ -1047,7 +1047,7 @@ function secRegs() {
     ['pending', 'Zu entscheiden – noch keine Zusage oder Warteliste', r => r.status === 'pending'],
     ['confirmed', 'Zugesagt', r => r.status === 'confirmed'],
     ['waitlist', 'Warteliste', r => r.status === 'waitlist'],
-    ...(payOn() ? [['open', 'Noch nicht bezahlt', r => r.status === 'confirmed' && !r.paidMs && r.amount > 0]] : []),
+    ...(payOn() ? [['open', 'Noch nicht bezahlt', r => r.status === 'confirmed' && (r.paidMs ? r.open > 0 : r.amount > 0)]] : []),
     ...(regs.some(r => r.refund) ? [['refund', 'Rückzahlung offen', r => r.refund && (r.refund.state === 'due' || r.refund.state === 'open' || r.refund.state === 'late')]] : []),
     [payOn() ? ['helper', 'Helfer (ohne Kosten)', r => r.helper && r.status !== 'cancelled'] : ['helper', 'Helfer', r => r.helper && r.status !== 'cancelled']][0],
     ...(regs.some(r => r.invited) || (data && data.settings && data.settings.access && data.settings.access !== 'all') ? [
@@ -1255,7 +1255,7 @@ function regCard(r, pos) {
         r.persons.some(p => p.allergies) ? el('span', { class: 'allergy-tag', title: r.persons.filter(p => p.allergies).map(p => fullName(p) + ': ' + p.allergies).join(' · '), text: '🌾 Allergie!' }) : null,
         el('small', { text: 'angemeldet ' + whenTxt(r.createdMs) + (r.invited ? ' · mit Einladung' : '') + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? ' · ' + T(stTxt).toLowerCase() + ' seit ' + whenTxt(r.statusMs) : '') })),
       el('span', { class: 'badge ' + stCls, text: stTxt }),
-      !payOn() && !r.refund ? (r.helper ? el('span', { class: 'reg-money paid', text: 'Helfer' }) : null) : el('span', { class: 'reg-money' + (r.paidMs || r.helper ? ' paid' : ''), text: r.helper ? 'Helfer · kostenlos' : r.refund ? REFUND_SHORT[r.refund.state] : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
+      !payOn() && !r.refund ? (r.helper ? el('span', { class: 'reg-money paid', text: 'Helfer' }) : null) : el('span', { class: 'reg-money' + ((r.paidMs && !r.open) || r.helper ? ' paid' : ''), text: r.helper ? 'Helfer · kostenlos' : r.refund ? REFUND_SHORT[r.refund.state] : r.paidMs && r.open ? euroTxt(r.open) + ' offen' : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
       el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
   const pick = isAdmin && canZusage(r) ? el('label', { class: 'reg-pick', title: 'Für Zusage oder Warteliste auswählen' }, el('input', { type: 'checkbox', 'aria-label': 'Auswählen: ' + (names[0] || r.ref), checked: selRegs.has(r.id) ? true : null,
     onchange: e => { e.target.checked ? selRegs.add(r.id) : selRegs.delete(r.id); render(); } })) : null;
@@ -1278,8 +1278,11 @@ function regCard(r, pos) {
           i.addEventListener('change', () => { const c = i.value.trim() === '' ? null : parseEuro(i.value); if (c === undefined || (i.value.trim() && c === null)) { toast('Betrag bitte wie „35,00“ eingeben.'); return; }
             act('orga/anmeldung/reg/' + r.id, { amountOverride: c }, c === null ? 'Wieder berechneter Betrag.' : 'Betrag festgesetzt.'); });
           return w; })(), 'Leer = berechneter Betrag. Für Helfer oben den Haken setzen.'),
-        !r.helper && payOn() && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Bezahlt' }), el('small', { text: r.paidMs ? 'seit ' + whenTxt(r.paidMs) : 'Verwendungszweck ' + r.ref })),
-          el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Bezahlt', checked: !!r.paidMs, onchange: e => act('orga/anmeldung/reg/' + r.id, { paid: e.target.checked }, e.target.checked ? 'Als bezahlt markiert.' : 'Nicht mehr bezahlt.') })) : null)),
+        !r.helper && payOn() && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Bezahlt' }), el('small', { text: r.paidMs ? 'seit ' + whenTxt(r.paidMs) + (r.paidAmount !== null && r.paidAmount !== undefined ? ' · ' + euroTxt(r.paidAmount) : '') : 'Verwendungszweck ' + r.ref })),
+          el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Bezahlt', checked: !!r.paidMs, onchange: e => act('orga/anmeldung/reg/' + r.id, { paid: e.target.checked }, e.target.checked ? 'Als bezahlt markiert.' : 'Nicht mehr bezahlt.') })) : null,
+        payOn() && r.status === 'confirmed' && r.paidMs && r.open ? el('div', { class: 'warn' }, el('p', { style: 'margin:0 0 8px', text: 'Seit der Zahlung teurer geworden: ' + euroTxt(r.open) + ' sind noch offen.' }),
+          el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => act('orga/anmeldung/reg/' + r.id, { paid: true, settle: true }, 'Nachzahlung vermerkt.') }, 'Nachzahlung erhalten')) : null,
+        payOn() && r.status === 'confirmed' && r.over ? el('div', { class: 'warn', text: 'Seit der Zahlung billiger geworden: ' + euroTxt(r.over) + ' wurden zu viel gezahlt.' }) : null)),
     r.refund ? refundBox(r) : null,
     accessBox(r),
     el('div', { class: 'actions' }, statusButtons(r))));
@@ -1564,7 +1567,7 @@ function secArrival() {
 }
 
 function peopleList(sort) {
-  const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons.map(p => ({ ...p, paid: !!r.paidMs || r.amount === 0 })));
+  const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons.map(p => ({ ...p, paid: (!!r.paidMs && !r.open) || r.amount === 0 })));
   const arrival = p => p.days.slice().sort()[0] || '';
   people.sort(sort === 'room' ? (a, b) => (a.roomLabel || '~').localeCompare(b.roomLabel || '~', 'de', { numeric: true }) || sortName(a, b)
     : sort === 'arrival' ? (a, b) => arrival(a).localeCompare(arrival(b)) || sortName(a, b) : sortName);

@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
-import { checkLock, clearFails, clientIp, recordFail } from './lock';
+import { attempt, checkLock, clearFails, clientIp, recordFail, takeTry } from './lock';
 import { type ConRow, type PersonRow, logStmt, personOf } from './con';
 import { strongPin, pinHash } from './rules';
 import { findPerson, publicPerson } from './module/pinnwand/people';
@@ -68,7 +68,8 @@ export async function mailLeft(env: Env): Promise<number> {
 export async function mailBudget(env: Env): Promise<number> {
   const r = await env.DB.prepare('SELECT locked_until FROM lockouts WHERE key = ?').bind(dayKey()).first<{ locked_until: number }>();
   if (r && r.locked_until > Date.now()) return 0;
-  return recordFail(env, dayKey(), await mailPerDay(env), 864e5);
+  const t = await takeTry(env, dayKey(), await mailPerDay(env), 864e5);
+  return t.ok ? t.left : 0;
 }
 
 /* ---------- Person: eigene E-Mail ---------- */
@@ -86,15 +87,13 @@ export async function requestReset(req: Request, env: Env, con: ConRow, url: URL
   if (!raw) fail(400, 'Bitte deinen Namen eingeben.');
   const ipKey = 'reset-ip:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
-  await recordFail(env, ipKey, 5, 3600e3);
+  await attempt(env, ipKey, 5, 3600e3, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   const all = await mailBudget(env);
   const done = json({ ok: true, message: 'Falls für diesen Namen eine E-Mail-Adresse hinterlegt ist, kommt gleich ein Link (30 Minuten gültig). Sonst hilft die Orga.' });
   const p = await findPerson(env, con, raw);
   if (!p || !p.email || !p.pin_hash || all <= 0) return done;
   const nameKey = 'reset-name:' + con.id + ':' + p.name_key;
-  const lock = await env.DB.prepare('SELECT locked_until FROM lockouts WHERE key = ?').bind(nameKey).first<{ locked_until: number }>();
-  if (lock && lock.locked_until > Date.now()) return done;
-  await recordFail(env, nameKey, 3, 864e5);
+  if (!(await takeTry(env, nameKey, 3, 864e5)).ok) return done;
   const token = randomToken();
   await env.DB.prepare('INSERT INTO pin_resets (token_hash, person_id, expires_ms) VALUES (?, ?, ?)').bind(await sha256Hex(token), p.id, Date.now() + RESET_MS).run();
   const link = url.origin + '/c/' + con.slug + '#reset=' + token; // im Fragment: landet nicht in Server-Protokollen

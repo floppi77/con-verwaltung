@@ -49,8 +49,8 @@ it('Kontaktformular: nur mit Empfangsadresse und Mailversand, mit Schutz vor Mis
   expect((await call('kontakt', { ...msg, email: 'nix' }, undefined, ip)).status).toBe(400);
   expect((await call('kontakt', { ...msg, message: '' }, undefined, ip)).status).toBe(400);
   expect((await call('kontakt', { ...msg, website: 'http://spam' }, undefined, ip)).data).toEqual({ ok: true }); // Bot: still verworfen
-  for (let i = 0; i < 3; i++) expect((await call('kontakt', msg, undefined, ip)).data).toEqual({ ok: true });
-  expect((await call('kontakt', msg, undefined, ip)).status).toBe(429); // je Adresse höchstens 3 pro Stunde
+  for (let i = 0; i < 9; i++) expect((await call('kontakt', msg, undefined, ip)).data).toEqual({ ok: true }); // Tageslimit 90 → 9 je Stunde
+  expect((await call('kontakt', msg, undefined, ip)).status).toBe(429); // darüber gesperrt
   expect((await call('kontakt', msg)).status).toBe(200); // andere Adresse geht
 
   // Impressum aus: kein Formular

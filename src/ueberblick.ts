@@ -26,8 +26,10 @@ export async function overview(req: Request, env: Env, con: ConRow) {
     out.regs = { pending: n('pending'), confirmed: n('confirmed'), waitlist: n('waitlist') };
     // wie der Filter „Noch nicht bezahlt“ in den Anmeldungen
     if (mods.zahlung) { // „Preise & Zahlung“ aus: keine Kachel „Noch nicht bezahlt“
-      const pay = await one<{ n: number; sum: number | null }>(`SELECT COUNT(*) AS n, SUM(COALESCE(amount_override, amount)) AS sum FROM registrations
-        WHERE con_id = ? AND status = 'confirmed' AND paid_ms IS NULL AND COALESCE(amount_override, amount) > 0`);
+      // offen = noch nicht bezahlt oder nach der Zahlung teurer geworden (Rest)
+      const open = 'COALESCE(amount_override, amount) - CASE WHEN paid_ms IS NULL THEN 0 ELSE COALESCE(paid_amount, COALESCE(amount_override, amount)) END';
+      const pay = await one<{ n: number; sum: number | null }>(`SELECT COUNT(*) AS n, SUM(${open}) AS sum FROM registrations
+        WHERE con_id = ? AND status = 'confirmed' AND ${open} > 0`);
       out.pay = { open: pay?.n || 0, sum: pay?.sum || 0 };
     }
     if (during) {

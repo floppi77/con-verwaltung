@@ -572,7 +572,9 @@ function showMine(o = {}) {
       m.helper ? el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei – kostenlos, du musst nichts überweisen.' })) : el('div', { class: 'cost' },
         m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: p.firstName + ': ' + (l.tariff ? l.label : l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty) }), el('span', { text: euro(l.sum) })))) : null,
         el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: m.amountText }))),
-      m.paid ? el('div', { class: 'banner ok' }, el('b', { text: 'Zahlung ist eingegangen. Danke!' }))
+      m.paid && m.openAmount > 0 ? [el('div', { class: 'banner' }, el('b', { text: 'Gezahlt: ' + euro(m.paidAmount) + ' – noch offen: ' + euro(m.openAmount) })),
+          el('p', { class: 'pay', text: (m.paymentText ? m.paymentText + '\n\n' : '') + 'Verwendungszweck: ' + m.ref })]
+        : m.paid ? el('div', { class: 'banner ok' }, el('b', { text: 'Zahlung ist eingegangen. Danke!' }))
         : !m.helper && m.status === 'confirmed' && m.amount > 0 ? [el('p', { class: 'pay', text: (m.paymentText ? m.paymentText + '\n\n' : '') + 'Verwendungszweck: ' + m.ref })] : null,
       !m.helper && m.amount > 0 && m.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + m.cancelPolicy.text }) : null) : null,
     m.status === 'cancelled' && m.refund ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Rückzahlung' }), el('p', { text: m.refund.text })) : null,

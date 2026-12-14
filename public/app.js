@@ -169,14 +169,14 @@ const ARCHIVE_MONTHS = 3;
 function archiveDeleteCard() {
   const on = archiveMonths > 0;
   const set = async months => {
-    if (months && !confirm('Archivierte Cons ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren automatisch löschen?\n\nGelöscht wird jeweils die ganze Con: Anmeldungen, Tische, Pinnwand. Wer Einladungen zu künftigen Cons zugestimmt hat, bleibt mit Name und E-Mail in der Einladungsliste. Teilnehmer-Konten bleiben. Das lässt sich nicht rückgängig machen.')) return;
+    if (months && !confirm('Archivierte Cons ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren automatisch löschen?\n\nGelöscht wird jeweils die ganze Con: Anmeldungen, Tische, Pinnwand. Wer Einladungen zu künftigen Cons zugestimmt hat, bleibt mit Name und E-Mail in der Einladungsliste. Teilnehmer-Konten und Zahlungsunterlagen bleiben. Das lässt sich nicht rückgängig machen.')) return;
     try { await api('admin/archiv-loeschen', { months }); toast(months ? 'Eingeschaltet.' : 'Ausgeschaltet – archivierte Cons bleiben.'); await load(); } catch (e) { toast(e.message); }
   };
   return el('div', { class: 'note', style: 'display:grid;gap:8px;margin:14px 0' },
     el('div', null, el('b', { text: 'Archivierte Cons automatisch löschen: ' + (on ? 'an (nach ' + archiveMonths + ' Monaten)' : 'aus') })),
     el('p', { class: 'help', style: 'margin:0', text: on
-      ? 'Jede archivierte Con wird ' + archiveMonths + ' Monate nach dem Archivieren mit allen Daten gelöscht (Anmeldungen, Tische, Pinnwand). Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Der Termin steht bei der Con. „Wieder aktiv“ hält sie an.'
-      : 'Archivierte Cons bleiben, bis du sie selbst löschst. Eingeschaltet wird jede ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren mit allen Daten gelöscht.' }),
+      ? 'Jede archivierte Con wird ' + archiveMonths + ' Monate nach dem Archivieren mit allen Daten gelöscht (Anmeldungen, Tische, Pinnwand). Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Die Zahlungsunterlagen bleiben. Der Termin steht bei der Con. „Wieder aktiv“ hält sie an.'
+      : 'Archivierte Cons bleiben, bis du sie selbst löschst. Eingeschaltet wird jede ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren mit allen Daten gelöscht; nur die Zahlungsunterlagen bleiben.' }),
     el('div', null, el('button', { class: 'btn btn-sm ' + (on ? 'btn-ghost' : 'btn-soft'), type: 'button', text: on ? 'Ausschalten' : 'Einschalten (nach ' + ARCHIVE_MONTHS + ' Monaten)', onclick: () => set(on ? 0 : ARCHIVE_MONTHS) })));
 }
 /* Admin-Knöpfe je Con: Verwaltung (dort auch Orga-Links), Status, Löschen */
@@ -361,6 +361,7 @@ function settingsSections() {
     { id: 'impressum', ic: '⚖️', title: 'Impressum', sub: 'Pflichtangaben für Startseite, Pinnwand und Anmeldung', render: impressumCard, real: true },
     { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache und Zeitformat für alle', render: () => el('div', { style: 'display:grid;gap:16px' }, langCard(), timeCard()), real: true },
     ...instanceSections(kit),
+    { id: 'zahlungen', ic: '🧾', title: 'Zahlungsunterlagen', sub: 'Zahlungen aus gelöschten Anmeldungen', render: paymentsCard, real: true },
     statsSection(kit),
     { ...proto, sub: 'Wer hat wann was geändert – alle Cons und die Instanz' },
   ];
@@ -478,6 +479,37 @@ function renderFoot() {
 }
 /* ---------- Impressum (§ 5 DDG): ein Text für alle Cons; Link unten auf Startseite, Pinnwand und Anmeldung ---------- */
 let impText = null, impDraft = null, impErr = '', impOff = false, impContact = '', impMail = false;
+/* ---------- Zahlungsunterlagen: bleiben, wenn Anmeldedaten oder eine Con gelöscht werden ---------- */
+let payGroups = null, payErr = '';
+const euroOf = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
+function paymentsCard() {
+  if (payGroups === null) {
+    api('admin/zahlungen').then(r => { payGroups = r.groups || []; rerenderSettings(); }).catch(e => { payErr = e.message; payGroups = []; rerenderSettings(); });
+    return el('div', { class: 'card' }, el('p', { class: 'help', text: 'Lädt …' }));
+  }
+  const csv = async g => {
+    try {
+      const r = await api('admin/zahlungen/csv', { conId: g.conId });
+      const a = el('a', { href: URL.createObjectURL(new Blob([r.csv], { type: 'text/csv;charset=utf-8' })), download: r.filename });
+      document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    } catch (e) { toast(e.message, 6000); }
+  };
+  const remove = async g => {
+    const confirmWord = prompt('Zahlungsunterlagen dieser Con endgültig löschen? Das geht nur, wenn die Aufbewahrungsfrist vorbei ist oder ihr die Liste gesichert habt.\n\nZur Bestätigung LÖSCHEN eintippen:');
+    if (confirmWord === null) return;
+    try { await api('admin/zahlungen/loeschen', { conId: g.conId, confirm: confirmWord.trim() }); payGroups = null; toast('Zahlungsunterlagen gelöscht.'); rerenderSettings(); }
+    catch (e) { toast(e.message, 6000); }
+  };
+  return el('div', { class: 'card', style: 'display:grid;gap:12px' },
+    el('h2', { style: 'margin:0;font-size:18px', text: 'Zahlungsunterlagen' }),
+    el('p', { class: 'help', text: 'Werden Anmeldedaten oder eine ganze Con gelöscht, bleiben von bezahlten Anmeldungen Name, Betrag, Verwendungszweck und Zahlungsdatum hier stehen – so wie es die Datenschutz-Vorlage zusagt. Ladet die Liste für eure Kasse herunter und löscht sie, wenn die Aufbewahrungsfrist vorbei ist.' }),
+    payErr ? el('div', { class: 'err', text: payErr }) : null,
+    payGroups.length ? payGroups.map(g => el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);padding-top:10px' },
+      el('div', { style: 'flex:1 1 220px' }, el('b', { translate: 'no', text: g.conName }), el('div', { class: 'help', text: (g.count === 1 ? '1 Zahlung' : g.count + ' Zahlungen') + ' · ' + euroOf(g.sum) })),
+      el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => csv(g) }, 'CSV herunterladen'),
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => remove(g) }, 'Endgültig löschen')))
+      : el('p', { class: 'help', text: 'Noch keine – sie erscheinen, sobald Anmeldedaten mit Zahlungen gelöscht wurden.' }));
+}
 function impressumCard() {
   if (impText === null) {
     api('admin/impressum').then(r => { impText = r.text || ''; impDraft = impText; impOff = !!r.off; impContact = r.contact || ''; impMail = !!r.mail; rerenderSettings(); })
@@ -629,7 +661,11 @@ async function renderMailSetup(main) {
   // Formularstand: aus der gespeicherten Einstellung, sonst leer
   const f = { kind: cur.configured ? cur.kind : '', preset: cur.preset || 'gmx', host: cur.host || '', port: cur.port || 587, security: cur.security || 'starttls', user: cur.user || '',
     from: cur.from || '', fromName: cur.fromName || '', apiKey: cur.apiKey || '', domain: cur.domain || '', region: cur.region || 'eu', url: cur.url || '', perDay: cur.perDay || null, secret: '' };
-  let perDayTouched = !!cur.configured, lastTested = '', template = '', appsSecret = gen(), appsSecretNew = !cur.configured || cur.kind !== 'appsscript';
+  // Ein kopierter, noch nicht gespeicherter Schlüssel bleibt erhalten (auch nach Neuladen) – sonst hätte das Skript einen anderen als die App
+  const PENDING = 'cv.relaySecret', pending = sessionStorage.getItem(PENDING);
+  const hasRelay = () => !!cur.configured && cur.kind === 'appsscript';
+  let perDayTouched = !!cur.configured, lastTested = '', template = '', appsSecret = pending || gen(), appsSecretNew = !hasRelay() || !!pending;
+  const useNewSecret = () => { appsSecretNew = true; sessionStorage.setItem(PENDING, appsSecret); };
   try { template = await (await fetch('/mail-relay.gs', { cache: 'no-store' })).text(); } catch { /* Hinweis im Schritt */ }
   const defaultPerDay = () => f.kind === 'smtp' ? (SMTP_PRESETS[f.preset]?.perDay || defaults.smtp) : defaults[f.kind] || 90;
   /** Was gespeichert bzw. getestet wird (leeres Passwort/Schlüssel = gespeicherten behalten). */
@@ -717,17 +753,20 @@ async function renderMailSetup(main) {
     const code = el('textarea', { readonly: true, wrap: 'off', spellcheck: 'false', 'aria-label': 'Code für Google Apps Script', style: 'white-space:pre;overflow:auto;width:100%;min-height:200px;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);padding:10px' });
     const fill = () => { code.value = template.replace("'HIER-DEN-GEHEIMEN-SCHLUESSEL-EINTRAGEN'", "'" + appsSecret + "'"); };
     fill();
+    code.addEventListener('copy', useNewSecret); // auch von Hand markiert und kopiert
     const url = inp('https://script.google.com/macros/s/…/exec', 'text', f.url); url.addEventListener('input', () => { f.url = url.value; });
     return [
       step(2, 'Code kopieren',
-        p(appsSecretNew ? 'Dieser Code enthält deinen persönlichen Schlüssel. Er bleibt nur in diesem Fenster – nicht weitergeben.' : 'Schon eingerichtet. Nur wenn du ein neues Skript anlegen willst: „Neuen Schlüssel erzeugen“, dann den Code kopieren und die Schritte 3 und 4 neu machen.'),
+        hasRelay() ? el('div', { role: 'note', style: 'background:var(--gold-soft);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45', text: 'Schon eingerichtet. Kopierst du den Code (z. B. um das Skript zu aktualisieren), enthält er einen neuen Schlüssel: Danach unten „Testmail senden“ und „Speichern“, sonst gehen keine Mails mehr raus.' })
+          : p('Dieser Code enthält deinen persönlichen Schlüssel. Er bleibt nur in diesem Fenster – nicht weitergeben.'),
         template ? code : p('Der Code ließ sich nicht laden. Bitte die Seite neu laden.'),
         el('div', { class: 'row', style: 'justify-content:flex-start' },
-          b('Code kopieren', 'btn-primary', async () => { appsSecretNew = true; try { await navigator.clipboard.writeText(code.value); toast('Code kopiert.'); } catch { code.select(); toast('Bitte markierten Code kopieren.'); } }),
-          b('Neuen Schlüssel erzeugen', 'btn-ghost', () => { appsSecret = gen(); appsSecretNew = true; fill(); toast('Neuer Schlüssel – bitte den Code erneut kopieren.'); }))),
+          b('Code kopieren', 'btn-primary', async () => { useNewSecret(); try { await navigator.clipboard.writeText(code.value); toast('Code kopiert.'); } catch { code.select(); toast('Bitte markierten Code kopieren.'); } }),
+          b('Neuen Schlüssel erzeugen', 'btn-ghost', () => { appsSecret = gen(); useNewSecret(); fill(); toast('Neuer Schlüssel – bitte den Code erneut kopieren.'); }))),
       step(3, 'In Google Apps Script einfügen und bereitstellen',
         p('Mit dem Google-Konto ', ['script.google.com/create', 'https://script.google.com/create'], ' öffnen – das legt ein neues Projekt an. Oben links den Namen anklicken und z. B. „Con-Verwaltung Mail“ nennen.'),
         p('Im Editor alles markieren und löschen, den kopierten Code einfügen und speichern (Disketten-Symbol oder Strg+S).'),
+        hasRelay() ? p('Gibt es das Skript schon: „Bereitstellen“ › „Bereitstellungen verwalten“ › Stift-Symbol › Version „Neue Version“ – dann bleibt die Web-App-URL gleich.') : null,
         p('Oben rechts „Bereitstellen“ › „Neue Bereitstellung“. Beim Zahnrad neben „Typ auswählen“ „Web-App“ wählen. „Ausführen als: Ich“ und „Wer hat Zugriff: Jeder“ einstellen › „Bereitstellen“.'),
         p('Google fragt einmal nach Berechtigungen: „Zugriff autorisieren“, Konto wählen. Erscheint „Google hat diese App nicht überprüft“: „Erweitert“ › „Zu Con-Verwaltung Mail wechseln (unsicher)“ – das ist dein eigenes Skript – und „Zulassen“.'),
         p('Zum Schluss die Web-App-URL kopieren (sie endet auf /exec).')),
@@ -757,7 +796,7 @@ async function renderMailSetup(main) {
           err.textContent = '';
           const body = payload();
           if (JSON.stringify(body) !== lastTested && !confirm('Mit diesen Angaben wurde noch keine Testmail verschickt. Trotzdem speichern?\n\nKlappt der Versand nicht, gehen Anmeldebestätigungen und Zusagen nicht raus.')) return;
-          try { const r = await api('admin/mail', body); toast('Gespeichert – Versand über ' + KIND_NAME[r.kind] + ', höchstens ' + r.perDay + ' Mails am Tag.', 6000); cur = await api('admin/mail'); perDayTouched = true; appsSecretNew = false; f.secret = ''; draw(); }
+          try { const r = await api('admin/mail', body); toast('Gespeichert – Versand über ' + KIND_NAME[r.kind] + ', höchstens ' + r.perDay + ' Mails am Tag.', 6000); cur = await api('admin/mail'); perDayTouched = true; appsSecretNew = false; sessionStorage.removeItem(PENDING); f.secret = ''; draw(); }
           catch (x) { err.textContent = x.message; }
         }),
         cur.configured ? b('E-Mail-Versand ausschalten', 'btn-ghost', async () => {

@@ -198,10 +198,14 @@ export const refNo = (s: { refPrefix: string }, n: number) => (s.refPrefix ? s.r
 export const samplePerson = (s: RegSettings, L: Lang = 'de') => personValues({ Vorname: 'Anna', Nachname: L === 'en' ? 'Example' : 'Beispiel', Nummer: refNo(s, 42), Betrag: euroL(4200, L),
   Zahlung: paymentBlock({ amount: 4200, amount_override: null, paid_ms: null }, refNo(s, 42), s, c => euroL(c, L), L) });
 /** {Zahlung}: was zu überweisen ist – oder, bei Helfern / kostenlos / schon bezahlt, dass nichts zu tun ist. */
-export function paymentBlock(r: { amount: number; amount_override: number | null; paid_ms: number | null; helper?: number }, ref: string, s: RegSettings, euro: (c: number) => string, L: Lang = 'de'): string {
+export function paymentBlock(r: { amount: number; amount_override: number | null; paid_ms: number | null; paid_amount?: number | null; helper?: number }, ref: string, s: RegSettings, euro: (c: number) => string, L: Lang = 'de'): string {
   // Modul „Preise & Zahlung“ aus: kostenlos – auch für Anmeldungen, die noch aus der Zeit mit Preisen einen Betrag haben
   const amount = s.payment === false ? 0 : r.amount_override ?? r.amount, T = (x: string, ...a: (string | number)[]) => tf(x, L, ...a);
-  if (r.paid_ms && s.payment !== false) return T('Deine Zahlung ist schon bei uns eingegangen – danke!');
+  if (r.paid_ms && s.payment !== false) {
+    const rest = Math.max(0, amount - (r.paid_amount ?? amount)); // seit der Zahlung teurer geworden
+    if (!rest) return T('Deine Zahlung ist schon bei uns eingegangen – danke!');
+    return T('Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte überweise sie.', euro(rest)) + '\n' + T('Verwendungszweck: {*}', ref) + (s.paymentText ? '\n\n' + s.paymentText : '');
+  }
   const board = s.boardAccess !== false; // ohne Teilnehmer-Konten kein Pinnwand-Zugang per Mail
   if (r.helper || amount <= 0) return T(r.helper ? 'Als Helfer bist du kostenlos dabei' : 'Deine Teilnahme ist kostenlos') + T(' – du musst nichts überweisen.') + (board ? T(' Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.') : '');
   return T('Bitte überweise {*}.', euro(amount)) + '\n' + T('Verwendungszweck: {*}', ref) + (s.paymentText ? '\n\n' + s.paymentText : '') +

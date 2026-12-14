@@ -1,0 +1,48 @@
+/*
+ * Zahlungsunterlagen: Werden Anmeldedaten gelöscht („Daten nach der Con“, auch automatisch) oder wird eine ganze Con
+ * gelöscht, bleiben von bezahlten Anmeldungen Name, Betrag, Verwendungszweck und Zahlungsdatum (dazu eine Rückzahlung)
+ * stehen – so wie es die Datenschutz-Vorlage zusagt. Nur Admins: ⚙️ Einstellungen › Zahlungsunterlagen
+ * (je Con als CSV herunterladen, nach Ablauf der Aufbewahrungsfrist endgültig löschen).
+ */
+import type { Env } from './env';
+import { ApiError, json } from './http';
+import { isDeleteWord } from './rules';
+import { whenText } from './tz';
+
+/** Alle bezahlten Anmeldungen einer Con festhalten (vor dem Löschen; schon festgehaltene bleiben, wie sie sind). */
+export const keepPaymentsStmt = (env: Env, conId: string) => env.DB.prepare(
+  `INSERT INTO payment_records (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms)
+   SELECT g.id, c.id, c.name,
+     COALESCE(NULLIF(json_extract(rs.data, '$.refPrefix'), '') || '-', '') || printf('%04d', g.ref_no),
+     TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')),
+     COALESCE(g.paid_amount, g.amount_override, g.amount), g.paid_ms, g.refund_ms, g.refund_amount, ?2
+   FROM registrations g JOIN cons c ON c.id = g.con_id LEFT JOIN reg_settings rs ON rs.con_id = c.id
+     LEFT JOIN registrants p ON p.registration_id = g.id AND p.sort = 0
+   WHERE g.con_id = ?1 AND g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0
+   ON CONFLICT(id) DO NOTHING`).bind(conId, Date.now());
+
+/** Admin: aufbewahrte Zahlungen je Con (auch von Cons, die es nicht mehr gibt). */
+export async function paymentGroups(env: Env) {
+  const { results } = await env.DB.prepare(`SELECT con_id AS conId, con_name AS conName, COUNT(*) AS count, SUM(amount) AS sum, MIN(paid_ms) AS fromMs, MAX(paid_ms) AS toMs
+    FROM payment_records GROUP BY con_id ORDER BY MAX(paid_ms) DESC`).all<{ conId: string; conName: string; count: number; sum: number; fromMs: number; toMs: number }>();
+  return json({ groups: results });
+}
+
+export async function paymentCsv(env: Env, conId: unknown) {
+  const { results } = await env.DB.prepare('SELECT * FROM payment_records WHERE con_id = ? ORDER BY ref').bind(String(conId ?? ''))
+    .all<{ con_name: string; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null }>();
+  if (!results.length) throw new ApiError(404, 'Für diese Con gibt es keine Zahlungsunterlagen (mehr).');
+  const money = (c: number | null) => c === null ? '' : (c / 100).toFixed(2).replace('.', ',');
+  const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const rows = [['Con', 'Verwendungszweck', 'Name', 'Betrag', 'Bezahlt am', 'Zurückgezahlt am', 'Zurückgezahlt'],
+    ...results.map(r => [r.con_name, r.ref, r.name, money(r.amount), whenText(r.paid_ms, 'Europe/Berlin'),
+      r.refund_ms ? whenText(r.refund_ms, 'Europe/Berlin') : '', r.refund_ms ? money(r.refund_amount ?? r.amount) : ''])];
+  const name = results[0].con_name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-+|-+$/g, '') || 'con';
+  return json({ filename: 'zahlungen-' + name + '.csv', csv: '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n') + '\r\n' });
+}
+
+export async function paymentDelete(env: Env, b: Record<string, unknown>) {
+  if (!isDeleteWord(b.confirm)) throw new ApiError(400, 'Zur Bestätigung bitte LÖSCHEN eintippen.');
+  const r = await env.DB.prepare('DELETE FROM payment_records WHERE con_id = ?').bind(String(b.conId ?? '')).run();
+  return json({ ok: true, deleted: r.meta.changes });
+}

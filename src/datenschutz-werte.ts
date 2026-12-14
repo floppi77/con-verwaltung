@@ -56,7 +56,7 @@ export async function privacyValues(env: Env, con: ConRow, s: RegSettings, L: La
     'Einladungs-Erinnerungen': reminders === 1 ? T(' (je Con höchstens eine Erinnerung, solange die Anmeldung nur für Eingeladene offen ist)')
       : reminders > 1 ? T(' (je Con höchstens {*} Erinnerungen, solange die Anmeldung nur für Eingeladene offen ist)', reminders) : '',
     'Mail-Anbieter': mailer,
-    'Löschung Archiv': inst.archiveMonths ? ' ' + T(inst.archiveMonths === 1 ? 'Die ganze Con mit allen Daten wird einen Monat nach dem Archivieren automatisch gelöscht.' : 'Die ganze Con mit allen Daten wird {*} Monate nach dem Archivieren automatisch gelöscht.', ...(inst.archiveMonths === 1 ? [] : [inst.archiveMonths])) : '',
+    'Löschung Archiv': inst.archiveMonths ? ' ' + T(inst.archiveMonths === 1 ? 'Die ganze Con wird einen Monat nach dem Archivieren automatisch gelöscht; nur Zahlungsunterlagen bleiben erhalten.' : 'Die ganze Con wird {*} Monate nach dem Archivieren automatisch gelöscht; nur Zahlungsunterlagen bleiben erhalten.', ...(inst.archiveMonths === 1 ? [] : [inst.archiveMonths])) : '',
     'Löschung Protokoll': T('nach {*} Monaten', auditMonths),
     'Stand': stand ? T('Stand: {*}', (L === 'en' ? MON_EN : MON)[Number(stand.slice(5, 7)) - 1] + ' ' + stand.slice(0, 4)) : '',
   };

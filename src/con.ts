@@ -7,6 +7,7 @@ import { themeOf } from './theme';
 import { modulesOf } from './modulkatalog';
 import { isDemo } from './demo/demo-basis';
 import { touchAccount } from './module/konten/aktiv';
+import { keepPaymentsStmt } from './zahlungen';
 
 export interface ConRow {
   id: string; slug: string; name: string; subtitle: string; first_day: string; last_day: string;
@@ -181,6 +182,7 @@ export function deleteAtMs(c: Pick<ConRow, 'status'> & { archived_ms?: number | 
  *  Wer zu künftigen Cons eingeladen werden möchte, bleibt vorher mit Name und E-Mail in der Einladungsliste (invite_contacts). */
 export function deleteConStmts(env: Env, id: string): D1PreparedStatement[] {
   return [
+    keepPaymentsStmt(env, id), // Zahlungsunterlagen überleben das Löschen der Con
     env.DB.prepare(`INSERT INTO invite_contacts (email, first_name, last_name, nickname, source_con, consent_ms, updated_ms)
         SELECT r.email, COALESCE(p.first_name, ''), COALESCE(p.last_name, ''), COALESCE(p.nickname, ''), c.name, MAX(r.consent_ms), ?2
         FROM registrations r JOIN cons c ON c.id = r.con_id LEFT JOIN registrants p ON p.registration_id = r.id AND p.sort = 0
@@ -192,6 +194,7 @@ export function deleteConStmts(env: Env, id: string): D1PreparedStatement[] {
     env.DB.prepare('DELETE FROM mailings WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM registrants WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM registrations WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM reg_guard WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM lodgings WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM lodging_types WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM reg_settings WHERE con_id = ?').bind(id),

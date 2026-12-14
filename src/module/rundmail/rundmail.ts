@@ -9,6 +9,7 @@ import { type Kind, checkTexts, conVals, euroL, fillText, paymentBlock, paymentI
 import { randomToken, sha256Hex } from '../../crypto';
 import type { RegSettings } from '../anmeldung/registration';
 import { kickAccess } from '../konten/accounts';
+import { openAmount } from '../anmeldung/signup';
 import { capacityWarnings } from '../anmeldung/regadmin';
 import { defaultLang, keep, mailT, type Lang } from '../../i18n/i18n';
 import { modulesOf } from '../../modulkatalog';
@@ -32,16 +33,16 @@ export const AUDIENCES = {
 export const DECISIONS = { zusage: 'Zusage mit Zahlungsaufforderung', warteliste: 'Warteliste (Absage)' } as const;
 type Audience = keyof typeof AUDIENCES | keyof typeof DECISIONS;
 
-interface Reg { id: string; email: string; status: string; ref_no: number; amount: number; amount_override: number | null; paid_ms: number | null; helper?: number }
+interface Reg { id: string; email: string; status: string; ref_no: number; amount: number; amount_override: number | null; paid_ms: number | null; paid_amount: number | null; helper?: number }
 const inAudience = (r: Reg, a: Audience) =>
   a === 'confirmed' || a === 'zusage' ? r.status === 'confirmed'
   : a === 'waitlist' || a === 'warteliste' ? r.status === 'waitlist'
   : a === 'pending' ? r.status === 'pending'
   : a === 'all' ? r.status === 'confirmed' || r.status === 'waitlist'
-  : r.status === 'confirmed' && !r.paid_ms && (r.amount_override ?? r.amount) > 0;
+  : r.status === 'confirmed' && openAmount(r) > 0;
 const kindOf = (a: Audience): Kind => a === 'zusage' ? 'zusage' : a === 'warteliste' ? 'warteliste' : 'rundmail';
 const regsOf = async (env: Env, con: ConRow) =>
-  (await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, helper FROM registrations WHERE con_id = ? AND status IN ('confirmed', 'waitlist', 'pending')").bind(con.id).all<Reg>()).results;
+  (await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, paid_amount, helper FROM registrations WHERE con_id = ? AND status IN ('confirmed', 'waitlist', 'pending')").bind(con.id).all<Reg>()).results;
 
 /** Orga: Empfängerzahlen je Auswahl, Versandlage, bisherige Rundmails mit Fortschritt. */
 export async function mailingOverview(req: Request, env: Env, con: ConRow) {
@@ -137,7 +138,7 @@ export async function decide(req: Request, env: Env, con: ConRow) {
   const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(String))] : [];
   if (!ids.length) fail(400, 'Bitte mindestens eine Anmeldung auswählen.');
   if (ids.length > MAX_RECIPIENTS) fail(400, 'Höchstens ' + MAX_RECIPIENTS + ' auf einmal.');
-  const all = await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, helper FROM registrations WHERE con_id = ? AND status NOT IN ('purged')").bind(con.id).all<Reg>();
+  const all = await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, paid_amount, helper FROM registrations WHERE con_id = ? AND status NOT IN ('purged')").bind(con.id).all<Reg>();
   const byId = new Map(all.results.map(r => [r.id, r]));
   const allowed = decision === 'zusage' ? ['pending', 'waitlist', 'ghost'] : ['pending'];
   const regs = ids.map(id => byId.get(id)).filter((r): r is Reg => !!r && allowed.includes(r.status));
@@ -175,7 +176,7 @@ export async function regMail(req: Request, env: Env, con: ConRow, id: string) {
   if (!(await mailCfg(env))) throw new ApiError(409, 'Der E-Mail-Versand ist noch nicht eingerichtet.', { noMail: true });
   const b = await readBody(req), subject = line(b.subject, 120, 'einen Betreff'), body = multiline(b.body, 8000);
   if (!body.trim()) fail(400, 'Bitte einen Text schreiben.');
-  const reg = await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, helper FROM registrations WHERE id = ? AND con_id = ? AND status != 'purged'").bind(id, con.id).first<Reg>();
+  const reg = await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, paid_amount, helper FROM registrations WHERE id = ? AND con_id = ? AND status != 'purged'").bind(id, con.id).first<Reg>();
   if (!reg) return fail(404, 'Diese Anmeldung gibt es nicht mehr.');
   const people = (await env.DB.prepare('SELECT first_name, last_name, email FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<{ first_name: string; last_name: string; email: string | null }>()).results;
   const to = String(b.to ?? reg.email).trim().toLowerCase();
@@ -202,7 +203,7 @@ async function mainNames(env: Env, con: ConRow) {
   return new Map(results.map(r => [r.registration_id, r]));
 }
 export const valsOf = (r: Reg, s: RegSettings, n?: { first_name: string; last_name: string }, L: Lang = 'de') =>
-  ({ Vorname: n?.first_name || '', Nachname: n?.last_name || '', Nummer: refNo(s, r.ref_no), Betrag: euroL(r.amount_override ?? r.amount, L), Zahlung: paymentBlock(r, refNo(s, r.ref_no), s, c => euroL(c, L), L) });
+  ({ Vorname: n?.first_name || '', Nachname: n?.last_name || '', Nummer: refNo(s, r.ref_no), Betrag: euroL(r.paid_ms && openAmount(r) > 0 ? openAmount(r) : r.amount_override ?? r.amount, L), Zahlung: paymentBlock(r, refNo(s, r.ref_no), s, c => euroL(c, L), L) });
 /** Fußzeile (deutsch; wird beim Versand in die Sprache der Instanz übersetzt – der Text der Orga davor ist mit keep geschützt) */
 const footer = (con: ConRow, origin: string) => '\n\n—\n' + keep(con.name) + '\nDu bekommst diese Mail, weil du dich für ' + keep(con.name) + ' angemeldet hast. Deine Anmeldung ansehen oder ändern: über deinen persönlichen Link (aus der Mail mit der Zusage) oder auf der Anmeldeseite mit „Link neu schicken“ (' + origin + '/c/' + con.slug + '/anmeldung).';
 
@@ -225,7 +226,7 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
       if (!mailings.has(r.mailing_id)) mailings.set(r.mailing_id, await env.DB.prepare('SELECT subject, body, audience, origin FROM mailings WHERE id = ?').bind(r.mailing_id).first());
       if (!cons.has(r.con_id)) cons.set(r.con_id, await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(r.con_id).first<ConRow>());
       const m = mailings.get(r.mailing_id), con = cons.get(r.con_id);
-      const reg = await env.DB.prepare('SELECT id, email, status, ref_no, amount, amount_override, paid_ms, helper FROM registrations WHERE id = ?').bind(r.registration_id).first<Reg>();
+      const reg = await env.DB.prepare('SELECT id, email, status, ref_no, amount, amount_override, paid_ms, paid_amount, helper FROM registrations WHERE id = ?').bind(r.registration_id).first<Reg>();
       if (!m || !con || !reg || !inAudience(reg, m.audience)) { await done('skipped'); res.skipped++; continue; }
       if ((await mailBudget(env)) <= 0) { await done('queued'); break; }
       const s = await loadRegSettings(env, con);

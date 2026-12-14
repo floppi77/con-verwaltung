@@ -10,7 +10,7 @@ import { mailBudget, mailCfg, sendMail } from '../../mail';
 import { datePlus, whenText } from '../../tz';
 import { cents, euro, loadRegSettings, mealRule, registrationCost, tariffEffect } from './registration';
 import { cancelText, euroL, withTexts } from '../../textvars';
-import { cancelFreeNow, cancelPolicy, refundOf } from './signup';
+import { cancelFreeNow, cancelPolicy, openAmount, refundOf } from './signup';
 import { modulesOf, paidOk } from '../../modulkatalog';
 import { defaultLang, keep } from '../../i18n/i18n';
 
@@ -61,7 +61,9 @@ export async function regList(req: Request, env: Env, con: ConRow) {
   const registrations = d.regs.map(r => ({
     id: r.id, ref: refOf(s.refPrefix, r.ref_no), refNo: r.ref_no, email: r.email, status: r.status, statusMs: r.status_ms, createdMs: r.created_ms, updatedMs: r.updated_ms,
     note: r.note, orgaNote: r.orga_note, amount: r.amount_override ?? r.amount, amountCalc: r.amount, amountOverride: r.amount_override,
-    paidMs: r.paid_ms, paidAmount: r.paid_amount, inviteOk: !!r.invite_ok, helper: !!r.helper, invited: !!r.invite_id, persons: (byReg.get(r.id) || []).map(person),
+    paidMs: r.paid_ms, paidAmount: r.paid_amount,
+    // bezahlt und seitdem teurer bzw. billiger geworden
+    open: r.paid_ms ? openAmount(r) : 0, over: r.paid_ms && r.paid_amount !== null ? Math.max(0, r.paid_amount - (r.amount_override ?? r.amount)) : 0, inviteOk: !!r.invite_ok, helper: !!r.helper, invited: !!r.invite_id, persons: (byReg.get(r.id) || []).map(person),
     accessMs: r.access_sent_ms && r.access_sent_ms > 1 ? r.access_sent_ms : null, accessLegacy: r.access_sent_ms === 1,
     // storniert und bezahlt: Rückzahlung fällig (vor der Frist), nicht garantiert (danach), offen (keine Regel) oder erledigt
     refund: refundOf(r),
@@ -98,7 +100,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
         d: conf.filter(p => p.stay === 'night' && p.gender === 'd').length, unknown: conf.filter(p => p.stay === 'night' && !p.gender).length },
       smokers: conf.filter(p => p.stay === 'night' && p.smoker === 'ja').length,
       checkedIn: conf.filter(p => p.checked_in_ms).length,
-      money: { due, paid, open: due - paid, openCount: confRegs.filter(x => !x.paid_ms && (x.amount_override ?? x.amount) > 0).length },
+      money: { due, paid, open: confRegs.reduce((a, x) => a + openAmount(x), 0), openCount: confRegs.filter(x => openAmount(x) > 0).length },
       helpers: d.pers.filter(p => statusOf.get(p.registration_id) === 'confirmed' && d.regs.find(x => x.id === p.registration_id)?.helper).length,
       allergies: conf.filter(p => p.allergies.trim()).length,
     },
@@ -114,7 +116,8 @@ async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string) {
   if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
   const s = await withTexts(env, con, await loadRegSettings(env, con), origin, reg.ref_no), token = randomToken();
   // eigener Mail-Link: der Link auf dem Gerät der Anmeldung bleibt gültig
-  await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
+  const hash = await sha256Hex(token), before = (await env.DB.prepare('SELECT mail_token_hash AS h FROM registrations WHERE id = ?').bind(reg.id).first<{ h: string | null }>())?.h ?? null;
+  await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(hash, reg.id).run();
   const first = (await env.DB.prepare('SELECT first_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string }>())?.first_name || '';
   const amount = reg.amount_override ?? reg.amount, ref = refOf(s.refPrefix, reg.ref_no);
   // Von der Orga ausgelöst: Sprache der Instanz; feste Sätze werden beim Versand übersetzt, keep(…) bleibt
@@ -123,7 +126,12 @@ async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string) {
     (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : '') +
     (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + '\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + keep(s.paymentText) : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
     '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';
-  try { await sendMail(env, reg.email, 'Du bist dabei – ' + cn, body, L); return true; } catch (e) { console.error('mail', e); return false; }
+  try { await sendMail(env, reg.email, 'Du bist dabei – ' + cn, body, L); return true; }
+  catch (e) {
+    console.error('mail', e); // keine Mail: der Link aus der letzten Mail gilt weiter
+    await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ? AND mail_token_hash = ?').bind(before, reg.id, hash).run();
+    return false;
+  }
 }
 
 /** Orga ändert eine Anmeldung: Status, bezahlt, Betrag, Bemerkung. Nachrücken nur hier – nie automatisch. */
@@ -151,7 +159,8 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
   else if (b.amountOverride !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(b.amountOverride === null || b.amountOverride === '' ? null : cents(b.amountOverride, 'Betrag'), reg.id));
   if (b.paid !== undefined) {
     const amt = b.paidAmount === undefined || b.paidAmount === null || b.paidAmount === '' ? null : cents(b.paidAmount, 'Bezahlter Betrag');
-    stmts.push(b.paid ? env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ? WHERE id = ?').bind(reg.paid_ms || now, amt, reg.id)
+    // Ohne genannten Betrag: der schon gespeicherte, sonst der jetzige Betrag („settle“ = Nachzahlung erhalten: jetziger Betrag)
+    stmts.push(b.paid ? env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = COALESCE(?, ' + (b.settle === true ? '' : 'paid_amount, ') + 'amount_override, amount) WHERE id = ?').bind(reg.paid_ms || now, amt, reg.id)
       : env.DB.prepare('UPDATE registrations SET paid_ms = NULL, paid_amount = NULL WHERE id = ?').bind(reg.id));
   }
   // Rückzahlung nach Stornierung vermerken (überweisen muss die Orga selbst)
@@ -585,7 +594,7 @@ export async function regCsv(req: Request, env: Env, con: ConRow) {
     rows.push([refOf(s.refPrefix, r.ref_no), ST[r.status] || r.status, whenText(r.created_ms, con.time_zone), p.first_name, p.last_name, p.nickname, p.email || (first ? r.email : ''),
       p.stay === 'night' ? 'Übernachtung' : 'Tagesgast', JSON.parse(p.days).join(', '), p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
       p.meals ? 'ja' : 'nein', DI[p.diet] ?? p.diet, p.allergies, p.roommate_wish, GENDER[p.gender] || '', SMOKER[p.smoker] || '', ...(s.tariffs?.length || d.pers.some(p => p.tariff_id) ? [p.tariff_id ? (s.tariffs || []).find(t => t.id === p.tariff_id)?.label || '(gelöschter Tarif)' : ''] : []), ...qSlots.map(x => { const v = (JSON.parse(p.meal_answers || '{}') as Record<string, boolean>)[x.id]; return v === true ? 'ja' : v === false ? 'nein' : ''; }), p.minor ? 'ja' : '', p.guardian, r.helper ? 'ja' : '',
-      first ? ((r.amount_override ?? r.amount) / 100).toFixed(2).replace('.', ',') : '', first ? (r.paid_ms ? 'ja' : 'nein') : '', first ? r.note : '', first ? r.orga_note : '', first ? (r.invite_ok ? 'ja' : 'nein') : '']);
+      first ? ((r.amount_override ?? r.amount) / 100).toFixed(2).replace('.', ',') : '', first ? (r.paid_ms ? (openAmount(r) ? 'teilweise' : 'ja') : 'nein') : '', first ? r.note : '', first ? r.orga_note : '', first ? (r.invite_ok ? 'ja' : 'nein') : '']);
   }
   const csv = '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n') + '\r\n';
   return new Response(csv, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="anmeldungen-' + con.slug + '.csv"', 'cache-control': 'no-store' } });

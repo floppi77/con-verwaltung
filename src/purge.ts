@@ -7,6 +7,7 @@ import { isDemo } from './demo/demo-basis';
 import { logSystem } from './module/protokoll/protokoll';
 import { isDeleteWord } from './rules';
 import { captureSafe } from './kennzahlen';
+import { keepPaymentsStmt } from './zahlungen';
 
 /**
  * Datenschutz nach der Con (nur Admin; vor dem Ende auch möglich, z. B. für Test- oder importierte Daten – die Oberfläche warnt dann):
@@ -61,6 +62,8 @@ export async function purgeOverview(req: Request, env: Env, old: ConRow) {
     auto: Object.fromEntries(STEPS.map(k => [k, auto[k] ? { days: auto[k], atMs: endMs + auto[k] * DAY } : null])),
     regs: {
       purgedMs: s.purgedMs || 0,
+      // bezahlte Anmeldungen bzw. schon festgehaltene Zahlungen: bleiben unter Einstellungen › Zahlungsunterlagen
+      payments: await n('SELECT COUNT(*) AS n FROM (SELECT id FROM registrations WHERE con_id = ?1 AND paid_ms IS NOT NULL AND COALESCE(paid_amount, amount_override, amount) > 0 UNION SELECT id FROM payment_records WHERE con_id = ?1)'),
       total: await n('SELECT COUNT(*) AS n FROM registrations WHERE con_id = ?'),
       open: await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND status != 'purged'"),
       keep: await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')"),
@@ -101,6 +104,7 @@ async function doRegistrations(env: Env, con: ConRow) {
   const keep = "invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')";
   const s = await loadRegSettings(env, con);
   await env.DB.batch([
+    keepPaymentsStmt(env, con.id), // Zahlungsunterlagen zuerst festhalten (Name, Betrag, Verwendungszweck, Datum)
     env.DB.prepare('DELETE FROM mailing_recipients WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM mailings WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM invites WHERE con_id = ?').bind(con.id),

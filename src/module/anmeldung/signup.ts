@@ -8,7 +8,7 @@ import { identifyCore, sessionFor } from '../pinnwand/people';
 import { boardNameOf, nameModeOf } from '../../names';
 import { NICK_MAX, isDeleteWord, line, multiline } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
-import { checkLock, clientIp, recordFail } from '../../lock';
+import { attempt, checkLock, clientIp, recordFail } from '../../lock';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 import { whenText, zonedMs } from '../../tz';
 import { type Lang, keep, langOf, tf } from '../../i18n/i18n';
@@ -59,6 +59,14 @@ export function refundOf(r: { status: string; paid_ms: number | null; paid_amoun
   if (r.status !== 'cancelled' || !r.paid_ms || paid <= 0) return null;
   const state: RefundState = r.refund_ms ? 'done' : r.cancel_free === 1 ? 'due' : r.cancel_free === 0 ? 'late' : 'open';
   return { state, paid, amount: r.refund_amount ?? null, ms: r.refund_ms ?? null };
+}
+/**
+ * Noch offener Betrag (Cent): ohne Zahlung der ganze Betrag; nach einer Zahlung der Rest, falls die Anmeldung seitdem
+ * teurer wurde (Person dazu, anderer Tarif). Ohne festgehaltenen Zahlbetrag (Altbestand, Testdaten) gilt „alles bezahlt“.
+ */
+export function openAmount(r: { paid_ms: number | null; paid_amount?: number | null; amount: number; amount_override: number | null }) {
+  const amount = r.amount_override ?? r.amount;
+  return r.paid_ms ? Math.max(0, amount - (r.paid_amount ?? amount)) : amount;
 }
 /** Satz für Teilnehmende (Meine Anmeldung, Mail) – zur Rückzahlung nach dem Stornieren. */
 export function refundText(rf: NonNullable<ReturnType<typeof refundOf>>, pol: ReturnType<typeof cancelPolicy>) {
@@ -268,6 +276,26 @@ const OVERBOOKED_MSG = 'Es tut uns leid: Die Con ist ausgebucht, und auch die Wa
 /** Plätze automatisch: Ist auch die Warteliste voll (bzw. gibt es keine), geht keine Anmeldung mehr. */
 const waitlistFull = (s: RegSettings, use: Usage, add = 0) => s.maxWaitlist !== null && use.waiting + add > s.maxWaitlist;
 
+/**
+ * Plätze prüfen und speichern wie ein Schritt: run liest die Belegung und speichert zusammen mit den guard-Anweisungen.
+ * Hat inzwischen eine andere Anmeldung derselben Con gespeichert, scheitert das Speichern am Schlüssel von reg_guard –
+ * dann läuft run noch einmal mit dem neuen Stand.
+ */
+async function guarded<T>(env: Env, con: ConRow, run: (guard: D1PreparedStatement[]) => Promise<T>): Promise<T> {
+  for (let round = 1; ; round++) {
+    const n = (await env.DB.prepare('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM reg_guard WHERE con_id = ?').bind(con.id).first<{ n: number }>())!.n;
+    try {
+      return await run([env.DB.prepare('INSERT INTO reg_guard (con_id, seq) VALUES (?, ?)').bind(con.id, n),
+        // alte Nummern lange behalten: Wer noch mit einem veralteten Stand rechnet, muss an seiner Nummer scheitern
+        env.DB.prepare('DELETE FROM reg_guard WHERE con_id = ? AND seq < ?').bind(con.id, n - 1000)]);
+    } catch (e) {
+      if (!/reg_guard/.test(String((e as Error)?.message))) throw e;
+      if (round >= 40) fail(503, 'Gerade melden sich sehr viele gleichzeitig an. Bitte noch einmal auf „Anmelden“ tippen.');
+      await new Promise(r => setTimeout(r, Math.random() * Math.min(200, 15 * round)));
+    }
+  }
+}
+
 /* ---------- Kosten und Ansicht ---------- */
 const costOf = (s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) => {
   const lines = persons.map(p => personCost(s, types, p));
@@ -319,6 +347,8 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string) {
     // Stornoregel: Text, ob gerade noch kostenlos; nach dem Stornieren: was mit dem Geld passiert
     cancelPolicy: (p => p ? { text: p.text, untilText: p.untilText, free: Date.now() <= p.untilMs, note: p.note } : null)(cancelPolicy(s, con)),
     paidAmount: reg.paid_ms ? reg.paid_amount ?? amount : 0,
+    // bezahlt, seitdem teurer geworden: Rest nachzahlen
+    openAmount: reg.paid_ms && s.payment !== false && reg.status === 'confirmed' ? openAmount(reg) : 0,
     refund: (rf => rf ? { state: rf.state, text: refundText(rf, cancelPolicy(s, con)) } : null)(refundOf(reg)),
     canEdit: reg.status !== 'cancelled' && Date.now() < w.editUntil, editUntilMs: w.editUntil, editUntilText: whenText(w.editUntil, con.time_zone),
   };
@@ -337,7 +367,11 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
     [p.stay === 'night' ? p.typeName : tf('Tagesgast', L), p.stay === 'night' ? tf(p.days.length === 1 ? '{*} Nacht' : '{*} Nächte', L, p.days.length) : p.days.map(day).join(', '),
       p.meals ? tf('mit Essen', L) : '', DIET[p.diet] ? tf(DIET[p.diet], L) : '', p.minor ? tf('unter 18 – Aufsicht: {*}', L, p.guardian) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
   const pol = v.cancelPolicy ? 'Stornierung bis ' + v.cancelPolicy.untilText + ' kostenfrei.' + (v.cancelPolicy.note ? '\n' + keep(v.cancelPolicy.note) : '') : '';
-  const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\nBetrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + keep(v.paymentText) : '') +
+  // schon (teilweise) gezahlt: statt der ganzen Summe nur den Rest verlangen
+  const dueLines = !v.paid ? 'Betrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + keep(v.paymentText) : '')
+    : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + keep(v.paymentText) : '')
+    : 'Betrag: ' + v.amountText + '\nDeine Zahlung ist schon bei uns eingegangen – danke!';
+  const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\n' + dueLines +
     (pol ? '\n\n' + pol : '') : '';
   if (kind === 'storniert') {
     const body = 'Hallo ' + keep(v.persons[0].firstName) + ',\n\ndeine Anmeldung ' + v.ref + ' für ' + cn + ' ist storniert. Dein Platz ist wieder frei.' +
@@ -404,7 +438,7 @@ export async function signup(req: Request, env: Env, con: ConRow) {
     if (!inv) fail(403, inviteOnlyMsg(s, con), { inviteOnly: true });
     if (inv!.used) fail(409, 'Mit dieser Einladung hat sich schon jemand angemeldet. Deine Anmeldung ändern: über den Link in deiner Bestätigung – oder lass ihn dir unten neu schicken.', { inviteUsed: true });
   }
-  const invite = inv && !inv.used ? inv : null;
+  let invite = inv && !inv.used ? inv : null;
   const ipKey = 'reg-ip:' + con.id + ':' + clientIp(req);
   if (!orga) { await checkLock(env, ipKey, 'Zu viele Anmeldungen von diesem Gerät. Bitte später noch einmal versuchen.'); }
   const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
@@ -414,27 +448,39 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   await checkWishes(env, f.persons);
   const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, f.email).first();
   if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern – oder lass dir den Link neu schicken.', { exists: true });
-  if (!orga) await recordFail(env, ipKey, 10, 3600e3);
+  if (!orga) await attempt(env, ipKey, 10, 3600e3, 'Zu viele Anmeldungen von diesem Gerät. Bitte später noch einmal versuchen.');
   // Plätze vergibt die Orga: erst „eingegangen“, Zusage oder Warteliste kommt später per Mail; sonst sofort angemeldet,
   // wenn voll auf die Warteliste – und ist auch die voll (oder gibt es keine), geht keine Anmeldung mehr (die Orga darf trotzdem eintragen)
-  const use = await usage(env, con);
-  const status = s.admission === 'orga' ? 'pending' : fits(s, types, use, f.persons) ? 'confirmed' : 'waitlist';
-  if (status === 'waitlist' && !orga && waitlistFull(s, use, f.persons.length)) fail(409, OVERBOOKED_MSG, { overbooked: true });
-  const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), amount = costOf(s, types, f.persons).total, pids = f.persons.map(() => crypto.randomUUID());
-  // Über eine Helfer-Einladung angemeldet: kostenlos (gilt nur mit dem Einladungslink dieser Con, nur für eine Anmeldung)
-  const helper = !!invite?.helper;
-  await env.DB.batch([
-    env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, amount_override, invite_id)
-                    SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11, ?12 FROM registrations WHERE con_id = ?2`)
-      .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, helper ? 0 : null, invite?.id ?? null),
-    ...f.persons.map((p, i) => insertPerson(env, con, id, i, p, { id: pids[i] })),
-    ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
-  ]);
+  const { id, token, status, amount, helper, ref } = await guarded(env, con, async guard => {
+    // inzwischen kann jemand anderes gespeichert haben: Adresse, Einladung und Plätze mit dem neuen Stand prüfen
+    if (await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, f.email).first())
+      fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern – oder lass dir den Link neu schicken.', { exists: true });
+    if (invite && (await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE invite_id = ? AND status NOT IN ('cancelled', 'purged')").bind(invite.id).first())) {
+      if (!orga && inviteOnly(s, con)) fail(409, 'Mit dieser Einladung hat sich schon jemand angemeldet. Deine Anmeldung ändern: über den Link in deiner Bestätigung – oder lass ihn dir unten neu schicken.', { inviteUsed: true });
+      invite = null; // offene Anmeldung: ohne die schon benutzte Einladung (kein zweites Mal kostenlos)
+    }
+    const use = await usage(env, con);
+    const status = s.admission === 'orga' ? 'pending' : fits(s, types, use, f.persons) ? 'confirmed' : 'waitlist';
+    if (status === 'waitlist' && !orga && waitlistFull(s, use, f.persons.length)) fail(409, OVERBOOKED_MSG, { overbooked: true });
+    const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), amount = costOf(s, types, f.persons).total, pids = f.persons.map(() => crypto.randomUUID());
+    // Über eine Helfer-Einladung angemeldet: kostenlos (gilt nur mit dem Einladungslink dieser Con, nur für eine Anmeldung)
+    const helper = !!invite?.helper;
+    await env.DB.batch([
+      ...guard,
+      env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, amount_override, invite_id)
+                      SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11, ?12 FROM registrations WHERE con_id = ?2`)
+        .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, helper ? 0 : null, invite?.id ?? null),
+      ...f.persons.map((p, i) => insertPerson(env, con, id, i, p, { id: pids[i] })),
+      ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
+    ]);
+    const row = (await env.DB.prepare('SELECT ref_no FROM registrations WHERE id = ?').bind(id).first<{ ref_no: number }>())!;
+    return { id, token, status, amount, helper, ref: refText(s, row.ref_no) };
+  });
   const reg = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(id).first<RegRow>())!;
   const mailReady = !!(await mailCfg(env));
   later(env, confirmMail(env, con, reg, token, new URL(req.url).origin, 'neu', await langOf(req, env)));
   if (status === 'confirmed' && (amount === 0 || helper)) await kickAccess(env, new URL(req.url).origin); // kostenlos: Zugang gleich
-  return json({ ok: true, token, status, ref: refText(s, reg.ref_no), mailReady }, 201);
+  return json({ ok: true, token, status, ref, mailReady }, 201);
 }
 /** Wunsch-Benutzernamen: noch frei? (Vergeben wird erst beim Anlegen des Kontos – ist er bis dahin weg, gibt es den Vorschlag.) */
 async function checkWishes(env: Env, persons: PersonIn[]) {
@@ -451,7 +497,7 @@ export async function usernameCheck(req: Request, env: Env, con: ConRow, url: UR
   if (!modulesOf(con).konten) fail(404, 'Bei dieser Con gibt es keine Teilnehmer-Konten.');
   const ipKey = 'name-check:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte kurz warten.');
-  await recordFail(env, ipKey, 120, 600e3); // höchstens 120 Prüfungen in 10 Minuten je Gerät
+  await attempt(env, ipKey, 120, 600e3, 'Zu viele Anfragen. Bitte kurz warten.'); // höchstens 120 Prüfungen in 10 Minuten je Gerät
   const u = String(url.searchParams.get('u') ?? '').trim().toLowerCase();
   if (!/^[a-z0-9äöüß._-]{3,32}$/.test(u)) return json({ ok: false, error: '3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich' });
   return json({ ok: true, free: await usernameFree(env, u) });
@@ -499,9 +545,6 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged') AND id != ?").bind(con.id, f.email, reg.id).first();
     if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine andere Anmeldung.');
   }
-  // Bestätigte Anmeldung: Platz und Betten müssen weiter reichen (ohne die eigene Belegung gerechnet)
-  if (reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), keepNights ? f.persons.filter(p => p.stay !== 'night') : f.persons))
-    fail(409, 'Dafür ist kein Platz mehr frei (Personenzahl oder Zimmerart). Bitte wende dich an die Orga.');
   await checkWishes(env, f.persons.filter(p => { const o = p.id ? byId.get(p.id) : undefined; return !o || (!o.account_id && (o.username_wish || '') !== (p.usernameWish || '')); }));
   applyMealAnswers(f.persons, await signupPolls(env, con, true), w.editUntil, new Map(old.map(o => [o.id, JSON.parse(o.meal_answers || '{}') as Record<string, boolean>])), cookSettings(con));
   const pids = f.persons.map(p => (p.id && byId.has(p.id) ? p.id : crypto.randomUUID()));
@@ -509,20 +552,26 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
   const keptIds = new Set(f.persons.map(p => p.id).filter(Boolean));
   const gone = old.filter(o => !keptIds.has(o.id) && o.person_id).map(o => o.person_id!);
-  await env.DB.batch([
-    ...gone.flatMap(pid => [env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ? AND person_id IN (SELECT id FROM people WHERE account_id IS NOT NULL)').bind(pid),
-      env.DB.prepare("UPDATE people SET account_id = '-' WHERE id = ? AND account_id IS NOT NULL").bind(pid)]),
-    env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
-    ...f.persons.map((p, i) => {
-      const o = p.id ? byId.get(p.id) : undefined;
-      // Zugewiesenes Zimmer bleibt, solange die Zimmerart gleich bleibt; die Pinnwand-Verknüpfung bleibt immer
-      return insertPerson(env, con, reg.id, i, p, { id: pids[i], lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null });
-    }),
-    env.DB.prepare('UPDATE registrations SET email = ?, note = ?, invite_ok = ?, amount = ?, updated_ms = ? WHERE id = ?').bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, reg.id),
-    // entfernte Personen: ihre Koch-/Bestelleinträge weg; übrige nach den Regeln der Essensfrage
-    ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
-    ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
-  ]);
+  await guarded(env, con, async guard => {
+    // Bestätigte Anmeldung: Platz und Betten müssen weiter reichen (ohne die eigene Belegung gerechnet)
+    if (reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), keepNights ? f.persons.filter(p => p.stay !== 'night') : f.persons))
+      fail(409, 'Dafür ist kein Platz mehr frei (Personenzahl oder Zimmerart). Bitte wende dich an die Orga.');
+    await env.DB.batch([
+      ...guard,
+      ...gone.flatMap(pid => [env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ? AND person_id IN (SELECT id FROM people WHERE account_id IS NOT NULL)').bind(pid),
+        env.DB.prepare("UPDATE people SET account_id = '-' WHERE id = ? AND account_id IS NOT NULL").bind(pid)]),
+      env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
+      ...f.persons.map((p, i) => {
+        const o = p.id ? byId.get(p.id) : undefined;
+        // Zugewiesenes Zimmer bleibt, solange die Zimmerart gleich bleibt; die Pinnwand-Verknüpfung bleibt immer
+        return insertPerson(env, con, reg.id, i, p, { id: pids[i], lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null });
+      }),
+      env.DB.prepare('UPDATE registrations SET email = ?, note = ?, invite_ok = ?, amount = ?, updated_ms = ? WHERE id = ?').bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, reg.id),
+      // entfernte Personen: ihre Koch-/Bestelleinträge weg; übrige nach den Regeln der Essensfrage
+      ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
+      ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
+    ]);
+  });
   const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
   return json(await view(env, con, fresh, new URL(req.url).origin));
 }
@@ -568,13 +617,16 @@ export async function resendLink(req: Request, env: Env, con: ConRow, url: URL) 
   if (!EMAIL.test(email)) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
   const ipKey = 'reg-link:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
-  await recordFail(env, ipKey, 5, 3600e3);
+  await attempt(env, ipKey, 5, 3600e3, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   const done = json({ ok: true, message: 'Falls es mit dieser E-Mail-Adresse eine Anmeldung gibt, kommt gleich ein neuer Link. Der bisherige Link gilt dann nicht mehr.' });
   const reg = await env.DB.prepare("SELECT * FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, email).first<RegRow>();
   if (!reg || !(await mailCfg(env))) return done;
-  const token = randomToken();
-  await env.DB.prepare('UPDATE registrations SET token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
-  await later(env, confirmMail(env, con, reg, token, url.origin, 'link', await langOf(req, env)));
+  const token = randomToken(), hash = await sha256Hex(token), L = await langOf(req, env);
+  const before = (reg as RegRow & { token_hash: string }).token_hash;
+  await env.DB.prepare('UPDATE registrations SET token_hash = ? WHERE id = ?').bind(hash, reg.id).run();
+  // Geht keine Mail raus (Versand gestört, Tageskontingent aufgebraucht), gilt der bisherige Link weiter
+  const keepOld = () => env.DB.prepare('UPDATE registrations SET token_hash = ? WHERE id = ? AND token_hash = ?').bind(before, reg.id, hash).run();
+  await later(env, confirmMail(env, con, reg, token, url.origin, 'link', L).catch(e => { console.error('mail', e); return false; }).then(async ok => { if (!ok) await keepOld(); }));
   return done;
 }
 

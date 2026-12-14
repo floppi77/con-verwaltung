@@ -73,6 +73,7 @@ export async function deliver(cfg: MailCfg, secret: string, mail: Mail, o: { hel
   if (cfg.kind === 'appsscript') {
     const res = await f(cfg.url!, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: cfg.secret, to, subject, body: mail.body, ...(replyTo ? { replyTo } : {}) }), redirect: 'follow' });
     const txt = await res.text();
+    if (/"error"\s*:\s*"secret"/.test(txt)) throw new MailError('Der Schlüssel im Google-Skript passt nicht zu dem in der Con-Verwaltung. Unter E-Mail-Versand „Code kopieren“, ins Skript einfügen und neu bereitstellen, dann Testmail senden und speichern.');
     if (!res.ok || !/"ok"\s*:\s*true/.test(txt)) throw new MailError('Das Google-Skript hat nicht geantwortet wie erwartet. Web-App-URL und Bereitstellung („Zugriff: Jeder“) prüfen.');
     return;
   }

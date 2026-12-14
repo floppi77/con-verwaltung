@@ -3,12 +3,12 @@
  * ⚙️ Einstellungen › Impressum – über den eingerichteten Mailversand. Gespeichert wird nichts.
  * Ohne Empfangsadresse oder Mailversand gibt es kein Formular; dann gehören E-Mail und ein zweiter schneller
  * Kontaktweg (z. B. Telefon) direkt ins Impressum (darauf weisen Einstellung und Vorabprüfung hin).
- * Schutz vor Missbrauch: verstecktes Feld gegen Bots, je Adresse höchstens 3 Nachrichten pro Stunde, je Tag höchstens 30,
+ * Schutz vor Missbrauch: verstecktes Feld gegen Bots; Grenzen nach dem eingestellten Tagesmaximum für Mails (contactLimits);
  * und das Tageskontingent für Mails bleibt für Bestätigungen frei.
  */
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
-import { checkLock, clientIp, recordFail } from './lock';
+import { attempt, clientIp, giveBack } from './lock';
 import { isTestAddress, mailCfg, mailBudget, mailLeft, mailPerDay, mailReserve, sendMail } from './mail';
 import { impressumOff } from './impressum';
 import { isDemo } from './demo/demo-basis';
@@ -18,6 +18,10 @@ const fail = (status: number, msg: string): never => { throw new ApiError(status
 export const EMAIL_RE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[A-Za-z]{2,}$/;
 export const KONTAKT_MAX = 3000;
 const DEMO_CONTACT = 'kontakt@example.org';
+
+/** Grenzen des Formulars zum Tagesmaximum: je Anschluss und Stunde ein Zehntel (mind. 3), insgesamt je Tag ein Drittel (mind. 10).
+ *  Beim Standard von 90 Mails: 9 je Stunde, 30 am Tag. */
+export const contactLimits = (perDay: number) => ({ hour: Math.max(3, Math.floor(perDay / 10)), day: Math.max(10, Math.floor(perDay / 3)) });
 
 /** Gespeicherte Empfangsadresse ('' = keine). */
 export async function contactAddress(env: Env): Promise<string> {
@@ -53,17 +57,23 @@ export async function sendContact(req: Request, env: Env) {
   if (isDemo(env)) return json({ ok: true, demo: true }); // Demo: nichts verschicken, nichts speichern
   const ipKey = 'kontakt:' + clientIp(req), dayKey = 'kontakt-tag:' + new Date().toISOString().slice(0, 10);
   const busy = 'Gerade kommen zu viele Nachrichten an. Bitte später noch einmal versuchen oder die Kontaktangaben im Impressum nutzen.';
-  await checkLock(env, ipKey, busy); await checkLock(env, dayKey, busy);
+  const tooMany = 'Von diesem Anschluss kamen gerade schon mehrere Nachrichten. Bitte in einer Stunde noch einmal versuchen oder die Kontaktangaben im Impressum nutzen.';
   // Bestätigungen und PIN-Links haben Vorrang: das Formular nutzt nur, was über der Reserve liegt
-  if ((await mailLeft(env)) <= mailReserve(await mailPerDay(env))) fail(429, busy);
-  await recordFail(env, ipKey, 3, 60 * 60e3); await recordFail(env, dayKey, 30, 864e5);
+  const perDay = await mailPerDay(env), limit = contactLimits(perDay);
+  if ((await mailLeft(env)) <= mailReserve(perDay)) fail(429, busy);
+  // vor dem Versand zählen (gleichzeitige Anfragen); kommt keine Mail zustande, zählt der Versuch nicht
+  await attempt(env, ipKey, limit.hour, 60 * 60e3, tooMany);
+  await attempt(env, dayKey, limit.day, 864e5, busy);
+  const giveUp = async () => { await giveBack(env, ipKey, limit.hour); await giveBack(env, dayKey, limit.day); };
   const to = await contactAddress(env);
-  if (!isTestAddress(to) && (await mailBudget(env)) <= 0) fail(429, busy);
+  if (!isTestAddress(to) && (await mailBudget(env)) <= 0) { await giveUp(); fail(429, busy); }
   const origin = new URL(req.url).origin;
+  try {
   await sendMail(env, to, 'Kontaktformular: ' + keep(name),
     'Über das Kontaktformular unter dem Impressum (' + keep(origin + '/impressum') + ') kam diese Nachricht:\n\n' +
     'Name: ' + keep(name) + '\nE-Mail: ' + keep(email) + '\n\n' + keep(message) + '\n\n' +
     '— \nAntworten geht direkt an die Absenderin bzw. den Absender (Antwort-an). Die Con-Verwaltung speichert die Nachricht nicht.',
     await defaultLang(env), email);
+  } catch (e) { await giveUp(); throw e; }
   return json({ ok: true });
 }
