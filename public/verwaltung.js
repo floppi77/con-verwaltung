@@ -1616,6 +1616,9 @@ function secExport() {
 
 /* Einladungen (9d, nur Admin) */
 let inv = null, invErr = null, invLoading = null, invFrom = '', invScope = '', invLines = '', invResult = null, invHelper = false;
+/** Filter der Einladungsliste unter „Stand“ ('' = alle): sent, link, queued, registered, failed, skipped */
+let invStat = '';
+const INV_FILTER = { queued: x => x.status === 'queued' || x.status === 'sending', registered: x => x.registered };
 /** Prüfseite vor dem Versand: { what, count, example, send } – erst dort wird wirklich verschickt. */
 let invReview = null;
 const invDraft = { subject: T('Einladung: {Con}'), tpl: '',
@@ -1682,17 +1685,28 @@ function secInvites() {
         help('Verschickt werden höchstens ' + inv.perDay + ' Einladungen am Tag, in Portionen alle 20 Minuten – ' + inv.reserve + ' Mails am Tag bleiben für Bestätigungen und PIN-Links frei. Heute gehen noch ' + Math.max(0, inv.mailLeft - inv.reserve) + '.'),
       ] : help('Es gibt noch keine andere Con mit Anmeldungen, die einer Einladung zugestimmt haben.')),
     el('div', { class: 'card vw-sec' }, el('h3', { text: 'Stand' }),
-      el('div', { class: 'stat' }, el('span', { text: c.sent + ' verschickt' }), c.links ? el('span', { text: c.links + ' Links erzeugt' }) : null, c.queued ? el('span', { text: c.queued + ' warten' }) : null,
-        el('span', { text: c.registered + ' angemeldet' }), c.failed ? el('span', { text: c.failed + ' fehlgeschlagen' }) : null, c.skipped ? el('span', { text: c.skipped + ' übersprungen' }) : null),
+      el('div', { class: 'stat' }, [['sent', c.sent, c.sent + ' verschickt', true], ['link', c.links, c.links + ' Links erzeugt'], ['queued', c.queued, c.queued + ' warten'],
+        ['registered', c.registered, c.registered + ' angemeldet', true], ['failed', c.failed, c.failed + ' fehlgeschlagen'], ['skipped', c.skipped, c.skipped + ' übersprungen']]
+        .filter(([k, n, , always]) => n || always || invStat === k)
+        .map(([k, n, t]) => n || invStat === k ? statChip(t, invStat === k, () => { invStat = invStat === k ? '' : k; render(); }) : el('span', { text: t }))),
       c.queued ? el('div', null, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: async () => {
         try { const r = await api('orga/einladungen/senden', {}); toast(r.sent ? r.sent + ' weitere verschickt.' : 'Gerade nichts verschickt – heutige Grenze erreicht oder Versand läuft schon.', 5000); } catch (e) { toast(e.message, 6000); }
         loadInv(true); } }, 'Jetzt weiter verschicken')) : null,
-      inv.invites.length ? el('details', { class: 'more' }, el('summary', { text: 'Alle Einladungen (' + inv.invites.length + ')' }),
-        el('div', { class: 'persons' }, inv.invites.map(x => el('div', { class: 'per' },
+      (() => {
+        if (!inv.invites.length) return help('Noch keine Einladungen verschickt.');
+        const shown = invStat ? inv.invites.filter(INV_FILTER[invStat] || (x => x.status === invStat)) : inv.invites;
+        const when = ms => new Date(ms).toLocaleString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const rows = el('div', { class: 'persons' }, shown.map(x => el('div', { class: 'per' },
           el('div', { class: 'per-h' }, el('b', { text: x.name || x.email }), el('small', { text: x.email })),
-          el('div', { class: 'help', text: [INV_ST[x.status] || x.status, x.sentMs ? new Date(x.sentMs).toLocaleString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
-            x.remindedMs ? 'erinnert ' + new Date(x.remindedMs).toLocaleString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
-            x.registered ? 'angemeldet ✓' : '', x.optout ? 'möchte keine Einladungen mehr' : ''].filter(Boolean).join(' · ') }))))) : help('Noch keine Einladungen verschickt.')));
+          el('div', { class: 'help', text: [INV_ST[x.status] || x.status, x.sentMs ? when(x.sentMs) : '', x.remindedMs ? 'erinnert ' + when(x.remindedMs) : '',
+            x.registered ? 'angemeldet ✓' : '', x.optout ? 'möchte keine Einladungen mehr' : ''].filter(Boolean).join(' · ') }))));
+        // gefiltert: Liste gleich offen, mit „Alle zeigen“; sonst wie bisher zugeklappt
+        if (invStat) return el('div', { class: 'vw-sec' }, el('div', { class: 'list-h' },
+          el('b', { text: { sent: 'Verschickt', link: 'Links erzeugt', queued: 'Warten', registered: 'Angemeldet', failed: 'Fehlgeschlagen', skipped: 'Übersprungen' }[invStat] + ' (' + shown.length + ')' }),
+          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { invStat = ''; render(); } }, 'Alle zeigen')),
+          shown.length ? rows : help('Keine Einladungen in diesem Stand.'));
+        return el('details', { class: 'more' }, el('summary', { text: 'Alle Einladungen (' + inv.invites.length + ')' }), rows);
+      })()));
 }
 
 /* ---------- Prüfseite vor dem Versand von Einladungen ---------- */
@@ -1745,7 +1759,8 @@ function reviewPage() {
     s.privacyOff ? yes('Datenschutztext', 'abgeschaltet (private Veranstaltung)', '#texte') : s.privacyText ? yes('Datenschutztext', 'vorhanden', '#texte') : no('Datenschutztext', 'fehlt', '#texte'),
     priced && payOn() ? (s.paymentText ? yes('Zahlungsinfo', 'vorhanden', '#texte') : no('Zahlungsinfo', 'fehlt', '#texte')) : null,
   ].filter(Boolean);
-  const fillEx = t => t.replace(/\{Vorname\}/g, R.example.Vorname || 'Anna').replace(/\{Nachname\}/g, R.example.Nachname || '').replace(/\{Con\}/g, R.reg.con.name)
+  const fillEx = t => t.replace(/\{Vorname\}/gi, R.example.Vorname ?? 'Anna').replace(/\{Nachname\}/gi, R.example.Nachname || '')
+    .replace(/\{Name\}/gi, [R.example.Vorname ?? 'Anna', R.example.Nachname || ''].filter(Boolean).join(' ')).replace(/\{Con\}/g, R.reg.con.name)
     .replace(/\{Con-Datum\}/g, fmtDate(R.reg.days[0]) + (R.reg.days.length > 1 ? ' – ' + fmtDate(R.reg.days[R.reg.days.length - 1]) : ''));
   const back = () => { invReview = null; render(); };
   const send = el('button', { class: 'btn btn-primary', type: 'button', disabled: !count || !inv.mailReady ? true : null, onclick: async () => {
@@ -1828,10 +1843,29 @@ async function importInviteFile(file) {
 }
 
 /** Von Hand einladen: Adressen eintippen → per Mail, oder für eine Adresse einen Link zum Selbst-Weitergeben. */
+/** Persönliche Platzhalter im Einladungstext ohne Wert: [{ key, missing: [E-Mail-Adressen] }] – {Vorname} braucht einen Vornamen,
+ *  {Nachname} einen Nachnamen, {Name} wenigstens eins von beiden (wie die Prüfung des Servers). */
+function nameGaps(L) {
+  const used = new Set([...(invDraft.subject + '\n' + invDraft.body).matchAll(/\{\s*(vorname|nachname|name)\s*\}/gi)].map(m => m[1].toLowerCase()));
+  const has = { vorname: x => !!x.firstName, nachname: x => !!x.lastName, name: x => !!(x.firstName || x.lastName) };
+  return ['vorname', 'nachname', 'name'].filter(k => used.has(k)).map(k => ({ key: { vorname: 'Vorname', nachname: 'Nachname', name: 'Name' }[k], missing: L.filter(x => !x.bad && !has[k](x)).map(x => x.email) }))
+    .filter(g => g.missing.length);
+}
+const gapText = g => {
+  const list = g.missing.slice(0, 5).join(', ') + (g.missing.length > 5 ? ' …' : ''), one = g.missing.length === 1, n = g.missing.length;
+  if (g.key === 'Nachname') return one ? '{Nachname} steht im Text, aber bei ' + g.missing[0] + ' fehlt der Nachname.' : '{Nachname} steht im Text, aber bei ' + n + ' Adressen fehlt der Nachname: ' + list + '.';
+  if (g.key === 'Name') return one ? '{Name} steht im Text, aber bei ' + g.missing[0] + ' fehlt der Name.' : '{Name} steht im Text, aber bei ' + n + ' Adressen fehlt der Name: ' + list + '.';
+  return one ? '{Vorname} steht im Text, aber bei ' + g.missing[0] + ' fehlt der Vorname.' : '{Vorname} steht im Text, aber bei ' + n + ' Adressen fehlt der Vorname: ' + list + '.';
+};
 function manualCard() {
-  const ta = el('textarea', { rows: 4, value: invLines, placeholder: 'anna@example.org, Anna Albers\nben@example.org', 'aria-label': 'E-Mail-Adressen, eine pro Zeile',
-    oninput: e => { invLines = e.target.value; } });
   const lines = () => invLines.split(/\n/).map(x => x.trim()).filter(Boolean).map(parseLine);
+  // Warnung gleich beim Tippen: fehlende Namen, obwohl der Text {Vorname}/{Nachname}/{Name} enthält
+  const gapBox = el('div', { class: 'warn', role: 'status', hidden: true });
+  const showGaps = () => { const g = nameGaps(lines()); gapBox.hidden = !g.length;
+    gapBox.replaceChildren(el('ul', null, g.map(x => el('li', { text: gapText(x) }))), el('p', { class: 'help', style: 'margin:6px 0 0', text: 'Namen hinter die Adresse schreiben (z. B. „ben@example.org, Ben Berg“) oder den Platzhalter aus dem Einladungstext nehmen. So wird nichts verschickt.' })); };
+  const ta = el('textarea', { rows: 4, value: invLines, placeholder: 'anna@example.org, Anna Albers\nben@example.org', 'aria-label': 'E-Mail-Adressen, eine pro Zeile',
+    oninput: e => { invLines = e.target.value; showGaps(); } });
+  setTimeout(showGaps);
   const run = async mode => {
     const L = lines(), bad = L.filter(x => x.bad);
     if (!L.length) { toast('Bitte mindestens eine E-Mail-Adresse eingeben.'); return; }
@@ -1839,7 +1873,11 @@ function manualCard() {
     if (mode === 'link' && L.length !== 1) { toast('Ein persönlicher Link geht immer nur für eine Adresse – bitte nur eine Zeile.', 6000); return; }
     if (mode === 'mail') {
       if (!invCheck()) return;
-      openReview({ what: 'von Hand' + (invHelper ? ' (als Helfer, ohne Kosten)' : ''), count: () => L.length, example: { Vorname: L[0].firstName || 'Anna', Nachname: L[0].lastName || '' }, recipients: L.map(x => x.email),
+      const gaps = nameGaps(L);
+      if (gaps.length) { showGaps(); toast('Nicht verschickt: ' + gapText(gaps[0]), 9000); return; }
+      // Beispiel in der Vorschau: die erste Zeile mit Namen (nie ein erfundener Name, wenn der Text Namen einsetzt)
+      const ex = L.find(x => x.firstName || x.lastName) || L[0];
+      openReview({ what: 'von Hand' + (invHelper ? ' (als Helfer, ohne Kosten)' : ''), count: () => L.length, example: { Vorname: ex.firstName || '', Nachname: ex.lastName || '' }, recipients: L.map(x => x.email),
         send: async () => {
           // der Server nimmt höchstens 50 Adressen auf einmal – größere Listen in Portionen
           const r = { queued: 0, skipped: [] };
@@ -1868,7 +1906,7 @@ function manualCard() {
       help('Gilt nur für diese Person (Name und E-Mail sind vorbelegt). Ein neuer Link für dieselbe Adresse ersetzt diesen.'));
   }
   return el('div', { class: 'card vw-sec' }, el('h3', { text: 'Von Hand einladen' }),
-    field('E-Mail-Adressen', ta, 'Eine pro Zeile, gern mit Namen – dann ist er bei der Anmeldung schon eingetragen. Steht {Vorname} im Text, braucht jede Zeile einen Namen. Nur an Leute schicken, die das auch möchten. Verschickt wird der Einladungstext oben.'),
+    field('E-Mail-Adressen', ta, 'Eine pro Zeile, gern mit Namen – dann ist er bei der Anmeldung schon eingetragen. Stehen {Vorname}, {Nachname} oder {Name} im Text, braucht jede Zeile den passenden Namen. Nur an Leute schicken, die das auch möchten. Verschickt wird der Einladungstext oben.'),
     el('div', { class: 'actions' },
       el('label', { class: 'btn btn-soft btn-sm file-btn' }, 'Aus Datei übernehmen (.xlsx, .csv) …',
         el('input', { type: 'file', accept: '.xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', class: 'sr-only',
@@ -1876,6 +1914,7 @@ function manualCard() {
       el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: importFormatPopup }, 'Welches Format? · Vorlage')),
     el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Helfer, ohne Kosten' }), el('small', { text: 'Für alle Adressen oben: Die Einladung sagt, dass sie nichts zahlen; wer sich über den Link anmeldet, ist gleich als Helfer markiert (0 €).' })),
       el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Helfer, ohne Kosten', checked: invHelper, onchange: e => { invHelper = e.target.checked; } })),
+    gapBox,
     el('div', { class: 'actions' },
       el('button', { class: 'btn btn-primary', type: 'button', disabled: inv.mailReady ? null : true, onclick: () => run('mail') }, 'Per Mail einladen'),
       el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => run('link') }, 'Link erzeugen (eine Adresse)')),

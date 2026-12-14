@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.64.1 – Dezember 2026
+
+- **Einladungen › Stand:** Die Zahlen („2 verschickt“, „1 angemeldet“, „fehlgeschlagen“ …) sind jetzt Filterknöpfe – antippen zeigt darunter nur diese Einladungen, nochmal antippen oder „Alle zeigen“ wieder alle.
+- **Von Hand einladen:** Stehen {Vorname}, {Nachname} oder {Name} im Einladungstext, warnt das Feld schon beim Tippen, bei welchen Adressen der Name fehlt, und „Per Mail einladen“ verschickt dann nichts. Bisher kam die Ablehnung erst nach der Prüfseite – und deren Vorschau setzte ohne Namen „Anna“ ein. Die Vorschau zeigt jetzt den Namen aus der ersten Zeile mit Namen, auch für {Name}.
+
 ## 0.64.0 – Dezember 2026
 
 - **Ungenutzte Teilnehmer-Konten automatisch löschen:** Unter ⚙️ Einstellungen › Teilnehmer-Konten lässt sich „Konten ohne Nutzung automatisch löschen“ auf 1, 2, 3 oder 5 Jahre stellen (Voreinstellung: aus). Mit Mailversand kommt einen Monat vorher eine Vorwarnung; wer sich bis dahin anmeldet oder die Pinnwand öffnet, behält das Konto. Konten mit Anmeldung zu einer kommenden Con werden nie gelöscht; Anmeldungen und Pinnwand-Einträge bleiben.

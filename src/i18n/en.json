@@ -2063,7 +2063,6 @@
 "Gilt nur für diese Person (Name und E-Mail sind vorbelegt). Ein neuer Link für dieselbe Adresse ersetzt diesen.": "Only valid for this person (name and email are pre-filled). A new link for the same address replaces this one.",
 "Von Hand einladen": "Invite by hand",
 "E-Mail-Adressen": "Email addresses",
-"Eine pro Zeile, gern mit Namen – dann ist er bei der Anmeldung schon eingetragen. Steht {Vorname} im Text, braucht jede Zeile einen Namen. Nur an Leute schicken, die das auch möchten. Verschickt wird der Einladungstext oben.": "One per line, ideally with a name – then it is already filled in at registration. If {Vorname} is in the text, every line needs a name. Only send to people who want it. The invitation text above is sent.",
 "Aus Datei übernehmen (.xlsx, .csv) …": "Take over from file (.xlsx, .csv) …",
 "Welches Format? · Vorlage": "Which format? · Template",
 "Für alle Adressen oben: Die Einladung sagt, dass sie nichts zahlen; wer sich über den Link anmeldet, ist gleich als Helfer markiert (0 €).": "For all addresses above: the invitation says they don't pay anything; whoever registers via the link is marked as helper right away (€0).",
@@ -4711,5 +4710,19 @@
   "dein Pinnwand-Konto (Benutzername {*}) wurde lange nicht benutzt. Ab dem {*} löschen wir es automatisch.": "your board account (username {1}) has not been used for a long time. From {2} we will delete it automatically.",
   "Möchtest du es behalten? Dann melde dich vorher einmal an oder öffne die Pinnwand auf einem Gerät, das noch angemeldet ist.": "Would you like to keep it? Then sign in once before that, or open the board on a device that is still signed in.",
   "Brauchst du es nicht mehr, musst du nichts tun. Deine Anmeldungen und Einträge auf den Pinnwänden bleiben davon unberührt.": "If you no longer need it, you don't have to do anything. Your registrations and entries on the boards are not affected.",
-  "Fristen automatisch einsetzen? Mit Platzhaltern wie {{~}} nennt der Text immer die aktuelle Frist aus „Daten nach der Con“ bzw. den Teilnehmer-Konten.": "Fill in the periods automatically? With placeholders like {{1}} the text always states the current period from “Data after the con” or the participant accounts."
+  "Fristen automatisch einsetzen? Mit Platzhaltern wie {{~}} nennt der Text immer die aktuelle Frist aus „Daten nach der Con“ bzw. den Teilnehmer-Konten.": "Fill in the periods automatically? With placeholders like {{1}} the text always states the current period from “Data after the con” or the participant accounts.",
+  "Verschickt": "Sent",
+  "Links erzeugt": "Links created",
+  "Warten": "Waiting",
+  "Fehlgeschlagen": "Failed",
+  "Keine Einladungen in diesem Stand.": "No invitations with this status.",
+  "{Nachname} steht im Text, aber bei {*} fehlt der Nachname.": "{Nachname} is in the text, but the last name is missing for {1}.",
+  "{Nachname} steht im Text, aber bei {*} Adressen fehlt der Nachname: {*}.": "{Nachname} is in the text, but the last name is missing for {1} addresses: {2}.",
+  "{Name} steht im Text, aber bei {*} fehlt der Name.": "{Name} is in the text, but the name is missing for {1}.",
+  "{Name} steht im Text, aber bei {*} Adressen fehlt der Name: {*}.": "{Name} is in the text, but the name is missing for {1} addresses: {2}.",
+  "{Vorname} steht im Text, aber bei {*} fehlt der Vorname.": "{Vorname} is in the text, but the first name is missing for {1}.",
+  "{Vorname} steht im Text, aber bei {*} Adressen fehlt der Vorname: {*}.": "{Vorname} is in the text, but the first name is missing for {1} addresses: {2}.",
+  "Namen hinter die Adresse schreiben (z. B. „ben@example.org, Ben Berg“) oder den Platzhalter aus dem Einladungstext nehmen. So wird nichts verschickt.": "Write the name after the address (e.g. “ben@example.org, Ben Berg”) or remove the placeholder from the invitation text. Nothing is sent like this.",
+  "Nicht verschickt: {*}": "Not sent: {1}",
+  "Eine pro Zeile, gern mit Namen – dann ist er bei der Anmeldung schon eingetragen. Stehen {Vorname}, {Nachname} oder {Name} im Text, braucht jede Zeile den passenden Namen. Nur an Leute schicken, die das auch möchten. Verschickt wird der Einladungstext oben.": "One per line, preferably with a name – then it is already filled in when registering. If {Vorname}, {Nachname} or {Name} is in the text, every line needs the matching name. Only send to people who want it. The invitation text above is sent."
 }
