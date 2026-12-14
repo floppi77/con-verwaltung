@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.67.0 – Dezember 2026
+
+- **Zahlungsinfo:** {Verwendungszweck} setzt die Referenz der jeweiligen Anmeldung ein. Der Knopf unter „Texte“ wählt dafür direkt die Zahlungsinfo aus. Die Vorschau zeigt eine Beispielreferenz.
+- **Englische Platzhalter:** Die Auswahl folgt der Sprache der Oberfläche. Deutsche und englische Namen wie {Verwendungszweck} und {Payment-Reference} funktionieren auch gemischt. Bestehende Vorlagen bleiben gültig.
+- **Texte:** Lange Datenschutztexte blockieren die englische Ansicht nicht mehr. Bei einem Ladefehler könnt ihr die Platzhalter erneut abrufen.
+
 ## 0.66.1 – Dezember 2026
 
 - **Ort & Zeitraum:** Menü, Überschriften und Hinweise nennen den Ort zuerst, passend zur Reihenfolge der Felder.

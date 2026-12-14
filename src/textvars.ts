@@ -8,6 +8,7 @@ import { type Lang, defaultLang, tf } from './i18n/i18n';
 import { type Step, autoOf } from './purge';
 import { accountPurgeText, accountPurgeYears } from './module/konten/frist';
 import { privacyValues } from './datenschutz-werte';
+import englishNames from './i18n/placeholders.json';
 
 /**
  * Platzhalter für Rundmails und Einladungen ({Vorname}, {Con-Datum} …) und gespeicherte Textbausteine.
@@ -16,7 +17,7 @@ import { privacyValues } from './datenschutz-werte';
  */
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 /** rundmail, einladung; zusage (Zusage mit Zahlungsaufforderung) und warteliste (Absage mit Wartelistenplatz) aus der Anmeldeliste;
- *  seite = Texte der Anmeldung (Infotext, Datenschutz, Zahlungsinfo) – nur Angaben der Con, keine Personen */
+ *  seite = Texte der Anmeldung – nur in der Zahlungsinfo ist die persönliche Referenz erlaubt. */
 export type Kind = 'rundmail' | 'einladung' | 'zusage' | 'warteliste' | 'seite';
 /** Arten mit Textbausteinen (Mails) */
 export const KINDS: Kind[] = ['rundmail', 'einladung', 'zusage', 'warteliste'];
@@ -29,6 +30,7 @@ export const VARS: VarDef[] = [
   { key: 'Nachname', label: 'Nachname der Person', person: true, kinds: MAILS },
   { key: 'Name', label: 'Vor- und Nachname', person: true, kinds: MAILS },
   { key: 'Nummer', label: 'Anmeldenummer (Verwendungszweck)', person: true, kinds: REG },
+  { key: 'Verwendungszweck', label: 'Verwendungszweck der Überweisung (Anmeldenummer mit Kürzel)', person: true, kinds: ['rundmail', 'zusage', 'seite'] },
   { key: 'Betrag', label: 'Betrag der Anmeldung', person: true, kinds: ['rundmail', 'zusage'] },
   { key: 'Zahlung', label: 'Betrag, Verwendungszweck und Text zur Zahlung – bei Helfern und kostenlosen Anmeldungen „nichts zu überweisen“', person: true, kinds: ['rundmail', 'zusage'] },
   { key: 'Con', label: 'Name der Con', kinds: ALL },
@@ -71,8 +73,13 @@ export const VARS: VarDef[] = [
   { key: 'Löschung Protokoll', label: 'wann Protokolleinträge gelöscht werden, z. B. „nach 12 Monaten“', kinds: ['seite'] },
   { key: 'Stand', label: '„Stand: Monat Jahr“ – wann der Datenschutztext zuletzt geändert wurde', kinds: ['seite'], optional: true },
 ];
-const norm = (k: string) => k.toLowerCase().replace(/[\s_]/g, '-');
-const BY = new Map(VARS.map(v => [norm(v.key), v]));
+const norm = (k: string) => k.toLowerCase().replace(/[\s_]/g, '-').replace(/^verwendungsweck$/, 'verwendungszweck');
+const english: Record<string, string> = englishNames;
+const BY = new Map<string, VarDef>();
+for (const v of VARS) {
+  BY.set(norm(v.key), v);
+  BY.set(norm(english[v.key]), v);
+}
 const TOKEN = /\{([^{}\n]{1,40})\}/g;
 
 /** Alle Platzhalter im Text (so geschrieben, wie sie dastehen). */
@@ -159,24 +166,30 @@ export const priceTypes = async (env: Env, con: ConRow) => (await env.DB.prepare
 /** Platzhalter füllen die Texte der Orga – in deren Sprache (Voreinstellung der Instanz). */
 export const conVals = async (env: Env, con: ConRow, s: RegSettings, origin: string, L?: Lang): Promise<Record<string, string>> => {
   const lang = L ?? await defaultLang(env);
-  return { ...conValues(con, s, origin, await priceTypes(env, con), lang), 'Löschung Konten': accountPurgeText(await accountPurgeYears(env), lang), ...await privacyValues(env, con, s, lang) };
+  const [types, years, privacy] = await Promise.all([priceTypes(env, con), accountPurgeYears(env), privacyValues(env, con, s, lang)]);
+  return { ...conValues(con, s, origin, types, lang), 'Löschung Konten': accountPurgeText(years, lang), ...privacy };
 };
+/** Die Referenz nur im Zahlungstext der konkreten Anmeldung einsetzen, nie in öffentlichen Texten. */
+export function paymentInfo(s: RegSettings, v: Record<string, string>, number: number) {
+  return fillText(s.paymentText || '', { ...v, Verwendungszweck: refNo(s, number) });
+}
 /** Anmeldungs-Einstellungen mit ersetzten Platzhaltern in Infotext, Datenschutz und Zahlungsinfo – für alles, was Teilnehmende sehen. */
-export async function withTexts(env: Env, con: ConRow, s: RegSettings, origin: string): Promise<RegSettings> {
+export async function withTexts(env: Env, con: ConRow, s: RegSettings, origin: string, number?: number): Promise<RegSettings> {
   const v = await conVals(env, con, s, origin);
-  return { ...s, infoText: fillText(s.infoText || '', v), privacyText: fillText(s.privacyText || '', v), paymentText: fillText(s.paymentText || '', v) };
+  return { ...s, infoText: fillText(s.infoText || '', v), privacyText: fillText(s.privacyText || '', v), paymentText: number === undefined ? fillText(s.paymentText || '', v) : paymentInfo(s, v, number) };
 }
 /** Platzhalter in den Texten der Anmeldung prüfen (beim Speichern): unbekannte → Fehler. */
 export function checkPageTexts(texts: { label: string; text: string }[]) {
-  const allowed = VARS.filter(v => v.kinds.includes('seite'));
   for (const t of texts) for (const k of tokens(t.text)) {
     const v = BY.get(norm(k));
-    if (!v || !v.kinds.includes('seite')) fail(400, t.label + ': unbekannter Platzhalter {' + k + '}. Möglich sind: ' + allowed.map(x => '{' + x.key + '}').join(', ') + '.');
+    const allowed = (x: VarDef) => x.kinds.includes('seite') && (!x.person || t.label === 'Zahlungsinfo');
+    if (!v || !allowed(v)) fail(400, t.label + ': unbekannter Platzhalter {' + k + '}. Möglich sind: ' + VARS.filter(allowed).map(x => '{' + x.key + '}').join(', ') + '.');
   }
 }
 export type PersonVals = { Vorname?: string; Nachname?: string; Nummer?: string; Betrag?: string; Zahlung?: string };
 export const personValues = (p: PersonVals): Record<string, string> => ({
   'Vorname': p.Vorname || '', 'Nachname': p.Nachname || '', 'Name': [p.Vorname, p.Nachname].filter(Boolean).join(' '), 'Nummer': p.Nummer || '', 'Betrag': p.Betrag || '',
+  'Verwendungszweck': p.Nummer || '',
   ...(p.Zahlung !== undefined ? { 'Zahlung': p.Zahlung } : {}),
 });
 /** Anmeldenummer, wie sie im Verwendungszweck steht (z. B. SC-0042). */
@@ -235,7 +248,7 @@ const fillOne = (t: string, vals: Record<string, string>) => t.replace(TOKEN, (a
 export const fillText = (t: string, vals: Record<string, string>) => {
   if (!t.includes('{')) return t;
   // Deutsche und englische Datenschutz-Vorlage: ohne optionalen Ort kein „in :“.
-  if (!vals['Con-Ort']) t = t.replaceAll('({Con-Datum}) in {Con-Ort}:', '({Con-Datum}):');
+  if (!vals['Con-Ort']) t = t.replace(/(\(\{Con-(?:Datum|Date)\}\)) in \{Con-(?:Ort|Location)\}:/gi, '$1:');
   let dropped = false;
   const out = t.split('\n').flatMap(l => {
     if (!l.includes('{')) return [l];
@@ -252,9 +265,10 @@ export async function pageTextPreview(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req);
   const t = { infoText: multiline(b.infoText, 5000), privacyText: multiline(b.privacyText, 12000), paymentText: multiline(b.paymentText, 1000) };
   checkPageTexts([{ label: 'Infotext', text: t.infoText }, { label: 'Datenschutz', text: t.privacyText }, { label: 'Zahlungsinfo', text: t.paymentText }]);
-  const v = await conVals(env, con, await loadRegSettings(env, con), new URL(req.url).origin);
-  const empty = [...new Set(Object.values(t).flatMap(tokens).map(k => BY.get(norm(k))!).filter(x => !x.optional && !v[x.key]).map(x => '{' + x.key + '} ist leer: ' + (x.hint || 'kein Wert eingetragen.')))];
-  return json({ infoText: fillText(t.infoText, v), privacyText: fillText(t.privacyText, v), paymentText: fillText(t.paymentText, v), empty });
+  const s = await loadRegSettings(env, con), v = await conVals(env, con, s, new URL(req.url).origin);
+  const empty = [...new Set(Object.values(t).flatMap(tokens).map(k => BY.get(norm(k))!).filter(x => !x.person && !x.optional && !v[x.key]).map(x => '{' + x.key + '} ist leer: ' + (x.hint || 'kein Wert eingetragen.')))];
+  return json({ infoText: fillText(t.infoText, v), privacyText: fillText(t.privacyText, v), paymentText: paymentInfo({ ...s, paymentText: t.paymentText }, v, 42),
+    exampleRef: usesPerson([t.paymentText], ['Verwendungszweck']), empty });
 }
 
 /* ---------- Textbausteine (für die ganze Instanz, damit sie bei der nächsten Con wieder da sind) ---------- */
@@ -266,14 +280,16 @@ async function listTemplates(env: Env) {
 /** Orga: gespeicherte Textbausteine und die Platzhalter je Art – mit Hinweis, welche für diese Con gerade leer wären. */
 export async function templatesOverview(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  const origin = new URL(req.url).origin, s = await withTexts(env, con, await loadRegSettings(env, con), origin);
-  const vals = await conVals(env, con, s, origin), person = samplePerson(s);
+  const origin = new URL(req.url).origin, s = await loadRegSettings(env, con);
+  const [vals, templates] = await Promise.all([conVals(env, con, s, origin), listTemplates(env)]);
+  vals.Zahlungsinfo = paymentInfo(s, vals, 42);
+  const person = samplePerson({ ...s, paymentText: vals.Zahlungsinfo });
   // value: was eingesetzt würde (persönliche Platzhalter mit der Beispielperson) – für die Vorschau beim Antippen eines Platzhalters
   // „Preise & Zahlung“ aus: keine Platzhalter für Preise, Zahlungstext und Stornoregel zur Auswahl
-  const payOff = s.payment === false ? new Set(['Preise', 'Zahlungsinfo', 'Storno-Frist']) : new Set<string>();
-  const vars = Object.fromEntries([...KINDS, 'seite' as Kind].map(k => [k, VARS.filter(v => v.kinds.includes(k) && !payOff.has(v.key)).map(v => ({ key: v.key, label: v.label, person: !!v.person,
+  const payOff = s.payment === false ? new Set(['Preise', 'Zahlungsinfo', 'Verwendungszweck', 'Storno-Frist']) : new Set<string>();
+  const vars = Object.fromEntries([...KINDS, 'seite' as Kind].map(k => [k, VARS.filter(v => v.kinds.includes(k) && !payOff.has(v.key)).map(v => ({ key: v.key, english: english[v.key], label: v.label, person: !!v.person, paymentOnly: k === 'seite' && v.person,
     value: (v.person ? person[v.key] : vals[v.key]) || '', empty: !v.person && !v.optional && !vals[v.key] ? (v.hint || 'leer') : '' }))]));
-  return json({ templates: await listTemplates(env), vars });
+  return json({ templates, vars });
 }
 /** Speichern (neu oder überschreiben; gleicher Name derselben Art = überschreiben). */
 export async function templateSave(req: Request, env: Env, con: ConRow) {

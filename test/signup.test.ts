@@ -24,7 +24,7 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
   // Orga richtet ein: 3 Plätze, 1 Doppelzimmer, Verpflegung bei Übernachtung wählbar, Tagesgäste Pflicht
   const tA = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Doppelzimmer', short: 'DZ', beds: 2, count: 1, priceNight: 3500, priceNightMeals: 5000 }, { token: admin })).data.lodgingTypes[0];
   const tB = (await call(C + 'orga/anmeldung/zimmerarten', { name: 'Leeres Zimmer', short: 'LZ', beds: 2, count: 0 }, { token: admin })).data.lodgingTypes[1];
-  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 1, refPrefix: 'HB', paymentText: 'IBAN DE00 1234', privacyText: 'Datenschutz …', infoText: 'Hallo!',
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 1, refPrefix: 'HB', paymentText: 'IBAN DE00 1234 / {Verwendungszweck}', privacyText: 'Datenschutz …', infoText: 'Hallo!',
     dayGuests: true, overnight: true, meals: { offered: true, overnight: 'optional', dayGuests: 'required', veg: true, vegan: false }, prices: { dayGuest: 2500 } }, { token: admin });
   f = (await call(C + 'anmeldung')).data;
   expect(f).toMatchObject({ state: 'open', infoText: 'Hallo!', meals: { night: 'optional', day: 'required', veg: true, vegan: false }, full: false });
@@ -60,9 +60,10 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     expect(mails[0].to).toBe('anna@example.org');
     expect(mails[0].body).toContain('Betrag: 135,00');
     expect(mails[0].body).toContain('Verwendungszweck: HB-0001');
-    expect(mails[0].body).toContain('IBAN DE00 1234');
+    expect(mails[0].body).toContain('IBAN DE00 1234 / HB-0001');
     expect(mails[0].body).toContain('/c/herbst/anmeldung#t=' + r1.data.token);
     const mine = (await call(C + 'anmeldung/meine', undefined, { reg: r1.data.token })).data;
+    expect(mine.paymentText).toBe('IBAN DE00 1234 / HB-0001');
     expect(mine).toMatchObject({ ref: 'HB-0001', status: 'confirmed', amount: 13500, paid: false, canEdit: true, inviteOk: true, note: 'Wir kommen spät' });
     expect(mine.persons[0]).toMatchObject({ firstName: 'Anna', nickname: 'Ani', days: [day(30), day(31)], meals: true, diet: 'veg', typeName: 'Doppelzimmer' });
     expect(mine.persons[1].diet).toBe('normal'); // vegan nicht angeboten

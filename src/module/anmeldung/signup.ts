@@ -285,7 +285,7 @@ const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, l
   minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], tariffId: r.tariff_id || '', mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {} });
 
 async function view(env: Env, con: ConRow, reg: RegRow, origin: string) {
-  const [s, types, rows] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, origin)), typesOf(env, con),
+  const [s, types, rows] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, origin, reg.ref_no)), typesOf(env, con),
     env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), w = windowOf(s, con);
   const c = costOf(s, tmap, persons), amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount; // „Preise & Zahlung“ aus: kostenlos, auch bei altem Betrag

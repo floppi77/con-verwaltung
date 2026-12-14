@@ -15,7 +15,7 @@ it('Rundmail: Auswahl, Platzhalter, je Adresse einmal, Probe, Warteschlange übe
     con: { name: 'Rund', slug: 'rund', firstDay: day(30), lastDay: day(31), startTime: '14:00', endTime: '13:00' } })).data.token;
   const C = 'c/rund/', T = { token: admin };
   await call('cons/status', { slug: 'rund', status: 'active' }, T);
-  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 3, refPrefix: 'RU', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, maxDayGuests: 3, refPrefix: 'RU', paymentText: 'Reference: {Payment-Reference}', dayGuests: true, overnight: false, meals: { offered: false }, prices: { dayGuest: 1500 } }, T);
   const p = (f: string) => ({ firstName: f, lastName: 'X', stay: 'day', days: [day(30)] });
   const regs = [];
   for (const [mail, f] of [['a@example.org', 'Anna'], ['b@example.org', 'Ben'], ['c@example.org', 'Cleo'], ['d@example.org', 'Dora']]) regs.push((await call(C + 'anmeldung', { inviteOk: false, email: mail, persons: [p(f)] })).data);
@@ -52,11 +52,17 @@ it('Rundmail: Auswahl, Platzhalter, je Adresse einmal, Probe, Warteschlange übe
     expect((await call(C + 'orga/rundmail/vorschau', { subject: 'x', body: 'y', audience: 'unpaid' })).status).toBe(401);
 
     // Zahlungserinnerung an alle Offenen
-    const r = await call(C + 'orga/rundmail', { subject: 'Zahlung', body: 'Hallo {vorname}, bitte {betrag} mit {nummer} überweisen.', audience: 'unpaid' }, T);
+    const r = await call(C + 'orga/rundmail', { subject: 'Zahlung {Verwendungsweck}', body: 'Hallo {First-Name}, bitte {betrag} mit {Verwendungszweck} überweisen.\n{Payment-Info}\n{Zahlung}', audience: 'unpaid' }, T);
     expect(r.status).toBe(201);
     expect(r.data).toMatchObject({ recipients: 2, sent: 2, left: 0 });
     expect(mails.map(m => m.to).sort()).toEqual(['a@example.org', 'c@example.org']);
     const anna = mails.find(m => m.to === 'a@example.org');
+    expect(anna.subject).toBe('Zahlung RU-0001');
+    const cleo = mails.find(m => m.to === 'c@example.org');
+    expect(cleo.subject).toBe('Zahlung RU-0003');
+    expect(cleo.body.match(/Reference: RU-\d+/g)).toEqual(['Reference: RU-0003', 'Reference: RU-0003']);
+    expect(anna.body.match(/Reference: RU-\d+/g)).toEqual(['Reference: RU-0001', 'Reference: RU-0001']);
+    expect(cleo.body).toMatch(/^Hallo Cleo, bitte 15,00\s€ mit RU-0003 überweisen\./);
     expect(anna.body).toMatch(/^Hallo Anna, bitte 15,00\s€ mit RU-0001 überweisen\./);
     expect(anna.body).toMatch(/weil du dich für Rund angemeldet hast/);
     mails.length = 0;

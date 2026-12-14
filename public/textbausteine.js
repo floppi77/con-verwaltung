@@ -11,31 +11,44 @@ function el(tag, attrs, ...kids) {
   return n;
 }
 const TOKEN = /\{([^{}\n]{1,40})\}/g;
-const norm = k => k.toLowerCase().replace(/[\s_]/g, '-');
+const norm = k => k.toLowerCase().replace(/[\s_]/g, '-').replace(/^verwendungsweck$/, 'verwendungszweck');
+const tokenOf = v => '{' + (window.CV?.lang === 'en' && v.english || v.key) + '}';
+const matches = (v, k) => norm(v.key) === k || (v.english && norm(v.english) === k);
+export const englishTemplate = text => text.replace(TOKEN, (token, k) => {
+  const v = varInfo('seite', k);
+  return v?.english ? '{' + v.english + '}' : token;
+});
 
 let cache = null, loading = null;
 /** Textbausteine und Platzhalter laden (einmal je Seite, danach aus dem Speicher). */
 export function loadTemplates(api, force) {
   if (cache && !force) return Promise.resolve(cache);
-  if (!loading) loading = api('orga/textbausteine').then(d => { cache = d; return d; }).finally(() => { loading = null; });
+  if (!loading) loading = api('orga/textbausteine').then(d => {
+    if (!d.vars?.seite || !Array.isArray(d.templates)) throw new Error('Platzhalter konnten nicht geladen werden.');
+    cache = d; return d;
+  }).finally(() => { loading = null; });
   return loading;
 }
 
 /** Was vor dem Versand zu beheben ist – dieselben Regeln wie auf dem Server (ohne die Prüfung je Empfänger). */
-export function problems(kind, texts) {
+export function problems(kind, texts, field) {
   if (!cache) return [];
-  const vars = cache.vars[kind], by = new Map(vars.map(v => [norm(v.key), v])), out = [], seen = new Set();
+  const out = [], seen = new Set();
   for (const t of texts) for (const m of String(t || '').matchAll(TOKEN)) {
-    const v = by.get(norm(m[1]));
+    const v = varInfo(kind, m[1]);
     if (seen.has(m[1])) continue; seen.add(m[1]);
     if (!v) out.push('Unbekannter Platzhalter {' + m[1] + '}');
-    else if (v.empty) out.push('{' + v.key + '} ist leer: ' + v.empty);
+    else if (v.paymentOnly && field !== 'paymentText') out.push('Der Verwendungszweck ist nur in der Zahlungsinfo möglich.');
+    else if (v.empty) out.push('{' + m[1] + '} ist leer: ' + v.empty);
   }
   return out;
 }
 
 /** Ein Platzhalter mit Wert und Hinweis (aus dem Speicher; null, solange nichts geladen ist). */
-export const varInfo = (kind, key) => cache?.vars[kind]?.find(v => norm(v.key) === norm(key)) || null;
+export const varInfo = (kind, key) => {
+  const k = norm(key);
+  return cache?.vars[kind]?.find(v => matches(v, k)) || null;
+};
 
 const DIRECT = 'cv.platzhalterDirekt';
 const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
@@ -70,7 +83,16 @@ function whereBox(t, token) {
   return el('div', { class: 'ph-where' }, (a > 40 ? '…' : '') + flat(f.value.slice(Math.max(0, a - 40), a)), el('mark', { text: token }),
     flat(f.value.slice(b, b + 40)) + (n > b + 40 ? '…' : ''), sel ? el('div', { class: 'help', text: 'Ersetzt den markierten Text „' + (sel.length > 60 ? sel.slice(0, 60) + '…' : sel) + '“.' }) : null);
 }
-const tip = v => v.label + (v.empty ? ' – gerade leer: ' + v.empty : v.value ? ' – ' + (v.person ? 'z. B. ' : 'jetzt: ') + (v.value.length > 80 ? v.value.slice(0, 80) + '…' : v.value) : '');
+const tr = s => window.CV?.t ? window.CV.t(s) : s;
+const tip = v => tr(v.label) + (v.empty ? ' – ' + tr(v.empty) : v.value ? ' – ' + tr(v.person ? 'z. B.' : 'jetzt:') + ' ' + (v.value.length > 80 ? v.value.slice(0, 80) + '…' : v.value) : '');
+
+function pending(o) {
+  const status = el('div', { class: 'help', role: 'status', text: 'Lädt Platzhalter …' });
+  loadTemplates(o.api).then(() => o.rerender(), () => status.replaceChildren(
+    el('span', { text: 'Platzhalter konnten nicht geladen werden.' }),
+    el('button', { type: 'button', class: 'btn btn-sm', onclick: () => o.rerender() }, 'Erneut versuchen')));
+  return status;
+}
 
 /**
  * Platzhalter wählen: Antippen zeigt darunter, was eingesetzt wird, in welches Feld und an welche Stelle – erst
@@ -78,30 +100,32 @@ const tip = v => v.label + (v.empty ? ' – gerade leer: ' + v.empty : v.value ?
  * o: { id, kind, api, rerender, targets: [{ key, label, field }] } – Zielfeld ist das zuletzt benutzte (oder im Fenster gewählte).
  */
 export function placeholderPicker(o) {
-  if (!cache) { loadTemplates(o.api).then(() => o.rerender()).catch(() => {}); return el('span', { class: 'help', text: 'Lädt Platzhalter …' }); }
+  if (!cache) return pending(o);
   const st = pickState.get(o.id) || { key: '', target: o.targets[0].key }; pickState.set(o.id, st);
   const vars = cache.vars[o.kind] || [], box = el('div', { class: 'ph-pick' }), panel = el('div', { class: 'ph-panel', role: 'region', 'aria-live': 'polite' });
-  const target = () => o.targets.find(t => t.key === st.target) || o.targets[0];
+  const payment = o.targets.find(t => t.key === 'seite:paymentText');
+  const target = v => v.paymentOnly ? payment : o.targets.find(t => t.key === st.target) || o.targets[0];
   for (const t of o.targets) {
     trackCursor(t.key, t.field);
     t.field.addEventListener('focus', () => { if (st.target !== t.key) { st.target = t.key; draw(); } });
     for (const e of ['click', 'keyup', 'input']) t.field.addEventListener(e, () => { if (st.key && st.target === t.key) draw(); });
   }
-  const chips = vars.map(v => el('button', { class: 'btn btn-sm', type: 'button', title: tip(v), style: v.empty ? 'opacity:.55' : null, 'data-key': v.key,
-    onclick: () => { if (lsGet(DIRECT)) { insertAt(target(), '{' + v.key + '}'); return; } st.key = st.key === v.key ? '' : v.key; draw(); } }, '{' + v.key + '}'));
+  const available = vars.filter(v => !v.paymentOnly || payment);
+  const chips = available.map(v => el('button', { class: 'btn btn-sm', type: 'button', translate: 'no', title: tip(v), style: v.empty ? 'opacity:.55' : null, 'data-key': v.key,
+    onclick: () => { if (lsGet(DIRECT)) { insertAt(target(v), tokenOf(v)); return; } st.key = st.key === v.key ? '' : v.key; draw(); } }, tokenOf(v)));
   const direct = el('label', { class: 'ph-direct' }, el('input', { type: 'checkbox', checked: lsGet(DIRECT) ? true : null,
     onchange: e => { lsSet(DIRECT, e.target.checked ? '1' : ''); if (e.target.checked) st.key = ''; draw(); } }), ' Beim Antippen direkt einfügen (ohne Vorschau)');
   function draw() {
     for (const c of chips) { const on = c.dataset.key === st.key; c.className = 'btn btn-sm ' + (on ? 'btn-soft' : 'btn-ghost'); c.setAttribute('aria-pressed', String(on)); }
-    const v = vars.find(x => x.key === st.key);
+    const v = available.find(x => x.key === st.key);
     panel.hidden = !v; if (!v) { panel.replaceChildren(); return; }
-    const t = target(), token = '{' + v.key + '}';
+    const t = target(v), token = tokenOf(v);
     panel.replaceChildren(...[
-      el('div', null, el('b', { text: token }), ' – ' + v.label),
+      el('div', null, el('b', { text: token, translate: 'no' }), ' – ', el('span', { text: v.label })),
       v.empty ? el('div', { class: 'warn', text: 'Gerade leer: ' + v.empty + ' Bis das eingetragen ist, ' + (o.kind === 'seite' ? 'bleibt die Stelle leer.' : 'geht eine Mail damit nicht raus.') })
         : el('pre', { class: 'mail-preview ph-value', text: v.value }),
-      v.person ? el('p', { class: 'help', style: 'margin:0', text: 'Beispiel – in jeder Mail stehen die Angaben der jeweiligen Person.' }) : null,
-      o.targets.length > 1 ? el('div', { class: 'actions', style: 'align-items:center;justify-content:flex-start' }, el('span', { class: 'help', text: 'Einfügen in:' }),
+      v.person ? el('p', { class: 'help', style: 'margin:0', text: v.paymentOnly ? 'Beispiel – die Zahlungsinfo enthält die Referenz der jeweiligen Anmeldung.' : 'Beispiel – in jeder Mail stehen die Angaben der jeweiligen Person.' }) : null,
+      !v.paymentOnly && o.targets.length > 1 ? el('div', { class: 'actions', style: 'align-items:center;justify-content:flex-start' }, el('span', { class: 'help', text: 'Einfügen in:' }),
         o.targets.map(x => el('button', { class: 'btn btn-sm ' + (x.key === t.key ? 'btn-primary' : 'btn-ghost'), type: 'button', 'aria-pressed': String(x.key === t.key),
           onclick: () => { st.target = x.key; draw(); } }, x.label))) : null,
       el('div', null, el('span', { class: 'help', text: 'Stelle in „' + t.label + '“:' }), whereBox(t, token)),
@@ -121,7 +145,7 @@ export function placeholderPicker(o) {
  */
 export function textEditor(o) {
   const d = o.draft, box = el('div', { class: 'vw-sec' });
-  if (!cache) { box.append(el('p', { class: 'help', text: 'Lädt Textbausteine …' })); loadTemplates(o.api).then(() => o.rerender()).catch(e => { box.replaceChildren(el('p', { class: 'help', text: e.message })); }); return box; }
+  if (!cache) return pending(o);
   const list = cache.templates.filter(t => t.kind === o.kind);
   const subj = el('input', { type: 'text', maxlength: 120, value: d.subject, placeholder: o.subjectPh || '', 'aria-label': 'Betreff' });
   const body = el('textarea', { class: 'big', maxlength: o.kind === 'einladung' ? 4000 : 8000, placeholder: o.bodyPh || '', 'aria-label': 'Text' });
