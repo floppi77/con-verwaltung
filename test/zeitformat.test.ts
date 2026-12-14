@@ -1,6 +1,8 @@
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { mailT, to12h, keep } from '../src/i18n/i18n';
+import { mealSpan } from '../src/module/pinnwand/programm';
+import { zonedMs } from '../src/tz';
 
 const call = async (path: string, body?: unknown, o: { token?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.' + Math.floor(Math.random() * 200) };
@@ -24,6 +26,17 @@ it('12-Stunden-Format: Uhrzeiten mit AM/PM, Beispiele und 24:00 bleiben, zweimal
   // Mails: erzeugte Zeiten umgestellt, Texte der Orga (keep) wie geschrieben
   expect(mailT('Beginn: 14:00 Uhr\n' + keep('Einlass 13:00'), 'de', true)).toBe('Beginn: 2:00' + N + 'PM\nEinlass 13:00');
   expect(mailT('Beginn: 14:00 Uhr', 'de')).toBe('Beginn: 14:00 Uhr');
+});
+
+it('Essenszeiten mit AM/PM werden richtig gelesen', () => {
+  const at = (c: string) => zonedMs('2027-03-27', c, 'Europe/Berlin'), D = '2027-03-27', B = 'Europe/Berlin';
+  expect(mealSpan(D, '6:00 PM', B, 'point')).toMatchObject({ s: at('18:00'), point: true });
+  expect(mealSpan(D, '12:00 PM–1:30 PM', B, 'span')).toMatchObject({ s: at('12:00'), e: at('13:30'), point: false });
+  expect(mealSpan(D, '6:00–7:30 pm', B, 'span')).toMatchObject({ s: at('18:00'), e: at('19:30') });
+  expect(mealSpan(D, '11:00–1:30 PM', B, 'span')).toMatchObject({ s: at('11:00'), e: at('13:30') });
+  expect(mealSpan(D, '12:00 AM', B, 'point')).toMatchObject({ s: at('00:00') });
+  expect(mealSpan(D, '8:00 a.m.', B, 'point')).toMatchObject({ s: at('08:00') });
+  expect(mealSpan(D, '12:30–13:15 Uhr', B, 'span')).toMatchObject({ s: at('12:30'), e: at('13:15') });
 });
 
 it('Zeitformat für alle: nur Admins, Standard 24 Stunden, steht im Status und in sprache.js', async () => {

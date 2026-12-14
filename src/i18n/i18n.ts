@@ -23,7 +23,9 @@ function patterns(): Pat[] {
       const parts = k.split(/\{[*~]\}/), keep = (k.match(/\{[*~]\}/g) || []).map(x => x === '{~}');
       // „{*}“ in Anführungszeichen ist meist ein Name (Con, Spiel, Person): übersetzen, wenn möglich, aber nicht als deutscher Rest werten
       const soft = keep.map((x, j) => x || (parts[j].endsWith('„') && parts[j + 1].startsWith('“')));
-      return { re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), to: v, lit: parts.reduce((a, b) => b.length > a.length ? b : a, ''), keep, soft };
+      // Lücke ganz am Ende darf leer sein („Noch keine Partie gestartet{*}“ passt auch ohne Zusatz)
+      const body = parts.map(esc).join('([\\s\\S]+?)'), tail = parts[parts.length - 1] === '' && parts.length > 1 ? body.replace(/\(\[\\s\\S\]\+\?\)$/, '([\\s\\S]*?)') : body;
+      return { re: new RegExp('^' + tail + '$'), to: v, lit: parts.reduce((a, b) => b.length > a.length ? b : a, ''), keep, soft };
     });
   return pats;
 }

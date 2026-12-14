@@ -2,7 +2,7 @@ import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { fromB64u, toB64u } from '../../crypto';
 import { type ConRow, personOf } from '../../con';
-import { langOf, tf } from '../../i18n/i18n';
+import { langOf, tf, timeFormatOf, to12h } from '../../i18n/i18n';
 
 /**
  * Web Push (RFC 8291 aes128gcm + VAPID RFC 8292) mit WebCrypto – ohne Fremdbibliothek.
@@ -110,6 +110,8 @@ export async function pushTo(env: Env, personIds: string[], msg: PushMsg, origin
 export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origin: string) {
   if (!results.length) return 0;
   try {
+    // Zeitformat der Instanz auch in Benachrichtigungen („Di 15.12., 9:00 PM“)
+    if ((await timeFormatOf(env)) === '12h') msg = { ...msg, title: to12h(msg.title), body: to12h(msg.body) };
     const v = await vapid(env), payload = enc.encode(JSON.stringify(msg));
     let sent = 0;
     for (const s of results) {

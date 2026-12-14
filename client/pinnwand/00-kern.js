@@ -126,6 +126,8 @@
   const spotLabel = s => /^\d/.test(s) ? 'Tisch ' + s : s;
   const whereOf = t => [t.raum ? roomLabel(t.raum) : '', t.tisch ? spotLabel(t.tisch) : '', ...EXTRAS.map(k => t[k] ? ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k] : '')].filter(Boolean).join(' · ');
   /** Wie whereOf, aber als Element: Raum und eigene Felder sind Eingaben der Orga und bleiben unübersetzt (sonst wird ein Raum „Essen“ zu „Food“). */
+  /** Titel „Spiel · Dienstag, 21:00 Uhr · Raum“ als Element: Spiel und Raum unübersetzt, Tag und Uhrzeit übersetzt. */
+  const gameWhen = t => { const s = el('span'); s.append(noTr(el('span', null, t.spiel)), ' · ', el('span', null, DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr')); if (whereOf(t)) s.append(' · ', whereEl(t)); return s; };
   const whereEl = (t, cls) => {
     const s = el('span', cls), parts = [t.raum ? noTr(el('span', null, roomLabel(t.raum))) : null, t.tisch ? (/^\d/.test(t.tisch) ? el('span', null, spotLabel(t.tisch)) : noTr(el('span', null, t.tisch))) : null,
       ...EXTRAS.map(k => t[k] ? noTr(el('span', null, ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k])) : null)].filter(Boolean);
@@ -491,10 +493,11 @@
       const ic = el('span', 'nu-ic'); ic.append(icon(m <= 0 ? 'star' : 'clock'));
       const txt = el('span', 'nu-txt');
       const when = m <= 0 ? 'läuft seit ' + fmtDur(-m) : m < 12*60 ? 'in ' + fmtDur(m) : '';
-      txt.append(el('span', 'nu-k', m <= 0 ? 'Läuft gerade' : m <= 15 ? 'Gleich geht’s los' : playing ? 'Deine nächste Partie' : 'Dein nächster Tisch'),
+      const kind = m <= 0 ? 'Läuft gerade' : m <= 15 ? 'Gleich geht’s los' : playing ? 'Deine nächste Partie' : 'Dein nächster Tisch';
+      txt.append(el('span', 'nu-k', kind),
         noTr(el('span', 'nu-t', t.spiel)), (() => { const s = el('span', 'nu-s', DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr'); if (whereOf(t)) s.append(' · ', whereEl(t)); if (when) s.append(' · ', el('span', null, when)); return s; })());
       const go = icon('chev'); go.setAttribute('class', 'i nu-go');
-      b.append(ic, txt, go); b.setAttribute('aria-label', txt.textContent + '. Zur Partie springen');
+      b.append(ic, txt, go); b.setAttribute('aria-label', kind + ': ' + t.spiel + '. Zur Partie springen'); // übersetzbar: Art fest, Spiel bleibt
       b.addEventListener('click', () => focusTable(t.id));
       box.append(b);
     }
@@ -531,7 +534,7 @@
   function markCal(t){ const c = readJson(KEY_CAL, {}); c[t.id] = {s: t.startMs, r: t.raum, p: t.tisch || ''}; ls.set(KEY_CAL, JSON.stringify(c)); }
   async function openCal(t){
     if (live && !APP_URL) { try { APP_URL = await call('getAppUrl'); } catch (_) {} }
-    $('cal-title').textContent = [t.spiel, DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr', whereOf(t)].filter(Boolean).join(' · ');
+    $('cal-title').replaceChildren(gameWhen(t));
     const link = shareUrl(t);
     const google = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(t.spiel + ' (' + conName + ')') +
       '&dates=' + gDate(t.startMs) + '/' + gDate(endOf(t)) + '&location=' + encodeURIComponent(whereOf(t)) +
@@ -707,7 +710,8 @@
   function emptyState(hasOthers){
     const e = el('div','empty');
     if (hasOthers) {
-      e.append(el('div','big','🔍'), el('h2', null, filterMine && !searching() ? 'Noch keine eigenen Partien' : 'Keine passenden Partien'), el('p', null, filterMine && !searching() ? 'Eröffne einen Tisch oder melde dich irgendwo an – dann erscheint es hier.' : searching() ? 'Gesucht wurde an allen Tagen. Probier einen anderen Begriff oder entferne die Filter.' : 'Probier eine andere Suche oder entferne die Filter.'));
+      const noOwn = filterMine && !filterFree && !searching(); // mit „Freie Plätze“ gibt es eigene Partien, nur keine mit freiem Platz
+      e.append(el('div','big','🔍'), el('h2', null, noOwn ? 'Noch keine eigenen Partien' : 'Keine passenden Partien'), el('p', null, noOwn ? 'Eröffne einen Tisch oder melde dich irgendwo an – dann erscheint es hier.' : searching() ? 'Gesucht wurde an allen Tagen. Probier einen anderen Begriff oder entferne die Filter.' : 'Probier eine andere Suche oder entferne die Filter.'));
       e.append(btn('Filter zurücksetzen','btn-soft', resetFilters));
     } else {
       e.append(el('div','big','🎲'), el('h2', null, 'Noch nichts geplant am '+DAYS[active]), el('p', null, 'Eröffne den ersten Spieltisch, dann können sich andere dazusetzen.'));
@@ -1293,7 +1297,7 @@
     if (needLogin()) return;
     setJoinMode(!!wait, t);
     setTimeout(() => syncPinField('joinname', 'join-pin-f'), 0); $('joinpin').value = ''; $('joinnick').value = '';
-    joining = t.id; $('join-title').textContent = t.mittag ? lunchTitle(t) + (lunchTime(t) ? ' · Essen: ' + lunchTime(t) : '') : t.spiel+' · '+DAYS[t.tag]+', '+t.uhrzeit+' Uhr · '+[t.raum, t.tisch ? spotLabel(t.tisch) : ''].filter(Boolean).join(' · '); $('join-error').textContent = '';
+    joining = t.id; if (t.mittag) $('join-title').textContent = lunchTitle(t) + (lunchTime(t) ? ' · Essen: ' + lunchTime(t) : ''); else $('join-title').replaceChildren(gameWhen(t)); $('join-error').textContent = '';
     applyNameMode(); prefillWho('joinname', defaultName()); $('joincomment').value = '';
     // Überschneidung: Hinweis; bei eigenem Platz zur selben Zeit heißt der Knopf „Trotzdem mitspielen“ (kein Verbot)
     const c = t.mittag || t.dauer ? {hard: [], soft: [], meals: []} : clashesAt(t.startMs, endOf(t), t.id), txt = clashText(c);

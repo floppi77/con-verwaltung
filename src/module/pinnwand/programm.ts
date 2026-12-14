@@ -64,19 +64,26 @@ export async function deleteProgramme(req: Request, env: Env, con: ConRow) {
 /* ---------- Mein Plan ---------- */
 export type PlanItem = { uid: string; kind: 'host' | 'player' | 'wait' | 'meal' | 'programm'; title: string; startMs: number; endMs: number; room: string; note: string; tableId?: string; multiDay?: boolean; point?: boolean };
 const MEAL_LABEL: Record<string, string> = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
-const MEAL_RANGE = /(\d{1,2})[:.](\d{2})(?:\s*(?:–|-|bis)\s*(\d{1,2})[:.](\d{2}))?/;
+// „12:30“, „12:00–13:30“ und im 12-Stunden-Format „6:00 PM“, „12:00 PM–1:30 PM“
+const MEAL_RANGE = /(\d{1,2})[:.](\d{2})(?:\s*([ap])\.?\s?m\b\.?)?(?:\s*(?:–|-|bis|to)\s*(\d{1,2})[:.](\d{2})(?:\s*([ap])\.?\s?m\b\.?)?)?/i;
+/** Stunde in 24 Stunden: „6 PM“ → 18, „12 AM“ → 0, „12 PM“ → 12; ohne AM/PM bleibt sie. */
+const h24 = (h: string, ap?: string) => { const n = +h; if (!ap) return n; return ap.toLowerCase() === 'p' ? (n % 12) + 12 : n % 12; };
 /** Essenszeiten als Zeitpunkt („12:30“) oder Zeitraum („12:30–13:30“). Nicht eingestellt: Zeitraum, wenn schon ein Zeitraum eingetragen ist, sonst Zeitpunkt. */
 export function mealTimeMode(st: { mealTimeMode?: unknown; essen?: Record<string, Record<string, string>> }): 'point' | 'span' {
   if (st.mealTimeMode === 'point' || st.mealTimeMode === 'span') return st.mealTimeMode;
-  return Object.values(st.essen || {}).some(day => Object.values(day || {}).some(t => !!String(t || '').match(MEAL_RANGE)?.[3])) ? 'span' : 'point';
+  return Object.values(st.essen || {}).some(day => Object.values(day || {}).some(t => !!String(t || '').match(MEAL_RANGE)?.[4])) ? 'span' : 'point';
 }
 /** Essenszeit aus dem Essensplan („12:30“, „12:30–13:30 Uhr“). Zeitpunkt (oder Zeitraum ohne Ende): point, intern 30 Minuten,
  *  damit „läuft“ und „vorbei“ stimmen – angezeigt wird nur der Beginn. Nicht lesbar: null (dann kein Termin). */
 export function mealSpan(date: string, text: string, tz: string, mode: 'point' | 'span' = 'span'): { s: number; e: number; point: boolean } | null {
   const m = String(text || '').match(MEAL_RANGE);
-  if (!m || +m[1] > 23 || +m[2] > 59) return null;
-  const s = zonedMs(date, m[1].padStart(2, '0') + ':' + m[2], tz);
-  const e = mode === 'span' && m[3] && +m[3] < 24 && +m[4] < 60 ? zonedMs(date, m[3].padStart(2, '0') + ':' + m[4], tz) : 0;
+  if (!m) return null;
+  const eh = m[4] ? h24(m[4], m[6] || m[3]) : 0;
+  let sh = h24(m[1], m[3]);
+  if (!m[3] && m[6] && sh < 12 && sh + 12 <= eh) sh += 12; // „6:00–7:30 PM“: PM gilt für beide; „11:00–1:30 PM“ nicht
+  if (sh > 23 || +m[2] > 59) return null;
+  const s = zonedMs(date, String(sh).padStart(2, '0') + ':' + m[2], tz);
+  const e = mode === 'span' && m[4] && eh < 24 && +m[5] < 60 ? zonedMs(date, String(eh).padStart(2, '0') + ':' + m[5], tz) : 0;
   return e > s ? { s, e, point: false } : { s, e: s + 30 * 60e3, point: true };
 }
 

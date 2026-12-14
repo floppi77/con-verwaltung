@@ -115,7 +115,7 @@ PinnwandModul.registrieren('statistik', ctx => {
     if (!a.M.length) {
       const dayTxt = stDay === 'all' ? '' : ' am ' + DAYS[stDay];
       body.append(a.plannedCount && !stPlanned
-        ? stEmpty('⏳', 'Noch keine Partie gestartet' + dayTxt, 'Gezählt wird ab der Startzeit. ' + plural(a.plannedCount, 'Partie ist', 'Partien sind') + ' schon geplant.', btn('Geplante anzeigen', 'btn-soft', () => { stPlanned = true; renderStats(); }, 'clock'))
+        ? stEmpty('⏳', 'Noch keine Partie gestartet' + dayTxt, a.plannedCount === 1 ? 'Gezählt wird ab der Startzeit. 1 Partie ist schon geplant.' : 'Gezählt wird ab der Startzeit. ' + a.plannedCount + ' Partien sind schon geplant.', btn('Geplante anzeigen', 'btn-soft', () => { stPlanned = true; renderStats(); }, 'clock'))
         : stEmpty('🎲', 'Noch keine Partien' + dayTxt, 'Sobald Spieltische eröffnet und gespielt werden, erscheint hier die Auswertung.'));
       return;
     }
@@ -126,7 +126,8 @@ PinnwandModul.registrieren('statistik', ctx => {
     const me = a.people.find(p => p.me);
     if (me) {
       const b = el('button', 'st-me'); b.type = 'button';
-      const t = el('span'); t.append('Deine Con: ', el('b', null, plural(me.count, 'Partie', 'Partien')), ', ', el('b', null, plural(me.games.size, 'Spiel', 'Spiele')), ' · Platz ' + me.rank + ' von ' + a.people.length + (me.hosted ? ' · ' + plural(me.hosted, 'Tisch', 'Tische') + ' eröffnet' : ''));
+      const t = el('span'); t.append('Deine Con: ', el('b', null, plural(me.count, 'Partie', 'Partien')), ', ', el('b', null, plural(me.games.size, 'Spiel', 'Spiele')), ' · ', el('span', null, 'Platz ' + me.rank + ' von ' + a.people.length));
+      if (me.hosted) t.append(' · ', el('span', null, me.hosted === 1 ? '1 Tisch eröffnet' : me.hosted + ' Tische eröffnet')); // eigene Stücke: übersetzbar
       b.append(el('span', 'big', '🎉'), t);
       b.addEventListener('click', () => { stView = 'people'; stQuery = ''; stOpen.add('p' + me.i); renderStats(); const n = $('st-body').querySelector('.rk.me'); if (n) n.scrollIntoView({block:'center'}); });
       body.append(b);

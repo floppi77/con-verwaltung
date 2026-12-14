@@ -30,7 +30,9 @@
         var parts = k.split(/\{[*~]\}/), keep = (k.match(/\{[*~]\}/g) || []).map(function (x) { return x === '{~}'; }),
           lit = parts.reduce(function (a, b) { return b.length > a.length ? b : a; }, ''),
           soft = keep.map(function (x, j) { return x || (parts[j].slice(-1) === '„' && parts[j + 1].charAt(0) === '“'); }); // „Name“: kein deutscher Rest
-        return { re: new RegExp('^' + parts.map(esc).join('([\\s\\S]+?)') + '$'), to: EN[k], lit: lit, keep: keep, soft: soft }; // lit: schneller Vortest
+        // Lücke ganz am Ende darf leer sein („Noch keine Partie gestartet{*}“ passt auch ohne Zusatz)
+        var body = parts.map(esc).join('([\\s\\S]+?)'), tail = parts[parts.length - 1] === '' && parts.length > 1 ? body.replace(/\(\[\\s\\S\]\+\?\)$/, '([\\s\\S]*?)') : body;
+        return { re: new RegExp('^' + tail + '$'), to: EN[k], lit: lit, keep: keep, soft: soft }; // lit: schneller Vortest
       });
     return pats;
   }

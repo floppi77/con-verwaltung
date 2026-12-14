@@ -9,6 +9,10 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - **Pinnwand – „Meine“ und „Freie Plätze“ zusammen:** zeigt jetzt die eigenen Partien, in denen noch Plätze frei sind (vorher immer 0 Partien). „Freie Plätze“ allein blendet eigene Partien weiter aus.
 - **Pinnwand aufgeräumt:** „Alle X eigenen Partien“ oben entfällt – dasselbe macht „Meine“ in der Filterleiste. „Laut Anmeldung: …“ und „Essen: meine Auswahl“ stehen nicht mehr ständig oben, sondern unter Infos › „Mein Essen“ ganz unten.
 - **Englisch:** Raumnamen und eigene Felder der Orga werden nicht mehr übersetzt (aus dem Raum „Essen“ wurde „Food“, aus „Kapelle unten“ „Chapel downstairs“). Mahlzeiten in „Mein Plan“ heißen auf Englisch „Lunch“, „Dinner“ usw. Der Knopf „Food: meine Auswahl“ ist durch „Change my choice“ unter Infos ersetzt. Der Hinweis „Höchstens 30 Plätze. Für mehr bitte „Kneipenquiz“ wählen.“ beim Tisch eröffnen ist jetzt übersetzt.
+- **Flohmarkt: eigene Angebote bearbeiten:** Neuer Knopf „Bearbeiten“ ändert Titel, Preis, Zustand und Notiz (für Verkäufer und Orga).
+- **12-Stunden-Format auch beim Eintippen von Essenszeiten:** „6:00 PM“ oder „6:00–7:30 PM“ werden richtig gelesen; Push-Benachrichtigungen nutzen ebenfalls das eingestellte Zeitformat.
+- **Weitere Übersetzungen:** Mitbringspiele („nur mit …“, „verleihbar“, „noch kein Tisch“, Zählzeile, „viel“), Flohmarkt („als …“, Zustände, Zählzeile), Essensabfrage („eintragen bis …“), Essenszeiten („noch offen“), Statistik („5 Spiele“, „Platz … von …“, „Noch keine Partie gestartet“). Grundsätzlich behoben: Sätze mit einem leeren Zusatz am Ende blieben deutsch.
+- **Pinnwand:** Mit „Meine“ + „Freie Plätze“ steht bei vollen eigenen Partien „Keine passenden Partien“ statt „Noch keine eigenen Partien“.
 
 ## 0.60.2 – Dezember 2026
 

@@ -2,7 +2,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('spiele', ctx => {
-  const { $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, nameKey, gameKey, norm, withNick, fmtWhen, plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, whereEl, focusTable, openNew, renderMsgHint } = ctx;
+  const { $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, nameKey, gameKey, norm, withNick, fmtWhen, plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, whereEl, noTr, focusTable, openNew, renderMsgHint } = ctx;
   /* ---------- Mitgebrachte Spiele ---------- */
   let games = [], gmLend = false, gmHot = false, gmEdit = '', myInt = null;
   const gErr = m => { $('games-error').textContent = m || ''; };
@@ -29,16 +29,37 @@ PinnwandModul.registrieren('spiele', ctx => {
 
 
   /* ---------- Flohmarkt ---------- */
-  let market = {items: [], conditions: []}, mkFree = false, mkMine = false, mkCompose = '';
+  let market = {items: [], conditions: []}, mkFree = false, mkMine = false, mkCompose = '', mkEdit = '';
   const MK_STATUS = {available: ['', 'Verfügbar'], reserved: ['reserved', 'Reserviert'], sold: ['sold', 'Verkauft']};
   async function loadMarket(){ try { market = await backend.listMarket(); } catch (e) { gErr(e.message); } renderMarket(); }
-  function renderMarketAdd(){
-    const box = $('mk-add'); box.replaceChildren(el('b', null, 'Ich verkaufe'));
-    const getName = personPicker(box);
+  /** Eingabefelder eines Angebots (Anlegen und Bearbeiten), optional mit den bisherigen Werten. */
+  function itemFields(i){
     const title = el('input'); title.type = 'text'; title.maxLength = 100; title.placeholder = 'Welches Spiel?'; title.autocomplete = 'off'; title.setAttribute('aria-label', 'Spiel');
     const price = el('input'); price.type = 'text'; price.maxLength = 20; price.placeholder = 'Preis, z. B. 15 €'; price.autocomplete = 'off'; price.setAttribute('aria-label', 'Preis');
     const cond = el('select'); cond.setAttribute('aria-label', 'Zustand'); cond.append(new Option('Zustand', '')); (market.conditions.length ? market.conditions : ['neu', 'wie neu', 'gut', 'bespielt', 'unvollständig']).forEach(c => cond.append(new Option(c, c)));
     const note = el('input'); note.type = 'text'; note.maxLength = 300; note.placeholder = 'Notiz (optional), z. B. mit Erweiterung, Sleeves'; note.autocomplete = 'off'; note.setAttribute('aria-label', 'Notiz');
+    if (i) { title.value = i.title; price.value = i.price || ''; cond.value = i.condition || ''; note.value = i.note || ''; }
+    return { title, price, cond, note };
+  }
+  /** Eigenes Angebot ändern (Titel, Preis, Zustand, Notiz); Status bleibt. */
+  function itemEditForm(i){
+    const f = el('div', 'mk-compose'), { title, price, cond, note } = itemFields(i);
+    const save = btn('Speichern', 'btn-primary btn-sm', async () => {
+      gErr('');
+      if (!title.value.trim()) { title.focus(); gErr('Bitte den Namen des Spiels eingeben.'); return; }
+      save.disabled = true;
+      try { await backend.updateItem(i.id, i.seller.id, {title: title.value.trim(), price: price.value.trim(), condition: cond.value, note: note.value.trim()}); mkEdit = ''; toast('Angebot geändert'); await loadMarket(); }
+      catch (e) { gErr(e.message); save.disabled = false; }
+    });
+    const row = el('div', 'gm-tools'); row.append(price, cond);
+    const acts = el('div', 'row2'); acts.append(btn('Abbrechen', 'btn-ghost btn-sm', () => { mkEdit = ''; renderMarket(); }), save);
+    f.append(title, row, note, acts);
+    return f;
+  }
+  function renderMarketAdd(){
+    const box = $('mk-add'); box.replaceChildren(el('b', null, 'Ich verkaufe'));
+    const getName = personPicker(box);
+    const { title, price, cond, note } = itemFields();
     const add = btn('Anbieten', 'btn-primary', async () => {
       gErr(''); add.disabled = true;
       try {
@@ -61,7 +82,8 @@ PinnwandModul.registrieren('spiele', ctx => {
     const shown = market.items.filter(i => (!mkFree || i.status === 'available') && (!mkMine || ids.has(i.seller.id)) && (!q || norm(i.title + ' ' + i.seller.name + ' ' + i.seller.nickname + ' ' + i.note).includes(q)));
     const avail = market.items.filter(i => i.status === 'available').length;
     const availTxt = avail + ' verfügbar', ownTxt = own ? own + ' von dir' : '';
-    $('mk-count').textContent = market.items.length ? [plural(market.items.length, 'Angebot', 'Angebote'), availTxt, ownTxt].filter(Boolean).join(' · ') : '';
+    // jedes Stück für sich, damit die Übersetzung greift
+    $('mk-count').replaceChildren(); if (market.items.length) [plural(market.items.length, 'Angebot', 'Angebote'), availTxt, ownTxt].filter(Boolean).forEach((x, n) => { if (n) $('mk-count').append(' · '); $('mk-count').append(el('span', null, x)); });
     if (!shown.length) { list.append(el('p', 'help', market.items.length ? 'Nichts passt zur Suche.' : 'Noch bietet niemand etwas an.')); return; }
     shown.forEach(i => {
       const mine = ids.has(i.seller.id), it = el('article', 'gm-item' + (i.status === 'sold' ? ' sold' : ''));
@@ -77,6 +99,7 @@ PinnwandModul.registrieren('spiele', ctx => {
       const acts = el('div', 'gm-owner');
       if (mine || ctx.adminKey) {
         const setSt = (status, label) => btn(label, 'btn-ghost btn-sm', async () => { try { await backend.updateItem(i.id, i.seller.id, {status}); await loadMarket(); } catch (e) { gErr(e.message); } });
+        acts.append(btn(mkEdit === i.id ? 'Abbrechen' : 'Bearbeiten', 'btn-ghost btn-sm', () => { mkEdit = mkEdit === i.id ? '' : i.id; renderMarket(); }, mkEdit === i.id ? null : 'edit'));
         if (i.status !== 'available') acts.append(setSt('available', 'Wieder verfügbar'));
         if (i.status === 'available') acts.append(setSt('reserved', 'Reserviert'));
         if (i.status !== 'sold') acts.append(setSt('sold', 'Verkauft'));
@@ -88,6 +111,7 @@ PinnwandModul.registrieren('spiele', ctx => {
       }
       if (!mine && i.status !== 'sold') acts.append(btn(mkCompose === i.id ? 'Abbrechen' : 'Nachricht an ' + i.seller.name, mkCompose === i.id ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', () => { mkCompose = mkCompose === i.id ? '' : i.id; renderMarket(); }, mkCompose === i.id ? null : 'chat'));
       if (acts.childElementCount) it.append(acts);
+      if (mkEdit === i.id && (mine || ctx.adminKey)) it.append(itemEditForm(i));
       if (mkCompose === i.id && !mine) {
         const c = el('div', 'mk-compose'), getName = personPicker(c);
         const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'z. B. Ich hätte Interesse – wann und wo können wir uns treffen?'; ta.setAttribute('aria-label', 'Nachricht');
@@ -128,7 +152,7 @@ PinnwandModul.registrieren('spiele', ctx => {
       const k = cv.me.id + '|' + cv.other.id, open = openDm === k, it = el('article', 'gm-item');
       const head = el('button', 'th-head'); head.type = 'button'; head.setAttribute('aria-expanded', String(open));
       const topic = [...cv.messages].reverse().find(m => m.topic);
-      head.append(el('b', null, withNick(cv.other.name, cv.other.nickname)), el('small', null, (topic ? topic.topic : 'Nachricht') + (multiDm ? ' · als ' + cv.me.name : '')));
+      head.append(el('b', null, withNick(cv.other.name, cv.other.nickname)), (() => { const s = el('small'); s.append(topic ? noTr(el('span', null, topic.topic)) : el('span', null, 'Nachricht')); if (multiDm) s.append(' · ', el('span', null, 'als ' + cv.me.name)); return s; })());
       if (cv.unread) head.append(el('span', 'tab-n', String(cv.unread)));
       head.addEventListener('click', async () => {
         openDm = open ? '' : k; renderInbox();
@@ -155,7 +179,7 @@ PinnwandModul.registrieren('spiele', ctx => {
     threads.forEach(t => {
       const k = thKey(t), open = openThread === k, it = el('article', 'gm-item');
       const head = el('button', 'th-head'); head.type = 'button'; head.setAttribute('aria-expanded', String(open));
-      head.append(el('b', null, t.title), el('small', null, (t.role === 'seller' ? 'Interesse von ' : 'Verkäufer: ') + withNick(t.other.name, t.other.nickname) + (multi ? ' · als ' + t.me.name : '')));
+      head.append(el('b', null, t.title), (() => { const s = el('small'); s.append(el('span', null, (t.role === 'seller' ? 'Interesse von ' : 'Verkäufer: ') + withNick(t.other.name, t.other.nickname))); if (multi) s.append(' · ', el('span', null, 'als ' + t.me.name)); return s; })());
       if (t.status !== 'available') head.append(el('span', 'badge ' + (t.status === 'sold' ? 'sold' : 'reserved'), (t.status === 'sold' ? 'Verkauft' : 'Reserviert') + (t.reservedForThem ? (t.status === 'sold' ? ' an ' : ' für ') + (t.role === 'seller' ? t.other.name : 'dich') : '')));
       if (t.unread) head.append(el('span', 'tab-n', String(t.unread)));
       head.addEventListener('click', async () => {
@@ -252,7 +276,7 @@ PinnwandModul.registrieren('spiele', ctx => {
     if (games.length) {
       const lg = el('span', 'gm-legend'); lg.setAttribute('aria-hidden', 'true');
       [1, 2, 3, 4, 5].forEach(i => { const c = el('i', 'gm-heat h' + i); c.style.cssText = 'width:12px;height:12px;border-radius:3px;display:inline-block'; lg.append(c); });
-      $('gm-count').append(' · Interesse: wenig ', lg, ' viel');
+      $('gm-count').append(' · Interesse: wenig ', lg, ' ', el('span', null, 'viel')); // „viel“ als eigenes Stück, damit es übersetzt wird
     }
     const hh = $('gm-heat-help');
     hh.hidden = !games.length;
@@ -265,10 +289,12 @@ PinnwandModul.registrieren('spiele', ctx => {
       // Kopf: Titel + Zusammenfassung; antippen = geplante Tische und Mitbringer im Detail
       const head = el('button', 'gm-head'); head.type = 'button'; head.setAttribute('aria-expanded', String(open));
       const tl = el('span', 'gm-ht'); tl.append(el('b', null, items[0].title));
-      const facts = items.length > 1 ? [items.length + '× mitgebracht', lend ? lend + ' verleihbar' : 'keins verleihbar']
-        : [(items[0].lendable ? 'von ' : 'nur mit ') + withNick(items[0].name, items[0].nickname) + (items[0].lendable ? ' · verleihbar' : '')];
-      facts.push(planned.length ? plural(planned.length, 'Tisch geplant', 'Tische geplant') : 'noch kein Tisch');
-      tl.append(el('small', null, facts.join(' · ')));
+      // Jeder Teil ein eigenes Stück (übersetzbar), der Name bleibt unübersetzt
+      const who = () => { const s = el('span'); s.append(el('span', null, items[0].lendable ? 'von' : 'nur mit'), ' ', noTr(el('span', null, withNick(items[0].name, items[0].nickname)))); return s; };
+      const facts = items.length > 1 ? [el('span', null, items.length + '× mitgebracht'), el('span', null, lend ? lend + ' verleihbar' : 'keins verleihbar')]
+        : [who(), items[0].lendable ? el('span', null, 'verleihbar') : null];
+      facts.push(el('span', null, planned.length ? plural(planned.length, 'Tisch geplant', 'Tische geplant') : 'noch kein Tisch'));
+      const sm = el('small'); facts.filter(Boolean).forEach((f, i) => { if (i) sm.append(' · '); sm.append(f); }); tl.append(sm);
       const chev = icon('chev'); chev.setAttribute('class', 'i ct-i');
       head.append(tl, chev);
       head.addEventListener('click', () => { gmOpen = open ? '' : k; gmMsg = ''; renderGames(); });
