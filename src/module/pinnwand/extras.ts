@@ -10,7 +10,7 @@ import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names
 import { logPromoted, waitIds, type TableRow } from './tables';
 import { cookInput, cookSettings, publicCooking } from '../selbstversorger/cooking';
 import { defaultLang, tf } from '../../i18n/i18n';
-import { programmeOf } from './programm';
+import { mealTimeMode, programmeOf } from './programm';
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 
@@ -18,10 +18,10 @@ const fail = (status: number, msg: string, data?: Record<string, unknown>): neve
 export const MEALS = ['fruehstueck', 'mittag', 'abend'] as const;
 export async function infosOf(env: Env, con: ConRow) {
   const { results } = await env.DB.prepare('SELECT id, text, created_ms FROM messages WHERE con_id = ? ORDER BY created_ms DESC').bind(con.id).all<{ id: string; text: string; created_ms: number }>();
-  const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]>; menu?: Menu };
+  const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]>; menu?: Menu; mealTimeMode?: string };
   // Essen bzw. Kochen & Einkaufen aus: diese Teile der Infos fehlen
   const mods = modulesOf(con);
-  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: mods.essen ? st.essen || {} : {}, plan: mods.essen ? st.mealPlan || null : null, menu: mods.essen ? st.menu || {} : {},
+  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: mods.essen ? st.essen || {} : {}, plan: mods.essen ? st.mealPlan || null : null, menu: mods.essen ? st.menu || {} : {}, timeMode: mealTimeMode(st),
     cooking: mods.selbstversorger ? await publicCooking(env, con) : null, programm: await programmeOf(env, con) };
 }
 export async function addMessage(req: Request, env: Env, con: ConRow) {

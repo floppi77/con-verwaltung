@@ -62,6 +62,11 @@ it('Programm: nur Orga, Zeiten über Mitternacht und Sommerzeit, in Infos, Plan,
   expect(plan.calendar).toBeNull();
   expect(plan.items.map((i: any) => i.kind + ':' + i.title)).toEqual(['programm:Begrüßung', 'meal:Mittagessen', 'host:Azul', 'player:Wingspan', 'wait:Brass', 'programm:Nachtquiz', 'programm:Azul-Turnier']);
   expect(plan.items.find((i: any) => i.kind === 'meal')).toMatchObject({ startMs: at('2027-03-27', '12:30'), endMs: at('2027-03-27', '13:15') });
+  expect(plan.items.find((i: any) => i.kind === 'meal').point).toBeUndefined(); // Zeitraum eingetragen, nichts eingestellt: Zeitraum
+  // „Essen gibt es zu einer Uhrzeit“: nur der Beginn zählt (point), kein Ende aus dem Text
+  await DB().prepare(`UPDATE cons SET settings = json_set(settings, '$.mealTimeMode', 'point') WHERE id = ?`).bind(con).run();
+  expect((await call(C + 'plan', undefined, { person: anna })).data.items.find((i: any) => i.kind === 'meal')).toMatchObject({ startMs: at('2027-03-27', '12:30'), point: true });
+  await DB().prepare(`UPDATE cons SET settings = json_remove(settings, '$.mealTimeMode') WHERE id = ?`).bind(con).run();
   expect((await call(C + 'plan', undefined, { person: ben })).data.items.filter((i: any) => i.kind !== 'programm').map((i: any) => i.title)).toEqual(['Wingspan']);
 
   // Anmeldung mit Essen: Fragen bei der Anmeldung zählen – alle „Nein“ heißt kein Essen (nicht „alle Mahlzeiten“), „Ja“ nur diese

@@ -234,6 +234,9 @@ fieldset.room-box legend{font-weight:700;padding:0 4px}
 @container (min-width:40rem){
   .meal-plan-row{grid-template-columns:8.5rem 5.75rem minmax(0,1fr);grid-template-areas:"meal time details"}
   .self-cater .meal-plan-row{grid-template-columns:8.5rem 5.75rem minmax(14rem,1fr) minmax(0,1.05fr);grid-template-areas:"meal time mode details"}
+  /* Zeitraum („12:00–13:30“) braucht ein breiteres Zeitfeld */
+  .span-times .meal-plan-row{grid-template-columns:8.5rem 8rem minmax(0,1fr)}
+  .span-times.self-cater .meal-plan-row{grid-template-columns:8.5rem 8rem minmax(12rem,1fr) minmax(0,1.05fr)}
   .meal-plan-days .meal-plan-row.is-off{grid-template-columns:1fr;grid-template-areas:"meal"}
   .meal-plan-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
   .meal-plan-note{grid-column:1/-1}

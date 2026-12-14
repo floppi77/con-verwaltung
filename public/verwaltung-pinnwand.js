@@ -251,7 +251,7 @@ export function pinSections(k) {
     // Tische: Raum je Tisch (nur mit Feld „Raum“ und Raumliste; leer = in jedem Raum)
     const roomsOn = kind === 'spot' && cd().tableFields.room !== false && (board.rooms || []).length > 0;
     const list = (board[P.key] || []).map(r => roomsOn ? { name: r.name, hint: r.hint || '', room: r.room || '' } : { name: r.name, hint: r.hint || '' });
-    const roomSel = (value, label) => el('select', { 'aria-label': label }, new Option('– jeder Raum –', ''), ...(board.rooms || []).map(x => { const o = new Option(x.name, x.name); o.selected = x.name === value; return o; }));
+    const roomSel = (value, label) => el('select', { 'aria-label': label }, new Option('– jeder Raum –', ''), ...(board.rooms || []).map(x => { const o = new Option(x.name, x.name); o.selected = x.name === value; o.setAttribute('translate', 'no'); return o; }));
     const save = (l, extra) => savePlaces(kind, l, extra);
     const nm = input({ max: 60, ph: P.ph, label: P.newLbl }), hi = input({ max: 60, ph: 'Zusatz (optional)', label: 'Zusatz zum neuen ' + (kind === 'room' ? 'Raum' : 'Tisch') });
     const nr = roomsOn ? roomSel('', 'Raum des neuen Tisches') : null;
@@ -517,7 +517,7 @@ export function pinSections(k) {
     draft: null, saved: '', label: 'Essen',
     // essen: Zeiten je Tag und Mahlzeit; plan: angebotene Mahlzeiten je Tag (null = alle an allen Tagen)
     reset() { if (!board) return; const ck = board.infos.cooking || {};
-      this.draft = JSON.parse(JSON.stringify({ essen: board.infos.essen || {}, plan: board.infos.plan || null, menu: board.infos.menu || {}, selfCater: !!ck.selfCater, modes: ck.modes || {}, notes: ck.notes || {} })); this.saved = JSON.stringify(this.draft); },
+      this.draft = JSON.parse(JSON.stringify({ essen: board.infos.essen || {}, plan: board.infos.plan || null, menu: board.infos.menu || {}, timeMode: board.infos.timeMode || 'point', selfCater: !!ck.selfCater, modes: ck.modes || {}, notes: ck.notes || {} })); this.saved = JSON.stringify(this.draft); },
     dirty() { return !!this.draft && JSON.stringify(this.draft) !== this.saved; },
     async save() { const r = await api('orga/meals', this.draft); board.infos = { ...board.infos, ...r, cooking: { ...(board.infos.cooking || {}), selfCater: r.selfCater, modes: r.modes, notes: r.notes } }; this.reset(); kitchenData = null; cooking = null; },
     discard() { this.reset(); },
@@ -647,8 +647,9 @@ export function pinSections(k) {
           if (panel.hidden) openMealDetails.delete(key); else openMealDetails.add(key);
           details.setAttribute('aria-expanded', String(!panel.hidden));
         } }, el('span', { class: 'meal-plan-sr', text: 'Details für ' + context + ': ' }), preview, el('span', { class: 'meal-plan-chevron', 'aria-hidden': 'true', text: '›' }));
-      const time = k.text(() => ed[d]?.[m] || '', v => { (ed[d] ||= {})[m] = v; }, { max: 60, ph: 'Uhrzeit' });
-      time.className = 'meal-plan-time'; time.setAttribute('aria-label', 'Uhrzeit: ' + context);
+      const span = dr.timeMode === 'span';
+      const time = k.text(() => ed[d]?.[m] || '', v => { (ed[d] ||= {})[m] = v; }, { max: 60, ph: span ? '12:00–13:30' : '12:30' });
+      time.className = 'meal-plan-time' + (span ? ' is-span' : ''); time.setAttribute('aria-label', span ? 'Von–bis: ' + context : 'Uhrzeit: ' + context);
       const mode = dr.selfCater ? el('select', { class: 'meal-plan-mode', 'aria-label': 'Art: ' + context,
         onchange: e => { (dr.modes[d] ||= {})[m] = e.target.value; renderFields(); k.changed(false); } },
         MEAL_MODES.map(([v, t]) => el('option', { value: v, selected: modeOf() === v, text: t }))) : null;
@@ -669,7 +670,12 @@ export function pinSections(k) {
       el('div', { class: 'card vw-sec' },
         el('h3', { text: 'Essen: Mahlzeiten und Zeiten' }),
         help('Nur angehakte Mahlzeiten stehen auf der Pinnwand und zählen in der Küche. Ohne Uhrzeit steht dort „noch offen“. Hinweis und Gerichte kannst du je Mahlzeit aufklappen und nach Bedarf ergänzen.'),
-        el('div', { class: 'meal-plan-days' + (dr.selfCater ? ' self-cater' : '') }, cards),
+        el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'meal-time-lbl', text: 'Essen gibt es' }),
+          el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'meal-time-lbl' }, [['point', 'zu einer Uhrzeit'], ['span', 'in einem Zeitraum']].map(([v, t]) =>
+            el('label', null, el('input', { type: 'radio', name: 'meal-time-mode', value: v, checked: (dr.timeMode || 'point') === v, onchange: () => { dr.timeMode = v; k.changed(); } }), t))),
+          help(dr.timeMode === 'span' ? 'Zum Beispiel „12:00–13:30“. In „Mein Plan“ und im Kalender steht die Mahlzeit dann von–bis.'
+            : 'Zum Beispiel „12:30“. In „Mein Plan“ und im Kalender steht nur die Uhrzeit, ohne Ende.')),
+        el('div', { class: 'meal-plan-days' + (dr.selfCater ? ' self-cater' : '') + (dr.timeMode === 'span' ? ' span-times' : '') }, cards),
         dr.plan ? null : help('Noch kein Plan gespeichert: Zurzeit gelten alle drei Mahlzeiten an allen Tagen.')),
       k.mods().anmeldung ? signupQuestionCard() : null,
       dietHint());

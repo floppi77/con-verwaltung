@@ -9,6 +9,7 @@ import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names
 import { logPromoted, waitIds, type TableRow } from '../pinnwand/tables';
 import { cookInput, cookSettings, publicCooking } from '../selbstversorger/cooking';
 import { MEALS, infosOf } from '../pinnwand/extras';
+import { mealTimeMode } from '../pinnwand/programm';
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 
@@ -58,7 +59,9 @@ export async function saveMeals(req: Request, env: Env, con: ConRow) {
   const menu = body.menu === undefined ? prev.menu || {} : menuInput(body.menu, new Set(range(con).days.map(d => d.date)));
   // Selbstversorger: Schalter, Art je Mahlzeit (kochen/bestellen/selbst) und Hinweis
   const cs = cookInput(body, con, cookSettings(con)), prevCs = cookSettings(con);
-  const s = { ...settingsOf(con), essen: clean, mealPlan: plan, menu, selfCater: cs.selfCater ?? prevCs.selfCater, mealModes: cs.modes, mealNotes: cs.notes };
+  // Zeitpunkt oder Zeitraum: nur diese zwei Werte; nicht mitgeschickt bleibt die bisherige Einstellung
+  const timeMode = body.timeMode === 'point' || body.timeMode === 'span' ? body.timeMode : mealTimeMode({ ...(settingsOf(con) as unknown as Record<string, unknown>), essen: clean });
+  const s = { ...settingsOf(con), essen: clean, mealPlan: plan, menu, mealTimeMode: timeMode, selfCater: cs.selfCater ?? prevCs.selfCater, mealModes: cs.modes, mealNotes: cs.notes };
   await env.DB.batch([env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(s), con.id), bump(env, con.id)]);
-  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean, plan, menu, selfCater: s.selfCater, modes: s.mealModes, notes: s.mealNotes });
+  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean, plan, menu, timeMode, selfCater: s.selfCater, modes: s.mealModes, notes: s.mealNotes });
 }

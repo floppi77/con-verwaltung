@@ -5,7 +5,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('spiele', ctx => {
-  const { $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, nameKey, gameKey, norm, withNick, fmtWhen, plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, focusTable, openNew, renderMsgHint } = ctx;
+  const { $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, nameKey, gameKey, norm, withNick, fmtWhen, plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, whereEl, focusTable, openNew, renderMsgHint } = ctx;
   /* ---------- Mitgebrachte Spiele ---------- */
   let games = [], gmLend = false, gmHot = false, gmEdit = '', myInt = null;
   const gErr = m => { $('games-error').textContent = m || ''; };
@@ -300,7 +300,8 @@ PinnwandModul.registrieren('spiele', ctx => {
         const tb = el('div', 'gm-sub'); tb.append(el('div', 'gm-sub-h', 'Geplante Tische'));
         if (planned.length) planned.forEach(t => {
           const r = el('button', 'gm-table'); r.type = 'button';
-          r.append(el('span', null, [SHORT[t.tag] + ' ' + t.uhrzeit, whereOf(t)].filter(Boolean).join(' · ')), el('small', null, t.anzahl + '/' + t.maxSpieler + (t.teilnehmer.some(p => p.me) ? ' · du bist dabei' : free(t) ? ' · ' + (free(t) === 1 ? '1 Platz frei' : free(t) + ' Plätze frei') : ' · voll')));
+          const when = el('span', null, SHORT[t.tag] + ' ' + t.uhrzeit); if (whereOf(t)) when.append(' · ', whereEl(t));
+          r.append(when, el('small', null, t.anzahl + '/' + t.maxSpieler + (t.teilnehmer.some(p => p.me) ? ' · du bist dabei' : free(t) ? ' · ' + (free(t) === 1 ? '1 Platz frei' : free(t) + ' Plätze frei') : ' · voll')));
           r.addEventListener('click', () => { $('gamesmodal').close(); focusTable(t.id); });
           tb.append(r);
         });

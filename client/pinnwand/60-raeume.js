@@ -109,7 +109,7 @@
       const p = roView === 'plan' ? planOf(room) : null, placed = p ? spots.filter(s => s.x != null && s.y != null) : [];
       // je Raum ein Abschnitt: der Raumname läuft beim Scrollen mit, solange man in diesem Raum ist
       const sec = el('section', 'ro-room'); out.push(sec);
-      sec.append(el('h3', 'ro-h', h));
+      sec.append(roomsOn && room ? noTr(el('h3', 'ro-h', h)) : el('h3', 'ro-h', h)); // Raumname der Orga: nicht übersetzen
       if (p && placed.length) {
         const box = el('div', 'ro-plan'); box.style.aspectRatio = p.planW + ' / ' + p.planH;
         const img = el('img'); img.src = '/api/c/' + SLUG + '/raumplan/' + p.id + '?v=' + p.planRev; img.alt = 'Raumplan ' + room; img.loading = 'lazy'; img.decoding = 'async';

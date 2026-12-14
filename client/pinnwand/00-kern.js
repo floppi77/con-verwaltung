@@ -125,6 +125,13 @@
   /** Wo findet die Partie statt? Raum, Tisch und eigene Felder, z. B. „Saal · Tisch 5 · Sprache Englisch“. */
   const spotLabel = s => /^\d/.test(s) ? 'Tisch ' + s : s;
   const whereOf = t => [t.raum ? roomLabel(t.raum) : '', t.tisch ? spotLabel(t.tisch) : '', ...EXTRAS.map(k => t[k] ? ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k] : '')].filter(Boolean).join(' · ');
+  /** Wie whereOf, aber als Element: Raum und eigene Felder sind Eingaben der Orga und bleiben unübersetzt (sonst wird ein Raum „Essen“ zu „Food“). */
+  const whereEl = (t, cls) => {
+    const s = el('span', cls), parts = [t.raum ? noTr(el('span', null, roomLabel(t.raum))) : null, t.tisch ? (/^\d/.test(t.tisch) ? el('span', null, spotLabel(t.tisch)) : noTr(el('span', null, t.tisch))) : null,
+      ...EXTRAS.map(k => t[k] ? noTr(el('span', null, ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k])) : null)].filter(Boolean);
+    parts.forEach((p, i) => { if (i) s.append(' · '); s.append(p); });
+    return s;
+  };
   function applyFields(f){
     if (f && typeof f === 'object') FIELDS = { ...FIELDS, ...f };
     $('raum-f').hidden = !FIELDS.room; $('tisch-f').hidden = !FIELDS.spot; syncRoomsChip(); $('level-f').hidden = !FIELDS.level; $('explains-f').hidden = !FIELDS.explains; $('beschreibung-f').hidden = !FIELDS.description; syncMulti();
@@ -290,7 +297,7 @@
   function visibleTables(){
     const q = norm(query.trim()), all = allDays() || archiveMode;
     return (archiveMode ? archive || [] : tables).filter(t => all || onDay(t, active))
-      .filter(t => !filterFree || (t.status === 'offen' && free(t) > 0 && endOf(t) > Date.now() && !t.teilnehmer.some(p => p.me)))
+      .filter(t => !filterFree || (t.status === 'offen' && free(t) > 0 && endOf(t) > Date.now() && (filterMine || !t.teilnehmer.some(p => p.me))))
       .filter(t => !filterMine || isMine(t))
       .filter(t => !q || norm([t.spiel, t.raum, t.tisch || '', t.ersteller, t.mitleitung || '', t.beschreibung, ...t.teilnehmer.map(p => p.name)].join(' ')).includes(q))
       // Chronologisch: erst nach Tag (Do → So), dann Startzeit; 24:00 bleibt beim gewählten Tag.
@@ -299,20 +306,13 @@
   }
 
   /* ---------- Deine nächste Partie ---------- */
-  function renderNextUp(){ renderNextUpInner(); renderMsgHint(); renderPushHint(); renderMealHint(); renderSeekHint(); }
+  function renderNextUp(){ renderNextUpInner(); renderMsgHint(); renderPushHint(); renderSeekHint(); }
   function renderSeekHint(){
     const old = $('seek-hint'); if (old) old.remove();
     if (!loaded) return;
     const row = modCall('spielpartner', 'hint'); // Modul „Spielpartner“: „Erste Con? Hier findest du eine Runde …“
     if (!row) return;
     row.id = 'seek-hint'; const box = $('next-up'); box.hidden = false; box.append(row);
-  }
-  function renderMealHint(){
-    const old = $('meal-hint'); if (old) old.remove();
-    if (!loaded) return;
-    const row = modCall('essen', 'hint'); // Modul „Essen“: Essen laut Anmeldung, „Essen: meine Auswahl“
-    if (!row) return;
-    row.id = 'meal-hint'; const box = $('next-up'); box.hidden = false; box.append(row);
   }
   /* ---------- Push: „Benachrichtigen, wenn ich nachrücke“ ---------- */
   const KEY_PUSH = KP + 'push';
@@ -492,7 +492,7 @@
       const txt = el('span', 'nu-txt');
       const when = m <= 0 ? 'läuft seit ' + fmtDur(-m) : m < 12*60 ? 'in ' + fmtDur(m) : '';
       txt.append(el('span', 'nu-k', m <= 0 ? 'Läuft gerade' : m <= 15 ? 'Gleich geht’s los' : playing ? 'Deine nächste Partie' : 'Dein nächster Tisch'),
-        noTr(el('span', 'nu-t', t.spiel)), el('span', 'nu-s', [DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr', whereOf(t), when].filter(Boolean).join(' · ')));
+        noTr(el('span', 'nu-t', t.spiel)), (() => { const s = el('span', 'nu-s', DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr'); if (whereOf(t)) s.append(' · ', whereEl(t)); if (when) s.append(' · ', el('span', null, when)); return s; })());
       const go = icon('chev'); go.setAttribute('class', 'i nu-go');
       b.append(ic, txt, go); b.setAttribute('aria-label', txt.textContent + '. Zur Partie springen');
       b.addEventListener('click', () => focusTable(t.id));
@@ -500,10 +500,9 @@
     }
     if (pinMissing.length) { const pr = el('div', 'nu-row'), pb = el('button', 'nu-more'); pb.type = 'button'; pb.append(icon('lock'), 'PIN festlegen für ' + pinMissing.join(', ')); pb.addEventListener('click', () => openDevice()); pr.append(pb); box.append(pr); }
     const nextCal = mine.length && minutesUntil(mine[0].startMs) > 15 && !readJson(KEY_CAL, {})[mine[0].id] ? mine[0] : null;
-    if (mine.length > 1 || waiting.length || nextCal) {
+    if (waiting.length || nextCal) {
       const row = el('div', 'nu-row');
       if (nextCal) { const cb = el('button', 'nu-more'); cb.type = 'button'; cb.append(icon('cal'), 'In den Kalender'); cb.addEventListener('click', () => openCal(nextCal)); row.append(cb); }
-      if (mine.length > 1) { const more = el('button', 'nu-more'); more.type = 'button'; more.append(icon('star'), 'Alle ' + mine.length + ' eigenen Partien'); more.addEventListener('click', () => { setMine(true); render(); window.scrollTo({top: $('bar').offsetTop, behavior: 'smooth'}); }); row.append(more); }
       waiting.forEach(t => {
         const pos = t.warteliste.findIndex(p => p.me) + 1, w = el('button', 'nu-wait'); w.type = 'button';
         w.append(el('span', 'badge wait', 'Warteliste ' + pos + '.'), el('span', null, t.spiel + ' · ' + SHORT[t.tag] + ' ' + t.uhrzeit));
@@ -768,7 +767,7 @@
     const s1 = el('span', 'start');
     if (t.dauer) s1.append(icon('clock'), el('b', 'when', SHORT[t.tag] + ' ' + t.uhrzeit + ' – ' + (SHORT[t.bisTag] || '') + ' ' + t.bisUhrzeit + ' Uhr'));
     else s1.append(icon('clock'), el('b', 'when', (allDays() || arch ? SHORT[t.tag]+', ' : '')+t.uhrzeit+' Uhr'), FIELDS.duration ? ' · ca. ' + durTxt(t.dauerMin) : '');
-    const s2 = el('span'); s2.append(icon('pin'), whereOf(t));
+    const s2 = el('span'); s2.append(icon('pin'), whereEl(t));
     meta.append(s1); if (whereOf(t)) meta.append(s2);
     // Spielpartner-Felder: Schwierigkeit und „Regeln werden erklärt“
     if (t.level || t.erklaert) { const s3 = el('span', 'lv'); s3.append([t.level ? 'Schwierigkeit: ' + t.level : '', t.erklaert ? 'Regeln werden erklärt' : ''].filter(Boolean).join(' · ')); meta.append(s3); }
@@ -1086,7 +1085,7 @@
   function renderRoomRadios(){
     const cur = document.querySelector('input[name=raum]:checked'), keep = cur ? cur.value : '';
     $('rooms').replaceChildren();
-    ROOMS.forEach(([v,label]) => { const l = el('label'); const i = el('input'); i.type = 'radio'; i.name = 'raum'; i.value = v; l.append(i, el('span', null, label)); $('rooms').append(l); });
+    ROOMS.forEach(([v,label]) => { const l = el('label'); const i = el('input'); i.type = 'radio'; i.name = 'raum'; i.value = v; l.append(i, noTr(el('span', null, label))); $('rooms').append(l); });
     if (keep) { ensureRoom(keep); setRadio('raum', keep); }
   }
   function setRooms(list){
@@ -1680,6 +1679,9 @@
     if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Essensplan bearbeiten'); a.href = VW + '#essensplan'; s2.append(a); }
     if (INFOS.cooking && INFOS.cooking.selfCater && (INFOS.cooking.recipes || []).length) s2.append(el('p', 'help', 'Allergene sind aus den Zutaten abgeleitet. Bei einer Allergie bitte vor dem Essen beim Kochteam nachfragen.'));
     if (modOn('essen')) body.append(s2); // Modul „Essen“
+    // Mein Essen: laut Anmeldung und eigene Auswahl in den Essensabfragen – ganz unten, nicht ständig auf der Pinnwand
+    const mineMeal = loaded ? modCall('essen', 'mine') : null;
+    if (mineMeal) body.append(mineMeal);
     // Impressum der Software: unauffällig ganz unten
     const ft = el('p', 'inf-foot'), link = (href, t) => { const a = el('a', null, t); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
     ft.append('Con-Verwaltung · © 2026 Joachim Pfaffl · Lizenz: ', link('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', link('https://github.com/floppi77/con-verwaltung', 'Quellcode auf GitHub'));

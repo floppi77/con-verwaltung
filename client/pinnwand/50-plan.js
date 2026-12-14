@@ -76,7 +76,8 @@
   function itemRow(i){
     const now = Date.now(), r = el('div', 'pl-item' + (i.kind === 'wait' ? ' wait' : '') + (i.endMs <= now ? ' past' : ''));
     const multi = i.multiDay || dateOfMs(i.endMs - 1) !== dateOfMs(i.startMs);
-    const t = el('span', 't', hm(i.startMs) + '–' + hm(i.endMs));
+    // Mahlzeit zu einer Uhrzeit (Essensplan „zu einer Uhrzeit“): nur der Beginn, kein erfundenes Ende
+    const t = el('span', 't', i.point ? hm(i.startMs) : hm(i.startMs) + '–' + hm(i.endMs));
     if (multi) { t.append(el('br'), el('small', null, 'bis ' + DAYS[dateOfMs(i.endMs)])); }
     r.append(t);
     const w = el('div', 'w'), tag = el('span', 'pl-tag' + (i.kind === 'wait' ? ' wait' : ''), KIND[i.kind]);
