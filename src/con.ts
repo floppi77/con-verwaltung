@@ -274,6 +274,15 @@ export const logStmt = (env: Env, a: { con: string; table?: string | null; actio
 /** Darstellung „Name (Nick)“. */
 export const display = (name: string, nick: string) => nick ? name + ' (' + nick + ')' : name;
 
+/** Wird das Ende nachträglich in die Vergangenheit gelegt? Dann griffen Archivieren und automatisches Löschen sofort.
+ *  (Eine Minute Spielraum: das Formular zeigt „24:00“ als 23:59.) */
+export const movesIntoPast = (oldEndMs: number, newEndMs: number, now = Date.now()) => newEndMs < now && oldEndMs - newEndMs > 60e3;
+/** Darf nur ein Admin: das Ende so weit vorziehen, dass die Con vorbei ist – bei eingeschaltetem automatischen Löschen auch schon,
+ *  wenn sie dann in weniger als einer Woche endet (sonst ließe sich das Löschen über „Ende in einer Stunde“ auslösen). */
+export const endTooSoon = (oldEndMs: number, newEndMs: number, autoDelete: boolean, now = Date.now()) =>
+  oldEndMs - newEndMs > 60e3 && newEndMs < now + (autoDelete ? 7 * 864e5 : 0);
+export const PAST_ADMIN_MSG = 'Das Ende so weit vorzuziehen, kann nur ein Admin: Die Con wäre vorbei oder – bei eingeschaltetem automatischen Löschen – in weniger als einer Woche zu Ende, und dann würden die Daten gelöscht.';
+
 /**
  * Prüfwert der Felder, die das Con-Formular der Verwaltung speichert (Name, Zeitraum, „Tische ab“, Felder, Aussehen).
  * Die Verwaltung schickt ihn beim Speichern mit; passt er nicht mehr, hat inzwischen jemand anderes (oder das

@@ -4833,5 +4833,9 @@
   "Noch offen: {*}": "Still open: {1}",
   "Dieser Browser nutzt einen unbekannten Benachrichtigungsdienst – bitte Chrome, Firefox, Safari oder Edge verwenden.": "This browser uses an unknown notification service – please use Chrome, Firefox, Safari or Edge.",
   "Ob eine Con Entwurf, aktiv oder archiviert ist, stellt nur ein Admin auf der Startseite um.": "Only an admin can switch a con between draft, active and archived, on the start page.",
-  "Gerade werden sehr viele Tische gleichzeitig gespeichert. Bitte noch einmal versuchen.": "A great many tables are being saved at the same moment. Please try again."
+  "Gerade werden sehr viele Tische gleichzeitig gespeichert. Bitte noch einmal versuchen.": "A great many tables are being saved at the same moment. Please try again.",
+  "Nicht gespeichert.": "Not saved.",
+  "Mit diesem Ende liegt die Con in der Vergangenheit, und automatisches Löschen ist eingeschaltet: Die Fristen laufen ab jetzt, danach sind die Daten weg. Trotzdem speichern?": "With this end the con lies in the past, and automatic deletion is switched on: the periods run from now, after that the data is gone. Save anyway?",
+  "Das Ende so weit vorzuziehen, kann nur ein Admin: Die Con wäre vorbei oder – bei eingeschaltetem automatischen Löschen – in weniger als einer Woche zu Ende, und dann würden die Daten gelöscht.": "Only an admin can move the end this far forward: the con would be over or – with automatic deletion switched on – end within a week, and then the data would be deleted.",
+  "Die Einstellungen der Anmeldung wurden inzwischen geändert (von jemand anderem oder auf einem anderen Gerät). Bitte die Seite neu laden und die Änderung noch einmal machen.": "The registration settings have been changed in the meantime (by someone else or on another device). Please reload the page and make your change again."
 }

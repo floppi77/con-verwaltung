@@ -122,7 +122,11 @@ const forms = [{
       catch (e) { go = confirm(e.message + '\n\nTrotzdem speichern und die Anmeldung öffnen?'); }
       if (!go) throw new Error('Nicht gespeichert – die Anmeldung bleibt zu.');
     }
-    accept(await api('orga/anmeldung/einstellungen', draft));
+    accept(await api('orga/anmeldung/einstellungen', { ...draft, stamp: data.stamp }).catch(e => {
+      if (!e?.data?.stale) throw e;
+      if (confirm(e.message + '\n\nJetzt neu laden? Deine ungespeicherten Änderungen auf dieser Seite gehen dabei verloren.')) { draft = JSON.parse(saved); location.reload(); }
+      throw new Error('Nicht gespeichert: Die Einstellungen wurden inzwischen geändert. Bitte die Seite neu laden.');
+    }));
   },
   discard() { draft = JSON.parse(saved); bad.clear(); },
 }, {

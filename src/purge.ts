@@ -56,10 +56,10 @@ export async function purgeOverview(req: Request, env: Env, old: ConRow) {
   const s = await loadRegSettings(env, con) as unknown as { purgedMs?: number };
   const n = async (sql: string) => (await env.DB.prepare(sql).bind(con.id).first<{ n: number }>())?.n || 0;
   const cs = settingsOf(con) as unknown as { boardPurgedMs?: number; sensitivePurgedMs?: number; messagesPurgedMs?: number };
-  const auto = autoOf(con), endMs = range(con).endMs;
+  const auto = autoOf(con), endMs = range(con).endMs, base = purgeBaseMs(con);
   return json({
     ended: ended(con), endMs, autoDays: AUTO_DAYS,
-    auto: Object.fromEntries(STEPS.map(k => [k, auto[k] ? { days: auto[k], atMs: endMs + auto[k] * DAY } : null])),
+    auto: Object.fromEntries(STEPS.map(k => [k, auto[k] ? { days: auto[k], atMs: base + auto[k] * DAY } : null])),
     regs: {
       purgedMs: s.purgedMs || 0,
       // bezahlte Anmeldungen bzw. schon festgehaltene Zahlungen: bleiben unter Einstellungen › Zahlungsunterlagen
@@ -198,6 +198,9 @@ export function autoOf(con: ConRow): Partial<Record<Step, number>> {
   for (const k of STEPS) { const n = Number(a[k]); if ((AUTO_DAYS as readonly number[]).includes(n)) out[k] = n; }
   return out;
 }
+/** Ab wann die Löschfristen zählen: Ende der Con – bzw. der Zeitpunkt, an dem das Ende nachträglich in die Vergangenheit
+ *  gelegt wurde (ein Vertipper im Datum löscht so nicht sofort, sondern frühestens nach der eingestellten Frist). */
+export const purgeBaseMs = (con: ConRow) => Math.max(range(con).endMs, Number((settingsOf(con) as unknown as { endMovedMs?: number }).endMovedMs) || 0);
 /** Schon erledigt? (dann läuft der Schritt nicht noch einmal) */
 export async function doneMs(env: Env, con: ConRow, k: Step): Promise<number> {
   if (k === 'regs') return ((await loadRegSettings(env, con)) as unknown as { purgedMs?: number }).purgedMs || 0;
@@ -225,10 +228,10 @@ export async function autoPurge(env: Env, now = Date.now()): Promise<string[]> {
   const { results } = await env.DB.prepare("SELECT * FROM cons WHERE settings LIKE '%autoPurge%'").all<ConRow>();
   const done: string[] = [];
   for (const con of results) {
-    const auto = autoOf(con), endMs = range(con).endMs;
+    const auto = autoOf(con), endMs = range(con).endMs, base = purgeBaseMs(con);
     for (const k of STEPS) {
       const d = auto[k];
-      if (!d || now < endMs + d * DAY || await doneMs(env, con, k) >= endMs) continue; // vor dem Ende gelöscht (Testdaten) zählt nicht
+      if (!d || now < base + d * DAY || await doneMs(env, con, k) >= endMs) continue; // vor dem Ende gelöscht (Testdaten) zählt nicht
       const fresh = (await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(con.id).first<ConRow>()) || con;
       await RUN[k](env, fresh);
       await logSystem(env, 'Daten nach der Con', STEP_NAME[k] + ' automatisch gelöscht (' + d + (d === 1 ? ' Tag' : ' Tage') + ' nach der Con)', '', { id: con.id, name: con.name });

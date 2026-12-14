@@ -327,6 +327,7 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
   ]);
   const r = range(con), days = r.days.map(d => d.date);
   return json({
+    stamp: await regStamp(env, con.id), // Stand der Einstellungen: beim Speichern mitschicken (veraltete Seiten abweisen)
     con: { name: con.name, slug: con.slug, logoUrl: settingsOf(con).logoUrl },
     // Hinweise nach den wirksamen Einstellungen: Modul „Übernachtung & Zimmer“ aus → keine Zimmerwarnung, „Preise & Zahlung“ aus → keine Preiswarnung
     settings, lodgingTypes: types, warnings: regWarnings(await loadRegSettings(env, con), types),
@@ -357,16 +358,25 @@ function regStatusOf(s: RegSettings, con: ConRow, L: Lang = 'de', now = Date.now
   return { state, text: text + draft };
 }
 
+const regStamp = async (env: Env, conId: string) => (await env.DB.prepare('SELECT updated_ms FROM reg_settings WHERE con_id = ?').bind(conId).first<{ updated_ms: number }>())?.updated_ms || 0;
+const STALE_REG = 'Die Einstellungen der Anmeldung wurden inzwischen geändert (von jemand anderem oder auf einem anderen Gerät). Bitte die Seite neu laden und die Änderung noch einmal machen.';
+
 export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
-  const who = await requireOrga(req, env, con), old = await loadRegSettings(env, con, true);
-  const s = regSettingsInput(await readBody(req), con, old);
+  const who = await requireOrga(req, env, con), at = await regStamp(env, con.id), old = await loadRegSettings(env, con, true), b = await readBody(req);
+  // Seite mit altem Stand: nicht still die neueren Preise oder „Anmeldung offen“ zurücksetzen
+  if (b.stamp !== undefined && Number(b.stamp) !== at) throw new ApiError(409, STALE_REG, { stale: true });
+  const s = regSettingsInput(b, con, old);
+  const purged = (old as unknown as { purgedMs?: number }).purgedMs; // Vermerk „Anmeldedaten gelöscht“ bleibt
+  if (purged) (s as unknown as { purgedMs?: number }).purgedMs = purged;
   checkPageTexts([{ label: 'Infotext', text: s.infoText }, { label: 'Datenschutz', text: s.privacyText }, { label: 'Zahlungsinfo', text: s.paymentText }]);
   if (s.genderDiverse !== (old.genderDiverse === true) && !who.admin) fail(403, '„Divers“ anbieten oder nicht entscheidet ein Admin.');
   if (s.roommateWish !== (old.roommateWish !== false) && !who.admin) fail(403, 'Ob nach dem Wunsch-Zimmerpartner gefragt wird, entscheidet ein Admin.');
   if (s.askGender !== (old.askGender !== false) && !who.admin) fail(403, 'Ob nach dem Geschlecht gefragt wird, entscheidet ein Admin.');
   if (s.askSmoker !== (old.askSmoker !== false) && !who.admin) fail(403, 'Ob nach dem Rauchen gefragt wird, entscheidet ein Admin.');
-  await env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms')
-    .bind(con.id, JSON.stringify(s), Date.now()).run();
+  // nur speichern, wenn der Stand noch der gelesene ist (auch bei gleichzeitigem Speichern)
+  const written = await env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?1, ?2, ?3) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms WHERE reg_settings.updated_ms = ?4')
+    .bind(con.id, JSON.stringify(s), Math.max(Date.now(), at + 1), at).run();
+  if (!written.meta.changes) throw new ApiError(409, STALE_REG, { stale: true });
   // fürs Protokoll – Auswahlwerte so, wie sie in der Verwaltung heißen
   const readable = (x: RegSettings) => ({ ...x, tariffs: (x.tariffs || []).map(t => t.label + ' (' + tariffEffect(t) + ')').join(', ') || 'keine', admission: x.admission !== 'auto', access: ACCESS_TXT[x.access] || x.access }) as unknown as Record<string, unknown>;
   noteChanges(env, readable(old), readable(s), REG_LABELS);

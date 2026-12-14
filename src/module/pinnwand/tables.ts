@@ -273,8 +273,12 @@ export async function joinWaitlist(req: Request, env: Env, con: ConRow, id: stri
   if (c.waiting >= MAX_WAITLIST) fail(409, 'Die Warteliste ist voll (' + MAX_WAITLIST + ' Personen).');
   const comment = multiline((await readBody(req)).comment, 200);
   try {
+    // Platz auf der Liste nur, wenn noch einer frei ist – Prüfung und Eintrag in EINER Anweisung
+    const added = await env.DB.prepare(`INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms)
+      SELECT ?1, ?2, ?3, 'wait', ?4, 'self', ?5 WHERE (SELECT COUNT(*) FROM seats WHERE table_id = ?2 AND kind = 'wait') < ?6`)
+      .bind(crypto.randomUUID(), t.id, p.id, comment, Date.now(), MAX_WAITLIST).run();
+    if (!added.meta.changes) fail(409, 'Die Warteliste ist voll (' + MAX_WAITLIST + ' Personen).');
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'wait', ?, 'self', ?)").bind(crypto.randomUUID(), t.id, p.id, comment, Date.now()),
       promoteStmt(env, t.id), // falls gerade ein Platz frei wurde
       logStmt(env, { con: con.id, table: t.id, action: 'warteliste', person: p.name, actor: p.name, game: t.game }), bump(env, con.id),
     ]);

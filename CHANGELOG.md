@@ -2,6 +2,15 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.68.2 – Dezember 2026
+
+Bitte aktualisieren, wenn bei euch „automatisch löschen“ eingeschaltet ist.
+
+- **Zeitraum verschieben konnte Daten löschen:** Lag das neue Ende in der Vergangenheit, lief bei eingeschaltetem automatischen Löschen der nächste Zeitplan sofort los – auch nach einem Vertipper und mit einem Orga-Link. Jetzt darf nur ein Admin das Ende so weit vorziehen (vorbei bzw. bei Automatik in weniger als einer Woche), muss es bestätigen, und die Löschfristen zählen erst ab diesem Moment.
+- **Anmelde-Einstellungen:** Speichern von einer veralteten Seite setzte Preise und „Anmeldung offen“ still zurück. Jetzt kommt ein Hinweis, die Seite neu zu laden.
+- **„Einladungslink neu schicken“:** Geht keine Mail raus, gelten die bisherigen Links weiter; ebenso bei Zusage- und Wartelisten-Mails.
+- **Warteliste am Spieltisch** ließ sich mit gleichzeitigen Anfragen überfüllen.
+
 ## 0.68.1 – Dezember 2026
 
 - **Orga-Link:** Über „Einstellungen speichern“ ließ sich auch ohne Admin-Rechte eine Con archivieren oder auf Entwurf setzen. Das geht jetzt nur noch Admins.

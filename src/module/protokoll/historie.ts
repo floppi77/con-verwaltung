@@ -1,5 +1,6 @@
 import type { Env } from '../../env';
-import { type ConRow, bump, requireOrga, settingsOf } from '../../con';
+import { type ConRow, PAST_ADMIN_MSG, bump, endTooSoon, movesIntoPast, requireOrga, settingsOf } from '../../con';
+import { zonedMs } from '../../tz';
 import { ApiError, json, readBody } from '../../http';
 import { CON_LABELS, restorePlaces } from '../../orga';
 import { REG_LABELS } from '../anmeldung/registration';
@@ -45,7 +46,7 @@ export async function readState(env: Env, conId: string, kind: UndoKind): Promis
     if (!r) return out;
     for (const c of CON_COLS) out['col.' + c] = r[c] ?? '';
     // Wie das Formular vergleichen: fehlende und explizite Standardwerte sind gleich.
-    for (const [k, v] of Object.entries(settingsOf({ settings: r.settings }))) if (!SECRET.test(k)) out['set.' + k] = v;
+    for (const [k, v] of Object.entries(settingsOf({ settings: r.settings }))) if (!SECRET.test(k) && k !== 'endMovedMs') out['set.' + k] = v;
   } else if (kind === 'reg') {
     const r = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(conId).first<{ data: string }>();
     for (const [k, v] of Object.entries(parse(r?.data))) if (!SECRET.test(k)) out['reg.' + k] = v;
@@ -161,7 +162,17 @@ export async function restoreHistory(req: Request, env: Env, con: ConRow, log: (
   const target: State = { ...now };
   for (const k of keys) { if (isAbsent(u.before[k])) delete target[k]; else target[k] = u.before[k]; }
   const back = diffState(u.kind, now, target);
+  // Wiederherstellen eines früheren Zeitraums: für ein Ende in der Vergangenheit gilt dasselbe wie beim Speichern
+  let past = false;
+  if (u.kind === 'con' && ('col.last_day' in u.before || 'col.end_time' in u.before)) {
+    const day = String(u.before['col.last_day'] ?? con.last_day), time = String(u.before['col.end_time'] ?? con.end_time);
+    const oldEnd = zonedMs(con.last_day, con.end_time, con.time_zone), newEnd = zonedMs(day, time, con.time_zone);
+    const auto = Object.keys((settingsOf(con) as unknown as { autoPurge?: object }).autoPurge || {}).length > 0;
+    if (!who.admin && endTooSoon(oldEnd, newEnd, auto)) throw new ApiError(403, PAST_ADMIN_MSG);
+    past = movesIntoPast(oldEnd, newEnd);
+  }
   await writeState(env, con.id, u.kind, u.before);
+  if (past) await env.DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.endMovedMs', ?) WHERE id = ?").bind(Date.now(), con.id).run();
   await env.DB.prepare('UPDATE audit_log SET restored_ms = ? WHERE id = ?').bind(Date.now(), r.id).run();
   const when = new Date(r.ms).toLocaleString('de-DE', { timeZone: con.time_zone, day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
   // id des neuen Eintrags: damit bietet die Verwaltung gleich „Rückgängig“ an (= diesen Eintrag wiederherstellen)

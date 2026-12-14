@@ -386,9 +386,15 @@ export async function inviteResend(req: Request, env: Env, con: ConRow) {
   const text = 'Hallo' + (p.firstName ? ' ' + keep(p.firstName) : '') + ',\n\nhier ist dein Einladungslink für ' + keep(con.name) + ' noch einmal:\n' + base + '#i=' + token + '\n\n' +
     (inv.helper ? HELPER_LINE + '\n\n' : '') + 'Ein früherer Einladungslink gilt jetzt nicht mehr. Du hast das nicht angefordert? Dann kannst du diese Mail einfach ignorieren.\n\n' +
     '—\nKeine Einladungen mehr: ' + base + '#abmelden=' + token;
+  const hash = await sha256Hex(token), L = await langOf(req, env);
   await env.DB.prepare("UPDATE invites SET token_hash = ?, remind_hash = NULL, status = CASE WHEN status = 'failed' THEN 'sent' ELSE status END, sent_ms = COALESCE(sent_ms, ?) WHERE id = ?")
-    .bind(await sha256Hex(token), Date.now(), inv.id).run();
-  const job = sendMail(env, email, 'Dein Einladungslink: ' + keep(con.name), text, await langOf(req, env)).catch(e => console.error('Einladung neu', e));
+    .bind(hash, Date.now(), inv.id).run();
+  // Geht keine Mail raus, gelten die bisherigen Links (Einladung und Erinnerungen) weiter
+  const job = sendMail(env, email, 'Dein Einladungslink: ' + keep(con.name), text, L).catch(async e => {
+    console.error('Einladung neu', e);
+    await env.DB.prepare('UPDATE invites SET token_hash = ?, remind_hash = ?, status = ?, sent_ms = ? WHERE id = ? AND token_hash = ?')
+      .bind(inv.token_hash, inv.remind_hash, inv.status, inv.sent_ms, inv.id, hash).run();
+  });
   if (env.CTX) env.CTX.waitUntil(job); else await job;
   return done;
 }

@@ -233,18 +233,23 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
       const first = await env.DB.prepare('SELECT first_name, last_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string; last_name: string }>();
       const L = await defaultLang(env), common = await mailValues(env, con, s, m.origin, reg.ref_no, L);
       const vals = { ...common, ...personValues(valsOf(reg, { ...s, paymentText: common.Zahlungsinfo }, first || undefined, L)) };
+      let undoLink: (() => Promise<unknown>) | null = null;
       try {
         // Zusage/Warteliste: persönlicher Link zum Ansehen, Ändern und Stornieren (eigener Mail-Link, der Link auf dem Gerät bleibt gültig)
         let foot = footer(con, m.origin);
         if (kindOf(m.audience) !== 'rundmail') {
-          const token = randomToken();
-          await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(await sha256Hex(token), reg.id).run();
+          const token = randomToken(), hash = await sha256Hex(token);
+          const before = (await env.DB.prepare('SELECT mail_token_hash AS h FROM registrations WHERE id = ?').bind(reg.id).first<{ h: string | null }>())?.h ?? null;
+          await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(hash, reg.id).run();
+          // geht die Mail nicht raus, gilt der Link aus der letzten Mail weiter
+          undoLink = () => env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ? AND mail_token_hash = ?').bind(before, reg.id, hash).run();
           foot = '\n\n—\nDeine Anmeldung ansehen, ändern oder stornieren:\n' + m.origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\nDiesen Link bitte nicht weitergeben.';
         }
         await sendMail(env, reg.email, keep(fillText(m.subject, vals)), keep(fillText(m.body, vals)) + foot, L); // Text der Orga bleibt, Fußzeile in der Sprache der Instanz
         await done('sent', ', sent_ms = ?, tries = tries + 1', Date.now()); res.sent++;
       } catch (e) {
         console.error('rundmail', e);
+        await undoLink?.();
         await done(r.tries + 1 >= MAX_TRIES ? 'failed' : 'queued', ', tries = tries + 1'); res.failed++;
       }
     }

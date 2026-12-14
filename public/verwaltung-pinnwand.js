@@ -62,7 +62,13 @@ export function pinSections(k) {
     async save() {
       const d = this.draft;
       ['extra', 'extra2', 'extra3'].forEach((x, i) => { const f = d.tableFields[x]; if (f && f.on && !f.label.trim()) throw new Error('Bitte das eigene Feld ' + (i + 1) + ' beschriften (z. B. „Tisch-Nr.“) oder ausschalten.'); });
-      const r = await api('orga/settings', { ...d, name: d.name.trim(), subtitle: d.subtitle.trim(), place: d.place.trim(), logoUrl: d.logoUrl.trim(), faviconUrl: d.faviconUrl.trim(), stamp: this.stamp }).catch(staleReload);
+      const body = { ...d, name: d.name.trim(), subtitle: d.subtitle.trim(), place: d.place.trim(), logoUrl: d.logoUrl.trim(), faviconUrl: d.faviconUrl.trim(), stamp: this.stamp };
+      // Ende in der Vergangenheit bei eingeschaltetem automatischen Löschen: der Server fragt nach
+      const r = await api('orga/settings', body).catch(e => {
+        if (!e?.data?.confirmPast) return staleReload(e);
+        if (!confirm(e.message)) throw new Error('Nicht gespeichert.');
+        return api('orga/settings', { ...body, confirmPast: true }).catch(staleReload);
+      });
       board.con = r.con; this.reset(); applyLook(); k.setHeader(r.con);
     },
     discard() { this.reset(); applyScheme(this.draft ? this.draft.theme : null); },

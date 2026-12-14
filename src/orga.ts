@@ -5,12 +5,13 @@ import { nameModeOf } from './names';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
-import { type ConRow, EXTRA_KEYS, bump, conFormStamp, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed } from './con';
+import { type ConRow, EXTRA_KEYS, bump, conFormStamp, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed, range, endTooSoon, movesIntoPast, PAST_ADMIN_MSG } from './con';
 import { conInput } from './validate';
 import { line, nameKey } from './rules';
 import { zonedMs } from './tz';
 import { publicCon } from './module/pinnwand/board';
 import { openSecret, sealSecret } from './mailsend';
+import { autoOf } from './purge';
 
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 const SESSION_MS = 30 * 864e5;
@@ -182,7 +183,7 @@ export async function printContact(req: Request, env: Env, con: ConRow) {
 }
 /** Orga: Name, Zeitraum, „Mitspielen nur während der Con“, „Tische ab“. Kommende Tische müssen im Zeitraum bleiben. */
 export async function saveSettings(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con);
   const b = await readBody(req);
   // Seite mit altem Stand (andere Person, anderes Gerät, Demo zurückgesetzt): nicht überschreiben
   if (b.stamp !== undefined && b.stamp !== conFormStamp(con)) {
@@ -220,6 +221,15 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   // Entwurf/aktiv/Archiv stellt nur ein Admin um (POST cons/status) – nicht über den Umweg der Con-Einstellungen
   if (b.status !== undefined && b.status !== con.status) fail(403, 'Ob eine Con Entwurf, aktiv oder archiviert ist, stellt nur ein Admin auf der Startseite um.');
   const status = con.status;
+  // Ende nachträglich in der Vergangenheit: nur Admins, bei eingeschalteter Automatik mit Rückfrage; die Löschfristen zählen ab jetzt
+  const oldEnd = range(con).endMs, newEnd = zonedMs(c.lastDay, c.endTime, con.time_zone), now = Date.now(), auto = Object.keys(autoOf(con)).length > 0;
+  if (!who.admin && endTooSoon(oldEnd, newEnd, auto, now)) fail(403, PAST_ADMIN_MSG);
+  if (movesIntoPast(oldEnd, newEnd, now)) {
+    if (auto && b.confirmPast !== true)
+      throw new ApiError(409, 'Mit diesem Ende liegt die Con in der Vergangenheit, und automatisches Löschen ist eingeschaltet: Die Fristen laufen ab jetzt, danach sind die Daten weg. Trotzdem speichern?', { confirmPast: true });
+  }
+  if (newEnd >= now) delete (settings as Record<string, unknown>).endMovedMs;
+  else if (Math.abs(newEnd - oldEnd) > 60e3) settings.endMovedMs = now;
   await env.DB.batch([
     env.DB.prepare('UPDATE cons SET name = ?, subtitle = ?, first_day = ?, last_day = ?, start_time = ?, end_time = ?, settings = ?, status = ? WHERE id = ?')
       .bind(c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, JSON.stringify(settings), status, con.id),
@@ -227,8 +237,8 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
     bump(env, con.id),
   ]);
   // fürs Protokoll: was sich geändert hat
-  noteChanges(env, { name: con.name, subtitle: con.subtitle, firstDay: con.first_day, lastDay: con.last_day, startTime: con.start_time, endTime: con.end_time, status: con.status, ...settingsOf(con) },
-    { name: c.name, subtitle: c.subtitle, firstDay: c.firstDay, lastDay: c.lastDay, startTime: c.startTime, endTime: c.endTime, status, ...settings }, CON_LABELS);
+  noteChanges(env, { name: con.name, subtitle: con.subtitle, firstDay: con.first_day, lastDay: con.last_day, startTime: con.start_time, endTime: con.end_time, status: con.status, ...settingsOf(con), endMovedMs: undefined },
+    { name: c.name, subtitle: c.subtitle, firstDay: c.firstDay, lastDay: c.lastDay, startTime: c.startTime, endTime: c.endTime, status, ...settings, endMovedMs: undefined }, CON_LABELS);
   const fresh = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(con.id).first<ConRow>();
   return json({ ok: true, con: { ...publicCon(fresh!), boardClosed: await boardClosed(env, fresh!), boardClosedSetting: settingsOf(fresh!).boardClosed ?? null, nameMode: nameModeOf(fresh!), formStamp: conFormStamp(fresh!) } });
 }
