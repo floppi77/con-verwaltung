@@ -185,6 +185,7 @@
     .empty .big{font-size:34px}
     .sk{background:linear-gradient(90deg,var(--surface-2),var(--surface),var(--surface-2));background-size:200% 100%;animation:sh 1.3s linear infinite;border-radius:8px}
     @keyframes sh{to{background-position:-200% 0}}
+    a.impressum-link[hidden]{display:none!important}
     .footer-note{margin:32px 0 0;padding:16px 0 calc(110px + env(safe-area-inset-bottom));border-top:1px solid var(--border);color:var(--faint);font-size:12.5px;line-height:1.55}
     .demo{background:var(--gold-soft);color:var(--gold);font-size:13px;font-weight:600;text-align:center;padding:8px 12px}
 
@@ -940,6 +941,7 @@
     meldest du dich mit Name und PIN wieder an.
     <br><button type="button" class="more" id="open-device" style="margin-top:8px">🔑 Anmelden &amp; Benachrichtigungen</button>
     <button type="button" class="more" id="open-admin" style="margin-top:8px;margin-left:16px">🛡️ Admin-Anmeldung</button>
+    <br><a class="impressum-link" href="/impressum" hidden style="display:inline-block;margin-top:10px;color:var(--muted)">Impressum</a>
   </p>
 </main>
 

@@ -14,6 +14,7 @@ const EN = JSON.parse(readFileSync(join(ROOT, 'src/i18n/en.json'), 'utf8'));
 const SKIP = new Set(JSON.parse(readFileSync(join(ROOT, 'src/i18n/nicht-uebersetzen.json'), 'utf8')));
 const SKIP_FILES = new Set(['pinnwand.js', 'pinnwand-chat.js', 'pinnwand-essen.js', 'pinnwand-spiele.js', 'pinnwand-statistik.js', // gebaut aus client/pinnwand
   'datenschutz-vorlage.js', // gebaut aus docs/Datenschutz-Vorlage.md
+  'impressum-vorlage.js', // gebaut aus docs/Impressum-Vorlage.md (englische Fassung liegt daneben)
   'sw.js', 'i18n.js']);
 
 /* ---------- Zerlegen: Zeichenketten und Operatoren eines JS/TS-Quelltexts ---------- */

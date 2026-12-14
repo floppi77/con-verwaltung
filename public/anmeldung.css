@@ -61,3 +61,4 @@ details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex
 .err .gaps{margin:6px 0 0;padding-left:20px}
 .err .gaps a{color:inherit;font-weight:600}
 .draft-note{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.reg-foot{margin:28px 0 16px;text-align:center}.reg-foot a{color:var(--muted)}.reg-foot a[hidden]{display:none}

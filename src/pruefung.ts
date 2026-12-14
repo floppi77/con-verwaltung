@@ -8,6 +8,7 @@ import { cookSettings } from './module/selbstversorger/cooking';
 import { autoOf, STEPS } from './purge';
 import { conVals, emptyUsed } from './textvars';
 import { zonedMs } from './tz';
+import { impressumOf } from './impressum';
 
 /**
  * Vorabprüfung (Plan 11): Was vor dem Veröffentlichen oder dem Öffnen der Anmeldung noch fehlt oder nicht zusammenpasst.
@@ -81,6 +82,12 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
     if (mods.selbstversorger && cookSettings(con).selfCater && plan && r.days.every(d => !(plan[d.date] || []).length))
       tip('Kochen & Einkaufen ist an, aber der Essensplan hat keine Mahlzeiten.', 'essensplan', 'Essensplan');
   }
+
+  // Impressum der Instanz (§ 5 DDG): für alle Cons gemeinsam, gepflegt unter ⚙️ Einstellungen
+  const imp = mods.anmeldung || mods.pinnwand ? (await impressumOf(env)).trim() : 'egal';
+  if (!imp)
+    out.push({ level: 'empfehlung', text: 'Es gibt kein Impressum. Für eine öffentliche Con mit Teilnahmebeitrag ist es in Deutschland meist Pflicht (§ 5 DDG).', link: '/#/einstellungen/impressum', label: 'Impressum' });
+  else if (/\[[^\]\n]*\]/.test(imp)) out.push({ level: 'empfehlung', text: 'Im Impressum sind noch Stellen in [eckigen Klammern] aus der Vorlage offen.', link: '/#/einstellungen/impressum', label: 'Impressum' });
 
   // Löschen nach der Con (Datenschutz): ohne Automatik muss es jemand von Hand erledigen
   if (mods.anmeldung || mods.pinnwand) {

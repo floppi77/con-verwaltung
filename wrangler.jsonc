@@ -10,7 +10,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "404-page", // unbekannte Pfade: public/404.html (die Startseite nutzt nur #-Adressen)
-    "run_worker_first": ["/api/*", "/c/*"]
+    "run_worker_first": ["/api/*", "/c/*", "/impressum"]
   },
   // Ohne database_id: `wrangler deploy` legt die Datenbank beim ersten Mal selbst an (auch über den Deploy-Knopf).
   "d1_databases": [

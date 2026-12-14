@@ -1,0 +1,37 @@
+# Impressum – Vorlage
+
+> 🇬🇧 English version: [Legal-Notice-Template.md](Legal-Notice-Template.md) (Übersetzung; bei Abweichungen gilt diese deutsche Fassung).
+
+**Wozu?** Wer in Deutschland eine Website „geschäftsmäßig, in der Regel gegen Entgelt“ anbietet, braucht ein Impressum (§ 5 Digitale-Dienste-Gesetz, DDG – früher § 5 TMG). Eine Con mit öffentlicher Anmeldeseite und Teilnahmebeitrag fällt nach üblicher Lesart darunter, auch ohne Gewinnabsicht und auch als Verein. Ausgenommen sind rein private Angebote, etwa eine nicht öffentliche Spielerunde im Freundeskreis ohne Beitrag.
+
+**Wer ist gemeint?** Der Betreiber dieser Instanz – also wer die Con-Verwaltung für seine Cons betreibt. Das Impressum gilt für alle Cons der Instanz.
+
+**So benutzt ihr diese Vorlage**
+
+1. In der Verwaltung auf der Startseite unter **⚙️ Einstellungen › Impressum** auf **„Impressum-Vorlage einfügen“** tippen (ab Version 0.63.0). Die App setzt den Text unter der Überschrift „Impressum“ ohne Formatierungszeichen ins Feld (die Überschrift setzt die Seite selbst). Oder den Text hier kopieren und dort einfügen.
+2. Alles in [eckigen Klammern] ausfüllen oder die ganze Zeile streichen, wenn sie nicht passt (z. B. Registergericht ohne eingetragenen Verein).
+3. Speichern. Ab dann steht unten auf der Startseite, der Pinnwand und der Anmeldeseite der Link **„Impressum“**; er führt zur Seite **/impressum**. Solange das Feld leer ist, weist die Vorabprüfung jeder Con darauf hin.
+
+**Was hinein muss:** Name und ladungsfähige Anschrift (kein Postfach), eine E-Mail-Adresse und ein zweiter schneller Kontaktweg (Telefon oder Kontaktformular). Bei einem eingetragenen Verein zusätzlich der vertretungsberechtigte Vorstand sowie Registergericht und Registernummer, bei einer Umsatzsteuer-Identifikationsnummer auch diese. Eine „Verantwortlich nach § 18 Abs. 2 MStV“-Angabe braucht ihr nur, wenn ihr journalistisch-redaktionelle Inhalte veröffentlicht (z. B. ein Blog mit Berichten) – für Anmeldung und Pinnwand normalerweise nicht.
+
+Die Vorlage ist **keine Rechtsberatung**. Im Zweifel fragt euren Dachverband oder eine fachkundige Person.
+
+---
+
+## Impressum
+
+Angaben gemäß § 5 Digitale-Dienste-Gesetz (DDG)
+
+[Name des Vereins bzw. Vor- und Nachname]
+[Straße und Hausnummer]
+[Postleitzahl und Ort]
+
+Vertreten durch: [Name des vertretungsberechtigten Vorstands – nur bei Vereinen, sonst Zeile streichen]
+Registergericht: [Amtsgericht], Registernummer: [VR …] – [nur bei eingetragenen Vereinen, sonst Zeile streichen]
+Umsatzsteuer-Identifikationsnummer: [falls vorhanden, sonst Zeile streichen]
+
+**Kontakt**
+E-Mail: [Kontaktadresse]
+Telefon: [Telefonnummer – oder ein anderer schneller Kontaktweg, z. B. ein Kontaktformular]
+
+Diese Seiten laufen mit der Software Con-Verwaltung. Verantwortlich für die Inhalte ist der oben genannte Betreiber.

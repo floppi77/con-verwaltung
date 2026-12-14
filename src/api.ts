@@ -7,6 +7,7 @@ import { moduleRoute, withModules } from './modules';
 import { MODULE_INFO, choiceFromInput, moduleChoice, modulesOf } from './modulkatalog';
 import { ApiError, bearer, json, readBody } from './http';
 import { defaultLang, isLang, langOf, timeFormatOf } from './i18n/i18n';
+import { IMPRESSUM_MAX, impressumOf } from './impressum';
 import EN from './i18n/en.json';
 /** Prüfsumme des Wörterbuchs: neue Adresse, sobald sich eine Übersetzung ändert (Datei ist sonst ein Jahr im Browser gespeichert). */
 const EN_HASH = (() => { const s = JSON.stringify(EN); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); })();
@@ -136,7 +137,7 @@ const isUniqueError = (e: unknown) => /UNIQUE constraint failed: cons\.slug/i.te
 const routes: Record<string, Handler> = {
   'GET /api/status': async (_req, env) => {
     const done = await setupDone(env);
-    return json({ version: VERSION, lang: await defaultLang(env), timeFormat: await timeFormatOf(env), setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });
+    return json({ version: VERSION, lang: await defaultLang(env), timeFormat: await timeFormatOf(env), impressum: !!(await impressumOf(env)).trim(), setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });
   },
   /** Sprache für diese Seite: persönliche Wahl (Cookie) oder Voreinstellung der Instanz; bei Englisch das Wörterbuch dazu (vor dem ersten Zeichnen). */
   'GET /api/sprache.js': async (req, env) => {
@@ -200,6 +201,19 @@ const routes: Record<string, Handler> = {
     return json({ repo });
   },
   /** Admin: Namen der Con-Verwaltung ändern (Kopfzeile der Startseite, Browser-Titel, Zwei-Faktor-App, Bug-Meldungen). */
+  /** Admin: Impressum der Instanz lesen (Text) und speichern (leer = keins). */
+  'GET /api/admin/impressum': async (req, env) => {
+    await requireAdmin(req, env);
+    return json({ text: await impressumOf(env) });
+  },
+  'POST /api/admin/impressum': async (req, env) => {
+    await requireAdmin(req, env);
+    const v = (await readBody(req)).text;
+    const s = typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim() : '';
+    if (s.length > IMPRESSUM_MAX) throw new ApiError(400, 'Das Impressum ist zu lang (höchstens ' + IMPRESSUM_MAX + ' Zeichen).');
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('impressum', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(s)).run();
+    return json({ text: s });
+  },
   'POST /api/admin/name': async (req, env) => {
     await requireAdmin(req, env);
     const name = text((await readBody(req)).instanceName, 60, 'einen Namen für eure Con-Verwaltung');

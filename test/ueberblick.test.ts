@@ -77,7 +77,8 @@ it('Überblick: Kacheln, Zu erledigen, nach der Con die offenen Löschschritte',
   expect(asOrga.some((c: any) => c.link.startsWith('/#/'))).toBe(false);
   expect(asAdmin.some((c: any) => c.link.endsWith('#datenschutz'))).toBe(true); // automatisches Löschen aus
   expect(asOrga.some((c: any) => c.link.endsWith('#datenschutz'))).toBe(false);
-  expect(asOrga.length).toBe(asAdmin.length - 2);
+  expect(asAdmin.some((c: any) => c.link === "/#/einstellungen/impressum")).toBe(true); // Impressum fehlt (nur Admin)
+  expect(asOrga.length).toBe(asAdmin.length - 3);
 
   for (const c of [...todo, ...o3.todo]) {
     expect(t(c.text, 'en'), c.text).not.toBe(c.text);

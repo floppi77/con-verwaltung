@@ -356,6 +356,7 @@ function settingsSections() {
     { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, nameCard(), themeCard()), real: true },
     { id: 'mail', ic: '✉️', title: 'E-Mail-Versand', sub: 'Postfach oder Versanddienst für alle Mails', render: mailCard },
     { id: 'archiv', ic: '🗄️', title: 'Archiv', sub: 'Archivierte Cons automatisch löschen', render: archiveDeleteCard, real: true },
+    { id: 'impressum', ic: '⚖️', title: 'Impressum', sub: 'Pflichtangaben für Startseite, Pinnwand und Anmeldung', render: impressumCard, real: true },
     { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache und Zeitformat für alle', render: () => el('div', { style: 'display:grid;gap:16px' }, langCard(), timeCard()), real: true },
     ...instanceSections(kit),
     statsSection(kit),
@@ -465,6 +466,51 @@ function langCard() {
 }
 
 /* ---------- Zeitformat für alle: 24 Stunden (Standard) oder 12 Stunden mit AM/PM ---------- */
+/* ---------- Impressum (§ 5 DDG): ein Text für alle Cons; Link unten auf Startseite, Pinnwand und Anmeldung ---------- */
+let impText = null, impDraft = null, impErr = '';
+function impressumCard() {
+  if (impText === null) {
+    api('admin/impressum').then(r => { impText = r.text || ''; impDraft = impText; rerenderSettings(); })
+      .catch(e => { impErr = e.message; impText = ''; rerenderSettings(); });
+    return el('div', { class: 'card' }, el('p', { class: 'help', text: 'Lädt …' }));
+  }
+  if (impDraft === null) impDraft = impText;
+  const ta = el('textarea', { id: 'imp-text', rows: '16', maxlength: '4000', 'aria-label': 'Impressum', translate: 'no', style: 'width:100%;font:inherit;line-height:1.5' });
+  ta.value = impDraft;
+  const open = () => (ta.value.match(/\[[^\]\n]*\]/g) || []).length;
+  const state = el('p', { class: 'help' });
+  const dirty = () => ta.value.trim() !== impText.trim();
+  const save = el('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
+    save.disabled = true;
+    try { const r = await api('admin/impressum', { text: ta.value }); impText = r.text; impDraft = r.text; status.impressum = !!r.text; toast(r.text ? 'Impressum gespeichert – der Link steht jetzt unten auf den Seiten.' : 'Impressum entfernt.'); rerenderSettings(); }
+    catch (e) { toast(e.message, 6000); save.disabled = false; }
+  } }, 'Speichern');
+  const upd = () => {
+    impDraft = ta.value;
+    const n = open();
+    state.textContent = !ta.value.trim() ? 'Noch kein Impressum – ohne Text erscheint kein Link.'
+      : n === 1 ? 'Noch eine Stelle in [eckigen Klammern] offen.' : n > 1 ? 'Noch ' + n + ' Stellen in [eckigen Klammern] offen.' : '✓ Keine offenen Stellen in [eckigen Klammern].';
+    state.classList.toggle('imp-open', n > 0);
+    save.disabled = !dirty();
+  };
+  ta.addEventListener('input', upd); upd();
+  const insert = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
+    try {
+      const { IMPRESSUM_VORLAGE, IMPRESSUM_VORLAGE_EN } = await import('./impressum-vorlage.js');
+      if (ta.value.trim() && !confirm('Den bisherigen Text durch die Vorlage ersetzen?\n\nDer alte Text geht verloren, sobald du speicherst.')) return;
+      ta.value = window.CV?.lang === 'en' ? IMPRESSUM_VORLAGE_EN : IMPRESSUM_VORLAGE; upd(); ta.focus(); ta.selectionStart = ta.selectionEnd = 0; ta.scrollTop = 0;
+      toast('Vorlage eingefügt. Bitte alles in [eckigen Klammern] ausfüllen oder die Zeile streichen, dann speichern.', 9000);
+    } catch (e) { toast('Vorlage konnte nicht geladen werden: ' + e.message, 6000); }
+  } }, 'Impressum-Vorlage einfügen');
+  return el('div', { class: 'card', style: 'display:grid;gap:12px' },
+    el('h2', { style: 'margin:0;font-size:18px', text: 'Impressum' }),
+    el('p', { class: 'help', text: 'Wer eine Con mit öffentlicher Anmeldung und Teilnahmebeitrag anbietet, braucht in Deutschland meist ein Impressum (§ 5 Digitale-Dienste-Gesetz). Es gilt für alle Cons dieser Instanz und steht unter /impressum; unten auf Startseite, Pinnwand und Anmeldeseite erscheint dann der Link „Impressum“.' }),
+    el('p', { class: 'help', text: 'Hinein gehören Name und Anschrift (kein Postfach), E-Mail und ein zweiter schneller Kontaktweg; bei einem eingetragenen Verein auch Vorstand, Registergericht und Registernummer. Die Vorlage ist keine Rechtsberatung.' }),
+    impErr ? el('div', { class: 'err', text: impErr }) : null,
+    el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, insert, el('a', { class: 'btn btn-ghost btn-sm', href: '/impressum', target: '_blank', rel: 'noopener', text: 'Seite ansehen' })),
+    ta, state,
+    el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save));
+}
 function timeCard() {
   const cur = (status && status.timeFormat) === '12h' ? '12h' : '24h';
   const opt = (v, label, ex) => el('label', { class: 'radio-card' },
@@ -898,7 +944,8 @@ async function load() {
     $('title').textContent = status.instanceName || 'Con-Verwaltung';
     $('subtitle').textContent = status.setupDone ? 'Spieltische, Infos und Essen für eure Cons' : 'Ersteinrichtung';
     const ln = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', text });
-    $('foot').replaceChildren('Con-Verwaltung ' + status.version + ' · © 2026 Joachim Pfaffl · Lizenz: ', ln('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', ln('https://github.com/' + UPSTREAM, 'GitHub'));
+    $('foot').replaceChildren('Con-Verwaltung ' + status.version + ' · © 2026 Joachim Pfaffl · Lizenz: ', ln('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', ln('https://github.com/' + UPSTREAM, 'GitHub'),
+      ...(status.impressum ? [' · ', el('a', { href: '/impressum', text: 'Impressum' })] : [])); // Impressum der Instanz (§ 5 DDG)
     applyStartTheme(status.theme);
   } catch (e) {
     $('main').replaceChildren(el('div', { class: 'err', text: 'Keine Verbindung: ' + e.message }));

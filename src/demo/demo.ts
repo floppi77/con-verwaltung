@@ -24,7 +24,7 @@ import type { ConRow } from '../con';
 
 /** Adressen der Instanz: erlaubt (auch für Besucher) bzw. nur für echte Admins. Jede Adresse muss in genau einer Liste stehen. */
 export const DEMO_API_ALLOWED = new Set([
-  'GET /api/status', 'GET /api/theme.css', 'GET /api/admin/github', 'POST /api/admin/login', 'GET /api/admin/2fa', 'GET /api/admin/admins',
+  'GET /api/status', 'GET /api/theme.css', 'GET /api/admin/github', 'GET /api/admin/impressum', 'POST /api/admin/login', 'GET /api/admin/2fa', 'GET /api/admin/admins',
   'POST /api/admin/invite/check', 'POST /api/admin/logout', 'GET /api/konto', 'POST /api/konto/passwort', 'POST /api/konto/benutzername', 'POST /api/konto/abmelden',
   'POST /api/konto/loeschen', 'POST /api/konto/2fa/start', 'POST /api/konto/2fa/enable', 'POST /api/konto/2fa/disable', 'GET /api/admin/konten', 'GET /api/push/key',
   'GET /api/admin/mail', 'POST /api/admin/mail/test', 'GET /api/admin/me', 'GET /api/cons', 'POST /api/cons', 'GET /api/admin/protokoll',
@@ -43,7 +43,7 @@ export const DEMO_API_BLOCKED = new Set([
   'POST /api/admin/admins/add', 'POST /api/admin/admins/relink', 'POST /api/admin/admins/delete', 'POST /api/admin/feedback',
   'POST /api/admin/konten/modus', 'POST /api/admin/konten/zuruecksetzen', 'POST /api/admin/konten/loeschen', 'POST /api/admin/mail',
   'POST /api/admin/archiv-loeschen', 'POST /api/cons/status', 'POST /api/cons/delete', 'POST /api/admin/protokoll/einstellungen',
-  'POST /api/admin/sprache', 'POST /api/admin/zeitformat', // Sprache/Zeitformat für alle: würde allen Demo-Besuchern umstellen
+  'POST /api/admin/sprache', 'POST /api/admin/zeitformat', 'POST /api/admin/impressum', // Impressum: in der Demo festes Beispiel // Sprache/Zeitformat für alle: würde allen Demo-Besuchern umstellen
 ]);
 /** Adressen einer Con, die nur echte Admins dürfen (alles andere setzt die nächtliche Rückkehr der Demo-Daten zurück). */
 export const DEMO_CON_BLOCKED = new Set(['POST orga/keys', 'POST orga/keys/delete', 'POST orga/module', 'POST orga/raumplan/bild', 'POST orga/raumplan/loeschen', 'POST orga/raumplan/skizze',

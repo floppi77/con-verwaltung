@@ -182,7 +182,7 @@ def build():
         ('Board', '<b>Game rooms &amp; tables</b> (“Open tables from”, join only during the con, fields, rooms) · <b>Quick picks</b> · <b>People &amp; PINs</b> (name rule, who may use the board, '
                   'create person) · <b>Announcements</b> · <b>Notice &amp; organiser notes</b> · games &amp; flea market.'),
         ('Admin', '<b>Organiser links</b> · <b>Data after the con</b> · <b>Log</b> (who changed what and when) · <b>Report a bug / wish</b>. '
-                  'For all cons, on the start page under <b>Settings</b>: email sending, admin access, admins, participant accounts, name, colours, language.'),
+                  'For all cons, on the start page under <b>Settings</b>: email sending, admin access, admins, participant accounts, name, colours, language, legal notice.'),
     ])
     y = box(y, 'Don\'t forget to save',
             'In forms (e.g. period, registration, texts) a bar with <b>“Save”</b> and <b>“Discard”</b> appears at the bottom. '

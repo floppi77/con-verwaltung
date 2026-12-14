@@ -1722,6 +1722,7 @@
     // Impressum der Software: unauffällig ganz unten
     const ft = el('p', 'inf-foot'), link = (href, t) => { const a = el('a', null, t); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
     ft.append('Con-Verwaltung · © 2026 Joachim Pfaffl · Lizenz: ', link('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', link('https://github.com/floppi77/con-verwaltung', 'Quellcode auf GitHub'));
+    if (document.documentElement.dataset.impressum) { const a = el('a', null, 'Impressum'); a.href = '/impressum'; ft.append(' · ', a); } // Impressum der Instanz
     body.append(ft);
   }
 

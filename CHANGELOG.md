@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.63.0 – Dezember 2026
+
+- **Impressum:** Neu unter ⚙️ Einstellungen › Impressum – ein Text für alle Cons der Instanz, mit „Impressum-Vorlage einfügen“ (deutsch bzw. englisch, Vorlage in docs/Impressum-Vorlage.md) und Zähler für offene [Stellen]. Gezeigt auf der Seite /impressum (E-Mail-Adressen und Links anklickbar); sobald es einen Text gibt, steht der Link „Impressum“ unten auf Startseite, Pinnwand (auch in „Infos“) und Anmeldeseite. Die Vorabprüfung jeder Con erinnert, solange es fehlt oder noch [Stellen] offen sind. Die Demo zeigt ein erkennbar erfundenes Beispiel-Impressum.
+
 ## 0.62.0 – Dezember 2026
 
 - **Kalender-Abo spart Platz:** Holt der Kalender einer Person ihr Abo ab, merkt sich die Con das. Solange das regelmäßig passiert (zuletzt vor höchstens 8 Tagen), entfallen auf der Pinnwand „In den Kalender“ an eigenen Partien, unter „Als Nächstes“ und der Hinweis „Kalender aktualisieren“ – das Abo hält die Termine selbst aktuell. In „Mein Plan“ steht, wann der Kalender zuletzt abgeholt hat („✓ … vor 2 Stunden abgeholt“, oder „noch nicht abgeholt“ bzw. nach über einer Woche „Ist es dort noch eingerichtet?“). Die Datenauskunft nennt den letzten Abruf mit. Neue Datenbank-Spalte (Migration 0052).

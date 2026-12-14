@@ -36,6 +36,7 @@ it('Vorabpr체fung: kritische Punkte und Empfehlungen, nur f체r die Orga, alles �
   has('empfehlung', /eine Stelle in \[eckigen Klammern\]/); // Anmeldung noch zu: nur Empfehlung
   has('empfehlung', /^Infotext: \{Anmeldestart\} bleibt leer\. Es ist kein Anmeldebeginn/);
   has('empfehlung', /Preise, aber keinen Text zur Zahlung/);
+  has('empfehlung', /^Es gibt kein Impressum/); // Instanz ohne Impressum
   expect((await call(C + 'orga/pruefung', { reg: { ...rs, enabled: true } }, T)).data.checks.some((c: any) => c.level === 'kritisch' && /Text zur Zahlung/.test(c.text))).toBe(true);
   has('empfehlung', /nur f체r Angemeldete, aber noch kann niemand hinein/);
   expect(checks.find(c => /nur f체r Angemeldete/.test(c.text))!.link).toBe('/c/pruef/verwaltung#anmeldung');

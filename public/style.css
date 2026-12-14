@@ -190,3 +190,4 @@ dialog .card{box-shadow:none;border:0}
 .wiz input[type=text]{font-size:16px}
 .wiz .row>*{min-width:0}
 .wiz select{max-width:100%;min-width:0}
+.imp-open{color:var(--brand);font-weight:600} /* Impressum: offene [Stellen] */
