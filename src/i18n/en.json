@@ -4651,5 +4651,13 @@
 "Eingeschaltet:": "On:",
 "✓ Eingeschaltet:": "✓ On:",
 "Ausgeschaltet:": "Off:",
-"✓ Ausgeschaltet:": "✓ Off:"
+"✓ Ausgeschaltet:": "✓ Off:",
+"Dein Kalender hat das Abo noch nicht abgeholt. Kalender holen neue Abos meist innerhalb weniger Minuten bis Stunden ab.": "Your calendar has not fetched the subscription yet. Calendars usually fetch new subscriptions within a few minutes to a few hours.",
+"✓ Dein Kalender hat das Abo zuletzt {*} abgeholt. Die Knöpfe „In den Kalender“ an deinen Partien entfallen deshalb.": "✓ Your calendar last fetched the subscription {1}. That is why the “Add to calendar” buttons on your games are hidden.",
+"Dein Kalender hat das Abo zuletzt {*} abgeholt. Ist es dort noch eingerichtet?": "Your calendar last fetched the subscription {1}. Is it still set up there?",
+"vor einer Minute": "a minute ago",
+"vor {*} Minuten": "{1} minutes ago",
+"vor einer Stunde": "an hour ago",
+"vor {*} Stunden": "{1} hours ago",
+"vor {*} Tagen": "{1} days ago"
 }

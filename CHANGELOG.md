@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.62.0 – Dezember 2026
+
+- **Kalender-Abo spart Platz:** Holt der Kalender einer Person ihr Abo ab, merkt sich die Con das. Solange das regelmäßig passiert (zuletzt vor höchstens 8 Tagen), entfallen auf der Pinnwand „In den Kalender“ an eigenen Partien, unter „Als Nächstes“ und der Hinweis „Kalender aktualisieren“ – das Abo hält die Termine selbst aktuell. In „Mein Plan“ steht, wann der Kalender zuletzt abgeholt hat („✓ … vor 2 Stunden abgeholt“, oder „noch nicht abgeholt“ bzw. nach über einer Woche „Ist es dort noch eingerichtet?“). Die Datenauskunft nennt den letzten Abruf mit. Neue Datenbank-Spalte (Migration 0052).
+
 ## 0.61.0 – Dezember 2026
 
 - **Zeitformat für alle:** Unter ⚙️ Einstellungen › Sprache stellt der Admin 24 Stunden (Standard) oder 12 Stunden mit AM/PM ein. Das gilt auf allen Seiten, in Druckansichten und in Mails, in beiden Sprachen („Dienstag, 9:00 PM“). Eingabefelder, Platzhalter und Beispiele zu Eingaben bleiben bei 24 Stunden; Texte der Orga bleiben, wie sie geschrieben sind.

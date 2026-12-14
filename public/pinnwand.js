@@ -507,7 +507,7 @@
       box.append(b);
     }
     if (pinMissing.length) { const pr = el('div', 'nu-row'), pb = el('button', 'nu-more'); pb.type = 'button'; pb.append(icon('lock'), 'PIN festlegen für ' + pinMissing.join(', ')); pb.addEventListener('click', () => openDevice()); pr.append(pb); box.append(pr); }
-    const nextCal = mine.length && minutesUntil(mine[0].startMs) > 15 && !readJson(KEY_CAL, {})[mine[0].id] ? mine[0] : null;
+    const nextCal = mine.length && minutesUntil(mine[0].startMs) > 15 && !readJson(KEY_CAL, {})[mine[0].id] && !calSubCovers(mine[0]) ? mine[0] : null;
     if (waiting.length || nextCal) {
       const row = el('div', 'nu-row');
       if (nextCal) { const cb = el('button', 'nu-more'); cb.type = 'button'; cb.append(icon('cal'), 'In den Kalender'); cb.addEventListener('click', () => openCal(nextCal)); row.append(cb); }
@@ -535,6 +535,33 @@
   const readJson = (k, d) => { try { return JSON.parse(ls.get(k) || '') || d; } catch (_) { return d; } };
   const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
   const gDate = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  /* Kalender-Abo: Hat der Kalender einer Person ihr Abo in den letzten 8 Tagen abgerufen, stehen ihre Partien dort von selbst
+     (und bleiben aktuell) – dann entfallen „In den Kalender“ und „Kalender aktualisieren“. Stand je Person auf dem Gerät gemerkt. */
+  const KEY_CALSUB = KP + 'calsub', CALSUB_FRESH = 8 * 864e5;
+  function noteCalSub(personId, cal){
+    const m = readJson(KEY_CALSUB, {}), before = JSON.stringify(m);
+    if (cal && cal.fetchedMs) m[personId] = Number(cal.fetchedMs); else delete m[personId];
+    if (JSON.stringify(m) !== before) { ls.set(KEY_CALSUB, JSON.stringify(m)); return true; }
+    return false;
+  }
+  /** Alle angemeldeten Personen dieser Partie haben ein laufendes Abo. */
+  function calSubCovers(t){
+    if (!modOn('meinplan')) return false;
+    const mineIds = new Set(backend.myPeople().map(p => p.id)), m = readJson(KEY_CALSUB, {});
+    const ids = [...t.teilnehmer.filter(p => p.me).map(p => p.personId), ...t.warteliste.filter(p => p.me).map(p => p.personId), ...(t.hostId && mineIds.has(t.hostId) ? [t.hostId] : [])];
+    return ids.length > 0 && ids.every(id => m[id] && Date.now() - m[id] < CALSUB_FRESH);
+  }
+  let calSubChecked = 0;
+  /** Stand der Abos vom Server holen (höchstens stündlich; beim Öffnen von „Mein Plan“ kommt er ohnehin mit). */
+  async function checkCalSubs(){
+    if (!modOn('meinplan') || Date.now() - calSubChecked < 3600e3) return;
+    calSubChecked = Date.now();
+    let changed = false;
+    for (const p of backend.myPeople()) { try { changed = noteCalSub(p.id, (await backend.calendarStatus(p.id)).calendar) || changed; } catch (_) { /* offline: alter Stand bleibt */ } }
+    if (changed) calSubRender();
+  }
+  /** Pinnwand neu zeichnen, sobald kein Fenster mehr offen ist. */
+  function calSubRender(){ if (!anyOpen()) render(); else pendingRender = true; }
   function calChanged(t){ const c = readJson(KEY_CAL, {})[t.id]; return !!c && (c.s !== t.startMs || c.r !== t.raum || (c.p || '') !== (t.tisch || '')); }
   function markCal(t){ const c = readJson(KEY_CAL, {}); c[t.id] = {s: t.startMs, r: t.raum, p: t.tisch || ''}; ls.set(KEY_CAL, JSON.stringify(c)); }
   async function openCal(t){
@@ -578,7 +605,7 @@
   // Partie verlegt, nachdem sie im Kalender gelandet ist: einmal deutlich melden.
   function checkCalChanges(){
     const c = readJson(KEY_CAL, {});
-    tables.forEach(t => { const e = c[t.id]; if (e && calChanged(t) && !e.n) { e.n = 1; toast('📅 „' + t.spiel + '“ wurde verlegt – bitte Kalendereintrag aktualisieren.', true, 9000); } });
+    tables.forEach(t => { const e = c[t.id]; if (e && calChanged(t) && !e.n && !calSubCovers(t)) { e.n = 1; toast('📅 „' + t.spiel + '“ wurde verlegt – bitte Kalendereintrag aktualisieren.', true, 9000); } });
     ls.set(KEY_CAL, JSON.stringify(c));
   }
 
@@ -874,13 +901,14 @@
     head.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
     c.append(tg, det);
     if (arch) return c;
-    if ((me || t.own) && calChanged(t)) {
+    const inAbo = (me || t.own) && calSubCovers(t); // Kalender-Abo läuft: Knöpfe entfallen
+    if ((me || t.own) && calChanged(t) && !inAbo) {
       const cw = el('div', 'calwarn'); cw.append(el('span', null, '📅 Zeit oder Raum geändert – Kalender aktualisieren'));
       const ub = el('button', null, 'Aktualisieren'); ub.type = 'button'; ub.addEventListener('click', () => openCal(t)); cw.append(ub);
       c.append(cw);
     }
     const actions = el('div','actions');
-    if ((me || t.own) && !conOver && !ended) actions.append(btn('In den Kalender','btn-soft btn-sm grow', () => openCal(t), 'cal'));
+    if ((me || t.own) && !conOver && !ended && !inAbo) actions.append(btn('In den Kalender','btn-soft btn-sm grow', () => openCal(t), 'cal'));
     if (me) {
       const seated = t.teilnehmer.filter(p => p.me);
       actions.append(btn('Kommentar','btn-ghost btn-sm', () => openComment(t, me), 'chat'));
@@ -989,7 +1017,7 @@
       const first = !gotServer; loaded = true; gotServer = true;
       document.body.classList.remove('pending'); // Zugang bestätigt
       saveCache(data); checkPromotions(data);
-      setTimeout(() => { checkReminders(); checkCalChanges(); }, 0);
+      setTimeout(() => { checkReminders(); checkCalChanges(); checkCalSubs(); }, 0);
       $('status').classList.remove('stale');
       if (first && !userPickedDay && !todayKey) { const k = dayKeys.find(k => data.some(t => t.tag === k)); if (k) active = k; }
       if (json !== lastJson || first) { if (!first) planBoardChanged(); lastJson = json; tables = data; lunch = lun; updateGameList(); roomsBoardChanged(); if (!anyOpen()) render(); else { pendingRender = true; if ($('groupmodal').open) renderGroups(); } }
@@ -2400,6 +2428,7 @@
     try {
       const out = {};
       for (const p of backend.myPeople()) out[p.id] = await backend.myPlan(p.id);
+      if (Object.entries(out).map(([id, d]) => noteCalSub(id, d.calendar)).some(Boolean)) calSubRender(); // Abo-Stand für die Knöpfe
       planData = out; planOffAt = 0; saveOffline('plan', out);
     } catch (e) {
       // Ohne Netz: zuletzt gespeicherter Stand (nur Personen, die noch auf dem Gerät angemeldet sind)
@@ -2532,7 +2561,17 @@
         if (isApple) { const open = el('a', 'btn btn-primary btn-sm'); open.href = url.replace(/^https?:/, 'webcal:'); open.append(icon('cal'), 'Im Kalender öffnen'); row.append(open); }
         row.append(btn('Link kopieren', isApple ? 'btn-soft btn-sm' : 'btn-primary btn-sm', async () => { try { await navigator.clipboard.writeText(url); toast('Link kopiert – im Kalender als Abo hinzufügen.'); } catch (_) { inp.select(); } }));
         if (!isApple) box.append(el('p', 'help', 'Google Kalender: am Computer unter „Weitere Kalender“ › „Per URL“ den Link einfügen – danach erscheint er auch auf dem Handy.'));
-      } else if (has) box.append(el('p', 'help', 'Für diese Person gibt es schon ein Abo (von einem anderen Gerät). Den Link kennt nur das Gerät, das ihn erzeugt hat – hier einen neuen erzeugen macht den alten ungültig.'));
+      }
+      if (has) { // Rückmeldung: hat der Kalender schon abgeholt? (Daran hängt auch, ob die Knöpfe „In den Kalender“ verschwinden.)
+        const got = (planData[p.id].calendar || {}).fetchedMs;
+        const ago = Date.now() - got, min = Math.max(1, Math.round(ago / 60e3)), hrs = Math.round(ago / 3600e3), days = Math.round(ago / 864e5);
+        // ganze Sätze je Fall (so übersetzbar)
+        const when = min < 60 ? (min === 1 ? 'vor einer Minute' : 'vor ' + min + ' Minuten') : hrs < 36 ? (hrs === 1 ? 'vor einer Stunde' : 'vor ' + hrs + ' Stunden') : 'vor ' + days + ' Tagen';
+        box.append(el('p', 'help', !got ? 'Dein Kalender hat das Abo noch nicht abgeholt. Kalender holen neue Abos meist innerhalb weniger Minuten bis Stunden ab.'
+          : ago >= CALSUB_FRESH ? 'Dein Kalender hat das Abo zuletzt ' + when + ' abgeholt. Ist es dort noch eingerichtet?'
+          : '✓ Dein Kalender hat das Abo zuletzt ' + when + ' abgeholt. Die Knöpfe „In den Kalender“ an deinen Partien entfallen deshalb.'));
+      }
+      if (has && !url) box.append(el('p', 'help', 'Für diese Person gibt es schon ein Abo (von einem anderen Gerät). Den Link kennt nur das Gerät, das ihn erzeugt hat – hier einen neuen erzeugen macht den alten ungültig.'));
       const make = btn(has ? 'Neuen Link erzeugen' : 'Kalender-Link erzeugen', has ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', async () => {
         if (has && !(await confirmDialog('Neuen Link erzeugen?', 'Der bisherige Link hört auf zu funktionieren – auch in Kalendern, die ihn schon abonniert haben.', 'Neuen Link erzeugen'))) return;
         make.disabled = true;

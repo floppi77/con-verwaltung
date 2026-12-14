@@ -150,11 +150,20 @@ export async function planOf(env: Env, con: ConRow, personId: string): Promise<P
   return items.sort((a, b) => a.startMs - b.startMs || a.title.localeCompare(b.title));
 }
 
+/** Kalender-Abo einer Person: eingerichtet am, zuletzt vom Kalender abgerufen am (null = noch nie). */
+async function calendarOf(env: Env, personId: string) {
+  const k = await env.DB.prepare('SELECT created_ms, fetched_ms FROM calendar_keys WHERE person_id = ?').bind(personId).first<{ created_ms: number; fetched_ms: number | null }>();
+  return k ? { createdMs: k.created_ms, fetchedMs: k.fetched_ms ?? null } : null;
+}
 /** GET plan (Kopfzeile x-person): Termine der Person und ob ein Kalender-Abo besteht. */
 export async function myPlan(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!;
-  const k = await env.DB.prepare('SELECT created_ms FROM calendar_keys WHERE person_id = ?').bind(p.id).first<{ created_ms: number }>();
-  return json({ personId: p.id, items: await planOf(env, con, p.id), calendar: k ? { createdMs: k.created_ms } : null });
+  return json({ personId: p.id, items: await planOf(env, con, p.id), calendar: await calendarOf(env, p.id) });
+}
+/** GET plan/kalender: nur der Stand des Abos (für die Pinnwand: Knöpfe „In den Kalender“ ausblenden, wenn das Abo läuft). */
+export async function calendarStatus(req: Request, env: Env, con: ConRow) {
+  const p = (await personOf(req, env, con))!;
+  return json({ personId: p.id, calendar: await calendarOf(env, p.id) });
 }
 
 const b64url = (a: Uint8Array) => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -163,7 +172,7 @@ export async function newCalendarKey(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!;
   const key = b64url(crypto.getRandomValues(new Uint8Array(24)));
   await env.DB.prepare(`INSERT INTO calendar_keys (person_id, con_id, key_hash, created_ms) VALUES (?, ?, ?, ?)
-     ON CONFLICT (person_id) DO UPDATE SET key_hash = excluded.key_hash, created_ms = excluded.created_ms`).bind(p.id, con.id, await sha256Hex(key), Date.now()).run();
+     ON CONFLICT (person_id) DO UPDATE SET key_hash = excluded.key_hash, created_ms = excluded.created_ms, fetched_ms = NULL`).bind(p.id, con.id, await sha256Hex(key), Date.now()).run();
   return json({ key, path: '/c/' + con.slug + '/kalender/' + key + '.ics' });
 }
 /** POST plan/kalender/aus: Abo beenden. */
@@ -187,6 +196,8 @@ export async function calendarFeed(env: Env, origin: string, slug: string, key: 
     if (!who || (who.account_id ? who.account_id === REVOKED : !who.pin_hash)) return notFound();
   }
   const items = await planOf(env, con, k.person_id), now = Date.now(), base = origin + '/c/' + con.slug;
+  // Abruf merken (höchstens alle 15 Minuten ein Schreibzugriff) – daran sieht die Pinnwand, dass das Abo läuft
+  await env.DB.prepare('UPDATE calendar_keys SET fetched_ms = ? WHERE person_id = ? AND (fetched_ms IS NULL OR fetched_ms < ?)').bind(now, k.person_id, now - 15 * 60e3).run();
   const icon: Record<PlanItem['kind'], string> = { host: '🎲 ', player: '🎲 ', wait: '⏳ Warteliste: ', meal: '🍽️ ', programm: '📅 ' };
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Con-Verwaltung//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'X-WR-CALNAME:' + icsText(con.name), 'X-PUBLISHED-TTL:PT1H', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H'];

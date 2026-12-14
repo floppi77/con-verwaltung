@@ -19,6 +19,7 @@
     try {
       const out = {};
       for (const p of backend.myPeople()) out[p.id] = await backend.myPlan(p.id);
+      if (Object.entries(out).map(([id, d]) => noteCalSub(id, d.calendar)).some(Boolean)) calSubRender(); // Abo-Stand für die Knöpfe
       planData = out; planOffAt = 0; saveOffline('plan', out);
     } catch (e) {
       // Ohne Netz: zuletzt gespeicherter Stand (nur Personen, die noch auf dem Gerät angemeldet sind)
@@ -151,7 +152,17 @@
         if (isApple) { const open = el('a', 'btn btn-primary btn-sm'); open.href = url.replace(/^https?:/, 'webcal:'); open.append(icon('cal'), 'Im Kalender öffnen'); row.append(open); }
         row.append(btn('Link kopieren', isApple ? 'btn-soft btn-sm' : 'btn-primary btn-sm', async () => { try { await navigator.clipboard.writeText(url); toast('Link kopiert – im Kalender als Abo hinzufügen.'); } catch (_) { inp.select(); } }));
         if (!isApple) box.append(el('p', 'help', 'Google Kalender: am Computer unter „Weitere Kalender“ › „Per URL“ den Link einfügen – danach erscheint er auch auf dem Handy.'));
-      } else if (has) box.append(el('p', 'help', 'Für diese Person gibt es schon ein Abo (von einem anderen Gerät). Den Link kennt nur das Gerät, das ihn erzeugt hat – hier einen neuen erzeugen macht den alten ungültig.'));
+      }
+      if (has) { // Rückmeldung: hat der Kalender schon abgeholt? (Daran hängt auch, ob die Knöpfe „In den Kalender“ verschwinden.)
+        const got = (planData[p.id].calendar || {}).fetchedMs;
+        const ago = Date.now() - got, min = Math.max(1, Math.round(ago / 60e3)), hrs = Math.round(ago / 3600e3), days = Math.round(ago / 864e5);
+        // ganze Sätze je Fall (so übersetzbar)
+        const when = min < 60 ? (min === 1 ? 'vor einer Minute' : 'vor ' + min + ' Minuten') : hrs < 36 ? (hrs === 1 ? 'vor einer Stunde' : 'vor ' + hrs + ' Stunden') : 'vor ' + days + ' Tagen';
+        box.append(el('p', 'help', !got ? 'Dein Kalender hat das Abo noch nicht abgeholt. Kalender holen neue Abos meist innerhalb weniger Minuten bis Stunden ab.'
+          : ago >= CALSUB_FRESH ? 'Dein Kalender hat das Abo zuletzt ' + when + ' abgeholt. Ist es dort noch eingerichtet?'
+          : '✓ Dein Kalender hat das Abo zuletzt ' + when + ' abgeholt. Die Knöpfe „In den Kalender“ an deinen Partien entfallen deshalb.'));
+      }
+      if (has && !url) box.append(el('p', 'help', 'Für diese Person gibt es schon ein Abo (von einem anderen Gerät). Den Link kennt nur das Gerät, das ihn erzeugt hat – hier einen neuen erzeugen macht den alten ungültig.'));
       const make = btn(has ? 'Neuen Link erzeugen' : 'Kalender-Link erzeugen', has ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', async () => {
         if (has && !(await confirmDialog('Neuen Link erzeugen?', 'Der bisherige Link hört auf zu funktionieren – auch in Kalendern, die ihn schon abonniert haben.', 'Neuen Link erzeugen'))) return;
         make.disabled = true;

@@ -446,6 +446,7 @@ window.createConBackend = function (slug, opts) {
     mealRegistrations: () => mealReg,
     /* Mein Plan und Kalender-Abo (je Person dieses Geräts) */
     async myPlan(personId) { const p = Object.values(people).find(q => q.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return get('plan', { person: p.token, bearer: '' }); },
+    async calendarStatus(personId) { const p = Object.values(people).find(q => q.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return get('plan/kalender', { person: p.token, bearer: '' }); },
     async calendarKey(personId) { const p = Object.values(people).find(q => q.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('plan/kalender', {}, { person: p.token, bearer: '' }); },
     async calendarOff(personId) { const p = Object.values(people).find(q => q.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('plan/kalender/aus', {}, { person: p.token, bearer: '' }); },
     async myMeals(personId) { const p = Object.values(people).find(q => q.id === personId); if (!p) return { entries: [], slots: [] }; return get('meals/mine', { person: p.token, bearer: '' }); },

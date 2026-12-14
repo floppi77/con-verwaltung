@@ -90,9 +90,17 @@ it('Programm: nur Orga, Zeiten über Mitternacht und Sommerzeit, in Infos, Plan,
   const k1 = (await call(C + 'plan/kalender', {}, { person: anna })).data;
   expect(k1.path).toBe('/c/plan-con/kalender/' + k1.key + '.ics');
   expect(JSON.stringify(await DB().prepare('SELECT * FROM calendar_keys').all())).not.toContain(k1.key);
-  expect((await call(C + 'plan', undefined, { person: anna })).data.calendar).not.toBeNull();
+  expect((await call(C + 'plan', undefined, { person: anna })).data.calendar).toMatchObject({ fetchedMs: null }); // noch nicht abgeholt
+  expect((await call(C + 'plan/kalender')).status).toBe(401);
   let f = await feed(k1.path);
   expect(f.status).toBe(200);
+  // Abruf gemerkt: daran blendet die Pinnwand „In den Kalender“ aus; erneuter Abruf kurz danach schreibt nicht noch einmal
+  const got = (await call(C + 'plan/kalender', undefined, { person: anna })).data.calendar.fetchedMs;
+  expect(got).toBeGreaterThan(Date.now() - 60e3);
+  await DB().prepare('UPDATE calendar_keys SET fetched_ms = ? WHERE person_id = ?').bind(got - 60e3, A).run();
+  await feed(k1.path);
+  expect((await call(C + 'plan/kalender', undefined, { person: anna })).data.calendar.fetchedMs).toBe(got - 60e3);
+  expect((await call(C + 'plan/kalender', undefined, { person: ben })).data.calendar).toBeNull();
   expect(f.type).toContain('text/calendar');
   for (const s of ['X-WR-CALNAME:Frühjahr', 'SUMMARY:🎲 Azul', 'SUMMARY:🎲 Wingspan', 'SUMMARY:⏳ Warteliste: Brass', 'STATUS:TENTATIVE', 'SUMMARY:🍽️ Mittagessen', 'SUMMARY:📅 Nachtquiz', 'UID:t-t1@con-verwaltung']) expect(f.text).toContain(s);
   expect(f.text).not.toContain('Weg');
@@ -101,6 +109,7 @@ it('Programm: nur Orga, Zeiten über Mitternacht und Sommerzeit, in Infos, Plan,
   expect((await feed('/c/andere-con/kalender/' + k1.key + '.ics')).status).toBe(404);
   // Neuer Link: alter gilt nicht mehr; Abo beenden
   const kn = (await call(C + 'plan/kalender', {}, { person: anna })).data;
+  expect((await call(C + 'plan/kalender', undefined, { person: anna })).data.calendar.fetchedMs).toBeNull(); // neuer Link: noch nicht abgeholt
   expect((await feed(k1.path)).status).toBe(404);
   expect((await feed(kn.path)).status).toBe(200);
   const kb = (await call(C + 'plan/kalender', {}, { person: ben })).data;

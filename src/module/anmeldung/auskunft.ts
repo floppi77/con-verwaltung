@@ -179,8 +179,9 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     const skKinds = (sk: { kinds: string; kind_text: string }) => { let k: string[] = []; try { k = JSON.parse(sk.kinds); } catch { /* leer */ } return [...k, sk.kind_text].filter(Boolean).join(', '); };
     if (sks.length) row('Sucht eine Runde', sks.map(sk => { const k = skKinds(sk), span = when(sk.from_ms) + ' bis ' + when(sk.until_ms); return k ? span + ' (' + k + ')' : span; }).join('; ')
       + ' (für alle auf der Pinnwand mit Anzeigenamen sichtbar)');
-    const cal = await env.DB.prepare('SELECT created_ms FROM calendar_keys WHERE person_id = ?').bind(p.id).first<{ created_ms: number }>();
-    if (cal) row('Kalender-Abo', 'eingerichtet am ' + when(cal.created_ms) + ' (gespeichert ist nur ein Prüfwert des geheimen Schlüssels)');
+    const cal = await env.DB.prepare('SELECT created_ms, fetched_ms FROM calendar_keys WHERE person_id = ?').bind(p.id).first<{ created_ms: number; fetched_ms: number | null }>();
+    if (cal) row('Kalender-Abo', 'eingerichtet am ' + when(cal.created_ms) + (cal.fetched_ms ? ', zuletzt vom Kalender abgerufen am ' + when(cal.fetched_ms) : '')
+      + ' (gespeichert ist nur ein Prüfwert des geheimen Schlüssels)');
   }
 
   // --- Konto
