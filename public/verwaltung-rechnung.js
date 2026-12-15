@@ -21,14 +21,17 @@ export function rechnungSection(k) {
   const select = (opts, value, onchange) => el('select', { onchange: e => onchange(e.target.value) }, ...opts.map(([v, l]) => el('option', { value: v, selected: v === value ? true : null }, l)));
 
   /* ----- PDF: ansehen/drucken (neues Fenster, vor dem Warten geöffnet, damit Handys es nicht blockieren) und herunterladen ----- */
-  async function pdf(x, download) {
+  async function pdf(x, download, preview) {
     const w = download ? null : window.open('', '_blank');
     try {
-      const res = await fetch(k.apiBase + 'orga/rechnungen/' + x.id + '/pdf', { headers: { authorization: 'Bearer ' + k.token() } }); // i18n-ok: Kopfzeile, kein Text für Menschen
+      const headers = { authorization: 'Bearer ' + k.token() }; // i18n-ok: HTTP-Autorisierung
+      const res = preview
+        ? await fetch(k.apiBase + 'orga/rechnungen/vorschau', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(preview) })
+        : await fetch(k.apiBase + 'orga/rechnungen/' + x.id + '/pdf', { headers });
       if (!res.ok) { let m = ''; try { m = (await res.json()).error; } catch { /* leer */ } throw new Error(m ? T(m) : T('Die Rechnung konnte nicht geladen werden.')); }
       const blob = await res.blob(), url = URL.createObjectURL(blob);
-      if (download) { const a = el('a', { href: url, download: (x.variant === 'de' ? 'Rechnung-' : 'Invoice-') /* i18n-ok: Dateiname */ + x.number + '.pdf' }); document.body.append(a); a.click(); a.remove(); }
-      else if (w) w.location.href = url; else window.open(url, '_blank');
+      if (download || !w) { const a = el('a', { href: url, download: preview ? 'preview.pdf' : (x.variant === 'de' ? 'Rechnung-' : 'Invoice-') /* i18n-ok: Dateiname */ + x.number + '.pdf' }); document.body.append(a); a.click(); a.remove(); }
+      else w.location.href = url;
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (e) { if (w) w.close(); toast(e.message); }
   }
@@ -117,7 +120,7 @@ export function rechnungSection(k) {
     if (!cands.some(c => c.id === pick)) { pick = ''; }
     const prefill = c => { rec = c.billing ? { name: c.billing.name, company: c.billing.company, address: c.billing.address, vatId: c.billing.vatId, reference: c.billing.reference } : { name: c.name, company: '', address: '', vatId: '', reference: '' }; };
     const sel = el('select', { onchange: e => { pick = e.target.value; const c = cands.find(x => x.id === pick); if (c) prefill(c); k.render(); } },
-      el('option', { value: '' }, T('– Anmeldung wählen –')), ...cands.map(c => el('option', { value: c.id, selected: c.id === pick ? true : null }, c.ref + ' · ' + (c.name || c.email) + ' · ' + money(c.amount, 'de') + (c.billing ? ' · ' + T('mit Rechnungsadresse') : ''))));
+      el('option', { value: '' }, T('– Anmeldung wählen –')), ...cands.map(c => el('option', { value: c.id, selected: c.id === pick ? true : null }, c.ref + ' · ' + (c.name || c.email) + ' · ' + money(c.amount, 'de') + (c.billing ? ' · ' + T('mit Rechnungsadresse') + (c.billing.name && c.billing.name !== c.name ? ' (' + c.billing.name + ')' : '') : ''))));
     const extra = {}, items = [], rows = el('div');
     const chosen = cands.find(c => c.id === pick);
     const prior = st.invoices.find(i => i.registrationId === pick && i.phase === 'advance' && i.kind === 'invoice' && !i.cancelledBy);
@@ -133,6 +136,10 @@ export function rechnungSection(k) {
         el('button', { type: 'button', class: 'btn btn-soft', onclick: () => { items.splice(items.indexOf(item), 1); row.remove(); } }, T('Position entfernen')));
       rows.append(row);
     };
+    const payload = () => ({
+      registrationId: pick, variant, recipient: rec, ...extra,
+      items: items.map(i => ({ ...i, unit: /^\d+([.,]\d{1,2})?$/.test(i.unit.trim()) ? Math.round(Number(i.unit.replace(',', '.')) * 100) : null })),
+    });
     const form = !pick ? null : el('div', null,
       prior ? help(T('Schlussrechnung') + ' · ' + prior.number + ' · −' + money(prior.total, variant)) :
         chosen.partial > 0 && chosen.partial < chosen.amount ? field(T('Rechnungsart'), select([['regular', T('Rechnung')], ['advance', T('Anzahlungsrechnung') + ' · ' + money(chosen.partial, variant)]], 'regular', v => { extra.advance = v === 'advance'; })) : null,
@@ -146,8 +153,11 @@ export function rechnungSection(k) {
         help(T('Leere Datumsfelder übernehmen die Buchungsdaten. Eigene Positionen ersetzen die automatische Berechnung und müssen den Gesamtpreis ergeben.')),
         dateField(T('Leistung von'), 'periodFrom'), dateField(T('Leistung bis'), 'periodTo'), dateField(T('Steuerzeitpunkt'), 'taxPoint'),
         rows, el('button', { class: 'btn btn-soft', type: 'button', onclick: add }, T('Position hinzufügen'))),
-      el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', disabled: busy ? true : null, onclick: () => run(async () => {
-        const r = await api('orga/rechnungen/erstellen', { registrationId: pick, variant, recipient: rec, ...extra, items: items.map(i => ({ ...i, unit: /^\d+([.,]\d{1,2})?$/.test(i.unit.trim()) ? Math.round(Number(i.unit.replace(",", ".")) * 100) : null })) });
+      help(T('Die PDF-Vorschau verwendet die gespeicherten Einstellungen und deine Eingaben. Sie vergibt keine Rechnungsnummer.')),
+      el('div', { class: 'actions' },
+        el('button', { class: 'btn btn-soft', type: 'button', disabled: busy, onclick: () => pdf(null, false, payload()) }, T('Rechnungsvorschau (PDF)')),
+        el('button', { class: 'btn btn-primary', type: 'button', disabled: busy, onclick: () => run(async () => {
+        const r = await api('orga/rechnungen/erstellen', payload());
         toast(tf('Rechnung {*} erstellt.', r.number) + ((r.warnings || []).length ? ' ' + r.warnings.map(T).join(' ') : ''), (r.warnings || []).length ? 9000 : undefined); pick = ''; await pdf({ id: r.id, variant, number: r.number }, false);
       }) }, T('Rechnung erstellen'))));
     return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Neue Rechnung') }),
@@ -164,7 +174,7 @@ export function rechnungSection(k) {
       el('div', { class: 'table-wrap' }, el('table', { class: 'tbl' },
         el('thead', null, el('tr', null, ...[T('Nummer'), T('Datum'), T('Empfänger'), T('Betrag'), '', ''].map(h => el('th', { text: h })))),
         el('tbody', null, ...rows.map(x => el('tr', null,
-          el('td', null, x.number, x.phase === 'advance' ? ' · ' + T('Anzahlungsrechnung') : x.phase === 'final' ? ' · ' + T('Schlussrechnung') : '', x.kind === 'cancellation' ? el('span', { class: 'opt', text: ' ' + T('Storno') }) : x.cancelledBy ? el('span', { class: 'opt', text: ' ' + T('storniert') }) : null,
+          el('td', null, x.number, x.variant === 'en-GB' ? ' · ' + T('Großbritannien') : x.variant === 'en-US' ? ' · ' + T('USA') : '', x.phase === 'advance' ? ' · ' + T('Anzahlungsrechnung') : x.phase === 'final' ? ' · ' + T('Schlussrechnung') : '', x.kind === 'cancellation' ? el('span', { class: 'opt', text: ' ' + T('Storno') }) : x.cancelledBy ? el('span', { class: 'opt', text: ' ' + T('storniert') }) : null,
             x.sentMs ? el('span', { class: 'opt', title: x.sentTo || '', text: ' · ' + T('verschickt') }) : null),
           el('td', { text: when(x.issuedMs) }), el('td', { text: x.recipient, translate: 'no' }), el('td', { text: money(x.total, x.variant, x.currency) }),
           el('td', null, btn(T('Ansehen / Drucken'), () => pdf(x, false)), ' ', btn(T('Herunterladen'), () => pdf(x, true)), ' ',

@@ -1,4 +1,8 @@
 {
+"Großbritannien": "UK",
+"USA": "US",
+"Rechnungsvorschau (PDF)": "Preview invoice (PDF)",
+"Die PDF-Vorschau verwendet die gespeicherten Einstellungen und deine Eingaben. Sie vergibt keine Rechnungsnummer.": "The PDF preview uses your saved settings and current entries. It does not assign an invoice number.",
 "Zahlungsweg": "Payment method",
 "Buchungsreferenz": "Payment reference",
 "Zahlung mit Betrag erfassen": "Record a payment amount",

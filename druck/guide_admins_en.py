@@ -280,7 +280,7 @@ def build():
         'Participant accounts remain until someone deletes them.',
         'For the next con: “+ New con” with “Copy settings from”.',
         '<b>Currency</b> is set under Settings before the first payment or invoice (EUR, USD or GBP). Prices are not converted. The currency is then locked.',
-        '<b>Invoices</b> can be enabled per convention. Under Registration › Invoices set the issuer and tax rates. For UK VAT in foreign currency enter the GBP exchange rate, date and source. PDF invoices can be emailed and downloaded under “My registration”. Use the check code to verify the payment details.',
+        '<b>Invoices</b> can be enabled per convention. Under Registration › Invoices set the issuer and tax rates. For UK VAT in foreign currency enter the GBP exchange rate, date and source. “Preview invoice (PDF)” shows a draft without assigning a number. PDF invoices can be emailed and downloaded under “My registration”. Use the check code to verify the payment details.',
         '<b>Admin › Data for the tax office</b> provides a ZIP with a summary, payments, history, invoices, items, archived PDFs and checksums, even after a convention has been deleted. Setting a retention period in years enables automatic deletion. A hold protects individual conventions. Check the period with your tax adviser.',
     ])
 

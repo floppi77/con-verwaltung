@@ -127,7 +127,15 @@ it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeich
     const con = await DB().prepare("SELECT id, settings FROM cons WHERE slug = 'demo'").first();
     expect(JSON.parse(con.settings).modules).toEqual({ rechnung: true });
     const inv = (await DB().prepare('SELECT number, kind, sent_ms, data FROM invoices WHERE con_id = ? ORDER BY seq').bind(con.id).all()).results as any[];
-    expect(inv.length).toBeGreaterThanOrEqual(5);
+    expect(inv).toHaveLength(7);
+    const snaps = inv.map(i => JSON.parse(i.data));
+    const advance = snaps.find(i => i.phase === 'advance'), final = snaps.find(i => i.phase === 'final');
+    expect(advance.groups.map((g: {rate: number}) => g.rate)).toEqual([7, 19]);
+    expect(final.advanceNumber).toBe(advance.number);
+    expect(final.paid.amount).toBe(final.gross);
+    expect(snaps.find(i => i.variant === 'en-GB')).toMatchObject({ taxRate: 20, gbp: { rate: 0.85 } });
+    expect(snaps.find(i => i.variant === 'en-US')).toMatchObject({ taxRate: 8.875, jurisdiction: 'New York City (sample)' });
+    expect(snaps.every(i => i.currency === 'EUR')).toBe(true);
     expect(inv.every(i => /^MUSTER-\d{4}-\d{4}$/.test(i.number) && JSON.parse(i.data).sample === true && JSON.parse(i.data).issuer.name.startsWith('MUSTER'))).toBe(true);
     expect(inv.filter(i => i.kind === 'cancellation')).toHaveLength(1);
     expect(inv.filter(i => i.sent_ms)).toHaveLength(2);
@@ -143,6 +151,23 @@ it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeich
     expect(x.paymentsCsv).toContain('MUSTER – Demo-Con'); expect(x.invoicesCsv).toContain('MUSTER – Demodaten');
     expect(x.sum.creditCount).toBe(1); expect(x.sum.noInvoiceCount).toBeGreaterThan(0);
     expect((await call('admin/finanzamt/rechnung', { id: x.invoices[0].id }, V)).status).toBe(200);
+    expect(x.eventsCsv).toContain('MUSTER-Restzahlung');
+    const overview = (await call('c/demo/orga/rechnungen', undefined, V)).data;
+    const candidate = overview.candidates.find((c: any) => c.billing?.name === 'Alex Vorschau');
+    expect(candidate.partial).toBeGreaterThan(0);
+    expect(candidate.partial).toBeLessThan(candidate.amount);
+    expect((await call('c/demo/orga/rechnungen/vorschau', { registrationId: candidate.id, recipient: candidate.billing, advance: true }, V)).status).toBe(200);
     expect((await call('c/demo/orga/rechnungen/aussteller', { name: 'Fälschung e. V.', address: 'x\ny' }, V)).status).toBe(403);
+    expect(await DB().prepare('SELECT count(*) FROM invoice_files').first('count(*)')).toBe(1);
+    await DB().prepare('INSERT INTO finance_holds VALUES (?,?)').bind(con.id, Date.now()).run();
+    await demoReset(env);
+    for (const table of ['invoice_files','finance_holds'])
+      expect(await DB().prepare('SELECT COUNT(*) AS n FROM ' + table).first('n')).toBe(0);
+    expect(await DB().prepare('SELECT COUNT(*) AS n FROM payment_events WHERE con_id=?').bind(con.id).first('n')).toBe(0);
+    const fresh = (await DB().prepare('SELECT con_id, number, data FROM invoices ORDER BY seq').all()).results;
+    expect(fresh).toHaveLength(7);
+    expect(fresh[0].con_id).not.toBe(con.id);
+    expect(fresh[0].number).toBe(inv[0].number);
+    expect(fresh.map((i: any) => JSON.parse(i.data).phase)).toEqual(snaps.map(i => i.phase));
   } finally { delete E.DEMO_MODE; }
 });

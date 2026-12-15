@@ -95,9 +95,31 @@ it('Rechnungen: Modul standardmäßig aus, Aussteller, Nummern, Doppelschutz, St
   expect((await call(C + 'orga/rechnungen/aussteller', issuer, T)).status).toBe(200);
   // Einstellungen: Steuersatz geprüft
   expect((await call(C + 'orga/rechnungen/einstellungen', { variant: 'de', taxMode: 'rate', taxRate: 0 }, T)).status).toBe(400);
-  const es = await call(C + 'orga/rechnungen/einstellungen', { variant: 'en-US', taxMode: 'rate', taxRate: 7, dueDays: 10 }, T); expect(es.data.error ?? '').toBe(''); expect(es.status).toBe(200);
+  const es = await call(C + 'orga/rechnungen/einstellungen', { variant: 'en-US', taxMode: 'rate', taxRate: 7, dueDays: 10, gbpRate: 0.85, rateSource: 'Test', rateDate: day(0) }, T); expect(es.data.error ?? '').toBe(''); expect(es.status).toBe(200);
   // ohne Empfängeranschrift keine Rechnung
   expect((await call(C + 'orga/rechnungen/erstellen', { registrationId: reg.registrationId, recipient: { name: 'X' } }, T)).status).toBe(400);
+  // Mehrere Vorschauen vor der ersten Rechnung verändern weder Nummernkreis noch Währungssperre.
+  const preview = C + 'orga/rechnungen/vorschau';
+  expect((await call(preview, reg)).status).toBe(401);
+  expect((await call(preview, { ...reg, items: [{ desc: 'Zimmer', unit: 1, qty: 1, rate: 7 }] }, T)).status).toBe(400);
+  for (const variant of ['de', 'en-GB', 'en-US']) {
+    const items = Array.from({ length: 40 }, () => ({ desc: 'Testposition', qty: 1, unit: 50, rate: 19 }));
+    const response = await call(preview, { ...reg, variant, items }, T);
+    expect(response.status, JSON.stringify(response.data)).toBe(200);
+    expect(response.ct).toContain('application/pdf');
+    const pdf = text(response.bytes!);
+    const encoded = (v: string) => Array.from(new TextEncoder().encode(v), b => b.toString(16).padStart(2, '0')).join('');
+    const pages = pdf.match(/\/Type \/Page\b/g)!.length;
+    expect(pages).toBeGreaterThan(1);
+    expect(pdf.split(encoded(variant === 'de' ? 'VORSCHAU' : 'PREVIEW')).length - 1).toBe(pages);
+    expect(pdf).toContain(encoded('Testposition'));
+    expect(pdf).not.toContain('/ByteRange');
+    expect(pdf).not.toContain(encoded('Check code:'));
+    expect(pdf).not.toContain(encoded('Kontrollcode:'));
+  }
+  for (const table of ['invoices', 'invoice_files', 'invoice_counters'])
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM ' + table).first('n')).toBe(0);
+  expect((await call('admin/me', undefined, T)).data.currencyLocked).toBe(false);
   // erstellen: Nummer, Betrag brutto/netto/Steuer, PDF
   const c1 = await call(C + 'orga/rechnungen/erstellen', reg, T);
   expect(c1.status).toBe(201);

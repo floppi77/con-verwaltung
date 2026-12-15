@@ -64,7 +64,7 @@ const M = 57;           // Seitenrand links und rechts (20 mm)
 const GRAY = 0.45;
 
 /** Angaben zur Echtheitsprüfung (kommen vom Server, nicht aus dem Schnappschuss): Adresse der Instanz und Kontrollcode. */
-export interface VerifyExt { origin: string; code: string }
+export type VerifyExt = { origin: string; code: string; preview?: false } | { preview: true };
 /** Rechnung → PDF-Bytes (ohne Signatur). */
 export const renderInvoice = (s: Snapshot, ext?: VerifyExt): Uint8Array => invoicePdf(s, ext).build();
 /** Rechnung → PDF-Aufbau (zum Signieren oder Bauen). */
@@ -78,7 +78,12 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   const pages: Page[] = [];
   const addPage = () => {
     const p = pdf.addPage(); pages.push(p);
-    if (s.sample) { // Muster: großes graues Wort hinter dem Inhalt und ein Hinweis oben auf jeder Seite
+    if (ext?.preview) {
+      const de = v === 'de';
+      p.text(W / 2, H / 2 + 40, de ? 'ENTWURF' : 'DRAFT', { size: 88, bold: true, align: 'center', gray: 0.88 });
+      const label = de ? 'VORSCHAU – keine gültige Rechnung – bitte nicht bezahlen' : 'PREVIEW – not a valid invoice – please do not pay';
+      p.text(W / 2, 28, (s.sample ? (de ? 'MUSTER · ' : 'SAMPLE · ') : '') + label, { size: 9, bold: true, align: 'center', gray: 0.3 });
+    } else if (s.sample) { // Muster: großes graues Wort hinter dem Inhalt und ein Hinweis oben auf jeder Seite
       p.text(W / 2, H / 2 + 40, 'MUSTER', { size: 120, bold: true, align: 'center', gray: 0.9 });
       p.text(W / 2, 28, v === 'de' ? 'MUSTER – Demo-Rechnung mit erfundenen Daten · keine echte Forderung · bitte nichts überweisen' : 'SAMPLE – demo invoice with made-up data · not a real claim · please do not pay', { size: 8, bold: true, align: 'center', gray: 0.35 });
     }
@@ -211,7 +216,7 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   if (s.outro) { y += 6; body(s.outro); }
 
   /* ----- Echtheit prüfen (Kontrollcode und QR-Code zur Prüfseite) ----- */
-  if (ext && ext.code) {
+  if (ext && !ext.preview && ext.code) {
     const host = ext.origin.replace(/^https?:\/\//, '').replace(/\/$/, ''), qrUrl = ext.origin.replace(/\/$/, '') + '/rechnung-pruefen?nr=' + encodeURIComponent(s.number) + '&code=' + ext.code;
     const head = v === 'de' ? 'Echtheit prüfen' : 'Verify this invoice';
     const text = v === 'de'

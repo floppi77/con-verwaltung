@@ -279,7 +279,7 @@ def build():
         'Teilnehmer-Konten bleiben, bis jemand sie löscht.',
         'Für die nächste Con: „+ Neue Con“ mit „Einstellungen übernehmen von“.',
         '<b>Währung</b> unter Einstellungen › Name &amp; Farbschema vor der ersten Zahlung oder Rechnung wählen (EUR, USD oder GBP). Preise werden nicht umgerechnet. Danach bleibt die Währung gesperrt.',
-        '<b>Rechnungen</b> je Con einschalten. Unter Anmeldung › Rechnungen Aussteller und Steuersätze einrichten. Für britische VAT in Fremdwährung den GBP-Kurs mit Datum und Quelle angeben. PDF-Rechnungen lassen sich mailen und unter „Meine Anmeldung“ herunterladen. Der Kontrollcode dient zum Abgleich auf der Prüfseite.',
+        '<b>Rechnungen</b> je Con einschalten. Unter Anmeldung › Rechnungen Aussteller und Steuersätze einrichten. Für britische VAT in Fremdwährung den GBP-Kurs mit Datum und Quelle angeben. „Rechnungsvorschau (PDF)“ zeigt den Entwurf ohne Nummernvergabe. PDF-Rechnungen lassen sich mailen und unter „Meine Anmeldung“ herunterladen. Der Kontrollcode dient zum Abgleich auf der Prüfseite.',
         '<b>Admin › Daten fürs Finanzamt</b> liefert auch für gelöschte Cons ein ZIP mit Übersicht, Zahlungsdaten, Verlauf, Rechnungen, Positionen, archivierten PDFs und Prüfsummen. Eine Frist in Jahren aktiviert die automatische Löschung. Die Löschsperre schützt einzelne Cons. Klärt die Frist mit eurer Steuerberatung.',
     ])
 

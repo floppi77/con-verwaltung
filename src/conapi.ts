@@ -7,7 +7,7 @@ import { whenText, zonedMs } from './tz';
 import { MODULE_OFF_MSG, modulesOf, routeModule } from './modulkatalog';
 import { modulesGet, modulesSave } from './modulverwaltung';
 import { ApiError } from './http';
-import { myInvoicePdf, rechnungCancel, rechnungCreate, rechnungOverview, rechnungPdf, rechnungSaveCfg, rechnungSaveIssuer, rechnungSend } from './module/rechnung/rechnung';
+import { myInvoicePdf, rechnungCancel, rechnungCreate, rechnungOverview, rechnungPdf, rechnungPreview, rechnungSaveCfg, rechnungSaveIssuer, rechnungSend } from './module/rechnung/rechnung';
 import { langOf } from './i18n/i18n';
 import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board, buildBoard } from './module/pinnwand/board';
@@ -191,6 +191,7 @@ const plain: Record<string, H> = {
   'GET orga/rechnungen': rechnungOverview,
   'POST orga/rechnungen/aussteller': rechnungSaveIssuer,
   'POST orga/rechnungen/einstellungen': rechnungSaveCfg,
+  'POST orga/rechnungen/vorschau': rechnungPreview,
   'POST orga/rechnungen/erstellen': rechnungCreate,
   'GET orga/module': modulesGet,
   'POST orga/module': modulesSave,

@@ -178,8 +178,14 @@ async function insertInvoice(env: Env, con: ConRow, o: { registrationId: string 
   return { id, number: row!.number };
 }
 
-/** Rechnung anlegen (Verwaltung und Automatik). Wirft ApiError mit verständlicher Meldung, wenn etwas fehlt. */
-export async function createInvoice(env: Env, con: ConRow, o: { registrationId: string; recipient: Recipient; variant?: Variant; advance?: boolean; items?: unknown; taxPoint?: unknown; periodFrom?: unknown; periodTo?: unknown }) {
+type InvoiceInput = { registrationId: string; recipient: Recipient; variant?: Variant; advance?: boolean; items?: unknown; taxPoint?: unknown; periodFrom?: unknown; periodTo?: unknown };
+type Registration = NonNullable<Awaited<ReturnType<typeof registrationForInvoice>>>;
+type InvoiceData = Pick<Registration, 'ref' | 'amount' | 'persons' | 'exact'> & {
+  reg: Pick<Registration['reg'], 'paid_ms' | 'paid_amount' | 'refund_ms' | 'email'>;
+};
+
+/** Alle Lesezugriffe für Vorschau und Ausstellung. Keine Nummernvergabe und keine Archivierung. */
+async function prepareInvoice(env: Env, con: ConRow, o: InvoiceInput) {
   const issuer = await loadIssuer(env), cfg = cfgOf(con);
   if (!issuerReady(issuer)) throw new ApiError(400, 'Bitte zuerst die Angaben zum Rechnungsaussteller eintragen (Name und Anschrift).');
   const variant = o.variant && VARIANTS.includes(o.variant) ? o.variant : cfg.variant;
@@ -190,6 +196,21 @@ export async function createInvoice(env: Env, con: ConRow, o: { registrationId: 
   if (d.amount <= 0) throw new ApiError(409, 'Diese Anmeldung kostet nichts – eine Rechnung ist nicht nötig.');
   const dup = await env.DB.prepare("SELECT number FROM invoices WHERE registration_id = ? AND kind = 'invoice' AND cancelled_by IS NULL").bind(regId).first<{ number: string }>();
   if (dup) throw new ApiError(409, 'Es gibt schon die Rechnung ' + dup.number + ' für diese Anmeldung. Für eine neue erst diese stornieren.');
+  if (d.reg.paid_ms) {
+    // paid_ms bleibt bei Nachzahlungen das Datum der ersten Zahlung.
+    const last = await env.DB.prepare(`SELECT recorded_ms FROM payment_events WHERE registration_id=? AND source='change'
+      AND paid=? AND seq > (SELECT MIN(seq) FROM payment_events WHERE registration_id=?) ORDER BY seq DESC LIMIT 1`)
+      .bind(regId,d.reg.paid_amount ?? d.amount,regId).first<{recorded_ms:number}>();
+    if (last) d.reg.paid_ms = last.recorded_ms;
+  }
+  const row = await env.DB.prepare("SELECT data FROM invoices WHERE advance_for=? AND cancelled_by IS NULL AND kind='invoice'").bind(regId).first<{data:string}>();
+  const prior: Snapshot | null = row ? JSON.parse(row.data) : null;
+  return invoiceDraft(con, o, d, cfg, issuer, prior, isDemo(env));
+}
+
+/** Die Demo benutzt dieselbe Berechnung mit Beispieldaten und eigenen Steuersätzen je Beleg. */
+export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: InvoiceCfg, issuer: IssuerCfg, prior: Snapshot | null, sample: boolean) {
+  const variant = o.variant && VARIANTS.includes(o.variant) ? o.variant : cfg.variant;
   const recipient = cleanRecipient(o.recipient as unknown as Record<string, unknown>);
   // Positionen wie auf der Anmeldeseite; weicht der Betrag ab (von Hand geändert), eine Pauschalzeile über den Betrag
   const taxable = cfg.taxMode === 'rate';
@@ -207,15 +228,6 @@ export async function createInvoice(env: Env, con: ConRow, o: { registrationId: 
     : [{ desc: variant === 'de' ? 'Teilnahme an „' + con.name + '“' : 'Participation in “' + con.name + '”', qty: 1, unit: d.amount, total: d.amount, rate: baseRate }]);
   const issueDate = zonedParts(Date.now(), con.time_zone).date;
   let paid = d.reg.paid_ms ? { date: zonedParts(d.reg.paid_ms, con.time_zone).date, amount: d.reg.paid_amount ?? d.amount } : null;
-  if (paid) {
-    // paid_ms bleibt bei Nachzahlungen das Datum der ersten Zahlung.
-    const last = await env.DB.prepare(`SELECT recorded_ms FROM payment_events WHERE registration_id=? AND source='change'
-      AND paid=? AND seq > (SELECT MIN(seq) FROM payment_events WHERE registration_id=?) ORDER BY seq DESC LIMIT 1`)
-      .bind(regId,paid.amount,regId).first<{recorded_ms:number}>();
-    if (last) paid.date = zonedParts(last.recorded_ms,con.time_zone).date;
-  }
-  const row = await env.DB.prepare("SELECT data FROM invoices WHERE advance_for=? AND cancelled_by IS NULL AND kind='invoice'").bind(regId).first<{data:string}>();
-  const prior: Snapshot | null = row ? JSON.parse(row.data) : null;
   const de = variant === 'de';
   let groups = totals(lines);
   if (o.advance) {
@@ -247,15 +259,39 @@ export async function createInvoice(env: Env, con: ConRow, o: { registrationId: 
     gbp: variant === 'en-GB' && taxable && currency() !== 'GBP' && cfg.gbpRate ? { rate: cfg.gbpRate, source: cfg.rateSource!, date: cfg.rateDate!, amount: Math.round(tax*cfg.gbpRate) } : undefined,
     issuer: pickIssuer(issuer), recipient, lines, taxMode: cfg.taxMode, taxRate: cfg.taxRate,
     taxNote: taxable ? '' : cfg.basis === 'small' ? (de ? 'Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.' : 'Small business exemption under section 19 German VAT Act.') : cfg.taxNote,
-    gross, net: gross-tax, tax, paid, intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '', ...(isDemo(env) ? { sample: true } : {}) };
-  const r = await insertInvoice(env, con, { registrationId: regId, snap, kind: 'invoice', prefix: issuer.numberPrefix, recipient: recipient.company || recipient.name });
-  note(env, 'Rechnung ' + r.number + ' erstellt (' + d.ref + ')');
-  return { ...r, email: d.reg.email, warnings: invoiceWarnings(variant, cfg, issuer) };
+    gross, net: gross-tax, tax, paid, intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '', ...(sample ? { sample: true } : {}) };
+  return { snap, registrationId: o.registrationId, prefix: issuer.numberPrefix, email: d.reg.email, warnings: invoiceWarnings(variant, cfg, issuer) };
 }
+
+export async function issueDraft(env: Env, con: ConRow, draft: ReturnType<typeof invoiceDraft>) {
+  const { registrationId, snap, prefix, email, warnings } = draft;
+  const r = await insertInvoice(env, con, { registrationId, snap, kind: 'invoice', prefix, recipient: snap.recipient.company || snap.recipient.name });
+  note(env, 'Rechnung ' + r.number + ' erstellt (' + snap.ref + ')');
+  return { ...r, email, warnings };
+}
+
+export async function createInvoice(env: Env, con: ConRow, o: InvoiceInput) {
+  return issueDraft(env, con, await prepareInvoice(env, con, o));
+}
+
+async function invoiceInput(req: Request): Promise<InvoiceInput> {
+  const b = await readBody(req);
+  return { registrationId: String(b.registrationId ?? ''), variant: b.variant as Variant, advance: b.advance === true, items: b.items, taxPoint: b.taxPoint, periodFrom: b.periodFrom, periodTo: b.periodTo, recipient: (b.recipient && typeof b.recipient === 'object' ? b.recipient : {}) as Recipient };
+}
+
+export async function rechnungPreview(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const { snap } = await prepareInvoice(env, con, await invoiceInput(req));
+  const number = snap.variant === 'de' ? 'ENTWURF' : 'DRAFT';
+  const pdf = invoicePdf({ ...snap, number }, { preview: true }).build();
+  return new Response(pdf, { headers: {
+    'content-type': 'application/pdf', 'content-disposition': 'inline; filename="preview.pdf"', 'cache-control': 'private, no-store',
+  } });
+}
+
 export async function rechnungCreate(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  const b = await readBody(req);
-  const r = await createInvoice(env, con, { registrationId: String(b.registrationId ?? ''), variant: b.variant as Variant, advance: b.advance === true, items: b.items, taxPoint: b.taxPoint, periodFrom: b.periodFrom, periodTo: b.periodTo, recipient: (b.recipient && typeof b.recipient === 'object' ? b.recipient : {}) as Recipient });
+  const r = await createInvoice(env, con, await invoiceInput(req));
   return json({ ok: true, id: r.id, number: r.number, warnings: r.warnings }, 201);
 }
 const pickIssuer = (i: IssuerCfg): Issuer => { const { numberPrefix: _p, ...rest } = i; void _p; return rest; };

@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.76.0 – Dezember 2026
+
+- **Rechnungsvorschau.** Unter Anmeldung › Rechnungen lässt sich vor dem Erstellen eine PDF mit den aktuellen Eingaben und den gespeicherten Einstellungen öffnen. Jede Seite ist als Entwurf gekennzeichnet. Die Vorschau vergibt keine Rechnungsnummer, sperrt keine Währung und erzeugt weder einen Archivbeleg noch einen Mailversand.
+- **Demo.** Sieben Musterbelege zeigen unter anderem Anzahlung und Schlussrechnung mit zwei Steuersätzen, britische VAT und US Sales Tax. Für die Vorschau ist eine weitere Teilzahlung mit Rechnungsadresse vorbereitet. Eingerichtete Demos laden die Beispiele beim ersten Zeitplanlauf nach dem Update und danach täglich ab 4 Uhr Berliner Zeit.
+
 ## 0.75.0 – Dezember 2026
 
 - **Eine Währung je Instanz.** Unter Einstellungen › Name & Farbschema wählen Admins EUR, USD oder GBP. Neue und bestehende Instanzen starten mit EUR. Die Sprache und die Rechnungsausführung bleiben unabhängig davon. Die Umstellung ändert die Einheit aller noch offenen Beträge und Preise ohne Umrechnung. Bereits verschickte Mails und selbst eingegebene Freitexte werden nicht umgeschrieben. Bitte offene Zahlungsaufforderungen vorher klären und geöffnete Seiten neu laden.

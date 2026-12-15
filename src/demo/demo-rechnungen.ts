@@ -5,26 +5,73 @@
  */
 import type { Env } from '../env';
 import type { ConRow } from '../con';
-import { cancelInvoice, createInvoice } from '../module/rechnung/rechnung';
+import { currency } from '../currency';
+import { zonedParts } from '../tz';
+import { loadRegSettings } from '../module/anmeldung/registration';
+import type { Snapshot } from '../module/rechnung/layout';
+import { refText } from '../module/anmeldung/signup';
+import { cancelInvoice, cfgOf, invoiceDraft, issueDraft, loadIssuer, type InvoiceCfg } from '../module/rechnung/rechnung';
 
 const RECIPIENTS = [
   { name: 'Mara Muster', company: 'Würfelfreunde Musterstadt e. V.', address: 'Vereinsstraße 3\n12345 Musterstadt', vatId: '', reference: 'Bestellung 2027-14' },
   { name: 'Jonas Beispiel', company: 'Brettspiel-Treff Beispielheim', address: 'Am Markt 7\n54321 Beispielheim', vatId: '', reference: '' },
-  { name: 'Lea Probe', company: '', address: 'Probeweg 12\n12345 Musterstadt', vatId: '', reference: '' },
-  { name: 'Tom Test', company: 'Spielwaren Test GmbH', address: 'Industriestraße 9\n67890 Testhausen\nDeutschland', vatId: 'DE000000000', reference: 'Kostenstelle 4711' },
+  { name: 'Lea Sample', company: 'Sample Games Club', address: '12 Example Street\nLondon, UK', vatId: '', reference: '' },
+  { name: 'Tom Test', company: 'Sample Games', address: '9 Example Avenue\nNew York, NY, USA', vatId: '', reference: 'Order 4711' },
   { name: 'Eva Entwurf', company: '', address: 'Entwurfsallee 5\n12345 Musterstadt', vatId: '', reference: '' },
+  { name: 'Alex Vorschau', company: 'Musterclub', address: 'Spielweg 7\n12345 Musterstadt', vatId: '', reference: '' },
 ];
 
+interface Example {
+  id: string; email: string; ref_no: number; amount: number; paid_ms: number; paid_amount: number | null;
+}
+
 export async function demoInvoices(env: Env, con: ConRow) {
-  const { results } = await env.DB.prepare(`SELECT id, email FROM registrations WHERE con_id = ? AND status = 'confirmed' AND helper = 0 AND paid_ms IS NOT NULL
-    AND COALESCE(paid_amount, amount_override, amount) > 0 ORDER BY ref_no LIMIT ?`).bind(con.id, RECIPIENTS.length).all<{ id: string; email: string }>();
-  const made: { id: string; email: string }[] = [];
-  for (const [i, g] of results.entries()) {
-    await env.DB.prepare('UPDATE registrations SET billing = ? WHERE id = ?').bind(JSON.stringify(RECIPIENTS[i]), g.id).run();
-    const r = await createInvoice(env, con, { registrationId: g.id, recipient: RECIPIENTS[i] });
-    made.push({ id: r.id, email: g.email });
-  }
+  const { results } = await env.DB.prepare(`SELECT id, email, ref_no, amount, paid_ms, paid_amount FROM registrations
+    WHERE con_id = ? AND status = 'confirmed' AND helper = 0 AND paid_ms IS NOT NULL AND amount > 0
+    ORDER BY ref_no LIMIT ?`).bind(con.id, RECIPIENTS.length).all<Example>();
+  const issuer = await loadIssuer(env), cfg = cfgOf(con), settings = await loadRegSettings(env, con);
   const now = Date.now();
-  for (const m of made.slice(0, 2)) await env.DB.prepare('UPDATE invoices SET sent_ms = ?, sent_to = ? WHERE id = ?').bind(now, m.email, m.id).run();
-  if (made.length > 3) await cancelInvoice(env, con, made[made.length - 1].id); // eine Stornorechnung, damit auch das zu sehen ist
+  await env.DB.batch(results.map((g, i) => env.DB.prepare('UPDATE registrations SET billing = ? WHERE id = ?')
+    .bind(JSON.stringify(RECIPIENTS[i]), g.id)));
+
+  // Nur die Schnappschüsse variieren. Die Einstellungen der Demo bleiben beim deutschen Standard.
+  const english = { ...cfg, taxMode: 'rate' as const, intro: 'SAMPLE – fictional registration. Please do not pay.', outro: '' };
+  const draft = (i: number, config: InvoiceCfg, options: { items?: unknown; advance?: boolean; prior?: Snapshot } = {}, seller = issuer) => {
+    const g = results[i];
+    const { prior, ...input } = options;
+    return invoiceDraft(con, { registrationId: g.id, recipient: RECIPIENTS[i], ...input }, {
+      reg: { ...g, refund_ms: null }, amount: g.amount, ref: refText(settings, g.ref_no), persons: [], exact: false,
+    }, config, seller, prior ?? null, true);
+  };
+  const regular = await issueDraft(env, con, draft(0, { ...cfg, basis: 'small' }));
+  const g = results[1], room = Math.floor(g.amount * 0.7);
+  const items = [
+    { desc: 'Übernachtung', qty: 1, unit: room, rate: 7 },
+    { desc: 'Verpflegung', qty: 1, unit: g.amount - room, rate: 19 },
+  ];
+  const mixed: InvoiceCfg = { ...cfg, taxMode: 'rate' };
+  const first = draft(1, mixed, { advance: true, items });
+  const advance = await issueDraft(env, con, first);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE registrations SET paid_amount = amount, booking_details = ? WHERE id = ?')
+      .bind(JSON.stringify({ method: 'Musterbank', reference: 'MUSTER-Restzahlung' }), g.id),
+    env.DB.prepare('UPDATE registrations SET booking_details = NULL WHERE id = ?').bind(g.id),
+    env.DB.prepare('UPDATE invoices SET sent_ms = ?, sent_to = ? WHERE id = ?').bind(now, results[0].email, regular.id),
+    env.DB.prepare('UPDATE invoices SET sent_ms = ?, sent_to = ? WHERE id = ?').bind(now, g.email, advance.id),
+  ]);
+  g.paid_ms = now;
+  g.paid_amount = g.amount;
+  const final = draft(1, mixed, { items, prior: { ...first.snap, number: advance.number } });
+  await issueDraft(env, con, final);
+
+  const seller = { ...issuer, footer: 'SAMPLE – fictional data, please do not pay', bank: '', iban: '', bic: '' };
+  await issueDraft(env, con, draft(2, { ...english, variant: 'en-GB', taxRate: 20,
+    gbpRate: currency() === 'USD' ? 0.78 : 0.85, rateSource: 'Fictional example rate',
+    rateDate: zonedParts(results[2].paid_ms, con.time_zone).date,
+  }, {}, { ...seller, vatId: 'GB000000000 (sample)' }));
+  await issueDraft(env, con, draft(3, { ...english, variant: 'en-US', taxRate: 8.875,
+    jurisdiction: 'New York City (sample)' }, {}, seller));
+  const cancelled = await issueDraft(env, con, draft(4, cfg));
+  await cancelInvoice(env, con, cancelled.id);
+  // Die sechste Rechnungsadresse ist für die Vorschau vorbelegt und hat noch keine Rechnung.
 }
