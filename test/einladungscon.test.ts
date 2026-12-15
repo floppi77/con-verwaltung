@@ -2,8 +2,9 @@ import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { processReminders } from '../src/module/einladungen/invites';
 
-const call = async (path: string, body?: unknown, o: { token?: string; invite?: string; ip?: string } = {}) => {
+const call = async (path: string, body?: unknown, o: { token?: string; invite?: string; ip?: string; lang?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': o.ip || '203.0.113.' + Math.floor(Math.random() * 200) };
+  if (o.lang) headers.cookie = 'cv_lang=' + o.lang;
   if (o.token) headers.authorization = 'Bearer ' + o.token;
   if (o.invite) headers['x-invite'] = o.invite;
   const r = await (exports as any).default.fetch('https://example.com/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -65,6 +66,10 @@ it('Einladungscon: nur mit Einladung, eine Einladung = eine Anmeldung, erst Einl
   let f = (await call(C + 'anmeldung')).data;
   expect(f).toMatchObject({ inviteOnly: true, access: 'phase' });
   expect(f.publicFromText).toBeTruthy();
+  expect(f.publicFromText).toMatch(/Uhr$/); // Deutsch: „Mo 14.06., 12:40 Uhr“
+  const fe = (await call(C + 'anmeldung', undefined, { lang: 'en' })).data; // Englisch: Zeitangaben vom Server auch englisch („Mon 14/06, 12:40“)
+  expect(fe.publicFromText).toMatch(/^[A-Z][a-z]{2} \d\d\/\d\d, \d\d:\d\d$/);
+  expect(fe.inviteOnlyMessage).not.toMatch(/Uhr/);
   expect((await call(C + 'anmeldung', form('frueh@example.org', 'Fred'))).data.error).toMatch(/Für alle offen ab/);
   // Termin erreicht: für alle offen
   expect((await save({ access: 'phase', publicFrom: day(-1) + ' 10:00' })).status).toBe(200);

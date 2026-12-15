@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.69.1 – Dezember 2026
+
+- **Englische Oberfläche: Zeitangaben vom Server** („Open to everyone from Mon 14/06, 12:40“) standen noch deutsch („Mo 14.06., 12:40 Uhr“) auf der Zugangsseite der Pinnwand, der Anmeldeseite (Öffnet/Schließt, „Ändern bis“, Stornofrist) und in Hinweisen. Der Server liefert sie jetzt in der gewählten Sprache; ein Rest wird im Browser nachgezogen.
+
 ## 0.69.0 – Dezember 2026
 
 Englische Oberfläche: Die Verwaltung und alle Druckseiten werden jetzt beim Zusammenbauen übersetzt (wie schon die Pinnwand).

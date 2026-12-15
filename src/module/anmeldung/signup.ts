@@ -43,9 +43,9 @@ export function stateOf(s: RegSettings, con: ConRow, now = Date.now()): RegState
 }
 /* ---------- Stornoregel ---------- */
 /** Kostenlos stornieren bis …; null = keine Regel eingestellt. */
-export function cancelPolicy(s: RegSettings, con: ConRow) {
+export function cancelPolicy(s: RegSettings, con: ConRow, lang: Lang = 'de') {
   if (!s.freeCancelUntil) return null;
-  const untilMs = at(s.freeCancelUntil, con.time_zone), untilText = whenText(untilMs, con.time_zone);
+  const untilMs = at(s.freeCancelUntil, con.time_zone), untilText = whenText(untilMs, con.time_zone, lang);
   return { untilMs, untilText, note: s.cancelNote || '', text: 'Stornierung bis ' + untilText + ' kostenfrei.' + (s.cancelNote ? ' ' + s.cancelNote : '') };
 }
 /**
@@ -84,9 +84,9 @@ export function inviteOnly(s: RegSettings, con: ConRow, now = Date.now()) {
   if (s.access === 'invite') return true;
   return s.access === 'phase' && !!s.publicFrom && now < at(s.publicFrom, con.time_zone);
 }
-function inviteOnlyMsg(s: RegSettings, con: ConRow) {
+function inviteOnlyMsg(s: RegSettings, con: ConRow, lang: Lang = 'de') {
   return 'Die Anmeldung ist ' + (s.access === 'phase' && s.publicFrom ? 'zurzeit ' : '') + 'nur mit Einladung möglich – bitte den Link aus deiner Einladung verwenden.' +
-    (s.access === 'phase' && s.publicFrom ? ' Für alle offen ab ' + whenText(at(s.publicFrom, con.time_zone), con.time_zone) + '.' : '');
+    (s.access === 'phase' && s.publicFrom ? ' Für alle offen ab ' + whenText(at(s.publicFrom, con.time_zone), con.time_zone, lang) + '.' : '');
 }
 /** Einladung zu dieser Con aus dem Link (Kopfzeile x-invite) – und ob mit ihr schon jemand angemeldet ist. */
 async function inviteOf(env: Env, con: ConRow, token: string) {
@@ -295,7 +295,7 @@ const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, l
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish,
   minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], tariffId: r.tariff_id || '', mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {} });
 
-async function view(env: Env, con: ConRow, reg: RegRow, origin: string) {
+async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: Lang = 'de') {
   const [s, types, rows] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, origin, reg.ref_no)), typesOf(env, con),
     env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), w = windowOf(s, con);
@@ -328,12 +328,12 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string) {
     amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount, helper: !!reg.helper,
     paid: !!reg.paid_ms, paymentText: s.paymentText,
     // Stornoregel: Text, ob gerade noch kostenlos; nach dem Stornieren: was mit dem Geld passiert
-    cancelPolicy: (p => p ? { text: p.text, untilText: p.untilText, free: Date.now() <= p.untilMs, note: p.note } : null)(cancelPolicy(s, con)),
+    cancelPolicy: (p => p ? { text: p.text, untilText: p.untilText, free: Date.now() <= p.untilMs, note: p.note } : null)(cancelPolicy(s, con, lang)),
     paidAmount: reg.paid_ms ? reg.paid_amount ?? amount : 0,
     // bezahlt, seitdem teurer geworden: Rest nachzahlen
     openAmount: reg.paid_ms && s.payment !== false && reg.status === 'confirmed' ? openAmount(reg) : 0,
-    refund: (rf => rf ? { state: rf.state, text: refundText(rf, cancelPolicy(s, con)) } : null)(refundOf(reg)),
-    canEdit: reg.status !== 'cancelled' && Date.now() < w.editUntil, editUntilMs: w.editUntil, editUntilText: whenText(w.editUntil, con.time_zone),
+    refund: (rf => rf ? { state: rf.state, text: refundText(rf, cancelPolicy(s, con, lang)) } : null)(refundOf(reg)),
+    canEdit: reg.status !== 'cancelled' && Date.now() < w.editUntil, editUntilMs: w.editUntil, editUntilText: whenText(w.editUntil, con.time_zone, lang),
   };
 }
 
@@ -374,19 +374,19 @@ const later = (env: Env, job: Promise<unknown>) => { if (env.CTX) env.CTX.waitUn
 /* ---------- Öffentlich ---------- */
 export async function signupForm(req: Request, env: Env, con: ConRow) {
   const [s, types, use] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, new URL(req.url).origin)), typesOf(env, con), usage(env, con)]);
-  const r = range(con), w = windowOf(s, con), state = stateOf(s, con), cs = settingsOf(con);
+  const r = range(con), w = windowOf(s, con), state = stateOf(s, con), cs = settingsOf(con), L = await langOf(req, env);
   const days = r.days.map(d => d.date);
   return json({
     con: { name: con.name, subtitle: con.subtitle, firstDay: con.first_day, lastDay: con.last_day, startTime: con.start_time, endTime: con.end_time,
       logoUrl: cs.logoUrl, startMs: r.startMs, endMs: r.endMs, timeZone: con.time_zone },
     state, message: STATE_MSG[state],
-    cancelPolicy: cancelPolicy(s, con)?.text || '',
+    cancelPolicy: cancelPolicy(s, con, L)?.text || '',
     modules: modulesOf(con), // Pinnwand aus: kein „Zur Pinnwand“
     boardOpen: !(await boardClosed(env, con)), // Pinnwand nur für Angemeldete: „Zur Pinnwand“ erst mit Zugang
     // Einladungscon: ohne Einladungslink kein Formular, nur der Hinweis (mit „für alle offen ab“)
-    inviteOnly: inviteOnly(s, con), inviteOnlyMessage: inviteOnlyMsg(s, con), access: s.access,
-    publicFromText: s.access === 'phase' && s.publicFrom ? whenText(at(s.publicFrom, con.time_zone), con.time_zone) : '',
-    opensMs: w.opens, opensText: w.opens ? whenText(w.opens, con.time_zone) : '', closesMs: w.closes, closesText: whenText(w.closes, con.time_zone),
+    inviteOnly: inviteOnly(s, con), inviteOnlyMessage: inviteOnlyMsg(s, con, L), access: s.access,
+    publicFromText: s.access === 'phase' && s.publicFrom ? whenText(at(s.publicFrom, con.time_zone), con.time_zone, L) : '',
+    opensMs: w.opens, opensText: w.opens ? whenText(w.opens, con.time_zone, L) : '', closesMs: w.closes, closesText: whenText(w.closes, con.time_zone, L),
     infoText: s.infoText, privacyText: s.privacyOff ? '' : s.privacyText, privacyOff: s.privacyOff === true,
     dayGuests: s.dayGuests, overnight: s.overnight, minors: s.minors, days, nights: days.slice(0, -1),
     meals: { night: mealRule(s, 'night'), day: mealRule(s, 'day'), veg: s.meals.veg, vegan: s.meals.vegan },
@@ -418,7 +418,7 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   // Einladung: nur bis zur ersten Anmeldung damit (nach einer Stornierung wieder frei); Pflicht, solange „nur mit Einladung“ gilt
   const inv = await inviteOf(env, con, req.headers.get('x-invite') || '');
   if (!orga && inviteOnly(s, con)) {
-    if (!inv) fail(403, inviteOnlyMsg(s, con), { inviteOnly: true });
+    if (!inv) fail(403, inviteOnlyMsg(s, con, await langOf(req, env)), { inviteOnly: true });
     if (inv!.used) fail(409, 'Mit dieser Einladung hat sich schon jemand angemeldet. Deine Anmeldung ändern: über den Link in deiner Bestätigung – oder lass ihn dir unten neu schicken.', { inviteUsed: true });
   }
   let invite = inv && !inv.used ? inv : null;
@@ -503,7 +503,7 @@ async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {
   return r!;
 }
 export async function myRegistration(req: Request, env: Env, con: ConRow) {
-  return json(await view(env, con, await regOf(req, env, con), new URL(req.url).origin));
+  return json(await view(env, con, await regOf(req, env, con), new URL(req.url).origin, await langOf(req, env)));
 }
 
 export async function updateRegistration(req: Request, env: Env, con: ConRow) {
@@ -559,12 +559,12 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   });
   if (added && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
   const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
-  return json(await view(env, con, fresh, new URL(req.url).origin));
+  return json(await view(env, con, fresh, new URL(req.url).origin, await langOf(req, env)));
 }
 
 export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
   const reg = await regOf(req, env, con), s = await loadRegSettings(env, con);
-  if (reg.status === 'cancelled') return json(await view(env, con, reg, new URL(req.url).origin));
+  if (reg.status === 'cancelled') return json(await view(env, con, reg, new URL(req.url).origin, await langOf(req, env)));
   if (Date.now() >= windowOf(s, con).editUntil) fail(403, 'Stornieren geht nicht mehr über die Seite – bitte wende dich an die Orga.');
   const now = Date.now();
   await env.DB.batch([
@@ -575,7 +575,7 @@ export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
   const done = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
   await reauthLive(env, [con.id]); // Pinnwand-Zugang endet: Live-Verbindungen neu prüfen
   later(env, confirmMail(env, con, done, '', new URL(req.url).origin, 'storniert', await langOf(req, env))); // Bestätigung, mit dem Satz zur Rückzahlung
-  return json(await view(env, con, done, new URL(req.url).origin));
+  return json(await view(env, con, done, new URL(req.url).origin, await langOf(req, env)));
 }
 
 /**

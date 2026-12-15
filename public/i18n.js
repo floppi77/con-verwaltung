@@ -72,6 +72,9 @@
   // Teile wie ' Nächte' (mit Leerzeichen davor) und kurze Einheiten (h, min) bleiben klein.
   function cap(orig, out) { return /^\p{Lu}/u.test(orig) && /^\p{Ll}\p{L}{3}/u.test(out) ? out.charAt(0).toUpperCase() + out.slice(1) : out; }
   /** Deutschen Text übersetzen; {1}, {2} … im Ergebnis durch die weiteren Werte ersetzen. */
+  // Zeitangaben, die der Server deutsch schreibt („Mo 14.06., 12:40 Uhr“), auf Englisch wie dort: „Mon 14/06, 12:40“
+  var WD_EN = { So: 'Sun', Mo: 'Mon', Di: 'Tue', Mi: 'Wed', Do: 'Thu', Fr: 'Fri', Sa: 'Sat' };
+  function dateEn(s) { return s.replace(/\b(So|Mo|Di|Mi|Do|Fr|Sa) (\d{2})\.(\d{2})\., (\d{1,2}:\d{2}) Uhr/g, function (m, w, d, mo, c) { return WD_EN[w] + ' ' + d + '/' + mo + ', ' + c; }); }
   function t(s) {
     var vars = Array.prototype.slice.call(arguments, 1);
     if (s == null) return s;
@@ -79,7 +82,7 @@
     var out = s;
     if (LANG === 'en' && s) {
       if (cache.has(s)) out = cache.get(s);
-      else { out = tr(s, 0); if (out !== s) out = out.replace(/([^.])\.\.(?=\s|$)/g, '$1.'); if (cache.size < 20000) cache.set(s, out); } // „… by Clara Fu..“ → ein Punkt
+      else { out = tr(s, 0); if (out !== s) out = out.replace(/([^.])\.\.(?=\s|$)/g, '$1.'); out = dateEn(out); if (cache.size < 20000) cache.set(s, out); } // „… by Clara Fu..“ → ein Punkt
     }
     return vars.length ? out.replace(/\{(\d+)\}/g, function (x, k) { var v = vars[Number(k) - 1]; return v == null ? x : String(v); }) : out;
   }

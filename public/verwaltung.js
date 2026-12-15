@@ -585,7 +585,7 @@ function remindField() {
   const list = remindList(draft.remindDays ?? [2]), info = data.reminder || {};
   const st = !list.length ? T('Keine Erinnerung.')
     : dirty() ? T('Nach dem Speichern steht hier, wann sie rausgehen.')
-    : info.times && info.times.length ? info.times.map(t => (t.done ? '✓ ' : '') + tf('{*} vorher: {*}', remindTxt(t.days), t.atText)).join(' · ') +
+    : info.times && info.times.length ? info.times.map(t => (t.done ? '✓ ' : '') + tf('{*} vorher: {*}', remindTxt(t.days), T(t.atText))).join(' · ') +
       (info.running ? ' – ' + tf('{*} erinnert', info.sent) + (info.open ? tf(', {*} noch offen', info.open) : '') + '.' : tf(' – gerade {*} Eingeladene ohne Anmeldung.', info.open))
     : T('Gehen erst raus, wenn „Anmeldung ist offen“ eingeschaltet ist.');
   const box = el('div', { class: 'seg', role: 'group', 'aria-labelledby': 'rem-lbl' }, REMIND.map(([v, t]) =>
