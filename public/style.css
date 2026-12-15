@@ -1,9 +1,9 @@
 /* Farben und Formen wie bei der Pinnwand 2026 */
 :root{
   --bg:#f4f1ea;--surface:#fffdf9;--surface-2:#efeadf;--border:#e2dacb;--border-strong:#b8aa8e;
-  --text:#17231c;--muted:#5b6a60;--faint:#86928a;
+  --text:#17231c;--muted:#5b6a60;--faint:#5b6a60;
   --brand:#1e6b3c;--brand-hover:#185832;--on-brand:#fff;--brand-soft:#e2efe5;--brand-ink:#1a5c34;
-  --gold:#a8741f;--gold-soft:#f7ead0;
+  --gold:#825815;--gold-soft:#f7ead0;
   --danger:#b42318;--danger-soft:#fde7e4;
   --shadow:0 1px 2px rgb(30 40 30/.06),0 4px 16px rgb(30 40 30/.06);
   --shadow-lg:0 24px 64px rgb(10 20 15/.28);
@@ -13,7 +13,7 @@
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --bg:#0d1511;--surface:#141f19;--surface-2:#1b2821;--border:#26362d;--border-strong:#4a6858;
-  --text:#e9efe9;--muted:#a3b2a8;--faint:#73857a;
+  --text:#e9efe9;--muted:#a3b2a8;--faint:#96a99f;
   --brand:#5bc488;--brand-hover:#72d29a;--on-brand:#06140c;--brand-soft:#1b3326;--brand-ink:#7fd6a3;
   --gold:#e7bd6c;--gold-soft:#33291a;
   --danger:#ff8f84;--danger-soft:#3a1c1a;
@@ -21,7 +21,7 @@
 }}
 :root[data-theme=dark]{
   --bg:#0d1511;--surface:#141f19;--surface-2:#1b2821;--border:#26362d;--border-strong:#4a6858;
-  --text:#e9efe9;--muted:#a3b2a8;--faint:#73857a;
+  --text:#e9efe9;--muted:#a3b2a8;--faint:#96a99f;
   --brand:#5bc488;--brand-hover:#72d29a;--on-brand:#06140c;--brand-soft:#1b3326;--brand-ink:#7fd6a3;
   --gold:#e7bd6c;--gold-soft:#33291a;
   --danger:#ff8f84;--danger-soft:#3a1c1a;
