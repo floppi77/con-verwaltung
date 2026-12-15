@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.71.0 – Dezember 2026
+
+- **Darstellung.** Neben der Sprachwahl lässt sich auf der Con-Übersicht, in den Einstellungen, in der Verwaltung, bei der Anmeldung und auf der Pinnwand zwischen System, Hell und Dunkel wechseln. Der Browser merkt sich die Auswahl und übernimmt sie auch in anderen geöffneten Tabs.
+- **Bedienung.** Hinweise und Wartelistenstatus sind kontrastreicher. Auf kleinen Bildschirmen haben die Kopfzeile und die Filter mehr Platz. Ein Pfeil kennzeichnet verlinkte Cons.
+- **Barrierefreiheit.** Die Anmeldung hat eine durchgehende Überschriftenstruktur. Sprünge auf der Pinnwand und in der Verwaltung berücksichtigen die Systemeinstellung für reduzierte Bewegung.
+
 ## 0.70.0 – Dezember 2026
 
 - **Rezeptsammlung auf Englisch.** Alle 20 mitgelieferten Rezepte und die Kochanleitung folgen der gewählten Sprache. Mengen und Allergene bleiben gleich. Eigene Rezepte, angepasste Vorlagen und bereits in Mahlzeiten übernommene Texte bleiben in ihrer ursprünglichen Sprache.
