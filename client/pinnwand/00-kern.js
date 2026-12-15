@@ -623,6 +623,12 @@
    * Neu zeichnen, ohne dass die Seite springt: Die Liste behält während des Neuaufbaus ihre Höhe, und die oberste
    * sichtbare Karte steht danach wieder an derselben Stelle (auch wenn darüber etwas dazukam oder wegfiel).
    */
+  /** Neuaufbau eines Bereichs, ohne dass ein wiederverwendetes Eingabefeld den Fokus (am Handy: die Tastatur) verliert. */
+  function keepFocus(box, draw){
+    const act = document.activeElement, inside = !!act && box.contains(act);
+    draw();
+    if (inside && act.isConnected && document.activeElement !== act) act.focus({preventScroll: true});
+  }
   function render(){
     const list = $('list'), barBottom = $('bar').getBoundingClientRect().bottom;
     let anchor = null;
@@ -631,7 +637,7 @@
       if (c) anchor = {id: c.dataset.id, top: c.getBoundingClientRect().top};
     }
     list.style.minHeight = list.offsetHeight + 'px';
-    try { renderNow(); } finally { list.style.minHeight = ''; }
+    try { keepFocus(list, renderNow); } finally { list.style.minHeight = ''; }
     if (anchor) {
       const c = list.querySelector('.card[data-id="' + CSS.escape(anchor.id) + '"]');
       if (c) { const d = c.getBoundingClientRect().top - anchor.top; if (Math.abs(d) > 1) window.scrollBy(0, d); }
@@ -2073,6 +2079,13 @@
   let notHereMsg = '';
   const acctErr = m => { $('rec-error').textContent = m || ''; };
   async function accountDone(r, how){
+    // Neues Passwort bei eingeschalteter Zwei-Faktor-Anmeldung: jetzt normal anmelden, mit Code
+    if (r.need2fa) {
+      lastJson = ''; clearCache(); await refresh(); openDevice();
+      if (backend.account()) { toast('Passwort gespeichert. Zum Anmelden erst das andere Konto auf diesem Gerät abmelden.', false, 9000); return; }
+      $('acct-user').value = r.username; $('acct-code').hidden = false;
+      acctErr('Passwort gespeichert. Jetzt mit dem neuen Passwort und dem Code aus deiner Authenticator-App anmelden.'); $('acct-pw').focus(); return;
+    }
     if (r.recovered) toast('Mit dem Wiederherstellungscode angemeldet – die Zwei-Faktor-Anmeldung ist jetzt aus. Bitte unter „Dein Konto“ neu einrichten.', false, 9000);
     if (r.account && r.account.pending) { if ($('devicemodal').open) $('devicemodal').close(); return accountTfaRequired(); }
     notHereMsg = r.notHere || '';

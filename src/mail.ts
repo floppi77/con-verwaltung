@@ -88,12 +88,13 @@ export async function requestReset(req: Request, env: Env, con: ConRow, url: URL
   const ipKey = 'reset-ip:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   await attempt(env, ipKey, 5, 3600e3, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
-  const all = await mailBudget(env);
   const done = json({ ok: true, message: 'Falls für diesen Namen eine E-Mail-Adresse hinterlegt ist, kommt gleich ein Link (30 Minuten gültig). Sonst hilft die Orga.' });
   const p = await findPerson(env, con, raw);
-  if (!p || !p.email || !p.pin_hash || all <= 0) return done;
+  // Kontingent erst verbrauchen, wenn wirklich eine Mail rausgeht – erfundene Namen dürfen es nicht leeren
+  if (!p || !p.email || !p.pin_hash || (await mailLeft(env)) <= 0) return done;
   const nameKey = 'reset-name:' + con.id + ':' + p.name_key;
   if (!(await takeTry(env, nameKey, 3, 864e5)).ok) return done;
+  if ((await mailBudget(env)) <= 0) return done;
   const token = randomToken();
   await env.DB.prepare('INSERT INTO pin_resets (token_hash, person_id, expires_ms) VALUES (?, ?, ?)').bind(await sha256Hex(token), p.id, Date.now() + RESET_MS).run();
   const link = url.origin + '/c/' + con.slug + '#reset=' + token; // im Fragment: landet nicht in Server-Protokollen

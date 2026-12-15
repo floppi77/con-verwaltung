@@ -4,7 +4,7 @@
 PinnwandModul.registrieren('essen', ctx => {
   const { el, btn, icon, toast, personPicker, claimMsg, nameKey, withNick, whenTxt, DAYS, SHORT, backend, render } = ctx;
   /* ---------- Essensabfragen ---------- */
-  let mealOpen = '', mealMine = {}; const mealShow = new Set();
+  let mealOpen = '', mealMine = {}, draft = null; const mealShow = new Set(); // draft: offenes Formular, übersteht Live-Updates
   const MEAL = {ganztag: 'Ganzer Tag', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen'};
   const DIET = {normal: 'normal', veg: 'vegetarisch', vegan: 'vegan'};
   const mealCount = c => c.total + (c.total === 1 ? ' Person' : ' Personen') + (c.veg || c.vegan ? ' (' + [c.veg ? c.veg + ' veg.' : '', c.vegan ? c.vegan + ' vegan' : ''].filter(Boolean).join(', ') + ')' : '');
@@ -25,6 +25,10 @@ PinnwandModul.registrieren('essen', ctx => {
     c.append(list);
     if (notYet) { const n = el('div', 'lunch-bis'); n.append(icon('lock'), 'Eintragen ab ' + whenTxt(p.openFromMs)); c.append(n); return c; }
     if (!open) { c.append(btn(myCount ? 'Meine Auswahl ändern' : 'Ich esse mit – eintragen', myCount ? 'btn-soft' : 'btn-primary', () => { mealOpen = p.id; render(); }, 'plus')); return c; }
+    // Angefangenes Formular behalten, wenn die Pinnwand neu gezeichnet wird – solange sich an der Abfrage nichts ändert
+    const cooks = ctx.INFOS.cooking || {};
+    const key = JSON.stringify([p.id, p.slots.map(s => [s.id, s.day, s.meal, now >= s.deadlineMs]), p.diets, backend.myPeople().map(x => x.id), cooks.selfCater, cooks.modes, cooks.notes]);
+    if (draft && draft.key === key) { c.append(draft.f); return c; }
     // Formular: als wer, welche Mahlzeiten, Ernährungsform, Hinweis
     const f = el('div', 'gm-add'), err = el('div', 'err');
     const mine = backend.myPeople(); let who = mine[0] ? mine[0].id : null, getName = null;
@@ -83,7 +87,7 @@ PinnwandModul.registrieren('essen', ctx => {
         const cook = {}, order = {};
         extras.forEach(x => { if (x.txt.disabled) return; if (x.mode === 'kochen') cook[x.s.id] = x.on.checked ? x.txt.value.trim() : null; else order[x.s.id] = x.txt.value.trim() || null; });
         await backend.answerMeal(p.id, who, {slots, diet: d, note: note.value.trim(), cook, order});
-        mealMine[p.id] = {slots}; mealOpen = ''; backend.markMealAnswered(p.id, true); mealShow.delete(p.id);
+        mealMine[p.id] = {slots}; mealOpen = ''; draft = null; backend.markMealAnswered(p.id, true); mealShow.delete(p.id);
         toast(slots.length ? 'Eingetragen – danke! Ändern kannst du es unter „Infos“ › „Mein Essen“.' : 'Gespeichert: Du isst nicht mit.', false, 5000); ctx.forceRefresh();
       } catch (e) { err.textContent = claimMsg(e); } finally { save.disabled = false; }
     }, 'check');
@@ -93,14 +97,14 @@ PinnwandModul.registrieren('essen', ctx => {
       try {
         const d = diet ? diet.find(x => x.checked).value : 'normal';
         await backend.answerMeal(p.id, who, {slots: [], diet: d, note: note.value.trim()});
-        mealMine[p.id] = {slots: []}; mealOpen = ''; backend.markMealAnswered(p.id, true); mealShow.delete(p.id);
+        mealMine[p.id] = {slots: []}; mealOpen = ''; draft = null; backend.markMealAnswered(p.id, true); mealShow.delete(p.id);
         toast('Ausgetragen: Du isst nicht mit.', false, 4000); ctx.forceRefresh();
       } catch (e) { err.textContent = claimMsg(e); } finally { nope.disabled = false; }
     });
     nope.hidden = true;
     if (single && !boxes[0].disabled) save.lastChild.textContent = 'Ich esse mit';
-    const row = el('div', 'row2'); row.append(btn('Abbrechen', 'btn-ghost', () => { mealOpen = ''; mealShow.delete(p.id); render(); }), save); f.append(row, nope);
-    c.append(f); fill();
+    const row = el('div', 'row2'); row.append(btn('Abbrechen', 'btn-ghost', () => { mealOpen = ''; draft = null; mealShow.delete(p.id); render(); }), save); f.append(row, nope);
+    c.append(f); draft = {key, f}; fill();
     return c;
   }
 

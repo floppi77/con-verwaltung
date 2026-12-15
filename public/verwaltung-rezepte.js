@@ -144,7 +144,7 @@ export function recipeLibrary(h) {
     const STATE = ['', 'a', 'm'], STATE_T = { '': 'nein', a: 'enthält', m: 'kann enthalten' };
     function addRow(it = { amount: null, unit: 'g', name: '', allergens: [], maybe: [], pantry: false }) {
       const st = Object.fromEntries(lib.allergens.map(x => [x.key, it.allergens.includes(x.key) ? 'a' : it.maybe.includes(x.key) ? 'm' : '']));
-      let touched = !!it.name;
+      let prev = it.name;
       const a = el('input', { type: 'text', inputmode: 'decimal', value: it.amount === null ? '' : String(it.amount).replace('.', ',') });
       const u = el('select', null, lib.units.map(x => el('option', { value: x, selected: x === it.unit, text: x })));
       const nm = el('input', { type: 'text', value: it.name, maxlength: 80, placeholder: 'z. B. Nudeln' });
@@ -153,8 +153,20 @@ export function recipeLibrary(h) {
       const drawSum = () => { const A = Object.keys(st).filter(k => st[k] === 'a'), M = Object.keys(st).filter(k => st[k] === 'm');
         sum.textContent = A.length || M.length ? [A.join(', '), M.length ? M.join(', ') + ' (kann)' : ''].filter(Boolean).join(' · ') : 'keine'; };
       const drawGrid = () => grid.replaceChildren(...lib.allergens.map(x => el('button', { type: 'button', class: 'al-toggle s-' + (st[x.key] || 'n'), 'aria-label': x.key + ': ' + STATE_T[st[x.key]] + ' (tippen zum Ändern)',
-        onclick: () => { st[x.key] = STATE[(STATE.indexOf(st[x.key]) + 1) % 3]; touched = true; drawGrid(); drawSum(); } }, el('b', { text: x.key }), el('small', { text: STATE_T[st[x.key]] }))));
-      nm.addEventListener('change', () => { if (touched && Object.values(st).some(Boolean)) return; const g = guess(nm.value); for (const k of Object.keys(st)) st[k] = g.allergens.includes(k) ? 'a' : g.maybe.includes(k) ? 'm' : ''; drawGrid(); drawSum(); });
+        onclick: () => { st[x.key] = STATE[(STATE.indexOf(st[x.key]) + 1) % 3]; drawGrid(); drawSum(); } }, el('b', { text: x.key }), el('small', { text: STATE_T[st[x.key]] }))));
+      // Anderer Name → neu vorschlagen. Von Hand Ergänztes (das die Tabelle beim alten Namen nicht kannte) bleibt:
+      // lieber ein Allergen zu viel als eines zu wenig.
+      nm.addEventListener('change', () => {
+        const name = nm.value.trim();
+        if (name === prev) return;
+        const old = guess(prev), g = guess(name);
+        for (const k of Object.keys(st)) {
+          const now = g.allergens.includes(k) ? 'a' : g.maybe.includes(k) ? 'm' : '';
+          const own = st[k] && !old.allergens.includes(k) && !old.maybe.includes(k) ? st[k] : '';
+          st[k] = now === 'a' || own === 'a' ? 'a' : now || own;
+        }
+        prev = name; drawGrid(); drawSum();
+      });
       drawGrid(); drawSum();
       const row = el('div', { class: 'recipe-item lib' },
         itemField('name', 'Zutat', nm),

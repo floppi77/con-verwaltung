@@ -16,7 +16,7 @@ import { type Lang, keep, langOf, tf } from '../../i18n/i18n';
 import { withTexts } from '../../textvars';
 import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
-import { type CookSettings, cookSettings, modeOf, offerText, setEntryStmts } from '../selbstversorger/cooking';
+import { type CookSettings, cookSettings, deleteCookStmt, modeOf, offerText, setEntryStmts } from '../selbstversorger/cooking';
 
 /**
  * Phase 9b: Anmeldung für Teilnehmende – Formulardaten, anmelden, „Meine Anmeldung“ (ansehen, ändern, stornieren),
@@ -587,6 +587,7 @@ export async function deleteRegistration(req: Request, env: Env, con: ConRow) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM mailing_recipients WHERE registration_id = ?').bind(reg.id),
     ...revokeAccessStmts(env, reg.id),
+    deleteCookStmt(env, con.id, reg.id), // vor den Personen: über sie werden die Einträge gefunden
     env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
     env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id),
   ]);

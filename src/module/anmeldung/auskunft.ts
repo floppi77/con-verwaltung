@@ -94,6 +94,11 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
   };
   const types = new Map((await all<{ id: string; name: string }>(env, `SELECT id, name FROM lodging_types WHERE con_id IN (${marks(conIds.length)})`, ...conIds)).map(t => [t.id, t.name]));
   const rooms = new Map((await all<{ id: string; label: string }>(env, `SELECT id, label FROM lodgings WHERE con_id IN (${marks(conIds.length)})`, ...conIds)).map(t => [t.id, t.label]));
+  /** Kochen & Einkaufen: eigene Zusagen und Bestellwünsche (who = 'r:<Anmeldeperson>' oder 'p:<Pinnwand-Person>'). */
+  const cookRows = async (who: string, pad: string) => {
+    for (const e of await all<{ day: string; meal: string; kind: string; text: string }>(env, 'SELECT day, meal, kind, text FROM cook_entries WHERE who = ? ORDER BY day, meal', who))
+      row(pad + (e.kind === 'kochen' ? 'Kocht mit' : 'Bestellt mit'), dd(e.day) + ' ' + (MEALS[e.meal as keyof typeof MEALS] || e.meal) + (e.text ? ' – ' + e.text : ''));
+  };
   const personBlock = async (p: Person, c: ConRow | undefined, label: string, regEmail = '') => {
     L.push('', label + ': ' + [p.first_name, p.last_name].filter(Boolean).join(' '));
     row('  Nickname', p.nickname); row('  E-Mail-Adresse', p.email || (p.sort === 0 ? regEmail : ''));
@@ -106,6 +111,7 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     row('  Unter 18', p.minor ? 'ja, Aufsichtsperson: ' + (p.guardian || '–') : 'nein');
     const ans = Object.entries(JSON.parse(p.meal_answers || '{}') as Record<string, boolean>);
     if (ans.length && c) { const lb = await slotLabel(c); L.push('  Antworten zu Mahlzeiten: ' + ans.map(([k, v]) => (lb.get(k) || 'Mahlzeit') + ' – ' + (v ? 'ja' : 'nein')).join('; ')); }
+    await cookRows('r:' + p.id, '  ');
     if (p.username_wish) row('  Gewünschter Benutzername', p.username_wish);
     row('  Vor Ort angekommen', p.checked_in_ms ? when(p.checked_in_ms) : 'nein');
   };
@@ -169,6 +175,7 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     const picks = await all<{ title: string; day: string; meal: string }>(env,
       'SELECT q.title, s.day, s.meal FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls q ON q.id = s.poll_id WHERE c.person_id = ? ORDER BY s.day', p.id);
     if (picks.length) row('Angemeldet zu Mahlzeiten', picks.map(x => dd(x.day) + ' ' + (MEALS[x.meal as keyof typeof MEALS] || x.meal)).join(', '));
+    await cookRows('p:' + p.id, '');
     const push = await env.DB.prepare('SELECT COUNT(*) AS n FROM push_subs WHERE person_id = ?').bind(p.id).first<{ n: number }>();
     if (push?.n) row('Push-Benachrichtigungen', 'auf ' + push.n + (push.n === 1 ? ' Gerät' : ' Geräten') + ' eingeschaltet (gespeichert ist nur eine technische Adresse des Browsers)');
     const np = await env.DB.prepare('SELECT fav_new, fav_free, remind_min FROM notify_prefs WHERE person_id = ?').bind(p.id).first<{ fav_new: number; fav_free: number; remind_min: number }>();

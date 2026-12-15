@@ -293,7 +293,12 @@ window.createConBackend = function (slug, opts) {
     },
     async accountLogin(username, password, code) { return this.takeAccount(await post('konto/login', { username, password, code: code || undefined }, { bearer: '' })); },
     async accountSetupCheck(token) { return post('konto/einrichten/pruefen', { token }, { bearer: '' }); },
-    async accountSetup(token, password, username) { return this.takeAccount(await post('konto/einrichten', { token, password, username }, { bearer: '' })); },
+    async accountSetup(token, password, username) {
+      const r = await post('konto/einrichten', { token, password, username }, { bearer: '' });
+      // Mit Zwei-Faktor meldet der Link nicht an: eine alte Anmeldung dieses Kontos auf dem Gerät gilt nicht mehr
+      if (r.need2fa && this.account() && this.account().username.toLowerCase() === String(r.username).toLowerCase()) this.clearAccountLocal();
+      return this.takeAccount(r);
+    },
     async accountForgot(username) { return post('konto/vergessen', { username }, { bearer: '' }); },
     /** Gerät ist mit Konto angemeldet, aber für diese Con fehlt die Person: still dazuholen. Liefert notHere-Text oder null. */
     async accountSync() {
@@ -304,7 +309,11 @@ window.createConBackend = function (slug, opts) {
     },
     /** Eigenes Konto verwalten (/api/konto/…) */
     async accountApi(path, body) {
-      const a = this.account(), res = await fetch('/api/konto' + (path ? '/' + path : ''), { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', 'x-account': a ? a.token : '' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      // x-person: die Anmeldungen dieses Geräts (auch anderer Cons) bleiben, wenn Passwort oder Zwei-Faktor alle anderen beenden
+      const all = [people];
+      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^cv\..+\.people$/.test(k) && k !== KEY_PEOPLE) all.push(JSON.parse(localStorage.getItem(k) || '{}')); } } catch { /* dann nur diese Con */ }
+      const own = all.flatMap(m => Object.values(m || {})).filter(p => p && p.account && p.token).map(p => p.token).slice(0, 30).join(',');
+      const a = this.account(), res = await fetch('/api/konto' + (path ? '/' + path : ''), { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', 'x-account': a ? a.token : '', 'x-person': own }, body: body === undefined ? undefined : JSON.stringify(body) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { if (res.status === 401) ls.set('cv.account', null); throw new Error(d.error || 'Fehler ' + res.status); }
       return d;

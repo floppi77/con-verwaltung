@@ -169,15 +169,18 @@ export function textEditor(o) {
   } }, el('option', { value: '', text: list.length ? '– Textbaustein wählen –' : 'Noch keine Textbausteine' }),
     list.map(t => el('option', { value: t.id, selected: t.id === d.tpl ? true : null, text: t.name })));
   const cur = list.find(x => x.id === d.tpl);
+  // Vorhandene Bausteine ändern nur Admins: die Orga speichert ihren Stand unter einem neuen Namen
+  const mine = cur && cache.canEdit === false;
   const save = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
-    const name = prompt('Name des Textbausteins (gleicher Name ersetzt den alten):', cur ? cur.name : '');
+    const name = mine ? prompt('Name für den neuen Textbaustein (vorhandene ändert nur ein Admin):', cur.name.slice(0, 58) + ' 2')
+      : prompt('Name des Textbausteins (gleicher Name ersetzt den alten):', cur ? cur.name : '');
     if (name == null || !name.trim()) return;
     try {
       const r = await o.api('orga/textbausteine', { kind: o.kind, name: name.trim(), subject: d.subject, body: d.body });
       cache.templates = r.templates; const t = r.templates.find(x => x.kind === o.kind && x.name.toLowerCase() === name.trim().toLowerCase()); d.tpl = t ? t.id : '';
       o.toast(r.replaced ? 'Textbaustein „' + name.trim() + '“ aktualisiert.' : 'Als Textbaustein „' + name.trim() + '“ gespeichert.'); o.rerender();
     } catch (e) { o.toast(e.message, 6000); }
-  } }, cur ? 'Speichern' : 'Als Textbaustein speichern');
+  } }, mine ? 'Als neuen Textbaustein speichern' : cur ? 'Speichern' : 'Als Textbaustein speichern');
   const del = cur && cache.canEdit !== false ? el('button', { class: 'btn btn-ghost btn-sm danger-link', type: 'button', onclick: async () => {
     if (!confirm('Textbaustein „' + cur.name + '“ löschen?')) return;
     try { const r = await o.api('orga/textbausteine/loeschen', { id: cur.id }); cache.templates = r.templates; d.tpl = ''; o.toast('Gelöscht.'); o.rerender(); } catch (e) { o.toast(e.message, 6000); }

@@ -88,3 +88,11 @@ it('Verpflegung: „Keine“ auch bei Übernachtung – kein Essen, Preis ohne V
   const k = (await call(C + 'orga/kueche', undefined, T)).data;
   expect(k.days.every((d: any) => d.meals.every((m: any) => m.total === 0))).toBe(true);
 });
+
+it('Allergen-Vorschlag kennt gängige Käse- und Gebäcksorten', async () => {
+  const { allergensFor } = await import('../src/module/rezepte/allergens');
+  for (const [name, a] of [['Cheddar', 'Milch'], ['Halloumi', 'Milch'], ['Gorgonzola', 'Milch'], ['Camembert', 'Milch'], ['Brie', 'Milch'], ['Semmeln', 'Gluten'], ['Brezeln', 'Gluten'], ['Croissants', 'Gluten']]) {
+    const r = allergensFor(name);
+    expect([...r.allergens, ...r.maybe], name).toContain(a);
+  }
+});

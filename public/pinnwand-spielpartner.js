@@ -5,7 +5,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('spielpartner', ctx => {
-  const { $, el, btn, toast, SHORT, backend, focusTable, render, free, endOf, confirmDialog } = ctx;
+  const { $, el, btn, toast, SHORT, backend, focusTable, render, free, endOf, confirmDialog, keepFocus } = ctx;
   const KINDS = ['Strategie', 'Familie', 'Party', 'Koop', 'Kartenspiel', 'Rätsel', 'Rollenspiel', 'Würfelspiel'];
   const DURS = [[0, 'egal'], [60, 'bis 1 Std.'], [120, 'bis 2 Std.'], [180, 'bis 3 Std.'], [300, 'länger']];
   const KEY_HINT = 'cv.' + location.pathname.split('/')[2] + '.seekHintOff';
@@ -14,6 +14,7 @@ PinnwandModul.registrieren('spielpartner', ctx => {
   const span = s => SHORT[dayOf(s.fromMs)] + ' ' + hm(s.fromMs) + '–' + hm(s.untilMs);
   let who = '', editId = null; // editId: null = Übersicht, 'new' = neue Suche, sonst die Suche, die gerade geändert wird
   const MAX = 6;
+  let formNode = null, formKey = ''; // angefangenes Formular, übersteht Live-Updates
 
   const me = () => backend.myPeople();
   const mine = () => { const ids = new Set(me().map(p => p.id)); return backend.seekers().filter(s => ids.has(s.personId)).sort((a, b) => a.fromMs - b.fromMs); };
@@ -31,13 +32,15 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     && !t.teilnehmer.some(p => p.personId === s.personId) && !t.warteliste.some(p => p.personId === s.personId));
 
   function syncChip(){ const c = $('f-seek'); if (c) c.hidden = !!ctx.conOver; }
-  function open(){ editId = mine().length ? null : 'new'; render$(); $('seekmodal').showModal(); $('seek-body').scrollTop = 0; }
+  function open(){ editId = mine().length ? null : 'new'; formNode = null; render$(); $('seekmodal').showModal(); $('seek-body').scrollTop = 0; }
   $('f-seek').addEventListener('click', open);
 
   function formEl(cur){
     const people = me();
     if (!people.length) return el('p', 'help', 'Bitte zuerst unten mit Name und PIN anmelden – dann kannst du eine Runde suchen.');
     if (cur) who = cur.personId; else if (!who || !people.some(p => p.id === who)) who = people[0].id;
+    const key = JSON.stringify([cur ? cur.id : 'new', people.map(p => p.id), ctx.dayKeys, mine().length > 0]);
+    if (formNode && formKey === key) return formNode;
     const f = el('div', 'sk-form');
     const lab = (t, x) => { const l = el('label'); l.append(el('span', null, t), x); return l; };
     let pSel = null;
@@ -62,14 +65,15 @@ PinnwandModul.registrieren('spielpartner', ctx => {
       try {
         await backend.saveSeek(who, { id: cur ? cur.id : undefined, day: day.value, from: from.value, until: until.value, durMin: Number(dur.value), level: lvl.value, extra: Number(extra.value),
           explain: ei.checked, kinds: [...kinds.querySelectorAll('input:checked')].map(i => i.value), kindText: kt.value.trim() });
-        editId = null; toast(cur ? 'Gespeichert.' : 'Du stehst jetzt in der Liste „Suchen eine Runde“.'); render$(); render();
+        editId = null; formNode = null; toast(cur ? 'Gespeichert.' : 'Du stehst jetzt in der Liste „Suchen eine Runde“.'); render$(); render();
       } catch (e) { toast(e.message, true); } finally { save.disabled = false; }
     });
     const r1 = el('div', 'sk-row'); if (pSel) r1.append(lab('Wer?', pSel)); r1.append(lab('Tag', day), lab('von', from), lab('bis', until));
     const r2 = el('div', 'sk-row'); r2.append(lab('Dauer', dur), lab('Schwierigkeit', lvl), lab('Es kommen mit', extra));
     f.append(r1, r2, el('div', 'help', 'Spielarten (optional)'), kinds, kt, expl, el('p', 'help', 'Andere sehen dich mit deinem Anzeigenamen in der Liste und können dich einladen oder anschreiben. Der Eintrag endet von selbst – oder sobald du in dieser Zeit irgendwo mitspielst.'));
-    const acts = el('div', 'actions'); acts.append(save); if (cur || mine().length) acts.append(btn('Abbrechen', 'btn-ghost', () => { editId = null; render$(); }));
+    const acts = el('div', 'actions'); acts.append(save); if (cur || mine().length) acts.append(btn('Abbrechen', 'btn-ghost', () => { editId = null; formNode = null; render$(); }));
     f.append(acts);
+    formNode = f; formKey = key;
     return f;
   }
 
@@ -111,8 +115,8 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     } catch (e) { toast(e.message, true); }
   }
 
-  function render$(){
-    const body = $('seek-body'); if (!body) return;
+  function render$(){ const body = $('seek-body'); if (body) keepFocus(body, () => draw(body)); }
+  function draw(body){
     const out = [], all = backend.seekers(), myIds = new Set(me().map(p => p.id)), own = mine();
     const sec = (title, ...kids) => { const s = el('section', 'sk-sec'); s.append(el('h3', null, title), ...kids); return s; };
     const many = me().length > 1;

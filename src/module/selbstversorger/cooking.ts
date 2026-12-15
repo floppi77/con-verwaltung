@@ -75,6 +75,9 @@ export function setEntryStmts(env: Env, con: ConRow, who: string, name: string, 
   return [env.DB.prepare(`INSERT INTO cook_entries (id, con_id, day, meal, kind, who, name, text, team, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
       ON CONFLICT (con_id, day, meal, kind, who) DO UPDATE SET name = excluded.name, text = excluded.text`).bind(crypto.randomUUID(), con.id, day, meal, kind, who, name, text, Date.now())];
 }
+/** Anmeldung wird gelöscht: Koch- und Bestellangaben ihrer Personen mit (vor dem Löschen der Personen ausführen). */
+export const deleteCookStmt = (env: Env, conId: string, regId: string) =>
+  env.DB.prepare("DELETE FROM cook_entries WHERE con_id = ?1 AND who IN (SELECT 'r:' || id FROM registrants WHERE registration_id = ?2)").bind(conId, regId);
 /** Text zum Kochen/Bestellen: leer heißt „mache mit, ohne Angabe“. */
 export const offerText = (v: unknown) => line(v, 120, 'was du kochst bzw. bestellst', false);
 

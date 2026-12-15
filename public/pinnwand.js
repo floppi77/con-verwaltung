@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = '7dcadff0eab6';
+  const PINNWAND_BUILD = '3d384f543023';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -628,6 +628,12 @@
    * Neu zeichnen, ohne dass die Seite springt: Die Liste behält während des Neuaufbaus ihre Höhe, und die oberste
    * sichtbare Karte steht danach wieder an derselben Stelle (auch wenn darüber etwas dazukam oder wegfiel).
    */
+  /** Neuaufbau eines Bereichs, ohne dass ein wiederverwendetes Eingabefeld den Fokus (am Handy: die Tastatur) verliert. */
+  function keepFocus(box, draw){
+    const act = document.activeElement, inside = !!act && box.contains(act);
+    draw();
+    if (inside && act.isConnected && document.activeElement !== act) act.focus({preventScroll: true});
+  }
   function render(){
     const list = $('list'), barBottom = $('bar').getBoundingClientRect().bottom;
     let anchor = null;
@@ -636,7 +642,7 @@
       if (c) anchor = {id: c.dataset.id, top: c.getBoundingClientRect().top};
     }
     list.style.minHeight = list.offsetHeight + 'px';
-    try { renderNow(); } finally { list.style.minHeight = ''; }
+    try { keepFocus(list, renderNow); } finally { list.style.minHeight = ''; }
     if (anchor) {
       const c = list.querySelector('.card[data-id="' + CSS.escape(anchor.id) + '"]');
       if (c) { const d = c.getBoundingClientRect().top - anchor.top; if (Math.abs(d) > 1) window.scrollBy(0, d); }
@@ -2078,6 +2084,13 @@
   let notHereMsg = '';
   const acctErr = m => { $('rec-error').textContent = m || ''; };
   async function accountDone(r, how){
+    // Neues Passwort bei eingeschalteter Zwei-Faktor-Anmeldung: jetzt normal anmelden, mit Code
+    if (r.need2fa) {
+      lastJson = ''; clearCache(); await refresh(); openDevice();
+      if (backend.account()) { toast('Passwort gespeichert. Zum Anmelden erst das andere Konto auf diesem Gerät abmelden.', false, 9000); return; }
+      $('acct-user').value = r.username; $('acct-code').hidden = false;
+      acctErr('Passwort gespeichert. Jetzt mit dem neuen Passwort und dem Code aus deiner Authenticator-App anmelden.'); $('acct-pw').focus(); return;
+    }
     if (r.recovered) toast('Mit dem Wiederherstellungscode angemeldet – die Zwei-Faktor-Anmeldung ist jetzt aus. Bitte unter „Dein Konto“ neu einrichten.', false, 9000);
     if (r.account && r.account.pending) { if ($('devicemodal').open) $('devicemodal').close(); return accountTfaRequired(); }
     notHereMsg = r.notHere || '';
@@ -2518,6 +2531,7 @@
       sec.append(btn('Termin hinzufügen', 'btn-soft btn-sm', () => { planAdd = {}; renderPlan(); const f = document.getElementById('pl-own-t'); if (f) f.focus(); }, 'plus'));
       return sec;
     }
+    if (planAdd.node) return planAdd.node; // angefangene Eingaben bei Live-Updates behalten
     const f = el('div', 'pl-form'), err = el('div', 'err');
     const t = el('input'); t.id = 'pl-own-t'; t.maxLength = 80; t.placeholder = 'Was? (z. B. Abreise)'; t.setAttribute('aria-label', 'Was?');
     const days = CON_DAYS.filter(d => d.date).map(d => d.date), day = el('select'); day.setAttribute('aria-label', 'Tag');
@@ -2541,6 +2555,7 @@
     const cancel = btn('Abbrechen', 'btn-ghost btn-sm', () => { planAdd = null; renderPlan(); });
     const row = el('div', 'pl-cal'); const rr = el('div', 'row'); rr.append(save, cancel); row.append(rr);
     sec.append(f, err, row);
+    planAdd.node = sec;
     return sec;
   }
 
@@ -2594,7 +2609,8 @@
     return sec;
   }
 
-  function renderPlan(){
+  function renderPlan(){ keepFocus($('plan-body'), drawPlan); }
+  function drawPlan(){
     const body = $('plan-body'), mine = backend.myPeople(), o = planOpts();
     body.replaceChildren();
     if (planOffAt) body.append(offNote(planOffAt, 'pl-off'));
@@ -2939,7 +2955,7 @@
    * Werkzeuge und Aktionen als Funktionen; was sich zur Laufzeit ändert (Tische, Infos, Con vorbei, Admin), nur lesend über Getter. */
   const CTX = Object.freeze({
     // Werkzeuge
-    $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg,
+    $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, keepFocus,
     nameKey, gameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT,
     // Schnittstelle zum Server
     backend, call, auth,

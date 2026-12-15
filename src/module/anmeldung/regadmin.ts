@@ -1,6 +1,7 @@
 import type { Env } from '../../env';
 import { signupPolls } from '../essen/meals';
 import { accountsOfCon, kickAccess, revokeAccessStmts } from '../konten/accounts';
+import { deleteCookStmt } from '../selbstversorger/cooking';
 import { mailCfg as mailReady } from '../../mail';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, bump, range, requireOrga, settingsOf, DECIDE_ADMIN_MSG, reauthLive } from '../../con';
@@ -183,7 +184,7 @@ export async function regDelete(req: Request, env: Env, con: ConRow, id: string)
   await requireOrga(req, env, con);
   const reg = await regRow(env, con, id);
   if (String((await readBody(req)).confirm ?? '') !== String(reg.ref_no)) fail(400, 'Zum Löschen bitte die Nummer der Anmeldung bestätigen.');
-  await env.DB.batch([...revokeAccessStmts(env, reg.id), env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id), env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id)]);
+  await env.DB.batch([...revokeAccessStmts(env, reg.id), deleteCookStmt(env, con.id, reg.id), env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id), env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id)]);
   await reauthLive(env, [con.id]);
   return json({ ok: true });
 }

@@ -2,7 +2,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('spiele', ctx => {
-  const { $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, nameKey, gameKey, norm, withNick, fmtWhen, plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, whereEl, noTr, focusTable, openNew, renderMsgHint } = ctx;
+  const { $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, nameKey, gameKey, norm, withNick, fmtWhen, plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, whereEl, noTr, focusTable, openNew, renderMsgHint, keepFocus } = ctx;
   /* ---------- Mitgebrachte Spiele ---------- */
   let games = [], gmLend = false, gmHot = false, gmEdit = '', myInt = null;
   const gErr = m => { $('games-error').textContent = m || ''; };
@@ -12,7 +12,7 @@ PinnwandModul.registrieren('spiele', ctx => {
   }
   let gTab = 'brought';
   function openGames(tab){
-    gmEdit = ''; gmAddOpen = false; renderGameAdd(); setGTab(typeof tab === 'string' ? tab : gTab);
+    gmEdit = ''; gmAddOpen = false; hostBox = null; renderGameAdd(); setGTab(typeof tab === 'string' ? tab : gTab);
     if (!$('gamesmodal').open) $('gamesmodal').showModal();
   }
   function setGTab(t){
@@ -139,12 +139,27 @@ PinnwandModul.registrieren('spiele', ctx => {
   let threads = [], dms = [], openThread = '', openDm = '';
   const thKey = t => t.itemId + '|' + t.buyerId + '|' + t.me.id;
   async function loadInbox(){
-    if (!backend.myPeople().length) { $('inbox-list').replaceChildren(el('p', 'help', 'Hier erscheinen deine Gespräche aus dem Flohmarkt. Schreib einem Verkäufer oder biete selbst etwas an.')); return; }
+    if (!backend.myPeople().length) { $('inbox-list').replaceChildren(...[hostBox, el('p', 'help', 'Hier erscheinen deine Gespräche aus dem Flohmarkt. Schreib einem Verkäufer oder biete selbst etwas an.')].filter(Boolean)); return; }
     try { [threads, dms] = await Promise.all([backend.inbox(), backend.dmInbox()]); } catch (e) { gErr(e.message); }
     renderInbox(); syncMarketDot();
   }
-  function renderInbox(){
-    const list = $('inbox-list'); list.replaceChildren();
+  // Antwortfelder je Gespräch: bleiben beim Neuaufbau (neue Nachricht) samt angefangenem Text erhalten
+  const composes = new Map(); // Schlüssel wie openDm (zwei Teile) bzw. thKey (drei Teile)
+  let hostBox = null; // „Nachricht an …“ an den Ersteller eines Tisches, ebenso
+  function compose(key, submit){
+    let c = composes.get(key); if (c) return c;
+    const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'Antwort schreiben …'; ta.setAttribute('aria-label', 'Antwort');
+    const send = btn('Senden', 'btn-primary btn-sm', async () => {
+      if (!ta.value.trim()) { ta.focus(); return; }
+      send.disabled = true; gErr('');
+      try { await submit(ta.value.trim()); ta.value = ''; await loadInbox(); } catch (e) { gErr(e.message); } finally { send.disabled = false; }
+    }, 'chat');
+    c = el('div', 'mk-compose'); c.append(ta, send); composes.set(key, c);
+    return c;
+  }
+  function renderInbox(){ keepFocus($('inbox-list'), drawInbox); }
+  function drawInbox(){
+    const list = $('inbox-list'); list.replaceChildren(...(hostBox ? [hostBox] : []));
     if (!threads.length && !dms.length) { list.append(el('p', 'help', 'Noch keine Gespräche. Unter „Mitgebracht“ kannst du Mitbringern schreiben, im „Flohmarkt“ Verkäufern.')); return; }
     // Direktnachrichten (z. B. an Mitbringer)
     const multiDm = new Set(dms.map(c => c.me.id)).size > 1;
@@ -163,14 +178,11 @@ PinnwandModul.registrieren('spiele', ctx => {
       else {
         const bub = el('div', 'bubbles');
         cv.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : ''), m.text); b.append(el('small', null, (m.topic ? m.topic + ' · ' : '') + fmtWhen(m.atMs))); bub.append(b); });
-        const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'Antwort schreiben …'; ta.setAttribute('aria-label', 'Antwort');
-        const send = btn('Senden', 'btn-primary btn-sm', async () => {
-          if (!ta.value.trim()) { ta.focus(); return; }
-          send.disabled = true; gErr('');
-          try { await backend.sendDm(cv.me.id, cv.other.id, ta.value.trim(), topic ? topic.topic : ''); await loadInbox(); } catch (e) { gErr(e.message); } finally { send.disabled = false; }
-        }, 'chat');
-        const c = el('div', 'mk-compose'); c.append(ta, send);
-        it.append(bub, c);
+        // Thema erst beim Senden nachschlagen: inzwischen kann eine Nachricht mit anderem Thema gekommen sein
+        it.append(bub, compose(k, text => {
+          const now = dms.find(x => x.me.id + '|' + x.other.id === k) || cv, about = [...now.messages].reverse().find(m => m.topic);
+          return backend.sendDm(cv.me.id, cv.other.id, text, about ? about.topic : '');
+        }));
       }
       list.append(it);
     });
@@ -198,14 +210,7 @@ PinnwandModul.registrieren('spiele', ctx => {
           acts.append(btn('An ' + t.other.name + ' verkauft', 'btn-soft btn-sm', async () => { try { await backend.updateItem(t.itemId, t.me.id, {status: 'sold', buyerId: t.buyerId}); await loadInbox(); toast('Als verkauft markiert'); } catch (e) { gErr(e.message); } }));
           it.append(acts);
         }
-        const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = 'Antwort schreiben …'; ta.setAttribute('aria-label', 'Antwort');
-        const send = btn('Senden', 'btn-primary btn-sm', async () => {
-          if (!ta.value.trim()) { ta.focus(); return; }
-          send.disabled = true; gErr('');
-          try { await backend.sendMarketMessage(t.itemId, t.me.id, ta.value.trim(), t.role === 'seller' ? t.buyerId : undefined); await loadInbox(); }
-          catch (e) { gErr(e.message); } finally { send.disabled = false; }
-        }, 'chat');
-        if (t.status !== 'sold' || t.role === 'seller') { const c = el('div', 'mk-compose'); c.append(ta, send); it.append(c); }
+        if (t.status !== 'sold' || t.role === 'seller') it.append(compose(k, text => backend.sendMarketMessage(t.itemId, t.me.id, text, t.role === 'seller' ? t.buyerId : undefined)));
       }
       list.append(it);
     });
@@ -465,11 +470,12 @@ PinnwandModul.registrieren('spiele', ctx => {
         if (!ta.value.trim()) { ta.focus(); throw new Error('Bitte eine Nachricht eingeben.'); }
         const name = await getName(), mePerson = backend.myPeople().find(p => nameKey(p.name) === nameKey(name));
         await backend.sendDm(mePerson.id, t.hostId, ta.value.trim(), 'Tisch: ' + t.spiel + ' (' + SHORT[t.tag] + ' ' + t.uhrzeit + ')');
-        toast('Nachricht an ' + t.ersteller + ' gesendet'); await loadInbox();
+        toast('Nachricht an ' + t.ersteller + ' gesendet'); hostBox = null; await loadInbox();
       } catch (e) { gErr(claimMsg(e)); }
       finally { send.disabled = false; }
     }, 'chat');
     const wrap = el('div', 'mk-compose'); wrap.append(ta, send); c.append(wrap);
+    hostBox = c;
     setTimeout(() => { box.prepend(c); ta.focus(); }, 400);
   }
 

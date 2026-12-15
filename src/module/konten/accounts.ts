@@ -398,6 +398,16 @@ export async function accountSetupCheck(req: Request, env: Env, _con: ConRow) {
   if (!a) { await recordFail(env, lk, 10); fail(404, 'Dieser Link gilt nicht (mehr). Auf der Pinnwand unter „Passwort vergessen?“ bekommst du einen neuen.'); }
   return json({ username: a!.username, firstName: a!.first_name, tfa: await tfaMode(env) });
 }
+/** Pinnwand-Anmeldungen der Konto-Personen beenden – außer denen, die das handelnde Gerät selbst mitschickt (x-person). */
+async function endBoardSessions(env: Env, accountId: string, keep: string[] = []) {
+  const cons = (await env.DB.prepare('SELECT DISTINCT con_id FROM people WHERE account_id = ?').bind(accountId).all<{ con_id: string }>()).results.map(r => r.con_id);
+  const spare = await Promise.all(keep.map(t => t.trim()).filter(Boolean).slice(0, 30).map(sha256Hex));
+  await env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT id FROM people WHERE account_id = ?1) AND token_hash NOT IN (SELECT value FROM json_each(?2))')
+    .bind(accountId, JSON.stringify(spare)).run();
+  await reauthLive(env, cons);
+}
+const ownBoardTokens = (req: Request) => (req.headers.get('x-person') || '').split(',');
+
 /** „Passwort festlegen“ aus der Zugangs-Mail (auch zum Zurücksetzen). Benutzername darf dabei noch geändert werden. */
 export async function accountSetup(req: Request, env: Env, con: ConRow) {
   const lk = 'acctsetup:' + clientIp(req);
@@ -417,8 +427,15 @@ export async function accountSetup(req: Request, env: Env, con: ConRow) {
     if (!r.meta.changes) fail(409, 'Dieser Link wurde gerade schon benutzt.');
   } catch (e) { if (/UNIQUE/i.test(String((e as Error)?.message))) fail(409, 'Den Benutzernamen „' + username + '“ gibt es schon.'); throw e; }
   await clearFails(env, lk);
+  // Passwort neu gesetzt (nicht zum ersten Mal): überall abmelden
+  if (a!.pw_hash) {
+    await env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ?').bind(a!.id).run();
+    await endBoardSessions(env, a!.id);
+  }
   const fresh = (await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(a!.id).first<AccountRow>())!;
-  return json(await loginAnswer(env, con, fresh, !fresh.totp_secret && (await tfaMode(env)) === 'required'));
+  // Mit Zwei-Faktor meldet der Link nicht selbst an – sonst reichte das Postfach allein. Weiter geht es mit Passwort + Code.
+  if (fresh.totp_secret) return json({ need2fa: true, username: fresh.username });
+  return json(await loginAnswer(env, con, fresh, (await tfaMode(env)) === 'required'));
 }
 /** Passwort vergessen: neuer Link an die hinterlegte Adresse. Antwort immer gleich (verrät nicht, ob es das Konto gibt). */
 export async function accountForgot(req: Request, env: Env, con: ConRow) {
@@ -453,6 +470,7 @@ export async function accountPassword(req: Request, env: Env) {
     env.DB.prepare('UPDATE accounts SET pw_hash = ?, pw_salt = ?, iterations = ? WHERE id = ?').bind(h.hash, h.salt, h.iterations, a.id),
     env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ? AND token_hash != ?').bind(a.id, a.tokenHash),
   ]);
+  await endBoardSessions(env, a.id, ownBoardTokens(req));
   await clearFails(env, lk);
   return json({ ok: true });
 }
@@ -519,6 +537,7 @@ export async function accountTfaEnable(req: Request, env: Env) {
     env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ? AND token_hash != ?').bind(a.id, a.tokenHash),
     env.DB.prepare('UPDATE account_sessions SET pending = 0 WHERE token_hash = ?').bind(a.tokenHash),
   ]);
+  await endBoardSessions(env, a.id, ownBoardTokens(req));
   await clearFails(env, lk);
   return json({ ok: true, enabled: true, recoveryCode });
 }

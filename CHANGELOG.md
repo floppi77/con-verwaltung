@@ -2,6 +2,21 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.68.4 – Dezember 2026
+
+Fehlerbehebungen nach einer weiteren Prüfung. **Bitte aktualisieren**, wenn Teilnehmende Konten mit Zwei-Faktor-Anmeldung nutzen.
+
+- **Passwort-Link umging die Zwei-Faktor-Anmeldung:** Wer Zugriff auf das Postfach hatte, kam über „Passwort vergessen“ ohne Code ins Konto. Jetzt setzt der Link nur das Passwort; angemeldet wird danach mit Passwort und Code. Dabei werden alle alten Anmeldungen des Kontos beendet.
+- **Passwortwechsel und Zwei-Faktor einschalten** meldeten andere Geräte nur vom Konto ab, nicht von der Pinnwand. Jetzt bleibt nur das Gerät angemeldet, an dem du es machst.
+- **Direktnachrichten an Teilnehmende mit Konto** wurden als „ohne Handy“ abgewiesen.
+- **Zutat umbenannt, Allergene blieben:** In der Rezeptsammlung behielt eine umbenannte Zutat die Allergene der alten (z. B. „Nudeln“ → „Reis“ mit Gluten). Jetzt schlägt die Tabelle neu vor; von Hand Ergänztes bleibt.
+- **Angefangene Eingaben gingen bei Live-Aktualisierungen verloren:** Essensabfrage, eigener Termin im Plan, „Runde suchen“, Antworten und „Nachricht an den Ersteller“ behalten ihren Inhalt und den Cursor.
+- **„PIN vergessen“** für erfundene Namen verbrauchte das Tageskontingent für Mails.
+- **Koch- und Bestellangaben** werden beim Löschen einer Anmeldung bzw. Person mit entfernt und stehen in der Datenauskunft.
+- **Allergen-Vorschlag** kennt jetzt auch Cheddar, Halloumi, Gorgonzola, Camembert, Brie und weitere Käsesorten sowie Semmeln, Brezeln, Croissants u. a.
+- **Textbausteine:** Orga ohne Admin-Rechte bekommt statt eines „Speichern“, das nur abgelehnt wurde, „Als neuen Textbaustein speichern“.
+- **Protokoll:** Ein Admin-Login, der noch den Code braucht, steht nicht mehr als „Angemeldet“ darin.
+
 ## 0.68.3 – Dezember 2026
 
 - **CSV der Essensabfrage:** Ein Hinweis oder Nickname, der mit =, +, - oder @ beginnt, lief in Excel als Formel. Jetzt kommt er als Text an (auch in den anderen Tabellen-Exporten der Oberfläche).

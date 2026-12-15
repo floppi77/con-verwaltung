@@ -108,6 +108,7 @@
       sec.append(btn('Termin hinzufügen', 'btn-soft btn-sm', () => { planAdd = {}; renderPlan(); const f = document.getElementById('pl-own-t'); if (f) f.focus(); }, 'plus'));
       return sec;
     }
+    if (planAdd.node) return planAdd.node; // angefangene Eingaben bei Live-Updates behalten
     const f = el('div', 'pl-form'), err = el('div', 'err');
     const t = el('input'); t.id = 'pl-own-t'; t.maxLength = 80; t.placeholder = 'Was? (z. B. Abreise)'; t.setAttribute('aria-label', 'Was?');
     const days = CON_DAYS.filter(d => d.date).map(d => d.date), day = el('select'); day.setAttribute('aria-label', 'Tag');
@@ -131,6 +132,7 @@
     const cancel = btn('Abbrechen', 'btn-ghost btn-sm', () => { planAdd = null; renderPlan(); });
     const row = el('div', 'pl-cal'); const rr = el('div', 'row'); rr.append(save, cancel); row.append(rr);
     sec.append(f, err, row);
+    planAdd.node = sec;
     return sec;
   }
 
@@ -184,7 +186,8 @@
     return sec;
   }
 
-  function renderPlan(){
+  function renderPlan(){ keepFocus($('plan-body'), drawPlan); }
+  function drawPlan(){
     const body = $('plan-body'), mine = backend.myPeople(), o = planOpts();
     body.replaceChildren();
     if (planOffAt) body.append(offNote(planOffAt, 'pl-off'));

@@ -4842,5 +4842,9 @@
   "die Kategorie": "the category",
   "Diesen Textbaustein gibt es schon, und er gilt für alle Cons – ändern kann ihn nur ein Admin. Speichere deinen Text unter einem anderen Namen.": "This text template already exists and is shared by all cons – only an admin can change it. Save your text under a different name.",
   "Textbausteine gelten für alle Cons – löschen kann sie nur ein Admin.": "Text templates are shared by all cons – only an admin can delete them.",
-  "Die Rezeptsammlung gilt für alle Cons – vorhandene Rezepte ändern, ausblenden oder löschen kann nur ein Admin. Lege stattdessen eine Kopie an.": "The recipe collection is shared by all cons – only an admin can change, hide or delete existing recipes. Make a copy instead."
+  "Die Rezeptsammlung gilt für alle Cons – vorhandene Rezepte ändern, ausblenden oder löschen kann nur ein Admin. Lege stattdessen eine Kopie an.": "The recipe collection is shared by all cons – only an admin can change, hide or delete existing recipes. Make a copy instead.",
+  "Name für den neuen Textbaustein (vorhandene ändert nur ein Admin):": "Name for the new text template (only an admin can change existing ones):",
+  "Als neuen Textbaustein speichern": "Save as new text template",
+  "Passwort gespeichert. Zum Anmelden erst das andere Konto auf diesem Gerät abmelden.": "Password saved. To log in, first log the other account out on this device.",
+  "Passwort gespeichert. Jetzt mit dem neuen Passwort und dem Code aus deiner Authenticator-App anmelden.": "Password saved. Now log in with the new password and the code from your authenticator app."
 }

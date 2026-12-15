@@ -232,6 +232,7 @@ async function around(req: Request, env: Env, scope: Scope, run: () => Promise<R
   if (!res.ok) return res;
   try {
     if (/json/.test(res.headers.get('content-type') || '')) { try { ctx.res = await res.clone().json() as B; } catch { /* egal */ } }
+    if (ctx.res?.need2fa) return res; // Passwort stimmte, angemeldet ist noch niemand
     const who = actor || { kind: 'admin' as const, name: rule.open!(ctx) || 'unbekannt' };
     const action = typeof rule.action === 'string' ? rule.action : await rule.action(ctx);
     const detail = [rule.detail ? rule.detail(ctx) : '', ...env.AUDIT].filter(Boolean).join('\n');

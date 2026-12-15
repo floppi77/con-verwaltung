@@ -9,10 +9,11 @@ const MAX_DAY = 200;
 
 export async function sendDm(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!, b = await readBody(req);
-  const to = await env.DB.prepare('SELECT id, name, pin_hash FROM people WHERE id = ? AND con_id = ?').bind(String(b.toId ?? ''), con.id).first<{ id: string; name: string; pin_hash: string | null }>();
+  const to = await env.DB.prepare('SELECT id, name, pin_hash, account_id FROM people WHERE id = ? AND con_id = ?').bind(String(b.toId ?? ''), con.id).first<{ id: string; name: string; pin_hash: string | null; account_id: string | null }>();
   if (!to) fail(404, 'Diese Person gibt es nicht (mehr).');
   if (to!.id === p.id) fail(400, 'Du kannst dir nicht selbst schreiben.');
-  if (!to!.pin_hash) fail(409, '„' + to!.name + '“ wurde ohne Handy eingetragen und kann keine Nachrichten lesen.');
+  // „ohne Handy“ = weder PIN noch Teilnehmer-Konto ('-' = Zugang entzogen)
+  if (!to!.pin_hash && (!to!.account_id || to!.account_id === '-')) fail(409, '„' + to!.name + '“ wurde ohne Handy eingetragen und kann keine Nachrichten lesen.');
   const text = multiline(b.text, 500), topic = line(b.topic, 80, 'einen Anlass', false);
   if (!text) fail(400, 'Bitte eine Nachricht eingeben.');
   const day = await env.DB.prepare('SELECT COUNT(*) AS n FROM direct_messages WHERE from_id = ? AND created_ms > ?').bind(p.id, Date.now() - 864e5).first<{ n: number }>();
