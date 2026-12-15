@@ -276,7 +276,7 @@ export async function capacityWarnings(env: Env, con: ConRow, regIds: string[]):
 }
 
 /* ---------- Zimmer automatisch zuordnen: Vorschlag (nichts wird gespeichert) und Übernehmen ---------- */
-interface RoomInfo { id: string; type_id: string; label: string; beds: number; used: number }
+interface RoomInfo { id: string; type_id: string; label: string; beds: number; max: number; used: number } // beds = übliche Belegung, max = Betten im Zimmer (von Hand bis hierhin)
 /** Zimmerwunsch in Namen zerlegen: „Anna und Ben Becker, Clara“ → [„Anna“, „Ben Becker“, „Clara“]. */
 const wishParts = (w: string) => w.split(/[,;/&+]|\bund\b|\bmit\b|\boder\b/i).map(x => x.trim()).filter(x => x.replace(/[^\p{L}]/gu, '').length >= 2);
 /**
@@ -291,7 +291,7 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
   const people = d.pers.filter(p => status.get(p.registration_id) === 'confirmed' && p.stay === 'night');
   const used = new Map<string, number>();
   for (const p of d.pers) if (p.lodging_id && status.get(p.registration_id) !== 'cancelled') used.set(p.lodging_id, (used.get(p.lodging_id) || 0) + 1);
-  const rooms: RoomInfo[] = d.rooms.map(r => ({ id: r.id, type_id: r.type_id, label: r.label, beds: r.beds, used: used.get(r.id) || 0 })); // Belegung, nicht Bettenzahl
+  const rooms: RoomInfo[] = d.rooms.map(r => ({ id: r.id, type_id: r.type_id, label: r.label, beds: r.beds, max: r.max_beds, used: used.get(r.id) || 0 })); // Belegung, nicht Bettenzahl
   const full = (p: Per) => p.first_name + ' ' + p.last_name;
   // Namen → Personen (voller Name, Nickname, Vorname + Anfang des Nachnamens, eindeutiger Vorname)
   const k = (x: string) => nameKey(x);
@@ -314,6 +314,21 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
     const hits = find(part).filter(q => q.id !== p.id);
     if (hits.length === 1) { link(p.id, hits[0].id, 2, 1); why.set(p.id, 'Wunsch: ' + full(hits[0])); if (!why.has(hits[0].id)) why.set(hits[0].id, 'Wunsch von ' + full(p)); }
   }
+  // Zimmerwunsch nach jemandem, der noch nicht bestätigt ist (Warteliste, noch offen): sein Bett möglichst freihalten und das sagen
+  const unconfirmed = d.pers.filter(p => ['waitlist', 'pending'].includes(status.get(p.registration_id) || '') && p.stay === 'night');
+  const waitFirst = new Map<string, number>();
+  for (const p of unconfirmed) waitFirst.set(k(p.first_name), (waitFirst.get(k(p.first_name)) || 0) + 1);
+  const findWaiting = (part: string): Per[] => {
+    const q = k(part);
+    return unconfirmed.filter(p => k(full(p)) === q || (p.nickname && k(p.nickname) === q) || (k(full(p)).startsWith(q) && q.startsWith(k(p.first_name)) && q.length > k(p.first_name).length)
+      || (k(p.first_name) === q && waitFirst.get(q) === 1 && !find(part).length));
+  };
+  const waiting = new Map<string, Per[]>(); // Person → noch nicht bestätigte Wunschpartner
+  for (const p of people) for (const part of wishParts(p.roommate_wish || '')) {
+    if (find(part).filter(q => q.id !== p.id).length) continue;
+    const hit = findWaiting(part).filter(q => q.id !== p.id);
+    if (hit.length === 1) waiting.set(p.id, [...(waiting.get(p.id) || []), hit[0]]);
+  }
   const groups = new Map<string, Per[]>();
   for (const p of people) { const r = root(p.id); if (!groups.has(r)) groups.set(r, []); groups.get(r)!.push(p); }
   // Verteilen – erst mit Vorliebe „gleiches Rauchen“; bleibt dabei jemand offen, ohne diese Vorliebe noch einmal (Geschlecht geht vor Rauchen)
@@ -333,7 +348,7 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
       for (const p of ps) if (p[key]) there.add(p[key]);
       return there.size > 1 ? 1 : 0;
     };
-    const out: { personId: string; lodgingId: string; reason: string }[] = [], open: { personId: string; reason: string }[] = [];
+    const out: { personId: string; lodgingId: string; reason: string; note?: string }[] = [], open: { personId: string; reason: string }[] = [];
     // große Gruppen zuerst, damit sie zusammen bleiben
     // bei gleicher Größe zuerst Gruppen aus gemeinsamen Anmeldungen (Familien gehören zusammen, Wünsche sind „nur“ Wünsche);
     // danach nach Geschlecht und Rauchen sortiert, damit Gleiche nacheinander drankommen und dieselben Zimmer füllen
@@ -348,7 +363,13 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
       const type = s.roomChoice === false ? null : [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
       const ok = (r: RoomInfo) => !type || r.type_id === type;
       const members = new Set(g.map(p => p.id));
-      const place = (p: Per, r: RoomInfo, reason: string) => { r.used++; roomOf.set(p.id, r.id); inRoom.get(r.id)!.push(p); out.push({ personId: p.id, lodgingId: r.id, reason }); };
+      // noch nicht bestätigte Wunschpartner der Gruppe: ihr Bett nach Möglichkeit freihalten (nur eine Vorliebe, nie ein Grund, jemanden offen zu lassen)
+      const waits = [...new Set(todo.flatMap(p => (waiting.get(p.id) || []).map(q => q.id)))];
+      const waitName = (p: Per) => (waiting.get(p.id) || []).map(full).join(', ');
+      const place = (p: Per, r: RoomInfo, reason: string, note = '') => {
+        r.used++; roomOf.set(p.id, r.id); inRoom.get(r.id)!.push(p);
+        out.push({ personId: p.id, lodgingId: r.id, reason, note: [note, waitName(p) ? 'Wunsch ' + waitName(p) + ' steht noch auf der Warteliste' + (r.beds > r.used ? ' – sein Bett bleibt frei' : r.max > r.used ? ' – nur mit Zusatzbett im Zimmer' : ' – das Zimmer ist dann voll') : ''].filter(Boolean).join(' – ') });
+      };
       // Reihenfolge entlang der Verbindungen (Anmeldung, Wunsch): wer direkt zusammengehört, steht nebeneinander und landet beim Aufteilen im selben Zimmer
       const left = new Set(todo.map(p => p.id)), order: Per[] = [];
       while (left.size) {
@@ -368,11 +389,25 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
       }
       // 2) ganze Gruppe in ein Zimmer: nie gemischtes Geschlecht, möglichst gleiches Rauchen, dann das knappste
       const fit = rooms.filter(r => ok(r) && free(r) >= rest.length && !mixes(r, rest, 'gender', members))
-        .sort((a, b) => mixes(a, rest, 'smoker', members, true) - mixes(b, rest, 'smoker', members, true) || free(a) - free(b) || a.used - b.used)[0];
+        .sort((a, b) => (free(a) < rest.length + waits.length ? 1 : 0) - (free(b) < rest.length + waits.length ? 1 : 0)
+          || mixes(a, rest, 'smoker', members, true) - mixes(b, rest, 'smoker', members, true) || free(a) - free(b) || a.used - b.used)[0];
       if (rest.length && fit) {
         const note = mixes(fit, rest, 'smoker', members) ? ' (Rauchen gemischt – kein passendes Zimmer frei)' : '';
         for (const p of rest) place(p, fit, (why.get(p.id) || (rest.length > 1 ? 'zusammen' : 'freies Bett')) + note);
         rest = [];
+      }
+      // 2b) Familie (eine Anmeldung, mit Kind unter 18 oder ab 3 Personen), die über die übliche Belegung hinausgeht: ein Zimmer, in das sie
+      // zusammen passt (bis zur Bettenzahl im Zimmer, am liebsten leer) – die Orga sieht den Hinweis „3/2 belegt, 5 Betten im Zimmer“
+      const fam = rest.length > 1 && new Set(rest.map(p => p.registration_id)).size === 1 && (rest.some(p => p.minor) || rest.length >= 3);
+      if (fam) {
+        const famFit = rooms.filter(r => ok(r) && r.max - r.used >= rest.length && !mixes(r, rest, 'gender', members))
+          .sort((a, b) => (a.used > 0 ? 1 : 0) - (b.used > 0 ? 1 : 0) || a.max - b.max || mixes(a, rest, 'smoker', members, true) - mixes(b, rest, 'smoker', members, true))[0];
+        if (famFit) {
+          for (const p of rest) place(p, famFit, why.get(p.id) || 'zusammen');
+          const o = out.slice(-rest.length), n = famFit.used;
+          for (const x of o) x.note = [(n > famFit.beds ? 'Familienzimmer: ' + n + '/' + famFit.beds + ' belegt, ' + famFit.max + ' Betten im Zimmer' : 'Familie zusammen'), x.note].filter(Boolean).join(' – ');
+          rest = [];
+        }
       }
       // 3) sonst aufteilen, je Person: kein gemischtes Geschlecht, möglichst gleiches Rauchen, Zimmer mit den meisten freien Betten zuerst
       // (das angefangene Zimmer erst füllen, damit direkt Verbundene zusammenbleiben)
@@ -382,7 +417,7 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
         const r = cur && free(cur) > 0 && !mixes(cur, [p], 'gender', members) ? cur : rooms.filter(x => ok(x) && free(x) > 0 && !mixes(x, [p], 'gender', members))
           .sort((a, b) => mixes(a, [p], 'smoker', members, true) - mixes(b, [p], 'smoker', members, true) || free(b) - free(a))[0];
         cur = r || cur;
-        if (r) place(p, r, (why.get(p.id) ? why.get(p.id) + ' – Gruppe passte in kein Zimmer zusammen' : 'freies Bett') + (mixes(r, [p], 'smoker', members) ? ' (Rauchen gemischt)' : ''));
+        if (r) place(p, r, (why.get(p.id) ? why.get(p.id) + ' – Gruppe passte in kein Zimmer zusammen' : 'freies Bett') + (mixes(r, [p], 'smoker', members) ? ' (Rauchen gemischt)' : ''), '');
         else skipped.push(p);
       }
       const typeName = type ? '„' + (d.types.find(t => t.id === type)?.name || 'der Zimmerart') + '“' : '';
@@ -405,8 +440,9 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
     if (!x.reason.startsWith('gleiche Anmeldung')) continue;
     const p = byId.get(x.personId)!, mates = people.filter(q => q.id !== p.id && q.registration_id === p.registration_id);
     const here = mates.filter(q => roomNow.get(q.id) === x.lodgingId).map(full), split = here.length < mates.length;
-    x.reason = 'gleiche Anmeldung ' + regNo.get(p.registration_id) + (here.length ? ' mit ' + here.join(', ') : '') + (split ? ' – Gruppe passte nicht in ein Zimmer' + (here.length ? '' : ', hier allein') : '');
+    x.reason = 'gleiche Anmeldung ' + regNo.get(p.registration_id) + (here.length ? ' mit ' + here.join(', ') : '') + (split ? ' – Gruppe passte nicht in ein Zimmer' + (here.length ? '' : ', hier ohne die Übrigen der Anmeldung') : '');
   }
+  for (const x of out) { if (x.note) x.reason += ' – ' + x.note; delete x.note; } // Hinweise (Familienzimmer, Wunschpartner auf der Warteliste) hinter den Grund
   return json({ proposal: out, open });
 }
 /** Vorschau vor einer Zusage: Hinweise, wenn die ausgewählten Anmeldungen die Plätze überschreiten würden. */
