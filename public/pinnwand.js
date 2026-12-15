@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = '01f46aef9e05';
+  const PINNWAND_BUILD = '1cce6a4f99fa';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -1625,40 +1625,40 @@
   /** Namensfelder für kleine Formulare (Spiele, Flohmarkt) – je nach Namensregel der Con. */
   function nameInputs(){
     const m = nameMode(), mk = (ph, max, label, ac) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.placeholder = ph; i.autocomplete = ac || 'off'; i.setAttribute('aria-label', label); return i; };
-    if (m === 'voll') return { nm: mk('Vorname', 20, 'Vorname'), nl: mk('Nachname', 30, 'Nachname'), nick: mk('Nickname (optional)', 8, 'Nickname') };
-    if (m === 'nick') return { nm: mk('Dein Nickname (max. 12 Zeichen)', 12, 'Nickname'), nl: null, nick: null };
-    return { nm: mk('Dein Name (max. 12 Zeichen)', 12, 'Dein Name'), nl: null, nick: mk('Nickname (optional)', 8, 'Nickname') };
+    if (m === 'voll') return { nm: mk(T('Vorname'), 20, T('Vorname')), nl: mk(T('Nachname'), 30, T('Nachname')), nick: mk(T('Nickname (optional)'), 8, T('Nickname')) };
+    if (m === 'nick') return { nm: mk(T('Dein Nickname (max. 12 Zeichen)'), 12, T('Nickname')), nl: null, nick: null };
+    return { nm: mk(T('Dein Name (max. 12 Zeichen)'), 12, T('Dein Name')), nl: null, nick: mk(T('Nickname (optional)'), 8, T('Nickname')) };
   }
   async function nameFromInputs(nm, nl){
     const first = nm.value.trim();
-    if (!first) { nm.focus(); throw new Error(nameMode() === 'nick' ? 'Bitte deinen Nickname eingeben.' : 'Bitte deinen Namen eingeben.'); }
+    if (!first) { nm.focus(); throw new Error(nameMode() === 'nick' ? T('Bitte deinen Nickname eingeben.') : T('Bitte deinen Namen eingeben.')); }
     if (!nl) return first;
     const last = nl.value.trim();
-    if (!last) { nl.focus(); throw new Error('Bitte auch deinen Nachnamen eingeben – auf der Pinnwand steht dann z. B. „Anna Al.“.'); }
+    if (!last) { nl.focus(); throw new Error(T('Bitte auch deinen Nachnamen eingeben – auf der Pinnwand steht dann z. B. „Anna Al.“.')); }
     return backend.resolveName(first, last);
   }
   /* Wer handelt? Auswahl bei mehreren Personen, sonst Name + PIN direkt im Formular. */
   function personPicker(box){
     const mine = backend.myPeople();
     let who = null, nm = null, nl = null, nick = null, pin = null;
-    if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', 'Als wer?'); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
-    else if (!mine.length && closedBoard()) { loginPrompt(box, 'Das'); return async () => { throw new Error('Bitte zuerst anmelden (unten „Anmelden“).'); }; }
+    if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', T('Als wer?')); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
+    else if (!mine.length && closedBoard()) { loginPrompt(box, T('Das')); return async () => { throw new Error(T('Bitte zuerst anmelden (unten „Anmelden“).')); }; }
     else if (!mine.length) {
-      box.append(el('p', 'help', 'Kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.'));
-      ({ nm, nl, nick } = nameInputs()); pin = pinInput('Deine PIN', '····');
+      box.append(el('p', 'help', T('Kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.')));
+      ({ nm, nl, nick } = nameInputs()); pin = pinInput(T('Deine PIN'), '····');
       const g = el('div', 'gm-tools'); g.append(...[nm, nl, nick].filter(Boolean), pin); box.append(g);
-    } else box.append(el('p', 'help', 'als ' + withNick(mine[0].name, mine[0].nickname)));
+    } else box.append(el('p', 'help', tf('als {*}', withNick(mine[0].name, mine[0].nickname))));
     return async () => {
       if (who) return who.value;
       if (mine.length) return mine[0].name;
       const name = await nameFromInputs(nm, nl);
-      if (!/^\d{4}$/.test(pin.value.trim())) { pin.focus(); throw new Error('Bitte deine PIN (4 Ziffern) eingeben.'); }
+      if (!/^\d{4}$/.test(pin.value.trim())) { pin.focus(); throw new Error(T('Bitte deine PIN (4 Ziffern) eingeben.')); }
       await backend.ensurePerson(name, pin.value.trim(), nick ? nick.value.trim() : '');
       lastJson = ''; refresh();
       return name;
     };
   }
-  const claimMsg = e => e.data && e.data.claimName ? '„' + e.data.claimName + '“ wurde ohne Handy eingetragen. Bitte zuerst über „Wiedererkennung & PIN“ übernehmen.' : e.message;
+  const claimMsg = e => e.data && e.data.claimName ? tf('„{*}“ wurde ohne Handy eingetragen. Bitte zuerst über „Wiedererkennung & PIN“ übernehmen.', e.data.claimName) : T(e.message);
 
   /* ---------- Module der Con: Reiter und Knöpfe ausgeschalteter Module ausblenden ---------- */
   function modOn(id){ const m = backend.modules(); return !m || m[id] !== false; }
@@ -1881,9 +1881,9 @@
   }
   /** Geschlossene Pinnwand, niemand angemeldet: statt Name + PIN ein Knopf zum Anmelden. */
   function loginPrompt(box, what){
-    const b = el('button', 'btn btn-soft btn-sm', 'Anmelden'); b.type = 'button';
+    const b = el('button', 'btn btn-soft btn-sm', T('Anmelden')); b.type = 'button';
     b.addEventListener('click', () => { const d = box.closest('dialog'); if (d && d.open) d.close(); openDevice('Diese Pinnwand ist nur für angemeldete Teilnehmende. Melde dich mit Benutzername und Passwort an.'); });
-    box.append(el('p', 'help', what + ' geht mit deinem Konto: bitte zuerst anmelden.'), b);
+    box.append(el('p', 'help', tf('{*} geht mit deinem Konto: bitte zuerst anmelden.', what)), b);
   }
   // Welche eigenen Namen haben schon eine PIN? (nach jedem Laden einmal abgleichen)
   let pinSyncedFor = '';

@@ -4881,5 +4881,12 @@
   "eröffnet": "opened",
   "belegt": "taken",
   "zusammen": "together",
-  "in {*}": "in {1}"
+  "in {*}": "in {1}",
+  "Verkauft an {*}": "Sold to {1}",
+  "Verkauft an dich": "Sold to you",
+  "Reserviert für {*}": "Reserved for {1}",
+  "Reserviert für dich": "Reserved for you",
+  "das spielen": "to play this",
+  "will": "wants",
+  "wollen": "want"
 }
