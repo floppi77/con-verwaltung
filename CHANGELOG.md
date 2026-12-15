@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.72.0 – Dezember 2026
+
+- **Kleiner Texteditor für die Texte zur Con.** Infotext, Datenschutz und Zahlungsinfo lassen sich mit Knöpfen über dem Feld formatieren: fett, kursiv, Überschrift, Aufzählung, nummerierte Liste und Link (auch Strg+B, Strg+I, Strg+K). Gespeichert wird einfacher Text (`**fett**`, `*kursiv*`, `- Punkt`, `[Text](https://…)`); bestehende Texte bleiben unverändert gültig. Die Anmeldeseite zeigt die Formatierung an, Eingaben wie `<b>` bleiben Text. In Mails, in der Datenschutz-Auskunft und bei den Platzhaltern `{Zahlungsinfo}` und `{Info}` steht Klartext ohne Sternchen und Rauten, Links mit ihrer Adresse.
+- **Echte Vorschau.** „Vorschau: so sehen es Teilnehmende“ öffnet jetzt die Anmeldeseite selbst mit den Texten aus dem Entwurf (auch ungespeichert, Platzhalter eingesetzt): die Anmeldeseite, „Nach der Anmeldung“ mit Kosten und Zahlungsinfo und „In E-Mails“ mit dem Klartext. Das Formular sendet in der Vorschau nichts.
+
 ## 0.71.0 – Dezember 2026
 
 - **Darstellung.** Neben der Sprachwahl lässt sich auf der Con-Übersicht, in den Einstellungen, in der Verwaltung, bei der Anmeldung und auf der Pinnwand zwischen System, Hell und Dunkel wechseln. Der Browser merkt sich die Auswahl und übernimmt sie auch in anderen geöffneten Tabs.
