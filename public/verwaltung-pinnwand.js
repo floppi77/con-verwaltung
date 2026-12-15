@@ -594,7 +594,7 @@ export function pinSections(k) {
             p.room ? el('span', { class: 'help' }, ' · ', el('span', { class: 'notranslate', translate: 'no', text: p.room })) : ''),
           el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
             progEdit = { id: p.id, title: p.title, day: p.day, from: clock(p.startMs), to: p.point ? '' : clock(p.endMs), room: p.room, note: p.note }; rerender();
-            setTimeout(() => { const f = document.getElementById('prog-form'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 0);
+            setTimeout(() => { const f = document.getElementById('prog-form'); if (f) f.scrollIntoView({ block: 'center', behavior: window.CV.scrollBehavior() }); }, 0);
           } }, T('Ändern')),
           el('button', { class: 'x-btn', type: 'button', 'aria-label': T('Programmpunkt löschen'), onclick: async e => {
             if (!confirm(tf('Programmpunkt löschen?\n\n„{*}“\n\nEr verschwindet aus den Infos und aus allen Plänen.', p.title))) return;
@@ -1220,7 +1220,7 @@ export function pinSections(k) {
     ];
     const plan = el('ol', { class: 'purge-plan' }, ...steps.map(x => el('li', { class: x.empty ? 'ok' : '' },
       el('div', null,
-        el('a', { href: '#datenschutz', onclick: e => { e.preventDefault(); document.getElementById('purge-' + x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, x.title),
+        el('a', { href: '#datenschutz', onclick: e => { e.preventDefault(); document.getElementById('purge-' + x.id)?.scrollIntoView({ behavior: window.CV.scrollBehavior(), block: 'start' }); } }, x.title),
         el('span', { class: 'help', text: x.empty ? (x.done ? T(' – erledigt ✓') : T(' – nichts zu löschen')) : ' – ' + x.when.split(' – ')[0] })),
       x.done && x.done >= pg.endMs ? null : autoPicker(x))));
     return el('div', { class: 'vw-sec' },

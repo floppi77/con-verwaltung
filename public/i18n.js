@@ -237,6 +237,9 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill();
 
   window.CV = window.CV || {};
+  window.CV.scrollBehavior = function () {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+  };
   window.CV.t = t;
   window.CV.T = T;
   window.CV.tf = tf;

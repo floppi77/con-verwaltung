@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = 'daed6bae106b';
+  const PINNWAND_BUILD = 'f6a85012ee44';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -295,7 +295,7 @@
       b.addEventListener('click', () => {
         active = k; userPickedDay = true; archiveMode = false;
         if (allDays()) { query = ''; $('q').value = ''; $('q-clear').hidden = true; setMine(false); }
-        render(); window.scrollTo({top: Math.min(window.scrollY, $('bar').offsetTop), behavior:'smooth'});
+        render(); window.scrollTo({top: Math.min(window.scrollY, $('bar').offsetTop), behavior: window.CV.scrollBehavior()});
       });
       nav.append(b);
     });
@@ -304,7 +304,7 @@
     a.append(an, el('small', null, archive == null ? T('vergangen') : archive.length === 1 ? T('1 Partie') : tf('{*} Partien', archive.length)));
     a.addEventListener('click', () => {
       archiveMode = true; render(); loadArchive();
-      window.scrollTo({top: Math.min(window.scrollY, $('bar').offsetTop), behavior:'smooth'});
+      window.scrollTo({top: Math.min(window.scrollY, $('bar').offsetTop), behavior: window.CV.scrollBehavior()});
     });
     nav.append(a);
   }
@@ -535,7 +535,7 @@
     query = ''; $('q').value = ''; $('q-clear').hidden = true; filterFree = false; $('f-free').setAttribute('aria-pressed', 'false'); setMine(false);
     active = t.tag; userPickedDay = true; setCardOpen(id, true); render();
     const c = document.querySelector('.card[data-id="' + CSS.escape(id) + '"]');
-    if (c) { c.scrollIntoView({block: 'center', behavior: 'smooth'}); c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
+    if (c) { c.scrollIntoView({block: 'center', behavior: window.CV.scrollBehavior()}); c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
   }
 
   /* ---------- Kalender (A) ---------- */

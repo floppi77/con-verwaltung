@@ -130,7 +130,7 @@ PinnwandModul.registrieren('essen', ctx => {
     });
     done.forEach(p => { const b = btn(T('Meine Auswahl ändern'), 'btn-soft btn-sm', () => {
       document.getElementById('infosmodal')?.close(); mealShow.add(p.id); mealOpen = p.id; render();
-      const c = document.querySelector('.card[data-meal="' + CSS.escape(p.id) + '"]'); if (c) c.scrollIntoView({block: 'center', behavior: 'smooth'}); });
+      const c = document.querySelector('.card[data-meal="' + CSS.escape(p.id) + '"]'); if (c) c.scrollIntoView({block: 'center', behavior: window.CV.scrollBehavior()}); });
       if (done.length > 1) b.append(' (', el('span', null, p.title), ')'); // Titel der Abfrage, wie die Orga ihn geschrieben hat
       row.append(b); });
     return sec;
