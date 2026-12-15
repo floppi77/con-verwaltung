@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.73.3 – Dezember 2026
+
+- **Lizenz.** Als Kontakt für kommerzielle Lizenzen steht jetzt die E-Mail-Adresse con@jpfa.eu im README, in CONTRIBUTING und in den Anleitungen.
+
 ## 0.73.2 – Dezember 2026
 
 - **Lizenz.** Im README, in CONTRIBUTING und in den Anleitungen steht jetzt, dass kommerzielle Lizenzen zur Nutzung auf Anfrage verfügbar sind (Kontakt über GitHub). Der Lizenztext selbst (PolyForm Noncommercial 1.0.0) ist unverändert.
