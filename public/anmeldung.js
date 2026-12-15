@@ -187,7 +187,7 @@ function showPreview(view) {
   else if (view === 'mine') {
     const amount = 4500, m = { status: 'confirmed', helper: false, paid: false, amount, amountText: euro(amount), linesMatch: true, ref: d.ref, paymentText: d.paymentText,
       openAmount: 0, persons: [{ firstName: 'Anna', lastName: 'Beispiel', cost: [{ label: 'Übernachtung pro Nacht', qty: 3, sum: amount }] }], cancelPolicy: F.cancelPolicy ? { text: F.cancelPolicy } : null };
-    $('main').replaceChildren(el('div', { class: 'card vw-sec' }, el('h2', { text: 'Meine Anmeldung' }), el('p', { class: 'help', text: 'Beispiel: Anna Beispiel, 3 Nächte. Die Zahlungsinfo erscheint, sobald die Anmeldung zugesagt ist.' })), costCard(m));
+    $('main').replaceChildren(el('div', { class: 'card vw-sec' }, el('h2', { text: 'Meine Anmeldung' }), el('p', { class: 'help', text: 'Beispiel: Anna Beispiel, 3 Nächte. Die Zahlungsinfo erscheint, sobald dein Platz zugesagt ist.' })), costCard(m));
   } else {
     const pay = tx('Betrag') + ': ' + euro(4500) + '\n' + tx('Verwendungszweck') + ': ' + d.ref + (d.paymentText ? '\n\n' + plainText(d.paymentText) : '');
     $('main').replaceChildren(el('div', { class: 'card vw-sec' }, el('h2', { text: 'In E-Mails' }),

@@ -78,7 +78,7 @@ export function rechnungSection(k) {
   /* ----- Neue Rechnung ----- */
   function newCard() {
     const cands = st.candidates;
-    if (!cands.length) return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Neue Rechnung') }), help(T('Zurzeit gibt es keine zugesagte Anmeldung mit Betrag, für die noch eine Rechnung fehlt.')));
+    if (!cands.length) return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Neue Rechnung') }), help(T('Zurzeit gibt es keine Anmeldung mit zugesagtem Platz und Betrag, für die noch eine Rechnung fehlt.')));
     if (!cands.some(c => c.id === pick)) { pick = ''; }
     const prefill = c => { rec = { name: c.name, company: '', address: '', vatId: '', reference: '' }; };
     const sel = el('select', { onchange: e => { pick = e.target.value; const c = cands.find(x => x.id === pick); if (c) prefill(c); k.render(); } },
@@ -96,7 +96,7 @@ export function rechnungSection(k) {
       }) }, T('Rechnung erstellen'))));
     return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Neue Rechnung') }),
       help(T('Nach dem Erstellen lässt sich eine Rechnung nicht mehr ändern – nur stornieren und neu ausstellen. Die Anschrift trägst du hier ein.')),
-      field(T('Zugesagte Anmeldung'), sel), form);
+      field(T('Anmeldung mit zugesagtem Platz'), sel), form);
   }
 
   /* ----- Liste ----- */

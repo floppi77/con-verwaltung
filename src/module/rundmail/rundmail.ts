@@ -25,9 +25,9 @@ export const MAILING_BATCH = 10;
 const STALE_MS = 10 * 60e3, MAX_TRIES = 3, MAX_RECIPIENTS = 1000;
 export const AUDIENCES = {
   confirmed: 'Alle Angemeldeten',
-  unpaid: 'Zugesagte, die noch nicht bezahlt haben',
+  unpaid: 'Mit zugesagtem Platz, noch nicht bezahlt',
   waitlist: 'Warteliste',
-  all: 'Zugesagte und Warteliste',
+  all: 'Zugesagter Platz und Warteliste',
   pending: 'Zu entscheiden (noch keine Zusage oder Warteliste)',
 } as const;
 /** Mails aus der Anmeldeliste (ausgewählte Anmeldungen): Zusage mit Zahlungsaufforderung bzw. Warteliste. */

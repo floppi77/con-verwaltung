@@ -1465,7 +1465,7 @@ export function pinSections(k) {
       { id: 'kueche', group: 'food', ic: '🍳', title: T('Küche'), sub: T('Wie viele essen wann mit – zum Drucken'), keys: T('Allergien Unverträglichkeiten vegetarisch vegan Küchenliste'), render: secKitchen },
       { id: 'kochen', group: 'food', ic: '🧑‍🍳', title: T('Kochen & Einkaufen'), sub: T('Selbstversorger: wer kocht, Bestellungen, Rezepte, Einkaufsliste'), render: secCooking },
       { id: 'rezepte', group: 'food', ic: '📖', title: T('Rezeptsammlung'), sub: T('Vorlagen und eigene Rezepte, Allergene, Kochanleitung'), render: LIB.section },
-      { id: 'rundmail', group: 'people', ic: '📨', title: T('Rundmail'), get sub() { return k.mods().zahlung === false ? T('Mail an alle Zugesagten, z. B. Infos kurz vor der Con') : T('Mail an alle Zugesagten, z. B. Zahlungserinnerung'); }, render: secMailing },
+      { id: 'rundmail', group: 'people', ic: '📨', title: T('Rundmail'), get sub() { return k.mods().zahlung === false ? T('Mail an alle mit zugesagtem Platz, z. B. Infos kurz vor der Con') : T('Mail an alle mit zugesagtem Platz, z. B. Zahlungserinnerung'); }, render: secMailing },
       { id: 'raeume', group: 'pin', ic: '🚪', get title() { return k.mods().raeume === false ? T('Spieltische') : T('Spielräume & Tische'); },
         get sub() { return k.mods().raeume === false ? T('„Tische ab“, Mitspielen nur während der Con, Felder') : T('„Tische ab“, Mitspielen nur während der Con, Felder, Räume'); }, render: secRooms },
       { id: 'schnellauswahl', group: 'pin', ic: '⚡', title: T('Schnellauswahl'), sub: T('Kneipenquiz, Clocktower, Fillergames und eigene Spiele mit Standardwerten'), render: secQuick },

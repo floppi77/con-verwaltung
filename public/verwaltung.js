@@ -320,12 +320,12 @@ function secOverview() {
   const tile = (n, label, sub, onclick, warn) => el('button', { type: 'button', class: 'ovw-tile' + (warn && n ? ' warn' : ''), onclick },
     el('span', { text: label }), el('b', { text: String(n) }), sub ? el('small', { text: sub }) : null); // Zahl per CSS oben; Text zuerst, damit er übersetzt großgeschrieben wird
   const tiles = [
-    ...(o.regs ? [tile(o.regs.pending, T('Zu entscheiden'), null, regs('pending'), true), tile(o.regs.confirmed, T('Zugesagt'), null, regs('confirmed')), tile(o.regs.waitlist, T('Warteliste'), null, regs('waitlist'))] : []),
+    ...(o.regs ? [tile(o.regs.pending, T('Zu entscheiden'), null, regs('pending'), true), tile(o.regs.confirmed, T('Platz zugesagt'), null, regs('confirmed')), tile(o.regs.waitlist, T('Warteliste'), null, regs('waitlist'))] : []),
     ...(o.pay ? [tile(o.pay.open, T('Noch nicht bezahlt'), o.pay.open ? euroTxt(o.pay.sum) : null, regs('open'), true)] : []),
     ...(o.rooms ? [tile(o.rooms.noRoom, T('Ohne Zimmer'), null, regs('noroom'), true), tile(o.rooms.free, T('Freie Betten'), tf('{*} Betten insgesamt', o.rooms.beds), go('zimmerplan'))] : []),
     ...(o.polls ? [tile(o.polls.active, T('Aktive Essensabfragen'), null, go(mods().pinnwand ? 'essensabfragen' : 'essensplan'))] : []),
     ...(o.tables ? [tile(o.tables.today, T('Tische heute'), tf('{*} von {*} Plätzen belegt', o.tables.players, o.tables.seats), () => { location.href = '/c/' + SLUG; })] : []),
-    ...(o.arrival ? [tile(o.arrival.missing, T('Noch nicht angekommen'), tf('{*} Personen zugesagt', o.arrival.total), go('ankunft'))] : []),
+    ...(o.arrival ? [tile(o.arrival.missing, T('Noch nicht angekommen'), tf('{*} Personen mit zugesagtem Platz', o.arrival.total), go('ankunft'))] : []),
   ];
   const todo = o.todo || [], crit = todo.filter(c => c.level === 'kritisch'), rest = todo.filter(c => c.level !== 'kritisch');
   const item = c => el('li', null, el('span', { text: T(c.text) }), ' ', el('a', { href: c.link }, '→ ', el('span', { text: T(c.label) })));
@@ -632,7 +632,7 @@ function secGeneral() {
         try { await showChecks(await loadChecks(SLUG, token(), dirty() ? draft : null)); } catch (e) { toast(e.message, 6000); }
       } }, T('Vorab prüfen'))),
       el('div', { class: 'stat' }, total
-        ? [c.pending ? toRegs(tf('{*} zu entscheiden', pers(c.pending)), 'pending') : null, toRegs(tf('{*} zugesagt', pers(c.confirmed || 0)), 'confirmed'), toRegs(tf('{*} auf der Warteliste', pers(c.waitlist || 0)), 'waitlist'), c.ghost ? toRegs(tf('{*} geghostet', pers(c.ghost)), 'ghost') : null, c.cancelled ? toRegs(tf('{*} storniert', pers(c.cancelled)), 'cancelled') : null]
+        ? [c.pending ? toRegs(tf('{*} zu entscheiden', pers(c.pending)), 'pending') : null, toRegs(tf('{*} mit zugesagtem Platz', pers(c.confirmed || 0)), 'confirmed'), toRegs(tf('{*} auf der Warteliste', pers(c.waitlist || 0)), 'waitlist'), c.ghost ? toRegs(tf('{*} geghostet', pers(c.ghost)), 'ghost') : null, c.cancelled ? toRegs(tf('{*} storniert', pers(c.cancelled)), 'cancelled') : null]
         : el('span', { text: T('Noch keine Anmeldungen') }))),
     // 2. Wann
     card(T('Zeitraum'),
@@ -1028,7 +1028,7 @@ function loadList(force) {
     .catch(e => { listErr = e.message; throw e; }).finally(() => { listLoading = null; render(); });
   return listLoading;
 }
-const ST = { pending: [T('Zu entscheiden'), 'draft'], confirmed: [T('Zugesagt'), 'active'], waitlist: [T('Warteliste'), 'draft'], ghost: [T('Geghostet'), 'ghost'], cancelled: [T('Storniert'), 'cancelled'] };
+const ST = { pending: [T('Zu entscheiden'), 'draft'], confirmed: [T('Platz zugesagt'), 'active'], waitlist: [T('Warteliste'), 'draft'], ghost: [T('Geghostet'), 'ghost'], cancelled: [T('Storniert'), 'cancelled'] };
 const DIET = { normal: '', veg: 'vegetarisch', vegan: 'vegan' }; // i18n-ok: Werte, Anzeige über T(DIET[…])
 const plus1 = d => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
 const whenTxt = ms => new Date(ms).toLocaleString((window.CV?.locale || 'de-DE'), { timeZone: list.timeZone, weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -1057,9 +1057,9 @@ function secRegs() {
   const S = list.summary, regs = list.registrations;
   const q = regQuery.trim().toLowerCase();
   const filters = [
-    ['active', T('Zu entscheiden, zugesagt, Warteliste'), r => r.status === 'pending' || r.status === 'confirmed' || r.status === 'waitlist'],
+    ['active', T('Zu entscheiden, Platz zugesagt, Warteliste'), r => r.status === 'pending' || r.status === 'confirmed' || r.status === 'waitlist'],
     ['pending', T('Zu entscheiden – noch keine Zusage oder Warteliste'), r => r.status === 'pending'],
-    ['confirmed', T('Zugesagt'), r => r.status === 'confirmed'],
+    ['confirmed', T('Platz zugesagt'), r => r.status === 'confirmed'],
     ['waitlist', T('Warteliste'), r => r.status === 'waitlist'],
     ...(payOn() ? [['open', T('Noch nicht bezahlt'), r => r.status === 'confirmed' && (r.paidMs ? r.open > 0 : r.amount > 0)]] : []),
     ...(regs.some(r => r.refund) ? [['refund', T('Rückzahlung offen'), r => r.refund && (r.refund.state === 'due' || r.refund.state === 'open' || r.refund.state === 'late')]] : []),
@@ -1069,9 +1069,9 @@ function secRegs() {
       ['uninvited', T('Ohne Einladung'), r => !r.invited && r.status !== 'cancelled']] : []),
     ['allergy', T('Mit Allergie'), r => r.status !== 'cancelled' && r.persons.some(p => p.allergies)],
     ['noroom', T('Ohne Zimmer'), r => r.status === 'confirmed' && r.persons.some(p => p.stay === 'night' && !p.lodgingId)],
-    ['night', T('Zugesagt mit Übernachtung'), r => r.status === 'confirmed' && r.persons.some(p => p.stay === 'night')],
-    ['day', T('Zugesagt als Tagesgast'), r => r.status === 'confirmed' && r.persons.some(p => p.stay !== 'night')],
-    ['meals', T('Zugesagt mit Essen'), r => r.status === 'confirmed' && r.persons.some(p => p.meals)],
+    ['night', T('Platz zugesagt, mit Übernachtung'), r => r.status === 'confirmed' && r.persons.some(p => p.stay === 'night')],
+    ['day', T('Platz zugesagt, als Tagesgast'), r => r.status === 'confirmed' && r.persons.some(p => p.stay !== 'night')],
+    ['meals', T('Platz zugesagt, mit Essen'), r => r.status === 'confirmed' && r.persons.some(p => p.meals)],
     ['ghost', T('Geghostet'), r => r.status === 'ghost'],
     ['cancelled', T('Storniert'), r => r.status === 'cancelled'],
     ['all', T('Alle'), () => true],
@@ -1105,7 +1105,7 @@ function secRegs() {
     el('div', { class: 'card vw-sec' },
       el('h3', { class: 'sub-h', text: T('Überblick') }),
       el('div', { class: 'kpis' },
-        tile(T('Zugesagt'), pers(S.persons.confirmed), [S.persons.pending ? tf('{*} zu entscheiden', S.persons.pending) : '', S.persons.waitlist ? tf('{*} auf der Warteliste', S.persons.waitlist) : ''].filter(Boolean).join(' · ')),
+        tile(T('Platz zugesagt'), pers(S.persons.confirmed), [S.persons.pending ? tf('{*} zu entscheiden', S.persons.pending) : '', S.persons.waitlist ? tf('{*} auf der Warteliste', S.persons.waitlist) : ''].filter(Boolean).join(' · ')),
         list.nightPlaces || nightCount ? tile(T('Übernachtung'), list.nightPlaces ? nightCount + ' / ' + list.nightPlaces : String(nightCount), nightDetail) : null,
         list.nights.length ? tile(T('Nächte'), perList(list.nights, S.perNight), null, 'kpi-wide') : null,
         S.perDay.some(Boolean) ? tile(T('Tagesgäste'), perList(list.days, S.perDay), null, 'kpi-wide') : null,
@@ -1113,14 +1113,14 @@ function secRegs() {
         payOn() ? tile(T('Bezahlt'), euroTxt(S.money.paid), tf('von {*}', euroTxt(S.money.due)) + (S.money.openCount ? tf(' · {*} offen', S.money.openCount) : '')) : null),
       el('h3', { class: 'sub-h', text: T('Liste filtern') }),
       el('div', { class: 'frows' },
-        frow(T('Stand'), fchip('pending', T('Zu entscheiden'), { attention: true }), fchip('confirmed', T('Zugesagt'), { always: true }), fchip('waitlist', T('Warteliste')), fchip('ghost', T('Geghostet')), fchip('cancelled', T('Storniert'))),
+        frow(T('Stand'), fchip('pending', T('Zu entscheiden'), { attention: true }), fchip('confirmed', T('Platz zugesagt'), { always: true }), fchip('waitlist', T('Warteliste')), fchip('ghost', T('Geghostet')), fchip('cancelled', T('Storniert'))),
         frow(T('Zu erledigen'), payOn() ? fchip('open', T('Nicht bezahlt'), { attention: true }) : null, fchip('noroom', T('Ohne Zimmer'), { attention: true }), fchip('refund', T('Rückzahlung offen'), { attention: true })),
         frow(T('Wer'), fchip('night', T('Übernachtung')), fchip('day', T('Tagesgäste')), fchip('meals', T('Mit Essen')), fchip('helper', T('Helfer')), fchip('allergy', T('🌾 Allergie')))),
       help(T('Antippen zeigt unten nur diese Anmeldungen, nochmal antippen wieder alle. Die Zahlen bei den Filtern zählen Anmeldungen, der Überblick zählt Personen. Weitere Filter (z. B. mit oder ohne Einladung) in der Auswahl über der Liste.')),
-      list.accessOpen && mods().konten ? el('div', { class: 'warn', role: 'note' }, el('span', { text: list.accessOpen === 1 ? (payOn() ? T('Eine bezahlte Anmeldung hat noch keinen Pinnwand-Zugang (von vor den Konten). ') : T('Eine zugesagte Anmeldung hat noch keinen Pinnwand-Zugang (von vor den Konten). '))
-        : payOn() ? tf('{*} bezahlte Anmeldungen haben noch keinen Pinnwand-Zugang (von vor den Konten). ', list.accessOpen) : tf('{*} zugesagte Anmeldungen haben noch keinen Pinnwand-Zugang (von vor den Konten). ', list.accessOpen) }),
+      list.accessOpen && mods().konten ? el('div', { class: 'warn', role: 'note' }, el('span', { text: list.accessOpen === 1 ? (payOn() ? T('Eine bezahlte Anmeldung hat noch keinen Pinnwand-Zugang (von vor den Konten). ') : T('Eine Anmeldung mit zugesagtem Platz hat noch keinen Pinnwand-Zugang (von vor den Konten). '))
+        : payOn() ? tf('{*} bezahlte Anmeldungen haben noch keinen Pinnwand-Zugang (von vor den Konten). ', list.accessOpen) : tf('{*} Anmeldungen mit zugesagtem Platz haben noch keinen Pinnwand-Zugang (von vor den Konten). ', list.accessOpen) }),
         el('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: list.mailReady ? null : true, onclick: async e => {
-          if (!confirm(payOn() ? tf('Allen {*} bezahlten Anmeldungen ohne Zugang jetzt die Zugangs-Mail schicken (Benutzername + Link zum Passwort-Festlegen)?', list.accessOpen) : tf('Allen {*} zugesagten Anmeldungen ohne Zugang jetzt die Zugangs-Mail schicken (Benutzername + Link zum Passwort-Festlegen)?', list.accessOpen))) return;
+          if (!confirm(payOn() ? tf('Allen {*} bezahlten Anmeldungen ohne Zugang jetzt die Zugangs-Mail schicken (Benutzername + Link zum Passwort-Festlegen)?', list.accessOpen) : tf('Allen {*} Anmeldungen mit zugesagtem Platz ohne Zugang jetzt die Zugangs-Mail schicken (Benutzername + Link zum Passwort-Festlegen)?', list.accessOpen))) return;
           e.target.disabled = true;
           try { const x = await api('orga/anmeldung/zugang-alle', {}); toast(x.sent + ' verschickt' + (x.queued > x.sent ? T(' – der Rest folgt automatisch in Portionen.') : '.'), 7000); await loadList(true); } catch (err) { toast(err.message, 6000); } finally { e.target.disabled = false; }
         } }, T('Zugang an alle schicken')), list.mailReady ? null : el('span', { class: 'help', text: T(' Erst den E-Mail-Versand einrichten – oder je Anmeldung „Zugang schicken“ (zeigt Links zum Weitergeben).') })) : null),
