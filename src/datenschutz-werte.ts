@@ -20,10 +20,11 @@ const MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 /** Einstellungen der Instanz, die der Text braucht – in einer Abfrage. */
 async function instance(env: Env) {
-  const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('mail', 'archive_delete_months', 'audit_days')").all<{ key: string; value: string }>();
+  const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('mail', 'archive_delete_months', 'audit_days', 'finanz_aufbewahrung')").all<{ key: string; value: string }>();
   const get = (k: string) => results.find(r => r.key === k)?.value;
   const months = Number(get('archive_delete_months') || 0), days = Number(get('audit_days') ? JSON.parse(get('audit_days')!) : 365);
-  return { mail: isDemo(env) ? DEMO_MAIL : parseCfg(get('mail')), archiveMonths: Number.isInteger(months) && months > 0 ? months : 0, auditDays: [90, 180, 365, 730].includes(days) ? days : 365 };
+  let ret = 0; try { ret = Number(JSON.parse(get('finanz_aufbewahrung') || '{}').years); } catch { /* keine Frist */ }
+  return { retention: Number.isInteger(ret) && ret >= 1 && ret <= 30 ? ret : 0, mail: isDemo(env) ? DEMO_MAIL : parseCfg(get('mail')), archiveMonths: Number.isInteger(months) && months > 0 ? months : 0, auditDays: [90, 180, 365, 730].includes(days) ? days : 365 };
 }
 
 export async function privacyValues(env: Env, con: ConRow, s: RegSettings, L: Lang): Promise<Record<string, string>> {
@@ -51,7 +52,7 @@ export async function privacyValues(env: Env, con: ConRow, s: RegSettings, L: La
     'Tarif sensibel': tariffs.length ? T(' und der gewählte Tarif') : '',
     // Rechnungen (Modul „Rechnungen“ an): Rechnungsadresse und ausgestellte Rechnung; Aufbewahrung
     'Angaben Rechnung': invoicing ? T('auf Wunsch für eine Rechnung: Name, Firma oder Verein, Anschrift, USt-IdNr. und deine Referenz; dazu die ausgestellte Rechnung (Nummer, Datum, Positionen, Beträge, Empfänger)') : '',
-    'Aufbewahrung Rechnungen': invoicing ? T('Rechnungen (Nummer, Datum, Beträge, Name und Anschrift des Empfängers) bewahren wir auf, solange das Gesetz es verlangt (in Deutschland meist 8 bis 10 Jahre). Die Rechnungsadresse in deiner Anmeldung löschen wir wie die übrigen Anmeldedaten nach der Con; die ausgestellte Rechnung bleibt für die Aufbewahrungsfrist erhalten und kann nicht geändert werden.') : '',
+    'Aufbewahrung Rechnungen': invoicing ? (inst.retention ? T('Rechnungen (Nummer, Datum, Beträge, Name und Anschrift des Empfängers) bewahren wir {*} Jahre auf (gerechnet ab dem Ende des Kalenderjahres, in dem sie ausgestellt wurden) und löschen sie danach automatisch. Die Rechnungsadresse in deiner Anmeldung löschen wir wie die übrigen Anmeldedaten nach der Con; die ausgestellte Rechnung bleibt für die Aufbewahrungsfrist erhalten und kann nicht geändert werden.', inst.retention) : T('Rechnungen (Nummer, Datum, Beträge, Name und Anschrift des Empfängers) bewahren wir auf, solange das Gesetz es verlangt (in Deutschland meist 8 bis 10 Jahre). Die Rechnungsadresse in deiner Anmeldung löschen wir wie die übrigen Anmeldedaten nach der Con; die ausgestellte Rechnung bleibt für die Aufbewahrungsfrist erhalten und kann nicht geändert werden.')) : '',
     'Angaben Mitkochen': cook ? T(', ob du mitkochst und was bzw. was du mitbestellst') : '',
     'Hinweis Mitkochen': cook ? ' ' + T('Wer bei einer Mahlzeit mitkocht und was, steht für alle auf der Pinnwand; Bestellwünsche mit Namen sieht nur die Orga.') : '',
     'Angaben Pinnwand-Name': nick ? T('ein Nickname – er ist dein Name auf der Pinnwand; Vor- und Nachname werden dort nicht abgefragt')

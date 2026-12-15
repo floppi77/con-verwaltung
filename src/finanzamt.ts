@@ -28,7 +28,11 @@ export interface Report {
 const all = async <T>(env: Env, sql: string, ...b: unknown[]) => (await env.DB.prepare(sql).bind(...b).all<T>()).results;
 
 /** Gruppen für die Auswahl: jede Con, zu der es Zahlungsunterlagen oder Rechnungen gibt (auch gelöschte), mit Summen. */
-export async function financeGroups(env: Env) {
+export async function financeOverview(env: Env) {
+  const years = await retentionYears(env);
+  return json({ groups: await financeGroups(env), retention: { years, due: await retentionDue(env, years) } });
+}
+async function financeGroups(env: Env) {
   const pay = await all<{ conId: string; conName: string; count: number; sum: number; toMs: number }>(env, 'SELECT con_id AS conId, con_name AS conName, COUNT(*) AS count, SUM(amount) AS sum, MAX(paid_ms) AS toMs FROM payment_records GROUP BY con_id');
   const inv = await all<{ conId: string; conName: string; count: number; sum: number; toMs: number }>(env, "SELECT con_id AS conId, con_name AS conName, COUNT(*) AS count, SUM(total) AS sum, MAX(issued_ms) AS toMs FROM invoices GROUP BY con_id");
   const live = await all<{ conId: string; conName: string; count: number; sum: number; toMs: number }>(env, "SELECT c.id AS conId, c.name AS conName, COUNT(*) AS count, SUM(COALESCE(g.paid_amount, g.amount_override, g.amount)) AS sum, MAX(g.paid_ms) AS toMs FROM registrations g JOIN cons c ON c.id = g.con_id WHERE g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0 GROUP BY c.id");
@@ -41,6 +45,43 @@ export async function financeGroups(env: Env) {
   const exist = new Set((await all<{ id: string }>(env, 'SELECT id FROM cons')).map(c => c.id));
   for (const g of m.values()) g.exists = exist.has(g.conId);
   return [...m.values()].sort((a, b) => b.toMs - a.toMs);
+}
+
+/* ---------- Aufbewahrungsfrist: automatisch löschen, wenn eine Frist eingetragen ist ---------- */
+const RET_KEY = 'finanz_aufbewahrung';
+/** Frist in Jahren (0 = nie automatisch löschen). */
+export async function retentionYears(env: Env): Promise<number> {
+  const r = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(RET_KEY).first<{ value: string }>();
+  try { const y = Number(JSON.parse(r?.value || '{}').years); return Number.isInteger(y) && y >= 1 && y <= 30 ? y : 0; } catch { return 0; }
+}
+/** Die Frist läuft zum Ende des Kalenderjahres ab: Was im Jahr J ausgestellt bzw. bezahlt wurde, darf nach Ende von J + Frist weg. Liefert das erste Jahr, das noch bleibt. */
+const keepFromYear = (years: number, nowMs = Date.now()) => Number(zonedParts(nowMs, 'Europe/Berlin').date.slice(0, 4)) - years;
+const YEAR_PAY = "CAST(strftime('%Y', COALESCE(refund_ms, paid_ms) / 1000, 'unixepoch', '+1 hour') AS INTEGER)"; // Zeitzone: Mitteleuropa genügt für die Jahresgrenze
+/** Wie viel wäre bei dieser Frist jetzt fällig? */
+export async function retentionDue(env: Env, years: number) {
+  if (!years) return { invoices: 0, payments: 0, keepFrom: 0 };
+  const from = keepFromYear(years);
+  const i = await env.DB.prepare('SELECT COUNT(*) AS n FROM invoices WHERE year < ?').bind(from).first<{ n: number }>();
+  const p = await env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_records WHERE ${YEAR_PAY} < ?`).bind(from).first<{ n: number }>();
+  return { invoices: i?.n ?? 0, payments: p?.n ?? 0, keepFrom: from };
+}
+/** Zeitgesteuert: abgelaufene Rechnungen und Zahlungsunterlagen löschen – nur, wenn eine Frist eingetragen ist. Rückgabe: wie viele. */
+export async function retentionSweep(env: Env, nowMs = Date.now()) {
+  const years = await retentionYears(env);
+  if (!years) return { invoices: 0, payments: 0 };
+  const from = keepFromYear(years, nowMs);
+  const [i, p] = await env.DB.batch([
+    env.DB.prepare('DELETE FROM invoices WHERE year < ?').bind(from),
+    env.DB.prepare(`DELETE FROM payment_records WHERE ${YEAR_PAY} < ?`).bind(from)]);
+  return { invoices: i.meta.changes ?? 0, payments: p.meta.changes ?? 0 };
+}
+export async function financeRetention(env: Env, years: unknown, checkOnly = false) {
+  const y = years === '' || years === null || years === undefined ? 0 : Number(years);
+  if (!Number.isInteger(y) || y < 0 || y > 30) throw new ApiError(400, 'Bitte eine ganze Zahl von 1 bis 30 Jahren eintragen – oder leer lassen, um nie automatisch zu löschen.');
+  if (checkOnly) return json({ ok: true, years: y, due: await retentionDue(env, y) }); // nur zeigen, was bei dieser Frist sofort fällig wäre
+  if (y) await env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(RET_KEY, JSON.stringify({ years: y })).run();
+  else await env.DB.prepare('DELETE FROM settings WHERE key = ?').bind(RET_KEY).run();
+  return json({ ok: true, years: y, due: await retentionDue(env, y) });
 }
 
 /** Alle Zahlen einer Con zusammentragen. */

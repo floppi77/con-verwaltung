@@ -283,3 +283,18 @@ Termine werden dabei geleert. Personendaten werden nie übernommen.
 8. Kennzahlen: bleiben **bis der Admin sie einzeln löscht**; Tisch-Kennzahlen nur mit Pinnwand und Tischen; zusätzlich verschiedene Spielende je Spiel.
 9. QR-Codes für Tische: geprüft – nur mit Tischliste sinnvoll, darum zusammen mit der Raumübersicht (0.54).
 10. Löschfristen: bei automatischem Löschen **automatisch im Datenschutztext** (0.49).
+
+## Vorgemerkt: E-Rechnung (nicht gebaut, nur falls sie Pflicht wird)
+
+Das Modul „Rechnungen“ erzeugt PDF-Rechnungen, keine E-Rechnungen (strukturierte Daten). Beschluss vom 15.12.2026: **nicht bauen**, nur vormerken für den Fall, dass die Pflicht die Nutzer betrifft.
+
+**Stand der Pflicht (nach unserem Kenntnisstand, vor dem Bauen neu prüfen):** Seit 2025 müssen Unternehmen E-Rechnungen empfangen können. Ausstellen müssen sie im Inland zwischen Unternehmen (B2B) bei Vorjahresumsatz über 800.000 € ab 1.1.2027 und alle ab 1.1.2028. Ausgenommen sind nach unserem Stand Rechnungen an Privatpersonen, Kleinbeträge bis 250 € und Kleinunternehmer. Ein Verein, der nur an Teilnehmende (Privatpersonen) abrechnet oder unter die Kleinunternehmerregelung fällt, ist daher meist nicht betroffen.
+
+**Wenn es kommt – Aufwand und Stolperstellen:**
+- **XRechnung** (XML nach EN 16931, Syntax UBL oder CII) als zweite Datei neben dem PDF ist machbar: reiner Text, mit dem vorhandenen Schnappschuss der Rechnung (`Snapshot`) als Quelle. Das XML zählt rechtlich als die Rechnung, das PDF als Darstellung – beide müssen übereinstimmen.
+- **Zusatzfelder:** Käuferreferenz bzw. Leitweg-ID (BT-10, bei Behörden Pflicht), elektronische Adressen von Aussteller und Empfänger (BT-34/BT-49), Kontakt des Ausstellers, Steuerkategorie je Zeile (z. B. „E“ steuerfrei, „S“ mit Satz) samt Befreiungsgrund, Zahlungsart und Fälligkeit.
+- **Stornorechnung** wird in der E-Rechnung eine Gutschrift (Typ 381) mit positiven Beträgen; die Rundung muss EN 16931 entsprechen (je Zeile und je Steuersatz).
+- **ZUGFeRD/Factur-X** (PDF mit eingebettetem XML) geht mit dem vorhandenen PDF-Schreiber (`src/pdf.ts`, nicht eingebettete Standardschriften) nicht: Es braucht PDF/A-3 mit eingebetteten Schriften, Farbprofil (Output Intent) und XMP. Erst dafür müsste der PDF-Schreiber deutlich erweitert werden.
+- **Prüfen:** Ohne Validator keine Gewissheit. Der KoSIT-Validator (Prüftool mit XRechnung-Konfiguration) ist ein Download und braucht die Erlaubnis des Nutzers; die Rechnungen sind erst nach bestandener Prüfung brauchbar.
+- **Aufbewahrung:** Die E-Rechnung (XML) ist als Original aufzubewahren – dann gehört sie in den Finanzamt-Export und in die Aufbewahrungsfrist (`finanz_aufbewahrung`).
+- **Digitale Signatur:** Für E-Rechnungen nicht nötig; die vorhandene PDF-Signatur und die Echtheitsprüfung bleiben als Schutz vor Änderung der Kontoverbindung sinnvoll.

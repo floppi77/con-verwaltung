@@ -4,6 +4,7 @@ import { env as rawEnv, exports } from 'cloudflare:workers';
 import type { Env } from '../src/env';
 import { expect, it } from 'vitest';
 import { demoReset } from '../src/demo/demo';
+import { retentionSweep } from '../src/finanzamt';
 
 const env = rawEnv as unknown as Env, E = env as any;
 const call = async (path: string, body?: unknown, o: { token?: string } = {}) => {
@@ -87,6 +88,36 @@ it('Finanzamt-Export: Zahlen, Rückzahlung, Rechnungen mit Steuer und Storno, nu
   expect(y.invoices).toHaveLength(3);
   expect((await call('admin/finanzamt/rechnung', { id: y.invoices[1].id }, T)).status).toBe(200);
   expect((await call('admin/finanzamt', { conId: 'unbekannt' }, T)).status).toBe(404);
+
+  // Aufbewahrungsfrist: ohne Eintrag wird nie gelöscht; mit Eintrag erst, wenn das Jahr + Frist vorbei ist (zum Jahresende)
+  const ov0 = (await call('admin/finanzamt', undefined, T)).data.retention;
+  expect(ov0).toMatchObject({ years: 0, due: { invoices: 0, payments: 0 } });
+  expect((await call('admin/finanzamt/aufbewahrung', { years: 0 })).status).toBe(401);
+  expect((await call('admin/finanzamt/aufbewahrung', { years: 31 }, T)).status).toBe(400);
+  expect((await call('admin/finanzamt/aufbewahrung', { years: 'abc' }, T)).status).toBe(400);
+  expect((await call('admin/finanzamt/aufbewahrung', { years: 1.5 }, T)).status).toBe(400);
+  expect(await retentionSweep(env)).toEqual({ invoices: 0, payments: 0 });
+  // Alte Daten vortäuschen: eine Rechnung und eine Zahlungsunterlage aus 2015 (Rechnungsjahr 2015), eine aus dem Vorjahr
+  const yr = Number(day(0).slice(0, 4));
+  await DB().prepare("UPDATE invoices SET year = 2015 WHERE id = ?").bind(x.invoices[0].id).run();
+  await DB().prepare("UPDATE invoices SET year = ? WHERE id = ?").bind(yr - 1, x.invoices[1].id).run();
+  await DB().prepare("INSERT INTO payment_records (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms) VALUES ('alt1', 'alte-con', 'Alt', 'AL-0001', 'Alt Gast', 1000, ?, NULL, NULL, 1)").bind(Date.UTC(2015, 5, 1)).run();
+  const chk = (await call('admin/finanzamt/aufbewahrung', { years: 10, check: true }, T)).data;
+  expect(chk.due).toMatchObject({ invoices: 1, payments: 1, keepFrom: yr - 10 }); // nur geprüft, nicht gespeichert
+  expect((await call('admin/finanzamt', undefined, T)).data.retention.years).toBe(0);
+  expect(await retentionSweep(env)).toEqual({ invoices: 0, payments: 0 });
+  expect((await call('admin/finanzamt/aufbewahrung', { years: 10 }, T)).data).toMatchObject({ ok: true, years: 10, due: { invoices: 1, payments: 1 } });
+  expect((await call('admin/finanzamt', undefined, T)).data.retention).toMatchObject({ years: 10 });
+  // 2015 + 10 Jahre: erst ab 2026 fällig (Ende 2025 ist die Frist vorbei) – heute (2026 oder später) also weg; das Vorjahr bleibt
+  expect(await retentionSweep(env)).toEqual({ invoices: 1, payments: 1 });
+  expect(await retentionSweep(env)).toEqual({ invoices: 0, payments: 0 });
+  expect((await DB().prepare('SELECT COUNT(*) AS n FROM invoices').first()).n).toBe(2);
+  // am Jahresende noch nicht: Frist 1 Jahr, Rechnung aus dem Vorjahr bleibt im laufenden Jahr, geht im nächsten
+  await call('admin/finanzamt/aufbewahrung', { years: 1 }, T);
+  expect(await retentionSweep(env)).toEqual({ invoices: 0, payments: 0 });
+  expect(await retentionSweep(env, Date.UTC(yr + 1, 0, 2))).toEqual({ invoices: 1, payments: 0 });
+  await call('admin/finanzamt/aufbewahrung', { years: '' }, T);
+  expect((await call('admin/finanzamt', undefined, T)).data.retention.years).toBe(0);
 });
 
 it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeichnet', async () => {
