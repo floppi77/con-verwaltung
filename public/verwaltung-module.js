@@ -1,5 +1,6 @@
 // Con › Module: was diese Con nutzt. Je Modul ein Schalter mit kurzer Beschreibung, geordnet nach Bereichen.
 // Server: src/modulkatalog.ts (Katalog, Abhängigkeiten), src/modulverwaltung.ts (lesen, speichern – nur Admins).
+import { T, tf } from './verwaltung-i18n.js';
 export function moduleSection(k) {
   const { el, api, toast, help } = k;
   let st = null, err = '', saving = false;
@@ -9,7 +10,7 @@ export function moduleSection(k) {
     try { st = await api('orga/module'); } catch (e) { err = e.message; }
     k.render();
   }
-  const titleOf = id => (st.catalog.find(m => m.id === id) || {}).title || id;
+  const titleOf = id => T((st.catalog.find(m => m.id === id) || {}).title || id);
   const byId = id => st.catalog.find(m => m.id === id);
   /** Ausschalten: alle eingeschalteten Module, die (auch über Umwege) dieses brauchen – deren Schalter gehen mit aus. */
   function dependents(id, choice) {
@@ -38,7 +39,7 @@ export function moduleSection(k) {
     saving = true; k.render();
     try {
       st = await api('orga/module', { modules: changes });
-      toast(msg || 'Gespeichert.');
+      toast(msg || T('Gespeichert.'));
       await k.reload(); // Verwaltung neu: Bereiche ein- bzw. ausblenden
     } catch (e) { toast(e.message, 7000); }
     saving = false; k.render();
@@ -47,51 +48,51 @@ export function moduleSection(k) {
     const changes = { [m.id]: on };
     if (!on) {
       const dep = dependents(m.id, st.choice);
-      if (dep.length && !confirm('„' + m.title + '“ ausschalten?\n\nDamit gehen auch aus: ' + dep.map(titleOf).join(', ') + '.\n\nDaten bleiben erhalten – nach dem Einschalten ist alles wieder da.')) { k.render(); return; }
+      if (dep.length && !confirm(tf('„{*}“ ausschalten?\n\nDamit gehen auch aus: {*}.\n\nDaten bleiben erhalten – nach dem Einschalten ist alles wieder da.', T(m.title), dep.map(titleOf).join(', ')))) { k.render(); return; }
       dep.forEach(d => { changes[d] = false; });
-      save(changes, '„' + m.title + '“ ausgeschaltet' + (dep.length ? ', dazu ' + dep.map(titleOf).join(', ') : '') + '.');
+      save(changes, tf('„{*}“ ausgeschaltet{*}.', T(m.title), dep.length ? tf(', dazu {*}', dep.map(titleOf).join(', ')) : ''));
     } else {
       const req = requirements(m.id, st.choice);
-      if (req.length && !confirm('„' + m.title + '“ einschalten?\n\nDafür wird auch eingeschaltet: ' + req.map(titleOf).join(', ') + '.')) { k.render(); return; }
+      if (req.length && !confirm(tf('„{*}“ einschalten?\n\nDafür wird auch eingeschaltet: {*}.', T(m.title), req.map(titleOf).join(', ')))) { k.render(); return; }
       req.forEach(d => { changes[d] = true; });
-      save(changes, '„' + m.title + '“ eingeschaltet' + (req.length ? ', dazu ' + req.map(titleOf).join(', ') : '') + '.');
+      save(changes, tf('„{*}“ eingeschaltet{*}.', T(m.title), req.length ? tf(', dazu {*}', req.map(titleOf).join(', ')) : ''));
     }
   }
   const only = ids => () => Object.fromEntries(st.catalog.map(m => [m.id, ids.includes(m.id)]));
   const PRESETS = [
-    ['Alles', () => Object.fromEntries(st.catalog.map(m => [m.id, true]))],
-    ['Nur Pinnwand', only(['pinnwand', 'raeume', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'programm', 'meinplan', 'schnellauswahl', 'essen', 'protokoll'])],
-    ['Schlank: nur Spieltische', only(['pinnwand', 'chat', 'protokoll'])],
-    ['Nur Anmeldung', () => Object.fromEntries(st.catalog.map(m => [m.id, ['anmeldung', 'zimmer', 'zahlung', 'einladungen', 'rundmail', 'essen', 'protokoll'].includes(m.id)]))],
+    [T('Alles'), () => Object.fromEntries(st.catalog.map(m => [m.id, true]))],
+    [T('Nur Pinnwand'), only(['pinnwand', 'raeume', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'programm', 'meinplan', 'schnellauswahl', 'essen', 'protokoll'])],
+    [T('Schlank: nur Spieltische'), only(['pinnwand', 'chat', 'protokoll'])],
+    [T('Nur Anmeldung'), () => Object.fromEntries(st.catalog.map(m => [m.id, ['anmeldung', 'zimmer', 'zahlung', 'einladungen', 'rundmail', 'essen', 'protokoll'].includes(m.id)]))],
   ];
 
   function row(m) {
     const on = st.choice[m.id], active = st.active[m.id];
-    const blockers = [...m.needs.filter(n => !st.active[n]), ...(m.needsAny && !m.needsAny.some(n => st.active[n]) ? [m.needsAny.map(titleOf).join(' oder ')] : [])];
-    const needs = [...m.needs.map(titleOf), ...(m.needsAny ? [m.needsAny.map(titleOf).join(' oder ')] : [])];
-    const i = el('input', { type: 'checkbox', role: 'switch', 'aria-label': m.title, checked: on ? true : null, disabled: !st.canEdit || saving ? true : null,
+    const blockers = [...m.needs.filter(n => !st.active[n]), ...(m.needsAny && !m.needsAny.some(n => st.active[n]) ? [m.needsAny.map(titleOf).join(' ' + T('oder') + ' ')] : [])];
+    const needs = [...m.needs.map(titleOf), ...(m.needsAny ? [m.needsAny.map(titleOf).join(' ' + T('oder') + ' ')] : [])];
+    const i = el('input', { type: 'checkbox', role: 'switch', 'aria-label': T(m.title), checked: on ? true : null, disabled: !st.canEdit || saving ? true : null,
       onchange: e => toggle(m, e.target.checked) });
     return el('label', { class: 'switch mod-row' + (on && !active ? ' mod-blocked' : '') },
       el('span', null,
-        el('b', null, el('span', { class: 'mod-ic', 'aria-hidden': 'true', text: m.ic }), m.title,
-          on && !active ? el('span', { class: 'badge', text: 'aus, weil ' + blockers.map(b => titleOf(b)).join(', ') + ' aus ist' }) : null),
-        el('small', { text: m.desc }),
-        needs.length ? el('small', { class: 'mod-needs', text: 'Braucht: ' + needs.join(', ') }) : null),
+        el('b', null, el('span', { class: 'mod-ic', 'aria-hidden': 'true', text: m.ic }), T(m.title),
+          on && !active ? el('span', { class: 'badge', text: tf('aus, weil {*} aus ist', blockers.map(b => titleOf(b)).join(', ')) }) : null),
+        el('small', { text: T(m.desc) }),
+        needs.length ? el('small', { class: 'mod-needs', text: tf('Braucht: {*}', needs.join(', ')) }) : null),
       i);
   }
 
   function render() {
-    if (!st) { if (err) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('button', { class: 'btn btn-ghost', type: 'button', onclick: load }, 'Neu laden')); load(); return el('p', { class: 'help', text: 'Lädt …' }); }
+    if (!st) { if (err) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('button', { class: 'btn btn-ghost', type: 'button', onclick: load }, T('Neu laden'))); load(); return el('p', { class: 'help', text: T('Lädt …') }); }
     const areas = [...new Set(st.catalog.map(m => m.area))];
     return el('div', { class: 'vw-sec' },
-      help('Wähle, was diese Con nutzt. Ausgeschaltete Module verschwinden aus Verwaltung, Pinnwand und Anmeldung, ihre Adressen antworten nicht mehr. Daten bleiben erhalten – nach dem Einschalten ist alles wieder da. Mindestens „Pinnwand“ oder „Anmeldung“ bleibt an.'),
-      st.canEdit ? null : el('div', { class: 'banner', role: 'note', text: 'Module schaltet nur ein Admin um. Du siehst hier, was diese Con nutzt.' }),
-      st.canEdit ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Schnell wählen' }),
+      help(T('Wähle, was diese Con nutzt. Ausgeschaltete Module verschwinden aus Verwaltung, Pinnwand und Anmeldung, ihre Adressen antworten nicht mehr. Daten bleiben erhalten – nach dem Einschalten ist alles wieder da. Mindestens „Pinnwand“ oder „Anmeldung“ bleibt an.')),
+      st.canEdit ? null : el('div', { class: 'banner', role: 'note', text: T('Module schaltet nur ein Admin um. Du siehst hier, was diese Con nutzt.') }),
+      st.canEdit ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Schnell wählen') }),
         el('div', { class: 'actions' }, PRESETS.map(([t, f]) => el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: saving ? true : null,
-          onclick: () => { if (confirm('„' + t + '“ übernehmen? Alle Schalter werden entsprechend gesetzt. Daten bleiben erhalten.')) save(f(), '„' + t + '“ übernommen.'); } }, t))),
-        help('„Nur Pinnwand“: ohne Anmeldung, Zimmer, Konten, Einladungen, Rundmail, Kochen. „Schlank“: Spieltische mit Tisch-Chat, sonst nichts – für kleine Spieletreffen. „Nur Anmeldung“: ohne Pinnwand und alles, was sie braucht.')) : null,
-      areas.map(a => el('div', { class: 'card vw-sec' }, el('h3', { text: a }), st.catalog.filter(m => m.area === a).map(row))));
+          onclick: () => { if (confirm(tf('„{*}“ übernehmen? Alle Schalter werden entsprechend gesetzt. Daten bleiben erhalten.', t))) save(f(), tf('„{*}“ übernommen.', t)); } }, t))),
+        help(T('„Nur Pinnwand“: ohne Anmeldung, Zimmer, Konten, Einladungen, Rundmail, Kochen. „Schlank“: Spieltische mit Tisch-Chat, sonst nichts – für kleine Spieletreffen. „Nur Anmeldung“: ohne Pinnwand und alles, was sie braucht.'))) : null,
+      areas.map(a => el('div', { class: 'card vw-sec' }, el('h3', { text: T(a) }), st.catalog.filter(m => m.area === a).map(row))));
   }
 
-  return { id: 'module', group: 'con', ic: '🧩', title: 'Module', sub: 'Was diese Con nutzt: Pinnwand, Anmeldung, Essen …', render, refresh: () => { st = null; } };
+  return { id: 'module', group: 'con', ic: '🧩', title: T('Module'), sub: T('Was diese Con nutzt: Pinnwand, Anmeldung, Essen …'), render, refresh: () => { st = null; } };
 }

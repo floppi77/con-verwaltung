@@ -2,6 +2,7 @@
 // bleiben stehen. Admins melden sich darin neu an (auch mit Zwei-Faktor-Code), danach wiederholt die Seite genau diesen
 // Speichervorgang einmal. Orga-Links haben kein Passwort: Hinweis, den Link neu zu öffnen, dann „Nochmal versuchen“.
 // Genutzt von app.js (Startseite) und verwaltung.js (api, apiUpload, rootApi).
+import { T } from './verwaltung-i18n.js';
 
 let open = null; // laufendes Fenster: mehrere gleichzeitige 401 teilen sich eines
 
@@ -29,36 +30,36 @@ export function sessionExpired(kind) {
       let user = ''; try { user = localStorage.getItem('cv.adminUser') || ''; } catch { /* privat */ }
       const u = h('input', { type: 'text', id: 'rl-user', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: '32', value: user });
       const pw = h('input', { type: 'password', id: 'rl-pw', autocomplete: 'current-password', required: true });
-      const code = h('input', { type: 'text', id: 'rl-code', autocomplete: 'one-time-code', maxlength: '30', placeholder: '6 Ziffern' });
-      const codeF = h('div', { class: 'f', hidden: true }, h('label', { for: 'rl-code', text: 'Code aus der Authenticator-App' }), code);
-      const go = h('button', { class: 'btn btn-primary', type: 'submit', text: 'Anmelden und speichern' });
+      const code = h('input', { type: 'text', id: 'rl-code', autocomplete: 'one-time-code', maxlength: '30', placeholder: T('6 Ziffern') });
+      const codeF = h('div', { class: 'f', hidden: true }, h('label', { for: 'rl-code', text: T('Code aus der Authenticator-App') }), code);
+      const go = h('button', { class: 'btn btn-primary', type: 'submit', text: T('Anmelden und speichern') });
       body = h('form', { class: 'card', novalidate: true, onsubmit: async ev => {
         ev.preventDefault(); err.textContent = ''; go.disabled = true;
         try {
           const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ username: u.value.trim() || undefined, password: pw.value, code: code.value.trim() || undefined }) });
           const r = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(r.error || 'Anmelden hat nicht geklappt.');
+          if (!res.ok) throw new Error(r.error || T('Anmelden hat nicht geklappt.'));
           if (r.need2fa) { codeF.hidden = false; code.focus(); return; }
           try { localStorage.setItem('cv.adminToken', r.token); localStorage.setItem('cv.adminUser', r.username || ''); } catch { /* privat */ }
           done(true);
-        } catch (e) { err.textContent = e.message === 'Failed to fetch' ? 'Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.' : e.message; }
+        } catch (e) { err.textContent = e.message === 'Failed to fetch' ? T('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.') : e.message; }
         finally { go.disabled = false; }
       } },
-        h('h2', { id: 'rl-h', style: 'margin:0', text: 'Anmeldung abgelaufen' }),
-        h('p', { class: 'help', text: 'Deine Eingaben sind noch da. Melde dich neu an – danach wird gleich gespeichert.' }),
+        h('h2', { id: 'rl-h', style: 'margin:0', text: T('Anmeldung abgelaufen') }),
+        h('p', { class: 'help', text: T('Deine Eingaben sind noch da. Melde dich neu an – danach wird gleich gespeichert.') }),
         err,
-        h('div', { class: 'f' }, h('label', { for: 'rl-user', text: 'Benutzername' }), u),
-        h('div', { class: 'f' }, h('label', { for: 'rl-pw', text: 'Passwort' }), pw),
+        h('div', { class: 'f' }, h('label', { for: 'rl-user', text: T('Benutzername') }), u),
+        h('div', { class: 'f' }, h('label', { for: 'rl-pw', text: T('Passwort') }), pw),
         codeF,
-        h('div', { class: 'row' }, h('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => done(false) }), go));
+        h('div', { class: 'row' }, h('button', { class: 'btn btn-ghost', type: 'button', text: T('Abbrechen'), onclick: () => done(false) }), go));
       setTimeout(() => (u.value ? pw : u).focus(), 0);
     } else {
       body = h('div', { class: 'card' },
-        h('h2', { id: 'rl-h', style: 'margin:0', text: 'Orga-Zugang abgelaufen' }),
-        h('p', { class: 'help', text: 'Deine Eingaben sind noch da. Öffne deinen Orga-Link noch einmal – am besten in einem neuen Tab – und tippe dann hier auf „Nochmal versuchen“.' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => done(false) }),
-          h('button', { class: 'btn btn-primary', type: 'button', text: 'Nochmal versuchen', onclick: () => done(true) })));
+        h('h2', { id: 'rl-h', style: 'margin:0', text: T('Orga-Zugang abgelaufen') }),
+        h('p', { class: 'help', text: T('Deine Eingaben sind noch da. Öffne deinen Orga-Link noch einmal – am besten in einem neuen Tab – und tippe dann hier auf „Nochmal versuchen“.') }),
+        h('div', { class: 'row' }, h('button', { class: 'btn btn-ghost', type: 'button', text: T('Abbrechen'), onclick: () => done(false) }),
+          h('button', { class: 'btn btn-primary', type: 'button', text: T('Nochmal versuchen'), onclick: () => done(true) })));
     }
     const dlg = h('dialog', { class: 'relogin', 'aria-labelledby': 'rl-h' }, body);
     dlg.addEventListener('cancel', ev => { ev.preventDefault(); done(false); });

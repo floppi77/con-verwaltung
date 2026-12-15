@@ -2,11 +2,12 @@
 // Eine Skizze sind Daten in Metern: Raumform und -maße, Tische (mit Plätzen → Stühle), Rechtecke mit Text, Türen, Fenster, Texte.
 // Daraus zeichnet dieser Code das Bild (Canvas) – im Editor zum Bearbeiten und beim Speichern als WebP für die Pinnwand.
 // Server: src/module/pinnwand/raumplan.ts (cleanSketch prüft dieselben Felder).
+import { T } from './verwaltung-i18n.js';
 
 /** Rand um den Raum (Meter): Platz für Wände, Türen und Fenster außen. */
 export const MARGIN = 0.6;
 
-export const ROOM_SHAPES = [['rect', 'Rechteck'], ['square', 'Quadrat'], ['round', 'Rund'], ['oval', 'Oval'], ['L', 'L-Form'], ['trap', 'Trapez'], ['tri', 'Dreieck']];
+export const ROOM_SHAPES = [['rect', T('Rechteck')], ['square', T('Quadrat')], ['round', T('Rund')], ['oval', T('Oval')], ['L', T('L-Form')], ['trap', T('Trapez')], ['tri', T('Dreieck')]];
 export const CORNERS = [['ne', 'oben rechts'], ['nw', 'oben links'], ['se', 'unten rechts'], ['sw', 'unten links']];
 
 const C = { floor: '#f7f2e8', wall: '#3d3a36', table: '#c9a273', tableLine: '#7d5f3a', chair: '#8ea3ba', chairLine: '#5d7187',
@@ -48,9 +49,9 @@ function label(g, txt, cx, cy, w, h, s, vertical, maxM = 0.45, bold = true) {
   if (!txt) return;
   const room = vertical ? [h, w] : [w, h];
   let size = Math.min(maxM * s, room[1] * s * 0.7);
-  g.font = (bold ? '700 ' : '600 ') + size + 'px system-ui, sans-serif';
+  g.font = (bold ? '700 ' : '600 ') + size + 'px system-ui, sans-serif'; // i18n-ok: Schriftangabe
   const tw = g.measureText(txt).width;
-  if (tw > room[0] * s * 0.92) { size *= room[0] * s * 0.92 / tw; g.font = (bold ? '700 ' : '600 ') + size + 'px system-ui, sans-serif'; }
+  if (tw > room[0] * s * 0.92) { size *= room[0] * s * 0.92 / tw; g.font = (bold ? '700 ' : '600 ') + size + 'px system-ui, sans-serif'; } // i18n-ok: Schriftangabe
   g.save(); g.translate(cx, cy); if (vertical) g.rotate(-Math.PI / 2);
   g.fillStyle = C.text; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 0, 0); g.restore();
 }
@@ -154,6 +155,6 @@ export async function sketchBlob(sk, names) {
   const blob = (type, q) => new Promise(r => c.toBlob(r, type, q));
   let b = await blob('image/webp', 0.86);
   if (!b || b.type !== 'image/webp') b = await blob('image/jpeg', 0.88); // Safari: kein WebP
-  if (!b) throw new Error('Das Bild der Skizze ließ sich nicht erzeugen.');
+  if (!b) throw new Error(T('Das Bild der Skizze ließ sich nicht erzeugen.'));
   return { blob: b, w, h };
 }

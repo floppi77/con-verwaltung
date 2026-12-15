@@ -1,12 +1,13 @@
 // Tabellen lesen und schreiben, ohne fremde Bibliothek: CSV (Komma, Semikolon oder Tab) und Excel (.xlsx, erstes Blatt).
 // Gebraucht von „Von Hand einladen“ (Adressen aus einer Datei übernehmen, Vorlage herunterladen).
 // .xlsx ist ein ZIP mit XML-Dateien: Lesen entpackt mit DecompressionStream, Schreiben legt die Dateien unkomprimiert ab.
+import { T } from './verwaltung-i18n.js';
 
 /** Datei → Zeilen (Array von Zellen-Texten). Wirft eine verständliche Meldung bei unbekanntem Format. */
 export async function readTable(file) {
   const name = (file.name || '').toLowerCase(), buf = new Uint8Array(await file.arrayBuffer());
   if (buf[0] === 0x50 && buf[1] === 0x4b) return readXlsx(buf); // „PK“ = ZIP = .xlsx
-  if (name.endsWith('.xls') || (buf[0] === 0xd0 && buf[1] === 0xcf)) throw new Error('Alte Excel-Dateien (.xls) kann die Seite nicht lesen – bitte in Excel als .xlsx oder CSV speichern.');
+  if (name.endsWith('.xls') || (buf[0] === 0xd0 && buf[1] === 0xcf)) throw new Error(T('Alte Excel-Dateien (.xls) kann die Seite nicht lesen – bitte in Excel als .xlsx oder CSV speichern.'));
   let text = new TextDecoder('utf-8').decode(buf);
   if (text.includes('�')) text = new TextDecoder('windows-1252').decode(buf); // CSV aus deutschem Excel
   return parseCsv(text.replace(/^﻿/, ''));
@@ -36,7 +37,7 @@ async function unzip(buf) {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), files = new Map();
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error('Die Datei ist keine gültige Excel-Datei.');
+  if (eocd < 0) throw new Error(T('Die Datei ist keine gültige Excel-Datei.'));
   let p = dv.getUint32(eocd + 16, true);
   const n = dv.getUint16(eocd + 10, true), dec = new TextDecoder();
   for (let k = 0; k < n; k++) {
@@ -52,7 +53,7 @@ async function unzip(buf) {
     if (!f) return null;
     const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), raw = buf.subarray(start, start + f.size);
     if (f.method === 0) return dec.decode(raw);
-    if (f.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('Diese Excel-Datei kann der Browser nicht entpacken – bitte als CSV speichern.');
+    if (f.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error(T('Diese Excel-Datei kann der Browser nicht entpacken – bitte als CSV speichern.'));
     return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
   };
 }
@@ -61,7 +62,7 @@ async function readXlsx(buf) {
   const shared = await get('xl/sharedStrings.xml');
   const strings = shared ? [...xml(shared).getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
   const sheet = await get('xl/worksheets/sheet1.xml');
-  if (!sheet) throw new Error('In der Excel-Datei wurde kein Tabellenblatt gefunden.');
+  if (!sheet) throw new Error(T('In der Excel-Datei wurde kein Tabellenblatt gefunden.'));
   const col = ref => { let n = 0; for (const ch of ref.replace(/\d+$/, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
   const rows = [...xml(sheet).getElementsByTagName('row')].map(r => {
     const out = [];

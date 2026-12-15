@@ -31,7 +31,7 @@ function tokens(src) {
     if (c === '"' || c === "'") {
       let j = i + 1, v = '';
       while (j < src.length && src[j] !== c) { if (src[j] === '\\') { const n = src[j + 1]; v += n === 'n' ? '\n' : n === 't' ? '\t' : n === 'u' ? String.fromCharCode(parseInt(src.slice(j + 2, j + 6), 16)) : n; j += n === 'u' ? 6 : 2; } else { if (src[j] === '\n') break; v += src[j++]; } }
-      out.push({ t: 's', v, line }); last = 's'; i = j + 1; continue;
+      out.push({ t: 's', v, line, p: i, e: j + 1 }); last = 's'; i = j + 1; continue;
     }
     if (c === '`') { // Vorlage: ${…} wird {*}
       let j = i + 1, v = '', startLine = line, inner = [];
@@ -44,18 +44,18 @@ function tokens(src) {
         if (src[j] === '\n') line++;
         v += src[j++];
       }
-      out.push({ t: 's', v, line: startLine, tpl: true });
-      for (const x of inner) for (const tk of tokens(x)) if (tk.t === 's') out.push({ ...tk, line: startLine });
+      out.push({ t: 's', v, line: startLine, tpl: true, p: i, e: j + 1, inner });
+      for (const x of inner) for (const tk of tokens(x)) if (tk.t === 's') out.push({ ...tk, line: startLine, p: undefined, e: undefined, innerOf: true });
       last = 's'; i = j + 1; continue;
     }
     if (c === '/' && regexOk()) { let j = i + 1, cls = false; while (j < src.length && src[j] !== '\n') { if (src[j] === '\\') { j += 2; continue; } if (src[j] === '[') cls = true; else if (src[j] === ']') cls = false; else if (src[j] === '/' && !cls) break; j++; } j++; while (/[a-z]/.test(src[j] || '')) j++; i = j; last = 'r'; continue; }
     const w = src.slice(i).match(/^[A-Za-z_$][\w$]*/);
-    if (w) { out.push({ t: 'w', v: w[0], line }); last = w[0]; i += w[0].length; continue; }
+    if (w) { out.push({ t: 'w', v: w[0], line, p: i, e: i + w[0].length }); last = w[0]; i += w[0].length; continue; }
     const num = src.slice(i).match(/^\d[\d._a-fA-FxXn]*/);
-    if (num) { out.push({ t: 'n', v: num[0], line }); last = 'n'; i += num[0].length; continue; }
+    if (num) { out.push({ t: 'n', v: num[0], line, p: i, e: i + num[0].length }); last = 'n'; i += num[0].length; continue; }
     const op = src.slice(i).match(/^(=>|===|!==|==|!=|<=|>=|&&|\|\||\?\?|\?\.|\.\.\.|\+\+|--|[-+*/%=<>!&|^~?:;,.(){}[\]])/);
     const o = op ? op[0] : c;
-    out.push({ t: 'o', v: o, line }); last = o; i += o.length;
+    out.push({ t: 'o', v: o, line, p: i, e: i + o.length }); last = o; i += o.length;
   }
   return out;
 }
@@ -89,18 +89,18 @@ function units(src, file, loose) {
   for (let i = 0; i < tk.length; i++) {
     if (tk[i].t !== 's' || used.has(i)) continue;
     // Kette aus Operanden mit + auf gleicher Klammerebene
-    const parts = [], idx = [];
+    const parts = [], idx = [], ops = [];
     let j = i, ok = true;
     // Ein Operand vor dem Text („x + ' Tage'“)? Dann gehört er als {*} davor.
-    if (i >= 2 && tk[i - 1].v === '+' && tk[i - 2].t !== 's') parts.push('{*}');
+    if (i >= 2 && tk[i - 1].v === '+' && tk[i - 2].t !== 's') { parts.push('{*}'); ops.push({ s: false, lead: true, a: i - 2 }); }
     for (;;) {
       // Operand lesen
-      if (tk[j] && tk[j].t === 's' && (tk[j + 1]?.v === '+' || tk[j + 1]?.v !== '.' && tk[j + 1]?.v !== '[')) { parts.push(tk[j].v); idx.push(j); j++; }
+      if (tk[j] && tk[j].t === 's' && (tk[j + 1]?.v === '+' || tk[j + 1]?.v !== '.' && tk[j + 1]?.v !== '[')) { parts.push(tk[j].v); idx.push(j); ops.push({ s: true, a: j, b: j }); j++; }
       else {
         let d = 0, k = j;
         while (k < tk.length) { const v = tk[k].v; if (tk[k].t === 'o') { if (v in CLOSE) d++; else if (')]}'.includes(v)) { if (!d) break; d--; } else if (!d && (v === '+' || /^(,|;|\?|:|&&|\|\||\?\?|=>|===|!==|==|!=)$/.test(v))) break; } k++; }
         if (k === j) { ok = false; break; }
-        parts.push('{*}'); j = k;
+        parts.push('{*}'); ops.push({ s: false, a: j, b: k - 1 }); j = k;
       }
       if (tk[j] && tk[j].t === 'o' && tk[j].v === '+') { j++; continue; }
       break;
@@ -109,11 +109,11 @@ function units(src, file, loose) {
     const joined = parts.join('').replace(/(\{\*\}){2,}/g, '{*}');
     if (parts.length > 1 && idx.length && letters(joined.replace(/\{\*\}/g, ''))) {
       idx.forEach(x => used.add(x));
-      if (!/^[\w{}*\/.?=#:-]+$/.test(joined) && (uiText(joined.replace(/\{\*\}/g, ' x ')) || loose && ENK.has(joined.trim()))) res.push({ key: joined.trim(), line: tk[i].line, file, wrapped: inT(i) });
+      if (!/^[\w{}*\/.?=#:-]+$/.test(joined) && (uiText(joined.replace(/\{\*\}/g, ' x ')) || loose && ENK.has(joined.trim()))) res.push({ key: joined.trim(), line: tk[i].line, file, wrapped: inT(i), chain: ops, ui: uiText(joined.replace(/\{\*\}/g, ' x ')) });
       continue;
     }
     const cmpAdj = /^(===|!==|==|!=)$/.test(tk[i - 1]?.v || '') || /^(===|!==|==|!=)$/.test(tk[i + 1]?.v || '') || tk[i - 1]?.v === 'case';
-    if (uiText(tk[i].v) || loose && !cmpAdj && ENK.has(tk[i].v.trim()) && /[a-zäöüß]{2}/.test(tk[i].v)) res.push({ key: tk[i].v.trim(), line: tk[i].line, file, wrapped: inT(i) });
+    if (uiText(tk[i].v) || loose && !cmpAdj && ENK.has(tk[i].v.trim()) && /[a-zäöüß]{2}/.test(tk[i].v)) res.push({ key: tk[i].v.trim(), line: tk[i].line, file, wrapped: inT(i), single: i, ui: uiText(tk[i].v) });
   }
   return res;
 }
@@ -136,6 +136,8 @@ function serverUnits(src, file) {
   }
   return res;
 }
+export { tokens, units, uiText };
+if (import.meta.url !== 'file://' + process.argv[1]) { /* als Bibliothek geladen */ }
 const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 
 const all = [];
@@ -162,6 +164,16 @@ for (const f of MIGRATED) {
     if (tk0[i].t !== 's' || tk0[i - 1].v !== '(' || !['T', 'tf'].includes(tk0[i - 2].v) || !(tk0[i + 1]?.v === ')' || tk0[i + 1]?.v === ',')) continue;
     if (!/[A-Za-zÄÖÜäöüß]{2}/.test(v) || ENK.has(v.trim()) || SKIP.has(v.trim()) || /i18n-ok/.test(lines[tk0[i].line - 1] || '')) continue;
     unknownT.push({ key: v.trim(), line: tk0[i].line, file: f });
+  }
+  // pluralT(n, 'Person', 'Personen') / plural(...): beide Wörter müssen im Wörterbuch stehen
+  for (let i = 0; i < tk0.length - 2; i++) {
+    if (tk0[i].t !== 'w' || !['pluralT', 'plural'].includes(tk0[i].v) || tk0[i + 1].v !== '(') continue;
+    let d = 0;
+    for (let k = i + 1; k < tk0.length; k++) {
+      const x = tk0[k];
+      if (x.t === 'o' && '([{'.includes(x.v)) d++; else if (x.t === 'o' && ')]}'.includes(x.v)) { d--; if (!d) break; }
+      else if (x.t === 's' && d === 1 && tk0[k - 1].v === ',' && (tk0[k + 1]?.v === ',' || tk0[k + 1]?.v === ')') && !ENK.has(x.v.trim()) && !SKIP.has(x.v.trim()) && !/i18n-ok/.test(lines[x.line - 1] || '')) unknownT.push({ key: x.v.trim(), line: x.line, file: f });
+    }
   }
   // Auch einzelne kleingeschriebene Wörter („frei“, „voll“), die im Wörterbuch stehen: units() hält sie für Schlüssel/Klassen
   const tk = tokens(src);
