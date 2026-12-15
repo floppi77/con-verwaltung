@@ -1,4 +1,5 @@
 import { isDemo } from './demo/demo-basis';
+import { rechnungPruefen } from './module/rechnung/echtheit';
 import { applyStmts, deleteTemplate, listTemplates, shiftSnapshot, templateSource } from './vorlagen';
 import { captureBeforeDelete, conStats, deleteStats, listStats } from './kennzahlen';
 import pkg from '../package.json';
@@ -137,6 +138,8 @@ const isUniqueError = (e: unknown) => /UNIQUE constraint failed: cons\.slug/i.te
 
 /* ---------- Endpunkte ---------- */
 const routes: Record<string, Handler> = {
+  // Echtheit einer Rechnung prüfen (öffentlich, nur mit Nummer und Kontrollcode)
+  'GET /api/rechnung-pruefen': (req, env) => rechnungPruefen(req, env),
   'GET /api/status': async (_req, env) => {
     const done = await setupDone(env);
     return json({ version: VERSION, lang: await defaultLang(env), timeFormat: await timeFormatOf(env), impressum: !!(await impressumOf(env)).trim(), setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });

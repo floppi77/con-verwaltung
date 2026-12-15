@@ -82,34 +82,73 @@ export class Page {
 }
 const pdfText = (s: string) => '<FEFF' + [...s].map(ch => { const c = ch.codePointAt(0)!; if (c > 0xFFFF) { const h = 0xD800 + ((c - 0x10000) >> 10), l = 0xDC00 + ((c - 0x10000) & 0x3FF); return h.toString(16).padStart(4, '0') + l.toString(16).padStart(4, '0'); } return c.toString(16).padStart(4, '0'); }).join('') + '>';
 
+export interface SigMeta { name: string; reason: string; time: Date }
+const SIG_BYTES = 8192; // Platz für die Signatur (CMS mit Zertifikat ≈ 1,2 KB)
+const pdfDate = (d: Date) => 'D:' + d.toISOString().replace(/[-:T]/g, '').slice(0, 14) + 'Z';
+const ascii = (s: string) => s.replace(/[^\x20-\x7e]/g, '?').replace(/([()\\])/g, '\\$1');
+
 export class Pdf {
   pages: Page[] = [];
   constructor(public size: PageSize, public info: { title?: string; author?: string; subject?: string } = {}) {}
   addPage(): Page { const p = new Page(this.size); this.pages.push(p); return p; }
   /** Fertige Datei (PDF 1.4, ohne Kompression – Rechnungen sind klein). */
-  build(): Uint8Array {
+  build(): Uint8Array { return this.assemble().bytes; }
+  /**
+   * Mit digitaler Signatur (PDF-Signatur „adbe.pkcs7.detached“): `sign` bekommt die zu signierenden Bytes (alles außer dem
+   * Signaturfeld) und liefert die CMS-Signatur (DER). Jede spätere Änderung an der Datei – z. B. an der Kontoverbindung –
+   * macht die Signatur im PDF-Programm ungültig.
+   */
+  async buildSigned(sign: (data: Uint8Array) => Promise<Uint8Array>, meta: SigMeta): Promise<Uint8Array> {
+    const { bytes, range } = this.assemble(meta);
+    const [c0, c1] = range!;
+    const signed = new Uint8Array(c0 + (bytes.length - c1));
+    signed.set(bytes.subarray(0, c0), 0); signed.set(bytes.subarray(c1), c0);
+    const cms = await sign(signed);
+    if (cms.length > SIG_BYTES) throw new Error('Signatur zu groß');
+    const hexSig = [...cms].map(b => b.toString(16).padStart(2, '0')).join('').padEnd(SIG_BYTES * 2, '0');
+    const enc = new TextEncoder(), hexBytes = enc.encode(hexSig);
+    bytes.set(hexBytes, c0 + 1); // zwischen < und >
+    return bytes;
+  }
+  private assemble(sig?: SigMeta): { bytes: Uint8Array; range?: [number, number] } {
     const enc = new TextEncoder(), chunks: Uint8Array[] = [], offsets: number[] = [];
     let len = 0;
     const push = (s: string) => { const b = enc.encode(s); chunks.push(b); len += b.length; };
     const obj = (n: number, body: string) => { offsets[n] = len; push(`${n} 0 obj\n${body}\nendobj\n`); };
-    const N = this.pages.length, first = 5; // 1 Katalog, 2 Seiten, 3/4 Schriften, danach je Seite: Seite + Inhalt, am Ende Info
+    const N = this.pages.length, first = 5; // 1 Katalog, 2 Seiten, 3/4 Schriften, danach je Seite: Seite + Inhalt, am Ende Info (+ Signaturfeld, Signatur)
+    const infoN = first + 2 * N, fieldN = infoN + 1, sigN = infoN + 2;
     push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
-    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R' + (sig ? ` /AcroForm << /Fields [${fieldN} 0 R] /SigFlags 3 >>` : '') + ' >>');
     obj(2, `<< /Type /Pages /Count ${N} /Kids [${this.pages.map((_, i) => `${first + 2 * i} 0 R`).join(' ')}] >>`);
     obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     obj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
     this.pages.forEach((p, i) => {
       const content = p.ops.join('\n');
-      obj(first + 2 * i, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(p.size.w)} ${num(p.size.h)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${first + 2 * i + 1} 0 R >>`);
+      obj(first + 2 * i, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(p.size.w)} ${num(p.size.h)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >>${sig && i === 0 ? ` /Annots [${fieldN} 0 R]` : ''} /Contents ${first + 2 * i + 1} 0 R >>`);
       obj(first + 2 * i + 1, `<< /Length ${enc.encode(content).length} >>\nstream\n${content}\nendstream`);
     });
-    const infoN = first + 2 * N, i = this.info;
+    const i = this.info;
     obj(infoN, `<< /Producer (Con-Verwaltung) ${i.title ? '/Title ' + pdfText(i.title) : ''} ${i.author ? '/Author ' + pdfText(i.author) : ''} ${i.subject ? '/Subject ' + pdfText(i.subject) : ''} >>`);
-    const xref = len, total = infoN + 1;
+    let total = infoN + 1, markPos = -1;
+    if (sig) {
+      obj(fieldN, `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Signature1) /Rect [0 0 0 0] /F 132 /P ${first} 0 R /V ${sigN} 0 R >>`);
+      offsets[sigN] = len;
+      push(`${sigN} 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 0000000000 0000000000 0000000000] /Contents `);
+      markPos = len; // hier beginnt „<“
+      push('<' + '0'.repeat(SIG_BYTES * 2) + '>');
+      push(` /M (${pdfDate(sig.time)}) /Name (${ascii(sig.name)}) /Reason (${ascii(sig.reason)}) >>\nendobj\n`);
+      total = sigN + 1;
+    }
+    const xref = len;
     push(`xref\n0 ${total}\n0000000000 65535 f \n` + offsets.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
     push(`trailer\n<< /Size ${total} /Root 1 0 R /Info ${infoN} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
     const out = new Uint8Array(len); let at = 0;
     for (const c of chunks) { out.set(c, at); at += c.length; }
-    return out;
+    if (!sig) return { bytes: out };
+    const c0 = markPos, c1 = markPos + 1 + SIG_BYTES * 2 + 1; // Bereich vor „<“ und nach „>“; die Hex-Zeichen dazwischen bleiben ungeschützt
+    const br = `[0 ${String(c0).padStart(10, '0')} ${String(c1).padStart(10, '0')} ${String(len - c1).padStart(10, '0')}]`;
+    const brAt = new TextDecoder('latin1').decode(out.subarray(0, markPos)).lastIndexOf('/ByteRange [') + '/ByteRange '.length;
+    out.set(enc.encode(br), brAt);
+    return { bytes: out, range: [c0, c1] };
   }
 }

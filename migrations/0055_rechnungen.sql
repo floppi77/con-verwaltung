@@ -32,3 +32,6 @@ CREATE TABLE invoice_counters (
   year  INTEGER PRIMARY KEY,
   last  INTEGER NOT NULL
 );
+-- Rechnungsadresse der Anmeldung (freiwillig; JSON: name, company, address, vatId, reference). Wird mit den übrigen Angaben
+-- der Anmeldung gelöscht („Daten nach der Con“); die ausgestellte Rechnung selbst bleibt (Aufbewahrungspflicht).
+ALTER TABLE registrations ADD COLUMN billing TEXT NOT NULL DEFAULT '';

@@ -238,5 +238,10 @@
   "input[type=radio]",
   "[role=radiogroup]",
   "Failed to fetch",
-  "RE-{JJJJ}-"
+  "RE-{JJJJ}-",
+  "RE-2027-0001",
+  "ABCD-EFGH-JKLM-NPQR",
+  "Signatur zu groß",
+  "Angaben Rechnung",
+  "Aufbewahrung Rechnungen"
 ]

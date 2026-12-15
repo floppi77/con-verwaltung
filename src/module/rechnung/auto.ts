@@ -1,0 +1,26 @@
+/**
+ * Automatische Rechnung (je Con einstellbar: aus / bei Zusage / bei Zahlungseingang): legt die Rechnung an und schickt sie mit PDF an die
+ * Mailadresse der Anmeldung – aber nur, wenn die Anmeldung eine Rechnungsadresse hat (sonst fehlt die Pflichtangabe „Anschrift des
+ * Empfängers“) und das Modul an ist. Was nicht geht (kein Mailversand, Tagesgrenze, fehlende Angaben des Ausstellers), bleibt liegen:
+ * die Rechnung lässt sich dann in der Verwaltung von Hand erstellen bzw. senden. Mehrfach angestoßen entsteht trotzdem nur eine Rechnung.
+ */
+import type { Env } from '../../env';
+import type { ConRow } from '../../con';
+import { modulesOf } from '../../modulkatalog';
+import { ApiError } from '../../http';
+import { billingOf, type AutoTrigger } from './billing';
+import { cfgOf, createInvoice, sendInvoice, type InvRow } from './rechnung';
+
+export async function autoInvoice(env: Env, con: ConRow, regId: string, trigger: AutoTrigger, origin: string): Promise<void> {
+  if (!modulesOf(con).rechnung || cfgOf(con).auto !== trigger) return;
+  const reg = await env.DB.prepare('SELECT email, billing, status FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<{ email: string; billing: string; status: string }>();
+  const recipient = billingOf(reg?.billing);
+  if (!reg || reg.status !== 'confirmed' || !recipient) return;
+  let made: { id: string };
+  try { made = await createInvoice(env, con, { registrationId: regId, recipient }); }
+  catch (e) { if (e instanceof ApiError) { console.error('rechnung-auto: keine Rechnung –', e.message); return; } throw e; }
+  const row = await env.DB.prepare('SELECT * FROM invoices WHERE id = ?').bind(made.id).first<InvRow>();
+  if (!row) return;
+  try { await sendInvoice(env, row, reg.email, origin); }
+  catch (e) { console.error('rechnung-auto: nicht verschickt –', e instanceof Error ? e.message : e); }
+}

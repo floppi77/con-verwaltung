@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <script src="/api/sprache.js"></script>
+  <script src="/i18n.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Rechnung prüfen</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main style="max-width:560px;margin:8vh auto;padding:24px 16px;display:grid;gap:16px">
+    <h1 style="margin:0;font-size:24px">Rechnung prüfen</h1>
+    <p class="help" style="margin:0">Hier siehst du Konto und Betrag der echten Rechnung. Vergleiche sie mit deiner Rechnung, bevor du überweist – besonders, wenn sich die Kontoverbindung geändert hat.</p>
+    <div id="via" class="warn" role="note" hidden></div>
+    <form id="f" class="card vw-sec" style="display:grid;gap:12px" autocomplete="off">
+      <div class="f"><label for="nr">Rechnungsnummer</label><input id="nr" type="text" maxlength="40" placeholder="RE-2027-0001" required></div>
+      <div class="f"><label for="code">Kontrollcode</label><input id="code" type="text" maxlength="24" placeholder="ABCD-EFGH-JKLM-NPQR" required></div>
+      <div class="actions"><button class="btn btn-primary" type="submit">Prüfen</button></div>
+    </form>
+    <div id="out" aria-live="polite"></div>
+    <span data-lang-switch="btn btn-ghost btn-sm"></span>
+  </main>
+  <script src="/rechnung-pruefen.js"></script>
+</body>
+</html>

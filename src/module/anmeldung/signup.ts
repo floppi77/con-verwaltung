@@ -15,6 +15,7 @@ import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 import { whenText, zonedMs } from '../../tz';
 import { type Lang, keep, langOf, tf } from '../../i18n/i18n';
 import { withTexts } from '../../textvars';
+import { billingOf, cleanBilling, fireAuto } from '../rechnung/billing';
 import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
 import { type CookSettings, cookSettings, deleteCookStmt, modeOf, offerText, setEntryStmts } from '../selbstversorger/cooking';
@@ -252,7 +253,9 @@ function formIn(b: Record<string, unknown>, s: RegSettings, con: ConRow, types: 
   // beim Ändern: ohne Angabe bleibt die bisherige Antwort
   if (b.inviteOk === undefined && oldInviteOk !== undefined) b = { ...b, inviteOk: oldInviteOk };
   if (b.inviteOk !== true && b.inviteOk !== false) fail(400, 'Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).');
-  return { email, persons, note: multiline(b.note, 1000), inviteOk: b.inviteOk === true };
+  // Rechnungsadresse (freiwillig, nur bei eingeschaltetem Modul „Rechnungen“; ohne Angabe bleibt die bisherige)
+  const billing = modulesOf(con).rechnung && s.payment !== false ? cleanBilling(b.billing) : undefined;
+  return { email, persons, note: multiline(b.note, 1000), inviteOk: b.inviteOk === true, billing };
 }
 /** Reicht der Platz? Sonst Warteliste (bei neuer Anmeldung) bzw. Fehler (beim Ändern einer bestätigten). */
 function fits(s: RegSettings, types: Map<string, TypeRow>, use: Usage, persons: PersonIn[]) {
@@ -292,7 +295,7 @@ export const refText = (s: RegSettings, n: number) => (s.refPrefix ? s.refPrefix
 const DIET: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
 const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 
-interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number;
+interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; billing?: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number;
   status_ms: number; paid_amount: number | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
 interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; tariff_id?: string }
 const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, usernameWish: r.username_wish || '', email: r.email, stay: r.stay,
@@ -316,6 +319,8 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
   const linked = new Map<string, { id: string; name: string; nickname: string }>(ids.length ? (await env.DB.prepare('SELECT id, name, nickname FROM people WHERE id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all<{ id: string; name: string; nickname: string }>()).results.map(p => [p.id, p] as const) : []);
   return {
     ref: refText(s, reg.ref_no), email: reg.email, note: reg.note, inviteOk: !!reg.invite_ok, createdMs: reg.created_ms,
+    billing: modulesOf(con).rechnung ? billingOf(reg.billing) : null,
+    invoices: modulesOf(con).rechnung ? (await env.DB.prepare('SELECT id, number, kind, total, variant, issued_ms, cancelled_by FROM invoices WHERE registration_id = ? ORDER BY issued_ms, seq').bind(reg.id).all<{ id: string; number: string; kind: string; total: number; variant: string; issued_ms: number; cancelled_by: string | null }>()).results.map(x => ({ id: x.id, number: x.number, kind: x.kind, total: x.total, variant: x.variant, issuedMs: x.issued_ms, cancelled: !!x.cancelled_by })) : [],
     // Geghostete sehen einen normalen Wartelistenplatz
     status: reg.status === 'ghost' ? 'waitlist' : reg.status,
     persons: persons.map((p, i) => {
@@ -406,6 +411,8 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     mealQuestions: (await signupPolls(env, con, true)).map(q => { const u = answerUntil(q, w.editUntil); return { id: q.id, title: q.title, note: q.note, slots: q.slots, editUntilMs: u, editUntilText: u ? whenText(u, con.time_zone) : '' }; }),
     // Plätze automatisch: was ist ausgebucht (→ Warteliste), und ist auch die Warteliste voll (→ keine Anmeldung mehr)?
     auto: s.admission === 'auto',
+    // Rechnungsadresse im Formular (freiwillig), wenn das Modul „Rechnungen“ an ist und die Con etwas kostet
+    invoicing: modulesOf(con).rechnung && s.payment !== false,
     nightsFull: s.overnight && nightsFull(s, types, use),
     dayFull: s.maxDayGuests === null ? [] : days.filter(d => (use.byDay.get(d) || 0) >= s.maxDayGuests!),
     waitlistFull: waitlistFull(s, use, 1),
@@ -454,9 +461,9 @@ export async function signup(req: Request, env: Env, con: ConRow) {
     const helper = !!invite?.helper;
     await env.DB.batch([
       ...guard,
-      env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, amount_override, invite_id)
-                      SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11, ?12 FROM registrations WHERE con_id = ?2`)
-        .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, helper ? 0 : null, invite?.id ?? null),
+      env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, amount_override, invite_id, billing)
+                      SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11, ?12, ?13 FROM registrations WHERE con_id = ?2`)
+        .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, helper ? 0 : null, invite?.id ?? null, f.billing ?? ''),
       ...f.persons.map((p, i) => insertPerson(env, con, id, i, p, { id: pids[i] })),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
     ]);
@@ -467,6 +474,7 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   const mailReady = !!(await mailCfg(env));
   later(env, confirmMail(env, con, reg, token, new URL(req.url).origin, 'neu', await langOf(req, env)));
   if (status === 'confirmed' && (amount === 0 || helper)) await kickAccess(env, new URL(req.url).origin); // kostenlos: Zugang gleich
+  if (status === 'confirmed') await fireAuto(env, con, id, 'confirm', new URL(req.url).origin); // automatische Rechnung (nur mit Rechnungsadresse)
   return json({ ok: true, token, status, ref, mailReady }, 201);
 }
 /** Wunsch-Benutzernamen: noch frei? (Vergeben wird erst beim Anlegen des Kontos – ist er bis dahin weg, gibt es den Vorschlag.) */
@@ -496,7 +504,7 @@ const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: Person
       keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null, p.minor ? 1 : 0, p.guardian, keep.account_id ?? null, p.gender, p.smoker, JSON.stringify(p.mealAnswers || {}), p.tariffId || '');
 
 /* ---------- „Meine Anmeldung“ ---------- */
-async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {
+export async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {
   const t = req.headers.get('x-reg') || '';
   const lk = 'reg-tok:' + clientIp(req);
   await checkLock(env, lk);
@@ -558,7 +566,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
         return insertPerson(env, con, reg.id, i, p, { id: pids[i], lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null });
       }),
       // Neue Person in einer Anmeldung, deren Zugangs-Mail schon raus ist: Versand wieder vormerken (sonst bekäme sie nie einen Zugang)
-      env.DB.prepare('UPDATE registrations SET email = ?1, note = ?2, invite_ok = ?3, amount = ?4, updated_ms = ?5, access_sent_ms = CASE WHEN ?6 = 1 AND access_sent_ms > 1 THEN NULL ELSE access_sent_ms END WHERE id = ?7').bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, added ? 1 : 0, reg.id),
+      env.DB.prepare('UPDATE registrations SET email = ?1, note = ?2, invite_ok = ?3, amount = ?4, updated_ms = ?5, access_sent_ms = CASE WHEN ?6 = 1 AND access_sent_ms > 1 THEN NULL ELSE access_sent_ms END, billing = COALESCE(?8, billing) WHERE id = ?7').bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, added ? 1 : 0, reg.id, f.billing ?? null),
       // entfernte Personen: ihre Koch-/Bestelleinträge weg; übrige nach den Regeln der Essensfrage
       ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),

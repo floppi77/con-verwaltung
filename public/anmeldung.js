@@ -199,11 +199,38 @@ function showPreview(view) {
   $('main').prepend(previewBar(view));
 }
 
+/* ---------- Rechnung (freiwillig, wenn die Orga Rechnungen anbietet) ---------- */
+const blankBilling = () => ({ want: false, name: '', company: '', address: '', vatId: '', reference: '' });
+function billingCard(edit) {
+  const b = form.billing;
+  return el('div', { class: 'card vw-sec' }, el('h2', { class: 'section-title', text: 'Rechnung' }),
+    el('label', { class: 'consent' }, el('input', { type: 'checkbox', checked: b.want, onchange: e => { b.want = e.target.checked; renderForm(edit); } }),
+      el('span', { text: 'Ich brauche eine Rechnung (z. B. für meinen Verein oder meine Firma).' })),
+    b.want ? el('div', null,
+      field('Name für die Rechnung', inp(() => b.name, v => { b.name = v; }, { max: 120 })),
+      field('Firma oder Verein', inp(() => b.company, v => { b.company = v; }, { max: 120 }), null, 'optional'),
+      field('Anschrift', inp(() => b.address, v => { b.address = v; }, { multi: true, max: 300, ph: 'Straße Nr.\nPLZ Ort\nLand' })),
+      field('USt-IdNr.', inp(() => b.vatId, v => { b.vatId = v; }, { max: 30 }), null, 'optional'),
+      field('Deine Referenz (z. B. Bestellnummer)', inp(() => b.reference, v => { b.reference = v; }, { max: 60 }), null, 'optional'),
+      el('p', { class: 'help', text: 'Diese Angaben nutzen wir nur für deine Rechnung. Sie werden nach der Con mit den übrigen Anmeldedaten gelöscht; die Rechnung selbst muss der Aussteller gesetzlich aufbewahren.' })) : null);
+}
+/** Rechnung als PDF holen – direkt von dieser Seite per HTTPS (der sicherste Weg, anders als ein Mailanhang). */
+async function openInvoice(x) {
+  const w = window.open('', '_blank');
+  try {
+    const res = await fetch(API + 'anmeldung/rechnung/' + x.id, { headers: { 'x-reg': token() } });
+    if (!res.ok) throw new Error('Die Rechnung konnte nicht geladen werden.');
+    const url = URL.createObjectURL(await res.blob());
+    if (w) w.location.href = url; else window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { if (w) w.close(); toast(e.message); }
+}
+
 /* ---------- Formular ---------- */
 function showForm(edit) {
-  form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true,
+  form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true, billing: mine.billing ? { want: true, ...mine.billing } : blankBilling(),
     persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', tariffId: p.tariffId || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
-    : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
+    : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, billing: blankBilling(), // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   // Entwurf von diesem Gerät (nicht beim Bearbeiten, nicht mit Einladung – die bringt eigene Angaben mit)
   draftBack = false;
@@ -331,7 +358,7 @@ function formEl(edit) {
     if (form.inviteOk !== true && form.inviteOk !== false) return missing('Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).', inviteRadios[0]);
     if (gaps.length) return showGaps(err, gaps); // z. B. nur der Tarif nach einem wiederhergestellten Entwurf
     go.disabled = true;
-    const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay), tariffId: p.tariffId || '', diet: p.diet || 'normal' })) }; // nicht angezeigte Auswahl: Standard
+    const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, ...(F.invoicing ? { billing: form.billing.want ? { ...form.billing } : { want: false } } : {}), persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay), tariffId: p.tariffId || '', diet: p.diet || 'normal' })) }; // nicht angezeigte Auswahl: Standard
     try {
       if (edit) { mine = await api('anmeldung/meine', body, token()); toast('Änderungen gespeichert.'); showMine(); }
       else {
@@ -352,6 +379,7 @@ function formEl(edit) {
     form.persons.map((p, i) => personEl(p, i)),
     form.persons.length < F.maxPersons ? el('div', null, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { form.persons.push(blankPerson()); renderForm(edit); setTimeout(() => { const c = document.querySelectorAll('.person'); c[c.length - 1]?.querySelector('input')?.focus(); }, 0); } }, '+ Begleitperson hinzufügen')) : null,
     el('div', { class: 'card vw-sec' }, field('Bemerkung an die Orga', inp(() => form.note, v => { form.note = v; }, { multi: true, max: 1000, ph: 'z. B. Anreise erst abends' }), null, 'optional')),
+    F.invoicing ? billingCard(edit) : null,
     payOn() ? el('div', { class: 'card vw-sec', id: 'cost' }, costEl()) : null,
     el('div', { class: 'card vw-sec' },
       edit || F.privacyOff ? null : el('label', { class: 'consent' }, consentBox,
@@ -592,6 +620,9 @@ function showMine(o = {}) {
       m.status === 'pending' ? el('p', { class: 'help', text: payOn() ? 'Deine Anmeldung ist eingegangen. Die Orga sichtet alle Anmeldungen und meldet sich per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.' : 'Deine Anmeldung ist eingegangen. Die Orga sichtet alle Anmeldungen und meldet sich per Mail – mit einer Zusage oder mit einem Platz auf der Warteliste.' }) : null,
       el('dl', { class: 'kv' }, el('dt', { text: 'Nummer' }), el('dd', { text: m.ref }), el('dt', { text: 'E-Mail' }), el('dd', { text: m.email }),
         m.note ? [el('dt', { text: 'Bemerkung' }), el('dd', { text: m.note })] : null)),
+    m.invoices && m.invoices.length ? el('div', { class: 'card vw-sec' }, el('h2', { class: 'section-title', text: 'Rechnung' }),
+      el('p', { class: 'help', text: 'Hier lädst du deine Rechnung direkt von dieser Seite herunter. Das ist der sicherste Weg: Prüfe Kontoverbindung und Betrag lieber hier als in einem Mailanhang.' }),
+      ...m.invoices.map(x => el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => openInvoice(x) }, (x.kind === 'cancellation' ? 'Stornorechnung ' : 'Rechnung ') + x.number + (x.cancelled ? ' (storniert)' : ''))))) : null,
     ...m.persons.map(p => el('div', { class: 'card vw-sec' },
       el('h2', { class: 'section-title', text: p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') }),
       el('dl', { class: 'kv' },

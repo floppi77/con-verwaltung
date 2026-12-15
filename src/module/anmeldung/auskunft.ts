@@ -1,3 +1,4 @@
+import { billingOf } from '../rechnung/billing';
 import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, requireOrga } from '../../con';
@@ -24,7 +25,7 @@ const MAX_MSG = 300; // je Art höchstens so viele eigene Nachrichten im Wortlau
 const ST: Record<string, string> = { pending: 'eingegangen (noch keine Zusage)', confirmed: 'angemeldet', waitlist: 'Warteliste', ghost: 'geghostet', cancelled: 'storniert' };
 const DI: Record<string, string> = { normal: 'normal', veg: 'vegetarisch', vegan: 'vegan' };
 
-interface Reg { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
+interface Reg { billing?: string; id: string; con_id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
   paid_ms: number | null; paid_amount: number | null; invite_ok: number; consent_ms: number | null; created_ms: number; helper: number; refund_ms: number | null; refund_amount: number | null }
 interface Person { id: string; registration_id: string; con_id: string; sort: number; first_name: string; last_name: string; nickname: string; email: string | null; stay: string; days: string;
   lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null;
@@ -125,6 +126,10 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     row('Bezahlt', r.paid_ms ? 'ja, am ' + when(r.paid_ms) + (r.paid_amount != null ? ' (' + euro(r.paid_amount) + ')' : '') : 'nein');
     if (r.refund_ms) row('Zurückgezahlt', when(r.refund_ms) + (r.refund_amount != null ? ' (' + euro(r.refund_amount) + ')' : ''));
     row('Deine Bemerkung an die Orga', r.note); row('Notiz der Orga zu deiner Anmeldung', r.orga_note);
+    const bil = billingOf(r.billing);
+    if (bil) row('Rechnungsadresse', [bil.company, bil.name, bil.address.replace(/\s*\n\s*/g, ', '), bil.vatId && 'USt-IdNr. ' + bil.vatId, bil.reference && 'Referenz ' + bil.reference].filter(Boolean).join(', '));
+    for (const inv of await all<{ number: string; kind: string; issued_ms: number; total: number }>(env, 'SELECT number, kind, issued_ms, total FROM invoices WHERE registration_id = ? ORDER BY issued_ms, seq', r.id))
+      row(inv.kind === 'cancellation' ? 'Stornorechnung' : 'Rechnung', inv.number + ' vom ' + when(inv.issued_ms) + ', ' + euro(inv.total));
     if (cs.sensitivePurgedMs) L.push('Sensible Angaben (z. B. Allergien, Ernährungsform, Rauchen, Tarif, Bemerkung) wurden am ' + when(cs.sensitivePurgedMs) + ' gelöscht.');
     let i = 0;
     for (const p of persons.filter(x => x.registration_id === r.id)) await personBlock(p, c, p.sort === 0 ? 'Du' : 'Begleitperson ' + (++i), r.email);

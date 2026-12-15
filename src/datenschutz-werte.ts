@@ -36,6 +36,7 @@ export async function privacyValues(env: Env, con: ConRow, s: RegSettings, L: La
   // Tarife: Namen wie eingetragen (Eingabe der Orga, nicht übersetzt)
   const tariffs = mods.zahlung && s.payment !== false ? (s.tariffs || []).map(t => t.label).filter(Boolean) : [];
   const cook = !!mods.selbstversorger && cookSettings(con).selfCater;
+  const invoicing = !!mods.rechnung && !!mods.zahlung && s.payment !== false;
   const nick = nameModeOf(con) === 'nick';
   const reminders = s.access === 'phase' ? (s.remindDays || []).length : 0;
   const m = inst.mail;
@@ -48,6 +49,9 @@ export async function privacyValues(env: Env, con: ConRow, s: RegSettings, L: La
     'Angaben Zimmer': zimmer,
     'Angaben Tarif': tariffs.length ? T('den Tarif, den du wählst ({*}) – nur für den Preis', tariffs.join(', ')) : '',
     'Tarif sensibel': tariffs.length ? T(' und der gewählte Tarif') : '',
+    // Rechnungen (Modul „Rechnungen“ an): Rechnungsadresse und ausgestellte Rechnung; Aufbewahrung
+    'Angaben Rechnung': invoicing ? T('auf Wunsch für eine Rechnung: Name, Firma oder Verein, Anschrift, USt-IdNr. und deine Referenz; dazu die ausgestellte Rechnung (Nummer, Datum, Positionen, Beträge, Empfänger)') : '',
+    'Aufbewahrung Rechnungen': invoicing ? T('Rechnungen (Nummer, Datum, Beträge, Name und Anschrift des Empfängers) bewahren wir auf, solange das Gesetz es verlangt (in Deutschland meist 8 bis 10 Jahre). Die Rechnungsadresse in deiner Anmeldung löschen wir wie die übrigen Anmeldedaten nach der Con; die ausgestellte Rechnung bleibt für die Aufbewahrungsfrist erhalten und kann nicht geändert werden.') : '',
     'Angaben Mitkochen': cook ? T(', ob du mitkochst und was bzw. was du mitbestellst') : '',
     'Hinweis Mitkochen': cook ? ' ' + T('Wer bei einer Mahlzeit mitkocht und was, steht für alle auf der Pinnwand; Bestellwünsche mit Namen sieht nur die Orga.') : '',
     'Angaben Pinnwand-Name': nick ? T('ein Nickname – er ist dein Name auf der Pinnwand; Vor- und Nachname werden dort nicht abgefragt')

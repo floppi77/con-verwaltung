@@ -42,3 +42,5 @@ Der gewählte Anbieter erhält Empfängeradresse und Inhalt jeder Mail – er is
 4. **Bereitstellen › Neue Bereitstellung › Typ: Web-App**: „Ausführen als: **Ich**“, „Zugriff: **Jeder**“ → Bereitstellen.
 5. Google fragt einmal nach der Berechtigung „E-Mails in Ihrem Namen senden“ → zulassen.
 6. Die **Web-App-URL** (`https://script.google.com/macros/s/…/exec`) auf der Einrichtungsseite eintragen, Testmail schicken, speichern.
+
+**Anhänge (Rechnungen als PDF):** Das Skript ab Version 0.73.0 kann Anhänge verschicken. Wer das Modul „Rechnungen“ nutzt und Rechnungen per Mail mit PDF senden will, ersetzt den Skriptinhalt durch den aktuellen von `public/mail-relay.gs` (den **Schlüssel `SECRET` unverändert lassen**) und stellt **neu bereit** (Bereitstellen › Bereitstellungen verwalten › Bearbeiten › Version: Neue Version). Ein älteres Skript würde die Mail ohne Anhang verschicken – deshalb fragt die Con-Verwaltung vor jeder Mail mit Anhang nach und bricht mit einem klaren Hinweis ab, statt ohne PDF zu senden. Bei SMTP, Brevo, Mailjet und Mailgun ist nichts zu tun.

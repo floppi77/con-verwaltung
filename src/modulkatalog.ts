@@ -143,7 +143,7 @@ const ROUTES: [RegExp, ModuleId][] = [
   [/^(orga\/einladungen|einladung)(\/|$)/, 'einladungen'],
   [/^orga\/rundmail(\/|$)/, 'rundmail'],
   // Rechnungen
-  [/^orga\/rechnungen(\/|$)/, 'rechnung'],
+  [/^(orga\/rechnungen|anmeldung\/rechnung)(\/|$)/, 'rechnung'],
   // Anmeldung (GET orga/anmeldung ist Kern: Stand für die Verwaltung)
   [/^(anmeldung|orga\/anmeldung\/.+)(\/|$)/, 'anmeldung'],
   // Pinnwand

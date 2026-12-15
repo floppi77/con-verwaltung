@@ -2,6 +2,11 @@
 // [eckige Klammern], die die App jetzt aus den Einstellungen füllt. Nur wortgleiche Stellen – wer sie schon von Hand
 // ausgefüllt hat, behält seinen Text. Reine Daten (alter Vorlagentext), deshalb nicht in der Übersetzungsprüfung.
 const PAARE = [
+  // seit 0.73.0: Rechnungen (Platzhalter hinter den passenden Aufzählungspunkten einfügen; nicht doppelt, wenn schon vorhanden)
+  ["Angaben Rechnung", /(• deine Bemerkung an die Orga, Betrag, Verwendungszweck, ob bezahlt ist bzw\. ob du als Helfer kostenlos dabei bist, nach einer Stornierung ob und wie viel zurückgezahlt wurde, ob du vor Ort angekommen bist)(?!\n• \{Angaben Rechnung\})/, "$1\n• {Angaben Rechnung}"],
+  ["Aufbewahrung Rechnungen", /(• Zahlungsunterlagen \(Name, Betrag, Verwendungszweck, Zahlungsdatum\) bewahren wir auf, solange das Gesetz es verlangt \[z\. B\. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend\]\.)(?!\n• \{Aufbewahrung Rechnungen\})/, "$1\n• {Aufbewahrung Rechnungen}"],
+  ["Angaben Rechnung", /(• your note to the organisers, amount, payment reference, whether you have paid or are taking part free of charge as a helper, after a cancellation whether and how much was refunded, whether you have arrived on site)(?!\n• \{Angaben Rechnung\})/, "$1\n• {Angaben Rechnung}"],
+  ["Aufbewahrung Rechnungen", /(• Payment records \(name, amount, payment reference, payment date\) are kept as long as the law requires \[e\.g\. up to 10 years under § 147 of the German Fiscal Code \(AO\) – only if this applies to you\]\.)(?!\n• \{Aufbewahrung Rechnungen\})/, "$1\n• {Aufbewahrung Rechnungen}"],
   ["Angaben Zimmer", "• bei Übernachtung[, falls wir danach fragen]: Geschlecht (weiblich, männlich[, divers]) und – freiwillig – ob du rauchst; beides nur für die Zimmerverteilung", "• {Angaben Zimmer}"],
   ["Angaben Tarif", "• [falls ihr Tarife anbietet:] den Tarif, den du wählst (z. B. [Vereinsmitglied, Kind, ermäßigt]) – nur für den Preis", "• {Angaben Tarif}"],
   ["Angaben Mitkochen", "(z. B. Mittag am letzten Tag), [bei Selbstversorger-Cons: ob du mitkochst und was bzw. was du mitbestellst,] und – freiwillig – Allergien", "(z. B. Mittag am letzten Tag){Angaben Mitkochen} und – freiwillig – Allergien"],
@@ -33,4 +38,4 @@ const PAARE = [
 ];
 const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** [Platzhalter, Muster der alten Stelle, Ersatz] – wie PURGE_FIX in verwaltung.js */
-export const UMSTELLUNG = PAARE.map(([k, alt, neu]) => [k, new RegExp(esc(alt)), neu.replace(/\$/g, '$$$$')]);
+export const UMSTELLUNG = PAARE.map(([k, alt, neu]) => [k, alt instanceof RegExp ? alt : new RegExp(esc(alt)), alt instanceof RegExp ? neu : neu.replace(/\$/g, '$$$$')]);

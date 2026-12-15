@@ -50,7 +50,10 @@ export function rechnungSection(k) {
       row(T('Bank'), 'bank', { max: 80, opt: true }), row(T('IBAN'), 'iban', { max: 40, opt: true }, T('Die Prüfziffer wird beim Speichern kontrolliert.')), row(T('BIC'), 'bic', { max: 15, opt: true }),
       row(T('Zeile in der Fußzeile'), 'footer', { max: 160, opt: true }, T('z. B. Vorstand, Registergericht, Vereinsregisternummer, Geschäftsführer – bei Vereinen und Firmen oft Pflicht.')),
       row(T('Vorsilbe der Rechnungsnummer'), 'numberPrefix', { max: 20 }, T('Mit {JJJJ} für das Jahr; danach folgt eine laufende vierstellige Nummer, z. B. RE-2027-0001. Die Nummern sind fortlaufend und ändern sich nie.')),
-      el('div', { class: 'actions' }, save), st.canEdit ? null : help(T('Nur ein Admin ändert diese Angaben.')));
+      el('div', { class: 'actions' }, save), st.canEdit ? null : help(T('Nur ein Admin ändert diese Angaben.')),
+      st.fingerprint ? el('div', null, el('h4', { text: T('Digitale Signatur') }),
+        help(T('Jede Rechnung wird digital signiert. Ändert jemand unterwegs etwas daran – etwa die Kontoverbindung –, zeigt das PDF-Programm die Signatur als ungültig. Das Zertifikat ist selbst ausgestellt, das Programm nennt den Aussteller deshalb „unbekannt“. Veröffentliche den Fingerabdruck unten z. B. auf eurer Webseite, dann können Empfänger ihn beim Prüfen vergleichen.')),
+        el('p', { class: 'mono', text: st.fingerprint, translate: 'no' })) : null);
     return el('details', { class: 'vw-fold', open: (!st.ready || get(KEY_OPEN) === '1') ? true : null, ontoggle: e => set(KEY_OPEN, e.target.open ? '1' : null) },
       el('summary', null, T('Rechnungsaussteller'), st.ready ? el('span', { class: 'opt', text: ' – ' + st.issuer.name }) : el('span', { class: 'err', text: ' – ' + T('noch nicht eingetragen') })), body);
   }
@@ -69,10 +72,12 @@ export function rechnungSection(k) {
       c.taxMode === 'rate' ? field(T('Steuersatz in %'), taxRate, T('Die Preise der Con gelten als Bruttopreise; die Rechnung weist die enthaltene Steuer aus.')) : field(T('Hinweis zur Steuer auf der Rechnung'), taxNote,
         T('z. B. „Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.“ oder „Steuerfreie Leistung eines gemeinnützigen Vereins.“ Welcher Hinweis richtig ist, klärst du mit deinem Finanzamt bzw. Steuerberater.')),
       field(T('Zahlungsfrist in Tagen'), input(c.dueDays, v => { c.dueDays = v; })),
+      field(T('Rechnung automatisch erstellen und mailen'), select([['off', T('Nicht automatisch – ich erstelle sie von Hand')], ['confirm', T('Bei Zusage des Platzes')], ['paid', T('Bei Zahlungseingang')]], c.auto, v => { c.auto = v; })),
+      help(T('Automatisch gibt es die Rechnung nur, wenn die Anmeldung eine Rechnungsadresse enthält (Feld im Anmeldeformular oder von dir nachgetragen) und der E-Mail-Versand eingerichtet ist. Sie geht mit PDF an die E-Mail-Adresse der Anmeldung. Was nicht klappt, bleibt in der Liste und lässt sich von Hand erstellen und senden.')),
       field(T('Text vor den Positionen'), input(c.intro, v => { c.intro = v; }, { multi: true, rows: 2, max: 600, ph: st.defaults.intro[c.variant] }), null, T('leer = Standardtext')),
       field(T('Text am Ende'), input(c.outro, v => { c.outro = v; }, { multi: true, rows: 2, max: 600 }), null, T('freiwillig')),
       el('div', { class: 'actions' }, save),
-      help(T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung. Rechnungen an Unternehmen müssen ab 2027/2028 je nach Umsatz als E-Rechnung gestellt werden – dieses Modul erzeugt PDF-Rechnungen.')));
+      help(T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung. Rechnungen zwischen Unternehmen im Inland müssen in Deutschland je nach Umsatz ab 2027 bzw. 2028 als E-Rechnung (strukturierte Daten, nicht nur PDF) gestellt werden; Rechnungen an Privatpersonen, Kleinbeträge bis 250 € und Kleinunternehmer sind nach unserem Stand ausgenommen. Dieses Modul erzeugt PDF-Rechnungen, keine E-Rechnungen.')));
   }
 
   /* ----- Neue Rechnung ----- */
@@ -80,9 +85,9 @@ export function rechnungSection(k) {
     const cands = st.candidates;
     if (!cands.length) return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Neue Rechnung') }), help(T('Zurzeit gibt es keine Anmeldung mit zugesagtem Platz und Betrag, für die noch eine Rechnung fehlt.')));
     if (!cands.some(c => c.id === pick)) { pick = ''; }
-    const prefill = c => { rec = { name: c.name, company: '', address: '', vatId: '', reference: '' }; };
+    const prefill = c => { rec = c.billing ? { name: c.billing.name, company: c.billing.company, address: c.billing.address, vatId: c.billing.vatId, reference: c.billing.reference } : { name: c.name, company: '', address: '', vatId: '', reference: '' }; };
     const sel = el('select', { onchange: e => { pick = e.target.value; const c = cands.find(x => x.id === pick); if (c) prefill(c); k.render(); } },
-      el('option', { value: '' }, T('– Anmeldung wählen –')), ...cands.map(c => el('option', { value: c.id, selected: c.id === pick ? true : null }, c.ref + ' · ' + (c.name || c.email) + ' · ' + money(c.amount, 'de'))));
+      el('option', { value: '' }, T('– Anmeldung wählen –')), ...cands.map(c => el('option', { value: c.id, selected: c.id === pick ? true : null }, c.ref + ' · ' + (c.name || c.email) + ' · ' + money(c.amount, 'de') + (c.billing ? ' · ' + T('mit Rechnungsadresse') : ''))));
     const form = !pick ? null : el('div', null,
       field(T('Name des Empfängers'), input(rec.name, v => { rec.name = v; }, { max: 120 })),
       field(T('Firma / Verein'), input(rec.company, v => { rec.company = v; }, { max: 120 }), null, T('freiwillig')),
@@ -95,7 +100,7 @@ export function rechnungSection(k) {
         toast(tf('Rechnung {*} erstellt.', r.number)); pick = ''; await pdf({ id: r.id, variant, number: r.number }, false);
       }) }, T('Rechnung erstellen'))));
     return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Neue Rechnung') }),
-      help(T('Nach dem Erstellen lässt sich eine Rechnung nicht mehr ändern – nur stornieren und neu ausstellen. Die Anschrift trägst du hier ein.')),
+      help(T('Nach dem Erstellen lässt sich eine Rechnung nicht mehr ändern – nur stornieren und neu ausstellen. Hat die Person im Anmeldeformular eine Rechnungsadresse angegeben, ist sie schon ausgefüllt; sonst trägst du sie hier ein.')),
       field(T('Anmeldung mit zugesagtem Platz'), sel), form);
   }
 
@@ -108,9 +113,15 @@ export function rechnungSection(k) {
       el('div', { class: 'table-wrap' }, el('table', { class: 'tbl' },
         el('thead', null, el('tr', null, ...[T('Nummer'), T('Datum'), T('Empfänger'), T('Betrag'), '', ''].map(h => el('th', { text: h })))),
         el('tbody', null, ...rows.map(x => el('tr', null,
-          el('td', null, x.number, x.kind === 'cancellation' ? el('span', { class: 'opt', text: ' ' + T('Storno') }) : x.cancelledBy ? el('span', { class: 'opt', text: ' ' + T('storniert') }) : null),
+          el('td', null, x.number, x.kind === 'cancellation' ? el('span', { class: 'opt', text: ' ' + T('Storno') }) : x.cancelledBy ? el('span', { class: 'opt', text: ' ' + T('storniert') }) : null,
+            x.sentMs ? el('span', { class: 'opt', title: x.sentTo || '', text: ' · ' + T('verschickt') }) : null),
           el('td', { text: when(x.issuedMs) }), el('td', { text: x.recipient, translate: 'no' }), el('td', { text: money(x.total, x.variant) }),
-          el('td', null, btn(T('Ansehen / Drucken'), () => pdf(x, false)), ' ', btn(T('Herunterladen'), () => pdf(x, true))),
+          el('td', null, btn(T('Ansehen / Drucken'), () => pdf(x, false)), ' ', btn(T('Herunterladen'), () => pdf(x, true)), ' ',
+            btn(x.sentMs ? T('Nochmal mailen') : T('Per Mail senden'), () => {
+              if (!st.mailReady) { toast(T('Der E-Mail-Versand ist noch nicht eingerichtet (Verwaltung › Admin › E-Mail-Versand).')); return; }
+              if (!confirm(tf('Rechnung {*} jetzt per Mail mit PDF verschicken?', x.number))) return;
+              run(async () => { const r = await api('orga/rechnungen/' + x.id + '/senden', {}); toast(tf('Rechnung {*} verschickt.', x.number)); void r; });
+            })),
           el('td', null, x.kind === 'invoice' && !x.cancelledBy ? btn(T('Stornieren'), () => {
             if (!confirm(tf('Rechnung {*} stornieren? Es entsteht eine Stornorechnung, die Rechnung bleibt erhalten. Danach kannst du eine neue Rechnung ausstellen.', x.number))) return;
             run(async () => { const r = await api('orga/rechnungen/' + x.id + '/stornieren', {}); toast(tf('Stornorechnung {*} erstellt.', r.number)); });

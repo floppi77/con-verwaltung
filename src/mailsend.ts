@@ -61,7 +61,14 @@ export async function openSecret(setupCode: string | undefined, sealed: string |
 export class MailError extends Error {}
 
 /** replyTo: Antwort-an (z. B. Absender des Kontaktformulars) – nur eine geprüfte Adresse */
-export interface Mail { to: string; subject: string; body: string; replyTo?: string }
+/** Anhang (z. B. Rechnung als PDF): Dateiname ohne Pfad, Typ, Bytes. */
+export interface Attachment { name: string; type: string; data: Uint8Array }
+export interface Mail { to: string; subject: string; body: string; replyTo?: string; attachments?: Attachment[] }
+const attName = (n: string) => String(n || 'anhang').replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 80) || 'anhang';
+const attType = (t: string) => (/^[a-z]+\/[a-z0-9.+-]+$/i.test(t || '') ? t : 'application/octet-stream');
+const bytesB64 = (bytes: Uint8Array) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+/** Das Google-Skript muss Anhänge können; ältere Skripte würden die Mail ohne Anhang verschicken – das darf nie unbemerkt passieren. */
+export const RELAY_OLD_MSG = 'Das Google-Skript für den Mailversand ist noch die ältere Fassung und kann keine Anhänge verschicken. Unter E-Mail-Versand den neuen Code kopieren, im Skript ersetzen und neu bereitstellen (Version erhöhen).';
 /** Zeilenumbrüche raus (keine eingeschleusten Kopfzeilen). */
 const oneLine = (s: string) => String(s ?? '').replace(/[\r\n]+/g, ' ').trim();
 
@@ -70,17 +77,24 @@ export async function deliver(cfg: MailCfg, secret: string, mail: Mail, o: { hel
   const to = oneLine(mail.to), subject = oneLine(mail.subject), fromName = oneLine(cfg.fromName || ''), from = oneLine(cfg.from || '');
   const replyTo = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[A-Za-z]{2,}$/.test(oneLine(mail.replyTo || '')) ? oneLine(mail.replyTo!) : '';
   const f = o.fetcher || fetch;
+  const atts = (mail.attachments || []).map(a => ({ ...a, name: attName(a.name), type: attType(a.type) }));
   if (cfg.kind === 'appsscript') {
-    const res = await f(cfg.url!, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: cfg.secret, to, subject, body: mail.body, ...(replyTo ? { replyTo } : {}) }), redirect: 'follow' });
+    if (atts.length) { // vorher fragen, ob das Skript Anhänge kann (ein altes antwortet mit „to“-Fehler und verschickt nichts)
+      const probe = await f(cfg.url!, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: cfg.secret, caps: true }), redirect: 'follow' });
+      const pt = await probe.text();
+      if (/"error"\s*:\s*"secret"/.test(pt)) throw new MailError('Der Schlüssel im Google-Skript passt nicht zu dem in der Con-Verwaltung. Unter E-Mail-Versand „Code kopieren“, ins Skript einfügen und neu bereitstellen.');
+      if (!/"att"\s*:\s*true/.test(pt)) throw new MailError(RELAY_OLD_MSG);
+    }
+    const res = await f(cfg.url!, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: cfg.secret, to, subject, body: mail.body, ...(replyTo ? { replyTo } : {}), ...(atts.length ? { attachments: atts.map(a => ({ name: a.name, type: a.type, b64: bytesB64(a.data) })) } : {}) }), redirect: 'follow' });
     const txt = await res.text();
     if (/"error"\s*:\s*"secret"/.test(txt)) throw new MailError('Der Schlüssel im Google-Skript passt nicht zu dem in der Con-Verwaltung. Unter E-Mail-Versand „Code kopieren“, ins Skript einfügen und neu bereitstellen, dann Testmail senden und speichern.');
     if (!res.ok || !/"ok"\s*:\s*true/.test(txt)) throw new MailError('Das Google-Skript hat nicht geantwortet wie erwartet. Web-App-URL und Bereitstellung („Zugriff: Jeder“) prüfen.');
     return;
   }
-  if (cfg.kind === 'smtp') return smtpSend(o.open || cloudflareOpener(), { host: cfg.host!, port: cfg.port!, security: cfg.security!, user: cfg.user!, pass: secret, from, fromName, to, subject, body: mail.body, replyTo, helo: o.helo || 'localhost' });
+  if (cfg.kind === 'smtp') return smtpSend(o.open || cloudflareOpener(), { host: cfg.host!, port: cfg.port!, security: cfg.security!, user: cfg.user!, pass: secret, from, fromName, to, subject, body: mail.body, replyTo, attachments: atts, helo: o.helo || 'localhost' });
   if (cfg.kind === 'brevo') {
     const res = await f('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': secret, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ sender: { name: fromName || from, email: from }, to: [{ email: to }], subject, textContent: mail.body, ...(replyTo ? { replyTo: { email: replyTo } } : {}) }) });
+      body: JSON.stringify({ sender: { name: fromName || from, email: from }, to: [{ email: to }], subject, textContent: mail.body, ...(replyTo ? { replyTo: { email: replyTo } } : {}), ...(atts.length ? { attachment: atts.map(a => ({ name: a.name, content: bytesB64(a.data) })) } : {}) }) });
     if (res.status === 201 || res.status === 200 || res.status === 202) return;
     const j = await res.json().catch(() => ({})) as { message?: string; code?: string };
     if (res.status === 401) throw new MailError('Brevo: Der API-Schlüssel stimmt nicht (oder wurde gelöscht).');
@@ -89,7 +103,7 @@ export async function deliver(cfg: MailCfg, secret: string, mail: Mail, o: { hel
   }
   if (cfg.kind === 'mailjet') {
     const res = await f('https://api.mailjet.com/v3.1/send', { method: 'POST', headers: { authorization: 'Basic ' + btoa(cfg.apiKey + ':' + secret), 'content-type': 'application/json' },
-      body: JSON.stringify({ Messages: [{ From: { Email: from, Name: fromName || from }, To: [{ Email: to }], Subject: subject, TextPart: mail.body, ...(replyTo ? { ReplyTo: { Email: replyTo } } : {}) }] }) });
+      body: JSON.stringify({ Messages: [{ From: { Email: from, Name: fromName || from }, To: [{ Email: to }], Subject: subject, TextPart: mail.body, ...(replyTo ? { ReplyTo: { Email: replyTo } } : {}), ...(atts.length ? { Attachments: atts.map(a => ({ ContentType: a.type, Filename: a.name, Base64Content: bytesB64(a.data) })) } : {}) }] }) });
     const j = await res.json().catch(() => ({})) as { Messages?: { Status?: string; Errors?: { ErrorMessage?: string }[] }[]; ErrorMessage?: string };
     if (res.ok && j.Messages?.[0]?.Status === 'success') return;
     if (res.status === 401) throw new MailError('Mailjet: API-Schlüssel oder geheimer Schlüssel stimmen nicht.');
@@ -99,7 +113,13 @@ export async function deliver(cfg: MailCfg, secret: string, mail: Mail, o: { hel
   }
   if (cfg.kind === 'mailgun') {
     const base = cfg.region === 'us' ? 'https://api.mailgun.net' : 'https://api.eu.mailgun.net';
-    const form = new URLSearchParams({ from: fromName ? '"' + fromName.replace(/"/g, '') + '" <' + from + '>' : from, to, subject, text: mail.body, ...(replyTo ? { 'h:Reply-To': replyTo } : {}) });
+    const fields: Record<string, string> = { from: fromName ? '"' + fromName.replace(/"/g, '') + '" <' + from + '>' : from, to, subject, text: mail.body, ...(replyTo ? { 'h:Reply-To': replyTo } : {}) };
+    let form: URLSearchParams | FormData = new URLSearchParams(fields);
+    if (atts.length) { // mit Anhang: multipart (Kopfzeile content-type setzt fetch selbst samt Grenze)
+      const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+      for (const a of atts) fd.append('attachment', new Blob([a.data], { type: a.type }), a.name);
+      form = fd;
+    }
     const res = await f(base + '/v3/' + encodeURIComponent(cfg.domain || '') + '/messages', { method: 'POST', headers: { authorization: 'Basic ' + btoa('api:' + secret) }, body: form });
     if (res.ok) return;
     const t = await res.text().catch(() => '');
@@ -145,16 +165,25 @@ export function encodeWord(s: string): string {
   return words.map(w => '=?UTF-8?B?' + b64s(w) + '?=').join('\r\n ');
 }
 /** Komplette Nachricht (Kopf + base64-Text, kein Punkt am Zeilenanfang möglich). */
-export function buildMessage(m: { from: string; fromName: string; to: string; subject: string; body: string; replyTo?: string; now?: Date; id?: string }): string {
+export function buildMessage(m: { from: string; fromName: string; to: string; subject: string; body: string; replyTo?: string; attachments?: Attachment[]; now?: Date; id?: string; boundary?: string }): string {
   const name = m.fromName ? (/^[\x20-\x7e]*$/.test(m.fromName) ? '"' + m.fromName.replace(/["\\]/g, '') + '"' : encodeWord(m.fromName)) + ' ' : '';
   const domain = m.from.split('@')[1] || 'localhost';
   const body = b64s(m.body.replace(/\r?\n/g, '\r\n')).replace(/.{1,76}/g, '$&\r\n');
-  return ['From: ' + name + '<' + m.from + '>', 'To: <' + m.to + '>', ...(m.replyTo ? ['Reply-To: <' + m.replyTo + '>'] : []), 'Subject: ' + encodeWord(m.subject),
-    'Date: ' + (m.now || new Date()).toUTCString().replace('GMT', '+0000'), 'Message-ID: <' + (m.id || crypto.randomUUID()) + '@' + domain + '>',
-    'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', body].join('\r\n');
+  const head = ['From: ' + name + '<' + m.from + '>', 'To: <' + m.to + '>', ...(m.replyTo ? ['Reply-To: <' + m.replyTo + '>'] : []), 'Subject: ' + encodeWord(m.subject),
+    'Date: ' + (m.now || new Date()).toUTCString().replace('GMT', '+0000'), 'Message-ID: <' + (m.id || crypto.randomUUID()) + '@' + domain + '>', 'MIME-Version: 1.0'];
+  if (!m.attachments?.length) return [...head, 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', body].join('\r\n');
+  // mit Anhang: multipart/mixed – Text, dann jede Datei in base64 (Zeilen zu 76 Zeichen)
+  const bd = m.boundary || '=_cv_' + crypto.randomUUID().replace(/-/g, '');
+  const parts = ['--' + bd, 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', body.replace(/\r\n$/, '')];
+  for (const a of m.attachments) {
+    const n = attName(a.name);
+    parts.push('--' + bd, 'Content-Type: ' + attType(a.type) + '; name="' + n + '"', 'Content-Transfer-Encoding: base64', 'Content-Disposition: attachment; filename="' + n + '"', '', bytesB64(a.data).replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, ''));
+  }
+  parts.push('--' + bd + '--');
+  return [...head, 'Content-Type: multipart/mixed; boundary="' + bd + '"', '', parts.join('\r\n')].join('\r\n');
 }
 
-interface SmtpOpts { host: string; port: number; security: 'tls' | 'starttls'; user: string; pass: string; from: string; fromName: string; to: string; subject: string; body: string; replyTo?: string; helo: string }
+interface SmtpOpts { host: string; port: number; security: 'tls' | 'starttls'; user: string; pass: string; from: string; fromName: string; to: string; subject: string; body: string; replyTo?: string; attachments?: Attachment[]; helo: string }
 const STEP_MS = 15_000;
 export async function smtpSend(open: Opener, o: SmtpOpts, stepMs = STEP_MS) {
   let conn: Conn;

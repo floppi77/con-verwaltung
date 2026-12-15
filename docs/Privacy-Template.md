@@ -14,7 +14,7 @@ The template describes exactly what Con-Verwaltung stores and where data goes (s
 
 How long **board accounts** stay is in the placeholder {Löschung Konten}: it becomes the sentence “stays for future cons until you delete it …” and – if “Delete unused accounts automatically” is set under **start page › ⚙️ Settings › Participant accounts** – also “If it is not used for 3 years …, we delete it automatically; you get an email a month before.” Every sign-in and every day someone opens the board while signed in counts as use.
 
-Since version 0.65.0, the app fills many places that used to be in [square brackets] **itself from the settings** – and adapts them when you change something: {Angaben Zimmer} (gender with or without “diverse”, smoking – only what is asked for overnight stays), {Angaben Tarif} and {Tarif sensibel} (your rates), {Angaben Mitkochen} and {Hinweis Mitkochen} (self-catering cons only), {Angaben Pinnwand-Name} and {Anzeige Pinnwand-Name} (name rule of the board), {Einladungs-Erinnerungen} (with “Invitation first, then everyone”), {Mail-Anbieter} (email sending as set up; with your own SMTP server please write it in yourself), {Löschung Archiv}, {Löschung Protokoll} and {Stand} (month of the last change to the text); since 0.66.0 also {Con-Ort} (location from Con › Location & dates). If a place does not apply, it is left out – including whole bullet points. For older privacy texts, the management offers “Insert placeholders” under Texts › Privacy.
+Since version 0.65.0, the app fills many places that used to be in [square brackets] **itself from the settings** – and adapts them when you change something: {Angaben Zimmer} (gender with or without “diverse”, smoking – only what is asked for overnight stays), {Angaben Tarif} and {Tarif sensibel} (your rates), {Angaben Rechnung} and {Aufbewahrung Rechnungen} (only if the “Invoices” module is on; since 0.73.0), {Angaben Mitkochen} and {Hinweis Mitkochen} (self-catering cons only), {Angaben Pinnwand-Name} and {Anzeige Pinnwand-Name} (name rule of the board), {Einladungs-Erinnerungen} (with “Invitation first, then everyone”), {Mail-Anbieter} (email sending as set up; with your own SMTP server please write it in yourself), {Löschung Archiv}, {Löschung Protokoll} and {Stand} (month of the last change to the text); since 0.66.0 also {Con-Ort} (location from Con › Location & dates). If a place does not apply, it is left out – including whole bullet points. For older privacy texts, the management offers “Insert placeholders” under Texts › Privacy.
 
 ---
 
@@ -37,6 +37,7 @@ With this app we organise {Con} ({Con-Datum}) in {Con-Ort}: your registration, o
 - {Angaben Tarif}
 - meals, diet (normal, vegetarian, vegan), if applicable your answer whether you eat along at individual meals (e.g. lunch on the last day){Angaben Mitkochen} and – optionally – allergies and intolerances
 - your note to the organisers, amount, payment reference, whether you have paid or are taking part free of charge as a helper, after a cancellation whether and how much was refunded, whether you have arrived on site
+- {Angaben Rechnung}
 - the organisers' notes on your registration
 - whether you would like invitations to future cons
 
@@ -89,6 +90,7 @@ Beyond this we do not pass on your data and do not sell it.
 - **Private messages** on the board (table chat, direct messages, flea market messages) and push subscriptions are deleted {Löschung Nachrichten}.
 - **The remaining registration data** is deleted {Löschung Anmeldedaten}.
 - **Payment records** (name, amount, payment reference, payment date) are kept as long as the law requires [e.g. up to 10 years under § 147 of the German Fiscal Code (AO) – only if this applies to you].
+- {Aufbewahrung Rechnungen}
 - **For invitations** we keep your name and email address, if you have agreed, until you withdraw your consent – even if the con itself is deleted.
 - **Board data** is only visible to the admin one week after the con (archive) and is deleted {Löschung Pinnwand}.{Löschung Archiv}
 - **Your board account** {Löschung Konten} That way you don't have to set it up again every year.

@@ -14,7 +14,7 @@ Die Vorlage beschreibt genau, was die Con-Verwaltung speichert und an wen etwas 
 
 Wie lange **Pinnwand-Konten** bleiben, steht im Platzhalter {Löschung Konten}: Er wird zum Satz „bleibt für künftige Cons bestehen, bis du es löschst …“ und – wenn unter **Startseite › ⚙️ Einstellungen › Teilnehmer-Konten** „Konten ohne Nutzung automatisch löschen“ eingestellt ist – zusätzlich „Wird es 3 Jahre lang nicht benutzt …, löschen wir es automatisch; einen Monat vorher bekommst du eine E-Mail.“ Als Nutzung zählt jede Anmeldung und jeder Tag, an dem jemand angemeldet die Pinnwand öffnet.
 
-Viele Stellen, die früher in [eckigen Klammern] standen, füllt die App seit Version 0.65.0 **selbst aus den Einstellungen** – und passt sie an, wenn ihr etwas umstellt: {Angaben Zimmer} (Geschlecht mit oder ohne „divers“, Rauchen – nur was bei Übernachtung abgefragt wird), {Angaben Tarif} und {Tarif sensibel} (eure Tarife), {Angaben Mitkochen} und {Hinweis Mitkochen} (nur bei Selbstversorger-Cons), {Angaben Pinnwand-Name} und {Anzeige Pinnwand-Name} (Namensregel der Pinnwand), {Einladungs-Erinnerungen} (bei „Erst Einladung, dann alle“), {Mail-Anbieter} (eingerichteter Mailversand; bei eigenem SMTP-Server bitte selbst eintragen), {Löschung Archiv}, {Löschung Protokoll} und {Stand} (Monat der letzten Änderung am Text); seit 0.66.0 außerdem {Con-Ort} (Ort aus Con › Ort & Zeitraum). Trifft eine Stelle nicht zu, fällt sie weg – ganze Aufzählungspunkte eingeschlossen. Ältere Datenschutztexte bietet die Verwaltung unter Texte › Datenschutz mit „Platzhalter einsetzen“ zum Umstellen an.
+Viele Stellen, die früher in [eckigen Klammern] standen, füllt die App seit Version 0.65.0 **selbst aus den Einstellungen** – und passt sie an, wenn ihr etwas umstellt: {Angaben Zimmer} (Geschlecht mit oder ohne „divers“, Rauchen – nur was bei Übernachtung abgefragt wird), {Angaben Tarif} und {Tarif sensibel} (eure Tarife), {Angaben Rechnung} und {Aufbewahrung Rechnungen} (nur wenn das Modul „Rechnungen“ an ist; seit 0.73.0), {Angaben Mitkochen} und {Hinweis Mitkochen} (nur bei Selbstversorger-Cons), {Angaben Pinnwand-Name} und {Anzeige Pinnwand-Name} (Namensregel der Pinnwand), {Einladungs-Erinnerungen} (bei „Erst Einladung, dann alle“), {Mail-Anbieter} (eingerichteter Mailversand; bei eigenem SMTP-Server bitte selbst eintragen), {Löschung Archiv}, {Löschung Protokoll} und {Stand} (Monat der letzten Änderung am Text); seit 0.66.0 außerdem {Con-Ort} (Ort aus Con › Ort & Zeitraum). Trifft eine Stelle nicht zu, fällt sie weg – ganze Aufzählungspunkte eingeschlossen. Ältere Datenschutztexte bietet die Verwaltung unter Texte › Datenschutz mit „Platzhalter einsetzen“ zum Umstellen an.
 
 ---
 
@@ -37,6 +37,7 @@ Wir organisieren mit dieser App die {Con} ({Con-Datum}) in {Con-Ort}: deine Anme
 - {Angaben Tarif}
 - Verpflegung, Ernährungsform (normal, vegetarisch, vegan), ggf. deine Antwort, ob du zu einzelnen Mahlzeiten mitisst (z. B. Mittag am letzten Tag){Angaben Mitkochen} und – freiwillig – Allergien und Unverträglichkeiten
 - deine Bemerkung an die Orga, Betrag, Verwendungszweck, ob bezahlt ist bzw. ob du als Helfer kostenlos dabei bist, nach einer Stornierung ob und wie viel zurückgezahlt wurde, ob du vor Ort angekommen bist
+- {Angaben Rechnung}
 - Notizen der Orga zu deiner Anmeldung
 - ob du Einladungen zu künftigen Cons möchtest
 
@@ -89,6 +90,7 @@ Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
 - **Private Nachrichten** auf der Pinnwand (Tisch-Chat, Direktnachrichten, Flohmarkt-Nachrichten) und Push-Abos löschen wir {Löschung Nachrichten}.
 - **Die übrigen Anmeldedaten** löschen wir {Löschung Anmeldedaten}.
 - **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].
+- {Aufbewahrung Rechnungen}
 - **Für Einladungen** behalten wir deinen Namen und deine E-Mail-Adresse, wenn du eingewilligt hast, bis du die Einwilligung widerrufst – auch dann, wenn die Con selbst gelöscht wird.
 - **Pinnwand-Daten** sind eine Woche nach der Con nur noch für den Admin sichtbar (Archiv) und werden {Löschung Pinnwand} gelöscht.{Löschung Archiv}
 - **Dein Pinnwand-Konto** {Löschung Konten} So musst du dich nicht jedes Jahr neu einrichten.

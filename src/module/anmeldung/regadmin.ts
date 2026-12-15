@@ -1,3 +1,4 @@
+import { fireAuto } from '../rechnung/billing';
 import { plain } from '../../richtext';
 import { keepPaymentsStmt } from '../../zahlungen';
 import { guarded } from '../../folge';
@@ -204,6 +205,9 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
   }
   if (b.status === 'cancelled' && reg.status !== 'cancelled') await reauthLive(env, [con.id]); // Zugang endet: Live neu prüfen
   await kickAccess(env, new URL(req.url).origin); // bestätigt + bezahlt → Zugangs-Mail
+  // automatische Rechnung (je Con einstellbar): nach Zusage bzw. Zahlungseingang – nur mit Rechnungsadresse, im Hintergrund
+  if (b.status === 'confirmed' && reg.status !== 'confirmed') await fireAuto(env, con, reg.id, 'confirm', new URL(req.url).origin);
+  if (b.paid === true && !reg.paid_ms) await fireAuto(env, con, reg.id, 'paid', new URL(req.url).origin);
   return json({ ok: true, warnings, mailed });
 }
 

@@ -7,6 +7,7 @@
  * Beträge stehen in Euro (die Con-Verwaltung rechnet nur in Euro); Format und Wortlaut folgen der Ausführung.
  */
 import { A4, LETTER, Pdf, type Page, textWidth, wrap } from '../../pdf';
+import { qrMatrix } from '../../qr';
 
 export type Variant = 'de' | 'en-GB' | 'en-US';
 export const VARIANTS: Variant[] = ['de', 'en-GB', 'en-US'];
@@ -57,8 +58,12 @@ const fill = (s: string, o: Record<string, string | number>) => s.replace(/\{(\w
 const M = 57;           // Seitenrand links und rechts (20 mm)
 const GRAY = 0.45;
 
-/** Rechnung → PDF-Bytes. */
-export function renderInvoice(s: Snapshot): Uint8Array {
+/** Angaben zur Echtheitsprüfung (kommen vom Server, nicht aus dem Schnappschuss): Adresse der Instanz und Kontrollcode. */
+export interface VerifyExt { origin: string; code: string }
+/** Rechnung → PDF-Bytes (ohne Signatur). */
+export const renderInvoice = (s: Snapshot, ext?: VerifyExt): Uint8Array => invoicePdf(s, ext).build();
+/** Rechnung → PDF-Aufbau (zum Signieren oder Bauen). */
+export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   const v = s.variant, t = L[v], size = v === 'en-US' ? LETTER : A4, W = size.w, H = size.h, R = W - M;
   const credit = s.kind === 'cancellation';
   const title = credit ? t.credit : t.invoice;
@@ -167,6 +172,26 @@ export function renderInvoice(s: Snapshot): Uint8Array {
   }
   if (s.outro) { y += 6; body(s.outro); }
 
+  /* ----- Echtheit prüfen (Kontrollcode und QR-Code zur Prüfseite) ----- */
+  if (ext && ext.code) {
+    const host = ext.origin.replace(/^https?:\/\//, '').replace(/\/$/, ''), qrUrl = ext.origin.replace(/\/$/, '') + '/rechnung-pruefen?nr=' + encodeURIComponent(s.number) + '&code=' + ext.code;
+    const head = v === 'de' ? 'Echtheit prüfen' : 'Verify this invoice';
+    const text = v === 'de'
+      ? 'Diese Rechnung ist digital signiert. Vergleiche Kontoverbindung und Betrag zusätzlich mit der echten Rechnung: Gib auf ' + host + '/rechnung-pruefen die Rechnungsnummer und den Kontrollcode ein (Adresse bitte selbst eintippen). Hat sich die Kontoverbindung geändert, frage bitte immer telefonisch beim Aussteller nach.'
+      : 'This invoice is digitally signed. Also check the bank details and amount against the genuine invoice: enter the invoice number and the check code at ' + host + '/rechnung-pruefen (please type the address yourself). If the bank details have changed, always confirm them with the issuer by phone.';
+    const tl = wrap(text, R - M - 90, 7.5);
+    ensure(Math.max(80, 36 + tl.length * 10)); y += 14;
+    const bx = M, by = y, mx = qrMatrix(qrUrl), cell = Math.min(2.2, 70 / mx.length);
+    p.rect(bx, by - 8, R - M, Math.max(78, 40 + tl.length * 10), 0.96);
+    const q0 = bx + 6, q1 = by - 2;
+    mx.forEach((row, ry) => { let x = 0; while (x < row.length) { if (!row[x]) { x++; continue; } let e = x; while (e < row.length && row[e]) e++; p.rect(q0 + x * cell, q1 + ry * cell, (e - x) * cell + 0.2, cell + 0.2, 0); x = e; } });
+    const tx = bx + 6 + mx.length * cell + 12;
+    p.text(tx, by + 4, head, { size: 8.5, bold: true });
+    tl.forEach((l, i) => p.text(tx, by + 16 + i * 10, l, { size: 7.5, gray: 0.25 }));
+    p.text(tx, by + 22 + tl.length * 10, (v === 'de' ? 'Kontrollcode: ' : 'Check code: ') + ext.code, { size: 9, bold: true });
+    y = by + Math.max(78, 40 + tl.length * 10);
+  }
+
   /* ----- Fußzeile je Seite ----- */
   const col = (x: number, lines: string[], p2: Page) => lines.filter(Boolean).forEach((l, i) => p2.text(x, H - 62 + i * 10, l, { size: 7.5, gray: GRAY }));
   const ids = [s.issuer.taxNo ? t.taxNo + ': ' + s.issuer.taxNo : '', s.issuer.vatId ? t.vatId + ': ' + s.issuer.vatId : ''];
@@ -179,6 +204,6 @@ export function renderInvoice(s: Snapshot): Uint8Array {
     if (s.issuer.footer) pg.text(M, H - 22, wrap(s.issuer.footer, R - M - 80, 7.5)[0], { size: 7.5, gray: GRAY });
     if (pages.length > 1) pg.text(R, H - 22, fill(t.page, { n: i + 1, m: pages.length }), { size: 7.5, gray: GRAY, align: 'right' });
   });
-  return pdf.build();
+  return pdf;
 }
 void textWidth;

@@ -63,6 +63,8 @@ export const VARS: VarDef[] = [
   // Datenschutz: aus den Einstellungen statt [eckiger Klammern] (src/datenschutz-werte.ts)
   { key: 'Angaben Zimmer', label: 'Geschlecht/Rauchen bei Übernachtung – so, wie es abgefragt wird (sonst leer)', kinds: ['seite'], optional: true },
   { key: 'Angaben Tarif', label: 'Tarif mit den Namen der Tarife (ohne Tarife leer)', kinds: ['seite'], optional: true },
+  { key: 'Angaben Rechnung', label: 'Rechnungsadresse und Rechnung unter „Das speichern wir“ (nur mit Modul „Rechnungen“)', kinds: ['seite'], optional: true },
+  { key: 'Aufbewahrung Rechnungen', label: 'Satz zur Aufbewahrung der Rechnungen (nur mit Modul „Rechnungen“)', kinds: ['seite'], optional: true },
   { key: 'Tarif sensibel', label: '„, der gewählte Tarif“ (ohne Tarife leer)', kinds: ['seite'], optional: true },
   { key: 'Angaben Mitkochen', label: '„, ob du mitkochst …“ bei Selbstversorger-Cons (sonst leer)', kinds: ['seite'], optional: true },
   { key: 'Hinweis Mitkochen', label: 'Satz, wer Mitkochen und Bestellungen sieht (nur Selbstversorger-Cons)', kinds: ['seite'], optional: true },
