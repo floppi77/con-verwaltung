@@ -30,11 +30,11 @@
     "build:pinnwand": "node tools/pinnwand-bauen.mjs"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.10.2",
+    "@cloudflare/vitest-plugin": "^1.11.3",
     "@cloudflare/workers-types": "^5.20261129.1",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.173.1"
   },
   "allowScripts": {
     "esbuild@0.28.1": true,
