@@ -103,11 +103,15 @@
   }
   /** Vorlage mit Lücken: tf('von {*}', name) – übersetzt wird die Vorlage, die Werte werden danach eingesetzt (Wörterbuch: „{*}“/„{~}“, Ergebnis mit {1}, {2} …). */
   function tf(tpl) {
-    var args = Array.prototype.slice.call(arguments, 1), key = String(tpl), to = LANG === 'en' ? exactEntry(key) : undefined, i = 0;
-    var fill = function (str, numbered) { return str.replace(numbered ? /\{(\d+)\}/g : /\{[*~]\}/g, function (_, n) { var v = args[numbered ? Number(n) - 1 : i++]; return v == null ? '' : String(v); }); };
-    if (to !== undefined) return to12(cap(key, fill(to, true)));
+    var args = Array.prototype.slice.call(arguments, 1), key = String(tpl), to = LANG === 'en' ? exactEntry(key) : undefined, i = 0, held = [];
+    // Werte (Namen, Texte von Menschen) bleiben unangetastet; nur reine Uhrzeiten („20:00“, „14:00–16:00“) folgen der 12-/24-Stunden-Einstellung
+    var TIMEARG = /^\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?$/;
+    var val = function (v) { v = v == null ? '' : String(v); if (TIMEARG.test(v)) return v; held.push(v); return '\uE000' + (held.length - 1) + '\uE001'; };
+    var fill = function (str, numbered) { return str.replace(numbered ? /\{(\d+)\}/g : /\{[*~]\}/g, function (_, n) { return val(args[numbered ? Number(n) - 1 : i++]); }); };
+    var back = function (s) { return s.replace(/\uE000(\d+)\uE001/g, function (_, n) { return held[Number(n)]; }); };
+    if (to !== undefined) return back(to12(cap(key, fill(to, true))));
     var de = fill(key, false); // kein Eintrag (oder Deutsch): Vorlage mit den Werten füllen; Englisch dann wie bisher über das Muster versuchen
-    return LANG === 'en' ? to12(cap(de, t(de))) : to12(de);
+    return back(LANG === 'en' ? to12(cap(de, t(de))) : to12(de));
   }
 
   /* ---------- Seite übersetzen ---------- */
