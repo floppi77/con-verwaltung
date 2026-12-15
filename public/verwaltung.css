@@ -589,3 +589,11 @@ table.kitchen td.na{color:var(--faint)}
 .rich-bar .btn{min-width:44px;min-height:44px;padding:0 10px}
 .rich-bar .rich-b{font-weight:800}
 .rich-bar .rich-i{font-style:italic;font-weight:600}
+
+/* Platzhalter-Box einklappbar */
+.ph-fold>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none}
+.ph-fold>summary::-webkit-details-marker{display:none}
+.ph-fold>summary::before{content:'▸';color:var(--muted);font-size:.9em}
+.ph-fold[open]>summary::before{content:'▾'}
+.ph-fold[open]>summary{margin-bottom:4px}
+.ph-fold>.help:first-of-type{margin-top:0}

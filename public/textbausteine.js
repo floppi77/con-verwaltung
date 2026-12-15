@@ -51,7 +51,7 @@ export const varInfo = (kind, key) => {
   return cache?.vars[kind]?.find(v => matches(v, k)) || null;
 };
 
-const DIRECT = 'cv.platzhalterDirekt';
+const DIRECT = 'cv.platzhalterDirekt', FOLD = 'cv.platzhalterZu'; // FOLD: Box eingeklappt (gilt für alle Platzhalter-Boxen auf diesem Gerät)
 const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const lsSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* privates Fenster */ } };
 const cursors = new Map();   // Feld-Schlüssel → [Anfang, Ende] der zuletzt gewählten Stelle (überlebt das Neuzeichnen der Seite)
@@ -137,7 +137,9 @@ export function placeholderPicker(o) {
   }
   draw();
   box.append(el('div', { class: 'actions', style: 'align-items:center' }, chips), panel, direct);
-  return box;
+  // einklappbar: Platzhalter brauchen nur beim Einfügen Platz; der Zustand bleibt auf diesem Gerät erhalten
+  return el('details', { class: 'ph-fold', open: lsGet(FOLD) ? null : true, ontoggle: e => lsSet(FOLD, e.target.open ? '' : '1') },
+    el('summary', { text: T('Platzhalter') }), o.intro || null, box);
 }
 
 /**
@@ -159,7 +161,7 @@ export function textEditor(o) {
   };
   subj.addEventListener('input', () => { d.subject = subj.value; check(); });
   body.addEventListener('input', () => { d.body = body.value; check(); });
-  const picker = placeholderPicker({ id: 'mail-' + o.kind, kind: o.kind, api: o.api, rerender: o.rerender,
+  const picker = placeholderPicker({ id: 'mail-' + o.kind, kind: o.kind, api: o.api, rerender: o.rerender, intro: el('p', { class: 'help', text: T('Platzhalter – antippen zeigt, was eingesetzt wird:') }),
     targets: [{ key: o.kind + ':body', label: T('Text'), field: body }, { key: o.kind + ':subject', label: T('Betreff'), field: subj }] });
 
   // Textbausteine
@@ -193,7 +195,7 @@ export function textEditor(o) {
       el('p', { class: 'help', text: T('Gespeicherte Texte gelten für alle Cons dieser Con-Verwaltung – praktisch für die nächste Con.') })),
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Betreff') }), subj),
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Text') }), body,
-      el('span', { class: 'help', text: T('Platzhalter – antippen zeigt, was eingesetzt wird:') }), picker,
+      picker,
       el('p', { class: 'help', text: tf('Platzhalter werden je Empfänger ersetzt. Fehlt ein Wert (z. B. kein Anmeldeschluss eingetragen, Adresse ohne Vornamen), geht nichts raus und es kommt ein Hinweis.{*}', o.note ? ' ' + T(o.note) : '') })),
     warn);
   check();
