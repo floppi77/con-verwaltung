@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.73.2 – Dezember 2026
+
+- **Lizenz.** Im README, in CONTRIBUTING und in den Anleitungen steht jetzt, dass kommerzielle Lizenzen zur Nutzung auf Anfrage verfügbar sind (Kontakt über GitHub). Der Lizenztext selbst (PolyForm Noncommercial 1.0.0) ist unverändert.
+
 ## 0.73.1 – Dezember 2026
 
 - **Rechnungen auf Englisch.** In der englischen Oberfläche sind die Beschriftungen „freiwillig“, „IBAN“, „BIC“ und „storniert“ im Rechnungsmodul jetzt übersetzt. Der automatische Übersetzungstest (CI) läuft wieder durch.
