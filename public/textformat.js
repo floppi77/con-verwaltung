@@ -1,6 +1,6 @@
 // Kleine Textauszeichnung für die Texte zur Con (Infotext, Datenschutz, Zahlungsinfo).
 // Gespeichert wird einfacher Text; dieselbe Schreibweise lesen Menschen auch in Mails und Berichten:
-//   **fett**   *kursiv*   [Linktext](https://…)   https://… (wird zum Link)
+//   **fett**   *kursiv*   __unterstrichen__   [Linktext](https://…)   https://… (wird zum Link)
 //   ## Überschrift          – eigene Zeile
 //   - Punkt   oder   • Punkt   /   1. Punkt   – Listen, je Punkt eine Zeile
 //   \* \[ \\  – ein Zeichen, das nicht auszeichnen soll
@@ -33,9 +33,10 @@ export function parseInline(s, depth = 0) {
   for (let k = 0; k < s.length;) {
     const rest = s.slice(k), prev = k ? s[k - 1] : ' ';
     let m;
-    if (s[k] === '\\' && /[\\*[\]()#\-•]/.test(s[k + 1] || '')) { buf += s[k + 1]; k += 2; continue; }
+    if (s[k] === '\\' && /[\\*_[\]()#\-•]/.test(s[k + 1] || '')) { buf += s[k + 1]; k += 2; continue; }
     if (depth < 3 && (m = /^\*\*(?! )((?:\\.|[^\\])*?[^\s\\])\*\*(?!\*)/.exec(rest)) && !/\w/.test(prev)) { push(); out.push({ b: parseInline(m[1], depth + 1) }); k += m[0].length; continue; }
     if (depth < 3 && (m = /^\*(?![ *])((?:\\.|[^*\\])*?[^\s\\*])\*(?![*\w])/.exec(rest)) && !/\w/.test(prev)) { push(); out.push({ i: parseInline(m[1], depth + 1) }); k += m[0].length; continue; }
+    if (depth < 3 && (m = /^__(?![\s_])((?:\\.|[^\\])*?[^\s\\_])__(?!_)/.exec(rest)) && !/\w/.test(prev)) { push(); out.push({ u: parseInline(m[1], depth + 1) }); k += m[0].length; continue; }
     if ((m = /^\[([^\]\n]{1,200})\]\((https:\/\/[^\s()<>"]+)\)/.exec(rest))) { push(); out.push({ a: parseInline(m[1], depth + 1), href: m[2] }); k += m[0].length; continue; }
     if ((m = /^https:\/\/[^\s<>"]+/.exec(rest)) && !/[\w/]/.test(prev === ' ' ? '' : prev)) {
       const url = m[0].replace(/[.,;:!?)\]]+$/, '');
@@ -49,7 +50,7 @@ export function parseInline(s, depth = 0) {
 
 /** Teile → Klartext (ohne Zeichen der Auszeichnung); Links: „Text (https://…)“. */
 export function plainParts(parts) {
-  return parts.map(p => p.s != null ? p.s : p.b ? plainParts(p.b) : p.i ? plainParts(p.i) : p.a ? (plainParts(p.a) === p.href ? p.href : plainParts(p.a) + ' (' + p.href + ')') : '').join('');
+  return parts.map(p => p.s != null ? p.s : p.b ? plainParts(p.b) : p.i ? plainParts(p.i) : p.u ? plainParts(p.u) : p.a ? (plainParts(p.a) === p.href ? p.href : plainParts(p.a) + ' (' + p.href + ')') : '').join('');
 }
 /** Text mit Auszeichnung → Klartext für Mails, Berichte und Platzhalterwerte. Listenpunkte bleiben „• “, Überschriften werden Zeilen. */
 export function plainText(text) {
@@ -62,9 +63,9 @@ export function plainText(text) {
 export function inlineNodes(parts) {
   return parts.map(p => {
     if (p.s != null) return document.createTextNode(p.s);
-    const n = document.createElement(p.b ? 'strong' : p.i ? 'em' : 'a');
+    const n = document.createElement(p.b ? 'strong' : p.i ? 'em' : p.u ? 'u' : 'a');
     if (p.a) { n.href = p.href; n.target = '_blank'; n.rel = 'noopener noreferrer'; }
-    n.append(...inlineNodes(p.b || p.i || p.a));
+    n.append(...inlineNodes(p.b || p.i || p.u || p.a));
     return n;
   });
 }
@@ -92,6 +93,7 @@ export function renderRich(text, cls = '') {
 const BTNS = [
   ['b', 'B', 'Fett', 'Strg+B', (ta, tr) => wrap(ta, '**', '**', tr('fett'))],
   ['i', 'I', 'Kursiv', 'Strg+I', (ta, tr) => wrap(ta, '*', '*', tr('kursiv'))],
+  ['u', 'U', 'Unterstrichen', 'Strg+U', (ta, tr) => wrap(ta, '__', '__', tr('unterstrichen'))],
   ['h', 'H', 'Überschrift', '', ta => linePrefix(ta, '## ', /^#{1,3} +/)],
   ['ul', '•', 'Aufzählung', '', ta => linePrefix(ta, '- ', /^[-•] +/)],
   ['ol', '1.', 'Nummerierte Liste', '', ta => numbered(ta)],
@@ -149,7 +151,7 @@ export function toolbar(ta, tr = x => x) {
   }
   ta.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    const k = e.key.toLowerCase(), f = k === 'b' ? BTNS[0][4] : k === 'i' ? BTNS[1][4] : k === 'k' ? BTNS[5][4] : null;
+    const k = e.key.toLowerCase(), id = { b: 'b', i: 'i', u: 'u', k: 'a' }[k], f = id ? BTNS.find(x => x[0] === id)[4] : null;
     if (f) { e.preventDefault(); f(ta, tr); }
   });
   return bar;

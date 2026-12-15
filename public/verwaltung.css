@@ -589,6 +589,7 @@ table.kitchen td.na{color:var(--faint)}
 .rich-bar .btn{min-width:44px;min-height:44px;padding:0 10px}
 .rich-bar .rich-b{font-weight:800}
 .rich-bar .rich-i{font-style:italic;font-weight:600}
+.rich-bar .rich-u{text-decoration:underline;font-weight:600}
 
 /* Platzhalter-Box einklappbar */
 .ph-fold>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none}

@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.72.1 – Dezember 2026
+
+- **Texteditor: Unterstrichen.** Neben Fett und Kursiv gibt es jetzt auch Unterstrichen (Knopf „U“, Strg+U; gespeichert als `__Text__`). In Mails und Berichten steht der Text ohne Zeichen.
+- **Platzhalter-Box einklappbar.** In den Texten zur Con und in den Rundmails lässt sich die Platzhalter-Box ein- und ausklappen. Das Gerät merkt sich den Zustand.
+
 ## 0.72.0 – Dezember 2026
 
 - **Kleiner Texteditor für die Texte zur Con.** Infotext, Datenschutz und Zahlungsinfo lassen sich mit Knöpfen über dem Feld formatieren: fett, kursiv, Überschrift, Aufzählung, nummerierte Liste und Link (auch Strg+B, Strg+I, Strg+K). Gespeichert wird einfacher Text (`**fett**`, `*kursiv*`, `- Punkt`, `[Text](https://…)`); bestehende Texte bleiben unverändert gültig. Die Anmeldeseite zeigt die Formatierung an, Eingaben wie `<b>` bleiben Text. In Mails, in der Datenschutz-Auskunft und bei den Platzhaltern `{Zahlungsinfo}` und `{Info}` steht Klartext ohne Sternchen und Rauten, Links mit ihrer Adresse.

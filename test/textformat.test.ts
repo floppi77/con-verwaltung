@@ -11,6 +11,12 @@ it('plain: Auszeichnung fällt weg, Inhalt bleibt', () => {
   expect(plain('Mitbringen:\n- Spiele\n- Schlafsack\n\n1. Erst\n2. Dann')).toBe('Mitbringen:\n\n• Spiele\n• Schlafsack\n\n1. Erst\n2. Dann');
   expect(plain('Mehr unter [unserer Seite](https://example.org/info) und https://example.org/x.')).toBe('Mehr unter unserer Seite (https://example.org/info) und https://example.org/x.');
 });
+it('plain: unterstrichen', () => {
+  expect(plain('Das ist __wichtig__ und **__beides__**.')).toBe('Das ist wichtig und beides.');
+  expect(plain('Lücke ____ bleibt, snake_case_name und __ allein')).toBe('Lücke ____ bleibt, snake_case_name und __ allein');
+  expect(plain('\\__so__')).toBe('__so__');
+  expect(parseInline('__a__')).toEqual([{ u: [{ s: 'a' }] }]);
+});
 it('plain: nichts Ungewolltes auszeichnen', () => {
   expect(plain('Preis* ab 20 € – *inklusive Frühstück')).toBe('Preis* ab 20 € – *inklusive Frühstück');
   expect(plain('2 * 3 * 4 und a*b*c')).toBe('2 * 3 * 4 und a*b*c');

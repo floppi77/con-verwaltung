@@ -5115,5 +5115,8 @@
 "Steht über dem Anmeldeformular. Absätze mit einer Leerzeile; Adressen mit https:// werden anklickbar. Fett, Kursiv, Listen und Links über die Knöpfe über dem Feld.": "Appears above the registration form. Paragraphs are separated by a blank line; addresses starting with https:// become clickable. Bold, italic, lists and links via the buttons above the field.",
 "Öffnet die echte Anmeldeseite in einem neuen Fenster, mit den Texten aus diesem Entwurf (auch ungespeichert) – dazu „Nach der Anmeldung“ mit der Zahlungsinfo und „In E-Mails“.": "Opens the real registration page in a new window with the texts from this draft (even unsaved) – plus “After registering” with the payment info and “In emails”.",
 "Gerade leer: {*}": "Currently empty: {*}",
-"Das neue Fenster wurde blockiert – bitte Pop-ups für diese Seite erlauben.": "The new window was blocked – please allow pop-ups for this site."
+"Das neue Fenster wurde blockiert – bitte Pop-ups für diese Seite erlauben.": "The new window was blocked – please allow pop-ups for this site.",
+"Unterstrichen": "Underline",
+"Strg+U": "Ctrl+U",
+"unterstrichen": "underlined"
 }
