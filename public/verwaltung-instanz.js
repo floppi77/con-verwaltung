@@ -67,7 +67,7 @@ export function instanceSections(k) {
         onchange: e => { e.target.checked ? acctSel.add(a.id) : acctSel.delete(a.id); rerender(); } })),
       el('div', { class: 'type' }, el('div', { class: 'type-h' },
         el('span', { class: 'grow' }, el('b', { text: a.name + ' · ' + a.username }),
-          el('small', { text: [a.email, a.hasPassword ? T('Passwort gesetzt') : T('Passwort noch nicht festgelegt'), a.tfa ? T('Zwei-Faktor an') : '', 'zuletzt aktiv ' + when(a.lastActiveMs), 'zuletzt angemeldet ' + when(a.lastLoginMs)].filter(Boolean).join(' · ') }),
+          el('small', { text: [a.email, a.hasPassword ? T('Passwort gesetzt') : T('Passwort noch nicht festgelegt'), a.tfa ? T('Zwei-Faktor an') : '', tf('zuletzt aktiv {*}', when(a.lastActiveMs)), tf('zuletzt angemeldet {*}', when(a.lastLoginMs))].filter(Boolean).join(' · ') }),
           a.cons ? el('small', { text: tf('Cons: {*}', a.cons) }) : null),
         btn(T('Zugang zurücksetzen'), 'btn-ghost btn-sm', e => acctRun([a], 'reset', e.currentTarget)),
         btn(T('Löschen'), 'btn-ghost btn-sm danger-link', e => acctRun([a], 'delete', e.currentTarget)))),
@@ -128,7 +128,7 @@ export function instanceSections(k) {
     }));
     name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add.click(); } });
     const row = a => {
-      const state = a.pending ? (a.inviteValid ? tf('Einladung offen bis {*}', when(a.inviteExpires)) : T('Einladung abgelaufen')) : (a.lastLoginMs ? 'zuletzt angemeldet ' + when(a.lastLoginMs) : 'noch nie angemeldet');
+      const state = a.pending ? (a.inviteValid ? tf('Einladung offen bis {*}', when(a.inviteExpires)) : T('Einladung abgelaufen')) : (a.lastLoginMs ? tf('zuletzt angemeldet {*}', when(a.lastLoginMs)) : T('noch nie angemeldet'));
       const tools = owner && !a.owner ? [
         btn(a.pending ? T('Neuer Link') : T('Zugang zurücksetzen'), 'btn-ghost btn-sm', async e => {
           if (!a.pending && !confirm(tf('Zugang von „{*}“ zurücksetzen?\n\nPasswort und Zwei-Faktor-Anmeldung werden gelöscht, „{*}“ ist überall abgemeldet und bekommt einen neuen Einladungslink.', a.username, a.username))) return;
@@ -140,7 +140,7 @@ export function instanceSections(k) {
         })] : [];
       return el('div', { class: 'type' }, el('div', { class: 'type-h' },
         el('span', { class: 'grow' }, el('b', { text: a.username + (a.id === admins.me.id ? T(' (du)') : '') }),
-          el('small', { text: [a.owner ? T('Haupt-Admin') : T('Admin'), a.tfa ? T('Zwei-Faktor an') : (a.pending ? '' : 'ohne Zwei-Faktor'), state].filter(Boolean).join(' · ') })),
+          el('small', { text: [a.owner ? T('Haupt-Admin') : T('Admin'), a.tfa ? T('Zwei-Faktor an') : (a.pending ? '' : T('ohne Zwei-Faktor')), state].filter(Boolean).join(' · ') })),
         ...tools));
     };
     return el('div', { class: 'vw-sec' },

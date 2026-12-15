@@ -13,7 +13,7 @@ import { cents, euro, loadRegSettings, mealRule, registrationCost, tariffEffect 
 import { cancelText, euroL, withTexts } from '../../textvars';
 import { cancelFreeNow, cancelPolicy, openAmount, refundOf } from './signup';
 import { modulesOf, paidOk } from '../../modulkatalog';
-import { defaultLang, keep } from '../../i18n/i18n';
+import { defaultLang, keep, langOf, t } from '../../i18n/i18n';
 
 /**
  * Phase 9c: Anmeldungen verwalten (nur Orga) – Liste mit Summen, Status (Nachrücken wählt die Orga, Ghosten),
@@ -529,19 +529,20 @@ export async function kitchen(req: Request, env: Env, con: ConRow) {
   }
   const zero = { total: 0, normal: 0, veg: 0, vegan: 0, poll: 0 };
   // Allergien: aus bestätigten Anmeldungen und aus Hinweisen in aktiven Essensabfragen – für die Küche gut sichtbar
-  const DI: Record<string, string> = { veg: 'vegetarisch', vegan: 'vegan' };
+  const lang = await langOf(req, env), loc = lang === 'en' ? 'en-GB' : 'de-DE', wd = (x: string) => new Date(x + 'T12:00:00Z').toLocaleDateString(loc, { weekday: 'short', timeZone: 'UTC' });
+  const DI: Record<string, string> = { veg: t('vegetarisch', lang), vegan: t('vegan', lang) };
   const allergies: { name: string; text: string; info: string; ref: { kind: 'reg' | 'poll'; id: string; poll?: string } }[] = [];
   for (const p of d.pers) {
     if (status.get(p.registration_id) !== 'confirmed' || !p.allergies.trim()) continue;
     const days: string[] = JSON.parse(p.days || '[]');
     allergies.push({ name: p.first_name + ' ' + p.last_name + (p.nickname ? ' (' + p.nickname + ')' : ''), text: p.allergies.trim(),
-      info: [p.stay === 'night' ? 'Übernachtung' : 'Tagesgast', days.length ? days.map(x => new Date(x + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', timeZone: 'UTC' })).join(', ') : '',
-        s.meals.offered ? (p.meals || mealRule(s, p.stay as 'day' | 'night') === 'required' ? 'mit Essen' : 'ohne Essen') : '', DI[p.diet] || ''].filter(Boolean).join(' · '),
+      info: [p.stay === 'night' ? t('Übernachtung', lang) : t('Tagesgast', lang), days.length ? days.map(wd).join(', ') : '',
+        s.meals.offered ? (p.meals || mealRule(s, p.stay as 'day' | 'night') === 'required' ? t('mit Essen', lang) : t('ohne Essen', lang)) : '', DI[p.diet] || ''].filter(Boolean).join(' · '),
       ref: { kind: 'reg', id: p.id } });
   }
   const { results: notes } = await env.DB.prepare(`SELECT p.name, e.note, e.poll_id, e.person_id FROM meal_entries e JOIN meal_polls m ON m.id = e.poll_id JOIN people p ON p.id = e.person_id
      WHERE m.con_id = ? AND m.active = 1 AND trim(e.note) != ''`).bind(con.id).all<{ name: string; note: string; poll_id: string; person_id: string }>();
-  for (const n of notes) allergies.push({ name: n.name, text: n.note.trim(), info: 'Hinweis aus der Essensabfrage', ref: { kind: 'poll', id: n.person_id, poll: n.poll_id } });
+  for (const n of notes) allergies.push({ name: n.name, text: n.note.trim(), info: t('Hinweis aus der Essensabfrage', lang), ref: { kind: 'poll', id: n.person_id, poll: n.poll_id } });
   allergies.sort((a, b) => a.name.localeCompare(b.name, 'de'));
   // Vegetarisch / vegan mit Namen (Anmeldung mit Essen und aktive Essensabfragen), damit die Küche weiß, für wen
   const diets: { name: string; diet: 'veg' | 'vegan'; info: string }[] = [];
@@ -550,12 +551,12 @@ export async function kitchen(req: Request, env: Env, con: ConRow) {
     if (status.get(p.registration_id) !== 'confirmed' || (p.diet !== 'veg' && p.diet !== 'vegan')) continue;
     if (s.meals.offered && !(p.meals || mealRule(s, p.stay as 'day' | 'night') === 'required')) continue;
     const days: string[] = JSON.parse(p.days || '[]');
-    diets.push({ name: p.first_name + ' ' + p.last_name + (p.nickname ? ' (' + p.nickname + ')' : ''), diet: p.diet, info: (p.stay === 'night' ? 'Übernachtung' : 'Tagesgast') + (days.length ? ' · ' + days.map(x => new Date(x + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', timeZone: 'UTC' })).join(', ') : '') });
+    diets.push({ name: p.first_name + ' ' + p.last_name + (p.nickname ? ' (' + p.nickname + ')' : ''), diet: p.diet, info: (p.stay === 'night' ? t('Übernachtung', lang) : t('Tagesgast', lang)) + (days.length ? ' · ' + days.map(wd).join(', ') : '') });
     if (p.person_id) dietKey.add(p.person_id);
   }
   const { results: pollDiets } = await env.DB.prepare(`SELECT DISTINCT p.id, p.name, e.diet FROM meal_entries e JOIN meal_polls m ON m.id = e.poll_id JOIN people p ON p.id = e.person_id
      WHERE m.con_id = ? AND m.active = 1 AND e.diet IN ('veg', 'vegan')`).bind(con.id).all<{ id: string; name: string; diet: 'veg' | 'vegan' }>();
-  for (const x of pollDiets) if (!dietKey.has(x.id)) diets.push({ name: x.name, diet: x.diet, info: 'aus der Essensabfrage' });
+  for (const x of pollDiets) if (!dietKey.has(x.id)) diets.push({ name: x.name, diet: x.diet, info: t('aus der Essensabfrage', lang) });
   diets.sort((a, b) => a.diet.localeCompare(b.diet) || a.name.localeCompare(b.name, 'de'));
   return json({
     planSet: !!plan, regMeals: s.meals.offered, allergies, diets,

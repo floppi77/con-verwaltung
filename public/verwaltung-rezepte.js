@@ -1,6 +1,6 @@
 // Rezeptsammlung (für alle Cons der Instanz): mitgelieferte Vorlagen und eigene Rezepte mit Allergenen und Zubereitung,
 // Kochanleitung und Allergen-Übersicht. Kochen & Einkaufen übernimmt daraus Rezepte in eine Mahlzeit (picker).
-import { T, tf, pluralT } from './verwaltung-i18n.js';
+import { T, tf, pluralT, tH, htmlLang, printBar } from './verwaltung-i18n.js';
 export const DIET = { fleisch: { ic: '🥩', t: 'mit Fleisch' }, vegetarisch: { ic: '🥕', t: 'vegetarisch' }, vegan: { ic: '🌱', t: 'vegan' } }; // i18n-ok: Anzeige über T(DIET[…].t); in der Druckseite deutsch
 /** „Ergibt ca. 8 Stück“ im Hinweis gilt für die Grundmenge des Rezepts – auf n Personen umrechnen (auch „8–10“). Andere Zahlen bleiben. */
 export function scaleNote(note, base, n) {
@@ -9,8 +9,7 @@ export function scaleNote(note, base, n) {
   return note.replace(/(ergibt\s+(?:ca\.\s*|etwa\s+|rund\s+|circa\s+)?)(\d+(?:[.,]\d+)?)(?:(\s*[–-]\s*)(\d+(?:[.,]\d+)?))?/giu,
     (_, pre, a, dash, b) => pre + f(a) + (b ? dash + f(b) : ''));
 }
-const ALLERGEN_NOTE_DE = 'Allergene sind aus den Zutaten abgeleitet – bei Fertigprodukten (Brühe, Gewürzmischungen, Würstchen, Brot …) immer die Packung prüfen.'; // i18n-ok: Druckseite
-export const ALLERGEN_NOTE = T(ALLERGEN_NOTE_DE);
+export const ALLERGEN_NOTE = T('Allergene sind aus den Zutaten abgeleitet – bei Fertigprodukten (Brühe, Gewürzmischungen, Würstchen, Brot …) immer die Packung prüfen.');
 
 export function recipeLibrary(h) {
   const { el, api, toast, help, field, btn, busy, input, failed, rerender, qtyTxt, conName } = h;
@@ -52,14 +51,14 @@ export function recipeLibrary(h) {
   /** Ein Rezept drucken (für n Personen): Zutaten zum Abhaken, Zubereitung, Allergene. */
   function printRecipe(r, n) {
     const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
-    const al = [r.allergens.join(', '), r.maybe.length ? 'kann enthalten: ' + r.maybe.join(', ') : ''].filter(Boolean).join(' · ') || 'keine der 14 Hauptallergene'; /* i18n-ok: Druckseite */
-    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>' + esc(r.title) + '</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:18pt;margin:0 0 4px}h2{font-size:12pt;margin:14px 0 4px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.m{color:#555}.al{border:2px solid #e0a040;border-radius:8px;padding:6px 10px;margin:10px 0}ol{padding-left:20px}li{margin:4px 0}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
-      '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>' + esc(r.title) + '</h1>' +
-      '<p class="m">' + esc([DIET[r.diet].t, r.category, r.minutes ? tf('ca. {*} Min.', r.minutes) : '', 'für ' + n + (n === 1 ? ' Person' : ' Personen') + ' (Rezept für ' + r.base + ')'].filter(Boolean).join(' · ')) + (conName() ? ' · ' + esc(conName()) : '') + '</p>' + /* i18n-ok: Druckseite/Datenwert */
-      '<div class="al"><b>Allergene:</b> ' + esc(al) + '<br><small>' + esc(ALLERGEN_NOTE_DE) + '</small></div>' +
-      '<h2>Zutaten</h2><table><tbody>' + scaled(r, n).map(it => '<tr><td class="box">☐</td><td>' + esc(qtyTxt(it.amount, it.unit)) + '</td><td>' + esc(it.name) + (it.pantry ? ' <span class="m">(Vorrat)</span>' : '') + '</td></tr>').join('') + '</tbody></table>' +
-      (r.steps.length ? '<h2>Zubereitung</h2><ol>' + r.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' : '') +
-      (r.note ? '<p><b>Hinweis:</b> ' + esc(scaleNote(r.note, r.base, n)) + '</p>' : '') + '</body></html>');
+    const al = [r.allergens.map(T).join(', '), r.maybe.length ? tf('kann enthalten: {*}', r.maybe.map(T).join(', ')) : ''].filter(Boolean).join(' · ') || T('keine der 14 Hauptallergene');
+    w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(r.title) + '</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:18pt;margin:0 0 4px}h2{font-size:12pt;margin:14px 0 4px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.m{color:#555}.al{border:2px solid #e0a040;border-radius:8px;padding:6px 10px;margin:10px 0}ol{padding-left:20px}li{margin:4px 0}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
+      printBar() + '<h1>' + esc(r.title) + '</h1>' +
+      '<p class="m">' + esc([T(DIET[r.diet].t), r.category, r.minutes ? tf('ca. {*} Min.', r.minutes) : '', tf('für {*} (Rezept für {*})', pluralT(n, 'Person', 'Personen'), r.base)].filter(Boolean).join(' · ')) + (conName() ? ' · ' + esc(conName()) : '') + '</p>' +
+      tH('<div class="al"><b>Allergene:</b> {*}<br><small>{*}</small></div>', al, ALLERGEN_NOTE) +
+      '<h2>' + esc(T('Zutaten')) + '</h2><table><tbody>' + scaled(r, n).map(it => '<tr><td class="box">☐</td><td>' + esc(qtyTxt(it.amount, it.unit)) + '</td><td>' + esc(it.name) + (it.pantry ? ' ' + tH('<span class="m">(Vorrat)</span>') : '') + '</td></tr>').join('') + '</tbody></table>' +
+      (r.steps.length ? '<h2>' + esc(T('Zubereitung')) + '</h2><ol>' + r.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' : '') +
+      (r.note ? tH('<p><b>Hinweis:</b> {*}</p>', scaleNote(r.note, r.base, n)) : '') + '</body></html>');
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
   }
 
@@ -85,7 +84,7 @@ export function recipeLibrary(h) {
         el('b', { class: 'rl-title', translate: 'no', text: r.title }),
         el('span', { class: 'rl-meta' }, dietBadge(r.diet), meta(r.category, r.minutes ? tf('{*} Min.', r.minutes) : '')),
         chips(r.allergens, r.maybe, T('ohne Hauptallergene')),
-        r.builtin ? el('small', { class: 'rl-src', text: r.modified ? T('Vorlage, angepasst') : T('Vorlage') }) : el('small', { class: 'rl-src', text: 'eigenes Rezept' })))
+        r.builtin ? el('small', { class: 'rl-src', text: r.modified ? T('Vorlage, angepasst') : T('Vorlage') }) : el('small', { class: 'rl-src', text: T('eigenes Rezept') })))
         : [help(T('Nichts gefunden – Suche oder Filter ändern.'))]));
     }
     draw();
@@ -112,7 +111,7 @@ export function recipeLibrary(h) {
     return el('div', { class: 'card vw-sec rl-detail' },
       el('div', null, btn(T('‹ Alle Rezepte'), 'btn-ghost btn-sm', () => { openId = null; rerender(); })),
       el('div', { class: 'rl-head' }, el('h3', { translate: 'no', text: r.title }),
-        el('span', { class: 'rl-meta' }, dietBadge(r.diet), meta(r.category, r.minutes ? tf('ca. {*} Min.', r.minutes) : '', r.builtin ? (r.modified ? T('Vorlage, angepasst') : T('Vorlage')) : 'eigenes Rezept'))),
+        el('span', { class: 'rl-meta' }, dietBadge(r.diet), meta(r.category, r.minutes ? tf('ca. {*} Min.', r.minutes) : '', r.builtin ? (r.modified ? T('Vorlage, angepasst') : T('Vorlage')) : T('eigenes Rezept')))),
       el('div', { class: 'allergy-box rl-al' }, el('b', { text: T('Allergene: ') }), chips(r.allergens, r.maybe), el('small', { text: ALLERGEN_NOTE })),
       el('div', { class: 'rl-cols' },
         el('div', { class: 'rl-col' }, el('div', { class: 'rl-nrow' }, el('b', { text: T('Zutaten für') }),
@@ -145,12 +144,12 @@ export function recipeLibrary(h) {
     const rows = el('div', { class: 'recipe-rows' });
     const add = btn(T('+ Zutat'), 'btn-ghost btn-sm', () => addRow().focus());
     const itemField = (kind, label, control) => el('label', { class: 'recipe-' + kind }, el('span', { class: 'recipe-field-label', text: label }), control);
-    const STATE = ['', 'a', 'm'], STATE_T = { '': 'nein', a: T('enthält'), m: 'kann enthalten' };
+    const STATE = ['', 'a', 'm'], STATE_T = { '': T('nein'), a: T('enthält'), m: T('kann enthalten') };
     function addRow(it = { amount: null, unit: 'g', name: '', allergens: [], maybe: [], pantry: false }) {
       const st = Object.fromEntries(lib.allergens.map(x => [x.key, it.allergens.includes(x.key) ? 'a' : it.maybe.includes(x.key) ? 'm' : '']));
       let prev = it.name;
       const a = el('input', { type: 'text', inputmode: 'decimal', value: it.amount === null ? '' : String(it.amount).replace('.', ',') });
-      const u = el('select', null, lib.units.map(x => el('option', { value: x, selected: x === it.unit, text: x })));
+      const u = el('select', null, lib.units.map(x => el('option', { value: x, selected: x === it.unit, text: T(x) })));
       const nm = el('input', { type: 'text', value: it.name, maxlength: 80, placeholder: T('z. B. Nudeln') });
       const sum = el('span', { class: 'al-sum' }), grid = el('div', { class: 'al-grid' });
       const pantry = el('input', { type: 'checkbox', checked: it.pantry });

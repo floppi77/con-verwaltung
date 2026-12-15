@@ -178,20 +178,8 @@
   }
   if (LANG === 'en' || TIME12) {
     watch(document, document.documentElement);
-    // Druckansichten (Aushang, Küche, Einkaufsliste, Namensschilder …) schreiben ihr HTML in ein neues Fenster:
-    // nach document.close() übersetzen und weiter beobachten (z. B. „Seite 1 von 3“ aus dem Seitenumbruch-Skript).
-    var wopen = window.open;
-    window.open = function () {
-      var w = wopen.apply(window, arguments);
-      try {
-        var d = w && w.document;
-        if (d && (!arguments[0] || arguments[0] === 'about:blank' || arguments[0] === '')) {
-          var close = d.close;
-          d.close = function () { var r = close.apply(d, arguments); try { watch(d, d.documentElement); } catch (e) { /* fremdes Fenster */ } return r; };
-        }
-      } catch (e) { /* fremdes Fenster */ }
-      return w;
-    };
+    // Druckansichten (Aushang, Küche, Einkaufsliste, Namensschilder …) werden beim Zusammenbauen übersetzt (verwaltung-i18n.js: tH)
+    // und gehen nicht mehr durch diesen Übersetzer – so bleiben Namen und andere Eingaben von Menschen unberührt.
     // Dialoge des Browsers
     var c = window.confirm, p = window.prompt, a = window.alert;
     window.confirm = function (m) { return c.call(window, to12(t(m))); };

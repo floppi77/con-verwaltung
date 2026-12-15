@@ -61,6 +61,9 @@ function tokens(src) {
 }
 
 /* ---------- Einheiten: einzelne Texte und zusammengesetzte Muster ---------- */
+const CLASSES = new Set(['notranslate', 'no', 'yes']);
+for (const f of readdirSync(join(ROOT, 'public')).filter(f => f.endsWith('.css'))) for (const m of readFileSync(join(ROOT, 'public', f), 'utf8').matchAll(/\.([a-zA-Z_][\w-]*)/g)) CLASSES.add(m[1]);
+const FIRST = new Set(Object.keys(EN).map(k => k.split(/\s+/)[0]).filter(w => /^[a-zäöüß]{3,}$/.test(w)));
 const letters = s => /[A-Za-zÄÖÜäöüß]{2,}/.test(s);
 /** Sieht nach Oberflächentext aus (nicht nach Schlüssel, CSS, Adresse, Selektor …). */
 function uiText(s) {
@@ -76,7 +79,7 @@ function uiText(s) {
   if (/^<\?xml|^\[Content_Types\]|^xl\//.test(x)) return false; // Excel-Innereien
   if (/^[a-z0-9{}*\/._-]+$/.test(x) && x.includes('/')) return false; // API-Pfad
   if (/^[a-z]+(\.[a-z]+)+$/i.test(x)) return false; // cv.adminToken
-  if (/^[\w-]+(\s+[\w-]+)*$/.test(x) && /^[a-z]/.test(x) && !/[äöüß]/.test(x) && !/\b(und|oder|der|die|das|mit|für|nicht|ist|ein|eine)\b/.test(x)) return false; // „btn btn-ghost“
+  if (/^[\w-]+(\s+[\w-]+)*$/.test(x) && /^[a-z]/.test(x) && !/[äöüß]/.test(x) && !/\b(und|oder|der|die|das|mit|für|nicht|ist|ein|eine)\b/.test(x) && (!/\s/.test(x) || CLASSES.has(x.split(/\s+/)[0]) || !FIRST.has(x.split(/\s+/)[0]))) return false; // „btn btn-ghost“ (Klassenliste, es sei denn das erste Wort ist ein deutsches Wort aus dem Wörterbuch)
   if (/[<>]/.test(x) && /<\/?[a-z]/i.test(x) && !/[A-ZÄÖÜ][a-zäöüß]+ [a-zäöüß]/.test(x)) return false; // HTML ohne Satz
   return true;
 }
@@ -85,7 +88,7 @@ const ENK = new Set(Object.keys(EN).map(k => k.replace(/\{~\}/g, '{*}')));
 function units(src, file, loose) {
   const tk = tokens(src), res = [], used = new Set();
   /** Steht Token i innerhalb von T(…) / tf(…)? (Klammern rückwärts abzählen; höchstens 600 Zeichen zurück.) */
-  const inT = i => { let d = 0; for (let k = i - 1; k >= 0 && k > i - 600; k--) { const v = tk[k].v; if (tk[k].t !== 'o') continue; if (')]}'.includes(v)) d++; else if ('([{'.includes(v)) { if (d) d--; else if (v === '(' && (tk[k - 1]?.v === 'T' || tk[k - 1]?.v === 'tf' || tk[k - 1]?.v === 'pluralT' || tk[k - 1]?.v === 'plural')) return true; } } return false; };
+  const inT = i => { let d = 0; for (let k = i - 1; k >= 0 && k > i - 600; k--) { const v = tk[k].v; if (tk[k].t !== 'o') continue; if (')]}'.includes(v)) d++; else if ('([{'.includes(v)) { if (d) d--; else if (v === '(' && (tk[k - 1]?.v === 'T' || tk[k - 1]?.v === 'tf' || tk[k - 1]?.v === 'pluralT' || tk[k - 1]?.v === 'plural' || tk[k - 1]?.v === 'tH')) return true; } } return false; };
   for (let i = 0; i < tk.length; i++) {
     if (tk[i].t !== 's' || used.has(i)) continue;
     // Kette aus Operanden mit + auf gleicher Klammerebene
@@ -165,6 +168,18 @@ for (const f of MIGRATED) {
     if (!/[A-Za-zÄÖÜäöüß]{2}/.test(v) || ENK.has(v.trim()) || SKIP.has(v.trim()) || /i18n-ok/.test(lines[tk0[i].line - 1] || '')) continue;
     unknownT.push({ key: v.trim(), line: tk0[i].line, file: f });
   }
+  // tH('<p>Text <b>fett</b></p>', werte…): Druckseiten – jeder Text zwischen den Tags muss im Wörterbuch stehen; kein + mit Nicht-Text im ersten Argument
+  for (let i = 2; i < tk0.length; i++) {
+    if (tk0[i].t !== 's' || tk0[i - 1].v !== '(' || tk0[i - 2].v !== 'tH') continue;
+    let j = i, html = tk0[i].v;
+    while (tk0[j + 1]?.v === '+' && tk0[j + 2]?.t === 's') { html += tk0[j + 2].v; j += 2; }
+    if (tk0[j + 1]?.v === '+') { unknownT.push({ key: '(tH: Text mit + zusammengesetzt – Werte gehören als Argument dahinter)', line: tk0[i].line, file: f }); continue; }
+    if (/i18n-ok/.test(lines[tk0[i].line - 1] || '')) continue;
+    for (const seg of html.split(/<\/?(?:div|p|h[1-6]|li|ul|ol|table|thead|tbody|tr|td|th|span|main|footer|header|section|button|a|img|script|style)\b[^>]*>/i)) {
+      const key = seg.replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+      if (/[A-Za-zÄÖÜäöüß]{2}/.test(key) && !ENK.has(key) && !SKIP.has(key)) unknownT.push({ key, line: tk0[i].line, file: f });
+    }
+  }
   // pluralT(n, 'Person', 'Personen') / plural(...): beide Wörter müssen im Wörterbuch stehen
   for (let i = 0; i < tk0.length - 2; i++) {
     if (tk0[i].t !== 'w' || !['pluralT', 'plural'].includes(tk0[i].v) || tk0[i + 1].v !== '(') continue;
@@ -184,7 +199,7 @@ for (const f of MIGRATED) {
     const opsBefore = [tk[i - 3], tk[i - 2], tk[i - 1]].filter(x => x?.t === 'o').map(x => x.v).join(''), opsAfter = [tk[i + 1], tk[i + 2], tk[i + 3]].filter(x => x?.t === 'o').map(x => x.v).join('');
     if (/(===|!==|==|!=)$/.test(opsBefore) || /^(===|!==|==|!=)/.test(opsAfter) || (tk[i - 1]?.v === 'case')) continue; // Vergleich mit Datenwert
     let wrapped = false, d = 0;
-    for (let k = i - 1; k >= 0 && k > i - 600; k--) { const x = tk[k].v; if (tk[k].t !== 'o') continue; if (')]}'.includes(x)) d++; else if ('([{'.includes(x)) { if (d) d--; else if (x === '(' && ['T', 'tf', 'pluralT', 'plural'].includes(tk[k - 1]?.v)) { wrapped = true; break; } } }
+    for (let k = i - 1; k >= 0 && k > i - 600; k--) { const x = tk[k].v; if (tk[k].t !== 'o') continue; if (')]}'.includes(x)) d++; else if ('([{'.includes(x)) { if (d) d--; else if (x === '(' && ['T', 'tf', 'pluralT', 'plural', 'tH'].includes(tk[k - 1]?.v)) { wrapped = true; break; } } }
     if (!wrapped && !unwrapped.some(u => u.file === f && u.line === tk[i].line && u.key === v)) unwrapped.push({ key: v, line: tk[i].line, file: f });
   }
 }
@@ -192,7 +207,8 @@ for (const f of MIGRATED) {
 const keys = Object.keys(EN);
 const EN_KEYS = new Set(Object.keys(EN).map(k => k.replace(/\{~\}/g, '{*}')));
 const covered = k => EN_KEYS.has(k) || SKIP.has(k);
-const missing = all.filter(u => !covered(u.key));
+const lineCache = new Map(), okLine = u => { if (!MIGRATED.includes(u.file)) return false; if (!lineCache.has(u.file)) lineCache.set(u.file, readFileSync(join(ROOT, u.file), 'utf8').split('\n')); return /i18n-ok/.test(lineCache.get(u.file)[u.line - 1] || ''); };
+const missing = all.filter(u => !covered(u.key) && !okLine(u) && !(u.wrapped && /<[a-z\/]/i.test(u.key)));
 const uniq = new Map(); for (const u of missing) if (!uniq.has(u.key)) uniq.set(u.key, u.file + ':' + u.line);
 
 if (process.argv.includes('--liste')) {
@@ -207,11 +223,11 @@ if (process.argv.includes('--liste')) {
   for (const [f, n] of Object.entries(files).sort((a, b) => b[1] - a[1])) console.log('  ' + String(n).padStart(4) + '  ' + f);
   if (unknownT.length) {
     console.log(`\nT()/tf() mit Text ohne Wörterbucheintrag: ${unknownT.length}`);
-    for (const u of unknownT) console.log('  ' + u.file + ':' + u.line + '  ' + u.key.slice(0, 90));
+    for (const u of unknownT) console.log('  ' + u.file + ':' + u.line + '  ' + u.key.slice(0, process.env.VOLL ? 9999 : 90));
   }
   if (unwrapped.length) {
     console.log(`\nUmgestellte Dateien: ${unwrapped.length} Texte ohne T() / tf():`);
-    for (const u of unwrapped.slice(0, process.argv.includes('--alle') ? Infinity : 40)) console.log('  ' + u.file + ':' + u.line + '  ' + u.key.slice(0, 90));
+    for (const u of unwrapped.slice(0, process.argv.includes('--alle') ? Infinity : 40)) console.log('  ' + u.file + ':' + u.line + '  ' + u.key.slice(0, process.env.VOLL ? 9999 : 90));
     if (unwrapped.length > 40 && !process.argv.includes('--alle')) console.log('  … und ' + (unwrapped.length - 40) + ' weitere');
   } else if (MIGRATED.length) console.log(`Umgestellte Dateien (${MIGRATED.length}): alle Texte gehen durch T() / tf().`);
   process.exit((uniq.size || unwrapped.length || unknownT.length) && process.argv.includes('--streng') ? 1 : 0);

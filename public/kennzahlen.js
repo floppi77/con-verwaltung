@@ -44,7 +44,7 @@ export function statsView(el, s) {
 const sumRooms = B => Math.round(Object.values(B.rooms).reduce((a, h) => a + h, 0) * 10) / 10;
 export const COMPARE = [
   [T('Teilnehmende'), s => s.regs?.persons], [T('Übernachtung'), s => s.regs?.overnight], [T('Tagesgäste'), s => s.regs?.dayGuests], [T('Anmeldungen'), s => s.regs?.registrations],
-  [T('Zimmer belegt (%)'), s => s.regs?.roomUse ?? null], [T('Tische'), s => s.board?.tables], ['davon voll', s => s.board?.full], [T('Plätze belegt'), s => s.board?.seats],
+  [T('Zimmer belegt (%)'), s => s.regs?.roomUse ?? null], [T('Tische'), s => s.board?.tables], [T('davon voll'), s => s.board?.full], [T('Plätze belegt'), s => s.board?.seats],
   [T('Verschiedene Spielende'), s => s.board?.people], [T('Warteliste eingetragen'), s => s.board?.waitlist.joined], [T('Nachgerückt'), s => s.board?.waitlist.promoted],
   [T('Raumnutzung (Stunden)'), s => s.board ? sumRooms(s.board) : null],
 ];
@@ -69,7 +69,7 @@ export function compareView(el, list) {
   // Noch laufende Con (Demo, oder von Hand gesichert): Zahlen sind ein Zwischenstand
   const sub = s => !s.deleted && s.lastDay >= today ? el('small', { class: 'help', text: T('läuft noch') }) : el('small', { class: 'help', text: year(s) });
   const head = el('tr', null, el('th', { text: T('Kennzahl') }), ...cons.map(s => el('th', null, s.conName, el('br'), sub(s))),
-    el('th', null, T('Veränderung'), el('br'), el('small', { class: 'help', text: 'zur vorherigen' })));
+    el('th', null, T('Veränderung'), el('br'), el('small', { class: 'help', text: T('zur vorherigen') })));
   const rows = COMPARE.map(([label, f]) => el('tr', null, el('td', { text: label }),
     ...cons.map(s => { const v = val(f(s)); return el('td', { class: 'num', text: v === null ? '–' : typeof v === 'number' ? v.toLocaleString(loc()) : num(v) }); }),
     el('td', { class: 'num', text: delta(val(f(prev)), val(f(last))) })));

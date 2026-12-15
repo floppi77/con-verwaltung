@@ -9,7 +9,7 @@ import { moduleSection } from './verwaltung-module.js';
 import { englishTemplate, forgetTemplates, placeholderPicker, problems, textEditor, varInfo } from './textbausteine.js';
 import { loadChecks, showChecks } from './pruefung.js';
 import { csvBlob, inviteRows, readTable, xlsxBlob } from './verwaltung-tabelle.js';
-import { T, tf, pluralT, clk } from './verwaltung-i18n.js';
+import { T, tf, pluralT, clk, tH, htmlLang, pageFootCss } from './verwaltung-i18n.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
 const API = '/api/c/' + SLUG + '/';
@@ -1092,7 +1092,7 @@ function secRegs() {
   const nightCount = regs.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night').length;
   const showGender = S.genders && (S.genders.m || S.genders.w || S.genders.d || (S.genders.unknown && list.askGender !== false));
   const genderTxt = showGender && !(list.askGender === false && !(S.genders.m || S.genders.w || S.genders.d))
-    ? [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? S.genders.unknown + ' ohne Angabe' : ''].filter(Boolean) : [];
+    ? [S.genders.w + ' w', S.genders.m + ' m', S.genders.d ? S.genders.d + ' d' : '', S.genders.unknown ? tf('{*} ohne Angabe', S.genders.unknown) : ''].filter(Boolean) : [];
   const nightDetail = genderTxt.concat(S.smokers ? [S.smokers + ' Raucher'] : []).join(' · ');
   const perList = (ds, nums) => ds.map((d, i) => fmtDate(d).split(',')[0] + ' ' + nums[i]).join(' · ');
   const search = el('input', { type: 'search', id: 'reg-q', placeholder: T('Name, E-Mail oder Nummer'), value: regQuery, 'aria-label': T('Anmeldungen durchsuchen'),
@@ -1394,7 +1394,7 @@ function mealAnswerLine(p) {
     const v = sl.id in a ? String(a[sl.id]) : '';
     return el('label', { class: 'help', style: 'display:flex;gap:6px;align-items:center;margin:0' }, '🍽️ ' + sl.label + (q.active ? '' : T(' (Frage aus)')) + ':',
       el('select', { 'aria-label': tf('{*} {*} für {*}', q.title, sl.label, fullName(p)), onchange: e => act('orga/anmeldung/person/' + p.id + '/essen', { slotId: sl.id, value: e.target.value === '' ? null : e.target.value === 'true' }, T('Gespeichert.')) },
-        [['', 'keine Angabe'], ['true', T('isst mit')], ['false', T('isst nicht mit')]].map(([k, t]) => el('option', { value: k, selected: k === v ? true : null, text: t }))));
+        [['', T('keine Angabe')], ['true', T('isst mit')], ['false', T('isst nicht mit')]].map(([k, t]) => el('option', { value: k, selected: k === v ? true : null, text: t }))));
   }));
 }
 const GENDER = { w: T('weiblich'), m: T('männlich'), d: T('divers') }, SMOKER = { nein: T('Nichtraucher'), ja: T('Raucher') };
@@ -1408,7 +1408,7 @@ function factsLine(p) {
   return el('div', { class: 'per-tools' },
     // Fragt die Con etwas nicht ab, gibt es hier nur noch „löschen“ für schon gespeicherte Angaben
     p.stay === 'night' && (list.askGender !== false || p.gender) ? pick(T('Geschlecht'), [['', list.askGender === false ? T('– Geschlecht löschen –') : T('– Geschlecht –')]].concat(list.askGender === false ? [[p.gender, GENDER[p.gender]]] : [['w', T('weiblich')], ['m', T('männlich')]].concat(list.genderDiverse || p.gender === 'd' ? [['d', T('divers')]] : [])), p.gender || '', 'gender') : null,
-    p.stay === 'night' && (list.askSmoker !== false || p.smoker) ? pick(T('Rauchen'), [['', list.askSmoker === false ? T('Rauchen: Angabe löschen') : T('Rauchen: keine Angabe')]].concat(list.askSmoker === false ? [[p.smoker, SMOKER[p.smoker]]] : [['nein', T('Nichtraucher')], ['ja', T('Raucher')]]), p.smoker || '', 'smoker') : null,
+    p.stay === 'night' && (list.askSmoker !== false || p.smoker) ? pick(T('Rauchen'), [['', list.askSmoker === false ? T('Rauchen: Angabe löschen') : T('Rauchen: keine Angabe')]].concat(list.askSmoker === false ? [[p.smoker, SMOKER[p.smoker]]] : [['nein' /* i18n-ok: Wert */, T('Nichtraucher')], ['ja' /* i18n-ok: Wert */, T('Raucher')]]), p.smoker || '', 'smoker') : null,
     (list.tariffs || []).length || p.tariffId ? el('select', { 'aria-label': tf('Tarif von {*}', fullName(p)), onchange: e => act('orga/anmeldung/person/' + p.id + '/angaben', { tariffId: e.target.value },
         r => r && r.fixed ? tf('Tarif gespeichert. Der Betrag ist von Hand festgelegt und bleibt {*}.', r.amountText) : r && r.changed ? tf('Tarif gespeichert – Betrag der Anmeldung jetzt {*}.', r.amountText) : T('Tarif gespeichert.')) },
       [['', T('Tarif: Normalpreis')]].concat((list.tariffs || []).map(t => [t.id, tf('Tarif: {*} ({*})', t.label, t.effect)]), p.tariffId && !(list.tariffs || []).some(t => t.id === p.tariffId) ? [[p.tariffId, tf('Tarif: {*}', p.tariffLabel)]] : [])
@@ -1469,7 +1469,7 @@ function secRoomPlan() {
             onclick: () => act('orga/anmeldung/person/' + p.id + '/zimmer', { lodgingId: null }, T('Zimmer freigegeben.')) }))),
         r.used < maxOf(r) && without.length ? (() => {
           const sel = el('select', { 'aria-label': tf('Person in {*} einziehen', r.label) }, el('option', { value: '' }, T('+ Person …')),
-            without.slice().sort((a, b) => (b.lodgingTypeId === t.id) - (a.lodgingTypeId === t.id)).map(p => el('option', { value: p.id }, fullName(p) + (!p.lodgingTypeId || p.lodgingTypeId === t.id ? '' : ' (' + (p.typeName || 'andere Art') + ')'))));
+            without.slice().sort((a, b) => (b.lodgingTypeId === t.id) - (a.lodgingTypeId === t.id)).map(p => el('option', { value: p.id }, fullName(p) + (!p.lodgingTypeId || p.lodgingTypeId === t.id ? '' : ' (' + (p.typeName || T('andere Art')) + ')'))));
           sel.addEventListener('change', () => { if (sel.value) act('orga/anmeldung/person/' + sel.value + '/zimmer', { lodgingId: r.id }, T('Zimmer zugewiesen.')); });
           return sel;
         })() : null))))));
@@ -1521,15 +1521,15 @@ const escH = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': 
 function printList(title, head, rows, o = {}) {
   const w = window.open('', '_blank');
   if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
-  const stamp = new Date().toLocaleString((window.CV?.locale || 'de-DE'), { timeZone: list.timeZone, day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escH(title) + '</title><style>' + /* i18n-ok: Druckseite */
-    '@page{size:A4 landscape;margin:12mm 12mm 14mm;@bottom-left{content:' + JSON.stringify(list.conName + ' · ' + (window.CV ? CV.t(title) : title) + (window.CV && CV.lang === 'en' ? ' · as of ' : ' · Stand ') + stamp).replace(/</g, '\\3c ') + ';font:8pt system-ui,sans-serif;color:#555}@bottom-right{content:' + (window.CV && CV.lang === 'en' ? '"Page " counter(page) " of " counter(pages)' : '"Seite " counter(page) " von " counter(pages)') + ';font:8pt system-ui,sans-serif;color:#555}}body{font:11pt/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
+  const stamp = clk(new Date().toLocaleString((window.CV?.locale || 'de-DE'), { timeZone: list.timeZone, day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
+  w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escH(title) + '</title><style>' + /* i18n-ok: Druckseite */
+    '@page{size:A4 landscape;margin:12mm 12mm 14mm;' + pageFootCss(tf('{*} · {*} · Stand {*}', list.conName, title, stamp)) + '}body{font:11pt/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
     'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 7px;text-align:left;vertical-align:top}th{background:#eee;font-size:9.5pt}tr{break-inside:avoid}td.box{width:16mm;text-align:center;font-size:14pt}' +
     '.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 12px}.head p{margin:0}.legend{font-size:9pt;color:#333;border:1px solid #bbb;border-radius:4px;padding:2px 7px;white-space:nowrap}' +
     'tr.grp{break-after:avoid}tr.grp th{background:#ddd;font-size:10.5pt;text-align:left;padding:6px 7px}body.compact{font-size:9.5pt}body.compact th,body.compact td{padding:4px 5px}body.compact td.box{width:11mm;font-size:13pt}td.na{text-align:center;color:#999}thead{display:table-header-group}' +
     '.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}button{font:inherit;padding:8px 14px}</style></head><body>' +
-    '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">A4 quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div><h1>' + escH(title) + '</h1>' +
-    '<div class="head"><p>' + escH(list.conName) + ' · Stand ' + escH(stamp) + ' · ' + (o.count ?? rows.length) + ' Einträge</p>' + (o.legend ? '<span class="legend">' + escH(o.legend) + '</span>' : '') + '</div>' +
+    tH('<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">A4 quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div>') + '<h1>' + escH(title) + '</h1>' +
+    tH('<div class="head"><p>{*} · Stand {*} · {*} Einträge</p>', list.conName, stamp, o.count ?? rows.length) + (o.legend ? '<span class="legend">' + escH(o.legend) + '</span>' : '') + '</div>' +
     '<table><thead><tr>' + head.map(h => '<th>' + escH(h) + '</th>').join('') + '</tr></thead><tbody>' +
     rows.map(r => r.group ? '<tr class="grp"><th colspan="' + head.length + '">' + escH(r.group) + '</th></tr>'
       : '<tr>' + r.map(c => c === '☐' ? '<td class="box">☐</td>' : c === '–' ? '<td class="na">–</td>' : '<td>' + escH(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></body></html>');
@@ -1543,7 +1543,7 @@ function keyList(byRoom) {
   const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).filter(p => p.stay === 'night');
   const rows = people.slice().sort(byRoom ? (a, b) => (a.roomLabel || '~').localeCompare(b.roomLabel || '~', 'de', { numeric: true }) || sortName(a, b) : sortName)
     .map(p => byRoom ? [p.roomLabel || T('– noch kein Zimmer –'), lastFirst(p), nightsTxt(p.days), '☐', '☐'] : [lastFirst(p), p.roomLabel || T('– noch kein Zimmer –'), nightsTxt(p.days), '☐', '☐']);
-  printList('Schlüsselausgabe' + (byRoom ? ' nach Zimmer' : ''), byRoom ? ['Zimmer', 'Name', 'Nächte', 'Schlüssel aus', 'zurück'] : ['Name', 'Zimmer', 'Nächte', 'Schlüssel aus', 'zurück'], rows); /* i18n-ok: Druckseiten bleiben deutsch */
+  printList(byRoom ? T('Schlüsselausgabe nach Zimmer') : T('Schlüsselausgabe'), byRoom ? [T('Zimmer'), T('Name'), T('Nächte'), T('Schlüssel aus'), T('zurück')] : [T('Name'), T('Zimmer'), T('Nächte'), T('Schlüssel aus'), T('zurück')], rows);
 }
 /** Alles auf einem Blatt: Teilnehmende, Check-in, Schlüsselausgabe und Essen. Tagesgäste bekommen keine Schlüssel-Kästchen.
  *  sort: 'name' | 'room' | 'arrival' (nach Anreisetag gruppiert – für den Check-in). */
@@ -1583,16 +1583,16 @@ function peopleList(sort) {
   people.sort(sort === 'room' ? (a, b) => (a.roomLabel || '~').localeCompare(b.roomLabel || '~', 'de', { numeric: true }) || sortName(a, b)
     : sort === 'arrival' ? (a, b) => arrival(a).localeCompare(arrival(b)) || sortName(a, b) : sortName);
   const night = p => p.stay === 'night';
-  const row = p => [lastFirst(p), night(p) ? 'ÜN' : 'TG', /* i18n-ok: Druckseite */ night(p) ? nightsTxt(p.days) : p.days.map(d => fmtDate(d).split(',')[0]).join(', '),
-    night(p) ? p.roomLabel || 'noch offen' : '–', /* i18n-ok: Druckseite */ p.meals ? 'ja' + (DIET[p.diet] ? ', ' + DIET[p.diet] : '') : 'nein', ...(payOn() ? [p.paid ? 'ja' : 'offen'] : []), /* i18n-ok: Druckseite */
+  const row = p => [lastFirst(p), night(p) ? T('ÜN') : T('TG'), night(p) ? nightsTxt(p.days) : p.days.map(d => fmtDate(d).split(',')[0]).join(', '),
+    night(p) ? p.roomLabel || T('noch offen') : '–', p.meals ? T('ja') + (DIET[p.diet] ? ', ' + T(DIET[p.diet]) : '') : T('nein'), ...(payOn() ? [p.paid ? T('ja') : T('offen')] : []),
     '☐', night(p) ? '☐' : '–', night(p) ? '☐' : '–'];
   const rows = [];
   people.forEach((p, i) => {
-    if (sort === 'arrival' && (i === 0 || arrival(people[i - 1]) !== arrival(p))) { const n = people.filter(x => arrival(x) === arrival(p)).length; rows.push({ group: 'Anreise ' + fmtDate(arrival(p)) + ' – ' + n + (n === 1 ? ' Person' : ' Personen') }); /* i18n-ok: Druckseite */ }
+    if (sort === 'arrival' && (i === 0 || arrival(people[i - 1]) !== arrival(p))) { const n = people.filter(x => arrival(x) === arrival(p)).length; rows.push({ group: tf('Anreise {*} – {*}', fmtDate(arrival(p)), pluralT(n, 'Person', 'Personen')) }); }
     rows.push(row(p));
   });
-  printList('Teilnehmerliste' + (sort === 'arrival' ? ' nach Anreisetag' : ''), ['Name', 'Art', 'Nächte / Tage', 'Zimmer', 'Essen', ...(payOn() ? ['bezahlt'] : []), 'da', 'Schlüssel aus', 'zurück'], /* i18n-ok: Druckseiten bleiben deutsch */
-    rows, { legend: 'ÜN = Übernachtung · TG = Tagesgast', compact: true, count: people.length }); /* i18n-ok: Druckseite */
+  printList(sort === 'arrival' ? T('Teilnehmerliste nach Anreisetag') : T('Teilnehmerliste'), [T('Name'), T('Art'), T('Nächte / Tage'), T('Zimmer'), T('Essen'), ...(payOn() ? [T('bezahlt')] : []), T('da'), T('Schlüssel aus'), T('zurück')],
+    rows, { legend: T('ÜN = Übernachtung · TG = Tagesgast'), compact: true, count: people.length });
 }
 /** Namensschilder: was groß und was klein steht (gemerkt auf diesem Gerät). */
 const BADGE_MODES = [['nick-big', T('Nickname groß, Name klein')], ['name-big', T('Name groß, Nickname klein')], ['name', T('Nur Name')], ['nick', T('Nur Nickname')]];
@@ -1601,7 +1601,7 @@ let badgeMode = (() => { try { const v = localStorage.getItem('cv-badge-mode'); 
 async function badges() {
   const w = window.open('', '_blank');
   if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
-  w.document.write('<p style="font:16px system-ui;padding:20px">Wird vorbereitet …</p>');
+  w.document.write(tH('<p style="font:16px system-ui;padding:20px">Wird vorbereitet …</p>'));
   const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).sort(sortName);
   const theme = (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen';
   const logo = data.con.logoUrl ? (/^https?:/.test(data.con.logoUrl) ? data.con.logoUrl : location.origin + data.con.logoUrl) : location.origin + '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(theme);
@@ -1651,7 +1651,7 @@ function loadInv(force) {
     .catch(e => { invErr = e; }).finally(() => { invLoading = null; render(); });
   return invLoading;
 }
-const INV_ST = { queued: 'wartet', sending: 'wird verschickt', sent: 'verschickt', failed: 'fehlgeschlagen', skipped: T('übersprungen'), link: T('Link erzeugt') };
+const INV_ST = { queued: T('wartet'), sending: T('wird verschickt'), sent: T('verschickt'), failed: T('fehlgeschlagen'), skipped: T('übersprungen'), link: T('Link erzeugt') };
 /** Eine Zeile wie „anna@example.org, Anna Albers“ oder „Anna Albers <anna@example.org>“. */
 function parseLine(t) {
   const m = t.match(/[^\s<>,;]+@[^\s<>,;]+/); if (!m) return { bad: t.trim() };
@@ -1756,8 +1756,8 @@ function reviewPage() {
   if (inv.mailReady && count > today) warn.push(tf('Heute gehen noch {*} Einladungen raus, der Rest automatisch an den nächsten Tagen (Tagesgrenze {*}).', today, (inv.perDay + inv.reserve)));
   if (dirty()) warn.push(T('Unter „Anmeldung einrichten“ gibt es ungespeicherte Änderungen – die Eingeladenen sehen den gespeicherten Stand. Erst speichern (unten in der Leiste).'));
   const items = [
-    st === 'open' ? yes(T('Anmeldung ist offen'), s.closesAt ? 'bis ' + s.closesAt.replace(' ', ', ') + ' Uhr' : T('bis zum Beginn der Con'), '#anmeldung') : no(T('Anmeldung ist nicht offen'), T('einschalten bzw. Zeitraum prüfen'), '#anmeldung'),
-    s.access === 'invite' ? yes(T('Nur mit Einladung'), 'ohne Einladungslink keine Anmeldung', '#anmeldung')
+    st === 'open' ? yes(T('Anmeldung ist offen'), s.closesAt ? tf('bis {*} Uhr', s.closesAt.replace(' ', ', ')) : T('bis zum Beginn der Con'), '#anmeldung') : no(T('Anmeldung ist nicht offen'), T('einschalten bzw. Zeitraum prüfen'), '#anmeldung'),
+    s.access === 'invite' ? yes(T('Nur mit Einladung'), T('ohne Einladungslink keine Anmeldung'), '#anmeldung')
       : s.access === 'phase' ? yes(T('Erst mit Einladung'), tf('für alle ab {*} Uhr{*}', String(s.publicFrom || '').replace(' ', ', '), remindList(s.remindDays).length ? tf(', Erinnerung {*} vorher', remindList(s.remindDays).map(remindTxt).join(', ')) : T(', ohne Erinnerung')), '#anmeldung')
       : no(T('Nur mit Einladung'), T('aus: alle mit der Adresse können sich anmelden'), '#anmeldung'),
     s.admission === 'auto' ? no(T('Plätze vergibt die Orga'), T('aus: angemeldet, solange Plätze frei sind, danach Warteliste'), '#anmeldung') : yes(T('Plätze vergibt die Orga'), T('Eingangsbestätigung, Zusage oder Warteliste schickst du selbst'), '#anmeldung'),

@@ -24,5 +24,6 @@
   "public/kennzahlen.js",
   "public/zwei-faktor.js",
   "public/sitzung.js",
-  "public/raumskizze.js"
+  "public/raumskizze.js",
+  "public/verwaltung-druck.js"
 ]

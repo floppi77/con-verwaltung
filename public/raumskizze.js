@@ -8,7 +8,7 @@ import { T } from './verwaltung-i18n.js';
 export const MARGIN = 0.6;
 
 export const ROOM_SHAPES = [['rect', T('Rechteck')], ['square', T('Quadrat')], ['round', T('Rund')], ['oval', T('Oval')], ['L', T('L-Form')], ['trap', T('Trapez')], ['tri', T('Dreieck')]];
-export const CORNERS = [['ne', 'oben rechts'], ['nw', 'oben links'], ['se', 'unten rechts'], ['sw', 'unten links']];
+export const CORNERS = [['ne', T('oben rechts')], ['nw', T('oben links')], ['se', T('unten rechts')], ['sw', T('unten links')]];
 
 const C = { floor: '#f7f2e8', wall: '#3d3a36', table: '#c9a273', tableLine: '#7d5f3a', chair: '#8ea3ba', chairLine: '#5d7187',
   box: '#e6dfd2', boxLine: '#7a7064', text: '#2b261f', window: '#cfe8f7', windowLine: '#4a8fc0', door: '#7d5f3a', sel: '#d9480f' };

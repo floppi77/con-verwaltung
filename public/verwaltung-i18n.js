@@ -15,3 +15,42 @@ export const pluralT = (n, one, many) => {
 };
 /** Uhrzeiten im Text in 12-Stunden-Schreibweise, wenn so eingestellt (nur Anzeige). */
 export const clk = s => (window.CV && window.CV.clock ? window.CV.clock(s) : s);
+const escHtml = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+/** Fertiges HTML als Wert für tH() – wird dort nicht noch einmal maskiert. */
+export const raw = html => ({ html: String(html) });
+/** Tags, die einen Satz begrenzen (alles andere – <b>, <i>, <br> … – bleibt mitten im Satz und gehört zum Text). */
+const BLOCK = /(<\/?(?:div|p|h[1-6]|li|ul|ol|table|thead|tbody|tr|td|th|span|main|footer|header|section|button|a|img|script|style)\b[^>]*>)/i;
+/**
+ * Übersetzt ein festes HTML-Stück (Druckseiten): Jeder Satz zwischen Block-Tags geht als Ganzes durch T() bzw. tf() –
+ * Hervorhebungen wie <b>…</b> stehen im Schlüssel, so lässt sich die Wortstellung im Englischen anpassen.
+ * {*} im Text füllt die Werte aus args der Reihe nach; Werte werden maskiert (außer raw(…)) und nie übersetzt –
+ * so bleiben Namen und andere Eingaben von Menschen unberührt.
+ * Beispiel: tH('<p>Mit {*} und <b>PIN</b> geht es.</p>', name)
+ */
+export function tH(html, ...args) {
+  let n = 0;
+  const S = String.fromCharCode(0xE000), E = String.fromCharCode(0xE001), TOKEN = new RegExp(S + '(\\d+)' + E, 'g');
+  return String(html).split(BLOCK).map((seg, idx) => {
+    if (idx % 2 === 1 || !seg) return seg;
+    const k = (seg.match(/\{\*\}/g) || []).length, mine = args.slice(n, n + k).map((_, j) => S + (n + j) + E);
+    n += k;
+    // Stücke ohne Wörter (nur Platzhalter, Zahlen, Zeichen): nichts zu übersetzen, Werte direkt einsetzen
+    const done = !/[A-Za-zÄÖÜäöüß]{2}/.test(seg.replace(/\{\*\}/g, ''))
+      ? seg.replace(/\{\*\}/g, () => mine.shift())
+      : (k ? tf(seg.replace(/&amp;/g, '&').replace(/&nbsp;/g, ' '), ...mine) : T(seg.replace(/&amp;/g, '&').replace(/&nbsp;/g, ' '))).replace(/&(?!(?:amp|lt|gt|quot|#\d+);)/g, '&amp;');
+    return done.replace(TOKEN, (_, i) => { const v = args[Number(i)]; return v && typeof v === 'object' && 'html' in v ? v.html : escHtml(v); });
+  }).join('');
+}
+/** Sprache des Druckfensters (<html lang>). */
+export const htmlLang = () => (window.CV && window.CV.lang === 'en' ? 'en' : 'de');
+/** Kopfleiste der einfachen Druckseiten (Knopf wird beim Drucken ausgeblendet). */
+export const printBar = () => tH('<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div>');
+/**
+ * Fußzeile der Druckseiten als CSS (@page): links „Con · Titel · Stand …“, rechts „Seite x von y“ – beides in der Sprache der Oberfläche.
+ * left: fertiger Text für links (schon übersetzt).
+ */
+export function pageFootCss(left) {
+  const parts = tf('Seite {*} von {*}', '\u0001', '\u0002').split(/\u0001|\u0002/); // z. B. „Seite “, „ von “, „“
+  const right = [JSON.stringify(parts[0]), 'counter(page)', JSON.stringify(parts[1]), 'counter(pages)', ...(parts[2] ? [JSON.stringify(parts[2])] : [])].join(' '); // i18n-ok: CSS
+  return '@bottom-left{content:' + JSON.stringify(left).replace(/</g, '\\3c ') + ';font:8pt system-ui,sans-serif;color:#555}@bottom-right{content:' + right + ';font:8pt system-ui,sans-serif;color:#555}'; // i18n-ok: CSS
+}

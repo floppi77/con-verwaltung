@@ -1,7 +1,7 @@
 // Zwei-Faktor-Anmeldung einrichten (Authenticator-App) – gemeinsamer Baustein für Ersteinrichtung (Startseite) und Verwaltung.
 // post(pfad, daten) ruft /api/<pfad> mit der Admin-Anmeldung auf. Nach dem Einschalten wird der Wiederherstellungscode
 // einmalig gezeigt (drucken/kopieren); onDone() erst, wenn bestätigt ist, dass er gesichert wurde.
-import { T } from './verwaltung-i18n.js';
+import { T, tH, htmlLang, printBar } from './verwaltung-i18n.js';
 function el(tag, attrs, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -20,15 +20,14 @@ export function printRecovery(code, instance) {
   if (!w) return false;
   const when = new Date().toLocaleDateString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'long', year: 'numeric' });
   w.document.open();
-  w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Wiederherstellungscode</title><style>@page{size:A4;margin:20mm}body{font:12pt/1.5 system-ui,sans-serif;color:#111;margin:20px}h1{font-size:20pt;margin:0 0 4px}' + /* i18n-ok: Druckseite */
+  w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(T('Wiederherstellungscode')) + '</title><style>@page{size:A4;margin:20mm}body{font:12pt/1.5 system-ui,sans-serif;color:#111;margin:20px}h1{font-size:20pt;margin:0 0 4px}' + /* i18n-ok: Druckseite */
     '.code{font:700 22pt/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em;border:2px solid #111;border-radius:10px;padding:16px 20px;margin:24px 0;text-align:center}.small{color:#555;font-size:10.5pt}' +
-    '.noprint{margin:0 0 16px}@media print{.noprint{display:none}body{margin:0}}</style></head><body><div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div>' +
-    '<h1>Wiederherstellungscode</h1><p class="small">' + esc(instance || T('Con-Verwaltung')) + ' · Admin-Zugang · erstellt am ' + esc(when) + '</p>' +
+    '.noprint{margin:0 0 16px}@media print{.noprint{display:none}body{margin:0}}</style></head><body>' + printBar() +
+    '<h1>' + esc(T('Wiederherstellungscode')) + '</h1>' + tH('<p class="small">{*} · Admin-Zugang · erstellt am {*}</p>', instance || T('Con-Verwaltung'), when) +
     '<div class="code">' + esc(code) + '</div>' +
-    '<p><b>Wofür?</b> Wenn dein Handy mit der Authenticator-App verloren geht: Bei der Admin-Anmeldung nach dem Passwort statt des 6-stelligen Codes diesen Code eingeben. ' +
-    'Er gilt <b>einmal</b> – danach ist die Zwei-Faktor-Anmeldung ausgeschaltet und du richtest sie neu ein (mit neuem Code).</p>' +
-    '<p><b>Sicher aufbewahren:</b> zusammen mit wichtigen Unterlagen, nicht beim Handy. Wer diesen Code und dein Passwort kennt, kommt in die Verwaltung.</p>' +
-    '<p class="small">Weiterer Notfall-Weg: „Passwort vergessen?“ mit dem Einrichtungscode aus deinem Cloudflare-Konto.</p></body></html>');
+    tH('<p><b>Wofür?</b> Wenn dein Handy mit der Authenticator-App verloren geht: Bei der Admin-Anmeldung nach dem Passwort statt des 6-stelligen Codes diesen Code eingeben. Er gilt <b>einmal</b> – danach ist die Zwei-Faktor-Anmeldung ausgeschaltet und du richtest sie neu ein (mit neuem Code).</p>') +
+    tH('<p><b>Sicher aufbewahren:</b> zusammen mit wichtigen Unterlagen, nicht beim Handy. Wer diesen Code und dein Passwort kennt, kommt in die Verwaltung.</p>') +
+    tH('<p class="small">Weiterer Notfall-Weg: „Passwort vergessen?“ mit dem Einrichtungscode aus deinem Cloudflare-Konto.</p>') + '</body></html>');
   w.document.close(); w.focus();
   setTimeout(() => { try { w.print(); } catch { /* Knopf im Fenster */ } }, 300);
   return true;

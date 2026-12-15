@@ -7,7 +7,7 @@ import { statsView } from './kennzahlen.js';
 import { problems, textEditor } from './textbausteine.js';
 import { ALLERGEN_NOTE, recipeLibrary, scaleNote } from './verwaltung-rezepte.js';
 import { planEditor } from './verwaltung-raumplan.js';
-import { T, tf, pluralT } from './verwaltung-i18n.js';
+import { T, tf, pluralT, tH, raw, htmlLang, printBar, pageFootCss, clk } from './verwaltung-i18n.js';
 
 export function pinSections(k) {
   const { $, el, api, apiUpload, rootApi, toast, help, field, sw, onOff, SLUG } = k;
@@ -275,7 +275,7 @@ export function pinSections(k) {
     hi.addEventListener('keydown', e => { if (e.key === 'Enter') add.click(); });
     const rows = list.map((r, i) => {
       const n = counts[r.name] || 0, open = placeOpen[kind] === r.name;
-      const move = (dir, label) => { const b = btn(dir < 0 ? '↑' : '↓', 'btn-ghost btn-sm', () => busy(b, async () => { const l = list.slice(); [l[i], l[i + dir]] = [l[i + dir], l[i]]; await save(l); }), { 'aria-label': P.label(r.name) + ' ' + label }); b.disabled = i + dir < 0 || i + dir >= list.length; return b; };
+      const move = (dir, up) => { const b = btn(dir < 0 ? '↑' : '↓', 'btn-ghost btn-sm', () => busy(b, async () => { const l = list.slice(); [l[i], l[i + dir]] = [l[i + dir], l[i]]; await save(l); }), { 'aria-label': tf(up ? '{*} nach oben' : '{*} nach unten', P.label(r.name)) }); b.disabled = i + dir < 0 || i + dir >= list.length; return b; };
       const head = el('div', { class: 'type-h' },
         el('button', { class: 'linkish grow', type: 'button', 'aria-expanded': String(open), onclick: () => { placeOpen[kind] = open ? '' : r.name; rerender(); } },
           el('b', { translate: 'no', text: P.label(r.name) }), (() => { // Raum und Zusatz sind Eingaben der Orga: einzeln setzen, damit nur Text der App übersetzt wird
@@ -284,7 +284,7 @@ export function pinSections(k) {
             if (r.hint) add(el('span', { translate: 'no', text: r.hint }));
             add(n ? plural(n, 'Partie', 'Partien') : T('keine Partien'));
             return sm; })()),
-        move(-1, 'nach oben'), move(1, 'nach unten'));
+        move(-1, true), move(1, false));
       if (!open) return el('div', { class: 'type' }, head);
       const en = input({ max: 60, value: r.name, label: T('Name') }), eh = input({ max: 60, value: r.hint, ph: P.hintPh, label: T('Zusatz') }), er = roomsOn ? roomSel(r.room, T('Raum')) : null;
       const others = list.filter(x => x.name !== r.name);
@@ -423,7 +423,7 @@ export function pinSections(k) {
     } },
       el('option', { value: 'auto', selected: cur === null ? true : null, text: T('Automatisch – nur Angemeldete, sobald die Con eine Anmeldung nutzt') }),
       el('option', { value: 'zu', selected: cur === true ? true : null, text: T('Nur angemeldete Teilnehmende (und von der Orga angelegte Personen)') }),
-      el('option', { value: 'offen', selected: cur === false ? true : null, text: T('Für alle offen (mit Name + PIN)') }));
+      el('option', { value: 'offen' /* i18n-ok: Wert */, selected: cur === false ? true : null, text: T('Für alle offen (mit Name + PIN)') }));
     const nowClosed = board && board.con && board.con.boardClosed;
     const nn = input({ max: full ? 20 : nmode === 'nick' ? 12 : 30, ph: full ? T('z. B. Helga') : nmode === 'nick' ? T('z. B. Helferlein') : T('z. B. Helga (Helferin)'), label: full ? T('Vorname') : nmode === 'nick' ? T('Nickname') : T('Name') }),
       nnl = input({ max: 30, ph: T('z. B. Hansen'), label: T('Nachname') }), nnk = input({ max: 8, ph: 'optional', label: T('Nickname') });
@@ -709,7 +709,7 @@ export function pinSections(k) {
     cookingReq = api('orga/kochen').then(r => { cooking = r; }).catch(e => { cookingErr = e.message; }).finally(() => { cookingReq = null; rerender(); });
   }
   const MEALN = { fruehstueck: T('Frühstück'), mittag: T('Mittagessen'), abend: T('Abendessen') };
-  const TARGET = { alle: 'alle Mitessenden', normal: T('nur „normal“ (ohne vegetarisch/vegan)'), veg: 'nur vegetarisch', vegan: 'nur vegan', vegveg: T('vegetarisch und vegan') };
+  const TARGET = { alle: T('alle Mitessenden'), normal: T('nur „normal“ (ohne vegetarisch/vegan)'), veg: T('nur vegetarisch'), vegan: T('nur vegan'), vegveg: T('vegetarisch und vegan') };
   const COUNT_UNITS = ['Stück', 'Packung', 'Dose', 'Glas', 'Flasche', 'Bund']; // i18n-ok: Einheiten stehen so in den Rezepten; angezeigt wird T(einheit)
   /** Mitessende einer Mahlzeit laut Küchenzählung, je nach Zielgruppe des Rezepts. */
   function eaters(day, meal, target) {
@@ -720,7 +720,7 @@ export function pinSections(k) {
   /** Menge hochrechnen und sinnvoll runden: g/ml auf 5 bzw. 10, ab 1000 in kg/l; Stück, Dosen … ganze; EL/TL halbe. */
   const toBase = (a, u) => u === 'kg' ? [a * 1000, 'g'] : u === 'l' ? [a * 1000, 'ml'] : [a, u];
   function qtyTxt(a, u) {
-    if (u === 'nach Bedarf') return T('nach Bedarf');
+    if (u === 'nach Bedarf' /* i18n-ok: Einheit */) return T('nach Bedarf');
     if (a === null || a === undefined || Number.isNaN(a)) return u === 'Stück' /* i18n-ok: Einheit */ ? '' : T(u);
     let [x, v] = toBase(a, u);
     if (v === 'g' || v === 'ml') { x = x >= 100 ? Math.ceil(x / 10 - 1e-9) * 10 : Math.ceil(x / 5 - 1e-9) * 5; return x >= 1000 ? (Math.ceil(x / 100 - 1e-9) / 10).toLocaleString((window.CV?.locale || 'de-DE')) + (v === 'g' ? ' kg' : ' l') : x + ' ' + T(v); }
@@ -749,18 +749,20 @@ export function pinSections(k) {
     const all = [...per.flatMap(p => p.recipes.map(q => q.items)), ...general.map(g => g.items)].flat();
     return { per, general, total: totals(all.filter(it => !it.pantry)), pantry: totals(all.filter(it => it.pantry)) };
   }
+  /** Allergene einer Zeile für die Druckseiten: „Milch, Ei · kann enthalten: Sesam“ (Namen der Allergene übersetzt). */
+  const allergenTxt = r => [r.allergens.map(T).join(', '), r.maybe.length ? tf('kann enthalten: {*}', r.maybe.map(T).join(', ')) : ''].filter(Boolean).join(' · ');
   function printShopping() {
     const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    const L = shoppingLists(), row = it => '<tr><td class="box">☐</td><td>' + esc(qtyTxt(it.amount, it.unit)) + '</td><td>' + esc(it.name) + (it.pantry ? ' <span class="m">(Vorrat)</span>' : '') + '</td></tr>';
-    const al = r => r.allergens && (r.allergens.length || r.maybe.length) ? '<p class="m">Allergene: ' + esc([r.allergens.join(', '), r.maybe.length ? 'kann enthalten: ' + r.maybe.join(', ') : ''].filter(Boolean).join(' · ')) + '</p>' : ''; /* i18n-ok: Druckseite */
+    const L = shoppingLists(), row = it => '<tr><td class="box">☐</td><td>' + esc(qtyTxt(it.amount, it.unit)) + '</td><td>' + esc(it.name) + (it.pantry ? ' ' + tH('<span class="m">(Vorrat)</span>') : '') + '</td></tr>';
+    const al = r => r.allergens && (r.allergens.length || r.maybe.length) ? tH('<p class="m">Allergene: {*}</p>', allergenTxt(r)) : '';
     const table = items => '<table><tbody>' + items.map(row).join('') + '</tbody></table>';
-    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Einkaufsliste</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}.m{color:#555}h1{font-size:16pt;margin:0 0 4px}h2{font-size:13pt;margin:16px 0 4px}h3{font-size:11pt;margin:10px 0 2px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' + /* i18n-ok: Druckseite */
-      '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>Einkaufsliste – ' + esc(board.con.name) + '</h1><p>Mengen hochgerechnet auf die Mitessenden (Stand jetzt). Gerundet auf handliche Mengen.</p>' +
-      '<h2>Alles zusammen</h2>' + (L.total.length ? table(L.total) : '<p>Noch keine Rezepte.</p>') +
-      (L.pantry.length ? '<h2>Aus dem Vorrat – vorher prüfen</h2><p class="m">Salz, Öl, Gewürze … meist schon da; nur kaufen, was fehlt.</p>' + table(L.pantry) : '') + /* i18n-ok: Druckseite */
-      (L.general.length ? '<h2>Allgemein</h2>' + L.general.map(g => '<h3>' + esc(g.r.title) + '</h3>' + table(g.items)).join('') : '') +
-      (L.per.length ? '<h2>Je Mahlzeit</h2>' + L.per.map(p => '<h3>' + esc(slotTitle(p.x)) + '</h3>' + p.recipes.map(q => '<p><b>' + esc(q.r.title) + '</b> – für ' + q.n + ' ' + (q.n === 1 ? T('Person') : T('Personen')) + ' (' + esc(TARGET[q.r.target]) + '; Rezept für ' + q.r.base + ')</p>' + al(q.r) + table(q.items)).join('')).join('') : '') + /* i18n-ok: Druckseite */
+    w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(T('Einkaufsliste')) + '</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}.m{color:#555}h1{font-size:16pt;margin:0 0 4px}h2{font-size:13pt;margin:16px 0 4px}h3{font-size:11pt;margin:10px 0 2px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' + printBar() +
+      tH('<h1>Einkaufsliste – {*}</h1><p>Mengen hochgerechnet auf die Mitessenden (Stand jetzt). Gerundet auf handliche Mengen.</p>', board.con.name) +
+      '<h2>' + esc(T('Alles zusammen')) + '</h2>' + (L.total.length ? table(L.total) : tH('<p>Noch keine Rezepte.</p>')) +
+      (L.pantry.length ? tH('<h2>Aus dem Vorrat – vorher prüfen</h2><p class="m">Salz, Öl, Gewürze … meist schon da; nur kaufen, was fehlt.</p>') + table(L.pantry) : '') +
+      (L.general.length ? '<h2>' + esc(T('Allgemein')) + '</h2>' + L.general.map(g => '<h3>' + esc(g.r.title) + '</h3>' + table(g.items)).join('') : '') +
+      (L.per.length ? '<h2>' + esc(T('Je Mahlzeit')) + '</h2>' + L.per.map(p => '<h3>' + esc(slotTitle(p.x)) + '</h3>' + p.recipes.map(q => tH('<p><b>{*}</b> – für {*} ({*}; Rezept für {*})</p>', q.r.title, pluralT(q.n, 'Person', 'Personen'), TARGET[q.r.target], q.r.base) + al(q.r) + table(q.items)).join('')).join('') : '') +
       '</body></html>');
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
   }
@@ -769,15 +771,15 @@ export function pinSections(k) {
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const MODE = { kochen: T('Wir kochen gemeinsam'), bestellen: T('Wird bestellt'), selbst: T('Jeder für sich') };
     const recs = x => cooking.recipes.filter(r => r.day === x.day && r.meal === x.meal).map(r => { const n = eaters(x.day, x.meal, r.target);
-      return '<div class="rec"><h3>' + esc(r.title) + ' <span class="m">– für ' + n + ' (' + esc(TARGET[r.target]) + ')</span></h3>' +
-        (r.allergens.length || r.maybe.length ? '<p class="al">Allergene: ' + esc([r.allergens.join(', '), r.maybe.length ? 'kann enthalten: ' + r.maybe.join(', ') : ''].filter(Boolean).join(' · ')) + '</p>' : '') + /* i18n-ok: Druckseite */
+      return '<div class="rec">' + tH('<h3>{*} <span class="m">– für {*} ({*})</span></h3>', r.title, n, TARGET[r.target]) +
+        (r.allergens.length || r.maybe.length ? tH('<p class="al">Allergene: {*}</p>', allergenTxt(r)) : '') +
         '<p>' + scaled(r, n).map(it => esc((qtyTxt(it.amount, it.unit) ? qtyTxt(it.amount, it.unit) + ' ' : '') + it.name)).join(' · ') + '</p>' +
         (r.steps.length ? '<ol>' + r.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>' : '') + (r.note ? '<p class="m">' + esc(scaleNote(r.note, r.base, n)) + '</p>' : '') + '</div>'; }).join('');
-    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Kochplan</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:16pt;margin:0 0 6px}h2{font-size:12pt;margin:14px 0 2px}h3{font-size:11pt;margin:8px 0 2px}.rec{border-left:3px solid #ccc;padding-left:8px;margin:6px 0;break-inside:avoid}.al{border:1px solid #e0a040;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0}ol{margin:4px 0 0 18px;padding:0}ul{margin:4px 0 0 18px;padding:0}.m{color:#555}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' + /* i18n-ok: Druckseite */
-      '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div><h1>Kochplan und Bestellungen – ' + esc(board.con.name) + '</h1><p class="m">' + esc(ALLERGEN_NOTE) + '</p>' +
-      cooking.slots.map(x => '<h2>' + esc(slotTitle(x)) + ' <span class="m">· ' + MODE[x.mode] + ' · ' + eaters(x.day, x.meal, 'alle') + ' essen mit</span></h2>' + (x.note ? '<p>' + esc(x.note) + '</p>' : '') +
-        (x.mode === 'kochen' ? (x.cooks.length ? '<ul>' + x.cooks.map(c => '<li>' + (c.team ? '<b>Kochteam:</b> ' : '') + esc(c.name) + (c.text ? ' – ' + esc(c.text) : '') + '</li>').join('') + '</ul>' : '<p class="m">Noch niemand eingetragen.</p>') + recs(x) : '') +
-        (x.mode === 'bestellen' ? (x.orders.length ? '<ul>' + x.orders.map(o => '<li>' + esc(o.name) + (o.text ? ': ' + esc(o.text) : '') + '</li>').join('') + '</ul>' : '<p class="m">Noch keine Bestellwünsche.</p>') : '')).join('') +
+    w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(T('Kochplan')) + '</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:16pt;margin:0 0 6px}h2{font-size:12pt;margin:14px 0 2px}h3{font-size:11pt;margin:8px 0 2px}.rec{border-left:3px solid #ccc;padding-left:8px;margin:6px 0;break-inside:avoid}.al{border:1px solid #e0a040;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0}ol{margin:4px 0 0 18px;padding:0}ul{margin:4px 0 0 18px;padding:0}.m{color:#555}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' + printBar() +
+      tH('<h1>Kochplan und Bestellungen – {*}</h1>', board.con.name) + '<p class="m">' + esc(ALLERGEN_NOTE) + '</p>' +
+      cooking.slots.map(x => tH('<h2>{*} <span class="m">· {*} · {*} essen mit</span></h2>', slotTitle(x), MODE[x.mode], eaters(x.day, x.meal, 'alle')) + (x.note ? '<p>' + esc(x.note) + '</p>' : '') +
+        (x.mode === 'kochen' ? (x.cooks.length ? '<ul>' + x.cooks.map(c => '<li>' + (c.team ? tH('<b>Kochteam:</b>') + ' ' : '') + esc(c.name) + (c.text ? ' – ' + esc(c.text) : '') + '</li>').join('') + '</ul>' : tH('<p class="m">Noch niemand eingetragen.</p>')) + recs(x) : '') +
+        (x.mode === 'bestellen' ? (x.orders.length ? '<ul>' + x.orders.map(o => '<li>' + esc(o.name) + (o.text ? ': ' + esc(o.text) : '') + '</li>').join('') + '</ul>' : tH('<p class="m">Noch keine Bestellwünsche.</p>')) : '')).join('') +
       '</body></html>');
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
   }
@@ -897,7 +899,7 @@ export function pinSections(k) {
     const itemField = (kind, label, control) => el('label', { class: 'recipe-' + kind }, el('span', { class: 'recipe-field-label', text: label }), control);
     function addRow(it = { amount: null, unit: 'g', name: '' }) {
       const a = el('input', { type: 'text', inputmode: 'decimal', value: it.amount === null ? '' : String(it.amount).replace('.', ',') });
-      const u = el('select', null, cooking.units.map(x => el('option', { value: x, selected: x === it.unit, text: x })));
+      const u = el('select', null, cooking.units.map(x => el('option', { value: x, selected: x === it.unit, text: T(x) })));
       const n = el('input', { type: 'text', value: it.name, maxlength: 80, placeholder: general ? T('z. B. Olivenöl') : T('z. B. Nudeln') });
       const row = el('div', { class: 'recipe-item' },
         itemField('name', itemLabel, n),
@@ -1031,16 +1033,16 @@ export function pinSections(k) {
   function printKitchen() {
     const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    const stamp = new Date().toLocaleString((window.CV?.locale || 'de-DE'), { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Küche</title><style>@page{size:A4 landscape;margin:12mm 12mm 14mm;@bottom-left{content:' + JSON.stringify(board.con.name + (window.CV && CV.lang === 'en' ? ' · Kitchen · as of ' : ' · Küche · Stand ') + stamp).replace(/</g, '\\3c ') + ';font:8pt system-ui,sans-serif;color:#555}@bottom-right{content:' + (window.CV && CV.lang === 'en' ? '"Page " counter(page) " of " counter(pages)' : '"Seite " counter(page) " von " counter(pages)') + ';font:8pt system-ui,sans-serif;color:#555}}tr{break-inside:avoid}body{font:11pt/1.35 system-ui,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' + /* i18n-ok: Druckseite */
+    const stamp = clk(new Date().toLocaleString((window.CV?.locale || 'de-DE'), { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
+    w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(T('Küche')) + '</title><style>@page{size:A4 landscape;margin:12mm 12mm 14mm;' + pageFootCss(tf('{*} · Küche · Stand {*}', board.con.name, stamp)) + '}tr{break-inside:avoid}body{font:11pt/1.35 system-ui,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' + /* i18n-ok: Druckseite */
       'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:7px;text-align:left}th{background:#eee}td.na{color:#999;text-align:center}.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}</style></head><body>' +
-      '<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">A4 quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div><h1>Küche: Essen je Mahlzeit</h1><p>' + esc(board.con.name) + ' · Stand ' + esc(stamp) + ' · normal + vegetarisch + vegan = gesamt</p>' +
-      '<table><thead><tr><th>Tag</th>' + Object.values(KNAMES).map(n => '<th>' + n + '</th>').join('') + '</tr></thead><tbody>' +
-      kitchenData.days.map(d => '<tr><th>' + esc(dayLong(d.date)) + '</th>' + d.meals.map(c => cellTxt(c) === '–' ? '<td class="na">–</td>' : '<td><b>' + c.total + '</b>' + (c.total ? '<br><small>' + c.normal + ' normal · ' + c.veg + ' veg. · ' + c.vegan + ' vegan</small>' : '') + '</td>').join('') + '</tr>').join('') +
-      '</tbody></table>' + ((kitchenData.allergies || []).length ? '<h2 style="font-size:14pt;margin:16px 0 6px;color:#7a3e00">🌾 Allergien</h2><table><thead><tr><th>Name</th><th>Allergie</th><th>Wann / Essen</th></tr></thead><tbody>' +
-        kitchenData.allergies.map(x => '<tr><td><b>' + esc(x.name) + '</b></td><td style="background:#fff3e0"><b>' + esc(x.text) + '</b></td><td>' + esc(x.info) + '</td></tr>').join('') + '</tbody></table>' : '<p>Keine Allergien angegeben.</p>') +
-      ((kitchenData.diets || []).length ? '<h2 style="font-size:14pt;margin:16px 0 6px;color:#2e6b1f">🌱 Vegan und 🥕 vegetarisch</h2><table><thead><tr><th>Name</th><th>Essen</th><th>Wann</th></tr></thead><tbody>' + /* i18n-ok: Druckseite */
-        kitchenData.diets.map(x => '<tr><td><b>' + esc(x.name) + '</b></td><td style="background:#eaf5e4"><b>' + (x.diet === 'vegan' ? 'vegan' : 'vegetarisch') + '</b></td><td>' + esc(x.info) + '</td></tr>').join('') + '</tbody></table>' : '') + '</body></html>'); /* i18n-ok: Druckseite */
+      tH('<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">A4 quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div><h1>Küche: Essen je Mahlzeit</h1><p>{*} · Stand {*} · normal + vegetarisch + vegan = gesamt</p>', board.con.name, stamp) +
+      '<table><thead><tr><th>' + esc(T('Tag')) + '</th>' + Object.values(KNAMES).map(n => '<th>' + esc(n) + '</th>').join('') + '</tr></thead><tbody>' +
+      kitchenData.days.map(d => '<tr><th>' + esc(dayLong(d.date)) + '</th>' + d.meals.map(c => cellTxt(c) === '–' ? '<td class="na">–</td>' : '<td><b>' + c.total + '</b>' + (c.total ? '<br><small>' + esc(tf('{*} normal · {*} veg. · {*} vegan', c.normal, c.veg, c.vegan)) + '</small>' : '') + '</td>').join('') + '</tr>').join('') +
+      '</tbody></table>' + ((kitchenData.allergies || []).length ? '<h2 style="font-size:14pt;margin:16px 0 6px;color:#7a3e00">' + esc(T('🌾 Allergien')) + '</h2><table><thead><tr><th>' + esc(T('Name')) + '</th><th>' + esc(T('Allergie')) + '</th><th>' + esc(T('Wann / Essen')) + '</th></tr></thead><tbody>' +
+        kitchenData.allergies.map(x => '<tr><td><b>' + esc(x.name) + '</b></td><td style="background:#fff3e0"><b>' + esc(x.text) + '</b></td><td>' + esc(x.info) + '</td></tr>').join('') + '</tbody></table>' : tH('<p>Keine Allergien angegeben.</p>')) +
+      ((kitchenData.diets || []).length ? '<h2 style="font-size:14pt;margin:16px 0 6px;color:#2e6b1f">' + esc(T('🌱 Vegan und 🥕 vegetarisch')) + '</h2><table><thead><tr><th>' + esc(T('Name')) + '</th><th>' + esc(T('Essen')) + '</th><th>' + esc(T('Wann')) + '</th></tr></thead><tbody>' +
+        kitchenData.diets.map(x => '<tr><td><b>' + esc(x.name) + '</b></td><td style="background:#eaf5e4"><b>' + esc(x.diet === 'vegan' ? T('vegan') : T('vegetarisch')) + '</b></td><td>' + esc(x.info) + '</td></tr>').join('') + '</tbody></table>' : '') + '</body></html>');
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
   }
   function secKitchen() {
@@ -1052,7 +1054,7 @@ export function pinSections(k) {
       el('tbody', null, kd.days.map(d => el('tr', null, el('th', { text: dayTxt(d.date) }),
         ...d.meals.map(c => el('td', { class: !c.offered && !c.total ? 'na' : '' }, el('b', { text: !c.offered && !c.total ? '–' : String(c.total) }),
           c.veg || c.vegan ? el('small', { text: [c.veg ? tf('{*} veg.', c.veg) : '', c.vegan ? tf('{*} vegan', c.vegan) : ''].filter(Boolean).join(' · ') }) : null,
-          c.poll ? el('small', { text: 'davon ' + c.poll + ' aus Abfrage' }) : null,
+          c.poll ? el('small', { text: tf('davon {*} aus Abfrage', c.poll) }) : null,
           !c.offered && c.total ? el('small', { text: T('nicht im Essensplan') }) : null))))));
     return el('div', { class: 'vw-sec' },
       allergyBox(),
@@ -1246,7 +1248,7 @@ export function pinSections(k) {
   async function openPrint(kind, b) {
     const w = window.open('', '_blank'); // sofort öffnen (sonst blockiert Safari das Fenster nach dem Laden)
     if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
-    w.document.write('<p style="font:16px system-ui;padding:20px">Wird vorbereitet …</p>');
+    w.document.write(tH('<p style="font:16px system-ui;padding:20px">Wird vorbereitet …</p>'));
     b.disabled = true;
     try {
       const con = board.con, url = location.origin + '/c/' + SLUG;

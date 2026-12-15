@@ -670,7 +670,7 @@
     $('counts').replaceChildren();
     const c = $('counts');
     if (all) { c.append(el('b', null, data.length), T(searching() ? ' Treffer' : data.length === 1 ? ' eigene Partie' : ' eigene Partien') + T(' an allen Tagen')); }
-    else if (filtered) { c.append(el('b', null, data.length), ' von '+dayAll.length+' Partien'); }
+    else if (filtered) { c.append(el('b', null, data.length), tf(' von {*} Partien', dayAll.length)); }
     else { c.append(el('b', null, dayAll.length), T(dayAll.length === 1 ? ' Partie' : ' Partien'), ' · ', el('b', null, seats), T(seats === 1 ? ' freier Platz' : ' freie Plätze')); }
 
     if (lunch && !all && active === lunch.tag) list.append(lunchCard(lunch)); // angepinnt, unabhängig von Filtern
@@ -1365,7 +1365,7 @@
     if (t.teilnehmer.length && (t.own || backend.myPeople().length)) item(T('Neuer Tisch mit diesen Mitspielern'), 'plus', () => openCopy(t));
     if (isQuizName(t.spiel)) item(T(t.gruppen ? 'Gruppen ansehen / neu auslosen' : 'Gruppen auslosen'), 'seat', () => ownerGroups(t));
     if (!closed) item(T('Anmeldung schließen'), 'lock', async () => { if (await confirmDialog(T('Anmeldung schließen?'), T('Niemand Neues kann sich mehr eintragen. Du kannst sie später wieder öffnen.'), T('Schließen'))) change('setTableStatus', T('Anmeldung geschlossen'), t.id, 'geschlossen'); });
-    else item(T('Anmeldung wieder öffnen'), 'unlock', () => change('setTableStatus', T('Anmeldung wieder offen'), t.id, 'offen'));
+    else item(T('Anmeldung wieder öffnen'), 'unlock', () => change('setTableStatus', T('Anmeldung wieder offen'), t.id, 'offen' /* i18n-ok: Statuswert */));
     item(T('Anmelden & Benachrichtigungen'), 'leave', () => openDevice());
     item(T('Tisch löschen'), 'trash', async () => { if (await confirmDialog(tf('„{*}“ löschen?', t.spiel), T('Der Spieltisch verschwindet für alle aus der Übersicht. Das lässt sich nicht rückgängig machen.'), T('Endgültig löschen'), true)) change('setTableStatus', T('Spieltisch gelöscht'), t.id, 'geloescht'); }, 'danger');
     $('managemodal').showModal();
