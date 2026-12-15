@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.74.0 – Dezember 2026
+
+- **Rechnungen für Großbritannien und die USA: Kontofelder.** Beim Rechnungsaussteller gibt es jetzt Sort Code (UK), Routingnummer (USA, ABA) und Kontonummer, jeweils freiwillig und mit Prüfung beim Speichern (Sort Code 6 Ziffern, Routingnummer mit ABA-Prüfsumme, Kontonummer 4 bis 20 Ziffern). Sie erscheinen im Zahlungsblock und in der Fußzeile der Rechnung, in der Mail und auf der Prüfseite. Sie gehen in den Kontrollcode ein; die Codes bisheriger Rechnungen bleiben gültig.
+- **VAT-Hinweis.** Eine britische Rechnung mit Umsatzsteuer ohne VAT-Nummer des Ausstellers löst einen Hinweis aus (in den Einstellungen, beim Erstellen und nach dem Erstellen); er sperrt nichts.
+- **Finanzamt-Export in englischer Schreibweise.** Der Export folgt der Rechnungsausführung der Con: bei Großbritannien und den USA mit englischen Überschriften und Dateinamen, Komma als Trenner, Dezimalpunkt und Datum TT/MM/JJJJ bzw. MM/TT/JJJJ; Deutsch bleibt unverändert. Negative Beträge in den CSV-Dateien stehen ohne vorangestelltes Apostroph.
+
 ## 0.73.3 – Dezember 2026
 
 - **Lizenz.** Als Kontakt für kommerzielle Lizenzen steht jetzt die E-Mail-Adresse con@jpfa.eu im README, in CONTRIBUTING und in den Anleitungen.
