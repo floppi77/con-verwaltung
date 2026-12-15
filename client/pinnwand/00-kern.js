@@ -200,7 +200,7 @@
   const eln = (tag, cls, txt) => noTr(el(tag, cls, txt)), btnN = (label, cls, onClick, ic) => noTr(btn(label, cls, onClick, ic));
   /** Uhrzeit nach der Einstellung der Instanz (12 oder 24 Stunden). */
   const clk = s => window.CV ? window.CV.clock(s) : s;
-  function fmtDur(m){ if (m < 1) return 'gerade eben'; if (m < 60) return m+' Min.'; const h = Math.floor(m/60), r = m%60; return h+' Std.'+(r ? ' '+r+' Min.' : ''); }
+  function fmtDur(m){ if (m < 1) return T('gerade eben'); if (m < 60) return tf('{*} Min.', m); const h = Math.floor(m/60), r = m%60; return tf('{*} Std.', h) + (r ? ' ' + tf('{*} Min.', r) : ''); }
 
   function activityText(e){
     const dt = new Date(Number(e.atMs));

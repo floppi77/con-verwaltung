@@ -3,5 +3,6 @@
   "client/pinnwand/modul-essen.js",
   "client/pinnwand/modul-spielpartner.js",
   "client/pinnwand/modul-statistik.js",
-  "client/pinnwand/60-raeume.js"
+  "client/pinnwand/60-raeume.js",
+  "client/pinnwand/50-plan.js"
 ]

@@ -4880,5 +4880,6 @@
   "Noch keine Partien": "No games yet",
   "eröffnet": "opened",
   "belegt": "taken",
-  "zusammen": "together"
+  "zusammen": "together",
+  "in {*}": "in {1}"
 }
