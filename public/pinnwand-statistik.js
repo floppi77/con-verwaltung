@@ -5,12 +5,14 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('statistik', ctx => {
-  const { $, el, btn, icon, toast, norm, plural, isQuizName, DAYS, SHORT, call, auth, refresh, updateGameList } = ctx;
+  const { $, icon, toast, norm, isQuizName, DAYS, SHORT, call, auth, refresh, updateGameList, noTr, T, tf, pluralT } = ctx;
+  // Umgestellt (Weg 1): Text der App geht durch T()/tf()/pluralT(), Spiel- und Personennamen werden nie übersetzt. Was hier entsteht, trägt translate="no".
+  const el = (tag, cls, txt) => noTr(ctx.el(tag, cls, txt)), btn = (label, cls, onClick, ic) => noTr(ctx.btn(label, cls, onClick, ic)), plural = pluralT;
   /* ---------- Statistik ---------- */
-  const ST_VIEWS = [['overview','Überblick'], ['games','Spiele'], ['people','Personen']];
+  const ST_VIEWS = [['overview','Überblick'], ['games','Spiele'], ['people','Personen']].map(([k, l]) => [k, T(l)]); // i18n-ok: wird hier übersetzt
   let stAgg = null, stats = null, statsLoading = false, stView = 'overview', stDay = 'all', stPlanned = false, stQuery = '';
   const stOpen = new Set();
-  const fmtDay = ms => { const d = new Date(ms); return (window.CV?.lang === 'en' ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] : ['So','Mo','Di','Mi','Do','Fr','Sa'])[new Date(d.toLocaleString('en-US', {timeZone:'Europe/Berlin'})).getDay()] + ' ' + d.toLocaleDateString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin', day:'2-digit', month:'2-digit'}); };
+  const fmtDay = ms => { const d = new Date(ms); return (window.CV?.lang === 'en' ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] : ['So','Mo','Di','Mi','Do','Fr','Sa'])[new Date(d.toLocaleString('en-US', {timeZone:'Europe/Berlin'})).getDay()] + ' ' + d.toLocaleDateString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin', day:'2-digit', month:'2-digit'}); }; // i18n-ok: Wochentage hier per Sprache gewählt
   const fmtTime = ms => new Date(ms).toLocaleTimeString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin', hour:'2-digit', minute:'2-digit'});
   const inc = (map, k, n = 1) => map.set(k, (map.get(k) || 0) + n);
   const pName = i => stats.people[i].name;
@@ -22,8 +24,8 @@ PinnwandModul.registrieren('statistik', ctx => {
     if (statsLoading) return;
     statsLoading = true; $('stats-refresh').classList.add('loading');
     if (!stats) renderStats();
-    try { stats = await call('getStats', auth()); updateGameList(); if (manual) toast('Statistik aktualisiert'); }
-    catch (e) { toast('Statistik konnte nicht geladen werden: ' + e.message, true); }
+    try { stats = await call('getStats', auth()); updateGameList(); if (manual) toast(T('Statistik aktualisiert')); }
+    catch (e) { toast(tf('Statistik konnte nicht geladen werden: {*}', T(e.message)), true); }
     finally { statsLoading = false; $('stats-refresh').classList.remove('loading'); if ($('statsmodal').open) renderStats(); }
   }
   $('open-stats').addEventListener('click', openStats);
@@ -97,29 +99,29 @@ PinnwandModul.registrieren('statistik', ctx => {
 
   function renderStats(){
     segButtons($('st-views'), ST_VIEWS, stView, k => { stView = k; stQuery = ''; renderStats(); $('st-body').scrollTop = 0; });
-    segButtons($('st-days'), [['all', 'Alle'], ...ctx.dayKeys.map(k => [k, SHORT[k]])], stDay, k => { stDay = k; renderStats(); });
+    segButtons($('st-days'), [['all', T('Alle')], ...ctx.dayKeys.map(k => [k, SHORT[k]])], stDay, k => { stDay = k; renderStats(); });
     const body = $('st-body'); body.replaceChildren();
     if (!stats) {
       if (statsLoading) { const sk = el('div', 'st-sec'); [['100%', 70], ['100%', 120], ['70%', 18], ['100%', 160]].forEach(([w, h]) => { const s = el('div', 'sk'); s.style.width = w; s.style.height = h + 'px'; sk.append(s); }); body.append(sk); }
-      else body.append(stEmpty('📊', 'Statistik nicht geladen', 'Bitte prüfe die Verbindung und versuche es erneut.', btn('Erneut laden', 'btn-soft', () => loadStats(true), 'refresh')));
+      else body.append(stEmpty('📊', T('Statistik nicht geladen'), T('Bitte prüfe die Verbindung und versuche es erneut.'), btn(T('Erneut laden'), 'btn-soft', () => loadStats(true), 'refresh')));
       return;
     }
-    $('stats-sub').textContent = fmtDay(stats.fromMs) + ' – ' + fmtDay(stats.toMs - 1) + ' · Stand ' + fmtTime(stats.now);
+    $('stats-sub').textContent = fmtDay(stats.fromMs) + ' – ' + fmtDay(stats.toMs - 1) + ' · ' + tf('Stand {*}', fmtTime(stats.now));
     const a = aggregate(); stAgg = a;
 
     // Geplante Partien zählen erst ab Startzeit – optional zuschaltbar.
     if (a.plannedCount || stPlanned) {
       const top = el('div', 'st-top');
       const chip = el('button', 'chip'); chip.type = 'button'; chip.setAttribute('aria-pressed', String(stPlanned));
-      chip.append(icon(stPlanned ? 'check' : 'clock'), stPlanned ? 'Geplante Partien mitgezählt' : 'Geplante mitzählen (' + a.plannedCount + ')');
+      chip.append(icon(stPlanned ? 'check' : 'clock'), stPlanned ? T('Geplante Partien mitgezählt') : tf('Geplante mitzählen ({*})', a.plannedCount));
       chip.addEventListener('click', () => { stPlanned = !stPlanned; renderStats(); });
       top.append(chip); body.append(top);
     }
     if (!a.M.length) {
-      const dayTxt = stDay === 'all' ? '' : ' am ' + DAYS[stDay];
+      const onDayTxt = stDay === 'all' ? '' : ' ' + tf('am {*}', DAYS[stDay]);
       body.append(a.plannedCount && !stPlanned
-        ? stEmpty('⏳', 'Noch keine Partie gestartet' + dayTxt, a.plannedCount === 1 ? 'Gezählt wird ab der Startzeit. 1 Partie ist schon geplant.' : 'Gezählt wird ab der Startzeit. ' + a.plannedCount + ' Partien sind schon geplant.', btn('Geplante anzeigen', 'btn-soft', () => { stPlanned = true; renderStats(); }, 'clock'))
-        : stEmpty('🎲', 'Noch keine Partien' + dayTxt, 'Sobald Spieltische eröffnet und gespielt werden, erscheint hier die Auswertung.'));
+        ? stEmpty('⏳', T('Noch keine Partie gestartet') + onDayTxt, a.plannedCount === 1 ? T('Gezählt wird ab der Startzeit. 1 Partie ist schon geplant.') : tf('Gezählt wird ab der Startzeit. {*} Partien sind schon geplant.', a.plannedCount), btn(T('Geplante anzeigen'), 'btn-soft', () => { stPlanned = true; renderStats(); }, 'clock'))
+        : stEmpty('🎲', T('Noch keine Partien') + onDayTxt, T('Sobald Spieltische eröffnet und gespielt werden, erscheint hier die Auswertung.')));
       return;
     }
     if (stView === 'overview') renderOverview(body, a); else renderRanking(body, a, stView);
@@ -129,49 +131,49 @@ PinnwandModul.registrieren('statistik', ctx => {
     const me = a.people.find(p => p.me);
     if (me) {
       const b = el('button', 'st-me'); b.type = 'button';
-      const t = el('span'); t.append('Deine Con: ', el('b', null, plural(me.count, 'Partie', 'Partien')), ', ', el('b', null, plural(me.games.size, 'Spiel', 'Spiele')), ' · ', el('span', null, 'Platz ' + me.rank + ' von ' + a.people.length));
-      if (me.hosted) t.append(' · ', el('span', null, me.hosted === 1 ? '1 Tisch eröffnet' : me.hosted + ' Tische eröffnet')); // eigene Stücke: übersetzbar
+      const t = el('span'); t.append(T('Deine Con: '), el('b', null, plural(me.count, 'Partie', 'Partien')), ', ', el('b', null, plural(me.games.size, 'Spiel', 'Spiele')), ' · ', el('span', null, tf('Platz {*} von {*}', me.rank, a.people.length)));
+      if (me.hosted) t.append(' · ', el('span', null, me.hosted === 1 ? T('1 Tisch eröffnet') : tf('{*} Tische eröffnet', me.hosted)));
       b.append(el('span', 'big', '🎉'), t);
       b.addEventListener('click', () => { stView = 'people'; stQuery = ''; stOpen.add('p' + me.i); renderStats(); const n = $('st-body').querySelector('.rk.me'); if (n) n.scrollIntoView({block:'center'}); });
       body.append(b);
     }
     const kpis = el('div', 'kpis');
     const EN = window.CV?.lang === 'en'; // Partie und Spiel heißen englisch beide „game“ – hier eindeutig
-    [[a.M.length, EN ? (a.M.length === 1 ? 'play' : 'plays') : a.M.length === 1 ? 'Partie' : 'Partien'],
-      [a.games.length, EN ? (a.games.length === 1 ? 'different game' : 'different games') : a.games.length === 1 ? 'Spiel' : 'Spiele'],
-      [a.people.length, a.people.length === 1 ? 'Person' : 'Personen'], [a.seats, 'Plätze belegt']]
+    [[a.M.length, EN ? (a.M.length === 1 ? 'play' : 'plays') : T(a.M.length === 1 ? 'Partie' : 'Partien')],
+      [a.games.length, EN ? (a.games.length === 1 ? 'different game' : 'different games') : T(a.games.length === 1 ? 'Spiel' : 'Spiele')],
+      [a.people.length, T(a.people.length === 1 ? 'Person' : 'Personen')], [a.seats, T('Plätze belegt')]]
       .forEach(([v, l]) => { const k = el('div', 'kpi'); k.append(el('b', null, v), el('span', null, l)); kpis.append(k); });
     body.append(kpis);
 
     const h = el('div', 'hl');
-    const tg = topOf(a.games, x => x.count); if (tg) h.append(hl('🏆', 'Meistgespielt', tg.names, plural(tg.best, 'Partie', 'Partien')));
-    const tp = topOf(a.people, x => x.count); if (tp) h.append(hl('🎲', 'Meiste Partien', tp.names, plural(tp.best, 'Partie', 'Partien')));
+    const tg = topOf(a.games, x => x.count); if (tg) h.append(hl('🏆', T('Meistgespielt'), tg.names, plural(tg.best, 'Partie', 'Partien')));
+    const tp = topOf(a.people, x => x.count); if (tp) h.append(hl('🎲', T('Meiste Partien'), tp.names, plural(tp.best, 'Partie', 'Partien')));
     const variety = topOf(a.people.slice().sort((x, y) => y.games.size - x.games.size || x.name.localeCompare(y.name, 'de')), x => x.games.size);
-    if (variety && variety.best > 1) h.append(hl('🧭', 'Meiste verschiedene Spiele', variety.names, plural(variety.best, 'Spiel', 'Spiele')));
+    if (variety && variety.best > 1) h.append(hl('🧭', T('Meiste verschiedene Spiele'), variety.names, plural(variety.best, 'Spiel', 'Spiele')));
     const big = a.M.reduce((m, x) => x.n > m.n ? x : m, a.M[0]);
-    h.append(hl('👥', 'Größte Runde', stats.games[big.g].name, plural(big.n, 'Person', 'Personen') + ', ' + (window.CV ? window.CV.t(SHORT[big.tag]) : SHORT[big.tag]) + ' ' + big.uhrzeit));
+    h.append(hl('👥', T('Größte Runde'), stats.games[big.g].name, plural(big.n, 'Person', 'Personen') + ', ' + T(SHORT[big.tag] + ' ' + big.uhrzeit)));
     const hosts = [...a.hosts].map(([i, n]) => ({name: pName(i), n})).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name, 'de'));
-    const th = topOf(hosts, x => x.n); if (th) h.append(hl('🎩', 'Meiste Tische eröffnet', th.names, plural(th.best, 'Tisch', 'Tische')));
+    const th = topOf(hosts, x => x.n); if (th) h.append(hl('🎩', T('Meiste Tische eröffnet'), th.names, plural(th.best, 'Tisch', 'Tische')));
     const duos = [...a.pairs].filter(([, n]) => n >= 2).sort((x, y) => y[1] - x[1]).map(([k, n]) => { const [i, j] = k.split('|').map(Number); return {name: pName(i) + ' & ' + pName(j), n}; });
-    const duo = topOf(duos, x => x.n); if (duo) h.append(hl('🤝', 'Bestes Duo', duo.names, plural(duo.best, 'Partie', 'Partien') + ' zusammen'));
+    const duo = topOf(duos, x => x.n); if (duo) h.append(hl('🤝', T('Bestes Duo'), duo.names, plural(duo.best, 'Partie', 'Partien') + ' ' + T('zusammen')));
     const hour = [...a.hours].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0];
-    if (hour) h.append(hl('🕗', 'Beliebteste Startzeit', Number(hour[0]) + ' Uhr', plural(hour[1], 'Partie', 'Partien')));
+    if (hour) h.append(hl('🕗', T('Beliebteste Startzeit'), tf('{*} Uhr', Number(hour[0])), plural(hour[1], 'Partie', 'Partien')));
     const room = [...a.rooms].sort((x, y) => y[1] - x[1])[0];
-    if (room && a.rooms.size > 1) h.append(hl('📍', 'Beliebtester Raum', room[0], plural(room[1], 'Partie', 'Partien')));
-    body.append(section('Highlights', h));
+    if (room && a.rooms.size > 1) h.append(hl('📍', T('Beliebtester Raum'), room[0], plural(room[1], 'Partie', 'Partien')));
+    body.append(section(T('Highlights'), h));
 
-    if (stDay === 'all') body.append(section('Partien pro Tag', hbars(ctx.dayKeys.map(k => [DAYS[k], a.days.get(k) || 0]))));
-    body.append(section('Startzeiten', hbars([...a.hours].sort((x, y) => x[0].localeCompare(y[0])).map(([k, v]) => [Number(k) + ' Uhr', v]))));
-    if (a.rooms.size > 1) body.append(section('Räume', hbars([...a.rooms].sort((x, y) => y[1] - x[1]))));
-    body.append(section('Top 5 Spiele', hbars(a.games.slice(0, 5).map(g => [g.name, g.count]))));
-    if (duos.length) body.append(section('Häufigste Spielpaare', hbars(duos.slice(0, 5).map(d => [d.name, d.n]))));
-    body.append(el('p', 'st-note', 'Gezählt werden Partien ab ihrer Startzeit mit mindestens einer angemeldeten Person; gelöschte Tische zählen nicht. Spiele und Personen werden über den Namen zusammengefasst, Groß-/Kleinschreibung und Satzzeichen spielen keine Rolle.'));
+    if (stDay === 'all') body.append(section(T('Partien pro Tag'), hbars(ctx.dayKeys.map(k => [DAYS[k], a.days.get(k) || 0]))));
+    body.append(section(T('Startzeiten'), hbars([...a.hours].sort((x, y) => x[0].localeCompare(y[0])).map(([k, v]) => [tf('{*} Uhr', Number(k)), v]))));
+    if (a.rooms.size > 1) body.append(section(T('Räume'), hbars([...a.rooms].sort((x, y) => y[1] - x[1]))));
+    body.append(section(T('Top 5 Spiele'), hbars(a.games.slice(0, 5).map(g => [g.name, g.count]))));
+    if (duos.length) body.append(section(T('Häufigste Spielpaare'), hbars(duos.slice(0, 5).map(d => [d.name, d.n]))));
+    body.append(el('p', 'st-note', T('Gezählt werden Partien ab ihrer Startzeit mit mindestens einer angemeldeten Person; gelöschte Tische zählen nicht. Spiele und Personen werden über den Namen zusammengefasst, Groß-/Kleinschreibung und Satzzeichen spielen keine Rolle.')));
   }
 
   function renderRanking(body, a, view){
     const isGames = view === 'games', items = isGames ? a.games : a.people;
     const s = el('div', 'search');
-    const inp = el('input'); inp.type = 'search'; inp.placeholder = isGames ? 'Spiel suchen' : 'Name suchen'; inp.value = stQuery;
+    const inp = el('input'); inp.type = 'search'; inp.placeholder = isGames ? T('Spiel suchen') : T('Name suchen'); inp.value = stQuery;
     inp.setAttribute('aria-label', inp.placeholder); inp.autocomplete = 'off'; inp.setAttribute('enterkeyhint', 'search');
     s.append(icon('search'), inp);
     const list = el('ul', 'rank');
@@ -179,25 +181,25 @@ PinnwandModul.registrieren('statistik', ctx => {
       const q = norm(stQuery), max = Math.max(1, ...items.map(x => x.count));
       const shown = items.filter(x => !q || norm(x.name).includes(q));
       list.replaceChildren(...shown.map(x => rankRow(x, max, isGames)));
-      if (!shown.length) list.append(el('li', 'st-note', 'Nichts gefunden.'));
+      if (!shown.length) list.append(el('li', 'st-note', T('Nichts gefunden.')));
     };
     inp.addEventListener('input', () => { stQuery = inp.value; draw(); });
     draw();
     body.append(s, el('p', 'st-note', isGames
-      ? plural(items.length, 'Spiel', 'Spiele') + ' · antippen zeigt, wer wie oft mitgespielt hat.'
-      : plural(items.length, 'Person', 'Personen') + ' · antippen zeigt, wer welche Spiele gespielt hat.'), list);
+      ? tf('{*} · antippen zeigt, wer wie oft mitgespielt hat.', plural(items.length, 'Spiel', 'Spiele'))
+      : tf('{*} · antippen zeigt, wer welche Spiele gespielt hat.', plural(items.length, 'Person', 'Personen'))), list);
   }
 
   function matchLine(m, isGames, selfIdx){
-    const li = el('li'); li.append(el('b', null, SHORT[m.tag] + ' ' + m.uhrzeit), ' · ');
+    const li = el('li'); li.append(el('b', null, T(SHORT[m.tag] + ' ' + m.uhrzeit)), ' · ');
     if (isGames) {
       const names = m.p.map(pName), more = names.length > 8 ? ' +' + (names.length - 8) : '';
       li.append(names.slice(0, 8).join(', ') + more);
     } else {
-      li.append(stats.games[m.g].name + (m.host === selfIdx ? ' (eröffnet)' : ''));
+      li.append(stats.games[m.g].name + (m.host === selfIdx ? ' ' + T('(eröffnet)') : ''));
     }
     if (m.raum) li.append(' · ' + m.raum);
-    if (m.planned) li.append(el('span', 'plan', 'geplant'));
+    if (m.planned) li.append(el('span', 'plan', T('geplant')));
     return li;
   }
 
@@ -206,12 +208,12 @@ PinnwandModul.registrieren('statistik', ctx => {
     const li = el('li', 'rk' + (x.me ? ' me' : ''));
     const b = el('button', 'rk-btn'); b.type = 'button'; b.setAttribute('aria-expanded', String(open));
     const medal = ['🥇', '🥈', '🥉'][x.rank - 1];
-    const nm = el('span', 'rk-name', x.name); if (x.me) nm.append(el('span', 'p-tag', 'DU'));
-    const val = el('span', 'rk-val'); val.append(String(x.count), el('small', null, isGames ? '×' : (x.count === 1 ? 'Partie' : 'Partien')));
+    const nm = el('span', 'rk-name', x.name); if (x.me) nm.append(el('span', 'p-tag', T('DU')));
+    const val = el('span', 'rk-val'); val.append(String(x.count), el('small', null, isGames ? '×' : T(x.count === 1 ? 'Partie' : 'Partien')));
     const chev = icon('chev'); chev.setAttribute('class', 'i rk-chev');
     const sub = isGames
-      ? plural(x.players.size, 'Person', 'Personen') + ' · ' + plural(x.seats, 'Platz', 'Plätze') + ' belegt'
-      : plural(x.games.size, 'Spiel', 'verschiedene Spiele') + (x.hosted ? ' · ' + plural(x.hosted, 'Tisch', 'Tische') + ' eröffnet' : '');
+      ? plural(x.players.size, 'Person', 'Personen') + ' · ' + plural(x.seats, 'Platz', 'Plätze') + ' ' + T('belegt')
+      : (x.games.size === 1 ? plural(1, 'Spiel', 'Spiele') : tf('{*} verschiedene Spiele', x.games.size)) + (x.hosted ? ' · ' + plural(x.hosted, 'Tisch', 'Tische') + ' ' + T('eröffnet') : '');
     const bar = el('span', 'rk-bar'); const f = el('span'); f.style.width = (100 * x.count / max) + '%'; bar.append(f);
     b.append(el('span', 'rk-n' + (medal ? ' top' : ''), medal || x.rank + '.'), nm, val, chev, el('span', 'rk-sub', sub), bar);
     b.addEventListener('click', () => {
@@ -229,17 +231,17 @@ PinnwandModul.registrieren('statistik', ctx => {
         chips.append(c);
       });
       const ml = el('ul', 'mlist'); x.matches.forEach(m => ml.append(matchLine(m, isGames, x.i)));
-      more.append(el('h4', null, isGames ? 'Gespielt von' : 'Gespielte Spiele'), chips);
+      more.append(el('h4', null, isGames ? T('Gespielt von') : T('Gespielte Spiele')), chips);
       if (!isGames) {
         const mates = [...stAgg.pairs].map(([k, n]) => { const [i, j] = k.split('|').map(Number); return i === x.i ? [j, n] : j === x.i ? [i, n] : null; })
           .filter(Boolean).sort((p, q) => q[1] - p[1] || pName(p[0]).localeCompare(pName(q[0]), 'de')).slice(0, 6);
         if (mates.length) {
           const mc = el('div', 'tchips');
           mates.forEach(([i, n]) => { const c = el('span', 'tchip' + (stats.people[i].me ? ' me' : ''), pName(i)); if (n > 1) c.append(el('em', null, n + '×')); mc.append(c); });
-          more.append(el('h4', null, 'Am häufigsten zusammen mit'), mc);
+          more.append(el('h4', null, T('Am häufigsten zusammen mit')), mc);
         }
       }
-      more.append(el('h4', null, 'Partien'), ml);
+      more.append(el('h4', null, T('Partien')), ml);
       li.append(more);
     }
     return li;

@@ -84,7 +84,7 @@ const CLOSE = { '(': ')', '[': ']', '{': '}' };
 function units(src, file) {
   const tk = tokens(src), res = [], used = new Set();
   /** Steht Token i innerhalb von T(…) / tf(…)? (Klammern rückwärts abzählen; höchstens 600 Zeichen zurück.) */
-  const inT = i => { let d = 0; for (let k = i - 1; k >= 0 && k > i - 600; k--) { const v = tk[k].v; if (tk[k].t !== 'o') continue; if (')]}'.includes(v)) d++; else if ('([{'.includes(v)) { if (d) d--; else if (v === '(' && (tk[k - 1]?.v === 'T' || tk[k - 1]?.v === 'tf')) return true; } } return false; };
+  const inT = i => { let d = 0; for (let k = i - 1; k >= 0 && k > i - 600; k--) { const v = tk[k].v; if (tk[k].t !== 'o') continue; if (')]}'.includes(v)) d++; else if ('([{'.includes(v)) { if (d) d--; else if (v === '(' && (tk[k - 1]?.v === 'T' || tk[k - 1]?.v === 'tf' || tk[k - 1]?.v === 'pluralT' || tk[k - 1]?.v === 'plural')) return true; } } return false; };
   for (let i = 0; i < tk.length; i++) {
     if (tk[i].t !== 's' || used.has(i)) continue;
     // Kette aus Operanden mit + auf gleicher Klammerebene

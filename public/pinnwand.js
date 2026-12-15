@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = 'dcd031c7db00';
+  const PINNWAND_BUILD = '01f46aef9e05';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -1616,6 +1616,8 @@
 
   /* ---------- Gemeinsame Helfer (auch für Module): Namensfelder, Wer handelt?, Meldungen ---------- */
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  /** Mehrzahl für umgestellten Code: Zahl + übersetztes Wort (ohne Großschreibung, es steht mitten im Satz). */
+  const pluralT = (n, one, many) => { const w = n === 1 ? one : many, e = window.CV ? window.CV.t(w) : w; return n + ' ' + (/^[A-Z][a-z]/.test(e) && /^[A-ZÄÖÜ]/.test(w) ? e.charAt(0).toLowerCase() + e.slice(1) : e); }; // „Spiele“ → „games“ mitten im Satz
   /** Namensfelder für kleine Formulare (Spiele, Flohmarkt) – je nach Namensregel der Con. */
   function nameInputs(){
     const m = nameMode(), mk = (ph, max, label, ac) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.placeholder = ph; i.autocomplete = ac || 'off'; i.setAttribute('aria-label', label); return i; };
@@ -2962,7 +2964,7 @@
   const CTX = Object.freeze({
     // Werkzeuge
     $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, keepFocus,
-    nameKey, gameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, T, tf,
+    nameKey, gameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, T, tf, pluralT,
     // Schnittstelle zum Server
     backend, call, auth,
     // Zustand (nur lesen)

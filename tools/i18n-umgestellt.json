@@ -1,5 +1,6 @@
 [
   "client/pinnwand/modul-chat.js",
   "client/pinnwand/modul-essen.js",
-  "client/pinnwand/modul-spielpartner.js"
+  "client/pinnwand/modul-spielpartner.js",
+  "client/pinnwand/modul-statistik.js"
 ]

@@ -1611,6 +1611,8 @@
 
   /* ---------- Gemeinsame Helfer (auch für Module): Namensfelder, Wer handelt?, Meldungen ---------- */
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  /** Mehrzahl für umgestellten Code: Zahl + übersetztes Wort (ohne Großschreibung, es steht mitten im Satz). */
+  const pluralT = (n, one, many) => { const w = n === 1 ? one : many, e = window.CV ? window.CV.t(w) : w; return n + ' ' + (/^[A-Z][a-z]/.test(e) && /^[A-ZÄÖÜ]/.test(w) ? e.charAt(0).toLowerCase() + e.slice(1) : e); }; // „Spiele“ → „games“ mitten im Satz
   /** Namensfelder für kleine Formulare (Spiele, Flohmarkt) – je nach Namensregel der Con. */
   function nameInputs(){
     const m = nameMode(), mk = (ph, max, label, ac) => { const i = el('input'); i.type = 'text'; i.maxLength = max; i.placeholder = ph; i.autocomplete = ac || 'off'; i.setAttribute('aria-label', label); return i; };
