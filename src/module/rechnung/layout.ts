@@ -23,6 +23,7 @@ export interface Snapshot {
   paid: { date: string; amount: number } | null;           // schon bezahlt zur Zeit der Rechnung
   intro: string; outro: string; payInfo: string;           // Texte der Orga (Klartext)
   cancels?: { number: string; date: string };              // Stornorechnung: zu welcher Rechnung
+  sample?: boolean;                                        // Demo: Muster mit erfundenen Daten (Wasserzeichen „MUSTER“)
 }
 
 const LOCALE: Record<Variant, string> = { de: 'de-DE', 'en-GB': 'en-GB', 'en-US': 'en-US' };
@@ -69,7 +70,14 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   const title = credit ? t.credit : t.invoice;
   const pdf = new Pdf(size, { title: title + ' ' + s.number, author: s.issuer.name, subject: fill(t.subject, { c: s.conName }) });
   const pages: Page[] = [];
-  const addPage = () => { const p = pdf.addPage(); pages.push(p); return p; };
+  const addPage = () => {
+    const p = pdf.addPage(); pages.push(p);
+    if (s.sample) { // Muster: großes graues Wort hinter dem Inhalt und ein Hinweis oben auf jeder Seite
+      p.text(W / 2, H / 2 + 40, 'MUSTER', { size: 120, bold: true, align: 'center', gray: 0.9 });
+      p.text(W / 2, 28, v === 'de' ? 'MUSTER – Demo-Rechnung mit erfundenen Daten · keine echte Forderung · bitte nichts überweisen' : 'SAMPLE – demo invoice with made-up data · not a real claim · please do not pay', { size: 8, bold: true, align: 'center', gray: 0.35 });
+    }
+    return p;
+  };
   let p = addPage();
   const FOOT = 92; // Platz für die Fußzeile
 

@@ -5,6 +5,7 @@ import { loadChecks, showChecks } from './pruefung.js';
 import { instanceSections } from './verwaltung-instanz.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { statsSection } from './kennzahlen.js';
+import { finanzamtSection } from './verwaltung-finanzamt.js';
 import { setupWizard, newConWizard, startWizard, wizBackLink } from './assistent.js';
 const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender';
 const store = {
@@ -363,6 +364,7 @@ function settingsSections() {
     { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache und Zeitformat für alle', render: () => el('div', { style: 'display:grid;gap:16px' }, langCard(), timeCard()), real: true },
     ...instanceSections(kit),
     { id: 'zahlungen', ic: '🧾', title: 'Zahlungsunterlagen', sub: 'Zahlungen aus gelöschten Anmeldungen', render: paymentsCard, real: true },
+    finanzamtSection(kit),
     statsSection(kit),
     { ...proto, sub: 'Wer hat wann was geändert – alle Cons und die Instanz' },
   ];

@@ -5283,5 +5283,18 @@
 "auf Wunsch für eine Rechnung: Name, Firma oder Verein, Anschrift, USt-IdNr. und deine Referenz; dazu die ausgestellte Rechnung (Nummer, Datum, Positionen, Beträge, Empfänger)": "on request, for an invoice: name, company or club, address, VAT ID and your reference; plus the issued invoice (number, date, line items, amounts, recipient)",
 "Rechnungen (Nummer, Datum, Beträge, Name und Anschrift des Empfängers) bewahren wir auf, solange das Gesetz es verlangt (in Deutschland meist 8 bis 10 Jahre). Die Rechnungsadresse in deiner Anmeldung löschen wir wie die übrigen Anmeldedaten nach der Con; die ausgestellte Rechnung bleibt für die Aufbewahrungsfrist erhalten und kann nicht geändert werden.": "Invoices (number, date, amounts, name and address of the recipient) are kept as long as the law requires (in Germany usually 8 to 10 years). We delete the invoice address in your registration with the rest of the registration data after the con; the issued invoice is kept for the retention period and cannot be changed.",
 "Rechnungsadresse und Rechnung unter „Das speichern wir“ (nur mit Modul „Rechnungen“)": "Invoice address and invoice under “What we store” (only with the “Invoices” module)",
-"Satz zur Aufbewahrung der Rechnungen (nur mit Modul „Rechnungen“)": "Sentence about keeping invoices (only with the “Invoices” module)"
+"Satz zur Aufbewahrung der Rechnungen (nur mit Modul „Rechnungen“)": "Sentence about keeping invoices (only with the “Invoices” module)",
+"Daten fürs Finanzamt": "Data for the tax office",
+"Zahlungen und Rechnungen einer Con als ZIP": "Payments and invoices of a con as a ZIP file",
+"Nach einer Con: Eine ZIP-Datei mit einer Übersicht (PDF), der Liste aller Zahlungen und Rückzahlungen (CSV, für Excel), der Liste aller Rechnungen mit Netto, Steuer und Brutto (CSV) und allen Rechnungen als PDF. Sie gilt auch für Cons, die schon gelöscht sind, solange die Zahlungsunterlagen und Rechnungen aufbewahrt werden. Das ist eine Zusammenstellung der gespeicherten Angaben („bezahlt“ hat die Orga abgehakt), keine Buchführung und kein Kontoauszug. Bitte gib sie an die Kasse bzw. an die Steuerberatung weiter.": "After a con: a ZIP file with an overview (PDF), the list of all payments and refunds (CSV, for Excel), the list of all invoices with net, tax and gross (CSV) and all invoices as PDFs. It also works for cons that are already deleted, as long as the payment records and invoices are kept. This is a compilation of the stored data (“paid” is what the organisers ticked off), not bookkeeping and not a bank statement. Please pass it on to your treasurer or tax adviser.",
+"ZIP herunterladen": "Download ZIP",
+"Die ZIP-Datei wurde heruntergeladen.": "The ZIP file was downloaded.",
+"Rechnung {*} von {*} …": "Invoice {1} of {2} …",
+"{*} Rechnungen": "{1} invoices",
+"1 Rechnung": "1 invoice",
+"Con gelöscht": "con deleted",
+"Noch nichts da – es erscheint, sobald eine Anmeldung bezahlt oder eine Rechnung erstellt ist.": "Nothing here yet – it appears as soon as a registration is paid or an invoice is created.",
+"Zu dieser Con gibt es keine Zahlungsunterlagen oder Rechnungen (mehr).": "There are no payment records or invoices (any more) for this con.",
+"MUSTER – Demodaten, alles erfunden": "SAMPLE – demo data, all made up",
+"MUSTER – Das sind Demodaten aus der Demo-Con (alles erfunden). Sie zeigen nur, wie die Zusammenstellung fürs Finanzamt aussieht, und sind nicht dafür bestimmt.": "SAMPLE – this is demo data from the demo con (all made up). It only shows what the compilation for the tax office looks like and is not meant for that purpose."
 }

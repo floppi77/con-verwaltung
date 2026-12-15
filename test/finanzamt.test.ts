@@ -1,0 +1,117 @@
+// Daten fürs Finanzamt: Zahlen stimmen (Zahlungen, Rückzahlung, offene Beträge, Rechnungen mit Steuer, Storno), der Export klappt auch nach dem
+// Löschen der Con, nur Admins dürfen – und in der Demo ist alles ausdrücklich als MUSTER gekennzeichnet.
+import { env as rawEnv, exports } from 'cloudflare:workers';
+import type { Env } from '../src/env';
+import { expect, it } from 'vitest';
+import { demoReset } from '../src/demo/demo';
+
+const env = rawEnv as unknown as Env, E = env as any;
+const call = async (path: string, body?: unknown, o: { token?: string } = {}) => {
+  const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.' + (10 + Math.floor(Math.random() * 200)) };
+  if (o.token) headers.authorization = 'Bearer ' + o.token;
+  const r = await (exports as any).default.fetch('https://example.com/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const ct = r.headers.get('content-type') || '';
+  const data = ct.includes('json') ? ((await r.json()) as any) : null;
+  return { status: r.status, data };
+};
+const day = (off: number) => new Date(Date.now() + off * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+const unb64 = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const latin = (b: Uint8Array) => new TextDecoder('latin1').decode(b);
+const DB = () => E.DB;
+
+it('Finanzamt-Export: Zahlen, Rückzahlung, Rechnungen mit Steuer und Storno, nur Admins, auch nach Löschen der Con', async () => {
+  const T = { token: (await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
+    con: { name: 'Finanz', slug: 'finanz', firstDay: day(30), lastDay: day(32), startTime: '14:00', endTime: '13:00' } })).data.token };
+  const C = 'c/finanz/';
+  await call('cons/status', { slug: 'finanz', status: 'active' }, T);
+  await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'FA', dayGuests: true, overnight: false, admission: 'auto', prices: { dayGuest: 1000 } }, T);
+  await call(C + 'orga/module', { modules: { rechnung: true } }, T);
+  await call(C + 'orga/rechnungen/aussteller', { name: 'Verein e. V.', address: 'Weg 1\n12345 Ort', iban: 'DE89 3704 0044 0532 0130 00', numberPrefix: 'RE-{JJJJ}-', taxNo: '12/345/678' }, T);
+  await call(C + 'orga/rechnungen/einstellungen', { variant: 'de', taxMode: 'rate', taxRate: 7, dueDays: 14, auto: 'off' }, T);
+  const sign = (mail: string, name: string) => call(C + 'anmeldung', { inviteOk: false, email: mail, persons: [{ firstName: name, lastName: 'Gast', stay: 'day', days: [day(30), day(31)] }] });
+  for (const [m, n] of [['a@example.org', 'Anna'], ['b@example.org', 'Bernd'], ['c@example.org', 'Clara'], ['d@example.org', 'Dora']]) expect((await sign(m, n)).data.status).toBe('confirmed');
+  const regs = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations as any[];
+  const id = (m: string) => regs.find(r => r.email === m).id;
+  // A, B, C bezahlt (je 20,00 €), C storniert und 5,00 € zurück; D bleibt offen
+  for (const m of ['a@example.org', 'b@example.org', 'c@example.org']) expect((await call(C + 'orga/anmeldung/reg/' + id(m), { paid: true }, T)).status).toBe(200);
+  expect((await call(C + 'orga/anmeldung/reg/' + id('c@example.org'), { status: 'cancelled' }, T)).status).toBe(200);
+  expect((await call(C + 'orga/anmeldung/reg/' + id('c@example.org'), { refunded: true, refundAmount: 500 }, T)).status).toBe(200);
+  // Rechnungen: A und B, B wird storniert
+  const rc = (m: string) => call(C + 'orga/rechnungen/erstellen', { registrationId: id(m), recipient: { name: m[0].toUpperCase() + ' Gast', company: m === 'a@example.org' ? 'Würfel GmbH' : '', address: 'Gasse 1\n12345 Ort' } }, T);
+  const ia = (await rc('a@example.org')).data, ib = (await rc('b@example.org')).data;
+  expect(ia.number).toBeTruthy();
+  const cx = await call(C + 'orga/rechnungen/' + ib.id + '/stornieren', {}, T); expect(cx.status).toBe(201);
+
+  // nur Admins
+  expect((await call('admin/finanzamt')).status).toBe(401);
+  expect((await call('admin/finanzamt', { conId: 'x' })).status).toBe(401);
+  const groups = (await call('admin/finanzamt', undefined, T)).data.groups;
+  expect(groups).toHaveLength(1);
+  expect(groups[0]).toMatchObject({ conName: 'Finanz', payments: 3, invoices: 3, sum: 6000, exists: true, sample: false });
+
+  const conId = groups[0].conId;
+  const x = (await call('admin/finanzamt', { conId }, T)).data;
+  expect(x.base).toBe('finanzamt-finanz');
+  expect(x.sample).toBe(false);
+  expect(x.sum).toMatchObject({ payCount: 3, paid: 6000, refundCount: 1, refunded: 500, balance: 5500, openCount: 1, open: 2000, invCount: 2, creditCount: 1, invGross: 2000, noInvoiceCount: 1, noInvoice: 2000 });
+  // Rechnung A: 20,00 € brutto bei 7 % → netto 18,69 €, Steuer 1,31 € (Rundung auf Cent); B und das Storno heben sich auf
+  expect(x.sum.byTax).toEqual([expect.objectContaining({ label: 'Umsatzsteuer 7 %', gross: 2000 })]);
+  expect(x.sum.byTax[0].net + x.sum.byTax[0].tax).toBe(2000);
+  // CSV: Excel-tauglich (BOM, Semikolon, Dezimalkomma), Zeilen und Summen
+  expect(x.paymentsCsv.charCodeAt(0)).toBe(0xfeff);
+  const prow = x.paymentsCsv.split('\r\n').filter(Boolean);
+  expect(prow).toHaveLength(4);
+  expect(prow[0]).toContain('Verwendungszweck (Anmeldenummer);Name;Bezahlt am;Betrag bezahlt (EUR)');
+  expect(prow.find((l: string) => l.includes('Clara'))).toMatch(/;20,00;.*;5,00;15,00;/);
+  const irow = x.invoicesCsv.split('\r\n').filter(Boolean);
+  expect(irow).toHaveLength(4); // Kopf, Rechnung A, Rechnung B, Storno B
+  expect(irow.filter((l: string) => l.includes(';Stornorechnung;'))).toHaveLength(1);
+  expect(irow.find((l: string) => l.includes(';Stornorechnung;'))).toContain('-20,00');
+  // Übersicht: gültiges PDF; Rechnungs-PDFs einzeln über die Admin-Adresse
+  const pdf = unb64(x.pdf); expect(latin(pdf).startsWith('%PDF-1.4')).toBe(true);
+  expect(x.invoices).toHaveLength(3);
+  const one = (await call('admin/finanzamt/rechnung', { id: x.invoices[0].id }, T)).data;
+  expect(one.name).toMatch(/^Rechnung-RE-\d{4}-0001\.pdf$/); expect(latin(unb64(one.pdf)).startsWith('%PDF-')).toBe(true);
+  expect((await call('admin/finanzamt/rechnung', { id: 'gibt-es-nicht' }, T)).status).toBe(404);
+  expect((await call('admin/finanzamt/rechnung', { id: x.invoices[0].id })).status).toBe(401);
+
+  // Con löschen: Zahlungsunterlagen und Rechnungen bleiben – der Export geht weiter
+  await call('cons/status', { slug: 'finanz', status: 'archived' }, T);
+  expect((await call('cons/delete', { slug: 'finanz', confirm: 'finanz' }, T)).status).toBe(200);
+  const g2 = (await call('admin/finanzamt', undefined, T)).data.groups;
+  expect(g2).toHaveLength(1);
+  expect(g2[0]).toMatchObject({ conId, payments: 3, invoices: 3, exists: false });
+  const y = (await call('admin/finanzamt', { conId }, T)).data;
+  expect(y.sum).toMatchObject({ payCount: 3, paid: 6000, refunded: 500, balance: 5500, invCount: 2, creditCount: 1, invGross: 2000 });
+  expect(y.con.exists).toBe(false);
+  expect(y.invoices).toHaveLength(3);
+  expect((await call('admin/finanzamt/rechnung', { id: y.invoices[1].id }, T)).status).toBe(200);
+  expect((await call('admin/finanzamt', { conId: 'unbekannt' }, T)).status).toBe(404);
+});
+
+it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeichnet', async () => {
+  E.DEMO_MODE = '1';
+  try {
+    await demoReset(env);
+    const con = await DB().prepare("SELECT id, settings FROM cons WHERE slug = 'demo'").first();
+    expect(JSON.parse(con.settings).modules).toEqual({ rechnung: true });
+    const inv = (await DB().prepare('SELECT number, kind, sent_ms, data FROM invoices WHERE con_id = ? ORDER BY seq').bind(con.id).all()).results as any[];
+    expect(inv.length).toBeGreaterThanOrEqual(5);
+    expect(inv.every(i => /^MUSTER-\d{4}-\d{4}$/.test(i.number) && JSON.parse(i.data).sample === true && JSON.parse(i.data).issuer.name.startsWith('MUSTER'))).toBe(true);
+    expect(inv.filter(i => i.kind === 'cancellation')).toHaveLength(1);
+    expect(inv.filter(i => i.sent_ms)).toHaveLength(2);
+    // Demo-Besucher dürfen den Export holen, aber den Aussteller nicht ändern
+    const d = await call('demo/login', {}); expect(d.status).toBe(200);
+    const V = { token: d.data.token };
+    const groups = (await call('admin/finanzamt', undefined, V)).data.groups;
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ conName: 'Demo-Con', sample: true });
+    expect(groups[0].invoices).toBe(inv.length); expect(groups[0].payments).toBeGreaterThan(5);
+    const x = (await call('admin/finanzamt', { conId: con.id }, V)).data;
+    expect(x.sample).toBe(true); expect(x.base).toMatch(/^MUSTER-finanzamt-/);
+    expect(x.paymentsCsv).toContain('MUSTER – Demo-Con'); expect(x.invoicesCsv).toContain('MUSTER – Demodaten');
+    expect(x.sum.creditCount).toBe(1); expect(x.sum.noInvoiceCount).toBeGreaterThan(0);
+    expect((await call('admin/finanzamt/rechnung', { id: x.invoices[0].id }, V)).status).toBe(200);
+    expect((await call('c/demo/orga/rechnungen/aussteller', { name: 'Fälschung e. V.', address: 'x\ny' }, V)).status).toBe(403);
+  } finally { delete E.DEMO_MODE; }
+});

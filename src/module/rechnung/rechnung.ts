@@ -19,6 +19,7 @@ import { checkCode } from './echtheit';
 import { certFingerprint, cmsSign, signingKey } from './signatur';
 import { billingOf } from './billing';
 import { invoiceMail } from './mailtext';
+import { isDemo } from '../../demo/demo-basis';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 
 /* ---------- Einstellungen ---------- */
@@ -169,7 +170,7 @@ export async function createInvoice(env: Env, con: ConRow, o: { registrationId: 
   const paid = d.reg.paid_ms ? { date: zonedParts(d.reg.paid_ms, con.time_zone).date, amount: d.reg.paid_amount ?? d.amount } : null;
   const snap: Omit<Snapshot, 'number'> = { v: 1, variant, kind: 'invoice', issueDate, conName: con.name, ref: d.ref, periodFrom: con.first_day, periodTo: con.last_day, dueDate: datePlus(issueDate, cfg.dueDays),
     issuer: pickIssuer(issuer), recipient, lines, taxMode: cfg.taxMode, taxRate: cfg.taxRate, taxNote: cfg.taxMode === 'none' ? cfg.taxNote : '', gross: d.amount, net, tax, paid,
-    intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '' };
+    intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '', ...(isDemo(env) ? { sample: true } : {}) };
   const r = await insertInvoice(env, con, { registrationId: regId, snap, kind: 'invoice', prefix: issuer.numberPrefix, recipient: recipient.company || recipient.name });
   note(env, 'Rechnung ' + r.number + ' erstellt (' + d.ref + ')');
   return { ...r, email: d.reg.email };
@@ -182,8 +183,8 @@ export async function rechnungCreate(req: Request, env: Env, con: ConRow) {
 }
 const pickIssuer = (i: IssuerCfg): Issuer => { const { numberPrefix: _p, ...rest } = i; void _p; return rest; };
 
-export async function rechnungCancel(req: Request, env: Env, con: ConRow, id: string) {
-  await requireOrga(req, env, con);
+/** Stornorechnung zu einer Rechnung anlegen (Verwaltung und Demo-Daten). */
+export async function cancelInvoice(env: Env, con: ConRow, id: string) {
   const orig = await env.DB.prepare('SELECT * FROM invoices WHERE id = ? AND con_id = ?').bind(id, con.id).first<InvRow>();
   if (!orig) throw new ApiError(404, 'Diese Rechnung gibt es nicht (mehr).');
   if (orig.kind !== 'invoice') throw new ApiError(409, 'Eine Stornorechnung lässt sich nicht stornieren.');
@@ -194,6 +195,11 @@ export async function rechnungCancel(req: Request, env: Env, con: ConRow, id: st
   // Mengen bleiben positiv, Beträge negativ (Gutschrift)
   const r = await insertInvoice(env, con, { registrationId: orig.registration_id, snap: credit, kind: 'cancellation', cancels: orig, prefix: issuer.numberPrefix, recipient: orig.recipient });
   note(env, 'Rechnung ' + orig.number + ' storniert (' + r.number + ')');
+  return r;
+}
+export async function rechnungCancel(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const r = await cancelInvoice(env, con, id);
   return json({ ok: true, id: r.id, number: r.number }, 201);
 }
 
