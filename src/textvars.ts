@@ -2,6 +2,7 @@ import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, requireOrga, settingsOf } from './con';
 import { line, multiline } from './rules';
+import { plain } from './richtext';
 import type { RegSettings } from './module/anmeldung/registration';
 import { euro as euroDe, loadRegSettings, mealRule, singleNightPrice } from './module/anmeldung/registration';
 import { type Lang, defaultLang, tf } from './i18n/i18n';
@@ -157,7 +158,7 @@ export function conValues(con: ConRow, s: RegSettings, origin: string, types: Pr
     'Storno-Frist': cancelText(s, L), 'Anmeldelink': origin + '/c/' + con.slug + '/anmeldung', 'Pinnwand': origin + '/c/' + con.slug,
     ...purgeTexts(con, L),
   };
-  return { ...base, 'Zahlungsinfo': fillText(s.paymentText || '', base), 'Info': infoShort(fillText(s.infoText || '', base)) };
+  return { ...base, 'Zahlungsinfo': plain(fillText(s.paymentText || '', base)), 'Info': infoShort(plain(fillText(s.infoText || '', base))) };
 }
 /** Zimmerarten mit Zimmern (für {Preise}) */
 export const priceTypes = async (env: Env, con: ConRow) => (await env.DB.prepare(
@@ -272,7 +273,7 @@ export async function pageTextPreview(req: Request, env: Env, con: ConRow) {
   const s = await loadRegSettings(env, con), v = await conVals(env, con, s, new URL(req.url).origin);
   const empty = [...new Set(Object.values(t).flatMap(tokens).map(k => BY.get(norm(k))!).filter(x => !x.person && !x.optional && !v[x.key]).map(x => '{' + x.key + '} ist leer: ' + (x.hint || 'kein Wert eingetragen.')))];
   return json({ infoText: fillText(t.infoText, v), privacyText: fillText(t.privacyText, v), paymentText: paymentInfo({ ...s, paymentText: t.paymentText }, v, 42),
-    exampleRef: usesPerson([t.paymentText], ['Verwendungszweck']), empty });
+    exampleRef: usesPerson([t.paymentText], ['Verwendungszweck']), ref: refNo(s, 42), privacyOff: s.privacyOff === true, empty });
 }
 
 /* ---------- Textbausteine (für die ganze Instanz, damit sie bei der nächsten Con wieder da sind) ---------- */
@@ -286,7 +287,7 @@ export async function templatesOverview(req: Request, env: Env, con: ConRow) {
   const who = await requireOrga(req, env, con);
   const origin = new URL(req.url).origin, s = await loadRegSettings(env, con);
   const [vals, templates] = await Promise.all([conVals(env, con, s, origin), listTemplates(env)]);
-  vals.Zahlungsinfo = paymentInfo(s, vals, 42);
+  vals.Zahlungsinfo = plain(paymentInfo(s, vals, 42));
   const person = samplePerson({ ...s, paymentText: vals.Zahlungsinfo });
   // value: was eingesetzt würde (persönliche Platzhalter mit der Beispielperson) – für die Vorschau beim Antippen eines Platzhalters
   // „Preise & Zahlung“ aus: keine Platzhalter für Preise, Zahlungstext und Stornoregel zur Auswahl

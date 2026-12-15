@@ -7,6 +7,13 @@
 .reg-main h2.section-title{margin:0;font-size:17px}
 .info p{margin:0 0 10px;line-height:1.55}
 .info p:last-child{margin-bottom:0}
+.rich h3{font-size:1.05em;margin:14px 0 6px}
+.rich h3:first-child{margin-top:0}
+.rich ul,.rich ol{margin:0 0 10px;padding-left:1.4em;line-height:1.55}
+.rich li{margin:2px 0}
+.rich a{color:var(--brand-ink);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.rich p{margin:0 0 10px;line-height:1.5}
+.rich p:last-child,.rich ul:last-child,.rich ol:last-child{margin-bottom:0}
 .banner{border-radius:14px;padding:12px 16px;font-size:15px;line-height:1.5;background:var(--gold-soft)}
 .banner.ok{background:var(--brand-soft);color:var(--brand-ink)}
 .banner b{display:block;font-size:16px}
@@ -31,7 +38,7 @@
 .cost-who{font-weight:700;font-size:14px;margin-top:6px}
 .consent{display:flex;gap:12px;align-items:flex-start;min-height:44px;cursor:pointer;line-height:1.45}
 .consent input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--brand)}
-.priv{white-space:pre-wrap;font-size:13.5px;color:var(--muted);background:var(--surface-2);border-radius:10px;padding:10px 12px;margin:6px 0 0}
+.priv{font-size:13.5px;color:var(--muted);background:var(--surface-2);border-radius:10px;padding:10px 12px;margin:6px 0 0}
 details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
 .status{white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:6px;font-weight:800;border-radius:999px;padding:6px 12px;font-size:14px}
 .status.confirmed{background:var(--brand-soft);color:var(--brand-ink)}
@@ -40,7 +47,10 @@ details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14.5px}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0;font-weight:600}
-.pay{white-space:pre-wrap;line-height:1.5}
+.pay{line-height:1.5}
+.pay>p{margin:10px 0 0}
+.pay>p:first-child{margin-top:0}
+.pay>.rich+p{margin-top:10px}
 .storno{margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border-left:3px solid var(--brand);line-height:1.5}
 .linkbox{display:flex;gap:8px;flex-wrap:wrap}
 .linkbox input{flex:1;min-width:0}

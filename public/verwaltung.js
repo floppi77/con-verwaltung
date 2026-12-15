@@ -10,6 +10,7 @@ import { englishTemplate, forgetTemplates, placeholderPicker, problems, textEdit
 import { loadChecks, showChecks } from './pruefung.js';
 import { csvBlob, inviteRows, readTable, xlsxBlob } from './verwaltung-tabelle.js';
 import { T, tf, pluralT, clk, tH, htmlLang, pageFootCss } from './verwaltung-i18n.js';
+import { toolbar } from './textformat.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
 const API = '/api/c/' + SLUG + '/';
@@ -747,11 +748,11 @@ function secTexts() {
     };
     fields.push({ key: 'seite:' + key, label: { infoText: T('Infotext'), privacyText: T('Datenschutz'), paymentText: T('Zahlungsinfo') }[key], field: t });
     setTimeout(check);
-    return el('div', { class: 'card vw-sec' }, field(label, key === 'privacyText' ? bracketMarks(t) : t, note), extra ? extra(t) : null, warn);
+    return el('div', { class: 'card vw-sec' }, field(label, el('div', { class: 'rich-ed' }, toolbar(t, T), key === 'privacyText' ? bracketMarks(t) : t), note), extra ? extra(t) : null, warn);
   };
   const cards = [
     box(T('Infotext zur Con'), 'infoText', { multi: true, big: true, max: 5000, ph: T('Ort, Anreise, Ablauf, was mitbringen …') },
-      T('Steht über dem Anmeldeformular. Absätze mit einer Leerzeile; Adressen mit https:// werden anklickbar.')),
+      T('Steht über dem Anmeldeformular. Absätze mit einer Leerzeile; Adressen mit https:// werden anklickbar. Fett, Kursiv, Listen und Links über die Knöpfe über dem Feld.')),
     box(T('Datenschutz'), 'privacyText', { multi: true, big: true, max: 12000, ph: T('Wer speichert was wofür und wie lange …') },
       T('Teilnehmende müssen diesen Text bei der Anmeldung bestätigen.'),
       t => el('div', null, el('label', { class: 'checks', style: 'margin:0 0 10px' },
@@ -770,19 +771,19 @@ function secTexts() {
     el('div', { class: 'card vw-sec' }, el('h3', { text: T('Platzhalter'), style: 'margin:0' }),
       help(T('Schreibt ihr z. B. „{Con} vom {Startdatum} bis {Enddatum}“, setzt die Anmeldeseite (und jede Mail) die Angaben dieser Con ein. So passen die Texte auch nach „Neue Con aus Vorlage“ ohne Abtippen. Platzhalter antippen: Du siehst, was eingesetzt wird, wählst das Feld und siehst die Stelle – die Stelle legst du fest, indem du vorher im Feld dorthin tippst. Blasse Platzhalter sind für diese Con gerade leer.')),
       placeholderPicker({ id: 'texte', kind: 'seite', api, rerender: render, targets: fields }),
-      el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: pageTextsPreview }, T('Vorschau: so sehen es Teilnehmende')))),
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: pageTextsPreview }, T('Vorschau: so sehen es Teilnehmende')),
+      help(T('Öffnet die echte Anmeldeseite in einem neuen Fenster, mit den Texten aus diesem Entwurf (auch ungespeichert) – dazu „Nach der Anmeldung“ mit der Zahlungsinfo und „In E-Mails“.')))),
     ...cards.filter(Boolean));
 }
 async function pageTextsPreview() {
+  // Fenster sofort öffnen (sonst blockt es z. B. Safari nach dem Warten), dann füllen: die echte Anmeldeseite mit den Texten dieses Entwurfs
+  const win = window.open('', '_blank');
   try {
     const r = await api('orga/anmeldung/texte-vorschau', { infoText: draft.infoText, privacyText: draft.privacyText, paymentText: draft.paymentText });
-    popup(T('Vorschau der Texte'),
-      r.exampleRef ? help(T('Beispiel – die Zahlungsinfo enthält die Referenz der jeweiligen Anmeldung.')) : null,
-      r.empty.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: T('Gerade leer') }), el('ul', null, r.empty.map(x => el('li', { text: x })))) : null,
-      ...[[T('Infotext'), r.infoText], [T('Datenschutz'), r.privacyText], [T('Zahlungsinfo'), r.paymentText]].map(([h, t]) =>
-        el('div', null, el('h3', { text: h, style: 'margin:8px 0 4px' }), t ? el('pre', { class: 'mail-preview', text: t }) : el('p', { class: 'help', text: T('(leer)') }))),
-      help(T('Mit den gespeicherten Angaben der Con (Zeitraum, Fristen, Preise). Ungespeicherte Änderungen an den Texten sind schon dabei.')));
-  } catch (e) { toast(e.message, 7000); }
+    localStorage.setItem('cv.' + SLUG + '.textVorschau', JSON.stringify({ at: Date.now(), infoText: r.infoText, privacyText: r.privacyText, paymentText: r.paymentText, ref: r.ref, privacyOff: !!draft.privacyOff }));
+    if (r.empty.length) toast(tf('Gerade leer: {*}', r.empty.map(x => x.split(' ist leer')[0]).join(', ')), 7000); // i18n-ok: Meldung des Servers zerlegen (Platzhaltername vor „ ist leer“)
+    if (win) win.location.href = '/c/' + SLUG + '/anmeldung#vorschau'; else toast(T('Das neue Fenster wurde blockiert – bitte Pop-ups für diese Seite erlauben.'), 7000);
+  } catch (e) { if (win) win.close(); toast(e.message, 7000); }
 }
 
 /* Übernachtung & Zimmer */

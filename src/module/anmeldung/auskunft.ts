@@ -7,6 +7,7 @@ import { euro, loadRegSettings } from './registration';
 import { GENDER, SMOKER } from './regadmin';
 import { MEALS, signupPolls } from '../essen/meals';
 import { defaultLang } from '../../i18n/i18n';
+import { plain } from '../../richtext';
 
 /*
  * Datenauskunft nach Art. 15 DSGVO: alles, was die Con-Verwaltung zu einer Person gespeichert hat, als Text –
@@ -220,7 +221,7 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
   // --- Zwecke, Empfänger, Speicherdauer, Rechte: der Datenschutzhinweis der Con
   const s = await withTexts(env, con, await loadRegSettings(env, con), new URL(req.url).origin);
   h('Zwecke, Empfänger, Speicherdauer und deine Rechte');
-  L.push(s.privacyText.trim() || 'Siehe den Datenschutzhinweis auf der Anmeldeseite.');
+  L.push(plain(s.privacyText).trim() || 'Siehe den Datenschutzhinweis auf der Anmeldeseite.');
   L.push('', 'Fragen, Berichtigung oder Löschung: Antworte einfach auf diese Mail.');
 
   return { to, subject: 'Auskunft über deine gespeicherten Daten – ' + instName, text: L.join('\n') };

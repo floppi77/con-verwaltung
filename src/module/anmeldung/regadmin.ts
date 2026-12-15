@@ -1,3 +1,4 @@
+import { plain } from '../../richtext';
 import { keepPaymentsStmt } from '../../zahlungen';
 import { guarded } from '../../folge';
 import type { Env } from '../../env';
@@ -128,7 +129,7 @@ async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string, pre
   const L = await defaultLang(env), cn = keep(con.name);
   const body = 'Hallo ' + keep(first) + ',\n\n' + (previousStatus === 'pending' ? 'gute Nachricht: Du bist bei „' + cn + '“ dabei' : 'gute Nachricht: Für „' + cn + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
     (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : '') +
-    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + '\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + keep(s.paymentText) : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
+    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + '\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + keep(plain(s.paymentText)) : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
     '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';
   try { await sendMail(env, reg.email, 'Du bist dabei – ' + cn, body, L); return true; }
   catch (e) {

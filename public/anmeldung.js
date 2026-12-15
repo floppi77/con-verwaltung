@@ -1,6 +1,9 @@
 // Anmeldeseite einer Con (/c/<kürzel>/anmeldung) – Phase 9b: Infotext, Formular mit Begleitpersonen, Kosten, „Meine Anmeldung“.
 // Der Schlüssel für „Meine Anmeldung“ kommt aus dem Link (#t=…) und bleibt auf diesem Gerät gespeichert.
+import { plainText, renderRich } from './textformat.js';
 const $ = id => document.getElementById(id);
+/** Vorschau der Texte aus der Verwaltung (#vorschau): echte Seite, Texte aus dem Entwurf, nichts wird gesendet. */
+const PREVIEW = location.hash === '#vorschau';
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
 const API = '/api/c/' + SLUG + '/';
 const KEY = 'cv.' + SLUG + '.reg';
@@ -21,6 +24,7 @@ function el(tag, attrs, ...kids) {
   return n;
 }
 async function api(path, body, reg, inviteTok) {
+  if (PREVIEW && body !== undefined) throw new Error('Vorschau – es wird nichts gesendet oder gespeichert.');
   const headers = { 'content-type': 'application/json' };
   if (reg) headers['x-reg'] = reg;
   if (inviteTok) headers['x-invite'] = inviteTok;
@@ -49,19 +53,8 @@ function nightsTxt(days) {
 }
 const plus1 = d => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
 /** Text mit Absätzen; https-Adressen werden zu Links (ohne HTML aus dem Text zu übernehmen). */
-function richText(t) {
-  return el('div', { class: 'info' }, String(t || '').split(/\n{2,}/).map(par => {
-    const p = el('p');
-    par.split('\n').forEach((ln, i) => {
-      if (i) p.append(el('br'));
-      ln.split(/(https:\/\/[^\s<>"]+)/g).forEach((part, j) => {
-        if (j % 2) { const url = part.replace(/[.,;:!?)]+$/, ''), rest = part.slice(url.length); p.append(el('a', { href: url, target: '_blank', rel: 'noopener', text: url }), rest); }
-        else if (part) p.append(part);
-      });
-    });
-    return p;
-  }));
-}
+/** Infotext der Orga: Absätze, **fett**, *kursiv*, Listen, Links (Schreibweise: textformat.js). */
+const richText = t => renderRich(t, 'info');
 
 /* ---------- Zustand ---------- */
 let F = null;        // Formulardaten der Con (GET anmeldung)
@@ -162,6 +155,7 @@ async function start() {
     $('main').replaceChildren(el('div', { class: 'card lock' }, el('div', { style: 'font-size:40px', text: '🔒' }), el('h2', { text: 'Anmeldung nicht verfügbar' }), el('p', { class: 'help', text: e.message })));
     return;
   }
+  if (PREVIEW) return showPreview('form');
   if (mo) return showOptout(mo[1]);
   // Einladungslink: Schlüssel für diese Sitzung merken, damit die Vorbelegung ein Neuladen übersteht
   const IK = 'cv.' + SLUG + '.invite', it = mi ? mi[1] : (() => { try { return sessionStorage.getItem(IK) || ''; } catch { return ''; } })();
@@ -176,6 +170,35 @@ async function start() {
   showForm();
 }
 
+/* ---------- Vorschau der Texte ---------- */
+const previewData = () => { try { const d = JSON.parse(localStorage.getItem('cv.' + SLUG + '.textVorschau') || 'null'); return d && Date.now() - d.at < 36e5 ? d : null; } catch { return null; } };
+const tx = k => window.CV?.T ? window.CV.T(k) : k;
+function previewBar(view) {
+  const tab = (v, text) => el('button', { class: 'btn btn-sm ' + (view === v ? 'btn-primary' : 'btn-soft'), type: 'button', 'aria-pressed': view === v ? 'true' : 'false', text, onclick: () => showPreview(v) });
+  return el('div', { class: 'banner', role: 'note' }, el('b', { text: 'Vorschau mit deinen Texten' }), ' – so sehen es Teilnehmende. Nichts davon ist gespeichert; das Formular sendet nichts.',
+    el('div', { class: 'actions', style: 'justify-content:flex-start;margin-top:8px' }, tab('form', 'Anmeldeseite'), tab('mine', 'Nach der Anmeldung (Beispiel)'), tab('mail', 'In E-Mails')));
+}
+function showPreview(view) {
+  const d = previewData();
+  if (!d || !orgaHere()) { $('main').replaceChildren(el('div', { class: 'card lock' }, el('h2', { text: 'Vorschau nicht verfügbar' }), el('p', { class: 'help', text: 'Bitte in der Verwaltung unter „Texte“ auf „Vorschau: so sehen es Teilnehmende“ gehen.' }))); return; }
+  Object.assign(F, { infoText: d.infoText, privacyText: d.privacyOff ? '' : d.privacyText, privacyOff: !!d.privacyOff, state: 'open', inviteOnly: false, overbooked: false, full: false });
+  window.scrollTo(0, 0);
+  if (view === 'form') showForm();
+  else if (view === 'mine') {
+    const amount = 4500, m = { status: 'confirmed', helper: false, paid: false, amount, amountText: euro(amount), linesMatch: true, ref: d.ref, paymentText: d.paymentText,
+      openAmount: 0, persons: [{ firstName: 'Anna', lastName: 'Beispiel', cost: [{ label: 'Übernachtung pro Nacht', qty: 3, sum: amount }] }], cancelPolicy: F.cancelPolicy ? { text: F.cancelPolicy } : null };
+    $('main').replaceChildren(el('div', { class: 'card vw-sec' }, el('h2', { text: 'Meine Anmeldung' }), el('p', { class: 'help', text: 'Beispiel: Anna Beispiel, 3 Nächte. Die Zahlungsinfo erscheint, sobald die Anmeldung zugesagt ist.' })), costCard(m));
+  } else {
+    const pay = tx('Betrag') + ': ' + euro(4500) + '\n' + tx('Verwendungszweck') + ': ' + d.ref + (d.paymentText ? '\n\n' + plainText(d.paymentText) : '');
+    $('main').replaceChildren(el('div', { class: 'card vw-sec' }, el('h2', { text: 'In E-Mails' }),
+      el('p', { class: 'help', text: 'Mails sind reiner Text: Sternchen und Rauten entfallen, Links erscheinen mit ihrer Adresse.' }),
+      d.infoText ? [el('h3', { text: 'Infotext (Einladung, gekürzt)' }), el('pre', { class: 'mail-preview', translate: 'no', text: plainText(d.infoText).slice(0, 700) })] : null,
+      payOn() && d.paymentText ? [el('h3', { text: 'Zahlung (Zusage-Mail)' }), el('pre', { class: 'mail-preview', translate: 'no', text: pay })] : null,
+      d.privacyText && !d.privacyOff ? [el('h3', { text: 'Datenschutz (Auskunft)' }), el('pre', { class: 'mail-preview', translate: 'no', text: plainText(d.privacyText).slice(0, 700) + (d.privacyText.length > 700 ? ' …' : '') })] : null));
+  }
+  $('main').prepend(previewBar(view));
+}
+
 /* ---------- Formular ---------- */
 function showForm(edit) {
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true,
@@ -184,7 +207,7 @@ function showForm(edit) {
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   // Entwurf von diesem Gerät (nicht beim Bearbeiten, nicht mit Einladung – die bringt eigene Angaben mit)
   draftBack = false;
-  if (!edit && !invite) { const d = draft.get(); if (d) { draft.apply(d); draftBack = true; } }
+  if (!edit && !invite && !PREVIEW) { const d = draft.get(); if (d) { draft.apply(d); draftBack = true; } }
   renderForm(edit);
 }
 /** Orga/Admin auf diesem Gerät: darf auch bei ausgebuchter Con eintragen. */
@@ -207,7 +230,7 @@ function renderForm(edit) {
     banner,
     open ? formEl(edit) : null,
     locked ? inviteLostCard() : null,
-    !edit ? linkCard() : null,
+    !edit && !PREVIEW ? linkCard() : null,
   ].filter(Boolean));
 }
 /** Wunsch-Benutzername (nur mit Teilnehmer-Konten): nur zum Einloggen – auf der Pinnwand steht weiter der Name (Nickname in Klammern).
@@ -297,7 +320,7 @@ function formEl(edit) {
     el('span', { text: 'Deine Eingaben von diesem Gerät sind wieder da. Bitte Tarif und Ernährung neu wählen – die werden, wie Allergien, Geschlecht und Kommentar, nie gespeichert. ' }),
     el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Entwurf löschen', onclick: () => { draft.clear(); showForm(); window.scrollTo(0, 0); } })) : null;
   const draftHelp = !edit ? el('p', { class: 'help', text: 'Namen, E-Mail, Tage, Zimmer und Verpflegung merkt sich dieses Gerät bis zum Absenden (höchstens bis zum Ende der Con) – nie Tarif, Ernährung, Allergien oder Geschlecht.' }) : null;
-  const f = el('form', { novalidate: true, oninput: () => { if (!edit) draft.save(); }, onchange: () => { if (!edit) draft.save(); }, onsubmit: async e => {
+  const f = el('form', { novalidate: true, oninput: () => { if (!edit && !PREVIEW) draft.save(); }, onchange: () => { if (!edit && !PREVIEW) draft.save(); }, onsubmit: async e => {
     e.preventDefault(); err.textContent = ''; askErr.textContent = '';
     // Fehlende Angabe unten im Formular: Hinweis direkt dort, hinscrollen und das Feld fokussieren (nicht oben, außer Sicht)
     const missing = (msg, at) => { askErr.textContent = msg; at.focus({ preventScroll: true }); at.scrollIntoView({ block: 'center' }); };
@@ -333,7 +356,7 @@ function formEl(edit) {
     el('div', { class: 'card vw-sec' },
       edit || F.privacyOff ? null : el('label', { class: 'consent' }, consentBox,
         el('span', null, 'Ich habe den Datenschutzhinweis gelesen und bin einverstanden, dass meine Angaben für die Con gespeichert werden.',
-          F.privacyText ? el('details', { class: 'more' }, el('summary', { text: 'Datenschutzhinweis lesen' }), el('p', { class: 'priv', text: F.privacyText })) : null)),
+          F.privacyText ? el('details', { class: 'more' }, el('summary', { text: 'Datenschutzhinweis lesen' }), renderRich(F.privacyText, 'priv')) : null)),
       el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'invite-q', text: 'Sollen wir dich zu künftigen Cons per E-Mail einladen?' }),
         el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'invite-q' }, ['Ja, gern', 'Nein'].map((t, i) => el('label', null, inviteRadios[i], t))),
         el('p', { class: 'help', text: 'Bitte eins auswählen. Jede Einladung hat einen Abmelde-Link, und du kannst das hier jederzeit ändern.' })),
@@ -539,6 +562,21 @@ function stornoHint(m) {
   return '\n\nDie kostenlose Stornierung endete am ' + p.untilText + '.' + (paid ? ' Gezahlt: ' + paid + '.' : '') + (p.note ? ' ' + p.note : '');
 }
 const STATUS = { pending: ['Eingegangen', '📨'], confirmed: ['Angemeldet', '✓'], waitlist: ['Auf der Warteliste', '⏳'], cancelled: ['Storniert', '✕'] };
+/** Karte „Kosten“: Betrag, Zahlungsinfo der Orga und Verwendungszweck (auch in der Vorschau aus der Verwaltung). */
+function costCard(m) {
+  return m.status !== 'cancelled' && payOn() ? el('div', { class: 'card vw-sec' },
+      el('h2', { class: 'section-title', text: 'Kosten' }),
+      m.helper ? el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei – kostenlos, du musst nichts überweisen.' })) : el('div', { class: 'cost' },
+        m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: p.firstName + ': ' + (l.tariff ? l.label : l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty) }), el('span', { text: euro(l.sum) })))) : null,
+        el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: m.amountText }))),
+      m.paid && m.openAmount > 0 ? [el('div', { class: 'banner' }, el('b', { text: 'Gezahlt: ' + euro(m.paidAmount) + ' – noch offen: ' + euro(m.openAmount) })),
+          payText(m)]
+        : m.paid ? el('div', { class: 'banner ok' }, el('b', { text: 'Zahlung ist eingegangen. Danke!' }))
+        : !m.helper && m.status === 'confirmed' && m.amount > 0 ? [payText(m)] : null,
+      !m.helper && m.amount > 0 && m.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + m.cancelPolicy.text }) : null) : null;
+}
+/** Zahlungsinfo der Orga (mit Auszeichnung) und darunter der Verwendungszweck dieser Anmeldung. */
+const payText = m => el('div', { class: 'pay' }, m.paymentText ? renderRich(m.paymentText, 'info') : null, el('p', { text: 'Verwendungszweck: ' + m.ref }));
 function showMine(o = {}) {
   const m = mine, [stTxt, stIc] = STATUS[m.status] || [m.status, ''];
   const link = location.origin + '/c/' + SLUG + '/anmeldung#t=' + token();
@@ -568,16 +606,7 @@ function showMine(o = {}) {
         p.tariffId ? [el('dt', { text: 'Tarif' }), el('dd', { text: ((F.tariffs || []).find(t => t.id === p.tariffId) || { label: 'gelöscht' }).label })] : null,
         p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
     m.boardOk && (F.boardOpen !== false || m.paid || m.amount === 0 || !payOn()) ? boardCard(m) : null,
-    m.status !== 'cancelled' && payOn() ? el('div', { class: 'card vw-sec' },
-      el('h2', { class: 'section-title', text: 'Kosten' }),
-      m.helper ? el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei – kostenlos, du musst nichts überweisen.' })) : el('div', { class: 'cost' },
-        m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: p.firstName + ': ' + (l.tariff ? l.label : l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty) }), el('span', { text: euro(l.sum) })))) : null,
-        el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: m.amountText }))),
-      m.paid && m.openAmount > 0 ? [el('div', { class: 'banner' }, el('b', { text: 'Gezahlt: ' + euro(m.paidAmount) + ' – noch offen: ' + euro(m.openAmount) })),
-          el('p', { class: 'pay', text: (m.paymentText ? m.paymentText + '\n\n' : '') + 'Verwendungszweck: ' + m.ref })]
-        : m.paid ? el('div', { class: 'banner ok' }, el('b', { text: 'Zahlung ist eingegangen. Danke!' }))
-        : !m.helper && m.status === 'confirmed' && m.amount > 0 ? [el('p', { class: 'pay', text: (m.paymentText ? m.paymentText + '\n\n' : '') + 'Verwendungszweck: ' + m.ref })] : null,
-      !m.helper && m.amount > 0 && m.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + m.cancelPolicy.text }) : null) : null,
+    costCard(m),
     m.status === 'cancelled' && m.refund ? el('div', { class: 'card vw-sec' }, el('h2', { class: 'section-title', text: 'Rückzahlung' }), el('p', { text: m.refund.text })) : null,
     el('div', { class: 'card vw-sec' },
       el('h2', { class: 'section-title', text: 'Dein persönlicher Link' }),

@@ -1,3 +1,4 @@
+import { plain as stripFormat } from '../../richtext';
 import type { Env } from '../../env';
 import { modulesOf } from '../../modulkatalog';
 import { usernameFree } from '../konten/accounts';
@@ -354,8 +355,8 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
       p.meals ? tf('mit Essen', L) : '', DIET[p.diet] ? tf(DIET[p.diet], L) : '', p.minor ? tf('unter 18 – Aufsicht: {*}', L, p.guardian) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
   const pol = v.cancelPolicy ? 'Stornierung bis ' + v.cancelPolicy.untilText + ' kostenfrei.' + (v.cancelPolicy.note ? '\n' + keep(v.cancelPolicy.note) : '') : '';
   // schon (teilweise) gezahlt: statt der ganzen Summe nur den Rest verlangen
-  const dueLines = !v.paid ? 'Betrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + keep(v.paymentText) : '')
-    : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + keep(v.paymentText) : '')
+  const dueLines = !v.paid ? 'Betrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
+    : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
     : 'Betrag: ' + v.amountText + '\nDeine Zahlung ist schon bei uns eingegangen – danke!';
   const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\n' + dueLines +
     (pol ? '\n\n' + pol : '') : '';

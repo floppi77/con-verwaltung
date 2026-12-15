@@ -2,6 +2,7 @@ import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, orgaOf, requireOrga } from '../../con';
 import { line, multiline } from '../../rules';
+import { plain } from '../../richtext';
 import { randomToken, sha256Hex } from '../../crypto';
 import { EMAIL, mailBudget, mailCfg, mailLeft, mailPerDay, mailReserve, sendMail } from '../../mail';
 import { type RegSettings, loadRegSettings } from '../anmeldung/registration';
@@ -277,7 +278,7 @@ const dTxt = (d: string, L: Lang = 'de') => new Date(d + 'T12:00:00Z').toLocaleD
 async function inviteText(env: Env, con: ConRow, inv: Record<string, any>, token: string, L: Lang = 'de') {
   const s = await withTexts(env, con, await loadRegSettings(env, con), inv.origin), p = JSON.parse(inv.persons || '[]')[0] || {};
   const base = inv.origin + '/c/' + con.slug + '/anmeldung';
-  const info = s.infoText ? (s.infoText.length > 700 ? s.infoText.slice(0, 700).replace(/\s+\S*$/, '') + ' …' : s.infoText) : '';
+  const infoPlain = plain(s.infoText || ''), info = infoPlain ? (infoPlain.length > 700 ? infoPlain.slice(0, 700).replace(/\s+\S*$/, '') + ' …' : infoPlain) : '';
   return 'Hallo' + (p.firstName ? ' ' + keep(p.firstName) : '') + ',\n\n' +
     (inv.message ? keep(inv.message) + '\n\n' : 'du warst bei einer unserer Cons dabei – deshalb laden wir dich herzlich ein:\n\n') +
     keep(con.name) + '\n' + keep(dTxt(con.first_day, L) + (con.last_day !== con.first_day ? (L === 'en' ? ' to ' : ' bis ') + dTxt(con.last_day, L) : '')) + '\n\n' +

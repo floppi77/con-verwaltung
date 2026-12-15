@@ -2,6 +2,7 @@ import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, requireDecider, requireOrga } from '../../con';
 import { line, multiline } from '../../rules';
+import { plain } from '../../richtext';
 import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from '../../mail';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { reserveOf } from '../einladungen/invites';
@@ -107,7 +108,7 @@ export async function mailingTest(req: Request, env: Env, con: ConRow) {
 /** Die beiden Zahlungsplatzhalter verwenden denselben einmal aufgelösten Text. */
 async function mailValues(env: Env, con: ConRow, s: RegSettings, origin: string, number: number, L?: Lang) {
   const vals = await conVals(env, con, s, origin, L);
-  vals.Zahlungsinfo = paymentInfo(s, vals, number);
+  vals.Zahlungsinfo = plain(paymentInfo(s, vals, number));
   return vals;
 }
 

@@ -583,3 +583,9 @@ table.kitchen td.na{color:var(--faint)}
 .hist-undo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .switch.sw-blocked{opacity:.6}.switch.sw-blocked input{cursor:not-allowed}
 .help.sw-need{margin:-4px 0 6px;color:var(--muted)}
+
+/* Texte zur Con: Werkzeugleiste über dem Feld (Fett, Kursiv, Liste, Link) */
+.rich-bar{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
+.rich-bar .btn{min-width:44px;min-height:44px;padding:0 10px}
+.rich-bar .rich-b{font-weight:800}
+.rich-bar .rich-i{font-style:italic;font-weight:600}
