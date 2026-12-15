@@ -260,7 +260,7 @@ function fits(s: RegSettings, types: Map<string, TypeRow>, use: Usage, persons: 
   for (const p of persons) if (p.stay === 'night' && p.lodgingTypeId) need.set(p.lodgingTypeId, (need.get(p.lodgingTypeId) || 0) + 1);
   for (const [t, n] of need) { const x = types.get(t)!; if ((use.byType.get(t) || 0) + n > x.capacity) return false; }
   const nights = persons.filter(p => p.stay === 'night').length;
-  if (nights && s.roomChoice === false && use.nights + nights > allBeds(types)) return false;
+  if (nights && use.nights + nights > allBeds(types)) return false;
   // Tagesgäste: je Tag höchstens maxDayGuests
   if (s.maxDayGuests !== null) {
     const add = new Map<string, number>();
@@ -269,9 +269,12 @@ function fits(s: RegSettings, types: Map<string, TypeRow>, use: Usage, persons: 
   }
   return true;
 }
+// Buchungen von vor dem Einschalten der Zimmerwahl haben keine Zimmerart, belegen aber ein Bett.
+const nightsFull = (s: RegSettings, types: TypeRow[], use: Usage) =>
+  use.nights >= allBeds(types) || (s.roomChoice !== false && !types.some(t => (use.byType.get(t.id) || 0) < t.capacity));
 /** Alle Plätze belegt: Übernachtung (Belegung der Zimmer) und Tagesgäste an allen Tagen – oder das jeweilige Angebot gibt es nicht. */
 const allFull = (s: RegSettings, types: TypeRow[], use: Usage, days: string[]) =>
-  (!s.overnight || (s.roomChoice === false ? use.nights >= allBeds(types) : !types.some(t => t.rooms > 0 && (use.byType.get(t.id) || 0) < t.capacity)))
+  (!s.overnight || nightsFull(s, types, use))
   && (!s.dayGuests || (s.maxDayGuests !== null && days.every(d => (use.byDay.get(d) || 0) >= s.maxDayGuests!)));
 const OVERBOOKED_MSG = 'Es tut uns leid: Die Con ist ausgebucht, und auch die Warteliste ist voll. Eine Anmeldung ist deshalb nicht mehr möglich.';
 /** Plätze automatisch: Ist auch die Warteliste voll (bzw. gibt es keine), geht keine Anmeldung mehr. */
@@ -375,7 +378,7 @@ const later = (env: Env, job: Promise<unknown>) => { if (env.CTX) env.CTX.waitUn
 export async function signupForm(req: Request, env: Env, con: ConRow) {
   const [s, types, use] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, new URL(req.url).origin)), typesOf(env, con), usage(env, con)]);
   const r = range(con), w = windowOf(s, con), state = stateOf(s, con), cs = settingsOf(con), L = await langOf(req, env);
-  const days = r.days.map(d => d.date);
+  const days = r.days.map(d => d.date), bedCount = allBeds(types);
   return json({
     con: { name: con.name, subtitle: con.subtitle, firstDay: con.first_day, lastDay: con.last_day, startTime: con.start_time, endTime: con.end_time,
       logoUrl: cs.logoUrl, startMs: r.startMs, endMs: r.endMs, timeZone: con.time_zone },
@@ -392,7 +395,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     meals: { night: mealRule(s, 'night'), day: mealRule(s, 'day'), veg: s.meals.veg, vegan: s.meals.vegan },
     prices: s.prices,
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
-      available: (use.byType.get(t.id) || 0) < t.capacity })),
+      available: use.nights < bedCount && (use.byType.get(t.id) || 0) < t.capacity })),
     roomChoice: s.roomChoice !== false, singlePrice: singleNightPrice(s), genderDiverse: s.genderDiverse === true, roommateWish: s.roommateWish !== false, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
     // Tarife/Ermäßigungen zur Auswahl (je Person höchstens einer)
     tariffs: (s.tariffs || []).map(t => ({ id: t.id, label: t.label, kind: t.kind, amount: t.amount, per: t.per, hint: t.hint })),
@@ -402,7 +405,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     mealQuestions: (await signupPolls(env, con, true)).map(q => { const u = answerUntil(q, w.editUntil); return { id: q.id, title: q.title, note: q.note, slots: q.slots, editUntilMs: u, editUntilText: u ? whenText(u, con.time_zone) : '' }; }),
     // Plätze automatisch: was ist ausgebucht (→ Warteliste), und ist auch die Warteliste voll (→ keine Anmeldung mehr)?
     auto: s.admission === 'auto',
-    nightsFull: s.overnight && (s.roomChoice === false ? use.nights >= allBeds(types) : !types.some(t => t.rooms > 0 && (use.byType.get(t.id) || 0) < t.capacity)),
+    nightsFull: s.overnight && nightsFull(s, types, use),
     dayFull: s.maxDayGuests === null ? [] : days.filter(d => (use.byDay.get(d) || 0) >= s.maxDayGuests!),
     waitlistFull: waitlistFull(s, use, 1),
     overbooked: s.admission === 'auto' && waitlistFull(s, use, 1) && allFull(s, types, use, days),
@@ -507,36 +510,39 @@ export async function myRegistration(req: Request, env: Env, con: ConRow) {
 }
 
 export async function updateRegistration(req: Request, env: Env, con: ConRow) {
-  const reg = await regOf(req, env, con), s0 = await loadRegSettings(env, con), w = windowOf(s0, con);
-  if (reg.status === 'cancelled') fail(409, 'Diese Anmeldung ist storniert.');
-  if (Date.now() >= w.editUntil) fail(403, 'Ändern geht nicht mehr – bitte wende dich an die Orga.');
-  const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
-  const old = (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ?').bind(reg.id).all<PersonRow>()).results;
-  const byId = new Map(old.map(o => [o.id, o]));
-  // Übernachtung wird nicht (mehr) angeboten – ausgeschaltet oder Modul „Übernachtung & Zimmer“ aus –, die Anmeldung hat aber schon
-  // Übernachtungen: die bleiben, wie sie sind; alles andere lässt sich weiter ändern
-  const keepNights = !s0.overnight && old.some(o => o.stay === 'night');
-  const s: RegSettings = keepNights ? { ...s0, overnight: true } : s0;
-  const f = formIn(await readBody(req), s, con, types, !!reg.invite_ok);
-  if (keepNights) for (const p of f.persons) {
-    if (p.stay !== 'night') continue;
-    const o = p.id ? byId.get(p.id) : undefined, same = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
-    if (!o || o.stay !== 'night' || o.lodging_type_id !== p.lodgingTypeId || !same(JSON.parse(o.days || '[]'), p.days))
-      fail(400, 'Übernachtung wird gerade nicht angeboten. Bestehende Übernachtungen bleiben, wie sie sind – Nächte oder Zimmer ändert die Orga.');
-  }
-  if (f.email !== reg.email) {
-    const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged') AND id != ?").bind(con.id, f.email, reg.id).first();
-    if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine andere Anmeldung.');
-  }
-  await checkWishes(env, f.persons.filter(p => { const o = p.id ? byId.get(p.id) : undefined; return !o || (!o.account_id && (o.username_wish || '') !== (p.usernameWish || '')); }));
-  applyMealAnswers(f.persons, await signupPolls(env, con, true), w.editUntil, new Map(old.map(o => [o.id, JSON.parse(o.meal_answers || '{}') as Record<string, boolean>])), cookSettings(con));
-  const pids = f.persons.map(p => (p.id && byId.has(p.id) ? p.id : crypto.randomUUID()));
-  const amount = costOf(s, types, f.persons).total, now = Date.now();
-  // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
-  const keptIds = new Set(f.persons.map(p => p.id).filter(Boolean));
-  const gone = old.filter(o => !keptIds.has(o.id) && o.person_id).map(o => o.person_id!);
-  const added = f.persons.some(p => !(p.id && byId.has(p.id)));
-  await guarded(env, con.id, BUSY, async guard => {
+  const body = await readBody(req);
+  const { reg, added } = await guarded(env, con.id, BUSY, async guard => {
+    const reg = await regOf(req, env, con), s0 = await loadRegSettings(env, con), w = windowOf(s0, con);
+    if (reg.status === 'cancelled') fail(409, 'Diese Anmeldung ist storniert.');
+    if (Date.now() >= w.editUntil) fail(403, 'Ändern geht nicht mehr – bitte wende dich an die Orga.');
+    const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
+    const old = (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ?').bind(reg.id).all<PersonRow>()).results;
+    const byId = new Map(old.map(o => [o.id, o]));
+    // Übernachtung wird nicht (mehr) angeboten – ausgeschaltet oder Modul „Übernachtung & Zimmer“ aus –, die Anmeldung hat aber schon
+    // Übernachtungen: die bleiben, wie sie sind; alles andere lässt sich weiter ändern
+    const keepNights = !s0.overnight && old.some(o => o.stay === 'night');
+    const s: RegSettings = keepNights ? { ...s0, overnight: true } : s0;
+    const f = formIn(body, s, con, types, !!reg.invite_ok);
+    if (keepNights) for (const p of f.persons) {
+      if (p.stay !== 'night') continue;
+      const o = p.id ? byId.get(p.id) : undefined, same = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+      if (!o || o.stay !== 'night' || o.lodging_type_id !== p.lodgingTypeId || !same(JSON.parse(o.days || '[]'), p.days))
+        fail(400, 'Übernachtung wird gerade nicht angeboten. Bestehende Übernachtungen bleiben, wie sie sind – Nächte oder Zimmer ändert die Orga.');
+    }
+    if (f.email !== reg.email) {
+      const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged') AND id != ?").bind(con.id, f.email, reg.id).first();
+      if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine andere Anmeldung.');
+    }
+    await checkWishes(env, f.persons.filter(p => { const o = p.id ? byId.get(p.id) : undefined; return !o || (!o.account_id && (o.username_wish || '') !== (p.usernameWish || '')); }));
+    applyMealAnswers(f.persons, await signupPolls(env, con, true), w.editUntil, new Map(old.map(o => [o.id, JSON.parse(o.meal_answers || '{}') as Record<string, boolean>])), cookSettings(con));
+    const pids = f.persons.map(p => (p.id && byId.has(p.id) ? p.id : crypto.randomUUID()));
+    const amount = costOf(s, types, f.persons).total, now = Date.now();
+    // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
+    const keptIds = new Set(f.persons.map(p => p.id).filter(Boolean));
+    const gone = old.filter(o => !keptIds.has(o.id) && o.person_id).map(o => o.person_id!);
+    const added = f.persons.some(p => !(p.id && byId.has(p.id)));
+    if (reg.status === 'waitlist' && f.persons.length > old.length && waitlistFull(s, await usage(env, con, reg.id), f.persons.length))
+      fail(409, OVERBOOKED_MSG, { overbooked: true });
     // Bestätigte Anmeldung: Platz und Betten müssen weiter reichen (ohne die eigene Belegung gerechnet)
     if (reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), keepNights ? f.persons.filter(p => p.stay !== 'night') : f.persons))
       fail(409, 'Dafür ist kein Platz mehr frei (Personenzahl oder Zimmerart). Bitte wende dich an die Orga.');
@@ -556,6 +562,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
       ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
     ]);
+    return { reg, added };
   });
   if (added && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
   const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
@@ -583,17 +590,20 @@ export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
  * Nicht möglich, wenn schon bezahlt ist (die Orga muss das klären) oder eine bestätigte Anmeldung nach der Änderungsfrist.
  */
 export async function deleteRegistration(req: Request, env: Env, con: ConRow) {
-  const reg = await regOf(req, env, con), s = await loadRegSettings(env, con);
   if (!isDeleteWord((await readBody(req)).confirm)) fail(400, 'Zur Bestätigung bitte LÖSCHEN eintippen.');
-  if (reg.paid_ms) fail(409, 'Deine Zahlung ist schon verbucht – bitte wende dich an die Orga, damit sie das mit dir klärt.');
-  if (reg.status === 'confirmed' && Date.now() >= windowOf(s, con).editUntil) fail(403, 'Die Frist zum Ändern und Stornieren ist vorbei – bitte wende dich an die Orga.');
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM mailing_recipients WHERE registration_id = ?').bind(reg.id),
-    ...revokeAccessStmts(env, reg.id),
-    deleteCookStmt(env, con.id, reg.id), // vor den Personen: über sie werden die Einträge gefunden
-    env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
-    env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id),
-  ]);
+  await guarded(env, con.id, BUSY, async guard => {
+    const reg = await regOf(req, env, con), s = await loadRegSettings(env, con);
+    if (reg.paid_ms) fail(409, 'Deine Zahlung ist schon verbucht – bitte wende dich an die Orga, damit sie das mit dir klärt.');
+    if (reg.status === 'confirmed' && Date.now() >= windowOf(s, con).editUntil) fail(403, 'Die Frist zum Ändern und Stornieren ist vorbei – bitte wende dich an die Orga.');
+    await env.DB.batch([
+      ...guard,
+      env.DB.prepare('DELETE FROM mailing_recipients WHERE registration_id = ?').bind(reg.id),
+      ...revokeAccessStmts(env, reg.id),
+      deleteCookStmt(env, con.id, reg.id), // vor den Personen: über sie werden die Einträge gefunden
+      env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
+      env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id),
+    ]);
+  });
   await reauthLive(env, [con.id]);
   return json({ ok: true, deleted: true });
 }

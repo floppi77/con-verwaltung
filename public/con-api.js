@@ -158,7 +158,7 @@ window.createConBackend = function (slug, opts) {
     lastFetch = Date.now();
     const p = (async () => {
       const r = await get('board' + (!force && lastRev != null ? '?rev=' + lastRev : ''));
-      if (!r.unchanged) { last = r; lastRev = r.rev; }
+      if (!r.unchanged && (lastRev == null || r.rev >= lastRev)) { last = r; lastRev = r.rev; }
       return last;
     })();
     if (!force) inflight = p;

@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.70.0 – Dezember 2026
+
+- **Rezeptsammlung auf Englisch.** Alle 20 mitgelieferten Rezepte und die Kochanleitung folgen der gewählten Sprache. Mengen und Allergene bleiben gleich. Eigene Rezepte, angepasste Vorlagen und bereits in Mahlzeiten übernommene Texte bleiben in ihrer ursprünglichen Sprache.
+- **Zahlungen.** Auch beim Löschen einer einzelnen Anmeldung durch die Orga bleiben Zahlungsbelege samt Rückzahlungen erhalten. Eine gleichzeitig verbuchte Zahlung verhindert die Selbstlöschung. Bei erneuter Zusage nach einer Erstattung zählt nur das verbleibende Guthaben.
+- **Anmeldungen und Zimmer.** Die Wartelistengrenze gilt auch beim Hinzufügen von Begleitpersonen. Nach dem Einschalten der Zimmerwahl zählen bestehende Buchungen weiterhin zur Gesamtbelegung. Gleichzeitige Änderungen schützen vor doppelten Kontaktadressen, überbelegten Zimmern und verlorenen Check-ins.
+- **Zeitumstellung.** Beim Anlegen und Bearbeiten einer Con weist die App auf Beginn- und Endzeiten hin, die wegen der Zeitumstellung nicht existieren.
+- **Pinnwand und Verwaltung.** Verspätete Antworten überschreiben keine neueren Pinnwanddaten mehr. Der Hinweis auf Platzhalter im Datenschutztext und die Empfängerauswahl der Rundmail erscheinen auch auf Englisch.
+
 ## 0.69.1 – Dezember 2026
 
 - **Englische Oberfläche: Zeitangaben vom Server** („Open to everyone from Mon 14/06, 12:40“) standen noch deutsch („Mo 14.06., 12:40 Uhr“) auf der Zugangsseite der Pinnwand, der Anmeldeseite (Öffnet/Schließt, „Ändern bis“, Stornofrist) und in Hinweisen. Der Server liefert sie jetzt in der gewählten Sprache; ein Rest wird im Browser nachgezogen.

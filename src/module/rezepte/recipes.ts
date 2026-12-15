@@ -3,6 +3,8 @@ import { ApiError, json, readBody } from '../../http';
 import { type ConRow, requireOrga } from '../../con';
 import { line } from '../../rules';
 import { ALLERGENS, ALLERGEN_RULES, allergenList, allergensFor, recipeAllergens } from './allergens';
+import { langOf } from '../../i18n/i18n';
+import EN from '../../data/rezepte.en.json';
 import DATA from '../../data/rezepte.json';
 
 /**
@@ -22,6 +24,11 @@ const BUILTIN: LibRecipe[] = (DATA.recipes as unknown as LibRecipe[]).map(r => (
   const t = allergensFor(it.name), a = [...new Set([...it.allergens, ...t.allergens])];
   return { ...it, allergens: allergenList(a)!, maybe: allergenList([...it.maybe, ...t.maybe].filter(x => !a.includes(x)))! };
 }) }));
+// Erst nach der Allergenberechnung übersetzen. Mengen, Einheiten und Kennungen bleiben sprachunabhängig.
+const englishText: Record<string, Pick<LibRecipe, 'title' | 'category' | 'steps' | 'note'>> = EN.recipes;
+const ingredients: Record<string, string> = EN.ingredients;
+const BUILTIN_EN = BUILTIN.map(r => ({ ...r, ...englishText[r.id],
+  items: r.items.map(it => ({ ...it, name: ingredients[it.name] ?? it.name })) }));
 const BUILTIN_IDS = new Set(BUILTIN.map(r => r.id));
 
 /** Zutaten prüfen. Ohne mitgeschickte Allergene ergänzt die Allergen-Tabelle sie aus dem Namen. */
@@ -60,14 +67,15 @@ export async function libraryList(req: Request, env: Env, con: ConRow) {
   const who = await requireOrga(req, env, con);
   const rs = await rows(env), byId = new Map(rs.map(r => [r.id, r]));
   const recipes: (LibRecipe & { builtin: boolean; modified: boolean })[] = [], hidden: { id: string; title: string }[] = [];
-  for (const b of BUILTIN) {
+  const lang = await langOf(req, env);
+  for (const b of lang === 'en' ? BUILTIN_EN : BUILTIN) {
     const o = byId.get(b.id);
     if (o?.hidden) hidden.push({ id: b.id, title: b.title });
     else recipes.push({ ...(o ? fromRow(o) : b), builtin: true, modified: !!o });
   }
   for (const r of rs) if (!r.builtin && !BUILTIN_IDS.has(r.id)) recipes.push({ ...fromRow(r), builtin: false, modified: false });
-  recipes.sort((a, b) => a.title.localeCompare(b.title, 'de'));
-  return json({ canEdit: who.admin, recipes: recipes.map(withAllergens), hidden, units: UNITS, allergens: ALLERGENS, rules: ALLERGEN_RULES, guide: DATA.guide });
+  recipes.sort((a, b) => a.title.localeCompare(b.title, lang));
+  return json({ canEdit: who.admin, recipes: recipes.map(withAllergens), hidden, units: UNITS, allergens: ALLERGENS, rules: ALLERGEN_RULES, guide: lang === 'en' ? EN.guide : DATA.guide });
 }
 
 /** Orga: Rezept der Sammlung speichern (neu, eigenes ändern oder eine Vorlage anpassen). */

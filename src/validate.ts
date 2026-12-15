@@ -1,3 +1,4 @@
+import { zonedMs, zonedParts } from './tz';
 import { ApiError } from './http';
 
 const bad = (msg: string): never => { throw new ApiError(400, msg); };
@@ -36,7 +37,7 @@ export function slug(value: unknown): string {
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
 
 export interface ConInput { slug: string; name: string; subtitle: string; place?: string; firstDay: string; lastDay: string; startTime: string; endTime: string; }
-export function conInput(d: Record<string, unknown>): ConInput {
+export function conInput(d: Record<string, unknown>, tz = 'Europe/Berlin'): ConInput {
   const place = d.place === undefined ? undefined : String(d.place ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
   if (place && place.length > 120) bad('Der Ort darf höchstens 120 Zeichen haben.');
   const c = {
@@ -53,6 +54,10 @@ export function conInput(d: Record<string, unknown>): ConInput {
   if (days < 0) bad('Der letzte Con-Tag liegt vor dem ersten.');
   if (days > 13) bad('Eine Con darf höchstens 14 Tage dauern.');
   if (days === 0 && c.endTime <= c.startTime) bad('Das Ende muss nach dem Beginn liegen.');
+  for (const [day, time] of [[c.firstDay, c.startTime], [c.lastDay, c.endTime]]) {
+    const local = zonedParts(zonedMs(day, time, tz), tz);
+    if (local.date !== day || local.clock !== time) bad('Diese Uhrzeit gibt es wegen der Zeitumstellung nicht. Bitte wähle eine andere Uhrzeit.');
+  }
   return c;
 }
 

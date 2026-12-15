@@ -1,3 +1,5 @@
+import { keepPaymentsStmt } from '../../zahlungen';
+import { guarded } from '../../folge';
 import type { Env } from '../../env';
 import { signupPolls } from '../essen/meals';
 import { accountsOfCon, kickAccess, revokeAccessStmts } from '../konten/accounts';
@@ -20,6 +22,7 @@ import { defaultLang, keep, langOf, t } from '../../i18n/i18n';
  * bezahlt, Betrag festsetzen, Orga-Bemerkung, Zimmer zuweisen, Check-in, löschen, CSV.
  */
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
+const BUSY = 'Die Daten wurden gerade geändert. Bitte versuche es erneut.';
 const STATUS = ['pending', 'confirmed', 'waitlist', 'ghost', 'cancelled'] as const;
 
 interface Reg { id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
@@ -113,17 +116,17 @@ async function regRow(env: Env, con: ConRow, id: string) {
 }
 
 /** Mail an die Person, wenn sie nachrückt – mit neuem Link (der alte gilt dann nicht mehr). */
-async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string) {
+async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string, previousStatus: string) {
   if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
   const s = await withTexts(env, con, await loadRegSettings(env, con), origin, reg.ref_no), token = randomToken();
   // eigener Mail-Link: der Link auf dem Gerät der Anmeldung bleibt gültig
   const hash = await sha256Hex(token), before = (await env.DB.prepare('SELECT mail_token_hash AS h FROM registrations WHERE id = ?').bind(reg.id).first<{ h: string | null }>())?.h ?? null;
   await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(hash, reg.id).run();
   const first = (await env.DB.prepare('SELECT first_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string }>())?.first_name || '';
-  const amount = reg.amount_override ?? reg.amount, ref = refOf(s.refPrefix, reg.ref_no);
+  const amount = openAmount(reg), ref = refOf(s.refPrefix, reg.ref_no);
   // Von der Orga ausgelöst: Sprache der Instanz; feste Sätze werden beim Versand übersetzt, keep(…) bleibt
   const L = await defaultLang(env), cn = keep(con.name);
-  const body = 'Hallo ' + keep(first) + ',\n\n' + (reg.status === 'pending' ? 'gute Nachricht: Du bist bei „' + cn + '“ dabei' : 'gute Nachricht: Für „' + cn + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
+  const body = 'Hallo ' + keep(first) + ',\n\n' + (previousStatus === 'pending' ? 'gute Nachricht: Du bist bei „' + cn + '“ dabei' : 'gute Nachricht: Für „' + cn + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
     (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : '') +
     (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + '\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + keep(s.paymentText) : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
     '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';
@@ -138,42 +141,66 @@ async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string) {
 /** Orga ändert eine Anmeldung: Status, bezahlt, Betrag, Bemerkung. Nachrücken nur hier – nie automatisch. */
 export async function regUpdate(req: Request, env: Env, con: ConRow, id: string) {
   const who = await requireOrga(req, env, con);
-  const reg = await regRow(env, con, id), b = await readBody(req), now = Date.now(), stmts: D1PreparedStatement[] = [], warnings: string[] = [];
-  // Zusage, Warteliste, Ghosten entscheiden nur Admins; Stornieren darf die Orga
-  if (b.status !== undefined && b.status !== reg.status && b.status !== 'cancelled' && !who.admin) fail(403, DECIDE_ADMIN_MSG);
-  let mailed: boolean | null = null;
-  if (b.status !== undefined && b.status !== reg.status) {
-    const st = String(b.status);
-    if (!(STATUS as readonly string[]).includes(st)) fail(400, 'Ungültiger Status.');
-    // Storniert die Orga: gleiche Frist wie beim Selbststornieren (festgehalten); sonst gilt sie nicht mehr
-    const free = st === 'cancelled' ? cancelFreeNow(cancelPolicy(await loadRegSettings(env, con), con), now) : null;
-    stmts.push(env.DB.prepare('UPDATE registrations SET status = ?, status_ms = ?, updated_ms = ?, cancel_free = ? WHERE id = ?').bind(st, now, now, free, reg.id));
-    if (st !== 'confirmed') stmts.push(env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE registration_id = ?').bind(reg.id)); // Zimmer werden frei
-    if (st === 'cancelled') stmts.push(...revokeAccessStmts(env, reg.id)); // Pinnwand-Zugang dieser Con endet, das Konto bleibt
-    if (st === 'confirmed') {
-      // Hinweis, wenn die Plätze laut Belegung überschritten werden – die Orga darf das bewusst
-      warnings.push(...await capacityWarnings(env, con, [reg.id]));
+  const b = await readBody(req);
+  const { reg, warnings } = await guarded(env, con.id, BUSY, async guard => {
+    const reg = await regRow(env, con, id), now = Date.now(), stmts: D1PreparedStatement[] = [], warnings: string[] = [];
+    // Zusage, Warteliste, Ghosten entscheiden nur Admins; Stornieren darf die Orga
+    if (b.status !== undefined && b.status !== reg.status && b.status !== 'cancelled' && !who.admin) fail(403, DECIDE_ADMIN_MSG);
+    if (b.status !== undefined && b.status !== reg.status) {
+      const st = String(b.status);
+      if (!(STATUS as readonly string[]).includes(st)) fail(400, 'Ungültiger Status.');
+      if (reg.status === 'cancelled') {
+        const dup = await env.DB.prepare("SELECT 1 FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, reg.email).first();
+        if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine andere Anmeldung.');
+        if (reg.refund_ms && reg.paid_ms) {
+          // Den erstatteten Anteil abschließen. Nur der verbleibende Anteil gehört zur neuen Zusage.
+          const paid = reg.paid_amount ?? reg.amount_override ?? reg.amount;
+          const returned = reg.refund_amount ?? paid, balance = Math.max(0, paid - returned);
+          if (returned > 0) stmts.push(env.DB.prepare(`INSERT INTO payment_records
+            (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms)
+            VALUES (?, ?, ?, ?, COALESCE((SELECT TRIM(first_name || ' ' || last_name) FROM registrants
+              WHERE registration_id = ? ORDER BY sort LIMIT 1), ''), ?, ?, ?, ?, ?)`)
+            .bind(crypto.randomUUID(), con.id, con.name, refOf((await loadRegSettings(env, con)).refPrefix, reg.ref_no),
+              reg.id, Math.min(returned, paid), reg.paid_ms, reg.refund_ms, returned, now));
+          stmts.push(env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ?, refund_ms = NULL, refund_amount = NULL WHERE id = ?')
+            .bind(balance ? reg.paid_ms : null, balance || null, reg.id));
+        }
+      }
+      // Storniert die Orga: gleiche Frist wie beim Selbststornieren (festgehalten); sonst gilt sie nicht mehr
+      const free = st === 'cancelled' ? cancelFreeNow(cancelPolicy(await loadRegSettings(env, con), con), now) : null;
+      stmts.push(env.DB.prepare('UPDATE registrations SET status = ?, status_ms = ?, updated_ms = ?, cancel_free = ? WHERE id = ?').bind(st, now, now, free, reg.id));
+      if (st !== 'confirmed') stmts.push(env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE registration_id = ?').bind(reg.id)); // Zimmer werden frei
+      if (st === 'cancelled') stmts.push(...revokeAccessStmts(env, reg.id)); // Pinnwand-Zugang dieser Con endet, das Konto bleibt
+      if (st === 'confirmed') {
+        // Hinweis, wenn die Plätze laut Belegung überschritten werden – die Orga darf das bewusst
+        warnings.push(...await capacityWarnings(env, con, [reg.id]));
+      }
     }
+    if (b.orgaNote !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET orga_note = ? WHERE id = ?').bind(multiline(b.orgaNote, 2000), reg.id));
+    if (b.helper !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET helper = ?, amount_override = ?, updated_ms = ? WHERE id = ?').bind(b.helper ? 1 : 0, b.helper ? 0 : null, now, reg.id)); // Helfer: kostenlos
+    else if (b.amountOverride !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(b.amountOverride === null || b.amountOverride === '' ? null : cents(b.amountOverride, 'Betrag'), reg.id));
+    if (b.paid !== undefined) {
+      const amt = b.paidAmount === undefined || b.paidAmount === null || b.paidAmount === '' ? null : cents(b.paidAmount, 'Bezahlter Betrag');
+      // Ohne genannten Betrag: der schon gespeicherte, sonst der jetzige Betrag („settle“ = Nachzahlung erhalten: jetziger Betrag)
+      stmts.push(b.paid ? env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = COALESCE(?, ' + (b.settle === true ? '' : 'paid_amount, ') + 'amount_override, amount) WHERE id = ?').bind(reg.paid_ms || now, amt, reg.id)
+        : env.DB.prepare('UPDATE registrations SET paid_ms = NULL, paid_amount = NULL WHERE id = ?').bind(reg.id));
+    }
+    // Rückzahlung nach Stornierung vermerken (überweisen muss die Orga selbst)
+    if (b.refunded !== undefined) {
+      if (b.refunded && (b.status ?? reg.status) !== 'cancelled') fail(400, 'Eine Rückzahlung gibt es nur bei stornierten Anmeldungen.');
+      const amt = b.refundAmount === undefined || b.refundAmount === null || b.refundAmount === '' ? null : cents(b.refundAmount, 'Zurückgezahlter Betrag');
+      stmts.push(b.refunded ? env.DB.prepare('UPDATE registrations SET refund_ms = ?, refund_amount = ?, updated_ms = ? WHERE id = ?').bind(reg.refund_ms || now, amt, now, reg.id)
+        : env.DB.prepare('UPDATE registrations SET refund_ms = NULL, refund_amount = NULL, updated_ms = ? WHERE id = ?').bind(now, reg.id));
+    }
+    if (!stmts.length) fail(400, 'Nichts zu ändern.');
+    await env.DB.batch([...guard, ...stmts]);
+    return { reg, warnings };
+  });
+  let mailed: boolean | null = null;
+  if (b.status === 'confirmed' && reg.status !== 'confirmed' && b.notify !== false) {
+    const current = await regRow(env, con, reg.id);
+    if (current.status === 'confirmed') mailed = await promotedMail(env, con, current, new URL(req.url).origin, reg.status);
   }
-  if (b.orgaNote !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET orga_note = ? WHERE id = ?').bind(multiline(b.orgaNote, 2000), reg.id));
-  if (b.helper !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET helper = ?, amount_override = ?, updated_ms = ? WHERE id = ?').bind(b.helper ? 1 : 0, b.helper ? 0 : null, now, reg.id)); // Helfer: kostenlos
-  else if (b.amountOverride !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(b.amountOverride === null || b.amountOverride === '' ? null : cents(b.amountOverride, 'Betrag'), reg.id));
-  if (b.paid !== undefined) {
-    const amt = b.paidAmount === undefined || b.paidAmount === null || b.paidAmount === '' ? null : cents(b.paidAmount, 'Bezahlter Betrag');
-    // Ohne genannten Betrag: der schon gespeicherte, sonst der jetzige Betrag („settle“ = Nachzahlung erhalten: jetziger Betrag)
-    stmts.push(b.paid ? env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = COALESCE(?, ' + (b.settle === true ? '' : 'paid_amount, ') + 'amount_override, amount) WHERE id = ?').bind(reg.paid_ms || now, amt, reg.id)
-      : env.DB.prepare('UPDATE registrations SET paid_ms = NULL, paid_amount = NULL WHERE id = ?').bind(reg.id));
-  }
-  // Rückzahlung nach Stornierung vermerken (überweisen muss die Orga selbst)
-  if (b.refunded !== undefined) {
-    if (b.refunded && (reg.status !== 'cancelled' && b.status !== 'cancelled')) fail(400, 'Eine Rückzahlung gibt es nur bei stornierten Anmeldungen.');
-    const amt = b.refundAmount === undefined || b.refundAmount === null || b.refundAmount === '' ? null : cents(b.refundAmount, 'Zurückgezahlter Betrag');
-    stmts.push(b.refunded ? env.DB.prepare('UPDATE registrations SET refund_ms = ?, refund_amount = ?, updated_ms = ? WHERE id = ?').bind(reg.refund_ms || now, amt, now, reg.id)
-      : env.DB.prepare('UPDATE registrations SET refund_ms = NULL, refund_amount = NULL, updated_ms = ? WHERE id = ?').bind(now, reg.id));
-  }
-  if (!stmts.length) fail(400, 'Nichts zu ändern.');
-  await env.DB.batch(stmts);
-  if (b.status === 'confirmed' && reg.status !== 'confirmed' && b.notify !== false) mailed = await promotedMail(env, con, reg, new URL(req.url).origin);
   if (b.status === 'cancelled' && reg.status !== 'cancelled') await reauthLive(env, [con.id]); // Zugang endet: Live neu prüfen
   await kickAccess(env, new URL(req.url).origin); // bestätigt + bezahlt → Zugangs-Mail
   return json({ ok: true, warnings, mailed });
@@ -182,9 +209,16 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
 /** Spam oder Testeintrag endgültig entfernen. */
 export async function regDelete(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
-  const reg = await regRow(env, con, id);
-  if (String((await readBody(req)).confirm ?? '') !== String(reg.ref_no)) fail(400, 'Zum Löschen bitte die Nummer der Anmeldung bestätigen.');
-  await env.DB.batch([...revokeAccessStmts(env, reg.id), deleteCookStmt(env, con.id, reg.id), env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id), env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id)]);
+  const confirm = String((await readBody(req)).confirm ?? '');
+  await guarded(env, con.id, BUSY, async guard => {
+    const reg = await regRow(env, con, id);
+    if (confirm !== String(reg.ref_no)) fail(400, 'Zum Löschen bitte die Nummer der Anmeldung bestätigen.');
+    await env.DB.batch([
+      ...guard, keepPaymentsStmt(env, con.id, reg.id), ...revokeAccessStmts(env, reg.id), deleteCookStmt(env, con.id, reg.id),
+      env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
+      env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id),
+    ]);
+  });
   await reauthLive(env, [con.id]);
   return json({ ok: true });
 }
@@ -197,22 +231,25 @@ async function perRow(env: Env, con: ConRow, id: string) {
 /** Zimmer zuweisen (oder mit null freigeben). Nur bestätigte Übernachtungsgäste; ein Zimmer hat so viele Plätze wie Betten. */
 export async function assignRoom(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
-  const p = await perRow(env, con, id), b = await readBody(req), room = b.lodgingId ? String(b.lodgingId) : null;
-  if (room) {
-    if (p.status !== 'confirmed') fail(409, 'Zimmer gibt es nur für bestätigte Anmeldungen.');
-    if (p.stay !== 'night') fail(409, 'Tagesgäste bekommen kein Zimmer.');
-    const r = await env.DB.prepare('SELECT l.id, l.label, l.type_id, COALESCE(l.beds, t.max_beds, t.beds) AS beds, MIN(t.beds, COALESCE(l.beds, t.max_beds, t.beds)) AS std, t.name FROM lodgings l JOIN lodging_types t ON t.id = l.type_id WHERE l.id = ? AND l.con_id = ?').bind(room, con.id)
-      .first<{ id: string; label: string; type_id: string; beds: number; std: number; name: string }>() || fail(404, 'Dieses Zimmer gibt es nicht mehr.');
-    const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.lodging_id = ? AND g.status != 'cancelled' AND p.id != ?`)
-      .bind(room, p.id).first<{ n: number }>();
-    if ((n?.n || 0) >= r!.beds) fail(409, 'Zimmer „' + r!.label + '“ ist schon voll (' + r!.beds + (r!.beds === 1 ? ' Bett' : ' Betten') + ').');
-    const warn = p.lodging_type_id && p.lodging_type_id !== r!.type_id ? ['Gebucht war eine andere Zimmerart – der Betrag ändert sich dadurch nicht.'] : [];
-    if ((n?.n || 0) + 1 > r!.std) warn.push('„' + r!.label + '“ ist jetzt mit ' + ((n?.n || 0) + 1) + ' belegt – mehr als die übliche Belegung (' + r!.std + ').');
-    await env.DB.prepare('UPDATE registrants SET lodging_id = ? WHERE id = ?').bind(room, p.id).run();
-    return json({ ok: true, warnings: warn });
-  }
-  await env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE id = ?').bind(p.id).run();
-  return json({ ok: true, warnings: [] });
+  const b = await readBody(req);
+  return guarded(env, con.id, BUSY, async guard => {
+    const p = await perRow(env, con, id), room = b.lodgingId ? String(b.lodgingId) : null;
+    if (room) {
+      if (p.status !== 'confirmed') fail(409, 'Zimmer gibt es nur für bestätigte Anmeldungen.');
+      if (p.stay !== 'night') fail(409, 'Tagesgäste bekommen kein Zimmer.');
+      const r = await env.DB.prepare('SELECT l.id, l.label, l.type_id, COALESCE(l.beds, t.max_beds, t.beds) AS beds, MIN(t.beds, COALESCE(l.beds, t.max_beds, t.beds)) AS std, t.name FROM lodgings l JOIN lodging_types t ON t.id = l.type_id WHERE l.id = ? AND l.con_id = ?').bind(room, con.id)
+        .first<{ id: string; label: string; type_id: string; beds: number; std: number; name: string }>() || fail(404, 'Dieses Zimmer gibt es nicht mehr.');
+      const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.lodging_id = ? AND g.status != 'cancelled' AND p.id != ?`)
+        .bind(room, p.id).first<{ n: number }>();
+      if ((n?.n || 0) >= r!.beds) fail(409, 'Zimmer „' + r!.label + '“ ist schon voll (' + r!.beds + (r!.beds === 1 ? ' Bett' : ' Betten') + ').');
+      const warn = p.lodging_type_id && p.lodging_type_id !== r!.type_id ? ['Gebucht war eine andere Zimmerart – der Betrag ändert sich dadurch nicht.'] : [];
+      if ((n?.n || 0) + 1 > r!.std) warn.push('„' + r!.label + '“ ist jetzt mit ' + ((n?.n || 0) + 1) + ' belegt – mehr als die übliche Belegung (' + r!.std + ').');
+      await env.DB.batch([...guard, env.DB.prepare('UPDATE registrants SET lodging_id = ? WHERE id = ?').bind(room, p.id)]);
+      return json({ ok: true, warnings: warn });
+    }
+    await env.DB.batch([...guard, env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE id = ?').bind(p.id)]);
+    return json({ ok: true, warnings: [] });
+  });
 }
 
 /**
@@ -226,8 +263,8 @@ export async function capacityWarnings(env: Env, con: ConRow, regIds: string[]):
   const { results: types } = await env.DB.prepare(`SELECT t.id, t.name, (SELECT COALESCE(SUM(MIN(t.beds, COALESCE(l.beds, t.max_beds, t.beds))), 0) FROM lodgings l WHERE l.type_id = t.id) AS cap
       FROM lodging_types t WHERE t.con_id = ?`).bind(con.id).all<{ id: string; name: string; cap: number }>();
   const nights = pers.filter(p => p.stay === 'night');
-  if (s.roomChoice === false) { const cap = types.reduce((a, t) => a + t.cap, 0); if (nights.length > cap) w.push('Übernachtung ist damit überbucht (' + nights.length + ' von ' + cap + ' Plätzen laut Belegung).'); }
-  else for (const t of types) { const n = nights.filter(p => p.t === t.id).length; if (n > t.cap) w.push('„' + t.name + '“ ist damit überbucht (' + n + ' von ' + t.cap + ' Plätzen laut Belegung).'); }
+  if (s.roomChoice === false || nights.some(p => !p.t)) { const cap = types.reduce((a, t) => a + t.cap, 0); if (nights.length > cap) w.push('Übernachtung ist damit überbucht (' + nights.length + ' von ' + cap + ' Plätzen laut Belegung).'); }
+  if (s.roomChoice !== false) for (const t of types) { const n = nights.filter(p => p.t === t.id).length; if (n > t.cap) w.push('„' + t.name + '“ ist damit überbucht (' + n + ' von ' + t.cap + ' Plätzen laut Belegung).'); }
   if (s.maxDayGuests !== null) {
     const by = new Map<string, number>();
     for (const p of pers) if (p.stay === 'day') for (const d of JSON.parse(p.days || '[]') as string[]) by.set(d, (by.get(d) || 0) + 1);
@@ -383,21 +420,23 @@ export async function roomApply(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req), items = Array.isArray(b.assignments) ? b.assignments as Record<string, unknown>[] : [];
   if (!items.length) fail(400, 'Nichts zu übernehmen.');
   if (items.length > 1000) fail(400, 'Zu viele auf einmal.');
-  const d = await loadAll(env, con), status = new Map(d.regs.map(r => [r.id, r.status]));
-  const byId = new Map(d.pers.map(p => [p.id, p])), rooms = new Map(d.rooms.map(r => [r.id, r]));
-  const next = new Map(d.pers.filter(p => status.get(p.registration_id) !== 'cancelled').map(p => [p.id, p.lodging_id]));
-  for (const it of items) {
-    const p = byId.get(String(it.personId ?? '')), room = it.lodgingId ? String(it.lodgingId) : null;
-    if (!p || status.get(p.registration_id) !== 'confirmed' || p.stay !== 'night') fail(409, 'Eine Person ist nicht (mehr) bestätigt oder kein Übernachtungsgast – bitte neu laden.');
-    if (room && !rooms.has(room)) fail(404, 'Ein Zimmer gibt es nicht mehr – bitte neu laden.');
-    next.set(p!.id, room);
-  }
-  const count = new Map<string, number>();
-  for (const r of next.values()) if (r) count.set(r, (count.get(r) || 0) + 1);
-  for (const [r, n] of count) { const x = rooms.get(r)!; if (n > x.max_beds) fail(409, 'Zimmer „' + x.label + '“ hätte ' + n + ' Personen, aber nur ' + x.max_beds + (x.max_beds === 1 ? ' Bett' : ' Betten') + '.'); }
-  const above = [...count].filter(([r, n]) => n > rooms.get(r)!.beds).map(([r, n]) => rooms.get(r)!.label + ' (' + n + ' statt ' + rooms.get(r)!.beds + ')');
-  await env.DB.batch(items.map(it => env.DB.prepare('UPDATE registrants SET lodging_id = ? WHERE id = ? AND con_id = ?').bind(it.lodgingId ? String(it.lodgingId) : null, String(it.personId), con.id)));
-  return json({ ok: true, changed: items.length, warnings: above.length ? ['Über der üblichen Belegung: ' + above.join(', ') + '.'] : [] });
+  return guarded(env, con.id, BUSY, async guard => {
+    const d = await loadAll(env, con), status = new Map(d.regs.map(r => [r.id, r.status]));
+    const byId = new Map(d.pers.map(p => [p.id, p])), rooms = new Map(d.rooms.map(r => [r.id, r]));
+    const next = new Map(d.pers.filter(p => status.get(p.registration_id) !== 'cancelled').map(p => [p.id, p.lodging_id]));
+    for (const it of items) {
+      const p = byId.get(String(it.personId ?? '')), room = it.lodgingId ? String(it.lodgingId) : null;
+      if (!p || status.get(p.registration_id) !== 'confirmed' || p.stay !== 'night') fail(409, 'Eine Person ist nicht (mehr) bestätigt oder kein Übernachtungsgast – bitte neu laden.');
+      if (room && !rooms.has(room)) fail(404, 'Ein Zimmer gibt es nicht mehr – bitte neu laden.');
+      next.set(p!.id, room);
+    }
+    const count = new Map<string, number>();
+    for (const r of next.values()) if (r) count.set(r, (count.get(r) || 0) + 1);
+    for (const [r, n] of count) { const x = rooms.get(r)!; if (n > x.max_beds) fail(409, 'Zimmer „' + x.label + '“ hätte ' + n + ' Personen, aber nur ' + x.max_beds + (x.max_beds === 1 ? ' Bett' : ' Betten') + '.'); }
+    const above = [...count].filter(([r, n]) => n > rooms.get(r)!.beds).map(([r, n]) => rooms.get(r)!.label + ' (' + n + ' statt ' + rooms.get(r)!.beds + ')');
+    await env.DB.batch([...guard, ...items.map(it => env.DB.prepare('UPDATE registrants SET lodging_id = ? WHERE id = ? AND con_id = ?').bind(it.lodgingId ? String(it.lodgingId) : null, String(it.personId), con.id))]);
+    return json({ ok: true, changed: items.length, warnings: above.length ? ['Über der üblichen Belegung: ' + above.join(', ') + '.'] : [] });
+  });
 }
 
 /** Vor Ort: angekommen ja/nein. */
@@ -457,9 +496,12 @@ export async function personFacts(req: Request, env: Env, con: ConRow, id: strin
 }
 export async function checkIn(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
-  const p = await perRow(env, con, id), on = (await readBody(req)).in !== false;
-  await env.DB.prepare('UPDATE registrants SET checked_in_ms = ? WHERE id = ?').bind(on ? (p.checked_in_ms || Date.now()) : null, p.id).run();
-  return json({ ok: true });
+  const b = await readBody(req);
+  return guarded(env, con.id, BUSY, async guard => {
+    const p = await perRow(env, con, id), on = b.in !== false;
+    await env.DB.batch([...guard, env.DB.prepare('UPDATE registrants SET checked_in_ms = ? WHERE id = ?').bind(on ? (p.checked_in_ms || Date.now()) : null, p.id)]);
+    return json({ ok: true });
+  });
 }
 
 /* ---------- Küche: Essen je Tag und Mahlzeit ---------- */

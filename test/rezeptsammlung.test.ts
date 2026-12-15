@@ -1,8 +1,9 @@
 import { exports } from 'cloudflare:workers';
 import { beforeAll, expect, it } from 'vitest';
 
-const call = async (path: string, body?: unknown, o: { token?: string } = {}) => {
+const call = async (path: string, body?: unknown, o: { token?: string; lang?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.' + (10 + Math.floor(Math.random() * 200)) };
+  if (o.lang) headers.cookie = 'cv_lang=' + o.lang;
   if (o.token) headers.authorization = 'Bearer ' + o.token;
   const r = await (exports as any).default.fetch('https://example.com/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: r.status, data: (await r.json()) as any };
@@ -25,6 +26,20 @@ it('Rezeptsammlung: Vorlagen mit Allergenen, ändern, ausblenden, wiederherstell
   expect(L.allergens).toHaveLength(14);
   expect(L.guide.length).toBeGreaterThan(5);
   expect(L.recipes.filter((r: any) => r.diet === 'vegan')).toHaveLength(7);
+  const english = async () => (await call(C + 'orga/rezeptsammlung', undefined, { ...T, lang: 'en' })).data;
+  const en = await english();
+  expect(en.guide[0].title).toBe('Before you start');
+  expect(en.recipes).toHaveLength(20);
+  for (const de of L.recipes) {
+    const translated = en.recipes.find((r: any) => r.id === de.id);
+    expect(translated.steps).not.toEqual(de.steps);
+    expect(translated.items.map((i: any) => ({ ...i, name: '' }))).toEqual(de.items.map((i: any) => ({ ...i, name: '' })));
+    expect(translated.allergens).toEqual(de.allergens);
+    expect(translated.maybe).toEqual(de.maybe);
+  }
+  const tray = en.recipes.find((r: any) => r.id === 'ofengemuese-feta');
+  expect(tray.title).toBe('Roasted vegetables with potatoes and feta');
+  expect(tray.items.map((i: any) => i.name)).toContain('Olive oil');
   const carb = L.recipes.find((r: any) => r.id === 'spaghetti-carbonara');
   expect(carb).toMatchObject({ builtin: true, modified: false, base: 4, allergens: ['Gluten', 'Ei', 'Milch'] });
   // Allergen-Tabelle ergänzt die Vorlage: Gemüsebrühe → Sellerie möglich
@@ -34,6 +49,7 @@ it('Rezeptsammlung: Vorlagen mit Allergenen, ändern, ausblenden, wiederherstell
   expect((await call(C + 'orga/rezeptsammlung/speichern', changed, T)).data.ok).toBe(true);
   L = await lib();
   expect(L.recipes.find((r: any) => r.id === 'spaghetti-carbonara')).toMatchObject({ title: 'Carbonara (Con-Art)', modified: true });
+  expect((await english()).recipes.find((r: any) => r.id === carb.id).title).toBe(changed.title);
   await call(C + 'orga/rezeptsammlung/zuruecksetzen', { id: 'spaghetti-carbonara' }, T);
   expect((await lib()).recipes.find((r: any) => r.id === 'spaghetti-carbonara')).toMatchObject({ title: 'Spaghetti Carbonara', modified: false });
   // Vorlage ausblenden und wieder einblenden

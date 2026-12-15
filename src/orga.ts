@@ -196,7 +196,7 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   if (b.stamp !== undefined && b.stamp !== conFormStamp(con)) {
     throw new ApiError(409, 'Die Einstellungen der Con wurden inzwischen geändert (von jemand anderem oder auf einem anderen Gerät). Bitte die Seite neu laden und die Änderung noch einmal machen.', { stale: true });
   }
-  const c = conInput({ ...b, slug: con.slug });
+  const c = conInput({ ...b, slug: con.slug }, con.time_zone);
   let tablesFrom = String(b.tablesFrom ?? '').trim();
   if (tablesFrom) {
     const m = tablesFrom.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/);

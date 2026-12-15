@@ -10,7 +10,7 @@ import { isDeleteWord } from './rules';
 import { whenText } from './tz';
 
 /** Alle bezahlten Anmeldungen einer Con festhalten (vor dem Löschen; schon festgehaltene bleiben, wie sie sind). */
-export const keepPaymentsStmt = (env: Env, conId: string) => env.DB.prepare(
+export const keepPaymentsStmt = (env: Env, conId: string, registrationId: string | null = null) => env.DB.prepare(
   `INSERT INTO payment_records (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms)
    SELECT g.id, c.id, c.name,
      COALESCE(NULLIF(json_extract(rs.data, '$.refPrefix'), '') || '-', '') || printf('%04d', g.ref_no),
@@ -18,8 +18,8 @@ export const keepPaymentsStmt = (env: Env, conId: string) => env.DB.prepare(
      COALESCE(g.paid_amount, g.amount_override, g.amount), g.paid_ms, g.refund_ms, g.refund_amount, ?2
    FROM registrations g JOIN cons c ON c.id = g.con_id LEFT JOIN reg_settings rs ON rs.con_id = c.id
      LEFT JOIN registrants p ON p.registration_id = g.id AND p.sort = 0
-   WHERE g.con_id = ?1 AND g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0
-   ON CONFLICT(id) DO NOTHING`).bind(conId, Date.now());
+   WHERE g.con_id = ?1 AND (?3 IS NULL OR g.id = ?3) AND g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0
+   ON CONFLICT(id) DO NOTHING`).bind(conId, Date.now(), registrationId);
 
 /** Admin: aufbewahrte Zahlungen je Con (auch von Cons, die es nicht mehr gibt). */
 export async function paymentGroups(env: Env) {

@@ -6,7 +6,7 @@ export const DIET = { fleisch: { ic: '🥩', t: 'mit Fleisch' }, vegetarisch: { 
 export function scaleNote(note, base, n) {
   if (!note || !base || !n || n === base) return note || '';
   const f = x => String(Math.max(1, Math.round(Number(String(x).replace(',', '.')) * n / base)));
-  return note.replace(/(ergibt\s+(?:ca\.\s*|etwa\s+|rund\s+|circa\s+)?)(\d+(?:[.,]\d+)?)(?:(\s*[–-]\s*)(\d+(?:[.,]\d+)?))?/giu,
+  return note.replace(/(ergibt\s+(?:ca\.\s*|etwa\s+|rund\s+|circa\s+)?|makes\s+(?:approx\.\s*|about\s+)?)(\d+(?:[.,]\d+)?)(?:(\s*[–-]\s*)(\d+(?:[.,]\d+)?))?/giu,
     (_, pre, a, dash, b) => pre + f(a) + (b ? dash + f(b) : ''));
 }
 export const ALLERGEN_NOTE = T('Allergene sind aus den Zutaten abgeleitet – bei Fertigprodukten (Brühe, Gewürzmischungen, Würstchen, Brot …) immer die Packung prüfen.');
