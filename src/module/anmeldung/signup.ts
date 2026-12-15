@@ -288,7 +288,7 @@ const costOf = (s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]
   const lines = persons.map(p => personCost(s, types, p));
   return { lines, total: lines.flat().reduce((a, l) => a + l.sum, 0) };
 };
-const refText = (s: RegSettings, n: number) => (s.refPrefix ? s.refPrefix + '-' : '') + String(n).padStart(4, '0');
+export const refText = (s: RegSettings, n: number) => (s.refPrefix ? s.refPrefix + '-' : '') + String(n).padStart(4, '0');
 const DIET: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
 const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 
@@ -659,4 +659,17 @@ export async function boardAccess(req: Request, env: Env, con: ConRow) {
   }
   await env.DB.prepare('UPDATE registrants SET person_id = ? WHERE id = ?').bind(res.person.id, r.id).run();
   return json({ token: res.token, person: res.person, created: res.created, claimed: !!res.claimed });
+}
+
+/** Für Rechnungen: die Kostenzeilen einer Anmeldung je Person (wie auf der Anmeldeseite) und was sonst zur Rechnung gehört. */
+export async function registrationForInvoice(env: Env, con: ConRow, regId: string) {
+  const reg = await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<RegRow>();
+  if (!reg) return null;
+  const [s, types, rows] = await Promise.all([loadRegSettings(env, con), typesOf(env, con),
+    env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
+  const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), c = costOf(s, tmap, persons);
+  const amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount;
+  return { reg, ref: refText(s, reg.ref_no), amount, linesTotal: c.total, exact: reg.amount_override === null && c.total === amount,
+    persons: persons.map((p, i) => ({ name: (p.firstName + ' ' + p.lastName).trim(), lines: c.lines[i] })),
+    firstPerson: rows.results[0] ? { name: (rows.results[0].first_name + ' ' + rows.results[0].last_name).trim() } : { name: '' } };
 }

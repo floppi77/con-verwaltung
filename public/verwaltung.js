@@ -4,6 +4,7 @@
 import { pinSections } from './verwaltung-pinnwand.js';
 import { nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
+import { rechnungSection } from './verwaltung-rechnung.js';
 import { historieSection } from './verwaltung-historie.js';
 import { moduleSection } from './verwaltung-module.js';
 import { englishTemplate, forgetTemplates, placeholderPicker, problems, textEditor, varInfo } from './textbausteine.js';
@@ -357,6 +358,7 @@ SECTIONS.push(...PIN.sections);
 SECTIONS.push(moduleSection({ el, api, toast, help, render: () => render(),
   reload: async () => { const d = await api('orga/anmeldung'); data.modules = d.modules; syncBoardLink(); } }));
 SECTIONS.push(historieSection({ el, api, toast, help, render: () => render() }));
+SECTIONS.push(rechnungSection({ el, api, toast, help, field, render: () => render(), apiBase: API, token: () => token() }));
 function setHeader(c) {
   document.title = tf('{*} · Verwaltung', c.name); $('con-name').textContent = c.name;
   const t = c.theme || (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen';
@@ -373,7 +375,7 @@ const SECTION_MODULES = {
   anmeldungen: ['anmeldung'], ankunft: ['anmeldung'], export: ['anmeldung'], zimmerplan: ['zimmer'], einladungen: ['einladungen'], rundmail: ['rundmail'],
   essensplan: ['essen'], kueche: ['essen'], kochen: ['selbstversorger'], rezepte: ['rezepte'], essensabfragen: ['essen', 'pinnwand'],
   raeume: ['pinnwand'], schnellauswahl: ['schnellauswahl'], programm: ['programm'], personen: ['pinnwand'], infos: ['pinnwand'], druck: ['pinnwand'],
-  konten: ['konten'], protokoll: ['protokoll'], historie: ['protokoll'],
+  konten: ['konten'], protokoll: ['protokoll'], historie: ['protokoll'], rechnung: ['rechnung', 'anmeldung'],
 };
 const shown = s => (SECTION_MODULES[s.id] || []).every(m => mods()[m]);
 /** Modul „Preise & Zahlung“ an? Aus: kostenlose Con – ohne Preise, Tarife, Zahlungsinfo, Stornoregel und „bezahlt“. */

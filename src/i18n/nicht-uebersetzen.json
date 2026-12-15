@@ -237,5 +237,6 @@
   "[data-k=nick]",
   "input[type=radio]",
   "[role=radiogroup]",
-  "Failed to fetch"
+  "Failed to fetch",
+  "RE-{JJJJ}-"
 ]

@@ -1,0 +1,201 @@
+/**
+ * Modul „Rechnungen“: ordentliche Rechnungen als PDF (deutsch, englisch für Großbritannien oder USA).
+ *  - Aussteller (Verein/Firma) gilt für die ganze Instanz (settings 'rechnung_aussteller'), Steuer, Ausführung und Texte je Con (cons.settings.rechnung).
+ *  - Jede Rechnung ist ein unveränderlicher Schnappschuss in `invoices`; Korrektur nur per Stornorechnung. Die Nummer wird
+ *    in derselben Abfolge vergeben wie die Rechnung angelegt wird (fortlaufend je Jahr, keine Lücken, keine Doppelten).
+ *  - Rechnungen bleiben beim Löschen von Anmeldungen, „Daten nach der Con“ und beim Löschen einer Con erhalten.
+ * Keine Steuerberatung: Die Angaben (Steuerart, Hinweistexte) prüft der Aussteller selbst.
+ */
+import type { Env } from '../../env';
+import { ApiError, json, readBody } from '../../http';
+import { type ConRow, orgaOf, requireOrga } from '../../con';
+import { line, multiline } from '../../rules';
+import { datePlus, zonedParts } from '../../tz';
+import { note } from '../protokoll/protokoll';
+import { refText, registrationForInvoice } from '../anmeldung/signup';
+import { loadRegSettings } from '../anmeldung/registration';
+import { type InvLine, type Issuer, type Recipient, type Snapshot, type Variant, VARIANTS, renderInvoice } from './layout';
+
+/* ---------- Einstellungen ---------- */
+const ISSUER_KEY = 'rechnung_aussteller';
+export interface IssuerCfg extends Issuer { numberPrefix: string }
+const EMPTY_ISSUER: IssuerCfg = { name: '', address: '', email: '', phone: '', website: '', taxNo: '', vatId: '', bank: '', iban: '', bic: '', footer: '', numberPrefix: 'RE-{JJJJ}-' };
+export interface InvoiceCfg { variant: Variant; taxMode: 'none' | 'rate'; taxRate: number; taxNote: string; dueDays: number; intro: string; outro: string }
+const DEFAULT_CFG: InvoiceCfg = { variant: 'de', taxMode: 'none', taxRate: 19, taxNote: '', dueDays: 14, intro: '', outro: '' };
+const INTRO: Record<Variant, string> = {
+  de: 'vielen Dank für Ihre Anmeldung. Wir stellen Ihnen die Teilnahme wie folgt in Rechnung:',
+  'en-GB': 'Thank you for registering. We are invoicing your participation as follows:',
+  'en-US': 'Thank you for registering. We are invoicing your participation as follows:' };
+
+export async function loadIssuer(env: Env): Promise<IssuerCfg> {
+  const r = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(ISSUER_KEY).first<{ value: string }>();
+  try { return { ...EMPTY_ISSUER, ...(JSON.parse(r?.value || '{}')) }; } catch { return { ...EMPTY_ISSUER }; }
+}
+export function cfgOf(con: Pick<ConRow, 'settings'>): InvoiceCfg {
+  let r: Partial<InvoiceCfg> = {};
+  try { r = JSON.parse(con.settings || '{}').rechnung || {}; } catch { /* Standard */ }
+  return { ...DEFAULT_CFG, ...r, variant: VARIANTS.includes(r.variant as Variant) ? r.variant as Variant : 'de' };
+}
+const issuerReady = (i: IssuerCfg) => !!(i.name.trim() && i.address.trim());
+
+/** IBAN prüfen (Länge und Prüfziffer, Modulo 97). Leer ist erlaubt. */
+export function cleanIban(v: unknown): string {
+  const t = String(v ?? '').replace(/\s+/g, '').toUpperCase();
+  if (!t) return '';
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(t)) throw new ApiError(400, 'Die IBAN sieht nicht richtig aus (Länderkennung, 2 Prüfziffern, bis zu 30 Stellen).');
+  const n = (t.slice(4) + t.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55));
+  let rest = 0; for (const ch of n) rest = (rest * 10 + Number(ch)) % 97;
+  if (rest !== 1) throw new ApiError(400, 'Die Prüfziffer der IBAN stimmt nicht – bitte noch einmal prüfen.');
+  return t.replace(/(.{4})/g, '$1 ').trim();
+}
+const oneLine = (v: unknown, max: number, label: string) => line(v, max, label, false);
+
+/* ---------- Übersicht und Einstellungen ---------- */
+interface InvRow { id: string; con_id: string; con_name: string; registration_id: string | null; number: string; year: number; seq: number; kind: string; cancels_id: string | null; cancelled_by: string | null;
+  variant: Variant; issued_ms: number; total: number; recipient: string; data: string; sent_ms: number | null; sent_to: string | null; created_ms: number }
+const summary = (r: InvRow) => ({ id: r.id, number: r.number, kind: r.kind, registrationId: r.registration_id, issuedMs: r.issued_ms, total: r.total, recipient: r.recipient, variant: r.variant,
+  cancelsId: r.cancels_id, cancelledBy: r.cancelled_by, sentMs: r.sent_ms, sentTo: r.sent_to });
+
+export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
+  const who = await requireOrga(req, env, con), issuer = await loadIssuer(env), cfg = cfgOf(con);
+  const { results } = await env.DB.prepare('SELECT * FROM invoices WHERE con_id = ? ORDER BY issued_ms DESC, seq DESC LIMIT 2000').bind(con.id).all<InvRow>();
+  // Zugesagte Anmeldungen mit Betrag, für die es noch keine gültige Rechnung gibt (Vorschlag für den Empfänger: erste Person)
+  const cand = await env.DB.prepare(`SELECT r.id, r.ref_no, r.email, COALESCE(r.amount_override, r.amount) AS amount,
+      (SELECT trim(p.first_name || ' ' || p.last_name) FROM registrants p WHERE p.registration_id = r.id ORDER BY p.sort LIMIT 1) AS name
+    FROM registrations r WHERE r.con_id = ? AND r.status = 'confirmed' AND COALESCE(r.amount_override, r.amount) > 0
+      AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.registration_id = r.id AND i.kind = 'invoice' AND i.cancelled_by IS NULL)
+    ORDER BY r.ref_no LIMIT 2000`).bind(con.id).all<{ id: string; ref_no: number; email: string; amount: number; name: string }>();
+  const regs = await loadRegSettings(env, con);
+  return json({ canEdit: who.admin, issuer, cfg, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(summary),
+    candidates: regs.payment === false ? [] : cand.results.map(c => ({ id: c.id, ref: refText(regs, c.ref_no), email: c.email, amount: c.amount, name: c.name || '' })) });
+}
+
+export async function rechnungSaveIssuer(req: Request, env: Env, con: ConRow) {
+  if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Die Angaben zum Rechnungsaussteller ändert nur ein Admin.');
+  const b = await readBody(req);
+  const next: IssuerCfg = { name: line(b.name, 120, 'den Namen des Ausstellers'), address: multiline(b.address, 300), email: oneLine(b.email, 120, 'die E-Mail-Adresse'), phone: oneLine(b.phone, 40, 'die Telefonnummer'),
+    website: oneLine(b.website, 120, 'die Webseite'), taxNo: oneLine(b.taxNo, 40, 'die Steuernummer'), vatId: oneLine(b.vatId, 30, 'die USt-IdNr.'), bank: oneLine(b.bank, 80, 'die Bank'),
+    iban: cleanIban(b.iban), bic: oneLine(b.bic, 15, 'den BIC').toUpperCase(), footer: oneLine(b.footer, 160, 'die Fußzeile'), numberPrefix: String(b.numberPrefix ?? EMPTY_ISSUER.numberPrefix).trim() };
+  if (!next.address.trim()) throw new ApiError(400, 'Bitte die Anschrift des Ausstellers eintragen.');
+  if (!/^[A-Za-z0-9\-_/{}ÄÖÜäöü]{0,20}$/.test(next.numberPrefix)) throw new ApiError(400, 'Die Vorsilbe der Rechnungsnummer darf nur Buchstaben, Ziffern, - _ / und {JJJJ} enthalten (höchstens 20 Zeichen).');
+  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(ISSUER_KEY, JSON.stringify(next)).run();
+  note(env, 'Rechnungsaussteller geändert');
+  return json({ ok: true, issuer: next, ready: issuerReady(next) });
+}
+
+export async function rechnungSaveCfg(req: Request, env: Env, con: ConRow) {
+  if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Die Rechnungs-Einstellungen ändert nur ein Admin.');
+  const b = await readBody(req);
+  const variant = VARIANTS.includes(b.variant as Variant) ? b.variant as Variant : 'de';
+  const rate = Number(b.taxRate);
+  if (b.taxMode === 'rate' && !(rate > 0 && rate < 100)) throw new ApiError(400, 'Bitte einen Steuersatz zwischen 0 und 100 % eintragen.');
+  const dueDays = Number(b.dueDays ?? 14);
+  if (!Number.isInteger(dueDays) || dueDays < 0 || dueDays > 365) throw new ApiError(400, 'Die Zahlungsfrist liegt zwischen 0 und 365 Tagen.');
+  const next: InvoiceCfg = { variant, taxMode: b.taxMode === 'rate' ? 'rate' : 'none', taxRate: b.taxMode === 'rate' ? Math.round(rate * 100) / 100 : DEFAULT_CFG.taxRate, taxNote: multiline(b.taxNote, 400), dueDays,
+    intro: multiline(b.intro, 600), outro: multiline(b.outro, 600) };
+  let s: Record<string, unknown> = {};
+  try { s = JSON.parse(con.settings || '{}'); } catch { /* leer */ }
+  s.rechnung = next;
+  await env.DB.prepare('UPDATE cons SET settings = ?, rev = rev + 1 WHERE id = ?').bind(JSON.stringify(s), con.id).run();
+  note(env, 'Rechnungs-Einstellungen geändert');
+  return json({ ok: true, cfg: next });
+}
+
+/* ---------- Rechnung aufbauen ---------- */
+const LABEL_EN: Record<string, string> = { 'Übernachtung': 'Overnight stay', 'Tagesgast': 'Day guest' };
+/** Zeile der Kostenübersicht („Haupthaus inkl. Verpflegung pro Nacht“) in der Sprache der Rechnung; Namen von Zimmerarten und Tarifen bleiben. */
+function lineText(label: string, v: Variant): string {
+  if (v === 'de') return label;
+  const m = /^(.*?)( inkl\. Verpflegung| mit Verpflegung)? pro (Nacht|Tag)$/.exec(label);
+  if (!m) return label;
+  return (LABEL_EN[m[1]] || m[1]) + (m[2] === ' inkl. Verpflegung' ? ' incl. meals' : m[2] ? ' with meals' : '') + (m[3] === 'Nacht' ? ' per night' : ' per day');
+}
+const cleanRecipient = (b: Record<string, unknown>): Recipient => {
+  const r = { name: oneLine(b.name, 120, 'den Namen'), company: oneLine(b.company, 120, 'die Firma'), address: multiline(b.address, 300), vatId: oneLine(b.vatId, 30, 'die USt-IdNr.'), reference: oneLine(b.reference, 60, 'die Referenz') };
+  if (!r.name && !r.company) throw new ApiError(400, 'Bitte einen Namen oder eine Firma für den Empfänger eintragen.');
+  if (!r.address.trim()) throw new ApiError(400, 'Bitte die Anschrift des Empfängers eintragen.');
+  return r;
+};
+const splitTax = (gross: number, cfg: InvoiceCfg) => {
+  if (cfg.taxMode !== 'rate') return { net: gross, tax: 0 };
+  const net = Math.round(gross * 100 / (100 + cfg.taxRate));
+  return { net, tax: gross - net };
+};
+const sign = (n: number) => -n;
+
+/** Neue Rechnung (oder Stornorechnung) anlegen: Nummer vergeben und Schnappschuss speichern – in einem Schritt. */
+async function insertInvoice(env: Env, con: ConRow, o: { registrationId: string | null; snap: Omit<Snapshot, 'number'>; kind: 'invoice' | 'cancellation'; cancels?: InvRow; prefix: string; recipient: string }) {
+  const id = crypto.randomUUID(), now = Date.now(), year = Number(o.snap.issueDate.slice(0, 4));
+  const prefix = o.prefix.replace(/\{(JJJJ|YYYY)\}/g, String(year));
+  const stmts = [
+    env.DB.prepare('INSERT INTO invoice_counters (year, last) VALUES (?1, 1) ON CONFLICT(year) DO UPDATE SET last = last + 1').bind(year),
+    // die Nummer kommt aus dem Zähler derselben Abfolge (ein Schritt, alles oder nichts): fortlaufend, ohne Lücken, nie doppelt (Eindeutigkeit zusätzlich per Index);
+    // sie wird gleich in den Schnappschuss geschrieben
+    env.DB.prepare(`INSERT INTO invoices (id, con_id, con_name, registration_id, number, year, seq, kind, cancels_id, variant, issued_ms, total, recipient, data, created_ms)
+      SELECT ?1, ?2, ?3, ?4, ?5 || printf('%04d', c.last), ?6, c.last, ?7, ?8, ?9, ?10, ?11, ?12, json_set(?14, '$.number', ?5 || printf('%04d', c.last)), ?13 FROM invoice_counters c WHERE c.year = ?6`)
+      .bind(id, con.id, con.name, o.registrationId, prefix, year, o.kind, o.cancels?.id ?? null, o.snap.variant, now, o.snap.gross, o.recipient, now, JSON.stringify(o.snap)),
+  ];
+  if (o.cancels) stmts.push(env.DB.prepare('UPDATE invoices SET cancelled_by = ? WHERE id = ? AND cancelled_by IS NULL').bind(id, o.cancels.id));
+  try { await env.DB.batch(stmts); }
+  catch (e) { if (String((e as Error).message).includes('UNIQUE')) throw new ApiError(409, 'Für diese Anmeldung gibt es schon eine gültige Rechnung (oder die Rechnungsnummer ist vergeben) – bitte neu laden.'); throw e; }
+  const row = await env.DB.prepare('SELECT number FROM invoices WHERE id = ?').bind(id).first<{ number: string }>();
+  return { id, number: row!.number };
+}
+
+export async function rechnungCreate(req: Request, env: Env, con: ConRow) {
+  await requireOrga(req, env, con);
+  const b = await readBody(req), issuer = await loadIssuer(env), cfg = cfgOf(con);
+  if (!issuerReady(issuer)) throw new ApiError(400, 'Bitte zuerst die Angaben zum Rechnungsaussteller eintragen (Name und Anschrift).');
+  const variantIn = VARIANTS.includes(b.variant as Variant) ? b.variant as Variant : cfg.variant;
+  if (variantIn === 'de' && !issuer.taxNo.trim() && !issuer.vatId.trim()) throw new ApiError(400, 'Eine deutsche Rechnung braucht die Steuernummer oder USt-IdNr. des Ausstellers – bitte oben beim Aussteller eintragen.');
+  const regId = String(b.registrationId ?? '');
+  const d = await registrationForInvoice(env, con, regId);
+  if (!d) throw new ApiError(404, 'Diese Anmeldung gibt es nicht (mehr).');
+  if (d.reg.status !== 'confirmed') throw new ApiError(409, 'Eine Rechnung gibt es erst nach der Zusage.');
+  if (d.amount <= 0) throw new ApiError(409, 'Diese Anmeldung kostet nichts – eine Rechnung ist nicht nötig.');
+  const dup = await env.DB.prepare("SELECT number FROM invoices WHERE registration_id = ? AND kind = 'invoice' AND cancelled_by IS NULL").bind(regId).first<{ number: string }>();
+  if (dup) throw new ApiError(409, 'Es gibt schon die Rechnung ' + dup.number + ' für diese Anmeldung. Für eine neue erst diese stornieren.');
+  const variant = variantIn;
+  const recipient = cleanRecipient((b.recipient && typeof b.recipient === 'object' ? b.recipient : {}) as Record<string, unknown>);
+  // Positionen wie auf der Anmeldeseite; weicht der Betrag ab (von Hand geändert), eine Pauschalzeile über den Betrag
+  const lines: InvLine[] = d.exact
+    ? d.persons.flatMap(p => p.lines.map(l => ({ desc: (d.persons.length > 1 ? p.name + ' – ' : '') + lineText(l.label, variant), qty: l.qty, unit: l.unit, total: l.sum })))
+    : [{ desc: variant === 'de' ? 'Teilnahme an „' + con.name + '“' : 'Participation in “' + con.name + '”', qty: 1, unit: d.amount, total: d.amount }];
+  const issueDate = zonedParts(Date.now(), con.time_zone).date, { net, tax } = splitTax(d.amount, cfg);
+  const paid = d.reg.paid_ms ? { date: zonedParts(d.reg.paid_ms, con.time_zone).date, amount: d.reg.paid_amount ?? d.amount } : null;
+  const snap: Omit<Snapshot, 'number'> = { v: 1, variant, kind: 'invoice', issueDate, conName: con.name, ref: d.ref, periodFrom: con.first_day, periodTo: con.last_day, dueDate: datePlus(issueDate, cfg.dueDays),
+    issuer: pickIssuer(issuer), recipient, lines, taxMode: cfg.taxMode, taxRate: cfg.taxRate, taxNote: cfg.taxMode === 'none' ? cfg.taxNote : '', gross: d.amount, net, tax, paid,
+    intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '' };
+  const r = await insertInvoice(env, con, { registrationId: regId, snap, kind: 'invoice', prefix: issuer.numberPrefix, recipient: recipient.company || recipient.name });
+  note(env, 'Rechnung ' + r.number + ' erstellt (' + d.ref + ')');
+  return json({ ok: true, id: r.id, number: r.number }, 201);
+}
+const pickIssuer = (i: IssuerCfg): Issuer => { const { numberPrefix: _p, ...rest } = i; void _p; return rest; };
+
+export async function rechnungCancel(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const orig = await env.DB.prepare('SELECT * FROM invoices WHERE id = ? AND con_id = ?').bind(id, con.id).first<InvRow>();
+  if (!orig) throw new ApiError(404, 'Diese Rechnung gibt es nicht (mehr).');
+  if (orig.kind !== 'invoice') throw new ApiError(409, 'Eine Stornorechnung lässt sich nicht stornieren.');
+  if (orig.cancelled_by) throw new ApiError(409, 'Diese Rechnung ist schon storniert.');
+  const snap = JSON.parse(orig.data) as Snapshot, issuer = await loadIssuer(env), issueDate = zonedParts(Date.now(), con.time_zone).date;
+  const credit: Omit<Snapshot, 'number'> = { ...snap, kind: 'cancellation', issueDate, dueDate: '', gross: sign(snap.gross), net: sign(snap.net), tax: sign(snap.tax), paid: null,
+    lines: snap.lines.map(l => ({ ...l, unit: l.unit, total: sign(l.total), qty: l.qty })), intro: '', outro: '', payInfo: '', cancels: { number: orig.number, date: snap.issueDate } };
+  // Mengen bleiben positiv, Beträge negativ (Gutschrift)
+  const r = await insertInvoice(env, con, { registrationId: orig.registration_id, snap: credit, kind: 'cancellation', cancels: orig, prefix: issuer.numberPrefix, recipient: orig.recipient });
+  note(env, 'Rechnung ' + orig.number + ' storniert (' + r.number + ')');
+  return json({ ok: true, id: r.id, number: r.number }, 201);
+}
+
+/** PDF einer Rechnung (aus dem Schnappschuss; Orga). */
+export async function rechnungPdf(req: Request, env: Env, con: ConRow, id: string) {
+  await requireOrga(req, env, con);
+  const r = await env.DB.prepare('SELECT * FROM invoices WHERE id = ? AND con_id = ?').bind(id, con.id).first<InvRow>();
+  if (!r) throw new ApiError(404, 'Diese Rechnung gibt es nicht (mehr).');
+  return pdfResponse(r);
+}
+export const pdfName = (r: Pick<InvRow, 'number' | 'variant'>) => (r.variant === 'de' ? 'Rechnung-' : 'Invoice-') + r.number.replace(/[^A-Za-z0-9._-]+/g, '_') + '.pdf';
+export const pdfBytes = (r: Pick<InvRow, 'data'>) => renderInvoice(JSON.parse(r.data) as Snapshot);
+function pdfResponse(r: InvRow) {
+  return new Response(pdfBytes(r), { headers: { 'content-type': 'application/pdf', 'content-disposition': 'inline; filename="' + pdfName(r) + '"', 'cache-control': 'private, no-store' } });
+}

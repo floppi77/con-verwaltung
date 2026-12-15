@@ -15,6 +15,7 @@
   "public/verwaltung-pinnwand.js",
   "public/verwaltung-protokoll.js",
   "public/verwaltung-raumplan.js",
+  "public/verwaltung-rechnung.js",
   "public/verwaltung-raumskizze.js",
   "public/verwaltung-rezepte.js",
   "public/verwaltung-tabelle.js",

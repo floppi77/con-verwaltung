@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, bump, orgaOf, requireOrga } from './con';
-import { MODULE_IDS, MODULE_INFO, type ModuleId, effective, isModuleId, moduleChoice } from './modulkatalog';
+import { DEFAULT_OFF, MODULE_IDS, MODULE_INFO, type ModuleId, deviations, effective, isModuleId, moduleChoice } from './modulkatalog';
 import { note } from './module/protokoll/protokoll';
 import { kickAccess } from './module/konten/accounts';
 
@@ -17,12 +17,12 @@ export async function modulesSave(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Module schaltet nur ein Admin um.');
   const b = await readBody(req), raw = (b.modules && typeof b.modules === 'object' ? b.modules : {}) as Record<string, unknown>;
   const old = moduleChoice(con), choice = { ...old };
-  for (const [k, v] of Object.entries(raw)) if (isModuleId(k)) choice[k] = v !== false;
+  for (const [k, v] of Object.entries(raw)) if (isModuleId(k)) choice[k] = DEFAULT_OFF.has(k) ? v === true : v !== false;
   const active = effective(choice);
   if (!active.pinnwand && !active.anmeldung) throw new ApiError(400, 'Mindestens „Pinnwand“ oder „Anmeldung“ muss an sein.');
   let s: Record<string, unknown> = {};
   try { s = JSON.parse(con.settings || '{}'); } catch { /* leer */ }
-  const off = Object.fromEntries(MODULE_IDS.filter(id => !choice[id]).map(id => [id, false]));
+  const off = deviations(choice);
   if (Object.keys(off).length) s.modules = off; else delete s.modules;
   await env.DB.batch([env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(s), con.id), bump(env, con.id)]);
   // fürs Protokoll: welche Module an/aus

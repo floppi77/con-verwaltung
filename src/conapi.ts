@@ -7,6 +7,7 @@ import { whenText, zonedMs } from './tz';
 import { MODULE_OFF_MSG, modulesOf, routeModule } from './modulkatalog';
 import { modulesGet, modulesSave } from './modulverwaltung';
 import { ApiError } from './http';
+import { rechnungCancel, rechnungCreate, rechnungOverview, rechnungPdf, rechnungSaveCfg, rechnungSaveIssuer } from './module/rechnung/rechnung';
 import { langOf } from './i18n/i18n';
 import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board, buildBoard } from './module/pinnwand/board';
@@ -187,6 +188,10 @@ const plain: Record<string, H> = {
   'POST orga/anmeldung/einstellungen': saveRegSettings,
   'POST orga/anmeldung/texte-vorschau': pageTextPreview,
   'POST orga/anmeldung/zimmerarten': saveLodgingType,
+  'GET orga/rechnungen': rechnungOverview,
+  'POST orga/rechnungen/aussteller': rechnungSaveIssuer,
+  'POST orga/rechnungen/einstellungen': rechnungSaveCfg,
+  'POST orga/rechnungen/erstellen': rechnungCreate,
   'GET orga/module': modulesGet,
   'POST orga/module': modulesSave,
 };
@@ -227,7 +232,7 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   const res = await withModules(req, env, { kind: 'con', path: rest, con }, () => route(req, env, url, con, rest));
   if (req.method === 'POST' && res.ok) {
     if (MESSAGE.test(rest)) { const to = res.headers.get('x-notify'); res.headers.delete('x-notify'); if (to) await notifyPersons(env, con.id, to.split(',')); }
-    else if (!QUIET.has(rest) && !/^(orga\/)?(anmeldung|einladung|rundmail|textbausteine|rezeptsammlung)/.test(rest) && !/^konto\//.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
+    else if (!QUIET.has(rest) && !/^(orga\/)?(anmeldung|einladung|rundmail|textbausteine|rezeptsammlung|rechnungen)/.test(rest) && !/^konto\//.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
   }
   return res;
 }
@@ -313,6 +318,8 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
     if (m[1] === 'zimmerarten' && m[3]) return deleteLodgingType(req, env, con, m[2]);
     if (m[1] === 'zimmer' && !m[3]) return renameLodging(req, env, con, m[2]);
   }
+  m = rest.match(/^orga\/rechnungen\/([0-9a-f-]{36})\/(pdf|stornieren)$/);
+  if (m && req.method === (m[2] === 'pdf' ? 'GET' : 'POST')) return (m[2] === 'pdf' ? rechnungPdf : rechnungCancel)(req, env, con, m[1]);
   m = rest.match(/^ics\/([0-9a-f-]{36})$/);
   if (m && req.method === 'GET') return ics(req, env, con, url, m[1]);
   throw new ApiError(404, 'Unbekannte Adresse.');

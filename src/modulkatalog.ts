@@ -6,10 +6,15 @@ import type { ConRow } from './con';
  * Wirksam ist ein Modul nur, wenn auch alles an ist, was es braucht – „Anmeldung aus“ schaltet so z. B.
  * Zimmer, Konten, Einladungen und Rundmail mit aus, ohne deren eigene Einstellung zu ändern.
  * Daten bleiben beim Ausschalten erhalten; nach dem Wiedereinschalten ist alles wieder da.
+ * Ausnahme DEFAULT_OFF: Diese Module sind erst an, wenn jemand sie einschaltet (gespeichert wird dann { rechnung: true }) –
+ * so bleibt eine neue Funktion nach „Update holen“ bei bestehenden Cons aus.
  */
 export const MODULE_IDS = ['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'programm', 'meinplan', 'schnellauswahl', 'raeume', 'anmeldung', 'zimmer', 'zahlung', 'konten', 'einladungen', 'rundmail',
-  'essen', 'selbstversorger', 'rezepte', 'protokoll'] as const;
+  'essen', 'selbstversorger', 'rezepte', 'rechnung', 'protokoll'] as const;
 export type ModuleId = typeof MODULE_IDS[number];
+/** Module, die ohne ausdrückliches Einschalten aus sind. */
+export const DEFAULT_OFF = new Set<ModuleId>(['rechnung']);
+const defaultOn = (id: ModuleId) => !DEFAULT_OFF.has(id);
 export interface ModuleInfo { id: ModuleId; area: string; title: string; ic: string; desc: string; needs: ModuleId[]; needsAny?: ModuleId[] }
 
 export const MODULE_INFO: ModuleInfo[] = [
@@ -53,6 +58,8 @@ export const MODULE_INFO: ModuleInfo[] = [
     desc: 'Für Selbstversorger-Cons: wer kocht oder bestellt je Mahlzeit, Rezepte, Einkaufsliste und Kochplan zum Drucken.' },
   { id: 'rezepte', area: 'Essen', ic: '📖', title: 'Rezeptsammlung', needs: ['selbstversorger'],
     desc: 'Rezeptvorlagen und eigene Rezepte mit Allergenen und kleiner Kochanleitung, direkt in „Kochen & Einkaufen“ übernehmen.' },
+  { id: 'rechnung', area: 'Anmeldung', ic: '🧾', title: 'Rechnungen', needs: ['zahlung'],
+    desc: 'Ordentliche Rechnungen als PDF (deutsch, englisch für Großbritannien oder USA): fortlaufend nummeriert, mit Steuerhinweis, ansehen, drucken, per Mail verschicken und stornieren. Rechnungen bleiben unveränderlich erhalten. Aus (Standard): keine Rechnungen. Keine Steuerberatung – bitte Angaben selbst prüfen.' },
   { id: 'protokoll', area: 'Verwaltung', ic: '📜', title: 'Protokoll', needs: [],
     desc: 'Wer hat wann was geändert – Admins, Orga-Links und System. Nur Admins sehen es. Aus: Änderungen an dieser Con werden nicht protokolliert.' },
 ];
@@ -63,7 +70,7 @@ export const isModuleId = (v: unknown): v is ModuleId => typeof v === 'string' &
 export function moduleChoice(con: Pick<ConRow, 'settings'>): Record<ModuleId, boolean> {
   let m: Record<string, unknown> = {};
   try { const s = JSON.parse(con.settings || '{}'); if (s.modules && typeof s.modules === 'object') m = s.modules; } catch { /* alles an */ }
-  return Object.fromEntries(MODULE_IDS.map(id => [id, m[id] !== false])) as Record<ModuleId, boolean>;
+  return Object.fromEntries(MODULE_IDS.map(id => [id, defaultOn(id) ? m[id] !== false : m[id] === true])) as Record<ModuleId, boolean>;
 }
 /** Wirksam an: selbst an und alles, was es braucht, ebenfalls wirksam an. */
 export function effective(choice: Record<ModuleId, boolean>): Record<ModuleId, boolean> {
@@ -79,13 +86,17 @@ export function effective(choice: Record<ModuleId, boolean>): Record<ModuleId, b
   for (const id of MODULE_IDS) on(id);
   return out;
 }
-/** Auswahl aus einer Anfrage (Modul → an/aus; fehlt = an). Ergebnis: nur die ausgeschalteten (so wird gespeichert) und ob
+/** Auswahl aus einer Anfrage (Modul → an/aus; fehlt = Standard). Ergebnis: nur die Abweichungen vom Standard (so wird
+ *  gespeichert: ausgeschaltete Standard-Module als false, eingeschaltete DEFAULT_OFF-Module als true) und ob
  *  mindestens Pinnwand oder Anmeldung wirksam an bleibt. Unbekannte Schlüssel zählen nicht. */
-export function choiceFromInput(raw: Record<string, unknown>): { off: Record<string, false>; ok: boolean } {
-  const choice = Object.fromEntries(MODULE_IDS.map(id => [id, raw[id] !== false])) as Record<ModuleId, boolean>;
+export function choiceFromInput(raw: Record<string, unknown>): { off: Record<string, boolean>; ok: boolean } {
+  const choice = Object.fromEntries(MODULE_IDS.map(id => [id, defaultOn(id) ? raw[id] !== false : raw[id] === true])) as Record<ModuleId, boolean>;
   const active = effective(choice);
-  return { off: Object.fromEntries(MODULE_IDS.filter(id => !choice[id]).map(id => [id, false])), ok: active.pinnwand || active.anmeldung };
+  return { off: deviations(choice), ok: active.pinnwand || active.anmeldung };
 }
+/** Was von der Voreinstellung abweicht – das wird in cons.settings.modules gespeichert. */
+export const deviations = (choice: Record<ModuleId, boolean>): Record<string, boolean> =>
+  Object.fromEntries(MODULE_IDS.filter(id => choice[id] !== defaultOn(id)).map(id => [id, choice[id]]));
 /** Wirksame Module einer Con (zum Prüfen, Ausblenden und für die Pinnwand-Daten). */
 export const modulesOf = (con: Pick<ConRow, 'settings'>) => effective(moduleChoice(con));
 export const moduleOn = (con: Pick<ConRow, 'settings'>, id: ModuleId) => modulesOf(con)[id];
@@ -131,6 +142,8 @@ const ROUTES: [RegExp, ModuleId][] = [
   // Einladungen, Rundmail
   [/^(orga\/einladungen|einladung)(\/|$)/, 'einladungen'],
   [/^orga\/rundmail(\/|$)/, 'rundmail'],
+  // Rechnungen
+  [/^orga\/rechnungen(\/|$)/, 'rechnung'],
   // Anmeldung (GET orga/anmeldung ist Kern: Stand für die Verwaltung)
   [/^(anmeldung|orga\/anmeldung\/.+)(\/|$)/, 'anmeldung'],
   // Pinnwand

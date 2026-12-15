@@ -19,11 +19,11 @@ it('Module je Con: Standard alles an, nur Admins schalten, Abhängigkeiten, Sper
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, dayGuests: true, overnight: true, meals: { offered: false }, admission: 'auto' }, T);
   const set = (modules: Record<string, boolean>) => call(C + 'orga/module', { modules }, T);
 
-  // Standard: alles an; Katalog mit Beschreibung und Bereich
+  // Standard: alles an – außer „Rechnungen“ (Standard aus, gespeichert nur, wenn eingeschaltet); Katalog mit Beschreibung und Bereich
   let m = (await call(C + 'orga/module', undefined, T)).data;
-  expect(Object.values(m.choice).every(Boolean)).toBe(true);
-  expect(Object.values(m.active).every(Boolean)).toBe(true);
-  expect(m.catalog.length).toBe(21);
+  expect(Object.entries(m.choice).filter(([, v]) => !v).map(([k]) => k)).toEqual(['rechnung']);
+  expect(Object.entries(m.active).filter(([, v]) => !v).map(([k]) => k)).toEqual(['rechnung']);
+  expect(m.catalog.length).toBe(22);
   expect(m.catalog.every((x: any) => x.desc.length > 30 && x.area && x.title)).toBe(true);
   expect(m.canEdit).toBe(true);
 
