@@ -278,6 +278,10 @@ def build():
         '<b>3. Anmeldedaten</b> (nach der Abrechnung; Name und E-Mail bleiben nur bei Einwilligung für Einladungen), <b>4. Pinnwand-Daten</b> (wenn die Statistik nicht mehr gebraucht wird). Jeder Schritt geht auch <b>automatisch</b> X Tage nach der Con. '
         'Teilnehmer-Konten bleiben, bis jemand sie löscht.',
         'Für die nächste Con: „+ Neue Con“ mit „Einstellungen übernehmen von“.',
+        '<b>Rechnungen</b> (Modul „Rechnungen“, standardmäßig aus, je Con einschaltbar): PDF-Rechnungen für Vereine und Firmen auf Deutsch oder Englisch (GB/USA), mit Steuerart, Nummernkreis, Storno und digitaler Signatur. '
+        'Die Teilnehmenden geben die Rechnungsadresse freiwillig bei der Anmeldung an; die Rechnung lässt sich ansehen, drucken, per Mail mit PDF schicken (optional automatisch) und steht unter „Meine Anmeldung“ zum Download. '
+        'Auf jeder Rechnung stehen ein <b>Kontrollcode</b> und ein QR-Code zur Prüfseite, damit niemand unterwegs die Kontoverbindung ändern kann. Für Mails mit PDF über Google Apps Script das Skript aus docs/E-Mail-Versand.md neu einfügen.',
+        '<b>Admin › Daten fürs Finanzamt</b>: nach der Con eine ZIP-Datei mit Übersicht (PDF), Zahlungen.csv, Rechnungen.csv und allen Rechnungen – auch für gelöschte Cons. Dort kannst du eine <b>Aufbewahrungsfrist</b> (Jahre) eintragen; ist sie eingetragen, löscht die App abgelaufene Rechnungen und Zahlungsunterlagen automatisch (zum Ende des Kalenderjahres), sonst nie. Keine Steuerberatung, die Frist klärst du mit eurer Steuerberatung.',
     ])
 
     # ---------- Häufige Fragen ----------

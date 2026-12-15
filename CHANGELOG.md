@@ -2,6 +2,18 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.73.0 – Dezember 2026
+
+- **Neues Modul „Rechnungen“** (standardmäßig aus, je Con unter Module einschaltbar). PDF-Rechnungen für Vereine und Firmen auf Deutsch, für Großbritannien oder für die USA (Letter), mit Aussteller, Steuerart je Con (ohne Steuer mit Hinweistext oder mit Satz), fortlaufendem Nummernkreis, Stornorechnung und Beispielrechnung. Die Rechnungsadresse (Name, Firma, Anschrift, USt-IdNr., Referenz) geben Teilnehmende freiwillig bei der Anmeldung an, die Orga kann sie nachtragen. Rechnungen lassen sich ansehen, drucken, per Mail mit PDF verschicken (auf Wunsch automatisch bei Zusage oder Zahlungseingang) und stehen unter „Meine Anmeldung“ zum Download.
+- **Schutz vor Änderungen unterwegs.** Jede Rechnung ist digital signiert (PDF-Signatur mit Schlüssel der Instanz; der Fingerabdruck steht in der Verwaltung). Dazu ein Kontrollcode und ein QR-Code zur Prüfseite `/rechnung-pruefen`, die Konto und Betrag der echten Rechnung zeigt. Die Mail weist darauf hin.
+- **Mail-Anhänge** bei allen fünf Versandwegen (SMTP, Brevo, Mailjet, Mailgun, Google Apps Script). Für Apps Script gibt es ein neues Skript in `public/mail-relay.gs`: Wer Rechnungen per Mail mit PDF schicken will, fügt es neu ein und stellt neu bereit (siehe docs/E-Mail-Versand.md). Ein altes Skript verschickt Mails ohne Anhang weiter, Rechnungen gehen damit nicht raus, die App weist darauf hin.
+- **Daten fürs Finanzamt** (Admin › Einstellungen): eine ZIP-Datei je Con mit Übersicht (PDF), Zahlungen.csv, Rechnungen.csv und allen Rechnungs-PDFs, auch für Cons, die schon gelöscht sind. Rechnungen und Zahlungsunterlagen bleiben nach dem Löschen einer Con erhalten.
+- **Aufbewahrungsfrist.** Wenn dort eine Frist in Jahren eingetragen ist, löscht die App abgelaufene Rechnungen und Zahlungsunterlagen automatisch zum Ende des Kalenderjahres, vor dem Speichern mit Rückfrage; ohne Eintrag wird nie gelöscht. Die Datenschutz-Vorlage nennt die Frist.
+- **Datenschutz.** Neue Platzhalter `{Angaben Rechnung}` und `{Aufbewahrung Rechnungen}` in der Datenschutz-Vorlage (nur mit Modul „Rechnungen“); ältere Texte lassen sich umstellen. Die Datenauskunft nennt Rechnungsadresse und Rechnungen.
+- **Demo.** Die Demo-Con hat das Modul „Rechnungen“ an, mit Muster-Rechnungen und „Daten fürs Finanzamt“ zum Herunterladen. Alles ist ausdrücklich als MUSTER gekennzeichnet (Aussteller, Nummern „MUSTER-…“, Wasserzeichen auf den PDFs und der Übersicht, Hinweis in den CSV-Dateien und in der ZIP-Datei).
+- **Bezeichnung „Platz zugesagt“.** Statt „Zugesagt“ steht jetzt überall „Platz zugesagt“ (Englisch: „Place confirmed“). Gemeint ist: Die Orga hat der Person einen Platz zugesagt, nicht die Person hat zugesagt.
+- **Datenbank.** Migration 0055 (nur neue Tabellen für Rechnungen und Nummernkreis, eine neue Spalte für die Rechnungsadresse). Bestehende Daten bleiben unverändert.
+
 ## 0.72.2 – Dezember 2026
 
 - **Zimmervorschlag.** Ein Kind unter 18 kommt immer in das Zimmer seiner Aufsichtsperson aus derselben Anmeldung, auch über die übliche Belegung hinaus. Eine Familie (eine Anmeldung mit Kind, höchstens eine weitere Person) kommt zusammen in ein Familienzimmer, mit dem Hinweis „Familienzimmer: 3/2 belegt, 5 Betten im Zimmer“. Familienzimmer bleiben dafür frei, andere kommen bei Gleichstand in kleinere Zimmer. Hat jemand einen Zimmerwunsch nach einer Person auf der Warteliste, bleibt deren Bett nach Möglichkeit frei, und der Hinweis nennt sie. Bei geteilten Gruppen heißt es nicht mehr „hier allein“, sondern „hier ohne die Übrigen der Anmeldung“. Alle Gründe erscheinen auch auf Englisch.
