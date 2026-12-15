@@ -88,7 +88,7 @@ async function openEditor(k, r, spots) {
       sk = suggestSketch(spots); sel = null; dirty = true; syncRoom(); paint(); props();
     }),
   ];
-  const syncRoom = () => { shape.value = sk.room.shape; rw.value = String(sk.room.w); rh.value = String(sk.room.h); flip.checked = false; shapeBoxes(); };
+  const syncRoom = () => { shape.value = sk.room.shape; rw.value = String(sk.room.w); rh.value = String(sk.room.h); flip.checked = false; shapeBoxes(); rh.disabled = sk.room.shape === 'square' || sk.room.shape === 'round'; };
   function tableBar() {
     const f = freeSpots(); tablePick.replaceChildren(...f.map(s => new Option(label(s.name), s.id)));
     tablePick.hidden = addTable.hidden = !f.length; // alle Tische des Raums sind schon eingezeichnet

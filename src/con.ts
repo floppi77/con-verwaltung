@@ -122,6 +122,11 @@ export async function reauthLive(env: Env, conIds: string[]) {
     } catch (e) { console.error('reauth', e); }
   }
 }
+/** Wie reauthLive, für alle Cons (z. B. wenn ein Admin entfernt wird: Admin-Sitzungen gelten überall). */
+export async function reauthAllLive(env: Env) {
+  const ids = (await env.DB.prepare('SELECT id FROM cons').all<{ id: string }>()).results.map(r => r.id);
+  await reauthLive(env, ids);
+}
 export const CLOSED_VIEW_MSG = 'Diese Pinnwand sehen nur angemeldete Teilnehmende. Bitte einloggen.';
 export const CLOSED_MSG = 'Diese Pinnwand ist nur für angemeldete Teilnehmende: Melde dich mit Benutzername und Passwort an – die Zugangsdaten kommen per Mail, sobald deine Anmeldung bezahlt ist. Ohne Anmeldung (z. B. Helfer): bitte die Orga fragen.';
 export function range(c: ConRow) {
@@ -290,9 +295,19 @@ export const PAST_ADMIN_MSG = 'Das Ende so weit vorzuziehen, kann nur ein Admin:
  */
 export function conFormStamp(con: ConRow): string {
   const s = settingsOf(con);
-  const v = JSON.stringify([con.name, con.subtitle, con.first_day, con.last_day, con.start_time, con.end_time,
+  return hashStamp([con.name, con.subtitle, con.first_day, con.last_day, con.start_time, con.end_time,
     s.signupOnlyDuring, s.tablesFrom, s.logoUrl, s.faviconUrl, s.theme, s.tableFields, s.place]);
+}
+/** Kurzer Prüfwert eines Stands (für „Seite ist veraltet“-Prüfungen). */
+export function hashStamp(value: unknown): string {
+  const v = JSON.stringify(value);
   let h = 0x811c9dc5;
   for (let i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(36) + '.' + v.length.toString(36);
 }
+/** Stand von Essenszeiten, Mahlzeiten je Tag, Speiseplan und Koch-Einstellungen (Essensplan der Verwaltung). */
+export const mealStamp = (con: ConRow) => mealStampOf(settingsOf(con) as unknown as Record<string, unknown>);
+export function mealStampOf(s: Record<string, unknown>): string {
+  return hashStamp([s.essen ?? null, s.mealPlan ?? null, s.menu ?? null, s.mealTimeMode ?? null, s.selfCater ?? null, s.mealModes ?? null, s.mealNotes ?? null]);
+}
+export const STALE_LIST = 'Diese Liste wurde inzwischen geändert (von jemand anderem oder auf einem anderen Gerät). Bitte die Seite neu laden und die Änderung noch einmal machen.';

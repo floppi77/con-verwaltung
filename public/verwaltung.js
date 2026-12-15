@@ -1008,8 +1008,10 @@ const decideDraft = {
   warteliste: { subject: T('Deine Anmeldung zu {Con}: Warteliste'), tpl: '', body: T('Hallo {Vorname},\n\nvielen Dank für deine Anmeldung zu {Con}. Leider sind alle Plätze vergeben – das tut uns sehr leid.\n\nWir haben dich auf die Warteliste gesetzt (Anmeldung {Nummer}). Wird ein Platz frei, melden wir uns sofort bei dir.\n\nViele Grüße\nDie Orga') },
 };
 const openRegs = new Set();
+let listNext = null;
 function loadList(force) {
-  if (listLoading) return listLoading;
+  // Läuft schon ein Laden und etwas hat sich inzwischen geändert (zweiter Tipp auf „Bezahlt“): danach noch einmal laden – sonst zeigt die Liste den alten Stand
+  if (listLoading) return force ? (listNext ||= listLoading.catch(() => {}).then(() => { listNext = null; return loadList(true); })) : listLoading;
   if (list && !force) return Promise.resolve(list);
   listErr = ''; previewCache = { sig: '', warnings: null }; // Platzhinweise neu berechnen
   // Pinnwand-Personen für „verknüpfen“ gleich mitladen (Fehler dort sind nicht schlimm)

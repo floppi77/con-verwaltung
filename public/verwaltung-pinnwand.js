@@ -196,7 +196,10 @@ export function pinSections(k) {
   };
   const placeOpen = { room: '', spot: '' };
   async function savePlaces(kind, list, extra) {
-    await api(PLACE[kind].route, { [PLACE[kind].key]: list, ...(extra || {}) });
+    // base: der Stand, von dem diese Seite ausgeht – hat jemand anderes inzwischen geändert, lehnt der Server ab
+    const base = (board[PLACE[kind].key] || []).map(r => ({ name: r.name, hint: r.hint || '', room: r.room || '' }));
+    try { await api(PLACE[kind].route, { [PLACE[kind].key]: list, base, ...(extra || {}) }); }
+    catch (e) { if (e.data && e.data.stale) { board = await api('board'); rerender(); } throw e; } // jetzt die aktuelle Liste zeigen
     board = await api('board'); rerender();
   }
   /** Wann und wer: „Tische eröffnen ab“, „Mitspielen nur während der Con“, Dauerspiele – gespeichert mit dem Con-Formular. */
@@ -465,8 +468,10 @@ export function pinSections(k) {
     qpReq = api('orga/schnellauswahl').then(r => { qp = r; }).catch(e => { qpErr = e.message; }).finally(() => { qpReq = null; rerender(); });
   }
   async function saveQp(next, msg) {
-    const r = await api('orga/schnellauswahl', { builtins: next.builtins, custom: next.custom });
-    qp = { ...qp, builtins: r.builtins, custom: r.custom }; toast(msg || 'Gespeichert – die Pinnwand zeigt es sofort.'); rerender();
+    let r;
+    try { r = await api('orga/schnellauswahl', { builtins: next.builtins, custom: next.custom, stamp: qp.stamp }); }
+    catch (e) { if (e.data && e.data.stale) loadQp(true); throw e; } // veraltet: aktuelle Liste laden
+    qp = { ...qp, builtins: r.builtins, custom: r.custom, stamp: r.stamp }; toast(msg || 'Gespeichert – die Pinnwand zeigt es sofort.'); rerender();
   }
   const durName = m => m % 60 ? (m >= 60 ? Math.floor(m / 60) + ',5 Std.' : '30 Min.') : (m / 60) + (m === 60 ? ' Std.' : ' Std.');
   function secQuick() {
@@ -528,7 +533,7 @@ export function pinSections(k) {
     reset() { if (!board) return; const ck = board.infos.cooking || {};
       this.draft = JSON.parse(JSON.stringify({ essen: board.infos.essen || {}, plan: board.infos.plan || null, menu: board.infos.menu || {}, timeMode: board.infos.timeMode || 'point', selfCater: !!ck.selfCater, modes: ck.modes || {}, notes: ck.notes || {} })); this.saved = JSON.stringify(this.draft); },
     dirty() { return !!this.draft && JSON.stringify(this.draft) !== this.saved; },
-    async save() { const r = await api('orga/meals', this.draft); board.infos = { ...board.infos, ...r, cooking: { ...(board.infos.cooking || {}), selfCater: r.selfCater, modes: r.modes, notes: r.notes } }; this.reset(); kitchenData = null; cooking = null; },
+    async save() { const r = await api('orga/meals', { ...this.draft, stamp: board.con.mealStamp }); board.con.mealStamp = r.stamp; board.infos = { ...board.infos, ...r, cooking: { ...(board.infos.cooking || {}), selfCater: r.selfCater, modes: r.modes, notes: r.notes } }; this.reset(); kitchenData = null; cooking = null; },
     discard() { this.reset(); },
   };
   k.addForm(essenForm);

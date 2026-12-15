@@ -108,7 +108,7 @@ export async function planOf(env: Env, con: ConRow, personId: string): Promise<P
     const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]>; mealTimeMode?: string }, timeMode = mealTimeMode(st);
     const want = new Set<string>(); // "<Tag>|<Mahlzeit>"
     const { results: chosen } = await env.DB.prepare(`SELECT s.day, s.meal FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls m ON m.id = s.poll_id
-       WHERE m.con_id = ? AND c.person_id = ?`).bind(con.id, personId).all<{ day: string; meal: string }>();
+       WHERE m.con_id = ? AND m.active = 1 AND c.person_id = ?`).bind(con.id, personId).all<{ day: string; meal: string }>();
     // Anmeldung: Fragen bei der Anmeldung (Ja je Mahlzeit) bzw. „mit Essen“ an den Tagen, an denen die Person da ist
     const reg = await env.DB.prepare(`SELECT p.stay, p.days, p.meals, p.meal_answers FROM registrants p JOIN registrations g ON g.id = p.registration_id
        WHERE p.person_id = ? AND p.con_id = ? AND g.status = 'confirmed'`).bind(personId, con.id).first<{ stay: 'day' | 'night'; days: string; meals: number; meal_answers: string }>();
@@ -126,7 +126,7 @@ export async function planOf(env: Env, con: ConRow, personId: string): Promise<P
       }
       // Fragen bei der Anmeldung (z. B. „Mittagessen am Abreisetag?“) ergänzen das: Ja nimmt die Mahlzeit dazu, Nein nimmt sie heraus
       if (Object.keys(answers).length) {
-        const { results } = await env.DB.prepare(`SELECT s.id, s.day, s.meal FROM meal_slots s JOIN meal_polls m ON m.id = s.poll_id WHERE m.con_id = ? AND m.signup = 1`).bind(con.id).all<{ id: string; day: string; meal: string }>();
+        const { results } = await env.DB.prepare(`SELECT s.id, s.day, s.meal FROM meal_slots s JOIN meal_polls m ON m.id = s.poll_id WHERE m.con_id = ? AND m.signup = 1 AND m.active = 1`).bind(con.id).all<{ id: string; day: string; meal: string }>();
         for (const s of results) {
           const keys = s.meal === 'ganztag' ? Object.keys(MEAL_LABEL).map(k => s.day + '|' + k) : [s.day + '|' + s.meal];
           if (answers[s.id] === true) want.add(s.day + '|' + s.meal);

@@ -535,6 +535,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
   const keptIds = new Set(f.persons.map(p => p.id).filter(Boolean));
   const gone = old.filter(o => !keptIds.has(o.id) && o.person_id).map(o => o.person_id!);
+  const added = f.persons.some(p => !(p.id && byId.has(p.id)));
   await guarded(env, con.id, BUSY, async guard => {
     // Bestätigte Anmeldung: Platz und Betten müssen weiter reichen (ohne die eigene Belegung gerechnet)
     if (reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), keepNights ? f.persons.filter(p => p.stay !== 'night') : f.persons))
@@ -549,12 +550,14 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
         // Zugewiesenes Zimmer bleibt, solange die Zimmerart gleich bleibt; die Pinnwand-Verknüpfung bleibt immer
         return insertPerson(env, con, reg.id, i, p, { id: pids[i], lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null });
       }),
-      env.DB.prepare('UPDATE registrations SET email = ?, note = ?, invite_ok = ?, amount = ?, updated_ms = ? WHERE id = ?').bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, reg.id),
+      // Neue Person in einer Anmeldung, deren Zugangs-Mail schon raus ist: Versand wieder vormerken (sonst bekäme sie nie einen Zugang)
+      env.DB.prepare('UPDATE registrations SET email = ?1, note = ?2, invite_ok = ?3, amount = ?4, updated_ms = ?5, access_sent_ms = CASE WHEN ?6 = 1 AND access_sent_ms > 1 THEN NULL ELSE access_sent_ms END WHERE id = ?7').bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, added ? 1 : 0, reg.id),
       // entfernte Personen: ihre Koch-/Bestelleinträge weg; übrige nach den Regeln der Essensfrage
       ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
     ]);
   });
+  if (added && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
   const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
   return json(await view(env, con, fresh, new URL(req.url).origin));
 }

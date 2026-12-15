@@ -1,6 +1,6 @@
 import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
-import { type ConRow, bump, requireOrga, settingsOf } from '../../con';
+import { type ConRow, STALE_LIST, bump, hashStamp, requireOrga, settingsOf } from '../../con';
 import { MAX_DESCRIPTION, MAX_QUIZ, line, multiline, nameKey } from '../../rules';
 
 /**
@@ -59,12 +59,13 @@ function pickIn(v: Record<string, unknown>, i: number): QuickPick {
 /** Orga: Schnellauswahl lesen (mit Symbolen und den eingebauten Spielen zur Erklärung). */
 export async function quickPicksGet(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  return json({ ...quickPicksOf(con), icons: ICONS, builtinInfo: BUILTINS, maxCustom: MAX_CUSTOM, maxPlayers: MAX_QUIZ });
+  return json({ ...quickPicksOf(con), stamp: hashStamp(quickPicksOf(con)), icons: ICONS, builtinInfo: BUILTINS, maxCustom: MAX_CUSTOM, maxPlayers: MAX_QUIZ });
 }
 /** Orga: Schnellauswahl speichern (ganz: eingebaute an/aus und alle eigenen Titel in Reihenfolge). */
 export async function quickPicksSave(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const b = await readBody(req), bi = (b.builtins || {}) as Record<string, unknown>;
+  if (b.stamp !== undefined && String(b.stamp) !== hashStamp(quickPicksOf(con))) throw new ApiError(409, STALE_LIST, { stale: true });
   const custom = Array.isArray(b.custom) ? b.custom as Record<string, unknown>[] : [];
   if (custom.length > MAX_CUSTOM) fail(400, 'Höchstens ' + MAX_CUSTOM + ' eigene Titel.');
   const picks = custom.map(pickIn), seen = new Set<string>();
@@ -74,5 +75,5 @@ export async function quickPicksSave(req: Request, env: Env, con: ConRow) {
     env.DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.quickPicks', json(?)) WHERE id = ?").bind(JSON.stringify(q), con.id),
     bump(env, con.id),
   ]);
-  return json({ ok: true, ...q });
+  return json({ ok: true, ...q, stamp: hashStamp(q) });
 }

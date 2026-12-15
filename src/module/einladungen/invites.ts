@@ -350,10 +350,16 @@ export async function inviteManual(req: Request, env: Env, con: ConRow) {
 }
 
 /* ---------- Öffentlich: Einladungslink ---------- */
-async function inviteByToken(env: Env, token: string) {
+async function inviteByToken(env: Env, token: string, alsoOld = false) {
   if (!token || token.length < 20) return null;
-  return env.DB.prepare(`SELECT * FROM invites WHERE token_hash = ?1 OR remind_hash = ?1 OR instr(' ' || remind_hash || ' ', ' ' || ?1 || ' ') > 0`).bind(await sha256Hex(token)).first<Record<string, any>>();
+  const h = await sha256Hex(token);
+  const cur = await env.DB.prepare(`SELECT * FROM invites WHERE token_hash = ?1 OR remind_hash = ?1 OR instr(' ' || remind_hash || ' ', ' ' || ?1 || ' ') > 0`).bind(h).first<Record<string, any>>();
+  if (cur || !alsoOld) return cur;
+  // Ältere Links (nach „Einladungslink neu schicken“, mit „o:“ markiert) öffnen nichts mehr – nur „Keine Einladungen mehr“ geht noch
+  return env.DB.prepare(`SELECT * FROM invites WHERE instr(' ' || remind_hash || ' ', ' o:' || ?1 || ' ') > 0`).bind(h).first<Record<string, any>>();
 }
+/** Hashes der bisherigen Links, mit „o:“ markiert (höchstens die letzten 20), damit sie nur noch zum Abmelden taugen. */
+const oldHashes = (inv: Record<string, any>) => [inv.token_hash, ...String(inv.remind_hash ?? '').split(' ')].filter(Boolean).map(x => x.startsWith('o:') ? x : 'o:' + x).slice(-20).join(' ');
 /** Vorbelegung für das Formular (nur zur eigenen Con). */
 export async function invitePrefill(req: Request, env: Env, con: ConRow) {
   const inv = await inviteByToken(env, req.headers.get('x-invite') || '');
@@ -387,8 +393,8 @@ export async function inviteResend(req: Request, env: Env, con: ConRow) {
     (inv.helper ? HELPER_LINE + '\n\n' : '') + 'Ein früherer Einladungslink gilt jetzt nicht mehr. Du hast das nicht angefordert? Dann kannst du diese Mail einfach ignorieren.\n\n' +
     '—\nKeine Einladungen mehr: ' + base + '#abmelden=' + token;
   const hash = await sha256Hex(token), L = await langOf(req, env);
-  await env.DB.prepare("UPDATE invites SET token_hash = ?, remind_hash = NULL, status = CASE WHEN status = 'failed' THEN 'sent' ELSE status END, sent_ms = COALESCE(sent_ms, ?) WHERE id = ?")
-    .bind(hash, Date.now(), inv.id).run();
+  await env.DB.prepare("UPDATE invites SET token_hash = ?, remind_hash = ?, status = CASE WHEN status = 'failed' THEN 'sent' ELSE status END, sent_ms = COALESCE(sent_ms, ?) WHERE id = ?")
+    .bind(hash, oldHashes(inv) || null, Date.now(), inv.id).run();
   // Geht keine Mail raus, gelten die bisherigen Links (Einladung und Erinnerungen) weiter
   const job = sendMail(env, email, 'Dein Einladungslink: ' + keep(con.name), text, L).catch(async e => {
     console.error('Einladung neu', e);
@@ -400,7 +406,7 @@ export async function inviteResend(req: Request, env: Env, con: ConRow) {
 }
 /** Keine Einladungen mehr – nur per Knopf (POST), damit Mail-Vorschauen niemanden abmelden. */
 export async function inviteOptout(req: Request, env: Env, _con: ConRow) {
-  const inv = await inviteByToken(env, String((await readBody(req)).token ?? ''));
+  const inv = await inviteByToken(env, String((await readBody(req)).token ?? ''), true);
   if (!inv) fail(404, 'Dieser Link gilt nicht (mehr).');
   await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO invite_optout (email, created_ms) VALUES (?, ?)').bind(inv!.email, Date.now()),
     env.DB.prepare('DELETE FROM invite_contacts WHERE email = ?').bind(inv!.email)]); // abgemeldet: auch aus der Einladungsliste

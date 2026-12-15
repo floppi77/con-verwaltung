@@ -2,7 +2,7 @@ import type { Env } from '../../env';
 import { modulesOf } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { sha256Hex } from '../../crypto';
-import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf } from '../../con';
+import { type ConRow, type PersonRow, STALE_LIST, bump, logStmt, mealStamp, mealStampOf, personOf, range, requireOrga, settingsOf } from '../../con';
 import { line, multiline, nameKey, personName, nickname as nickInput } from '../../rules';
 import { findPerson } from '../pinnwand/people';
 import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names';
@@ -34,6 +34,7 @@ function menuInput(raw: unknown, days: Set<string>): Menu {
 export async function saveMeals(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const body = await readBody(req);
+  if (body.stamp !== undefined && String(body.stamp) !== mealStamp(con)) throw new ApiError(409, STALE_LIST, { stale: true });
   const essen = body.essen as Record<string, Record<string, unknown>> | undefined;
   let plan = (settingsOf(con) as unknown as { mealPlan?: Record<string, string[]> | null }).mealPlan ?? null;
   if (body.plan !== undefined) {
@@ -63,5 +64,5 @@ export async function saveMeals(req: Request, env: Env, con: ConRow) {
   const timeMode = body.timeMode === 'point' || body.timeMode === 'span' ? body.timeMode : mealTimeMode({ ...(settingsOf(con) as unknown as Record<string, unknown>), essen: clean });
   const s = { ...settingsOf(con), essen: clean, mealPlan: plan, menu, mealTimeMode: timeMode, selfCater: cs.selfCater ?? prevCs.selfCater, mealModes: cs.modes, mealNotes: cs.notes };
   await env.DB.batch([env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(s), con.id), bump(env, con.id)]);
-  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean, plan, menu, timeMode, selfCater: s.selfCater, modes: s.mealModes, notes: s.mealNotes });
+  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean, plan, menu, timeMode, selfCater: s.selfCater, modes: s.mealModes, notes: s.mealNotes, stamp: mealStampOf(s as unknown as Record<string, unknown>) });
 }

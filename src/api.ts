@@ -17,7 +17,7 @@ import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, ver
 import { conInput, password, text } from './validate';
 import { attempt, checkLock, clearFails, clientIp, giveBack, recordFail } from './lock';
 import { handleConApi } from './conapi';
-import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, settingsOf, type ConRow } from './con';
+import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, reauthAllLive, settingsOf, type ConRow } from './con';
 import { pushKey } from './module/pinnwand/push';
 import { getMailCfg, mailBudget, mailCfg, saveMailCfg, sendMail, testMail } from './mail';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
@@ -453,6 +453,7 @@ const routes: Record<string, Handler> = {
       env.DB.prepare(`UPDATE admins SET pw_hash = '', pw_salt = '', iterations = 0, ${TFA_OFF}, invite_hash = ?, invite_expires = ? WHERE id = ?`).bind(await sha256Hex(token), now + INVITE_MS, id),
       env.DB.prepare("DELETE FROM sessions WHERE kind = 'admin' AND admin_id = ?").bind(id),
     ]);
+    await reauthAllLive(env); // offene Live-Verbindungen dieses Admins enden mit
     return json({ ok: true, username: a.username, token, expiresMs: now + INVITE_MS });
   },
   /** Admin entfernen: Zugang und alle Anmeldungen enden sofort. */
@@ -465,6 +466,7 @@ const routes: Record<string, Handler> = {
       env.DB.prepare("DELETE FROM sessions WHERE kind = 'admin' AND admin_id = ?").bind(id),
     ]);
     if (!r[0].meta.changes) throw new ApiError(404, 'Diesen Admin gibt es nicht mehr.');
+    await reauthAllLive(env); // offene Live-Verbindungen dieses Admins enden mit
     return json({ ok: true });
   },
   /** Einladung prüfen (Seite „Admin-Zugang einrichten“): Benutzername zum Link. */

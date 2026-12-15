@@ -5,7 +5,7 @@ import { nameModeOf } from './names';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
-import { type ConRow, EXTRA_KEYS, bump, conFormStamp, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed, range, endTooSoon, movesIntoPast, PAST_ADMIN_MSG } from './con';
+import { type ConRow, EXTRA_KEYS, bump, conFormStamp, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed, reauthLive, STALE_LIST, range, endTooSoon, movesIntoPast, PAST_ADMIN_MSG } from './con';
 import { conInput } from './validate';
 import { line, nameKey } from './rules';
 import { zonedMs } from './tz';
@@ -79,6 +79,7 @@ export async function deleteOrgaKey(req: Request, env: Env, con: ConRow) {
   const r = await env.DB.prepare('DELETE FROM orga_keys WHERE con_id = ? AND substr(key_hash, 1, 16) = ?').bind(con.id, id).run();
   if (!r.meta.changes) fail(404, 'Diesen Zugang gibt es nicht mehr.');
   await env.DB.prepare("DELETE FROM sessions WHERE kind = 'orga' AND con_id = ?").bind(con.id).run();
+  await reauthLive(env, [con.id]); // offene Live-Verbindungen dieses Zugangs enden mit
   return json({ ok: true });
 }
 
@@ -104,6 +105,12 @@ export async function restorePlaces(env: Env, con: ConRow, which: 'rooms' | 'spo
   await applyPlaces(env, con, K, { [K.key]: list });
 }
 async function applyPlaces(env: Env, con: ConRow, K: typeof PLACES[keyof typeof PLACES], b: Record<string, unknown>) {
+  // Die Seite schickt mit, von welchem Stand sie ausgeht: hat inzwischen jemand anderes die Liste geändert, nicht still überschreiben
+  if (Array.isArray(b.base)) {
+    const cur = (await env.DB.prepare(`SELECT name, hint${K.table === 'table_spots' ? ', room' : ''} FROM ${K.table} WHERE con_id = ?`).bind(con.id).all<Record<string, unknown>>()).results;
+    const norm = (list: Record<string, unknown>[]) => list.slice(0, 300).map(x => JSON.stringify([String(x?.name ?? ''), String(x?.hint ?? ''), String(x?.room ?? '')])).sort();
+    if (JSON.stringify(norm(cur)) !== JSON.stringify(norm(b.base as Record<string, unknown>[]))) throw new ApiError(409, STALE_LIST, { stale: true });
+  }
   const list = Array.isArray(b[K.key]) ? b[K.key] as Record<string, unknown>[] : fail(400, 'Ungültige Liste.');
   if (list.length > K.max) fail(400, 'Höchstens ' + K.max + ' ' + K.many + '.');
   const places = list.map((r: Record<string, unknown>, i: number) => ({ name: line(r?.name, 60, K.name), hint: line(r?.hint, 60, 'einen Hinweis', false), from: r?.from ? String(r.from) : '', sort: i,

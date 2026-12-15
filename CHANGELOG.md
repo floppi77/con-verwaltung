@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.68.5 – Dezember 2026
+
+Kleinere Fehlerbehebungen nach der Nachprüfung.
+
+- **Räume, Tische, Schnellauswahl und Essensplan:** Speichern von einer veralteten Seite überschrieb still, was jemand anderes inzwischen geändert hatte (z. B. einen neu angelegten Raum). Jetzt kommt ein Hinweis, die Seite neu zu laden; die Liste wird gleich aktuell angezeigt.
+- **Gesperrter Orga-Link oder entfernter Admin:** Eine schon offene Live-Verbindung bekam auf einer geschlossenen Pinnwand weiter Daten. Sie wird jetzt beendet.
+- **Begleitperson nachträglich ergänzt:** Sie bekommt jetzt ihren Zugang (die Zugangs-Mail wird für die Anmeldung noch einmal vorgemerkt und verschickt).
+- **„Mein Plan“ und Kalender-Abo** zeigen keine Mahlzeiten aus abgeschalteten Essensabfragen mehr (wie Pinnwand und Küchenübersicht).
+- **„Einladungslink neu schicken“:** Der „Keine Einladungen mehr“-Link aus einer älteren Mail funktioniert weiter; der alte Einladungslink selbst bleibt ungültig.
+- **Verwaltung:** Beim schnellen Antippen von „Bezahlt“ oder „Angekommen“ springt der Haken nicht mehr zurück. In der Raumskizze ist das Tiefenfeld nach „Neu vorschlagen“ wieder bedienbar.
+
 ## 0.68.4 – Dezember 2026
 
 Fehlerbehebungen nach einer weiteren Prüfung. **Bitte aktualisieren**, wenn Teilnehmende Konten mit Zwei-Faktor-Anmeldung nutzen.
