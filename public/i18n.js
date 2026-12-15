@@ -84,6 +84,32 @@
     return vars.length ? out.replace(/\{(\d+)\}/g, function (x, k) { var v = vars[Number(k) - 1]; return v == null ? x : String(v); }) : out;
   }
 
+  /* ---------- Übersetzen beim Zusammenbauen (Weg 1): Text der App geht durch T() / tf(), Eingaben nie ---------- */
+  // Umgestellter Code setzt Text der App selbst zusammen: T('Knopf') bzw. tf('von {*}', name). Namen und Texte von Menschen werden erst
+  // danach eingesetzt und können deshalb nicht mehr als Wörterbucheintrag missverstanden werden. Die Elemente solchen Codes tragen
+  // translate="no"; der Seitenübersetzer lässt sie in Ruhe.
+  var altKeys = null;
+  function exactEntry(key) {
+    if (Object.prototype.hasOwnProperty.call(EN, key)) return EN[key];
+    if (!altKeys) { altKeys = {}; for (var k in EN) if (k.indexOf('{~}') >= 0) altKeys[k.replace(/\{~\}/g, '{*}')] = EN[k]; }
+    return Object.prototype.hasOwnProperty.call(altKeys, key) ? altKeys[key] : undefined;
+  }
+  /** Text der App übersetzen (ganze Texte, auch mit festen Zahlen); Uhrzeiten folgen der Einstellung der Instanz. */
+  function T(s) {
+    s = String(s == null ? '' : s);
+    if (LANG !== 'en') return to12(s);
+    var out = t(s);
+    return to12(cap(s, out));
+  }
+  /** Vorlage mit Lücken: tf('von {*}', name) – übersetzt wird die Vorlage, die Werte werden danach eingesetzt (Wörterbuch: „{*}“/„{~}“, Ergebnis mit {1}, {2} …). */
+  function tf(tpl) {
+    var args = Array.prototype.slice.call(arguments, 1), key = String(tpl), to = LANG === 'en' ? exactEntry(key) : undefined, i = 0;
+    var fill = function (str, numbered) { return str.replace(numbered ? /\{(\d+)\}/g : /\{[*~]\}/g, function (_, n) { var v = args[numbered ? Number(n) - 1 : i++]; return v == null ? '' : String(v); }); };
+    if (to !== undefined) return to12(cap(key, fill(to, true)));
+    var de = fill(key, false); // kein Eintrag (oder Deutsch): Vorlage mit den Werten füllen; Englisch dann wie bisher über das Muster versuchen
+    return LANG === 'en' ? to12(cap(de, t(de))) : to12(de);
+  }
+
   /* ---------- Seite übersetzen ---------- */
   var ATTRS = ['placeholder', 'aria-label', 'title', 'alt', 'data-label', 'label']; // label: Gruppen in Auswahllisten (optgroup)
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1, NOSCRIPT: 1 };
@@ -217,6 +243,9 @@
 
   window.CV = window.CV || {};
   window.CV.t = t;
+  window.CV.T = T;
+  window.CV.tf = tf;
+  window.CV.clock = to12;
   window.CV.flag = flagSvg;
   window.CV.time12 = TIME12;
   window.CV.lang = LANG;

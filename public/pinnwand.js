@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = '00fbf72af052';
+  const PINNWAND_BUILD = '09740398c5cf';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -14,6 +14,8 @@
   // Browser ohne diese Eigenschaft bekommen type=password.
   const PIN_TYPE = (window.CSS && CSS.supports && CSS.supports('-webkit-text-security', 'disc')) ? 'text' : 'password';
   document.querySelectorAll('input.pin-input').forEach(i => { i.type = PIN_TYPE; });
+  // Übersetzen beim Zusammenbauen: T('Text') bzw. tf('von {*}', name) (public/i18n.js). Eingaben von Menschen gehen nie hindurch.
+  const T = s => window.CV ? window.CV.T(s) : String(s), tf = (t, ...a) => window.CV ? window.CV.tf(t, ...a) : a.reduce((s, v) => s.replace(/\{[*~]\}/, v), t);
   const WD_LONG = {mo:'Montag',di:'Dienstag',mi:'Mittwoch',do:'Donnerstag',fr:'Freitag',sa:'Samstag',so:'Sonntag'};
   const WD_SHORT = {mo:'Mo',di:'Di',mi:'Mi',do:'Do',fr:'Fr',sa:'Sa',so:'So'};
   const isDateKey = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k);
@@ -21,8 +23,10 @@
   // Kommt ein Wochentag in der Con mehrfach vor (Cons bis 14 Tage), steht das Datum dabei.
   const dupWd = d => (typeof CON_DAYS !== 'undefined' ? CON_DAYS : []).filter(x => wdOf(x.date) === wdOf(d)).length > 1;
   const dm = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
-  const DAYS = new Proxy(WD_LONG, {get: (o, k) => isDateKey(k) ? o[wdOf(k)] + (dupWd(k) ? ' ' + dm(k) : '') : o[k]});
-  const SHORT = new Proxy(WD_SHORT, {get: (o, k) => isDateKey(k) ? o[wdOf(k)] + (dupWd(k) ? ' ' + dm(k) : '') : o[k]});
+  // Namen der Wochentage kommen übersetzt heraus (Text der App)
+  const dayT = v => typeof v === 'string' ? T(v) : v;
+  const DAYS = new Proxy(WD_LONG, {get: (o, k) => isDateKey(k) ? dayT(o[wdOf(k)]) + (dupWd(k) ? ' ' + dm(k) : '') : dayT(o[k])});
+  const SHORT = new Proxy(WD_SHORT, {get: (o, k) => isDateKey(k) ? dayT(o[wdOf(k)]) + (dupWd(k) ? ' ' + dm(k) : '') : dayT(o[k])});
   // Räume pflegt die Orga (Server: getEventInfo().rooms). [Wert, Anzeige]; zuletzt bekannte Liste aus dem Browser.
   const KEY_ROOMS = KP + 'rooms';
   const roomPairs = list => list.map(r => [r.name, r.hint ? r.name + ' (' + r.hint + ')' : r.name]);
@@ -1260,7 +1264,7 @@
   $('beschreibung').addEventListener('input', growDesc);
   // Vor Con-Beginn: Tische ansehen/eröffnen ja, anmelden nein (Orga ausgenommen).
   const signupLater = () => !adminKey && !!eventInfo && eventInfo.nurCon !== false && Number(eventInfo.startMs) > Date.now();
-  const whenTxt = ms => { const p = berlinParts(ms); return SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '., ' + p.hour + ':' + p.minute + ' Uhr'; };
+  const whenTxt = ms => { const p = berlinParts(ms); return T(SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '., ' + p.hour + ':' + p.minute + ' Uhr'); };
   function openNew(fromCopy){
     if (!loaded) { toast('Die Pinnwand lädt noch – einen Moment, dann geht es.', true); return; } // sonst stimmen Tage und Räume noch nicht
     if (needLogin()) return;
@@ -1849,7 +1853,7 @@
   function fmtWhen(ms){
     if (!ms) return '';
     const p = berlinParts(ms);
-    return SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '. ' + p.hour + ':' + p.minute;
+    return (window.CV ? window.CV.clock : s => s)(SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '. ' + p.hour + ':' + p.minute);
   }
   function pinInput(label, ph){
     const i = el('input', 'pin-input'); i.type = PIN_TYPE; i.inputMode = 'numeric'; i.maxLength = 4; i.placeholder = ph || 'PIN'; if (ph) i.classList.add('pin-ph'); i.autocomplete = 'off'; i.setAttribute('aria-label', label); return i;
@@ -2958,7 +2962,7 @@
   const CTX = Object.freeze({
     // Werkzeuge
     $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, keepFocus,
-    nameKey, gameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT,
+    nameKey, gameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, T, tf,
     // Schnittstelle zum Server
     backend, call, auth,
     // Zustand (nur lesen)

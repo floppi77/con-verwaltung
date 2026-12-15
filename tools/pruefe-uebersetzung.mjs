@@ -83,6 +83,8 @@ function uiText(s) {
 const CLOSE = { '(': ')', '[': ']', '{': '}' };
 function units(src, file) {
   const tk = tokens(src), res = [], used = new Set();
+  /** Steht Token i innerhalb von T(…) / tf(…)? (Klammern rückwärts abzählen; höchstens 600 Zeichen zurück.) */
+  const inT = i => { let d = 0; for (let k = i - 1; k >= 0 && k > i - 600; k--) { const v = tk[k].v; if (tk[k].t !== 'o') continue; if (')]}'.includes(v)) d++; else if ('([{'.includes(v)) { if (d) d--; else if (v === '(' && (tk[k - 1]?.v === 'T' || tk[k - 1]?.v === 'tf')) return true; } } return false; };
   for (let i = 0; i < tk.length; i++) {
     if (tk[i].t !== 's' || used.has(i)) continue;
     // Kette aus Operanden mit + auf gleicher Klammerebene
@@ -106,10 +108,10 @@ function units(src, file) {
     const joined = parts.join('').replace(/(\{\*\}){2,}/g, '{*}');
     if (parts.length > 1 && idx.length && letters(joined.replace(/\{\*\}/g, ''))) {
       idx.forEach(x => used.add(x));
-      if (!/^[\w{}*\/.?=#:-]+$/.test(joined) && uiText(joined.replace(/\{\*\}/g, ' x '))) res.push({ key: joined.trim(), line: tk[i].line, file });
+      if (!/^[\w{}*\/.?=#:-]+$/.test(joined) && uiText(joined.replace(/\{\*\}/g, ' x '))) res.push({ key: joined.trim(), line: tk[i].line, file, wrapped: inT(i) });
       continue;
     }
-    if (uiText(tk[i].v)) res.push({ key: tk[i].v.trim(), line: tk[i].line, file });
+    if (uiText(tk[i].v)) res.push({ key: tk[i].v.trim(), line: tk[i].line, file, wrapped: inT(i) });
   }
   return res;
 }
@@ -143,6 +145,16 @@ for (const f of readdirSync(join(ROOT, 'public')).sort()) {
 for (const p of walk(join(ROOT, 'client/pinnwand')).filter(p => p.endsWith('.js'))) all.push(...units(readFileSync(p, 'utf8'), relative(ROOT, p)));
 for (const p of walk(join(ROOT, 'src')).filter(p => p.endsWith('.ts') && !p.includes('/demo/daten') && !p.includes('/i18n/'))) all.push(...serverUnits(readFileSync(p, 'utf8'), relative(ROOT, p)));
 
+// Umgestellter Code (Weg 1): Text der App geht dort durch T('…') bzw. tf('… {*}', wert); Namen und Texte von Menschen werden nie übersetzt.
+// Jede Stelle mit deutschem Text ohne T()/tf() in diesen Dateien ist ein Fehler. Ausnahme: „// i18n-ok“ in derselben Zeile.
+// Die Dateien stehen in tools/i18n-umgestellt.json.
+const MIGRATED = JSON.parse(readFileSync(join(ROOT, 'tools/i18n-umgestellt.json'), 'utf8'));
+const unwrapped = [];
+for (const f of MIGRATED) {
+  const src = readFileSync(join(ROOT, f), 'utf8'), lines = src.split('\n');
+  for (const u of units(src, f)) if (!u.wrapped && !/i18n-ok/.test(lines[u.line - 1] || '')) unwrapped.push(u);
+}
+
 const keys = Object.keys(EN);
 const EN_KEYS = new Set(Object.keys(EN).map(k => k.replace(/\{~\}/g, '{*}')));
 const covered = k => EN_KEYS.has(k) || SKIP.has(k);
@@ -159,5 +171,10 @@ if (process.argv.includes('--liste')) {
   const files = {}; for (const [, w] of uniq) { const f = w.split(':')[0]; files[f] = (files[f] || 0) + 1; }
   console.log(`Übersetzung: ${uniq.size} Texte ohne Englisch (von ${new Set(all.map(u => u.key)).size}), ${keys.length} Einträge.`);
   for (const [f, n] of Object.entries(files).sort((a, b) => b[1] - a[1])) console.log('  ' + String(n).padStart(4) + '  ' + f);
-  process.exit(uniq.size && process.argv.includes('--streng') ? 1 : 0);
+  if (unwrapped.length) {
+    console.log(`\nUmgestellte Dateien: ${unwrapped.length} Texte ohne T() / tf():`);
+    for (const u of unwrapped.slice(0, 40)) console.log('  ' + u.file + ':' + u.line + '  ' + u.key.slice(0, 90));
+    if (unwrapped.length > 40) console.log('  … und ' + (unwrapped.length - 40) + ' weitere');
+  } else if (MIGRATED.length) console.log(`Umgestellte Dateien (${MIGRATED.length}): alle Texte gehen durch T() / tf().`);
+  process.exit((uniq.size || unwrapped.length) && process.argv.includes('--streng') ? 1 : 0);
 }
