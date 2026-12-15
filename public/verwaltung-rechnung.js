@@ -47,7 +47,9 @@ export function rechnungSection(k) {
       row(T('E-Mail'), 'email', { max: 120, opt: true }), row(T('Telefon'), 'phone', { max: 40, opt: true }), row(T('Webseite'), 'website', { max: 120, opt: true }),
       row(T('Steuernummer'), 'taxNo', { max: 40, opt: true }, T('Das Finanzamt vergibt sie. Bei Vereinen und Unternehmen in Deutschland gehört entweder sie oder die USt-IdNr. auf die Rechnung.')),
       row(T('USt-IdNr. / VAT-Nr.'), 'vatId', { max: 30, opt: true }),
-      row(T('Bank'), 'bank', { max: 80, opt: true }), row(T('IBAN'), 'iban', { max: 40, opt: true }, T('Die Prüfziffer wird beim Speichern kontrolliert.')), row(T('BIC'), 'bic', { max: 15, opt: true }),
+      row(T('Bank'), 'bank', { max: 80, opt: true }),
+      row(T('Sort Code (Großbritannien)'), 'sortCode', { max: 10, opt: true, ph: '12-34-56' }), row(T('Routingnummer (USA, ABA)'), 'routing', { max: 12, opt: true }), row(T('Kontonummer (Großbritannien, USA)'), 'accountNo', { max: 24, opt: true }),
+      row(T('IBAN'), 'iban', { max: 40, opt: true }, T('Die Prüfziffer wird beim Speichern kontrolliert.')), row(T('BIC'), 'bic', { max: 15, opt: true }),
       row(T('Zeile in der Fußzeile'), 'footer', { max: 160, opt: true }, T('z. B. Vorstand, Registergericht, Vereinsregisternummer, Geschäftsführer – bei Vereinen und Firmen oft Pflicht.')),
       row(T('Vorsilbe der Rechnungsnummer'), 'numberPrefix', { max: 20 }, T('Mit {JJJJ} für das Jahr; danach folgt eine laufende vierstellige Nummer, z. B. RE-2027-0001. Die Nummern sind fortlaufend und ändern sich nie.')),
       el('div', { class: 'actions' }, save), st.canEdit ? null : help(T('Nur ein Admin ändert diese Angaben.')),
@@ -66,7 +68,9 @@ export function rechnungSection(k) {
     const save = el('button', { class: 'btn btn-primary', type: 'button', disabled: busy || !st.canEdit ? true : null, onclick: () => run(async () => {
       const r = await api('orga/rechnungen/einstellungen', { ...c, taxRate: Number(String(c.taxRate).replace(',', '.')) }); toast(T('Gespeichert.')); st.cfg = r.cfg;
     }) }, T('Einstellungen speichern'));
+    const warn = (st.warnings && st.warnings[c.variant] || []).filter(() => c.taxMode === st.cfg.taxMode && c.variant === st.cfg.variant);
     return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Einstellungen für diese Con') }),
+      warn.length ? el('div', { class: 'warn', role: 'status' }, warn.map(w => el('p', { style: 'margin:0', text: T(w) }))) : null,
       field(T('Ausführung'), select(VARIANTS, c.variant, v => { c.variant = v; })), help(T('Die Ausführung bestimmt Sprache, Datums- und Zahlenschreibweise, das Papierformat (USA: Letter) und die Begriffe (VAT/Tax). Beträge bleiben in Euro. Du kannst sie bei jeder Rechnung ändern.')),
       field(T('Umsatzsteuer'), taxSel),
       c.taxMode === 'rate' ? field(T('Steuersatz in %'), taxRate, T('Die Preise der Con gelten als Bruttopreise; die Rechnung weist die enthaltene Steuer aus.')) : field(T('Hinweis zur Steuer auf der Rechnung'), taxNote,
@@ -83,6 +87,9 @@ export function rechnungSection(k) {
   /* ----- Neue Rechnung ----- */
   function newCard() {
     const cands = st.candidates;
+    const vw = el('div', { class: 'warn', role: 'status', hidden: true });
+    const showWarn = () => { const w = (st.warnings && st.warnings[variant]) || []; vw.hidden = !w.length; vw.textContent = w.map(T).join(' '); };
+    queueMicrotask(showWarn);
     if (!cands.length) return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Neue Rechnung') }), help(T('Zurzeit gibt es keine Anmeldung mit zugesagtem Platz und Betrag, für die noch eine Rechnung fehlt.')));
     if (!cands.some(c => c.id === pick)) { pick = ''; }
     const prefill = c => { rec = c.billing ? { name: c.billing.name, company: c.billing.company, address: c.billing.address, vatId: c.billing.vatId, reference: c.billing.reference } : { name: c.name, company: '', address: '', vatId: '', reference: '' }; };
@@ -94,10 +101,10 @@ export function rechnungSection(k) {
       field(T('Anschrift des Empfängers'), input(rec.address, v => { rec.address = v; }, { multi: true, rows: 3, max: 300, ph: T('Straße Nr.\nPLZ Ort\nLand') })),
       field(T('USt-IdNr. des Empfängers'), input(rec.vatId, v => { rec.vatId = v; }, { max: 30 }), null, T('freiwillig')),
       field(T('Referenz des Empfängers (z. B. Bestellnummer)'), input(rec.reference, v => { rec.reference = v; }, { max: 60 }), null, T('freiwillig')),
-      field(T('Ausführung'), select(VARIANTS, variant, v => { variant = v; })),
+      field(T('Ausführung'), select(VARIANTS, variant, v => { variant = v; showWarn(); })), vw,
       el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', disabled: busy ? true : null, onclick: () => run(async () => {
         const r = await api('orga/rechnungen/erstellen', { registrationId: pick, variant, recipient: rec });
-        toast(tf('Rechnung {*} erstellt.', r.number)); pick = ''; await pdf({ id: r.id, variant, number: r.number }, false);
+        toast(tf('Rechnung {*} erstellt.', r.number) + ((r.warnings || []).length ? ' ' + r.warnings.map(T).join(' ') : ''), (r.warnings || []).length ? 9000 : undefined); pick = ''; await pdf({ id: r.id, variant, number: r.number }, false);
       }) }, T('Rechnung erstellen'))));
     return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Neue Rechnung') }),
       help(T('Nach dem Erstellen lässt sich eine Rechnung nicht mehr ändern – nur stornieren und neu ausstellen. Hat die Person im Anmeldeformular eine Rechnungsadresse angegeben, ist sie schon ausgefüllt; sonst trägst du sie hier ein.')),

@@ -21,7 +21,7 @@ $('f').addEventListener('submit', async e => {
     out.replaceChildren(el('div', { class: 'card vw-sec', role: 'status' },
       el('h2', { class: 'section-title', text: d.cancelled ? T('Diese Rechnung ist echt – sie wurde aber storniert.') : T('Diese Rechnung ist echt.') }),
       el('dl', { class: 'kv', style: 'display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0' }, ...row('Rechnungsnummer', d.number), ...row('Aussteller', d.issuer), ...row('Veranstaltung', d.conName), ...row('Datum', date),
-        ...row('Betrag', eur(d.kind === 'cancellation' ? -d.gross : d.gross, d.variant), true), ...(d.iban ? row('IBAN', d.iban, true) : []), ...(d.bic ? row('BIC', d.bic) : []), ...(d.bank ? row('Bank', d.bank) : [])),
-      el('p', { class: 'help', text: T('Vergleiche IBAN und Betrag mit deiner Rechnung. Weichen sie ab, überweise nicht und frage beim Aussteller telefonisch nach.') })));
+        ...row('Betrag', eur(d.kind === 'cancellation' ? -d.gross : d.gross, d.variant), true), ...(d.iban ? row('IBAN', d.iban, true) : []), ...(d.sortCode ? row('Sort Code', d.sortCode, true) : []), ...(d.routing ? row('Routingnummer', d.routing, true) : []), ...(d.accountNo ? row('Kontonummer', d.accountNo, true) : []), ...(d.bic ? row('BIC', d.bic) : []), ...(d.bank ? row('Bank', d.bank) : [])),
+      el('p', { class: 'help', text: T('Vergleiche Kontoverbindung und Betrag mit deiner Rechnung. Weichen sie ab, überweise nicht und frage beim Aussteller telefonisch nach.') })));
   } catch (err) { out.replaceChildren(el('div', { class: 'warn', role: 'alert', text: err.message })); }
 });

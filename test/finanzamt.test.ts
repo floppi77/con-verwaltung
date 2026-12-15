@@ -56,7 +56,7 @@ it('Finanzamt-Export: Zahlen, Rückzahlung, Rechnungen mit Steuer und Storno, nu
   expect(x.sample).toBe(false);
   expect(x.sum).toMatchObject({ payCount: 3, paid: 6000, refundCount: 1, refunded: 500, balance: 5500, openCount: 1, open: 2000, invCount: 2, creditCount: 1, invGross: 2000, noInvoiceCount: 1, noInvoice: 2000 });
   // Rechnung A: 20,00 € brutto bei 7 % → netto 18,69 €, Steuer 1,31 € (Rundung auf Cent); B und das Storno heben sich auf
-  expect(x.sum.byTax).toEqual([expect.objectContaining({ label: 'Umsatzsteuer 7 %', gross: 2000 })]);
+  expect(x.sum.byTax).toEqual([expect.objectContaining({ rate: 7, gross: 2000 })]);
   expect(x.sum.byTax[0].net + x.sum.byTax[0].tax).toBe(2000);
   // CSV: Excel-tauglich (BOM, Semikolon, Dezimalkomma), Zeilen und Summen
   expect(x.paymentsCsv.charCodeAt(0)).toBe(0xfeff);

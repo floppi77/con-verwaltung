@@ -10,7 +10,7 @@ export function invoiceMail(s: Snapshot, o: { host: string; code: string }): { s
   const v = s.variant, de = v === 'de', credit = s.kind === 'cancellation';
   const who = (s.recipient.name || s.recipient.company).trim();
   const paid = !!s.paid && s.paid.amount >= s.gross;
-  const acct = [s.issuer.bank, s.issuer.iban && 'IBAN ' + s.issuer.iban, s.issuer.bic && 'BIC ' + s.issuer.bic].filter(Boolean).join(' · ');
+  const acct = [s.issuer.bank, s.issuer.sortCode && 'Sort code ' + s.issuer.sortCode, s.issuer.routing && 'Routing ' + s.issuer.routing, s.issuer.accountNo && (de ? 'Kontonummer ' : 'Account ') + s.issuer.accountNo, s.issuer.iban && 'IBAN ' + s.issuer.iban, s.issuer.bic && 'BIC ' + s.issuer.bic].filter(Boolean).join(' · ');
   const lines: string[] = [];
   if (de) {
     lines.push('Guten Tag ' + who + ',', '', credit ? 'anbei die Stornorechnung ' + s.number + ' zu „' + s.conName + '“ als PDF (Gutschrift ' + eur(-s.gross, v) + ').'

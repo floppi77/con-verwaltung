@@ -14,14 +14,14 @@ export function finanzamtSection(k) {
   async function download(g, b) {
     b.disabled = true; working = g.conId;
     try {
-      const r = await rootApi('admin/finanzamt', { conId: g.conId }), files = [['Uebersicht.pdf', fromBase64(r.pdf)], ['Zahlungen.csv', r.paymentsCsv], ['Rechnungen.csv', r.invoicesCsv]];
+      const r = await rootApi('admin/finanzamt', { conId: g.conId }), files = [[r.names.summary, fromBase64(r.pdf)], [r.names.payments, r.paymentsCsv], [r.names.invoices, r.invoicesCsv]];
       let i = 0;
       for (const inv of r.invoices) {
         b.textContent = tf('Rechnung {*} von {*} …', ++i, r.invoices.length);
         const x = await rootApi('admin/finanzamt/rechnung', { id: inv.id });
-        files.push(['Rechnungen/' + x.name, fromBase64(x.pdf)]);
+        files.push([r.names.dir + '/' + x.name, fromBase64(x.pdf)]);
       }
-      if (r.sample) files.unshift(['LIESMICH-MUSTER.txt', T('MUSTER – Das sind Demodaten aus der Demo-Con (alles erfunden). Sie zeigen nur, wie die Zusammenstellung fürs Finanzamt aussieht, und sind nicht dafür bestimmt.') + '\r\n']);
+      if (r.sample) files.unshift([r.readmeName, r.readme]);
       save(zipBlob(files.map(([n, c]) => [r.base + '/' + n, c])), r.base + '.zip');
       toast(T('Die ZIP-Datei wurde heruntergeladen.'));
     } catch (e) { toast(e.message, 6000); } finally { working = ''; b.textContent = T('ZIP herunterladen'); b.disabled = false; }

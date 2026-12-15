@@ -5256,7 +5256,7 @@
 "Diese Rechnung ist echt.": "This invoice is genuine.",
 "Aussteller": "Issuer",
 "Veranstaltung": "Event",
-"Vergleiche IBAN und Betrag mit deiner Rechnung. Weichen sie ab, überweise nicht und frage beim Aussteller telefonisch nach.": "Compare the IBAN and amount with your invoice. If they differ, do not pay and ask the issuer by phone.",
+"Vergleiche Kontoverbindung und Betrag mit deiner Rechnung. Weichen sie ab, überweise nicht und frage beim Aussteller telefonisch nach.": "Compare the bank details and amount with your invoice. If they differ, do not pay and ask the issuer by phone.",
 "Digitale Signatur": "Digital signature",
 "Jede Rechnung wird digital signiert. Ändert jemand unterwegs etwas daran – etwa die Kontoverbindung –, zeigt das PDF-Programm die Signatur als ungültig. Das Zertifikat ist selbst ausgestellt, das Programm nennt den Aussteller deshalb „unbekannt“. Veröffentliche den Fingerabdruck unten z. B. auf eurer Webseite, dann können Empfänger ihn beim Prüfen vergleichen.": "Every invoice is digitally signed. If someone changes anything on the way – for example the bank details – the PDF program shows the signature as invalid. The certificate is self-issued, so the program calls the issuer “unknown”. Publish the fingerprint below, e.g. on your website, so recipients can compare it when verifying.",
 "Rechnung automatisch erstellen und mailen": "Create and email the invoice automatically",
@@ -5309,5 +5309,15 @@
 "freiwillig": "optional",
 "IBAN": "IBAN",
 "BIC": "BIC",
-"storniert": "cancelled"
+"storniert": "cancelled",
+"Sort Code": "Sort code",
+"Routingnummer": "Routing number",
+"Kontonummer": "Account number",
+"Sort Code (Großbritannien)": "Sort code (UK)",
+"Routingnummer (USA, ABA)": "Routing number (US, ABA)",
+"Kontonummer (Großbritannien, USA)": "Account number (UK, US)",
+"Der Sort Code hat 6 Ziffern (z. B. 12-34-56).": "The sort code has 6 digits (e.g. 12-34-56).",
+"Die Routingnummer (ABA) hat 9 Ziffern, die Prüfsumme stimmt nicht – bitte noch einmal prüfen.": "The routing number (ABA) has 9 digits and the checksum does not match – please check it again.",
+"Die Kontonummer besteht aus 4 bis 20 Ziffern.": "The account number consists of 4 to 20 digits.",
+"Eine britische Rechnung mit VAT braucht die VAT-Nummer des Ausstellers (VAT reg. no.). Bitte beim Aussteller eintragen – sonst fehlt sie auf der Rechnung.": "A British invoice with VAT needs the issuer's VAT number (VAT reg. no.). Please enter it under the issuer – otherwise it is missing from the invoice."
 }

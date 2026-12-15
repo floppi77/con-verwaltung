@@ -11,7 +11,8 @@ import { qrMatrix } from '../../qr';
 
 export type Variant = 'de' | 'en-GB' | 'en-US';
 export const VARIANTS: Variant[] = ['de', 'en-GB', 'en-US'];
-export interface Issuer { name: string; address: string; email: string; phone: string; website: string; taxNo: string; vatId: string; bank: string; iban: string; bic: string; footer: string }
+export interface Issuer { name: string; address: string; email: string; phone: string; website: string; taxNo: string; vatId: string; bank: string; iban: string; bic: string; footer: string;
+  sortCode?: string; accountNo?: string; routing?: string }      // UK: Sort Code + Kontonummer; USA: Routing (ABA) + Kontonummer; nur wenn ausgefüllt
 export interface Recipient { name: string; company: string; address: string; vatId: string; reference: string }
 export interface InvLine { desc: string; qty: number; unit: number; total: number }
 export interface Snapshot {
@@ -39,20 +40,20 @@ const period = (a: string, b: string, v: Variant) => !a ? '' : a === b || !b ? d
 
 interface Labels { invoice: string; credit: string; no: string; date: string; ref: string; period: string; due: string; customerVat: string; billTo: string;
   pos: string; desc: string; qty: string; unit: string; amount: string; net: string; tax: string; total: string; totalNet: string; paid: string; balance: string;
-  page: string; subject: string; cancelOf: string; payBy: string; payByNoAcct: string; paidOn: string; bank: string; iban: string; bic: string; taxNo: string; vatId: string; inclTax: string; creditNote: string; contact: string }
+  page: string; subject: string; cancelOf: string; payBy: string; payByNoAcct: string; paidOn: string; bank: string; iban: string; bic: string; sortCode: string; accountNo: string; routing: string; taxNo: string; vatId: string; inclTax: string; creditNote: string; contact: string }
 const L: Record<Variant, Labels> = {
   de: { invoice: 'Rechnung', credit: 'Stornorechnung', no: 'Rechnungsnummer', date: 'Rechnungsdatum', ref: 'Anmeldenummer', period: 'Leistungszeitraum', due: 'Zahlbar bis', customerVat: 'USt-IdNr. des Empfängers', billTo: '',
     pos: 'Pos.', desc: 'Beschreibung', qty: 'Menge', unit: 'Einzelpreis', amount: 'Betrag', net: 'Nettobetrag', tax: 'Umsatzsteuer {r} %', total: 'Gesamtbetrag', totalNet: 'Gesamtbetrag', paid: 'Bereits bezahlt', balance: 'Noch zu zahlen',
     page: 'Seite {n} von {m}', subject: 'Teilnahme an „{c}“', cancelOf: 'Storno zu Rechnung {n} vom {d}. Der Betrag wird gutgeschrieben.', payBy: 'Bitte überweisen Sie den Betrag bis zum {d} unter Angabe von „{r}“ auf folgendes Konto:', payByNoAcct: 'Bitte überweisen Sie den Betrag bis zum {d} unter Angabe von „{r}“.',
-    paidOn: 'Der Betrag wurde am {d} bezahlt – vielen Dank!', bank: 'Bank', iban: 'IBAN', bic: 'BIC', taxNo: 'Steuernummer', vatId: 'USt-IdNr.', inclTax: 'Alle Preise enthalten {r} % Umsatzsteuer.', creditNote: '', contact: 'Kontakt' },
+    paidOn: 'Der Betrag wurde am {d} bezahlt – vielen Dank!', bank: 'Bank', iban: 'IBAN', bic: 'BIC', sortCode: 'Sort Code', accountNo: 'Kontonummer', routing: 'Routing-Nr.', taxNo: 'Steuernummer', vatId: 'USt-IdNr.', inclTax: 'Alle Preise enthalten {r} % Umsatzsteuer.', creditNote: '', contact: 'Kontakt' },
   'en-GB': { invoice: 'Invoice', credit: 'Credit note', no: 'Invoice number', date: 'Invoice date', ref: 'Registration no.', period: 'Date of supply', due: 'Payment due', customerVat: 'Customer VAT no.', billTo: 'Bill to',
     pos: 'No.', desc: 'Description', qty: 'Qty', unit: 'Unit price', amount: 'Amount', net: 'Net amount', tax: 'VAT {r}%', total: 'Total (incl. VAT)', totalNet: 'Total', paid: 'Amount paid', balance: 'Balance due',
     page: 'Page {n} of {m}', subject: 'Participation in “{c}”', cancelOf: 'Credit note for invoice {n} dated {d}. The amount is credited.', payBy: 'Please pay by {d} by bank transfer, quoting “{r}”, to:', payByNoAcct: 'Please pay by {d} by bank transfer, quoting “{r}”.',
-    paidOn: 'Paid in full on {d} – thank you!', bank: 'Bank', iban: 'IBAN', bic: 'BIC/SWIFT', taxNo: 'Tax reference', vatId: 'VAT reg. no.', inclTax: 'All prices include VAT at {r}%.', creditNote: '', contact: 'Contact' },
+    paidOn: 'Paid in full on {d} – thank you!', bank: 'Bank', iban: 'IBAN', bic: 'BIC/SWIFT', sortCode: 'Sort code', accountNo: 'Account no.', routing: 'Routing no.', taxNo: 'Tax reference', vatId: 'VAT reg. no.', inclTax: 'All prices include VAT at {r}%.', creditNote: '', contact: 'Contact' },
   'en-US': { invoice: 'Invoice', credit: 'Credit memo', no: 'Invoice #', date: 'Date', ref: 'Registration #', period: 'Service period', due: 'Due date', customerVat: 'Customer tax ID', billTo: 'Bill To',
     pos: '#', desc: 'Description', qty: 'Qty', unit: 'Rate', amount: 'Amount', net: 'Subtotal', tax: 'Tax {r}%', total: 'Total', totalNet: 'Total', paid: 'Amount paid', balance: 'Balance due',
     page: 'Page {n} of {m}', subject: 'Registration for “{c}”', cancelOf: 'Credit memo for invoice {n} dated {d}. The amount is credited.', payBy: 'Please pay by {d} by bank transfer, referencing “{r}”:', payByNoAcct: 'Please pay by {d} by bank transfer, referencing “{r}”.',
-    paidOn: 'Paid in full on {d} – thank you!', bank: 'Bank', iban: 'IBAN', bic: 'BIC/SWIFT', taxNo: 'Tax ID', vatId: 'VAT ID', inclTax: 'All prices include tax at {r}%.', creditNote: '', contact: 'Contact' },
+    paidOn: 'Paid in full on {d} – thank you!', bank: 'Bank', iban: 'IBAN', bic: 'BIC/SWIFT', sortCode: 'Sort code', accountNo: 'Account #', routing: 'Routing #', taxNo: 'Tax ID', vatId: 'VAT ID', inclTax: 'All prices include tax at {r}%.', creditNote: '', contact: 'Contact' },
 };
 const fill = (s: string, o: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(o[k] ?? ''));
 
@@ -170,10 +171,10 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
     const paidFull = !!s.paid && s.paid.amount >= s.gross;
     if (paidFull) body(fill(t.paidOn, { d: dateText(s.paid!.date, v) }));
     else {
-      const hasAcct = !!(s.issuer.bank || s.issuer.iban || s.issuer.bic);
+      const is = s.issuer, hasAcct = !!(is.bank || is.iban || is.bic || is.sortCode || is.accountNo || is.routing);
       body(fill(hasAcct ? t.payBy : t.payByNoAcct, { d: dateText(s.dueDate || s.issueDate, v), r: s.ref }));
-      const rows: [string, string][] = [[t.bank, s.issuer.bank], [t.iban, s.issuer.iban], [t.bic, s.issuer.bic]];
-      for (const [k, val] of rows) if (val) { ensure(14); y += 12.5; p.text(M + 8, y, k, { size: 9.5, gray: GRAY }); p.text(M + 70, y, val, { size: 9.5, bold: k === t.iban }); }
+      const rows: [string, string][] = [[t.bank, is.bank], [t.sortCode, is.sortCode || ''], [t.routing, is.routing || ''], [t.accountNo, is.accountNo || ''], [t.iban, is.iban], [t.bic, is.bic]];
+      for (const [k, val] of rows) if (val) { ensure(14); y += 12.5; p.text(M + 8, y, k, { size: 9.5, gray: GRAY }); p.text(M + 80, y, val, { size: 9.5, bold: k === t.iban || k === t.accountNo }); }
       y += 3;
     }
     if (s.payInfo) body(s.payInfo, GRAY);
@@ -203,12 +204,13 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   /* ----- Fußzeile je Seite ----- */
   const col = (x: number, lines: string[], p2: Page) => lines.filter(Boolean).forEach((l, i) => p2.text(x, H - 62 + i * 10, l, { size: 7.5, gray: GRAY }));
   const ids = [s.issuer.taxNo ? t.taxNo + ': ' + s.issuer.taxNo : '', s.issuer.vatId ? t.vatId + ': ' + s.issuer.vatId : ''];
-  const bankLine = [s.issuer.bank, s.issuer.iban ? 'IBAN ' + s.issuer.iban : '', s.issuer.bic ? 'BIC ' + s.issuer.bic : ''];
+  const codes = [s.issuer.sortCode ? t.sortCode + ' ' + s.issuer.sortCode : '', s.issuer.routing ? t.routing + ' ' + s.issuer.routing : ''].filter(Boolean).join(' · '); // je Zeile nur so viel, wie in die schmale Spalte passt
+  const bankLine = [s.issuer.bank, codes, s.issuer.accountNo ? t.accountNo + ' ' + s.issuer.accountNo : '', s.issuer.iban ? 'IBAN ' + s.issuer.iban : '', s.issuer.bic ? 'BIC ' + s.issuer.bic : ''];
   pages.forEach((pg, i) => {
     pg.line(M, H - 72, R, H - 72, 0.4, 0.7);
     col(M, [s.issuer.name, ...s.issuer.address.split('\n').slice(0, 3)], pg);
     col(M + 170, [s.issuer.email, s.issuer.phone, s.issuer.website], pg);
-    col(M + 330, [...ids, ...bankLine].slice(0, 5), pg);
+    col(M + 330, [...ids, ...bankLine].filter(Boolean).slice(0, 5), pg);
     if (s.issuer.footer) pg.text(M, H - 22, wrap(s.issuer.footer, R - M - 80, 7.5)[0], { size: 7.5, gray: GRAY });
     if (pages.length > 1) pg.text(R, H - 22, fill(t.page, { n: i + 1, m: pages.length }), { size: 7.5, gray: GRAY, align: 'right' });
   });

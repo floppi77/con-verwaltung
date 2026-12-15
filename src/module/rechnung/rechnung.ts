@@ -25,7 +25,7 @@ import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 /* ---------- Einstellungen ---------- */
 const ISSUER_KEY = 'rechnung_aussteller';
 export interface IssuerCfg extends Issuer { numberPrefix: string }
-const EMPTY_ISSUER: IssuerCfg = { name: '', address: '', email: '', phone: '', website: '', taxNo: '', vatId: '', bank: '', iban: '', bic: '', footer: '', numberPrefix: 'RE-{JJJJ}-' };
+const EMPTY_ISSUER: IssuerCfg = { name: '', address: '', email: '', phone: '', website: '', taxNo: '', vatId: '', bank: '', iban: '', bic: '', footer: '', sortCode: '', accountNo: '', routing: '', numberPrefix: 'RE-{JJJJ}-' };
 export interface InvoiceCfg { variant: Variant; taxMode: 'none' | 'rate'; taxRate: number; taxNote: string; dueDays: number; intro: string; outro: string; auto: 'off' | 'confirm' | 'paid' }
 const DEFAULT_CFG: InvoiceCfg = { variant: 'de', taxMode: 'none', taxRate: 19, taxNote: '', dueDays: 14, intro: '', outro: '', auto: 'off' };
 const INTRO: Record<Variant, string> = {
@@ -44,6 +44,34 @@ export function cfgOf(con: Pick<ConRow, 'settings'>): InvoiceCfg {
 }
 const issuerReady = (i: IssuerCfg) => !!(i.name.trim() && i.address.trim());
 
+/** UK-Sort-Code: 6 Ziffern, geschrieben als 12-34-56. Leer ist erlaubt. */
+export function cleanSortCode(v: unknown): string {
+  const t = String(v ?? '').replace(/[\s-]+/g, '');
+  if (!t) return '';
+  if (!/^\d{6}$/.test(t)) throw new ApiError(400, 'Der Sort Code hat 6 Ziffern (z. B. 12-34-56).');
+  return t.replace(/(\d{2})(\d{2})(\d{2})/, '$1-$2-$3');
+}
+/** US-Routingnummer (ABA): 9 Ziffern mit Prüfsumme. Leer ist erlaubt. */
+export function cleanRouting(v: unknown): string {
+  const t = String(v ?? '').replace(/[\s-]+/g, '');
+  if (!t) return '';
+  const d = [...t].map(Number);
+  if (!/^\d{9}$/.test(t) || (3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + (d[2] + d[5] + d[8])) % 10 !== 0) throw new ApiError(400, 'Die Routingnummer (ABA) hat 9 Ziffern, die Prüfsumme stimmt nicht – bitte noch einmal prüfen.');
+  return t;
+}
+/** Kontonummer (UK/USA): 4 bis 20 Ziffern. Leer ist erlaubt. */
+export function cleanAccountNo(v: unknown): string {
+  const t = String(v ?? '').trim();
+  if (!t) return '';
+  if (!/^[0-9][0-9 -]{2,18}[0-9]$/.test(t)) throw new ApiError(400, 'Die Kontonummer besteht aus 4 bis 20 Ziffern.');
+  return t;
+}
+/** Hinweise ohne Sperre, z. B. eine britische Rechnung mit VAT ohne VAT-Nummer des Ausstellers. */
+export function invoiceWarnings(variant: Variant, cfg: InvoiceCfg, issuer: IssuerCfg): string[] {
+  const w: string[] = [];
+  if (variant === 'en-GB' && cfg.taxMode === 'rate' && !issuer.vatId.trim()) w.push('Eine britische Rechnung mit VAT braucht die VAT-Nummer des Ausstellers (VAT reg. no.). Bitte beim Aussteller eintragen – sonst fehlt sie auf der Rechnung.');
+  return w;
+}
 /** IBAN prüfen (Länge und Prüfziffer, Modulo 97). Leer ist erlaubt. */
 export function cleanIban(v: unknown): string {
   const t = String(v ?? '').replace(/\s+/g, '').toUpperCase();
@@ -72,7 +100,8 @@ export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
       AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.registration_id = r.id AND i.kind = 'invoice' AND i.cancelled_by IS NULL)
     ORDER BY r.ref_no LIMIT 2000`).bind(con.id).all<{ id: string; ref_no: number; email: string; amount: number; name: string; billing: string }>();
   const regs = await loadRegSettings(env, con);
-  return json({ canEdit: who.admin, issuer, cfg, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(summary), mailReady: !!(await mailCfg(env)),
+  const warnings = Object.fromEntries(VARIANTS.map(v => [v, invoiceWarnings(v, cfg, issuer)]));
+  return json({ canEdit: who.admin, issuer, cfg, warnings, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(summary), mailReady: !!(await mailCfg(env)),
     fingerprint: who.admin ? await certFingerprint(env, issuer.name || 'Con-Verwaltung').catch(() => '') : '',
     candidates: regs.payment === false ? [] : cand.results.map(c => ({ id: c.id, ref: refText(regs, c.ref_no), email: c.email, amount: c.amount, name: c.name || '', billing: billingOf(c.billing) })) });
 }
@@ -82,7 +111,7 @@ export async function rechnungSaveIssuer(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req);
   const next: IssuerCfg = { name: line(b.name, 120, 'den Namen des Ausstellers'), address: multiline(b.address, 300), email: oneLine(b.email, 120, 'die E-Mail-Adresse'), phone: oneLine(b.phone, 40, 'die Telefonnummer'),
     website: oneLine(b.website, 120, 'die Webseite'), taxNo: oneLine(b.taxNo, 40, 'die Steuernummer'), vatId: oneLine(b.vatId, 30, 'die USt-IdNr.'), bank: oneLine(b.bank, 80, 'die Bank'),
-    iban: cleanIban(b.iban), bic: oneLine(b.bic, 15, 'den BIC').toUpperCase(), footer: oneLine(b.footer, 160, 'die Fußzeile'), numberPrefix: String(b.numberPrefix ?? EMPTY_ISSUER.numberPrefix).trim() };
+    iban: cleanIban(b.iban), bic: oneLine(b.bic, 15, 'den BIC').toUpperCase(), sortCode: cleanSortCode(b.sortCode), accountNo: cleanAccountNo(b.accountNo), routing: cleanRouting(b.routing), footer: oneLine(b.footer, 160, 'die Fußzeile'), numberPrefix: String(b.numberPrefix ?? EMPTY_ISSUER.numberPrefix).trim() };
   if (!next.address.trim()) throw new ApiError(400, 'Bitte die Anschrift des Ausstellers eintragen.');
   if (!/^[A-Za-z0-9\-_/{}ÄÖÜäöü]{0,20}$/.test(next.numberPrefix)) throw new ApiError(400, 'Die Vorsilbe der Rechnungsnummer darf nur Buchstaben, Ziffern, - _ / und {JJJJ} enthalten (höchstens 20 Zeichen).');
   await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(ISSUER_KEY, JSON.stringify(next)).run();
@@ -173,13 +202,13 @@ export async function createInvoice(env: Env, con: ConRow, o: { registrationId: 
     intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '', ...(isDemo(env) ? { sample: true } : {}) };
   const r = await insertInvoice(env, con, { registrationId: regId, snap, kind: 'invoice', prefix: issuer.numberPrefix, recipient: recipient.company || recipient.name });
   note(env, 'Rechnung ' + r.number + ' erstellt (' + d.ref + ')');
-  return { ...r, email: d.reg.email };
+  return { ...r, email: d.reg.email, warnings: invoiceWarnings(variant, cfg, issuer) };
 }
 export async function rechnungCreate(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const b = await readBody(req);
   const r = await createInvoice(env, con, { registrationId: String(b.registrationId ?? ''), variant: b.variant as Variant, recipient: (b.recipient && typeof b.recipient === 'object' ? b.recipient : {}) as Recipient });
-  return json({ ok: true, id: r.id, number: r.number }, 201);
+  return json({ ok: true, id: r.id, number: r.number, warnings: r.warnings }, 201);
 }
 const pickIssuer = (i: IssuerCfg): Issuer => { const { numberPrefix: _p, ...rest } = i; void _p; return rest; };
 
