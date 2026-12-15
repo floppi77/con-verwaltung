@@ -1,9 +1,10 @@
 import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 
-const call = async (path: string, body?: unknown, o: { token?: string } = {}) => {
+const call = async (path: string, body?: unknown, o: { token?: string; lang?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.' + (10 + Math.floor(Math.random() * 200)) };
   if (o.token) headers.authorization = 'Bearer ' + o.token;
+  if (o.lang) headers.cookie = 'cv_lang=' + o.lang;
   const r = await (exports as any).default.fetch('https://example.com/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: r.status, data: (await r.json()) as any };
 };
@@ -194,7 +195,7 @@ it('Zimmervorschlag: Familie (eine Anmeldung mit Kind) zusammen in ein Zimmer ü
   const C = 'c/zimmer6/';
   await call('cons', { name: 'Zimmer 6', slug: 'zimmer6', firstDay: day(80), lastDay: day(82), startTime: '14:00', endTime: '13:00', status: 'active' }, T);
   await call(C + 'orga/anmeldung/einstellungen', { ...base, roomChoice: false, prices: { dayGuest: 1000, night: 2000 } }, T);
-  await call(C + 'orga/anmeldung/zimmerarten', { name: 'Haupthaus', short: 'HH', beds: 2, count: 2 }, T);
+  await call(C + 'orga/anmeldung/zimmerarten', { name: 'Haupthaus', short: 'HH', beds: 2, count: 4 }, T);
   await call(C + 'orga/anmeldung/zimmerarten', { name: 'Altes Haus', short: 'AH', beds: 2, maxBeds: 5, count: 1 }, T);
   const n = (first: string, last: string, gender: string, x: Record<string, unknown> = {}) => ({ firstName: first, lastName: last, stay: 'night', days: [day(80)], gender, smoker: 'nein', ...x });
   // Familie in einer Anmeldung: Eva, Felix und Kind Greta (unter 18)
@@ -202,6 +203,8 @@ it('Zimmervorschlag: Familie (eine Anmeldung mit Kind) zusammen in ein Zimmer ü
   expect((await signup(C, 'wq@example.org', [n('Wolfgang', 'Quast', 'm', { roommateWish: 'Frank Kühn' })])).status).toBe(201);
   expect((await signup(C, 'fk@example.org', [n('Frank', 'Kühn', 'm')])).status).toBe(201);
   expect((await signup(C, 'jp@example.org', [n('Joachim', 'Pfaffl', 'm')])).status).toBe(201);
+  // Kniffliger Fall: vier Personen, Kind mit Aufsichtsperson (Katrin + Niklas) gehören auf jeden Fall zusammen
+  expect((await signup(C, 'ka@example.org', [n('Katrin', 'Albers', 'w'), n('Lukas', 'Möller', 'm'), n('Mara', 'Dietz', 'w'), n('Niklas', 'Albers', 'm', { minor: true, guardian: 'Katrin Albers' })])).status).toBe(201);
   const L0 = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations as any[];
   const reg = (mail: string) => L0.find(r => r.email === mail);
   await call(C + 'orga/anmeldung/reg/' + reg('fk@example.org').id, { status: 'waitlist', notify: false }, T); // Frank steht auf der Warteliste
@@ -219,4 +222,12 @@ it('Zimmervorschlag: Familie (eine Anmeldung mit Kind) zusammen in ein Zimmer ü
   // Wolfgang: Frank (Warteliste) wird genannt, und Wolfgang kommt nicht ins halbvolle Zimmer von Joachim
   expect(of('Wolfgang').reason).toMatch(/Frank Kühn steht noch auf der Warteliste/);
   expect(of('Wolfgang').lodgingId).not.toBe(hh?.rooms[0].id);
+  expect(of('Katrin').lodgingId).toBe(of('Niklas').lodgingId); // Aufsichtsperson und Kind nie getrennt
+  expect(of('Katrin').reason).toMatch(/Aufsichtsperson und Kind bleiben zusammen/);
+  // Englische Oberfläche: Gründe und Hinweise englisch, Namen bleiben
+  const en = (await call(C + 'orga/anmeldung/zimmer-vorschlag', undefined, { token: T.token, lang: 'en' })).data;
+  const ofEn = (f: string) => en.proposal.find((x: any) => x.personId === by(f).id).reason as string;
+  expect(ofEn('Eva')).toMatch(/same registration ZI-\d+ with .*Family room: 3\/2 occupied, 5 beds in the room/);
+  expect(ofEn('Wolfgang')).toMatch(/Wish Frank Kühn is still on the waiting list – their bed stays free/);
+  expect(JSON.stringify(en)).not.toMatch(/Anmeldung|Familienzimmer|Warteliste/);
 });
