@@ -14,7 +14,7 @@ Am meisten hilft ein **Issue**: [Fehler melden oder Idee vorschlagen](https://gi
 
 Bitte **vorher ein Issue** aufmachen und kurz absprechen, bevor du Zeit in Code steckst – manches ist schon geplant oder passt anders besser hinein.
 
-Die Con-Verwaltung steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE.md). Mit einem Pull Request stellst du deinen Beitrag unter dieselbe Lizenz.
+Die Con-Verwaltung steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE.md). Mit einem Pull Request stellst du deinen Beitrag unter dieselbe Lizenz. Kommerzielle Lizenzen zur Nutzung sind auf Anfrage verfügbar (siehe [README](README.md#lizenz)).
 
 ### Lokal entwickeln und prüfen
 

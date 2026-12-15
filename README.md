@@ -150,7 +150,7 @@ Danach die angezeigte Adresse öffnen und mit dem Einrichtungscode Benutzername 
 
 ## Lizenz
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md): Der Code ist offen einsehbar. Jeder darf ihn nutzen, ändern und weitergeben, auch für eine eigene Con – aber nicht kommerziell. Privat, im Verein, für Hobby-Cons und für gemeinnützige Organisationen ist alles erlaubt; wer damit Geld verdienen will (z. B. als bezahlter Dienst), braucht eine eigene Erlaubnis.
+[PolyForm Noncommercial 1.0.0](LICENSE.md): Der Code ist offen einsehbar. Jeder darf ihn nutzen, ändern und weitergeben, auch für eine eigene Con – aber nicht kommerziell. Privat, im Verein, für Hobby-Cons und für gemeinnützige Organisationen ist alles erlaubt; wer damit Geld verdienen will (z. B. als bezahlter Dienst), braucht eine eigene Erlaubnis. **Kommerzielle Lizenzen zur Nutzung sind auf Anfrage verfügbar** – einfach über [GitHub](https://github.com/floppi77/con-verwaltung) (Issue oder Diskussion) melden.
 
 © 2026 Joachim Pfaffl. Der Hinweis mit Lizenz und Link hierher steht unauffällig auf der Startseite (unten) und auf der Pinnwand unter Infos (ganz unten).
 
