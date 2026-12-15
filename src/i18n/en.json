@@ -5305,5 +5305,9 @@
 "Schon jetzt abgelaufen und beim nächsten Lauf gelöscht: {*} Rechnung(en), {*} Zahlungsunterlage(n). Weitermachen?": "Already expired and deleted at the next run: {1} invoice(s), {2} payment record(s). Continue?",
 "Nichts ist abgelaufen.": "Nothing has expired yet.",
 "Abgelaufen, wird beim nächsten Lauf gelöscht: {*} Rechnung(en), {*} Zahlungsunterlage(n).": "Expired, will be deleted at the next run: {1} invoice(s), {2} payment record(s).",
-"Bitte eine ganze Zahl von 1 bis 30 Jahren eintragen – oder leer lassen, um nie automatisch zu löschen.": "Please enter a whole number from 1 to 30 years – or leave it empty to never delete automatically."
+"Bitte eine ganze Zahl von 1 bis 30 Jahren eintragen – oder leer lassen, um nie automatisch zu löschen.": "Please enter a whole number from 1 to 30 years – or leave it empty to never delete automatically.",
+"freiwillig": "optional",
+"IBAN": "IBAN",
+"BIC": "BIC",
+"storniert": "cancelled"
 }

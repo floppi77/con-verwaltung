@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.73.1 – Dezember 2026
+
+- **Rechnungen auf Englisch.** In der englischen Oberfläche sind die Beschriftungen „freiwillig“, „IBAN“, „BIC“ und „storniert“ im Rechnungsmodul jetzt übersetzt. Der automatische Übersetzungstest (CI) läuft wieder durch.
+
 ## 0.73.0 – Dezember 2026
 
 - **Neues Modul „Rechnungen“** (standardmäßig aus, je Con unter Module einschaltbar). PDF-Rechnungen für Vereine und Firmen auf Deutsch, für Großbritannien oder für die USA (Letter), mit Aussteller, Steuerart je Con (ohne Steuer mit Hinweistext oder mit Satz), fortlaufendem Nummernkreis, Stornorechnung und Beispielrechnung. Die Rechnungsadresse (Name, Firma, Anschrift, USt-IdNr., Referenz) geben Teilnehmende freiwillig bei der Anmeldung an, die Orga kann sie nachtragen. Rechnungen lassen sich ansehen, drucken, per Mail mit PDF verschicken (auf Wunsch automatisch bei Zusage oder Zahlungseingang) und stehen unter „Meine Anmeldung“ zum Download.

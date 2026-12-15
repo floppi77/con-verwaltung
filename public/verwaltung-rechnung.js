@@ -23,7 +23,7 @@ export function rechnungSection(k) {
   async function pdf(x, download) {
     const w = download ? null : window.open('', '_blank');
     try {
-      const res = await fetch(k.apiBase + 'orga/rechnungen/' + x.id + '/pdf', { headers: { authorization: 'Bearer ' + k.token() } });
+      const res = await fetch(k.apiBase + 'orga/rechnungen/' + x.id + '/pdf', { headers: { authorization: 'Bearer ' + k.token() } }); // i18n-ok: Kopfzeile, kein Text für Menschen
       if (!res.ok) { let m = ''; try { m = (await res.json()).error; } catch { /* leer */ } throw new Error(m ? T(m) : T('Die Rechnung konnte nicht geladen werden.')); }
       const blob = await res.blob(), url = URL.createObjectURL(blob);
       if (download) { const a = el('a', { href: url, download: (x.variant === 'de' ? 'Rechnung-' : 'Invoice-') /* i18n-ok: Dateiname */ + x.number + '.pdf' }); document.body.append(a); a.click(); a.remove(); }
