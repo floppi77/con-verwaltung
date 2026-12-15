@@ -68,7 +68,10 @@ a{color:var(--brand-ink)}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
 .cons{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:14px}
 .con{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit}
-.con:hover{border-color:var(--border-strong)}
+a.con{position:relative;overflow-wrap:anywhere}
+a.con::after{content:"";position:absolute;right:22px;top:24px;width:9px;height:9px;border:solid var(--brand-ink);border-width:2px 2px 0 0;transform:rotate(45deg)}
+a.con:hover{border-color:var(--brand)}
+a.con:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
 .con h2{margin:0;font-size:19px}
 .con .when{color:var(--muted);font-size:14px}
 .con .slug{color:var(--faint);font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
