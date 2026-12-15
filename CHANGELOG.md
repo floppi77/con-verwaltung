@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.72.2 – Dezember 2026
+
+- **Zimmervorschlag.** Ein Kind unter 18 kommt immer in das Zimmer seiner Aufsichtsperson aus derselben Anmeldung, auch über die übliche Belegung hinaus. Eine Familie (eine Anmeldung mit Kind, höchstens eine weitere Person) kommt zusammen in ein Familienzimmer, mit dem Hinweis „Familienzimmer: 3/2 belegt, 5 Betten im Zimmer“. Familienzimmer bleiben dafür frei, andere kommen bei Gleichstand in kleinere Zimmer. Hat jemand einen Zimmerwunsch nach einer Person auf der Warteliste, bleibt deren Bett nach Möglichkeit frei, und der Hinweis nennt sie. Bei geteilten Gruppen heißt es nicht mehr „hier allein“, sondern „hier ohne die Übrigen der Anmeldung“. Alle Gründe erscheinen auch auf Englisch.
+- **Neue Con aus Vorlage.** In der Vorschau der verschobenen Termine heißt die Essensfrage der Anmeldung jetzt „Essensfrage der Anmeldung“ und ist von gleichnamigen Abfragen auf der Pinnwand zu unterscheiden.
+- **Verwaltung.** Der Fokusrahmen im Feld „Springe zu“ wird oben nicht mehr abgeschnitten.
+
 ## 0.72.1 – Dezember 2026
 
 - **Texteditor: Unterstrichen.** Neben Fett und Kursiv gibt es jetzt auch Unterstrichen (Knopf „U“, Strg+U; gespeichert als `__Text__`). In Mails und Berichten steht der Text ohne Zeichen.
