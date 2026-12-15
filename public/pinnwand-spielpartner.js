@@ -5,13 +5,15 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('spielpartner', ctx => {
-  const { $, el, btn, toast, SHORT, backend, focusTable, render, free, endOf, confirmDialog, keepFocus, noTr } = ctx;
-  const KINDS = ['Strategie', 'Familie', 'Party', 'Koop', 'Kartenspiel', 'Rätsel', 'Rollenspiel', 'Würfelspiel'];
-  const DURS = [[0, 'egal'], [60, 'bis 1 Std.'], [120, 'bis 2 Std.'], [180, 'bis 3 Std.'], [300, 'länger']];
+  const { $, toast, SHORT, backend, focusTable, render, free, endOf, confirmDialog, keepFocus, noTr, T, tf } = ctx;
+  // Umgestellt (Weg 1): Text der App geht durch T()/tf(), Namen und Eingaben werden nie übersetzt. Was hier entsteht, trägt translate="no".
+  const el = (tag, cls, txt) => noTr(ctx.el(tag, cls, txt)), btn = (label, cls, onClick, ic) => noTr(ctx.btn(label, cls, onClick, ic));
+  const KINDS = ['Strategie', 'Familie', 'Party', 'Koop', 'Kartenspiel', 'Rätsel', 'Rollenspiel', 'Würfelspiel']; // i18n-ok: Werte, die der Server speichert; angezeigt wird T(wert)
+  const DURS = [[0, 'egal'], [60, 'bis 1 Std.'], [120, 'bis 2 Std.'], [180, 'bis 3 Std.'], [300, 'länger']].map(([v, l]) => [v, T(l)]); // i18n-ok: Beschriftungen werden hier übersetzt
   const KEY_HINT = 'cv.' + location.pathname.split('/')[2] + '.seekHintOff';
   const hm = ms => new Date(ms).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
   const dayOf = ms => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-  const span = s => SHORT[dayOf(s.fromMs)] + ' ' + hm(s.fromMs) + '–' + hm(s.untilMs);
+  const span = s => T(SHORT[dayOf(s.fromMs)] + ' ' + hm(s.fromMs) + '–' + hm(s.untilMs)); // nur Zeitangaben der App (12-Stunden-Anzeige)
   let who = '', editId = null; // editId: null = Übersicht, 'new' = neue Suche, sonst die Suche, die gerade geändert wird
   const MAX = 6;
   let formNode = null, formKey = ''; // angefangenes Formular, übersteht Live-Updates
@@ -37,12 +39,12 @@ PinnwandModul.registrieren('spielpartner', ctx => {
 
   function formEl(cur){
     const people = me();
-    if (!people.length) return el('p', 'help', 'Bitte zuerst unten mit Name und PIN anmelden – dann kannst du eine Runde suchen.');
+    if (!people.length) return el('p', 'help', T('Bitte zuerst unten mit Name und PIN anmelden – dann kannst du eine Runde suchen.'));
     if (cur) who = cur.personId; else if (!who || !people.some(p => p.id === who)) who = people[0].id;
     const key = JSON.stringify([cur ? cur.id : 'new', people.map(p => p.id), ctx.dayKeys, mine().length > 0]);
     if (formNode && formKey === key) return formNode;
     const f = el('div', 'sk-form');
-    const lab = (t, x) => { const l = el('label'); l.append(el('span', null, t), x); return l; };
+    const lab = (t, x) => { const l = el('label'); l.append(el('span', null, t), x); return l; }; // t kommt schon übersetzt
     let pSel = null;
     if (people.length > 1 && !cur) {
       pSel = el('select'); people.forEach(p => { const o = new Option(p.name, p.id); o.selected = p.id === who; pSel.append(o); });
@@ -53,25 +55,25 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     const from = el('input'); from.type = 'time'; from.value = cur ? hm(cur.fromMs) : '14:00';
     const until = el('input'); until.type = 'time'; until.value = cur ? hm(cur.untilMs) : '18:00';
     const dur = el('select'); DURS.forEach(([v, l]) => { const o = new Option(l, v); o.selected = (cur ? cur.durMin : 0) === v; dur.append(o); });
-    const lvl = el('select'); [['', 'egal'], ['leicht', 'leicht'], ['mittel', 'mittel'], ['schwer', 'schwer']].forEach(([v, l]) => { const o = new Option(l, v); o.selected = (cur ? cur.level : '') === v; lvl.append(o); });
-    const extra = el('select'); [0, 1, 2, 3, 4, 5].forEach(n => { const o = new Option(n === 0 ? 'nur ich' : '+' + n, n); o.selected = (cur ? cur.extra : 0) === n; extra.append(o); });
+    const lvl = el('select'); [['', 'egal'], ['leicht', 'leicht'], ['mittel', 'mittel'], ['schwer', 'schwer']].forEach(([v, l]) => { const o = new Option(T(l), v); o.selected = (cur ? cur.level : '') === v; lvl.append(o); });
+    const extra = el('select'); [0, 1, 2, 3, 4, 5].forEach(n => { const o = new Option(n === 0 ? T('nur ich') : '+' + n, n); o.selected = (cur ? cur.extra : 0) === n; extra.append(o); });
     const kinds = el('div', 'sk-kinds');
-    KINDS.forEach(k => { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = k; i.checked = !!cur && cur.kinds.includes(k); l.append(i, el('span', null, k)); kinds.append(l); });
-    const kt = el('input'); kt.type = 'text'; kt.maxLength = 60; kt.value = cur ? cur.kindText || '' : ''; kt.placeholder = 'Eigene Spielart oder Wunsch (optional), z. B. Worker Placement, kurz und knackig'; kt.setAttribute('aria-label', 'Eigene Spielart oder Wunsch');
+    KINDS.forEach(k => { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = k; i.checked = !!cur && cur.kinds.includes(k); l.append(i, el('span', null, T(k))); kinds.append(l); });
+    const kt = el('input'); kt.type = 'text'; kt.maxLength = 60; kt.value = cur ? cur.kindText || '' : ''; kt.placeholder = T('Eigene Spielart oder Wunsch (optional), z. B. Worker Placement, kurz und knackig'); kt.setAttribute('aria-label', T('Eigene Spielart oder Wunsch'));
     const expl = el('label', 'switch'); const ei = el('input'); ei.type = 'checkbox'; ei.checked = !!cur && cur.explain;
-    const es = el('span'); es.append(el('b', null, 'Regelerklärung gewünscht'), el('small', null, 'Tische, an denen jemand erklärt, stehen oben.')); expl.append(es, ei);
-    const save = btn(cur ? 'Speichern' : 'Ich suche eine Runde', 'btn-primary', async () => {
+    const es = el('span'); es.append(el('b', null, T('Regelerklärung gewünscht')), el('small', null, T('Tische, an denen jemand erklärt, stehen oben.'))); expl.append(es, ei);
+    const save = btn(cur ? T('Speichern') : T('Ich suche eine Runde'), 'btn-primary', async () => {
       save.disabled = true;
       try {
         await backend.saveSeek(who, { id: cur ? cur.id : undefined, day: day.value, from: from.value, until: until.value, durMin: Number(dur.value), level: lvl.value, extra: Number(extra.value),
           explain: ei.checked, kinds: [...kinds.querySelectorAll('input:checked')].map(i => i.value), kindText: kt.value.trim() });
-        editId = null; formNode = null; toast(cur ? 'Gespeichert.' : 'Du stehst jetzt in der Liste „Suchen eine Runde“.'); render$(); render();
-      } catch (e) { toast(e.message, true); } finally { save.disabled = false; }
+        editId = null; formNode = null; toast(cur ? T('Gespeichert.') : T('Du stehst jetzt in der Liste „Suchen eine Runde“.')); render$(); render();
+      } catch (e) { toast(T(e.message), true); } finally { save.disabled = false; }
     });
-    const r1 = el('div', 'sk-row'); if (pSel) r1.append(lab('Wer?', pSel)); r1.append(lab('Tag', day), lab('von', from), lab('bis', until));
-    const r2 = el('div', 'sk-row'); r2.append(lab('Dauer', dur), lab('Schwierigkeit', lvl), lab('Es kommen mit', extra));
-    f.append(r1, r2, el('div', 'help', 'Spielarten (optional)'), kinds, kt, expl, el('p', 'help', 'Andere sehen dich mit deinem Anzeigenamen in der Liste und können dich einladen oder anschreiben. Der Eintrag endet von selbst – oder sobald du in dieser Zeit irgendwo mitspielst.'));
-    const acts = el('div', 'actions'); acts.append(save); if (cur || mine().length) acts.append(btn('Abbrechen', 'btn-ghost', () => { editId = null; formNode = null; render$(); }));
+    const r1 = el('div', 'sk-row'); if (pSel) r1.append(lab(T('Wer?'), pSel)); r1.append(lab(T('Tag'), day), lab(T('von'), from), lab(T('bis'), until));
+    const r2 = el('div', 'sk-row'); r2.append(lab(T('Dauer'), dur), lab(T('Schwierigkeit'), lvl), lab(T('Es kommen mit'), extra));
+    f.append(r1, r2, el('div', 'help', T('Spielarten (optional)')), kinds, kt, expl, el('p', 'help', T('Andere sehen dich mit deinem Anzeigenamen in der Liste und können dich einladen oder anschreiben. Der Eintrag endet von selbst – oder sobald du in dieser Zeit irgendwo mitspielst.')));
+    const acts = el('div', 'actions'); acts.append(save); if (cur || mine().length) acts.append(btn(T('Abbrechen'), 'btn-ghost', () => { editId = null; formNode = null; render$(); }));
     f.append(acts);
     formNode = f; formKey = key;
     return f;
@@ -79,10 +81,10 @@ PinnwandModul.registrieren('spielpartner', ctx => {
 
   function tableRow(t){
     const r = el('div', 'sk-item'), info = el('div', 'grow');
-    const extras = [t.level ? 'Schwierigkeit: ' + t.level : '', t.erklaert ? 'Regeln werden erklärt' : ''].filter(Boolean).join(' · ');
-    const n = free(t), places = n === 1 ? '1 Platz frei' : n + ' Plätze frei';
-    info.append(noTr(el('b', null, t.spiel)), el('small', null, SHORT[t.tag] + ' ' + t.uhrzeit + ' · ' + places), extras ? el('small', null, extras) : '');
-    r.append(info, btn('Ansehen', 'btn-sm', () => { $('seekmodal').close(); focusTable(t.id); }));
+    const extras = [t.level ? tf('Schwierigkeit: {*}', T(t.level)) : '', t.erklaert ? T('Regeln werden erklärt') : ''].filter(Boolean).join(' · ');
+    const n = free(t), places = n === 1 ? T('1 Platz frei') : tf('{*} Plätze frei', n);
+    info.append(noTr(el('b', null, t.spiel)), el('small', null, T(SHORT[t.tag] + ' ' + t.uhrzeit) + ' · ' + places), extras ? el('small', null, extras) : '');
+    r.append(info, btn(T('Ansehen'), 'btn-sm', () => { $('seekmodal').close(); focusTable(t.id); }));
     return r;
   }
   function seekerRow(s, myIds){
@@ -90,21 +92,21 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     const name = s.nickname || s.name, plus = s.extra ? ' +' + s.extra : '';
     // Spielarten und Schwierigkeit sind Text der App, die eigene Spielart ist Eingabe der Person: einzeln setzen, damit nur Ersteres übersetzt wird
     const bits = el('small'), sep = () => { if (bits.childNodes.length) bits.append(' · '); };
-    if (s.kinds.length || s.kindText) { bits.append(s.kinds.join(', ')); if (s.kindText) { if (s.kinds.length) bits.append(', '); bits.append(noTr(el('span', null, s.kindText))); } }
-    if (s.level) { sep(); bits.append('Schwierigkeit: ' + s.level); }
-    if (s.explain) { sep(); bits.append('möchte Regeln erklärt bekommen'); }
+    if (s.kinds.length || s.kindText) { bits.append(s.kinds.map(k => T(k)).join(', ')); if (s.kindText) { if (s.kinds.length) bits.append(', '); bits.append(el('span', null, s.kindText)); } }
+    if (s.level) { sep(); bits.append(tf('Schwierigkeit: {*}', T(s.level))); }
+    if (s.explain) { sep(); bits.append(T('möchte Regeln erklärt bekommen')); }
     info.append(noTr(el('b', null, name + plus)), el('small', null, span(s)), bits.childNodes.length ? bits : '');
     const box = el('div', 'sk-btns');
     if (!myIds.has(s.personId)) {
       // Einladen: eigener offener Tisch mit Platz, der in ihre Zeit fällt
       const own = tablesNow().filter(t => t.own && fitting(t).some(x => x.id === s.id));
-      if (own.length) box.append(btn('Einladen', 'btn-soft btn-sm', () => invite(own[0], [s])));
+      if (own.length) box.append(btn(T('Einladen'), 'btn-soft btn-sm', () => invite(own[0], [s])));
       const from = me()[0];
-      if (from) box.append(btn('Nachricht', 'btn-ghost btn-sm', async () => {
-        const text = prompt('Nachricht an ' + name + ':');
+      if (from) box.append(btn(T('Nachricht'), 'btn-ghost btn-sm', async () => {
+        const text = prompt(tf('Nachricht an {*}:', name));
         if (!text || !text.trim()) return;
-        try { await backend.sendDm(from.id, s.personId, text.trim(), 'Runde gesucht'); toast('Nachricht an ' + name + ' gesendet'); }
-        catch (e) { toast(e.message, true); }
+        try { await backend.sendDm(from.id, s.personId, text.trim(), 'Runde gesucht'); toast(tf('Nachricht an {*} gesendet', name)); } // i18n-ok: Thema der Nachricht, kein Oberflächentext
+        catch (e) { toast(T(e.message), true); }
       }));
     }
     r.append(info, box);
@@ -112,11 +114,11 @@ PinnwandModul.registrieren('spielpartner', ctx => {
   }
   async function invite(t, list){
     const names = list.map(s => s.nickname || s.name).join(', ');
-    if (!(await confirmDialog('Zu „' + t.spiel + '“ einladen?', names + ' bekommt eine Push-Nachricht und eine Nachricht von dir.', 'Einladen'))) return;
+    if (!(await confirmDialog(tf('Zu „{*}“ einladen?', t.spiel), tf('{*} bekommt eine Push-Nachricht und eine Nachricht von dir.', names), T('Einladen')))) return;
     try {
       const r = await backend.inviteSeekers(t.id, t.hostId, list.map(s => s.personId));
-      toast(r.invited ? (r.invited === 1 ? '1 Person eingeladen.' : r.invited + ' Personen eingeladen.') : 'Schon eingeladen.');
-    } catch (e) { toast(e.message, true); }
+      toast(r.invited ? (r.invited === 1 ? T('1 Person eingeladen.') : tf('{*} Personen eingeladen.', r.invited)) : T('Schon eingeladen.'));
+    } catch (e) { toast(T(e.message), true); }
   }
 
   function render$(){ const body = $('seek-body'); if (body) keepFocus(body, () => draw(body)); }
@@ -129,25 +131,25 @@ PinnwandModul.registrieren('spielpartner', ctx => {
       own.forEach(s => {
         if (editId === s.id) { kids.push(formEl(s)); return; }
         const sum = el('div', 'sk-item'), info = el('div', 'grow');
-        const sm = el('small'); if (s.kinds.length || s.kindText) { sm.append(s.kinds.join(', ')); if (s.kindText) { if (s.kinds.length) sm.append(', '); sm.append(noTr(el('span', null, s.kindText))); } }
-        [s.level, s.explain ? 'mit Regelerklärung' : ''].filter(Boolean).forEach(x => { if (sm.childNodes.length) sm.append(' · '); sm.append(x); });
-        const ttl = el('b'); if (many) ttl.append(noTr(el('span', null, s.nickname || s.name)), ': '); ttl.append(span(s)); // Zeitangabe bleibt übersetzbar (12-Stunden-Anzeige)
+        const sm = el('small'); if (s.kinds.length || s.kindText) { sm.append(s.kinds.map(k => T(k)).join(', ')); if (s.kindText) { if (s.kinds.length) sm.append(', '); sm.append(el('span', null, s.kindText)); } }
+        [s.level ? T(s.level) : '', s.explain ? T('mit Regelerklärung') : ''].filter(Boolean).forEach(x => { if (sm.childNodes.length) sm.append(' · '); sm.append(x); });
+        const ttl = el('b'); if (many) ttl.append(el('span', null, s.nickname || s.name), ': '); ttl.append(span(s)); // Zeitangabe bleibt übersetzbar (12-Stunden-Anzeige)
         info.append(ttl, sm);
         const box = el('div', 'sk-btns');
-        box.append(btn('Ändern', 'btn-soft btn-sm', () => { editId = s.id; render$(); }), btn('Beenden', 'btn-ghost btn-sm', async () => {
-          try { await backend.endSeek(s.personId, s.id); toast('Suche beendet.'); render$(); render(); } catch (e) { toast(e.message, true); }
+        box.append(btn(T('Ändern'), 'btn-soft btn-sm', () => { editId = s.id; render$(); }), btn(T('Beenden'), 'btn-ghost btn-sm', async () => {
+          try { await backend.endSeek(s.personId, s.id); toast(T('Suche beendet.')); render$(); render(); } catch (e) { toast(T(e.message), true); }
         }));
         sum.append(info, box);
         const sug = suggestions(s), sub = el('div', 'sk-sub');
-        sub.append(el('small', 'sk-sub-h', sug.length ? 'Passende Tische' : 'Gerade passt kein offener Tisch. Sobald einer eröffnet wird, steht er hier – und wer einen Tisch hat, kann dich einladen.'), ...sug.slice(0, 6).map(tableRow));
+        sub.append(el('small', 'sk-sub-h', sug.length ? T('Passende Tische') : T('Gerade passt kein offener Tisch. Sobald einer eröffnet wird, steht er hier – und wer einen Tisch hat, kann dich einladen.')), ...sug.slice(0, 6).map(tableRow));
         kids.push(sum, sub);
       });
-      if (editId !== 'new' && own.length < MAX) kids.push(btn('Weitere Zeit suchen', 'btn-soft btn-sm', () => { editId = 'new'; render$(); }, 'plus'));
-      out.push(sec('Ich suche eine Runde', ...kids));
+      if (editId !== 'new' && own.length < MAX) kids.push(btn(T('Weitere Zeit suchen'), 'btn-soft btn-sm', () => { editId = 'new'; render$(); }, 'plus'));
+      out.push(sec(T('Ich suche eine Runde'), ...kids));
     }
-    if (editId === 'new' || !own.length) out.push(sec(own.length ? 'Weitere Zeit suchen' : 'Ich suche eine Runde', formEl(null)));
+    if (editId === 'new' || !own.length) out.push(sec(own.length ? T('Weitere Zeit suchen') : T('Ich suche eine Runde'), formEl(null)));
     const others = all.filter(s => !myIds.has(s.personId));
-    out.push(sec('Suchen eine Runde', ...(others.length ? others.map(s => seekerRow(s, myIds)) : [el('p', 'help', 'Gerade sucht niemand.')])));
+    out.push(sec(T('Suchen eine Runde'), ...(others.length ? others.map(s => seekerRow(s, myIds)) : [el('p', 'help', T('Gerade sucht niemand.'))])));
     body.replaceChildren(...out);
   }
 
@@ -156,7 +158,7 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     if (!t.own || free(t) < 1) return null;
     const list = fitting(t); if (!list.length) return null;
     const box = el('div', 'sk-hint'), n = list.length;
-    box.append(el('span', null, n === 1 ? '1 Person sucht eine Runde zu dieser Zeit' : n + ' suchen eine Runde zu dieser Zeit'), btn('Einladen', 'btn-soft btn-sm', () => invite(t, list)));
+    box.append(el('span', null, n === 1 ? T('1 Person sucht eine Runde zu dieser Zeit') : tf('{*} suchen eine Runde zu dieser Zeit', n)), btn(T('Einladen'), 'btn-soft btn-sm', () => invite(t, list)));
     return box;
   }
   /** „Erste Con?“ – solange man noch nirgends sitzt und keine Runde sucht (wegklickbar). */
@@ -165,8 +167,8 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     const ids = new Set(me().map(p => p.id));
     if (ctx.tables.some(t => t.own || t.teilnehmer.some(p => ids.has(p.personId)))) return null;
     const row = el('div', 'sk-hint');
-    row.append(el('span', null, 'Erste Con? Hier findest du eine Runde mit Regelerklärung.'), btn('Runde suchen', 'btn-soft btn-sm', open),
-      btn('Ausblenden', 'btn-ghost btn-sm', () => { localStorage.setItem(KEY_HINT, '1'); row.remove(); }));
+    row.append(el('span', null, T('Erste Con? Hier findest du eine Runde mit Regelerklärung.')), btn(T('Runde suchen'), 'btn-soft btn-sm', open),
+      btn(T('Ausblenden'), 'btn-ghost btn-sm', () => { localStorage.setItem(KEY_HINT, '1'); row.remove(); }));
     return row;
   }
   syncChip();
