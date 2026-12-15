@@ -323,7 +323,7 @@ function formEl(edit) {
   } },
     draftNote,
     err,
-    el('div', { class: 'card vw-sec' }, el('h3', { text: 'Kontakt' }),
+    el('div', { class: 'card vw-sec' }, el('h2', { class: 'section-title', text: 'Kontakt' }),
       field('E-Mail-Adresse', inp(() => form.email, v => { form.email = v.trim(); }, { type: 'email', ac: 'email', max: 254, mode: 'email', k: 'email' }), 'Hierhin kommt die Bestätigung mit dem Link zu deiner Anmeldung.')),
     form.persons.map((p, i) => personEl(p, i)),
     form.persons.length < F.maxPersons ? el('div', null, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { form.persons.push(blankPerson()); renderForm(edit); setTimeout(() => { const c = document.querySelectorAll('.person'); c[c.length - 1]?.querySelector('input')?.focus(); }, 0); } }, '+ Begleitperson hinzufügen')) : null,
@@ -355,7 +355,7 @@ function personEl(p, i) {
   // Übernachtung wird nicht mehr angeboten (Modul aus), diese Person hat aber schon eine: bleibt, wie sie ist
   const locked = p.stay === 'night' && !F.overnight;
   return el('div', { class: 'card person' },
-    el('div', { class: 'person-h' }, el('h3', { text: i === 0 ? 'Du' : 'Begleitperson ' + i }),
+    el('div', { class: 'person-h' }, el('h2', { class: 'section-title', text: i === 0 ? 'Du' : 'Begleitperson ' + i }),
       i > 0 ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Entfernen', onclick: () => { form.persons.splice(i, 1); rerender(); } }) : null),
     el('div', { class: 'cols' },
       field('Vorname', inp(() => p.firstName, v => { p.firstName = v; }, { max: 40, ac: i ? 'off' : 'given-name', k: 'first' })),
@@ -479,9 +479,9 @@ function costEl() {
     if (all[i].length && noTariff(p)) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: 'Tarif noch wählen' }), el('span', { text: '?' })));
   });
   const open = form.persons.some(noTariff);
-  if (invite && invite.helper) return [el('h3', { text: 'Kosten' }), el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer eingeladen – für dich ist die Teilnahme kostenlos.' })),
+  if (invite && invite.helper) return [el('h2', { class: 'section-title', text: 'Kosten' }), el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer eingeladen – für dich ist die Teilnahme kostenlos.' })),
     el('p', { class: 'help', text: 'Du musst nichts überweisen. Das ist mit deinem Einladungslink schon vermerkt.' })];
-  return [el('h3', { text: 'Kosten' }), el('div', { class: 'cost' }, rows, el('div', { class: 'cost-row sum' }, el('span', { text: open ? 'Grundpreis – Tarif noch wählen' : 'Gesamt' }), el('span', { text: euro(total) }))),
+  return [el('h2', { class: 'section-title', text: 'Kosten' }), el('div', { class: 'cost' }, rows, el('div', { class: 'cost-row sum' }, el('span', { text: open ? 'Grundpreis – Tarif noch wählen' : 'Gesamt' }), el('span', { text: euro(total) }))),
     el('p', { class: 'help', text: open ? 'Den Endbetrag zeigen wir, sobald für jede Person ein Tarif gewählt ist (auch „Normalpreis“).' : 'Zahlungsinfo und Verwendungszweck bekommst du mit der Bestätigung.' })];
 }
 function refreshCost() { const c = $('cost'); if (c) c.replaceChildren(...costEl()); }
@@ -554,7 +554,7 @@ function showMine(o = {}) {
       el('dl', { class: 'kv' }, el('dt', { text: 'Nummer' }), el('dd', { text: m.ref }), el('dt', { text: 'E-Mail' }), el('dd', { text: m.email }),
         m.note ? [el('dt', { text: 'Bemerkung' }), el('dd', { text: m.note })] : null)),
     ...m.persons.map(p => el('div', { class: 'card vw-sec' },
-      el('h3', { text: p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') }),
+      el('h2', { class: 'section-title', text: p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') }),
       el('dl', { class: 'kv' },
         p.usernameWish && !p.hasAccount ? [el('dt', { text: 'Benutzername (Wunsch)' }), el('dd', { text: p.usernameWish })] : null,
         el('dt', { text: p.stay === 'night' ? 'Übernachtung' : 'Tagesgast' }), el('dd', { text: p.stay === 'night' ? p.typeName + ' · ' + nightsTxt(p.days) : p.days.map(dTxt).join(', ') }),
@@ -568,7 +568,7 @@ function showMine(o = {}) {
         p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
     m.boardOk && (F.boardOpen !== false || m.paid || m.amount === 0 || !payOn()) ? boardCard(m) : null,
     m.status !== 'cancelled' && payOn() ? el('div', { class: 'card vw-sec' },
-      el('h3', { text: 'Kosten' }),
+      el('h2', { class: 'section-title', text: 'Kosten' }),
       m.helper ? el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei – kostenlos, du musst nichts überweisen.' })) : el('div', { class: 'cost' },
         m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: p.firstName + ': ' + (l.tariff ? l.label : l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty) }), el('span', { text: euro(l.sum) })))) : null,
         el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: m.amountText }))),
@@ -577,9 +577,9 @@ function showMine(o = {}) {
         : m.paid ? el('div', { class: 'banner ok' }, el('b', { text: 'Zahlung ist eingegangen. Danke!' }))
         : !m.helper && m.status === 'confirmed' && m.amount > 0 ? [el('p', { class: 'pay', text: (m.paymentText ? m.paymentText + '\n\n' : '') + 'Verwendungszweck: ' + m.ref })] : null,
       !m.helper && m.amount > 0 && m.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + m.cancelPolicy.text }) : null) : null,
-    m.status === 'cancelled' && m.refund ? el('div', { class: 'card vw-sec' }, el('h3', { text: 'Rückzahlung' }), el('p', { text: m.refund.text })) : null,
+    m.status === 'cancelled' && m.refund ? el('div', { class: 'card vw-sec' }, el('h2', { class: 'section-title', text: 'Rückzahlung' }), el('p', { text: m.refund.text })) : null,
     el('div', { class: 'card vw-sec' },
-      el('h3', { text: 'Dein persönlicher Link' }),
+      el('h2', { class: 'section-title', text: 'Dein persönlicher Link' }),
       el('p', { class: 'help', text: 'Damit siehst und änderst du deine Anmeldung auf jedem Gerät. Nicht weitergeben.' }),
       el('div', { class: 'linkbox' }, linkIn, el('button', { class: 'btn btn-ghost', type: 'button', text: 'Kopieren', onclick: async () => {
         try { await navigator.clipboard.writeText(link); toast('Link kopiert.'); } catch { linkIn.select(); toast('Bitte markierten Link kopieren.'); } } }))),
@@ -681,7 +681,7 @@ function boardCard(m) {
       el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => { boardOpen.delete(p.id); showMine(); } }), go));
   });
   return el('div', { class: 'card vw-sec' },
-    el('h3', { text: 'Pinnwand' }),
+    el('h2', { class: 'section-title', text: 'Pinnwand' }),
     el('p', { class: 'help', text: 'Auf der Pinnwand verabredet ihr euch zu Spielen. Hier kommt jede Person mit einem Klick dorthin – ohne erneutes Eintippen.' }),
     ...rows);
 }
