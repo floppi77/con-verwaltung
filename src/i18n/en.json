@@ -4869,5 +4869,9 @@
   "ohne Verpflegung": "without meals",
   "mit Verpflegung{*}": "with meals{1}",
   "ohne Verpflegung{*}": "without meals{1}",
-  "inkl. Verpflegung{*}": "incl. meals{1}"
+  "inkl. Verpflegung{*}": "incl. meals{1}",
+  "{*} vegan": "{1} vegan",
+  "Übernachtung mit Essen ({*} Nacht)": "Overnight stay with meals ({1} night)",
+  "Übernachtung mit Essen ({*} Nächte)": "Overnight stay with meals ({1} nights)",
+  "Laut Anmeldung: {*}": "According to registration: {1}"
 }
