@@ -77,6 +77,7 @@ it('Con-Vorlagen: Termine verschoben (auch über die Sommerzeit), Vorschau, gesi
   expect(ch('Kostenlos stornieren bis').to).toBe('2027-03-14 00:00');
   expect(ch('Tische ab').to).toBe('2027-04-01 12:00');
   expect(ch('Essensabfrage')).toMatchObject({ name: 'Pizza', from: '2026-03-20 18:00', to: '2027-04-02 18:00' });
+  expect(ch('Essensfrage der Anmeldung: Schluss')).toMatchObject({ name: 'Mittag Samstag' }); // die Essensfrage der Anmeldung heißt in der Vorschau anders als eine Pinnwand-Abfrage
   expect(pv.changes.filter((c: any) => c.what === 'Essensplan').map((c: any) => c.to)).toEqual(['2027-04-02', '2027-04-03', '2027-04-04']);
   for (const c of pv.changes) expect(t(c.what, 'en'), c.what).not.toBe(c.what);
 

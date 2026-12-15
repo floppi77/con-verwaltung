@@ -105,9 +105,10 @@ export function shiftSnapshot(snap: Snapshot, firstDay: string, lastDay: string,
     const np = { ...p, active: p.signup ? p.active : 0, open_from_ms: ms(p.open_from_ms), edit_until_ms: ms(p.edit_until_ms), slots: keep };
     out.polls.push(np);
     const first = p.slots.reduce((a: Row | null, x) => !a || x.deadline_ms < a.deadline_ms ? x : a, null);
-    if (first) changes.push({ what: 'Essensabfrage', name: p.title, from: stampTxt(first.deadline_ms, snap.tz), to: stampTxt(ms(first.deadline_ms) as number, tz) });
-    if (p.open_from_ms > 0) changes.push({ what: 'Essensabfrage sichtbar ab', name: p.title, from: stampTxt(p.open_from_ms, snap.tz), to: stampTxt(np.open_from_ms as number, tz) });
-    if (p.edit_until_ms) changes.push({ what: 'Essensabfrage: Ändern bis', name: p.title, from: stampTxt(p.edit_until_ms, snap.tz), to: stampTxt(np.edit_until_ms as number, tz) });
+    // Die Essensfrage der Anmeldung und eine Abfrage auf der Pinnwand können denselben Titel tragen: in der Vorschau getrennt benennen
+    if (first) changes.push({ what: p.signup ? 'Essensfrage der Anmeldung: Schluss' : 'Essensabfrage', name: p.title, from: stampTxt(first.deadline_ms, snap.tz), to: stampTxt(ms(first.deadline_ms) as number, tz) });
+    if (p.open_from_ms > 0) changes.push({ what: p.signup ? 'Essensfrage der Anmeldung: sichtbar ab' : 'Essensabfrage sichtbar ab', name: p.title, from: stampTxt(p.open_from_ms, snap.tz), to: stampTxt(np.open_from_ms as number, tz) });
+    if (p.edit_until_ms) changes.push({ what: p.signup ? 'Essensfrage der Anmeldung: Ändern bis' : 'Essensabfrage: Ändern bis', name: p.title, from: stampTxt(p.edit_until_ms, snap.tz), to: stampTxt(np.edit_until_ms as number, tz) });
   }
   // Programmpunkte: Tag und Uhrzeit wie bisher, nur um den Abstand verschoben
   out.programme = [];

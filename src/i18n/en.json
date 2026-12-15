@@ -5146,5 +5146,8 @@
 "gleiche Anmeldung {*}": "same registration {*}",
 "mit {*}": "with {*}",
 "Gruppe passte nicht in ein Zimmer": "group did not fit into one room",
-"Gruppe passte nicht in ein Zimmer, hier ohne die Übrigen der Anmeldung": "group did not fit into one room, here without the others of the registration"
+"Gruppe passte nicht in ein Zimmer, hier ohne die Übrigen der Anmeldung": "group did not fit into one room, here without the others of the registration",
+"Essensfrage der Anmeldung: Schluss": "Registration meal question: deadline",
+"Essensfrage der Anmeldung: sichtbar ab": "Registration meal question: visible from",
+"Essensfrage der Anmeldung: Ändern bis": "Registration meal question: changes until"
 }
