@@ -13,11 +13,11 @@ import { cfgOf, createInvoice, sendInvoice, type InvRow } from './rechnung';
 
 export async function autoInvoice(env: Env, con: ConRow, regId: string, trigger: AutoTrigger, origin: string): Promise<void> {
   if (!modulesOf(con).rechnung || cfgOf(con).auto !== trigger) return;
-  const reg = await env.DB.prepare('SELECT email, billing, status FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<{ email: string; billing: string; status: string }>();
+  const reg = await env.DB.prepare('SELECT email, billing, status, paid_amount < COALESCE(amount_override,amount) AS partial FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<{ email: string; billing: string; status: string; partial: number | null }>();
   const recipient = billingOf(reg?.billing);
   if (!reg || reg.status !== 'confirmed' || !recipient) return;
   let made: { id: string };
-  try { made = await createInvoice(env, con, { registrationId: regId, recipient }); }
+  try { made = await createInvoice(env, con, { registrationId: regId, recipient, advance: trigger === 'paid' && !!reg.partial }); }
   catch (e) { if (e instanceof ApiError) { console.error('rechnung-auto: keine Rechnung –', e.message); return; } throw e; }
   const row = await env.DB.prepare('SELECT * FROM invoices WHERE id = ?').bind(made.id).first<InvRow>();
   if (!row) return;

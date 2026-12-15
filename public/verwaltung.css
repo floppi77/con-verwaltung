@@ -65,7 +65,7 @@
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;align-items:start}
 .money{position:relative}
 .money input{padding-right:34px!important;text-align:right}
-.money::after{content:"€";position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:600}
+.money::after{content:var(--currency,"€");position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:600}
 .tariff{border-top:1px solid var(--border);padding-top:12px;margin-top:4px}
 .tariff-amt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tariff-amt>.money,.tariff-amt>input{flex:1 1 110px;min-width:0}

@@ -1,3 +1,4 @@
+import { currency } from '../../currency';
 import { fireAuto } from '../rechnung/billing';
 import { plain } from '../../richtext';
 import { keepPaymentsStmt } from '../../zahlungen';
@@ -159,11 +160,11 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
           const paid = reg.paid_amount ?? reg.amount_override ?? reg.amount;
           const returned = reg.refund_amount ?? paid, balance = Math.max(0, paid - returned);
           if (returned > 0) stmts.push(env.DB.prepare(`INSERT INTO payment_records
-            (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms)
+            (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms, currency)
             VALUES (?, ?, ?, ?, COALESCE((SELECT TRIM(first_name || ' ' || last_name) FROM registrants
-              WHERE registration_id = ? ORDER BY sort LIMIT 1), ''), ?, ?, ?, ?, ?)`)
+              WHERE registration_id = ? ORDER BY sort LIMIT 1), ''), ?, ?, ?, ?, ?, ?)`)
             .bind(crypto.randomUUID(), con.id, con.name, refOf((await loadRegSettings(env, con)).refPrefix, reg.ref_no),
-              reg.id, Math.min(returned, paid), reg.paid_ms, reg.refund_ms, returned, now));
+              reg.id, Math.min(returned, paid), reg.paid_ms, reg.refund_ms, returned, now, currency()));
           stmts.push(env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ?, refund_ms = NULL, refund_amount = NULL WHERE id = ?')
             .bind(balance ? reg.paid_ms : null, balance || null, reg.id));
         }
@@ -181,6 +182,9 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     if (b.orgaNote !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET orga_note = ? WHERE id = ?').bind(multiline(b.orgaNote, 2000), reg.id));
     if (b.helper !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET helper = ?, amount_override = ?, updated_ms = ? WHERE id = ?').bind(b.helper ? 1 : 0, b.helper ? 0 : null, now, reg.id)); // Helfer: kostenlos
     else if (b.amountOverride !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(b.amountOverride === null || b.amountOverride === '' ? null : cents(b.amountOverride, 'Betrag'), reg.id));
+    const details = JSON.stringify({method: multiline(b.paymentMethod,60), reference: multiline(b.paymentRef,120)});
+    if (b.paid !== undefined || b.refunded !== undefined)
+      stmts.push(env.DB.prepare('UPDATE registrations SET booking_details=? WHERE id=?').bind(details,reg.id));
     if (b.paid !== undefined) {
       const amt = b.paidAmount === undefined || b.paidAmount === null || b.paidAmount === '' ? null : cents(b.paidAmount, 'Bezahlter Betrag');
       // Ohne genannten Betrag: der schon gespeicherte, sonst der jetzige Betrag („settle“ = Nachzahlung erhalten: jetziger Betrag)
@@ -194,6 +198,8 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       stmts.push(b.refunded ? env.DB.prepare('UPDATE registrations SET refund_ms = ?, refund_amount = ?, updated_ms = ? WHERE id = ?').bind(reg.refund_ms || now, amt, now, reg.id)
         : env.DB.prepare('UPDATE registrations SET refund_ms = NULL, refund_amount = NULL, updated_ms = ? WHERE id = ?').bind(now, reg.id));
     }
+    if (b.paid !== undefined || b.refunded !== undefined)
+      stmts.push(env.DB.prepare('UPDATE registrations SET booking_details=NULL WHERE id=?').bind(reg.id));
     if (!stmts.length) fail(400, 'Nichts zu ändern.');
     await env.DB.batch([...guard, ...stmts]);
     return { reg, warnings };
@@ -207,7 +213,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
   await kickAccess(env, new URL(req.url).origin); // bestätigt + bezahlt → Zugangs-Mail
   // automatische Rechnung (je Con einstellbar): nach Zusage bzw. Zahlungseingang – nur mit Rechnungsadresse, im Hintergrund
   if (b.status === 'confirmed' && reg.status !== 'confirmed') await fireAuto(env, con, reg.id, 'confirm', new URL(req.url).origin);
-  if (b.paid === true && !reg.paid_ms) await fireAuto(env, con, reg.id, 'paid', new URL(req.url).origin);
+  if (b.paid === true && (!reg.paid_ms || openAmount(reg) > 0)) await fireAuto(env, con, reg.id, 'paid', new URL(req.url).origin);
   return json({ ok: true, warnings, mailed });
 }
 
@@ -713,7 +719,7 @@ export async function regCsv(req: Request, env: Env, con: ConRow) {
   const DI: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
   const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const rows = [['Nummer', 'Status', 'Angemeldet am', 'Vorname', 'Nachname', 'Nickname', 'E-Mail', 'Art', 'Tage/Nächte', 'Zimmerart', 'Zimmer', 'Essen', 'Ernährung', 'Allergien',
-    'Zimmerwunsch', 'Geschlecht', 'Rauchen', ...(s.tariffs?.length || d.pers.some(p => p.tariff_id) ? ['Tarif'] : []), ...qSlots.map(x => x.label), 'Unter 18', 'Aufsichtsperson', 'Helfer (ohne Kosten)', 'Betrag Anmeldung', 'Bezahlt', 'Bemerkung', 'Orga-Bemerkung', 'Einladungen ok']];
+    'Zimmerwunsch', 'Geschlecht', 'Rauchen', ...(s.tariffs?.length || d.pers.some(p => p.tariff_id) ? ['Tarif'] : []), ...qSlots.map(x => x.label), 'Unter 18', 'Aufsichtsperson', 'Helfer (ohne Kosten)', 'Betrag Anmeldung (' + currency() + ')', 'Bezahlt', 'Bemerkung', 'Orga-Bemerkung', 'Einladungen ok']];
   for (const p of d.pers) {
     const r = reg.get(p.registration_id)!, first = p.sort === 0;
     rows.push([refOf(s.refPrefix, r.ref_no), ST[r.status] || r.status, whenText(r.created_ms, con.time_zone), p.first_name, p.last_name, p.nickname, p.email || (first ? r.email : ''),

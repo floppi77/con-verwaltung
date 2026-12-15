@@ -1,3 +1,4 @@
+import { currency } from './currency';
 /**
  * Daten fürs Finanzamt (nach einer Con, nur Admins): Zusammenstellung der Zahlungen und Rechnungen einer Con – auch einer Con, die es nicht
  * mehr gibt (Zahlungsunterlagen und Rechnungen bleiben nach dem Löschen stehen). Besteht aus einer Übersicht (PDF), der Liste der Zahlungen (CSV)
@@ -9,15 +10,18 @@ import { isDemo } from './demo/demo-basis';
 import { ApiError, json } from './http';
 import { A4, Pdf, type Page, wrap } from './pdf';
 import { zonedParts } from './tz';
-import { type InvRow, cfgOf, pdfBytes, pdfName } from './module/rechnung/rechnung';
+import { type InvRow, cfgOf, archivedPdf, pdfName } from './module/rechnung/rechnung';
 import type { Snapshot, Variant } from './module/rechnung/layout';
 
 
 interface ConInfo { id: string; name: string; first_day: string; last_day: string; time_zone: string; slug: string; settings: string }
 export interface Pay { ref: string; name: string; amount: number; paidMs: number; refundMs: number | null; refundAmount: number | null; live: boolean; status: string; invoices: string[] }
-export interface Inv { id: string; number: string; kind: string; issuedMs: number; recipient: string; company: string; vatId: string; ref: string; taxMode: string; taxRate: number; net: number; tax: number; gross: number;
+export interface Inv {
+  lines: Snapshot['lines']; groups?: Snapshot['groups']; phase?: string; taxPoint?: string;
+  gbp?: Snapshot['gbp']; jurisdiction?: string; advanceNumber?: string; id: string; number: string; kind: string; issuedMs: number; issueDate: string; periodFrom: string; periodTo: string; taxNote: string; recipient: string; company: string; vatId: string; ref: string; taxMode: string; taxRate: number; net: number; tax: number; gross: number;
   cancels: string; cancelledBy: string; paidDate: string; sentTo: string; sentMs: number | null; variant: string }
 export interface Report {
+  currency?: import('./currency').Currency;
   con: { id: string; name: string; from: string; to: string; exists: boolean; tz: string; sample: boolean }; variant: Variant; madeMs: number;
   issuer: { name: string; taxNo: string; vatId: string };
   payments: Pay[]; invoices: Inv[];
@@ -33,21 +37,34 @@ export async function financeOverview(env: Env) {
   return json({ groups: await financeGroups(env), retention: { years, due: await retentionDue(env, years) } });
 }
 async function financeGroups(env: Env) {
-  const pay = await all<{ conId: string; conName: string; count: number; sum: number; toMs: number }>(env, 'SELECT con_id AS conId, con_name AS conName, COUNT(*) AS count, SUM(amount) AS sum, MAX(paid_ms) AS toMs FROM payment_records GROUP BY con_id');
+  const pay = await all<{ conId: string; conName: string; count: number; sum: number; toMs: number }>(env, 'SELECT con_id AS conId, con_name AS conName, COUNT(*) AS count, SUM(amount) AS sum, MAX(paid_ms) AS toMs FROM payment_records WHERE NOT EXISTS (SELECT 1 FROM registrations WHERE registrations.id=payment_records.id AND paid_ms IS NOT NULL) GROUP BY con_id');
   const inv = await all<{ conId: string; conName: string; count: number; sum: number; toMs: number }>(env, "SELECT con_id AS conId, con_name AS conName, COUNT(*) AS count, SUM(total) AS sum, MAX(issued_ms) AS toMs FROM invoices GROUP BY con_id");
   const live = await all<{ conId: string; conName: string; count: number; sum: number; toMs: number }>(env, "SELECT c.id AS conId, c.name AS conName, COUNT(*) AS count, SUM(COALESCE(g.paid_amount, g.amount_override, g.amount)) AS sum, MAX(g.paid_ms) AS toMs FROM registrations g JOIN cons c ON c.id = g.con_id WHERE g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0 GROUP BY c.id");
   const sample = isDemo(env);
   const m = new Map<string, { conId: string; conName: string; payments: number; invoices: number; sum: number; toMs: number; exists: boolean; sample: boolean }>();
   const get = (id: string, name: string) => { let g = m.get(id); if (!g) { g = { conId: id, conName: name, payments: 0, invoices: 0, sum: 0, toMs: 0, exists: false, sample }; m.set(id, g); } return g; };
   for (const r of live) { const g = get(r.conId, r.conName); g.payments = r.count; g.sum = r.sum; g.toMs = Math.max(g.toMs, r.toMs || 0); }
-  for (const r of pay) { const g = get(r.conId, r.conName); if (!g.payments) { g.payments = r.count; g.sum = r.sum; } g.toMs = Math.max(g.toMs, r.toMs || 0); }
+  for (const r of pay) { const g = get(r.conId, r.conName); g.payments += r.count; g.sum += r.sum; g.toMs = Math.max(g.toMs, r.toMs || 0); }
   for (const r of inv) { const g = get(r.conId, r.conName); g.invoices = r.count; g.toMs = Math.max(g.toMs, r.toMs || 0); }
+  const holds = new Set((await all<{con_id:string}>(env,'SELECT con_id FROM finance_holds')).map(r => r.con_id));
+  for (const e of await all<{id:string;name:string;ms:number}>(env,'SELECT e.con_id AS id,COALESCE(c.name,e.con_name) AS name,MAX(recorded_ms) AS ms FROM payment_events e LEFT JOIN cons c ON c.id=e.con_id GROUP BY e.con_id')) {
+    if (!m.has(e.id)) get(e.id,e.name || e.id).toMs = e.ms;
+  }
   const exist = new Set((await all<{ id: string }>(env, 'SELECT id FROM cons')).map(c => c.id));
   for (const g of m.values()) g.exists = exist.has(g.conId);
-  return [...m.values()].sort((a, b) => b.toMs - a.toMs);
+  return [...m.values()].map(g => ({ ...g, held: holds.has(g.conId) })).sort((a, b) => b.toMs - a.toMs);
 }
 
 /* ---------- Aufbewahrungsfrist: automatisch löschen, wenn eine Frist eingetragen ist ---------- */
+export async function financeHold(env: Env, b: Record<string,unknown>) {
+  const id = String(b.conId ?? '');
+  if (!id || typeof b.held !== 'boolean') throw new ApiError(400,'Ungültige Löschsperre.');
+  if (b.held) {
+    if (!(await financeGroups(env)).some(g => g.conId === id)) throw new ApiError(404,'Ungültige Löschsperre.');
+    await env.DB.prepare('INSERT OR IGNORE INTO finance_holds VALUES(?,?)').bind(id,Date.now()).run();
+  } else await env.DB.prepare('DELETE FROM finance_holds WHERE con_id=?').bind(id).run();
+  return json({ok:true});
+}
 const RET_KEY = 'finanz_aufbewahrung';
 /** Frist in Jahren (0 = nie automatisch löschen). */
 export async function retentionYears(env: Env): Promise<number> {
@@ -61,8 +78,8 @@ const YEAR_PAY = "CAST(strftime('%Y', COALESCE(refund_ms, paid_ms) / 1000, 'unix
 export async function retentionDue(env: Env, years: number) {
   if (!years) return { invoices: 0, payments: 0, keepFrom: 0 };
   const from = keepFromYear(years);
-  const i = await env.DB.prepare('SELECT COUNT(*) AS n FROM invoices WHERE year < ?').bind(from).first<{ n: number }>();
-  const p = await env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_records WHERE ${YEAR_PAY} < ?`).bind(from).first<{ n: number }>();
+  const i = await env.DB.prepare('SELECT COUNT(*) AS n FROM invoices WHERE year < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)').bind(from).first<{ n: number }>();
+  const p = await env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_records WHERE ${YEAR_PAY} < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from).first<{ n: number }>();
   return { invoices: i?.n ?? 0, payments: p?.n ?? 0, keepFrom: from };
 }
 /** Zeitgesteuert: abgelaufene Rechnungen und Zahlungsunterlagen löschen – nur, wenn eine Frist eingetragen ist. Rückgabe: wie viele. */
@@ -70,10 +87,17 @@ export async function retentionSweep(env: Env, nowMs = Date.now()) {
   const years = await retentionYears(env);
   if (!years) return { invoices: 0, payments: 0 };
   const from = keepFromYear(years, nowMs);
-  const [i, p] = await env.DB.batch([
-    env.DB.prepare('DELETE FROM invoices WHERE year < ?').bind(from),
-    env.DB.prepare(`DELETE FROM payment_records WHERE ${YEAR_PAY} < ?`).bind(from)]);
-  return { invoices: i.meta.changes ?? 0, payments: p.meta.changes ?? 0 };
+  const [i, p] = await env.DB.batch<{n:number}>([
+    env.DB.prepare('SELECT COUNT(*) AS n FROM invoices WHERE year < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)').bind(from),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_records WHERE ${YEAR_PAY} < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from),
+    env.DB.prepare('DELETE FROM invoices WHERE year < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)').bind(from),
+    env.DB.prepare(`DELETE FROM payment_records WHERE ${YEAR_PAY} < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from),
+    env.DB.prepare(`DELETE FROM payment_events WHERE con_id NOT IN (SELECT con_id FROM finance_holds)
+      AND registration_id NOT IN (SELECT id FROM registrations UNION SELECT id FROM payment_records)
+      AND registration_id IN (SELECT registration_id FROM payment_events GROUP BY registration_id HAVING MAX(recorded_ms) < ?)`)
+      .bind(Date.UTC(from,0,1)-3600000)]);
+
+  return { invoices: Number(i.results[0].n), payments: Number(p.results[0].n) };
 }
 export async function financeRetention(env: Env, years: unknown, checkOnly = false) {
   const y = years === '' || years === null || years === undefined ? 0 : Number(years);
@@ -87,17 +111,19 @@ export async function financeRetention(env: Env, years: unknown, checkOnly = fal
 /** Alle Zahlen einer Con zusammentragen. */
 export async function collect(env: Env, conId: string): Promise<Report> {
   const con = await env.DB.prepare('SELECT id, name, first_day, last_day, time_zone, slug, settings FROM cons WHERE id = ?').bind(conId).first<ConInfo>();
-  const tz = con?.time_zone || 'Europe/Berlin', day = (ms: number | null) => ms ? zonedParts(ms, tz).date : '';
+  const history = await env.DB.prepare('SELECT con_name,tz,currency FROM payment_events WHERE con_id=? ORDER BY seq DESC LIMIT 1')
+    .bind(conId).first<{con_name:string;tz:string;currency:import('./currency').Currency}>();
+  const tz = con?.time_zone || history?.tz || 'Europe/Berlin', day = (ms: number | null) => ms ? zonedParts(ms, tz).date : '';
   // Zahlungen: aufbewahrte (bleiben nach dem Löschen) und noch vorhandene bezahlte Anmeldungen
-  const kept = await all<{ id: string; con_name: string; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null }>(env, 'SELECT * FROM payment_records WHERE con_id = ?', conId);
-  const live = con ? await all<{ id: string; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null; status: string }>(env,
-    `SELECT g.id, COALESCE(NULLIF(json_extract(rs.data, '$.refPrefix'), '') || '-', '') || printf('%04d', g.ref_no) AS ref,
+  const kept = await all<{ id: string; currency: import('./currency').Currency; con_name: string; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null }>(env, 'SELECT * FROM payment_records WHERE con_id = ?', conId);
+  const live = con ? await all<{ id: string; currency: import('./currency').Currency; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null; status: string }>(env,
+    `SELECT g.id, g.paid_currency AS currency, COALESCE(NULLIF(json_extract(rs.data, '$.refPrefix'), '') || '-', '') || printf('%04d', g.ref_no) AS ref,
        TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')) AS name, COALESCE(g.paid_amount, g.amount_override, g.amount) AS amount, g.paid_ms, g.refund_ms, g.refund_amount, g.status
      FROM registrations g LEFT JOIN reg_settings rs ON rs.con_id = g.con_id LEFT JOIN registrants p ON p.registration_id = g.id AND p.sort = 0
      WHERE g.con_id = ? AND g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0`, conId) : [];
   const invRows = await all<{ id: string; registration_id: string | null; number: string; kind: string; cancels_id: string | null; cancelled_by: string | null; issued_ms: number; con_name: string; data: string; sent_ms: number | null; sent_to: string | null }>(env,
-    'SELECT id, registration_id, number, kind, cancels_id, cancelled_by, issued_ms, con_name, data, sent_ms, sent_to FROM invoices WHERE con_id = ? ORDER BY issued_ms, seq', conId);
-  if (!kept.length && !live.length && !invRows.length && !con) throw new ApiError(404, 'Zu dieser Con gibt es keine Zahlungsunterlagen oder Rechnungen (mehr).');
+    'SELECT id, COALESCE(registration_id,advance_for) AS registration_id, number, kind, cancels_id, cancelled_by, issued_ms, con_name, data, sent_ms, sent_to FROM invoices WHERE con_id = ? ORDER BY issued_ms, seq', conId);
+  if (!kept.length && !live.length && !invRows.length && !con && !history) throw new ApiError(404, 'Zu dieser Con gibt es keine Zahlungsunterlagen oder Rechnungen (mehr).');
   const numOf = new Map(invRows.map(r => [r.id, r.number]));
   const invByReg = new Map<string, string[]>();
   for (const r of invRows) if (r.registration_id) invByReg.set(r.registration_id, [...(invByReg.get(r.registration_id) || []), r.number]);
@@ -108,28 +134,33 @@ export async function collect(env: Env, conId: string): Promise<Report> {
   payments.sort((a, b) => a.paidMs - b.paidMs || a.ref.localeCompare(b.ref));
   const invoices: Inv[] = invRows.map(r => {
     const s = JSON.parse(r.data) as Snapshot;
-    return { id: r.id, number: r.number, kind: r.kind, issuedMs: r.issued_ms, recipient: s.recipient.name, company: s.recipient.company, vatId: s.recipient.vatId, ref: s.ref, taxMode: s.taxMode, taxRate: s.taxMode === 'rate' ? s.taxRate : 0,
-      net: s.net, tax: s.tax, gross: s.gross, cancels: r.cancels_id ? numOf.get(r.cancels_id) || '' : '', cancelledBy: r.cancelled_by ? numOf.get(r.cancelled_by) || '' : '', paidDate: s.paid?.date || '', sentTo: r.sent_to || '', sentMs: r.sent_ms, variant: s.variant };
+    return { lines:s.lines, groups:s.groups, phase:s.phase, taxPoint:s.taxPoint, gbp:s.gbp, jurisdiction:s.jurisdiction, advanceNumber:s.advanceNumber,
+      id: r.id, number: r.number, kind: r.kind, issuedMs: r.issued_ms, issueDate: s.issueDate, periodFrom: s.periodFrom, periodTo: s.periodTo, taxNote: s.taxNote, recipient: s.recipient.name, company: s.recipient.company, vatId: s.recipient.vatId, ref: s.ref, taxMode: s.taxMode, taxRate: s.taxMode === 'rate' ? s.taxRate : 0,
+      net: s.net, tax: s.tax, gross: s.gross, cancels: r.cancels_id ? numOf.get(r.cancels_id) || s.cancels?.number || '' : '', cancelledBy: r.cancelled_by ? numOf.get(r.cancelled_by) || '' : '', paidDate: s.paid?.date || '', sentTo: r.sent_to || '', sentMs: r.sent_ms, variant: s.variant };
   });
+  const units = new Set([...live, ...kept].map(p => p.currency));
+  for (const row of invRows) units.add((JSON.parse(row.data) as Snapshot).currency ?? 'EUR');
+  if (history) units.add(history.currency);
+  if (units.size > 1) throw new ApiError(409, 'Unterschiedliche Währungen können nicht zusammengefasst werden.');
   const lastSnap = invRows.length ? JSON.parse(invRows[invRows.length - 1].data) as Snapshot : null;
   const issuerRow = await env.DB.prepare("SELECT value FROM settings WHERE key = 'rechnung_aussteller'").first<{ value: string }>();
   let issuer = { name: '', taxNo: '', vatId: '' };
   try { const i = JSON.parse(issuerRow?.value || '{}'); issuer = { name: i.name || '', taxNo: i.taxNo || '', vatId: i.vatId || '' }; } catch { /* leer */ }
   if (lastSnap) issuer = { name: lastSnap.issuer.name, taxNo: lastSnap.issuer.taxNo, vatId: lastSnap.issuer.vatId };
-  const open = con ? (await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(amount_override, amount)), 0) AS s FROM registrations WHERE con_id = ? AND status = 'confirmed' AND helper = 0 AND paid_ms IS NULL AND COALESCE(amount_override, amount) > 0").bind(conId).first<{ n: number; s: number }>())! : { n: 0, s: 0 };
+  const open = con ? (await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(amount_override, amount) - COALESCE(paid_amount,0)), 0) AS s FROM registrations WHERE con_id = ? AND status = 'confirmed' AND helper = 0 AND (paid_ms IS NULL OR paid_amount < COALESCE(amount_override, amount)) AND COALESCE(amount_override, amount) > 0").bind(conId).first<{ n: number; s: number }>())! : { n: 0, s: 0 };
   const helpers = con ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND status = 'confirmed' AND helper = 1").bind(conId).first<{ n: number }>())!.n : 0;
   const paid = payments.reduce((a, p) => a + p.amount, 0), refunds = payments.filter(p => p.refundMs), refunded = refunds.reduce((a, p) => a + (p.refundAmount ?? 0), 0);
   const noInv = payments.filter(p => !p.invoices.length);
   const tax = new Map<string, { rate: number | null; net: number; tax: number; gross: number }>();
-  for (const i of invoices) {
-    const rate = i.taxMode === 'rate' ? i.taxRate : null, key = String(rate);
+  for (const inv of invoices) for (const i of inv.groups ?? [{...inv,rate:inv.taxMode === 'rate' ? inv.taxRate : null}]) {
+    const rate = i.rate, key = String(rate);
     const t = tax.get(key) || { rate, net: 0, tax: 0, gross: 0 }; t.net += i.net; t.tax += i.tax; t.gross += i.gross; tax.set(key, t);
   }
   // Sprache und Schreibweise folgen der Rechnungsausführung der Con (Deutsch, Großbritannien, USA); ohne Con die der letzten Rechnung
   const variant: Variant = con ? cfgOf(con).variant : lastSnap?.variant ?? 'de';
   const days = payments.map(p => day(p.paidMs)).filter(Boolean).sort();
   return {
-    con: { id: conId, name: con?.name || kept[0]?.con_name || invRows[0]?.con_name || '', from: con?.first_day || days[0] || '', to: con?.last_day || days[days.length - 1] || '', exists: !!con, tz, sample: isDemo(env) }, variant, madeMs: Date.now(), issuer, payments, invoices,
+    con: { id: conId, name: con?.name || kept[0]?.con_name || invRows[0]?.con_name || history?.con_name || conId, from: con?.first_day || days[0] || '', to: con?.last_day || days[days.length - 1] || '', exists: !!con, tz, sample: isDemo(env) }, currency: units.values().next().value ?? currency(), variant, madeMs: Date.now(), issuer, payments, invoices,
     sum: { payCount: payments.length, paid, refundCount: refunds.length, refunded, balance: paid - refunded, openCount: open.n, open: open.s, helpers, noInvoiceCount: noInv.length, noInvoice: noInv.reduce((a, p) => a + p.amount, 0),
       invCount: invoices.filter(i => i.kind === 'invoice').length, creditCount: invoices.filter(i => i.kind === 'cancellation').length, invGross: invoices.reduce((a, i) => a + i.gross, 0), byTax: [...tax.values()] },
   };
@@ -195,19 +226,47 @@ const dayOf = (x: Tx, ms: number | null, tz: string) => ms ? x.date(zonedParts(m
 
 export function paymentsCsv(r: Report) {
   const x = TX[r.variant], tz = r.con.tz;
-  return csv(x, [x.payHead,
+  return csv(x, [x.payHead.map(h => h.replace('(EUR)', '(' + (r.currency ?? 'EUR') + ')')),
     ...r.payments.map(p => [conCell(r), p.ref, p.name, dayOf(x, p.paidMs, tz), money(x, p.amount), dayOf(x, p.refundMs, tz), money(x, p.refundAmount), money(x, p.amount - (p.refundAmount ?? 0)), p.invoices.join(', '), x.status[p.status] || p.status])]);
 }
 export function invoicesCsv(r: Report) {
   const x = TX[r.variant], tz = r.con.tz;
-  return csv(x, [[...(r.con.sample ? [x.sampleCsv] : []), ...x.invHead],
-    ...r.invoices.map(i => [...(r.con.sample ? [x.sample] : []), i.number, i.kind === 'cancellation' ? x.credit : x.invoice, dayOf(x, i.issuedMs, tz), i.recipient, i.company, i.vatId, i.ref, i.taxMode === 'rate' ? x.withTax : x.noTax, i.taxMode === 'rate' ? String(i.taxRate).replace('.', x.dec) : '',
-      money(x, i.net), money(x, i.tax), money(x, i.gross), i.cancels, i.cancelledBy, x.date(i.paidDate), i.sentTo])]);
+  return csv(x, [[...(r.con.sample ? [x.sampleCsv] : []), ...x.invHead.map(h => h.replace('(EUR)', '(' + (r.currency ?? 'EUR') + ')')),
+    ...(r.variant === 'de' ? ['Leistung von', 'Leistung bis', 'Steuerhinweis'] : ['Service from', 'Service to', 'Tax note']),
+    ...(r.variant === 'de' ? ['Phase','Anzahlung','Steuerzeitpunkt','Steuergebiet','Steuer (GBP)','GBP-Kurs','Kursdatum','Quelle'] : ['Phase','Advance','Tax point','Jurisdiction','VAT (GBP)','GBP rate','Rate date','Source'])],
+    ...r.invoices.map(i => [...(r.con.sample ? [x.sample] : []), i.number, i.kind === 'cancellation' ? x.credit : x.invoice, i.issueDate ? x.date(i.issueDate) : dayOf(x, i.issuedMs, tz), i.recipient, i.company, i.vatId, i.ref, i.taxMode === 'rate' ? x.withTax : x.noTax, i.taxMode === 'rate' ? (i.groups ?? [{rate:i.taxRate}]).map(g=>String(g.rate).replace('.',x.dec)).join(' / ') : '',
+      money(x, i.net), money(x, i.tax), money(x, i.gross), i.cancels, i.cancelledBy, x.date(i.paidDate), i.sentTo, x.date(i.periodFrom), x.date(i.periodTo), i.taxNote, i.phase || 'regular', i.advanceNumber, i.taxPoint, i.jurisdiction,
+      i.gbp ? money(x,i.gbp.amount) : '', String(i.gbp?.rate ?? '').replace('.',x.dec), i.gbp?.date, i.gbp?.source])]);
+}
+
+function positionsCsv(r: Report) {
+  const x = TX[r.variant];
+  return csv(x,[r.variant === 'de' ? ['Nummer','Position','Beschreibung','Menge','Einzelpreis brutto','Satz (%)','Netto','Steuer','Brutto','Währung','Gebuchte Tage bzw. Nächte']
+    : ['Number','Item','Description','Quantity','Unit gross','Rate (%)','Net','Tax','Gross','Currency','Booked days or nights'],
+    ...r.invoices.flatMap(i=>i.lines.map((l,n)=>[i.number,n+1,l.desc,l.qty,money(x,l.unit),
+      String(l.rate ?? (i.taxMode==='rate'?i.taxRate:'')).replace('.',x.dec),money(x,l.net ?? null),money(x,l.tax ?? null),money(x,l.total),r.currency,l.serviceDays?.join(' ')]))]);
+}
+async function eventsCsv(env: Env,r: Report) {
+  const x = TX[r.variant];
+  const rows = await all<{seq:number;registration_id:string;recorded_ms:number;source:string;paid:number;refunded:number;currency:string;paid_ms:number|null;refund_ms:number|null;ref:string;details:string|null}>(env,
+    'SELECT * FROM payment_events WHERE con_id=? ORDER BY seq',r.con.id);
+  const last = new Map<string,{paid:number;refunded:number}>();
+  const iso = (ms:number|null) => ms ? new Date(ms).toISOString() : '';
+  return csv(x,[r.variant==='de' ? ['Nr.','Anmeldung','Referenz','Erfasst (UTC)','Art','Bezahlt am','Erstattet am','Zahlung Änderung','Erstattung Änderung','Bezahlt','Erstattet','Währung','Zahlungsweg','Buchungsreferenz']
+    : ['No.','Registration','Reference','Recorded (UTC)','Type','Paid on','Refunded on','Payment change','Refund change','Paid','Refunded','Currency','Payment method','Payment reference'],
+    ...rows.map(e=>{
+      const details = JSON.parse(e.details || '{}');
+      const prev = last.get(e.registration_id);
+      last.set(e.registration_id,e);
+      return [e.seq,e.registration_id,e.ref,iso(e.recorded_ms),e.source,iso(e.paid_ms),iso(e.refund_ms),
+        e.source==='opening'?'':money(x,e.paid-(prev?.paid??0)), e.source==='opening'?'':money(x,e.refunded-(prev?.refunded??0)),
+        money(x,e.paid),money(x,e.refunded),e.currency,details.method,details.reference];
+    })]);
 }
 
 /* ---------- Übersicht als PDF ---------- */
 export function summaryPdf(r: Report): Uint8Array {
-  const x = TX[r.variant], eur = (c: number) => new Intl.NumberFormat(x.locale, { style: 'currency', currency: 'EUR' }).format(c / 100);
+  const x = TX[r.variant], eur = (c: number) => new Intl.NumberFormat(x.locale, { style: 'currency', currency: r.currency ?? 'EUR' }).format(c / 100);
   const pdf = new Pdf(A4, { title: x.title + ' – ' + r.con.name, author: r.issuer.name || 'Con-Verwaltung' });
   const M = 50, R = A4.w - M, H = A4.h;
   const mark = (pg: Page) => { if (r.con.sample) { pg.text(A4.w / 2, A4.h / 2 + 40, x.sample, { size: 120, bold: true, align: 'center', gray: 0.92 }); pg.text(A4.w / 2, 28, x.sampleBanner, { size: 9, bold: true, align: 'center', gray: 0.3 }); } return pg; };
@@ -220,7 +279,7 @@ export function summaryPdf(r: Report): Uint8Array {
   p.text(M, y, x.title, { size: 18, bold: true }); y += 22;
   p.text(M, y, r.con.name, { size: 13, bold: true }); y += 16;
   const period = r.con.from ? x.date(r.con.from) + (r.con.to && r.con.to !== r.con.from ? ' – ' + x.date(r.con.to) : '') : '';
-  p.text(M, y, [period, r.issuer.name].filter(Boolean).join(' · '), { size: 9.5, gray: 0.4 }); y += 12;
+  p.text(M, y, [period, r.issuer.name, r.currency ?? 'EUR'].filter(Boolean).join(' · '), { size: 9.5, gray: 0.4 }); y += 12;
   p.text(M, y, x.created + ' ' + x.date(zonedParts(r.madeMs, r.con.tz).date) + (r.con.exists ? '' : x.deleted), { size: 8.5, gray: 0.4 }); y += 4;
   if (r.issuer.taxNo || r.issuer.vatId) { p.text(M, y + 12, [r.issuer.taxNo && x.taxRef + ' ' + r.issuer.taxNo, r.issuer.vatId && x.vatRef + ' ' + r.issuer.vatId].filter(Boolean).join(' · '), { size: 8.5, gray: 0.4 }); y += 12; }
   const s = r.sum;
@@ -250,7 +309,7 @@ export function summaryPdf(r: Report): Uint8Array {
   table(x.secPayTable, [{ h: pc[0], w: 58 }, { h: pc[1], w: 62 }, { h: pc[2], w: 130 }, { h: pc[3], w: 62, right: true }, { h: pc[4], w: 62, right: true }, { h: pc[5], w: 116 }],
     r.payments.map(q => [dayOf(x, q.paidMs, tz), q.ref, q.name, eur(q.amount), q.refundAmount ? '− ' + eur(q.refundAmount) : '', q.invoices.join(', ')]));
   table(x.secInvTable, [{ h: ic[0], w: 98 }, { h: ic[1], w: 56 }, { h: ic[2], w: 118 }, { h: ic[3], w: 62, right: true }, { h: ic[4], w: 54, right: true }, { h: ic[5], w: 62, right: true }, { h: '', w: 40 }],
-    r.invoices.map(i => [i.number, dayOf(x, i.issuedMs, tz), i.company || i.recipient, eur(i.net), eur(i.tax), eur(i.gross), i.kind === 'cancellation' ? (r.variant === 'de' ? 'Storno' : 'Credit') : i.cancelledBy ? (r.variant === 'de' ? 'storn.' : 'cancel.') : '']));
+    r.invoices.map(i => [i.number, i.issueDate ? x.date(i.issueDate) : dayOf(x, i.issuedMs, tz), i.company || i.recipient, eur(i.net), eur(i.tax), eur(i.gross), i.kind === 'cancellation' ? (r.variant === 'de' ? 'Storno' : 'Credit') : i.cancelledBy ? (r.variant === 'de' ? 'storn.' : 'cancel.') : '']));
   foot(); p.text(R, H - 28, x.page + ' ' + pageNo, { size: 7, gray: 0.45, align: 'right' });
   return pdf.build();
 }
@@ -260,13 +319,14 @@ const b64 = (bytes: Uint8Array) => { let s = ''; for (let i = 0; i < bytes.lengt
 export async function financeExport(env: Env, conId: unknown) {
   const r = await collect(env, String(conId ?? ''));
   const x = TX[r.variant];
-  return json({ base: fileBase(r), sample: r.con.sample, variant: r.variant, names: x.names, readmeName: x.readmeName, readme: r.con.sample ? x.sampleReadme + '\r\n' : '', con: r.con, sum: r.sum, madeMs: r.madeMs, pdf: b64(summaryPdf(r)), paymentsCsv: paymentsCsv(r), invoicesCsv: invoicesCsv(r),
+  return json({ base: fileBase(r), sample: r.con.sample, variant: r.variant, currency: r.currency, names: x.names, readmeName: x.readmeName, readme: r.con.sample ? x.sampleReadme + '\r\n' : '', con: r.con, sum: r.sum, madeMs: r.madeMs, pdf: b64(summaryPdf(r)), eventsCsv: await eventsCsv(env,r), positionsCsv: positionsCsv(r), paymentsCsv: paymentsCsv(r), invoicesCsv: invoicesCsv(r),
     invoices: r.invoices.map(i => ({ id: i.id, number: i.number, kind: i.kind })) });
 }
 /** Admin: PDF einer Rechnung (auch aus einer gelöschten Con). */
 export async function financeInvoicePdf(env: Env, id: unknown, origin: string) {
   const row = await env.DB.prepare('SELECT * FROM invoices WHERE id = ?').bind(String(id ?? '')).first<InvRow>();
   if (!row) throw new ApiError(404, 'Diese Rechnung gibt es nicht (mehr).');
-  return json({ name: pdfName(row), pdf: b64(await pdfBytes(env, row, origin)) });
+  const file = await archivedPdf(env,row,origin);
+  return json({ name: pdfName(row), pdf: b64(file.pdf), sha256:file.sha256, archivedMs:file.archived_ms, reconstructed: !JSON.parse(row.data).phase });
 }
 export const fileBase = (r: Report) => (r.con.sample ? TX[r.variant].sample + '-' : '') + TX[r.variant].fileBase + '-' + (r.con.name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-+|-+$/g, '') || 'con');

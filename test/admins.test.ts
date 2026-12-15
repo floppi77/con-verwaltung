@@ -15,7 +15,7 @@ it('Weitere Admins: einladen, annehmen, anmelden mit Benutzername, Rechte, neuer
   const setup = await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'Mehrere', username: 'Flo', password: 'haupt-passwort-1', con });
   expect(setup.data.username).toBe('flo');
   const owner = setup.data.token;
-  expect((await call('admin/me', undefined, owner)).data).toEqual({ admin: true, id: 1, username: 'flo', owner: true });
+  expect((await call('admin/me', undefined, owner)).data).toEqual({ admin: true, id: 1, username: 'flo', owner: true, currencyLocked: false });
   // ohne Benutzernamen geht es, solange es nur einen Admin gibt
   expect((await call('admin/login', { password: 'haupt-passwort-1' })).data.username).toBe('flo');
 

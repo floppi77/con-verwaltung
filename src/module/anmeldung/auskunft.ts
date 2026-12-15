@@ -128,7 +128,7 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     row('Deine Bemerkung an die Orga', r.note); row('Notiz der Orga zu deiner Anmeldung', r.orga_note);
     const bil = billingOf(r.billing);
     if (bil) row('Rechnungsadresse', [bil.company, bil.name, bil.address.replace(/\s*\n\s*/g, ', '), bil.vatId && 'USt-IdNr. ' + bil.vatId, bil.reference && 'Referenz ' + bil.reference].filter(Boolean).join(', '));
-    for (const inv of await all<{ number: string; kind: string; issued_ms: number; total: number }>(env, 'SELECT number, kind, issued_ms, total FROM invoices WHERE registration_id = ? ORDER BY issued_ms, seq', r.id))
+    for (const inv of await all<{ number: string; kind: string; issued_ms: number; total: number }>(env, 'SELECT number, kind, issued_ms, total FROM invoices WHERE COALESCE(registration_id,advance_for) = ? ORDER BY issued_ms, seq', r.id))
       row(inv.kind === 'cancellation' ? 'Stornorechnung' : 'Rechnung', inv.number + ' vom ' + when(inv.issued_ms) + ', ' + euro(inv.total));
     if (cs.sensitivePurgedMs) L.push('Sensible Angaben (z. B. Allergien, Ernährungsform, Rauchen, Tarif, Bemerkung) wurden am ' + when(cs.sensitivePurgedMs) + ' gelöscht.');
     let i = 0;

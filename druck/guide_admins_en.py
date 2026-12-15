@@ -279,10 +279,9 @@ def build():
         '<b>3. Registration data</b> (after the accounts are settled; name and email only remain with consent to invitations), <b>4. Board data</b> (when the statistics are no longer needed). Each step can also run <b>automatically</b> X days after the con. '
         'Participant accounts remain until someone deletes them.',
         'For the next con: “+ New con” with “Copy settings from”.',
-        '<b>Invoices</b> (module “Invoices”, off by default, switch on per con): PDF invoices for clubs and companies in German or English (UK/US), with tax type, number range, cancellation and a digital signature. '
-        'Participants can give an invoice address when registering; the invoice can be viewed, printed, emailed with the PDF (optionally automatically) and downloaded under “My registration”. '
-        'Every invoice carries a <b>check code</b> and a QR code to the check page so nobody can change the bank details on the way. For emails with a PDF via Google Apps Script, paste in the script from docs/E-Mail-Versand.md again.',
-        '<b>Admin › Data for the tax office</b>: after the con a ZIP file with an overview (PDF), Zahlungen.csv, Rechnungen.csv and all invoices – also for deleted cons. There you can enter a <b>retention period</b> (years); if one is entered, the app deletes expired invoices and payment records automatically (at the end of the calendar year), otherwise never. Not tax advice – check the period with your tax adviser.',
+        '<b>Currency</b> is set under Settings before the first payment or invoice (EUR, USD or GBP). Prices are not converted. The currency is then locked.',
+        '<b>Invoices</b> can be enabled per convention. Under Registration › Invoices set the issuer and tax rates. For UK VAT in foreign currency enter the GBP exchange rate, date and source. PDF invoices can be emailed and downloaded under “My registration”. Use the check code to verify the payment details.',
+        '<b>Admin › Data for the tax office</b> provides a ZIP with a summary, payments, history, invoices, items, archived PDFs and checksums, even after a convention has been deleted. Setting a retention period in years enables automatic deletion. A hold protects individual conventions. Check the period with your tax adviser.',
     ])
 
     # ---------- Frequently asked questions ----------

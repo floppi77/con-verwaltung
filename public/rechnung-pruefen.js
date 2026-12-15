@@ -8,7 +8,7 @@ if (q.get('nr') || q.get('code')) { // über Link oder QR-Code gekommen: Adresse
   const v = $('via'); v.hidden = false;
   v.replaceChildren(T('Du bist über einen Link oder QR-Code hierher gekommen. Prüfe die Adresse in der Adressleiste: Sie muss die bekannte Seite des Rechnungsausstellers sein. Im Zweifel tippe die Adresse selbst ein.'), ' ', el('b', { text: location.host, translate: 'no' }));
 }
-const eur = (c, v) => new Intl.NumberFormat(v === 'de' ? 'de-DE' : v || 'en', { style: 'currency', currency: 'EUR' }).format(c / 100);
+const eur = (c, v, currency = 'EUR') => new Intl.NumberFormat(v === 'de' ? 'de-DE' : v || 'en', { style: 'currency', currency }).format(c / 100);
 $('f').addEventListener('submit', async e => {
   e.preventDefault();
   const out = $('out'); out.replaceChildren(el('p', { class: 'help', text: T('Prüfe …') }));
@@ -21,7 +21,7 @@ $('f').addEventListener('submit', async e => {
     out.replaceChildren(el('div', { class: 'card vw-sec', role: 'status' },
       el('h2', { class: 'section-title', text: d.cancelled ? T('Diese Rechnung ist echt – sie wurde aber storniert.') : T('Diese Rechnung ist echt.') }),
       el('dl', { class: 'kv', style: 'display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0' }, ...row('Rechnungsnummer', d.number), ...row('Aussteller', d.issuer), ...row('Veranstaltung', d.conName), ...row('Datum', date),
-        ...row('Betrag', eur(d.kind === 'cancellation' ? -d.gross : d.gross, d.variant), true), ...(d.iban ? row('IBAN', d.iban, true) : []), ...(d.sortCode ? row('Sort Code', d.sortCode, true) : []), ...(d.routing ? row('Routingnummer', d.routing, true) : []), ...(d.accountNo ? row('Kontonummer', d.accountNo, true) : []), ...(d.bic ? row('BIC', d.bic) : []), ...(d.bank ? row('Bank', d.bank) : [])),
+        ...row('Betrag', eur(d.kind === 'cancellation' ? -d.gross : d.gross, d.variant, d.currency), true), ...(d.iban ? row('IBAN', d.iban, true) : []), ...(d.sortCode ? row('Sort Code', d.sortCode, true) : []), ...(d.routing ? row('Routingnummer', d.routing, true) : []), ...(d.accountNo ? row('Kontonummer', d.accountNo, true) : []), ...(d.bic ? row('BIC', d.bic) : []), ...(d.bank ? row('Bank', d.bank) : [])),
       el('p', { class: 'help', text: T('Vergleiche Kontoverbindung und Betrag mit deiner Rechnung. Weichen sie ab, überweise nicht und frage beim Aussteller telefonisch nach.') })));
   } catch (err) { out.replaceChildren(el('div', { class: 'warn', role: 'alert', text: err.message })); }
 });

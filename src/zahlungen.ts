@@ -11,11 +11,11 @@ import { whenText } from './tz';
 
 /** Alle bezahlten Anmeldungen einer Con festhalten (vor dem Löschen; schon festgehaltene bleiben, wie sie sind). */
 export const keepPaymentsStmt = (env: Env, conId: string, registrationId: string | null = null) => env.DB.prepare(
-  `INSERT INTO payment_records (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms)
+  `INSERT INTO payment_records (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms, currency)
    SELECT g.id, c.id, c.name,
      COALESCE(NULLIF(json_extract(rs.data, '$.refPrefix'), '') || '-', '') || printf('%04d', g.ref_no),
      TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')),
-     COALESCE(g.paid_amount, g.amount_override, g.amount), g.paid_ms, g.refund_ms, g.refund_amount, ?2
+     COALESCE(g.paid_amount, g.amount_override, g.amount), g.paid_ms, g.refund_ms, g.refund_amount, ?2, g.paid_currency
    FROM registrations g JOIN cons c ON c.id = g.con_id LEFT JOIN reg_settings rs ON rs.con_id = c.id
      LEFT JOIN registrants p ON p.registration_id = g.id AND p.sort = 0
    WHERE g.con_id = ?1 AND (?3 IS NULL OR g.id = ?3) AND g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0
@@ -30,11 +30,11 @@ export async function paymentGroups(env: Env) {
 
 export async function paymentCsv(env: Env, conId: unknown) {
   const { results } = await env.DB.prepare('SELECT * FROM payment_records WHERE con_id = ? ORDER BY ref').bind(String(conId ?? ''))
-    .all<{ con_name: string; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null }>();
+    .all<{ currency: string; con_name: string; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null }>();
   if (!results.length) throw new ApiError(404, 'Für diese Con gibt es keine Zahlungsunterlagen (mehr).');
   const money = (c: number | null) => c === null ? '' : (c / 100).toFixed(2).replace('.', ',');
   const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-  const rows = [['Con', 'Verwendungszweck', 'Name', 'Betrag', 'Bezahlt am', 'Zurückgezahlt am', 'Zurückgezahlt'],
+  const rows = [['Con', 'Verwendungszweck', 'Name', 'Betrag (' + results[0].currency + ')', 'Bezahlt am', 'Zurückgezahlt am', 'Zurückgezahlt (' + results[0].currency + ')'],
     ...results.map(r => [r.con_name, r.ref, r.name, money(r.amount), whenText(r.paid_ms, 'Europe/Berlin'),
       r.refund_ms ? whenText(r.refund_ms, 'Europe/Berlin') : '', r.refund_ms ? money(r.refund_amount ?? r.amount) : ''])];
   const name = results[0].con_name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-+|-+$/g, '') || 'con';
@@ -43,6 +43,12 @@ export async function paymentCsv(env: Env, conId: unknown) {
 
 export async function paymentDelete(env: Env, b: Record<string, unknown>) {
   if (!isDeleteWord(b.confirm)) throw new ApiError(400, 'Zur Bestätigung bitte LÖSCHEN eintippen.');
-  const r = await env.DB.prepare('DELETE FROM payment_records WHERE con_id = ?').bind(String(b.conId ?? '')).run();
+  const id = String(b.conId ?? '');
+  const [hold,r] = await env.DB.batch([
+    env.DB.prepare('SELECT 1 FROM finance_holds WHERE con_id=?').bind(id),
+    env.DB.prepare('DELETE FROM payment_records WHERE con_id=? AND con_id NOT IN (SELECT con_id FROM finance_holds)').bind(id),
+    env.DB.prepare('DELETE FROM payment_events WHERE con_id=? AND con_id NOT IN (SELECT con_id FROM finance_holds) AND registration_id NOT IN (SELECT id FROM registrations)').bind(id)
+  ]);
+  if (hold.results.length) throw new ApiError(409,'Für diese Con gilt eine Löschsperre.');
   return json({ ok: true, deleted: r.meta.changes });
 }

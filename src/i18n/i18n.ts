@@ -112,7 +112,7 @@ export function mailT(text: string, lang: Lang, time12 = false): string {
   const kept: string[] = [];
   let s = text.replace(/\uE000([\s\S]*?)\uE001/g, (_, x: string) => { kept.push(x); return K0 + (kept.length - 1) + K1; });
   if (lang === 'en') s = s.split('\n').map(l => /[A-Za-zÄÖÜäöüß]{2}/.test(l.replace(/\uE000\d+\uE001/g, '')) ? t(l, 'en') : l).join('\n')
-    .replace(/(\d{1,3}(?:\.\d{3})*),(\d{2})[\s\u00A0\u202F]€/g, (_, a: string, b: string) => '€' + a.replace(/\./g, ',') + '.' + b);
+    .replace(/(\d{1,3}(?:\.\d{3})*),(\d{2})[\s\u00A0\u202F]([€£$])/g, (_, a: string, b: string, unit: string) => unit + a.replace(/\./g, ',') + '.' + b);
   if (time12) s = to12h(s);
   return s.replace(/\uE000(\d+)\uE001/g, (_, i: string) => kept[Number(i)] ?? '');
 }

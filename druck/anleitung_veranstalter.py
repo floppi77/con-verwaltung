@@ -194,7 +194,7 @@ def build():
         '<b>Namen:</b> Alle geben Vor- und Nachnamen ein, auf der Pinnwand steht „Anna Al.“ (bei Gleichstand „Anna Alb.“), Nickname '
         'freiwillig in Klammern. Oder unter <b>Personen &amp; PINs</b> „nur Nicknamen“ – dann ist der Nickname der Name.',
         '<b>Helfer ohne Kosten</b> anhaken (auch beim Einladen); <b>Ankunft</b> abhaken.',
-        '<b>Rechnungen</b> (wenn der Admin das Modul eingeschaltet hat): unter <b>Anmeldung › Rechnungen</b> den Aussteller (Verein/Firma, Steuernummer, Konto) und die Steuerart eintragen, dann pro Anmeldung <b>„Rechnung erstellen“</b> – ansehen, drucken oder per Mail mit PDF verschicken, auf Wunsch automatisch bei Zusage oder Zahlung.',
+        '<b>Rechnungen</b> (wenn der Admin das Modul eingeschaltet hat): unter <b>Anmeldung › Rechnungen</b> den Aussteller (Verein/Firma, Steuernummer, Konto) und die Steuerart eintragen, dann pro Anmeldung <b>„Rechnung erstellen“</b> – ansehen, drucken oder per Mail mit PDF verschicken, auf Wunsch automatisch bei Zusage oder Zahlung. Für eine Anzahlungsrechnung zuerst den bisher erhaltenen Gesamtbetrag bei der Anmeldung erfassen. Die Schlussrechnung zieht die Anzahlung ab.',
         '<b>Zimmer:</b> Übernachtungsgäste geben ihr Geschlecht an und freiwillig, ob sie rauchen – dabei geht es um den Schutz von Nichtrauchern, auch die Kleidung riecht im Zimmer („divers“ bietest du unter '
         '<b>Übernachtung &amp; Zimmer</b> an; legt ihr nie Fremde zusammen, schaltet ein Admin beide Fragen dort ab). <b>Zimmerplan › „Vorschlag machen“</b> legt gemeinsame Anmeldungen und Wunschpartner zusammen, '
         'alle anderen nach Geschlecht (nie gemischt) und möglichst Nichtraucher zu Nichtrauchern – ansehen, ändern, übernehmen.',

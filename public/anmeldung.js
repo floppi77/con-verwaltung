@@ -44,7 +44,7 @@ window.addEventListener('cv-theme-change', e => toast(e.detail, 1800));
 function toast(msg, ms = 3500) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
 
 /* ---------- Text und Zahlen ---------- */
-const euro = c => (c / 100).toLocaleString((window.CV?.locale || 'de-DE'), { style: 'currency', currency: 'EUR' });
+const euro = c => (c / 100).toLocaleString((window.CV?.locale || 'de-DE'), { style: 'currency', currency: window.CV.currency });
 const dTxt = d => new Date(d + 'T12:00:00Z').toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 /** Nächte kurz: zusammenhängend „Do., 25.11. – So., 28.11. (3 Nächte)“, sonst die Anreisetage. */
 function nightsTxt(days) {
@@ -622,7 +622,7 @@ function showMine(o = {}) {
         m.note ? [el('dt', { text: 'Bemerkung' }), el('dd', { text: m.note })] : null)),
     m.invoices && m.invoices.length ? el('div', { class: 'card vw-sec' }, el('h2', { class: 'section-title', text: 'Rechnung' }),
       el('p', { class: 'help', text: 'Hier lädst du deine Rechnung direkt von dieser Seite herunter. Das ist der sicherste Weg: Prüfe Kontoverbindung und Betrag lieber hier als in einem Mailanhang.' }),
-      ...m.invoices.map(x => el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => openInvoice(x) }, (x.kind === 'cancellation' ? 'Stornorechnung ' : 'Rechnung ') + x.number + (x.cancelled ? ' (storniert)' : ''))))) : null,
+      ...m.invoices.map(x => el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => openInvoice(x) }, (x.kind === 'cancellation' ? 'Stornorechnung ' : x.phase === 'advance' ? 'Anzahlungsrechnung ' : x.phase === 'final' ? 'Schlussrechnung ' : 'Rechnung ') + x.number + (x.cancelled ? ' (storniert)' : ''))))) : null,
     ...m.persons.map(p => el('div', { class: 'card vw-sec' },
       el('h2', { class: 'section-title', text: p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') }),
       el('dl', { class: 'kv' },

@@ -1,3 +1,4 @@
+import { currency, changeCurrency } from './currency';
 import { isDemo } from './demo/demo-basis';
 import { rechnungPruefen } from './module/rechnung/echtheit';
 import { applyStmts, deleteTemplate, listTemplates, shiftSnapshot, templateSource } from './vorlagen';
@@ -11,7 +12,7 @@ import { defaultLang, isLang, langOf, timeFormatOf } from './i18n/i18n';
 import { IMPRESSUM_MAX, impressumOf, impressumOff } from './impressum';
 import { contactAddress, saveContactAddress, sendContact } from './kontakt';
 import { paymentCsv, paymentDelete, paymentGroups } from './zahlungen';
-import { financeExport, financeInvoicePdf, financeOverview, financeRetention } from './finanzamt';
+import { financeExport, financeInvoicePdf, financeOverview, financeHold, financeRetention } from './finanzamt';
 import EN from './i18n/en.json';
 /** Prüfsumme des Wörterbuchs: neue Adresse, sobald sich eine Übersetzung ändert (Datei ist sonst ein Jahr im Browser gespeichert). */
 const EN_HASH = (() => { const s = JSON.stringify(EN); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); })();
@@ -143,12 +144,12 @@ const routes: Record<string, Handler> = {
   'GET /api/rechnung-pruefen': (req, env) => rechnungPruefen(req, env),
   'GET /api/status': async (_req, env) => {
     const done = await setupDone(env);
-    return json({ version: VERSION, lang: await defaultLang(env), timeFormat: await timeFormatOf(env), impressum: !!(await impressumOf(env)).trim(), setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });
+    return json({ version: VERSION, currency: currency(), lang: await defaultLang(env), timeFormat: await timeFormatOf(env), impressum: !!(await impressumOf(env)).trim(), setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });
   },
   /** Sprache für diese Seite: persönliche Wahl (Cookie) oder Voreinstellung der Instanz; bei Englisch das Wörterbuch dazu (vor dem ersten Zeichnen). */
   'GET /api/sprache.js': async (req, env) => {
     const lang = await langOf(req, env), def = await defaultLang(env), time = await timeFormatOf(env);
-    return new Response('window.CV_LANG=' + JSON.stringify(lang) + ';window.CV_DEFAULT_LANG=' + JSON.stringify(def) + ';window.CV_TIME=' + JSON.stringify(time) + ';' +
+    return new Response('window.CV_CURRENCY=' + JSON.stringify(currency()) + ';window.CV_LANG=' + JSON.stringify(lang) + ';window.CV_DEFAULT_LANG=' + JSON.stringify(def) + ';window.CV_TIME=' + JSON.stringify(time) + ';' +
       (lang === 'en' ? 'document.write(\'<script src="/api/i18n-en.js?v=' + EN_HASH + '"><\\/script>\');' : ''),
       { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
   },
@@ -156,6 +157,10 @@ const routes: Record<string, Handler> = {
   'GET /api/i18n-en.js': async () => new Response('window.CV_EN=' + JSON.stringify(EN) + ';',
     { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } }),
   /** Admin: Sprache für alle (Voreinstellung; jede Person kann für sich umschalten). */
+  'POST /api/admin/currency': async (req, env) => {
+    await requireAdmin(req, env);
+    return json({ currency: await changeCurrency(env, (await readBody(req)).currency) });
+  },
   'POST /api/admin/sprache': async (req, env) => {
     await requireAdmin(req, env);
     const lang = (await readBody(req)).lang;
@@ -543,6 +548,7 @@ const routes: Record<string, Handler> = {
   /* ---------- Daten fürs Finanzamt (auch von gelöschten Cons) ---------- */
   'GET /api/admin/finanzamt': async (req, env) => { await requireAdmin(req, env); return financeOverview(env); },
   'POST /api/admin/finanzamt': async (req, env) => { await requireAdmin(req, env); return financeExport(env, (await readBody(req)).conId); },
+  'POST /api/admin/finanzamt/sperre': async (req,env) => { await requireAdmin(req,env); return financeHold(env,await readBody(req)); },
   'POST /api/admin/finanzamt/aufbewahrung': async (req, env) => { await requireAdmin(req, env); { const b = await readBody(req); return financeRetention(env, b.years, b.check === true); } },
   'POST /api/admin/finanzamt/rechnung': async (req, env) => { await requireAdmin(req, env); return financeInvoicePdf(env, (await readBody(req)).id, new URL(req.url).origin); },
   'GET /api/admin/konten': async (req, env) => { await requireAdmin(req, env); return adminAccounts(env); },
@@ -555,7 +561,8 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/mail': async (req, env) => { await requireAdmin(req, env); return saveMailCfg(env, await readBody(req)); },
   'POST /api/admin/mail/test': async (req, env) => { await requireAdmin(req, env); return testMail(env, await readBody(req)); },
 
-  'GET /api/admin/me': async (req, env) => { const a = await currentAdmin(req, env); return json(a ? { admin: true, ...adminInfo(a) } : { admin: false }); },
+  'GET /api/admin/me': async (req, env) => { const a = await currentAdmin(req, env); return json(a ? { admin: true, ...adminInfo(a),
+    currencyLocked: !!(await env.DB.prepare("SELECT 1 FROM settings WHERE key='currency_locked'").first()) } : { admin: false }); },
 
   /** Öffentlich: laufende und archivierte Cons; Admin sieht auch Entwürfe. */
   'GET /api/cons': async (req, env) => {

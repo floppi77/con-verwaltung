@@ -4,7 +4,7 @@
  *   en-GB – englische Invoice für Großbritannien (A4, VAT-Wording, Datum „14 June 2027“)
  *   en-US – englische Invoice für die USA (Letter, „Bill To“, Datum „June 14, 2027“)
  * Gerendert wird immer aus dem gespeicherten Schnappschuss – eine ausgestellte Rechnung ändert sich nie.
- * Beträge stehen in Euro (die Con-Verwaltung rechnet nur in Euro); Format und Wortlaut folgen der Ausführung.
+ * Beträge folgen der gespeicherten Währung; Format und Wortlaut folgen der Ausführung.
  */
 import { A4, LETTER, Pdf, type Page, textWidth, wrap } from '../../pdf';
 import { qrMatrix } from '../../qr';
@@ -14,9 +14,12 @@ export const VARIANTS: Variant[] = ['de', 'en-GB', 'en-US'];
 export interface Issuer { name: string; address: string; email: string; phone: string; website: string; taxNo: string; vatId: string; bank: string; iban: string; bic: string; footer: string;
   sortCode?: string; accountNo?: string; routing?: string }      // UK: Sort Code + Kontonummer; USA: Routing (ABA) + Kontonummer; nur wenn ausgefüllt
 export interface Recipient { name: string; company: string; address: string; vatId: string; reference: string }
-export interface InvLine { desc: string; qty: number; unit: number; total: number }
+export interface InvLine { serviceDays?: string[]; rate?: number | null; net?: number; tax?: number; desc: string; qty: number; unit: number; total: number }
 export interface Snapshot {
-  v: 1; variant: Variant; kind: 'invoice' | 'cancellation'; number: string; issueDate: string; // JJJJ-MM-TT in der Zeitzone der Con
+  groups?: import('./tax').Group[];
+  phase?: 'advance' | 'final' | 'regular'; advanceNumber?: string;
+  taxPoint?: string; jurisdiction?: string; gbp?: { rate: number; source: string; date: string; amount: number };
+  v: 1; currency?: import('../../currency').Currency; variant: Variant; kind: 'invoice' | 'cancellation'; number: string; issueDate: string; // JJJJ-MM-TT in der Zeitzone der Con
   conName: string; ref: string; periodFrom: string; periodTo: string; dueDate: string;
   issuer: Issuer; recipient: Recipient; lines: InvLine[];
   taxMode: 'none' | 'rate'; taxRate: number; taxNote: string;
@@ -28,7 +31,7 @@ export interface Snapshot {
 }
 
 const LOCALE: Record<Variant, string> = { de: 'de-DE', 'en-GB': 'en-GB', 'en-US': 'en-US' };
-const money = (c: number, v: Variant) => new Intl.NumberFormat(LOCALE[v], { style: 'currency', currency: 'EUR' }).format(c / 100);
+
 const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** JJJJ-MM-TT → Datum in der Schreibweise der Ausführung. */
 export function dateText(iso: string, v: Variant): string {
@@ -66,9 +69,11 @@ export interface VerifyExt { origin: string; code: string }
 export const renderInvoice = (s: Snapshot, ext?: VerifyExt): Uint8Array => invoicePdf(s, ext).build();
 /** Rechnung → PDF-Aufbau (zum Signieren oder Bauen). */
 export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
+  const money = (c: number, v: Variant) => new Intl.NumberFormat(LOCALE[v], { style: 'currency', currency: s.currency ?? 'EUR' }).format(c / 100);
   const v = s.variant, t = L[v], size = v === 'en-US' ? LETTER : A4, W = size.w, H = size.h, R = W - M;
   const credit = s.kind === 'cancellation';
-  const title = credit ? t.credit : t.invoice;
+  const title = credit ? t.credit : s.phase === 'advance' ? (v === 'de' ? 'Anzahlungsrechnung' : 'Advance invoice')
+    : s.phase === 'final' ? (v === 'de' ? 'Schlussrechnung' : 'Final invoice') : t.invoice;
   const pdf = new Pdf(size, { title: title + ' ' + s.number, author: s.issuer.name, subject: fill(t.subject, { c: s.conName }) });
   const pages: Page[] = [];
   const addPage = () => {
@@ -99,6 +104,7 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   for (const ln of [s.recipient.company, s.recipient.name, ...s.recipient.address.split('\n')].filter(x => x && x.trim()))
     for (const w of wrap(ln, 250, 10.5)) { p.text(M, ry, w, { size: 10.5 }); ry += 13.5; }
   const meta: [string, string][] = [[t.no, s.number], [t.date, dateText(s.issueDate, v)], [t.ref, s.ref], [t.period, period(s.periodFrom, s.periodTo, v)]];
+  if (s.currency) meta.push([v === 'de' ? 'Währung' : 'Currency', s.currency]);
   if (s.dueDate && !credit) meta.push([t.due, dateText(s.dueDate, v)]);
   if (s.recipient.vatId) meta.push([t.customerVat, s.recipient.vatId]);
   if (s.recipient.reference) meta.push([v === 'de' ? 'Ihre Referenz' : 'Your reference', s.recipient.reference]);
@@ -124,6 +130,8 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   }
   let stage: 'head' | 'table' | 'tail' = 'head';
   if (credit && s.cancels) body(fill(t.cancelOf, { n: s.cancels.number, d: dateText(s.cancels.date, v) }));
+  if (s.taxPoint) body((v === 'de' ? 'Steuerzeitpunkt ' : 'Tax point ') + dateText(s.taxPoint,v));
+  if (s.jurisdiction) body(s.jurisdiction);
   if (s.intro) body(s.intro);
 
   /* ----- Positionen ----- */
@@ -137,6 +145,20 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   y += 10; stage = 'table'; tableHead();
   s.lines.forEach((l, i) => {
     const ls = wrap(l.desc, cQty - 52 - cDesc, 9.5);
+    if (l.serviceDays?.length) {
+      const days = l.serviceDays;
+      const spans: string[] = [];
+      for (let j = 0; j < days.length; j++) {
+        const first = days[j];
+        while (j + 1 < days.length && Date.parse(days[j+1]) - Date.parse(days[j]) === 86400000) j++;
+        spans.push(dateText(first,v) + (first === days[j] ? '' : ' – ' + dateText(days[j],v)));
+      }
+      ls.push(...wrap(spans.join(', '), cQty - 52 - cDesc, 9.5));
+    }
+    if (l.net !== undefined && l.rate != null) {
+      const detail = t.unit + ' (' + (v === 'de' ? 'netto' : 'net') + ') ' + money(l.net / l.qty,v) + ' · ' + t.net + ' ' + money(l.net,v) + ' · ' + fill(t.tax,{r:String(l.rate)}) + ' ' + money(l.tax!,v);
+      ls.push(...wrap(detail, cQty - 52 - cDesc, 9.5));
+    }
     ensure(ls.length * 12 + 12);
     y += 13;
     p.text(cPos, y, String(i + 1), { size: 9.5 });
@@ -157,12 +179,19 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   };
   y += 4;
   if (s.taxMode === 'rate') {
-    sumRow(t.net, money(s.net, v)); sumRow(fill(t.tax, { r: String(s.taxRate).replace('.', v === 'de' ? ',' : '.') }), money(s.tax, v));
+    if (s.groups?.length) for (const g of s.groups) {
+      const rate = String(g.rate ?? 0).replace('.', v === 'de' ? ',' : '.');
+      sumRow(t.net + ' (' + rate + '%)', money(g.net,v));
+      sumRow(fill(t.tax,{r:rate}), money(g.tax,v));
+    } else { sumRow(t.net, money(s.net, v)); sumRow(fill(t.tax, { r: String(s.taxRate).replace('.', v === 'de' ? ',' : '.') }), money(s.tax, v)); }
     sumRow(t.total, money(s.gross, v), true, true);
   } else sumRow(t.totalNet, money(s.gross, v), true, true);
   if (s.paid && !credit) { sumRow(t.paid, '−' + money(s.paid.amount, v).replace(/^-/, '')); sumRow(t.balance, money(Math.max(0, s.gross - s.paid.amount), v), true, true); }
   y += 6;
-  if (s.taxMode === 'rate') body(fill(t.inclTax, { r: String(s.taxRate).replace('.', v === 'de' ? ',' : '.') }), GRAY);
+  if (s.gbp) body('VAT in GBP: ' + new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(s.gbp.amount/100)
+    + ' · 1 ' + s.currency + ' = ' + s.gbp.rate + ' GBP · ' + s.gbp.date + ' · ' + s.gbp.source);
+  if (s.taxMode === 'rate' && !s.groups) body(fill(t.inclTax, { r: String(s.taxRate).replace('.', v === 'de' ? ',' : '.') }), GRAY);
+  if (s.groups && s.taxMode === 'rate') body(v === 'de' ? 'Einzelpreise und Positionsbeträge sind Bruttopreise.' : 'Unit prices and line amounts include tax.');
   if (s.taxNote) body(s.taxNote);
 
   /* ----- Zahlung ----- */
@@ -186,8 +215,8 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
     const host = ext.origin.replace(/^https?:\/\//, '').replace(/\/$/, ''), qrUrl = ext.origin.replace(/\/$/, '') + '/rechnung-pruefen?nr=' + encodeURIComponent(s.number) + '&code=' + ext.code;
     const head = v === 'de' ? 'Echtheit prüfen' : 'Verify this invoice';
     const text = v === 'de'
-      ? 'Diese Rechnung ist digital signiert. Vergleiche Kontoverbindung und Betrag zusätzlich mit der echten Rechnung: Gib auf ' + host + '/rechnung-pruefen die Rechnungsnummer und den Kontrollcode ein (Adresse bitte selbst eintippen). Hat sich die Kontoverbindung geändert, frage bitte immer telefonisch beim Aussteller nach.'
-      : 'This invoice is digitally signed. Also check the bank details and amount against the genuine invoice: enter the invoice number and the check code at ' + host + '/rechnung-pruefen (please type the address yourself). If the bank details have changed, always confirm them with the issuer by phone.';
+      ? 'Vergleiche Kontoverbindung und Betrag mit der echten Rechnung: Gib auf ' + host + '/rechnung-pruefen die Rechnungsnummer und den Kontrollcode ein (Adresse bitte selbst eintippen). Hat sich die Kontoverbindung geändert, frage bitte immer telefonisch beim Aussteller nach.'
+      : 'Check the bank details and amount against the genuine invoice: enter the invoice number and the check code at ' + host + '/rechnung-pruefen (please type the address yourself). If the bank details have changed, always confirm them with the issuer by phone.';
     const tl = wrap(text, R - M - 90, 7.5);
     ensure(Math.max(80, 36 + tl.length * 10)); y += 14;
     const bx = M, by = y, mx = qrMatrix(qrUrl), cell = Math.min(2.2, 70 / mx.length);

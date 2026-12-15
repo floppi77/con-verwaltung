@@ -1,0 +1,69 @@
+import { ApiError } from '../../http';
+import { multiline } from '../../rules';
+import type { InvLine, Snapshot } from './layout';
+
+export type Group = { rate: number | null; net: number; tax: number; gross: number };
+export type TaxOptions = {
+  basis?: 'small' | 'charity' | 'other'; nightRate?: number; dayRate?: number;
+  jurisdiction?: string; gbpRate?: number; rateDate?: string; rateSource?: string;
+};
+export function optionalRate(raw: unknown) {
+  if (raw == null || raw === '') return undefined;
+  const s = String(raw).trim().replace(',', '.');
+  if (!/^\d{1,2}(\.\d{1,4})?$/.test(s)) throw new ApiError(400, 'Ungültiger Steuersatz.');
+  return Number(s);
+}
+export function invoiceDate(raw: unknown) {
+  if (!raw) return '';
+  const d = String(raw);
+  if (!/^\d{4}-\d\d-\d\d$/.test(d) || !Number.isFinite(Date.parse(d)) || new Date(d).toISOString().slice(0,10) !== d)
+    throw new ApiError(400, 'Ungültiges Belegdatum.');
+  return d;
+}
+export function taxOptions(b: Record<string, unknown>): TaxOptions {
+  const basis = b.taxMode === 'rate' ? 'other' : b.basis === 'small' || b.basis === 'charity' ? b.basis : 'other';
+  const gbpRate = b.gbpRate ? Number(String(b.gbpRate).replace(',', '.')) : undefined;
+  const rateDate = invoiceDate(b.rateDate), rateSource = multiline(b.rateSource, 100);
+  if (gbpRate !== undefined && (!(gbpRate > 0 && gbpRate <= 1000) || !rateDate || !rateSource))
+    throw new ApiError(400, 'Bitte einen positiven GBP-Kurs mit Datum und Quelle angeben.');
+  if (basis === 'charity' && b.taxMode !== 'rate' && !String(b.taxNote ?? '').trim())
+    throw new ApiError(400, 'Bitte die konkrete Rechtsgrundlage der Steuerbefreiung eintragen.');
+  return { basis, nightRate: optionalRate(b.nightRate), dayRate: optionalRate(b.dayRate),
+    jurisdiction: multiline(b.jurisdiction, 90), gbpRate, rateDate, rateSource };
+}
+// Brutto bleibt verbindlich. Rundungsreste je Satz über kumulierte Nettowerte verteilen.
+export function totals(lines: InvLine[]): Group[] {
+  const groups = new Map<number | null, Group>();
+  for (const l of lines) {
+    const rate = l.rate ?? null;
+    const g = groups.get(rate) ?? { rate, gross: 0, tax: 0, net: 0 };
+    g.gross += l.total;
+    const next = Math.round(g.gross * 100 / (100 + (rate ?? 0)));
+    l.net = next - g.net;
+    l.tax = l.total - l.net;
+    g.net = next;
+    g.tax = g.gross - next;
+    groups.set(rate,g);
+  }
+  return [...groups.values()];
+}
+export function manualLines(raw: unknown, amount: number, taxable: boolean): InvLine[] | undefined {
+  if (raw == null || (Array.isArray(raw) && !raw.length)) return;
+  if (!Array.isArray(raw) || raw.length > 100) throw new ApiError(400,'Ungültige Rechnungspositionen.');
+  const lines = raw.map(x => {
+    const desc = multiline(x?.desc, 150), qty = Number(x?.qty), unit = Number(x?.unit), rate = optionalRate(x?.rate);
+    if (!desc || !Number.isInteger(qty) || qty < 1 || qty > 10000 || !Number.isSafeInteger(unit) || unit < 1 || unit > 100000000 || (taxable && rate === undefined))
+      throw new ApiError(400,'Ungültige Rechnungspositionen.');
+    return { desc, qty, unit, total: qty * unit, rate: taxable ? rate : null };
+  });
+  if (lines.reduce((n,l) => n+l.total,0) !== amount) throw new ApiError(400,'Die Positionen müssen zusammen den Anmeldebetrag ergeben.');
+  return lines;
+}
+export function deductAdvance(lines: InvLine[], prior: Snapshot, de: boolean) {
+  for (const g of prior.groups ?? []) {
+    if (lines.filter(l => l.rate === g.rate).reduce((n,l) => n+l.total,0) < g.gross)
+      throw new ApiError(409,'Die Anzahlung passt nicht mehr. Bitte zuerst die Anzahlung stornieren.');
+    lines.push({ desc: (de ? 'Abzüglich Anzahlung ' : 'Less advance ') + prior.number + ' (' + prior.issueDate + ')',
+      qty: 1, unit: -g.gross, total: -g.gross, rate: g.rate, net: -g.net, tax: -g.tax });
+  }
+}

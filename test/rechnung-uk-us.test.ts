@@ -55,7 +55,7 @@ it('UK/USA: Aussteller mit Sort Code und Konto, VAT-Hinweis, Prüfseite, englisc
   // britische Rechnung mit VAT, aber ohne VAT-Nummer: Hinweis (keine Sperre)
   await call(C + 'orga/rechnungen/einstellungen', { variant: 'en-GB', taxMode: 'rate', taxRate: 20, dueDays: 14, auto: 'off' }, T);
   let ov = (await call(C + 'orga/rechnungen', undefined, T)).data;
-  expect(ov.warnings['en-GB']).toHaveLength(1); expect(ov.warnings['en-GB'][0]).toMatch(/VAT-Nummer/);
+  expect(ov.warnings['en-GB']).toEqual([expect.stringContaining('GBP'), expect.stringContaining('VAT-Nummer')]);
   expect(ov.warnings.de).toHaveLength(0); expect(ov.warnings['en-US']).toHaveLength(0);
   const sign = (mail: string, name: string) => call(C + 'anmeldung', { inviteOk: false, email: mail, persons: [{ firstName: name, lastName: 'Guest', stay: 'day', days: [day(30), day(31)] }] });
   await sign('a@example.org', 'Ann'); await sign('b@example.org', 'Bob');
@@ -63,16 +63,21 @@ it('UK/USA: Aussteller mit Sort Code und Konto, VAT-Hinweis, Prüfseite, englisc
   const id = (m: string) => regs.find(r => r.email === m).id;
   for (const m of ['a@example.org', 'b@example.org']) await call(C + 'orga/anmeldung/reg/' + id(m), { paid: true }, T);
   const mk = (m: string) => call(C + 'orga/rechnungen/erstellen', { registrationId: id(m), recipient: { name: m[0].toUpperCase() + ' Guest', address: 'Street 1\nTown' } }, T);
+  expect((await mk('a@example.org')).status).toBe(400);
+  await call(C + 'orga/rechnungen/einstellungen', { variant: 'en-GB', taxMode: 'rate', taxRate: 20, gbpRate: '0.85', rateDate: day(0), rateSource: 'Test' }, T);
+  ov = (await call(C + 'orga/rechnungen', undefined, T)).data;
+  expect(ov.warnings['en-GB']).toEqual([expect.stringContaining('VAT-Nummer')]);
   const c1 = await mk('a@example.org');
-  expect(c1.status).toBe(201); expect(c1.data.warnings).toHaveLength(1);
-  // mit VAT-Nummer: kein Hinweis mehr
+  expect(c1.status).toBe(201); expect(c1.data.warnings).toEqual(ov.warnings['en-GB']);
+  // mit VAT-Nummer und Kurs entfällt der Hinweis
   await call(C + 'orga/rechnungen/aussteller', { ...issuer, sortCode: '123456', accountNo: '12345678', vatId: 'GB123456789' }, T);
   ov = (await call(C + 'orga/rechnungen', undefined, T)).data;
-  expect(ov.warnings['en-GB']).toHaveLength(0);
-  const c2 = await mk('b@example.org'); expect(c2.status).toBe(201); expect(c2.data.warnings).toHaveLength(0);
+  expect(ov.warnings['en-GB']).toEqual([]);
+  const c2 = await mk('b@example.org'); expect(c2.status).toBe(201); expect(c2.data.warnings).toEqual(ov.warnings['en-GB']);
   // Prüfseite zeigt die Kontofelder; mit anderem Code nichts
   const inv = (await call(C + 'orga/rechnungen', undefined, T)).data.invoices.find((i: any) => i.id === c2.data.id);
   const row = await env.DB.prepare('SELECT data FROM invoices WHERE id = ?').bind(c2.data.id).first<{ data: string }>();
+  expect(JSON.parse(row!.data).gbp).toMatchObject({amount:283,rate:0.85});
   const code = await checkCode(env, JSON.parse(row!.data));
   expect(inv.number).toMatch(/^INV-\d{4}-0002$/);
   const pr = await call('rechnung-pruefen?nr=' + inv.number + '&code=' + code);

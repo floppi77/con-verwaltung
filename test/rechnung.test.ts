@@ -101,6 +101,7 @@ it('Rechnungen: Modul standardmäßig aus, Aussteller, Nummern, Doppelschutz, St
   // erstellen: Nummer, Betrag brutto/netto/Steuer, PDF
   const c1 = await call(C + 'orga/rechnungen/erstellen', reg, T);
   expect(c1.status).toBe(201);
+  expect((await call('admin/currency', { currency: 'USD' }, T)).status).toBe(409);
   const year = new Date().getFullYear();
   expect(c1.data.number).toBe('RE-' + year + '-0001');
   const row = await env.DB.prepare('SELECT variant, total, data FROM invoices WHERE id = ?').bind(c1.data.id).first<{ variant: string; total: number; data: string }>();
@@ -199,6 +200,10 @@ it('Rechnung per Mail mit PDF, Rechnungsadresse im Formular, Automatik, Download
   const row = await env.DB.prepare('SELECT number, data FROM invoices WHERE id = ?').bind(inv.id).first<{ number: string; data: string }>();
   const snap = JSON.parse(row!.data);
   const code = await checkCode(env, snap);
+  expect(snap.currency).toBe('EUR');
+  expect(await checkCode(env, { ...snap, currency: undefined })).toBe(code);
+  expect(await checkCode(env, { ...snap, currency: 'USD' })).not.toBe(code);
+  expect(await checkCode(env, { ...snap, currency: 'GBP' })).not.toBe(code);
   expect(code).toMatch(/^([A-Z2-9]{4}-){3}[A-Z2-9]{4}$/);
   const ok = await call('rechnung-pruefen?nr=' + row!.number + '&code=' + code);
   expect(ok.status).toBe(200);

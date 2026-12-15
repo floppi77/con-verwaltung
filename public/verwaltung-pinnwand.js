@@ -1099,7 +1099,7 @@ export function pinSections(k) {
         el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('An: ') }), T(rm.audiences[rmDraft.audience]) + ' (' + n + ')'),
         el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('Betreff: ') }), r.subject),
         el('pre', { class: 'mail-preview', text: r.text }),
-        help(T('Persönliche Angaben ({Vorname}, {Nummer}, {Betrag} …) sind hier mit einer Beispielperson gefüllt: Anna Beispiel, 42 €. In der echten Mail stehen die Angaben der jeweiligen Anmeldung.')));
+        help(T('Persönliche Angaben ({Vorname}, {Nummer}, {Betrag} …) sind hier mit einer Beispielperson gefüllt: Anna Beispiel, 42 €. In der echten Mail stehen die Angaben der jeweiligen Anmeldung.').replaceAll('€', window.CV.currencySymbol)));
     }));
     const send = btn(tf('An {*} verschicken', n), 'btn-primary', () => busy(send, async () => {
       if (!rmDraft.subject.trim() || !rmDraft.body.trim()) throw new Error(T('Bitte Betreff und Text ausfüllen.'));

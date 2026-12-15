@@ -320,7 +320,7 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
   return {
     ref: refText(s, reg.ref_no), email: reg.email, note: reg.note, inviteOk: !!reg.invite_ok, createdMs: reg.created_ms,
     billing: modulesOf(con).rechnung ? billingOf(reg.billing) : null,
-    invoices: modulesOf(con).rechnung ? (await env.DB.prepare('SELECT id, number, kind, total, variant, issued_ms, cancelled_by FROM invoices WHERE registration_id = ? ORDER BY issued_ms, seq').bind(reg.id).all<{ id: string; number: string; kind: string; total: number; variant: string; issued_ms: number; cancelled_by: string | null }>()).results.map(x => ({ id: x.id, number: x.number, kind: x.kind, total: x.total, variant: x.variant, issuedMs: x.issued_ms, cancelled: !!x.cancelled_by })) : [],
+    invoices: modulesOf(con).rechnung ? (await env.DB.prepare("SELECT id, number, kind, json_extract(data,'$.phase') AS phase, total, variant, issued_ms, cancelled_by FROM invoices WHERE COALESCE(registration_id,advance_for) = ? ORDER BY issued_ms, seq").bind(reg.id).all<{ id: string; number: string; kind: string; phase: string; total: number; variant: string; issued_ms: number; cancelled_by: string | null }>()).results.map(x => ({ id: x.id, number: x.number, kind: x.kind, phase: x.phase, total: x.total, variant: x.variant, issuedMs: x.issued_ms, cancelled: !!x.cancelled_by })) : [],
     // Geghostete sehen einen normalen Wartelistenplatz
     status: reg.status === 'ghost' ? 'waitlist' : reg.status,
     persons: persons.map((p, i) => {
@@ -678,6 +678,6 @@ export async function registrationForInvoice(env: Env, con: ConRow, regId: strin
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), c = costOf(s, tmap, persons);
   const amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount;
   return { reg, ref: refText(s, reg.ref_no), amount, linesTotal: c.total, exact: reg.amount_override === null && c.total === amount,
-    persons: persons.map((p, i) => ({ name: (p.firstName + ' ' + p.lastName).trim(), lines: c.lines[i] })),
+    persons: persons.map((p, i) => ({ days: p.days, stay: p.stay, name: (p.firstName + ' ' + p.lastName).trim(), lines: c.lines[i] })),
     firstPerson: rows.results[0] ? { name: (rows.results[0].first_name + ' ' + rows.results[0].last_name).trim() } : { name: '' } };
 }

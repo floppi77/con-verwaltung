@@ -4,6 +4,9 @@
 // Nicht übersetzt: Eingabefelder, Textbereiche und alles in [translate="no"] (Namen, Chats, Texte der Orga).
 (function () {
   'use strict';
+  var currency = window.CV_CURRENCY || 'EUR';
+  var currencySymbol = { USD: '$', GBP: '£', EUR: '€' }[currency];
+  document.documentElement.style.setProperty('--currency', JSON.stringify(currencySymbol));
   var LANG = window.CV_LANG === 'en' ? 'en' : 'de';
   var EN = LANG === 'en' ? (window.CV_EN || {}) : {};
   // Zeitformat der Instanz (Admin › Sprache & Zeitformat): 12 Stunden zeigt Uhrzeiten mit AM/PM. Eingabefelder bleiben bei 24 Stunden.
@@ -291,6 +294,8 @@
   window.CV.clock = to12;
   window.CV.flag = flagSvg;
   window.CV.time12 = TIME12;
+  window.CV.currency = currency;
+  window.CV.currencySymbol = currencySymbol;
   window.CV.lang = LANG;
   window.CV.defaultLang = window.CV_DEFAULT_LANG === 'en' ? 'en' : 'de';
   window.CV.locale = LANG === 'en' ? 'en-GB' : 'de-DE';

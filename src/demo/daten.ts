@@ -1,3 +1,4 @@
+import { symbol } from '../currency';
 import { DEMO_PLAN, DEMO_PLAN_2, DEMO_SKETCH } from './raumplan-bild';
 import type { Env } from '../env';
 import { gameKey, nameKey } from '../rules';
@@ -166,7 +167,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const mailTo = conf.find(g => !g.paid && !g.helper && g.amount > 0) || conf[0];
   if (mailTo) {
     const dd = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-    const eur = (c: number) => (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const eur = (c: number) => (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + symbol();
     const names = mailTo.persons.map(p => p.first + ' ' + p.last).join(', ');
     add('INSERT INTO demo_outbox (to_addr, subject, body, created_ms) VALUES (?, ?, ?, ?)', mailTo.email, 'Zusage: Deine Anmeldung zur Demo-Con (Nr. ' + mailTo.ref + ')',
       'Hallo ' + mailTo.persons[0].first + ',\n\nschön, dass du dabei bist! Deine Anmeldung zur Demo-Con ist bestätigt.\n\n'
@@ -324,8 +325,8 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     add('INSERT INTO game_wishes (con_id, title_key, title, person_id, created_ms) VALUES (?, ?, ?, ?, ?)', C, k, title, fans[0].boardId, now - i * 3600e3);
     fans.forEach(f => add('INSERT OR IGNORE INTO game_interest (con_id, title_key, person_id, created_ms) VALUES (?, ?, ?, ?)', C, k, f.boardId, now));
   });
-  const MARKET: [string, string, string, string][] = [['Village (mit Erweiterung)', '20 €', 'gut', 'available'], ['Istanbul', '15 €', 'wie neu', 'reserved'], ['Kingdomino', '8 €', 'bespielt', 'sold'],
-    ['Pandemic Legacy Season 1', 'VB', 'gespielt, komplett', 'available'], ['Sleeves, 300 Stück', '5 €', 'neu', 'available'], ['Russian Railroads', 'Tausch', 'gut', 'available']];
+  const MARKET: [string, string, string, string][] = [['Village (mit Erweiterung)', '20 ' + symbol(), 'gut', 'available'], ['Istanbul', '15 ' + symbol(), 'wie neu', 'reserved'], ['Kingdomino', '8 ' + symbol(), 'bespielt', 'sold'],
+    ['Pandemic Legacy Season 1', 'VB', 'gespielt, komplett', 'available'], ['Sleeves, 300 Stück', '5 ' + symbol(), 'neu', 'available'], ['Russian Railroads', 'Tausch', 'gut', 'available']];
   MARKET.forEach(([title, price, cond, status], i) => {
     const mid = id(), seller = boardPeople[(i * 3) % boardPeople.length], buyer = boardPeople[(i * 3 + 1) % boardPeople.length];
     add(`INSERT INTO market_items (id, con_id, seller_id, title, price, condition, note, status, buyer_id, created_ms, updated_ms) VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)`,

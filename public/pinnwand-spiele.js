@@ -40,7 +40,7 @@ PinnwandModul.registrieren('spiele', ctx => {
   /** Eingabefelder eines Angebots (Anlegen und Bearbeiten), optional mit den bisherigen Werten. */
   function itemFields(i){
     const title = el('input'); title.type = 'text'; title.maxLength = 100; title.placeholder = T('Welches Spiel?'); title.autocomplete = 'off'; title.setAttribute('aria-label', T('Spiel'));
-    const price = el('input'); price.type = 'text'; price.maxLength = 20; price.placeholder = T('Preis, z. B. 15 €'); price.autocomplete = 'off'; price.setAttribute('aria-label', T('Preis'));
+    const price = el('input'); price.type = 'text'; price.maxLength = 20; price.placeholder = T('Preis, z. B. 15 €').replaceAll('€', window.CV.currencySymbol); price.autocomplete = 'off'; price.setAttribute('aria-label', T('Preis'));
     const cond = el('select'); cond.setAttribute('aria-label', T('Zustand')); cond.append(new Option(T('Zustand'), '')); (market.conditions.length ? market.conditions : ['neu', 'wie neu', 'gut', 'bespielt', 'unvollständig']).forEach(c => cond.append(new Option(T(c), c))); // i18n-ok: Werte, angezeigt wird T(c)
     const note = el('input'); note.type = 'text'; note.maxLength = 300; note.placeholder = T('Notiz (optional), z. B. mit Erweiterung, Sleeves'); note.autocomplete = 'off'; note.setAttribute('aria-label', T('Notiz'));
     if (i) { title.value = i.title; price.value = i.price || ''; cond.value = i.condition || ''; note.value = i.note || ''; }

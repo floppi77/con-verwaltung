@@ -95,9 +95,9 @@ function toast(msg, ms = 3500) {
 
 /* ---------- Geld und Zeit ---------- */
 const euro = c => (c / 100).toLocaleString((window.CV?.locale || 'de-DE'), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const euroTxt = c => window.CV?.lang === 'en' ? (c < 0 ? '−€' + euro(-c) : '€' + euro(c)) : euro(c) + ' €';
+const euroTxt = c => window.CV?.lang === 'en' ? (c < 0 ? '−' + window.CV.currencySymbol + euro(-c) : window.CV.currencySymbol + euro(c)) : euro(c) + ' ' + window.CV.currencySymbol;
 function parseEuro(s) {
-  const t = String(s ?? '').trim().replace(/\s|€/g, '');
+  const t = String(s ?? '').trim().replace(/\s/g, '').replace(window.CV.currencySymbol, '');
   if (!t) return 0;
   if (!/^\d{1,5}([.,]\d{1,2})?$/.test(t)) return null;
   return Math.round(Number(t.replace(',', '.')) * 100);
@@ -170,18 +170,36 @@ const REFUND_TXT = {
   late: T('Nach der Frist storniert – eine Rückzahlung ist nicht garantiert. Du entscheidest; wenn du etwas zurückzahlst, hier vermerken.'),
   open: T('Es gibt keine Stornoregel (Anmeldung einrichten › Anmeldung). Ob und wie viel zurückgezahlt wird, klärst du.'),
 };
+function bookingFields() {
+  const method = el('input', { maxlength: 60 }), ref = el('input', { maxlength: 120 });
+  return { fields: el('div', null, field(T('Zahlungsweg'), method), field(T('Buchungsreferenz'), ref)),
+    values: () => ({ paymentMethod: method.value, paymentRef: ref.value }) };
+}
+function partialPayment(r) {
+  const booking = bookingFields(), amount = el('input', { inputmode: 'decimal', value: r.paidMs ? euro(r.paidAmount ?? r.amount) : '' });
+  return el('details', null, el('summary', null, T('Zahlung mit Betrag erfassen')),
+    field(T('Insgesamt erhalten') + ' (' + window.CV.currency + ')', amount, T('Bei Nachzahlungen den neuen Gesamtbetrag eintragen. Auch Teilzahlungen gelten als Zahlung für den Zugang.')),
+    booking.fields,
+    el('button', { type: 'button', class: 'btn btn-soft btn-sm', onclick: () => {
+      const paidAmount = parseEuro(amount.value);
+      if (!paidAmount) return toast(T('Betrag bitte wie „35,00“ eingeben.'));
+      act('orga/anmeldung/reg/' + r.id, { paid: true, paidAmount, ...booking.values() }, T('Zahlung gespeichert.'));
+    } }, T('Zahlung speichern')));
+}
 function refundBox(r) {
+  const booking = bookingFields();
   const f = r.refund, done = f.state === 'done';
   const amt = el('input', { type: 'text', inputmode: 'decimal', value: f.amount !== null ? euro(f.amount) : '', placeholder: tf('{*} (alles)', euro(f.paid)), 'aria-label': T('Zurückgezahlter Betrag') });
   return el('div', { class: 'card vw-sec', style: 'margin:0' },
     el('b', { text: tf('Rückzahlung · gezahlt {*}', euroTxt(f.paid)) }),
     help(done ? tf('Zurückgezahlt am {*}.', whenTxt(f.ms) + (f.amount !== null ? ': ' + euroTxt(f.amount) : '')) : REFUND_TXT[f.state]),
+    done ? null : booking.fields,
     done ? null : field(T('Zurückgezahlter Betrag'), amt, T('Leer = alles. Auch ein Teilbetrag geht.'), 'optional'),
     el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Zurückgezahlt') }), el('small', { text: done ? T('Haken weg = wieder offen') : T('Anhaken, sobald überwiesen') })),
       el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Zurückgezahlt'), checked: done, onchange: e => {
         const v = amt.value.trim(), c = v ? parseEuro(v) : null;
         if (e.target.checked && v && (c === null || c === undefined)) { e.target.checked = false; toast(T('Betrag bitte wie „35,00“ eingeben.')); return; }
-        act('orga/anmeldung/reg/' + r.id, e.target.checked ? { refunded: true, refundAmount: c } : { refunded: false },
+        act('orga/anmeldung/reg/' + r.id, e.target.checked ? { refunded: true, refundAmount: c, ...booking.values() } : { refunded: false },
           e.target.checked ? T('Rückzahlung vermerkt.') : T('Rückzahlung wieder offen.')); } })));
 }
 
@@ -963,7 +981,7 @@ function tariffCard() {
                 oninput: e => { t.amount = Math.round(Number(e.target.value)) || 0; changed(false); } })
             : money(() => t.amount, c => { t.amount = c; }, tf('Betrag für {*} ({*})', t.label || tf('Tarif {*}', (i + 1)), i)),
           el('select', { 'aria-label': tf('Art der Ermäßigung für {*}', t.label || tf('Tarif {*}', (i + 1))), onchange: e => { const [k, per] = e.target.value.split(':'); if (k !== t.kind) t.amount = 0; t.kind = k; t.per = per; dropTariffBad(); changed(); } },
-            [['percent:unit', T('% vom Preis')], ['fixed:unit', T('€ pro Nacht/Tag')], ['fixed:once', T('€ einmal')]].map(([v, txt]) => el('option', { value: v, text: txt, selected: v === t.kind + ':' + (t.kind === 'percent' ? 'unit' : t.per) ? true : null })))))),
+            [['percent:unit', T('% vom Preis')], ['fixed:unit', T('€ pro Nacht/Tag').replaceAll('€', window.CV.currencySymbol)], ['fixed:once', T('€ einmal').replaceAll('€', window.CV.currencySymbol)]].map(([v, txt]) => el('option', { value: v, text: txt, selected: v === t.kind + ':' + (t.kind === 'percent' ? 'unit' : t.per) ? true : null })))))),
     el('div', { class: 'cols' },
       field(T('Hinweis'), text(() => t.hint, v => { t.hint = v; }, { max: 120, ph: T('z. B. Mitgliedsausweis bitte beim Check-in zeigen') }), null, 'optional'),
       el('div', { class: 'f', style: 'align-self:end' }, el('button', { class: 'btn btn-ghost btn-sm danger-link', type: 'button', text: T('Tarif entfernen'), onclick: () => {
@@ -971,7 +989,7 @@ function tariffCard() {
         ts.splice(i, 1); dropTariffBad(); changed(); } }))));
   return el('div', { class: 'card vw-sec' },
     el('h3', { text: T('Tarife und Ermäßigungen') }),
-    help(T('Wer keine braucht, lässt das leer. Sonst wählt jede Person bei der Anmeldung „Normalpreis“ oder einen eurer Tarife – Name und Höhe legt ihr selbst fest. Beispiele: „Vereinsmitglied“ mit 5 € weniger pro Nacht, „Kind 6–13 Jahre“ mit 50 % vom Preis, „Schüler/Studierende“ mit 10 € einmal. Die Ermäßigung zieht vom Preis der Person ab, nie unter 0 €. Wer einen Tarif zu Unrecht wählt: in der Liste der Anmeldungen bei der Person ändern.')),
+    help(T('Wer keine braucht, lässt das leer. Sonst wählt jede Person bei der Anmeldung „Normalpreis“ oder einen eurer Tarife – Name und Höhe legt ihr selbst fest. Beispiele: „Vereinsmitglied“ mit 5 € weniger pro Nacht, „Kind 6–13 Jahre“ mit 50 % vom Preis, „Schüler/Studierende“ mit 10 € einmal. Die Ermäßigung zieht vom Preis der Person ab, nie unter 0 €. Wer einen Tarif zu Unrecht wählt: in der Liste der Anmeldungen bei der Person ändern.').replaceAll('€', window.CV.currencySymbol)),
     ts.map(row),
     ts.length < 20 ? el('div', null, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { ts.push({ label: '', kind: 'fixed', per: 'unit', amount: 0, hint: '' }); changed(); focusFirst('.tariff:last-of-type input'); } }, T('+ Tarif hinzufügen'))) : null);
 }
@@ -1285,7 +1303,7 @@ function regCard(r, pos) {
         T('Nicht in „Meine Anmeldung“ – aber die Person kann sie über eine Datenauskunft (Art. 15 DSGVO) lesen. Bitte so schreiben, dass sie das darf, und nichts über andere Personen.')),
       el('div', { class: 'vw-sec' },
         el('label', { class: 'switch' }, el('span', null, el('b', { text: payOn() ? T('Helfer, ohne Kosten') : T('Helfer') }),
-          el('small', { text: !payOn() ? T('Hilft bei der Con mit – zählt im Überblick bei den Helfern.') : r.helper ? T('Zahlt nichts – der Pinnwand-Zugang kommt ohne Zahlung.') : T('Anhaken: Betrag 0 €, keine Zahlung nötig.') })),
+          el('small', { text: !payOn() ? T('Hilft bei der Con mit – zählt im Überblick bei den Helfern.') : r.helper ? T('Zahlt nichts – der Pinnwand-Zugang kommt ohne Zahlung.') : T('Anhaken: Betrag 0 €, keine Zahlung nötig.').replaceAll('€', window.CV.currencySymbol) })),
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Helfer, ohne Kosten'), checked: !!r.helper, onchange: e => act('orga/anmeldung/reg/' + r.id, { helper: e.target.checked }, e.target.checked ? T('Als Helfer markiert – kostenlos.') : T('Kein Helfer mehr – berechneter Betrag gilt wieder.')) })),
         r.helper || !payOn() ? null : field(T('Betrag'), (() => { const i = el('input', { type: 'text', inputmode: 'decimal', value: r.amountOverride !== null ? euro(r.amountOverride) : '', placeholder: tf('{*} (berechnet)', euro(r.amountCalc)) });
           const w = el('div', { class: 'money' }, i);
@@ -1294,7 +1312,8 @@ function regCard(r, pos) {
           return w; })(), T('Leer = berechneter Betrag. Für Helfer oben den Haken setzen.')),
         !r.helper && payOn() && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Bezahlt') }), el('small', { text: r.paidMs ? tf('seit {*}', whenTxt(r.paidMs)) + (r.paidAmount !== null && r.paidAmount !== undefined ? ' · ' + euroTxt(r.paidAmount) : '') : tf('Verwendungszweck {*}', r.ref) })),
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Bezahlt'), checked: !!r.paidMs, onchange: e => act('orga/anmeldung/reg/' + r.id, { paid: e.target.checked }, e.target.checked ? T('Als bezahlt markiert.') : T('Nicht mehr bezahlt.')) })) : null,
-        payOn() && r.status === 'confirmed' && r.paidMs && r.open ? el('div', { class: 'warn' }, el('p', { style: 'margin:0 0 8px', text: tf('Seit der Zahlung teurer geworden: {*} sind noch offen.', euroTxt(r.open)) }),
+        !r.helper && payOn() && r.status === 'confirmed' ? partialPayment(r) : null,
+        payOn() && r.status === 'confirmed' && r.paidMs && r.open ? el('div', { class: 'warn' }, el('p', { style: 'margin:0 0 8px', text: tf('Noch offen: {*}.', euroTxt(r.open)) }),
           el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => act('orga/anmeldung/reg/' + r.id, { paid: true, settle: true }, T('Nachzahlung vermerkt.')) }, T('Nachzahlung erhalten'))) : null,
         payOn() && r.status === 'confirmed' && r.over ? el('div', { class: 'warn', text: tf('Seit der Zahlung billiger geworden: {*} wurden zu viel gezahlt.', euroTxt(r.over)) }) : null)),
     r.refund ? refundBox(r) : null,
@@ -1939,7 +1958,7 @@ function manualCard() {
         el('input', { type: 'file', accept: '.xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', class: 'sr-only',
           onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importInviteFile(f); } })),
       el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: importFormatPopup }, T('Welches Format? · Vorlage'))),
-    el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Helfer, ohne Kosten') }), el('small', { text: T('Für alle Adressen oben: Die Einladung sagt, dass sie nichts zahlen; wer sich über den Link anmeldet, ist gleich als Helfer markiert (0 €).') })),
+    el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Helfer, ohne Kosten') }), el('small', { text: T('Für alle Adressen oben: Die Einladung sagt, dass sie nichts zahlen; wer sich über den Link anmeldet, ist gleich als Helfer markiert (0 €).').replaceAll('€', window.CV.currencySymbol) })),
       el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Helfer, ohne Kosten'), checked: invHelper, onchange: e => { invHelper = e.target.checked; } })),
     gapBox,
     el('div', { class: 'actions' },

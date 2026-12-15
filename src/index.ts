@@ -1,3 +1,4 @@
+import { withCurrency } from './currency';
 import type { Env } from './env';
 import { handleApi } from './api';
 import { calendarFeed } from './module/pinnwand/programm';
@@ -73,7 +74,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     // Impressum der Instanz (§ 5 DDG)
     if (url.pathname === '/impressum' || url.pathname === '/impressum/') return impressumPage(await impressumOf(env), await langOf(req, env), await contactFormOn(env));
     if (url.pathname.startsWith('/api/')) {
-      try { return await handleApi(req, { ...env, CTX: ctx, ORIGIN: url.origin }); }
+      try { return await withCurrency(env, () => handleApi(req, { ...env, CTX: ctx, ORIGIN: url.origin })); }
       catch (e) { return errorResponse(e, await langOf(req, env)); }
     }
     // Pinnwand einer Con: /c/<kürzel> liefert immer dieselbe Seite (con.html); sie liest das Kürzel aus der Adresse.
@@ -134,7 +135,7 @@ export default {
   },
   /** Zeitgesteuert (alle 20 Minuten): wartende Rundmails, dann Einladungen in kleinen Portionen verschicken. */
   async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil((async () => {
+    ctx.waitUntil(withCurrency(env, async () => {
       // Ergebnisse auch ins Protokoll (als „System“) – nur wenn etwas passiert ist
       const sys = (area: string, what: string, r: { sent: number; failed: number }) => (r.sent || r.failed) ? logSystem(env, area, what + ': ' + r.sent + ' verschickt' + (r.failed ? ', ' + r.failed + ' fehlgeschlagen' : '')) : undefined;
       try { const r = await processMailings(env); if (r.sent || r.failed) console.log('Rundmail', JSON.stringify(r)); await sys('Rundmail', 'Rundmail (zeitgesteuert)', r); } catch (e) { console.error('Rundmail', e); }
@@ -151,6 +152,6 @@ export default {
       try { await kickAllReminders(env); } catch (e) { console.error('Erinnerungen (Push)', e); } // Sicherheitsnetz: Wecker der Live-Objekte
       // Datensparsamkeit: Sperr-Einträge (enthalten IP-Adressen) und alte Tageszähler nach 24 Stunden löschen
       try { await env.DB.prepare('DELETE FROM lockouts WHERE locked_until < ?1 AND last_ms < ?1').bind(Date.now() - 864e5).run(); } catch (e) { console.error('Aufräumen', e); }
-    })());
+    }));
   },
 } satisfies ExportedHandler<Env>;

@@ -357,7 +357,7 @@ function settingsSections() {
   const kit = { el, rootApi, toast, help, field, render: rerenderSettings, instanceName: () => (status && status.instanceName) || '' };
   const proto = protokollSection({ ...kit, SLUG: '' });
   SETTINGS = [
-    { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, nameCard(), themeCard()), real: true },
+    { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, nameCard(), demoAdmin ? null : currencyCard(), themeCard()), real: true },
     { id: 'mail', ic: '✉️', title: 'E-Mail-Versand', sub: 'Postfach oder Versanddienst für alle Mails', render: mailCard },
     { id: 'archiv', ic: '🗄️', title: 'Archiv', sub: 'Archivierte Cons automatisch löschen', render: archiveDeleteCard, real: true },
     { id: 'impressum', ic: '⚖️', title: 'Impressum', sub: 'Pflichtangaben für Startseite, Pinnwand und Anmeldung', render: impressumCard, real: true },
@@ -431,6 +431,22 @@ function nameCard() {
     el('div', { class: 'row', style: 'justify-content:flex-start;gap:10px;flex-wrap:wrap' }, inp, save));
   return box;
 }
+function currencyCard() {
+  const select = el('select', { id: 'currency' }, ['EUR', 'USD', 'GBP'].map(code => el('option', { value: code, text: code })));
+  select.value = status.currency;
+  if (status.currencyLocked) {
+    select.disabled = true;
+    return el('div', { class: 'card vw-sec' }, el('label', { for: 'currency', text: 'Währung der Instanz' }), select,
+      el('p', { class: 'help', text: 'Die Währung ist gesperrt, weil bereits Zahlungen, Zahlungsunterlagen oder Rechnungen angelegt wurden.' }));
+  }
+  const save = el('button', { type: 'button', class: 'btn btn-primary', text: 'Speichern', onclick: async () => {
+    save.disabled = true;
+    try { await api('admin/currency', { currency: select.value }); location.reload(); }
+    catch (e) { select.value = window.CV.currency; toast(e.message); save.disabled = false; }
+  } });
+  return el('div', { class: 'card vw-sec' }, el('label', { for: 'currency', text: 'Währung der Instanz' }), select,
+    el('p', { class: 'help', text: 'Gilt für alle Cons. Preise werden nicht umgerechnet. Ab der ersten Zahlung, Zahlungsunterlage oder Rechnung ist die Währung dauerhaft gesperrt.' }), save);
+}
 function themeCard() {
   const box = el('div', { class: 'card', style: 'margin-top:14px;display:grid;gap:10px' });
   const sel = el('select', { 'aria-label': 'Farbschema der Startseite', style: 'min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px' },
@@ -484,7 +500,7 @@ function renderFoot() {
 let impText = null, impDraft = null, impErr = '', impOff = false, impContact = '', impMail = false;
 /* ---------- Zahlungsunterlagen: bleiben, wenn Anmeldedaten oder eine Con gelöscht werden ---------- */
 let payGroups = null, payErr = '';
-const euroOf = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
+const euroOf = c => (c / 100).toLocaleString(window.CV.locale, { style: 'currency', currency: window.CV.currency });
 function paymentsCard() {
   if (payGroups === null) {
     api('admin/zahlungen').then(r => { payGroups = r.groups || []; rerenderSettings(); }).catch(e => { payErr = e.message; payGroups = []; rerenderSettings(); });
@@ -1020,6 +1036,7 @@ async function load() {
     const me = adminToken && status.setupDone ? await api('admin/me') : null;
     if (me && !me.admin) { adminToken = ''; store.set(KEY_ADMIN, ''); }
     demoAdmin = !!(me && me.demo);
+    status.currencyLocked = !!me?.currencyLocked;
     const cr = status.setupDone ? await api('cons') : { cons: [] };
     cons = cr.cons; archiveMonths = cr.archiveDeleteMonths || 0;
     $('title').textContent = status.instanceName || 'Con-Verwaltung';

@@ -1,3 +1,4 @@
+import { symbol } from '../../currency';
 import type { Env } from '../../env';
 import type { ConRow } from '../../con';
 import type { Module, Scope } from '../../module';
@@ -82,7 +83,7 @@ interface Rule {
   undo?: UndoKind;
 }
 const yn = (v: unknown) => v ? 'ja' : 'nein';
-const euro = (c: unknown) => typeof c === 'number' ? (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €' : '';
+const euro = (c: unknown) => typeof c === 'number' ? (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + symbol() : '';
 const quote = (s: unknown) => s ? '„' + String(s).slice(0, 80) + '“' : '';
 const STATUS: Record<string, string> = { pending: 'eingegangen', confirmed: 'angemeldet', waitlist: 'Warteliste', ghost: 'geghostet', cancelled: 'storniert' };
 const regTarget = async (c: Ctx) => {

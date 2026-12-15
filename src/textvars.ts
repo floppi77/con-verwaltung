@@ -1,3 +1,4 @@
+import { currency } from './currency';
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, requireOrga, settingsOf } from './con';
@@ -92,7 +93,7 @@ export const usesPerson = (texts: string[], keys: string[]) => texts.some(t => t
 const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** Betrag in der Sprache der Texte: „42,00 €“ bzw. „€42.00“ */
-export const euroL = (c: number, L: Lang = 'de') => L === 'en' ? (c / 100).toLocaleString('en-GB', { style: 'currency', currency: 'EUR' }) : euroDe(c);
+export const euroL = (c: number, L: Lang = 'de') => L === 'en' ? (c / 100).toLocaleString('en-GB', { style: 'currency', currency: currency() }) : euroDe(c);
 const euro = euroDe;
 /** „25.–28. November 2027“, „30. Oktober – 2. November 2027“ oder „25. November 2027“ (englisch: „25–28 November 2027“) */
 export function conDate(con: ConRow, L: Lang = 'de'): string {

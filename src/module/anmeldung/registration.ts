@@ -1,3 +1,4 @@
+import { currency, symbol } from '../../currency';
 import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, range, requireOrga, settingsOf } from '../../con';
@@ -128,7 +129,7 @@ const MAX_CENTS = 1_000_000; // 10.000 €
 export function cents(v: unknown, label: string): number {
   if (v === '' || v == null) return 0;
   const n = Number(v);
-  if (!Number.isInteger(n) || n < 0 || n > MAX_CENTS) fail(400, label + ': bitte einen Betrag zwischen 0 und 10.000 € angeben.');
+  if (!Number.isInteger(n) || n < 0 || n > MAX_CENTS) fail(400, label + ': bitte einen Betrag zwischen 0 und 10.000 ' + symbol() + ' angeben.');
   return n;
 }
 function stamp(v: unknown, label: string): string {
@@ -236,7 +237,7 @@ export function regWarnings(s: RegSettings, types: { beds: number; count: number
   if (s.overnight && !types.length) w.push('Übernachtung ist angeboten, aber es gibt noch keine Zimmerart.');
   if (s.overnight && types.length && !types.some(t => t.count > 0)) w.push('Die Zimmerarten haben noch keine Zimmer (Anzahl 0).');
   const nightRule = mealRule(s, 'night'), dayRule = mealRule(s, 'day'), pay = s.payment !== false;
-  if (pay && s.overnight && singleNightPrice(s) && !s.prices.night) w.push('Preis pro Nacht (Verpflegung & Preise) steht noch auf 0 €.');
+  if (pay && s.overnight && singleNightPrice(s) && !s.prices.night) w.push('Preis pro Nacht (Verpflegung & Preise) steht noch auf 0 ' + symbol() + '.');
   // Preis je Zimmerart: eine Art ohne Preis, während andere etwas kosten – wahrscheinlich vergessen
   if (pay && s.overnight && !singleNightPrice(s)) {
     const withRooms = types.filter(t => t.count > 0), free = withRooms.filter(t => !t.priceNight);
@@ -296,7 +297,7 @@ export function registrationCost(s: RegSettings, types: Map<string, CostType>, p
   const per = persons.map(p => personCost(s, types, p));
   return { persons: per, total: per.flat().reduce((a, l) => a + l.sum, 0) };
 }
-export const euro = (c: number) => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+export const euro = (c: number) => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: currency() });
 
 /* ---------- Zimmerarten und Zimmer ---------- */
 interface TypeRow { id: string; con_id: string; name: string; short: string; beds: number; max_beds: number | null; price_night: number; price_night_meals: number; sort: number }
