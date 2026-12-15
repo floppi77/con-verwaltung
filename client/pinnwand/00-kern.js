@@ -1837,20 +1837,7 @@
     adminKey = ''; ls.set(KEY_ADMIN, ''); backend.orgaExit(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true); await refresh(); toast(T(isAdmin ? 'Als Admin abgemeldet' : 'Orga-Modus beendet'));
   });
   /* ---------- Hell / Dunkel ---------- */
-  const KEY_THEME = 'cv.theme', THEMES = ['auto', 'light', 'dark'];
-  const THEME_TXT = {auto: 'wie System', light: 'Hell', dark: 'Dunkel'}, // i18n-ok: Anzeige über T()
-     THEME_ICON = {auto: 'auto', light: 'sun', dark: 'moon'};
-  function applyTheme(t, announce){
-    if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
-    const b = $('theme-btn'); b.querySelector('use').setAttribute('href', '#i-' + THEME_ICON[t]);
-    const next = THEMES[(THEMES.indexOf(t) + 1) % 3];
-    b.title = tf('Darstellung: {*} – tippen für {*}', T(THEME_TXT[t]), T(THEME_TXT[next]));
-    b.setAttribute('aria-label', b.title);
-    if (announce) toast(tf('Darstellung: {*}', T(THEME_TXT[t])));
-  }
-  let theme = ls.get(KEY_THEME); if (!THEMES.includes(theme)) theme = 'auto';
-  applyTheme(theme);
-  $('theme-btn').addEventListener('click', () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; ls.set(KEY_THEME, theme); applyTheme(theme, true); });
+  window.addEventListener('cv-theme-change', e => toast(e.detail));
 
   function fmtWhen(ms){
     if (!ms) return '';

@@ -85,6 +85,7 @@ async function rootApi(path, body, again) {
   return data;
 }
 let toastTimer = 0;
+window.addEventListener('cv-theme-change', e => toast(e.detail, 1800));
 function toast(msg, ms = 3500) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);

@@ -45,6 +45,7 @@ async function adminExpired(t) {
   try { if ((await fetch('/api/admin/me', { headers: { authorization: 'Bearer ' + t } }).then(r => r.json())).admin) return false; } catch { return false; }
   return (await import('/sitzung.js')).sessionExpired('admin');
 }
+window.addEventListener('cv-theme-change', e => toast(e.detail, 1800));
 function toast(msg, ms = 3500) {
   const t = el('div', { class: 'toast', role: 'status', text: msg });
   document.body.append(t); setTimeout(() => t.remove(), ms);

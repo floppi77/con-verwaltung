@@ -232,8 +232,53 @@
     b.addEventListener('click', function () { setLang(other); });
     return b;
   }
-  // Platzhalter <span data-lang-switch></span> in den Seiten füllen
-  function fill() { document.querySelectorAll('[data-lang-switch]:empty').forEach(function (s) { s.appendChild(langButton(s.getAttribute('data-lang-switch'))); }); }
+  // Vor dem ersten Zeichnen anwenden. Ohne Attribut folgt die Seite dem System.
+  var modes = ['auto', 'light', 'dark'];
+  var labels = { auto: 'wie System', light: 'Hell', dark: 'Dunkel' };
+  var icons = {
+    auto: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 0 12 3.5Z" fill="currentColor"/>',
+    light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    dark: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>'
+  };
+  var mode, themeBtn;
+  function applyMode(value) {
+    mode = modes.includes(value) ? value : 'auto';
+    if (mode === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', mode);
+    if (!themeBtn) return;
+    var next = modes[(modes.indexOf(mode) + 1) % modes.length];
+    themeBtn.title = tf('Darstellung: {*} – tippen für {*}', T(labels[mode]), T(labels[next]));
+    themeBtn.setAttribute('aria-label', themeBtn.title);
+    themeBtn.innerHTML = '<svg aria-hidden="true" class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' + icons[mode] + '</svg>';
+  }
+  function readMode() {
+    var saved;
+    try { saved = localStorage.getItem('cv.theme'); } catch (_) {}
+    applyMode(saved);
+  }
+  readMode();
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'cv.theme' || e.key === null) readMode();
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) readMode(); });
+
+  function fill() {
+    document.querySelectorAll('[data-lang-switch]:empty').forEach(function (s) {
+      var cls = s.getAttribute('data-lang-switch');
+      s.appendChild(langButton(cls));
+      themeBtn = document.createElement('button');
+      themeBtn.type = 'button';
+      themeBtn.id = 'theme-btn';
+      themeBtn.className = 'theme-btn ' + (s.getAttribute('data-theme-class') || cls);
+      themeBtn.addEventListener('click', function () {
+        applyMode(modes[(modes.indexOf(mode) + 1) % modes.length]);
+        try { localStorage.setItem('cv.theme', mode); } catch (_) {}
+        window.dispatchEvent(new CustomEvent('cv-theme-change', { detail: tf('Darstellung: {*}', T(labels[mode])) }));
+      });
+      applyMode(mode);
+      s.appendChild(themeBtn);
+    });
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill();
 
   window.CV = window.CV || {};
