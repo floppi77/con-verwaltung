@@ -1188,7 +1188,8 @@
   function renderPresets(list){
     if (Array.isArray(list)) PRESETS = list;
     const box = $('presets'); box.replaceChildren('Schnellauswahl: ');
-    for (const p of PRESETS) { const b = el('button', 'preset', p.icon + ' ' + (p.label || p.title)); b.type = 'button'; b.dataset.key = p.key; if (p.label) b.title = p.title; b.setAttribute('aria-pressed', String(presetOn(p))); box.append(b); }
+    for (const p of PRESETS) { const b = el('button', 'preset', p.icon + ' ' + (p.label || p.title)); b.type = 'button'; if (p.key !== 'quiz' && p.key !== 'botc') noTr(b); // eigene Schnellauswahl der Orga: Titel bleibt wie eingegeben
+       b.dataset.key = p.key; if (p.label) b.title = p.title; b.setAttribute('aria-pressed', String(presetOn(p))); box.append(b); }
     box.hidden = !PRESETS.length;
   }
   let presetDesc = '';
@@ -1396,7 +1397,7 @@
   async function loadPeopleOptions(){
     if (peopleOptions && Date.now() - peopleOptionsAt < 30000) return peopleOptions;
     try { const r = await backend.peopleList(); peopleOptions = r.people; peopleOptionsAt = Date.now(); } catch (_) { peopleOptions = peopleOptions || []; }
-    const dl = $('people-options'); dl.replaceChildren(...peopleOptions.map(p => { const o = document.createElement('option'); o.value = p.name; if (p.nickname) o.label = p.name + ' (' + p.nickname + ')'; return o; }));
+    const dl = $('people-options'); dl.replaceChildren(...peopleOptions.map(p => { const o = document.createElement('option'); o.value = p.name; o.setAttribute('translate', 'no'); if (p.nickname) o.label = p.name + ' (' + p.nickname + ')'; return o; }));
     return peopleOptions;
   }
   const closedBoard = () => !!(eventInfo && eventInfo.boardClosed);
@@ -1565,7 +1566,7 @@
     document.querySelectorAll('.has-dot .dot').forEach(d => { d.hidden = !u.length; });
     if (!u.length) { box.hidden = true; box.replaceChildren(); return; }
     const b = el('button', 'news-btn'); b.type = 'button';
-    const tx = el('span', 'tx'); tx.append(el('b', null, u.length === 1 ? 'Neue Mitteilung der Orga' : u.length + ' neue Mitteilungen der Orga'), el('span', 'pv', u[0].text.replace(/\s+/g, ' ')));
+    const tx = el('span', 'tx'); tx.append(el('b', null, u.length === 1 ? 'Neue Mitteilung der Orga' : u.length + ' neue Mitteilungen der Orga'), noTr(el('span', 'pv', u[0].text.replace(/\s+/g, ' '))));
     const go = icon('chev'); go.setAttribute('class', 'i nu-go');
     b.append(icon('megaphone'), tx, go); b.setAttribute('aria-label', tx.firstChild.textContent + ': ' + u[0].text.replace(/\s+/g, ' ') + '. Öffnen');
     b.addEventListener('click', openInfos);
@@ -2262,6 +2263,7 @@
     const names = SPOTS.filter(s => !room || !s.room || s.room === room).map(s => s.name); if (cur && !names.includes(cur)) names.push(cur);
     sel.replaceChildren(el('option', null, '– noch offen –'), ...names.map(n => {
       const s = SPOTS.find(x => x.name === n), b = busy(n), o = el('option', null, spotLabel(n) + (s && s.hint ? ' (' + s.hint + ')' : '') + (b ? ' – belegt: ' + b.spiel + ' ab ' + b.uhrzeit : ''));
+      if (!b) noTr(o); // Name und Zusatz sind Eingaben der Orga; mit „belegt“ bleibt der Text übersetzbar
       o.value = n; return o;
     }));
     sel.firstChild.value = ''; sel.value = cur || '';

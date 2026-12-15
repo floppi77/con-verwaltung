@@ -2,7 +2,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('essen', ctx => {
-  const { el, btn, icon, toast, personPicker, claimMsg, nameKey, withNick, whenTxt, DAYS, SHORT, backend, render } = ctx;
+  const { el, btn, icon, toast, personPicker, claimMsg, nameKey, withNick, whenTxt, DAYS, SHORT, backend, render, noTr } = ctx;
   /* ---------- Essensabfragen ---------- */
   let mealOpen = '', mealMine = {}, draft = null; const mealShow = new Set(); // draft: offenes Formular, übersteht Live-Updates
   const MEAL = {ganztag: 'Ganzer Tag', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen'};
@@ -13,8 +13,8 @@ PinnwandModul.registrieren('essen', ctx => {
     const c = el('article', 'card lunch'); c.dataset.meal = p.id;
     const top = el('div', 'card-top'); top.append(el('span', 'badge pinned', '🍽️ Essensabfrage'));
     const myCount = (mealMine[p.id] || {slots: []}).slots.length || (backend.mealAnswered(p.id) ? 1 : 0); if (myCount) { const b = el('span', 'badge me'); b.append(icon('check'), 'Du bist eingetragen'); top.append(b); }
-    c.append(top, el('h3', 'game', '🍽️ ' + p.title));
-    if (p.note) c.append(el('p', 'lunch-q', p.note));
+    c.append(top, noTr(el('h3', 'game', '🍽️ ' + p.title))); // Titel und Hinweis schreibt die Orga
+    if (p.note) c.append(noTr(el('p', 'lunch-q', p.note)));
     const list = el('div', 'meal-list');
     p.slots.forEach(s => {
       const r = el('div', 'meal-row' + (now >= s.deadlineMs ? ' done' : ''));

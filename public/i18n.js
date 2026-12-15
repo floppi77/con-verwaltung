@@ -101,19 +101,23 @@
     var p = n.previousSibling || (n.parentElement && n.parentElement.previousSibling);
     return !!(p && /\d\s*$/.test(p.textContent || ''));
   }
+  // Was wir selbst eingesetzt haben, nicht noch einmal übersetzen: „Mark as favourite: Krebstiere“ passt sonst auf das allgemeine
+  // Muster „{*}: {*}“ und übersetzte den Namen im zweiten Durchgang (die Beobachtung der Änderung ruft doAttrs/doText erneut auf).
+  var produced = new Set();
+  function made(s) { if (produced.size < 20000) produced.add(s); return s; }
   function doText(n) {
     var v = n.nodeValue;
-    if (!v || !n.parentElement || skipped(n.parentElement)) return;
+    if (!v || !n.parentElement || skipped(n.parentElement) || produced.has(v)) return;
     var x = v;
     if (LANG === 'en' && /[A-Za-zÄÖÜäöüß]/.test(v)) { x = t(v); if (!afterNum(n)) x = cap(v, x); }
     x = to12(x);
-    if (x !== v) n.nodeValue = x;
+    if (x !== v) n.nodeValue = made(x);
   }
   function doAttrs(el) {
     if (el.tagName === 'TEXTAREA' ? skipped(el.parentElement) : skipped(el)) return; // Textfeld: Inhalt nie, Platzhalter schon
     for (var i = 0; i < ATTRS.length; i++) {
       var a = el.getAttribute(ATTRS[i]);
-      if (a) { var x = LANG === 'en' ? cap(a, t(a)) : a; if (ATTRS[i] !== 'placeholder') x = to12(x); if (x !== a) el.setAttribute(ATTRS[i], x); } // Platzhalter zeigen das Eingabeformat (24 Std.)
+      if (a && !produced.has(a)) { var x = LANG === 'en' ? cap(a, t(a)) : a; if (ATTRS[i] !== 'placeholder') x = to12(x); if (x !== a) el.setAttribute(ATTRS[i], made(x)); } // Platzhalter zeigen das Eingabeformat (24 Std.)
     }
     // Knöpfe als <input type="submit|button" value="…">
     if (el.tagName === 'INPUT' && /^(submit|button|reset)$/.test(el.type) && el.value) { var y = t(el.value); if (y !== el.value) el.value = y; }

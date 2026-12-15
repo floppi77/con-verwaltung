@@ -36,6 +36,8 @@ export function recipeLibrary(h) {
       : el('span', { class: 'al-none', text: none }));
   const dietBadge = d => el('span', { class: 'rl-diet rl-' + d, text: DIET[d].ic + ' ' + DIET[d].t });
   const scaled = (r, n) => r.items.map(it => ({ ...it, amount: it.amount === null ? null : it.amount * n / r.base }));
+  /** Zeile unter dem Rezeptnamen: Kategorie (Eingabe, bleibt wie sie ist) · Zeit und weitere Angaben (Text der App, übersetzbar). */
+  const meta = (category, ...rest) => { const s = el('span'); if (category) s.append(el('span', { translate: 'no', text: category })); rest.filter(Boolean).forEach(x => { if (s.childNodes.length) s.append(' · '); s.append(x); }); return s; };
   const itemText = it => (qtyTxt(it.amount, it.unit) ? qtyTxt(it.amount, it.unit) + ' ' : '') + it.name;
   const matches = (r, text, d, wo) => (!d || r.diet === d) && (!wo || (!r.allergens.includes(wo) && !r.maybe.includes(wo)))
     && norm(text).split(/\s+/).every(t => !t || norm(r.title + ' ' + r.category + ' ' + r.items.map(i => i.name).join(' ')).includes(t));
@@ -78,8 +80,8 @@ export function recipeLibrary(h) {
       const rs = lib.recipes.filter(r => matches(r, q, diet, without));
       count.textContent = rs.length + (rs.length === 1 ? ' Rezept' : ' Rezepte');
       grid.replaceChildren(...(rs.length ? rs.map(r => el('button', { type: 'button', class: 'rl-card', onclick: () => { openId = r.id; persons = r.base; rerender(); window.scrollTo({ top: 0 }); } },
-        el('b', { class: 'rl-title', text: r.title }),
-        el('span', { class: 'rl-meta' }, dietBadge(r.diet), el('span', { text: [r.category, r.minutes ? r.minutes + ' Min.' : ''].filter(Boolean).join(' · ') })),
+        el('b', { class: 'rl-title', translate: 'no', text: r.title }),
+        el('span', { class: 'rl-meta' }, dietBadge(r.diet), meta(r.category, r.minutes ? r.minutes + ' Min.' : '')),
         chips(r.allergens, r.maybe, 'ohne Hauptallergene'),
         r.builtin ? el('small', { class: 'rl-src', text: r.modified ? 'Vorlage, angepasst' : 'Vorlage' }) : el('small', { class: 'rl-src', text: 'eigenes Rezept' })))
         : [help('Nichts gefunden – Suche oder Filter ändern.')]));
@@ -98,7 +100,7 @@ export function recipeLibrary(h) {
     if (!r) { openId = null; return list(); }
     const n = el('input', { type: 'number', min: 1, max: 500, value: persons, inputmode: 'numeric', 'aria-label': 'Für wie viele Personen', class: 'rl-n' });
     const ing = el('ul', { class: 'rl-ing' }), noteEl = r.note ? el('p', { class: 'rl-note' }) : null;
-    const draw = () => { if (noteEl) noteEl.replaceChildren(el('b', { text: 'Hinweis: ' }), scaleNote(r.note, r.base, persons)); ing.replaceChildren(...scaled(r, persons).map(it => el('li', null, el('b', { text: qtyTxt(it.amount, it.unit) || '' }), el('span', { text: it.name }),
+    const draw = () => { if (noteEl) noteEl.replaceChildren(el('b', { text: 'Hinweis: ' }), scaleNote(r.note, r.base, persons)); ing.replaceChildren(...scaled(r, persons).map(it => el('li', null, el('b', { text: qtyTxt(it.amount, it.unit) || '' }), el('span', { translate: 'no', text: it.name }),
       it.pantry ? el('small', { class: 'rl-pantry', text: 'Vorrat' }) : null, it.allergens.length || it.maybe.length ? chips(it.allergens, it.maybe) : null))); };
     const setN = v => { persons = Math.max(1, Math.min(500, Math.round(Number(v) || 1))); n.value = persons; draw(); };
     n.addEventListener('input', () => { if (n.value) setN(n.value); });
@@ -107,8 +109,8 @@ export function recipeLibrary(h) {
       : btn('Löschen', 'btn-ghost danger-link', e => { if (!confirm('Rezept „' + r.title + '“ löschen? Das lässt sich nicht rückgängig machen. Schon übernommene Rezepte in Mahlzeiten bleiben.')) return; busy(e.currentTarget, async () => { await api('orga/rezeptsammlung/loeschen', { id: r.id }); openId = null; reload(); toast('Gelöscht.'); }); });
     return el('div', { class: 'card vw-sec rl-detail' },
       el('div', null, btn('‹ Alle Rezepte', 'btn-ghost btn-sm', () => { openId = null; rerender(); })),
-      el('div', { class: 'rl-head' }, el('h3', { text: r.title }),
-        el('span', { class: 'rl-meta' }, dietBadge(r.diet), el('span', { text: [r.category, r.minutes ? 'ca. ' + r.minutes + ' Min.' : '', r.builtin ? (r.modified ? 'Vorlage, angepasst' : 'Vorlage') : 'eigenes Rezept'].filter(Boolean).join(' · ') }))),
+      el('div', { class: 'rl-head' }, el('h3', { translate: 'no', text: r.title }),
+        el('span', { class: 'rl-meta' }, dietBadge(r.diet), meta(r.category, r.minutes ? 'ca. ' + r.minutes + ' Min.' : '', r.builtin ? (r.modified ? 'Vorlage, angepasst' : 'Vorlage') : 'eigenes Rezept'))),
       el('div', { class: 'allergy-box rl-al' }, el('b', { text: 'Allergene: ' }), chips(r.allergens, r.maybe), el('small', { text: ALLERGEN_NOTE })),
       el('div', { class: 'rl-cols' },
         el('div', { class: 'rl-col' }, el('div', { class: 'rl-nrow' }, el('b', { text: 'Zutaten für' }),
@@ -116,7 +118,7 @@ export function recipeLibrary(h) {
           btn('+', 'btn-ghost btn-sm rl-step', () => setN(persons + 1), { 'aria-label': 'Eine Person mehr' }), el('span', { text: 'Personen' })),
           el('small', { class: 'help', text: 'Rezept für ' + r.base + (r.base === 1 ? ' Person' : ' Personen') + ', hochgerechnet und handlich gerundet.' }), ing),
         el('div', { class: 'rl-col' }, el('b', { text: 'Zubereitung' }),
-          r.steps.length ? el('ol', { class: 'rl-steps' }, r.steps.map(s => el('li', { text: s }))) : help('Keine Schritte eingetragen.'),
+          r.steps.length ? el('ol', { class: 'rl-steps' }, r.steps.map(s => el('li', { translate: 'no', text: s }))) : help('Keine Schritte eingetragen.'),
           noteEl)),
       el('div', { class: 'actions' },
         lib.canEdit === false ? null : btn('Bearbeiten', 'btn-soft', () => { edit = { r }; rerender(); }),
@@ -224,7 +226,7 @@ export function recipeLibrary(h) {
     const box = el('div', { class: 'rl-pick-list' });
     const draw = () => { const rs = lib.recipes.filter(r => matches(r, pq, pdiet, ''));
       box.replaceChildren(...(rs.length ? rs.map(r => el('button', { type: 'button', class: 'rl-pick', onclick: () => { pq = ''; pdiet = ''; onPick(r); } },
-        el('span', { class: 'rl-pick-t' }, el('b', { text: r.title }), el('small', { text: DIET[r.diet].ic + ' ' + DIET[r.diet].t + (r.minutes ? ' · ' + r.minutes + ' Min.' : '') + ' · für ' + r.base })),
+        el('span', { class: 'rl-pick-t' }, el('b', { translate: 'no', text: r.title }), el('small', { text: DIET[r.diet].ic + ' ' + DIET[r.diet].t + (r.minutes ? ' · ' + r.minutes + ' Min.' : '') + ' · für ' + r.base })),
         chips(r.allergens, r.maybe, 'ohne Hauptallergene'))) : [help('Nichts gefunden.')])); };
     search.addEventListener('input', () => { pq = search.value; draw(); });
     draw();

@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.68.6 – Dezember 2026
+
+Englische Oberfläche: Eingaben von Menschen werden nicht mehr mitübersetzt.
+
+- **Namen und Texte bleiben, wie sie eingegeben wurden.** Wer die Oberfläche auf Englisch hatte, sah Eingaben mitübersetzt, wenn sie zufällig wie ein Eintrag des Wörterbuchs lauteten (z. B. ein Spiel „Krebstiere“ als „Crustaceans“, ein Raum „Fisch“ als „Fish“). Betroffen waren auf der Pinnwand Titel und Hinweis von Essensabfragen, die Vorschau der Orga-Mitteilung, Spiel- und Raumnamen in Bedienhilfen (Sprachausgabe), die Auswahl der Plätze beim Tisch eröffnen, Spielwünsche, Flohmarkt und Nachrichten, eigene Schnellauswahl-Knöpfe sowie Spielart und Namen in „Spielpartner suchen“. In der Verwaltung: Rezepte (Titel, Kategorie, Zutaten, Schritte), Programm, Mitteilungen, Schnellauswahl, Essensabfragen, Räume und Zimmerarten samt Preisbeispielen.
+- Text der App neben solchen Eingaben wird weiter übersetzt.
+- Nicht geprüft: Texte in E-Mails und Push-Nachrichten sowie einzelne Zeilen der Verwaltung, in denen Zimmerart oder Tarif mit anderen Angaben in einem Satz stehen (Teilnehmendenliste, Zimmerplan-Vorschläge).
+
 ## 0.68.5 – Dezember 2026
 
 Kleinere Fehlerbehebungen nach der Nachprüfung.

@@ -87,14 +87,14 @@ PinnwandModul.registrieren('spiele', ctx => {
     if (!shown.length) { list.append(el('p', 'help', market.items.length ? 'Nichts passt zur Suche.' : 'Noch bietet niemand etwas an.')); return; }
     shown.forEach(i => {
       const mine = ids.has(i.seller.id), it = el('article', 'gm-item' + (i.status === 'sold' ? ' sold' : ''));
-      const h = el('div', 'gm-title'); h.append(el('span', null, i.title));
-      if (i.price) h.append(el('span', 'mk-price', i.price));
+      const h = el('div', 'gm-title'); h.append(noTr(el('span', null, i.title)));
+      if (i.price) h.append(noTr(el('span', 'mk-price', i.price)));
       it.append(h);
       const row = el('div', 'gm-owner');
       row.append(el('span', null, (mine ? 'Dein Angebot' : 'von ' + withNick(i.seller.name, i.seller.nickname))));
       if (i.condition) row.append(el('span', 'badge', i.condition));
       const st = MK_STATUS[i.status] || MK_STATUS.available; row.append(el('span', 'badge ' + (st[0] || 'lend'), st[1]));
-      if (i.note) row.append(el('p', 'gm-note', i.note));
+      if (i.note) row.append(noTr(el('p', 'gm-note', i.note)));
       it.append(row);
       const acts = el('div', 'gm-owner');
       if (mine || ctx.adminKey) {
@@ -167,17 +167,17 @@ PinnwandModul.registrieren('spiele', ctx => {
       const k = cv.me.id + '|' + cv.other.id, open = openDm === k, it = el('article', 'gm-item');
       const head = el('button', 'th-head'); head.type = 'button'; head.setAttribute('aria-expanded', String(open));
       const topic = [...cv.messages].reverse().find(m => m.topic);
-      head.append(el('b', null, withNick(cv.other.name, cv.other.nickname)), (() => { const s = el('small'); s.append(topic ? noTr(el('span', null, topic.topic)) : el('span', null, 'Nachricht')); if (multiDm) s.append(' · ', el('span', null, 'als ' + cv.me.name)); return s; })());
+      head.append(noTr(el('b', null, withNick(cv.other.name, cv.other.nickname))), (() => { const s = el('small'); s.append(topic ? noTr(el('span', null, topic.topic)) : el('span', null, 'Nachricht')); if (multiDm) s.append(' · ', el('span', null, 'als ' + cv.me.name)); return s; })());
       if (cv.unread) head.append(el('span', 'tab-n', String(cv.unread)));
       head.addEventListener('click', async () => {
         openDm = open ? '' : k; renderInbox();
         if (!open && cv.unread) { try { await backend.dmRead(cv.me.id, cv.other.id); cv.unread = 0; await loadInbox(); } catch (_) {} }
       });
       it.append(head);
-      if (!open) { const last = cv.messages[cv.messages.length - 1]; it.append(el('p', 'th-prev', (last.mine ? 'Du: ' : '') + last.text)); }
+      if (!open) { const last = cv.messages[cv.messages.length - 1]; const pv = el('p', 'th-prev'); if (last.mine) pv.append('Du: '); pv.append(noTr(el('span', null, last.text))); it.append(pv); }
       else {
         const bub = el('div', 'bubbles');
-        cv.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : ''), m.text); b.append(el('small', null, (m.topic ? m.topic + ' · ' : '') + fmtWhen(m.atMs))); bub.append(b); });
+        cv.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : '')); b.append(noTr(el('span', null, m.text)), el('small', null, (m.topic ? m.topic + ' · ' : '') + fmtWhen(m.atMs))); bub.append(b); });
         // Thema erst beim Senden nachschlagen: inzwischen kann eine Nachricht mit anderem Thema gekommen sein
         it.append(bub, compose(k, text => {
           const now = dms.find(x => x.me.id + '|' + x.other.id === k) || cv, about = [...now.messages].reverse().find(m => m.topic);
@@ -191,7 +191,7 @@ PinnwandModul.registrieren('spiele', ctx => {
     threads.forEach(t => {
       const k = thKey(t), open = openThread === k, it = el('article', 'gm-item');
       const head = el('button', 'th-head'); head.type = 'button'; head.setAttribute('aria-expanded', String(open));
-      head.append(el('b', null, t.title), (() => { const s = el('small'); s.append(el('span', null, (t.role === 'seller' ? 'Interesse von ' : 'Verkäufer: ') + withNick(t.other.name, t.other.nickname))); if (multi) s.append(' · ', el('span', null, 'als ' + t.me.name)); return s; })());
+      head.append(noTr(el('b', null, t.title)), (() => { const s = el('small'); s.append(el('span', null, t.role === 'seller' ? 'Interesse von ' : 'Verkäufer: '), noTr(el('span', null, withNick(t.other.name, t.other.nickname)))); if (multi) s.append(' · ', el('span', null, 'als ' + t.me.name)); return s; })());
       if (t.status !== 'available') head.append(el('span', 'badge ' + (t.status === 'sold' ? 'sold' : 'reserved'), (t.status === 'sold' ? 'Verkauft' : 'Reserviert') + (t.reservedForThem ? (t.status === 'sold' ? ' an ' : ' für ') + (t.role === 'seller' ? t.other.name : 'dich') : '')));
       if (t.unread) head.append(el('span', 'tab-n', String(t.unread)));
       head.addEventListener('click', async () => {
@@ -199,10 +199,10 @@ PinnwandModul.registrieren('spiele', ctx => {
         if (!open && t.unread) { try { await backend.markRead(t.me.id, t.itemId, t.buyerId); t.unread = 0; await loadInbox(); } catch (_) {} }
       });
       it.append(head);
-      if (!open) { const last = t.messages[t.messages.length - 1]; it.append(el('p', 'th-prev', (last.mine ? 'Du: ' : '') + last.text)); }
+      if (!open) { const last = t.messages[t.messages.length - 1]; const pv = el('p', 'th-prev'); if (last.mine) pv.append('Du: '); pv.append(noTr(el('span', null, last.text))); it.append(pv); }
       else {
         const bub = el('div', 'bubbles');
-        t.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : ''), m.text); b.append(el('small', null, fmtWhen(m.atMs))); bub.append(b); });
+        t.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : '')); b.append(noTr(el('span', null, m.text)), el('small', null, fmtWhen(m.atMs))); bub.append(b); });
         it.append(bub);
         if (t.role === 'seller' && t.status !== 'sold') {
           const acts = el('div', 'gm-owner');
@@ -293,7 +293,7 @@ PinnwandModul.registrieren('spiele', ctx => {
       const it = el('article', 'gm-item gm-group' + (open ? ' open' : ''));
       // Kopf: Titel + Zusammenfassung; antippen = geplante Tische und Mitbringer im Detail
       const head = el('button', 'gm-head'); head.type = 'button'; head.setAttribute('aria-expanded', String(open));
-      const tl = el('span', 'gm-ht'); tl.append(el('b', null, items[0].title));
+      const tl = el('span', 'gm-ht'); tl.append(noTr(el('b', null, items[0].title)));
       // Jeder Teil ein eigenes Stück (übersetzbar), der Name bleibt unübersetzt
       const who = () => { const s = el('span'); s.append(el('span', null, items[0].lendable ? 'von' : 'nur mit'), ' ', noTr(el('span', null, withNick(items[0].name, items[0].nickname)))); return s; };
       const facts = items.length > 1 ? [el('span', null, items.length + '× mitgebracht'), el('span', null, lend ? lend + ' verleihbar' : 'keins verleihbar')]
@@ -344,7 +344,7 @@ PinnwandModul.registrieren('spiele', ctx => {
         const who = el('div', 'gm-who');
         const nm = el('span', 'gm-name'); nm.append(withNick(g.name, g.nickname)); if (g.mine) nm.append(el('span', 'p-tag', 'DU'));
         who.append(nm, el('span', 'badge ' + (g.lendable ? 'lend' : ''), g.lendable ? 'verleihbar' : 'spielt mit'));
-        if (g.note) who.append(el('span', 'gm-note', g.note));
+        if (g.note) who.append(noTr(el('span', 'gm-note', g.note)));
         row.append(who);
         const acts = el('div', 'acts');
         if (g.mine || ctx.adminKey) {
@@ -421,7 +421,7 @@ PinnwandModul.registrieren('spiele', ctx => {
       const n = heat[w.key] || 0, it = el('article', 'gm-item'), top = el('div', 'gm-top');
       const hc = el('span', 'gm-heat' + (n ? ' h' + Math.min(5, n) : '')); hc.setAttribute('role', 'img'); hc.setAttribute('aria-label', plural(n, 'Person will', 'Personen wollen') + ' das spielen');
       hc.append(String(n), el('small', null, n === 1 ? 'will' : 'wollen'));
-      const tl = el('span', 'gm-ht'); tl.append(el('b', null, w.title), el('small', null, 'gewünscht von ' + withNick(w.name, w.nickname)));
+      const tl = el('span', 'gm-ht'); tl.append(noTr(el('b', null, w.title)), el('small', null, 'gewünscht von ' + withNick(w.name, w.nickname)));
       top.append(hc, tl);
       if (myInt && myInt.allowed && !w.mine) {
         const on = myInt.keys.has(w.key), b = el('button', 'gm-want'); b.type = 'button'; b.setAttribute('aria-pressed', String(on));

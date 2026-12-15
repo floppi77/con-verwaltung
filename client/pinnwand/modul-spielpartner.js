@@ -2,7 +2,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('spielpartner', ctx => {
-  const { $, el, btn, toast, SHORT, backend, focusTable, render, free, endOf, confirmDialog, keepFocus } = ctx;
+  const { $, el, btn, toast, SHORT, backend, focusTable, render, free, endOf, confirmDialog, keepFocus, noTr } = ctx;
   const KINDS = ['Strategie', 'Familie', 'Party', 'Koop', 'Kartenspiel', 'Rätsel', 'Rollenspiel', 'Würfelspiel'];
   const DURS = [[0, 'egal'], [60, 'bis 1 Std.'], [120, 'bis 2 Std.'], [180, 'bis 3 Std.'], [300, 'länger']];
   const KEY_HINT = 'cv.' + location.pathname.split('/')[2] + '.seekHintOff';
@@ -78,15 +78,19 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     const r = el('div', 'sk-item'), info = el('div', 'grow');
     const extras = [t.level ? 'Schwierigkeit: ' + t.level : '', t.erklaert ? 'Regeln werden erklärt' : ''].filter(Boolean).join(' · ');
     const n = free(t), places = n === 1 ? '1 Platz frei' : n + ' Plätze frei';
-    info.append(el('b', null, t.spiel), el('small', null, SHORT[t.tag] + ' ' + t.uhrzeit + ' · ' + places), extras ? el('small', null, extras) : '');
+    info.append(noTr(el('b', null, t.spiel)), el('small', null, SHORT[t.tag] + ' ' + t.uhrzeit + ' · ' + places), extras ? el('small', null, extras) : '');
     r.append(info, btn('Ansehen', 'btn-sm', () => { $('seekmodal').close(); focusTable(t.id); }));
     return r;
   }
   function seekerRow(s, myIds){
     const r = el('div', 'sk-item'), info = el('div', 'grow');
     const name = s.nickname || s.name, plus = s.extra ? ' +' + s.extra : '';
-    const bits = [[...s.kinds, s.kindText].filter(Boolean).join(', '), s.level ? 'Schwierigkeit: ' + s.level : '', s.explain ? 'möchte Regeln erklärt bekommen' : ''].filter(Boolean).join(' · ');
-    info.append(el('b', null, name + plus), el('small', null, span(s)), bits ? el('small', null, bits) : '');
+    // Spielarten und Schwierigkeit sind Text der App, die eigene Spielart ist Eingabe der Person: einzeln setzen, damit nur Ersteres übersetzt wird
+    const bits = el('small'), sep = () => { if (bits.childNodes.length) bits.append(' · '); };
+    if (s.kinds.length || s.kindText) { bits.append(s.kinds.join(', ')); if (s.kindText) { if (s.kinds.length) bits.append(', '); bits.append(noTr(el('span', null, s.kindText))); } }
+    if (s.level) { sep(); bits.append('Schwierigkeit: ' + s.level); }
+    if (s.explain) { sep(); bits.append('möchte Regeln erklärt bekommen'); }
+    info.append(noTr(el('b', null, name + plus)), el('small', null, span(s)), bits.childNodes.length ? bits : '');
     const box = el('div', 'sk-btns');
     if (!myIds.has(s.personId)) {
       // Einladen: eigener offener Tisch mit Platz, der in ihre Zeit fällt
@@ -122,7 +126,10 @@ PinnwandModul.registrieren('spielpartner', ctx => {
       own.forEach(s => {
         if (editId === s.id) { kids.push(formEl(s)); return; }
         const sum = el('div', 'sk-item'), info = el('div', 'grow');
-        info.append(el('b', null, (many ? (s.nickname || s.name) + ': ' : '') + span(s)), el('small', null, [[...s.kinds, s.kindText].filter(Boolean).join(', '), s.level, s.explain ? 'mit Regelerklärung' : ''].filter(Boolean).join(' · ')));
+        const sm = el('small'); if (s.kinds.length || s.kindText) { sm.append(s.kinds.join(', ')); if (s.kindText) { if (s.kinds.length) sm.append(', '); sm.append(noTr(el('span', null, s.kindText))); } }
+        [s.level, s.explain ? 'mit Regelerklärung' : ''].filter(Boolean).forEach(x => { if (sm.childNodes.length) sm.append(' · '); sm.append(x); });
+        const ttl = el('b'); if (many) ttl.append(noTr(el('span', null, s.nickname || s.name)), ': '); ttl.append(span(s)); // Zeitangabe bleibt übersetzbar (12-Stunden-Anzeige)
+        info.append(ttl, sm);
         const box = el('div', 'sk-btns');
         box.append(btn('Ändern', 'btn-soft btn-sm', () => { editId = s.id; render$(); }), btn('Beenden', 'btn-ghost btn-sm', async () => {
           try { await backend.endSeek(s.personId, s.id); toast('Suche beendet.'); render$(); render(); } catch (e) { toast(e.message, true); }
