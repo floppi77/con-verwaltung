@@ -65,14 +65,14 @@ PinnwandModul.registrieren('essen', ctx => {
     let diet = null;
     if (p.diets.length) {
       const g = el('div', 'seg'); g.setAttribute('role', 'radiogroup'); g.style.gridTemplateColumns = 'repeat(' + (p.diets.length + 1) + ',1fr)'; // i18n-ok
-      diet = ['normal', ...p.diets].map(d => { const l = el('label'), i = el('input'); i.type = 'radio'; i.name = 'diet-' + p.id; i.value = d; if (d === 'normal') i.checked = true; l.append(i, el('span', null, DIET[d])); g.append(l); return i; });
+      diet = ['normal', ...p.diets].map(d => { const l = el('label'), i = el('input'); i.type = 'radio'; i.name = 'diet-' + p.id; i.value = d; if (d === 'normal') i.checked = true; l.append(i, el('span', null, DIET[d])); g.append(l); return i; }); // i18n-ok: Datenwert
       f.append(el('span', 'lbl', T('Ernährung')), g);
     }
     const note = el('input'); note.type = 'text'; note.maxLength = 120; note.placeholder = T('Hinweis (optional), z. B. Nussallergie'); note.setAttribute('aria-label', T('Hinweis'));
     f.append(note, err);
     async function fill(){
       // Wer neu „Ich esse mit“ wählt: alle noch offenen Mahlzeiten vorab angehakt (abwählen geht)
-      boxes.forEach(b => { b.checked = !b.disabled; }); note.value = ''; if (diet) diet.forEach(d => { d.checked = d.value === 'normal'; });
+      boxes.forEach(b => { b.checked = !b.disabled; }); note.value = ''; if (diet) diet.forEach(d => { d.checked = d.value === 'normal'; }); // i18n-ok: Datenwert
       hadEntry = false; nope.hidden = true;
       if (!who) return;
       try {
@@ -88,7 +88,7 @@ PinnwandModul.registrieren('essen', ctx => {
       err.textContent = ''; save.disabled = true;
       try {
         if (!who) { const name = await getName(); who = backend.myPeople().find(x => nameKey(x.name) === nameKey(name)).id; }
-        const slots = single ? (boxes[0].disabled ? [] : [boxes[0].value]) : boxes.filter(b => b.checked).map(b => b.value), d = diet ? diet.find(x => x.checked).value : 'normal';
+        const slots = single ? (boxes[0].disabled ? [] : [boxes[0].value]) : boxes.filter(b => b.checked).map(b => b.value), d = diet ? diet.find(x => x.checked).value : 'normal'; // i18n-ok: Datenwert
         const cook = {}, order = {};
         extras.forEach(x => { if (x.txt.disabled) return; if (x.mode === 'kochen') cook[x.s.id] = x.on.checked ? x.txt.value.trim() : null; else order[x.s.id] = x.txt.value.trim() || null; });
         await backend.answerMeal(p.id, who, {slots, diet: d, note: note.value.trim(), cook, order});
@@ -100,7 +100,7 @@ PinnwandModul.registrieren('essen', ctx => {
     const nope = btn(T('Ich esse doch nicht mit'), 'btn-ghost btn-sm', async () => {
       err.textContent = ''; nope.disabled = true;
       try {
-        const d = diet ? diet.find(x => x.checked).value : 'normal';
+        const d = diet ? diet.find(x => x.checked).value : 'normal'; // i18n-ok: Datenwert
         await backend.answerMeal(p.id, who, {slots: [], diet: d, note: note.value.trim()});
         mealMine[p.id] = {slots: []}; mealOpen = ''; draft = null; backend.markMealAnswered(p.id, true); mealShow.delete(p.id);
         toast(T('Ausgetragen: Du isst nicht mit.'), false, 4000); ctx.forceRefresh();
@@ -125,7 +125,7 @@ PinnwandModul.registrieren('essen', ctx => {
       const n = r.days.length, what = !r.meals ? T('ohne Essen')
         : r.stay === 'night' ? tf(n === 1 ? 'Übernachtung mit Essen ({*} Nacht)' : 'Übernachtung mit Essen ({*} Nächte)', n)
         : tf('Tagesgast mit Essen ({*})', r.days.map(d => SHORT[d] || d.slice(8, 10) + '.' + d.slice(5, 7) + '.').join(', '));
-      const diet = r.meals && r.diet === 'veg' ? ' ' + T('· vegetarisch') : r.meals && r.diet === 'vegan' ? ' ' + T('· vegan') : '';
+      const diet = r.meals && r.diet === 'veg' ? ' ' + T('· vegetarisch') : r.meals && r.diet === 'vegan' ? ' ' + T('· vegan') : ''; // i18n-ok: Datenwert
       row.append(el('p', null, '🍽️ ' + (reg.length > 1 ? r.name + ' – ' : '') + tf('Laut Anmeldung: {*}', what + diet)));
     });
     done.forEach(p => { const b = btn(T('Meine Auswahl ändern'), 'btn-soft btn-sm', () => {

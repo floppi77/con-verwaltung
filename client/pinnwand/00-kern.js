@@ -11,8 +11,8 @@
   document.querySelectorAll('input.pin-input').forEach(i => { i.type = PIN_TYPE; });
   // Übersetzen beim Zusammenbauen: T('Text') bzw. tf('von {*}', name) (public/i18n.js). Eingaben von Menschen gehen nie hindurch.
   const T = s => window.CV ? window.CV.T(s) : String(s), tf = (t, ...a) => window.CV ? window.CV.tf(t, ...a) : a.reduce((s, v) => s.replace(/\{[*~]\}/, v), t);
-  const WD_LONG = {mo:'Montag',di:'Dienstag',mi:'Mittwoch',do:'Donnerstag',fr:'Freitag',sa:'Samstag',so:'Sonntag'};
-  const WD_SHORT = {mo:'Mo',di:'Di',mi:'Mi',do:'Do',fr:'Fr',sa:'Sa',so:'So'};
+  const WD_LONG = {mo:'Montag',di:'Dienstag',mi:'Mittwoch',do:'Donnerstag',fr:'Freitag',sa:'Samstag',so:'Sonntag'}; // i18n-ok: übersetzt über dayT
+  const WD_SHORT = {mo:'Mo',di:'Di',mi:'Mi',do:'Do',fr:'Fr',sa:'Sa',so:'So'}; // i18n-ok: übersetzt über dayT
   const isDateKey = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k);
   const wdOf = d => ['so','mo','di','mi','do','fr','sa'][new Date(d + 'T12:00:00Z').getUTCDay()];
   // Kommt ein Wochentag in der Con mehrfach vor (Cons bis 14 Tage), steht das Datum dabei.
@@ -25,7 +25,7 @@
   // Räume pflegt die Orga (Server: getEventInfo().rooms). [Wert, Anzeige]; zuletzt bekannte Liste aus dem Browser.
   const KEY_ROOMS = KP + 'rooms';
   const roomPairs = list => list.map(r => [r.name, r.hint ? r.name + ' (' + r.hint + ')' : r.name]);
-  let ROOM_LIST = [{name:'Birmingham',hint:''},{name:'Essen',hint:''},{name:'Kapelle oben',hint:''},{name:'Kapelle unten',hint:''},{name:'Treffpunkt Kapelle',hint:'Raum noch offen'}];
+  let ROOM_LIST = [{name:'Birmingham',hint:''},{name:'Essen',hint:''},{name:'Kapelle oben',hint:''},{name:'Kapelle unten',hint:''},{name:'Treffpunkt Kapelle',hint:'Raum noch offen'}]; // i18n-ok: Vorgabe, bis die Orga-Liste da ist (Eingaben der Orga)
   try { const c = JSON.parse(localStorage.getItem(KEY_ROOMS) || 'null'); if (Array.isArray(c) && c.length) ROOM_LIST = c; } catch (_) {}
   let ROOMS = roomPairs(ROOM_LIST);
   const QUICK = Array.from({length:17}, (_, i) => String(i + 8).padStart(2, '0') + ':00');
@@ -34,7 +34,7 @@
   let APP_URL = '';
   const MAX_NORMAL = 30, MAX_QUIZ = 100;
   const isQuizName = s => /kneipen\s*-?\s*quiz|pub\s*-?\s*quiz/i.test(String(s || ''));
-  const BOTC = 'Blood on the Clocktower';
+  const BOTC = 'Blood on the Clocktower'; // i18n-ok: Name eines Spiels
   const isBotcName = s => /clock\s*-?\s*tower|\bbotc\b/i.test(String(s || ''));
   const hasMitleitung = s => isQuizName(s) || isBotcName(s);
   const ls = {get:k=>{try{return localStorage.getItem(k)}catch(_){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}}};
@@ -71,7 +71,7 @@
   window.PinnwandModul = Object.freeze({
     registrieren(id, factory){
       if (MODS[id] || typeof factory !== 'function') return;
-      try { MODS[id] = factory(CTX) || {}; } catch (e) { console.error('Modul „' + id + '“ konnte nicht starten', e); return; }
+      try { MODS[id] = factory(CTX) || {}; } catch (e) { console.error('Modul „' + id + '“ konnte nicht starten', e); /* i18n-ok: Entwicklerhinweis */ return; }
       (modWaiting[id] || []).splice(0).forEach(fn => { try { fn(MODS[id]); } catch (e) { console.error(e); } });
       if (loaded) { render(); modCall('spiele', 'syncDot'); } // neu zeichnen mit dem Modul (z. B. Essensabfrage, Chat-Knöpfe)
     },
@@ -79,7 +79,7 @@
   if (!adminKey && backend.isAdminSession()) adminKey = 'admin';
   const asError = e => e instanceof Error ? e : new Error(String((e && e.message) || e));
   const call = async (fn, ...args) => {
-    if (!backend[fn]) throw new Error('Unbekannte Aktion: ' + fn);
+    if (!backend[fn]) throw new Error(tf('Unbekannte Aktion: {*}', fn));
     try { return await backend[fn](...args); } catch (e) { throw asError(e); }
   };
 
@@ -108,7 +108,8 @@
   const expanded = new Set();
 
   /* ---------- Helpers ---------- */
-  const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined && txt !== null) n.textContent = txt; return n; };
+  // Alle Elemente der Pinnwand sind „translate=no“: Der Text wurde beim Zusammenbauen schon übersetzt (T()/tf()), der Browser-Übersetzer fasst ihn nicht mehr an.
+  const el = (tag, cls, txt) => { const n = document.createElement(tag); n.setAttribute('translate', 'no'); if (cls) n.className = cls; if (txt !== undefined && txt !== null) n.textContent = txt; return n; };
   const icon = name => { const s = document.createElementNS('http://www.w3.org/2000/svg','svg'); s.setAttribute('class','i'); s.setAttribute('aria-hidden','true'); const u = document.createElementNS('http://www.w3.org/2000/svg','use'); u.setAttribute('href','#i-'+name); s.append(u); return s; };
   const btn = (label, cls, onClick, ic) => { const b = el('button','btn '+cls); b.type = 'button'; if (ic) b.append(icon(ic)); b.append(label); b.addEventListener('click', onClick); return b; };
   const minutesUntil = ms => Math.ceil((Number(ms) - Date.now()) / 60000);
@@ -127,11 +128,11 @@
   const EXTRAS = ['extra', 'extra2', 'extra3'], OFF = { on: false, label: '', required: false };
   let FIELDS = { room: true, spot: false, duration: true, description: true, extra: OFF, extra2: OFF, extra3: OFF };
   /** Wo findet die Partie statt? Raum, Tisch und eigene Felder, z. B. „Saal · Tisch 5 · Sprache Englisch“. */
-  const spotLabel = s => /^\d/.test(s) ? 'Tisch ' + s : s;
+  const spotLabel = s => /^\d/.test(s) ? tf('Tisch {*}', s) : s;
   const whereOf = t => [t.raum ? roomLabel(t.raum) : '', t.tisch ? spotLabel(t.tisch) : '', ...EXTRAS.map(k => t[k] ? ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k] : '')].filter(Boolean).join(' · ');
   /** Wie whereOf, aber als Element: Raum und eigene Felder sind Eingaben der Orga und bleiben unübersetzt (sonst wird ein Raum „Essen“ zu „Food“). */
   /** Titel „Spiel · Dienstag, 21:00 Uhr · Raum“ als Element: Spiel und Raum unübersetzt, Tag und Uhrzeit übersetzt. */
-  const gameWhen = t => { const s = el('span'); s.append(noTr(el('span', null, t.spiel)), ' · ', el('span', null, DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr')); if (whereOf(t)) s.append(' · ', whereEl(t)); return s; };
+  const gameWhen = t => { const s = el('span'); s.append(noTr(el('span', null, t.spiel)), ' · ', el('span', null, tf('{*}, {*} Uhr', DAYS[t.tag], t.uhrzeit))); if (whereOf(t)) s.append(' · ', whereEl(t)); return s; };
   const whereEl = (t, cls) => {
     const s = el('span', cls), parts = [t.raum ? noTr(el('span', null, roomLabel(t.raum))) : null, t.tisch ? (/^\d/.test(t.tisch) ? el('span', null, spotLabel(t.tisch)) : noTr(el('span', null, t.tisch))) : null,
       ...EXTRAS.map(k => t[k] ? noTr(el('span', null, ((FIELDS[k] || OFF).label ? FIELDS[k].label + ' ' : '') + t[k])) : null)].filter(Boolean);
@@ -141,21 +142,21 @@
   function applyFields(f){
     if (f && typeof f === 'object') FIELDS = { ...FIELDS, ...f };
     $('raum-f').hidden = !FIELDS.room; $('tisch-f').hidden = !FIELDS.spot; syncRoomsChip(); $('level-f').hidden = !FIELDS.level; $('explains-f').hidden = !FIELDS.explains; $('beschreibung-f').hidden = !FIELDS.description; syncMulti();
-    EXTRAS.forEach(k => { const x = FIELDS[k] || OFF; $(k + '-f').hidden = !x.on; $(k + '-l').textContent = x.label || 'Feld'; $(k + '-opt').hidden = !!x.required; });
+    EXTRAS.forEach(k => { const x = FIELDS[k] || OFF; $(k + '-f').hidden = !x.on; $(k + '-l').textContent = x.label || T('Feld'); $(k + '-opt').hidden = !!x.required; });
   }
   let conOver = false, eventInfo = null, statsAutoOpened = false;
 
   function rel(ms, endMs){
     const m = minutesUntil(ms);
     if (!Number.isFinite(m)) return {txt:'', cls:''};
-    if (Number(endMs) ? Date.now() >= Number(endMs) : m <= -120) return {txt:'beendet', cls:''};
-    if (m <= 0) return {txt:'läuft seit '+fmtDur(-m), cls:'live'};
-    if (m <= 60) return {txt:'in '+fmtDur(m), cls:'soon'};
-    if (m < 60*24) return {txt:'in '+fmtDur(m), cls:''};
+    if (Number(endMs) ? Date.now() >= Number(endMs) : m <= -120) return {txt:T('beendet'), cls:''};
+    if (m <= 0) return {txt:tf('läuft seit {*}', fmtDur(-m)), cls:'live'};
+    if (m <= 60) return {txt:tf('in {*}', fmtDur(m)), cls:'soon'};
+    if (m < 60*24) return {txt:tf('in {*}', fmtDur(m)), cls:''};
     return {txt:'', cls:''};
   }
   // Spieldauer: 30–300 Min., 300 = „5+ Std.“
-  function durTxt(min){ min = Number(min) || 120; if (min >= 300) return '5+ Std.'; const h = Math.floor(min/60), half = min % 60 ? '½' : ''; return (h ? h + half : half) + ' Std.'; }
+  function durTxt(min){ min = Number(min) || 120; if (min >= 300) return T('5+ Std.'); const h = Math.floor(min/60), half = min % 60 ? '½' : ''; return tf('{*} Std.', h ? h + half : half); }
   const endOf = t => Number(t.endMs) || t.startMs + (Number(t.dauerMin) || 120) * 60000;
   const isOver = t => endOf(t) <= Date.now() ? 1 : 0; // beendete Partien stehen am Ende des Tages unter „Vorbei“
   /* ---------- Zeitkonflikte: echte Zeitspannen (Beginn + Dauer, auch über Mitternacht); Dauerspiele und Essensabfragen zählen nicht ---------- */
@@ -189,9 +190,9 @@
   }
   function clashText(c){
     return [
-      ...c.hard.map(x => 'Zu der Zeit spielst du schon „' + x.spiel + '“ (' + x.uhrzeit + '–' + fmtClock(endOf(x)) + ' Uhr).'),
-      ...c.soft.map(x => 'Du stehst um ' + x.uhrzeit + ' Uhr auf der Warteliste bei „' + x.spiel + '“.'),
-      ...c.meals.map(m => 'Um ' + fmtClock(m.s) + ' Uhr ist ' + m.label + '.'),
+      ...c.hard.map(x => tf('Zu der Zeit spielst du schon „{*}“ ({*}–{*} Uhr).', x.spiel, x.uhrzeit, fmtClock(endOf(x)))),
+      ...c.soft.map(x => tf('Du stehst um {*} Uhr auf der Warteliste bei „{*}“.', x.uhrzeit, x.spiel)),
+      ...c.meals.map(m => tf('Um {*} Uhr ist {*}.', fmtClock(m.s), m.label)),
     ].join('\n');
   }
   /** Inhalte von Menschen (Spielname, Hinweise, Kommentare, Mitteilungen) nie automatisch übersetzen. */
@@ -206,18 +207,17 @@
     const dt = new Date(Number(e.atMs));
     const day = dt.toLocaleDateString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
     const time = dt.toLocaleTimeString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});
-    const when = ' am ' + day + ' um ' + time + ' Uhr';
-    if (e.action === 'nachgerueckt') return e.name + ' ist' + when + ' von der Warteliste nachgerückt.';
-    if (e.action === 'uebernommen') return e.name + ' hat den Eintrag' + when + ' auf das eigene Handy übernommen.';
-    if (e.action === 'warteliste-entfernt') return e.name + ' wurde' + when + ' von ' + e.actor + ' von der Warteliste entfernt.';
-    if (e.action === 'beigetreten') return e.name + ' hat sich' + when + ' eingetragen.';
-    if (e.action === 'abgemeldet') return e.name + ' hat sich' + when + ' abgemeldet.';
-    if (e.action === 'warteliste') return e.name + ' steht seit' + when.replace(' am ', ' ') + ' auf der Warteliste.';
-    if (e.action === 'eroeffnet') return 'Tisch' + when + ' von ' + e.actor + ' eröffnet.';
-    if (e.action === 'bearbeitet') return 'Tisch' + when + ' von ' + e.actor + ' geändert.';
-    if (e.action === 'geschlossen') return 'Anmeldung' + when + ' von ' + e.actor + ' geschlossen.';
-    if (e.action === 'wieder-geoeffnet') return 'Anmeldung' + when + ' von ' + e.actor + ' wieder geöffnet.';
-    return 'Mitspieler ' + e.name + ' wurde' + when + ' von ' + e.actor + ' ' + (e.action === 'entfernt' ? 'entfernt' : 'hinzugefügt') + '.';
+    if (e.action === 'nachgerueckt') return tf('{*} ist am {*} um {*} Uhr von der Warteliste nachgerückt.', e.name, day, time);
+    if (e.action === 'uebernommen') return tf('{*} hat den Eintrag am {*} um {*} Uhr auf das eigene Handy übernommen.', e.name, day, time);
+    if (e.action === 'warteliste-entfernt') return tf('{*} wurde am {*} um {*} Uhr von {*} von der Warteliste entfernt.', e.name, day, time, e.actor);
+    if (e.action === 'beigetreten') return tf('{*} hat sich am {*} um {*} Uhr eingetragen.', e.name, day, time);
+    if (e.action === 'abgemeldet') return tf('{*} hat sich am {*} um {*} Uhr abgemeldet.', e.name, day, time);
+    if (e.action === 'warteliste') return tf('{*} steht seit {*} um {*} Uhr auf der Warteliste.', e.name, day, time);
+    if (e.action === 'eroeffnet') return tf('Tisch am {*} um {*} Uhr von {*} eröffnet.', day, time, e.actor);
+    if (e.action === 'bearbeitet') return tf('Tisch am {*} um {*} Uhr von {*} geändert.', day, time, e.actor);
+    if (e.action === 'geschlossen') return tf('Anmeldung am {*} um {*} Uhr von {*} geschlossen.', day, time, e.actor);
+    if (e.action === 'wieder-geoeffnet') return tf('Anmeldung am {*} um {*} Uhr von {*} wieder geöffnet.', day, time, e.actor);
+    return tf(e.action === 'entfernt' ? 'Mitspieler {*} wurde am {*} um {*} Uhr von {*} entfernt.' : 'Mitspieler {*} wurde am {*} um {*} Uhr von {*} hinzugefügt.', e.name, day, time, e.actor);
   }
 
   function avatarColor(name){
@@ -253,7 +253,7 @@
     return new Promise(resolve => {
       const d = $('confirmmodal'); $('confirm-h').textContent = title; $('confirm-text').textContent = text;
       const yes = $('confirm-yes'), no = $('confirm-no');
-      no.textContent = noLabel || 'Abbrechen'; yes.textContent = okLabel; yes.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+      no.textContent = noLabel || T('Abbrechen'); yes.textContent = okLabel; yes.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
       const done = v => { yes.onclick = no.onclick = null; d.onclose = null; if (d.open) d.close(); resolve(v); };
       yes.onclick = () => done(true); no.onclick = () => done(false); d.onclose = () => done(false);
       d.showModal(); no.focus();
@@ -275,7 +275,7 @@
   async function loadArchive(){
     archiveLoading = true;
     try { archive = await call('listArchive', auth()); }
-    catch (e) { if (archiveMode) toast(e.message, true); }
+    catch (e) { if (archiveMode) toast(T(e.message), true); }
     finally { archiveLoading = false; }
     if (archiveMode) render(); else renderDays();
   }
@@ -286,7 +286,7 @@
       const n = (hits || tables).filter(t => onDay(t, k)).length;
       const b = el('button','day'); b.type = 'button'; b.setAttribute('role','tab'); b.setAttribute('aria-selected', String(!hits && !archiveMode && active === k));
       const name = el('span'); name.append(el('span','long',DAYS[k]), el('span','short',SHORT[k]));
-      b.append(name, el('small', null, !loaded ? '…' : hits ? (n === 1 ? '1 Treffer' : n+' Treffer') : (n === 1 ? '1 Partie' : n+' Partien')));
+      b.append(name, el('small', null, !loaded ? '…' : hits ? (n === 1 ? T('1 Treffer') : tf('{*} Treffer', n)) : (n === 1 ? T('1 Partie') : tf('{*} Partien', n))));
       b.addEventListener('click', () => {
         active = k; userPickedDay = true; archiveMode = false;
         if (allDays()) { query = ''; $('q').value = ''; $('q-clear').hidden = true; setMine(false); }
@@ -295,8 +295,8 @@
       nav.append(b);
     });
     const a = el('button','day arch'); a.type = 'button'; a.setAttribute('role','tab'); a.setAttribute('aria-selected', String(archiveMode));
-    const an = el('span', null, 'Archiv');
-    a.append(an, el('small', null, archive == null ? 'vergangen' : archive.length === 1 ? '1 Partie' : archive.length + ' Partien'));
+    const an = el('span', null, T('Archiv'));
+    a.append(an, el('small', null, archive == null ? T('vergangen') : archive.length === 1 ? T('1 Partie') : tf('{*} Partien', archive.length)));
     a.addEventListener('click', () => {
       archiveMode = true; render(); loadArchive();
       window.scrollTo({top: Math.min(window.scrollY, $('bar').offsetTop), behavior:'smooth'});
@@ -338,26 +338,26 @@
     if (!pushSupported && !isIOS) return;
     if (pushSupported && Notification.permission === 'denied') return;
     const row = el('div', 'nu-row'); row.id = 'push-hint';
-    const b = el('button', 'nu-more'); b.type = 'button'; b.append(icon('star'), 'Benachrichtigen, wenn ich nachrücke oder die Orga etwas mitteilt');
+    const b = el('button', 'nu-more'); b.type = 'button'; b.append(icon('star'), T('Benachrichtigen, wenn ich nachrücke oder die Orga etwas mitteilt'));
     b.addEventListener('click', enablePush);
-    const no = el('button', 'nu-more'); no.type = 'button'; no.append('Nicht jetzt'); no.addEventListener('click', () => { ls.set(KEY_PUSH, 'off'); renderPushHint(); });
+    const no = el('button', 'nu-more'); no.type = 'button'; no.append(T('Nicht jetzt')); no.addEventListener('click', () => { ls.set(KEY_PUSH, 'off'); renderPushHint(); });
     row.append(b, no); const box = $('next-up'); box.hidden = false; box.append(row);
   }
   async function enablePush(){
     if (isIOS && !standalone()) {
-      await confirmDialog('Erst zum Home-Bildschirm hinzufügen', 'Auf dem iPhone gibt es Benachrichtigungen nur in der App auf dem Home-Bildschirm:\n\n1. Unten auf „Teilen“ tippen (Quadrat mit Pfeil).\n2. „Zum Home-Bildschirm“ wählen.\n3. Die Pinnwand über das neue Symbol öffnen, mit Name + PIN anmelden und hier noch einmal tippen.', 'Verstanden', false, 'Schließen');
+      await confirmDialog(T('Erst zum Home-Bildschirm hinzufügen'), T('Auf dem iPhone gibt es Benachrichtigungen nur in der App auf dem Home-Bildschirm:\n\n1. Unten auf „Teilen“ tippen (Quadrat mit Pfeil).\n2. „Zum Home-Bildschirm“ wählen.\n3. Die Pinnwand über das neue Symbol öffnen, mit Name + PIN anmelden und hier noch einmal tippen.'), T('Verstanden'), false, T('Schließen'));
       return;
     }
-    if (!pushSupported) { toast('Dieser Browser kann keine Benachrichtigungen.', true); return; }
+    if (!pushSupported) { toast(T('Dieser Browser kann keine Benachrichtigungen.'), true); return; }
     try {
       const perm = await Notification.requestPermission();
-      if (perm !== 'granted') { toast(perm === 'denied' ? 'Benachrichtigungen sind blockiert – in den Einstellungen des Browsers erlauben.' : 'Keine Benachrichtigungen.', true, 6000); renderPushHint(); return; }
+      if (perm !== 'granted') { toast(T(perm === 'denied' ? 'Benachrichtigungen sind blockiert – in den Einstellungen des Browsers erlauben.' : 'Keine Benachrichtigungen.'), true, 6000); renderPushHint(); return; }
       const reg = await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(await backend.pushKey()) });
-      if (!(await backend.pushSubscribe(sub.toJSON()))) throw new Error('Der Server hat dieses Gerät nicht gespeichert. Bitte mit Name + PIN neu anmelden und noch einmal versuchen.');
+      if (!(await backend.pushSubscribe(sub.toJSON()))) throw new Error(T('Der Server hat dieses Gerät nicht gespeichert. Bitte mit Name + PIN neu anmelden und noch einmal versuchen.'));
       ls.set(KEY_PUSH, 'on'); ls.set(KEY_PUSH + '.who', myNames().map(nameKey).sort().join(','));
-      toast('Benachrichtigungen an – du erfährst sofort, wenn du nachrückst oder die Orga etwas mitteilt.', false, 5000); renderPushHint();
-    } catch (e) { toast('Benachrichtigungen gingen nicht: ' + e.message, true, 6000); }
+      toast(T('Benachrichtigungen an – du erfährst sofort, wenn du nachrückst oder die Orga etwas mitteilt.'), false, 5000); renderPushHint();
+    } catch (e) { toast(tf('Benachrichtigungen gingen nicht: {*}', T(e.message)), true, 6000); }
     if ($('devicemodal').open) renderPushSec();
   }
   /* Einmal aktiv fragen – im passenden Moment (nach dem Anmelden, beim Eintragen, auf der Warteliste). „Nicht jetzt“ fragt nicht wieder;
@@ -368,9 +368,9 @@
     if (!pushSupported && !isIOS) return;
     if (pushSupported && Notification.permission === 'denied') return;
     ls.set(KEY_PUSH + '.asked', '1');
-    const why = waiting ? 'Dann meldet sich dein Handy, sobald du von der Warteliste nachrückst – und wenn die Orga etwas mitteilt.' : 'Dann meldet sich dein Handy, wenn du von einer Warteliste nachrückst oder die Orga etwas mitteilt.';
+    const why = T(waiting ? 'Dann meldet sich dein Handy, sobald du von der Warteliste nachrückst – und wenn die Orga etwas mitteilt.' : 'Dann meldet sich dein Handy, wenn du von einer Warteliste nachrückst oder die Orga etwas mitteilt.');
     const iosTab = isIOS && !standalone();
-    const yes = await confirmDialog('Benachrichtigungen einschalten?', why + (iosTab ? '\n\nAuf dem iPhone geht das nur in der App auf dem Home-Bildschirm.' : '') + '\n\nÄndern kannst du das jederzeit unter „Anmelden & Benachrichtigungen“.', iosTab ? 'Zeig mir, wie' : 'Einschalten', false, 'Nicht jetzt');
+    const yes = await confirmDialog(T('Benachrichtigungen einschalten?'), why + (iosTab ? '\n\n' + T('Auf dem iPhone geht das nur in der App auf dem Home-Bildschirm.') : '') + '\n\n' + T('Ändern kannst du das jederzeit unter „Anmelden & Benachrichtigungen“.'), iosTab ? T('Zeig mir, wie') : T('Einschalten'), false, T('Nicht jetzt'));
     if (yes) enablePush(); else if (!iosTab) { ls.set(KEY_PUSH, 'off'); renderPushHint(); }
   }
   /* ---------- Favoriten: Stern am Spielnamen (= „Will ich spielen“ bzw. Wunschspiel), Modul „Mitgebrachte Spiele“ ---------- */
@@ -387,22 +387,22 @@
   function favStar(title){
     const k = gameKey(title), on = !!(favs && favs.keys.has(k));
     const b = el('button', 'fav-star'); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
-    b.setAttribute('aria-label', (on ? 'Nicht mehr merken: ' : 'Als Favorit merken: ') + title); b.title = on ? 'Favorit – nicht mehr merken' : 'Als Favorit merken';
+    b.setAttribute('aria-label', tf(on ? 'Nicht mehr merken: {*}' : 'Als Favorit merken: {*}', title)); b.title = on ? T('Favorit – nicht mehr merken') : T('Als Favorit merken');
     b.textContent = on ? '★' : '☆';
     b.addEventListener('click', async e => {
       e.stopPropagation();
       if (!favs) await loadFavs(true);
-      if (!favs || !favs.allowed) { toast(favs ? favs.why : 'Bitte zuerst mit Name und PIN anmelden.', true, 8000); return; }
+      if (!favs || !favs.allowed) { toast(favs ? T(favs.why) : T('Bitte zuerst mit Name und PIN anmelden.'), true, 8000); return; }
       b.disabled = true;
       try {
         const r = await backend.setFavorite(favs.personId, title, !on);
         if (r.on) favs.keys.add(k); else favs.keys.delete(k);
         const first = r.on && !ls.get(KP + 'favHint'); if (first) ls.set(KP + 'favHint', '1');
-        if (!r.on) toast('Nicht mehr gemerkt.');
-        else if (first) toast(r.wished ? '⭐ Gemerkt – und als Wunschspiel eingetragen. Benachrichtigungen dazu unter „Anmelden & Benachrichtigungen“.' : '⭐ Gemerkt. Benachrichtigungen dazu unter „Anmelden & Benachrichtigungen“.', false, 8000);
-        else toast(r.wished ? '⭐ Gemerkt – und als Wunschspiel eingetragen.' : '⭐ Gemerkt.');
+        if (!r.on) toast(T('Nicht mehr gemerkt.'));
+        else if (first) toast(T(r.wished ? '⭐ Gemerkt – und als Wunschspiel eingetragen. Benachrichtigungen dazu unter „Anmelden & Benachrichtigungen“.' : '⭐ Gemerkt. Benachrichtigungen dazu unter „Anmelden & Benachrichtigungen“.'), false, 8000);
+        else toast(T(r.wished ? '⭐ Gemerkt – und als Wunschspiel eingetragen.' : '⭐ Gemerkt.'));
         render();
-      } catch (err) { toast(err.message, true, 7000); b.disabled = false; }
+      } catch (err) { toast(T(err.message), true, 7000); b.disabled = false; }
     });
     return b;
   }
@@ -415,20 +415,20 @@
     let p; try { p = await backend.notifyPrefs(); } catch (_) { return; }
     const save = async ch => {
       Object.assign(p, ch);
-      try { await backend.setNotifyPrefs({ favNew: p.favNew, favFree: p.favFree, remindMin: p.remindMin }); toast('Gespeichert.'); }
-      catch (e) { toast(e.message, true); }
+      try { await backend.setNotifyPrefs({ favNew: p.favNew, favFree: p.favFree, remindMin: p.remindMin }); toast(T('Gespeichert.')); }
+      catch (e) { toast(T(e.message), true); }
     };
-    box.append(el('p', 'np-h', 'Außerdem benachrichtigen:'));
+    box.append(el('p', 'np-h', T('Außerdem benachrichtigen:')));
     const chk = (key, label) => {
       const l = el('label', 'np-row'), c = el('input'); c.type = 'checkbox'; c.checked = !!p[key];
       c.addEventListener('change', () => save({ [key]: c.checked })); l.append(c, el('span', null, label)); box.append(l);
     };
-    if (p.favorites) { chk('favNew', 'Neuer Tisch mit einem meiner Favoriten ★'); chk('favFree', 'Platz frei an einem Tisch mit Favorit'); }
+    if (p.favorites) { chk('favNew', T('Neuer Tisch mit einem meiner Favoriten ★')); chk('favFree', T('Platz frei an einem Tisch mit Favorit')); }
     const row = el('label', 'np-row np-sel'), s = el('select');
-    [['0', 'Keine Erinnerung'], ['30', '30 Minuten vor eigenen Partien'], ['60', '60 Minuten vor eigenen Partien']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.append(o); });
+    [['0', T('Keine Erinnerung')], ['30', T('30 Minuten vor eigenen Partien')], ['60', T('60 Minuten vor eigenen Partien')]].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.append(o); });
     s.value = String(p.remindMin || 0); s.addEventListener('change', () => save({ remindMin: Number(s.value) }));
-    row.append(el('span', null, 'Erinnerung'), s); box.append(row);
-    box.append(el('p', 'help', 'Gilt für alle, die auf diesem Gerät angemeldet sind. Nachrücken, Mitteilungen der Orga und Essensabfragen kommen immer.'));
+    row.append(el('span', null, T('Erinnerung')), s); box.append(row);
+    box.append(el('p', 'help', T('Gilt für alle, die auf diesem Gerät angemeldet sind. Nachrücken, Mitteilungen der Orga und Essensabfragen kommen immer.')));
   }
 
   /* Benachrichtigungen im Dialog „Wiedererkennung & PIN“: Zustand, Einschalten, Test, Ausschalten – jederzeit erreichbar */
@@ -436,30 +436,30 @@
     const sec = $('push-sec'), st = $('push-state'), acts = $('push-actions');
     sec.hidden = !myNames().length; if (sec.hidden) return;
     acts.replaceChildren(); const say = t => { st.textContent = t; };
-    if (isIOS && !standalone()) return say('Auf dem iPhone gibt es Benachrichtigungen nur in der App auf dem Home-Bildschirm: unten „Teilen“ › „Zum Home-Bildschirm“. Dann die Pinnwand über das neue Symbol öffnen, mit Name + PIN anmelden und hier einschalten.');
-    if (!pushSupported) return say('Dieser Browser kann keine Benachrichtigungen. Tipp: Pinnwand in Chrome, Firefox, Edge oder (iPhone) als App auf dem Home-Bildschirm öffnen.');
-    if (Notification.permission === 'denied') return say(isIOS ? 'Blockiert. Einschalten in den iPhone-Einstellungen › Mitteilungen › „' + (document.title || 'Pinnwand') + '“ › Mitteilungen erlauben. Danach hier noch einmal öffnen.' : 'Im Browser blockiert. Beim Schloss-Symbol neben der Adresse „Benachrichtigungen“ erlauben, dann hier einschalten.');
+    if (isIOS && !standalone()) return say(T('Auf dem iPhone gibt es Benachrichtigungen nur in der App auf dem Home-Bildschirm: unten „Teilen“ › „Zum Home-Bildschirm“. Dann die Pinnwand über das neue Symbol öffnen, mit Name + PIN anmelden und hier einschalten.'));
+    if (!pushSupported) return say(T('Dieser Browser kann keine Benachrichtigungen. Tipp: Pinnwand in Chrome, Firefox, Edge oder (iPhone) als App auf dem Home-Bildschirm öffnen.'));
+    if (Notification.permission === 'denied') return say(isIOS ? tf('Blockiert. Einschalten in den iPhone-Einstellungen › Mitteilungen › „{*}“ › Mitteilungen erlauben. Danach hier noch einmal öffnen.', document.title || T('Pinnwand')) : T('Im Browser blockiert. Beim Schloss-Symbol neben der Adresse „Benachrichtigungen“ erlauben, dann hier einschalten.'));
     let sub = null; try { sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); } catch (_) {}
     const on = sub && Notification.permission === 'granted';
     const b = (t, cls, fn) => { const x = el('button', 'btn btn-sm ' + cls, t); x.type = 'button'; x.addEventListener('click', () => fn(x)); acts.append(x); return x; };
-    if (!on) { say('Aus. Einschalten, um zu erfahren, wenn du nachrückst oder die Orga etwas mitteilt.'); b('Einschalten', 'btn-primary', () => enablePush()); renderPushPrefs(false); return; }
-    say('An auf diesem Gerät.'); renderPushPrefs(true);
-    b('Test senden', 'btn-soft', async x => {
+    if (!on) { say(T('Aus. Einschalten, um zu erfahren, wenn du nachrückst oder die Orga etwas mitteilt.')); b(T('Einschalten'), 'btn-primary', () => enablePush()); renderPushPrefs(false); return; }
+    say(T('An auf diesem Gerät.')); renderPushPrefs(true);
+    b(T('Test senden'), 'btn-soft', async x => {
       x.disabled = true;
       try {
         let r = await backend.pushTest(sub.endpoint);
         if (!r.registered) { // Gerät dem Server (neu) bekannt machen, dann gleich noch einmal
-          if (!(await backend.pushSubscribe(sub.toJSON()))) throw new Error('Der Server kennt dieses Gerät nicht. Bitte mit Name + PIN neu anmelden.');
-          ls.set(KEY_PUSH, 'on'); say('Dieses Gerät war beim Server nicht angemeldet – jetzt ist es das. In 20 Sekunden noch einmal testen.'); return;
+          if (!(await backend.pushSubscribe(sub.toJSON()))) throw new Error(T('Der Server kennt dieses Gerät nicht. Bitte mit Name + PIN neu anmelden.'));
+          ls.set(KEY_PUSH, 'on'); say(T('Dieses Gerät war beim Server nicht angemeldet – jetzt ist es das. In 20 Sekunden noch einmal testen.')); return;
         }
-        if (r.ok) { say('Test gesendet – die Benachrichtigung sollte gleich erscheinen. Kommt nichts: Fokus/„Nicht stören“ prüfen' + (isIOS ? ' und in den iPhone-Einstellungen › Mitteilungen die Pinnwand-App.' : ' und die Benachrichtigungen des Systems für den Browser.')); }
-        else say('Der Push-Dienst (' + r.service + ') hat abgelehnt: ' + r.status + (r.detail ? ' – ' + r.detail : '') + '. Bitte „Ausschalten“ und neu einschalten; hilft das nicht, der Orga diese Meldung schicken.');
-      } catch (e) { say(e.message); }
+        if (r.ok) { say(tf('Test gesendet – die Benachrichtigung sollte gleich erscheinen. Kommt nichts: Fokus/„Nicht stören“ prüfen{*}', T(isIOS ? ' und in den iPhone-Einstellungen › Mitteilungen die Pinnwand-App.' : ' und die Benachrichtigungen des Systems für den Browser.'))); }
+        else say(tf('Der Push-Dienst ({*}) hat abgelehnt: {*}{*}. Bitte „Ausschalten“ und neu einschalten; hilft das nicht, der Orga diese Meldung schicken.', r.service, r.status, r.detail ? ' – ' + r.detail : ''));
+      } catch (e) { say(T(e.message)); }
       finally { x.disabled = false; }
     });
-    b('Ausschalten', 'btn-ghost', async () => {
+    b(T('Ausschalten'), 'btn-ghost', async () => {
       try { await backend.pushUnsubscribe(sub.endpoint); await sub.unsubscribe(); } catch (_) {}
-      ls.set(KEY_PUSH, 'off'); renderPushHint(); renderPushSec(); toast('Benachrichtigungen auf diesem Gerät aus.');
+      ls.set(KEY_PUSH, 'off'); renderPushHint(); renderPushSec(); toast(T('Benachrichtigungen auf diesem Gerät aus.'));
     });
   }
   // Neue Person auf diesem Gerät angemeldet: auch für sie das Abo hinterlegen (nur wenn sich die Personen geändert haben)
@@ -473,7 +473,7 @@
     const n = backend.marketUnread(), box = $('next-up'), old = $('msg-hint'); if (old) old.remove();
     if (!n || !loaded) return;
     const row = el('div', 'nu-row'); row.id = 'msg-hint';
-    const b = el('button', 'nu-more'); b.type = 'button'; b.append(icon('chat'), (n === 1 ? '1 neue Nachricht' : n + ' neue Nachrichten'));
+    const b = el('button', 'nu-more'); b.type = 'button'; b.append(icon('chat'), (n === 1 ? T('1 neue Nachricht') : tf('{*} neue Nachrichten', n)));
     b.addEventListener('click', () => modCall('spiele', 'openGames', 'inbox')); row.append(b);
     box.hidden = false; box.prepend(row);
   }
@@ -483,12 +483,12 @@
     const waiting = tables.filter(t => (t.warteliste || []).some(p => p.me));
     if (loaded && !conOver && !anyMine() && !myNames().length && !adminKey) {
       box.hidden = false; const row = el('div', 'nu-row'), b = el('button', 'nu-more'); b.type = 'button';
-      b.append(icon('leave'), 'Schon dabei? Anmelden'); b.title = modOn('konten') ? 'Mit Benutzername oder Name + PIN' : 'Mit Name + PIN'; b.addEventListener('click', () => openDevice());
+      b.append(icon('leave'), T('Schon dabei? Anmelden')); b.title = modOn('konten') ? T('Mit Benutzername oder Name + PIN') : T('Mit Name + PIN'); b.addEventListener('click', () => openDevice());
       row.append(b); box.replaceChildren(row); return;
     }
     // Erkannt (Einträge gehören diesem Gerät): klein „Angemeldet als …“ – Antippen öffnet Wiedererkennung & PIN.
     const who = loaded && !conOver ? myNames() : [];
-    const whoRow = () => { const w = el('button', 'nu-who'); w.type = 'button'; w.append(icon('seat'), 'Angemeldet als: ', el('b', null, who.join(', '))); w.setAttribute('aria-label', 'Angemeldet als ' + who.join(', ') + '. PIN und Benachrichtigungen öffnen'); w.addEventListener('click', () => openDevice()); return w; };
+    const whoRow = () => { const w = el('button', 'nu-who'); w.type = 'button'; w.append(icon('seat'), T('Angemeldet als: '), el('b', null, who.join(', '))); w.setAttribute('aria-label', tf('Angemeldet als {*}. PIN und Benachrichtigungen öffnen', who.join(', '))); w.addEventListener('click', () => openDevice()); return w; };
     if (!loaded || conOver || (!mine.length && !waiting.length)) {
       if (who.length) { box.hidden = false; box.replaceChildren(whoRow()); } else { box.hidden = true; box.replaceChildren(); }
       return;
@@ -500,23 +500,23 @@
       const b = el('button', 'nu' + (m <= 0 ? ' live' : m <= 15 ? ' soon' : '')); b.type = 'button';
       const ic = el('span', 'nu-ic'); ic.append(icon(m <= 0 ? 'star' : 'clock'));
       const txt = el('span', 'nu-txt');
-      const when = m <= 0 ? 'läuft seit ' + fmtDur(-m) : m < 12*60 ? 'in ' + fmtDur(m) : '';
-      const kind = m <= 0 ? 'Läuft gerade' : m <= 15 ? 'Gleich geht’s los' : playing ? 'Deine nächste Partie' : 'Dein nächster Tisch';
+      const when = m <= 0 ? tf('läuft seit {*}', fmtDur(-m)) : m < 12*60 ? tf('in {*}', fmtDur(m)) : '';
+      const kind = m <= 0 ? T('Läuft gerade') : m <= 15 ? T('Gleich geht’s los') : playing ? T('Deine nächste Partie') : T('Dein nächster Tisch');
       txt.append(el('span', 'nu-k', kind),
-        noTr(el('span', 'nu-t', t.spiel)), (() => { const s = el('span', 'nu-s', DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr'); if (whereOf(t)) s.append(' · ', whereEl(t)); if (when) s.append(' · ', el('span', null, when)); return s; })());
+        noTr(el('span', 'nu-t', t.spiel)), (() => { const s = el('span', 'nu-s', tf('{*}, {*} Uhr', DAYS[t.tag], t.uhrzeit)); if (whereOf(t)) s.append(' · ', whereEl(t)); if (when) s.append(' · ', el('span', null, when)); return s; })());
       const go = icon('chev'); go.setAttribute('class', 'i nu-go');
-      b.append(ic, txt, go); b.setAttribute('aria-label', kind + ': ' + t.spiel + '. Zur Partie springen'); // übersetzbar: Art fest, Spiel bleibt
+      b.append(ic, txt, go); b.setAttribute('aria-label', tf('{*}: {*}. Zur Partie springen', kind, t.spiel)); // übersetzbar: Art fest, Spiel bleibt
       b.addEventListener('click', () => focusTable(t.id));
       box.append(b);
     }
-    if (pinMissing.length) { const pr = el('div', 'nu-row'), pb = el('button', 'nu-more'); pb.type = 'button'; pb.append(icon('lock'), 'PIN festlegen für ' + pinMissing.join(', ')); pb.addEventListener('click', () => openDevice()); pr.append(pb); box.append(pr); }
+    if (pinMissing.length) { const pr = el('div', 'nu-row'), pb = el('button', 'nu-more'); pb.type = 'button'; pb.append(icon('lock'), tf('PIN festlegen für {*}', pinMissing.join(', '))); pb.addEventListener('click', () => openDevice()); pr.append(pb); box.append(pr); }
     const nextCal = mine.length && minutesUntil(mine[0].startMs) > 15 && !readJson(KEY_CAL, {})[mine[0].id] && !calSubCovers(mine[0]) ? mine[0] : null;
     if (waiting.length || nextCal) {
       const row = el('div', 'nu-row');
-      if (nextCal) { const cb = el('button', 'nu-more'); cb.type = 'button'; cb.append(icon('cal'), 'In den Kalender'); cb.addEventListener('click', () => openCal(nextCal)); row.append(cb); }
+      if (nextCal) { const cb = el('button', 'nu-more'); cb.type = 'button'; cb.append(icon('cal'), T('In den Kalender')); cb.addEventListener('click', () => openCal(nextCal)); row.append(cb); }
       waiting.forEach(t => {
         const pos = t.warteliste.findIndex(p => p.me) + 1, w = el('button', 'nu-wait'); w.type = 'button';
-        w.append(el('span', 'badge wait', 'Warteliste ' + pos + '.'), el('span', null, t.spiel + ' · ' + SHORT[t.tag] + ' ' + t.uhrzeit));
+        w.append(el('span', 'badge wait', tf('Warteliste {*}.', pos)), el('span', null, t.spiel + ' · ' + T(SHORT[t.tag] + ' ' + t.uhrzeit)));
         w.addEventListener('click', () => focusTable(t.id)); row.append(w);
       });
       box.append(row);
@@ -526,7 +526,7 @@
   /* ---------- Zu einer Partie springen (Teilen-Link, „Nächste Partie“) ---------- */
   function focusTable(id){
     const t = tables.find(x => x.id === id);
-    if (!t) { toast('Diese Partie ist nicht mehr auf der Pinnwand – vorbei oder gelöscht.', true); return; }
+    if (!t) { toast(T('Diese Partie ist nicht mehr auf der Pinnwand – vorbei oder gelöscht.'), true); return; }
     query = ''; $('q').value = ''; $('q-clear').hidden = true; filterFree = false; $('f-free').setAttribute('aria-pressed', 'false'); setMine(false);
     active = t.tag; userPickedDay = true; setCardOpen(id, true); render();
     const c = document.querySelector('.card[data-id="' + CSS.escape(id) + '"]');
@@ -573,17 +573,17 @@
     const link = shareUrl(t);
     const google = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(t.spiel + ' (' + conName + ')') +
       '&dates=' + gDate(t.startMs) + '/' + gDate(endOf(t)) + '&location=' + encodeURIComponent(whereOf(t)) +
-      '&details=' + encodeURIComponent('Spieltisch: ' + conName + (APP_URL || !live ? '\nZur Partie: ' + link : ''));
+      '&details=' + encodeURIComponent(tf('Spieltisch: {*}', conName) + (APP_URL || !live ? '\n' + tf('Zur Partie: {*}', link) : ''));
     const opt = (href, ic, title, sub, download) => {
       const a = el('a', 'cal-opt'); a.href = href; a.target = '_blank'; a.rel = 'noopener';
       if (download) a.setAttribute('download', 'partie.ics');
       const tx = el('span'); tx.append(title, el('small', null, sub)); a.append(icon(ic), tx);
-      a.addEventListener('click', () => { markCal(t); setTimeout(() => { if ($('calmodal').open) $('calmodal').close(); render(); toast('Kalender wird geöffnet …'); }, 300); });
+      a.addEventListener('click', () => { markCal(t); setTimeout(() => { if ($('calmodal').open) $('calmodal').close(); render(); toast(T('Kalender wird geöffnet …')); }, 300); });
       return a;
     };
-    const ics = opt(backend.icsUrl(t.id), 'cal', isApple ? 'iPhone / Apple-Kalender' : 'Kalender-Datei (.ics)',
-      isApple ? 'Mit Erinnerung 15 Min. vorher' : 'Samsung, Outlook, Apple … · mit Erinnerung 15 Min. vorher', true);
-    const g = opt(google, 'cal', 'Google Kalender', 'Erinnerung nach deinen Google-Einstellungen');
+    const ics = opt(backend.icsUrl(t.id), 'cal', isApple ? T('iPhone / Apple-Kalender') : T('Kalender-Datei (.ics)'),
+      isApple ? T('Mit Erinnerung 15 Min. vorher') : T('Samsung, Outlook, Apple … · mit Erinnerung 15 Min. vorher'), true);
+    const g = opt(google, 'cal', T('Google Kalender'), T('Erinnerung nach deinen Google-Einstellungen'));
     const list = isApple ? [ics, g] : [g, ics]; list[0].classList.add('first');
     $('cal-opts').replaceChildren(...list);
     $('calmodal').showModal();
@@ -598,7 +598,7 @@
       if (m > 15 || m < -5 || done.includes(t.id)) return;
       done.push(t.id);
       // Spiel und Raum unübersetzt, nur „In 10 Min.“/„Jetzt“ übersetzt
-      const msg = el('span'); msg.append(el('span', null, m > 0 ? '⏰ In ' + m + ' Min.:' : '⏰ Jetzt:'), ' ', noTr(el('span', null, t.spiel)));
+      const msg = el('span'); msg.append(el('span', null, m > 0 ? tf('⏰ In {*} Min.:', m) : T('⏰ Jetzt:')), ' ', noTr(el('span', null, t.spiel)));
       if (whereOf(t)) msg.append(' · ', whereEl(t));
       toast(msg, false, 12000);
       try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([200, 100, 200]); } catch (_) {}
@@ -608,7 +608,7 @@
   // Partie verlegt, nachdem sie im Kalender gelandet ist: einmal deutlich melden.
   function checkCalChanges(){
     const c = readJson(KEY_CAL, {});
-    tables.forEach(t => { const e = c[t.id]; if (e && calChanged(t) && !e.n && !calSubCovers(t)) { e.n = 1; toast('📅 „' + t.spiel + '“ wurde verlegt – bitte Kalendereintrag aktualisieren.', true, 9000); } });
+    tables.forEach(t => { const e = c[t.id]; if (e && calChanged(t) && !e.n && !calSubCovers(t)) { e.n = 1; toast(tf('📅 „{*}“ wurde verlegt – bitte Kalendereintrag aktualisieren.', t.spiel), true, 9000); } });
     ls.set(KEY_CAL, JSON.stringify(c));
   }
 
@@ -616,15 +616,15 @@
   const shareUrl = t => location.origin + '/c/' + SLUG + '?t=' + encodeURIComponent(t.id);
   async function shareTable(t){
     if (live && !APP_URL) { try { APP_URL = await call('getAppUrl'); } catch (_) {} }
-    if (live && !APP_URL) { toast('Link gerade nicht verfügbar. Bitte gleich noch einmal versuchen.', true); return; }
+    if (live && !APP_URL) { toast(T('Link gerade nicht verfügbar. Bitte gleich noch einmal versuchen.'), true); return; }
     const f = free(t), url = shareUrl(t); // nie den persönlichen Link (k=) teilen
-    const text = t.spiel + ' – ' + DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr' + (whereOf(t) ? ' · ' + whereOf(t) : '') + (t.status === 'offen' && f > 0 ? ' · noch ' + (f === 1 ? '1 Platz' : f + ' Plätze') + ' frei' : '');
+    const text = t.spiel + ' – ' + tf('{*}, {*} Uhr', DAYS[t.tag], t.uhrzeit) + (whereOf(t) ? ' · ' + whereOf(t) : '') + (t.status === 'offen' && f > 0 ? ' · ' + (f === 1 ? T('noch 1 Platz frei') : tf('noch {*} Plätze frei', f)) : '');
     if (navigator.share) {
       try { await navigator.share({title: t.spiel, text, url}); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
     const ok = await copyText(text + '\n' + url);
-    toast(ok ? 'Link kopiert – z. B. in WhatsApp einfügen' : 'Kopieren nicht möglich', !ok);
+    toast(ok ? T('Link kopiert – z. B. in WhatsApp einfügen') : T('Kopieren nicht möglich'), !ok);
   }
 
   /**
@@ -664,9 +664,9 @@
     const filtered = data.length !== dayAll.length;
     $('counts').replaceChildren();
     const c = $('counts');
-    if (all) { c.append(el('b', null, data.length), (searching() ? ' Treffer' : data.length === 1 ? ' eigene Partie' : ' eigene Partien') + ' an allen Tagen'); }
+    if (all) { c.append(el('b', null, data.length), T(searching() ? ' Treffer' : data.length === 1 ? ' eigene Partie' : ' eigene Partien') + T(' an allen Tagen')); }
     else if (filtered) { c.append(el('b', null, data.length), ' von '+dayAll.length+' Partien'); }
-    else { c.append(el('b', null, dayAll.length), dayAll.length === 1 ? ' Partie' : ' Partien', ' · ', el('b', null, seats), seats === 1 ? ' freier Platz' : ' freie Plätze'); }
+    else { c.append(el('b', null, dayAll.length), T(dayAll.length === 1 ? ' Partie' : ' Partien'), ' · ', el('b', null, seats), T(seats === 1 ? ' freier Platz' : ' freie Plätze')); }
 
     if (lunch && !all && active === lunch.tag) list.append(lunchCard(lunch)); // angepinnt, unabhängig von Filtern
     // Essensabfrage: einmal zeigen, bis jemand von diesem Gerät abgeschickt hat (danach über „Essen: meine Auswahl“)
@@ -688,10 +688,10 @@
       if (!pastShown && isOver(items[0])) {
         pastShown = true;
         const n = data.filter(isOver).length;
-        list.append(el('div', 'past-h', n === 1 ? 'Vorbei · 1 Partie' : 'Vorbei · ' + n + ' Partien'));
+        list.append(el('div', 'past-h', n === 1 ? T('Vorbei · 1 Partie') : tf('Vorbei · {*} Partien', n)));
       }
       const g = el('section', t0Multi(items) ? 'group multi' : 'group'), t0 = items[0];
-      const h = el('h2','group-h'); h.append(el('span','t', t0.dauer ? 'Über mehrere Tage' : (all ? DAYS[t0.tag]+', ' : '')+'ab '+hourOf(t0)+' Uhr'));
+      const h = el('h2','group-h'); h.append(el('span','t', t0.dauer ? T('Über mehrere Tage') : (all ? DAYS[t0.tag]+', ' : '')+tf('ab {*} Uhr', hourOf(t0))));
       const end = Math.max(...items.map(endOf)); // Gruppe gilt als beendet, wenn alle ihre Partien vorbei sind
       const r = rel(items[0].startMs, end); const rs = el('span','rel '+r.cls, r.txt); rs.dataset.ms = items[0].startMs; rs.dataset.end = end; h.append(rs);
       const grid = el('div','cards'); items.forEach(t => grid.append(card(t)));
@@ -709,7 +709,7 @@
       $('prog-h').replaceChildren(noTr(el('span', null, p.title)));
       const body = $('prog-b'); body.replaceChildren();
       const w = el('p'); w.append(el('span', null, DAYS[p.day]), ', ' + fmtDate(p.day) + ' · ' + (p.point ? hm(p.startMs) : hm(p.startMs) + '–' + hm(p.endMs))); body.append(w);
-      if (p.room) { const r = el('p'); r.append('Ort: ', noTr(el('span', null, p.room))); body.append(r); }
+      if (p.room) { const r = el('p'); r.append(T('Ort: '), noTr(el('span', null, p.room))); body.append(r); }
       if (p.note) body.append(noTr(el('p', null, p.note)));
       $('prog-close').onclick = () => $('progmodal').close();
       $('progmodal').showModal();
@@ -723,19 +723,19 @@
 
   function renderArchive(list){
     const c = $('counts'); c.replaceChildren();
-    if (archive == null) { list.append(skeleton()); c.textContent = 'Archiv wird geladen …'; return; }
+    if (archive == null) { list.append(skeleton()); c.textContent = T('Archiv wird geladen …'); return; }
     const data = visibleTables();
-    c.append(el('b', null, data.length), (data.length === 1 ? ' vergangene Partie' : ' vergangene Partien') + (data.length !== archive.length ? ' von ' + archive.length : '') + ' · neueste zuerst');
+    c.append(el('b', null, data.length), T(data.length === 1 ? ' vergangene Partie' : ' vergangene Partien') + (data.length !== archive.length ? ' ' + tf('von {*}', archive.length) : '') + ' ' + T('· neueste zuerst'));
     if (!data.length) {
-      const e = el('div','empty'); e.append(el('div','big','🗂️'), el('h2', null, archive.length ? 'Keine passenden Partien im Archiv' : 'Noch nichts im Archiv'),
-        el('p', null, archive.length ? 'Probier eine andere Suche oder entferne die Filter.' : 'Eine Partie kommt eine Stunde nach ihrem geplanten Ende hierher.'));
+      const e = el('div','empty'); e.append(el('div','big','🗂️'), el('h2', null, archive.length ? T('Keine passenden Partien im Archiv') : T('Noch nichts im Archiv')),
+        el('p', null, archive.length ? T('Probier eine andere Suche oder entferne die Filter.') : T('Eine Partie kommt eine Stunde nach ihrem geplanten Ende hierher.')));
       list.append(e); return;
     }
     const groups = new Map();
     data.forEach(t => { const k = t.tag + ' ' + hourOf(t); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); });
     groups.forEach(items => {
       const g = el('section','group'), t0 = items[0];
-      const h = el('h2','group-h'); h.append(el('span','t', DAYS[t0.tag] + ', ' + hourOf(t0) + ' Uhr'));
+      const h = el('h2','group-h'); h.append(el('span','t', tf('{*}, {*} Uhr', DAYS[t0.tag], hourOf(t0))));
       const grid = el('div','cards'); items.forEach(t => grid.append(card(t)));
       g.append(h, grid); list.append(g);
     });
@@ -755,11 +755,11 @@
     const e = el('div','empty');
     if (hasOthers) {
       const noOwn = filterMine && !filterFree && !searching(); // mit „Freie Plätze“ gibt es eigene Partien, nur keine mit freiem Platz
-      e.append(el('div','big','🔍'), el('h2', null, noOwn ? 'Noch keine eigenen Partien' : 'Keine passenden Partien'), el('p', null, noOwn ? 'Eröffne einen Tisch oder melde dich irgendwo an – dann erscheint es hier.' : searching() ? 'Gesucht wurde an allen Tagen. Probier einen anderen Begriff oder entferne die Filter.' : 'Probier eine andere Suche oder entferne die Filter.'));
-      e.append(btn('Filter zurücksetzen','btn-soft', resetFilters));
+      e.append(el('div','big','🔍'), el('h2', null, noOwn ? T('Noch keine eigenen Partien') : T('Keine passenden Partien')), el('p', null, noOwn ? T('Eröffne einen Tisch oder melde dich irgendwo an – dann erscheint es hier.') : searching() ? T('Gesucht wurde an allen Tagen. Probier einen anderen Begriff oder entferne die Filter.') : T('Probier eine andere Suche oder entferne die Filter.')));
+      e.append(btn(T('Filter zurücksetzen'),'btn-soft', resetFilters));
     } else {
-      e.append(el('div','big','🎲'), el('h2', null, 'Noch nichts geplant am '+DAYS[active]), el('p', null, 'Eröffne den ersten Spieltisch, dann können sich andere dazusetzen.'));
-      e.append(btn('Tisch eröffnen','btn-primary', openNew, 'plus'));
+      e.append(el('div','big','🎲'), el('h2', null, tf('Noch nichts geplant am {*}', DAYS[active])), el('p', null, T('Eröffne den ersten Spieltisch, dann können sich andere dazusetzen.')));
+      e.append(btn(T('Tisch eröffnen'),'btn-primary', openNew, 'plus'));
     }
     return e;
   }
@@ -781,7 +781,7 @@
     const wrap = el('div','note-wrap'), open = notesOpen.has(t.id);
     // Eingeklappt wird der Text innen (sonst schaut die nächste Zeile durchs Innenpolster)
     n.replaceChildren(el('div', open ? null : 'clamped', t.beschreibung));
-    const b = el('button','note-more', open ? 'Weniger zeigen' : 'Ganzen Text zeigen'); b.type = 'button'; b.setAttribute('aria-expanded', String(open));
+    const b = el('button','note-more', open ? T('Weniger zeigen') : T('Ganzen Text zeigen')); b.type = 'button'; b.setAttribute('aria-expanded', String(open));
     b.addEventListener('click', e => { e.stopPropagation(); open ? notesOpen.delete(t.id) : notesOpen.add(t.id); const x = noteEl(t); wrap.replaceWith(x); x.querySelector('.note-more').focus(); });
     wrap.append(n, b); return wrap;
   }
@@ -791,34 +791,34 @@
     const arch = !!t.archiv, ended = arch || Date.now() >= endOf(t);
     const wl = t.warteliste || [], waitPos = wl.findIndex(p => p.me) + 1;
     const c = el('article','card'+(me || t.own || waitPos ? ' mine' : '')+(arch ? ' archived' : (closed || (f === 0 && !me && !waitPos)) ? ' dim' : '')); c.dataset.id = t.id;
-    const sh = el('button', 'share'); if (arch) sh.hidden = true; sh.type = 'button'; sh.title = 'Partie teilen'; sh.setAttribute('aria-label', 'Partie „' + t.spiel + '“ teilen'); sh.append(icon('share'), 'Teilen');
+    const sh = el('button', 'share'); if (arch) sh.hidden = true; sh.type = 'button'; sh.title = T('Partie teilen'); sh.setAttribute('aria-label', tf('Partie „{*}“ teilen', t.spiel)); sh.append(icon('share'), T('Teilen'));
     sh.addEventListener('click', () => shareTable(t)); c.append(sh);
 
     const top = el('div','card-top');
-    if (me) { const b = el('span','badge me'); b.append(icon('check'), 'Du bist dabei'); b.querySelector('svg').style.cssText='width:13px;height:13px'; top.append(b); }
-    if (arch) { top.append(el('span','badge done', 'Gespielt' + (t.anzahl ? ' · ' + t.anzahl + (t.anzahl === 1 ? ' Person' : ' Personen') : ''))); }
-    else if (ended) top.append(el('span','badge done','Beendet'));
-    else if (closed) top.append(el('span','badge closed','Anmeldung geschlossen'));
-    else if (m <= 0) top.append(el('span','badge live','Läuft'));
-    else if (f === 0) top.append(el('span','badge full','Voll'));
-    else if (m <= 60) top.append(el('span','badge soon','Startet bald'));
-    if (!closed && !ended && f > 0) top.append(el('span','badge open', f === 1 ? '1 Platz frei' : f+' Plätze frei'));
-    if (waitPos && !arch) top.append(el('span','badge wait','Warteliste · Platz ' + waitPos));
-    if (t.own && !me) top.append(el('span','badge','Dein Tisch'));
-    if (isQuizName(t.spiel)) top.append(el('span','badge quiz','🍻 Quiz'));
-    if (isBotcName(t.spiel)) top.append(el('span','badge botc','🩸 Clocktower'));
+    if (me) { const b = el('span','badge me'); b.append(icon('check'), T('Du bist dabei')); b.querySelector('svg').style.cssText='width:13px;height:13px'; top.append(b); }
+    if (arch) { top.append(el('span','badge done', T('Gespielt') + (t.anzahl ? ' · ' + pluralT(t.anzahl, 'Person', 'Personen') : ''))); }
+    else if (ended) top.append(el('span','badge done',T('Beendet')));
+    else if (closed) top.append(el('span','badge closed',T('Anmeldung geschlossen')));
+    else if (m <= 0) top.append(el('span','badge live',T('Läuft')));
+    else if (f === 0) top.append(el('span','badge full',T('Voll')));
+    else if (m <= 60) top.append(el('span','badge soon',T('Startet bald')));
+    if (!closed && !ended && f > 0) top.append(el('span','badge open', f === 1 ? T('1 Platz frei') : tf('{*} Plätze frei', f)));
+    if (waitPos && !arch) top.append(el('span','badge wait', tf('Warteliste · Platz {*}', waitPos)));
+    if (t.own && !me) top.append(el('span','badge',T('Dein Tisch')));
+    if (isQuizName(t.spiel)) top.append(el('span','badge quiz',T('🍻 Quiz')));
+    if (isBotcName(t.spiel)) top.append(el('span','badge botc',T('🩸 Clocktower')));
 
     const title = el('div', 'game-row'); title.append(noTr(el('h3','game', t.spiel)));
     if (!arch && favsOn()) title.append(favStar(t.spiel));
     const meta = el('div','meta');
     // Startzeit hervorgehoben (Farbschema, fett), Dauer normal dahinter
     const s1 = el('span', 'start');
-    if (t.dauer) s1.append(icon('clock'), el('b', 'when', SHORT[t.tag] + ' ' + t.uhrzeit + ' – ' + (SHORT[t.bisTag] || '') + ' ' + t.bisUhrzeit + ' Uhr'));
-    else s1.append(icon('clock'), el('b', 'when', (allDays() || arch ? SHORT[t.tag]+', ' : '')+t.uhrzeit+' Uhr'), FIELDS.duration ? ' · ca. ' + durTxt(t.dauerMin) : '');
+    if (t.dauer) s1.append(icon('clock'), el('b', 'when', tf('{*} {*} – {*} {*} Uhr', SHORT[t.tag], t.uhrzeit, SHORT[t.bisTag] || '', t.bisUhrzeit)));
+    else s1.append(icon('clock'), el('b', 'when', allDays() || arch ? tf('{*}, {*} Uhr', SHORT[t.tag], t.uhrzeit) : tf('{*} Uhr', t.uhrzeit)), FIELDS.duration ? ' · ' + tf('ca. {*}', durTxt(t.dauerMin)) : '');
     const s2 = el('span'); s2.append(icon('pin'), whereEl(t));
     meta.append(s1); if (whereOf(t)) meta.append(s2);
     // Spielpartner-Felder: Schwierigkeit und „Regeln werden erklärt“
-    if (t.level || t.erklaert) { const s3 = el('span', 'lv'); s3.append([t.level ? 'Schwierigkeit: ' + t.level : '', t.erklaert ? 'Regeln werden erklärt' : ''].filter(Boolean).join(' · ')); meta.append(s3); }
+    if (t.level || t.erklaert) { const s3 = el('span', 'lv'); s3.append([t.level ? tf('Schwierigkeit: {*}', T(t.level)) : '', t.erklaert ? T('Regeln werden erklärt') : ''].filter(Boolean).join(' · ')); meta.append(s3); }
 
     // Kartenkopf (immer sichtbar, antippen = Details auf/zu) und ausklappbare Details.
     const open = cardOpen(t), head = el('div','card-head'), det = el('div','card-details'); det.id = 'det-' + t.id; det.hidden = !open;
@@ -835,7 +835,7 @@
     } else {
       const mt = el('div','meter'); mt.setAttribute('aria-hidden','true'); const fill = el('div'); fill.style.width = Math.min(100, 100*t.anzahl/t.maxSpieler)+'%'; mt.append(fill); seats.append(mt);
     }
-    const st = el('span','seat-txt'); st.append(el('b', null, t.anzahl), ' / '+t.maxSpieler+' belegt');
+    const st = el('span','seat-txt'); st.append(el('b', null, t.anzahl), ' / ' + tf('{*} belegt', t.maxSpieler));
     seats.append(st); head.append(seats); c.append(head);
 
     if (t.teilnehmer.length) {
@@ -852,31 +852,31 @@
       });
       det.append(ul);
       if (many) {
-        const mb = el('button','more', isOpen ? 'Weniger anzeigen' : 'Alle '+t.teilnehmer.length+' anzeigen'); mb.type = 'button';
+        const mb = el('button','more', isOpen ? T('Weniger anzeigen') : tf('Alle {*} anzeigen', t.teilnehmer.length)); mb.type = 'button';
         mb.setAttribute('aria-expanded', String(isOpen));
         mb.addEventListener('click', () => { isOpen ? expanded.delete(t.id) : expanded.add(t.id); render(); });
         det.append(mb);
       }
-    } else det.append(el('div','empty-people','Noch niemand eingetragen. Sei die erste Person am Tisch!'));
+    } else det.append(el('div','empty-people', T('Noch niemand eingetragen. Sei die erste Person am Tisch!')));
     if (wl.length) {
-      const w = el('div', 'waitline'); w.append(el('b', null, 'Warteliste (' + wl.length + '): '), wl.map(p => p.me ? 'du' : withNick(p.name, p.nick)).join(', '));
+      const w = el('div', 'waitline'); w.append(el('b', null, tf('Warteliste ({*}): ', wl.length)), wl.map(p => p.me ? T('du') : withNick(p.name, p.nick)).join(', '));
       det.append(w);
     }
-    if (t.mitleitung) det.append(el('div','host','Leitung: ' + withNick(t.ersteller, t.erstellerNick) + ' & ' + t.mitleitung));
-    else if (!t.teilnehmer.some(p => p.name === t.ersteller)) det.append(el('div','host','Eröffnet von '+withNick(t.ersteller, t.erstellerNick)));
+    if (t.mitleitung) det.append(el('div','host', tf('Leitung: {*} & {*}', withNick(t.ersteller, t.erstellerNick), t.mitleitung)));
+    else if (!t.teilnehmer.some(p => p.name === t.ersteller)) det.append(el('div','host', tf('Eröffnet von {*}', withNick(t.ersteller, t.erstellerNick))));
 
     // Ausgeloste Gruppen sind für alle sichtbar: eigene Gruppe hervorgehoben, alle Gruppen per Antippen.
     if (t.gruppen && t.gruppen.length) {
       const gi = myGroupIndex(t), box = el('div','mygroup');
       if (gi >= 0) {
-        box.append(el('div','mg-h','Deine Gruppe: Gruppe '+(gi+1)));
-        box.append(el('div','mg-names', t.gruppen[gi].map(p => p.me ? 'du' : withNick(p.name, p.nick)).join(' · ')));
+        box.append(el('div','mg-h', tf('Deine Gruppe: Gruppe {*}', gi + 1)));
+        box.append(el('div','mg-names', t.gruppen[gi].map(p => p.me ? T('du') : withNick(p.name, p.nick)).join(' · ')));
       } else {
-        box.append(el('div','mg-h', (t.gruppen.length === 1 ? '1 Gruppe' : t.gruppen.length+' Gruppen')+' ausgelost'));
-        if (me) box.append(el('div','mg-names','Du bist erst nach der Auslosung dazugekommen und noch in keiner Gruppe.'));
-        else if (t.owner && !t.gruppenAktuell) box.append(el('div','mg-names','Die Anmeldungen haben sich seit der Auslosung geändert.'));
+        box.append(el('div','mg-h', (t.gruppen.length === 1 ? T('1 Gruppe') : tf('{*} Gruppen', t.gruppen.length)) + ' ' + T('ausgelost')));
+        if (me) box.append(el('div','mg-names',T('Du bist erst nach der Auslosung dazugekommen und noch in keiner Gruppe.')));
+        else if (t.owner && !t.gruppenAktuell) box.append(el('div','mg-names',T('Die Anmeldungen haben sich seit der Auslosung geändert.')));
       }
-      const all = el('button','more mg-all', t.gruppen.length === 1 ? 'Gruppe ansehen' : 'Alle '+t.gruppen.length+' Gruppen ansehen'); all.type = 'button';
+      const all = el('button','more mg-all', t.gruppen.length === 1 ? T('Gruppe ansehen') : tf('Alle {*} Gruppen ansehen', t.gruppen.length)); all.type = 'button';
       all.addEventListener('click', () => openGroups(t));
       box.append(all);
       c.append(box); // eigene Gruppe bleibt immer sichtbar
@@ -884,11 +884,11 @@
     // Der jüngste Logeintrag bleibt sofort sichtbar, die weiteren neun sind aufklappbar.
     if (t.aktivitaeten && t.aktivitaeten.length) {
       const history = el('section','history');
-      history.setAttribute('aria-label', 'Aktivitäten');
-      history.append(el('div','history-h','Aktivitäten'), el('div','history-line',activityText(t.aktivitaeten[0])));
+      history.setAttribute('aria-label', T('Aktivitäten'));
+      history.append(el('div','history-h',T('Aktivitäten')), el('div','history-line',activityText(t.aktivitaeten[0])));
       if (t.aktivitaeten.length > 1) {
         const d = el('details');
-        d.append(el('summary',null,'Weitere Aktivitäten ('+(t.aktivitaeten.length-1)+')'));
+        d.append(el('summary',null, tf('Weitere Aktivitäten ({*})', t.aktivitaeten.length - 1)));
         const old = el('div','history-old');
         t.aktivitaeten.slice(1,10).forEach(e => old.append(el('div','history-line',activityText(e))));
         d.append(old); history.append(d);
@@ -897,12 +897,12 @@
     }
     // Aufklapp-Zeile mit kurzer Vorschau, was in den Details steht
     const bits = [];
-    if (t.teilnehmer.length) bits.push(t.teilnehmer.length === 1 ? '1 Person' : t.teilnehmer.length + ' Personen');
-    if (t.beschreibung) bits.push('Hinweise');
-    const nCom = t.teilnehmer.filter(p => p.kommentar).length; if (nCom) bits.push(nCom === 1 ? '1 Kommentar' : nCom + ' Kommentare');
-    if (wl.length) bits.push('Warteliste');
+    if (t.teilnehmer.length) bits.push(t.teilnehmer.length === 1 ? T('1 Person') : tf('{*} Personen', t.teilnehmer.length));
+    if (t.beschreibung) bits.push(T('Hinweise'));
+    const nCom = t.teilnehmer.filter(p => p.kommentar).length; if (nCom) bits.push(nCom === 1 ? T('1 Kommentar') : tf('{*} Kommentare', nCom));
+    if (wl.length) bits.push(T('Warteliste'));
     const tg = el('button', 'card-toggle'); tg.type = 'button'; tg.setAttribute('aria-expanded', String(open)); tg.setAttribute('aria-controls', det.id);
-    tg.append(el('span', 'ct-l', open ? 'Weniger anzeigen' : 'Details anzeigen'), el('span', 'ct-s', open || !bits.length ? '' : bits.join(' · ')));
+    tg.append(el('span', 'ct-l', open ? T('Weniger anzeigen') : T('Details anzeigen')), el('span', 'ct-s', open || !bits.length ? '' : bits.join(' · ')));
     const chev = icon('chev'); chev.setAttribute('class', 'i ct-i'); tg.append(chev);
     const toggle = () => { setCardOpen(t.id, !cardOpen(t)); render(); };
     tg.addEventListener('click', toggle);
@@ -912,33 +912,33 @@
     if (arch) return c;
     const inAbo = (me || t.own) && calSubCovers(t); // Kalender-Abo läuft: Knöpfe entfallen
     if ((me || t.own) && calChanged(t) && !inAbo) {
-      const cw = el('div', 'calwarn'); cw.append(el('span', null, '📅 Zeit oder Raum geändert – Kalender aktualisieren'));
-      const ub = el('button', null, 'Aktualisieren'); ub.type = 'button'; ub.addEventListener('click', () => openCal(t)); cw.append(ub);
+      const cw = el('div', 'calwarn'); cw.append(el('span', null, T('📅 Zeit oder Raum geändert – Kalender aktualisieren')));
+      const ub = el('button', null, T('Aktualisieren')); ub.type = 'button'; ub.addEventListener('click', () => openCal(t)); cw.append(ub);
       c.append(cw);
     }
     const actions = el('div','actions');
-    if ((me || t.own) && !conOver && !ended && !inAbo) actions.append(btn('In den Kalender','btn-soft btn-sm grow', () => openCal(t), 'cal'));
+    if ((me || t.own) && !conOver && !ended && !inAbo) actions.append(btn(T('In den Kalender'),'btn-soft btn-sm grow', () => openCal(t), 'cal'));
     if (me) {
       const seated = t.teilnehmer.filter(p => p.me);
-      actions.append(btn('Kommentar','btn-ghost btn-sm', () => openComment(t, me), 'chat'));
+      actions.append(btn(T('Kommentar'),'btn-ghost btn-sm', () => openComment(t, me), 'chat'));
       // Mehrere eigene Personen am Tisch (z. B. Familie auf einem Handy): je Person abmelden
-      seated.forEach(p => actions.append(btn(seated.length > 1 ? p.name + ' abmelden' : 'Abmelden','btn-ghost btn-sm', async () => {
-        if (await confirmDialog((seated.length > 1 ? p.name + ' von „' : 'Von „') + t.spiel + '“ abmelden?', 'Der Platz wird wieder für andere frei.', 'Abmelden', true)) change('leaveTable', seated.length > 1 ? p.name + ' ist abgemeldet' : 'Du bist abgemeldet', t.id, p.name);
+      seated.forEach(p => actions.append(btn(seated.length > 1 ? tf('{*} abmelden', p.name) : T('Abmelden'),'btn-ghost btn-sm', async () => {
+        if (await confirmDialog(seated.length > 1 ? tf('{*} von „{*}“ abmelden?', p.name, t.spiel) : tf('Von „{*}“ abmelden?', t.spiel), T('Der Platz wird wieder für andere frei.'), T('Abmelden'), true)) change('leaveTable', seated.length > 1 ? tf('{*} ist abgemeldet', p.name) : T('Du bist abgemeldet'), t.id, p.name);
       }, 'leave')));
       // Weitere Person von diesem Gerät dazu (z. B. Partner oder Kind)
-      if (!closed && !ended && !conOver && f > 0 && !signupLater()) actions.append(btn('Weitere Person','btn-ghost btn-sm', () => {
-        openJoin(t); prefillWho('joinname', ''); $('join-h').textContent = 'Weitere Person'; $('join-warn').hidden = true; $('join-save-txt').textContent = 'Mitspielen'; syncPinField('joinname', 'join-pin-f'); $('joinname').focus();
+      if (!closed && !ended && !conOver && f > 0 && !signupLater()) actions.append(btn(T('Weitere Person'),'btn-ghost btn-sm', () => {
+        openJoin(t); prefillWho('joinname', ''); $('join-h').textContent = T('Weitere Person'); $('join-warn').hidden = true; $('join-save-txt').textContent = T('Mitspielen'); syncPinField('joinname', 'join-pin-f'); $('joinname').focus();
       }, 'plus'));
     } else if (waitPos) {
-      actions.append(btn('Warteliste verlassen','btn-ghost btn-sm grow', async () => {
-        if (await confirmDialog('Warteliste verlassen?', 'Du rückst dann bei „' + t.spiel + '“ nicht mehr automatisch nach.', 'Verlassen', true)) change('leaveWaitlist', 'Du stehst nicht mehr auf der Warteliste', t.id);
+      actions.append(btn(T('Warteliste verlassen'),'btn-ghost btn-sm grow', async () => {
+        if (await confirmDialog(T('Warteliste verlassen?'), tf('Du rückst dann bei „{*}“ nicht mehr automatisch nach.', t.spiel), T('Verlassen'), true)) change('leaveWaitlist', T('Du stehst nicht mehr auf der Warteliste'), t.id);
       }, 'leave'));
     } else if (!closed && !ended && !conOver && signupLater()) {
-      const n = el('div', 'signup-later'); n.append(icon('clock'), 'Anmeldung ab ' + whenTxt(eventInfo.startMs)); actions.append(n);
+      const n = el('div', 'signup-later'); n.append(icon('clock'), tf('Anmeldung ab {*}', whenTxt(eventInfo.startMs))); actions.append(n);
     } else if (!closed && !ended && f > 0 && !conOver) {
-      const b = btn('Mitspielen','btn-primary grow', () => openJoin(t), 'plus'); actions.append(b);
+      const b = btn(T('Mitspielen'),'btn-primary grow', () => openJoin(t), 'plus'); actions.append(b);
     } else if (!closed && !ended && !conOver && wl.length < 20) {
-      actions.append(btn('Auf die Warteliste','btn-soft grow', () => openJoin(t, true), 'clock'));
+      actions.append(btn(T('Auf die Warteliste'),'btn-soft grow', () => openJoin(t, true), 'clock'));
     }
     // Tisch-Chat für Ersteller und Mitspieler; alle anderen können dem Ersteller schreiben (wenn er ein Handy eingetragen hat)
     if (me || t.own) {
@@ -948,13 +948,13 @@
         actions.append(cb);
       }
     } else if (t.hostId && !t.hostManual && !conOver && mod('spiele')) {
-      actions.append(btn('Nachricht an ' + t.ersteller, 'btn-ghost btn-sm', () => modCall('spiele', 'openHostMsg', t), 'chat'));
+      actions.append(btn(tf('Nachricht an {*}', t.ersteller), 'btn-ghost btn-sm', () => modCall('spiele', 'openHostMsg', t), 'chat'));
     }
-    if (isQuizName(t.spiel) && t.owner && !t.gruppen) actions.append(btn('Gruppen auslosen','btn-soft btn-sm', () => ownerGroups(t), 'seat'));
+    if (isQuizName(t.spiel) && t.owner && !t.gruppen) actions.append(btn(T('Gruppen auslosen'),'btn-soft btn-sm', () => ownerGroups(t), 'seat'));
     if (t.owner) {
-      const quickManage = btn('Mitspieler','btn-soft btn-sm mobile-manage', () => openPeople(t), 'seat');
+      const quickManage = btn(T('Mitspieler'),'btn-soft btn-sm mobile-manage', () => openPeople(t), 'seat');
       actions.append(quickManage);
-      actions.append(btn('Verwalten','btn-soft btn-sm', () => openManage(t), 'cog'));
+      actions.append(btn(T('Verwalten'),'btn-soft btn-sm', () => openManage(t), 'cog'));
     }
     const sp = (t.own || t.owner) && !closed && !ended && !conOver ? modCall('spielpartner', 'cardHint', t) : null; // Modul „Spielpartner“: Suchende einladen
     if (sp) c.append(sp);
@@ -963,43 +963,43 @@
   }
 
   /* ---------- Mittagessen-Abfrage (Orga schaltet sie ein; am letzten Con-Tag oben angepinnt) ---------- */
-  const lunchTitle = t => 'Mittagessen am ' + (DAYS[t.tag] || 'Sonntag');
+  const lunchTitle = t => tf('Mittagessen am {*}', DAYS[t.tag] || T('Sonntag'));
   const lunchTime = t => ((INFOS.essen || {})[t.datum] || {}).mittag || '';
   function lunchCard(t){
     const me = t.teilnehmer.find(p => p.me), done = t.status !== 'offen' || Date.now() >= Number(t.bisMs), full = free(t) === 0;
     const c = el('article', 'card lunch' + (me ? ' mine' : '')); c.dataset.id = t.id;
-    const top = el('div', 'card-top'); top.append(el('span', 'badge pinned', '📌 Angepinnt'));
-    if (me) { const b = el('span','badge me'); b.append(icon('check'), 'Du isst mit'); b.querySelector('svg').style.cssText = 'width:13px;height:13px'; top.append(b); }
-    if (done) top.append(el('span', 'badge closed', 'Abfrage beendet'));
-    else if (full && !me) top.append(el('span', 'badge full', 'Liste voll'));
+    const top = el('div', 'card-top'); top.append(el('span', 'badge pinned', T('📌 Angepinnt')));
+    if (me) { const b = el('span','badge me'); b.append(icon('check'), T('Du isst mit')); b.querySelector('svg').style.cssText = 'width:13px;height:13px'; top.append(b); }
+    if (done) top.append(el('span', 'badge closed', T('Abfrage beendet')));
+    else if (full && !me) top.append(el('span', 'badge full', T('Liste voll')));
     c.append(top, el('h3', 'game', '🍽️ ' + lunchTitle(t)));
-    if (lunchTime(t)) { const meta = el('div', 'meta'), s1 = el('span'); s1.append(icon('clock'), 'Essen: ' + lunchTime(t)); meta.append(s1); c.append(meta); }
-    c.append(el('p', 'lunch-q', done ? 'Änderungen bitte bei der Orga.' : me ? 'Danke, du stehst auf der Liste.' : 'Bleibst du zum Mittagessen? Kurz eintragen, damit die Küche planen kann.'));
-    const bis = el('div', 'lunch-bis' + (done ? ' done' : '')); bis.append(icon('lock'), (done ? 'Ein- und Austragen ging bis ' : 'Ein- und Austragen geht bis ') + whenTxt(t.bisMs)); c.append(bis);
-    const n = el('div', 'lunch-n'); n.append(el('b', null, t.anzahl), t.anzahl === 1 ? 'Person bleibt zum Essen' : 'Personen bleiben zum Essen'); c.append(n);
+    if (lunchTime(t)) { const meta = el('div', 'meta'), s1 = el('span'); s1.append(icon('clock'), tf('Essen: {*}', lunchTime(t))); meta.append(s1); c.append(meta); }
+    c.append(el('p', 'lunch-q', T(done ? 'Änderungen bitte bei der Orga.' : me ? 'Danke, du stehst auf der Liste.' : 'Bleibst du zum Mittagessen? Kurz eintragen, damit die Küche planen kann.')));
+    const bis = el('div', 'lunch-bis' + (done ? ' done' : '')); bis.append(icon('lock'), tf(done ? 'Ein- und Austragen ging bis {*}' : 'Ein- und Austragen geht bis {*}', whenTxt(t.bisMs))); c.append(bis);
+    const n = el('div', 'lunch-n'); n.append(el('b', null, t.anzahl), T(t.anzahl === 1 ? 'Person bleibt zum Essen' : 'Personen bleiben zum Essen')); c.append(n);
     if (t.teilnehmer.length) {
       const open = cardOpen(t), det = el('div', 'card-details'); det.id = 'det-' + t.id; det.hidden = !open;
       const ul = el('ul', 'lunch-names');
       [...t.teilnehmer.filter(p => p.me), ...t.teilnehmer.filter(p => !p.me)].forEach(p => {
-        const li = el('li', p.me ? 'me' : '', p.me ? 'Du' : p.name); if (p.kommentar) li.append(noTr(el('small', null, ' · ' + p.kommentar))); ul.append(li);
+        const li = el('li', p.me ? 'me' : '', p.me ? T('Du') : p.name); if (p.kommentar) li.append(noTr(el('small', null, ' · ' + p.kommentar))); ul.append(li);
       });
       det.append(ul);
       const tg = el('button', 'card-toggle'); tg.type = 'button'; tg.setAttribute('aria-expanded', String(open)); tg.setAttribute('aria-controls', det.id);
-      tg.append(el('span', 'ct-l', open ? 'Weniger anzeigen' : 'Wer bleibt?'), el('span', 'ct-s', open ? '' : t.anzahl === 1 ? '1 Name' : t.anzahl + ' Namen'));
+      tg.append(el('span', 'ct-l', open ? T('Weniger anzeigen') : T('Wer bleibt?')), el('span', 'ct-s', open ? '' : t.anzahl === 1 ? T('1 Name') : tf('{*} Namen', t.anzahl)));
       const chev = icon('chev'); chev.setAttribute('class', 'i ct-i'); tg.append(chev);
       tg.addEventListener('click', () => { setCardOpen(t.id, !cardOpen(t)); render(); });
       c.append(tg, det);
     }
     const actions = el('div', 'actions');
     if (me) {
-      actions.append(btn('Hinweis', 'btn-ghost btn-sm', () => openComment(t, me), 'chat'));
-      if (!done) actions.append(btn('Austragen', 'btn-ghost btn-sm', async () => {
-        if (await confirmDialog('Vom Mittagessen austragen?', 'Du stehst dann nicht mehr auf der Liste.', 'Austragen', true)) change('leaveTable', 'Du bist ausgetragen', t.id);
+      actions.append(btn(T('Hinweis'), 'btn-ghost btn-sm', () => openComment(t, me), 'chat'));
+      if (!done) actions.append(btn(T('Austragen'), 'btn-ghost btn-sm', async () => {
+        if (await confirmDialog(T('Vom Mittagessen austragen?'), T('Du stehst dann nicht mehr auf der Liste.'), T('Austragen'), true)) change('leaveTable', T('Du bist ausgetragen'), t.id);
       }, 'leave'));
     } else if (!done && signupLater()) {
-      const s = el('div', 'signup-later'); s.append(icon('clock'), 'Eintragen ab ' + whenTxt(eventInfo.startMs)); actions.append(s);
-    } else if (!done && !full) actions.append(btn('Ich bleibe zum Essen', 'btn-primary grow', () => openJoin(t), 'plus'));
-    if (t.owner) actions.append(btn('Liste verwalten', 'btn-soft btn-sm', () => openPeople(t), 'seat'));
+      const s = el('div', 'signup-later'); s.append(icon('clock'), tf('Eintragen ab {*}', whenTxt(eventInfo.startMs))); actions.append(s);
+    } else if (!done && !full) actions.append(btn(T('Ich bleibe zum Essen'), 'btn-primary grow', () => openJoin(t), 'plus'));
+    if (t.owner) actions.append(btn(T('Liste verwalten'), 'btn-soft btn-sm', () => openPeople(t), 'seat'));
     if (actions.childElementCount) c.append(actions);
     return c;
   }
@@ -1034,11 +1034,11 @@
       if (paramsDone) syncAddress(); // erst nach Übernahme der neuen Daten
       syncOffBar(null); syncPins(); syncPush(); loadFavs().then(ch => { if (ch && !anyOpen()) render(); });
       $('status').classList.remove('err');
-      $('status-txt').textContent = 'Aktualisiert '+fmtClock(Date.now());
+      $('status-txt').textContent = tf('Aktualisiert {*}', fmtClock(Date.now()));
       loadModules(); // Zugang bestätigt: eingeschaltete Module nachladen
       modCall('spiele', 'onBoard');
       modCall('spielpartner', 'onBoard');
-      if (manual) toast('Auf dem neuesten Stand');
+      if (manual) toast(T('Auf dem neuesten Stand'));
     } catch (e) {
       if (gateShown || (e && e.data && e.data.closed)) return; // Zugangsseite statt Fehlermeldung
       if (!$('status')) return; // Seite ist durch einen Hinweis ersetzt („gibt es nicht“, „vorbei“) – nichts mehr anzuzeigen
@@ -1049,8 +1049,8 @@
       }
       if (!gotServer && backend.myPeople().length) offlineInfos();
       syncOffBar(e);
-      $('status').classList.add('err'); $('status-txt').textContent = cachedAt && !gotServer ? 'Offline · Stand ' + fmtClock(cachedAt) + ' Uhr' : 'Aktualisierung fehlgeschlagen';
-      if (manual || !loaded) toast('Keine Verbindung: '+e.message, true);
+      $('status').classList.add('err'); $('status-txt').textContent = cachedAt && !gotServer ? tf('Offline · Stand {*} Uhr', fmtClock(cachedAt)) : T('Aktualisierung fehlgeschlagen');
+      if (manual || !loaded) toast(tf('Keine Verbindung: {*}', T(e.message)), true);
       if (!loaded) { loaded = true; render(); }
     } finally { rb.classList.remove('loading'); }
   }
@@ -1067,7 +1067,7 @@
       if (!c || c.who !== cacheWho() || Date.now() - c.at > 12*3600000 || !Array.isArray(c.data)) return;
       tables = c.data.filter(t => (t.endMs || t.startMs + 120*60000) > Date.now()); loaded = true; cachedAt = c.at;
       if (!userPickedDay && !todayKey) { const k = dayKeys.find(k => tables.some(t => t.tag === k)); if (k) active = k; }
-      $('status').classList.add('stale'); $('status-txt').textContent = 'Stand ' + fmtClock(c.at) + ' Uhr · wird aktualisiert …';
+      $('status').classList.add('stale'); $('status-txt').textContent = tf('Stand {*} Uhr · wird aktualisiert …', fmtClock(c.at));
       updateGameList();
     } catch (_) {}
   }
@@ -1075,13 +1075,13 @@
   /* ---------- Warteliste: Nachrücken melden ---------- */
   function checkPromotions(data){
     let prev = []; try { prev = JSON.parse(ls.get(KEY_WAIT) || '[]'); } catch (_) {}
-    prev.forEach(id => { const t = data.find(x => x.id === id); if (t && t.teilnehmer.some(p => p.me)) toast('🎉 Du bist bei „' + t.spiel + '“ (' + SHORT[t.tag] + ' ' + t.uhrzeit + ') nachgerückt!', false, 7000); });
+    prev.forEach(id => { const t = data.find(x => x.id === id); if (t && t.teilnehmer.some(p => p.me)) toast(tf('🎉 Du bist bei „{*}“ ({*} {*}) nachgerückt!', t.spiel, SHORT[t.tag], t.uhrzeit), false, 7000); });
     ls.set(KEY_WAIT, JSON.stringify(data.filter(t => (t.warteliste || []).some(p => p.me)).map(t => t.id)));
   }
   document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => { if (pendingRender && !anyOpen()) { pendingRender = false; render(); } }));
 
   // Schreiben + neue Liste in einem Server-Aufruf. Liefert {result, tables}; die Liste übernimmt danach applyList().
-  const write = (fn, ...args) => { if (!navigator.onLine) return Promise.reject(new Error('Offline – Ändern geht erst wieder mit Verbindung.')); return call('writeAndList', fn, args, auth()); };
+  const write = (fn, ...args) => { if (!navigator.onLine) return Promise.reject(new Error(T('Offline – Ändern geht erst wieder mit Verbindung.'))); return call('writeAndList', fn, args, auth()); };
   const applyList = r => refresh(false, r && r.tables, r && r.mittag);
   // Sofort-Anzeige: Änderung erst lokal zeigen, dann speichern; bei Fehler zurück auf den Server-Stand.
   function optimistic(id, mutate){
@@ -1096,7 +1096,7 @@
     if (fn === 'leaveTable') optimistic(id, t => { const who = args[1]; t.teilnehmer = t.teilnehmer.filter(p => !p.me || (who && nameKey(p.name) !== nameKey(who))); t.anzahl = t.teilnehmer.length; });
     if (fn === 'leaveWaitlist') optimistic(id, t => { t.warteliste = (t.warteliste || []).filter(p => !p.me); });
     try { await applyList(await write(fn, ...args, auth())); toast(okMsg); }
-    catch (e) { toast(e.message, true); lastJson = ''; refresh(); }
+    catch (e) { toast(T(e.message), true); lastJson = ''; refresh(); }
     finally { setBusy(false); }
   }
 
@@ -1104,7 +1104,7 @@
   // Tag
   function buildTagSeg(){
     const cur = document.querySelector('input[name=tag]:checked'), keep = cur ? cur.value : '';
-    $('tag-seg').replaceChildren(); $('tag-seg').style.gridTemplateColumns = 'repeat(' + dayKeys.length + ',1fr)';
+    $('tag-seg').replaceChildren(); $('tag-seg').style.gridTemplateColumns = 'repeat(' + dayKeys.length + ',1fr)'; // i18n-ok: CSS
     dayKeys.forEach(k => { const l = el('label'); const i = el('input'); i.type = 'radio'; i.name = 'tag'; i.value = k; l.append(i, el('span', null, SHORT[k])); l.title = DAYS[k]; $('tag-seg').append(l); });
     // Tage haben sich geändert (z. B. erst nach dem Laden bekannt): gewählten Tag behalten, wenn es ihn noch gibt, sonst einen gültigen wählen
     if (keep) setRadio('tag', dayKeys.includes(keep) ? keep : dayKeys.includes(active) ? active : dayKeys[0]);
@@ -1127,9 +1127,9 @@
     try { localStorage.setItem(KEY_DAYS, JSON.stringify(days)); } catch (_) {}
     if (same) return;
     if (!dayKeys.includes(active)) active = todayKey || dayKeys[0];
-    buildTagSeg(); $('days').style.gridTemplateColumns = 'repeat(' + (dayKeys.length + 1) + ',1fr)';
+    buildTagSeg(); $('days').style.gridTemplateColumns = 'repeat(' + (dayKeys.length + 1) + ',1fr)'; // i18n-ok: CSS
   }
-  buildTagSeg(); $('days').style.gridTemplateColumns = 'repeat(' + (dayKeys.length + 1) + ',1fr)';
+  buildTagSeg(); $('days').style.gridTemplateColumns = 'repeat(' + (dayKeys.length + 1) + ',1fr)'; // i18n-ok: CSS
   // Räume
   function renderRoomRadios(){
     const cur = document.querySelector('input[name=raum]:checked'), keep = cur ? cur.value : '';
@@ -1165,9 +1165,9 @@
     let m = v.match(/^(\d{1,2}):(\d{2})$/);
     const d = !m && v.match(/^\d{1,4}$/);
     if (d) m = v.length <= 2 ? [v, v, '00'] : [v, v.slice(0, -2), v.slice(-2)];
-    if (!m) throw new Error('Bitte eine Uhrzeit wie 14:30 oder 1430 eingeben.');
+    if (!m) throw new Error(T('Bitte eine Uhrzeit wie 14:30 oder 1430 eingeben.'));
     const h = Number(m[1]), min = Number(m[2]);
-    if (h > 24 || min > 59 || (h === 24 && min !== 0)) throw new Error('Ungültige Uhrzeit. 24:00 ist erlaubt, 24:01 nicht.');
+    if (h > 24 || min > 59 || (h === 24 && min !== 0)) throw new Error(T('Ungültige Uhrzeit. 24:00 ist erlaubt, 24:01 nicht.'));
     return String(h).padStart(2,'0') + ':' + String(min).padStart(2,'0');
   }
   syncQuick();
@@ -1184,18 +1184,18 @@
     $('maxSpieler').value = maxSp; $('maxSpieler').max = lim;
     $('max-minus').disabled = maxSp <= 1; $('max-plus').disabled = maxSp >= lim;
     // ganze Sätze je Fall, damit die Übersetzung greift
-    $('max-help').textContent = lim !== MAX_QUIZ ? 'Höchstens ' + lim + ' Plätze. Für mehr bitte „Kneipenquiz“ wählen.'
-      : isQuizName($('spiel').value) ? 'Höchstens ' + lim + ' Plätze beim Kneipenquiz.' : 'Höchstens ' + lim + ' Plätze.';
+    $('max-help').textContent = lim !== MAX_QUIZ ? tf('Höchstens {*} Plätze. Für mehr bitte „Kneipenquiz“ wählen.', lim)
+      : isQuizName($('spiel').value) ? tf('Höchstens {*} Plätze beim Kneipenquiz.', lim) : tf('Höchstens {*} Plätze.', lim);
   };
   $('max-minus').addEventListener('click', () => setMax(maxSp - 1)); $('max-plus').addEventListener('click', () => setMax(maxSp + 1));
   $('maxSpieler').addEventListener('change', () => setMax($('maxSpieler').value));
   /* Schnellauswahl (je Con in der Verwaltung: Kneipenquiz, Clocktower, Fillergames und eigene Titel mit Standardwerten) */
-  let PRESETS = [{ key: 'quiz', title: 'Kneipenquiz', label: 'Quiz', icon: '🍻' }, { key: 'botc', title: BOTC, label: 'BotC', icon: '🩸' }];
+  let PRESETS = [{ key: 'quiz', title: 'Kneipenquiz', label: 'Quiz', icon: '🍻' }, { key: 'botc', title: BOTC, label: 'BotC', icon: '🩸' }]; // i18n-ok: Namen/Datenwerte
   const pk = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const presetOn = p => p.key === 'quiz' ? isQuizName($('spiel').value) : p.key === 'botc' ? isBotcName($('spiel').value) : pk($('spiel').value) === pk(p.title);
   function renderPresets(list){
     if (Array.isArray(list)) PRESETS = list;
-    const box = $('presets'); box.replaceChildren('Schnellauswahl: ');
+    const box = $('presets'); box.replaceChildren(T('Schnellauswahl: '));
     for (const p of PRESETS) { const b = el('button', 'preset', p.icon + ' ' + (p.label || p.title)); b.type = 'button'; if (p.key !== 'quiz' && p.key !== 'botc') noTr(b); // eigene Schnellauswahl der Orga: Titel bleibt wie eingegeben
        b.dataset.key = p.key; if (p.label) b.title = p.title; b.setAttribute('aria-pressed', String(presetOn(p))); box.append(b); }
     box.hidden = !PRESETS.length;
@@ -1205,7 +1205,7 @@
     // vorher automatisch eingesetzte, unveränderte Beschreibung wieder entfernen
     if (presetDesc && $('beschreibung').value === presetDesc && !p.description) { $('beschreibung').value = ''; presetDesc = ''; }
     if (p.key === 'quiz') {
-      $('spiel').value = 'Kneipenquiz'; if (maxSp <= MAX_NORMAL) maxSp = MAX_QUIZ;
+      $('spiel').value = 'Kneipenquiz'; /* i18n-ok: Datenwert */ if (maxSp <= MAX_NORMAL) maxSp = MAX_QUIZ;
       if (!editing) { $('mitspielen').checked = false; $('creator-comment').hidden = true; }
     } else if (p.key === 'botc') {
       $('spiel').value = BOTC; if (maxSp < 5 || maxSp > MAX_NORMAL) maxSp = 15; // 5–15 Spielende (+ Erzähler/in)
@@ -1256,7 +1256,7 @@
   $('quick-times').addEventListener('click', syncClash);
   $('mitspielen').addEventListener('change', syncClash);
 
-  function syncDauer(){ $('dauer-val').textContent = 'ca. ' + durTxt($('dauer').value); }
+  function syncDauer(){ $('dauer-val').textContent = tf('ca. {*}', durTxt($('dauer').value)); }
   $('dauer').addEventListener('input', syncDauer);
   // „Hinweise zur Partie“ wächst mit dem Text (bis zur halben Bildschirmhöhe, danach scrollt das Feld)
   const growDesc = () => { const d = $('beschreibung'); d.style.height = 'auto'; d.style.height = Math.min(d.scrollHeight + 2, Math.round(innerHeight * 0.5)) + 'px'; };
@@ -1265,16 +1265,16 @@
   const signupLater = () => !adminKey && !!eventInfo && eventInfo.nurCon !== false && Number(eventInfo.startMs) > Date.now();
   const whenTxt = ms => { const p = berlinParts(ms); return T(SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '., ' + p.hour + ':' + p.minute + ' Uhr'); };
   function openNew(fromCopy){
-    if (!loaded) { toast('Die Pinnwand lädt noch – einen Moment, dann geht es.', true); return; } // sonst stimmen Tage und Räume noch nicht
+    if (!loaded) { toast(T('Die Pinnwand lädt noch – einen Moment, dann geht es.'), true); return; } // sonst stimmen Tage und Räume noch nicht
     if (needLogin()) return;
-    if (!adminKey && eventInfo && Number(eventInfo.tablesFromMs) > Date.now()) { toast('Tische können ab ' + whenTxt(eventInfo.tablesFromMs) + ' eröffnet werden.', true, 6000); return; }
-    if (conOver) { toast('Die Con ist vorbei – neue Tische gibt es beim nächsten Mal.', true); return; }
+    if (!adminKey && eventInfo && Number(eventInfo.tablesFromMs) > Date.now()) { toast(tf('Tische können ab {*} eröffnet werden.', whenTxt(eventInfo.tablesFromMs)), true, 6000); return; }
+    if (conOver) { toast(T('Die Con ist vorbei – neue Tische gibt es beim nächsten Mal.'), true); return; }
     editing = null; copyFrom = null; copyNote = ''; $('editform').reset();
     setRadio('tag', active); setRadio('raum', ''); $('uhrzeit').value = '14:00'; syncQuick(); maxSp = 4; syncQuiz();
     $('dauer').value = 120; syncDauer();
     $('multi').checked = false; $('bis-tag').value = dayKeys[dayKeys.length - 1]; $('bis-uhrzeit').value = '18:00'; syncMulti(); fillSpots('');
     applyNameMode(); prefillWho('ersteller', defaultName()); $('creator-fields').hidden = false; $('erstellerpin').value = ''; $('erstellernick').value = ''; syncPinField('ersteller', 'ersteller-pin-f'); $('creator-comment').hidden = false;
-    $('modal-title').textContent = 'Spieltisch eröffnen'; $('save').textContent = 'Tisch eröffnen'; $('modal-error').textContent = '';
+    $('modal-title').textContent = T('Spieltisch eröffnen'); $('save').textContent = T('Tisch eröffnen'); $('modal-error').textContent = '';
     if (fromCopy !== true) restoreDraft();
     syncClash(); showTableModal(); growDesc(); centerSelectedQuick(); $('spiel').focus({preventScroll:true});
   }
@@ -1289,8 +1289,8 @@
     maxSp = Math.max(t.maxSpieler, t.anzahl); syncQuiz();
     if (t.own) { prefillWho('ersteller', t.ersteller); syncPinField('ersteller', 'ersteller-pin-f'); }
     $('mitspielen').checked = t.teilnehmer.some(p => nameKey(p.name) === nameKey($('ersteller').value));
-    $('modal-title').textContent = 'Neuer Tisch mit diesen Mitspielern';
-    copyNote = 'Übernommen werden ' + t.teilnehmer.map(p => p.name).join(', ') + ' (vom Tisch „' + t.spiel + '“). Sie sehen den neuen Tisch auf ihrem Handy und können sich selbst wieder abmelden.';
+    $('modal-title').textContent = T('Neuer Tisch mit diesen Mitspielern');
+    copyNote = tf('Übernommen werden {*} (vom Tisch „{*}“). Sie sehen den neuen Tisch auf ihrem Handy und können sich selbst wieder abmelden.', t.teilnehmer.map(p => p.name).join(', '), t.spiel);
     syncClash();
   }
   function openEdit(t){
@@ -1300,7 +1300,7 @@
     $('dauer').value = t.dauer ? 120 : Number(t.dauerMin) || 120; syncDauer();
     $('multi').checked = !!t.dauer; if (t.dauer) { $('bis-tag').value = t.bisTag; $('bis-uhrzeit').value = t.bisUhrzeit; } syncMulti();
     fillSpots(t.tisch || ''); $('level').value = t.level || ''; $('explains').checked = !!t.erklaert; $('beschreibung').value = t.beschreibung || ''; EXTRAS.forEach(k => { $(k).value = t[k] || ''; }); $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
-    $('modal-title').textContent = 'Spieltisch bearbeiten'; $('save').textContent = 'Änderungen speichern'; $('modal-error').textContent = '';
+    $('modal-title').textContent = T('Spieltisch bearbeiten'); $('save').textContent = T('Änderungen speichern'); $('modal-error').textContent = '';
     syncClash(); showTableModal(); growDesc(); centerSelectedQuick();
   }
   // Entwurf eines neuen Tisches: bleibt in diesem Tab erhalten (Schließen, Browser-Zurück, Neuladen), bis der Tisch eröffnet ist.
@@ -1331,38 +1331,38 @@
   let joinWait = false;
   function setJoinMode(wait, t){
     joinWait = wait; const m = !!(t && t.mittag);
-    $('join-h').textContent = m ? 'Zum Mittagessen eintragen' : wait ? 'Auf die Warteliste' : 'Mitspielen';
-    $('join-save-txt').textContent = m ? 'Eintragen' : wait ? 'Auf die Warteliste' : 'Mitspielen';
+    $('join-h').textContent = m ? T('Zum Mittagessen eintragen') : wait ? T('Auf die Warteliste') : T('Mitspielen');
+    $('join-save-txt').textContent = m ? T('Eintragen') : wait ? T('Auf die Warteliste') : T('Mitspielen');
     $('join-info').hidden = !wait && !m;
-    $('joincomment-l').firstChild.textContent = m ? 'Hinweis ' : 'Kommentar ';
-    $('joincomment').placeholder = m ? 'z. B. vegetarisch, komme etwas später.' : 'z. B. Kenne die Regeln, bringe das Spiel mit.';
-    if (m) $('join-info').textContent = 'Damit die Küche weiß, wie viele zum Essen bleiben. Ein- und Austragen geht bis ' + whenTxt(t.bisMs) + ' hier auf der Pinnwand.';
-    else if (wait && t) $('join-info').textContent = 'Der Tisch ist voll. Du wärst Platz ' + ((t.warteliste || []).length + 1) + ' auf der Warteliste. Wird ein Platz frei, rückst du automatisch nach und siehst es hier auf der Pinnwand.';
+    $('joincomment-l').firstChild.textContent = m ? T('Hinweis') + ' ' : T('Kommentar') + ' ';
+    $('joincomment').placeholder = m ? T('z. B. vegetarisch, komme etwas später.') : T('z. B. Kenne die Regeln, bringe das Spiel mit.');
+    if (m) $('join-info').textContent = tf('Damit die Küche weiß, wie viele zum Essen bleiben. Ein- und Austragen geht bis {*} hier auf der Pinnwand.', whenTxt(t.bisMs));
+    else if (wait && t) $('join-info').textContent = tf('Der Tisch ist voll. Du wärst Platz {*} auf der Warteliste. Wird ein Platz frei, rückst du automatisch nach und siehst es hier auf der Pinnwand.', (t.warteliste || []).length + 1);
   }
   function openJoin(t, wait){
     if (needLogin()) return;
     setJoinMode(!!wait, t);
     setTimeout(() => syncPinField('joinname', 'join-pin-f'), 0); $('joinpin').value = ''; $('joinnick').value = '';
-    joining = t.id; if (t.mittag) $('join-title').textContent = lunchTitle(t) + (lunchTime(t) ? ' · Essen: ' + lunchTime(t) : ''); else $('join-title').replaceChildren(gameWhen(t)); $('join-error').textContent = '';
+    joining = t.id; if (t.mittag) $('join-title').textContent = lunchTitle(t) + (lunchTime(t) ? ' · ' + tf('Essen: {*}', lunchTime(t)) : ''); else $('join-title').replaceChildren(gameWhen(t)); $('join-error').textContent = '';
     applyNameMode(); prefillWho('joinname', defaultName()); $('joincomment').value = '';
     // Überschneidung: Hinweis; bei eigenem Platz zur selben Zeit heißt der Knopf „Trotzdem mitspielen“ (kein Verbot)
     const c = t.mittag || t.dauer ? {hard: [], soft: [], meals: []} : clashesAt(t.startMs, endOf(t), t.id), txt = clashText(c);
     $('join-warn').hidden = !txt; $('join-warn').textContent = txt;
-    if (c.hard.length && !wait) $('join-save-txt').textContent = 'Trotzdem mitspielen';
+    if (c.hard.length && !wait) $('join-save-txt').textContent = T('Trotzdem mitspielen');
     $('joinmodal').showModal(); ($('joinname').value ? $('joincomment') : $('joinname')).focus();
   }
   function openComment(t, me){ commenting = t.id; $('comment-title').textContent = t.spiel; $('mycomment').value = me.kommentar || ''; $('comment-error').textContent = ''; $('commentmodal').showModal(); $('mycomment').focus(); }
   function openManage(t){
-    const closed = t.status === 'geschlossen', menu = $('manage-menu'); menu.replaceChildren(); $('manage-title').textContent = t.spiel+' · '+DAYS[t.tag]+', '+t.uhrzeit+' Uhr';
+    const closed = t.status === 'geschlossen', menu = $('manage-menu'); menu.replaceChildren(); $('manage-title').textContent = t.spiel + ' · ' + tf('{*}, {*} Uhr', DAYS[t.tag], t.uhrzeit);
     const item = (label, ic, fn, cls) => { const b = el('button', cls||''); b.type = 'button'; b.append(icon(ic), label); b.addEventListener('click', () => { $('managemodal').close(); fn(); }); menu.append(b); };
-    item('Bearbeiten', 'edit', () => openEdit(t));
-    item('Mitspieler verwalten', 'seat', () => openPeople(t));
-    if (t.teilnehmer.length && (t.own || backend.myPeople().length)) item('Neuer Tisch mit diesen Mitspielern', 'plus', () => openCopy(t));
-    if (isQuizName(t.spiel)) item(t.gruppen ? 'Gruppen ansehen / neu auslosen' : 'Gruppen auslosen', 'seat', () => ownerGroups(t));
-    if (!closed) item('Anmeldung schließen', 'lock', async () => { if (await confirmDialog('Anmeldung schließen?', 'Niemand Neues kann sich mehr eintragen. Du kannst sie später wieder öffnen.', 'Schließen')) change('setTableStatus','Anmeldung geschlossen', t.id, 'geschlossen'); });
-    else item('Anmeldung wieder öffnen', 'unlock', () => change('setTableStatus','Anmeldung wieder offen', t.id, 'offen'));
-    item('Anmelden & Benachrichtigungen', 'leave', () => openDevice());
-    item('Tisch löschen', 'trash', async () => { if (await confirmDialog('„'+t.spiel+'“ löschen?', 'Der Spieltisch verschwindet für alle aus der Übersicht. Das lässt sich nicht rückgängig machen.', 'Endgültig löschen', true)) change('setTableStatus','Spieltisch gelöscht', t.id, 'geloescht'); }, 'danger');
+    item(T('Bearbeiten'), 'edit', () => openEdit(t));
+    item(T('Mitspieler verwalten'), 'seat', () => openPeople(t));
+    if (t.teilnehmer.length && (t.own || backend.myPeople().length)) item(T('Neuer Tisch mit diesen Mitspielern'), 'plus', () => openCopy(t));
+    if (isQuizName(t.spiel)) item(T(t.gruppen ? 'Gruppen ansehen / neu auslosen' : 'Gruppen auslosen'), 'seat', () => ownerGroups(t));
+    if (!closed) item(T('Anmeldung schließen'), 'lock', async () => { if (await confirmDialog(T('Anmeldung schließen?'), T('Niemand Neues kann sich mehr eintragen. Du kannst sie später wieder öffnen.'), T('Schließen'))) change('setTableStatus', T('Anmeldung geschlossen'), t.id, 'geschlossen'); });
+    else item(T('Anmeldung wieder öffnen'), 'unlock', () => change('setTableStatus', T('Anmeldung wieder offen'), t.id, 'offen'));
+    item(T('Anmelden & Benachrichtigungen'), 'leave', () => openDevice());
+    item(T('Tisch löschen'), 'trash', async () => { if (await confirmDialog(tf('„{*}“ löschen?', t.spiel), T('Der Spieltisch verschwindet für alle aus der Übersicht. Das lässt sich nicht rückgängig machen.'), T('Endgültig löschen'), true)) change('setTableStatus', T('Spieltisch gelöscht'), t.id, 'geloescht'); }, 'danger');
     $('managemodal').showModal();
   }
 
@@ -1371,29 +1371,29 @@
   function renderPeople(){
     const t = peopleTable();
     if (!t || !t.owner) { if ($('peoplemodal').open) $('peoplemodal').close(); return; }
-    $('people-title').textContent = t.mittag ? lunchTitle(t) : t.spiel + ' · ' + DAYS[t.tag] + ', ' + t.uhrzeit + ' Uhr';
-    $('people-count').textContent = t.anzahl + ' von ' + t.maxSpieler + (t.mittag ? ' eingetragen' : ' Plätzen belegt');
+    $('people-title').textContent = t.mittag ? lunchTitle(t) : t.spiel + ' · ' + tf('{*}, {*} Uhr', DAYS[t.tag], t.uhrzeit);
+    $('people-count').textContent = tf(t.mittag ? '{*} von {*} eingetragen' : '{*} von {*} Plätzen belegt', t.anzahl, t.maxSpieler);
     $('people-save').disabled = busy || t.anzahl >= t.maxSpieler;
     $('people-name').disabled = t.anzahl >= t.maxSpieler;
     $('people-comment').disabled = t.anzahl >= t.maxSpieler;
     const list = $('people-list'); list.replaceChildren();
-    if (!t.teilnehmer.length) list.append(el('div','help','Noch keine Mitspieler eingetragen.'));
+    if (!t.teilnehmer.length) list.append(el('div','help', T('Noch keine Mitspieler eingetragen.')));
     const wl = t.warteliste || [];
     t.teilnehmer.concat(wl).forEach((p, idx) => {
       const waiting = idx >= t.teilnehmer.length;
-      if (waiting && idx === t.teilnehmer.length) list.append(el('div','people-manage-h','Warteliste (' + wl.length + ') – rückt automatisch nach'));
+      if (waiting && idx === t.teilnehmer.length) list.append(el('div','people-manage-h', tf('Warteliste ({*}) – rückt automatisch nach', wl.length)));
       const row = el('div','people-manage-row');
       const info = el('div');
       info.append(el('div','people-manage-name',(waiting ? (idx - t.teilnehmer.length + 1) + '. ' : '') + p.name));
-      info.append(el('div','people-manage-sub', waiting ? 'Wartet auf einen freien Platz' : (p.manuell ? 'Ohne Handy eingetragen' : p.vomErsteller ? 'Vom Ersteller eingetragen · sieht es auf dem eigenen Handy' : 'Selbst angemeldet') + (p.kommentar ? ' · ' + p.kommentar : '')));
-      const remove = btn('Entfernen','btn-ghost btn-sm',async () => {
-        if (busy || !(await confirmDialog(waiting ? 'Von der Warteliste entfernen?' : 'Mitspieler entfernen?', '„'+p.name+'“ wird ' + (waiting ? 'von der Warteliste' : 'von „'+t.spiel+'“') + ' entfernt. Das bleibt im Protokoll sichtbar.' + (!waiting && wl.length ? ' ' + wl[0].name + ' rückt dann von der Warteliste nach.' : ''), 'Entfernen', true))) return;
+      info.append(el('div','people-manage-sub', waiting ? T('Wartet auf einen freien Platz') : T(p.manuell ? 'Ohne Handy eingetragen' : p.vomErsteller ? 'Vom Ersteller eingetragen · sieht es auf dem eigenen Handy' : 'Selbst angemeldet') + (p.kommentar ? ' · ' + p.kommentar : '')));
+      const remove = btn(T('Entfernen'),'btn-ghost btn-sm',async () => {
+        if (busy || !(await confirmDialog(T(waiting ? 'Von der Warteliste entfernen?' : 'Mitspieler entfernen?'), (waiting ? tf('„{*}“ wird von der Warteliste entfernt. Das bleibt im Protokoll sichtbar.', p.name) : tf('„{*}“ wird von „{*}“ entfernt. Das bleibt im Protokoll sichtbar.', p.name, t.spiel)) + (!waiting && wl.length ? ' ' + tf('{*} rückt dann von der Warteliste nach.', wl[0].name) : ''), T('Entfernen'), true))) return;
         if (busy) return;
         setBusy(true);
         try {
           await applyList(await write('removeParticipant', t.id, p.id, auth()));
           renderPeople(); toast(p.name+' entfernt');
-        } catch(e) { $('people-error').textContent = e.message; }
+        } catch(e) { $('people-error').textContent = T(e.message); }
         finally { setBusy(false); renderPeople(); }
       },'trash');
       remove.disabled = busy;
@@ -1412,13 +1412,13 @@
   /** Geschlossene Pinnwand ohne eigene Person auf diesem Gerät: erst anmelden. */
   function needLogin(){
     if (!closedBoard() || adminKey || myNames().length) return false;
-    openDevice('Diese Pinnwand ist nur für angemeldete Teilnehmende. Melde dich mit Benutzername und Passwort an – die Zugangsdaten kommen per Mail, sobald deine Anmeldung bezahlt ist.');
+    openDevice(T('Diese Pinnwand ist nur für angemeldete Teilnehmende. Melde dich mit Benutzername und Passwort an – die Zugangsdaten kommen per Mail, sobald deine Anmeldung bezahlt ist.'));
     return true;
   }
   function openPeople(t) {
     if (!t.owner) return;
     managingPeople = t.id;
-    $('people-hint').hidden = !closedBoard(); $('people-hint').textContent = 'Nur angemeldete Teilnehmende: Namen tippen und aus der Liste wählen.';
+    $('people-hint').hidden = !closedBoard(); $('people-hint').textContent = T('Nur angemeldete Teilnehmende: Namen tippen und aus der Liste wählen.');
     loadPeopleOptions();
     $('people-error').textContent = '';
     $('people-name').value = ''; $('people-last').value = '';
@@ -1433,18 +1433,18 @@
     const t = peopleTable(); if (!t || !t.owner) return;
     let name;
     try {
-      need('people-name','Bitte gib den Namen des Mitspielers ein.');
+      need('people-name', T('Bitte gib den Namen des Mitspielers ein.'));
       // Aus der Liste: Pinnwand-Name; sonst (Vor- + Nachname) eine neue Person ohne Handy
       const typed = $('people-name').value.trim(), inList = (await loadPeopleOptions()).some(p => nameKey(p.name) === nameKey(typed));
       let disp = typed;
-      if (!inList && nameMode() === 'voll' && !closedBoard()) {
+      if (!inList && nameMode() === 'voll' && !closedBoard()) { // i18n-ok: Datenwert
         const last = $('people-last').value.trim();
-        if (!last) { $('people-last').focus(); throw new Error('„' + typed + '“ steht noch nicht in der Liste. Für eine neue Person bitte auch den Nachnamen eintragen (oben Vorname).'); }
+        if (!last) { $('people-last').focus(); throw new Error(tf('„{*}“ steht noch nicht in der Liste. Für eine neue Person bitte auch den Nachnamen eintragen (oben Vorname).', typed)); }
         disp = await backend.resolveName(typed, last);
       }
       name = checkName('people-name', t, true, disp);
     }
-    catch(e) { $('people-error').textContent = e.message; return; }
+    catch(e) { $('people-error').textContent = T(e.message); return; }
     setBusy(true, $('people-save'));
     let listed = null;
     try {
@@ -1454,17 +1454,17 @@
       catch (e) {
         if (!e.data || !e.data.name) throw e;
         // Name existiert schon: bestätigen lassen, dass es dieselbe Person ist (sonst anderer Name).
-        const d = e.data, list = d.where.map(w => '• ' + SHORT[w.tag] + ' ' + w.uhrzeit + ' · ' + w.spiel + (w.host ? ' (eröffnet)' : '')).join('\n') + (d.more ? '\n• … und ' + d.more + ' weitere' : '');
+        const d = e.data, list = d.where.map(w => '• ' + SHORT[w.tag] + ' ' + clk(w.uhrzeit) + ' · ' + w.spiel + (w.host ? ' ' + T('(eröffnet)') : '')).join('\n') + (d.more ? '\n' + tf('• … und {*} weitere', d.more) : '');
         setBusy(false, $('people-save'));
-        const same = await confirmDialog('„' + d.name + '“ gibt es schon', 'Bereits eingetragen bei:\n' + list + '\n\nIst das dieselbe Person? Dann wird sie mit genau diesem Namen eingetragen und in der Statistik zusammengezählt.', 'Ja, dieselbe Person', false, 'Nein, anderer Name');
-        if (!same) { $('people-error').textContent = 'Bitte einen eindeutigen Namen eintragen, z. B. „' + d.name + ' P.“.'; $('people-name').focus(); $('people-name').select(); return; }
+        const same = await confirmDialog(tf('„{*}“ gibt es schon', d.name), T('Bereits eingetragen bei:') + '\n' + list + '\n\n' + T('Ist das dieselbe Person? Dann wird sie mit genau diesem Namen eingetragen und in der Statistik zusammengezählt.'), T('Ja, dieselbe Person'), false, T('Nein, anderer Name'));
+        if (!same) { $('people-error').textContent = tf('Bitte einen eindeutigen Namen eintragen, z. B. „{*} P.“.', d.name); $('people-name').focus(); $('people-name').select(); return; }
         setBusy(true, $('people-save'));
         listed = await write('addParticipant', t.id, name, $('people-comment').value, auth(), true);
         name = d.name;
       }
       $('people-name').value = ''; $('people-last').value = ''; $('people-comment').value = '';
-      await applyList(listed); toast(name+' hinzugefügt');
-    } catch(e) { $('people-error').textContent = e.message; }
+      await applyList(listed); toast(tf('{*} hinzugefügt', name));
+    } catch(e) { $('people-error').textContent = T(e.message); }
     finally { setBusy(false, $('people-save')); renderPeople(); }
   });
 
@@ -1476,47 +1476,47 @@
   async function ownerGroups(t){
     if (!t.owner) return;
     if (t.gruppen) { openGroups(t); return; }
-    if (t.anzahl < 2) { toast('Für Gruppen müssen mindestens 2 Personen angemeldet sein.', true); return; }
-    if (!(await confirmDialog('Gruppen jetzt auslosen?', 'Alle '+t.anzahl+' Angemeldeten werden zufällig verteilt. Danach sieht jede Person ihre Gruppe auf der Pinnwand.', 'Auslosen'))) return;
+    if (t.anzahl < 2) { toast(T('Für Gruppen müssen mindestens 2 Personen angemeldet sein.'), true); return; }
+    if (!(await confirmDialog(T('Gruppen jetzt auslosen?'), tf('Alle {*} Angemeldeten werden zufällig verteilt. Danach sieht jede Person ihre Gruppe auf der Pinnwand.', t.anzahl), T('Auslosen')))) return;
     groupId = t.id;
     if (await drawGroups()) openGroups(groupTable());
   }
   function openGroups(t){
     groupId = t.id;
-    $('group-h').textContent = 'Gruppen'; $('group-title').textContent = t.spiel+' · '+DAYS[t.tag]+', '+t.uhrzeit+' Uhr';
+    $('group-h').textContent = T('Gruppen'); $('group-title').textContent = t.spiel + ' · ' + tf('{*}, {*} Uhr', DAYS[t.tag], t.uhrzeit);
     $('group-again').hidden = !t.owner;
     renderGroups();
     if (!$('groupmodal').open) $('groupmodal').showModal();
   }
   async function drawGroups(){
     if (busy) return false; setBusy(true, $('group-again'));
-    try { await applyList(await write('drawGroups', groupId, auth())); toast('Gruppen ausgelost. Alle sehen jetzt ihre Gruppe.'); return true; }
-    catch (e) { toast(e.message, true); return false; }
+    try { await applyList(await write('drawGroups', groupId, auth())); toast(T('Gruppen ausgelost. Alle sehen jetzt ihre Gruppe.')); return true; }
+    catch (e) { toast(T(e.message), true); return false; }
     finally { setBusy(false, $('group-again')); }
   }
   function groupSummary(t){
     const g = t.gruppen || [], n = g.reduce((s,x) => s + x.length, 0);
     const f = g.filter(x => x.length === 4).length, d = g.filter(x => x.length === 3).length;
-    if (!g.length) return 'Noch nicht ausgelost.';
-    if (g.length === 1) return n+' Personen bilden eine Gruppe.';
-    const parts = [f && (f+(f === 1 ? ' Vierergruppe' : ' Vierergruppen')), d && (d+(d === 1 ? ' Dreiergruppe' : ' Dreiergruppen'))].filter(Boolean);
+    if (!g.length) return T('Noch nicht ausgelost.');
+    if (g.length === 1) return tf('{*} Personen bilden eine Gruppe.', n);
+    const parts = [f && (f === 1 ? T('1 Vierergruppe') : tf('{*} Vierergruppen', f)), d && (d === 1 ? T('1 Dreiergruppe') : tf('{*} Dreiergruppen', d))].filter(Boolean);
     const other = g.length - f - d;
-    if (other) parts.push(other+(other === 1 ? ' weitere Gruppe' : ' weitere Gruppen'));
-    return n+' Personen → '+parts.join(' und ')+'.';
+    if (other) parts.push(other === 1 ? T('1 weitere Gruppe') : tf('{*} weitere Gruppen', other));
+    return tf('{*} Personen → {*}.', n, parts.join(' ' + T('und') + ' '));
   }
   function renderGroups(){
     const t = groupTable(); if (!t) { $('groupmodal').close(); return; }
     const grid = $('group-grid'); grid.replaceChildren();
     let s = groupSummary(t);
     if (t.gruppen && !t.gruppenAktuell) {
-      s += t.ohneGruppe.length ? ' Noch ohne Gruppe: '+t.ohneGruppe.join(', ')+'.' : ' Seit der Auslosung hat sich jemand abgemeldet.';
-      if (t.owner) s += ' Du kannst neu auslosen.';
+      s += ' ' + (t.ohneGruppe.length ? tf('Noch ohne Gruppe: {*}.', t.ohneGruppe.join(', ')) : T('Seit der Auslosung hat sich jemand abgemeldet.'));
+      if (t.owner) s += ' ' + T('Du kannst neu auslosen.');
     }
     $('group-summary').textContent = s;
     (t.gruppen || []).forEach((g, i) => {
       const c = el('div','g-card'+(g.length === 3 ? ' three' : '')); c.style.animationDelay = (i*25)+'ms';
-      const h = el('h3', null, 'Gruppe '+(i+1)); h.append(el('span', null, g.length+' Pers.'));
-      const ol = el('ol'); g.forEach(p => ol.append(el('li', p.me ? 'me' : '', p.name + (p.me ? ' (du)' : ''))));
+      const h = el('h3', null, tf('Gruppe {*}', i + 1)); h.append(el('span', null, tf('{*} Pers.', g.length)));
+      const ol = el('ol'); g.forEach(p => ol.append(el('li', p.me ? 'me' : '', p.name + (p.me ? ' ' + T('(du)') : ''))));
       c.append(h, ol); grid.append(c);
     });
     grid.classList.remove('anim'); void grid.offsetWidth; grid.classList.add('anim');
@@ -1524,13 +1524,13 @@
   }
   $('group-again').addEventListener('click', async () => {
     const t = groupTable(); if (!t) return;
-    if (t.gruppen && !(await confirmDialog('Neu auslosen?', 'Die bisherigen Gruppen werden für alle ersetzt.', 'Neu auslosen'))) return;
+    if (t.gruppen && !(await confirmDialog(T('Neu auslosen?'), T('Die bisherigen Gruppen werden für alle ersetzt.'), T('Neu auslosen')))) return;
     if (await drawGroups()) renderGroups();
   });
   $('group-copy').addEventListener('click', () => {
     const t = groupTable(); if (!t || !t.gruppen) return;
-    const txt = t.spiel+' ('+DAYS[t.tag]+', '+t.uhrzeit+' Uhr): Gruppen\n\n'+t.gruppen.map((g,i) => 'Gruppe '+(i+1)+': '+g.map(p => p.name).join(', ')).join('\n');
-    copyText(txt).then(ok => toast(ok ? 'Gruppen kopiert' : 'Kopieren nicht möglich', !ok));
+    const txt = tf('{*} ({*}, {*} Uhr): Gruppen', t.spiel, DAYS[t.tag], t.uhrzeit) + '\n\n' + t.gruppen.map((g,i) => tf('Gruppe {*}: {*}', i + 1, g.map(p => p.name).join(', '))).join('\n');
+    copyText(txt).then(ok => toast(ok ? T('Gruppen kopiert') : T('Kopieren nicht möglich'), !ok));
   });
 
   async function copyText(txt){
@@ -1574,9 +1574,9 @@
     document.querySelectorAll('.has-dot .dot').forEach(d => { d.hidden = !u.length; });
     if (!u.length) { box.hidden = true; box.replaceChildren(); return; }
     const b = el('button', 'news-btn'); b.type = 'button';
-    const tx = el('span', 'tx'); tx.append(el('b', null, u.length === 1 ? 'Neue Mitteilung der Orga' : u.length + ' neue Mitteilungen der Orga'), noTr(el('span', 'pv', u[0].text.replace(/\s+/g, ' '))));
+    const tx = el('span', 'tx'); tx.append(el('b', null, u.length === 1 ? T('Neue Mitteilung der Orga') : tf('{*} neue Mitteilungen der Orga', u.length)), noTr(el('span', 'pv', u[0].text.replace(/\s+/g, ' '))));
     const go = icon('chev'); go.setAttribute('class', 'i nu-go');
-    b.append(icon('megaphone'), tx, go); b.setAttribute('aria-label', tx.firstChild.textContent + ': ' + u[0].text.replace(/\s+/g, ' ') + '. Öffnen');
+    b.append(icon('megaphone'), tx, go); b.setAttribute('aria-label', tf('{*}: {*}. Öffnen', tx.firstChild.textContent, u[0].text.replace(/\s+/g, ' ')));
     b.addEventListener('click', openInfos);
     box.replaceChildren(b); box.hidden = false;
   }
@@ -1590,23 +1590,23 @@
     document.body.classList.add('gated'); document.body.classList.remove('pending');
     // Auch unsichtbar nichts stehen lassen: Liste leeren, Zwischenspeicher weg
     tables = []; try { $('list').replaceChildren(); } catch (_) {}
-    if (g.name) { $('con-name').textContent = g.name; document.title = g.name + ' · Spieltisch-Pinnwand'; }
+    if (g.name) { $('con-name').textContent = g.name; document.title = g.name + ' · ' + T('Spieltisch-Pinnwand'); }
     const box = el('section', 'gate card'); box.id = 'gate';
     const p = (t, cls) => el('p', cls || null, t);
-    const login = el('button', 'btn btn-primary', 'Einloggen'); login.type = 'button'; login.addEventListener('click', () => openDevice());
+    const login = el('button', 'btn btn-primary', T('Einloggen')); login.type = 'button'; login.addEventListener('click', () => openDevice());
     const acts = el('div', 'gate-acts'); acts.append(login);
     const notes = [];
     if (g.registration) {
       if (g.regState === 'open') {
-        const join = el('a', 'btn btn-soft', 'Teilnehmen'); join.href = '/c/' + SLUG + '/anmeldung'; acts.append(join);
-        if (g.inviteOnly) notes.push(p('Die Anmeldung ist zurzeit nur mit Einladung möglich – bitte den Link aus deiner Einladung verwenden.' + (g.publicFromText ? ' Für alle offen ab ' + g.publicFromText + '.' : ''), 'help'));
-      } else if (g.regState === 'closed') notes.push(p('Die Anmeldung ist geschlossen.', 'help'));
-      else notes.push(p('Die Anmeldung ist noch nicht geöffnet.' + (g.opensText ? ' Sie öffnet am ' + g.opensText + '.' : ''), 'help'));
+        const join = el('a', 'btn btn-soft', T('Teilnehmen')); join.href = '/c/' + SLUG + '/anmeldung'; acts.append(join);
+        if (g.inviteOnly) notes.push(p(T('Die Anmeldung ist zurzeit nur mit Einladung möglich – bitte den Link aus deiner Einladung verwenden.') + (g.publicFromText ? ' ' + tf('Für alle offen ab {*}.', g.publicFromText) : ''), 'help'));
+      } else if (g.regState === 'closed') notes.push(p(T('Die Anmeldung ist geschlossen.'), 'help'));
+      else notes.push(p(T('Die Anmeldung ist noch nicht geöffnet.') + (g.opensText ? ' ' + tf('Sie öffnet am {*}.', g.opensText) : ''), 'help'));
     }
-    const home = el('a', 'gate-home', '‹ Zur Übersicht aller Cons'); home.href = '/';
-    box.append(el('div', 'gate-ic', '🔒'), el('h2', null, 'Nur für Teilnehmende'),
-      p('Die Pinnwand' + (g.name ? ' von „' + g.name + '“' : '') + ' sehen nur angemeldete Teilnehmende, die Orga und Admins.'),
-      p(g.accounts ? 'Einloggen mit Benutzername und Passwort (kommt per Mail, sobald deine Anmeldung bezahlt ist) – oder mit Name und PIN, wenn die Orga dich eingetragen hat.' : 'Einloggen mit Name und PIN, wenn die Orga dich eingetragen hat.', 'help'),
+    const home = el('a', 'gate-home', T('‹ Zur Übersicht aller Cons')); home.href = '/';
+    box.append(el('div', 'gate-ic', '🔒'), el('h2', null, T('Nur für Teilnehmende')),
+      p(g.name ? tf('Die Pinnwand von „{*}“ sehen nur angemeldete Teilnehmende, die Orga und Admins.', g.name) : T('Die Pinnwand sehen nur angemeldete Teilnehmende, die Orga und Admins.')),
+      p(T(g.accounts ? 'Einloggen mit Benutzername und Passwort (kommt per Mail, sobald deine Anmeldung bezahlt ist) – oder mit Name und PIN, wenn die Orga dich eingetragen hat.' : 'Einloggen mit Name und PIN, wenn die Orga dich eingetragen hat.'), 'help'),
       acts, ...notes, home);
     document.querySelector('main').prepend(box);
     // Nach dem Einloggen: Seite neu laden (dann mit Anmeldung)
@@ -1660,7 +1660,7 @@
   function applyModules(){
     const sp = modOn('spiele'), fm = modOn('flohmarkt'), st = modOn('statistik');
     $('tab-brought').hidden = !sp; $('tab-market').hidden = !fm; $('tab-wish').hidden = !sp || !modOn('wunschspiele');
-    const label = { 'open-games': sp && fm ? 'Spiele & Flohmarkt' : sp ? 'Spiele' : fm ? 'Flohmarkt' : 'Nachrichten', 'mobile-games': sp ? 'Spiele' : fm ? 'Flohmarkt' : 'Nachrichten' };
+    const label = { 'open-games': T(sp && fm ? 'Spiele & Flohmarkt' : sp ? 'Spiele' : fm ? 'Flohmarkt' : 'Nachrichten'), 'mobile-games': T(sp ? 'Spiele' : fm ? 'Flohmarkt' : 'Nachrichten') };
     for (const id of Object.keys(label)) { const t = [...$(id).childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (t) t.textContent = label[id]; }
     for (const id of ['open-stats', 'mobile-stats', 'over-stats']) $(id).hidden = !st;
     $('acct-login').hidden = !modOn('konten');
@@ -1675,52 +1675,52 @@
   $('open-infos').addEventListener('click', openInfos);
   $('mobile-infos').addEventListener('click', openInfos);
   const fmtDate = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
-  const MEALS = [['fruehstueck', 'Frühstück'], ['mittag', 'Mittagessen'], ['abend', 'Abendessen']];
+  const MEALS = [['fruehstueck', 'Frühstück'], ['mittag', 'Mittagessen'], ['abend', 'Abendessen']]; // i18n-ok: übersetzt bei der Anzeige
   function renderInfos(highlight){
     const body = $('infos-body'), hl = highlight || [];
     body.replaceChildren();
     // Mitteilungen
-    const s1 = el('section', 'inf-sec'); s1.append(el('h3', null, 'Mitteilungen der Orga'));
-    if (!INFOS.meldungen.length) s1.append(el('p', 'help', 'Zurzeit keine Mitteilungen.'));
+    const s1 = el('section', 'inf-sec'); s1.append(el('h3', null, T('Mitteilungen der Orga')));
+    if (!INFOS.meldungen.length) s1.append(el('p', 'help', T('Zurzeit keine Mitteilungen.')));
     INFOS.meldungen.forEach(m => {
       const c = el('div', 'msg' + (hl.includes(m.id) ? ' unread' : ''));
-      c.append(noTr(el('p', null, m.text)), el('small', null, fmtWhen(m.atMs) + ' Uhr'));
+      c.append(noTr(el('p', null, m.text)), el('small', null, tf('{*} Uhr', fmtWhen(m.atMs))));
       s1.append(c);
     });
-    if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Mitteilungen bearbeiten'); a.href = VW + '#infos'; s1.append(a); }
+    if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', T('Mitteilungen bearbeiten')); a.href = VW + '#infos'; s1.append(a); }
     body.append(s1);
     // Programm der Con (Pinnwand › Programm)
     const sp = programmeSection();
-    if (sp) { if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Programm bearbeiten'); a.href = VW + '#programm'; sp.append(a); } body.append(sp); }
+    if (sp) { if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', T('Programm bearbeiten')); a.href = VW + '#programm'; sp.append(a); } body.append(sp); }
     // Essenszeiten je Con-Tag
     const s2 = el('section', 'inf-sec'), head = el('div'); head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px';
-    const h3 = el('h3', null, 'Essenszeiten'); h3.style.margin = '0'; head.append(h3);
+    const h3 = el('h3', null, T('Essenszeiten')); h3.style.margin = '0'; head.append(h3);
     s2.append(head);
     // Vergangene Tage fallen weg (deutsche Zeit); ohne bekannte Daten alle zeigen.
     // Nur Mahlzeiten, die die Orga anbietet (Essensplan); ohne Plan alle. Tage ohne Essen fallen weg.
     const offered = d => MEALS.filter(([k]) => !INFOS.plan || !d.date || (INFOS.plan[d.date] || []).includes(k));
     const today = localDate(), days = (CON_DAYS.length ? CON_DAYS : dayKeys.map(k => ({key: k, date: ''}))).filter(d => (!d.date || d.date >= today) && offered(d).length), grid = el('div', 'meals');
-    if (!days.length) s2.append(el('p', 'help', INFOS.plan ? 'Ab heute gibt es kein Essen mehr.' : 'Alle Con-Tage sind vorbei.'));
+    if (!days.length) s2.append(el('p', 'help', T(INFOS.plan ? 'Ab heute gibt es kein Essen mehr.' : 'Alle Con-Tage sind vorbei.')));
     days.forEach(d => {
       const c = el('div', 'meal-day'), vals = (d.date && INFOS.essen[d.date]) || {};
       c.append(el('h4', null, DAYS[d.key] + (d.date ? ', ' + fmtDate(d.date) : '')));
       offered(d).forEach(([k, label]) => {
-        const r = el('div', 'meal-row'); r.append(el('span', null, label), vals[k] ? el('span', null, vals[k]) : el('span', 'open', 'noch offen')); c.append(r);
+        const r = el('div', 'meal-row'); r.append(el('span', null, T(label)), vals[k] ? noTr(el('span', null, clk(vals[k]))) : el('span', 'open', T('noch offen'))); c.append(r);
         // Was es gibt (nur wenn eingetragen), je Ernährungsform
-        const mn = ((INFOS.menu || {})[d.date] || {})[k] || {}, items = [['normal', ''], ['veg', 'vegetarisch'], ['vegan', 'vegan']].filter(([x]) => mn[x]);
-        if (items.length) { const ul = el('div', 'meal-menu'); items.forEach(([x, t]) => { const li = el('div'); if (t || items.length > 1) li.append(el('b', null, (t || 'normal') + ': ')); li.append(mn[x]); ul.append(li); }); c.append(ul); }
+        const mn = ((INFOS.menu || {})[d.date] || {})[k] || {}, items = [['normal', ''], ['veg', 'vegetarisch'], ['vegan', 'vegan']].filter(([x]) => mn[x]); // i18n-ok: Werte, Anzeige über T()
+        if (items.length) { const ul = el('div', 'meal-menu'); items.forEach(([x, t]) => { const li = el('div'); if (t || items.length > 1) li.append(el('b', null, T(t || 'normal') + ': ')); li.append(noTr(el('span', null, mn[x]))); ul.append(li); }); c.append(ul); }
         // Selbstversorger: gemeinsam kochen (wer kocht was), bestellen (Hinweis, Zahl der Wünsche) oder jeder für sich
         const ck = INFOS.cooking && INFOS.cooking.selfCater ? INFOS.cooking : null;
         if (ck && d.date) {
           const mode = ((ck.modes || {})[d.date] || {})[k] || 'kochen', note = ((ck.notes || {})[d.date] || {})[k] || '', box = el('div', 'meal-menu');
-          if (mode === 'selbst') box.append(el('div', null, '🍽️ Jeder für sich'));
-          else if (mode === 'bestellen') { const n = ((ck.orders || []).find(o => o.day === d.date && o.meal === k) || {}).n || 0; box.append(el('div', null, '📦 Wird bestellt' + (n ? ' · ' + n + (n === 1 ? ' Wunsch' : ' Wünsche') : ''))); }
-          else { const cooks = (ck.cooks || []).filter(x => x.day === d.date && x.meal === k); const li = el('div'); li.append(el('b', null, '🧑‍🍳 Es kochen: ')); li.append(cooks.length ? cooks.map(x => (x.team ? '👥 ' : '') + x.name + (x.text ? ' (' + x.text + ')' : '')).join(', ') : 'noch offen – in der Essensabfrage eintragen'); box.append(li);
+          if (mode === 'selbst') box.append(el('div', null, T('🍽️ Jeder für sich')));
+          else if (mode === 'bestellen') { const n = ((ck.orders || []).find(o => o.day === d.date && o.meal === k) || {}).n || 0; box.append(el('div', null, T('📦 Wird bestellt') + (n ? ' · ' + (n === 1 ? T('1 Wunsch') : tf('{*} Wünsche', n)) : ''))); }
+          else { const cooks = (ck.cooks || []).filter(x => x.day === d.date && x.meal === k); const li = el('div'); li.append(el('b', null, T('🧑‍🍳 Es kochen: '))); li.append(cooks.length ? noTr(el('span', null, cooks.map(x => (x.team ? '👥 ' : '') + x.name + (x.text ? ' (' + x.text + ')' : '')).join(', '))) : T('noch offen – in der Essensabfrage eintragen')); box.append(li);
             // Gerichte aus Kochen & Einkaufen mit Allergenen
-            (ck.recipes || []).filter(x => x.day === d.date && x.meal === k).forEach(x => { const g = el('div'); g.append(el('b', null, '🍲 ' + x.title));
-              const al = [(x.allergens || []).join(', '), (x.maybe || []).length ? 'kann enthalten: ' + x.maybe.join(', ') : ''].filter(Boolean).join(' · ');
-              g.append(' – ' + (al ? 'Allergene: ' + al : 'ohne Hauptallergene')); box.append(g); }); }
-          if (note) box.append(el('div', 'help', note));
+            (ck.recipes || []).filter(x => x.day === d.date && x.meal === k).forEach(x => { const g = el('div'); g.append(noTr(el('b', null, '🍲 ' + x.title)));
+              const al = [(x.allergens || []).map(T).join(', '), (x.maybe || []).length ? tf('kann enthalten: {*}', x.maybe.map(T).join(', ')) : ''].filter(Boolean).join(' · ');
+              g.append(' – ' + (al ? tf('Allergene: {*}', al) : T('ohne Hauptallergene'))); box.append(g); }); }
+          if (note) box.append(noTr(el('div', 'help', note)));
           c.append(box);
         }
       });
@@ -1728,18 +1728,18 @@
     });
     // Noch gar nichts eingetragen (keine Zeit, kein Gericht, keine Selbstversorgung): eine Zeile statt lauter „noch offen“
     const anyInfo = (INFOS.cooking && INFOS.cooking.selfCater) || days.some(d => d.date && (Object.values(INFOS.essen[d.date] || {}).some(Boolean) || Object.keys((INFOS.menu || {})[d.date] || {}).length));
-    if (days.length && !anyInfo) s2.append(el('p', 'help', 'Die Essenszeiten stehen hier, sobald die Orga sie eingetragen hat.'));
-    else if (days.length) { s2.append(grid); s2.append(el('p', 'help', 'Zeiten können sich noch ändern – hier steht immer der aktuelle Stand.')); }
-    if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', 'Essensplan bearbeiten'); a.href = VW + '#essensplan'; s2.append(a); }
-    if (INFOS.cooking && INFOS.cooking.selfCater && (INFOS.cooking.recipes || []).length) s2.append(el('p', 'help', 'Allergene sind aus den Zutaten abgeleitet. Bei einer Allergie bitte vor dem Essen beim Kochteam nachfragen.'));
+    if (days.length && !anyInfo) s2.append(el('p', 'help', T('Die Essenszeiten stehen hier, sobald die Orga sie eingetragen hat.')));
+    else if (days.length) { s2.append(grid); s2.append(el('p', 'help', T('Zeiten können sich noch ändern – hier steht immer der aktuelle Stand.'))); }
+    if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', T('Essensplan bearbeiten')); a.href = VW + '#essensplan'; s2.append(a); }
+    if (INFOS.cooking && INFOS.cooking.selfCater && (INFOS.cooking.recipes || []).length) s2.append(el('p', 'help', T('Allergene sind aus den Zutaten abgeleitet. Bei einer Allergie bitte vor dem Essen beim Kochteam nachfragen.')));
     if (modOn('essen')) body.append(s2); // Modul „Essen“
     // Mein Essen: laut Anmeldung und eigene Auswahl in den Essensabfragen – ganz unten, nicht ständig auf der Pinnwand
     const mineMeal = loaded ? modCall('essen', 'mine') : null;
     if (mineMeal) body.append(mineMeal);
     // Impressum der Software: unauffällig ganz unten
     const ft = el('p', 'inf-foot'), link = (href, t) => { const a = el('a', null, t); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
-    ft.append('Con-Verwaltung · © 2026 Joachim Pfaffl · Lizenz: ', link('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', link('https://github.com/floppi77/con-verwaltung', 'Quellcode auf GitHub'));
-    if (document.documentElement.dataset.impressum) { const a = el('a', null, 'Impressum'); a.href = '/impressum'; ft.append(' · ', a); } // Impressum der Instanz
+    ft.append(T('Con-Verwaltung · © 2026 Joachim Pfaffl · Lizenz: '), link('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', link('https://github.com/floppi77/con-verwaltung', T('Quellcode auf GitHub')));
+    if (document.documentElement.dataset.impressum) { const a = el('a', null, T('Impressum')); a.href = '/impressum'; ft.append(' · ', a); } // Impressum der Instanz
     body.append(ft);
   }
 
@@ -1748,7 +1748,7 @@
   // Ab wann „Die Con ist vorbei“ gilt (Server: overMs; ältere Antwort: Mo 00:00 + 2 Std.)
   const overAt = info => Number(info.overMs) || Number(info.toMs) + 120*60000;
   // Name, Untertitel, Logo der Con (Orga › Con). Der Server schreibt sie schon ins HTML; hier nur Änderungen nachziehen.
-  let conName = 'Spieltisch-Pinnwand';
+  let conName = 'Spieltisch-Pinnwand'; // i18n-ok: Vorgabe bis der Name da ist
   /* ---------- Farbschema der Con ---------- */
   const themeIcon = t => '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t || 'gruen');
   let savedTheme = (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen', themeReq = 0;
@@ -1770,8 +1770,8 @@
     conName = look.name;
     applyModules();
     $('con-name').textContent = look.name; $('con-tagline').textContent = look.untertitel || ''; $('con-tagline').hidden = !look.untertitel;
-    $('con-over-h').textContent = 'Die ' + look.name + ' ist vorbei'; $('stats-sub').textContent = look.name;
-    document.title = look.name + ' · Spieltische';
+    $('con-over-h').textContent = tf('Die {*} ist vorbei', look.name); $('stats-sub').textContent = look.name;
+    document.title = look.name + ' · ' + T('Spieltische');
     lastLook = look; applyFields(look.felder); if (look.quick) renderPresets(look.quick);
     if (look.theme) { savedTheme = look.theme; applyScheme(look.theme); }
     const img = $('con-logo');
@@ -1800,12 +1800,12 @@
   function renderOrgaBar(){
     $('orga-bar').hidden = !adminKey; $('open-admin').hidden = !!adminKey;
     const isAdmin = adminKey === 'admin';
-    $('orga-txt').textContent = isAdmin ? '🛡️ Admin' : '🛡️ Orga';
+    $('orga-txt').textContent = T(isAdmin ? '🛡️ Admin' : '🛡️ Orga');
     $('orga-home').hidden = !isAdmin;
-    $('orga-exit').replaceChildren(el('span', 'ob-l', isAdmin ? 'Admin-Modus beenden' : 'Orga-Modus beenden'), el('span', 'ob-s', 'Beenden'));
-    $('orga-exit').setAttribute('aria-label', isAdmin ? 'Admin-Modus beenden' : 'Orga-Modus beenden');
-    $('orga-home').replaceChildren('🏠', el('span', 'ob-l', ' Startseite'));
-    $('orga-home').setAttribute('aria-label', 'Startseite');
+    $('orga-exit').replaceChildren(el('span', 'ob-l', T(isAdmin ? 'Admin-Modus beenden' : 'Orga-Modus beenden')), el('span', 'ob-s', T('Beenden')));
+    $('orga-exit').setAttribute('aria-label', T(isAdmin ? 'Admin-Modus beenden' : 'Orga-Modus beenden'));
+    $('orga-home').replaceChildren('🏠', el('span', 'ob-l', ' ' + T('Startseite')));
+    $('orga-home').setAttribute('aria-label', T('Startseite'));
   }
   /* ---------- Einstellungen: eigene Verwaltungsseite (Anmeldung, Con, Räume, Personen, Infos, Essen, Orga-Links) ---------- */
   $('orga-hub').addEventListener('click', () => { location.href = VW; });
@@ -1819,33 +1819,34 @@
       const r = await backend.adminLogin($('admin-pw').value, $('admin-code').value.trim(), $('admin-user').value.trim());
       if (r === 'need2fa') { $('admin-code-f').hidden = false; $('admin-code').focus(); return; }
       adminKey = 'admin'; ls.set(KEY_ADMIN, ''); $('adminmodal').close(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
-      await refresh(); toast(r === 'recovered' ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › Dein Admin-Zugang neu einrichten.' : 'Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.', false, r === 'recovered' ? 9000 : 5000);
-    } catch (e) { $('admin-error').textContent = e.message; }
+      await refresh(); toast(T(r === 'recovered' ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › Dein Admin-Zugang neu einrichten.' : 'Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.'), false, r === 'recovered' ? 9000 : 5000);
+    } catch (e) { $('admin-error').textContent = T(e.message); }
     finally { b.disabled = false; }
   });
   async function enableAdmin(key){
     let ok = false;
     try { ok = await call('checkAdmin', key); } catch (_) {}
-    if (!ok) { toast('Dieser Orga-Link ist ungültig.', true); return; }
+    if (!ok) { toast(T('Dieser Orga-Link ist ungültig.'), true); return; }
     adminKey = key; ls.set(KEY_ADMIN, key); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
-    await refresh(); toast('Orga-Modus aktiv: Du kannst alle Tische verwalten.', false, 5000);
+    await refresh(); toast(T('Orga-Modus aktiv: Du kannst alle Tische verwalten.'), false, 5000);
   }
   $('orga-exit').addEventListener('click', async () => {
     const isAdmin = adminKey === 'admin';
-    if (!(await confirmDialog(isAdmin ? 'Admin-Modus beenden?' : 'Orga-Modus beenden?', isAdmin ? 'Auf diesem Gerät bist du danach nicht mehr als Admin angemeldet – auch nicht auf der Startseite.' : 'Auf diesem Gerät kannst du danach nur noch deine eigenen Tische verwalten. Mit dem Orga-Link lässt sich der Modus jederzeit wieder einschalten.', 'Beenden'))) return;
+    if (!(await confirmDialog(T(isAdmin ? 'Admin-Modus beenden?' : 'Orga-Modus beenden?'), T(isAdmin ? 'Auf diesem Gerät bist du danach nicht mehr als Admin angemeldet – auch nicht auf der Startseite.' : 'Auf diesem Gerät kannst du danach nur noch deine eigenen Tische verwalten. Mit dem Orga-Link lässt sich der Modus jederzeit wieder einschalten.'), T('Beenden')))) return;
     if (isAdmin) await backend.adminLogout();
-    adminKey = ''; ls.set(KEY_ADMIN, ''); backend.orgaExit(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true); await refresh(); toast(isAdmin ? 'Als Admin abgemeldet' : 'Orga-Modus beendet');
+    adminKey = ''; ls.set(KEY_ADMIN, ''); backend.orgaExit(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true); await refresh(); toast(T(isAdmin ? 'Als Admin abgemeldet' : 'Orga-Modus beendet'));
   });
   /* ---------- Hell / Dunkel ---------- */
   const KEY_THEME = 'cv.theme', THEMES = ['auto', 'light', 'dark'];
-  const THEME_TXT = {auto: 'wie System', light: 'Hell', dark: 'Dunkel'}, THEME_ICON = {auto: 'auto', light: 'sun', dark: 'moon'};
+  const THEME_TXT = {auto: 'wie System', light: 'Hell', dark: 'Dunkel'}, // i18n-ok: Anzeige über T()
+     THEME_ICON = {auto: 'auto', light: 'sun', dark: 'moon'};
   function applyTheme(t, announce){
     if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
     const b = $('theme-btn'); b.querySelector('use').setAttribute('href', '#i-' + THEME_ICON[t]);
     const next = THEMES[(THEMES.indexOf(t) + 1) % 3];
-    b.title = 'Darstellung: ' + THEME_TXT[t] + ' – tippen für ' + THEME_TXT[next];
+    b.title = tf('Darstellung: {*} – tippen für {*}', T(THEME_TXT[t]), T(THEME_TXT[next]));
     b.setAttribute('aria-label', b.title);
-    if (announce) toast('Darstellung: ' + THEME_TXT[t]);
+    if (announce) toast(tf('Darstellung: {*}', T(THEME_TXT[t])));
   }
   let theme = ls.get(KEY_THEME); if (!THEMES.includes(theme)) theme = 'auto';
   applyTheme(theme);
@@ -1877,7 +1878,7 @@
   /** Geschlossene Pinnwand, niemand angemeldet: statt Name + PIN ein Knopf zum Anmelden. */
   function loginPrompt(box, what){
     const b = el('button', 'btn btn-soft btn-sm', T('Anmelden')); b.type = 'button';
-    b.addEventListener('click', () => { const d = box.closest('dialog'); if (d && d.open) d.close(); openDevice('Diese Pinnwand ist nur für angemeldete Teilnehmende. Melde dich mit Benutzername und Passwort an.'); });
+    b.addEventListener('click', () => { const d = box.closest('dialog'); if (d && d.open) d.close(); openDevice(T('Diese Pinnwand ist nur für angemeldete Teilnehmende. Melde dich mit Benutzername und Passwort an.')); });
     box.append(el('p', 'help', tf('{*} geht mit deinem Konto: bitte zuerst anmelden.', what)), b);
   }
   // Welche eigenen Namen haben schon eine PIN? (nach jedem Laden einmal abgleichen)
@@ -1901,14 +1902,14 @@
     for (const id of ['ersteller', 'joinname']) {
       const lab = $(id + '-l'), inp = $(id), lastF = $(id + '-last-f'), help = $(id + '-help'), nickL = $(id === 'ersteller' ? 'erstellernick' : 'joinnick');
       lastF.hidden = m !== 'voll';
-      lab.textContent = m === 'voll' ? 'Vorname' : m === 'nick' ? 'Dein Nickname' : 'Dein Name';
+      lab.textContent = T(m === 'voll' ? 'Vorname' : m === 'nick' ? 'Dein Nickname' : 'Dein Name');
       inp.maxLength = m === 'voll' ? 20 : 12;
-      inp.placeholder = m === 'voll' ? 'z. B. Anna' : m === 'nick' ? 'z. B. Hobbit (max. 12 Zeichen)' : 'z. B. Chris S. (max. 12 Zeichen)';
-      help.hidden = m !== 'voll'; help.textContent = 'Auf der Pinnwand steht dann z. B. „Anna Al.“ – Vorname und die ersten Buchstaben des Nachnamens.';
+      inp.placeholder = T(m === 'voll' ? 'z. B. Anna' : m === 'nick' ? 'z. B. Hobbit (max. 12 Zeichen)' : 'z. B. Chris S. (max. 12 Zeichen)');
+      help.hidden = m !== 'voll'; help.textContent = T('Auf der Pinnwand steht dann z. B. „Anna Al.“ – Vorname und die ersten Buchstaben des Nachnamens.');
       // Nur Nicknamen: der Nickname ist schon der Name – kein zweites Feld
       nickL.hidden = m === 'nick'; nickL.previousElementSibling.hidden = m === 'nick';
     }
-    $('rec-name').placeholder = m === 'voll' ? 'Vorname' : m === 'nick' ? 'Dein Nickname' : 'Dein Name';
+    $('rec-name').placeholder = T(m === 'voll' ? 'Vorname' : m === 'nick' ? 'Dein Nickname' : 'Dein Name');
     $('rec-name').setAttribute('aria-label', $('rec-name').placeholder);
     $('rec-name-last').hidden = m !== 'voll'; $('rec-name').parentElement.classList.toggle('full', m === 'voll');
     $('people-last-f').hidden = m !== 'voll' || closedBoard();
@@ -1926,11 +1927,11 @@
   async function whoName(id, anyKnown){
     const first = $(id).value.trim().replace(/\s+/g, ' '), lastEl = $(id + '-last'), last = lastEl ? lastEl.value.trim().replace(/\s+/g, ' ') : '';
     if (nameMode() !== 'voll') return first;
-    if (!first) { $(id).focus(); throw new Error('Bitte deinen Vornamen eingeben.'); }
+    if (!first) { $(id).focus(); throw new Error(T('Bitte deinen Vornamen eingeben.')); }
     if (!last) {
       if (myNames().some(n => nameKey(n) === nameKey(first)) || anyKnown) return first;
       if (lastEl) lastEl.focus();
-      throw new Error('Bitte auch deinen Nachnamen eingeben – auf der Pinnwand steht dann dein Vorname mit den ersten Buchstaben des Nachnamens, z. B. „Anna Al.“.');
+      throw new Error(T('Bitte auch deinen Nachnamen eingeben – auf der Pinnwand steht dann dein Vorname mit den ersten Buchstaben des Nachnamens, z. B. „Anna Al.“.'));
     }
     return backend.resolveName(first, last);
   }
@@ -1951,11 +1952,11 @@
     const d = p.split('').map(Number);
     return d.every(x => x === d[0]) || d.every((x, i) => !i || x === d[i-1] + 1) || d.every((x, i) => !i || x === d[i-1] - 1) || (d[0] === d[2] && d[1] === d[3]) || WEAK.includes(p);
   }
-  const WEAK_MSG = 'Diese PIN ist zu leicht zu erraten (z. B. 1234, 0000, 1212). Bitte eine andere wählen.';
+  const WEAK_MSG = 'Diese PIN ist zu leicht zu erraten (z. B. 1234, 0000, 1212). Bitte eine andere wählen.'; // i18n-ok: wird bei der Anzeige mit T() übersetzt
   const pinValue = (inputId, fieldId) => {
     if ($(fieldId).hidden) return '';
     const v = $(inputId).value.trim();
-    if (!/^\d{4}$/.test(v)) { $(inputId).focus(); throw new Error('Bitte wähle eine PIN aus genau 4 Ziffern – damit erkennt dich die Pinnwand auf jedem Gerät wieder.'); }
+    if (!/^\d{4}$/.test(v)) { $(inputId).focus(); throw new Error(T('Bitte wähle eine PIN aus genau 4 Ziffern – damit erkennt dich die Pinnwand auf jedem Gerät wieder.')); }
     if (weakPin(v)) { $(inputId).focus(); $(inputId).select(); throw new Error(WEAK_MSG); }
     return v;
   };
@@ -1965,31 +1966,31 @@
     $('pin-mine').hidden = !names.length;
     names.forEach(n => {
       const has = withPin.some(w => nameKey(w) === nameKey(n)), row = el('div', 'pin-row');
-      const info = el('div'); info.append(el('b', null, n), el('small', has ? 'ok' : 'miss', has ? '✓ PIN festgelegt' : 'Noch keine PIN – bitte festlegen'));
-      const tg = btn(has ? 'Ändern' : 'Festlegen', has ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', () => { ed.hidden = !ed.hidden; if (!ed.hidden) inp.focus(); });
+      const info = el('div'); info.append(el('b', null, n), el('small', has ? 'ok' : 'miss', T(has ? '✓ PIN festgelegt' : 'Noch keine PIN – bitte festlegen')));
+      const tg = btn(T(has ? 'Ändern' : 'Festlegen'), has ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', () => { ed.hidden = !ed.hidden; if (!ed.hidden) inp.focus(); });
       const ed = el('div', 'pin-edit'); ed.hidden = has;
-      const inp = el('input', 'pin-input'); inp.type = PIN_TYPE; inp.inputMode = 'numeric'; inp.maxLength = 4; inp.placeholder = '····'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Neue PIN für ' + n);
-      const save = btn('PIN speichern', 'btn-soft btn-sm', async () => {
+      const inp = el('input', 'pin-input'); inp.type = PIN_TYPE; inp.inputMode = 'numeric'; inp.maxLength = 4; inp.placeholder = '····'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', tf('Neue PIN für {*}', n));
+      const save = btn(T('PIN speichern'), 'btn-soft btn-sm', async () => {
         $('rec-error').textContent = '';
-        try { await call('changePin', n, inp.value.trim(), auth()); rememberPin(n); pinMissing = pinMissing.filter(x => nameKey(x) !== nameKey(n)); toast('PIN für „' + n + '“ gespeichert – gut merken!'); renderNextUp(); renderPinList(withPin.concat([n])); }
-        catch (e) { $('rec-error').textContent = e.message; }
+        try { await call('changePin', n, inp.value.trim(), auth()); rememberPin(n); pinMissing = pinMissing.filter(x => nameKey(x) !== nameKey(n)); toast(tf('PIN für „{*}“ gespeichert – gut merken!', n)); renderNextUp(); renderPinList(withPin.concat([n])); }
+        catch (e) { $('rec-error').textContent = T(e.message); }
       });
       ed.append(inp, save); row.append(info, tg, ed);
       // Freiwillige E-Mail nur für „PIN vergessen“ (sieht niemand, auch nicht die Orga)
-      const mail = el('div', 'pin-edit'); const mi = el('input'); mi.type = 'email'; mi.placeholder = 'E-Mail für „PIN vergessen“ (optional)'; mi.autocomplete = 'email'; mi.setAttribute('aria-label', 'E-Mail für ' + n);
+      const mail = el('div', 'pin-edit'); const mi = el('input'); mi.type = 'email'; mi.placeholder = T('E-Mail für „PIN vergessen“ (optional)'); mi.autocomplete = 'email'; mi.setAttribute('aria-label', tf('E-Mail für {*}', n));
       mi.style.cssText = 'flex:1;min-width:0;min-height:42px;border-radius:10px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:6px 10px;font-size:16px';
-      const ms = btn('Speichern', 'btn-ghost btn-sm', async () => {
+      const ms = btn(T('Speichern'), 'btn-ghost btn-sm', async () => {
         $('rec-error').textContent = '';
-        try { const r = await backend.setEmail(n, mi.value.trim()); toast(r.hasEmail ? (r.mailReady ? 'E-Mail gespeichert – damit kannst du eine vergessene PIN selbst zurücksetzen.' : 'E-Mail gespeichert. Der Versand ist noch nicht eingerichtet; bis dahin hilft die Orga.') : 'E-Mail entfernt.', false, 6000); }
-        catch (e) { $('rec-error').textContent = e.message; }
+        try { const r = await backend.setEmail(n, mi.value.trim()); toast(T(r.hasEmail ? (r.mailReady ? 'E-Mail gespeichert – damit kannst du eine vergessene PIN selbst zurücksetzen.' : 'E-Mail gespeichert. Der Versand ist noch nicht eingerichtet; bis dahin hilft die Orga.') : 'E-Mail entfernt.'), false, 6000); }
+        catch (e) { $('rec-error').textContent = T(e.message); }
       });
       mail.append(mi, ms); row.append(mail); list.append(row);
     });
   }
   async function openDevice(intro, prefillName){
     const has = anyMine(), acc = !!backend.account();
-    $('device-h').textContent = prefillName ? 'Bist du ' + prefillName + '?' : acc ? 'Konto & Benachrichtigungen' : has ? 'PIN & Benachrichtigungen' : 'Schon eingetragen?';
-    $('device-sub').textContent = intro || (prefillName ? 'Dann gib deine PIN ein – danach bist du auf diesem Gerät wieder ' + prefillName + '.' : acc ? 'Dein Zugang gilt auf allen Geräten und für alle Cons.' : 'Mit Benutzername und Passwort – oder ohne Konto mit Name und PIN.');
+    $('device-h').textContent = prefillName ? tf('Bist du {*}?', prefillName) : T(acc ? 'Konto & Benachrichtigungen' : has ? 'PIN & Benachrichtigungen' : 'Schon eingetragen?');
+    $('device-sub').textContent = intro || (prefillName ? tf('Dann gib deine PIN ein – danach bist du auf diesem Gerät wieder {*}.', prefillName) : T(acc ? 'Dein Zugang gilt auf allen Geräten und für alle Cons.' : 'Mit Benutzername und Passwort – oder ohne Konto mit Name und PIN.'));
     applyNameMode(); $('rec-error').textContent = ''; $('rec-name').value = prefillName || ''; $('rec-name-last').value = ''; $('rec-pin').value = '';
     $('pin-recover').hidden = (has || acc) && !prefillName; $('pin-orga').hidden = !adminKey; $('pin-mine').hidden = true;
     if (!$('devicemodal').open) $('devicemodal').showModal();
@@ -2000,20 +2001,20 @@
   // Namen gehört einem anderen Gerät → „Bist du …?“ anbieten; nach Erfolg wird die Aktion wiederholt.
   // „Ohne Handy eingetragen“ → mit eigener PIN übernehmen. getPin liefert die PIN aus dem jeweiligen Formular.
   async function askClaim(name, getPin, retry, showErr){
-    if (!(await confirmDialog('Bist du ' + name + '?', '„' + name + '“ wurde ohne Handy eingetragen, z. B. vom Ersteller eines Tisches.\n\nBist du das? Dann übernimmst du diese Einträge auf dein Handy und legst dabei deine PIN fest.', 'Ja, das bin ich', false, 'Nein, anderer Name'))) {
-      showErr('Bitte wähle einen anderen Namen, z. B. „' + name + ' P.“.'); return;
+    if (!(await confirmDialog(tf('Bist du {*}?', name), tf('„{*}“ wurde ohne Handy eingetragen, z. B. vom Ersteller eines Tisches.\n\nBist du das? Dann übernimmst du diese Einträge auf dein Handy und legst dabei deine PIN fest.', name), T('Ja, das bin ich'), false, T('Nein, anderer Name')))) {
+      showErr(tf('Bitte wähle einen anderen Namen, z. B. „{*} P.“.', name)); return;
     }
     let pin = '';
-    try { pin = getPin(); } catch (e) { showErr(e.message); return; }
-    if (!/^\d{4}$/.test(pin)) { showErr('Bitte gib zuerst deine neue PIN (4 Ziffern) ein und tippe dann noch einmal.'); return; }
+    try { pin = getPin(); } catch (e) { showErr(T(e.message)); return; }
+    if (!/^\d{4}$/.test(pin)) { showErr(T('Bitte gib zuerst deine neue PIN (4 Ziffern) ein und tippe dann noch einmal.')); return; }
     if (weakPin(pin)) { showErr(WEAK_MSG); return; }
     try {
       const r = await call('claimManualEntries', name, pin, auth());
       rememberPin(r.name); ls.set(KEY_NAME, r.name); lastJson = ''; await refresh();
-      toast('Willkommen, ' + r.name + '! ' + (r.count === 1 ? 'Dein Eintrag ist' : 'Deine ' + r.count + ' Einträge sind') + ' jetzt auf diesem Handy.', false, 6000);
+      toast(r.count === 1 ? tf('Willkommen, {*}! Dein Eintrag ist jetzt auf diesem Handy.', r.name) : tf('Willkommen, {*}! Deine {*} Einträge sind jetzt auf diesem Handy.', r.name, r.count), false, 6000);
       $('joinpin').value = ''; $('erstellerpin').value = ''; syncPinField('joinname', 'join-pin-f'); syncPinField('ersteller', 'ersteller-pin-f');
       if (retry) retry();
-    } catch (e) { showErr(e.message); }
+    } catch (e) { showErr(T(e.message)); }
   }
   function askPin(name, retry, intro){ afterRecover = retry || null; openDevice(intro || null, name); }
   $('devicemodal').addEventListener('close', () => { if (!recovering) afterRecover = null; });
@@ -2023,16 +2024,16 @@
     $('rec-error').textContent = '';
     const pin = $('rec-pin').value.trim();
     let name;
-    try { name = await whoName('rec-name', true); } catch (e) { $('rec-error').textContent = e.message; return; }
-    if (!name) { $('rec-error').textContent = 'Bitte deinen Namen eingeben.'; $('rec-name').focus(); return; }
-    if (!/^\d{4}$/.test(pin)) { $('rec-error').textContent = 'Die PIN hat genau 4 Ziffern.'; $('rec-pin').focus(); return; }
+    try { name = await whoName('rec-name', true); } catch (e) { $('rec-error').textContent = T(e.message); return; }
+    if (!name) { $('rec-error').textContent = T('Bitte deinen Namen eingeben.'); $('rec-name').focus(); return; }
+    if (!/^\d{4}$/.test(pin)) { $('rec-error').textContent = T('Die PIN hat genau 4 Ziffern.'); $('rec-pin').focus(); return; }
     const b = $('rec-go'); b.disabled = true; b.classList.add('loading');
     try {
       const res = await call('recoverByPin', name, pin);
       recovering = true; const retry = afterRecover; afterRecover = null;
       $('devicemodal').close(); recovering = false;
       rememberPin(res.name); ls.set(KEY_NAME, res.name);
-      lastJson = ''; clearCache(); await refresh(); toast('Willkommen, ' + res.name + '! Du bist auf diesem Gerät angemeldet.', false, 5000);
+      lastJson = ''; clearCache(); await refresh(); toast(tf('Willkommen, {*}! Du bist auf diesem Gerät angemeldet.', res.name), false, 5000);
       if (!retry) offerPush(false);
       // Die PIN ist bekannt: PIN-Felder ausblenden und leeren, dann die ursprüngliche Aktion wiederholen.
       $('joinpin').value = ''; $('erstellerpin').value = '';
@@ -2042,7 +2043,7 @@
       if (e.data && e.data.claimName) {
         const retry = afterRecover; afterRecover = null; recovering = true; $('devicemodal').close(); recovering = false;
         askClaim(e.data.claimName, () => pin, retry, m => toast(m, true));
-      } else { $('rec-error').textContent = e.message; $('rec-pin').select(); }
+      } else { $('rec-error').textContent = T(e.message); $('rec-pin').select(); }
     }
     finally { b.disabled = false; b.classList.remove('loading'); }
   });
@@ -2051,9 +2052,9 @@
   $('rec-forgot').addEventListener('click', async () => {
     let name = '';
     try { name = await whoName('rec-name', true); } catch (_) { /* unten */ }
-    if (!name) { $('rec-error').textContent = 'Bitte zuerst deinen Namen eintragen, dann noch einmal auf „PIN vergessen?“ tippen.'; $('rec-name').focus(); return; }
-    try { const r = await backend.requestReset(name); $('rec-error').textContent = ''; await confirmDialog('PIN vergessen', r.message, 'OK', false, 'Schließen'); }
-    catch (e) { $('rec-error').textContent = e.message; }
+    if (!name) { $('rec-error').textContent = T('Bitte zuerst deinen Namen eintragen, dann noch einmal auf „PIN vergessen?“ tippen.'); $('rec-name').focus(); return; }
+    try { const r = await backend.requestReset(name); $('rec-error').textContent = ''; await confirmDialog(T('PIN vergessen'), T(r.message), T('OK'), false, T('Schließen')); }
+    catch (e) { $('rec-error').textContent = T(e.message); }
   });
   // Alte Lesezeichen …#einstellungen führen zur Verwaltungsseite; …#spiele (aus der Verwaltung) öffnet Spiele & Flohmarkt
   if (location.hash === '#einstellungen') {
@@ -2072,16 +2073,16 @@
   (async () => {
     const m = location.hash.match(/^#reset=([\w-]{20,})$/); if (!m) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
-    const d = el('dialog'); d.setAttribute('aria-label', 'Neue PIN');
+    const d = el('dialog'); d.setAttribute('aria-label', T('Neue PIN'));
     const f = el('form'); f.noValidate = true; f.style.cssText = 'display:grid;gap:12px;padding:18px';
-    const err = el('div', 'err'); const inp = pinInput('Neue PIN', 'Neue PIN');
+    const err = el('div', 'err'); const inp = pinInput(T('Neue PIN'), T('Neue PIN'));
     inp.style.cssText = 'min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:20px';
-    const ok = el('button', 'btn btn-primary', 'PIN speichern'); ok.type = 'submit';
-    f.append(el('h2', null, 'Neue PIN festlegen'), el('p', 'help', '4 Ziffern, nicht zu leicht zu erraten. Danach bist du auf diesem Gerät angemeldet; andere Geräte melden sich mit der neuen PIN neu an.'), err, inp, ok);
+    const ok = el('button', 'btn btn-primary', T('PIN speichern')); ok.type = 'submit';
+    f.append(el('h2', null, T('Neue PIN festlegen')), el('p', 'help', T('4 Ziffern, nicht zu leicht zu erraten. Danach bist du auf diesem Gerät angemeldet; andere Geräte melden sich mit der neuen PIN neu an.')), err, inp, ok);
     f.addEventListener('submit', async ev => {
       ev.preventDefault(); err.textContent = ''; ok.disabled = true;
-      try { const p = await backend.confirmReset(m[1], inp.value.trim()); d.close(); lastJson = ''; clearCache(); await refresh(); toast('Neue PIN gespeichert. Willkommen zurück, ' + p.name + '!', false, 6000); }
-      catch (e) { err.textContent = e.message; } finally { ok.disabled = false; }
+      try { const p = await backend.confirmReset(m[1], inp.value.trim()); d.close(); lastJson = ''; clearCache(); await refresh(); toast(tf('Neue PIN gespeichert. Willkommen zurück, {*}!', p.name), false, 6000); }
+      catch (e) { err.textContent = T(e.message); } finally { ok.disabled = false; }
     });
     d.append(f); document.body.append(d); d.showModal(); inp.focus();
   })();
@@ -2093,44 +2094,44 @@
     // Neues Passwort bei eingeschalteter Zwei-Faktor-Anmeldung: jetzt normal anmelden, mit Code
     if (r.need2fa) {
       lastJson = ''; clearCache(); await refresh(); openDevice();
-      if (backend.account()) { toast('Passwort gespeichert. Zum Anmelden erst das andere Konto auf diesem Gerät abmelden.', false, 9000); return; }
+      if (backend.account()) { toast(T('Passwort gespeichert. Zum Anmelden erst das andere Konto auf diesem Gerät abmelden.'), false, 9000); return; }
       $('acct-user').value = r.username; $('acct-code').hidden = false;
-      acctErr('Passwort gespeichert. Jetzt mit dem neuen Passwort und dem Code aus deiner Authenticator-App anmelden.'); $('acct-pw').focus(); return;
+      acctErr(T('Passwort gespeichert. Jetzt mit dem neuen Passwort und dem Code aus deiner Authenticator-App anmelden.')); $('acct-pw').focus(); return;
     }
-    if (r.recovered) toast('Mit dem Wiederherstellungscode angemeldet – die Zwei-Faktor-Anmeldung ist jetzt aus. Bitte unter „Dein Konto“ neu einrichten.', false, 9000);
+    if (r.recovered) toast(T('Mit dem Wiederherstellungscode angemeldet – die Zwei-Faktor-Anmeldung ist jetzt aus. Bitte unter „Dein Konto“ neu einrichten.'), false, 9000);
     if (r.account && r.account.pending) { if ($('devicemodal').open) $('devicemodal').close(); return accountTfaRequired(); }
     notHereMsg = r.notHere || '';
     if ($('devicemodal').open) $('devicemodal').close();
     lastJson = ''; clearCache(); await refresh();
-    if (r.person) { const n = r.person.person.name; ls.set(KEY_NAME, n); toast((how || 'Willkommen') + ', ' + n + '! Du bist auf diesem Gerät angemeldet.', false, 5000); offerPush(false); }
-    else if (notHereMsg) await confirmDialog('Angemeldet', notHereMsg, 'OK', false, 'Schließen');
+    if (r.person) { const n = r.person.person.name; ls.set(KEY_NAME, n); toast(tf('{*}, {*}! Du bist auf diesem Gerät angemeldet.', how || T('Willkommen'), n), false, 5000); offerPush(false); }
+    else if (notHereMsg) await confirmDialog(T('Angemeldet'), T(notHereMsg), T('OK'), false, T('Schließen'));
   }
   $('acct-pw').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('acct-go').click(); } });
   $('acct-code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('acct-go').click(); } });
   $('acct-go').addEventListener('click', async () => {
     acctErr(''); const b = $('acct-go'), u = $('acct-user').value.trim(), pw = $('acct-pw').value;
-    if (!u) { acctErr('Bitte den Benutzernamen eingeben.'); $('acct-user').focus(); return; }
-    if (!pw) { acctErr('Bitte das Passwort eingeben.'); $('acct-pw').focus(); return; }
+    if (!u) { acctErr(T('Bitte den Benutzernamen eingeben.')); $('acct-user').focus(); return; }
+    if (!pw) { acctErr(T('Bitte das Passwort eingeben.')); $('acct-pw').focus(); return; }
     b.disabled = true; b.classList.add('loading');
     try {
       const r = await backend.accountLogin(u, pw, $('acct-code').hidden ? '' : $('acct-code').value.trim());
-      if (r.need2fa) { $('acct-code').hidden = false; $('acct-code').focus(); acctErr('Bitte noch den Code aus deiner Authenticator-App eingeben.'); return; }
+      if (r.need2fa) { $('acct-code').hidden = false; $('acct-code').focus(); acctErr(T('Bitte noch den Code aus deiner Authenticator-App eingeben.')); return; }
       $('acct-pw').value = ''; $('acct-code').value = ''; $('acct-code').hidden = true;
       await accountDone(r);
-    } catch (e) { acctErr(e.message); }
+    } catch (e) { acctErr(T(e.message)); }
     finally { b.disabled = false; b.classList.remove('loading'); }
   });
   $('acct-forgot').addEventListener('click', async () => {
     const u = $('acct-user').value.trim();
-    if (!u) { acctErr('Bitte zuerst deinen Benutzernamen eintragen, dann noch einmal auf „Passwort vergessen?“ tippen.'); $('acct-user').focus(); return; }
-    try { const r = await backend.accountForgot(u); acctErr(''); await confirmDialog('Passwort vergessen', r.message + ' Den Benutzernamen weißt du nicht mehr? Die Orga kann deinen Zugang zurücksetzen.', 'OK', false, 'Schließen'); }
-    catch (e) { acctErr(e.message); }
+    if (!u) { acctErr(T('Bitte zuerst deinen Benutzernamen eintragen, dann noch einmal auf „Passwort vergessen?“ tippen.')); $('acct-user').focus(); return; }
+    try { const r = await backend.accountForgot(u); acctErr(''); await confirmDialog(T('Passwort vergessen'), T(r.message) + ' ' + T('Den Benutzernamen weißt du nicht mehr? Die Orga kann deinen Zugang zurücksetzen.'), T('OK'), false, T('Schließen')); }
+    catch (e) { acctErr(T(e.message)); }
   });
   /** Eigener Dialog für Passwort festlegen / Zwei-Faktor. */
   function acctDialog(title, ...kids){
     const d = el('dialog'); d.setAttribute('aria-label', title);
     const box = el('div'); box.style.cssText = 'display:grid;gap:12px;padding:18px;max-width:520px';
-    const x = el('button', 'x'); x.type = 'button'; x.setAttribute('aria-label', 'Schließen'); x.append(icon('x')); x.addEventListener('click', () => d.close());
+    const x = el('button', 'x'); x.type = 'button'; x.setAttribute('aria-label', T('Schließen')); x.append(icon('x')); x.addEventListener('click', () => d.close());
     const head = el('div', 'dlg-h'), hw = el('div'); hw.style.flex = '1'; hw.append(el('h2', null, title)); head.append(hw, x);
     box.append(...kids); d.append(head, box); document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
     return d;
@@ -2139,12 +2140,12 @@
     const { tfaSetup } = await import('/zwei-faktor.js');
     let d;
     const post = (path, body) => backend.accountApi(path.replace(/^admin\//, ''), body);
-    d = acctDialog('Zwei-Faktor einrichten',
-      el('p', 'help', 'Auf dieser Con-Verwaltung ist die Zwei-Faktor-Anmeldung Pflicht. Einmal einrichten – danach fragt die Anmeldung zusätzlich nach dem Code aus deiner Authenticator-App.'),
+    d = acctDialog(T('Zwei-Faktor einrichten'),
+      el('p', 'help', T('Auf dieser Con-Verwaltung ist die Zwei-Faktor-Anmeldung Pflicht. Einmal einrichten – danach fragt die Anmeldung zusätzlich nach dem Code aus deiner Authenticator-App.')),
       tfaSetup({ post, toast: m => toast(m), instance: (backend.board && backend.board.con && backend.board.con.name) || '', onDone: async () => {
         const a = backend.account(); if (a) { a.pending = false; ls.set('cv.account', JSON.stringify(a)); }
         d.close(); notHereMsg = (await backend.accountSync()) || ''; lastJson = ''; clearCache(); await refresh();
-        toast(notHereMsg || 'Zwei-Faktor ist eingerichtet – du bist angemeldet.', !!notHereMsg, 6000);
+        toast(notHereMsg ? T(notHereMsg) : T('Zwei-Faktor ist eingerichtet – du bist angemeldet.'), !!notHereMsg, 6000);
       } }));
   }
   /** „Dein Konto“ im Dialog PIN & Benachrichtigungen */
@@ -2152,77 +2153,77 @@
     const a = backend.account();
     $('acct-login').hidden = !!a; $('acct-sec').hidden = !a;
     if (!a) return;
-    const body = $('acct-body'); body.replaceChildren(el('p', 'help', 'Lädt …'));
+    const body = $('acct-body'); body.replaceChildren(el('p', 'help', T('Lädt …')));
     let info;
-    try { info = await backend.accountApi(''); } catch (e) { body.replaceChildren(el('p', 'help', e.message)); renderAccountSecLoggedOut(); return; }
+    try { info = await backend.accountApi(''); } catch (e) { body.replaceChildren(el('p', 'help', T(e.message))); renderAccountSecLoggedOut(); return; }
     const btn2 = (t, cls, fn) => { const b = el('button', 'btn btn-sm ' + cls, t); b.type = 'button'; b.addEventListener('click', () => fn(b)); return b; };
     const row = el('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
     const pwBox = el('div'); pwBox.hidden = true; pwBox.style.cssText = 'display:grid;gap:8px';
     const cur = el('input', 'acct-in'), n1 = el('input', 'acct-in');
-    cur.type = n1.type = 'password'; cur.placeholder = 'Bisheriges Passwort'; n1.placeholder = 'Neues Passwort (mind. 8 Zeichen)'; cur.autocomplete = 'current-password'; n1.autocomplete = 'new-password';
-    pwBox.append(el('div', 'acct-row'), btn2('Neues Passwort speichern', 'btn-primary', async b => {
-      b.disabled = true; try { await backend.accountApi('passwort', { current: cur.value, password: n1.value }); cur.value = n1.value = ''; pwBox.hidden = true; toast('Passwort geändert. Andere Geräte melden sich neu an.', false, 5000); } catch (e) { toast(e.message, true, 6000); } finally { b.disabled = false; }
+    cur.type = n1.type = 'password'; cur.placeholder = T('Bisheriges Passwort'); n1.placeholder = T('Neues Passwort (mind. 8 Zeichen)'); cur.autocomplete = 'current-password'; n1.autocomplete = 'new-password';
+    pwBox.append(el('div', 'acct-row'), btn2(T('Neues Passwort speichern'), 'btn-primary', async b => {
+      b.disabled = true; try { await backend.accountApi('passwort', { current: cur.value, password: n1.value }); cur.value = n1.value = ''; pwBox.hidden = true; toast(T('Passwort geändert. Andere Geräte melden sich neu an.'), false, 5000); } catch (e) { toast(T(e.message), true, 6000); } finally { b.disabled = false; }
     }));
     pwBox.firstChild.append(cur, n1);
-    row.append(btn2('Passwort ändern', 'btn-soft', () => { pwBox.hidden = !pwBox.hidden; if (!pwBox.hidden) cur.focus(); }));
+    row.append(btn2(T('Passwort ändern'), 'btn-soft', () => { pwBox.hidden = !pwBox.hidden; if (!pwBox.hidden) cur.focus(); }));
     // Benutzername ändern – nur zum Einloggen; auf der Pinnwand bleibt der Name (Nickname in Klammern)
     const unBox = el('div'); unBox.hidden = true; unBox.style.cssText = 'display:grid;gap:8px';
     const un = el('input', 'acct-in'), unPw = el('input', 'acct-in');
-    un.type = 'text'; un.value = a.username || info.username || ''; un.maxLength = 32; un.autocomplete = 'username'; un.setAttribute('autocapitalize', 'none'); un.spellcheck = false; un.setAttribute('aria-label', 'Neuer Benutzername');
-    unPw.type = 'password'; unPw.placeholder = 'Dein Passwort (zur Bestätigung)'; unPw.autocomplete = 'current-password'; unPw.setAttribute('aria-label', 'Passwort zur Bestätigung');
-    unBox.append(el('p', 'help', 'Nur zum Einloggen. Auf der Pinnwand stehst du weiter mit deinem Namen.'), (() => { const r2 = el('div', 'acct-row'); r2.append(un, unPw); return r2; })(), btn2('Benutzernamen speichern', 'btn-primary', async b => {
+    un.type = 'text'; un.value = a.username || info.username || ''; un.maxLength = 32; un.autocomplete = 'username'; un.setAttribute('autocapitalize', 'none'); un.spellcheck = false; un.setAttribute('aria-label', T('Neuer Benutzername'));
+    unPw.type = 'password'; unPw.placeholder = T('Dein Passwort (zur Bestätigung)'); unPw.autocomplete = 'current-password'; unPw.setAttribute('aria-label', T('Passwort zur Bestätigung'));
+    unBox.append(el('p', 'help', T('Nur zum Einloggen. Auf der Pinnwand stehst du weiter mit deinem Namen.')), (() => { const r2 = el('div', 'acct-row'); r2.append(un, unPw); return r2; })(), btn2(T('Benutzernamen speichern'), 'btn-primary', async b => {
       b.disabled = true;
       try {
         const r = await backend.accountApi('benutzername', { username: un.value.trim(), password: unPw.value });
         const acc = backend.account(); if (acc) { acc.username = r.username; ls.set('cv.account', JSON.stringify(acc)); }
-        unPw.value = ''; unBox.hidden = true; toast('Benutzername geändert: ' + r.username); renderAccountSec();
-      } catch (e) { toast(e.message, true, 6000); } finally { b.disabled = false; }
+        unPw.value = ''; unBox.hidden = true; toast(tf('Benutzername geändert: {*}', r.username)); renderAccountSec();
+      } catch (e) { toast(T(e.message), true, 6000); } finally { b.disabled = false; }
     }));
-    row.append(btn2('Benutzername ändern', 'btn-soft', () => { unBox.hidden = !unBox.hidden; if (!unBox.hidden) un.focus(); }));
-    if (info.tfa.mode !== 'off' && !info.tfa.enabled) row.append(btn2('Zwei-Faktor einrichten', 'btn-soft', async () => {
+    row.append(btn2(T('Benutzername ändern'), 'btn-soft', () => { unBox.hidden = !unBox.hidden; if (!unBox.hidden) un.focus(); }));
+    if (info.tfa.mode !== 'off' && !info.tfa.enabled) row.append(btn2(T('Zwei-Faktor einrichten'), 'btn-soft', async () => {
       const { tfaSetup } = await import('/zwei-faktor.js'); let d;
-      d = acctDialog('Zwei-Faktor einrichten', tfaSetup({ post: (path, b) => backend.accountApi(path.replace(/^admin\//, ''), b), toast: m => toast(m), instance: '', onDone: () => { d.close(); toast('Zwei-Faktor ist eingeschaltet.', false, 5000); renderAccountSec(); }, onCancel: () => d.close() }));
+      d = acctDialog(T('Zwei-Faktor einrichten'), tfaSetup({ post: (path, b) => backend.accountApi(path.replace(/^admin\//, ''), b), toast: m => toast(m), instance: '', onDone: () => { d.close(); toast(T('Zwei-Faktor ist eingeschaltet.'), false, 5000); renderAccountSec(); }, onCancel: () => d.close() }));
     }));
-    if (info.tfa.enabled && info.tfa.mode !== 'required') row.append(btn2('Zwei-Faktor ausschalten', 'btn-ghost', async () => {
-      const pw = prompt('Zum Ausschalten: dein Passwort'); if (pw == null) return; const code = prompt('Und der aktuelle Code aus der Authenticator-App'); if (code == null) return;
-      try { await backend.accountApi('2fa/disable', { password: pw, code: code.trim() }); toast('Zwei-Faktor ist aus.'); renderAccountSec(); } catch (e) { toast(e.message, true, 6000); }
+    if (info.tfa.enabled && info.tfa.mode !== 'required') row.append(btn2(T('Zwei-Faktor ausschalten'), 'btn-ghost', async () => {
+      const pw = prompt(T('Zum Ausschalten: dein Passwort')); if (pw == null) return; const code = prompt(T('Und der aktuelle Code aus der Authenticator-App')); if (code == null) return;
+      try { await backend.accountApi('2fa/disable', { password: pw, code: code.trim() }); toast(T('Zwei-Faktor ist aus.')); renderAccountSec(); } catch (e) { toast(T(e.message), true, 6000); }
     }));
-    row.append(btn2('Abmelden', 'btn-ghost', async () => {
-      if (!(await confirmDialog('Auf diesem Gerät abmelden?', 'Für alle Cons auf diesem Gerät. Wieder rein geht es mit Benutzername und Passwort.', 'Abmelden'))) return;
-      await backend.accountLogout(); lastJson = ''; clearCache(); await refresh(); if ($('devicemodal').open) openDevice(); toast('Abgemeldet.');
+    row.append(btn2(T('Abmelden'), 'btn-ghost', async () => {
+      if (!(await confirmDialog(T('Auf diesem Gerät abmelden?'), T('Für alle Cons auf diesem Gerät. Wieder rein geht es mit Benutzername und Passwort.'), T('Abmelden')))) return;
+      await backend.accountLogout(); lastJson = ''; clearCache(); await refresh(); if ($('devicemodal').open) openDevice(); toast(T('Abgemeldet.'));
     }));
-    row.append(btn2('Konto löschen', 'btn-ghost danger-link', async () => {
-      if (!(await confirmDialog('Konto löschen?', 'Benutzername, Passwort und Anmeldung verschwinden – für alle Cons. Deine Einträge auf den Pinnwänden bleiben als Name stehen, bis die Orga die Daten der Con löscht. Für künftige Cons bekommst du nach der Zahlung einen neuen Zugang.', 'Weiter', true))) return;
-      const pw = prompt('Zur Bestätigung: dein Passwort'); if (pw == null) return;
-      try { await backend.accountApi('loeschen', { password: pw }); backend.clearAccountLocal(); lastJson = ''; clearCache(); await refresh(); if ($('devicemodal').open) openDevice(); toast('Dein Konto ist gelöscht.', false, 6000); }
-      catch (e) { toast(e.message, true, 6000); }
+    row.append(btn2(T('Konto löschen'), 'btn-ghost danger-link', async () => {
+      if (!(await confirmDialog(T('Konto löschen?'), T('Benutzername, Passwort und Anmeldung verschwinden – für alle Cons. Deine Einträge auf den Pinnwänden bleiben als Name stehen, bis die Orga die Daten der Con löscht. Für künftige Cons bekommst du nach der Zahlung einen neuen Zugang.'), T('Weiter'), true))) return;
+      const pw = prompt(T('Zur Bestätigung: dein Passwort')); if (pw == null) return;
+      try { await backend.accountApi('loeschen', { password: pw }); backend.clearAccountLocal(); lastJson = ''; clearCache(); await refresh(); if ($('devicemodal').open) openDevice(); toast(T('Dein Konto ist gelöscht.'), false, 6000); }
+      catch (e) { toast(T(e.message), true, 6000); }
     }));
-    const tfaTxt = info.tfa.enabled ? 'Zwei-Faktor: an' : info.tfa.mode === 'off' ? '' : 'Zwei-Faktor: aus';
+    const tfaTxt = info.tfa.enabled ? T('Zwei-Faktor: an') : info.tfa.mode === 'off' ? '' : T('Zwei-Faktor: aus');
     const who = el('div', 'pin-row'), wl = el('div');
     wl.append(el('b', null, info.username), el('small', null, [info.firstName + ' ' + info.lastName, tfaTxt].filter(Boolean).join(' · ')));
     who.append(wl);
-    body.replaceChildren(...[who, notHereMsg ? el('p', 'help', notHereMsg) : null, row, pwBox, unBox].filter(Boolean));
+    body.replaceChildren(...[who, notHereMsg ? el('p', 'help', T(notHereMsg)) : null, row, pwBox, unBox].filter(Boolean));
   }
   function renderAccountSecLoggedOut(){ backend.clearAccountLocal(); $('acct-login').hidden = false; $('acct-sec').hidden = true; }
   // Link aus der Zugangs-Mail: …/c/<kürzel>#konto=<token> → Passwort festlegen
   (async () => {
     const m = location.hash.match(/^#konto=([\w-]{20,})$/); if (!m) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
-    let info; try { info = await backend.accountSetupCheck(m[1]); } catch (e) { await confirmDialog('Link gilt nicht mehr', e.message, 'OK', false, 'Schließen'); return; }
+    let info; try { info = await backend.accountSetupCheck(m[1]); } catch (e) { await confirmDialog(T('Link gilt nicht mehr'), T(e.message), T('OK'), false, T('Schließen')); return; }
     const err = el('div', 'err'), user = el('input', 'acct-in'), p1 = el('input', 'acct-in'), p2 = el('input', 'acct-in');
     user.value = info.username; user.autocomplete = 'username'; user.maxLength = 32; user.setAttribute('autocapitalize', 'none');
-    p1.type = p2.type = 'password'; p1.autocomplete = p2.autocomplete = 'new-password'; p1.placeholder = 'Passwort (mind. 8 Zeichen)'; p2.placeholder = 'Passwort wiederholen';
-    const ok = el('button', 'btn btn-primary', 'Passwort speichern und anmelden'); ok.type = 'button';
-    const d = acctDialog('Zugang einrichten',
-      el('p', 'help', 'Hallo ' + info.firstName + '! Lege dein Passwort für die Pinnwand fest. Den Benutzernamen kannst du jetzt noch ändern.'),
-      err, el('label', 'help', 'Benutzername'), user, el('label', 'help', 'Passwort'), p1, p2, ok);
+    p1.type = p2.type = 'password'; p1.autocomplete = p2.autocomplete = 'new-password'; p1.placeholder = T('Passwort (mind. 8 Zeichen)'); p2.placeholder = T('Passwort wiederholen');
+    const ok = el('button', 'btn btn-primary', T('Passwort speichern und anmelden')); ok.type = 'button';
+    const d = acctDialog(T('Zugang einrichten'),
+      el('p', 'help', tf('Hallo {*}! Lege dein Passwort für die Pinnwand fest. Den Benutzernamen kannst du jetzt noch ändern.', info.firstName)),
+      err, el('label', 'help', T('Benutzername')), user, el('label', 'help', T('Passwort')), p1, p2, ok);
     ok.addEventListener('click', async () => {
       err.textContent = '';
-      if (p1.value.length < 8) { err.textContent = 'Das Passwort braucht mindestens 8 Zeichen.'; p1.focus(); return; }
-      if (p1.value !== p2.value) { err.textContent = 'Die beiden Passwörter sind verschieden.'; p2.focus(); return; }
+      if (p1.value.length < 8) { err.textContent = T('Das Passwort braucht mindestens 8 Zeichen.'); p1.focus(); return; }
+      if (p1.value !== p2.value) { err.textContent = T('Die beiden Passwörter sind verschieden.'); p2.focus(); return; }
       ok.disabled = true;
-      try { const r = await backend.accountSetup(m[1], p1.value, user.value.trim()); d.close(); await accountDone(r, 'Willkommen'); }
-      catch (e) { err.textContent = e.message; } finally { ok.disabled = false; }
+      try { const r = await backend.accountSetup(m[1], p1.value, user.value.trim()); d.close(); await accountDone(r, T('Willkommen')); }
+      catch (e) { err.textContent = T(e.message); } finally { ok.disabled = false; }
     });
     p1.focus();
   })();
@@ -2235,9 +2236,9 @@
   $('open-device').addEventListener('click', () => openDevice());
   async function adoptToken(t, who){
     if (!/^[0-9a-f]{64}$/.test(t) || t === token) return;
-    if (anyMine() && !(await confirmDialog(who ? 'Als ' + who + ' weitermachen?' : 'Mit diesem Link verbinden?', 'Danach siehst und bearbeitest du hier die Einträge ' + (who ? 'von ' + who : 'des Links') + '. Was du bisher auf diesem Gerät eingetragen hast, ist hier dann nicht mehr bearbeitbar.', 'Weiter'))) return;
+    if (anyMine() && !(await confirmDialog(who ? tf('Als {*} weitermachen?', who) : T('Mit diesem Link verbinden?'), (who ? tf('Danach siehst und bearbeitest du hier die Einträge von {*}. Was du bisher auf diesem Gerät eingetragen hast, ist hier dann nicht mehr bearbeitbar.', who) : T('Danach siehst und bearbeitest du hier die Einträge des Links. Was du bisher auf diesem Gerät eingetragen hast, ist hier dann nicht mehr bearbeitbar.')), T('Weiter')))) return;
     token = t; ls.set(KEY_TOKEN, t); ls.set(KEY_LINK, '1'); lastJson = ''; clearCache(); ls.set(KEY_WAIT, '[]');
-    await refresh(); toast(who ? 'Willkommen zurück, ' + who + '!' : anyMine() ? 'Willkommen zurück! Deine Partien und Tische sind wieder da.' : 'Verbunden.', false, 5000);
+    await refresh(); toast(who ? tf('Willkommen zurück, {*}!', who) : T(anyMine() ? 'Willkommen zurück! Deine Partien und Tische sind wieder da.' : 'Verbunden.'), false, 5000);
   }
   // Link-Parameter: k = persönlicher Link, t = geteilte Partie, admin = Orga-Link.
   function readParams(){
@@ -2271,9 +2272,8 @@
     // gewählter Tisch steht in einem anderen Raum: Auswahl zurücksetzen (beim Bearbeiten bleibt der bisherige Tisch)
     const cs = SPOTS.find(x => x.name === cur0), cur = keep === undefined && cs && cs.room && room && cs.room !== room ? '' : cur0;
     const names = SPOTS.filter(s => !room || !s.room || s.room === room).map(s => s.name); if (cur && !names.includes(cur)) names.push(cur);
-    sel.replaceChildren(el('option', null, '– noch offen –'), ...names.map(n => {
-      const s = SPOTS.find(x => x.name === n), b = busy(n), o = el('option', null, spotLabel(n) + (s && s.hint ? ' (' + s.hint + ')' : '') + (b ? ' – belegt: ' + b.spiel + ' ab ' + b.uhrzeit : ''));
-      if (!b) noTr(o); // Name und Zusatz sind Eingaben der Orga; mit „belegt“ bleibt der Text übersetzbar
+    sel.replaceChildren(el('option', null, T('– noch offen –')), ...names.map(n => {
+      const s = SPOTS.find(x => x.name === n), b = busy(n), o = noTr(el('option', null, spotLabel(n) + (s && s.hint ? ' (' + s.hint + ')' : '') + (b ? ' – ' + tf('belegt: {*} ab {*}', b.spiel, b.uhrzeit) : ''))); // Name und Zusatz sind Eingaben der Orga
       o.value = n; return o;
     }));
     sel.firstChild.value = ''; sel.value = cur || '';
@@ -2301,8 +2301,8 @@
   // Spieletitel wie auf dem Server (gameKey): dazu „Löwe“ = „Loewe“, ß = ss = s
   const gameKey = s => nameKey(s).replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/ß/g, 'ss').replace(/ss/g, 's');
   // Namen sind auf der ganzen Pinnwand eindeutig (Server prüft verbindlich, hier nur sofortige Rückmeldung).
-  const takenMsg = (n, otherDevice) => 'Der Name „' + n + '“ ist schon vergeben. Bitte wähle einen eindeutigen Namen, z. B. „' + n + ' P.“.' + (otherDevice ? ' Bist du das selbst? Dann mit deiner PIN wiedererkennen lassen.' : '');
-  const sameTableMsg = n => '„' + n + '“ ist an diesem Tisch schon eingetragen. Bitte einen anderen Namen verwenden, z. B. mit Initial des Nachnamens.';
+  const takenMsg = (n, otherDevice) => tf('Der Name „{*}“ ist schon vergeben. Bitte wähle einen eindeutigen Namen, z. B. „{*} P.“.', n, n) + (otherDevice ? ' ' + T('Bist du das selbst? Dann mit deiner PIN wiedererkennen lassen.') : '');
+  const sameTableMsg = n => tf('„{*}“ ist an diesem Tisch schon eingetragen. Bitte einen anderen Namen verwenden, z. B. mit Initial des Nachnamens.', n);
   function checkName(inputId, t, manual, value){
     const v = (value === undefined ? $(inputId).value : value).trim().replace(/\s+/g, ' '), k = nameKey(v);
     const fail = (msg, pinName, claimName) => { $(inputId).focus(); $(inputId).select(); const e = new Error(msg); if (pinName) e.pinName = pinName; if (claimName) e.claimName = claimName; throw e; };
@@ -2325,21 +2325,21 @@
     ev.preventDefault(); if (busy) return; $('modal-error').textContent = '';
     let data;
     try {
-      const spiel = need('spiel','Bitte gib den Namen des Spiels ein.');
-      if (!radio('tag')) throw new Error('Bitte wähle einen Tag.');
-      const uhrzeit = normalizedTime(need('uhrzeit', 'Bitte gib eine Startzeit an.'));
-      if (FIELDS.room && !radio('raum')) throw new Error('Bitte wähle einen Raum.');
-      for (const k of EXTRAS) { const x = FIELDS[k] || OFF; if (x.on && x.required && !$(k).value.trim()) throw new Error('Bitte „' + x.label + '“ angeben.'); }
-      const ersteller = editing ? $('ersteller').value : (need('ersteller','Bitte gib deinen Namen ein.'), checkName('ersteller', null, false, await whoName('ersteller')));
+      const spiel = need('spiel', T('Bitte gib den Namen des Spiels ein.'));
+      if (!radio('tag')) throw new Error(T('Bitte wähle einen Tag.'));
+      const uhrzeit = normalizedTime(need('uhrzeit', T('Bitte gib eine Startzeit an.')));
+      if (FIELDS.room && !radio('raum')) throw new Error(T('Bitte wähle einen Raum.'));
+      for (const k of EXTRAS) { const x = FIELDS[k] || OFF; if (x.on && x.required && !$(k).value.trim()) throw new Error(tf('Bitte „{*}“ angeben.', x.label)); }
+      const ersteller = editing ? $('ersteller').value : (need('ersteller', T('Bitte gib deinen Namen ein.')), checkName('ersteller', null, false, await whoName('ersteller')));
       const pin = editing ? '' : pinValue('erstellerpin', 'ersteller-pin-f');
       const multi = !$('multi-f').hidden && $('multi').checked;
-      const bisUhrzeit = multi ? normalizedTime(need('bis-uhrzeit', 'Bitte angeben, bis wann das Dauerspiel läuft.')) : '';
-      if (multi && dayKeys.indexOf($('bis-tag').value) < dayKeys.indexOf(radio('tag'))) throw new Error('Das Dauerspiel kann nicht vor seinem Beginn enden – bitte einen späteren Tag wählen.');
+      const bisUhrzeit = multi ? normalizedTime(need('bis-uhrzeit', T('Bitte angeben, bis wann das Dauerspiel läuft.'))) : '';
+      if (multi && dayKeys.indexOf($('bis-tag').value) < dayKeys.indexOf(radio('tag'))) throw new Error(T('Das Dauerspiel kann nicht vor seinem Beginn enden – bitte einen späteren Tag wählen.'));
       data = { dauer: multi, bisTag: multi ? $('bis-tag').value : '', bisUhrzeit,spiel, tag:radio('tag'), uhrzeit, raum:radio('raum') || '', tisch: FIELDS.spot ? spotValue() : undefined, extra:$('extra').value.trim(), extra2:$('extra2').value.trim(), extra3:$('extra3').value.trim(), level: FIELDS.level ? $('level').value : undefined, erklaert: FIELDS.explains ? $('explains').checked : undefined, maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
     } catch (e) {
       if (e.pinName) { askPin(e.pinName, () => $('editform').requestSubmit()); return; }
       if (e.claimName) { askClaim(e.claimName, () => $('erstellerpin').value.trim(), () => $('editform').requestSubmit(), m => { $('modal-error').textContent = m; }); return; }
-      $('modal-error').textContent = e.message; $('modal-error').scrollIntoView({block:'nearest'}); return;
+      $('modal-error').textContent = T(e.message); $('modal-error').scrollIntoView({block:'nearest'}); return;
     }
     setBusy(true, $('save'));
     try {
@@ -2347,11 +2347,11 @@
       if (editing) listed = await write('editTable', editing, data, auth());
       else { listed = await write('createTable', data, auth()); ls.set(KEY_NAME, data.ersteller.trim()); rememberPin(data.ersteller); $('editform').reset(); if (!copyFrom) dropDraft(); } // geleertes Formular: beim Schließen bleibt kein Entwurf
       const wasNew = !editing;
-      active = data.tag; $('modal').close(); await applyList(listed); toast(wasNew ? 'Spieltisch eröffnet' : 'Änderungen gespeichert');
+      active = data.tag; $('modal').close(); await applyList(listed); toast(T(wasNew ? 'Spieltisch eröffnet' : 'Änderungen gespeichert'));
     } catch (e) {
       if (e.data && e.data.pinName) { askPin(e.data.pinName, () => $('editform').requestSubmit()); return; }
       if (e.data && e.data.claimName) { askClaim(e.data.claimName, () => $('erstellerpin').value.trim(), () => $('editform').requestSubmit(), m => { $('modal-error').textContent = m; }); return; }
-      $('modal-error').textContent = e.message; $('modal-error').scrollIntoView({block:'nearest'});
+      $('modal-error').textContent = T(e.message); $('modal-error').scrollIntoView({block:'nearest'});
     }
     finally { setBusy(false, $('save')); }
   });
@@ -2360,15 +2360,15 @@
   $('clash-meals').checked = mealClashOn();
   $('clash-meals').addEventListener('change', e => ls.set(KEY_CLASH_MEALS, e.target.checked ? '1' : '0'));
 
-  const joinedMsg = t => t && t.mittag ? 'Eingetragen – guten Appetit!' : 'Du bist dabei. Viel Spaß!';
+  const joinedMsg = t => T(t && t.mittag ? 'Eingetragen – guten Appetit!' : 'Du bist dabei. Viel Spaß!');
   $('joinform').addEventListener('submit', async ev => {
     ev.preventDefault(); if (busy) return; $('join-error').textContent = '';
     let name, pin;
-    try { need('joinname','Bitte gib deinen Namen ein.'); name = checkName('joinname', findT(joining), false, await whoName('joinname')); pin = pinValue('joinpin', 'join-pin-f'); }
+    try { need('joinname', T('Bitte gib deinen Namen ein.')); name = checkName('joinname', findT(joining), false, await whoName('joinname')); pin = pinValue('joinpin', 'join-pin-f'); }
     catch (e) {
       if (e.pinName) { askPin(e.pinName, () => $('joinform').requestSubmit()); return; }
       if (e.claimName) { askClaim(e.claimName, () => $('joinpin').value.trim(), () => $('joinform').requestSubmit(), m => { $('join-error').textContent = m; }); return; }
-      $('join-error').textContent = e.message; return;
+      $('join-error').textContent = T(e.message); return;
     }
     const own = myNames().some(n => nameKey(n) === nameKey(name)), tj = findT(joining);
     if (!joinWait && own && tj && free(tj) > 0) {
@@ -2383,7 +2383,7 @@
         if (e.data && e.data.pinName) { // Server will doch die PIN: Dialog wieder öffnen und PIN abfragen
           openJoin(findT(id) || tj); prefillWho('joinname', name); $('joincomment').value = kommentar;
           askPin(e.data.pinName, () => $('joinform').requestSubmit());
-        } else toast(/Warteliste/.test(e.message) ? 'Gerade ist der letzte Platz weggegangen – du bist nicht eingetragen. Du kannst dich auf die Warteliste setzen.' : e.message, true, 7000);
+        } else toast(T(/Warteliste/.test(e.message) ? 'Gerade ist der letzte Platz weggegangen – du bist nicht eingetragen. Du kannst dich auf die Warteliste setzen.' : e.message), true, 7000);
       }
       finally { setBusy(false); }
       return;
@@ -2392,7 +2392,7 @@
     try {
       const listed = await write(joinWait ? 'joinWaitlist' : 'joinTable', joining, name, $('joincomment').value, auth(), pin, pin ? $('joinnick').value.trim() : ''), res = listed.result;
       ls.set(KEY_NAME, name); rememberPin(name); $('joinmodal').close(); await applyList(listed);
-      toast(joinWait ? 'Du stehst auf der Warteliste (Platz ' + ((res && res.platz) || 1) + '). Du rückst automatisch nach.' : joinedMsg(findT(joining)), false, joinWait ? 5000 : 0);
+      toast(joinWait ? tf('Du stehst auf der Warteliste (Platz {*}). Du rückst automatisch nach.', (res && res.platz) || 1) : joinedMsg(findT(joining)), false, joinWait ? 5000 : 0);
       offerPush(joinWait);
     }
     catch (e) {
@@ -2400,16 +2400,16 @@
       else if (e.data && e.data.claimName) { askClaim(e.data.claimName, () => $('joinpin').value.trim(), () => $('joinform').requestSubmit(), m => { $('join-error').textContent = m; }); }
       else if (!joinWait && /Warteliste/.test(e.message)) {
         refresh(); setJoinMode(true, findT(joining));
-        $('join-error').textContent = 'Gerade ist der letzte Platz weggegangen. Du kannst dich auf die Warteliste setzen und rückst automatisch nach.';
-      } else $('join-error').textContent = e.message;
+        $('join-error').textContent = T('Gerade ist der letzte Platz weggegangen. Du kannst dich auf die Warteliste setzen und rückst automatisch nach.');
+      } else $('join-error').textContent = T(e.message);
     }
     finally { setBusy(false, $('join-save')); }
   });
 
   $('commentform').addEventListener('submit', async ev => {
     ev.preventDefault(); if (busy) return; $('comment-error').textContent = ''; setBusy(true, $('comment-save'));
-    try { const listed = await write('updateMyComment', commenting, $('mycomment').value, auth()); $('commentmodal').close(); await applyList(listed); toast('Kommentar gespeichert'); }
-    catch (e) { $('comment-error').textContent = e.message; }
+    try { const listed = await write('updateMyComment', commenting, $('mycomment').value, auth()); $('commentmodal').close(); await applyList(listed); toast(T('Kommentar gespeichert')); }
+    catch (e) { $('comment-error').textContent = T(e.message); }
     finally { setBusy(false, $('comment-save')); }
   });
 

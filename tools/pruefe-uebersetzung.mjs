@@ -81,7 +81,8 @@ function uiText(s) {
   return true;
 }
 const CLOSE = { '(': ')', '[': ']', '{': '}' };
-function units(src, file) {
+const ENK = new Set(Object.keys(EN).map(k => k.replace(/\{~\}/g, '{*}')));
+function units(src, file, loose) {
   const tk = tokens(src), res = [], used = new Set();
   /** Steht Token i innerhalb von T(…) / tf(…)? (Klammern rückwärts abzählen; höchstens 600 Zeichen zurück.) */
   const inT = i => { let d = 0; for (let k = i - 1; k >= 0 && k > i - 600; k--) { const v = tk[k].v; if (tk[k].t !== 'o') continue; if (')]}'.includes(v)) d++; else if ('([{'.includes(v)) { if (d) d--; else if (v === '(' && (tk[k - 1]?.v === 'T' || tk[k - 1]?.v === 'tf' || tk[k - 1]?.v === 'pluralT' || tk[k - 1]?.v === 'plural')) return true; } } return false; };
@@ -108,10 +109,11 @@ function units(src, file) {
     const joined = parts.join('').replace(/(\{\*\}){2,}/g, '{*}');
     if (parts.length > 1 && idx.length && letters(joined.replace(/\{\*\}/g, ''))) {
       idx.forEach(x => used.add(x));
-      if (!/^[\w{}*\/.?=#:-]+$/.test(joined) && uiText(joined.replace(/\{\*\}/g, ' x '))) res.push({ key: joined.trim(), line: tk[i].line, file, wrapped: inT(i) });
+      if (!/^[\w{}*\/.?=#:-]+$/.test(joined) && (uiText(joined.replace(/\{\*\}/g, ' x ')) || loose && ENK.has(joined.trim()))) res.push({ key: joined.trim(), line: tk[i].line, file, wrapped: inT(i) });
       continue;
     }
-    if (uiText(tk[i].v)) res.push({ key: tk[i].v.trim(), line: tk[i].line, file, wrapped: inT(i) });
+    const cmpAdj = /^(===|!==|==|!=)$/.test(tk[i - 1]?.v || '') || /^(===|!==|==|!=)$/.test(tk[i + 1]?.v || '') || tk[i - 1]?.v === 'case';
+    if (uiText(tk[i].v) || loose && !cmpAdj && ENK.has(tk[i].v.trim()) && /[a-zäöüß]{2}/.test(tk[i].v)) res.push({ key: tk[i].v.trim(), line: tk[i].line, file, wrapped: inT(i) });
   }
   return res;
 }
@@ -149,10 +151,30 @@ for (const p of walk(join(ROOT, 'src')).filter(p => p.endsWith('.ts') && !p.incl
 // Jede Stelle mit deutschem Text ohne T()/tf() in diesen Dateien ist ein Fehler. Ausnahme: „// i18n-ok“ in derselben Zeile.
 // Die Dateien stehen in tools/i18n-umgestellt.json.
 const MIGRATED = JSON.parse(readFileSync(join(ROOT, 'tools/i18n-umgestellt.json'), 'utf8'));
-const unwrapped = [];
+const unwrapped = [], unknownT = [];
 for (const f of MIGRATED) {
   const src = readFileSync(join(ROOT, f), 'utf8'), lines = src.split('\n');
-  for (const u of units(src, f)) if (!u.wrapped && !/i18n-ok/.test(lines[u.line - 1] || '')) unwrapped.push(u);
+  for (const u of units(src, f, true)) if (!u.wrapped && !/i18n-ok/.test(lines[u.line - 1] || '')) unwrapped.push(u);
+  // T('…') / tf('…') mit einem Text, den das Wörterbuch nicht kennt (auch einzelne kleine Wörter): bliebe auf Englisch deutsch
+  const tk0 = tokens(src);
+  for (let i = 2; i < tk0.length; i++) {
+    const v = tk0[i].v;
+    if (tk0[i].t !== 's' || tk0[i - 1].v !== '(' || !['T', 'tf'].includes(tk0[i - 2].v) || !(tk0[i + 1]?.v === ')' || tk0[i + 1]?.v === ',')) continue;
+    if (!/[A-Za-zÄÖÜäöüß]{2}/.test(v) || ENK.has(v.trim()) || SKIP.has(v.trim()) || /i18n-ok/.test(lines[tk0[i].line - 1] || '')) continue;
+    unknownT.push({ key: v.trim(), line: tk0[i].line, file: f });
+  }
+  // Auch einzelne kleingeschriebene Wörter („frei“, „voll“), die im Wörterbuch stehen: units() hält sie für Schlüssel/Klassen
+  const tk = tokens(src);
+  for (let i = 0; i < tk.length; i++) {
+    const v = tk[i].v;
+    if (tk[i].t !== 's' || !/^[a-zäöüß]{3,}$/.test(v) || !Object.prototype.hasOwnProperty.call(EN, v) || /i18n-ok/.test(lines[tk[i].line - 1] || '')) continue;
+    if (tk[i + 1]?.v === ':' && tk[i - 1]?.v !== '?') continue; // Objektschlüssel
+    const opsBefore = [tk[i - 3], tk[i - 2], tk[i - 1]].filter(x => x?.t === 'o').map(x => x.v).join(''), opsAfter = [tk[i + 1], tk[i + 2], tk[i + 3]].filter(x => x?.t === 'o').map(x => x.v).join('');
+    if (/(===|!==|==|!=)$/.test(opsBefore) || /^(===|!==|==|!=)/.test(opsAfter) || (tk[i - 1]?.v === 'case')) continue; // Vergleich mit Datenwert
+    let wrapped = false, d = 0;
+    for (let k = i - 1; k >= 0 && k > i - 600; k--) { const x = tk[k].v; if (tk[k].t !== 'o') continue; if (')]}'.includes(x)) d++; else if ('([{'.includes(x)) { if (d) d--; else if (x === '(' && ['T', 'tf', 'pluralT', 'plural'].includes(tk[k - 1]?.v)) { wrapped = true; break; } } }
+    if (!wrapped && !unwrapped.some(u => u.file === f && u.line === tk[i].line && u.key === v)) unwrapped.push({ key: v, line: tk[i].line, file: f });
+  }
 }
 
 const keys = Object.keys(EN);
@@ -171,10 +193,14 @@ if (process.argv.includes('--liste')) {
   const files = {}; for (const [, w] of uniq) { const f = w.split(':')[0]; files[f] = (files[f] || 0) + 1; }
   console.log(`Übersetzung: ${uniq.size} Texte ohne Englisch (von ${new Set(all.map(u => u.key)).size}), ${keys.length} Einträge.`);
   for (const [f, n] of Object.entries(files).sort((a, b) => b[1] - a[1])) console.log('  ' + String(n).padStart(4) + '  ' + f);
+  if (unknownT.length) {
+    console.log(`\nT()/tf() mit Text ohne Wörterbucheintrag: ${unknownT.length}`);
+    for (const u of unknownT) console.log('  ' + u.file + ':' + u.line + '  ' + u.key.slice(0, 90));
+  }
   if (unwrapped.length) {
     console.log(`\nUmgestellte Dateien: ${unwrapped.length} Texte ohne T() / tf():`);
-    for (const u of unwrapped.slice(0, 40)) console.log('  ' + u.file + ':' + u.line + '  ' + u.key.slice(0, 90));
-    if (unwrapped.length > 40) console.log('  … und ' + (unwrapped.length - 40) + ' weitere');
+    for (const u of unwrapped.slice(0, process.argv.includes('--alle') ? Infinity : 40)) console.log('  ' + u.file + ':' + u.line + '  ' + u.key.slice(0, 90));
+    if (unwrapped.length > 40 && !process.argv.includes('--alle')) console.log('  … und ' + (unwrapped.length - 40) + ' weitere');
   } else if (MIGRATED.length) console.log(`Umgestellte Dateien (${MIGRATED.length}): alle Texte gehen durch T() / tf().`);
-  process.exit((uniq.size || unwrapped.length) && process.argv.includes('--streng') ? 1 : 0);
+  process.exit((uniq.size || unwrapped.length || unknownT.length) && process.argv.includes('--streng') ? 1 : 0);
 }

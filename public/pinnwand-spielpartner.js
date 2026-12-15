@@ -55,7 +55,7 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     const from = el('input'); from.type = 'time'; from.value = cur ? hm(cur.fromMs) : '14:00';
     const until = el('input'); until.type = 'time'; until.value = cur ? hm(cur.untilMs) : '18:00';
     const dur = el('select'); DURS.forEach(([v, l]) => { const o = new Option(l, v); o.selected = (cur ? cur.durMin : 0) === v; dur.append(o); });
-    const lvl = el('select'); [['', 'egal'], ['leicht', 'leicht'], ['mittel', 'mittel'], ['schwer', 'schwer']].forEach(([v, l]) => { const o = new Option(T(l), v); o.selected = (cur ? cur.level : '') === v; lvl.append(o); });
+    const lvl = el('select'); [['', 'egal'], ['leicht', 'leicht'], ['mittel', 'mittel'], ['schwer', 'schwer']].forEach(([v, l]) => { const o = new Option(T(l), v); o.selected = (cur ? cur.level : '') === v; lvl.append(o); }); // i18n-ok: Werte, angezeigt wird T(l)
     const extra = el('select'); [0, 1, 2, 3, 4, 5].forEach(n => { const o = new Option(n === 0 ? T('nur ich') : '+' + n, n); o.selected = (cur ? cur.extra : 0) === n; extra.append(o); });
     const kinds = el('div', 'sk-kinds');
     KINDS.forEach(k => { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = k; i.checked = !!cur && cur.kinds.includes(k); l.append(i, el('span', null, T(k))); kinds.append(l); });

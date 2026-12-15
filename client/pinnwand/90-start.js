@@ -30,6 +30,8 @@
 // Start der Pinnwand: Zwischenspeicher, erster Abruf, Live-Verbindung; Nachricht an den Ersteller; kleine Handys.
 // Teil der Pinnwand – zusammengefügt von tools/pinnwand-bauen.mjs zu public/pinnwand.js (ein Block, gemeinsamer Gültigkeitsbereich).
   // Geschlossene Pinnwand (Server setzt body.pending): nichts aus dem Zwischenspeicher zeigen, bevor der Server den Zugang bestätigt
+  // Vorgabetexte im HTML (translate=no, damit nichts nachträglich übersetzt wird) einmal in die gewählte Sprache bringen
+  for (const id of ['status-txt', 'con-over-h', 'device-h', 'device-sub', 'dauer-val', 'max-help', 'modal-title', 'save', 'join-h', 'join-save-txt', 'orga-txt', 'orga-home', 'con-name']) { const n = $(id); if (n && !n.firstElementChild && n.textContent.trim()) n.textContent = T(n.textContent.trim()); }
   const pendingAccess = document.body.classList.contains('pending');
   if (!pendingAccess) loadCache();
   render();

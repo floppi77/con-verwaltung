@@ -5,5 +5,7 @@
   "client/pinnwand/modul-statistik.js",
   "client/pinnwand/60-raeume.js",
   "client/pinnwand/50-plan.js",
-  "client/pinnwand/modul-spiele.js"
+  "client/pinnwand/modul-spiele.js",
+  "client/pinnwand/00-kern.js",
+  "client/pinnwand/90-start.js"
 ]

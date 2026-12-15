@@ -850,7 +850,7 @@
 </style>
 </head>
 <body>
-<div class="orga-bar" id="orga-bar" hidden><span id="orga-txt">🛡️ Orga</span><a class="orga-home" id="orga-home" href="/" hidden>🏠 Startseite</a><button type="button" id="orga-hub">⚙️ Verwaltung</button><button type="button" id="orga-exit"><span class="ob-l">Orga-Modus beenden</span><span class="ob-s">Beenden</span></button></div>
+<div class="orga-bar" id="orga-bar" hidden><span id="orga-txt" translate="no">🛡️ Orga</span><a class="orga-home" id="orga-home" translate="no" href="/" hidden>🏠 Startseite</a><button type="button" id="orga-hub">⚙️ Verwaltung</button><button type="button" id="orga-exit" translate="no"><span class="ob-l">Orga-Modus beenden</span><span class="ob-s">Beenden</span></button></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
@@ -887,8 +887,8 @@
     <img class="logo" id="con-logo" alt="" src="/icon.svg">
     <div class="brand-txt">
       <div class="eyebrow"><a class="back-home" href="/" title="Zur Übersicht aller Cons">‹ Alle Cons</a> · Spieltisch-Pinnwand</div>
-      <h1 id="con-name">Spieltisch-Pinnwand</h1>
-      <p class="tagline" id="con-tagline"></p>
+      <h1 id="con-name" translate="no">Spieltisch-Pinnwand</h1>
+      <p class="tagline" id="con-tagline" translate="no"></p>
     </div>
     <div class="top-actions">
       <button class="btn btn-ghost has-dot" id="open-infos"><svg class="i"><use href="#i-info"/></svg>Infos<span class="dot" hidden></span></button>
@@ -926,15 +926,15 @@
 <main class="wrap">
   <section class="con-over" id="con-over" hidden>
     <div class="big" aria-hidden="true">🎉</div>
-    <h2 id="con-over-h">Die Con ist vorbei</h2>
+    <h2 id="con-over-h" translate="no">Die Con ist vorbei</h2>
     <p>Danke fürs Mitspielen! In der Statistik siehst du, was an diesem Wochenende alles auf den Tisch kam – und wer mit wem gespielt hat.</p>
     <button type="button" class="btn btn-primary" id="over-stats"><svg class="i"><use href="#i-chart"/></svg>Statistik ansehen</button>
   </section>
   <div class="summary">
-    <div id="counts" aria-live="polite"></div>
-    <div class="updated" id="status"><span class="dot"></span><span id="status-txt">Wird geladen …</span></div>
+    <div id="counts" translate="no" aria-live="polite"></div>
+    <div class="updated" id="status"><span class="dot"></span><span id="status-txt" translate="no">Wird geladen …</span></div>
   </div>
-  <div id="list"></div>
+  <div id="list" translate="no"></div>
   <p class="footer-note">
     Neue Tische und Anmeldungen erscheinen automatisch. Partien bleiben bis eine Stunde nach ihrem geplanten Ende stehen und sind danach im Reiter „Archiv“.
     Ohne Login erkennt dich die Pinnwand an deinem Gerät. Klappt das nicht (neues Handy, privater Tab, im WhatsApp-Browser geöffnet),
@@ -957,29 +957,29 @@
 <!-- Tisch eröffnen / bearbeiten -->
 <dialog id="modal" aria-labelledby="modal-title">
   <form id="editform" novalidate>
-    <div class="dlg-h"><div style="flex:1"><h2 id="modal-title">Spieltisch eröffnen</h2></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-h"><div style="flex:1"><h2 id="modal-title" translate="no">Spieltisch eröffnen</h2></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="dlg-b">
-      <div class="err" id="modal-error" role="alert"></div>
-      <div class="warn" id="modal-warn" hidden></div>
-      <div class="f"><label for="spiel">Welches Spiel?</label><input type="text" id="spiel" maxlength="100" placeholder="z. B. Age of Steam" required autocomplete="off" list="game-list" enterkeyhint="next"><datalist id="game-list"></datalist>
+      <div class="err" id="modal-error" translate="no" role="alert"></div>
+      <div class="warn" id="modal-warn" translate="no" hidden></div>
+      <div class="f"><label for="spiel">Welches Spiel?</label><input type="text" id="spiel" maxlength="100" placeholder="z. B. Age of Steam" required autocomplete="off" list="game-list" enterkeyhint="next"><datalist id="game-list" translate="no"></datalist>
         <div class="presets" id="presets">Schnellauswahl: <button type="button" class="preset" data-key="quiz" aria-pressed="false" title="Kneipenquiz">🍻 Quiz</button><button type="button" class="preset" data-key="botc" aria-pressed="false" title="Blood on the Clocktower">🩸 BotC</button></div>
         <div class="quiz-info" id="quiz-info" hidden>Kneipenquiz: bis zu 100 Plätze. Zum Start lost du per Klick alle Angemeldeten zufällig in Vierergruppen aus (bei Rest auch Dreiergruppen). Jede Person sieht danach ihre Gruppe auf der Pinnwand.</div></div>
       <div class="f"><span class="lbl" id="tag-l">Tag</span>
-        <div class="seg" role="radiogroup" aria-labelledby="tag-l" id="tag-seg"></div></div>
+        <div class="seg" role="radiogroup" aria-labelledby="tag-l" id="tag-seg" translate="no"></div></div>
       <div class="f"><label for="uhrzeit">Startzeit</label>
         <input type="text" id="uhrzeit" value="14:00" required maxlength="5" inputmode="numeric" autocomplete="off" placeholder="HH:MM" aria-describedby="quick-note">
         <div class="quick-note" id="quick-note">Eintippen geht auch ohne Doppelpunkt (z. B. 1430). Stündliche Schnellauswahl: horizontal wischen. 24:00 = Mitternacht zum Folgetag.</div>
-        <div class="quick" id="quick-times" role="group" aria-label="Startzeit schnell auswählen"></div></div>
+        <div class="quick" id="quick-times" translate="no" role="group" aria-label="Startzeit schnell auswählen"></div></div>
       <div class="f" id="multi-f" hidden>
         <label class="switch"><span><b>Dauerspiel über mehrere Tage</b><small>Z. B. Schnitzeljagd oder Kennenlern-Bingo: steht an jedem Tag oben auf der Pinnwand, bis es endet.</small></span><input type="checkbox" id="multi"></label>
         <div class="until" id="multi-until" hidden><span class="lbl" id="bis-l">Läuft bis</span>
           <div class="until-row"><select id="bis-tag" aria-label="Läuft bis – Tag"></select><input type="text" id="bis-uhrzeit" value="18:00" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="HH:MM" aria-label="Läuft bis – Uhrzeit"></div></div></div>
-      <div class="f" id="dauer-f"><label for="dauer">Spieldauer <span class="dur-val" id="dauer-val">ca. 2 Std.</span></label>
+      <div class="f" id="dauer-f"><label for="dauer">Spieldauer <span class="dur-val" id="dauer-val" translate="no">ca. 2 Std.</span></label>
         <input type="range" id="dauer" class="dur" min="30" max="300" step="30" value="120" aria-describedby="dauer-help">
         <div class="dur-scale" aria-hidden="true"><span>½</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5+ Std.</span></div>
         <span class="help" id="dauer-help">Die Partie bleibt bis 1 Stunde nach dem Ende auf der Pinnwand, danach steht sie im Archiv.</span></div>
       <div class="f" id="raum-f"><span class="lbl" id="raum-l">Raum</span>
-        <div class="rooms" role="radiogroup" aria-labelledby="raum-l" id="rooms"></div></div>
+        <div class="rooms" role="radiogroup" aria-labelledby="raum-l" id="rooms" translate="no"></div></div>
       <div class="f" id="tisch-f" hidden><label for="tisch" id="tisch-l">Tisch <span class="opt">(optional)</span></label>
         <select id="tisch" aria-describedby="tisch-help"></select><input type="text" id="tisch-txt" maxlength="60" autocomplete="off" aria-labelledby="tisch-l" placeholder="z. B. 5" hidden>
         <span class="help" id="tisch-help">Belegte Tische sind markiert.</span></div>
@@ -990,7 +990,7 @@
       <div class="f" id="explains-f" hidden><label class="switch"><span><b>Ich erkläre die Regeln</b><small>Gut für alle, die das Spiel noch nicht kennen.</small></span><input type="checkbox" id="explains"></label></div>
       <div class="f"><span class="lbl" id="max-l">Plätze insgesamt <span class="opt">(inkl. dir, falls du mitspielst)</span></span>
         <div class="stepper" aria-labelledby="max-l"><button type="button" id="max-minus" aria-label="Weniger">−</button><input id="maxSpieler" type="number" inputmode="numeric" min="1" max="30" value="4" aria-labelledby="max-l"><button type="button" id="max-plus" aria-label="Mehr">+</button></div>
-        <span class="help" id="max-help">Höchstens 30 Plätze.</span></div>
+        <span class="help" id="max-help" translate="no">Höchstens 30 Plätze.</span></div>
       <div class="f" id="beschreibung-f"><label for="beschreibung">Hinweise zur Partie <span class="opt">(optional)</span></label><textarea id="beschreibung" maxlength="1500" rows="2" placeholder="z. B. Mit Erweiterung. Bitte Regeln vorher lesen."></textarea></div>
       <div class="f" id="mitleitung-f" hidden><label for="mitleitung">Mit-Leitung <span class="opt">(optional)</span></label><input type="text" id="mitleitung" maxlength="50" placeholder="z. B. Chris S." autocomplete="off"><span class="help">Zweite Person, die mit dir leitet (z. B. Quiz-Co-Moderation oder zweite Erzählerin). Steht auf der Karte und belegt keinen Platz.</span></div>
       <div id="creator-fields" style="display:grid;gap:16px">
@@ -1002,34 +1002,34 @@
         <div class="f" id="creator-comment"><label for="kommentar">Dein Kommentar <span class="opt">(optional)</span></label><textarea id="kommentar" maxlength="200" rows="2" placeholder="z. B. Ich bringe das Spiel mit."></textarea></div>
       </div>
     </div>
-    <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button class="btn btn-primary" id="save" type="submit">Tisch eröffnen</button></div>
+    <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button class="btn btn-primary" id="save" translate="no" type="submit">Tisch eröffnen</button></div>
   </form>
 </dialog>
 
 <!-- Anmelden -->
 <dialog id="joinmodal" aria-labelledby="join-h">
   <form id="joinform" novalidate>
-    <div class="dlg-h"><div style="flex:1"><h2 id="join-h">Mitspielen</h2><p class="sub" id="join-title"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-h"><div style="flex:1"><h2 id="join-h" translate="no">Mitspielen</h2><p class="sub" id="join-title" translate="no"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="dlg-b">
-      <div class="err" id="join-error" role="alert"></div>
-      <div class="quiz-info" id="join-info" hidden></div>
-      <div class="warn" id="join-warn" hidden></div>
+      <div class="err" id="join-error" translate="no" role="alert"></div>
+      <div class="quiz-info" id="join-info" translate="no" hidden></div>
+      <div class="warn" id="join-warn" translate="no" hidden></div>
       <div class="name2"><div class="f"><label for="joinname" id="joinname-l">Dein Name</label><input type="text" id="joinname" maxlength="12" required placeholder="z. B. Chris S. (max. 12 Zeichen)" autocomplete="off"></div>
         <div class="f" id="joinname-last-f" hidden><label for="joinname-last">Nachname</label><input type="text" id="joinname-last" maxlength="30" autocomplete="off" placeholder="z. B. Albers"></div></div>
       <span class="help name-help" id="joinname-help" hidden></span>
       <div class="f" id="join-pin-f"><label for="joinnick" class="nick-l">Nickname <span class="opt">(optional, max. 8 Zeichen)</span></label><input type="text" id="joinnick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="joinpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="joinpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder – gut merken!</span></div>
-      <div class="f"><label for="joincomment" id="joincomment-l">Kommentar <span class="opt">(optional)</span></label><textarea id="joincomment" maxlength="200" rows="2" placeholder="z. B. Kenne die Regeln, bringe das Spiel mit."></textarea></div>
+      <div class="f"><label for="joincomment" id="joincomment-l">Kommentar <span class="opt">(optional)</span></label><textarea id="joincomment" translate="no" maxlength="200" rows="2" placeholder="z. B. Kenne die Regeln, bringe das Spiel mit."></textarea></div>
     </div>
-    <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="submit" class="btn btn-primary" id="join-save"><svg class="i"><use href="#i-check"/></svg><span id="join-save-txt">Mitspielen</span></button></div>
+    <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="submit" class="btn btn-primary" id="join-save"><svg class="i"><use href="#i-check"/></svg><span id="join-save-txt" translate="no">Mitspielen</span></button></div>
   </form>
 </dialog>
 
 <!-- Kommentar -->
 <dialog id="commentmodal" aria-labelledby="comment-h">
   <form id="commentform" novalidate>
-    <div class="dlg-h"><div style="flex:1"><h2 id="comment-h">Dein Kommentar</h2><p class="sub" id="comment-title"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-h"><div style="flex:1"><h2 id="comment-h">Dein Kommentar</h2><p class="sub" id="comment-title" translate="no"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="dlg-b">
-      <div class="err" id="comment-error" role="alert"></div>
+      <div class="err" id="comment-error" translate="no" role="alert"></div>
       <div class="f"><label for="mycomment" class="sr">Kommentar</label><textarea id="mycomment" maxlength="200" rows="3" placeholder="z. B. Komme 10 Minuten später."></textarea><span class="help">Für alle am Tisch sichtbar. Leer lassen, um den Kommentar zu entfernen.</span></div>
     </div>
     <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="submit" class="btn btn-primary" id="comment-save">Speichern</button></div>
@@ -1038,13 +1038,13 @@
 
 <!-- Mitspieler durch den Ersteller verwalten -->
 <dialog id="peoplemodal" aria-labelledby="people-h">
-  <div class="dlg-h"><div style="flex:1"><h2 id="people-h">Mitspieler verwalten</h2><p class="sub" id="people-title"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-h"><div style="flex:1"><h2 id="people-h">Mitspieler verwalten</h2><p class="sub" id="people-title" translate="no"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b">
-    <div class="help" id="people-count"></div>
+    <div class="help" id="people-count" translate="no"></div>
     <div class="people-manage" id="people-list"></div>
     <form id="peopleform" novalidate style="display:grid;gap:12px;margin-top:8px">
-      <div class="err" id="people-error" role="alert"></div>
-      <div class="f"><label for="people-name">Mitspieler hinzufügen</label><input type="text" id="people-name" maxlength="50" required autocomplete="off" placeholder="Name tippen und aus der Liste wählen" list="people-options"><datalist id="people-options"></datalist><p class="help" id="people-hint" hidden></p></div>
+      <div class="err" id="people-error" translate="no" role="alert"></div>
+      <div class="f"><label for="people-name">Mitspieler hinzufügen</label><input type="text" id="people-name" maxlength="50" required autocomplete="off" placeholder="Name tippen und aus der Liste wählen" list="people-options"><datalist id="people-options"></datalist><p class="help" id="people-hint" translate="no" hidden></p></div>
       <div class="f" id="people-last-f" hidden><label for="people-last">Nachname <span class="opt">(nur für neue Personen ohne Handy)</span></label><input type="text" id="people-last" maxlength="30" autocomplete="off" placeholder="Steht die Person nicht in der Liste: oben Vorname, hier Nachname"></div>
       <div class="f"><label for="people-comment">Kommentar <span class="opt">(optional)</span></label><textarea id="people-comment" maxlength="200" rows="2" placeholder="Optionaler Hinweis"></textarea></div>
       <button type="submit" class="btn btn-primary" id="people-save"><svg class="i"><use href="#i-plus"/></svg>Mitspieler hinzufügen</button>
@@ -1056,15 +1056,15 @@
 
 <!-- Verwalten -->
 <dialog id="managemodal" aria-labelledby="manage-h">
-  <div class="dlg-h"><div style="flex:1"><h2 id="manage-h">Tisch verwalten</h2><p class="sub" id="manage-title"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-h"><div style="flex:1"><h2 id="manage-h">Tisch verwalten</h2><p class="sub" id="manage-title" translate="no"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b"><div class="menu" id="manage-menu"></div></div>
 </dialog>
 
 <!-- Wiedererkennung -->
 <dialog id="devicemodal" aria-labelledby="device-h">
-  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="device-h">Wiedererkennung</h2><p class="sub" id="device-sub">Mit Name und PIN erkennt dich die Pinnwand auf jedem Gerät wieder.</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="device-h" translate="no">Wiedererkennung</h2><p class="sub" id="device-sub" translate="no">Mit Name und PIN erkennt dich die Pinnwand auf jedem Gerät wieder.</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b">
-    <div class="err" id="rec-error" role="alert"></div>
+    <div class="err" id="rec-error" translate="no" role="alert"></div>
     <section class="dlg-sec" id="acct-login">
       <h3>Mit Benutzername anmelden</h3>
       <p class="help" style="margin:0">Benutzername und Link zum Passwort-Festlegen kommen per Mail, sobald deine Anmeldung bestätigt und bezahlt ist. Das Handy bleibt angemeldet – auch für künftige Cons.</p>
@@ -1076,7 +1076,7 @@
     <section class="dlg-sec" id="acct-sec" hidden><h3>Dein Konto</h3><div id="acct-body" style="display:grid;gap:8px"></div></section>
     <section class="dlg-sec" id="pin-recover">
       <h3>Ohne Konto: Name + PIN</h3>
-      <div class="recrow"><input type="text" id="rec-name" maxlength="50" placeholder="Dein Name" autocomplete="nickname" aria-label="Dein Name"><input type="text" id="rec-name-last" maxlength="30" placeholder="Nachname" autocomplete="family-name" aria-label="Nachname" hidden><input type="text" id="rec-pin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="PIN" aria-label="PIN" enterkeyhint="go"></div>
+      <div class="recrow"><input type="text" id="rec-name" translate="no" maxlength="50" placeholder="Dein Name" autocomplete="nickname" aria-label="Dein Name"><input type="text" id="rec-name-last" maxlength="30" placeholder="Nachname" autocomplete="family-name" aria-label="Nachname" hidden><input type="text" id="rec-pin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="PIN" aria-label="PIN" enterkeyhint="go"></div>
       <button type="button" class="btn btn-primary" id="rec-go">Wiedererkennen</button>
       <button type="button" class="more" id="rec-forgot" style="margin-top:6px">PIN vergessen?</button>
     </section>
@@ -1097,17 +1097,17 @@
 
 <!-- Gruppen -->
 <dialog id="groupmodal" aria-labelledby="group-h">
-  <div class="dlg-h"><div style="flex:1"><h2 id="group-h">Gruppen auslosen</h2><p class="sub" id="group-title"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div class="dlg-b"><p class="g-summary" id="group-summary"></p><div class="g-grid" id="group-grid"></div></div>
+  <div class="dlg-h"><div style="flex:1"><h2 id="group-h" translate="no">Gruppen auslosen</h2><p class="sub" id="group-title" translate="no"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-b"><p class="g-summary" id="group-summary" translate="no"></p><div class="g-grid" id="group-grid"></div></div>
   <div class="dlg-f"><button type="button" class="btn btn-ghost" id="group-copy">Als Text kopieren</button><button type="button" class="btn btn-primary" id="group-again"><svg class="i"><use href="#i-refresh"/></svg>Neu auslosen</button></div>
 </dialog>
 
 <!-- Kalender -->
 <dialog id="calmodal" aria-labelledby="cal-h">
-  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="cal-h">In den Kalender</h2><p class="sub" id="cal-title"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="cal-h">In den Kalender</h2><p class="sub" id="cal-title" translate="no"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b">
     <p class="g-summary">Dein Handy erinnert dich dann <b>15 Minuten vor Beginn</b> – auch wenn die Pinnwand geschlossen ist.</p>
-    <div class="cal-opts" id="cal-opts"></div>
+    <div class="cal-opts" id="cal-opts" translate="no"></div>
     <p class="help">Wird die Partie später verlegt, zeigt dir die Pinnwand einen Hinweis. Dann den Eintrag einfach neu hinzufügen.</p>
   </div>
 </dialog>
@@ -1127,7 +1127,7 @@
   <form id="adminform" novalidate>
     <div class="dlg-h"><div style="flex:1"><h2 id="admin-h">Admin-Anmeldung</h2><p class="sub">Mit deinem Admin-Zugang dieser Con-Verwaltung</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="dlg-b">
-      <div class="err" id="admin-error" role="alert"></div>
+      <div class="err" id="admin-error" translate="no" role="alert"></div>
       <div class="f"><label for="admin-user">Benutzername</label><input type="text" id="admin-user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>
       <div class="f"><label for="admin-pw">Passwort</label><input type="password" id="admin-pw" autocomplete="current-password" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>
       <div class="f" id="admin-code-f" hidden><label for="admin-code">Code aus der Authenticator-App</label><input type="text" id="admin-code" autocomplete="one-time-code" maxlength="30" placeholder="6 Ziffern oder Wiederherstellungscode" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px;letter-spacing:.15em"></div>
@@ -1191,7 +1191,7 @@
 <dialog id="roomsmodal" class="full" aria-labelledby="ro-h">
   <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="ro-h">Raumübersicht</h2><p class="sub">Welcher Tisch ist wann frei?</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="st-controls">
-    <div class="segbtn small" id="ro-days" role="group" aria-label="Tag"></div>
+    <div class="segbtn small" id="ro-days" translate="no" role="group" aria-label="Tag"></div>
     <div class="ro-clock" role="group" aria-label="Uhrzeit">
       <button type="button" class="btn btn-sm" id="ro-prev" aria-label="30 Minuten früher">−30</button>
       <b id="ro-time" translate="no" aria-live="polite">14:00</b>
@@ -1229,13 +1229,13 @@
 
 <!-- Bestätigen -->
 <dialog id="confirmmodal" aria-labelledby="confirm-h">
-  <div class="dlg-h"><h2 id="confirm-h"></h2></div>
-  <div class="dlg-b"><p class="confirm-text" id="confirm-text"></p></div>
+  <div class="dlg-h"><h2 id="confirm-h" translate="no"></h2></div>
+  <div class="dlg-b"><p class="confirm-text" id="confirm-text" translate="no"></p></div>
   <div class="dlg-f"><button type="button" class="btn btn-ghost" id="confirm-no">Abbrechen</button><button type="button" class="btn btn-primary" id="confirm-yes">OK</button></div>
 </dialog>
 
 <dialog id="progmodal" aria-labelledby="prog-h">
-  <div class="dlg-h"><h2 id="prog-h"></h2></div>
+  <div class="dlg-h"><h2 id="prog-h" translate="no"></h2></div>
   <div class="dlg-b" id="prog-b"></div>
   <div class="dlg-f"><button type="button" class="btn btn-primary" id="prog-close">Schließen</button></div>
 </dialog>
