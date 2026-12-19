@@ -150,7 +150,7 @@ window.createConBackend = function (slug, opts) {
   }
   let turboUntil = 0;
   // Restdauer statt Server-Uhrzeit: bei abweichender Geräteuhr ebenfalls befristet.
-  const applyTurbo = b => { turboUntil = b.turboMs > 0 ? Date.now() + Math.min(b.turboMs, 86400000) : 0; };
+  const applyTurbo = b => { turboUntil = b.turboMs > 0 ? Date.now() + Math.min(b.turboMs, 14 * 86400000) : 0; };
   const turbo = () => turboUntil > Date.now();
   async function loadBoard(force) {
     if (Date.now() - meSynced > 1800e3) { meSynced = Date.now(); try { await syncMe(); } catch { /* später */ } }

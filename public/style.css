@@ -123,6 +123,12 @@ dialog .card{box-shadow:none;border:0}
 .set-nav a:hover{background:var(--surface-2)}
 .set-nav a[aria-current]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink)}
 .set-system{padding:10px;background:var(--surface-2);border-radius:14px}
+.set-body .turbo-opts{gap:8px}
+.turbo-opts>span{padding:10px 12px;border:1px solid var(--border);border-radius:12px}
+.turbo-opts>span.cur{border-color:var(--brand);background:var(--brand-soft)}
+.set-body .turbo-opts b{color:var(--text);font-size:15px;font-weight:800}
+.turbo-opts strong{margin-inline-start:10px;color:var(--brand-ink)}
+.turbo-opts>span>span{display:block;margin:4px 0}
 .set-body{display:grid;gap:12px}
 .set-body>h3{margin:0;font-size:20px}
 .set-body>.help{margin:-6px 0 4px}

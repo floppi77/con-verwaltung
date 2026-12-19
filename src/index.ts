@@ -137,7 +137,10 @@ export default {
   /** Zwischenläufe nur für den Mailversand, nicht für Löschung, Archivierung oder sonstige Wartung. */
   async scheduled(ev: ScheduledController, env: Env, ctx: ExecutionContext) {
     const regular = regularRun(ev.scheduledTime);
-    if (!regular && !(await turboStatus(env)).until) return;
+    if (!regular) {
+      const { unlimited, until } = await turboStatus(env);
+      if (!unlimited && !until) return;
+    }
     ctx.waitUntil(withCurrency(env, async () => {
       // Ergebnisse auch ins Protokoll (als „System“) – nur wenn etwas passiert ist
       const sys = (area: string, what: string, r: { sent: number; failed: number }) => (r.sent || r.failed) ? logSystem(env, area, what + ': ' + r.sent + ' verschickt' + (r.failed ? ', ' + r.failed + ' fehlgeschlagen' : '')) : undefined;

@@ -396,22 +396,34 @@ function renderSettings(main, id) {
 
 function performanceCard() {
   const box = el('div', { class: 'card vw-sec', style: 'display:grid;gap:12px' });
-  const state = el('strong', { role: 'status', text: '…' });
-  const duration = el('select', { id: 'turbo-hours' }, [1, 4, 12, 24].map(h => el('option', { value: h, text: h + ' h' })));
-  const choices = field('Automatisch ausschalten nach', duration);
+  const state = el('div', { class: 'sw-opts turbo-opts help', role: 'status', text: '…' });
+  // Hier beide Stellungen zeigen, damit die Intervalle direkt vergleichbar sind.
+  function explanation(on, current, end) {
+    const text = on
+      ? 'Die sichtbare Pinnwand prüft mit Live-Verbindung jede Minute, ohne sie alle 10 Sekunden. Bei höchstens 150 Geräten sind vier Live-Updates pro Sekunde möglich, darüber eines. Wartende Mails werden alle 2 Minuten bearbeitet.'
+      : 'Die sichtbare Pinnwand prüft mit Live-Verbindung alle 5 Minuten, ohne sie jede Minute. Änderungen kommen weiterhin live, höchstens einmal pro Sekunde. Wartende Mails werden alle 20 Minuten bearbeitet.';
+    return el('span', { class: current ? 'cur' : null },
+      el('b', { text: on ? 'Eingeschaltet:' : 'Ausgeschaltet:' }),
+      current ? el('strong', { text: '✓ Aktuell' }) : null,
+      el('span', { text }), end);
+  }
+  const periods = [[1, '1 Stunde (Test)'], [24, '1 Tag'], [48, '2 Tage'], [96, '4 Tage'], [168, '7 Tage'], [336, '14 Tage'], ['unlimited', 'Unbegrenzt']];
+  const duration = el('select', { id: 'turbo-hours' }, periods.map(([value, text]) => el('option', { value, text })));
+  const choices = field('Dauer', duration, 'Nach der gewählten Zeit schaltet sich der Turbo automatisch aus. Bei „Unbegrenzt“ musst du ihn selbst ausschalten.');
   const action = el('button', { type: 'button', class: 'btn btn-primary', disabled: true, text: 'Einschalten' });
   const error = el('span', { role: 'alert' });
   const retry = el('button', { type: 'button', class: 'btn btn-ghost', text: 'Erneut versuchen', hidden: true });
   let active = false, timer;
-  function show(remaining) {
-    active = remaining > 0;
-    state.replaceChildren(el('span', { text: active ? 'Aktiv bis' : 'Ausgeschaltet' }));
+  function show(remaining, unlimited = false) {
+    active = unlimited || remaining > 0;
+    const details = active ? el('b', { text: unlimited ? 'Aktiv · Unbegrenzt' : 'Aktiv bis' }) : null;
     choices.style.display = active ? 'none' : '';
-    if (active) {
+    if (active && !unlimited) {
       const end = new Date(Date.now() + remaining);
-      state.append(' ', el('time', { translate: 'no', datetime: end.toISOString(), text: end.toLocaleString(window.CV?.locale || 'de-DE', { dateStyle: 'short', timeStyle: 'short' }) }));
+      details.append(' ', el('time', { translate: 'no', datetime: end.toISOString(), text: end.toLocaleString(window.CV?.locale || 'de-DE', { dateStyle: 'short', timeStyle: 'short' }) }));
       timer = setTimeout(() => { if (box.isConnected) show(0); }, remaining);
     }
+    state.replaceChildren(explanation(active, true, details), explanation(!active, false));
     duration.disabled = active;
     action.disabled = false;
     action.textContent = active ? 'Jetzt ausschalten' : 'Einschalten';
@@ -422,14 +434,13 @@ function performanceCard() {
     error.textContent = ''; retry.hidden = true; action.disabled = duration.disabled = true;
     try {
       const r = await api('admin/leistung', body);
-      show(r.until - r.now);
+      show(r.until - r.now, r.unlimited);
     } catch (e) { state.textContent = ''; error.textContent = e.message; retry.hidden = false; }
   }
   retry.onclick = () => update();
-  action.onclick = () => update({ hours: active ? 0 : Number(duration.value) });
+  action.onclick = () => update({ hours: active ? 0 : duration.value === 'unlimited' ? 'unlimited' : Number(duration.value) });
   box.append(state,
-    help('Die sichtbare Pinnwand prüft den Stand mit Live-Verbindung alle 60 statt 300 Sekunden, ohne Live-Verbindung alle 10 statt 60 Sekunden. Bis 150 verbundene Geräte sind vier Live-Updates pro Sekunde möglich, darüber bleibt es bei einem.'),
-    help('Wartende Mails werden alle 2 statt 20 Minuten bearbeitet. Die Versandgrenzen bleiben gleich.'),
+    help('Die Versandgrenzen bleiben in beiden Fällen gleich.'),
     el('div', { role: 'note', style: 'background:var(--gold-soft);border-radius:12px;padding:12px' },
       el('strong', { text: 'Höherer Verbrauch für alle Cons' }),
       help('Beispiel ohne Live-Verbindung: 150 Geräte in 10 Stunden brauchen allein für die Prüfungen 540.000 statt 90.000 Aufrufe. Im kostenlosen Tarif sind 100.000 pro Tag für das ganze Konto enthalten. Bei Überschreitung kann die App ausfallen. Der Schalter ändert keinen Tarif.')),

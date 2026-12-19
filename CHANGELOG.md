@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.77.1 – Dezember 2026
+
+- **Beide Betriebsarten im Vergleich:** Die Erklärungen für „Eingeschaltet“ und „Ausgeschaltet“ bleiben beim Turbo sichtbar. Der aktuelle Zustand steht zuerst und ist mit einem Häkchen gekennzeichnet.
+- **System › Leistung:** Der Turbo läuft auf Wunsch eine Stunde zum Testen, 1, 2, 4, 7 oder 14 Tage oder unbegrenzt. „Unbegrenzt“ bleibt bis zum manuellen Ausschalten aktiv. Bestehende Laufzeiten enden wie geplant. Der Standard bleibt aus.
+
 ## 0.77.0 – Dezember 2026
 
 - **Einstellungen › System** bündelt Leistung, E-Mail-Versand, Sprache, den eigenen Admin-Zugang, Admins und Protokoll. Alte Direktlinks funktionieren weiter.

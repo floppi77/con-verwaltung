@@ -186,7 +186,11 @@ const API_RULES: Rule[] = [
   { re: /^\/api\/admin\/mail$/, area: 'E-Mail-Versand', action: c => c.b.off === true ? 'E-Mail-Versand ausgeschaltet' : 'E-Mail-Versand eingerichtet' + (c.b.kind ? ' (' + c.b.kind + ')' : ''), detail: c => typeof c.b.perDay === 'number' ? 'Tagesgrenze: ' + c.b.perDay : '' },
   { re: /^\/api\/admin\/mail\/test$/, area: 'E-Mail-Versand', action: 'Testmail verschickt' },
   { re: /^\/api\/admin\/theme$/, area: 'Admin', action: c => 'Farbschema der Startseite' + (c.b.theme ? ': ' + c.b.theme : '') },
-  { re: /^\/api\/admin\/leistung$/, area: 'Admin', action: c => c.b.hours ? 'Datenbank-Turbo eingeschaltet: ' + c.b.hours + ' h' : 'Datenbank-Turbo ausgeschaltet' },
+  { re: /^\/api\/admin\/leistung$/, area: 'Admin', action: c => {
+    const h = c.b.hours;
+    if (!h) return 'Datenbank-Turbo ausgeschaltet';
+    return 'Datenbank-Turbo eingeschaltet: ' + (h === 'unlimited' ? 'unbegrenzt' : h === 1 ? '1 Stunde' : h === 24 ? '1 Tag' : Number(h) / 24 + ' Tage');
+  } },
   { re: /^\/api\/admin\/sprache$/, area: 'Admin', action: c => 'Sprache für alle: ' + (c.b.lang === 'en' ? 'Englisch' : 'Deutsch') },
   { re: /^\/api\/admin\/github$/, area: 'Admin', action: 'GitHub-Verknüpfung (Update holen) geändert' },
   { re: /^\/api\/admin\/update-ausblenden$/, area: 'Admin', action: c => c.b.version ? 'Update-Hinweis für Version ' + c.b.version + ' ausgeblendet' : 'Update-Hinweis wieder eingeblendet' },

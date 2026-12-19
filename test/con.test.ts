@@ -32,23 +32,28 @@ it('Turbo: nur Admin, befristet und auch ohne Änderung der Pinnwand erkennbar',
   expect((await call(path)).status).toBe(401);
   expect((await call(path, { hours: 1 })).status).toBe(401);
   expect((await call(path, undefined, auth)).data.until).toBe(0);
-  for (const hours of [-1, 0.1, null, '1', 25]) expect((await call(path, { hours }, auth)).status).toBe(400);
+  for (const hours of [-1, 0.1, null, '1', 4, 12, 25, 337, 'forever']) expect((await call(path, { hours }, auth)).status).toBe(400);
   const { rev } = await boardOf();
-  for (const hours of [1, 4, 12, 24]) {
+  for (const hours of [1, 24, 48, 96, 168, 336]) {
     const { until, now } = (await call(path, { hours }, auth)).data;
     expect(until - now).toBe(hours * 3600000);
     expect((await call(path, undefined, auth)).data.until).toBe(until);
     expect((await boardOf()).turboMs).toBeGreaterThan(0);
     const poll = (await call(C + 'board?rev=' + rev)).data;
     expect(poll.unchanged).toBe(true);
-    expect(poll.turboMs).toBeGreaterThan(0);
+    expect(poll.turboMs).toBeGreaterThan(hours * 3600000 - 60000);
     expect(turboLeft(until, until)).toBe(0);
   }
   await (env as any).DB.prepare("UPDATE settings SET value='1' WHERE key='turbo_until'").run();
   expect((await boardOf()).turboMs).toBeUndefined();
   expect((await call(path, undefined, auth)).data.until).toBe(0);
-  await call(path, { hours: 12 }, auth);
+  expect((await call(path, { hours: 'unlimited' }, auth)).data).toMatchObject({ unlimited: true, until: 0 });
+  expect((await call(path, undefined, auth)).data.unlimited).toBe(true);
+  expect((await boardOf()).turboMs).toBeGreaterThan(0);
+  expect((await call(C + 'board?rev=' + rev)).data.turboMs).toBeGreaterThan(0);
+  expect(turboLeft(-1, Date.now() + 30 * 86400000)).toBeGreaterThan(0);
   expect((await call(path, { hours: 0 }, auth)).data.until).toBe(0);
+  expect((await call(path, undefined, auth)).data.unlimited).toBe(false);
   expect((await call(C + 'board?rev=' + rev)).data.turboMs).toBeUndefined();
   expect(Array.from({ length: 30 }, (_, i) => i * 2).filter(m => regularRun(m * 60000))).toEqual([0, 20, 40]);
 });
