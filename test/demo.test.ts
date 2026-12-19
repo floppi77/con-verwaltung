@@ -52,6 +52,18 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     expect((await call('admin/login', { username: 'demo-besuch', password: 'demo-ohne-passwort' })).status).toBe(403);
     expect((await call('admin/admins', undefined, owner)).data.admins.map((a: any) => a.username)).not.toContain('demo-besuch');
 
+    // Ein vor dem Demomodus aktivierter Turbo lässt sich nur noch ausschalten.
+    const path = 'admin/leistung';
+    await DB().prepare("INSERT INTO settings (key, value) VALUES ('turbo_until', '-1')").run();
+    expect((await call(path, { hours: 0 }, vis)).status).toBe(403);
+    expect((await call(path, { hours: 1 }, owner)).status).toBe(403);
+    expect((await call(path, undefined, owner)).data.unlimited).toBe(true);
+    expect((await call(path, { hours: 0 }, owner)).status).toBe(200);
+    for (const token of [owner, vis]) for (const hours of [1, 24, 336, 'unlimited']) {
+      expect((await call(path, { hours }, token)).status).toBe(403);
+    }
+    expect((await call(path, undefined, owner)).data).toMatchObject({ unlimited: false, until: 0 });
+
     // Gesperrt für Besucher, erlaubt für den echten Admin
     const blockedCalls: [string, unknown][] = [['cons/delete', { slug: 'alte-con' }], ['cons/status', { slug: 'alte-con', status: 'archived' }], ['admin/name', { instanceName: 'Kaputt' }],
       ['admin/password', { current: 'x', password: 'neues-passwort-42' }], ['admin/admins/add', { username: 'boese' }], ['admin/mail', { kind: 'smtp' }], ['admin/protokoll/einstellungen', { days: 1 }]];

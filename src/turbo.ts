@@ -1,5 +1,6 @@
 import type { Env } from './env';
 import { ApiError } from './http';
+import { isDemo } from './demo/demo-basis';
 
 // Unix-ms für befristete Laufzeiten. Nur die ausdrückliche Auswahl „Unbegrenzt“ schreibt -1.
 const UNLIMITED = -1, DAY = 86400000;
@@ -21,6 +22,8 @@ export async function turboStatus(env: Env) {
 }
 
 export async function setTurbo(env: Env, hours: unknown) {
+  // Auch echte Admins der Demo dürfen nur einen bereits laufenden Turbo stoppen.
+  if (isDemo(env) && hours !== 0) throw new ApiError(403, 'In der Demo lässt sich der Datenbank-Turbo nicht einschalten.');
   if (hours !== 'unlimited' && (typeof hours !== 'number' || ![0, 1, 24, 48, 96, 168, 336].includes(hours))) throw new ApiError(400, 'Ungültige Turbo-Dauer.');
   const now = Date.now(), until = hours === 'unlimited' ? UNLIMITED : hours ? now + hours * 3600000 : 0;
   if (until) await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('turbo_until',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(String(until)).run();

@@ -395,6 +395,7 @@ function renderSettings(main, id) {
 }
 
 function performanceCard() {
+  const demo = !!status.demo;
   const box = el('div', { class: 'card vw-sec', style: 'display:grid;gap:12px' });
   const state = el('div', { class: 'sw-opts turbo-opts help', role: 'status', text: '…' });
   // Hier beide Stellungen zeigen, damit die Intervalle direkt vergleichbar sind.
@@ -408,7 +409,7 @@ function performanceCard() {
       el('span', { text }), end);
   }
   const periods = [[1, '1 Stunde (Test)'], [24, '1 Tag'], [48, '2 Tage'], [96, '4 Tage'], [168, '7 Tage'], [336, '14 Tage'], ['unlimited', 'Unbegrenzt']];
-  const duration = el('select', { id: 'turbo-hours' }, periods.map(([value, text]) => el('option', { value, text })));
+  const duration = el('select', { id: 'turbo-hours', disabled: true }, periods.map(([value, text]) => el('option', { value, text })));
   const choices = field('Dauer', duration, 'Nach der gewählten Zeit schaltet sich der Turbo automatisch aus. Bei „Unbegrenzt“ musst du ihn selbst ausschalten.');
   const action = el('button', { type: 'button', class: 'btn btn-primary', disabled: true, text: 'Einschalten' });
   const error = el('span', { role: 'alert' });
@@ -424,8 +425,8 @@ function performanceCard() {
       timer = setTimeout(() => { if (box.isConnected) show(0); }, remaining);
     }
     state.replaceChildren(explanation(active, true, details), explanation(!active, false));
-    duration.disabled = active;
-    action.disabled = false;
+    duration.disabled = demo || active;
+    action.disabled = demo && !active;
     action.textContent = active ? 'Jetzt ausschalten' : 'Einschalten';
     action.className = active ? 'btn btn-soft' : 'btn btn-primary';
   }
@@ -444,7 +445,7 @@ function performanceCard() {
     el('div', { role: 'note', style: 'background:var(--gold-soft);border-radius:12px;padding:12px' },
       el('strong', { text: 'Höherer Verbrauch für alle Cons' }),
       help('Beispiel ohne Live-Verbindung: 150 Geräte in 10 Stunden brauchen allein für die Prüfungen 540.000 statt 90.000 Aufrufe. Im kostenlosen Tarif sind 100.000 pro Tag für das ganze Konto enthalten. Bei Überschreitung kann die App ausfallen. Der Schalter ändert keinen Tarif.')),
-    choices,
+    demo ? help('In der Demo lässt sich der Datenbank-Turbo nicht einschalten.') : choices,
     el('div', { class: 'row' }, action, retry), error,
     help('Offene Pinnwände übernehmen die Änderung bei der nächsten Abfrage oder beim Neuladen.'));
   update();

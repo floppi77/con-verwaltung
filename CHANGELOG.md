@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.77.2 – Dezember 2026
+
+- **Demo:** Auch echte Admins können den Datenbank-Turbo im Demomodus nicht einschalten. Einen bereits laufenden Turbo können sie weiterhin ausschalten. Auf normalen Instanzen ändert sich nichts.
+
 ## 0.77.1 – Dezember 2026
 
 - **Beide Betriebsarten im Vergleich:** Die Erklärungen für „Eingeschaltet“ und „Ausgeschaltet“ bleiben beim Turbo sichtbar. Der aktuelle Zustand steht zuerst und ist mit einem Häkchen gekennzeichnet.
