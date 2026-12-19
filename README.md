@@ -2,6 +2,8 @@
 
 🇬🇧 **English version: [see below](#english)**
 
+> 📄 **Lizenz:** frei für private, Vereins-, Hobby- und gemeinnützige Nutzung ([PolyForm Noncommercial](LICENSE.md)). **Kommerzielle Nutzung nur mit Lizenz – [kommerzielle Lizenzen sind auf Anfrage verfügbar](#kommerzielle-lizenz): [con@jpfa.eu](mailto:con@jpfa.eu)**
+
 [![Prüfen](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml/badge.svg)](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml)
 
 Spieltisch-Pinnwand und Verwaltung für Brettspiel-Cons: Tische eröffnen, mitspielen, Warteliste, Infos, Essensabfragen, Nachrichten und Push. Nachfolger der Apps-Script-Pinnwand der VPS Con 2026.
@@ -156,6 +158,10 @@ Danach die angezeigte Adresse öffnen und mit dem Einrichtungscode Benutzername 
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md): Der Code ist offen einsehbar. Jeder darf ihn nutzen, ändern und weitergeben, auch für eine eigene Con – aber nicht kommerziell. Privat, im Verein, für Hobby-Cons und für gemeinnützige Organisationen ist alles erlaubt; wer damit Geld verdienen will (z. B. als bezahlter Dienst), braucht eine eigene Erlaubnis. **Kommerzielle Lizenzen zur Nutzung sind auf Anfrage verfügbar** – einfach per E-Mail an [con@jpfa.eu](mailto:con@jpfa.eu) melden.
 
+### Kommerzielle Lizenz
+
+**Du willst die Con-Verwaltung kommerziell nutzen?** Zum Beispiel als bezahlten Dienst für Veranstalter, als Teil eines Angebots mit Gewinnabsicht oder im Auftrag eines Unternehmens. Dafür gibt es **kommerzielle Lizenzen auf Anfrage**. Schreib kurz, wofür du sie einsetzen willst, an **[con@jpfa.eu](mailto:con@jpfa.eu)**. Für private, Vereins-, Hobby- und gemeinnützige Cons brauchst du nichts: Die Noncommercial-Lizenz gilt kostenlos.
+
 © 2026 Joachim Pfaffl. Der Hinweis mit Lizenz und Link hierher steht unauffällig auf der Startseite (unten) und auf der Pinnwand unter Infos (ganz unten).
 
 Kurz: Kein „Open Source“ im strengen Sinn (die Definition verbietet Einschränkungen der Nutzung), sondern „Source-available“.
@@ -163,6 +169,8 @@ Kurz: Kein „Open Source“ im strengen Sinn (die Definition verbietet Einschr�
 ---
 
 ## English
+
+> 📄 **Licence:** free for private, club, hobby and non-profit use ([PolyForm Noncommercial](LICENSE.md)). **Commercial use needs a licence – [commercial licences are available on request](#commercial-licence): [con@jpfa.eu](mailto:con@jpfa.eu)**
 
 Game table board and management for board game cons: open tables, join in, waiting list, infos, meal polls, messages and push notifications – plus registration with rooms, meals, costs and waiting list.
 
@@ -223,5 +231,9 @@ Notes: via the button the database is not pinned to the EU (Cloudflare picks the
 ### Licence
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md): the code is openly visible. Anyone may use, change and pass it on, also for their own con – but not commercially. Private use, clubs, hobby cons and non-profit organisations are all fine; anyone who wants to make money with it (e.g. as a paid service) needs separate permission. Strictly speaking this is “source-available”, not “open source”.
+
+#### Commercial licence
+
+**Want to use Con-Verwaltung commercially?** For example as a paid service for organisers, as part of a for-profit offering, or on behalf of a company. **Commercial licences are available on request.** Tell us briefly what you plan to use it for: **[con@jpfa.eu](mailto:con@jpfa.eu)**. Private, club, hobby and non-profit cons need nothing: the noncommercial licence applies free of charge.
 
 © 2026 Joachim Pfaffl.

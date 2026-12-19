@@ -1,5 +1,9 @@
 Required Notice: Copyright 2026 Joachim Pfaffl (https://github.com/floppi77/con-verwaltung)
 
+> **Commercial licences / Kommerzielle Lizenzen:** The licence below is noncommercial. Commercial licences for using the software are **available on request**: <con@jpfa.eu>. – Die Lizenz unten gilt nur für nichtkommerzielle Nutzung. **Kommerzielle Lizenzen sind auf Anfrage verfügbar:** <con@jpfa.eu>.
+
+---
+
 # PolyForm Noncommercial License 1.0.0
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>
