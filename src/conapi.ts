@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { TURBO_SQL, turboLeft } from './turbo';
 import { withModules } from './modules';
 import { CLOSED_VIEW_MSG, authViewer, boardClosed, viewerOk } from './con';
 import { loadRegSettings } from './module/anmeldung/registration';
@@ -209,7 +210,7 @@ const QUIET = new Set(['identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 
 export const conRouteKeys = () => Object.keys(plain);
 
 export async function handleConApi(req: Request, env: Env, url: URL, slug: string, rest: string): Promise<Response> {
-  const con = await loadCon(env, slug);
+  const con = await loadCon(env, slug, rest === 'board');
   // Ausgeschaltetes Modul: Adressen antworten nicht (Daten bleiben erhalten)
   const mod = routeModule(rest);
   if (mod && !modulesOf(con)[mod]) throw new ApiError(404, MODULE_OFF_MSG(mod), { moduleOff: mod });
@@ -258,12 +259,12 @@ async function notifyPersons(env: Env, conId: string, ids: string[]) {
 /** Nach einer Änderung: neuen Stand an alle verbundenen Geräte. Fehler hier dürfen nie die Änderung scheitern lassen. */
 async function notify(env: Env, conId: string) {
   try {
-    const con = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(conId).first<ConRow>();
+    const con = await env.DB.prepare(`SELECT *, (${TURBO_SQL}) AS turbo_until FROM cons WHERE id = ?`).bind(conId).first<ConRow>();
     if (!con) return;
     // Pinnwand einmal bauen und über die Live-Verbindung an alle schicken (ausgehend kostenlos) – die Geräte müssen nicht nachfragen.
     const b = JSON.stringify({ rev: con.rev, board: await buildBoard(env, con) });
-    const stub = env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notify(rev: number, payload?: string, closed?: boolean): Promise<number> };
-    await stub.notify(con.rev, b.length < 900_000 ? b : undefined, await boardClosed(env, con));
+    const stub = env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notify(rev: number, payload?: string, closed?: boolean, turbo?: boolean): Promise<number> };
+    await stub.notify(con.rev, b.length < 900_000 ? b : undefined, await boardClosed(env, con), turboLeft(con.turbo_until) > 0);
   } catch (e) { console.error('notify', e); }
 }
 

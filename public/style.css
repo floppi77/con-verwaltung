@@ -121,7 +121,8 @@ dialog .card{box-shadow:none;border:0}
 .set-nav{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 16px}
 .set-nav a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border:1px solid var(--border);border-radius:999px;color:var(--text);text-decoration:none;font-size:14px;font-weight:600;background:var(--surface)}
 .set-nav a:hover{background:var(--surface-2)}
-.set-nav a[aria-current=page]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink)}
+.set-nav a[aria-current]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink)}
+.set-system{padding:10px;background:var(--surface-2);border-radius:14px}
 .set-body{display:grid;gap:12px}
 .set-body>h3{margin:0;font-size:20px}
 .set-body>.help{margin:-6px 0 4px}

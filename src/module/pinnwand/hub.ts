@@ -25,18 +25,26 @@ export class ConHub extends DurableObject<Env> {
   }
   /**
    * Neuer Stand → an alle verbundenen Geräte. Bei vielen Änderungen kurz hintereinander (z. B. Ansturm beim Anmeldestart)
-   * geht höchstens eine Nachricht pro Sekunde raus – immer mit dem neuesten Stand. Spart den Handys mobile Daten.
+   * geht höchstens eine Nachricht pro Sekunde raus (Turbo: vier) – immer mit dem neuesten Stand.
    */
   private pending: string | null = null;
   private pendingClosed = false;
   private lastSent = 0;
+  private lastAudience = 0;
+  private nextSend = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  async notify(rev: number, payload?: string, closed = false): Promise<number> {
+  async notify(rev: number, payload?: string, closed = false, turbo = false): Promise<number> {
     this.reminderSoon();
     this.pending = payload || JSON.stringify({ rev }); this.pendingRev = rev; this.pendingClosed = closed;
-    const wait = this.lastSent + 1000 - Date.now();
+    // Bei großen Gruppen dominiert der Versand der kompletten Pinnwand. Nicht für jede
+    // Änderung alle WebSockets aufzählen: die Größe der letzten Aussendung genügt.
+    const due = this.lastSent + (turbo && this.lastAudience <= 150 ? 250 : 1000);
+    if (this.timer && this.nextSend === due) return 0;
+    const wait = due - Date.now();
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     if (wait <= 0) return this.flush();
-    if (!this.timer) this.timer = setTimeout(() => { this.timer = null; this.flush(); }, wait);
+    this.nextSend = due;
+    this.timer = setTimeout(() => { this.timer = null; this.flush(); }, wait);
     return 0;
   }
   private pendingRev = 0;
@@ -45,6 +53,7 @@ export class ConHub extends DurableObject<Env> {
     if (!msg) return 0;
     this.lastSent = Date.now();
     const all = this.ctx.getWebSockets();
+    this.lastAudience = all.length;
     // Geschlossene Pinnwand: volle Daten nur an berechtigte Geräte; alle anderen nur „neu laden“ (→ Zugangsseite)
     const bare = JSON.stringify({ rev: this.pendingRev });
     for (const ws of all) {

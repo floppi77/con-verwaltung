@@ -1,4 +1,5 @@
 import { withCurrency } from './currency';
+import { regularRun, turboStatus } from './turbo';
 import type { Env } from './env';
 import { handleApi } from './api';
 import { calendarFeed } from './module/pinnwand/programm';
@@ -133,8 +134,10 @@ export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     return secured(await handle(req, env, ctx));
   },
-  /** Zeitgesteuert (alle 20 Minuten): wartende Rundmails, dann Einladungen in kleinen Portionen verschicken. */
-  async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext) {
+  /** Zwischenläufe nur für den Mailversand, nicht für Löschung, Archivierung oder sonstige Wartung. */
+  async scheduled(ev: ScheduledController, env: Env, ctx: ExecutionContext) {
+    const regular = regularRun(ev.scheduledTime);
+    if (!regular && !(await turboStatus(env)).until) return;
     ctx.waitUntil(withCurrency(env, async () => {
       // Ergebnisse auch ins Protokoll (als „System“) – nur wenn etwas passiert ist
       const sys = (area: string, what: string, r: { sent: number; failed: number }) => (r.sent || r.failed) ? logSystem(env, area, what + ': ' + r.sent + ' verschickt' + (r.failed ? ', ' + r.failed + ' fehlgeschlagen' : '')) : undefined;
@@ -142,6 +145,7 @@ export default {
       try { const r = await processInvites(env); if (r.sent || r.failed) console.log('Einladungen', JSON.stringify(r)); await sys('Einladungen', 'Einladungen (zeitgesteuert)', r); } catch (e) { console.error('Einladungen', e); }
       try { const r = await processReminders(env); if (r.sent || r.failed) console.log('Erinnerungen', JSON.stringify(r)); } catch (e) { console.error('Erinnerungen', e); } // je Con im Protokoll (invites.ts)
       try { const r = await processAccess(env); if (r.sent || r.failed) console.log('Zugang', JSON.stringify(r)); await sys('Anmeldung', 'Pinnwand-Zugänge (zeitgesteuert)', r); } catch (e) { console.error('Zugang', e); }
+      if (!regular) return;
       try { const n = await autoArchive(env); if (n) { console.log('Archiviert', n); await logSystem(env, 'Cons', n + (n === 1 ? ' Con' : ' Cons') + ' automatisch archiviert (eine Woche nach dem Ende)'); } } catch (e) { console.error('Archiv', e); }
       try { const gone = await autoDeleteArchived(env); if (gone.length) { console.log('Archiv gelöscht', gone.join(', ')); await logSystem(env, 'Cons', 'Archivierte Cons automatisch gelöscht: ' + gone.join(', ')); } } catch (e) { console.error('Archiv löschen', e); }
       try { const done = await autoPurge(env); if (done.length) console.log('Automatisch gelöscht', done.join('; ')); } catch (e) { console.error('Automatisch löschen', e); } // je Con im Protokoll (purge.ts)

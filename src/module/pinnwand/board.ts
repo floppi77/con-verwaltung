@@ -1,4 +1,5 @@
 import type { Env } from '../../env';
+import { turboLeft } from '../../turbo';
 import { modulesOf } from '../../modulkatalog';
 import { nameModeOf } from '../../names';
 import { seekersOf } from '../spielpartner/runde';
@@ -33,7 +34,7 @@ export function publicCon(c: ConRow) {
 export async function board(req: Request, env: Env, con: ConRow, url: URL) {
   if (con.status === 'draft' && !(await orgaOf(req, env, con)).orga) throw new ApiError(404, 'Diese Con gibt es nicht.');
   const known = url.searchParams.get('rev');
-  if (known !== null && Number(known) === con.rev) return json({ unchanged: true, rev: con.rev });
+  if (known !== null && Number(known) === con.rev) return json({ unchanged: true, rev: con.rev, turboMs: turboLeft(con.turbo_until) || undefined });
   return json(await buildBoard(env, con));
 }
 
@@ -72,6 +73,7 @@ export async function buildBoard(env: Env, con: ConRow) {
   }
   const seat = (s: Seat) => ({ id: s.id, personId: s.person_id, name: s.name, nickname: s.nickname, comment: s.comment, manual: !!s.manual, viaHost: s.via === 'host' });
   return {
+    turboMs: turboLeft(con.turbo_until) || undefined,
     rev: con.rev, now: Date.now(), con: { ...publicCon(con), boardClosed: await boardClosed(env, con), boardClosedSetting: settingsOf(con).boardClosed ?? null, nameMode: nameModeOf(con), formStamp: conFormStamp(con), mealStamp: mealStamp(con) }, rooms: rooms.results, spots: spots.results, infos: await infosOf(env, con),
     meals: mods.essen ? await pollsOf(env, con, false, false) : [],
     seekers: mods.spielpartner ? await seekersOf(env, con) : [], // Spielpartner: „Ich suche eine Runde“ (mit Anzeigenamen) // aktive Essensabfragen ohne Summen (die sieht nur die Orga)

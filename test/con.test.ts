@@ -1,5 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { regularRun, turboLeft } from '../src/turbo';
 
 type Opt = { token?: string; person?: string; ip?: string };
 const call = async (path: string, body?: unknown, o: Opt = {}) => {
@@ -24,6 +25,32 @@ beforeAll(async () => {
   const r = await call('setup', { setupCode: 'test-einrichtungscode', instanceName: 'Test', password: 'geheim-genug-123',
     con: { name: 'Test-Con', slug: 'test-con', firstDay: yesterday, lastDay: in2, startTime: '00:00', endTime: '23:00' } });
   admin = r.data.token;
+});
+
+it('Turbo: nur Admin, befristet und auch ohne Änderung der Pinnwand erkennbar', async () => {
+  const auth = { token: admin }, path = 'admin/leistung';
+  expect((await call(path)).status).toBe(401);
+  expect((await call(path, { hours: 1 })).status).toBe(401);
+  expect((await call(path, undefined, auth)).data.until).toBe(0);
+  for (const hours of [-1, 0.1, null, '1', 25]) expect((await call(path, { hours }, auth)).status).toBe(400);
+  const { rev } = await boardOf();
+  for (const hours of [1, 4, 12, 24]) {
+    const { until, now } = (await call(path, { hours }, auth)).data;
+    expect(until - now).toBe(hours * 3600000);
+    expect((await call(path, undefined, auth)).data.until).toBe(until);
+    expect((await boardOf()).turboMs).toBeGreaterThan(0);
+    const poll = (await call(C + 'board?rev=' + rev)).data;
+    expect(poll.unchanged).toBe(true);
+    expect(poll.turboMs).toBeGreaterThan(0);
+    expect(turboLeft(until, until)).toBe(0);
+  }
+  await (env as any).DB.prepare("UPDATE settings SET value='1' WHERE key='turbo_until'").run();
+  expect((await boardOf()).turboMs).toBeUndefined();
+  expect((await call(path, undefined, auth)).data.until).toBe(0);
+  await call(path, { hours: 12 }, auth);
+  expect((await call(path, { hours: 0 }, auth)).data.until).toBe(0);
+  expect((await call(C + 'board?rev=' + rev)).data.turboMs).toBeUndefined();
+  expect(Array.from({ length: 30 }, (_, i) => i * 2).filter(m => regularRun(m * 60000))).toEqual([0, 20, 40]);
 });
 
 describe('Personen je Con', () => {

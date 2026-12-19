@@ -1128,7 +1128,7 @@ export function pinSections(k) {
         editor,
         el('div', { class: 'actions', style: 'justify-content:flex-start' }, look),
         el('div', { class: 'cols' }, field(T('Probe an'), to, T('Oder erst sich selbst schicken und im Postfach ansehen.'), 'optional'), el('div', { class: 'f', style: 'align-self:end' }, probe)),
-        help(tf('Heute gehen noch etwa {*} Mails raus; ein Rest geht automatisch an den nächsten Tagen (alle 20 Minuten ein Stück).', rm.left)),
+        help(tf('Heute gehen noch etwa {*} Mails raus; ein Rest geht automatisch an den nächsten Tagen (alle 20 Minuten, mit Turbo alle 2 Minuten).', rm.left)),
         el('div', { class: 'actions' }, send)),
       rm.mailings.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Bisherige Rundmails') }), el('div', { class: 'types' }, hist)) : null);
   }

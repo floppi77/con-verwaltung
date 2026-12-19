@@ -1819,7 +1819,7 @@
       const r = await backend.adminLogin($('admin-pw').value, $('admin-code').value.trim(), $('admin-user').value.trim());
       if (r === 'need2fa') { $('admin-code-f').hidden = false; $('admin-code').focus(); return; }
       adminKey = 'admin'; ls.set(KEY_ADMIN, ''); $('adminmodal').close(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
-      await refresh(); toast(T(r === 'recovered' ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › Dein Admin-Zugang neu einrichten.' : 'Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.'), false, r === 'recovered' ? 9000 : 5000);
+      await refresh(); toast(T(r === 'recovered' ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › System › Dein Admin-Zugang neu einrichten.' : 'Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.'), false, r === 'recovered' ? 9000 : 5000);
     } catch (e) { $('admin-error').textContent = T(e.message); }
     finally { b.disabled = false; }
   });

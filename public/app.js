@@ -366,6 +366,7 @@ function settingsSections() {
     { id: 'zahlungen', ic: '🧾', title: 'Zahlungsunterlagen', sub: 'Zahlungen aus gelöschten Anmeldungen', render: paymentsCard, real: true },
     finanzamtSection(kit),
     statsSection(kit),
+    { id: 'leistung', ic: '⚡', title: 'Leistung', sub: 'Datenbank-Turbo', render: performanceCard, real: true },
     { ...proto, sub: 'Wer hat wann was geändert – alle Cons und die Instanz' },
   ];
   return SETTINGS;
@@ -373,7 +374,12 @@ function settingsSections() {
 function renderSettings(main, id) {
   if (!adminToken) { location.hash = '#/'; return; }
   const list = settingsSections().filter(x => !(x.real && demoAdmin)); // Demo: Name, Farben und Archiv nur für den echten Admin
-  const cur = list.find(x => x.id === id) || list[0];
+  const sysIds = ['leistung', 'mail', 'sprache', 'zugang', 'admins', 'protokoll'];
+  const system = sysIds.map(key => list.find(x => x.id === key)).filter(Boolean);
+  const top = list.filter(x => !system.includes(x));
+  const cur = (id === 'system' ? system[0] : list.find(x => x.id === id)) || top[0] || system[0];
+  const inSystem = system.includes(cur);
+  const link = x => el('a', { href: '#/einstellungen/' + x.id, 'aria-current': x === cur ? 'page' : null }, el('span', { 'aria-hidden': 'true', text: x.ic }), x.title);
   if (cur.id !== lastSettingsId && cur.refresh) cur.refresh(); // beim Wechsel in einen Bereich neu laden (Protokoll), nicht bei jedem Neuzeichnen
   lastSettingsId = cur.id;
   document.title = 'Einstellungen · ' + ((status && status.instanceName) || 'Con-Verwaltung');
@@ -382,9 +388,56 @@ function renderSettings(main, id) {
     el('div', { class: 'section-h' }, el('h2', { text: '⚙️ Einstellungen der Con-Verwaltung' })),
     el('div', { class: 'row', style: 'justify-content:space-between;align-items:center;gap:8px' }, help('Gilt für alle Cons. Was nur eine Con betrifft, steht in deren Verwaltung.'),
       demoAdmin ? null : el('a', { class: 'btn btn-ghost btn-sm', href: '#/einrichtung', text: '🧭 Einrichtungsassistent', onclick: () => startWizard() })),
-    el('nav', { class: 'set-nav', 'aria-label': 'Einstellungen' }, list.map(x => el('a', { href: '#/einstellungen/' + x.id, 'aria-current': x === cur ? 'page' : null },
-      el('span', { 'aria-hidden': 'true', text: x.ic }), x.title))),
+    el('nav', { class: 'set-nav', 'aria-label': 'Einstellungen' }, top.map(link),
+      el('a', { href: '#/einstellungen/system', 'aria-current': inSystem ? 'location' : null }, el('span', { 'aria-hidden': 'true', text: '⚙️' }), 'System')),
+    inSystem ? el('nav', { class: 'set-nav set-system', 'aria-label': 'System' }, system.map(link)) : null,
     el('div', { class: 'set-body' }, el('h3', { text: cur.title }), help(cur.sub), cur.render()));
+}
+
+function performanceCard() {
+  const box = el('div', { class: 'card vw-sec', style: 'display:grid;gap:12px' });
+  const state = el('strong', { role: 'status', text: '…' });
+  const duration = el('select', { id: 'turbo-hours' }, [1, 4, 12, 24].map(h => el('option', { value: h, text: h + ' h' })));
+  const choices = field('Automatisch ausschalten nach', duration);
+  const action = el('button', { type: 'button', class: 'btn btn-primary', disabled: true, text: 'Einschalten' });
+  const error = el('span', { role: 'alert' });
+  const retry = el('button', { type: 'button', class: 'btn btn-ghost', text: 'Erneut versuchen', hidden: true });
+  let active = false, timer;
+  function show(remaining) {
+    active = remaining > 0;
+    state.replaceChildren(el('span', { text: active ? 'Aktiv bis' : 'Ausgeschaltet' }));
+    choices.style.display = active ? 'none' : '';
+    if (active) {
+      const end = new Date(Date.now() + remaining);
+      state.append(' ', el('time', { translate: 'no', datetime: end.toISOString(), text: end.toLocaleString(window.CV?.locale || 'de-DE', { dateStyle: 'short', timeStyle: 'short' }) }));
+      timer = setTimeout(() => { if (box.isConnected) show(0); }, remaining);
+    }
+    duration.disabled = active;
+    action.disabled = false;
+    action.textContent = active ? 'Jetzt ausschalten' : 'Einschalten';
+    action.className = active ? 'btn btn-soft' : 'btn btn-primary';
+  }
+  async function update(body) {
+    clearTimeout(timer);
+    error.textContent = ''; retry.hidden = true; action.disabled = duration.disabled = true;
+    try {
+      const r = await api('admin/leistung', body);
+      show(r.until - r.now);
+    } catch (e) { state.textContent = ''; error.textContent = e.message; retry.hidden = false; }
+  }
+  retry.onclick = () => update();
+  action.onclick = () => update({ hours: active ? 0 : Number(duration.value) });
+  box.append(state,
+    help('Die sichtbare Pinnwand prüft den Stand mit Live-Verbindung alle 60 statt 300 Sekunden, ohne Live-Verbindung alle 10 statt 60 Sekunden. Bis 150 verbundene Geräte sind vier Live-Updates pro Sekunde möglich, darüber bleibt es bei einem.'),
+    help('Wartende Mails werden alle 2 statt 20 Minuten bearbeitet. Die Versandgrenzen bleiben gleich.'),
+    el('div', { role: 'note', style: 'background:var(--gold-soft);border-radius:12px;padding:12px' },
+      el('strong', { text: 'Höherer Verbrauch für alle Cons' }),
+      help('Beispiel ohne Live-Verbindung: 150 Geräte in 10 Stunden brauchen allein für die Prüfungen 540.000 statt 90.000 Aufrufe. Im kostenlosen Tarif sind 100.000 pro Tag für das ganze Konto enthalten. Bei Überschreitung kann die App ausfallen. Der Schalter ändert keinen Tarif.')),
+    choices,
+    el('div', { class: 'row' }, action, retry), error,
+    help('Offene Pinnwände übernehmen die Änderung bei der nächsten Abfrage oder beim Neuladen.'));
+  update();
+  return box;
 }
 
 /* ---------- Nach der Einrichtung: Zwei-Faktor-Anmeldung gleich anbieten ---------- */
@@ -392,7 +445,7 @@ function offerTfa(main, instance) {
   const done = async () => { location.hash = '#/'; await load(); };
   main.replaceChildren(el('div', { class: 'card', style: 'display:grid;gap:12px' },
     el('h2', { style: 'margin:0', text: 'Admin-Zugang absichern' }),
-    el('p', { class: 'help', style: 'margin:0', text: 'Empfohlen: Zusätzlich zum Passwort fragt die Anmeldung nach einem Code aus einer Authenticator-App auf deinem Handy. Wer nur dein Passwort kennt, kommt so nicht hinein. Dauert etwa 2 Minuten – oder später auf der Startseite unter Einstellungen › Dein Admin-Zugang.' }),
+    el('p', { class: 'help', style: 'margin:0', text: 'Empfohlen: Zusätzlich zum Passwort fragt die Anmeldung nach einem Code aus einer Authenticator-App auf deinem Handy. Wer nur dein Passwort kennt, kommt so nicht hinein. Dauert etwa 2 Minuten – oder später auf der Startseite unter Einstellungen › System › Dein Admin-Zugang.' }),
     tfaSetup({ post: (path, body) => api(path, body), toast, instance, onDone: done, onCancel: done, cancelText: 'Später' })));
 }
 
@@ -597,7 +650,7 @@ function contactBox() {
     el('h3', { style: 'margin:0;font-size:16px', text: 'Kontaktformular' }),
     el('p', { class: 'help', text: 'Steht hier eine Empfangsadresse, erscheint unter dem Impressum ein Kontaktformular. Nachrichten gehen über den eingerichteten E-Mail-Versand an diese Adresse; „Antworten“ geht direkt an die Person, die geschrieben hat. Gespeichert wird nichts. Das Formular zählt als zweiter schneller Kontaktweg neben der E-Mail-Adresse im Impressum.' }),
     el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, el('div', { style: 'flex:1 1 260px' }, inp), btn),
-    !impMail ? el('div', { role: 'note', style: 'background:var(--gold-soft);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45', text: 'Der E-Mail-Versand ist noch nicht eingerichtet (⚙️ Einstellungen › E-Mail-Versand) – bis dahin gibt es kein Kontaktformular. Dann gehören eine E-Mail-Adresse und ein zweiter schneller Kontaktweg, z. B. eine Telefonnummer, direkt ins Impressum.' })
+    !impMail ? el('div', { role: 'note', style: 'background:var(--gold-soft);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45', text: 'Der E-Mail-Versand ist noch nicht eingerichtet (⚙️ Einstellungen › System › E-Mail-Versand) – bis dahin gibt es kein Kontaktformular. Dann gehören eine E-Mail-Adresse und ein zweiter schneller Kontaktweg, z. B. eine Telefonnummer, direkt ins Impressum.' })
       : live ? el('p', { class: 'help', text: '✓ Das Kontaktformular steht unter dem Impressum.' })
       : !impContact ? el('p', { class: 'help', text: 'Ohne Empfangsadresse gibt es kein Formular – dann gehört ein zweiter schneller Kontaktweg (z. B. Telefonnummer) direkt ins Impressum.' }) : null);
 }
@@ -873,7 +926,7 @@ $('login-form').addEventListener('submit', async ev => {
     const r = await api('admin/login', { username: $('login-user').value.trim() || undefined, password: $('login-pw').value, code: $('login-code').value.trim() || undefined });
     if (r.need2fa) { $('login-code-f').hidden = false; $('login-err').textContent = ''; $('login-code').focus(); return; }
     adminToken = r.token; store.set(KEY_ADMIN, adminToken); store.set(KEY_USER, r.username || ''); $('login-dlg').close();
-    toast(r.recovered ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › Dein Admin-Zugang neu einrichten.' : 'Angemeldet.'); await load();
+    toast(r.recovered ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › System › Dein Admin-Zugang neu einrichten.' : 'Angemeldet.'); await load();
   } catch (e) { $('login-err').textContent = e.message; }
   finally { b.disabled = false; }
 });

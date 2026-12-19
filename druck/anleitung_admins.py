@@ -108,7 +108,7 @@ def build():
                 'die <b>Spieltisch-Pinnwand</b> (Tische eröffnen, mitspielen, Mitteilungen, Essensabfragen, Spiele und Flohmarkt) und alles, '
                 'was die Orga dafür braucht. Du musst nichts installieren – alles läuft im Browser, am PC genauso wie am Handy. '
                 'Diese Anleitung erklärt, wo du was findest und wie eine Con typischerweise abläuft. Oben lässt sich die Oberfläche mit dem Sprachknopf '
-                'zwischen Deutsch und Englisch umschalten; als Admin stellst du unter <b>Einstellungen › Sprache</b> die Sprache für alle ein.', 10)
+                'zwischen Deutsch und Englisch umschalten; als Admin stellst du unter <b>Einstellungen › System › Sprache</b> die Sprache für alle ein.', 10)
 
     y = heading(y, 'Drei Teile, die du kennen solltest')
     y = table(y, [
@@ -142,7 +142,7 @@ def build():
              'Der Haupt-Admin schickt dir einen <b>Einladungslink</b> (gilt 7 Tage, nur einmal). Öffnen, einen <b>Benutzernamen</b> '
              '(3–32 Zeichen, ohne Leerzeichen) und ein <b>Passwort</b> (mindestens 10 Zeichen) festlegen. Fertig – du bist angemeldet.')
     y = step(y, 2, 'Zwei-Faktor-Anmeldung einrichten (dringend empfohlen)',
-             'Auf der Startseite unter <b>Einstellungen › Dein Admin-Zugang › „Zwei-Faktor-Anmeldung einrichten“</b>: QR-Code mit einer Authenticator-App '
+             'Auf der Startseite unter <b>Einstellungen › System › Dein Admin-Zugang › „Zwei-Faktor-Anmeldung einrichten“</b>: QR-Code mit einer Authenticator-App '
              'scannen (z. B. Google Authenticator, Microsoft Authenticator, 2FAS, Aegis), Code eingeben. Den <b>Wiederherstellungscode</b> '
              'ausdrucken und sicher weglegen – damit kommst du rein, falls das Handy weg ist.')
     y = step(y, 3, 'Anmelden – später und auf anderen Geräten',
@@ -182,7 +182,7 @@ def build():
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> („Tische eröffnen ab“, Mitspielen nur während der Con, Felder, Räume) · <b>Schnellauswahl</b> · <b>Personen &amp; PINs</b> (Namensregel, wer darf auf die Pinnwand, '
                         'Person anlegen) · <b>Mitteilungen</b> · <b>Aushang &amp; Orga-Hinweise</b> · Spiele &amp; Flohmarkt.'),
         ('Admin', '<b>Orga-Links</b> · <b>Daten nach der Con</b> · <b>Protokoll</b> (wer hat wann was geändert) · <b>Bug melden / Wunsch</b>. '
-                    'Für alle Cons, auf der Startseite unter <b>Einstellungen</b>: E-Mail-Versand, Admin-Zugang, Admins, Teilnehmer-Konten, Name, Farben.'),
+                    'Startseite › <b>Einstellungen › System</b>: Leistung (Turbo, standardmäßig aus), E-Mail-Versand, Sprache, Admin-Zugang, Admins und Protokoll.'),
     ])
     y = box(y, 'Speichern nicht vergessen',
             'Bei Formularen (z. B. Zeitraum, Anmeldung, Texte) erscheint unten eine Leiste mit <b>„Speichern“</b> und <b>„Verwerfen“</b>. '
@@ -297,7 +297,7 @@ def build():
                                           'Wer den Zugang verliert (storniert, gelöscht), fliegt auch aus der Live-Verbindung. Kalender-Links einzelner Partien gehen ohne Anmeldung.'),
         ('Jemand ohne Handy', 'Am Tisch „Mitspieler“ › aus der Liste wählen. Nicht in der Liste: erst „Person anlegen“.'),
         ('Falscher Name, Doppeleintrag', '<b>Personen &amp; PINs</b> › Person › „Name ändern“ bzw. „Person löschen“ (Tische der Person bleiben).'),
-        ('Mail geht nicht raus', 'Startseite › Einstellungen › E-Mail-Versand: Testmail schicken – die Meldung sagt, was fehlt (z. B. Passwort, Absender). Über der Tagesgrenze folgt der Rest am nächsten Tag.'),
+        ('Mail geht nicht raus', 'Startseite › Einstellungen › System › E-Mail-Versand: Testmail schicken – die Meldung sagt, was fehlt (z. B. Passwort, Absender). Über der Tagesgrenze folgt der Rest am nächsten Tag.'),
         ('Eigenes Passwort vergessen', 'Ein anderer Admin bzw. der Haupt-Admin hilft (neuer Einladungslink). Der Haupt-Admin selbst nutzt '
                                        'Startseite › Admin › „Passwort vergessen?“ mit dem Einrichtungscode.'),
         ('Handy mit Authenticator weg', 'Bei der Anmeldung den <b>Wiederherstellungscode</b> statt des App-Codes eingeben, danach Zwei-Faktor neu einrichten.'),

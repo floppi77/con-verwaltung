@@ -59,12 +59,12 @@
     lastY = y;
   }, {passive: true});
 
-  // Live-Verbindung: Änderungen kommen sofort. Ohne Verbindung (z. B. Funkloch) fragt die App ersatzweise jede Minute nach.
+  // Die Ersatzabfrage läuft nur im Vordergrund. Uhr und Terminhinweise behalten ihren eigenen Takt.
   backend.startLive(() => { if (!busy) refresh(); }, () => { modCall('spiele', 'onInbox'); if (!modCall('chat', 'onInbox') && !anyOpen()) render(); });
+  setInterval(tick, 30000);
   let lastPoll = Date.now();
   setInterval(() => {
-    tick();
-    const due = backend.liveOk() ? 300e3 : 60e3;
+    const due = backend.pollMs ? backend.pollMs() : (backend.liveOk() ? 300e3 : 60e3);
     if (!busy && document.visibilityState === 'visible' && Date.now() - lastPoll >= due - 1000) { lastPoll = Date.now(); refresh(); }
-  }, 30000);
+  }, 10000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy && !anyOpen()) refresh(); });

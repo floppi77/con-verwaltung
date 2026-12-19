@@ -8,8 +8,10 @@ import { modulesOf } from './modulkatalog';
 import { isDemo } from './demo/demo-basis';
 import { touchAccount } from './module/konten/aktiv';
 import { keepPaymentsStmt } from './zahlungen';
+import { TURBO_SQL } from './turbo';
 
 export interface ConRow {
+  turbo_until?: number | null;
   id: string; slug: string; name: string; subtitle: string; first_day: string; last_day: string;
   start_time: string; end_time: string; time_zone: string; status: string; settings: string; rev: number;
   /** seit wann im Archiv (ms), sonst null */
@@ -143,8 +145,9 @@ export function range(c: ConRow) {
 export type Range = ReturnType<typeof range>;
 export const when = (ms: number, r: Range) => whenText(ms, r.tz);
 
-export async function loadCon(env: Env, slug: string): Promise<ConRow> {
-  const c = await env.DB.prepare('SELECT * FROM cons WHERE slug = ?').bind(String(slug).toLowerCase()).first<ConRow>();
+export async function loadCon(env: Env, slug: string, board = false): Promise<ConRow> {
+  const sql = board ? `SELECT *, (${TURBO_SQL}) AS turbo_until FROM cons WHERE slug = ?` : 'SELECT * FROM cons WHERE slug = ?';
+  const c = await env.DB.prepare(sql).bind(String(slug).toLowerCase()).first<ConRow>();
   if (!c) throw new ApiError(404, 'Diese Con gibt es nicht.');
   if (dueForArchive(c)) { await archiveStmt(env, c.id).run(); return { ...c, status: 'archived' }; }
   return c;

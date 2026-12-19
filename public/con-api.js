@@ -148,16 +148,21 @@ window.createConBackend = function (slug, opts) {
       aktivitaeten: (t.activity || []).map(a => ({ atMs: a.atMs, action: a.action, name: a.person, actor: a.actor })),
     };
   }
+  let turboUntil = 0;
+  // Restdauer statt Server-Uhrzeit: bei abweichender Geräteuhr ebenfalls befristet.
+  const applyTurbo = b => { turboUntil = b.turboMs > 0 ? Date.now() + Math.min(b.turboMs, 86400000) : 0; };
+  const turbo = () => turboUntil > Date.now();
   async function loadBoard(force) {
     if (Date.now() - meSynced > 1800e3) { meSynced = Date.now(); try { await syncMe(); } catch { /* später */ } }
     // Die Live-Verbindung hat die Pinnwand schon mitgeschickt → kein Abruf nötig.
     if (!force && pushed && last) { pushed = false; return last; }
     // Mehrere Abrufe kurz hintereinander (Start, Wiederverbinden, Sichtbarwerden) zu einem zusammenfassen.
-    if (!force && last && Date.now() - lastFetch < 1500) return last;
+    if (!force && last && Date.now() - lastFetch < (turbo() ? 300 : 1500)) return last;
     if (!force && inflight) return inflight; // gleichzeitige Abrufe teilen sich einen
     lastFetch = Date.now();
     const p = (async () => {
       const r = await get('board' + (!force && lastRev != null ? '?rev=' + lastRev : ''));
+      applyTurbo(r);
       if (!r.unchanged && (lastRev == null || r.rev >= lastRev)) { last = r; lastRev = r.rev; }
       return last;
     })();
@@ -207,7 +212,7 @@ window.createConBackend = function (slug, opts) {
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.hello) { if (wsHellos++ > 0) { onLive(); if (onInbox) checkInbox(); } return; } // nach Wiederverbinden nachsehen, was verpasst wurde
       if (m.inbox) { if (onInbox) checkInbox(); return; }
-      if (m.board && typeof m.rev === 'number' && (lastRev == null || m.rev >= lastRev)) { last = m.board; lastRev = m.rev; pushed = true; onLive(); return; }
+      if (m.board && typeof m.rev === 'number' && (lastRev == null || m.rev >= lastRev)) { applyTurbo(m.board); last = m.board; lastRev = m.rev; pushed = true; onLive(); return; }
       if (typeof m.rev === 'number' && m.rev !== lastRev) onLive();
     };
     ws.onclose = e => {
@@ -222,6 +227,7 @@ window.createConBackend = function (slug, opts) {
   const api = {
     startLive(cb, inboxCb) { onLive = cb; onInbox = inboxCb || null; connectLive(); },
     liveOk: () => wsOk,
+    pollMs: () => wsOk ? (turbo() ? 60000 : 300000) : (turbo() ? 10000 : 60000),
     /* Lesen */
     getAppUrl: async () => location.origin + '/c/' + slug,
     async getEventInfo() {

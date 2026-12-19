@@ -9,6 +9,7 @@ import { moduleRoute, withModules } from './modules';
 import { MODULE_INFO, choiceFromInput, moduleChoice, modulesOf } from './modulkatalog';
 import { ApiError, bearer, json, readBody } from './http';
 import { defaultLang, isLang, langOf, timeFormatOf } from './i18n/i18n';
+import { setTurbo, turboStatus } from './turbo';
 import { IMPRESSUM_MAX, impressumOf, impressumOff } from './impressum';
 import { contactAddress, saveContactAddress, sendContact } from './kontakt';
 import { paymentCsv, paymentDelete, paymentGroups } from './zahlungen';
@@ -160,6 +161,14 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/currency': async (req, env) => {
     await requireAdmin(req, env);
     return json({ currency: await changeCurrency(env, (await readBody(req)).currency) });
+  },
+  'GET /api/admin/leistung': async (req, env) => {
+    await requireAdmin(req, env);
+    return json(await turboStatus(env));
+  },
+  'POST /api/admin/leistung': async (req, env) => {
+    await requireAdmin(req, env);
+    return json(await setTurbo(env, (await readBody(req)).hours));
   },
   'POST /api/admin/sprache': async (req, env) => {
     await requireAdmin(req, env);

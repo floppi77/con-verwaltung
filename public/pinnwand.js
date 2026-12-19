@@ -1824,7 +1824,7 @@
       const r = await backend.adminLogin($('admin-pw').value, $('admin-code').value.trim(), $('admin-user').value.trim());
       if (r === 'need2fa') { $('admin-code-f').hidden = false; $('admin-code').focus(); return; }
       adminKey = 'admin'; ls.set(KEY_ADMIN, ''); $('adminmodal').close(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
-      await refresh(); toast(T(r === 'recovered' ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › Dein Admin-Zugang neu einrichten.' : 'Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.'), false, r === 'recovered' ? 9000 : 5000);
+      await refresh(); toast(T(r === 'recovered' ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › System › Dein Admin-Zugang neu einrichten.' : 'Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.'), false, r === 'recovered' ? 9000 : 5000);
     } catch (e) { $('admin-error').textContent = T(e.message); }
     finally { b.disabled = false; }
   });
@@ -3011,14 +3011,14 @@
     lastY = y;
   }, {passive: true});
 
-  // Live-Verbindung: Änderungen kommen sofort. Ohne Verbindung (z. B. Funkloch) fragt die App ersatzweise jede Minute nach.
+  // Die Ersatzabfrage läuft nur im Vordergrund. Uhr und Terminhinweise behalten ihren eigenen Takt.
   backend.startLive(() => { if (!busy) refresh(); }, () => { modCall('spiele', 'onInbox'); if (!modCall('chat', 'onInbox') && !anyOpen()) render(); });
+  setInterval(tick, 30000);
   let lastPoll = Date.now();
   setInterval(() => {
-    tick();
-    const due = backend.liveOk() ? 300e3 : 60e3;
+    const due = backend.pollMs ? backend.pollMs() : (backend.liveOk() ? 300e3 : 60e3);
     if (!busy && document.visibilityState === 'visible' && Date.now() - lastPoll >= due - 1000) { lastPoll = Date.now(); refresh(); }
-  }, 30000);
+  }, 10000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy && !anyOpen()) refresh(); });
 
 })();

@@ -108,7 +108,7 @@ def build():
                 'the <b>game table board</b> (open tables, join in, announcements, meal polls, games and flea market) and everything '
                 'the organisers need for it. You don\'t need to install anything – it all runs in the browser, on a PC just as on a phone. '
                 'This guide explains where to find what and how a con typically runs. The interface can be switched between German and English '
-                'with the language button at the top; as an admin you set the language for everyone under <b>Settings › Language</b>.', 10)
+                'with the language button at the top; as an admin you set the language for everyone under <b>Settings › System › Language</b>.', 10)
 
     y = heading(y, 'Three parts you should know')
     y = table(y, [
@@ -142,7 +142,7 @@ def build():
              'The main admin sends you an <b>invitation link</b> (valid for 7 days, once only). Open it, choose a <b>username</b> '
              '(3–32 characters, no spaces) and a <b>password</b> (at least 10 characters). Done – you are signed in.')
     y = step(y, 2, 'Set up two-factor sign-in (strongly recommended)',
-             'On the start page under <b>Settings › Your admin access › “Set up two-factor sign-in”</b>: scan the QR code with an authenticator app '
+             'On the start page under <b>Settings › System › Your admin access › “Set up two-factor sign-in”</b>: scan the QR code with an authenticator app '
              '(e.g. Google Authenticator, Microsoft Authenticator, 2FAS, Aegis) and enter the code. Print the <b>recovery code</b> '
              'and keep it safe – it gets you in if your phone is gone.')
     y = step(y, 3, 'Signing in – later and on other devices',
@@ -182,7 +182,7 @@ def build():
         ('Board', '<b>Game rooms &amp; tables</b> (“Open tables from”, join only during the con, fields, rooms) · <b>Quick picks</b> · <b>People &amp; PINs</b> (name rule, who may use the board, '
                   'create person) · <b>Announcements</b> · <b>Notice &amp; organiser notes</b> · games &amp; flea market.'),
         ('Admin', '<b>Organiser links</b> · <b>Data after the con</b> · <b>Log</b> (who changed what and when) · <b>Report a bug / wish</b>. '
-                  'For all cons, on the start page under <b>Settings</b>: email sending, admin access, admins, participant accounts, name, colours, language, legal notice.'),
+                  'Start page › <b>Settings › System</b>: Performance (turbo, off by default), email sending, language, admin access, admins and log.'),
     ])
     y = box(y, 'Don\'t forget to save',
             'In forms (e.g. period, registration, texts) a bar with <b>“Save”</b> and <b>“Discard”</b> appears at the bottom. '
@@ -298,7 +298,7 @@ def build():
                                               'Anyone who loses access (cancelled, deleted) is also dropped from the live connection. Calendar links of individual games work without signing in.'),
         ('Someone without a phone', 'At the table “Players” › choose from the list. Not in the list: first “Create person”.'),
         ('Wrong name, duplicate', '<b>People &amp; PINs</b> › person › “Change name” or “Delete person” (the person\'s tables remain).'),
-        ('Email doesn\'t go out', 'Start page › Settings › Email sending: send a test email – the message says what is missing (e.g. password, sender). Above the daily limit the rest follows the next day.'),
+        ('Email doesn\'t go out', 'Start page › Settings › System › Email sending: send a test email – the message says what is missing (e.g. password, sender). Above the daily limit the rest follows the next day.'),
         ('Forgot your own password', 'Another admin or the main admin helps (new invitation link). The main admin uses '
                                      'Start page › Admin › “Forgot password?” with the setup code.'),
         ('Phone with authenticator gone', 'When signing in, enter the <b>recovery code</b> instead of the app code, then set up two-factor again.'),

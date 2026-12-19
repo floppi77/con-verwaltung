@@ -39,6 +39,7 @@ export const DEMO_API_ALLOWED = new Set([
   'GET /api/admin/finanzamt', 'POST /api/admin/finanzamt', 'POST /api/admin/finanzamt/rechnung', // Daten fürs Finanzamt: in der Demo nur Muster (Demo-Daten, ausdrücklich gekennzeichnet)
 ]);
 export const DEMO_API_BLOCKED = new Set([
+  'GET /api/admin/leistung', 'POST /api/admin/leistung',
   'POST /api/admin/update-ausblenden', 'POST /api/admin/github', 'POST /api/admin/name', 'POST /api/admin/theme',
   'POST /api/admin/password', 'POST /api/admin/username',
   'POST /api/admin/2fa/start', 'POST /api/admin/2fa/enable', 'POST /api/admin/2fa/recovery', 'POST /api/admin/2fa/disable',

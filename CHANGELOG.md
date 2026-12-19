@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.77.0 – Dezember 2026
+
+- **Einstellungen › System** bündelt Leistung, E-Mail-Versand, Sprache, den eigenen Admin-Zugang, Admins und Protokoll. Alte Direktlinks funktionieren weiter.
+- **Datenbank-Turbo** für alle Cons, standardmäßig aus. Admins können ihn für 1, 4, 12 oder 24 Stunden einschalten und jederzeit stoppen. Die sichtbare Pinnwand prüft häufiger auf verpasste Änderungen und bündelt Live-Signale bis 150 Geräte kürzer. Wartende Mails werden alle zwei statt alle 20 Minuten bearbeitet. Kein Tarifwechsel; höhere Nutzung kann das kostenlose Tageskontingent aufbrauchen.
+- Bei eigener Wrangler-Konfiguration den Zeitplan auf `*/2 * * * *` setzen, damit auch die Mail-Zwischenläufe stattfinden. Löschung und Archivierung bleiben im 20-Minuten-Takt.
+
 ## 0.76.0 – Dezember 2026
 
 - **Rechnungsvorschau.** Unter Anmeldung › Rechnungen lässt sich vor dem Erstellen eine PDF mit den aktuellen Eingaben und den gespeicherten Einstellungen öffnen. Jede Seite ist als Entwurf gekennzeichnet. Die Vorschau vergibt keine Rechnungsnummer, sperrt keine Währung und erzeugt weder einen Archivbeleg noch einen Mailversand.

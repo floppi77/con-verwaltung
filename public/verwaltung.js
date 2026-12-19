@@ -1724,7 +1724,7 @@ function secInvites() {
         invScope === 'all' ? help(T('Alle Cons, die vor dieser begonnen haben, zusammen, dazu die Einladungsliste aus gelöschten Cons. Wer bei mehreren Cons dabei war, bekommt nur eine Einladung – mit dem Namen aus der neuesten Anmeldung.')) : null,
         help(T('Eingeladen wird nur, wer bei der Anmeldung „Sollen wir dich zu künftigen Cons einladen?“ mit „Ja, gern“ beantwortet hat – nur die Hauptperson, keine Begleitpersonen. Wer schon angemeldet, schon eingeladen oder abgemeldet ist, wird übersprungen. Wird eine Con gelöscht, bleiben ihre Einwilligungen in der „Einladungsliste (aus gelöschten Cons)“.')),
         el('div', { class: 'actions' }, go),
-        help(tf('Verschickt werden höchstens {*} Einladungen am Tag, in Portionen alle 20 Minuten – {*} Mails am Tag bleiben für Bestätigungen und PIN-Links frei. Heute gehen noch {*}.', inv.perDay, inv.reserve, Math.max(0, inv.mailLeft - inv.reserve))),
+        help(tf('Verschickt werden höchstens {*} Einladungen am Tag, in Portionen alle 20 Minuten (Turbo: 2 Minuten) – {*} Mails am Tag bleiben für Bestätigungen und PIN-Links frei. Heute gehen noch {*}.', inv.perDay, inv.reserve, Math.max(0, inv.mailLeft - inv.reserve))),
       ] : help(T('Es gibt noch keine andere Con mit Anmeldungen, die einer Einladung zugestimmt haben.'))),
     el('div', { class: 'card vw-sec' }, el('h3', { text: T('Stand') }),
       el('div', { class: 'stat' }, [['sent', c.sent, tf('{*} verschickt', c.sent), true], ['link', c.links, tf('{*} Links erzeugt', c.links)], ['queued', c.queued, tf('{*} warten', c.queued)],
