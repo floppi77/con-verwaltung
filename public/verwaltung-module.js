@@ -92,7 +92,7 @@ export function moduleSection(k) {
           onclick: () => { if (confirm(tf('„{*}“ übernehmen? Alle Schalter werden entsprechend gesetzt. Daten bleiben erhalten.', t))) save(f(), tf('„{*}“ übernommen.', t)); } }, t))),
         help(T('„Nur Pinnwand“: ohne Anmeldung, Zimmer, Konten, Einladungen, Rundmail, Kochen. „Schlank“: Spieltische mit Tisch-Chat, sonst nichts – für kleine Spieletreffen. „Nur Anmeldung“: ohne Pinnwand und alles, was sie braucht.'))) : null,
       areas.map(a => { const ms = st.catalog.filter(m => m.area === a);
-        return k.foldCard('mod-' + a, el('h3', { text: T(a) }), tf('{*} von {*} an', ms.filter(m => st.active[m.id]).length, ms.length), {}, ms.map(row)); }));
+        return k.foldCard('mod-' + a, el('h3', { text: T(a) }), tf('{*} von {*} an', ms.filter(m => st.active[m.id]).length, ms.length), { keep: true }, ms.map(row)); }));
   }
 
   return { id: 'module', group: 'con', ic: '🧩', title: T('Module'), sub: T('Was diese Con nutzt: Pinnwand, Anmeldung, Essen …'), render, refresh: () => { st = null; } };

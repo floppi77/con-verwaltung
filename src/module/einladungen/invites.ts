@@ -11,7 +11,7 @@ import { whenText } from '../../tz';
 import { logSystem } from '../protokoll/protokoll';
 import { modulesOf } from '../../modulkatalog';
 import { attempt, checkLock, clientIp } from '../../lock';
-import { checkTexts, conVals, fillText, personValues, withTexts } from '../../textvars';
+import { checkTexts, conVals, fillSubject, fillText, personValues, withTexts } from '../../textvars';
 import { type Lang, defaultLang, keep, langOf, mailT } from '../../i18n/i18n';
 
 /**
@@ -270,7 +270,7 @@ function letter(b: Record<string, unknown>) {
 async function letterText(env: Env, con: ConRow, inv: Record<string, any>, token: string) {
   const p = JSON.parse(inv.persons || '[]')[0] || {}, base = inv.origin + '/c/' + con.slug + '/anmeldung';
   const vals = { ...await conVals(env, con, await loadRegSettings(env, con), inv.origin), ...personValues({ Vorname: p.firstName, Nachname: p.lastName }) };
-  return { subject: keep(fillText(inv.subject, vals)), text: keep(fillText(inv.message, vals)) + '\n\n' + (inv.helper ? HELPER_LINE + '\n\n' : '') +
+  return { subject: keep(fillSubject(inv.subject, vals)), text: keep(fillText(inv.message, vals)) + '\n\n' + (inv.helper ? HELPER_LINE + '\n\n' : '') +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
     '—\nDu bekommst diese Mail, weil du bei einer unserer Cons dabei warst oder die Orga dich eingeladen hat. Keine Einladungen mehr: ' + base + '#abmelden=' + token };
 }

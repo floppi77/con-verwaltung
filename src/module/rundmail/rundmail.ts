@@ -6,7 +6,7 @@ import { plain } from '../../richtext';
 import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from '../../mail';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { reserveOf } from '../einladungen/invites';
-import { type Kind, checkTexts, conVals, euroL, fillText, paymentBlock, paymentInfo, personValues, refNo, samplePerson } from '../../textvars';
+import { type Kind, checkTexts, conVals, euroL, fillSubject, fillText, paymentBlock, paymentInfo, personValues, refNo, samplePerson } from '../../textvars';
 import { randomToken, sha256Hex } from '../../crypto';
 import type { RegSettings } from '../anmeldung/registration';
 import { kickAccess } from '../konten/accounts';
@@ -118,7 +118,7 @@ async function sampleMail(req: Request, env: Env, con: ConRow, m: { subject: str
   const L = await defaultLang(env), vals = await mailValues(env, con, s, origin, 42, L);
   const sample = { ...vals, ...samplePerson({ ...s, paymentText: vals.Zahlungsinfo }, L) };
   checkTexts('rundmail', [m.subject, m.body], sample);
-  return { subject: fillText(m.subject, sample), text: mailT(keep(fillText(m.body, sample)) + footer(con, origin), L) };
+  return { subject: fillSubject(m.subject, sample), text: mailT(keep(fillText(m.body, sample)) + footer(con, origin), L) };
 }
 
 /** Orga: Vorschau der Rundmail, so wie sie bei einer Beispielperson ankäme (nichts wird verschickt). */
@@ -191,8 +191,8 @@ export async function regMail(req: Request, env: Env, con: ConRow, id: string) {
   const person = personValues(valsOf(reg, { ...s, paymentText: common.Zahlungsinfo }, who, L));
   checkTexts('rundmail', [subject, body], common, [{ who: to, vals: person }]);
   const vals = { ...common, ...person };
-  if (preview) return json({ to, subject: fillText(subject, vals), text: mailT(keep(fillText(body, vals)) + footer(con, origin), L) });
-  await sendMail(env, to, keep(fillText(subject, vals)), keep(fillText(body, vals)) + footer(con, origin), L);
+  if (preview) return json({ to, subject: fillSubject(subject, vals), text: mailT(keep(fillText(body, vals)) + footer(con, origin), L) });
+  await sendMail(env, to, keep(fillSubject(subject, vals)), keep(fillText(body, vals)) + footer(con, origin), L);
   return json({ ok: true, to });
 }
 
@@ -249,7 +249,7 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
           undoLink = () => env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ? AND mail_token_hash = ?').bind(before, reg.id, hash).run();
           foot = '\n\n—\nDeine Anmeldung ansehen, ändern oder stornieren:\n' + m.origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\nDiesen Link bitte nicht weitergeben.';
         }
-        await sendMail(env, reg.email, keep(fillText(m.subject, vals)), keep(fillText(m.body, vals)) + foot, L); // Text der Orga bleibt, Fußzeile in der Sprache der Instanz
+        await sendMail(env, reg.email, keep(fillSubject(m.subject, vals)), keep(fillText(m.body, vals)) + foot, L); // Text der Orga bleibt, Fußzeile in der Sprache der Instanz
         await done('sent', ', sent_ms = ?, tries = tries + 1', Date.now()); res.sent++;
       } catch (e) {
         console.error('rundmail', e);

@@ -25,7 +25,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.82.0';
+export const DEMO_DATA_VERSION = '0.82.1';
 
 /** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
 async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
@@ -90,7 +90,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const menu = { [days[1]]: { abend: { normal: 'Gulasch mit Spätzle', veg: 'Pilzgulasch mit Spätzle', vegan: 'Linsen-Dal mit Reis' } },
     [days[2]]: { mittag: { normal: 'Lasagne', veg: 'Gemüselasagne', vegan: 'Gemüselasagne (vegan)' } } };
   // Tisch-Felder: Tisch aus der Liste, Schwierigkeit und „Ich erkläre die Regeln“ (Spielpartner finden)
-  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true, level: true, explains: true, explainer: true, roomPlan: true }, essen, mealTimeMode: 'span', mealPlan, menu, autoPurge, printContact: 'Mia, Jonas oder Lea', place: 'Jugendherberge Musterstadt, Burgweg 1',
+  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true, level: true, explains: true, explainer: true, roomPlan: true }, essen, mealTimeMode: 'span', mealPlan, menu, autoPurge, printContact: 'Mia, Jonas oder Lea', place: 'Jugendherberge Musterstadt\nBurgweg 1\n12345 Musterstadt',
     // Rechnungen: in der Demo eingeschaltet, alles ausdrücklich als MUSTER gekennzeichnet (Aussteller siehe unten)
     modules: { rechnung: true, ausgaben: true },
     rechnung: { variant: 'de', taxMode: 'none', taxRate: 19, taxNote: 'MUSTER: Hier stünde z. B. der Hinweis „Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.“', dueDays: 14, auto: 'off',
@@ -113,7 +113,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   // Anmeldung: offen bis zum letzten Tag, Plätze vergibt die Orga, Verpflegung inklusive, zwei Tarife
   const rs = {
     ...defaultRegSettings({ slug: DEMO_SLUG }), enabled: true, closesAt: days[3] + ' 12:00', editUntil: days[3] + ' 12:00', maxDayGuests: 12,
-    infoText: 'Willkommen zur Demo-Con! Hier kannst du alles ausprobieren – Anmeldungen, Zimmer, Tische. Jede Nacht wird alles zurückgesetzt.',
+    infoText: 'Willkommen zur Demo-Con! Hier kannst du alles ausprobieren – Anmeldungen, Zimmer, Tische. Jede Nacht wird alles zurückgesetzt.\n\n**Hier treffen wir uns:**\n{Con-Ort}',
     privacyText: 'Datenschutz (Beispiel für die Demo)\n\nWir speichern deine Anmeldung nur für die {Con} ({Con-Datum}). Fragen an orga@demo-con.invalid.\n\nWie lange wir speichern\n'
       + '• Sensible Angaben (Allergien, Ernährungsform, Bemerkung) löschen wir {Löschung sensible Daten}.\n• Private Nachrichten auf der Pinnwand löschen wir {Löschung Nachrichten}.\n'
       + '• Die übrigen Anmeldedaten löschen wir {Löschung Anmeldedaten}.\n• Pinnwand-Daten löschen wir {Löschung Pinnwand}.\n• Dein Pinnwand-Konto {Löschung Konten}\n\nDie Fristen setzt die App aus „Daten nach der Con“ ein.',

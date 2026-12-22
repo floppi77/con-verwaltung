@@ -192,9 +192,9 @@ def build():
     y = heading(y, 'So läuft eine Con ab', 50 * mm)
     y = sub(y, 'Monate vorher: Con vorbereiten')
     y = bullets(y, [
-        'Con anlegen (Entwurf). Unter <b>Con</b>: Zeitraum, <b>Name &amp; Aussehen</b> (Logo und Favicon als https-Adresse eines Bildes); unter <b>Essen</b> den Essensplan – je Mahlzeit <b>zu einer Uhrzeit</b> oder <b>in einem Zeitraum</b> (Beginn und Ende, z. B. 12:00 bis 13:30).',
+        'Con anlegen (Entwurf). Unter <b>Con</b>: <b>Ort &amp; Zeitraum</b> (der Ort gern mehrzeilig als Adresse; steht <b>{Con-Ort}</b> allein in einer Zeile, bleibt er auch in Texten und Mails so), <b>Name &amp; Aussehen</b> (Logo und Favicon als https-Adresse eines Bildes); unter <b>Essen</b> den Essensplan – je Mahlzeit <b>zu einer Uhrzeit</b> oder <b>in einem Zeitraum</b> (Beginn und Ende, z. B. 12:00 bis 13:30).',
         'Unter <b>Con › Module</b> festlegen, was die Con nutzt (Standard: alles): Pinnwand, Räume, Tisch-Chat, Spiele, Flohmarkt, Statistik, Programm, Mein Plan, Anmeldung, Zimmer, Preise (aus: kostenlos), Konten, '
-        'Einladungen, Rundmail, Essen, Kochen &amp; Einkaufen, Rezepte, Protokoll – jedes mit kurzer Beschreibung, „Schnell wählen“: Alles / Nur Pinnwand / Schlank / Nur Anmeldung. '
+        'Einladungen, Rundmail, Essen, Kochen &amp; Einkaufen, Rezepte, Protokoll – jedes mit kurzer Beschreibung, „Schnell wählen“: Alles / Nur Pinnwand / Schlank / Nur Anmeldung. Die Bereiche sind anfangs zugeklappt, die App merkt sich je Gerät, was du aufklappst. '
         'Ausgeschaltetes verschwindet aus Verwaltung, Pinnwand und Anmeldung; die Daten bleiben. Umschalten darf nur ein Admin.',
         'Unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (dazu auf Wunsch eine <b>Tischliste</b>; bis zu drei <b>eigene Felder</b> beim Tisch eröffnen, z. B. „Sprache“ oder „Level“), <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, Werwölfe von Düsterwald, '
         'eigene Spiele mit Symbol und Standardwerten), <b>Personen &amp; PINs › Namen auf der Pinnwand</b>: Vor- und Nachname („Anna Al.“) oder nur Nicknamen; den <b>Pinnwand-Namen</b> einer Person kann die Orga dort auch selbst ändern.',

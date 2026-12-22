@@ -38,8 +38,10 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z
 
 export interface ConInput { slug: string; name: string; subtitle: string; place?: string; firstDay: string; lastDay: string; startTime: string; endTime: string; }
 export function conInput(d: Record<string, unknown>, tz = 'Europe/Berlin'): ConInput {
-  const place = d.place === undefined ? undefined : String(d.place ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+  // Ort: gern mehrzeilig wie auf einem Brief (Haus, Straße, PLZ und Ort); leere Zeilen fallen weg
+  const place = d.place === undefined ? undefined : String(d.place ?? '').split(/\r\n?|\n/).map(l => l.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
   if (place && place.length > 120) bad('Der Ort darf höchstens 120 Zeichen haben.');
+  if (place && place.split('\n').length > 6) bad('Der Ort darf höchstens 6 Zeilen haben.');
   const c = {
     place,
     slug: slug(d.slug),

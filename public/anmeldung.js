@@ -199,7 +199,7 @@ function showPreview(view) {
       payOn() && d.paymentText ? [el('h3', { text: 'Zahlung (Zusage-Mail)' }), el('pre', { class: 'mail-preview', translate: 'no', text: pay })] : null,
       d.privacyText && !d.privacyOff ? [el('h3', { text: 'Datenschutz (Auskunft)' }), el('pre', { class: 'mail-preview', translate: 'no', text: plainText(d.privacyText).slice(0, 700) + (d.privacyText.length > 700 ? ' …' : '') })] : null));
   }
-  $('main').prepend(previewBar(view));
+  if (view !== 'form') $('main').prepend(previewBar(view)); // im Formular setzt ihn renderForm – sonst verschwände er bei jedem Neuzeichnen (z. B. Tag angekreuzt)
 }
 
 /* ---------- Rechnung (freiwillig, wenn die Orga Rechnungen anbietet) ---------- */
@@ -245,7 +245,7 @@ function goStep(n, o = {}) {
   if (o.stay) return;
   const nav = f.querySelector('.reg-steps'), head = document.querySelector('.vw-top');
   f.querySelector('.step-h').focus({ preventScroll: true });
-  window.scrollTo({ top: n === stepsOf(f)[0] ? 0 : Math.max(0, nav.getBoundingClientRect().top + window.scrollY - (head ? head.getBoundingClientRect().height : 0) - 10) });
+  window.scrollTo({ top: PREVIEW || n === stepsOf(f)[0] ? 0 : Math.max(0, nav.getBoundingClientRect().top + window.scrollY - (head ? head.getBoundingClientRect().height : 0) - 10) });
 }
 addEventListener('popstate', e => { if (document.querySelector('form.reg-form')) goStep(Math.min(stepMax, (e.state && e.state.regStep) || 1)); });
 function syncSteps(f) {
@@ -282,6 +282,7 @@ function renderForm(edit) {
     ? el('div', { class: 'banner' }, el('b', { text: F.message }), F.state === 'before' && F.opensText ? 'Sie öffnet am ' + F.opensText + '.' : null)
     : !edit && F.full ? el('div', { class: 'banner' }, el('b', { text: 'Alle Plätze sind vergeben.' }), 'Du kannst dich trotzdem anmelden und kommst auf die Warteliste – die Orga meldet sich, wenn ein Platz frei wird.') : null;
   main.replaceChildren(...[
+    PREVIEW ? previewBar('form') : null,
     edit ? el('div', { class: 'vw-head' }, el('h2', { text: 'Anmeldung ändern', 'data-edit': '1' }), el('p', { text: 'Änderungen sind bis ' + mine.editUntilText + ' möglich.' })) : null,
     !edit && invite ? el('div', { class: 'banner ok' }, el('b', { text: invite.returning ? 'Schön, dass du wieder dabei sein willst!' : 'Schön, dass du dabei sein willst!' }),
       invite.returning ? 'Deine Angaben von letztem Mal sind schon eingetragen – bitte prüfen und ergänzen.' : 'Du bist eingeladen. Was wir schon wissen, ist eingetragen – bitte prüfen und ergänzen.') : null,

@@ -27,7 +27,7 @@ export interface ConSettings {
   faviconUrl: string;
   /** Farbschema: Vorlage (gruen, blau …) oder #rrggbb. */
   theme: string;
-  /** Ort der Con (z. B. „Jugendherberge Musterstadt“) – für {Con-Ort} in Texten und Mails; leer = nicht angegeben. */
+  /** Ort der Con (z. B. „Jugendherberge Musterstadt“, auch mehrzeilig als Adresse) – für {Con-Ort} in Texten und Mails; leer = nicht angegeben. */
   place: string;
   /** Felder beim Tisch eröffnen: Raum, Dauer, Hinweise an/aus; eigenes Feld mit Beschriftung (z. B. „Tisch-Nr.“). */
   tableFields: TableFields;

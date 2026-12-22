@@ -251,16 +251,26 @@ export function emptyUsed(t: string, vals: Record<string, string>): VarDef[] {
   return out;
 }
 const fillOne = (t: string, vals: Record<string, string>) => t.replace(TOKEN, (all, k: string) => { const v = BY.get(norm(k)); return v ? (vals[v.key] ?? '') : all; });
-/** Platzhalter ersetzen. Eine Zeile mit Platzhaltern, von der danach nur ein Aufzählungszeichen (oder nichts) übrig bleibt, fällt weg –
+/** Mehrzeiliger Ort in einer Zeile: „Jugendhof, Am Jugendhof 17, 27283 Verden“. */
+const oneLine = (s: string) => s.split('\n').map(l => l.trim()).filter(Boolean).map((l, i, a) => i < a.length - 1 ? l.replace(/,+$/, '') : l).join(', ');
+/** Zeile, in der nur ein Platzhalter steht (auch **fett**, *kursiv*, __unterstrichen__). */
+const ALONE = /^(\s*[*_]*)\{([^{}]+)\}([*_]*)\s*$/;
+/** Betreffzeilen: wie fillText, der Ort immer in einer Zeile. */
+export const fillSubject = (t: string, vals: Record<string, string>) => fillText(t, { ...vals, 'Con-Ort': oneLine(vals['Con-Ort'] || '') });
+/** Platzhalter ersetzen. Ein mehrzeiliger {Con-Ort} bleibt mehrzeilig, wenn er allein in seiner Zeile steht; im Satz stehen Kommas dazwischen.
+ *  Eine Zeile mit Platzhaltern, von der danach nur ein Aufzählungszeichen (oder nichts) übrig bleibt, fällt weg –
  *  so verschwinden z. B. „• {Angaben Tarif}“ ohne Tarife oder „{Stand}“ ohne Datum. Leerzeilen, die schon vorher leer waren, bleiben. */
 export const fillText = (t: string, vals: Record<string, string>) => {
   if (!t.includes('{')) return t;
   // Deutsche und englische Datenschutz-Vorlage: ohne optionalen Ort kein „in :“.
   if (!vals['Con-Ort']) t = t.replace(/(\(\{Con-(?:Datum|Date)\}\)) in \{Con-(?:Ort|Location)\}:/gi, '$1:');
+  const place = (vals['Con-Ort'] || '').split('\n'), flat = place.length > 1 ? { ...vals, 'Con-Ort': oneLine(vals['Con-Ort']) } : vals;
   let dropped = false;
   const out = t.split('\n').flatMap(l => {
     if (!l.includes('{')) return [l];
-    const f = fillOne(l, vals);
+    const only = place.length > 1 ? ALONE.exec(l) : null;
+    if (only && BY.get(norm(only[2]))?.key === 'Con-Ort') return place.map(x => only[1] + x + only[3]);
+    const f = fillOne(l, flat);
     if (f !== l && /^\s*([•\-–*]\s*)?$/.test(f)) { dropped = true; return []; }
     return [f];
   }).join('\n');

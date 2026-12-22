@@ -2,7 +2,7 @@
 import { exports } from 'cloudflare:workers';
 import { beforeAll, expect, it } from 'vitest';
 import type { ConRow } from '../src/con';
-import { conValues, emptyUsed, fillText } from '../src/textvars';
+import { conValues, emptyUsed, fillSubject, fillText } from '../src/textvars';
 import { defaultRegSettings } from '../src/module/anmeldung/registration';
 
 const call = async (path: string, body?: unknown, token?: string) => {
@@ -29,6 +29,10 @@ it('Ort speichern, mitgeben und unverändert lassen, wenn er fehlt', async () =>
   r = await call(C + 'orga/settings', { ...base, subtitle: 'neu' }, T); // ohne „place“: bleibt
   expect(r.data.con.place).toBe('Jugendherberge Musterstadt');
   expect((await call(C + 'orga/settings', { ...base, place: 'x'.repeat(121) }, T)).status).toBe(400);
+  // mehrzeilig wie auf einem Brief: Zeilen bleiben, Leerzeilen und doppelte Leerzeichen nicht
+  r = await call(C + 'orga/settings', { ...base, place: ' Jugendhof  Musterhain \r\n\r\nAm Jugendhof 17\n 12345\tMusterstadt (Aller)\n' }, T);
+  expect(r.data.con.place).toBe('Jugendhof Musterhain\nAm Jugendhof 17\n12345 Musterstadt (Aller)');
+  expect((await call(C + 'orga/settings', { ...base, place: 'a\nb\nc\nd\ne\nf\ng' }, T)).status).toBe(400);
 });
 
 it('Assistent: Ort prüfen, anlegen, aus früherer Con oder Vorlage übernehmen, ändern oder leeren', async () => {
@@ -61,4 +65,14 @@ it('{Con-Ort} wird eingesetzt; leer meldet die Prüfung', () => {
   const leer = conValues(con(''), defaultRegSettings({ slug: 'x' }), 'https://example.com');
   expect(fillText('Termin ({Con-Datum}) in {Con-Ort}: Anmeldung', leer)).toBe('Termin (25.–28. November 2027): Anmeldung');
   expect(emptyUsed('in {con-ort}', leer).map(x => x.key)).toEqual(['Con-Ort']);
+});
+
+it('mehrzeiliger {Con-Ort}: allein in der Zeile untereinander, im Satz und im Betreff mit Kommas', () => {
+  const v = { 'Con-Ort': 'Jugendhof Musterhain,\nAm Jugendhof 17\n12345 Musterstadt', Con: 'Con', 'Con-Datum': '1. Mai' };
+  expect(fillText('Hier:\n{Con-Ort}\nBis bald', v)).toBe('Hier:\nJugendhof Musterhain,\nAm Jugendhof 17\n12345 Musterstadt\nBis bald');
+  expect(fillText('**{con-location}**', v)).toBe('**Jugendhof Musterhain,**\n**Am Jugendhof 17**\n**12345 Musterstadt**');
+  expect(fillText('{Con} ({Con-Datum}) in {Con-Ort}: Anmeldung', v)).toBe('Con (1. Mai) in Jugendhof Musterhain, Am Jugendhof 17, 12345 Musterstadt: Anmeldung');
+  expect(fillText('- {Con-Ort}', v)).toBe('- Jugendhof Musterhain, Am Jugendhof 17, 12345 Musterstadt');
+  expect(fillSubject('{Con-Ort}', v)).toBe('Jugendhof Musterhain, Am Jugendhof 17, 12345 Musterstadt');
+  expect(fillText('{Con-Ort}', { 'Con-Ort': 'Burg Musterstein' })).toBe('Burg Musterstein');
 });

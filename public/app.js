@@ -70,7 +70,7 @@ function conFields(prefix) {
   slug.addEventListener('input', () => { slugTouched = true; });
   name.addEventListener('input', () => { if (!slugTouched) slug.value = slugify(name.value); });
   const sub = el('input', { type: 'text', id: prefix + 'sub', maxlength: 200, placeholder: 'z. B. Vier Tage, viele Spiele.', autocomplete: 'off' });
-  const place = el('input', { type: 'text', id: prefix + 'place', maxlength: 120, placeholder: 'z. B. Jugendherberge Musterstadt, Burgweg 1', autocomplete: 'off' });
+  const place = el('textarea', { id: prefix + 'place', class: 'few', rows: 3, maxlength: 120, placeholder: 'Jugendherberge Musterstadt\nBurgweg 1\n12345 Musterstadt', autocomplete: 'off' });
   const from = el('input', { type: 'date', id: prefix + 'from', required: true });
   const to = el('input', { type: 'date', id: prefix + 'to', required: true });
   const start = el('input', { type: 'time', id: prefix + 'start', value: '14:00', required: true });
@@ -80,7 +80,7 @@ function conFields(prefix) {
     f('name', ['Name der Con'], name),
     f('slug', ['Kürzel für die Adresse'], slug, 'Erscheint in der Adresse, z. B. …/c/vps-2027. Kleinbuchstaben, Ziffern, Bindestriche.'),
     f('sub', ['Untertitel ', el('span', { class: 'opt', text: '(optional)' })], sub),
-    f('place', ['Ort ', el('span', { class: 'opt', text: '(optional)' })], place, 'Wird in Texten und E-Mails für {Con-Ort} eingesetzt.'),
+    f('place', ['Ort ', el('span', { class: 'opt', text: '(optional)' })], place, 'Wird in Texten und E-Mails für {Con-Ort} eingesetzt. Mit Enter beginnt eine neue Zeile.'),
     el('div', { class: 'grid2' }, f('from', ['Erster Tag'], from), f('start', ['Beginn'], start)),
     el('div', { class: 'grid2' }, f('to', ['Letzter Tag'], to), f('end', ['Ende'], end)),
   ];

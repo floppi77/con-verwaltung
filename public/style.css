@@ -94,7 +94,7 @@ form{display:grid;gap:14px}
 .f label,.lbl{font-weight:700;font-size:14px}
 .opt{font-weight:500;color:var(--faint)}
 .help{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
-input[type=text],input[type=password],input[type=date],input[type=time]{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg)}
+input[type=text],input[type=password],input[type=date],input[type=time],textarea.few{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .kontakt input[type=email],.kontakt textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg)}
 .kontakt textarea{line-height:1.5;resize:vertical}
@@ -244,7 +244,7 @@ dialog .card{box-shadow:none;border:0}
 .wiz-preview{border:1px solid var(--border);border-radius:12px;padding:8px 12px}
 .wiz-preview summary{cursor:pointer;font-weight:700}
 .wiz-resume{margin-top:14px;display:grid;gap:10px}
-.wiz input[type=text]{font-size:16px}
+.wiz input[type=text],.wiz textarea.few{font-size:16px}
 .wiz .row>*{min-width:0}
 .wiz select{max-width:100%;min-width:0}
 .imp-open{color:var(--brand);font-weight:600} /* Impressum: offene [Stellen] */
@@ -263,3 +263,4 @@ dialog .card{box-shadow:none;border:0}
 }
 .set-body .card>*,.set-body .card .f>*,.set-body .card label,.set-body .card label>*{min-width:0}
 .set-body .card .f{grid-template-columns:minmax(0,1fr)}
+textarea.few{min-height:92px;line-height:1.45;resize:vertical}

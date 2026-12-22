@@ -192,9 +192,9 @@ def build():
     y = heading(y, 'How a con runs', 50 * mm)
     y = sub(y, 'Months before: preparing the con')
     y = bullets(y, [
-        'Create the con (draft). Under <b>Con</b>: period, <b>Name &amp; appearance</b> (logo and favicon as the https address of an image); under <b>Food</b> the meal plan – each meal <b>at a set time</b> or <b>during a time window</b> (start and end, e.g. 12:00 to 13:30).',
+        'Create the con (draft). Under <b>Con</b>: <b>Location &amp; dates</b> (the location can have several lines, like an address; if <b>{Con-Location}</b> is alone on a line, it keeps them in texts and emails too), <b>Name &amp; appearance</b> (logo and favicon as the https address of an image); under <b>Food</b> the meal plan – each meal <b>at a set time</b> or <b>during a time window</b> (start and end, e.g. 12:00 to 13:30).',
         'Under <b>Con › Modules</b> decide what the con uses (default: everything): board, rooms &amp; tables, table chat, games, programme, my plan, registration, prices (off: free), '
-        'food, cooking &amp; shopping, log and more – each with a short description; “Quick choice”: everything / board only / lean / registration only. '
+        'food, cooking &amp; shopping, log and more – each with a short description; “Quick choice”: everything / board only / lean / registration only. The areas are collapsed at first; the app remembers on each device what you expand. '
         'Switched-off parts disappear from management, board and registration; the data stays. Only an admin may switch.',
         'Under <b>Board</b>: <b>Game rooms &amp; tables</b> (optionally a <b>table list</b>; up to three <b>custom fields</b> when opening a table, e.g. “Language” or “Level”), <b>Quick picks</b> (pub quiz, Clocktower, filler games, Werewolves, '
         'your own games with icon and defaults), <b>People &amp; PINs › Names on the board</b>: first and last name (“Anna Al.”) or nicknames only; the organisers can also change a person\'s <b>board name</b> there.',

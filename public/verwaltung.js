@@ -311,7 +311,7 @@ function seg(name, options, get, set) {
     el('label', null, el('input', { type: 'radio', name, value: v, checked: get() === v, onchange: () => { set(v); changed(); } }), t)));
 }
 function text(get, set, o = {}) {
-  const i = el(o.multi ? 'textarea' : 'input', { type: o.multi ? null : (o.type || 'text'), class: o.big ? 'big' : null, maxlength: o.max, placeholder: o.ph, value: get() ?? '', inputmode: o.mode,
+  const i = el(o.multi ? 'textarea' : 'input', { type: o.multi ? null : (o.type || 'text'), class: o.big ? 'big' : o.lines ? 'few' : null, rows: o.lines, maxlength: o.max, placeholder: o.ph, value: get() ?? '', inputmode: o.mode,
     oninput: () => { set(i.value); changed(false); } });
   return i;
 }
@@ -542,11 +542,15 @@ function menu(open) { $('vw-extra').classList.toggle('open', open); $('vw-menu')
 $('vw-menu').addEventListener('click', () => menu(!$('vw-extra').classList.contains('open')));
 document.addEventListener('click', e => { if (!e.target.closest('#vw-extra, #vw-menu')) menu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('vw-extra').classList.contains('open')) { menu(false); $('vw-menu').focus(); } });
-/** Aufklappbarer Abschnitt für lange Seiten: am Handy anfangs zu, breit offen; der Stand bleibt beim Neuzeichnen erhalten. */
-const folds = new Map();
+/** Aufklappbarer Abschnitt für lange Seiten: am Handy anfangs zu, breit offen; der Stand bleibt beim Neuzeichnen erhalten.
+ *  o.keep: anfangs immer zu, und was jemand auf- oder zuklappt, merkt sich dieses Gerät für spätere Aufrufe (gilt für alle Cons). */
+const folds = new Map(), KEY_FOLDS = 'cv.vwKlapp';
+const keptFolds = () => { try { return JSON.parse(ls(KEY_FOLDS) || '{}') || {}; } catch { return {}; } };
+const keepFold = (key, open) => { const f = keptFolds(); if (open) f[key] = 1; else delete f[key]; try { localStorage.setItem(KEY_FOLDS, JSON.stringify(f)); } catch { /* privat: nur für diese Seite */ } };
 function foldCard(key, title, note, o, ...kids) {
+  if (o.keep && !folds.has(key)) folds.set(key, !!keptFolds()[key]);
   const open = folds.has(key) ? folds.get(key) : o.open ?? !narrow();
-  return el('details', { class: 'card fold' + (o.cls ? ' ' + o.cls : ''), id: o.id, open: open ? true : null, ontoggle: e => folds.set(key, e.target.open) },
+  return el('details', { class: 'card fold' + (o.cls ? ' ' + o.cls : ''), id: o.id, open: open ? true : null, ontoggle: e => { folds.set(key, e.target.open); if (o.keep) keepFold(key, e.target.open); } },
     el('summary', null, el('span', { class: 'fold-t' }, title, note ? el('small', { text: note }) : null), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })),
     el('div', { class: 'vw-sec fold-b' }, ...kids));
 }

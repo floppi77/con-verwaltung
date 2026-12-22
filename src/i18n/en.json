@@ -5840,5 +5840,9 @@
 "Zimmer ändern": "Edit rooms",
 "Alle {*} …": "All {1} …",
 "Platzhalter zum Einfügen": "Placeholders to insert",
-"Schon angemeldet? Link neu schicken": "Already registered? Resend link"
+"Schon angemeldet? Link neu schicken": "Already registered? Resend link",
+"Der Ort darf höchstens 6 Zeilen haben.": "The location may have at most 6 lines.",
+"Jugendherberge Musterstadt\nBurgweg 1\n12345 Musterstadt": "Musterstadt youth hostel\n1 Castle Lane\n12345 Musterstadt",
+"Mit Enter beginnt eine neue Zeile, z. B. für Straße und Ort. Steht {Con-Ort} allein in einer Zeile, bleiben die Zeilen untereinander. Mitten im Satz und im Betreff werden daraus Kommas.": "Press Enter for a new line, e.g. for street and town. If {Con-Location} is alone on a line, the lines stay below each other. Within a sentence and in the subject they become commas.",
+"Wird in Texten und E-Mails für {Con-Ort} eingesetzt. Mit Enter beginnt eine neue Zeile.": "Replaces {Con-Location} in texts and emails. Press Enter for a new line."
 }

@@ -68,6 +68,7 @@
 .vw input[type=text],.vw input[type=number],.vw input[type=email],.vw input[type=datetime-local],.vw input[type=date],.vw textarea,.vw select,.vw-pop input[type=text],.vw-pop input[type=number],.vw-pop input[type=email],.vw-pop input[type=datetime-local],.vw-pop input[type=date],.vw-pop textarea,.vw-pop select{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text)}
 .vw textarea,.vw-pop textarea{min-height:120px;line-height:1.45;resize:vertical}
 .vw textarea.big,.vw-pop textarea.big{min-height:220px}
+.vw textarea.few{min-height:92px}
 .vw input:focus-visible,.vw textarea:focus-visible,.vw select:focus-visible,.vw-pop input:focus-visible,.vw-pop textarea:focus-visible,.vw-pop select:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:1px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;align-items:start}
 .money{position:relative}
