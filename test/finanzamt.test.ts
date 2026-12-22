@@ -134,7 +134,7 @@ it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeich
   try {
     await demoReset(env);
     const con = await DB().prepare("SELECT id, settings FROM cons WHERE slug = 'demo'").first();
-    expect(JSON.parse(con.settings).modules).toEqual({ rechnung: true });
+    expect(JSON.parse(con.settings).modules).toEqual({ rechnung: true, ausgaben: true });
     const inv = (await DB().prepare('SELECT number, kind, sent_ms, data FROM invoices WHERE con_id = ? ORDER BY seq').bind(con.id).all()).results as any[];
     expect(inv).toHaveLength(7);
     const snaps = inv.map(i => JSON.parse(i.data));
@@ -157,6 +157,22 @@ it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeich
     expect(groups[0].invoices).toBe(inv.length); expect(groups[0].payments).toBeGreaterThan(5);
     const x = (await call('admin/finanzamt', { conId: con.id }, V)).data;
     expect(x.sample).toBe(true); expect(x.base).toMatch(/^MUSTER-finanzamt-/);
+    const costs = (await call('c/demo/orga/ausgaben',undefined,V)).data;
+    const team = (await DB().prepare('SELECT amount,amount_override,paid_ms FROM registrations WHERE con_id=? AND helper=1').bind(con.id).all()).results;
+    expect(team).toHaveLength(2);
+    expect(team.every((r:any)=>r.amount>0 && r.amount_override===0 && r.paid_ms===null)).toBe(true);
+    expect(costs.expenses).toHaveLength(10);
+    expect(costs.sum).toMatchObject({ helpers:2, waived:team[0].amount+team[1].amount, spent:133550, outstanding:6500,
+      byCategory:{venue:78000,food:24500,materials:3750,insurance:4500,helpers:16800,travel:6000}, cashBalance:x.sum.balance-133550 });
+    expect(x.sum).toEqual(costs.sum);
+    expect(x.expensesCsv).toContain('MUSTER-A-09');
+    expect(x.expensesCsv).toContain('Storniert');
+    expect(x.receipts).toHaveLength(1);
+    const receipt = (await call('admin/finanzamt/beleg',{conId:con.id,id:x.receipts[0].id},V)).data;
+    const bytes = Uint8Array.from(atob(receipt.base64),c=>c.charCodeAt(0));
+    expect(atob(receipt.base64).startsWith('%PDF-')).toBe(true);
+    expect(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')).toBe(x.receipts[0].hash);
+    expect((await call('c/demo/orga/ausgaben',{amount:200,date:day(0),category:'travel',number:'A',payee:'Test',base64:receipt.base64},V)).status).toBe(403);
     expect(x.paymentsCsv).toContain('MUSTER – Demo-Con'); expect(x.invoicesCsv).toContain('MUSTER – Demodaten');
     expect(x.sum.creditCount).toBe(1); expect(x.sum.noInvoiceCount).toBeGreaterThan(0);
     expect((await call('admin/finanzamt/rechnung', { id: x.invoices[0].id }, V)).status).toBe(200);
@@ -170,6 +186,9 @@ it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeich
     expect(await DB().prepare('SELECT count(*) FROM invoice_files').first('count(*)')).toBe(1);
     await DB().prepare('INSERT INTO finance_holds VALUES (?,?)').bind(con.id, Date.now()).run();
     await demoReset(env);
+    expect(await DB().prepare('SELECT COUNT(*) FROM expenses').first('COUNT(*)')).toBe(10);
+    expect(await DB().prepare('SELECT COUNT(*) FROM expense_files').first('COUNT(*)')).toBe(1);
+    expect((await call('admin/finanzamt/beleg',{conId:con.id,id:x.receipts[0].id},V)).status).toBe(404);
     for (const table of ['invoice_files','finance_holds'])
       expect(await DB().prepare('SELECT COUNT(*) AS n FROM ' + table).first('n')).toBe(0);
     expect(await DB().prepare('SELECT COUNT(*) AS n FROM payment_events WHERE con_id=?').bind(con.id).first('n')).toBe(0);

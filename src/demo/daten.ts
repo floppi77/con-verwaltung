@@ -1,4 +1,6 @@
-import { symbol } from '../currency';
+import { currency, symbol } from '../currency';
+import { A4, Pdf } from '../pdf';
+import type { Expense } from '../module/ausgaben/records';
 import { DEMO_PLAN, DEMO_PLAN_2, DEMO_SKETCH } from './raumplan-bild';
 import type { Env } from '../env';
 import { gameKey, nameKey } from '../rules';
@@ -23,7 +25,46 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.79.4';
+export const DEMO_DATA_VERSION = '0.80.0';
+
+/** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
+async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
+  const rows: [string, Expense['category'], string, number, string, number, 'paid'|'open'|'cancelled'][] = [
+    ['01','venue','Jugendherberge Musterstadt',78000,'Saal und Gästezimmer, ohne die separat berechneten Helferzimmer.',-14,'paid'],
+    ['02','insurance','Muster-Assekuranz',4500,'Veranstalterhaftpflicht für vier Tage.',-10,'paid'],
+    ['03','food','Musterküche',24500,'Verpflegung der Gäste ohne Helferteam.',-4,'paid'],
+    ['04','materials','Druckerei Spielstein',3750,'Namensschilder und Tischpläne.',-3,'paid'],
+    ['05','helpers','Jugendherberge Musterstadt',12000,`Helferzimmer für ${team.join(' und ')}: je drei Nächte, keine Teilnahmebeiträge.`, -2,'paid'],
+    ['06','helpers','Musterküche',4800,'Verpflegung für zwei kostenlose Helfer, separat abgerechnet.',-1,'paid'],
+    ['07','travel',team[0],3600,'Helferfahrt zum Aufbau: Bahnticket erstattet.',0,'paid'],
+    ['08','travel',team[1],2400,'Doppelt erfasste Fahrt zum Aufbau.',-1,'cancelled'],
+    ['09','travel',team[1],2400,'Helferfahrt zum Aufbau: Bus und Regionalbahn erstattet.',-1,'paid'],
+    ['10','other','Hausservice Musterstadt',6500,'Endreinigung nach der Con – Zahlung noch offen.',0,'open'],
+  ];
+  for (const [ref,category,payee,amount,note,offset,status] of rows) {
+    const id = crypto.randomUUID(), number = 'MUSTER-A-' + ref, date = datePlus(today,offset);
+    const paid = status === 'paid', cancelled = status === 'cancelled';
+    let content = '', hash = '';
+    if (ref === '07') {
+      const pdf = new Pdf(A4,{ title:'MUSTER – Fahrtkostenerstattung' }), p = pdf.addPage();
+      p.text(48,64,'MUSTER – Demo-Con',{size:18,bold:true});
+      p.text(48,90,'Erfundener Beleg zum Ausprobieren. Kein Zahlungsnachweis.',{size:11});
+      p.line(48,112,545,112);
+      p.text(48,146,'Fahrtkostenerstattung · '+number,{size:14,bold:true});
+      p.text(48,176,date+' · '+payee);
+      p.text(48,202,note);
+      p.text(48,236,'Erstattet: '+(amount/100).toLocaleString('de-DE',{style:'currency',currency:currency()}),{size:13,bold:true});
+      p.text(48,270,'Die Teilnahme ist kostenlos. Nur die Erstattung zählt hier als Ausgabe.');
+      const bytes = pdf.build();
+      content = btoa(String.fromCharCode(...bytes));
+      hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes))),b=>b.toString(16).padStart(2,'0')).join('');
+    }
+    add(`INSERT INTO expenses (id,con_id,con_name,category,date,number,payee,note,amount,currency,paid_date,paid_recorded_ms,created_ms,cancelled_ms,cancel_reason,receipt,receipt_hash)
+      VALUES (?,?,'Demo-Con',?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,id,conId,category,date,number,payee,note,amount,currency(),paid ? date : '',
+      paid ? now : null,now,cancelled ? now : null,cancelled ? 'Doppelte Erfassung – nur MUSTER-A-09 zählt.' : '',content ? 'pdf' : '',hash);
+    if (content) add('INSERT INTO expense_files (expense_id,content) VALUES (?,?)',id,content);
+  }
+}
 
 export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedStatement[]> {
   const out: D1PreparedStatement[] = [];
@@ -51,7 +92,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   // Tisch-Felder: Tisch aus der Liste, Schwierigkeit und „Ich erkläre die Regeln“ (Spielpartner finden)
   const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true, level: true, explains: true, explainer: true, roomPlan: true }, essen, mealTimeMode: 'span', mealPlan, menu, autoPurge, printContact: 'Mia, Jonas oder Lea', place: 'Jugendherberge Musterstadt, Burgweg 1',
     // Rechnungen: in der Demo eingeschaltet, alles ausdrücklich als MUSTER gekennzeichnet (Aussteller siehe unten)
-    modules: { rechnung: true },
+    modules: { rechnung: true, ausgaben: true },
     rechnung: { variant: 'de', taxMode: 'none', taxRate: 19, taxNote: 'MUSTER: Hier stünde z. B. der Hinweis „Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.“', dueDays: 14, auto: 'off',
       intro: 'MUSTER-Rechnung mit erfundenen Daten – bitte nichts überweisen. Vielen Dank für Ihre Anmeldung zur Demo-Con. Wir stellen Ihnen die Teilnahme wie folgt in Rechnung:', outro: 'Das ist nur ein Muster, damit du siehst, wie eine Rechnung aussieht.' } };
   add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev)
@@ -137,7 +178,10 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   regs.forEach((g, i) => { g.status = i % 4 === 3 ? 'pending' : 'confirmed'; });
   const conf = regs.filter(g => g.status === 'confirmed');
   conf.forEach((g, i) => { g.paid = i % 5 !== 4; });
-  conf.filter(g => g.persons.length === 1).slice(0, 2).forEach(g => { g.helper = true; g.paid = false; g.amount = 0; });
+  // Regulären Preis für den Vergleich behalten. Nur amount_override setzt den Beitrag auf null.
+  const helpers = conf.filter(g => g.persons.length === 1 && g.persons[0].stay === 'night').slice(0, 2);
+  helpers.forEach(g => { g.helper = true; g.paid = false; });
+  await seedExpenses(add,C,today,now,helpers.map(g => g.persons[0].first+' '+g.persons[0].last));
   reg([person('night', nights)], 'waitlist'); reg([person('night', nights, 1)], 'waitlist'); reg([person('day', [days[2]])], 'cancelled');
   // Zimmer: Zugesagte mit Übernachtung bekommen ein Zimmer ihrer Art (Gruppen zusammen), ein paar bleiben offen
   for (const g of conf) {
