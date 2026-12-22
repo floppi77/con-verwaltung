@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.79.4 – Dezember 2026
+
+- Die Live-Demo ist oben in der README verlinkt. Der Demo-Admin erklärt bei „Azul“ um 20 Uhr die Regeln, ohne einen Spielplatz zu belegen.
+
 ## 0.79.3 – Dezember 2026
 
 - Spielpartner finden: Passen mehrere Suchende zu deinem Tisch, wählst du jetzt aus, wen du einlädst – einzeln oder alle. Wer schon eingeladen ist, ist gekennzeichnet.

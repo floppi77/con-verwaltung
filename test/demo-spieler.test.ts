@@ -27,11 +27,14 @@ it('Demo-Admin als Mitspieler, Suche mit passenden Tischen, Ankunft', async () =
     const b = (await call('c/demo/board', undefined, P)).data;
     const mine = b.tables.filter((t: any) => t.host?.id === me);
     expect(mine.map((t: any) => t.game).sort()).toEqual(['Azul', 'Die Burgen von Burgund', 'Heat']);
-    // erklärt an einem fremden Tisch die Regeln, ohne mitzuspielen
+    // Erklärt bei Azul und morgen an einem weiteren Tisch, ohne mitzuspielen.
     const teach = b.tables.filter((t: any) => t.explainer?.id === me);
-    expect(teach).toHaveLength(1);
-    expect(teach[0].host.id).not.toBe(me);
-    expect(teach[0].players.some((s: any) => s.personId === me)).toBe(false);
+    expect(teach).toHaveLength(2);
+    expect(teach).toContainEqual(expect.objectContaining({ game: 'Azul', clock: '20:00', explains: false }));
+    for (const t of teach) {
+      expect(t.host.id).not.toBe(me);
+      expect([...t.players, ...t.waitlist].some(s => s.personId === me)).toBe(false);
+    }
     const seated = b.tables.filter((t: any) => t.host?.id !== me && (t.players || []).some((s: any) => s.personId === me));
     expect(seated.length).toBeGreaterThanOrEqual(2);
     expect(b.tables.some((t: any) => (t.waitlist || []).some((s: any) => s.personId === me))).toBe(true);

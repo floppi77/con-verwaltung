@@ -23,7 +23,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.79.3';
+export const DEMO_DATA_VERSION = '0.79.4';
 
 export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedStatement[]> {
   const out: D1PreparedStatement[] = [];
@@ -224,9 +224,10 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     const fill = Math.min(others.length, max - 1, Math.max(1, Math.round((max - 1) * (0.4 + rnd() * 0.7))));
     const players = others.slice(0, fill), wait = fill === max - 1 && chance(0.6) ? others.slice(fill, fill + 1 + Math.floor(rnd() * 2)) : [];
     const tid = id(), room = spot ? SPOT_ROOM[spot] : max >= 8 ? 'Saal' : pick(ROOMS);
-    const explains = chance(0.45);
+    const demoAzul = day === days[1] && game === 'Azul';
+    const explains = chance(0.45) && !demoAzul;
     // jede zweite Partie ohne Erklärung sucht jemanden; bei jeder zweiten davon hat sich schon jemand gefunden (spielt nicht mit)
-    const needs = !explains && gi % 2 === 0, explainer = needs && gi % 4 === 0 ? others[others.length - 1] : undefined;
+    const needs = demoAzul || (!explains && gi % 2 === 0), explainer = !demoAzul && needs && gi % 4 === 0 ? others[others.length - 1] : undefined;
     add(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, max_players, host_id, co_lead, description, status, created_ms, level, explains, explain_need, explainer_id)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '', ?, 'open', ?, ?, ?, ?, ?)`, tid, C, day, clock, start, dur, game, room, spot, max, host.boardId,
       explains ? 'Erklärung inklusive, Neulinge willkommen.' : '', now, LEVEL[game] ?? '', explains ? 1 : 0, needs ? 1 : 0, explainer?.boardId ?? null);
@@ -313,18 +314,22 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
       if (k === 2 && others[0]) [[others[0].boardId, 'Ich kenne das Spiel noch gar nicht. Ist das ein Problem?'], [me, 'Überhaupt nicht, ich erkläre alles in Ruhe.']]
         .forEach(([p, text], j) => add('INSERT INTO table_messages (id, table_id, person_id, text, created_ms) VALUES (?, ?, ?, ?, ?)', id(), tid, p, text, now - (55 - j * 9) * 60e3));
     });
-    // bei anderen mitspielen (heute Abend, morgen) und auf einer Warteliste stehen
+    // Bei anderen mitspielen, aber vor der Regelerklärung bei Azul fertig sein.
+    const azul = tbl.find(t => t.day === days[1] && t.game === 'Azul');
     const free = (t: typeof tbl[number]) => t.players.length + 1 < t.max;
-    const join = [tbl.find(t => t.day === days[1] && t.start >= zonedMs(days[1], '20:00', TZ) && free(t)), tbl.find(t => t.day === days[2] && t.start < zonedMs(days[2], '12:00', TZ) && free(t))];
+    const join = [tbl.find(t => t.day === days[1] && t.start >= zonedMs(days[1], '17:00', TZ) && azul && t.start + t.dur * 60e3 <= azul.start && free(t)),
+      tbl.find(t => t.day === days[2] && t.start < zonedMs(days[2], '12:00', TZ) && free(t))];
     join.forEach((t, k) => { if (t) { seatAt(t.tid, 'player', 40 + k); t.players.push({ boardId: me } as typeof boardPeople[number]); } });
     const full = tbl.find(t => t.day === days[2] && !free(t) && !join.includes(t));
     if (full) seatAt(full.tid, 'wait', 50);
     // Regeln erklären, ohne mitzuspielen: an einem Tisch, der noch jemanden sucht und in keine eigene Partie fällt – steht auch in „Mein Plan“
     const mine = [...OWN.map(([d, c, , , dur]) => [zonedMs(d, c, TZ), zonedMs(d, c, TZ) + dur * 60e3]), ...join.filter(t => !!t).map(t => [t!.start, t!.start + t!.dur * 60e3])];
     const teach = tbl.find(t => t.day === days[2] && t.search && t !== full && !join.includes(t) && !mine.some(([a, b]) => a < t.start + t.dur * 60e3 && b > t.start));
-    if (teach) {
-      add('UPDATE game_tables SET explainer_id = ? WHERE id = ?', me, teach.tid);
-      add("INSERT INTO activity (con_id, table_id, action, person, actor, details, game, at_ms) VALUES (?, ?, 'erklaert', ?, ?, '', ?, ?)", C, teach.tid, DEMO_PLAYER.name, DEMO_PLAYER.name, teach.game, now - 1200e3);
+    for (const t of [azul, teach]) {
+      if (!t) continue;
+      add('UPDATE game_tables SET explainer_id = ? WHERE id = ?', me, t.tid);
+      add("INSERT INTO activity (con_id, table_id, action, person, actor, details, game, at_ms) VALUES (?, ?, 'erklaert', ?, ?, '', ?, ?)", C, t.tid, DEMO_PLAYER.name, DEMO_PLAYER.name, t.game, now - 1200e3);
+      t.search = false;
     }
     // Tisch-Chats an kommenden Partien (heute ab 19 Uhr, morgen, übermorgen): zuerst dort, wo der Demo-Admin mitspielt oder erklärt. Je Tisch ein Gespräch; H = Gastgeber, M = Mitspieler
     const TALK: Record<string, [('H' | 'M'), string][]> = {
@@ -338,8 +343,8 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
       const guest = t.players.find(p => p.boardId !== me); if (!guest) return;
       TALK[kind].forEach(([who, text], j) => add('INSERT INTO table_messages (id, table_id, person_id, text, created_ms) VALUES (?, ?, ?, ?, ?)', id(), t.tid, (who === 'H' ? t.host : guest).boardId, text, now - (ago - j * 7) * 60e3));
     };
-    talk(teach, 'erklaert', 18); join.forEach((t, k) => talk(t, 'dabei', 150 + k * 25));
-    later.filter(t => t.search && t !== teach).slice(0, 3).forEach((t, k) => talk(t, 'sucht', 200 + k * 35));
+    talk(azul, 'erklaert', 30); talk(teach, 'erklaert', 18); join.forEach((t, k) => talk(t, 'dabei', 150 + k * 25));
+    later.filter(t => t.search).slice(0, 3).forEach((t, k) => talk(t, 'sucht', 200 + k * 35));
     later.filter(t => !free(t)).slice(0, 2).forEach((t, k) => talk(t, 'voll', 320 + k * 40));
     // Suche „Runde gesucht“: morgen 13–18 Uhr, Worker Placement, mittel, mit Regelerklärung (passend u. a. die eigene Burgund-Partie ausgenommen)
     add('INSERT INTO runde_gesucht (id, con_id, person_id, from_ms, until_ms, dur_min, kinds, kind_text, level, explain, extra, created_ms) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, 1, 0, ?)',

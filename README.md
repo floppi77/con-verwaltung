@@ -1,5 +1,7 @@
 # Con-Verwaltung
 
+**[Live-Demo ausprobieren](https://con-verwaltung.bgcondemo.workers.dev/c/demo)** – alle Eingaben sind öffentlich. Bitte nur erfundene Daten verwenden.
+
 🇬🇧 **English version: [see below](#english)**
 
 > 📄 **Lizenz:** frei für private, Vereins-, Hobby- und gemeinnützige Nutzung ([PolyForm Noncommercial](LICENSE.md)). **Kommerzielle Nutzung nur mit Lizenz – [kommerzielle Lizenzen sind auf Anfrage verfügbar](#kommerzielle-lizenz): [con@jpfa.eu](mailto:con@jpfa.eu)**
@@ -177,6 +179,8 @@ Kurz: Kein „Open Source“ im strengen Sinn (die Definition verbietet Einschr�
 ---
 
 ## English
+
+**[Try the live demo](https://con-verwaltung.bgcondemo.workers.dev/c/demo)** – everything you enter is public. Please use fictional data only.
 
 > 📄 **Licence:** free for private, club, hobby and non-profit use ([PolyForm Noncommercial](LICENSE.md)). **Commercial use needs a licence – [commercial licences are available on request](#commercial-licence): [con@jpfa.eu](mailto:con@jpfa.eu)**
 
