@@ -800,7 +800,7 @@
   /** Zeile auf der Karte: „Regelerklärer benötigt“ mit Knopf zum Eintragen bzw. „Du erklärst hier die Regeln“ mit Zurückziehen. */
   function rulesBox(t){
     const mine = !t.erklaererFehlt, box = el('div', 'calwarn rulebox' + (mine ? ' mine' : '')), txt = el('span', 't');
-    txt.append(icon('book'), mine ? T('Du erklärst hier die Regeln') : T('Regelerklärer benötigt'));
+    txt.append(icon('book'), mine ? T('Du erklärst hier die Regeln') : T('Kennst du die Regeln?'));
     const b = el('button', null, mine ? T('Zurückziehen') : T('Ich erkläre die Regeln')); b.type = 'button';
     if (!mine) b.setAttribute('aria-label', tf('Bei „{*}“ die Regeln erklären', t.spiel));
     b.addEventListener('click', mine ? () => stopExplaining(t) : () => openExplain(t));
@@ -829,6 +829,8 @@
     else if (m <= 60) top.append(el('span','badge soon',T('Startet bald')));
     if (!closed && !ended && f > 0) top.append(el('span','badge open', f === 1 ? T('1 Platz frei') : tf('{*} Plätze frei', f)));
     // Regelerklärung: gleiches Kennzeichen, egal ob die eröffnende Person erklärt oder sich jemand dafür eingetragen hat
+    // Gesuch: kräftig gefülltes Kennzeichen und goldener Rahmen – „Regeln werden erklärt“ bleibt ruhig
+    if (t.erklaererFehlt && !ended && !conOver) { const b = el('span', 'badge need'); b.append(icon('book'), T('Regelerklärer benötigt')); top.append(b); c.classList.add('seeks'); }
     if (t.erklaert) { const b = el('span', 'badge rules'); b.append(icon('book'), T('Regeln werden erklärt')); top.append(b); }
     if (waitPos && !arch) top.append(el('span','badge wait', tf('Warteliste · Platz {*}', waitPos)));
     if (t.own && !me) top.append(el('span','badge',T('Dein Tisch')));

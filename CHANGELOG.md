@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.79.2 – Dezember 2026
+
+- Pinnwand: „Regelerklärer benötigt“ fällt jetzt auf – mit kräftigem Kennzeichen oben auf der Karte, farbigem Rahmen und gefülltem Knopf „Ich erkläre die Regeln“. „Regeln werden erklärt“ bleibt dezent.
+
 ## 0.79.1 – Dezember 2026
 
 **Demo-Daten zeigen die neuen Funktionen**

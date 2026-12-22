@@ -159,7 +159,9 @@
     .badge.open{background:var(--brand-soft);color:var(--brand-ink)}
     .badge.soon{background:var(--gold-soft);color:var(--gold)}
     .badge.rules{background:var(--brand-soft);color:var(--brand-ink)}
-    .badge.rules .i{width:13px;height:13px}
+    .badge.need{background:#f5b53a;color:#2e2003;font-weight:800}
+    .badge:is(.rules,.need) .i{width:13px;height:13px}
+    .card.seeks{border-color:#e5a01f;box-shadow:0 0 0 1px #e5a01f,var(--shadow)}
     .badge.live{background:var(--live-soft);color:var(--live)}
     .badge.live::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 1.6s ease-in-out infinite}
     @keyframes pulse{50%{opacity:.25}}
@@ -649,6 +651,7 @@
     .rulebox .i{width:16px;height:16px;flex:none}
     .rulebox.mine{background:var(--brand-soft);color:var(--brand-ink)}
     .calwarn button{border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:0 12px;min-height:34px;font-weight:750;font-size:12.5px}
+    .rulebox:not(.mine) button{border-color:transparent;background:#f5b53a;color:#2e2003;min-height:38px;padding:0 14px}
     .nu.soon{border-color:color-mix(in srgb,var(--gold) 60%,var(--border));background:var(--gold-soft)}
     .nu.soon .nu-ic{background:var(--gold);color:#1d1406}
     .nu.soon .nu-k{color:var(--gold)}
