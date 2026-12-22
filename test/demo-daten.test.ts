@@ -1,7 +1,7 @@
 // (eigene Datei: test/demo.test.ts prüft Sperren und Abläufe des Demo-Modus)
 // Demo: Das nächtliche Zurücksetzen läuft als eine Batch – eine falsche Anweisung würde alles zurückrollen.
 // Prüft, dass jede Funktion in der Demo etwas zu zeigen hat.
-import { env } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { demo, demoReset } from '../src/demo/demo';
 import { readState } from '../src/module/protokoll/historie';
@@ -98,4 +98,27 @@ it('Demo nach einem Update: alter Stand der Demo-Daten → der nächste Zeitplan
   await demo.scheduled!({ ...(env as any), DEMO_MODE: '1' });
   const h = Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   if (h >= 4) expect(await n('SELECT COUNT(*) AS n FROM con_kennzahlen')).toBe(0);
+});
+
+it('Demo: Teilnehmende früherer Cons lassen sich einladen – aus allen oder einer bestimmten Con, jede Adresse einmal; Finanzen bleiben getrennt', async () => {
+  await demoReset(env as any);
+  const E = env as any, saved = E.DEMO_MODE; E.DEMO_MODE = '1';
+  const fetchApi = async (path: string, body: unknown, token?: string) => {
+    const r = await (exports as any).default.fetch('https://example.com/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    return { status: r.status, data: await r.json() as any };
+  };
+  try {
+    const token = (await fetchApi('demo/login', {})).data.token, o = (await fetchApi('c/demo/orga/einladungen', undefined, token)).data;
+    // neueste zuerst; ohne die Person aus der laufenden Demo-Con und ohne die Abmeldung
+    expect(o.sources.map((s: any) => [s.slug, s.consented, s.open, s.earlier])).toEqual([['demo-spieletag', 7, 6, true], ['demo-vorjahr', 11, 8, true], ['demo-vor-zwei-jahren', 6, 6, true], ['_einladungsliste', 2, 2, undefined]]);
+    expect(o.last).toBe('demo-spieletag');
+    expect(o.all.open).toBe(17); // 18 Gäste, einer abgemeldet – mehrfach Dabeigewesene zählen einmal
+    // Der Demo-Admin darf einladen; nichts geht wirklich raus, alles landet im Postausgang
+    const q = await fetchApi('c/demo/orga/einladungen', { from: 'demo-vorjahr', subject: 'Einladung: {Con}', message: 'Hallo {Vorname}!' }, token);
+    expect(q.data).toMatchObject({ ok: true, queued: 8 });
+    expect((await fetchApi('c/demo/orga/einladungen', undefined, token)).data.all.open).toBe(9);
+    // frühere Cons: im Archiv, ohne Beträge an den Anmeldungen (Geld steht nur in den Zahlungsunterlagen, sonst zählte es doppelt)
+    expect(await n("SELECT COUNT(*) AS n FROM cons WHERE status = 'archived'")).toBe(3);
+    expect(await n("SELECT COUNT(*) AS n FROM registrations g JOIN cons c ON c.id = g.con_id WHERE c.status = 'archived' AND (g.amount != 0 OR g.paid_ms IS NOT NULL OR g.status != 'purged')")).toBe(0);
+  } finally { E.DEMO_MODE = saved; }
 });

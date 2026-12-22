@@ -37,6 +37,8 @@ export interface RegSettings {
    *  Aus: Feld fehlt, nichts wird gespeichert (Datensparsamkeit, z. B. wenn nie Fremde zusammen in ein Zimmer kommen). */
   askGender: boolean; askSmoker: boolean;
   infoText: string; privacyText: string; paymentText: string; refPrefix: string;
+  /** Verwendungszweck mit dem Namen der anmeldenden Person („VPS27-0042 Anna Beispiel“), sonst nur die Nummer */
+  refName: boolean;
   /** rein private Veranstaltung: kein Datenschutzhinweis auf der Anmeldeseite, keine Bestätigung */
   privacyOff?: boolean;
   /** Monat der letzten Änderung am Datenschutztext (JJJJ-MM) – für {Stand} */
@@ -80,7 +82,7 @@ export function remindList(v: unknown): number[] {
 export type RegAccess = 'all' | 'invite' | 'phase';
 export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
   enabled: false, opensAt: '', closesAt: '', editUntil: '', maxDayGuests: null, maxWaitlist: null, roomChoice: true, priceByType: true, genderDiverse: false, roommateWish: true, askGender: true, askSmoker: true,
-  infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(),
+  infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(), refName: false,
   dayGuests: true, overnight: true, minors: true,
   meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
   prices: { dayGuest: 0, dayGuestMeals: 0, night: 0, nightMeals: 0 },
@@ -117,7 +119,7 @@ const ACCESS_TXT: Record<string, string> = { all: 'Alle', invite: 'Nur mit Einla
 export const REG_LABELS: Record<string, string> = {
   enabled: 'Anmeldung ist offen', opensAt: 'Offen ab', closesAt: 'Anmeldeschluss', editUntil: 'Ändern und Stornieren bis',
   maxDayGuests: 'Tagesgäste pro Tag', maxWaitlist: 'Warteliste höchstens', roomChoice: 'Zimmerart bei der Anmeldung wählen', priceByType: 'Preis je Zimmerart',
-  genderDiverse: 'Geschlecht „divers“', roommateWish: 'Wunsch-Zimmerpartner', askGender: 'Geschlecht abfragen', askSmoker: 'Rauchen abfragen', privacyOff: 'Kein Datenschutzhinweis (private Veranstaltung)', infoText: 'Infotext', privacyText: 'Datenschutzhinweis', paymentText: 'Zahlungsinfo', refPrefix: 'Kürzel Verwendungszweck',
+  genderDiverse: 'Geschlecht „divers“', roommateWish: 'Wunsch-Zimmerpartner', askGender: 'Geschlecht abfragen', askSmoker: 'Rauchen abfragen', privacyOff: 'Kein Datenschutzhinweis (private Veranstaltung)', infoText: 'Infotext', privacyText: 'Datenschutzhinweis', paymentText: 'Zahlungsinfo', refPrefix: 'Kürzel Verwendungszweck', refName: 'Name im Verwendungszweck',
   dayGuests: 'Tagesgäste', overnight: 'Übernachtung', minors: '„Unter 18“ abfragen', 'meals.offered': 'Verpflegung angeboten', 'meals.overnight': 'Verpflegung bei Übernachtung',
   'meals.dayGuests': 'Verpflegung für Tagesgäste', 'meals.veg': 'Vegetarisch', 'meals.vegan': 'Vegan', 'prices.dayGuest': 'Preis Tagesgast|€', 'prices.dayGuestMeals': 'Preis Tagesgast mit Verpflegung|€',
   'prices.night': 'Preis pro Nacht|€', 'prices.nightMeals': 'Preis pro Nacht mit Verpflegung|€', tariffs: 'Tarife', admission: 'Plätze vergibt die Orga',
@@ -188,6 +190,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     privacyText: multiline(b.privacyText, 12000), // ganze Datenschutzerklärung passt hinein (Vorlage: docs/Datenschutz-Vorlage.md)
     paymentText: multiline(b.paymentText, 1000),
     refPrefix: String(b.refPrefix ?? old.refPrefix).trim().toUpperCase(),
+    refName: b.refName === undefined ? old.refName === true : b.refName === true,
     dayGuests: b.dayGuests !== false,
     overnight: b.overnight !== false,
     minors: b.minors !== false,
@@ -216,7 +219,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
   if (!s.dayGuests && !s.overnight) fail(400, 'Bitte Tagesgäste, Übernachtung oder beides anbieten.');
   const tz = con.time_zone;
   if (s.opensAt && s.closesAt && stampMs(s.closesAt, tz) <= stampMs(s.opensAt, tz)) fail(400, 'Der Anmeldeschluss muss nach dem Beginn der Anmeldung liegen.');
-  if (s.freeCancelUntil) {
+  if (s.freeCancelUntil && old.payment !== false) { // ohne „Preise & Zahlung“ gibt es das Feld nicht
     // Nach „Ändern und Stornieren bis“ storniert niemand mehr selbst – eine spätere Frist wäre irreführend
     const edit = s.editUntil || s.closesAt;
     if (edit && stampMs(s.freeCancelUntil, tz) > stampMs(edit, tz)) fail(400, '„Kostenlos stornieren bis“ darf nicht nach „Ändern und Stornieren bis“ liegen' + (s.editUntil ? '' : ' (leer = Anmeldeschluss)') + '.');
@@ -329,7 +332,7 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
   const r = range(con), days = r.days.map(d => d.date);
   return json({
     stamp: await regStamp(env, con.id), // Stand der Einstellungen: beim Speichern mitschicken (veraltete Seiten abweisen)
-    con: { name: con.name, slug: con.slug, logoUrl: settingsOf(con).logoUrl },
+    con: { name: con.name, slug: con.slug, logoUrl: settingsOf(con).logoUrl, begin: con.first_day + ' ' + (con.start_time || '00:00') },
     // Hinweise nach den wirksamen Einstellungen: Modul „Übernachtung & Zimmer“ aus → keine Zimmerwarnung, „Preise & Zahlung“ aus → keine Preiswarnung
     settings, lodgingTypes: types, warnings: regWarnings(await loadRegSettings(env, con), types),
     days, nights: days.slice(0, -1), timeZone: con.time_zone,

@@ -32,7 +32,7 @@ export const VARS: VarDef[] = [
   { key: 'Nachname', label: 'Nachname der Person', person: true, kinds: MAILS },
   { key: 'Name', label: 'Vor- und Nachname', person: true, kinds: MAILS },
   { key: 'Nummer', label: 'Anmeldenummer (Verwendungszweck)', person: true, kinds: REG },
-  { key: 'Verwendungszweck', label: 'Verwendungszweck der Überweisung (Anmeldenummer mit Kürzel)', person: true, kinds: ['rundmail', 'zusage', 'seite'] },
+  { key: 'Verwendungszweck', label: 'Verwendungszweck der Überweisung (Anmeldenummer mit Kürzel, auf Wunsch mit Name)', person: true, kinds: ['rundmail', 'zusage', 'seite'] },
   { key: 'Betrag', label: 'Betrag der Anmeldung', person: true, kinds: ['rundmail', 'zusage'] },
   { key: 'Zahlung', label: 'Betrag, Verwendungszweck und Text zur Zahlung – bei Helfern und kostenlosen Anmeldungen „nichts zu überweisen“', person: true, kinds: ['rundmail', 'zusage'] },
   { key: 'Con', label: 'Name der Con', kinds: ALL },
@@ -174,13 +174,13 @@ export const conVals = async (env: Env, con: ConRow, s: RegSettings, origin: str
   return { ...conValues(con, s, origin, types, lang), 'Löschung Konten': accountPurgeText(years, lang), ...privacy };
 };
 /** Die Referenz nur im Zahlungstext der konkreten Anmeldung einsetzen, nie in öffentlichen Texten. */
-export function paymentInfo(s: RegSettings, v: Record<string, string>, number: number) {
-  return fillText(s.paymentText || '', { ...v, Verwendungszweck: refNo(s, number) });
+export function paymentInfo(s: RegSettings, v: Record<string, string>, number: number, name = '') {
+  return fillText(s.paymentText || '', { ...v, Verwendungszweck: payRef(s, number, name) });
 }
 /** Anmeldungs-Einstellungen mit ersetzten Platzhaltern in Infotext, Datenschutz und Zahlungsinfo – für alles, was Teilnehmende sehen. */
-export async function withTexts(env: Env, con: ConRow, s: RegSettings, origin: string, number?: number): Promise<RegSettings> {
+export async function withTexts(env: Env, con: ConRow, s: RegSettings, origin: string, number?: number, name = ''): Promise<RegSettings> {
   const v = await conVals(env, con, s, origin);
-  return { ...s, infoText: fillText(s.infoText || '', v), privacyText: fillText(s.privacyText || '', v), paymentText: number === undefined ? fillText(s.paymentText || '', v) : paymentInfo(s, v, number) };
+  return { ...s, infoText: fillText(s.infoText || '', v), privacyText: fillText(s.privacyText || '', v), paymentText: number === undefined ? fillText(s.paymentText || '', v) : paymentInfo(s, v, number, name) };
 }
 /** Platzhalter in den Texten der Anmeldung prüfen (beim Speichern): unbekannte → Fehler. */
 export function checkPageTexts(texts: { label: string; text: string }[]) {
@@ -190,17 +190,20 @@ export function checkPageTexts(texts: { label: string; text: string }[]) {
     if (!v || !allowed(v)) fail(400, t.label + ': unbekannter Platzhalter {' + k + '}. Möglich sind: ' + VARS.filter(allowed).map(x => '{' + x.key + '}').join(', ') + '.');
   }
 }
-export type PersonVals = { Vorname?: string; Nachname?: string; Nummer?: string; Betrag?: string; Zahlung?: string };
+export type PersonVals = { Vorname?: string; Nachname?: string; Nummer?: string; Zweck?: string; Betrag?: string; Zahlung?: string };
 export const personValues = (p: PersonVals): Record<string, string> => ({
   'Vorname': p.Vorname || '', 'Nachname': p.Nachname || '', 'Name': [p.Vorname, p.Nachname].filter(Boolean).join(' '), 'Nummer': p.Nummer || '', 'Betrag': p.Betrag || '',
-  'Verwendungszweck': p.Nummer || '',
+  'Verwendungszweck': p.Zweck || p.Nummer || '',
   ...(p.Zahlung !== undefined ? { 'Zahlung': p.Zahlung } : {}),
 });
 /** Anmeldenummer, wie sie im Verwendungszweck steht (z. B. SC-0042). */
 export const refNo = (s: { refPrefix: string }, n: number) => (s.refPrefix ? s.refPrefix + '-' : '') + String(n).padStart(4, '0');
+/** Verwendungszweck der Überweisung: Anmeldenummer, auf Wunsch (Name im Verwendungszweck) mit dem Namen der anmeldenden Person. */
+export const payRef = (s: { refPrefix: string; refName?: boolean }, n: number, name = '') => refNo(s, n) + (s.refName === true && name.trim() ? ' ' + name.trim() : '');
 /** Beispielperson für Vorschau, Probe und die Platzhalter-Knöpfe: Anna Beispiel, Nummer 42, 42 €. */
-export const samplePerson = (s: RegSettings, L: Lang = 'de') => personValues({ Vorname: 'Anna', Nachname: L === 'en' ? 'Example' : 'Beispiel', Nummer: refNo(s, 42), Betrag: euroL(4200, L),
-  Zahlung: paymentBlock({ amount: 4200, amount_override: null, paid_ms: null }, refNo(s, 42), s, c => euroL(c, L), L) });
+export const sampleName = (L: Lang = 'de') => 'Anna ' + (L === 'en' ? 'Example' : 'Beispiel');
+export const samplePerson = (s: RegSettings, L: Lang = 'de') => personValues({ Vorname: 'Anna', Nachname: L === 'en' ? 'Example' : 'Beispiel', Nummer: refNo(s, 42), Zweck: payRef(s, 42, sampleName(L)), Betrag: euroL(4200, L),
+  Zahlung: paymentBlock({ amount: 4200, amount_override: null, paid_ms: null }, payRef(s, 42, sampleName(L)), s, c => euroL(c, L), L) });
 /** {Zahlung}: was zu überweisen ist – oder, bei Helfern / kostenlos / schon bezahlt, dass nichts zu tun ist. */
 export function paymentBlock(r: { amount: number; amount_override: number | null; paid_ms: number | null; paid_amount?: number | null; helper?: number }, ref: string, s: RegSettings, euro: (c: number) => string, L: Lang = 'de'): string {
   // Modul „Preise & Zahlung“ aus: kostenlos – auch für Anmeldungen, die noch aus der Zeit mit Preisen einen Betrag haben
@@ -283,10 +286,17 @@ export async function pageTextPreview(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req);
   const t = { infoText: multiline(b.infoText, 5000), privacyText: multiline(b.privacyText, 12000), paymentText: multiline(b.paymentText, 1000) };
   checkPageTexts([{ label: 'Infotext', text: t.infoText }, { label: 'Datenschutz', text: t.privacyText }, { label: 'Zahlungsinfo', text: t.paymentText }]);
-  const s = await loadRegSettings(env, con), v = await conVals(env, con, s, new URL(req.url).origin);
+  const saved = await loadRegSettings(env, con), origin = new URL(req.url).origin, v = await conVals(env, con, saved, origin), L = await defaultLang(env);
+  // Kürzel und „Name im Verwendungszweck“ aus dem Entwurf, damit die Vorschau auch Ungespeichertes zeigt
+  const s = { ...saved, paymentText: t.paymentText, ...(b.refPrefix === undefined ? {} : { refPrefix: String(b.refPrefix).trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10) }), ...(b.refName === undefined ? {} : { refName: b.refName === true }) };
+  const pay = paymentInfo(s, v, 42, sampleName(L));
+  // die ganze Zusage-Mail mit einer Beispielperson: Anrede, Zusage, Zahlung und der Hinweis mit dem persönlichen Link
+  const vals = { ...v, ...samplePerson({ ...s, paymentText: plain(pay) }, L) };
+  const mail = !b.mailBody ? null : { subject: fillSubject(line(b.mailSubject, 120, 'einen Betreff', false), vals),
+    text: fillText(multiline(b.mailBody, 8000), vals) + '\n\n—\n' + tf('Deine Anmeldung ansehen, ändern oder stornieren:', L) + '\n' + origin + '/c/' + con.slug + '/anmeldung#t=…\n' + tf('Diesen Link bitte nicht weitergeben.', L) };
   const empty = [...new Set(Object.values(t).flatMap(tokens).map(k => BY.get(norm(k))!).filter(x => !x.person && !x.optional && !v[x.key]).map(x => '{' + x.key + '} ist leer: ' + (x.hint || 'kein Wert eingetragen.')))];
-  return json({ infoText: fillText(t.infoText, v), privacyText: fillText(t.privacyText, v), paymentText: paymentInfo({ ...s, paymentText: t.paymentText }, v, 42),
-    exampleRef: usesPerson([t.paymentText], ['Verwendungszweck']), ref: refNo(s, 42), privacyOff: s.privacyOff === true, empty });
+  return json({ infoText: fillText(t.infoText, v), privacyText: fillText(t.privacyText, v), paymentText: pay, mail,
+    exampleRef: usesPerson([t.paymentText], ['Verwendungszweck']), ref: payRef(s, 42, sampleName(L)), privacyOff: s.privacyOff === true, empty });
 }
 
 /* ---------- Textbausteine (für die ganze Instanz, damit sie bei der nächsten Con wieder da sind) ---------- */
@@ -300,7 +310,7 @@ export async function templatesOverview(req: Request, env: Env, con: ConRow) {
   const who = await requireOrga(req, env, con);
   const origin = new URL(req.url).origin, s = await loadRegSettings(env, con);
   const [vals, templates] = await Promise.all([conVals(env, con, s, origin), listTemplates(env)]);
-  vals.Zahlungsinfo = plain(paymentInfo(s, vals, 42));
+  vals.Zahlungsinfo = plain(paymentInfo(s, vals, 42, sampleName()));
   const person = samplePerson({ ...s, paymentText: vals.Zahlungsinfo });
   // value: was eingesetzt würde (persönliche Platzhalter mit der Beispielperson) – für die Vorschau beim Antippen eines Platzhalters
   // „Preise & Zahlung“ aus: keine Platzhalter für Preise, Zahlungstext und Stornoregel zur Auswahl

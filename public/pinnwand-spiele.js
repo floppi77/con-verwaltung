@@ -5,7 +5,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('spiele', ctx => {
-  const { $, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimMsg, nameKey, gameKey, norm, withNick, fmtWhen, pluralT: plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, whereEl, noTr, focusTable, openNew, renderMsgHint, keepFocus, T, tf } = ctx;
+  const { $, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, nameKey, gameKey, norm, withNick, fmtWhen, pluralT: plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, whereEl, noTr, focusTable, openNew, renderMsgHint, keepFocus, T, tf } = ctx;
   // Umgestellt (Weg 1): Text der App geht durch T()/tf(), Spielnamen, Namen und Nachrichten werden nie übersetzt. Was hier entsteht, trägt translate="no".
   const el = (tag, cls, txt) => noTr(ctx.el(tag, cls, txt)), btn = (label, cls, onClick, ic) => noTr(ctx.btn(label, cls, onClick, ic));
   /* ---------- Mitgebrachte Spiele ---------- */
@@ -72,7 +72,7 @@ PinnwandModul.registrieren('spiele', ctx => {
         const name = await getName();
         await backend.addItem(name, {title: title.value.trim(), price: price.value.trim(), condition: cond.value, note: note.value.trim()});
         toast(tf('„{*}“ steht im Flohmarkt', title.value.trim())); renderMarketAdd(); await loadMarket();
-      } catch (e) { gErr(claimMsg(e)); }
+      } catch (e) { claimErr($('games-error'), e, add); }
       finally { add.disabled = false; }
     }, 'plus');
     const row = el('div', 'gm-tools'); row.append(price, cond);
@@ -128,7 +128,7 @@ PinnwandModul.registrieren('spiele', ctx => {
             if (me && me.id === i.seller.id) throw new Error(T('Das ist dein eigenes Angebot.'));
             await backend.sendMarketMessage(i.id, me.id, ta.value.trim());
             mkCompose = ''; toast(tf('Nachricht an {*} gesendet', i.seller.name)); setGTab('inbox');
-          } catch (e) { gErr(claimMsg(e)); }
+          } catch (e) { claimErr($('games-error'), e, send); }
           finally { send.disabled = false; }
         }, 'chat');
         c.append(ta, send); it.append(c); setTimeout(() => ta.focus(), 0);
@@ -264,7 +264,7 @@ PinnwandModul.registrieren('spiele', ctx => {
         await backend.addGame(name, title.value.trim(), lend.checked, note.value.trim());
         toast(tf('„{*}“ eingetragen', title.value.trim()));
         gmAddOpen = false; renderGameAdd(); await loadGames();
-      } catch (e) { gErr(claimMsg(e)); }
+      } catch (e) { claimErr($('games-error'), e, add); }
       finally { add.disabled = false; }
     }, 'plus');
     const row = el('div', 'row2'); row.append(title, add);
@@ -374,7 +374,7 @@ PinnwandModul.registrieren('spiele', ctx => {
               const name = await getName(), me = backend.myPeople().find(p => nameKey(p.name) === nameKey(name));
               await backend.sendDm(me.id, g.personId, ta.value.trim(), 'Spiel: ' + g.title); // i18n-ok: Thema der Nachricht, wird so gespeichert
               gmMsg = ''; toast(tf('Nachricht an {*} gesendet', g.name)); setGTab('inbox');
-            } catch (e) { gErr(claimMsg(e)); }
+            } catch (e) { claimErr($('games-error'), e, send); }
             finally { send.disabled = false; }
           }, 'chat');
           c.append(ta, send); ow.append(c); setTimeout(() => ta.focus(), 0);
@@ -446,7 +446,7 @@ PinnwandModul.registrieren('spiele', ctx => {
         const me = mine.length > 1 && myInt && myInt.name ? mine.find(p => p.name === myInt.name) || mine[0] : mine[0];
         if (!(await confirmDialog(tf('„{*}“ mitbringen?', w.title), tf('{*} steht dann bei den mitgebrachten Spielen. Alle, die es sich gewünscht haben, bekommen Bescheid.', me.name), T('Bring ich mit')))) return;
         try { await backend.addGame(me.name, w.title, false, ''); toast(tf('Danke! „{*}“ steht jetzt bei den mitgebrachten Spielen.', w.title)); await loadGames(); }
-        catch (e) { gErr(claimMsg(e)); }
+        catch (e) { claimErr($('games-error'), e); }
       }, 'plus'));
       if (w.mine || ctx.adminKey) acts.append(btn(T('Entfernen'), 'btn-ghost btn-sm', async () => {
         if (!(await confirmDialog(tf('Wunsch „{*}“ entfernen?', w.title), T('Der Wunsch und die Stimmen dazu verschwinden.'), T('Entfernen'), true))) return;
@@ -476,7 +476,7 @@ PinnwandModul.registrieren('spiele', ctx => {
         const name = await getName(), mePerson = backend.myPeople().find(p => nameKey(p.name) === nameKey(name));
         await backend.sendDm(mePerson.id, t.hostId, ta.value.trim(), 'Tisch: ' + t.spiel + ' (' + SHORT[t.tag] + ' ' + t.uhrzeit + ')'); // i18n-ok: Thema der Nachricht, wird so gespeichert
         toast(tf('Nachricht an {*} gesendet', t.ersteller)); hostBox = null; await loadInbox();
-      } catch (e) { gErr(claimMsg(e)); }
+      } catch (e) { claimErr($('games-error'), e, send); }
       finally { send.disabled = false; }
     }, 'chat');
     const wrap = el('div', 'mk-compose'); wrap.append(ta, send); c.append(wrap);

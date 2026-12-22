@@ -108,7 +108,7 @@ def build():
                 'die <b>Spieltisch-Pinnwand</b> (Tische eröffnen, mitspielen, Mitteilungen, Essensabfragen, Spiele und Flohmarkt) und alles, '
                 'was die Orga dafür braucht. Du musst nichts installieren – alles läuft im Browser, am PC genauso wie am Handy. '
                 'Diese Anleitung erklärt, wo du was findest und wie eine Con typischerweise abläuft. Oben lässt sich die Oberfläche mit dem Sprachknopf '
-                'zwischen Deutsch und Englisch umschalten; als Admin stellst du unter <b>Einstellungen › System › Sprache</b> die Sprache für alle ein.', 10)
+                'zwischen Deutsch und Englisch umschalten; als Admin stellst du unter <b>Einstellungen › Auftritt › Sprache</b> die Sprache für alle ein.', 10)
 
     y = heading(y, 'Drei Teile, die du kennen solltest')
     y = table(y, [
@@ -142,7 +142,7 @@ def build():
              'Der Haupt-Admin schickt dir einen <b>Einladungslink</b> (gilt 7 Tage, nur einmal). Öffnen, einen <b>Benutzernamen</b> '
              '(3–32 Zeichen, ohne Leerzeichen) und ein <b>Passwort</b> (mindestens 10 Zeichen) festlegen. Fertig – du bist angemeldet.')
     y = step(y, 2, 'Zwei-Faktor-Anmeldung einrichten (dringend empfohlen)',
-             'Auf der Startseite unter <b>Einstellungen › System › Dein Admin-Zugang › „Zwei-Faktor-Anmeldung einrichten“</b>: QR-Code mit einer Authenticator-App '
+             'Auf der Startseite unter <b>Einstellungen › Zugang &amp; Konten › Dein Admin-Zugang › „Zwei-Faktor-Anmeldung einrichten“</b>: QR-Code mit einer Authenticator-App '
              'scannen (z. B. Google Authenticator, Microsoft Authenticator, 2FAS, Aegis), Code eingeben. Den <b>Wiederherstellungscode</b> '
              'ausdrucken und sicher weglegen – damit kommst du rein, falls das Handy weg ist.')
     y = step(y, 3, 'Anmelden – später und auf anderen Geräten',
@@ -182,7 +182,7 @@ def build():
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> („Tische eröffnen ab“, Mitspielen nur während der Con, Felder, Räume) · <b>Schnellauswahl</b> · <b>Personen &amp; PINs</b> (Namensregel, wer darf auf die Pinnwand, '
                         'Person anlegen) · <b>Mitteilungen</b> · <b>Programm</b> · <b>Aushang &amp; Orga-Hinweise</b> · <b>Spiele &amp; Flohmarkt</b> (Einträge ansehen, ändern, entfernen).'),
         ('Admin', '<b>Orga-Links</b> · <b>Daten nach der Con</b> · <b>Protokoll</b> (wer hat wann was geändert) · <b>Bug melden / Wunsch</b>. '
-                    'Startseite › <b>Einstellungen › System</b>: Leistung (Turbo, standardmäßig aus), E-Mail-Versand, Sprache, Admin-Zugang, Admins (mit „zuletzt aktiv“) und Protokoll.'),
+                    'Für alle Cons: Startseite › <b>Einstellungen</b> mit den Gruppen <b>Auftritt</b>, <b>Zugang &amp; Konten</b>, <b>Finanzen &amp; Zahlen</b> und <b>System</b> (E-Mail-Versand, Leistung, Archiv, Protokoll).'),
     ])
     y = box(y, 'Speichern nicht vergessen',
             'Bei Formularen (z. B. Zeitraum, Anmeldung, Texte) erscheint unten eine Leiste mit <b>„Speichern“</b> und <b>„Verwerfen“</b>. '
@@ -209,11 +209,11 @@ def build():
         'aus = nur „Übernachtung“ und Wunsch-Zimmerpartner, ein Preis pro Nacht, die Zimmer ordnest du zu. Wunsch-Zimmerpartner, Geschlecht und Rauchen kann ein Admin abschalten.',
         '<b>Anmeldung</b>: <b>Tagesgäste pro Tag</b> (getrennt von der Übernachtung), <b>„Plätze vergibt die Orga“</b> (Standard) – oder aus: dann automatisch '
         'angemeldet, solange Plätze laut Belegung bzw. Tagesplätze frei sind, danach <b>Warteliste</b> bis zur eingestellten Zahl (0 = keine); ist auch sie voll, '
-        'zeigt die Anmeldeseite „ausgebucht“. <b>Verpflegung &amp; Preise</b>: alle Preise – Übernachtung je Zimmerart oder einer für alle; Verpflegung „immer dabei“ = ein Preis inkl., „wählbar“ = ohne und mit, „keine“ = ohne (für Übernachtung und Tagesgäste getrennt), dazu frei benannte <b>Tarife</b> (z. B. „Vereinsmitglied“ −5 € pro Nacht, „Kind“ −50 %). Dazu das Kürzel für den Verwendungszweck.',
+        'zeigt die Anmeldeseite „ausgebucht“. Vergibt die Orga die Plätze, ist die Zahl ein Richtwert mit Warnung. <b>Verpflegung &amp; Preise</b>: alle Preise – Übernachtung je Zimmerart oder einer für alle; Verpflegung „immer dabei“ = ein Preis inkl., „wählbar“ = ohne und mit, „keine“ = ohne (für Übernachtung und Tagesgäste getrennt), dazu frei benannte <b>Tarife</b> (z. B. „Vereinsmitglied“ −5 € pro Nacht, „Kind“ −50 %). Dazu das Kürzel für den Verwendungszweck, auf Wunsch mit <b>Name</b> („VPS27-0042 Anna Fliege“).',
         '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md, englisch Privacy-Template.md). '
         '<b>„Datenschutz-Vorlage einfügen“</b> setzt die Vorlage ins Feld; die offenen [Stellen] sind farbig hinterlegt, „Zur nächsten offenen Stelle“ springt hin. Danach alles in [eckigen Klammern] ausfüllen oder streichen; vieles (Abfragen, Tarife, Mail-Anbieter, Fristen) setzt die App über Platzhalter aus den Einstellungen ein. Die Vorlage ist nur ein Vorschlag, keine Rechtsberatung. '
         'Platzhalter wie <b>{Con}</b>, <b>{Startdatum}</b>, <b>{Enddatum}</b>, <b>{Preise}</b> oder <b>{Löschung Anmeldedaten}</b> setzt die App beim Anzeigen ein. So passen die Texte auch nach „Neue Con aus Vorlage“. '
-        'Zu sehen sind zuerst die häufigsten, <b>„Alle …“</b> zeigt den Rest. Antippen zeigt, was eingesetzt wird, in welches Feld und an welche Stelle; <b>„übernehmen“</b> fügt ihn ein (oder „direkt einfügen“ ankreuzen), und <b>„Vorschau“</b> zeigt die Texte so, wie Teilnehmende sie sehen.',
+        'Zu sehen sind zuerst die häufigsten, <b>„Alle …“</b> zeigt den Rest. Antippen zeigt, was eingesetzt wird, in welches Feld und an welche Stelle; <b>„übernehmen“</b> fügt ihn ein (oder „direkt einfügen“ ankreuzen), und <b>„Vorschau“</b> zeigt die Texte so, wie Teilnehmende sie sehen – unter „In E-Mails“ auch die ganze Zusage-Mail.',
         '<b>„Wer darf sich anmelden?“</b>: <b>Alle</b> (wer die Adresse kennt), <b>Nur mit Einladung</b> oder <b>Erst Einladung, dann alle</b> – ab „Für alle offen ab“ '
         'öffnet sich die Anmeldung von selbst für die restlichen Plätze; vorher bekommen Eingeladene ohne Anmeldung eine <b>Erinnerung</b> (eine oder mehrere: 1 Woche, 3 Tage, 2 Tage, 1 Tag). Ohne Einladungslink sieht man nur einen Hinweis (mit „Einladung verloren?“); '
         'eine Einladung gilt für eine Anmeldung. Die Orga kann immer selbst eintragen.',
@@ -230,7 +230,7 @@ def build():
     y = step(y, 2, 'Zusage oder Warteliste',
              'Links anhaken, wer kommen kann, dann unten <b>„Zusage“</b>; wer nicht mehr passt: <b>„Warteliste“</b>. Es öffnet sich ein Fenster mit dem Mailtext. '
              'Die Texte sind vorausgefüllt und lassen sich als <b>Textbaustein</b> speichern. <b>{Zahlung}</b> setzt Betrag, Verwendungszweck '
-             'und Zahlungstext ein. Helfer bekommen „nichts zu überweisen“.')
+             'und Zahlungstext ein. Helfer bekommen „nichts zu überweisen“. Stehen mehr Personen auf der Warteliste als eingestellt, warnt das Fenster; weitermachen geht trotzdem.')
     y = step(y, 3, 'Bezahlt',
              'Ist das Geld da: bei der Anmeldung <b>„Bezahlt“</b> einschalten. Dann geht automatisch die <b>Zahlungsbestätigung mit dem '
              'Pinnwand-Zugang</b> raus (Benutzername + Link zum Passwort-Festlegen).')
@@ -244,6 +244,7 @@ def build():
         'fehlt ein Wert, geht nichts raus und du bekommst eine Meldung. <b>„Mailvorschau ansehen“</b> zeigt die Mail vorher mit einer Beispielperson.',
         '<b>Anmeldung ändern</b> (nur Admins), z. B. eine Nacht weniger: Anmeldung öffnen, <b>„Bearbeiten“</b>, Nacht abwählen, <b>„Speichern und Hinweis schreiben“</b>. Der Betrag wird neu berechnet, die Mail mit „vorher / jetzt“ liegt bereit – prüfen und abschicken.',
         'Absage: <b>„Stornieren“</b> (Zimmer werden frei). Nachrücken von der Warteliste: anhaken und Zusage schicken, oder <b>„Nachrücken lassen“</b>.',
+        '<b>Reihenfolge der Warteliste</b>: nach dem Zeitpunkt der Anmeldung. Admins sortieren im Filter „Warteliste“ um: am Griff (sechs Punkte) ziehen oder Griff antippen und Pfeiltasten. <b>„Nach Anmeldezeitpunkt sortieren“</b> stellt die alte Reihenfolge wieder her.',
     ])
     y = sub(y, 'Kurz vor der Con')
     y = bullets(y, [

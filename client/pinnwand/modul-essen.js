@@ -2,7 +2,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('essen', ctx => {
-  const { icon, toast, personPicker, claimMsg, nameKey, withNick, whenTxt, DAYS, SHORT, backend, render, noTr, T, tf } = ctx;
+  const { icon, toast, personPicker, claimErr, nameKey, withNick, whenTxt, DAYS, SHORT, backend, render, noTr, T, tf } = ctx;
   // Umgestellt (Weg 1): Text der App geht durch T()/tf(), Namen und Texte der Orga werden nie übersetzt. Was hier entsteht, trägt translate="no".
   const el = (tag, cls, txt) => noTr(ctx.el(tag, cls, txt)), btn = (label, cls, onClick, ic) => noTr(ctx.btn(label, cls, onClick, ic));
   /* ---------- Essensabfragen ---------- */
@@ -100,7 +100,7 @@ PinnwandModul.registrieren('essen', ctx => {
         await backend.answerMeal(p.id, who, {slots, diet: d, note: note.value.trim(), cook, order});
         mealMine[p.id] = {slots}; mealOpen = ''; draft = null; backend.markMealAnswered(p.id, true);
         toast(slots.length ? T('Eingetragen – danke! Ändern kannst du es unter „Infos“ › „Mein Essen“.') : T('Gespeichert: Du isst nicht mit.'), false, 5000); ctx.forceRefresh();
-      } catch (e) { err.textContent = T(claimMsg(e)); } finally { save.disabled = false; }
+      } catch (e) { claimErr(err, e, save); } finally { save.disabled = false; }
     }, 'check');
     // Bei nur einer Mahlzeit: wieder austragen per eigenem Knopf
     const nope = btn(T('Ich esse doch nicht mit'), 'btn-ghost btn-sm', async () => {
@@ -110,7 +110,7 @@ PinnwandModul.registrieren('essen', ctx => {
         await backend.answerMeal(p.id, who, {slots: [], diet: d, note: note.value.trim()});
         mealMine[p.id] = {slots: []}; mealOpen = ''; draft = null; backend.markMealAnswered(p.id, true);
         toast(T('Ausgetragen: Du isst nicht mit.'), false, 4000); ctx.forceRefresh();
-      } catch (e) { err.textContent = T(claimMsg(e)); } finally { nope.disabled = false; }
+      } catch (e) { claimErr(err, e, nope); } finally { nope.disabled = false; }
     });
     nope.hidden = true;
     if (single && !boxes[0].disabled) save.lastChild.textContent = T('Ich esse mit');

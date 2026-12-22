@@ -108,7 +108,7 @@ def build():
                 'the <b>game table board</b> (open tables, join in, announcements, meal polls, games and flea market) and everything '
                 'the organisers need for it. You don\'t need to install anything – it all runs in the browser, on a PC just as on a phone. '
                 'This guide explains where to find what and how a con typically runs. The interface can be switched between German and English '
-                'with the language button at the top; as an admin you set the language for everyone under <b>Settings › System › Language</b>.', 10)
+                'with the language button at the top; as an admin you set the language for everyone under <b>Settings › Appearance › Language</b>.', 10)
 
     y = heading(y, 'Three parts you should know')
     y = table(y, [
@@ -142,7 +142,7 @@ def build():
              'The main admin sends you an <b>invitation link</b> (valid for 7 days, once only). Open it, choose a <b>username</b> '
              '(3–32 characters, no spaces) and a <b>password</b> (at least 10 characters). Done – you are signed in.')
     y = step(y, 2, 'Set up two-factor sign-in (strongly recommended)',
-             'On the start page under <b>Settings › System › Your admin access › “Set up two-factor sign-in”</b>: scan the QR code with an authenticator app '
+             'On the start page under <b>Settings › Access &amp; accounts › Your admin access › “Set up two-factor sign-in”</b>: scan the QR code with an authenticator app '
              '(e.g. Google Authenticator, Microsoft Authenticator, 2FAS, Aegis) and enter the code. Print the <b>recovery code</b> '
              'and keep it safe – it gets you in if your phone is gone.')
     y = step(y, 3, 'Signing in – later and on other devices',
@@ -182,7 +182,7 @@ def build():
         ('Board', '<b>Game rooms &amp; tables</b> (“Open tables from”, join only during the con, fields, rooms) · <b>Quick picks</b> · <b>People &amp; PINs</b> (name rule, who may use the board, '
                   'create person) · <b>Announcements</b> · <b>Programme</b> · <b>Notice &amp; organiser notes</b> · <b>Games &amp; flea market</b> (view, change, remove entries).'),
         ('Admin', '<b>Organiser links</b> · <b>Data after the con</b> · <b>Log</b> (who changed what and when) · <b>Report a bug / wish</b>. '
-                  'Start page › <b>Settings › System</b>: Performance (turbo, off by default), email sending, language, admin access, admins (with “last active”) and log.'),
+                  'For all cons: start page › <b>Settings</b> with the groups <b>Appearance</b>, <b>Access &amp; accounts</b>, <b>Finances &amp; figures</b> and <b>System</b> (email sending, performance, archive, log).'),
     ])
     y = box(y, 'Don\'t forget to save',
             'In forms (e.g. period, registration, texts) a bar with <b>“Save”</b> and <b>“Discard”</b> appears at the bottom. '
@@ -209,11 +209,11 @@ def build():
         'off = only “overnight stay” and preferred roommate, one price per night, you assign the rooms. An admin can switch off preferred roommate, gender and smoking.',
         '<b>Registration</b>: <b>day guests per day</b> (separate from overnight stays), <b>“Organisers allocate places”</b> (default) – or off: then registered '
         'automatically while places by occupancy or day places are free, after that the <b>waiting list</b> up to the set number (0 = none); if that is full too, '
-        'the registration page shows “fully booked”. <b>Meals &amp; prices</b>: all prices – overnight stay per room type or one for all; meals “always included” = one price incl., “optional” = without and with, “none” = without (separately for overnight stays and day guests), plus freely named <b>rates</b> (e.g. “Club member” −€5 per night, “Child” −50 %). Plus the short name for the payment reference.',
+        'the registration page shows “fully booked”. If the organisers allocate places, the number is a guide with a warning. <b>Meals &amp; prices</b>: all prices – overnight stay per room type or one for all; meals “always included” = one price incl., “optional” = without and with, “none” = without (separately for overnight stays and day guests), plus freely named <b>rates</b> (e.g. “Club member” −€5 per night, “Child” −50 %). Plus the short name for the payment reference, optionally with the <b>name</b> (“VPS27-0042 Anna Fliege”).',
         '<b>Texts</b>: info text, payment info (IBAN, recipient) and the <b>privacy notice</b> (template: docs/Privacy-Template.md, translated from the German version, which applies). '
         '<b>“Insert privacy template”</b> puts the template into the field; open [passages] are highlighted, “To the next open passage” jumps there. Then fill in or delete everything in [square brackets]; the app fills in much (questions asked, rates, email provider, periods) from your settings via placeholders. The template is only a suggestion, not legal advice. '
         'Placeholders such as <b>{Con}</b>, <b>{Startdatum}</b>, <b>{Enddatum}</b>, <b>{Preise}</b> or <b>{Löschung Anmeldedaten}</b> are filled in by the app when displayed – in the language set for everyone. This way the texts still fit after “New con from template”. '
-        'The most common ones are shown first, <b>“All …”</b> shows the rest. Tapping one shows what is inserted, in which field and where; <b>“apply”</b> inserts it (or tick “insert directly”), and <b>“Preview”</b> shows the texts as participants see them.',
+        'The most common ones are shown first, <b>“All …”</b> shows the rest. Tapping one shows what is inserted, in which field and where; <b>“apply”</b> inserts it (or tick “insert directly”), and <b>“Preview”</b> shows the texts as participants see them – under “In emails” also the whole acceptance email.',
         '<b>“Who may register?”</b>: <b>Everyone</b> (who knows the address), <b>Invitation only</b> or <b>Invitation first, then everyone</b> – from “Open to everyone from” '
         'registration opens by itself for the remaining places; before that, invited people without a registration get a <b>reminder</b> (one or more: 1 week, 3 days, 2 days, 1 day). Without an invitation link people only see a note (with “Lost your invitation?”); '
         'one invitation is valid for one registration. The organisers can always register people themselves.',
@@ -230,7 +230,7 @@ def build():
     y = step(y, 2, 'Acceptance or waiting list',
              'Tick on the left who can come, then <b>“Acceptance”</b> at the bottom; whoever no longer fits: <b>“Waiting list”</b>. A window with the email text opens. '
              'The texts are pre-filled and can be saved as a <b>text snippet</b>. <b>{Zahlung}</b> inserts the amount, payment reference '
-             'and payment text. Helpers get “nothing to transfer”.')
+             'and payment text. Helpers get “nothing to transfer”. If more people are on the waiting list than set, the window warns you; you can still continue.')
     y = step(y, 3, 'Paid',
              'Once the money has arrived: switch on <b>“Paid”</b> for the registration. The <b>payment confirmation with the '
              'board access</b> then goes out automatically (username + link to set a password).')
@@ -245,6 +245,7 @@ def build():
         'Emails go out in the language set for everyone; confirmations that people trigger themselves come in the language they chose. Your own texts are sent exactly as written.',
         '<b>Change a registration</b> (admins only), e.g. one night less: open the registration, <b>“Edit”</b>, untick the night, <b>“Save and write notice”</b>. The amount is recalculated and the “before / now” email is ready – check it and send it.',
         'Cancellation: <b>“Cancel”</b> (rooms become free). Moving up from the waiting list: tick and send an acceptance, or <b>“Let them move up”</b>.',
+        '<b>Order of the waiting list</b>: by time of registration. Admins reorder it in the “Waiting list” filter: drag the handle (six dots), or tap the handle and use the arrow keys. <b>“Sort by time of registration”</b> restores the original order.',
     ])
     y = sub(y, 'Shortly before the con')
     y = bullets(y, [

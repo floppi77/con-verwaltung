@@ -16,6 +16,7 @@ import { T, tf, pluralT, midT, clk, tH, htmlLang, pageFootCss } from './verwaltu
 import { toolbar } from './textformat.js';
 import { ico, mitIco } from './symbole.js';
 import { copyNotice, editBooking } from './verwaltung-buchung.js';
+import { liveNumbers, markProblems, regProblems } from './pruefregeln.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
 const API = '/api/c/' + SLUG + '/';
@@ -117,7 +118,7 @@ const fmtDate = d => new Date(d + 'T12:00:00Z').toLocaleDateString((window.CV?.l
 let data = null;        // Antwort von GET orga/anmeldung
 let draft = null;       // bearbeitete Einstellungen
 let saved = '';         // gespeicherter Stand als JSON
-const bad = new Set();  // Felder mit ungültiger Eingabe
+const bad = new Map();  // Preisfelder mit ungültiger Eingabe → { at: Bereich, raw: was dort steht }
 const clone = o => JSON.parse(JSON.stringify(o));
 const dirty = () => !!draft && JSON.stringify(draft) !== saved;
 /* Formulare mit Speichern-Leiste: Anmeldung (oben), Con & Aussehen, Essenszeiten (Pinnwand-Teil). Eine Leiste speichert alle geänderten. */
@@ -139,6 +140,9 @@ const forms = [{
     }));
   },
   discard() { draft = JSON.parse(saved); bad.clear(); },
+  // was beim Speichern abgelehnt würde – steht schon beim Eingeben unter dem Feld (public/pruefregeln.js)
+  problems: () => [...[...bad].map(([k, b]) => ({ key: 'money:' + k, at: b.at, text: 'Bitte einen Betrag wie „35,00“ eingeben.' /* i18n-ok: Anzeige über say() */ })),
+    ...regProblems({ ...draft, payment: payOn() }, data.con).map(p => ({ ...p, at: p.key.startsWith('tariff') ? 'essen' : p.key === 'stay' ? 'zimmer' : 'anmeldung' }))],
 }, {
   // Preise je Zimmerart: stehen unter „Verpflegung & Preise“, gespeichert über die Zimmerart
   label: T('Zimmerpreise'), dirty: () => changedTypePrices().length > 0,
@@ -160,10 +164,28 @@ let typePrices = {};
 const typePrice = t => typePrices[t.id] || { priceNight: t.priceNight, priceNightMeals: t.priceNightMeals };
 const changedTypePrices = () => (data ? data.lodgingTypes : []).filter(t => typePrices[t.id] && (typePrices[t.id].priceNight !== t.priceNight || typePrices[t.id].priceNightMeals !== t.priceNightMeals));
 const setTypePrice = (t, k, c) => { typePrices[t.id] = { ...typePrice(t), [k]: c }; };
+/** Meldung einer Regel in der Sprache der Seite. */
+const say = p => p.args && p.args.length ? tf(p.text, ...p.args) : T(p.text);
+let saveErr = '', tried = false; // letzte Ablehnung des Servers (bleibt stehen, bis etwas geändert wird); schon einmal „Speichern“ gedrückt
+const openProblems = () => forms.flatMap(f => f.problems && (f.dirty() || (f === forms[0] && bad.size)) ? f.problems() : []).filter(p => tried || !p.missing);
 function syncSave() {
-  const d = forms.filter(f => f.dirty());
-  $('savebar').hidden = !d.length && !bad.size;
-  $('save-state').textContent = bad.size ? T('Bitte Eingaben prüfen') : T('Nicht gespeichert') + (d.length > 1 ? ' (' + d.map(f => f.label).join(', ') + ')' : '');
+  const d = forms.filter(f => f.dirty()), idle = !d.length && !bad.size;
+  if (idle) { saveErr = ''; tried = false; }
+  const list = openProblems(), first = list[0], st = $('save-state');
+  const msg = first ? say(first) + (list.length > 1 ? ' ' + tf('(+ {*} weitere)', list.length - 1) : '') : saveErr || T('Nicht gespeichert') + (d.length > 1 ? ' (' + d.map(f => f.label).join(', ') + ')' : '');
+  $('savebar').hidden = idle; st.classList.toggle('bad', !!(first || saveErr));
+  if (st.textContent !== msg || !!st.firstElementChild !== !!first) st.replaceChildren(first ? el('button', { type: 'button', class: 'save-err', title: T('Zum Feld'), onclick: () => showProblem(openProblems()[0]) }, msg) : msg);
+  markProblems($('main'), list, say);
+  document.documentElement.style.setProperty('--save-h', $('savebar').offsetHeight + 'px'); // Einblendungen (toast) stehen darüber
+}
+/** Zum Feld einer Meldung springen – auch in einen anderen Bereich. */
+function showProblem(p) {
+  if (!p) return;
+  const jump = () => { const f = $('main').querySelector('[data-rule="' + CSS.escape(p.key) + '"]'); if (!f) return; // i18n-ok: CSS
+    const fold = f.closest('details'); if (fold) fold.open = true;
+    f.scrollIntoView({ block: 'center', behavior: window.CV.scrollBehavior() }); (f.matches('input,textarea,select') ? f : f.querySelector('input,textarea,select') || f).focus({ preventScroll: true }); };
+  if (p.at && (!current() || current().id !== p.at)) { window.addEventListener('hashchange', () => setTimeout(jump, 0), { once: true }); location.hash = '#' + p.at; }
+  else jump();
 }
 function accept(d) {
   data = d; draft = clone(d.settings); saved = JSON.stringify(d.settings); bad.clear(); syncSave();
@@ -311,22 +333,22 @@ function seg(name, options, get, set) {
     el('label', null, el('input', { type: 'radio', name, value: v, checked: get() === v, onchange: () => { set(v); changed(); } }), t)));
 }
 function text(get, set, o = {}) {
-  const i = el(o.multi ? 'textarea' : 'input', { type: o.multi ? null : (o.type || 'text'), class: o.big ? 'big' : o.lines ? 'few' : null, rows: o.lines, maxlength: o.max, placeholder: o.ph, value: get() ?? '', inputmode: o.mode,
+  const i = el(o.multi ? 'textarea' : 'input', { type: o.multi ? null : (o.type || 'text'), class: o.big ? 'big' : o.lines ? 'few' : null, 'data-rule': o.rule, rows: o.lines, maxlength: o.max, placeholder: o.ph, value: get() ?? '', inputmode: o.mode,
     oninput: () => { set(i.value); changed(false); } });
   return i;
 }
 function when(key) {
-  return text(() => toLocal(draft[key]), v => { draft[key] = fromLocal(v); }, { type: 'datetime-local' });
+  return text(() => toLocal(draft[key]), v => { draft[key] = fromLocal(v); }, { type: 'datetime-local', rule: key });
 }
-function money(get, set, label) {
+function money(get, set, label, o = {}) {
   const key = label;
-  const i = el('input', { type: 'text', inputmode: 'decimal', placeholder: '0,00', value: get() ? euro(get()) : '', 'aria-label': label,
-    oninput: () => { const c = parseEuro(i.value); if (c === null) { bad.add(key); i.setAttribute('aria-invalid', 'true'); } else { bad.delete(key); i.removeAttribute('aria-invalid'); set(c); } changed(false); refreshExamples(); },
+  const i = el('input', { type: 'text', inputmode: 'decimal', placeholder: '0,00', value: bad.has(key) ? bad.get(key).raw : get() ? euro(get()) : '', 'aria-label': label, 'data-rule': !bad.has(key) && o.rule || 'money:' + key,
+    oninput: () => { const c = parseEuro(i.value); if (c === null) bad.set(key, { at: (current() || {}).id, raw: i.value }); else { bad.delete(key); set(c); } i.dataset.rule = c === null ? 'money:' + key : o.rule || 'money:' + key; changed(false); refreshExamples(); },
     onblur: () => { const c = parseEuro(i.value); if (c !== null) i.value = c ? euro(c) : ''; } });
   return el('div', { class: 'money' }, i);
 }
 /** Nach einer Änderung: Speichern-Leiste; bei Auswahlfeldern auch neu zeichnen (abhängige Felder). */
-function changed(rerender = true) { syncSave(); if (rerender) render(); }
+function changed(rerender = true) { saveErr = ''; syncSave(); if (rerender) render(); }
 
 /* Admin-Zugang, Admins und Teilnehmer-Konten gelten für alle Cons: Sie stehen jetzt in den Einstellungen der Con-Verwaltung (Startseite). */
 const MOVED = { adminpw: 'zugang', admins: 'admins', konten: 'konten' };
@@ -525,16 +547,20 @@ function renderNav() {
   const out = (href, ic, title) => el('a', { href }, el('span', { class: 'ic' }, ico(ic)), el('span', { text: title }), chev());
   const extra = { admin: [out('/#/einstellungen', '⚙️', T('Einstellungen der Con-Verwaltung')), out('/', '🏠', T('Alle Cons')), out('/#/feedback', '🐞', T('Bug melden / Wunsch'))] };
   const focusJump = document.activeElement && document.activeElement.id === 'vw-jump';
+  // Fokus im Menü überlebt das Neuzeichnen (Tastatur, Vorleser)
+  const had = nav.contains(document.activeElement) ? ['aria-controls', 'href'].map(a => [a, document.activeElement.getAttribute(a)]).find(([, v]) => v) : null;
   nav.replaceChildren(jumpBox(navOrder()) || '', ...navOrder().map(([g, title, ic, list]) => {
     // Überblick: ein Bereich, ohne Aufklappen
     if (g === 'start') return el('div', { class: 'vw-group open vw-solo' + (g === curGroup ? ' here' : '') }, el('div', { class: 'vw-gitems' }, ...list.map(link)));
     const open = openGroup === g, id = 'nav-' + g;
     return el('div', { class: 'vw-group' + (open ? ' open' : '') + (g === curGroup ? ' here' : '') },
       el('button', { type: 'button', class: 'vw-ghead', 'aria-expanded': String(open), 'aria-controls': id,
-        onclick: () => { openGroup = open ? null : g; renderNav(); nav.querySelector(tf('[aria-controls="{*}"]', id)).focus(); } },
+        // Aufklappen öffnet gleich den obersten Bereich der Gruppe. Am Handy nur aufklappen: Die Liste ist dort eine eigene Seite und wäre sonst weg.
+        onclick: () => { openGroup = open ? null : g; renderNav(); if (!open && !narrow() && g !== curGroup && list.length) location.hash = '#' + list[0].id; } },
         el('span', { class: 'ic' }, ico(ic)), el('b', { class: 'vw-gtitle', text: title }), el('span', { class: 'vw-gchev', 'aria-hidden': 'true', text: '›' })),
       el('div', { class: 'vw-gitems', id, hidden: !open }, ...list.map(link), ...(extra[g] || [])));
   }));
+  if (had) [...nav.querySelectorAll('[' + had[0] + ']')].find(x => x.getAttribute(had[0]) === had[1])?.focus({ preventScroll: true }); // i18n-ok: CSS
   if (focusJump && $('vw-jump')) { const i = $('vw-jump'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 /** Handy: „⋯“ im Kopf öffnet „Alle Cons“, Sprache und Darstellung (breit stehen sie direkt im Kopf). */
@@ -571,6 +597,7 @@ function render() {
     rareBar,
     !cur.group && data.warnings.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: T('Hinweise') }), el('ul', null, data.warnings.map(w => el('li', { text: T(w) })))) : null,
     body].filter(Boolean));
+  markProblems(main, openProblems(), say);
   if (keep && $(keep)) $(keep).focus();
   // Die Liste kann beim ersten Aufruf noch laden. Erst nach dem Aufbau zum Ziel springen.
   if (jumpTarget && $(jumpTarget.heading)) {
@@ -702,10 +729,9 @@ function secGeneral() {
         () => !auto, v => { draft.admission = v ? 'orga' : 'auto'; }),
       help(tf('Übernachtung: {*} (Belegung aller Zimmer, unter Übernachtung & Zimmer). Tagesgäste zählen je Tag extra.', places(beds))),
       el('div', { class: 'cols' },
-        field(T('Tagesgäste pro Tag'), text(() => draft.maxDayGuests ?? '', v => { const n = v.trim() === '' ? null : Number(v); draft.maxDayGuests = Number.isFinite(n) ? n : v; }, { type: 'number', mode: 'numeric', ph: 'unbegrenzt' }), null, T('leer = unbegrenzt')),
-        auto ? field(T('Warteliste höchstens'), text(() => draft.maxWaitlist ?? '', v => { const n = v.trim() === '' ? null : Number(v); draft.maxWaitlist = Number.isFinite(n) ? n : v; }, { type: 'number', mode: 'numeric', ph: 'unbegrenzt' }),
-          T('Ist auch die Warteliste voll, zeigt die Seite „ausgebucht“.'), T('leer = unbegrenzt, 0 = keine')) : el('div', null)),
-      auto ? null : help(T('Eine Höchstzahl für die Warteliste gibt es nur bei automatischer Platzvergabe – jetzt entscheidest du selbst.'))),
+        field(T('Tagesgäste pro Tag'), text(() => draft.maxDayGuests ?? '', v => { const n = v.trim() === '' ? null : Number(v); draft.maxDayGuests = Number.isFinite(n) ? n : v; }, { type: 'number', mode: 'numeric', ph: 'unbegrenzt', rule: 'maxDayGuests' }), null, T('leer = unbegrenzt')),
+        field(T('Warteliste höchstens'), text(() => draft.maxWaitlist ?? '', v => { const n = v.trim() === '' ? null : Number(v); draft.maxWaitlist = Number.isFinite(n) ? n : v; }, { type: 'number', mode: 'numeric', ph: 'unbegrenzt', rule: 'maxWaitlist' }),
+          auto ? T('Zählt Personen. Ist auch die Warteliste voll, zeigt die Seite „ausgebucht“. Admins können trotzdem mehr daraufsetzen.') : T('Zählt Personen. Ein Richtwert für dich: Setzt du mehr auf die Warteliste, warnt die App, lässt es aber zu.'), T('leer = unbegrenzt, 0 = keine')))),
     // 5. Stornieren (nur mit „Preise & Zahlung“: ohne Zahlung gibt es nichts zurückzuzahlen)
     !payOn() ? null : card(T('Stornieren'),
       field(T('Kostenlos stornieren bis'), when('freeCancelUntil'), T('Wer bis dahin storniert, bekommt Gezahltes zurück. Steht auf der Anmeldeseite, in den Mails und beim Stornieren. Höchstens bis „Ändern und Stornieren bis“.'), T('leer = keine Regel')),
@@ -715,6 +741,8 @@ function secGeneral() {
     ...((kids => kids.length ? [card(T('Weitere Einstellungen'), ...kids)] : [])([
       payOn() ? field(T('Kürzel für den Verwendungszweck'), text(() => draft.refPrefix, v => { draft.refPrefix = v.toUpperCase().replace(/[^A-Z0-9-]/g, ''); }, { max: 10, ph: T('z. B. VPS27') }),
         tf('Jede Anmeldung bekommt eine fortlaufende Nummer für die Überweisung, z. B. „{*}“.', ex)) : null,
+      payOn() ? sw(T('Name im Verwendungszweck'), onOff(draft.refName === true, tf('Mit dem Namen der anmeldenden Person: „{*} Anna Beispiel“. Rechnungen nennen weiter nur die Nummer.', ex), tf('Nur die Nummer: „{*}“.', ex)),
+        () => draft.refName === true, v => { draft.refName = v; }) : null,
       rare('minors', draft.minors !== false, sw(T('„Unter 18“ abfragen'), T('Minderjährige nur mit volljähriger Aufsichtsperson vor Ort (Name Pflicht).'),
         () => draft.minors !== false, v => { draft.minors = v; }))].filter(Boolean))));
 }
@@ -831,8 +859,9 @@ async function pageTextsPreview() {
   // Fenster sofort öffnen (sonst blockt es z. B. Safari nach dem Warten), dann füllen: die echte Anmeldeseite mit den Texten dieses Entwurfs
   const win = window.open('', '_blank');
   try {
-    const r = await api('orga/anmeldung/texte-vorschau', { infoText: draft.infoText, privacyText: draft.privacyText, paymentText: draft.paymentText });
-    localStorage.setItem('cv.' + SLUG + '.textVorschau', JSON.stringify({ at: Date.now(), infoText: r.infoText, privacyText: r.privacyText, paymentText: r.paymentText, ref: r.ref, privacyOff: !!draft.privacyOff }));
+    const r = await api('orga/anmeldung/texte-vorschau', { infoText: draft.infoText, privacyText: draft.privacyText, paymentText: draft.paymentText,
+      refPrefix: draft.refPrefix, refName: draft.refName, mailSubject: decideDraft.zusage.subject, mailBody: decideDraft.zusage.body });
+    localStorage.setItem('cv.' + SLUG + '.textVorschau', JSON.stringify({ at: Date.now(), infoText: r.infoText, privacyText: r.privacyText, paymentText: r.paymentText, ref: r.ref, mail: r.mail, privacyOff: !!draft.privacyOff }));
     if (r.empty.length) toast(tf('Gerade leer: {*}', r.empty.map(x => x.split(' ist leer')[0]).join(', ')), 7000); // i18n-ok: Meldung des Servers zerlegen (Platzhaltername vor „ ist leer“)
     if (win) win.location.href = '/c/' + SLUG + '/anmeldung#vorschau'; else toast(T('Das neue Fenster wurde blockiert – bitte Pop-ups für diese Seite erlauben.'), 7000);
   } catch (e) { if (win) win.close(); toast(e.message, 7000); }
@@ -844,8 +873,8 @@ function secRooms() {
   const types = data.lodgingTypes, beds = types.reduce((a, t) => a + (t.capacity ?? t.beds * t.count), 0), rooms = types.reduce((a, t) => a + t.count, 0);
   return el('div', { class: 'vw-sec' },
     el('div', { class: 'card vw-sec' },
-      sw(T('Tagesgäste'), T('Anmeldung ohne Übernachtung, Tage einzeln wählbar.'), () => draft.dayGuests, v => { draft.dayGuests = v; }),
-      sw(T('Übernachtung'), tf('Anmeldung mit Zimmer; Nächte einzeln wählbar ({*}).', data.nights.map(fmtDate).join(', ')), () => draft.overnight, v => { draft.overnight = v; }),
+      el('div', { class: 'vw-sec err-box', 'data-rule': 'stay' }, sw(T('Tagesgäste'), T('Anmeldung ohne Übernachtung, Tage einzeln wählbar.'), () => draft.dayGuests, v => { draft.dayGuests = v; }),
+      sw(T('Übernachtung'), tf('Anmeldung mit Zimmer; Nächte einzeln wählbar ({*}).', data.nights.map(fmtDate).join(', ')), () => draft.overnight, v => { draft.overnight = v; })),
       draft.overnight ? sw(T('Zimmerart bei der Anmeldung wählen'), onOff(draft.roomChoice !== false,
           T('Teilnehmende wählen eine Zimmerart. Ist eine Art voll, steht dort „ausgebucht“. Der Preis gilt je Zimmerart oder einer für alle.'),
           tf('Teilnehmende wählen nur „Übernachtung“{*}. Es gilt ein Preis für alle. Die Zimmer verteilst du im Zimmerplan, auf Wunsch automatisch.', draft.roommateWish === false ? '' : T(' und können einen Wunsch-Zimmerpartner angeben'))),
@@ -999,19 +1028,19 @@ function secMeals() {
 }
 /** Tarife/Ermäßigungen: frei benannt, beliebig viele (bis 20); jede Person wählt bei der Anmeldung höchstens einen. */
 // Ungültige Betragsfelder der Tarife vergessen, wenn sie beim Neuzeichnen verschwinden (Entfernen, Art gewechselt) – sonst bliebe „Speichern“ gesperrt
-const dropTariffBad = () => { for (const k of [...bad]) if (String(k).startsWith(T('Betrag für '))) bad.delete(k); };
+const dropTariffBad = () => { for (const k of [...bad.keys()]) if (String(k).startsWith(T('Betrag für '))) bad.delete(k); };
 const tariffEffect = t => t.kind === 'percent' ? '−' + (t.amount || 0) + ' %' : '−' + euroTxt(t.amount || 0) + (t.per === 'once' ? ' einmal' : T(' pro Nacht/Tag'));
 function tariffCard() {
   const ts = draft.tariffs = draft.tariffs || [];
   const row = (t, i) => el('div', { class: 'tariff' },
     el('div', { class: 'cols' },
-      field(T('Name'), text(() => t.label, v => { t.label = v; }, { max: 40, ph: i === 0 ? T('z. B. Vereinsmitglied') : T('z. B. Kind 6–13 Jahre') })),
+      field(T('Name'), text(() => t.label, v => { t.label = v; }, { max: 40, rule: 'tariff:' + i + ':label', ph: i === 0 ? T('z. B. Vereinsmitglied') : T('z. B. Kind 6–13 Jahre') })),
       el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Ermäßigung') }),
         el('div', { class: 'tariff-amt' },
           t.kind === 'percent'
-            ? el('input', { type: 'number', min: 1, max: 100, step: 1, value: t.amount || '', placeholder: '50', 'aria-label': tf('Prozent für {*}', t.label || tf('Tarif {*}', (i + 1))),
-                oninput: e => { t.amount = Math.round(Number(e.target.value)) || 0; changed(false); } })
-            : money(() => t.amount, c => { t.amount = c; }, tf('Betrag für {*} ({*})', t.label || tf('Tarif {*}', (i + 1)), i)),
+            ? el('input', { type: 'number', min: 1, max: 100, step: 1, value: t.amount || '', placeholder: '50', 'data-rule': 'tariff:' + i + ':amount', 'aria-label': tf('Prozent für {*}', t.label || tf('Tarif {*}', (i + 1))),
+                oninput: e => { t.amount = Number(e.target.value) || 0; changed(false); } })
+            : money(() => t.amount, c => { t.amount = c; }, tf('Betrag für {*} ({*})', t.label || tf('Tarif {*}', (i + 1)), i), { rule: 'tariff:' + i + ':amount' }),
           el('select', { 'aria-label': tf('Art der Ermäßigung für {*}', t.label || tf('Tarif {*}', (i + 1))), onchange: e => { const [k, per] = e.target.value.split(':'); if (k !== t.kind) t.amount = 0; t.kind = k; t.per = per; dropTariffBad(); changed(); } },
             [['percent:unit', T('% vom Preis')], ['fixed:unit', T('€ pro Nacht/Tag').replaceAll('€', window.CV.currencySymbol)], ['fixed:once', T('€ einmal').replaceAll('€', window.CV.currencySymbol)]].map(([v, txt]) => el('option', { value: v, text: txt, selected: v === t.kind + ':' + (t.kind === 'percent' ? 'unit' : t.per) ? true : null })))))),
     el('div', { class: 'cols' },
@@ -1095,7 +1124,7 @@ const loading = () => listErr
 async function act(path, body, ok) {
   try {
     const r = await api(path, body);
-    const msg = [ok ? (typeof ok === 'function' ? ok(r) : ok) : '', ...(r.warnings || [])].filter(Boolean).join(' ');
+    const msg = [ok ? (typeof ok === 'function' ? ok(r) : ok) : '', ...(r.warnings || []).map(T)].filter(Boolean).join(' ');
     if (msg) toast(msg, r.warnings && r.warnings.length ? 8000 : 3500);
     await loadList(true);
     return r;
@@ -1129,8 +1158,8 @@ function secRegs() {
   if (!regFilter) regFilter = 'active'; // Standard: alles außer storniert/geghostet (Neues steht oben)
   const f = filters.find(x => x[0] === regFilter) || filters[0], base = f[0];
   let shown = regs.filter(f[2]).filter(r => !q || (r.ref + ' ' + r.email + ' ' + r.persons.map(fullName).join(' ')).toLowerCase().includes(q));
-  // Warteliste in Anmelde-Reihenfolge (älteste zuerst), sonst neueste zuerst
-  shown = regFilter === 'waitlist' ? shown.sort((a, b) => a.createdMs - b.createdMs) : shown.sort((a, b) => b.createdMs - a.createdMs);
+  // Warteliste nach Platz (Anmeldezeitpunkt oder von Hand sortiert), sonst neueste zuerst
+  shown = regFilter === 'waitlist' ? shown.sort(byWait) : shown.sort((a, b) => b.createdMs - a.createdMs);
   // Filter antippen = Liste danach filtern (nochmal = wieder Standard); die Zahl zählt Anmeldungen wie die Liste darunter
   const count = key => { const x = filters.find(y => y[0] === key); return x ? regs.filter(x[2]).length : 0; };
   const fchip = (key, label, opts = {}) => {
@@ -1183,12 +1212,81 @@ function secRegs() {
       el('h3', { id: 'reg-list-title', tabindex: '-1' }, base !== 'active' ? f[1] + ': ' : null, tf('{*} in {*}', pers(nPers), pluralT(shown.length, 'Anmeldung', 'Anmeldungen'))),
       selectable.length ? el('label', { class: 'checks' }, el('input', { type: 'checkbox', id: 'reg-all', checked: allPicked ? true : null, onchange: e => { selectable.forEach(r => e.target.checked ? selRegs.add(r.id) : selRegs.delete(r.id)); render(); } }),
         allPicked ? T('Alle abwählen') : tf('Alle hier auswählen ({*})', selectable.length)) : null),
-    shown.length ? el('div', { class: 'regs' + (isAdmin ? '' : ' nopick') }, shown.map((r, i) => regCard(r, regFilter === 'waitlist' ? i + 1 : 0)))
+    regFilter === 'waitlist' && shown.length ? waitInfo(!q && shown.length > 1) : null,
+    shown.length ? el('div', { class: 'regs' + (isAdmin ? '' : ' nopick') + (regFilter === 'waitlist' && isAdmin && !q && shown.length > 1 ? ' sortable' : '') }, shown.map(r => regCard(r, regFilter === 'waitlist' && isAdmin && !q && shown.length > 1)))
       : el('p', { class: 'help', text: regs.length ? T('Keine Anmeldung passt zu Filter oder Suche.') : T('Noch keine Anmeldungen.') }),
     pickBar(),
     howItWorks(),
     el('p', { class: 'help' }, T('Jemanden selbst eintragen (z. B. ohne Internet): auf der '), el('a', { href: '/c/' + SLUG + '/anmeldung', target: '_blank', rel: 'noopener' }, T('Anmeldeseite')),
       T(' – als Orga geht das auch außerhalb der Anmeldezeit.')));
+}
+
+/* ---------- Warteliste: Reihenfolge (nach Anmeldezeitpunkt; Admins sortieren mit dem Griff oder den Pfeiltasten um) ---------- */
+const byWait = (a, b) => a.waitKey - b.waitKey || a.refNo - b.refNo;
+const waiting = () => list.registrations.filter(r => r.status === 'waitlist').sort(byWait);
+const waitPos = r => waiting().indexOf(r) + 1;
+const waitWarn = add => { // wie viele Personen damit warten; Text nur, wenn es mehr als eingestellt sind
+  const n = waiting().reduce((a, r) => a + r.persons.length, 0) + add, max = list.maxWaitlist;
+  return max === null || max === undefined || n <= max ? '' : n === 1 ? tf('Auf der Warteliste steht damit 1 Person, eingestellt sind höchstens {*}.', max) : tf('Auf der Warteliste stehen damit {*} Personen, eingestellt sind höchstens {*}.', n, max);
+};
+function waitInfo(sortable) {
+  const over = waitWarn(0);
+  return el('div', { class: 'vw-sec' },
+    over ? el('div', { class: 'warn warn-i' }, ico('achtung'), el('span', { text: over })) : null,
+    el('p', { class: 'help', style: 'margin:0' }, list.waitSorted ? T('Von Hand sortiert. Neue Anmeldungen kommen nach ihrem Anmeldezeitpunkt dazu.') : T('Sortiert nach dem Zeitpunkt der Anmeldung: Wer sich zuerst angemeldet hat, steht oben.'),
+      isAdmin && sortable ? ' ' + T('Zum Umsortieren am Griff ziehen (oder Griff antippen und Pfeiltasten). Teilnehmende sehen ihren Platz nicht.') : null),
+    isAdmin && list.waitSorted ? el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
+      if (!confirm(T('Warteliste wieder nach dem Zeitpunkt der Anmeldung sortieren? Die Reihenfolge von Hand geht verloren.'))) return;
+      await act('orga/anmeldung/warteliste', { reset: true }, T('Wieder nach Anmeldezeitpunkt sortiert.')); } }, T('Nach Anmeldezeitpunkt sortieren'))) : null);
+}
+let waitBusy = false;
+/** Eine Anmeldung auf der Warteliste an Platz „to“ (ab 0) setzen: gleich zeigen, dann speichern. */
+async function moveWait(r, to, focus) {
+  const L = waiting(), from = L.indexOf(r); to = Math.max(0, Math.min(L.length - 1, to));
+  if (waitBusy || from < 0 || to === from) return;
+  const rest = L.filter(x => x !== r), before = rest[to] ? rest[to].id : null, keys = L.map(x => x.waitKey);
+  [...rest.slice(0, to), r, ...rest.slice(to)].forEach((x, i) => { x.waitKey = keys[i] + i / 1e3; }); // sofort zeigen; genau kommt es gleich vom Server
+  render();
+  const grip = () => focus && document.querySelector('.reg-row[data-id="' + r.id + '"] .reg-grip')?.focus(); // i18n-ok: CSS
+  grip(); waitBusy = true;
+  try { await api('orga/anmeldung/warteliste', { id: r.id, before }); toast(tf('{*} steht jetzt auf Platz {*}.', r.persons[0] ? fullName(r.persons[0]) : r.ref, to + 1), 2500); }
+  catch (e) { toast(e.message, 6000); }
+  await loadList(true).catch(() => {}); waitBusy = false; grip();
+}
+/** Griff zum Ziehen: Maus und Finger über Zeiger-Ereignisse; die Zeilen rücken schon beim Ziehen zur Seite. */
+function waitGrip(r, pos) {
+  const name = r.persons[0] ? fullName(r.persons[0]) : r.ref;
+  const b = el('button', { type: 'button', class: 'reg-grip', title: T('Ziehen zum Umsortieren'), 'aria-label': tf('Platz {*}: {*} – mit den Pfeiltasten verschieben', pos, name),
+    onkeydown: e => { const d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (d) { e.preventDefault(); moveWait(r, waitPos(r) - 1 + d, true); } },
+    onpointerdown: e => { if (e.button || waitBusy) return; e.preventDefault(); b.focus({ preventScroll: true }); dragWait(e, b, r); } }, ico('griff'));
+  return b;
+}
+function dragWait(e, grip, r) {
+  const row = grip.closest('.reg-row'), rows = [...row.parentElement.querySelectorAll(':scope > .reg-row')], from = rows.indexOf(row), gap = 8;
+  const top0 = window.scrollY, box = rows.map(x => { const q = x.getBoundingClientRect(); return { top: q.top + top0, h: q.height }; }), startY = e.clientY + top0;
+  let y = e.clientY, to = from, raf = 0;
+  const draw = () => {
+    // am Rand mitscrollen (oben unter der Kopfzeile, unten über der Auswahl-Leiste)
+    const edge = y < 110 ? y - 110 : y > innerHeight - 90 ? y - innerHeight + 90 : 0;
+    if (edge) window.scrollBy(0, Math.max(-14, Math.min(14, edge / 4)));
+    const dy = y + window.scrollY - startY, mid = box[from].top + dy + box[from].h / 2;
+    to = from;
+    rows.forEach((x, i) => { if (i === from) return; const m = box[i].top + box[i].h / 2; if (i < from && mid < m) to = Math.min(to, i); if (i > from && mid > m) to = Math.max(to, i); });
+    rows.forEach((x, i) => { x.style.transform = i === from ? 'translateY(' + dy + 'px)' : i > from && i <= to ? 'translateY(' + -(box[from].h + gap) + 'px)' : i < from && i >= to ? 'translateY(' + (box[from].h + gap) + 'px)' : ''; }); // i18n-ok: CSS
+    raf = requestAnimationFrame(draw);
+  };
+  const move = ev => { if (ev.pointerId === e.pointerId) y = ev.clientY; };
+  const end = ev => {
+    if (ev.type !== 'keydown' && ev.pointerId !== e.pointerId) return;
+    if (ev.type === 'keydown' && ev.key !== 'Escape') return;
+    cancelAnimationFrame(raf); row.classList.remove('dragging'); row.parentElement.classList.remove('sorting'); rows.forEach(x => { x.style.transform = ''; });
+    for (const t of ['pointermove', 'pointerup', 'pointercancel', 'keydown']) document.removeEventListener(t, t === 'pointermove' ? move : end);
+    if (ev.type === 'pointerup') moveWait(r, to, true); // Escape oder Abbruch: alles bleibt, wie es war
+  };
+  try { grip.setPointerCapture(e.pointerId); } catch { /* ohne Bindung geht es über document */ }
+  row.classList.add('dragging'); row.parentElement.classList.add('sorting');
+  document.addEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel', 'keydown']) document.addEventListener(t, end);
+  draw();
 }
 
 /* Auswahl: Zusage (mit Zahlungsaufforderung) oder Warteliste (mit Entschuldigung) – für mehrere auf einmal */
@@ -1240,7 +1338,7 @@ function decideDialog(mode, targets) {
       if (pv.length && !confirm(tf('Achtung: {*}', pv.join(' ')) + '\n\n' + T(' Trotzdem zusagen?').trim())) return;
       const x = await api('orga/anmeldung/entscheiden', { decision: mode, ids: targets.map(r => r.id), subject: d.subject, body: d.body });
       targets.forEach(r => selRegs.delete(r.id)); dlg.close();
-      toast([pluralT(x.changed, 'Anmeldung', 'Anmeldungen') + (x.mailed ? ' ' + tf('– Mails sind unterwegs{*}', x.left ? T(' (der Rest folgt automatisch in Portionen)') : '') : T(' – ohne Mail (Mailversand nicht eingerichtet)')) + '.', ...(x.warnings || [])].join(' '), 8000);
+      toast([pluralT(x.changed, 'Anmeldung', 'Anmeldungen') + (x.mailed ? ' ' + tf('– Mails sind unterwegs{*}', x.left ? T(' (der Rest folgt automatisch in Portionen)') : '') : T(' – ohne Mail (Mailversand nicht eingerichtet)')) + '.', ...(x.warnings || []).map(T)].join(' '), 8000);
       await loadList(true);
     } catch (e) { toast(e.message, 8000); } finally { send.disabled = false; }
   } }, tf(yes ? 'Zusage an {*} schicken' : 'Warteliste an {*} schicken', pluralT(targets.length, 'Anmeldung', 'Anmeldungen')));
@@ -1249,11 +1347,12 @@ function decideDialog(mode, targets) {
     const keep = document.activeElement && document.activeElement.id;
     box.replaceChildren(...[
       el('p', { class: 'help', text: tf('An: {*}', targets.map(r => (r.persons[0] ? r.persons[0].firstName + ' ' + r.persons[0].lastName : r.email) + ' (' + r.ref + ')').join(', ')) }),
-      yes ? previewNote(targets, draw) : null,
+      yes ? previewNote(targets, draw) : [(w => w ? el('div', { class: 'warn warn-i', role: 'note' }, ico('achtung'), el('span', null, el('b', { text: w }), ' ' + T('Du kannst trotzdem weitermachen.'))) : null)(waitWarn(targets.reduce((a, r) => a + r.persons.length, 0))),
+        help(T('Die Plätze auf der Warteliste richten sich nach dem Zeitpunkt der Anmeldung. Umsortieren kannst du danach in der Liste „Warteliste“.'))],
       list.mailReady ? textEditor({ kind: mode, api, toast, draft: d, rerender: draw, subjectPh: yes ? T('Zusage: {Con}') : T('Warteliste: {Con}'),
         note: yes ? T('{Zahlung} setzt Betrag, Verwendungszweck und euren Zahlungstext ein – bei Helfern und kostenlosen Anmeldungen „nichts zu überweisen“. Unten hängt die App den persönlichen Link zum Ansehen, Ändern und Stornieren an.')
           : T('Unten hängt die App den persönlichen Link zum Ansehen, Ändern und Stornieren an.') })
-        : el('div', { class: 'warn', text: T('Der E-Mail-Versand ist noch nicht eingerichtet: Es ändert sich nur der Status, es geht keine Mail raus. Einrichten: Startseite (als Admin) › „E-Mail-Versand einrichten“.') })].filter(Boolean));
+        : el('div', { class: 'warn', text: T('Der E-Mail-Versand ist noch nicht eingerichtet: Es ändert sich nur der Status, es geht keine Mail raus. Einrichten: Startseite (als Admin) › „E-Mail-Versand einrichten“.') })].flat().filter(Boolean));
     if (keep && $(keep)) $(keep).focus();
   };
   const dlg = popup({ title: decideTitle(mode), wide: true, foot: d => [send, el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => d.close() }, T('Abbrechen'))] }, box);
@@ -1343,7 +1442,8 @@ function helperSwitches(r) {
   return el('div', { class: 'switch helper-list', role: 'group', 'aria-label': title }, el('span', null, el('b', { text: title }), el('small', { text: hint })),
     r.persons.map(p => el('label', null, el('span', { text: fullName(p) }), box(p, title + ': ' + fullName(p)))));
 }
-function regCard(r, pos) {
+function regCard(r, sortable) {
+  const pos = r.status === 'waitlist' ? waitPos(r) : 0;
   const [stTxt, stCls] = ST[r.status] || [r.status, ''];
   const names = r.persons.map(fullName);
   const d = el('details', { class: 'reg', open: openRegs.has(r.id) ? true : null,
@@ -1353,14 +1453,14 @@ function regCard(r, pos) {
       el('span', { class: 'reg-names' }, el('span', { class: 'reg-n1' }, el('b', { text: names[0] || '–' }), names.length > 1 ? el('span', { class: 'reg-plus', title: names.slice(1).join(', '), text: '+' + (names.length - 1) }) : null,
           r.persons.some(p => p.allergies) ? el('span', { class: 'allergy-tag', title: r.persons.filter(p => p.allergies).map(p => fullName(p) + ': ' + p.allergies).join(' · ') }, '🌾', el('span', { class: 'at-w', text: ' ' + T('Allergie') })) : null,
           helpersOf(r) && !(payOn() && r.helper) && r.persons.length > 1 ? el('span', { class: 'badge helper', text: helperTxt(helpersOf(r)) }) : null),
-        el('small', null, (pos ? pos + '. ' : '') + r.ref + ' · ' + whenTxt(r.createdMs).replace(/, [^,]*$/, ''), el('span', { class: 'reg-tm', text: whenTxt(r.createdMs).match(/, [^,]*$/)?.[0] || '' }), r.invited ? T(' · mit Einladung') : null)),
+        el('small', null, (pos ? tf('Platz {*}', pos) + ' · ' : '') + r.ref + ' · ' + whenTxt(r.createdMs).replace(/, [^,]*$/, ''), el('span', { class: 'reg-tm', text: whenTxt(r.createdMs).match(/, [^,]*$/)?.[0] || '' }), r.invited ? T(' · mit Einladung') : null)),
       el('span', { class: 'reg-st' }, el('span', { class: 'badge ' + stCls, text: stTxt })),
       !payOn() && !r.refund ? el('span', { class: 'reg-money paid', text: r.helper && r.persons.length === 1 ? T('Helfer') : '' }) : el('span', { class: 'reg-money' + ((r.paidMs && !r.open) || r.helper ? ' paid' : '') + (r.helper || r.refund ? ' txt' : ''), text: r.helper ? T('kostenlos') : r.refund ? REFUND_SHORT[r.refund.state] : r.paidMs && r.open ? tf('{*} offen', euroTxt(r.open)) : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
       el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
   const pick = isAdmin && canZusage(r) ? el('label', { class: 'reg-pick', title: T('Für Zusage oder Warteliste auswählen') }, el('input', { type: 'checkbox', 'aria-label': tf('Auswählen: {*}', (names[0] || r.ref)), checked: selRegs.has(r.id) ? true : null,
     onchange: e => { e.target.checked ? selRegs.add(r.id) : selRegs.delete(r.id); render(); } })) : null;
   d.append(el('div', { class: 'reg-body' },
-    el('p', { class: 'help', style: 'margin:0', text: tf('angemeldet {*}', whenTxt(r.createdMs)) + (r.invited ? T(' · mit Einladung') : '') + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? tf(' · {*} seit {*}', midT(T(stTxt)), whenTxt(r.statusMs)) : '') }),
+    el('p', { class: 'help', style: 'margin:0', text: tf('angemeldet {*}', whenTxt(r.createdMs)) + (r.invited ? T(' · mit Einladung') : '') + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? tf(' · {*} seit {*}', midT(T(stTxt)), whenTxt(r.statusMs)) : '') + (pos ? tf(' · Platz {*} von {*}', pos, waiting().length) : '') }),
     el('div', { class: 'mail-line' }, el('p', { class: 'help', style: 'margin:0' }, el('a', { href: 'mailto:' + r.email, text: r.email }), r.inviteOk ? T(' · möchte Einladungen') : ''), editButton(r), mailButton(r),
       isAdmin ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', title: T('Auskunft über alle gespeicherten Daten (Art. 15 DSGVO) – erst Vorschau, dann verschicken'), onclick: () => dataReport(r, r.email) }, mitIco(T('📄 Datenauskunft'))) : null),
     mailOpen && mailOpen.id === r.id ? mailComposer(r) : null,
@@ -1386,7 +1486,7 @@ function regCard(r, pos) {
     r.refund ? refundBox(r) : null,
     accessBox(r),
     el('div', { class: 'actions' }, statusButtons(r))));
-  return el('div', { class: 'reg-row' }, isAdmin ? pick || el('span') : null, d); // Platz fürs Kästchen immer freihalten: alle Zeilen gleich breit
+  return el('div', { class: 'reg-row', 'data-id': r.id }, isAdmin ? pick || el('span') : null, sortable ? waitGrip(r, pos) : null, d); // Platz fürs Kästchen immer freihalten: alle Zeilen gleich breit
 }
 /** Pinnwand-Zugang (Konto): Stand und „Zugang schicken“ – sobald bestätigt und bezahlt (oder kostenlos). */
 function accessBox(r) {
@@ -1723,6 +1823,9 @@ function secExport() {
 }
 
 /* Einladungen (9d, nur Admin) */
+const monthYear = d => new Date(d + 'T12:00:00').toLocaleDateString((window.CV?.locale || 'de-DE'), { month: 'long', year: 'numeric' });
+/** Zur Auswahl: frühere Cons (neueste zuerst) und die Einladungsliste. Nur wenn es gar keine frühere gibt, auch spätere. */
+const invSources = () => { const e = inv.sources.filter(x => x.earlier || !x.firstDay); return e.length ? e : inv.sources; };
 let inv = null, invErr = null, invLoading = null, invFrom = '', invScope = '', invLines = '', invResult = null, invHelper = false;
 /** Filter der Einladungsliste unter „Stand“ ('' = alle): sent, link, queued, registered, failed, skipped */
 let invStat = '';
@@ -1736,7 +1839,7 @@ const invCheck = () => { const p = problems('einladung', [invDraft.subject, invD
 function loadInv(force) {
   if (invLoading) return invLoading;
   if ((inv || invErr) && !force) return Promise.resolve(inv);
-  invLoading = api('orga/einladungen').then(d => { inv = d; invErr = null; if (!invFrom && d.sources[0]) invFrom = d.sources[0].slug; if (!invScope) invScope = d.last ? 'last' : 'all'; })
+  invLoading = api('orga/einladungen').then(d => { inv = d; invErr = null; if (!invFrom || !invSources().some(x => x.slug === invFrom)) invFrom = (invSources()[0] || {}).slug || ''; if (!invScope) invScope = d.last ? 'last' : 'all'; })
     .catch(e => { invErr = e; }).finally(() => { invLoading = null; render(); });
   return invLoading;
 }
@@ -1752,7 +1855,7 @@ function secInvites() {
   if (invErr) return el('div', { class: 'card lock' }, el('div', { class: 'lock-ic' }, ico('schloss')),
     el('p', { class: 'help', text: invErr.message }));
   if (!inv) { loadInv(); return el('p', { class: 'help', text: T('Lädt …') }); }
-  const c = inv.counts, lastSrc = inv.sources.find(x => x.slug === inv.last);
+  const c = inv.counts, sources = invSources(), lastSrc = inv.sources.find(x => x.slug === inv.last);
   if (invScope === 'last' && !lastSrc) invScope = 'all';
   const fromSlug = () => invScope === 'all' ? '_alle' : invScope === 'last' ? inv.last : invFrom;
   const openOf = () => invScope === 'all' ? (inv.all ? inv.all.open : 0) : (inv.sources.find(x => x.slug === fromSlug()) || { open: 0 }).open;
@@ -1782,8 +1885,8 @@ function secInvites() {
           el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'inv-scope-l' }, [
             lastSrc ? ['last', tf('Letzte Con: {*}', lastSrc.name)] : null, ['all', T('Alle früheren Cons')], ['one', T('Bestimmte Con')]].filter(Boolean).map(([v, t]) =>
             el('label', null, el('input', { type: 'radio', name: 'inv-scope', value: v, checked: invScope === v, onchange: () => { invScope = v; render(); } }), t)))),
-        invScope === 'one' ? field(T('Teilnehmende von'), el('select', { onchange: e => { invFrom = e.target.value; render(); } }, inv.sources.map(x =>
-          el('option', { value: x.slug, selected: x.slug === invFrom ? true : null }, tf('{*} – {*} von {*} noch nicht eingeladen', x.name, x.open, x.consented))))) : null,
+        invScope === 'one' ? field(T('Teilnehmende von'), el('select', { onchange: e => { invFrom = e.target.value; render(); } }, sources.map(x =>
+          el('option', { value: x.slug, selected: x.slug === invFrom ? true : null }, tf('{*} – {*} von {*} noch nicht eingeladen', x.name + (x.firstDay ? ' (' + monthYear(x.firstDay) + ')' : ''), x.open, x.consented))))) : null,
         el('div', { class: 'stat' }, el('span', { text: invScope === 'all'
           ? (inv.all ? tf('{*} von {*} noch nicht eingeladen', inv.all.open, inv.all.consented) : '–')
           : src ? tf('{*} von {*} noch nicht eingeladen', src.open, src.consented) : '–' })),
@@ -2040,15 +2143,19 @@ function manualCard() {
 
 /* ---------- Speichern ---------- */
 $('save').addEventListener('click', async () => {
+  tried = true; saveErr = '';
+  const open = openProblems()[0];
+  if (open) { syncSave(); showProblem(open); return; } // Meldung steht am Feld und in der Leiste
   const b = $('save'); b.disabled = true;
   try {
     for (const f of forms.filter(x => x.dirty() || (x === forms[0] && bad.size))) await f.save();
     inv = null; // Einladungen zeigen den Stand der Anmeldung – nach dem Speichern neu laden
     syncSave(); render(); toast(T('Gespeichert.'));
   }
-  catch (e) { toast(e.message, 6000); syncSave(); render(); }
+  catch (e) { saveErr = e.message; syncSave(); render(); } // steht in der Leiste, bis etwas geändert wird
   finally { b.disabled = false; }
 });
+liveNumbers(document, say);
 $('discard').addEventListener('click', () => { forms.forEach(f => { if (f.dirty() || (f === forms[0] && bad.size)) f.discard(); }); syncSave(); render(); });
 
 /* ---------- Start ---------- */

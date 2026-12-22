@@ -10,6 +10,7 @@ import { planEditor } from './verwaltung-raumplan.js';
 import { ico, mitIco } from './symbole.js';
 import { baseOf, isHex, schemePicker } from './farben.js';
 import { joinSpan, spanError, splitSpan } from './essenszeit.js';
+import { conProblems } from './pruefregeln.js';
 import { mehr } from './verwaltung-mehr.js';
 import { T, tf, pluralT, tH, raw, htmlLang, printBar, pageFootCss, clk } from './verwaltung-i18n.js';
 
@@ -45,7 +46,7 @@ export function pinSections(k) {
     b.disabled = true;
     try { await fn(); } catch (e) { toast(e.message, 6000); } finally { b.disabled = false; }
   }
-  const input = (o = {}) => el(o.multi ? 'textarea' : 'input', { type: o.multi ? null : (o.type || 'text'), maxlength: o.max, placeholder: o.ph, value: o.value ?? '', inputmode: o.mode, autocomplete: 'off', 'aria-label': o.label, rows: o.rows });
+  const input = (o = {}) => el(o.multi ? 'textarea' : 'input', { type: o.multi ? null : (o.type || 'text'), maxlength: o.max, placeholder: o.ph, value: o.value ?? '', inputmode: o.mode, autocomplete: 'off', 'aria-label': o.label, 'data-rule': o.rule, rows: o.rows });
   const LIB = recipeLibrary({ el, api, toast, help, field, btn, busy, input, failed, rerender, qtyTxt: (a, u) => qtyTxt(a, u), conName: () => board && board.con.name });
 
   /* ---------- Formular „Con“: Zeitraum, Felder, Aussehen (eine Speichern-Leiste) ---------- */
@@ -78,6 +79,7 @@ export function pinSections(k) {
       board.con = r.con; this.reset(); applyLook(); k.setHeader(r.con);
     },
     discard() { this.reset(); applyScheme(this.draft ? this.draft.theme : null); },
+    problems() { return conProblems(this.draft).map(p => ({ ...p, at: /^(name|logoUrl|faviconUrl)$/.test(p.key) ? 'aussehen' : /^(tablesFrom|extra)/.test(p.key) ? 'raeume' : 'con' })); },
   };
   k.addForm(conForm);
   const cd = () => conForm.draft;
@@ -104,14 +106,14 @@ export function pinSections(k) {
     const fav = document.querySelector('link[rel="icon"]'); if (fav) fav.setAttribute('href', c.faviconUrl || themeIcon(t));
   }
 
-  function timeInput(get, set, label) { const i = input({ type: 'time', value: get(), label }); i.addEventListener('input', () => { set(i.value); conChanged(false); }); return i; }
-  function dateInput(get, set, label) { const i = input({ type: 'date', value: get(), label }); i.addEventListener('input', () => { set(i.value); conChanged(false); summary(); }); return i; }
+  function timeInput(get, set, rule) { const i = input({ type: 'time', value: get(), rule }); i.addEventListener('input', () => { set(i.value); conChanged(false); }); return i; }
+  function dateInput(get, set, rule) { const i = input({ type: 'date', value: get(), rule }); i.addEventListener('input', () => { set(i.value); conChanged(false); summary(); }); return i; }
   function summary() {
     const o = $('con-sum'); if (!o || !cd()) return;
     const d = cd(), days = Math.round((Date.parse(d.lastDay + 'T12:00Z') - Date.parse(d.firstDay + 'T12:00Z')) / 864e5) + 1;
     o.textContent = days > 0
       ? tf('{*}: {*} {*} bis {*} {*}.', plural(days, 'Tag', 'Tage'), dayTxt(d.firstDay), d.startTime, dayTxt(d.lastDay), d.endTime)
-      : T('Der letzte Tag liegt vor dem ersten.');
+      : ''; // die Meldung steht schon unter „Letzter Con-Tag“
   }
 
   function secCon() {
@@ -122,15 +124,15 @@ export function pinSections(k) {
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
         el('h3', { text: T('Ort & Zeitraum') }),
-        field(T('Ort'), k.text(() => d.place, v => { d.place = v; }, { multi: true, lines: 3, max: 120, ph: T('Jugendherberge Musterstadt\nBurgweg 1\n12345 Musterstadt') }), null, 'optional'),
+        field(T('Ort'), k.text(() => d.place, v => { d.place = v; }, { multi: true, lines: 3, max: 120, rule: 'place', ph: T('Jugendherberge Musterstadt\nBurgweg 1\n12345 Musterstadt') }), null, 'optional'),
         help(T('Steht in Texten und Mails überall dort, wo {Con-Ort} vorkommt (Anmeldung einrichten › Texte, Rundmails, Einladungen).')),
         help(T('Mit Enter beginnt eine neue Zeile, z. B. für Straße und Ort. Steht {Con-Ort} allein in einer Zeile, bleiben die Zeilen untereinander. Mitten im Satz und im Betreff werden daraus Kommas.')),
         el('div', { class: 'cols' },
-          field(T('Erster Con-Tag'), dateInput(() => d.firstDay, v => { d.firstDay = v; })),
-          field(T('Beginn'), timeInput(() => d.startTime, v => { d.startTime = v; }))),
+          field(T('Erster Con-Tag'), dateInput(() => d.firstDay, v => { d.firstDay = v; }, 'firstDay')),
+          field(T('Beginn'), timeInput(() => d.startTime, v => { d.startTime = v; }, 'startTime'))),
         el('div', { class: 'cols' },
-          field(T('Letzter Con-Tag'), dateInput(() => d.lastDay, v => { d.lastDay = v; })),
-          field(T('Ende'), timeInput(() => d.endTime, v => { d.endTime = v; }))),
+          field(T('Letzter Con-Tag'), dateInput(() => d.lastDay, v => { d.lastDay = v; }, 'lastDay')),
+          field(T('Ende'), timeInput(() => d.endTime, v => { d.endTime = v; }, 'endTime'))),
         sumP,
         help(T('Neue Partien müssen zwischen Beginn und Ende starten. Eine Stunde nach dem Ende zeigt die Pinnwand „Die Con ist vorbei“ und die Statistik.')),
         // Regeln der Pinnwand („Tische eröffnen ab“, „Mitspielen nur während der Con“) stehen bei der Pinnwand
@@ -167,13 +169,13 @@ export function pinSections(k) {
     const prev = (url, fallback, cls) => { const img = el('img', { class: cls, alt: '' }); img.src = /^https:\/\//i.test(url) ? url : fallback; return img; };
     const logoPrev = prev(d.logoUrl, themeIcon(d.theme), 'look-prev'), favPrev = prev(d.faviconUrl, themeIcon(d.theme), 'look-fav');
     const url = (key, img, label, ph) => {
-      const i = input({ type: 'url', max: 500, ph, value: d[key], label });
+      const i = input({ type: 'url', max: 500, ph, value: d[key], label, rule: key });
       i.addEventListener('input', () => { d[key] = i.value; img.src = /^https:\/\//i.test(i.value.trim()) ? i.value.trim() : themeIcon(d.theme); conChanged(false); });
       return el('div', { class: 'look-row' }, i, img);
     };
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
-        field(T('Name der Con'), k.text(() => d.name, v => { d.name = v; }, { max: 60, ph: T('z. B. VPS Con 2027') })),
+        field(T('Name der Con'), k.text(() => d.name, v => { d.name = v; }, { max: 60, rule: 'name', ph: T('z. B. VPS Con 2027') })),
         field(T('Untertitel'), k.text(() => d.subtitle, v => { d.subtitle = v; }, { multi: true, max: 200, ph: T('z. B. Vier Tage, viele Spiele.') }), null, 'optional')),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: T('Farbschema') }), box,
@@ -202,7 +204,7 @@ export function pinSections(k) {
   /** Wann und wer: „Tische eröffnen ab“, „Mitspielen nur während der Con“, Dauerspiele – gespeichert mit dem Con-Formular. */
   function tableRulesCard() {
     const d = cd(), f = d.tableFields;
-    const from = input({ type: 'datetime-local', value: d.tablesFrom.replace(' ', 'T'), label: T('Tische eröffnen ab') });
+    const from = input({ type: 'datetime-local', value: d.tablesFrom.replace(' ', 'T'), label: T('Tische eröffnen ab'), rule: 'tablesFrom' });
     from.addEventListener('input', () => { d.tablesFrom = from.value ? from.value.replace('T', ' ').slice(0, 16) : ''; conChanged(false); });
     return el('div', { class: 'card vw-sec' },
       el('h3', { text: T('Wann und wer') }),
@@ -249,7 +251,7 @@ export function pinSections(k) {
           if (!f[x]) f[x] = { on: false, label: '', required: false };
           const nodes = [sw(tf('Eigenes Feld {*}', (i + 1) + (f[x].on && f[x].label.trim() ? ': ' + f[x].label.trim() : '')), sub, () => f[x].on, v => { f[x].on = v; }),
             f[x].on ? el('div', { class: 'sub' },
-              field(T('Beschriftung'), k.text(() => f[x].label, v => { f[x].label = v; }, { max: 20, ph })),
+              field(T('Beschriftung'), k.text(() => f[x].label, v => { f[x].label = v; }, { max: 20, ph, rule: x })),
               sw(T('Pflichtfeld'), T('Ohne Angabe lässt sich kein Tisch eröffnen'), () => f[x].required, v => { f[x].required = v; })) : null];
           return i > 0 ? k.rare(x, !f[x].on, nodes) : nodes; // Feld 2 und 3: selten gebraucht
         }).flat());
@@ -532,12 +534,13 @@ export function pinSections(k) {
   const MEAL_MODES = [['kochen', T('Wir kochen gemeinsam')], ['bestellen', T('Wird bestellt')], ['selbst', T('Jeder für sich')]];
   const openMealDetails = new Set();
   /** Von–bis: halbe oder vertauschte Angaben nicht speichern (nur bei Mahlzeiten, die es gibt). */
-  function checkSpans(dr) {
-    if (dr.timeMode !== 'span') return;
-    for (const { date: d } of board.con.days) for (const [m, label] of MEALTIMES) {
+  function spanProblems(dr) {
+    const out = [];
+    if (dr.timeMode === 'span') for (const { date: d } of board.con.days) for (const [m, label] of MEALTIMES) {
       const e = !dr.plan || (dr.plan[d] || []).includes(m) ? spanError(dr.essen[d]?.[m]) : '';
-      if (e) throw new Error(tf(e === 'from' ? '{*}: Bitte auch den Beginn eintragen.' : '{*}: Das Ende muss nach dem Beginn liegen.', label + ', ' + dayLong(d)));
+      if (e) out.push({ key: 'span:' + d + ':' + m, at: 'essensplan', text: e === 'from' ? '{*}: Bitte auch den Beginn eintragen.' : '{*}: Das Ende muss nach dem Beginn liegen.' /* i18n-ok: Anzeige über say() */, args: [label + ', ' + dayLong(d)] });
     }
+    return out;
   }
   const essenForm = {
     draft: null, saved: '', label: T('Essen'),
@@ -545,7 +548,8 @@ export function pinSections(k) {
     reset() { if (!board) return; const ck = board.infos.cooking || {};
       this.draft = JSON.parse(JSON.stringify({ essen: board.infos.essen || {}, plan: board.infos.plan || null, menu: board.infos.menu || {}, timeMode: board.infos.timeMode || 'point', selfCater: !!ck.selfCater, modes: ck.modes || {}, notes: ck.notes || {} })); this.saved = JSON.stringify(this.draft); },
     dirty() { return !!this.draft && JSON.stringify(this.draft) !== this.saved; },
-    async save() { checkSpans(this.draft); const r = await api('orga/meals', { ...this.draft, stamp: board.con.mealStamp }); board.con.mealStamp = r.stamp; board.infos = { ...board.infos, ...r, cooking: { ...(board.infos.cooking || {}), selfCater: r.selfCater, modes: r.modes, notes: r.notes } }; this.reset(); kitchenData = null; cooking = null; },
+    problems() { return spanProblems(this.draft); },
+    async save() { const r = await api('orga/meals', { ...this.draft, stamp: board.con.mealStamp }); board.con.mealStamp = r.stamp; board.infos = { ...board.infos, ...r, cooking: { ...(board.infos.cooking || {}), selfCater: r.selfCater, modes: r.modes, notes: r.notes } }; this.reset(); kitchenData = null; cooking = null; },
     discard() { this.reset(); },
   };
   k.addForm(essenForm);
@@ -637,13 +641,13 @@ export function pinSections(k) {
       k.changed();
     };
     /** Zwei Zeitfelder „von … bis …“. Älterer Text, der keine Uhrzeit ist, bleibt sichtbar, bis eine Zeit eingetragen wird. */
-    function spanFields(get, set, context) {
+    function spanFields(get, set, context, rule) {
       const start = splitSpan(get()), old = start ? null : el('small', { class: 'help', text: tf('Bisher: „{*}“', get()) });
       const write = () => { old?.remove(); set(joinSpan(from.value, to.value)); mark(); };
       const from = k.text(() => start?.from || '', write, { type: 'time' }), to = k.text(() => start?.to || '', write, { type: 'time' });
       const mark = () => { const e = spanError(joinSpan(from.value, to.value)); [[from, e === 'from'], [to, e === 'order']].forEach(([i, bad]) => { bad ? i.setAttribute('aria-invalid', 'true') : i.removeAttribute('aria-invalid'); }); };
       from.setAttribute('aria-label', tf('Beginn: {*}', context)); to.setAttribute('aria-label', tf('Ende: {*}', context)); mark();
-      return el('div', { class: 'meal-plan-time is-span', role: 'group', 'aria-label': tf('Von–bis: {*}', context) }, from, el('span', { 'aria-hidden': 'true', text: T('bis') }), to, old);
+      return el('div', { class: 'meal-plan-time is-span err-box', 'data-rule': rule, role: 'group', 'aria-label': tf('Von–bis: {*}', context) }, from, el('span', { 'aria-hidden': 'true', text: T('bis') }), to, old);
     }
     function mealRow(d, m, label) {
       const key = d + '-' + m, context = label + ', ' + dayLong(d), active = on(d, m);
@@ -685,7 +689,7 @@ export function pinSections(k) {
         } }, el('span', { class: 'meal-plan-sr', text: tf('Details für {*}: ', context) }), preview, el('span', { class: 'meal-plan-chevron', 'aria-hidden': 'true', text: '›' }));
       const span = dr.timeMode === 'span';
       const get = () => ed[d]?.[m] || '', set = v => { (ed[d] ||= {})[m] = v; };
-      const time = span ? spanFields(get, set, context) : k.text(get, set, { max: 60, ph: '12:30' });
+      const time = span ? spanFields(get, set, context, 'span:' + d + ':' + m) : k.text(get, set, { max: 60, ph: '12:30' });
       if (!span) { time.className = 'meal-plan-time'; time.setAttribute('aria-label', tf('Uhrzeit: {*}', context)); }
       const mode = dr.selfCater ? el('select', { class: 'meal-plan-mode', 'aria-label': tf('Art: {*}', context),
         onchange: e => { (dr.modes[d] ||= {})[m] = e.target.value; renderFields(); k.changed(false); } },

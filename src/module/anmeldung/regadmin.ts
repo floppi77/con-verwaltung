@@ -9,13 +9,13 @@ import { accountsOfCon, kickAccess, revokeAccessStmts } from '../konten/accounts
 import { deleteCookStmt } from '../selbstversorger/cooking';
 import { mailCfg as mailReady } from '../../mail';
 import { ApiError, json, readBody } from '../../http';
-import { type ConRow, bump, range, requireOrga, settingsOf, DECIDE_ADMIN_MSG, reauthLive } from '../../con';
+import { type ConRow, bump, range, requireDecider, requireOrga, settingsOf, DECIDE_ADMIN_MSG, reauthLive } from '../../con';
 import { multiline, nameKey } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
 import { mailBudget, mailCfg, sendMail } from '../../mail';
 import { datePlus, whenText } from '../../tz';
 import { cents, euro, loadRegSettings, mealRule, tariffEffect } from './registration';
-import { cancelText, euroL, withTexts } from '../../textvars';
+import { cancelText, euroL, payRef, withTexts } from '../../textvars';
 import { type PersonRow, cancelFreeNow, cancelPolicy, costOf, helperSums, allHelpers, openAmount, refundOf, toIn, typesOf } from './signup';
 import { modulesOf, paidOk } from '../../modulkatalog';
 import { type Lang, defaultLang, keep, langOf, t, tf } from '../../i18n/i18n';
@@ -30,7 +30,7 @@ const BUSY = 'Die Daten wurden gerade geändert. Bitte versuche es erneut.';
 const STATUS = ['pending', 'confirmed', 'waitlist', 'ghost', 'cancelled'] as const;
 
 interface Reg { id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; amount: number; amount_override: number | null;
-  paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number; access_sent_ms?: number | null; helper?: number; waived?: number; invite_id?: string | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
+  paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number; access_sent_ms?: number | null; helper?: number; waived?: number; invite_id?: string | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null; wait_sort?: number | null }
 interface Per { id: string; registration_id: string; sort: number; first_name: string; last_name: string; nickname: string; email: string | null; stay: string; days: string;
   lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; checked_in_ms: number | null; person_id: string | null; minor: number; guardian: string; gender: string; smoker: string; meal_answers: string; tariff_id: string; helper: number }
 
@@ -69,6 +69,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
   });
   const registrations = d.regs.map(r => ({
     id: r.id, ref: refOf(s.refPrefix, r.ref_no), refNo: r.ref_no, email: r.email, status: r.status, statusMs: r.status_ms, createdMs: r.created_ms, updatedMs: r.updated_ms,
+    waitKey: r.wait_sort ?? r.created_ms, // Platz auf der Warteliste: nach Anmeldezeitpunkt, außer ein Admin hat umsortiert
     note: r.note, orgaNote: r.orga_note, amount: r.amount_override ?? r.amount, amountCalc: r.amount, amountOverride: r.amount_override,
     paidMs: r.paid_ms, paidAmount: r.paid_amount,
     // bezahlt und seitdem teurer bzw. billiger geworden
@@ -94,7 +95,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     refPrefix: s.refPrefix, nightPlaces: d.rooms.reduce((a, r) => a + r.beds, 0), days, nights, timeZone: con.time_zone, conName: con.name, mailReady: !!(await mailReady(env)),
     accessOpen: d.regs.filter(x => x.access_sent_ms === 1 && x.status === 'confirmed' && paidOk(con, x)).length, // gelöschte haben 2
     registrations,
-    maxDayGuests: s.maxDayGuests, roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
+    maxDayGuests: s.maxDayGuests, maxWaitlist: s.maxWaitlist, waitSorted: d.regs.some(r => r.status === 'waitlist' && r.wait_sort !== null), roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
     tariffs: (s.tariffs || []).map(t => ({ id: t.id, label: t.label, effect: tariffEffect(t) })),
     mealQuestions: await signupPolls(env, con, false),
     // Was diese Con anbietet – für „Anmeldung bearbeiten“
@@ -125,17 +126,18 @@ async function regRow(env: Env, con: ConRow, id: string) {
 /** Mail an die Person, wenn sie nachrückt – mit neuem Link (der alte gilt dann nicht mehr). */
 async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string, previousStatus: string) {
   if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
-  const s = await withTexts(env, con, await loadRegSettings(env, con), origin, reg.ref_no), token = randomToken();
+  const who = await env.DB.prepare('SELECT first_name, last_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string; last_name: string }>();
+  const first = who?.first_name || '', name = who ? who.first_name + ' ' + who.last_name : '';
+  const s = await withTexts(env, con, await loadRegSettings(env, con), origin, reg.ref_no, name), token = randomToken();
   // eigener Mail-Link: der Link auf dem Gerät der Anmeldung bleibt gültig
   const hash = await sha256Hex(token), before = (await env.DB.prepare('SELECT mail_token_hash AS h FROM registrations WHERE id = ?').bind(reg.id).first<{ h: string | null }>())?.h ?? null;
   await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(hash, reg.id).run();
-  const first = (await env.DB.prepare('SELECT first_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string }>())?.first_name || '';
   const amount = openAmount(reg), ref = refOf(s.refPrefix, reg.ref_no);
   // Von der Orga ausgelöst: Sprache der Instanz; feste Sätze werden beim Versand übersetzt, keep(…) bleibt
   const L = await defaultLang(env), cn = keep(con.name);
   const body = 'Hallo ' + keep(first) + ',\n\n' + (previousStatus === 'pending' ? 'gute Nachricht: Du bist bei „' + cn + '“ dabei' : 'gute Nachricht: Für „' + cn + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
     (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : '') +
-    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + '\nVerwendungszweck: ' + ref + (s.paymentText ? '\n\n' + keep(plain(s.paymentText)) : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
+    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + '\nVerwendungszweck: ' + keep(payRef(s, reg.ref_no, name)) + (s.paymentText ? '\n\n' + keep(plain(s.paymentText)) : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
     '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';
   try { await sendMail(env, reg.email, 'Du bist dabei – ' + cn, body, L); return true; }
   catch (e) {
@@ -213,9 +215,10 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       }
       // Storniert die Orga: gleiche Frist wie beim Selbststornieren (festgehalten); sonst gilt sie nicht mehr
       const free = st === 'cancelled' ? cancelFreeNow(cancelPolicy(await loadRegSettings(env, con), con), now) : null;
-      stmts.push(env.DB.prepare('UPDATE registrations SET status = ?, status_ms = ?, updated_ms = ?, cancel_free = ? WHERE id = ?').bind(st, now, now, free, reg.id));
+      stmts.push(env.DB.prepare('UPDATE registrations SET status = ?, status_ms = ?, updated_ms = ?, cancel_free = ?, wait_sort = NULL WHERE id = ?').bind(st, now, now, free, reg.id));
       if (st !== 'confirmed') stmts.push(env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE registration_id = ?').bind(reg.id)); // Zimmer werden frei
       if (st === 'cancelled') stmts.push(...revokeAccessStmts(env, reg.id)); // Pinnwand-Zugang dieser Con endet, das Konto bleibt
+      if (st === 'waitlist') warnings.push(...await waitlistWarnings(env, con, [reg.id], await langOf(req, env)));
       if (st === 'confirmed') {
         // Hinweis, wenn die Plätze laut Belegung überschritten werden – die Orga darf das bewusst
         warnings.push(...await capacityWarnings(env, con, [reg.id]));
@@ -325,6 +328,41 @@ export async function capacityWarnings(env: Env, con: ConRow, regIds: string[]):
     if (over.length) w.push('Tagesgäste über der Grenze (' + s.maxDayGuests + ' pro Tag): ' + over.map(([d, n]) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }) + ' ' + n).join(', ') + '.');
   }
   return w;
+}
+
+/* ---------- Warteliste: Höchstzahl und Reihenfolge ---------- */
+/** Hinweis, wenn mit diesen Anmeldungen mehr Personen auf der Warteliste stehen als eingestellt – Admins dürfen das bewusst. */
+export async function waitlistWarnings(env: Env, con: ConRow, regIds: string[], lang: Lang = 'de'): Promise<string[]> {
+  const { maxWaitlist: max } = await loadRegSettings(env, con);
+  if (max === null) return [];
+  const n = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id
+      WHERE p.con_id = ?1 AND (g.status = 'waitlist' OR g.id IN (SELECT value FROM json_each(?2)))`).bind(con.id, JSON.stringify(regIds)).first<{ n: number }>())?.n || 0;
+  return n <= max ? [] : [n === 1 ? tf('Auf der Warteliste steht damit 1 Person, eingestellt sind höchstens {*}.', lang, max) : tf('Auf der Warteliste stehen damit {*} Personen, eingestellt sind höchstens {*}.', lang, n, max)];
+}
+/**
+ * Warteliste umsortieren (nur Admins): { id, before } setzt eine Anmeldung vor eine andere (before = null: ans Ende),
+ * { reset: true } sortiert wieder nach Anmeldezeitpunkt. Die Plätze bekommen der Reihe nach die Anmeldezeitpunkte der Wartenden –
+ * wer sich später anmeldet, landet so weiter hinten.
+ */
+export async function waitMove(req: Request, env: Env, con: ConRow) {
+  await requireDecider(req, env, con);
+  const b = await readBody(req);
+  const moved = await guarded(env, con.id, BUSY, async guard => {
+    if (b.reset === true) { await env.DB.batch([...guard, env.DB.prepare('UPDATE registrations SET wait_sort = NULL WHERE con_id = ? AND wait_sort IS NOT NULL').bind(con.id)]); return null; }
+    const rows = (await env.DB.prepare("SELECT id, ref_no, created_ms FROM registrations WHERE con_id = ? AND status = 'waitlist' ORDER BY COALESCE(wait_sort, created_ms), ref_no")
+      .bind(con.id).all<{ id: string; ref_no: number; created_ms: number }>()).results;
+    const from = rows.findIndex(r => r.id === b.id);
+    if (from < 0) fail(409, 'Diese Anmeldung steht nicht mehr auf der Warteliste. Bitte neu laden.');
+    const me = rows[from], rest = rows.filter(r => r !== me), to = b.before == null ? rest.length : rest.findIndex(r => r.id === b.before);
+    if (to < 0) fail(409, 'Die Warteliste hat sich inzwischen geändert. Bitte neu laden.');
+    const order = [...rest.slice(0, to), me, ...rest.slice(to)], keys = rows.map(r => r.created_ms).sort((x, y) => x - y);
+    for (let i = 1; i < keys.length; i++) keys[i] = Math.max(keys[i], keys[i - 1] + 1);
+    await env.DB.batch([...guard, env.DB.prepare(`UPDATE registrations SET wait_sort = (SELECT json_extract(j.value, '$[1]') FROM json_each(?1) j WHERE json_extract(j.value, '$[0]') = registrations.id)
+      WHERE con_id = ?2 AND status = 'waitlist'`).bind(JSON.stringify(order.map((r, i) => [r.id, r.created_ms === keys[i] ? null : keys[i]])), con.id)]);
+    return { ref: refOf((await loadRegSettings(env, con)).refPrefix, me.ref_no), from: from + 1, to: to + 1 };
+  });
+  if (moved) note(env, moved.ref + ': Platz ' + moved.from + ' → ' + moved.to);
+  return json({ ok: true, place: moved?.to ?? null });
 }
 
 /* ---------- Zimmer automatisch zuordnen: Vorschlag (nichts wird gespeichert) und Übernehmen ---------- */

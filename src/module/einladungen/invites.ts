@@ -70,7 +70,7 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
   for (const c of cons) {
     const n = (await candidates(env, con, c.id)).length;
     const all = await env.DB.prepare(`SELECT COUNT(DISTINCT email) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')`).bind(c.id).first<{ n: number }>();
-    if (all?.n) sources.push({ slug: c.slug, name: c.name, firstDay: c.first_day, lastDay: c.last_day, consented: all.n, open: n });
+    if (all?.n) sources.push({ slug: c.slug, name: c.name, firstDay: c.first_day, lastDay: c.last_day, consented: all.n, open: n, earlier: c.first_day < con.first_day });
   }
   // Einwilligungen aus gelöschten Cons
   if (o.admin) {

@@ -14,7 +14,7 @@ import { attempt, checkLock, clientIp, recordFail } from '../../lock';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 import { whenText, zonedMs } from '../../tz';
 import { type Lang, keep, langOf, tf } from '../../i18n/i18n';
-import { withTexts } from '../../textvars';
+import { payRef, withTexts } from '../../textvars';
 import { billingOf, cleanBilling, fireAuto } from '../rechnung/billing';
 import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
@@ -322,8 +322,9 @@ export const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_
   minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], tariffId: r.tariff_id || '', mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {}, helper: !!r.helper, kept: r.cost_kept ?? undefined });
 
 async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: Lang = 'de') {
-  const [s, types, rows] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, origin, reg.ref_no)), typesOf(env, con),
-    env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
+  const rowsLoad = env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>();
+  const payer = rowsLoad.then(r => r.results[0] ? r.results[0].first_name + ' ' + r.results[0].last_name : ''); // steht auf Wunsch im Verwendungszweck
+  const [s, types, rows, name] = await Promise.all([Promise.all([loadRegSettings(env, con), payer]).then(([x, n]) => withTexts(env, con, x, origin, reg.ref_no, n)), typesOf(env, con), rowsLoad, payer]);
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), w = windowOf(s, con);
   const c = costOf(s, tmap, persons), amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount; // „Preise & Zahlung“ aus: kostenlos, auch bei altem Betrag
   const cs = cookSettings(con);
@@ -337,7 +338,7 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
   const ids = rows.results.map(r => r.person_id).filter(Boolean) as string[];
   const linked = new Map<string, { id: string; name: string; nickname: string }>(ids.length ? (await env.DB.prepare('SELECT id, name, nickname FROM people WHERE id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all<{ id: string; name: string; nickname: string }>()).results.map(p => [p.id, p] as const) : []);
   return {
-    ref: refText(s, reg.ref_no), email: reg.email, note: reg.note, inviteOk: !!reg.invite_ok, createdMs: reg.created_ms,
+    ref: refText(s, reg.ref_no), payRef: payRef(s, reg.ref_no, name), email: reg.email, note: reg.note, inviteOk: !!reg.invite_ok, createdMs: reg.created_ms,
     billing: modulesOf(con).rechnung ? billingOf(reg.billing) : null,
     invoices: modulesOf(con).rechnung ? (await env.DB.prepare("SELECT id, number, kind, json_extract(data,'$.phase') AS phase, total, variant, issued_ms, cancelled_by FROM invoices WHERE COALESCE(registration_id,advance_for) = ? ORDER BY issued_ms, seq").bind(reg.id).all<{ id: string; number: string; kind: string; phase: string; total: number; variant: string; issued_ms: number; cancelled_by: string | null }>()).results.map(x => ({ id: x.id, number: x.number, kind: x.kind, phase: x.phase, total: x.total, variant: x.variant, issuedMs: x.issued_ms, cancelled: !!x.cancelled_by })) : [],
     // Geghostete sehen einen normalen Wartelistenplatz
@@ -380,8 +381,8 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
       p.helper && !v.helper && modulesOf(con).zahlung ? tf('als Helfer kostenlos', L) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
   const pol = v.cancelPolicy ? 'Stornierung bis ' + v.cancelPolicy.untilText + ' kostenfrei.' + (v.cancelPolicy.note ? '\n' + keep(v.cancelPolicy.note) : '') : '';
   // schon (teilweise) gezahlt: statt der ganzen Summe nur den Rest verlangen
-  const dueLines = !v.paid ? 'Betrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
-    : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
+  const dueLines = !v.paid ? 'Betrag: ' + v.amountText + '\nVerwendungszweck: ' + keep(v.payRef) + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
+    : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + '\nVerwendungszweck: ' + keep(v.payRef) + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
     : 'Betrag: ' + v.amountText + '\nDeine Zahlung ist schon bei uns eingegangen – danke!';
   const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\n' + dueLines +
     (pol ? '\n\n' + pol : '') : '';

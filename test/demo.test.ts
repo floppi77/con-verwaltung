@@ -99,12 +99,12 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     const z = await call('demo/zuruecksetzen', {}, owner);
     expect(z.status).toBe(200);
     const cons = (await call('cons', undefined, owner)).data.cons.map((c: any) => c.slug).sort();
-    expect(cons).toEqual(['demo', 'demo-sommer']);
+    expect(cons).toEqual(['demo', 'demo-sommer', 'demo-spieletag', 'demo-vor-zwei-jahren', 'demo-vorjahr']);
     // eine gesicherte Con-Vorlage aus der Demo-Con (Vorlagen von Besuchern räumt der Reset weg)
     expect((await call('admin/vorlagen', undefined, owner)).data.templates.map((t: any) => t.name)).toEqual(['Demo-Con (Vorlage)']);
-    // laufende Demo-Con (Stand jetzt) und zwei frühere, schon gelöschte Cons für den Vergleich
+    // laufende Demo-Con (Stand jetzt) und zwei frühere Cons (im Archiv, Daten gelöscht) für den Vergleich
     expect((await call('admin/kennzahlen', undefined, owner)).data.stats).toMatchObject([{ conName: 'Demo-Con', deleted: false },
-      { conName: 'Demo-Con (Vorjahr)', deleted: true, regs: { persons: 23 } }, { conName: 'Demo-Con (vor zwei Jahren)', deleted: true, regs: { persons: 19 } }]);
+      { conName: 'Demo-Con (Vorjahr)', deleted: false, regs: { persons: 23 } }, { conName: 'Demo-Con (vor zwei Jahren)', deleted: false, regs: { persons: 19 } }]);
     expect((await DB().prepare('SELECT COUNT(*) AS n FROM admins').first<{ n: number }>())!.n).toBe(adminsBefore);
     expect((await call('status')).data.instanceName).toBe('Demo-Instanz');
     // Postausgang nach dem Zurücksetzen: nur die Beispiel-Mail der Demo-Daten

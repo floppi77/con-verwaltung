@@ -6,13 +6,13 @@ import { plain } from '../../richtext';
 import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from '../../mail';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { reserveOf } from '../einladungen/invites';
-import { type Kind, checkTexts, conVals, euroL, fillSubject, fillText, paymentBlock, paymentInfo, personValues, refNo, samplePerson } from '../../textvars';
+import { type Kind, checkTexts, conVals, euroL, fillSubject, fillText, paymentBlock, paymentInfo, payRef, personValues, refNo, sampleName, samplePerson } from '../../textvars';
 import { randomToken, sha256Hex } from '../../crypto';
 import type { RegSettings } from '../anmeldung/registration';
 import { kickAccess } from '../konten/accounts';
 import { openAmount } from '../anmeldung/signup';
-import { capacityWarnings } from '../anmeldung/regadmin';
-import { defaultLang, keep, mailT, type Lang } from '../../i18n/i18n';
+import { capacityWarnings, waitlistWarnings } from '../anmeldung/regadmin';
+import { defaultLang, keep, langOf, mailT, type Lang } from '../../i18n/i18n';
 import { modulesOf } from '../../modulkatalog';
 
 /**
@@ -106,16 +106,16 @@ export async function mailingTest(req: Request, env: Env, con: ConRow) {
 }
 
 /** Die beiden Zahlungsplatzhalter verwenden denselben einmal aufgelösten Text. */
-async function mailValues(env: Env, con: ConRow, s: RegSettings, origin: string, number: number, L?: Lang) {
+async function mailValues(env: Env, con: ConRow, s: RegSettings, origin: string, number: number, L?: Lang, name = '') {
   const vals = await conVals(env, con, s, origin, L);
-  vals.Zahlungsinfo = plain(paymentInfo(s, vals, number));
+  vals.Zahlungsinfo = plain(paymentInfo(s, vals, number, name));
   return vals;
 }
 
 /** Rundmail mit Beispielwerten (Anna Beispiel, Nummer 42, 42 €) füllen – für Probe und Vorschau. */
 async function sampleMail(req: Request, env: Env, con: ConRow, m: { subject: string; body: string }) {
   const origin = new URL(req.url).origin, s = await loadRegSettings(env, con);
-  const L = await defaultLang(env), vals = await mailValues(env, con, s, origin, 42, L);
+  const L = await defaultLang(env), vals = await mailValues(env, con, s, origin, 42, L, sampleName(L));
   const sample = { ...vals, ...samplePerson({ ...s, paymentText: vals.Zahlungsinfo }, L) };
   checkTexts('rundmail', [m.subject, m.body], sample);
   return { subject: fillSubject(m.subject, sample), text: mailT(keep(fillText(m.body, sample)) + footer(con, origin), L) };
@@ -150,11 +150,11 @@ export async function decide(req: Request, env: Env, con: ConRow) {
   const names = await mainNames(env, con);
   if (mail) checkTexts(kind, [subject, body], await mailValues(env, con, s, origin, 42), regs.map(r => ({ who: r.email, vals: personValues(valsOf(r, s, names.get(r.id))) })));
   // Hinweis, wenn die Zusagen die Plätze überschreiten (Übernachtung laut Belegung, Tagesgäste je Tag) – die Orga darf das bewusst
-  const warnings = decision === 'zusage' ? await capacityWarnings(env, con, regs.map(r => r.id)) : [];
+  const warnings = decision === 'zusage' ? await capacityWarnings(env, con, regs.map(r => r.id)) : await waitlistWarnings(env, con, regs.map(r => r.id), await langOf(req, env));
   // Statuswechsel und Mailaufträge in EINER Transaktion: entweder alle Ausgewählten bekommen Status und Mail, oder (bei einem Fehler)
   // ändert sich gar nichts und die Orga kann es einfach noch einmal versuchen. Mengenbasiert, damit es auch bei großen Gruppen ein Schritt bleibt.
   const now = Date.now(), status = decision === 'zusage' ? 'confirmed' : 'waitlist', idsJson = JSON.stringify(regs.map(r => r.id));
-  const stmts: D1PreparedStatement[] = [env.DB.prepare(`UPDATE registrations SET status = ?1, status_ms = ?2, updated_ms = ?2
+  const stmts: D1PreparedStatement[] = [env.DB.prepare(`UPDATE registrations SET status = ?1, status_ms = ?2, updated_ms = ?2, wait_sort = NULL
       WHERE con_id = ?3 AND id IN (SELECT value FROM json_each(?4)) AND status IN (SELECT value FROM json_each(?5))`).bind(status, now, con.id, idsJson, JSON.stringify(allowed))];
   if (mail) {
     const id = crypto.randomUUID();
@@ -187,8 +187,8 @@ export async function regMail(req: Request, env: Env, con: ConRow, id: string) {
   if (!who) fail(400, 'An diese Adresse geht es nur, wenn sie zur Anmeldung gehört.');
   if (!preview && (await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
   const origin = new URL(req.url).origin, s = await loadRegSettings(env, con);
-  const L = await defaultLang(env), common = await mailValues(env, con, s, origin, reg.ref_no, L);
-  const person = personValues(valsOf(reg, { ...s, paymentText: common.Zahlungsinfo }, who, L));
+  const L = await defaultLang(env), common = await mailValues(env, con, s, origin, reg.ref_no, L, fullName(people[0]));
+  const person = personValues(valsOf(reg, { ...s, paymentText: common.Zahlungsinfo }, who, L, fullName(people[0])));
   checkTexts('rundmail', [subject, body], common, [{ who: to, vals: person }]);
   const vals = { ...common, ...person };
   if (preview) return json({ to, subject: fillSubject(subject, vals), text: mailT(keep(fillText(body, vals)) + footer(con, origin), L) });
@@ -206,8 +206,9 @@ async function mainNames(env: Env, con: ConRow) {
   const { results } = await env.DB.prepare('SELECT registration_id, first_name, last_name FROM registrants WHERE con_id = ? AND sort = 0').bind(con.id).all<{ registration_id: string; first_name: string; last_name: string }>();
   return new Map(results.map(r => [r.registration_id, r]));
 }
-export const valsOf = (r: Reg, s: RegSettings, n?: { first_name: string; last_name: string }, L: Lang = 'de') =>
-  ({ Vorname: n?.first_name || '', Nachname: n?.last_name || '', Nummer: refNo(s, r.ref_no), Betrag: euroL(r.paid_ms && openAmount(r) > 0 ? openAmount(r) : r.amount_override ?? r.amount, L), Zahlung: paymentBlock(r, refNo(s, r.ref_no), s, c => euroL(c, L), L) });
+const fullName = (n?: { first_name: string; last_name: string } | null) => n ? (n.first_name + ' ' + n.last_name).trim() : '';
+export const valsOf = (r: Reg, s: RegSettings, n?: { first_name: string; last_name: string }, L: Lang = 'de', payer = fullName(n)) => // payer: wer angemeldet hat (steht auf Wunsch im Verwendungszweck)
+  ({ Vorname: n?.first_name || '', Nachname: n?.last_name || '', Nummer: refNo(s, r.ref_no), Zweck: payRef(s, r.ref_no, payer), Betrag: euroL(r.paid_ms && openAmount(r) > 0 ? openAmount(r) : r.amount_override ?? r.amount, L), Zahlung: paymentBlock(r, payRef(s, r.ref_no, payer), s, c => euroL(c, L), L) });
 /** Fußzeile (deutsch; wird beim Versand in die Sprache der Instanz übersetzt – der Text der Orga davor ist mit keep geschützt) */
 const footer = (con: ConRow, origin: string) => '\n\n—\n' + keep(con.name) + '\nDu bekommst diese Mail, weil du dich für ' + keep(con.name) + ' angemeldet hast. Deine Anmeldung ansehen oder ändern: über deinen persönlichen Link (aus der Mail mit der Zusage) oder auf der Anmeldeseite mit „Link neu schicken“ (' + origin + '/c/' + con.slug + '/anmeldung).';
 
@@ -235,7 +236,7 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
       if ((await mailBudget(env)) <= 0) { await done('queued'); break; }
       const s = await loadRegSettings(env, con);
       const first = await env.DB.prepare('SELECT first_name, last_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string; last_name: string }>();
-      const L = await defaultLang(env), common = await mailValues(env, con, s, m.origin, reg.ref_no, L);
+      const L = await defaultLang(env), common = await mailValues(env, con, s, m.origin, reg.ref_no, L, fullName(first));
       const vals = { ...common, ...personValues(valsOf(reg, { ...s, paymentText: common.Zahlungsinfo }, first || undefined, L)) };
       let undoLink: (() => Promise<unknown>) | null = null;
       try {

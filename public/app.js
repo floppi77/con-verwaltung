@@ -10,6 +10,7 @@ import { guvSection } from './guv.js';
 import { setupWizard, newConWizard, startWizard, wizBackLink } from './assistent.js';
 import { ico } from './symbole.js';
 import { baseOf, isHex, schemePicker } from './farben.js';
+import { conProblems, liveNumbers, markProblems } from './pruefregeln.js';
 const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender', KEY_FBMAIL = 'cv.feedbackMail';
 const store = {
   get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
@@ -63,6 +64,9 @@ const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/B
 const slugify = s => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
 /* ---------- Felder für eine Con (Einrichtung und „Neue Con“) ---------- */
+/** Meldung einer Eingaberegel in der Sprache der Seite (public/pruefregeln.js). */
+const say = p => { const C = window.CV; return !C?.T ? p.text : p.args && p.args.length ? C.tf(p.text, ...p.args) : C.T(p.text); };
+liveNumbers(document, say);
 function conFields(prefix) {
   const f = (id, label, input, help) => el('div', { class: 'f' }, el('label', { for: prefix + id }, ...label), input, help ? el('p', { class: 'help', text: help }) : null);
   const name = el('input', { type: 'text', id: prefix + 'name', maxlength: 60, placeholder: 'z. B. VPS Con 2027', autocomplete: 'off', required: true });
@@ -86,6 +90,12 @@ function conFields(prefix) {
     el('div', { class: 'grid2' }, f('to', ['Letzter Tag'], to), f('end', ['Ende'], end)),
   ];
   const values = () => ({ name: name.value, slug: slug.value, subtitle: sub.value, place: place.value, firstDay: from.value, lastDay: to.value, startTime: start.value, endTime: end.value });
+  // Zeitraum und Ort gleich beim Eingeben prüfen; die Meldung steht unter dem Feld
+  const rules = { name, firstDay: from, lastDay: to, startTime: start, endTime: end, place };
+  for (const [k, i] of Object.entries(rules)) {
+    i.dataset.rule = k;
+    i.addEventListener('change', () => { const list = conProblems(values()).filter(p => !p.missing); for (const n of nodes) markProblems(n, list, say); });
+  }
   return { nodes, values, place, focus: () => name.focus() };
 }
 
@@ -366,36 +376,39 @@ function field(label, input, hint) {
 const rootApi = (path, body) => api(path.replace(/^\/api\//, ''), body);
 const rerenderSettings = () => { if (/^#\/einstellungen/.test(location.hash)) { const keep = document.activeElement && document.activeElement.id; route(); if (keep && $(keep)) $(keep).focus(); } };
 let SETTINGS = null, lastSettingsId = '';
+/** Reihenfolge im Seitenmenü: erst, was alle sehen, dann wer hineindarf, dann Geld und Zahlen, zuletzt die Technik. */
+const SETTINGS_GROUPS = [
+  ['Auftritt', ['allgemein', 'sprache', 'impressum']],
+  ['Zugang & Konten', ['zugang', 'admins', 'konten']],
+  ['Finanzen & Zahlen', ['guv', 'finanzamt', 'zahlungen', 'kennzahlen']],
+  ['System', ['mail', 'leistung', 'archiv', 'protokoll']],
+];
 function settingsSections() {
   if (SETTINGS) return SETTINGS;
   const kit = { el, rootApi, toast, help, field, render: rerenderSettings, instanceName: () => (status && status.instanceName) || '', theme: () => (status && status.theme) || '' };
   const proto = protokollSection({ ...kit, SLUG: '' });
-  SETTINGS = [
-    { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, nameCard(), demoAdmin ? null : currencyCard(), themeCard()), real: true },
-    { id: 'mail', ic: '✉️', title: 'E-Mail-Versand', sub: 'Postfach oder Versanddienst für alle Mails', render: mailCard },
-    { id: 'archiv', ic: '🗄️', title: 'Archiv', sub: 'Archivierte Cons automatisch löschen', render: archiveDeleteCard, real: true },
-    { id: 'impressum', ic: '⚖️', title: 'Impressum', sub: 'Pflichtangaben für Startseite, Pinnwand und Anmeldung', render: impressumCard, real: true },
+  const byId = Object.fromEntries([
+    { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Währung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, nameCard(), demoAdmin ? null : currencyCard(), themeCard()), real: true },
     { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache und Zeitformat für alle', render: () => el('div', { style: 'display:grid;gap:16px' }, langCard(), timeCard()), real: true },
+    { id: 'impressum', ic: '⚖️', title: 'Impressum', sub: 'Pflichtangaben für Startseite, Pinnwand und Anmeldung', render: impressumCard, real: true },
     ...instanceSections(kit),
+    guvSection(kit), finanzamtSection(kit), statsSection(kit),
     { id: 'zahlungen', ic: '🧾', title: 'Zahlungsunterlagen', sub: 'Zahlungen aus gelöschten Anmeldungen', render: paymentsCard, real: true },
-    guvSection(kit),
-    finanzamtSection(kit),
-    statsSection(kit),
-    { id: 'leistung', ic: '⚡', title: 'Leistung', sub: 'Datenbank-Turbo', render: performanceCard, real: true },
+    { id: 'mail', ic: '✉️', title: 'E-Mail-Versand', sub: 'Postfach oder Versanddienst für alle Mails', render: mailCard },
+    { id: 'leistung', ic: '⚡', title: 'Leistung', sub: 'Wie schnell Änderungen und Mails ankommen (Turbo)', render: performanceCard, real: true },
+    { id: 'archiv', ic: '🗄️', title: 'Archiv', sub: 'Archivierte Cons automatisch löschen', render: archiveDeleteCard, real: true },
     { ...proto, sub: 'Wer hat wann was geändert – alle Cons und die Instanz' },
-  ];
+  ].map(x => [x.id, x]));
+  SETTINGS = SETTINGS_GROUPS.flatMap(([title, ids]) => ids.map(id => ({ ...byId[id], area: title })));
   return SETTINGS;
 }
-/** Einstellungen: Bereiche links in zwei Gruppen, Inhalt rechts – wie in der Verwaltung einer Con. Am Handy erst die Liste, dann der Bereich. */
+/** Einstellungen: Bereiche links in Gruppen, Inhalt rechts – wie in der Verwaltung einer Con. Am Handy erst die Liste, dann der Bereich. */
 function renderSettings(main, id) {
   if (!adminToken) { location.hash = '#/'; return; }
   const list = settingsSections().filter(x => !(x.real && demoAdmin)); // Demo: Name, Farben und Archiv nur für den echten Admin
-  const sysIds = ['leistung', 'mail', 'sprache', 'zugang', 'admins', 'protokoll'];
-  const system = sysIds.map(key => list.find(x => x.id === key)).filter(Boolean);
-  const top = list.filter(x => !system.includes(x));
-  const cur = (id === 'system' ? system[0] : list.find(x => x.id === id)) || top[0] || system[0];
+  const cur = list.find(x => x.id === id) || (id === 'system' && list.find(x => x.area === 'System')) || list[0];
   const link = x => el('a', { href: '#/einstellungen/' + x.id, 'aria-current': x === cur ? 'page' : null }, el('span', { class: 'ic' }, ico(x.ic)), el('span', { text: x.title }), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
-  const group = (title, items, extra) => items.length ? el('div', { class: 'vw-group' }, el('h3', { text: title }), items.map(link), extra || null) : null;
+  const group = (title, items) => items.length ? el('div', { class: 'vw-group' }, el('h3', { text: title }), items.map(link)) : null;
   if (cur.id !== lastSettingsId && cur.refresh) cur.refresh(); // beim Wechsel in einen Bereich neu laden (Protokoll), nicht bei jedem Neuzeichnen
   lastSettingsId = cur.id;
   document.title = 'Einstellungen · ' + ((status && status.instanceName) || 'Con-Verwaltung');
@@ -406,7 +419,7 @@ function renderSettings(main, id) {
       el('nav', { class: 'vw-nav set-side', 'aria-label': 'Einstellungen' }, 
         demoAdmin ? null : el('a', { class: 'set-wiz', href: '#/einrichtung', onclick: () => startWizard() }, el('span', { class: 'ic' }, ico('🧭')),
           el('span', { class: 'set-wiz-t' }, el('b', { text: 'Einrichtungsassistent' }), el('small', { text: 'Schritt für Schritt durch die Grundeinstellungen' })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })),
-        group('Auftritt & Teilnehmer', top), group('System', system)),
+        SETTINGS_GROUPS.map(([title]) => group(title, list.filter(x => x.area === title)))),
       el('div', { class: 'set-body' }, el('h3', { text: cur.title }), help(cur.sub), cur.render())));
 }
 
@@ -414,11 +427,11 @@ function performanceCard() {
   const demo = !!status.demo;
   const box = el('div', { class: 'card vw-sec', style: 'display:grid;gap:12px' });
   const state = el('div', { class: 'sw-opts turbo-opts help', role: 'status', text: '…' });
-  // Hier beide Stellungen zeigen, damit die Intervalle direkt vergleichbar sind.
+  // Beide Stellungen in Alltagssprache nebeneinander; die genauen Abstände stehen eingeklappt darunter.
   function explanation(on, current, end) {
     const text = on
-      ? 'Die sichtbare Pinnwand prüft mit Live-Verbindung jede Minute, ohne sie alle 10 Sekunden. Bei höchstens 150 Geräten sind vier Live-Updates pro Sekunde möglich, darüber eines. Wartende Mails werden alle 2 Minuten bearbeitet.'
-      : 'Die sichtbare Pinnwand prüft mit Live-Verbindung alle 5 Minuten, ohne sie jede Minute. Änderungen kommen weiterhin live, höchstens einmal pro Sekunde. Wartende Mails werden alle 20 Minuten bearbeitet.';
+      ? 'Auch bei schlechtem Empfang sind Änderungen nach etwa 10 Sekunden da. Wartende Mails gehen alle 2 Minuten raus. Lohnt sich an vollen Con-Tagen, wenn viele gleichzeitig auf der Pinnwand unterwegs sind.'
+      : 'Neue Tische und Mitspieler erscheinen meist sofort auf allen Handys. Nur bei schlechtem Empfang dauert es bis zu 1 Minute. Wartende Mails gehen alle 20 Minuten raus. Das reicht für die meisten Cons.';
     return el('span', { class: current ? 'cur' : null },
       el('b', { text: on ? 'Eingeschaltet:' : 'Ausgeschaltet:' }),
       current ? el('strong', { text: '✓ Aktuell' }) : null,
@@ -457,13 +470,21 @@ function performanceCard() {
   retry.onclick = () => update();
   action.onclick = () => update({ hours: active ? 0 : duration.value === 'unlimited' ? 'unlimited' : Number(duration.value) });
   box.append(state,
-    help('Die Versandgrenzen bleiben in beiden Fällen gleich.'),
+    help('Was dahintersteckt: Jedes Handy mit offener Pinnwand fragt immer wieder beim Server nach, ob es etwas Neues gibt. Mit dem Turbo fragt es öfter.'),
     el('div', { role: 'note', style: 'background:var(--gold-soft);border-radius:12px;padding:12px' },
       el('strong', { text: 'Höherer Verbrauch für alle Cons' }),
-      help('Beispiel ohne Live-Verbindung: 150 Geräte in 10 Stunden brauchen allein für die Prüfungen 540.000 statt 90.000 Aufrufe. Im kostenlosen Tarif sind 100.000 pro Tag für das ganze Konto enthalten. Bei Überschreitung kann die App ausfallen. Der Schalter ändert keinen Tarif.')),
+      help('Jede Nachfrage zählt. Im kostenlosen Cloudflare-Tarif sind 100.000 am Tag enthalten, für alle eure Cons zusammen – ähnlich wie das Datenvolumen beim Handy. Mit dem Turbo ist das schneller aufgebraucht, und dann kann die App bis zum nächsten Tag ausfallen.'),
+      help('Tipp: Nur für die Con-Tage einschalten. Bei großen Cons vorher den bezahlten Cloudflare-Tarif buchen; der Schalter selbst ändert keinen Tarif und kostet nichts.')),
+    el('details', { class: 'more' }, el('summary', { text: 'Genaue Zahlen' }),
+      el('ul', { class: 'help', style: 'margin:8px 0 0;padding-left:20px;display:grid;gap:4px' },
+        ['Nachfrage bei gutem Empfang (zur Sicherheit): alle 5 Minuten, mit Turbo jede Minute.',
+          'Nachfrage bei schlechtem Empfang: jede Minute, mit Turbo alle 10 Sekunden.',
+          'Änderungen, die sofort verschickt werden: höchstens eine pro Sekunde, mit Turbo bis zu vier (über 150 Geräte: eine).',
+          'Beispiel: 150 Handys mit schlechtem Empfang fragen in 10 Stunden etwa 90.000-mal nach, mit Turbo 540.000-mal.',
+          'Wie viele Mails am Tag möglich sind, bleibt gleich.'].map(t => el('li', { text: t })))),
     demo ? help('In der Demo lässt sich der Datenbank-Turbo nicht einschalten.') : choices,
     el('div', { class: 'row' }, action, retry), error,
-    help('Offene Pinnwände übernehmen die Änderung bei der nächsten Abfrage oder beim Neuladen.'));
+    help('Schon geöffnete Pinnwände stellen sich nach ein paar Minuten von selbst um.'));
   update();
   return box;
 }
@@ -473,7 +494,7 @@ function offerTfa(main, instance) {
   const done = async () => { location.hash = '#/'; await load(); };
   main.replaceChildren(el('div', { class: 'card', style: 'display:grid;gap:12px' },
     el('h2', { style: 'margin:0', text: 'Admin-Zugang absichern' }),
-    el('p', { class: 'help', style: 'margin:0', text: 'Empfohlen: Zusätzlich zum Passwort fragt die Anmeldung nach einem Code aus einer Authenticator-App auf deinem Handy. Wer nur dein Passwort kennt, kommt so nicht hinein. Dauert etwa 2 Minuten – oder später auf der Startseite unter Einstellungen › System › Dein Admin-Zugang.' }),
+    el('p', { class: 'help', style: 'margin:0', text: 'Empfohlen: Zusätzlich zum Passwort fragt die Anmeldung nach einem Code aus einer Authenticator-App auf deinem Handy. Wer nur dein Passwort kennt, kommt so nicht hinein. Dauert etwa 2 Minuten – oder später auf der Startseite unter Einstellungen › Zugang & Konten › Dein Admin-Zugang.' }),
     tfaSetup({ post: (path, body) => api(path, body), toast, instance, onDone: done, onCancel: done, cancelText: 'Später' })));
 }
 
@@ -960,7 +981,7 @@ $('login-form').addEventListener('submit', async ev => {
     const r = await api('admin/login', { username: $('login-user').value.trim() || undefined, password: $('login-pw').value, code: $('login-code').value.trim() || undefined });
     if (r.need2fa) { $('login-code-f').hidden = false; $('login-err').textContent = ''; $('login-code').focus(); return; }
     adminToken = r.token; store.set(KEY_ADMIN, adminToken); store.set(KEY_USER, r.username || ''); $('login-dlg').close();
-    toast(r.recovered ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › System › Dein Admin-Zugang neu einrichten.' : 'Angemeldet.'); await load();
+    toast(r.recovered ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › Zugang & Konten › Dein Admin-Zugang neu einrichten.' : 'Angemeldet.'); await load();
   } catch (e) { $('login-err').textContent = e.message; }
   finally { b.disabled = false; }
 });

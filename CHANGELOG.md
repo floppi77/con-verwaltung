@@ -2,6 +2,35 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.84.0 – Dezember 2026
+
+**Warteliste**
+
+- Plätze auf der Warteliste richten sich nach dem Zeitpunkt der Anmeldung. Admins können im Filter „Warteliste“ umsortieren: am Griff ziehen (Maus oder Finger) oder mit den Pfeiltasten. „Nach Anmeldezeitpunkt sortieren“ stellt die alte Reihenfolge wieder her.
+- Stehen mit einer Auswahl mehr Personen auf der Warteliste als eingestellt, erscheint eine Warnung. Admins können trotzdem weitermachen. „Warteliste höchstens“ lässt sich jetzt auch einstellen, wenn die Orga die Plätze vergibt.
+
+**Einstellungen**
+
+- Ungültige Eingaben meldet die App sofort direkt am Feld und in der Speicherleiste, z. B. wenn „Für alle offen ab“ nach dem Anmeldeschluss liegt. Die Meldung blockiert nichts und verschwindet, sobald der Wert passt. Bisher lag sie unsichtbar hinter der Speicherleiste.
+- Neu: „Name im Verwendungszweck“ (Anmeldung einrichten › Anmeldung). Dann steht in Mails und unter „Meine Anmeldung“ z. B. „VPSCON2027-0042 Anna Fliege“. Rechnungen nennen weiter nur die Nummer.
+- Vorschau der Texte: „In E-Mails“ zeigt die ganze Zusage-Mail mit Betreff und Text statt nur der Zahlungsangaben.
+- Menü der Verwaltung: Ein Klick auf eine Kategorie öffnet am großen Bildschirm gleich ihren obersten Punkt.
+- Startseite › Einstellungen: Das Menü ist neu geordnet in Auftritt, Zugang & Konten, Finanzen & Zahlen und System.
+- Leistung: Was der Turbo bewirkt, steht jetzt in Alltagssprache da. Die genauen Zahlen lassen sich aufklappen.
+
+**Einladungen**
+
+- „Bestimmte Con“ bietet nur frühere Cons an, neueste zuerst und mit Monat und Jahr.
+
+**Pinnwand**
+
+- Meldung „… wurde ohne Handy eingetragen“: „Wiedererkennung & PIN“ ist jetzt ein Link. Er öffnet gleich das Übernehmen, danach läuft die ursprüngliche Eingabe weiter.
+- Das Fenster zum Anmelden mit Benutzername oder PIN ist am Handy nicht mehr rechts abgeschnitten.
+
+**Demo**
+
+- Drei frühere Cons im Archiv, deren Teilnehmende sich einladen lassen, und eine volle Warteliste zum Umsortieren.
+
 ## 0.83.0 – Dezember 2026
 
 - Farbschema: neun abgestimmte Kombinationen aus zwei Farben, je Con und für die Startseite. Pastell: Minze & Flieder, Flieder & Vanille, Himmel & Minze, Rosé & Himmel, Pfirsich & Salbei. Kräftig: Hafen, Herbstlaub, Lavendelfeld, Beerengarten. Die zweite Farbe steht für Hinweise und Mitteilungen, der Hintergrund ist passend getönt. Einzelfarben und „Eigene Farbe“ bleiben.

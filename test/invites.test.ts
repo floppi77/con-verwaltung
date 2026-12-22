@@ -40,7 +40,7 @@ it('Einladungen 9d: nur Admin, nur mit Einwilligung, Warteschlange, Vorbelegung,
   expect((await call(C + 'orga/einladungen', { from: 'alt-26' }, { token: orga })).status).toBe(403);
 
   let o = (await call(C + 'orga/einladungen', undefined, T)).data;
-  expect(o.sources).toEqual([{ slug: 'alt-26', name: 'Alt 26', firstDay: day(10), lastDay: day(11), consented: 2, open: 2 }]); // Xaver, Vera
+  expect(o.sources).toEqual([{ slug: 'alt-26', name: 'Alt 26', firstDay: day(10), lastDay: day(11), consented: 2, open: 2, earlier: true }]); // Xaver, Vera
   expect(o.mailReady).toBe(false);
   expect(o.regState).toBe('disabled');
   expect((await call(C + 'orga/einladungen', { from: 'alt-26' }, T)).data.error).toMatch(/E-Mail-Versand/);

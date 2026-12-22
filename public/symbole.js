@@ -45,7 +45,7 @@ const P = {
   stift: '<path d="M4 20h4L19 9l-4-4L4 16ZM13.5 6.5l4 4"/>',
   muell: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', kreuz: '<path d="M18 6 6 18M6 6l12 12"/>', haken: '<path d="m5 12 5 5 9-10"/>',
-  menue: '<path d="M4 7h16M4 12h16M4 17h16"/>', mehr: '<path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/>', pfeil: '<path d="M15 5 8 12l7 7"/>', auge: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  griff: '<path stroke-width="3" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>', menue: '<path d="M4 7h16M4 12h16M4 17h16"/>', mehr: '<path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/>', pfeil: '<path d="M15 5 8 12l7 7"/>', auge: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   schloss: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', blase: '<path d="M4 5h16v11H10l-4 4v-4H4Z"/>', stern: '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8Z"/>',
   birne: '<path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2h-5c0-.8-.4-1.5-1-2Z"/>',
   achtung: '<path d="M12 4 2.5 20h19ZM12 10v4M12 17.2v.01"/>', uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', geld: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/>',

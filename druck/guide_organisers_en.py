@@ -110,7 +110,7 @@ def build():
                 'for future cons. You run it '
                 '<b>yourself</b>, in your own Cloudflare account – the data belongs to you, and you can create as many cons as you like. '
                 'You don\'t need to program. Allow about <b>30 minutes</b>. The interface is available in German and English; '
-                'after setup, choose <b>Settings › System › Language</b> on the start page to use English for everyone.', 10)
+                'after setup, choose <b>Settings › Appearance › Language</b> on the start page to use English for everyone.', 10)
     y = text(y, 'Project and current version of this guide: ' + link(REPO), 9.6)
 
     y = heading(y, 'What you need')
@@ -159,8 +159,8 @@ def build():
              '<b>“Management”</b> – this opens the <b>management page</b>. At the top is the <b>Overview</b> (key figures, “To do”), on the left six groups: <b>Con</b>, <b>Set up registration</b>, '
              '<b>Participants</b>, <b>Food</b>, <b>Board</b> and <b>Admin</b>; a click opens a group (as a list on a phone). What applies to all cons is on the start page under <b>“Settings”</b>: there under '
              '<b>System › Your admin access</b> switch on <b>two-factor sign-in</b> with an authenticator app (also offered right after setup) '
-             'and print the <b>recovery code</b>. More admins? Invite them under <b>Settings › System › Admins</b>: each person gets an '
-             'invitation link and sets their own password. Under <b>Settings › System › Language</b> you choose German or English for everyone.')
+             'and print the <b>recovery code</b>. More admins? Invite them under <b>Settings › Access &amp; accounts › Admins</b>: each person gets an '
+             'invitation link and sets their own password. Under <b>Settings › Appearance › Language</b> you choose German or English for everyone.')
     y = step(y, 6, 'Set up email sending',
              'On the start page (as admin) <b>Settings › System › Email sending</b>: choose a route – <b>your own mailbox</b> (GMX, WEB.DE, T-Online, Gmail, Posteo …), '
              '<b>Brevo</b>, <b>Mailjet</b>, <b>Mailgun</b> or <b>Google account</b>. The page shows matching instructions with links and suggests the daily limit; '

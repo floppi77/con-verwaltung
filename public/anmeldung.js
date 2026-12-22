@@ -192,11 +192,13 @@ function showPreview(view) {
       openAmount: 0, persons: [{ firstName: 'Anna', lastName: 'Beispiel', cost: [{ label: 'Übernachtung pro Nacht', qty: 3, sum: amount }] }], cancelPolicy: F.cancelPolicy ? { text: F.cancelPolicy } : null };
     $('main').replaceChildren(el('div', { class: 'card vw-sec' }, el('h2', { text: 'Meine Anmeldung' }), el('p', { class: 'help', text: 'Beispiel: Anna Beispiel, 3 Nächte. Die Zahlungsinfo erscheint, sobald dein Platz zugesagt ist.' })), costCard(m));
   } else {
-    const pay = tx('Betrag') + ': ' + euro(4500) + '\n' + tx('Verwendungszweck') + ': ' + d.ref + (d.paymentText ? '\n\n' + plainText(d.paymentText) : '');
     $('main').replaceChildren(el('div', { class: 'card vw-sec' }, el('h2', { text: 'In E-Mails' }),
       el('p', { class: 'help', text: 'Mails sind reiner Text: Sternchen und Rauten entfallen, Links erscheinen mit ihrer Adresse.' }),
       d.infoText ? [el('h3', { text: 'Infotext (Einladung, gekürzt)' }), el('pre', { class: 'mail-preview', translate: 'no', text: plainText(d.infoText).slice(0, 700) })] : null,
-      payOn() && d.paymentText ? [el('h3', { text: 'Zahlung (Zusage-Mail)' }), el('pre', { class: 'mail-preview', translate: 'no', text: pay })] : null,
+      d.mail ? [el('h3', { text: 'Zusage-Mail' }),
+        el('p', { class: 'help', text: 'So kommt die Zusage bei einer Beispielperson an. Betreff und Text änderst du beim Verschicken unter Teilnehmende › Anmeldungen.' }),
+        payOn() ? el('p', { class: 'help', text: 'Bei automatischer Platzvergabe steht die Zahlung stattdessen gleich in der Bestätigung nach dem Anmelden.' }) : null,
+        el('p', { class: 'help' }, el('b', { text: 'Betreff: ' }), el('span', { translate: 'no', text: d.mail.subject })), el('pre', { class: 'mail-preview', translate: 'no', text: d.mail.text })] : null,
       d.privacyText && !d.privacyOff ? [el('h3', { text: 'Datenschutz (Auskunft)' }), el('pre', { class: 'mail-preview', translate: 'no', text: plainText(d.privacyText).slice(0, 700) + (d.privacyText.length > 700 ? ' …' : '') })] : null));
   }
   if (view !== 'form') $('main').prepend(previewBar(view)); // im Formular setzt ihn renderForm – sonst verschwände er bei jedem Neuzeichnen (z. B. Tag angekreuzt)
@@ -674,7 +676,7 @@ function costCard(m) {
       !m.helper && m.amount > 0 && m.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + m.cancelPolicy.text }) : null) : null;
 }
 /** Zahlungsinfo der Orga (mit Auszeichnung) und darunter der Verwendungszweck dieser Anmeldung. */
-const payText = m => el('div', { class: 'pay' }, m.paymentText ? renderRich(m.paymentText, 'info') : null, el('p', { text: 'Verwendungszweck: ' + m.ref }));
+const payText = m => el('div', { class: 'pay' }, m.paymentText ? renderRich(m.paymentText, 'info') : null, el('p', null, 'Verwendungszweck: ', el('span', { translate: 'no', text: m.payRef || m.ref })));
 function showMine(o = {}) {
   $('main').classList.remove('reg-deep');
   const m = mine, [stTxt, stIc] = STATUS[m.status] || [m.status, ''];

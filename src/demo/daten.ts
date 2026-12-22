@@ -25,7 +25,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.83.0';
+export const DEMO_DATA_VERSION = '0.84.0';
 
 /** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
 async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
@@ -112,7 +112,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
 
   // Anmeldung: offen bis zum letzten Tag, Plätze vergibt die Orga, Verpflegung inklusive, zwei Tarife
   const rs = {
-    ...defaultRegSettings({ slug: DEMO_SLUG }), enabled: true, closesAt: days[3] + ' 12:00', editUntil: days[3] + ' 12:00', maxDayGuests: 12,
+    ...defaultRegSettings({ slug: DEMO_SLUG }), enabled: true, closesAt: days[3] + ' 12:00', editUntil: days[3] + ' 12:00', maxDayGuests: 12, maxWaitlist: 6, refName: true, // Warteliste ist genau voll: Wer noch jemanden daraufsetzt, sieht die Warnung
     infoText: 'Willkommen zur Demo-Con! Hier kannst du alles ausprobieren – Anmeldungen, Zimmer, Tische. Jede Nacht wird alles zurückgesetzt.\n\n**Hier treffen wir uns:**\n{Con-Ort}',
     privacyText: 'Datenschutz (Beispiel für die Demo)\n\nWir speichern deine Anmeldung nur für die {Con} ({Con-Datum}). Fragen an orga@demo-con.invalid.\n\nWie lange wir speichern\n'
       + '• Sensible Angaben (Allergien, Ernährungsform, Bemerkung) löschen wir {Löschung sensible Daten}.\n• Private Nachrichten auf der Pinnwand löschen wir {Löschung Nachrichten}.\n'
@@ -476,7 +476,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   prog(days[1], '20:00', '22:00', 'Kneipenquiz', 'Wintergarten', 'Teams bis 6 Personen – Anmeldung am Orga-Tisch');
   prog(days[2], '10:00', '13:00', 'Azul-Turnier', 'Saal', '');
   prog(days[2], '23:00', '01:00', 'Werwolf-Nacht', 'Keller', '');
-  // Kennzahlen zweier früherer (schon gelöschter) Cons – zeigen Startseite › Einstellungen › Kennzahlen und den Vergleich
+  // Kennzahlen zweier früherer Cons (Daten schon gelöscht) – zeigen Startseite › Einstellungen › Kennzahlen und den Vergleich
   const pastCon = (key: string, name: string, back: number, f: number) => {
     const past = datePlus(today, -back), pd = [0, 1, 2, 3].map(n => datePlus(past, n)), n = (x: number) => Math.round(x * f);
     const heat: Record<string, number> = {};
@@ -527,5 +527,41 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   // … und ein eintägiger Spieletag im letzten halben Jahr: So zeigt ein Jahr mehrere Cons nebeneinander
   pastMoney('demo-spieletag', 'Demo-Spieletag', 180, [1500, 1500, 3000, 1500, 4500, 1500, 3000, 1500, 1500, 3000, 1500], -1,
     [['venue', 'Bürgerhaus Musterstadt', 12000, -8], ['food', 'Bäckerei Musterkorn', 4600, 0], ['materials', 'Druckerei Spielstein', 1450, -5]]);
+
+  // Warteliste mit mehreren Personen: zum Umsortieren mit dem Griff (Anmeldungen › Warteliste)
+  ([[['Paula', 'Krämer']], [['Robin', 'Stein'], ['Kim', 'Stein']], [['Levin', 'Ott']]] as [string, string][][]).forEach((ps, i) => {
+    const gid = id(), at = now - (9 - i * 3) * 864e5 - i * 37e5, type = Math.min(1, ps.length - 1);
+    add(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms) VALUES (?, ?, ?, ?, ?, 'waitlist', ?, ?, 0, ?, ?, ?, ?)`,
+      gid, C, ref + 1 + i, (ps[0][0] + '.' + ps[0][1]).toLowerCase().replace('ä', 'ae') + '@demo.invalid', 'demo-' + gid, i === 1 ? 'Wir kommen gern auch kurzfristig.' : '', ps.length * nights.length * TYPES[type].price, at, at, at, at + 36e5);
+    ps.forEach((p, k) => add(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, stay, days, lodging_type_id, meals, diet, allergies, roommate_wish) VALUES (?, ?, ?, ?, ?, ?, 'night', ?, ?, 1, 'normal', '', '')`,
+      id(), gid, C, k, p[0], p[1], JSON.stringify(nights), typeIds[type]));
+  });
+
+  // Frühere Cons im Archiv: Anmeldungen sind schon gelöscht, übrig sind nur Name und E-Mail von allen, die wieder eingeladen werden möchten
+  // (Stand wie nach „Daten nach der Con“). Füllt Einladungen › „Teilnehmende früherer Cons einladen“; Geld und Kennzahlen stehen oben getrennt.
+  const GUESTS: [string, string][] = [['Hannah', 'Wolf'], ['Moritz', 'Adler'], ['Selma', 'Yildiz'], ['Oskar', 'Lindner'], ['Carla', 'Neumann'], ['Tarek', 'Haddad'], ['Ida', 'Sommer'], ['Bruno', 'Keller'],
+    ['Nele', 'Petersen'], ['Anton', 'Vogt'], ['Mira', 'Schuster'], ['Kasper', 'Brandt'], ['Leonie', 'Roth'], ['Samuel', 'Fuchs'], ['Greta', 'Winkler'], ['Yusuf', 'Aydin'], ['Pia', 'Lorenz'], ['Henri', 'Busch']];
+  const mail = (f: string, l: string) => (f + '.' + l).toLowerCase() + '@demo.invalid';
+  // zwei aus der laufenden Demo-Con waren schon früher dabei: Sie werden beim Einladen übersprungen
+  const known = conf.slice(0, 2).map(g => ({ f: g.persons[0].first, l: g.persons[0].last, m: g.email }));
+  const pastInvites = (key: string, name: string, back: number, length: number, who: number[], knownN: number) => {
+    const first = datePlus(today, -back), over = now - (back - 10) * 864e5;
+    add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev, archived_ms)
+         VALUES (?, ?, ?, 'Vorbei – nur noch im Archiv', ?, ?, '15:00', '14:00', ?, 'archived', '{}', ?, 1, ?)`, key, key, name, first, datePlus(first, length - 1), TZ, over - 120 * 864e5, over);
+    add('INSERT OR REPLACE INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)', key, JSON.stringify({ enabled: false, purgedMs: over + 80 * 864e5 }), over + 80 * 864e5);
+    [...known.slice(0, knownN), ...who.map(i => ({ f: GUESTS[i][0], l: GUESTS[i][1], m: mail(...GUESTS[i]) }))].forEach((p, i) => {
+      const rid = id(), at = over - (100 - i) * 864e5;
+      add(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, orga_note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, access_sent_ms)
+           VALUES (?, ?, ?, ?, ?, 'purged', '', '', 0, 1, ?, ?, ?, ?, 2)`, rid, key, i + 1, p.m, 'geloescht:' + rid, at, at, over + 80 * 864e5, at);
+      add(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, stay, days, meals, diet, allergies, roommate_wish) VALUES (?, ?, ?, 0, ?, ?, 'night', '[]', 0, 'normal', '', '')`, id(), rid, key, p.f, p.l);
+    });
+  };
+  // Einige waren mehrmals dabei: „Alle früheren Cons“ lädt sie trotzdem nur einmal ein
+  pastInvites('demo-spieletag', 'Demo-Spieletag', 180, 1, [0, 1, 2, 3, 12, 13], 1);
+  pastInvites('demo-vorjahr', 'Demo-Con (Vorjahr)', 365, 4, [0, 1, 4, 5, 6, 7, 8, 9, 14], 2);
+  pastInvites('demo-vor-zwei-jahren', 'Demo-Con (vor zwei Jahren)', 730, 4, [0, 4, 5, 10, 11, 15], 0);
+  // Einladungsliste aus einer ganz gelöschten Con, und eine Person, die keine Einladungen mehr möchte
+  for (const i of [16, 17]) add('INSERT INTO invite_contacts (email, first_name, last_name, source_con, consent_ms, updated_ms) VALUES (?, ?, ?, ?, ?, ?)', mail(...GUESTS[i]), GUESTS[i][0], GUESTS[i][1], 'Demo-Con (gelöscht)', now - 1100 * 864e5, now - 900 * 864e5);
+  add('INSERT INTO invite_optout (email, created_ms) VALUES (?, ?)', mail(...GUESTS[9]), now - 200 * 864e5);
   return out;
 }

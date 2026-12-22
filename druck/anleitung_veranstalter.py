@@ -158,8 +158,8 @@ def build():
              '<b>„Verwaltung“</b> – das öffnet die <b>Verwaltungsseite</b>. Oben steht der <b>Überblick</b> („Zu erledigen“, wichtigste Zahlen), links sechs Gruppen: <b>Con</b>, <b>Anmeldung einrichten</b>, '
              '<b>Teilnehmende</b>, <b>Essen</b>, <b>Pinnwand</b> und <b>Admin</b>; ein Klick klappt eine Gruppe auf (am Handy als Liste). Was für alle Cons gilt, steht auf der Startseite unter <b>„Einstellungen“</b>: Dort unter '
              '<b>System › Dein Admin-Zugang</b> die <b>Zwei-Faktor-Anmeldung</b> mit einer Authenticator-App einschalten (wird auch gleich nach der Einrichtung angeboten) '
-             'und den <b>Wiederherstellungscode</b> ausdrucken. Mehr Admins? Unter <b>Einstellungen › System › Admins</b> einladen: Jede Person bekommt einen '
-             'Einladungslink und legt ihr eigenes Passwort fest. Unter <b>Einstellungen › System › Sprache</b> stellst du Deutsch oder Englisch für alle ein.')
+             'und den <b>Wiederherstellungscode</b> ausdrucken. Mehr Admins? Unter <b>Einstellungen › Zugang &amp; Konten › Admins</b> einladen: Jede Person bekommt einen '
+             'Einladungslink und legt ihr eigenes Passwort fest. Unter <b>Einstellungen › Auftritt › Sprache</b> stellst du Deutsch oder Englisch für alle ein.')
     y = step(y, 6, 'E-Mail-Versand einrichten',
              'Auf der Startseite (als Admin) <b>Einstellungen › System › E-Mail-Versand</b>: Versandweg wählen – <b>eigenes Postfach</b> (GMX, WEB.DE, T-Online, Gmail, Posteo …), '
              '<b>Brevo</b>, <b>Mailjet</b>, <b>Mailgun</b> oder <b>Google-Konto</b>. Die Seite zeigt passend eine Anleitung mit Links, schlägt die Tagesgrenze vor; '
