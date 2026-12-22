@@ -29,20 +29,20 @@ export async function themeColors(slug, theme) {
     const css = await (await fetch(slug ? '/c/' + slug + '/theme.css' : '/api/theme.css?t=' + encodeURIComponent(theme || ''))).text(), m = css.match(/:root\{([^}]*)\}/);
     if (m) for (const [, k, c] of m[1].matchAll(/(--[\w-]+):(#[0-9a-fA-F]{6})/g)) v[k] = c;
   } catch { /* Grün */ }
-  const brand = v['--brand'] || '#1e6b3c';
-  return { brand, soft: v['--brand-soft'] || '#e2efe5', ink: v['--brand-ink'] || '#1a5c34', text: v['--text' /* i18n-ok: CSS */] || '#17231c', muted: v['--muted' /* i18n-ok: CSS */] || '#5b6a60', light: mix(brand, '#ffffff', 0.4), dark: mix(brand, '#000000', 0.32), kicker: mix(brand, '#ffffff', 0.72), sub: mix(brand, '#ffffff', 0.86) };
+  const brand = v['--print' /* i18n-ok: CSS */] || v['--brand'] || '#1e6b3c'; // Pastell: kräftigerer Ton, weil auf dem Kopf weiße Schrift steht
+  return { brand, soft: v['--brand-soft'] || '#e2efe5', ink: v['--brand-ink'] || '#1a5c34', text: v['--text' /* i18n-ok: CSS */] || '#17231c', muted: v['--muted' /* i18n-ok: CSS */] || '#5b6a60', gold: v['--gold' /* i18n-ok: CSS */] || '#8a5d12', goldSoft: v['--gold-soft' /* i18n-ok: CSS */] || '#f7ead0', box: v['--bg' /* i18n-ok: CSS */] || '#f4f1ea', line: v['--border' /* i18n-ok: CSS */] || '#e2dacb', light: mix(brand, '#ffffff', 0.4), dark: mix(brand, '#000000', 0.32), kicker: mix(brand, '#ffffff', 0.72), sub: mix(brand, '#ffffff', 0.86) };
 }
 
 /* Mehrseitige Dokumente: werden beim Öffnen in echte A4-Blätter aufgeteilt (Bildschirm = Druck),
    jedes Blatt mit Fußzeile und „Seite x von y“ – in allen Browsern, auch Safari. */
-const SHEETS = `.sheet{width:210mm;height:297mm;margin:12px auto;background:#fff;position:relative;overflow:hidden;box-shadow:0 2px 12px rgb(0 0 0/.2)}
+const SHEETS = c => `.sheet{width:210mm;height:297mm;margin:12px auto;background:#fff;position:relative;overflow:hidden;box-shadow:0 2px 12px rgb(0 0 0/.2)}
 .sheet-body{position:absolute;left:0;right:0;top:14mm;bottom:15mm;overflow:hidden}
 .sheet.first .sheet-body{top:0}
 .sheet-body>:not(.band):not(.warnband){margin-left:18mm;margin-right:18mm}
 .sheet-body>table{width:calc(100% - 36mm)}
 .sheet-body>:first-child{margin-top:0}
 .sheet-body>.band+:not(.warnband),.sheet-body>.warnband+*{margin-top:6mm}
-.sheet-foot{position:absolute;left:18mm;right:18mm;bottom:0;height:15mm;display:flex;justify-content:space-between;align-items:center;gap:6mm;border-top:.8pt solid #e2dacb;font:8.5pt system-ui,sans-serif;color:#5b6a60}
+.sheet-foot{position:absolute;left:18mm;right:18mm;bottom:0;height:15mm;display:flex;justify-content:space-between;align-items:center;gap:6mm;border-top:.8pt solid ${c.line};font:8.5pt system-ui,sans-serif;color:${c.muted}}
 #src{display:none}
 @media print{.sheet{margin:0;box-shadow:none;break-after:page}.sheet:last-child{break-after:auto}}`;
 /* Aufteilen: Blöcke der Reihe nach einfüllen; Tabellen und Listen zeilenweise, Überschrift wandert mit dem nächsten Block. */
@@ -74,8 +74,8 @@ src.parentNode.removeChild(src);
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(run);
 })();`;
 function css(c, multi) {
-  return '@page{size:A4;margin:0}' + (multi ? SHEETS : '') + /* i18n-ok: CSS */ `*{box-sizing:border-box}html,body{margin:0}
-body{font:10.5pt/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#17231c;background:#ddd;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  return '@page{size:A4;margin:0}' + (multi ? SHEETS(c) : '') + /* i18n-ok: CSS */ `*{box-sizing:border-box}html,body{margin:0}
+body{font:10.5pt/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:${c.text};background:#ddd;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .bar{position:sticky;top:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#fff;border-bottom:1px solid #ccc;font-size:13px;z-index:2}
 .bar button{font:inherit;font-weight:700;padding:9px 16px;border-radius:10px;border:0;background:${c.brand};color:#fff;cursor:pointer}
 .page{width:210mm;min-height:297mm;margin:12px auto;background:#fff;position:relative;display:flex;flex-direction:column;box-shadow:0 2px 12px rgb(0 0 0/.2)}
@@ -90,12 +90,12 @@ main{padding:6mm 18mm 0;flex:1}
 h2{margin:0;font-size:21pt;line-height:1.15;font-weight:900}
 h3{margin:6mm 0 2.5mm;font-size:13.5pt;font-weight:900}
 .hero{display:flex;gap:9mm;align-items:center}
-.qr{width:49mm;height:49mm;flex:none;border:1.2pt solid #e2dacb;border-radius:4mm;padding:4mm;background:#fff}
+.qr{width:49mm;height:49mm;flex:none;border:1.2pt solid ${c.line};border-radius:4mm;padding:4mm;background:#fff}
 .qr svg{display:block;width:100%;height:100%}
-.hero p{margin:3mm 0 0;color:#5b6a60;font-size:10.8pt}
+.hero p{margin:3mm 0 0;color:${c.muted};font-size:10.8pt}
 .hero .url{color:${c.brand};font-weight:600;font-size:8.6pt;margin-top:2mm;word-break:break-all}
 .steps{display:grid;grid-template-columns:1fr 1fr;gap:2.2mm 5mm;position:relative}
-.step{border-radius:4mm;padding:2.8mm 4mm 2.8mm 6mm;background:#f4f1ea}
+.step{border-radius:4mm;padding:2.8mm 4mm 2.8mm 6mm;background:${c.box}}
 .step.first{background:${c.soft}}
 .step b.t{display:flex;align-items:center;gap:2.5mm;font-size:11.5pt;margin-bottom:1mm}
 .step b.t::before{content:"";width:3.2mm;height:3.2mm;border-radius:50%;background:${c.brand};flex:none}
@@ -104,14 +104,14 @@ h3{margin:6mm 0 2.5mm;font-size:13.5pt;font-weight:900}
 .steps>.step:nth-of-type(odd):last-of-type{grid-column:1/-1}
 .page.eng .band{min-height:34mm;padding:5mm 18mm}.page.eng .band img{width:24mm;height:24mm}.page.eng .band h1{font-size:23pt}.page.eng main{padding-top:4mm}
 .page.eng h3{margin:4mm 0 2mm}.page.eng .qr{width:44mm;height:44mm}.page.eng .step{padding:2mm 4mm 2mm 6mm}.page.eng .pin{margin-top:3.5mm;padding:2.5mm 6mm}.page.eng .help{padding:1.5mm 4mm}.page.eng footer{margin-top:3mm;padding-bottom:5mm}
-.or{position:absolute;left:50%;top:5mm;transform:translateX(-50%);background:#8a5d12;color:#fff;font-weight:900;font-size:9pt;border-radius:3mm;padding:.6mm 2.6mm}
-.pin{margin-top:5mm;background:#f7ead0;border-radius:4mm;padding:3.5mm 6mm}
-.pin b.t{display:block;color:#8a5d12;font-size:12pt;font-weight:900;margin-bottom:1mm}
+.or{position:absolute;left:50%;top:5mm;transform:translateX(-50%);background:${c.gold};color:#fff;font-weight:900;font-size:9pt;border-radius:3mm;padding:.6mm 2.6mm}
+.pin{margin-top:5mm;background:${c.goldSoft};border-radius:4mm;padding:3.5mm 6mm}
+.pin b.t{display:block;color:${c.gold};font-size:12pt;font-weight:900;margin-bottom:1mm}
 .pin p{margin:0;font-size:9.4pt}
 .help{border-radius:2.5mm;padding:2mm 4mm;font-size:9.1pt}
 .help:nth-child(odd){background:${c.soft}}
 .help b.t{color:${c.ink}}
-footer{margin:4mm 18mm 0;border-top:.8pt solid #e2dacb;padding:3mm 0 6mm;color:#5b6a60;font-weight:500;font-size:9.5pt;display:flex;justify-content:space-between}
+footer{margin:4mm 18mm 0;border-top:.8pt solid ${c.line};padding:3mm 0 6mm;color:${c.muted};font-weight:500;font-size:9.5pt;display:flex;justify-content:space-between}
 .orga-qr{display:flex;gap:7mm;align-items:center;margin-bottom:2mm}
 .orga-qr .qr{width:43mm;height:43mm;border:1.6pt solid #b4380a}
 .orga-qr p{margin:1.5mm 0 0;font-size:9.6pt}
@@ -119,7 +119,7 @@ footer{margin:4mm 18mm 0;border-top:.8pt solid #e2dacb;padding:3mm 0 6mm;color:#
 table{width:100%;border-collapse:collapse}
 td{padding:1.8mm 3mm;vertical-align:top;font-size:8.9pt;line-height:1.3}
 td:first-child{width:50mm;font-weight:700;font-size:9.1pt}
-tr:nth-child(odd) td{background:#f4f1ea}
+tr:nth-child(odd) td{background:${c.box}}
 tr{break-inside:avoid}
 ul{margin:0;padding-left:5mm}
 li{margin:0 0 1.4mm;font-size:9.1pt;line-height:1.32}
@@ -327,9 +327,9 @@ export function nameBadges(w, o) {
 .badge{border:.3mm dashed #aaa;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4mm 5mm;overflow:hidden;position:relative}
 .badge .top{position:absolute;top:0;left:0;right:0;height:11mm;background:${c.brand};color:#fff;display:flex;align-items:center;gap:2.5mm;padding:0 4mm;font-weight:700;font-size:9pt}
 .badge .top img{width:7mm;height:7mm;border-radius:50%;background:#fff;padding:.4mm;object-fit:contain}
-.badge .name{margin-top:8mm;font-size:28pt;font-weight:900;line-height:1.25;padding:0 0 .06em;color:#17231c;width:100%;white-space:nowrap;overflow:hidden}
+.badge .name{margin-top:8mm;font-size:28pt;font-weight:900;line-height:1.25;padding:0 0 .06em;color:${c.text};width:100%;white-space:nowrap;overflow:hidden}
 .badge .name.wrap{white-space:normal;overflow-wrap:anywhere}
-.badge .full{margin-top:1.5mm;font-size:11pt;color:#5b6a60}
+.badge .full{margin-top:1.5mm;font-size:11pt;color:${c.muted}}
 @media print{.sheet{margin:0;box-shadow:none}.sheet:last-child{break-after:auto}}.badge{break-inside:avoid}`;
   w.document.open();
   w.document.write('<!doctype html><html lang="' + (window.CV?.lang === 'en' ? 'en' : 'de') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(conName) + ' – ' + esc(T('Namensschilder')) + '</title><style>' + css(c) + extra + '</style></head><body>' +
@@ -346,9 +346,9 @@ export function guvDruck(w, o) {
   const extra = /* i18n-ok: CSS */ `<style>.gh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12mm;align-items:center;padding:7mm 8mm;border-radius:4mm;background:${o.neg ? '#fdecea;box-shadow:inset 0 0 0 1pt #b42318' : c.soft}}.gh .gr span{display:block;font-size:11pt;font-weight:700;color:${o.neg ? '#b42318' : c.text}}.gh .gr b{display:block;margin-top:1mm;font-size:23pt;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums;color:${o.neg ? '#b42318' : c.text}}
 .gb{display:grid;grid-template-columns:21mm minmax(0,1fr) 25mm;gap:3mm;align-items:center;font-size:10.5pt}.gb+.gb{margin-top:3mm}.gb i{display:block;height:4mm}.gb u{display:block;height:4mm;min-width:.6mm;border-radius:0 1mm 1mm 0}.gb b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}u.in,h3 i.in{background:${c.brand}}u.out,h3 i.out{background:${c.light}}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:9mm}.g2 section{display:flex;flex-direction:column}.g2 h3,.go h3,h3.gt{margin:0 0 2mm;font-size:12.5pt;color:${c.text}}h3.gt{margin-top:9mm}.g2 h3 i{display:inline-block;width:3mm;height:3mm;border-radius:1mm;margin-right:2mm}
-.g2 ul,.go ul{list-style:none;margin:0;padding:0;flex:1}.g2 li,.go li,.gs{display:flex;justify-content:space-between;gap:4mm;padding:2.2mm 0;border-top:.5pt solid #e2dacb;font-size:10.5pt}.g2 li b,.go li b,.gs b{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500}.g2 small{color:${c.muted};font-size:8.5pt}.gs{border-top:1.3pt solid ${c.text};margin-top:1mm;font-weight:800}.gs b{font-weight:800}
-.go{margin-top:9mm;padding:5mm 6mm;border:.8pt solid #e2dacb;border-radius:3mm}.go li:last-child,.go li:last-child b{font-weight:800}
-table.gc{border-collapse:collapse;font-size:10pt}table.gc th,table.gc td{background:none!important;width:auto!important;padding:2.2mm 1mm;border-top:.5pt solid #e2dacb;text-align:right;white-space:nowrap;font-weight:500;font-size:10pt;font-variant-numeric:tabular-nums;color:${c.text}}table.gc th:first-child,table.gc td:first-child{width:46%!important;text-align:left;white-space:normal}table.gc tr.k th{border:0;font-size:9pt;font-weight:700;color:${c.muted}}table.gc small{display:block;color:${c.muted}}table.gc td:last-child{font-weight:800}table.gc td.neg{color:#b42318}
+.g2 ul,.go ul{list-style:none;margin:0;padding:0;flex:1}.g2 li,.go li,.gs{display:flex;justify-content:space-between;gap:4mm;padding:2.2mm 0;border-top:.5pt solid ${c.line};font-size:10.5pt}.g2 li b,.go li b,.gs b{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500}.g2 small{color:${c.muted};font-size:8.5pt}.gs{border-top:1.3pt solid ${c.text};margin-top:1mm;font-weight:800}.gs b{font-weight:800}
+.go{margin-top:9mm;padding:5mm 6mm;border:.8pt solid ${c.line};border-radius:3mm}.go li:last-child,.go li:last-child b{font-weight:800}
+table.gc{border-collapse:collapse;font-size:10pt}table.gc th,table.gc td{background:none!important;width:auto!important;padding:2.2mm 1mm;border-top:.5pt solid ${c.line};text-align:right;white-space:nowrap;font-weight:500;font-size:10pt;font-variant-numeric:tabular-nums;color:${c.text}}table.gc th:first-child,table.gc td:first-child{width:46%!important;text-align:left;white-space:normal}table.gc tr.k th{border:0;font-size:9pt;font-weight:700;color:${c.muted}}table.gc small{display:block;color:${c.muted}}table.gc td:last-child{font-weight:800}table.gc td.neg{color:#b42318}
 .gn{margin-top:7mm!important;font-size:9pt;color:${c.muted}}</style>`;
   const cons = o.cons ? '<h3 class="gt">' + esc(T('Je Con')) + '</h3><table class="gc"><tr class="k">' + [T('Con'), T('Einnahmen'), T('Ausgaben'), T('Ergebnis')].map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>' +
     o.cons.map(([name, sub, a, b, r, neg]) => '<tr><td>' + esc(name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</td><td>' + esc(a) + '</td><td>' + esc(b) + '</td><td' + (neg ? ' class="neg"' /* i18n-ok: CSS */ : '') + '>' + esc(r) + '</td></tr>').join('') + '</table>' : '';
@@ -380,9 +380,9 @@ export function tischAufsteller(w, o) {
 .face .top img{width:8mm;height:8mm;border-radius:50%;background:#fff;padding:.4mm;object-fit:contain}
 .face .mid{flex:1;display:flex;align-items:center;gap:5mm;padding:3mm 5mm}
 .face .who{flex:1;min-width:0}
-.face .nr{font-size:34pt;font-weight:900;line-height:1.05;color:#17231c;overflow-wrap:anywhere}
+.face .nr{font-size:34pt;font-weight:900;line-height:1.05;color:${c.text};overflow-wrap:anywhere}
 .face .room{margin-top:1.5mm;font-size:14pt;font-weight:700;color:${c.ink}}
-.face p{margin:3mm 0 0;font-size:9.5pt;color:#5b6a60}
+.face p{margin:3mm 0 0;font-size:9.5pt;color:${c.muted}}
 .face .qr{width:46mm;height:46mm;flex:none;padding:2mm;background:#fff;border:0}
 .face .qr svg{display:block;width:100%;height:100%}
 @media print{.sheet{margin:0;box-shadow:none}.sheet:last-child{break-after:auto}}`;

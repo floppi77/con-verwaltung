@@ -1,5 +1,5 @@
 /**
- * Farbschema je Con: Vorlage („gruen“, „blau“ …) oder eigene Farbe („#rrggbb“).
+ * Farbschema je Con: Vorlage („gruen“, „blau“ …), Kombination aus zwei Farben („himmel-minze“ …) oder eigene Farbe („#rrggbb“).
  * Grün ist das eingebaute Schema der Pinnwand – dafür gibt es keine Überschreibung.
  * Aus einer Grundfarbe entstehen alle Markenfarben für hell und dunkel; Kontraste werden nachgeregelt.
  */
@@ -15,10 +15,37 @@ export const THEMES: Record<string, { label: string; base: string }> = {
 };
 export const DEFAULT_THEME = 'gruen';
 
+/**
+ * Kombinationen: Hauptfarbe, zweite Farbe für Hinweise (sonst Gold) und ein leicht getönter Hintergrund.
+ * Auswahl mit Farbfeldern: public/farben.js (gleiche Schlüssel und Farben).
+ */
+interface Combo {
+  label: string; main: string;
+  /** Nur Pastell: Schrift auf der Hauptfarbe, zarte Fläche, Textfarbe, Hauptfarbe beim Überfahren. */
+  pastel?: [on: string, soft: string, ink: string, hover: string];
+  /** Zweite Farbe: Text/Symbol und Fläche. */
+  accent: [text: string, soft: string];
+  /** Hintergrund: Farbton und Sättigung. */
+  ground: [hue: number, sat: number];
+  /** Ausgangsfarben für die dunkle Ansicht: Hauptfarbe, zweite Farbe. */
+  dark: [main: string, accent: string];
+}
+export const COMBOS: Record<string, Combo> = {
+  'minze-flieder': { label: 'Minze & Flieder', main: '#9fdcc2', pastel: ['#0f3327', '#e2f6ec', '#1c5f48', '#86cfb0'], accent: ['#65469a', '#eee7fb'], ground: [155, 32], dark: ['#2f9e78', '#7a55b8'] },
+  'flieder-vanille': { label: 'Flieder & Vanille', main: '#c9b8ee', pastel: ['#291b48', '#f0eafc', '#57398f', '#b8a3e6'], accent: ['#6f5200', '#fbf1c9'], ground: [262, 34], dark: ['#7a55b8', '#b08900'] },
+  'himmel-minze': { label: 'Himmel & Minze', main: '#a9d0f2', pastel: ['#0e2f4c', '#e5f1fc', '#1c5080', '#91c1eb'], accent: ['#1b6349', '#dcf4e8'], ground: [208, 38], dark: ['#3b82c4', '#2f9e78'] },
+  'rose-himmel': { label: 'Rosé & Himmel', main: '#f5bccd', pastel: ['#471427', '#fcebf1', '#8f2f56', '#efa5bb'], accent: ['#1c5080', '#e2effb'], ground: [340, 34], dark: ['#c94f7c', '#3b82c4'] },
+  'pfirsich-salbei': { label: 'Pfirsich & Salbei', main: '#fac5a5', pastel: ['#47210d', '#fdeee4', '#874019', '#f5b18a'], accent: ['#3f6238', '#e4f1de'], ground: [24, 48], dark: ['#d2703a', '#6d9a5f'] },
+  hafen: { label: 'Hafen', main: '#1d4e89', accent: ['#865500', '#fdebc4'], ground: [212, 26], dark: ['#1d4e89', '#c98500'] },
+  herbstlaub: { label: 'Herbstlaub', main: '#a5420f', accent: ['#0d5f63', '#dcf1f1'], ground: [30, 36], dark: ['#a5420f', '#0f6a6e'] },
+  lavendelfeld: { label: 'Lavendelfeld', main: '#6b3fa0', accent: ['#3f6628', '#e6f2db'], ground: [268, 24], dark: ['#6b3fa0', '#4f7a34'] },
+  beerengarten: { label: 'Beerengarten', main: '#a02c63', accent: ['#55671a', '#eff3d6'], ground: [335, 24], dark: ['#a02c63', '#5f7320'] },
+};
+
 export function validTheme(v: unknown): string | null {
   const t = String(v ?? '').trim().toLowerCase();
   if (!t) return DEFAULT_THEME;
-  if (THEMES[t]) return t;
+  if (Object.hasOwn(THEMES, t) || Object.hasOwn(COMBOS, t)) return t;
   if (/^#[0-9a-f]{6}$/.test(t)) return t;
   return null;
 }
@@ -65,13 +92,37 @@ function tune([h, s, l]: HSL, against: string, min: number, step: number): strin
 export interface Palette {
   light: Record<string, string>;
   dark: Record<string, string>;
-  /** Farbe für das Standard-Symbol und theme-color. */
+  /** Farbe für theme-color. */
   base: string;
+  /** Standard-Symbol: Grund, äußere Punkte, mittlerer Punkt. */
+  icon: [string, string, string];
 }
 const LIGHT_SURFACE = '#fffdf9', DARK_SURFACE = '#181b1e';
 
+function comboPalette(c: Combo): Palette {
+  const main = singlePalette(c.pastel ? c.dark[0] : c.main), [h, s] = c.ground, grey = hslToHex([h, 9, 37]);
+  const [mh, ms] = rgbToHsl(hexToRgb(c.main)), sat = Math.min(ms, 52);
+  const ground = { '--bg': hslToHex([h, s, 96]), '--surface': hslToHex([h, s, 99.3]), '--surface-2': hslToHex([h, s * 0.75, 92.5]), '--border': hslToHex([h, s * 0.7, 85.5]),
+    '--border-strong': hslToHex([h, s * 0.45, 63]), '--seat-empty': hslToHex([h, s * 0.5, 84]), '--text': hslToHex([h, 16, 12]), '--muted': grey, '--faint': grey };
+  const own: Record<string, string> = c.pastel
+    ? { '--brand': c.main, '--brand-hover': c.pastel[3], '--on-brand': c.pastel[0], '--brand-soft': c.pastel[1], '--brand-ink': c.pastel[2],
+      // Pastell trägt keine weiße Schrift und hebt sich als Punkt, Balken oder Rahmen kaum ab: dafür kräftigere Töne derselben Farbe
+      '--mark': tune([mh, sat, 58], '#ffffff', 3.5, -1), '--print': tune([mh, sat, 50], '#ffffff', 5, -1) }
+    : main.light;
+  const second = singlePalette(c.dark[1]).dark;
+  return { light: { ...ground, ...own, '--gold': c.accent[0], '--gold-soft': c.accent[1] },
+    dark: { ...singlePalette(c.dark[0]).dark, '--mark': 'var(--brand)', '--gold': second['--brand-ink'], '--gold-soft': second['--brand-soft'] },
+    base: own['--brand'], icon: [own['--brand'], own['--print'] || own['--brand'], c.accent[0]] };
+}
+
 export function palette(theme: string): Palette {
-  const t = themeOf(theme), base = THEMES[t]?.base || t;
+  const t = themeOf(theme);
+  return Object.hasOwn(COMBOS, t) ? comboPalette(COMBOS[t]) : singlePalette(t);
+}
+
+/** Einzelfarbe: Vorlage oder #rrggbb. */
+function singlePalette(t: string): Palette {
+  const base = THEMES[t]?.base || t;
   const [h, s] = rgbToHsl(hexToRgb(base));
   const brand = tune(rgbToHsl(hexToRgb(base)), LIGHT_SURFACE, 4.8, -2);
   const [, , lb] = rgbToHsl(hexToRgb(brand));
@@ -99,7 +150,7 @@ export function palette(theme: string): Palette {
     '--bg': '#111315', '--surface': DARK_SURFACE, '--surface-2': '#1f2327', '--border': '#2b3036', '--border-strong': '#4c5560', '--seat-empty': '#353b42',
     '--text': '#ebedef', '--muted': '#a9b0b8', '--faint': '#9ca4ad',
   };
-  return { light, dark, base: brand };
+  return { light, dark, base: brand, icon: [brand, brand, brand] };
 }
 
 /** CSS, das die Pinnwand-Farben überschreibt (leer für Grün). Gleiche Auswahl wie in con.html (hell, dunkel per System, dunkel erzwungen). */
@@ -114,8 +165,8 @@ export function themeCss(theme: string): string {
 
 /** Standard-Symbol der Pinnwand (Karte mit drei Punkten) in der Farbe der Con. */
 export function iconSvg(theme: string): string {
-  const c = themeOf(theme) === DEFAULT_THEME ? '#1e6b3c' : palette(theme).base;
+  const [c, d, m] = themeOf(theme) === DEFAULT_THEME ? ['#1e6b3c', '#1e6b3c', '#1e6b3c'] : palette(theme).icon;
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="' + c + '"/>'
-    + '<g fill="#fffdf9"><rect x="104" y="150" width="304" height="212" rx="34"/></g><g fill="' + c + '"><circle cx="186" cy="226" r="26"/>'
-    + '<circle cx="256" cy="256" r="26"/><circle cx="326" cy="286" r="26"/></g></svg>';
+    + '<g fill="#fffdf9"><rect x="104" y="150" width="304" height="212" rx="34"/></g><g fill="' + d + '"><circle cx="186" cy="226" r="26"/>'
+    + '<circle cx="256" cy="256" r="26" fill="' + m + '"/><circle cx="326" cy="286" r="26"/></g></svg>';
 }

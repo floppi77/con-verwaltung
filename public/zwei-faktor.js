@@ -69,7 +69,7 @@ export function tfaSetup(o) {
     code.focus();
   }
   function showRecovery(rc) {
-    const ok = el('input', { type: 'checkbox', style: 'width:22px;height:22px;accent-color:var(--brand)' });
+    const ok = el('input', { type: 'checkbox', style: 'width:22px;height:22px;accent-color:var(--mark)' });
     const done = btn(T('Fertig'), 'btn-primary', () => o.onDone && o.onDone());
     done.disabled = true;
     ok.addEventListener('change', () => { done.disabled = !ok.checked; });

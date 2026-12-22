@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.83.0 – Dezember 2026
+
+- Farbschema: neun abgestimmte Kombinationen aus zwei Farben, je Con und für die Startseite. Pastell: Minze & Flieder, Flieder & Vanille, Himmel & Minze, Rosé & Himmel, Pfirsich & Salbei. Kräftig: Hafen, Herbstlaub, Lavendelfeld, Beerengarten. Die zweite Farbe steht für Hinweise und Mitteilungen, der Hintergrund ist passend getönt. Einzelfarben und „Eigene Farbe“ bleiben.
+- Startseite › Einstellungen: Farbschema mit denselben Farbfeldern wie bei den Cons statt einer Auswahlliste.
+- Ausdrucke nehmen bei Pastell einen kräftigeren Ton derselben Farbe, das Standard-Logo zeigt beide Farben.
+- „Gleich geht’s los“ auf der Pinnwand: Das Uhr-Symbol ist besser zu erkennen.
+- Demo: Die Demo-Con nutzt „Himmel & Minze“.
+
 ## 0.82.3 – Dezember 2026
 
 - Bug melden / Wunsch: freiwilliges Feld „E-Mail für Antworten“. Die Adresse steht in der Mail und ist als Antwortadresse gesetzt – „Antworten“ geht direkt an die meldende Person.

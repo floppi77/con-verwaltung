@@ -8,6 +8,7 @@ import { problems, textEditor } from './textbausteine.js';
 import { ALLERGEN_NOTE, recipeLibrary, scaleNote } from './verwaltung-rezepte.js';
 import { planEditor } from './verwaltung-raumplan.js';
 import { ico, mitIco } from './symbole.js';
+import { baseOf, isHex, schemePicker } from './farben.js';
 import { joinSpan, spanError, splitSpan } from './essenszeit.js';
 import { mehr } from './verwaltung-mehr.js';
 import { T, tf, pluralT, tH, raw, htmlLang, printBar, pageFootCss, clk } from './verwaltung-i18n.js';
@@ -83,9 +84,6 @@ export function pinSections(k) {
   const conChanged = (re = true) => k.changed(re);
 
   /* Farbschema: Vorschau sofort auf dieser Seite, gültig nach „Speichern“ */
-  const SCHEMES = [['gruen', T('Grün'), '#1e6b3c'], ['petrol', T('Petrol'), '#0f766e'], ['blau', T('Blau'), '#1f5fa8'], ['lila', T('Lila'), '#6b3fa0'], ['pink', T('Beere'), '#a8306b'], ['rot', T('Rot'), '#b3261e'], ['orange', T('Orange'), '#b45309'], ['grau', T('Anthrazit'), '#44505c']];
-  const isHex = t => /^#[0-9a-f]{6}$/i.test(t || '');
-  const baseOf = t => isHex(t) ? t.toLowerCase() : ((SCHEMES.find(x => x[0] === t) || SCHEMES[0])[2]);
   const themeIcon = t => '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t || 'gruen');
   let themeReq = 0;
   async function applyScheme(t) {
@@ -155,19 +153,14 @@ export function pinSections(k) {
     const wait = need(); if (wait) return wait;
     const d = cd();
     // Farbschema
-    const box = el('div', { class: 'swatches', role: 'radiogroup', 'aria-label': T('Farbschema') });
-    const pick = t => { d.theme = t; applyScheme(t); conChanged(false); box.querySelectorAll('input').forEach(r => { r.checked = r.value === (isHex(t) ? 'eigen' : t); }); };
-    for (const [key, label, col] of SCHEMES) {
-      const r = el('input', { type: 'radio', name: 'theme', value: key, checked: d.theme === key, onchange: () => pick(key) });
-      const dot = el('i'); dot.style.background = col;
-      box.append(el('label', { class: 'swatch' }, r, dot, label));
-    }
+    const pick = t => { d.theme = t; applyScheme(t); conChanged(false); box.querySelectorAll('input[name=theme]' /* i18n-ok: CSS */).forEach(r => { r.checked = r.value === (isHex(t) ? 'eigen' : t); }); };
     const startCol = baseOf(d.theme), dot = el('i'); dot.style.background = startCol;
     const c = el('input', { type: 'color', value: startCol, 'aria-label': T('Eigene Farbe im Farbwähler wählen') });
     const hex = el('input', { type: 'text', value: startCol, maxlength: 7, placeholder: '#1e6b3c', autocomplete: 'off', spellcheck: 'false', 'aria-label': T('Eigene Farbe als Farbcode, z. B. #2a7ab0') });
     hex.style.cssText = 'width:9em;flex:none';
     const useCustom = v => { c.value = v; hex.value = v; dot.style.background = v; pick(v); };
-    box.append(el('label', { class: 'swatch' }, el('input', { type: 'radio', name: 'theme', value: 'eigen', checked: isHex(d.theme), onchange: () => useCustom(c.value.toLowerCase()) }), dot, T('Eigene Farbe')));
+    const box = schemePicker({ el, T, name: 'theme', value: d.theme, pick, custom: [el('label', { class: 'swatch' }, el('input', { type: 'radio', name: 'theme', value: 'eigen', checked: isHex(d.theme), onchange: () => useCustom(c.value.toLowerCase()) }), dot, T('Eigene Farbe')),
+      el('div', { class: 'swatch-custom' }, c, hex, el('span', { class: 'help', text: T('Farbwähler oder Farbcode') }))] });
     c.addEventListener('input', () => useCustom(c.value.toLowerCase()));
     hex.addEventListener('input', () => { let v = hex.value.trim().toLowerCase(); if (/^[0-9a-f]{6}$/.test(v)) v = '#' + v; const ok = isHex(v); hex.toggleAttribute('aria-invalid', !ok); if (ok) useCustom(v); });
     // Bilder mit Vorschau
@@ -184,7 +177,6 @@ export function pinSections(k) {
         field(T('Untertitel'), k.text(() => d.subtitle, v => { d.subtitle = v; }, { multi: true, max: 200, ph: T('z. B. Vier Tage, viele Spiele.') }), null, 'optional')),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: T('Farbschema') }), box,
-        el('div', { class: 'swatch-custom' }, c, hex, el('span', { class: 'help', text: T('Farbwähler oder Farbcode') })),
         help(T('Gilt für Pinnwand, Anmeldung und Verwaltung – hell und dunkel. Ohne eigenes Logo färbt es auch das Symbol. Die Vorschau siehst du sofort hier, gültig wird es mit „Speichern“.'))),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: T('Logo und Favicon') }),

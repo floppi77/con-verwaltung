@@ -9,6 +9,7 @@ import { finanzamtSection } from './verwaltung-finanzamt.js';
 import { guvSection } from './guv.js';
 import { setupWizard, newConWizard, startWizard, wizBackLink } from './assistent.js';
 import { ico } from './symbole.js';
+import { baseOf, isHex, schemePicker } from './farben.js';
 const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender', KEY_FBMAIL = 'cv.feedbackMail';
 const store = {
   get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
@@ -477,7 +478,6 @@ function offerTfa(main, instance) {
 }
 
 /* ---------- Farbschema der Startseite (wie bei den Cons) ---------- */
-const SCHEMES = [['gruen', 'Grün', '#1e6b3c'], ['petrol', 'Petrol', '#0f766e'], ['blau', 'Blau', '#1f5fa8'], ['lila', 'Lila', '#6b3fa0'], ['pink', 'Beere', '#a8306b'], ['rot', 'Rot', '#b3261e'], ['orange', 'Orange', '#b45309'], ['grau', 'Anthrazit', '#44505c']];
 let themeShown = '';
 async function applyStartTheme(t) {
   t = t || 'gruen'; if (t === themeShown) return;
@@ -529,21 +529,20 @@ function currencyCard() {
 }
 function themeCard() {
   const box = el('div', { class: 'card', style: 'margin-top:14px;display:grid;gap:10px' });
-  const sel = el('select', { 'aria-label': 'Farbschema der Startseite', style: 'min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px' },
-    el('option', { value: '', text: 'Automatisch – wie die aktuelle Con' }), SCHEMES.map(([k, t]) => el('option', { value: k, text: t })), el('option', { value: 'eigen', text: 'Eigene Farbe …' }));
-  const isHex = v => /^#[0-9a-f]{6}$/i.test(v || '');
-  sel.value = status.auto ? '' : (isHex(status.theme) ? 'eigen' : status.theme);
-  const col = el('input', { type: 'color', value: isHex(status.theme) ? status.theme : '#1e6b3c', 'aria-label': 'Eigene Farbe', style: 'width:56px;height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface)' });
-  col.hidden = sel.value !== 'eigen';
-  const save = async () => {
-    const v = sel.value === 'eigen' ? col.value : sel.value || null;
+  const col = el('input', { type: 'color', value: baseOf(status.theme), 'aria-label': 'Eigene Farbe' }), dot = el('i'); dot.style.background = col.value;
+  const save = async v => {
     try { const r = await api('admin/theme', { theme: v }); status.theme = r.theme; status.auto = r.auto; applyStartTheme(r.theme); toast('Farbschema gespeichert.'); } catch (e) { toast(e.message); }
   };
-  sel.addEventListener('change', () => { col.hidden = sel.value !== 'eigen'; save(); });
-  col.addEventListener('change', save);
+  const radio = (value, on, onchange) => el('input', { type: 'radio', name: 'start-theme', value, checked: on ? true : null, onchange });
+  const own = radio('eigen', !status.auto && isHex(status.theme), () => save(col.value));
+  col.addEventListener('input', () => { dot.style.background = col.value; });
+  col.addEventListener('change', () => { own.checked = true; save(col.value); });
+  const picker = schemePicker({ el, T: x => x, name: 'start-theme', value: status.auto ? '' : status.theme, pick: save,
+    first: el('div', { class: 'swatches' }, el('label', { class: 'swatch' }, radio('', status.auto, () => save(null)), el('span', { text: 'Automatisch – wie die aktuelle Con' }))),
+    custom: [el('label', { class: 'swatch' }, own, dot, el('span', { text: 'Eigene Farbe' })), el('div', { class: 'swatch-custom' }, col)] });
   box.append(el('h2', { style: 'margin:0;font-size:18px', text: 'Farbschema der Startseite' }),
     el('p', { class: 'help', text: 'Automatisch übernimmt die Startseite das Farbschema der laufenden oder nächsten Con. Die Farben der einzelnen Cons stellst du in deren Verwaltung unter Con › „Name & Aussehen“ ein.' }),
-    el('div', { class: 'row', style: 'justify-content:flex-start;gap:10px' }, sel, col));
+    picker);
   return box;
 }
 

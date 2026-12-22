@@ -118,7 +118,7 @@ def apply_theme(origin, slug):
     if not m:
         return  # Grün: keine Überschreibung
     v = dict(re.findall(r'(--[\w-]+):(#[0-9a-fA-F]{6})', m.group(1)))
-    BASE = v['--brand']
+    BASE = v.get('--print') or v['--brand']  # Pastell: kräftigerer Ton, weil auf dem Kopf weiße Schrift steht
     GREEN, GREEN_SOFT, INK = HexColor(BASE), HexColor(v['--brand-soft']), v['--brand-ink']
     GREEN_DARK = HexColor(mix(BASE, '#000000', .32))
     KICKER, SUBLINE = HexColor(mix(BASE, '#ffffff', .72)), HexColor(mix(BASE, '#ffffff', .86))

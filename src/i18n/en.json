@@ -5854,5 +5854,18 @@
 "Damit wir dir direkt antworten können, z. B. bei Rückfragen. Ohne Angabe bekommst du keine Antwort.": "So we can reply to you directly, e.g. with questions. Without it you will not get a reply.",
 "{*}\n\n—\nAbsender / Con: {*}\nE-Mail für Antworten: {*}\nGerät / Browser: {*}\nCon-Verwaltung {*} ({*})": "{1}\n\n—\nSender / con: {2}\nEmail for replies: {3}\nDevice / browser: {4}\nCon-Verwaltung {5} ({6})",
 "Zeitraum der Anmeldung": "Registration period",
-"Für die Con ist kein Zeitraum eingetragen (Con › Ort & Zeitraum).": "No period is entered for the con (Con › Location & dates)."
+"Für die Con ist kein Zeitraum eingetragen (Con › Ort & Zeitraum).": "No period is entered for the con (Con › Location & dates).",
+"Minze & Flieder": "Mint & Lilac",
+"Flieder & Vanille": "Lilac & Vanilla",
+"Himmel & Minze": "Sky & Mint",
+"Rosé & Himmel": "Rosé & Sky",
+"Pfirsich & Salbei": "Peach & Sage",
+"Hafen": "Harbour",
+"Herbstlaub": "Autumn Leaves",
+"Lavendelfeld": "Lavender Field",
+"Beerengarten": "Berry Garden",
+"Eine Farbe": "One colour",
+"Pastell – zwei Farben": "Pastel – two colours",
+"Kräftig – zwei Farben": "Bold – two colours",
+"Selbst wählen": "Choose your own"
 }
