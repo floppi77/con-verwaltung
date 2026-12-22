@@ -310,7 +310,7 @@ def build():
                                      'Start page › Admin › “Forgot password?” with the setup code.'),
         ('Phone with authenticator gone', 'When signing in, enter the <b>recovery code</b> instead of the app code, then set up two-factor again.'),
         ('Figures from last year?', 'Start page › Settings › <b>Figures</b> – saved before deleting, numbers only, with comparison and CSV. Income and expenses per year: <b>Profit &amp; loss</b>.'),
-        ('Found a bug, have a wish?', '<b>Admin › “Report a bug / wish”</b> – describe it as precisely as possible (what, where, which device).'),
+        ('Found a bug, have a wish?', '<b>Admin › “Report a bug / wish”</b> – describe it as precisely as possible (what, where, which device). Add your email address to get a direct reply.'),
     ], lw=52 * mm)
 
     y = box(y, 'Security – please always keep in mind',

@@ -26,7 +26,13 @@ it('Bug melden / Feature-Wunsch: nur Admin, ohne Mailversand Hinweis, sonst Mail
   try {
     expect((await call('admin/feedback', { kind: 'bug', text: 'Zimmerplan springt nach oben.', device: 'iPhone 13, Safari' }, admin)).data.error).toMatch(/Absender/); // Absender Pflicht
     expect((await call('admin/feedback', { kind: 'bug', text: 'Zimmerplan springt nach oben.', device: 'iPhone 13, Safari', sender: 'Anna, VPS Con 2027' }, admin)).status).toBe(200);
-    expect((await call('admin/feedback', { kind: 'feature', text: 'Bitte einen Dunkelmodus für den Druck.', sender: 'Spieleverein X' }, admin)).status).toBe(200);
+    expect((await call('admin/feedback', { kind: 'feature', text: 'Bitte einen Dunkelmodus für den Druck.', sender: 'Spieleverein X', email: 'anna@example.org' }, admin)).status).toBe(200);
+    expect((await call('admin/feedback', { kind: 'bug', text: 'Zimmerplan springt nach oben.', sender: 'Anna', email: 'anna@' }, admin)).data.error).toMatch(/gültige E-Mail/);
+    // Antwortadresse: freiwillig, steht in der Mail und als Antwort-an
+    expect(mails.length).toBe(2);
+    expect([mails[0].replyTo || '', mails[1].replyTo]).toEqual(['', 'anna@example.org']);
+    expect(mails[0].body).toMatch(/E-Mail für Antworten: nicht angegeben/);
+    expect(mails[1].body).toMatch(/E-Mail für Antworten: anna@example\.org/);
     expect(mails.map(m => [m.to, m.subject])).toEqual([['jp@jpfa.eu', 'Con-Verwaltung: Bug – Anna, VPS Con 2027'], ['jp@jpfa.eu', 'Con-Verwaltung: Feature – Spieleverein X']]);
     expect(mails[0].body).toMatch(/Absender \/ Con: Anna, VPS Con 2027/);
     expect(mails[0].body).toMatch(/Gerät \/ Browser: iPhone 13, Safari/);

@@ -24,6 +24,9 @@ it('Farbschema: Vorlagen und eigene Farbe mit ausreichendem Kontrast', () => {
     expect(contrast(p.light['--brand-ink'], p.light['--brand-soft'])).toBeGreaterThanOrEqual(6);
     expect(contrast(p.dark['--brand'], p.dark['--surface'])).toBeGreaterThanOrEqual(5.5);
     expect(contrast(p.dark['--brand-ink'], p.dark['--brand-soft'])).toBeGreaterThanOrEqual(6);
+    // Text und Grautöne: auf allen Flächen lesbar
+    for (const f of ['#f4f1ea', '#efeadf', p.light['--brand-soft']]) { expect(contrast(p.light['--text'], f)).toBeGreaterThanOrEqual(12); expect(contrast(p.light['--muted'], f)).toBeGreaterThanOrEqual(4.5); }
+    for (const f of ['--bg', '--surface', '--surface-2']) expect(contrast(p.dark['--muted'], p.dark[f])).toBeGreaterThanOrEqual(6);
   }
 });
 

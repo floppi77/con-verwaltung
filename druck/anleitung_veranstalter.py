@@ -257,7 +257,7 @@ def build():
         'Nach der Con unter <b>Admin › Daten nach der Con</b> löschen – vier Schritte, Reihenfolge frei: sensible Daten (z. B. Allergien), private Nachrichten, Anmelde- und Pinnwand-Daten (Name und E-Mail bleiben nur bei '
         'Einwilligung für Einladungen; Teilnehmer-Konten bleiben, bis sie jemand löscht). Datenbank fest in der EU: vorher von Hand anlegen (siehe README).',
         '<b>Fehler oder Wünsche:</b> In der Verwaltung unter <b>Admin › „Bug melden / Wunsch“</b> – geht direkt an den Entwickler '
-        '(mit Gerät und Browser). Oder: ' + link(REPO + '/issues', 'github.com/floppi77/con-verwaltung/issues') + '.',
+        '(Antwort per E-Mail möglich). Oder: ' + link(REPO + '/issues', 'github.com/floppi77/con-verwaltung/issues') + '.',
     ])
 
     # ---------- Updates ----------

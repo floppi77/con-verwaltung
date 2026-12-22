@@ -258,7 +258,7 @@ def build():
         'After the con delete under <b>Admin › Data after the con</b> – four steps, in any order: sensitive data (e.g. allergies), private messages, registration and board data (name and email only remain with '
         'consent to invitations; participant accounts remain until someone deletes them). Database firmly in the EU: create it by hand beforehand (see README).',
         '<b>Bugs or wishes:</b> In Management under <b>Admin › “Report a bug / wish”</b> – goes directly to the developer '
-        '(with device and browser). Or: ' + link(REPO + '/issues', 'github.com/floppi77/con-verwaltung/issues') + '.',
+        '(with device and browser, and your email address if you would like a reply). Or: ' + link(REPO + '/issues', 'github.com/floppi77/con-verwaltung/issues') + '.',
     ])
 
     # ---------- Updates ----------

@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.82.3 – Dezember 2026
+
+- Bug melden / Wunsch: freiwilliges Feld „E-Mail für Antworten“. Die Adresse steht in der Mail und ist als Antwortadresse gesetzt – „Antworten“ geht direkt an die meldende Person.
+- Farbschema: Gewinn & Verlust (Ansicht und Druck) richtet sich nach der gewählten Farbe statt fest nach Grün und Gold. Rot steht nur noch für einen Verlust.
+- Farbschema: Text- und Grautöne, der Knopf in der Demo-Leiste und der Startbildschirm der installierten App sind nicht mehr grünlich, wenn eine andere Farbe gewählt ist. Zähler in ausgewählten Filtern sind bei hellen Farben besser lesbar.
+- Anmeldung einrichten: Die Karte „Zeitraum“ heißt jetzt „Zeitraum der Anmeldung“, damit sie nicht mit dem Zeitraum der Con verwechselt wird.
+
 ## 0.82.2 – Dezember 2026
 
 - Pinnwand › Mitteilungen: Bestehende Mitteilungen stehen in einer eigenen Karte „Aktuell auf der Pinnwand“ und heben sich in Gold mit Megafon ab. Das Feld für eine neue Mitteilung steht darunter.

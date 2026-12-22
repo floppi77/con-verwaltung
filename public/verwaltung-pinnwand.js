@@ -604,7 +604,7 @@ export function pinSections(k) {
       board.infos.programm = r.programme; progEdit = null; rerender(); toast(d.id ? T('Programmpunkt geändert.') : T('Programmpunkt angelegt – steht in den Infos und im Plan aller.'));
     }));
     const cancel = btn(T('Abbrechen'), 'btn-ghost', () => { progEdit = null; rerender(); });
-    // Je Tag eine Überschrift, darunter die Punkte als grüne Zeilen – wie die Programm-Zeilen auf der Pinnwand
+    // Je Tag eine Überschrift, darunter die Punkte als Zeilen in der Con-Farbe – wie die Programm-Zeilen auf der Pinnwand
     const rows = days.filter(x => items.some(p => p.day === x)).map(x => el('section', { class: 'prog-day' }, el('h4', { text: dayLong(x) }),
       el('ul', { class: 'progs' }, items.filter(p => p.day === x).map(p => el('li', { class: 'prog-r' },
         el('b', { class: 'prog-z', text: p.point ? clock(p.startMs) : clock(p.startMs) + '–' + clock(p.endMs) }),

@@ -16,7 +16,7 @@
     @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .demo-bar{background:#3a2f12;color:#ffe9a8;border-color:#6b5520}}
     .demo-bar b{font-weight:800}.demo-bar .demo-txt{flex:1 1 320px}
     .demo-bar button{font:inherit;font-weight:700;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;padding:5px 12px;cursor:pointer;min-height:34px}
-    .demo-bar button.demo-main{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
+    .demo-bar button.demo-main{background:var(--brand,#2f7d4f);border-color:var(--brand,#2f7d4f);color:var(--on-brand,#fff)}
     .demo-bar button.demo-tog{margin-left:auto;padding:3px 10px;min-height:30px;font-weight:600}
     .demo-bar .demo-open{display:none}
     .demo-bar.demo-min{position:fixed;top:0;left:0;z-index:60;padding:1px 10px 2px 8px;font-size:11.5px;line-height:1.45;

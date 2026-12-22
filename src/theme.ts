@@ -76,12 +76,15 @@ export function palette(theme: string): Palette {
   const brand = tune(rgbToHsl(hexToRgb(base)), LIGHT_SURFACE, 4.8, -2);
   const [, , lb] = rgbToHsl(hexToRgb(brand));
   const soft = hslToHex([h, Math.min(s, 45), 93]);
+  const grey = tune([h, Math.min(s, 8), 40], '#efeadf', 4.8, -1);
   const light = {
     '--brand': brand,
     '--brand-hover': hslToHex([h, s, lb - 6]),
     '--on-brand': '#fff',
     '--brand-soft': soft,
     '--brand-ink': tune([h, s, lb - 3], soft, 6.5, -2),
+    // Text- und Grautöne sind im eingebauten Schema leicht grünlich – hier im Ton der gewählten Farbe
+    '--text': hslToHex([h, Math.min(s, 14), 11]), '--muted': grey, '--faint': grey,
   };
   const dBrand = tune([h, Math.min(s, 70), 60], DARK_SURFACE, 6, 2);
   const [, , ld] = rgbToHsl(hexToRgb(dBrand));
@@ -94,6 +97,7 @@ export function palette(theme: string): Palette {
     '--brand-ink': tune([h, Math.min(s, 70), 72], dSoft, 6.5, 2),
     // Grün getönte Flächen der Pinnwand gegen neutrale tauschen
     '--bg': '#111315', '--surface': DARK_SURFACE, '--surface-2': '#1f2327', '--border': '#2b3036', '--border-strong': '#4c5560', '--seat-empty': '#353b42',
+    '--text': '#ebedef', '--muted': '#a9b0b8', '--faint': '#9ca4ad',
   };
   return { light, dark, base: brand };
 }

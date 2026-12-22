@@ -586,7 +586,7 @@ body:has(#savebar:not([hidden])) .pickbar{bottom:84px}
 .fchip.attention{border-color:#f0b35b}
 .fchip.attention .n{background:#fde7c7;color:#7a3e00}
 .fchip.on{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
-.fchip.on .n{background:color-mix(in srgb,var(--on-brand) 14%,transparent);color:inherit}
+.fchip.on .n{background:var(--brand-hover);color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fchip.attention{border-color:#8a5a1c}:root:not([data-theme="light"]) .fchip.attention .n{background:#4a2c08;color:#ffcf8a}}
 :root[data-theme="dark"] .fchip.attention{border-color:#8a5a1c}
 :root[data-theme="dark"] .fchip.attention .n{background:#4a2c08;color:#ffcf8a}
@@ -739,16 +739,15 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
   .zl .btn{min-height:44px}
 }
 /* Gewinn- und Verlustrechnung (guv.js): Ergebnis mit Vergleichsbalken, Einnahmen und Ausgaben, Ausblick, je Con */
-.gv{--in:#1e6b3c;--out:#b8862f;display:grid;grid-template-columns:minmax(0,1fr);gap:22px;font-variant-numeric:tabular-nums}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gv{--in:#4aa873;--out:#b07a28}}
-:root[data-theme="dark"] .gv{--in:#4aa873;--out:#b07a28}
+/* Einnahmen in der Con-Farbe, Ausgaben in einem helleren Ton davon – passt zu jedem Farbschema; Rot bleibt dem Verlust vorbehalten */
+.gv{--in:var(--brand);--out:color-mix(in srgb,var(--brand) 60%,var(--surface));display:grid;grid-template-columns:minmax(0,1fr);gap:22px;font-variant-numeric:tabular-nums}
 .gv h4{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:8px}
 .gv ul{list-style:none;margin:0;padding:0}
 .gv i.in{background:var(--in)}.gv i.out{background:var(--out)}
 .gv-hero{display:grid;grid-template-columns:minmax(190px,auto) minmax(0,1fr);gap:14px 32px;align-items:center;padding:18px 20px;border-radius:16px;background:var(--surface-2)}
-.gv-hero.pos{background:var(--brand-soft)}.gv-hero.neg{background:var(--danger-soft)}
+.gv-hero.pos{background:var(--brand-soft)}.gv-hero.neg{background:var(--danger-soft);box-shadow:inset 0 0 0 1.5px var(--danger)}
 .gv-res{display:grid;gap:2px}.gv-res span{font-weight:700;font-size:14px}.gv-res b{font-size:32px;line-height:1.1;letter-spacing:-.01em;white-space:nowrap}
-.gv-hero.pos .gv-res{color:var(--brand-ink)}.gv-hero.neg .gv-res{color:var(--danger)}
+.gv-hero.neg .gv-res{color:var(--danger)}
 .gv-bars{display:grid;gap:10px}
 .gv-bar{display:grid;grid-template-columns:82px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
 .gv-bar b{min-width:92px;text-align:right;white-space:nowrap}
@@ -763,13 +762,13 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 .gv-sum{display:flex;justify-content:space-between;gap:14px;padding:11px 0 0;border-top:2px solid var(--text);font-weight:750}.gv-sum b{white-space:nowrap}
 .gv-look{padding:14px 18px;border:1px solid var(--border);border-radius:14px}
 .gv-steps>div{display:flex;justify-content:space-between;gap:14px;padding:7px 0}.gv-steps b{white-space:nowrap;font-weight:600}
-.gv-steps>.gv-end{border-top:1px solid var(--border-strong);margin-top:3px;padding:10px 0 0;font-weight:750}.gv-end b{font-weight:800;color:var(--brand-ink)}.gv-end.neg b{color:var(--danger)}
+.gv-steps>.gv-end{border-top:1px solid var(--border-strong);margin-top:3px;padding:10px 0 0;font-weight:750}.gv-end b{font-weight:800}.gv-end.neg b{color:var(--danger)}
 .gv-cons table{width:100%;border-collapse:collapse}
 .gv-cons th,.gv-cons td{padding:10px 8px;text-align:right;white-space:nowrap;border-top:1px solid var(--border)}
 .gv-cons thead th{border-top:0;padding-top:2px;font-size:13px;color:var(--muted);font-weight:650}
 .gv-cons th:first-child{padding-left:0;text-align:left;white-space:normal;font-weight:650;overflow-wrap:anywhere}.gv-cons td:last-child,.gv-cons thead th:last-child{padding-right:0}
 .gv-cons th small{display:block;color:var(--muted);font-weight:500;font-size:13px}
-.gv-cons td.pos{font-weight:750;color:var(--brand-ink)}.gv-cons td.neg{font-weight:750;color:var(--danger)}
+.gv-cons td.pos{font-weight:750}.gv-cons td.neg{font-weight:750;color:var(--danger)}
 .gv-pick{gap:14px}
 .gv-when{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.gv-when>b{font-size:19px;min-width:4.2em;text-align:center;font-variant-numeric:tabular-nums}
 .gv-step{min-width:44px;min-height:44px;font-size:22px;line-height:1;padding:0}
@@ -796,7 +795,7 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 .mitt-ic{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--surface);color:var(--gold)}.mitt-ic .i{width:20px;height:20px}
 .mitt-t{display:grid;gap:3px;min-width:0;align-self:center}.mitt-t p{margin:0;font-size:16px;font-weight:600;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}.mitt-t small{font-size:13px;color:var(--text);opacity:.8}
 @media (max-width:430px){.mitt{grid-template-columns:minmax(0,1fr) auto}.mitt-ic{display:none}}
-/* Programm: je Tag eine Überschrift, Punkte in Grün wie auf der Pinnwand; Uhrzeit vorn in einer eigenen Spalte */
+/* Programm: je Tag eine Überschrift, Punkte in der Con-Farbe wie auf der Pinnwand; Uhrzeit vorn in einer eigenen Spalte */
 .prog-day{display:grid;gap:8px}.prog-day h4{margin:0;font-size:15px}
 .progs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .prog-r{display:grid;grid-template-columns:minmax(104px,max-content) minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:10px 12px 10px 14px;border:1px solid color-mix(in srgb,var(--brand) 35%,transparent);border-radius:14px;background:var(--brand-soft)}

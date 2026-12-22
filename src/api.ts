@@ -12,7 +12,7 @@ import { ApiError, bearer, json, readBody } from './http';
 import { defaultLang, isLang, langOf, timeFormatOf } from './i18n/i18n';
 import { setTurbo, turboStatus } from './turbo';
 import { IMPRESSUM_MAX, impressumOf, impressumOff } from './impressum';
-import { contactAddress, saveContactAddress, sendContact } from './kontakt';
+import { contactAddress, EMAIL_RE, saveContactAddress, sendContact } from './kontakt';
 import { paymentCsv, paymentDelete, paymentGroups } from './zahlungen';
 import { profitAndLoss } from './guv';
 import { financeExport, financeInvoicePdf, financeOverview, financeHold, financeRetention } from './finanzamt';
@@ -532,18 +532,19 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/feedback': async (req, env) => {
     const a = await requireAdmin(req, env);
     const b = await readBody(req), kind = b.kind === 'feature' ? 'Feature' : 'Bug';
-    const text = String(b.text ?? '').replace(/\r\n/g, '\n').trim(), device = String(b.device ?? '').trim().slice(0, 300), sender = String(b.sender ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const text = String(b.text ?? '').replace(/\r\n/g, '\n').trim(), device = String(b.device ?? '').trim().slice(0, 300), sender = String(b.sender ?? '').replace(/\s+/g, ' ').trim().slice(0, 120), email = String(b.email ?? '').trim();
     if (text.length < 10) throw new ApiError(400, 'Bitte etwas genauer beschreiben (mindestens 10 Zeichen).');
     if (text.length > 5000) throw new ApiError(400, 'Bitte kürzer fassen (höchstens 5000 Zeichen).');
     if (sender.length < 2) throw new ApiError(400, 'Bitte angeben, von wem die Meldung kommt (Absender / Con).');
+    if (email && (email.length > 200 || !EMAIL_RE.test(email))) throw new ApiError(400, 'Bitte eine gültige E-Mail-Adresse eingeben (oder leer lassen).');
     if (!(await mailCfg(env))) throw new ApiError(409, 'Kein Mailversand eingerichtet.', { noMail: true });
     const lk = 'feedback:' + new Date().toISOString().slice(0, 10);
     await checkLock(env, lk, 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.');
     await attempt(env, lk, 20, 864e5, 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.');
     if ((await mailBudget(env)) <= 0) throw new ApiError(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
     const origin = new URL(req.url).origin;
-    await sendMail(env, FEEDBACK_TO, 'Con-Verwaltung: ' + kind + ' – ' + sender, text + '\n\n—\nAbsender / Con: ' + sender + '\nGerät / Browser: ' + (device || 'nicht angegeben') +
-      '\nTechnisch: ' + (req.headers.get('user-agent') || '').slice(0, 300) + '\nInstanz: ' + ((await instanceName(env)) || '') + ' (' + origin + ') · Version ' + VERSION + ' · Admin: ' + a.username);
+    await sendMail(env, FEEDBACK_TO, 'Con-Verwaltung: ' + kind + ' – ' + sender, text + '\n\n—\nAbsender / Con: ' + sender + '\nE-Mail für Antworten: ' + (email || 'nicht angegeben') + '\nGerät / Browser: ' + (device || 'nicht angegeben') +
+      '\nTechnisch: ' + (req.headers.get('user-agent') || '').slice(0, 300) + '\nInstanz: ' + ((await instanceName(env)) || '') + ' (' + origin + ') · Version ' + VERSION + ' · Admin: ' + a.username, 'de', email || undefined); // Antwort-an: „Antworten“ im Postfach geht direkt an die meldende Person
     return json({ ok: true });
   },
   /* ---------- Teilnehmer-Konto (Kopfzeile x-account) ---------- */

@@ -16,7 +16,7 @@ import { processMailings } from './module/rundmail/rundmail';
 import { processAccess } from './module/konten/accounts';
 import { autoArchive, autoDeleteArchived } from './con';
 import { autoPurge } from './purge';
-import { iconSvg, palette, themeCss, themeOf } from './theme';
+import { DEFAULT_THEME, iconSvg, palette, themeCss, themeOf } from './theme';
 import { modulesOf } from './modulkatalog';
 import { type ConRow, boardClosed } from './con';
 import { isDemo, withDemoBadge } from './demo/demo-basis';
@@ -58,7 +58,7 @@ async function conManifest(env: Env, slug: string): Promise<Response> {
   const name = c ? c.name : 'Spieltisch-Pinnwand', start = '/c/' + slug;
   return new Response(JSON.stringify({
     id: start, name, short_name: name.length > 12 ? 'Pinnwand' : name, start_url: start, scope: start, display: 'standalone', lang: 'de',
-    background_color: '#0d1511', theme_color: palette(themeOf(themeFrom(c?.settings))).base,
+    background_color: themeFrom(c?.settings) === DEFAULT_THEME ? '#0d1511' : '#111315', theme_color: palette(themeOf(themeFrom(c?.settings))).base,
     icons: [{ src: (isDemo(env) ? '/demo-icon-192.png' : '/icon-192.png'), sizes: '192x192', type: 'image/png' }, { src: (isDemo(env) ? '/demo-icon-512.png' : '/icon-512.png'), sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
   }), { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' } });
 }

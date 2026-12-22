@@ -685,7 +685,7 @@ function secGeneral() {
         ? [c.pending ? toRegs(tf('{*} zu entscheiden', pers(c.pending)), 'pending') : null, toRegs(tf('{*} mit zugesagtem Platz', pers(c.confirmed || 0)), 'confirmed'), toRegs(tf('{*} auf der Warteliste', pers(c.waitlist || 0)), 'waitlist'), c.ghost ? toRegs(tf('{*} geghostet', pers(c.ghost)), 'ghost') : null, c.cancelled ? toRegs(tf('{*} storniert', pers(c.cancelled)), 'cancelled') : null]
         : el('span', { text: T('Noch keine Anmeldungen') }))),
     // 2. Wann
-    card(T('Zeitraum'),
+    card(T('Zeitraum der Anmeldung'),
       el('div', { class: 'cols' },
         field(T('Offen ab'), when('opensAt'), null, T('leer = sofort')),
         field(T('Anmeldeschluss'), when('closesAt'), null, T('leer = bis Con-Beginn'))),
