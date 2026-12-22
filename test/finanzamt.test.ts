@@ -26,7 +26,7 @@ it('Finanzamt-Export: Zahlen, Rückzahlung, Rechnungen mit Steuer und Storno, nu
   const C = 'c/finanz/';
   await call('cons/status', { slug: 'finanz', status: 'active' }, T);
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'FA', dayGuests: true, overnight: false, admission: 'auto', prices: { dayGuest: 1000 } }, T);
-  await call(C + 'orga/module', { modules: { rechnung: true } }, T);
+  await call(C + 'orga/module', { modules: { rechnung: true, ausgaben:true } }, T);
   await call(C + 'orga/rechnungen/aussteller', { name: 'Verein e. V.', address: 'Weg 1\n12345 Ort', iban: 'DE89 3704 0044 0532 0130 00', numberPrefix: 'RE-{JJJJ}-', taxNo: '12/345/678' }, T);
   await call(C + 'orga/rechnungen/einstellungen', { variant: 'de', taxMode: 'rate', taxRate: 7, dueDays: 14, auto: 'off' }, T);
   const sign = (mail: string, name: string) => call(C + 'anmeldung', { inviteOk: false, email: mail, persons: [{ firstName: name, lastName: 'Gast', stay: 'day', days: [day(30), day(31)] }] });
@@ -51,7 +51,12 @@ it('Finanzamt-Export: Zahlen, Rückzahlung, Rechnungen mit Steuer und Storno, nu
   expect(groups[0]).toMatchObject({ conName: 'Finanz', payments: 3, invoices: 3, sum: 6000, exists: true, sample: false });
 
   const conId = groups[0].conId;
+  expect((await sign('ehrenamt@example.org','Elli')).data.status).toBe('confirmed');
+  const helper=(await call(C+'orga/anmeldung/liste',undefined,T)).data.registrations.find((r:any)=>r.email==='ehrenamt@example.org');
+  expect((await call(C+'orga/anmeldung/reg/'+helper.id,{helper:true},T)).status).toBe(200);
+  expect((await call(C+'orga/ausgaben',{date:day(0),paidDate:day(0),number:'H-1',category:'helpers',payee:'Test',amount:700},T)).status).toBe(201);
   const x = (await call('admin/finanzamt', { conId }, T)).data;
+  expect(x.sum).toMatchObject({helpers:1,waived:2000,spent:700,cashBalance:4800,open:2000});
   expect(x.base).toBe('finanzamt-finanz');
   expect(x.sample).toBe(false);
   expect(x.sum).toMatchObject({ payCount: 3, paid: 6000, refundCount: 1, refunded: 500, balance: 5500, openCount: 1, open: 2000, invCount: 2, creditCount: 1, invGross: 2000, noInvoiceCount: 1, noInvoice: 2000 });
@@ -81,8 +86,9 @@ it('Finanzamt-Export: Zahlen, Rückzahlung, Rechnungen mit Steuer und Storno, nu
   expect((await call('cons/delete', { slug: 'finanz', confirm: 'finanz' }, T)).status).toBe(200);
   const g2 = (await call('admin/finanzamt', undefined, T)).data.groups;
   expect(g2).toHaveLength(1);
-  expect(g2[0]).toMatchObject({ conId, payments: 3, invoices: 3, exists: false });
+  expect(g2[0]).toMatchObject({ conId, payments: 3, invoices: 3, exists: false, expenses:1, spent:700 });
   const y = (await call('admin/finanzamt', { conId }, T)).data;
+  expect(y.sum.cashBalance).toBe(4800);
   expect(y.sum).toMatchObject({ payCount: 3, paid: 6000, refunded: 500, balance: 5500, invCount: 2, creditCount: 1, invGross: 2000 });
   expect(y.con.exists).toBe(false);
   expect(y.invoices).toHaveLength(3);
@@ -116,6 +122,9 @@ it('Finanzamt-Export: Zahlen, Rückzahlung, Rechnungen mit Steuer und Storno, nu
   await call('admin/finanzamt/aufbewahrung', { years: 1 }, T);
   expect(await retentionSweep(env)).toEqual({ invoices: 0, payments: 0 });
   expect(await retentionSweep(env, Date.UTC(yr + 1, 0, 2))).toEqual({ invoices: 1, payments: 0 });
+  expect((await call('admin/finanzamt', {conId},T)).data.sum.spent).toBe(700);
+  expect(await retentionSweep(env,Date.UTC(yr+1,11,31,22,59))).toMatchObject({invoices:0,payments:0});
+  expect(await retentionSweep(env,Date.UTC(yr+1,11,31,23,0))).toMatchObject({expenses:1});
   await call('admin/finanzamt/aufbewahrung', { years: '' }, T);
   expect((await call('admin/finanzamt', undefined, T)).data.retention.years).toBe(0);
 });

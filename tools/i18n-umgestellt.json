@@ -11,6 +11,7 @@
   "public/verwaltung-historie.js",
   "public/verwaltung-i18n.js",
   "public/verwaltung-finanzamt.js",
+  "public/verwaltung-ausgaben.js",
   "public/verwaltung-instanz.js",
   "public/verwaltung-module.js",
   "public/verwaltung-pinnwand.js",

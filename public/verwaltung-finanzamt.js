@@ -2,7 +2,8 @@
 import { T, tf, pluralT } from './verwaltung-i18n.js';
 
 /** „1 Rechnung, 3 Zahlungsunterlagen“ */
-const dueTxt = d => pluralT(d.invoices, 'Rechnung', 'Rechnungen') + ', ' + pluralT(d.payments, 'Zahlungsunterlage', 'Zahlungsunterlagen');
+const dueTxt = d => pluralT(d.invoices, 'Rechnung', 'Rechnungen') + ', ' + pluralT(d.payments, 'Zahlungsunterlage', 'Zahlungsunterlagen') + ', ' + pluralT(d.expenses || 0, 'Ausgabe', 'Ausgaben');
+const hasDue = d => d.invoices || d.payments || d.expenses;
 import { fromBase64, zipBlob } from './zip.js';
 
 export function finanzamtSection(k) {
@@ -15,13 +16,24 @@ export function finanzamtSection(k) {
     document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   };
   async function download(g, b) {
+    if (working) return;
     b.disabled = true; working = g.conId;
     try {
       const r = await rootApi('admin/finanzamt', { conId: g.conId }), files = [[r.names.summary, fromBase64(r.pdf)], [r.names.payments, r.paymentsCsv], [r.names.invoices, r.invoicesCsv]];
       const de = r.variant === 'de', archive = [];
+      if (r.expensesCsv) files.push([de?'Ausgaben.csv':'Expenses.csv',r.expensesCsv]);
       files.push([de ? 'Positionen.csv' : 'Items.csv', r.positionsCsv], [de ? 'Zahlungsverlauf.csv' : 'Payment-history.csv', r.eventsCsv]);
       const digest = async data => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', typeof data === 'string' ? new TextEncoder().encode(data) : data)), b => b.toString(16).padStart(2, '0')).join('');
       let i = 0;
+      for (const receipt of r.receipts || []) {
+        b.textContent = tf('Beleg {*} von {*} …', ++i, r.receipts.length);
+        const x = await rootApi('admin/finanzamt/beleg', {conId:g.conId,id:receipt.id});
+        const file = fromBase64(x.base64);
+        if (await digest(file) !== receipt.hash) throw new Error(T('Prüfsumme des Belegs stimmt nicht.'));
+        files.push([receipt.path,file]);
+        archive.push({ path:receipt.path, sha256:receipt.hash, archivedUTC:new Date(receipt.createdMs).toISOString(), kind:'receipt' });
+      }
+      i = 0;
       for (const inv of r.invoices) {
         b.textContent = tf('Rechnung {*} von {*} …', ++i, r.invoices.length);
         const x = await rootApi('admin/finanzamt/rechnung', { id: inv.id });
@@ -54,14 +66,14 @@ export function finanzamtSection(k) {
   }
   function retentionBox() {
     const inp = el('input', { id: 'fa-ret', type: 'number', min: '1', max: '30', step: '1', inputmode: 'numeric', value: retDraft ?? (ret.years || ''), style: 'width:90px', oninput: e => { retDraft = e.target.value; } });
-    const due = ret.years ? (ret.due.invoices || ret.due.payments ? tf('Abgelaufen, wird beim nächsten Lauf gelöscht: {*}.', dueTxt(ret.due)) : T('Nichts ist abgelaufen.')) : '';
+    const due = ret.years ? (hasDue(ret.due) ? tf('Abgelaufen, wird beim nächsten Lauf gelöscht: {*}.', dueTxt(ret.due)) : T('Nichts ist abgelaufen.')) : '';
     const save = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async e => {
       const v = Number(String(inp.value).trim() || 0), b = e.currentTarget;
       retDraft = String(inp.value);
       if (v && v !== ret.years) { // wie viel wäre bei dieser Frist sofort fällig? Vor dem endgültigen Löschen nachfragen
         try {
           const c = await rootApi('admin/finanzamt/aufbewahrung', { years: v, check: true });
-          if ((c.due.invoices || c.due.payments) && !confirm(tf('Schon jetzt abgelaufen und beim nächsten Lauf gelöscht: {*}. Weitermachen?', dueTxt(c.due)))) return;
+          if (hasDue(c.due) && !confirm(tf('Schon jetzt abgelaufen und beim nächsten Lauf gelöscht: {*}. Weitermachen?', dueTxt(c.due)))) return;
         } catch (er) { toast(er.message, 6000); return; }
       }
       saveRetention(b);
@@ -70,25 +82,35 @@ export function finanzamtSection(k) {
       el('label', { for: 'fa-ret', style: 'font-weight:600', text: T('Aufbewahrungsfrist (Jahre)') }),
       el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, inp, save),
       el('p', { class: 'help', style: 'margin:0', text: tf('Leer lassen = nie automatisch löschen. Trägst du eine Frist ein, löscht die App Rechnungen und Zahlungsunterlagen automatisch, sobald die Frist abgelaufen ist (zum Ende des Kalenderjahres, {*} nach dem Jahr der Rechnung bzw. Zahlung). In Deutschland sind es meist 8 bis 10 Jahre – bitte kläre die richtige Frist mit eurer Steuerberatung. Gelöscht ist endgültig: Lade die Daten vorher herunter.', pluralT(ret.years || 'N', 'Jahr', 'Jahre')) }),
-      due ? el('p', { class: 'help', style: 'margin:0;font-weight:600', text: due }) : null);
+        el('p',{class:'help',text:T('Die Frist gilt auch für bezahlte und stornierte Ausgaben mit Belegen, frühestens ab Jahresende der letzten Erfassung. Offene Ausgaben bleiben erhalten. Bei laufenden Verfahren die Löschsperre nutzen.')}),
+        due ? el('p', { class: 'help', style: 'margin:0;font-weight:600', text: due }) : null);
   }
   function render() {
     if (groups === null) { load(); return el('div', { class: 'card' }, el('p', { class: 'help', text: T('Lädt …') })); }
     return el('div', { class: 'card', style: 'display:grid;gap:12px' },
-      el('p', { class: 'help', text: T('Nach einer Con: Eine ZIP-Datei mit einer Übersicht (PDF), der Liste aller Zahlungen und Rückzahlungen (CSV, für Excel), der Liste aller Rechnungen mit Netto, Steuer und Brutto (CSV) und allen Rechnungen als PDF. Sie gilt auch für Cons, die schon gelöscht sind, solange die Zahlungsunterlagen und Rechnungen aufbewahrt werden. Das ist eine Zusammenstellung der gespeicherten Angaben („bezahlt“ hat die Orga abgehakt), keine Buchführung und kein Kontoauszug. Bitte gib sie an die Kasse bzw. an die Steuerberatung weiter.') }),
+      el('p', { class: 'help', text: T('Finanzübersicht als PDF, Tabellen als CSV und vorhandene Belege als ZIP. Auch für private Cons und aufbewahrte Unterlagen gelöschter Cons. Keine Buchführung oder Steuererklärung. ZIP vertraulich behandeln.') }),
       err ? el('div', { class: 'err', role: 'alert', text: err }) : null,
       groups.length ? groups.map(g => el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);padding-top:10px' },
         el('div', { style: 'flex:1 1 240px' }, el('b', { translate: 'no', text: g.conName }),
           g.sample ? el('div', { class: 'help', style: 'font-weight:600', text: T('MUSTER – Demodaten, alles erfunden') }) : null,
-          el('div', { class: 'help', text: [g.payments === 1 ? T('1 Zahlung') : tf('{*} Zahlungen', g.payments), euro(g.sum), g.invoices ? (g.invoices === 1 ? T('1 Rechnung') : tf('{*} Rechnungen', g.invoices)) : '', g.exists ? '' : T('Con gelöscht')].filter(Boolean).join(' · ') })),
+          el('div', { class: 'help', text: [g.payments === 1 ? T('1 Zahlung') : tf('{*} Zahlungen', g.payments), euro(g.sum), g.invoices ? (g.invoices === 1 ? T('1 Rechnung') : tf('{*} Rechnungen', g.invoices)) : '', g.exists ? '' : T('Con gelöscht')].filter(Boolean).join(' · ') }),
+          g.expenses?el('div',{class:'help',text:tf('Ausgaben: {*} · davon bezahlt: {*}',g.expenses,euro(g.spent))}):null),
         el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
           if (!confirm(g.held ? T('Löschsperre aufheben? Abgelaufene Unterlagen können dann automatisch gelöscht werden.') : T('Alle Finanzunterlagen dieser Con vor dem Löschen schützen?'))) return;
           try { await rootApi('admin/finanzamt/sperre', { conId: g.conId, held: !g.held }); await load(); }
           catch (e) { toast(e.message, 6000); }
         } }, g.held ? T('Löschsperre aufheben') : T('Löschen sperren')),
-        el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: !!working, onclick: e => download(g, e.currentTarget) }, T('ZIP herunterladen'))))
-        : el('p', { class: 'help', text: T('Noch nichts da – es erscheint, sobald eine Anmeldung bezahlt oder eine Rechnung erstellt ist.') }),
+        el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: !!working, onclick: e => download(g, e.currentTarget) }, T('ZIP herunterladen')),
+        g.expenses && !g.held && !g.sample ? el('details',{style:'flex-basis:100%'},el('summary',{text:T('Ausgabenarchiv verwalten')}),
+          el('p',{class:'help',text:T('Erst nach Ablauf aller Pflichten löschen. Ausgaben und Belegkopien verschwinden auch aus der Kostenübersicht. Zahlungen und Rechnungen bleiben erhalten.')}),
+          el('button',{class:'btn btn-ghost btn-sm',type:'button',onclick:async()=>{
+            if(working || !confirm(tf('Alle Ausgaben und Belege von „{*}“ endgültig löschen?',g.conName)))return;
+            if(prompt(tf('Zum Bestätigen den Namen eingeben: {*}',g.conName))!==g.conName)return;
+            try {await rootApi('admin/finanzamt/ausgaben-loeschen',{conId:g.conId,count:g.expenses,lastChange:g.lastChange,confirm:true});await load();}
+            catch(e){toast(e.message,6000);}
+          }},T('Ausgaben und Belege löschen'))):null))
+        : el('p', { class: 'help', text: T('Noch keine Finanzunterlagen vorhanden.') }),
       retentionBox());
   }
-  return { id: 'finanzamt', ic: '🏛️', title: T('Daten fürs Finanzamt'), sub: T('Zahlungen und Rechnungen einer Con als ZIP'), render };
+  return { id: 'finanzamt', ic: '🏛️', title: T('Daten fürs Finanzamt'), sub: T('Zahlungen, Ausgaben und Rechnungen als ZIP'), render };
 }

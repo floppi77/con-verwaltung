@@ -8,6 +8,7 @@ import { whenText, zonedMs } from './tz';
 import { MODULE_OFF_MSG, modulesOf, routeModule } from './modulkatalog';
 import { modulesGet, modulesSave } from './modulverwaltung';
 import { ApiError } from './http';
+import { expenseCreate, expenseChange, expenseList, receiptDownload } from './module/ausgaben/ausgaben';
 import { myInvoicePdf, rechnungCancel, rechnungCreate, rechnungOverview, rechnungPdf, rechnungPreview, rechnungSaveCfg, rechnungSaveIssuer, rechnungSend } from './module/rechnung/rechnung';
 import { langOf } from './i18n/i18n';
 import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
@@ -191,6 +192,11 @@ const plain: Record<string, H> = {
   'POST orga/anmeldung/einstellungen': saveRegSettings,
   'POST orga/anmeldung/texte-vorschau': pageTextPreview,
   'POST orga/anmeldung/zimmerarten': saveLodgingType,
+  'GET orga/ausgaben': expenseList,
+  'POST orga/ausgaben': expenseCreate,
+  'POST orga/ausgaben/bezahlen': (req, env, con) => expenseChange(req, env, con, 'pay'),
+  'POST orga/ausgaben/stornieren': (req, env, con) => expenseChange(req, env, con, 'cancel'),
+  'GET orga/ausgaben/beleg': receiptDownload,
   'GET orga/rechnungen': rechnungOverview,
   'POST orga/rechnungen/aussteller': rechnungSaveIssuer,
   'POST orga/rechnungen/einstellungen': rechnungSaveCfg,
@@ -236,7 +242,7 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   const res = await withModules(req, env, { kind: 'con', path: rest, con }, () => route(req, env, url, con, rest));
   if (req.method === 'POST' && res.ok) {
     if (MESSAGE.test(rest)) { const to = res.headers.get('x-notify'); res.headers.delete('x-notify'); if (to) await notifyPersons(env, con.id, to.split(',')); }
-    else if (!QUIET.has(rest) && !/^(orga\/)?(anmeldung|einladung|rundmail|textbausteine|rezeptsammlung|rechnungen)/.test(rest) && !/^konto\//.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
+    else if (!QUIET.has(rest) && !/^(orga\/)?(anmeldung|einladung|rundmail|textbausteine|rezeptsammlung|rechnungen|ausgaben)/.test(rest) && !/^konto\//.test(rest)) await notify(env, con.id); // Anmeldung ändert die Pinnwand nicht
   }
   return res;
 }

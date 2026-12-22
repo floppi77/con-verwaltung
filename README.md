@@ -20,6 +20,7 @@ Organisiere deine Brettspiel-Con von der Anmeldung bis zur Abrechnung. Auf der L
 - **Programm:** Partien, Mahlzeiten und Veranstaltungen in „Mein Plan“ sammeln und im eigenen Kalender abonnieren.
 - **Spiele und Flohmarkt:** Mitgebrachte Spiele ankündigen, Spielwünsche äußern und Spiele zum Verkauf anbieten.
 - **Abrechnung:** Zahlungen erfassen, signierte PDF-Rechnungen verschicken und Daten fürs Finanzamt exportieren.
+- **[Ausgaben](docs/Ausgaben.md):** Kosten und Belege nach Kategorien verwalten, auch privat ohne Anmeldung oder Rechnungen. Pro Con zuschaltbar.
 - **Nächste Con:** Statistiken auswerten und eine neue Con aus einer Vorlage anlegen.
 
 ## Eigene Con einrichten
@@ -68,6 +69,7 @@ Run your board game convention from registration to final accounts. Guests can f
 - **Schedule:** See games, meals and events in “My plan” and subscribe in your own calendar.
 - **Games and flea market:** List games you’re bringing, share your wish list and offer games for sale.
 - **Finances:** Record payments, send signed PDF invoices and export tax records.
+- **Expenses:** Track costs and receipts by category, even for private events without registration or invoicing. Optional for each convention.
 - **Next convention:** Review statistics and start a new convention from a template.
 
 ### Set up your own convention

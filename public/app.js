@@ -185,14 +185,14 @@ const ARCHIVE_MONTHS = 3;
 function archiveDeleteCard() {
   const on = archiveMonths > 0;
   const set = async months => {
-    if (months && !confirm('Archivierte Cons ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren automatisch löschen?\n\nGelöscht wird jeweils die ganze Con: Anmeldungen, Tische, Pinnwand. Wer Einladungen zu künftigen Cons zugestimmt hat, bleibt mit Name und E-Mail in der Einladungsliste. Teilnehmer-Konten und Zahlungsunterlagen bleiben. Das lässt sich nicht rückgängig machen.')) return;
+    if (months && !confirm('Archivierte Cons ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren automatisch löschen?\n\nGelöscht wird jeweils die ganze Con: Anmeldungen, Tische, Pinnwand. Wer Einladungen zu künftigen Cons zugestimmt hat, bleibt mit Name und E-Mail in der Einladungsliste. Teilnehmer-Konten und Finanzunterlagen einschließlich Ausgaben und Belegen bleiben. Das lässt sich nicht rückgängig machen.')) return;
     try { await api('admin/archiv-loeschen', { months }); toast(months ? 'Eingeschaltet.' : 'Ausgeschaltet – archivierte Cons bleiben.'); await load(); } catch (e) { toast(e.message); }
   };
   return el('div', { class: 'note', style: 'display:grid;gap:8px;margin:14px 0' },
     el('div', null, el('b', { text: 'Archivierte Cons automatisch löschen: ' + (on ? 'an (nach ' + archiveMonths + ' Monaten)' : 'aus') })),
     el('p', { class: 'help', style: 'margin:0', text: on
-      ? 'Jede archivierte Con wird ' + archiveMonths + ' Monate nach dem Archivieren mit allen Daten gelöscht (Anmeldungen, Tische, Pinnwand). Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Die Zahlungsunterlagen bleiben. Der Termin steht bei der Con. „Wieder aktiv“ hält sie an.'
-      : 'Archivierte Cons bleiben, bis du sie selbst löschst. Eingeschaltet wird jede ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren mit allen Daten gelöscht; nur die Zahlungsunterlagen bleiben.' }),
+      ? 'Jede archivierte Con wird ' + archiveMonths + ' Monate nach dem Archivieren gelöscht (Anmeldungen, Tische, Pinnwand). Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Finanzunterlagen einschließlich Ausgaben und Belegen bleiben. Der Termin steht bei der Con. „Wieder aktiv“ hält sie an.'
+      : 'Archivierte Cons bleiben, bis du sie selbst löschst. Eingeschaltet wird jede Con ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren gelöscht. Finanzunterlagen einschließlich Ausgaben und Belegen bleiben.' }),
     el('div', null, el('button', { class: 'btn btn-sm ' + (on ? 'btn-ghost' : 'btn-soft'), type: 'button', text: on ? 'Ausschalten' : 'Einschalten (nach ' + ARCHIVE_MONTHS + ' Monaten)', onclick: () => set(on ? 0 : ARCHIVE_MONTHS) })));
 }
 /* Admin: seltene Schritte je Con (Status, Löschen) im Menü „⋯“, Entwürfe zusätzlich mit „Veröffentlichen“ */
@@ -516,7 +516,7 @@ function currencyCard() {
   if (status.currencyLocked) {
     select.disabled = true;
     return el('div', { class: 'card vw-sec' }, el('label', { for: 'currency', text: 'Währung der Instanz' }), select,
-      el('p', { class: 'help', text: 'Die Währung ist gesperrt, weil bereits Zahlungen, Zahlungsunterlagen oder Rechnungen angelegt wurden.' }));
+      el('p', { class: 'help', text: 'Die Währung ist gesperrt, weil bereits Zahlungen, Zahlungsunterlagen, Ausgaben oder Rechnungen angelegt wurden.' }));
   }
   const save = el('button', { type: 'button', class: 'btn btn-primary', text: 'Speichern', onclick: async () => {
     save.disabled = true;
@@ -524,7 +524,7 @@ function currencyCard() {
     catch (e) { select.value = window.CV.currency; toast(e.message); save.disabled = false; }
   } });
   return el('div', { class: 'card vw-sec' }, el('label', { for: 'currency', text: 'Währung der Instanz' }), select,
-    el('p', { class: 'help', text: 'Gilt für alle Cons. Preise werden nicht umgerechnet. Ab der ersten Zahlung, Zahlungsunterlage oder Rechnung ist die Währung dauerhaft gesperrt.' }), save);
+    el('p', { class: 'help', text: 'Gilt für alle Cons. Preise werden nicht umgerechnet. Ab der ersten Zahlung, Zahlungsunterlage, Ausgabe oder Rechnung ist die Währung dauerhaft gesperrt.' }), save);
 }
 function themeCard() {
   const box = el('div', { class: 'card', style: 'margin-top:14px;display:grid;gap:10px' });

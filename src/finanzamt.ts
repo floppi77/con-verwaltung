@@ -1,4 +1,5 @@
 import { currency } from './currency';
+import { categories, expenseRows, expenseTotals, LAST_CHANGE, type Expense } from './module/ausgaben/records';
 /**
  * Daten fürs Finanzamt (nach einer Con, nur Admins): Zusammenstellung der Zahlungen und Rechnungen einer Con – auch einer Con, die es nicht
  * mehr gibt (Zahlungsunterlagen und Rechnungen bleiben nach dem Löschen stehen). Besteht aus einer Übersicht (PDF), der Liste der Zahlungen (CSV)
@@ -24,8 +25,8 @@ export interface Report {
   currency?: import('./currency').Currency;
   con: { id: string; name: string; from: string; to: string; exists: boolean; tz: string; sample: boolean }; variant: Variant; madeMs: number;
   issuer: { name: string; taxNo: string; vatId: string };
-  payments: Pay[]; invoices: Inv[];
-  sum: { payCount: number; paid: number; refundCount: number; refunded: number; balance: number; openCount: number; open: number; helpers: number; noInvoiceCount: number; noInvoice: number;
+  payments: Pay[]; invoices: Inv[]; expenses: Expense[];
+  sum: ReturnType<typeof expenseTotals> & { waived: number; cashBalance: number; payCount: number; paid: number; refundCount: number; refunded: number; balance: number; openCount: number; open: number; helpers: number; noInvoiceCount: number; noInvoice: number;
     invCount: number; creditCount: number; invGross: number; byTax: { rate: number | null; net: number; tax: number; gross: number }[] };
 }
 
@@ -41,11 +42,21 @@ async function financeGroups(env: Env) {
   const inv = await all<{ conId: string; conName: string; count: number; sum: number; toMs: number }>(env, "SELECT con_id AS conId, con_name AS conName, COUNT(*) AS count, SUM(total) AS sum, MAX(issued_ms) AS toMs FROM invoices GROUP BY con_id");
   const live = await all<{ conId: string; conName: string; count: number; sum: number; toMs: number }>(env, "SELECT c.id AS conId, c.name AS conName, COUNT(*) AS count, SUM(COALESCE(g.paid_amount, g.amount_override, g.amount)) AS sum, MAX(g.paid_ms) AS toMs FROM registrations g JOIN cons c ON c.id = g.con_id WHERE g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0 GROUP BY c.id");
   const sample = isDemo(env);
-  const m = new Map<string, { conId: string; conName: string; payments: number; invoices: number; sum: number; toMs: number; exists: boolean; sample: boolean }>();
-  const get = (id: string, name: string) => { let g = m.get(id); if (!g) { g = { conId: id, conName: name, payments: 0, invoices: 0, sum: 0, toMs: 0, exists: false, sample }; m.set(id, g); } return g; };
+  const m = new Map<string, { conId: string; conName: string; payments: number; invoices: number; sum: number; toMs: number; exists: boolean; sample: boolean; expenses:number; spent:number; lastChange:number }>();
+  const get = (id: string, name: string) => { let g = m.get(id); if (!g) { g = { conId: id, conName: name, payments: 0, invoices: 0, sum: 0, toMs: 0, exists: false, sample, expenses:0, spent:0, lastChange:0 }; m.set(id, g); } return g; };
   for (const r of live) { const g = get(r.conId, r.conName); g.payments = r.count; g.sum = r.sum; g.toMs = Math.max(g.toMs, r.toMs || 0); }
   for (const r of pay) { const g = get(r.conId, r.conName); g.payments += r.count; g.sum += r.sum; g.toMs = Math.max(g.toMs, r.toMs || 0); }
   for (const r of inv) { const g = get(r.conId, r.conName); g.invoices = r.count; g.toMs = Math.max(g.toMs, r.toMs || 0); }
+  const costs = await all<{id:string;name:string;n:number;ms:number;spent:number}>(env,`SELECT e.con_id AS id,
+    COALESCE(c.name,e.con_name) AS name, COUNT(*) AS n, MAX(${LAST_CHANGE}) AS ms,
+    SUM(CASE WHEN paid_date<>'' AND cancelled_ms IS NULL THEN amount ELSE 0 END) AS spent
+    FROM expenses e LEFT JOIN (SELECT id,name FROM cons) c ON c.id=e.con_id GROUP BY e.con_id`);
+  for (const row of costs) {
+    const g = get(row.id,row.name);
+    g.expenses=row.n; g.spent=row.spent; g.lastChange=row.ms; g.toMs=Math.max(g.toMs,row.ms);
+  }
+  for (const row of await all<{id:string;name:string}>(env,`SELECT c.id,c.name FROM cons c WHERE EXISTS
+    (SELECT 1 FROM registrations WHERE con_id=c.id AND status='confirmed' AND helper=1)`)) get(row.id,row.name);
   const holds = new Set((await all<{con_id:string}>(env,'SELECT con_id FROM finance_holds')).map(r => r.con_id));
   for (const e of await all<{id:string;name:string;ms:number}>(env,'SELECT e.con_id AS id,COALESCE(c.name,e.con_name) AS name,MAX(recorded_ms) AS ms FROM payment_events e LEFT JOIN cons c ON c.id=e.con_id GROUP BY e.con_id')) {
     if (!m.has(e.id)) get(e.id,e.name || e.id).toMs = e.ms;
@@ -74,22 +85,28 @@ export async function retentionYears(env: Env): Promise<number> {
 /** Die Frist läuft zum Ende des Kalenderjahres ab: Was im Jahr J ausgestellt bzw. bezahlt wurde, darf nach Ende von J + Frist weg. Liefert das erste Jahr, das noch bleibt. */
 const keepFromYear = (years: number, nowMs = Date.now()) => Number(zonedParts(nowMs, 'Europe/Berlin').date.slice(0, 4)) - years;
 const YEAR_PAY = "CAST(strftime('%Y', COALESCE(refund_ms, paid_ms) / 1000, 'unixepoch', '+1 hour') AS INTEGER)"; // Zeitzone: Mitteleuropa genügt für die Jahresgrenze
+// Keine offenen Ausgaben entfernen. Maßgeblich ist frühestens die letzte Erfassung/Korrektur.
+const EXPIRED = `(paid_date<>'' OR cancelled_ms IS NOT NULL) AND con_id NOT IN (SELECT con_id FROM finance_holds)
+  AND CAST(MAX(substr(date,1,4),substr(paid_date,1,4),strftime('%Y',${LAST_CHANGE}/1000,'unixepoch','+1 hour')) AS INTEGER) < ?`;
 /** Wie viel wäre bei dieser Frist jetzt fällig? */
 export async function retentionDue(env: Env, years: number) {
   if (!years) return { invoices: 0, payments: 0, keepFrom: 0 };
   const from = keepFromYear(years);
   const i = await env.DB.prepare('SELECT COUNT(*) AS n FROM invoices WHERE year < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)').bind(from).first<{ n: number }>();
   const p = await env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_records WHERE ${YEAR_PAY} < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from).first<{ n: number }>();
-  return { invoices: i?.n ?? 0, payments: p?.n ?? 0, keepFrom: from };
+  const expenses = await env.DB.prepare(`SELECT COUNT(*) AS n FROM expenses WHERE ${EXPIRED}`).bind(from).first<number>('n');
+  return { invoices: i?.n ?? 0, payments: p?.n ?? 0, expenses: expenses || 0, keepFrom: from };
 }
 /** Zeitgesteuert: abgelaufene Rechnungen und Zahlungsunterlagen löschen – nur, wenn eine Frist eingetragen ist. Rückgabe: wie viele. */
 export async function retentionSweep(env: Env, nowMs = Date.now()) {
   const years = await retentionYears(env);
   if (!years) return { invoices: 0, payments: 0 };
   const from = keepFromYear(years, nowMs);
-  const [i, p] = await env.DB.batch<{n:number}>([
+  const [i, p, e] = await env.DB.batch<{n:number}>([
     env.DB.prepare('SELECT COUNT(*) AS n FROM invoices WHERE year < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)').bind(from),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_records WHERE ${YEAR_PAY} < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM expenses WHERE ${EXPIRED}`).bind(from),
+    env.DB.prepare(`DELETE FROM expenses WHERE ${EXPIRED}`).bind(from),
     env.DB.prepare('DELETE FROM invoices WHERE year < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)').bind(from),
     env.DB.prepare(`DELETE FROM payment_records WHERE ${YEAR_PAY} < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from),
     env.DB.prepare(`DELETE FROM payment_events WHERE con_id NOT IN (SELECT con_id FROM finance_holds)
@@ -97,7 +114,7 @@ export async function retentionSweep(env: Env, nowMs = Date.now()) {
       AND registration_id IN (SELECT registration_id FROM payment_events GROUP BY registration_id HAVING MAX(recorded_ms) < ?)`)
       .bind(Date.UTC(from,0,1)-3600000)]);
 
-  return { invoices: Number(i.results[0].n), payments: Number(p.results[0].n) };
+  return { invoices: Number(i.results[0].n), payments: Number(p.results[0].n), ...(e.results[0].n ? { expenses: e.results[0].n } : {}) };
 }
 export async function financeRetention(env: Env, years: unknown, checkOnly = false) {
   const y = years === '' || years === null || years === undefined ? 0 : Number(years);
@@ -123,7 +140,8 @@ export async function collect(env: Env, conId: string): Promise<Report> {
      WHERE g.con_id = ? AND g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0`, conId) : [];
   const invRows = await all<{ id: string; registration_id: string | null; number: string; kind: string; cancels_id: string | null; cancelled_by: string | null; issued_ms: number; con_name: string; data: string; sent_ms: number | null; sent_to: string | null }>(env,
     'SELECT id, COALESCE(registration_id,advance_for) AS registration_id, number, kind, cancels_id, cancelled_by, issued_ms, con_name, data, sent_ms, sent_to FROM invoices WHERE con_id = ? ORDER BY issued_ms, seq', conId);
-  if (!kept.length && !live.length && !invRows.length && !con && !history) throw new ApiError(404, 'Zu dieser Con gibt es keine Zahlungsunterlagen oder Rechnungen (mehr).');
+  const expenses = await expenseRows(env,conId), totals = expenseTotals(expenses);
+  if (!kept.length && !live.length && !invRows.length && !expenses.length && !con && !history) throw new ApiError(404, 'Zu dieser Con gibt es keine Zahlungsunterlagen oder Rechnungen (mehr).');
   const numOf = new Map(invRows.map(r => [r.id, r.number]));
   const invByReg = new Map<string, string[]>();
   for (const r of invRows) if (r.registration_id) invByReg.set(r.registration_id, [...(invByReg.get(r.registration_id) || []), r.number]);
@@ -141,6 +159,7 @@ export async function collect(env: Env, conId: string): Promise<Report> {
   const units = new Set([...live, ...kept].map(p => p.currency));
   for (const row of invRows) units.add((JSON.parse(row.data) as Snapshot).currency ?? 'EUR');
   if (history) units.add(history.currency);
+  for (const e of expenses) units.add(e.currency);
   if (units.size > 1) throw new ApiError(409, 'Unterschiedliche Währungen können nicht zusammengefasst werden.');
   const lastSnap = invRows.length ? JSON.parse(invRows[invRows.length - 1].data) as Snapshot : null;
   const issuerRow = await env.DB.prepare("SELECT value FROM settings WHERE key = 'rechnung_aussteller'").first<{ value: string }>();
@@ -148,7 +167,7 @@ export async function collect(env: Env, conId: string): Promise<Report> {
   try { const i = JSON.parse(issuerRow?.value || '{}'); issuer = { name: i.name || '', taxNo: i.taxNo || '', vatId: i.vatId || '' }; } catch { /* leer */ }
   if (lastSnap) issuer = { name: lastSnap.issuer.name, taxNo: lastSnap.issuer.taxNo, vatId: lastSnap.issuer.vatId };
   const open = con ? (await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(amount_override, amount) - COALESCE(paid_amount,0)), 0) AS s FROM registrations WHERE con_id = ? AND status = 'confirmed' AND helper = 0 AND (paid_ms IS NULL OR paid_amount < COALESCE(amount_override, amount)) AND COALESCE(amount_override, amount) > 0").bind(conId).first<{ n: number; s: number }>())! : { n: 0, s: 0 };
-  const helpers = con ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND status = 'confirmed' AND helper = 1").bind(conId).first<{ n: number }>())!.n : 0;
+  const helperInfo = con ? await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS waived FROM registrations WHERE con_id = ? AND status = 'confirmed' AND helper = 1").bind(conId).first<{ n: number; waived:number }>() : null;
   const paid = payments.reduce((a, p) => a + p.amount, 0), refunds = payments.filter(p => p.refundMs), refunded = refunds.reduce((a, p) => a + (p.refundAmount ?? 0), 0);
   const noInv = payments.filter(p => !p.invoices.length);
   const tax = new Map<string, { rate: number | null; net: number; tax: number; gross: number }>();
@@ -160,8 +179,9 @@ export async function collect(env: Env, conId: string): Promise<Report> {
   const variant: Variant = con ? cfgOf(con).variant : lastSnap?.variant ?? 'de';
   const days = payments.map(p => day(p.paidMs)).filter(Boolean).sort();
   return {
-    con: { id: conId, name: con?.name || kept[0]?.con_name || invRows[0]?.con_name || history?.con_name || conId, from: con?.first_day || days[0] || '', to: con?.last_day || days[days.length - 1] || '', exists: !!con, tz, sample: isDemo(env) }, currency: units.values().next().value ?? currency(), variant, madeMs: Date.now(), issuer, payments, invoices,
-    sum: { payCount: payments.length, paid, refundCount: refunds.length, refunded, balance: paid - refunded, openCount: open.n, open: open.s, helpers, noInvoiceCount: noInv.length, noInvoice: noInv.reduce((a, p) => a + p.amount, 0),
+    con: { id: conId, name: con?.name || kept[0]?.con_name || invRows[0]?.con_name || history?.con_name || expenses[0]?.conName || conId, from: con?.first_day || days[0] || '', to: con?.last_day || days[days.length - 1] || '', exists: !!con, tz, sample: isDemo(env) }, currency: units.values().next().value ?? currency(), variant, madeMs: Date.now(), issuer, payments, invoices, expenses,
+    sum: { ...totals, cashBalance:paid-refunded-totals.spent, helpers:helperInfo?.n ?? 0, waived:helperInfo?.waived ?? 0,
+      payCount: payments.length, paid, refundCount: refunds.length, refunded, balance: paid - refunded, openCount: open.n, open: open.s, noInvoiceCount: noInv.length, noInvoice: noInv.reduce((a, p) => a + p.amount, 0),
       invCount: invoices.filter(i => i.kind === 'invoice').length, creditCount: invoices.filter(i => i.kind === 'cancellation').length, invGross: invoices.reduce((a, i) => a + i.gross, 0), byTax: [...tax.values()] },
   };
 }
@@ -184,7 +204,7 @@ const TX_DE: Tx = {
   sep: ';', dec: ',', locale: 'de-DE', date: dateDE,
   sample: 'MUSTER', sampleBanner: 'MUSTER – Demodaten (erfunden), nicht für das Finanzamt bestimmt', sampleCsv: 'MUSTER – Demodaten, nicht für das Finanzamt',
   sampleReadme: 'MUSTER – Das sind Demodaten aus der Demo-Con (alles erfunden). Sie zeigen nur, wie die Zusammenstellung fürs Finanzamt aussieht, und sind nicht dafür bestimmt.', readmeName: 'LIESMICH-MUSTER.txt',
-  title: 'Zusammenstellung fürs Finanzamt', footer: 'Zusammenstellung der Con-Verwaltung aus den gespeicherten Zahlungen und Rechnungen – keine Buchführung, kein Kontoauszug.', page: 'Seite', created: 'Erstellt am',
+  title: 'Finanzübersicht', footer: 'Con-Verwaltung · Erfasste Beträge der Con · Keine Buchführung, Steuererklärung oder Gewinnermittlung.', page: 'Seite', created: 'Erstellt am',
   deleted: ' · die Con selbst ist gelöscht, es gibt nur die aufbewahrten Unterlagen', none: 'keine', taxRef: 'Steuernummer', vatRef: 'USt-IdNr.', open: 'Noch offen',
   secPay: 'Zahlungseingänge', secOpen: 'Noch offen', secInv: 'Rechnungen', secPayTable: 'Zahlungen', secInvTable: 'Rechnungen',
   paidRegs: 'Bezahlte Anmeldungen', received: 'Eingegangene Zahlungen', refunds: 'Rückzahlungen', balance: 'Saldo (Einnahmen nach Rückzahlungen)', openRegs: 'Anmeldungen mit zugesagtem Platz, noch nicht bezahlt', openAmount: 'Offene Forderungen',
@@ -200,7 +220,7 @@ const TX_EN: Tx = {
   sep: ',', dec: '.', locale: 'en-GB', date: dateGB,
   sample: 'SAMPLE', sampleBanner: 'SAMPLE – demo data (made up), not meant for tax purposes', sampleCsv: 'SAMPLE – demo data, not for tax purposes',
   sampleReadme: 'SAMPLE – This is demo data from the demo con (all made up). It only shows what the summary for the tax authorities looks like and is not meant for that purpose.', readmeName: 'README-SAMPLE.txt',
-  title: 'Summary for accountant and tax authority', footer: 'Compiled by Con-Verwaltung from the stored payments and invoices – not bookkeeping, not a bank statement.', page: 'Page', created: 'Created on',
+  title: 'Financial summary', footer: 'Con-Verwaltung · Recorded amounts only · Not a set of accounts, tax return or statement of profit.', page: 'Page', created: 'Created on',
   deleted: ' · the con itself is deleted, only the retained records remain', none: 'none', taxRef: 'Tax reference', vatRef: 'VAT reg. no.', open: 'Still open',
   secPay: 'Payments received', secOpen: 'Still open', secInv: 'Invoices', secPayTable: 'Payments', secInvTable: 'Invoices',
   paidRegs: 'Paid registrations', received: 'Payments received', refunds: 'Refunds', balance: 'Balance (income after refunds)', openRegs: 'Registrations with a confirmed place, not yet paid', openAmount: 'Outstanding amounts',
@@ -223,6 +243,21 @@ const csv = (x: Tx, rows: unknown[][]) => {
 };
 const conCell = (r: Report) => (r.con.sample ? TX[r.variant].sample + ' – ' : '') + r.con.name;
 const dayOf = (x: Tx, ms: number | null, tz: string) => ms ? x.date(zonedParts(ms, tz).date) : '';
+
+const receiptPath = (e: Expense, de:boolean) => e.receipt ? (de ? 'Belege/' : 'Receipts/') + e.id + '.' + e.receipt : '';
+function expenseStatus(e:Expense,de:boolean) {
+  if (e.cancelledMs) return de ? 'Storniert' : 'Cancelled';
+  return e.paidDate ? (de ? 'Bezahlt' : 'Paid') : (de ? 'Offen' : 'Open');
+}
+function expensesCsv(r: Report) {
+  const x = TX[r.variant], de = r.variant === 'de';
+  const iso = (ms: number | null) => ms ? new Date(ms).toISOString() : '';
+  return csv(x,[de ? ['Con','Belegdatum','Belegnummer','Empfänger','Kategorie','Notiz','Betrag','Währung','Status','Bezahlt am','Im Saldo als Ausgabe','Erfasst (UTC)','Zahlung erfasst (UTC)','Storniert (UTC)','Stornogrund','Belegdatei','SHA-256']
+    : ['Convention','Document date','Reference','Payee','Category','Note','Amount','Currency','Status','Paid on','Included in paid costs','Recorded (UTC)','Payment recorded (UTC)','Cancelled (UTC)','Reason','Receipt file','SHA-256'],
+    ...r.expenses.map(e => [conCell(r),x.date(e.date),e.number,e.payee,categories[e.category][de?0:1],e.note,money(x,e.amount),e.currency,
+      expenseStatus(e,de),x.date(e.paidDate),money(x,e.paidDate && !e.cancelledMs ? e.amount : 0),iso(e.createdMs),iso(e.paidRecordedMs),
+      iso(e.cancelledMs),e.cancelReason,receiptPath(e,de),e.hash])]);
+}
 
 export function paymentsCsv(r: Report) {
   const x = TX[r.variant], tz = r.con.tz;
@@ -282,24 +317,51 @@ export function summaryPdf(r: Report): Uint8Array {
   p.text(M, y, [period, r.issuer.name, r.currency ?? 'EUR'].filter(Boolean).join(' · '), { size: 9.5, gray: 0.4 }); y += 12;
   p.text(M, y, x.created + ' ' + x.date(zonedParts(r.madeMs, r.con.tz).date) + (r.con.exists ? '' : x.deleted), { size: 8.5, gray: 0.4 }); y += 4;
   if (r.issuer.taxNo || r.issuer.vatId) { p.text(M, y + 12, [r.issuer.taxNo && x.taxRef + ' ' + r.issuer.taxNo, r.issuer.vatId && x.vatRef + ' ' + r.issuer.vatId].filter(Boolean).join(' · '), { size: 8.5, gray: 0.4 }); y += 12; }
-  const s = r.sum;
+  const s = r.sum, de = r.variant === 'de';
+  y+=16;
+  p.rect(M,y,R-M,46,0.93);
+  const tiles = [[de?'Nach Rückzahlungen':'After refunds',s.balance], [de?'Bezahlte Ausgaben':'Paid expenses',s.spent],
+    [de?'Saldo der Zahlungen':'Cash balance',s.cashBalance]] as const;
+  tiles.forEach(([label,value],i)=>{
+    const left=M+9+i*(R-M)/3;
+    p.text(left,y+14,label,{size:9,gray:0.32});
+    p.text(left,y+34,eur(value),{size:12,bold:true});
+  });
+  y+=60;
+  p.text(M,y,de?'Nur erfasste Zahlungen. Offene Posten, erlassene Beiträge und Rechnungssummen zählen nicht zum Saldo.'
+    :'Recorded payments only. Open items, waived fees and invoice totals are not added to the balance.',{size:8,gray:0.35});
   h2(x.secPay);
   kv(x.paidRegs, String(s.payCount)); kv(x.received, eur(s.paid)); kv(x.refunds + ' (' + s.refundCount + ')', '− ' + eur(s.refunded)); kv(x.balance, eur(s.balance), true);
+  h2(de?'Bezahlte Ausgaben nach Kategorie':'Paid expenses by category');
+  for (const key of Object.keys(categories) as Expense['category'][]) {
+    if (s.byCategory[key]) kv(categories[key][de?0:1],eur(s.byCategory[key]!));
+  }
+  kv(de?'Ausgaben gesamt':'Total expenses',eur(s.spent),true);
   h2(x.secOpen);
-  kv(x.openRegs, String(s.openCount)); kv(x.openAmount, eur(s.open)); kv(x.helpers, String(s.helpers));
+  if (r.con.exists) kv(x.openAmount+' ('+s.openCount+')',eur(s.open));
+  kv(de?'Offene Ausgaben':'Unpaid expenses',eur(s.outstanding));
+  if (s.helpers || s.byCategory.helpers) {
+    h2(de?'Helfer':'Volunteers');
+    if (s.helpers) {
+      kv(de?'Bestätigte kostenlose Anmeldungen':'Confirmed free registrations',String(s.helpers));
+      kv(de?'Reguläre Beiträge (Vergleichswert, keine Ausgabe)':'Regular fees (reference only, not an expense)',eur(s.waived));
+    }
+    kv(de?'Bezahlte Helferkosten (bereits in Ausgaben enthalten)':'Paid volunteer costs (already included in expenses)',eur(s.byCategory.helpers||0));
+  }
   h2(x.secInv);
   kv(x.issued, String(s.invCount)); kv(x.credits, String(s.creditCount)); kv(x.invSum, eur(s.invGross), true);
   kv(x.noInv, s.noInvoiceCount + ' (' + eur(s.noInvoice) + ')');
   if (s.byTax.length) { need(30); y += 8; for (const t of s.byTax) kv((t.rate === null ? x.noTax : x.taxRate(t.rate)) + ': ' + x.taxNet + ' ' + eur(t.net) + ', ' + x.taxTax + ' ' + eur(t.tax), x.taxGross + ' ' + eur(t.gross)); }
   /* Tabellen */
   const table = (title: string, cols: { h: string; w: number; right?: boolean }[], rows: string[][]) => {
+    if (!rows.length) return;
+    newPage();
     h2(title);
     const head = () => { need(24); y += 16; p.rect(M, y - 11, R - M, 15, 0.92); let cx = M + 3; cols.forEach(c => { p.text(c.right ? cx + c.w - 6 : cx, y, c.h, { size: 8, bold: true, align: c.right ? 'right' : 'left' }); cx += c.w; }); y += 3; };
-    if (!rows.length) { need(20); y += 16; p.text(M, y, x.none, { size: 9, gray: 0.4 }); return; }
     head();
     for (const row of rows) {
       const cells = row.map((t, i) => wrap(t, cols[i].w - 8, 8)), lines = Math.max(1, ...cells.map(c => c.length));
-      if (y + lines * 10 + 8 > H - 50) { newPage(); head(); }
+      if (y + lines * 10 + 8 > H - 50) { newPage(); h2(title); head(); }
       y += 12; let cx = M + 3;
       cells.forEach((c, i) => { c.forEach((l, j) => p.text(cols[i].right ? cx + cols[i].w - 6 : cx, y + j * 10, l, { size: 8, align: cols[i].right ? 'right' : 'left' })); cx += cols[i].w; });
       y += (lines - 1) * 10 + 3; p.line(M, y, R, y, 0.25, 0.85);
@@ -308,6 +370,10 @@ export function summaryPdf(r: Report): Uint8Array {
   const tz = r.con.tz, pc = x.payCols, ic = x.invCols;
   table(x.secPayTable, [{ h: pc[0], w: 58 }, { h: pc[1], w: 62 }, { h: pc[2], w: 130 }, { h: pc[3], w: 62, right: true }, { h: pc[4], w: 62, right: true }, { h: pc[5], w: 116 }],
     r.payments.map(q => [dayOf(x, q.paidMs, tz), q.ref, q.name, eur(q.amount), q.refundAmount ? '− ' + eur(q.refundAmount) : '', q.invoices.join(', ')]));
+  table(de?'Ausgaben (inkl. offener und stornierter Belege)':'Expenses (including open and cancelled items)',[
+    {h:pc[0],w:56},{h:de?'Beleg':'Reference',w:72},{h:de?'Empfänger':'Payee',w:109},
+    {h:de?'Kategorie':'Category',w:95},{h:'Status',w:78},{h:de?'Betrag':'Amount',w:80,right:true}],
+    r.expenses.map(e=>[x.date(e.date),e.number,e.payee,categories[e.category][de?0:1],expenseStatus(e,de),eur(e.amount)]));
   table(x.secInvTable, [{ h: ic[0], w: 98 }, { h: ic[1], w: 56 }, { h: ic[2], w: 118 }, { h: ic[3], w: 62, right: true }, { h: ic[4], w: 54, right: true }, { h: ic[5], w: 62, right: true }, { h: '', w: 40 }],
     r.invoices.map(i => [i.number, i.issueDate ? x.date(i.issueDate) : dayOf(x, i.issuedMs, tz), i.company || i.recipient, eur(i.net), eur(i.tax), eur(i.gross), i.kind === 'cancellation' ? (r.variant === 'de' ? 'Storno' : 'Credit') : i.cancelledBy ? (r.variant === 'de' ? 'storn.' : 'cancel.') : '']));
   foot(); p.text(R, H - 28, x.page + ' ' + pageNo, { size: 7, gray: 0.45, align: 'right' });
@@ -320,6 +386,8 @@ export async function financeExport(env: Env, conId: unknown) {
   const r = await collect(env, String(conId ?? ''));
   const x = TX[r.variant];
   return json({ base: fileBase(r), sample: r.con.sample, variant: r.variant, currency: r.currency, names: x.names, readmeName: x.readmeName, readme: r.con.sample ? x.sampleReadme + '\r\n' : '', con: r.con, sum: r.sum, madeMs: r.madeMs, pdf: b64(summaryPdf(r)), eventsCsv: await eventsCsv(env,r), positionsCsv: positionsCsv(r), paymentsCsv: paymentsCsv(r), invoicesCsv: invoicesCsv(r),
+    expensesCsv: r.expenses.length ? expensesCsv(r) : '',
+    receipts: r.expenses.filter(e=>e.receipt).map(e=>({id:e.id,path:receiptPath(e,r.variant==='de'),hash:e.hash,createdMs:e.createdMs})),
     invoices: r.invoices.map(i => ({ id: i.id, number: i.number, kind: i.kind })) });
 }
 /** Admin: PDF einer Rechnung (auch aus einer gelöschten Con). */

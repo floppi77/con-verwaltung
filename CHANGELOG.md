@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.80.0 – Dezember 2026
+
+- [Ausgaben](docs/Ausgaben.md) pro Con zuschaltbar, auch privat ohne Anmeldung oder Rechnungen. Admins erfassen offene und bezahlte Kosten, Belegkopien und Korrekturen. Die erste Ausgabe sperrt die Währung der Instanz.
+- Finanzübersicht mit Saldo, Kategorien und eigenem Helferbereich. Erlassene Beiträge sind Vergleichswerte, keine Ausgaben. Die ZIP enthält auch die Ausgabentabelle und vorhandene Belegkopien.
+- Vor dem ersten Eintrag die Aufbewahrungsfrist prüfen: Sie gilt auch für bezahlte und stornierte Ausgaben. Abschalten oder Löschen der Con entfernt diese Unterlagen nicht.
+
 ## 0.79.4 – Dezember 2026
 
 - Unter „Deine PIN“ bekommt die E-Mail-Adresse mehr Platz. Auf schmalen Geräten steht „Speichern“ unter dem Feld.

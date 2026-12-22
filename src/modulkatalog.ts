@@ -10,10 +10,10 @@ import type { ConRow } from './con';
  * so bleibt eine neue Funktion nach „Update holen“ bei bestehenden Cons aus.
  */
 export const MODULE_IDS = ['pinnwand', 'chat', 'spiele', 'wunschspiele', 'flohmarkt', 'statistik', 'spielpartner', 'programm', 'meinplan', 'schnellauswahl', 'raeume', 'anmeldung', 'zimmer', 'zahlung', 'konten', 'einladungen', 'rundmail',
-  'essen', 'selbstversorger', 'rezepte', 'rechnung', 'protokoll'] as const;
+  'essen', 'selbstversorger', 'rezepte', 'rechnung', 'ausgaben', 'protokoll'] as const;
 export type ModuleId = typeof MODULE_IDS[number];
 /** Module, die ohne ausdrückliches Einschalten aus sind. */
-export const DEFAULT_OFF = new Set<ModuleId>(['rechnung']);
+export const DEFAULT_OFF = new Set<ModuleId>(['rechnung', 'ausgaben']);
 const defaultOn = (id: ModuleId) => !DEFAULT_OFF.has(id);
 export interface ModuleInfo { id: ModuleId; area: string; title: string; ic: string; desc: string; needs: ModuleId[]; needsAny?: ModuleId[] }
 
@@ -60,6 +60,8 @@ export const MODULE_INFO: ModuleInfo[] = [
     desc: 'Rezeptvorlagen und eigene Rezepte mit Allergenen und kleiner Kochanleitung, direkt in „Kochen & Einkaufen“ übernehmen.' },
   { id: 'rechnung', area: 'Anmeldung', ic: '🧾', title: 'Rechnungen', needs: ['zahlung'],
     desc: 'Ordentliche Rechnungen als PDF (deutsch, englisch für Großbritannien oder USA): fortlaufend nummeriert, mit Steuerhinweis, ansehen, drucken, per Mail verschicken und stornieren. Rechnungen bleiben unveränderlich erhalten. Aus (Standard): keine Rechnungen. Keine Steuerberatung – bitte Angaben selbst prüfen.' },
+  { id: 'ausgaben', area: 'Verwaltung', ic: '💶', title: 'Ausgaben', needs: [],
+    desc: 'Kosten im Blick behalten, auch bei privaten Cons. Nur Admins. Unabhängig von Anmeldung und Rechnungen. Beim Ausschalten bleiben Ausgaben und Belege im Finanzexport erhalten.' },
   { id: 'protokoll', area: 'Verwaltung', ic: '📜', title: 'Protokoll', needs: [],
     desc: 'Wer hat wann was geändert – Admins, Orga-Links und System. Nur Admins sehen es. Aus: Änderungen an dieser Con werden nicht protokolliert.' },
 ];
@@ -144,6 +146,7 @@ const ROUTES: [RegExp, ModuleId][] = [
   [/^orga\/rundmail(\/|$)/, 'rundmail'],
   // Rechnungen
   [/^(orga\/rechnungen|anmeldung\/rechnung)(\/|$)/, 'rechnung'],
+  [/^orga\/ausgaben(\/|$)/, 'ausgaben'],
   // Anmeldung (GET orga/anmeldung ist Kern: Stand für die Verwaltung)
   [/^(anmeldung|orga\/anmeldung\/.+)(\/|$)/, 'anmeldung'],
   // Pinnwand

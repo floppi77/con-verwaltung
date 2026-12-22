@@ -19,6 +19,6 @@ export async function changeCurrency(env: Env, code: unknown) {
     SELECT 'currency', ?1 WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key='currency_locked')
       OR ?1=COALESCE((SELECT value FROM settings WHERE key='currency'), '"EUR"')
     ON CONFLICT(key) DO UPDATE SET value=excluded.value`).bind(JSON.stringify(code)).run();
-  if (!result.meta.changes) throw new ApiError(409, 'Die Währung ist gesperrt, weil bereits Zahlungen, Zahlungsunterlagen oder Rechnungen angelegt wurden.');
+  if (!result.meta.changes) throw new ApiError(409, 'Die Währung ist gesperrt, weil bereits Zahlungen, Zahlungsunterlagen, Ausgaben oder Rechnungen angelegt wurden.');
   return code;
 }

@@ -1,0 +1,87 @@
+import type { Env } from '../../env';
+import { orgaOf, type ConRow } from '../../con';
+import { ApiError, json, readBody } from '../../http';
+import { currency } from '../../currency';
+import { zonedParts } from '../../tz';
+import { isDemo } from '../../demo/demo-basis';
+import { collect } from '../../finanzamt';
+import { categories, expenseFile } from './records';
+
+// handleConApi prüft das Modul. Auch mit Orga-Link kein Zugriff auf Finanzdaten.
+async function admin(req: Request, env: Env, con: ConRow) {
+  if (!(await orgaOf(req, env, con)).admin) throw new ApiError(401, 'Nur für den Admin.');
+}
+export async function expenseList(req: Request, env: Env, con: ConRow) {
+  await admin(req,env,con);
+  const { expenses, sum, currency } = await collect(env,con.id);
+  return json({ expenses, sum, currency, demo: isDemo(env), today: zonedParts(Date.now(),con.time_zone).date });
+}
+
+function text(value: unknown, limit: number, optional = false) {
+  const t = typeof value === 'string' ? value.trim() : '';
+  if ((!optional && !t) || t.length > limit || /[\x00-\x1f]/.test(t)) throw new ApiError(400,'Bitte Belegdaten und Eingabelängen prüfen.');
+  return t;
+}
+function date(value: unknown, con: ConRow) {
+  const s = String(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !Number.isFinite(Date.parse(s)) || new Date(s).toISOString().slice(0,10) !== s ||
+    s < '1900-01-01' || s > zonedParts(Date.now(),con.time_zone).date) throw new ApiError(400,'Bitte ein gültiges Datum bis einschließlich heute wählen.');
+  return s;
+}
+async function attachment(value: unknown, env: Env) {
+  if (value === undefined || value === '') return { ext:'', hash:'', content:'' };
+  if (isDemo(env)) throw new ApiError(403,'In der Demo sind Beleg-Uploads gesperrt.');
+  if (typeof value !== 'string' || value.length > 1398104) throw new ApiError(413,'Die Anfrage ist zu groß.');
+  let raw = '';
+  try { raw = atob(value); } catch { /* unten */ }
+  const ext = raw.startsWith('%PDF-') && raw.includes('%%EOF') ? 'pdf' :
+    raw.startsWith('\x89PNG\r\n\x1a\n') && raw.includes('IEND') ? 'png' :
+    raw.startsWith('\xff\xd8\xff') && raw.endsWith('\xff\xd9') ? 'jpg' : '';
+  if (!ext || raw.length > 1048576) throw new ApiError(400,'Beleg: PDF, JPEG oder PNG bis 1 MiB.');
+  const bytes = new Uint8Array(raw.length);
+  for (let i=0; i<raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  return { ext, hash, content:value };
+}
+
+export async function expenseCreate(req: Request, env: Env, con: ConRow) {
+  await admin(req,env,con);
+  // Nur dieser Endpunkt akzeptiert das größere JSON mit Belegkopie.
+  const b = await readBody(req, 1410000);
+  const category = String(b.category), amount = b.amount;
+  if (!Object.hasOwn(categories,category) || typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0 || amount > 999999999)
+    throw new ApiError(400,'Bitte Kategorie und positiven Betrag prüfen.');
+  const payee = text(b.payee,120), number = text(b.number,80), note = text(b.note,500,true);
+  const paid = b.paidDate ? date(b.paidDate,con) : '', issued = date(b.date,con);
+  const { ext, hash, content } = await attachment(b.base64,env);
+  const id = crypto.randomUUID(), now = Date.now();
+  // Der eindeutige Index schützt auch bei gleichzeitigem Speichern oder Wiederholen.
+  const insert = env.DB.prepare(`INSERT INTO expenses
+    (id,con_id,con_name,category,date,number,payee,note,amount,currency,paid_date,paid_recorded_ms,created_ms,receipt,receipt_hash)
+    SELECT ?,id,name,?,?,?,?,?,?,?,?,?,?,?,? FROM cons WHERE id=? AND json_extract(settings,'$.modules.ausgaben')=1
+    AND COALESCE((SELECT json_extract(value,'$') FROM settings WHERE key='currency'),'EUR')=? ON CONFLICT DO NOTHING`)
+    .bind(id,category,issued,number,payee,note,amount,currency(),paid,paid ? now : null,now,ext,hash,con.id,currency());
+  const stmts = [insert];
+  if (ext) stmts.push(env.DB.prepare('INSERT INTO expense_files SELECT id,? FROM expenses WHERE id=?').bind(content,id));
+  const [result] = await env.DB.batch(stmts);
+  if (!result.meta.changes) throw new ApiError(409,'Belegnummer bei diesem Empfänger schon vorhanden oder Einstellungen geändert. Bitte prüfen.');
+  return json({id},201);
+}
+
+export async function expenseChange(req: Request, env: Env, con: ConRow, action: 'pay'|'cancel') {
+  await admin(req,env,con);
+  const b = await readBody(req), id = String(b.id), now = Date.now();
+  const stmt = action === 'pay' ? env.DB.prepare(`UPDATE expenses SET paid_date=?,paid_recorded_ms=?
+    WHERE id=? AND con_id=? AND cancelled_ms IS NULL AND paid_date=''`).bind(date(b.paidDate,con),now,id,con.id)
+    : env.DB.prepare(`UPDATE expenses SET cancel_reason=?, cancelled_ms=? WHERE id=? AND con_id=? AND cancelled_ms IS NULL`)
+      .bind(text(b.reason,300),now,id,con.id);
+  if (!(await stmt.run()).meta.changes) throw new ApiError(409,'Ausgabe nicht gefunden oder bereits geändert. Bitte neu laden.');
+  return json({ok:true});
+}
+
+export async function receiptDownload(req: Request, env: Env, con: ConRow) {
+  await admin(req,env,con);
+  const f = await expenseFile(env, con.id, new URL(req.url).searchParams.get('id') || '');
+  return new Response(Uint8Array.from(atob(f.base64),c=>c.charCodeAt(0)),{headers:{'content-type':'application/octet-stream',
+    'content-disposition':`attachment; filename="Beleg.${f.ext}"`, 'cache-control':'no-store','x-content-type-options':'nosniff'}});
+}

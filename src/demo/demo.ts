@@ -37,8 +37,10 @@ export const DEMO_API_ALLOWED = new Set([
   'GET /api/admin/vorlagen', 'POST /api/admin/vorlagen/loeschen', // Con-Vorlagen: der Demo-Reset räumt sie auf
   'GET /api/admin/kennzahlen', 'POST /api/admin/kennzahlen/loeschen', // Kennzahlen: der Demo-Reset legt sie neu an
   'GET /api/admin/finanzamt', 'POST /api/admin/finanzamt', 'POST /api/admin/finanzamt/rechnung', // Daten fürs Finanzamt: in der Demo nur Muster (Demo-Daten, ausdrücklich gekennzeichnet)
+  'POST /api/admin/finanzamt/beleg',
 ]);
 export const DEMO_API_BLOCKED = new Set([
+  'POST /api/admin/finanzamt/ausgaben-loeschen',
   'GET /api/admin/leistung', 'POST /api/admin/leistung',
   'POST /api/admin/update-ausblenden', 'POST /api/admin/github', 'POST /api/admin/name', 'POST /api/admin/theme',
   'POST /api/admin/password', 'POST /api/admin/username',

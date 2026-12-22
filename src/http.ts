@@ -20,10 +20,11 @@ export const errorResponse = (e: unknown, lang: Lang = 'de'): Response => {
   return json({ error: t('Interner Fehler. Bitte später noch einmal versuchen.', lang) }, 500);
 };
 
-/** JSON-Körper lesen; max. 64 KB. */
-export async function readBody(req: Request): Promise<Record<string, unknown>> {
+/** JSON-Körper lesen; standardmäßig max. 64 KB. */
+export async function readBody(req: Request, limit = 65536): Promise<Record<string, unknown>> {
+  if (Number(req.headers.get('content-length')) > limit * 4) throw new ApiError(413, 'Die Anfrage ist zu groß.');
   const text = await req.text();
-  if (text.length > 65536) throw new ApiError(413, 'Die Anfrage ist zu groß.');
+  if (text.length > limit) throw new ApiError(413, 'Die Anfrage ist zu groß.');
   if (!text) return {};
   try {
     const v = JSON.parse(text);
