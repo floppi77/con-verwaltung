@@ -565,18 +565,20 @@ export function pinSections(k) {
       if (!ta.value.trim()) { ta.focus(); throw new Error(T('Bitte einen Text eingeben.')); }
       board.infos = await api('orga/messages', { text: ta.value }); ta.value = ''; rerender(); toast(T('Mitteilung ist für alle sichtbar.'));
     }));
-    const list = msgs.map(m => el('div', { class: 'per' },
-      el('div', { class: 'per-h' }, el('span', { style: 'flex:1;white-space:pre-wrap', translate: 'no', text: m.text }),
+    // Bestehende Mitteilungen in Gold mit Megafon – so sehen sie auch auf der Pinnwand aus
+    const list = msgs.map(m => el('li', { class: 'mitt' }, el('span', { class: 'mitt-ic' }, ico('📣')),
+      el('div', { class: 'mitt-t' }, el('p', { translate: 'no', text: m.text }), el('small', { text: tf('Seit {*} Uhr für alle sichtbar', whenTxt(m.atMs)) })),
         el('button', { class: 'x-btn', type: 'button', 'aria-label': T('Mitteilung löschen'), onclick: async e => {
           if (!confirm(tf('Mitteilung löschen?\n\n„{*}“\n\nSie verschwindet für alle.', m.text.slice(0, 120) + (m.text.length > 120 ? '…' : '')))) return;
           await busy(e.currentTarget, async () => { board.infos = await api('orga/messages/delete', { id: m.id }); rerender(); toast(T('Mitteilung gelöscht.')); });
-        } }, '✕')),
-      el('small', { class: 'help', text: tf('{*} Uhr', whenTxt(m.atMs)) })));
+        } }, '✕')));
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
-        el('h3', { text: T('Mitteilungen der Orga') }),
+        el('h3', { text: msgs.length ? tf('Aktuell auf der Pinnwand ({*})', msgs.length) : T('Aktuell auf der Pinnwand') }),
+        msgs.length ? el('ul', { class: 'mitts' }, list) : help(T('Zurzeit keine Mitteilungen.'))),
+      el('div', { class: 'card vw-sec' },
+        el('h3', { text: T('Neue Mitteilung') }),
         help(T('Alle sehen auf der Pinnwand einen Hinweis, bis sie die Mitteilung geöffnet haben; wer Benachrichtigungen eingeschaltet hat, bekommt sie aufs Handy. Sie bleibt sichtbar, bis du sie löschst. Essenszeiten stehen im Essensplan.')),
-        msgs.length ? el('div', { class: 'persons' }, list) : help(T('Zurzeit keine Mitteilungen.')),
         ta, el('div', { class: 'actions' }, post)));
   }
 
@@ -602,17 +604,18 @@ export function pinSections(k) {
       board.infos.programm = r.programme; progEdit = null; rerender(); toast(d.id ? T('Programmpunkt geändert.') : T('Programmpunkt angelegt – steht in den Infos und im Plan aller.'));
     }));
     const cancel = btn(T('Abbrechen'), 'btn-ghost', () => { progEdit = null; rerender(); });
-    const rows = days.filter(x => items.some(p => p.day === x)).map(x => el('div', { class: 'room-box' }, el('b', { text: dayLong(x) }),
-      el('div', { class: 'persons' }, items.filter(p => p.day === x).map(p => el('div', { class: 'per' },
-        el('div', { class: 'per-h' },
-          el('span', { style: 'flex:1' }, el('b', { text: p.point ? clock(p.startMs) : clock(p.startMs) + '–' + clock(p.endMs) }), ' ', el('span', { class: 'notranslate', translate: 'no', text: p.title }),
-            p.room ? el('span', { class: 'help' }, ' · ', el('span', { class: 'notranslate', translate: 'no', text: p.room })) : ''),
-          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => openForm({ id: p.id, title: p.title, day: p.day, from: clock(p.startMs), to: p.point ? '' : clock(p.endMs), room: p.room, note: p.note }) }, T('Ändern')),
-          el('button', { class: 'x-btn', type: 'button', 'aria-label': T('Programmpunkt löschen'), onclick: async e => {
+    // Je Tag eine Überschrift, darunter die Punkte als grüne Zeilen – wie die Programm-Zeilen auf der Pinnwand
+    const rows = days.filter(x => items.some(p => p.day === x)).map(x => el('section', { class: 'prog-day' }, el('h4', { text: dayLong(x) }),
+      el('ul', { class: 'progs' }, items.filter(p => p.day === x).map(p => el('li', { class: 'prog-r' },
+        el('b', { class: 'prog-z', text: p.point ? clock(p.startMs) : clock(p.startMs) + '–' + clock(p.endMs) }),
+        el('div', { class: 'prog-t' }, el('b', { class: 'notranslate', translate: 'no', text: p.title }),
+          p.room || p.note ? el('small', { class: 'notranslate', translate: 'no', text: [p.room, p.note].filter(Boolean).join(' · ') }) : null),
+        el('div', { class: 'prog-b' },
+          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-label': tf('{*} ändern', p.title), onclick: () => openForm({ id: p.id, title: p.title, day: p.day, from: clock(p.startMs), to: p.point ? '' : clock(p.endMs), room: p.room, note: p.note }) }, T('Ändern')),
+          el('button', { class: 'x-btn', type: 'button', 'aria-label': tf('{*} löschen', p.title), onclick: async e => {
             if (!confirm(tf('Programmpunkt löschen?\n\n„{*}“\n\nEr verschwindet aus den Infos und aus allen Plänen.', p.title))) return;
             await busy(e.currentTarget, async () => { board.infos.programm = (await api('orga/programm/delete', { id: p.id })).programme; if (progEdit && progEdit.id === p.id) progEdit = null; rerender(); toast(T('Programmpunkt gelöscht.')); });
-          } }, '✕')),
-        p.note ? el('small', { class: 'help notranslate', translate: 'no', text: p.note }) : '')))));
+          } }, '✕')))))));
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
         el('div', { class: 'card-h' }, el('h3', { text: T('Programm der Con') }), progEdit ? null : btn(T('+ Programmpunkt'), 'btn-primary', () => openForm(blank()), { id: 'prog-neu' })),

@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.82.2 – Dezember 2026
+
+- Pinnwand › Mitteilungen: Bestehende Mitteilungen stehen in einer eigenen Karte „Aktuell auf der Pinnwand“ und heben sich in Gold mit Megafon ab. Das Feld für eine neue Mitteilung steht darunter.
+- Pinnwand › Programm: Programmpunkte wie „Begrüßung“ sind grüne Zeilen mit der Uhrzeit vorn, nach Tagen geordnet – in denselben Farben wie auf der Pinnwand.
+
 ## 0.82.1 – Dezember 2026
 
 - Ort der Con: Unter Con › Ort & Zeitraum und bei „Neue Con“ sind jetzt mehrere Zeilen möglich, z. B. Haus, Straße, PLZ und Ort.

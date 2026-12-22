@@ -788,5 +788,19 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
   .gv-top{display:grid;grid-template-columns:minmax(0,1fr)}.gv-when{justify-content:space-between}.gv-start{width:100%}.gv-start input{flex:1}.gv-pick .seg label{flex:1 1 auto;justify-content:center}
 }
 .cols.c3{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
-.prog-days{display:grid;gap:10px}
+.prog-days{display:grid;gap:18px}
 @media (max-width:359px){.gv-pick .seg label,.gv-pick .seg span{padding-inline:8px;font-size:13.5px}}
+/* Mitteilungen: bestehende Einträge in Gold wie auf der Pinnwand, damit sie nicht in der Karte untergehen */
+.mitts{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.mitt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding:12px 12px 12px 14px;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);border-radius:14px;background:var(--gold-soft)}
+.mitt-ic{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--surface);color:var(--gold)}.mitt-ic .i{width:20px;height:20px}
+.mitt-t{display:grid;gap:3px;min-width:0;align-self:center}.mitt-t p{margin:0;font-size:16px;font-weight:600;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}.mitt-t small{font-size:13px;color:var(--text);opacity:.8}
+@media (max-width:430px){.mitt{grid-template-columns:minmax(0,1fr) auto}.mitt-ic{display:none}}
+/* Programm: je Tag eine Überschrift, Punkte in Grün wie auf der Pinnwand; Uhrzeit vorn in einer eigenen Spalte */
+.prog-day{display:grid;gap:8px}.prog-day h4{margin:0;font-size:15px}
+.progs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.prog-r{display:grid;grid-template-columns:minmax(104px,max-content) minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:10px 12px 10px 14px;border:1px solid color-mix(in srgb,var(--brand) 35%,transparent);border-radius:14px;background:var(--brand-soft)}
+.prog-z{font-size:15px;color:var(--brand-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog-t{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.prog-t>b{font-size:16px}.prog-t small{font-size:13.5px;color:var(--text);opacity:.8}
+.prog-b{display:flex;gap:8px;align-items:center}.prog-b .btn{background:var(--surface)}
+@media (max-width:560px){.prog-r{grid-template-columns:minmax(0,1fr) auto}.prog-z{grid-column:1}.prog-t{grid-column:1/-1;grid-row:2}.prog-b{grid-column:2;grid-row:1}}
