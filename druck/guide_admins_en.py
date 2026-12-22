@@ -150,7 +150,7 @@ def build():
              'Username, password, code from the app. The device stays signed in until you sign out.')
     y = step(y, 4, 'Finding your way',
              'On the board you see the <b>“Admin”</b> bar at the top with <b>“Start page”</b>, <b>“Management”</b> and '
-             '<b>“Leave admin mode”</b> (signs you out on this device). At the top of Management is the <b>Overview</b> (figures and “To do” – tap to go there), '
+             '<b>“Leave admin mode”</b> (signs you out on this device). At the top of Management is the <b>Overview</b> (“To do” first, the figures below – tap to go there), '
              'below it six groups – tap to open them (as a list on a phone).')
 
     # ---------- Start page ----------
@@ -226,7 +226,7 @@ def build():
              'Whoever registers only gets a <b>confirmation of receipt</b> (without payment details). In <b>Participants › Registrations</b> the '
              'registration is under “To decide”. Allergies are marked with <b>“Allergy!”</b> (wheat symbol).')
     y = step(y, 2, 'Acceptance or waiting list',
-             'Tick on the left who can come, then <b>“Acceptance + payment request”</b>; whoever no longer fits: <b>“Waiting list + apology”</b>. '
+             'Tick on the left who can come, then <b>“Acceptance”</b> at the bottom; whoever no longer fits: <b>“Waiting list”</b>. A window with the email text opens. '
              'The texts are pre-filled and can be saved as a <b>text snippet</b>. <b>{Zahlung}</b> inserts the amount, payment reference '
              'and payment text. Helpers get “nothing to transfer”.')
     y = step(y, 3, 'Paid',
@@ -241,6 +241,7 @@ def build():
         'the waiting list or “To decide”. Placeholders such as <b>{Vorname}</b>, <b>{Nummer}</b>, <b>{Con-Datum}</b> are filled in; '
         'if a value is missing, nothing goes out and you get a message. <b>“Preview email”</b> shows the email beforehand with an example person.',
         'Emails go out in the language set for everyone; confirmations that people trigger themselves come in the language they chose. Your own texts are sent exactly as written.',
+        '<b>Change a registration</b> (admins only), e.g. one night less: open the registration, <b>“Edit”</b>, untick the night, <b>“Save and write notice”</b>. The amount is recalculated and the “before → now” email is ready – check it and send it.',
         'Cancellation: <b>“Cancel”</b> (rooms become free). Moving up from the waiting list: tick and send an acceptance, or <b>“Let them move up”</b>.',
     ])
     y = sub(y, 'Shortly before the con')

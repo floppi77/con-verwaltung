@@ -174,8 +174,10 @@ export async function decide(req: Request, env: Env, con: ConRow) {
 /** Orga: Mail an eine einzelne Anmeldung (Hauptadresse oder eine eigene Adresse einer Person darin) – sofort, mit Platzhaltern. */
 export async function regMail(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
-  if (!(await mailCfg(env))) throw new ApiError(409, 'Der E-Mail-Versand ist noch nicht eingerichtet.', { noMail: true });
-  const b = await readBody(req), subject = line(b.subject, 120, 'einen Betreff'), body = multiline(b.body, 8000);
+  // preview: nur den fertigen Text liefern (Vorschau, oder zum Kopieren ohne Mailversand)
+  const b = await readBody(req), preview = b.preview === true;
+  if (!preview && !(await mailCfg(env))) throw new ApiError(409, 'Der E-Mail-Versand ist noch nicht eingerichtet.', { noMail: true });
+  const subject = line(b.subject, 120, 'einen Betreff'), body = multiline(b.body, 8000);
   if (!body.trim()) fail(400, 'Bitte einen Text schreiben.');
   const reg = await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, paid_amount, helper FROM registrations WHERE id = ? AND con_id = ? AND status != 'purged'").bind(id, con.id).first<Reg>();
   if (!reg) return fail(404, 'Diese Anmeldung gibt es nicht mehr.');
@@ -183,12 +185,13 @@ export async function regMail(req: Request, env: Env, con: ConRow, id: string) {
   const to = String(b.to ?? reg.email).trim().toLowerCase();
   const who = to === reg.email.toLowerCase() ? people[0] : people.find(p => (p.email || '').toLowerCase() === to);
   if (!who) fail(400, 'An diese Adresse geht es nur, wenn sie zur Anmeldung gehört.');
-  if ((await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
+  if (!preview && (await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
   const origin = new URL(req.url).origin, s = await loadRegSettings(env, con);
   const L = await defaultLang(env), common = await mailValues(env, con, s, origin, reg.ref_no, L);
   const person = personValues(valsOf(reg, { ...s, paymentText: common.Zahlungsinfo }, who, L));
   checkTexts('rundmail', [subject, body], common, [{ who: to, vals: person }]);
   const vals = { ...common, ...person };
+  if (preview) return json({ to, subject: fillText(subject, vals), text: mailT(keep(fillText(body, vals)) + footer(con, origin), L) });
   await sendMail(env, to, keep(fillText(subject, vals)), keep(fillText(body, vals)) + footer(con, origin), L);
   return json({ ok: true, to });
 }

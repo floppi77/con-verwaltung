@@ -26,7 +26,7 @@ import { type CookSettings, cookSettings, deleteCookStmt, modeOf, offerText, set
  * Wer wann angemeldet ist und wer auf der Warteliste steht, sieht nur die Orga; Geghostete sehen „Warteliste“.
  */
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
-const MAX_PERSONS = 6;
+export const MAX_PERSONS = 6;
 
 /* ---------- Zustand der Anmeldung ---------- */
 type RegState = 'disabled' | 'before' | 'open' | 'closed';
@@ -106,14 +106,14 @@ const STATE_MSG: Record<RegState, string> = {
 };
 
 /* ---------- Belegung ---------- */
-interface TypeRow extends CostType { beds: number; rooms: number; sort: number; capacity: number }
-async function typesOf(env: Env, con: ConRow): Promise<TypeRow[]> {
+export interface TypeRow extends CostType { beds: number; rooms: number; sort: number; capacity: number }
+export async function typesOf(env: Env, con: ConRow): Promise<TypeRow[]> {
   return (await env.DB.prepare(`SELECT t.id, t.name, t.beds, t.price_night, t.price_night_meals, t.sort, (SELECT COUNT(*) FROM lodgings l WHERE l.type_id = t.id) AS rooms,
                                        (SELECT COALESCE(SUM(MIN(t.beds, COALESCE(l.beds, t.max_beds, t.beds))), 0) FROM lodgings l WHERE l.type_id = t.id) AS capacity
                                 FROM lodging_types t WHERE t.con_id = ? ORDER BY t.sort, t.name`).bind(con.id).all<TypeRow>()).results;
 }
 /** Belegung: bestätigte Personen insgesamt, Übernachtung je Zimmerart und gesamt, Tagesgäste je Tag; Personen auf der Warteliste. */
-async function usage(env: Env, con: ConRow, exceptReg = '') {
+export async function usage(env: Env, con: ConRow, exceptReg = '') {
   const r = (await env.DB.prepare(`SELECT p.stay, p.lodging_type_id AS t, p.days, g.status FROM registrants p JOIN registrations g ON g.id = p.registration_id
                                    WHERE p.con_id = ? AND g.status IN ('confirmed', 'waitlist') AND g.id != ?`).bind(con.id, exceptReg).all<{ stay: string; t: string | null; days: string; status: string }>()).results;
   const byType = new Map<string, number>(), byDay = new Map<string, number>();
@@ -258,11 +258,11 @@ function formIn(b: Record<string, unknown>, s: RegSettings, con: ConRow, types: 
   return { email, persons, note: multiline(b.note, 1000), inviteOk: b.inviteOk === true, billing };
 }
 /** Reicht der Platz? Sonst Warteliste (bei neuer Anmeldung) bzw. Fehler (beim Ändern einer bestätigten). */
-function fits(s: RegSettings, types: Map<string, TypeRow>, use: Usage, persons: PersonIn[]) {
+export function fits(s: RegSettings, types: Map<string, TypeRow>, use: Usage, persons: PersonIn[]) {
   // Übernachtung: Betten je Zimmerart (mit Zimmerwahl) bzw. alle Betten zusammen (ohne Zimmerwahl)
   const need = new Map<string, number>();
   for (const p of persons) if (p.stay === 'night' && p.lodgingTypeId) need.set(p.lodgingTypeId, (need.get(p.lodgingTypeId) || 0) + 1);
-  for (const [t, n] of need) { const x = types.get(t)!; if ((use.byType.get(t) || 0) + n > x.capacity) return false; }
+  for (const [t, n] of need) { if ((use.byType.get(t) || 0) + n > (types.get(t)?.capacity || 0)) return false; }
   const nights = persons.filter(p => p.stay === 'night').length;
   if (nights && use.nights + nights > allBeds(types)) return false;
   // Tagesgäste: je Tag höchstens maxDayGuests
@@ -287,7 +287,7 @@ const waitlistFull = (s: RegSettings, use: Usage, add = 0) => s.maxWaitlist !== 
 const BUSY = 'Gerade melden sich sehr viele gleichzeitig an. Bitte noch einmal auf „Anmelden“ tippen.';
 
 /* ---------- Kosten und Ansicht ---------- */
-const costOf = (s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) => {
+export const costOf = (s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) => {
   const lines = persons.map(p => personCost(s, types, p));
   return { lines, total: lines.flat().reduce((a, l) => a + l.sum, 0) };
 };
@@ -295,10 +295,10 @@ export const refText = (s: RegSettings, n: number) => (s.refPrefix ? s.refPrefix
 const DIET: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
 const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 
-interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; billing?: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number;
+export interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; billing?: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number;
   status_ms: number; paid_amount: number | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
-interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; tariff_id?: string }
-const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, usernameWish: r.username_wish || '', email: r.email, stay: r.stay,
+export interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; tariff_id?: string }
+export const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, usernameWish: r.username_wish || '', email: r.email, stay: r.stay,
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish,
   minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], tariffId: r.tariff_id || '', mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {} });
 
@@ -497,7 +497,7 @@ export async function usernameCheck(req: Request, env: Env, con: ConRow, url: UR
   if (!/^[a-z0-9äöüß._-]{3,32}$/.test(u)) return json({ ok: false, error: '3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich' });
   return json({ ok: true, free: await usernameFree(env, u) });
 }
-const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null; account_id?: string | null } = {}) =>
+export const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null; account_id?: string | null } = {}) =>
   env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, username_wish, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers, tariff_id)
                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(keep.id || crypto.randomUUID(), regId, con.id, i, p.firstName, p.lastName, p.nickname, p.usernameWish || '', p.email, p.stay, JSON.stringify(p.days), p.lodgingTypeId,

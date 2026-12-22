@@ -7,6 +7,7 @@ import { protokollSection } from './verwaltung-protokoll.js';
 import { statsSection } from './kennzahlen.js';
 import { finanzamtSection } from './verwaltung-finanzamt.js';
 import { setupWizard, newConWizard, startWizard, wizBackLink } from './assistent.js';
+import { ico } from './symbole.js';
 const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender';
 const store = {
   get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
@@ -154,17 +155,30 @@ function renderSetup(main) {
 
 /* ---------- Startseite: Cons ---------- */
 
+/** „Mo 21.12., 15 Uhr bis Do 24.12., 14 Uhr“ (Jahr nur, wenn es nicht das laufende ist) */
+function spanTxt(c) {
+  const year = c.firstDay.slice(0, 4) === today().slice(0, 4) && c.lastDay.slice(0, 4) === today().slice(0, 4) ? '' : c.lastDay.slice(0, 4);
+  const t = x => EN ? x : x.replace(/^0/, '').replace(/:00$/, '') + ' Uhr';
+  return EN ? dayTxt(c.firstDay) + ', ' + t(c.startTime) + ' to ' + dayTxt(c.lastDay) + (year ? ' ' + year : '') + ', ' + t(c.endTime) // i18n-ok
+    : dayTxt(c.firstDay) + ', ' + t(c.startTime) + ' bis ' + dayTxt(c.lastDay) + year + ', ' + t(c.endTime);
+}
 function conCard(c) {
-  const st = c.status === 'draft' ? ['draft', 'Entwurf'] : c.status === 'archived' ? ['', 'Archiviert'] : c.lastDay < today() ? ['', 'Vorbei'] : ['active', c.firstDay <= today() ? 'Läuft' : 'Kommt'];
-  const path = '/c/' + c.slug + (c.board === false ? '/anmeldung' : '');
-  return el('a', { class: 'card con', href: path },
-    el('span', { class: 'badge ' + st[0], text: st[1] }), el('h2', { text: c.name }),
+  const over = c.lastDay < today(), st = c.status === 'draft' ? ['draft', 'Entwurf'] : c.status === 'archived' ? ['', 'Archiviert'] : over ? ['', 'Vorbei'] : ['active', c.firstDay <= today() ? 'Läuft' : 'Kommt'];
+  const board = c.board !== false, base = '/c/' + c.slug, main = base + (board ? '' : '/anmeldung'), open = c.signup === 'open' && !over;
+  const when = el('span', { class: 'when' }, spanTxt(c)); if (window.CV?.clock && EN) when.textContent = window.CV.clock(when.textContent);
+  const link = (href, text, cls) => el('a', { class: 'btn btn-sm ' + cls, href, 'aria-label': null }, text);
+  const acts = [
+    adminToken ? link(base + '/verwaltung', 'Verwaltung', 'btn-primary') : null,
+    board ? link(base, 'Zur Pinnwand', adminToken ? 'btn-soft' : 'btn-primary') : null,
+    open || !board ? link(base + '/anmeldung', open ? 'Anmelden' : 'Zur Anmeldung', board || adminToken ? 'btn-soft' : 'btn-primary') : null,
+  ];
+  return el('article', { class: 'card con' },
+    el('span', { class: 'badge ' + st[0], text: st[1] }), el('h2', null, el('a', { href: main, text: c.name })),
     c.subtitle ? el('p', { class: 'help', text: c.subtitle }) : null,
-    el('span', { class: 'when', text: rangeTxt(c) + ' · ' + c.startTime + ' bis ' + c.endTime + ' Uhr' }),
-    el('span', { class: 'slug', text: path }),
-    adminToken && c.archiveAtMs && c.lastDay < today() ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.archiveAtMs).toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' archiviert – danach sieht sie nur noch der Admin.' }) : null,
+    when,
+    adminToken && c.archiveAtMs && over ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.archiveAtMs).toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' archiviert – danach sieht sie nur noch der Admin.' }) : null,
     adminToken && c.deleteAtMs ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.deleteAtMs).toLocaleDateString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'numeric', year: 'numeric' }) + ' endgültig gelöscht.' }) : null,
-    adminToken ? adminActions(c) : null);
+    el('div', { class: 'row con-acts' }, acts, adminToken ? adminActions(c) : null));
 }
 /** Admin: archivierte Cons nach 3 Monaten automatisch löschen – ein- und ausschaltbar. */
 const ARCHIVE_MONTHS = 3;
@@ -181,19 +195,17 @@ function archiveDeleteCard() {
       : 'Archivierte Cons bleiben, bis du sie selbst löschst. Eingeschaltet wird jede ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren mit allen Daten gelöscht; nur die Zahlungsunterlagen bleiben.' }),
     el('div', null, el('button', { class: 'btn btn-sm ' + (on ? 'btn-ghost' : 'btn-soft'), type: 'button', text: on ? 'Ausschalten' : 'Einschalten (nach ' + ARCHIVE_MONTHS + ' Monaten)', onclick: () => set(on ? 0 : ARCHIVE_MONTHS) })));
 }
-/* Admin-Knöpfe je Con: Verwaltung (dort auch Orga-Links), Status, Löschen */
+/* Admin: seltene Schritte je Con (Status, Löschen) im Menü „⋯“, Entwürfe zusätzlich mit „Veröffentlichen“ */
 function adminActions(c) {
   const b = (text, fn, cls) => el('button', { class: 'btn btn-sm ' + (cls || 'btn-ghost'), type: 'button', text, onclick: ev => { ev.preventDefault(); ev.stopPropagation(); fn(); } });
   const setStatus = async (status, msg) => { try { await api('cons/status', { slug: c.slug, status }); toast(msg); await load(); } catch (e) { toast(e.message); } };
-  const row = el('div', { class: 'row con-acts' });
-  row.append(b('Verwaltung', () => { location.href = '/c/' + c.slug + '/verwaltung'; }, 'btn-soft'));
-  if (demoAdmin) return row; // Demo: Status ändern und Löschen gehen nur für den echten Admin
+  if (demoAdmin) return null; // Demo: Status ändern und Löschen gehen nur für den echten Admin
   // Seltene Schritte (Status, Löschen) hinter „⋯“: ein Menü, per Tastatur bedienbar, Escape schließt
   const menu = el('div', { class: 'con-menu', role: 'menu', hidden: true, onkeydown: e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); more.focus(); } } });
   const close = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); };
   const more = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Weitere Aktionen für ' + c.name, text: '⋯',
     onclick: ev => { ev.preventDefault(); ev.stopPropagation(); const open = menu.hidden; menu.hidden = !open; more.setAttribute('aria-expanded', String(open)); if (open) menu.querySelector('button')?.focus(); } });
-  row.append(more, menu);
+  const out = [more, menu];
   const item = (text, fn, cls) => { const x = b(text, () => { close(); fn(); }, cls); x.setAttribute('role', 'menuitem'); menu.append(x); };
   // Vorabprüfung: kritische Punkte muss man bewusst bestätigen (pruefung.js)
   const publish = async () => {
@@ -201,7 +213,7 @@ function adminActions(c) {
     catch (e) { if (!confirm(e.message + '\n\nTrotzdem veröffentlichen?')) return; }
     setStatus('active', 'Für alle sichtbar.');
   };
-  if (c.status === 'draft') row.insertBefore(b('Veröffentlichen', publish, 'btn-soft'), more);
+  if (c.status === 'draft') out.unshift(b('Veröffentlichen', publish, 'btn-soft'));
   if (c.status === 'active') { item('Als Entwurf', () => setStatus('draft', 'Nur noch für Admin und Orga sichtbar.')); item('Archivieren', () => setStatus('archived', 'Archiviert – nur noch für Admins sichtbar.')); }
   if (c.status === 'archived') item('Wieder aktiv', () => { if (c.lastDay < today() && !confirm('„' + c.name + '“ wieder für alle sichtbar machen? Sie wird dann nicht mehr automatisch archiviert – das machst du später selbst.')) return; setStatus('active', 'Wieder aktiv – für alle sichtbar.'); });
   item('Löschen …', async () => {
@@ -209,7 +221,7 @@ function adminActions(c) {
     if (typed == null) return;
     try { await api('cons/delete', { slug: c.slug, confirm: typed }); toast('„' + c.name + '“ gelöscht.'); await load(); } catch (e) { toast(e.message); }
   }, 'btn-ghost danger-link');
-  return row;
+  return out;
 }
 function renderHome(main) {
   const admin = !!adminToken;
@@ -227,7 +239,7 @@ function renderHome(main) {
     admin ? updateCard(quiet) : null, // Update-Hinweis ganz oben, direkt unter der Kopfzeile
     quiet ? WIZARD().resumeCard() : null,
     ...sec('Laufende und kommende Cons', live, admin ? el('div', { class: 'row', style: 'gap:6px' },
-      el('a', { class: 'btn btn-ghost btn-sm narrow-only', href: '#/einstellungen', text: '⚙️ Einstellungen' }), // am Handy: statt oben in der Kopfzeile
+      el('a', { class: 'btn btn-ghost btn-sm narrow-only', href: '#/einstellungen' }, ico('zahnrad'), ' ', el('span', { text: 'Einstellungen' })), // am Handy: statt oben in der Kopfzeile
       el('a', { class: 'btn btn-primary btn-sm', href: '#/neu', text: '+ Neue Con' })) : null),
     ...(live.length ? [] : [el('div', { class: 'card empty' }, el('div', { class: 'big', text: '🎲' }), el('p', { text: 'Gerade ist keine Con geplant.' }))]),
     ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts) : []),
@@ -371,6 +383,7 @@ function settingsSections() {
   ];
   return SETTINGS;
 }
+/** Einstellungen: Bereiche links in zwei Gruppen, Inhalt rechts – wie in der Verwaltung einer Con. Am Handy erst die Liste, dann der Bereich. */
 function renderSettings(main, id) {
   if (!adminToken) { location.hash = '#/'; return; }
   const list = settingsSections().filter(x => !(x.real && demoAdmin)); // Demo: Name, Farben und Archiv nur für den echten Admin
@@ -378,20 +391,19 @@ function renderSettings(main, id) {
   const system = sysIds.map(key => list.find(x => x.id === key)).filter(Boolean);
   const top = list.filter(x => !system.includes(x));
   const cur = (id === 'system' ? system[0] : list.find(x => x.id === id)) || top[0] || system[0];
-  const inSystem = system.includes(cur);
-  const link = x => el('a', { href: '#/einstellungen/' + x.id, 'aria-current': x === cur ? 'page' : null }, el('span', { 'aria-hidden': 'true', text: x.ic }), x.title);
+  const link = x => el('a', { href: '#/einstellungen/' + x.id, 'aria-current': x === cur ? 'page' : null }, el('span', { class: 'ic' }, ico(x.ic)), el('span', { text: x.title }), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
+  const group = (title, items, extra) => items.length ? el('div', { class: 'vw-group' }, el('h3', { text: title }), items.map(link), extra || null) : null;
   if (cur.id !== lastSettingsId && cur.refresh) cur.refresh(); // beim Wechsel in einen Bereich neu laden (Protokoll), nicht bei jedem Neuzeichnen
   lastSettingsId = cur.id;
   document.title = 'Einstellungen · ' + ((status && status.instanceName) || 'Con-Verwaltung');
   main.replaceChildren(
-    el('div', null, el('a', { href: '#/', class: 'btn btn-ghost btn-sm', text: '‹ Alle Cons' })),
-    el('div', { class: 'section-h' }, el('h2', { text: '⚙️ Einstellungen der Con-Verwaltung' })),
-    el('div', { class: 'row', style: 'justify-content:space-between;align-items:center;gap:8px' }, help('Gilt für alle Cons. Was nur eine Con betrifft, steht in deren Verwaltung.'),
-      demoAdmin ? null : el('a', { class: 'btn btn-ghost btn-sm', href: '#/einrichtung', text: '🧭 Einrichtungsassistent', onclick: () => startWizard() })),
-    el('nav', { class: 'set-nav', 'aria-label': 'Einstellungen' }, top.map(link),
-      el('a', { href: '#/einstellungen/system', 'aria-current': inSystem ? 'location' : null }, el('span', { 'aria-hidden': 'true', text: '⚙️' }), 'System')),
-    ...(inSystem ? [el('nav', { class: 'set-nav set-system', 'aria-label': 'System' }, system.map(link))] : []), // kein null: replaceChildren zeigt es als Text „null“
-    el('div', { class: 'set-body' }, el('h3', { text: cur.title }), help(cur.sub), cur.render()));
+    el('div', { class: 'set-head' }, el('a', { href: '#/', class: 'btn btn-ghost btn-sm', text: '‹ Alle Cons' }), el('h2', { text: 'Einstellungen der Con-Verwaltung' }),
+      el('p', { class: 'help', text: 'Gilt für alle Cons. Was nur eine Con betrifft, steht in deren Verwaltung.' })),
+    el('div', { class: 'vw-body set-wrap' + (id ? '' : ' list') },
+      el('nav', { class: 'vw-nav set-side', 'aria-label': 'Einstellungen' }, group('Auftritt & Teilnehmer', top),
+        group('System', system, demoAdmin ? null : el('a', { href: '#/einrichtung', onclick: () => startWizard() }, el('span', { class: 'ic' }, ico('🧭')), el('span', { text: 'Einrichtungsassistent' }), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })))),
+      el('div', { class: 'set-body' }, el('a', { href: '#/einstellungen', class: 'btn btn-ghost btn-sm vw-crumb', text: '‹ Alle Einstellungen' }),
+        el('h3', { text: cur.title }), help(cur.sub), cur.render())));
 }
 
 function performanceCard() {
@@ -1040,8 +1052,8 @@ async function renderFeedback(main) {
   const hint = el('p', { class: 'help', style: 'margin:0' });
   const radios = el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' });
   const sync = () => {
-    radios.replaceChildren(...[['bug', '🐞 Fehler melden'], ['feature', '💡 Wunsch / Idee']].map(([k, t]) =>
-      el('button', { type: 'button', class: 'btn btn-sm ' + (kind === k ? 'btn-primary' : 'btn-ghost'), 'aria-pressed': String(kind === k), text: t, onclick: () => { kind = k; sync(); } })));
+    radios.replaceChildren(...[['bug', '🐞', 'Fehler melden'], ['feature', '💡', 'Wunsch / Idee']].map(([k, ic, t]) =>
+      el('button', { type: 'button', class: 'btn btn-sm ' + (kind === k ? 'btn-primary' : 'btn-ghost'), 'aria-pressed': String(kind === k), onclick: () => { kind = k; sync(); } }, ico(ic), ' ', el('span', { text: t }))));
     hint.textContent = kind === 'bug'
       ? 'Bitte möglichst genau: Was hast du gemacht (Schritt für Schritt), was ist passiert, was hättest du erwartet? Wo genau (Seite, Bereich)? Gibt es eine Fehlermeldung – dann gern wörtlich. Und unbedingt das Gerät mit Browser angeben (unten schon vorausgefüllt).'
       : 'Was soll die Con-Verwaltung können, und wofür braucht ihr das? Ein kurzes Beispiel aus eurer Con hilft sehr.';

@@ -155,7 +155,7 @@ def build():
              'GitHub-Adresse eintragen, <b>„Update-Funktion einrichten“</b>, auf GitHub <b>„Commit changes“</b> – einmalig, eine Minute.')
     y = step(y, 5, 'Admin-Zugang absichern',
              'Die Pinnwand der Con liegt unter <b>…/c/&lt;kürzel&gt;</b>. Dort ganz unten <b>„Admin-Anmeldung“</b>, danach oben '
-             '<b>„Verwaltung“</b> – das öffnet die <b>Verwaltungsseite</b>. Oben steht der <b>Überblick</b> (wichtigste Zahlen, „Zu erledigen“), links sechs Gruppen: <b>Con</b>, <b>Anmeldung einrichten</b>, '
+             '<b>„Verwaltung“</b> – das öffnet die <b>Verwaltungsseite</b>. Oben steht der <b>Überblick</b> („Zu erledigen“, wichtigste Zahlen), links sechs Gruppen: <b>Con</b>, <b>Anmeldung einrichten</b>, '
              '<b>Teilnehmende</b>, <b>Essen</b>, <b>Pinnwand</b> und <b>Admin</b>; ein Klick klappt eine Gruppe auf (am Handy als Liste). Was für alle Cons gilt, steht auf der Startseite unter <b>„Einstellungen“</b>: Dort unter '
              '<b>System › Dein Admin-Zugang</b> die <b>Zwei-Faktor-Anmeldung</b> mit einer Authenticator-App einschalten (wird auch gleich nach der Einrichtung angeboten) '
              'und den <b>Wiederherstellungscode</b> ausdrucken. Mehr Admins? Unter <b>Einstellungen › System › Admins</b> einladen: Jede Person bekommt einen '
@@ -174,7 +174,7 @@ def build():
              '<b>Datenschutzhinweis</b>: unter Texte <b>„Datenschutz-Vorlage einfügen“</b> und die übrigen Stellen in [eckigen Klammern] ausfüllen – vieles füllt die App aus den Einstellungen; nur ein Vorschlag, keine Rechtsberatung (Erklärungen: ' + link(REPO + '/blob/main/docs/Datenschutz-Vorlage.md', 'docs/Datenschutz-Vorlage.md')
              + '); Name und Zeitraum der Con setzt die App selbst ein. Dann <b>„Anmeldung ist offen“</b> einschalten – die <b>Vorabprüfung</b> zeigt vorher, was noch fehlt – und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken. '
              'Wer sich anmeldet, bekommt nur eine <b>Eingangsbestätigung</b>. Unter <b>Teilnehmende › Anmeldungen</b> hakst du an, wer kommen kann (<b>Zusage</b> mit '
-             'Zahlungsaufforderung) und wer auf die <b>Warteliste</b> kommt – Texte als Bausteine speicherbar. Markierst du eine Anmeldung als <b>bezahlt</b>, '
+             'Zahlungsaufforderung) und wer auf die <b>Warteliste</b> kommt – Texte als Bausteine speicherbar. Ändert sich nach Absprache etwas (z. B. eine Nacht weniger), passt ein Admin die Anmeldung mit <b>„Bearbeiten“</b> an und schickt den Hinweis dazu. Markierst du eine Anmeldung als <b>bezahlt</b>, '
              'kommt automatisch die Zahlungsbestätigung mit dem <b>Pinnwand-Zugang</b> (gilt auch für künftige Cons).')
     y = step(y, 9, 'Bekannt machen',
              'Unter <b>Pinnwand › Aushang &amp; Orga-Hinweise</b> den <b>Aushang</b> mit QR-Code zur Pinnwand und die <b>Orga-Hinweise</b> für Helfer '

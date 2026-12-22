@@ -7,6 +7,7 @@ import { statsView } from './kennzahlen.js';
 import { problems, textEditor } from './textbausteine.js';
 import { ALLERGEN_NOTE, recipeLibrary, scaleNote } from './verwaltung-rezepte.js';
 import { planEditor } from './verwaltung-raumplan.js';
+import { mitIco } from './symbole.js';
 import { T, tf, pluralT, tH, raw, htmlLang, printBar, pageFootCss, clk } from './verwaltung-i18n.js';
 
 export function pinSections(k) {
@@ -842,7 +843,7 @@ export function pinSections(k) {
       const body = [];
       if (x.mode === 'kochen') {
         body.push(el('b', { text: T('Wer kocht') }), x.cooks.length ? el('div', { class: 'persons' }, x.cooks.map(k2 => el('div', { class: 'occ-row' },
-          el('span', { text: (k2.team ? T('👥 Kochteam: ') : '') + k2.name + (k2.text ? ' – ' + k2.text : '') + (k2.source === 'r' ? T(' (Anmeldung)') : k2.source === 'p' ? T(' (Pinnwand)') : '') }),
+          el('span', null, k2.team ? mitIco(T('👥 Kochteam: ')) : null, k2.team ? ' ' : null, k2.name + (k2.text ? ' – ' + k2.text : '') + (k2.source === 'r' ? T(' (Anmeldung)') : k2.source === 'p' ? T(' (Pinnwand)') : '')),
           el('button', { class: 'x-btn', type: 'button', 'aria-label': k2.name + ' entfernen', text: '✕', onclick: del(k2.id, '„' + k2.name + '“') })))) : help(T('Noch niemand – Teilnehmende tragen sich in der Essensabfrage ein („Ich koche mit“), oder du teilst ein Kochteam ein.')));
         const key = x.day + '|' + x.meal;
         if (teamFor === key) body.push(cookTeamForm(x, reload));
@@ -857,7 +858,7 @@ export function pinSections(k) {
           el('div', { class: 'actions' }, btn(T('Bearbeiten'), 'btn-ghost btn-sm', () => { recEdit = { day: x.day, meal: x.meal, r }; rerender(); }),
             btn(T('Löschen'), 'btn-ghost btn-sm danger-link', async e => { if (!confirm(tf('Rezept „{*}“ löschen?', r.title))) return; await busy(e.currentTarget, async () => { await api('orga/kochen/rezept-loeschen', { id: r.id }); reload(); }); }))); }),
           pickFor === key ? LIB.picker(lr => { pickFor = null; recEdit = { day: x.day, meal: x.meal, r: null, from: lr }; rerender(); window.scrollTo({ top: 0 }); }, () => { pickFor = null; rerender(); })
-            : el('div', { class: 'actions' }, btn(T('📖 Aus der Rezeptsammlung'), 'btn-soft btn-sm', () => { pickFor = key; teamFor = null; rerender(); }),
+            : el('div', { class: 'actions' }, btn(mitIco(T('📖 Aus der Rezeptsammlung')), 'btn-soft btn-sm', () => { pickFor = key; teamFor = null; rerender(); }),
               btn(T('+ Eigenes Rezept'), 'btn-ghost btn-sm', () => { recEdit = { day: x.day, meal: x.meal, r: null }; rerender(); })));
       } else {
         body.push(el('b', { text: tf('Bestellungen ({*})', x.orders.length) }), x.orders.length ? el('div', { class: 'persons' }, x.orders.map(o => el('div', { class: 'occ-row' },
@@ -1143,14 +1144,14 @@ export function pinSections(k) {
   const fmtMs = ms => new Date(ms).toLocaleString((window.CV?.locale || 'de-DE'), { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   /** Ein Lösch-Schritt: was weg ist, was bleibt, Zahlen, Bestätigung mit LÖSCHEN. Ohne Daten: nur „Nichts (mehr) zu löschen“. */
   function purgeCard(o) {
-    const head = el('div', { class: 'purge-head' }, el('span', { class: 'purge-no', 'aria-hidden': 'true', text: String(o.no) }),
-      el('div', null, el('h3', { text: o.title, style: 'margin:0' }), el('div', { class: 'help', style: 'margin:0', text: o.when })));
+    const head = el('span', { class: 'purge-head' }, el('span', { class: 'purge-no', 'aria-hidden': 'true', text: String(o.no) }), el('h3', { text: o.title }));
+    const card = (cls, ...kids) => k.foldCard('purge-' + o.id, head, null, { id: 'purge-' + o.id, cls: 'purge-card' + cls, open: false }, el('p', { class: 'help', style: 'margin:0', text: o.when }), ...kids);
     const au = (pg.auto || {})[AUTO_STEP[o.id]];
     const doneLine = [o.done ? el('div', { class: 'banner-ok', text: tf('✓ Zuletzt gelöscht am {*}.', fmtMs(o.done)) }) : null,
       au && !(o.done && o.done >= pg.endMs) ? el('div', { class: 'warn', role: 'note', text: tf('⏱ Automatisch: {*} nach der Con, am {*} Uhr. Ändern oder ausschalten oben im Fahrplan.', daysTxt(au.days), fmtMs(au.atMs)) }) : null];
     const body = [el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('Wird gelöscht: ') }), ...o.what), o.extra || null,
       el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('Bleibt: ') }), o.keep)];
-    if (o.empty) return el('div', { class: 'card vw-sec purge-card done', id: 'purge-' + o.id }, head, ...doneLine, ...body,
+    if (o.empty) return card(' done', ...doneLine, ...body,
       el('p', { class: 'help', style: 'margin:0' }, el('b', { text: o.done ? T('Nichts mehr zu löschen.') : T('Gerade nichts zu löschen.') })));
     const word = input({ max: 10, ph: T('LÖSCHEN'), label: T('Zur Bestätigung LÖSCHEN eintippen') }); word.style.maxWidth = '14em';
     const go = btn(o.title, 'btn-danger', () => busy(go, async () => {
@@ -1158,7 +1159,7 @@ export function pinSections(k) {
       if (!confirm(o.title + '?\n\n' + (pg.ended ? '' : T('Achtung: Die Con ist noch nicht vorbei. Gelöscht wird alles, was jetzt da ist – auch echte Daten.\n\n')) + T('Das lässt sich nicht rückgängig machen.'))) return;
       pg = await api(o.path, { confirm: word.value.trim() }); rerender(); toast(T('Gelöscht.'), 5000);
     }));
-    return el('div', { class: 'card vw-sec purge-card', id: 'purge-' + o.id }, head, ...doneLine, ...body,
+    return card('', ...doneLine, ...body,
       el('div', { class: 'stat' }, ...o.count.filter(Boolean).map(t => el('span', { text: t }))),
       field(T('Zur Bestätigung LÖSCHEN eintippen'), word), el('div', { class: 'actions' }, go));
   }
@@ -1220,7 +1221,7 @@ export function pinSections(k) {
     ];
     const plan = el('ol', { class: 'purge-plan' }, ...steps.map(x => el('li', { class: x.empty ? 'ok' : '' },
       el('div', null,
-        el('a', { href: '#datenschutz', onclick: e => { e.preventDefault(); document.getElementById('purge-' + x.id)?.scrollIntoView({ behavior: window.CV.scrollBehavior(), block: 'start' }); } }, x.title),
+        el('a', { href: '#datenschutz', onclick: e => { e.preventDefault(); const c = document.getElementById('purge-' + x.id); if (c) c.open = true; c?.scrollIntoView({ behavior: window.CV.scrollBehavior(), block: 'start' }); } }, x.title),
         el('span', { class: 'help', text: x.empty ? (x.done ? T(' – erledigt ✓') : T(' – nichts zu löschen')) : ' – ' + x.when.split(' – ')[0] })),
       x.done && x.done >= pg.endMs ? null : autoPicker(x))));
     return el('div', { class: 'vw-sec' },
@@ -1236,8 +1237,7 @@ export function pinSections(k) {
     if (!kzLoaded) { kzLoaded = true; api('orga/kennzahlen').then(r => { kz = r.stats; rerender(); }).catch(() => {}); }
     const go = btn(T('Kennzahlen jetzt sichern'), 'btn-soft btn-sm', () => busy(go, async () => { kz = (await api('orga/kennzahlen', {})).stats; toast(T('Kennzahlen gesichert.')); rerender(); }));
     if (!pg.ended) go.disabled = true;
-    return el('div', { class: 'card vw-sec', id: 'purge-kennzahlen' },
-      el('h3', { text: T('Kennzahlen'), style: 'margin:0' }),
+    return k.foldCard('purge-kennzahlen', el('h3', { text: T('Kennzahlen') }), null, { id: 'purge-kennzahlen', open: false },
       help(T('Bevor Anmelde- oder Pinnwand-Daten gelöscht werden, sichert die App Zahlen für die Nachbetrachtung: Teilnehmende je Tag, Zimmer, Anmeldungen je Woche, Tische, Stoßzeiten, Räume, gefragteste Spiele, Wartelisten – ohne Namen. Sie bleiben, auch wenn die Con gelöscht wird (Startseite › Einstellungen › Kennzahlen).')),
       kz ? statsView(el, kz) : el('p', { class: 'help', text: pg.ended ? T('Noch nicht gesichert.') : T('Gibt es erst nach dem Ende der Con.') }),
       el('div', { class: 'actions' }, go));

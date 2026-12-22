@@ -73,3 +73,32 @@ details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex
 .err .gaps a{color:inherit;font-weight:600}
 .draft-note{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .reg-foot{margin:28px 0 16px;text-align:center}.reg-foot a{color:var(--muted)}.reg-foot a[hidden]{display:none}
+
+/* Formular in Schritten: gezeigt wird nur, was zum aktuellen Schritt gehört (data-at am Formular) */
+.reg-form[data-at="1"] [data-step]:not([data-step="1"]),.reg-form[data-at="2"] [data-step]:not([data-step="2"]),.reg-form[data-at="3"] [data-step]:not([data-step="3"]),.reg-form[data-at="4"] [data-step]:not([data-step="4"]),.reg-form[data-at="4"] .person{display:none}
+.pstep{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.reg-form .person:has(.pstep[data-step="3"]:empty) .pstep[data-step="3"]:empty{display:none}
+.reg-form[data-at="3"] .person:has(.pstep[data-step="3"]:empty){display:none}
+.reg-form[data-at="1"] .pn{display:none}
+.reg-deep .reg-only1{display:none}
+.reg-steps{list-style:none;margin:0;padding:0;display:flex;gap:6px}
+.reg-steps li{flex:1;min-width:0}
+.reg-steps button{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px 8px;border:0;border-bottom:3px solid var(--border);background:none;color:var(--muted);font-size:14px;font-weight:650;cursor:pointer}
+.reg-steps button:disabled{cursor:default}
+.reg-steps .nr{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);font-size:13px;font-weight:800}
+.reg-steps .on{color:var(--text);border-color:var(--brand)}.reg-steps .on .nr{background:var(--brand);color:var(--on-brand)}
+.reg-steps .done{border-color:color-mix(in srgb,var(--brand) 45%,var(--border))}.reg-steps .done .nr{background:var(--brand-soft);color:var(--brand-ink)}
+@media (max-width:520px){.reg-steps button{flex-direction:column;gap:3px;font-size:12.5px;padding:4px 2px 7px}}
+.reg-main .step-h{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.reg-form :is(input,textarea,select,.err,.warn,fieldset,label,.gaps){scroll-margin-block:140px 110px}
+.reg-bar{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin:0 -16px;padding:10px 16px max(10px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--border)}
+.reg-sum{min-width:0;font-size:14px;color:var(--muted);line-height:1.25}.reg-sum b{font-size:19px;color:var(--text);font-variant-numeric:tabular-nums}.reg-sum small{display:block;font-size:12.5px}
+.reg-btns{display:flex;gap:8px;margin-left:auto}
+@media (max-width:420px){.reg-btns .btn{padding:0 12px}.reg-btns .reg-go{white-space:normal;line-height:1.2}}
+@media (max-width:600px){ /* Kopf in einer Zeile: Name, Pinnwand, Sprache, Darstellung */
+  .reg .vw-top{flex-wrap:nowrap}.reg .vw-back{flex-basis:0}.reg .vw-logo{width:36px;height:36px}
+  .reg .vw-title small{white-space:normal;line-height:1.25}
+  .reg #to-board{padding-inline:10px}
+}
+@media (max-width:400px){.reg .vw-logo{display:none}}
+.reg-main .card{overflow-wrap:anywhere}

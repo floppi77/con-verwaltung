@@ -1,5 +1,6 @@
 // Con › Module: was diese Con nutzt. Je Modul ein Schalter mit kurzer Beschreibung, geordnet nach Bereichen.
 // Server: src/modulkatalog.ts (Katalog, Abhängigkeiten), src/modulverwaltung.ts (lesen, speichern – nur Admins).
+import { ico } from './symbole.js';
 import { T, tf } from './verwaltung-i18n.js';
 export function moduleSection(k) {
   const { el, api, toast, help } = k;
@@ -74,7 +75,7 @@ export function moduleSection(k) {
       onchange: e => toggle(m, e.target.checked) });
     return el('label', { class: 'switch mod-row' + (on && !active ? ' mod-blocked' : '') },
       el('span', null,
-        el('b', null, el('span', { class: 'mod-ic', 'aria-hidden': 'true', text: m.ic }), T(m.title),
+        el('b', null, el('span', { class: 'mod-ic' }, ico(m.ic)), T(m.title),
           on && !active ? el('span', { class: 'badge', text: tf('aus, weil {*} aus ist', blockers.map(b => titleOf(b)).join(', ')) }) : null),
         el('small', { text: T(m.desc) }),
         needs.length ? el('small', { class: 'mod-needs', text: tf('Braucht: {*}', needs.join(', ')) }) : null),
@@ -91,7 +92,8 @@ export function moduleSection(k) {
         el('div', { class: 'actions' }, PRESETS.map(([t, f]) => el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: saving ? true : null,
           onclick: () => { if (confirm(tf('„{*}“ übernehmen? Alle Schalter werden entsprechend gesetzt. Daten bleiben erhalten.', t))) save(f(), tf('„{*}“ übernommen.', t)); } }, t))),
         help(T('„Nur Pinnwand“: ohne Anmeldung, Zimmer, Konten, Einladungen, Rundmail, Kochen. „Schlank“: Spieltische mit Tisch-Chat, sonst nichts – für kleine Spieletreffen. „Nur Anmeldung“: ohne Pinnwand und alles, was sie braucht.'))) : null,
-      areas.map(a => el('div', { class: 'card vw-sec' }, el('h3', { text: T(a) }), st.catalog.filter(m => m.area === a).map(row))));
+      areas.map(a => { const ms = st.catalog.filter(m => m.area === a);
+        return k.foldCard('mod-' + a, el('h3', { text: T(a) }), tf('{*} von {*} an', ms.filter(m => st.active[m.id]).length, ms.length), {}, ms.map(row)); }));
   }
 
   return { id: 'module', group: 'con', ic: '🧩', title: T('Module'), sub: T('Was diese Con nutzt: Pinnwand, Anmeldung, Essen …'), render, refresh: () => { st = null; } };

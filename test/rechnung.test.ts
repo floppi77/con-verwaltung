@@ -94,7 +94,7 @@ it('Rechnungen: Modul standardmäßig aus, Aussteller, Nummern, Doppelschutz, St
   expect((await call(C + 'orga/rechnungen/erstellen', { ...reg, variant: 'de' }, T)).status).toBe(400);
   expect((await call(C + 'orga/rechnungen/aussteller', issuer, T)).status).toBe(200);
   // Einstellungen: Steuersatz geprüft
-  expect((await call(C + 'orga/rechnungen/einstellungen', { variant: 'de', taxMode: 'rate', taxRate: 0 }, T)).status).toBe(400);
+  expect((await call(C + 'orga/rechnungen/einstellungen', { variant: 'de', taxMode: 'rate', taxRate: '' }, T)).status).toBe(400); // 0 % geht (rechnung-nummern.test.ts)
   const es = await call(C + 'orga/rechnungen/einstellungen', { variant: 'en-US', taxMode: 'rate', taxRate: 7, dueDays: 10, gbpRate: 0.85, rateSource: 'Test', rateDate: day(0) }, T); expect(es.data.error ?? '').toBe(''); expect(es.status).toBe(200);
   // ohne Empfängeranschrift keine Rechnung
   expect((await call(C + 'orga/rechnungen/erstellen', { registrationId: reg.registrationId, recipient: { name: 'X' } }, T)).status).toBe(400);

@@ -150,7 +150,7 @@ def build():
              'Benutzername, Passwort, Code aus der App. Das Gerät bleibt angemeldet, bis du dich abmeldest.')
     y = step(y, 4, 'Zurechtfinden',
              'Auf der Pinnwand siehst du oben den Balken <b>„Admin“</b> mit <b>„Startseite“</b>, <b>„Verwaltung“</b> und '
-             '<b>„Admin-Modus beenden“</b> (meldet dich auf diesem Gerät ab). In der Verwaltung steht oben der <b>Überblick</b> (Zahlen und „Zu erledigen“ – antippen führt hin), '
+             '<b>„Admin-Modus beenden“</b> (meldet dich auf diesem Gerät ab). In der Verwaltung steht oben der <b>Überblick</b> („Zu erledigen“ zuerst, darunter die Zahlen – antippen führt hin), '
              'darunter sechs Gruppen – antippen klappt sie auf (am Handy als Liste).')
 
     # ---------- Startseite ----------
@@ -226,7 +226,7 @@ def build():
              'Wer sich anmeldet, bekommt nur eine <b>Eingangsbestätigung</b> (ohne Zahlungsinfos). In <b>Teilnehmende › Anmeldungen</b> steht die '
              'Anmeldung unter „Zu entscheiden“. Allergien sind mit <b>„Allergie!“</b> (Ähren-Symbol) markiert.')
     y = step(y, 2, 'Zusage oder Warteliste',
-             'Links anhaken, wer kommen kann, dann <b>„Zusage + Zahlungsaufforderung“</b>; wer nicht mehr passt: <b>„Warteliste + Entschuldigung“</b>. '
+             'Links anhaken, wer kommen kann, dann unten <b>„Zusage“</b>; wer nicht mehr passt: <b>„Warteliste“</b>. Es öffnet sich ein Fenster mit dem Mailtext. '
              'Die Texte sind vorausgefüllt und lassen sich als <b>Textbaustein</b> speichern. <b>{Zahlung}</b> setzt Betrag, Verwendungszweck '
              'und Zahlungstext ein. Helfer bekommen „nichts zu überweisen“.')
     y = step(y, 3, 'Bezahlt',
@@ -240,6 +240,7 @@ def build():
         '<b>Briefsymbol neben jeder Anmeldung</b>: Mail an genau diese Person. <b>„Datenauskunft“</b> (nur Admins): alles zu der Person Gespeicherte (Art. 15 DSGVO), auch die Orga-Bemerkung – erst ansehen, dann verschicken. <b>Rundmail</b>: an alle Zugesagten, alle, die noch nicht bezahlt haben, '
         'die Warteliste oder „Zu entscheiden“. Platzhalter wie <b>{Vorname}</b>, <b>{Nummer}</b>, <b>{Con-Datum}</b> werden eingesetzt; '
         'fehlt ein Wert, geht nichts raus und du bekommst eine Meldung. <b>„Mailvorschau ansehen“</b> zeigt die Mail vorher mit einer Beispielperson.',
+        '<b>Anmeldung ändern</b> (nur Admins), z. B. eine Nacht weniger: Anmeldung öffnen, <b>„Bearbeiten“</b>, Nacht abwählen, <b>„Speichern und Hinweis schreiben“</b>. Der Betrag wird neu berechnet, die Mail „vorher → jetzt“ liegt bereit – prüfen und abschicken.',
         'Absage: <b>„Stornieren“</b> (Zimmer werden frei). Nachrücken von der Warteliste: anhaken und Zusage schicken, oder <b>„Nachrücken lassen“</b>.',
     ])
     y = sub(y, 'Kurz vor der Con')

@@ -1,5 +1,6 @@
 // Rezeptsammlung (für alle Cons der Instanz): mitgelieferte Vorlagen und eigene Rezepte mit Allergenen und Zubereitung,
 // Kochanleitung und Allergen-Übersicht. Kochen & Einkaufen übernimmt daraus Rezepte in eine Mahlzeit (picker).
+import { mitIco } from './symbole.js';
 import { T, tf, pluralT, tH, htmlLang, printBar } from './verwaltung-i18n.js';
 export const DIET = { fleisch: { ic: '🥩', t: 'mit Fleisch' }, vegetarisch: { ic: '🥕', t: 'vegetarisch' }, vegan: { ic: '🌱', t: 'vegan' } }; // i18n-ok: Anzeige über T(DIET[…].t); in der Druckseite deutsch
 /** „Ergibt ca. 8 Stück“ im Hinweis gilt für die Grundmenge des Rezepts – auf n Personen umrechnen (auch „8–10“). Andere Zahlen bleiben. */
@@ -67,7 +68,7 @@ export function recipeLibrary(h) {
     if (!lib) { if (err) return failed(err, load); load(); return el('p', { class: 'help', text: T('Lädt …') }); }
     if (edit) return editor(edit);
     const tabs = el('div', { class: 'rl-tabs', role: 'tablist' }, [['rezepte', T('📖 Rezepte')], ['anleitung', T('🧑‍🍳 Kochanleitung')], ['allergene', T('⚠️ Allergene')]].map(([k, t]) =>
-      el('button', { type: 'button', role: 'tab', class: 'rl-tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; openId = null; rerender(); } }, t)));
+      el('button', { type: 'button', role: 'tab', class: 'rl-tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; openId = null; rerender(); } }, mitIco(t))));
     const body = tab === 'anleitung' ? guideView() : tab === 'allergene' ? allergenView() : openId ? detail() : list();
     return el('div', { class: 'vw-sec' }, help(T('Rezepte für alle Cons dieser Con-Verwaltung: 20 Vorlagen (mit Fleisch, vegetarisch, vegan) und eure eigenen. Unter Kochen & Einkaufen übernimmst du ein Rezept in eine Mahlzeit – die Einkaufsliste rechnet es auf die Mitessenden hoch.')), tabs, body);
   }
@@ -124,7 +125,7 @@ export function recipeLibrary(h) {
       el('div', { class: 'actions' },
         lib.canEdit === false ? null : btn(T('Bearbeiten'), 'btn-soft', () => { edit = { r }; rerender(); }),
         btn(T('Als Kopie anlegen'), 'btn-ghost', () => { edit = { r, copy: true }; rerender(); }),
-        btn(T('🖨️ Drucken'), 'btn-ghost', () => printRecipe(r, persons)),
+        btn(mitIco(T('🖨️ Drucken')), 'btn-ghost', () => printRecipe(r, persons)),
         lib.canEdit !== false && r.builtin && r.modified ? btn(T('Original wiederherstellen'), 'btn-ghost', e => { if (!confirm(tf('Deine Änderungen an „{*}“ verwerfen und die Vorlage wiederherstellen?', r.title))) return; busy(e.currentTarget, async () => { await api('orga/rezeptsammlung/zuruecksetzen', { id: r.id }); reload(); toast(T('Vorlage wiederhergestellt.')); }); }) : null,
         lib.canEdit === false ? null : del),
       lib.canEdit === false ? help(T('Die Sammlung gilt für alle Cons: Ändern und Löschen kann nur ein Admin. Mit „Als Kopie anlegen“ machst du dein eigenes Rezept daraus.')) : null);

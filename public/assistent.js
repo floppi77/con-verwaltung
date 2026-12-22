@@ -12,6 +12,7 @@ const store = s => ({
   set: (k, v) => { try { if (v) s().setItem(k, v); else s().removeItem(k); } catch { /* privates Fenster */ } },
 });
 const ses = store(() => sessionStorage), loc = store(() => localStorage);
+import { ico } from './symbole.js';
 
 /** Aus dem E-Mail-Assistenten zurück zur Einrichtung (nur wenn man von dort kam). */
 export function wizBackLink(el) {
@@ -252,7 +253,7 @@ export function newConWizard(k) {
       const allOn = ids => ids.every(id => choice[id] !== false);
       const sw = (ids, label, sub, small, ic) => el('label', { class: 'wiz-sw' + (small ? ' wiz-sw-sm' : '') },
         el('input', { type: 'checkbox', role: 'switch', 'data-k': ids.join(), checked: allOn(ids), onchange: e => set(ids, e.target.checked) }),
-        el('span', null, el('b', null, ic ? ic + ' ' : '', el('span', { text: label })), sub ? el('small', { text: sub }) : null));
+        el('span', null, el('b', null, ic ? ico(ic) : null, ic ? ' ' : null, el('span', { text: label })), sub ? el('small', { text: sub }) : null));
       const questions = () => QUESTIONS.map(q => el('div', { class: 'wiz-q' }, sw(q.ids, q.title, q.desc, false, q.ic),
         allOn(q.ids) && eff[q.ids[0]] !== false ? el('div', { class: 'wiz-extras' }, q.extras.map(([ids, label]) => sw(ids, label, null, true))) : null));
       const full = () => {
@@ -265,7 +266,7 @@ export function newConWizard(k) {
           }))));
       };
       const onList = pre.catalog.filter(m => eff[m.id]), offList = pre.catalog.filter(m => !eff[m.id]);
-      const names = list => list.flatMap((m, j) => [j ? ', ' : '', el('span', { class: 'wiz-mod' }, m.ic + ' ', el('span', { text: m.title }))]);
+      const names = list => list.flatMap((m, j) => [j ? ', ' : '', el('span', { class: 'wiz-mod' }, ico(m.ic), ' ', el('span', { text: m.title }))]);
       const ok = eff.pinnwand || eff.anmeldung;
       const p = pre.preview;
       const previewBox = p ? el('details', { class: 'wiz-preview' }, el('summary', { text: 'Vorschau: verschobene Termine' }),

@@ -227,13 +227,42 @@ async function openInvoice(x) {
 }
 
 /* ---------- Formular ---------- */
+/* Vier Schritte: Kontakt, Aufenthalt, Essen, Abschluss. Es ist weiter ein einziges Formular – alle Felder sind immer da, gezeigt werden
+ * nur die des aktuellen Schritts (data-step). Was gesendet und geprüft wird, ändert sich dadurch nicht. „Essen“ entfällt, wenn es nichts zu fragen gibt. */
+let step = 1, stepMax = 1;
+const STEP_NAMES = { 1: 'Kontakt', 2: 'Aufenthalt', 3: 'Essen', 4: 'Abschluss' };
+/** In welchem Schritt steht dieses Feld? */
+const stepAt = n => { while (n && !(n.dataset && n.dataset.step)) n = n.parentElement; return n ? Number(n.dataset.step) : 1; };
+/** Zeigt der Schritt etwas an? (Essen: nur mit Verpflegung oder Essensfrage) */
+const stepsOf = f => [1, 2, 3, 4].filter(n => n !== 3 || f.querySelector('.person [data-step="3"] > *'));
+function goStep(n, o = {}) {
+  const f = document.querySelector('form.reg-form'); if (!f) return;
+  step = n; stepMax = Math.max(stepMax, n); syncSteps(f);
+  if (o.push) { try { history.pushState({ regStep: n }, ''); } catch { /* egal */ } } // „Zurück“ am Handy führt einen Schritt zurück statt aus dem Formular
+  if (o.stay) return;
+  const nav = f.querySelector('.reg-steps'), head = document.querySelector('.vw-top');
+  f.querySelector('.step-h').focus({ preventScroll: true });
+  window.scrollTo({ top: n === stepsOf(f)[0] ? 0 : Math.max(0, nav.getBoundingClientRect().top + window.scrollY - (head ? head.getBoundingClientRect().height : 0) - 10) });
+}
+addEventListener('popstate', e => { if (document.querySelector('form.reg-form')) goStep(Math.min(stepMax, (e.state && e.state.regStep) || 1)); });
+function syncSteps(f) {
+  const list = stepsOf(f); if (!list.includes(step)) step = list.filter(n => n < step).pop() || 1;
+  f.dataset.at = step; refreshCost(); $('main').classList.toggle('reg-deep', step > 1);
+  const i = list.indexOf(step);
+  f.querySelector('.reg-steps').replaceChildren(...list.map((n, k) => el('li', null, el('button', { type: 'button', class: n === step ? 'on' : k < i ? 'done' : null, 'aria-current': n === step ? 'step' : null, disabled: n > stepMax ? true : null, onclick: () => goStep(n) },
+    el('span', { class: 'nr', text: String(k + 1) }), el('span', { text: STEP_NAMES[n] })))));
+  f.querySelector('.step-h').textContent = 'Schritt ' + (i + 1) + ' von ' + list.length + ': ' + STEP_NAMES[step];
+  f.querySelector('.reg-back').hidden = i === 0; f.querySelector('.reg-next').hidden = i === list.length - 1; f.querySelector('.reg-go').hidden = i !== list.length - 1;
+}
 function showForm(edit) {
+  step = 1; stepMax = edit ? 4 : 1;
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true, billing: mine.billing ? { want: true, ...mine.billing } : blankBilling(),
     persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', tariffId: p.tariffId || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
     : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, billing: blankBilling(), // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   // Entwurf von diesem Gerät (nicht beim Bearbeiten, nicht mit Einladung – die bringt eigene Angaben mit)
   draftBack = false;
+  if (PREVIEW) stepMax = 4;
   if (!edit && !invite && !PREVIEW) { const d = draft.get(); if (d) { draft.apply(d); draftBack = true; } }
   renderForm(edit);
 }
@@ -253,12 +282,13 @@ function renderForm(edit) {
     edit ? el('div', { class: 'vw-head' }, el('h2', { text: 'Anmeldung ändern', 'data-edit': '1' }), el('p', { text: 'Änderungen sind bis ' + mine.editUntilText + ' möglich.' })) : null,
     !edit && invite ? el('div', { class: 'banner ok' }, el('b', { text: invite.returning ? 'Schön, dass du wieder dabei sein willst!' : 'Schön, dass du dabei sein willst!' }),
       invite.returning ? 'Deine Angaben von letztem Mal sind schon eingetragen – bitte prüfen und ergänzen.' : 'Du bist eingeladen. Was wir schon wissen, ist eingetragen – bitte prüfen und ergänzen.') : null,
-    !edit && F.infoText ? el('div', { class: 'card' }, richText(F.infoText)) : null,
+    !edit && F.infoText ? el('div', { class: 'card reg-only1' }, richText(F.infoText)) : null,
     banner,
     open ? formEl(edit) : null,
     locked ? inviteLostCard() : null,
     !edit && !PREVIEW ? linkCard() : null,
   ].filter(Boolean));
+  const f = main.querySelector('form.reg-form'); if (f) syncSteps(f); else main.classList.remove('reg-deep');
 }
 /** Wunsch-Benutzername (nur mit Teilnehmer-Konten): nur zum Einloggen – auf der Pinnwand steht weiter der Name (Nickname in Klammern).
  *  Neu gewählt wird er beim Passwort-Festlegen; hier nur noch, wenn schon ein Wunsch gespeichert ist (zum Ändern). */
@@ -303,7 +333,7 @@ function inp(get, set, o = {}) {
  * und Einladungen. Den Rest prüft weiter der Server.
  */
 function gapsOf(f, edit, consentBox, inviteEl) {
-  const out = [], add = (msg, at) => { if (at) out.push({ msg, at }); };
+  const out = [], add = (msg, at) => { if (at) out.push({ msg, at, step: stepAt(at) }); };
   const mail = f.querySelector('[data-k=email]');
   if (!form.email) add('E-Mail-Adresse', mail); else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) add('E-Mail-Adresse (ungültig)', mail);
   f.querySelectorAll('.person').forEach((card, i) => {
@@ -327,7 +357,7 @@ function gapsOf(f, edit, consentBox, inviteEl) {
   return out;
 }
 function showGaps(box, gaps) {
-  const jump = g => { g.at.focus({ preventScroll: true }); g.at.scrollIntoView({ block: 'center' }); };
+  const jump = g => { if (g.step !== step) goStep(g.step, { stay: true }); g.at.focus({ preventScroll: true }); g.at.scrollIntoView({ block: 'center' }); };
   box.replaceChildren(el('b', { text: gaps.length === 1 ? 'Es fehlt noch eine Angabe:' : 'Es fehlen noch ' + gaps.length + ' Angaben:' }),
     el('ul', { class: 'gaps' }, gaps.map(g => el('li', null, el('a', { href: '#', onclick: e => { e.preventDefault(); jump(g); } }, g.msg)))));
   // unter die (am Handy zweizeilige) Kopfzeile scrollen – Überschrift und erster Eintrag sichtbar
@@ -347,13 +377,22 @@ function formEl(edit) {
     el('span', { text: 'Deine Eingaben von diesem Gerät sind wieder da. Bitte Tarif und Ernährung neu wählen – die werden, wie Allergien, Geschlecht und Kommentar, nie gespeichert. ' }),
     el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Entwurf löschen', onclick: () => { draft.clear(); showForm(); window.scrollTo(0, 0); } })) : null;
   const draftHelp = !edit ? el('p', { class: 'help', text: 'Namen, E-Mail, Tage, Zimmer und Verpflegung merkt sich dieses Gerät bis zum Absenden (höchstens bis zum Ende der Con) – nie Tarif, Ernährung, Allergien oder Geschlecht.' }) : null;
-  const f = el('form', { novalidate: true, oninput: () => { if (!edit && !PREVIEW) draft.save(); }, onchange: () => { if (!edit && !PREVIEW) draft.save(); }, onsubmit: async e => {
-    e.preventDefault(); err.textContent = ''; askErr.textContent = '';
+  /** „Weiter“: erst prüfen, was in diesem Schritt fehlt */
+  const next = () => {
+    err.textContent = '';
+    const gaps = gapsOf(f, edit, consentBox, inviteRadios[0]).filter(g => g.step === step);
+    if (gaps.length) return showGaps(err, gaps);
+    goStep(stepsOf(f).find(n => n > step) || 4, { push: true });
+  };
+  const back = () => { const p = stepsOf(f).filter(n => n < step).pop() || 1; if (history.state && history.state.regStep === step) history.back(); else goStep(p); };
+  const f = el('form', { class: 'reg-form', novalidate: true, oninput: () => { if (!edit && !PREVIEW) draft.save(); }, onchange: () => { if (!edit && !PREVIEW) draft.save(); }, onsubmit: async e => {
+    e.preventDefault(); if (step < 4) return next(); // Eingabetaste in einem früheren Schritt
+    err.textContent = ''; askErr.textContent = '';
     // Fehlende Angabe unten im Formular: Hinweis direkt dort, hinscrollen und das Feld fokussieren (nicht oben, außer Sicht)
-    const missing = (msg, at) => { askErr.textContent = msg; at.focus({ preventScroll: true }); at.scrollIntoView({ block: 'center' }); };
+    const missing = (msg, at) => { askErr.textContent = msg; at.focus({ preventScroll: true }); askErr.scrollIntoView({ block: 'center' }); };
     // Fehlt mehr als eine Angabe: oben eine Liste mit Sprungmarken; fehlt nur eine, wie bisher direkt beim Feld
     const gaps = gapsOf(f, edit, consentBox, inviteRadios[0]);
-    if (gaps.length > 1) return showGaps(err, gaps);
+    if (gaps.length > 1 || (gaps.length && gaps[0].step !== step)) return showGaps(err, gaps);
     if (!edit && !F.privacyOff && !form.consent) return missing('Bitte den Datenschutzhinweis bestätigen.', consentBox);
     if (form.inviteOk !== true && form.inviteOk !== false) return missing('Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).', inviteRadios[0]);
     if (gaps.length) return showGaps(err, gaps); // z. B. nur der Tarif nach einem wiederhergestellten Entwurf
@@ -373,15 +412,16 @@ function formEl(edit) {
     }
   } },
     draftNote,
+    el('ol', { class: 'reg-steps', 'aria-label': 'Schritte' }), el('h2', { class: 'step-h', tabindex: '-1' }),
     err,
-    el('div', { class: 'card vw-sec' }, el('h2', { class: 'section-title', text: 'Kontakt' }),
+    el('div', { class: 'card vw-sec', 'data-step': 1 },
       field('E-Mail-Adresse', inp(() => form.email, v => { form.email = v.trim(); }, { type: 'email', ac: 'email', max: 254, mode: 'email', k: 'email' }), 'Hierhin kommt die Bestätigung mit dem Link zu deiner Anmeldung.')),
     form.persons.map((p, i) => personEl(p, i)),
-    form.persons.length < F.maxPersons ? el('div', null, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { form.persons.push(blankPerson()); renderForm(edit); setTimeout(() => { const c = document.querySelectorAll('.person'); c[c.length - 1]?.querySelector('input')?.focus(); }, 0); } }, '+ Begleitperson hinzufügen')) : null,
-    el('div', { class: 'card vw-sec' }, field('Bemerkung an die Orga', inp(() => form.note, v => { form.note = v; }, { multi: true, max: 1000, ph: 'z. B. Anreise erst abends' }), null, 'optional')),
-    F.invoicing ? billingCard(edit) : null,
-    payOn() ? el('div', { class: 'card vw-sec', id: 'cost' }, costEl()) : null,
-    el('div', { class: 'card vw-sec' },
+    form.persons.length < F.maxPersons ? el('div', { 'data-step': 1 }, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { form.persons.push(blankPerson()); renderForm(edit); setTimeout(() => { const c = document.querySelectorAll('.person'); c[c.length - 1]?.querySelector('input')?.focus(); }, 0); } }, '+ Begleitperson hinzufügen')) : null,
+    el('div', { class: 'card vw-sec', 'data-step': 4 }, field('Bemerkung an die Orga', inp(() => form.note, v => { form.note = v; }, { multi: true, max: 1000, ph: 'z. B. Anreise erst abends' }), null, 'optional')),
+    F.invoicing ? step4(billingCard(edit)) : null,
+    payOn() ? el('div', { class: 'card vw-sec', id: 'cost', 'data-step': 4 }, costEl()) : null,
+    el('div', { class: 'card vw-sec', 'data-step': 4 },
       edit || F.privacyOff ? null : el('label', { class: 'consent' }, consentBox,
         el('span', null, 'Ich habe den Datenschutzhinweis gelesen und bin einverstanden, dass meine Angaben für die Con gespeichert werden.',
           F.privacyText ? el('details', { class: 'more' }, el('summary', { text: 'Datenschutzhinweis lesen' }), renderRich(F.privacyText, 'priv')) : null)),
@@ -389,10 +429,18 @@ function formEl(edit) {
         el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'invite-q' }, ['Ja, gern', 'Nein'].map((t, i) => el('label', null, inviteRadios[i], t))),
         el('p', { class: 'help', text: 'Bitte eins auswählen. Jede Einladung hat einen Abmelde-Link, und du kannst das hier jederzeit ändern.' })),
       !edit && F.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + F.cancelPolicy }) : null, askErr),
-    el('div', { class: 'actions' }, edit ? el('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => showMine() }) : null, go),
-    draftHelp);
+    draftHelp ? step1(draftHelp) : null,
+    // Leiste unten: Preis läuft mit, daneben Zurück/Weiter bzw. Absenden
+    el('div', { class: 'reg-bar' },
+      el('div', { class: 'reg-sum', id: 'cost-sum', 'aria-live': 'polite' }, costSum()),
+      el('div', { class: 'reg-btns' },
+        edit ? el('button', { class: 'btn btn-ghost', type: 'button', text: 'Abbrechen', onclick: () => { $('main').classList.remove('reg-deep'); showMine(); } }) : null,
+        el('button', { class: 'btn btn-ghost reg-back', type: 'button', text: 'Zurück', onclick: back }),
+        el('button', { class: 'btn btn-primary reg-next', type: 'button', text: 'Weiter', onclick: next }), go)));
+  go.classList.add('reg-go');
   return f;
 }
+const step1 = n => { n.dataset.step = 1; return n; }, step4 = n => { n.dataset.step = 4; return n; };
 function personEl(p, i) {
   const both = F.dayGuests && F.overnight, list = daysFor(p.stay);
   if (!p.days) p.days = null; // null = alle
@@ -406,9 +454,11 @@ function personEl(p, i) {
   const types = F.lodgingTypes;
   // Übernachtung wird nicht mehr angeboten (Modul aus), diese Person hat aber schon eine: bleibt, wie sie ist
   const locked = p.stay === 'night' && !F.overnight;
+  const name = String(p.firstName || '').trim(), title = i === 0 ? 'Du' : 'Begleitperson ' + i;
   return el('div', { class: 'card person' },
-    el('div', { class: 'person-h' }, el('h2', { class: 'section-title', text: i === 0 ? 'Du' : 'Begleitperson ' + i }),
-      i > 0 ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Entfernen', onclick: () => { form.persons.splice(i, 1); rerender(); } }) : null),
+    el('div', { class: 'person-h' }, el('h2', { class: 'section-title' }, title, i > 0 && name ? el('span', { class: 'pn' }, ' – ' + name) : null),
+      i > 0 ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'data-step': 1, text: 'Entfernen', onclick: () => { form.persons.splice(i, 1); rerender(); } }) : null),
+    el('div', { class: 'pstep', 'data-step': 1 },
     el('div', { class: 'cols' },
       field('Vorname', inp(() => p.firstName, v => { p.firstName = v; }, { max: 40, ac: i ? 'off' : 'given-name', k: 'first' })),
       field('Nachname', inp(() => p.lastName, v => { p.lastName = v; }, { max: 40, ac: i ? 'off' : 'family-name', k: 'last' }))),
@@ -417,6 +467,8 @@ function personEl(p, i) {
         : field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen' }), 'Auf der Pinnwand stehst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), der Nickname in Klammern dahinter.', 'optional'),
       i > 0 ? field('E-Mail', inp(() => p.email, v => { p.email = v.trim(); }, { type: 'email', max: 254, mode: 'email' }), null, 'optional') : null),
     usernameField(p, i),
+    F.minors ? minorEl(p, i, rerender) : null),
+    el('div', { class: 'pstep', 'data-step': 2 },
     both ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Wie kommst du?' }),
       el('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Wie kommst du?' + (i ? ' – ' + (p.firstName || 'Person ' + (i + 1)) : '') }, [['night', 'Mit Übernachtung'], ['day', 'Als Tagesgast']].map(([v, t]) =>
         el('label', null, el('input', { type: 'radio', name: 'stay' + i, value: v, checked: p.stay === v, onchange: () => { p.stay = v; p.days = null; rerender(); } }), t)))) : null,
@@ -433,7 +485,8 @@ function personEl(p, i) {
         t.available ? null : el('small', { class: 'full', text: 'ausgebucht – Warteliste' })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer.' }),
       F.roommateWish === false ? null : field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'optional')) : null,
     p.stay === 'night' ? roomFacts(p, i) : null,
-    tariffEl(p, i),
+    tariffEl(p, i)),
+    el('div', { class: 'pstep', 'data-step': 3 },
     r === 'none' ? null : el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Verpflegung' }),
       r === 'required' ? el('p', { class: 'help', text: p.stay === 'night' ? 'Verpflegung ist bei der Übernachtung dabei.' : 'Für Tagesgäste ist Verpflegung dabei.' })
         : el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Mit Verpflegung' }), el('small', { text: 'Mahlzeiten an den gewählten Tagen' })),
@@ -443,8 +496,7 @@ function personEl(p, i) {
         el('label', null, el('input', { type: 'radio', name: 'diet' + i, value: v, checked: p.diet === v, onchange: () => { p.diet = v; } }), t)))) : null,
     r !== 'none' ? field('Allergien, Unverträglichkeiten', inp(() => p.allergies, v => { p.allergies = v; }, { multi: true, max: 300 }),
       'Mit dieser Angabe willigst du ein, dass Orga und Küche sie nur für dein Essen nutzen. Du kannst sie jederzeit hier löschen.', 'freiwillig') : null,
-    mealQuestionsEl(p, i, rerender),
-    F.minors ? minorEl(p, i, rerender) : null);
+    mealQuestionsEl(p, i, rerender)));
 }
 /** Selbstversorger: Art der Mahlzeit (kochen/bestellen/selbst) und Hinweis laut Essensplan. */
 const cookMode = sl => !F.cooking || !['fruehstueck', 'mittag', 'abend'].includes(sl.meal) ? null : ((F.cooking.modes || {})[sl.day] || {})[sl.meal] || 'kochen';
@@ -536,11 +588,21 @@ function costEl() {
   return [el('h2', { class: 'section-title', text: 'Kosten' }), el('div', { class: 'cost' }, rows, el('div', { class: 'cost-row sum' }, el('span', { text: open ? 'Grundpreis – Tarif noch wählen' : 'Gesamt' }), el('span', { text: euro(total) }))),
     el('p', { class: 'help', text: open ? 'Den Endbetrag zeigen wir, sobald für jede Person ein Tarif gewählt ist (auch „Normalpreis“).' : 'Zahlungsinfo und Verwendungszweck bekommst du mit der Bestätigung.' })];
 }
-function refreshCost() { const c = $('cost'); if (c) c.replaceChildren(...costEl()); }
+/** Kurzfassung für die Leiste unten: „Gesamt 85,00 €“ (oder was noch fehlt) */
+function costSum() {
+  if (!payOn()) return null;
+  if (invite && invite.helper) return el('b', { text: 'Kostenlos' });
+  const all = form.persons.map(personCost), sum = all.flat().reduce((a, l) => a + l[1], 0);
+  if (stepMax === 1) return null; // vor dem Schritt „Aufenthalt“ steht noch kein Preis fest
+  const noDays = form.persons.find(p => !(p.days || daysFor(p.stay)).length);
+  const note = noDays ? (noDays.stay === 'night' ? 'Nächte noch wählen' : 'Tage noch wählen') : all.some(x => !x.length) ? 'Zimmer noch wählen' : (F.tariffs || []).length && form.persons.some(p => p.tariffId == null) ? 'Tarif noch wählen' : '';
+  return [el('span', { text: 'Gesamt' }), ' ', el('b', { text: sum || !note ? euro(sum) : '–' }), note ? el('small', { text: note }) : null];
+}
+function refreshCost() { const c = $('cost'), b = $('cost-sum'); if (c) c.replaceChildren(...costEl()); if (b) b.replaceChildren(...[costSum()].flat().filter(Boolean)); }
 
 /* ---------- Link neu schicken ---------- */
 function linkCard() {
-  const box = el('details', { class: 'card more' }, el('summary', { text: 'Schon angemeldet? Link zu deiner Anmeldung neu schicken' }));
+  const box = el('details', { class: 'card more reg-only1' }, el('summary', { text: 'Schon angemeldet? Link zu deiner Anmeldung neu schicken' }));
   const mail = el('input', { type: 'email', autocomplete: 'email', inputmode: 'email', placeholder: 'deine@e-mail.de', 'aria-label': 'E-Mail-Adresse' });
   const msg = el('p', { class: 'help' });
   box.append(el('div', { class: 'linkbox', style: 'margin-top:10px' }, mail, el('button', { class: 'btn btn-soft', type: 'button', text: 'Link schicken', onclick: async () => {
@@ -606,6 +668,7 @@ function costCard(m) {
 /** Zahlungsinfo der Orga (mit Auszeichnung) und darunter der Verwendungszweck dieser Anmeldung. */
 const payText = m => el('div', { class: 'pay' }, m.paymentText ? renderRich(m.paymentText, 'info') : null, el('p', { text: 'Verwendungszweck: ' + m.ref }));
 function showMine(o = {}) {
+  $('main').classList.remove('reg-deep');
   const m = mine, [stTxt, stIc] = STATUS[m.status] || [m.status, ''];
   const link = location.origin + '/c/' + SLUG + '/anmeldung#t=' + token();
   const linkIn = el('input', { type: 'text', readonly: true, value: link, 'aria-label': 'Persönlicher Link' });

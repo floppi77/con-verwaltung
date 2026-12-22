@@ -112,12 +112,12 @@ export function placeholderPicker(o) {
     for (const e of ['click', 'keyup', 'input']) t.field.addEventListener(e, () => { if (st.key && st.target === t.key) draw(); });
   }
   const available = vars.filter(v => !v.paymentOnly || payment);
-  const chips = available.map(v => el('button', { class: 'btn btn-sm', type: 'button', translate: 'no', title: tip(v), style: v.empty ? 'opacity:.55' : null, 'data-key': v.key,
+  const chips = available.map(v => el('button', { class: 'btn btn-sm', type: 'button', translate: 'no', title: tip(v), 'data-key': v.key, 'data-empty': v.empty ? '1' : null,
     onclick: () => { if (lsGet(DIRECT)) { insertAt(target(v), tokenOf(v)); return; } st.key = st.key === v.key ? '' : v.key; draw(); } }, tokenOf(v)));
   const direct = el('label', { class: 'ph-direct' }, el('input', { type: 'checkbox', checked: lsGet(DIRECT) ? true : null,
     onchange: e => { lsSet(DIRECT, e.target.checked ? '1' : ''); if (e.target.checked) st.key = ''; draw(); } }), T(' Beim Antippen direkt einfügen (ohne Vorschau)'));
   function draw() {
-    for (const c of chips) { const on = c.dataset.key === st.key; c.className = 'btn btn-sm ' + (on ? 'btn-soft' : 'btn-ghost'); c.setAttribute('aria-pressed', String(on)); }
+    for (const c of chips) { const on = c.dataset.key === st.key; c.className = 'btn btn-sm ' + (on ? 'btn-soft' : 'btn-ghost') + (c.dataset.empty ? ' ph-empty' : ''); c.setAttribute('aria-pressed', String(on)); }
     const v = available.find(x => x.key === st.key);
     panel.hidden = !v; if (!v) { panel.replaceChildren(); return; }
     const t = target(v), token = tokenOf(v);

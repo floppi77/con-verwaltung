@@ -120,7 +120,6 @@ export async function rechnungSaveIssuer(req: Request, env: Env, con: ConRow) {
   if (!next.address.trim()) throw new ApiError(400, 'Bitte die Anschrift des Ausstellers eintragen.');
   if (!/^[A-Za-z0-9\-_/{}ÄÖÜäöü]{0,20}$/.test(next.numberPrefix)) throw new ApiError(400, 'Die Vorsilbe der Rechnungsnummer darf nur Buchstaben, Ziffern, - _ / und {JJJJ} enthalten (höchstens 20 Zeichen).');
   await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(ISSUER_KEY, JSON.stringify(next)).run();
-  note(env, 'Rechnungsaussteller geändert');
   return json({ ok: true, issuer: next, ready: issuerReady(next) });
 }
 
@@ -129,16 +128,13 @@ export async function rechnungSaveCfg(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req);
   const variant = VARIANTS.includes(b.variant as Variant) ? b.variant as Variant : 'de';
   const rate = b.taxMode === 'rate' ? optionalRate(b.taxRate) : undefined;
-  if (b.taxMode === 'rate' && !rate) throw new ApiError(400, 'Bitte einen Steuersatz zwischen 0 und 100 % eintragen.');
+  if (b.taxMode === 'rate' && rate === undefined) throw new ApiError(400, 'Bitte einen Steuersatz zwischen 0 und 100 % eintragen.');
   const dueDays = Number(b.dueDays ?? 14);
   if (!Number.isInteger(dueDays) || dueDays < 0 || dueDays > 365) throw new ApiError(400, 'Die Zahlungsfrist liegt zwischen 0 und 365 Tagen.');
   const next: InvoiceCfg = { ...taxOptions(b), variant, taxMode: b.taxMode === 'rate' ? 'rate' : 'none', taxRate: b.taxMode === 'rate' ? rate! : DEFAULT_CFG.taxRate, taxNote: multiline(b.taxNote, 400), dueDays,
     intro: multiline(b.intro, 600), outro: multiline(b.outro, 600), auto: b.auto === 'confirm' || b.auto === 'paid' ? b.auto : 'off' };
-  let s: Record<string, unknown> = {};
-  try { s = JSON.parse(con.settings || '{}'); } catch { /* leer */ }
-  s.rechnung = next;
-  await env.DB.prepare('UPDATE cons SET settings = ?, rev = rev + 1 WHERE id = ?').bind(JSON.stringify(s), con.id).run();
-  note(env, 'Rechnungs-Einstellungen geändert');
+  // nur diesen Teil schreiben: gleichzeitig gespeicherte andere Einstellungen der Con bleiben
+  await env.DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.rechnung', json(?)), rev = rev + 1 WHERE id = ?").bind(JSON.stringify(next), con.id).run();
   return json({ ok: true, cfg: next });
 }
 
@@ -164,7 +160,13 @@ async function insertInvoice(env: Env, con: ConRow, o: { registrationId: string 
   const id = crypto.randomUUID(), now = Date.now(), year = Number(o.snap.issueDate.slice(0, 4));
   const prefix = o.prefix.replace(/\{(JJJJ|YYYY)\}/g, String(year));
   const stmts = [
-    env.DB.prepare('INSERT INTO invoice_counters (year, last) VALUES (?1, 1) ON CONFLICT(year) DO UPDATE SET last = last + 1').bind(year),
+    // Weitergezählt wird ab dem höchsten Stand aus Zähler des Jahres und vorhandenen Nummern mit dieser Vorsilbe. Ohne {JJJJ}
+    // („RE-“, „RE-2026-“) beginnt die Zählung im neuen Jahr nicht von vorn – sonst wäre RE-0001 schon vergeben.
+    env.DB.prepare(`INSERT INTO invoice_counters (year, last) VALUES (?1, 1 + MAX(
+        COALESCE((SELECT last FROM invoice_counters WHERE year = ?1), 0),
+        COALESCE((SELECT MAX(seq) FROM invoices WHERE number >= ?2 AND number < ?2 || ':' AND number = ?2 || printf('%04d', seq)), 0),
+        CASE WHEN ?3 THEN COALESCE((SELECT MAX(last) FROM invoice_counters), 0) ELSE 0 END))
+      ON CONFLICT(year) DO UPDATE SET last = excluded.last`).bind(year, prefix, prefix === o.prefix ? 1 : 0),
     // die Nummer kommt aus dem Zähler derselben Abfolge (ein Schritt, alles oder nichts): fortlaufend, ohne Lücken, nie doppelt (Eindeutigkeit zusätzlich per Index);
     // sie wird gleich in den Schnappschuss geschrieben
     env.DB.prepare(`INSERT INTO invoices (id, con_id, con_name, registration_id, number, year, seq, kind, cancels_id, variant, issued_ms, total, recipient, data, created_ms, advance_for)
@@ -173,7 +175,14 @@ async function insertInvoice(env: Env, con: ConRow, o: { registrationId: string 
   ];
   if (o.cancels) stmts.push(env.DB.prepare('UPDATE invoices SET cancelled_by = ? WHERE id = ? AND cancelled_by IS NULL').bind(id, o.cancels.id));
   try { await env.DB.batch(stmts); }
-  catch (e) { if (String(e).includes('advance conflict')) throw new ApiError(409, 'Bitte zuerst die Schlussrechnung stornieren oder die Seite neu laden.'); if (String((e as Error).message).includes('UNIQUE')) throw new ApiError(409, 'Für diese Anmeldung gibt es schon eine gültige Rechnung (oder die Rechnungsnummer ist vergeben) – bitte neu laden.'); throw e; }
+  catch (e) {
+    const m = String((e as Error)?.message || e);
+    if (m.includes('advance conflict')) throw new ApiError(409, 'Bitte zuerst die Schlussrechnung stornieren oder die Seite neu laden.');
+    if (m.includes('already cancelled')) throw new ApiError(409, 'Diese Rechnung ist schon storniert.');
+    if (m.includes('invoices.number')) throw new ApiError(409, 'Die Rechnungsnummer ist schon vergeben – bitte noch einmal versuchen.');
+    if (m.includes('UNIQUE')) throw new ApiError(409, 'Für diese Anmeldung gibt es schon eine gültige Rechnung – bitte neu laden.');
+    throw e;
+  }
   const row = await env.DB.prepare('SELECT number FROM invoices WHERE id = ?').bind(id).first<{ number: string }>();
   return { id, number: row!.number };
 }

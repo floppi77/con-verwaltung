@@ -175,7 +175,7 @@ def build():
              '<b>privacy notice</b>: under Texts <b>“Insert privacy template”</b> and fill in the remaining passages in [square brackets] – the app fills in much from your settings; only a suggestion, not legal advice (explanations: ' + link(REPO + '/blob/main/docs/Privacy-Template.md', 'docs/Privacy-Template.md')
              + '); the app fills in the name and period of the con itself. Then switch on <b>“Registration is open”</b> – the <b>pre-check</b> first shows what is still missing – and send out the address <b>…/c/&lt;short name&gt;/anmeldung</b>. '
              'Whoever registers only gets a <b>confirmation of receipt</b>. Under <b>Participants › Registrations</b> you tick who can come (<b>acceptance</b> with '
-             'payment request) and who goes on the <b>waiting list</b> – texts can be saved as snippets. When you mark a registration as <b>paid</b>, '
+             'payment request) and who goes on the <b>waiting list</b> – texts can be saved as snippets. If something changes by agreement (e.g. one night less), an admin adjusts the registration with <b>“Edit”</b> and sends the notice. When you mark a registration as <b>paid</b>, '
              'the payment confirmation with <b>board access</b> comes automatically (also valid for future cons).')
     y = step(y, 9, 'Spread the word',
              'Under <b>Board › Notice &amp; organiser notes</b> open the <b>notice</b> with a QR code to the board and the <b>organiser notes</b> for helpers '

@@ -95,6 +95,8 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     maxDayGuests: s.maxDayGuests, roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
     tariffs: (s.tariffs || []).map(t => ({ id: t.id, label: t.label, effect: tariffEffect(t) })),
     mealQuestions: await signupPolls(env, con, false),
+    // Was diese Con anbietet – für „Anmeldung bearbeiten“
+    booking: { overnight: s.overnight !== false, dayGuests: !!s.dayGuests, nightMeals: mealRule(s, 'night'), dayMeals: mealRule(s, 'day'), veg: !!s.meals.veg, vegan: !!s.meals.vegan },
     lodgingTypes: d.types.map(t => ({ id: t.id, name: t.name, short: t.short, beds: t.beds, booked: booked.get(t.id) || 0,
       rooms: d.rooms.filter(x => x.type_id === t.id).map(x => ({ id: x.id, label: x.label, used: used.get(x.id) || 0, beds: x.beds, maxBeds: x.max_beds })) })),
     summary: {

@@ -1,5 +1,6 @@
 // Modul „Protokoll“ (Verwaltung einer Con › Admin › Protokoll und Einstellungen der Con-Verwaltung, nur Admins): wer hat wann was geändert – Admins, Orga-Links, System.
 // Server: src/protokoll.ts. Neueste zuerst, Filter nach Con, Bereich und Person, Suche, „Ältere laden“, Aufbewahrung.
+import { ico } from './symbole.js';
 import { T, tf } from './verwaltung-i18n.js';
 export function protokollSection(k) {
   const { el, rootApi, toast, help, SLUG } = k;
@@ -34,7 +35,7 @@ export function protokollSection(k) {
   function entry(x) {
     return el('div', { class: 'log-e' },
       el('div', { class: 'log-h' },
-        el('span', { class: 'log-ic', 'aria-hidden': 'true', text: ICON[x.actorKind] || '•' }),
+        el('span', { class: 'log-ic' }, ico(ICON[x.actorKind] || '•')),
         el('div', { class: 'log-main' },
           el('b', { text: x.action }),
           el('small', { text: [when(x.ms), x.actor, x.area, filter.scope === 'con' ? '' : x.conName || (x.conId ? '' : T('Instanz'))].filter(Boolean).join(' · ') }))),
@@ -45,17 +46,18 @@ export function protokollSection(k) {
     if (!st && !err) { load(); return el('p', { class: 'help', text: T('Lädt …') }); }
     if (err && !st) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('div', null, el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { err = ''; load(); } }, T('Neu laden'))));
     const set = (key, v) => { filter[key] = v; st = { ...st, entries: [] }; load(); };
+    const name = x => (st.names && st.names[x]) || x;
     const q = el('input', { type: 'search', placeholder: T('Suchen (z. B. Anmeldung, Name, Einstellung)'), value: filter.q, 'aria-label': T('Protokoll durchsuchen'),
       oninput: e => { filter.q = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(() => load(), 350); } });
     const scopes = [...(SLUG ? [['con', T('Diese Con')]] : []), ['all', T('Alles (alle Cons und Instanz)')], ['_instanz', T('Nur Instanz (Admins, Mail, Cons anlegen)')],
       ...st.cons.filter(c => c.id).map(c => [c.id, tf('Con: {*}', c.name)])];
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
-        help(T('Hier steht, wer wann was geändert hat: Admins (👤), Orga-Links (🔗) und das System (⚙️, z. B. zeitgesteuerte Mails). Passwörter, Codes und Zugangsdaten stehen nie drin. Nur Admins sehen das Protokoll.')),
+        help(T('Hier steht, wer wann was geändert hat: Admins, Orga-Links und das System (z. B. zeitgesteuerte Mails). Passwörter, Codes und Zugangsdaten stehen nie drin. Nur Admins sehen das Protokoll.')),
         el('div', { class: 'log-f' },
           select(T('Welche Con'), filter.scope, scopes, v => set('scope', v)),
-          select(T('Bereich'), filter.area, [['', T('Alle Bereiche')], ...st.areas.map(a => [a, a])], v => set('area', v)),
-          select(T('Wer'), filter.actor, [['', T('Alle Personen')], ...st.actors.map(a => [a, a])], v => set('actor', v))),
+          select(T('Bereich'), filter.area, [['', T('Alle Bereiche')], ...st.areas.map(a => [a, name(a)])], v => set('area', v)),
+          select(T('Wer'), filter.actor, [['', T('Alle Personen')], ...st.actors.map(a => [a, name(a)])], v => set('actor', v))),
         q),
       el('div', { class: 'card vw-sec log-list' },
         st.entries.length ? st.entries.map(entry) : help(loading ? T('Lädt …') : T('Keine Einträge') + (filter.q || filter.area || filter.actor ? T(' für diese Auswahl.') : '.')),

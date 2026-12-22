@@ -2,6 +2,7 @@
 // Einstellungen, die geändert wurden – mit „Wiederherstellen“. Server: src/module/protokoll/historie.ts.
 // Filter nach Person und Zeitraum erst ab vielen Einträgen; „neu“ = seit dem letzten Besuch (je Con im Browser gemerkt);
 // nach „Wiederherstellen“ ein Hinweis mit „Rückgängig“ (stellt den neuen Eintrag wieder her).
+import { ico } from './symbole.js';
 import { T, tf } from './verwaltung-i18n.js';
 const FILTER_FROM = 8;
 export function historieSection(k) {
@@ -63,7 +64,7 @@ export function historieSection(k) {
     const isNew = seenBefore !== null && x.id > seenBefore;
     return el('div', { class: 'log-e' + (isNew ? ' log-new' : '') },
       el('div', { class: 'log-h' },
-        el('span', { class: 'log-ic', 'aria-hidden': 'true', text: ICON[x.actorKind] || '•' }),
+        el('span', { class: 'log-ic' }, ico(ICON[x.actorKind] || '•')),
         el('div', { class: 'log-main' },
           isNew ? el('span', { class: 'badge', text: T('neu') }) : null,
           el('b', { translate: 'no', text: x.action }), // kommt schon übersetzt vom Server

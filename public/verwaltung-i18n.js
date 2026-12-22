@@ -13,6 +13,8 @@ export const pluralT = (n, one, many) => {
   if (/^\p{Lu}/u.test(w) && /^\p{Lu}\p{Ll}/u.test(x) && window.CV?.lang === 'en') x = x.charAt(0).toLowerCase() + x.slice(1);
   return n + ' ' + x;
 };
+/** Schon übersetztes Wort mitten im Satz: englisch klein („waiting list since …“), deutsch bleibt das Hauptwort groß. */
+export const midT = x => (window.CV?.lang === 'en' ? x.charAt(0).toLowerCase() + x.slice(1) : x);
 /** Uhrzeiten im Text in 12-Stunden-Schreibweise, wenn so eingestellt (nur Anzeige). */
 export const clk = s => (window.CV && window.CV.clock ? window.CV.clock(s) : s);
 const escHtml = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

@@ -15,13 +15,17 @@
 <body>
   <div class="vw" id="vw">
     <header class="vw-top">
+      <a class="vw-up" id="vw-up" href="#" title="Alle Bereiche" aria-label="Alle Bereiche" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></a>
       <a class="vw-back" id="vw-home" href="#">
         <img class="vw-logo" id="con-logo" src="/icon.svg" alt="" width="40" height="40">
-        <span class="vw-title"><b id="con-name">Verwaltung</b><small>Verwaltung</small></span>
+        <span class="vw-title"><b id="con-name">Verwaltung</b><small id="vw-where">Verwaltung</small></span>
       </a>
-      <a class="btn btn-ghost btn-sm vw-all" href="/" title="Übersicht aller Cons">‹ Alle Cons</a>
-      <a class="btn btn-ghost btn-sm" id="to-board" href="#">Zur Pinnwand</a>
-      <span data-lang-switch="btn btn-ghost btn-sm"></span>
+      <a class="btn btn-ghost btn-sm vw-board" id="to-board" href="#">Zur Pinnwand</a>
+      <button class="btn btn-ghost btn-sm vw-menu-b" type="button" id="vw-menu" aria-expanded="false" aria-controls="vw-extra" title="Menü" aria-label="Menü"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+      <span class="vw-extra" id="vw-extra">
+        <a class="btn btn-ghost btn-sm vw-all" href="/" title="Übersicht aller Cons">‹ Alle Cons</a>
+        <span data-lang-switch="btn btn-ghost btn-sm"></span>
+      </span>
     </header>
     <div class="vw-body">
       <nav class="vw-nav" id="nav" aria-label="Bereiche"></nav>

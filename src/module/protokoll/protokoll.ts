@@ -8,6 +8,8 @@ import { loadRegSettings } from '../anmeldung/registration';
 import { modulesOf } from '../../modulkatalog';
 import { type Undo, type UndoKind, diffState, listHistory, readState, restoreHistory } from './historie';
 import { DEMO_USER, isDemo } from '../../demo/demo-basis';
+import { langOf } from '../../i18n/i18n';
+import { auditLines, auditText } from './englisch';
 
 /**
  * Modul „Protokoll“: Wer hat wann was geändert – Admins, Orga-Links und das System (zeitgesteuerte Mails, Archiv).
@@ -123,10 +125,15 @@ const CON_RULES: Rule[] = [
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/mail$/, area: 'Anmeldung', target: regTarget, action: c => 'Mail an ' + (c as any).t, detail: c => c.b.subject ? 'Betreff: ' + quote(c.b.subject) : '' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/auskunft\/senden$/, area: 'Anmeldung', target: regTarget, action: c => 'Datenauskunft (Art. 15 DSGVO) geschickt: ' + (c as any).t, detail: c => c.res?.to ? 'an ' + c.res.to : '' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/zugang$/, area: 'Anmeldung', target: regTarget, action: c => 'Pinnwand-Zugang geschickt: ' + (c as any).t },
+  { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/buchung$/, area: 'Anmeldung', target: regTarget, action: c => (c as any).t + ' bearbeitet' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})$/, area: 'Anmeldung', target: regTarget, action: c => (c as any).t + ' geändert', detail: c => regFields(c.b) },
   { re: /^orga\/anmeldung\/person\/([0-9a-f-]{36})\/zugang-zuruecksetzen$/, area: 'Anmeldung', target: regPersonTarget, action: c => 'Pinnwand-Zugang zurückgesetzt: ' + (c as any).t },
   { re: /^orga\/anmeldung\/person\/([0-9a-f-]{36})\/(zimmer|checkin|pinnwand|angaben|essen)$/, area: 'Anmeldung', target: regPersonTarget,
     action: c => (c as any).t + ': ' + ({ zimmer: 'Zimmer zugewiesen', checkin: 'Ankunft', pinnwand: 'Pinnwand verknüpft', angaben: 'Angaben geändert', essen: 'Essen geändert' } as Record<string, string>)[c.m[2]] },
+  // Rechnungen (Einzelheiten mit Nummer kommen aus rechnung.ts)
+  { re: /^orga\/rechnungen\/(aussteller|einstellungen)$/, area: 'Rechnungen', action: c => c.m[1] === 'aussteller' ? 'Rechnungsaussteller geändert' : 'Rechnungs-Einstellungen geändert' },
+  { re: /^orga\/rechnungen\/erstellen$/, area: 'Rechnungen', action: 'Rechnung erstellt' },
+  { re: /^orga\/rechnungen\/[0-9a-f-]{36}\/(stornieren|senden)$/, area: 'Rechnungen', action: c => c.m[1] === 'senden' ? 'Rechnung per Mail verschickt' : 'Rechnung storniert' },
   { re: /^orga\/anmeldung\/zimmer-zuweisen$/, area: 'Übernachtung & Zimmer', action: 'Zimmer zugeordnet (Zimmerplan)' },
   { re: /^orga\/anmeldung\/(zimmerarten|zimmer)\/([0-9a-f-]{36})\/delete$/, area: 'Übernachtung & Zimmer', action: c => (c.m[1] === 'zimmer' ? 'Zimmer' : 'Zimmerart') + ' gelöscht' },
   { re: /^orga\/anmeldung\/(zimmerarten|zimmer)(\/[0-9a-f-]{36})?$/, area: 'Übernachtung & Zimmer', action: c => (c.m[1] === 'zimmer' ? 'Zimmer' : 'Zimmerart') + (c.m[2] ? ' geändert' : ' angelegt') + (c.b.name ? ': ' + quote(c.b.name) : '') },
@@ -269,6 +276,7 @@ const keepDays = async (env: Env) => {
 const PAGE = 100;
 async function list(req: Request, env: Env, url: URL) {
   await requireAdmin(req, env);
+  const lang = await langOf(req, env);
   const p = url.searchParams, where: string[] = [], vals: unknown[] = [];
   // Demo-Besucher sehen nicht, was die echten Admins getan haben (sonst stünden deren Namen da)
   const visitor = isDemo(env) && (await actorOf(req, env))?.name === DEMO_USER;
@@ -292,8 +300,11 @@ async function list(req: Request, env: Env, url: URL) {
     env.DB.prepare("SELECT con_id, MAX(con_name) AS name FROM audit_log WHERE con_id IS NOT NULL GROUP BY con_id ORDER BY MAX(ms) DESC").all<{ con_id: string; name: string }>(),
   ]);
   return json({
-    entries: rows.slice(0, PAGE).map(r => ({ id: r.id, ms: r.ms, actorKind: r.actor_kind, actor: r.actor, conId: r.con_id, conName: r.con_name, area: r.area, action: r.action, detail: r.detail })),
+    entries: rows.slice(0, PAGE).map(r => ({ id: r.id, ms: r.ms, actorKind: r.actor_kind, actor: r.actor_kind === 'admin' ? r.actor : auditText(r.actor, lang), conId: r.con_id, conName: r.con_name,
+      area: auditText(r.area, lang), action: auditText(r.action, lang), detail: auditLines(r.detail || '', lang) })),
+    // Filter: gesucht wird nach dem gespeicherten (deutschen) Wert, angezeigt die Übersetzung
     more: rows.length > PAGE, areas: areas.results.map(x => x.area), actors: actors.results.map(x => x.actor),
+    names: Object.fromEntries([...areas.results.map(x => x.area), ...actors.results.map(x => x.actor).filter(a => /^(Orga-Link|System)/.test(a))].map(x => [x, auditText(x, lang)])),
     cons: cons.results.map(x => ({ id: x.con_id, name: x.name })), keepDays: await keepDays(env), keepOptions: KEEP_DAYS,
   });
 }

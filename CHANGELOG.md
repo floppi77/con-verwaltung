@@ -2,6 +2,40 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.78.0 – Dezember 2026
+
+**Neu: Anmeldungen bearbeiten (nur Admins)**
+
+- In jeder Anmeldung ändern Admins über „Bearbeiten“ Nächte oder Tage, Zimmerart, Essen, Namen und E-Mail und nehmen Personen dazu oder heraus. Der neue Betrag steht schon vor dem Speichern da, ein von Hand festgelegter bleibt.
+- „Speichern und Hinweis schreiben“ legt eine fertige Mail mit „vorher → jetzt“ bereit. Sie geht erst nach dem Prüfen raus. Ohne Mailversand lässt sich der Text kopieren.
+- Hinweise gibt es bei zu wenig Platz, bei einer schon ausgestellten Rechnung, bei zu viel gezahltem Betrag und wenn ein Zimmer verloren geht. Jede Änderung steht im Protokoll.
+
+**Rechnungen**
+
+- Die Vorsilbe der Rechnungsnummer ohne `{JJJJ}` blockiert im neuen Jahr keine Rechnungen mehr.
+- Eine Rechnung lässt sich auch bei gleichzeitigem Klick nur einmal stornieren (Migration 0058).
+- Ein Steuersatz von 0 % lässt sich speichern.
+- Rechnungen stehen jetzt im Protokoll.
+- Die Liste steht zuerst, am Handy als Karten. „Neue Rechnung“ öffnet das Formular, Einstellungen und Aussteller sind eingeklappt.
+
+**Für Besucher**
+
+- Pinnwand: Nächste Partie, Mitteilungen, Nachrichten und Warteliste stehen kompakt oben, der erste Tisch rückt am Handy deutlich nach oben. Am PC stehen Uhrzeiten nebeneinander, die Karten sind ruhiger.
+- Anmeldung in vier Schritten (Kontakt, Aufenthalt, Essen, Abschluss) mit mitlaufendem Preis. „Weiter“ meldet gleich, was fehlt. Gefragt wird dasselbe wie bisher.
+- Startseite: „Zur Pinnwand“ und „Anmelden“ als Knöpfe je Con, Zeitraum in Worten.
+
+**Für Orga und Admins**
+
+- Überblick: „Zu erledigen“ steht oben, jede Zeile führt direkt zu den betroffenen Anmeldungen.
+- Anmeldungen: Die Liste kommt zuerst, die Zahlen stehen kompakt darüber (alle über „Alle Zahlen“), alle Filter sind Knöpfe. Zusage und Warteliste öffnen sich in einem Fenster und stehen auch direkt in der Anmeldung.
+- Menü ohne Beschreibungszeilen, einheitliche Linien-Symbole. Am Handy passt der Kopf in eine Zeile; Module und Datenschutz sind aufklappbar.
+- Einstellungen der Con-Verwaltung: Seitenleiste mit den Gruppen „Auftritt & Teilnehmer“ und „System“.
+
+**Korrigiert**
+
+- Protokoll auf Englisch ohne deutsche Reste, ausreichende Kontraste in Hell und Dunkel (auch bei abgeblendeten Karten), keine abgeschnittenen Knöpfe und Felder auf schmalen Handys.
+- Hinweise erscheinen auch über geöffneten Fenstern.
+
 ## 0.77.3 – Dezember 2026
 
 - **Einstellungen der Con-Verwaltung:** Über den Überschriften der Bereiche (z. B. „Daten fürs Finanzamt“) steht nicht mehr „null“. Der Bereich „System“ war nicht betroffen.

@@ -21,7 +21,9 @@ import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, ver
 import { conInput, password, text } from './validate';
 import { attempt, checkLock, clearFails, clientIp, giveBack, recordFail } from './lock';
 import { handleConApi } from './conapi';
-import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, reauthAllLive, settingsOf, type ConRow } from './con';
+import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, range, reauthAllLive, settingsOf, type ConRow } from './con';
+import { inviteOnly, stateOf } from './module/anmeldung/signup';
+import { loadRegSettings } from './module/anmeldung/registration';
 import { pushKey } from './module/pinnwand/push';
 import { getMailCfg, mailBudget, mailCfg, saveMailCfg, sendMail, testMail } from './mail';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
@@ -581,7 +583,10 @@ const routes: Record<string, Handler> = {
     const { results } = await env.DB.prepare(
       `SELECT * FROM cons ${admin ? '' : "WHERE status = 'active'"} ORDER BY first_day DESC, name`).all<ConRow>();
     const months = admin ? await archiveDeleteMonths(env) : 0;
-    return json({ cons: results.map(c => ({ ...publicCon(c), ...(admin ? { place: settingsOf(c).place, archiveAtMs: archiveAtMs(c), deleteAtMs: deleteAtMs(c, months) } : {}) })),
+    // „Anmelden“ auf der Startseite nur, wenn die Anmeldung gerade offen ist und keine Einladung braucht
+    const signup = new Map(await Promise.all(results.filter(c => c.status === 'active' && modulesOf(c).anmeldung && range(c).endMs > Date.now()).map(async c => {
+      const s = await loadRegSettings(env, c), st = stateOf(s, c); return [c.id, st === 'open' && inviteOnly(s, c) ? 'invite' : st] as const; })));
+    return json({ cons: results.map(c => ({ ...publicCon(c), signup: signup.get(c.id) || null, ...(admin ? { place: settingsOf(c).place, archiveAtMs: archiveAtMs(c), deleteAtMs: deleteAtMs(c, months) } : {}) })),
       ...(admin ? { archiveDeleteMonths: months } : {}) });
   },
 
