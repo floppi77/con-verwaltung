@@ -13,7 +13,25 @@ it('Demo zurücksetzen: Tische mit Schwierigkeit und Regelerklärung, Suchende, 
   await demoReset(env as any);
   const con = await DB().prepare("SELECT id, settings FROM cons WHERE slug = 'demo'").first();
   const st = JSON.parse(con.settings);
-  expect(st.tableFields).toMatchObject({ spot: true, level: true, explains: true });
+  expect(st.tableFields).toMatchObject({ spot: true, level: true, explains: true, explainer: true });
+  // Essensplan mit Beginn und Ende
+  expect(st.mealTimeMode).toBe('span');
+  for (const t of Object.values(st.essen).flatMap(d => Object.values(d as Record<string, string>))) expect(t).toMatch(/^\d\d:\d\d–\d\d:\d\d$/);
+  // Regelerklärer: gesucht und schon gefunden
+  expect(await n('SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND explain_need = 1 AND explainer_id IS NULL AND start_ms > ?', con.id, Date.now())).toBeGreaterThan(1);
+  expect(await n('SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND explain_need = 1 AND explainer_id IS NOT NULL', con.id)).toBeGreaterThan(1);
+  // niemand erklärt an einem Tisch, an dem er selbst eröffnet hat; jede gefundene Person steht im Verlauf
+  expect(await n('SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND explainer_id = host_id', con.id)).toBe(0);
+  expect(await n("SELECT COUNT(*) AS n FROM activity WHERE con_id = ? AND action = 'erklaert'", con.id)).toBe(await n('SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND explainer_id IS NOT NULL', con.id));
+  // Werwölfe: der Ersteller leitet und hat keinen Platz, noch Plätze frei
+  const wolf = await DB().prepare("SELECT id, host_id, max_players FROM game_tables WHERE con_id = ? AND game = 'Werwölfe von Düsterwald'").bind(con.id).first();
+  expect(wolf.max_players).toBe(18);
+  expect(await n('SELECT COUNT(*) AS n FROM seats WHERE table_id = ? AND person_id = ?', wolf.id, wolf.host_id)).toBe(0);
+  const wolves = await n('SELECT COUNT(*) AS n FROM seats WHERE table_id = ?', wolf.id);
+  expect(wolves).toBeGreaterThanOrEqual(5);
+  expect(wolves).toBeLessThan(18);
+  // „Anmeldung bearbeiten“: vorbereiteter Fall mit Bemerkung und Orga-Notiz
+  expect(await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND status = 'confirmed' AND paid_ms IS NOT NULL AND note LIKE '%Tag früher%' AND orga_note LIKE '%Bearbeiten%'", con.id)).toBe(1);
   expect(Object.keys(st.mealPlan)).toHaveLength(4);
   expect(await n('SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND explains = 1', con.id)).toBeGreaterThan(2);
   expect(await n("SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND level != ''", con.id)).toBeGreaterThan(10);

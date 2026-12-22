@@ -2,6 +2,15 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.79.1 – Dezember 2026
+
+**Demo-Daten zeigen die neuen Funktionen**
+
+- Tische mit „Regelerklärer benötigt“ und „Regeln werden erklärt“. Der Demo-Admin erklärt an einem fremden Tisch, zu sehen auch in „Mein Plan“.
+- Eine Runde „Werwölfe von Düsterwald“ mit Spielleitung, Mahlzeiten mit Beginn und Ende.
+- Eine vorbereitete Anmeldung zum Ausprobieren von „Bearbeiten“ und „Speichern und Hinweis schreiben“.
+- Eine schon laufende Demo setzt sich nach dem Update beim nächsten Zeitplan-Lauf (höchstens 20 Minuten) selbst neu auf. Andere Instanzen betrifft diese Version nicht.
+
 ## 0.79.0 – Dezember 2026
 
 **Neu: Regelerklärer finden**
