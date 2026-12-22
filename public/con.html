@@ -640,6 +640,12 @@
     .pin-row small.ok{color:var(--brand-ink);font-weight:700}
     .pin-row small.miss{color:var(--live);font-weight:700}
     .pin-edit{grid-column:1/-1;display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px}
+    .pin-row{container-type:inline-size}
+    .pin-edit:has(input[type=email]){grid-template-columns:minmax(0,1fr) auto}
+    @container (max-width:390px){
+      .pin-edit:has(input[type=email]){grid-template-columns:minmax(0,1fr)}
+      .pin-edit:has(input[type=email]) .btn{justify-self:end;min-height:44px}
+    }
     .dlg-sec{display:grid;gap:10px}
     .dlg-sec h3{margin:0;font-size:14px;font-weight:800}
     .tipbox{background:var(--gold-soft);color:var(--text);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.45}
