@@ -4,6 +4,8 @@
 
 🇬🇧 **English version: [see below](#english)**
 
+[![Demo-Con: Pinnwand mit Spieltischen, freien Plätzen und Filtern](docs/live-demo.png)](https://con-verwaltung.bgcondemo.workers.dev/c/demo)
+
 > 📄 **Lizenz:** frei für private, Vereins-, Hobby- und gemeinnützige Nutzung ([PolyForm Noncommercial](LICENSE.md)). **Kommerzielle Nutzung nur mit Lizenz – [kommerzielle Lizenzen sind auf Anfrage verfügbar](#kommerzielle-lizenz): [con@jpfa.eu](mailto:con@jpfa.eu)**
 
 [![Prüfen](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml/badge.svg)](https://github.com/floppi77/con-verwaltung/actions/workflows/pruefen.yml)
@@ -181,6 +183,8 @@ Kurz: Kein „Open Source“ im strengen Sinn (die Definition verbietet Einschr�
 ## English
 
 **[Try the live demo](https://con-verwaltung.bgcondemo.workers.dev/c/demo)** – everything you enter is public. Please use fictional data only.
+
+[![Demo-Con board showing game tables, available seats and filters](docs/live-demo.png)](https://con-verwaltung.bgcondemo.workers.dev/c/demo)
 
 > 📄 **Licence:** free for private, club, hobby and non-profit use ([PolyForm Noncommercial](LICENSE.md)). **Commercial use needs a licence – [commercial licences are available on request](#commercial-licence): [con@jpfa.eu](mailto:con@jpfa.eu)**
 
