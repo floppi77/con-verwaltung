@@ -85,7 +85,7 @@ export function recipeLibrary(h) {
         el('b', { class: 'rl-title', translate: 'no', text: r.title }),
         el('span', { class: 'rl-meta' }, dietBadge(r.diet), meta(r.category, r.minutes ? tf('{*} Min.', r.minutes) : '')),
         chips(r.allergens, r.maybe, T('ohne Hauptallergene')),
-        r.builtin ? el('small', { class: 'rl-src', text: r.modified ? T('Vorlage, angepasst') : T('Vorlage') }) : el('small', { class: 'rl-src', text: T('eigenes Rezept') })))
+        r.builtin && !r.modified ? null : el('small', { class: 'rl-src', text: r.builtin ? T('Vorlage, angepasst') : T('eigenes Rezept') })))
         : [help(T('Nichts gefunden – Suche oder Filter ändern.'))]));
     }
     draw();

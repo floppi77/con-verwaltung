@@ -141,6 +141,8 @@ export interface PersonIn {
   gender: '' | 'm' | 'w' | 'd'; smoker: '' | 'nein' | 'ja';
   /** Helfer, ohne Kosten: setzt nur die Orga (oder die Helfer-Einladung), nie das Formular */
   helper?: boolean;
+  /** Beitrag aus der Zeit vor „Sensible Daten löschen“ (Cent) – ersetzt die Rechnung nach Preisen, weil der Tarif gelöscht ist */
+  kept?: number;
   /** gewählter Tarif (id aus den Einstellungen, '' = Normalpreis) */
   tariffId: string;
   /** Essensfrage bei der Anmeldung: Mahlzeit (slot id) → isst mit ja/nein */
@@ -292,7 +294,7 @@ const BUSY = 'Gerade melden sich sehr viele gleichzeitig an. Bitte noch einmal a
 /** Kosten je Person. Helfer zahlen nichts (keine Zeilen); `waived` = was sie sonst gezahlt hätten (nur Vergleichswert). */
 export const costOf = (s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) => {
   const sum = (x: { sum: number }[]) => x.reduce((a, l) => a + l.sum, 0);
-  const full = persons.map(p => personCost(s, types, p)), lines = full.map((l, i) => persons[i].helper ? [] : l);
+  const full = persons.map(p => p.kept != null ? [{ label: 'Beitrag laut Anmeldung', qty: 1, unit: p.kept, sum: p.kept }] : personCost(s, types, p)), lines = full.map((l, i) => persons[i].helper ? [] : l);
   return { lines, total: sum(lines.flat()), waived: sum(full.filter((_, i) => persons[i].helper).flat()) };
 };
 /** Sind alle Personen Helfer, ist die ganze Anmeldung kostenlos (registrations.helper). */
@@ -314,10 +316,10 @@ const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-
 
 export interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; billing?: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number; waived?: number;
   status_ms: number; paid_amount: number | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
-export interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; helper?: number; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; tariff_id?: string }
+export interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; helper?: number; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; tariff_id?: string; cost_kept?: number | null }
 export const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, usernameWish: r.username_wish || '', email: r.email, stay: r.stay,
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish,
-  minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], tariffId: r.tariff_id || '', mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {}, helper: !!r.helper });
+  minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], tariffId: r.tariff_id || '', mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {}, helper: !!r.helper, kept: r.cost_kept ?? undefined });
 
 async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: Lang = 'de') {
   const [s, types, rows] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, origin, reg.ref_no)), typesOf(env, con),
@@ -518,10 +520,10 @@ export async function usernameCheck(req: Request, env: Env, con: ConRow, url: UR
   return json({ ok: true, free: await usernameFree(env, u) });
 }
 export const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null; account_id?: string | null } = {}) =>
-  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, username_wish, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers, tariff_id, helper)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, username_wish, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers, tariff_id, helper, cost_kept)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(keep.id || crypto.randomUUID(), regId, con.id, i, p.firstName, p.lastName, p.nickname, p.usernameWish || '', p.email, p.stay, JSON.stringify(p.days), p.lodgingTypeId,
-      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null, p.minor ? 1 : 0, p.guardian, keep.account_id ?? null, p.gender, p.smoker, JSON.stringify(p.mealAnswers || {}), p.tariffId || '', p.helper ? 1 : 0);
+      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null, p.minor ? 1 : 0, p.guardian, keep.account_id ?? null, p.gender, p.smoker, JSON.stringify(p.mealAnswers || {}), p.tariffId || '', p.helper ? 1 : 0, p.kept ?? null);
 
 /* ---------- „Meine Anmeldung“ ---------- */
 export async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {

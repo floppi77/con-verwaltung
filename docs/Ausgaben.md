@@ -7,9 +7,16 @@
 1. Vor dem ersten Eintrag Währung und Aufbewahrung der Instanz prüfen. Die erste Ausgabe sperrt die Währung für alle Cons, auch nach Storno. Beim Speichern den **gesamten Belegbetrag** in dieser Währung eintragen. Zu jeder Ausgabe gehören Kategorie, Belegdatum, Empfänger und Belegnummer oder eigene eindeutige Referenz. Eine eigene Referenz ersetzt keine steuerlich erforderliche Rechnung.
 2. „Bezahlt am“ zunächst leer lassen, wenn noch Geld aussteht. Nach der Zahlung das tatsächliche Zahlungsdatum ergänzen. Für Teilzahlungen getrennte Positionen mit eigenen eindeutigen Referenzen anlegen, nicht zusätzlich den Gesamtbetrag buchen.
 3. Optional eine Kopie als PDF, JPEG oder PNG bis 1 MiB beifügen (nicht in der Demo). Fehlbuchungen mit Begründung stornieren und neu erfassen. Der ursprüngliche Eintrag bleibt sichtbar. Ein Storno ist keine tatsächliche Rücküberweisung.
-4. **Saldo = erfasste Anmeldezahlungen − Rückzahlungen − bezahlte Ausgaben.** Offene oder stornierte Ausgaben zählen nicht mit. Ohne Anmeldezahlungen ist der Saldo negativ in Höhe der bezahlten Ausgaben. Private Umlagen außerhalb der App sind nicht erfasst. Der Saldo ist weder Bankstand noch steuerlicher Gewinn.
+4. **Saldo = erfasste Anmeldezahlungen − Rückzahlungen − bezahlte Ausgaben.** Offene oder stornierte Ausgaben zählen nicht mit. Ohne Anmeldezahlungen ist der Saldo negativ in Höhe der bezahlten Ausgaben. Private Umlagen außerhalb der App sind nicht erfasst. Der Saldo ist weder Bankstand noch steuerlicher Gewinn. In der Verwaltung heißt er „Übrig“.
 
 **Helferbeispiel:** Der reguläre Teilnahmebeitrag von 20 € entfällt. Das ist zunächst ein Vergleichswert, kein Geldabfluss. Eine tatsächlich gezahlte Fahrtkostenerstattung von 7 € ist dagegen eine Ausgabe. Bei 55 € Einnahmen nach Rückzahlungen bleiben 48 €. Ist die Verpflegung bereits in der Gesamtrechnung der Unterkunft enthalten, sie nicht nochmals als Helferkosten buchen. Für eine Aufteilung nur die Teilbeträge mit gemeinsamer Stammnummer und unterschiedlichen Zusätzen erfassen. Die Summe muss dem Beleg entsprechen.
+
+## Gewinn und Verlust
+
+- **Je Con:** Unter **Admin › Ausgaben** die Karte **Gewinn- und Verlustrechnung** aufklappen. Sie stellt Teilnahmebeiträge (abzüglich Rückzahlungen) und bezahlte Ausgaben nach Kategorie gegenüber. Der Ausblick rechnet offene Beiträge und noch zu zahlende Ausgaben dazu.
+- **Alle Cons eines Jahres:** Unter **Startseite › Einstellungen › Gewinn & Verlust** das **Kalenderjahr** oder ein **Geschäftsjahr** mit eigenem Startdatum wählen und zwischen den Jahren blättern. **Zahlungsdatum** zählt jede Zahlung an dem Tag, an dem sie geflossen ist, auch Teilzahlungen einzeln. **Beginn der Con** ordnet alle Zahlungen einer Con dem Jahr zu, in dem sie beginnt. Die Tabelle „Je Con“ enthält auch gelöschte Cons, solange ihre Zahlungsunterlagen aufbewahrt werden.
+- **Drucken / als PDF sichern** geht in beiden Ansichten.
+- **Grenzen:** Alle Beträge sind brutto. Einnahmen außerhalb der App (z. B. Getränkekasse, Zuschüsse) fehlen. Die Übersicht ist keine Buchführung und keine Steuererklärung.
 
 ## Export, Zugriff und Löschen
 

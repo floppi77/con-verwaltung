@@ -176,7 +176,8 @@ it('Tarife/Ermäßigungen: frei benannt, je Person einer, Betrag mit Ermäßigun
   await call(C + 'orga/anmeldung/reg/' + reg.id, { amountOverride: 5000 }, T);
   const fixed = await call(C + 'orga/anmeldung/person/' + pid + '/angaben', { tariffId: '' }, T);
   expect(fixed.data).toMatchObject({ ok: true, fixed: true });
-  expect((await DB().prepare('SELECT amount, amount_override FROM registrations WHERE id = ?').bind(reg.id).first())).toMatchObject({ amount: 8500, amount_override: 5000 });
+  // … der berechnete Betrag darunter zieht mit (wie beim Helfer-Schalter): Nimmt die Orga den festen Betrag wieder weg, stimmt er
+  expect((await DB().prepare('SELECT amount, amount_override FROM registrations WHERE id = ?').bind(reg.id).first())).toMatchObject({ amount: 3000 + 2000 + 4000 + 1500, amount_override: 5000 });
   // CSV hat die Spalte, Datenlöschung leert den Tarif
   const csv = await (exports as any).default.fetch('https://example.com/api/' + C + 'orga/anmeldung/csv', { headers: { authorization: 'Bearer ' + admin } });
   const text = await csv.text();

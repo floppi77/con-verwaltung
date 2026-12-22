@@ -14,6 +14,7 @@ import { setTurbo, turboStatus } from './turbo';
 import { IMPRESSUM_MAX, impressumOf, impressumOff } from './impressum';
 import { contactAddress, saveContactAddress, sendContact } from './kontakt';
 import { paymentCsv, paymentDelete, paymentGroups } from './zahlungen';
+import { profitAndLoss } from './guv';
 import { financeExport, financeInvoicePdf, financeOverview, financeHold, financeRetention } from './finanzamt';
 import { expenseFile, deleteExpenseArchive } from './module/ausgaben/records';
 import EN from './i18n/en.json';
@@ -560,6 +561,8 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/zahlungen/csv': async (req, env) => { await requireAdmin(req, env); return paymentCsv(env, (await readBody(req)).conId); },
   'POST /api/admin/zahlungen/loeschen': async (req, env) => { await requireAdmin(req, env); return paymentDelete(env, await readBody(req)); },
   /* ---------- Daten fürs Finanzamt (auch von gelöschten Cons) ---------- */
+  /* ---------- Gewinn- und Verlustrechnung über alle Cons ---------- */
+  'GET /api/admin/guv': async (req, env, url) => { await requireAdmin(req, env); return profitAndLoss(env, url); },
   'GET /api/admin/finanzamt': async (req, env) => { await requireAdmin(req, env); return financeOverview(env); },
   'POST /api/admin/finanzamt/beleg': async (req, env) => {
     await requireAdmin(req, env);

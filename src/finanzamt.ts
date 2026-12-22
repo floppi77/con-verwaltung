@@ -9,6 +9,7 @@ import { categories, expenseRows, expenseTotals, LAST_CHANGE, type Expense } fro
 import type { Env } from './env';
 import { isDemo } from './demo/demo-basis';
 import { ApiError, json } from './http';
+import { modulesOf } from './modulkatalog';
 import { A4, Pdf, type Page, wrap } from './pdf';
 import { zonedParts } from './tz';
 import { type InvRow, cfgOf, archivedPdf, pdfName } from './module/rechnung/rechnung';
@@ -166,7 +167,8 @@ export async function collect(env: Env, conId: string): Promise<Report> {
   let issuer = { name: '', taxNo: '', vatId: '' };
   try { const i = JSON.parse(issuerRow?.value || '{}'); issuer = { name: i.name || '', taxNo: i.taxNo || '', vatId: i.vatId || '' }; } catch { /* leer */ }
   if (lastSnap) issuer = { name: lastSnap.issuer.name, taxNo: lastSnap.issuer.taxNo, vatId: lastSnap.issuer.vatId };
-  const open = con ? (await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(amount_override, amount) - COALESCE(paid_amount,0)), 0) AS s FROM registrations WHERE con_id = ? AND status = 'confirmed' AND helper = 0 AND (paid_ms IS NULL OR paid_amount < COALESCE(amount_override, amount)) AND COALESCE(amount_override, amount) > 0").bind(conId).first<{ n: number; s: number }>())! : { n: 0, s: 0 };
+  // „Preise & Zahlung“ aus: niemand schuldet etwas, auch wenn an alten Anmeldungen noch ein Betrag steht
+  const open = con && modulesOf(con).zahlung ? (await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(amount_override, amount) - COALESCE(paid_amount,0)), 0) AS s FROM registrations WHERE con_id = ? AND status = 'confirmed' AND helper = 0 AND (paid_ms IS NULL OR paid_amount < COALESCE(amount_override, amount)) AND COALESCE(amount_override, amount) > 0").bind(conId).first<{ n: number; s: number }>())! : { n: 0, s: 0 };
   const helperInfo = con ? await env.DB.prepare(`SELECT COALESCE(SUM(waived),0) AS waived,
     (SELECT COUNT(*) FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE g.con_id = ?1 AND g.status = 'confirmed' AND p.helper = 1) AS n
     FROM registrations WHERE con_id = ?1 AND status = 'confirmed'`).bind(conId).first<{ n: number; waived:number }>() : null;

@@ -213,7 +213,7 @@ def build():
         '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md, englisch Privacy-Template.md). '
         '<b>„Datenschutz-Vorlage einfügen“</b> setzt die Vorlage ins Feld; die offenen [Stellen] sind farbig hinterlegt, „Zur nächsten offenen Stelle“ springt hin. Danach alles in [eckigen Klammern] ausfüllen oder streichen; vieles (Abfragen, Tarife, Mail-Anbieter, Fristen) setzt die App über Platzhalter aus den Einstellungen ein. Die Vorlage ist nur ein Vorschlag, keine Rechtsberatung. '
         'Platzhalter wie <b>{Con}</b>, <b>{Startdatum}</b>, <b>{Enddatum}</b>, <b>{Preise}</b> oder <b>{Löschung Anmeldedaten}</b> setzt die App beim Anzeigen ein. So passen die Texte auch nach „Neue Con aus Vorlage“. '
-        'Antippen eines Platzhalters zeigt, was eingesetzt wird, in welches Feld und an welche Stelle; <b>„übernehmen“</b> fügt ihn ein (oder „direkt einfügen“ ankreuzen), und <b>„Vorschau“</b> zeigt die Texte so, wie Teilnehmende sie sehen.',
+        'Zu sehen sind zuerst die häufigsten, <b>„Alle …“</b> zeigt den Rest. Antippen zeigt, was eingesetzt wird, in welches Feld und an welche Stelle; <b>„übernehmen“</b> fügt ihn ein (oder „direkt einfügen“ ankreuzen), und <b>„Vorschau“</b> zeigt die Texte so, wie Teilnehmende sie sehen.',
         '<b>„Wer darf sich anmelden?“</b>: <b>Alle</b> (wer die Adresse kennt), <b>Nur mit Einladung</b> oder <b>Erst Einladung, dann alle</b> – ab „Für alle offen ab“ '
         'öffnet sich die Anmeldung von selbst für die restlichen Plätze; vorher bekommen Eingeladene ohne Anmeldung eine <b>Erinnerung</b> (eine oder mehrere: 1 Woche, 3 Tage, 2 Tage, 1 Tag). Ohne Einladungslink sieht man nur einen Hinweis (mit „Einladung verloren?“); '
         'eine Einladung gilt für eine Anmeldung. Die Orga kann immer selbst eintragen.',
@@ -248,18 +248,18 @@ def build():
     y = sub(y, 'Kurz vor der Con')
     y = bullets(y, [
         '<b>Zimmerplan</b>: <b>„Vorschlag machen“</b> ordnet alle ohne Zimmer automatisch zu – gemeinsame Anmeldungen und Wunsch-Zimmerpartner zusammen, alle anderen nach Geschlecht (nie gemischt), möglichst auch nach Rauchen. '
-        'Vorschlag ansehen, einzelne Zimmer ändern, dann <b>„Vorschlag übernehmen“</b>; erst dann wird gespeichert. Von Hand geht es weiterhin. <b>Küche</b>: Zahlen je Mahlzeit, darüber Allergien, vegan und vegetarisch mit Namen – <b>„Drucken“</b> für die Küche.',
-        '<b>Export &amp; Druck</b>: Teilnehmerliste (mit Kästchen für Ankunft und Schlüssel), Namensschilder (Name und/oder Nickname, wahlweise groß), CSV für Excel. In <b>Anmeldungen</b> und <b>Ankunft</b> filtern die Zahlen oben die Liste per Klick (z. B. Übernachtung, Allergie, „Fehlen noch“).',
+        'Vorschlag ansehen, einzelne Zimmer ändern, dann <b>„Vorschlag übernehmen“</b>; erst dann wird gespeichert. Von Hand geht es weiterhin. <b>Küche</b>: Zahlen je Mahlzeit, darüber Allergien (groß vorn), vegan und vegetarisch mit Namen – <b>„Drucken“</b> für die Küche.',
+        '<b>Export &amp; Druck</b>: Teilnehmerliste (mit Kästchen für Ankunft und Schlüssel), Namensschilder (Name und/oder Nickname, wahlweise groß), CSV für Excel. In <b>Anmeldungen</b> und <b>Ankunft</b> filtern die Zahlen oben die Liste per Klick (z. B. Übernachtung, Allergie). In langen Listen stehen seltenere Knöpfe hinter <b>„Mehr“</b>.',
         '<b>Aushang &amp; Orga-Hinweise</b> drucken: Aushang mit QR-Code zur Pinnwand fürs Haus (immer eine Seite, zeigt nur, was die Con nutzt), Orga-Hinweise für Helfer (auf Wunsch mit QR-Code eines Orga-Links).',
         '<b>Orga-Links</b> (Admin) für Helfer erstellen – mit Bezeichnung, z. B. „Anna“; später mit „Link anzeigen“ wieder abrufbar. Wer den Link öffnet, ist auf dem Gerät im Orga-Modus.',
     ])
     y = sub(y, 'Während der Con')
     y = bullets(y, [
-        '<b>Ankunft</b> (Teilnehmende): alle alphabetisch – Namen antippen = angekommen, daneben das Zimmer.',
+        '<b>Ankunft</b> (Teilnehmende): Wer noch fehlt, steht oben. Namen antippen = angekommen, daneben das Zimmer.',
         'Auf der <b>Pinnwand</b> im Admin-Modus: jeden Tisch bearbeiten, schließen, löschen; Mitspieler eintragen und entfernen (die Warteliste rückt nach); über „Verwalten“ einen Regelerklärer wieder austragen; '
         'beim Kneipenquiz Gruppen auslosen. Alles steht im Verlauf als „von Orga“.',
         '<b>Mitteilungen</b>: Ansage an alle, mit Push. <b>Programm</b>: in „Infos“, „Mein Plan“ und Kalender-Abo.',
-        '<b>Pinnwand › Spiele &amp; Flohmarkt</b>: mitgebrachte Spiele, Wunschspiele und Angebote durchsuchen, ändern oder entfernen, ohne die Verwaltung zu verlassen. Eigene Spiele eintragen und Nachrichten schreiben geht auf der Pinnwand.',
+        '<b>Pinnwand › Spiele &amp; Flohmarkt</b>: mitgebrachte Spiele, Wunschspiele und Angebote durchsuchen, ändern oder entfernen, ohne die Verwaltung zu verlassen. Jedes Spiel hat eine Zeile mit der Zahl der Exemplare („2× mitgebracht“). Eigene Spiele eintragen und Nachrichten schreiben geht auf der Pinnwand.',
         '<b>Essensabfragen</b>: z. B. „Wer isst am Sonntag mittag mit?“ – mit Auswertung für die Küche.',
     ])
     y = sub(y, 'Wenn ihr euch selbst verpflegt', 70 * mm)
@@ -285,6 +285,8 @@ def build():
         'Für die nächste Con: „+ Neue Con“ mit „Einstellungen übernehmen von“.',
         '<b>Währung</b> unter Einstellungen › Name &amp; Farbschema vor der ersten Zahlung oder Rechnung wählen (EUR, USD oder GBP). Preise werden nicht umgerechnet. Danach bleibt die Währung gesperrt.',
         '<b>Rechnungen</b> je Con einschalten. Unter Anmeldung › Rechnungen Aussteller und Steuersätze einrichten. Für britische VAT in Fremdwährung den GBP-Kurs mit Datum und Quelle angeben. „Rechnungsvorschau (PDF)“ zeigt den Entwurf ohne Nummernvergabe. PDF-Rechnungen lassen sich mailen und unter „Meine Anmeldung“ herunterladen. Der Kontrollcode dient zum Abgleich auf der Prüfseite.',
+        '<b>Gewinn und Verlust je Con</b>: Mit dem Modul <b>Ausgaben</b> erfasst du unter <b>Admin › Ausgaben</b> die Kosten. Die <b>Gewinn- und Verlustrechnung</b> dort stellt Teilnahmebeiträge und bezahlte Ausgaben gegenüber, dazu ein Ausblick mit den offenen Posten – auch zum Drucken.',
+        '<b>Gewinn und Verlust über alle Cons</b>: Startseite › <b>Einstellungen › Gewinn &amp; Verlust</b>. Wähle <b>Kalenderjahr</b> oder <b>Geschäftsjahr</b> (mit eigenem Startdatum) und ob Zahlungen nach <b>Zahlungsdatum</b> oder nach <b>Beginn der Con</b> zählen. Die Tabelle „Je Con“ zeigt, was welche Con beigetragen hat. Das ersetzt keine Buchführung.',
         '<b>Admin › Daten fürs Finanzamt</b> liefert auch für gelöschte Cons ein ZIP mit Übersicht, Zahlungsdaten, Verlauf, Rechnungen, Positionen, archivierten PDFs und Prüfsummen. Eine Frist in Jahren aktiviert die automatische Löschung. Die Löschsperre schützt einzelne Cons. Klärt die Frist mit eurer Steuerberatung.',
     ])
 
@@ -306,7 +308,7 @@ def build():
         ('Eigenes Passwort vergessen', 'Ein anderer Admin bzw. der Haupt-Admin hilft (neuer Einladungslink). Der Haupt-Admin selbst nutzt '
                                        'Startseite › Admin › „Passwort vergessen?“ mit dem Einrichtungscode.'),
         ('Handy mit Authenticator weg', 'Bei der Anmeldung den <b>Wiederherstellungscode</b> statt des App-Codes eingeben, danach Zwei-Faktor neu einrichten.'),
-        ('Zahlen vom Vorjahr?', 'Startseite › Einstellungen › <b>Kennzahlen</b> (gesichert, mit Vergleich).'),
+        ('Zahlen vom Vorjahr?', 'Startseite › Einstellungen › <b>Kennzahlen</b> (gesichert, mit Vergleich) und <b>Gewinn &amp; Verlust</b> (Einnahmen und Ausgaben je Jahr).'),
         ('Fehler gefunden, Wunsch?', '<b>Admin › „Bug melden / Wunsch“</b> – möglichst genau beschreiben (was, wo, welches Gerät).'),
     ], lw=52 * mm)
 

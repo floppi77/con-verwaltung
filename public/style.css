@@ -146,7 +146,6 @@ dialog .card{box-shadow:none;border:0}
 .turbo-opts>span>span{display:block;margin:4px 0}
 .set-body{display:grid;gap:12px}
 .set-body{min-width:0;grid-template-columns:minmax(0,1fr)}
-.set-body>.vw-crumb{justify-self:start}
 .set-body>h3{margin:0;font-size:20px}
 .set-body>.help{margin:-6px 0 4px}
 .narrow-only{display:none}
@@ -163,15 +162,10 @@ dialog .card{box-shadow:none;border:0}
 }
 @media (max-width:460px){
   header.top{grid-template-columns:44px minmax(0,1fr) auto auto}
-  .top .sub{grid-column:1/3;align-self:center}
-  .top #admin-btn{grid-row:2;grid-column:3/5;justify-self:end}
-  .top .theme-btn{justify-self:end}
-}
-@media (max-width:359px){
-  header.top{grid-template-columns:44px 44px 1fr}
-  .top h1{grid-column:2/-1}
-  .top .sub{grid-column:1/-1}
-  .top #admin-btn{grid-row:3;grid-column:3}
+  .top .logo,.top h1,.top #admin-btn{grid-row:1}
+  .top #admin-btn{grid-column:3/5;justify-self:end}
+  .top .sub{grid-row:2;grid-column:1/3;align-self:center}
+  .top :is(.lang-btn,.theme-btn){grid-row:2}
 }
 /* Auswahl als Karte (z. B. Sprache für alle) */
 .radio-card{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 16px;border:1px solid var(--border-strong);border-radius:12px;cursor:pointer;background:var(--bg)}
@@ -200,11 +194,20 @@ dialog .card{box-shadow:none;border:0}
 .kz-games td:not(:first-child),.kz-games th:not(:first-child){text-align:right}
 .kz-scroll{overflow-x:auto}
 @media (max-width:420px){.kz-games{font-size:13px}.kz-games th,.kz-games td{padding:4px}}
+.kz-cmp{overflow-wrap:normal}
 .kz-cmp th{vertical-align:bottom;white-space:nowrap}
-.kz-cmp td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
-.kz-bars{display:grid;gap:6px;margin:6px 0 12px}
-.kz-bar{display:grid;grid-template-columns:minmax(8em,14em) 1fr 3em;gap:8px;align-items:center;font-size:14px}
-.kz-bar-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kz-cmp .num{font-size:inherit;color:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}.kz-cmp td.num:nth-last-child(2){font-weight:700}
+.kz-cmp td:last-child,.kz-cmp th:last-child{padding-left:14px}
+.kz-cmp small{color:var(--muted);font-weight:500;font-size:12px;margin-left:6px}
+.kz-cmp th small{display:block;margin:0}
+.kz-bars{display:grid;gap:8px;margin:6px 0 12px}
+.kz-bar{display:grid;grid-template-columns:minmax(8em,16em) 1fr 3em;gap:8px;align-items:center;font-size:14px}
+.kz-bar-l{overflow-wrap:anywhere}.kz-bar-l small{color:var(--muted)}
+@media (max-width:560px){
+  .kz-old{display:none}.kz-cmp td:last-child small{display:block;margin:0}.kz-cmp th,.kz-cmp td{padding:6px 4px}.kz-cmp td:first-child,.kz-cmp th:first-child{padding-left:0}.kz-cmp td:last-child,.kz-cmp th:last-child{padding-left:8px;padding-right:0}.kz-cmp th{font-size:12.5px}.kz-cmp th small{white-space:normal;font-size:11.5px;line-height:1.2;width:min-content;margin-left:auto}
+  .kz-bar{grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.kz-bar-t{grid-column:1/-1;grid-row:2}
+}
+@media (max-width:359px){.kz-older{display:none}.kz-cmp th,.kz-cmp td{padding-inline:3px}.kz-cmp th{font-size:12px}.kz-cmp td:last-child,.kz-cmp th:last-child{padding-left:4px}.kz-cmp th:last-child{font-size:11px;letter-spacing:-.01em}}
 .kz-bar b{text-align:right;font-variant-numeric:tabular-nums}
 .kz-bar-t{height:12px;border-radius:6px;background:var(--surface-2,rgba(127,127,127,.15));overflow:hidden}
 .kz-bar-f{display:block;height:100%;border-radius:6px;background:var(--brand,#2e9e5a)}
@@ -248,8 +251,15 @@ dialog .card{box-shadow:none;border:0}
 
 /* Einstellungen der Con-Verwaltung: schlichte Felder und Haken in den Karten */
 .set-body select{min-height:44px;max-width:100%;padding:8px 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);font:inherit}
-.set-body>:not(h3,p,.vw-crumb),.set-body .card{margin-top:0!important}
+.set-body>:not(h3,p),.set-body .card{margin-top:0!important}
 .set-body label[for=currency]{font-weight:800;font-size:18px}
-@media (max-width:760px){.set-head:has(+ .set-wrap:not(.list)){display:none}} /* Handy, im Bereich: „‹ Alle Einstellungen“ genügt */
+@media (max-width:760px){.set-head:has(+ .set-wrap:not(.list)){display:none}} /* Handy, im Bereich: „‹ Alle Einstellungen“ oben genügt */
+/* Einstellungen: Eingabefelder überall gleich, der Knopf in der Kopfzeile führt zurück */
+.set-body :is(input[type=search],input[type=number],input[type=email],input[type=url],textarea){width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text)}
+.set-body .fa-g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;border-top:1px solid var(--border);padding-top:12px}
+@media (max-width:560px){
+  .in-set #settings-btn{display:inline-flex!important;grid-row:2;grid-column:1/3;justify-self:start;min-height:44px}
+  .in-set .top .sub{display:none}
+}
 .set-body .card>*,.set-body .card .f>*,.set-body .card label,.set-body .card label>*{min-width:0}
 .set-body .card .f{grid-template-columns:minmax(0,1fr)}

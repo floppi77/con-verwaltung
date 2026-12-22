@@ -208,7 +208,7 @@ def build():
         'Without a connection the board shows the plan and information as last loaded.',
         '<b>Explaining rules:</b> Whoever opens a table can tick “I\'ll explain the rules” or “Rules explainer needed”. Both show on the card straight away. Anyone who knows the rules signs up with one tap, even without playing, '
         'and everyone at the table is told. Switch it on under <b>Board › Game rooms &amp; tables › Fields when opening a table</b>.',
-        '<b>Checking games and flea market:</b> under <b>Board › Games &amp; flea market</b> search, change or remove entries right in Management.',
+        '<b>Checking games and flea market:</b> under <b>Board › Games &amp; flea market</b> search, change or remove entries right in Management. Each row shows how many copies are being brought.',
         'With a table list, <b>“Rooms”</b> shows which table in each room is free when; every table has its own view, '
         'also as a <b>table tent</b> with a QR code (Management › Notice &amp; organiser notes). Advanced: <b>room plans</b> – a picture or a self-drawn room sketch per room with the tables on it (Game rooms &amp; tables, tap a room). '
         'Under <b>“Find a game”</b> people say when they are free; the board shows matching tables, and table hosts choose which of the people looking to invite.',

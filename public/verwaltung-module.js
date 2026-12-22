@@ -70,7 +70,6 @@ export function moduleSection(k) {
   function row(m) {
     const on = st.choice[m.id], active = st.active[m.id];
     const blockers = [...m.needs.filter(n => !st.active[n]), ...(m.needsAny && !m.needsAny.some(n => st.active[n]) ? [m.needsAny.map(titleOf).join(' ' + T('oder') + ' ')] : [])];
-    const needs = [...m.needs.map(titleOf), ...(m.needsAny ? [m.needsAny.map(titleOf).join(' ' + T('oder') + ' ')] : [])];
     const i = el('input', { type: 'checkbox', role: 'switch', 'aria-label': T(m.title), checked: on ? true : null, disabled: !st.canEdit || saving ? true : null,
       onchange: e => toggle(m, e.target.checked) });
     return el('label', { class: 'switch mod-row' + (on && !active ? ' mod-blocked' : '') },
@@ -78,7 +77,7 @@ export function moduleSection(k) {
         el('b', null, el('span', { class: 'mod-ic' }, ico(m.ic)), T(m.title),
           on && !active ? el('span', { class: 'badge', text: tf('aus, weil {*} aus ist', blockers.map(b => titleOf(b)).join(', ')) }) : null),
         el('small', { text: T(m.desc) }),
-        needs.length ? el('small', { class: 'mod-needs', text: tf('Braucht: {*}', needs.join(', ')) }) : null),
+        !on && blockers.length ? el('small', { class: 'mod-needs', text: tf('Braucht: {*}', blockers.map(b => titleOf(b)).join(', ')) }) : null),
       i);
   }
 

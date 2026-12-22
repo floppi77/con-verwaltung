@@ -79,7 +79,7 @@ export function editBooking(k, r) {
   function draw() { list_.replaceChildren(...persons.map(personBox)); }
 
   let saved = false;
-  const dirty = () => !!(last && last.changes.length) && !saved;
+  const start = JSON.stringify(body()), dirty = () => !saved && JSON.stringify(body()) !== start; // auch bei ungültigem Stand (dann gibt es keine Vorschau)
   const close = () => { if (!busy && (!dirty() || confirm(T('Änderungen verwerfen?')))) d.close(); };
   const d = el('dialog', { class: 'vw-pop vw-pop-wide', 'aria-label': T('Anmeldung bearbeiten') },
     el('div', { class: 'card vw-sec' },

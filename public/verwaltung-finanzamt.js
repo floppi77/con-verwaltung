@@ -81,8 +81,10 @@ export function finanzamtSection(k) {
     return el('div', { style: 'display:grid;gap:6px;border-top:1px solid var(--border);padding-top:12px' },
       el('label', { for: 'fa-ret', style: 'font-weight:600', text: T('Aufbewahrungsfrist (Jahre)') }),
       el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, inp, save),
-      el('p', { class: 'help', style: 'margin:0', text: tf('Leer lassen = nie automatisch löschen. Trägst du eine Frist ein, löscht die App Rechnungen und Zahlungsunterlagen automatisch, sobald die Frist abgelaufen ist (zum Ende des Kalenderjahres, {*} nach dem Jahr der Rechnung bzw. Zahlung). In Deutschland sind es meist 8 bis 10 Jahre – bitte kläre die richtige Frist mit eurer Steuerberatung. Gelöscht ist endgültig: Lade die Daten vorher herunter.', pluralT(ret.years || 'N', 'Jahr', 'Jahre')) }),
-        el('p',{class:'help',text:T('Die Frist gilt auch für bezahlte und stornierte Ausgaben mit Belegen, frühestens ab Jahresende der letzten Erfassung. Offene Ausgaben bleiben erhalten. Bei laufenden Verfahren die Löschsperre nutzen.')}),
+      el('p', { class: 'help', style: 'margin:0', text: T('Leer lassen = nie automatisch löschen. In Deutschland sind es meist 8 bis 10 Jahre – bitte mit eurer Steuerberatung klären.') }),
+        el('details', { class: 'mini' }, el('summary', { text: T('Was wird wann gelöscht?') }),
+          el('p', { class: 'help', text: T('Nach Ablauf löscht die App Rechnungen und Zahlungsunterlagen automatisch und endgültig – immer zum Jahresende, gezählt ab dem Jahr der Rechnung bzw. Zahlung. Lade die Daten vorher herunter.') }),
+          el('p', { class: 'help', text: T('Die Frist gilt auch für bezahlte und stornierte Ausgaben mit Belegen, frühestens ab Jahresende der letzten Erfassung. Offene Ausgaben bleiben erhalten. Bei laufenden Verfahren die Löschsperre nutzen.') })),
         due ? el('p', { class: 'help', style: 'margin:0;font-weight:600', text: due }) : null);
   }
   function render() {

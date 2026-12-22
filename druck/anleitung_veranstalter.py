@@ -207,7 +207,7 @@ def build():
         'Ohne Netz zeigt die Pinnwand Plan und Infos mit dem letzten Stand.',
         '<b>Regeln erklären:</b> Wer einen Tisch eröffnet, kann „Ich erkläre die Regeln“ oder „Regelerklärer benötigt“ ankreuzen. Beides steht sofort auf der Karte. Wer die Regeln kennt, trägt sich mit einem Tipp ein, auch ohne mitzuspielen, '
         'und alle am Tisch bekommen Bescheid. Einschalten: <b>Pinnwand › Spielräume &amp; Tische › Felder beim Tisch eröffnen</b>.',
-        '<b>Spiele und Flohmarkt prüfen:</b> unter <b>Pinnwand › Spiele &amp; Flohmarkt</b> Einträge durchsuchen, ändern oder entfernen, direkt in der Verwaltung.',
+        '<b>Spiele und Flohmarkt prüfen:</b> unter <b>Pinnwand › Spiele &amp; Flohmarkt</b> Einträge durchsuchen, ändern oder entfernen, direkt in der Verwaltung. Die Zeile zeigt, wie oft ein Spiel mitgebracht wird.',
         'Mit Tischliste zeigt <b>„Räume“</b> je Raum, welcher Tisch wann frei ist; jeder Tisch hat eine eigene Ansicht, '
         'auch als <b>Tischaufsteller</b> mit QR-Code (Verwaltung › Aushang &amp; Orga-Hinweise). Für Fortgeschrittene: <b>Raumpläne</b> – ein Bild oder eine selbst gezeichnete Raumskizze je Raum, darauf die Tische (Spielräume &amp; Tische, Raum antippen). '
         'Unter <b>„Runde suchen“</b> sagt man, wann man Zeit hat; die Pinnwand zeigt passende Tische, und wer einen Tisch eröffnet hat, wählt aus, welche Suchenden eingeladen werden.',

@@ -85,7 +85,6 @@ const pdfText = (s: string) => '<FEFF' + [...s].map(ch => { const c = ch.codePoi
 export interface SigMeta { name: string; reason: string; time: Date }
 const SIG_BYTES = 8192; // Platz für die Signatur (CMS mit Zertifikat ≈ 1,2 KB)
 const pdfDate = (d: Date) => 'D:' + d.toISOString().replace(/[-:T]/g, '').slice(0, 14) + 'Z';
-const ascii = (s: string) => s.replace(/[^\x20-\x7e]/g, '?').replace(/([()\\])/g, '\\$1');
 
 export class Pdf {
   pages: Page[] = [];
@@ -136,7 +135,7 @@ export class Pdf {
       push(`${sigN} 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 0000000000 0000000000 0000000000] /Contents `);
       markPos = len; // hier beginnt „<“
       push('<' + '0'.repeat(SIG_BYTES * 2) + '>');
-      push(` /M (${pdfDate(sig.time)}) /Name (${ascii(sig.name)}) /Reason (${ascii(sig.reason)}) >>\nendobj\n`);
+      push(` /M (${pdfDate(sig.time)}) /Name ${pdfText(sig.name)} /Reason ${pdfText(sig.reason)} >>\nendobj\n`);
       total = sigN + 1;
     }
     const xref = len;

@@ -89,18 +89,17 @@ export function instanceSections(k) {
       acctLinks.length > 1 ? el('div', null, btn(T('Alle kopieren'), 'btn-ghost btn-sm', () => copy(acctLinks.map(l => l.name + ' (' + l.username + '): ' + l.link).join('\n')))) : null) : null;
     return el('div', { class: 'vw-sec' },
       help(T('Wer zu einer Con angemeldet ist und bezahlt hat (oder kostenlos dabei ist), bekommt per Mail einen Benutzernamen und einen Link zum Passwort-Festlegen. Das Konto gilt für alle Cons, bis die Person es löscht oder du es löschst.')),
-      el('div', { class: 'card vw-sec' }, el('h3', { text: T('Ungenutzte Konten löschen') }),
-        field(T('Konten ohne Nutzung automatisch löschen'), purge, T('Als Nutzung zählt jede Anmeldung, jeder Tag mit geöffneter Pinnwand (auch wenn das Gerät angemeldet bleibt) und jede neue Anmeldung zu einer Con. Ist der Mailversand eingerichtet, bekommt die Person einen Monat vorher eine E-Mail – meldet sie sich bis dahin, bleibt das Konto. Ohne Mailversand wird ohne Vorwarnung gelöscht. Konten mit einer Anmeldung zu einer kommenden oder laufenden Con werden nie gelöscht. Gelöscht wird nur das Konto; Anmeldungen und Pinnwand-Einträge der Cons bleiben.')),
-        accts.purgeYears ? help(stale === 1 ? T('Ein Konto liegt schon über der Frist – es bekommt beim nächsten Durchlauf (alle 20 Minuten) die Vorwarnung.') : stale ? tf('{*} Konten liegen schon über der Frist – sie bekommen beim nächsten Durchlauf (alle 20 Minuten) die Vorwarnung.', stale) : T('Zurzeit liegt kein Konto über der Frist.')) : null,
-        help(T('Im Datenschutztext steht dazu der Platzhalter {Löschung Konten} (in der Datenschutz-Vorlage schon drin): Er wird zu „bleibt für künftige Cons bestehen, bis du es löschst …“ und nennt die Frist, sobald sie eingestellt ist.'))),
-      el('div', { class: 'card vw-sec' }, el('h3', { text: T('Zwei-Faktor für Teilnehmende') }), field(T('Zwei-Faktor-Anmeldung'), mode, T('Mit einer Authenticator-App auf dem Handy. „Pflicht“ macht den Einstieg für viele schwerer – meist reicht „Freiwillig“.'))),
-      el('details', { class: 'card more' }, el('summary', { text: T('Was tun „Zugang zurücksetzen“ und „Löschen“?') }),
-        el('p', { class: 'help', text: RESET_TXT }), el('p', { class: 'help', text: DELETE_TXT })),
       linkBox,
-      el('div', { class: 'card vw-sec' }, el('h3', { text: tf('Konten ({*})', accts.accounts.length) }), q,
+      el('div', { class: 'card vw-sec' }, el('h3', { text: tf('Konten ({*})', accts.accounts.length) }), accts.accounts.length ? q : null,
         accts.accounts.length ? bar : null,
         shown.length ? el('div', { class: 'types' }, shown.map(row)) : help(accts.accounts.length ? T('Nichts gefunden.') : T('Noch keine Konten – sie entstehen, sobald Anmeldungen bezahlt sind.')),
-        shown.length >= 200 ? help(T('Es werden die ersten 200 gezeigt – bitte die Suche nutzen.')) : null));
+        shown.length >= 200 ? help(T('Es werden die ersten 200 gezeigt – bitte die Suche nutzen.')) : null,
+        accts.accounts.length ? el('details', { class: 'mini' }, el('summary', { text: T('Was tun „Zugang zurücksetzen“ und „Löschen“?') }), help(RESET_TXT), help(DELETE_TXT)) : null),
+      el('div', { class: 'card vw-sec' }, el('h3', { text: T('Zwei-Faktor für Teilnehmende') }), field(T('Zwei-Faktor-Anmeldung'), mode, T('Mit einer Authenticator-App auf dem Handy. „Pflicht“ macht den Einstieg für viele schwerer – meist reicht „Freiwillig“.'))),
+      el('div', { class: 'card vw-sec' }, el('h3', { text: T('Ungenutzte Konten löschen') }),
+        field(T('Konten ohne Nutzung automatisch löschen'), purge, T('Mit eingerichtetem Mailversand kommt einen Monat vorher eine E-Mail. Wer zu einer kommenden oder laufenden Con angemeldet ist, behält das Konto immer.')),
+        accts.purgeYears ? help(stale === 1 ? T('Ein Konto liegt schon über der Frist – es bekommt beim nächsten Durchlauf (alle 20 Minuten) die Vorwarnung.') : stale ? tf('{*} Konten liegen schon über der Frist – sie bekommen beim nächsten Durchlauf (alle 20 Minuten) die Vorwarnung.', stale) : T('Zurzeit liegt kein Konto über der Frist.')) : null,
+        el('details', { class: 'mini' }, el('summary', { text: T('Was zählt als Nutzung?') }), help(T('Als Nutzung zählt jede Anmeldung, jeder Tag mit geöffneter Pinnwand (auch wenn das Gerät angemeldet bleibt) und jede neue Anmeldung zu einer Con. Ist der Mailversand eingerichtet, bekommt die Person einen Monat vorher eine E-Mail – meldet sie sich bis dahin, bleibt das Konto. Ohne Mailversand wird ohne Vorwarnung gelöscht. Konten mit einer Anmeldung zu einer kommenden oder laufenden Con werden nie gelöscht. Gelöscht wird nur das Konto; Anmeldungen und Pinnwand-Einträge der Cons bleiben.')), help(T('Im Datenschutztext steht dazu der Platzhalter {Löschung Konten} (in der Datenschutz-Vorlage schon drin): Er wird zu „bleibt für künftige Cons bestehen, bis du es löschst …“ und nennt die Frist, sobald sie eingestellt ist.')))));
   }
 
   /* ---------- Admin: weitere Admins (verwaltet der Haupt-Admin) ---------- */
@@ -144,13 +143,13 @@ export function instanceSections(k) {
         ...tools));
     };
     return el('div', { class: 'vw-sec' },
-      help(T('Admins verwalten alle Cons dieser Con-Verwaltung: Cons anlegen und löschen, alle Einstellungen, E-Mail-Versand. Jeder Admin meldet sich mit eigenem Benutzernamen und Passwort an und richtet seine Zwei-Faktor-Anmeldung selbst ein. Für Helfer einer einzelnen Con reichen Orga-Links.')),
+      help(T('Admins verwalten alle Cons und alle Einstellungen. Für Helfer einer einzelnen Con reichen Orga-Links.')),
+      el('div', { class: 'types' }, admins.admins.map(row)),
       owner ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Admin einladen') }),
         help(T('Du bekommst einen Einladungslink. Damit legt die Person ihr eigenes Passwort fest – du erfährst es nie.')),
         field(T('Benutzername'), name, T('3–32 Zeichen, ohne Leerzeichen. Die Person meldet sich damit an.')), el('div', { class: 'actions' }, add),
         adminLink ? linkBox(adminLink) : null)
-        : help(T('Weitere Admins lädt nur der Haupt-Admin ein.')),
-      el('div', { class: 'types' }, admins.admins.map(row)));
+        : help(T('Weitere Admins lädt nur der Haupt-Admin ein.')));
   }
 
   /* ---------- Admin: Zugang (Passwort, Zwei-Faktor-Anmeldung) ---------- */
@@ -165,11 +164,11 @@ export function instanceSections(k) {
   function tfaCard() {
     if (!tfa) { if (tfaErr) return failed(tfaErr, loadTfa); loadTfa(); return el('p', { class: 'help', text: T('Lädt …') }); }
     const head = el('h3', { text: T('Zwei-Faktor-Anmeldung') });
-    const rescue = help(!tfa.owner
+    const rescue = el('details', { class: 'mini' }, el('summary', { text: T('Handy verloren?') }), help(!tfa.owner
       ? T('Handy verloren oder App gelöscht? Bei der Anmeldung statt des Codes den Wiederherstellungscode eingeben. Sonst gibt dir der Haupt-Admin einen neuen Einladungslink.')
       : tfa.resetPossible
       ? T('Handy verloren oder App gelöscht? Bei der Anmeldung statt des Codes den Wiederherstellungscode eingeben (wird beim Einschalten einmal zum Drucken angezeigt). Notfalls auf der Startseite „Passwort vergessen?“ mit dem Einrichtungscode – danach ist die Zwei-Faktor-Anmeldung aus.')
-      : T('Achtung: Auf dieser Instanz ist kein Einrichtungscode (SETUP_CODE) hinterlegt. Ohne ihn gibt es keinen Notfall-Zugang, falls Handy oder Passwort verloren gehen.'));
+      : T('Achtung: Auf dieser Instanz ist kein Einrichtungscode (SETUP_CODE) hinterlegt. Ohne ihn gibt es keinen Notfall-Zugang, falls Handy oder Passwort verloren gehen.')));
     if (tfa.enabled) {
       const pw = pwInput(T('Admin-Passwort'), 'current-password'), code = codeInput();
       const off = btn(T('Zwei-Faktor-Anmeldung ausschalten'), 'btn-ghost btn-sm danger-link', () => busy(off, async () => {

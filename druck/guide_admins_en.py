@@ -213,7 +213,7 @@ def build():
         '<b>Texts</b>: info text, payment info (IBAN, recipient) and the <b>privacy notice</b> (template: docs/Privacy-Template.md, translated from the German version, which applies). '
         '<b>“Insert privacy template”</b> puts the template into the field; open [passages] are highlighted, “To the next open passage” jumps there. Then fill in or delete everything in [square brackets]; the app fills in much (questions asked, rates, email provider, periods) from your settings via placeholders. The template is only a suggestion, not legal advice. '
         'Placeholders such as <b>{Con}</b>, <b>{Startdatum}</b>, <b>{Enddatum}</b>, <b>{Preise}</b> or <b>{Löschung Anmeldedaten}</b> are filled in by the app when displayed – in the language set for everyone. This way the texts still fit after “New con from template”. '
-        'Tapping a placeholder shows what is inserted, in which field and where; <b>“apply”</b> inserts it (or tick “insert directly”), and <b>“Preview”</b> shows the texts as participants see them.',
+        'The most common ones are shown first, <b>“All …”</b> shows the rest. Tapping one shows what is inserted, in which field and where; <b>“apply”</b> inserts it (or tick “insert directly”), and <b>“Preview”</b> shows the texts as participants see them.',
         '<b>“Who may register?”</b>: <b>Everyone</b> (who knows the address), <b>Invitation only</b> or <b>Invitation first, then everyone</b> – from “Open to everyone from” '
         'registration opens by itself for the remaining places; before that, invited people without a registration get a <b>reminder</b> (one or more: 1 week, 3 days, 2 days, 1 day). Without an invitation link people only see a note (with “Lost your invitation?”); '
         'one invitation is valid for one registration. The organisers can always register people themselves.',
@@ -249,18 +249,18 @@ def build():
     y = sub(y, 'Shortly before the con')
     y = bullets(y, [
         '<b>Room plan</b>: <b>“Make a suggestion”</b> assigns everyone without a room automatically – joint registrations and preferred roommates together, everyone else by gender (never mixed), if possible also by smoking. '
-        'Look at the suggestion, change individual rooms, then <b>“Apply suggestion”</b>; only then is it saved. Doing it by hand still works. <b>Kitchen</b>: numbers per meal, above that allergies, vegan and vegetarian with names – <b>“Print”</b> for the kitchen.',
-        '<b>Export &amp; print</b>: participant list (with boxes for arrival and key), name badges (name and/or nickname, optionally large), CSV for Excel. In <b>Registrations</b> and <b>Arrival</b> the figures at the top filter the list with a click (e.g. overnight stay, allergy, “Still missing”).',
+        'Look at the suggestion, change individual rooms, then <b>“Apply suggestion”</b>; only then is it saved. Doing it by hand still works. <b>Kitchen</b>: numbers per meal, above that allergies (large, first), vegan and vegetarian with names – <b>“Print”</b> for the kitchen.',
+        '<b>Export &amp; print</b>: participant list (with boxes for arrival and key), name badges (name and/or nickname, optionally large), CSV for Excel. In <b>Registrations</b> and <b>Arrival</b> the figures at the top filter the list with a click (e.g. overnight stay, allergy). In long lists the less common buttons are behind <b>“More”</b>.',
         'Print <b>Notice &amp; organiser notes</b>: a notice with a QR code to the board for the venue (always one page, showing only what the con uses), organiser notes for helpers (optionally with the QR code of an organiser link).',
         'Create <b>organiser links</b> (Admin) for helpers – with a label, e.g. “Anna”; retrievable later with “Show link”. Whoever opens the link is in organiser mode on that device.',
     ])
     y = sub(y, 'During the con')
     y = bullets(y, [
-        '<b>Arrival</b> (Participants): everyone alphabetically – tap a name = arrived, the room next to it.',
+        '<b>Arrival</b> (Participants): those still missing are at the top. Tap a name = arrived, the room next to it.',
         'On the <b>board</b> in admin mode: edit, close or delete any table; add and remove players (the waiting list moves up); remove a rules explainer again via “Manage”; '
         'draw groups for the pub quiz. Everything appears in the history as “by organisers”.',
         '<b>Announcements</b>: a message to everyone, with a push to their phones. <b>Programme</b>: shown in “Infos” and in “My plan” with calendar subscription.',
-        '<b>Board › Games &amp; flea market</b>: search, change or remove games brought along, wish games and offers without leaving Management. Entering your own games and writing messages works on the board.',
+        '<b>Board › Games &amp; flea market</b>: search, change or remove games brought along, wish games and offers without leaving Management. Each game has one row with the number of copies (“brought 2×”). Entering your own games and writing messages works on the board.',
         '<b>Meal polls</b>: e.g. “Who is eating with us on Sunday lunchtime?” – with an overview for the kitchen.',
     ])
     y = sub(y, 'If you cater for yourselves', 70 * mm)
@@ -286,6 +286,8 @@ def build():
         'For the next con: “+ New con” with “Copy settings from”.',
         '<b>Currency</b> is set under Settings before the first payment or invoice (EUR, USD or GBP). Prices are not converted. The currency is then locked.',
         '<b>Invoices</b> can be enabled per convention. Under Registration › Invoices set the issuer and tax rates. For UK VAT in foreign currency enter the GBP exchange rate, date and source. “Preview invoice (PDF)” shows a draft without assigning a number. PDF invoices can be emailed and downloaded under “My registration”. Use the check code to verify the payment details.',
+        '<b>Profit and loss per con</b>: with the <b>Expenses</b> module you record costs under <b>Admin › Expenses</b>. The <b>profit and loss statement</b> there compares participation fees with paid expenses, plus an outlook including open items – printable too.',
+        '<b>Profit and loss across all cons</b>: start page › <b>Settings › Profit &amp; loss</b>. Choose <b>calendar year</b> or <b>financial year</b> (with your own start date) and whether payments count by <b>payment date</b> or by <b>start of the con</b>. The “Per con” table shows what each con contributed. This does not replace bookkeeping.',
         '<b>Admin › Data for the tax office</b> provides a ZIP with a summary, payments, history, invoices, items, archived PDFs and checksums, even after a convention has been deleted. Setting a retention period in years enables automatic deletion. A hold protects individual conventions. Check the period with your tax adviser.',
     ])
 
@@ -307,7 +309,7 @@ def build():
         ('Forgot your own password', 'Another admin or the main admin helps (new invitation link). The main admin uses '
                                      'Start page › Admin › “Forgot password?” with the setup code.'),
         ('Phone with authenticator gone', 'When signing in, enter the <b>recovery code</b> instead of the app code, then set up two-factor again.'),
-        ('Figures from last year?', 'Start page › Settings › <b>Figures</b> – saved before deleting, numbers only, with comparison and CSV.'),
+        ('Figures from last year?', 'Start page › Settings › <b>Figures</b> – saved before deleting, numbers only, with comparison and CSV. Income and expenses per year: <b>Profit &amp; loss</b>.'),
         ('Found a bug, have a wish?', '<b>Admin › “Report a bug / wish”</b> – describe it as precisely as possible (what, where, which device).'),
     ], lw=52 * mm)
 

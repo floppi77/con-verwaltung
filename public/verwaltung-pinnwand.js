@@ -7,8 +7,9 @@ import { statsView } from './kennzahlen.js';
 import { problems, textEditor } from './textbausteine.js';
 import { ALLERGEN_NOTE, recipeLibrary, scaleNote } from './verwaltung-rezepte.js';
 import { planEditor } from './verwaltung-raumplan.js';
-import { mitIco } from './symbole.js';
+import { ico, mitIco } from './symbole.js';
 import { joinSpan, spanError, splitSpan } from './essenszeit.js';
+import { mehr } from './verwaltung-mehr.js';
 import { T, tf, pluralT, tH, raw, htmlLang, printBar, pageFootCss, clk } from './verwaltung-i18n.js';
 
 export function pinSections(k) {
@@ -343,11 +344,11 @@ export function pinSections(k) {
       el('div', { class: 'card vw-sec' }, el('h3', { text: T('Räume und Tische') }),
         help(T('Das Modul „Räume & Tische“ ist aus: Beim Tisch eröffnen gibt es kein Raum- und kein Tisch-Feld, die Pinnwand zeigt keine Raumübersicht. Für mehrere Räume, Tischnummern, Tischaufsteller und Raumpläne unter „Module“ einschalten.')),
         k.isAdmin() ? el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#module' }, T('Module …'))) : null));
-    return el('div', { class: 'vw-sec' }, tableRulesCard(), tableFieldsCard(), placeCard('room'), cd().tableFields.spot === true ? placeCard('spot') : null);
+    return el('div', { class: 'vw-sec' }, placeCard('room'), tableRulesCard(), tableFieldsCard(), cd().tableFields.spot === true ? placeCard('spot') : null);
   }
 
   /* ---------- Personen & PINs ---------- */
-  let people = null, peopleReq = null, peopleErr = '', personOpen = '', peopleQ = '';
+  let people = null, peopleReq = null, peopleErr = '', personOpen = '', peopleQ = '', personNew = false;
   function loadPeople() {
     if (peopleReq) return;
     peopleErr = '';
@@ -440,7 +441,7 @@ export function pinSections(k) {
       if (weak(v)) throw new Error(T('Diese PIN ist zu leicht zu erraten (z. B. 1234, 0000, 1212). Bitte eine andere wählen.'));
       const body = full ? { firstName: nn.value.trim(), lastName: nnl.value.trim(), nickname: nnk.value.trim(), pin: v } : nmode === 'nick' ? { nickname: nn.value.trim(), pin: v } : { name: nn.value.trim(), nickname: nnk.value.trim(), pin: v };
       const r = await api('orga/people/create', body);
-      nn.value = nnl.value = nnk.value = npin.value = '';
+      personNew = false;
       await afterPeople(tf('„{*}“ angelegt – {*} und PIN der Person persönlich sagen.', r.person.name, full ? T('Vor- und Nachname') : T('Name')));
     }));
     // Namen auf der Pinnwand: Vor- + Nachname („Anna Al.“) oder nur Nicknamen
@@ -452,18 +453,20 @@ export function pinSections(k) {
       el('option', { value: 'voll' /* i18n-ok: Datenwert */, selected: nmode !== 'nick' ? true : null, text: T('Vor- und Nachname – angezeigt als „Anna Al.“ (Nickname optional in Klammern)') }),
       el('option', { value: 'nick', selected: nmode === 'nick' ? true : null, text: T('Nur Nicknamen – Vor- und Nachname werden nicht abgefragt') }));
     return el('div', { class: 'vw-sec' },
-      el('div', { class: 'card vw-sec' }, el('h3', { text: T('Namen auf der Pinnwand') }), nameSel,
-        eitherOr('namen', ...swapIf(nmode === 'nick', [T('Vor- und Nachname'), T('Auf der Pinnwand steht der Vorname mit den ersten zwei Buchstaben des Nachnamens („Anna Al.“), bei Gleichstand drei („Anna Alb.“). Wieder anmelden geht mit Vor- und Nachnamen und der PIN.')], [T('Nur Nicknamen'), T('Wer sich einträgt, gibt nur einen Nickname (bis 12 Zeichen) ein; in der Anmeldung ist der Nickname Pflicht. Vor- und Nachname stehen nirgends auf der Pinnwand.')]))),
-      el('div', { class: 'card vw-sec' }, el('h3', { text: T('Wer darf auf die Pinnwand?') }), k.mods().konten ? mode : null,
+      // Zwei Einstellungen, die man selten anfasst: zugeklappt, der Stand steht in der Zeile
+      k.foldCard('pp-zugang', el('h3', { text: T('Wer darf auf die Pinnwand?') }), nowClosed ? T('Nur Angemeldete') : T('Für alle offen'), { open: false }, k.mods().konten ? mode : null,
         !k.mods().konten ? help(T('Für alle offen – jede Person trägt sich mit Name und PIN selbst ein. „Nur Angemeldete“ geht nur mit dem Modul „Teilnehmer-Konten“ (Con › Module).'))
         : eitherOr('zugang', ...swapIf(nowClosed, [T('Für alle offen'), T('Jede Person trägt sich mit Name und PIN selbst ein.')], [T('Nur Angemeldete'), T('Teilnehmende melden sich mit Benutzername und Passwort an (kommt per Mail, sobald bezahlt); Mitspieler werden aus der Liste gewählt. Helfer ohne Anmeldung legst du unten an.')]))),
-      el('div', { class: 'card vw-sec' }, el('h3', { text: T('Person anlegen') }),
+      k.foldCard('pp-namen', el('h3', { text: T('Namen auf der Pinnwand') }), nmode === 'nick' ? T('Nur Nicknamen') : T('Vor- und Nachname, z. B. „Anna Al.“'), { open: false }, nameSel,
+        eitherOr('namen', ...swapIf(nmode === 'nick', [T('Vor- und Nachname'), T('Auf der Pinnwand steht der Vorname mit den ersten zwei Buchstaben des Nachnamens („Anna Al.“), bei Gleichstand drei („Anna Alb.“). Wieder anmelden geht mit Vor- und Nachnamen und der PIN.')], [T('Nur Nicknamen'), T('Wer sich einträgt, gibt nur einen Nickname (bis 12 Zeichen) ein; in der Anmeldung ist der Nickname Pflicht. Vor- und Nachname stehen nirgends auf der Pinnwand.')]))),
+      el('div', { class: 'reg-tools' }, search, personNew ? null : el('button', { class: 'btn btn-primary', type: 'button', id: 'pp-neu', onclick: () => { personNew = true; rerender(); nn.isConnected || document.querySelector('.pp-new input')?.focus(); } }, ico('plus'), ' ', T('Person anlegen')),
+        btn(T('Neu laden'), 'btn-ghost btn-sm', () => { people = null; rerender(); })),
+      personNew ? el('div', { class: 'card vw-sec pp-new' }, el('div', { class: 'card-h' }, el('h3', { text: T('Person anlegen') }), btn(T('Abbrechen'), 'btn-ghost btn-sm', () => { personNew = false; rerender(); })),
         help(full ? T('Für Helfer, Gäste oder Leute ohne Anmeldung. Auf der Pinnwand steht dann z. B. „Helga Ha.“. Sie melden sich mit Vor- und Nachnamen und der PIN an – sag ihnen die PIN persönlich.')
           : tf('Für Helfer, Gäste oder Leute ohne Anmeldung. Sie melden sich mit diesem {*} und der PIN an – sag ihnen beides persönlich.', nmode === 'nick' ? T('Nickname') : T('Namen'))),
         full ? el('div', { class: 'cols' }, field(T('Vorname'), nn), field(T('Nachname'), nnl)) : null,
         full ? field(T('Nickname'), nnk, T('Steht in Klammern hinter dem Namen.'), 'optional') : el('div', { class: 'cols' }, field(nmode === 'nick' ? T('Nickname') : T('Name'), nn), nmode === 'nick' ? null : field(T('Nickname'), nnk, null, 'optional')),
-        field('PIN', el('div', { class: 'linkrow' }, npin, create), T('4 Ziffern, nicht zu leicht zu erraten.'))),
-      el('div', { class: 'reg-tools' }, search, btn(T('Neu laden'), 'btn-ghost btn-sm', () => { people = null; rerender(); })),
+        field('PIN', el('div', { class: 'linkrow' }, npin, create), T('4 Ziffern, nicht zu leicht zu erraten.'))) : null,
       el('div', { class: 'stat' }, el('span', { text: plural(people.length, 'Name', 'Namen') }), el('span', { text: tf('{*} mit Konto', withAcc) }), el('span', { text: tf('{*} mit PIN', withPin) })),
       el('div', { class: 'types' }, rows.length ? rows : help(people.length ? T('Kein Name passt zur Suche.') : T('Noch niemand auf der Pinnwand eingetragen.'))));
   }
@@ -583,7 +586,8 @@ export function pinSections(k) {
     const items = (board.infos && board.infos.programm) || [], days = board.con.days.map(d => d.date);
     const clock = ms => new Date(ms).toLocaleTimeString('de-DE', { timeZone: tz(), hour: '2-digit', minute: '2-digit' });
     const blank = () => ({ title: '', day: days.includes(today()) ? today() : days[0], from: '', to: '', room: '', note: '' });
-    const d = progEdit = progEdit || blank(); // Entwurf bleibt beim Neuzeichnen erhalten
+    const d = progEdit || blank(); // Entwurf bleibt beim Neuzeichnen erhalten; ohne Entwurf ist das Formular zu
+    const openForm = draft => { progEdit = draft; rerender(); setTimeout(() => { const f = document.getElementById('prog-form'); if (f) { f.scrollIntoView({ block: 'center', behavior: window.CV.scrollBehavior() }); f.querySelector('input').focus({ preventScroll: true }); } }, 0); };
     const title = input({ max: 80, value: d.title, ph: T('z. B. Kneipenquiz, Turnier, Begrüßung'), label: T('Titel') });
     const day = el('select', { 'aria-label': T('Tag') }, days.map(x => el('option', { value: x, text: dayLong(x), selected: x === d.day })));
     const from = input({ type: 'time', value: d.from, label: T('Beginn') }), to = input({ type: 'time', value: d.to, label: T('Ende') });
@@ -596,16 +600,13 @@ export function pinSections(k) {
       const r = await api('orga/programm', { id: d.id || '', title: title.value, day: day.value, from: from.value, to: to.value, room: room.value, note: note.value });
       board.infos.programm = r.programme; progEdit = null; rerender(); toast(d.id ? T('Programmpunkt geändert.') : T('Programmpunkt angelegt – steht in den Infos und im Plan aller.'));
     }));
-    const cancel = d.id || d.title ? btn(d.id ? T('Abbrechen') : T('Leeren'), 'btn-ghost', () => { progEdit = null; rerender(); }) : null;
+    const cancel = btn(T('Abbrechen'), 'btn-ghost', () => { progEdit = null; rerender(); });
     const rows = days.filter(x => items.some(p => p.day === x)).map(x => el('div', { class: 'room-box' }, el('b', { text: dayLong(x) }),
       el('div', { class: 'persons' }, items.filter(p => p.day === x).map(p => el('div', { class: 'per' },
         el('div', { class: 'per-h' },
           el('span', { style: 'flex:1' }, el('b', { text: p.point ? clock(p.startMs) : clock(p.startMs) + '–' + clock(p.endMs) }), ' ', el('span', { class: 'notranslate', translate: 'no', text: p.title }),
             p.room ? el('span', { class: 'help' }, ' · ', el('span', { class: 'notranslate', translate: 'no', text: p.room })) : ''),
-          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
-            progEdit = { id: p.id, title: p.title, day: p.day, from: clock(p.startMs), to: p.point ? '' : clock(p.endMs), room: p.room, note: p.note }; rerender();
-            setTimeout(() => { const f = document.getElementById('prog-form'); if (f) f.scrollIntoView({ block: 'center', behavior: window.CV.scrollBehavior() }); }, 0);
-          } }, T('Ändern')),
+          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => openForm({ id: p.id, title: p.title, day: p.day, from: clock(p.startMs), to: p.point ? '' : clock(p.endMs), room: p.room, note: p.note }) }, T('Ändern')),
           el('button', { class: 'x-btn', type: 'button', 'aria-label': T('Programmpunkt löschen'), onclick: async e => {
             if (!confirm(tf('Programmpunkt löschen?\n\n„{*}“\n\nEr verschwindet aus den Infos und aus allen Plänen.', p.title))) return;
             await busy(e.currentTarget, async () => { board.infos.programm = (await api('orga/programm/delete', { id: p.id })).programme; if (progEdit && progEdit.id === p.id) progEdit = null; rerender(); toast(T('Programmpunkt gelöscht.')); });
@@ -613,10 +614,10 @@ export function pinSections(k) {
         p.note ? el('small', { class: 'help notranslate', translate: 'no', text: p.note }) : '')))));
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
-        el('h3', { text: T('Programm der Con') }),
+        el('div', { class: 'card-h' }, el('h3', { text: T('Programm der Con') }), progEdit ? null : btn(T('+ Programmpunkt'), 'btn-primary', () => openForm(blank()), { id: 'prog-neu' })),
         help(T('Veranstaltungen für alle, z. B. Begrüßung, Turnier oder Kneipenquiz. Sie stehen auf der Pinnwand unter „Infos“, in „Mein Plan“ jeder Person und in ihrem Kalender-Abo. Neue Cons aus einer Vorlage übernehmen sie (mit verschobenen Tagen).')),
-        rows.length ? el('div', null, rows) : help(T('Noch keine Programmpunkte.'))),
-      el('div', { class: 'card vw-sec', id: 'prog-form' },
+        rows.length ? el('div', { class: 'prog-days' }, rows) : help(T('Noch keine Programmpunkte.'))),
+      !progEdit ? null : el('div', { class: 'card vw-sec', id: 'prog-form' },
         el('h3', { text: d.id ? T('Programmpunkt ändern') : T('Neuer Programmpunkt') }),
         field(T('Titel'), title), field(T('Tag'), day),
         el('div', { class: 'cols' }, field(T('Beginn'), from), field(T('Ende (leer = nur Beginn)'), to)),
@@ -1023,16 +1024,18 @@ export function pinSections(k) {
     if (!confirm(tf('Allergie-Angabe von „{*}“ löschen?\n\n„{*}“\n\nNur für offensichtlich falsche oder Spaß-Einträge – die Küche sieht sie danach nicht mehr.', x.name, x.text))) return;
     await busy(b, async () => { await api('orga/kueche/allergie-loeschen', x.ref); kitchenData = null; loadKitchen(); toast(T('Allergie-Angabe gelöscht.')); });
   }
-  /** Allergien gut sichtbar (Küche). */
+  const alOpen = new Set();
+  /** Allergien gut sichtbar (Küche): zuerst, worauf zu achten ist, dann die Person. */
   function allergyBox() {
     if (!kitchenData) { if (!kitchenErr) loadKitchen(); return null; }
     const a = kitchenData.allergies || [];
     if (!a.length) return el('p', { class: 'help', text: T('🌾 Keine Allergien angegeben (Anmeldung und Essensabfragen).') });
     return el('div', { class: 'allergy-list', role: 'note' },
       el('h3', { text: tf('🌾 Allergien – {*}', plural(a.length, 'Person', 'Personen')) }),
-      el('ul', null, a.map(x => el('li', null, el('b', { text: x.name + ': ' }), x.text, x.info ? el('small', { text: ' – ' + x.info }) : null,
-        k.isAdmin() && x.ref ? [' ', btn(T('Löschen'), 'btn-ghost btn-sm danger-link', e => delAllergy(e.currentTarget, x))] : null))),
-      null);
+      el('ul', { class: 'al' }, a.map((x, i) => {
+        const m = k.isAdmin() && x.ref ? mehr(el, alOpen, 'al-' + i, tf('Mehr zu {*}', x.name), el('div', { class: 'actions' }, btn(T('Allergie-Angabe löschen'), 'btn-ghost btn-sm danger-link', e => delAllergy(e.currentTarget, x)))) : null;
+        return el('li', null, el('span', null, el('b', { translate: 'no', text: x.text }), el('span', { class: 'al-who' }, el('span', { translate: 'no', text: x.name }), x.info ? el('small', { text: ' · ' + x.info }) : null)), m && m.b, m && m.box);
+      })));
   }
   /** Essensplan: nur eine Zeile, wie viele Allergien und vegetarisch/vegan – die Listen mit Namen stehen in der Küche. */
   function dietHint() {
@@ -1380,7 +1383,7 @@ export function pinSections(k) {
     }));
     return el('div', { class: 'vw-sec' },
       regMeals
-        ? el('div', { class: 'banner-ok', role: 'note', text: T('Das Essen fragt schon die Anmeldung ab. Wer seine Anmeldung mit der Pinnwand verknüpft hat, sieht dort seine Auswahl und muss nichts mehr eintragen. Meist ist nur noch das Mittagessen am letzten Tag offen – das fragst du am besten gleich bei der Anmeldung (Essen › Essensplan › „Essensfrage bei der Anmeldung“). Eine Abfrage hier steht dagegen auf der Pinnwand und ist freiwillig.') })
+        ? help(T('Das Essen fragt schon die Anmeldung ab – wer sie mit der Pinnwand verknüpft hat, muss hier nichts eintragen. Eine Abfrage hier steht auf der Pinnwand und ist freiwillig. Das Mittagessen am letzten Tag fragst du am besten gleich bei der Anmeldung: Essen › Essensplan › „Essensfrage bei der Anmeldung“.'))
         : help(T('Wer isst wann mit? Die Abfrage erscheint auf der Pinnwand; alle tragen sich mit Name und PIN ein. Beim Einschalten bekommen alle mit Benachrichtigungen eine Push-Nachricht (bei „offen ab“ erst dann). Alternativ fragt die Anmeldung die Verpflegung ab, wenn du sie dort einschaltest.')),
       el('div', { class: 'actions' }, hasLastLunch ? null : lastLunch, btn(T('Neue Essensabfrage'), regMeals ? 'btn-soft' : 'btn-primary', () => { mpView = { edit: null }; rerender(); })),
       hasLastLunch ? help(T('Die Abfrage „Mittag am letzten Tag“ gibt es schon – unten bearbeiten, ausschalten oder auswerten.')) : null,

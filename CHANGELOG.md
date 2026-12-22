@@ -2,6 +2,34 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.82.0 – Dezember 2026
+
+**Gewinn und Verlust**
+
+- [Ausgaben](docs/Ausgaben.md): Gewinn- und Verlustrechnung je Con mit Einnahmen, Ausgaben nach Kategorie, Ergebnis und Ausblick mit offenen Posten.
+- Neu unter Einstellungen › Gewinn & Verlust: alle Cons zusammen, je Kalenderjahr oder je Geschäftsjahr mit eigenem Startdatum. Zahlungen zählen nach Zahlungsdatum oder nach Beginn der Con.
+- Beide Ansichten lassen sich drucken oder als PDF sichern.
+
+**Übersichtlicher**
+
+- Verwaltung: kompakte Zeilen für Ausgaben, Spiele & Flohmarkt, Personen und Ankunft, seltenere Knöpfe hinter „Mehr“. Bei den Anmeldungen sind alle Zeilen gleich breit, bei der Ankunft steht oben, wer noch fehlt.
+- Spiele & Flohmarkt: Jedes Spiel zeigt, wie oft es mitgebracht wird und von wem.
+- Pinnwand: Dauerspiele sind eine schmale Zeile. Die Knöpfe für Mitteilungen, Nachrichten und Warteliste zeigen am Handy Symbol und Zahl, nichts wird mehr abgeschnitten.
+- App-Einstellungen: ein Knopf zurück zu allen Cons, Kennzahlen am Handy ohne abgeschnittene Spalte.
+- Küche nennt zuerst die Allergie, dann die Person. Der Zimmerplan kennzeichnet nur, wer raucht. Platzhalter zeigen zuerst die häufigsten. Das Formular fürs Programm öffnet sich erst bei „+ Programmpunkt“.
+- Anmeldung: „Schon angemeldet? Link neu schicken“ steht über dem Formular.
+
+**Behoben**
+
+- Anmeldungen: Ändern zwei Personen gleichzeitig Tarif und Helfer-Schalter, stimmt der Betrag. Ein Tarifwechsel weist auf eine vorhandene Rechnung mit altem Betrag hin.
+- „Bearbeiten“ fragt vor dem Verwerfen auch bei ungültigen Angaben nach und weist auf ein fehlendes Geschlecht hin, das für die Zimmerverteilung gebraucht wird.
+- Nach „Sensible Daten löschen“ bleibt der Betrag beim Helfer-Schalter richtig. Ist die Zahlung ausgeschaltet, zählt die Finanzübersicht keine offenen Forderungen mehr.
+- Rechnungen: Lange Ausstellernamen laufen nicht mehr in die Überschrift. Prozentwerte und Datumsangaben stehen in deutscher Schreibweise, Umlaute in den Signaturdetails stimmen.
+- Pinnwand: Große Tische bleiben bearbeitbar, wenn der Titel aus der Schnellauswahl entfernt wurde. Wer sich kurz vor Beginn zum Erklären einträgt, bekommt nicht sofort eine Erinnerung.
+- Das Anmeldeformular ist auf Englisch vollständig übersetzt.
+
+Kleine Datenbank-Ergänzung (Migration 0063), vorhandene Daten bleiben unverändert.
+
 ## 0.81.0 – Dezember 2026
 
 **„Helfer, ohne Kosten“ gilt jetzt je Person**

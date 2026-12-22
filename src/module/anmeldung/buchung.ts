@@ -69,6 +69,7 @@ function personOf(raw: Record<string, unknown>, i: number, old: PersonIn | undef
     if (diet === 'normal' || diet === old?.diet || (diet === 'veg' && s.meals.veg) || (diet === 'vegan' && s.meals.vegan)) p.diet = diet as PersonIn['diet'];
   }
   if (has('helper')) p.helper = raw.helper === true;
+  if (old && !sameBooking(old, p)) p.kept = undefined; // andere Nächte, Zimmerart oder Verpflegung: mit den jetzigen Preisen
   return p;
 }
 
@@ -163,6 +164,8 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
     if (booking && payOn && fixed !== null) W('Der Betrag ist von Hand festgelegt und bleibt {*}.', euroL(fixed, lang));
     if (payOn && fixed === null && 'drift' in sums && sums.drift) W('Die Preise haben sich seit der Anmeldung geändert – gerechnet wurde mit den jetzigen.');
     for (const p of next) if (booking && p.tariffId && !(s.tariffs || []).some(t => t.id === p.tariffId)) W('Den Tarif von {*} gibt es nicht mehr – gerechnet wird mit dem Normalpreis.', nameOf(p));
+    // Fürs Zimmer nötig: Teilnehmende müssen es angeben, beim Bearbeiten fällt es sonst niemandem auf
+    if (s.askGender !== false) for (const p of next) if (p.stay === 'night' && !p.gender && oldIn.get(p.id)?.stay !== 'night') W('Bei {*} fehlt noch das Geschlecht für die Zimmerverteilung – bitte in der Anmeldung nachtragen.', nameOf(p));
     const inv = before !== after ? await invoiceOf(env, con, reg.id) : undefined;
     if (inv) W('Es gibt schon die Rechnung {*} mit dem alten Betrag. Bitte stornieren und neu ausstellen.', inv);
     // Antworten auf Essensfragen und Koch-/Bestelleinträge an Tagen, an denen die Person nicht mehr da ist, fallen weg

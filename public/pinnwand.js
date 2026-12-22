@@ -230,7 +230,7 @@
   function avatarColor(name){
     let h = 0; for (const c of String(name)) h = (h*31 + c.codePointAt(0)) >>> 0;
     const hues = [150, 28, 200, 340, 265, 95, 12, 185];
-    return `hsl(${hues[h % hues.length]} 42% 42%)`;
+    return `hsl(${hues[h % hues.length]} 42% 35%)`;
   }
   function initials(name){ const p = String(name).replace(/[^\p{L}\p{N}\s]/gu,'').trim().split(/\s+/).filter(Boolean); if (!p.length) return '?'; return ((p[0]||'?')[0] + (p.length > 1 ? p[p.length-1][0] : (p[0][1]||''))).toUpperCase(); }
 
@@ -333,6 +333,7 @@
     if (loaded) {
       const nx = nextCard(); if (nx) parts.push(nx);
       quick.append(...[newsChip(), msgChip(), ...waitChips(), pinChip(), pushChip(), meChip()].filter(Boolean));
+      quick.classList.toggle('eng', quick.childElementCount > 2); // viele Knöpfe: am Handy nur Symbol und Zahl, damit nichts abgeschnitten wird
       if (quick.childElementCount) parts.push(quick);
       const hint = modCall('spielpartner', 'hint'); // Modul „Spielpartner“: „Erste Con? Hier findest du eine Runde …“
       if (hint) { hint.id = 'seek-hint'; parts.push(hint); }
@@ -343,6 +344,8 @@
   }
   const renderMsgHint = renderNextUp; // Name in der Schnittstelle der Module
   function chip(ic, cls, onClick, ...kids){ const b = el('button', 'nu-more' + (cls ? ' ' + cls : '')); b.type = 'button'; if (ic) b.append(icon(ic)); b.append(...kids); b.addEventListener('click', onClick); return b; }
+  /** Knopf, dessen Beschriftung am Handy wegfallen kann (.lbl; dafür .n): Name für Vorlesehilfen, Hinweis beim Darüberfahren. */
+  function named(b, label, title){ b.setAttribute('aria-label', label); b.title = title || label; return b; }
   /* ---------- Push: „Benachrichtigen, wenn ich nachrücke“ ---------- */
   const KEY_PUSH = KP + 'push';
   const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -357,8 +360,7 @@
     if (!pushSupported && !isIOS) return null;
     if (pushSupported && Notification.permission === 'denied') return null;
     if (!shown) ls.set(KEY_PUSH + '.hint', today);
-    const b = chip('megaphone', '', enablePush, T('Benachrichtigungen einschalten')); b.title = T('Benachrichtigen, wenn ich nachrücke oder die Orga etwas mitteilt');
-    return b;
+    return named(chip('bell', 'bell', enablePush, el('span', 'lbl', T('Benachrichtigungen einschalten'))), T('Benachrichtigungen einschalten'), T('Benachrichtigen, wenn ich nachrücke oder die Orga etwas mitteilt'));
   }
   async function enablePush(){
     if (isIOS && !standalone()) {
@@ -488,17 +490,20 @@
   // Neue Nachrichten (Direktnachrichten, Flohmarkt)
   function msgChip(){
     const n = backend.marketUnread(); if (!n) return null;
-    return chip('chat', 'hot', () => modCall('spiele', 'openGames', 'inbox'), n === 1 ? T('1 neue Nachricht') : tf('{*} neue Nachrichten', n));
+    const txt = n === 1 ? T('1 neue Nachricht') : tf('{*} neue Nachrichten', n);
+    return named(chip('chat', 'hot', () => modCall('spiele', 'openGames', 'inbox'), el('span', 'lbl', txt), el('b', 'n', n)), txt);
   }
   // Neue Mitteilungen der Orga: mit den ersten Worten der neuesten
   function newsChip(){
     const u = unread(); if (!u.length) return null;
     const txt = u[0].text.replace(/\s+/g, ' '), head = u.length === 1 ? T('Neue Mitteilung der Orga') : tf('{*} neue Mitteilungen der Orga', u.length);
-    const b = chip('megaphone', 'news', openInfos, el('b', null, u.length === 1 ? T('Mitteilung') : tf('{*} Mitteilungen', u.length)), noTr(el('span', 'pv', txt)));
+    const b = chip('megaphone', 'news', openInfos, el('b', 'lbl', u.length === 1 ? T('Mitteilung') : tf('{*} Mitteilungen', u.length)), el('b', 'n', u.length), noTr(el('span', 'pv', txt)));
     b.setAttribute('aria-label', tf('{*}: {*}. Öffnen', head, txt)); return b;
   }
-  const waitChips = () => conOver ? [] : tables.filter(t => (t.warteliste || []).some(p => p.me)).map(t =>
-    chip('clock', '', () => focusTable(t.id), el('b', null, tf('Warteliste {*}.', t.warteliste.findIndex(p => p.me) + 1)), noTr(el('span', 'pv', t.spiel + ' · ' + T(SHORT[t.tag] + ' ' + t.uhrzeit)))));
+  const waitChips = () => conOver ? [] : tables.filter(t => (t.warteliste || []).some(p => p.me)).map(t => {
+    const n = t.warteliste.findIndex(p => p.me) + 1, when = T(SHORT[t.tag] + ' ' + t.uhrzeit);
+    return named(chip('wait', '', () => focusTable(t.id), el('b', 'lbl', tf('Warteliste {*}.', n)), el('b', 'n', n + '.'), noTr(el('span', 'pv lbl', t.spiel + ' · ' + when))), tf('Warteliste · Platz {*}', n) + ': ' + t.spiel + ' · ' + when);
+  });
   const pinChip = () => pinMissing.length && !conOver ? chip('lock', 'hot', () => openDevice(), tf('PIN festlegen für {*}', pinMissing.join(', '))) : null;
   /** Wer auf diesem Gerät angemeldet ist (Antippen: Konto, PIN, Benachrichtigungen) – oder „Schon dabei? Anmelden“. */
   function meChip(){
@@ -509,8 +514,8 @@
       const b = chip('leave', '', () => openDevice(), T('Schon dabei? Anmelden')); b.title = modOn('konten') ? T('Mit Benutzername oder Name + PIN') : T('Mit Name + PIN'); return b;
     }
     const a = el('span', 'ava', initials(who[0])); a.style.background = avatarColor(who[0]); a.setAttribute('aria-hidden', 'true');
-    const b = chip('', 'who', () => openDevice(), a, noTr(el('span', null, who.length === 1 ? who[0] : who[0] + ' +' + (who.length - 1))));
-    b.setAttribute('aria-label', tf('Angemeldet als {*}. PIN und Benachrichtigungen öffnen', who.join(', '))); return b;
+    const b = chip('', 'who', () => openDevice(), a, noTr(el('span', 'lbl', who.length === 1 ? who[0] : who[0] + ' +' + (who.length - 1))), who.length > 1 ? el('b', 'n', '+' + (who.length - 1)) : '');
+    b.title = who.join(', '); b.setAttribute('aria-label', tf('Angemeldet als {*}. PIN und Benachrichtigungen öffnen', who.join(', '))); return b;
   }
   /** Die nächste eigene Partie – mit „In den Kalender“ gleich daran. */
   function nextCard(){
@@ -704,12 +709,36 @@
         flow.append(el('div', 'past-h', n === 1 ? T('Vorbei · 1 Partie') : tf('Vorbei · {*} Partien', n)));
       }
       const t0 = items[0];
+      // Dauerspiele laufen über mehrere Tage: schmale Zeile, damit die Tische des Tages oben stehen (Antippen öffnet die ganze Karte)
+      if (t0.dauer && !isOver(t0)) { const g = el('section', 'dauer-g'); g.setAttribute('aria-label', T('Über mehrere Tage')); items.forEach(t => g.append(cardOpen(t) ? card(t) : dauerRow(t))); flow.append(g); return; }
       const h = el('h2','group-h'); h.append(el('span','t', t0.dauer ? T('Über mehrere Tage') : (all ? DAYS[t0.tag]+', ' : '')+tf('ab {*} Uhr', hourOf(t0))));
       const end = Math.max(...items.map(endOf)); // Gruppe gilt als beendet, wenn alle ihre Partien vorbei sind
       const r = rel(items[0].startMs, end); const rs = el('span','rel '+r.cls, r.txt); rs.dataset.ms = items[0].startMs; rs.dataset.end = end; if (!t0.dauer) h.append(rs);
       flow.append(timeGroup(h, items));
     });
     flow.append(...progsBefore(Infinity));
+  }
+  /** Dauerspiel als eine Zeile: Stand, Titel, Zeit, Raum, Belegung und der wichtigste Knopf. */
+  function dauerRow(t){
+    const f = free(t), closed = t.status === 'geschlossen', me = t.teilnehmer.some(p => p.me), waitPos = (t.warteliste || []).findIndex(p => p.me) + 1, live = minutesUntil(t.startMs) <= 0;
+    const row = el('div', 'dauer' + (me || t.own || waitPos ? ' mine' : '')), b = el('button', 'dauer-m'); b.type = 'button'; row.dataset.id = t.id;
+    const top = el('span', 'dauer-t');
+    top.append(noTr(el('b', 'dauer-n', t.spiel)), el('span', 'badge ' + (live ? 'live' : 'open'), live ? T('Läuft') : T('Mehrtägig')));
+    if (me) top.append(el('span', 'badge me', T('Du bist dabei')));
+    if (waitPos) top.append(el('span', 'badge wait', tf('Warteliste · Platz {*}', waitPos)));
+    if (t.erklaererFehlt && !conOver) top.append(el('span', 'badge need', T('Regelerklärer benötigt')));
+    if (closed) top.append(el('span', 'badge closed', T('Anmeldung geschlossen')));
+    const sub = el('span', 'dauer-s'), bit = x => { if (sub.childNodes.length) sub.append(' · '); sub.append(x); };
+    bit(tf('{*} {*} – {*} {*} Uhr', SHORT[t.tag], t.uhrzeit, SHORT[t.bisTag] || '', t.bisUhrzeit)); if (whereOf(t)) bit(whereEl(t)); bit(t.anzahl + ' / ' + tf('{*} belegt', t.maxSpieler));
+    const go = icon('chev'); go.setAttribute('class', 'i dauer-i'); b.append(top, sub, go);
+    b.setAttribute('aria-expanded', 'false'); b.title = T('Details anzeigen');
+    b.addEventListener('click', () => { setCardOpen(t.id, true); render(); document.querySelector('.card[data-id="' + CSS.escape(t.id) + '"] .card-toggle')?.focus({preventScroll: true}); });
+    row.append(b);
+    if (!me && !waitPos && !closed && !conOver && !signupLater()) {
+      if (f > 0) row.append(btn(T('Mitspielen'), 'btn-primary btn-sm', () => openJoin(t), 'plus'));
+      else if ((t.warteliste || []).length < 20) row.append(btn(T('Auf die Warteliste'), 'btn-soft btn-sm', () => openJoin(t, true), 'clock'));
+    }
+    return row;
   }
   /** Eine Uhrzeit: Überschrift und Karten, jede in einer Zelle des gemeinsamen Rasters (Überschrift nur in der ersten). */
   function timeGroup(h, items){
@@ -851,7 +880,7 @@
     else s1.append(icon('clock'), el('b', 'when', allDays() || arch ? tf('{*}, {*} Uhr', SHORT[t.tag], t.uhrzeit) : tf('{*} Uhr', t.uhrzeit)), FIELDS.duration ? ' · ' + tf('ca. {*}', durTxt(t.dauerMin)) : '');
     const s2 = el('span'); s2.append(icon('pin'), whereEl(t));
     meta.append(s1); if (whereOf(t)) meta.append(s2);
-    if (t.level) meta.append(el('span', 'lv', tf('Schwierigkeit: {*}', T(t.level))));
+    if (t.level) { const lv = el('span', 'lv'); lv.title = tf('Schwierigkeit: {*}', T(t.level)); lv.append(icon('level'), el('span', null, T(t.level))); meta.append(lv); }
 
     // Kartenkopf (immer sichtbar, antippen = Details auf/zu) und ausklappbare Details.
     const open = cardOpen(t), head = el('div','card-head'), det = el('div','card-details'); det.id = 'det-' + t.id; det.hidden = !open;

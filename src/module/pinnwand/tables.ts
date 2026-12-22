@@ -186,7 +186,7 @@ export async function editTable(req: Request, env: Env, con: ConRow, id: string)
   const b = await readBody(req);
   const { x, max, wait } = await guarded(env, 'tisch:' + con.id, TABLES_BUSY, async guard => {
     const x = await tableInput(env, con, r, b, t, m.orga);
-    const c = await counts(env, t.id), max = maxPlayers(b.maxPlayers, x.game, c.players, isCustomPick(con, x.game));
+    const c = await counts(env, t.id), max = maxPlayers(b.maxPlayers, x.game, c.players, isCustomPick(con, x.game) || Number(b.maxPlayers) === t.max_players); // bisherige Platzzahl geht immer (z. B. Titel inzwischen aus der Schnellauswahl genommen)
     if (x.startMs + x.dur * 60e3 <= Date.now()) fail(400, 'Diese Uhrzeit liegt bereits in der Vergangenheit.');
     if (x.startMs !== t.start_ms && (x.startMs < r.startMs || x.startMs >= r.endMs)) fail(400, 'Die Con läuft von ' + when(r.startMs, r) + ' bis ' + when(r.endMs, r) + '.');
     const before: Record<string, string> = { Spiel: t.game, Tag: t.day, Zeit: t.clock, Dauer: durText({ multi: !!t.multi_day, startMs: t.start_ms, dur: t.duration_min }, r), Raum: t.room || '–', Tisch: t.spot || '–', ...extrasOf(con, t), Plätze: String(t.max_players), 'Mit-Leitung': t.co_lead || '–' };
@@ -238,7 +238,7 @@ export async function explain(req: Request, env: Env, con: ConRow, id: string) {
   if (endOf(t) <= Date.now()) fail(409, 'Diese Partie ist schon vorbei.');
   if (!t.explain_need || !liveTableFields(con).explainer) fail(409, 'Für diesen Tisch wird niemand zum Erklären gesucht.');
   // Nur eintragen, wenn noch niemand erklärt – Prüfung und Eintrag in EINER Anweisung
-  const r = await env.DB.prepare("UPDATE game_tables SET explainer_id = ? WHERE id = ? AND explain_need = 1 AND explainer_id IS NULL AND status != 'deleted'").bind(p.id, t.id).run();
+  const r = await env.DB.prepare("UPDATE game_tables SET explainer_id = ?, explainer_ms = ? WHERE id = ? AND explain_need = 1 AND explainer_id IS NULL AND status != 'deleted'").bind(p.id, Date.now(), t.id).run();
   if (!r.meta.changes) fail(409, 'Hier erklärt schon jemand die Regeln.');
   await env.DB.batch([logStmt(env, { con: con.id, table: t.id, action: 'erklaert', person: p.name, actor: p.name, game: t.game }), bump(env, con.id)]);
   await explainerPush(env, con, t, p.id);

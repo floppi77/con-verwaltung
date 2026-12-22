@@ -20,7 +20,7 @@ Organisiere deine Brettspiel-Con von der Anmeldung bis zur Abrechnung. Auf der L
 - **Programm:** Partien, Mahlzeiten und Veranstaltungen in „Mein Plan“ sammeln und im eigenen Kalender abonnieren.
 - **Spiele und Flohmarkt:** Mitgebrachte Spiele ankündigen, Spielwünsche äußern und Spiele zum Verkauf anbieten.
 - **Abrechnung:** Zahlungen erfassen, signierte PDF-Rechnungen verschicken und Daten fürs Finanzamt exportieren.
-- **[Ausgaben](docs/Ausgaben.md):** Kosten und Belege nach Kategorien verwalten, auch privat ohne Anmeldung oder Rechnungen. Pro Con zuschaltbar.
+- **[Ausgaben](docs/Ausgaben.md):** Kosten und Belege nach Kategorien verwalten, auch privat ohne Anmeldung oder Rechnungen. Pro Con zuschaltbar. Gewinn- und Verlustrechnung je Con und für alle Cons eines Kalender- oder Geschäftsjahres.
 - **Nächste Con:** Statistiken auswerten und eine neue Con aus einer Vorlage anlegen.
 
 ## Eigene Con einrichten

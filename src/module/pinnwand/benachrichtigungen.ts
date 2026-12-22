@@ -106,7 +106,7 @@ const MINE = `SELECT s.person_id, t.id AS table_id, t.start_ms, t.game, t.room, 
   UNION ALL SELECT t.host_id, t.id, t.start_ms, t.game, t.room, t.spot, n.remind_min, t.created_ms
     FROM game_tables t JOIN notify_prefs n ON n.person_id = t.host_id
     WHERE t.con_id = ?1 AND t.status != 'deleted' AND n.remind_min > 0
-  UNION ALL SELECT t.explainer_id, t.id, t.start_ms, t.game, t.room, t.spot, n.remind_min, t.created_ms
+  UNION ALL SELECT t.explainer_id, t.id, t.start_ms, t.game, t.room, t.spot, n.remind_min, COALESCE(t.explainer_ms, t.created_ms)
     FROM game_tables t JOIN notify_prefs n ON n.person_id = t.explainer_id
     WHERE t.con_id = ?1 AND t.status != 'deleted' AND n.remind_min > 0`;
 type Due = { person_id: string; table_id: string; start_ms: number; game: string; room: string; spot: string; remind_min: number; since: number };

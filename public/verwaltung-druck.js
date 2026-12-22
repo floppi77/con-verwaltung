@@ -23,10 +23,10 @@ export function span(con) {
 const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) + (parseInt(b.slice(i, i + 2), 16) - parseInt(a.slice(i, i + 2), 16)) * t).toString(16).padStart(2, '0')).join('');
 
 /** Farben des Farbschemas (heller Modus) aus theme.css der Con; ohne eigenes Schema Grün. */
-export async function themeColors(slug) {
+export async function themeColors(slug, theme) {
   let v = {};
   try {
-    const css = await (await fetch('/c/' + slug + '/theme.css')).text(), m = css.match(/:root\{([^}]*)\}/);
+    const css = await (await fetch(slug ? '/c/' + slug + '/theme.css' : '/api/theme.css?t=' + encodeURIComponent(theme || ''))).text(), m = css.match(/:root\{([^}]*)\}/);
     if (m) for (const [, k, c] of m[1].matchAll(/(--[\w-]+):(#[0-9a-fA-F]{6})/g)) v[k] = c;
   } catch { /* Grün */ }
   const brand = v['--brand'] || '#1e6b3c';
@@ -248,17 +248,17 @@ export function orgaHinweise(w, o) {
     '<h3>' + T('Was die Verwaltung kann („⚙️ Verwaltung“)') + '</h3>' + table([
       [tH('Con'), tH('<b>Zeitraum</b> (Beginn/Ende), <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Module</b>.')],
       [tH('Anmeldung einrichten'), tH('Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, Verpflegung und Preise.')],
-      [tH('Teilnehmende'), tH('<b>Anmeldungen</b> (neue anhaken › <b>Zusage</b> oder <b>Warteliste</b>; bezahlt, <b>Helfer, ohne Kosten</b>, ✉️ Mail; 🌾 = Allergie), <b>Zimmerplan</b> (automatisch zuordnen), <b>Ankunft</b> (alle alphabetisch abhaken, mit Zimmer), <b>Export &amp; Druck</b> (CSV, Teilnehmerliste, Namensschilder), <b>Rundmail</b>, <b>Einladungen</b> (auch als Helfer).')],
+      [tH('Teilnehmende'), tH('<b>Anmeldungen</b> (neue anhaken › <b>Zusage</b> oder <b>Warteliste</b>; bezahlt, <b>Helfer, ohne Kosten</b>, ✉️ Mail; 🌾 = Allergie), <b>Zimmerplan</b> (automatisch zuordnen), <b>Ankunft</b> (abhaken, mit Zimmer; wer fehlt, steht oben), <b>Export &amp; Druck</b> (CSV, Teilnehmerliste, Namensschilder), <b>Rundmail</b>, <b>Einladungen</b> (auch als Helfer).')],
       [tH('Essen'), tH('<b>Essensplan</b> (Mahlzeiten, Zeiten, Gerichte), <b>Essensabfragen</b>, <b>Küche</b> (mit Allergien), <b>Kochen &amp; Einkaufen</b> und <b>Rezeptsammlung</b> (Selbstversorger).')],
       [tH('Pinnwand'), tH('<b>Spielräume &amp; Tische</b> („Tische eröffnen ab“, Mitspielen nur während der Con, Felder beim Tisch-Eröffnen, Räume, Tischliste), <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, Werwölfe, eigene Spiele), <b>Personen &amp; PINs</b> (wer darf drauf, Person anlegen, Name, PIN, löschen), <b>Mitteilungen</b> (mit Push), Aushang &amp; Orga-Hinweise, <b>Spiele &amp; Flohmarkt</b>.')],
-      [tH('Admin (nur Admins)'), tH('<b>Orga-Links</b>, <b>Daten nach der Con</b> (sensible Daten, Nachrichten, Anmelde- und Pinnwand-Daten – Reihenfolge frei), <b>Protokoll</b>, <b>Bug melden / Wunsch</b>. Für alle Cons auf der Startseite unter <b>⚙️ Einstellungen</b>: Admin-Zugang, <b>Admins</b>, <b>Teilnehmer-Konten</b>, E-Mail-Versand.')],
+      [tH('Admin (nur Admins)'), tH('<b>Orga-Links</b>, <b>Ausgaben</b> (mit Gewinn- und Verlustrechnung), <b>Daten nach der Con</b> (sensible Daten, Nachrichten, Anmelde- und Pinnwand-Daten – Reihenfolge frei), <b>Protokoll</b>, <b>Bug melden / Wunsch</b>. Für alle Cons auf der Startseite unter <b>⚙️ Einstellungen</b>: Admin-Zugang, <b>Admins</b>, <b>Teilnehmer-Konten</b>, <b>Gewinn &amp; Verlust</b>, E-Mail-Versand.')],
     ]) +
     '<h3>' + T('Am Tisch (im Orga-Modus)') + '</h3>' + list([
       tH('Jeden Tisch <b>bearbeiten</b> (Zeit, Dauer, Raum, Plätze, Hinweise), Anmeldung <b>schließen/öffnen</b>, Tisch <b>löschen</b>.'),
       tH('Mitspieler <b>eintragen</b> (auch vor Con-Beginn) und <b>entfernen</b> – die Warteliste rückt automatisch nach; wer Benachrichtigungen an hat, bekommt eine Nachricht. Beim Tippen grenzt sich die Liste der Personen ein; ist die Pinnwand nur für Angemeldete, geht nur jemand aus der Liste.'),
       tH('<b>Kneipenquiz</b> und <b>Blood on the Clocktower</b>: <b>Mit-Leitung</b> eintragen (belegt keinen Platz). Kneipenquiz: <b>Gruppen auslosen</b>.'),
       tH('<b>„Regelerklärer benötigt“</b>: Wer die Regeln kennt, trägt sich auf der Karte ein, alle am Tisch bekommen Bescheid. Austragen: „Verwalten“ am Tisch. Einschalten: Verwaltung › Pinnwand › Spielräume &amp; Tische.'),
-      tH('Verwaltung › Pinnwand › <b>Spiele &amp; Flohmarkt</b>: Einträge prüfen, ändern, unpassende entfernen. Die Zahl neben jedem mitgebrachten Spiel (Heatmap) zeigt, wie viele es spielen wollen – gut, um Tische zu planen.'),
+      tH('Verwaltung › Pinnwand › <b>Spiele &amp; Flohmarkt</b>: Einträge prüfen, ändern, unpassende entfernen. In der Zeile steht, wie oft ein Spiel mitgebracht wird und wie viele es spielen wollen – gut, um Tische zu planen.'),
       tH('Alle Orga-Änderungen stehen im Verlauf des Tisches als <b>„von Orga“</b>.'),
     ]) +
     '<h3>' + T('Häufige Fälle') + '</h3>' + table([
@@ -272,7 +272,7 @@ export function orgaHinweise(w, o) {
       [tH('Spaß- oder Doppeleintrag'), tH('Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.')],
       [tH('Ankunft und Schlüssel'), tH('Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › <b>Teilnehmerliste</b>.')],
       [tH('Helfer (kostenlos)'), tH('Anmeldungen › <b>„Helfer, ohne Kosten“</b> je Person anhaken – oder gleich so einladen (Einladungen › Von Hand): Die Mail sagt, dass sie nichts zahlen.')],
-      [tH('Essen und Allergien'), tH('Teilnehmende › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber alle <b>Allergien</b> mit Namen – zum Drucken für die Küche. Selbstversorger: <b>Kochen &amp; Einkaufen</b> druckt Kochplan (mit Allergenen) und Einkaufsliste.')],
+      [tH('Essen und Allergien'), tH('Essen › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber alle <b>Allergien</b> mit Namen – zum Drucken für die Küche. Selbstversorger: <b>Kochen &amp; Einkaufen</b> druckt Kochplan (mit Allergenen) und Einkaufsliste.')],
     ]) +
     '<h3>' + T('Gut zu wissen') + '</h3>' + list([
       tH('<b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle. <b>Eine Woche nach dem Ende</b> wird die Con archiviert – dann sieht sie nur noch der Admin. Nächste Con: <b>neue Con aus Vorlage</b>.'),
@@ -336,6 +336,28 @@ export function nameBadges(w, o) {
     tH('<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>{*} · 90 × 55 mm, an den gestrichelten Linien ausschneiden. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>', pluralT(people.length, 'Namensschild', 'Namensschilder')) +
     pages.map(pg => '<div class="sheet">' + pg.map(badge).join('') + '</div>').join('') + '<script>' + BADGE_FIT + '</script></body></html>');
   w.document.close(); w.focus();
+}
+
+/** Gewinn- und Verlustrechnung (Daten: guvPrintData in guv.js): Ergebnis mit zwei Balken, Einnahmen und Ausgaben nebeneinander, Ausblick, bei Jahren je Con eine Zeile. */
+export function guvDruck(w, o) {
+  const { c } = o, rows = list => list.map(([l, n, pct]) => '<li><span>' + esc(l) + (pct ? ' <small>' + pct + ' %</small>' : '') + '</span><b>' + esc(n) + '</b></li>').join('');
+  const bar = (label, n, width, cls) => '<div class="gb"><span>' + esc(label) + '</span><i><u class="' + cls + '" style="width:' + width.toFixed(1) + '%"></u></i><b>' + esc(n) + '</b></div>';
+  const col = (title, cls, list, none, label, sum) => '<section><h3><i class="' + cls + '"></i>' + esc(title) + '</h3><ul>' + (rows(list) || '<li><span>' + esc(none) + '</span></li>') + '</ul><div class="gs"><span>' + esc(label) + '</span><b>' + esc(sum) + '</b></div></section>';
+  const extra = /* i18n-ok: CSS */ `<style>.gh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12mm;align-items:center;padding:7mm 8mm;border-radius:4mm;background:${o.neg ? '#fdecea' : c.soft}}.gh .gr span{display:block;font-size:11pt;font-weight:700;color:${o.neg ? '#b42318' : c.ink}}.gh .gr b{display:block;margin-top:1mm;font-size:23pt;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums;color:${o.neg ? '#b42318' : c.ink}}
+.gb{display:grid;grid-template-columns:21mm minmax(0,1fr) 25mm;gap:3mm;align-items:center;font-size:10.5pt}.gb+.gb{margin-top:3mm}.gb i{display:block;height:4mm}.gb u{display:block;height:4mm;min-width:.6mm;border-radius:0 1mm 1mm 0}.gb b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}u.in,h3 i.in{background:#1e6b3c}u.out,h3 i.out{background:#b8862f}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:9mm}.g2 section{display:flex;flex-direction:column}.g2 h3,.go h3,h3.gt{margin:0 0 2mm;font-size:12.5pt;color:#17231c}h3.gt{margin-top:9mm}.g2 h3 i{display:inline-block;width:3mm;height:3mm;border-radius:1mm;margin-right:2mm}
+.g2 ul,.go ul{list-style:none;margin:0;padding:0;flex:1}.g2 li,.go li,.gs{display:flex;justify-content:space-between;gap:4mm;padding:2.2mm 0;border-top:.5pt solid #e2dacb;font-size:10.5pt}.g2 li b,.go li b,.gs b{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500}.g2 small{color:#5b6a60;font-size:8.5pt}.gs{border-top:1.3pt solid #17231c;margin-top:1mm;font-weight:800}.gs b{font-weight:800}
+.go{margin-top:9mm;padding:5mm 6mm;border:.8pt solid #e2dacb;border-radius:3mm}.go li:last-child,.go li:last-child b{font-weight:800}
+table.gc{border-collapse:collapse;font-size:10pt}table.gc th,table.gc td{background:none!important;width:auto!important;padding:2.2mm 1mm;border-top:.5pt solid #e2dacb;text-align:right;white-space:nowrap;font-weight:500;font-size:10pt;font-variant-numeric:tabular-nums;color:#17231c}table.gc th:first-child,table.gc td:first-child{width:46%!important;text-align:left;white-space:normal}table.gc tr.k th{border:0;font-size:9pt;font-weight:700;color:#5b6a60}table.gc small{display:block;color:#5b6a60}table.gc td:last-child{font-weight:800}table.gc td.neg{color:#b42318}
+.gn{margin-top:7mm!important;font-size:9pt;color:#5b6a60}</style>`;
+  const cons = o.cons ? '<h3 class="gt">' + esc(T('Je Con')) + '</h3><table class="gc"><tr class="k">' + [T('Con'), T('Einnahmen'), T('Ausgaben'), T('Ergebnis')].map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>' +
+    o.cons.map(([name, sub, a, b, r, neg]) => '<tr><td>' + esc(name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</td><td>' + esc(a) + '</td><td>' + esc(b) + '</td><td' + (neg ? ' class="neg"' /* i18n-ok: CSS */ : '') + '>' + esc(r) + '</td></tr>').join('') + '</table>' : '';
+  shell(w, o.head + ' – ' + T('Gewinn- und Verlustrechnung'), c, extra + '<div class="band">' + (o.logo ? '<img src="' + esc(o.logo) + '" alt="">' : '') + '<div><div class="kicker">' + esc(o.head) + '</div><h1>' + esc(T('Gewinn- und Verlustrechnung')) + '</h1><div class="sub">' + esc(o.con ? span(o.con) : o.sub) + '</div></div></div>' +
+    (o.demo ? '<div class="warnband">' + esc(T('MUSTER – Demodaten, alles erfunden')) + '</div>' : '') +
+    '<main><div class="gh"><div class="gr"><span>' + esc(tf('Ergebnis: {*}', o.word)) + '</span><b>' + esc(o.result) + '</b></div><div>' + bar(T('Einnahmen'), o.incomeSum, o.bars[0], 'in') + bar(T('Ausgaben'), o.costSum, o.bars[1], 'out') + '</div></div>' +
+    '<div class="g2">' + col(T('Einnahmen'), 'in', o.income, T('Noch keine Zahlungen.'), T('Summe Einnahmen'), o.incomeSum) + col(T('Ausgaben'), 'out', o.costs, T('Noch keine bezahlten Ausgaben'), T('Summe Ausgaben'), o.costSum) + '</div>' +
+    (o.outlook ? '<div class="go"><h3>' + esc(T('Ausblick mit offenen Posten')) + '</h3><ul>' + rows(o.outlook) + '</ul></div>' : '') + cons +
+    '<p class="gn">' + (o.by ? esc(o.by) + ' ' : '') + esc(o.note) + '</p></main>', o.head + ' · ' + tf('Stand: {*}', o.date));
 }
 
 /** Tischaufsteller: je Tisch ein A6-Aufsteller zum Falten (zwei je A4 quer), Tischname, Raum, QR-Code zur Tischansicht. */

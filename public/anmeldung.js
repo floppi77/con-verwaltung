@@ -286,10 +286,10 @@ function renderForm(edit) {
     !edit && invite ? el('div', { class: 'banner ok' }, el('b', { text: invite.returning ? 'Schön, dass du wieder dabei sein willst!' : 'Schön, dass du dabei sein willst!' }),
       invite.returning ? 'Deine Angaben von letztem Mal sind schon eingetragen – bitte prüfen und ergänzen.' : 'Du bist eingeladen. Was wir schon wissen, ist eingetragen – bitte prüfen und ergänzen.') : null,
     !edit && F.infoText ? el('div', { class: 'card reg-only1' }, richText(F.infoText)) : null,
+    !edit && !PREVIEW ? linkCard() : null,
     banner,
     open ? formEl(edit) : null,
     locked ? inviteLostCard() : null,
-    !edit && !PREVIEW ? linkCard() : null,
   ].filter(Boolean));
   const f = main.querySelector('form.reg-form'); if (f) syncSteps(f); else main.classList.remove('reg-deep');
 }
@@ -484,7 +484,7 @@ function personEl(p, i) {
     : p.stay === 'night' ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Zimmer' }),
       types.length ? el('div', { class: 'rooms-pick', role: 'radiogroup', 'aria-label': 'Zimmer' + (i ? ' – ' + (p.firstName || 'Person ' + (i + 1)) : '') }, types.map(t => el('label', null,
         el('input', { type: 'radio', name: 'room' + i, value: t.id, checked: p.lodgingTypeId === t.id, onchange: () => { p.lodgingTypeId = t.id; refreshCost(); } }),
-        el('span', null, el('b', { text: t.name }), el('small', { text: t.beds + (t.beds === 1 ? ' Person' : ' Personen') + ' pro Zimmer' + (F.singlePrice ? '' : ' · ' + euro(t.priceNight) + ' pro Nacht' + (r === 'required' ? ' inkl. Verpflegung' : r === 'optional' ? ' · mit Verpflegung ' + euro(t.priceNightMeals) : '')) })),
+        el('span', null, el('b', { text: t.name }), el('small', null, el('span', { text: t.beds + (t.beds === 1 ? ' Person' : ' Personen') + ' pro Zimmer' }), F.singlePrice ? null : [' · ', el('span', { text: euro(t.priceNight) + ' pro Nacht' + (r === 'required' ? ' inkl. Verpflegung' : '') }), r === 'optional' ? [' · ', el('span', { text: 'mit Verpflegung ' + euro(t.priceNightMeals) })] : null])),
         t.available ? null : el('small', { class: 'full', text: 'ausgebucht – Warteliste' })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer.' }),
       F.roommateWish === false ? null : field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'optional')) : null,
     p.stay === 'night' ? roomFacts(p, i) : null,
@@ -517,7 +517,7 @@ function mealQuestionsEl(p, i, rerender) {
   return rows.map(([q, sl]) => {
     const open = !!q.editUntilMs && Date.now() < q.editUntilMs, saved = p.savedAnswers && sl.id in p.savedAnswers;
     const head = el('span', { class: 'lbl' }, MEALN[sl.meal] + ' am ' + DT(sl.day) + ' – isst ' + (i ? (p.firstName || 'diese Person') : 'du') + ' mit?');
-    const hint = el('p', { class: 'help', text: (q.note ? q.note + ' ' : '') + (q.editUntilMs ? 'Ändern kannst du das bis ' + q.editUntilText + ' unter „Meine Anmeldung“.' : 'Ändern danach nur über die Orga.') });
+    const hint = el('p', { class: 'help' }, q.note ? [el('span', { text: q.note }), ' '] : null, el('span', { text: q.editUntilMs ? 'Ändern kannst du das bis ' + q.editUntilText + ' unter „Meine Anmeldung“.' : 'Ändern danach nur über die Orga.' }));
     if (form.edit && saved && !open) return el('div', { class: 'f' }, head, el('p', { style: 'margin:0', text: (p.savedAnswers[sl.id] ? 'Ja' : 'Nein') + (p.cookOffers && sl.id in p.cookOffers ? ' · ' + (cookMode(sl) === 'bestellen' ? 'bestellt: ' : 'kocht mit: ') + (p.cookOffers[sl.id] || '–') : '') }), el('p', { class: 'help', text: 'Ändern nur noch über die Orga.' }));
     // Selbstversorger: bei „ja“ gleich „Ich koche mit – was?“ bzw. „Ich bestelle mit – was?“ (freiwillig)
     const mode = cookMode(sl);
@@ -608,7 +608,7 @@ function refreshCost() { const c = $('cost'), b = $('cost-sum'); if (c) c.replac
 
 /* ---------- Link neu schicken ---------- */
 function linkCard() {
-  const box = el('details', { class: 'card more reg-only1' }, el('summary', { text: 'Schon angemeldet? Link zu deiner Anmeldung neu schicken' }));
+  const box = el('details', { class: 'more again reg-only1' }, el('summary', { text: 'Schon angemeldet? Link neu schicken' }));
   const mail = el('input', { type: 'email', autocomplete: 'email', inputmode: 'email', placeholder: 'deine@e-mail.de', 'aria-label': 'E-Mail-Adresse' });
   const msg = el('p', { class: 'help' });
   box.append(el('div', { class: 'linkbox', style: 'margin-top:10px' }, mail, el('button', { class: 'btn btn-soft', type: 'button', text: 'Link schicken', onclick: async () => {

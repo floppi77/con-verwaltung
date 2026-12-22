@@ -6,6 +6,7 @@ import { instanceSections } from './verwaltung-instanz.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { statsSection } from './kennzahlen.js';
 import { finanzamtSection } from './verwaltung-finanzamt.js';
+import { guvSection } from './guv.js';
 import { setupWizard, newConWizard, startWizard, wizBackLink } from './assistent.js';
 import { ico } from './symbole.js';
 const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender';
@@ -366,7 +367,7 @@ const rerenderSettings = () => { if (/^#\/einstellungen/.test(location.hash)) { 
 let SETTINGS = null, lastSettingsId = '';
 function settingsSections() {
   if (SETTINGS) return SETTINGS;
-  const kit = { el, rootApi, toast, help, field, render: rerenderSettings, instanceName: () => (status && status.instanceName) || '' };
+  const kit = { el, rootApi, toast, help, field, render: rerenderSettings, instanceName: () => (status && status.instanceName) || '', theme: () => (status && status.theme) || '' };
   const proto = protokollSection({ ...kit, SLUG: '' });
   SETTINGS = [
     { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, nameCard(), demoAdmin ? null : currencyCard(), themeCard()), real: true },
@@ -376,6 +377,7 @@ function settingsSections() {
     { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache und Zeitformat für alle', render: () => el('div', { style: 'display:grid;gap:16px' }, langCard(), timeCard()), real: true },
     ...instanceSections(kit),
     { id: 'zahlungen', ic: '🧾', title: 'Zahlungsunterlagen', sub: 'Zahlungen aus gelöschten Anmeldungen', render: paymentsCard, real: true },
+    guvSection(kit),
     finanzamtSection(kit),
     statsSection(kit),
     { id: 'leistung', ic: '⚡', title: 'Leistung', sub: 'Datenbank-Turbo', render: performanceCard, real: true },
@@ -397,15 +399,14 @@ function renderSettings(main, id) {
   lastSettingsId = cur.id;
   document.title = 'Einstellungen · ' + ((status && status.instanceName) || 'Con-Verwaltung');
   main.replaceChildren(
-    el('div', { class: 'set-head' }, el('a', { href: '#/', class: 'btn btn-ghost btn-sm', text: '‹ Alle Cons' }), el('h2', { text: 'Einstellungen der Con-Verwaltung' }),
+    el('div', { class: 'set-head' }, el('h2', { text: 'Einstellungen der Con-Verwaltung' }),
       el('p', { class: 'help', text: 'Gilt für alle Cons. Was nur eine Con betrifft, steht in deren Verwaltung.' })),
     el('div', { class: 'vw-body set-wrap' + (id ? '' : ' list') },
       el('nav', { class: 'vw-nav set-side', 'aria-label': 'Einstellungen' }, 
         demoAdmin ? null : el('a', { class: 'set-wiz', href: '#/einrichtung', onclick: () => startWizard() }, el('span', { class: 'ic' }, ico('🧭')),
           el('span', { class: 'set-wiz-t' }, el('b', { text: 'Einrichtungsassistent' }), el('small', { text: 'Schritt für Schritt durch die Grundeinstellungen' })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })),
         group('Auftritt & Teilnehmer', top), group('System', system)),
-      el('div', { class: 'set-body' }, el('a', { href: '#/einstellungen', class: 'btn btn-ghost btn-sm vw-crumb', text: '‹ Alle Einstellungen' }),
-        el('h3', { text: cur.title }), help(cur.sub), cur.render())));
+      el('div', { class: 'set-body' }, el('h3', { text: cur.title }), help(cur.sub), cur.render())));
 }
 
 function performanceCard() {
@@ -506,7 +507,7 @@ function nameCard() {
   });
   sync();
   box.append(el('h2', { style: 'margin:0;font-size:18px', text: 'Name der Con-Verwaltung' }),
-    el('p', { class: 'help', text: 'Steht oben auf der Startseite und im Browser-Tab, in der Zwei-Faktor-App (bei neu eingerichteter Zwei-Faktor-Anmeldung) und als Absender-Vorschlag bei „Bug melden / Wunsch“. Die Namen der einzelnen Cons änderst du in deren Verwaltung unter Con › „Name & Aussehen“.' }),
+    el('p', { class: 'help', text: 'Steht auf der Startseite, im Browser-Tab und in der Zwei-Faktor-App. Die Namen der einzelnen Cons änderst du in deren Verwaltung unter Con › „Name & Aussehen“.' }),
     el('div', { class: 'row', style: 'justify-content:flex-start;gap:10px;flex-wrap:wrap' }, inp, save));
   return box;
 }
@@ -599,13 +600,12 @@ function paymentsCard() {
     catch (e) { toast(e.message, 6000); }
   };
   return el('div', { class: 'card', style: 'display:grid;gap:12px' },
-    el('h2', { style: 'margin:0;font-size:18px', text: 'Zahlungsunterlagen' }),
     el('p', { class: 'help', text: 'Werden Anmeldedaten oder eine ganze Con gelöscht, bleiben von bezahlten Anmeldungen Name, Betrag, Verwendungszweck und Zahlungsdatum hier stehen – so wie es die Datenschutz-Vorlage zusagt. Ladet die Liste für eure Kasse herunter und löscht sie, wenn die Aufbewahrungsfrist vorbei ist.' }),
     payErr ? el('div', { class: 'err', text: payErr }) : null,
     payGroups.length ? payGroups.map(g => el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);padding-top:10px' },
       el('div', { style: 'flex:1 1 220px' }, el('b', { translate: 'no', text: g.conName }), el('div', { class: 'help', text: (g.count === 1 ? '1 Zahlung' : g.count + ' Zahlungen') + ' · ' + euroOf(g.sum) })),
       el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => csv(g) }, 'CSV herunterladen'),
-      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => remove(g) }, 'Endgültig löschen')))
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => remove(g) }, 'Löschen')))
       : el('p', { class: 'help', text: 'Noch keine – sie erscheinen, sobald Anmeldedaten mit Zahlungen gelöscht wurden.' }));
 }
 function impressumCard() {
@@ -932,8 +932,17 @@ function syncAdminBtn() {
   const b = $('admin-btn');
   b.hidden = !status || !status.setupDone;
   b.textContent = adminToken ? 'Abmelden' : 'Admin';
-  const sb = $('settings-btn'); if (sb) sb.hidden = !adminToken || !status || !status.setupDone; // fehlt bei alter, zwischengespeicherter index.html
+  const sb = $('settings-btn'); if (!sb) return; // fehlt bei alter, zwischengespeicherter index.html
+  sb.hidden = !adminToken || !status || !status.setupDone;
+  // In den Einstellungen führt derselbe Knopf zurück: zu allen Cons, am Handy aus einem Bereich erst zur Liste der Einstellungen
+  const m = location.hash.match(/^#\/einstellungen(\/.+)?$/), up = m && m[1] && small.matches;
+  document.body.classList.toggle('in-set', !!m && !!adminToken);
+  sb.dataset.icon ??= sb.innerHTML;
+  sb.setAttribute('href', m && !up ? '#/' : '#/einstellungen');
+  if (m) sb.replaceChildren(el('span', { text: up ? '‹ Alle Einstellungen' : '‹ Alle Cons' })); else sb.innerHTML = sb.dataset.icon;
 }
+const small = matchMedia('(max-width:760px)');
+small.addEventListener('change', () => syncAdminBtn());
 function logout(expired) {
   if (adminToken && !expired) api('admin/logout', {}).catch(() => {});
   adminToken = ''; store.set(KEY_ADMIN, '');

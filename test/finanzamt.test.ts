@@ -152,9 +152,11 @@ it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeich
     const d = await call('demo/login', {}); expect(d.status).toBe(200);
     const V = { token: d.data.token };
     const groups = (await call('admin/finanzamt', undefined, V)).data.groups;
-    expect(groups).toHaveLength(1);
-    expect(groups[0]).toMatchObject({ conName: 'Demo-Con', sample: true });
-    expect(groups[0].invoices).toBe(inv.length); expect(groups[0].payments).toBeGreaterThan(5);
+    // laufende Demo-Con, dazu Unterlagen früherer Cons (für „Gewinn & Verlust“)
+    expect(groups.map((g: { conName: string }) => g.conName).sort()).toEqual(['Demo-Con', 'Demo-Con (Vorjahr)', 'Demo-Con (vor zwei Jahren)', 'Demo-Spieletag']);
+    expect(groups.every((g: { sample: boolean }) => g.sample)).toBe(true);
+    const demoGroup = groups.find((g: { conName: string }) => g.conName === 'Demo-Con');
+    expect(demoGroup.invoices).toBe(inv.length); expect(demoGroup.payments).toBeGreaterThan(5);
     const x = (await call('admin/finanzamt', { conId: con.id }, V)).data;
     expect(x.sample).toBe(true); expect(x.base).toMatch(/^MUSTER-finanzamt-/);
     const costs = (await call('c/demo/orga/ausgaben',undefined,V)).data;
@@ -190,7 +192,7 @@ it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeich
     expect(await DB().prepare('SELECT count(*) FROM invoice_files').first('count(*)')).toBe(1);
     await DB().prepare('INSERT INTO finance_holds VALUES (?,?)').bind(con.id, Date.now()).run();
     await demoReset(env);
-    expect(await DB().prepare('SELECT COUNT(*) FROM expenses').first('COUNT(*)')).toBe(10);
+    expect(await DB().prepare("SELECT COUNT(*) FROM expenses WHERE con_name = 'Demo-Con'").first('COUNT(*)')).toBe(10);
     expect(await DB().prepare('SELECT COUNT(*) FROM expense_files').first('COUNT(*)')).toBe(1);
     expect((await call('admin/finanzamt/beleg',{conId:con.id,id:x.receipts[0].id},V)).status).toBe(404);
     for (const table of ['invoice_files','finance_holds'])

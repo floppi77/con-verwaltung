@@ -71,7 +71,7 @@ export const renderInvoice = (s: Snapshot, ext?: VerifyExt): Uint8Array => invoi
 export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   const money = (c: number, v: Variant) => new Intl.NumberFormat(LOCALE[v], { style: 'currency', currency: s.currency ?? 'EUR' }).format(c / 100);
   const v = s.variant, t = L[v], size = v === 'en-US' ? LETTER : A4, W = size.w, H = size.h, R = W - M;
-  const credit = s.kind === 'cancellation';
+  const credit = s.kind === 'cancellation', rateText = (r: number) => String(r).replace('.', v === 'de' ? ',' : '.');
   const title = credit ? t.credit : s.phase === 'advance' ? (v === 'de' ? 'Anzahlungsrechnung' : 'Advance invoice')
     : s.phase === 'final' ? (v === 'de' ? 'Schlussrechnung' : 'Final invoice') : t.invoice;
   const pdf = new Pdf(size, { title: title + ' ' + s.number, author: s.issuer.name, subject: fill(t.subject, { c: s.conName }) });
@@ -93,8 +93,12 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   const FOOT = 92; // Platz für die Fußzeile
 
   /* ----- Kopf: Aussteller links, Titel rechts ----- */
-  p.text(M, 62, s.issuer.name, { size: 14, bold: true });
-  let y = 78;
+  // Langer Name: erst kleiner, dann höchstens zwei Zeilen – nie in den Titel hinein
+  const room = R - textWidth(title, 22, true) - M - 16;
+  let ns = 14; while (ns > 9 && wrap(s.issuer.name, room, ns, true).length > (ns > 11 ? 1 : 2)) ns -= 0.5;
+  const nameLines = wrap(s.issuer.name, room, ns, true);
+  nameLines.forEach((ln, i) => p.text(M, 62 + i * (ns + 2), ln, { size: ns, bold: true }));
+  let y = 78 + (nameLines.length - 1) * (ns + 2);
   for (const ln of wrap(s.issuer.address, 230, 9)) { p.text(M, y, ln, { size: 9, gray: GRAY }); y += 11.5; }
   p.text(R, 66, title, { size: 22, bold: true, align: 'right' });
   p.text(R, 84, s.number, { size: 11, align: 'right', gray: GRAY });
@@ -161,7 +165,7 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
       ls.push(...wrap(spans.join(', '), cQty - 52 - cDesc, 9.5));
     }
     if (l.net !== undefined && l.rate != null) {
-      const detail = t.unit + ' (' + (v === 'de' ? 'netto' : 'net') + ') ' + money(l.net / l.qty,v) + ' · ' + t.net + ' ' + money(l.net,v) + ' · ' + fill(t.tax,{r:String(l.rate)}) + ' ' + money(l.tax!,v);
+      const detail = t.unit + ' (' + (v === 'de' ? 'netto' : 'net') + ') ' + money(l.net / l.qty,v) + ' · ' + t.net + ' ' + money(l.net,v) + ' · ' + fill(t.tax,{r:rateText(l.rate)}) + ' ' + money(l.tax!,v);
       ls.push(...wrap(detail, cQty - 52 - cDesc, 9.5));
     }
     ensure(ls.length * 12 + 12);
@@ -185,17 +189,17 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   y += 4;
   if (s.taxMode === 'rate') {
     if (s.groups?.length) for (const g of s.groups) {
-      const rate = String(g.rate ?? 0).replace('.', v === 'de' ? ',' : '.');
+      const rate = rateText(g.rate ?? 0);
       sumRow(t.net + ' (' + rate + '%)', money(g.net,v));
       sumRow(fill(t.tax,{r:rate}), money(g.tax,v));
-    } else { sumRow(t.net, money(s.net, v)); sumRow(fill(t.tax, { r: String(s.taxRate).replace('.', v === 'de' ? ',' : '.') }), money(s.tax, v)); }
+    } else { sumRow(t.net, money(s.net, v)); sumRow(fill(t.tax, { r: rateText(s.taxRate) }), money(s.tax, v)); }
     sumRow(t.total, money(s.gross, v), true, true);
   } else sumRow(t.totalNet, money(s.gross, v), true, true);
   if (s.paid && !credit) { sumRow(t.paid, '−' + money(s.paid.amount, v).replace(/^-/, '')); sumRow(t.balance, money(Math.max(0, s.gross - s.paid.amount), v), true, true); }
   y += 6;
   if (s.gbp) body('VAT in GBP: ' + new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(s.gbp.amount/100)
     + ' · 1 ' + s.currency + ' = ' + s.gbp.rate + ' GBP · ' + s.gbp.date + ' · ' + s.gbp.source);
-  if (s.taxMode === 'rate' && !s.groups) body(fill(t.inclTax, { r: String(s.taxRate).replace('.', v === 'de' ? ',' : '.') }), GRAY);
+  if (s.taxMode === 'rate' && !s.groups) body(fill(t.inclTax, { r: rateText(s.taxRate) }), GRAY);
   if (s.groups && s.taxMode === 'rate') body(v === 'de' ? 'Einzelpreise und Positionsbeträge sind Bruttopreise.' : 'Unit prices and line amounts include tax.');
   if (s.taxNote) body(s.taxNote);
 
@@ -250,4 +254,3 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   });
   return pdf;
 }
-void textWidth;

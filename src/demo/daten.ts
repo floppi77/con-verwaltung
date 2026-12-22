@@ -25,7 +25,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.81.0';
+export const DEMO_DATA_VERSION = '0.82.0';
 
 /** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
 async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
@@ -423,6 +423,11 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     add('INSERT INTO brought_games (id, con_id, person_id, title, title_key, lendable, note, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id(), C, p.boardId, title, k, chance(0.5) ? 1 : 0, chance(0.3) ? 'mit Erweiterung' : '', now);
     boardPeople.filter(x => x !== p && chance(0.15)).forEach(fan => add('INSERT OR IGNORE INTO game_interest (con_id, title_key, person_id, created_ms) VALUES (?, ?, ?, ?)', C, k, fan.boardId, now));
   });
+  // Manche Spiele kommen mehrfach mit („2× mitgebracht“ in der Verwaltung und auf der Pinnwand)
+  ([['Splendor', 1, true, ''], ['Splendor', 3, false, 'Duell-Ausgabe auch dabei'], ['Die Crew', 5, true, '']] as [string, number, boolean, string][]).forEach(([title, step, lend, note]) => {
+    const p = bringers[(BRING.indexOf(title) + step) % bringers.length];
+    add('INSERT INTO brought_games (id, con_id, person_id, title, title_key, lendable, note, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id(), C, p.boardId, title, gameKey(title), lend ? 1 : 0, note, now);
+  });
   const WISHES: [string, number][] = [['Brass: Lancashire', 6], ['Gloomhaven: Die Pranken des Löwen', 4], ['Twilight Imperium', 3], ['Ticket to Ride Legacy', 2], ['Flamecraft', 1]];
   WISHES.forEach(([title, votes], i) => {
     const k = gameKey(title), fans = boardPeople.slice(i * 2, i * 2 + votes + 1);
@@ -500,5 +505,27 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   // passend zur Größe der Demo-Con: langsam gewachsen
   pastCon('demo-vorjahr', 'Demo-Con (Vorjahr)', 365, 0.36);
   pastCon('demo-vor-zwei-jahren', 'Demo-Con (vor zwei Jahren)', 730, 0.3);
+  // Einnahmen und Ausgaben früherer Cons: füllen „Gewinn & Verlust“ (Kalender- und Geschäftsjahr) und „Daten fürs Finanzamt“.
+  // Das Vorjahr endet mit einem kleinen Gewinn und einer Rückzahlung, das Jahr davor mit einem Verlust.
+  const pastMoney = (key: string, name: string, back: number, paid: number[], refund: number, costs: [Expense['category'], string, number, number][]) => {
+    const first = datePlus(today, -back), noon = (d: string) => zonedMs(d, '12:00', TZ);
+    paid.forEach((amount, i) => {
+      const p = regs[i % regs.length].persons[0], back2 = i === refund ? noon(datePlus(first, -9)) : null;
+      add('INSERT INTO payment_records (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms, currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        id(), key, name, 'DEMO-' + String(i + 1).padStart(4, '0'), p.first + ' ' + p.last, amount, noon(datePlus(first, -75 + i * 4)), back2, back2 ? amount : null, now, currency());
+    });
+    costs.forEach(([category, payee, amount, offset], i) => {
+      const d = datePlus(first, offset);
+      add(`INSERT INTO expenses (id, con_id, con_name, category, date, number, payee, note, amount, currency, paid_date, paid_recorded_ms, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?)`,
+        id(), key, name, category, d, 'MUSTER-' + d.slice(0, 4) + '-' + String(i + 1).padStart(2, '0'), payee, amount, currency(), d, now, now);
+    });
+  };
+  pastMoney('demo-vorjahr', 'Demo-Con (Vorjahr)', 365, [16800, 8400, 17600, 9200, 8400, 16800, 5400, 18400, 8400, 9200, 16800, 8400, 17600, 5400, 9200], 8,
+    [['venue', 'Jugendherberge Musterstadt', 86000, -12], ['food', 'Musterküche', 38500, 2], ['helpers', 'Jugendherberge Musterstadt', 9600, 3], ['travel', 'Fahrtkosten Helferteam', 5200, 3], ['insurance', 'Muster-Assekuranz', 4500, -40], ['materials', 'Druckerei Spielstein', 3900, -6]]);
+  pastMoney('demo-vor-zwei-jahren', 'Demo-Con (vor zwei Jahren)', 730, [15600, 7800, 7800, 16200, 8600, 15600, 7800, 4900, 16200, 7800, 8600, 7800], -1,
+    [['venue', 'Jugendherberge Musterstadt', 82000, -10], ['food', 'Musterküche', 34200, 2], ['materials', 'Spieleladen Würfelglück', 11800, -20], ['insurance', 'Muster-Assekuranz', 4300, -38]]);
+  // … und ein eintägiger Spieletag im letzten halben Jahr: So zeigt ein Jahr mehrere Cons nebeneinander
+  pastMoney('demo-spieletag', 'Demo-Spieletag', 180, [1500, 1500, 3000, 1500, 4500, 1500, 3000, 1500, 1500, 3000, 1500], -1,
+    [['venue', 'Bürgerhaus Musterstadt', 12000, -8], ['food', 'Bäckerei Musterkorn', 4600, 0], ['materials', 'Druckerei Spielstein', 1450, -5]]);
   return out;
 }

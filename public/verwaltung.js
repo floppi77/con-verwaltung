@@ -2,7 +2,7 @@
 // Anmeldung über die Pinnwand: Admin-Anmeldung oder Orga-Link (gleiche Sitzung, gleicher Browser-Speicher).
 // Phase 9e: die Pinnwand-Einstellungen stehen hier mit (verwaltung-pinnwand.js).
 import { pinSections } from './verwaltung-pinnwand.js';
-import { nameBadges, themeColors } from './verwaltung-druck.js';
+import { guvDruck, nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { rechnungSection } from './verwaltung-rechnung.js';
 import { ausgabenSection } from './verwaltung-ausgaben.js';
@@ -355,7 +355,7 @@ function secOverview() {
   ].filter(Boolean);
   const row = (icon, txt, sub, attrs, cls) => el('li', null, el(attrs.href ? 'a' : 'button', { class: 'todo' + (cls ? ' ' + cls : ''), type: attrs.href ? null : 'button', ...attrs },
     ico(icon), el('span', null, txt, sub ? el('small', { text: sub }) : null), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
-  const num = (n, label, onclick) => el('button', { type: 'button', class: 'num', onclick }, el('b', { text: String(n) }), ' ', label);
+  const num = (n, label, onclick) => el('button', { type: 'button', class: 'num', onclick }, el('b', { text: String(n) }), ' ', el('span', { text: label }));
   const nums = [
     ...(o.regs ? [num(o.regs.places, o.regs.places === 1 ? T('Platz zugesagt') : T('Plätze zugesagt'), regs('confirmed')), num(o.regs.waiting, T('auf der Warteliste'), regs('waitlist'))] : []),
     ...(o.rooms ? [num(o.rooms.free + ' / ' + o.rooms.beds, T('Freie Betten'), go('zimmerplan'))] : []),
@@ -395,7 +395,8 @@ SECTIONS.push(moduleSection({ el, api, toast, help, foldCard: (...a) => foldCard
 SECTIONS.push(spieleSection({ el, api, toast, help, field, SLUG, mods: () => mods(), render: () => render() }));
 SECTIONS.push(historieSection({ el, api, toast, help, render: () => render() }));
 SECTIONS.push(rechnungSection({ el, api, toast, help, field, foldCard: (...a) => foldCard(...a), render: () => render(), apiBase: API, token: () => token() }));
-SECTIONS.push(ausgabenSection({ el, api, toast, render: () => render(), apiBase: API, token: () => token() }));
+SECTIONS.push(ausgabenSection({ el, api, toast, render: () => render(), apiBase: API, token: () => token(), foldCard: (...a) => foldCard(...a),
+  printGuv: async o => { const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; } guvDruck(w, { ...o, head: data.con.name, con: { firstDay: data.days[0], lastDay: data.days[data.days.length - 1] }, logo: conLogo(), c: await themeColors(SLUG) }); } }));
 function setHeader(c) {
   document.title = tf('{*} · Verwaltung', c.name); $('con-name').textContent = c.name;
   const t = c.theme || (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen';
@@ -435,8 +436,8 @@ function navOrder() {
 }
 const current = () => SECTIONS.find(s => s.id === location.hash.slice(1) && shown(s)) || (narrow() ? null : navOrder()[0][3][0]);
 /** Aufgeklappte Gruppe: anfangs keine; beim Öffnen über einen Link (#bereich) die Gruppe dieses Bereichs. */
-let openGroup = (SECTIONS.find(s => s.id === location.hash.slice(1)) || {}).group;
-if (openGroup === undefined && SECTIONS.some(s => s.id === location.hash.slice(1))) openGroup = 'reg';
+let openGroup;
+const openHashGroup = () => { const s = SECTIONS.find(x => x.id === location.hash.slice(1)); if (s) openGroup = s.group || 'reg'; };
 
 /**
  * Sprungleiste („Springe zu …“): erst ab vielen Bereichen – bei schlanken Cons mit wenigen Modulen bleibt die Leiste weg.
@@ -894,11 +895,11 @@ function typeCard(t) {
   return el('div', { class: 'type' },
     el('div', { class: 'type-h' },
       el('div', { class: 'grow' }, el('b', { translate: 'no', text: t.name }), el('small', { text: tf('{*} · Belegung {*} · {*}{*}', roomsTxt(t.count), t.beds + (t.maxBeds > t.beds ? tf(' (bis {*} Betten)', t.maxBeds) : ''), places(t.capacity ?? t.beds * t.count), occ ? tf(' · {*} belegt', occ) : '') }), price ? el('small', { text: price }) : null),
+      t.rooms.length ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-expanded': String(openRoomLists.has(t.id)), 'aria-label': tf('Zimmer ändern: {*}', t.name), onclick: () => { openRoomLists.has(t.id) ? openRoomLists.delete(t.id) : openRoomLists.add(t.id); render(); } }, T('Zimmer ändern')) : null,
       editType === t.id ? null : el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { editType = t.id; render(); focusFirst('.type-f input'); } }, T('Bearbeiten'))),
     editType === t.id ? typeForm(t) : null,
-    t.rooms.length ? el('details', { class: 'rooms', open: openRoomLists.has(t.id) ? true : null, ontoggle: e => { e.target.open ? openRoomLists.add(t.id) : openRoomLists.delete(t.id); } },
-      el('summary', null, el('span', { class: 'sum-t' }, el('b', null, mitIco(T('✏️ Zimmer ändern (Namen, Betten)'))), el('small', { text: tf('{*} · aufklappen, um Namen oder Bettenzahl einzelner Zimmer zu ändern', roomsTxt(t.rooms.length)) })), el('span', { class: 'sum-chev', 'aria-hidden': 'true', text: '›' })),
-      el('p', { class: 'help', style: 'margin:0 14px 8px', text: tf('Namen oder Betten ändern und Feld verlassen (oder Enter) – wird sofort gespeichert. Betten: wie viele in diesem Zimmer höchstens möglich sind (Zimmerart: {*}); die Belegung bleibt {*}. Daneben: belegt/Belegung.', t.maxBeds, t.beds) }),
+    t.rooms.length && openRoomLists.has(t.id) ? el('div', { class: 'rooms' },
+      el('p', { class: 'help', style: 'margin:10px 14px 8px', text: tf('Namen oder Betten ändern und Feld verlassen (oder Enter) – wird sofort gespeichert. Betten: wie viele in diesem Zimmer höchstens möglich sind (Zimmerart: {*}); die Belegung bleibt {*}. Daneben: belegt/Belegung.', t.maxBeds, t.beds) }),
       el('div', { class: 'room-list' }, t.rooms.map(r => {
         const i = el('input', { type: 'text', value: r.label, maxlength: 30, 'aria-label': tf('Name von Zimmer {*}', r.label) });
         const save = async () => { const v = i.value.trim(); if (!v || v === r.label) { i.value = r.label; return; }
@@ -979,7 +980,7 @@ function secMeals() {
         help(draft.roomChoice === false ? T('Ohne Zimmerwahl bei der Anmeldung gilt ein Preis für alle.')
           : draft.priceByType === false ? T('Alle zahlen denselben Preis, egal welche Zimmerart sie wählen.') : T('Jede Zimmerart hat ihren eigenen Preis.')),
         singlePrice() ? el('div', { class: 'cols' }, pricePair(T('Übernachtung'), nightRule(), () => draft.prices.night, c => { draft.prices.night = c; }, () => draft.prices.nightMeals, c => { draft.prices.nightMeals = c; }))
-          : data.lodgingTypes.length ? data.lodgingTypes.map(t => el('div', { class: 'cols' },
+          : data.lodgingTypes.length ? (pairs => nightRule() === 'optional' ? pairs.map(x => el('div', { class: 'cols' }, x)) : el('div', { class: 'cols c3' }, pairs.map(x => x[0])))(data.lodgingTypes.map(t =>
             pricePair(t.name, nightRule(), () => typePrice(t).priceNight, c => setTypePrice(t, 'priceNight', c), () => typePrice(t).priceNightMeals, c => setTypePrice(t, 'priceNightMeals', c), true)))
           : help(T('Noch keine Zimmerarten – erst unter „Übernachtung & Zimmer“ anlegen, dann hier die Preise eintragen.'))) : null,
       draft.dayGuests ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Tagesgäste – pro Person und Tag') }),
@@ -1162,7 +1163,7 @@ function secRegs() {
           try { const x = await api('orga/anmeldung/zugang-alle', {}); toast(tf('{*} verschickt', x.sent) + (x.queued > x.sent ? T(' – der Rest folgt automatisch in Portionen.') : '.'), 7000); await loadList(true); } catch (err) { toast(err.message, 6000); } finally { e.target.disabled = false; }
         } }, T('Zugang an alle schicken')), list.mailReady ? null : el('span', { class: 'help', text: T(' Erst den E-Mail-Versand einrichten – oder je Anmeldung „Zugang schicken“ (zeigt Links zum Weitergeben).') })) : null,
     el('details', { class: 'card kbox', open: kpiOpen ? true : null, ontoggle: e => { kpiOpen = e.target.open; } },
-      el('summary', null, el('span', { class: 'kline' }, kl(pers(S.persons.confirmed), T('zugesagt')), S.persons.pending ? kl(String(S.persons.pending), T('zu entscheiden')) : null, S.persons.waitlist ? kl(String(S.persons.waitlist), T('auf der Warteliste')) : null,
+      el('summary', null, el('span', { class: 'kline' }, el('span', { class: 'kl-h', text: T('Personen:') }), kl(String(S.persons.confirmed), T('zugesagt')), S.persons.pending ? kl(String(S.persons.pending), T('zu entscheiden')) : null, S.persons.waitlist ? kl(String(S.persons.waitlist), T('auf der Warteliste')) : null,
         payOn() ? kl(euroTxt(S.money.paid), tf('von {*} bezahlt', euroTxt(S.money.due))) : null), el('span', { class: 'kmore' }, T('Alle Zahlen'), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }))),
       el('div', { class: 'kpis' },
         tile(T('Platz zugesagt'), pers(S.persons.confirmed), [S.persons.pending ? tf('{*} zu entscheiden', S.persons.pending) : '', S.persons.waitlist ? tf('{*} auf der Warteliste', S.persons.waitlist) : ''].filter(Boolean).join(' · ')),
@@ -1173,12 +1174,12 @@ function secRegs() {
         payOn() ? tile(T('Bezahlt'), euroTxt(S.money.paid), tf('von {*}', euroTxt(S.money.due)) + (S.money.openCount ? tf(' · {*} offen', S.money.openCount) : '')) : null)),
     el('div', { class: 'reg-tools' }, search,
       el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => loadList(true).catch(e => toast(e.message, 6000)) }, T('Neu laden'))),
-    el('div', { class: 'fchips reg-filter' + (more ? ' more' : ''), role: 'group', 'aria-label': T('Liste filtern') }, main, el('button', { type: 'button', class: 'fchip fmore', id: 'reg-more', 'aria-expanded': String(more), onclick: () => { moreFilters = !more; if (more && EXTRA.includes(regFilter)) regFilter = 'active'; render(); } }, more ? T('Weniger Filter') : T('Mehr Filter')), extra),
+    el('div', { class: 'fchips reg-filter' + (more ? ' more' : ''), role: 'group', 'aria-label': T('Liste filtern') }, el('span', { class: 'kl-h', text: T('Anmeldungen:') }), main, el('button', { type: 'button', class: 'fchip fmore', id: 'reg-more', 'aria-expanded': String(more), onclick: () => { moreFilters = !more; if (more && EXTRA.includes(regFilter)) regFilter = 'active'; render(); } }, more ? T('Weniger Filter') : T('Mehr Filter')), extra),
     el('div', { class: 'list-top' },
       el('h3', { id: 'reg-list-title', tabindex: '-1' }, base !== 'active' ? f[1] + ': ' : null, tf('{*} in {*}', pers(nPers), pluralT(shown.length, 'Anmeldung', 'Anmeldungen'))),
       selectable.length ? el('label', { class: 'checks' }, el('input', { type: 'checkbox', id: 'reg-all', checked: allPicked ? true : null, onchange: e => { selectable.forEach(r => e.target.checked ? selRegs.add(r.id) : selRegs.delete(r.id)); render(); } }),
         allPicked ? T('Alle abwählen') : tf('Alle hier auswählen ({*})', selectable.length)) : null),
-    shown.length ? el('div', { class: 'regs' }, shown.map((r, i) => regCard(r, regFilter === 'waitlist' ? i + 1 : 0)))
+    shown.length ? el('div', { class: 'regs' + (isAdmin ? '' : ' nopick') }, shown.map((r, i) => regCard(r, regFilter === 'waitlist' ? i + 1 : 0)))
       : el('p', { class: 'help', text: regs.length ? T('Keine Anmeldung passt zu Filter oder Suche.') : T('Noch keine Anmeldungen.') }),
     pickBar(),
     howItWorks(),
@@ -1344,17 +1345,18 @@ function regCard(r, pos) {
   const d = el('details', { class: 'reg', open: openRegs.has(r.id) ? true : null,
     ontoggle: e => { e.target.open ? openRegs.add(r.id) : openRegs.delete(r.id); } },
     el('summary', null,
-      el('span', { class: 'reg-ref', text: (pos ? pos + '. ' : '') + r.ref }),
-      el('span', { class: 'reg-names' }, el('b', { text: names[0] || '–' }), names.length > 1 ? ' + ' + (names.length - 1) : null,
-        r.persons.some(p => p.allergies) ? el('span', { class: 'allergy-tag', title: r.persons.filter(p => p.allergies).map(p => fullName(p) + ': ' + p.allergies).join(' · '), text: T('🌾 Allergie!') }) : null,
-        el('small', { text: tf('angemeldet {*}', whenTxt(r.createdMs)) + (r.invited ? T(' · mit Einladung') : '') + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? tf(' · {*} seit {*}', midT(T(stTxt)), whenTxt(r.statusMs)) : '') })),
-      el('span', { class: 'badge ' + stCls, text: stTxt }),
-      helpersOf(r) && !(payOn() && r.helper) && r.persons.length > 1 ? el('span', { class: 'badge helper', text: helperTxt(helpersOf(r)) }) : null,
-      !payOn() && !r.refund ? (r.helper && r.persons.length === 1 ? el('span', { class: 'reg-money paid', text: T('Helfer') }) : null) : el('span', { class: 'reg-money' + ((r.paidMs && !r.open) || r.helper ? ' paid' : ''), text: r.helper ? T('Helfer · kostenlos') : r.refund ? REFUND_SHORT[r.refund.state] : r.paidMs && r.open ? tf('{*} offen', euroTxt(r.open)) : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
+      // Zwei Zeilen, feste Spalten: Name mit Kennzeichen, darunter Nummer und Datum; rechts Status und Betrag
+      el('span', { class: 'reg-names' }, el('span', { class: 'reg-n1' }, el('b', { text: names[0] || '–' }), names.length > 1 ? el('span', { class: 'reg-plus', title: names.slice(1).join(', '), text: '+' + (names.length - 1) }) : null,
+          r.persons.some(p => p.allergies) ? el('span', { class: 'allergy-tag', title: r.persons.filter(p => p.allergies).map(p => fullName(p) + ': ' + p.allergies).join(' · ') }, '🌾', el('span', { class: 'at-w', text: ' ' + T('Allergie') })) : null,
+          helpersOf(r) && !(payOn() && r.helper) && r.persons.length > 1 ? el('span', { class: 'badge helper', text: helperTxt(helpersOf(r)) }) : null),
+        el('small', null, (pos ? pos + '. ' : '') + r.ref + ' · ' + whenTxt(r.createdMs).replace(/, [^,]*$/, ''), el('span', { class: 'reg-tm', text: whenTxt(r.createdMs).match(/, [^,]*$/)?.[0] || '' }), r.invited ? T(' · mit Einladung') : null)),
+      el('span', { class: 'reg-st' }, el('span', { class: 'badge ' + stCls, text: stTxt })),
+      !payOn() && !r.refund ? el('span', { class: 'reg-money paid', text: r.helper && r.persons.length === 1 ? T('Helfer') : '' }) : el('span', { class: 'reg-money' + ((r.paidMs && !r.open) || r.helper ? ' paid' : '') + (r.helper || r.refund ? ' txt' : ''), text: r.helper ? T('kostenlos') : r.refund ? REFUND_SHORT[r.refund.state] : r.paidMs && r.open ? tf('{*} offen', euroTxt(r.open)) : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
       el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
   const pick = isAdmin && canZusage(r) ? el('label', { class: 'reg-pick', title: T('Für Zusage oder Warteliste auswählen') }, el('input', { type: 'checkbox', 'aria-label': tf('Auswählen: {*}', (names[0] || r.ref)), checked: selRegs.has(r.id) ? true : null,
     onchange: e => { e.target.checked ? selRegs.add(r.id) : selRegs.delete(r.id); render(); } })) : null;
   d.append(el('div', { class: 'reg-body' },
+    el('p', { class: 'help', style: 'margin:0', text: tf('angemeldet {*}', whenTxt(r.createdMs)) + (r.invited ? T(' · mit Einladung') : '') + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? tf(' · {*} seit {*}', midT(T(stTxt)), whenTxt(r.statusMs)) : '') }),
     el('div', { class: 'mail-line' }, el('p', { class: 'help', style: 'margin:0' }, el('a', { href: 'mailto:' + r.email, text: r.email }), r.inviteOk ? T(' · möchte Einladungen') : ''), editButton(r), mailButton(r),
       isAdmin ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', title: T('Auskunft über alle gespeicherten Daten (Art. 15 DSGVO) – erst Vorschau, dann verschicken'), onclick: () => dataReport(r, r.email) }, mitIco(T('📄 Datenauskunft'))) : null),
     mailOpen && mailOpen.id === r.id ? mailComposer(r) : null,
@@ -1380,11 +1382,7 @@ function regCard(r, pos) {
     r.refund ? refundBox(r) : null,
     accessBox(r),
     el('div', { class: 'actions' }, statusButtons(r))));
-  // ✉️ direkt neben dem Namen: Mail an diese Anmeldung (klappt die Karte mit dem Mailfeld auf)
-  const quick = list.mailReady ? el('button', { class: 'btn btn-ghost btn-sm reg-mail', type: 'button', title: tf('Mail an {*}', r.email), 'aria-label': tf('Mail an {*}', (names[0] || r.email)),
-      onclick: () => { mailOpen = { id: r.id, to: r.email, draft: { subject: T('{Con}: '), tpl: '', body: T('Hallo {Vorname},\n\n\n\nViele Grüße\nDie Orga') } }; openRegs.add(r.id); render(); } }, ico('brief'))
-    : el('a', { class: 'btn btn-ghost btn-sm reg-mail', href: 'mailto:' + r.email, title: tf('Mail an {*} (Mailprogramm)', r.email), 'aria-label': tf('Mail an {*}', (names[0] || r.email)) }, ico('brief'));
-  return el('div', { class: 'reg-row' }, pick || el('span'), d, quick);
+  return el('div', { class: 'reg-row' }, isAdmin ? pick || el('span') : null, d); // Platz fürs Kästchen immer freihalten: alle Zeilen gleich breit
 }
 /** Pinnwand-Zugang (Konto): Stand und „Zugang schicken“ – sobald bestätigt und bezahlt (oder kostenlos). */
 function accessBox(r) {
@@ -1483,9 +1481,9 @@ function mealAnswerLine(p) {
   }));
 }
 const GENDER = { w: T('weiblich'), m: T('männlich'), d: T('divers') }, SMOKER = { nein: T('Nichtraucher'), ja: T('Raucher') };
-/** Kurz für Zimmerplan und Vorschlag: ♀️ ♂️ ⚧️ (? = keine Angabe), 🚭 Nichtraucher, 🚬 Raucher. */
+/** Kurz für Zimmerplan und Vorschlag: ♀️ ♂️ ⚧️ (? = keine Angabe); beim Rauchen steht nur, wer raucht – das ist die Ausnahme, auf die es ankommt. */
 const GENDER_SIGN = { w: '♀️', m: '♂️', d: '⚧️' };
-const factsShort = p => p.stay !== 'night' ? '' : [GENDER_SIGN[p.gender] || '?', p.smoker === 'ja' ? '🚬' : p.smoker === 'nein' ? '🚭' : ''].filter(Boolean).join(' ');
+const factsShort = p => p.stay !== 'night' ? '' : [GENDER_SIGN[p.gender] || '?', p.smoker === 'ja' ? T('raucht') : ''].filter(Boolean).join(' · ');
 /** Geschlecht und Rauchen (bei Übernachtung) und den Tarif von Hand nachtragen oder ändern (z. B. ältere Anmeldungen ohne Angabe). */
 function factsLine(p) {
   const pick = (label, opts, val, key) => el('select', { 'aria-label': tf('{*} von {*}', label, fullName(p)), onchange: e => act('orga/anmeldung/person/' + p.id + '/angaben', { [key]: e.target.value }, tf('{*} gespeichert.', label)) },
@@ -1537,7 +1535,7 @@ function secRoomPlan() {
         list.askGender === false
           ? tf('Alle anderen kommen in freie Betten – das Geschlecht wird bei dieser Con nicht abgefragt, Personen ohne Angabe können also gemischt zusammenkommen. Bitte den Vorschlag prüfen.{*}', list.askSmoker === false ? '' : T(' Möglichst Nichtraucher zu Nichtrauchern.'))
           : T('Alle anderen nach Geschlecht (nie gemischt) und möglichst nach Rauchen.'))),
-      help(T('Zeichen: ♀️ weiblich, ♂️ männlich, ⚧️ divers, ? keine Angabe · 🚭 Nichtraucher, 🚬 Raucher.'))) : null,
+      help(T('Zeichen: ♀️ weiblich, ♂️ männlich, ⚧️ divers, ? keine Angabe. „raucht“ steht nur bei Raucherinnen und Rauchern.'))) : null,
     without.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: tf('Noch ohne Zimmer ({*})', without.length) }),
       el('div', { class: 'persons' }, without.map(p => el('div', { class: 'per' },
         el('div', { class: 'per-h' }, el('b', { text: fullName(p) }), el('small', { text: p.reg.ref + (p.typeName ? ' · ' + p.typeName : '') + ' · ' + nightsTxt(p.days) + ' · ' + factsShort(p) })),
@@ -1637,29 +1635,30 @@ let arrQuery = '', arrFilter = 'all';
 function secArrival() {
   if (!list) return loading();
   const all = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons.map(p => ({ ...p, reg: r }))).sort(sortName);
-  const here = all.filter(p => p.checkedInMs).length, q = arrQuery.trim().toLowerCase();
-  const shown = all.filter(p => (arrFilter === 'all' || (arrFilter === 'open' ? !p.checkedInMs : !!p.checkedInMs)) && (!q || (fullName(p) + ' ' + (p.nickname || '') + ' ' + (p.roomLabel || '')).toLowerCase().includes(q)));
+  const nAll = list.nights.length, q = arrQuery.trim().toLowerCase();
+  const shown = all.filter(p => (!q || (fullName(p) + ' ' + (p.nickname || '') + ' ' + (p.roomLabel || '')).toLowerCase().includes(q)));
   const row = p => {
     const night = p.stay === 'night';
     const cb = el('input', { type: 'checkbox', checked: !!p.checkedInMs, 'aria-label': tf('{*} ist angekommen', fullName(p)), onchange: e => act('orga/anmeldung/person/' + p.id + '/checkin', { in: e.target.checked }, e.target.checked ? tf('{*} ist da.', fullName(p)) : T('Ankunft zurückgenommen.')) });
     return el('label', { class: 'arr-row' + (p.checkedInMs ? ' here' : '') }, cb,
       el('span', { class: 'arr-name' }, el('b', { text: lastFirst(p) }),
         p.allergies ? el('span', { class: 'allergy-tag', title: p.allergies, text: T('🌾 Allergie!') }) : null,
-        el('small', { class: 'arr-sub', text: (night ? tf('Übernachtung · {*}', nightsTxt(p.days)) : tf('Tagesgast · {*}', p.days.map(d => fmtDate(d).split(',')[0]).join(', '))) + (p.helper ? T(' · Helfer') : !p.reg.paidMs && p.reg.amount > 0 ? T(' · noch nicht bezahlt') : '') })),
+        el('small', { class: 'arr-sub', text: (night ? (nAll > 1 && p.days.length === nAll ? tf('alle {*} Nächte', nAll) : nightsTxt(p.days)) : tf('Tagesgast · {*}', p.days.map(d => fmtDate(d).split(',')[0]).join(', '))) + (p.helper ? T(' · Helfer') : !p.reg.paidMs && p.reg.amount > 0 ? T(' · noch nicht bezahlt') : '') })),
       el('span', { class: 'arr-room' + (night && !p.roomLabel ? ' missing' : ''), text: night ? (p.roomLabel || T('kein Zimmer')) : '–' }));
   };
+  // Wer noch fehlt, steht oben; wer da ist, ruhiger darunter
+  const group = (id, title, rows, none) => arrFilter !== 'all' && arrFilter !== id ? [] : [el('h3', { class: 'list-h', text: title }), rows.length ? el('div', { class: 'arr-list' }, rows.map(row)) : el('p', { class: 'help', text: none })];
+  const open = shown.filter(p => !p.checkedInMs), here = shown.filter(p => p.checkedInMs), nHere = all.filter(p => p.checkedInMs).length, miss = q ? T('Niemand passt zur Suche.') : '';
   return el('div', { class: 'vw-sec' },
-    el('div', { class: 'card vw-sec' },
-      el('div', { class: 'stat' }, statChip(tf('{*} von {*} angekommen', here, all.length), arrFilter === 'here', () => { arrFilter = arrFilter === 'here' ? 'all' : 'here'; render(); }),
-        all.length - here ? statChip(all.length - here === 1 ? T('1 fehlt noch') : tf('{*} fehlen noch', all.length - here), arrFilter === 'open', () => { arrFilter = arrFilter === 'open' ? 'all' : 'open'; render(); }) : null),
-      help(T('Beim Eintreffen den Namen antippen – der Haken wird sofort gespeichert. Rechts steht das zugewiesene Zimmer (Zimmer ändern unter „Zimmerplan“). Zum Ausdrucken: „Export & Druck“ › Teilnehmerliste.'))),
     el('div', { class: 'reg-tools' },
       el('input', { type: 'search', id: 'arr-q', placeholder: T('Name oder Zimmer'), value: arrQuery, 'aria-label': T('Ankunft durchsuchen'), oninput: e => { arrQuery = e.target.value; render(); } }),
-      el('select', { 'aria-label': T('Filter'), onchange: e => { arrFilter = e.target.value; render(); } },
+      el('select', { id: 'arr-f', 'aria-label': T('Filter'), onchange: e => { arrFilter = e.target.value; render(); } },
         [['all', T('Alle')], ['open', T('Noch nicht da')], ['here', T('Angekommen')]].map(([k, t]) => el('option', { value: k, selected: k === arrFilter ? true : null }, t))),
       el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => loadList(true).catch(e => toast(e.message, 6000)) }, T('Neu laden'))),
-    arrFilter !== 'all' ? el('h3', { class: 'list-h' }, (arrFilter === 'here' ? T('Angekommene') : T('Fehlen noch')) + ' (' + shown.length + ')', ' ', el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { arrFilter = 'all'; render(); } }, T('Alle zeigen'))) : null,
-    shown.length ? el('div', { class: 'arr-list' }, shown.map(row)) : el('p', { class: 'help', text: all.length ? T('Niemand passt zu Filter oder Suche.') : T('Noch keine bestätigten Anmeldungen.') }));
+    ...(all.length ? [...group('open', tf('Fehlen noch ({*})', open.length), open, miss || T('Alle sind da.')), ...group('here', tf('Angekommen ({*} von {*})', nHere, all.length), here, miss || T('Noch niemand angekommen.'))]
+      : [el('p', { class: 'help', text: T('Noch keine bestätigten Anmeldungen.') })]),
+    el('details', { class: 'mini' }, el('summary', { text: T('So geht’s') }),
+      help(T('Beim Eintreffen den Namen antippen – der Haken wird sofort gespeichert. Rechts steht das zugewiesene Zimmer (Zimmer ändern unter „Zimmerplan“). Zum Ausdrucken: „Export & Druck“ › Teilnehmerliste.'))));
 }
 
 function peopleList(sort) {
@@ -1682,15 +1681,16 @@ function peopleList(sort) {
 /** Namensschilder: was groß und was klein steht (gemerkt auf diesem Gerät). */
 const BADGE_MODES = [['nick-big', T('Nickname groß, Name klein')], ['name-big', T('Name groß, Nickname klein')], ['name', T('Nur Name')], ['nick', T('Nur Nickname')]];
 let badgeMode = (() => { try { const v = localStorage.getItem('cv-badge-mode'); return BADGE_MODES.some(m => m[0] === v) ? v : 'nick-big'; } catch { return 'nick-big'; } })();
+/** Logo der Con (oder ihr Symbol) als volle Adresse – für Druckseiten in einem neuen Fenster. */
+const conLogo = () => data.con.logoUrl ? (/^https?:/.test(data.con.logoUrl) ? data.con.logoUrl : location.origin + data.con.logoUrl)
+  : location.origin + '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent((document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen');
 /** Namensschilder für alle Angemeldeten. */
 async function badges() {
   const w = window.open('', '_blank');
   if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
   w.document.write(tH('<p style="font:16px system-ui;padding:20px">Wird vorbereitet …</p>'));
   const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons).sort(sortName);
-  const theme = (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen';
-  const logo = data.con.logoUrl ? (/^https?:/.test(data.con.logoUrl) ? data.con.logoUrl : location.origin + data.con.logoUrl) : location.origin + '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(theme);
-  nameBadges(w, { people, conName: data.con.name, logo, c: await themeColors(SLUG), mode: badgeMode });
+  nameBadges(w, { people, conName: data.con.name, logo: conLogo(), c: await themeColors(SLUG), mode: badgeMode });
 }
 function secExport() {
   if (!list) return loading();
@@ -2054,6 +2054,7 @@ async function start() {
   try {
     if (ls('cv.adminToken')) isAdmin = !!(await rootApi('/api/admin/me').catch(() => ({}))).admin;
     if (isAdmin) SECTIONS.push(...PIN.adminSections, protokollSection({ el, rootApi, toast, help, SLUG, render: () => render() }));
+    openHashGroup(); // erst jetzt sind auch die Admin-Bereiche dabei
     const d = await api('orga/anmeldung');
     accept(d);
     syncBoardLink();

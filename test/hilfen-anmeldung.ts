@@ -1,10 +1,11 @@
 import { env, exports } from 'cloudflare:workers';
 // Gemeinsamer Aufbau: eine Con „qa-con“ mit offener Anmeldung (Tagesgäste 25 €). Je Testdatei nur einmal con() aufrufen.
-export const call = async (path: string, body?: unknown, o: { token?: string; reg?: string; ip?: string; invite?: string } = {}) => {
+export const call = async (path: string, body?: unknown, o: { token?: string; reg?: string; ip?: string; invite?: string; person?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': o.ip || '203.0.113.' + Math.floor(1 + Math.random() * 250) };
   if (o.token) headers.authorization = 'Bearer ' + o.token;
   if (o.reg) headers['x-reg'] = o.reg;
   if (o.invite) headers['x-invite'] = o.invite;
+  if (o.person) headers['x-person'] = o.person;
   const r = await (exports as any).default.fetch('https://example.com/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: r.status, data: (await r.json().catch(() => null)) as any };
 };

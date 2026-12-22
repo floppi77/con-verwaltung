@@ -602,7 +602,7 @@ export const GENDER: Record<string, string> = { m: 'männlich', w: 'weiblich', d
  *  Ein anderer Tarif rechnet den Betrag der Anmeldung neu (wie beim Ändern durch die Person) – außer bei von Hand festgelegtem Betrag; Helfer zahlen weiter nichts. */
 export async function personFacts(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);
-  const p = await perRow(env, con, id), b = await readBody(req);
+  const p = await perRow(env, con, id), b = await readBody(req), lang = await langOf(req, env);
   const gender = b.gender === undefined ? p.gender : String(b.gender), smoker = b.smoker === undefined ? p.smoker : String(b.smoker);
   if (!['', 'm', 'w', 'd'].includes(gender)) fail(400, 'Geschlecht: ungültige Auswahl.');
   if (!['', 'nein', 'ja'].includes(smoker)) fail(400, 'Rauchen: ungültige Auswahl.');
@@ -612,13 +612,25 @@ export async function personFacts(req: Request, env: Env, con: ConRow, id: strin
   }
   const s = await loadRegSettings(env, con), tariffId = String(b.tariffId);
   if (tariffId && !(s.tariffs || []).some(t => t.id === tariffId)) fail(400, 'Diesen Tarif gibt es nicht (mehr).');
-  await env.DB.prepare('UPDATE registrants SET gender = ?, smoker = ?, tariff_id = ? WHERE id = ?').bind(gender, smoker, tariffId, p.id).run();
-  const reg = (await env.DB.prepare('SELECT amount, amount_override FROM registrations WHERE id = ?').bind(p.registration_id).first<{ amount: number; amount_override: number | null }>())!;
-  if (reg.amount_override !== null) return json({ ok: true, amountText: euro(reg.amount_override), fixed: true });
-  const [types, pers] = await Promise.all([typesOf(env, con), env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(p.registration_id).all<PersonRow>()]);
-  const { total: amount, waived } = costOf(s, new Map(types.map(t => [t.id, t])), pers.results.map(toIn));
-  await env.DB.prepare('UPDATE registrations SET amount = ?, waived = ?, updated_ms = ? WHERE id = ?').bind(amount, waived, Date.now(), p.registration_id).run();
-  return json({ ok: true, amountText: euro(amount), changed: amount !== reg.amount });
+  // Tarif und Betrag in einem Schritt – sonst rechnet ein gleichzeitiger Helfer-Wechsel mit dem alten Stand
+  const r = await guarded(env, con.id, BUSY, async guard => {
+    const now = await perRow(env, con, id), reg = await regRow(env, con, now.registration_id);
+    const [types, pers] = await Promise.all([typesOf(env, con), env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
+    const persons = pers.results.map(x => x.id === now.id ? { ...toIn(x), tariffId, kept: undefined } : toIn(x));
+    const { total, waived } = costOf(s, new Map(types.map(t => [t.id, t])), persons);
+    const fixed = reg.amount_override, before = fixed ?? reg.amount, after = fixed ?? total, warnings: string[] = [];
+    if (s.payment !== false && before !== after) {
+      const inv = await invoiceOf(env, con, reg.id), paid = reg.paid_ms ? reg.paid_amount ?? before : 0;
+      if (inv) warnings.push(tf('Es gibt schon die Rechnung {*} mit dem alten Betrag. Bitte stornieren und neu ausstellen.', lang, inv));
+      if (paid > after) warnings.push(tf('Schon bezahlt: {*} – das sind {*} zu viel.', lang, euroL(paid, lang), euroL(paid - after, lang)));
+    }
+    await env.DB.batch([...guard,
+      env.DB.prepare('UPDATE registrants SET gender = ?, smoker = ?, tariff_id = ?, cost_kept = NULL WHERE id = ?').bind(gender, smoker, tariffId, now.id),
+      env.DB.prepare('UPDATE registrations SET amount = ?, waived = ?, updated_ms = ? WHERE id = ?').bind(total, waived, Math.max(Date.now(), reg.updated_ms + 1), reg.id)]);
+    return { before, after, fixed: fixed !== null, warnings };
+  });
+  if (r.before !== r.after) note(env, 'Betrag: ' + euroL(r.before) + ' → ' + euroL(r.after));
+  return json({ ok: true, amountText: euroL(r.after, lang), fixed: r.fixed, changed: r.before !== r.after, warnings: r.warnings });
 }
 export async function checkIn(req: Request, env: Env, con: ConRow, id: string) {
   await requireOrga(req, env, con);

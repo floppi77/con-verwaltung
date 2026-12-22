@@ -66,17 +66,20 @@ export function compareCsv(list) {
 export function compareView(el, list) {
   const cons = list.slice().sort((a, b) => a.firstDay.localeCompare(b.firstDay)).slice(-6), last = cons[cons.length - 1], prev = cons[cons.length - 2];
   const year = s => s.firstDay.slice(0, 4), today = new Date().toLocaleDateString('sv-SE');
+  // Überschrift: nur das Jahr (die Namen stehen an den Balken); zwei Cons im selben Jahr bekommen den Monat dazu
+  const when = s => (cons.filter(x => year(x) === year(s)).length > 1 ? Number(s.firstDay.slice(5, 7)) + '/' : '') + year(s);
   // Noch laufende Con (Demo, oder von Hand gesichert): Zahlen sind ein Zwischenstand
-  const sub = s => !s.deleted && s.lastDay >= today ? el('small', { class: 'help', text: T('läuft noch') }) : el('small', { class: 'help', text: year(s) });
-  const head = el('tr', null, el('th', { text: T('Kennzahl') }), ...cons.map(s => el('th', null, s.conName, el('br'), sub(s))),
-    el('th', null, T('Veränderung'), el('br'), el('small', { class: 'help', text: T('zur vorherigen') })));
-  const rows = COMPARE.map(([label, f]) => el('tr', null, el('td', { text: label }),
-    ...cons.map(s => { const v = val(f(s)); return el('td', { class: 'num', text: v === null ? '–' : typeof v === 'number' ? v.toLocaleString(loc()) : num(v) }); }),
-    el('td', { class: 'num', text: delta(val(f(prev)), val(f(last))) })));
+  const running = s => !s.deleted && s.lastDay >= today, old = i => (i < cons.length - 3 ? ' kz-old' : i < cons.length - 2 ? ' kz-older' : ''); // am Handy nur die letzten drei (sehr schmal: zwei)
+  const head = el('tr', null, el('th', { text: T('Kennzahl') }), ...cons.map((s, i) => el('th', { class: 'num' + old(i), title: s.conName }, when(s), running(s) ? el('small', { text: T('läuft noch') }) : null)),
+    el('th', { class: 'num', title: T('zur vorherigen') }, T('Veränderung')));
+  const rows = COMPARE.map(([label, f]) => { const d = delta(val(f(prev)), val(f(last))).split(' (');
+    return el('tr', null, el('td', { text: label }),
+      ...cons.map((s, i) => { const v = val(f(s)); return el('td', { class: 'num' + old(i), text: v === null ? '–' : typeof v === 'number' ? v.toLocaleString(loc()) : num(v) }); }),
+      el('td', { class: 'num' }, d[0], d[1] ? el('small', { text: d[1].replace(')', '') }) : null)); });
   const max = Math.max(1, ...cons.map(s => typeof s.regs?.persons === 'number' ? s.regs.persons : 0));
   const bars = el('div', { class: 'kz-bars', role: 'img', 'aria-label': T('Teilnehmende je Con') },
     ...cons.map(s => { const n = typeof s.regs?.persons === 'number' ? s.regs.persons : 0;
-      return el('div', { class: 'kz-bar' }, el('span', { class: 'kz-bar-l', text: s.conName + ' ' + year(s) }),
+      return el('div', { class: 'kz-bar' }, el('span', { class: 'kz-bar-l' }, s.conName + ' ', el('small', { text: when(s) })),
         el('span', { class: 'kz-bar-t' }, el('span', { class: 'kz-bar-f', style: tf('width:{*}%', Math.round(n / max * 100)) })), el('b', { text: n ? String(n) : '–' })); }));
   return el('div', { class: 'kz' }, el('h4', { class: 'kz-h', text: T('Teilnehmende') }), bars,
     el('div', { class: 'kz-scroll' }, el('table', { class: 'kz-games kz-cmp' }, el('thead', null, head), el('tbody', null, ...rows))));
@@ -93,7 +96,7 @@ export function statsSection(k) {
       help(T('Beim Löschen der Anmelde- oder Pinnwand-Daten einer Con (und vor dem Löschen der ganzen Con) sichert die App zuerst Kennzahlen – nur Zahlen, keine Namen. Sie bleiben hier, bis du sie löschst.')),
       !list.length ? el('p', { class: 'help', text: T('Noch keine Kennzahlen gesichert.') }) : null,
       list.length > 1 ? el('div', { class: 'card vw-sec' }, el('h3', { style: 'margin:0', text: T('Vergleich') }),
-        el('p', { class: 'help', text: T('Die letzten sechs Cons nebeneinander, älteste links. „–“: dieser Teil wurde nicht gesichert.') }), compareView(el, list),
+        el('p', { class: 'help', text: T('Die letzten sechs Cons nebeneinander (am Handy drei), älteste links. „–“: dieser Teil wurde nicht gesichert.') }), compareView(el, list),
         el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => {
           const a = el('a', { href: URL.createObjectURL(compareCsv(list)), download: 'kennzahlen-vergleich.csv' }); document.body.append(a); a.click(); a.remove();
         } }, T('Als CSV (Excel)')))) : null,

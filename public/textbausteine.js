@@ -51,7 +51,8 @@ export const varInfo = (kind, key) => {
   return cache?.vars[kind]?.find(v => matches(v, k)) || null;
 };
 
-const DIRECT = 'cv.platzhalterDirekt', FOLD = 'cv.platzhalterZu'; // FOLD: Box eingeklappt (gilt für alle Platzhalter-Boxen auf diesem Gerät)
+const DIRECT = 'cv.platzhalterDirekt', ALL = 'cv.platzhalterAlle'; // ALL: alle zeigen statt nur der häufigsten (gilt für alle Platzhalter-Boxen auf diesem Gerät)
+const OFTEN = ['Vorname', 'Con', 'Con-Datum', 'Betrag', 'Zahlungsinfo', 'Con-Ort', 'Anmeldeschluss', 'Preise', 'Pinnwand']; // i18n-ok: Schlüssel der Platzhalter; die ersten fünf passenden stehen immer da
 const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const lsSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* privates Fenster */ } };
 const cursors = new Map();   // Feld-Schlüssel → [Anfang, Ende] der zuletzt gewählten Stelle (überlebt das Neuzeichnen der Seite)
@@ -136,10 +137,14 @@ export function placeholderPicker(o) {
     ].filter(Boolean)); // replaceChildren schreibt sonst „null“
   }
   draw();
-  box.append(el('div', { class: 'actions', style: 'align-items:center' }, chips), panel, direct);
-  // einklappbar: Platzhalter brauchen nur beim Einfügen Platz; der Zustand bleibt auf diesem Gerät erhalten
-  return el('details', { class: 'ph-fold', open: lsGet(FOLD) ? null : true, ontoggle: e => lsSet(FOLD, e.target.open ? '' : '1') },
-    el('summary', { text: T('Platzhalter') }), o.intro || null, box);
+  const often = OFTEN.map(key => available.findIndex(v => v.key === key)).filter(i => i >= 0).slice(0, 5), rest = chips.length - often.length;
+  const all = el('button', { class: 'btn btn-sm btn-ghost ph-all', type: 'button', onclick: () => { lsSet(ALL, lsGet(ALL) ? '' : '1'); fold(); } }), extra = el('div', { class: 'ph-extra' }, direct, o.intro || null);
+  const row = el('div', { class: 'actions ph-row' });
+  const fold = () => { const open = !!lsGet(ALL) || rest < 3; extra.hidden = !open; all.hidden = rest < 3; all.setAttribute('aria-expanded', String(open)); all.textContent = open ? T('Weniger') : tf('Alle {*} …', chips.length);
+    row.replaceChildren(...(open ? chips : often.map(i => chips[i])), all); };
+  fold();
+  box.append(el('div', { class: 'lbl', text: T('Platzhalter zum Einfügen') }), row, panel, extra);
+  return box;
 }
 
 /**

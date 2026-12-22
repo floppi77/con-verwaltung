@@ -2,6 +2,7 @@ import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, bump, orgaOf, range, settingsOf } from './con';
 import { loadRegSettings } from './module/anmeldung/registration';
+import { type PersonRow, costOf, toIn, typesOf } from './module/anmeldung/signup';
 import { qrSvg } from './qr';
 import { isDemo } from './demo/demo-basis';
 import { logSystem } from './module/protokoll/protokoll';
@@ -118,7 +119,7 @@ async function doRegistrations(env: Env, con: ConRow) {
     env.DB.prepare("DELETE FROM cook_entries WHERE con_id = ? AND who LIKE 'r:%'").bind(con.id), // Koch-/Bestellangaben aus der Anmeldung
     env.DB.prepare('DELETE FROM registrants WHERE con_id = ? AND sort > 0').bind(con.id),
     env.DB.prepare(`UPDATE registrants SET nickname = '', email = NULL, days = '[]', lodging_type_id = NULL, lodging_id = NULL, meals = 0, diet = 'normal',
-      allergies = '', roommate_wish = '', person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}', tariff_id = '', username_wish = '', helper = 0 WHERE con_id = ?`).bind(con.id),
+      allergies = '', roommate_wish = '', person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}', tariff_id = '', cost_kept = NULL, username_wish = '', helper = 0 WHERE con_id = ?`).bind(con.id),
     env.DB.prepare(`UPDATE registrations SET token_hash = 'geloescht:' || id, mail_token_hash = NULL, note = '', orga_note = '', billing = '', amount = 0, waived = 0, amount_override = NULL, paid_ms = NULL, paid_amount = NULL,
       access_sent_ms = 2, status = 'purged' WHERE con_id = ?`).bind(con.id), // nur noch Quelle für Einladungen: zählt nirgends als angemeldet
     env.DB.prepare('UPDATE registrations SET booking_details = NULL WHERE con_id = ?').bind(con.id), // Zahlungsart und Beleg (eigene Anweisung: der Zahlungsverlauf hält oben noch den alten Stand fest)
@@ -161,8 +162,19 @@ export async function purgeSensitive(req: Request, env: Env, con: ConRow) {
   await doSensitive(env, con);
   return purgeOverview(req, env, con);
 }
+/** Mit dem Tarif verschwindet die Ermäßigung: den Beitrag je Person als Zahl behalten, wenn er zum Betrag der Anmeldung passt. */
+async function keepCosts(env: Env, con: ConRow) {
+  const { results } = await env.DB.prepare(`SELECT p.*, g.amount + g.waived AS reg_sum FROM registrants p JOIN registrations g ON g.id = p.registration_id
+    WHERE p.con_id = ? AND p.registration_id IN (SELECT registration_id FROM registrants WHERE con_id = ? AND tariff_id != '')`).bind(con.id, con.id).all<PersonRow & { registration_id: string; reg_sum: number }>();
+  if (!results.length) return [];
+  const [s, types] = await Promise.all([loadRegSettings(env, con), typesOf(env, con)]), tmap = new Map(types.map(t => [t.id, t])), regs = new Map<string, { id: string; cost: number; sum: number }[]>();
+  for (const r of results) regs.set(r.registration_id, [...(regs.get(r.registration_id) || []), { id: r.id, cost: costOf(s, tmap, [{ ...toIn(r), helper: false }]).total, sum: r.reg_sum }]);
+  return [...regs.values()].filter(ps => ps.reduce((a, p) => a + p.cost, 0) === ps[0].sum)
+    .flatMap(ps => ps.map(p => env.DB.prepare('UPDATE registrants SET cost_kept = ? WHERE id = ?').bind(p.cost, p.id)));
+}
 async function doSensitive(env: Env, con: ConRow) {
   await env.DB.batch([
+    ...await keepCosts(env, con),
     env.DB.prepare(`UPDATE registrants SET allergies = '', diet = 'normal', smoker = '', gender = '', minor = 0, guardian = '', roommate_wish = '', tariff_id = '' WHERE con_id = ? AND (${SENSITIVE})`).bind(con.id),
     env.DB.prepare("UPDATE registrations SET note = '' WHERE con_id = ? AND note != ''").bind(con.id),
     env.DB.prepare(`UPDATE meal_entries SET note = '', diet = 'normal' WHERE ${POLLS} AND (note != '' OR diet != 'normal')`).bind(con.id),

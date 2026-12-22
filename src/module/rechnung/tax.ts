@@ -1,6 +1,6 @@
 import { ApiError } from '../../http';
 import { multiline } from '../../rules';
-import type { InvLine, Snapshot } from './layout';
+import { type InvLine, type Snapshot, dateText } from './layout';
 
 export type Group = { rate: number | null; net: number; tax: number; gross: number };
 export type TaxOptions = {
@@ -63,7 +63,7 @@ export function deductAdvance(lines: InvLine[], prior: Snapshot, de: boolean) {
   for (const g of prior.groups ?? []) {
     if (lines.filter(l => l.rate === g.rate).reduce((n,l) => n+l.total,0) < g.gross)
       throw new ApiError(409,'Die Anzahlung passt nicht mehr. Bitte zuerst die Anzahlung stornieren.');
-    lines.push({ desc: (de ? 'Abzüglich Anzahlung ' : 'Less advance ') + prior.number + ' (' + prior.issueDate + ')',
+    lines.push({ desc: (de ? 'Abzüglich Anzahlung ' : 'Less advance ') + prior.number + ' (' + dateText(prior.issueDate, prior.variant) + ')',
       qty: 1, unit: -g.gross, total: -g.gross, rate: g.rate, net: -g.net, tax: -g.tax });
   }
 }

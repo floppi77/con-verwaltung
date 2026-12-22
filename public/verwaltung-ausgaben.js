@@ -1,11 +1,15 @@
-// Admin › Ausgaben. Zahlungen und Belegkorrekturen bleiben nachvollziehbar.
+// Admin › Ausgaben: Kennzahlen, Gewinn- und Verlustrechnung nach Zahlungen, Liste. Zahlungen und Belegkorrekturen bleiben nachvollziehbar.
 import { T, tf } from './verwaltung-i18n.js';
+import { ico } from './symbole.js';
+import { mehr } from './verwaltung-mehr.js';
+import { categories as names, guvNote, guvOf, guvPrintData, guvView, guvWord, printButton } from './guv.js';
 
-export function ausgabenSection({ el, api, apiBase, token, toast, render }) {
-  const categories = { venue:T('Unterkunft und Miete'), food:T('Verpflegung'), helpers:T('Helferkosten'), travel:T('Fahrtkosten'), materials:T('Material'), insurance:T('Versicherung'), other:T('Sonstiges') };
+export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCard, printGuv }) {
+  const categories = names();
   const grid = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px';
   const path = 'orga/ausgaben';
-  let data, error = '', busy = false, loading = false, adding = false, filter = '', draft = {}, file;
+  const moreOpen = new Set();
+  let data, error = '', busy = false, loading = false, adding = false, filter = '', cats = false, draft = {}, file;
   const money = n => (n/100).toLocaleString(window.CV?.locale || 'de-DE', {style:'currency',currency:data.currency});
   const day = iso => new Date(iso + 'T12:00:00').toLocaleDateString(window.CV?.locale || 'de-DE');
   const hint = text => el('p',{class:'help',text});
@@ -72,39 +76,59 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render }) {
       el('div',{class:'actions'},submit,button(T('Abbrechen'),()=>{clearDraft();render();})));
     return card(el('h3',{text:T('Neue Ausgabe')}),form);
   }
+  const short = iso => new Date(iso + 'T12:00:00').toLocaleDateString(window.CV?.locale || 'de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  /** Eine Zeile je Ausgabe; Zahlung, Beleg und Storno stecken hinter „Mehr“. */
   function row(e) {
-    const when=el('input',{type:'date',value:data.today,max:data.today,required:true});
-    const reason=el('input',{maxlength:300,required:true});
-    const cancel=el('details',{},el('summary',{text:T('Fehlbuchung stornieren')}),
-      hint(T('Nur zur Korrektur: Der Betrag entfällt aus allen Summen. Der Eintrag bleibt erhalten. Das ist keine Rückzahlung.')),
-      field(T('Stornogrund'),reason),button(T('Stornieren'),()=>{
-        if(reason.reportValidity()&&confirm(tf('Ausgabe über {*} stornieren?',money(e.amount))))save('/stornieren',{id:e.id,reason:reason.value});
-      }));
-    return el('div',{style:'display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--border)'},
-      el('div',{style:'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap'},el('strong',{text:e.payee}),el(e.cancelledMs?'s':'strong',{text:money(e.amount)})),
-      el('div',{text:[day(e.date),categories[e.category],e.number].join(' · ')}),e.note?hint(e.note):null,
-      el('div',{style:'display:flex;gap:10px;align-items:center;flex-wrap:wrap'},
-        e.cancelledMs?hint(T('Storniert')+' · '+e.cancelReason):e.paidDate?hint(T('Bezahlt am')+' '+day(e.paidDate)):
-          el('details',{},el('summary',{text:T('Offen – Zahlung erfassen')}),field(T('Bezahlt am'),when),button(T('Als bezahlt markieren'),()=>{
-            if(when.reportValidity())save('/bezahlen',{id:e.id,paidDate:when.value});
-          })),e.receipt?button(T('Beleg herunterladen'),()=>download(e)):null),e.cancelledMs?null:cancel);
+    const when = el('input', { type: 'date', value: data.today, max: data.today, required: true }), reason = el('input', { maxlength: 300, required: true });
+    const badge = e.cancelledMs ? el('span', { class: 'badge cancelled', text: T('storniert') }) : e.paidDate ? el('span', { class: 'badge active', text: T('bezahlt') }) : el('span', { class: 'badge draft', text: T('offen') });
+    const m = mehr(el, moreOpen, 'aus-' + e.id, tf('Mehr zu {*}', e.payee),
+      el('div', { class: 'zl-info' }, el('span', { text: T('Belegdatum') + ': ' + day(e.date) }), e.paidDate ? el('span', { text: T('Bezahlt am') + ': ' + day(e.paidDate) }) : null,
+        e.note ? el('span', { translate: 'no', text: e.note }) : null, e.cancelledMs ? el('span', null, T('Stornogrund') + ': ', el('span', { translate: 'no', text: e.cancelReason })) : null),
+      !e.cancelledMs && !e.paidDate ? el('div', { class: 'aus-do' }, field(T('Bezahlt am'), when), button(T('Als bezahlt markieren'), () => { if (when.reportValidity()) save('/bezahlen', { id: e.id, paidDate: when.value }); }, true)) : null,
+      e.receipt ? el('div', null, button(T('Beleg herunterladen'), () => download(e))) : null,
+      e.cancelledMs ? null : el('details', { class: 'aus-storno' }, el('summary', { text: T('Fehlbuchung stornieren') }),
+        hint(T('Nur zur Korrektur: Der Betrag entfällt aus allen Summen. Der Eintrag bleibt erhalten. Das ist keine Rückzahlung.')),
+        el('div', { class: 'aus-do' }, field(T('Stornogrund'), reason), button(T('Stornieren'), () => {
+          if (reason.reportValidity() && confirm(tf('Ausgabe über {*} stornieren?', money(e.amount)))) save('/stornieren', { id: e.id, reason: reason.value });
+        }))));
+    return el('li', { class: 'aus' /* i18n-ok: CSS */ + (e.cancelledMs ? ' off' : '') },
+      el('span', { class: 'aus-d', text: short(e.date) }),
+      el('span', { class: 'aus-t' }, el('b', { translate: 'no', text: e.payee }), el('small', null, el('span', { class: 'aus-dm', text: short(e.date) + ' · ' }), categories[e.category] + ' · ', el('span', { translate: 'no', text: e.number }), e.receipt ? ' · ' + T('Beleg') : null)),
+      badge, el('b', { class: 'aus-m', text: money(e.amount) }), m.b, m.box);
+  }
+  /** Gewinn- und Verlustrechnung dieser Con: nur geflossenes Geld, offene Posten erst im Ausblick. */
+  function guvCard() {
+    const g = guvOf(data.sum);
+    return foldCard('aus-guv', el('h3', { text: T('Gewinn- und Verlustrechnung') }), guvWord(g.result) + (g.result ? ' ' + money(Math.abs(g.result)) : ''), { open: false },
+      guvView(el, g, money), hint(guvNote()),
+      el('div', { class: 'actions' }, printButton(el, () => printGuv({ ...guvPrintData(g, money), demo: data.demo, date: day(data.today) }))));
   }
   function view() {
     if(!data){ if(error)return card(hint(error),button(T('Noch einmal versuchen'),load)); if(!loading)load();return card(hint(T('Lädt …'))); }
-    const s=data.sum;
-    const metric=(text,value)=>el('div',{style:'background:var(--surface-2);border-radius:12px;padding:12px'},el('div',{class:'help',text}),el('strong',{style:'font-size:1.25rem',text:money(value)}));
-    const rows=data.expenses.filter(e=>!filter|| (filter==='open'?!e.cancelledMs&&!e.paidDate:filter==='cancel'?e.cancelledMs:e.category===filter));
-    return el('div',{class:'vw-sec'},card(el('h3',{text:T('Kostenübersicht')}),
-      el('div',{style:grid},metric(T('Eingänge nach Rückzahlungen'),s.balance),metric(T('Bezahlte Ausgaben'),s.spent),metric(T('Offene Ausgaben'),s.outstanding),metric(T('Saldo der Zahlungen'),s.cashBalance)),
-      hint(T('Nur erfasste Anmeldezahlungen abzüglich Rückzahlungen und bezahlter Ausgaben. Offene Posten zählen nicht zum Saldo.')),
-      Object.entries(s.byCategory).map(([key,v])=>el('div',{style:'display:flex;justify-content:space-between;gap:6px'},categories[key],el('b',{text:money(v)}))),
-      s.helpers?hint(tf('Kostenlose Helfer: {*}. Regulärer Beitrag: {*} (nur zum Vergleich, keine Ausgabe).',s.helpers,money(s.waived))):null,
-      hint(T('Helferkosten nur einmal erfassen. Bereits in Unterkunft oder Verpflegung enthaltene Kosten nicht erneut eintragen.')),
-      hint(T('PDF, Tabellen und Belege: Startseite › Einstellungen › Daten fürs Finanzamt. Keine Buchführung oder Steuerberatung.')),
-      adding?null:button(T('Neue Ausgabe'),()=>{draft={date:data.today,category:'venue',paidDate:''};adding=true;render();},true)),
-      adding?entry():null,card(el('div',{style:grid},field(T('Ausgaben filtern'),el('select',{onchange:e=>{filter=e.target.value;render();}},
-        Object.entries({'':T('Alle'),open:T('Offene Ausgaben'),cancel:T('Storniert'),...categories}).map(([v,text])=>el('option',{value:v,selected:filter===v,text})))),
-        button(T('Aktualisieren'),load)),rows.length?rows.map(row):hint(T('Keine passenden Ausgaben.'))));
+    const s = data.sum, all = data.expenses, live = all.filter(e => !e.cancelledMs);
+    const kpi = (label, n, sub, cls) => el('div', { class: 'kpi' + (cls || '') }, el('span', { class: 'kpi-l', text: label }), el('b', { class: 'kpi-v', text: money(n) }), sub ? el('span', { class: 'kpi-d', text: sub }) : null);
+    const used = Object.keys(categories).filter(c => live.some(e => e.category === c));
+    if (cats && !categories[filter]) filter = ''; // Kategorien offen, aber noch keine gewählt
+    const rows = all.filter(e => !filter || (filter === 'open' ? !e.cancelledMs && !e.paidDate : filter === 'cancel' ? e.cancelledMs : !e.cancelledMs && e.category === filter));
+    const chip = (key, label, n) => el('button', { type: 'button', class: 'fchip' + (filter === key && !(cats && !key) ? ' on' : ''), 'aria-pressed': String(filter === key), onclick: () => { filter = key; if (!categories[key]) cats = false; render(); } }, label, el('span', { class: 'n', text: String(n) }));
+    const open = live.filter(e => !e.paidDate).length, off = all.length - live.length;
+    return el('div', { class: 'vw-sec' },
+      el('div', { class: 'card vw-sec aus-top' },
+        el('div', { class: 'kpis k4' }, kpi(T('Eingegangen'), s.balance, T('nach Rückzahlungen')), kpi(T('Ausgegeben'), s.spent, T('schon bezahlt')), kpi(T('Noch zu zahlen'), s.outstanding, T('offene Ausgaben')), kpi(T('Übrig'), s.cashBalance, T('eingegangen minus ausgegeben'), s.cashBalance < 0 ? ' neg' : ' pos')),
+        el('details', { class: 'mini' }, el('summary', { text: T('Was zählt dazu?') }),
+          el('ul', null, [T('Nur erfasste Anmeldezahlungen abzüglich Rückzahlungen und bezahlter Ausgaben. Offene Posten zählen nicht zum Saldo.'),
+            s.helpers ? tf('Kostenlose Helfer: {*}. Regulärer Beitrag: {*} (nur zum Vergleich, keine Ausgabe).', s.helpers, money(s.waived)) : null,
+            T('Helferkosten nur einmal erfassen. Bereits in Unterkunft oder Verpflegung enthaltene Kosten nicht erneut eintragen.'),
+            T('PDF, Tabellen und Belege: Startseite › Einstellungen › Daten fürs Finanzamt. Keine Buchführung oder Steuerberatung.')].filter(Boolean).map(text => el('li', { text }))))),
+      adding ? entry() : null,
+      guvCard(),
+      el('div', { class: 'card vw-sec' }, el('div', { class: 'card-h' }, el('h3', { text: tf('Ausgaben ({*})', live.length) }),
+        adding ? null : el('button', { class: 'btn btn-primary', type: 'button', id: 'aus-neu', disabled: busy, onclick: () => { draft = { date: data.today, category: 'venue', paidDate: '' }; adding = true; render(); } }, ico('plus'), ' ', T('Neue Ausgabe'))),
+        all.length ? el('div', { class: 'fchips', role: 'group', 'aria-label': T('Ausgaben filtern') }, chip('', T('Alle'), all.length), open || filter === 'open' ? chip('open', T('Offen'), open) : null,
+          used.length > 1 ? el('button', { type: 'button', class: 'fchip fmore' + (cats ? ' on' : ''), 'aria-expanded': String(cats), onclick: () => { cats = !cats; filter = ''; render(); } }, T('Nach Kategorie')) : null,
+          off || filter === 'cancel' ? chip('cancel', T('Storniert'), off) : null) : null,
+        cats ? el('div', { class: 'fchips', role: 'group', 'aria-label': T('Kategorie') }, used.map(c => chip(c, categories[c], live.filter(e => e.category === c).length))) : null,
+        rows.length ? el('ul', { class: 'zl' }, rows.map(row)) : hint(all.length ? T('Keine passenden Ausgaben.') : T('Noch keine Ausgabe erfasst.'))));
   }
-  return {id:'ausgaben',group:'admin',ic:'💶',title:T('Ausgaben'),sub:T('Kosten, Belege und Saldo'),render:view};
+  return {id:'ausgaben',group:'admin',ic:'💶',title:T('Ausgaben'),sub:T('Kosten, Belege, Gewinn und Verlust'),keys:T('Gewinn Verlust GuV Ergebnis Bilanz Kosten Belege Saldo'),render:view};
 }
