@@ -10,6 +10,9 @@ import { captureSafe } from './kennzahlen';
 import { keepPaymentsStmt } from './zahlungen';
 
 /**
+ * Die Schritte dürfen in jeder Reihenfolge laufen (test/loeschreihenfolge.test.ts): Am Ende ist dasselbe weg, und nichts kommt wieder –
+ * nach den Pinnwand-Daten legt sich niemand neu an (needBoard), nach den Nachrichten gibt es keine neuen (needMessages), und nach den
+ * Anmeldedaten bleibt eine „automatisch“ geschlossene Pinnwand zu (boardClosed).
  * Datenschutz nach der Con (nur Admin; vor dem Ende auch möglich, z. B. für Test- oder importierte Daten – die Oberfläche warnt dann):
  *  - Anmeldedaten löschen: Wer Einladungen zu künftigen Cons zugestimmt hat, behält nur Vor-/Nachname und E-Mail
  *    (für die Einladung); alles andere – Begleitpersonen, Tage, Zimmer, Essen, Allergien, Bemerkungen, Zahlung – wird gelöscht.
@@ -115,9 +118,10 @@ async function doRegistrations(env: Env, con: ConRow) {
     env.DB.prepare("DELETE FROM cook_entries WHERE con_id = ? AND who LIKE 'r:%'").bind(con.id), // Koch-/Bestellangaben aus der Anmeldung
     env.DB.prepare('DELETE FROM registrants WHERE con_id = ? AND sort > 0').bind(con.id),
     env.DB.prepare(`UPDATE registrants SET nickname = '', email = NULL, days = '[]', lodging_type_id = NULL, lodging_id = NULL, meals = 0, diet = 'normal',
-      allergies = '', roommate_wish = '', person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}', tariff_id = '' WHERE con_id = ?`).bind(con.id),
-    env.DB.prepare(`UPDATE registrations SET token_hash = 'geloescht:' || id, note = '', orga_note = '', billing = '', amount = 0, amount_override = NULL, paid_ms = NULL, paid_amount = NULL,
+      allergies = '', roommate_wish = '', person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}', tariff_id = '', username_wish = '' WHERE con_id = ?`).bind(con.id),
+    env.DB.prepare(`UPDATE registrations SET token_hash = 'geloescht:' || id, mail_token_hash = NULL, note = '', orga_note = '', billing = '', amount = 0, amount_override = NULL, paid_ms = NULL, paid_amount = NULL,
       access_sent_ms = 2, status = 'purged' WHERE con_id = ?`).bind(con.id), // nur noch Quelle für Einladungen: zählt nirgends als angemeldet
+    env.DB.prepare('UPDATE registrations SET booking_details = NULL WHERE con_id = ?').bind(con.id), // Zahlungsart und Beleg (eigene Anweisung: der Zahlungsverlauf hält oben noch den alten Stand fest)
     env.DB.prepare('UPDATE reg_settings SET data = ?, updated_ms = ? WHERE con_id = ?').bind(JSON.stringify({ ...s, enabled: false, purgedMs: Date.now() }), Date.now(), con.id),
   ]);
 }
@@ -132,7 +136,7 @@ async function doBoard(env: Env, con: ConRow) {
   const settings = { ...settingsOf(con), boardPurgedMs: Date.now() };
   // Reihenfolge wegen Verweisen: erst Nachrichten/Tische, dann Personen (Rest hängt per CASCADE an Personen und Tischen)
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ?').bind(con.id), // wer kocht/bestellt, Kochteams
+    env.DB.prepare("DELETE FROM cook_entries WHERE con_id = ? AND who NOT LIKE 'r:%'").bind(con.id), // wer kocht/bestellt, Kochteams (Angaben aus der Anmeldung gehören zu „Anmeldedaten“)
     env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM market_items WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM game_wishes WHERE con_id = ?').bind(con.id),

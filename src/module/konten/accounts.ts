@@ -3,7 +3,7 @@ import { modulesOf, paidOk, paidOkSql } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from '../../crypto';
 import { attempt, giveBack, checkLock, clearFails, clientIp, recordFail } from '../../lock';
-import { type ConRow, requireOrga, reauthLive } from '../../con';
+import { type ConRow, GONE_MSG, boardGone, needBoard, requireOrga, reauthLive } from '../../con';
 import { nameKey } from '../../rules';
 import { freeDisplayName, freeNickName } from '../../names';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
@@ -196,6 +196,7 @@ export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: strin
   for (const g of results) {
     if (!conCache.has(g.con_id)) conCache.set(g.con_id, await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(g.con_id).first<ConRow>());
     const con = conCache.get(g.con_id) ?? null;
+    if (con && boardGone(con)) continue; // Pinnwand-Daten nach der Con gelöscht: kein Zugang mehr
     if (con && !modulesOf(con).konten) continue; // Teilnehmer-Konten bei dieser Con aus: keine Zugangs-Mails
     const claim = await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ? AND (access_sent_ms IS NULL OR access_sent_ms = ?)').bind(-now, g.id, g.access_sent_ms).run();
     if (!claim.meta.changes) continue;
@@ -235,6 +236,7 @@ export async function accessSend(req: Request, env: Env, con: ConRow, regId: str
   await requireOrga(req, env, con);
   const g = await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<Reg>();
   if (!g) return fail(404, 'Diese Anmeldung gibt es nicht (mehr).');
+  needBoard(con);
   if (!eligible(g, con)) fail(409, 'Den Zugang gibt es, sobald die Anmeldung bestätigt und bezahlt ist.');
   const origin = new URL(req.url).origin;
   await rememberOrigin(env, origin);
@@ -289,6 +291,7 @@ async function resetAccount(env: Env, id: string) {
 /** „Auf die Pinnwand“ aus „Meine Anmeldung“ bei geschlossener Pinnwand: Person über das Konto (sobald bezahlt). */
 export async function registrantBoardSession(env: Env, con: ConRow, regId: string, registrantId: string) {
   const g = await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<Reg>();
+  needBoard(con);
   if (!g || !eligible(g, con)) fail(409, 'Auf die Pinnwand geht es, sobald deine Anmeldung bestätigt und bezahlt ist – dann kommt auch dein Zugang per Mail.');
   const r = await env.DB.prepare('SELECT * FROM registrants WHERE id = ? AND registration_id = ?').bind(registrantId, regId).first<Registrant>();
   if (!r) return fail(404, 'Diese Person gehört nicht (mehr) zu deiner Anmeldung. Bitte die Seite neu laden.');
@@ -323,7 +326,7 @@ async function requireAccount(req: Request, env: Env, allowPending = false) {
 /** Pinnwand-Person dieser Con für das Konto – bei bestätigter, bezahlter Anmeldung auch gleich angelegt. */
 async function personFor(env: Env, con: ConRow, a: AccountRow): Promise<{ id: string } | null> {
   const p = await env.DB.prepare('SELECT id FROM people WHERE con_id = ? AND account_id = ?').bind(con.id, a.id).first<{ id: string }>();
-  if (p) return p;
+  if (p || boardGone(con)) return p;
   const r = await env.DB.prepare(`SELECT p.* FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.account_id = ? AND p.con_id = ?
       AND g.status = 'confirmed' AND ${paidOkSql('g.')} AND ${PURGED} LIMIT 1`).bind(a.id, con.id).first<Registrant>();
   return r ? ensurePerson(env, con.id, a, r) : null;
@@ -336,13 +339,14 @@ async function personSession(env: Env, con: ConRow, a: AccountRow) {
   const row = await env.DB.prepare('SELECT id, name, nickname, email, pin_hash FROM people WHERE id = ?').bind(p.id).first<{ id: string; name: string; nickname: string; email: string | null; pin_hash: string | null }>();
   return { token, person: { id: row!.id, name: row!.name, nickname: row!.nickname, hasPin: !!row!.pin_hash, hasEmail: !!row!.email, account: true } };
 }
+const notHere = (con: ConRow) => (boardGone(con) ? GONE_MSG : NOT_HERE);
 const NOT_HERE = 'Für diese Con ist dein Zugang noch nicht freigeschaltet – das passiert, sobald deine Anmeldung bestätigt und bezahlt ist.';
 async function loginAnswer(env: Env, con: ConRow, a: AccountRow, pending: boolean) {
   const accountToken = await newAccountSession(env, a, pending);
   await env.DB.prepare('UPDATE accounts SET last_login_ms = ?1, last_active_ms = ?1, purge_warned_ms = 0 WHERE id = ?2').bind(Date.now(), a.id).run();
   if (pending) return { account: { token: accountToken, username: a.username, pending: true } };
   const s = await personSession(env, con, a);
-  return { account: { token: accountToken, username: a.username }, ...(s ? { person: s } : { notHere: NOT_HERE }) };
+  return { account: { token: accountToken, username: a.username }, ...(s ? { person: s } : { notHere: notHere(con) }) };
 }
 const recoveryNorm = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z2-7]/g, '');
 function newRecovery() { return base32Encode(crypto.getRandomValues(new Uint8Array(13))).slice(0, 20).replace(/(.{5})(?=.)/g, '$1-'); }
@@ -384,7 +388,7 @@ export async function accountSession(req: Request, env: Env, con: ConRow) {
   const a = await requireAccount(req, env);
   await env.DB.prepare('UPDATE account_sessions SET last_ms = ? WHERE token_hash = ?').bind(Date.now(), a.tokenHash).run();
   const s = await personSession(env, con, a);
-  return json(s ? { person: s, username: a.username } : { notHere: NOT_HERE, username: a.username });
+  return json(s ? { person: s, username: a.username } : { notHere: notHere(con), username: a.username });
 }
 async function setupRow(env: Env, token: unknown) {
   const t = String(token ?? '').trim();

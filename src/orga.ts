@@ -23,7 +23,7 @@ export const CON_LABELS: Record<string, string> = {
   boardClosed: 'Pinnwand nur für Angemeldete', nameMode: 'Namen auf der Pinnwand', selfCater: 'Selbstversorger-Con',
   // Felder beim Tisch eröffnen (sonst stünden interne Namen wie „tableFields.level“ im Protokoll)
   'tableFields.room': 'Feld „Raum“', 'tableFields.spot': 'Feld „Tisch“', 'tableFields.duration': 'Feld „Spieldauer“',
-  'tableFields.description': 'Feld „Hinweise zur Partie“', 'tableFields.level': 'Feld „Schwierigkeit“', 'tableFields.explains': 'Feld „Ich erkläre die Regeln“',
+  'tableFields.description': 'Feld „Hinweise zur Partie“', 'tableFields.level': 'Feld „Schwierigkeit“', 'tableFields.explains': 'Feld „Ich erkläre die Regeln“', 'tableFields.explainer': 'Feld „Regelerklärer benötigt“',
   'tableFields.multiDayAll': 'Dauerspiele für alle', 'tableFields.roomPlan': 'Raumpläne',
   ...Object.fromEntries([1, 2, 3].flatMap(n => { const k = 'tableFields.extra' + (n > 1 ? n : '');
     return [[k + '.on', 'Eigenes Feld ' + n], [k + '.label', 'Eigenes Feld ' + n + ': Beschriftung'], [k + '.required', 'Eigenes Feld ' + n + ': Pflichtfeld']]; })),

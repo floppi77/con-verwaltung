@@ -1,5 +1,8 @@
 // Admin: „Daten fürs Finanzamt“ – nach einer Con Zahlungen und Rechnungen als ZIP (Übersicht-PDF, Zahlungen.csv, Rechnungen.csv, alle Rechnungs-PDFs).
-import { T, tf } from './verwaltung-i18n.js';
+import { T, tf, pluralT } from './verwaltung-i18n.js';
+
+/** „1 Rechnung, 3 Zahlungsunterlagen“ */
+const dueTxt = d => pluralT(d.invoices, 'Rechnung', 'Rechnungen') + ', ' + pluralT(d.payments, 'Zahlungsunterlage', 'Zahlungsunterlagen');
 import { fromBase64, zipBlob } from './zip.js';
 
 export function finanzamtSection(k) {
@@ -51,14 +54,14 @@ export function finanzamtSection(k) {
   }
   function retentionBox() {
     const inp = el('input', { id: 'fa-ret', type: 'number', min: '1', max: '30', step: '1', inputmode: 'numeric', value: retDraft ?? (ret.years || ''), style: 'width:90px', oninput: e => { retDraft = e.target.value; } });
-    const due = ret.years ? (ret.due.invoices || ret.due.payments ? tf('Abgelaufen, wird beim nächsten Lauf gelöscht: {*} Rechnung(en), {*} Zahlungsunterlage(n).', ret.due.invoices, ret.due.payments) : T('Nichts ist abgelaufen.')) : '';
+    const due = ret.years ? (ret.due.invoices || ret.due.payments ? tf('Abgelaufen, wird beim nächsten Lauf gelöscht: {*}.', dueTxt(ret.due)) : T('Nichts ist abgelaufen.')) : '';
     const save = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async e => {
       const v = Number(String(inp.value).trim() || 0), b = e.currentTarget;
       retDraft = String(inp.value);
       if (v && v !== ret.years) { // wie viel wäre bei dieser Frist sofort fällig? Vor dem endgültigen Löschen nachfragen
         try {
           const c = await rootApi('admin/finanzamt/aufbewahrung', { years: v, check: true });
-          if ((c.due.invoices || c.due.payments) && !confirm(tf('Schon jetzt abgelaufen und beim nächsten Lauf gelöscht: {*} Rechnung(en), {*} Zahlungsunterlage(n). Weitermachen?', c.due.invoices, c.due.payments))) return;
+          if ((c.due.invoices || c.due.payments) && !confirm(tf('Schon jetzt abgelaufen und beim nächsten Lauf gelöscht: {*}. Weitermachen?', dueTxt(c.due)))) return;
         } catch (er) { toast(er.message, 6000); return; }
       }
       saveRetention(b);
@@ -66,7 +69,7 @@ export function finanzamtSection(k) {
     return el('div', { style: 'display:grid;gap:6px;border-top:1px solid var(--border);padding-top:12px' },
       el('label', { for: 'fa-ret', style: 'font-weight:600', text: T('Aufbewahrungsfrist (Jahre)') }),
       el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, inp, save),
-      el('p', { class: 'help', style: 'margin:0', text: tf('Leer lassen = nie automatisch löschen. Trägst du eine Frist ein, löscht die App Rechnungen und Zahlungsunterlagen automatisch, sobald die Frist abgelaufen ist (zum Ende des Kalenderjahres, {*} Jahre nach dem Jahr der Rechnung bzw. Zahlung). In Deutschland sind es meist 8 bis 10 Jahre – bitte kläre die richtige Frist mit eurer Steuerberatung. Gelöscht ist endgültig: Lade die Daten vorher herunter.', ret.years || 'N') }),
+      el('p', { class: 'help', style: 'margin:0', text: tf('Leer lassen = nie automatisch löschen. Trägst du eine Frist ein, löscht die App Rechnungen und Zahlungsunterlagen automatisch, sobald die Frist abgelaufen ist (zum Ende des Kalenderjahres, {*} nach dem Jahr der Rechnung bzw. Zahlung). In Deutschland sind es meist 8 bis 10 Jahre – bitte kläre die richtige Frist mit eurer Steuerberatung. Gelöscht ist endgültig: Lade die Daten vorher herunter.', pluralT(ret.years || 'N', 'Jahr', 'Jahre')) }),
       due ? el('p', { class: 'help', style: 'margin:0;font-weight:600', text: due }) : null);
   }
   function render() {

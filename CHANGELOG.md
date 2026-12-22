@@ -2,6 +2,36 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.79.0 – Dezember 2026
+
+**Neu: Regelerklärer finden**
+
+- Neues Feld beim Tisch eröffnen: „Regelerklärer benötigt“. Die Karte auf der Pinnwand zeigt es sofort, mit dem Knopf „Ich erkläre die Regeln“. Eintragen geht auch, ohne mitzuspielen.
+- Ist jemand gefunden, steht dort „Regeln werden erklärt“, und alle am Tisch bekommen eine Benachrichtigung. Dasselbe Kennzeichen erscheint, wenn die eröffnende Person selbst erklärt.
+- Wer erklärt, sieht den Termin in „Mein Plan“, im Kalender-Abo und bekommt auf Wunsch eine Erinnerung.
+- Beide Schalter stehen unter Pinnwand › Spielräume & Tische › „Felder beim Tisch eröffnen“ und sind anfangs aus (Migration 0059).
+
+**Für Orga und Admins**
+
+- „Spiele & Flohmarkt“ öffnet sich in der Verwaltung: ansehen, suchen, ändern, entfernen. Die Pinnwand bleibt, wie sie ist.
+- Schnellauswahl: „Werwölfe von Düsterwald“ 🐺 (1 Std., 18 Plätze, Ersteller leitet das Spiel).
+- Essensplan: „in einem Zeitraum“ hat jetzt je ein Feld für Beginn und Ende.
+- „Wer darf auf die Pinnwand?“ und „Namen auf der Pinnwand“ erklären auch die jeweils andere Einstellung.
+- Aushang: mehr Hilfen auf derselben Seite (Regeln erklären, „Mein Plan“, „Runde suchen“, Hilfe ohne Handy). Er zeigt nur, was die Con nutzt, und bleibt immer auf einer Seite.
+- Einstellungen der Con-Verwaltung: Der Einrichtungsassistent steht hervorgehoben ganz oben. Bei den Admins steht „zuletzt aktiv“ statt der letzten Anmeldung (Migration 0060).
+
+**Daten nach der Con**
+
+- Die vier Löschschritte dürfen in jeder Reihenfolge laufen, am Ende ist immer dasselbe gelöscht.
+- Nach „Pinnwand-Daten“ legt sich niemand mehr durch Anmelden neu an. Nach „Anmeldedaten“ bleibt eine automatisch geschlossene Pinnwand zu. Nach „Private Nachrichten“ gibt es keine neuen. Das gilt jeweils erst nach dem Ende der Con.
+- „Anmeldedaten“ löscht jetzt auch Zahlungsart und Beleg, den Wunsch-Benutzernamen und die Links aus Rundmails.
+
+**Korrigiert**
+
+- Ein- und Mehrzahl in der ganzen App, auf Deutsch und Englisch („1 Platz“, „26 Plätze zugesagt“). Der Überblick zählt dort jetzt Personen statt Anmeldungen.
+- Der Aushang ohne Teilnehmer-Konten lief über die Seite hinaus.
+- Leistung: „1 Stunde“ ohne den Zusatz „(Test)“.
+
 ## 0.78.0 – Dezember 2026
 
 **Neu: Anmeldungen bearbeiten (nur Admins)**

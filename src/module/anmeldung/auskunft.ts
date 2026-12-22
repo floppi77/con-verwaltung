@@ -151,6 +151,8 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     row('E-Mail-Adresse für „PIN vergessen“', p.email); row('PIN', p.pin_hash ? 'gesetzt (nur als Prüfwert gespeichert, nicht lesbar)' : 'keine'); row('Angelegt am', when(p.created_ms));
     const tables = await all<{ day: string; clock: string; game: string; room: string; description: string }>(env, 'SELECT day, clock, game, room, description FROM game_tables WHERE host_id = ? ORDER BY start_ms', p.id);
     if (tables.length) { L.push('Eröffnete Tische:'); for (const t of tables) L.push('  • ' + dd(t.day) + ' ' + t.clock + ' – ' + t.game + (t.room ? ' (' + t.room + ')' : '') + (t.description ? ': ' + t.description : '')); }
+    const expl = await all<{ day: string; clock: string; game: string }>(env, 'SELECT day, clock, game FROM game_tables WHERE explainer_id = ? ORDER BY start_ms', p.id);
+    if (expl.length) { L.push('Zum Regelerklären eingetragen:'); for (const t of expl) L.push('  • ' + dd(t.day) + ' ' + t.clock + ' – ' + t.game); }
     const seats = await all<{ kind: string; comment: string; day: string; clock: string; game: string }>(env,
       'SELECT s.kind, s.comment, t.day, t.clock, t.game FROM seats s JOIN game_tables t ON t.id = s.table_id WHERE s.person_id = ? ORDER BY t.start_ms', p.id);
     if (seats.length) { L.push('Mitgespielt bzw. Warteliste:'); for (const x of seats) L.push('  • ' + dd(x.day) + ' ' + x.clock + ' – ' + x.game + (x.kind === 'wait' ? ' (Warteliste)' : '') + (x.comment ? ' – Kommentar: ' + x.comment : '')); }
@@ -165,7 +167,7 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
     await msgs('Deine Flohmarkt-Nachrichten', 'SELECT m.text, m.created_ms, i.title AS ctx FROM market_messages m JOIN market_items i ON i.id = m.item_id WHERE m.from_id = ? ORDER BY m.created_ms');
     const got = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM direct_messages WHERE to_id = ?1) AS dm,
       (SELECT COUNT(*) FROM market_messages m JOIN market_items i ON i.id = m.item_id WHERE m.from_id != ?1 AND (i.seller_id = ?1 OR m.buyer_id = ?1)) AS mk`).bind(p.id).first<{ dm: number; mk: number }>();
-    if (got && (got.dm || got.mk)) row('Bekommene Nachrichten (nur die Anzahl – sie stammen von anderen)', [got.dm ? got.dm + ' Direktnachrichten' : '', got.mk ? got.mk + ' Flohmarkt-Nachrichten' : ''].filter(Boolean).join(', '));
+    if (got && (got.dm || got.mk)) row('Bekommene Nachrichten (nur die Anzahl – sie stammen von anderen)', [got.dm ? got.dm + (got.dm === 1 ? ' Direktnachricht' : ' Direktnachrichten') : '', got.mk ? got.mk + (got.mk === 1 ? ' Flohmarkt-Nachricht' : ' Flohmarkt-Nachrichten') : ''].filter(Boolean).join(', '));
     const items = await all<{ title: string; price: string; condition: string; note: string; status: string }>(env, 'SELECT title, price, condition, note, status FROM market_items WHERE seller_id = ? ORDER BY created_ms', p.id);
     if (items.length) { L.push('Flohmarkt-Angebote:'); for (const x of items) L.push('  • ' + x.title + (x.price ? ' – ' + x.price : '') + (x.condition ? ', ' + x.condition : '') + (x.note ? ', ' + x.note : '') + ' (' + ({ available: 'zu haben', reserved: 'reserviert', sold: 'verkauft' }[x.status] || x.status) + ')'); }
     const games = await all<{ title: string; lendable: number; note: string }>(env, 'SELECT title, lendable, note FROM brought_games WHERE person_id = ? ORDER BY title', p.id);

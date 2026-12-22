@@ -4,10 +4,14 @@ import { ApiError } from './http';
 /** Absender-IP für Sperren (Cloudflare setzt die Kopfzeile). */
 export const clientIp = (req: Request) => req.headers.get('cf-connecting-ip') || 'unbekannt';
 
+/** „… in 5 Minuten“, „… in einer Minute“ */
+const tooMany = (until: number) => { const m = Math.max(1, Math.ceil((until - Date.now()) / 60e3));
+  return m === 1 ? 'Zu viele Fehlversuche. Bitte in einer Minute noch einmal versuchen.' : 'Zu viele Fehlversuche. Bitte in ' + m + ' Minuten noch einmal versuchen.'; };
+
 export async function checkLock(env: Env, key: string, msg?: string) {
   const r = await env.DB.prepare('SELECT locked_until FROM lockouts WHERE key = ?').bind(key).first<{ locked_until: number }>();
   const left = r ? r.locked_until - Date.now() : 0;
-  if (left > 0) throw new ApiError(429, msg || 'Zu viele Fehlversuche. Bitte in ' + Math.ceil(left / 60e3) + ' Minuten noch einmal versuchen.');
+  if (left > 0) throw new ApiError(429, msg || tooMany(r!.locked_until));
 }
 /** Fehlversuch zählen; ab max gesperrt für lockMs. Liefert die verbleibenden Versuche. */
 export async function recordFail(env: Env, key: string, max = 5, lockMs = 15 * 60e3): Promise<number> {
@@ -37,7 +41,7 @@ export async function takeTry(env: Env, key: string, max = 5, lockMs = 15 * 60e3
 /** takeTry, das bei Sperre mit 429 abbricht. Liefert die verbleibenden Versuche. */
 export async function attempt(env: Env, key: string, max = 5, lockMs = 15 * 60e3, msg?: string): Promise<number> {
   const t = await takeTry(env, key, max, lockMs);
-  if (!t.ok) throw new ApiError(429, msg || 'Zu viele Fehlversuche. Bitte in ' + Math.ceil((t.lockedUntil - Date.now()) / 60e3) + ' Minuten noch einmal versuchen.');
+  if (!t.ok) throw new ApiError(429, msg || tooMany(t.lockedUntil));
   return t.left;
 }
 /** Einen belegten Versuch zurückgeben (er war in Ordnung bzw. ist nicht zustande gekommen), ohne die übrigen zu vergessen. */

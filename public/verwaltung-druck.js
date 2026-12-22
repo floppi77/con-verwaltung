@@ -1,6 +1,6 @@
 // Druckansichten für Aushang (alle) und Orga-Hinweise – A4, im Browser „Drucken“ oder „Als PDF sichern“.
 // Gleicher Inhalt wie früher druck/build_pdfs.py, aber direkt aus der Verwaltung (PC, iPad, Handy).
-import { T, tf, tH, raw } from './verwaltung-i18n.js';
+import { T, tf, pluralT, tH, raw } from './verwaltung-i18n.js';
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']; // i18n-ok: deutsche Datumsform; die englische steht in span()
 const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']; // i18n-ok: deutsche Datumsform
@@ -101,6 +101,9 @@ h3{margin:6mm 0 2.5mm;font-size:13.5pt;font-weight:900}
 .step b.t::before{content:"";width:3.2mm;height:3.2mm;border-radius:50%;background:${c.brand};flex:none}
 .step.first b.t::before{background:${c.dark}}
 .step p{margin:0;font-size:9pt;line-height:1.3}
+.steps>.step:nth-of-type(odd):last-of-type{grid-column:1/-1}
+.page.eng .band{min-height:34mm;padding:5mm 18mm}.page.eng .band img{width:24mm;height:24mm}.page.eng .band h1{font-size:23pt}.page.eng main{padding-top:4mm}
+.page.eng h3{margin:4mm 0 2mm}.page.eng .qr{width:44mm;height:44mm}.page.eng .step{padding:2mm 4mm 2mm 6mm}.page.eng .pin{margin-top:3.5mm;padding:2.5mm 6mm}.page.eng .help{padding:1.5mm 4mm}.page.eng footer{margin-top:3mm;padding-bottom:5mm}
 .or{position:absolute;left:50%;top:5mm;transform:translateX(-50%);background:#8a5d12;color:#fff;font-weight:900;font-size:9pt;border-radius:3mm;padding:.6mm 2.6mm}
 .pin{margin-top:5mm;background:#f7ead0;border-radius:4mm;padding:3.5mm 6mm}
 .pin b.t{display:block;color:#8a5d12;font-size:12pt;font-weight:900;margin-bottom:1mm}
@@ -135,25 +138,65 @@ function shell(w, title, c, body, multi) {
   w.document.close(); w.focus();
 }
 
+const stepBox = (t, b, first) => '<div class="step' + (first ? ' first' : '') + '"><b class="t">' + t + '</b><p>' + b + '</p></div>';
+const helpBox = (t, b) => '<div class="help"><b class="t">' + t + '</b>  ' + b + '</div>';
+/**
+ * Aushang auf genau eine Seite bringen: Erst messen (Schrift und Textlängen sind je Gerät, Sprache und Con verschieden), dann so viele
+ * Zusatzpunkte einsetzen, wie noch passen. Ist schon der Grundtext zu lang, wird enger gesetzt und zur Not verkleinert – nie abgeschnitten.
+ */
+function fuelleSeite(w, steps, helps) {
+  const page = w.document.querySelector('.page.one'); if (!page) return;
+  const max = page.offsetWidth * 297 / 210 + 1, fits = () => page.offsetHeight <= max;
+  const put = (box, html) => { const n = html.map(h => { const t = w.document.createElement('template'); t.innerHTML = h; return t.content.firstChild; }); box.append(...n); if (fits()) return true; n.forEach(x => x.remove()); return false; };
+  const main = page.querySelector('main'), stepsEl = page.querySelector('.steps'), helpsEl = main.lastElementChild;
+  if (!fits()) page.classList.add('eng');
+  for (let z = 98; z >= 70 && !fits(); z -= 2) main.style.zoom = z / 100;
+  if (main.style.zoom) return;
+  // Schritte füllen immer ganze Zeilen (zwei nebeneinander); bleibt einer übrig, nimmt er die volle Breite
+  const rest = steps.slice(); if (stepsEl.querySelectorAll('.step').length % 2 && rest.length) { if (put(stepsEl, rest.slice(0, 1))) rest.shift(); }
+  while (rest.length && put(stepsEl, rest.slice(0, 2))) rest.splice(0, 2);
+  if (rest.length) put(stepsEl, rest.slice(0, 1));
+  helps.forEach(h => put(helpsEl, [h]));
+}
 /** Aushang für alle: QR-Code zur Pinnwand, so funktioniert’s, PIN, Hilfe. */
 export function aushang(w, o) {
   const { con, url, logo, qr, kontakt, c } = o;
   const zu = !!con.boardClosed; // Pinnwand nur für Angemeldete (Konto) – sonst Name + PIN
   const nick = con.nameMode === 'nick', NAME = raw(nick ? tH('<b>Nickname</b>') : tH('<b>Vor- und Nachnamen</b>')); // Namensregel der Con
+  const on = { ...(con.modules || {}) }, has = m => on[m] !== false, F = con.tableFields || {};
+  // Nur beschreiben, was diese Con auch benutzt
+  const common = [
+    has('spiele') && has('flohmarkt') ? [tH('Spiele &amp; Flohmarkt'), tH('Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen. Spiele <b>verkaufen</b> oder kaufen.')]
+      : has('spiele') ? [tH('Mitgebrachte Spiele'), tH('Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen.')]
+        : has('flohmarkt') ? [tH('Flohmarkt'), tH('Spiele <b>verkaufen</b> oder kaufen – der Verkäufer bekommt deine Nachricht.')] : null,
+    has('essen') ? [tH('Infos &amp; Essen'), tH('<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal ausfüllen.')]
+      : [tH('Infos'), tH('<b>„Infos“</b>: Mitteilungen und Programm der Orga.')],
+  ].filter(Boolean);
+  // Zusätzliches, das nur erscheint, solange alles auf eine Seite passt (wichtigstes zuerst, siehe fuelleSeite)
+  const moreSteps = [
+    F.explainer ? [tH('Regeln erklären'), tH('Am Tisch steht <b>„Regelerklärer benötigt“</b> und du kennst das Spiel? <b>„Ich erkläre die Regeln“</b> tippen – auch ohne mitzuspielen.')] : null,
+    has('meinplan') ? [tH('Mein Plan'), tH('<b>„Mein Plan“</b>: deine Partien, Essen und Programm der Reihe nach – auf Wunsch auch im <b>Kalender</b> deines Handys.')] : null,
+    has('spielpartner') ? [tH('Noch keine Runde?'), tH('<b>„Runde suchen“</b>: Zeit und Vorlieben angeben. Du siehst passende Tische und kannst eingeladen werden.')] : null,
+    [tH('Doch keine Zeit?'), tH('Am Tisch <b>„Abmelden“</b> – dann ist der Platz wieder frei und die Warteliste rückt nach.')],
+  ].filter(Boolean);
+  const moreHelps = [
+    [tH('Kein Handy dabei?'), tH('Die Orga trägt dich gern an einem Tisch ein.')],
+    zu ? [tH('Zwei Personen, ein Handy?'), tH('Nacheinander mit beiden <b>Benutzernamen</b> anmelden – beide bleiben auf dem Handy.')]
+      : [tH('Zwei Personen, ein Handy?'), tH('Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>„Weitere Person“</b> – mit eigenem Namen und eigener PIN.')],
+    zu ? [tH('Schneller zur Pinnwand?'), tH('Im Browser-Menü <b>„Zum Home-Bildschirm“</b> wählen – dann ist sie mit einem Tipp da.')] : null,
+  ].filter(Boolean);
   const steps = zu ? [
     [tH('Anmelden'), tH('Unten <b>„Anmelden &amp; Benachrichtigungen“</b>: <b>Benutzername</b> und <b>Passwort</b> aus deiner Zugangs-Mail. Das Handy bleibt angemeldet.')],
     [tH('Mitspielen'), tH('Tisch antippen › <b>„Mitspielen“</b> – oder selbst <b>„Tisch eröffnen“</b> und Mitspieler aus der Liste wählen.')],
     [tH('Tisch voll?'), tH('<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.')],
     [tH('Absprechen'), tH('Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? <b>„Nachricht an …“</b> den Ersteller.')],
-    [tH('Spiele &amp; Flohmarkt'), tH('Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen. Spiele <b>verkaufen</b> oder kaufen.')],
-    [tH('Infos &amp; Essen'), tH('<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal ausfüllen.')],
+    ...common,
   ] : [
     [tH('Mitspielen'), tH('<b>„Mitspielen“</b> antippen, {*} und eine eigene <b>4-stellige PIN</b> eintragen.{*}', NAME, nick ? T(' Auf der Pinnwand steht nur dein Nickname.') : T(' Angezeigt wird z. B. „Anna Al.“.'))],
     [tH('Tisch eröffnen'), tH('<b>„Tisch eröffnen“</b>: Spiel, Tag, Uhrzeit und Plätze. Noch eine Runde? <b>„Neuer Tisch mit diesen Mitspielern“</b>.')],
     [tH('Tisch voll?'), tH('<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.')],
     [tH('Absprechen'), tH('Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? <b>„Nachricht an …“</b> den Ersteller.')],
-    [tH('Spiele &amp; Flohmarkt'), tH('Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen. Spiele <b>verkaufen</b> oder kaufen.')],
-    [tH('Infos &amp; Essen'), tH('<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal ausfüllen.')],
+    ...common,
   ];
   const helps = zu ? [
     [tH('Passwort vergessen?'), tH('Beim Anmelden <b>„Passwort vergessen?“</b> – der Link kommt per Mail. Benutzername vergessen: die Orga fragen.')],
@@ -177,10 +220,11 @@ export function aushang(w, o) {
     tH('<p>Alle Spieltische mit freien Plätzen, Räumen und Uhrzeiten – {*}. Mitspielen, selbst einen Tisch eröffnen, Spiele tauschen. {*}</p>', span(con),
       raw(zu ? tH('<b>Ohne App</b> – mit deinem Zugang aus der Zahlungsbestätigung.') : tH('<b>Ohne App, ohne Konto.</b>'))) +
     '<p class="url">' + esc(url.replace(/^https?:\/\//, '')) + '</p></div></div>' +
-    '<h3>' + T('So funktioniert’s') + '</h3><div class="steps">' + steps.map(([t, b], i) => '<div class="step' + (i < 2 ? ' first' : '') + '"><b class="t">' + t + '</b><p>' + b + '</p></div>').join('') + (zu ? '' : '<span class="or">' + T('oder') + '</span>') + '</div>' +
+    '<h3>' + T('So funktioniert’s') + '</h3><div class="steps">' + steps.map(([t, b], i) => stepBox(t, b, i < 2)).join('') + (zu ? '' : '<span class="or">' + T('oder') + '</span>') + '</div>' +
     pinBox +
-    '<h3>' + T('Hilfe, es klappt nicht') + '</h3><div>' + helps.map(([t, b]) => '<div class="help"><b class="t">' + t + '</b>  ' + b + '</div>').join('') + '</div></main>' +
+    '<h3>' + T('Hilfe, es klappt nicht') + '</h3><div>' + helps.map(([t, b]) => helpBox(t, b)).join('') + '</div></main>' +
     '<footer>' + tH('<span>Fragen oder Probleme? Sprich {*} an.</span>', kontakt || T('die Orga')) + '</footer></div>');
+  fuelleSeite(w, moreSteps.map(([t, b]) => stepBox(t, b)), moreHelps.map(([t, b]) => helpBox(t, b)));
 }
 
 /** Orga-Hinweise: Zugang (optional QR eines Orga-Links), was die Verwaltung kann, am Tisch, häufige Fälle. */
@@ -206,14 +250,15 @@ export function orgaHinweise(w, o) {
       [tH('Anmeldung einrichten'), tH('Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, Verpflegung und Preise.')],
       [tH('Teilnehmende'), tH('<b>Anmeldungen</b> (neue anhaken › <b>Zusage</b> oder <b>Warteliste</b>; bezahlt, <b>Helfer, ohne Kosten</b>, ✉️ Mail; 🌾 = Allergie), <b>Zimmerplan</b> (automatisch zuordnen), <b>Ankunft</b> (alle alphabetisch abhaken, mit Zimmer), <b>Export &amp; Druck</b> (CSV, Teilnehmerliste, Namensschilder), <b>Rundmail</b>, <b>Einladungen</b> (auch als Helfer).')],
       [tH('Essen'), tH('<b>Essensplan</b> (Mahlzeiten, Zeiten, Gerichte), <b>Essensabfragen</b>, <b>Küche</b> (mit Allergien), <b>Kochen &amp; Einkaufen</b> und <b>Rezeptsammlung</b> (Selbstversorger).')],
-      [tH('Pinnwand'), tH('<b>Spielräume &amp; Tische</b> („Tische eröffnen ab“, Mitspielen nur während der Con, Felder beim Tisch-Eröffnen, Räume, Tischliste), <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, eigene Spiele), <b>Personen &amp; PINs</b> (wer darf drauf, Person anlegen, Name, PIN, löschen), <b>Mitteilungen</b> (mit Push), Aushang &amp; Orga-Hinweise.')],
-      [tH('Admin (nur Admins)'), tH('<b>Orga-Links</b>, <b>Daten nach der Con</b> (sensible Daten, Nachrichten, Anmelde- und Pinnwand-Daten – Schritt für Schritt), <b>Protokoll</b>, <b>Bug melden / Wunsch</b>. Für alle Cons auf der Startseite unter <b>⚙️ Einstellungen</b>: Admin-Zugang, <b>Admins</b>, <b>Teilnehmer-Konten</b>, E-Mail-Versand.')],
+      [tH('Pinnwand'), tH('<b>Spielräume &amp; Tische</b> („Tische eröffnen ab“, Mitspielen nur während der Con, Felder beim Tisch-Eröffnen, Räume, Tischliste), <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, Werwölfe, eigene Spiele), <b>Personen &amp; PINs</b> (wer darf drauf, Person anlegen, Name, PIN, löschen), <b>Mitteilungen</b> (mit Push), Aushang &amp; Orga-Hinweise, <b>Spiele &amp; Flohmarkt</b>.')],
+      [tH('Admin (nur Admins)'), tH('<b>Orga-Links</b>, <b>Daten nach der Con</b> (sensible Daten, Nachrichten, Anmelde- und Pinnwand-Daten – Reihenfolge frei), <b>Protokoll</b>, <b>Bug melden / Wunsch</b>. Für alle Cons auf der Startseite unter <b>⚙️ Einstellungen</b>: Admin-Zugang, <b>Admins</b>, <b>Teilnehmer-Konten</b>, E-Mail-Versand.')],
     ]) +
     '<h3>' + T('Am Tisch (im Orga-Modus)') + '</h3>' + list([
       tH('Jeden Tisch <b>bearbeiten</b> (Zeit, Dauer, Raum, Plätze, Hinweise), Anmeldung <b>schließen/öffnen</b>, Tisch <b>löschen</b>.'),
       tH('Mitspieler <b>eintragen</b> (auch vor Con-Beginn) und <b>entfernen</b> – die Warteliste rückt automatisch nach; wer Benachrichtigungen an hat, bekommt eine Nachricht. Beim Tippen grenzt sich die Liste der Personen ein; ist die Pinnwand nur für Angemeldete, geht nur jemand aus der Liste.'),
       tH('<b>Kneipenquiz</b> und <b>Blood on the Clocktower</b>: <b>Mit-Leitung</b> eintragen (belegt keinen Platz). Kneipenquiz: <b>Gruppen auslosen</b>.'),
-      tH('Spiele &amp; Flohmarkt direkt auf der Pinnwand prüfen und unpassende Einträge entfernen. Die Zahl neben jedem mitgebrachten Spiel (Heatmap) zeigt, wie viele es spielen wollen – gut, um Tische zu planen.'),
+      tH('<b>„Regelerklärer benötigt“</b>: Wer die Regeln kennt, trägt sich auf der Karte ein, alle am Tisch bekommen Bescheid. Austragen: „Verwalten“ am Tisch. Einschalten: Verwaltung › Pinnwand › Spielräume &amp; Tische.'),
+      tH('Verwaltung › Pinnwand › <b>Spiele &amp; Flohmarkt</b>: Einträge prüfen, ändern, unpassende entfernen. Die Zahl neben jedem mitgebrachten Spiel (Heatmap) zeigt, wie viele es spielen wollen – gut, um Tische zu planen.'),
       tH('Alle Orga-Änderungen stehen im Verlauf des Tisches als <b>„von Orga“</b>.'),
     ]) +
     '<h3>' + T('Häufige Fälle') + '</h3>' + table([
@@ -288,7 +333,7 @@ export function nameBadges(w, o) {
 @media print{.sheet{margin:0;box-shadow:none}.sheet:last-child{break-after:auto}}.badge{break-inside:avoid}`;
   w.document.open();
   w.document.write('<!doctype html><html lang="' + (window.CV?.lang === 'en' ? 'en' : 'de') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(conName) + ' – ' + esc(T('Namensschilder')) + '</title><style>' + css(c) + extra + '</style></head><body>' +
-    tH('<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>{*} Namensschilder · 90 × 55 mm, an den gestrichelten Linien ausschneiden. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>', people.length) +
+    tH('<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>{*} · 90 × 55 mm, an den gestrichelten Linien ausschneiden. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>', pluralT(people.length, 'Namensschild', 'Namensschilder')) +
     pages.map(pg => '<div class="sheet">' + pg.map(badge).join('') + '</div>').join('') + '<script>' + BADGE_FIT + '</script></body></html>');
   w.document.close(); w.focus();
 }
@@ -321,7 +366,7 @@ export function tischAufsteller(w, o) {
 @media print{.sheet{margin:0;box-shadow:none}.sheet:last-child{break-after:auto}}`;
   w.document.open();
   w.document.write('<!doctype html><html lang="' + (window.CV?.lang === 'en' ? 'en' : 'de') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(conName) + ' – ' + esc(T('Tischaufsteller')) + '</title><style>' + css(c) + extra + '</style></head><body>' +
-    tH('<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>{*} Tischaufsteller · A4 quer, je Blatt zwei. An der gestrichelten Linie in der Mitte schneiden, dann jede Hälfte an der Linie falten. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>', spots.length) +
+    tH('<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>{*} · A4 quer, je Blatt zwei. An der gestrichelten Linie in der Mitte schneiden, dann jede Hälfte an der Linie falten. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>', spots.length === 1 ? T('1 Tischaufsteller') : tf('{*} Tischaufsteller', spots.length)) +
     pages.map(pg => '<div class="sheet">' + pg.map(tent).join('') + '</div>').join('') + '</body></html>');
   w.document.close(); w.focus();
 }

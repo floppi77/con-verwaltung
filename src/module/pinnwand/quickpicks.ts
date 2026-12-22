@@ -8,6 +8,7 @@ import { MAX_DESCRIPTION, MAX_QUIZ, line, multiline, nameKey } from '../../rules
  * und Standardwerten (Dauer, Plätze, Beschreibung, spielt der Ersteller mit).
  *  - Kneipenquiz und Blood on the Clocktower haben eigene Regeln (bis 100 Plätze, Gruppen, Mit-Leitung) – sie hängen am Namen.
  *  - Fillergames: kleine Spiele, während man auf andere wartet (1 Std., 6 Plätze).
+ *  - Werwölfe von Düsterwald: 1 Std., 18 Plätze, wer eröffnet, leitet das Spiel (kein eigener Platz).
  */
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 export const ICONS = ['🎲', '🃏', '♟️', '🧩', '🎯', '🏰', '🐉', '🚀', '🌍', '🚂', '🍻', '🩸', '🕵️', '🧙', '⚔️', '🎭', '🎨', '🎵', '🌱', '🐺', '👑', '💎', '🔥', '⭐'];
@@ -15,6 +16,7 @@ export const BUILTINS = {
   quiz: { title: 'Kneipenquiz', label: 'Quiz', icon: '🍻', hint: 'bis 100 Plätze, Gruppen auslosen, Mit-Leitung' },
   botc: { title: 'Blood on the Clocktower', label: 'BotC', icon: '🩸', hint: '15 Plätze, Mit-Leitung (Erzähler)' },
   filler: { title: 'Fillergames', label: 'Filler', icon: '🃏', hint: '1 Std., 6 Plätze', durationMin: 60, maxPlayers: 6, description: 'Kleine Spiele, während auf andere Mitspieler gewartet wird.', hostPlays: true },
+  werwolf: { title: 'Werwölfe von Düsterwald', label: 'Werwölfe', icon: '🐺', hint: '1 Std., 18 Plätze, Ersteller leitet das Spiel', durationMin: 60, maxPlayers: 18, description: 'Dorf gegen Werwölfe, ab 8 Personen plus Spielleitung. Meist mehrere kurze Runden hintereinander.', hostPlays: false },
 } as const;
 type BuiltinKey = keyof typeof BUILTINS;
 export interface QuickPick { id: string; title: string; icon: string; durationMin: number; maxPlayers: number; description: string; hostPlays: boolean }
@@ -25,7 +27,7 @@ export function quickPicksOf(c: ConRow): QuickPicks {
   const raw = (settingsOf(c) as unknown as { quickPicks?: Partial<QuickPicks> }).quickPicks || {};
   const b = (raw.builtins || {}) as Partial<Record<BuiltinKey, boolean>>;
   return {
-    builtins: { quiz: b.quiz !== false, botc: b.botc !== false, filler: b.filler !== false },
+    builtins: { quiz: b.quiz !== false, botc: b.botc !== false, filler: b.filler !== false, werwolf: b.werwolf !== false },
     custom: Array.isArray(raw.custom) ? raw.custom.slice(0, MAX_CUSTOM) : [],
   };
 }
@@ -37,7 +39,11 @@ export function quickButtons(c: ConRow) {
   const q = quickPicksOf(c), out: { key: string; title: string; label?: string; icon: string; durationMin?: number; maxPlayers?: number; description?: string; hostPlays?: boolean }[] = [];
   if (q.builtins.quiz) out.push({ key: 'quiz', title: BUILTINS.quiz.title, label: BUILTINS.quiz.label, icon: BUILTINS.quiz.icon });
   if (q.builtins.botc) out.push({ key: 'botc', title: BUILTINS.botc.title, label: BUILTINS.botc.label, icon: BUILTINS.botc.icon });
-  if (q.builtins.filler) { const f = BUILTINS.filler; out.push({ key: 'filler', title: f.title, label: f.label, icon: f.icon, durationMin: f.durationMin, maxPlayers: f.maxPlayers, description: f.description, hostPlays: f.hostPlays }); }
+  // Hat die Con schon einen eigenen Eintrag mit demselben Titel, gilt der (kein doppelter Knopf)
+  for (const key of ['filler', 'werwolf'] as const) {
+    const f = BUILTINS[key];
+    if (q.builtins[key] && !q.custom.some(p => nameKey(p.title) === nameKey(f.title))) out.push({ key, title: f.title, label: f.label, icon: f.icon, durationMin: f.durationMin, maxPlayers: f.maxPlayers, description: f.description, hostPlays: f.hostPlays });
+  }
   for (const p of q.custom) out.push({ key: p.id, title: p.title, icon: p.icon, durationMin: p.durationMin, maxPlayers: p.maxPlayers, description: p.description, hostPlays: p.hostPlays });
   return out;
 }
@@ -70,7 +76,7 @@ export async function quickPicksSave(req: Request, env: Env, con: ConRow) {
   if (custom.length > MAX_CUSTOM) fail(400, 'Höchstens ' + MAX_CUSTOM + ' eigene Titel.');
   const picks = custom.map(pickIn), seen = new Set<string>();
   for (const p of picks) { const k = p.title.toLowerCase(); if (seen.has(k)) fail(400, '„' + p.title + '“ steht doppelt in der Liste.'); seen.add(k); }
-  const q: QuickPicks = { builtins: { quiz: bi.quiz !== false, botc: bi.botc !== false, filler: bi.filler !== false }, custom: picks };
+  const q: QuickPicks = { builtins: { quiz: bi.quiz !== false, botc: bi.botc !== false, filler: bi.filler !== false, werwolf: bi.werwolf !== false }, custom: picks };
   await env.DB.batch([
     env.DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.quickPicks', json(?)) WHERE id = ?").bind(JSON.stringify(q), con.id),
     bump(env, con.id),

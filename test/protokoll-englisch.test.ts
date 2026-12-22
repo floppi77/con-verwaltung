@@ -17,7 +17,11 @@ const post = async (path: string, body: unknown, token: string) => (await (expor
 it('Sätze', () => {
   const e = (s: string) => auditText(s, 'en');
   expect(auditText('Zusage für 3 Anmeldung(en)', 'de')).toBe('Zusage für 3 Anmeldung(en)');
-  expect(e('Zusage für 3 Anmeldung(en)')).toBe('Confirmation for 3 registration(s)');
+  expect(e('Zusage für 3 Anmeldung(en)'), 'ältere Einträge').toBe('Confirmation for 3 registrations');
+  expect(e('Zusage für 1 Anmeldung')).toBe('Confirmation for 1 registration');
+  expect(e('Warteliste für 2 Anmeldungen')).toBe('Waiting list for 2 registrations');
+  expect(e('Aufbewahrungsfrist abgelaufen, automatisch gelöscht: 1 Rechnung, 2 Zahlungsunterlagen')).toBe('Retention period expired, deleted automatically: 1 invoice, 2 payment records');
+  expect(e('1 Con automatisch archiviert (eine Woche nach dem Ende)')).toBe('1 con archived automatically (one week after the end)');
   expect(e('Anmeldung Q-0001 (Anna Müller) geändert')).toBe('Registration Q-0001 (Anna Müller) changed');
   expect(e('Mail an Anmeldung 0007 (Ben Klein)')).toBe('Email to registration 0007 (Ben Klein)');
   expect(e('Anna Müller: Zimmer zugewiesen')).toBe('Anna Müller: room assigned');
@@ -28,7 +32,7 @@ it('Sätze', () => {
   expect(e('Orga-Link „Helfer Küche“')).toBe('Organiser link “Helfer Küche”');
   expect(e('Con „Log 27“: veröffentlicht')).toBe('Con “Log 27”: published');
   expect(e('Con „Log 27“ gelöscht')).toBe('Con “Log 27” deleted');
-  expect(e('Anmeldedaten automatisch löschen: 30 Tage nach der Con')).toBe('Delete automatically – Registration data: 30 day(s) after the con');
+  expect(e('Anmeldedaten automatisch löschen: 30 Tage nach der Con')).toBe('Delete automatically – Registration data: 30 days after the con');
   expect(e('Erinnerung vor „für alle offen“: 5 verschickt, 1 fehlgeschlagen')).toBe('Reminder before “für alle offen”: 5 sent, 1 failed');
   expect(e('Rechnung RE-2026-0001 storniert (RE-2026-0002)')).toBe('Invoice RE-2026-0001 cancelled (RE-2026-0002)');
 });

@@ -20,10 +20,11 @@ export async function overview(req: Request, env: Env, con: ConRow) {
   const out: Record<string, unknown> = { during, over, today };
 
   if (mods.anmeldung) {
-    const st = (await env.DB.prepare("SELECT status, COUNT(*) AS n FROM registrations WHERE con_id = ? AND status IN ('pending', 'confirmed', 'waitlist') GROUP BY status")
-      .bind(con.id).all<{ status: string; n: number }>()).results;
-    const n = (s: string) => st.find(x => x.status === s)?.n || 0;
-    out.regs = { pending: n('pending'), confirmed: n('confirmed'), waitlist: n('waitlist') };
+    // Zu entscheiden sind Anmeldungen; Plätze und Warteliste zählen Personen (wie in der Anmeldeliste)
+    const st = (await env.DB.prepare(`SELECT g.status, COUNT(DISTINCT g.id) AS regs, COUNT(p.id) AS people FROM registrations g LEFT JOIN registrants p ON p.registration_id = g.id
+        WHERE g.con_id = ? AND g.status IN ('pending', 'confirmed', 'waitlist') GROUP BY g.status`).bind(con.id).all<{ status: string; regs: number; people: number }>()).results;
+    const of = (s: string) => st.find(x => x.status === s);
+    out.regs = { pending: of('pending')?.regs || 0, places: of('confirmed')?.people || 0, waiting: of('waitlist')?.people || 0 };
     // wie der Filter „Noch nicht bezahlt“ in den Anmeldungen
     if (mods.zahlung) { // „Preise & Zahlung“ aus: keine Kachel „Noch nicht bezahlt“
       // offen = noch nicht bezahlt oder nach der Zahlung teurer geworden (Rest)

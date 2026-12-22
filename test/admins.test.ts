@@ -106,3 +106,14 @@ it('GitHub-Projekt der Instanz: Adresse oder name/projekt, nur für Admins', asy
   expect((await call('admin/github', undefined, t)).data.repo).toBe('-');
   expect((await call('admin/github', { repo: '' }, t)).data.repo).toBe('');
 });
+
+it('„Zuletzt aktiv“: zählt jeden Besuch mit angemeldetem Gerät, nicht nur die Anmeldung', async () => {
+  const t = (await call('admin/login', { username: 'florian', password: 'haupt-passwort-2' })).data.token, alt = Date.now() - 9 * 864e5;
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sitzung-von-lea-0123456789')))].map(b => b.toString(16).padStart(2, '0')).join('');
+  await DB().prepare("INSERT INTO admins (id, username, pw_hash, created_ms, last_login_ms, last_active_ms) VALUES (77, 'lea', 'x', ?1, ?1, ?1)").bind(alt).run();
+  const lea = async () => (await call('admin/admins', undefined, t)).data.admins.find((a: any) => a.username === 'lea').lastActiveMs;
+  expect(await lea()).toBe(alt);
+  await DB().prepare("INSERT INTO sessions (token_hash, kind, expires_ms, created_ms, admin_id) VALUES (?, 'admin', ?, ?, 77)").bind(hash, Date.now() + 864e5, alt).run();
+  expect((await call('admin/me', undefined, 'sitzung-von-lea-0123456789')).data.admin).toBe(true); // angemeldet geblieben, nur vorbeigeschaut
+  expect(await lea()).toBeGreaterThan(Date.now() - 60e3);
+});

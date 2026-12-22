@@ -20,3 +20,13 @@ export async function touchAccount(env: Env & { CTX?: ExecutionContext }, accoun
     .bind(now, accountId, now - EVERY_MS).run().catch(e => console.error('Konto aktiv', e));
   if (env.CTX) env.CTX.waitUntil(write); else await write;
 }
+
+const ADMIN_EVERY_MS = 5 * 60e3;
+/** „Zuletzt aktiv“ eines Admins: jede Anfrage mit einer Admin-Sitzung (Startseite, Verwaltung, Pinnwand), geschrieben höchstens alle 5 Minuten. */
+export async function touchAdmin(env: Env & { CTX?: ExecutionContext }, adminId: number) {
+  const now = Date.now(), key = 'admin:' + adminId;
+  if (now - (seen.get(key) || 0) < ADMIN_EVERY_MS) return;
+  seen.set(key, now);
+  const write = env.DB.prepare('UPDATE admins SET last_active_ms = ?1 WHERE id = ?2 AND last_active_ms < ?3').bind(now, adminId, now - ADMIN_EVERY_MS).run().catch(e => console.error('Admin aktiv', e));
+  if (env.CTX) env.CTX.waitUntil(write); else await write;
+}

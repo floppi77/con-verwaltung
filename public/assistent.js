@@ -270,7 +270,7 @@ export function newConWizard(k) {
       const ok = eff.pinnwand || eff.anmeldung;
       const p = pre.preview;
       const previewBox = p ? el('details', { class: 'wiz-preview' }, el('summary', { text: 'Vorschau: verschobene Termine' }),
-        el('p', { class: 'help', text: p.offsetDays === 0 ? 'Gleicher erster Tag – die Termine bleiben.' : p.offsetDays > 0 ? 'Alle Termine ' + p.offsetDays + ' Tage später.' : 'Alle Termine ' + (-p.offsetDays) + ' Tage früher.' }),
+        el('p', { class: 'help', text: p.offsetDays === 0 ? 'Gleicher erster Tag – die Termine bleiben.' : p.offsetDays === 1 ? 'Alle Termine einen Tag später.' : p.offsetDays === -1 ? 'Alle Termine einen Tag früher.' : p.offsetDays > 0 ? 'Alle Termine ' + p.offsetDays + ' Tage später.' : 'Alle Termine ' + (-p.offsetDays) + ' Tage früher.' }),
         p.changes.length ? el('ul', { class: 'tpl-list' }, p.changes.map(c => el('li', null, el('span', { text: c.what }), c.name ? ' „' + c.name + '“' : '', ': ',
           el('s', { text: k.stampTxt(c.from) }), ' → ', el('b', { text: k.stampTxt(c.to) })))) : el('p', { class: 'help', text: 'Die Vorlage hat keine Termine.' }),
         p.dropped.length ? el('p', { class: 'tpl-warn', role: 'note', text: 'Diese Tage liegen außerhalb der neuen Con und fallen weg: ' + p.dropped.map(k.stampTxt).join(', ') }) : null,

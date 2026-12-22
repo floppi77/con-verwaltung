@@ -6,7 +6,7 @@ import { datePlus, whenText, zonedMs } from './tz';
 import { themeOf } from './theme';
 import { modulesOf } from './modulkatalog';
 import { isDemo } from './demo/demo-basis';
-import { touchAccount } from './module/konten/aktiv';
+import { touchAccount, touchAdmin } from './module/konten/aktiv';
 import { keepPaymentsStmt } from './zahlungen';
 import { TURBO_SQL } from './turbo';
 
@@ -48,6 +48,8 @@ export interface TableFields { room: boolean;
   multiDayAll: boolean;
   /** Standardfelder für „Spielpartner finden“: Schwierigkeit, „Ich erkläre die Regeln“ (Standard aus) */
   level: boolean; explains: boolean;
+  /** „Regelerklärer benötigt“: Hinweis auf der Karte, dort trägt sich jemand zum Erklären ein (Standard aus) */
+  explainer: boolean;
   /** Raumpläne (für Fortgeschrittene): Bild je Raum mit platzierten Tischen in der Raumübersicht (Standard aus) */
   roomPlan: boolean }
 /** Wirksame Felder beim Tisch eröffnen: Modul „Räume & Tische“ aus → ohne Raum, Tisch und Raumpläne (gespeichert bleibt die Einstellung). */
@@ -64,7 +66,7 @@ export function tableFieldsOf(v: unknown): TableFields {
     const x = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>, label = typeof x.label === 'string' ? x.label.trim().slice(0, 20) : '';
     return { on: x.on === true && !!label, label, required: x.required === true };
   };
-  return { room: f.room !== false, spot: f.spot === true, duration: f.duration !== false, description: f.description !== false, extra: one(f.extra), extra2: one(f.extra2), extra3: one(f.extra3), multiDayAll: f.multiDayAll === true, level: f.level === true, explains: f.explains === true, roomPlan: f.roomPlan === true };
+  return { room: f.room !== false, spot: f.spot === true, duration: f.duration !== false, description: f.description !== false, extra: one(f.extra), extra2: one(f.extra2), extra3: one(f.extra3), multiDayAll: f.multiDayAll === true, level: f.level === true, explains: f.explains === true, explainer: f.explainer === true, roomPlan: f.roomPlan === true };
 }
 /** Eigene Felder eines Tisches als „Beschriftung Wert“ (nur ausgefüllte; ausgeschaltete Felder zeigen ihren alten Wert weiter). */
 export const extrasText = (F: TableFields, t: Record<string, unknown>) =>
@@ -80,7 +82,8 @@ export function settingsOf(c: Pick<ConRow, 'settings'>): ConSettings {
 }
 /**
  * Ist die Pinnwand geschlossen (nur Personen mit Konto aus einer bezahlten Anmeldung und von der Orga angelegte)?
- * Automatisch: zu, sobald die Anmeldung offen ist oder es (nicht gelöschte, nicht stornierte) Anmeldungen gibt.
+ * Automatisch: zu, sobald die Anmeldung offen ist oder es (nicht gelöschte, nicht stornierte) Anmeldungen gibt – und danach auch,
+ * wenn die Anmeldedaten nach der Con gelöscht wurden.
  */
 export async function boardClosed(env: Env, c: ConRow): Promise<boolean> {
   if (!modulesOf(c).konten) return false; // ohne Teilnehmer-Konten kann sich niemand mit Benutzername anmelden
@@ -89,7 +92,18 @@ export async function boardClosed(env: Env, c: ConRow): Promise<boolean> {
   const any = await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND status IN ('confirmed', 'waitlist', 'pending') LIMIT 1").bind(c.id).first();
   if (any) return true;
   const r = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(c.id).first<{ data: string }>();
-  try { return !!(r && JSON.parse(r.data).enabled); } catch { return false; }
+  // Nach der Con gelöschte Anmeldungen: bleibt zu – sonst stünden Namen und Tische plötzlich für alle offen, bis auch die Pinnwand-Daten weg sind
+  try { const s = r ? JSON.parse(r.data) as { enabled?: boolean; purgedMs?: number } : {}; return !!s.enabled || afterEnd(c, s.purgedMs); } catch { return false; }
+}
+/** „Daten nach der Con“: Schritt nach dem Ende der Con gelaufen? (Vor dem Ende gelöschte Testdaten zählen nicht – dann geht es normal weiter.) */
+const afterEnd = (c: ConRow, purgedMs?: number) => { const end = range(c).endMs; return !!purgedMs && purgedMs >= end && Date.now() >= end; };
+export const GONE_MSG = 'Diese Con ist vorbei und ihre Pinnwand-Daten sind gelöscht – neue Einträge gibt es hier nicht mehr.';
+/** Pinnwand-Daten nach der Con gelöscht: Es legt sich niemand mehr neu an (sonst käme Gelöschtes über Konto oder PIN zurück). */
+export const boardGone = (c: ConRow) => afterEnd(c, (settingsOf(c) as unknown as { boardPurgedMs?: number }).boardPurgedMs);
+export function needBoard(c: ConRow) { if (boardGone(c)) throw new ApiError(410, GONE_MSG); }
+/** Private Nachrichten nach der Con gelöscht: keine neuen mehr. */
+export function needMessages(c: ConRow) {
+  if (afterEnd(c, (settingsOf(c) as unknown as { messagesPurgedMs?: number }).messagesPurgedMs)) throw new ApiError(410, 'Diese Con ist vorbei und ihre privaten Nachrichten sind gelöscht – neue lassen sich hier nicht mehr schreiben.');
 }
 /**
  * Darf diese Anfrage die Pinnwand ansehen? Offene Pinnwand: alle. Geschlossene („nur für Angemeldete“): Orga und Admins
@@ -241,11 +255,12 @@ export async function orgaOf(req: Request, env: Env, con: ConRow): Promise<{ adm
   const t = bearer(req);
   if (!t) return { admin: false, orga: false };
   // Admin-Sitzung zählt nur, solange der Admin noch existiert und ein Passwort hat (entfernte Admins: sofort raus)
-  const r = await env.DB.prepare(`SELECT s.kind, s.con_id, (a.id IS NOT NULL) AS ok FROM sessions s
+  const r = await env.DB.prepare(`SELECT s.kind, s.con_id, a.id AS admin_id FROM sessions s
       LEFT JOIN admins a ON s.kind = 'admin' AND a.id = COALESCE(s.admin_id, 1) AND a.pw_hash != ''
       WHERE s.token_hash = ? AND s.expires_ms > ?`)
-    .bind(await sha256Hex(t), Date.now()).first<{ kind: string; con_id: string | null; ok: number }>();
-  const admin = r?.kind === 'admin' && !!r.ok;
+    .bind(await sha256Hex(t), Date.now()).first<{ kind: string; con_id: string | null; admin_id: number | null }>();
+  const admin = r?.kind === 'admin' && !!r.admin_id;
+  if (admin) await touchAdmin(env, r!.admin_id!);
   return { admin, orga: admin || (r?.kind === 'orga' && r.con_id === con.id) };
 }
 export async function requireOrga(req: Request, env: Env, con: ConRow) {

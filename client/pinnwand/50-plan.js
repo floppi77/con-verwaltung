@@ -8,8 +8,8 @@
   const dateOfMs = ms => { const p = berlinParts(ms); return p.year + '-' + p.month + '-' + p.day; };
   const ownEvents = () => (Array.isArray(readJson(KEY_OWN, [])) ? readJson(KEY_OWN, []) : []).filter(e => e && e.id && e.title && Number(e.startMs));
   const saveOwn = list => ls.set(KEY_OWN, JSON.stringify(list));
-  const KIND = {host: T('Du leitest'), player: T('Du spielst mit'), wait: T('Warteliste'), meal: T('Essen'), programm: T('Programm'), own: T('Eigener Termin')};
-  const KIND_IC = {host: '🎲', player: '🎲', wait: '⏳', meal: '🍽️', programm: '📅', own: '📝'};
+  const KIND = {host: T('Du leitest'), player: T('Du spielst mit'), explain: T('Du erklärst die Regeln'), wait: T('Warteliste'), meal: T('Essen'), programm: T('Programm'), own: T('Eigener Termin')};
+  const KIND_IC = {host: '🎲', player: '🎲', explain: '📖', wait: '⏳', meal: '🍽️', programm: '📅', own: '📝'};
 
   /** Wer ist ausgewählt? Eine Person-ID oder 'all' (alle Personen dieses Geräts). */
   function planWho(){ const mine = backend.myPeople(), w = ls.get(KEY_PLAN_WHO) || 'all'; return w === 'all' || mine.some(p => p.id === w) ? w : 'all'; }

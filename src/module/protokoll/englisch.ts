@@ -50,22 +50,22 @@ const EN: Record<string, string> = {
   // System
   'Kennzahlen konnten nicht gesichert werden': 'Key figures could not be saved', 'Automatisch löschen': 'Delete automatically',
 };
-/** Sätze mit Zahlen und Namen: $1, $2 … aus dem Muster, @1, @2 … übersetzt. */
+/** Sätze mit Zahlen und Namen: $1, $2 … aus dem Muster, @1, @2 … übersetzt, #1{day|days} = Zahl mit Wort in Ein- oder Mehrzahl. Ältere Einträge enthalten noch „Anmeldung(en)“. */
 const RULES: [RegExp, string][] = [
   [/^Anmeldung (\S*\d{4}(?: \(.*\))?) (geändert|gelöscht|bearbeitet)$/, 'Registration $1 @2'],
   [/^Mail an Anmeldung(.*)$/, 'Email to registration$1'],
   [/^Anmeldung (\S*\d{4}(?: \(.*\))?)$/, 'Registration $1'],
-  [/^Zusage für (\d+) Anmeldung\(en\)$/, 'Confirmation for $1 registration(s)'],
-  [/^Warteliste für (\d+) Anmeldung\(en\)$/, 'Waiting list for $1 registration(s)'],
-  [/^Entscheidung für (\d+) Anmeldung\(en\)$/, 'Decision for $1 registration(s)'],
+  [/^Zusage für (\d+) Anmeldung(?:en|\(en\))?$/, 'Confirmation for #1{registration|registrations}'],
+  [/^Warteliste für (\d+) Anmeldung(?:en|\(en\))?$/, 'Waiting list for #1{registration|registrations}'],
+  [/^Entscheidung für (\d+) Anmeldung(?:en|\(en\))?$/, 'Decision for #1{registration|registrations}'],
   [/^Rundmail verschickt an (\d+)$/, 'Newsletter sent to $1'],
   [/^Rechnung (\S+) erstellt \((.*)\)$/, 'Invoice $1 created ($2)'],
   [/^Rechnung (\S+) storniert \((.*)\)$/, 'Invoice $1 cancelled ($2)'],
   [/^Rechnung (\S+) per Mail verschickt$/, 'Invoice $1 sent by email'],
   [/^(Anmeldedaten|Pinnwand-Daten|Sensible Daten|Private Nachrichten) gelöscht$/, '@1 deleted'],
   [/^(Anmeldedaten|Pinnwand-Daten|Sensible Daten|Private Nachrichten) automatisch löschen$/, 'Delete automatically – @1'],
-  [/^(.+) automatisch gelöscht \((\d+) (?:Tag|Tage) nach der Con\)$/, '@1 deleted automatically ($2 day(s) after the con)'],
-  [/^(\d+) (?:Tag|Tage) nach der Con$/, '$1 day(s) after the con'],
+  [/^(.+) automatisch gelöscht \((\d+) (?:Tag|Tage) nach der Con\)$/, '@1 deleted automatically (#2{day|days} after the con)'],
+  [/^(\d+) (?:Tag|Tage) nach der Con$/, '#1{day|days} after the con'],
   [/^nach (\d+) Monaten$/, 'after $1 months'],
   [/^(\d+) Monate$/, '$1 months'], [/^1 Stunde$/, '1 hour'], [/^1 Tag$/, '1 day'], [/^(\d+) Tage$/, '$1 days'],
   [/^E-Mail-Versand eingerichtet \((.*)\)$/, 'Sending email set up ($1)'],
@@ -75,14 +75,14 @@ const RULES: [RegExp, string][] = [
   [/^Orga-Link ([^:]+)$/, 'Organiser link $1'],
   [/^(?:Con) (\uE000\d+\uE001) gelöscht$/, 'Con $1 deleted'],
   [/^(\d+) verschickt, (\d+) fehlgeschlagen$/, '$1 sent, $2 failed'], [/^(\d+) verschickt$/, '$1 sent'],
-  [/^(\d+) Cons? automatisch archiviert \(eine Woche nach dem Ende\)$/, '$1 con(s) archived automatically (one week after the end)'],
+  [/^(\d+) Cons? automatisch archiviert \(eine Woche nach dem Ende\)$/, '#1{con|cons} archived automatically (one week after the end)'],
   [/^Aufbewahrungsfrist abgelaufen, automatisch gelöscht$/, 'Retention period expired, deleted automatically'],
-  [/^(\d+) Rechnung\(en\), (\d+) Zahlungsunterlage\(n\)$/, '$1 invoice(s), $2 payment record(s)'],
-  [/^(\d+) Kont(?:o|en) vorgewarnt$/, '$1 account(s) warned'], [/^(\d+) Kont(?:o|en) gelöscht$/, '$1 account(s) deleted'],
+  [/^(\d+) Rechnung(?:en|\(en\))?, (\d+) Zahlungsunterlage(?:n|\(n\))?$/, '#1{invoice|invoices}, #2{payment record|payment records}'],
+  [/^(\d+) Kont(?:o|en) vorgewarnt$/, '#1{account|accounts} warned'], [/^(\d+) Kont(?:o|en) gelöscht$/, '#1{account|accounts} deleted'],
   // „Anna Albers – Aufenthalt: Do., 21.1. – So., 24.1. (3 Nächte) → …“ (Anmeldung bearbeiten)
   [/^(.+) – (Aufenthalt|Zimmerart|Essen|E-Mail): ([\s\S]+?)( → )([\s\S]+)$/, '$1 – @2: @3$4@5'],
   [/^(.+) – (Zimmerart): ([\s\S]+)$/, '$1 – @2: $3'],
-  [/^(.+) \((\d+) N(?:acht|ächte)\)$/, '$1 ($2 night(s))'], [/^Tagesgast am (.+)$/, 'Day guest on $1'], [/^Nächte ab (.+)$/, 'Nights from $1'],
+  [/^(.+) \((\d+) N(?:acht|ächte)\)$/, '$1 (#2{night|nights})'], [/^Tagesgast am (.+)$/, 'Day guest on $1'], [/^Nächte ab (.+)$/, 'Nights from $1'],
   [/^(.+) ist neu dabei: ([\s\S]+)$/, '$1 was added: @2'], [/^(.+) ist nicht mehr dabei$/, '$1 was removed'],
   [/^(ja|nein) \((.*)\)$/, '@1 ($2)'],
   [/^an (\S+@\S+)$/, 'to $1'],
@@ -92,7 +92,7 @@ function phrase(s: string): string {
   const hit = EN[s]; if (hit !== undefined) return hit;
   for (const [re, to] of RULES) {
     const m = s.match(re);
-    if (m) return to.replace(/([$@])(\d)/g, (_, k, n) => k === '@' ? phrase(m[Number(n)] || '') : m[Number(n)] || '');
+    if (m) return to.replace(/#(\d)\{([^|}]*)\|([^}]*)\}|([$@])(\d)/g, (_, c, one, many, k, n) => c ? m[Number(c)] + ' ' + (m[Number(c)] === '1' ? one : many) : k === '@' ? phrase(m[Number(n)] || '') : m[Number(n)] || '');
   }
   const pair = s.match(/^(.+?): ([\s\S]+)$/); // „Bezeichnung: Wert“, „Name: was geschah“
   if (pair) return phrase(pair[1]) + ': ' + phrase(pair[2]);

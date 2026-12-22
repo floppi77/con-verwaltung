@@ -44,7 +44,7 @@ it('Überblick: Kacheln, Zu erledigen, nach der Con die offenen Löschschritte',
 
   const o = (await call(C + 'orga/ueberblick', undefined, T)).data;
   expect(o.during).toBe(true);
-  expect(o.regs).toEqual({ pending: 1, confirmed: 2, waitlist: 1 });
+  expect(o.regs, 'Plätze zählen Personen (2 Anmeldungen, 3 Personen)').toEqual({ pending: 1, places: 3, waiting: 1 });
   expect(o.pay).toEqual({ open: 1, sum: 3000 });
   expect(o.rooms).toEqual({ noRoom: 1, beds: 2, free: 2 });
   expect(o.polls).toEqual({ active: 1 });

@@ -1,7 +1,7 @@
 import type { Env } from '../../env';
 import { guarded } from '../../folge';
 import { ApiError, json, readBody } from '../../http';
-import { type ConRow, type PersonRow, type Range, EXTRA_KEYS, boardClosed, extrasText, bump, liveTableFields, display, logStmt, orgaOf, personOf, range, settingsOf, when } from '../../con';
+import { type ConRow, type PersonRow, type Range, EXTRA_KEYS, boardClosed, extrasText, bump, liveTableFields, display, logStmt, needBoard, orgaOf, personOf, range, settingsOf, when } from '../../con';
 import { zonedMs } from '../../tz';
 import { DEFAULT_DURATION, duration, durationText, hasCoLead, isQuiz, line, makeGroups, maxPlayers, MAX_DESCRIPTION, MAX_WAITLIST, multiline, nameKey, personName, tableClock } from '../../rules';
 import { findPerson } from './people';
@@ -10,11 +10,11 @@ import { pushTo } from './push';
 import { isCustomPick } from './quickpicks';
 import { whenText } from '../../tz';
 import { defaultLang, tf } from '../../i18n/i18n';
-import { favoritePush, seatFreed } from './benachrichtigungen';
+import { explainerPush, favoritePush, seatFreed } from './benachrichtigungen';
 import { foundStmt } from '../spielpartner/runde';
 
 export interface TableRow {
-  id: string; con_id: string; day: string; clock: string; start_ms: number; duration_min: number; game: string; room: string; spot?: string; extra: string; extra2: string; extra3: string; level?: string; explains?: number;
+  id: string; con_id: string; day: string; clock: string; start_ms: number; duration_min: number; game: string; room: string; spot?: string; extra: string; extra2: string; extra3: string; level?: string; explains?: number; explain_need?: number; explainer_id?: string | null;
   max_players: number; host_id: string; co_lead: string; description: string; status: string; groups_json: string | null; created_ms: number; multi_day?: number;
 }
 const endOf = (t: TableRow) => t.start_ms + t.duration_min * 60e3;
@@ -118,8 +118,10 @@ async function tableInput(env: Env, con: ConRow, r: Range, b: Record<string, unk
   const lv = String(b.level ?? '');
   if (F.level && !LEVELS.includes(lv)) fail(400, 'Bitte eine Schwierigkeit wählen: leicht, mittel oder schwer (oder offen lassen).');
   const level = F.level ? lv : (current?.level ?? ''), explains = F.explains ? b.explains === true : !!current?.explains;
+  // „Regelerklärer benötigt“ – nicht zusammen mit „Ich erkläre die Regeln“
+  const needExplainer = !explains && (F.explainer ? b.needExplainer === true : !!current?.explain_need);
   return {
-    day, game, room, spot, clock, dur, startMs, extra, extra2, extra3, multi, level, explains,
+    day, game, room, spot, clock, dur, startMs, extra, extra2, extra3, multi, level, explains, needExplainer,
     description: F.description ? multiline(b.description, MAX_DESCRIPTION) : (current?.description ?? ''),
     coLead: hasCoLead(game) ? line(b.coLead, 30, 'die Mit-Leitung', false) : '',
   };
@@ -148,9 +150,9 @@ export async function createTable(req: Request, env: Env, con: ConRow) {
       if (copied.length + (hostPlays ? 1 : 0) > max) fail(400, 'Am alten Tisch sitzen ' + (copied.length + (hostPlays ? 1 : 0)) + ' Personen – bitte mindestens so viele Plätze wählen.');
     }
     const stmts = [
-      env.DB.prepare(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, extra2, extra3, max_players, host_id, co_lead, description, status, created_ms, multi_day, level, explains)
-                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)`)
-        .bind(id, con.id, x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.spot, x.extra, x.extra2, x.extra3, max, p.id, x.coLead, x.description, now, x.multi ? 1 : 0, x.level, x.explains ? 1 : 0),
+      env.DB.prepare(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, extra2, extra3, max_players, host_id, co_lead, description, status, created_ms, multi_day, level, explains, explain_need)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)`)
+        .bind(id, con.id, x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.spot, x.extra, x.extra2, x.extra3, max, p.id, x.coLead, x.description, now, x.multi ? 1 : 0, x.level, x.explains ? 1 : 0, x.needExplainer ? 1 : 0),
     ];
     if (hostPlays) stmts.push(env.DB.prepare("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', ?, 'self', ?)")
       .bind(crypto.randomUUID(), id, p.id, multiline(b.comment, 200), now), foundStmt(env, p.id, x.startMs));
@@ -158,7 +160,7 @@ export async function createTable(req: Request, env: Env, con: ConRow) {
       .bind(crypto.randomUUID(), id, c.person_id, now + 1 + i)));
     copied.forEach(c => stmts.push(logStmt(env, { con: con.id, table: id, action: 'hinzugefuegt', person: c.name, actor: p.name, details: 'vom Tisch „' + fromGame + '“ übernommen', game: x.game })));
     stmts.push(logStmt(env, { con: con.id, table: id, action: 'eroeffnet', person: hostPlays ? p.name : '', actor: p.name, game: x.game,
-      details: [x.day + ' ' + x.clock, durText(x, r), x.room, x.spot, extrasText(settingsOf(con).tableFields, x)].filter(Boolean).join(' · ') + ' · ' + max + ' Plätze' + (hostPlays ? ' · spielt mit' : '') + (x.coLead ? ' · Mit-Leitung: ' + x.coLead : '') }), bump(env, con.id));
+      details: [x.day + ' ' + x.clock, durText(x, r), x.room, x.spot, extrasText(settingsOf(con).tableFields, x)].filter(Boolean).join(' · ') + ' · ' + max + (max === 1 ? ' Platz' : ' Plätze') + (hostPlays ? ' · spielt mit' : '') + (x.coLead ? ' · Mit-Leitung: ' + x.coLead : '') }), bump(env, con.id));
     await env.DB.batch([...guard, ...stmts]);
     return { id, x, max, hostPlays, copied };
   });
@@ -193,8 +195,8 @@ export async function editTable(req: Request, env: Env, con: ConRow, id: string)
     const wait = await waitIds(env, t.id);
     await env.DB.batch([
       ...guard,
-      env.DB.prepare('UPDATE game_tables SET day = ?, clock = ?, start_ms = ?, duration_min = ?, game = ?, room = ?, spot = ?, extra = ?, extra2 = ?, extra3 = ?, max_players = ?, co_lead = ?, description = ?, multi_day = ?, level = ?, explains = ? WHERE id = ?')
-        .bind(x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.spot, x.extra, x.extra2, x.extra3, max, x.coLead, x.description, x.multi ? 1 : 0, x.level, x.explains ? 1 : 0, t.id),
+      env.DB.prepare('UPDATE game_tables SET day = ?, clock = ?, start_ms = ?, duration_min = ?, game = ?, room = ?, spot = ?, extra = ?, extra2 = ?, extra3 = ?, max_players = ?, co_lead = ?, description = ?, multi_day = ?, level = ?, explains = ?, explain_need = ?, explainer_id = CASE WHEN ? = 1 THEN explainer_id ELSE NULL END WHERE id = ?')
+        .bind(x.day, x.clock, x.startMs, x.dur, x.game, x.room, x.spot, x.extra, x.extra2, x.extra3, max, x.coLead, x.description, x.multi ? 1 : 0, x.level, x.explains ? 1 : 0, x.needExplainer ? 1 : 0, x.needExplainer ? 1 : 0, t.id),
       promoteStmt(env, t.id), // mehr Plätze: Warteliste rückt nach
       logStmt(env, { con: con.id, table: t.id, action: 'bearbeitet', actor: m.actor, details: diff || 'Hinweise geändert', game: x.game }),
       bump(env, con.id),
@@ -202,6 +204,8 @@ export async function editTable(req: Request, env: Env, con: ConRow, id: string)
     return { x, max, wait };
   });
   const promoted = await logPromoted(env, con, { ...t, game: x.game }, wait);
+  // Gesucht war jemand zum Erklären, jetzt erklärt die eröffnende Person selbst: auch das ist „gefunden“
+  if (t.explain_need && !t.explainer_id && x.explains) await explainerPush(env, con, { ...t, game: x.game, start_ms: x.startMs, room: x.room, spot: x.spot }, t.host_id);
   if (max > t.max_players) await seatFreed(env, con, t.id); // mehr Plätze, als die Warteliste füllt
   return json({ ok: true, promoted });
 }
@@ -215,6 +219,29 @@ export async function setStatus(req: Request, env: Env, con: ConRow, id: string)
     logStmt(env, { con: con.id, table: t.id, action: s === 'open' ? 'wieder-geoeffnet' : s === 'closed' ? 'geschlossen' : 'geloescht', actor: m.actor, game: t.game }),
     bump(env, con.id),
   ]);
+  return json({ ok: true });
+}
+
+/* ---------- Regeln erklären ---------- */
+/** POST tables/<id>/explain {on}: sich zum Erklären eintragen (jede Person der Pinnwand, auch ohne mitzuspielen) bzw. wieder austragen (selbst, Gastgeber oder Orga). */
+export async function explain(req: Request, env: Env, con: ConRow, id: string) {
+  const on = (await readBody(req)).on !== false, t = await loadTable(env, con, id);
+  if (!on) {
+    if (!t.explainer_id) fail(404, 'Hier ist niemand zum Erklären eingetragen.');
+    const me = await personOf(req, env, con, false), actor = me?.id === t.explainer_id ? me!.name : (await manageOf(req, env, con, t)).actor;
+    const was = await env.DB.prepare('SELECT name FROM people WHERE id = ?').bind(t.explainer_id).first<{ name: string }>();
+    await env.DB.batch([env.DB.prepare('UPDATE game_tables SET explainer_id = NULL WHERE id = ? AND explainer_id = ?').bind(t.id, t.explainer_id),
+      logStmt(env, { con: con.id, table: t.id, action: 'erklaert-nicht', person: was?.name || '', actor, game: t.game }), bump(env, con.id)]);
+    return json({ ok: true });
+  }
+  const p = (await personOf(req, env, con))!;
+  if (endOf(t) <= Date.now()) fail(409, 'Diese Partie ist schon vorbei.');
+  if (!t.explain_need || !liveTableFields(con).explainer) fail(409, 'Für diesen Tisch wird niemand zum Erklären gesucht.');
+  // Nur eintragen, wenn noch niemand erklärt – Prüfung und Eintrag in EINER Anweisung
+  const r = await env.DB.prepare("UPDATE game_tables SET explainer_id = ? WHERE id = ? AND explain_need = 1 AND explainer_id IS NULL AND status != 'deleted'").bind(p.id, t.id).run();
+  if (!r.meta.changes) fail(409, 'Hier erklärt schon jemand die Regeln.');
+  await env.DB.batch([logStmt(env, { con: con.id, table: t.id, action: 'erklaert', person: p.name, actor: p.name, game: t.game }), bump(env, con.id)]);
+  await explainerPush(env, con, t, p.id);
   return json({ ok: true });
 }
 
@@ -336,6 +363,7 @@ export async function addPlayer(req: Request, env: Env, con: ConRow, id: string)
         { samePerson: { name: person.name, where: results.map(r => ({ day: r.day, clock: r.clock, game: r.game, host: !!r.host })) } });
     }
   } else {
+    needBoard(con);
     if (nameModeOf(con) === 'voll' && !full) fail(400, '„' + raw + '“ steht noch nicht auf der Pinnwand. Für eine neue Person bitte Vor- und Nachnamen eingeben.', { needFull: true });
     const name = full ? raw : personName(raw);
     person = { id: crypto.randomUUID(), con_id: con.id, name, name_key: nameKey(name), nickname: '', pin_hash: null, pin_salt: null, email: null };
@@ -379,7 +407,7 @@ export async function drawGroups(req: Request, env: Env, con: ConRow, id: string
   const ids = results.map(r => r.person_id), groups = makeGroups(ids);
   await env.DB.batch([
     env.DB.prepare('UPDATE game_tables SET groups_json = ? WHERE id = ?').bind(JSON.stringify({ groups, sig: ids.slice().sort().join(',') }), t.id),
-    logStmt(env, { con: con.id, table: t.id, action: 'gruppen', actor: m.actor, details: groups.length + ' Gruppen', game: t.game }), bump(env, con.id),
+    logStmt(env, { con: con.id, table: t.id, action: 'gruppen', actor: m.actor, details: groups.length + (groups.length === 1 ? ' Gruppe' : ' Gruppen'), game: t.game }), bump(env, con.id),
   ]);
   return json({ ok: true, groups: groups.length });
 }

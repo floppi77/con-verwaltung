@@ -113,7 +113,7 @@ def build():
     y = heading(y, 'Three parts you should know')
     y = table(y, [
         ('Start page', 'The address of your Con-Verwaltung (e.g. <b>con-verwaltung.…workers.dev</b>). All cons are listed here. As an admin you '
-                       'create new cons here and publish and archive them. What applies to all cons (email sending, admins, accounts, language) is under <b>“Settings”</b>.'),
+                       'create new cons here and publish and archive them. What applies to all cons (email sending, admins, accounts, language) is under <b>“Settings”</b>. At the very top there, the <b>setup wizard</b> takes you through the basic settings step by step.'),
         ('Board of a con', 'The address <b>…/c/&lt;short name&gt;</b>, e.g. …/c/vps-con-2027. This is what participants see: game tables, '
                            'infos, games &amp; flea market. As an admin you can edit every table there and add people.'),
         ('Management', 'The settings of a con (<b>…/c/&lt;short name&gt;/verwaltung</b>). You get there via the <b>“Management”</b> button '
@@ -180,9 +180,9 @@ def build():
         ('Food', '<b>Meal plan</b> (meals, times, dishes; <b>meal question at registration</b>; <b>self-catering con</b>) · <b>Meal polls</b> · '
                  '<b>Kitchen</b> · <b>Cooking &amp; shopping</b> · <b>Recipe collection</b>.'),
         ('Board', '<b>Game rooms &amp; tables</b> (“Open tables from”, join only during the con, fields, rooms) · <b>Quick picks</b> · <b>People &amp; PINs</b> (name rule, who may use the board, '
-                  'create person) · <b>Announcements</b> · <b>Notice &amp; organiser notes</b> · games &amp; flea market.'),
+                  'create person) · <b>Announcements</b> · <b>Programme</b> · <b>Notice &amp; organiser notes</b> · <b>Games &amp; flea market</b> (view, change, remove entries).'),
         ('Admin', '<b>Organiser links</b> · <b>Data after the con</b> · <b>Log</b> (who changed what and when) · <b>Report a bug / wish</b>. '
-                  'Start page › <b>Settings › System</b>: Performance (turbo, off by default), email sending, language, admin access, admins and log.'),
+                  'Start page › <b>Settings › System</b>: Performance (turbo, off by default), email sending, language, admin access, admins (with “last active”) and log.'),
     ])
     y = box(y, 'Don\'t forget to save',
             'In forms (e.g. period, registration, texts) a bar with <b>“Save”</b> and <b>“Discard”</b> appears at the bottom. '
@@ -192,12 +192,14 @@ def build():
     y = heading(y, 'How a con runs', 50 * mm)
     y = sub(y, 'Months before: preparing the con')
     y = bullets(y, [
-        'Create the con (draft). Under <b>Con</b>: period, <b>Name &amp; appearance</b> (logo and favicon as the https address of an image); under <b>Food</b> the meal plan.',
+        'Create the con (draft). Under <b>Con</b>: period, <b>Name &amp; appearance</b> (logo and favicon as the https address of an image); under <b>Food</b> the meal plan – each meal <b>at a set time</b> or <b>during a time window</b> (start and end, e.g. 12:00 to 13:30).',
         'Under <b>Con › Modules</b> decide what the con uses (default: everything): board, rooms &amp; tables, table chat, games, programme, my plan, registration, prices (off: free), '
         'food, cooking &amp; shopping, log and more – each with a short description; “Quick choice”: everything / board only / lean / registration only. '
         'Switched-off parts disappear from management, board and registration; the data stays. Only an admin may switch.',
-        'Under <b>Board</b>: <b>Game rooms &amp; tables</b> (optionally a <b>table list</b>; up to three <b>custom fields</b> when opening a table, e.g. “Language” or “Level”), <b>Quick picks</b> (pub quiz, Clocktower, filler games, '
+        'Under <b>Board</b>: <b>Game rooms &amp; tables</b> (optionally a <b>table list</b>; up to three <b>custom fields</b> when opening a table, e.g. “Language” or “Level”), <b>Quick picks</b> (pub quiz, Clocktower, filler games, Werewolves, '
         'your own games with icon and defaults), <b>People &amp; PINs › Names on the board</b>: first and last name (“Anna Al.”) or nicknames only; the organisers can also change a person\'s <b>board name</b> there.',
+        '<b>Explaining rules:</b> under <b>Game rooms &amp; tables › Fields when opening a table</b> switch on <b>“I\'ll explain the rules”</b> and <b>“Rules explainer needed”</b>. '
+        'If a table is looking for someone, its card says so straight away. Anyone who knows the rules signs up there with one tap, even without playing. The card then says “Rules explained”, and everyone at the table gets a notification (if switched on).',
         'Finally <b>“Publish”</b> (start page); the <b>pre-check</b> first shows what is still missing.',
     ])
     y = sub(y, 'Opening registration')
@@ -241,7 +243,7 @@ def build():
         'the waiting list or “To decide”. Placeholders such as <b>{Vorname}</b>, <b>{Nummer}</b>, <b>{Con-Datum}</b> are filled in; '
         'if a value is missing, nothing goes out and you get a message. <b>“Preview email”</b> shows the email beforehand with an example person.',
         'Emails go out in the language set for everyone; confirmations that people trigger themselves come in the language they chose. Your own texts are sent exactly as written.',
-        '<b>Change a registration</b> (admins only), e.g. one night less: open the registration, <b>“Edit”</b>, untick the night, <b>“Save and write notice”</b>. The amount is recalculated and the “before → now” email is ready – check it and send it.',
+        '<b>Change a registration</b> (admins only), e.g. one night less: open the registration, <b>“Edit”</b>, untick the night, <b>“Save and write notice”</b>. The amount is recalculated and the “before / now” email is ready – check it and send it.',
         'Cancellation: <b>“Cancel”</b> (rooms become free). Moving up from the waiting list: tick and send an acceptance, or <b>“Let them move up”</b>.',
     ])
     y = sub(y, 'Shortly before the con')
@@ -249,15 +251,16 @@ def build():
         '<b>Room plan</b>: <b>“Make a suggestion”</b> assigns everyone without a room automatically – joint registrations and preferred roommates together, everyone else by gender (never mixed), if possible also by smoking. '
         'Look at the suggestion, change individual rooms, then <b>“Apply suggestion”</b>; only then is it saved. Doing it by hand still works. <b>Kitchen</b>: numbers per meal, above that allergies, vegan and vegetarian with names – <b>“Print”</b> for the kitchen.',
         '<b>Export &amp; print</b>: participant list (with boxes for arrival and key), name badges (name and/or nickname, optionally large), CSV for Excel. In <b>Registrations</b> and <b>Arrival</b> the figures at the top filter the list with a click (e.g. overnight stay, allergy, “Still missing”).',
-        'Print <b>Notice &amp; organiser notes</b>: a notice with a QR code to the board for the venue, organiser notes for helpers (optionally with the QR code of an organiser link).',
+        'Print <b>Notice &amp; organiser notes</b>: a notice with a QR code to the board for the venue (always one page, showing only what the con uses), organiser notes for helpers (optionally with the QR code of an organiser link).',
         'Create <b>organiser links</b> (Admin) for helpers – with a label, e.g. “Anna”; retrievable later with “Show link”. Whoever opens the link is in organiser mode on that device.',
     ])
     y = sub(y, 'During the con')
     y = bullets(y, [
         '<b>Arrival</b> (Participants): everyone alphabetically – tap a name = arrived, the room next to it.',
-        'On the <b>board</b> in admin mode: edit, close or delete any table; add and remove players (the waiting list moves up); '
+        'On the <b>board</b> in admin mode: edit, close or delete any table; add and remove players (the waiting list moves up); remove a rules explainer again via “Manage”; '
         'draw groups for the pub quiz. Everything appears in the history as “by organisers”.',
         '<b>Announcements</b>: a message to everyone, with a push to their phones. <b>Programme</b>: shown in “Infos” and in “My plan” with calendar subscription.',
+        '<b>Board › Games &amp; flea market</b>: search, change or remove games brought along, wish games and offers without leaving Management. Entering your own games and writing messages works on the board.',
         '<b>Meal polls</b>: e.g. “Who is eating with us on Sunday lunchtime?” – with an overview for the kitchen.',
     ])
     y = sub(y, 'If you cater for yourselves', 70 * mm)
@@ -278,6 +281,7 @@ def build():
         '<b>Admin › Data after the con</b> – a plan in four steps, each confirmed separately: <b>1. Sensitive data</b> (right after the con: health data under Art. 9 GDPR such as allergies, diet, smoking, '
         'plus remarks, gender, “under 18”, room preference), <b>2. Private messages</b> (table chats, direct and flea market messages, push subscriptions), '
         '<b>3. Registration data</b> (after the accounts are settled; name and email only remain with consent to invitations), <b>4. Board data</b> (when the statistics are no longer needed). Each step can also run <b>automatically</b> X days after the con. '
+        'The <b>order is up to you</b>, no step depends on another. Once the con is over: after step 2 no new messages can be written, after step 4 nobody can add themselves to the board any more. '
         'Participant accounts remain until someone deletes them.',
         'For the next con: “+ New con” with “Copy settings from”.',
         '<b>Currency</b> is set under Settings before the first payment or invoice (EUR, USD or GBP). Prices are not converted. The currency is then locked.',
@@ -295,7 +299,7 @@ def build():
         ('Forgotten PIN (no account)', 'With a stored email address themselves via “Forgot PIN?”. Otherwise <b>Board › People &amp; PINs</b> › person › '
                                        '“Set new PIN” and tell the person in person.'),
         ('Board for registered people only?', '<b>Board › People &amp; PINs › “Who may use the board?”</b>: automatic (closed as soon as there is a '
-                                              'registration), always closed or always open. Closed: only signed-in people, organisers and admins see the content, everyone else gets “Sign in”/“Take part”. Helpers without a registration via “Create person” there. '
+                                              'registration), always closed or always open – below the selection you can read what each setting does. Closed: only signed-in people, organisers and admins see the content, everyone else gets “Sign in”/“Take part”. Helpers without a registration via “Create person” there. '
                                               'Anyone who loses access (cancelled, deleted) is also dropped from the live connection. Calendar links of individual games work without signing in.'),
         ('Someone without a phone', 'At the table “Players” › choose from the list. Not in the list: first “Create person”.'),
         ('Wrong name, duplicate', '<b>People &amp; PINs</b> › person › “Change name” or “Delete person” (the person\'s tables remain).'),

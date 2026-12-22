@@ -80,15 +80,34 @@ export async function seatFreed(env: Env, con: ConRow, tableId: string) {
   return favoritePush(env, con, t, 'free');
 }
 
+/** Regelerklärer gefunden: Push an alle am Tisch (Mitspielende und wer eröffnet hat, ohne Warteliste) – außer der Person, die erklärt. */
+export async function explainerPush(env: Env, con: ConRow, t: TableRow, explainerId: string) {
+  try {
+    const { results } = await env.DB.prepare("SELECT person_id FROM seats WHERE table_id = ? AND kind = 'player'").bind(t.id).all<{ person_id: string }>();
+    const ids = [...new Set([t.host_id, ...results.map(r => r.person_id)])].filter(id => id !== explainerId);
+    if (!ids.length) return 0;
+    const who = await env.DB.prepare('SELECT name FROM people WHERE id = ?').bind(explainerId).first<{ name: string }>();
+    const L = await defaultLang(env), origin = env.ORIGIN || '';
+    const job = pushTo(env, ids, { title: tf('📖 Regelerklärer gefunden: {*}', L, t.game),
+      body: [tf('{*} erklärt die Regeln.', L, who?.name || ''), [whenText(t.start_ms, con.time_zone, L), t.room, t.spot].filter(Boolean).join(' · ')].join('\n'),
+      url: origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t.id), tag: 'regeln-' + t.id }, origin);
+    if (env.CTX) env.CTX.waitUntil(job); else await job;
+    return ids.length;
+  } catch (e) { console.error('explainerPush', e); return 0; }
+}
+
 /* ---------- Erinnerung vor eigenen Partien (Wecker im Live-Objekt der Con) ----------
  * Die Zeitpunkte stehen nicht im Speicher: Sie werden bei jedem Alarm aus der Datenbank berechnet. Verlegte, gelöschte oder
- * verlassene Partien brauchen deshalb kein Aufräumen. Eigene Partien: mitspielen (nicht Warteliste) oder Tisch eröffnet.
+ * verlassene Partien brauchen deshalb kein Aufräumen. Eigene Partien: mitspielen (nicht Warteliste), Tisch eröffnet oder zum Regelerklären eingetragen.
  * Erinnert wird nur, wer schon vor dem Erinnerungszeitpunkt dabei war (wer kurz vorher einsteigt, weiß es ja). */
 const MINE = `SELECT s.person_id, t.id AS table_id, t.start_ms, t.game, t.room, t.spot, n.remind_min, s.created_ms AS since
     FROM seats s JOIN game_tables t ON t.id = s.table_id JOIN notify_prefs n ON n.person_id = s.person_id
     WHERE t.con_id = ?1 AND t.status != 'deleted' AND s.kind = 'player' AND n.remind_min > 0
   UNION ALL SELECT t.host_id, t.id, t.start_ms, t.game, t.room, t.spot, n.remind_min, t.created_ms
     FROM game_tables t JOIN notify_prefs n ON n.person_id = t.host_id
+    WHERE t.con_id = ?1 AND t.status != 'deleted' AND n.remind_min > 0
+  UNION ALL SELECT t.explainer_id, t.id, t.start_ms, t.game, t.room, t.spot, n.remind_min, t.created_ms
+    FROM game_tables t JOIN notify_prefs n ON n.person_id = t.explainer_id
     WHERE t.con_id = ?1 AND t.status != 'deleted' AND n.remind_min > 0`;
 type Due = { person_id: string; table_id: string; start_ms: number; game: string; room: string; spot: string; remind_min: number; since: number };
 

@@ -400,8 +400,10 @@ function renderSettings(main, id) {
     el('div', { class: 'set-head' }, el('a', { href: '#/', class: 'btn btn-ghost btn-sm', text: '‹ Alle Cons' }), el('h2', { text: 'Einstellungen der Con-Verwaltung' }),
       el('p', { class: 'help', text: 'Gilt für alle Cons. Was nur eine Con betrifft, steht in deren Verwaltung.' })),
     el('div', { class: 'vw-body set-wrap' + (id ? '' : ' list') },
-      el('nav', { class: 'vw-nav set-side', 'aria-label': 'Einstellungen' }, group('Auftritt & Teilnehmer', top),
-        group('System', system, demoAdmin ? null : el('a', { href: '#/einrichtung', onclick: () => startWizard() }, el('span', { class: 'ic' }, ico('🧭')), el('span', { text: 'Einrichtungsassistent' }), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })))),
+      el('nav', { class: 'vw-nav set-side', 'aria-label': 'Einstellungen' }, 
+        demoAdmin ? null : el('a', { class: 'set-wiz', href: '#/einrichtung', onclick: () => startWizard() }, el('span', { class: 'ic' }, ico('🧭')),
+          el('span', { class: 'set-wiz-t' }, el('b', { text: 'Einrichtungsassistent' }), el('small', { text: 'Schritt für Schritt durch die Grundeinstellungen' })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })),
+        group('Auftritt & Teilnehmer', top), group('System', system)),
       el('div', { class: 'set-body' }, el('a', { href: '#/einstellungen', class: 'btn btn-ghost btn-sm vw-crumb', text: '‹ Alle Einstellungen' }),
         el('h3', { text: cur.title }), help(cur.sub), cur.render())));
 }
@@ -420,7 +422,7 @@ function performanceCard() {
       current ? el('strong', { text: '✓ Aktuell' }) : null,
       el('span', { text }), end);
   }
-  const periods = [[1, '1 Stunde (Test)'], [24, '1 Tag'], [48, '2 Tage'], [96, '4 Tage'], [168, '7 Tage'], [336, '14 Tage'], ['unlimited', 'Unbegrenzt']];
+  const periods = [[1, '1 Stunde'], [24, '1 Tag'], [48, '2 Tage'], [96, '4 Tage'], [168, '7 Tage'], [336, '14 Tage'], ['unlimited', 'Unbegrenzt']];
   const duration = el('select', { id: 'turbo-hours', disabled: true }, periods.map(([value, text]) => el('option', { value, text })));
   const choices = field('Dauer', duration, 'Nach der gewählten Zeit schaltet sich der Turbo automatisch aus. Bei „Unbegrenzt“ musst du ihn selbst ausschalten.');
   const action = el('button', { type: 'button', class: 'btn btn-primary', disabled: true, text: 'Einschalten' });
@@ -780,7 +782,7 @@ async function renderMailSetup(main) {
     const err = el('div', { class: 'err', role: 'alert' });
     const status = cur.configured
       ? el('div', { class: 'note' }, el('b', { text: '✓ Zurzeit eingerichtet: ' + (KIND_NAME[cur.kind] || cur.kind) }),
-        el('span', { text: (cur.from ? ' · Absender ' + cur.from : '') + ' · höchstens ' + cur.perDay + ' Mails am Tag. Bis du unten speicherst, bleibt alles, wie es ist.' }))
+        el('span', { text: (cur.from ? ' · Absender ' + cur.from : '') + ' · höchstens ' + cur.perDay + ' am Tag. Bis du unten speicherst, bleibt alles, wie es ist.' }))
       : el('p', { class: 'help', style: 'margin:0', text: 'Noch nicht eingerichtet. Ohne E-Mail-Versand gehen keine Anmeldebestätigungen, Zusagen, Rundmails, Einladungen oder „PIN vergessen“-Links raus.' });
     // 1) Weg wählen
     const ways = el('div', { style: 'display:grid;gap:8px' }, MAIL_WAYS.map(w => el('label', { class: 'card', style: 'display:flex;gap:12px;align-items:flex-start;cursor:pointer;padding:12px;' + (f.kind === w.kind ? 'outline:2px solid var(--brand)' : '') },
@@ -892,7 +894,7 @@ async function renderMailSetup(main) {
           err.textContent = '';
           const body = payload();
           if (JSON.stringify(body) !== lastTested && !confirm('Mit diesen Angaben wurde noch keine Testmail verschickt. Trotzdem speichern?\n\nKlappt der Versand nicht, gehen Anmeldebestätigungen und Zusagen nicht raus.')) return;
-          try { const r = await api('admin/mail', body); toast('Gespeichert – Versand über ' + KIND_NAME[r.kind] + ', höchstens ' + r.perDay + ' Mails am Tag.', 6000); cur = await api('admin/mail'); perDayTouched = true; appsSecretNew = false; sessionStorage.removeItem(PENDING); f.secret = ''; draw(); }
+          try { const r = await api('admin/mail', body); toast(r.perDay === 1 ? 'Gespeichert – Versand über ' + KIND_NAME[r.kind] + ', höchstens eine Mail am Tag.' : 'Gespeichert – Versand über ' + KIND_NAME[r.kind] + ', höchstens ' + r.perDay + ' Mails am Tag.', 6000); cur = await api('admin/mail'); perDayTouched = true; appsSecretNew = false; sessionStorage.removeItem(PENDING); f.secret = ''; draw(); }
           catch (x) { err.textContent = x.message; }
         }),
         cur.configured ? b('E-Mail-Versand ausschalten', 'btn-ghost', async () => {

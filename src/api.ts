@@ -1,3 +1,4 @@
+import { touchAdmin } from './module/konten/aktiv';
 import { currency, changeCurrency } from './currency';
 import { isDemo } from './demo/demo-basis';
 import { rechnungPruefen } from './module/rechnung/echtheit';
@@ -50,7 +51,7 @@ async function newSession(env: Env, kind: string, adminId: number | null = null)
 interface AdminRow {
   id: number; username: string; owner: number; pw_hash: string; pw_salt: string; iterations: number;
   totp_secret: string; totp_pending: string; totp_last: number; totp_recovery: string;
-  invite_hash: string; invite_expires: number; created_ms: number; created_by: number | null; last_login_ms: number;
+  invite_hash: string; invite_expires: number; created_ms: number; created_by: number | null; last_login_ms: number; last_active_ms: number;
   /** Besucher-Admin der Demo (nur im Demo-Modus, siehe src/demo/) – nie mit Passwort anmeldbar */
   demo?: number;
 }
@@ -62,6 +63,7 @@ async function currentAdmin(req: Request, env: Env): Promise<(AdminRow & { token
   const a = await env.DB.prepare(
     `SELECT a.* FROM sessions s JOIN admins a ON a.id = COALESCE(s.admin_id, 1)
      WHERE s.token_hash = ? AND s.kind = 'admin' AND s.expires_ms > ? AND a.pw_hash != ''`).bind(th, Date.now()).first<AdminRow>();
+  if (a) await touchAdmin(env, a.id);
   return a ? { ...a, tokenHash: th } : null;
 }
 const isAdmin = async (req: Request, env: Env) => !!(await currentAdmin(req, env));
@@ -325,7 +327,7 @@ const routes: Record<string, Handler> = {
     }
     await clearFails(env, lk);
     const s = await newSession(env, 'admin', a.id), now = Date.now();
-    const extra: D1PreparedStatement[] = [env.DB.prepare('UPDATE admins SET last_login_ms = ? WHERE id = ?').bind(now, a.id)];
+    const extra: D1PreparedStatement[] = [env.DB.prepare('UPDATE admins SET last_login_ms = ?1, last_active_ms = ?1 WHERE id = ?2').bind(now, a.id)];
     if (a.iterations !== PBKDF2_ITERATIONS) { // ältere Hashes auf die aktuelle Rundenzahl umstellen
       const h = await hashPassword(String(b.password));
       extra.push(env.DB.prepare('UPDATE admins SET pw_hash = ?, pw_salt = ?, iterations = ? WHERE id = ?').bind(h.hash, h.salt, h.iterations, a.id));
@@ -447,7 +449,7 @@ const routes: Record<string, Handler> = {
     if (isDemo(env) && me.demo) return json({ me: adminInfo(me), admins: [] }); // Demo-Besucher sehen keine echten Namen
     return json({ me: adminInfo(me), admins: results.map(a => ({
       ...adminInfo(a), tfa: !!a.totp_secret, pending: !a.pw_hash, inviteValid: !!a.invite_hash && a.invite_expires > now,
-      inviteExpires: a.invite_expires || null, createdMs: a.created_ms, lastLoginMs: a.last_login_ms || null,
+      inviteExpires: a.invite_expires || null, createdMs: a.created_ms, lastActiveMs: Math.max(a.last_active_ms || 0, a.last_login_ms || 0) || null, // angemeldet geblieben zählt auch
     })) });
   },
   /** Admin einladen: legt den Benutzernamen an und liefert einen Einladungslink (7 Tage, einmal gültig). */

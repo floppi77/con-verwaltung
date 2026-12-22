@@ -64,7 +64,7 @@ it('Spielpartner: Eintrag, Sichtbarkeit, Einladen (einmal, nur Gastgeber), Mitsp
   expect((await call(C + 'runde/einladen', { tableId: tid, personIds: [await pid('Anna')] }, { person: bea })).data.invited).toBe(0);
   const dm = await DB().prepare('SELECT topic, text FROM direct_messages WHERE to_id = ?').bind(await pid('Anna')).first();
   expect(dm.topic).toBe('Einladung: Spirit Island');
-  expect(dm.text).toMatch(/noch 3 frei/);
+  expect(dm.text).toMatch(/noch 3 Plätze frei/);
 
   // Anna spielt mit → sucht nicht mehr
   expect((await call(C + 'tables/' + tid + '/join', {}, { person: anna })).status).toBe(200);

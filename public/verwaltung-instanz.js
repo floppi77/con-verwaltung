@@ -39,7 +39,7 @@ export function instanceSections(k) {
         } catch (e) { errs.push(a.name + ': ' + e.message); }
       }
       acctLinks = kind === 'reset' ? links : acctLinks; accts = null; rerender();
-      toast((kind === 'reset' ? pluralT(ok, 'Zugang', 'Zugänge') + T(' zurückgesetzt') + (mailed ? tf(', {*} Link(s) per Mail', mailed) : '') + (links.length ? tf(', {*} Link(s) unten zum Weitergeben', links.length) : '')
+      toast((kind === 'reset' ? pluralT(ok, 'Zugang', 'Zugänge') + T(' zurückgesetzt') + (mailed ? tf(', {*} per Mail', pluralT(mailed, 'Link', 'Links')) : '') + (links.length ? tf(', {*} unten zum Weitergeben', pluralT(links.length, 'Link', 'Links')) : '')
         : pluralT(ok, 'Konto', 'Konten') + T(' gelöscht')) + (errs.length ? '. ' + tf('Nicht geklappt: {*}', errs.join('; ')) : '.'), errs.length ? 9000 : 6000);
     });
   }
@@ -128,7 +128,7 @@ export function instanceSections(k) {
     }));
     name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add.click(); } });
     const row = a => {
-      const state = a.pending ? (a.inviteValid ? tf('Einladung offen bis {*}', when(a.inviteExpires)) : T('Einladung abgelaufen')) : (a.lastLoginMs ? tf('zuletzt angemeldet {*}', when(a.lastLoginMs)) : T('noch nie angemeldet'));
+      const state = a.pending ? (a.inviteValid ? tf('Einladung offen bis {*}', when(a.inviteExpires)) : T('Einladung abgelaufen')) : (a.lastActiveMs ? tf('zuletzt aktiv {*}', when(a.lastActiveMs)) : T('noch nie angemeldet'));
       const tools = owner && !a.owner ? [
         btn(a.pending ? T('Neuer Link') : T('Zugang zurücksetzen'), 'btn-ghost btn-sm', async e => {
           if (!a.pending && !confirm(tf('Zugang von „{*}“ zurücksetzen?\n\nPasswort und Zwei-Faktor-Anmeldung werden gelöscht, „{*}“ ist überall abgemeldet und bekommt einen neuen Einladungslink.', a.username, a.username))) return;

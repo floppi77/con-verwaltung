@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { TURBO_SQL, turboLeft } from './turbo';
 import { withModules } from './modules';
-import { CLOSED_VIEW_MSG, authViewer, boardClosed, viewerOk } from './con';
+import { CLOSED_VIEW_MSG, authViewer, boardClosed, needMessages, viewerOk } from './con';
 import { loadRegSettings } from './module/anmeldung/registration';
 import { inviteOnly, stateOf, windowOf } from './module/anmeldung/signup';
 import { whenText, zonedMs } from './tz';
@@ -13,7 +13,7 @@ import { langOf } from './i18n/i18n';
 import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board, buildBoard } from './module/pinnwand/board';
 import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe, peopleList, orgaCreatePerson, resolveName } from './module/pinnwand/people';
-import { addPlayer, createTable, drawGroups, editTable, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './module/pinnwand/tables';
+import { addPlayer, createTable, drawGroups, editTable, explain, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './module/pinnwand/tables';
 import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, printContact, saveSettings, saveSpots, showOrgaKey } from './orga';
 import { dmInbox, dmRead, sendDm } from './module/pinnwand/dm';
 import { chatUnread, getChat, postChat } from './module/chat/chat';
@@ -200,7 +200,7 @@ const plain: Record<string, H> = {
 };
 const tableActions: Record<string, HId> = {
   edit: editTable, status: setStatus, join, leave, wait: joinWaitlist, unwait: leaveWaitlist,
-  comment: updateComment, add: addPlayer, remove: removeSeat, groups: drawGroups,
+  comment: updateComment, add: addPlayer, remove: removeSeat, groups: drawGroups, explain,
 };
 
 /** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
@@ -288,6 +288,7 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
     if (!(await orgaOf(req, env, con)).admin) throw new ApiError(410, ARCHIVED_MSG, { archived: true });
     if (req.method === 'POST' && !isOrgaPath && !rest.startsWith('me') && rest !== 'seen') throw new ApiError(403, 'Diese Con ist archiviert – nur noch zum Ansehen.');
   }
+  if (req.method === 'POST' && (MESSAGE.test(rest) || rest === 'push/subscribe')) needMessages(con); // „Private Nachrichten löschen“ nach der Con
   const h = plain[req.method + ' ' + rest];
   if (h) return h(req, env, con, url);
   let m = rest.match(/^tables\/([0-9a-f-]{36})\/chat$/);

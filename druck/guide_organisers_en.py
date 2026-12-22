@@ -105,7 +105,7 @@ def build():
     y = header(c, logo, 'Guide for organisers', 'Your own Con-Verwaltung', 'Game table board for board game cons · free on Cloudflare')
     y -= 8 * mm
     y = text(y, 'With Con-Verwaltung your con gets a <b>registration</b> (with rooms, meals, costs and waiting list) and its '
-                'own <b>game table board</b>: open tables, join in, waiting list with notification, table chat, announcements '
+                'own <b>game table board</b>: open tables, join in, find someone to explain the rules, waiting list with notification, table chat, announcements '
                 'and programme from the organisers, “My plan” with calendar subscription, food, brought games and wish games, flea market. Whoever has paid gets an <b>account</b> for the board – also valid '
                 'for future cons. You run it '
                 '<b>yourself</b>, in your own Cloudflare account – the data belongs to you, and you can create as many cons as you like. '
@@ -166,8 +166,8 @@ def build():
              '<b>Brevo</b>, <b>Mailjet</b>, <b>Mailgun</b> or <b>Google account</b>. The page shows matching instructions with links and suggests the daily limit; '
              'send a <b>test email</b> first, then save. Emails go out in the language set for everyone.')
     y = step(y, 7, 'Set up the con',
-             'In Management under <b>Con</b>: <b>Modules</b> (what the con uses – e.g. board only, registration only or free without prices; default: everything), <b>Period</b>, <b>Name &amp; appearance</b> (colour scheme, logo, favicon); under <b>Food</b> the <b>meal plan</b> (for self-catering: cook / order / everyone for themselves per meal; shopping lists under Cooking &amp; shopping, 20 recipe templates with allergens under Recipe collection); '
-             'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields) and <b>Quick picks</b> (pub quiz, Clocktower, filler games, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password). Changed something by mistake? <b>Con › Change history</b> restores any changed setting. '
+             'In Management under <b>Con</b>: <b>Modules</b> (what the con uses – e.g. board only, registration only or free without prices; default: everything), <b>Period</b>, <b>Name &amp; appearance</b> (colour scheme, logo, favicon); under <b>Food</b> the <b>meal plan</b> (meals at a set time or with start and end; for self-catering: cook / order / everyone for themselves per meal; shopping lists under Cooking &amp; shopping, 20 recipe templates with allergens under Recipe collection); '
+             'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields, “Rules explainer needed”) and <b>Quick picks</b> (pub quiz, Clocktower, filler games, Werewolves, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password). Changed something by mistake? <b>Con › Change history</b> restores any changed setting. '
              'On the start page set the status (menu with the three dots on the con): <b>draft</b> is seen only by admin and organisers, <b>active</b> by everyone; after the con <b>“Archive”</b> – '
              'then it is listed under <b>“Archived cons”</b> to look back at. On the board, the admin bar leads back with <b>“Start page”</b>.')
     y = step(y, 8, 'Open registration (if you use it)',
@@ -206,6 +206,9 @@ def build():
         '<b>Notifications</b> can be checked at the bottom under <b>“Sign in &amp; notifications”</b> › <b>Send test</b> (iPhone: only as an app on the home screen). '
         'There everyone can also choose a push for a new table or a free place with a <b>favourite</b> (star next to the game) and a <b>reminder</b> before their own games. '
         'Without a connection the board shows the plan and information as last loaded.',
+        '<b>Explaining rules:</b> Whoever opens a table can tick “I\'ll explain the rules” or “Rules explainer needed”. Both show on the card straight away. Anyone who knows the rules signs up with one tap, even without playing, '
+        'and everyone at the table is told. Switch it on under <b>Board › Game rooms &amp; tables › Fields when opening a table</b>.',
+        '<b>Checking games and flea market:</b> under <b>Board › Games &amp; flea market</b> search, change or remove entries right in Management.',
         'With a table list, <b>“Rooms”</b> shows which table in each room is free when; every table has its own view, '
         'also as a <b>table tent</b> with a QR code (Management › Notice &amp; organiser notes). Advanced: <b>room plans</b> – a picture or a self-drawn room sketch per room with the tables on it (Game rooms &amp; tables, tap a room). '
         'Under <b>“Find a game”</b> people say when they are free; the board shows matching tables, and table hosts invite people who are looking.',
@@ -252,7 +255,7 @@ def build():
         'rooms, subtitle, logo, favicon and the modules are copied. One week after the end a con is <b>archived</b> automatically – '
         'then only the admin sees it. If you wish, Con-Verwaltung deletes archived cons <b>after 3 months</b> (start page › Archived cons); consents for invitations are kept.',
         '<b>Data and privacy:</b> Everything is in your Cloudflare account; you are responsible for it. PINs and passwords only as a check value. '
-        'After the con delete under <b>Admin › Data after the con</b> – step by step: sensitive data (e.g. allergies), private messages, registration and board data (name and email only remain with '
+        'After the con delete under <b>Admin › Data after the con</b> – four steps, in any order: sensitive data (e.g. allergies), private messages, registration and board data (name and email only remain with '
         'consent to invitations; participant accounts remain until someone deletes them). Database firmly in the EU: create it by hand beforehand (see README).',
         '<b>Bugs or wishes:</b> In Management under <b>Admin › “Report a bug / wish”</b> – goes directly to the developer '
         '(with device and browser). Or: ' + link(REPO + '/issues', 'github.com/floppi77/con-verwaltung/issues') + '.',

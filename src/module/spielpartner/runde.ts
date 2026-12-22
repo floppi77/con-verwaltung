@@ -98,7 +98,8 @@ export async function inviteSeekers(req: Request, env: Env, con: ConRow) {
   const L = await defaultLang(env), origin = env.ORIGIN || '';
   const where = [whenText(t!.start_ms, con.time_zone, L), t!.room, t!.spot].filter(Boolean).join(' · ');
   const free = t!.max_players - (seated?.n || 0), from = p?.id || t!.host_id;
-  const text = tf('Hast du Lust auf {*}? {*} – noch {*} frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', L, t!.game, where, String(free));
+  const text = free === 1 ? tf('Hast du Lust auf {*}? {*} – noch 1 Platz frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', L, t!.game, where)
+    : tf('Hast du Lust auf {*}? {*} – noch {*} Plätze frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', L, t!.game, where, String(free));
   await env.DB.batch([
     ...to.map(id => env.DB.prepare('INSERT OR IGNORE INTO runde_einladung (table_id, person_id, con_id, at_ms) VALUES (?, ?, ?, ?)').bind(t!.id, id, con.id, now)),
     // Direktnachricht, damit es auch ohne Push ankommt (nicht an sich selbst)

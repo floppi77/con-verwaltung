@@ -276,8 +276,8 @@ export async function capacityWarnings(env: Env, con: ConRow, regIds: string[]):
   const { results: types } = await env.DB.prepare(`SELECT t.id, t.name, (SELECT COALESCE(SUM(MIN(t.beds, COALESCE(l.beds, t.max_beds, t.beds))), 0) FROM lodgings l WHERE l.type_id = t.id) AS cap
       FROM lodging_types t WHERE t.con_id = ?`).bind(con.id).all<{ id: string; name: string; cap: number }>();
   const nights = pers.filter(p => p.stay === 'night');
-  if (s.roomChoice === false || nights.some(p => !p.t)) { const cap = types.reduce((a, t) => a + t.cap, 0); if (nights.length > cap) w.push('Übernachtung ist damit überbucht (' + nights.length + ' von ' + cap + ' Plätzen laut Belegung).'); }
-  if (s.roomChoice !== false) for (const t of types) { const n = nights.filter(p => p.t === t.id).length; if (n > t.cap) w.push('„' + t.name + '“ ist damit überbucht (' + n + ' von ' + t.cap + ' Plätzen laut Belegung).'); }
+  if (s.roomChoice === false || nights.some(p => !p.t)) { const cap = types.reduce((a, t) => a + t.cap, 0); if (nights.length > cap) w.push(cap === 1 ? 'Übernachtung ist damit überbucht (' + nights.length + ' von 1 Platz laut Belegung).' : 'Übernachtung ist damit überbucht (' + nights.length + ' von ' + cap + ' Plätzen laut Belegung).'); }
+  if (s.roomChoice !== false) for (const t of types) { const n = nights.filter(p => p.t === t.id).length; if (n > t.cap) w.push(t.cap === 1 ? '„' + t.name + '“ ist damit überbucht (' + n + ' von 1 Platz laut Belegung).' : '„' + t.name + '“ ist damit überbucht (' + n + ' von ' + t.cap + ' Plätzen laut Belegung).'); }
   if (s.maxDayGuests !== null) {
     const by = new Map<string, number>();
     for (const p of pers) if (p.stay === 'day') for (const d of JSON.parse(p.days || '[]') as string[]) by.set(d, (by.get(d) || 0) + 1);

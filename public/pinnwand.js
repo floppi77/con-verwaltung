@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = '913a64dcfc36';
+  const PINNWAND_BUILD = '18e83181212d';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -54,7 +54,7 @@
 
   /* ---------- Orga ---------- */
   // adminKey = Schlüssel aus dem Orga-Link (?admin=…) oder 'admin', wenn der Admin der Instanz angemeldet ist.
-  const KEY_ADMIN = KP + 'orgaKey', KEY_CACHE = KP + 'cache', KEY_WAIT = KP + 'waiting';
+  const KEY_ADMIN = KP + 'orgaKey', KEY_CACHE = KP + 'cache', KEY_WAIT = KP + 'waiting', KEY_NEED = KP + 'rules';
   let adminKey = ls.get(KEY_ADMIN) || '';
   const auth = () => token;
 
@@ -146,7 +146,7 @@
   };
   function applyFields(f){
     if (f && typeof f === 'object') FIELDS = { ...FIELDS, ...f };
-    $('raum-f').hidden = !FIELDS.room; $('tisch-f').hidden = !FIELDS.spot; syncRoomsChip(); $('level-f').hidden = !FIELDS.level; $('explains-f').hidden = !FIELDS.explains; $('beschreibung-f').hidden = !FIELDS.description; syncMulti();
+    $('raum-f').hidden = !FIELDS.room; $('tisch-f').hidden = !FIELDS.spot; syncRoomsChip(); $('level-f').hidden = !FIELDS.level; $('explains-f').hidden = !FIELDS.explains; $('needs-f').hidden = !FIELDS.explainer; $('beschreibung-f').hidden = !FIELDS.description; syncMulti();
     EXTRAS.forEach(k => { const x = FIELDS[k] || OFF; $(k + '-f').hidden = !x.on; $(k + '-l').textContent = x.label || T('Feld'); $(k + '-opt').hidden = !!x.required; });
   }
   let conOver = false, eventInfo = null, statsAutoOpened = false;
@@ -218,6 +218,8 @@
     if (e.action === 'beigetreten') return tf('{*} hat sich am {*} um {*} Uhr eingetragen.', e.name, day, time);
     if (e.action === 'abgemeldet') return tf('{*} hat sich am {*} um {*} Uhr abgemeldet.', e.name, day, time);
     if (e.action === 'warteliste') return tf('{*} steht seit {*} um {*} Uhr auf der Warteliste.', e.name, day, time);
+    if (e.action === 'erklaert') return tf('{*} erklärt die Regeln (eingetragen am {*} um {*} Uhr).', e.name, day, time);
+    if (e.action === 'erklaert-nicht') return tf('{*} erklärt die Regeln doch nicht ({*} um {*} Uhr).', e.name, day, time);
     if (e.action === 'eroeffnet') return tf('Tisch am {*} um {*} Uhr von {*} eröffnet.', day, time, e.actor);
     if (e.action === 'bearbeitet') return tf('Tisch am {*} um {*} Uhr von {*} geändert.', day, time, e.actor);
     if (e.action === 'geschlossen') return tf('Anmeldung am {*} um {*} Uhr von {*} geschlossen.', day, time, e.actor);
@@ -674,7 +676,7 @@
     $('counts').replaceChildren();
     const c = $('counts');
     if (all) { c.append(el('b', null, data.length), T(searching() ? ' Treffer' : data.length === 1 ? ' eigene Partie' : ' eigene Partien') + T(' an allen Tagen')); }
-    else if (filtered) { c.append(el('b', null, data.length), tf(' von {*} Partien', dayAll.length)); }
+    else if (filtered) { c.append(el('b', null, data.length), dayAll.length === 1 ? T(' von 1 Partie') : tf(' von {*} Partien', dayAll.length)); }
     else { c.append(el('b', null, dayAll.length), T(dayAll.length === 1 ? ' Partie' : ' Partien'), ' · ', el('b', null, seats), T(seats === 1 ? ' freier Platz' : ' freie Plätze')); }
 
     if (lunch && !all && active === lunch.tag) list.append(lunchCard(lunch)); // angepinnt, unabhängig von Filtern
@@ -800,6 +802,20 @@
     wrap.append(n, b); return wrap;
   }
   function setCardOpen(id, on){ on ? openCards.add(id) : openCards.delete(id); try { sessionStorage.setItem(KEY_OPEN, JSON.stringify([...openCards])); } catch (_) {} }
+  /** Zeile auf der Karte: „Regelerklärer benötigt“ mit Knopf zum Eintragen bzw. „Du erklärst hier die Regeln“ mit Zurückziehen. */
+  function rulesBox(t){
+    const mine = !t.erklaererFehlt, box = el('div', 'calwarn rulebox' + (mine ? ' mine' : '')), txt = el('span', 't');
+    txt.append(icon('book'), mine ? T('Du erklärst hier die Regeln') : T('Regelerklärer benötigt'));
+    const b = el('button', null, mine ? T('Zurückziehen') : T('Ich erkläre die Regeln')); b.type = 'button';
+    if (!mine) b.setAttribute('aria-label', tf('Bei „{*}“ die Regeln erklären', t.spiel));
+    b.addEventListener('click', mine ? () => stopExplaining(t) : () => openExplain(t));
+    box.append(txt, b); return box;
+  }
+  async function stopExplaining(t){
+    const me = t.erklaerer.me;
+    if (await confirmDialog(me ? T('Regelerklärung zurückziehen?') : tf('{*} als Regelerklärer austragen?', t.erklaerer.name), T('Auf der Karte steht dann wieder „Regelerklärer benötigt“.'), me ? T('Zurückziehen') : T('Entfernen'), true))
+      change('stopExplaining', me ? T('Du erklärst hier nicht mehr die Regeln') : T('Regelerklärer ausgetragen'), t.id, t.erklaerer.personId);
+  }
   function card(t){
     const f = free(t), closed = t.status === 'geschlossen', me = t.teilnehmer.find(p => p.me), m = minutesUntil(t.startMs);
     const arch = !!t.archiv, ended = arch || Date.now() >= endOf(t);
@@ -817,6 +833,8 @@
     else if (f === 0) top.append(el('span','badge full',T('Voll')));
     else if (m <= 60) top.append(el('span','badge soon',T('Startet bald')));
     if (!closed && !ended && f > 0) top.append(el('span','badge open', f === 1 ? T('1 Platz frei') : tf('{*} Plätze frei', f)));
+    // Regelerklärung: gleiches Kennzeichen, egal ob die eröffnende Person erklärt oder sich jemand dafür eingetragen hat
+    if (t.erklaert) { const b = el('span', 'badge rules'); b.append(icon('book'), T('Regeln werden erklärt')); top.append(b); }
     if (waitPos && !arch) top.append(el('span','badge wait', tf('Warteliste · Platz {*}', waitPos)));
     if (t.own && !me) top.append(el('span','badge',T('Dein Tisch')));
     if (isQuizName(t.spiel)) top.append(el('span','badge quiz',T('🍻 Quiz')));
@@ -831,8 +849,7 @@
     else s1.append(icon('clock'), el('b', 'when', allDays() || arch ? tf('{*}, {*} Uhr', SHORT[t.tag], t.uhrzeit) : tf('{*} Uhr', t.uhrzeit)), FIELDS.duration ? ' · ' + tf('ca. {*}', durTxt(t.dauerMin)) : '');
     const s2 = el('span'); s2.append(icon('pin'), whereEl(t));
     meta.append(s1); if (whereOf(t)) meta.append(s2);
-    // Spielpartner-Felder: Schwierigkeit und „Regeln werden erklärt“
-    if (t.level || t.erklaert) { const s3 = el('span', 'lv'); s3.append([t.level ? tf('Schwierigkeit: {*}', T(t.level)) : '', t.erklaert ? T('Regeln werden erklärt') : ''].filter(Boolean).join(' · ')); meta.append(s3); }
+    if (t.level) meta.append(el('span', 'lv', tf('Schwierigkeit: {*}', T(t.level))));
 
     // Kartenkopf (immer sichtbar, antippen = Details auf/zu) und ausklappbare Details.
     const open = cardOpen(t), head = el('div','card-head'), det = el('div','card-details'); det.id = 'det-' + t.id; det.hidden = !open;
@@ -879,6 +896,8 @@
     if (t.mitleitung) det.append(el('div','host', tf('Leitung: {*} & {*}', withNick(t.ersteller, t.erstellerNick), t.mitleitung)));
     else if (!t.teilnehmer.some(p => p.name === t.ersteller)) det.append(el('div','host', tf('Eröffnet von {*}', withNick(t.ersteller, t.erstellerNick))));
 
+    if (t.erklaert) det.append(el('div', 'host', tf('Die Regeln erklärt {*}.', t.erklaerer ? withNick(t.erklaerer.name, t.erklaerer.nick) : withNick(t.ersteller, t.erstellerNick))));
+
     // Ausgeloste Gruppen sind für alle sichtbar: eigene Gruppe hervorgehoben, alle Gruppen per Antippen.
     if (t.gruppen && t.gruppen.length) {
       const gi = myGroupIndex(t), box = el('div','mygroup');
@@ -924,6 +943,7 @@
     head.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
     c.append(tg, det);
     if (arch) return c;
+    if (!ended && !conOver && (t.erklaererFehlt || (t.erklaerer && t.erklaerer.me))) c.append(rulesBox(t));
     const inAbo = (me || t.own) && calSubCovers(t); // Kalender-Abo läuft: Knöpfe entfallen
     if ((me || t.own) && calChanged(t) && !inAbo) {
       const cw = el('div', 'calwarn'); cw.append(el('span', null, T('📅 Zeit oder Raum geändert – Kalender aktualisieren')));
@@ -1050,7 +1070,7 @@
       const json = JSON.stringify([data, lun, backend.mealPolls()]);
       const first = !gotServer; loaded = true; gotServer = true;
       document.body.classList.remove('pending'); // Zugang bestätigt
-      saveCache(data); checkPromotions(data);
+      saveCache(data); checkPromotions(data); checkExplainers(data);
       setTimeout(() => { checkReminders(); checkCalChanges(); checkCalSubs(); }, 0);
       $('status').classList.remove('stale');
       if (first && !userPickedDay && !todayKey) { const k = dayKeys.find(k => data.some(t => t.tag === k)); if (k) active = k; }
@@ -1102,6 +1122,13 @@
     let prev = []; try { prev = JSON.parse(ls.get(KEY_WAIT) || '[]'); } catch (_) {}
     prev.forEach(id => { const t = data.find(x => x.id === id); if (t && t.teilnehmer.some(p => p.me)) toast(tf('🎉 Du bist bei „{*}“ ({*} {*}) nachgerückt!', t.spiel, SHORT[t.tag], t.uhrzeit), false, 7000); });
     ls.set(KEY_WAIT, JSON.stringify(data.filter(t => (t.warteliste || []).some(p => p.me)).map(t => t.id)));
+  }
+  /** Regelerklärer gefunden: Hinweis in der offenen Pinnwand für alle am Tisch (die Push-Nachricht bekommt nur, wer sie eingeschaltet hat). */
+  function checkExplainers(data){
+    const mine = t => t.own || t.teilnehmer.some(p => p.me);
+    readJson(KEY_NEED, []).forEach(id => { const t = data.find(x => x.id === id);
+      if (t && t.erklaert && mine(t) && !(t.erklaerer ? t.erklaerer.me : t.own)) toast(tf('📖 Für „{*}“ ({*} {*}) ist ein Regelerklärer gefunden: {*}', t.spiel, SHORT[t.tag], t.uhrzeit, t.erklaerer ? t.erklaerer.name : t.ersteller), false, 7000); });
+    ls.set(KEY_NEED, JSON.stringify(data.filter(t => t.erklaererFehlt && mine(t)).map(t => t.id)));
   }
   document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => { if (pendingRender && !anyOpen()) { pendingRender = false; render(); } }));
 
@@ -1199,9 +1226,10 @@
   // Stepper
   let maxSp = 4;
   // Kneipenquiz und eigene Spiele aus der Schnellauswahl dieser Con: bis 100 Plätze
+  const BUILTIN_PICKS = ['quiz', 'botc', 'filler', 'werwolf'];
   const isCustomPick = g => { // PRESETS steht weiter unten – erst zur Laufzeit lesen
     const k = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-    try { return !!k(g) && PRESETS.some(p => !['quiz', 'botc', 'filler'].includes(p.key) && k(p.title) === k(g)); } catch { return false; }
+    try { return !!k(g) && PRESETS.some(p => !BUILTIN_PICKS.includes(p.key) && k(p.title) === k(g)); } catch { return false; }
   };
   const maxLimit = () => isQuizName($('spiel').value) || isCustomPick($('spiel').value) ? MAX_QUIZ : MAX_NORMAL;
   const setMax = v => {
@@ -1214,33 +1242,36 @@
   };
   $('max-minus').addEventListener('click', () => setMax(maxSp - 1)); $('max-plus').addEventListener('click', () => setMax(maxSp + 1));
   $('maxSpieler').addEventListener('change', () => setMax($('maxSpieler').value));
-  /* Schnellauswahl (je Con in der Verwaltung: Kneipenquiz, Clocktower, Fillergames und eigene Titel mit Standardwerten) */
+  /* Schnellauswahl (je Con in der Verwaltung: Kneipenquiz, Clocktower, Fillergames, Werwölfe und eigene Titel mit Standardwerten) */
   let PRESETS = [{ key: 'quiz', title: 'Kneipenquiz', label: 'Quiz', icon: '🍻' }, { key: 'botc', title: BOTC, label: 'BotC', icon: '🩸' }]; // i18n-ok: Namen/Datenwerte
   const pk = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const presetOn = p => p.key === 'quiz' ? isQuizName($('spiel').value) : p.key === 'botc' ? isBotcName($('spiel').value) : pk($('spiel').value) === pk(p.title);
   function renderPresets(list){
     if (Array.isArray(list)) PRESETS = list;
     const box = $('presets'); box.replaceChildren(T('Schnellauswahl: '));
-    for (const p of PRESETS) { const b = el('button', 'preset', p.icon + ' ' + (p.label || p.title)); b.type = 'button'; if (p.key !== 'quiz' && p.key !== 'botc') noTr(b); // eigene Schnellauswahl der Orga: Titel bleibt wie eingegeben
+    for (const p of PRESETS) { const own = !BUILTIN_PICKS.includes(p.key), b = el('button', 'preset', p.icon + ' ' + (own ? p.title : T(p.label || p.title))); b.type = 'button'; noTr(b); // eigene Schnellauswahl der Orga: Titel bleibt wie eingegeben
        b.dataset.key = p.key; if (p.label) b.title = p.title; b.setAttribute('aria-pressed', String(presetOn(p))); box.append(b); }
     box.hidden = !PRESETS.length;
   }
-  let presetDesc = '';
+  let presetDesc = '', presetDur = 0;
   function applyPreset(p){
     // vorher automatisch eingesetzte, unveränderte Beschreibung wieder entfernen
     if (presetDesc && $('beschreibung').value === presetDesc && !p.description) { $('beschreibung').value = ''; presetDesc = ''; }
+    // ebenso die Dauer eines vorher gewählten Spiels (z. B. 1 Std. bei Werwölfen) – sonst bliebe sie beim Kneipenquiz stehen
+    if (presetDur && !p.durationMin && Number($('dauer').value) === presetDur) { $('dauer').value = '120'; syncDauer(); }
+    presetDur = p.durationMin || 0;
     if (p.key === 'quiz') {
       $('spiel').value = 'Kneipenquiz'; /* i18n-ok: Datenwert */ if (maxSp <= MAX_NORMAL) maxSp = MAX_QUIZ;
       if (!editing) { $('mitspielen').checked = false; $('creator-comment').hidden = true; }
     } else if (p.key === 'botc') {
-      $('spiel').value = BOTC; if (maxSp < 5 || maxSp > MAX_NORMAL) maxSp = 15; // 5–15 Spielende (+ Erzähler/in)
+      $('spiel').value = BOTC; if (maxSp < 5 || maxSp > 15) maxSp = 15; // 5–15 Spielende (+ Erzähler/in)
     } else {
-      // eigene Titel und Fillergames: Standardwerte übernehmen (Beschreibung nur, wenn noch nichts Eigenes drinsteht)
+      // eigene Titel, Fillergames und Werwölfe: Standardwerte übernehmen (Beschreibung nur, wenn noch nichts Eigenes drinsteht)
       $('spiel').value = p.title;
       if (p.maxPlayers) maxSp = p.maxPlayers;
       if (p.durationMin && !$('dauer-f').hidden) { $('dauer').value = String(p.durationMin); syncDauer(); }
       const d = $('beschreibung');
-      if (!$('beschreibung-f').hidden && (!d.value.trim() || d.value === presetDesc)) { d.value = p.description || ''; presetDesc = d.value; growDesc(); }
+      if (!$('beschreibung-f').hidden && (!d.value.trim() || d.value === presetDesc)) { d.value = BUILTIN_PICKS.includes(p.key) ? T(p.description || '') : p.description || ''; presetDesc = d.value; growDesc(); }
       if (!editing && typeof p.hostPlays === 'boolean') { $('mitspielen').checked = p.hostPlays; $('creator-comment').hidden = !p.hostPlays; }
     }
     syncQuiz();
@@ -1324,7 +1355,7 @@
     $('spiel').value = t.spiel; setRadio('tag', t.tag); $('uhrzeit').value = String(t.uhrzeit).slice(0,5); syncQuick(); ensureRoom(t.raum); setRadio('raum', t.raum); maxSp = t.maxSpieler; syncQuiz();
     $('dauer').value = t.dauer ? 120 : Number(t.dauerMin) || 120; syncDauer();
     $('multi').checked = !!t.dauer; if (t.dauer) { $('bis-tag').value = t.bisTag; $('bis-uhrzeit').value = t.bisUhrzeit; } syncMulti();
-    fillSpots(t.tisch || ''); $('level').value = t.level || ''; $('explains').checked = !!t.erklaert; $('beschreibung').value = t.beschreibung || ''; EXTRAS.forEach(k => { $(k).value = t[k] || ''; }); $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
+    fillSpots(t.tisch || ''); $('level').value = t.level || ''; $('explains').checked = !!t.erklaertSelbst; $('needs').checked = !!t.erklaererNoetig; $('beschreibung').value = t.beschreibung || ''; EXTRAS.forEach(k => { $(k).value = t[k] || ''; }); $('mitleitung').value = t.mitleitung || ''; $('ersteller').value = t.ersteller; $('creator-fields').hidden = true;
     $('modal-title').textContent = T('Spieltisch bearbeiten'); $('save').textContent = T('Änderungen speichern'); $('modal-error').textContent = '';
     syncClash(); showTableModal(); growDesc(); centerSelectedQuick();
   }
@@ -1353,8 +1384,12 @@
     saveDraft();
     if (history.state && history.state.cvDlg) try { history.back(); } catch (_) {}
   });
-  let joinWait = false;
+  // Entweder erklärt die eröffnende Person selbst oder es wird jemand gesucht
+  $('explains').addEventListener('change', e => { if (e.target.checked) $('needs').checked = false; });
+  $('needs').addEventListener('change', e => { if (e.target.checked) $('explains').checked = false; });
+  let joinWait = false, joinExplain = false;
   function setJoinMode(wait, t){
+    joinExplain = false; $('joincomment').closest('.f').hidden = false;
     joinWait = wait; const m = !!(t && t.mittag);
     $('join-h').textContent = m ? T('Zum Mittagessen eintragen') : wait ? T('Auf die Warteliste') : T('Mitspielen');
     $('join-save-txt').textContent = m ? T('Eintragen') : wait ? T('Auf die Warteliste') : T('Mitspielen');
@@ -1376,12 +1411,21 @@
     if (c.hard.length && !wait) $('join-save-txt').textContent = T('Trotzdem mitspielen');
     $('joinmodal').showModal(); ($('joinname').value ? $('joincomment') : $('joinname')).focus();
   }
+  /** Zum Regelerklären eintragen: gleicher Dialog wie „Mitspielen“ (Name, PIN), aber ohne Platz am Tisch und ohne Kommentar. */
+  function openExplain(t){
+    if (needLogin()) return;
+    openJoin(t); joinExplain = true;
+    $('join-h').textContent = T('Regeln erklären'); $('join-save-txt').textContent = T('Ich erkläre die Regeln');
+    $('join-info').hidden = false; $('join-info').textContent = T('Du musst dafür nicht mitspielen. Alle am Tisch bekommen Bescheid, dass jemand die Regeln erklärt.');
+    $('joincomment').closest('.f').hidden = true; if ($('joinname').value) $('join-save').focus();
+  }
   function openComment(t, me){ commenting = t.id; $('comment-title').textContent = t.spiel; $('mycomment').value = me.kommentar || ''; $('comment-error').textContent = ''; $('commentmodal').showModal(); $('mycomment').focus(); }
   function openManage(t){
     const closed = t.status === 'geschlossen', menu = $('manage-menu'); menu.replaceChildren(); $('manage-title').textContent = t.spiel + ' · ' + tf('{*}, {*} Uhr', DAYS[t.tag], t.uhrzeit);
     const item = (label, ic, fn, cls) => { const b = el('button', cls||''); b.type = 'button'; b.append(icon(ic), label); b.addEventListener('click', () => { $('managemodal').close(); fn(); }); menu.append(b); };
     item(T('Bearbeiten'), 'edit', () => openEdit(t));
     item(T('Mitspieler verwalten'), 'seat', () => openPeople(t));
+    if (t.erklaerer && !t.erklaerer.me) item(T('Regelerklärer austragen'), 'book', () => stopExplaining(t));
     if (t.teilnehmer.length && (t.own || backend.myPeople().length)) item(T('Neuer Tisch mit diesen Mitspielern'), 'plus', () => openCopy(t));
     if (isQuizName(t.spiel)) item(T(t.gruppen ? 'Gruppen ansehen / neu auslosen' : 'Gruppen auslosen'), 'seat', () => ownerGroups(t));
     if (!closed) item(T('Anmeldung schließen'), 'lock', async () => { if (await confirmDialog(T('Anmeldung schließen?'), T('Niemand Neues kann sich mehr eintragen. Du kannst sie später wieder öffnen.'), T('Schließen'))) change('setTableStatus', T('Anmeldung geschlossen'), t.id, 'geschlossen'); });
@@ -1397,7 +1441,7 @@
     const t = peopleTable();
     if (!t || !t.owner) { if ($('peoplemodal').open) $('peoplemodal').close(); return; }
     $('people-title').textContent = t.mittag ? lunchTitle(t) : t.spiel + ' · ' + tf('{*}, {*} Uhr', DAYS[t.tag], t.uhrzeit);
-    $('people-count').textContent = tf(t.mittag ? '{*} von {*} eingetragen' : '{*} von {*} Plätzen belegt', t.anzahl, t.maxSpieler);
+    $('people-count').textContent = tf(t.mittag ? '{*} von {*} eingetragen' : t.maxSpieler === 1 ? '{*} von {*} Platz belegt' : '{*} von {*} Plätzen belegt', t.anzahl, t.maxSpieler);
     $('people-save').disabled = busy || t.anzahl >= t.maxSpieler;
     $('people-name').disabled = t.anzahl >= t.maxSpieler;
     $('people-comment').disabled = t.anzahl >= t.maxSpieler;
@@ -2062,7 +2106,7 @@
     try { const r = await backend.requestReset(name); $('rec-error').textContent = ''; await confirmDialog(T('PIN vergessen'), T(r.message), T('OK'), false, T('Schließen')); }
     catch (e) { $('rec-error').textContent = T(e.message); }
   });
-  // Alte Lesezeichen …#einstellungen führen zur Verwaltungsseite; …#spiele (aus der Verwaltung) öffnet Spiele & Flohmarkt
+  // Alte Lesezeichen …#einstellungen führen zur Verwaltungsseite; …#spiele öffnet Spiele & Flohmarkt
   if (location.hash === '#einstellungen') {
     if (adminKey) location.replace(VW);
     else try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
@@ -2072,8 +2116,7 @@
   infosFromHash(); window.addEventListener('hashchange', infosFromHash); // auch bei schon offener Pinnwand
   if (location.hash === '#spiele') {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
-    // Aus der Verwaltung gekommen: nach dem Schließen wieder dorthin zurück
-    whenModule('spiele', m => setTimeout(() => { m.openGames('market'); if (adminKey) $('gamesmodal').addEventListener('close', () => setTimeout(() => { if (!anyOpen()) location.href = VW; }, 0), { once: true }); }, 300));
+    whenModule('spiele', m => setTimeout(() => m.openGames(), 300));
   }
   // Link aus der Mail: …/c/<kürzel>#reset=<token> → neue PIN festlegen
   (async () => {
@@ -2341,7 +2384,7 @@
       const multi = !$('multi-f').hidden && $('multi').checked;
       const bisUhrzeit = multi ? normalizedTime(need('bis-uhrzeit', T('Bitte angeben, bis wann das Dauerspiel läuft.'))) : '';
       if (multi && dayKeys.indexOf($('bis-tag').value) < dayKeys.indexOf(radio('tag'))) throw new Error(T('Das Dauerspiel kann nicht vor seinem Beginn enden – bitte einen späteren Tag wählen.'));
-      data = { dauer: multi, bisTag: multi ? $('bis-tag').value : '', bisUhrzeit,spiel, tag:radio('tag'), uhrzeit, raum:radio('raum') || '', tisch: FIELDS.spot ? spotValue() : undefined, extra:$('extra').value.trim(), extra2:$('extra2').value.trim(), extra3:$('extra3').value.trim(), level: FIELDS.level ? $('level').value : undefined, erklaert: FIELDS.explains ? $('explains').checked : undefined, maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
+      data = { dauer: multi, bisTag: multi ? $('bis-tag').value : '', bisUhrzeit,spiel, tag:radio('tag'), uhrzeit, raum:radio('raum') || '', tisch: FIELDS.spot ? spotValue() : undefined, extra:$('extra').value.trim(), extra2:$('extra2').value.trim(), extra3:$('extra3').value.trim(), level: FIELDS.level ? $('level').value : undefined, erklaert: FIELDS.explains ? $('explains').checked : undefined, erklaererNoetig: FIELDS.explainer ? $('needs').checked : undefined, maxSpieler:maxSp, dauerMin:Number($('dauer').value), ersteller, pin, nickname: pin ? $('erstellernick').value.trim() : '', mitspielen:$('mitspielen').checked, beschreibung:$('beschreibung').value, mitleitung:hasMitleitung(spiel) ? $('mitleitung').value.trim().replace(/\s+/g, ' ') : '', kommentar:$('kommentar').value, copyFrom};
     } catch (e) {
       if (e.pinName) { askPin(e.pinName, () => $('editform').requestSubmit()); return; }
       if (e.claimName) { askClaim(e.claimName, () => $('erstellerpin').value.trim(), () => $('editform').requestSubmit(), m => { $('modal-error').textContent = m; }); return; }
@@ -2370,14 +2413,14 @@
   $('joinform').addEventListener('submit', async ev => {
     ev.preventDefault(); if (busy) return; $('join-error').textContent = '';
     let name, pin;
-    try { need('joinname', T('Bitte gib deinen Namen ein.')); name = checkName('joinname', findT(joining), false, await whoName('joinname')); pin = pinValue('joinpin', 'join-pin-f'); }
+    try { need('joinname', T('Bitte gib deinen Namen ein.')); name = checkName('joinname', joinExplain ? null : findT(joining), false, await whoName('joinname')); pin = pinValue('joinpin', 'join-pin-f'); }
     catch (e) {
       if (e.pinName) { askPin(e.pinName, () => $('joinform').requestSubmit()); return; }
       if (e.claimName) { askClaim(e.claimName, () => $('joinpin').value.trim(), () => $('joinform').requestSubmit(), m => { $('join-error').textContent = m; }); return; }
       $('join-error').textContent = T(e.message); return;
     }
     const own = myNames().some(n => nameKey(n) === nameKey(name)), tj = findT(joining);
-    if (!joinWait && own && tj && free(tj) > 0) {
+    if (!joinWait && !joinExplain && own && tj && free(tj) > 0) {
       // Eigener, schon bekannter Name: sofort als „dabei“ zeigen, im Hintergrund speichern.
       const id = joining, kommentar = $('joincomment').value, nick = pin ? $('joinnick').value.trim() : '';
       $('joinmodal').close();
@@ -2396,8 +2439,9 @@
     }
     setBusy(true, $('join-save'));
     try {
-      const listed = await write(joinWait ? 'joinWaitlist' : 'joinTable', joining, name, $('joincomment').value, auth(), pin, pin ? $('joinnick').value.trim() : ''), res = listed.result;
+      const listed = await write(joinExplain ? 'explainRules' : joinWait ? 'joinWaitlist' : 'joinTable', joining, name, $('joincomment').value, auth(), pin, pin ? $('joinnick').value.trim() : ''), res = listed.result;
       ls.set(KEY_NAME, name); rememberPin(name); $('joinmodal').close(); await applyList(listed);
+      if (joinExplain) { toast(T('Danke! Auf der Karte steht jetzt „Regeln werden erklärt“, alle am Tisch bekommen Bescheid.'), false, 6000); return; }
       toast(joinWait ? tf('Du stehst auf der Warteliste (Platz {*}). Du rückst automatisch nach.', (res && res.platz) || 1) : joinedMsg(findT(joining)), false, joinWait ? 5000 : 0);
       offerPush(joinWait);
     }
@@ -2444,8 +2488,8 @@
   const dateOfMs = ms => { const p = berlinParts(ms); return p.year + '-' + p.month + '-' + p.day; };
   const ownEvents = () => (Array.isArray(readJson(KEY_OWN, [])) ? readJson(KEY_OWN, []) : []).filter(e => e && e.id && e.title && Number(e.startMs));
   const saveOwn = list => ls.set(KEY_OWN, JSON.stringify(list));
-  const KIND = {host: T('Du leitest'), player: T('Du spielst mit'), wait: T('Warteliste'), meal: T('Essen'), programm: T('Programm'), own: T('Eigener Termin')};
-  const KIND_IC = {host: '🎲', player: '🎲', wait: '⏳', meal: '🍽️', programm: '📅', own: '📝'};
+  const KIND = {host: T('Du leitest'), player: T('Du spielst mit'), explain: T('Du erklärst die Regeln'), wait: T('Warteliste'), meal: T('Essen'), programm: T('Programm'), own: T('Eigener Termin')};
+  const KIND_IC = {host: '🎲', player: '🎲', explain: '📖', wait: '⏳', meal: '🍽️', programm: '📅', own: '📝'};
 
   /** Wer ist ausgewählt? Eine Person-ID oder 'all' (alle Personen dieses Geräts). */
   function planWho(){ const mine = backend.myPeople(), w = ls.get(KEY_PLAN_WHO) || 'all'; return w === 'all' || mine.some(p => p.id === w) ? w : 'all'; }

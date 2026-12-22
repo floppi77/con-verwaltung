@@ -13,7 +13,7 @@ import { pollsOf } from '../essen/meals';
 import { quickButtons } from './quickpicks';
 
 /** Aktivitäten, die auf den Karten erscheinen (das volle Protokoll bleibt in der Datenbank). */
-const SHOWN = ['beigetreten', 'abgemeldet', 'hinzugefuegt', 'entfernt', 'nachgerueckt', 'warteliste', 'warteliste-entfernt', 'uebernommen', 'eroeffnet', 'bearbeitet', 'geschlossen', 'wieder-geoeffnet'];
+const SHOWN = ['beigetreten', 'abgemeldet', 'hinzugefuegt', 'entfernt', 'nachgerueckt', 'warteliste', 'warteliste-entfernt', 'uebernommen', 'eroeffnet', 'bearbeitet', 'geschlossen', 'wieder-geoeffnet', 'erklaert', 'erklaert-nicht'];
 
 export function publicCon(c: ConRow) {
   const r = range(c);
@@ -40,13 +40,13 @@ export async function board(req: Request, env: Env, con: ConRow, url: URL) {
 
 /** Pinnwand-Daten (für Abruf und für das Live-Signal, das sie an alle verbundenen Geräte schickt). */
 export async function buildBoard(env: Env, con: ConRow) {
-  const mods = modulesOf(con);
+  const mods = modulesOf(con), needsOn = settingsOf(con).tableFields.explainer;
   const [tables, seats, hosts, acts, rooms, spots, market] = await env.DB.batch([
     env.DB.prepare("SELECT * FROM game_tables WHERE con_id = ? AND status != 'deleted' ORDER BY start_ms, game").bind(con.id),
     env.DB.prepare(`SELECT s.id, s.table_id, s.person_id, s.kind, s.comment, s.via, s.created_ms, p.name, p.nickname, (p.pin_hash IS NULL AND p.account_id IS NULL) AS manual
                     FROM seats s JOIN game_tables t ON t.id = s.table_id JOIN people p ON p.id = s.person_id
                     WHERE t.con_id = ? AND t.status != 'deleted' ORDER BY s.created_ms, s.id`).bind(con.id),
-    env.DB.prepare("SELECT DISTINCT p.id, p.name, p.nickname, (p.pin_hash IS NULL AND p.account_id IS NULL) AS manual FROM people p JOIN game_tables t ON t.host_id = p.id WHERE t.con_id = ? AND t.status != 'deleted'").bind(con.id),
+    env.DB.prepare("SELECT DISTINCT p.id, p.name, p.nickname, (p.pin_hash IS NULL AND p.account_id IS NULL) AS manual FROM people p JOIN game_tables t ON p.id IN (t.host_id, t.explainer_id) WHERE t.con_id = ? AND t.status != 'deleted'").bind(con.id),
     env.DB.prepare(`SELECT table_id, action, person, actor, at_ms FROM (
                       SELECT a.*, ROW_NUMBER() OVER (PARTITION BY table_id ORDER BY id DESC) AS rn FROM activity a
                       WHERE con_id = ? AND table_id IS NOT NULL AND action IN (${SHOWN.map(() => '?').join(',')})) WHERE rn <= 10 ORDER BY table_id, at_ms DESC`)
@@ -79,7 +79,7 @@ export async function buildBoard(env: Env, con: ConRow) {
     seekers: mods.spielpartner ? await seekersOf(env, con) : [], // Spielpartner: „Ich suche eine Runde“ (mit Anzeigenamen) // aktive Essensabfragen ohne Summen (die sieht nur die Orga)
     marketStamp: mods.flohmarkt ? (ms?.n || 0) + ':' + (ms?.last || 0) : '',
     tables: (tables.results as TableRow[]).map(t => {
-      const all = byTable.get(t.id) || [], h = hostOf.get(t.host_id);
+      const all = byTable.get(t.id) || [], h = hostOf.get(t.host_id), x = t.explainer_id ? hostOf.get(t.explainer_id) : undefined;
       let groups: string[][] | null = null, groupsCurrent = true;
       if (t.groups_json) {
         try {
@@ -91,7 +91,7 @@ export async function buildBoard(env: Env, con: ConRow) {
       return {
         id: t.id, day: t.day, clock: t.clock, startMs: t.start_ms, durationMin: t.duration_min, endMs: t.start_ms + t.duration_min * 60e3,
         ...(t.multi_day ? { multiDay: true, untilDay: zonedParts(t.start_ms + t.duration_min * 60e3, con.time_zone).date, untilClock: zonedParts(t.start_ms + t.duration_min * 60e3, con.time_zone).clock } : {}),
-        game: t.game, room: t.room, spot: t.spot || '', extra: t.extra, extra2: t.extra2 || '', extra3: t.extra3 || '', level: t.level || '', explains: !!t.explains, maxPlayers: t.max_players, status: t.status, description: t.description, coLead: t.co_lead,
+        game: t.game, room: t.room, spot: t.spot || '', extra: t.extra, extra2: t.extra2 || '', extra3: t.extra3 || '', level: t.level || '', explains: !!t.explains, wantsExplainer: !!t.explain_need, needsExplainer: needsOn && !!t.explain_need && !x, explainer: x ? { id: x.id, name: x.name, nickname: x.nickname } : null, maxPlayers: t.max_players, status: t.status, description: t.description, coLead: t.co_lead,
         host: h ? { id: h.id, name: h.name, nickname: h.nickname, manual: !!h.manual } : null,
         players: all.filter(s => s.kind === 'player').map(seat), waitlist: all.filter(s => s.kind === 'wait').map(seat),
         groups, groupsCurrent, activity: actOf.get(t.id) || [],

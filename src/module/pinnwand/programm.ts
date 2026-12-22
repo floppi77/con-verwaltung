@@ -64,7 +64,7 @@ export async function deleteProgramme(req: Request, env: Env, con: ConRow) {
 }
 
 /* ---------- Mein Plan ---------- */
-export type PlanItem = { uid: string; kind: 'host' | 'player' | 'wait' | 'meal' | 'programm'; title: string; startMs: number; endMs: number; room: string; note: string; tableId?: string; multiDay?: boolean; point?: boolean };
+export type PlanItem = { uid: string; kind: 'host' | 'player' | 'explain' | 'wait' | 'meal' | 'programm'; title: string; startMs: number; endMs: number; room: string; note: string; tableId?: string; multiDay?: boolean; point?: boolean };
 const MEAL_LABEL: Record<string, string> = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
 // „12:30“, „12:00–13:30“ und im 12-Stunden-Format „6:00 PM“, „12:00 PM–1:30 PM“
 const MEAL_RANGE = /(\d{1,2})[:.](\d{2})(?:\s*([ap])\.?\s?m\b\.?)?(?:\s*(?:–|-|bis|to)\s*(\d{1,2})[:.](\d{2})(?:\s*([ap])\.?\s?m\b\.?)?)?/i;
@@ -92,16 +92,18 @@ export function mealSpan(date: string, text: string, tz: string, mode: 'point' |
 /** Termine einer Person: eigene Tische, Mitspielen, Warteliste, Mahlzeiten (Essensabfragen, Anmeldung) und alle Programmpunkte. */
 export async function planOf(env: Env, con: ConRow, personId: string): Promise<PlanItem[]> {
   const mods = modulesOf(con), tz = con.time_zone, items: PlanItem[] = [];
-  const [own, seats] = await env.DB.batch([
+  const [own, seats, expl] = await env.DB.batch([
     env.DB.prepare("SELECT id, game, room, spot, start_ms, duration_min, multi_day FROM game_tables WHERE con_id = ? AND host_id = ? AND status != 'deleted'").bind(con.id, personId),
     env.DB.prepare(`SELECT t.id, t.game, t.room, t.spot, t.start_ms, t.duration_min, t.multi_day, s.kind FROM seats s JOIN game_tables t ON t.id = s.table_id
        WHERE t.con_id = ? AND s.person_id = ? AND t.status != 'deleted'`).bind(con.id, personId),
+    // zum Regelerklären eingetragen (auch ohne mitzuspielen)
+    env.DB.prepare("SELECT id, game, room, spot, start_ms, duration_min, multi_day FROM game_tables WHERE con_id = ? AND explainer_id = ? AND status != 'deleted'").bind(con.id, personId),
   ]);
   type T = { id: string; game: string; room: string; spot: string; start_ms: number; duration_min: number; multi_day: number; kind?: string };
   const seen = new Set<string>();
-  for (const t of [...(own.results as T[]).map(t => ({ ...t, kind: 'host' })), ...(seats.results as T[])]) {
+  for (const t of [...(own.results as T[]).map(t => ({ ...t, kind: 'host' })), ...(expl.results as T[]).map(t => ({ ...t, kind: 'explain' })), ...(seats.results as T[])]) {
     if (seen.has(t.id)) continue; seen.add(t.id);
-    items.push({ uid: 't-' + t.id, kind: t.kind === 'wait' ? 'wait' : t.kind === 'player' ? 'player' : 'host', title: t.game, startMs: t.start_ms, endMs: t.start_ms + t.duration_min * 60e3,
+    items.push({ uid: 't-' + t.id, kind: t.kind === 'wait' ? 'wait' : t.kind === 'player' ? 'player' : t.kind === 'explain' ? 'explain' : 'host', title: t.game, startMs: t.start_ms, endMs: t.start_ms + t.duration_min * 60e3,
       room: [t.room, t.spot].filter(Boolean).join(', '), note: '', tableId: t.id, ...(t.multi_day ? { multiDay: true } : {}) });
   }
   if (mods.essen) {
@@ -198,7 +200,7 @@ export async function calendarFeed(env: Env, origin: string, slug: string, key: 
   const items = await planOf(env, con, k.person_id), now = Date.now(), base = origin + '/c/' + con.slug;
   // Abruf merken (höchstens alle 15 Minuten ein Schreibzugriff) – daran sieht die Pinnwand, dass das Abo läuft
   await env.DB.prepare('UPDATE calendar_keys SET fetched_ms = ? WHERE person_id = ? AND (fetched_ms IS NULL OR fetched_ms < ?)').bind(now, k.person_id, now - 15 * 60e3).run();
-  const icon: Record<PlanItem['kind'], string> = { host: '🎲 ', player: '🎲 ', wait: '⏳ Warteliste: ', meal: '🍽️ ', programm: '📅 ' };
+  const icon: Record<PlanItem['kind'], string> = { host: '🎲 ', player: '🎲 ', explain: '📖 Regeln erklären: ', wait: '⏳ Warteliste: ', meal: '🍽️ ', programm: '📅 ' };
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Con-Verwaltung//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'X-WR-CALNAME:' + icsText(con.name), 'X-PUBLISHED-TTL:PT1H', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H'];
   for (const i of items) {

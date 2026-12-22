@@ -105,7 +105,7 @@ def build():
     y = header(c, logo, 'Anleitung für Veranstalter', 'Eigene Con-Verwaltung', 'Spieltisch-Pinnwand für Brettspiel-Cons · kostenlos auf Cloudflare')
     y -= 8 * mm
     y = text(y, 'Mit der Con-Verwaltung bekommt deine Con eine <b>Anmeldung</b> (mit Zimmern, Verpflegung, Kosten und Warteliste) und eine '
-                'eigene <b>Spieltisch-Pinnwand</b>: Tische eröffnen, mitspielen, Warteliste mit Benachrichtigung, Tisch-Chat, Mitteilungen '
+                'eigene <b>Spieltisch-Pinnwand</b>: Tische eröffnen, mitspielen, Regelerklärer finden, Warteliste mit Benachrichtigung, Tisch-Chat, Mitteilungen '
                 'und Programm der Orga, „Mein Plan“ mit Kalender-Abo, Essen, mitgebrachte Spiele und Wunschspiele, Flohmarkt. Wer bezahlt hat, bekommt ein <b>Konto</b> für die Pinnwand – gültig auch '
                 'für künftige Cons. Du betreibst sie '
                 '<b>selbst</b>, in deinem eigenen Cloudflare-Konto – die Daten gehören dir, und du kannst beliebig viele Cons anlegen. '
@@ -165,8 +165,8 @@ def build():
              '<b>Brevo</b>, <b>Mailjet</b>, <b>Mailgun</b> oder <b>Google-Konto</b>. Die Seite zeigt passend eine Anleitung mit Links, schlägt die Tagesgrenze vor; '
              'erst eine <b>Testmail</b> schicken, dann speichern.')
     y = step(y, 7, 'Con einrichten',
-             'In der Verwaltung unter <b>Con</b>: <b>Module</b> (was die Con nutzt – z. B. nur Pinnwand, nur Anmeldung oder kostenlos ohne Preise; Standard: alles), <b>Zeitraum</b>, <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon); unter <b>Essen</b> den <b>Essensplan</b> (bei Selbstversorgern: je Mahlzeit kochen / bestellen / jeder für sich; Einkaufslisten unter Kochen &amp; Einkaufen, 20 Rezeptvorlagen mit Allergenen unter Rezeptsammlung); '
-             'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (Räume, auf Wunsch eine Tischliste mit belegt-Anzeige, bis zu drei eigene Felder) und <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, eigene Spiele). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort). Versehentlich etwas verstellt? Unter <b>Con › Änderungshistorie</b> lässt sich jede geänderte Einstellung wiederherstellen. '
+             'In der Verwaltung unter <b>Con</b>: <b>Module</b> (was die Con nutzt – z. B. nur Pinnwand, nur Anmeldung oder kostenlos ohne Preise; Standard: alles), <b>Zeitraum</b>, <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon); unter <b>Essen</b> den <b>Essensplan</b> (Mahlzeiten zu einer Uhrzeit oder mit Beginn und Ende; bei Selbstversorgern: je Mahlzeit kochen / bestellen / jeder für sich; Einkaufslisten unter Kochen &amp; Einkaufen, 20 Rezeptvorlagen mit Allergenen unter Rezeptsammlung); '
+             'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (Räume, auf Wunsch eine Tischliste mit belegt-Anzeige, bis zu drei eigene Felder, „Regelerklärer benötigt“) und <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, Werwölfe, eigene Spiele). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort). Versehentlich etwas verstellt? Unter <b>Con › Änderungshistorie</b> lässt sich jede geänderte Einstellung wiederherstellen. '
              'Auf der Startseite den Status setzen (Menü mit den drei Punkten an der Con): <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle; nach der Con <b>„Archivieren“</b> – '
              'dann steht sie unter <b>„Archivierte Cons“</b> zum Nachlesen. Auf der Pinnwand führt der Admin-Balken mit <b>„Startseite“</b> zurück.')
     y = step(y, 8, 'Anmeldung öffnen (wenn ihr sie nutzt)',
@@ -205,6 +205,9 @@ def build():
         '<b>Benachrichtigungen</b> prüft man unten unter <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b> (iPhone: nur als App auf dem Home-Bildschirm). '
         'Dort wählt jede Person auch Push bei neuem Tisch oder freiem Platz mit einem <b>Favoriten</b> (Stern am Spielnamen) und eine <b>Erinnerung</b> vor eigenen Partien. '
         'Ohne Netz zeigt die Pinnwand Plan und Infos mit dem letzten Stand.',
+        '<b>Regeln erklären:</b> Wer einen Tisch eröffnet, kann „Ich erkläre die Regeln“ oder „Regelerklärer benötigt“ ankreuzen. Beides steht sofort auf der Karte. Wer die Regeln kennt, trägt sich mit einem Tipp ein, auch ohne mitzuspielen, '
+        'und alle am Tisch bekommen Bescheid. Einschalten: <b>Pinnwand › Spielräume &amp; Tische › Felder beim Tisch eröffnen</b>.',
+        '<b>Spiele und Flohmarkt prüfen:</b> unter <b>Pinnwand › Spiele &amp; Flohmarkt</b> Einträge durchsuchen, ändern oder entfernen, direkt in der Verwaltung.',
         'Mit Tischliste zeigt <b>„Räume“</b> je Raum, welcher Tisch wann frei ist; jeder Tisch hat eine eigene Ansicht, '
         'auch als <b>Tischaufsteller</b> mit QR-Code (Verwaltung › Aushang &amp; Orga-Hinweise). Für Fortgeschrittene: <b>Raumpläne</b> – ein Bild oder eine selbst gezeichnete Raumskizze je Raum, darauf die Tische (Spielräume &amp; Tische, Raum antippen). '
         'Unter <b>„Runde suchen“</b> sagt man, wann man Zeit hat; die Pinnwand zeigt passende Tische, und wer einen Tisch eröffnet hat, lädt Suchende ein.',
@@ -251,7 +254,7 @@ def build():
         'Räume, Untertitel, Logo, Favicon und die Module werden übernommen. Eine Woche nach dem Ende wird eine Con automatisch <b>archiviert</b> – '
         'dann sieht sie nur noch der Admin. Auf Wunsch löscht die Con-Verwaltung archivierte Cons <b>nach 3 Monaten</b> (Startseite › Archivierte Cons); Einwilligungen für Einladungen bleiben erhalten.',
         '<b>Daten und Datenschutz:</b> Alles liegt in deinem Cloudflare-Konto; ihr seid dafür verantwortlich. PINs und Passwörter nur als Prüfwert. '
-        'Nach der Con unter <b>Admin › Daten nach der Con</b> löschen – Schritt für Schritt: sensible Daten (z. B. Allergien), private Nachrichten, Anmelde- und Pinnwand-Daten (Name und E-Mail bleiben nur bei '
+        'Nach der Con unter <b>Admin › Daten nach der Con</b> löschen – vier Schritte, Reihenfolge frei: sensible Daten (z. B. Allergien), private Nachrichten, Anmelde- und Pinnwand-Daten (Name und E-Mail bleiben nur bei '
         'Einwilligung für Einladungen; Teilnehmer-Konten bleiben, bis sie jemand löscht). Datenbank fest in der EU: vorher von Hand anlegen (siehe README).',
         '<b>Fehler oder Wünsche:</b> In der Verwaltung unter <b>Admin › „Bug melden / Wunsch“</b> – geht direkt an den Entwickler '
         '(mit Gerät und Browser). Oder: ' + link(REPO + '/issues', 'github.com/floppi77/con-verwaltung/issues') + '.',

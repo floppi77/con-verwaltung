@@ -22,7 +22,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.75';
+export const DEMO_DATA_VERSION = '0.79';
 
 export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedStatement[]> {
   const out: D1PreparedStatement[] = [];
@@ -46,7 +46,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const menu = { [days[1]]: { abend: { normal: 'Gulasch mit Spätzle', veg: 'Pilzgulasch mit Spätzle', vegan: 'Linsen-Dal mit Reis' } },
     [days[2]]: { mittag: { normal: 'Lasagne', veg: 'Gemüselasagne', vegan: 'Gemüselasagne (vegan)' } } };
   // Tisch-Felder: Tisch aus der Liste, Schwierigkeit und „Ich erkläre die Regeln“ (Spielpartner finden)
-  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true, level: true, explains: true, roomPlan: true }, essen, mealPlan, menu, autoPurge, printContact: 'Mia, Jonas oder Lea', place: 'Jugendherberge Musterstadt, Burgweg 1',
+  const settings = { boardClosed: false, tableFields: { spot: true, multiDayAll: true, level: true, explains: true, explainer: true, roomPlan: true }, essen, mealPlan, menu, autoPurge, printContact: 'Mia, Jonas oder Lea', place: 'Jugendherberge Musterstadt, Burgweg 1',
     // Rechnungen: in der Demo eingeschaltet, alles ausdrücklich als MUSTER gekennzeichnet (Aussteller siehe unten)
     modules: { rechnung: true },
     rechnung: { variant: 'de', taxMode: 'none', taxRate: 19, taxNote: 'MUSTER: Hier stünde z. B. der Hinweis „Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.“', dueDays: 14, auto: 'off',
@@ -219,9 +219,11 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     const players = others.slice(0, fill), wait = fill === max - 1 && chance(0.6) ? others.slice(fill, fill + 1 + Math.floor(rnd() * 2)) : [];
     const tid = id(), room = spot ? SPOT_ROOM[spot] : max >= 8 ? 'Saal' : pick(ROOMS);
     const explains = chance(0.45);
-    add(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, max_players, host_id, co_lead, description, status, created_ms, level, explains)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '', ?, 'open', ?, ?, ?)`, tid, C, day, clock, start, dur, game, room, spot, max, host.boardId,
-      explains ? 'Erklärung inklusive, Neulinge willkommen.' : '', now, LEVEL[game] ?? '', explains ? 1 : 0);
+    // jede zweite Partie ohne Erklärung sucht jemanden; bei jeder zweiten davon hat sich schon jemand gefunden (spielt nicht mit)
+    const needs = !explains && gi % 2 === 0, explainer = needs && gi % 4 === 0 ? others[others.length - 1] : undefined;
+    add(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, max_players, host_id, co_lead, description, status, created_ms, level, explains, explain_need, explainer_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '', ?, 'open', ?, ?, ?, ?, ?)`, tid, C, day, clock, start, dur, game, room, spot, max, host.boardId,
+      explains ? 'Erklärung inklusive, Neulinge willkommen.' : '', now, LEVEL[game] ?? '', explains ? 1 : 0, needs ? 1 : 0, explainer?.boardId ?? null);
     tbl.push({ tid, day, start, game, max, host, players, room, spot });
     add("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', '', 'self', ?)", id(), tid, host.boardId, now);
     players.forEach((p, i) => add("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', '', 'self', ?)", id(), tid, p.boardId, now + 1 + i));
@@ -247,7 +249,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     add('INSERT INTO runde_einladung (table_id, person_id, con_id, at_ms) VALUES (?, ?, ?, ?)', inv.tid, seeker0.boardId, C, now - 3600e3);
     add('INSERT INTO direct_messages (id, con_id, from_id, to_id, topic, text, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)', id(), C, inv.host.boardId, seeker0.boardId, 'Einladung: ' + inv.game,
       'Hast du Lust auf ' + inv.game + '? Morgen ' + new Date(inv.start).toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) + ' · ' + [inv.room, inv.spot && 'Tisch ' + inv.spot].filter(Boolean).join(' · ')
-        + ' – noch ' + (inv.max - inv.players.length - 1) + ' frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', now - 3600e3);
+        + ' – noch ' + (n => (n === 1 ? '1 Platz' : n + ' Plätze'))(inv.max - inv.players.length - 1) + ' frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', now - 3600e3);
   }
   // Tisch-Chats an den ersten Tischen von heute
   const CHAT = [['Ich bringe die Erweiterung mit, okay?', 'Klar, gern!'], ['Wir fangen pünktlich an – bitte 5 Minuten vorher da sein.', 'Bin schon im Raum.'],
@@ -278,9 +280,9 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     OWN.forEach(([day, clock, game, max, dur, level, explains], k) => {
       const tid = id(), start = zonedMs(day, clock, TZ), spot = spotFor(start, dur), room = spot ? SPOT_ROOM[spot] : 'Wintergarten';
       const others = boardPeople.filter(p => p.stay === 'night').slice(k * 3, k * 3 + (k === 2 ? 1 : 2));
-      add(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, max_players, host_id, co_lead, description, status, created_ms, level, explains)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '', ?, 'open', ?, ?, ?)`, tid, C, day, clock, start, dur, game, room, spot, max, me,
-        explains ? 'Ich erkläre die Regeln, Neulinge willkommen.' : '', now - (3 - k) * 3600e3, level, explains ? 1 : 0);
+      add(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, max_players, host_id, co_lead, description, status, created_ms, level, explains, explain_need)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '', ?, 'open', ?, ?, ?, ?)`, tid, C, day, clock, start, dur, game, room, spot, max, me,
+        explains ? 'Ich erkläre die Regeln, Neulinge willkommen.' : '', now - (3 - k) * 3600e3, level, explains ? 1 : 0, game === 'Heat' ? 1 : 0);
       seatAt(tid, 'player', k * 10);
       others.forEach((p, j) => add("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', '', 'self', ?)", id(), tid, p.boardId, now + 510 + k * 10 + j));
       add("INSERT INTO activity (con_id, table_id, action, person, actor, details, game, at_ms) VALUES (?, ?, 'eroeffnet', ?, ?, ?, ?, ?)",

@@ -24,9 +24,9 @@ export async function broughtGames(_req: Request, env: Env, con: ConRow) {
     .map(w => ({ title: w.title, key: w.title_key, personId: w.person_id, name: w.name, nickname: w.nickname, createdMs: w.created_ms }));
   const { results: hot } = await env.DB.prepare('SELECT title_key, COUNT(*) AS n FROM game_interest WHERE con_id = ? GROUP BY title_key').bind(con.id).all<{ title_key: string; n: number }>();
   const { results } = await env.DB.prepare(
-    `SELECT g.id, g.title, g.lendable, g.note, g.created_ms, p.id AS person_id, p.name, p.nickname FROM brought_games g JOIN people p ON p.id = g.person_id
-     WHERE g.con_id = ? ORDER BY g.title_key, p.name_key`).bind(con.id).all<{ id: string; title: string; lendable: number; note: string; created_ms: number; person_id: string; name: string; nickname: string }>();
-  return json({ games: results.map(g => ({ id: g.id, title: g.title, lendable: !!g.lendable, note: g.note, personId: g.person_id, name: g.name, nickname: g.nickname, createdMs: g.created_ms })),
+    `SELECT g.id, g.title, g.title_key, g.lendable, g.note, g.created_ms, p.id AS person_id, p.name, p.nickname FROM brought_games g JOIN people p ON p.id = g.person_id
+     WHERE g.con_id = ? ORDER BY g.title_key, p.name_key`).bind(con.id).all<{ id: string; title: string; title_key: string; lendable: number; note: string; created_ms: number; person_id: string; name: string; nickname: string }>();
+  return json({ games: results.map(g => ({ id: g.id, title: g.title, key: g.title_key, lendable: !!g.lendable, note: g.note, personId: g.person_id, name: g.name, nickname: g.nickname, createdMs: g.created_ms })),
     interest: Object.fromEntries(hot.map(h => [h.title_key, h.n])), wishes });
 }
 

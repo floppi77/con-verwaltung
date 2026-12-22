@@ -2,7 +2,7 @@ import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { randomToken, sha256Hex } from '../../crypto';
 import { attempt, giveBack, checkLock, clearFails, clientIp } from '../../lock';
-import { type ConRow, type PersonRow, CLOSED_MSG, boardClosed, bump, logStmt, orgaOf, personOf, requireOrga } from '../../con';
+import { type ConRow, type PersonRow, CLOSED_MSG, boardClosed, bump, logStmt, needBoard, orgaOf, personOf, requireOrga } from '../../con';
 import { nameKey, nickname, pinDigits, pinHash, strongPin } from '../../rules';
 import { findByFull, fullNameIn, nameModeOf, newPersonName, resolveFull } from '../../names';import { touchAccount } from '../konten/aktiv';
 
@@ -64,6 +64,7 @@ export async function identifyCore(req: Request, env: Env, con: ConRow, b: Recor
     return { token: s.token, person: publicPerson(existing), created: false };
   }
 
+  needBoard(con);
   // Geschlossene Pinnwand: niemand trägt sich selbst neu ein oder übernimmt Einträge (Konto oder Orga)
   if ((!existing || !existing.pin_hash) && await boardClosed(env, con)) throw new ApiError(403, CLOSED_MSG, { closed: true });
   if (existing && !existing.pin_hash) {
@@ -157,6 +158,7 @@ export async function resolveName(req: Request, env: Env, con: ConRow) {
 /** Orga legt eine Person an (Helfer, Gäste ohne Anmeldung) – mit PIN, die sie der Person sagt. */
 export async function orgaCreatePerson(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
+  needBoard(con);
   const b = await readBody(req);
   const nickOnly = nameModeOf(con) === 'nick', full = nickOnly || nameModeOf(con) === 'frei' ? null : fullNameIn(b);
   if (full && await findByFull(env, con.id, full)) throw new ApiError(409, full.first + ' ' + full.last + ' gibt es auf dieser Pinnwand schon.');

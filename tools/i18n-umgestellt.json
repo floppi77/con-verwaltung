@@ -27,5 +27,6 @@
   "public/zwei-faktor.js",
   "public/sitzung.js",
   "public/raumskizze.js",
-  "public/verwaltung-druck.js"
+  "public/verwaltung-druck.js",
+  "public/verwaltung-spiele.js"
 ]

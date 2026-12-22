@@ -37,7 +37,7 @@ export const MODULE_INFO: ModuleInfo[] = [
   { id: 'meinplan', area: 'Pinnwand', ic: '🗓️', title: 'Mein Plan & Kalender', needs: ['pinnwand'],
     desc: '„Mein Plan“ auf der Pinnwand: eigene Partien, Warteliste, Essen und Programm auf einen Blick, auch offline, mit Kalender-Abo fürs Handy.' },
   { id: 'schnellauswahl', area: 'Pinnwand', ic: '⚡', title: 'Schnellauswahl', needs: ['pinnwand'],
-    desc: 'Knöpfe beim Tisch eröffnen für Kneipenquiz, Clocktower, Fillergames und eigene Spiele mit Standardwerten. Aus: Tische werden nur von Hand eingetragen.' },
+    desc: 'Knöpfe beim Tisch eröffnen für Kneipenquiz, Clocktower, Fillergames, Werwölfe und eigene Spiele mit Standardwerten. Aus: Tische werden nur von Hand eingetragen.' },
   { id: 'raeume', area: 'Pinnwand', ic: '🚪', title: 'Räume & Tische', needs: ['pinnwand'],
     desc: 'Raum- und Tischliste beim Tisch eröffnen, Raumübersicht auf der Pinnwand, Tischaufsteller mit QR-Code, Raumpläne und Raumskizzen. Aus: Tische haben nur Spiel, Zeit und Plätze – genug für einen Spieleabend in einem Raum.' },
   { id: 'anmeldung', area: 'Anmeldung', ic: '📝', title: 'Anmeldung', needs: [],

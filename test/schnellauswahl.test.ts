@@ -14,10 +14,11 @@ it('Schnellauswahl: Kneipenquiz, Clocktower, Fillergames an/aus, eigene Titel mi
     con: { name: 'Schnell', slug: 'schnell', firstDay: day(10), lastDay: day(12), startTime: '10:00', endTime: '18:00' } })).data.token;
   const T = { token: admin }, C = 'c/schnell/';
   await call('cons/status', { slug: 'schnell', status: 'active' }, T);
-  // Standard: alle drei eingebauten, Fillergames mit 1 Std. und 6 Plätzen
+  // Standard: alle vier eingebauten, Fillergames und Werwölfe mit Standardwerten
   const b0 = (await call(C + 'board')).data.con.quickPicks;
-  expect(b0.map((p: any) => p.title)).toEqual(['Kneipenquiz', 'Blood on the Clocktower', 'Fillergames']);
+  expect(b0.map((p: any) => p.title)).toEqual(['Kneipenquiz', 'Blood on the Clocktower', 'Fillergames', 'Werwölfe von Düsterwald']);
   expect(b0[2]).toMatchObject({ icon: '🃏', durationMin: 60, maxPlayers: 6, description: 'Kleine Spiele, während auf andere Mitspieler gewartet wird.' });
+  expect(b0[3]).toMatchObject({ label: 'Werwölfe', icon: '🐺', durationMin: 60, maxPlayers: 18, hostPlays: false });
   // nur Orga/Admin
   expect((await call(C + 'orga/schnellauswahl')).status).toBe(401);
   expect((await call(C + 'orga/schnellauswahl', { builtins: { quiz: false } })).status).toBe(401);
@@ -36,11 +37,19 @@ it('Schnellauswahl: Kneipenquiz, Clocktower, Fillergames an/aus, eigene Titel mi
     custom: [{ title: 'Turnier: Carcassonne', icon: '🏰', durationMin: 180, maxPlayers: 8, description: 'K.-o.-Runden', hostPlays: false }] }, O);
   expect(s.status).toBe(200);
   const b1 = (await call(C + 'board')).data.con.quickPicks;
-  expect(b1.map((p: any) => p.title)).toEqual(['Blood on the Clocktower', 'Fillergames', 'Turnier: Carcassonne']);
-  expect(b1[2]).toMatchObject({ icon: '🏰', durationMin: 180, maxPlayers: 8, description: 'K.-o.-Runden', hostPlays: false });
+  expect(b1.map((p: any) => p.title)).toEqual(['Blood on the Clocktower', 'Fillergames', 'Werwölfe von Düsterwald', 'Turnier: Carcassonne']);
+  expect(b1[3]).toMatchObject({ icon: '🏰', durationMin: 180, maxPlayers: 8, description: 'K.-o.-Runden', hostPlays: false });
+  // Werwölfe: einzeln ausschaltbar; ein eigener Eintrag mit demselben Titel ersetzt den eingebauten (kein doppelter Knopf)
+  const titles = async () => (await call(C + 'board')).data.con.quickPicks.map((p: any) => p.icon + p.title);
+  const carc = { title: 'Turnier: Carcassonne', icon: '🏰', durationMin: 180, maxPlayers: 8, description: 'K.-o.-Runden', hostPlays: false };
+  await call(C + 'orga/schnellauswahl', { builtins: { quiz: false, botc: false, filler: false, werwolf: false }, custom: [carc] }, O);
+  expect(await titles()).toEqual(['🏰Turnier: Carcassonne']);
+  await call(C + 'orga/schnellauswahl', { builtins: { quiz: false, botc: false, filler: false }, custom: [{ ...carc, title: 'Werwölfe von Düsterwald', icon: '🔥' }] }, O);
+  expect(await titles()).toEqual(['🔥Werwölfe von Düsterwald']);
+  await call(C + 'orga/schnellauswahl', { builtins: { quiz: false }, custom: [carc] }, O);
   // „Neue Con aus Vorlage“ übernimmt die Schnellauswahl
   await call('cons', { name: 'Schnell 2', slug: 'schnell-2', firstDay: day(40), lastDay: day(41), startTime: '10:00', endTime: '18:00', status: 'active', copyFrom: 'schnell' }, T);
-  expect((await call('c/schnell-2/board')).data.con.quickPicks.map((p: any) => p.title)).toEqual(['Blood on the Clocktower', 'Fillergames', 'Turnier: Carcassonne']);
+  expect((await call('c/schnell-2/board')).data.con.quickPicks.map((p: any) => p.title)).toEqual(['Blood on the Clocktower', 'Fillergames', 'Werwölfe von Düsterwald', 'Turnier: Carcassonne']);
 });
 
 it('Eigene Spiele der Schnellauswahl: bis 100 Plätze – auch beim Tisch eröffnen; normale Spiele bleiben bei 30', async () => {

@@ -3,7 +3,7 @@
 // Filter nach Person und Zeitraum erst ab vielen Einträgen; „neu“ = seit dem letzten Besuch (je Con im Browser gemerkt);
 // nach „Wiederherstellen“ ein Hinweis mit „Rückgängig“ (stellt den neuen Eintrag wieder her).
 import { ico } from './symbole.js';
-import { T, tf } from './verwaltung-i18n.js';
+import { T, tf, pluralT } from './verwaltung-i18n.js';
 const FILTER_FROM = 8;
 export function historieSection(k) {
   const { el, api, toast, help } = k;
@@ -84,7 +84,7 @@ export function historieSection(k) {
     const z = el('select', { 'aria-label': T('Zeitraum'), onchange: e => { span = e.target.value; k.render(); } },
       ...SPANS.map(([v, t]) => { const o = el('option', { value: v, text: t }); o.selected = v === span; return o; }));
     const n = list().length;
-    return el('div', { class: 'hist-filter' }, p, z, el('small', { class: 'help', text: n === st.entries.length ? tf('{*} Einträge', n) : tf('{*} von {*} Einträgen', n, st.entries.length) }));
+    return el('div', { class: 'hist-filter' }, p, z, el('small', { class: 'help', text: n === st.entries.length ? pluralT(n, 'Eintrag', 'Einträge') : tf('{*} von {*}', n, pluralT(st.entries.length, 'Eintrag', 'Einträgen')) }));
   }
   function render() {
     if (!st && !err) { load(); return el('p', { class: 'help', text: T('Lädt …') }); }

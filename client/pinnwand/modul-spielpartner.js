@@ -78,7 +78,7 @@ PinnwandModul.registrieren('spielpartner', ctx => {
 
   function tableRow(t){
     const r = el('div', 'sk-item'), info = el('div', 'grow');
-    const extras = [t.level ? tf('Schwierigkeit: {*}', T(t.level)) : '', t.erklaert ? T('Regeln werden erklärt') : ''].filter(Boolean).join(' · ');
+    const extras = [t.level ? tf('Schwierigkeit: {*}', T(t.level)) : '', t.erklaert ? T('Regeln werden erklärt') : t.erklaererFehlt ? T('Regelerklärer benötigt') : ''].filter(Boolean).join(' · ');
     const n = free(t), places = n === 1 ? T('1 Platz frei') : tf('{*} Plätze frei', n);
     info.append(noTr(el('b', null, t.spiel)), el('small', null, T(SHORT[t.tag] + ' ' + t.uhrzeit) + ' · ' + places), extras ? el('small', null, extras) : '');
     r.append(info, btn(T('Ansehen'), 'btn-sm', () => { $('seekmodal').close(); focusTable(t.id); }));

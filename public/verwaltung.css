@@ -237,6 +237,10 @@ fieldset.room-box legend{font-weight:700;padding:0 4px}
 .meal-plan-check input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--brand)}
 .is-off .meal-plan-check{color:var(--muted);font-weight:500}
 .meal-plan-time{grid-area:time;min-width:0}
+.meal-plan-time.is-span{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px 8px;align-items:center;color:var(--muted)}
+.meal-plan-time.is-span .help{grid-column:1/-1;overflow-wrap:anywhere}
+.span-times .meal-plan-row{grid-template-areas:"meal meal" "time time" "details details"}
+.span-times.self-cater .meal-plan-row{grid-template-areas:"meal meal" "time time" "mode mode" "details details"}
 .meal-plan-mode{grid-area:mode;min-width:0}
 .meal-plan-details{grid-area:details;display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:44px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;background:transparent;color:var(--muted);cursor:pointer;font:inherit;font-size:14px;text-align:left}
 .meal-plan-details:hover,.meal-plan-details[aria-expanded=true]{background:var(--surface-2);color:var(--text)}
@@ -252,8 +256,8 @@ fieldset.room-box legend{font-weight:700;padding:0 4px}
   .meal-plan-row{grid-template-columns:8.5rem 5.75rem minmax(0,1fr);grid-template-areas:"meal time details"}
   .self-cater .meal-plan-row{grid-template-columns:8.5rem 5.75rem minmax(14rem,1fr) minmax(0,1.05fr);grid-template-areas:"meal time mode details"}
   /* Zeitraum („12:00–13:30“) braucht ein breiteres Zeitfeld */
-  .span-times .meal-plan-row{grid-template-columns:8.5rem 8rem minmax(0,1fr)}
-  .span-times.self-cater .meal-plan-row{grid-template-columns:8.5rem 8rem minmax(12rem,1fr) minmax(0,1.05fr)}
+  .span-times .meal-plan-row{grid-template-columns:8.5rem 16rem minmax(0,1fr);grid-template-areas:"meal time details"}
+  .span-times.self-cater .meal-plan-row{grid-template-columns:8.5rem 16rem minmax(0,1fr);grid-template-areas:"meal time mode" ". details details"}
   .meal-plan-days .meal-plan-row.is-off{grid-template-columns:1fr;grid-template-areas:"meal"}
   .meal-plan-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
   .meal-plan-note{grid-column:1/-1}
