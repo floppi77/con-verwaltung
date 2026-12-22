@@ -415,6 +415,11 @@ window.createConBackend = function (slug, opts) {
       const p = Object.values(people).find(x => x.id === hostId);
       return post('runde/einladen', { tableId, personIds }, p ? { person: p.token } : {});
     },
+    /** Wer zu diesem Tisch schon eingeladen ist (Personen-IDs). */
+    async invitedTo(tableId, hostId) {
+      const p = Object.values(people).find(x => x.id === hostId);
+      return (await get('runde/einladungen?tisch=' + encodeURIComponent(tableId), p ? { person: p.token } : {})).personIds;
+    },
     async setNotifyPrefs(prefs) {
       let ok = null, err = null;
       for (const p of Object.values(people)) { try { ok = await post('push/einstellungen', prefs, { person: p.token, bearer: '' }); } catch (e) { err = err || e; } }

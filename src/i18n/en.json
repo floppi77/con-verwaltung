@@ -5670,5 +5670,12 @@
 "<b>„Regelerklärer benötigt“</b>: Wer die Regeln kennt, trägt sich auf der Karte ein, alle am Tisch bekommen Bescheid. Austragen: „Verwalten“ am Tisch. Einschalten: Verwaltung › Pinnwand › Spielräume & Tische.": "<b>“Rules explainer needed”</b>: anyone who knows the rules signs up on the card, everyone at the table is told. To remove them: “Manage” at the table. Switch it on under Management › Board › Game rooms & tables.",
 "Kneipenquiz, Clocktower, Fillergames, Werwölfe und eigene Spiele mit Standardwerten": "Pub quiz, Clocktower, filler games, Werewolves and own games with default values",
 "Knöpfe beim Tisch eröffnen für Kneipenquiz, Clocktower, Fillergames, Werwölfe und eigene Spiele mit Standardwerten. Aus: Tische werden nur von Hand eingetragen.": "Buttons when opening a table for pub quiz, Clocktower, filler games, Werewolves and own games with default values. Off: tables are entered by hand only.",
-"Kennst du die Regeln?": "Do you know the rules?"
+"Kennst du die Regeln?": "Do you know the rules?",
+"Alle auswählen": "Select all",
+"schon eingeladen": "already invited",
+"{*} Personen einladen": "Invite {1} people",
+"1 Person einladen": "Invite 1 person",
+"Einladen …": "Invite …",
+"Du lädst mehr Personen ein, als Plätze frei sind. Wer zuerst „Mitspielen“ tippt, bekommt den Platz.": "You are inviting more people than there are free places. Whoever taps “Join” first gets the place.",
+"Eingeladene bekommen eine Push-Nachricht und eine Nachricht von dir.": "Invited people get a push notification and a message from you."
 }

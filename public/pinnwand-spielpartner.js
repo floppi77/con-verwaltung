@@ -87,15 +87,19 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     r.append(info, btn(T('Ansehen'), 'btn-sm', () => { $('seekmodal').close(); focusTable(t.id); }));
     return r;
   }
-  function seekerRow(s, myIds){
-    const r = el('div', 'sk-item'), info = el('div', 'grow');
-    const name = s.nickname || s.name, plus = s.extra ? ' +' + s.extra : '';
+  /** Name, Zeit und Wünsche einer suchenden Person (Liste und Auswahl beim Einladen). */
+  function seekerInfo(s){
+    const info = el('div', 'grow'), name = s.nickname || s.name, plus = s.extra ? ' +' + s.extra : '';
     // Spielarten und Schwierigkeit sind Text der App, die eigene Spielart ist Eingabe der Person: einzeln setzen, damit nur Ersteres übersetzt wird
     const bits = el('small'), sep = () => { if (bits.childNodes.length) bits.append(' · '); };
     if (s.kinds.length || s.kindText) { bits.append(s.kinds.map(k => T(k)).join(', ')); if (s.kindText) { if (s.kinds.length) bits.append(', '); bits.append(el('span', null, s.kindText)); } }
     if (s.level) { sep(); bits.append(tf('Schwierigkeit: {*}', T(s.level))); }
     if (s.explain) { sep(); bits.append(T('möchte Regeln erklärt bekommen')); }
     info.append(noTr(el('b', null, name + plus)), el('small', null, span(s)), bits.childNodes.length ? bits : '');
+    return info;
+  }
+  function seekerRow(s, myIds){
+    const r = el('div', 'sk-item'), info = seekerInfo(s), name = s.nickname || s.name;
     const box = el('div', 'sk-btns');
     if (!myIds.has(s.personId)) {
       // Einladen: eigener offener Tisch mit Platz, der in ihre Zeit fällt
@@ -112,13 +116,41 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     r.append(info, box);
     return r;
   }
+  /** Eine Person einladen: kurze Rückfrage. */
   async function invite(t, list){
     const names = list.map(s => s.nickname || s.name).join(', ');
-    if (!(await confirmDialog(tf('Zu „{*}“ einladen?', t.spiel), tf('{*} bekommt eine Push-Nachricht und eine Nachricht von dir.', names), T('Einladen')))) return;
+    if (await confirmDialog(tf('Zu „{*}“ einladen?', t.spiel), tf('{*} bekommt eine Push-Nachricht und eine Nachricht von dir.', names), T('Einladen'))) await sendInvites(t, list);
+  }
+  /** Mehrere passen: auswählen, wer eingeladen wird. Anfangs ist niemand angekreuzt; schon Eingeladene stehen dabei, sind aber gesperrt. */
+  async function choose(t, list){
+    let done = [];
+    try { done = await backend.invitedTo(t.id, t.hostId); } catch { /* dann ohne Kennzeichen; doppelt eingeladen wird trotzdem niemand (Server) */ }
+    const people = list.filter((s, i) => list.findIndex(x => x.personId === s.personId) === i), rows = [], places = free(t);
+    const body = $('invite-body'), go = $('invite-go'), all = btn('', 'btn-ghost btn-sm', () => { const on = picked().length < rows.length; rows.forEach(r => { r.i.checked = on; }); sync(); });
+    const warn = el('p', 'help'); warn.setAttribute('role', 'status');
+    const picked = () => rows.filter(r => r.i.checked).map(r => r.s);
+    const sync = () => {
+      const p = picked(), n = p.length;
+      go.disabled = !n; go.textContent = n > 1 ? tf('{*} Personen einladen', n) : n ? T('1 Person einladen') : T('Einladen');
+      all.textContent = n && n === rows.length ? T('Auswahl aufheben') : T('Alle auswählen');
+      warn.textContent = p.reduce((a, s) => a + 1 + (s.extra || 0), 0) > places ? T('Du lädst mehr Personen ein, als Plätze frei sind. Wer zuerst „Mitspielen“ tippt, bekommt den Platz.') : '';
+    };
+    $('invite-sub').textContent = t.spiel + ' · ' + T(SHORT[t.tag] + ' ' + t.uhrzeit) + ' · ' + (places === 1 ? T('1 Platz frei') : tf('{*} Plätze frei', places));
+    const items = people.map(s => {
+      const off = done.includes(s.personId), l = el('label', 'sk-item sk-pick' + (off ? ' off' : '')), i = el('input'); i.type = 'checkbox'; i.disabled = off;
+      l.append(i, seekerInfo(s)); if (off) l.append(el('span', 'badge', T('schon eingeladen'))); else { rows.push({ i, s }); i.addEventListener('change', sync); }
+      return l;
+    });
+    body.replaceChildren(...(rows.length > 1 ? [all] : []), ...items, warn, el('p', 'help', T('Eingeladene bekommen eine Push-Nachricht und eine Nachricht von dir.')));
+    go.onclick = async () => { const p = picked(); if (!p.length) return; go.disabled = true; if (await sendInvites(t, p)) $('invitemodal').close(); else sync(); };
+    sync(); $('invitemodal').showModal(); body.scrollTop = 0;
+  }
+  async function sendInvites(t, list){
     try {
       const r = await backend.inviteSeekers(t.id, t.hostId, list.map(s => s.personId));
       toast(r.invited ? (r.invited === 1 ? T('1 Person eingeladen.') : tf('{*} Personen eingeladen.', r.invited)) : T('Schon eingeladen.'));
-    } catch (e) { toast(T(e.message), true); }
+      return true;
+    } catch (e) { toast(T(e.message), true); return false; }
   }
 
   function render$(){ const body = $('seek-body'); if (body) keepFocus(body, () => draw(body)); }
@@ -157,8 +189,8 @@ PinnwandModul.registrieren('spielpartner', ctx => {
   function cardHint(t){
     if (!t.own || free(t) < 1) return null;
     const list = fitting(t); if (!list.length) return null;
-    const box = el('div', 'sk-hint'), n = list.length;
-    box.append(el('span', null, n === 1 ? T('1 Person sucht eine Runde zu dieser Zeit') : tf('{*} suchen eine Runde zu dieser Zeit', n)), btn(T('Einladen'), 'btn-soft btn-sm', () => invite(t, list)));
+    const box = el('div', 'sk-hint'), n = new Set(list.map(s => s.personId)).size;
+    box.append(el('span', null, n === 1 ? T('1 Person sucht eine Runde zu dieser Zeit') : tf('{*} suchen eine Runde zu dieser Zeit', n)), btn(n === 1 ? T('Einladen') : T('Einladen …'), 'btn-soft btn-sm', () => (n === 1 ? invite(t, list) : choose(t, list))));
     return box;
   }
   /** „Erste Con?“ – solange man noch nirgends sitzt und keine Runde sucht (wegklickbar). */

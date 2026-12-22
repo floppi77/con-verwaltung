@@ -19,7 +19,7 @@ import { dmInbox, dmRead, sendDm } from './module/pinnwand/dm';
 import { chatUnread, getChat, postChat } from './module/chat/chat';
 import { subscribe, testPush, unsubscribe } from './module/pinnwand/push';
 import { getNotifyPrefs, setNotifyPrefs } from './module/pinnwand/benachrichtigungen';
-import { endSeek, inviteSeekers, saveSeek } from './module/spielpartner/runde';
+import { endSeek, inviteSeekers, invitedTo, saveSeek } from './module/spielpartner/runde';
 import { historyList, historyRestore } from './module/protokoll/protokoll';
 import { deletePlan, getSketch, planImage, savePositions, saveSketch, uploadPlan } from './module/pinnwand/raumplan';
 import { confirmReset, requestReset, setEmail } from './mail';
@@ -113,6 +113,7 @@ const plain: Record<string, H> = {
   'POST runde': saveSeek,
   'POST runde/ende': endSeek,
   'POST runde/einladen': inviteSeekers,
+  'GET runde/einladungen': invitedTo,
   'GET orga/historie': historyList,
   'POST orga/historie/wiederherstellen': historyRestore,
   'POST me/email': setEmail,

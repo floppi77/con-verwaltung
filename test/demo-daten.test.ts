@@ -47,7 +47,12 @@ it('Demo zurücksetzen: Tische mit Schwierigkeit und Regelerklärung, Suchende, 
   expect(await n("SELECT COUNT(*) AS n FROM registrants WHERE con_id = ? AND meal_answers != '{}'", con.id)).toBeGreaterThan(5);
   expect(await n('SELECT COUNT(*) AS n FROM meal_entries e JOIN meal_polls m ON m.id = e.poll_id WHERE m.con_id = ? AND m.signup = 0', con.id)).toBeGreaterThan(2);
   // Nachrichten
-  expect(await n('SELECT COUNT(*) AS n FROM table_messages t JOIN game_tables g ON g.id = t.table_id WHERE g.con_id = ?', con.id)).toBe(7);
+  expect(await n('SELECT COUNT(*) AS n FROM table_messages t JOIN game_tables g ON g.id = t.table_id WHERE g.con_id = ?', con.id)).toBeGreaterThan(20);
+  // … auch an kommenden Tischen, an denen noch jemand zum Erklären gesucht wird; niemand schreibt an einem Tisch, an dem er nicht sitzt oder den er nicht eröffnet hat
+  expect(await n('SELECT COUNT(DISTINCT g.id) AS n FROM table_messages t JOIN game_tables g ON g.id = t.table_id WHERE g.con_id = ? AND g.start_ms > ?', con.id, Date.now() + 864e5 / 2)).toBeGreaterThan(3);
+  expect(await n('SELECT COUNT(DISTINCT g.id) AS n FROM table_messages t JOIN game_tables g ON g.id = t.table_id WHERE g.con_id = ? AND g.explain_need = 1 AND g.explainer_id IS NULL', con.id)).toBeGreaterThan(1);
+  expect(await n('SELECT COUNT(*) AS n FROM table_messages t JOIN game_tables g ON g.id = t.table_id WHERE g.con_id = ? AND t.person_id != g.host_id AND NOT EXISTS (SELECT 1 FROM seats s WHERE s.table_id = g.id AND s.person_id = t.person_id)', con.id)).toBe(0);
+  expect(await n('SELECT COUNT(*) AS n FROM table_messages WHERE created_ms > ?', Date.now())).toBe(0);
   expect(await n('SELECT COUNT(*) AS n FROM direct_messages WHERE con_id = ?', con.id)).toBeGreaterThan(2);
   expect(await n('SELECT COUNT(*) AS n FROM market_messages')).toBe(3);
   // Kennzahlen: zwei frühere Cons und die laufende Demo-Con selbst
@@ -67,6 +72,18 @@ it('Demo zurücksetzen: Tische mit Schwierigkeit und Regelerklärung, Suchende, 
     const now = await readState(env as any, con.id, u.kind);
     for (const k of Object.keys(u.after)) expect(now[k]).toEqual(u.after[k]);
   }
+});
+
+it('Demo zurücksetzen bei offener Pinnwand: Raumpläne bleiben unter ihrer Adresse erreichbar, der Stand steigt', async () => {
+  const stand = async () => ({ rev: await n("SELECT rev AS n FROM cons WHERE slug = 'demo'"), plans: (await DB().prepare("SELECT p.room_id AS id FROM room_plans p JOIN cons c ON c.id = p.con_id WHERE c.slug = 'demo' ORDER BY p.room_id").all()).results.map((r: any) => r.id),
+    spots: (await DB().prepare("SELECT s.id FROM table_spots s JOIN cons c ON c.id = s.con_id WHERE c.slug = 'demo' ORDER BY s.id").all()).results.map((r: any) => r.id) });
+  await demoReset(env as any, Date.now() - 60e3);
+  const alt = await stand();
+  await demoReset(env as any);
+  const neu = await stand();
+  expect(alt.plans).toHaveLength(2);
+  expect([neu.plans, neu.spots]).toEqual([alt.plans, alt.spots]);
+  expect(neu.rev).toBeGreaterThan(alt.rev);
 });
 
 it('Demo nach einem Update: alter Stand der Demo-Daten → der nächste Zeitplan-Lauf setzt sie sofort neu auf', async () => {

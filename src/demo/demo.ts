@@ -80,6 +80,7 @@ export async function demoReset(env: Env, now = Date.now()) {
   const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all<{ name: string }>();
   const wipe = results.map(r => r.name).filter(n => !KEEP.has(n) && !/^(sqlite_|_cf_|d1_)/i.test(n) && /^[a-z0-9_]+$/.test(n));
   const day = new Date(now).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const before = (await env.DB.prepare('SELECT id FROM cons').all<{ id: string }>()).results.map(c => c.id);
   await env.DB.batch([
     env.DB.prepare('PRAGMA defer_foreign_keys = on'),
     ...wipe.map(t => env.DB.prepare(`DELETE FROM ${t}`)),
@@ -96,6 +97,10 @@ export async function demoReset(env: Env, now = Date.now()) {
   if (con) await captureStats(env, con, undefined, true).catch(e => console.error('Demo-Kennzahlen', e));
   // … und Muster-Rechnungen, damit Verwaltung › Rechnungen und „Daten fürs Finanzamt“ etwas zeigen
   if (con) await demoInvoices(env, con).catch(e => console.error('Demo-Rechnungen', e));
+  // Wer die Pinnwand gerade offen hat, hängt noch an der alten Con: Live-Verbindung trennen, dann holt sich die Seite die frischen Daten
+  for (const c of before) {
+    try { await (env.HUB.get(env.HUB.idFromName(c)) as unknown as { reauth(): Promise<number> }).reauth(); } catch (e) { console.error('Demo-Live', e); }
+  }
   return { day };
 }
 async function seededInfo(env: Env): Promise<{ at: number; day: string; v?: string } | null> {

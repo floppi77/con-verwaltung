@@ -73,6 +73,16 @@ export async function endSeek(req: Request, env: Env, con: ConRow) {
   return json({ ok: true });
 }
 
+/** GET runde/einladungen?tisch=<id>: wer zu diesem Tisch schon eingeladen ist (nur wer ihn eröffnet hat oder die Orga). */
+export async function invitedTo(req: Request, env: Env, con: ConRow) {
+  const t = await env.DB.prepare('SELECT id, host_id FROM game_tables WHERE id = ? AND con_id = ?').bind(new URL(req.url).searchParams.get('tisch') || '', con.id).first<{ id: string; host_id: string }>();
+  if (!t) fail(404, 'Diesen Tisch gibt es nicht (mehr), oder er ist geschlossen.');
+  const o = await orgaOf(req, env, con), p = await personOf(req, env, con, false);
+  if (!o.orga && p?.id !== t!.host_id) fail(403, 'Einladen kann nur, wer den Tisch eröffnet hat (oder die Orga).');
+  const { results } = await env.DB.prepare('SELECT person_id FROM runde_einladung WHERE table_id = ?').bind(t!.id).all<{ person_id: string }>();
+  return json({ personIds: results.map(r => r.person_id) });
+}
+
 /** Einladen: nur wer den Tisch eröffnet hat oder die Orga; nur Suchende, deren Zeit zur Partie passt und die dort noch nicht sitzen. */
 export async function inviteSeekers(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req), now = Date.now();

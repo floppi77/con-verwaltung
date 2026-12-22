@@ -448,6 +448,10 @@
     .sk-item .grow{flex:1;min-width:0}
     .sk-item b{display:block}
     .sk-item small{display:block;color:var(--muted);font-size:13px}
+    label.sk-pick{cursor:pointer;min-height:52px}
+    label.sk-pick input{width:22px;height:22px;flex:none;accent-color:var(--brand)}
+    label.sk-pick.off{cursor:default}
+    label.sk-pick.off b{color:var(--muted)}
     .sk-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
     .sk-sub{margin:0 0 14px;padding-left:14px;border-left:3px solid var(--border)}
     .sk-sub .sk-sub-h{display:block;color:var(--muted);font-size:13px;padding-top:8px}
@@ -1246,6 +1250,12 @@
 <dialog id="seekmodal" class="full" aria-labelledby="seek-h">
   <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="seek-h">Spielpartner finden</h2><p class="sub">Sag, wann du Zeit hast – die Pinnwand zeigt passende Tische.</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b" id="seek-body"></div>
+</dialog>
+
+<dialog id="invitemodal" aria-labelledby="invite-h">
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="invite-h">Wen einladen?</h2><p class="sub" id="invite-sub" translate="no"></p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-b" id="invite-body"></div>
+  <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="button" class="btn btn-primary" id="invite-go" translate="no">Einladen</button></div>
 </dialog>
 
 <dialog id="spotmodal" aria-labelledby="spot-h">

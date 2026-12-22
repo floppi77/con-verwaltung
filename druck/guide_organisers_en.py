@@ -211,7 +211,7 @@ def build():
         '<b>Checking games and flea market:</b> under <b>Board › Games &amp; flea market</b> search, change or remove entries right in Management.',
         'With a table list, <b>“Rooms”</b> shows which table in each room is free when; every table has its own view, '
         'also as a <b>table tent</b> with a QR code (Management › Notice &amp; organiser notes). Advanced: <b>room plans</b> – a picture or a self-drawn room sketch per room with the tables on it (Game rooms &amp; tables, tap a room). '
-        'Under <b>“Find a game”</b> people say when they are free; the board shows matching tables, and table hosts invite people who are looking.',
+        'Under <b>“Find a game”</b> people say when they are free; the board shows matching tables, and table hosts choose which of the people looking to invite.',
     ])
     # ---------- Images ----------
     y = heading(y, 'Images: logo and favicon', 22 * mm)

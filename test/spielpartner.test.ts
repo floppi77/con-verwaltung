@@ -59,11 +59,17 @@ it('Spielpartner: Eintrag, Sichtbarkeit, Einladen (einmal, nur Gastgeber), Mitsp
 
   // Einladen: nur Gastgeberin oder Orga, je Person und Tisch einmal, mit Direktnachricht
   expect((await call(C + 'runde/einladen', { tableId: tid, personIds: [await pid('Anna')] }, { person: carl })).status).toBe(403);
+  // Wer schon eingeladen ist, sehen nur Gastgeberin und Orga (Auswahl beim Einladen)
+  const eingeladen = (h: Record<string, string>) => call(C + 'runde/einladungen?tisch=' + tid, undefined, h);
+  expect((await eingeladen({ person: carl })).status).toBe(403);
+  expect((await eingeladen({ person: bea })).data.personIds).toEqual([]);
   r = await call(C + 'runde/einladen', { tableId: tid, personIds: [await pid('Anna'), await pid('Carl')] }, { person: bea });
   expect(r.data.invited).toBe(1); // Carl sucht nicht
   expect((await call(C + 'runde/einladen', { tableId: tid, personIds: [await pid('Anna')] }, { person: bea })).data.invited).toBe(0);
   const dm = await DB().prepare('SELECT topic, text FROM direct_messages WHERE to_id = ?').bind(await pid('Anna')).first();
   expect(dm.topic).toBe('Einladung: Spirit Island');
+  expect((await eingeladen({ person: bea })).data.personIds).toEqual([await pid('Anna')]);
+  expect((await eingeladen(T)).data.personIds).toEqual([await pid('Anna')]);
   expect(dm.text).toMatch(/noch 3 Plätze frei/);
 
   // Anna spielt mit → sucht nicht mehr

@@ -5,6 +5,8 @@
   let roDay = '', roMin = 0, roSpot = '';
   // Raumplan (für Fortgeschrittene): Plan oder Kacheln – gemerkt auf diesem Gerät
   let roView = ls.get(KP + 'roView') === 'tiles' ? 'tiles' : 'plan';
+  // Pläne, deren Bild nicht lädt (Plan inzwischen ersetzt oder entfernt, Seite schon lange offen): dann stehen die Tische als Kacheln da statt auf leerem Grund
+  const planBad = new Set(), planKey = p => p.id + '.' + p.planRev;
   const roDate = k => (CON_DAYS.find(d => d.key === k) || {}).date || localDate();
   const clockOf = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const roMs = () => berlinMs(roDate(roDay), clockOf(roMin));
@@ -27,7 +29,7 @@
       const today = dayKeys.includes(todayKey) ? todayKey : '';
       roDay = today || (dayKeys.includes(active) ? active : dayKeys[0]); roMin = today ? nowSlot() : 14 * 60;
     }
-    renderRooms(); $('roomsmodal').showModal(); $('ro-body').scrollTop = 0;
+    planBad.clear(); renderRooms(); $('roomsmodal').showModal(); $('ro-body').scrollTop = 0;
   }
   $('f-rooms').addEventListener('click', openRooms);
   function stepRooms(d){ roMin = Math.max(0, Math.min(23 * 60 + 30, roMin + d)); renderRooms(); }
@@ -91,7 +93,7 @@
       return tile;
     };
     // Raumplan: Bild des Raums, darauf die platzierten Tische als Punkte in den Farben der Kacheln
-    const planOf = room => FIELDS.roomPlan === true && roomsOn && room ? ROOM_LIST.find(r => r.name === room && r.id && r.planRev) : null;
+    const planOf = room => FIELDS.roomPlan === true && roomsOn && room ? ROOM_LIST.find(r => r.name === room && r.id && r.planRev && !planBad.has(planKey(r))) : null;
     const anyPlan = groups.some(([room, spots]) => spots.length && planOf(room));
     if (anyPlan) {
       const seg = eln('div', 'segbtn small ro-view'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', T('Ansicht'));
@@ -113,6 +115,7 @@
       if (p && placed.length) {
         const box = eln('div', 'ro-plan'); box.style.aspectRatio = p.planW + ' / ' + p.planH;
         const img = eln('img'); img.src = '/api/c/' + SLUG + '/raumplan/' + p.id + '?v=' + p.planRev; img.alt = tf('Raumplan {*}', room); img.loading = 'lazy'; img.decoding = 'async';
+        img.addEventListener('error', () => { planBad.add(planKey(p)); call('getEventInfo').then(applyEventInfo).catch(() => {}).then(() => { if ($('roomsmodal').open) renderRooms(); }); });
         box.append(img);
         for (const s of placed) {
           const t = tileOf(s), kind = t.className.replace('ro-tile ', ''), pin = eln('button', 'ro-pin ' + kind); pin.type = 'button';

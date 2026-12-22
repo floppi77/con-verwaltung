@@ -210,7 +210,7 @@ def build():
         '<b>Spiele und Flohmarkt prüfen:</b> unter <b>Pinnwand › Spiele &amp; Flohmarkt</b> Einträge durchsuchen, ändern oder entfernen, direkt in der Verwaltung.',
         'Mit Tischliste zeigt <b>„Räume“</b> je Raum, welcher Tisch wann frei ist; jeder Tisch hat eine eigene Ansicht, '
         'auch als <b>Tischaufsteller</b> mit QR-Code (Verwaltung › Aushang &amp; Orga-Hinweise). Für Fortgeschrittene: <b>Raumpläne</b> – ein Bild oder eine selbst gezeichnete Raumskizze je Raum, darauf die Tische (Spielräume &amp; Tische, Raum antippen). '
-        'Unter <b>„Runde suchen“</b> sagt man, wann man Zeit hat; die Pinnwand zeigt passende Tische, und wer einen Tisch eröffnet hat, lädt Suchende ein.',
+        'Unter <b>„Runde suchen“</b> sagt man, wann man Zeit hat; die Pinnwand zeigt passende Tische, und wer einen Tisch eröffnet hat, wählt aus, welche Suchenden eingeladen werden.',
     ])
     # ---------- Bilder ----------
     y = heading(y, 'Bilder: Logo und Favicon', 22 * mm)
