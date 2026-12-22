@@ -129,8 +129,8 @@ def build():
     y -= 2 * mm
     y = box(y, 'Kosten und Lizenz',
             'Der kostenlose Tarif von Cloudflare reicht für eine Con mit einigen hundert Teilnehmern (100.000 Aufrufe pro Tag). '
-            'Die Con-Verwaltung steht unter der Lizenz <b>PolyForm Noncommercial 1.0.0</b>: Nutzung für private, Vereins- und '
-            'Hobby-Cons ist frei; kommerzielle Nutzung ist nicht erlaubt. <b>Kommerzielle Lizenzen sind auf Anfrage verfügbar</b> (per E-Mail: con@jpfa.eu).')
+            '<b>PolyForm Noncommercial 1.0.0</b> erlaubt nichtkommerzielle Nutzung kostenlos. Auch Vereine brauchen für gewinnorientierte Cons '
+            'eine <b>kommerzielle Lizenz</b>, sofern PolyForm ihre Nutzung nicht ausdrücklich erlaubt. Kontakt: con@jpfa.eu.')
 
     # ---------- Schritte ----------
     y = heading(y, 'Schritt für Schritt')

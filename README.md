@@ -2,7 +2,7 @@
 
 [English](#english) · [Anleitung für Veranstalter (PDF)](docs/Anleitung-Veranstalter.pdf) · [Anleitung für Admins (PDF)](docs/Anleitung-Admins.pdf)
 
-Für nichtkommerzielle Cons kostenlos. **Für kommerzielle Nutzung ist eine [eigene Lizenz](#kommerzielle-lizenz) erforderlich.**
+Nichtkommerzielle Nutzung ist kostenlos. **Auch Vereine können für gewinnorientierte Cons eine [kommerzielle Lizenz](#kommerzielle-lizenz) benötigen.**
 
 Organisiere deine Brettspiel-Con von der Anmeldung bis zur Abrechnung. Auf der Live-Pinnwand finden Gäste freie Plätze, eröffnen Spieltische und planen ihre Partien. Die Oberfläche gibt es auf Deutsch und Englisch.
 
@@ -38,7 +38,11 @@ Du brauchst ein [GitHub-Konto](https://github.com/signup) und ein [Cloudflare-Ko
 
 ### Kommerzielle Lizenz
 
-Für private, Vereins-, Hobby- und gemeinnützige Cons ist die Nutzung unter [PolyForm Noncommercial 1.0.0](LICENSE.md) kostenlos. Für kommerzielle Nutzung ist eine eigene Lizenz erforderlich: [con@jpfa.eu](mailto:con@jpfa.eu).
+[PolyForm Noncommercial 1.0.0](LICENSE.md) erlaubt die kostenlose Nutzung für nichtkommerzielle Zwecke. **Die Rechtsform „Verein“ allein reicht dafür nicht aus.** Ein Teilnahmebeitrag zur Deckung von Raum- und Verpflegungskosten macht eine Con nicht automatisch kommerziell.
+
+Wer eine Con mit Gewinnabsicht veranstaltet, braucht dafür grundsätzlich eine **kommerzielle Lizenz** – auch als Verein. Für bestimmte Organisationen, darunter „charitable organizations“, erlaubt [PolyForm die Nutzung ausdrücklich](LICENSE.md#noncommercial-organizations), unabhängig von der Finanzierung. Diese Erlaubnis bleibt unberührt.
+
+Lizenzanfragen und Fragen zur Einordnung: [con@jpfa.eu](mailto:con@jpfa.eu).
 
 ---
 
@@ -46,7 +50,7 @@ Für private, Vereins-, Hobby- und gemeinnützige Cons ist die Nutzung unter [Po
 
 [Deutsch](#con-verwaltung) · [Guide for organisers (PDF)](docs/Guide-Organisers.pdf) · [Guide for admins (PDF)](docs/Guide-Admins.pdf)
 
-Free for non-commercial conventions. **Commercial use requires a [separate licence](#commercial-licence).**
+Free for non-commercial use. **Clubs running a convention for profit may also need a [commercial licence](#commercial-licence).**
 
 Run your board game convention from registration to final accounts. Guests can find open seats, host games and plan their day on a live board. The interface is available in English and German.
 
@@ -78,10 +82,16 @@ You need a [GitHub account](https://github.com/signup) and a [Cloudflare account
 2. Open the URL Cloudflare gives you, create your admin account and follow the setup wizard.
 3. Before opening registration, check email delivery, your [privacy notice](docs/Privacy-Template.md) and your [legal notice](docs/Legal-Notice-Template.md). The templates are not legal advice.
 
-Further reading in German: [Updates](docs/Update.md) · [Changelog](CHANGELOG.md) · [Demo mode](docs/Demo.md) · [Development](docs/Entwicklung.md) · [Contributing and reporting issues](CONTRIBUTING.md)
+[Contributing and reporting issues](CONTRIBUTING.md#english) · [Reporting a vulnerability privately](SECURITY.md#english)
+
+Further reading in German: [Updates](docs/Update.md) · [Changelog](CHANGELOG.md) · [Demo mode](docs/Demo.md) · [Development](docs/Entwicklung.md)
 
 ### Commercial licence
 
-Private, club, hobby and non-profit use is free under [PolyForm Noncommercial 1.0.0](LICENSE.md). Commercial use requires a separate licence. Contact [con@jpfa.eu](mailto:con@jpfa.eu).
+[PolyForm Noncommercial 1.0.0](LICENSE.md) allows free use for non-commercial purposes. **Being a club or association does not automatically qualify.** Charging a fee to cover venue and meal costs does not by itself make a convention commercial.
+
+Running a convention for profit generally requires a **commercial licence**, even for a club. [PolyForm expressly permits use by certain organisations](LICENSE.md#noncommercial-organizations), including charitable organisations, regardless of how they are funded. That permission still applies.
+
+To request a licence or ask whether you need one, contact [con@jpfa.eu](mailto:con@jpfa.eu).
 
 © 2026 Joachim Pfaffl
