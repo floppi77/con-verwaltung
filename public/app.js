@@ -390,7 +390,7 @@ function renderSettings(main, id) {
       demoAdmin ? null : el('a', { class: 'btn btn-ghost btn-sm', href: '#/einrichtung', text: '🧭 Einrichtungsassistent', onclick: () => startWizard() })),
     el('nav', { class: 'set-nav', 'aria-label': 'Einstellungen' }, top.map(link),
       el('a', { href: '#/einstellungen/system', 'aria-current': inSystem ? 'location' : null }, el('span', { 'aria-hidden': 'true', text: '⚙️' }), 'System')),
-    inSystem ? el('nav', { class: 'set-nav set-system', 'aria-label': 'System' }, system.map(link)) : null,
+    ...(inSystem ? [el('nav', { class: 'set-nav set-system', 'aria-label': 'System' }, system.map(link))] : []), // kein null: replaceChildren zeigt es als Text „null“
     el('div', { class: 'set-body' }, el('h3', { text: cur.title }), help(cur.sub), cur.render()));
 }
 

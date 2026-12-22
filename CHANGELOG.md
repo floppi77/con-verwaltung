@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.77.3 – Dezember 2026
+
+- **Einstellungen der Con-Verwaltung:** Über den Überschriften der Bereiche (z. B. „Daten fürs Finanzamt“) steht nicht mehr „null“. Der Bereich „System“ war nicht betroffen.
+
 ## 0.77.2 – Dezember 2026
 
 - **Demo:** Auch echte Admins können den Datenbank-Turbo im Demomodus nicht einschalten. Einen bereits laufenden Turbo können sie weiterhin ausschalten. Auf normalen Instanzen ändert sich nichts.
