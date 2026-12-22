@@ -20,7 +20,7 @@ const EN: Record<string, string> = {
   Status: 'Status', Bezahlt: 'Paid', 'Helfer, ohne Kosten': 'Helper, free of charge', Betrag: 'Amount', 'Orga-Bemerkung geändert': 'Organiser note changed', 'Zurückgezahlt': 'Refunded', Betreff: 'Subject', Quelle: 'Source', Tagesgrenze: 'Daily limit',
   // Anmeldung
   'Mail an': 'Email to', 'Datenauskunft (Art. 15 DSGVO) geschickt': 'Data disclosure (Art. 15 GDPR) sent', 'Pinnwand-Zugang geschickt': 'Board access sent', 'Pinnwand-Zugang zurückgesetzt': 'Board access reset',
-  'Zimmer zugewiesen': 'room assigned', 'Pinnwand verknüpft': 'board linked', 'Angaben geändert': 'details changed', 'Essen geändert': 'meals changed', 'Buchung geändert': 'booking changed',
+  'Zimmer zugewiesen': 'room assigned', 'Pinnwand verknüpft': 'board linked', 'Angaben geändert': 'details changed', 'Essen geändert': 'meals changed', 'Helfer geändert': 'helper changed', 'Buchung geändert': 'booking changed',
   'Zimmer zugeordnet (Zimmerplan)': 'Rooms assigned (room plan)', 'Zimmer gelöscht': 'Room deleted', 'Zimmerart gelöscht': 'Room type deleted', 'Zimmer geändert': 'Room changed', 'Zimmerart geändert': 'Room type changed',
   'Zimmer angelegt': 'Room created', 'Zimmerart angelegt': 'Room type created', 'Pinnwand-Zugänge an alle Bezahlten geschickt': 'Board access sent to everyone who has paid',
   // Einladungen, Rundmail, Textbausteine

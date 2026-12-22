@@ -220,7 +220,7 @@ def build():
         '<b>„Anmeldung ist offen“</b> einschalten und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verteilen (bei „Nur mit Einladung“: Einladungen verschicken). '
         'Darunter zeigt <b>„Stand“</b>, was Teilnehmende gerade sehen – offen bis …, öffnet am …, nur mit Einladung oder „noch Entwurf“.',
         '<b>Einladungen</b> (Teilnehmende): an frühere Teilnehmende (nur mit deren Einwilligung; wählbar: letzte Con, alle früheren Cons oder eine bestimmte) oder von Hand an einzelne Adressen (auch aus einer <b>Excel- oder CSV-Datei</b>, Vorlage unter „Welches Format?“; <b>„Mailvorschau ansehen“</b> zeigt die Mail) – '
-        'mit dem Haken <b>„Helfer, ohne Kosten“</b>, wenn jemand nichts zahlen soll. Vor dem Versand zeigt eine <b>Prüfseite</b>, was die Anmeldung abfragt '
+        'mit dem Haken <b>„Helfer, ohne Kosten“</b>, wenn jemand nichts zahlen soll (Begleitpersonen zahlen normal). Vor dem Versand zeigt eine <b>Prüfseite</b>, was die Anmeldung abfragt '
         '(mit „ändern“) und was noch fehlt; erst dort „Jetzt verschicken“.',
     ])
     y = sub(y, 'Anmeldungen bearbeiten – in drei Schritten', 40 * mm)
@@ -235,7 +235,7 @@ def build():
              'Ist das Geld da: bei der Anmeldung <b>„Bezahlt“</b> einschalten. Dann geht automatisch die <b>Zahlungsbestätigung mit dem '
              'Pinnwand-Zugang</b> raus (Benutzername + Link zum Passwort-Festlegen).')
     y = bullets(y, [
-        '<b>Helfer, ohne Kosten</b>: Haken bei der Anmeldung – Betrag 0 €, Zugang ohne Zahlung.',
+        '<b>Helfer, ohne Kosten</b>: Schalter je Person in der Anmeldung – sie zahlt nichts, die übrigen zahlen normal. Der Zugang geht an alle zusammen, sobald nichts mehr offen ist.',
         '<b>Stornoregel</b> (Anmeldung › „Kostenlos stornieren bis“, dazu „Danach gilt“): steht auf der Anmeldeseite, in Zusage, Zahlungsbestätigung und beim Stornieren. '
         'Storniert jemand nach dem Bezahlen, zeigt die Anmeldung <b>„Rückzahlung fällig“</b> (vor der Frist) bzw. „nach der Frist“; überweisen musst du selbst, dann '
         '<b>„Zurückgezahlt“</b> anhaken (auch Teilbetrag). Filter <b>„Rückzahlung offen“</b>.',

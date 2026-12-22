@@ -118,8 +118,8 @@ async function doRegistrations(env: Env, con: ConRow) {
     env.DB.prepare("DELETE FROM cook_entries WHERE con_id = ? AND who LIKE 'r:%'").bind(con.id), // Koch-/Bestellangaben aus der Anmeldung
     env.DB.prepare('DELETE FROM registrants WHERE con_id = ? AND sort > 0').bind(con.id),
     env.DB.prepare(`UPDATE registrants SET nickname = '', email = NULL, days = '[]', lodging_type_id = NULL, lodging_id = NULL, meals = 0, diet = 'normal',
-      allergies = '', roommate_wish = '', person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}', tariff_id = '', username_wish = '' WHERE con_id = ?`).bind(con.id),
-    env.DB.prepare(`UPDATE registrations SET token_hash = 'geloescht:' || id, mail_token_hash = NULL, note = '', orga_note = '', billing = '', amount = 0, amount_override = NULL, paid_ms = NULL, paid_amount = NULL,
+      allergies = '', roommate_wish = '', person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}', tariff_id = '', username_wish = '', helper = 0 WHERE con_id = ?`).bind(con.id),
+    env.DB.prepare(`UPDATE registrations SET token_hash = 'geloescht:' || id, mail_token_hash = NULL, note = '', orga_note = '', billing = '', amount = 0, waived = 0, amount_override = NULL, paid_ms = NULL, paid_amount = NULL,
       access_sent_ms = 2, status = 'purged' WHERE con_id = ?`).bind(con.id), // nur noch Quelle für Einladungen: zählt nirgends als angemeldet
     env.DB.prepare('UPDATE registrations SET booking_details = NULL WHERE con_id = ?').bind(con.id), // Zahlungsart und Beleg (eigene Anweisung: der Zahlungsverlauf hält oben noch den alten Stand fest)
     env.DB.prepare('UPDATE reg_settings SET data = ?, updated_ms = ? WHERE con_id = ?').bind(JSON.stringify({ ...s, enabled: false, purgedMs: Date.now() }), Date.now(), con.id),

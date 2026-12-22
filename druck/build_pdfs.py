@@ -465,7 +465,7 @@ def build_orga(logo, con, url, slug, orga_url):
         ('Mitspielen vor Con-Beginn', 'Geht erst ab Beginn, wenn „Mitspielen nur während der Con“ an ist (Pinnwand › Spielräume &amp; Tische) (Karten zeigen „Anmeldung ab …“). '
                                       'Die Orga kann immer eintragen.'),
         ('Ankunft', 'Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › Teilnehmerliste.'),
-        ('Helfer (kostenlos)', 'Anmeldungen › <b>„Helfer, ohne Kosten“</b> anhaken – oder gleich so einladen (Einladungen › Von Hand).'),
+        ('Helfer (kostenlos)', 'Anmeldungen › <b>„Helfer, ohne Kosten“</b> je Person anhaken – oder gleich so einladen (Einladungen › Von Hand).'),
         ('Essen und Allergien', 'Teilnehmende › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber alle <b>Allergien</b> mit Namen – zum Drucken. '
                                 'Selbstversorger: Teilnehmende › <b>Kochen &amp; Einkaufen</b> – Rezept „Aus der Rezeptsammlung“ wählen, die App rechnet es auf die Mitessenden hoch; Kochplan mit Allergenen und Zubereitung drucken.'),
     ])

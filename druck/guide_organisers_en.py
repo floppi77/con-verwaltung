@@ -194,7 +194,7 @@ def build():
         'the list.',
         '<b>Names:</b> Everyone enters first and last names; the board shows “Anna Al.” (if two match “Anna Alb.”), nickname '
         'optionally in brackets. Or under <b>People &amp; PINs</b> “nicknames only” – then the nickname is the name.',
-        'Tick <b>Helper, free of charge</b> (also when inviting); tick off <b>arrival</b>.',
+        'Tick <b>Helper, free of charge</b> per person (also when inviting); tick off <b>arrival</b>.',
         '<b>Invoices</b> (if the admin has switched the module on): under <b>Registration › Invoices</b> enter the issuer (club/company, tax number, bank account) and the tax type, check the draft with “Preview invoice (PDF)”, then select <b>“Create invoice”</b> – view it, print it or email it with the PDF, optionally automatically on confirmation or payment. For an advance invoice, record the total received so far on the registration first. The final invoice deducts the advance.',
         '<b>Rooms:</b> Overnight guests state their gender and optionally whether they smoke – this is about protecting non-smokers, clothes smell in the room too (you offer “diverse” under '
         '<b>Overnight stay &amp; rooms</b>; if you never put strangers together, an admin switches off both questions there). <b>Room plan › “Make a suggestion”</b> puts joint registrations and preferred roommates together, '

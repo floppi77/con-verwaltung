@@ -15,7 +15,7 @@
 
 Unter **Startseite › Einstellungen › Daten fürs Finanzamt** die ZIP herunterladen. Die erste Seite fasst die Zahlen zusammen. Die Einzellisten trennen Zahlungen, Ausgaben und Rechnungen. In der Ausgabentabelle zeigt „Im Saldo als Ausgabe“ den tatsächlich abgezogenen Anteil. Die ZIP enthält auch Belegkopien und Prüfsummen. Eine Prüfsumme belegt nicht die Echtheit des Originals. Dateien nur aus vertrauenswürdiger Quelle öffnen.
 
-Vor dem Löschen von Anmeldungen oder einer Con exportieren: Die Anzahl bestätigter kostenloser **Anmeldungen** (nicht zwingend Personen), ihre regulären Beiträge und offene Forderungen werden aus noch vorhandenen Anmeldungen ermittelt. **Ausgaben und Belegkopien bleiben nach Abschalten oder Löschen der Con im Finanzexport zugänglich.**
+Vor dem Löschen von Anmeldungen oder einer Con exportieren: Die Anzahl kostenloser **Helfer** (Personen mit Zusage), ihre regulären Beiträge und offene Forderungen werden aus noch vorhandenen Anmeldungen ermittelt. **Ausgaben und Belegkopien bleiben nach Abschalten oder Löschen der Con im Finanzexport zugänglich.**
 
 Die instanzweite Aufbewahrungsfrist ist ohne Eintrag deaktiviert. Ist sie eingestellt, betrifft sie auch bezahlte oder stornierte Ausgaben. Gezählt wird ab Ende des spätesten Jahres aus Belegdatum, Zahlung und Erfassungs- bzw. Korrekturzeitpunkt. Offene Ausgaben werden nicht automatisch gelöscht. Bei laufenden Verfahren bzw. längerem Bedarf die Löschsperre der Con setzen. Erst wenn keine Pflichten mehr bestehen, können Admins unter „Ausgabenarchiv verwalten“ alle Ausgaben einer Con samt Belegen endgültig entfernen. Das betrifft auch offene Posten und ändert den Saldo. Externe Kopien gesondert schützen und löschen.
 

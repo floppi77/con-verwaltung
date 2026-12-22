@@ -218,10 +218,10 @@ for (const p of boardPeople) {
 }
 for (const g of regs) {
   const paidMs = g.paid ? g.created + 3 * 864e5 : null, statusMs = g.status === 'pending' ? g.created : g.created + 864e5;
-  sql.push(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, orga_note, amount, amount_override, paid_ms, paid_amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, access_sent_ms, helper)
-    VALUES (${s(g.id)}, ${s(C)}, ${g.ref}, ${s(g.email)}, ${s('testdaten-' + hex(56))}, ${s(g.status)}, ${s(g.note)}, ${s(g.orgaNote)}, ${g.amount}, ${g.helper ? 0 : 'NULL'}, ${paidMs ?? 'NULL'}, NULL, 0, ${g.created}, ${g.created}, ${statusMs}, ${statusMs}, ${g.paid || g.helper ? statusMs + 3 * 864e5 : 'NULL'}, ${g.helper ? 1 : 0});`);
-  g.persons.forEach((p, i) => sql.push(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, minor, guardian, gender, smoker)
-    VALUES (${s(p.id)}, ${s(g.id)}, ${s(C)}, ${i}, ${s(p.first)}, ${s(p.last)}, ${s(p.nickname)}, NULL, ${s(p.stay)}, ${s(JSON.stringify(p.days))}, ${s(p.typeId)}, NULL, ${p.meals}, ${s(p.diet)}, ${s(p.allergies)}, ${s(p.wish)}, ${s(p.boardId ?? null)}, ${p.minor}, ${s(p.guardian)}, ${s(p.gender)}, ${s(p.smoker)});`));
+  sql.push(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, orga_note, amount, waived, paid_ms, paid_amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, access_sent_ms, helper)
+    VALUES (${s(g.id)}, ${s(C)}, ${g.ref}, ${s(g.email)}, ${s('testdaten-' + hex(56))}, ${s(g.status)}, ${s(g.note)}, ${s(g.orgaNote)}, ${g.helper ? 0 : g.amount}, ${g.helper ? g.amount : 0}, ${paidMs ?? 'NULL'}, NULL, 0, ${g.created}, ${g.created}, ${statusMs}, ${statusMs}, ${g.paid || g.helper ? statusMs + 3 * 864e5 : 'NULL'}, ${g.helper ? 1 : 0});`);
+  g.persons.forEach((p, i) => sql.push(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, minor, guardian, gender, smoker, helper)
+    VALUES (${s(p.id)}, ${s(g.id)}, ${s(C)}, ${i}, ${s(p.first)}, ${s(p.last)}, ${s(p.nickname)}, NULL, ${s(p.stay)}, ${s(JSON.stringify(p.days))}, ${s(p.typeId)}, NULL, ${p.meals}, ${s(p.diet)}, ${s(p.allergies)}, ${s(p.wish)}, ${s(p.boardId ?? null)}, ${p.minor}, ${s(p.guardian)}, ${s(p.gender)}, ${s(p.smoker)}, ${g.helper ? 1 : 0});`));
 }
 // Tische: über alle Con-Tage, in den Räumen der Con, teils voll mit Warteliste
 const GAMES = [['Azul', 4, 45], ['Die Burgen von Burgund', 4, 90], ['Flügelschlag', 5, 75], ['Brass: Birmingham', 4, 150], ['Codenames', 8, 30], ['Cascadia', 4, 45],

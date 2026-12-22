@@ -139,6 +139,8 @@ export interface PersonIn {
   allergies: string; roommateWish: string; minor: boolean; guardian: string;
   /** nur bei Übernachtung: Geschlecht (Pflicht) und Rauchen (freiwillig) – für die Zimmerverteilung */
   gender: '' | 'm' | 'w' | 'd'; smoker: '' | 'nein' | 'ja';
+  /** Helfer, ohne Kosten: setzt nur die Orga (oder die Helfer-Einladung), nie das Formular */
+  helper?: boolean;
   /** gewählter Tarif (id aus den Einstellungen, '' = Normalpreis) */
   tariffId: string;
   /** Essensfrage bei der Anmeldung: Mahlzeit (slot id) → isst mit ja/nein */
@@ -287,20 +289,35 @@ const waitlistFull = (s: RegSettings, use: Usage, add = 0) => s.maxWaitlist !== 
 const BUSY = 'Gerade melden sich sehr viele gleichzeitig an. Bitte noch einmal auf „Anmelden“ tippen.';
 
 /* ---------- Kosten und Ansicht ---------- */
+/** Kosten je Person. Helfer zahlen nichts (keine Zeilen); `waived` = was sie sonst gezahlt hätten (nur Vergleichswert). */
 export const costOf = (s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) => {
-  const lines = persons.map(p => personCost(s, types, p));
-  return { lines, total: lines.flat().reduce((a, l) => a + l.sum, 0) };
+  const sum = (x: { sum: number }[]) => x.reduce((a, l) => a + l.sum, 0);
+  const full = persons.map(p => personCost(s, types, p)), lines = full.map((l, i) => persons[i].helper ? [] : l);
+  return { lines, total: sum(lines.flat()), waived: sum(full.filter((_, i) => persons[i].helper).flat()) };
 };
+/** Sind alle Personen Helfer, ist die ganze Anmeldung kostenlos (registrations.helper). */
+export const allHelpers = (persons: Pick<PersonIn, 'helper'>[]) => persons.length > 0 && persons.every(p => p.helper);
+/**
+ * Beträge, wenn sich nur ändert, wer Helfer ist. Zahlen alle oder keiner, bleibt der Preis von der Anmeldung stehen;
+ * nur bei einem Teil der Personen wird mit den jetzigen Preisen gerechnet (drift = die waren damals andere).
+ */
+export function helperSums(reg: { amount: number; waived?: number }, s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) {
+  const sum = reg.amount + (reg.waived || 0);
+  if (allHelpers(persons)) return { total: 0, waived: sum, drift: false };
+  if (!persons.some(p => p.helper)) return { total: sum, waived: 0, drift: false };
+  const c = costOf(s, types, persons);
+  return { total: c.total, waived: c.waived, drift: c.total + c.waived !== sum };
+}
 export const refText = (s: RegSettings, n: number) => (s.refPrefix ? s.refPrefix + '-' : '') + String(n).padStart(4, '0');
 const DIET: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
 const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 
-export interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; billing?: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number;
+export interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; billing?: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number; waived?: number;
   status_ms: number; paid_amount: number | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
-export interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; tariff_id?: string }
+export interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; helper?: number; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; tariff_id?: string }
 export const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, usernameWish: r.username_wish || '', email: r.email, stay: r.stay,
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish,
-  minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], tariffId: r.tariff_id || '', mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {} });
+  minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], tariffId: r.tariff_id || '', mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {}, helper: !!r.helper });
 
 async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: Lang = 'de') {
   const [s, types, rows] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, origin, reg.ref_no)), typesOf(env, con),
@@ -357,7 +374,8 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
       : 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.') : 'Diese Anmeldung ist storniert.';
   const people = v.persons.map(p => '• ' + keep(p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '')) + ': ' +
     [p.stay === 'night' ? p.typeName : tf('Tagesgast', L), p.stay === 'night' ? tf(p.days.length === 1 ? '{*} Nacht' : '{*} Nächte', L, p.days.length) : p.days.map(day).join(', '),
-      p.meals ? tf('mit Essen', L) : '', DIET[p.diet] ? tf(DIET[p.diet], L) : '', p.minor ? tf('unter 18 – Aufsicht: {*}', L, p.guardian) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
+      p.meals ? tf('mit Essen', L) : '', DIET[p.diet] ? tf(DIET[p.diet], L) : '', p.minor ? tf('unter 18 – Aufsicht: {*}', L, p.guardian) : '',
+      p.helper && !v.helper && modulesOf(con).zahlung ? tf('als Helfer kostenlos', L) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
   const pol = v.cancelPolicy ? 'Stornierung bis ' + v.cancelPolicy.untilText + ' kostenfrei.' + (v.cancelPolicy.note ? '\n' + keep(v.cancelPolicy.note) : '') : '';
   // schon (teilweise) gezahlt: statt der ganzen Summe nur den Rest verlangen
   const dueLines = !v.paid ? 'Betrag: ' + v.amountText + '\nVerwendungszweck: ' + v.ref + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
@@ -456,14 +474,16 @@ export async function signup(req: Request, env: Env, con: ConRow) {
     const use = await usage(env, con);
     const status = s.admission === 'orga' ? 'pending' : fits(s, types, use, f.persons) ? 'confirmed' : 'waitlist';
     if (status === 'waitlist' && !orga && waitlistFull(s, use, f.persons.length)) fail(409, OVERBOOKED_MSG, { overbooked: true });
-    const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), amount = costOf(s, types, f.persons).total, pids = f.persons.map(() => crypto.randomUUID());
-    // Über eine Helfer-Einladung angemeldet: kostenlos (gilt nur mit dem Einladungslink dieser Con, nur für eine Anmeldung)
-    const helper = !!invite?.helper;
+    const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), pids = f.persons.map(() => crypto.randomUUID());
+    // Über eine Helfer-Einladung angemeldet: Die eingeladene Person (steht im Formular zuerst) ist kostenlos dabei, Begleitpersonen zahlen normal.
+    // Gilt nur mit dem Einladungslink dieser Con, nur für eine Anmeldung.
+    f.persons.forEach((p, i) => { p.helper = i === 0 && !!invite?.helper; });
+    const { total: amount, waived } = costOf(s, types, f.persons), helper = allHelpers(f.persons);
     await env.DB.batch([
       ...guard,
-      env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, amount_override, invite_id, billing)
+      env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, waived, invite_id, billing)
                       SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11, ?12, ?13 FROM registrations WHERE con_id = ?2`)
-        .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, helper ? 0 : null, invite?.id ?? null, f.billing ?? ''),
+        .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, waived, invite?.id ?? null, f.billing ?? ''),
       ...f.persons.map((p, i) => insertPerson(env, con, id, i, p, { id: pids[i] })),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
     ]);
@@ -498,10 +518,10 @@ export async function usernameCheck(req: Request, env: Env, con: ConRow, url: UR
   return json({ ok: true, free: await usernameFree(env, u) });
 }
 export const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null; account_id?: string | null } = {}) =>
-  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, username_wish, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers, tariff_id)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, username_wish, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers, tariff_id, helper)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(keep.id || crypto.randomUUID(), regId, con.id, i, p.firstName, p.lastName, p.nickname, p.usernameWish || '', p.email, p.stay, JSON.stringify(p.days), p.lodgingTypeId,
-      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null, p.minor ? 1 : 0, p.guardian, keep.account_id ?? null, p.gender, p.smoker, JSON.stringify(p.mealAnswers || {}), p.tariffId || '');
+      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null, p.minor ? 1 : 0, p.guardian, keep.account_id ?? null, p.gender, p.smoker, JSON.stringify(p.mealAnswers || {}), p.tariffId || '', p.helper ? 1 : 0);
 
 /* ---------- „Meine Anmeldung“ ---------- */
 export async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {
@@ -545,7 +565,9 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     await checkWishes(env, f.persons.filter(p => { const o = p.id ? byId.get(p.id) : undefined; return !o || (!o.account_id && (o.username_wish || '') !== (p.usernameWish || '')); }));
     applyMealAnswers(f.persons, await signupPolls(env, con, true), w.editUntil, new Map(old.map(o => [o.id, JSON.parse(o.meal_answers || '{}') as Record<string, boolean>])), cookSettings(con));
     const pids = f.persons.map(p => (p.id && byId.has(p.id) ? p.id : crypto.randomUUID()));
-    const amount = costOf(s, types, f.persons).total, now = Date.now();
+    // Helfer bleibt, wen die Orga dazu gemacht hat; neue Begleitpersonen zahlen normal
+    for (const p of f.persons) p.helper = !!(p.id && byId.get(p.id)?.helper);
+    const { total: amount, waived } = costOf(s, types, f.persons), helper = allHelpers(f.persons) ? 1 : 0, now = Date.now();
     // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
     const keptIds = new Set(f.persons.map(p => p.id).filter(Boolean));
     const gone = old.filter(o => !keptIds.has(o.id) && o.person_id).map(o => o.person_id!);
@@ -566,7 +588,8 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
         return insertPerson(env, con, reg.id, i, p, { id: pids[i], lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null });
       }),
       // Neue Person in einer Anmeldung, deren Zugangs-Mail schon raus ist: Versand wieder vormerken (sonst bekäme sie nie einen Zugang)
-      env.DB.prepare('UPDATE registrations SET email = ?1, note = ?2, invite_ok = ?3, amount = ?4, updated_ms = ?5, access_sent_ms = CASE WHEN ?6 = 1 AND access_sent_ms > 1 THEN NULL ELSE access_sent_ms END, billing = COALESCE(?8, billing) WHERE id = ?7').bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, added ? 1 : 0, reg.id, f.billing ?? null),
+      env.DB.prepare(`UPDATE registrations SET email = ?1, note = ?2, invite_ok = ?3, amount = ?4, updated_ms = ?5, access_sent_ms = CASE WHEN ?6 = 1 AND access_sent_ms > 1 THEN NULL ELSE access_sent_ms END, billing = COALESCE(?8, billing),
+        waived = ?9, helper = ?10, amount_override = CASE WHEN ?10 = 1 OR helper = 1 THEN NULL ELSE amount_override END WHERE id = ?7`).bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, added ? 1 : 0, reg.id, f.billing ?? null, waived, helper),
       // entfernte Personen: ihre Koch-/Bestelleinträge weg; übrige nach den Regeln der Essensfrage
       ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),

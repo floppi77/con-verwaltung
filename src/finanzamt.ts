@@ -56,7 +56,7 @@ async function financeGroups(env: Env) {
     g.expenses=row.n; g.spent=row.spent; g.lastChange=row.ms; g.toMs=Math.max(g.toMs,row.ms);
   }
   for (const row of await all<{id:string;name:string}>(env,`SELECT c.id,c.name FROM cons c WHERE EXISTS
-    (SELECT 1 FROM registrations WHERE con_id=c.id AND status='confirmed' AND helper=1)`)) get(row.id,row.name);
+    (SELECT 1 FROM registrants p JOIN registrations g ON g.id=p.registration_id WHERE g.con_id=c.id AND g.status='confirmed' AND p.helper=1)`)) get(row.id,row.name);
   const holds = new Set((await all<{con_id:string}>(env,'SELECT con_id FROM finance_holds')).map(r => r.con_id));
   for (const e of await all<{id:string;name:string;ms:number}>(env,'SELECT e.con_id AS id,COALESCE(c.name,e.con_name) AS name,MAX(recorded_ms) AS ms FROM payment_events e LEFT JOIN cons c ON c.id=e.con_id GROUP BY e.con_id')) {
     if (!m.has(e.id)) get(e.id,e.name || e.id).toMs = e.ms;
@@ -167,7 +167,9 @@ export async function collect(env: Env, conId: string): Promise<Report> {
   try { const i = JSON.parse(issuerRow?.value || '{}'); issuer = { name: i.name || '', taxNo: i.taxNo || '', vatId: i.vatId || '' }; } catch { /* leer */ }
   if (lastSnap) issuer = { name: lastSnap.issuer.name, taxNo: lastSnap.issuer.taxNo, vatId: lastSnap.issuer.vatId };
   const open = con ? (await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(amount_override, amount) - COALESCE(paid_amount,0)), 0) AS s FROM registrations WHERE con_id = ? AND status = 'confirmed' AND helper = 0 AND (paid_ms IS NULL OR paid_amount < COALESCE(amount_override, amount)) AND COALESCE(amount_override, amount) > 0").bind(conId).first<{ n: number; s: number }>())! : { n: 0, s: 0 };
-  const helperInfo = con ? await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS waived FROM registrations WHERE con_id = ? AND status = 'confirmed' AND helper = 1").bind(conId).first<{ n: number; waived:number }>() : null;
+  const helperInfo = con ? await env.DB.prepare(`SELECT COALESCE(SUM(waived),0) AS waived,
+    (SELECT COUNT(*) FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE g.con_id = ?1 AND g.status = 'confirmed' AND p.helper = 1) AS n
+    FROM registrations WHERE con_id = ?1 AND status = 'confirmed'`).bind(conId).first<{ n: number; waived:number }>() : null;
   const paid = payments.reduce((a, p) => a + p.amount, 0), refunds = payments.filter(p => p.refundMs), refunded = refunds.reduce((a, p) => a + (p.refundAmount ?? 0), 0);
   const noInv = payments.filter(p => !p.invoices.length);
   const tax = new Map<string, { rate: number | null; net: number; tax: number; gross: number }>();
@@ -343,7 +345,7 @@ export function summaryPdf(r: Report): Uint8Array {
   if (s.helpers || s.byCategory.helpers) {
     h2(de?'Helfer':'Volunteers');
     if (s.helpers) {
-      kv(de?'Bestätigte kostenlose Anmeldungen':'Confirmed free registrations',String(s.helpers));
+      kv(de?'Kostenlose Helfer (Personen)':'Free volunteers (people)',String(s.helpers));
       kv(de?'Reguläre Beiträge (Vergleichswert, keine Ausgabe)':'Regular fees (reference only, not an expense)',eur(s.waived));
     }
     kv(de?'Bezahlte Helferkosten (bereits in Ausgaben enthalten)':'Paid volunteer costs (already included in expenses)',eur(s.byCategory.helpers||0));

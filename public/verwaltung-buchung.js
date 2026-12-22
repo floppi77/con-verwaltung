@@ -9,10 +9,10 @@ export function editBooking(k, r) {
   const { el, api, toast, field, euroTxt, fmtDate, plus1, fullName, list } = k, o = list.booking;
   let lfd = 0, timer = 0, seq = 0, busy = false, last = null;
   const persons = r.persons.map(p => ({ key: ++lfd, id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname || '', email: p.email || '', stay: p.stay, days: [...p.days], old: p,
-    lodgingTypeId: p.lodgingTypeId || '', meals: !!p.meals, diet: p.diet || 'normal', open: false }));
+    lodgingTypeId: p.lodgingTypeId || '', meals: !!p.meals, diet: p.diet || 'normal', helper: !!p.helper, open: false }));
   const st = { email: r.email };
   const body = () => ({ updatedMs: r.updatedMs, email: st.email, persons: persons.map(p => ({ ...(p.id ? { id: p.id } : {}), firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, email: p.email, stay: p.stay, days: p.days,
-    ...(p.stay === 'night' ? { lodgingTypeId: p.lodgingTypeId || null } : {}), meals: p.meals, diet: p.diet })) });
+    ...(p.stay === 'night' ? { lodgingTypeId: p.lodgingTypeId || null } : {}), meals: p.meals, diet: p.diet, helper: !!p.helper })) });
 
   const result = el('div', { class: 'bk-result', role: 'status' }), list_ = el('div', { class: 'vw-sec' });
   const saveMail = el('button', { class: 'btn btn-primary', type: 'button', disabled: true, onclick: () => save(true) }, T('Speichern und Hinweis schreiben'));
@@ -30,7 +30,7 @@ export function editBooking(k, r) {
     if (!x.changes.length) { result.replaceChildren(el('p', { class: 'help', text: T('Noch nichts geändert.') })); return; }
     result.replaceChildren(...[
       el('ul', { class: 'bk-changes' }, x.changes.map(c => el('li', { text: c }))),
-      list.payment === false || r.helper ? null : el('p', { class: 'bk-money' }, x.before === x.after ? tf('Betrag bleibt {*}', euroTxt(x.after)) : [el('s', { text: euroTxt(x.before) }), ' → ', el('b', { text: euroTxt(x.after) })]),
+      list.payment === false || (!x.before && !x.after) ? null : el('p', { class: 'bk-money' }, x.before === x.after ? tf('Betrag bleibt {*}', euroTxt(x.after)) : [el('s', { text: euroTxt(x.before) }), ' → ', el('b', { text: euroTxt(x.after) })]),
       x.warnings.length ? el('div', { class: 'warn' }, el('ul', null, x.warnings.map(w => el('li', { text: w })))) : null].filter(Boolean));
   }
   async function save(withMail) {
@@ -70,6 +70,8 @@ export function editBooking(k, r) {
         rule !== 'none' || p.meals ? field(T('Essen'), el('select', { onchange: e => { p.meals = e.target.value !== ''; if (p.meals) p.diet = e.target.value; changed(); } },
           rule === 'required' ? null : el('option', { value: '', selected: !p.meals, text: T('ohne Essen') }),
           [['normal', T('mit Essen')], ['veg', T('mit Essen, vegetarisch')], ['vegan', T('mit Essen, vegan')]].filter(([v]) => v === 'normal' || v === p.diet || o[v]).map(([v, t]) => el('option', { value: v, selected: (p.meals || rule === 'required') && v === p.diet, text: t })))) : null),
+      el('label', { class: 'switch' }, el('span', null, el('b', { text: list.payment === false ? T('Helfer') : T('Helfer, ohne Kosten') }), list.payment === false ? null : el('small', { text: T('Diese Person zahlt nichts.') })),
+        el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Helfer') + ': ' + (fullName(p).trim() || T('Neue Person')), checked: p.helper, onchange: e => { p.helper = e.target.checked; changed(); } })),
       el('details', { class: 'bk-more', open: p.open || !p.id, ontoggle: e => { p.open = e.target.open; } }, el('summary', { text: del ? T('Name, E-Mail oder Person entfernen') : T('Name und E-Mail') }),
         el('div', { class: 'cols' }, field(T('Vorname'), inp('firstName', 40)), field(T('Nachname'), inp('lastName', 40)), field(T('Nickname'), inp('nickname', 8), null, T('optional')),
           i ? field(T('E-Mail'), inp('email', 254, 'email'), null, T('optional')) : null), del));
@@ -86,7 +88,7 @@ export function editBooking(k, r) {
       list_,
       el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
         if (persons.length >= 6) return toast(T('Höchstens 6 Personen pro Anmeldung.'));
-        const f = persons[0]; persons.push({ key: ++lfd, firstName: '', lastName: '', nickname: '', email: '', stay: f.stay, days: [...f.days], lodgingTypeId: f.lodgingTypeId, meals: f.meals, diet: 'normal', open: true });
+        const f = persons[0]; persons.push({ key: ++lfd, firstName: '', lastName: '', nickname: '', email: '', stay: f.stay, days: [...f.days], lodgingTypeId: f.lodgingTypeId, meals: f.meals, diet: 'normal', helper: false, open: true });
         draw(); changed(); list_.lastElementChild.querySelector('details input').focus(); } }, ico('plus'), ' ', T('Person hinzufügen'))),
       field(T('E-Mail der Anmeldung'), el('input', { type: 'email', maxlength: 254, value: st.email, autocomplete: 'off', oninput: e => { st.email = e.target.value; changed(); } })),
       el('div', { class: 'bk-foot' }, result, el('div', { class: 'actions' }, saveMail, saveOnly, el('button', { class: 'btn btn-ghost', type: 'button', onclick: close }, T('Abbrechen'))))));

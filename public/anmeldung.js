@@ -116,8 +116,11 @@ const draft = {
 /** Modul „Preise & Zahlung“ an? Aus: kostenlose Con – keine Kosten, kein Tarif, kein Zahlungstext. */
 const payOn = () => !(F && F.modules && F.modules.zahlung === false);
 const tariffEffect = t => t.kind === 'percent' ? '−' + t.amount + ' %' : '−' + euro(t.amount) + (t.per === 'once' ? ' einmal' : ' pro Nacht/Tag');
+/** Helfer, ohne Kosten: von der Orga festgelegt – oder die eingeladene Person einer Helfer-Einladung (steht zuerst). */
+const isHelper = p => !!p.helper || !!(invite && invite.helper && form && form.persons[0] === p);
 /** Mit Tarif: Ermäßigung als eigene Zeile, höchstens so viel wie der Preis. */
 function personCost(p) {
+  if (isHelper(p)) return [];
   const base = basePersonCost(p), t = p.tariffId && (F.tariffs || []).find(x => x.id === p.tariffId);
   if (!t || !base.length) return base;
   const n = (p.days || daysFor(p.stay)).length, sum = base.reduce((a, l) => a + l[1], 0);
@@ -257,7 +260,7 @@ function syncSteps(f) {
 function showForm(edit) {
   step = 1; stepMax = edit ? 4 : 1;
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true, billing: mine.billing ? { want: true, ...mine.billing } : blankBilling(),
-    persons: mine.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', tariffId: p.tariffId || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
+    persons: mine.persons.map(p => ({ id: p.id, helper: !!p.helper, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', tariffId: p.tariffId || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
     : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, billing: blankBilling(), // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   // Entwurf von diesem Gerät (nicht beim Bearbeiten, nicht mit Einladung – die bringt eigene Angaben mit)
@@ -574,16 +577,19 @@ function minorEl(p, i, rerender) {
 function costEl() {
   const rows = [], all = form.persons.map(personCost);
   // Tarif noch nicht gewählt (z. B. nach dem Wiederherstellen eines Entwurfs): Betrag steht noch nicht fest
-  const noTariff = p => (F.tariffs || []).length > 0 && p.tariffId == null;
+  const noTariff = p => (F.tariffs || []).length > 0 && p.tariffId == null && !isHelper(p);
   let total = 0;
   form.persons.forEach((p, i) => {
     rows.push(el('div', { class: 'cost-who', text: (p.firstName || (i ? 'Begleitperson ' + i : 'Du')) }));
-    if (!all[i].length) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: p.stay === 'night' ? 'Bitte Zimmer und Nächte wählen.' : 'Bitte Tage wählen.' }), el('span')));
+    if (isHelper(p)) rows.push(el('div', { class: 'cost-row' }, el('span', { text: 'Helfer, ohne Kosten' }), el('span', { text: euro(0) })));
+    else if (!all[i].length) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: p.stay === 'night' ? 'Bitte Zimmer und Nächte wählen.' : 'Bitte Tage wählen.' }), el('span')));
     all[i].forEach(([t, c]) => { total += c; rows.push(el('div', { class: 'cost-row' }, el('span', { text: t }), el('span', { text: euro(c) }))); });
     if (all[i].length && noTariff(p)) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: 'Tarif noch wählen' }), el('span', { text: '?' })));
   });
   const open = form.persons.some(noTariff);
-  if (invite && invite.helper) return [el('h2', { class: 'section-title', text: 'Kosten' }), el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer eingeladen – für dich ist die Teilnahme kostenlos.' })),
+  const free = form.persons.every(isHelper);
+  if (free && !(invite && invite.helper)) return [el('h2', { class: 'section-title', text: 'Kosten' }), el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei – kostenlos, du musst nichts überweisen.' }))];
+  if (free) return [el('h2', { class: 'section-title', text: 'Kosten' }), el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer eingeladen – für dich ist die Teilnahme kostenlos.' })),
     el('p', { class: 'help', text: 'Du musst nichts überweisen. Das ist mit deinem Einladungslink schon vermerkt.' })];
   return [el('h2', { class: 'section-title', text: 'Kosten' }), el('div', { class: 'cost' }, rows, el('div', { class: 'cost-row sum' }, el('span', { text: open ? 'Grundpreis – Tarif noch wählen' : 'Gesamt' }), el('span', { text: euro(total) }))),
     el('p', { class: 'help', text: open ? 'Den Endbetrag zeigen wir, sobald für jede Person ein Tarif gewählt ist (auch „Normalpreis“).' : 'Zahlungsinfo und Verwendungszweck bekommst du mit der Bestätigung.' })];
@@ -591,11 +597,11 @@ function costEl() {
 /** Kurzfassung für die Leiste unten: „Gesamt 85,00 €“ (oder was noch fehlt) */
 function costSum() {
   if (!payOn()) return null;
-  if (invite && invite.helper) return el('b', { text: 'Kostenlos' });
+  if (form.persons.every(isHelper)) return el('b', { text: 'Kostenlos' });
   const all = form.persons.map(personCost), sum = all.flat().reduce((a, l) => a + l[1], 0);
   if (stepMax === 1) return null; // vor dem Schritt „Aufenthalt“ steht noch kein Preis fest
   const noDays = form.persons.find(p => !(p.days || daysFor(p.stay)).length);
-  const note = noDays ? (noDays.stay === 'night' ? 'Nächte noch wählen' : 'Tage noch wählen') : all.some(x => !x.length) ? 'Zimmer noch wählen' : (F.tariffs || []).length && form.persons.some(p => p.tariffId == null) ? 'Tarif noch wählen' : '';
+  const note = noDays ? (noDays.stay === 'night' ? 'Nächte noch wählen' : 'Tage noch wählen') : all.some((x, i) => !x.length && !isHelper(form.persons[i])) ? 'Zimmer noch wählen' : (F.tariffs || []).length && form.persons.some(p => p.tariffId == null && !isHelper(p)) ? 'Tarif noch wählen' : '';
   return [el('span', { text: 'Gesamt' }), ' ', el('b', { text: sum || !note ? euro(sum) : '–' }), note ? el('small', { text: note }) : null];
 }
 function refreshCost() { const c = $('cost'), b = $('cost-sum'); if (c) c.replaceChildren(...costEl()); if (b) b.replaceChildren(...[costSum()].flat().filter(Boolean)); }
@@ -657,6 +663,7 @@ function costCard(m) {
   return m.status !== 'cancelled' && payOn() ? el('div', { class: 'card vw-sec' },
       el('h2', { class: 'section-title', text: 'Kosten' }),
       m.helper ? el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei – kostenlos, du musst nichts überweisen.' })) : el('div', { class: 'cost' },
+        m.persons.filter(p => p.helper).map(p => el('div', { class: 'cost-row' }, el('span', null, p.firstName + ': ', el('span', { text: 'Helfer, ohne Kosten' })), el('span', { text: euro(0) }))),
         m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: p.firstName + ': ' + (l.tariff ? l.label : l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty) }), el('span', { text: euro(l.sum) })))) : null,
         el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: m.amountText }))),
       m.paid && m.openAmount > 0 ? [el('div', { class: 'banner' }, el('b', { text: 'Gezahlt: ' + euro(m.paidAmount) + ' – noch offen: ' + euro(m.openAmount) })),

@@ -1108,7 +1108,7 @@ function secRegs() {
     ['waitlist', T('Warteliste'), r => r.status === 'waitlist'],
     ...(payOn() ? [['open', T('Noch nicht bezahlt'), r => r.status === 'confirmed' && (r.paidMs ? r.open > 0 : r.amount > 0)]] : []),
     ...(regs.some(r => r.refund) ? [['refund', T('Rückzahlung offen'), r => r.refund && (r.refund.state === 'due' || r.refund.state === 'open' || r.refund.state === 'late')]] : []),
-    [payOn() ? ['helper', T('Helfer (ohne Kosten)'), r => r.helper && r.status !== 'cancelled'] : ['helper', T('Helfer'), r => r.helper && r.status !== 'cancelled']][0],
+    [payOn() ? ['helper', T('Helfer (ohne Kosten)'), r => helpersOf(r) && r.status !== 'cancelled'] : ['helper', T('Helfer'), r => helpersOf(r) && r.status !== 'cancelled']][0],
     ...(regs.some(r => r.invited) || (data && data.settings && data.settings.access && data.settings.access !== 'all') ? [
       ['invited', T('Mit Einladung'), r => r.invited && r.status !== 'cancelled'],
       ['uninvited', T('Ohne Einladung'), r => !r.invited && r.status !== 'cancelled']] : []),
@@ -1319,6 +1319,25 @@ function mailComposer(r) {
     el('div', { class: 'actions' }, send, el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { mailOpen = null; render(); } }, T('Abbrechen'))));
 }
 
+/** Wie viele Personen der Anmeldung helfen (zahlen nichts); r.helper = alle. */
+const helpersOf = r => r.persons.filter(p => p.helper).length;
+const helperTxt = n => n === 1 ? T('1 Helfer') : tf('{*} Helfer', n);
+/** „Helfer, ohne Kosten“: ein Schalter je Person – wer hilft, zahlt nichts, die übrigen zahlen normal. */
+function helperSwitches(r) {
+  const many = r.persons.length > 1, n = helpersOf(r), pay = payOn();
+  const hint = !pay ? T('Hilft bei der Con mit – zählt im Überblick bei den Helfern.')
+    : r.helper ? T('Zahlt nichts – der Pinnwand-Zugang kommt ohne Zahlung.')
+    : !many ? T('Anhaken: Betrag 0 €, keine Zahlung nötig.').replaceAll('€', window.CV.currencySymbol)
+    : n && mods().konten && !r.paidMs && r.amount > 0 ? T('Wer angehakt ist, zahlt nichts. Der Pinnwand-Zugang geht an alle zusammen, sobald der Rest bezahlt ist.') : T('Wer angehakt ist, zahlt nichts. Alle anderen zahlen normal.');
+  const box = (p, label) => el('input', { type: 'checkbox', role: 'switch', 'aria-label': label, checked: !!p.helper, onchange: e => {
+    const on = e.target.checked, name = fullName(p);
+    act('orga/anmeldung/person/' + p.id + '/helfer', { helper: on }, x => (on ? (pay ? tf('{*} ist jetzt Helfer, ohne Kosten.', name) : tf('{*} ist jetzt Helfer.', name)) : tf('{*} ist kein Helfer mehr.', name)) + (pay && !x.fixed ? ' ' + tf('Betrag der Anmeldung: {*}.', x.amountText) : '')).then(x => { if (!x) render(); });
+  } });
+  const title = pay ? T('Helfer, ohne Kosten') : T('Helfer');
+  if (!many) return el('label', { class: 'switch' }, el('span', null, el('b', { text: title }), el('small', { text: hint })), box(r.persons[0], title));
+  return el('div', { class: 'switch helper-list', role: 'group', 'aria-label': title }, el('span', null, el('b', { text: title }), el('small', { text: hint })),
+    r.persons.map(p => el('label', null, el('span', { text: fullName(p) }), box(p, title + ': ' + fullName(p)))));
+}
 function regCard(r, pos) {
   const [stTxt, stCls] = ST[r.status] || [r.status, ''];
   const names = r.persons.map(fullName);
@@ -1330,7 +1349,8 @@ function regCard(r, pos) {
         r.persons.some(p => p.allergies) ? el('span', { class: 'allergy-tag', title: r.persons.filter(p => p.allergies).map(p => fullName(p) + ': ' + p.allergies).join(' · '), text: T('🌾 Allergie!') }) : null,
         el('small', { text: tf('angemeldet {*}', whenTxt(r.createdMs)) + (r.invited ? T(' · mit Einladung') : '') + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? tf(' · {*} seit {*}', midT(T(stTxt)), whenTxt(r.statusMs)) : '') })),
       el('span', { class: 'badge ' + stCls, text: stTxt }),
-      !payOn() && !r.refund ? (r.helper ? el('span', { class: 'reg-money paid', text: T('Helfer') }) : null) : el('span', { class: 'reg-money' + ((r.paidMs && !r.open) || r.helper ? ' paid' : ''), text: r.helper ? T('Helfer · kostenlos') : r.refund ? REFUND_SHORT[r.refund.state] : r.paidMs && r.open ? tf('{*} offen', euroTxt(r.open)) : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
+      helpersOf(r) && !(payOn() && r.helper) && r.persons.length > 1 ? el('span', { class: 'badge helper', text: helperTxt(helpersOf(r)) }) : null,
+      !payOn() && !r.refund ? (r.helper && r.persons.length === 1 ? el('span', { class: 'reg-money paid', text: T('Helfer') }) : null) : el('span', { class: 'reg-money' + ((r.paidMs && !r.open) || r.helper ? ' paid' : ''), text: r.helper ? T('Helfer · kostenlos') : r.refund ? REFUND_SHORT[r.refund.state] : r.paidMs && r.open ? tf('{*} offen', euroTxt(r.open)) : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
       el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
   const pick = isAdmin && canZusage(r) ? el('label', { class: 'reg-pick', title: T('Für Zusage oder Warteliste auswählen') }, el('input', { type: 'checkbox', 'aria-label': tf('Auswählen: {*}', (names[0] || r.ref)), checked: selRegs.has(r.id) ? true : null,
     onchange: e => { e.target.checked ? selRegs.add(r.id) : selRegs.delete(r.id); render(); } })) : null;
@@ -1345,17 +1365,15 @@ function regCard(r, pos) {
         t.addEventListener('change', () => act('orga/anmeldung/reg/' + r.id, { orgaNote: t.value }, T('Bemerkung gespeichert.'))); return t; })(),
         T('Nicht in „Meine Anmeldung“ – aber die Person kann sie über eine Datenauskunft (Art. 15 DSGVO) lesen. Bitte so schreiben, dass sie das darf, und nichts über andere Personen.')),
       el('div', { class: 'vw-sec' },
-        el('label', { class: 'switch' }, el('span', null, el('b', { text: payOn() ? T('Helfer, ohne Kosten') : T('Helfer') }),
-          el('small', { text: !payOn() ? T('Hilft bei der Con mit – zählt im Überblick bei den Helfern.') : r.helper ? T('Zahlt nichts – der Pinnwand-Zugang kommt ohne Zahlung.') : T('Anhaken: Betrag 0 €, keine Zahlung nötig.').replaceAll('€', window.CV.currencySymbol) })),
-          el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Helfer, ohne Kosten'), checked: !!r.helper, onchange: e => act('orga/anmeldung/reg/' + r.id, { helper: e.target.checked }, e.target.checked ? T('Als Helfer markiert – kostenlos.') : T('Kein Helfer mehr – berechneter Betrag gilt wieder.')) })),
+        r.persons.length ? helperSwitches(r) : null,
         r.helper || !payOn() ? null : field(T('Betrag'), (() => { const i = el('input', { type: 'text', inputmode: 'decimal', value: r.amountOverride !== null ? euro(r.amountOverride) : '', placeholder: tf('{*} (berechnet)', euro(r.amountCalc)) });
           const w = el('div', { class: 'money' }, i);
           i.addEventListener('change', () => { const c = i.value.trim() === '' ? null : parseEuro(i.value); if (c === undefined || (i.value.trim() && c === null)) { toast(T('Betrag bitte wie „35,00“ eingeben.')); return; }
             act('orga/anmeldung/reg/' + r.id, { amountOverride: c }, c === null ? T('Wieder berechneter Betrag.') : T('Betrag festgesetzt.')); });
           return w; })(), T('Leer = berechneter Betrag. Für Helfer oben den Haken setzen.')),
-        !r.helper && payOn() && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Bezahlt') }), el('small', { text: r.paidMs ? tf('seit {*}', whenTxt(r.paidMs)) + (r.paidAmount !== null && r.paidAmount !== undefined ? ' · ' + euroTxt(r.paidAmount) : '') : tf('Verwendungszweck {*}', r.ref) })),
+        (!r.helper || r.paidMs) && payOn() && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Bezahlt') }), el('small', { text: r.paidMs ? tf('seit {*}', whenTxt(r.paidMs)) + (r.paidAmount !== null && r.paidAmount !== undefined ? ' · ' + euroTxt(r.paidAmount) : '') : tf('Verwendungszweck {*}', r.ref) })),
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Bezahlt'), checked: !!r.paidMs, onchange: e => act('orga/anmeldung/reg/' + r.id, { paid: e.target.checked }, e.target.checked ? T('Als bezahlt markiert.') : T('Nicht mehr bezahlt.')) })) : null,
-        !r.helper && payOn() && r.status === 'confirmed' ? partialPayment(r) : null,
+        (!r.helper || r.paidMs) && payOn() && r.status === 'confirmed' ? partialPayment(r) : null,
         payOn() && r.status === 'confirmed' && r.paidMs && r.open ? el('div', { class: 'warn' }, el('p', { style: 'margin:0 0 8px', text: tf('Noch offen: {*}.', euroTxt(r.open)) }),
           el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => act('orga/anmeldung/reg/' + r.id, { paid: true, settle: true }, T('Nachzahlung vermerkt.')) }, T('Nachzahlung erhalten'))) : null,
         payOn() && r.status === 'confirmed' && r.over ? el('div', { class: 'warn', text: tf('Seit der Zahlung billiger geworden: {*} wurden zu viel gezahlt.', euroTxt(r.over)) }) : null)),
@@ -1433,6 +1451,7 @@ function personRow(r, p) {
     p.meals ? T('Essen') + (DIET[p.diet] ? ' ' + T(DIET[p.diet]) : '') : T('ohne Essen')];
   if (p.stay === 'night') bits.push(p.gender ? GENDER[p.gender] : list && list.askGender === false ? '' : T('Geschlecht fehlt'), SMOKER[p.smoker] || '');
   if (p.tariffLabel) bits.push(tf('Tarif: {*}', p.tariffLabel));
+  if (p.helper) bits.push(payOn() ? T('Helfer · kostenlos') : T('Helfer'));
   return el('div', { class: 'per' },
     el('div', { class: 'per-h' }, el('b', { text: fullName(p) }), p.email ? el('small', { text: p.email }) : null),
     el('div', { class: 'help', text: bits.filter(Boolean).join(' · ') }),
@@ -1626,7 +1645,7 @@ function secArrival() {
     return el('label', { class: 'arr-row' + (p.checkedInMs ? ' here' : '') }, cb,
       el('span', { class: 'arr-name' }, el('b', { text: lastFirst(p) }),
         p.allergies ? el('span', { class: 'allergy-tag', title: p.allergies, text: T('🌾 Allergie!') }) : null,
-        el('small', { class: 'arr-sub', text: (night ? tf('Übernachtung · {*}', nightsTxt(p.days)) : tf('Tagesgast · {*}', p.days.map(d => fmtDate(d).split(',')[0]).join(', '))) + (p.reg.helper ? T(' · Helfer') : !p.reg.paidMs && p.reg.amount > 0 ? T(' · noch nicht bezahlt') : '') })),
+        el('small', { class: 'arr-sub', text: (night ? tf('Übernachtung · {*}', nightsTxt(p.days)) : tf('Tagesgast · {*}', p.days.map(d => fmtDate(d).split(',')[0]).join(', '))) + (p.helper ? T(' · Helfer') : !p.reg.paidMs && p.reg.amount > 0 ? T(' · noch nicht bezahlt') : '') })),
       el('span', { class: 'arr-room' + (night && !p.roomLabel ? ' missing' : ''), text: night ? (p.roomLabel || T('kein Zimmer')) : '–' }));
   };
   return el('div', { class: 'vw-sec' },
@@ -2004,7 +2023,7 @@ function manualCard() {
         el('input', { type: 'file', accept: '.xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', class: 'sr-only',
           onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importInviteFile(f); } })),
       el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: importFormatPopup }, T('Welches Format? · Vorlage'))),
-    el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Helfer, ohne Kosten') }), el('small', { text: T('Für alle Adressen oben: Die Einladung sagt, dass sie nichts zahlen; wer sich über den Link anmeldet, ist gleich als Helfer markiert (0 €).').replaceAll('€', window.CV.currencySymbol) })),
+    el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Helfer, ohne Kosten') }), el('small', { text: T('Für alle Adressen oben: Die Einladung sagt, dass sie nichts zahlen; wer sich über den Link anmeldet, ist gleich als Helfer markiert (0 €). Begleitpersonen zahlen normal; Haken je Person in der Anmeldung.').replaceAll('€', window.CV.currencySymbol) })),
       el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Helfer, ohne Kosten'), checked: invHelper, onchange: e => { invHelper = e.target.checked; } })),
     gapBox,
     el('div', { class: 'actions' },

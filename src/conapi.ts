@@ -28,7 +28,7 @@ import { libraryDelete, libraryList, libraryReset, librarySave } from './module/
 import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOverview, cookingSaveRecipe, cookingTeamPeople } from './module/selbstversorger/cooking';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll, signupPollsOverview } from './module/essen/meals';
 import { inviteManual, inviteOptout, invitePreview, inviteOverview, invitePrefill, inviteQueue, inviteResend, inviteSendNow } from './module/einladungen/invites';
-import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview, personFacts, deleteAllergy, personMeal } from './module/anmeldung/regadmin';
+import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview, personFacts, personHelper, deleteAllergy, personMeal } from './module/anmeldung/regadmin';
 import { purgeAuto, purgeBoard, purgeMessages, purgeOverview, purgeRegistrations, purgeSensitive, qrCode } from './purge';
 import { dataReportPreview, dataReportSend } from './module/anmeldung/auskunft';
 import { mailingCreate, mailingOverview, mailingPreview, mailingSendNow, mailingTest, decide, regMail } from './module/rundmail/rundmail';
@@ -324,8 +324,8 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   if (m && req.method === 'POST') return accessReset(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})(\/delete)?$/);
   if (m && req.method === 'POST') return (m[2] ? regDelete : regUpdate)(req, env, con, m[1]);
-  m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/(zimmer|checkin|pinnwand|angaben|essen)$/);
-  if (m && req.method === 'POST') return ({ zimmer: assignRoom, checkin: checkIn, pinnwand: linkBoard, angaben: personFacts, essen: personMeal } as Record<string, HId>)[m[2]](req, env, con, m[1]);
+  m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/(zimmer|checkin|pinnwand|angaben|essen|helfer)$/);
+  if (m && req.method === 'POST') return ({ zimmer: assignRoom, checkin: checkIn, pinnwand: linkBoard, angaben: personFacts, essen: personMeal, helfer: personHelper } as Record<string, HId>)[m[2]](req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/(zimmerarten|zimmer)\/([0-9a-f-]{36})(\/delete)?$/);
   if (m && req.method === 'POST') {
     if (m[1] === 'zimmerarten' && m[3]) return deleteLodgingType(req, env, con, m[2]);

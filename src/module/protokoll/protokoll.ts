@@ -128,8 +128,8 @@ const CON_RULES: Rule[] = [
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/buchung$/, area: 'Anmeldung', target: regTarget, action: c => (c as any).t + ' bearbeitet' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})$/, area: 'Anmeldung', target: regTarget, action: c => (c as any).t + ' geändert', detail: c => regFields(c.b) },
   { re: /^orga\/anmeldung\/person\/([0-9a-f-]{36})\/zugang-zuruecksetzen$/, area: 'Anmeldung', target: regPersonTarget, action: c => 'Pinnwand-Zugang zurückgesetzt: ' + (c as any).t },
-  { re: /^orga\/anmeldung\/person\/([0-9a-f-]{36})\/(zimmer|checkin|pinnwand|angaben|essen)$/, area: 'Anmeldung', target: regPersonTarget,
-    action: c => (c as any).t + ': ' + ({ zimmer: 'Zimmer zugewiesen', checkin: 'Ankunft', pinnwand: 'Pinnwand verknüpft', angaben: 'Angaben geändert', essen: 'Essen geändert' } as Record<string, string>)[c.m[2]] },
+  { re: /^orga\/anmeldung\/person\/([0-9a-f-]{36})\/(zimmer|checkin|pinnwand|angaben|essen|helfer)$/, area: 'Anmeldung', target: regPersonTarget,
+    action: c => (c as any).t + ': ' + ({ zimmer: 'Zimmer zugewiesen', checkin: 'Ankunft', pinnwand: 'Pinnwand verknüpft', angaben: 'Angaben geändert', essen: 'Essen geändert', helfer: 'Helfer geändert' } as Record<string, string>)[c.m[2]] },
   // Rechnungen (Einzelheiten mit Nummer kommen aus rechnung.ts)
   { re: /^orga\/rechnungen\/(aussteller|einstellungen)$/, area: 'Rechnungen', action: c => c.m[1] === 'aussteller' ? 'Rechnungsaussteller geändert' : 'Rechnungs-Einstellungen geändert' },
   { re: /^orga\/rechnungen\/erstellen$/, area: 'Rechnungen', action: 'Rechnung erstellt' },

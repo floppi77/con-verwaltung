@@ -98,7 +98,7 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render }) {
       el('div',{style:grid},metric(T('Eingänge nach Rückzahlungen'),s.balance),metric(T('Bezahlte Ausgaben'),s.spent),metric(T('Offene Ausgaben'),s.outstanding),metric(T('Saldo der Zahlungen'),s.cashBalance)),
       hint(T('Nur erfasste Anmeldezahlungen abzüglich Rückzahlungen und bezahlter Ausgaben. Offene Posten zählen nicht zum Saldo.')),
       Object.entries(s.byCategory).map(([key,v])=>el('div',{style:'display:flex;justify-content:space-between;gap:6px'},categories[key],el('b',{text:money(v)}))),
-      s.helpers?hint(tf('Kostenlose Helferanmeldungen: {*}. Regulärer Beitrag: {*} (nur zum Vergleich, keine Ausgabe).',s.helpers,money(s.waived))):null,
+      s.helpers?hint(tf('Kostenlose Helfer: {*}. Regulärer Beitrag: {*} (nur zum Vergleich, keine Ausgabe).',s.helpers,money(s.waived))):null,
       hint(T('Helferkosten nur einmal erfassen. Bereits in Unterkunft oder Verpflegung enthaltene Kosten nicht erneut eintragen.')),
       hint(T('PDF, Tabellen und Belege: Startseite › Einstellungen › Daten fürs Finanzamt. Keine Buchführung oder Steuerberatung.')),
       adding?null:button(T('Neue Ausgabe'),()=>{draft={date:data.today,category:'venue',paidDate:''};adding=true;render();},true)),

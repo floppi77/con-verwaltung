@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.81.0 – Dezember 2026
+
+**„Helfer, ohne Kosten“ gilt jetzt je Person**
+
+- In den Anmeldungen hat jede Person einen eigenen Schalter. Wer hilft, zahlt nichts, die übrigen zahlen normal. Sind alle Helfer, ist die ganze Anmeldung wie bisher kostenlos.
+- Auch unter „Bearbeiten“: Die vorbereitete Hinweis-Mail nennt den neuen Betrag und eine mögliche Überzahlung. Gibt es schon eine Rechnung mit dem alten Betrag, erscheint ein Hinweis.
+- Rechnungen, „Meine Anmeldung“, Ankunftsliste, CSV und Finanzübersicht richten sich nach der einzelnen Person. Die Finanzübersicht zählt Helfer statt Anmeldungen.
+- Helfer-Einladung: Kostenlos ist die eingeladene Person. Begleitpersonen zahlen normal, bis die Orga auch sie als Helfer markiert.
+- Der Pinnwand-Zugang geht weiter an die ganze Anmeldung, sobald alles bezahlt oder kostenlos ist.
+- Bisherige Helfer-Anmeldungen bleiben kostenlos: Alle ihre Personen sind nach dem Update Helfer (Migration 0062).
+
 ## 0.80.0 – Dezember 2026
 
 - [Ausgaben](docs/Ausgaben.md) pro Con zuschaltbar, auch privat ohne Anmeldung oder Rechnungen. Admins erfassen offene und bezahlte Kosten, Belegkopien und Korrekturen. Die erste Ausgabe sperrt die Währung der Instanz.

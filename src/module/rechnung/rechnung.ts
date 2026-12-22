@@ -226,7 +226,9 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
   if (variant === 'en-GB' && taxable && currency() !== 'GBP' && !cfg.gbpRate)
     throw new ApiError(400,'Bitte einen positiven GBP-Kurs mit Datum und Quelle angeben.');
   const baseRate = taxable ? cfg.taxRate : null;
-  const dates = d.persons.flatMap(p => p.days.map(day => [day, p.stay === 'night' ? datePlus(day,1) : day]));
+  // Zeitraum der Personen, die auf der Rechnung stehen (Helfer sind kostenlos dabei und haben keine Zeilen)
+  const billed = d.exact ? d.persons.filter(p => p.lines.length) : d.persons;
+  const dates = (billed.length ? billed : d.persons).flatMap(p => p.days.map(day => [day, p.stay === 'night' ? datePlus(day,1) : day]));
   const periodFrom = invoiceDate(o.periodFrom) || dates.map(a => a[0]).sort()[0] || con.first_day;
   const periodTo = invoiceDate(o.periodTo) || dates.map(a => a[1]).sort().at(-1) || con.last_day;
   if (periodFrom > periodTo) throw new ApiError(400,'Ungültiges Belegdatum.');

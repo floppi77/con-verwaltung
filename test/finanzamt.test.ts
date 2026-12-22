@@ -158,11 +158,15 @@ it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeich
     const x = (await call('admin/finanzamt', { conId: con.id }, V)).data;
     expect(x.sample).toBe(true); expect(x.base).toMatch(/^MUSTER-finanzamt-/);
     const costs = (await call('c/demo/orga/ausgaben',undefined,V)).data;
-    const team = (await DB().prepare('SELECT amount,amount_override,paid_ms FROM registrations WHERE con_id=? AND helper=1').bind(con.id).all()).results;
+    const team = (await DB().prepare('SELECT amount,amount_override,waived,paid_ms FROM registrations WHERE con_id=? AND helper=1').bind(con.id).all()).results;
+    // dazu eine Anmeldung zu zweit, in der nur die Begleitperson hilft
+    const half = (await DB().prepare('SELECT amount,waived FROM registrations WHERE con_id=? AND helper=0 AND waived>0').bind(con.id).all()).results;
+    expect(half).toHaveLength(1);
+    expect(half[0].amount).toBeGreaterThan(0);
     expect(team).toHaveLength(2);
-    expect(team.every((r:any)=>r.amount>0 && r.amount_override===0 && r.paid_ms===null)).toBe(true);
+    expect(team.every((r:any)=>r.amount===0 && r.waived>0 && r.amount_override===null && r.paid_ms===null)).toBe(true);
     expect(costs.expenses).toHaveLength(10);
-    expect(costs.sum).toMatchObject({ helpers:2, waived:team[0].amount+team[1].amount, spent:133550, outstanding:6500,
+    expect(costs.sum).toMatchObject({ helpers:3, waived:team[0].waived+team[1].waived+half[0].waived, spent:133550, outstanding:6500,
       byCategory:{venue:78000,food:24500,materials:3750,insurance:4500,helpers:16800,travel:6000}, cashBalance:x.sum.balance-133550 });
     expect(x.sum).toEqual(costs.sum);
     expect(x.expensesCsv).toContain('MUSTER-A-09');

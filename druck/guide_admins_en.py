@@ -220,7 +220,7 @@ def build():
         'Switch on <b>“Registration is open”</b> and share the address <b>…/c/&lt;short name&gt;/anmeldung</b> (with “Invitation only”: send invitations). '
         'Below, <b>“Status”</b> shows what participants currently see – open until …, opens on …, invitation only or “still a draft”.',
         '<b>Invitations</b> (Participants): to previous participants (only with their consent; choose: last con, all previous cons or a specific one) or by hand to individual addresses (also from an <b>Excel or CSV file</b>, template under “Which format?”; <b>“Preview email”</b> shows the email) – '
-        'with the tick <b>“Helper, free of charge”</b> if someone shouldn\'t pay. Before sending, a <b>check page</b> shows what the registration asks for '
+        'with the tick <b>“Helper, free of charge”</b> if someone shouldn\'t pay (companions pay as usual). Before sending, a <b>check page</b> shows what the registration asks for '
         '(with “change”) and what is still missing; only there “Send now”.',
     ])
     y = sub(y, 'Handling registrations – in three steps', 40 * mm)
@@ -235,7 +235,7 @@ def build():
              'Once the money has arrived: switch on <b>“Paid”</b> for the registration. The <b>payment confirmation with the '
              'board access</b> then goes out automatically (username + link to set a password).')
     y = bullets(y, [
-        '<b>Helper, free of charge</b>: tick for the registration – amount €0, access without payment.',
+        '<b>Helper, free of charge</b>: a switch for each person in the registration – they pay nothing, the others pay as usual. Access goes to everyone together once nothing is outstanding.',
         '<b>Cancellation policy</b> (Registration › “Free cancellation until”, plus “After that”): shown on the registration page, in the acceptance, the payment confirmation and when cancelling. '
         'If someone cancels after paying, the registration shows <b>“Refund due”</b> (before the deadline) or “after the deadline”; you transfer the money yourself, then '
         'tick <b>“Refunded”</b> (partial amounts too). Filter <b>“Refund open”</b>.',

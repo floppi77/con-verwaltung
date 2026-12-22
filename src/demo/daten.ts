@@ -25,7 +25,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.80.0';
+export const DEMO_DATA_VERSION = '0.81.0';
 
 /** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
 async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
@@ -144,8 +144,8 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const LAST = ['Albers', 'Brandt', 'Conrad', 'Dietz', 'Ebert', 'Fuchs', 'Graf', 'Hoffmann', 'Jansen', 'Keller', 'Lorenz', 'Möller', 'Nowak', 'Otto', 'Peters', 'Roth', 'Sauer', 'Thiele', 'Vogt', 'Winter'];
   const WOMEN = new Set(['Anna', 'Clara', 'Eva', 'Greta', 'Ida', 'Katrin', 'Mara', 'Olga', 'Rieke', 'Tanja', 'Vera', 'Yvonne', 'Bettina', 'Doris', 'Frieda', 'Heike', 'Jana', 'Lena']);
   const NICKS = ['Würfelkönig', 'Meeple', 'Kniffel', 'Joker', 'Strategin'];
-  type P = { id: string; first: string; last: string; board: string; key: string; nick: string; stay: 'night' | 'day'; days: string[]; type: string | null; lodging: string | null; boardId?: string; tariff: string | null };
-  type G = { id: string; ref: number; persons: P[]; status: string; paid: boolean; helper: boolean; email: string; amount: number; note: string };
+  type P = { id: string; first: string; last: string; board: string; key: string; nick: string; stay: 'night' | 'day'; days: string[]; type: string | null; lodging: string | null; boardId?: string; tariff: string | null; helper?: boolean };
+  type G = { id: string; ref: number; persons: P[]; status: string; paid: boolean; helper: boolean; email: string; amount: number; waived: number; note: string };
   const taken = new Set<string>(); let fi = 0;
   const person = (stay: P['stay'], pDays: string[], typeIdx = -1): P => {
     const first = FIRST[fi++ % FIRST.length]; let last: string, key: string;
@@ -156,13 +156,14 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   };
   const regs: G[] = []; let ref = 0;
   const NOTES = ['Komme erst gegen 21 Uhr.', 'Bringe meinen Tisch-Organizer mit.', 'Kann beim Aufbau helfen.', ''];
+  const priceOf = (p: P) => {
+    const base = p.stay === 'night' ? p.days.length * TYPES[typeIds.indexOf(p.type!)].price : p.days.length * rs.prices.dayGuest;
+    return p.tariff === 'kind' ? Math.round(base / 2) : p.tariff === 'verein' ? Math.max(0, base - 500 * p.days.length) : base;
+  };
   const reg = (ps: P[], status: string) => {
-    const amount = ps.reduce((a, p) => {
-      const base = p.stay === 'night' ? p.days.length * TYPES[typeIds.indexOf(p.type!)].price : p.days.length * rs.prices.dayGuest;
-      return a + (p.tariff === 'kind' ? Math.round(base / 2) : p.tariff === 'verein' ? Math.max(0, base - 500 * p.days.length) : base);
-    }, 0);
+    const amount = ps.reduce((a, p) => a + priceOf(p), 0);
     const email = (ps[0].first + '.' + ps[0].last).toLowerCase().replace(/ö/g, 'oe').replace(/[^a-z.]/g, '') + '@demo.invalid';
-    const g: G = { id: id(), ref: ++ref, persons: ps, status, paid: false, helper: false, email, amount, note: chance(0.3) ? pick(NOTES) : '' };
+    const g: G = { id: id(), ref: ++ref, persons: ps, status, paid: false, helper: false, email, amount, waived: 0, note: chance(0.3) ? pick(NOTES) : '' };
     regs.push(g); return g;
   };
   const SIZES = [1, 2, 1, 3, 2, 1, 2, 1, 4, 1, 2, 1, 1, 2];
@@ -178,9 +179,9 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   regs.forEach((g, i) => { g.status = i % 4 === 3 ? 'pending' : 'confirmed'; });
   const conf = regs.filter(g => g.status === 'confirmed');
   conf.forEach((g, i) => { g.paid = i % 5 !== 4; });
-  // Regulären Preis für den Vergleich behalten. Nur amount_override setzt den Beitrag auf null.
+  // Helfer zahlen nichts; ihr regulärer Preis bleibt in waived für den Vergleich in der Finanzübersicht.
   const helpers = conf.filter(g => g.persons.length === 1 && g.persons[0].stay === 'night').slice(0, 2);
-  helpers.forEach(g => { g.helper = true; g.paid = false; });
+  helpers.forEach(g => { g.helper = true; g.persons[0].helper = true; g.waived = g.amount; g.amount = 0; g.paid = false; });
   await seedExpenses(add,C,today,now,helpers.map(g => g.persons[0].first+' '+g.persons[0].last));
   reg([person('night', nights)], 'waitlist'); reg([person('night', nights, 1)], 'waitlist'); reg([person('day', [days[2]])], 'cancelled');
   // Zimmer: Zugesagte mit Übernachtung bekommen ein Zimmer ihrer Art (Gruppen zusammen), ein paar bleiben offen
@@ -200,18 +201,21 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   }
   // Die zweite Zahlung wird nach der Anzahlungsrechnung ergänzt. Die sechste bleibt zum Ausprobieren offen.
   const paid = conf.filter(g => g.paid && !g.helper && g.amount > 0);
+  // Helfer je Person: eine Anmeldung zu zweit, nur die Begleitperson hilft und ist kostenlos dabei (hinter den Anmeldungen mit Rechnung)
+  const mixed = paid.slice(6).find(g => g.persons.length === 2);
+  if (mixed) { const p = mixed.persons[1]; p.helper = true; mixed.waived = priceOf(p); mixed.amount -= mixed.waived; }
   for (const g of regs) {
     const partial = g === paid[1] || g === paid[5];
     const created = now - Math.floor((3 + rnd() * 25) * 864e5), statusMs = created + 864e5, paidMs = g.paid ? created + 3 * 864e5 : null;
-    add(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, orga_note, amount, amount_override, paid_ms, paid_amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, access_sent_ms, helper)
+    add(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, orga_note, amount, waived, paid_ms, paid_amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, access_sent_ms, helper)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
-      g.id, C, g.ref, g.email, 'demo-' + g.id, g.status, g.note, g.helper ? 'Hilft beim Auf- und Abbau.' : g === shorter ? 'Abgesprochen, passt. Zum Ausprobieren: „Bearbeiten“, letzte Nacht abwählen, „Speichern und Hinweis schreiben“.' : '', g.amount, g.helper ? 0 : null, paidMs, partial ? Math.floor(g.amount / 2) : null,
+      g.id, C, g.ref, g.email, 'demo-' + g.id, g.status, g.note, g.helper ? 'Hilft beim Auf- und Abbau.' : g === mixed ? mixed.persons[1].first + ' hilft beim Abbau und zahlt nichts, ' + mixed.persons[0].first + ' zahlt normal.' : g === shorter ? 'Abgesprochen, passt. Zum Ausprobieren: „Bearbeiten“, letzte Nacht abwählen, „Speichern und Hinweis schreiben“.' : '', g.amount, g.waived, paidMs, partial ? Math.floor(g.amount / 2) : null,
       created, created, created, g.status === 'pending' ? created : statusMs, g.paid || g.helper ? statusMs : null, g.helper ? 1 : 0);
-    g.persons.forEach((p, i) => add(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, minor, guardian, gender, smoker, tariff_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, '', ?, ?, ?, ?, ?, ?)`,
+    g.persons.forEach((p, i) => add(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, minor, guardian, gender, smoker, tariff_id, helper)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)`,
       p.id, g.id, C, i, p.first, p.last, p.nick, p.stay, JSON.stringify(p.days), p.type, p.lodging, chance(0.15) ? 'veg' : chance(0.06) ? 'vegan' : 'normal',
       chance(0.08) ? 'Erdnüsse' : '', p.boardId ?? null, p.tariff === 'kind' ? 1 : 0, p.tariff === 'kind' ? g.persons[0].first + ' ' + g.persons[0].last : '',
-      p.stay === 'night' ? (WOMEN.has(p.first) ? 'w' : 'm') : '', p.stay === 'night' ? (chance(0.15) ? 'ja' : 'nein') : '', p.tariff ?? ''));
+      p.stay === 'night' ? (WOMEN.has(p.first) ? 'w' : 'm') : '', p.stay === 'night' ? (chance(0.15) ? 'ja' : 'nein') : '', p.tariff ?? '', p.helper ? 1 : 0));
   }
 
   // Räume, Tische, Partien (jede Partie an einem freien Tisch)

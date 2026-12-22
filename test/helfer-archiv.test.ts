@@ -42,7 +42,7 @@ it('Helfer ohne Kosten: Haken in der Anmeldung, Helfer-Einladung, Allergien für
   const h = await call(C + 'anmeldung', { inviteOk: false, email: 'hugo@example.org', persons: [{ firstName: 'Hugo', lastName: 'Hilft', stay: 'day', days: [day(20)] }] }, { invite: tok });
   expect(h.data.error).toBeUndefined();
   const rh = (await call(C + 'orga/anmeldung/liste', undefined, T())).data.registrations.find((r: any) => r.email === 'hugo@example.org');
-  expect(rh).toMatchObject({ helper: true, amount: 0, amountCalc: 1500 });
+  expect(rh).toMatchObject({ helper: true, amount: 0, waived: 1500 });
   // ohne Helfer-Haken: normaler Link bleibt kostenpflichtig; fremder Schlüssel ändert nichts
   const n = await call(C + 'anmeldung', { inviteOk: false, email: 'nora@example.org', persons: [{ firstName: 'Nora', lastName: 'Normal', stay: 'day', days: [day(20)] }] }, { invite: 'x'.repeat(30) });
   expect((await call(C + 'orga/anmeldung/liste', undefined, T())).data.registrations.find((r: any) => r.email === 'nora@example.org')).toMatchObject({ helper: false, amount: 1500 });
