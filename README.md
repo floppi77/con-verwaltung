@@ -2,6 +2,8 @@
 
 [English](#english) · [Anleitung für Veranstalter (PDF)](docs/Anleitung-Veranstalter.pdf) · [Anleitung für Admins (PDF)](docs/Anleitung-Admins.pdf)
 
+Für nichtkommerzielle Cons kostenlos. **Für kommerzielle Nutzung ist eine [eigene Lizenz](#kommerzielle-lizenz) erforderlich.**
+
 Organisiere deine Brettspiel-Con von der Anmeldung bis zur Abrechnung. Auf der Live-Pinnwand finden Gäste freie Plätze, eröffnen Spieltische und planen ihre Partien. Die Oberfläche gibt es auf Deutsch und Englisch.
 
 **[Live-Demo ausprobieren](https://con-verwaltung.bgcondemo.workers.dev/c/demo)** – auch als Admin, ohne Passwort. Alles ist öffentlich und wird jede Nacht zurückgesetzt. Bitte nur erfundene Daten verwenden.
@@ -10,9 +12,15 @@ Organisiere deine Brettspiel-Con von der Anmeldung bis zur Abrechnung. Auf der L
 
 ## Was kann die Con-Verwaltung?
 
-- **Vor der Con:** Einladungen verschicken, Anmeldungen und Zahlungen verwalten, Zimmer verteilen und Mahlzeiten planen.
-- **Während der Con:** Spielpartner und Regelerklärer finden, Wartelisten und Tisch-Chat nutzen, im Raumplan nachsehen und auf dem Flohmarkt stöbern.
-- **Nach der Con:** Rechnungen als PDF erstellen, Daten fürs Finanzamt exportieren und die Con auswerten.
+- **Anmeldung:** Einladungen und Rundmails verschicken, Tarife und Ermäßigungen festlegen, Wartelisten führen.
+- **Unterkunft:** Zimmeraufteilungen vorschlagen lassen, die Familien und Zimmerwünsche berücksichtigen.
+- **Verpflegung:** Mahlzeiten abfragen, Kochteams einteilen und Einkaufslisten aus Rezepten erstellen.
+- **Spieltische:** Freie Plätze im Raumplan finden, im Tisch-Chat Absprachen treffen und beim Nachrücken eine Push-Nachricht erhalten.
+- **Spielpartner:** Passende Mitspieler einladen oder Regeln erklären, ohne selbst mitzuspielen.
+- **Programm:** Partien, Mahlzeiten und Veranstaltungen in „Mein Plan“ sammeln und im eigenen Kalender abonnieren.
+- **Spiele und Flohmarkt:** Mitgebrachte Spiele ankündigen, Spielwünsche äußern und Spiele zum Verkauf anbieten.
+- **Abrechnung:** Zahlungen erfassen, signierte PDF-Rechnungen verschicken und Daten fürs Finanzamt exportieren.
+- **Nächste Con:** Statistiken auswerten und eine neue Con aus einer Vorlage anlegen.
 
 ## Eigene Con einrichten
 
@@ -38,6 +46,8 @@ Für private, Vereins-, Hobby- und gemeinnützige Cons ist die Nutzung unter [Po
 
 [Deutsch](#con-verwaltung) · [Guide for organisers (PDF)](docs/Guide-Organisers.pdf) · [Guide for admins (PDF)](docs/Guide-Admins.pdf)
 
+Free for non-commercial conventions. **Commercial use requires a [separate licence](#commercial-licence).**
+
 Run your board game convention from registration to final accounts. Guests can find open seats, host games and plan their day on a live board. The interface is available in English and German.
 
 **[Try the live demo](https://con-verwaltung.bgcondemo.workers.dev/c/demo)** – no password needed, even for admin access. Use the flag at the top to switch to English. Everything is public and resets nightly. Please use fictional data only.
@@ -46,9 +56,15 @@ Run your board game convention from registration to final accounts. Guests can f
 
 ### What can you do?
 
-- **Before the con:** Send invitations, manage registrations and payments, assign rooms and plan meals.
-- **During the con:** Find players or someone to teach a game, join waiting lists, chat with your table, check room maps and browse the flea market.
-- **After the con:** Create PDF invoices, export tax records and review attendance statistics.
+- **Registration:** Send invitations and group emails, set rates and discounts, and manage waiting lists.
+- **Accommodation:** Get suggested room assignments that take families and room preferences into account.
+- **Meals:** Collect meal choices, assign cooking teams and generate shopping lists from recipes.
+- **Game tables:** Find open seats on the room map, chat with your table and get a push notification when you move off the waiting list.
+- **Players and teachers:** Invite players looking for a game or teach the rules without taking a seat.
+- **Schedule:** See games, meals and events in “My plan” and subscribe in your own calendar.
+- **Games and flea market:** List games you’re bringing, share your wish list and offer games for sale.
+- **Finances:** Record payments, send signed PDF invoices and export tax records.
+- **Next convention:** Review statistics and start a new convention from a template.
 
 ### Set up your own convention
 
