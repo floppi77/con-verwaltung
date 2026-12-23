@@ -27,7 +27,7 @@ window.createConBackend = function (slug, opts) {
   const mod = id => !(last && last.con && last.con.modules && last.con.modules[id] === false);
   /** Favoriten geändert (Stern, „Will ich spielen“, Wunsch): die Pinnwand lädt ihren Stand neu. */
   const favsChanged = () => { try { window.dispatchEvent(new CustomEvent('cv-favs')); } catch (_) { /* egal */ } };
-  let chatUnreadMap = {}, chatTotalMap = {}, mealDone = new Set(), mealDoneLoaded = false, mealReg = [];
+  let chatUnreadMap = {}, chatTotalMap = {}, mealBy = {}, mealDoneLoaded = false, mealReg = []; // mealBy: Personen-ID → {polls: Set beantworteter Abfragen, slots: [Mahlzeiten]}
   let lastRev = null, seenCache = null, marketUnread = 0, dmUnread = 0, pushed = false, lastFetch = 0, seenSig = null, msgStamp = null;
 
   /* ---------- HTTP ---------- */
@@ -92,7 +92,7 @@ window.createConBackend = function (slug, opts) {
   /** Token für einen Namen: schon auf diesem Gerät, sonst anmelden bzw. neu eintragen (Name + PIN [+ Nickname]). */
   // Vor- und Nachname zu einem Pinnwand-Namen („Anna Al.“), solange die Person noch nicht auf diesem Gerät ist
   const fullOf = {};
-  function keep(token, p, extra) { people[nameKey(p.name)] = { token, id: p.id, name: p.name, nickname: p.nickname || '', firstName: p.firstName || '', lastName: p.lastName || '', ...(extra || {}) }; }
+  function keep(token, p, extra) { people[nameKey(p.name)] = { token, id: p.id, name: p.name, nickname: p.nickname || '', firstName: p.firstName || '', lastName: p.lastName || '', hasPin: p.hasPin, ...(extra || {}) }; }
   async function tokenFor(name, pin, nickname, claim) {
     const k = nameKey(name);
     if (people[k] && !claim) return people[k].token;
@@ -121,7 +121,7 @@ window.createConBackend = function (slug, opts) {
     const r = await post('me', { tokens: list.map(p => p.token) }, { bearer: '' });
     const ok = new Set(r.people.map(x => x.index));
     people = {};
-    list.forEach((p, i) => { if (ok.has(i)) { const fresh = r.people.find(x => x.index === i).person; people[nameKey(fresh.name)] = { ...p, name: fresh.name, nickname: fresh.nickname, id: fresh.id, firstName: fresh.firstName || '', lastName: fresh.lastName || '' }; } });
+    list.forEach((p, i) => { if (ok.has(i)) { const fresh = r.people.find(x => x.index === i).person; people[nameKey(fresh.name)] = { ...p, name: fresh.name, nickname: fresh.nickname, id: fresh.id, firstName: fresh.firstName || '', lastName: fresh.lastName || '', hasPin: fresh.hasPin }; } });
     savePeople();
   }
   let meSynced = 0;
@@ -271,8 +271,10 @@ window.createConBackend = function (slug, opts) {
       const count = b.tables.reduce((n, t) => n + t.players.concat(t.waitlist).filter(s => s.personId === p.id).length, 0);
       return { ok: true, name: p.name, count };
     },
-    async changePin(name, pin) { const p = people[nameKey(name)]; if (!p) throw new Error('Diese PIN kannst du nur auf deinem eigenen Gerät ändern.'); await post('me/pin', { pin }, { person: p.token }); return { ok: true, name: p.name }; },
-    async myPinNames(names) { return names.filter(n => people[nameKey(n)]); },
+    async changePin(name, pin) { const p = people[nameKey(name)]; if (!p) throw new Error('Diese PIN kannst du nur auf deinem eigenen Gerät ändern.'); await post('me/pin', { pin }, { person: p.token }); p.hasPin = true; savePeople(); return { ok: true, name: p.name }; },
+    async myPinNames(names) { return names.filter(n => { const p = people[nameKey(n)]; return p && p.hasPin !== false; }); },
+    /** Meldet sich diese Person mit PIN an? Mit Konto (Benutzername + Passwort) nicht, der Demo-Admin auch nicht. */
+    usesPin: n => { const p = people[nameKey(n)]; return !!p && !p.account && !p.demo; },
     pinNameForToken: async () => null,
     knowsName: n => !!people[nameKey(n)],
     /** Namensregel dieser Con: 'voll' (Vor- + Nachname → „Anna Al.“), 'nick' (nur Nicknamen) oder 'frei' (früher). */
@@ -450,19 +452,26 @@ window.createConBackend = function (slug, opts) {
     /* Essensabfragen */
     mealPolls: () => (last && last.meals) || [],
     /** Hat eine Person dieses Geräts die Abfrage schon beantwortet? (einmal beim Start abgefragt) */
-    mealAnswered: id => mealDone.has(id),
-    markMealAnswered: (id, yes) => { if (yes) mealDone.add(id); else mealDone.delete(id); },
+    mealAnswered: id => Object.values(people).some(p => mealBy[p.id] && mealBy[p.id].polls.has(id)),
+    /** Antworten je Person dieses Geräts: [{id, name, answered, slots}] (slots: nur Mahlzeiten dieser Abfrage) */
+    mealAnswers(id) {
+      const own = new Set((((last && last.meals) || []).find(p => p.id === id) || { slots: [] }).slots.map(s => s.id));
+      return this.myPeople().map(p => { const m = mealBy[p.id]; return { id: p.id, name: p.name, answered: !!m && m.polls.has(id), slots: m ? m.slots.filter(s => own.has(s)) : [] }; });
+    },
+    markMealAnswered(id, personId, slots) {
+      const own = new Set((((last && last.meals) || []).find(p => p.id === id) || { slots: [] }).slots.map(s => s.id)), m = mealBy[personId] || (mealBy[personId] = { polls: new Set(), slots: [] });
+      m.polls.add(id); m.slots = m.slots.filter(s => !own.has(s)).concat(slots);
+    },
     async loadMealDone() {
-      mealDone = new Set(); const reg = [];
-      if (!mod('essen')) { mealReg = reg; mealDoneLoaded = true; return mealDone; }
+      const by = {}, reg = [];
+      if (!mod('essen')) { mealBy = by; mealReg = reg; mealDoneLoaded = true; return; }
       for (const p of Object.values(people)) {
         try {
-          const r = await get('meals/mine', { person: p.token, bearer: '' }); r.entries.forEach(e => mealDone.add(e.poll_id));
+          const r = await get('meals/mine', { person: p.token, bearer: '' }); by[p.id] = { polls: new Set(r.entries.map(e => e.poll_id)), slots: r.slots || [] };
           if (r.registration) reg.push({ name: p.name, ...r.registration }); // Essen laut Anmeldung (nur für verknüpfte Personen)
         } catch { /* egal */ }
       }
-      mealReg = reg;
-      mealDoneLoaded = true; return mealDone;
+      mealBy = by; mealReg = reg; mealDoneLoaded = true;
     },
     mealDoneLoaded: () => mealDoneLoaded,
     /** Essen laut Anmeldung für die Personen dieses Geräts: [{name, stay, days, meals, diet}] */

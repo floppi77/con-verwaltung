@@ -510,7 +510,7 @@
     }
     const a = el('span', 'ava', initials(who[0])); a.style.background = avatarColor(who[0]); a.setAttribute('aria-hidden', 'true');
     const b = chip('', 'who', () => openDevice(), a, noTr(el('span', 'lbl', who.length === 1 ? who[0] : who[0] + ' +' + (who.length - 1))), who.length > 1 ? el('b', 'n', '+' + (who.length - 1)) : '');
-    b.title = who.join(', '); b.setAttribute('aria-label', tf('Angemeldet als {*}. PIN und Benachrichtigungen öffnen', who.join(', '))); return b;
+    b.title = who.join(', '); b.setAttribute('aria-label', tf(pinNames().length ? 'Angemeldet als {*}. PIN und Benachrichtigungen öffnen' : 'Angemeldet als {*}. Konto und Benachrichtigungen öffnen', who.join(', '))); return b;
   }
   /** Die nächste eigene Partie – mit „In den Kalender“ gleich daran. */
   function nextCard(){
@@ -680,7 +680,7 @@
     else { c.append(el('b', null, dayAll.length), T(dayAll.length === 1 ? ' Partie' : ' Partien'), ' · ', el('b', null, seats), T(seats === 1 ? ' freier Platz' : ' freie Plätze')); }
 
     if (lunch && !all && active === lunch.tag) list.append(lunchCard(lunch)); // angepinnt, unabhängig von Filtern
-    // Essensabfrage: einmal zeigen, bis jemand von diesem Gerät abgeschickt hat (danach über „Essen: meine Auswahl“)
+    // Essensabfrage: nur bis jemand von diesem Gerät geantwortet hat (danach unter Infos › „Mein Essen“)
     (modCall('essen', 'cards') || []).forEach(c => list.append(c)); // Modul „Essen“: Essensabfragen
     if (!data.length) { if (!conOver) list.append(emptyState(dayAll.length > 0)); return; }
 
@@ -731,7 +731,7 @@
     row.append(b);
     if (!me && !waitPos && !closed && !conOver && !signupLater()) {
       if (f > 0) row.append(btn(T('Mitspielen'), 'btn-primary btn-sm', () => openJoin(t), 'plus'));
-      else if ((t.warteliste || []).length < 20) row.append(btn(T('Auf die Warteliste'), 'btn-soft btn-sm', () => openJoin(t, true), 'clock'));
+      else if ((t.warteliste || []).length < 20) { const w = btn(T('Warteliste'), 'btn-soft btn-sm', () => openJoin(t, true), 'clock'); w.setAttribute('aria-label', T('Auf die Warteliste')); w.title = T('Auf die Warteliste'); row.append(w); }
     }
     return row;
   }
@@ -976,56 +976,61 @@
       const ub = el('button', null, T('Aktualisieren')); ub.type = 'button'; ub.addEventListener('click', () => openCal(t)); cw.append(ub);
       c.append(cw);
     }
-    // Eigene Tische: Chat und Abmelden stehen direkt da, alles Seltenere unter „Mehr“
-    const actions = el('div','actions'), more = [];
+    // Knopfzeile: auf jeder Karte gleich aufgebaut. Der Hauptknopf (Mitspielen, Warteliste) füllt die Breite, daneben stehen nur Symbole.
+    // Ohne Hauptknopf (eigene Tische, geschlossen) tragen die Knöpfe ihren Text. Alles Seltenere liegt hinter „⋯“.
+    const row = el('div', 'cact'), more = []; let main = null; const side = [];
+    /** Knopf mit Symbol und Text; der Text ist neben einem Hauptknopf ausgeblendet (con.html, .cact) und bleibt als Name für Vorlesehilfen. */
+    const act = (label, cls, fn, ic) => { const b = el('button', 'btn ' + cls); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.append(icon(ic), el('span', 'l', label)); b.addEventListener('click', fn); return b; };
     if ((me || t.own) && !conOver && !ended && !inAbo) more.push(btn(T('In den Kalender'),'btn-ghost btn-sm', () => openCal(t), 'cal'));
     if (me) {
       const seated = t.teilnehmer.filter(p => p.me);
       more.push(btn(T('Kommentar'),'btn-ghost btn-sm', () => openComment(t, me), 'edit'));
-      // Mehrere eigene Personen am Tisch (z. B. Familie auf einem Handy): je Person abmelden
-      seated.forEach(p => actions.append(btn(seated.length > 1 ? tf('{*} abmelden', p.name) : T('Abmelden'),'btn-ghost btn-sm', async () => {
+      const leave = p => async () => {
         if (await confirmDialog(seated.length > 1 ? tf('{*} von „{*}“ abmelden?', p.name, t.spiel) : tf('Von „{*}“ abmelden?', t.spiel), T('Der Platz wird wieder für andere frei.'), T('Abmelden'), true)) change('leaveTable', seated.length > 1 ? tf('{*} ist abgemeldet', p.name) : T('Du bist abgemeldet'), t.id, p.name);
-      }, 'leave')));
+      };
+      // Mehrere eigene Personen am Tisch (z. B. Familie auf einem Handy): je Person abmelden, dann unter „⋯“
+      if (seated.length === 1) side.push(act(T('Abmelden'), 'btn-ghost', leave(seated[0]), 'leave'));
+      else seated.forEach(p => more.push(btn(tf('{*} abmelden', p.name), 'btn-ghost btn-sm', leave(p), 'leave')));
       // Weitere Person von diesem Gerät dazu (z. B. Partner oder Kind)
       if (!closed && !ended && !conOver && f > 0 && !signupLater()) more.push(btn(T('Weitere Person'),'btn-ghost btn-sm', () => {
         openJoin(t); prefillWho('joinname', ''); $('join-h').textContent = T('Weitere Person'); $('join-warn').hidden = true; $('join-save-txt').textContent = T('Mitspielen'); syncPinField('joinname', 'join-pin-f'); $('joinname').focus();
       }, 'plus'));
     } else if (waitPos) {
-      actions.append(btn(T('Warteliste verlassen'),'btn-ghost btn-sm grow', async () => {
+      main = btn(T('Warteliste verlassen'),'btn-ghost main', async () => {
         if (await confirmDialog(T('Warteliste verlassen?'), tf('Du rückst dann bei „{*}“ nicht mehr automatisch nach.', t.spiel), T('Verlassen'), true)) change('leaveWaitlist', T('Du stehst nicht mehr auf der Warteliste'), t.id);
-      }, 'leave'));
+      }, 'leave');
     } else if (!closed && !ended && !conOver && signupLater()) {
-      const n = el('div', 'signup-later'); n.append(icon('clock'), tf('Anmeldung ab {*}', whenTxt(eventInfo.startMs))); actions.append(n);
+      main = el('div', 'signup-later main'); main.append(icon('clock'), tf('Anmeldung ab {*}', whenTxt(eventInfo.startMs)));
     } else if (!closed && !ended && f > 0 && !conOver) {
-      const b = btn(T('Mitspielen'),'btn-primary grow', () => openJoin(t), 'plus'); actions.append(b);
+      main = btn(T('Mitspielen'),'btn-primary main', () => openJoin(t), 'plus');
     } else if (!closed && !ended && !conOver && wl.length < 20) {
-      actions.append(btn(T('Auf die Warteliste'),'btn-soft grow', () => openJoin(t, true), 'clock'));
+      main = btn(T('Auf die Warteliste'),'btn-soft main', () => openJoin(t, true), 'clock');
     }
     // Tisch-Chat für Ersteller und Mitspieler; alle anderen können dem Ersteller schreiben (wenn er ein Handy eingetragen hat)
     if (me || t.own) {
       if (modOn('chat') && mod('chat')) { // Modul „Tisch-Chat“ (geladen)
-        const n = backend.chatUnreadOf(t.id), tot = backend.chatTotalOf(t.id), cb = btn('Chat' + (tot && !n ? ' (' + tot + ')' : ''), 'btn-ghost btn-sm', () => modCall('chat', 'openChat', t), 'chat');
-        if (n) cb.append(el('span', 'chat-n', String(n)));
-        actions.prepend(cb);
+        const n = backend.chatUnreadOf(t.id), tot = backend.chatTotalOf(t.id), cb = act('Chat' /* i18n-ok */ + (tot ? ' (' + tot + ')' : ''), 'btn-ghost', () => modCall('chat', 'openChat', t), 'chat');
+        if (n) { cb.append(el('span', 'chat-n', String(n))); cb.querySelector('.l').textContent = 'Chat'; // i18n-ok
+          const l = tf(n === 1 ? 'Chat, {*} neue Nachricht' : 'Chat, {*} neue Nachrichten', n); cb.title = l; cb.setAttribute('aria-label', l); }
+        side.unshift(cb);
       }
     } else if (t.hostId && !t.hostManual && !conOver && mod('spiele')) {
-      actions.append(btn(tf('Nachricht an {*}', t.ersteller), 'btn-ghost btn-sm', () => modCall('spiele', 'openHostMsg', t), 'chat'));
+      side.push(act(tf('Nachricht an {*}', t.ersteller), 'btn-ghost', () => modCall('spiele', 'openHostMsg', t), 'chat'));
     }
-    if (isQuizName(t.spiel) && t.owner && !t.gruppen) more.push(btn(T('Gruppen auslosen'),'btn-soft btn-sm', () => ownerGroups(t), 'seat'));
-    if (t.owner) {
-      more.push(btn(T('Mitspieler'),'btn-ghost btn-sm', () => openPeople(t), 'seat'));
-      const mg = btn(T('Verwalten'), (me ? 'btn-ghost' : 'btn-soft') + ' btn-sm', () => openManage(t), 'cog');
-      if (me) more.push(mg); else actions.append(mg);
+    if (me && isQuizName(t.spiel) && t.owner && !t.gruppen) more.push(btn(T('Gruppen auslosen'),'btn-ghost btn-sm', () => ownerGroups(t), 'seat'));
+    if (t.owner) { // Mitspieler, Bearbeiten, Gruppen auslosen, Schließen, Löschen: alles in „Verwalten“
+      if (me) more.push(btn(T('Verwalten'), 'btn-ghost btn-sm', () => openManage(t), 'cog')); else side.push(act(T('Verwalten'), 'btn-ghost', () => openManage(t), 'cog'));
     }
     const sp = (t.own || t.owner) && !closed && !ended && !conOver ? modCall('spielpartner', 'cardHint', t) : null; // Modul „Spielpartner“: Suchende einladen
     if (sp) c.append(sp);
-    if (more.length === 1) actions.append(more[0]);
-    else if (more.length) {
-      const on = moreOpen.has(t.id), box = el('div', 'actions actions-more'); box.id = 'more-' + t.id; box.hidden = !on; box.append(...more);
-      const mb = btn(on ? T('Weniger') : T('Mehr'), 'btn-ghost btn-sm more-b', () => { on ? moreOpen.delete(t.id) : moreOpen.add(t.id); render(); document.querySelector('.card[data-id="' + CSS.escape(t.id) + '"] .more-b')?.focus({preventScroll: true}); });
-      mb.setAttribute('aria-expanded', String(on)); mb.setAttribute('aria-controls', box.id); actions.append(mb); c.append(actions, box); return c;
+    if (main) row.append(main);
+    row.append(...side);
+    if (more.length) {
+      const on = moreOpen.has(t.id), box = el('div', 'cact-more'); box.id = 'more-' + t.id; box.hidden = !on; box.append(...more);
+      const mb = act(on ? T('Weniger') : T('Mehr'), 'btn-ghost dots', () => { on ? moreOpen.delete(t.id) : moreOpen.add(t.id); render(); document.querySelector('.card[data-id="' + CSS.escape(t.id) + '"] .dots')?.focus({preventScroll: true}); }, 'dots');
+      mb.setAttribute('aria-expanded', String(on)); mb.setAttribute('aria-controls', box.id); row.append(mb); c.append(row, box); return c;
     }
-    if (actions.childElementCount) c.append(actions);
+    if (row.childElementCount) c.append(row);
     return c;
   }
   const moreOpen = new Set(); // Karten mit aufgeklapptem „Mehr“ (bleibt beim Neuzeichnen offen)
@@ -1504,6 +1509,8 @@
     return peopleOptions;
   }
   const closedBoard = () => !!(eventInfo && eventInfo.boardClosed);
+  /** Nur Angemeldete – auch auf der Zugangsseite, auf der die Con-Daten noch fehlen. */
+  const onlyAccounts = () => closedBoard() || gateShown;
   /** Geschlossene Pinnwand ohne eigene Person auf diesem Gerät: erst anmelden. */
   function needLogin(){
     if (!closedBoard() || adminKey || myNames().length) return false;
@@ -1942,6 +1949,8 @@
   const pinKnown = name => backend.knowsName(name);
   const rememberPin = name => { const l = readJson(KEY_PINS, []); if (!l.includes(nameKey(name))) { l.push(nameKey(name)); ls.set(KEY_PINS, JSON.stringify(l)); } };
   const myNames = () => backend.myPeople().map(p => p.name);
+  /** Eigene Namen, die sich mit PIN anmelden. Wer ein Konto hat, braucht keine: Der Server nimmt dann nur Benutzername und Passwort. */
+  const pinNames = () => myNames().filter(n => backend.usesPin(n));
   /** Name zum Vorbelegen: der zuletzt benutzte, wenn er zu diesem Gerät gehört – sonst die angemeldete Person (mit Konto zuerst). */
   function defaultName(){
     const mine = backend.myPeople(), last = ls.get(KEY_NAME) || '';
@@ -1958,7 +1967,7 @@
   // Welche eigenen Namen haben schon eine PIN? (nach jedem Laden einmal abgleichen)
   let pinSyncedFor = '';
   async function syncPins(){
-    const names = myNames(), sig = token + '|' + names.map(nameKey).sort().join(',');
+    const names = pinNames(), sig = token + '|' + names.map(nameKey).sort().join(',');
     if (!names.length || sig === pinSyncedFor) { if (!names.length) pinMissing = []; return; }
     pinSyncedFor = sig;
     try {
@@ -2036,7 +2045,7 @@
   };
 
   function renderPinList(withPin){
-    const names = myNames(), list = $('pin-list'); list.replaceChildren();
+    const names = pinNames(), list = $('pin-list'); list.replaceChildren();
     $('pin-mine').hidden = !names.length;
     names.forEach(n => {
       const has = withPin.some(w => nameKey(w) === nameKey(n)), row = el('div', 'pin-row');
@@ -2062,17 +2071,17 @@
     });
   }
   async function openDevice(intro, prefillName, claim){
-    const has = anyMine(), acc = !!backend.account();
+    const has = anyMine() || myNames().length > 0, acc = !!backend.account(); // has: auf diesem Gerät ist jemand angemeldet (auch ohne Partie)
     takeOver = claim ? prefillName : ''; $('devicemodal').classList.toggle('claiming', !!claim);
     $('rec-go').textContent = T(claim ? 'PIN festlegen und übernehmen' : 'Wiedererkennen'); $('rec-forgot').hidden = !!claim;
-    $('device-h').textContent = prefillName ? tf('Bist du {*}?', prefillName) : T(acc ? 'Konto & Benachrichtigungen' : has ? 'PIN & Benachrichtigungen' : 'Schon eingetragen?');
+    $('device-h').textContent = prefillName ? tf('Bist du {*}?', prefillName) : T(acc ? 'Konto & Benachrichtigungen' : pinNames().length ? 'PIN & Benachrichtigungen' : has ? 'Benachrichtigungen' : 'Schon eingetragen?');
     $('device-sub').textContent = intro || (prefillName ? tf('Dann gib deine PIN ein – danach bist du auf diesem Gerät wieder {*}.', prefillName)
-      : [has && myNames().length ? tf('Angemeldet als {*}.', myNames().join(', ')) : '', acc ? T('Dein Zugang gilt auf allen Geräten und für alle Cons.') : has ? '' : T('Mit Benutzername und Passwort – oder ohne Konto mit Name und PIN.')].filter(Boolean).join(' '));
+      : [has && myNames().length ? tf('Angemeldet als {*}.', myNames().join(', ')).replace(/\.\.$/, '.') : '', acc ? T('Dein Zugang gilt auf allen Geräten und für alle Cons.') : has ? '' : onlyAccounts() ? T('Diese Pinnwand ist nur für angemeldete Teilnehmende.') : T('Mit Benutzername und Passwort – oder ohne Konto mit Name und PIN.')].filter(Boolean).join(' '));
     applyNameMode(); $('rec-error').textContent = ''; $('rec-name').value = prefillName || ''; $('rec-name-last').value = ''; $('rec-pin').value = '';
-    $('pin-recover').hidden = (has || acc) && !prefillName; $('pin-orga').hidden = !adminKey; $('pin-mine').hidden = true;
+    $('pin-recover').hidden = (has || acc) && !prefillName; $('rec-closed').hidden = !!prefillName || !onlyAccounts(); $('pin-orga').hidden = !adminKey; $('pin-mine').hidden = true;
     if (!$('devicemodal').open) $('devicemodal').showModal();
     renderPushSec(); renderAccountSec();
-    if (!$('pin-recover').hidden) (prefillName ? $('rec-pin') : $('rec-name')).focus();
+    if (!$('pin-recover').hidden) (prefillName ? $('rec-pin') : onlyAccounts() && !$('acct-login').hidden ? $('acct-user') : $('rec-name')).focus();
     if (has && !prefillName) { renderPinList([]); try { renderPinList(await call('myPinNames', myNames(), auth())); } catch (_) {} }
   }
   // Namen gehört einem anderen Gerät → „Bist du …?“ anbieten; nach Erfolg wird die Aktion wiederholt.

@@ -2,6 +2,16 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.86.0 – Dezember 2026
+
+**Pinnwand**
+
+- Knöpfe an den Tischen sind überall gleich aufgebaut: „Mitspielen“ und „Auf die Warteliste“ füllen die Breite, daneben stehen Nachricht, Chat und Verwalten als Symbole. Selteneres liegt hinter „⋯“. „Mitspieler“ ist kein eigener Knopf mehr, es steht im Zahnrad als „Mitspieler verwalten“.
+- Essensabfrage: Sobald du geantwortet hast, verschwindet sie oben von der Pinnwand. Unter „Infos“ › „Mein Essen“ steht sie mit ihrem Titel, deiner Antwort und einem kleinen Knopf „Ändern“. Sind mehrere Personen auf einem Gerät angemeldet, steht dort auch, für wen noch eine Antwort fehlt.
+- Kalender-Abo: Die Pinnwand erklärt jetzt für Apple, Google, Outlook und Android, wie der Link in den Kalender kommt. Am Handy schickst du ihn dir mit einem Tipp selbst, z. B. für Google Kalender, der Abos nur am Computer annimmt.
+- Anmelden & Benachrichtigungen: Wer ein Konto hat, sieht dort keine PIN mehr. Bisher stand bei jedem „✓ PIN festgelegt“, auch wenn es keine gab. Auf einer Pinnwand nur für Angemeldete steht bei „Name + PIN“, für wen das gedacht ist.
+- Wer mit PIN angemeldet ist, aber noch an keinem Tisch sitzt, sieht dort jetzt seine PIN-Einstellungen statt „Schon eingetragen?“.
+
 ## 0.85.3 – Dezember 2026
 
 - Englisch: Viele Fehlermeldungen erschienen auch bei englischer Oberfläche auf Deutsch, z. B. „Das geht in der Demo nicht“, „Zu viele Anfragen“ oder Hinweise zu PIN und Spielerzahl. Sie sind jetzt vollständig übersetzt, und die automatische Prüfung findet solche Lücken künftig selbst.

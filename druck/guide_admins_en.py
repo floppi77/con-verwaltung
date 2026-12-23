@@ -258,7 +258,7 @@ def build():
     y = sub(y, 'During the con')
     y = bullets(y, [
         '<b>Arrival</b> (Participants): those still missing are at the top. Tap a name = arrived, the room next to it.',
-        'On the <b>board</b> in admin mode: edit, close or delete any table; add and remove players (the waiting list moves up); remove a rules explainer again via “Manage”; '
+        'On the <b>board</b> in admin mode: edit, close or delete any table; add and remove players (the waiting list moves up); remove a rules explainer again via the cog (“Manage”); '
         'draw groups for the pub quiz. Everything appears in the history as “by organisers”.',
         '<b>Announcements</b>: a message to everyone, with a push to their phones. <b>Programme</b>: shown in “Infos” and in “My plan” with calendar subscription.',
         '<b>Board › Games &amp; flea market</b>: search, change or remove games brought along, wish games and offers without leaving Management. Each game has one row with the number of copies (“brought 2×”). Entering your own games and writing messages works on the board.',
@@ -304,7 +304,7 @@ def build():
         ('Board for registered people only?', '<b>Board › People &amp; PINs › “Who may use the board?”</b>: automatic (closed as soon as there is a '
                                               'registration), always closed or always open – below the selection you can read what each setting does. Closed: only signed-in people, organisers and admins see the content, everyone else gets “Sign in”/“Take part”. Helpers without a registration via “Create person” there. '
                                               'Anyone who loses access (cancelled, deleted) is also dropped from the live connection. Calendar links of individual games work without signing in.'),
-        ('Someone without a phone', 'At the table “Players” › choose from the list. Not in the list: first “Create person”.'),
+        ('Someone without a phone', 'At the table cog › “Manage players” › choose from the list. Not in the list: first “Create person”.'),
         ('Wrong name, duplicate', '<b>People &amp; PINs</b> › person › “Change name” or “Delete person” (the person\'s tables remain).'),
         ('Email doesn\'t go out', 'Start page › Settings › System › Email sending: send a test email – the message says what is missing (e.g. password, sender). Above the daily limit the rest follows the next day.'),
         ('Forgot your own password', 'Another admin or the main admin helps (new invitation link). The main admin uses '

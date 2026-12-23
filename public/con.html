@@ -149,7 +149,7 @@
     .dauer-m:hover .dauer-n{text-decoration:underline;text-underline-offset:3px}
     .dauer-t{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;min-width:0}.dauer-n{font-size:16px;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere}
     .dauer-s{color:var(--muted);font-size:13.5px;line-height:1.35;min-width:0}.dauer-i{width:18px;height:18px;color:var(--faint)}
-    .dauer>.btn{flex:none}
+    .dauer>.btn{flex:none;min-width:126px}
     @media (max-width:900px){.dauer-m{grid-template-columns:minmax(0,1fr) auto}.dauer-t{grid-column:1}.dauer-s{grid-column:1;font-size:13px}.dauer-i{grid-column:2;grid-row:1/3}}
     .past-h{display:flex;align-items:center;gap:10px;margin:10px 2px 8px;font-size:12.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
     .past-h::after{content:"";flex:1;height:1px;background:var(--border)}
@@ -207,6 +207,21 @@
     .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
     .actions .btn{flex:1 1 auto}
     .actions .grow{flex:2 1 140px}
+
+    /* Knopfzeile der Tischkarten: Hauptknopf füllt die Breite, daneben quadratische Symbole; ohne Hauptknopf stehen die Texte dabei */
+    .cact{display:flex;gap:8px;margin-top:auto;padding-top:4px}
+    .cact .btn{flex:1 1 auto;min-width:0;min-height:44px;padding:0 8px;gap:6px;font-size:14px;border-radius:12px}
+    .cact .main{flex:1 1 0;font-size:15px}
+    .cact .l{overflow:hidden;text-overflow:ellipsis}
+    .cact .btn{position:relative}.cact .dots,.cact:has(.main) .btn:not(.main){flex:0 0 44px;padding:0}
+    .cact .dots .l,.cact:has(.main) .btn:not(.main) .l{display:none}
+    .cact .chat-n{position:absolute;top:-6px;right:-6px;margin:0;border:2px solid var(--surface);line-height:1.5}
+    .cact .btn:only-child:not(.main){flex:0 1 auto;padding:0 14px}
+    .cact .btn:only-child .l{display:inline}
+    .cact .i{width:17px;height:17px;flex:none}
+    .cact .dots[aria-expanded=true]{background:var(--surface-2);border-color:var(--border-strong)}
+    .cact-more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cact-more[hidden]{display:none}
+    .cact-more .btn{min-width:0;min-height:40px;padding:4px 8px;white-space:normal;line-height:1.2;font-size:13.5px}
 
     /* ---------- Empty / skeleton ---------- */
     .empty{border:1.5px dashed var(--border-strong);border-radius:var(--r);padding:36px 20px;text-align:center;color:var(--muted);margin-top:18px}
@@ -543,7 +558,10 @@
     .nu-t{font-size:17px;font-weight:800;line-height:1.25;letter-spacing:-.01em;overflow-wrap:anywhere}
     .nu-s{font-size:13px;color:var(--muted);line-height:1.35}
     .nu-go{color:var(--brand-ink);transform:rotate(-90deg)}
-    .meal-mine{display:grid;gap:8px;justify-items:start}.meal-mine p{margin:0;line-height:1.4}
+    .meal-mine{display:grid;gap:8px}.meal-mine p{margin:0;line-height:1.4}
+    .mm-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+    .mm-t{flex:1;min-width:0;display:grid;gap:2px;font-size:14px;line-height:1.35;overflow-wrap:anywhere}.mm-t small{color:var(--muted);font-size:12.5px}.mm-t .miss{color:var(--muted)}
+    .mm-row .btn{flex:none}
     /* Karten: Kopf immer sichtbar, Details ausklappbar */
     .card-head{cursor:pointer;display:flex;flex-direction:column;gap:9px;border-radius:10px;-webkit-tap-highlight-color:transparent}
     .card-head:focus-visible{outline:2px solid var(--mark);outline-offset:4px}
@@ -583,8 +601,11 @@
     .pl-opts label{display:inline-flex;gap:6px;align-items:center}
     .pl-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;margin:8px 0}
     .pl-form input,.pl-form select{min-width:0;width:100%}
-    .pl-cal input{width:100%;font-size:13px}
+    .pl-cal input{width:100%;min-height:40px;font-size:13px;border-radius:10px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:6px 10px}.pl-cal a.btn{text-decoration:none}
     .pl-calbox{margin:10px 0}
+    .pl-how{margin-top:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font-size:14px}
+    .pl-how summary{cursor:pointer;padding:11px 14px;font-weight:650;color:var(--brand-ink)}
+    .pl-how dl{margin:0;padding:0 14px 12px;display:grid;gap:2px}.pl-how dt{font-weight:700;margin-top:8px}.pl-how dt:first-child{margin-top:0}.pl-how dd{margin:0;color:var(--muted);line-height:1.45}.pl-how a{color:var(--brand-ink);font-weight:650}
     .pl-cal .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
     .prog-banner{display:flex;align-items:center;gap:8px;width:100%;margin:2px 0 12px;padding:8px 12px;border-radius:12px;border:1px dashed color-mix(in srgb,var(--mark) 55%,var(--border));
       background:var(--brand-soft);color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer}
@@ -626,9 +647,7 @@
     .share:hover{background:var(--surface-2);color:var(--text)}
     .share .i{width:17px;height:17px}
     .card-top{padding-right:38px;min-height:26px;align-content:center}
-    .card .actions .btn-sm{padding:0 9px;gap:6px;font-size:13.5px}.card .actions:has(.more-b){gap:6px}.actions .more-b{flex:0 1 auto}
-    .actions-more{margin-top:0;padding-top:0}
-    .actions-more[hidden]{display:none}
+    .card .actions .btn-sm{padding:0 9px;gap:6px;font-size:13.5px}
     @keyframes flash{0%,100%{box-shadow:var(--shadow)}35%{box-shadow:0 0 0 3px var(--mark),var(--shadow)}}
     .card.flash{animation:flash .9s ease-in-out 2}
     .badge.wait{background:var(--gold-soft);color:var(--gold)}
@@ -642,6 +661,7 @@
     .acct-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
     @media (max-width:420px){.acct-row{grid-template-columns:minmax(0,1fr)}}
     .f input[type=date]{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px}
+    .cact .signup-later{flex:1 1 0;min-width:0}
     .signup-later{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px;border:1px dashed var(--border-strong);color:var(--muted);font-weight:650;font-size:14px;padding:6px 12px;text-align:center}
     .pin-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
     .pin-row b{font-size:15px;overflow-wrap:anywhere}
@@ -789,7 +809,7 @@
       .f-row::-webkit-scrollbar{display:none}
       .filters .chip{flex:1 0 auto;justify-content:center;min-height:44px;padding:0 9px;font-size:13px;gap:5px;white-space:nowrap}
       .dauer{padding:4px 10px 4px 4px;gap:6px}.dauer-m{padding:8px 4px 8px 10px}.dauer .btn{padding:0 11px}
-      @media (max-width:480px){.filters .chip .i{display:none}.dauer .btn .i{display:none}}
+      @media (max-width:480px){.filters .chip .i{display:none}.dauer .btn .i{display:none}.dauer>.btn{min-width:98px}}
       .summary{margin:8px 0 2px;font-size:13px;gap:6px}
       .updated{font-size:11.5px}
       .group-h{margin:4px 2px 8px}
@@ -821,8 +841,8 @@
       .actions .btn{min-width:0;min-height:48px;font-size:14px;padding:0 8px;white-space:normal;text-align:center;line-height:1.2}
       .actions .grow{grid-column:1/-1;flex:auto}
       .actions .signup-later{grid-column:1/-1}
-      .actions:has(.more-b){grid-template-columns:repeat(3,minmax(0,1fr))}
       .actions .btn-sm{min-height:44px}
+      .cact .btn{min-height:46px}.cact .dots,.cact:has(.main) .btn:not(.main){flex-basis:46px}.cact-more .btn{min-height:44px}
       .actions .i{width:17px;height:17px}
       .empty{padding:30px 16px;margin-top:16px}
       .footer-note{font-size:12px;margin-top:26px;padding:14px 0 calc(112px + env(safe-area-inset-bottom))}
@@ -952,6 +972,7 @@
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-meal" viewBox="0 0 24 24"><path d="M7 3v18M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M17 21v-7M17 14c-2 0-3-2-3-5s1.5-6 3-6Z"/></symbol>
   <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
   <symbol id="i-leave" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></symbol>
 </svg>
 
@@ -1150,6 +1171,7 @@
     <section class="dlg-sec" id="acct-sec" hidden><h3>Dein Konto</h3><div id="acct-body" style="display:grid;gap:8px"></div></section>
     <section class="dlg-sec" id="pin-recover">
       <h3>Ohne Konto: Name + PIN</h3>
+      <p class="help" id="rec-closed" style="margin:0" hidden>Nur für Personen, die die Orga mit einer PIN angelegt hat, z. B. Helfer.</p>
       <div class="recrow"><input type="text" id="rec-name" translate="no" maxlength="50" placeholder="Dein Name" autocomplete="nickname" aria-label="Dein Name"><input type="text" id="rec-name-last" maxlength="30" placeholder="Nachname" autocomplete="family-name" aria-label="Nachname" hidden><input type="text" id="rec-pin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="PIN" aria-label="PIN" enterkeyhint="go"></div>
       <button type="button" class="btn btn-primary" id="rec-go">Wiedererkennen</button>
       <button type="button" class="more" id="rec-forgot" style="margin-top:6px">PIN vergessen?</button>

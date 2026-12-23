@@ -256,7 +256,7 @@ def build():
     y = sub(y, 'Während der Con')
     y = bullets(y, [
         '<b>Ankunft</b> (Teilnehmende): Wer noch fehlt, steht oben. Namen antippen = angekommen, daneben das Zimmer.',
-        'Auf der <b>Pinnwand</b> im Admin-Modus: jeden Tisch bearbeiten, schließen, löschen; Mitspieler eintragen und entfernen (die Warteliste rückt nach); über „Verwalten“ einen Regelerklärer wieder austragen; '
+        'Auf der <b>Pinnwand</b> im Admin-Modus: jeden Tisch bearbeiten, schließen, löschen; Mitspieler eintragen und entfernen (die Warteliste rückt nach); über das Zahnrad („Verwalten“) einen Regelerklärer wieder austragen; '
         'beim Kneipenquiz Gruppen auslosen. Alles steht im Verlauf als „von Orga“.',
         '<b>Mitteilungen</b>: Ansage an alle, mit Push. <b>Programm</b>: in „Infos“, „Mein Plan“ und Kalender-Abo.',
         '<b>Pinnwand › Spiele &amp; Flohmarkt</b>: mitgebrachte Spiele, Wunschspiele und Angebote durchsuchen, ändern oder entfernen, ohne die Verwaltung zu verlassen. Jedes Spiel hat eine Zeile mit der Zahl der Exemplare („2× mitgebracht“). Eigene Spiele eintragen und Nachrichten schreiben geht auf der Pinnwand.',
@@ -302,7 +302,7 @@ def build():
         ('Pinnwand nur für Angemeldete?', '<b>Pinnwand › Personen &amp; PINs › „Wer darf auf die Pinnwand?“</b>: automatisch (zu, sobald es eine '
                                           'Anmeldung gibt), fest zu oder fest offen – unter der Auswahl steht, was jede Einstellung bewirkt. Zu: Inhalte sehen nur Angemeldete, Orga und Admins, alle anderen „Einloggen“/„Teilnehmen“. Helfer ohne Anmeldung dort mit „Person anlegen“. '
                                           'Wer den Zugang verliert (storniert, gelöscht), fliegt auch aus der Live-Verbindung. Kalender-Links einzelner Partien gehen ohne Anmeldung.'),
-        ('Jemand ohne Handy', 'Am Tisch „Mitspieler“ › aus der Liste wählen. Nicht in der Liste: erst „Person anlegen“.'),
+        ('Jemand ohne Handy', 'Am Tisch Zahnrad › „Mitspieler verwalten“ › aus der Liste wählen. Nicht in der Liste: erst „Person anlegen“.'),
         ('Falscher Name, Doppeleintrag', '<b>Personen &amp; PINs</b> › Person › „Name ändern“ bzw. „Person löschen“ (Tische der Person bleiben).'),
         ('Mail geht nicht raus', 'Startseite › Einstellungen › System › E-Mail-Versand: Testmail schicken – die Meldung sagt, was fehlt (z. B. Passwort, Absender). Über der Tagesgrenze folgt der Rest am nächsten Tag.'),
         ('Eigenes Passwort vergessen', 'Ein anderer Admin bzw. der Haupt-Admin hilft (neuer Einladungslink). Der Haupt-Admin selbst nutzt '

@@ -136,11 +136,26 @@
     return sec;
   }
 
+  let howOpen = !isApple; // auf Apple-Geräten genügt der Knopf; sonst steht die Anleitung gleich offen da
+  /** Wie der Link in die verbreiteten Kalender kommt. Google: laut Hilfe nur im Browser am Computer, nicht in der App. */
+  function calendarHow(){
+    const d = eln('details', 'pl-how'), dl = eln('dl'), add = (t, ...x) => { const dd = eln('dd'); dd.append(...x); dl.append(eln('dt', null, t), dd); };
+    const link = (href, t) => { const a = eln('a', null, t); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+    d.open = howOpen; d.addEventListener('toggle', () => { howOpen = d.open; });
+    d.append(eln('summary', null, T('So kommt der Link in deinen Kalender')), dl);
+    if (isApple) add(T('iPhone, iPad und Mac'), T('„Im Kalender öffnen“ antippen und das Abo bestätigen. Fertig.'));
+    add(T('Google Kalender'), T('Google nimmt Abos nur im Browser am Computer an, nicht in der Handy-App. Einmal genügt: die Seite unten öffnen, den Link bei „Per URL“ einfügen und „Kalender hinzufügen“ wählen. Danach erscheint er auch in der App auf deinem Handy. Fehlt er dort, schalte ihn in den Einstellungen der App ein.'), ' ', link('https://calendar.google.com/calendar/u/0/r/settings/addbyurl', T('Google Kalender öffnen')));
+    if (!isApple) add(T('Android ohne Computer'), T('Mit der App „ICSx⁵“: dort „+“ antippen und den Link einfügen. Die Termine erscheinen dann in deiner Kalender-App.'));
+    add('Outlook' /* i18n-ok */, T('Im Browser unter outlook.com: im Kalender „Kalender hinzufügen“ wählen, dann das Abonnieren aus dem Web, und den Link einfügen.'));
+    add(T('Gut zu wissen'), T('Manche Kalender holen Änderungen erst nach Stunden. Auf der Pinnwand steht immer der aktuelle Stand. Eine einzelne Partie kannst du auf jedem Handy direkt übernehmen: an der Partie über „In den Kalender“.'));
+    return d;
+  }
   function calendarSection(){
     const sec = eln('section', 'inf-sec pl-cal'), mine = backend.myPeople(), who = planWho();
     sec.append(eln('h3', null, T('Im Kalender abonnieren')));
     if (!mine.length) { sec.append(eln('p', 'help', T('Melde dich auf der Pinnwand an (Name und PIN bzw. Konto) – dann kannst du deinen Plan als Kalender abonnieren.'))); return sec; }
-    sec.append(eln('p', 'help', T('Dein Handy-Kalender holt sich Partien, Warteliste, Essen und Programm selbst und bleibt aktuell. Der Link ist geheim – nicht weitergeben. Eigene Termine stehen nicht darin.')));
+    sec.append(eln('p', 'help', T('Dein Kalender holt sich Partien, Warteliste, Essen und Programm selbst und bleibt aktuell. Das geht mit Apple, Google, Outlook und jedem anderen Kalender, der Abos per Link kennt. Der Link ist geheim – nicht weitergeben. Eigene Termine stehen nicht darin.')));
+    let links = 0;
     for (const p of mine) {
       if (who !== 'all' && who !== p.id) continue;
       const box = eln('div', 'pl-calbox');
@@ -153,7 +168,9 @@
         box.append(inp);
         if (isApple) { const open = eln('a', 'btn btn-primary btn-sm'); open.href = url.replace(/^https?:/, 'webcal:'); open.append(icon('cal'), T('Im Kalender öffnen')); row.append(open); }
         row.append(btnN(T('Link kopieren'), isApple ? 'btn-soft btn-sm' : 'btn-primary btn-sm', async () => { try { await navigator.clipboard.writeText(url); toast(T('Link kopiert – im Kalender als Abo hinzufügen.')); } catch (_) { inp.select(); } }));
-        if (!isApple) box.append(eln('p', 'help', T('Google Kalender: am Computer unter „Weitere Kalender“ › „Per URL“ den Link einfügen – danach erscheint er auch auf dem Handy.')));
+        // Manche Kalender (Google) nehmen Abos nur am Computer an: Link über das Teilen-Menü des Handys dorthin schicken
+        if (navigator.share && matchMedia('(pointer: coarse)' /* i18n-ok */).matches) row.append(btnN(T('An mich schicken'), 'btn-soft btn-sm', () => navigator.share({title: T('Kalender-Link'), url}).catch(() => {}), 'share'));
+        links++;
       }
       if (has) { // Rückmeldung: hat der Kalender schon abgeholt? (Daran hängt auch, ob die Knöpfe „In den Kalender“ verschwinden.)
         const got = (planData[p.id].calendar || {}).fetchedMs;
@@ -183,6 +200,7 @@
       }
       box.append(row); sec.append(box);
     }
+    if (links) sec.append(calendarHow());
     return sec;
   }
 

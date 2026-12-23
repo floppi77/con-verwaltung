@@ -259,10 +259,10 @@ def build_public(logo, con, url, slug, kontakt):
         ('Tisch voll?', '<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. '
                         'Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.'),
         ('Absprechen', 'Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? '
-                       '<b>„Nachricht an …“</b> den Ersteller.'),
+                       'Über die <b>Sprechblase</b> schreibst du dem Ersteller.'),
         ('Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> '
                                    'tippen. Spiele <b>verkaufen</b> oder kaufen.'),
-        ('Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal ausfüllen.'),
+        ('Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal ausfüllen, ändern unter <b>„Mein Essen“</b>.'),
     ]
     gap = 5 * mm; cw = (W - 2 * M - gap) / 2; rg = 2.2 * mm
     bst, bw = style(9, 'Sans', TEXT, 11.5), cw - 12 * mm
@@ -455,9 +455,9 @@ def build_orga(logo, con, url, slug, orga_url):
                             'Passwort vergessen: selbst auf der Pinnwand oder Einstellungen › Teilnehmer-Konten.'),
         ('PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Pinnwand › Personen &amp; PINs › '
                           '<b>Neue PIN</b>, persönlich sagen.'),
-        ('Person ohne Handy', 'Am Tisch <b>„Mitspieler“</b> › aus der Liste wählen und eintragen. Nicht angemeldet (z. B. Helfer): '
+        ('Person ohne Handy', 'Am Tisch <b>Zahnrad › „Mitspieler verwalten“</b>, aus der Liste wählen und eintragen. Nicht angemeldet (z. B. Helfer): '
                               'erst <b>Pinnwand › Personen &amp; PINs › Person anlegen</b>.'),
-        ('Zwei Personen, ein Handy', 'Mit Konto: nacheinander mit beiden Benutzernamen anmelden. Ohne Konto: <b>„Weitere Person“</b> '
+        ('Zwei Personen, ein Handy', 'Mit Konto: nacheinander mit beiden Benutzernamen anmelden. Ohne Konto: am Tisch <b>„…“ › „Weitere Person“</b> '
                                      'mit eigenem Namen und PIN.'),
         ('Namen', 'Alle geben <b>Vor- und Nachnamen</b> ein, angezeigt wird „Anna Al.“ (bei Gleichstand „Anna Alb.“). '
                   'Oder <b>nur Nicknamen</b>: Pinnwand › Personen &amp; PINs. Ändern: dort je Person.'),

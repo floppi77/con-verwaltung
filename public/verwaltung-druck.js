@@ -169,7 +169,7 @@ export function aushang(w, o) {
     has('spiele') && has('flohmarkt') ? [tH('Spiele &amp; Flohmarkt'), tH('Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen. Spiele <b>verkaufen</b> oder kaufen.')]
       : has('spiele') ? [tH('Mitgebrachte Spiele'), tH('Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen.')]
         : has('flohmarkt') ? [tH('Flohmarkt'), tH('Spiele <b>verkaufen</b> oder kaufen – der Verkäufer bekommt deine Nachricht.')] : null,
-    has('essen') ? [tH('Infos &amp; Essen'), tH('<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal ausfüllen.')]
+    has('essen') ? [tH('Infos &amp; Essen'), tH('<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal ausfüllen, ändern unter <b>„Mein Essen“</b>.')]
       : [tH('Infos'), tH('<b>„Infos“</b>: Mitteilungen und Programm der Orga.')],
   ].filter(Boolean);
   // Zusätzliches, das nur erscheint, solange alles auf eine Seite passt (wichtigstes zuerst, siehe fuelleSeite)
@@ -182,20 +182,20 @@ export function aushang(w, o) {
   const moreHelps = [
     [tH('Kein Handy dabei?'), tH('Die Orga trägt dich gern an einem Tisch ein.')],
     zu ? [tH('Zwei Personen, ein Handy?'), tH('Nacheinander mit beiden <b>Benutzernamen</b> anmelden – beide bleiben auf dem Handy.')]
-      : [tH('Zwei Personen, ein Handy?'), tH('Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>„Weitere Person“</b> – mit eigenem Namen und eigener PIN.')],
+      : [tH('Zwei Personen, ein Handy?'), tH('An deinem Tisch: <b>„⋯“</b> › <b>„Weitere Person“</b> – mit eigenem Namen und eigener PIN.')],
     zu ? [tH('Schneller zur Pinnwand?'), tH('Im Browser-Menü <b>„Zum Home-Bildschirm“</b> wählen – dann ist sie mit einem Tipp da.')] : null,
   ].filter(Boolean);
   const steps = zu ? [
     [tH('Anmelden'), tH('Unten <b>„Anmelden &amp; Benachrichtigungen“</b>: <b>Benutzername</b> und <b>Passwort</b> aus deiner Zugangs-Mail. Das Handy bleibt angemeldet.')],
     [tH('Mitspielen'), tH('Tisch antippen › <b>„Mitspielen“</b> – oder selbst <b>„Tisch eröffnen“</b> und Mitspieler aus der Liste wählen.')],
     [tH('Tisch voll?'), tH('<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.')],
-    [tH('Absprechen'), tH('Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? <b>„Nachricht an …“</b> den Ersteller.')],
+    [tH('Absprechen'), tH('Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? Über die <b>Sprechblase</b> schreibst du dem Ersteller.')],
     ...common,
   ] : [
     [tH('Mitspielen'), tH('<b>„Mitspielen“</b> antippen, {*} und eine eigene <b>4-stellige PIN</b> eintragen.{*}', NAME, nick ? T(' Auf der Pinnwand steht nur dein Nickname.') : T(' Angezeigt wird z. B. „Anna Al.“.'))],
     [tH('Tisch eröffnen'), tH('<b>„Tisch eröffnen“</b>: Spiel, Tag, Uhrzeit und Plätze. Noch eine Runde? <b>„Neuer Tisch mit diesen Mitspielern“</b>.')],
     [tH('Tisch voll?'), tH('<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.')],
-    [tH('Absprechen'), tH('Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? <b>„Nachricht an …“</b> den Ersteller.')],
+    [tH('Absprechen'), tH('Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? Über die <b>Sprechblase</b> schreibst du dem Ersteller.')],
     ...common,
   ];
   const helps = zu ? [
@@ -257,7 +257,7 @@ export function orgaHinweise(w, o) {
       tH('Jeden Tisch <b>bearbeiten</b> (Zeit, Dauer, Raum, Plätze, Hinweise), Anmeldung <b>schließen/öffnen</b>, Tisch <b>löschen</b>.'),
       tH('Mitspieler <b>eintragen</b> (auch vor Con-Beginn) und <b>entfernen</b> – die Warteliste rückt automatisch nach; wer Benachrichtigungen an hat, bekommt eine Nachricht. Beim Tippen grenzt sich die Liste der Personen ein; ist die Pinnwand nur für Angemeldete, geht nur jemand aus der Liste.'),
       tH('<b>Kneipenquiz</b> und <b>Blood on the Clocktower</b>: <b>Mit-Leitung</b> eintragen (belegt keinen Platz). Kneipenquiz: <b>Gruppen auslosen</b>.'),
-      tH('<b>„Regelerklärer benötigt“</b>: Wer die Regeln kennt, trägt sich auf der Karte ein, alle am Tisch bekommen Bescheid. Austragen: „Verwalten“ am Tisch. Einschalten: Verwaltung › Pinnwand › Spielräume &amp; Tische.'),
+      tH('<b>„Regelerklärer benötigt“</b>: Wer die Regeln kennt, trägt sich auf der Karte ein, alle am Tisch bekommen Bescheid. Austragen: am Tisch über das Zahnrad („Verwalten“). Einschalten: Verwaltung › Pinnwand › Spielräume &amp; Tische.'),
       tH('Verwaltung › Pinnwand › <b>Spiele &amp; Flohmarkt</b>: Einträge prüfen, ändern, unpassende entfernen. In der Zeile steht, wie oft ein Spiel mitgebracht wird und wie viele es spielen wollen – gut, um Tische zu planen.'),
       tH('Alle Orga-Änderungen stehen im Verlauf des Tisches als <b>„von Orga“</b>.'),
     ]) +
@@ -266,8 +266,8 @@ export function orgaHinweise(w, o) {
       [tH('Wer darf auf die Pinnwand?'), tH('Pinnwand › <b>Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt (oder fest offen/zu). Helfer und Gäste: dort <b>„Person anlegen“</b>.')],
       [tH('Pinnwand-Zugang'), tH('Kommt per Mail, sobald <b>bezahlt</b>. Nochmal: Teilnehmende › Anmeldungen › <b>„Zugang erneut schicken“</b>. Passwort vergessen: selbst auf der Pinnwand oder ⚙️ Einstellungen › Teilnehmer-Konten.')],
       [tH('PIN vergessen'), tH('Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Pinnwand › Personen &amp; PINs › <b>Neue PIN</b>, persönlich sagen.')],
-      [tH('Person ohne Handy'), tH('Am Tisch <b>„Mitspieler“</b> › aus der Liste wählen und eintragen. Ist sie nicht angemeldet (z. B. Helfer): erst <b>Personen &amp; PINs › Person anlegen</b>.')],
-      [tH('Zwei Personen, ein Handy'), tH('Mit Konto: nacheinander mit beiden Benutzernamen anmelden – beide bleiben auf dem Handy. Ohne Konto: <b>„Weitere Person“</b> mit eigenem Namen und PIN.')],
+      [tH('Person ohne Handy'), tH('Am Tisch <b>Zahnrad › „Mitspieler verwalten“</b>, aus der Liste wählen und eintragen. Ist sie nicht angemeldet (z. B. Helfer): erst <b>Personen &amp; PINs › Person anlegen</b>.')],
+      [tH('Zwei Personen, ein Handy'), tH('Mit Konto: nacheinander mit beiden Benutzernamen anmelden – beide bleiben auf dem Handy. Ohne Konto: am Tisch <b>„⋯“ › „Weitere Person“</b> mit eigenem Namen und PIN.')],
       [tH('Namen'), tH('Alle geben <b>Vor- und Nachnamen</b> ein, angezeigt wird „Anna Al.“ (bei Gleichstand „Anna Alb.“). Oder <b>nur Nicknamen</b>: Pinnwand › Personen &amp; PINs. Ändern: dort je Person.')],
       [tH('Spaß- oder Doppeleintrag'), tH('Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.')],
       [tH('Ankunft und Schlüssel'), tH('Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › <b>Teilnehmerliste</b>.')],

@@ -76,7 +76,7 @@
     let people = {}; try { people = JSON.parse(localStorage.getItem(PEOPLE) || '{}') || {}; } catch { people = {}; }
     for (const k of Object.keys(people)) if (people[k] && people[k].name === r.person.name) delete people[k]; // alte Person von vor dem Zurücksetzen
     const key = r.person.name.toLocaleLowerCase('de-DE').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
-    people[key] = { token: r.person.token, id: r.person.id, name: r.person.name, nickname: r.person.nickname || '', firstName: r.person.firstName || '', lastName: r.person.lastName || '' };
+    people[key] = { token: r.person.token, id: r.person.id, name: r.person.name, nickname: r.person.nickname || '', firstName: r.person.firstName || '', lastName: r.person.lastName || '', demo: true };
     try { localStorage.setItem(PEOPLE, JSON.stringify(people)); localStorage.setItem(MARK, String(info.seeded.at)); } catch { return; }
     // auf der Pinnwand der Demo-Con gleich neu laden, damit „Meine“, Suche und Nachrichten erscheinen
     if (location.pathname.replace(/\/$/, '') === '/c/' + info.conSlug) location.reload();
