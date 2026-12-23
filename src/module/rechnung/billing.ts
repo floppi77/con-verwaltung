@@ -2,6 +2,7 @@
  * Rechnungsadresse einer Anmeldung (freiwillig, vom Formular oder von der Orga nachgetragen) und der Anstoß für die
  * automatische Rechnung. Eigene kleine Datei, damit Anmeldung und Verwaltung sie laden können, ohne dass sich Module im Kreis laden.
  */
+import { taskFailed } from '../../stoerungen';
 import type { Env } from '../../env';
 import type { ConRow } from '../../con';
 import { ApiError } from '../../http';
@@ -30,7 +31,7 @@ export function billingOf(text: string | null | undefined): Recipient | null {
 /** Automatische Rechnung anstoßen (nach Zusage bzw. Zahlungseingang). Im Betrieb läuft sie im Hintergrund, im Test gleich. */
 export type AutoTrigger = 'confirm' | 'paid';
 export function fireAuto(env: Env, con: ConRow, regId: string, trigger: AutoTrigger, origin: string): Promise<void> {
-  const job = import('./auto').then(m => m.autoInvoice(env, con, regId, trigger, origin)).catch(e => console.error('rechnung-auto', e instanceof Error ? e.message : e));
+  const job = import('./auto').then(m => m.autoInvoice(env, con, regId, trigger, origin)).catch(e => taskFailed(env, 'Automatische Rechnung', e));
   if (env.CTX) { env.CTX.waitUntil(job); return Promise.resolve(); }
   return job;
 }

@@ -1,5 +1,7 @@
 // Con-Verwaltung – Oberfläche (Phase 1: Einrichtung, Admin-Anmeldung, Cons anlegen und auflisten)
 const $ = id => document.getElementById(id);
+import { viewToggle, visible } from './ansicht.js';
+import { backupSection, incidentSection, reportSection } from './system.js';
 import { tfaSetup } from './zwei-faktor.js';
 import { loadChecks, showChecks } from './pruefung.js';
 import { instanceSections } from './verwaltung-instanz.js';
@@ -11,6 +13,7 @@ import { setupWizard, newConWizard, startWizard, wizBackLink } from './assistent
 import { ico } from './symbole.js';
 import { baseOf, isHex, schemePicker } from './farben.js';
 import { conProblems, liveNumbers, markProblems } from './pruefregeln.js';
+import { deviceZone, zoneSelect } from './zeitzone.js';
 const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender', KEY_FBMAIL = 'cv.feedbackMail';
 const store = {
   get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
@@ -60,14 +63,14 @@ const EN = window.CV?.lang === 'en';
 const dayTxt = d => { const x = new Date(d + 'T12:00:00Z');
   return EN ? x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : WD[x.getUTCDay()] + ' ' + d.slice(8, 10) + '.' + d.slice(5, 7) + '.'; };
 const rangeTxt = c => dayTxt(c.firstDay) + (c.lastDay !== c.firstDay ? (EN ? ' – ' : '–') + dayTxt(c.lastDay) : '') + (EN ? ' ' : '') + c.lastDay.slice(0, 4);
-const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); // JJJJ-MM-TT
+const today = c => new Date().toLocaleDateString('sv-SE', { timeZone: (c && c.timeZone) || undefined }); // JJJJ-MM-TT am Con-Ort
 const slugify = s => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
 /* ---------- Felder für eine Con (Einrichtung und „Neue Con“) ---------- */
 /** Meldung einer Eingaberegel in der Sprache der Seite (public/pruefregeln.js). */
 const say = p => { const C = window.CV; return !C?.T ? p.text : p.args && p.args.length ? C.tf(p.text, ...p.args) : C.T(p.text); };
 liveNumbers(document, say);
-function conFields(prefix) {
+function conFields(prefix, tz) {
   const f = (id, label, input, help) => el('div', { class: 'f' }, el('label', { for: prefix + id }, ...label), input, help ? el('p', { class: 'help', text: help }) : null);
   const name = el('input', { type: 'text', id: prefix + 'name', maxlength: 60, placeholder: 'z. B. VPS Con 2027', autocomplete: 'off', required: true });
   const slug = el('input', { type: 'text', id: prefix + 'slug', maxlength: 40, placeholder: 'z. B. vps-2027', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', required: true });
@@ -81,6 +84,7 @@ function conFields(prefix) {
   const start = el('input', { type: 'time', id: prefix + 'start', value: '14:00', required: true });
   const end = el('input', { type: 'time', id: prefix + 'end', value: '12:00', required: true });
   from.addEventListener('change', () => { if (!to.value || to.value < from.value) to.value = from.value; });
+  const zone = zoneSelect(tz || deviceZone(), null, { id: prefix + 'zone', class: 'wiz-select' });
   const nodes = [
     f('name', ['Name der Con'], name),
     f('slug', ['Kürzel für die Adresse'], slug, 'Erscheint in der Adresse, z. B. …/c/vps-2027. Kleinbuchstaben, Ziffern, Bindestriche.'),
@@ -88,8 +92,9 @@ function conFields(prefix) {
     f('place', ['Ort ', el('span', { class: 'opt', text: '(optional)' })], place, 'Wird in Texten und E-Mails für {Con-Ort} eingesetzt. Mit Enter beginnt eine neue Zeile.'),
     el('div', { class: 'grid2' }, f('from', ['Erster Tag'], from), f('start', ['Beginn'], start)),
     el('div', { class: 'grid2' }, f('to', ['Letzter Tag'], to), f('end', ['Ende'], end)),
+    f('zone', ['Zeitzone'], zone, 'Alle Uhrzeiten dieser Con gelten in dieser Zeitzone – auch auf Handys, die woanders eingestellt sind.'),
   ];
-  const values = () => ({ name: name.value, slug: slug.value, subtitle: sub.value, place: place.value, firstDay: from.value, lastDay: to.value, startTime: start.value, endTime: end.value });
+  const values = () => ({ name: name.value, slug: slug.value, subtitle: sub.value, place: place.value, firstDay: from.value, lastDay: to.value, startTime: start.value, endTime: end.value, timeZone: zone.value });
   // Zeitraum und Ort gleich beim Eingeben prüfen; die Meldung steht unter dem Feld
   const rules = { name, firstDay: from, lastDay: to, startTime: start, endTime: end, place };
   for (const [k, i] of Object.entries(rules)) {
@@ -175,7 +180,7 @@ function spanTxt(c) {
     : dayTxt(c.firstDay) + ', ' + t(c.startTime) + ' bis ' + dayTxt(c.lastDay) + year + ', ' + t(c.endTime);
 }
 function conCard(c) {
-  const over = c.lastDay < today(), st = c.status === 'draft' ? ['draft', 'Entwurf'] : c.status === 'archived' ? ['', 'Archiviert'] : over ? ['', 'Vorbei'] : ['active', c.firstDay <= today() ? 'Läuft' : 'Kommt'];
+  const over = c.lastDay < today(c), st = c.status === 'draft' ? ['draft', 'Entwurf'] : c.status === 'archived' ? ['', 'Archiviert'] : over ? ['', 'Vorbei'] : ['active', c.firstDay <= today(c) ? 'Läuft' : 'Kommt'];
   const board = c.board !== false, base = '/c/' + c.slug, main = base + (board ? '' : '/anmeldung'), open = c.signup === 'open' && !over;
   const when = el('span', { class: 'when' }, spanTxt(c)); if (window.CV?.clock && EN) when.textContent = window.CV.clock(when.textContent);
   const link = (href, text, cls) => el('a', { class: 'btn btn-sm ' + cls, href, 'aria-label': null }, text);
@@ -227,7 +232,7 @@ function adminActions(c) {
   };
   if (c.status === 'draft') out.unshift(b('Veröffentlichen', publish, 'btn-soft'));
   if (c.status === 'active') { item('Als Entwurf', () => setStatus('draft', 'Nur noch für Admin und Orga sichtbar.')); item('Archivieren', () => setStatus('archived', 'Archiviert – nur noch für Admins sichtbar.')); }
-  if (c.status === 'archived') item('Wieder aktiv', () => { if (c.lastDay < today() && !confirm('„' + c.name + '“ wieder für alle sichtbar machen? Sie wird dann nicht mehr automatisch archiviert – das machst du später selbst.')) return; setStatus('active', 'Wieder aktiv – für alle sichtbar.'); });
+  if (c.status === 'archived') item('Wieder aktiv', () => { if (c.lastDay < today(c) && !confirm('„' + c.name + '“ wieder für alle sichtbar machen? Sie wird dann nicht mehr automatisch archiviert – das machst du später selbst.')) return; setStatus('active', 'Wieder aktiv – für alle sichtbar.'); });
   item('Löschen …', async () => {
     const typed = prompt('„' + c.name + '“ endgültig löschen – mit allen Anmeldungen, Tischen, Personen, Nachrichten, Spielen und Flohmarkt-Angeboten? Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Das lässt sich nicht rückgängig machen.\n\nZur Bestätigung das Kürzel eintippen: ' + c.slug);
     if (typed == null) return;
@@ -238,7 +243,7 @@ function adminActions(c) {
 function renderHome(main) {
   const admin = !!adminToken;
   const drafts = cons.filter(c => c.status === 'draft');
-  const live = cons.filter(c => c.status === 'active' && c.lastDay >= today()).sort((a, b) => a.firstDay.localeCompare(b.firstDay));
+  const live = cons.filter(c => c.status === 'active' && c.lastDay >= today(c)).sort((a, b) => a.firstDay.localeCompare(b.firstDay));
   // Vergangen: vorbei, aber noch nicht archiviert (eine Woche lang für alle sichtbar); archiviert: nur für Admins
   const byNewest = (a, b) => b.firstDay.localeCompare(a.firstDay);
   const past = cons.filter(c => c.status === 'active' && !live.includes(c)).sort(byNewest);
@@ -395,9 +400,9 @@ let SETTINGS = null, lastSettingsId = '', setGroup = null; // setGroup: aufgekla
 /** Reihenfolge im Seitenmenü: erst, was alle sehen, dann wer hineindarf, dann Geld und Zahlen, zuletzt die Technik. */
 const SETTINGS_GROUPS = [
   ['Auftritt', ['allgemein', 'sprache', 'impressum'], '🎨'],
-  ['Zugang & Konten', ['zugang', 'admins', 'konten'], '🔒'],
+  ['Zugang & Konten', ['zugang', 'admins', 'konten', 'auskunft'], '🔒'],
   ['Finanzen & Zahlen', ['guv', 'finanzamt', 'zahlungen', 'kennzahlen'], '💶'],
-  ['System', ['mail', 'updates', 'leistung', 'archiv', 'protokoll'], '⚙️'],
+  ['System', ['mail', 'sicherung', 'stoerungen', 'updates', 'leistung', 'archiv', 'protokoll'], '⚙️'],
 ];
 /** Demo-Admin: Karte nur ansehen – Eingaben gesperrt, ein Hinweis sagt es dazu. Links bleiben benutzbar. Für alle anderen unverändert. */
 function viewOnly(card) {
@@ -409,14 +414,14 @@ function viewOnly(card) {
 }
 function settingsSections() {
   if (SETTINGS) return SETTINGS;
-  const kit = { el, rootApi, toast, help, field, render: rerenderSettings, instanceName: () => (status && status.instanceName) || '', theme: () => (status && status.theme) || '' };
+  const kit = { el, rootApi, toast, help, field, render: rerenderSettings, token: () => adminToken, isOwner: () => !!(status && status.owner), instanceName: () => (status && status.instanceName) || '', theme: () => (status && status.theme) || '' };
   const proto = protokollSection({ ...kit, SLUG: '' });
   const byId = Object.fromEntries([
     { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Währung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, viewOnly(nameCard()), viewOnly(currencyCard()), themeCard()) },
     { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache und Zeitformat für alle', render: () => el('div', { style: 'display:grid;gap:16px' }, viewOnly(langCard()), viewOnly(timeCard())) },
     { id: 'impressum', ic: '⚖️', title: 'Impressum', sub: 'Pflichtangaben für Startseite, Pinnwand und Anmeldung', render: () => viewOnly(impressumCard()) },
     ...instanceSections(kit),
-    guvSection(kit), finanzamtSection(kit), statsSection(kit),
+    guvSection(kit), finanzamtSection(kit), statsSection(kit), backupSection(kit), incidentSection(kit), reportSection(kit),
     { id: 'zahlungen', ic: '🧾', title: 'Zahlungsunterlagen', sub: 'Zahlungen aus gelöschten Anmeldungen', render: paymentsCard, real: true },
     { id: 'mail', ic: '✉️', title: 'E-Mail-Versand', sub: 'Postfach oder Versanddienst für alle Mails', render: mailCard },
     { id: 'updates', ic: '🔄', title: 'Updates', sub: 'Installierte Version und wie neue Versionen zu dir kommen', render: () => updateCard(false, true), real: true },
@@ -433,11 +438,13 @@ function settingsNav(nav, list, cur) {
   const link = x => el('a', { href: '#/einstellungen/' + x.id, 'aria-current': x === cur ? 'page' : null }, el('span', { class: 'ic' }, ico(x.ic)), el('span', { text: x.title }), chev());
   // Fokus im Menü überlebt das Neuzeichnen (Tastatur, Vorleser)
   const act = document.activeElement, had = act && act.closest && act.closest('.set-side') ? act.getAttribute('aria-controls') || act.getAttribute('href') : '';
+  let hidden = 0;
   nav.replaceChildren(...[
     demoAdmin ? null : el('a', { class: 'set-wiz', href: '#/einrichtung', onclick: () => startWizard() }, el('span', { class: 'ic' }, ico('🧭')),
       el('span', { class: 'set-wiz-t' }, el('b', { text: 'Einrichtungsassistent' }), el('small', { text: 'Schritt für Schritt durch die Grundeinstellungen' })), chev()),
     ...SETTINGS_GROUPS.map(([title, , ic], i) => {
-      const items = list.filter(x => x.area === title), open = setGroup === title, here = !!cur && cur.area === title, id = 'set-nav-' + i;
+      const every = list.filter(x => x.area === title), items = visible(every, cur); hidden += every.length - items.length;
+      const open = setGroup === title, here = !!cur && cur.area === title, id = 'set-nav-' + i;
       return items.length ? el('div', { class: 'vw-group' + (open ? ' open' : '') + (here ? ' here' : '') },
         el('button', { type: 'button', class: 'vw-ghead', 'aria-expanded': String(open), 'aria-controls': id,
           // Aufklappen öffnet gleich den obersten Bereich der Gruppe. Am Handy nur aufklappen: Die Liste ist dort eine eigene Seite und wäre sonst weg.
@@ -445,6 +452,7 @@ function settingsNav(nav, list, cur) {
           el('span', { class: 'ic' }, ico(ic)), el('b', { class: 'vw-gtitle', text: title }), el('span', { class: 'vw-gchev', 'aria-hidden': 'true', text: '›' })),
         el('div', { class: 'vw-gitems', id, hidden: !open }, items.map(link))) : null;
     })].filter(Boolean));
+  const more = viewToggle(el, ico, hidden, () => settingsNav(nav, list, cur)); if (more) nav.append(more);
   if (had) requestAnimationFrame(() => [...nav.querySelectorAll('[href],[aria-controls]')].find(x => (x.getAttribute('aria-controls') || x.getAttribute('href')) === had)?.focus({ preventScroll: true }));
 }
 /** Einstellungen: Bereiche links in Gruppen, Inhalt rechts – wie in der Verwaltung einer Con. Am Handy erst die Liste, dann der Bereich. */
@@ -1165,6 +1173,7 @@ async function renderFeedback(main) {
     field('Beschreibung', text),
     field('Gerät und Browser', device, 'Vorausgefüllt aus deinem Browser – bitte ergänzen, z. B. „iPhone 13, iOS 18, Safari“ oder „Pinnwand als App auf dem Home-Bildschirm“.'),
     el('div', { class: 'row', style: 'justify-content:flex-start' }, send)));
+  try { const v = sessionStorage.getItem('cv.meldung'); if (v) { text.value = v + '\n\n'; sessionStorage.removeItem('cv.meldung'); } } catch { /* ohne Vorlage */ } // aus „Störungen“
   text.focus();
 }
 

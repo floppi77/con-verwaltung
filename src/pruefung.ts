@@ -53,7 +53,7 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
       .bind(con.id).all<{ name: string; price_night: number; price_night_meals: number; rooms: number }>()).results;
     // ohne „Preise & Zahlung“ ist die Con kostenlos – gespeicherte Preise (z. B. im Entwurf) zählen nicht
     const p = s.prices, paid = mods.zahlung && ((s.dayGuests && (p.dayGuest > 0 || p.dayGuestMeals > 0)) || (s.overnight && (p.night > 0 || p.nightMeals > 0 || types.some(t => t.price_night > 0 || t.price_night_meals > 0))));
-    if (paid && !(s.paymentText || '').trim()) must('Es gibt Preise, aber keinen Text zur Zahlung (Kontoverbindung, Frist).', 'texte', 'Texte');
+    if (paid && !(s.paymentText || '').trim() && !s.payIban) must('Es gibt Preise, aber keinen Text zur Zahlung (Kontoverbindung, Frist).', 'texte', 'Texte');
 
     // Fristen
     const ms = (v: string) => v ? zonedMs(v.slice(0, 10), v.slice(11, 16), r.tz) : 0;

@@ -49,12 +49,13 @@ const P = {
   griff: '<path stroke-width="3" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>', menue: '<path d="M4 7h16M4 12h16M4 17h16"/>', mehr: '<path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/>', pfeil: '<path d="M15 5 8 12l7 7"/>', auge: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   schloss: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', blase: '<path d="M4 5h16v11H10l-4 4v-4H4Z"/>', stern: '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8Z"/>',
   birne: '<path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2h-5c0-.8-.4-1.5-1-2Z"/>',
+  diskette: '<path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>',
   achtung: '<path d="M12 4 2.5 20h19ZM12 10v4M12 17.2v.01"/>', uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', geld: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/>',
 };
 const EMOJI = { '🧭': 'kompass', '📝': 'formular', '📄': 'text', '🛏️': 'bett', '🍽️': 'essen', '👥': 'personen', '🗝️': 'schluessel', '🧳': 'koffer', '🖨️': 'drucker', '✉️': 'brief', '📨': 'senden', '🗓️': 'kalender', '📅': 'kalender', '🎨': 'palette',
   '🍳': 'topf', '🧑‍🍳': 'haube', '📖': 'buch', '🚪': 'tuer', '⚡': 'blitz', '🙋': 'person', '👤': 'person', '📣': 'megafon', '🥗': 'liste', '🔗': 'kette', '🧹': 'besen', '📜': 'rolle', '🧾': 'beleg', '🧩': 'baustein', '↩️': 'verlauf', '🛡️': 'schild', '⚙️': 'zahnrad',
   '🏠': 'haus', '🐞': 'kaefer', '📦': 'kiste', '🔄': 'neuladen', '📌': 'pin', '🏷️': 'etikett', '🗄️': 'archiv', '⚖️': 'waage', '🌐': 'globus', '📊': 'diagramm', '🏛️': 'amt', '🔑': 'schluessel', '🪪': 'ausweis', '✏️': 'stift',
-  '💬': 'blase', '🌟': 'stern', '🤝': 'personen', '💶': 'geld', '🔒': 'schloss', '💡': 'birne', '⚠️': 'achtung' };
+  '💬': 'blase', '🌟': 'stern', '🤝': 'personen', '💶': 'geld', '🔒': 'schloss', '💡': 'birne', '⚠️': 'achtung', '🚨': 'achtung', '💾': 'diskette' };
 /** Symbol als SVG (rein dekorativ, für Vorleser versteckt). name: Name aus P oder das bisherige Emoji. */
 export function ico(name, cls) {
   const d = P[name] || P[EMOJI[name]];

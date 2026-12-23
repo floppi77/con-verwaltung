@@ -11,8 +11,8 @@ PinnwandModul.registrieren('spielpartner', ctx => {
   const KINDS = ['Strategie', 'Familie', 'Party', 'Koop', 'Kartenspiel', 'Rätsel', 'Rollenspiel', 'Würfelspiel']; // i18n-ok: Werte, die der Server speichert; angezeigt wird T(wert)
   const DURS = [[0, 'egal'], [60, 'bis 1 Std.'], [120, 'bis 2 Std.'], [180, 'bis 3 Std.'], [300, 'länger']].map(([v, l]) => [v, T(l)]); // i18n-ok: Beschriftungen werden hier übersetzt
   const KEY_HINT = 'cv.' + location.pathname.split('/')[2] + '.seekHintOff';
-  const hm = ms => new Date(ms).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
-  const dayOf = ms => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const hm = ms => new Date(ms).toLocaleTimeString('de-DE', { timeZone: ctx.conZone, hour: '2-digit', minute: '2-digit' });
+  const dayOf = ms => new Date(ms).toLocaleDateString('sv-SE', { timeZone: ctx.conZone });
   const span = s => T(SHORT[dayOf(s.fromMs)] + ' ' + hm(s.fromMs) + '–' + hm(s.untilMs)); // nur Zeitangaben der App (12-Stunden-Anzeige)
   let who = '', editId = null; // editId: null = Übersicht, 'new' = neue Suche, sonst die Suche, die gerade geändert wird
   const MAX = 6;

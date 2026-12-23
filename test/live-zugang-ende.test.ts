@@ -7,10 +7,11 @@ import { call, konten, kostenlos, person } from './hilfen-konto';
 import { bis } from './hilfen-warten';
 
 const live = async (tok: string) => {
-  const res = await (exports as any).default.fetch('https://example.com/api/' + C + 'live?rev=0&v=' + tok, { headers: { upgrade: 'websocket' } });
+  const res = await (exports as any).default.fetch('https://example.com/api/' + C + 'live?rev=0', { headers: { upgrade: 'websocket' } });
   expect(res.status).toBe(101);
   const ws = res.webSocket as WebSocket, closed: number[] = []; ws.accept();
   ws.addEventListener('close', e => { closed.push(e.code); });
+  ws.send(JSON.stringify({ auth: { persons: [tok] } })); await new Promise(r => setTimeout(r, 80));
   return closed;
 };
 it('Live-Verbindung endet mit dem Zugang', async () => {

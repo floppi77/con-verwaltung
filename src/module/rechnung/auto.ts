@@ -4,6 +4,7 @@
  * Empfängers“) und das Modul an ist. Was nicht geht (kein Mailversand, Tagesgrenze, fehlende Angaben des Ausstellers), bleibt liegen:
  * die Rechnung lässt sich dann in der Verwaltung von Hand erstellen bzw. senden. Mehrfach angestoßen entsteht trotzdem nur eine Rechnung.
  */
+import { taskFailed } from '../../stoerungen';
 import type { Env } from '../../env';
 import type { ConRow } from '../../con';
 import { modulesOf } from '../../modulkatalog';
@@ -22,5 +23,5 @@ export async function autoInvoice(env: Env, con: ConRow, regId: string, trigger:
   const row = await env.DB.prepare('SELECT * FROM invoices WHERE id = ?').bind(made.id).first<InvRow>();
   if (!row) return;
   try { await sendInvoice(env, row, reg.email, origin); }
-  catch (e) { console.error('rechnung-auto: nicht verschickt –', e instanceof Error ? e.message : e); }
+  catch (e) { await taskFailed(env, 'Automatische Rechnung verschicken', e); }
 }

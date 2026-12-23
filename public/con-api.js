@@ -203,15 +203,13 @@ window.createConBackend = function (slug, opts) {
 
   /* ---------- Live-Verbindung: Server meldet jede Änderung sofort ---------- */
   let ws = null, wsOk = false, wsHellos = 0, backoff = 1000, onLive = null, onInbox = null, pingTimer = null;
-  /** Dem Server sagen, welche Personen auf diesem Gerät angemeldet sind (für Nachrichten-Hinweise). */
-  function registerPersons() { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ persons: Object.values(people).map(p => p.id) })); } catch { /* egal */ } }
+  /** Live-Verbindung anmelden: Zugang (geschlossene Pinnwand) und Nachrichten-Hinweise. Die Schlüssel gehen über die Verbindung, nie in die Adresse. */
+  function registerPersons() { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ auth: { persons: Object.values(people).map(p => p.token).filter(Boolean).slice(0, 10), orga: orgaAuth() || undefined } })); } catch { /* egal */ } }
   async function checkInbox() { try { await api.inbox(); await api.dmInbox(); await api.chatUnread(); onInbox(); } catch { /* egal */ } }
   function connectLive() {
     if (!onLive || (ws && ws.readyState <= 1) || document.visibilityState === 'hidden') return;
-    if (last && last.con && last.con.status === 'archived') return; // archiviert: nichts ändert sich mehr
-    // Geschlossene Pinnwand: Live nur mit Anmeldung bzw. Orga-/Admin-Zugang (ein WebSocket kann keine Kopfzeilen schicken)
-    const v = viewerTokens(), o = orgaAuth();
-    try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live?rev=' + (lastRev ?? 0) + (v ? '&v=' + encodeURIComponent(v) : '') + (o ? '&o=' + encodeURIComponent(o) : '')); } catch { return; }
+    if (last && last.con && last.con.status !== 'active') return; // archiviert: nichts ändert sich mehr; Entwurf: die Orga fragt öfter nach (pollMs)
+    try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live?rev=' + (lastRev ?? 0)); } catch { return; }
     ws.onopen = () => { wsOk = true; backoff = 1000; registerPersons(); clearInterval(pingTimer); pingTimer = setInterval(() => { try { ws && ws.readyState === 1 && ws.send('ping'); } catch { /* egal */ } }, 240e3); };
     ws.onmessage = e => {
       if (e.data === 'pong') return;
@@ -224,6 +222,7 @@ window.createConBackend = function (slug, opts) {
     ws.onclose = e => {
       wsOk = false; ws = null; clearInterval(pingTimer);
       if (e && e.code === 4001) onLive(); // Zugang wird neu geprüft (z. B. Anmeldung storniert): Pinnwand neu laden – ohne Zugang kommt die Zugangsseite
+      if (e && e.code === 4003) backoff = 60e3; // noch kein Zugang zur geschlossenen Pinnwand
       setTimeout(connectLive, backoff); backoff = Math.min(backoff * 2, 60e3);
     };
     ws.onerror = () => { /* onclose folgt */ };
@@ -233,7 +232,7 @@ window.createConBackend = function (slug, opts) {
   const api = {
     startLive(cb, inboxCb) { onLive = cb; onInbox = inboxCb || null; connectLive(); },
     liveOk: () => wsOk,
-    pollMs: () => wsOk ? (turbo() ? 60000 : 300000) : (turbo() ? 10000 : 60000),
+    pollMs: () => last && last.con && last.con.status === 'draft' ? 15000 : wsOk ? (turbo() ? 60000 : 300000) : (turbo() ? 10000 : 60000),
     /* Lesen */
     getAppUrl: async () => location.origin + '/c/' + slug,
     async getEventInfo() {
@@ -241,7 +240,7 @@ window.createConBackend = function (slug, opts) {
       return {
         fromMs: c.fromMs, toMs: c.toMs, overMs: c.overMs, now: Date.now(), url: location.origin + '/c/' + slug,
         rooms: b.rooms, spots: b.spots || [], days: c.days.map(d => ({ key: d.date, date: d.date, wd: DAY_WD[d.wd] })),
-        startMs: c.startMs, endMs: c.endMs, tablesFromMs: c.tablesFromMs, nurCon: c.signupOnlyDuring, boardClosed: !!c.boardClosed,
+        timeZone: c.timeZone, startMs: c.startMs, endMs: c.endMs, tablesFromMs: c.tablesFromMs, nurCon: c.signupOnlyDuring, boardClosed: !!c.boardClosed,
         look: { name: c.name, untertitel: c.subtitle, logoUrl: c.logoUrl, faviconUrl: c.faviconUrl, theme: c.theme, felder: c.modules && c.modules.raeume === false ? { ...c.tableFields, room: false, spot: false, roomPlan: false } : c.tableFields, quick: c.quickPicks } /* Modul „Räume & Tische“ aus: ohne Raum, Tisch und Raumübersicht */, infos: b.infos, status: c.status,
       };
     },
@@ -307,6 +306,8 @@ window.createConBackend = function (slug, opts) {
     },
     async accountLogin(username, password, code) { return this.takeAccount(await post('konto/login', { username, password, code: code || undefined }, { bearer: '' })); },
     async accountSetupCheck(token) { return post('konto/einrichten/pruefen', { token }, { bearer: '' }); },
+    /** Link aus der Mail: ohne Passwort anmelden (accountSetupCheck meldet mit direct, ob er das darf). */
+    async accountLink(token) { return this.takeAccount(await post('konto/link', { token }, { bearer: '', person: Object.values(people).filter(p => p.account && p.token).map(p => p.token).join(',') })); },
     async accountSetup(token, password, username) {
       const r = await post('konto/einrichten', { token, password, username }, { bearer: '' });
       // Mit Zwei-Faktor meldet der Link nicht an: eine alte Anmeldung dieses Kontos auf dem Gerät gilt nicht mehr

@@ -51,16 +51,19 @@ export async function expenseCreate(req: Request, env: Env, con: ConRow) {
   const category = String(b.category), amount = b.amount;
   if (!Object.hasOwn(categories,category) || typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0 || amount > 999999999)
     throw new ApiError(400,'Bitte Kategorie und positiven Betrag prüfen.');
+  // enthaltene Umsatzsteuer, nur wenn sie als Vorsteuer abgezogen wird; sonst zählt der ganze Betrag als Ausgabe
+  const tax = b.tax === undefined || b.tax === '' || b.tax === null ? 0 : b.tax;
+  if (typeof tax !== 'number' || !Number.isSafeInteger(tax) || tax < 0 || tax >= amount || (tax && category === 'vat')) throw new ApiError(400,'Die enthaltene Umsatzsteuer muss kleiner als der Gesamtbetrag sein.');
   const payee = text(b.payee,120), number = text(b.number,80), note = text(b.note,500,true);
   const paid = b.paidDate ? date(b.paidDate,con) : '', issued = date(b.date,con);
   const { ext, hash, content } = await attachment(b.base64,env);
   const id = crypto.randomUUID(), now = Date.now();
   // Der eindeutige Index schützt auch bei gleichzeitigem Speichern oder Wiederholen.
   const insert = env.DB.prepare(`INSERT INTO expenses
-    (id,con_id,con_name,category,date,number,payee,note,amount,currency,paid_date,paid_recorded_ms,created_ms,receipt,receipt_hash)
-    SELECT ?,id,name,?,?,?,?,?,?,?,?,?,?,?,? FROM cons WHERE id=? AND json_extract(settings,'$.modules.ausgaben')=1
+    (id,con_id,con_name,category,date,number,payee,note,amount,tax,currency,paid_date,paid_recorded_ms,created_ms,receipt,receipt_hash)
+    SELECT ?,id,name,?,?,?,?,?,?,?,?,?,?,?,?,? FROM cons WHERE id=? AND json_extract(settings,'$.modules.ausgaben')=1
     AND COALESCE((SELECT json_extract(value,'$') FROM settings WHERE key='currency'),'EUR')=? ON CONFLICT DO NOTHING`)
-    .bind(id,category,issued,number,payee,note,amount,currency(),paid,paid ? now : null,now,ext,hash,con.id,currency());
+    .bind(id,category,issued,number,payee,note,amount,tax,currency(),paid,paid ? now : null,now,ext,hash,con.id,currency());
   const stmts = [insert];
   if (ext) stmts.push(env.DB.prepare('INSERT INTO expense_files SELECT id,? FROM expenses WHERE id=?').bind(content,id));
   const [result] = await env.DB.batch(stmts);

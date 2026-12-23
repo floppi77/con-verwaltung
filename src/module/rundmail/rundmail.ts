@@ -3,10 +3,11 @@ import { ApiError, json, readBody } from '../../http';
 import { type ConRow, requireDecider, requireOrga } from '../../con';
 import { line, multiline } from '../../rules';
 import { plain } from '../../richtext';
-import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from '../../mail';
+import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail, sendWithImage } from '../../mail';
+import { PAY_IMAGE_NOTE, payImage } from '../../girocode';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { reserveOf } from '../einladungen/invites';
-import { type Kind, checkTexts, conVals, euroL, fillSubject, fillText, paymentBlock, paymentInfo, payRef, personValues, refNo, sampleName, samplePerson } from '../../textvars';
+import { type Kind, checkTexts, conVals, euroL, fillSubject, fillText, paymentBlock, paymentInfo, payRef, personValues, refNo, sampleName, samplePerson, usesPerson } from '../../textvars';
 import { randomToken, sha256Hex } from '../../crypto';
 import type { RegSettings } from '../anmeldung/registration';
 import { kickAccess } from '../konten/accounts';
@@ -192,7 +193,7 @@ export async function regMail(req: Request, env: Env, con: ConRow, id: string) {
   checkTexts('rundmail', [subject, body], common, [{ who: to, vals: person }]);
   const vals = { ...common, ...person };
   if (preview) return json({ to, subject: fillSubject(subject, vals), text: mailT(keep(fillText(body, vals)) + footer(con, origin), L) });
-  await sendMail(env, to, keep(fillSubject(subject, vals)), keep(fillText(body, vals)) + footer(con, origin), L);
+  await sendWithImage(env, to, keep(fillSubject(subject, vals)), qr => keep(fillText(body, vals)) + (qr ? '\n\n' + PAY_IMAGE_NOTE : '') + footer(con, origin), L, await imageFor(s, reg, body, fullName(people[0])));
   return json({ ok: true, to });
 }
 
@@ -209,6 +210,11 @@ async function mainNames(env: Env, con: ConRow) {
 const fullName = (n?: { first_name: string; last_name: string } | null) => n ? (n.first_name + ' ' + n.last_name).trim() : '';
 export const valsOf = (r: Reg, s: RegSettings, n?: { first_name: string; last_name: string }, L: Lang = 'de', payer = fullName(n)) => // payer: wer angemeldet hat (steht auf Wunsch im Verwendungszweck)
   ({ Vorname: n?.first_name || '', Nachname: n?.last_name || '', Nummer: refNo(s, r.ref_no), Zweck: payRef(s, r.ref_no, payer), Betrag: euroL(r.paid_ms && openAmount(r) > 0 ? openAmount(r) : r.amount_override ?? r.amount, L), Zahlung: paymentBlock(r, payRef(s, r.ref_no, payer), s, c => euroL(c, L), L) });
+/** QR-Code zum Überweisen: nur, wenn der Text die Zahlung nennt und bei dieser Anmeldung wirklich etwas offen ist. */
+const imageFor = (s: RegSettings, r: Reg, body: string, payer: string) => {
+  const due = s.payment === false || r.helper || r.status !== 'confirmed' ? 0 : openAmount(r);
+  return due > 0 && usesPerson([body], ['Zahlung', 'Zahlungsinfo']) ? payImage(s, due, payRef(s, r.ref_no, payer)) : Promise.resolve(null);
+};
 /** Fußzeile (deutsch; wird beim Versand in die Sprache der Instanz übersetzt – der Text der Orga davor ist mit keep geschützt) */
 const footer = (con: ConRow, origin: string) => '\n\n—\n' + keep(con.name) + '\nDu bekommst diese Mail, weil du dich für ' + keep(con.name) + ' angemeldet hast. Deine Anmeldung ansehen oder ändern: über deinen persönlichen Link (aus der Mail mit der Zusage) oder auf der Anmeldeseite mit „Link neu schicken“ (' + origin + '/c/' + con.slug + '/anmeldung).';
 
@@ -250,7 +256,7 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
           undoLink = () => env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ? AND mail_token_hash = ?').bind(before, reg.id, hash).run();
           foot = '\n\n—\nDeine Anmeldung ansehen, ändern oder stornieren:\n' + m.origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\nDiesen Link bitte nicht weitergeben.';
         }
-        await sendMail(env, reg.email, keep(fillSubject(m.subject, vals)), keep(fillText(m.body, vals)) + foot, L); // Text der Orga bleibt, Fußzeile in der Sprache der Instanz
+        await sendWithImage(env, reg.email, keep(fillSubject(m.subject, vals)), qr => keep(fillText(m.body, vals)) + (qr ? '\n\n' + PAY_IMAGE_NOTE : '') + foot, L, await imageFor(s, reg, m.body, fullName(first))); // Text der Orga bleibt, Fußzeile in der Sprache der Instanz
         await done('sent', ', sent_ms = ?, tries = tries + 1', Date.now()); res.sent++;
       } catch (e) {
         console.error('rundmail', e);

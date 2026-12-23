@@ -22,7 +22,7 @@ export function instanceSections(k) {
     acctsReq = rootApi('/api/admin/konten').then(r => { accts = r; }).catch(e => { acctsErr = e.message; }).finally(() => { acctsReq = null; rerender(); });
   }
   /** Was die beiden Knöpfe wirklich tun (steht so auch in der Rückfrage). */
-  const RESET_TXT = T('Zugang zurücksetzen: Passwort und Zwei-Faktor werden gelöscht, alle Geräte abgemeldet. Benutzername, Konto, Anmeldungen und Pinnwand-Einträge bleiben. Die Person bekommt einen neuen Link zum Passwort-Festlegen (14 Tage gültig) – per Mail, wenn der Versand eingerichtet ist, sonst steht er hier zum Weitergeben. Gedacht für: Passwort vergessen, Handy mit Zwei-Faktor verloren.');
+  const RESET_TXT = T('Zugang zurücksetzen: Passwort und Zwei-Faktor werden gelöscht, alle Geräte abgemeldet. Benutzername, Konto, Anmeldungen und Pinnwand-Einträge bleiben. Die Person bekommt einen neuen Anmelde-Link (14 Tage gültig) – per Mail, wenn der Versand eingerichtet ist, sonst steht er hier zum Weitergeben. Gedacht für: Passwort vergessen, Handy mit Zwei-Faktor verloren.');
   const DELETE_TXT = T('Löschen: Das Konto (Benutzername, Passwort, Zwei-Faktor) ist weg, alle Geräte sind abgemeldet. Anmeldungen und Zahlungen bleiben unverändert. Auf den Pinnwänden bleiben Name und Einträge stehen, nur anmelden kann sich darüber niemand mehr. Schickt die Orga später wieder einen Pinnwand-Zugang (oder die Person zahlt eine neue Anmeldung), entsteht ein neues Konto und übernimmt den Namen wieder. Nicht rückgängig zu machen.');
   let acctSel = new Set(), acctLinks = [];
   async function acctRun(list, kind, b) {
@@ -67,8 +67,8 @@ export function instanceSections(k) {
         onchange: e => { e.target.checked ? acctSel.add(a.id) : acctSel.delete(a.id); rerender(); } })),
       el('div', { class: 'type' }, el('div', { class: 'type-h' },
         el('span', { class: 'grow' }, el('b', { text: a.name + ' · ' + a.username }),
-          el('small', { text: [a.email, a.hasPassword ? T('Passwort gesetzt') : T('Passwort noch nicht festgelegt'), a.tfa ? T('Zwei-Faktor an') : '', tf('zuletzt aktiv {*}', when(a.lastActiveMs)), tf('zuletzt angemeldet {*}', when(a.lastLoginMs))].filter(Boolean).join(' · ') }),
-          a.cons ? el('small', { text: tf('Cons: {*}', a.cons) }) : null),
+          el('small', { text: [a.email, a.hasPassword ? T('Passwort gesetzt') : a.lastLoginMs ? T('meldet sich per Link an') : T('noch nie angemeldet'), a.tfa ? T('Zwei-Faktor an') : '', tf('zuletzt aktiv {*}', when(a.lastActiveMs)), a.lastLoginMs ? tf('zuletzt angemeldet {*}', when(a.lastLoginMs)) : ''].filter(Boolean).join(' · ') }),
+          a.cons.length ? el('small', { title: a.cons.length > 3 ? a.cons.join(', ') : null, text: a.cons.length > 4 ? tf('Cons: {*} und {*} weitere', a.cons.slice(0, 3).join(', '), a.cons.length - 3) : tf('Cons: {*}', a.cons.join(', ')) }) : null),
         btn(T('Zugang zurücksetzen'), 'btn-ghost btn-sm', e => acctRun([a], 'reset', e.currentTarget)),
         btn(T('Löschen'), 'btn-ghost btn-sm danger-link', e => acctRun([a], 'delete', e.currentTarget)))),
       el('span'));
@@ -83,12 +83,12 @@ export function instanceSections(k) {
         btn(T('Auswahl aufheben'), 'btn-ghost btn-sm', () => { acctSel.clear(); rerender(); })) : help(T('Zum Bearbeiten mehrerer Konten links anhaken.')));
     const copy = async v => { try { await navigator.clipboard.writeText(v); toast(T('Kopiert.')); } catch { /* markieren */ } };
     const linkBox = acctLinks.length ? el('div', { class: 'banner-ok vw-sec' },
-      el('span', { text: tf('{*} zum Passwort-Festlegen – nur jetzt sichtbar, bitte nur an die jeweilige Person weitergeben:', acctLinks.length === 1 ? T('Neuer Link') : T('Neue Links')) }),
+      el('span', { text: acctLinks.length === 1 ? T('Neuer Anmelde-Link – nur jetzt sichtbar, bitte nur an diese Person weitergeben:') : T('Neue Anmelde-Links – nur jetzt sichtbar, bitte nur an die jeweilige Person weitergeben:') }),
       acctLinks.map(l => el('div', { class: 'f' }, el('span', { class: 'lbl', text: tf('{*} (Benutzername {*})', l.name, l.username) }),
         el('div', { class: 'linkrow' }, el('input', { type: 'text', readonly: true, value: l.link, 'aria-label': tf('Link für {*}', l.name) }), btn(T('Kopieren'), 'btn-soft btn-sm', () => copy(l.link))))),
       acctLinks.length > 1 ? el('div', null, btn(T('Alle kopieren'), 'btn-ghost btn-sm', () => copy(acctLinks.map(l => l.name + ' (' + l.username + '): ' + l.link).join('\n')))) : null) : null;
     return el('div', { class: 'vw-sec' },
-      help(T('Wer zu einer Con angemeldet ist und bezahlt hat (oder kostenlos dabei ist), bekommt per Mail einen Benutzernamen und einen Link zum Passwort-Festlegen. Das Konto gilt für alle Cons, bis die Person es löscht oder du es löschst.')),
+      help(T('Wer zu einer Con angemeldet ist und bezahlt hat (oder kostenlos dabei ist), bekommt per Mail einen Link, der direkt anmeldet. Ein Passwort ist freiwillig (bei Pflicht zu Zwei-Faktor nötig). Das Konto gilt für alle Cons, bis die Person es löscht oder du es löschst.')),
       linkBox,
       el('div', { class: 'card vw-sec' }, el('h3', { text: tf('Konten ({*})', accts.accounts.length) }), accts.accounts.length ? q : null,
         accts.accounts.length ? bar : null,

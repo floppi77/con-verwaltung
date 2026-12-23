@@ -6,7 +6,7 @@ import { categories as names, guvNote, guvOf, guvPrintData, guvView, guvWord, pr
 
 export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCard, printGuv }) {
   const categories = names();
-  const grid = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px';
+  const grid = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;align-items:end';
   const path = 'orga/ausgaben';
   const moreOpen = new Set();
   let data, error = '', busy = false, loading = false, adding = false, filter = '', cats = false, draft = {}, file;
@@ -53,10 +53,14 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
       if(!/^\d{1,7}([.,]\d{1,2})?$/.test(value))return toast(T('Bitte einen Betrag mit höchstens zwei Nachkommastellen eingeben.'));
       const amount=Math.round(Number(value.replace(',','.'))*100);
       if(!amount)return toast(T('Bitte Kategorie und positiven Betrag prüfen.'));
+      const taxText=draft.category==='vat'?'':String(draft.tax||'').trim();
+      if(taxText&&!/^\d{1,7}([.,]\d{1,2})?$/.test(taxText))return toast(T('Bitte einen Betrag mit höchstens zwei Nachkommastellen eingeben.'));
+      const tax=Math.round(Number(taxText.replace(',','.')||0)*100);
+      if(tax>=amount)return toast(T('Die enthaltene Umsatzsteuer muss kleiner als der Gesamtbetrag sein.'));
       if(file?.size>1048576||file?.size===0)return toast(T('Beleg: PDF, JPEG oder PNG bis 1 MiB.'));
       submit.disabled=true;
       try {
-        const body={...draft,amount};
+        const body={...draft,amount,tax};
         if(file) body.base64=await new Promise((resolve,reject)=>{
           const reader=new FileReader(); reader.onload=()=>resolve(reader.result.split(',')[1]);
           reader.onerror=()=>reject(new Error(T('Beleg konnte nicht gelesen werden.'))); reader.readAsDataURL(file);
@@ -64,8 +68,9 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
         await save('',body);
       } catch (e) {toast(e.message);} finally {submit.disabled=false;}
     }},el('div',{style:grid},
-      field(T('Kategorie'),el('select',{onchange:e=>{draft.category=e.target.value;}},Object.entries(categories).map(([v,text])=>el('option',{value:v,selected:draft.category===v,text})))),
+      field(T('Kategorie'),el('select',{onchange:e=>{const was=draft.category;draft.category=e.target.value;if((was==='vat')!==(draft.category==='vat'))render();}},Object.entries(categories).map(([v,text])=>el('option',{value:v,selected:draft.category===v,text})))),
       field(tf('Gesamtbetrag ({*})',data.currency),input('amount',{inputmode:'decimal',maxlength:10})),
+      draft.category==='vat'?null:field(T('davon Umsatzsteuer (nur bei Vorsteuerabzug)'),input('tax',{inputmode:'decimal',maxlength:10,required:false})),
       field(T('Zahlungsempfänger'),input('payee',{maxlength:120})),field(T('Belegnummer oder eigene Referenz'),input('number',{maxlength:80})),
       field(T('Belegdatum'),input('date',{type:'date',max:data.today})),field(T('Bezahlt am (leer = offen)'),paid)),
       field(T('Notiz (optional)'),input('note',{maxlength:500,required:false})),
@@ -82,7 +87,7 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
     const when = el('input', { type: 'date', value: data.today, max: data.today, required: true }), reason = el('input', { maxlength: 300, required: true });
     const badge = e.cancelledMs ? el('span', { class: 'badge cancelled', text: T('storniert') }) : e.paidDate ? el('span', { class: 'badge active', text: T('bezahlt') }) : el('span', { class: 'badge draft', text: T('offen') });
     const m = mehr(el, moreOpen, 'aus-' + e.id, tf('Mehr zu {*}', e.payee),
-      el('div', { class: 'zl-info' }, el('span', { text: T('Belegdatum') + ': ' + day(e.date) }), e.paidDate ? el('span', { text: T('Bezahlt am') + ': ' + day(e.paidDate) }) : null,
+      el('div', { class: 'zl-info' }, el('span', { text: T('Belegdatum') + ': ' + day(e.date) }), e.paidDate ? el('span', { text: T('Bezahlt am') + ': ' + day(e.paidDate) }) : null, e.tax ? el('span', { text: T('davon Umsatzsteuer') + ': ' + money(e.tax) }) : null,
         e.note ? el('span', { translate: 'no', text: e.note }) : null, e.cancelledMs ? el('span', null, T('Stornogrund') + ': ', el('span', { translate: 'no', text: e.cancelReason })) : null),
       !e.cancelledMs && !e.paidDate ? el('div', { class: 'aus-do' }, field(T('Bezahlt am'), when), button(T('Als bezahlt markieren'), () => { if (when.reportValidity()) save('/bezahlen', { id: e.id, paidDate: when.value }); }, true)) : null,
       e.receipt ? el('div', null, button(T('Beleg herunterladen'), () => download(e))) : null,

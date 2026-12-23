@@ -1,3 +1,4 @@
+import { receivedOf } from '../../geldfluss';
 import { totals, taxOptions, invoiceDate, manualLines, deductAdvance, optionalRate, type TaxOptions } from './tax';
 import { currency } from '../../currency';
 /**
@@ -207,10 +208,10 @@ async function prepareInvoice(env: Env, con: ConRow, o: InvoiceInput) {
   if (dup) throw new ApiError(409, 'Es gibt schon die Rechnung ' + dup.number + ' für diese Anmeldung. Für eine neue erst diese stornieren.');
   if (d.reg.paid_ms) {
     // paid_ms bleibt bei Nachzahlungen das Datum der ersten Zahlung.
-    const last = await env.DB.prepare(`SELECT recorded_ms FROM payment_events WHERE registration_id=? AND source='change'
+    const last = await env.DB.prepare(`SELECT recorded_ms, details FROM payment_events WHERE registration_id=? AND source='change'
       AND paid=? AND seq > (SELECT MIN(seq) FROM payment_events WHERE registration_id=?) ORDER BY seq DESC LIMIT 1`)
-      .bind(regId,d.reg.paid_amount ?? d.amount,regId).first<{recorded_ms:number}>();
-    if (last) d.reg.paid_ms = last.recorded_ms;
+      .bind(regId,d.reg.paid_amount ?? d.amount,regId).first<{recorded_ms:number;details:string|null}>();
+    if (last) d.reg.paid_ms = receivedOf(last.details) ?? last.recorded_ms;
   }
   const row = await env.DB.prepare("SELECT data FROM invoices WHERE advance_for=? AND cancelled_by IS NULL AND kind='invoice'").bind(regId).first<{data:string}>();
   const prior: Snapshot | null = row ? JSON.parse(row.data) : null;

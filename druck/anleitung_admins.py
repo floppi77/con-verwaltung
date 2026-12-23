@@ -128,7 +128,7 @@ def build():
         ('Orga (Helfer)', 'Bekommt einen <b>Orga-Link</b> für genau eine Con – ohne Passwort. Darf dort fast alles verwalten '
                           '(Tische, Anmeldungen, Mitteilungen) – Zusage und Warteliste vergeben aber nur Admins, und der Admin-Bereich bleibt zu.'),
         ('Teilnehmende', 'Melden sich über die Anmeldeseite an. Nach der Zahlung bekommen sie ein <b>Konto</b> für die Pinnwand '
-                         '(Benutzername + Passwort, gilt auch für künftige Cons).'),
+                         '(ein Tipp auf den Link in der Zugangs-Mail genügt, gilt auch für künftige Cons).'),
         ('Gäste', 'Ohne Konto: Name + 4-stellige PIN – nur wenn die Pinnwand offen ist oder die Orga sie als Person anlegt.'),
     ])
     y = box(y, 'Dein Admin-Zugang ist keine Pinnwand-Person',
@@ -208,8 +208,8 @@ def build():
         'aus = nur „Übernachtung“ und Wunsch-Zimmerpartner, ein Preis pro Nacht, die Zimmer ordnest du zu. Wunsch-Zimmerpartner, Geschlecht und Rauchen kann ein Admin abschalten.',
         '<b>Anmeldung</b>: <b>Tagesgäste pro Tag</b> (getrennt von der Übernachtung), <b>„Plätze vergibt die Orga“</b> (Standard) – oder aus: dann automatisch '
         'angemeldet, solange Plätze laut Belegung bzw. Tagesplätze frei sind, danach <b>Warteliste</b> bis zur eingestellten Zahl (0 = keine); ist auch sie voll, '
-        'zeigt die Anmeldeseite „ausgebucht“. Vergibt die Orga die Plätze, ist die Zahl ein Richtwert mit Warnung. <b>Verpflegung &amp; Preise</b>: alle Preise – Übernachtung je Zimmerart oder einer für alle; Verpflegung „immer dabei“ = ein Preis inkl., „wählbar“ = ohne und mit, „keine“ = ohne (für Übernachtung und Tagesgäste getrennt), dazu frei benannte <b>Tarife</b> (z. B. „Vereinsmitglied“ −5 € pro Nacht, „Kind“ −50 %). Dazu das Kürzel für den Verwendungszweck, auf Wunsch mit <b>Name</b> („VPS27-0042 Anna Fliege“).',
-        '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger; den Verwendungszweck ergänzt die App, wenn er fehlt) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md, englisch Privacy-Template.md). '
+        'zeigt die Anmeldeseite „ausgebucht“. Vergibt die Orga die Plätze, ist die Zahl ein Richtwert mit Warnung. <b>Verpflegung &amp; Preise</b> (ohne Verpflegung nur <b>„Preise“</b>): alle Preise – Übernachtung je Zimmerart oder einer für alle; Verpflegung „immer dabei“ = ein Preis inkl., „wählbar“ = ohne und mit, „keine“ = ohne (für Übernachtung und Tagesgäste getrennt), dazu frei benannte <b>Tarife</b> (z. B. „Vereinsmitglied“ −5 € pro Nacht, „Kind“ −50 %). Dazu das Kürzel für den Verwendungszweck, auf Wunsch mit <b>Name</b> („VPS27-0042 Anna Fliege“).',
+        '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger; den Verwendungszweck ergänzt die App, wenn er fehlt), darunter das <b>Konto für den QR-Code</b>: Damit füllt die Banking-App die Überweisung selbst aus (in der Zusage-Mail und unter „Meine Anmeldung“, nur Euro) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md, englisch Privacy-Template.md). '
         '<b>„Datenschutz-Vorlage einfügen“</b> setzt die Vorlage ins Feld; die offenen [Stellen] sind farbig hinterlegt, „Zur nächsten offenen Stelle“ springt hin. Danach alles in [eckigen Klammern] ausfüllen oder streichen; vieles (Abfragen, Tarife, Mail-Anbieter, Fristen) setzt die App über Platzhalter aus den Einstellungen ein. Die Vorlage ist nur ein Vorschlag, keine Rechtsberatung. '
         'Platzhalter wie <b>{Con}</b>, <b>{Startdatum}</b>, <b>{Enddatum}</b>, <b>{Preise}</b> oder <b>{Löschung Anmeldedaten}</b> setzt die App beim Anzeigen ein. So passen die Texte auch nach „Neue Con aus Vorlage“. '
         'Zu sehen sind zuerst die häufigsten, <b>„Alle …“</b> zeigt den Rest. Antippen zeigt, was eingesetzt wird, in welches Feld und an welche Stelle; <b>„übernehmen“</b> fügt ihn ein (oder „direkt einfügen“ ankreuzen), und <b>„Vorschau“</b> zeigt die Texte so, wie Teilnehmende sie sehen – unter „In E-Mails“ auch die ganze Zusage-Mail.',
@@ -232,13 +232,15 @@ def build():
              'und Zahlungstext ein. Helfer bekommen „nichts zu überweisen“. Stehen mehr Personen auf der Warteliste als eingestellt, warnt das Fenster; weitermachen geht trotzdem.')
     y = step(y, 3, 'Bezahlt',
              'Ist das Geld da: bei der Anmeldung <b>„Bezahlt“</b> einschalten. Dann geht automatisch die <b>Zahlungsbestätigung mit dem '
-             'Pinnwand-Zugang</b> raus (Benutzername + Link zum Passwort-Festlegen).')
+             'Pinnwand-Zugang</b> raus (ein Link, der direkt anmeldet).')
     y = bullets(y, [
         '<b>Helfer, ohne Kosten</b>: Schalter je Person in der Anmeldung – sie zahlt nichts, die übrigen zahlen normal. Der Zugang geht an alle zusammen, sobald nichts mehr offen ist.',
+        '<b>Kontoauszug abgleichen</b> (nur Admins): In den Anmeldungen <b>„Kontoauszug abgleichen“</b>, dann die CSV-Datei deiner Bank wählen. Die App ordnet Zahlungen nach Nummer, Name und Betrag zu. Gebucht wird erst, was du geprüft und bestätigt hast. Der Auszug bleibt auf deinem Gerät, doppelt einlesen bucht nichts doppelt.',
+        '<b>Papierkorb</b>: Gelöschte Anmeldungen liegen 30 Tage unter „Mehr Filter“ › <b>„Papierkorb“</b>. <b>„Zurückholen“</b> bringt sie mit Zahlung, Zimmer und Link zurück. Wer die eigene Anmeldung selbst löscht, ist sofort ganz weg.',
         '<b>Stornoregel</b> (Anmeldung › „Kostenlos stornieren bis“, dazu „Danach gilt“): steht auf der Anmeldeseite, in Zusage, Zahlungsbestätigung und beim Stornieren. '
         'Storniert jemand nach dem Bezahlen, zeigt die Anmeldung <b>„Rückzahlung fällig“</b> (vor der Frist) bzw. „nach der Frist“; überweisen musst du selbst, dann '
-        '<b>„Zurückgezahlt“</b> anhaken (auch Teilbetrag). Filter <b>„Rückzahlung offen“</b>.',
-        '<b>Briefsymbol neben jeder Anmeldung</b>: Mail an genau diese Person. <b>„Datenauskunft“</b> (nur Admins): alles zu der Person Gespeicherte (Art. 15 DSGVO), auch die Orga-Bemerkung – erst ansehen, dann verschicken. <b>Rundmail</b>: an alle Zugesagten, alle, die noch nicht bezahlt haben, '
+        '<b>„Zurückgezahlt“</b> anhaken (auch Teilbetrag, mit dem Tag der Überweisung). Filter <b>„Rückzahlung offen“</b>.',
+        '<b>Briefsymbol neben jeder Anmeldung</b>: Mail an genau diese Person. <b>„Datenauskunft“</b> (nur Admins): alles zu der Person Gespeicherte (Art. 15 DSGVO), auch die Orga-Bemerkung – erst ansehen, dann verschicken. Teilnehmende fordern sie auch selbst an; unter <b>Einstellungen › Datenauskunft</b> wählst du, ob sie sofort rausgeht oder du erst eine Nachricht bekommst. <b>Rundmail</b>: an alle Zugesagten, alle, die noch nicht bezahlt haben, '
         'die Warteliste oder „Zu entscheiden“. Platzhalter wie <b>{Vorname}</b>, <b>{Nummer}</b>, <b>{Con-Datum}</b> werden eingesetzt; '
         'fehlt ein Wert, geht nichts raus und du bekommst eine Meldung. <b>„Mailvorschau ansehen“</b> zeigt die Mail vorher mit einer Beispielperson.',
         '<b>Anmeldung ändern</b> (nur Admins), z. B. eine Nacht weniger: Anmeldung öffnen, <b>„Bearbeiten“</b>, Nacht abwählen, <b>„Speichern und Hinweis schreiben“</b>. Der Betrag wird neu berechnet, die Mail mit „vorher / jetzt“ liegt bereit – prüfen und abschicken.',
@@ -287,7 +289,10 @@ def build():
         '<b>Rechnungen</b> je Con einschalten. Unter Anmeldung › Rechnungen Aussteller und Steuersätze einrichten. Für britische VAT in Fremdwährung den GBP-Kurs mit Datum und Quelle angeben. „Rechnungsvorschau (PDF)“ zeigt den Entwurf ohne Nummernvergabe. PDF-Rechnungen lassen sich mailen und unter „Meine Anmeldung“ herunterladen. Der Kontrollcode dient zum Abgleich auf der Prüfseite.',
         '<b>Gewinn und Verlust je Con</b>: Mit dem Modul <b>Ausgaben</b> erfasst du unter <b>Admin › Ausgaben</b> die Kosten. Die <b>Gewinn- und Verlustrechnung</b> dort stellt Teilnahmebeiträge und bezahlte Ausgaben gegenüber, dazu ein Ausblick mit den offenen Posten – auch zum Drucken.',
         '<b>Gewinn und Verlust über alle Cons</b>: Startseite › <b>Einstellungen › Gewinn &amp; Verlust</b>. Wähle <b>Kalenderjahr</b> oder <b>Geschäftsjahr</b> (mit eigenem Startdatum) und ob Zahlungen nach <b>Zahlungsdatum</b> oder nach <b>Beginn der Con</b> zählen. Die Tabelle „Je Con“ zeigt, was welche Con beigetragen hat. Das ersetzt keine Buchführung.',
-        '<b>Admin › Daten fürs Finanzamt</b> liefert auch für gelöschte Cons ein ZIP mit Übersicht, Zahlungsdaten, Verlauf, Rechnungen, Positionen, archivierten PDFs und Prüfsummen. Eine Frist in Jahren aktiviert die automatische Löschung. Die Löschsperre schützt einzelne Cons. Klärt die Frist mit eurer Steuerberatung.',
+        '<b>Einnahmenüberschuss (EÜR) und Buchhaltung</b>: auf derselben Seite oben umschalten. Einnahmen und Ausgaben stehen dann netto da, die Umsatzsteuer getrennt. Vorsteuer trägst du bei der Ausgabe unter „davon Umsatzsteuer“ ein, Zahlungen ans Finanzamt als eigene Kategorie. Für die Steuerberatung gibt es darunter eine <b>Buchungsliste (CSV)</b> und eine <b>DATEV-Datei</b>. Eine Steuererklärung ersetzt das nicht.',
+        '<b>Einstellungen › Daten fürs Finanzamt</b> liefert auch für gelöschte Cons ein ZIP mit Übersicht, Zahlungsdaten, Verlauf, Rechnungen, Positionen, archivierten PDFs und Prüfsummen. Eine Frist in Jahren aktiviert die automatische Löschung. Die Löschsperre schützt einzelne Cons. Klärt die Frist mit eurer Steuerberatung.',
+        '<b>Datensicherung</b> (Einstellungen › System): Jede Nacht entsteht eine Sicherung, die letzten 7 Tage bleiben. Sie liegt in derselben Datenbank – lade deshalb ab und zu eine herunter, vor allem vor einem Update und direkt vor der Con. Herunterladen und zurückspielen kann nur der Haupt-Admin. Vor dem Zurückspielen siehst du, was dadurch verloren geht. Raumplan-Bilder, Rechnungs-PDFs und Belege sind nicht enthalten.',
+        '<b>Störungen</b> (Einstellungen › System): Stürzt die Seite bei jemandem ab oder scheitert eine automatische Aufgabe, steht es dort und im Überblick, ohne persönliche Daten.',
     ])
 
     # ---------- Häufige Fragen ----------
@@ -296,8 +301,9 @@ def build():
         ('Jemand hat keine Zugangs-Mail', 'Teilnehmende › Anmeldungen › Anmeldung öffnen › <b>„Zugang erneut schicken“</b>. Ohne Mailversand zeigt der Knopf '
                                           'die Links zum Weitergeben. Begleitpersonen: an ihre eigene Adresse, sonst in der Mail der anmeldenden Person. '
                                           'Rot <b>„Mail prüfen“</b>: Adresse abgelehnt. Ändern unter „Bearbeiten“.'),
-        ('Passwort vergessen (Teilnehmende)', 'Selbst auf der Pinnwand unter „Anmelden &amp; Benachrichtigungen“ › „Passwort vergessen?“ – oder '
+        ('Anmelde-Link weg oder abgelaufen', 'Selbst auf der Pinnwand unter „Anmelden &amp; Benachrichtigungen“ › „Anmelde-Link per Mail schicken“ – oder '
                                               '<b>Einstellungen › Teilnehmer-Konten</b> › Zugang zurücksetzen.'),
+        ('Ein Menüpunkt fehlt?', 'Das Menü zeigt zuerst nur das Nötigste. Unten im Menü holt <b>„Alles anzeigen“</b> den Rest dazu; das merkt sich dein Gerät. „Springe zu …“ findet immer alles.'),
         ('PIN vergessen (ohne Konto)', 'Mit E-Mail selbst über „PIN vergessen?“, sonst <b>Pinnwand › Personen &amp; PINs</b> › Person › '
                                        '„Neue PIN setzen“ (persönlich sagen).'),
         ('Pinnwand nur für Angemeldete?', '<b>Pinnwand › Personen &amp; PINs › „Wer darf auf die Pinnwand?“</b>: automatisch (zu, sobald es eine '

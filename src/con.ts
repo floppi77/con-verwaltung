@@ -108,20 +108,17 @@ export function needMessages(c: ConRow) {
 }
 /**
  * Darf diese Anfrage die Pinnwand ansehen? Offene Pinnwand: alle. Geschlossene („nur für Angemeldete“): Orga und Admins
- * sowie Personen dieser Con mit gültiger Anmeldung (Kopfzeile x-viewer bzw. bei der Live-Verbindung ?v=, je bis zu 5 Schlüssel
- * der auf dem Gerät gespeicherten Personen).
+ * sowie Personen dieser Con mit gültiger Anmeldung (Kopfzeile x-viewer, bis zu 5 Schlüssel der auf dem Gerät gespeicherten Personen).
+ * Die Live-Verbindung prüft dasselbe selbst (hub.ts, auth).
  */
-export async function viewerOk(req: Request, env: Env, con: ConRow, url?: URL): Promise<boolean> {
+export async function viewerOk(req: Request, env: Env, con: ConRow): Promise<boolean> {
   if (!(await boardClosed(env, con))) return true;
-  return authViewer(req, env, con, url);
+  return authViewer(req, env, con);
 }
 /** Berechtigt unabhängig vom Zustand der Pinnwand: Orga/Admin oder gültige Anmeldung einer Person dieser Con. */
-export async function authViewer(req: Request, env: Env, con: ConRow, url?: URL): Promise<boolean> {
+export async function authViewer(req: Request, env: Env, con: ConRow): Promise<boolean> {
   if ((await orgaOf(req, env, con)).orga) return true;
-  // Live-Verbindung: Orga- bzw. Admin-Zugang als ?o= (ein WebSocket kann keine Kopfzeilen schicken)
-  const o = url?.searchParams.get('o');
-  if (o && (await orgaOf(new Request(req.url, { headers: { authorization: 'Bearer ' + o } }), env, con)).orga) return true;
-  const raw = req.headers.get('x-viewer') || req.headers.get('x-person') || url?.searchParams.get('v') || '';
+  const raw = req.headers.get('x-viewer') || req.headers.get('x-person') || '';
   for (const t of raw.split(',').map(s => s.trim()).filter(s => s.length >= 20).slice(0, 5)) {
     const v = await env.DB.prepare('SELECT p.account_id FROM person_sessions s JOIN people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.con_id = ?').bind(await sha256Hex(t), con.id).first<{ account_id: string | null }>();
     if (v) { await touchAccount(env, v.account_id); return true; } // Mitlesen mit Konto = Konto aktiv
@@ -222,6 +219,7 @@ export function deleteConStmts(env: Env, id: string): D1PreparedStatement[] {
     env.DB.prepare('DELETE FROM lodgings WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM lodging_types WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM reg_settings WHERE con_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM trash WHERE con_id = ?').bind(id), // die ganze Con steckt noch bis zu 7 Tage in der Sicherung
     env.DB.prepare('DELETE FROM activity WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM seen WHERE con_id = ?').bind(id),
     env.DB.prepare("DELETE FROM sessions WHERE kind = 'orga' AND con_id = ?").bind(id),
@@ -316,7 +314,7 @@ export const PAST_ADMIN_MSG = 'Das Ende so weit vorzuziehen, kann nur ein Admin:
 export function conFormStamp(con: ConRow): string {
   const s = settingsOf(con);
   return hashStamp([con.name, con.subtitle, con.first_day, con.last_day, con.start_time, con.end_time,
-    s.signupOnlyDuring, s.tablesFrom, s.logoUrl, s.faviconUrl, s.theme, s.tableFields, s.place]);
+    s.signupOnlyDuring, s.tablesFrom, s.logoUrl, s.faviconUrl, s.theme, s.tableFields, s.place, con.time_zone]);
 }
 /** Kurzer Prüfwert eines Stands (für „Seite ist veraltet“-Prüfungen). */
 export function hashStamp(value: unknown): string {

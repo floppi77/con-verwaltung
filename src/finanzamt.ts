@@ -85,7 +85,9 @@ export async function retentionYears(env: Env): Promise<number> {
 }
 /** Die Frist läuft zum Ende des Kalenderjahres ab: Was im Jahr J ausgestellt bzw. bezahlt wurde, darf nach Ende von J + Frist weg. Liefert das erste Jahr, das noch bleibt. */
 const keepFromYear = (years: number, nowMs = Date.now()) => Number(zonedParts(nowMs, 'Europe/Berlin').date.slice(0, 4)) - years;
-const YEAR_PAY = "CAST(strftime('%Y', COALESCE(refund_ms, paid_ms) / 1000, 'unixepoch', '+1 hour') AS INTEGER)"; // Zeitzone: Mitteleuropa genügt für die Jahresgrenze
+// Maßgeblich ist die letzte Zahlung: Bei Raten steht in paid_ms nur die erste – sonst verschwänden Unterlagen bis zu ein Jahr zu früh
+const YEAR_PAY = `CAST(strftime('%Y', MAX(paid_ms, COALESCE(refund_ms, 0), COALESCE((SELECT MAX(COALESCE(json_extract(e.details, '$.received'), e.recorded_ms))
+  FROM payment_events e WHERE e.registration_id = payment_records.id AND e.source = 'change'), 0)) / 1000, 'unixepoch', '+1 hour') AS INTEGER)`; // Zeitzone: Mitteleuropa genügt für die Jahresgrenze
 // Keine offenen Ausgaben entfernen. Maßgeblich ist frühestens die letzte Erfassung/Korrektur.
 const EXPIRED = `(paid_date<>'' OR cancelled_ms IS NOT NULL) AND con_id NOT IN (SELECT con_id FROM finance_holds)
   AND CAST(MAX(substr(date,1,4),substr(paid_date,1,4),strftime('%Y',${LAST_CHANGE}/1000,'unixepoch','+1 hour')) AS INTEGER) < ?`;
@@ -256,9 +258,9 @@ function expenseStatus(e:Expense,de:boolean) {
 function expensesCsv(r: Report) {
   const x = TX[r.variant], de = r.variant === 'de';
   const iso = (ms: number | null) => ms ? new Date(ms).toISOString() : '';
-  return csv(x,[de ? ['Con','Belegdatum','Belegnummer','Empfänger','Kategorie','Notiz','Betrag','Währung','Status','Bezahlt am','Im Saldo als Ausgabe','Erfasst (UTC)','Zahlung erfasst (UTC)','Storniert (UTC)','Stornogrund','Belegdatei','SHA-256']
-    : ['Convention','Document date','Reference','Payee','Category','Note','Amount','Currency','Status','Paid on','Included in paid costs','Recorded (UTC)','Payment recorded (UTC)','Cancelled (UTC)','Reason','Receipt file','SHA-256'],
-    ...r.expenses.map(e => [conCell(r),x.date(e.date),e.number,e.payee,categories[e.category][de?0:1],e.note,money(x,e.amount),e.currency,
+  return csv(x,[de ? ['Con','Belegdatum','Belegnummer','Empfänger','Kategorie','Notiz','Betrag','davon Umsatzsteuer','Währung','Status','Bezahlt am','Im Saldo als Ausgabe','Erfasst (UTC)','Zahlung erfasst (UTC)','Storniert (UTC)','Stornogrund','Belegdatei','SHA-256']
+    : ['Convention','Document date','Reference','Payee','Category','Note','Amount','VAT included','Currency','Status','Paid on','Included in paid costs','Recorded (UTC)','Payment recorded (UTC)','Cancelled (UTC)','Reason','Receipt file','SHA-256'],
+    ...r.expenses.map(e => [conCell(r),x.date(e.date),e.number,e.payee,categories[e.category][de?0:1],e.note,money(x,e.amount),e.tax ? money(x,e.tax) : '',e.currency,
       expenseStatus(e,de),x.date(e.paidDate),money(x,e.paidDate && !e.cancelledMs ? e.amount : 0),iso(e.createdMs),iso(e.paidRecordedMs),
       iso(e.cancelledMs),e.cancelReason,receiptPath(e,de),e.hash])]);
 }

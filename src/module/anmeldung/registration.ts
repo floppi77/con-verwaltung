@@ -1,3 +1,4 @@
+import { isDemo } from '../../demo/demo-basis';
 import { currency, symbol } from '../../currency';
 import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
@@ -9,6 +10,7 @@ import { reminderInfo } from '../einladungen/invites';
 import { noteChanges } from '../protokoll/protokoll';
 import { modulesOf } from '../../modulkatalog';
 import { checkPageTexts } from '../../textvars';
+import { ibanOk, ibansIn, ibanText } from '../../girocode';
 
 /**
  * Phase 9: Con-Anmeldung – Teil 9a: Einstellungen, Zimmerarten/Zimmer, Kostenberechnung.
@@ -37,6 +39,10 @@ export interface RegSettings {
    *  Aus: Feld fehlt, nichts wird gespeichert (Datensparsamkeit, z. B. wenn nie Fremde zusammen in ein Zimmer kommen). */
   askGender: boolean; askSmoker: boolean;
   infoText: string; privacyText: string; paymentText: string; refPrefix: string;
+  /** Konto für Überweisungen: für den Zahl-QR-Code und die Kopier-Knöpfe (IBAN in Vierergruppen gespeichert) */
+  payHolder?: string; payIban?: string; payBic?: string;
+  /** nur beim Ausliefern (withTexts): Zahlungsinfo der Orga ohne die angehängten Kontodaten */
+  ownPaymentText?: string;
   /** Verwendungszweck mit dem Namen der anmeldenden Person („VPS27-0042 Anna Beispiel“), sonst nur die Nummer */
   refName: boolean;
   /** rein private Veranstaltung: kein Datenschutzhinweis auf der Anmeldeseite, keine Bestätigung */
@@ -110,8 +116,18 @@ export async function loadRegSettings(env: Env, con: ConRow, raw = false): Promi
   // Die gespeicherte Einstellung bleibt für später erhalten.
   const mods = modulesOf(con);
   return { ...out, ...(mods.zimmer ? {} : { overnight: false, dayGuests: true }), ...(mods.einladungen ? {} : { access: 'all' as const }),
-    ...(mods.zahlung ? {} : { prices: { dayGuest: 0, dayGuestMeals: 0, night: 0, nightMeals: 0 }, priceByType: false, tariffs: [], paymentText: '', freeCancelUntil: '', cancelNote: '' }),
+    ...(mods.zahlung ? {} : { prices: { dayGuest: 0, dayGuestMeals: 0, night: 0, nightMeals: 0 }, priceByType: false, tariffs: [], paymentText: '', payHolder: '', payIban: '', payBic: '', freeCancelUntil: '', cancelNote: '' }),
     boardAccess: mods.konten, payment: mods.zahlung };
+}
+
+/** Konto für Überweisungen aus der Eingabe; fehlt ein Feld (ältere Oberfläche), bleibt der gespeicherte Wert. */
+export function accountIn(b: Record<string, unknown>, old: RegSettings) {
+  if (b.payIban === undefined && b.payHolder === undefined && b.payBic === undefined) return { payHolder: old.payHolder || '', payIban: old.payIban || '', payBic: old.payBic || '' };
+  const raw = String(b.payIban ?? '').replace(/[\s-]/g, '').toUpperCase(), holder = line(b.payHolder, 70, 'den Kontoinhaber', false), bic = String(b.payBic ?? '').replace(/\s/g, '').toUpperCase();
+  if (raw && !ibanOk(raw)) fail(400, 'Die IBAN stimmt nicht – bitte noch einmal prüfen.');
+  if (raw && !holder) fail(400, 'Bitte auch den Kontoinhaber eintragen.');
+  if (bic && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic)) fail(400, 'Der BIC hat 8 oder 11 Zeichen.');
+  return { payHolder: holder, payIban: ibanText(raw), payBic: bic };
 }
 
 const ACCESS_TXT: Record<string, string> = { all: 'Alle', invite: 'Nur mit Einladung', phase: 'Erst Einladung, dann alle' };
@@ -119,7 +135,7 @@ const ACCESS_TXT: Record<string, string> = { all: 'Alle', invite: 'Nur mit Einla
 export const REG_LABELS: Record<string, string> = {
   enabled: 'Anmeldung ist offen', opensAt: 'Offen ab', closesAt: 'Anmeldeschluss', editUntil: 'Ändern und Stornieren bis',
   maxDayGuests: 'Tagesgäste pro Tag', maxWaitlist: 'Warteliste höchstens', roomChoice: 'Zimmerart bei der Anmeldung wählen', priceByType: 'Preis je Zimmerart',
-  genderDiverse: 'Geschlecht „divers“', roommateWish: 'Wunsch-Zimmerpartner', askGender: 'Geschlecht abfragen', askSmoker: 'Rauchen abfragen', privacyOff: 'Kein Datenschutzhinweis (private Veranstaltung)', infoText: 'Infotext', privacyText: 'Datenschutzhinweis', paymentText: 'Zahlungsinfo', refPrefix: 'Kürzel Verwendungszweck', refName: 'Name im Verwendungszweck',
+  genderDiverse: 'Geschlecht „divers“', roommateWish: 'Wunsch-Zimmerpartner', askGender: 'Geschlecht abfragen', askSmoker: 'Rauchen abfragen', privacyOff: 'Kein Datenschutzhinweis (private Veranstaltung)', infoText: 'Infotext', privacyText: 'Datenschutzhinweis', paymentText: 'Zahlungsinfo', payHolder: 'Kontoinhaber', payIban: 'IBAN', payBic: 'BIC', refPrefix: 'Kürzel Verwendungszweck', refName: 'Name im Verwendungszweck',
   dayGuests: 'Tagesgäste', overnight: 'Übernachtung', minors: '„Unter 18“ abfragen', 'meals.offered': 'Verpflegung angeboten', 'meals.overnight': 'Verpflegung bei Übernachtung',
   'meals.dayGuests': 'Verpflegung für Tagesgäste', 'meals.veg': 'Vegetarisch', 'meals.vegan': 'Vegan', 'prices.dayGuest': 'Preis Tagesgast|€', 'prices.dayGuestMeals': 'Preis Tagesgast mit Verpflegung|€',
   'prices.night': 'Preis pro Nacht|€', 'prices.nightMeals': 'Preis pro Nacht mit Verpflegung|€', tariffs: 'Tarife', admission: 'Plätze vergibt die Orga',
@@ -189,6 +205,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
     privacyStand: multiline(b.privacyText, 12000) !== (old.privacyText || '') ? new Date().toISOString().slice(0, 7) : old.privacyStand || '',
     privacyText: multiline(b.privacyText, 12000), // ganze Datenschutzerklärung passt hinein (Vorlage: docs/Datenschutz-Vorlage.md)
     paymentText: multiline(b.paymentText, 1000),
+    ...accountIn(b, old),
     refPrefix: String(b.refPrefix ?? old.refPrefix).trim().toUpperCase(),
     refName: b.refName === undefined ? old.refName === true : b.refName === true,
     dayGuests: b.dayGuests !== false,
@@ -240,11 +257,11 @@ export function regWarnings(s: RegSettings, types: { beds: number; count: number
   if (s.overnight && !types.length) w.push('Übernachtung ist angeboten, aber es gibt noch keine Zimmerart.');
   if (s.overnight && types.length && !types.some(t => t.count > 0)) w.push('Die Zimmerarten haben noch keine Zimmer (Anzahl 0).');
   const nightRule = mealRule(s, 'night'), dayRule = mealRule(s, 'day'), pay = s.payment !== false;
-  if (pay && s.overnight && singleNightPrice(s) && !s.prices.night) w.push('Preis pro Nacht (Verpflegung & Preise) steht noch auf 0 ' + symbol() + '.');
+  if (pay && s.overnight && singleNightPrice(s) && !s.prices.night) w.push('Preis pro Nacht (Anmeldung einrichten › Preise) steht noch auf 0 ' + symbol() + '.');
   // Preis je Zimmerart: eine Art ohne Preis, während andere etwas kosten – wahrscheinlich vergessen
   if (pay && s.overnight && !singleNightPrice(s)) {
     const withRooms = types.filter(t => t.count > 0), free = withRooms.filter(t => !t.priceNight);
-    if (free.length && free.length < withRooms.length) w.push('Preis pro Nacht fehlt bei ' + free.map(t => t.name).join(', ') + ' (Verpflegung & Preise) – andere Zimmerarten kosten etwas.');
+    if (free.length && free.length < withRooms.length) w.push('Preis pro Nacht fehlt bei ' + free.map(t => t.name).join(', ') + ' (Anmeldung einrichten › Preise) – andere Zimmerarten kosten etwas.');
   }
   if (pay && s.overnight && nightRule === 'optional') {
     if (singleNightPrice(s) ? !s.prices.nightMeals : types.some(t => t.count > 0 && !t.priceNightMeals))
@@ -330,7 +347,7 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
     env.DB.prepare(`SELECT g.status, COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id WHERE r.con_id = ? GROUP BY g.status`).bind(con.id).all<{ status: string; n: number }>(),
   ]);
   const r = range(con), days = r.days.map(d => d.date);
-  return json({
+  return json({ demo: isDemo(env),
     stamp: await regStamp(env, con.id), // Stand der Einstellungen: beim Speichern mitschicken (veraltete Seiten abweisen)
     con: { name: con.name, slug: con.slug, logoUrl: settingsOf(con).logoUrl, begin: con.first_day + ' ' + (con.start_time || '00:00') },
     // Hinweise nach den wirksamen Einstellungen: Modul „Übernachtung & Zimmer“ aus → keine Zimmerwarnung, „Preise & Zahlung“ aus → keine Preiswarnung
@@ -372,6 +389,8 @@ export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
   const s = regSettingsInput(b, con, old);
   const purged = (old as unknown as { purgedMs?: number }).purgedMs; // Vermerk „Anmeldedaten gelöscht“ bleibt
   if (purged) (s as unknown as { purgedMs?: number }).purgedMs = purged;
+  // Zwei verschiedene Konten im selben Text: Die Überweisung könnte auf dem falschen landen
+  if (s.payIban && ibansIn(s.paymentText).some(x => x !== s.payIban!.replace(/\s/g, ''))) fail(400, 'In der Zahlungsinfo steht eine andere IBAN als im Feld „IBAN“. Bitte angleichen, sonst geht Geld aufs falsche Konto.');
   checkPageTexts([{ label: 'Infotext', text: s.infoText }, { label: 'Datenschutz', text: s.privacyText }, { label: 'Zahlungsinfo', text: s.paymentText }]);
   if (s.genderDiverse !== (old.genderDiverse === true) && !who.admin) fail(403, '„Divers“ anbieten oder nicht entscheidet ein Admin.');
   if (s.roommateWish !== (old.roommateWish !== false) && !who.admin) fail(403, 'Ob nach dem Wunsch-Zimmerpartner gefragt wird, entscheidet ein Admin.');

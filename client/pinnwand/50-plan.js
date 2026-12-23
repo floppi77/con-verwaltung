@@ -4,8 +4,8 @@
   const KEY_OWN = KP + 'ownEvents', KEY_PLAN_OPTS = KP + 'planOpts', KEY_PLAN_WHO = KP + 'planWho', calFeedKey = id => KP + 'calFeed.' + id;
   let planData = {}, planErr = '', planLoading = false, planTick = 0, planAdd = null, planReload = 0, planOffAt = 0;
   const planOpts = () => Object.assign({meal: true, prog: true, past: false}, readJson(KEY_PLAN_OPTS, {}));
-  const hm = ms => { const p = berlinParts(ms); return p.hour + ':' + p.minute; };
-  const dateOfMs = ms => { const p = berlinParts(ms); return p.year + '-' + p.month + '-' + p.day; };
+  const hm = ms => { const p = conParts(ms); return p.hour + ':' + p.minute; };
+  const dateOfMs = ms => { const p = conParts(ms); return p.year + '-' + p.month + '-' + p.day; };
   const ownEvents = () => (Array.isArray(readJson(KEY_OWN, [])) ? readJson(KEY_OWN, []) : []).filter(e => e && e.id && e.title && Number(e.startMs));
   const saveOwn = list => ls.set(KEY_OWN, JSON.stringify(list));
   const KIND = {host: T('Du leitest'), player: T('Du spielst mit'), explain: T('Du erklärst die Regeln'), wait: T('Warteliste'), meal: T('Essen'), programm: T('Programm'), own: T('Eigener Termin')};
@@ -121,9 +121,9 @@
       err.textContent = '';
       if (!t.value.trim()) { err.textContent = T('Bitte eingeben, was ansteht.'); t.focus(); return; }
       if (!day.value || !/^\d{2}:\d{2}$/.test(from.value)) { err.textContent = T('Bitte Tag und Uhrzeit wählen.'); from.focus(); return; }
-      const s = berlinMs(day.value, from.value);
+      const s = conMs(day.value, from.value);
       const point = !/^\d{2}:\d{2}$/.test(to.value); // ohne „bis“: Zeitpunkt (intern 30 Minuten)
-      let e = point ? s + 30 * 60e3 : berlinMs(day.value, to.value);
+      let e = point ? s + 30 * 60e3 : conMs(day.value, to.value);
       if (e <= s) e += 24 * 3600e3; // über Mitternacht
       const list = ownEvents(); if (list.length >= 50) { err.textContent = T('Es sind schon 50 eigene Termine gespeichert. Bitte zuerst alte löschen.'); return; }
       list.push({id: Math.random().toString(36).slice(2, 10), title: t.value.trim().slice(0, 80), startMs: s, endMs: e, room: room.value.trim().slice(0, 60), ...(point ? {point: true} : {})});
@@ -279,7 +279,7 @@
    * und nur, solange hier jemand angemeldet ist. Weg beim Abmelden der letzten Person und spätestens 14 Tage nach dem Ende der Con.
    * Die Seite selbst hält der Service Worker bereit (sw.js); die Verwaltung gibt es nie offline. */
   const KEY_OFF = KP + 'offline', OFF_KEEP_MS = 14 * 864e5;
-  const offUntil = () => { const last = CON_DAYS.length ? CON_DAYS[CON_DAYS.length - 1].date : ''; return (last ? berlinMs(last, '23:59') : Date.now()) + OFF_KEEP_MS; };
+  const offUntil = () => { const last = CON_DAYS.length ? CON_DAYS[CON_DAYS.length - 1].date : ''; return (last ? conMs(last, '23:59') : Date.now()) + OFF_KEEP_MS; };
   function offline(){
     const o = readJson(KEY_OFF, null);
     if (!o || typeof o !== 'object' || !(o.until > Date.now())) { if (o) clearOffline(); return {}; }

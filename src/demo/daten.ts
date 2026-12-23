@@ -25,7 +25,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.86.3';
+export const DEMO_DATA_VERSION = '0.87.0';
 
 /** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
 async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
@@ -117,7 +117,8 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     privacyText: 'Datenschutz (Beispiel für die Demo)\n\nWir speichern deine Anmeldung nur für die {Con} ({Con-Datum}). Fragen an orga@demo-con.invalid.\n\nWie lange wir speichern\n'
       + '• Sensible Angaben (Allergien, Ernährungsform, Bemerkung) löschen wir {Löschung sensible Daten}.\n• Private Nachrichten auf der Pinnwand löschen wir {Löschung Nachrichten}.\n'
       + '• Die übrigen Anmeldedaten löschen wir {Löschung Anmeldedaten}.\n• Pinnwand-Daten löschen wir {Löschung Pinnwand}.\n• Dein Pinnwand-Konto {Löschung Konten}\n\nDie Fristen setzt die App aus „Daten nach der Con“ ein.',
-    paymentText: 'Bitte überweise den Betrag an: Demo-Verein, IBAN DE00 0000 0000 0000 0000 00 (nur ein Beispiel – bitte nichts überweisen).',
+    paymentText: 'Bitte überweise den Betrag bis eine Woche vor der Con (nur ein Beispiel – bitte nichts überweisen, das Konto gibt es nicht).',
+    payHolder: 'Demo-Verein', payIban: 'DE66 0000 0000 0000 0000 42', payBic: '',
     meals: { offered: true, overnight: 'included' as const, dayGuests: 'optional' as const, veg: true, vegan: true },
     prices: { dayGuest: 1000, dayGuestMeals: 2200, night: 0, nightMeals: 0 },
     tariffs: [{ id: 'kind', label: 'Kind 6–13 Jahre', kind: 'percent' as const, amount: 50, per: 'unit' as const, hint: '' },
@@ -234,7 +235,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     add('INSERT INTO demo_outbox (to_addr, subject, body, created_ms) VALUES (?, ?, ?, ?)', mailTo.email, 'Zusage: Deine Anmeldung zur Demo-Con (Nr. ' + mailTo.ref + ')',
       'Hallo ' + mailTo.persons[0].first + ',\n\nschön, dass du dabei bist! Deine Anmeldung zur Demo-Con ist bestätigt.\n\n'
       + 'Angemeldet: ' + names + '\nZeitraum: ' + dd(days[0]) + ' bis ' + dd(days[3]) + '\nBetrag: ' + eur(mailTo.amount) + '\n\n'
-      + 'Bitte überweise den Betrag an: Demo-Verein, IBAN DE00 0000 0000 0000 0000 00 (nur ein Beispiel – bitte nichts überweisen).\n'
+      + 'Bitte überweise den Betrag an: Demo-Verein, IBAN DE66 0000 0000 0000 0000 42 (nur ein Beispiel – bitte nichts überweisen).\n'
       + 'Verwendungszweck: Demo-Con Nr. ' + mailTo.ref + '\n\n'
       + 'Ändern oder stornieren kannst du deine Anmeldung über den Link aus deiner ersten Mail. Die Pinnwand mit allen Spieltischen findest du unter /c/' + DEMO_SLUG + '.\n\n'
       + 'Bis bald!\nDie Orga der Demo-Con\n\n'
@@ -512,26 +513,27 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   pastCon('demo-vor-zwei-jahren', 'Demo-Con (vor zwei Jahren)', 730, 0.3);
   // Einnahmen und Ausgaben früherer Cons: füllen „Gewinn & Verlust“ (Kalender- und Geschäftsjahr) und „Daten fürs Finanzamt“.
   // Das Vorjahr endet mit einem kleinen Gewinn und einer Rückzahlung, das Jahr davor mit einem Verlust.
-  const pastMoney = (key: string, name: string, back: number, paid: number[], refund: number, costs: [Expense['category'], string, number, number][]) => {
+  const pastMoney = (key: string, name: string, back: number, paid: number[], refund: number, costs: [Expense['category'], string, number, number, number?][]) => {
     const first = datePlus(today, -back), noon = (d: string) => zonedMs(d, '12:00', TZ);
     paid.forEach((amount, i) => {
       const p = regs[i % regs.length].persons[0], back2 = i === refund ? noon(datePlus(first, -9)) : null;
       add('INSERT INTO payment_records (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms, currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id(), key, name, 'DEMO-' + String(i + 1).padStart(4, '0'), p.first + ' ' + p.last, amount, noon(datePlus(first, -75 + i * 4)), back2, back2 ? amount : null, now, currency());
     });
-    costs.forEach(([category, payee, amount, offset], i) => {
+    costs.forEach(([category, payee, amount, offset, tax = 0], i) => {
       const d = datePlus(first, offset);
-      add(`INSERT INTO expenses (id, con_id, con_name, category, date, number, payee, note, amount, currency, paid_date, paid_recorded_ms, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?)`,
-        id(), key, name, category, d, 'MUSTER-' + d.slice(0, 4) + '-' + String(i + 1).padStart(2, '0'), payee, amount, currency(), d, now, now);
+      add(`INSERT INTO expenses (id, con_id, con_name, category, date, number, payee, note, amount, currency, paid_date, paid_recorded_ms, created_ms, tax) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?)`,
+        id(), key, name, category, d, 'MUSTER-' + d.slice(0, 4) + '-' + String(i + 1).padStart(2, '0'), payee, amount, currency(), d, now, now, currency() === 'EUR' ? tax : 0);
     });
   };
   pastMoney('demo-vorjahr', 'Demo-Con (Vorjahr)', 365, [16800, 8400, 17600, 9200, 8400, 16800, 5400, 18400, 8400, 9200, 16800, 8400, 17600, 5400, 9200], 8,
     [['venue', 'Jugendherberge Musterstadt', 86000, -12], ['food', 'Musterküche', 38500, 2], ['helpers', 'Jugendherberge Musterstadt', 9600, 3], ['travel', 'Fahrtkosten Helferteam', 5200, 3], ['insurance', 'Muster-Assekuranz', 4500, -40], ['materials', 'Druckerei Spielstein', 3900, -6]]);
   pastMoney('demo-vor-zwei-jahren', 'Demo-Con (vor zwei Jahren)', 730, [15600, 7800, 7800, 16200, 8600, 15600, 7800, 4900, 16200, 7800, 8600, 7800], -1,
     [['venue', 'Jugendherberge Musterstadt', 82000, -10], ['food', 'Musterküche', 34200, 2], ['materials', 'Spieleladen Würfelglück', 11800, -20], ['insurance', 'Muster-Assekuranz', 4300, -38]]);
-  // … und ein eintägiger Spieletag im letzten halben Jahr: So zeigt ein Jahr mehrere Cons nebeneinander
+  // … und ein eintägiger Spieletag im letzten halben Jahr: So zeigt ein Jahr mehrere Cons nebeneinander. Er hat 19 % Umsatzsteuer
+  // berechnet und Vorsteuer gezahlt – damit zeigt die Einnahmenüberschussrechnung (EÜR) auch die Steuerzeilen.
   pastMoney('demo-spieletag', 'Demo-Spieletag', 180, [1500, 1500, 3000, 1500, 4500, 1500, 3000, 1500, 1500, 3000, 1500], -1,
-    [['venue', 'Bürgerhaus Musterstadt', 12000, -8], ['food', 'Bäckerei Musterkorn', 4600, 0], ['materials', 'Druckerei Spielstein', 1450, -5]]);
+    [['venue', 'Bürgerhaus Musterstadt', 12000, -8], ['food', 'Bäckerei Musterkorn', 4600, 0, 301], ['materials', 'Druckerei Spielstein', 1450, -5, 232], ...(currency() === 'EUR' ? [['vat', 'Finanzamt Musterstadt', 3295, 40] as [Expense['category'], string, number, number]] : [])]);
 
   // Warteliste mit mehreren Personen: zum Umsortieren mit dem Griff (Anmeldungen › Warteliste)
   ([[['Paula', 'Krämer']], [['Robin', 'Stein'], ['Kim', 'Stein']], [['Levin', 'Ott']]] as [string, string][][]).forEach((ps, i) => {
@@ -541,6 +543,14 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     ps.forEach((p, k) => add(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, stay, days, lodging_type_id, meals, diet, allergies, roommate_wish) VALUES (?, ?, ?, ?, ?, ?, 'night', ?, ?, 1, 'normal', '', '')`,
       id(), gid, C, k, p[0], p[1], JSON.stringify(nights), typeIds[type]));
   });
+
+  // Papierkorb (Anmeldungen › Mehr Filter › Papierkorb): eine versehentlich gelöschte Anmeldung zum Zurückholen
+  const lost = id(), lostAt = now - 6 * 864e5;
+  add('INSERT INTO trash (id, con_id, label, data, deleted_ms, deleted_by) VALUES (?, ?, ?, ?, ?, ?)', lost, C, 'DEMO-' + String(ref + 4).padStart(4, '0') + ' · Finn Sandmann', JSON.stringify({
+    registrations: [{ id: lost, con_id: C, ref_no: ref + 4, email: 'finn.sandmann@demo.invalid', token_hash: 'demo-' + lost, status: 'pending', note: 'Komme mit dem Zug.', amount: nights.length * TYPES[1].price, invite_ok: 0,
+      consent_ms: lostAt, created_ms: lostAt, updated_ms: lostAt, status_ms: lostAt }],
+    registrants: [{ id: id(), registration_id: lost, con_id: C, sort: 0, first_name: 'Finn', last_name: 'Sandmann', stay: 'night', days: JSON.stringify(nights), lodging_type_id: typeIds[1], meals: 1, diet: 'normal', allergies: '', roommate_wish: '' }],
+  }), now - 5 * 3600e3, 'Admin');
 
   // Frühere Cons im Archiv: Anmeldungen sind schon gelöscht, übrig sind nur Name und E-Mail von allen, die wieder eingeladen werden möchten
   // (Stand wie nach „Daten nach der Con“). Füllt Einladungen › „Teilnehmende früherer Cons einladen“; Geld und Kennzahlen stehen oben getrennt.
@@ -552,7 +562,8 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const pastInvites = (key: string, name: string, back: number, length: number, who: number[], knownN: number) => {
     const first = datePlus(today, -back), over = now - (back - 10) * 864e5;
     add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev, archived_ms)
-         VALUES (?, ?, ?, 'Vorbei – nur noch im Archiv', ?, ?, '15:00', '14:00', ?, 'archived', '{}', ?, 1, ?)`, key, key, name, first, datePlus(first, length - 1), TZ, over - 120 * 864e5, over);
+         VALUES (?, ?, ?, 'Vorbei – nur noch im Archiv', ?, ?, '15:00', '14:00', ?, 'archived', ?, ?, 1, ?)`, key, key, name, first, datePlus(first, length - 1), TZ,
+      JSON.stringify(key === 'demo-spieletag' && currency() === 'EUR' ? { rechnung: { taxMode: 'rate', taxRate: 19 } } : {}), over - 120 * 864e5, over);
     add('INSERT OR REPLACE INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)', key, JSON.stringify({ enabled: false, purgedMs: over + 80 * 864e5 }), over + 80 * 864e5);
     [...known.slice(0, knownN), ...who.map(i => ({ f: GUESTS[i][0], l: GUESTS[i][1], m: mail(...GUESTS[i]) }))].forEach((p, i) => {
       const rid = id(), at = over - (100 - i) * 864e5;

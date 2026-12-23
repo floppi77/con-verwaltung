@@ -1,6 +1,6 @@
 {
   "name": "con-verwaltung",
-  "version": "0.86.3",
+  "version": "0.87.0",
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Spieltisch-Pinnwand und Con-Verwaltung für Brettspiel-Cons – läuft komplett im eigenen Cloudflare-Konto.",
   "private": true,
@@ -24,6 +24,7 @@
     "deploy": "npm run db:migrations:apply && wrangler deploy",
     "deploy:own": "wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc && wrangler deploy -c wrangler.local.jsonc",
     "test": "vitest run",
+    "test:browser": "playwright test -c browsertests/playwright.config.mjs",
     "check": "tsc --noEmit",
     "check:js": "node tools/pinnwand-bauen.mjs --pruefen && node tools/datenschutz-vorlage.mjs --pruefen && node tools/pruefe-js.mjs && node tools/pruefe-ctx.mjs && node tools/pruefe-namen.mjs && node tools/pruefe-uebersetzung.mjs --streng",
     "cf-typegen": "wrangler types",
@@ -32,6 +33,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.0",
     "@cloudflare/workers-types": "^5.20261217.1",
+    "@playwright/test": "^1.66.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.176.0"

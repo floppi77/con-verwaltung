@@ -18,9 +18,10 @@ function h(tag, attrs, ...kids) {
 
 /**
  * kind 'admin': neu anmelden → true (neues Token liegt in localStorage „cv.adminToken“), Abbrechen → false.
+ * plain: Es steht nichts Ungespeichertes auf der Seite (Verwaltung gerade erst geöffnet) – dann ohne den Satz zum Speichern.
  * kind 'orga': Orga-Link neu öffnen, dann „Nochmal versuchen“ → true, Abbrechen → false.
  */
-export function sessionExpired(kind) {
+export function sessionExpired(kind, plain) {
   if (open) return open;
   open = new Promise(resolve => {
     const err = h('div', { class: 'err', role: 'alert' });
@@ -32,7 +33,7 @@ export function sessionExpired(kind) {
       const pw = h('input', { type: 'password', id: 'rl-pw', autocomplete: 'current-password', required: true });
       const code = h('input', { type: 'text', id: 'rl-code', autocomplete: 'one-time-code', maxlength: '30', placeholder: T('6 Ziffern') });
       const codeF = h('div', { class: 'f', hidden: true }, h('label', { for: 'rl-code', text: T('Code aus der Authenticator-App') }), code);
-      const go = h('button', { class: 'btn btn-primary', type: 'submit', text: T('Anmelden und speichern') });
+      const go = h('button', { class: 'btn btn-primary', type: 'submit', text: plain ? T('Anmelden') : T('Anmelden und speichern') });
       body = h('form', { class: 'card', novalidate: true, onsubmit: async ev => {
         ev.preventDefault(); err.textContent = ''; go.disabled = true;
         try {
@@ -48,7 +49,7 @@ export function sessionExpired(kind) {
         finally { go.disabled = false; }
       } },
         h('h2', { id: 'rl-h', style: 'margin:0', text: T('Anmeldung abgelaufen') }),
-        h('p', { class: 'help', text: T('Deine Eingaben sind noch da. Melde dich neu an – danach wird gleich gespeichert.') }),
+        h('p', { class: 'help', text: plain ? T('Melde dich neu an, dann geht es hier weiter.') : T('Deine Eingaben sind noch da. Melde dich neu an – danach wird gleich gespeichert.') }),
         err,
         h('div', { class: 'f' }, h('label', { for: 'rl-user', text: T('Benutzername') }), u),
         h('div', { class: 'f' }, h('label', { for: 'rl-pw', text: T('Passwort') }), pw),

@@ -9,7 +9,7 @@
   const planBad = new Set(), planKey = p => p.id + '.' + p.planRev;
   const roDate = k => (CON_DAYS.find(d => d.key === k) || {}).date || localDate();
   const clockOf = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  const roMs = () => berlinMs(roDate(roDay), clockOf(roMin));
+  const roMs = () => conMs(roDate(roDay), clockOf(roMin));
   /** Partien an einem Tisch (ohne Dauerspiele), zeitlich sortiert. */
   const spotGames = name => tables.filter(t => t.tisch === name && !t.dauer && !t.mittag).sort((a, b) => a.startMs - b.startMs);
   /** Zustand einer Kachel zur gewählten Zeit: läuft (Partie zu dieser Zeit), bald (beginnt in den nächsten 30 Min.), frei. */
@@ -20,7 +20,7 @@
     return { cur, next, full: !!cur && cur.anzahl >= cur.maxSpieler };
   }
   const freeTxt = t => { const n = t.maxSpieler - t.anzahl; return n > 0 ? (n === 1 ? T('1 Platz frei') : tf('{*} Plätze frei', n)) : T('voll'); };
-  const nowSlot = () => { const p = berlinParts(Date.now()); return Math.floor((+p.hour * 60 + +p.minute) / 30) * 30; };
+  const nowSlot = () => { const p = conParts(Date.now()); return Math.floor((+p.hour * 60 + +p.minute) / 30) * 30; };
   function syncRoomsChip(){ const c = $('f-rooms'); if (c) c.hidden = !roomsUsable(); }
 
   function openRooms(){

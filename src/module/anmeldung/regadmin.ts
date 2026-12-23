@@ -1,3 +1,4 @@
+import { trashStmt } from '../../papierkorb';
 import { currency } from '../../currency';
 import { fireAuto } from '../rechnung/billing';
 import { plain } from '../../richtext';
@@ -12,14 +13,17 @@ import { ApiError, json, readBody } from '../../http';
 import { type ConRow, bump, range, requireDecider, requireOrga, settingsOf, DECIDE_ADMIN_MSG, reauthLive } from '../../con';
 import { multiline, nameKey } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
-import { mailBudget, mailCfg, sendMail } from '../../mail';
+import { mailBudget, mailCfg, sendWithImage } from '../../mail';
+import { PAY_IMAGE_NOTE, payImage } from '../../girocode';
 import { datePlus, whenText } from '../../tz';
 import { cents, euro, loadRegSettings, mealRule, tariffEffect } from './registration';
 import { cancelText, euroL, namesRef, payRef, withTexts } from '../../textvars';
-import { type PersonRow, cancelFreeNow, cancelPolicy, costOf, helperSums, allHelpers, openAmount, refundOf, toIn, typesOf } from './signup';
+import { type PersonRow, cancelFreeNow, cancelPolicy, costOf, helperSums, allHelpers, openAmount, refundOf, toIn, typesOf, refText } from './signup';
 import { modulesOf, paidOk } from '../../modulkatalog';
 import { type Lang, defaultLang, keep, langOf, t, tf } from '../../i18n/i18n';
 import { note } from '../protokoll/protokoll';
+import { paidSoFar, receivedMs } from './kontoabgleich';
+import { type EventRow, paymentParts } from '../../geldfluss';
 
 /**
  * Phase 9c: Anmeldungen verwalten (nur Orga) – Liste mit Summen, Status (Nachrücken wählt die Orga, Ghosten),
@@ -96,7 +100,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     refPrefix: s.refPrefix, nightPlaces: d.rooms.reduce((a, r) => a + r.beds, 0), days, nights, timeZone: con.time_zone, conName: con.name, mailReady: !!(await mailReady(env)),
     accessOpen: d.regs.filter(x => x.access_sent_ms === 1 && x.status === 'confirmed' && paidOk(con, x)).length, // gelöschte haben 2
     registrations,
-    maxDayGuests: s.maxDayGuests, maxWaitlist: s.maxWaitlist, waitSorted: d.regs.some(r => r.status === 'waitlist' && r.wait_sort !== null), roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
+    maxDayGuests: s.maxDayGuests, maxWaitlist: s.maxWaitlist, trash: (await env.DB.prepare('SELECT COUNT(*) AS n FROM trash WHERE con_id = ?').bind(con.id).first<{ n: number }>())!.n, waitSorted: d.regs.some(r => r.status === 'waitlist' && r.wait_sort !== null), roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
     tariffs: (s.tariffs || []).map(t => ({ id: t.id, label: t.label, effect: tariffEffect(t) })),
     mealQuestions: await signupPolls(env, con, false),
     // Was diese Con anbietet – für „Anmeldung bearbeiten“
@@ -136,11 +140,12 @@ async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string, pre
   const amount = openAmount(reg), ref = refOf(s.refPrefix, reg.ref_no);
   // Von der Orga ausgelöst: Sprache der Instanz; feste Sätze werden beim Versand übersetzt, keep(…) bleibt
   const L = await defaultLang(env), cn = keep(con.name);
-  const body = 'Hallo ' + keep(first) + ',\n\n' + (previousStatus === 'pending' ? 'gute Nachricht: Du bist bei „' + cn + '“ dabei' : 'gute Nachricht: Für „' + cn + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
+  const image = amount > 0 && !reg.helper ? await payImage(s, amount, payRef(s, reg.ref_no, name)) : null;
+  const body = (qr: boolean) => 'Hallo ' + keep(first) + ',\n\n' + (previousStatus === 'pending' ? 'gute Nachricht: Du bist bei „' + cn + '“ dabei' : 'gute Nachricht: Für „' + cn + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
     (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : '') +
-    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + (namesRef(s.paymentText, payRef(s, reg.ref_no, name)) ? '' : '\nVerwendungszweck: ' + keep(payRef(s, reg.ref_no, name))) + (s.paymentText ? '\n\n' + keep(plain(s.paymentText)) : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
+    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + (namesRef(s.paymentText, payRef(s, reg.ref_no, name)) ? '' : '\nVerwendungszweck: ' + keep(payRef(s, reg.ref_no, name))) + (s.paymentText ? '\n\n' + keep(plain(s.paymentText)) : '') + (qr ? '\n\n' + PAY_IMAGE_NOTE : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
     '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';
-  try { await sendMail(env, reg.email, 'Du bist dabei – ' + cn, body, L); return true; }
+  try { await sendWithImage(env, reg.email, 'Du bist dabei – ' + cn, body, L, image); return true; }
   catch (e) {
     console.error('mail', e); // keine Mail: der Link aus der letzten Mail gilt weiter
     await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ? AND mail_token_hash = ?').bind(before, reg.id, hash).run();
@@ -228,20 +233,29 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     if (b.orgaNote !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET orga_note = ? WHERE id = ?').bind(multiline(b.orgaNote, 2000), reg.id));
     if (b.helper !== undefined) { const c = await helperChange(env, con, reg, await langOf(req, env), () => !!b.helper); stmts.push(...c.stmts); warnings.push(...c.warnings); } // alle Personen auf einmal; einzeln: personHelper
     else if (b.amountOverride !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(b.amountOverride === null || b.amountOverride === '' ? null : cents(b.amountOverride, 'Betrag'), reg.id));
-    const details = JSON.stringify({method: multiline(b.paymentMethod,60), reference: multiline(b.paymentRef,120)});
+    // „Eingegangen am“: Tag dieser einen Zahlung. paid_ms bleibt der Tag der ersten.
+    const received = b.paid === true && b.paidOn !== undefined && b.paidOn !== '' ? receivedMs(b.paidOn, con.time_zone, now) : null;
+    const details = JSON.stringify({ method: multiline(b.paymentMethod, 60), reference: multiline(b.paymentRef, 120), ...(received ? { received } : {}) });
     if (b.paid !== undefined || b.refunded !== undefined)
       stmts.push(env.DB.prepare('UPDATE registrations SET booking_details=? WHERE id=?').bind(details,reg.id));
     if (b.paid !== undefined) {
       const amt = b.paidAmount === undefined || b.paidAmount === null || b.paidAmount === '' ? null : cents(b.paidAmount, 'Bezahlter Betrag');
+      if (received && reg.paid_ms && (amt === null || amt === paidSoFar(reg))) { // nur das Datum berichtigen: geht bei genau einer Zahlung
+        const { results } = await env.DB.prepare('SELECT registration_id, paid, paid_ms, recorded_ms, details FROM payment_events WHERE registration_id = ? ORDER BY seq').bind(reg.id).all<EventRow>();
+        if (paymentParts(paidSoFar(reg), reg.paid_ms, results).length > 1) fail(409, 'Hier gab es mehrere Zahlungen – welches Datum soll sich ändern? Bitte „Bezahlt“ ausschalten und die Zahlungen einzeln neu erfassen.');
+      }
       // Ohne genannten Betrag: der schon gespeicherte, sonst der jetzige Betrag („settle“ = Nachzahlung erhalten: jetziger Betrag)
-      stmts.push(b.paid ? env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = COALESCE(?, ' + (b.settle === true ? '' : 'paid_amount, ') + 'amount_override, amount) WHERE id = ?').bind(reg.paid_ms || now, amt, reg.id)
+      stmts.push(b.paid ? env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = COALESCE(?, ' + (b.settle === true ? '' : 'paid_amount, ') + 'amount_override, amount) WHERE id = ?').bind(!reg.paid_ms ? received ?? now : received === null ? reg.paid_ms : amt === null || amt === paidSoFar(reg) ? received : Math.min(reg.paid_ms, received), amt, reg.id)
         : env.DB.prepare('UPDATE registrations SET paid_ms = NULL, paid_amount = NULL WHERE id = ?').bind(reg.id));
+      if (!b.paid) stmts.push(env.DB.prepare('DELETE FROM bank_bookings WHERE registration_id = ?').bind(reg.id)); // Zeilen aus dem Kontoauszug sind wieder frei
     }
     // Rückzahlung nach Stornierung vermerken (überweisen muss die Orga selbst)
     if (b.refunded !== undefined) {
       if (b.refunded && (b.status ?? reg.status) !== 'cancelled') fail(400, 'Eine Rückzahlung gibt es nur bei stornierten Anmeldungen.');
       const amt = b.refundAmount === undefined || b.refundAmount === null || b.refundAmount === '' ? null : cents(b.refundAmount, 'Zurückgezahlter Betrag');
-      stmts.push(b.refunded ? env.DB.prepare('UPDATE registrations SET refund_ms = ?, refund_amount = ?, updated_ms = ? WHERE id = ?').bind(reg.refund_ms || now, amt, now, reg.id)
+      if (b.refunded && reg.paid_ms && amt !== null && amt > paidSoFar(reg)) fail(400, 'Zurückgezahlt werden kann höchstens, was eingegangen ist: ' + euro(paidSoFar(reg)) + '.');
+      const sent = b.refunded && b.refundedOn !== undefined && b.refundedOn !== '' ? receivedMs(b.refundedOn, con.time_zone, now) : null; // „Überwiesen am“
+      stmts.push(b.refunded ? env.DB.prepare('UPDATE registrations SET refund_ms = ?, refund_amount = ?, updated_ms = ? WHERE id = ?').bind(sent ?? reg.refund_ms ?? now, amt, now, reg.id)
         : env.DB.prepare('UPDATE registrations SET refund_ms = NULL, refund_amount = NULL, updated_ms = ? WHERE id = ?').bind(now, reg.id));
     }
     if (b.paid !== undefined || b.refunded !== undefined)
@@ -263,15 +277,17 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
   return json({ ok: true, warnings, mailed });
 }
 
-/** Spam oder Testeintrag endgültig entfernen. */
+/** Spam oder Testeintrag löschen: liegt noch 30 Tage im Papierkorb. */
 export async function regDelete(req: Request, env: Env, con: ConRow, id: string) {
-  await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con);
   const confirm = String((await readBody(req)).confirm ?? '');
   await guarded(env, con.id, BUSY, async guard => {
     const reg = await regRow(env, con, id);
     if (confirm !== String(reg.ref_no)) fail(400, 'Zum Löschen bitte die Nummer der Anmeldung bestätigen.');
+    const p = await env.DB.prepare('SELECT first_name, last_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string; last_name: string }>();
+    const label = refText(await loadRegSettings(env, con), reg.ref_no) + ' · ' + (p ? p.first_name + ' ' + p.last_name : reg.email);
     await env.DB.batch([
-      ...guard, keepPaymentsStmt(env, con.id, reg.id), ...revokeAccessStmts(env, reg.id), deleteCookStmt(env, con.id, reg.id),
+      ...guard, await trashStmt(env, con, reg.id, label, who.admin ? 'Admin' : 'Orga'), keepPaymentsStmt(env, con.id, reg.id), ...revokeAccessStmts(env, reg.id), deleteCookStmt(env, con.id, reg.id),
       env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
       env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id),
     ]);

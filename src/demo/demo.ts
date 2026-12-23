@@ -26,7 +26,7 @@ import type { ConRow } from '../con';
 /** Adressen der Instanz: erlaubt (auch für Besucher) bzw. nur für echte Admins. Jede Adresse muss in genau einer Liste stehen. */
 export const DEMO_API_ALLOWED = new Set([
   'GET /api/status', 'GET /api/rechnung-pruefen', 'GET /api/theme.css', 'GET /api/admin/github', 'GET /api/admin/impressum', 'POST /api/kontakt', 'POST /api/admin/login', 'GET /api/admin/2fa', 'GET /api/admin/admins',
-  'POST /api/admin/invite/check', 'POST /api/admin/logout', 'GET /api/konto', 'POST /api/konto/passwort', 'POST /api/konto/benutzername', 'POST /api/konto/abmelden',
+  'POST /api/admin/invite/check', 'POST /api/admin/logout', 'GET /api/konto', 'POST /api/konto/passwort', 'POST /api/konto/benutzername', 'POST /api/konto/abmelden', 'POST /api/konto/auskunft',
   'POST /api/konto/loeschen', 'POST /api/konto/2fa/start', 'POST /api/konto/2fa/enable', 'POST /api/konto/2fa/disable', 'GET /api/admin/konten', 'GET /api/push/key',
   'GET /api/admin/mail', 'POST /api/admin/mail/test', 'GET /api/admin/me', 'GET /api/cons', 'POST /api/cons', 'GET /api/admin/protokoll',
   // Einrichten geht nur einmal und nur mit dem Einrichtungscode; Einladung annehmen nur mit einem Link vom echten Admin
@@ -34,14 +34,18 @@ export const DEMO_API_ALLOWED = new Set([
   'POST /api/setup', 'POST /api/admin/invite/accept', 'POST /api/admin/reset',
   'GET /api/demo', 'POST /api/demo/login', 'POST /api/demo/person', 'GET /api/demo/postausgang', 'POST /api/demo/zuruecksetzen', // prüfen selbst
   'POST /api/admin/theme', // Farbschema der Startseite: harmlos, das des echten Admins kommt beim Zurücksetzen wieder (demo-basis.ts)
-  'GET /api/sprache.js', 'GET /api/i18n-en.js', // eigene Sprache wählt jeder per Cookie
+  'POST /api/stoerung', 'GET /api/sprache.js', 'GET /api/i18n-en.js', // eigene Sprache wählt jeder per Cookie
   'GET /api/admin/vorlagen', 'POST /api/admin/vorlagen/loeschen', // Con-Vorlagen: der Demo-Reset räumt sie auf
   'GET /api/admin/kennzahlen', 'POST /api/admin/kennzahlen/loeschen', // Kennzahlen: der Demo-Reset legt sie neu an
-  'GET /api/admin/guv', 'GET /api/admin/finanzamt', 'POST /api/admin/finanzamt', 'POST /api/admin/finanzamt/rechnung', // Daten fürs Finanzamt: in der Demo nur Muster (Demo-Daten, ausdrücklich gekennzeichnet)
+  'GET /api/admin/guv', 'GET /api/admin/euer', 'GET /api/admin/euer/buchungsliste', 'GET /api/admin/finanzamt', 'POST /api/admin/finanzamt', 'POST /api/admin/finanzamt/rechnung', // Daten fürs Finanzamt: in der Demo nur Muster (Demo-Daten, ausdrücklich gekennzeichnet)
   'POST /api/admin/finanzamt/beleg',
 ]);
 export const DEMO_API_BLOCKED = new Set([
-  'POST /api/admin/finanzamt/ausgaben-loeschen',
+  'GET /api/admin/stoerungen', 'POST /api/admin/stoerungen',
+  'GET /api/admin/auskunft', 'POST /api/admin/auskunft', 'POST /api/admin/auskunft/vorschau', 'POST /api/admin/auskunft/senden', 'POST /api/admin/auskunft/erledigt',
+  // Sicherungen enthalten die Daten aller; in der Demo setzt ohnehin die Nacht zurück
+  'GET /api/admin/sicherung', 'POST /api/admin/sicherung', 'GET /api/admin/sicherung/vergleich', 'GET /api/admin/sicherung/datei', 'POST /api/admin/sicherung/hochladen', 'POST /api/admin/sicherung/loeschen', 'POST /api/admin/sicherung/zurueck',
+  'POST /api/admin/finanzamt/ausgaben-loeschen', 'GET /api/admin/euer/datev', 'POST /api/admin/euer/datev',
   'GET /api/admin/leistung', 'POST /api/admin/leistung',
   'POST /api/admin/update-ausblenden', 'POST /api/admin/github', 'POST /api/admin/name',
   'POST /api/admin/password', 'POST /api/admin/username',
@@ -57,7 +61,7 @@ export const DEMO_CON_BLOCKED = new Set(['POST orga/rechnungen/aussteller', 'POS
 
 const DEMO_SESSION_MS = 12 * 3600e3, KEEP_SESSIONS = 500;
 /** Diese Tabellen bleiben beim Zurücksetzen: Admins und ihre Sitzungen, Einstellungen der Instanz, Datenbank-Stand, Anmelde-Sperren. */
-const KEEP = new Set(['admins', 'admin', 'sessions', 'settings', 'd1_migrations', 'lockouts']); // lockouts: Sperren nach Fehlversuchen bleiben
+const KEEP = new Set(['admins', 'admin', 'sessions', 'settings', 'd1_migrations', 'lockouts', 'incidents']); // lockouts: Sperren nach Fehlversuchen bleiben
 
 /** Echter Admin (nicht der Demo-Besucher)? */
 async function realAdmin(req: Request, env: Env): Promise<boolean> {

@@ -5,6 +5,7 @@
  * Ergebnis: [{ key, text, args, missing }] – key: Feld (data-rule), text: deutscher Satz (Anzeige über T()/tf()),
  * missing: nur noch nicht ausgefüllt (wird erst nach einem Speicherversuch angemahnt).
  */
+import { accountIn, ibanOk } from './konto.js';
 const p = (key, text, ...args) => ({ key, text, args }), missing = (key, text, ...args) => ({ key, text, args, missing: true });
 /** Während das Jahr getippt wird, steht im Feld z. B. „0002-11-25“ – noch keine Angabe, die sich prüfen lässt. */
 const typed = s => !!s && s >= '2000';
@@ -30,6 +31,11 @@ export function regProblems(s, con = {}) {
   if (s.maxDayGuests != null && s.maxDayGuests !== '' && !whole(s.maxDayGuests, 0, 5000)) out.push(p('maxDayGuests', 'Tagesgäste pro Tag: bitte eine Zahl von 0 bis 5000 oder leer lassen.'));
   if (s.maxWaitlist != null && s.maxWaitlist !== '' && !whole(s.maxWaitlist, 0, 5000)) out.push(p('maxWaitlist', 'Warteliste: bitte eine Zahl von 0 (keine Warteliste) bis 5000 oder leer lassen (unbegrenzt).'));
   if (s.dayGuests === false && s.overnight === false) out.push(p('stay', 'Bitte Tagesgäste, Übernachtung oder beides anbieten.'));
+  const iban = String(s.payIban || '').replace(/[\s-]/g, '').toUpperCase(), inText = iban && accountIn(s.paymentText);
+  if (iban && !ibanOk(iban)) out.push((iban.length < 22 ? missing : p)('payIban', 'Die IBAN stimmt nicht – bitte noch einmal prüfen.'));
+  else if (inText && inText.iban !== iban) out.push(p('payIban', 'In der Zahlungsinfo steht eine andere IBAN als im Feld „IBAN“. Bitte angleichen, sonst geht Geld aufs falsche Konto.'));
+  if (iban && !String(s.payHolder || '').trim()) out.push(missing('payHolder', 'Bitte auch den Kontoinhaber eintragen.'));
+  if (s.payBic && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/i.test(String(s.payBic).replace(/\s/g, ''))) out.push((String(s.payBic).trim().length < 8 ? missing : p)('payBic', 'Der BIC hat 8 oder 11 Zeichen.'));
   const names = new Set();
   (s.tariffs || []).forEach((t, i) => {
     const label = String(t.label || '').replace(/\s+/g, ' ').trim(), low = label.toLowerCase();

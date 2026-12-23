@@ -7,7 +7,7 @@
     // Schnittstelle zum Server
     backend, call, auth,
     // Zustand (nur lesen)
-    get tables(){ return tables; }, get INFOS(){ return INFOS; }, get conOver(){ return conOver; }, get adminKey(){ return adminKey; },
+    get tables(){ return tables; }, get INFOS(){ return INFOS; }, get conOver(){ return conOver; }, get adminKey(){ return adminKey; }, get conZone(){ return conZone; },
     get dayKeys(){ return dayKeys; }, // Con-Tage kommen erst mit dem ersten Abruf (vorher Do–So)
     closedBoard, nameMode, modOn, free, endOf, whereOf, whereEl, noTr, anyOpen,
     // Aktionen des Kerns
@@ -44,7 +44,7 @@
     else if (p.tisch) openSpotLater(String(p.tisch)); // Tischaufsteller mit QR-Code (auch erst nach dem Anmelden)
   });
 
-  /* ---------- Kleine Handys: Filterzeile beim Herunterscrollen einklappen ---------- */
+  /* ---------- Kleine Handys: Filterzeile beim Herunterscrollen einklappen; quer verschwindet die ganze Zeile mit Tagen und Filtern ---------- */
   // Das Ein-/Ausklappen verschiebt den Inhalt; der Browser gleicht das per Scroll-Anker aus. Diese Ausgleichs-
   // Bewegung darf nicht als „Hochscrollen“ zählen, sonst klappt die Zeile im Wechsel auf und zu.
   let lastY = window.scrollY, quietUntil = 0;
@@ -52,7 +52,7 @@
   window.addEventListener('scroll', () => {
     const y = window.scrollY;
     if (performance.now() < quietUntil) { lastY = y; return; }
-    const narrow = window.matchMedia('(max-width:760px)').matches;
+    const narrow = window.matchMedia('(max-width:760px), (max-width:960px) and (max-height:540px) and (orientation:landscape) and (pointer:coarse)').matches; // i18n-ok
     const past = y > $('list').offsetTop - 120, keep = !narrow || query.trim() || document.activeElement === $('q');
     if (keep || !past) setMin(false);
     else if (y < lastY - 12) setMin(false);

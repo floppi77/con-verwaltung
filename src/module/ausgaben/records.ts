@@ -5,15 +5,15 @@ import { ApiError, json } from '../../http';
 export const categories = {
   venue: ['Unterkunft und Miete', 'Accommodation and rent'], food: ['Verpflegung', 'Meals'],
   helpers: ['Helferkosten', 'Volunteer costs'], travel: ['Fahrtkosten', 'Travel'],
-  materials: ['Material', 'Supplies'], insurance: ['Versicherung', 'Insurance'], other: ['Sonstiges', 'Other'],
+  materials: ['Material', 'Supplies'], insurance: ['Versicherung', 'Insurance'], vat: ['Umsatzsteuer ans Finanzamt', 'VAT paid to the tax office'], other: ['Sonstiges', 'Other'],
 };
 export interface Expense {
   id: string; conName: string; date: string; category: keyof typeof categories; number: string; payee: string; note: string;
-  amount: number; currency: Currency; paidDate: string; createdMs: number; paidRecordedMs: number | null;
+  amount: number; tax: number; currency: Currency; paidDate: string; createdMs: number; paidRecordedMs: number | null;
   cancelledMs: number | null; cancelReason: string; receipt: string; hash: string;
 }
 export async function expenseRows(env: Env, conId: string) {
-  return (await env.DB.prepare(`SELECT id, con_name AS conName, date, category, number, payee, note, amount, currency,
+  return (await env.DB.prepare(`SELECT id, con_name AS conName, date, category, number, payee, note, amount, tax, currency,
     paid_date AS paidDate, created_ms AS createdMs, paid_recorded_ms AS paidRecordedMs,
     cancelled_ms AS cancelledMs, cancel_reason AS cancelReason, receipt, receipt_hash AS hash
     FROM expenses WHERE con_id=? ORDER BY date DESC, created_ms DESC, id`).bind(conId).all<Expense>()).results;

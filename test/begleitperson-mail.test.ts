@@ -49,7 +49,7 @@ it('Zugang geht an die eigene Adresse der Begleitperson, das Konto zieht mit', a
 
     // Der Admin darf: Vorschau kündigt es an, danach gilt die neue Adresse auch für „Passwort vergessen“
     const g = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations[0], body = { persons: g.persons.map((p: any) => ({ ...p, email: p.firstName === 'Carl' ? 'carl.neu@example.org' : p.email })) };
-    const v = await call(C + 'orga/anmeldung/reg/' + g.id + '/buchung/vorschau', body, T); expect(v.data.warnings?.join(' ')).toMatch(/„Passwort vergessen“ von Carl Test geht künftig an carl\.neu@example\.org/);
+    const v = await call(C + 'orga/anmeldung/reg/' + g.id + '/buchung/vorschau', body, T); expect(v.data.warnings?.join(' ')).toMatch(/Neue Anmelde-Links für Carl Test gehen künftig an carl\.neu@example\.org/);
     expect((await call(C + 'orga/anmeldung/reg/' + g.id + '/buchung', body, T)).status).toBe(200);
     expect((await konto('Carl')).email).toBe('carl.neu@example.org');
   } finally { globalThis.fetch = orig; }

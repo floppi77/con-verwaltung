@@ -42,7 +42,7 @@ Wir organisieren mit dieser App die {Con} ({Con-Datum}) in {Con-Ort}: deine Anme
 - ob du Einladungen zu künftigen Cons möchtest
 
 **Dein Pinnwand-Konto** (sobald deine Anmeldung bestätigt und bezahlt ist; Pinnwand: {Pinnwand}):
-- Vor- und Nachname, Nickname, E-Mail-Adresse, Benutzername (auf Wunsch schon bei der Anmeldung gewählt; er dient nur zum Einloggen und steht nicht auf der Pinnwand), dein Passwort (nur als Prüfwert, nie im Klartext), falls eingeschaltet der Schlüssel für die Zwei-Faktor-Anmeldung, wann du dich zuletzt angemeldet und wann du das Konto zuletzt benutzt hast (Tag, an dem du angemeldet die Pinnwand geöffnet hast – nötig für das Löschen ungenutzter Konten)
+- Vor- und Nachname, Nickname, E-Mail-Adresse, Benutzername (auf Wunsch schon bei der Anmeldung gewählt; er dient nur zum Einloggen und steht nicht auf der Pinnwand), auf Wunsch ein Passwort (nur als Prüfwert, nie im Klartext), falls eingeschaltet der Schlüssel für die Zwei-Faktor-Anmeldung, deine Anmelde-Links (nur als Prüfwert, 14 Tage gültig), wann du dich zuletzt angemeldet und wann du das Konto zuletzt benutzt hast (Tag, an dem du angemeldet die Pinnwand geöffnet hast – nötig für das Löschen ungenutzter Konten)
 - {Anzeige Pinnwand-Name}
 
 **Auf der Spieltisch-Pinnwand** (wenn du sie nutzt):
@@ -56,6 +56,7 @@ Wir organisieren mit dieser App die {Con} ({Con-Datum}) in {Con-Ort}: deine Anme
 - auf deinem Gerät (für unterwegs ohne Netz): dein Plan und die Infos der Pinnwand, solange du angemeldet bist – gelöscht beim Abmelden und spätestens 14 Tage nach der Con
 
 **Technisch:**
+- Stürzt die Seite ab oder scheitert eine automatische Aufgabe, speichern wir Stelle, Fehlermeldung, Version und Art des Geräts (z. B. „Safari, Handy“), damit wir den Fehler beheben können. Namen, Adressen und Eingaben sind nicht dabei. Diese Einträge löschen wir nach 60 Tagen.
 - Nach falschen PIN- oder Passworteingaben speichern wir kurzzeitig deine IP-Adresse, um weitere Versuche zu sperren (Schutz vor Missbrauch). Diese Einträge löschen wir spätestens 24 Stunden nach Ablauf der Sperre.
 - Im Speicher deines Browsers (localStorage) legt die App deine Anmeldung auf diesem Gerät, deine Pinnwand-Anmeldung und Einstellungen wie hell/dunkel ab. Das ist für die Funktion nötig. Wir verwenden keine Werbe- oder Analyse-Cookies und kein Tracking.
 
@@ -89,12 +90,14 @@ Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
 - **Sensible Angaben** – Allergien und Unverträglichkeiten, Ernährungsform, Rauchen, Hinweise aus Essensabfragen, deine Bemerkung an die Orga, Geschlecht, „unter 18“ mit Aufsichtsperson, Zimmerwunsch{Tarif sensibel} – löschen wir {Löschung sensible Daten}; die Con endet am {Enddatum}, danach braucht sie niemand mehr.
 - **Private Nachrichten** auf der Pinnwand (Tisch-Chat, Direktnachrichten, Flohmarkt-Nachrichten) und Push-Abos löschen wir {Löschung Nachrichten}.
 - **Die übrigen Anmeldedaten** löschen wir {Löschung Anmeldedaten}.
-- **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].
+- **Zahlungsunterlagen** (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend]. Zahlungseingänge gleicht die Orga auf ihrem eigenen Gerät mit dem Kontoauszug ab; der Auszug selbst wird nicht in der App gespeichert, nur Betrag, Tag und ein Prüfwert der Zeile.
 - {Aufbewahrung Rechnungen}
 - **Für Einladungen** behalten wir deinen Namen und deine E-Mail-Adresse, wenn du eingewilligt hast, bis du die Einwilligung widerrufst – auch dann, wenn die Con selbst gelöscht wird.
 - **Pinnwand-Daten** sind eine Woche nach der Con nur noch für den Admin sichtbar (Archiv) und werden {Löschung Pinnwand} gelöscht.{Löschung Archiv}
 - **Dein Pinnwand-Konto** {Löschung Konten} So musst du dich nicht jedes Jahr neu einrichten.
 - **Protokoll der Orga:** Änderungen, die die Orga an deiner Anmeldung vornimmt (z. B. „bezahlt“, „storniert“, Zimmer), stehen mit deinem Namen und deiner Anmeldenummer in einem Protokoll, das nur Admins sehen – damit nachvollziehbar ist, wer was geändert hat (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Die Einträge werden {Löschung Protokoll} automatisch gelöscht.
+- **Papierkorb:** Löscht die Orga deine Anmeldung, liegt sie noch 30 Tage im Papierkorb, falls es ein Versehen war. Löschst du sie selbst, ist sie sofort weg.
+- **Sicherungen:** Jede Nacht entsteht eine Sicherung der Datenbank, die wir nach 7 Tagen löschen. Löschst du deine Anmeldung oder dein Konto, holt auch eine Sicherung sie nicht zurück. [Falls ihr Sicherungen herunterladet: Heruntergeladene Sicherungen löschen wir spätestens nach … Wochen.]
 - **Sperr-Einträge mit IP-Adresse:** spätestens 24 Stunden nach Ablauf der Sperre.
 
 ### Pflichtangaben
@@ -103,7 +106,7 @@ Name, E-Mail-Adresse und die Angaben zu Tagen bzw. Übernachtung brauchen wir f�
 
 ### Deine Rechte
 
-Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch gegen Verarbeitungen auf Grund berechtigten Interesses (Art. 15–21 DSGVO). Auf Wunsch schicken wir dir eine Aufstellung aller zu dir gespeicherten Daten per Mail. Vieles kannst du selbst über „Meine Anmeldung“ einsehen und ändern (über deinen persönlichen Link oder auf {Anmeldelink} mit „Link neu schicken“); sonst genügt eine Mail an [Kontaktadresse].
+Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch gegen Verarbeitungen auf Grund berechtigten Interesses (Art. 15–21 DSGVO). Eine Aufstellung aller zu dir gespeicherten Daten kannst du unter „Meine Anmeldung“ oder in deinem Pinnwand-Konto selbst anfordern; sie kommt an deine hinterlegte E-Mail-Adresse. Dass du sie angefordert hast, merken wir uns 90 Tage. Vieles kannst du selbst über „Meine Anmeldung“ einsehen und ändern (über deinen persönlichen Link oder auf {Anmeldelink} mit „Link neu schicken“); sonst genügt eine Mail an [Kontaktadresse].
 
 Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei [zuständige Landesbehörde, z. B. „dem/der Landesbeauftragten für Datenschutz in …“].
 

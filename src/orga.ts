@@ -8,7 +8,7 @@ import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { type ConRow, EXTRA_KEYS, bump, conFormStamp, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed, reauthLive, STALE_LIST, range, endTooSoon, movesIntoPast, PAST_ADMIN_MSG } from './con';
 import { conInput } from './validate';
 import { line, nameKey } from './rules';
-import { zonedMs } from './tz';
+import { zonedMs, zonedParts } from './tz';
 import { publicCon } from './module/pinnwand/board';
 import { openSecret, sealSecret } from './mailsend';
 import { autoOf } from './purge';
@@ -188,6 +188,21 @@ export async function printContact(req: Request, env: Env, con: ConRow) {
     .bind(...(kontakt ? [kontakt, con.id] : [con.id])).run();
   return json({ kontakt });
 }
+/** Andere Zeitzone: Was mit Uhrzeit eingetragen ist, behält seine Uhrzeit (14:00 bleibt 14:00) – die gespeicherten Zeitpunkte ziehen um. */
+const ZONED: [table: string, cols: string[], where: string][] = [
+  ['game_tables', ['start_ms'], 'con_id = ?1'], ['programme', ['start_ms', 'end_ms'], 'con_id = ?1'], ['runde_gesucht', ['from_ms', 'until_ms'], 'con_id = ?1'],
+  ['meal_polls', ['open_from_ms', 'edit_until_ms'], 'con_id = ?1'], ['meal_slots', ['deadline_ms'], 'poll_id IN (SELECT id FROM meal_polls WHERE con_id = ?1)'],
+];
+async function zoneStmts(env: Env, conId: string, from: string, to: string) {
+  const out: D1PreparedStatement[] = [];
+  for (const [table, cols, where] of ZONED) {
+    const rows = (await env.DB.prepare(`SELECT ${cols.join(', ')} FROM ${table} WHERE ${where}`).bind(conId).all<Record<string, number | null>>()).results;
+    const map: Record<string, number> = {};
+    for (const r of rows) for (const k of cols) { const ms = r[k]; if (ms && ms > 0) { const p = zonedParts(ms, from); map[ms] = zonedMs(p.date, p.clock, to) + ms % 60e3; } }
+    if (Object.keys(map).length) out.push(env.DB.prepare(`UPDATE ${table} SET ${cols.map(k => `${k} = COALESCE(json_extract(?2, '$."' || ${k} || '"'), ${k})`).join(', ')} WHERE ${where}`).bind(conId, JSON.stringify(map)));
+  }
+  return out;
+}
 /** Orga: Name, Zeitraum, „Mitspielen nur während der Con“, „Tische ab“. Kommende Tische müssen im Zeitraum bleiben. */
 export async function saveSettings(req: Request, env: Env, con: ConRow) {
   const who = await requireOrga(req, env, con);
@@ -202,8 +217,9 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
     const m = tablesFrom.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/);
     if (!m) fail(400, 'Bitte Datum und Uhrzeit für „Tische eröffnen ab“ wählen.');
     tablesFrom = m![1] + ' ' + m![2];
-    if (zonedMs(m![1], m![2], con.time_zone) >= zonedMs(c.lastDay, c.endTime, con.time_zone)) fail(400, '„Tische eröffnen ab“ muss vor dem Con-Ende liegen.');
+    if (zonedMs(m![1], m![2], c.timeZone) >= zonedMs(c.lastDay, c.endTime, c.timeZone)) fail(400, '„Tische eröffnen ab“ muss vor dem Con-Ende liegen.');
   }
+  // Bestehende Tische stehen noch in der bisherigen Zeitzone (sie ziehen erst unten mit um)
   const fromMs = zonedMs(c.firstDay, '00:00', con.time_zone), toMs = zonedMs(c.lastDay, '24:00', con.time_zone);
   const out = await env.DB.prepare(
     `SELECT game FROM game_tables WHERE con_id = ? AND status != 'deleted' AND start_ms + duration_min * 60000 > ? AND (start_ms < ? OR start_ms > ? OR day < ? OR day > ?)`)
@@ -229,7 +245,7 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   if (b.status !== undefined && b.status !== con.status) fail(403, 'Ob eine Con Entwurf, aktiv oder archiviert ist, stellt nur ein Admin auf der Startseite um.');
   const status = con.status;
   // Ende nachträglich in der Vergangenheit: nur Admins, bei eingeschalteter Automatik mit Rückfrage; die Löschfristen zählen ab jetzt
-  const oldEnd = range(con).endMs, newEnd = zonedMs(c.lastDay, c.endTime, con.time_zone), now = Date.now(), auto = Object.keys(autoOf(con)).length > 0;
+  const oldEnd = range(con).endMs, newEnd = zonedMs(c.lastDay, c.endTime, c.timeZone), now = Date.now(), auto = Object.keys(autoOf(con)).length > 0;
   if (!who.admin && endTooSoon(oldEnd, newEnd, auto, now)) fail(403, PAST_ADMIN_MSG);
   if (movesIntoPast(oldEnd, newEnd, now)) {
     if (auto && b.confirmPast !== true)
@@ -237,10 +253,12 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   }
   if (newEnd >= now) delete (settings as Record<string, unknown>).endMovedMs;
   else if (Math.abs(newEnd - oldEnd) > 60e3) settings.endMovedMs = now;
+  const moved = c.timeZone === con.time_zone ? [] : await zoneStmts(env, con.id, con.time_zone, c.timeZone);
   await env.DB.batch([
-    env.DB.prepare('UPDATE cons SET name = ?, subtitle = ?, first_day = ?, last_day = ?, start_time = ?, end_time = ?, settings = ?, status = ? WHERE id = ?')
-      .bind(c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, JSON.stringify(settings), status, con.id),
-    logStmt(env, { con: con.id, action: 'con-einstellungen', actor: 'Orga', details: c.firstDay + '–' + c.lastDay + ' ' + c.startTime + '–' + c.endTime }),
+    env.DB.prepare('UPDATE cons SET name = ?, subtitle = ?, first_day = ?, last_day = ?, start_time = ?, end_time = ?, settings = ?, status = ?, time_zone = ? WHERE id = ?')
+      .bind(c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, JSON.stringify(settings), status, c.timeZone, con.id),
+    ...moved,
+    logStmt(env, { con: con.id, action: 'con-einstellungen', actor: 'Orga', details: c.firstDay + '–' + c.lastDay + ' ' + c.startTime + '–' + c.endTime + (moved.length ? ', Zeitzone ' + con.time_zone + ' → ' + c.timeZone : '') }),
     bump(env, con.id),
   ]);
   // fürs Protokoll: was sich geändert hat

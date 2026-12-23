@@ -62,7 +62,8 @@ const MASKS: ((x: number, y: number) => boolean)[] = [
 ];
 
 /** Matrix (true = dunkel) für einen Text. Wirft, wenn der Text zu lang ist. */
-export function qrMatrix(text: string): boolean[][] {
+/** mask: feste Maske statt der Suche nach der günstigsten – genauso lesbar, braucht aber nur ein Zehntel der Rechenzeit (für Mails). */
+export function qrMatrix(text: string, mask?: number): boolean[][] {
   const bytes = new TextEncoder().encode(text);
   let version = 1;
   for (; version <= 10; version++) {
@@ -121,6 +122,7 @@ export function qrMatrix(text: string): boolean[][] {
   // Maske mit der kleinsten Strafpunktzahl wählen
   const apply = (k: number) => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && MASKS[k](x, y)) m[y][x] = !m[y][x]; };
   let best = 0, bestScore = Infinity;
+  if (mask !== undefined) { apply(mask); format(mask); return m; }
   for (let k = 0; k < 8; k++) {
     apply(k); format(k);
     const s = penalty(m);
@@ -159,8 +161,8 @@ function penalty(m: boolean[][]): number {
 }
 
 /** QR-Code als SVG (schwarz auf weiß, mit Ruhezone), skaliert über CSS. */
-export function qrSvg(text: string, label = 'QR-Code'): string {
-  const m = qrMatrix(text), q = 4, n = m.length + 2 * q;
+export function qrSvg(text: string, label = 'QR-Code', mask?: number): string {
+  const m = qrMatrix(text, mask), q = 4, n = m.length + 2 * q;
   let d = '';
   m.forEach((row, y) => row.forEach((on, x) => { if (on) d += 'M' + (x + q) + ' ' + (y + q) + 'h1v1h-1z'; }));
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges" role="img" aria-label="' + label.replace(/[<>&"]/g, '') + '">' +

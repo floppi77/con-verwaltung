@@ -29,10 +29,8 @@ it('Zusammenspiel: Kalender, Entwurf/Archiv, Vorlage, Essen aus, Stand der Anmel
   expect(r.status).toBe(404);
   expect(JSON.stringify(r.data)).not.toMatch(/Geheime Con/);
   expect((await call(C + 'live')).status).toBe(404);
-  // Orga/Admin kommt im Entwurf auch per ?o= in die Live-Verbindung
-  const lo = await (exports as any).default.fetch('https://example.com/api/' + C + 'live?o=' + admin, { headers: { upgrade: 'websocket' } });
-  expect(lo.status).toBe(101);
-  lo.webSocket.accept(); lo.webSocket.close();
+  // Zugangsschlüssel in der Adresse gelten nirgends mehr (Adressen landen in Protokollen)
+  expect((await (exports as any).default.fetch('https://example.com/api/' + C + 'live?o=' + admin, { headers: { upgrade: 'websocket' } })).status).toBe(404);
   // Stand der Anmeldung im Entwurf: Hinweis, dass die Seite erst nach dem Veröffentlichen erreichbar ist
   let st = (await call(C + 'orga/anmeldung', undefined, T)).data.regStatus;
   expect(st.state).toBe('open');
@@ -146,5 +144,8 @@ it('Zusammenspiel: Kalender, Entwurf/Archiv, Vorlage, Essen aus, Stand der Anmel
   expect((await view(sess.data.token)).status).toBe(200);
   expect((await call(D + 'anmeldung/meine/storno', {}, { reg: pa.data.token })).status).toBe(200);
   expect((await view(sess.data.token)).status).toBe(401);
-  expect((await (exports as any).default.fetch('https://example.com/api/' + D + 'live?v=' + sess.data.token, { headers: { upgrade: 'websocket' } })).status).toBe(401);
+  const lv = (await (exports as any).default.fetch('https://example.com/api/' + D + 'live', { headers: { upgrade: 'websocket' } })).webSocket as WebSocket, codes: number[] = [];
+  lv.accept(); lv.addEventListener('close', e => { codes.push(e.code); }); lv.send(JSON.stringify({ auth: { persons: [sess.data.token] } }));
+  for (let i = 0; i < 100 && !codes.length; i++) await new Promise(r => setTimeout(r, 20));
+  expect(codes).toEqual([4003]);
 });

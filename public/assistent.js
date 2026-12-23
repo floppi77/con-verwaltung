@@ -157,7 +157,7 @@ export function newConWizard(k) {
     try { saved = (await api('admin/vorlagen')).templates || []; } catch { /* ohne gesicherte Vorlagen */ }
     const sources = () => k.cons().length + saved.length > 0;
     const err = el('div', { class: 'err', role: 'alert' });
-    const con = k.conFields('n-');
+    const con = k.conFields('n-', [...k.cons()].sort((a, b) => b.firstDay.localeCompare(a.firstDay))[0]?.timeZone);
     const visible = el('input', { type: 'checkbox', id: 'n-vis', checked: !k.cons().length }); // erste Con: gleich sichtbar, wie früher bei der Einrichtung
     const tpl = el('select', { id: 'n-tpl', class: 'wiz-select' });
     const fillTpl = () => {

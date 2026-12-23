@@ -33,11 +33,12 @@ npm run dev                      # http://localhost:8787 – lokale Datenbank
 npm test                         # Tests im Workers-Laufzeitsystem
 npm run check                    # TypeScript prüfen
 npm run check:js                 # Syntax der Browser-Skripte (public/*.js und Skripte in den HTML-Seiten)
+npm run test:browser             # alle Seiten und die wichtigsten Abläufe im Browser (browsertests/), auch in WebKit
 ```
 
 Fehler melden, Ideen vorschlagen und Code beitragen: siehe [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-**Automatische Prüfung auf GitHub:** Der Workflow „Prüfen“ (`.github/workflows/pruefen.yml`) führt bei jedem Push auf `main` und jedem Pull Request genau diese drei Schritte aus (TypeScript, Browser-Skripte, Tests) – nur im Original-Projekt, nicht in Kopien vom Deploy-Knopf. Dependabot (`.github/dependabot.yml`) schlägt wöchentlich Updates der npm-Pakete und monatlich der GitHub Actions als Pull Request vor; „Prüfen“ testet sie, übernommen wird nur, was grün ist.
+**Automatische Prüfung auf GitHub:** Der Workflow „Prüfen“ (`.github/workflows/pruefen.yml`) führt bei jedem Push auf `main` und jedem Pull Request diese Schritte aus (TypeScript, Browser-Skripte, Tests, dazu die Browser-Tests in Chrome und in WebKit, der Technik hinter Safari) – nur im Original-Projekt, nicht in Kopien vom Deploy-Knopf. Dependabot (`.github/dependabot.yml`) schlägt wöchentlich Updates der npm-Pakete und monatlich der GitHub Actions als Pull Request vor; „Prüfen“ testet sie, übernommen wird nur, was grün ist.
 
 ### Testdaten (vor dem Anmeldestart)
 
@@ -64,3 +65,13 @@ npm run deploy                       # Migrationen + Worker
 ```
 
 Danach die angezeigte Adresse öffnen und mit dem Einrichtungscode Benutzername und Admin-Passwort festlegen; der Einrichtungsassistent hilft beim Rest. Ohne `SETUP_CODE` bleibt die Einrichtung gesperrt.
+
+### Browser-Tests
+
+`browsertests/` startet eine eigene, leere Instanz im Demo-Modus (Port 8799) und geht jede Seite auf Deutsch und Englisch durch: keine Skriptfehler, kein „null“ im Text, nichts ragt am Handy über den Rand, Eingabefelder groß genug für das iPhone. Dazu kommen die wichtigsten Abläufe: anmelden, mitspielen, Einstellungen speichern, Papierkorb, Anmelde-Link, Kontoauszug, Einnahmenüberschuss.
+
+```bash
+npx playwright install chromium webkit          # einmalig, lädt die Browser herunter
+npm run test:browser                            # PC, iPhone hoch und quer
+PW_CHROMIUM=/usr/bin/chromium npm run test:browser -- --project=chrome-pc --project=chrome-handy   # mit vorhandenem Chromium
+```

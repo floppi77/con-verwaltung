@@ -2,6 +2,57 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.87.0 – Dezember 2026
+
+**Sicherheit für eure Daten**
+
+- Neu: **Datensicherung** (Einstellungen › System). Jede Nacht entsteht automatisch eine Sicherung, die letzten 7 Tage bleiben. Sie lässt sich herunterladen und zurückspielen; vorher zeigt die App, was dadurch verloren geht. Bitte vor jedem Update eine herunterladen.
+- Neu: **Papierkorb** für Anmeldungen. Von der Orga gelöschte Anmeldungen lassen sich 30 Tage lang zurückholen, mit Zahlung, Zimmer und Link. Wer sich selbst löscht, ist weiterhin sofort weg, auch aus den Sicherungen.
+- Neu: **Störungen** (Einstellungen › System). Stürzt die Seite bei jemandem ab oder scheitert eine automatische Aufgabe, steht es dort und im Überblick, ohne persönliche Daten.
+
+**Zugang mit einem Tipp**
+
+- Der Link in der Zugangs-Mail meldet direkt an, ohne Benutzername und Passwort. Er gilt 14 Tage. Einen neuen schickt man sich auf der Pinnwand unter „Anmelden & Benachrichtigungen“. Ein Passwort ist freiwillig, bestehende gelten weiter.
+
+**Datenauskunft**
+
+- Teilnehmende fordern ihre Datenauskunft selbst an, unter „Meine Anmeldung“ oder in ihrem Pinnwand-Konto. Sie geht nur an die hinterlegte E-Mail-Adresse. Unter Einstellungen › Datenauskunft wählt ihr, ob sie sofort automatisch rausgeht oder ein Admin sie vorher ansieht.
+- Behoben: Bei zwei Personen mit gleichem Namen konnte die Datenauskunft eines Admins auch Angaben der anderen Person enthalten.
+
+**Datenschutzhinweis**
+
+- Die Vorlage nennt jetzt auch Sicherungen, Papierkorb, Störungsmeldungen, Anmelde-Links und den Abgleich mit dem Kontoauszug. **Bitte ergänzen:** Stammt euer Text aus der Vorlage, setzt „Text ergänzen“ unter Anmeldung einrichten › Texte die fehlenden Sätze ein.
+
+**Zahlungen und Finanzen**
+
+- Neu: **QR-Code für die Überweisung** in der Zusage-Mail und unter „Meine Anmeldung“ (nur Euro). Die Banking-App füllt Empfänger, Betrag und Verwendungszweck aus. Dafür das Konto unter Anmeldung einrichten › Texte eintragen.
+- Neu: **Kontoauszug abgleichen** (Anmeldungen, nur Admins). Die App ordnet die Zahlungen aus der CSV-Datei der Bank zu; gebucht wird nur, was ihr bestätigt. Der Auszug bleibt auf dem Gerät.
+- Neu: **Einnahmenüberschussrechnung (EÜR)** neben Gewinn & Verlust, mit getrennter Umsatzsteuer, dazu eine **Buchungsliste (CSV)** und eine **DATEV-Datei** für die Steuerberatung. Bei Ausgaben lässt sich die enthaltene Umsatzsteuer eintragen.
+- Behoben: Bei Zahlung in Raten zählte „Gewinn & Verlust“ spätere Raten am Tag der ersten. Beträge konnten dadurch im falschen Jahr stehen, und die Aufbewahrungsfrist lief zu früh ab. Jetzt zählt jede Rate an ihrem eigenen Tag.
+- Beim Erfassen lässt sich der Tag des Eingangs bzw. der Rückzahlung angeben. Eine Rückzahlung kann nicht mehr höher sein als der eingegangene Betrag.
+
+**Pinnwand**
+
+- Am Handy aufgeräumt: Die erste Spielrunde ist ohne langes Scrollen zu sehen, auch im Querformat.
+- Live-Aktualisierung sparsamer und sicherer: Zugangsschlüssel stehen nicht mehr in der Adresse der Verbindung, und Hinweise auf private Nachrichten bekommt nur das Gerät der Person selbst.
+- Behoben: Wurden viele Mitteilungen auf einmal verschickt, konnten Push-Nachrichten verloren gehen.
+
+**Verwaltung**
+
+- Das Menü zeigt zuerst nur das Nötigste, „Alles anzeigen“ holt den Rest dazu. Das merkt sich jedes Gerät. „Springe zu …“ findet immer alles.
+- „Räume & Tische“ ist in vier Karten zum Aufklappen geteilt.
+- „Verwaltung“ in der Leiste oben öffnet immer den Überblick (am Handy das Menü), ebenso zweimaliges Tippen auf die Con.
+- **Zeitzone je Con** (Con › Ort & Zeitraum) für Cons im Ausland. Alle Uhrzeiten gelten in der Zeitzone der Con.
+- Ohne Verpflegung heißt der Menüpunkt „Preise“ statt „Verpflegung & Preise“.
+- Adressfelder stehen auf kleinen Handys über die ganze Breite, die Knöpfe darunter.
+- Teilnehmer-Konten zeigen bei vielen Cons nur die letzten und die Anzahl.
+- Behoben: Nach einer abgelaufenen Anmeldung blieb die Verwaltung leer stehen. Jetzt kommt man direkt zur Anmeldung.
+- Behoben: Auf dem iPhone zoomte die Seite beim Antippen einiger Felder hinein.
+
+**Für Entwickler**
+
+- Browser-Tests für alle Seiten und die wichtigsten Abläufe, in Chrome und in WebKit (Technik hinter Safari), siehe docs/Entwicklung.md.
+
 ## 0.86.3 – Dezember 2026
 
 **Zugangs-Mails**

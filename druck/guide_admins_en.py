@@ -128,7 +128,7 @@ def build():
         ('Organisers (helpers)', 'Get an <b>organiser link</b> for exactly one con – without a password. May manage almost everything there '
                                  '(tables, registrations, announcements) – but only admins give acceptances and waiting-list places, and the admin area stays closed.'),
         ('Participants', 'Register via the registration page. After payment they get an <b>account</b> for the board '
-                         '(username + password, also valid for future cons).'),
+                         '(one tap on the link in the access email is enough, also valid for future cons).'),
         ('Guests', 'Without an account: name + 4-digit PIN – only if the board is open or the organisers create them as a person.'),
     ])
     y = box(y, 'Your admin access is not a board person',
@@ -209,8 +209,8 @@ def build():
         'off = only “overnight stay” and preferred roommate, one price per night, you assign the rooms. An admin can switch off preferred roommate, gender and smoking.',
         '<b>Registration</b>: <b>day guests per day</b> (separate from overnight stays), <b>“Organisers allocate places”</b> (default) – or off: then registered '
         'automatically while places by occupancy or day places are free, after that the <b>waiting list</b> up to the set number (0 = none); if that is full too, '
-        'the registration page shows “fully booked”. If the organisers allocate places, the number is a guide with a warning. <b>Meals &amp; prices</b>: all prices – overnight stay per room type or one for all; meals “always included” = one price incl., “optional” = without and with, “none” = without (separately for overnight stays and day guests), plus freely named <b>rates</b> (e.g. “Club member” −€5 per night, “Child” −50 %). Plus the short name for the payment reference, optionally with the <b>name</b> (“VPS27-0042 Anna Fliege”).',
-        '<b>Texts</b>: info text, payment info (IBAN, recipient; the app adds the payment reference if it is missing) and the <b>privacy notice</b> (template: docs/Privacy-Template.md, translated from the German version, which applies). '
+        'the registration page shows “fully booked”. If the organisers allocate places, the number is a guide with a warning. <b>Meals &amp; prices</b> (just <b>“Prices”</b> without meals): all prices – overnight stay per room type or one for all; meals “always included” = one price incl., “optional” = without and with, “none” = without (separately for overnight stays and day guests), plus freely named <b>rates</b> (e.g. “Club member” −€5 per night, “Child” −50 %). Plus the short name for the payment reference, optionally with the <b>name</b> (“VPS27-0042 Anna Fliege”).',
+        '<b>Texts</b>: info text, payment info (IBAN, recipient; the app adds the payment reference if it is missing), below it the <b>account for the QR code</b>: the banking app then fills in the transfer by itself (in the acceptance email and under “My registration”, euros only) and the <b>privacy notice</b> (template: docs/Privacy-Template.md, translated from the German version, which applies). '
         '<b>“Insert privacy template”</b> puts the template into the field; open [passages] are highlighted, “To the next open passage” jumps there. Then fill in or delete everything in [square brackets]; the app fills in much (questions asked, rates, email provider, periods) from your settings via placeholders. The template is only a suggestion, not legal advice. '
         'Placeholders such as <b>{Con}</b>, <b>{Startdatum}</b>, <b>{Enddatum}</b>, <b>{Preise}</b> or <b>{Löschung Anmeldedaten}</b> are filled in by the app when displayed – in the language set for everyone. This way the texts still fit after “New con from template”. '
         'The most common ones are shown first, <b>“All …”</b> shows the rest. Tapping one shows what is inserted, in which field and where; <b>“apply”</b> inserts it (or tick “insert directly”), and <b>“Preview”</b> shows the texts as participants see them – under “In emails” also the whole acceptance email.',
@@ -233,13 +233,15 @@ def build():
              'and payment text. Helpers get “nothing to transfer”. If more people are on the waiting list than set, the window warns you; you can still continue.')
     y = step(y, 3, 'Paid',
              'Once the money has arrived: switch on <b>“Paid”</b> for the registration. The <b>payment confirmation with the '
-             'board access</b> then goes out automatically (username + link to set a password).')
+             'board access</b> then goes out automatically (a link that signs people in directly).')
     y = bullets(y, [
         '<b>Helper, free of charge</b>: a switch for each person in the registration – they pay nothing, the others pay as usual. Access goes to everyone together once nothing is outstanding.',
+        '<b>Match bank statement</b> (admins only): in the registrations choose <b>“Match bank statement”</b>, then the CSV file from your bank. The app matches payments by number, name and amount. Only what you have checked and confirmed is recorded. The statement stays on your device, and importing it twice records nothing twice.',
+        '<b>Bin</b>: deleted registrations stay for 30 days under “More filters” › <b>“Bin”</b>. <b>“Restore”</b> brings them back with payment, room and link. Anyone who deletes their own registration is gone immediately.',
         '<b>Cancellation policy</b> (Registration › “Free cancellation until”, plus “After that”): shown on the registration page, in the acceptance, the payment confirmation and when cancelling. '
         'If someone cancels after paying, the registration shows <b>“Refund due”</b> (before the deadline) or “after the deadline”; you transfer the money yourself, then '
-        'tick <b>“Refunded”</b> (partial amounts too). Filter <b>“Refund open”</b>.',
-        '<b>Envelope icon next to each registration</b>: email to exactly this person. <b>“Data access”</b> (admins only): everything stored about the person (Art. 15 GDPR), including the organiser note – view first, then send. <b>Group email</b>: to everyone accepted, everyone who hasn\'t paid yet, '
+        'tick <b>“Refunded”</b> (partial amounts too, with the day of the transfer). Filter <b>“Refund open”</b>.',
+        '<b>Envelope icon next to each registration</b>: email to exactly this person. <b>“Data access”</b> (admins only): everything stored about the person (Art. 15 GDPR), including the organiser note – view first, then send. Participants can also request it themselves; under <b>Settings › Data report</b> you choose whether it goes out right away or you get a message first. <b>Group email</b>: to everyone accepted, everyone who hasn\'t paid yet, '
         'the waiting list or “To decide”. Placeholders such as <b>{Vorname}</b>, <b>{Nummer}</b>, <b>{Con-Datum}</b> are filled in; '
         'if a value is missing, nothing goes out and you get a message. <b>“Preview email”</b> shows the email beforehand with an example person.',
         'Emails go out in the language set for everyone; confirmations that people trigger themselves come in the language they chose. Your own texts are sent exactly as written.',
@@ -289,7 +291,10 @@ def build():
         '<b>Invoices</b> can be enabled per convention. Under Registration › Invoices set the issuer and tax rates. For UK VAT in foreign currency enter the GBP exchange rate, date and source. “Preview invoice (PDF)” shows a draft without assigning a number. PDF invoices can be emailed and downloaded under “My registration”. Use the check code to verify the payment details.',
         '<b>Profit and loss per con</b>: with the <b>Expenses</b> module you record costs under <b>Admin › Expenses</b>. The <b>profit and loss statement</b> there compares participation fees with paid expenses, plus an outlook including open items – printable too.',
         '<b>Profit and loss across all cons</b>: start page › <b>Settings › Profit &amp; loss</b>. Choose <b>calendar year</b> or <b>financial year</b> (with your own start date) and whether payments count by <b>payment date</b> or by <b>start of the con</b>. The “Per con” table shows what each con contributed. This does not replace bookkeeping.',
-        '<b>Admin › Data for the tax office</b> provides a ZIP with a summary, payments, history, invoices, items, archived PDFs and checksums, even after a convention has been deleted. Setting a retention period in years enables automatic deletion. A hold protects individual conventions. Check the period with your tax adviser.',
+        '<b>Cash basis (EÜR) and accounting</b>: switch at the top of the same page. Income and expenses are then shown net, with VAT separately. Enter input VAT with the expense under “VAT included”, payments to the tax office as their own category. For your tax adviser there is a <b>list of transactions (CSV)</b> and a <b>DATEV file</b> below. This does not replace a tax return.',
+        '<b>Settings › Data for the tax office</b> provides a ZIP with a summary, payments, history, invoices, items, archived PDFs and checksums, even after a convention has been deleted. Setting a retention period in years enables automatic deletion. A hold protects individual conventions. Check the period with your tax adviser.',
+        '<b>Backups</b> (Settings › System): a backup is made every night, the last 7 days are kept. It is stored in the same database – so download one now and then, above all before an update and right before the con. Only the main admin can download and restore. Before restoring you see what would be lost. Room plan pictures, invoice PDFs and receipts are not included.',
+        '<b>Problems</b> (Settings › System): if the page crashes for someone or an automatic task fails, it is listed there and in the overview, without personal data.',
     ])
 
     # ---------- Frequently asked questions ----------
@@ -298,8 +303,9 @@ def build():
         ('Someone has no access email', 'Participants › Registrations › open the registration › <b>“Send access again”</b>. Without email sending the button shows '
                                         'the links to pass on. Ask them to check their spam folder. Companions get it directly if their email address is entered (add it later with “Edit”), otherwise it is in the email to the person who registered. '
                                         'If the list shows <b>“Check email”</b> in red, the address was rejected: correct it and the access is sent automatically.'),
-        ('Forgotten password (participants)', 'Themselves on the board under “Sign in &amp; notifications” › “Forgot password?” – or '
+        ('Sign-in link lost or expired', 'Themselves on the board under “Sign in &amp; notifications” › “Email me a sign-in link” – or '
                                               '<b>Settings › Participant accounts</b> › reset access.'),
+        ('A menu item is missing?', 'The menu first shows only the essentials. <b>“Show everything”</b> at the bottom of the menu adds the rest; your device remembers this. “Jump to …” always finds everything.'),
         ('Forgotten PIN (no account)', 'With a stored email address themselves via “Forgot PIN?”. Otherwise <b>Board › People &amp; PINs</b> › person › '
                                        '“Set new PIN” and tell the person in person.'),
         ('Board for registered people only?', '<b>Board › People &amp; PINs › “Who may use the board?”</b>: automatic (closed as soon as there is a '

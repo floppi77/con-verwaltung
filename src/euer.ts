@@ -1,0 +1,223 @@
+/*
+ * Einnahmenüberschussrechnung (EÜR) und Export für die Buchhaltung: dieselben Geldbewegungen wie Gewinn & Verlust (geldfluss.ts), aber mit
+ * getrennter Umsatzsteuer. Es zählt nur der Tag, an dem Geld geflossen ist (§ 11 EStG); die 10-Tage-Regel zum Jahreswechsel wendet die App nicht an.
+ *
+ * Steuersätze einer Zahlung: aus der gültigen Rechnung, sonst aus den Rechnungs-Einstellungen der Con. Lässt sich der Satz nicht sicher
+ * bestimmen, steht der Betrag als „offen“ da – geraten wird nicht.
+ * Raten: Verteilt wird immer der Stand (bisher gezahlt), eine Rate ist der Unterschied zweier Stände. So gehen keine Cent verloren, und ist
+ * alles bezahlt, stimmt die Steuer auf den Cent mit der Rechnung überein. Die Verteilung ist dieselbe wie bei Anzahlungsrechnungen (rechnung.ts).
+ */
+import type { ConRow } from './con';
+import { isDemo } from './demo/demo-basis';
+import type { Env } from './env';
+import { type Category, type ConInfo, type Flow, moneyFlows } from './geldfluss';
+import { ApiError, json } from './http';
+import { spanOf } from './guv';
+import { type Lang, t } from './i18n/i18n';
+import { categories } from './module/ausgaben/records';
+import { type PersonRow, costOf, toIn, typesOf } from './module/anmeldung/signup';
+import { loadRegSettings } from './module/anmeldung/registration';
+
+/** Steuersatz in Prozent, null = ohne Umsatzsteuer, 'offen' = nicht sicher zu bestimmen. */
+export type Rate = number | null | 'offen';
+export interface TaxGroup { rate: Rate; gross: number; tax?: number }
+export interface TaxPart { rate: Rate; gross: number; net: number; tax: number }
+interface TaxCfg { mode: 'none' | 'rate'; rate?: number; night?: number | null; day?: number | null }
+
+/** Enthaltene Steuer, gerundet wie auf der Rechnung: Netto kaufmännisch gerundet, Steuer = Brutto − Netto. */
+export const taxIn = (gross: number, rate: Rate) => typeof rate === 'number' ? gross - Math.round(gross * 100 / (100 + rate)) : 0;
+/** Verteilung, wenn von der ganzen Anmeldung `paid` Cent bezahlt sind. */
+export function stand(groups: TaxGroup[], paid: number): TaxPart[] {
+  const total = groups.reduce((a, g) => a + g.gross, 0);
+  let running = 0, done = 0;
+  return groups.map(g => {
+    running += g.gross;
+    const next = groups.length === 1 || !total ? paid : Math.round(running * paid / total), gross = next - done; done = next;
+    const tax = paid === total && g.tax !== undefined ? g.tax : taxIn(gross, g.rate);
+    return { rate: g.rate, gross, net: gross - tax, tax };
+  });
+}
+/** Anteil einer Zahlung (Stand vorher → nachher; Rückzahlung: nachher kleiner, Beträge dann negativ). */
+export function split(groups: TaxGroup[], before: number, after: number): TaxPart[] {
+  const a = stand(groups, before), b = stand(groups, after);
+  return b.map((x, i) => ({ rate: x.rate, gross: x.gross - a[i].gross, net: x.net - a[i].net, tax: x.tax - a[i].tax })).filter(x => x.gross || x.tax);
+}
+
+const parse = <T>(s: string | null | undefined, or: T): T => { try { return s ? JSON.parse(s) as T : or; } catch { return or; } };
+const ratesOf = (c: TaxCfg) => c.mode !== 'rate' ? [null] : [...new Set([c.night ?? c.rate!, c.day ?? c.rate!])];
+
+/** Für jede Anmeldung mit Zahlungen: ihre Steuersätze mit Beträgen. */
+async function taxGroups(env: Env, flows: Flow[], cons: ConInfo[], past: ConInfo[]): Promise<{ of: Map<string, TaxGroup[]>; numbers: Map<string, string[]> }> {
+  const pays = flows.filter(f => f.kind !== 'cost') as Extract<Flow, { kind: 'pay' | 'refund' }>[], of = new Map<string, TaxGroup[]>(), numbers = new Map<string, string[]>();
+  const { results: inv } = await env.DB.prepare(`SELECT COALESCE(registration_id, advance_for) AS reg, number, json_extract(data, '$.phase') AS phase, json_extract(data, '$.taxMode') AS mode, json_extract(data, '$.taxRate') AS rate,
+      json_extract(data, '$.groups') AS groups, json_extract(data, '$.gross') AS gross, json_extract(data, '$.tax') AS tax FROM invoices
+    WHERE kind = 'invoice' AND cancelled_by IS NULL AND COALESCE(registration_id, advance_for) IS NOT NULL ORDER BY issued_ms, seq`)
+    .all<{ reg: string; number: string; phase: string | null; mode: string; rate: number; groups: string | null; gross: number; tax: number }>();
+  const byReg = new Map<string, typeof inv>(); for (const i of inv) byReg.set(i.reg, [...(byReg.get(i.reg) || []), i]);
+  const cfg = new Map([...past, ...cons].map(c => [c.id, parse<TaxCfg | null>(c.tax, null)])), exist = new Set(cons.map(c => c.id));
+  const anyRate = [...cfg.values()].some(c => c?.mode === 'rate') || inv.some(i => i.mode === 'rate');
+  const mixed = new Map<string, Set<string>>(); // Con → Anmeldungen, deren Aufteilung auf zwei Sätze berechnet werden muss
+  for (const p of pays) {
+    if (of.has(p.id) || mixed.get(p.con)?.has(p.id)) continue;
+    const own = byReg.get(p.id) || []; if (own.length) numbers.set(p.id, own.map(i => i.number));
+    const merged = new Map<Rate, TaxGroup>();
+    for (const i of own) for (const g of parse<TaxGroup[] | null>(i.groups, null) ?? [{ rate: i.mode === 'rate' ? i.rate : null, gross: i.gross, tax: i.tax }]) {
+      const m = merged.get(g.rate) || { rate: g.rate, gross: 0, tax: 0 }; m.gross += g.gross; m.tax! += g.tax || 0; merged.set(g.rate, m);
+    }
+    if (own.some(i => i.phase !== 'advance')) { of.set(p.id, [...merged.values()]); continue; }
+    // Keine (vollständige) Rechnung: Einstellungen der Con
+    const c = cfg.get(p.con), rates = c ? ratesOf(c) : null;
+    if (rates?.length === 1) of.set(p.id, [{ rate: rates[0], gross: 0 }]);
+    else if (rates && p.live && exist.has(p.con)) (mixed.get(p.con) || mixed.set(p.con, new Set()).get(p.con)!).add(p.id);
+    else if (merged.size) of.set(p.id, [...merged.values()].map(({ rate, gross }) => ({ rate, gross }))); // nur Anzahlungsrechnung da: ihr Verhältnis
+    else of.set(p.id, [{ rate: rates || anyRate ? 'offen' : null, gross: 0 }]); // Con gelöscht; hat nie jemand Umsatzsteuer ausgewiesen, war es ohne
+  }
+  for (const [id, regs] of mixed) { // Übernachtung und Tagesgast mit verschiedenen Sätzen: aus den Kostenzeilen, wie auf der Rechnung
+    const con = (await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(id).first<ConRow>())!, c = cfg.get(id)!;
+    const [s, types, people, amounts] = await Promise.all([loadRegSettings(env, con), typesOf(env, con),
+      env.DB.prepare('SELECT * FROM registrants WHERE con_id = ? ORDER BY registration_id, sort').bind(id).all<PersonRow & { registration_id: string }>(),
+      env.DB.prepare('SELECT id, amount, amount_override FROM registrations WHERE con_id = ?').bind(id).all<{ id: string; amount: number; amount_override: number | null }>()]);
+    const tmap = new Map(types.map(t => [t.id, t])), byR = new Map<string, PersonRow[]>(); for (const p of people.results) byR.set(p.registration_id, [...(byR.get(p.registration_id) || []), p]);
+    for (const r of amounts.results) if (regs.has(r.id)) {
+      const persons = (byR.get(r.id) || []).map(toIn), cost = costOf(s, tmap, persons), sums = new Map<Rate, number>();
+      persons.forEach((p, i) => { const rate = (p.stay === 'night' ? c.night : c.day) ?? c.rate!; for (const l of cost.lines[i]) sums.set(rate, (sums.get(rate) || 0) + l.sum); });
+      const exact = r.amount_override === null && cost.total === r.amount && cost.total > 0; // Betrag von Hand geändert oder Preise seither anders: nicht sicher
+      of.set(r.id, sums.size === 1 ? [{ rate: [...sums.keys()][0], gross: 0 }] : exact ? [...sums].map(([rate, gross]) => ({ rate, gross })) : [{ rate: 'offen', gross: 0 }]);
+    }
+  }
+  return { of, numbers };
+}
+
+/** Eine Buchungszeile: Einnahmen positiv, Rückzahlungen und Ausgaben negativ. */
+export interface Entry { day: string; kind: Flow['kind']; con: string; ref: string; name: string; category: Category | null; rate: Rate; gross: number; net: number; tax: number; invoices: string[] }
+export async function entries(env: Env, from: string, to: string) {
+  const { flows, cons, past, currency } = await moneyFlows(env), { of, numbers } = await taxGroups(env, flows, cons, past), out: Entry[] = [];
+  for (const f of flows) {
+    if (f.day < from || f.day > to) continue;
+    const base = { day: f.day, kind: f.kind, con: f.conName, ref: f.ref, name: f.name };
+    if (f.kind === 'cost') out.push({ ...base, category: f.category, rate: null, gross: -f.amount, tax: -f.tax, net: f.tax - f.amount, invoices: [] });
+    else for (const p of split(of.get(f.id)!, f.before, f.after)) out.push({ ...base, category: null, ...p, invoices: numbers.get(f.id) || [] });
+  }
+  const order = { pay: 0, refund: 1, cost: 2 };
+  out.sort((a, b) => a.day.localeCompare(b.day) || order[a.kind] - order[b.kind] || a.ref.localeCompare(b.ref) || String(a.rate).localeCompare(String(b.rate)));
+  return { rows: out, currency };
+}
+
+export interface Euer {
+  income: { rate: Rate; net: number; tax: number; gross: number }[]; incomeNet: number; vatIn: number; incomeSum: number;
+  costs: { category: Category; net: number }[]; costNet: number; vatPaid: number; vatOffice: number; costSum: number;
+  surplus: number; open: number; untaxed: string[];
+}
+/** Zeilen → Aufstellung. Einnahmen: netto je Satz und vereinnahmte Umsatzsteuer; Ausgaben: netto je Kategorie, gezahlte Vorsteuer, Umsatzsteuer ans Finanzamt. */
+export function euerOf(rows: Entry[]): Euer {
+  const inc = new Map<Rate, { rate: Rate; net: number; tax: number; gross: number }>(), cost = new Map<Category, number>(), untaxed = new Set<string>();
+  let vatPaid = 0, vatOffice = 0;
+  for (const r of rows) {
+    if (r.kind === 'cost') { if (r.category === 'vat') vatOffice -= r.gross; else { cost.set(r.category!, (cost.get(r.category!) || 0) - r.net); vatPaid -= r.tax; } continue; }
+    const g = inc.get(r.rate) || { rate: r.rate, net: 0, tax: 0, gross: 0 }; g.net += r.net; g.tax += r.tax; g.gross += r.gross; inc.set(r.rate, g);
+    if (r.rate === null) untaxed.add(r.con);
+  }
+  const rank = (r: Rate) => r === 'offen' ? -2 : r === null ? -1 : r, income = [...inc.values()].sort((a, b) => rank(b.rate) - rank(a.rate));
+  const costs = [...cost].map(([category, net]) => ({ category, net })).sort((a, b) => b.net - a.net), sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+  const incomeNet = sum(income.map(x => x.net)), vatIn = sum(income.map(x => x.tax)), costNet = sum(costs.map(x => x.net));
+  return { income, incomeNet, vatIn, incomeSum: incomeNet + vatIn, costs, costNet, vatPaid, vatOffice, costSum: costNet + vatPaid + vatOffice,
+    surplus: incomeNet + vatIn - costNet - vatPaid - vatOffice, open: inc.get('offen')?.gross || 0, untaxed: [...untaxed].sort() };
+}
+/** Admin: EÜR für einen Zeitraum, alle Cons zusammen. */
+export async function euer(env: Env, url: URL) {
+  const { from, to } = spanOf(url), { rows, currency } = await entries(env, from, to);
+  return json({ from, to, currency, sample: isDemo(env), count: rows.length, ...euerOf(rows), datev: await loadDatev(env) });
+}
+
+/* ---------- Buchungsliste (CSV) ---------- */
+const eur = (c: number, dec = ',') => (c < 0 ? '-' : '') + Math.floor(Math.abs(c) / 100) + dec + String(Math.abs(c) % 100).padStart(2, '0');
+/** Formeln entschärfen (Name „=1+1“), Beträge nicht. */
+const cell = (v: string, sep: string) => { const t = /^[=+\-@\t\r]/.test(v) && !/^-?\d+([.,]\d+)?$/.test(v) ? "'" + v : v; return t.includes(sep) || /["\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+const rateText = (r: number) => String(r).replace('.', ',');
+const KIND = { pay: 'Einnahme', refund: 'Rückzahlung', cost: 'Ausgabe' }, KIND_EN = { pay: 'Income', refund: 'Refund', cost: 'Expense' }; // i18n-ok: beide Sprachen hier
+/** Deutsch: Strichpunkt und Dezimalkomma; Englisch: Komma und Dezimalpunkt. */
+export function journalCsv(rows: Entry[], currency: string, sample: boolean, lang: Lang = 'de') {
+  const de = lang === 'de', dec = de ? ',' : '.', kinds = de ? KIND : KIND_EN;
+  const rate = (r: Rate) => r === 'offen' ? (de ? 'ungeklärt' : 'unclear') : r === null ? '' : String(r).replace('.', dec); // i18n-ok: beide Sprachen hier
+  const head = de ? ['Nr.', 'Datum', 'Art', 'Con', 'Beleg', 'Name', 'Kategorie', 'Rechnung', 'Steuersatz (%)', 'Netto', 'Umsatzsteuer', 'Brutto', 'Währung'] // i18n-ok: beide Sprachen hier
+    : ['No.', 'Date', 'Type', 'Convention', 'Reference', 'Name', 'Category', 'Invoice', 'VAT rate (%)', 'Net', 'VAT', 'Gross', 'Currency'];
+  const list = rows.map((r, i) => [String(i + 1), de ? r.day.split('-').reverse().join('.') : r.day, kinds[r.kind], r.con, r.ref, r.name, r.category ? categories[r.category][de ? 0 : 1] : de ? 'Teilnahmebeitrag' : 'Participation fee', r.invoices.join(', '), rate(r.rate), eur(r.net, dec), eur(r.tax, dec), eur(r.gross, dec), currency]); // i18n-ok: beide Sprachen hier
+  return '\ufeff' + [sample ? [...head, de ? 'MUSTER' : 'SAMPLE'] : head, ...list.map(l => sample ? [...l, de ? 'Demodaten' : 'Demo data'] : l)].map(l => l.map(v => cell(v, de ? ';' : ',')).join(de ? ';' : ',')).join('\r\n') + '\r\n'; // i18n-ok: beide Sprachen hier
+}
+export async function journal(env: Env, url: URL, lang: Lang) {
+  const { from, to } = spanOf(url), { rows, currency } = await entries(env, from, to), sample = isDemo(env), de = lang === 'de';
+  if (!rows.length) throw new ApiError(404, 'In diesem Zeitraum gibt es keine Zahlungen.');
+  return json({ name: (sample ? (de ? 'MUSTER-' : 'SAMPLE-') : '') + (de ? 'Buchungsliste-' : 'Transactions-') + from + '_' + to + '.csv', csv: journalCsv(rows, currency, sample, lang) }); // i18n-ok: beide Sprachen hier
+}
+
+/* ---------- DATEV-Format „Buchungsstapel“ (Kopf 700, Kategorie 21, Version 13; developer.datev.de) ---------- */
+const KEY = 'datev';
+export interface DatevCfg { consultant: string; client: string; length: number; bank: string; income: Record<string, string>; costs: Partial<Record<Category, string>> }
+const EMPTY: DatevCfg = { consultant: '', client: '', length: 4, bank: '', income: {}, costs: {} };
+export async function loadDatev(env: Env): Promise<DatevCfg> {
+  return { ...EMPTY, ...parse<Partial<DatevCfg>>(await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(KEY).first<string>('value'), {}) };
+}
+/** Konten kommen aus der Buchhaltung; die App schlägt keine vor. Die Länge muss stimmen – 8400 statt 840000 träfe sonst ein anderes Konto. */
+export async function saveDatev(env: Env, b: Record<string, unknown>) {
+  const digits = (v: unknown) => String(v ?? '').replace(/\s/g, ''), length = Number(b.length);
+  const consultant = digits(b.consultant), client = digits(b.client);
+  if (consultant && !(/^\d{4,7}$/.test(consultant) && Number(consultant) >= 1001)) throw new ApiError(400, 'Die Beraternummer hat 4 bis 7 Ziffern (ab 1001).');
+  if (client && !(/^\d{1,5}$/.test(client) && Number(client) >= 1)) throw new ApiError(400, 'Die Mandantennummer hat 1 bis 5 Ziffern.');
+  if (!Number.isInteger(length) || length < 4 || length > 8) throw new ApiError(400, 'Die Kontenlänge liegt zwischen 4 und 8 Ziffern.');
+  const account = (v: unknown, what: string) => { const t = digits(v); if (t && (!new RegExp('^\\d{' + length + '}$').test(t) || !Number(t))) throw new ApiError(400, what + ': Das Konto muss genau ' + length + ' Ziffern haben.'); return t; };
+  const obj = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, income: DatevCfg['income'] = {}, costs: DatevCfg['costs'] = {};
+  const bank = account(b.bank, 'Bankkonto');
+  for (const [k, v] of Object.entries(obj(b.income)).slice(0, 20)) if (/^(ohne|offen|\d{1,2}(\.\d{1,4})?)$/.test(k)) { const a = account(v, 'Teilnahmebeiträge'); if (a) income[k] = a; }
+  for (const k of Object.keys(categories) as Category[]) { const a = account(obj(b.costs)[k], categories[k][0]); if (a) costs[k] = a; }
+  const next: DatevCfg = { consultant, client, length, bank, income, costs };
+  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(KEY, JSON.stringify(next)).run();
+  return json({ ok: true, datev: next });
+}
+export const rateKey = (r: Rate) => r === null ? 'ohne' : String(r);
+
+const FIELDS = ('Umsatz (ohne Soll/Haben-Kz);Soll/Haben-Kennzeichen;WKZ Umsatz;Kurs;Basis-Umsatz;WKZ Basis-Umsatz;Konto;Gegenkonto (ohne BU-Schlüssel);BU-Schlüssel;Belegdatum;Belegfeld 1;Belegfeld 2;Skonto;Buchungstext;Postensperre;Diverse Adressnummer;Geschäftspartnerbank;Sachverhalt;Zinssperre;Beleglink;'
+  + [1, 2, 3, 4, 5, 6, 7, 8].map(n => 'Beleginfo - Art ' + n + ';Beleginfo - Inhalt ' + n + ';').join('')
+  + 'KOST1 - Kostenstelle;KOST2 - Kostenstelle;Kost-Menge;EU-Land u. UStID (Bestimmung);EU-Steuersatz (Bestimmung);Abw. Versteuerungsart;Sachverhalt L+L;Funktionsergänzung L+L;BU 49 Hauptfunktionstyp;BU 49 Hauptfunktionsnummer;BU 49 Funktionsergänzung;'
+  + Array.from({ length: 20 }, (_, i) => 'Zusatzinformation - Art ' + (i + 1) + ';Zusatzinformation- Inhalt ' + (i + 1) + ';').join('')
+  + 'Stück;Gewicht;Zahlweise;Forderungsart;Veranlagungsjahr;Zugeordnete Fälligkeit;Skontotyp;Auftragsnummer;Buchungstyp;USt-Schlüssel (Anzahlungen);EU-Land (Anzahlungen);Sachverhalt L+L (Anzahlungen);EU-Steuersatz (Anzahlungen);Erlöskonto (Anzahlungen);Herkunft-Kz;Buchungs GUID;KOST-Datum;SEPA-Mandatsreferenz;Skontosperre;'
+  + 'Gesellschaftername;Beteiligtennummer;Identifikationsnummer;Zeichnernummer;Postensperre bis;Bezeichnung SoBil-Sachverhalt;Kennzeichen SoBil-Buchung;Festschreibung;Leistungsdatum;Datum Zuord. Steuerperiode;Fälligkeit;Generalumkehr (GU);Steuersatz;Land;Abrechnungsreferenz;BVV-Position;EU-Land u. UStID (Ursprung);EU-Steuersatz (Ursprung);Abw. Skontokonto').split(';');
+/** Textfelder stehen immer in Anführungszeichen, auch leer (Nummern wie in der Formatbeschreibung). */
+const TEXT = new Set([2, 3, 6, 9, 11, 12, 14, 16, 20, ...Array.from({ length: 18 }, (_, i) => 21 + i), 40, 42, ...Array.from({ length: 40 }, (_, i) => 48 + i), 91, 95, 96, 98, 102, 103, 105, 107, 109, 110, 112, 118, 120, 121, 123]);
+// Windows-1252 (Standard beim Einlesen): Zeichen außerhalb davon werden vereinfacht
+const CP: Record<string, number> = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b, 'Œ': 0x8c, 'Ž': 0x8e, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, 'š': 0x9a, '›': 0x9b, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f };
+export function cp1252(text: string): Uint8Array {
+  const out: number[] = [], put = (c: string) => { const n = c.codePointAt(0)!; if (n < 0x80 || (n >= 0xa0 && n <= 0xff)) out.push(n); else if (CP[c]) out.push(CP[c]); else return false; return true; };
+  for (const c of text.normalize('NFC')) if (!put(c)) { const s = c.normalize('NFD')[0]; if (s === c || !put(s)) out.push(0x3f); }
+  return new Uint8Array(out);
+}
+const UML: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue' };
+const docNo = (s: string) => s.replace(/[äöüßÄÖÜ]/g, c => UML[c]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_$&%*+\-/]+/g, '-').slice(0, 36);
+const quoted = (s: string) => '"' + s + '"', bookText = (s: string) => s.replace(/["\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).trim();
+
+/** Fehlende Angaben für diese Buchungen (deutsche Bezeichnungen). */
+export function datevMissing(cfg: DatevCfg, rows: Entry[]): string[] {
+  const out = new Set<string>(); if (!cfg.consultant) out.add('Beraternummer'); if (!cfg.client) out.add('Mandantennummer'); if (!cfg.bank) out.add('Bankkonto');
+  for (const r of rows) if (r.kind === 'cost') { if (!cfg.costs[r.category!]) out.add(categories[r.category!][0]); }
+    else if (!cfg.income[rateKey(r.rate)]) out.add('Teilnahmebeiträge ' + (r.rate === null ? 'ohne Umsatzsteuer' : r.rate === 'offen' ? 'mit ungeklärtem Steuersatz' : 'mit ' + rateText(r.rate as number) + ' %'));
+  return [...out];
+}
+export function datevText(rows: Entry[], cfg: DatevCfg, from: string, to: string, now = new Date()): string {
+  const flat = (d: string) => d.replace(/-/g, ''), stamp = now.toISOString().replace(/\D/g, '').slice(0, 17), q = quoted;
+  const head = [q('EXTF'), 700, 21, q('Buchungsstapel'), 13, stamp, '', q(''), q('ConVerwaltung'), q(''), Number(cfg.consultant), Number(cfg.client), flat(from), cfg.length, flat(from), flat(to), q('Con-Verwaltung ' + from.slice(0, 4)), q(''), 1, 0, 0, q('EUR'), '', q(''), '', '', q(''), '', '', q(''), q('')];
+  const lines = rows.filter(r => r.gross).map(r => {
+    const v: Record<number, string> = { 1: eur(Math.abs(r.gross)), 2: q(r.gross > 0 ? 'S' : 'H'), 3: q('EUR'), 7: String(Number(cfg.bank)), 8: String(Number(r.kind === 'cost' ? cfg.costs[r.category!] : cfg.income[rateKey(r.rate)])),
+      10: r.day.slice(8, 10) + r.day.slice(5, 7), 11: q(docNo(r.ref)), 14: q(bookText([KIND[r.kind], r.name, r.con].join(' '))), 114: '0' };
+    return FIELDS.map((_, i) => v[i + 1] ?? (TEXT.has(i + 1) ? q('') : '')).join(';');
+  });
+  return [head.join(';'), FIELDS.join(';'), ...lines].join('\r\n') + '\r\n';
+}
+export async function datevFile(env: Env, url: URL, lang: Lang) {
+  const { from, to } = spanOf(url), { rows, currency } = await entries(env, from, to), cfg = await loadDatev(env);
+  if (currency !== 'EUR') throw new ApiError(409, 'Die DATEV-Datei gibt es nur für Beträge in Euro.');
+  const next = new Date(from + 'T12:00:00Z'); next.setUTCFullYear(next.getUTCFullYear() + 1);
+  if (to >= next.toISOString().slice(0, 10)) throw new ApiError(400, 'Eine DATEV-Datei umfasst höchstens ein Geschäftsjahr.');
+  if (!rows.length) throw new ApiError(404, 'In diesem Zeitraum gibt es keine Zahlungen.');
+  const missing = datevMissing(cfg, rows);
+  if (missing.length) throw new ApiError(409, 'Es fehlen noch Angaben: ' + missing.map(m => t(m, lang)).join(', ') + '.');
+  return new Response(cp1252(datevText(rows, cfg, from, to)), { headers: { 'content-type': 'text/csv; charset=windows-1252', 'content-disposition': 'attachment; filename="EXTF_Buchungsstapel_' + from + '_' + to + '.csv"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }); // i18n-ok: HTTP
+}

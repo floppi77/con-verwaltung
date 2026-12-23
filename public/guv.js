@@ -3,7 +3,7 @@
 import { T, tf } from './verwaltung-i18n.js';
 import { ico } from './symbole.js';
 
-export const categories = () => ({ venue: T('Unterkunft und Miete'), food: T('Verpflegung'), helpers: T('Helferkosten'), travel: T('Fahrtkosten'), materials: T('Material'), insurance: T('Versicherung'), other: T('Sonstiges') });
+export const categories = () => ({ venue: T('Unterkunft und Miete'), food: T('Verpflegung'), helpers: T('Helferkosten'), travel: T('Fahrtkosten'), materials: T('Material'), insurance: T('Versicherung'), vat: T('Umsatzsteuer ans Finanzamt'), other: T('Sonstiges') });
 export const guvWord = n => (n > 0 ? T('Gewinn') : n < 0 ? T('Verlust') : T('Ausgeglichen'));
 export const guvNote = () => T('Gezählt wird, was wirklich geflossen ist: Teilnahmebeiträge und bezahlte Ausgaben, alles brutto. Andere Einnahmen (z. B. Getränkekasse oder Zuschüsse) kennt die App nicht. Ersetzt keine Buchführung und keine Steuerberatung.');
 
@@ -27,7 +27,7 @@ export function guvView(el, g, moneyRaw, o = {}) {
       : el('p', { class: 'help', text: none }),
     el('div', { class: 'gv-sum' }, el('span', { text: sumLabel }), el('b', { text: money(sum) })));
   return el('div', { class: 'gv' },
-    el('div', { class: 'gv-hero' + sign }, el('div', { class: 'gv-res' }, el('span', { text: tf('Ergebnis: {*}', guvWord(g.result)) }), el('b', { text: money(g.result) })),
+    el('div', { class: 'gv-hero' + sign }, el('div', { class: 'gv-res' }, el('span', { text: g.word || tf('Ergebnis: {*}', guvWord(g.result)) }), el('b', { text: money(g.result) })),
       el('div', { class: 'gv-bars' }, bar(T('Einnahmen'), g.incomeSum, 'in'), bar(T('Ausgaben'), g.costSum, 'out'))),
     el('div', { class: 'gv-cols' }, block(T('Einnahmen'), g.income.filter(([, n]) => n), T('Noch keine Zahlungen.'), T('Summe Einnahmen'), g.incomeSum, 'in'),
       block(T('Ausgaben'), g.costs.map(([l, n]) => [l, n, share(n, g.costSum)]), T('Noch keine bezahlten Ausgaben'), T('Summe Ausgaben'), g.costSum, 'out')),
@@ -41,10 +41,20 @@ export function guvView(el, g, moneyRaw, o = {}) {
             el('td', { 'data-l': T('Einnahmen'), text: money(inc) }), el('td', { 'data-l': T('Ausgaben'), text: money(c.spent) }), el('td', { 'data-l': T('Ergebnis'), class: r < 0 ? 'neg' : 'pos', text: money(r) })); })))) : null);
 }
 
+/* ---------- Einnahmenüberschussrechnung (Zahlen: src/euer.ts) ---------- */
+const euerNote = () => T('Es zählt der Tag, an dem Geld geflossen ist. Enthalten sind nur Teilnahmebeiträge und die hier erfassten Ausgaben – andere Einnahmen (z. B. Getränkekasse, Zuschüsse) und Erstattungen vom Finanzamt fehlen. Regelmäßige Zahlungen rund um den Jahreswechsel (10-Tage-Regel) ordnet die App nicht um. Eine Vorlage für ELSTER oder die Steuerberatung, kein amtlicher Vordruck.');
+const percent = r => String(r).replace('.', window.CV?.lang === 'en' ? '.' : ',');
+export function euerView(x) {
+  const names = categories(), taxed = x.vatIn || x.vatPaid, inc = x.income.map(i => [i.rate === null ? T('Teilnahmebeiträge ohne Umsatzsteuer') : i.rate === 'offen' /* i18n-ok: Wert */ ? T('Teilnahmebeiträge, Steuersatz ungeklärt') : tf('Teilnahmebeiträge mit {*} % (netto)', percent(i.rate)), i.net]);
+  return { title: T('Einnahmenüberschussrechnung'), note: euerNote(), word: x.surplus < 0 ? T('Fehlbetrag') : T('Überschuss'), result: x.surplus,
+    income: [...inc, ...(x.vatIn ? [[T('Vereinnahmte Umsatzsteuer'), x.vatIn]] : [])], incomeSum: x.incomeSum,
+    costs: [...x.costs.map(c => [names[c.category] + (taxed && x.vatPaid ? ' ' + T('(netto)') : ''), c.net]), ...(x.vatPaid ? [[T('Gezahlte Vorsteuer'), x.vatPaid]] : []), ...(x.vatOffice ? [[names.vat, x.vatOffice]] : [])], costSum: x.costSum, outlook: null, cons: null };
+}
+
 /** Alle Zahlen als Text für die Druckseite (guvDruck in verwaltung-druck.js). */
 export function guvPrintData(g, moneyRaw, o = {}) {
   const money = minus(moneyRaw);
-  return { word: guvWord(g.result), result: money(g.result), neg: g.result < 0, note: guvNote(),
+  return { word: guvWord(g.result), head2: g.word, title: g.title, result: money(g.result), neg: g.result < 0, note: g.note || guvNote(),
     income: g.income.map(([l, n]) => [l, money(n)]), incomeSum: money(g.incomeSum), costs: g.costs.map(([l, n]) => [l, money(n), share(n, g.costSum)]), costSum: money(g.costSum),
     bars: [g.incomeSum, g.costSum].map(n => Math.max(0, n / Math.max(g.incomeSum, g.costSum, 1) * 100)),
     outlook: g.outlook ? [...(g.outlook.open ? [[T('Noch erwartete Beiträge'), '+ ' + money(g.outlook.open)]] : []), ...(g.outlook.outstanding ? [[T('Noch zu zahlende Ausgaben'), '− ' + money(g.outlook.outstanding)]] : []), [tf('Voraussichtlich: {*}', guvWord(g.outlook.end)), money(g.outlook.end)]] : null,
@@ -59,43 +69,91 @@ export const yearEnd = day => { const d = new Date(addYears(day, 1) + 'T12:00:00
 
 export function guvSection(k) {
   const { el, rootApi, toast, render } = k, thisYear = new Date().getFullYear();
-  let st = { mode: 'jahr' /* i18n-ok: Wert */, year: thisYear, start: thisYear + '-07-01', by: 'zahlung' /* i18n-ok: Wert */ }, data = null, err = '', busy = '';
-  try { const x = JSON.parse(localStorage.getItem(KEY) || '{}'); if (/^\d{4}-\d\d-\d\d$/.test(x.start)) st.start = x.start; if (x.mode === 'gj') st.mode = 'gj'; if (x.by === 'con') st.by = 'con'; } catch { /* Voreinstellung */ }
+  let st = { mode: 'jahr' /* i18n-ok: Wert */, year: thisYear, start: thisYear + '-07-01', by: 'zahlung' /* i18n-ok: Wert */, view: 'guv' }, data = null, err = '', busy = '';
+  try { const x = JSON.parse(localStorage.getItem(KEY) || '{}'); if (/^\d{4}-\d\d-\d\d$/.test(x.start)) st.start = x.start; if (x.mode === 'gj') st.mode = 'gj'; if (x.by === 'con') st.by = 'con'; if (x.view === 'euer') st.view = 'euer'; } catch { /* Voreinstellung */ }
   // Geschäftsjahr: gemerkt wird nur Tag und Monat des Beginns – geöffnet wird immer das laufende
   const today = iso(new Date()); st.start = addYears(st.start, thisYear - Number(st.start.slice(0, 4))); if (st.start > today) st.start = addYears(st.start, -1);
   const span = () => (st.mode === 'gj' ? [st.start, yearEnd(st.start)] : [st.year + '-01-01', st.year + '-12-31']);
   const day = d => new Date(d + 'T12:00:00').toLocaleDateString(window.CV?.locale || 'de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' });
-  const query = () => { const [a, b] = span(); return 'admin/guv?von=' + a + '&bis=' + b + '&nach=' + st.by; /* i18n-ok: Adresse */ };
+  const range = () => { const [a, b] = span(); return '?von=' + a + '&bis=' + b; /* i18n-ok: Adresse */ };
+  const query = () => st.view === 'euer' ? 'admin/euer' + range() : 'admin/guv' + range() + '&nach=' + st.by; // i18n-ok: Adresse
   async function load() {
     const q = query(); if (busy === q) return; busy = q;
     try { const x = await rootApi(q); if (busy === q) { data = { q, ...x }; err = ''; } } catch (e) { if (busy === q) { err = e.message; data = { q, cons: [] }; } }
     if (busy === q) { busy = ''; render(); }
   }
-  const set = x => { st = { ...st, ...x }; try { localStorage.setItem(KEY, JSON.stringify({ mode: st.mode, start: st.start, by: st.by })); } catch { /* egal */ } render(); };
+  const set = x => { st = { ...st, ...x }; try { localStorage.setItem(KEY, JSON.stringify({ mode: st.mode, start: st.start, by: st.by, view: st.view })); } catch { /* egal */ } render(); };
   const step = n => set(st.mode === 'gj' ? { start: addYears(st.start, n) } : { year: st.year + n });
   const seg = (name, label, cur, opts, pick) => el('div', { class: 'seg', role: 'radiogroup', 'aria-label': label }, opts.map(([v, t]) => el('label', null, el('input', { type: 'radio', name, value: v, checked: v === cur ? true : null, onchange: () => pick(v) }), el('span', { text: t }))));
   async function print(g, money, title) {
     const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
     const { guvDruck, themeColors } = await import('./verwaltung-druck.js');
-    guvDruck(w, { ...guvPrintData(g, money, { date: day }), head: k.instanceName() || T('Con-Verwaltung'), sub: title, by: st.by === 'con' ? T('Alle Zahlungen der Cons, die in diesem Zeitraum beginnen.') : T('Jede Zahlung zählt an dem Tag, an dem sie geflossen ist.'), logo: '', demo: data.sample, date: day(iso(new Date())), c: await themeColors('', k.theme && k.theme()) });
+    guvDruck(w, { ...guvPrintData(g, money, { date: day }), head: k.instanceName() || T('Con-Verwaltung'), sub: title, by: st.view === 'euer' ? '' : st.by === 'con' ? T('Alle Zahlungen der Cons, die in diesem Zeitraum beginnen.') : T('Jede Zahlung zählt an dem Tag, an dem sie geflossen ist.'), logo: '', demo: data.sample, date: day(iso(new Date())), c: await themeColors('', k.theme && k.theme()) });
   }
   function view() {
     const [a, b] = span(), title = day(a) + ' – ' + day(b), money = n => (n / 100).toLocaleString(window.CV?.locale || 'de-DE', { style: 'currency', currency: (data && data.currency) || window.CV.currency });
     if (!data || data.q !== query()) load();
-    const ready = data && data.q === query(), cons = ready ? data.cons : [], byCategory = {};
+    const ready = data && data.q === query(), isEuer = st.view === 'euer', cons = ready && !isEuer ? data.cons : [], byCategory = {};
     for (const c of cons) for (const [key, n] of Object.entries(c.byCategory)) byCategory[key] = (byCategory[key] || 0) + n;
-    const g = guvOf({ paid: cons.reduce((s, c) => s + c.paid, 0), refunded: cons.reduce((s, c) => s + c.refunded, 0), byCategory, cons });
+    const g = isEuer ? (ready && data.income ? euerView(data) : null) : guvOf({ paid: cons.reduce((s, c) => s + c.paid, 0), refunded: cons.reduce((s, c) => s + c.refunded, 0), byCategory, cons });
     const arrow = (n, label) => el('button', { type: 'button', class: 'btn btn-ghost btn-sm gv-step', id: 'gv-' + (n < 0 ? 'zurueck' : 'vor'), 'aria-label': label, onclick: () => step(n) }, n < 0 ? '‹' : '›');
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec gv-pick' },
+        seg('gv-view', T('Auswertung'), st.view, [['guv', T('Gewinn & Verlust')], ['euer', T('Einnahmenüberschuss (EÜR)')]], view => set({ view })),
         el('div', { class: 'gv-top' }, seg('gv-mode', T('Zeitraum'), st.mode, [['jahr' /* i18n-ok: Wert */, T('Kalenderjahr')], ['gj', T('Geschäftsjahr')]], mode => set({ mode })),
         el('div', { class: 'gv-when' }, arrow(-1, T('Ein Jahr zurück')), el('b', { role: 'status', text: st.mode === 'gj' ? title : String(st.year) }), arrow(1, T('Ein Jahr weiter')),
           st.mode === 'gj' ? el('label', { class: 'gv-start' }, el('span', { text: T('Beginnt am') }), el('input', { type: 'date', id: 'gv-start', value: st.start, onchange: e => { if (e.target.value >= '1990-01-01' && e.target.value < '2100') set({ start: e.target.value }); } })) : null)),
-        el('div', { class: 'gv-by' }, el('span', { class: 'lbl', text: T('Was gehört ins Jahr?') }), seg('gv-by', T('Was gehört ins Jahr?'), st.by, [['zahlung' /* i18n-ok: Wert */, T('Zahlungsdatum')], ['con', T('Beginn der Con')]], by => set({ by })),
+        isEuer ? null : el('div', { class: 'gv-by' }, el('span', { class: 'lbl', text: T('Was gehört ins Jahr?') }), seg('gv-by', T('Was gehört ins Jahr?'), st.by, [['zahlung' /* i18n-ok: Wert */, T('Zahlungsdatum')], ['con', T('Beginn der Con')]], by => set({ by })),
           el('p', { class: 'help', text: st.by === 'con' ? T('Alle Zahlungen der Cons, die in diesem Zeitraum beginnen.') : T('Jede Zahlung zählt an dem Tag, an dem sie geflossen ist.') }))),
       el('div', { class: 'card vw-sec' }, !ready ? el('p', { class: 'help', text: T('Lädt …') }) : err ? el('div', { class: 'err', role: 'alert', text: err })
-        : !cons.length ? el('div', { class: 'gv-none' }, el('b', { text: T('In diesem Zeitraum ist nichts erfasst.') }), el('p', { class: 'help', text: T('Blättere zu einem anderen Jahr oder zähle nach dem Beginn der Con.') }))
-        : [data.sample ? el('span', { class: 'badge draft gv-demo', text: T('MUSTER – Demodaten, alles erfunden') }) : null, guvView(el, g, money, { date: day }), el('p', { class: 'help', text: guvNote() }), el('div', { class: 'actions' }, printButton(el, () => print(g, money, title)))]));
+        : (isEuer ? !data.count : !cons.length) ? el('div', { class: 'gv-none' }, el('b', { text: T('In diesem Zeitraum ist nichts erfasst.') }), el('p', { class: 'help', text: isEuer ? T('Blättere zu einem anderen Jahr.') : T('Blättere zu einem anderen Jahr oder zähle nach dem Beginn der Con.') }))
+        : [data.sample ? el('span', { class: 'badge draft gv-demo', text: T('MUSTER – Demodaten, alles erfunden') }) : null, guvView(el, g, money, { date: day }), ...(isEuer ? taxHints(money) : []), el('p', { class: 'help', text: g.note || guvNote() }), el('div', { class: 'actions' }, printButton(el, () => print(isEuer ? { ...g, note: [...taxTexts(money), g.note].filter(Boolean).join(' ') } : g, money, title)))]),
+      isEuer && ready && data.count ? exportCard() : null);
   }
-  return { id: 'guv', ic: '💶', title: T('Gewinn & Verlust'), sub: T('Alle Cons zusammen, je Kalender- oder Geschäftsjahr'), render: view };
+  /** Was an der Umsatzsteuer unklar ist oder angenommen wurde. */
+  function taxTexts(money) {
+    const list = data.untaxed.map(n => (window.CV?.lang === 'en' ? '“' + n + '”' : '„' + n + '“')).join(', ');
+    return [data.open ? tf('Bei {*} ist der Steuersatz ungeklärt: Es gibt keine Rechnung, und die Con ist gelöscht oder hat zwei Sätze. Der Betrag steht brutto in den Einnahmen. Bitte von Hand aufteilen.', money(data.open)) : '',
+      list ? tf('Ohne Umsatzsteuer gerechnet: {*}. Maßgeblich ist die Einstellung unter Rechnungen in der jeweiligen Con.', list) : ''];
+  }
+  const taxHints = money => { const [open, none] = taxTexts(money); return [open ? el('div', { class: 'warn', text: open }) : null, none ? el('p', { class: 'help', text: none }) : null].filter(Boolean); };
+  const save = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+  async function journal(b) {
+    b.disabled = true; try { const r = await rootApi('admin/euer/buchungsliste' + range()); save(new Blob([r.csv], { type: 'text/csv' }), r.name); } catch (e) { toast(e.message, 6000); } finally { b.disabled = false; }
+  }
+  let datev = null; // Entwurf der DATEV-Angaben
+  async function saveDatev() { const r = await rootApi('admin/euer/datev', datev); data.datev = r.datev; datev = null; }
+  async function datevFile(b) {
+    b.disabled = true;
+    try {
+      if (datev) await saveDatev();
+      const r = await fetch('/api/admin/euer/datev' + range(), { headers: { authorization: 'Bearer ' + k.token() /* i18n-ok: HTTP */ } });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || T('Das hat nicht geklappt. Bitte noch einmal versuchen.'));
+      const [a, z] = span(); save(await r.blob(), 'EXTF_Buchungsstapel_' + a + '_' + z + '.csv');
+    } catch (e) { toast(e.message, 8000); } finally { b.disabled = false; }
+  }
+  function datevForm() {
+    const cur = datev || data.datev, edit = fn => e => { datev = datev || JSON.parse(JSON.stringify(data.datev)); fn(datev, e.target.value); };
+    const inp = (id, label, value, fn, o = {}) => el('label', { class: 'dv-f' }, el('span', { text: label }), el('input', { type: 'text', id: 'dv-' + id, inputmode: 'numeric', autocomplete: 'off', maxlength: o.max || 8, value: value || '', oninput: edit(fn) }));
+    const rates = [...new Set([...data.income.map(i => (i.rate === null ? 'ohne' /* i18n-ok: Wert */ : String(i.rate))), ...Object.keys(cur.income)])], names = categories();
+    return el('div', { class: 'vw-sec' },
+      el('p', { class: 'help', text: T('Die Nummern bekommst du von deiner Steuerberatung. Trage am besten Automatikkonten ein: Dann rechnet DATEV die Umsatzsteuer selbst heraus. Steuerschlüssel setzt die App nicht.') }),
+      el('div', { class: 'dv-grid' }, inp('berater', T('Beraternummer'), cur.consultant, (d, v) => { d.consultant = v; }, { max: 7 }), inp('mandant', T('Mandantennummer'), cur.client, (d, v) => { d.client = v; }, { max: 5 }),
+        el('label', { class: 'dv-f' }, el('span', { text: T('Ziffern je Konto') }), el('select', { id: 'dv-laenge', onchange: edit((d, v) => { d.length = Number(v); }) }, [4, 5, 6, 7, 8].map(n => el('option', { value: n, selected: n === cur.length ? true : null, text: String(n) })))),
+        inp('bank', T('Bankkonto'), cur.bank, (d, v) => { d.bank = v; })),
+      el('h4', { text: T('Konten für Einnahmen') }),
+      el('div', { class: 'dv-grid' }, rates.map(r => inp('e-' + r.replace('.', '-'), r === 'ohne' /* i18n-ok: Wert */ ? T('ohne Umsatzsteuer') : r === 'offen' /* i18n-ok: Wert */ ? T('Steuersatz ungeklärt') : tf('mit {*} %', percent(r)), cur.income[r], (d, v) => { d.income[r] = v; }))),
+      el('h4', { text: T('Konten für Ausgaben') }),
+      el('div', { class: 'dv-grid' }, Object.entries(names).map(([c, n]) => inp('a-' + c, n, cur.costs[c], (d, v) => { d.costs[c] = v; }))),
+      el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn btn-soft', id: 'dv-save', onclick: async e => { const b = e.currentTarget; b.disabled = true; try { if (datev) await saveDatev(); toast(T('Gespeichert.')); } catch (x) { toast(x.message, 8000); } finally { b.disabled = false; } } }, T('Angaben speichern')),
+        el('button', { type: 'button', class: 'btn btn-primary', id: 'dv-file', onclick: e => datevFile(e.currentTarget) }, T('DATEV-Datei herunterladen'))));
+  }
+  function exportCard() {
+    return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Für die Buchhaltung') }),
+      el('p', { class: 'help', text: T('Jede Zahlung in einer Zeile, mit Netto, Umsatzsteuer und Brutto. Öffnet sich in Excel und lässt sich in die meisten Buchhaltungsprogramme einlesen. Die Datei enthält Namen, also vertraulich behandeln.') }),
+      el('div', { class: 'actions', style: 'justify-content:flex-start' }, el('button', { type: 'button', class: 'btn btn-soft', id: 'eu-liste', onclick: e => journal(e.currentTarget) }, T('Buchungsliste herunterladen (CSV)'))),
+      data.currency !== 'EUR' ? null : el('details', { class: 'mini dv', open: datev ? true : null }, el('summary', { text: T('DATEV-Datei für die Steuerberatung') }),
+        data.sample ? el('p', { class: 'help', text: T('In der Demo gesperrt: Hier trägst du sonst Beraternummer und Konten ein und lädst einen Buchungsstapel im DATEV-Format herunter.') }) : datevForm()));
+  }
+  return { id: 'guv', ic: '💶', title: T('Gewinn & Verlust'), sub: T('Alle Cons eines Jahres, auch als Einnahmenüberschuss und für die Buchhaltung'), render: view };
 }

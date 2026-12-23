@@ -181,12 +181,12 @@ export function aushang(w, o) {
   ].filter(Boolean);
   const moreHelps = [
     [tH('Kein Handy dabei?'), tH('Die Orga trägt dich gern an einem Tisch ein.')],
-    zu ? [tH('Zwei Personen, ein Handy?'), tH('Nacheinander mit beiden <b>Benutzernamen</b> anmelden – beide bleiben auf dem Handy.')]
+    zu ? [tH('Zwei Personen, ein Handy?'), tH('Nacheinander die <b>Anmelde-Links</b> beider Personen öffnen – beide bleiben auf dem Handy.')]
       : [tH('Zwei Personen, ein Handy?'), tH('An deinem Tisch: <b>„⋯“</b> › <b>„Weitere Person“</b> – mit eigenem Namen und eigener PIN.')],
     zu ? [tH('Schneller zur Pinnwand?'), tH('Im Browser-Menü <b>„Zum Home-Bildschirm“</b> wählen – dann ist sie mit einem Tipp da.')] : null,
   ].filter(Boolean);
   const steps = zu ? [
-    [tH('Anmelden'), tH('Unten <b>„Anmelden &amp; Benachrichtigungen“</b>: <b>Benutzername</b> und <b>Passwort</b> aus deiner Zugangs-Mail. Das Handy bleibt angemeldet.')],
+    [tH('Anmelden'), tH('Den <b>Link in deiner Zugangs-Mail</b> antippen – fertig, ganz ohne Passwort. Das Handy bleibt angemeldet.')],
     [tH('Mitspielen'), tH('Tisch antippen › <b>„Mitspielen“</b> – oder selbst <b>„Tisch eröffnen“</b> und Mitspieler aus der Liste wählen.')],
     [tH('Tisch voll?'), tH('<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.')],
     [tH('Absprechen'), tH('Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? Über die <b>Sprechblase</b> schreibst du dem Ersteller.')],
@@ -199,8 +199,8 @@ export function aushang(w, o) {
     ...common,
   ];
   const helps = zu ? [
-    [tH('Passwort vergessen?'), tH('Beim Anmelden <b>„Passwort vergessen?“</b> – der Link kommt per Mail. Benutzername vergessen: die Orga fragen.')],
-    [tH('Neues Handy?'), tH('Einfach wieder mit <b>Benutzername</b> und <b>Passwort</b> anmelden – deine Tische sind alle noch da.')],
+    [tH('Link nicht zur Hand?'), tH('Unten auf der Pinnwand <b>„Anmelden &amp; Benachrichtigungen“</b>: E-Mail-Adresse eintragen, <b>„Anmelde-Link per Mail schicken“</b>.')],
+    [tH('Neues Handy?'), tH('Auch dort den <b>Link aus der Zugangs-Mail</b> öffnen. Älter als 14 Tage? Einen neuen schicken lassen.')],
     [tH('Keine Benachrichtigung?'), tH('Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.')],
     [tH('Seite bleibt leer?'), tH('Im <b>WhatsApp-Browser</b>: Menü › <b>„Im Browser öffnen“</b>. Sonst Internet prüfen.')],
   ] : [
@@ -241,7 +241,7 @@ export function orgaHinweise(w, o) {
       tH('<p class="key"><b>Der QR-Code ist ein Schlüssel:</b> nicht fotografieren lassen, nicht teilen, Blatt nicht liegen lassen. Weitergegeben oder Gerät verloren: Der Admin sperrt den Link unter <b>Admin › Orga-Links</b>.</p>') + '</div></div>' : '') +
     '<h3>' + T('Zugang') + '</h3>' + table([
       [tH('Admin'), tH('Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit Benutzername und Passwort (und, falls eingeschaltet, dem Code aus der Authenticator-App). Dann oben <b>„⚙️ Verwaltung“</b>: die Verwaltung mit sechs Gruppen zum Aufklappen.')],
-      [tH('Teilnehmende'), tH('Mit <b>Konto</b> (Benutzername + Passwort; die Zugangs-Mail kommt automatisch, sobald <b>bezahlt</b>). Ohne Anmeldung: <b>Person anlegen</b> mit PIN.')],
+      [tH('Teilnehmende'), tH('Mit <b>Konto</b>: Der Link in der Zugangs-Mail meldet direkt an (kommt automatisch, sobald <b>bezahlt</b>). Ohne Anmeldung: <b>Person anlegen</b> mit PIN.')],
       [tH('Helfer (Orga-Link)'), tH('<b>Admin › Orga-Links</b> › Orga-Link erstellen (mit Bezeichnung, z. B. „Anna“). Wer den Link öffnet, ist auf diesem Gerät im Orga-Modus – ohne Passwort. Sperren geht jederzeit.')],
       [tH('Wichtig'), tH('Orga-Links und Admin-Passwörter nie in Gruppen-Chats posten. Zum Teilen der Pinnwand nur die normale Adresse oder den <b>„Teilen“</b>-Knopf benutzen.')],
     ]) +
@@ -264,10 +264,11 @@ export function orgaHinweise(w, o) {
     '<h3>' + T('Häufige Fälle') + '</h3>' + table([
       [tH('Wichtige Ansage an alle'), tH('Pinnwand › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis; wer Benachrichtigungen an hat, bekommt sie aufs Handy.')],
       [tH('Wer darf auf die Pinnwand?'), tH('Pinnwand › <b>Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt (oder fest offen/zu). Offen: alle mit Name + PIN. Zu: Helfer und Gäste dort mit <b>„Person anlegen“</b> eintragen, nur sie brauchen eine PIN.')],
-      [tH('Pinnwand-Zugang'), tH('Kommt per Mail, sobald <b>bezahlt</b>, an Begleitpersonen mit eigener E-Mail-Adresse direkt. Nochmal: Teilnehmende › Anmeldungen › <b>„Zugang erneut schicken“</b>. Passwort vergessen: selbst auf der Pinnwand oder ⚙️ Einstellungen › Teilnehmer-Konten.')],
+      [tH('Pinnwand-Zugang'), tH('Kommt per Mail, sobald <b>bezahlt</b>, an Begleitpersonen mit eigener E-Mail-Adresse direkt. Nochmal: Teilnehmende › Anmeldungen › <b>„Zugang erneut schicken“</b>. Neuer Anmelde-Link: selbst auf der Pinnwand oder ⚙️ Einstellungen › Teilnehmer-Konten.')],
+      [tH('Menüpunkt fehlt?'), tH('Unten im Menü <b>„Alles anzeigen“</b> antippen. „Springe zu …“ findet immer alles.')],
       [tH('PIN vergessen'), tH('Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Pinnwand › Personen &amp; PINs › <b>Neue PIN</b>, persönlich sagen.')],
       [tH('Person ohne Handy'), tH('Am Tisch <b>Zahnrad › „Mitspieler verwalten“</b>, aus der Liste wählen und eintragen. Ist sie nicht angemeldet (z. B. Helfer): erst <b>Personen &amp; PINs › Person anlegen</b>.')],
-      [tH('Zwei Personen, ein Handy'), tH('Mit Konto: nacheinander mit beiden Benutzernamen anmelden – beide bleiben auf dem Handy. Ohne Konto: am Tisch <b>„⋯“ › „Weitere Person“</b> mit eigenem Namen und PIN.')],
+      [tH('Zwei Personen, ein Handy'), tH('Mit Konto: nacheinander die Anmelde-Links beider Personen öffnen – beide bleiben auf dem Handy. Ohne Konto: am Tisch <b>„⋯“ › „Weitere Person“</b> mit eigenem Namen und PIN.')],
       [tH('Namen'), tH('Alle geben <b>Vor- und Nachnamen</b> ein, angezeigt wird „Anna Al.“ (bei Gleichstand „Anna Alb.“). Oder <b>nur Nicknamen</b>: Pinnwand › Personen &amp; PINs. Ändern: dort je Person.')],
       [tH('Spaß- oder Doppeleintrag'), tH('Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.')],
       [tH('Ankunft und Schlüssel'), tH('Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › <b>Teilnehmerliste</b>.')],
@@ -352,9 +353,10 @@ table.gc{border-collapse:collapse;font-size:10pt}table.gc th,table.gc td{backgro
 .gn{margin-top:7mm!important;font-size:9pt;color:${c.muted}}</style>`;
   const cons = o.cons ? '<h3 class="gt">' + esc(T('Je Con')) + '</h3><table class="gc"><tr class="k">' + [T('Con'), T('Einnahmen'), T('Ausgaben'), T('Ergebnis')].map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>' +
     o.cons.map(([name, sub, a, b, r, neg]) => '<tr><td>' + esc(name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</td><td>' + esc(a) + '</td><td>' + esc(b) + '</td><td' + (neg ? ' class="neg"' /* i18n-ok: CSS */ : '') + '>' + esc(r) + '</td></tr>').join('') + '</table>' : '';
-  shell(w, o.head + ' – ' + T('Gewinn- und Verlustrechnung'), c, extra + '<div class="band">' + (o.logo ? '<img src="' + esc(o.logo) + '" alt="">' : '') + '<div><div class="kicker">' + esc(o.head) + '</div><h1>' + esc(T('Gewinn- und Verlustrechnung')) + '</h1><div class="sub">' + esc(o.con ? span(o.con) : o.sub) + '</div></div></div>' +
+  const title = o.title || T('Gewinn- und Verlustrechnung');
+  shell(w, o.head + ' – ' + title, c, extra + '<div class="band">' + (o.logo ? '<img src="' + esc(o.logo) + '" alt="">' : '') + '<div><div class="kicker">' + esc(o.head) + '</div><h1>' + esc(title) + '</h1><div class="sub">' + esc(o.con ? span(o.con) : o.sub) + '</div></div></div>' +
     (o.demo ? '<div class="warnband">' + esc(T('MUSTER – Demodaten, alles erfunden')) + '</div>' : '') +
-    '<main><div class="gh"><div class="gr"><span>' + esc(tf('Ergebnis: {*}', o.word)) + '</span><b>' + esc(o.result) + '</b></div><div>' + bar(T('Einnahmen'), o.incomeSum, o.bars[0], 'in') + bar(T('Ausgaben'), o.costSum, o.bars[1], 'out') + '</div></div>' +
+    '<main><div class="gh"><div class="gr"><span>' + esc(o.head2 || tf('Ergebnis: {*}', o.word)) + '</span><b>' + esc(o.result) + '</b></div><div>' + bar(T('Einnahmen'), o.incomeSum, o.bars[0], 'in') + bar(T('Ausgaben'), o.costSum, o.bars[1], 'out') + '</div></div>' +
     '<div class="g2">' + col(T('Einnahmen'), 'in', o.income, T('Noch keine Zahlungen.'), T('Summe Einnahmen'), o.incomeSum) + col(T('Ausgaben'), 'out', o.costs, T('Noch keine bezahlten Ausgaben'), T('Summe Ausgaben'), o.costSum) + '</div>' +
     (o.outlook ? '<div class="go"><h3>' + esc(T('Ausblick mit offenen Posten')) + '</h3><ul>' + rows(o.outlook) + '</ul></div>' : '') + cons +
     '<p class="gn">' + (o.by ? esc(o.by) + ' ' : '') + esc(o.note) + '</p></main>', o.head + ' · ' + tf('Stand: {*}', o.date));

@@ -52,8 +52,15 @@ details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex
 .pay>p:first-child{margin-top:0}
 .pay>.rich+p{margin-top:10px}
 .storno{margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border-left:3px solid var(--mark);line-height:1.5}
+.pay-box{display:flex;flex-wrap:wrap;gap:14px 20px;margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--bg)}
+.pay-qr{display:grid;justify-items:center;align-content:start;gap:8px;margin:0;flex:0 0 190px;text-align:center}.pay-qr svg{width:176px;height:176px;border-radius:10px}.pay-qr figcaption{font-size:13px;line-height:1.35;color:var(--muted)}
+.pay-rows{flex:1 1 280px;min-width:0;display:grid;align-content:start}
+.pay-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)}.pay-row:last-child{border-bottom:0}
+.pay-l{font-size:12.5px;color:var(--muted)}.pay-v{grid-row:2;font-weight:700;overflow-wrap:anywhere}.pay-row .btn{grid-area:1/2/3/3}
+@media (max-width:560px){.pay-qr{flex:1 1 100%}}
 .linkbox{display:flex;gap:8px;flex-wrap:wrap}
 .linkbox input{flex:1;min-width:0}
+@media (max-width:600px){.linkbox>input[readonly]{flex:1 0 100%}.linkbox>.btn{flex:1 1 0}} /* Handy: Adresse über die ganze Breite */
 .actions{display:flex;gap:10px;flex-wrap:wrap}
 .danger-link{color:var(--danger)!important}
 
@@ -106,3 +113,8 @@ details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex
 details.again{border:1px solid var(--border);border-radius:12px;padding:2px 14px;background:var(--surface)}
 details.again[open]{padding-bottom:12px}
 details.again>summary{font-size:14.5px;color:var(--brand-ink)}
+/* Klappkarten unter „Meine Anmeldung“: Luft zwischen Überschrift, Erklärung und Knopf */
+.reg-main details.card.more[open]>summary{margin-bottom:10px}
+.reg-main details.card.more>.actions{margin-top:12px}
+.reg-main details.card.more>.actions+.help{margin-top:10px}
+.reg-main details.card.more>.help:empty{display:none}

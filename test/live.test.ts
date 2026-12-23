@@ -36,10 +36,10 @@ it('Nachrichten-Hinweis nur an das Gerät des Empfängers', async () => {
     const res = await (exports as any).default.fetch('https://example.com/api/c/live-con/live', { headers: { upgrade: 'websocket' } });
     const ws = res.webSocket as WebSocket; ws.accept(); const got: string[] = [];
     ws.addEventListener('message', e => { got.push(String(e.data)); });
-    ws.send(JSON.stringify({ persons }));
+    ws.send(JSON.stringify({ auth: { persons } }));
     return { ws, got };
   };
-  const a = await open([anna.person.id]), b = await open([bert.person.id]);
+  const a = await open([anna.token]), b = await open([bert.token]);
   await new Promise(r => setTimeout(r, 50));
   const rev = (await call('c/live-con/board')).data.rev;
   const r = await call('c/live-con/dm', { toId: anna.person.id, text: 'Hallo Anna' }, { 'x-person': bert.token });
@@ -54,16 +54,17 @@ it('Nachrichten-Hinweis nur an das Gerät des Empfängers', async () => {
 it('Geschlossene Pinnwand: Live-Daten nur an Geräte mit Zugang; Zugang weg → Verbindung wird neu geprüft', async () => {
   const admin = (await call('admin/login', { password: 'geheim-genug-123' })).data.token;
   const anna = (await call('c/live-con/identify', { name: 'Anna', pin: '4826' })).data.token;
-  const open = async (q = '') => {
-    const res = await (exports as any).default.fetch('https://example.com/api/c/live-con/live?rev=0' + q, { headers: { upgrade: 'websocket' } });
+  const open = async (tok = '') => {
+    const res = await (exports as any).default.fetch('https://example.com/api/c/live-con/live?rev=0', { headers: { upgrade: 'websocket' } });
     if (res.status !== 101) return { status: res.status } as any;
     const ws = res.webSocket as WebSocket; ws.accept(); const got: any[] = [], closed: number[] = [];
     ws.addEventListener('message', e => { got.push(JSON.parse(String(e.data))); });
     ws.addEventListener('close', e => { closed.push(e.code); });
+    if (tok) ws.send(JSON.stringify({ auth: { persons: [tok] } }));
     return { status: 101, ws, got, closed };
   };
   // noch offen: jedes Gerät verbindet sich, auch ohne Anmeldung
-  const anon = await open(), withAnna = await open('&v=' + anna);
+  const anon = await open(), withAnna = await open(anna);
   expect(anon.status).toBe(101);
   // Pinnwand geht zu – das Gerät ohne Anmeldung bekommt nur noch „es gibt Neues“, keine Inhalte
   const reg = (enabled: boolean) => call('c/live-con/orga/anmeldung/einstellungen', { enabled, dayGuests: true, overnight: false, meals: { offered: false }, admission: 'auto', prices: { dayGuest: 0 } }, { authorization: 'Bearer ' + admin });
@@ -75,13 +76,30 @@ it('Geschlossene Pinnwand: Live-Daten nur an Geräte mit Zugang; Zugang weg → 
   expect(last(anon.got).board).toBeUndefined();
   expect(typeof last(anon.got).rev).toBe('number');
   expect(last(withAnna.got).board.tables.some((t: any) => t.game === 'Carcassonne')).toBe(true);
-  // neue Verbindung ohne Anmeldung: gar nicht erst
-  expect((await open()).status).toBe(401);
+  // neue Verbindungen bei geschlossener Pinnwand: ohne Anmeldung kommt nichts an, mit falscher ist gleich Schluss, mit gültiger alles
+  const still = await open(), fake = await open('f'.repeat(43)), again = await open(anna);
+  await bis(() => fake.closed.length); expect(fake.closed).toEqual([4003]);
+  await new Promise(r => setTimeout(r, 1100));
+  await call('c/live-con/tables', { day: day(1), clock: '18:00', game: 'Heat', room: 'Saal', maxPlayers: 4, hostPlays: true }, { 'x-person': anna });
+  await bis(() => last(again.got)?.board?.tables.some((t: any) => t.game === 'Heat'));
+  expect(still.got).toEqual([{ hello: true, rev: 0 }]); expect(fake.got).toEqual([{ hello: true, rev: 0 }]);
   // Zugang weg (Orga löscht die PIN): alle Verbindungen werden geschlossen und prüfen neu
   const pid = (await call('c/live-con/people', undefined, { 'x-person': anna })).data.people.find((p: any) => p.name === 'Anna').id;
   expect((await call('c/live-con/orga/people/' + pid + '/remove-pin', {}, { authorization: 'Bearer ' + admin })).status).toBe(200);
   await bis(() => withAnna.closed.includes(4001));
   expect(withAnna.closed).toContain(4001);
-  expect((await open('&v=' + anna)).status).toBe(401);
+  const gone = await open(anna); await bis(() => gone.closed.length); expect(gone.closed).toEqual([4003]);
   await reg(false);
+});
+
+it('Viele Änderungen auf einmal: Die Pinnwand wird je Aussendung nur einmal zusammengestellt', async () => {
+  const anna = (await call('c/live-con/identify', { name: 'Anna', pin: '7391' })).data.token || (await call('c/live-con/identify', { name: 'Cleo', pin: '7391' })).data.token;
+  const res = await (exports as any).default.fetch('https://example.com/api/c/live-con/live', { headers: { upgrade: 'websocket' } });
+  const ws = res.webSocket as WebSocket, got: any[] = []; ws.accept(); ws.addEventListener('message', e => { got.push(JSON.parse(String(e.data))); });
+  await new Promise(r => setTimeout(r, 1100));
+  const all = await Promise.all(Array.from({ length: 12 }, (_, i) => call('c/live-con/tables', { day: day(1), clock: '10:00', game: 'Spiel ' + i, room: 'Saal', maxPlayers: 4, hostPlays: false }, { 'x-person': anna })));
+  const ok = all.filter(r => r.status < 300).length; expect(ok).toBeGreaterThan(1);
+  await bis(() => got.at(-1)?.board?.tables.filter((t: any) => /^Spiel /.test(t.game)).length === ok); // der letzte Stand kommt vollständig an
+  expect(got.filter(m => m.board).length).toBeLessThanOrEqual(4);
+  ws.close();
 });

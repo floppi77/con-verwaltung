@@ -34,8 +34,8 @@ it('Geschlossene Pinnwand: nur Konten aus bezahlter Anmeldung und von der Orga a
   // Die Seite selbst kommt bei geschlossener Pinnwand verborgen (body.pending) – kein Aufblitzen vor der Prüfung
   const html = await (await (exports as any).default.fetch('https://example.com/c/pinzu')).text();
   expect(html).toMatch(/<body class="pending"/);
-  // Live-Verbindung schickt Orga-/Admin-Zugang als ?o= (WebSocket ohne Kopfzeilen)
-  expect((await (exports as any).default.fetch('https://example.com/api/' + C + 'board?o=' + admin)).status).toBe(200);
+  // Zugangsschlüssel in der Adresse gelten nicht (sie landeten in Protokollen): nur in Kopfzeilen bzw. der ersten Live-Nachricht
+  expect((await (exports as any).default.fetch('https://example.com/api/' + C + 'board?o=' + admin)).status).toBe(401);
   expect((await (exports as any).default.fetch('https://example.com/api/' + C + 'board?o=falsch-falsch-falsch-falsch')).status).toBe(401);
   const self = await call(C + 'identify', { name: 'Neu Hier', pin: '5927' });
   expect(self.status).toBe(403);

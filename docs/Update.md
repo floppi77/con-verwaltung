@@ -10,6 +10,8 @@ Deine Con-Verwaltung ist eine **eigene Kopie** des Projekts in deinem GitHub-Kon
 4. Nach etwa einer Minute ist der Lauf grün. Cloudflare veröffentlicht danach **von selbst** neu (meist 1–3 Minuten), inklusive nötiger Datenbank-Erweiterungen.
 5. Startseite neu laden: unten steht die neue Versionsnummer.
 
+**Vorher sichern:** Lade unter **Einstellungen › System › Datensicherung** mit **„Jetzt sichern“** und **„Herunterladen“** eine Sicherung herunter. Die Datei enthält persönliche Daten, bewahre sie sicher auf. Geht beim Update etwas schief, spielst du sie dort wieder zurück. (Die Datensicherung gibt es ab Version 0.87.0.)
+
 **Am besten nicht während einer Con** aktualisieren – sondern davor oder danach.
 
 ## Was dabei passiert
@@ -49,4 +51,4 @@ Steht bei Actions ein Hinweis, dass Workflows ausgeschaltet sind: **„I underst
 ## Wenn etwas schiefgeht
 
 - Der Lauf ist rot: auf den Lauf klicken – die Meldung steht im roten Schritt. Häufig hilft einfach ein zweiter Versuch.
-- Die Seite zeigt nach dem Update Fehler: In Cloudflare unter **Workers & Pages › con-verwaltung › Deployments** die vorige Version **„Rollback“** auswählen und eine Nachricht an <https://github.com/floppi77/con-verwaltung/issues> schreiben.
+- Die Seite zeigt nach dem Update Fehler: In Cloudflare unter **Workers & Pages › con-verwaltung › Deployments** die vorige Version **„Rollback“** auswählen (deine Daten bleiben dabei, wie sie sind) und eine Nachricht an <https://github.com/floppi77/con-verwaltung/issues> schreiben.

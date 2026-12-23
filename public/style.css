@@ -177,7 +177,7 @@ dialog .card{box-shadow:none;border:0}
 .view-only>.note{margin:0}
 .view-only textarea{color:var(--muted)}
 .view-only .btn:disabled{opacity:.55}
-.radio-card input{width:20px;height:20px;margin:0;accent-color:var(--mark)}
+.radio-card input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--mark)}
 /* Vorabprüfung (pruefung.js) */
 .pf-dlg{width:min(600px,calc(100vw - 32px));max-height:calc(100vh - 48px)}
 .pf-dlg .card{margin:0;display:grid;gap:10px}
@@ -271,3 +271,5 @@ dialog .card{box-shadow:none;border:0}
 .set-body .card>*,.set-body .card .f>*,.set-body .card label,.set-body .card label>*{min-width:0}
 .set-body .card .f{grid-template-columns:minmax(0,1fr)}
 textarea.few{min-height:92px;line-height:1.45;resize:vertical}
+/* Handy: Felder mit weniger als 16 px Schrift lassen Safari beim Antippen in die Seite hineinzoomen */
+@media (pointer:coarse){:where(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){font-size:16px!important}}

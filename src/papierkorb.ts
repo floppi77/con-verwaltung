@@ -1,0 +1,65 @@
+import type { Env } from './env';
+import type { ConRow } from './con';
+import { ApiError, json } from './http';
+import { guarded } from './folge';
+import { REVOKED } from './module/konten/accounts';
+import { erasedStmt, TRASH_DAYS } from './sicherung';
+
+/**
+ * Papierkorb für Anmeldungen, die die Orga gelöscht hat (30 Tage). Wer die eigene Anmeldung selbst löscht, ist sofort und ganz weg.
+ * Gemerkt werden die Zeilen, wie sie waren; „Meine Anmeldung“-Link, Nummer und Zahlung kommen beim Zurückholen wieder mit.
+ */
+const TABLES = [['registrations', 'id = ?1'], ['registrants', 'registration_id = ?1'], ['access_mails', 'registration_id = ?1'], ['bank_bookings', 'registration_id = ?1'],
+  ['cook_entries', "who IN (SELECT 'r:' || id FROM registrants WHERE registration_id = ?1)"]] as const;
+type Row = Record<string, string | number | null>;
+const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
+const BUSY = 'Gerade speichern sehr viele gleichzeitig. Bitte noch einmal versuchen.';
+
+/** Vor dem Löschen: die Zeilen in den Papierkorb legen (gehört in denselben batch wie das Löschen). */
+export async function trashStmt(env: Env, con: ConRow, regId: string, label: string, by: string): Promise<D1PreparedStatement> {
+  const data: Record<string, Row[]> = {};
+  for (const [t, cond] of TABLES) data[t] = (await env.DB.prepare(`SELECT * FROM ${t} WHERE ${cond}`).bind(regId).all<Row>()).results;
+  return env.DB.prepare(`INSERT INTO trash (id, con_id, label, data, deleted_ms, deleted_by) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET data = excluded.data, label = excluded.label, deleted_ms = excluded.deleted_ms, deleted_by = excluded.deleted_by`)
+    .bind(regId, con.id, label, JSON.stringify(data), Date.now(), by);
+}
+export async function trashList(env: Env, con: ConRow) {
+  const { results } = await env.DB.prepare(`SELECT id, label, deleted_ms AS atMs, deleted_by AS byName, json_array_length(data, '$.registrants') AS persons FROM trash
+    WHERE con_id = ? AND deleted_ms > ? ORDER BY deleted_ms DESC LIMIT 200`).bind(con.id, Date.now() - TRASH_DAYS * 864e5).all();
+  return json({ items: results, days: TRASH_DAYS });
+}
+export async function trashRestore(env: Env, con: ConRow, id: string) {
+  const out = await guarded(env, con.id, BUSY, async guard => {
+    const t = (await env.DB.prepare('SELECT data FROM trash WHERE id = ? AND con_id = ?').bind(id, con.id).first<{ data: string }>()) || fail(404, 'Diese Anmeldung liegt nicht mehr im Papierkorb.');
+    const d = JSON.parse(t.data) as Record<string, Row[]>, reg = d.registrations[0];
+    // Was es inzwischen nicht mehr gibt, bleibt leer – sonst ließe sich die Anmeldung gar nicht zurückholen
+    const has = async (table: string, ids: unknown[]) => new Set((await env.DB.prepare(`SELECT id FROM ${table} WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids.filter(Boolean))).all<{ id: string }>()).results.map(x => x.id));
+    const p = d.registrants, [types, rooms, people, accs] = await Promise.all([has('lodging_types', p.map(x => x.lodging_type_id)), has('lodgings', p.map(x => x.lodging_id)), has('people', p.map(x => x.person_id)), has('accounts', p.map(x => x.account_id))]);
+    for (const x of p) {
+      if (!types.has(String(x.lodging_type_id))) x.lodging_type_id = null;
+      if (!rooms.has(String(x.lodging_id))) x.lodging_id = null;
+      if (!people.has(String(x.person_id))) x.person_id = null;
+      if (!accs.has(String(x.account_id))) x.account_id = null;
+    }
+    const was = reg.ref_no, taken = await env.DB.prepare('SELECT 1 AS x FROM registrations WHERE con_id = ? AND ref_no = ?').bind(con.id, was).first();
+    if (taken) reg.ref_no = (await env.DB.prepare('SELECT MAX(ref_no) + 1 AS n FROM registrations WHERE con_id = ?').bind(con.id).first<{ n: number }>())!.n;
+    const insert = async ([table]: readonly [string, string]) => {
+      const cols = new Set((await env.DB.prepare('SELECT name FROM pragma_table_info(?)').bind(table).all<{ name: string }>()).results.map(x => x.name));
+      return (d[table] || []).map(r => { const k = Object.keys(r).filter(c => cols.has(c)); return env.DB.prepare(`INSERT INTO ${table} (${k.join(', ')}) VALUES (${k.map(() => '?').join(', ')})`).bind(...k.map(c => r[c])); });
+    };
+    const stmts = (await Promise.all(TABLES.map(insert))).flat();
+    await env.DB.batch([...guard, ...stmts,
+      // Zugang zur Pinnwand wieder verbinden (beim Löschen entzogen), nur für bestätigte Anmeldungen
+      ...(reg.status === 'confirmed' ? p.filter(x => x.person_id && x.account_id).map(x => env.DB.prepare('UPDATE people SET account_id = ? WHERE id = ? AND account_id = ?').bind(x.account_id, x.person_id, REVOKED)) : []),
+      env.DB.prepare('DELETE FROM payment_records WHERE id = ?').bind(id), // beim Löschen als Nachweis festgehalten – jetzt zählt wieder die Anmeldung selbst
+      env.DB.prepare('DELETE FROM trash WHERE id = ?').bind(id)]);
+    return { confirmed: reg.status === 'confirmed', newRef: taken ? Number(reg.ref_no) : null };
+  });
+  return json({ ok: true, ...out });
+}
+/** Endgültig: auch eine ältere Sicherung holt sie nicht zurück. */
+export async function trashErase(env: Env, con: ConRow, id: string) {
+  const r = await env.DB.batch([env.DB.prepare('DELETE FROM trash WHERE id = ? AND con_id = ?').bind(id, con.id), erasedStmt(env, id)]);
+  if (!r[0].meta.changes) { await env.DB.prepare('DELETE FROM erased WHERE id = ? AND id IN (SELECT id FROM registrations)').bind(id).run(); fail(404, 'Diese Anmeldung liegt nicht mehr im Papierkorb.'); }
+  return trashList(env, con);
+}

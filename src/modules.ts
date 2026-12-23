@@ -1,3 +1,4 @@
+import { taskFailed } from './stoerungen';
 import type { Env } from './env';
 import type { Module, Scope } from './module';
 import { protokoll } from './module/protokoll/protokoll';
@@ -16,5 +17,5 @@ export function withModules(req: Request, env: Env, scope: Scope, run: () => Pro
 
 /** Zeitgesteuerte Arbeit aller Module; ein Fehler in einem Modul hält die anderen nicht auf. */
 export async function scheduledModules(env: Env) {
-  for (const m of MODULES) if (m.scheduled) { try { await m.scheduled(env); } catch (e) { console.error('Modul ' + m.id, e); } }
+  for (const m of MODULES) if (m.scheduled) { try { await m.scheduled(env); } catch (e) { await taskFailed(env, 'Modul ' + m.id, e); } }
 }

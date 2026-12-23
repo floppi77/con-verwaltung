@@ -29,14 +29,14 @@ export async function paymentGroups(env: Env) {
 }
 
 export async function paymentCsv(env: Env, conId: unknown) {
-  const { results } = await env.DB.prepare('SELECT * FROM payment_records WHERE con_id = ? ORDER BY ref').bind(String(conId ?? ''))
-    .all<{ currency: string; con_name: string; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null }>();
+  const { results } = await env.DB.prepare("SELECT *, COALESCE((SELECT time_zone FROM cons WHERE id = con_id), (SELECT tz FROM payment_events e WHERE e.con_id = payment_records.con_id AND tz != '' LIMIT 1), 'Europe/Berlin') AS zone FROM payment_records WHERE con_id = ? ORDER BY ref").bind(String(conId ?? ''))
+    .all<{ zone: string; currency: string; con_name: string; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null }>();
   if (!results.length) throw new ApiError(404, 'Für diese Con gibt es keine Zahlungsunterlagen (mehr).');
   const money = (c: number | null) => c === null ? '' : (c / 100).toFixed(2).replace('.', ',');
   const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const rows = [['Con', 'Verwendungszweck', 'Name', 'Betrag (' + results[0].currency + ')', 'Bezahlt am', 'Zurückgezahlt am', 'Zurückgezahlt (' + results[0].currency + ')'],
-    ...results.map(r => [r.con_name, r.ref, r.name, money(r.amount), whenText(r.paid_ms, 'Europe/Berlin'),
-      r.refund_ms ? whenText(r.refund_ms, 'Europe/Berlin') : '', r.refund_ms ? money(r.refund_amount ?? r.amount) : ''])];
+    ...results.map(r => [r.con_name, r.ref, r.name, money(r.amount), whenText(r.paid_ms, r.zone),
+      r.refund_ms ? whenText(r.refund_ms, r.zone) : '', r.refund_ms ? money(r.refund_amount ?? r.amount) : ''])];
   const name = results[0].con_name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-+|-+$/g, '') || 'con';
   return json({ filename: 'zahlungen-' + name + '.csv', csv: '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n') + '\r\n' });
 }

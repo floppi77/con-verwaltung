@@ -105,7 +105,7 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     expect((await call(C + 'anmeldung', { inviteOk: false, email: 'dana@example.org', persons: [{ firstName: 'Dana', lastName: 'D', stay: 'day', days: [day(31)] }] }, { ip: '203.0.113.35' })).status).toBe(201);
 
     // Link neu schicken: gleiche Antwort, neuer Schlüssel, alter gilt nicht mehr
-    await bis(() => mails.filter(m => m.to === 'dana@example.org').length >= 2); // Dana hat sich zweimal angemeldet, zuletzt eben
+    await bis(() => mails.filter(m => m.to === 'dana@example.org').length >= 3); // Dana: angemeldet, storniert, noch einmal angemeldet
     const n = mails.length;
     const l1 = await call(C + 'anmeldung/link', { email: 'anna@example.org' }, { ip: '203.0.113.40' });
     const l2 = await call(C + 'anmeldung/link', { email: 'niemand@example.org' }, { ip: '203.0.113.41' });

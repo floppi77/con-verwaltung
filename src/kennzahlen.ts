@@ -1,3 +1,4 @@
+import { TAX_SQL } from './geldfluss';
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, orgaOf, range } from './con';
@@ -128,6 +129,11 @@ export async function captureStats(env: Env, con: ConRow, only?: 'regs' | 'board
   return true;
 }
 
+/** Steuersätze der Con festhalten: Zahlungsunterlagen überdauern die Con, die Einnahmenüberschussrechnung (euer.ts) braucht dann noch den Satz. */
+const rememberTax = (env: Env, con: ConRow) => env.DB.prepare(`INSERT INTO con_kennzahlen (con_id, con_name, slug, first_day, last_day, time_zone, updated_ms, tax)
+    SELECT id, name, slug, first_day, last_day, time_zone, ?2, ${TAX_SQL} FROM cons WHERE id = ?1 AND EXISTS (SELECT 1 FROM registrations WHERE con_id = ?1 AND paid_ms IS NOT NULL UNION SELECT 1 FROM payment_records WHERE con_id = ?1)
+    ON CONFLICT(con_id) DO UPDATE SET tax = excluded.tax`).bind(con.id, Date.now()).run();
+
 /** Vor dem Löschen: sichern, was geht – scheitert das (z. B. Tabelle fehlt, weil die Migration noch nicht lief), wird trotzdem gelöscht.
  *  Die Kennzahlen sind freiwillig, das Löschen verspricht der Datenschutztext. */
 export async function captureSafe(env: Env, con: ConRow, only?: 'regs' | 'board') {
@@ -137,10 +143,12 @@ export async function captureSafe(env: Env, con: ConRow, only?: 'regs' | 'board'
     try { await logSystem(env, 'Daten nach der Con', 'Kennzahlen konnten nicht gesichert werden', String((e as Error)?.message || e).slice(0, 200), { id: con.id, name: con.name }); } catch { /* Protokoll ist zweitrangig */ }
   }
 }
-/** Vor dem Löschen einer ganzen Con: sichern, was noch da ist (nur nach dem Ende). */
+/** Vor dem Löschen einer ganzen Con: Steuersatz festhalten (immer) und Kennzahlen sichern, was noch da ist (nur nach dem Ende). */
 export async function captureBeforeDelete(env: Env, conId: string) {
   const con = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(conId).first<ConRow>().catch(() => null);
-  if (con) await captureSafe(env, con);
+  if (!con) return;
+  await rememberTax(env, con).catch(e => console.error('Steuersatz', con.slug, e)); // sonst steht der Satz in der EÜR als „ungeklärt“
+  await captureSafe(env, con);
 }
 
 interface StatRow { con_id: string; con_name: string; slug: string; first_day: string; last_day: string; regs: string | null; regs_ms: number | null; board: string | null; board_ms: number | null; updated_ms: number }
@@ -154,18 +162,19 @@ export async function conStats(req: Request, env: Env, con: ConRow) {
     if (Date.now() < range(con).endMs) throw new ApiError(409, 'Kennzahlen gibt es erst nach dem Ende der Con.');
     if (!(await captureStats(env, con))) throw new ApiError(409, 'Es gibt nichts mehr zu sichern – Anmelde- und Pinnwand-Daten sind schon gelöscht oder leer.');
   }
-  const r = await env.DB.prepare('SELECT * FROM con_kennzahlen WHERE con_id = ?').bind(con.id).first<StatRow>();
+  const r = await env.DB.prepare('SELECT * FROM con_kennzahlen WHERE con_id = ? AND (regs IS NOT NULL OR board IS NOT NULL)').bind(con.id).first<StatRow>();
   return json({ stats: r ? rowOut(r) : null });
 }
 /** Admin (Startseite › Einstellungen): alle gesicherten Kennzahlen, auch von gelöschten Cons. */
 export async function listStats(env: Env) {
-  const { results } = await env.DB.prepare('SELECT * FROM con_kennzahlen ORDER BY first_day DESC').all<StatRow>();
+  const { results } = await env.DB.prepare('SELECT * FROM con_kennzahlen WHERE regs IS NOT NULL OR board IS NOT NULL ORDER BY first_day DESC').all<StatRow>();
   const live = new Set((await env.DB.prepare('SELECT id FROM cons').all<{ id: string }>()).results.map(x => x.id));
   return json({ stats: results.map(r => ({ ...rowOut(r), deleted: !live.has(r.con_id) })) });
 }
 export async function deleteStats(req: Request, env: Env) {
   const id = String((await readBody(req)).conId ?? '');
   if (!id) throw new ApiError(400, 'Welche Kennzahlen?');
-  await env.DB.prepare('DELETE FROM con_kennzahlen WHERE con_id = ?').bind(id).run();
+  // Der Steuersatz bleibt, solange es Zahlungen gibt: Den braucht die Einnahmenüberschussrechnung
+  await env.DB.batch([env.DB.prepare('UPDATE con_kennzahlen SET regs = NULL, regs_ms = NULL, board = NULL, board_ms = NULL WHERE con_id = ?').bind(id), env.DB.prepare('DELETE FROM con_kennzahlen WHERE con_id = ? AND tax IS NULL').bind(id)]);
   return listStats(env);
 }

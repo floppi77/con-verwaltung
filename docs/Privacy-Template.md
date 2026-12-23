@@ -42,7 +42,7 @@ With this app we organise {Con} ({Con-Datum}) in {Con-Ort}: your registration, o
 - whether you would like invitations to future cons
 
 **Your board account** (as soon as your registration is confirmed and paid; board: {Pinnwand}):
-- first and last name, nickname, email address, username (chosen during registration if you like; it is only used to sign in and is not shown on the board), your password (only as a check value, never in plain text), the key for two-factor sign-in if switched on, when you last signed in and when you last used the account (the day you opened the board while signed in – needed to delete unused accounts)
+- first and last name, nickname, email address, username (chosen during registration if you like; it is only used to sign in and is not shown on the board), optionally a password (only as a check value, never in plain text), the key for two-factor sign-in if switched on, your sign-in links (only as a check value, valid for 14 days), when you last signed in and when you last used the account (the day you opened the board while signed in – needed to delete unused accounts)
 - {Anzeige Pinnwand-Name}
 
 **On the game table board** (if you use it):
@@ -56,6 +56,7 @@ With this app we organise {Con} ({Con-Datum}) in {Con-Ort}: your registration, o
 - on your device (for use without a connection): your plan and the board information, as long as you are signed in – deleted when you sign out and at the latest 14 days after the con
 
 **Technical:**
+- If the page crashes or an automatic task fails, we store the place, error message, version and type of device (e.g. “Safari, phone”) so we can fix the error. Names, addresses and what you typed are not included. We delete these entries after 60 days.
 - After wrong PIN or password entries we briefly store your IP address to block further attempts (protection against misuse). We delete these entries at the latest 24 hours after the block ends.
 - In your browser's storage (localStorage) the app keeps your registration on this device, your board sign-in and settings such as light/dark. This is necessary for the app to work. We use no advertising or analytics cookies and no tracking.
 
@@ -89,12 +90,14 @@ Beyond this we do not pass on your data and do not sell it.
 - **Sensitive information** – allergies and intolerances, diet, smoking, remarks from meal polls, your note to the organisers, gender, “under 18” with supervising person, room wish{Tarif sensibel} – is deleted {Löschung sensible Daten}; the con ends on {Enddatum}, after that nobody needs it any more.
 - **Private messages** on the board (table chat, direct messages, flea market messages) and push subscriptions are deleted {Löschung Nachrichten}.
 - **The remaining registration data** is deleted {Löschung Anmeldedaten}.
-- **Payment records** (name, amount, payment reference, payment date) are kept as long as the law requires [e.g. up to 10 years under § 147 of the German Fiscal Code (AO) – only if this applies to you].
+- **Payment records** (name, amount, payment reference, payment date) are kept as long as the law requires [e.g. up to 10 years under § 147 of the German Fiscal Code (AO) – only if this applies to you]. The organisers match incoming payments with their bank statement on their own device; the statement itself is not stored in the app, only the amount, the day and a check value of the line.
 - {Aufbewahrung Rechnungen}
 - **For invitations** we keep your name and email address, if you have agreed, until you withdraw your consent – even if the con itself is deleted.
 - **Board data** is only visible to the admin one week after the con (archive) and is deleted {Löschung Pinnwand}.{Löschung Archiv}
 - **Your board account** {Löschung Konten} That way you don't have to set it up again every year.
 - **Organisers' log:** changes the organisers make to your registration (e.g. “paid”, “cancelled”, room) are recorded with your name and registration number in a log that only admins see – so it is clear who changed what (legitimate interest, Art. 6(1)(f) GDPR). The entries are deleted automatically {Löschung Protokoll}.
+- **Bin:** if the organisers delete your registration, it stays in the bin for another 30 days in case it was a mistake. If you delete it yourself, it is gone immediately.
+- **Backups:** a backup of the database is made every night and deleted after 7 days. If you delete your registration or your account, a backup does not bring it back. [If you download backups: we delete downloaded backups after … weeks at the latest.]
 - **Block entries with IP address:** at the latest 24 hours after the block ends.
 
 ### Required information
@@ -103,7 +106,7 @@ We need your name, email address and the information on days or overnight stay f
 
 ### Your rights
 
-You have the right of access, rectification, erasure, restriction of processing, data portability and to object to processing based on legitimate interest (Art. 15–21 GDPR). On request we will email you a list of all data stored about you. You can view and change much of it yourself under “My registration” (via your personal link, or on {Anmeldelink} with “Already registered? Resend the link to your registration”); otherwise an email to [contact address] is enough.
+You have the right of access, rectification, erasure, restriction of processing, data portability and to object to processing based on legitimate interest (Art. 15–21 GDPR). You can request a list of all data stored about you yourself, under “My registration” or in your board account; it is sent to the email address you gave us. We remember for 90 days that you requested it. You can view and change much of it yourself under “My registration” (via your personal link, or on {Anmeldelink} with “Already registered? Resend the link to your registration”); otherwise an email to [contact address] is enough.
 
 You can also lodge a complaint with a data protection supervisory authority, for example [the competent authority, e.g. “the State Commissioner for Data Protection in …”].
 

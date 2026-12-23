@@ -96,3 +96,14 @@ it('ältere Texte (Vorlage 0.64) lassen sich vollständig umstellen', async () =
   expect(um(alt.DATENSCHUTZ_VORLAGE)).toBe(DATENSCHUTZ_VORLAGE);
   expect(um(alt.DATENSCHUTZ_VORLAGE_EN)).toBe(DATENSCHUTZ_VORLAGE_EN);
 });
+
+it('Text ergänzen: neue Angaben kommen genau einmal hinzu, von Hand Ausgefülltes bleibt', async () => {
+  // @ts-expect-error – Browser-Dateien ohne Typen
+  const { UMSTELLUNG } = await import('../public/datenschutz-umstellung.js');
+  const rules = UMSTELLUNG as [string, RegExp, string][], um = (t: string) => rules.reduce((v, [, re, r]) => v.replace(re, r), t);
+  for (const t of [DATENSCHUTZ_VORLAGE, DATENSCHUTZ_VORLAGE_EN]) { expect(um(t)).toBe(t); expect(rules.filter(([k, re]) => !k && re.test(t))).toEqual([]); } // aktuelle Vorlage: nichts zu tun
+  // @ts-expect-error – alter Stand der Vorlage
+  const alt = (await import('./datenschutz-vorlage-0.64.js')).DATENSCHUTZ_VORLAGE.replace('[z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend]', '(8 Jahre nach § 147 AO)') as string;
+  const neu = um(alt); expect(um(neu)).toBe(neu);
+  for (const x of ['• Papierkorb:', '• Sicherungen:', '• Stürzt die Seite ab', 'Zahlungseingänge gleicht die Orga', '(8 Jahre nach § 147 AO)', 'Anmelde-Links', 'Dass du sie angefordert hast']) expect(neu.split(x).length - 1, x).toBe(1);
+});

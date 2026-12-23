@@ -9,6 +9,7 @@ import { ALLERGEN_NOTE, recipeLibrary, scaleNote } from './verwaltung-rezepte.js
 import { planEditor } from './verwaltung-raumplan.js';
 import { ico, mitIco } from './symbole.js';
 import { baseOf, isHex, schemePicker } from './farben.js';
+import { zoneSelect } from './zeitzone.js';
 import { joinSpan, spanError, splitSpan } from './essenszeit.js';
 import { conProblems } from './pruefregeln.js';
 import { mehr } from './verwaltung-mehr.js';
@@ -51,7 +52,7 @@ export function pinSections(k) {
 
   /* ---------- Formular „Con“: Zeitraum, Felder, Aussehen (eine Speichern-Leiste) ---------- */
   const conOf = c => ({
-    firstDay: c.firstDay, lastDay: c.lastDay, startTime: c.startTime, endTime: c.endTime === '24:00' ? '23:59' : c.endTime,
+    firstDay: c.firstDay, lastDay: c.lastDay, startTime: c.startTime, endTime: c.endTime === '24:00' ? '23:59' : c.endTime, timeZone: c.timeZone,
     tablesFrom: c.tablesFrom || '', signupOnlyDuring: c.signupOnlyDuring !== false,
     tableFields: JSON.parse(JSON.stringify(c.tableFields)),
     name: c.name, subtitle: c.subtitle || '', place: c.place || '', logoUrl: c.logoUrl || '', faviconUrl: c.faviconUrl || '', theme: c.theme || 'gruen' });
@@ -134,6 +135,8 @@ export function pinSections(k) {
           field(T('Letzter Con-Tag'), dateInput(() => d.lastDay, v => { d.lastDay = v; }, 'lastDay')),
           field(T('Ende'), timeInput(() => d.endTime, v => { d.endTime = v; }, 'endTime'))),
         sumP,
+        field(T('Zeitzone'), zoneSelect(d.timeZone, v => { d.timeZone = v; conChanged(false); }, { 'aria-label': T('Zeitzone') })),
+        help(T('Alle Uhrzeiten dieser Con gelten in dieser Zeitzone. Änderst du sie, bleiben eingetragene Uhrzeiten gleich: 14:00 Uhr bleibt 14:00 Uhr.')),
         help(T('Neue Partien müssen zwischen Beginn und Ende starten. Eine Stunde nach dem Ende zeigt die Pinnwand „Die Con ist vorbei“ und die Statistik.')),
         // Regeln der Pinnwand („Tische eröffnen ab“, „Mitspielen nur während der Con“) stehen bei der Pinnwand
         k.mods().pinnwand === false ? null : el('p', { class: 'help' }, T('Ab wann Tische eröffnet werden und ob man nur während der Con mitspielen kann, stellst du unter '),
@@ -206,8 +209,8 @@ export function pinSections(k) {
     const d = cd(), f = d.tableFields;
     const from = input({ type: 'datetime-local', value: d.tablesFrom.replace(' ', 'T'), label: T('Tische eröffnen ab'), rule: 'tablesFrom' });
     from.addEventListener('input', () => { d.tablesFrom = from.value ? from.value.replace('T', ' ').slice(0, 16) : ''; conChanged(false); });
-    return el('div', { class: 'card vw-sec' },
-      el('h3', { text: T('Wann und wer') }),
+    const start = d.tablesFrom ? tf('Eröffnen ab {*}', new Date(d.tablesFrom.replace(' ', 'T')).toLocaleString(window.CV?.locale || 'de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })) : T('Eröffnen: sofort');
+    return k.foldCard('rt-regeln', el('h3', { text: T('Wann und wer') }), start + ' · ' + (d.signupOnlyDuring ? T('Mitspielen nur während der Con') : T('Mitspielen jederzeit')), { keep: true },
       field(T('Tische eröffnen ab'), from, T('Vorher kann niemand einen Tisch eröffnen.'), T('leer = sofort')),
       sw(T('Mitspielen nur während der Con'), onOff(d.signupOnlyDuring,
         T('Mitspielen und Warteliste erst ab Beginn bis zum Ende der Con. Wer einen Tisch eröffnet, belegt den eigenen Platz schon vorher; die Orga trägt jederzeit Leute ein.'),
@@ -221,10 +224,10 @@ export function pinSections(k) {
   /** Raumpläne zeigen erst etwas mit Tisch-Feld, Räumen und Tischen. Fehlt etwas: Schalter gesperrt (aus) bzw. Hinweis (an). */
   function roomPlanSwitch(f) {
     const missing = [f.spot === true ? null : T('das Feld „Tisch“ (unter „Felder beim Tisch eröffnen“)'),
-      (board.rooms || []).length ? null : T('mindestens einen Raum (Liste „Spielräume“ unten)'),
-      f.spot === true && !(board.spots || []).length ? T('Tische (Liste „Tische“ unten)') : null].filter(Boolean);
+      (board.rooms || []).length ? null : T('mindestens einen Raum (Liste „Spielräume“)'),
+      f.spot === true && !(board.spots || []).length ? T('Tische (Liste „Tische“)') : null].filter(Boolean);
     const s = sw(T('Raumpläne (für Fortgeschrittene)'), onOff(f.roomPlan === true,
-      T('Je Raum ein Bild (Foto, Skizze oder Grundriss) mit den Tischen darauf – einzurichten unten in der Raumliste, Raum antippen. Die Raumübersicht der Pinnwand zeigt dann den Plan.'),
+      T('Je Raum ein Bild (Foto, Skizze oder Grundriss) mit den Tischen darauf – einzurichten in der Raumliste, Raum antippen. Die Raumübersicht der Pinnwand zeigt dann den Plan.'),
       T('Die Raumübersicht zeigt die Tische als Kacheln.')), () => f.roomPlan === true, v => { f.roomPlan = v; });
     if (!missing.length) return s;
     const i = s.querySelector('input');
@@ -235,11 +238,12 @@ export function pinSections(k) {
   }
   function tableFieldsCard() {
     const f = cd().tableFields;
-    return el('div', { class: 'card vw-sec' },
-        el('h3', { text: T('Felder beim Tisch eröffnen') }),
+    const rooms = k.mods().raeume !== false, on = [rooms && f.room !== false && T('Raum'), rooms && f.spot === true && T('Tisch'), f.duration !== false && T('Spieldauer'), f.description !== false && T('Hinweise'), f.level === true && T('Schwierigkeit'), f.explains === true && T('Regeln'),
+      ...['extra', 'extra2', 'extra3'].map(x => f[x] && f[x].on && f[x].label.trim())].filter(Boolean);
+    return k.foldCard('rt-felder', el('h3', { text: T('Felder beim Tisch eröffnen') }), on.join(', '), { keep: true },
         help(T('Was beim Eröffnen eines Tisches abgefragt und auf den Karten gezeigt wird. Ausgeschaltete Felder verschwinden; bestehende Tische behalten ihre Angaben.')),
-        k.mods().raeume === false ? null : sw(T('Raum'), T('Auswahl aus der Raumliste unten'), () => f.room, v => { f.room = v; }),
-        k.mods().raeume === false ? null : sw(T('Tisch'), onOff(f.spot === true, T('Auswahl aus der Tischliste unten; belegte Tische sind markiert, ein Tisch trägt zur selben Zeit nur eine Partie.'), T('Kein Tisch-Feld beim Eröffnen.')), () => f.spot === true, v => { f.spot = v; }),
+        k.mods().raeume === false ? null : sw(T('Raum'), T('Auswahl aus der Raumliste'), () => f.room, v => { f.room = v; }),
+        k.mods().raeume === false ? null : sw(T('Tisch'), onOff(f.spot === true, T('Auswahl aus der Tischliste; belegte Tische sind markiert, ein Tisch trägt zur selben Zeit nur eine Partie.'), T('Kein Tisch-Feld beim Eröffnen.')), () => f.spot === true, v => { f.spot = v; }),
         sw(T('Spieldauer'), T('Aus: alle Partien gelten als ca. 2 Stunden'), () => f.duration, v => { f.duration = v; }),
         sw(T('Hinweise zur Partie'), T('Freitext, z. B. „mit Erweiterung“ oder die Beschreibung einer Rollenspielrunde (bis 1500 Zeichen)'), () => f.description, v => { f.description = v; }),
         k.rare('level', f.level !== true, sw(T('Schwierigkeit'), T('leicht, mittel oder schwer – hilft beim Spielpartner-Finden'), () => f.level === true, v => { f.level = v; })),
@@ -249,11 +253,12 @@ export function pinSections(k) {
         // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
         [['extra', T('Z. B. „Treffpunkt“ oder „Bitte mitbringen“'), T('z. B. Treffpunkt')], ['extra2', T('Z. B. „Sprache“ oder „Regeln erklärt?“'), T('z. B. Sprache')], ['extra3', T('Z. B. „Level“ oder „Altersempfehlung“'), T('z. B. Level')]].map(([x, sub, ph], i) => {
           if (!f[x]) f[x] = { on: false, label: '', required: false };
+          if (i && !f[x].on && !(f[i === 1 ? 'extra' : 'extra2'] || {}).on) return []; // Feld 2 und 3 erst, wenn das vorige benutzt wird
           const nodes = [sw(tf('Eigenes Feld {*}', (i + 1) + (f[x].on && f[x].label.trim() ? ': ' + f[x].label.trim() : '')), sub, () => f[x].on, v => { f[x].on = v; }),
             f[x].on ? el('div', { class: 'sub' },
               field(T('Beschriftung'), k.text(() => f[x].label, v => { f[x].label = v; }, { max: 20, ph, rule: x })),
               sw(T('Pflichtfeld'), T('Ohne Angabe lässt sich kein Tisch eröffnen'), () => f[x].required, v => { f[x].required = v; })) : null];
-          return i > 0 ? k.rare(x, !f[x].on, nodes) : nodes; // Feld 2 und 3: selten gebraucht
+          return nodes;
         }).flat());
   }
   /** Liste der Räume bzw. Tische: Reihenfolge, Umbenennen, Löschen mit Umzug der Partien. */
@@ -324,8 +329,8 @@ export function pinSections(k) {
       bulk = [el('h4', { class: 'sub-h', text: T('Nummerierte Tische auf einmal') }), el('div', { class: 'actions' }, el('span', { text: T('Tisch 1 bis') }), upto, go), help(T('Legt „Tisch 1“ bis zur gewählten Nummer an; vorhandene bleiben, wie sie sind.'))];
     }
     const on = cd().tableFields[kind];
-    return el('div', { class: 'card vw-sec' },
-      el('h3', { text: P.title }),
+    const names = list.map(r => r.name), note = !list.length ? T('noch leer') : kind === 'spot' ? plural(list.length, 'Tisch', 'Tische') : names.slice(0, 4).join(', ') + (names.length > 4 ? ' …' : '');
+    return k.foldCard('rt-' + kind, el('h3', { text: P.title }), note, { keep: true, open: !list.length && kind === 'room' },
       on || kind === 'spot' ? help(T('In dieser Reihenfolge stehen sie beim Tisch-Eröffnen zur Auswahl. Antippen zum Umbenennen oder Löschen.')) : el('div', { class: 'warn', role: 'note', text: T('Das Feld „Raum“ ist unter „Felder beim Tisch eröffnen“ ausgeschaltet – die Räume bleiben gespeichert, werden aber nicht abgefragt.') }),
       kind === 'spot' && !list.length ? help(T('Ohne Liste tippen alle den Tisch frei ein.')) : null,
       el('div', { class: 'types' }, rows.length ? rows : help(kind === 'room' ? T('Noch keine Räume.') : T('Noch keine Tische.'))),
@@ -339,7 +344,7 @@ export function pinSections(k) {
       el('div', { class: 'card vw-sec' }, el('h3', { text: T('Räume und Tische') }),
         help(T('Das Modul „Räume & Tische“ ist aus: Beim Tisch eröffnen gibt es kein Raum- und kein Tisch-Feld, die Pinnwand zeigt keine Raumübersicht. Für mehrere Räume, Tischnummern, Tischaufsteller und Raumpläne unter „Module“ einschalten.')),
         k.isAdmin() ? el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#module' }, T('Module …'))) : null));
-    return el('div', { class: 'vw-sec' }, placeCard('room'), tableRulesCard(), tableFieldsCard(), cd().tableFields.spot === true ? placeCard('spot') : null);
+    return el('div', { class: 'vw-sec' }, placeCard('room'), cd().tableFields.spot === true ? placeCard('spot') : null, tableFieldsCard(), tableRulesCard());
   }
 
   /* ---------- Personen & PINs ---------- */

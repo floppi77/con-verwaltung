@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+// @ts-expect-error – Browser-Modul ohne Typen
+import { centsOf, dayOf, dayStyle, decimalSign, keysOf, matchPayments, readStatement, refsIn } from '../public/kontoauszug.js';
+// @ts-expect-error – Browser-Modul ohne Typen
+import { parseCsv } from '../public/verwaltung-tabelle.js';
+
+/* Aufbau wie bei den Banken, Inhalt erfunden. */
+const BANK: Record<string, string> = {
+  sparkasse: `"Auftragskonto";"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Beguenstigter/Zahlungspflichtiger";"Kontonummer/IBAN";"BIC (SWIFT-Code)";"Betrag";"Waehrung";"Info"
+"DE00";"10.01.27";"10.01.27";"GUTSCHR. UEBERWEISUNG";"DEMO-0042 Anna Beispiel";"Anna Beispiel";"DE11";"X";"1.042,00";"EUR";"Umsatz gebucht"
+"DE00";"11.01.27";"11.01.27";"LASTSCHRIFT";"Strom DEMO-0042";"Stadtwerke";"DE12";"X";"-42,00";"EUR";"Umsatz gebucht"
+"DE00";"12.01.27";"12.01.27";"GUTSCHR. UEBERWEISUNG";"DEMO-0043";"Ben Test";"DE13";"X";"25,00";"EUR";"Umsatz vorgemerkt"`,
+  dkb: `"Girokonto";"DE00"\n"Kontostand vom 12.01.2027:";"100,00 €"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID"
+"10.01.27";"10.01.27";"Gebucht";"Anna Beispiel";"Verein";"DEMO-0042 Anna Beispiel";"Eingang";"DE11";"1.042";""
+"11.01.27";"";"Vorgemerkt";"Ben Test";"Verein";"DEMO-0043";"Eingang";"DE13";"25,00";""
+"11.01.27";"";"Gebucht";"Verein";"Stadtwerke";"Strom";"Ausgang";"DE12";"-42,5";""`,
+  ing: `Umsatzanzeige;Datei erstellt am: 12.01.2027\n\nIBAN;DE00\nBuchung;Wertstellungsdatum;Auftraggeber/Empfänger;Buchungstext;Verwendungszweck;Saldo;Währung;Betrag;Währung
+10.01.2027;10.01.2027;Anna Beispiel;Gutschrift;DEMO-0042 Anna Beispiel;2.000,00;EUR;1.042,00;EUR
+11.01.2027;11.01.2027;Stadtwerke;Lastschrift;Strom;1.958,00;EUR;-42,00;EUR
+12.01.2027;12.01.2027;Ben Test;Gutschrift;DEMO-0043;1.958,00;EUR;25,00;USD`,
+  sollhaben: `Buchungstag;Wert;Umsatzart;Begünstigter / Auftraggeber;Verwendungszweck;IBAN;Soll;Haben;Währung
+10.1.2027;10.1.2027;Gutschrift;Anna Beispiel;DEMO-0042 Anna Beispiel;DE11;;1.042,00;EUR
+11.1.2027;11.1.2027;Lastschrift;Stadtwerke;Strom;DE12;-42,00;;EUR`,
+  n26: `"Booking Date","Value Date","Partner Name","Partner Iban",Type,"Payment Reference","Account Name","Amount (EUR)","Original Amount"
+2027-01-10,2027-01-10,"Anna Beispiel",DE11,"Credit Transfer","DEMO-0042 Anna Beispiel",Haupt,1042.00,
+2027-01-11,2027-01-11,Stadtwerke,DE12,"Direct Debit",Strom,Haupt,-42.5,`,
+};
+describe('Auszüge lesen', () => {
+  for (const [name, csv] of Object.entries(BANK)) it(name + ': nur die gebuchte Gutschrift in Euro', () => {
+    const r = readStatement(parseCsv(csv)); expect(r.entries).toEqual([{ day: '2027-01-10', cents: 104200, purpose: 'DEMO-0042 Anna Beispiel', name: 'Anna Beispiel' }]);
+    expect(r.skipped.outgoing).toBe(1); expect(r.skipped.unclear).toBe(0);
+  });
+  it('unbekannter Aufbau: klare Absage', () => { expect(readStatement(parseCsv('a;b;c\n1;2;3'))).toEqual({ error: 'columns' }); expect(readStatement([])).toEqual({ error: 'columns' }); });
+  it('Pfund und Dollar', () => {
+    const csv = 'Date,Description,Amount,Currency\n01/13/2027,DEMO-0042,25.00,USD\n01/02/2027,DEMO-0043,5.00,USD';
+    expect(readStatement(parseCsv(csv), 'USD').entries.map((e: any) => [e.day, e.cents])).toEqual([['2027-01-13', 2500], ['2027-01-02', 500]]);
+    expect(readStatement(parseCsv(csv), 'EUR')).toMatchObject({ entries: [], skipped: { foreign: 2 } });
+  });
+});
+
+describe('Beträge und Tage', () => {
+  it('jeder Betrag von 1 Cent bis 2000 Euro, deutsch und englisch geschrieben', () => {
+    for (let c = 1; c <= 200000; c++) {
+      const w = String(Math.floor(c / 100)), f = String(c % 100).padStart(2, '0'), g = w.replace(/\B(?=(\d{3})+$)/g, '.');
+      if (centsOf(g + ',' + f, ',') !== c || centsOf('+' + w + ',' + f + ' €', ',') !== c || centsOf(g.replace('.', ',') + '.' + f, '.') !== c || centsOf('-' + w + '.' + f, '.') !== -c) throw new Error('Betrag ' + c);
+    }
+  });
+  it('Vorzeichen in allen Schreibweisen, Unklares wird abgelehnt', () => {
+    for (const [t, c] of [['12,50-', -1250], ['12,50 S', -1250], ['12,50 H', 1250], ['(12,50)', -1250], ['−12,50', -1250], ['12,5', 1250], ['12', 1200], ['1.234.567,89', 123456789]] as const) expect(centsOf(t, ','), t).toBe(c);
+    for (const t of ['', 'abc', '1.23,45', '1,234', '12,345', '1.2.3', '1,2,3', '12.50', '--5', '1e3', '12,50 CHF']) expect(centsOf(t, ','), t).toBeNull();
+    expect(centsOf('1.234', '')).toBeNull(); expect(centsOf('1234', '')).toBe(123400);
+  });
+  it('Trennzeichen und Datumsform aus der ganzen Spalte; Widersprüche zählen nicht', () => {
+    expect(decimalSign(['1.042', '25,00'])).toBe(','); expect(decimalSign(['1,042.00', '25.50'])).toBe('.'); expect(decimalSign(['12,50', '12.50'])).toBe(''); expect(decimalSign(['1.042', '2.000'])).toBe('');
+    expect(dayStyle(['01/02/2027', '13/02/2027'])).toBe('dmy'); expect(dayStyle(['01/02/2027', '02/13/2027'])).toBe('mdy'); expect(dayStyle(['13/02/2027', '02/13/2027'])).toBe('');
+    expect(dayOf('31.02.2027', 'dmy')).toBe(''); expect(dayOf('29.02.28', 'dmy')).toBe('2028-02-29'); expect(dayOf('2027-01-10T09:00', 'ymd')).toBe('2027-01-10');
+  });
+});
+
+describe('Zuordnen', () => {
+  const reg = (refNo: number, open: number, o: Record<string, unknown> = {}) => ({ id: 'r' + refNo, refNo, status: 'confirmed', helper: false, open, paid: 0, paidMs: null, persons: [{ firstName: 'Anna', lastName: 'Beispiel' }], ...o });
+  const p = (first: string, last: string) => ({ persons: [{ firstName: first, lastName: last }] }), known = new Set([4, 42, 43, 420, 2027]);
+  const zeile = (purpose: string, cents: number, name = '', day = '2027-01-10') => ({ day, cents, purpose, name });
+  const lauf = async (entries: any[], regs: any[], o = {}) => matchPayments(entries, await keysOf(entries), regs, { prefix: 'DEMO', ...o }).map((x: any) => [x.kind, x.why, x.reg && x.reg.refNo]);
+  it('Nummer: übliche Schreibweisen ja, Ähnliches nein', () => {
+    for (const t of ['DEMO-0042', 'demo 0042 Anna', 'DEMO0042', 'Con: DEMO–0042.', 'SVWZ+DEMO-0042', 'DEMO-42', 'DE MO-0042', 'DEMO-00 42', 'DEMO- 0042', 'EREF 9 DEMO/0042/ANNA']) expect([...refsIn(t, 'DEMO', known)], t).toEqual([42]);
+    for (const t of ['', '0042', 'XDEMO-0042', 'DEMO-9999', 'DEMO', 'DEMOKRATIE 0042', 'DEM-0042', 'DEMO-00421']) expect([...refsIn(t, 'DEMO', known)], t).toEqual([]);
+    expect([...refsIn('DEMO-0042 und DEMO-0043', 'DEMO', known)].sort()).toEqual([42, 43]); expect([...refsIn('DEMO-0042 2027', 'DEMO', known)]).toEqual([42]);
+    expect([...refsIn('VPSCON270042', 'VPSCON27', known)]).toEqual([42]); expect([...refsIn('DEMO-0042', '', known)]).toEqual([]);
+  });
+  it('vorausgewählt wird nur Nummer + genauer Betrag + noch nichts gezahlt', async () => {
+    expect(await lauf([zeile('DEMO-0042', 2500)], [reg(42, 2500)])).toEqual([['exact', '', 42]]);
+    expect(await lauf([zeile('DEMO-0042', 2499)], [reg(42, 2500)])).toEqual([['check', 'less', 42]]);
+    expect(await lauf([zeile('DEMO-0042', 2501)], [reg(42, 2500)])).toEqual([['check', 'more', 42]]);
+    expect(await lauf([zeile('DEMO-0042', 2500)], [reg(42, 2500, { paid: 2500, paidMs: 1 })])).toEqual([['check', 'partial', 42]]); // könnte die schon von Hand erfasste erste Hälfte sein
+    expect(await lauf([zeile('DEMO-0042', 2500), zeile('DEMO-0042', 2500)], [reg(42, 2500)])).toEqual([['check', 'twice', 42], ['check', 'twice', 42]]);
+    expect(await lauf([zeile('DEMO-0042 DEMO-0043', 5000)], [reg(42, 2500), reg(43, 2500)])).toEqual([['manual', 'several', null]]);
+  });
+  it('nicht buchbar: Helfer, ohne Zusage, schon bezahlt, schon verbucht', async () => {
+    expect(await lauf([zeile('DEMO-0042', 2500)], [reg(42, 0, { helper: true })])).toEqual([['manual', 'helper', 42]]);
+    for (const status of ['pending', 'waitlist', 'cancelled', 'ghost']) expect(await lauf([zeile('DEMO-0042', 2500)], [reg(42, 2500, { status })])).toEqual([['manual', 'status', 42]]);
+    expect(await lauf([zeile('DEMO-0042', 2500)], [reg(42, 0, { paid: 2500, paidMs: 1 })])).toEqual([['done', 'paid', 42]]);
+    const z = [zeile('DEMO-0042', 2500)]; expect(await lauf(z, [reg(42, 2500)], { booked: await keysOf(z) })).toEqual([['done', 'booked', null]]);
+  });
+  it('ohne Nummer nur ein Vorschlag: ganzer Name und genauer Betrag, und nur wenn es genau eine Anmeldung ist', async () => {
+    const regs = [reg(42, 2500, p('Jörg', 'Müller')), reg(43, 2500, p('Jörg', 'Müllermann')), reg(44, 5000, p('Zoë', 'von Berg'))];
+    expect(await lauf([zeile('Beitrag Con', 2500, 'JOERG MUELLER')], regs)).toEqual([['name', 'name', 42]]);
+    expect(await lauf([zeile('Beitrag', 5000, 'von Berg, Zoe')], regs)).toEqual([['name', 'name', 44]]);
+    expect(await lauf([zeile('Beitrag', 2000, 'Jörg Müller')], regs)).toEqual([['manual', 'amount', 42]]);
+    expect(await lauf([zeile('Beitrag', 2500, 'Müller')], regs)).toEqual([['none', '', null]]);
+    expect(await lauf([zeile('Beitrag', 2500, 'Jörg Müller')], [...regs, reg(45, 2500, p('Jörg', 'Müller'))])).toEqual([['manual', 'several', null]]);
+  });
+  it('Prüfsumme: gleich bei erneutem Einlesen, verschieden bei zwei gleichen Zeilen', async () => {
+    const z = [zeile('DEMO-0042', 2500, 'Anna'), zeile('DEMO-0042', 2500, 'Anna'), zeile('DEMO-0042', 2500, 'Anna', '2027-01-11')], a = await keysOf(z), b = await keysOf([zeile('demo-0042 ', 2500, 'ANNA'), ...z.slice(1)]);
+    expect(new Set(a).size).toBe(3); expect(b).toEqual(a); expect(a[0]).toMatch(/^[0-9a-f]{64}$/);
+  });
+});

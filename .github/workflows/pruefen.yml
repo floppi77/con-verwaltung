@@ -1,4 +1,5 @@
-# „Prüfen“: bei jedem Push auf main und jedem Pull Request – TypeScript, Syntax der Browser-Skripte, alle Tests.
+# „Prüfen“: bei jedem Push auf main und jedem Pull Request – TypeScript, Syntax der Browser-Skripte, alle Tests,
+# dazu jede Seite und die wichtigsten Abläufe in Chrome und in WebKit (Technik hinter Safari), auch in iPhone-Größe.
 # Läuft nur im Original-Projekt (in Kopien vom Deploy-Knopf nicht, dort braucht es das nicht).
 name: Prüfen
 on:
@@ -30,3 +31,35 @@ jobs:
         run: npm run check:js
       - name: Tests
         run: npm test
+  browser:
+    if: github.repository == 'floppi77/con-verwaltung'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Chrome, engine: chromium, projects: --project=chrome-pc }
+          - { name: Safari-Technik PC, engine: webkit, projects: --project=safari-pc }
+          - { name: Safari-Technik iPhone, engine: webkit, projects: --project=safari-iphone --project=safari-iphone-quer }
+    name: Browser (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Abhängigkeiten installieren
+        run: npm ci
+      - name: Browser laden
+        run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Seiten und Abläufe prüfen
+        run: npm run test:browser -- ${{ matrix.projects }}
+      - name: Bilder der Fehlschläge aufheben
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bilder-${{ strategy.job-index }}
+          path: .wrangler/browsertests-ergebnis
+          include-hidden-files: true
+          retention-days: 7

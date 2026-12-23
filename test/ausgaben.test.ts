@@ -46,7 +46,7 @@ it('Private Con: Ausgaben ohne Anmeldung, Belege, Storno, Zugriff und Löschsper
   const report=async()=>(await call(archive,{conId},T)).data;
   const zip = await report();
   expect(zip.sum).toMatchObject({cashBalance:-1599,spent:1599,outstanding:0,byCategory:{helpers:1599}});
-  expect(zip.expensesCsv).toContain("'=1+1;15,99;EUR;Bezahlt");
+  expect(zip.expensesCsv).toContain("'=1+1;15,99;;EUR;Bezahlt");
   expect(zip.receipts[0]).toMatchObject({id,path:`Belege/${id}.pdf`,hash:expect.stringMatching(/^[0-9a-f]{64}$/)});
   const pdf=atob(zip.pdf);
   expect(pdf.includes('/Count 2 ')).toBe(true);

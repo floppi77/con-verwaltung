@@ -1,9 +1,11 @@
+import { backupTick } from './sicherung';
 import { withCurrency } from './currency';
 import { regularRun, turboStatus } from './turbo';
 import type { Env } from './env';
 import { handleApi } from './api';
 import { calendarFeed } from './module/pinnwand/programm';
-import { errorResponse } from './http';
+import { ApiError, errorResponse } from './http';
+import { cleanPath, heartbeat, report, taskFailed } from './stoerungen';
 import { langOf, t, type Lang } from './i18n/i18n';
 import { processInvites, processReminders } from './module/einladungen/invites';
 import { scheduledModules } from './modules';
@@ -76,7 +78,10 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     if (url.pathname === '/impressum' || url.pathname === '/impressum/') return impressumPage(await impressumOf(env), await langOf(req, env), await contactFormOn(env));
     if (url.pathname.startsWith('/api/')) {
       try { return await withCurrency(env, () => handleApi(req, { ...env, CTX: ctx, ORIGIN: url.origin })); }
-      catch (e) { return errorResponse(e, await langOf(req, env)); }
+      catch (e) {
+        if (!(e instanceof ApiError)) ctx.waitUntil(report(env, 'server', req.method + ' ' + cleanPath(url.pathname), e));
+        return errorResponse(e, await langOf(req, env));
+      }
     }
     // Pinnwand einer Con: /c/<kürzel> liefert immer dieselbe Seite (con.html); sie liest das Kürzel aus der Adresse.
     // Kalender-Abo einer Person (geheimer Schlüssel in der Adresse)
@@ -138,27 +143,29 @@ export default {
   async scheduled(ev: ScheduledController, env: Env, ctx: ExecutionContext) {
     const regular = regularRun(ev.scheduledTime);
     if (!regular) {
+      ctx.waitUntil(backupTick(env, ev.scheduledTime).catch(e => taskFailed(env, 'Sicherung', e))); // eigener Lauf, einmal am Tag
       const { unlimited, until } = await turboStatus(env);
       if (!unlimited && !until) return;
     }
     ctx.waitUntil(withCurrency(env, async () => {
       // Ergebnisse auch ins Protokoll (als „System“) – nur wenn etwas passiert ist
       const sys = (area: string, what: string, r: { sent: number; failed: number }) => (r.sent || r.failed) ? logSystem(env, area, what + ': ' + r.sent + ' verschickt' + (r.failed ? ', ' + r.failed + ' fehlgeschlagen' : '')) : undefined;
-      try { const r = await processMailings(env); if (r.sent || r.failed) console.log('Rundmail', JSON.stringify(r)); await sys('Rundmail', 'Rundmail (zeitgesteuert)', r); } catch (e) { console.error('Rundmail', e); }
-      try { const r = await processInvites(env); if (r.sent || r.failed) console.log('Einladungen', JSON.stringify(r)); await sys('Einladungen', 'Einladungen (zeitgesteuert)', r); } catch (e) { console.error('Einladungen', e); }
-      try { const r = await processReminders(env); if (r.sent || r.failed) console.log('Erinnerungen', JSON.stringify(r)); } catch (e) { console.error('Erinnerungen', e); } // je Con im Protokoll (invites.ts)
-      try { const r = await processAccess(env); if (r.sent || r.failed) console.log('Zugang', JSON.stringify(r)); await sys('Anmeldung', 'Pinnwand-Zugänge (zeitgesteuert)', r); } catch (e) { console.error('Zugang', e); }
+      try { const r = await processMailings(env); if (r.sent || r.failed) console.log('Rundmail', JSON.stringify(r)); await sys('Rundmail', 'Rundmail (zeitgesteuert)', r); } catch (e) { await taskFailed(env, 'Rundmail', e); }
+      try { const r = await processInvites(env); if (r.sent || r.failed) console.log('Einladungen', JSON.stringify(r)); await sys('Einladungen', 'Einladungen (zeitgesteuert)', r); } catch (e) { await taskFailed(env, 'Einladungen', e); }
+      try { const r = await processReminders(env); if (r.sent || r.failed) console.log('Erinnerungen', JSON.stringify(r)); } catch (e) { await taskFailed(env, 'Erinnerungen', e); } // je Con im Protokoll (invites.ts)
+      try { const r = await processAccess(env); if (r.sent || r.failed) console.log('Zugang', JSON.stringify(r)); await sys('Anmeldung', 'Pinnwand-Zugänge (zeitgesteuert)', r); } catch (e) { await taskFailed(env, 'Zugang', e); }
       if (!regular) return;
-      try { const n = await autoArchive(env); if (n) { console.log('Archiviert', n); await logSystem(env, 'Cons', n + (n === 1 ? ' Con' : ' Cons') + ' automatisch archiviert (eine Woche nach dem Ende)'); } } catch (e) { console.error('Archiv', e); }
-      try { const gone = await autoDeleteArchived(env); if (gone.length) { console.log('Archiv gelöscht', gone.join(', ')); await logSystem(env, 'Cons', 'Archivierte Cons automatisch gelöscht: ' + gone.join(', ')); } } catch (e) { console.error('Archiv löschen', e); }
-      try { const done = await autoPurge(env); if (done.length) console.log('Automatisch gelöscht', done.join('; ')); } catch (e) { console.error('Automatisch löschen', e); } // je Con im Protokoll (purge.ts)
-      try { const r = await retentionSweep(env); if (r.invoices || r.payments) { console.log('Aufbewahrungsfrist', JSON.stringify(r)); await logSystem(env, 'Rechnungen', 'Aufbewahrungsfrist abgelaufen, automatisch gelöscht: ' + r.invoices + (r.invoices === 1 ? ' Rechnung, ' : ' Rechnungen, ') + r.payments + (r.payments === 1 ? ' Zahlungsunterlage' : ' Zahlungsunterlagen')); } } catch (e) { console.error('Aufbewahrungsfrist', e); }
-      try { await processAccountPurge(env); } catch (e) { console.error('Konten löschen', e); } // nach X Jahren ohne Nutzung (Einstellung)
+      try { await heartbeat(env); } catch (e) { console.error('Lebenszeichen', e); }
+      try { const n = await autoArchive(env); if (n) { console.log('Archiviert', n); await logSystem(env, 'Cons', n + (n === 1 ? ' Con' : ' Cons') + ' automatisch archiviert (eine Woche nach dem Ende)'); } } catch (e) { await taskFailed(env, 'Archiv', e); }
+      try { const gone = await autoDeleteArchived(env); if (gone.length) { console.log('Archiv gelöscht', gone.join(', ')); await logSystem(env, 'Cons', 'Archivierte Cons automatisch gelöscht: ' + gone.join(', ')); } } catch (e) { await taskFailed(env, 'Archiv löschen', e); }
+      try { const done = await autoPurge(env); if (done.length) console.log('Automatisch gelöscht', done.join('; ')); } catch (e) { await taskFailed(env, 'Automatisch löschen', e); } // je Con im Protokoll (purge.ts)
+      try { const r = await retentionSweep(env); if (r.invoices || r.payments) { console.log('Aufbewahrungsfrist', JSON.stringify(r)); await logSystem(env, 'Rechnungen', 'Aufbewahrungsfrist abgelaufen, automatisch gelöscht: ' + r.invoices + (r.invoices === 1 ? ' Rechnung, ' : ' Rechnungen, ') + r.payments + (r.payments === 1 ? ' Zahlungsunterlage' : ' Zahlungsunterlagen')); } } catch (e) { await taskFailed(env, 'Aufbewahrungsfrist', e); }
+      try { await processAccountPurge(env); } catch (e) { await taskFailed(env, 'Konten löschen', e); } // nach X Jahren ohne Nutzung (Einstellung)
       await scheduledModules(env); // z. B. Protokoll: alte Einträge löschen
-      try { await pruneSeeks(env); } catch (e) { console.error('Spielpartner (abgelaufen)', e); }
-      try { await kickAllReminders(env); } catch (e) { console.error('Erinnerungen (Push)', e); } // Sicherheitsnetz: Wecker der Live-Objekte
+      try { await pruneSeeks(env); } catch (e) { await taskFailed(env, 'Spielpartner (abgelaufen)', e); }
+      try { await kickAllReminders(env); } catch (e) { await taskFailed(env, 'Erinnerungen (Push)', e); } // Sicherheitsnetz: Wecker der Live-Objekte
       // Datensparsamkeit: Sperr-Einträge (enthalten IP-Adressen) und alte Tageszähler nach 24 Stunden löschen
-      try { await env.DB.prepare('DELETE FROM lockouts WHERE locked_until < ?1 AND last_ms < ?1').bind(Date.now() - 864e5).run(); } catch (e) { console.error('Aufräumen', e); }
+      try { await env.DB.prepare('DELETE FROM lockouts WHERE locked_until < ?1 AND last_ms < ?1').bind(Date.now() - 864e5).run(); } catch (e) { await taskFailed(env, 'Aufräumen', e); }
     }));
   },
 } satisfies ExportedHandler<Env>;

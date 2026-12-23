@@ -3,6 +3,7 @@
 <head>
   <base target="_top">
   <meta charset="UTF-8">
+  <script src="/stoerung.js"></script>
   <script src="/api/sprache.js"></script>
   <script src="/i18n.js"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -103,6 +104,7 @@
     @keyframes spin{to{transform:rotate(360deg)}}
 
     /* ---------- Sticky bar ---------- */
+    .kopf{display:contents} /* Handy quer: Kopfzeile und nächste Partie nebeneinander */
     .bar{position:sticky;top:var(--leiste-top,0px);z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid transparent;transition:border-color .2s}
     .bar.stuck{border-bottom-color:var(--border)}
     .bar-inner{padding:10px 16px 12px;display:grid;gap:10px}
@@ -111,7 +113,7 @@
     .day small{font-size:11.5px;font-weight:500;color:var(--faint)}
     .day[aria-selected=true]{background:var(--brand);color:var(--on-brand);box-shadow:0 2px 10px color-mix(in srgb,var(--brand) 45%,transparent)}
     .day[aria-selected=true] small{color:var(--on-brand);font-weight:650}
-    .day .short{display:none}
+    .day .short,.nu .short,.dauer .short,.lunch-act .short{display:none}.hd-back,.hd-quick{display:none}
     .filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .f-row{display:flex;gap:8px;align-items:center}
     .search{flex:1 1 220px;position:relative;min-width:0}
@@ -780,25 +782,37 @@
     @media (max-width:760px), (max-width:960px) and (max-height:540px) and (pointer:coarse){
       :root{--r:16px;--r-sm:11px}
       .wrap{max-width:620px;padding-left:14px;padding-right:14px}
-      header.top{padding:8px 0 12px;gap:11px;align-items:center}
+      header.top{padding:7px 0 8px;gap:9px;align-items:center}
       .eb-app{display:none}
       .eyebrow .back-home{min-height:36px}
-      .logo{width:49px;height:49px;padding:2px}
+      .logo{width:38px;height:38px;padding:2px}
       .eyebrow{font-size:10px;letter-spacing:.09em}
-      h1{font-size:clamp(22px,6vw,28px);margin:1px 0 3px}
-      .tagline{font-size:12.5px;line-height:1.35;max-width:calc(100vw - 88px)}
+      h1{font-size:clamp(18px,5.2vw,22px);line-height:1.12;margin:0}#con-name{hyphens:manual}
+      .tagline{font-size:12.5px;line-height:1.3;width:auto;max-width:none;margin-top:2px}
+      .next-up{gap:7px;margin:0 0 8px}
       .top-actions{display:none}
 
       .bar{top:0;border-bottom:1px solid var(--border);box-shadow:0 5px 20px rgb(10 30 15/.05)}
-      .bar-inner{padding:9px 14px 10px;gap:9px}
+      .bar-inner{padding:7px 14px 8px;gap:8px;grid-template-columns:minmax(0,1fr)}
       .days{border-radius:13px;padding:3px;gap:2px}
-      .day{min-width:0;min-height:52px;padding:5px 1px;font-size:15px;font-weight:750}
-      .day small{font-size:10.5px;white-space:nowrap}
-      .day .long{display:none}
-      .day .short{display:inline}
-      /* Suche in voller Breite, darunter die Filter in einer wischbaren Zeile (läuft bis an den Bildschirmrand) */
-      .filters{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-      .search input{height:46px;min-height:46px;font-size:16px;border-radius:11px}
+      /* Kurze Fassungen: am Handy zählt jede Zeile, bis die erste Runde kommt */
+      .day .long,.nu .long,.dauer .long,.lunch-act .long{display:none}
+      .day .short,.nu .short,.dauer .short,.lunch-act .short{display:inline}
+      .day{min-width:0;min-height:42px;padding:3px 1px;font-size:15px;font-weight:750;flex-direction:row;gap:5px;line-height:1}
+      .day small{font-size:12px;white-space:nowrap}
+      .hd-back{display:grid;place-items:center;width:30px;height:44px;margin:0 -9px 0 -9px;color:var(--muted)}.hd-back .i{width:18px;height:18px;transform:rotate(90deg)}html[data-leiste=admin] .hd-back{display:none}
+      .eyebrow{display:none}
+      .hd-on .tagline{display:none}
+      .hd-quick{display:flex;gap:6px;flex:none}.hd-quick:empty{display:none}.hd-quick .nu-more.news{flex:none;max-width:none}.hd-quick .nu-more.news .pv{display:none}.hd-quick .nu-more{position:relative}
+      .hd-quick .who .dot{position:absolute;top:1px;right:1px;width:11px;height:11px;border:2px solid var(--bg);background:var(--danger);box-sizing:content-box}
+      #lang-slot [data-lang-switch]{display:flex;gap:8px}#lang-slot :is(.lang-btn,.theme-btn){margin:0;min-height:44px;min-width:52px;position:static}
+      /* Suche als runder Knopf vor den Filtern; angetippt oder mit Text nimmt sie die ganze Zeile. Die Filter laufen bis an den Bildschirmrand. */
+      .filters{display:flex;flex-wrap:nowrap;gap:6px}
+      .search{flex:0 0 44px;transition:flex-basis .15s}
+      .search input{height:44px;min-height:44px;font-size:16px;border-radius:22px;padding:0 0 0 44px;cursor:pointer}.search .i{left:13px}
+      .search input::placeholder{color:transparent}
+      .search:is(:focus-within,.has-q){flex:1 1 100%}.search:is(:focus-within,.has-q)~.f-row{display:none}
+      .search:is(:focus-within,.has-q) input{border-radius:11px;padding:0 44px 0 38px;cursor:text}.search:is(:focus-within,.has-q) input::placeholder{color:var(--faint)}
       .search .clear{height:42px;width:42px}
       /* Kurz-Knöpfe: bis zwei mit Text, bei mehr nur Symbol und Zahl – es läuft nichts über den Rand hinaus */
       .nu-quick{gap:7px}.nu-more{min-height:44px;max-width:100%}.nu-more>.lbl{overflow:hidden;text-overflow:ellipsis}
@@ -806,20 +820,24 @@
       .eng .nu-more>.lbl{display:none}.eng .nu-more .n{display:inline}.eng .nu-more{min-width:42px;justify-content:center;padding:0 10px}.eng .nu-more .i{width:18px;height:18px;flex:none}
       .eng .nu-more.who{padding:0 5px}.eng .nu-more.who .ava{width:32px;height:32px}.eng .nu-more.who .n{padding-right:6px}
       .eng{gap:6px}.eng .nu-more.who{padding:0 4px}.eng .nu-more.news{flex:1 1 78px;justify-content:flex-start}
-      .f-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -14px;padding:2px 14px;scroll-padding:0 14px}
+      .f-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;flex:1;min-width:0;margin:0 -14px 0 0;padding:0 14px 0 0;scroll-padding:0 14px}
       .f-row::-webkit-scrollbar{display:none}
       .filters .chip{flex:1 0 auto;justify-content:center;min-height:44px;padding:0 9px;font-size:13px;gap:5px;white-space:nowrap}
-      .dauer{padding:4px 10px 4px 4px;gap:6px}.dauer-m{padding:8px 4px 8px 10px}.dauer .btn{padding:0 11px}
+      .dauer-g{gap:7px;margin:0 0 9px}.dauer{padding:3px 8px 3px 2px;gap:4px}.dauer-m{padding:6px 2px 6px 10px;gap:0 6px}.dauer-n{font-size:15px}.dauer .btn{padding:0 11px}.dauer-t .badge{font-size:11px;padding:2px 7px}
       @media (max-width:480px){.filters .chip .i{display:none}.dauer .btn .i{display:none}.dauer>.btn{min-width:98px}}
+      /* Zähler und „Aktualisiert“ stehen unter der Liste, außer es gibt etwas zu sagen (Suche, Filter, Archiv, keine Verbindung) */
+      main.wrap{display:flex;flex-direction:column}main.wrap>*{min-width:0}main .summary.low:not(:has(.err,.stale)){order:1}main .footer-note{order:2}
+      .flow{margin-top:8px}
       .summary{margin:8px 0 2px;font-size:13px;gap:6px}
       .updated{font-size:11.5px}
       .group-h{margin:4px 2px 8px}
       .group-h .t{font-size:17px}
       .group-h .rel{font-size:12px}
       .cards{display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
-      .card.lunch:not(.open){flex-wrap:nowrap;padding:9px 12px;gap:10px;margin-top:4px}.card.lunch:not(.open):has(.actions){flex-wrap:wrap}
+      .card.lunch:not(.open) .lunch-ic{display:none}
+      .card.lunch:not(.open){flex-wrap:nowrap;padding:7px 8px 7px 12px;gap:10px;margin-top:8px}.card.lunch:not(.open):has(.actions){flex-wrap:wrap}
       .lunch:not(.open) .lunch-t{flex-basis:0}.lunch-t .game{font-size:15.5px}.lunch:not(.open) .lunch-t>.lunch-q{display:none}
-      .lunch-act{flex-flow:column;align-items:stretch;gap:4px;max-width:46%}.lunch-act .btn{min-height:44px;padding:0 13px;font-size:14px}.lunch-act .btn-ghost{min-height:36px}.lunch .actions{flex:1 1 100%}
+      .lunch-act{flex-flow:row nowrap;align-items:center;gap:6px;max-width:58%}.lunch-act .btn{min-height:42px;padding:0 11px;font-size:14px}.lunch-act .btn .i{display:none}.lunch-act .lunch-bis{font-size:12.5px;white-space:normal}.lunch .meal-list small{font-size:12px}.lunch .actions{flex:1 1 100%}
       .card{padding:13px;gap:9px;border-radius:16px;box-shadow:0 2px 11px rgb(15 30 20/.045)}
       .card-top{gap:5px}
       .badge{font-size:11.5px;padding:4px 8px}
@@ -852,7 +870,7 @@
       #f-mine{display:none} /* „Meine“ steht am Handy unten in der Leiste */
       .mobile-dock{position:fixed;inset:auto 0 0;z-index:25;display:grid;grid-template-columns:60px 60px 60px 60px minmax(0,1fr);gap:8px;align-items:center;padding:9px 14px calc(9px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -8px 30px rgb(0 0 0/.08)}
       .mobile-dock .btn{min-width:0;min-height:51px;border-radius:13px;font-size:14px;white-space:nowrap;padding:0 10px}
-      .mobile-dock .fab{position:static;display:inline-flex;width:100%;box-shadow:none;min-height:51px;font-size:15px;font-weight:750}
+      .mobile-dock .fab{position:static;display:inline-flex;gap:5px;padding:0 5px;width:100%;box-shadow:none;min-height:51px;font-size:15px;font-weight:750}
       .mobile-dock #mobile-mine[aria-pressed=true]{background:var(--brand);color:var(--on-brand);border-color:var(--brand)}
       .mobile-dock .dock-side{flex-direction:column;gap:2px;font-size:11.5px;font-weight:700;padding:0 2px;line-height:1.1}
       .mobile-dock .dock-side .i{width:20px;height:20px}
@@ -892,8 +910,10 @@
       dialog.full{width:100%;height:calc(100dvh - 10px)}
       .share{top:5px;right:5px;width:44px;height:44px}
       .card-top{padding-right:40px;min-height:28px}
-      .nu-main{padding:10px 12px;gap:11px}
-      .nu-t{font-size:16px}
+      /* Nächste Partie in einer Zeile: Name (wird notfalls gekürzt), dann Uhrzeit und Ort */
+      .nu-line{display:flex;gap:6px;align-items:stretch}.nu-line .nu{flex:1;min-width:0}.nu-line .nu-more{min-height:0;border-radius:14px}
+      .nu{border-radius:14px}.nu-main{padding:0 12px 0 8px;gap:9px;min-height:44px}.nu-ic{width:28px;height:28px;border-radius:9px}.nu-ic .i{width:16px;height:16px}.nu-cal,.nu-go,.nu-k{display:none}
+      .nu-txt{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.nu-t{font-size:15px;flex:0 1 auto;min-width:0;max-width:72%;overflow:hidden;text-overflow:ellipsis}.nu-s{flex:0 9 auto;min-width:42px;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}
       .nu-more{min-height:42px;max-width:72vw}.nu-more.news{max-width:62vw}
       body.over .mobile-dock{grid-template-columns:1fr 1fr}
       .st-controls{padding:2px 16px 10px}
@@ -904,6 +924,7 @@
       .rk-more{padding-left:12px}
       .hbar{grid-template-columns:minmax(60px,36%) minmax(0,1fr) 28px}
     }
+    @media (max-width:374px){.mobile-dock{grid-template-columns:repeat(4,54px) minmax(0,1fr);gap:6px}h1{font-size:17px}.hd-quick{gap:4px}.hd-quick .nu-more{padding:0 8px}.hd-quick .nu-more.who{padding:0 3px}}
     @media (max-width:359px){
       .wrap{padding-left:11px;padding-right:11px}
       .bar-inner{padding-left:11px;padding-right:11px}
@@ -920,7 +941,26 @@
       dialog{max-height:100dvh;width:min(640px,100%);margin:auto;border-radius:16px}
       .dlg-h{padding-top:9px;padding-bottom:6px}
       .dlg-f{padding-top:6px;padding-bottom:6px}
-      .mobile-dock{padding-bottom:6px;padding-top:6px}
+    }
+    /* Handy quer: In der Höhe ist kaum Platz, in der Breite viel. Kopf in einer Zeile, Tage und Filter in einer Zeile (weg beim Herunterscrollen),
+       der Schnellzugriff als schmale Spalte am rechten Rand statt als Leiste unten. */
+    @media (max-height:540px) and (orientation:landscape) and (max-width:960px) and (pointer:coarse){
+      .wrap{max-width:none;padding-left:max(14px,env(safe-area-inset-left));padding-right:calc(80px + env(safe-area-inset-right))}
+      .kopf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}.kopf>.wrap{width:100%}.kopf>.wrap:first-child{padding-right:10px}.kopf>.wrap:last-child{padding-left:0}
+      .kopf:has(#next-up[hidden]){grid-template-columns:minmax(0,1fr)}.kopf:has(#next-up[hidden])>.wrap:first-child{padding-right:calc(80px + env(safe-area-inset-right))}
+      header.top{padding:4px 0}.logo{width:32px;height:32px}h1{font-size:18px}.tagline{display:none}html[data-leiste=admin] .brand-txt h1{min-height:0}
+      .brand-txt{flex:1 1 auto;min-width:0}.next-up{margin:4px 0}.nu-quick{flex-wrap:nowrap}.nu-quick .nu-more{min-width:0;flex:0 1 auto}.nu-quick .nu-more.news{flex:none}.nu-quick .nu-more.news :is(.pv,.lbl){display:none}.nu-quick .nu-more.news .n{display:inline}
+      .bar{transition:transform .2s}body.bar-min .bar{transform:translateY(calc(-100% - var(--leiste-top,0px)))}
+      .bar-inner{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;padding-top:4px;padding-bottom:4px;gap:10px}
+      .days{padding:2px}.day{min-height:38px;font-size:14px}.day small{font-size:11.5px}
+      .search{flex-basis:42px}.search input{height:42px;min-height:42px}.filters .chip{min-height:42px;padding:0 11px}.filters .chip .i{display:none}.f-row{margin-right:0;padding-right:0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
+      .cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+      .mobile-dock,body.over .mobile-dock{display:flex;flex-direction:column;inset:var(--leiste-top,0px) 0 0 auto;width:calc(68px + env(safe-area-inset-right));gap:5px;padding:6px calc(5px + env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) 5px;border-top:0;border-left:1px solid var(--border);box-shadow:-6px 0 22px rgb(0 0 0/.06)}
+      .mobile-dock .btn,.mobile-dock .fab{flex:1 1 0;min-height:0;width:100%;padding:0 2px;border-radius:11px}
+      .mobile-dock .fab{order:-1;flex-direction:column;gap:1px;font-size:12px}.mobile-dock .fab-l{display:none}.mobile-dock .fab-s{display:inline}
+      .mobile-dock .dock-side{font-size:11px}
+      .toasts{bottom:calc(12px + env(safe-area-inset-bottom))}
+      .footer-note{margin-top:16px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
     }
     @keyframes up{from{transform:translateY(40px);opacity:.4}}
     @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -939,7 +979,9 @@
   /* Geschlossene Pinnwand: bis zur Bestätigung durch den Server nichts zeigen (der Server setzt body.pending) */
   body.pending #bar, body.pending .mobile-dock, body.pending .top-actions, body.pending main, body.pending #next-up { visibility: hidden !important; }
   body.pending::after { content: 'Zugang wird geprüft …'; position: fixed; left: 0; right: 0; top: 45vh; text-align: center; color: var(--muted); font-size: 15px; }
-</style>
+    /* Handy: Felder mit weniger als 16 px Schrift lassen Safari beim Antippen in die Seite hineinzoomen */
+    @media (pointer:coarse){:where(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){font-size:16px!important}}
+  </style>
 </head>
 <body>
 <script src="/leiste.js"></script>
@@ -977,14 +1019,17 @@
   <symbol id="i-leave" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></symbol>
 </svg>
 
+<div class="kopf">
 <div class="wrap">
   <header class="top">
+    <a class="hd-back" href="/" aria-label="Zur Übersicht aller Cons" title="Zur Übersicht aller Cons"><svg class="i"><use href="#i-chev"/></svg></a>
     <img class="logo" id="con-logo" alt="" src="/icon.svg">
     <div class="brand-txt">
       <div class="eyebrow"><a class="back-home" href="/" title="Zur Übersicht aller Cons">‹ Alle Cons</a><span class="eb-app"> · <span>Spieltisch-Pinnwand</span></span></div>
       <h1 id="con-name" translate="no">Spieltisch-Pinnwand</h1>
       <p class="tagline" id="con-tagline" translate="no"></p>
     </div>
+    <div class="hd-quick eng" id="hd-quick"></div>
     <div class="top-actions">
       <button class="btn btn-ghost has-dot" id="open-infos"><svg class="i"><use href="#i-info"/></svg>Infos<span class="dot" hidden></span></button>
       <button class="btn btn-ghost has-dot" id="open-games"><svg class="i"><use href="#i-box"/></svg>Spiele &amp; Flohmarkt<span class="dot" hidden></span></button>
@@ -996,6 +1041,7 @@
 </div>
 
 <div class="wrap"><div class="next-up" id="next-up" hidden aria-live="polite"></div></div>
+</div>
 
 <div class="bar" id="bar">
   <div class="wrap bar-inner">
@@ -1162,12 +1208,13 @@
   <div class="dlg-b">
     <div class="err" id="rec-error" translate="no" role="alert"></div>
     <section class="dlg-sec" id="acct-login">
-      <h3>Mit Benutzername anmelden</h3>
-      <p class="help" style="margin:0">Benutzername und Link zum Passwort-Festlegen kommen per Mail, sobald deine Anmeldung bestätigt und bezahlt ist. Das Handy bleibt angemeldet – auch für künftige Cons.</p>
-      <div class="acct-row"><input class="acct-in" type="text" id="acct-user" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Benutzername" aria-label="Benutzername"><input class="acct-in" type="password" id="acct-pw" maxlength="200" autocomplete="current-password" placeholder="Passwort" aria-label="Passwort" enterkeyhint="go"></div>
+      <h3>Anmelden</h3>
+      <p class="help" style="margin:0">Öffne den Link aus deiner Zugangs-Mail, dann bist du angemeldet. Die Mail kommt, sobald deine Anmeldung bestätigt und bezahlt ist. Mit Passwort geht es auch hier:</p>
+      <div class="acct-row"><input class="acct-in" type="text" id="acct-user" maxlength="300" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Benutzername oder E-Mail" aria-label="Benutzername oder E-Mail-Adresse"><input class="acct-in" type="password" id="acct-pw" maxlength="200" autocomplete="current-password" placeholder="Passwort" aria-label="Passwort" enterkeyhint="go"></div>
       <input class="acct-in" type="text" id="acct-code" maxlength="30" autocomplete="one-time-code" placeholder="Code aus der Authenticator-App" aria-label="Code aus der Authenticator-App" hidden>
       <button type="button" class="btn btn-primary" id="acct-go">Anmelden</button>
-      <button type="button" class="more" id="acct-forgot" style="margin-top:6px">Passwort vergessen?</button>
+      <button type="button" class="btn btn-soft" id="acct-forgot">Anmelde-Link per Mail schicken</button>
+      <p class="help" id="acct-app" style="margin:0" hidden>In der App auf dem Startbildschirm: Link in der Mail gedrückt halten, kopieren und oben statt des Benutzernamens einfügen.</p>
     </section>
     <section class="dlg-sec" id="acct-sec" hidden><h3>Dein Konto</h3><div id="acct-body" style="display:grid;gap:8px"></div></section>
     <section class="dlg-sec" id="pin-recover">
@@ -1179,6 +1226,7 @@
     </section>
     <section class="dlg-sec" id="pin-mine" hidden><h3>Deine PIN</h3><div id="pin-list" style="display:grid;gap:8px"></div></section>
     <section class="dlg-sec" id="push-sec" hidden><h3>Benachrichtigungen</h3><p class="help" id="push-state" style="margin:0"></p><div id="push-actions" style="display:flex;gap:8px;flex-wrap:wrap"></div></section>
+    <section class="dlg-sec" id="lang-sec" hidden><h3>Sprache und Darstellung</h3><div id="lang-slot"></div></section>
     <section class="dlg-sec" id="pin-orga" hidden>
       <h3>Orga: Benutzer verwalten</h3>
       <button type="button" class="btn btn-soft" id="orga-pin-go">Verwaltung › Pinnwand › Personen &amp; PINs</button>

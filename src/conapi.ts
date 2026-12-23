@@ -1,7 +1,8 @@
+import { trashErase, trashList, trashRestore } from './papierkorb';
 import type { Env } from './env';
 import { TURBO_SQL, turboLeft } from './turbo';
 import { withModules } from './modules';
-import { CLOSED_VIEW_MSG, authViewer, boardClosed, needMessages, viewerOk } from './con';
+import { CLOSED_VIEW_MSG, authViewer, boardClosed, needMessages, viewerOk, requireOrga } from './con';
 import { loadRegSettings } from './module/anmeldung/registration';
 import { inviteOnly, stateOf, windowOf } from './module/anmeldung/signup';
 import { whenText, zonedMs } from './tz';
@@ -36,11 +37,13 @@ import { quickPicksGet, quickPicksSave } from './module/pinnwand/quickpicks';
 import { pageTextPreview, templateDelete, templateSave, templatesOverview } from './textvars';
 import { checkCon } from './pruefung';
 import { overview } from './ueberblick';
+import { askFromRegistration } from './module/anmeldung/selbstauskunft';
 import { saveTemplate } from './vorlagen';
 import { conStats } from './kennzahlen';
-import { accessReset, accessSend, accessSendAll, accountForgot, accountLogin, accountSession, accountSetup, accountSetupCheck } from './module/konten/accounts';
+import { accessReset, accessSend, accessSendAll, accountForgot, accountLink, accountLogin, accountSession, accountSetup, accountSetupCheck } from './module/konten/accounts';
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, usernameCheck, updateRegistration } from './module/anmeldung/signup';
 import { bookingPreview, bookingSave } from './module/anmeldung/buchung';
+import { bankBook, bankKeys } from './module/anmeldung/kontoabgleich';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './module/anmeldung/registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './module/flohmarkt/market';
 import { addMessage, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, seen } from './module/pinnwand/extras';
@@ -155,6 +158,7 @@ const plain: Record<string, H> = {
   'POST orga/anmeldung/zimmer-zuweisen': roomApply,
   'POST orga/anmeldung/plaetze-vorschau': capacityPreview,
   'POST orga/anmeldung/warteliste': waitMove,
+  'GET orga/anmeldung/kontoabgleich': bankKeys,
   'GET orga/schnellauswahl': quickPicksGet,
   'POST orga/schnellauswahl': quickPicksSave,
   'POST orga/rundmail/probe': mailingTest,
@@ -178,6 +182,7 @@ const plain: Record<string, H> = {
   'POST anmeldung/meine': updateRegistration,
   'POST anmeldung/meine/storno': cancelRegistration,
   'POST anmeldung/meine/loeschen': deleteRegistration,
+  'POST anmeldung/meine/auskunft': askFromRegistration,
   'POST anmeldung/link': resendLink,
   'GET anmeldung/benutzername': usernameCheck,
   'POST anmeldung/pinnwand': boardAccess,
@@ -188,6 +193,7 @@ const plain: Record<string, H> = {
   'POST konto/sitzung': accountSession,
   'POST konto/einrichten': accountSetup,
   'POST konto/einrichten/pruefen': accountSetupCheck,
+  'POST konto/link': accountLink,
   'POST konto/vergessen': accountForgot,
   'POST orga/anmeldung/zugang-alle': accessSendAll,
   'POST orga/anmeldung/einstellungen': saveRegSettings,
@@ -212,7 +218,7 @@ const tableActions: Record<string, HId> = {
 };
 
 /** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
-const QUIET = new Set(['identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'push/einstellungen', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/keys/show', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/vergessen']);
+const QUIET = new Set(['identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'push/einstellungen', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/keys/show', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/link', 'konto/vergessen']);
 
 /** Alles unter /api/c/<kürzel>/… */
 /** Feste Adressen einer Con (für den Test der Demo-Sperrliste). */
@@ -225,19 +231,18 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   if (mod && !modulesOf(con)[mod]) throw new ApiError(404, MODULE_OFF_MSG(mod), { moduleOff: mod });
   // Entwurf und Archiv vor der Zugangsseite: ein Entwurf „gibt es nicht“ (verrät keinen Namen), ein Archiv ist „vorbei“
   if (req.method === 'GET' && VIEW.test(rest) && con.status !== 'active') {
-    // Orga/Admin auch über ?o= (Live-Verbindung: ein WebSocket kann keine Kopfzeilen schicken)
-    const o = url.searchParams.get('o'), who = await orgaOf(o && !req.headers.get('authorization') ? new Request(req.url, { headers: { authorization: 'Bearer ' + o } }) : req, env, con);
+    const who = await orgaOf(req, env, con);
     if (con.status === 'draft' && !who.orga && !(await draftOrga(req, env, con))) throw new ApiError(404, 'Diese Con gibt es nicht.');
     if (con.status === 'archived' && !who.admin) throw new ApiError(410, ARCHIVED_MSG, { archived: true });
   }
   // Geschlossene Pinnwand: Inhalte nur für Angemeldete, Orga und Admins – alle anderen bekommen die Zugangsseite
-  if (req.method === 'GET' && VIEW.test(rest) && !(await viewerOk(req, env, con, url)))
+  if (req.method === 'GET' && VIEW.test(rest) && rest !== 'live' && !(await viewerOk(req, env, con)))
     throw new ApiError(401, CLOSED_VIEW_MSG, { closed: true, gate: await gateInfo(req, env, con) });
-  // Live-Verbindung (WebSocket) zum Durable Object dieser Con
-  if (rest === 'live' && req.method === 'GET') { // Entwurf/Archiv/Zugang sind oben schon geprüft (live gehört zu VIEW)
-    // Berechtigung für die Live-Daten bei geschlossener Pinnwand gleich beim Verbinden festhalten
+  // Live-Verbindung (WebSocket) zum Durable Object dieser Con. Ein WebSocket kann keine Kopfzeilen schicken, und in die Adresse gehören
+  // keine Zugangsschlüssel: Das Gerät meldet sich mit der ersten Nachricht an, vorher bekommt es bei geschlossener Pinnwand nichts.
+  if (rest === 'live' && req.method === 'GET') { // Entwurf/Archiv sind oben schon geprüft (live gehört zu VIEW)
     const fwd = new Request(req, { headers: new Headers(req.headers) });
-    fwd.headers.set('x-cv-viewer', (await authViewer(req, env, con, url)) ? '1' : '0');
+    fwd.headers.set('x-cv-con', con.id); fwd.headers.set('x-cv-closed', (await boardClosed(env, con)) ? '1' : '0');
     return env.HUB.get(env.HUB.idFromName(con.id)).fetch(fwd);
   }
   const res = await withModules(req, env, { kind: 'con', path: rest, con }, () => route(req, env, url, con, rest));
@@ -262,19 +267,14 @@ async function gateInfo(req: Request, env: Env, con: ConRow) {
 /** Nachrichten ändern die Pinnwand nicht: nur die Empfänger bekommen ein Signal. */
 const MESSAGE = /^(dm|market\/[0-9a-f-]{36}\/message|tables\/[0-9a-f-]{36}\/chat)$/;
 async function notifyPersons(env: Env, conId: string, ids: string[]) {
-  try { await (env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notifyPersons(ids: string[]): Promise<number> }).notifyPersons(ids); }
+  try { await (env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notifyPersons(c: string, ids: string[]): Promise<number> }).notifyPersons(conId, ids); }
   catch (e) { console.error('notifyPersons', e); }
 }
-/** Nach einer Änderung: neuen Stand an alle verbundenen Geräte. Fehler hier dürfen nie die Änderung scheitern lassen. */
+/** Nach einer Änderung: neuen Stand an alle verbundenen Geräte. Das Live-Objekt stellt die Pinnwand zusammen und verschickt sie (ausgehend
+ *  kostenlos) – die Geräte müssen nicht nachfragen. Fehler hier dürfen nie die Änderung scheitern lassen. */
 async function notify(env: Env, conId: string) {
-  try {
-    const con = await env.DB.prepare(`SELECT *, (${TURBO_SQL}) AS turbo_until FROM cons WHERE id = ?`).bind(conId).first<ConRow>();
-    if (!con) return;
-    // Pinnwand einmal bauen und über die Live-Verbindung an alle schicken (ausgehend kostenlos) – die Geräte müssen nicht nachfragen.
-    const b = JSON.stringify({ rev: con.rev, board: await buildBoard(env, con) });
-    const stub = env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notify(rev: number, payload?: string, closed?: boolean, turbo?: boolean): Promise<number> };
-    await stub.notify(con.rev, b.length < 900_000 ? b : undefined, await boardClosed(env, con), turboLeft(con.turbo_until) > 0);
-  } catch (e) { console.error('notify', e); }
+  try { await (env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notify(c: string): Promise<void> }).notify(conId); }
+  catch (e) { console.error('notify', e); }
 }
 
 /** Entwurf: Anfragen als Person (Name + PIN, Tisch eröffnen …) schicken bewusst keinen Orga-Zugang mit, damit sie nicht als Orga
@@ -323,6 +323,11 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   if (m && req.method === 'POST') return accessSend(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/zugang-zuruecksetzen$/);
   if (m && req.method === 'POST') return accessReset(req, env, con, m[1]);
+  if (rest === 'orga/anmeldung/papierkorb' && req.method === 'GET') { await requireOrga(req, env, con); return trashList(env, con); }
+  m = rest.match(/^orga\/anmeldung\/papierkorb\/([0-9a-f-]{36})\/(zurueck|loeschen)$/);
+  if (m && req.method === 'POST') { await requireOrga(req, env, con); return (m[2] === 'zurueck' ? trashRestore : trashErase)(env, con, m[1]); }
+  m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/eingang$/);
+  if (m && req.method === 'POST') return bankBook(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})(\/delete)?$/);
   if (m && req.method === 'POST') return (m[2] ? regDelete : regUpdate)(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/(zimmer|checkin|pinnwand|angaben|essen|helfer)$/);

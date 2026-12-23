@@ -86,21 +86,25 @@
   /* ---------- State ---------- */
   // Con-Tage legt die Orga fest (Server: getEventInfo().days = [{key:'do', date:'2026-11-26'}, …]); zuletzt bekannte im Browser.
   const KEY_DAYS = KP + 'days';
-  // Alle Zeiten der Con gelten in deutscher Zeit (Europe/Berlin, inkl. Sommer-/Winterzeit) – unabhängig von der Zeitzone des Handys.
-  const BERLIN_FMT = new Intl.DateTimeFormat('en-CA', {timeZone:'Europe/Berlin', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23', weekday:'short'});
-  const berlinParts = ms => { const o = {}; BERLIN_FMT.formatToParts(new Date(Number(ms))).forEach(p => { o[p.type] = p.value; }); return o; };
+  // Alle Zeiten gelten in der Zeitzone der Con (mit Sommer-/Winterzeit) – unabhängig von der Zeitzone des Handys.
+  const KEY_ZONE = KP + 'zone', zoneFmt = tz => new Intl.DateTimeFormat('en-CA', {timeZone:tz, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23', weekday:'short'});
+  let conZone = 'Europe/Berlin', CON_FMT = zoneFmt(conZone);
+  function setZone(tz){ if (!tz || tz === conZone) return; try { CON_FMT = zoneFmt(tz); conZone = tz; localStorage.setItem(KEY_ZONE, tz); } catch (_) { /* unbekannt oder kein Speicher */ } }
+  try { setZone(localStorage.getItem(KEY_ZONE)); } catch (_) {}
+  const conParts = ms => { const o = {}; CON_FMT.formatToParts(new Date(Number(ms))).forEach(p => { o[p.type] = p.value; }); return o; };
   const WD_KEY = {Mon:'mo', Tue:'di', Wed:'mi', Thu:'do', Fri:'fr', Sat:'sa', Sun:'so'};
-  const localDate = (d = new Date()) => { const p = berlinParts(d.getTime()); return p.year + '-' + p.month + '-' + p.day; };
-  /** Datum JJJJ-MM-TT + Uhrzeit HH:mm in deutscher Zeit → Zeitpunkt (ms). */
-  const berlinMs = (date, time) => {
-    const [y, mo, d] = date.split('-').map(Number), [h, mi] = String(time || '00:00').split(':').map(Number), guess = Date.UTC(y, mo - 1, d, h, mi);
-    for (const off of [60, 120]) { const t = guess - off * 6e4, p = berlinParts(t); if (+p.year === y && +p.month === mo && +p.day === d && +p.hour === h && +p.minute === mi) return t; }
-    return guess - 60 * 6e4;
+  const localDate = (d = new Date()) => { const p = conParts(d.getTime()); return p.year + '-' + p.month + '-' + p.day; };
+  /** Datum JJJJ-MM-TT + Uhrzeit HH:mm am Con-Ort → Zeitpunkt (ms). Wie zonedMs auf dem Server: Abstand schätzen und berichtigen. */
+  const conMs = (date, time) => {
+    const [y, mo, d] = date.split('-').map(Number), [h, mi] = String(time || '00:00').split(':').map(Number), want = Date.UTC(y, mo - 1, d, h, mi);
+    let t = want;
+    for (let i = 0; i < 3; i++) { const p = conParts(t), diff = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - want; if (!diff) return t; t -= diff; }
+    return t;
   };
   let CON_DAYS = [];
   try { const c = JSON.parse(localStorage.getItem(KEY_DAYS) || 'null'); if (Array.isArray(c) && c.length && c.every(d => DAYS[d.key])) CON_DAYS = c; } catch (_) {}
   let dayKeys = CON_DAYS.length ? CON_DAYS.map(d => d.key) : ['do','fr','sa','so'];
-  const todayOf = () => { const d = CON_DAYS.find(x => x.date === localDate()); return d ? d.key : (CON_DAYS.length ? undefined : ({do:'do',fr:'fr',sa:'sa',so:'so'})[WD_KEY[berlinParts(Date.now()).weekday]]); };
+  const todayOf = () => { const d = CON_DAYS.find(x => x.date === localDate()); return d ? d.key : (CON_DAYS.length ? undefined : ({do:'do',fr:'fr',sa:'sa',so:'so'})[WD_KEY[conParts(Date.now()).weekday]]); };
   let todayKey = todayOf();
   let active = todayKey || dayKeys[0], tables = [], lunch = null, loaded = false, lastJson = '', busy = false; // lunch = Mittagessen-Abfrage (oder null)
   let filterFree = false, filterMine = false, query = '';
@@ -173,7 +177,7 @@
         if (INFOS.plan && !(INFOS.plan[d.date] || []).includes(k)) return;
         const m = String(vals[k] || '').match(/(\d{1,2})[:.](\d{2})(?:\s*(?:–|-|bis)\s*(\d{1,2})[:.](\d{2}))?/);
         if (!m) return;
-        const s = berlinMs(d.date, m[1].padStart(2, '0') + ':' + m[2]), e = m[3] ? berlinMs(d.date, m[3].padStart(2, '0') + ':' + m[4]) : 0;
+        const s = conMs(d.date, m[1].padStart(2, '0') + ':' + m[2]), e = m[3] ? conMs(d.date, m[3].padStart(2, '0') + ':' + m[4]) : 0;
         out.push({label, s, e: e > s ? e : s + 60 * 60000});
       });
     });
@@ -205,8 +209,8 @@
 
   function activityText(e){
     const dt = new Date(Number(e.atMs));
-    const day = dt.toLocaleDateString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
-    const time = dt.toLocaleTimeString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});
+    const day = dt.toLocaleDateString((window.CV?.locale || 'de-DE'), {timeZone:conZone,day:'2-digit',month:'2-digit',year:'numeric'});
+    const time = dt.toLocaleTimeString((window.CV?.locale || 'de-DE'), {timeZone:conZone,hour:'2-digit',minute:'2-digit'});
     if (e.action === 'nachgerueckt') return tf('{*} ist am {*} um {*} Uhr von der Warteliste nachgerückt.', e.name, day, time);
     if (e.action === 'uebernommen') return tf('{*} hat den Eintrag am {*} um {*} Uhr auf das eigene Handy übernommen.', e.name, day, time);
     if (e.action === 'warteliste-entfernt') return tf('{*} wurde am {*} um {*} Uhr von {*} von der Warteliste entfernt.', e.name, day, time, e.actor);
@@ -288,7 +292,8 @@
       const n = (hits || tables).filter(t => onDay(t, k)).length;
       const b = el('button','day'); b.type = 'button'; b.setAttribute('role','tab'); b.setAttribute('aria-selected', String(!hits && !archiveMode && active === k));
       const name = el('span'); name.append(el('span','long',DAYS[k]), el('span','short',SHORT[k]));
-      b.append(name, el('small', null, !loaded ? '…' : hits ? (n === 1 ? T('1 Treffer') : tf('{*} Treffer', n)) : (n === 1 ? T('1 Partie') : tf('{*} Partien', n))));
+      const many = !loaded ? '…' : hits ? (n === 1 ? T('1 Treffer') : tf('{*} Treffer', n)) : (n === 1 ? T('1 Partie') : tf('{*} Partien', n)), sm = el('small');
+      sm.append(el('span', 'long', many), el('span', 'short', loaded ? String(n) : '…')); b.append(name, sm); b.setAttribute('aria-label', DAYS[k] + ', ' + many);
       b.addEventListener('click', () => {
         active = k; userPickedDay = true; archiveMode = false;
         if (allDays()) { query = ''; $('q').value = ''; $('q-clear').hidden = true; setMine(false); }
@@ -298,7 +303,7 @@
     });
     const a = el('button','day arch'); a.type = 'button'; a.setAttribute('role','tab'); a.setAttribute('aria-selected', String(archiveMode));
     const an = el('span', null, T('Archiv'));
-    a.append(an, el('small', null, archive == null ? T('vergangen') : archive.length === 1 ? T('1 Partie') : tf('{*} Partien', archive.length)));
+    a.append(an, el('small', 'long', archive == null ? T('vergangen') : archive.length === 1 ? T('1 Partie') : tf('{*} Partien', archive.length)));
     a.addEventListener('click', () => {
       archiveMode = true; render(); loadArchive();
       window.scrollTo({top: Math.min(window.scrollY, $('bar').offsetTop), behavior: window.CV.scrollBehavior()});
@@ -324,18 +329,38 @@
   let nextSig = '';
   function renderNextUp(){
     const box = $('next-up'); if (!box) return;
-    const quick = el('div', 'nu-quick'), parts = [];
+    const quick = el('div', 'nu-quick'), parts = [], head = [];
     if (loaded) {
-      const nx = nextCard(); if (nx) parts.push(nx);
-      quick.append(...[newsChip(), msgChip(), ...waitChips(), pinChip(), pushChip(), meChip()].filter(Boolean));
+      const nx = nextCard(), known = phone() && myNames().length > 0 && !conOver;
+      if (nx) parts.push(nx);
+      if (known) {
+        // Handy, schon angemeldet: Mitteilungen, Nachrichten und wer man ist stehen im Kopf, die Warteliste neben der nächsten Partie.
+        // PIN und Benachrichtigungen stecken hinter dem eigenen Namen (roter Punkt) – die erste Runde ist so ohne Scrollen zu sehen.
+        const waits = waitChips(); head.push(newsChip(), msgChip(), meChip(true));
+        if (nx) { waits.forEach(w => w.classList.add('mini')); if (waits.length) { const line = el('div', 'nu-line eng'); line.append(nx, ...waits); parts.splice(0, 1, line); } }
+        else quick.append(...waits, ...[pinChip()].filter(Boolean));
+      } else quick.append(...[newsChip(), msgChip(), ...waitChips(), pinChip(), pushChip(), meChip()].filter(Boolean));
       quick.classList.toggle('eng', quick.childElementCount > 2); // viele Knöpfe: am Handy nur Symbol und Zahl, damit nichts abgeschnitten wird
       if (quick.childElementCount) parts.push(quick);
       const hint = modCall('spielpartner', 'hint'); // Modul „Spielpartner“: „Erste Con? Hier findest du eine Runde …“
       if (hint) { hint.id = 'seek-hint'; parts.push(hint); }
     }
+    renderHead(head.filter(Boolean));
     const sig = parts.map(x => x.outerHTML).join('');
     if (sig === nextSig && box.childElementCount === parts.length) return;
     nextSig = sig; keepFocus(box, () => box.replaceChildren(...parts)); box.hidden = !parts.length;
+  }
+  /** Kleine Handys (gleiche Grenze wie die Gestaltung „MOBILE FIRST“ in con.html). */
+  const PHONE = window.matchMedia('(max-width:760px), (max-width:960px) and (max-height:540px) and (pointer:coarse)'), phone = () => PHONE.matches; // i18n-ok
+  PHONE.addEventListener('change', () => { if (loaded) render(); });
+  let headSig = '';
+  /** Kopf am Handy: Knöpfe rechts neben dem Con-Namen. Sprache und Darstellung ziehen solange in das Fenster hinter dem eigenen Namen um. */
+  function renderHead(items){
+    const box = $('hd-quick'), sw = document.querySelector('[data-lang-switch]'), slot = $('lang-slot'), on = items.length > 0; // i18n-ok
+    document.body.classList.toggle('hd-on', on);
+    if (sw && slot) { const to = on ? slot : document.querySelector('header.top'); if (sw.parentNode !== to) to.append(sw); $('lang-sec').hidden = !on; }
+    const sig = items.map(x => x.outerHTML).join(''); if (sig === headSig) return;
+    headSig = sig; keepFocus(box, () => box.replaceChildren(...items));
   }
   const renderMsgHint = renderNextUp; // Name in der Schnittstelle der Module
   function chip(ic, cls, onClick, ...kids){ const b = el('button', 'nu-more' + (cls ? ' ' + cls : '')); b.type = 'button'; if (ic) b.append(icon(ic)); b.append(...kids); b.addEventListener('click', onClick); return b; }
@@ -501,7 +526,7 @@
   });
   const pinChip = () => pinMissing.length && !conOver ? chip('lock', 'hot', () => openDevice(), tf('PIN festlegen für {*}', pinMissing.join(', '))) : null;
   /** Wer auf diesem Gerät angemeldet ist (Antippen: Konto, PIN, Benachrichtigungen) – oder „Schon dabei? Anmelden“. */
-  function meChip(){
+  function meChip(dot){
     if (conOver) return null;
     const who = myNames();
     if (!who.length) {
@@ -510,7 +535,9 @@
     }
     const a = el('span', 'ava', initials(who[0])); a.style.background = avatarColor(who[0]); a.setAttribute('aria-hidden', 'true');
     const b = chip('', 'who', () => openDevice(), a, noTr(el('span', 'lbl', who.length === 1 ? who[0] : who[0] + ' +' + (who.length - 1))), who.length > 1 ? el('b', 'n', '+' + (who.length - 1)) : '');
-    b.title = who.join(', '); b.setAttribute('aria-label', tf(pinNames().length ? 'Angemeldet als {*}. PIN und Benachrichtigungen öffnen' : 'Angemeldet als {*}. Konto und Benachrichtigungen öffnen', who.join(', '))); return b;
+    b.title = who.join(', '); b.setAttribute('aria-label', tf(pinNames().length ? 'Angemeldet als {*}. PIN und Benachrichtigungen öffnen' : 'Angemeldet als {*}. Konto und Benachrichtigungen öffnen', who.join(', ')) + (dot && pinMissing.length ? ' ' + T('Die PIN fehlt noch.') : ''));
+    if (dot && (pinMissing.length || pushChip())) b.append(el('span', 'dot'));
+    return b;
   }
   /** Die nächste eigene Partie – mit „In den Kalender“ gleich daran. */
   function nextCard(){
@@ -524,7 +551,7 @@
     const when = m <= 0 ? tf('läuft seit {*}', fmtDur(-m)) : m < 12*60 ? tf('in {*}', fmtDur(m)) : '';
     const kind = m <= 0 ? T('Läuft gerade') : m <= 15 ? T('Gleich geht’s los') : playing ? T('Deine nächste Partie') : T('Dein nächster Tisch');
     txt.append(el('span', 'nu-k', kind),
-      noTr(el('span', 'nu-t', t.spiel)), (() => { const s = el('span', 'nu-s', tf('{*}, {*} Uhr', DAYS[t.tag], t.uhrzeit)); if (whereOf(t)) s.append(' · ', whereEl(t)); if (when) s.append(' · ', el('span', null, when)); return s; })());
+      noTr(el('span', 'nu-t', t.spiel)), (() => { const s = el('span', 'nu-s'); s.append(el('span', 'long', tf('{*}, {*} Uhr', DAYS[t.tag], t.uhrzeit)), el('span', 'short', m <= 15 ? when : (t.tag === todayKey ? '' : SHORT[t.tag] + ' ') + t.uhrzeit)); if (whereOf(t)) s.append(' · ', whereEl(t)); if (when) s.append(el('span', 'long', ' · ' + when)); return s; })());
     b.append(ic, txt); b.setAttribute('aria-label', tf('{*}: {*}. Zur Partie springen', kind, t.spiel)); // übersetzbar: Art fest, Spiel bleibt
     b.addEventListener('click', () => focusTable(t.id)); wrap.append(b);
     if (m > 15 && !readJson(KEY_CAL, {})[t.id] && !calSubCovers(t)) {
@@ -664,6 +691,9 @@
   }
   function renderNow(){
     renderDays();
+    // Am Handy: Suche bleibt offen, solange etwas darin steht; Zähler nur oben, wenn gesucht oder gefiltert wird
+    $('q').parentNode.classList.toggle('has-q', !!$('q').value);
+    $('counts').parentNode.classList.toggle('low', !allDays() && !archiveMode && !filterFree);
     const list = $('list'); list.replaceChildren();
     if (!loaded) { list.append(skeleton()); $('counts').textContent = ''; return; }
     renderNextUp();
@@ -724,7 +754,8 @@
     if (t.erklaererFehlt && !conOver) top.append(el('span', 'badge need', T('Regelerklärer benötigt')));
     if (closed) top.append(el('span', 'badge closed', T('Anmeldung geschlossen')));
     const sub = el('span', 'dauer-s'), bit = x => { if (sub.childNodes.length) sub.append(' · '); sub.append(x); };
-    bit(tf('{*} {*} – {*} {*} Uhr', SHORT[t.tag], t.uhrzeit, SHORT[t.bisTag] || '', t.bisUhrzeit)); if (whereOf(t)) bit(whereEl(t)); bit(t.anzahl + ' / ' + tf('{*} belegt', t.maxSpieler));
+    const span = el('span'); span.append(el('span', 'long', tf('{*} {*} – {*} {*} Uhr', SHORT[t.tag], t.uhrzeit, SHORT[t.bisTag] || '', t.bisUhrzeit)), el('span', 'short', live ? tf('bis {*} {*}', SHORT[t.bisTag] || '', t.bisUhrzeit) : tf('ab {*} {*}', SHORT[t.tag], t.uhrzeit)));
+    bit(span); if (whereOf(t)) bit(whereEl(t)); const seats = el('span'); seats.append(el('span', 'long', t.anzahl + ' / ' + tf('{*} belegt', t.maxSpieler)), el('span', 'short', t.anzahl + '/' + t.maxSpieler)); bit(seats);
     const go = icon('chev'); go.setAttribute('class', 'i dauer-i'); b.append(top, sub, go);
     b.setAttribute('aria-expanded', 'false'); b.title = T('Details anzeigen');
     b.addEventListener('click', () => { setCardOpen(t.id, true); render(); document.querySelector('.card[data-id="' + CSS.escape(t.id) + '"] .card-toggle')?.focus({preventScroll: true}); });
@@ -1131,7 +1162,7 @@
     } finally { rb.classList.remove('loading'); }
   }
   let pendingRender = false, gotServer = false, cachedAt = 0, lastInboxJson = '';
-  const fmtClock = ms => new Date(ms).toLocaleTimeString((window.CV?.locale || 'de-DE'), {timeZone:'Europe/Berlin', hour:'2-digit', minute:'2-digit'});
+  const fmtClock = ms => new Date(ms).toLocaleTimeString((window.CV?.locale || 'de-DE'), {timeZone:conZone, hour:'2-digit', minute:'2-digit'});
 
   /* ---------- Sofort-Anzeige: letzter Stand aus dem Browser ---------- */
   const cacheWho = () => token + (adminKey ? '|orga' : '');
@@ -1328,7 +1359,7 @@
       const playing = editing ? !!(own && own.teilnehmer.some(p => p.me)) : $('mitspielen').checked;
       const tag = radio('tag'), day = CON_DAYS.find(d => d.key === tag), time = normalizedTime($('uhrzeit').value);
       if (tag && day && day.date && time && !$('multi').checked) {
-        const s = berlinMs(day.date, time), c = clashesAt(s, s + (Number($('dauer').value) || 120) * 60000, editing);
+        const s = conMs(day.date, time), c = clashesAt(s, s + (Number($('dauer').value) || 120) * 60000, editing);
         if (!playing) c.hard = [];
         txt = clashText(c);
       }
@@ -1350,7 +1381,7 @@
   $('beschreibung').addEventListener('input', growDesc);
   // Vor Con-Beginn: Tische ansehen/eröffnen ja, anmelden nein (Orga ausgenommen).
   const signupLater = () => !adminKey && !!eventInfo && eventInfo.nurCon !== false && Number(eventInfo.startMs) > Date.now();
-  const whenTxt = ms => { const p = berlinParts(ms); return T(SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '., ' + p.hour + ':' + p.minute + ' Uhr'); };
+  const whenTxt = ms => { const p = conParts(ms); return T(SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '., ' + p.hour + ':' + p.minute + ' Uhr'); };
   function openNew(fromCopy){
     if (!loaded) { toast(T('Die Pinnwand lädt noch – einen Moment, dann geht es.'), true); return; } // sonst stimmen Tage und Räume noch nicht
     if (needLogin()) return;
@@ -1370,7 +1401,7 @@
   function openCopy(t){
     openNew(true); if (!$('modal').open) return;
     copyFrom = t.id;
-    const end = berlinParts(endOf(t)), mins = +end.hour * 60 + +end.minute, next = Math.ceil(mins / 30) * 30;
+    const end = conParts(endOf(t)), mins = +end.hour * 60 + +end.minute, next = Math.ceil(mins / 30) * 30;
     const clock = next >= 24 * 60 ? '24:00' : String(Math.floor(next / 60)).padStart(2, '0') + ':' + String(next % 60).padStart(2, '0');
     setRadio('tag', t.tag); $('uhrzeit').value = clock; syncQuick(); ensureRoom(t.raum); setRadio('raum', t.raum); fillSpots(t.tisch || ''); // gleicher Tisch, wenn er frei ist
     maxSp = Math.max(t.maxSpieler, t.anzahl); syncQuiz();
@@ -1800,7 +1831,7 @@
     const s2 = el('section', 'inf-sec'), head = el('div'); head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px';
     const h3 = el('h3', null, T('Essenszeiten')); h3.style.margin = '0'; head.append(h3);
     s2.append(head);
-    // Vergangene Tage fallen weg (deutsche Zeit); ohne bekannte Daten alle zeigen.
+    // Vergangene Tage fallen weg (Zeit am Con-Ort); ohne bekannte Daten alle zeigen.
     // Nur Mahlzeiten, die die Orga anbietet (Essensplan); ohne Plan alle. Tage ohne Essen fallen weg.
     const offered = d => MEALS.filter(([k]) => !INFOS.plan || !d.date || (INFOS.plan[d.date] || []).includes(k));
     const today = localDate(), days = (CON_DAYS.length ? CON_DAYS : dayKeys.map(k => ({key: k, date: ''}))).filter(d => (!d.date || d.date >= today) && offered(d).length), grid = el('div', 'meals');
@@ -1889,7 +1920,7 @@
   function applyEventInfo(info){
     if (!info) return;
     eventInfo = info;
-    setRooms(info.rooms); setSpots(info.spots); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}, plan: info.infos.plan || null, menu: info.infos.menu || {}, cooking: info.infos.cooking || null, programm: info.infos.programm || []};
+    setZone(info.timeZone); setRooms(info.rooms); setSpots(info.spots); setDays(info.days); applyLook(info.look); if (info.infos && !boardSeen) INFOS = {meldungen: info.infos.meldungen || [], essen: info.infos.essen || {}, plan: info.infos.plan || null, menu: info.infos.menu || {}, cooking: info.infos.cooking || null, programm: info.infos.programm || []};
     if (info.url) APP_URL = info.url;
     conOver = Date.now() >= overAt(info); // Sonntag eine Stunde nach Con-Ende (So 13:00)
     document.body.classList.toggle('over', conOver);
@@ -1935,7 +1966,7 @@
 
   function fmtWhen(ms){
     if (!ms) return '';
-    const p = berlinParts(ms);
+    const p = conParts(ms);
     return (window.CV ? window.CV.clock : s => s)(SHORT[WD_KEY[p.weekday]] + ' ' + p.day + '.' + p.month + '. ' + p.hour + ':' + p.minute);
   }
   function pinInput(label, ph){
@@ -2076,7 +2107,7 @@
     $('rec-go').textContent = T(claim ? 'PIN festlegen und übernehmen' : 'Wiedererkennen'); $('rec-forgot').hidden = !!claim;
     $('device-h').textContent = prefillName ? tf('Bist du {*}?', prefillName) : T(acc ? 'Konto & Benachrichtigungen' : pinNames().length ? 'PIN & Benachrichtigungen' : has ? 'Benachrichtigungen' : 'Schon eingetragen?');
     $('device-sub').textContent = intro || (prefillName ? tf('Dann gib deine PIN ein – danach bist du auf diesem Gerät wieder {*}.', prefillName)
-      : [has && myNames().length ? tf('Angemeldet als {*}.', myNames().join(', ')).replace(/\.\.$/, '.') : '', acc ? T('Dein Zugang gilt auf allen Geräten und für alle Cons.') : has ? '' : onlyAccounts() ? T('Diese Pinnwand ist nur für angemeldete Teilnehmende.') : T('Mit Benutzername und Passwort – oder ohne Konto mit Name und PIN.')].filter(Boolean).join(' '));
+      : [has && myNames().length ? tf('Angemeldet als {*}.', myNames().join(', ')).replace(/\.\.$/, '.') : '', acc ? T('Dein Zugang gilt auf allen Geräten und für alle Cons.') : has ? '' : onlyAccounts() ? T('Diese Pinnwand ist nur für angemeldete Teilnehmende.') : T('Mit deinem Konto – oder ohne Konto mit Name und PIN.')].filter(Boolean).join(' '));
     applyNameMode(); $('rec-error').textContent = ''; $('rec-name').value = prefillName || ''; $('rec-name-last').value = ''; $('rec-pin').value = '';
     $('pin-recover').hidden = (has || acc) && !prefillName; $('rec-closed').hidden = !!prefillName || !onlyAccounts(); $('pin-orga').hidden = !adminKey; $('pin-mine').hidden = true;
     if (!$('devicemodal').open) $('devicemodal').showModal();
@@ -2215,8 +2246,9 @@
   $('acct-code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('acct-go').click(); } });
   $('acct-go').addEventListener('click', async () => {
     acctErr(''); const b = $('acct-go'), u = $('acct-user').value.trim(), pw = $('acct-pw').value;
-    if (!u) { acctErr(T('Bitte den Benutzernamen eingeben.')); $('acct-user').focus(); return; }
-    if (!pw) { acctErr(T('Bitte das Passwort eingeben.')); $('acct-pw').focus(); return; }
+    if (!u) { acctErr(T('Bitte den Benutzernamen oder deine E-Mail-Adresse eingeben.')); $('acct-user').focus(); return; }
+    const pasted = u.match(/#konto=([\w-]{20,})/); if (pasted) { $('acct-user').value = ''; await openLink(pasted[1]); return; } // Link eingefügt (App auf dem Startbildschirm)
+    if (!pw) { acctErr(T('Bitte das Passwort eingeben. Kein Passwort? Dann lass dir unten einen Anmelde-Link schicken.')); $('acct-pw').focus(); return; }
     b.disabled = true; b.classList.add('loading');
     try {
       const r = await backend.accountLogin(u, pw, $('acct-code').hidden ? '' : $('acct-code').value.trim());
@@ -2228,8 +2260,8 @@
   });
   $('acct-forgot').addEventListener('click', async () => {
     const u = $('acct-user').value.trim();
-    if (!u) { acctErr(T('Bitte zuerst deinen Benutzernamen eintragen, dann noch einmal auf „Passwort vergessen?“ tippen.')); $('acct-user').focus(); return; }
-    try { const r = await backend.accountForgot(u); acctErr(''); await confirmDialog(T('Passwort vergessen'), T(r.message) + ' ' + T('Den Benutzernamen weißt du nicht mehr? Die Orga kann deinen Zugang zurücksetzen.'), T('OK'), false, T('Schließen')); }
+    if (!u) { acctErr(T('Bitte zuerst oben deine E-Mail-Adresse oder deinen Benutzernamen eintragen.')); $('acct-user').focus(); return; }
+    try { const r = await backend.accountForgot(u); acctErr(''); await confirmDialog(T('Anmelde-Link'), T(r.message) + ' ' + T('Kommt nichts an? Dann bei der Orga melden, sie kann dir einen neuen Zugang geben.'), T('OK'), false, T('Schließen')); }
     catch (e) { acctErr(T(e.message)); }
   });
   /** Eigener Dialog für Passwort festlegen / Zwei-Faktor. */
@@ -2256,7 +2288,7 @@
   /** „Dein Konto“ im Dialog PIN & Benachrichtigungen */
   async function renderAccountSec(){
     const a = backend.account();
-    $('acct-login').hidden = !!a; $('acct-sec').hidden = !a;
+    $('acct-login').hidden = !!a; $('acct-sec').hidden = !a; $('acct-app').hidden = !standalone();
     if (!a) return;
     const body = $('acct-body'); body.replaceChildren(el('p', 'help', T('Lädt …')));
     let info;
@@ -2266,16 +2298,21 @@
     const pwBox = el('div'); pwBox.hidden = true; pwBox.style.cssText = 'display:grid;gap:8px';
     const cur = el('input', 'acct-in'), n1 = el('input', 'acct-in');
     cur.type = n1.type = 'password'; cur.placeholder = T('Bisheriges Passwort'); n1.placeholder = T('Neues Passwort (mind. 8 Zeichen)'); cur.autocomplete = 'current-password'; n1.autocomplete = 'new-password';
+    const hasPw = info.password !== false; cur.hidden = !hasPw;
     pwBox.append(el('div', 'acct-row'), btn2(T('Neues Passwort speichern'), 'btn-primary', async b => {
-      b.disabled = true; try { await backend.accountApi('passwort', { current: cur.value, password: n1.value }); cur.value = n1.value = ''; pwBox.hidden = true; toast(T('Passwort geändert. Andere Geräte melden sich neu an.'), false, 5000); } catch (e) { toast(T(e.message), true, 6000); } finally { b.disabled = false; }
+      b.disabled = true; try { await backend.accountApi('passwort', { current: cur.value, password: n1.value }); cur.value = n1.value = ''; pwBox.hidden = true; toast(hasPw ? T('Passwort geändert. Andere Geräte melden sich neu an.') : tf('Passwort festgelegt. Anmelden geht jetzt auch mit „{*}“ und Passwort.', info.username), false, 6000); if (!hasPw) renderAccountSec(); } catch (e) { toast(T(e.message), true, 6000); } finally { b.disabled = false; }
     }));
     pwBox.firstChild.append(cur, n1);
-    row.append(btn2(T('Passwort ändern'), 'btn-soft', () => { pwBox.hidden = !pwBox.hidden; if (!pwBox.hidden) cur.focus(); }));
+    row.append(btn2(hasPw ? T('Passwort ändern') : T('Passwort festlegen'), 'btn-soft', () => { pwBox.hidden = !pwBox.hidden; if (!pwBox.hidden) (hasPw ? cur : n1).focus(); }));
+    row.append(btn2(T('Meine Daten anfordern'), 'btn-soft', async () => {
+      if (!(await confirmDialog(T('Meine Daten anfordern'), tf('Du bekommst eine Mail mit allem, was zu dir gespeichert ist: Anmeldungen, Pinnwand und Konto. Sie geht nur an {*}.', info.email), T('Anfordern')))) return;
+      try { toast(T((await backend.accountApi('auskunft', {})).message), false, 9000); } catch (e) { toast(T(e.message), true, 8000); }
+    }));
     // Benutzername ändern – nur zum Einloggen; auf der Pinnwand bleibt der Name (Nickname in Klammern)
     const unBox = el('div'); unBox.hidden = true; unBox.style.cssText = 'display:grid;gap:8px';
     const un = el('input', 'acct-in'), unPw = el('input', 'acct-in');
     un.type = 'text'; un.value = a.username || info.username || ''; un.maxLength = 32; un.autocomplete = 'username'; un.setAttribute('autocapitalize', 'none'); un.spellcheck = false; un.setAttribute('aria-label', T('Neuer Benutzername'));
-    unPw.type = 'password'; unPw.placeholder = T('Dein Passwort (zur Bestätigung)'); unPw.autocomplete = 'current-password'; unPw.setAttribute('aria-label', T('Passwort zur Bestätigung'));
+    unPw.hidden = !hasPw; unPw.type = 'password'; unPw.placeholder = T('Dein Passwort (zur Bestätigung)'); unPw.autocomplete = 'current-password'; unPw.setAttribute('aria-label', T('Passwort zur Bestätigung'));
     unBox.append(el('p', 'help', T('Nur zum Einloggen. Auf der Pinnwand stehst du weiter mit deinem Namen.')), (() => { const r2 = el('div', 'acct-row'); r2.append(un, unPw); return r2; })(), btn2(T('Benutzernamen speichern'), 'btn-primary', async b => {
       b.disabled = true;
       try {
@@ -2285,7 +2322,7 @@
       } catch (e) { toast(T(e.message), true, 6000); } finally { b.disabled = false; }
     }));
     row.append(btn2(T('Benutzername ändern'), 'btn-soft', () => { unBox.hidden = !unBox.hidden; if (!unBox.hidden) un.focus(); }));
-    if (info.tfa.mode !== 'off' && !info.tfa.enabled) row.append(btn2(T('Zwei-Faktor einrichten'), 'btn-soft', async () => {
+    if (hasPw && info.tfa.mode !== 'off' && !info.tfa.enabled) row.append(btn2(T('Zwei-Faktor einrichten'), 'btn-soft', async () => {
       const { tfaSetup } = await import('/zwei-faktor.js'); let d;
       d = acctDialog(T('Zwei-Faktor einrichten'), tfaSetup({ post: (path, b) => backend.accountApi(path.replace(/^admin\//, ''), b), toast: m => toast(m), instance: '', onDone: () => { d.close(); toast(T('Zwei-Faktor ist eingeschaltet.'), false, 5000); renderAccountSec(); }, onCancel: () => d.close() }));
     }));
@@ -2294,12 +2331,12 @@
       try { await backend.accountApi('2fa/disable', { password: pw, code: code.trim() }); toast(T('Zwei-Faktor ist aus.')); renderAccountSec(); } catch (e) { toast(T(e.message), true, 6000); }
     }));
     row.append(btn2(T('Abmelden'), 'btn-ghost', async () => {
-      if (!(await confirmDialog(T('Auf diesem Gerät abmelden?'), T('Für alle Cons auf diesem Gerät. Wieder rein geht es mit Benutzername und Passwort.'), T('Abmelden')))) return;
+      if (!(await confirmDialog(T('Auf diesem Gerät abmelden?'), hasPw ? T('Für alle Cons auf diesem Gerät. Wieder rein geht es mit Benutzername und Passwort oder mit einem Anmelde-Link per Mail.') : T('Für alle Cons auf diesem Gerät. Wieder rein geht es mit einem Anmelde-Link per Mail.'), T('Abmelden')))) return;
       await backend.accountLogout(); lastJson = ''; clearCache(); await refresh(); if ($('devicemodal').open) openDevice(); toast(T('Abgemeldet.'));
     }));
     row.append(btn2(T('Konto löschen'), 'btn-ghost danger-link', async () => {
       if (!(await confirmDialog(T('Konto löschen?'), T('Benutzername, Passwort und Anmeldung verschwinden – für alle Cons. Deine Einträge auf den Pinnwänden bleiben als Name stehen, bis die Orga die Daten der Con löscht. Für künftige Cons bekommst du nach der Zahlung einen neuen Zugang.'), T('Weiter'), true))) return;
-      const pw = prompt(T('Zur Bestätigung: dein Passwort')); if (pw == null) return;
+      const pw = hasPw ? prompt(T('Zur Bestätigung: dein Passwort')) : ''; if (pw == null) return;
       try { await backend.accountApi('loeschen', { password: pw }); backend.clearAccountLocal(); lastJson = ''; clearCache(); await refresh(); if ($('devicemodal').open) openDevice(); toast(T('Dein Konto ist gelöscht.'), false, 6000); }
       catch (e) { toast(T(e.message), true, 6000); }
     }));
@@ -2307,14 +2344,20 @@
     const who = el('div', 'pin-row'), wl = el('div');
     wl.append(el('b', null, info.username), el('small', null, [info.firstName + ' ' + info.lastName, tfaTxt].filter(Boolean).join(' · ')));
     who.append(wl);
-    body.replaceChildren(...[who, notHereMsg ? el('p', 'help', T(notHereMsg)) : null, row, pwBox, unBox].filter(Boolean));
+    const noPw = hasPw ? null : el('p', 'help', T('Du bist über den Link aus der Mail angemeldet. Ein Passwort ist freiwillig, zum Beispiel für die App auf dem Startbildschirm.'));
+    body.replaceChildren(...[who, noPw, notHereMsg ? el('p', 'help', T(notHereMsg)) : null, row, pwBox, unBox].filter(Boolean));
   }
   function renderAccountSecLoggedOut(){ backend.clearAccountLocal(); $('acct-login').hidden = false; $('acct-sec').hidden = true; }
-  // Link aus der Zugangs-Mail: …/c/<kürzel>#konto=<token> → Passwort festlegen
-  (async () => {
-    const m = location.hash.match(/^#konto=([\w-]{20,})$/); if (!m) return;
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
-    let info; try { info = await backend.accountSetupCheck(m[1]); } catch (e) { await confirmDialog(T('Link gilt nicht mehr'), T(e.message), T('OK'), false, T('Schließen')); return; }
+  /** Link aus der Mail: meldet direkt an. Mit Passwort oder Pflicht zu Zwei-Faktor legt er ein (neues) Passwort fest. */
+  async function openLink(link){
+    let info; try { info = await backend.accountSetupCheck(link); } catch (e) { await confirmDialog(T('Link gilt nicht mehr'), T(e.message), T('OK'), false, T('Schließen')); return; }
+    if (info.direct) {
+      const a = backend.account(), same = a && a.username === info.username;
+      if (same && backend.myPeople().some(p => p.account)) { if ($('devicemodal').open) $('devicemodal').close(); toast(tf('Du bist schon angemeldet, {*}.', info.firstName)); return; }
+      if (a && !same && !(await confirmDialog(tf('{*} zusätzlich anmelden?', info.firstName), tf('Auf diesem Gerät ist schon „{*}“ angemeldet. Danach sind beide hier angemeldet, z. B. auf einem gemeinsamen Handy.', a.username), tf('{*} anmelden', info.firstName)))) return;
+      try { await accountDone(await backend.accountLink(link)); } catch (e) { toast(T(e.message), true, 8000); }
+      return;
+    }
     const err = el('div', 'err'), user = el('input', 'acct-in'), p1 = el('input', 'acct-in'), p2 = el('input', 'acct-in');
     user.value = info.username; user.autocomplete = 'username'; user.maxLength = 32; user.setAttribute('autocapitalize', 'none');
     p1.type = p2.type = 'password'; p1.autocomplete = p2.autocomplete = 'new-password'; p1.placeholder = T('Passwort (mind. 8 Zeichen)'); p2.placeholder = T('Passwort wiederholen');
@@ -2327,10 +2370,16 @@
       if (p1.value.length < 8) { err.textContent = T('Das Passwort braucht mindestens 8 Zeichen.'); p1.focus(); return; }
       if (p1.value !== p2.value) { err.textContent = T('Die beiden Passwörter sind verschieden.'); p2.focus(); return; }
       ok.disabled = true;
-      try { const r = await backend.accountSetup(m[1], p1.value, user.value.trim()); d.close(); await accountDone(r, T('Willkommen')); }
+      try { const r = await backend.accountSetup(link, p1.value, user.value.trim()); d.close(); await accountDone(r, T('Willkommen')); }
       catch (e) { err.textContent = T(e.message); } finally { ok.disabled = false; }
     });
     p1.focus();
+  }
+  // …/c/<kürzel>#konto=<link>
+  (async () => {
+    const m = location.hash.match(/^#konto=([\w-]{20,})$/); if (!m) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+    await openLink(m[1]);
   })();
   // Gerät ist schon mit Konto angemeldet (z. B. von einer anderen Con): Person dieser Con still dazuholen
   (async () => {

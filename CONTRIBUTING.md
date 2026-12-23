@@ -29,6 +29,7 @@ npm run dev        # http://localhost:8787 – lokale Datenbank
 npm test           # Tests im Workers-Laufzeitsystem
 npm run check      # TypeScript
 npm run check:js   # Oberfläche: Pinnwand-Bündel, Namen, Syntax
+npm run test:browser -- --project=chrome-pc   # alle Seiten und Abläufe im Browser (vorher: npx playwright install chromium webkit)
 ```
 
 - Die Pinnwand-Quellen liegen in `client/pinnwand/`. Nach Änderungen `npm run build:pinnwand` ausführen und die erzeugten `public/pinnwand*.js` mit einchecken.
@@ -72,6 +73,7 @@ npm run dev        # http://localhost:8787 – local database
 npm test           # Run tests in the Workers runtime
 npm run check      # Check TypeScript
 npm run check:js   # Check board bundles, names and syntax
+npm run test:browser -- --project=chrome-pc   # All pages and flows in the browser (first: npx playwright install chromium webkit)
 ```
 
 - The board source files are in `client/pinnwand/`. After editing them, run `npm run build:pinnwand` and commit the generated `public/pinnwand*.js` files too.

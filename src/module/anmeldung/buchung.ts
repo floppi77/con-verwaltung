@@ -175,12 +175,12 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
     for (const p of roomLost) W('{*} verliert das zugewiesene Zimmer – bitte im Zimmerplan neu zuweisen.', nameOf(p));
     if (!save && places && reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), next)) W('Laut Belegung reichen die Plätze dafür nicht. Du kannst trotzdem speichern.');
 
-    // Zugang und „Passwort vergessen“ gehen mit an die neue Adresse
+    // Zugang und neue Anmelde-Links gehen mit an die neue Adresse
     const mails = newMails(old, next, reg.email, email);
-    if (!save && modulesOf(con).konten && await mailCfg(env)) for (const m of await mailMoves(env, reg.id, mails, true)) {
+    if (!save && modulesOf(con).konten && await mailCfg(env)) for (const m of await mailMoves(env, reg.id, reg.email, mails, true)) {
       const n = m.first + ' ' + m.last;
-      if (!m.ok) W('{*} hat das Konto schon aus einer anderen Anmeldung. „Passwort vergessen“ geht weiter an {*}.', n, m.was);
-      else if (m.pw) W('„Passwort vergessen“ von {*} geht künftig an {*}.', n, m.mail);
+      if (!m.ok) W('{*} hat das Konto schon aus einer anderen Anmeldung. Neue Anmelde-Links gehen weiter an {*}.', n, m.was);
+      else if (m.pw) W('Neue Anmelde-Links für {*} gehen künftig an {*}.', n, m.mail);
       else if (reg.status === 'confirmed') W('{*} bekommt den Zugang zur Pinnwand nach dem Speichern per Mail an {*}.', n, m.mail);
     }
 
@@ -210,7 +210,7 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
   if (!save) return json(out);
   if (reg.status === 'confirmed' && places) out.warnings.push(...await capacityWarnings(env, con, [reg.id]));
   await reauthLive(env, [con.id]);
-  const moved = await followMails(env, con.id, reg.id, mails, true);
+  const moved = await followMails(env, con.id, reg.id, reg.email, mails, true);
   if ((added || out.booking || moved) && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
   const fresh = (await env.DB.prepare('SELECT paid_ms, paid_amount, amount, amount_override FROM registrations WHERE id = ?').bind(id).first<Parameters<typeof openAmount>[0]>())!;
   return json({ ok: true, ...out, open: openAmount(fresh), mailReady: !!(await mailCfg(env)) });

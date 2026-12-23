@@ -12,7 +12,7 @@ import { join, relative } from 'node:path';
 const ROOT = new URL('..', import.meta.url).pathname;
 const EN = JSON.parse(readFileSync(join(ROOT, 'src/i18n/en.json'), 'utf8'));
 const SKIP = new Set(JSON.parse(readFileSync(join(ROOT, 'src/i18n/nicht-uebersetzen.json'), 'utf8')));
-const SKIP_FILES = new Set(['pinnwand.js', 'pinnwand-chat.js', 'pinnwand-essen.js', 'pinnwand-spiele.js', 'pinnwand-statistik.js', // gebaut aus client/pinnwand
+const SKIP_FILES = new Set(['stoerung.js', 'pinnwand.js', 'pinnwand-chat.js', 'pinnwand-essen.js', 'pinnwand-spiele.js', 'pinnwand-statistik.js', // gebaut aus client/pinnwand
   'datenschutz-vorlage.js', // gebaut aus docs/Datenschutz-Vorlage.md
   'datenschutz-umstellung.js', // alter Vorlagentext (Daten zum Umstellen älterer Datenschutztexte)
   'impressum-vorlage.js', // gebaut aus docs/Impressum-Vorlage.md (englische Fassung liegt daneben)
@@ -76,6 +76,7 @@ function uiText(s) {
   if (/^[A-Z_]{2,}$/.test(x) && !/^(LÖSCHEN|OK)$/.test(x)) return false; // KONSTANTE
   if (/^(GET|POST) /.test(x)) return false;
   if (/^\s*(SELECT|FROM|INSERT|UPDATE|DELETE|WITH|CREATE|REPLACE)\b/.test(x) && /\b(FROM|INTO|SET|WHERE|TABLE)\b/.test(x)) return false; // SQL
+  if (/\bjson_(extract|object)\(|\bCOALESCE\(/.test(x)) return false; // SQL-Bruchstück
   if (/^<\?xml|^\[Content_Types\]|^xl\//.test(x)) return false; // Excel-Innereien
   if (/^[a-z0-9{}*\/._-]+$/.test(x) && x.includes('/')) return false; // API-Pfad
   if (/^[a-z]+(\.[a-z]+)+$/i.test(x)) return false; // cv.adminToken

@@ -247,8 +247,7 @@ def build_public(logo, con, url, slug, kontakt):
     c.setFillColor(TEXT); c.setFont('Sans-Black', 14); c.drawString(M, y, 'So funktioniert’s')
     y -= 3.4 * mm
     steps = ([
-        ('Anmelden', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b>: <b>Benutzername</b> und <b>Passwort</b> aus deiner '
-                     'Zugangs-Mail. Das Handy bleibt angemeldet.'),
+        ('Anmelden', 'Den <b>Link in deiner Zugangs-Mail</b> antippen – fertig, ganz ohne Passwort. Das Handy bleibt angemeldet.'),
         ('Mitspielen', 'Tisch antippen › <b>„Mitspielen“</b> – oder selbst <b>„Tisch eröffnen“</b> und Mitspieler aus der Liste wählen.'),
     ] if zu else [
         ('Mitspielen', '<b>„Mitspielen“</b> antippen, ' + NAME + ' und eine eigene <b>4-stellige PIN</b> eintragen. '
@@ -304,8 +303,8 @@ def build_public(logo, con, url, slug, kontakt):
     c.setFillColor(TEXT); c.setFont('Sans-Black', 14); c.drawString(M, y, 'Hilfe, es klappt nicht')
     y -= 3.5 * mm
     helps = ([
-        ('Passwort vergessen?', 'Beim Anmelden <b>„Passwort vergessen?“</b> – der Link kommt per Mail. Benutzername vergessen: die Orga fragen.'),
-        ('Neues Handy?', 'Einfach wieder mit <b>Benutzername</b> und <b>Passwort</b> anmelden – deine Tische sind alle noch da.'),
+        ('Link nicht zur Hand?', 'Unten auf der Pinnwand <b>„Anmelden &amp; Benachrichtigungen“</b>: E-Mail-Adresse eintragen, <b>„Anmelde-Link per Mail schicken“</b>.'),
+        ('Neues Handy?', 'Auch dort den <b>Link aus der Zugangs-Mail</b> öffnen. Älter als 14 Tage? Einen neuen schicken lassen.'),
     ] if zu else [
         ('Erkennt mich nicht mehr?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b>: ' + NAME + ' und deine <b>PIN</b> eingeben.'),
         ('„Name ist schon vergeben“', 'Bist du das? Dann <b>PIN</b> eingeben. Sonst ' + ('einen anderen Nickname wählen.' if nick else 'die Orga fragen.')),
@@ -409,7 +408,7 @@ def build_orga(logo, con, url, slug, orga_url):
     y = table(y, [
         ('Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit Benutzername und Passwort. Dann in der Leiste oben '
                   '<b>Verwaltung</b>: die Verwaltungsseite. Links sechs Gruppen – antippen klappt sie auf. <b>Cons</b> und <b>Einstellungen</b> in der Leiste gelten für alle Cons.'),
-        ('Teilnehmende', 'Mit <b>Konto</b> (Benutzername + Passwort; die Zugangs-Mail kommt automatisch, sobald <b>bezahlt</b>). '
+        ('Teilnehmende', 'Mit <b>Konto</b>: Der Link in der Zugangs-Mail meldet direkt an (kommt automatisch, sobald <b>bezahlt</b>). '
                          'Ohne Anmeldung: <b>Person anlegen</b> mit PIN.'),
         ('Helfer (Orga-Link)', '<b>Admin › Orga-Links › Orga-Link erstellen</b> (mit Bezeichnung, z. B. „Anna“). '
                                'Wer den Link öffnet, ist auf diesem Gerät im Orga-Modus – ohne Passwort. Sperren geht jederzeit.'),
@@ -452,12 +451,13 @@ def build_orga(logo, con, url, slug, orga_url):
         ('Wichtige Ansage an alle', 'Pinnwand › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis, '
                                     'bis sie sie geöffnet haben; wer Benachrichtigungen an hat, bekommt sie aufs Handy.'),
         ('Pinnwand-Zugang', 'Kommt per Mail, sobald <b>bezahlt</b>, an Begleitpersonen mit eigener E-Mail-Adresse direkt. Nochmal: Teilnehmende › Anmeldungen › <b>„Zugang erneut schicken“</b>. '
-                            'Passwort vergessen: selbst auf der Pinnwand oder Einstellungen › Teilnehmer-Konten.'),
+                            'Neuer Anmelde-Link: selbst auf der Pinnwand oder Einstellungen › Teilnehmer-Konten.'),
+        ('Menüpunkt fehlt?', 'Unten im Menü <b>„Alles anzeigen“</b> antippen. „Springe zu …“ findet immer alles.'),
         ('PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Pinnwand › Personen &amp; PINs › '
                           '<b>Neue PIN</b>, persönlich sagen.'),
         ('Person ohne Handy', 'Am Tisch <b>Zahnrad › „Mitspieler verwalten“</b>, aus der Liste wählen und eintragen. Nicht angemeldet (z. B. Helfer): '
                               'erst <b>Pinnwand › Personen &amp; PINs › Person anlegen</b>.'),
-        ('Zwei Personen, ein Handy', 'Mit Konto: nacheinander mit beiden Benutzernamen anmelden. Ohne Konto: am Tisch <b>„…“ › „Weitere Person“</b> '
+        ('Zwei Personen, ein Handy', 'Mit Konto: nacheinander die Anmelde-Links beider Personen öffnen. Ohne Konto: am Tisch <b>„…“ › „Weitere Person“</b> '
                                      'mit eigenem Namen und PIN.'),
         ('Namen', 'Alle geben <b>Vor- und Nachnamen</b> ein, angezeigt wird „Anna Al.“ (bei Gleichstand „Anna Alb.“). '
                   'Oder <b>nur Nicknamen</b>: Pinnwand › Personen &amp; PINs. Ändern: dort je Person.'),

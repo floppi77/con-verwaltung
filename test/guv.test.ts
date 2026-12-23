@@ -1,6 +1,6 @@
 // Gewinn- und Verlustrechnung über alle Cons: Zeitraum, Teilzahlungen über den Jahreswechsel, Rückzahlungen, gelöschte Cons, Rechte.
 import { expect, it } from 'vitest';
-import { paymentParts } from '../src/guv';
+import { paymentParts } from '../src/geldfluss';
 import { anmelden, C, call, con, DB, day } from './hilfen-anmeldung';
 
 const ms = (d: string) => Date.parse(d + 'T12:00:00Z');

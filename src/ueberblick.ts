@@ -1,3 +1,5 @@
+import { incidentTodo } from './stoerungen';
+import { openReports } from './module/anmeldung/selbstauskunft';
 import { failedAccess } from './module/konten/accounts';
 import type { Env } from './env';
 import { json } from './http';
@@ -92,6 +94,11 @@ export async function overview(req: Request, env: Env, con: ConRow) {
     const n = (await one<{ n: number }>("SELECT COUNT(*) AS n FROM mailing_recipients WHERE con_id = ? AND status = 'failed'"))?.n || 0;
     if (n) todo.push({ level: 'kritisch', text: n === 1 ? 'Eine Rundmail konnte nicht zugestellt werden.' : n + ' Rundmails konnten nicht zugestellt werden.', ...at('rundmail', 'Rundmail') });
   }
+  if (who.admin) {
+    const n = await openReports(env);
+    if (n) todo.push({ level: 'kritisch', text: n === 1 ? 'Jemand hat eine Datenauskunft angefordert.' : n + ' Personen haben eine Datenauskunft angefordert.', link: '/#/einstellungen/auskunft', label: 'Datenauskunft' });
+  }
+  if (who.admin) for (const x of await incidentTodo(env)) todo.push({ ...x, link: '/#/einstellungen/stoerungen', label: 'Störungen' });
   if (who.admin && over) {
     const auto = autoOf(con);
     let open = 0;

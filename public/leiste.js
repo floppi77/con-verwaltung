@@ -1,14 +1,15 @@
 // Schnellzugriff für Admins und Orga: dieselbe schmale Leiste oben auf Startseite, Einstellungen, Verwaltung, Anmeldung und Pinnwand.
 // Links das Allgemeine (alle Cons, Einstellungen), daneben die gewählte Con mit Verwaltung, Anmeldungen und Pinnwand. Der Knopf mit dem
-// Con-Namen wechselt die Con und bleibt dabei im selben Bereich. Ohne Con in der Adresse gilt die zuletzt geöffnete, sonst die laufende.
+// Con-Namen wechselt die Con und bleibt dabei im selben Bereich; zweimal getippt führt er wie „Verwaltung“ an deren Anfang: am PC der
+// Überblick, am Handy das Menü. Ohne Con in der Adresse gilt die zuletzt geöffnete, sonst die laufende.
 // Helfer mit Orga-Link sehen nur die Bereiche ihrer Con. Besucher sehen nichts: ohne Anmeldung tut dieses Skript nichts.
 // Wird gleich am Anfang von <body> geladen und baut sich aus dem Gemerkten auf – so springt beim Laden nichts.
 (() => {
   const T = s => (window.CV && window.CV.T ? window.CV.T(s) : s);
   const tf = (tpl, ...a) => { if (window.CV && window.CV.tf) return window.CV.tf(tpl, ...a); let i = 0; return tpl.replace(/\{\*\}/g, () => a[i++]); };
   const box = kind => ({ get: k => { try { return window[kind].getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { v ? window[kind].setItem(k, v) : window[kind].removeItem(k); } catch { /* privates Fenster */ } } });
-  const store = box('localStorage'), tab = box('sessionStorage'); // tab: „wo war ich zuletzt“ gilt nur für diesen Tab
-  const TOKEN = 'cv.adminToken', CONS = 'cv.leiste.cons', AT = 'cv.leiste.at', LAST = 'cv.leiste.con', SET = 'cv.leiste.einstellungen', AREA = 'cv.leiste.bereich.';
+  const store = box('localStorage');
+  const TOKEN = 'cv.adminToken', CONS = 'cv.leiste.cons', AT = 'cv.leiste.at', LAST = 'cv.leiste.con';
   const at = location.pathname.match(/^\/c\/([a-z0-9-]{3,40})(?:\/(verwaltung|anmeldung))?\/?$/);
   const HERE = at ? at[1] : '', PAGE = at ? at[2] || 'pinnwand' : 'start';
   const small = matchMedia('(max-width:999px)'), root = document.documentElement; // i18n-ok: Medienabfrage
@@ -78,6 +79,13 @@
     .ls-end{margin-left:0}[data-leiste=admin] .ls-in .ls-end{display:none}.ls-menu .ls-out{display:flex}
     .ls-menu{font-size:15px;top:calc(100% + 4px)}
   }
+  @media (max-width:999px) and (max-height:540px) and (orientation:landscape){ /* Handy quer: Symbol und Text nebeneinander, dafür flach */
+    html[data-leiste]{--leiste-h:calc(40px + env(safe-area-inset-top))}
+    .leiste{font-size:12.5px}.ls-in{height:40px;max-width:none;justify-content:center;gap:4px}
+    .ls-b,.ls-con .ls-b{flex:0 1 auto;flex-direction:row;gap:6px;height:34px;padding:0 9px}.ls-i,.ls-logo{width:17px;height:17px}
+    .ls-con{flex:0 1 auto;padding:1px 2px}.ls-pick{max-width:170px}.ls-pick .ls-auf{position:static;margin:0 -4px 0 -3px}
+  }
+  @media (max-width:740px) and (max-height:540px) and (orientation:landscape){.ls-l{display:none}.ls-k{display:inline}}
   @media (max-width:479px){.ls-l{display:none}.ls-k{display:inline}}
   @media (max-width:379px){.leiste{font-size:10.5px}.ls-b{padding:0 3px}.ls-pick{flex-basis:56px}}
   @media (prefers-reduced-motion:reduce){.leiste,.ls-pick .ls-auf{transition:none}}
@@ -87,7 +95,7 @@
   html[data-leiste=admin] .brand-txt .eyebrow{display:none}html[data-leiste=admin] .brand-txt h1{display:grid;align-content:center;min-height:48px}
   @media (max-width:460px){html[data-leiste=admin] header.top :is(.lang-btn,.theme-btn){grid-row:1}html[data-leiste=admin] header.top .sub{grid-column:1/-1}}`;
 
-  let cons = [], role = '', nav = null, away = false;
+  let cons = [], role = '', nav = null, away = false, tapped = 0;
   try { cons = JSON.parse(store.get(CONS) || '[]'); if (!Array.isArray(cons)) cons = []; } catch { cons = []; }
   const whoAmI = () => (store.get(TOKEN) ? 'admin' : HERE && (store.get('cv.' + HERE + '.orgaSession') || store.get('cv.' + HERE + '.orgaKey')) ? 'orga' : '');
 
@@ -106,37 +114,34 @@
     if (PAGE === 'start') return /^#\/einstellungen/.test(h) ? 'einstellungen' : /^#?\/?$/.test(h) ? 'cons' : '';
     return PAGE === 'verwaltung' ? (h === '#anmeldungen' ? 'anmeldungen' : 'verwaltung') : PAGE === 'pinnwand' ? 'pinnwand' : '';
   };
-  /** Wo war ich zuletzt? Aus einem anderen Bereich geht es genau dorthin zurück; im Bereich selbst führt der Knopf an den Anfang. */
-  function remember() {
-    if (!role) return;
-    if (HERE && role === 'admin') store.set(LAST, HERE);
-    if (PAGE === 'verwaltung' && location.hash !== '#anmeldungen') tab.set(AREA + HERE, location.hash);
-    if (area() === 'einstellungen') tab.set(SET, location.hash);
-  }
-  const conHref = (c, a) => '/c/' + c.slug + (a === 'pinnwand' ? '' : '/verwaltung' + (a === 'anmeldungen' ? '#anmeldungen' : PAGE === 'verwaltung' && c.slug === HERE ? '' : tab.get(AREA + c.slug)));
-  const switchHref = c => (PAGE === 'pinnwand' && c.board !== false && c.status !== 'archived' ? '/c/' + c.slug : '/c/' + c.slug + '/verwaltung' + (PAGE === 'verwaltung' ? location.hash : ''));
+  const conHref = (c, a) => '/c/' + c.slug + (a === 'pinnwand' ? '' : '/verwaltung' + (a === 'anmeldungen' ? '#anmeldungen' : ''));
+  /** Die Verwaltung öffnet immer am Anfang. Ist man schon darin, ohne neu zu laden (Eingaben bleiben stehen). */
+  const toStart = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; if (PAGE === 'verwaltung') { e.preventDefault(); menu(false); if (location.hash.length > 1) location.hash = ''; else scrollTo(0, 0); } };
+  const goStart = c => { if (PAGE === 'verwaltung' && c.slug === HERE) { menu(false); if (location.hash.length > 1) location.hash = ''; else scrollTo(0, 0); } else location.href = conHref(c, 'verwaltung'); };
+  /** Con-Auswahl: dieselbe Con → Anfang der Verwaltung; eine andere → derselbe Bereich dort. */
+  const switchHref = (c, same) => (same ? conHref(c, 'verwaltung') : PAGE === 'pinnwand' && c.board !== false && c.status !== 'archived' ? '/c/' + c.slug : '/c/' + c.slug + '/verwaltung' + (PAGE === 'verwaltung' ? location.hash : ''));
 
   /* ---------- Aufbau ---------- */
   const label = (long, short) => el('span', { class: 'ls-t' }, short ? [el('span', { class: 'ls-l', text: long }), el('span', { class: 'ls-k', text: short })] : long);
-  const link = (id, href, icon, long, short, tip) => el('a', { class: 'ls-b', id: 'ls-' + id, 'data-area': id, href, title: tip || null, 'aria-label': tip || (short ? long : null) }, ico(icon), label(long, short));
+  const link = (id, href, icon, long, short, tip, onclick) => el('a', { class: 'ls-b', id: 'ls-' + id, 'data-area': id, href, onclick, title: tip || null, 'aria-label': tip || (short ? long : null) }, ico(icon), label(long, short));
   const logo = c => el('img', { class: 'ls-logo', alt: '', src: c.logoUrl || '/c/' + c.slug + '/icon.svg', onerror: e => { e.target.onerror = null; if (!/\/icon\.svg$/.test(e.target.src)) e.target.src = '/c/' + c.slug + '/icon.svg'; } });
   const conLinks = c => [
-    link('verwaltung', conHref(c, 'verwaltung'), 'kompass', T('Verwaltung')),
+    link('verwaltung', conHref(c, 'verwaltung'), 'kompass', T('Verwaltung'), null, null, toStart),
     c.signups === false ? null : link('anmeldungen', conHref(c, 'anmeldungen'), 'personen', T('Anmeldungen'), T('Anmeld.')),
     c.board === false ? null : link('pinnwand', conHref(c, 'pinnwand'), 'pin', T('Pinnwand'))];
 
   function build() {
     const c = role === 'orga' ? { slug: HERE } : chosen(), out = role === 'admin' ? T('Abmelden') : T('Beenden');
-    const pick = role === 'admin' && c ? el('button', { class: 'ls-b ls-pick', type: 'button', id: 'ls-pick', 'aria-expanded': 'false', 'aria-controls': 'ls-menu', 'aria-label': tf('Con wechseln (gewählt: {*})', c.name || c.slug), title: T('Con wechseln'), style: /^#[0-9a-f]{6}$/i.test(c.color || '') ? '--ls-c:' + c.color : null, onclick: () => menu(!opened()) },
+    const pick = role === 'admin' && c ? el('button', { class: 'ls-b ls-pick', type: 'button', id: 'ls-pick', 'aria-expanded': 'false', 'aria-controls': 'ls-menu', 'aria-label': tf('Con wechseln (gewählt: {*})', c.name || c.slug), title: T('Con wechseln'), style: /^#[0-9a-f]{6}$/i.test(c.color || '') ? '--ls-c:' + c.color : null, onclick: () => { const twice = Date.now() - tapped < 700; tapped = Date.now(); if (twice) goStart(c); else menu(!opened()); } },
       logo(c), el('span', { class: 'ls-t', text: c.name || c.slug }), ico('auf', 'ls-auf')) : null;
     const next = el('nav', { class: 'leiste' + (PAGE === 'pinnwand' ? '' : ' ls-rand'), id: 'leiste', translate: 'no', 'aria-label': T('Schnellzugriff') },
       el('div', { class: 'ls-in' },
-        role === 'admin' ? [link('cons', '/#/', 'haus', T('Cons'), null, T('Alle Cons')), link('einstellungen', '/' + (area() === 'einstellungen' ? '#/einstellungen' : tab.get(SET) || '#/einstellungen'), 'zahnrad', T('Einstellungen'), T('Einstell.'), T('Einstellungen für alle Cons'))]
+        role === 'admin' ? [link('cons', '/#/', 'haus', T('Cons'), null, T('Alle Cons')), link('einstellungen', '/#/einstellungen', 'zahnrad', T('Einstellungen'), T('Einstell.'), T('Einstellungen für alle Cons'))]
           : el('span', { class: 'ls-b ls-role' }, ico('schild'), label(T('Orga'))),
         c ? el('div', { class: 'ls-con' }, pick, conLinks(c)) : null,
         el('button', { class: 'ls-b ls-end', type: 'button', onclick: leave, title: role === 'admin' && store.get('cv.adminUser') ? tf('Angemeldet als {*}', store.get('cv.adminUser')) : null }, ico('raus'), label(out))),
       pick ? el('div', { class: 'ls-menu', id: 'ls-menu', hidden: true }, el('h2', { text: T('Con wechseln') }),
-        sorted().map(x => el('a', { href: switchHref(x), 'aria-current': x.slug === c.slug ? 'true' : null, onclick: () => { store.set(LAST, x.slug); menu(false); } }, logo(x),
+        sorted().map(x => el('a', { href: switchHref(x, x.slug === c.slug), 'aria-current': x.slug === c.slug ? 'true' : null, onclick: e => { store.set(LAST, x.slug); menu(false); if (x.slug === HERE) toStart(e); } }, logo(x),
           el('span', { class: 'ls-n' }, el('b', { text: x.name }), el('small', { text: state(x) + ' · ' + days(x) })), x.slug === c.slug ? ico('haken', 'ls-ok') : null)),
         el('div', { class: 'ls-more' },
           c.signups === false ? null : el('a', { href: '/c/' + c.slug + '/anmeldung' }, ico('formular'), T('Anmeldeseite ansehen')),
@@ -155,7 +160,7 @@
   function sync() {
     const was = role; role = whoAmI();
     if (was === 'admin' && role !== 'admin') { store.set(CONS, ''); store.set(AT, ''); store.set(LAST, ''); cons = []; }
-    remember();
+    if (HERE && role === 'admin') store.set(LAST, HERE);
     if (!role) { nav && nav.remove(); nav = null; root.removeAttribute('data-leiste'); hide(false); return; }
     root.setAttribute('data-leiste', role);
     const keep = nav && nav.contains(document.activeElement) ? document.activeElement.id : '', open = opened(), next = build(), a = area();
@@ -190,8 +195,11 @@
     if (role !== 'admin' || PAGE === 'start') return;
     if (Date.now() - Number(store.get(AT) || 0) < 60000 && cons.some(c => c.slug === HERE)) return;
     try {
-      const r = await fetch('/api/cons', { headers: { authorization: 'Bearer ' + store.get(TOKEN) } }), d = await r.json();
-      if (r.ok && 'archiveDeleteMonths' in d) setCons(d.cons); // nur Admins bekommen dieses Feld – sonst ist die Anmeldung abgelaufen, das klärt die Seite
+      const t = store.get(TOKEN), r = await fetch('/api/cons', { headers: { authorization: 'Bearer ' + t } }), d = await r.json();
+      if (r.ok && 'archiveDeleteMonths' in d) setCons(d.cons); // nur Admins bekommen dieses Feld
+      else if (r.ok && PAGE === 'pinnwand' && store.get(TOKEN) === t) { // Anmeldung abgelaufen: als Gast weiter, statt Knöpfe zu zeigen, die nirgends hinführen (die Verwaltung meldet es selbst)
+        store.set(TOKEN, ''); if (!store.get(TOKEN) && performance.now() < 8000) location.reload(); else sync(); // später nicht neu laden: Es könnte schon etwas eingetippt sein
+      }
     } catch { /* ohne Netz: das Gemerkte genügt */ }
   }
 

@@ -1,3 +1,6 @@
+import { askFromAccount, reportDone, reportList, reportPreview, reportSend, reportSettings } from './module/anmeldung/selbstauskunft';
+import { browserReport, doneIncidents, listIncidents } from './stoerungen';
+import { backupNow, backupParts, backupPreview, backupUpload, deleteBackup, listBackups, restoreBackup } from './sicherung';
 import { touchAdmin } from './module/konten/aktiv';
 import { currency, changeCurrency } from './currency';
 import { isDemo, keepThemeForDemo } from './demo/demo-basis';
@@ -15,6 +18,7 @@ import { IMPRESSUM_MAX, impressumOf, impressumOff } from './impressum';
 import { contactAddress, EMAIL_RE, saveContactAddress, sendContact } from './kontakt';
 import { paymentCsv, paymentDelete, paymentGroups } from './zahlungen';
 import { profitAndLoss } from './guv';
+import { datevFile, euer, journal, saveDatev } from './euer';
 import { financeExport, financeInvoicePdf, financeOverview, financeHold, financeRetention } from './finanzamt';
 import { expenseFile, deleteExpenseArchive } from './module/ausgaben/records';
 import EN from './i18n/en.json';
@@ -24,7 +28,7 @@ import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, ver
 import { conInput, password, text } from './validate';
 import { attempt, checkLock, clearFails, clearPrefixStmt, clientIp, giveBack, recordFail } from './lock';
 import { handleConApi } from './conapi';
-import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, range, reauthAllLive, settingsOf, type ConRow } from './con';
+import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, range, reauthAllLive, reauthLive, bump, settingsOf, type ConRow } from './con';
 import { inviteOnly, stateOf } from './module/anmeldung/signup';
 import { loadRegSettings } from './module/anmeldung/registration';
 import { pushKey } from './module/pinnwand/push';
@@ -89,9 +93,10 @@ async function requireAdmin(req: Request, env: Env) {
   if (!a) throw new ApiError(401, 'Bitte als Admin anmelden.');
   return a;
 }
-async function requireOwner(req: Request, env: Env) {
+const OWNER_BACKUP = 'Sicherungen herunterladen, hochladen und zurückspielen darf nur der Haupt-Admin.';
+async function requireOwner(req: Request, env: Env, msg = 'Weitere Admins verwaltet nur der Haupt-Admin.') {
   const a = await requireAdmin(req, env);
-  if (!a.owner) throw new ApiError(403, 'Weitere Admins verwaltet nur der Haupt-Admin.');
+  if (!a.owner) throw new ApiError(403, msg);
   return a;
 }
 /** Benutzername: 3–32 Zeichen, Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich (Groß/klein egal). */
@@ -154,10 +159,12 @@ const publicCon = (c: ConRow) => ({
 });
 function insertCon(env: Env, c: ReturnType<typeof conInput>, status: string, id = crypto.randomUUID()) {
   return env.DB.prepare(
-    `INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, status, created_ms, settings)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(id, c.slug, c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, status, Date.now(), JSON.stringify({ place: c.place }));
+    `INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, status, created_ms, settings, time_zone)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(id, c.slug, c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, status, Date.now(), JSON.stringify({ place: c.place }), c.timeZone);
 }
+/** Vorgabe für neue Cons: die Zeitzone der zuletzt angelegten. */
+const lastZone = async (env: Env) => (await env.DB.prepare('SELECT time_zone FROM cons ORDER BY created_ms DESC LIMIT 1').first<string>('time_zone')) || 'Europe/Berlin';
 const isUniqueError = (e: unknown) => /UNIQUE constraint failed: cons\.slug/i.test(String((e as Error)?.message || e));
 
 /* ---------- Endpunkte ---------- */
@@ -171,7 +178,7 @@ const routes: Record<string, Handler> = {
   /** Sprache für diese Seite: persönliche Wahl (Cookie) oder Voreinstellung der Instanz; bei Englisch das Wörterbuch dazu (vor dem ersten Zeichnen). */
   'GET /api/sprache.js': async (req, env) => {
     const lang = await langOf(req, env), def = await defaultLang(env), time = await timeFormatOf(env);
-    return new Response('window.CV_CURRENCY=' + JSON.stringify(currency()) + ';window.CV_LANG=' + JSON.stringify(lang) + ';window.CV_DEFAULT_LANG=' + JSON.stringify(def) + ';window.CV_TIME=' + JSON.stringify(time) + ';' +
+    return new Response('window.CV_CURRENCY=' + JSON.stringify(currency()) + ';window.CV_LANG=' + JSON.stringify(lang) + ';window.CV_DEFAULT_LANG=' + JSON.stringify(def) + ';window.CV_TIME=' + JSON.stringify(time) + ';window.CV_VERSION=' + JSON.stringify(VERSION) + ';' +
       (lang === 'en' ? 'document.write(\'<script src="/api/i18n-en.js?v=' + EN_HASH + '"><\\/script>\');' : ''),
       { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
   },
@@ -296,7 +303,7 @@ const routes: Record<string, Handler> = {
     const pw = password(b.password);
     const name = text(b.instanceName, 60, 'einen Namen für eure Con-Verwaltung');
     // Die erste Con ist freiwillig: der Assistent legt sie danach (oder später) über „Neue Con“ an
-    const con = b.con && typeof b.con === 'object' ? conInput(b.con as Record<string, unknown>) : null;
+    const con = b.con && typeof b.con === 'object' ? conInput(b.con as Record<string, unknown>, 'Europe/Berlin') : null;
     const h = await hashPassword(pw), s = await newSession(env, 'admin', 1), now = Date.now();
     try {
       await env.DB.batch([ // eine Transaktion: alles oder nichts
@@ -565,6 +572,7 @@ const routes: Record<string, Handler> = {
   'POST /api/konto/passwort': async (req, env) => accountPassword(req, env),
   'POST /api/konto/benutzername': async (req, env) => accountUsername(req, env),
   'POST /api/konto/abmelden': async (req, env) => accountLogout(req, env),
+  'POST /api/konto/auskunft': async (req, env) => askFromAccount(req, env),
   'POST /api/konto/loeschen': async (req, env) => accountDelete(req, env),
   'POST /api/konto/2fa/start': async (req, env) => accountTfaStart(req, env),
   'POST /api/konto/2fa/enable': async (req, env) => accountTfaEnable(req, env),
@@ -576,7 +584,37 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/zahlungen/loeschen': async (req, env) => { await requireAdmin(req, env); return paymentDelete(env, await readBody(req)); },
   /* ---------- Daten fürs Finanzamt (auch von gelöschten Cons) ---------- */
   /* ---------- Gewinn- und Verlustrechnung über alle Cons ---------- */
+  // Störungen: Meldung aus dem Browser (ohne Anmeldung), Liste und „Erledigt“ für Admins
+  'POST /api/stoerung': async (req, env) => browserReport(req, env),
+  'GET /api/admin/stoerungen': async (req, env) => { await requireAdmin(req, env); return listIncidents(env); },
+  'POST /api/admin/stoerungen': async (req, env) => { await requireAdmin(req, env); return doneIncidents(env, String((await readBody(req)).id || '')); },
+  // Von Teilnehmenden angeforderte Datenauskünfte: Einstellung, offene Anfragen, ansehen, verschicken
+  'GET /api/admin/auskunft': async (req, env) => { await requireAdmin(req, env); return reportList(env); },
+  'POST /api/admin/auskunft': async (req, env) => { await requireAdmin(req, env); return reportSettings(req, env); },
+  'POST /api/admin/auskunft/vorschau': async (req, env) => { await requireAdmin(req, env); return reportPreview(req, env); },
+  'POST /api/admin/auskunft/senden': async (req, env) => { await requireAdmin(req, env); return reportSend(req, env); },
+  'POST /api/admin/auskunft/erledigt': async (req, env) => { await requireAdmin(req, env); return reportDone(req, env); },
+  // Sicherung (nur Admins; Dateien und Zurückspielen nur der Haupt-Admin): Liste, jetzt sichern, herunterladen, hochladen, zurückspielen
+  'GET /api/admin/sicherung': async (req, env) => listBackups(env, !!(await requireAdmin(req, env)).owner),
+  'POST /api/admin/sicherung': async (req, env) => backupNow(env, !!(await requireAdmin(req, env)).owner),
+  'GET /api/admin/sicherung/vergleich': async (req, env, url) => { await requireAdmin(req, env); return backupPreview(env, url.searchParams.get('id') || ''); },
+  'GET /api/admin/sicherung/datei': async (req, env, url) => { await requireOwner(req, env, OWNER_BACKUP); return backupParts(env, url.searchParams.get('id') || '', Number(url.searchParams.get('nach')) || 0); },
+  'POST /api/admin/sicherung/hochladen': async (req, env) => { await requireOwner(req, env, OWNER_BACKUP); return backupUpload(req, env); },
+  'POST /api/admin/sicherung/loeschen': async (req, env) => { await requireOwner(req, env, OWNER_BACKUP); return deleteBackup(env, String((await readBody(req)).id || '')); },
+  'POST /api/admin/sicherung/zurueck': async (req, env) => {
+    await requireOwner(req, env, OWNER_BACKUP);
+    const b = await readBody(req);
+    if (!/^(ZURÜCK|RESTORE)$/.test(String(b.confirm ?? '').trim().toUpperCase())) throw new ApiError(400, 'Zur Bestätigung bitte ZURÜCK eintippen.');
+    const before = await restoreBackup(env, String(b.id || ''));
+    for (const c of (await env.DB.prepare('SELECT id FROM cons').all<{ id: string }>()).results) { await bump(env, c.id).run(); await reauthLive(env, [c.id]); } // offene Seiten laden neu
+    return json({ ok: true, before });
+  },
+
   'GET /api/admin/guv': async (req, env, url) => { await requireAdmin(req, env); return profitAndLoss(env, url); },
+  'GET /api/admin/euer': async (req, env, url) => { await requireAdmin(req, env); return euer(env, url); },
+  'GET /api/admin/euer/buchungsliste': async (req, env, url) => { await requireAdmin(req, env); return journal(env, url, await langOf(req, env)); },
+  'GET /api/admin/euer/datev': async (req, env, url) => { await requireAdmin(req, env); return datevFile(env, url, await langOf(req, env)); },
+  'POST /api/admin/euer/datev': async (req, env) => { await requireAdmin(req, env); return saveDatev(env, await readBody(req)); },
   'GET /api/admin/finanzamt': async (req, env) => { await requireAdmin(req, env); return financeOverview(env); },
   'POST /api/admin/finanzamt/beleg': async (req, env) => {
     await requireAdmin(req, env);
@@ -634,9 +672,9 @@ const routes: Record<string, Handler> = {
   'POST /api/cons': async (req, env) => {
     await requireAdmin(req, env);
     const b = await readBody(req);
-    const c = conInput(b);
+    const c = conInput(b, await lastZone(env));
     const status = b.status === 'active' ? 'active' : 'draft';
-    const shifted = b.copyFrom ? shiftSnapshot(await templateSource(env, String(b.copyFrom)), c.firstDay, c.lastDay, 'Europe/Berlin') : null;
+    const shifted = b.copyFrom ? shiftSnapshot(await templateSource(env, String(b.copyFrom)), c.firstDay, c.lastDay, c.timeZone) : null;
     // Module aus dem Assistenten (fehlt = wie Vorlage bzw. alles an)
     const mods = b.modules && typeof b.modules === 'object' ? choiceFromInput(b.modules as Record<string, unknown>) : null;
     if (mods && !mods.ok) throw new ApiError(400, 'Mindestens „Pinnwand“ oder „Anmeldung“ muss an sein.');

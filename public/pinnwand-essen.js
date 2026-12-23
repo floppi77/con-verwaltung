@@ -26,7 +26,7 @@ PinnwandModul.registrieren('essen', ctx => {
       const list = el('ul', 'meal-list');
       live.forEach(s => { const r = el('li'); r.append(el('b', null, SHORT[s.day] + ' · ' + MEAL[s.meal]), ' ', el('small', null, tf('bis {*}', whenTxt(s.deadlineMs)) + (s.counts && s.counts.total ? ' · ' + mealCount(s.counts) : ''))); list.append(r); });
       txt.append(list);
-      const act = el('div', 'lunch-act'), no = btn(T('Nein, danke'), 'btn-ghost', () => decline(p, no));
+      const act = el('div', 'lunch-act'), no = btn('', 'btn-ghost', () => decline(p, no)); no.append(el('span', 'long', T('Nein, danke')), el('span', 'short', T('Nein')));
       no.setAttribute('aria-label', tf('Nein, danke – „{*}“ ausblenden', p.title));
       if (notYet) { const n = el('div', 'lunch-bis'); n.append(icon('lock'), tf('Eintragen ab {*}', whenTxt(p.openFromMs))); act.append(n, no); }
       else act.append(btn(T('Eintragen'), 'btn-primary', () => { mealOpen = p.id; render(); }, 'plus'), no);

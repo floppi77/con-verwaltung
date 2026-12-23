@@ -189,7 +189,7 @@ function showPreview(view) {
   window.scrollTo(0, 0);
   if (view === 'form') showForm();
   else if (view === 'mine') {
-    const amount = 4500, m = { status: 'confirmed', helper: false, paid: false, amount, amountText: euro(amount), linesMatch: true, ref: d.ref, paymentText: d.paymentText,
+    const amount = 4500, m = { status: 'confirmed', helper: false, paid: false, amount, amountText: euro(amount), linesMatch: true, ref: d.ref, payRef: d.ref, paymentText: d.paymentText, pay: d.pay || null,
       openAmount: 0, persons: [{ firstName: 'Anna', lastName: 'Beispiel', cost: [{ label: 'Übernachtung pro Nacht', qty: 3, sum: amount }] }], cancelPolicy: F.cancelPolicy ? { text: F.cancelPolicy } : null };
     $('main').replaceChildren(el('div', { class: 'card vw-sec' }, el('h2', { text: 'Meine Anmeldung' }), el('p', { class: 'help', text: 'Beispiel: Anna Beispiel, 3 Nächte. Die Zahlungsinfo erscheint, sobald dein Platz zugesagt ist.' })), costCard(m));
   } else {
@@ -298,7 +298,7 @@ function renderForm(edit) {
   const f = main.querySelector('form.reg-form'); if (f) syncSteps(f); else main.classList.remove('reg-deep');
 }
 /** Wunsch-Benutzername (nur mit Teilnehmer-Konten): nur zum Einloggen – auf der Pinnwand steht weiter der Name (Nickname in Klammern).
- *  Neu gewählt wird er beim Passwort-Festlegen; hier nur noch, wenn schon ein Wunsch gespeichert ist (zum Ändern). */
+ *  Ändern geht jederzeit auf der Pinnwand unter „Dein Konto“; hier nur noch, wenn schon ein Wunsch gespeichert ist (zum Ändern). */
 function usernameField(p, i) {
   if (!F.modules || F.modules.konten === false || p.hasAccount || !p.usernameWish) return null;
   const status = el('p', { class: 'help', 'aria-live': 'polite' });
@@ -319,7 +319,7 @@ function usernameField(p, i) {
   const input = inp(() => p.usernameWish, v => { p.usernameWish = v.trim(); check(v); }, { max: 32, ac: 'off', ph: 'z. B. ' + ((p.firstName || 'anna').toLowerCase().replace(/[^a-zäöüß0-9]/g, '') || 'anna') + '42' });
   input.setAttribute('autocapitalize', 'none'); input.setAttribute('spellcheck', 'false');
   const f = field('Benutzername zum Einloggen', input,
-    'Nur zum Einloggen auf der Pinnwand – angezeigt wirst du dort weiter mit deinem Namen' + (F.nameMode === 'nick' ? ' (Nickname)' : ' (Nickname in Klammern)') + '. Leer = wir schlagen vorname.nachname vor. Vergeben wird er, sobald deine Anmeldung bezahlt ist; beim Passwort-Festlegen kannst du ihn noch ändern.',
+    'Nur zum Einloggen auf der Pinnwand – angezeigt wirst du dort weiter mit deinem Namen' + (F.nameMode === 'nick' ? ' (Nickname)' : ' (Nickname in Klammern)') + '. Leer = wir schlagen vorname.nachname vor. Vergeben wird er, sobald deine Anmeldung bezahlt ist; ändern kannst du ihn später auf der Pinnwand unter „Dein Konto“.',
     'optional');
   f.append(status);
   if (p.usernameWish) check(p.usernameWish);
@@ -329,7 +329,7 @@ function usernameField(p, i) {
 const accountsOn = () => !(F.modules && (F.modules.konten === false || F.modules.pinnwand === false));
 function mateMailHint(p) {
   if (!accountsOn()) return 'Damit die Orga diese Person direkt erreicht.';
-  if (p.hasPassword) return 'Diese Person hat schon ein eigenes Passwort. Eine neue Adresse für „Passwort vergessen“ trägt nur die Orga ein.';
+  if (p.hasPassword) return 'Diese Person nutzt ihr Konto schon selbst. Eine neue Adresse für ihre Anmelde-Links trägt nur die Orga ein.';
   return payOn() ? 'Für ein eigenes Benutzerkonto: Sobald ihr bestätigt und bezahlt seid, geht der Zugang zur Pinnwand direkt an diese Adresse. Ohne Adresse steht er in deiner Mail.'
     : 'Für ein eigenes Benutzerkonto: Sobald ihr bestätigt seid, geht der Zugang zur Pinnwand direkt an diese Adresse. Ohne Adresse steht er in deiner Mail.';
 }
@@ -692,7 +692,28 @@ function costCard(m) {
 }
 /** Zahlungsinfo der Orga (mit Auszeichnung) und darunter der Verwendungszweck dieser Anmeldung – außer er steht schon in der Zahlungsinfo. */
 const payText = m => el('div', { class: 'pay' }, m.paymentText ? renderRich(m.paymentText, 'info') : null,
-  (m.paymentText || '').includes(m.payRef || m.ref) ? null : el('p', null, 'Verwendungszweck: ', el('span', { translate: 'no', text: m.payRef || m.ref })));
+  m.pay || (m.paymentText || '').includes(m.payRef || m.ref) ? null : el('p', null, 'Verwendungszweck: ', el('span', { translate: 'no', text: m.payRef || m.ref })), payBox(m.pay));
+/** Überweisen ohne Abtippen: QR-Code für die Banking-App, dazu jeder Wert zum Kopieren (am Handy lässt sich der eigene Bildschirm ja nicht scannen). */
+function payBox(p) {
+  if (!p) return null;
+  const copy = (label, shown, value) => el('div', { class: 'pay-row' }, el('span', { class: 'pay-l', text: label }), el('span', { class: 'pay-v', translate: 'no', text: shown }),
+    el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-label': label + ' kopieren', text: 'Kopieren', onclick: async () => {
+      try { await navigator.clipboard.writeText(value); toast('Kopiert.'); } catch { toast('Kopieren ging nicht – bitte von Hand markieren.', 5000); } } }));
+  const svg = p.qr ? new DOMParser().parseFromString(p.qr, 'image/svg+xml').documentElement : null;
+  return el('div', { class: 'pay-box' },
+    svg ? el('figure', { class: 'pay-qr' }, document.importNode(svg, true), el('figcaption', null, 'Mit der Banking-App scannen oder das Bild dort öffnen.'),
+      el('button', { class: 'btn btn-soft btn-sm', type: 'button', text: 'Als Bild speichern', onclick: () => saveQr(p.qr) })) : null,
+    el('div', { class: 'pay-rows' }, copy('Kontoinhaber', p.holder, p.holder), copy('IBAN', p.iban, p.iban.replace(/ /g, '')), p.bic ? copy('BIC', p.bic, p.bic) : null,
+      copy('Betrag', euro(p.cents), (p.cents / 100).toFixed(2).replace('.', window.CV?.lang === 'en' ? '.' : ',')), copy('Verwendungszweck', p.ref, p.ref)));
+}
+function saveQr(svg) {
+  const img = new Image(), url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  img.onload = () => {
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 640; x.imageSmoothingEnabled = false; x.fillStyle = '#fff'; x.fillRect(0, 0, 640, 640); x.drawImage(img, 0, 0, 640, 640); URL.revokeObjectURL(url);
+    c.toBlob(b => { const a = el('a', { href: URL.createObjectURL(b), download: 'QR-Code-Ueberweisung.png' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); }, 'image/png');
+  };
+  img.src = url;
+}
 function showMine(o = {}) {
   $('main').classList.remove('reg-deep');
   const m = mine, [stTxt, stIc] = STATUS[m.status] || [m.status, ''];
@@ -746,6 +767,7 @@ function showMine(o = {}) {
       el('button', { class: 'btn btn-ghost', type: 'button', text: 'Andere Anmeldung', onclick: () => { store.set(''); mine = null; showForm(); } })),
     !m.canEdit && m.status !== 'cancelled' ? el('p', { class: 'help', text: 'Ändern geht nur noch über die Orga.' }) : null,
     boardHint(m),
+    reportCard(m),
     deleteCard(m),
   ].filter(Boolean));
 }
@@ -761,6 +783,18 @@ function boardHint(m) {
 }
 
 /* ---------- Eigene Daten löschen ---------- */
+/** Datenauskunft (Art. 15 DSGVO) anfordern. Wessen Daten und wohin, entscheidet allein der Server anhand des persönlichen Links. */
+function reportCard(m) {
+  const out = el('p', { class: 'help', role: 'status' });
+  const go = el('button', { class: 'btn btn-soft', type: 'button', text: 'Meine Daten anfordern', onclick: async () => {
+    if (!confirm('Datenauskunft an ' + m.email + ' schicken?')) return;
+    go.disabled = true;
+    try { out.textContent = (await api('anmeldung/meine/auskunft', {}, token())).message; } catch (e) { toast(e.message, 7000); go.disabled = false; }
+  } });
+  return el('details', { class: 'card more' }, el('summary', { text: 'Welche Daten sind über mich gespeichert?' }),
+    el('p', { class: 'help', text: 'Du bekommst eine Mail mit allem, was zu dir gespeichert ist: Anmeldungen, Pinnwand und Konto. Sie geht nur an ' + m.email + '.' }),
+    el('div', { class: 'actions' }, go), out);
+}
 function deleteCard(m) {
   const word = el('input', { type: 'text', maxlength: 10, placeholder: 'LÖSCHEN', autocomplete: 'off', 'aria-label': 'Zur Bestätigung LÖSCHEN eintippen' });
   word.style.maxWidth = '12em';

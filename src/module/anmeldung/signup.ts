@@ -1,3 +1,4 @@
+import { erasedStmt } from '../../sicherung';
 import { plain as stripFormat } from '../../richtext';
 import { isDemo, mailMsg } from '../../demo/demo-basis';
 import type { Env } from '../../env';
@@ -12,10 +13,11 @@ import { NICK_MAX, isDeleteWord, line, multiline } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
 import { guarded } from '../../folge';
 import { attempt, checkLock, clientIp, recordFail, takeTry } from '../../lock';
-import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
+import { EMAIL, mailBudget, mailCfg, sendMail, sendWithImage } from '../../mail';
+import { PAY_IMAGE_NOTE, accountOf, payCard, payImage } from '../../girocode';
 import { whenText, zonedMs } from '../../tz';
 import { type Lang, keep, langOf, tf } from '../../i18n/i18n';
-import { namesRef, payRef, withTexts } from '../../textvars';
+import { namesRef, payRef, withAccount, withTexts } from '../../textvars';
 import { billingOf, cleanBilling, fireAuto } from '../rechnung/billing';
 import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
@@ -337,7 +339,7 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
   ]) : [[], []];
   // Pinnwand-Verknüpfung je Person (Name auf der Pinnwand) und Vorschlag für neue
   const ids = rows.results.map(r => r.person_id).filter(Boolean) as string[];
-  const withPw = new Set(rows.results.some(r => r.account_id) ? (await env.DB.prepare("SELECT r.id FROM registrants r JOIN accounts a ON a.id = r.account_id WHERE r.registration_id = ? AND a.pw_hash != ''").bind(reg.id).all<{ id: string }>()).results.map(r => r.id) : []);
+  const withPw = new Set(rows.results.some(r => r.account_id) ? (await env.DB.prepare("SELECT r.id FROM registrants r JOIN accounts a ON a.id = r.account_id WHERE r.registration_id = ?1 AND (a.pw_hash != '' OR (a.last_login_ms > 0 AND r.sort > 0 AND a.email != ?2))").bind(reg.id, reg.email.trim().toLowerCase()).all<{ id: string }>()).results.map(r => r.id) : []);
   const linked = new Map<string, { id: string; name: string; nickname: string }>(ids.length ? (await env.DB.prepare('SELECT id, name, nickname FROM people WHERE id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all<{ id: string; name: string; nickname: string }>()).results.map(p => [p.id, p] as const) : []);
   return {
     ref: refText(s, reg.ref_no), payRef: payRef(s, reg.ref_no, name), email: reg.email, note: reg.note, inviteOk: !!reg.invite_ok, createdMs: reg.created_ms,
@@ -357,7 +359,8 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
     }),
     boardOk: reg.status === 'confirmed' && con.status !== 'archived' && modulesOf(con).konten,
     amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount, helper: !!reg.helper,
-    paid: !!reg.paid_ms, paymentText: s.paymentText,
+    paid: !!reg.paid_ms, paymentText: accountOf(s) && s.payment !== false && reg.status === 'confirmed' && !reg.helper && openAmount(reg) > 0 ? s.ownPaymentText || '' : s.paymentText, // Konto steht dann in der Box darunter
+    pay: s.payment !== false && reg.status === 'confirmed' && !reg.helper ? payCard(s, openAmount(reg), payRef(s, reg.ref_no, name)) : null,
     // Stornoregel: Text, ob gerade noch kostenlos; nach dem Stornieren: was mit dem Geld passiert
     cancelPolicy: (p => p ? { text: p.text, untilText: p.untilText, free: Date.now() <= p.untilMs, note: p.note } : null)(cancelPolicy(s, con, lang)),
     paidAmount: reg.paid_ms ? reg.paid_amount ?? amount : 0,
@@ -383,11 +386,13 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
       p.helper && !v.helper && modulesOf(con).zahlung ? tf('als Helfer kostenlos', L) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
   const pol = v.cancelPolicy ? 'Stornierung bis ' + v.cancelPolicy.untilText + ' kostenfrei.' + (v.cancelPolicy.note ? '\n' + keep(v.cancelPolicy.note) : '') : '';
   // schon (teilweise) gezahlt: statt der ganzen Summe nur den Rest verlangen
-  const zweck = namesRef(v.paymentText, v.payRef) ? '' : '\nVerwendungszweck: ' + keep(v.payRef);
-  const dueLines = !v.paid ? 'Betrag: ' + v.amountText + zweck + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
-    : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + zweck + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
+  const payText = v.pay ? withAccount(v.paymentText, { payHolder: v.pay.holder, payIban: v.pay.iban, payBic: v.pay.bic } as RegSettings, L) : v.paymentText;
+  const zweck = namesRef(payText, v.payRef) ? '' : '\nVerwendungszweck: ' + keep(v.payRef);
+  const dueLines = !v.paid ? 'Betrag: ' + v.amountText + zweck + (payText ? '\n\n' + keep(stripFormat(payText)) : '')
+    : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + zweck + (payText ? '\n\n' + keep(stripFormat(payText)) : '')
     : 'Betrag: ' + v.amountText + '\nDeine Zahlung ist schon bei uns eingegangen – danke!';
-  const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\n' + dueLines +
+  const image = v.pay && kind !== 'storniert' ? await payImage({ payHolder: v.pay.holder, payIban: v.pay.iban, payBic: v.pay.bic }, v.pay.cents, v.payRef) : null;
+  const pay = (qr: boolean) => v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\n' + dueLines + (qr ? '\n\n' + PAY_IMAGE_NOTE : '') +
     (pol ? '\n\n' + pol : '') : '';
   if (kind === 'storniert') {
     const body = 'Hallo ' + keep(v.persons[0].firstName) + ',\n\ndeine Anmeldung ' + v.ref + ' für ' + cn + ' ist storniert. Dein Platz ist wieder frei.' +
@@ -397,9 +402,9 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
   const head = kind === 'link' ? 'hier ist dein Link zu deiner Anmeldung.' : kind === 'geaendert' ? 'deine Anmeldung wurde geändert.' : 'danke für deine Anmeldung!';
   // Neu und noch nicht entschieden: reine Eingangsbestätigung – ohne Link und ohne Zahlungsinfos
   const plain = kind === 'neu' && v.status === 'pending';
-  const body = 'Hallo ' + keep(v.persons[0].firstName) + ',\n\n' + head + '\n\n' + st + '\n\nAnmeldung ' + v.ref + ':\n' + people + (plain ? '' : pay +
+  const body = (qr: boolean) => 'Hallo ' + keep(v.persons[0].firstName) + ',\n\n' + head + '\n\n' + st + '\n\nAnmeldung ' + v.ref + ':\n' + people + (plain ? '' : pay(qr) +
     '\n\nAnsehen, ändern oder stornieren (bis ' + v.editUntilText + '):\n' + link + '\n\nDiesen Link bitte nicht weitergeben – wer ihn hat, kann die Anmeldung ändern.');
-  try { await sendMail(env, reg.email, (kind === 'link' ? 'Deine Anmeldung – ' : plain ? 'Anmeldung eingegangen – ' : 'Anmeldung ' + v.ref + ' – ') + cn, body, L); return true; }
+  try { await sendWithImage(env, reg.email, (kind === 'link' ? 'Deine Anmeldung – ' : plain ? 'Anmeldung eingegangen – ' : 'Anmeldung ' + v.ref + ' – ') + cn, body, L, plain ? null : image); return true; }
   catch (e) { console.error('mail', e); return false; }
 }
 const later = (env: Env, job: Promise<unknown>) => { if (env.CTX) env.CTX.waitUntil(job); else return job; };
@@ -613,7 +618,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     return { reg, added, left: gone.length, mails };
   });
   if (left) await reauthLive(env, [con.id]); // Pinnwand-Zugang endet: Live-Verbindungen neu prüfen
-  const moved = await followMails(env, con.id, reg.id, mails); // eigene E-Mail-Adresse ergänzt oder berichtigt: Zugang geht (neu) dorthin
+  const moved = await followMails(env, con.id, reg.id, reg.email, mails); // eigene E-Mail-Adresse ergänzt oder berichtigt: Zugang geht (neu) dorthin
   if ((added || moved) && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
   const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
   return json(await view(env, con, fresh, new URL(req.url).origin, await langOf(req, env)));
@@ -652,6 +657,7 @@ export async function deleteRegistration(req: Request, env: Env, con: ConRow) {
       deleteCookStmt(env, con.id, reg.id), // vor den Personen: über sie werden die Einträge gefunden
       env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
       env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(reg.id),
+      erasedStmt(env, reg.id), // kein Papierkorb, und keine Sicherung holt sie zurück
     ]);
   });
   await reauthLive(env, [con.id]);

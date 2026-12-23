@@ -1,0 +1,21 @@
+// Kontodaten im Browser prüfen und aus einem Text herauslesen (Gegenstück zu src/girocode.ts; test/girocode.test.ts vergleicht beide).
+const LEN = { DE: 22, AT: 20, CH: 21, LI: 21, LU: 20, BE: 16, NL: 18, FR: 27, MC: 27, IT: 27, SM: 27, ES: 24, PT: 25, DK: 18, SE: 24, NO: 15, FI: 18, PL: 28, CZ: 24, SK: 24, HU: 28,
+  SI: 19, HR: 21, GR: 27, RO: 24, BG: 22, EE: 20, LV: 21, LT: 20, MT: 31, CY: 28, IE: 22, GB: 22 };
+export const ibanText = v => v.replace(/\s/g, '').replace(/(.{4})/g, '$1 ').trim();
+export function ibanOk(v) {
+  const t = v.replace(/\s/g, '').toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(t) || (t.startsWith('DE') && t.length !== 22)) return false;
+  let rest = 0; for (const ch of (t.slice(4) + t.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55))) rest = (rest * 10 + Number(ch)) % 97;
+  return rest === 1;
+}
+/** Erstes Konto in einem Text: { iban, holder, bic } oder null. Inhaber und BIC nur, wenn sie in einer eigenen Zeile beschriftet sind. */
+export function accountIn(text) {
+  const up = String(text || '').toUpperCase();
+  for (const m of up.matchAll(/(?<![A-Z0-9])([A-Z]{2})\d{2}/g)) {
+    let t = ''; for (let i = m.index; i < up.length && t.length < (LEN[m[1]] || 0); i++) { if (/[A-Z0-9]/.test(up[i])) t += up[i]; else if (!/[ \u00a0-]/.test(up[i])) break; }
+    if (t.length !== LEN[m[1]] || !ibanOk(t)) continue;
+    const holder = /^[ \t*•-]*(?:name|kontoinhaber(?:in)?|inhaber(?:in)?|empf[äa]nger(?:in)?|account holder|payee)[ \t]*:[ \t]*(.+)$/im.exec(text), bic = /\bBIC\b[^A-Z0-9]*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b/.exec(up);
+    return { iban: t, holder: holder ? holder[1].replace(/[*_]/g, '').trim().slice(0, 70) : '', bic: bic ? bic[1] : '' };
+  }
+  return null;
+}

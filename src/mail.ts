@@ -1,3 +1,4 @@
+import { report } from './stoerungen';
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
@@ -55,9 +56,18 @@ export async function sendMail(env: Env, to: string, subject: string, body: stri
   try { await deliverWith(env, c, to, subject, body, replyTo, attachments); }
   catch (e) {
     console.error('mail', c.kind, e instanceof Error ? e.message : e);
+    // Störung beim Versand selbst (Zugangsdaten, Dienst nicht erreichbar) – eine abgelehnte Adresse ist keine, die steht schon bei der Anmeldung
+    if (!/\b55\d\b|recipient|mailbox|address|Empfänger|Adresse/i.test(e instanceof Error ? e.message : String(e))) await report(env, 'aufgabe', 'E-Mail-Versand', e);
     if (attachments?.length && e instanceof MailError && e.message === RELAY_OLD_MSG) throw new ApiError(409, RELAY_OLD_MSG); // der Admin soll das Skript erneuern
     throw new ApiError(502, 'Der E-Mail-Versand hat nicht geklappt.');
   }
+}
+
+/** Mail mit einem Anhang, auf den sie verzichten kann (QR-Code): Kann der Versandweg keine Anhänge, geht sie ohne ihn raus. text(mit Anhang?) */
+export async function sendWithImage(env: Env, to: string, subject: string, text: (image: boolean) => string, lang: Lang, image: Attachment | null) {
+  if (image) try { return await sendMail(env, to, subject, text(true), lang, undefined, [image]); }
+  catch (e) { if (!(e instanceof ApiError && e.message === RELAY_OLD_MSG)) throw e; }
+  return sendMail(env, to, subject, text(false), lang);
 }
 
 /** Tagesgrenze für alle Mails der Instanz (Apps-Script-Kontingent ca. 100/Tag). Zählt einen Versand; liefert die verbleibende Anzahl (0 = keine Mail mehr heute). */

@@ -1,3 +1,4 @@
+import { dropBackupsStmts } from './sicherung';
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, bump, orgaOf, range, settingsOf } from './con';
@@ -126,6 +127,7 @@ async function doRegistrations(env: Env, con: ConRow) {
       access_sent_ms = 2, status = 'purged' WHERE con_id = ?`).bind(con.id), // nur noch Quelle für Einladungen: zählt nirgends als angemeldet
     env.DB.prepare('UPDATE registrations SET booking_details = NULL WHERE con_id = ?').bind(con.id), // Zahlungsart und Beleg (eigene Anweisung: der Zahlungsverlauf hält oben noch den alten Stand fest)
     env.DB.prepare('UPDATE reg_settings SET data = ?, updated_ms = ? WHERE con_id = ?').bind(JSON.stringify({ ...s, enabled: false, purgedMs: Date.now() }), Date.now(), con.id),
+    ...dropBackupsStmts(env, con.id),
   ]);
 }
 
@@ -155,6 +157,7 @@ async function doBoard(env: Env, con: ConRow) {
     env.DB.prepare('DELETE FROM people WHERE con_id = ?').bind(con.id),
     ...['pin:', 'pinday:'].map(k => clearPrefixStmt(env, k + con.id + ':')),
     env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(settings), con.id),
+    ...dropBackupsStmts(env, con.id),
     bump(env, con.id),
   ]);
 }
@@ -180,7 +183,7 @@ async function doSensitive(env: Env, con: ConRow) {
     env.DB.prepare(`UPDATE registrants SET allergies = '', diet = 'normal', smoker = '', gender = '', minor = 0, guardian = '', roommate_wish = '', tariff_id = '' WHERE con_id = ? AND (${SENSITIVE})`).bind(con.id),
     env.DB.prepare("UPDATE registrations SET note = '' WHERE con_id = ? AND note != ''").bind(con.id),
     env.DB.prepare(`UPDATE meal_entries SET note = '', diet = 'normal' WHERE ${POLLS} AND (note != '' OR diet != 'normal')`).bind(con.id),
-    markDone(env, con, 'sensitivePurgedMs'),
+    markDone(env, con, 'sensitivePurgedMs'), ...dropBackupsStmts(env, con.id),
     bump(env, con.id),
   ]);
 }
@@ -197,7 +200,7 @@ async function doMessages(env: Env, con: ConRow) {
     env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM market_messages WHERE item_id IN (SELECT id FROM market_items WHERE con_id = ?)').bind(con.id),
     env.DB.prepare('DELETE FROM push_subs WHERE con_id = ?').bind(con.id),
-    markDone(env, con, 'messagesPurgedMs'),
+    markDone(env, con, 'messagesPurgedMs'), ...dropBackupsStmts(env),
     bump(env, con.id),
   ]);
 }
