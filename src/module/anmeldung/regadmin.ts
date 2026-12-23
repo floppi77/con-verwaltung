@@ -15,7 +15,7 @@ import { randomToken, sha256Hex } from '../../crypto';
 import { mailBudget, mailCfg, sendMail } from '../../mail';
 import { datePlus, whenText } from '../../tz';
 import { cents, euro, loadRegSettings, mealRule, tariffEffect } from './registration';
-import { cancelText, euroL, payRef, withTexts } from '../../textvars';
+import { cancelText, euroL, namesRef, payRef, withTexts } from '../../textvars';
 import { type PersonRow, cancelFreeNow, cancelPolicy, costOf, helperSums, allHelpers, openAmount, refundOf, toIn, typesOf } from './signup';
 import { modulesOf, paidOk } from '../../modulkatalog';
 import { type Lang, defaultLang, keep, langOf, t, tf } from '../../i18n/i18n';
@@ -137,7 +137,7 @@ async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string, pre
   const L = await defaultLang(env), cn = keep(con.name);
   const body = 'Hallo ' + keep(first) + ',\n\n' + (previousStatus === 'pending' ? 'gute Nachricht: Du bist bei „' + cn + '“ dabei' : 'gute Nachricht: Für „' + cn + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
     (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : '') +
-    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + '\nVerwendungszweck: ' + keep(payRef(s, reg.ref_no, name)) + (s.paymentText ? '\n\n' + keep(plain(s.paymentText)) : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
+    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + (namesRef(s.paymentText, payRef(s, reg.ref_no, name)) ? '' : '\nVerwendungszweck: ' + keep(payRef(s, reg.ref_no, name))) + (s.paymentText ? '\n\n' + keep(plain(s.paymentText)) : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
     '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';
   try { await sendMail(env, reg.email, 'Du bist dabei – ' + cn, body, L); return true; }
   catch (e) {

@@ -200,6 +200,8 @@ export const personValues = (p: PersonVals): Record<string, string> => ({
 export const refNo = (s: { refPrefix: string }, n: number) => (s.refPrefix ? s.refPrefix + '-' : '') + String(n).padStart(4, '0');
 /** Verwendungszweck der Überweisung: Anmeldenummer, auf Wunsch (Name im Verwendungszweck) mit dem Namen der anmeldenden Person. */
 export const payRef = (s: { refPrefix: string; refName?: boolean }, n: number, name = '') => refNo(s, n) + (s.refName === true && name.trim() ? ' ' + name.trim() : '');
+/** Nennt der Zahlungstext der Orga den Verwendungszweck schon selbst ({Verwendungszweck})? Dann hängt die App ihn nicht noch einmal an. */
+export const namesRef = (paymentText: string | null | undefined, ref: string) => !!ref && (paymentText || '').includes(ref);
 /** Beispielperson für Vorschau, Probe und die Platzhalter-Knöpfe: Anna Beispiel, Nummer 42, 42 €. */
 export const sampleName = (L: Lang = 'de') => 'Anna ' + (L === 'en' ? 'Example' : 'Beispiel');
 export const samplePerson = (s: RegSettings, L: Lang = 'de') => personValues({ Vorname: 'Anna', Nachname: L === 'en' ? 'Example' : 'Beispiel', Nummer: refNo(s, 42), Zweck: payRef(s, 42, sampleName(L)), Betrag: euroL(4200, L),
@@ -208,14 +210,16 @@ export const samplePerson = (s: RegSettings, L: Lang = 'de') => personValues({ V
 export function paymentBlock(r: { amount: number; amount_override: number | null; paid_ms: number | null; paid_amount?: number | null; helper?: number }, ref: string, s: RegSettings, euro: (c: number) => string, L: Lang = 'de'): string {
   // Modul „Preise & Zahlung“ aus: kostenlos – auch für Anmeldungen, die noch aus der Zeit mit Preisen einen Betrag haben
   const amount = s.payment === false ? 0 : r.amount_override ?? r.amount, T = (x: string, ...a: (string | number)[]) => tf(x, L, ...a);
+  const own = namesRef(s.paymentText, ref), zweck = own ? '' : '\n' + T('Verwendungszweck: {*}', ref);
   if (r.paid_ms && s.payment !== false) {
     const rest = Math.max(0, amount - (r.paid_amount ?? amount)); // seit der Zahlung teurer geworden
     if (!rest) return T('Deine Zahlung ist schon bei uns eingegangen – danke!');
-    return T('Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte überweise sie.', euro(rest)) + '\n' + T('Verwendungszweck: {*}', ref) + (s.paymentText ? '\n\n' + s.paymentText : '');
+    return T('Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte überweise sie.', euro(rest)) + zweck + (s.paymentText ? '\n\n' + s.paymentText : '');
   }
   const board = s.boardAccess !== false; // ohne Teilnehmer-Konten kein Pinnwand-Zugang per Mail
   if (r.helper || amount <= 0) return T(r.helper ? 'Als Helfer bist du kostenlos dabei' : 'Deine Teilnahme ist kostenlos') + T(' – du musst nichts überweisen.') + (board ? T(' Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.') : '');
-  return T('Bitte überweise {*}.', euro(amount)) + '\n' + T('Verwendungszweck: {*}', ref) + (s.paymentText ? '\n\n' + s.paymentText : '') +
+  // Mit eigenem Verwendungszweck ist der Text der Orga schon die ganze Anleitung („Bitte überweise …“) – davor steht dann nur der Betrag
+  return T(own ? 'Fälliger Betrag: {*}' : 'Bitte überweise {*}.', euro(amount)) + zweck + (s.paymentText ? '\n\n' + s.paymentText : '') +
     '\n\n' + T(board ? 'Sobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung mit deinem Zugang zur Pinnwand.' : 'Sobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung.') + (cancelText(s, L) ? '\n\n' + cancelText(s, L) : '');
 }
 

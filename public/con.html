@@ -102,7 +102,7 @@
     @keyframes spin{to{transform:rotate(360deg)}}
 
     /* ---------- Sticky bar ---------- */
-    .bar{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid transparent;transition:border-color .2s}
+    .bar{position:sticky;top:var(--leiste-top,0px);z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid transparent;transition:border-color .2s}
     .bar.stuck{border-bottom-color:var(--border)}
     .bar-inner{padding:10px 16px 12px;display:grid;gap:10px}
     .days{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:14px}
@@ -403,7 +403,7 @@
     .gm-want{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:650;cursor:pointer}
     .gm-want[aria-pressed=true]{background:#e8590c;border-color:#e8590c;color:#fff}
     /* Offline: Leiste oben und Hinweis im Plan */
-    .offbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:8px 16px;background:#5c4a12;color:#fff6d8;font-size:14px}
+    .offbar{position:sticky;top:var(--leiste-top,0px);z-index:30;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:8px 16px;background:#5c4a12;color:#fff6d8;font-size:14px}
     .offbar .off-note{margin:0;font-weight:700}.offbar .off-sub{opacity:.9}
     .pl-off{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(232,180,30,.16);font-size:14px;font-weight:600}
     .ro-clock{display:flex;align-items:center;gap:8px}
@@ -524,12 +524,7 @@
     html:has(dialog[open]),html:has(dialog[open]) body{overflow:hidden}
     input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
 
-    /* ---------- Orga-Modus, nächste Partie, Teilen, Warteliste, Con vorbei ---------- */
-    .orga-bar{display:flex;align-items:center;justify-content:center;gap:8px 12px;flex-wrap:wrap;background:var(--live-soft);color:color-mix(in srgb,var(--live) 80%,var(--text));font-size:13.5px;font-weight:700;padding:8px 14px;text-align:center;border-bottom:1px solid color-mix(in srgb,var(--live) 30%,transparent)}
-    .orga-bar button,.orga-bar .orga-home{border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font-weight:750;font-size:13px;padding:0 14px;min-height:34px}
-    .orga-bar .orga-home{display:inline-flex;align-items:center;text-decoration:none}.orga-bar .orga-home[hidden]{display:none}.orga-bar .ob-s{display:none}
-    /* Handy: Admin-Leiste in einer Zeile – kürzere Knöpfe */
-    @media (max-width:520px){.orga-bar{flex-wrap:nowrap;gap:6px;padding:6px 8px;font-size:12.5px}.orga-bar button,.orga-bar .orga-home{padding:0 10px;font-size:12.5px;white-space:nowrap}.orga-bar .ob-l{display:none}.orga-bar .ob-s{display:inline}}
+    /* ---------- Nächste Partie, Teilen, Warteliste, Con vorbei ---------- */
     .next-up{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0 0 14px}
     .nu{display:flex;align-items:stretch;border:1px solid color-mix(in srgb,var(--mark) 45%,var(--border));background:var(--brand-soft);color:var(--text);border-radius:16px;overflow:hidden}
     .nu-main{flex:1;min-width:0;display:flex;gap:12px;align-items:center;border:0;background:none;text-align:left;padding:11px 14px}
@@ -925,7 +920,7 @@
 </style>
 </head>
 <body>
-<div class="orga-bar" id="orga-bar" hidden><span id="orga-txt" translate="no">🛡️ Orga</span><a class="orga-home" id="orga-home" translate="no" href="/" hidden>🏠 Startseite</a><button type="button" id="orga-hub">⚙️ Verwaltung</button><button type="button" id="orga-exit" translate="no"><span class="ob-l">Orga-Modus beenden</span><span class="ob-s">Beenden</span></button></div>
+<script src="/leiste.js"></script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>

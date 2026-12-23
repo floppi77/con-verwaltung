@@ -59,7 +59,7 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     expect(mails).toHaveLength(1);
     expect(mails[0].to).toBe('anna@example.org');
     expect(mails[0].body).toContain('Betrag: 135,00');
-    expect(mails[0].body).toContain('Verwendungszweck: HB-0001');
+    expect(mails[0].body).toContain('IBAN DE00 1234 / HB-0001'); expect(mails[0].body).not.toContain('Verwendungszweck:'); // steht schon im Zahlungstext, nicht doppelt
     expect(mails[0].body).toContain('IBAN DE00 1234 / HB-0001');
     expect(mails[0].body).toContain('/c/herbst/anmeldung#t=' + r1.data.token);
     const mine = (await call(C + 'anmeldung/meine', undefined, { reg: r1.data.token })).data;

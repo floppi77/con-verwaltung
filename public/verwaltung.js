@@ -423,6 +423,7 @@ function setHeader(c) {
   document.title = tf('{*} · Verwaltung', c.name); $('con-name').textContent = c.name;
   const t = c.theme || (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen';
   $('con-logo').src = c.logoUrl || '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t);
+  window.cvLeiste?.patch(SLUG, { name: c.name, logoUrl: c.logoUrl || '' });
 }
 const narrow = () => matchMedia('(max-width:760px)').matches;
 /* ---------- Module: Bereiche ausgeschalteter Module ausblenden ---------- */
@@ -443,6 +444,7 @@ const payOn = () => mods().zahlung !== false;
 /** Kopfzeile: „Zur Pinnwand“ – bzw. „Zur Anmeldung“, wenn die Con keine Pinnwand nutzt. */
 function syncBoardLink() {
   const b = $('to-board'), board = mods().pinnwand;
+  window.cvLeiste?.patch(SLUG, { board: !!board, signups: !!mods().anmeldung });
   b.href = '/c/' + SLUG + (board ? '' : '/anmeldung'); b.replaceChildren(ico(board ? 'pin' : 'formular'), el('span', { text: board ? T('Zur Pinnwand') : T('Zur Anmeldung') }));
 }
 /** Reihenfolge in der Navigation: Con, Anmeldung einrichten, Teilnehmende, Essen, Pinnwand, Admin. Jede Gruppe klappt einzeln auf. */
@@ -612,6 +614,7 @@ function render() {
   }
 }
 function route() {
+  window.cvLeiste?.sync();
   if (jumpTarget !== JUMP_TASKS[location.hash.slice(1)]) jumpTarget = null;
   render();
   if (!current()) return;
@@ -844,7 +847,7 @@ function secTexts() {
         el('a', { class: 'btn btn-ghost btn-sm', href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/' + (window.CV?.lang === 'en' ? 'Privacy-Template.md' : 'Datenschutz-Vorlage.md'), target: '_blank', rel: 'noopener' }, T('Vorlage mit Erklärungen'))),
         draft.privacyOff ? null : help(T('Die Vorlage ist nur ein Vorschlag und keine Rechtsberatung: Sie beschreibt, was die App speichert und weitergibt. Ob der Text für eure Veranstaltung vollständig und richtig ist, prüft ihr selbst – verantwortlich seid ihr als Veranstalter. Viele Stellen (Abfragen, Tarife, Mail-Anbieter, Fristen) füllt die App über Platzhalter aus euren Einstellungen.')))),
     !payOn() ? null : box(T('Zahlungsinfo'), 'paymentText', { multi: true, max: 1000, ph: T('Kontoinhaber, IBAN, Zahlungsfrist …') },
-      T('Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Die App bucht nichts ab.')),
+      T('Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Steht {Verwendungszweck} schon in deinem Text, hängt die App ihn nicht noch einmal an. Die App bucht nichts ab.')),
   ];
   // Platzhalter oben: so sieht man beim Einfügen Zielfeld und Stelle, ohne zu den Feldern zu scrollen
   return el('div', { class: 'vw-sec' },
@@ -2161,6 +2164,8 @@ $('discard').addEventListener('click', () => { forms.forEach(f => { if (f.dirty(
 /* ---------- Start ---------- */
 async function start() {
   $('to-board').href = '/c/' + SLUG; $('vw-home').href = '/c/' + SLUG + '/verwaltung';
+  // „Verwaltung“ in der Leiste oben, wenn man schon hier ist: ohne Neuladen an den Anfang
+  document.addEventListener('click', e => { if (e.target.closest?.('#ls-verwaltung') && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); history.pushState(null, '', location.pathname); route(); } });
   for (const id of ['vw-home', 'vw-up']) $(id).addEventListener('click', e => { e.preventDefault(); history.pushState(null, '', location.pathname); route(); });
   try {
     if (ls('cv.adminToken')) isAdmin = !!(await rootApi('/api/admin/me').catch(() => ({}))).admin;

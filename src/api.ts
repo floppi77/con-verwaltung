@@ -602,7 +602,7 @@ const routes: Record<string, Handler> = {
     // „Anmelden“ auf der Startseite nur, wenn die Anmeldung gerade offen ist und keine Einladung braucht
     const signup = new Map(await Promise.all(results.filter(c => c.status === 'active' && modulesOf(c).anmeldung && range(c).endMs > Date.now()).map(async c => {
       const s = await loadRegSettings(env, c), st = stateOf(s, c); return [c.id, st === 'open' && inviteOnly(s, c) ? 'invite' : st] as const; })));
-    return json({ cons: results.map(c => ({ ...publicCon(c), signup: signup.get(c.id) || null, ...(admin ? { place: settingsOf(c).place, archiveAtMs: archiveAtMs(c), deleteAtMs: deleteAtMs(c, months) } : {}) })),
+    return json({ cons: results.map(c => ({ ...publicCon(c), signup: signup.get(c.id) || null, ...(admin ? { signups: modulesOf(c).anmeldung, logoUrl: settingsOf(c).logoUrl, place: settingsOf(c).place, archiveAtMs: archiveAtMs(c), deleteAtMs: deleteAtMs(c, months) } : {}) })),
       ...(admin ? { archiveDeleteMonths: months } : {}) });
   },
 

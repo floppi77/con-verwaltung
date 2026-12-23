@@ -1894,18 +1894,8 @@
   $('over-stats').addEventListener('click', () => modCall('statistik', 'open'));
 
   /* ---------- Orga-Modus ---------- */
-  function renderOrgaBar(){
-    $('orga-bar').hidden = !adminKey; $('open-admin').hidden = !!adminKey;
-    const isAdmin = adminKey === 'admin';
-    $('orga-txt').textContent = T(isAdmin ? '🛡️ Admin' : '🛡️ Orga');
-    $('orga-home').hidden = !isAdmin;
-    $('orga-exit').replaceChildren(el('span', 'ob-l', T(isAdmin ? 'Admin-Modus beenden' : 'Orga-Modus beenden')), el('span', 'ob-s', T('Beenden')));
-    $('orga-exit').setAttribute('aria-label', T(isAdmin ? 'Admin-Modus beenden' : 'Orga-Modus beenden'));
-    $('orga-home').replaceChildren('🏠', el('span', 'ob-l', ' ' + T('Startseite')));
-    $('orga-home').setAttribute('aria-label', T('Startseite'));
-  }
-  /* ---------- Einstellungen: eigene Verwaltungsseite (Anmeldung, Con, Räume, Personen, Infos, Essen, Orga-Links) ---------- */
-  $('orga-hub').addEventListener('click', () => { location.href = VW; });
+  // Die Leiste oben (leiste.js) zeigt Verwaltung, Anmeldungen, Pinnwand und „Beenden“; hier nur der Knopf „Admin-Anmeldung“ unten.
+  function renderOrgaBar(){ $('open-admin').hidden = !!adminKey; window.cvLeiste?.sync(); }
   /* ---------- Admin-Anmeldung auf der Pinnwand ---------- */
   $('open-admin').addEventListener('click', () => { $('admin-error').textContent = ''; $('admin-pw').value = ''; $('admin-code').value = ''; $('admin-code-f').hidden = true;
     let u = ''; try { u = localStorage.getItem('cv.adminUser') || ''; } catch (_) {}
@@ -1916,7 +1906,7 @@
       const r = await backend.adminLogin($('admin-pw').value, $('admin-code').value.trim(), $('admin-user').value.trim());
       if (r === 'need2fa') { $('admin-code-f').hidden = false; $('admin-code').focus(); return; }
       adminKey = 'admin'; ls.set(KEY_ADMIN, ''); $('adminmodal').close(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
-      await refresh(); toast(T(r === 'recovered' ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › Zugang & Konten › Dein Admin-Zugang neu einrichten.' : 'Als Admin angemeldet. Alle Einstellungen: ⚙️ oben.'), false, r === 'recovered' ? 9000 : 5000);
+      await refresh(); toast(T(r === 'recovered' ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › Zugang & Konten › Dein Admin-Zugang neu einrichten.' : 'Als Admin angemeldet. Oben in der Leiste geht es zur Verwaltung.'), false, r === 'recovered' ? 9000 : 5000);
     } catch (e) { $('admin-error').textContent = T(e.message); }
     finally { b.disabled = false; }
   });
@@ -1927,8 +1917,8 @@
     adminKey = key; ls.set(KEY_ADMIN, key); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
     await refresh(); toast(T('Orga-Modus aktiv: Du kannst alle Tische verwalten.'), false, 5000);
   }
-  $('orga-exit').addEventListener('click', async () => {
-    const isAdmin = adminKey === 'admin';
+  addEventListener('cv-leiste-ende', async ev => { // „Abmelden“ bzw. „Beenden“ in der Leiste
+    ev.preventDefault(); const isAdmin = backend.isAdminSession();
     if (!(await confirmDialog(T(isAdmin ? 'Admin-Modus beenden?' : 'Orga-Modus beenden?'), T(isAdmin ? 'Auf diesem Gerät bist du danach nicht mehr als Admin angemeldet – auch nicht auf der Startseite.' : 'Auf diesem Gerät kannst du danach nur noch deine eigenen Tische verwalten. Mit dem Orga-Link lässt sich der Modus jederzeit wieder einschalten.'), T('Beenden')))) return;
     if (isAdmin) await backend.adminLogout();
     adminKey = ''; ls.set(KEY_ADMIN, ''); backend.orgaExit(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true); await refresh(); toast(T(isAdmin ? 'Als Admin abgemeldet' : 'Orga-Modus beendet'));
@@ -2528,4 +2518,4 @@
   function toggleMine(){ setMine(!filterMine); render(); }
   $('f-mine').addEventListener('click', toggleMine);
   $('mobile-mine').addEventListener('click', toggleMine);
-  const bar = $('bar'); new IntersectionObserver(([e]) => bar.classList.toggle('stuck', e.intersectionRatio < 1), {threshold:[1], rootMargin:'-1px 0px 0px 0px'}).observe(bar);
+  const bar = $('bar'), leiste = document.getElementById('leiste'); new IntersectionObserver(([e]) => bar.classList.toggle('stuck', e.intersectionRatio < 1), {threshold:[1], rootMargin:'-' + (1 + (leiste ? leiste.offsetHeight : 0)) + 'px 0px 0px 0px'}).observe(bar); // i18n-ok: Maß

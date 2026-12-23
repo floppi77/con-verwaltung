@@ -158,7 +158,7 @@ def build():
              'The board of the con is at <b>…/c/&lt;short name&gt;</b>. There at the very bottom <b>“Admin sign-in”</b>, then at the top '
              '<b>“Management”</b> – this opens the <b>management page</b>. At the top is the <b>Overview</b> (key figures, “To do”), on the left six groups: <b>Con</b>, <b>Set up registration</b>, '
              '<b>Participants</b>, <b>Food</b>, <b>Board</b> and <b>Admin</b>; a click opens a group (as a list on a phone). What applies to all cons is on the start page under <b>“Settings”</b>: there under '
-             '<b>System › Your admin access</b> switch on <b>two-factor sign-in</b> with an authenticator app (also offered right after setup) '
+             '<b>Access &amp; accounts › Your admin access</b> switch on <b>two-factor sign-in</b> with an authenticator app (also offered right after setup) '
              'and print the <b>recovery code</b>. More admins? Invite them under <b>Settings › Access &amp; accounts › Admins</b>: each person gets an '
              'invitation link and sets their own password. Under <b>Settings › Appearance › Language</b> you choose German or English for everyone.')
     y = step(y, 6, 'Set up email sending',
@@ -169,7 +169,7 @@ def build():
              'In Management under <b>Con</b>: <b>Modules</b> (what the con uses – e.g. board only, registration only or free without prices; default: everything), <b>Period</b>, <b>Name &amp; appearance</b> (colour scheme, logo, favicon); under <b>Food</b> the <b>meal plan</b> (meals at a set time or with start and end; for self-catering: cook / order / everyone for themselves per meal; shopping lists under Cooking &amp; shopping, 20 recipe templates with allergens under Recipe collection); '
              'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields, “Rules explainer needed”) and <b>Quick picks</b> (pub quiz, Clocktower, filler games, Werewolves, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password). Changed something by mistake? <b>Con › Change history</b> restores any changed setting. '
              'On the start page set the status (menu with the three dots on the con): <b>draft</b> is seen only by admin and organisers, <b>active</b> by everyone; after the con <b>“Archive”</b> – '
-             'then it is listed under <b>“Archived cons”</b> to look back at. On the board, the admin bar leads back with <b>“Start page”</b>.')
+             'then it is listed under <b>“Archived cons”</b> to look back at. The bar at the top leads back with <b>“Cons”</b>.')
     y = step(y, 8, 'Open registration (if you use it)',
              'Under <b>Set up registration</b>: period, places, rooms, prices, texts. Under <b>Meals &amp; prices</b> you can create <b>rates</b> – freely named, e.g. “Club member” €5 less per night or “Child 6–13 years” 50 %; each person chooses one when registering (leave it empty if you don\'t need any). Half or full board: one room type each, e.g. “House 1 · double · HB” and “House 1 · double · FB”. For the '
              '<b>privacy notice</b>: under Texts <b>“Insert privacy template”</b> and fill in the remaining passages in [square brackets] – the app fills in much from your settings; only a suggestion, not legal advice (explanations: ' + link(REPO + '/blob/main/docs/Privacy-Template.md', 'docs/Privacy-Template.md')

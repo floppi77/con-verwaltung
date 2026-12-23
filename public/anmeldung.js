@@ -675,8 +675,9 @@ function costCard(m) {
         : !m.helper && m.status === 'confirmed' && m.amount > 0 ? [payText(m)] : null,
       !m.helper && m.amount > 0 && m.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + m.cancelPolicy.text }) : null) : null;
 }
-/** Zahlungsinfo der Orga (mit Auszeichnung) und darunter der Verwendungszweck dieser Anmeldung. */
-const payText = m => el('div', { class: 'pay' }, m.paymentText ? renderRich(m.paymentText, 'info') : null, el('p', null, 'Verwendungszweck: ', el('span', { translate: 'no', text: m.payRef || m.ref })));
+/** Zahlungsinfo der Orga (mit Auszeichnung) und darunter der Verwendungszweck dieser Anmeldung – außer er steht schon in der Zahlungsinfo. */
+const payText = m => el('div', { class: 'pay' }, m.paymentText ? renderRich(m.paymentText, 'info') : null,
+  (m.paymentText || '').includes(m.payRef || m.ref) ? null : el('p', null, 'Verwendungszweck: ', el('span', { translate: 'no', text: m.payRef || m.ref })));
 function showMine(o = {}) {
   $('main').classList.remove('reg-deep');
   const m = mine, [stTxt, stIc] = STATUS[m.status] || [m.status, ''];

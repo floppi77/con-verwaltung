@@ -132,7 +132,7 @@ def build():
         ('Gäste', 'Ohne Konto: Name + 4-stellige PIN – nur wenn die Pinnwand offen ist oder die Orga sie als Person anlegt.'),
     ])
     y = box(y, 'Dein Admin-Zugang ist keine Pinnwand-Person',
-            'Als Admin bist du auf der Pinnwand im <b>Admin-Modus</b> (oben der Balken „Admin“) – ohne Namen. Willst du selbst mitspielen, '
+            'Als Admin bist du auf der Pinnwand im <b>Admin-Modus</b> (oben die dunkle Leiste) – ohne Namen. Willst du selbst mitspielen, '
             'meldest du dich zusätzlich mit deiner eigenen Pinnwand-Person an (z. B. mit dem Konto aus deiner Anmeldung). Beides geht '
             'gleichzeitig auf demselben Handy.', fill=GREEN_SOFT, color=GREEN_DARK)
 
@@ -149,9 +149,8 @@ def build():
              'Auf der <b>Startseite</b> oben rechts <b>„Admin“</b> – oder auf einer Pinnwand ganz unten <b>„Admin-Anmeldung“</b>. '
              'Benutzername, Passwort, Code aus der App. Das Gerät bleibt angemeldet, bis du dich abmeldest.')
     y = step(y, 4, 'Zurechtfinden',
-             'Auf der Pinnwand siehst du oben den Balken <b>„Admin“</b> mit <b>„Startseite“</b>, <b>„Verwaltung“</b> und '
-             '<b>„Admin-Modus beenden“</b> (meldet dich auf diesem Gerät ab). In der Verwaltung steht oben der <b>Überblick</b> („Zu erledigen“ zuerst, darunter die Zahlen – antippen führt hin), '
-             'darunter sechs Gruppen – antippen klappt sie auf (am Handy als Liste).')
+             'Oben steht auf allen Seiten dieselbe <b>Leiste</b>: <b>Cons</b>, <b>Einstellungen</b> und die gewählte Con mit <b>Verwaltung</b>, <b>Anmeldungen</b> und <b>Pinnwand</b>. Der Con-Name wechselt '
+             'die Con (am Handy dort auch „Abmelden“). In der Verwaltung: oben der <b>Überblick</b> („Zu erledigen“, Zahlen), darunter sechs Gruppen zum Aufklappen.')
 
     # ---------- Startseite ----------
     y = heading(y, 'Die Startseite')
@@ -210,7 +209,7 @@ def build():
         '<b>Anmeldung</b>: <b>Tagesgäste pro Tag</b> (getrennt von der Übernachtung), <b>„Plätze vergibt die Orga“</b> (Standard) – oder aus: dann automatisch '
         'angemeldet, solange Plätze laut Belegung bzw. Tagesplätze frei sind, danach <b>Warteliste</b> bis zur eingestellten Zahl (0 = keine); ist auch sie voll, '
         'zeigt die Anmeldeseite „ausgebucht“. Vergibt die Orga die Plätze, ist die Zahl ein Richtwert mit Warnung. <b>Verpflegung &amp; Preise</b>: alle Preise – Übernachtung je Zimmerart oder einer für alle; Verpflegung „immer dabei“ = ein Preis inkl., „wählbar“ = ohne und mit, „keine“ = ohne (für Übernachtung und Tagesgäste getrennt), dazu frei benannte <b>Tarife</b> (z. B. „Vereinsmitglied“ −5 € pro Nacht, „Kind“ −50 %). Dazu das Kürzel für den Verwendungszweck, auf Wunsch mit <b>Name</b> („VPS27-0042 Anna Fliege“).',
-        '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md, englisch Privacy-Template.md). '
+        '<b>Texte</b>: Infotext, Zahlungsinfo (IBAN, Empfänger; den Verwendungszweck ergänzt die App, wenn er fehlt) und den <b>Datenschutzhinweis</b> (Vorlage: docs/Datenschutz-Vorlage.md, englisch Privacy-Template.md). '
         '<b>„Datenschutz-Vorlage einfügen“</b> setzt die Vorlage ins Feld; die offenen [Stellen] sind farbig hinterlegt, „Zur nächsten offenen Stelle“ springt hin. Danach alles in [eckigen Klammern] ausfüllen oder streichen; vieles (Abfragen, Tarife, Mail-Anbieter, Fristen) setzt die App über Platzhalter aus den Einstellungen ein. Die Vorlage ist nur ein Vorschlag, keine Rechtsberatung. '
         'Platzhalter wie <b>{Con}</b>, <b>{Startdatum}</b>, <b>{Enddatum}</b>, <b>{Preise}</b> oder <b>{Löschung Anmeldedaten}</b> setzt die App beim Anzeigen ein. So passen die Texte auch nach „Neue Con aus Vorlage“. '
         'Zu sehen sind zuerst die häufigsten, <b>„Alle …“</b> zeigt den Rest. Antippen zeigt, was eingesetzt wird, in welches Feld und an welche Stelle; <b>„übernehmen“</b> fügt ihn ein (oder „direkt einfügen“ ankreuzen), und <b>„Vorschau“</b> zeigt die Texte so, wie Teilnehmende sie sehen – unter „In E-Mails“ auch die ganze Zusage-Mail.',
@@ -316,7 +315,7 @@ def build():
     y = box(y, 'Sicherheit – bitte immer beachten',
             'Admin-Passwort, Wiederherstellungscode und <b>Orga-Links</b> sind Schlüssel: nie in Gruppen-Chats posten, nicht weitergeben. '
             'Zum Teilen der Pinnwand nur die normale Adresse oder den „Teilen“-Knopf benutzen. Ein verlorener Orga-Link lässt sich unter '
-            '<b>Admin › Orga-Links</b> sofort sperren. Fremde Geräte nach der Arbeit mit „Admin-Modus beenden“ abmelden.')
+            '<b>Admin › Orga-Links</b> sofort sperren. Fremde Geräte nach der Arbeit mit „Abmelden“ abmelden.')
 
     finish_page(); c.showPage(); c.save()
     print('Anleitung für Admins: %d Seiten, unten %.1f mm -> %s' % (page[0], y / mm, OUT))

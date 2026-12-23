@@ -2,6 +2,21 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.85.0 – Dezember 2026
+
+**Leiste für Admins und Orga**
+
+- Oben steht jetzt auf allen Seiten dieselbe schmale Leiste: „Cons“ (Startseite), „Einstellungen“ und daneben die gewählte Con mit „Verwaltung“, „Anmeldungen“ und „Pinnwand“. Von überall ist jeder Bereich einen Klick entfernt.
+- Der Con-Name in der Leiste wechselt die Con. Du bleibst dabei im selben Bereich, z. B. im Zimmerplan. Im selben Menü stehen „Anmeldeseite ansehen“ und „Neue Con“.
+- Die Leiste merkt sich, wo du warst: Aus den Einstellungen führt „Verwaltung“ zurück in den zuletzt geöffneten Bereich und umgekehrt.
+- Am Handy stehen alle Knöpfe nebeneinander, auf schmalen Geräten mit kurzer Beschriftung. Beim Herunterscrollen macht die Leiste Platz, beim Hochscrollen ist sie wieder da. „Abmelden“ steht dort im Menü der Con.
+- Helfer mit Orga-Link sehen nur die Bereiche ihrer Con und „Beenden“. Besucher sehen keine Leiste.
+- Dafür entfallen die einzelnen Knöpfe „Zur Pinnwand“, „Alle Cons“, „Einstellungen“ und „Abmelden“ in den Kopfzeilen und der bisherige Balken auf der Pinnwand.
+
+**Zahlung**
+
+- Der Verwendungszweck steht nicht mehr doppelt in Mails und unter „Meine Anmeldung“: Nennt eure Zahlungsinfo ihn schon mit {Verwendungszweck}, hängt die App ihn nicht noch einmal an. Vor eurem Text steht dann nur „Fälliger Betrag: …“. Ohne {Verwendungszweck} im Text bleibt alles wie bisher.
+
 ## 0.84.0 – Dezember 2026
 
 **Warteliste**

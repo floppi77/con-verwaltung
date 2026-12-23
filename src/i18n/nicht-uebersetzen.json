@@ -253,5 +253,7 @@
 "input[type=number]",
 "--save-h",
 ":scope > .reg-row",
-"translateY({*}px)"
+"translateY({*}px)",
+"(max-width:999px)",
+"[data-area]"
 ]

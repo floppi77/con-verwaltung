@@ -132,7 +132,7 @@ def build():
         ('Guests', 'Without an account: name + 4-digit PIN – only if the board is open or the organisers create them as a person.'),
     ])
     y = box(y, 'Your admin access is not a board person',
-            'As an admin you are in <b>admin mode</b> on the board (the “Admin” bar at the top) – without a name. If you want to play yourself, '
+            'As an admin you are in <b>admin mode</b> on the board (the dark bar at the top) – without a name. If you want to play yourself, '
             'also sign in with your own board person (e.g. with the account from your registration). Both work '
             'at the same time on the same phone.', fill=GREEN_SOFT, color=GREEN_DARK)
 
@@ -149,8 +149,8 @@ def build():
              'On the <b>start page</b> top right <b>“Admin”</b> – or on a board at the very bottom <b>“Admin sign-in”</b>. '
              'Username, password, code from the app. The device stays signed in until you sign out.')
     y = step(y, 4, 'Finding your way',
-             'On the board you see the <b>“Admin”</b> bar at the top with <b>“Start page”</b>, <b>“Management”</b> and '
-             '<b>“Leave admin mode”</b> (signs you out on this device). At the top of Management is the <b>Overview</b> (“To do” first, the figures below – tap to go there), '
+             'Every page has the same <b>bar</b> at the top: <b>Cons</b>, <b>Settings</b> and the selected con with <b>Management</b>, <b>Registrations</b> and <b>Board</b>. The con name switches cons; '
+             'on a phone, “Sign out” is there too. At the top of Management is the <b>Overview</b> (“To do” first, the figures below – tap to go there), '
              'below it six groups – tap to open them (as a list on a phone).')
 
     # ---------- Start page ----------
@@ -210,7 +210,7 @@ def build():
         '<b>Registration</b>: <b>day guests per day</b> (separate from overnight stays), <b>“Organisers allocate places”</b> (default) – or off: then registered '
         'automatically while places by occupancy or day places are free, after that the <b>waiting list</b> up to the set number (0 = none); if that is full too, '
         'the registration page shows “fully booked”. If the organisers allocate places, the number is a guide with a warning. <b>Meals &amp; prices</b>: all prices – overnight stay per room type or one for all; meals “always included” = one price incl., “optional” = without and with, “none” = without (separately for overnight stays and day guests), plus freely named <b>rates</b> (e.g. “Club member” −€5 per night, “Child” −50 %). Plus the short name for the payment reference, optionally with the <b>name</b> (“VPS27-0042 Anna Fliege”).',
-        '<b>Texts</b>: info text, payment info (IBAN, recipient) and the <b>privacy notice</b> (template: docs/Privacy-Template.md, translated from the German version, which applies). '
+        '<b>Texts</b>: info text, payment info (IBAN, recipient; the app adds the payment reference if it is missing) and the <b>privacy notice</b> (template: docs/Privacy-Template.md, translated from the German version, which applies). '
         '<b>“Insert privacy template”</b> puts the template into the field; open [passages] are highlighted, “To the next open passage” jumps there. Then fill in or delete everything in [square brackets]; the app fills in much (questions asked, rates, email provider, periods) from your settings via placeholders. The template is only a suggestion, not legal advice. '
         'Placeholders such as <b>{Con}</b>, <b>{Startdatum}</b>, <b>{Enddatum}</b>, <b>{Preise}</b> or <b>{Löschung Anmeldedaten}</b> are filled in by the app when displayed – in the language set for everyone. This way the texts still fit after “New con from template”. '
         'The most common ones are shown first, <b>“All …”</b> shows the rest. Tapping one shows what is inserted, in which field and where; <b>“apply”</b> inserts it (or tick “insert directly”), and <b>“Preview”</b> shows the texts as participants see them – under “In emails” also the whole acceptance email.',
@@ -317,7 +317,7 @@ def build():
     y = box(y, 'Security – please always keep in mind',
             'Admin password, recovery code and <b>organiser links</b> are keys: never post them in group chats, don\'t pass them on. '
             'To share the board, only use the normal address or the “Share” button. A lost organiser link can be blocked immediately under '
-            '<b>Admin › Organiser links</b>. Sign out of other people\'s devices after work with “Leave admin mode”.')
+            '<b>Admin › Organiser links</b>. Sign out of other people\'s devices after work with “Sign out”.')
 
     finish_page(); c.showPage(); c.save()
     print('Guide for admins: %d pages, unten %.1f mm -> %s' % (page[0], y / mm, OUT))

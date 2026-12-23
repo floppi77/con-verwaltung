@@ -7,7 +7,7 @@ self.addEventListener('activate', e => e.waitUntil(
    Nie gespeichert: Daten der Schnittstelle (/api/…, außer Sprache und Wörterbuch), Kalender-Abos, Verwaltung und Anmeldung.
    Eigene Partien und Infos legt die Seite selbst ab (localStorage) – nicht hier. */
 const SHELL = 'cv-shell-1';
-const SHELL_PATHS = /^\/(c\/[a-z0-9-]{3,40}\/?|c\/[a-z0-9-]{3,40}\/(theme\.css|icon\.svg)|pinnwand(-[a-z]+)?\.js|con-api\.js|i18n\.js|demo\.js|icon\.svg|icon-192\.png|apple-touch-icon\.png|api\/sprache\.js|api\/i18n-en\.js)$/;
+const SHELL_PATHS = /^\/(c\/[a-z0-9-]{3,40}\/?|c\/[a-z0-9-]{3,40}\/(theme\.css|icon\.svg)|pinnwand(-[a-z]+)?\.js|con-api\.js|i18n\.js|leiste\.js|demo\.js|icon\.svg|icon-192\.png|apple-touch-icon\.png|api\/sprache\.js|api\/i18n-en\.js)$/;
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET') return;

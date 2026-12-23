@@ -251,7 +251,7 @@ function renderHome(main) {
     admin ? updateCard(quiet) : null, // Update-Hinweis ganz oben, direkt unter der Kopfzeile
     quiet ? WIZARD().resumeCard() : null,
     ...sec('Laufende und kommende Cons', live, admin ? el('div', { class: 'row', style: 'gap:6px' },
-      el('a', { class: 'btn btn-ghost btn-sm narrow-only', href: '#/einstellungen' }, ico('zahnrad'), ' ', el('span', { text: 'Einstellungen' })), // am Handy: statt oben in der Kopfzeile
+      el('a', { class: 'btn btn-ghost btn-sm narrow-only con-set-btn', href: '#/einstellungen' }, ico('zahnrad'), ' ', el('span', { text: 'Einstellungen' })), // am Handy: statt oben in der Kopfzeile
       el('a', { class: 'btn btn-primary btn-sm', href: '#/neu', text: '+ Neue Con' })) : null),
     ...(live.length ? [] : [el('div', { class: 'card empty' }, el('div', { class: 'big', text: '🎲' }), el('p', { text: 'Gerade ist keine Con geplant.' }))]),
     ...(admin ? sec('Entwürfe (nur für Admins sichtbar)', drafts) : []),
@@ -958,6 +958,7 @@ function syncAdminBtn() {
   const m = location.hash.match(/^#\/einstellungen(\/.+)?$/), up = m && m[1] && small.matches;
   document.body.classList.toggle('in-set', !!m && !!adminToken);
   sb.dataset.icon ??= sb.innerHTML;
+  sb.classList.toggle('up', !!up); // mit der Leiste oben (leiste.js) bleibt hier nur „‹ Alle Einstellungen“
   sb.setAttribute('href', m && !up ? '#/' : '#/einstellungen');
   if (m) sb.replaceChildren(el('span', { text: up ? '‹ Alle Einstellungen' : '‹ Alle Cons' })); else sb.innerHTML = sb.dataset.icon;
 }
@@ -1149,7 +1150,7 @@ async function load() {
     demoAdmin = !!(me && me.demo);
     status.currencyLocked = !!me?.currencyLocked;
     const cr = status.setupDone ? await api('cons') : { cons: [] };
-    cons = cr.cons; archiveMonths = cr.archiveDeleteMonths || 0;
+    cons = cr.cons; archiveMonths = cr.archiveDeleteMonths || 0; window.cvLeiste?.setCons(cons);
     $('title').textContent = status.instanceName || 'Con-Verwaltung';
     $('subtitle').textContent = status.setupDone ? 'Spieltische, Infos und Essen für eure Cons' : 'Ersteinrichtung';
     renderFoot();
@@ -1161,6 +1162,7 @@ async function load() {
   route();
 }
 window.addEventListener('hashchange', route);
+window.addEventListener('cv-leiste-ende', e => { e.preventDefault(); logout(); }); // „Abmelden“ in der Leiste oben
 // Klick daneben schließt offene „⋯“-Menüs der Con-Karten
 document.addEventListener('click', e => { for (const m of document.querySelectorAll('.con-menu:not([hidden])')) if (!m.parentNode.contains(e.target)) { m.hidden = true; m.parentNode.querySelector('[aria-haspopup]')?.setAttribute('aria-expanded', 'false'); } });
 load();

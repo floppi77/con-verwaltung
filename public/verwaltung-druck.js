@@ -237,7 +237,7 @@ export function orgaHinweise(w, o) {
     (orgaUrl ? '<div class="warnband">' + T('NUR FÜR DIE ORGA · NICHT AUSHÄNGEN · ENTHÄLT EINEN ORGA-ZUGANG') + '</div>' : '') +
     '<main>' +
     (orgaUrl ? '<div class="orga-qr"><div class="qr">' + orgaQr + '</div><div><h2 style="font-size:15pt">' + T('Orga-Modus einschalten') + '</h2>' +
-      tH('<p>QR-Code mit dem eigenen Handy scannen. Oben erscheint der Balken <b>„🛡️ Orga“</b> mit <b>„⚙️ Verwaltung“</b>. Der Modus bleibt auf diesem Gerät, bis du <b>„Orga-Modus beenden“</b> tippst.</p>') +
+      tH('<p>QR-Code mit dem eigenen Handy scannen. Oben erscheint die Leiste <b>„Orga“</b> mit <b>„Verwaltung“</b>, <b>„Anmeldungen“</b> und <b>„Pinnwand“</b>. Der Modus bleibt auf diesem Gerät, bis du <b>„Beenden“</b> tippst.</p>') +
       tH('<p class="key"><b>Der QR-Code ist ein Schlüssel:</b> nicht fotografieren lassen, nicht teilen, Blatt nicht liegen lassen. Weitergegeben oder Gerät verloren: Der Admin sperrt den Link unter <b>Admin › Orga-Links</b>.</p>') + '</div></div>' : '') +
     '<h3>' + T('Zugang') + '</h3>' + table([
       [tH('Admin'), tH('Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit Benutzername und Passwort (und, falls eingeschaltet, dem Code aus der Authenticator-App). Dann oben <b>„⚙️ Verwaltung“</b>: die Verwaltung mit sechs Gruppen zum Aufklappen.')],

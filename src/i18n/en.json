@@ -1682,7 +1682,7 @@
 "Datenschutz-Vorlage einfügen": "Insert privacy template",
 "Vorlage mit Erklärungen": "Template with explanations",
 "Kontoinhaber, IBAN, Zahlungsfrist …": "Account holder, IBAN, payment deadline …",
-"Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Die App bucht nichts ab.": "Appears with amount and payment reference in the confirmation. The app does not collect any money.",
+"Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Steht {Verwendungszweck} schon in deinem Text, hängt die App ihn nicht noch einmal an. Die App bucht nichts ab.": "Appears with amount and payment reference in the confirmation. If {Payment-Reference} is already in your text, the app does not add it again. The app does not collect any money.",
 "Platzhalter": "Placeholders",
 "Schreibt ihr z. B. „{Con} vom {Startdatum} bis {Enddatum}“, setzt die Anmeldeseite (und jede Mail) die Angaben dieser Con ein. So passen die Texte auch nach „Neue Con aus Vorlage“ ohne Abtippen. Platzhalter antippen: Du siehst, was eingesetzt wird, wählst das Feld und siehst die Stelle – die Stelle legst du fest, indem du vorher im Feld dorthin tippst. Blasse Platzhalter sind für diese Con gerade leer.": "If you write e.g. “{Con} from {Start-Date} to {End-Date}”, the registration page (and every email) fills in this con's details. So the texts still fit after “New con from template” without retyping. Tap a placeholder: you see what is filled in, choose the field and see the position – you set the position by tapping there in the field beforehand. Faded placeholders are currently empty for this con.",
 "Vorschau: so sehen es Teilnehmende": "Preview: how participants see it",
@@ -2958,7 +2958,7 @@
 "Häufige Fälle": "Common cases",
 "Gut zu wissen": "Good to know",
 "Orga-Modus einschalten": "Turn on organiser mode",
-"QR-Code mit dem eigenen Handy scannen. Oben erscheint der Balken <b>„🛡️ Orga“</b> mit <b>„⚙️ Verwaltung“</b>. Der Modus bleibt auf diesem Gerät, bis du <b>„Orga-Modus beenden“</b> tippst.": "Scan the QR code with your own phone. At the top the bar <b>“🛡️ Organisers”</b> with <b>“⚙️ Management”</b> appears. The mode stays on this device until you tap <b>“Leave organiser mode”</b>.",
+"QR-Code mit dem eigenen Handy scannen. Oben erscheint die Leiste <b>„Orga“</b> mit <b>„Verwaltung“</b>, <b>„Anmeldungen“</b> und <b>„Pinnwand“</b>. Der Modus bleibt auf diesem Gerät, bis du <b>„Beenden“</b> tippst.": "Scan the QR code with your own phone. At the top the <b>“Organisers”</b> bar appears with <b>“Management”</b>, <b>“Registrations”</b> and <b>“Board”</b>. The mode stays on this device until you tap <b>“Leave”</b>.",
 "<b>Der QR-Code ist ein Schlüssel:</b> nicht fotografieren lassen, nicht teilen, Blatt nicht liegen lassen. Weitergegeben oder Gerät verloren: Der Admin sperrt den Link unter <b>Admin › Orga-Links</b>.": "<b>The QR code is a key:</b> don't let anyone photograph it, don't share it, don't leave the sheet lying around. Passed on or device lost: the admin blocks the link under <b>Admin › Organiser links</b>.",
 "{*} – Namensschilder": "{1} – name badges",
 "Fragen oder Probleme? Sprich die Orga an.": "Questions or problems? Talk to the organisers.",
@@ -5931,5 +5931,14 @@
 "Warteliste umsortiert": "Waiting list reordered",
 "Warteliste wieder nach Anmeldezeitpunkt sortiert": "Waiting list sorted by time of registration again",
 "{~}: Platz {*} → {*}": "{1}: number {2} → {3}",
-"Zugang & Konten": "Access & accounts"
+"Zugang & Konten": "Access & accounts",
+"Einstell.": "Settings",
+"Anmeld.": "Sign-ups",
+"Con wechseln": "Switch con",
+"Con wechseln (gewählt: {*})": "Switch con (selected: {1})",
+"Einstellungen für alle Cons": "Settings for all cons",
+"Anmeldeseite ansehen": "View registration page",
+"Angemeldet als {*}": "Signed in as {1}",
+"Als Admin angemeldet. Oben in der Leiste geht es zur Verwaltung.": "Signed in as admin. The bar at the top takes you to the management area.",
+"Fälliger Betrag: {*}": "Amount due: {1}"
 }

@@ -19,14 +19,13 @@
     .demo-bar button.demo-main{background:var(--brand,#2f7d4f);border-color:var(--brand,#2f7d4f);color:var(--on-brand,#fff)}
     .demo-bar button.demo-tog{margin-left:auto;padding:3px 10px;min-height:30px;font-weight:600}
     .demo-bar .demo-open{display:none}
-    .demo-bar.demo-min{position:fixed;top:0;left:0;z-index:60;padding:1px 10px 2px 8px;font-size:11.5px;line-height:1.45;
+    .demo-bar.demo-min{position:fixed;top:var(--leiste-top,0px);transition:top .2s;left:0;z-index:60;padding:1px 10px 2px 8px;font-size:11.5px;line-height:1.45;
       border:0;border-radius:0 0 10px 0;cursor:pointer;box-shadow:0 2px 8px #0004;flex-wrap:nowrap;gap:4px;white-space:nowrap}
     .demo-bar.demo-min>:not(.demo-txt){display:none}.demo-bar.demo-min .demo-more{display:none}
     .demo-bar.demo-min .demo-txt{flex:none}.demo-bar.demo-min .demo-open{display:inline}
     .demo-bar.demo-min:focus-visible{outline:2px solid currentColor;outline-offset:2px}
     .demo-bar .demo-short{display:none}
-    @media (max-width:520px){.demo-bar.demo-min .demo-txt>b{display:none}.demo-bar.demo-min .demo-short{display:inline}
-      body.demo-chip .orga-bar{padding-left:40px}}
+    @media (max-width:520px){.demo-bar.demo-min .demo-txt>b{display:none}.demo-bar.demo-min .demo-short{display:inline}}
     /* oben links Platz für den Reiter lassen – nur dort, wo sonst etwas darunter läge (gemessen, s. u.) */
     body.demo-chip .demo-dodge{padding-top:20px}
     .demo-dlg{max-width:min(760px,94vw);width:100%;border:0;border-radius:16px;padding:0;font:15px/1.45 system-ui,sans-serif}
@@ -129,12 +128,11 @@
   // Liegt oben links unter dem Reiter etwas Anklickbares (Logo, Link)? Dann rückt nur diese Kopfzeile etwas nach unten.
   function dodge() {
     if (!bar.isConnected || scrollY > 2) return; // alte Leiste (neu gebaut) bzw. gemessen wird nur ganz oben
-    const heads = document.querySelectorAll('.vw-top, header.top, .hero, .orga-bar:not([hidden])');
+    const heads = document.querySelectorAll('.vw-top, header.top, .hero');
     heads.forEach(h => h.classList.remove('demo-dodge'));
     if (!isMin()) return;
     const r = bar.getBoundingClientRect();
     for (const h of heads) {
-      if (h.classList.contains('orga-bar')) continue; // hat eigenen Abstand links
       const hit = [...h.querySelectorAll(['a', 'button', 'img', 'svg', 'input', 'h1'].join())].some(x => {
         const b = x.getBoundingClientRect();
         return b.width && b.left < r.right + 4 && b.top + scrollY < r.bottom + 4;

@@ -395,8 +395,8 @@ def build_orga(logo, con, url, slug, orga_url):
         qr(c, orga_url, M + 5 * mm, y - qs - 5 * mm, qs, 'M')
         rx = M + qs + 17 * mm; rw = W - M - rx
         yy = para(c, 'Orga-Modus einschalten', rx, y, rw, style(15, 'Sans-Black'))
-        yy = para(c, 'QR-Code mit dem eigenen Handy scannen. Oben erscheint der Balken <b>„Orga“</b> mit '
-                     '<b>Einstellungen</b>. Der Modus bleibt auf diesem Gerät, bis du <b>„Orga-Modus beenden“</b> tippst.',
+        yy = para(c, 'QR-Code mit dem eigenen Handy scannen. Oben erscheint die Leiste <b>„Orga“</b> mit '
+                     '<b>Verwaltung</b>, <b>Anmeldungen</b> und <b>Pinnwand</b>. Der Modus bleibt auf diesem Gerät, bis du <b>„Beenden“</b> tippst.',
                   rx, yy - 2.5 * mm, rw, style(9.6, 'Sans', TEXT, 12.9))
         yy = para(c, '<b>Der QR-Code ist ein Schlüssel:</b> nicht fotografieren lassen, nicht teilen, Blatt nicht liegen lassen. '
                      'Weitergegeben oder Gerät verloren: Der Admin sperrt den Link unter <b>Admin › Orga-Links</b>.',
@@ -407,8 +407,8 @@ def build_orga(logo, con, url, slug, orga_url):
 
     y = heading(y, 'Zugang')
     y = table(y, [
-        ('Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit Benutzername und Passwort. Dann oben '
-                  '<b>Verwaltung</b>: die Verwaltungsseite. Links sechs Gruppen – antippen klappt sie auf. Startseite der Instanz: alle Cons, neue Con, Einstellungen für alle Cons.'),
+        ('Admin', 'Ganz unten auf der Pinnwand <b>„Admin-Anmeldung“</b> mit Benutzername und Passwort. Dann in der Leiste oben '
+                  '<b>Verwaltung</b>: die Verwaltungsseite. Links sechs Gruppen – antippen klappt sie auf. <b>Cons</b> und <b>Einstellungen</b> in der Leiste gelten für alle Cons.'),
         ('Teilnehmende', 'Mit <b>Konto</b> (Benutzername + Passwort; die Zugangs-Mail kommt automatisch, sobald <b>bezahlt</b>). '
                          'Ohne Anmeldung: <b>Person anlegen</b> mit PIN.'),
         ('Helfer (Orga-Link)', '<b>Admin › Orga-Links › Orga-Link erstellen</b> (mit Bezeichnung, z. B. „Anna“). '

@@ -42,6 +42,7 @@ export function sessionExpired(kind) {
           if (!res.ok) throw new Error(r.error || T('Anmelden hat nicht geklappt.'));
           if (r.need2fa) { codeF.hidden = false; code.focus(); return; }
           try { localStorage.setItem('cv.adminToken', r.token); localStorage.setItem('cv.adminUser', r.username || ''); } catch { /* privat */ }
+          dispatchEvent(new Event('cv-admin'));
           done(true);
         } catch (e) { err.textContent = e.message === 'Failed to fetch' ? T('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.') : e.message; }
         finally { go.disabled = false; }

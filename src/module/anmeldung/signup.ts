@@ -14,7 +14,7 @@ import { attempt, checkLock, clientIp, recordFail } from '../../lock';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 import { whenText, zonedMs } from '../../tz';
 import { type Lang, keep, langOf, tf } from '../../i18n/i18n';
-import { payRef, withTexts } from '../../textvars';
+import { namesRef, payRef, withTexts } from '../../textvars';
 import { billingOf, cleanBilling, fireAuto } from '../rechnung/billing';
 import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
@@ -381,8 +381,9 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
       p.helper && !v.helper && modulesOf(con).zahlung ? tf('als Helfer kostenlos', L) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
   const pol = v.cancelPolicy ? 'Stornierung bis ' + v.cancelPolicy.untilText + ' kostenfrei.' + (v.cancelPolicy.note ? '\n' + keep(v.cancelPolicy.note) : '') : '';
   // schon (teilweise) gezahlt: statt der ganzen Summe nur den Rest verlangen
-  const dueLines = !v.paid ? 'Betrag: ' + v.amountText + '\nVerwendungszweck: ' + keep(v.payRef) + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
-    : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + '\nVerwendungszweck: ' + keep(v.payRef) + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
+  const zweck = namesRef(v.paymentText, v.payRef) ? '' : '\nVerwendungszweck: ' + keep(v.payRef);
+  const dueLines = !v.paid ? 'Betrag: ' + v.amountText + zweck + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
+    : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + zweck + (v.paymentText ? '\n\n' + keep(stripFormat(v.paymentText)) : '')
     : 'Betrag: ' + v.amountText + '\nDeine Zahlung ist schon bei uns eingegangen – danke!';
   const pay = v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\n' + dueLines +
     (pol ? '\n\n' + pol : '') : '';
