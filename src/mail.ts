@@ -2,9 +2,9 @@ import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
 import { attempt, checkLock, clearFails, clientIp, recordFail, takeTry } from './lock';
-import { type ConRow, type PersonRow, logStmt, personOf } from './con';
+import { type ConRow, type PersonRow, logStmt, personOf, reauthLive } from './con';
 import { strongPin, pinHash } from './rules';
-import { findPerson, publicPerson } from './module/pinnwand/people';
+import { clearPinLocks, findPerson, publicPerson } from './module/pinnwand/people';
 import { DEMO_MAIL, demoOutbox, isDemo, mailMsg } from './demo/demo-basis';
 import { type Attachment, DEFAULT_PER_DAY, MAIL_KINDS, type MailCfg, MailError, type MailKind, deliver, openSecret, parseCfg, RELAY_OLD_MSG, sealSecret } from './mailsend';
 import { type Lang, mailT, timeFormatOf } from './i18n/i18n';
@@ -123,11 +123,12 @@ export async function confirmReset(req: Request, env: Env, con: ConRow) {
     env.DB.prepare('UPDATE people SET pin_hash = ?, pin_salt = ? WHERE id = ?').bind(await pinHash(pin, salt), salt, r!.person_id),
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(r!.person_id),
     env.DB.prepare('INSERT INTO person_sessions (token_hash, person_id, con_id, created_ms, last_ms) VALUES (?, ?, ?, ?, ?)').bind(await sha256Hex(session), r!.person_id, con.id, now, now),
-    env.DB.prepare("DELETE FROM lockouts WHERE key = ? OR key LIKE ?").bind('pinday:' + con.id + ':' + p!.name_key, 'pin:' + con.id + ':' + p!.name_key + ':%'),
+    ...clearPinLocks(env, con.id, p!.name_key),
     logStmt(env, { con: con.id, action: 'pin-per-mail', person: p!.name, actor: p!.name }),
   ]);
   await clearFails(env, lk);
-  return json({ token: session, person: publicPerson(p!) });
+  await reauthLive(env, [con.id]); // andere Geräte sind abgemeldet: offene Live-Verbindungen neu prüfen
+  return json({ token: session, person: { ...publicPerson(p!), hasPin: true } });
 }
 
 /* ---------- Admin: E-Mail-Versand einrichten ---------- */

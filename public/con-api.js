@@ -19,6 +19,7 @@ window.createConBackend = function (slug, opts) {
       ls.set(KEY_HANDOFF, null); ls.set(KEY_PEOPLE, JSON.stringify(people));
     }
   } catch { /* kaputte Übergabe ignorieren */ }
+  const KEY_MEALS = 'cv.' + slug + '.essenWeg', mealHiddenIds = () => { try { const a = JSON.parse(ls.get(KEY_MEALS) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
   let orgaToken = ls.get(KEY_ORGA) || '';
   const adminToken = () => ls.get('cv.adminToken') || '';
   const orgaAuth = () => orgaToken || adminToken();
@@ -102,6 +103,8 @@ window.createConBackend = function (slug, opts) {
     savePeople();
     return r.token;
   }
+  /** Eigene Person zu ihrer Anmeldung – der Server darf sie anders nennen als eingetippt („Anna Al.“ statt „Anna Alb.“). */
+  const byToken = tok => Object.values(people).find(p => p.token === tok);
   /** Welche eigene Person sitzt an diesem Tisch (oder steht auf der Warteliste)? */
   function seatedToken(tableId, kind) {
     const t = last && last.tables.find(x => x.id === tableId), ids = myIds();
@@ -264,10 +267,9 @@ window.createConBackend = function (slug, opts) {
     },
 
     /* Personen / PIN */
-    async recoverByPin(name, pin) { await tokenFor(name, pin, undefined, false); const p = people[nameKey(name)]; return { token: opts.device(), name: p.name }; },
+    async recoverByPin(name, pin) { const p = byToken(await tokenFor(name, pin, undefined, false)); return { token: opts.device(), name: p.name }; },
     async claimManualEntries(name, pin) {
-      await tokenFor(name, pin, undefined, true);
-      const p = people[nameKey(name)], b = await loadBoard(true);
+      const p = byToken(await tokenFor(name, pin, undefined, true)), b = await loadBoard(true);
       const count = b.tables.reduce((n, t) => n + t.players.concat(t.waitlist).filter(s => s.personId === p.id).length, 0);
       return { ok: true, name: p.name, count };
     },
@@ -283,11 +285,12 @@ window.createConBackend = function (slug, opts) {
     async resolveName(firstName, lastName) {
       const mine = Object.values(people).find(p => p.firstName && nameKey(p.firstName) === nameKey(firstName) && nameKey(p.lastName) === nameKey(lastName));
       if (mine) return mine.name;
-      const r = await post('name', { firstName, lastName }, { bearer: '' });
+      // Mit der eigenen Anmeldung: Auf einer geschlossenen Pinnwand sieht der Server sonst nicht nach, wer schon dabei ist
+      const me = Object.values(people)[0], r = await post('name', { firstName, lastName }, me ? { person: me.token } : {});
       fullOf[nameKey(r.name)] = { firstName, lastName };
       return r.name;
     },
-    async ensurePerson(name, pin, nickname) { await tokenFor(name, pin, nickname); return people[nameKey(name)]; },
+    async ensurePerson(name, pin, nickname) { return byToken(await tokenFor(name, pin, nickname)); },
     /** Personen dieser Con (zum Auswählen beim Mitspieler-Eintragen). */
     async peopleList() { const p = Object.values(people)[0]; return get('people', p ? { person: p.token } : {}); },
     /** Eigene Personen auf diesem Gerät – die mit Konto zuerst (sie ist „man selbst“). */
@@ -451,6 +454,9 @@ window.createConBackend = function (slug, opts) {
     marketUnread: () => marketUnread + dmUnread,
     /* Essensabfragen */
     mealPolls: () => (last && last.meals) || [],
+    /** Auf diesem Gerät weggeklickt („Nein, danke“ ohne Anmeldung oder bevor die Abfrage öffnet) */
+    mealHidden: id => mealHiddenIds().includes(id),
+    hideMeal(id) { ls.set(KEY_MEALS, JSON.stringify([...new Set([...mealHiddenIds(), id])].slice(-50))); },
     /** Hat eine Person dieses Geräts die Abfrage schon beantwortet? (einmal beim Start abgefragt) */
     mealAnswered: id => Object.values(people).some(p => mealBy[p.id] && mealBy[p.id].polls.has(id)),
     /** Antworten je Person dieses Geräts: [{id, name, answered, slots}] (slots: nur Mahlzeiten dieser Abfrage) */

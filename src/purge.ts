@@ -7,6 +7,7 @@ import { qrSvg } from './qr';
 import { isDemo } from './demo/demo-basis';
 import { logSystem } from './module/protokoll/protokoll';
 import { isDeleteWord } from './rules';
+import { clearPrefixStmt } from './lock';
 import { captureSafe } from './kennzahlen';
 import { keepPaymentsStmt } from './zahlungen';
 
@@ -151,7 +152,7 @@ async function doBoard(env: Env, con: ConRow) {
     env.DB.prepare('DELETE FROM activity WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM seen WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM people WHERE con_id = ?').bind(con.id),
-    env.DB.prepare('DELETE FROM lockouts WHERE key LIKE ? OR key LIKE ?').bind('pin:' + con.id + ':%', 'pinday:' + con.id + ':%'),
+    ...['pin:', 'pinday:'].map(k => clearPrefixStmt(env, k + con.id + ':')),
     env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(settings), con.id),
     bump(env, con.id),
   ]);

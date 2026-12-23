@@ -1,10 +1,11 @@
 import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { randomToken, sha256Hex } from '../../crypto';
-import { attempt, giveBack, checkLock, clearFails, clientIp } from '../../lock';
-import { type ConRow, type PersonRow, CLOSED_MSG, boardClosed, bump, logStmt, needBoard, orgaOf, personOf, requireOrga } from '../../con';
+import { attempt, giveBack, checkLock, clearFails, clearPrefixStmt, clientIp } from '../../lock';
+import { type ConRow, type PersonRow, CLOSED_PIN_MSG, boardClosed, bump, logStmt, needBoard, orgaOf, personOf, reauthLive, requireOrga } from '../../con';
 import { nameKey, nickname, pinDigits, pinHash, strongPin } from '../../rules';
-import { findByFull, fullNameIn, nameModeOf, newPersonName, resolveFull } from '../../names';import { touchAccount } from '../konten/aktiv';
+import { findByFull, fullNameIn, nameCandidates, nameModeOf, newPersonName, resolveFull } from '../../names';
+import { touchAccount } from '../konten/aktiv';
 
 
 const PIN_FAILS = 5, PIN_LOCK_MS = 15 * 60e3;          // je Name + Gerät/IP
@@ -15,6 +16,15 @@ export const publicPerson = (p: PersonRow) => ({ id: p.id, name: p.name, nicknam
 async function newPersonSession(env: Env, con: ConRow, personId: string) {
   const token = randomToken(), now = Date.now();
   return { token, stmt: env.DB.prepare('INSERT INTO person_sessions (token_hash, person_id, con_id, created_ms, last_ms) VALUES (?, ?, ?, ?, ?)').bind(await sha256Hex(token), personId, con.id, now, now) };
+}
+/** Sperren nach falschen PINs für einen Namen aufheben (Anweisungen für env.DB.batch). */
+export const clearPinLocks = (env: Env, conId: string, key: string) =>
+  [env.DB.prepare('DELETE FROM lockouts WHERE key = ?').bind('pinday:' + conId + ':' + key), clearPrefixStmt(env, 'pin:' + conId + ':' + key + ':')];
+/** Meldet sich diese Person nur mit Benutzername und Passwort an? (Konto ohne PIN, Konto mit Passwort oder Zugang beendet) */
+async function accountOnly(env: Env, p: PersonRow) {
+  if (!p.account_id) return false;
+  if (!p.pin_hash || p.account_id === '-') return true;
+  return !!(await env.DB.prepare("SELECT pw_hash != '' AS pw FROM accounts WHERE id = ?").bind(p.account_id).first<{ pw: number }>())?.pw;
 }
 export const findPerson = (env: Env, con: ConRow, name: string) =>
   env.DB.prepare('SELECT * FROM people WHERE con_id = ? AND name_key = ?').bind(con.id, nameKey(name)).first<PersonRow>();
@@ -38,22 +48,32 @@ export async function identifyCore(req: Request, env: Env, con: ConRow, b: Recor
   if (byFull) raw = byFull.name; else if (full && !raw) raw = (await resolveFull(env, con, full)).name;
   if (!raw) throw new ApiError(400, nickOnly ? 'Bitte deinen Nickname eingeben.' : 'Bitte Vor- und Nachnamen eingeben.');
   const key = nameKey(raw), ipKey = 'pin:' + con.id + ':' + key + ':' + clientIp(req), dayKey = 'pinday:' + con.id + ':' + key;
-  const existing = byFull || await findPerson(env, con, raw);
+  const existing = byFull || await findPerson(env, con, raw), closed = await boardClosed(env, con);
+  const dayMsg = closed || !existing ? 'Für diesen Namen gab es heute zu viele falsche PINs. Bitte die Orga fragen.' : 'Für „' + existing.name + '“ gab es heute zu viele falsche PINs. Bitte die Orga fragen.';
+  // vor dem Prüfen zählen: gleichzeitige Versuche dürfen die Sperren nicht umgehen (erst je Gerät, dann je Name am Tag)
+  const tryPin = async () => {
+    await checkLock(env, dayKey, dayMsg);
+    const pin = pinDigits(b.pin), left = await attempt(env, ipKey, PIN_FAILS, PIN_LOCK_MS);
+    await attempt(env, dayKey, PIN_DAY_FAILS, PIN_DAY_LOCK_MS, dayMsg);
+    return { pin, left };
+  };
+  // Geschlossene Pinnwand: niemand trägt sich selbst neu ein oder übernimmt Einträge (Konto oder Orga). Die Antwort ist immer dieselbe,
+  // egal ob es den Namen gibt – sonst ließe sich ohne Anmeldung abfragen, wer dabei ist.
+  if (closed && !(existing?.pin_hash && !(await accountOnly(env, existing)))) {
+    needBoard(con);
+    await pinHash((await tryPin()).pin, 'niemand'); // gleich viel Arbeit wie bei falscher PIN
+    throw new ApiError(403, CLOSED_PIN_MSG, { closed: true });
+  }
   // Personen mit Konto: nie per „Bist du das?“ übernehmbar; mit Passwort nur noch per Benutzername (PIN geht weiter, bis das Passwort festgelegt ist)
-  if (existing?.account_id) {
-    const acct = existing.account_id === '-' ? null : await env.DB.prepare("SELECT pw_hash != '' AS pw FROM accounts WHERE id = ?").bind(existing.account_id).first<{ pw: number }>();
-    if (!existing.pin_hash || existing.account_id === '-' || acct?.pw)
-      throw new ApiError(409, existing.account_id === '-' ? '„' + existing.name + '“ ist vergeben. Bitte einen anderen, eindeutigen Namen wählen.'
-        : '„' + existing.name + '“ meldet sich mit Benutzername und Passwort an: unten „Anmelden & Benachrichtigungen“ › „Mit Benutzername anmelden“. Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen.', { accountName: existing.name });
+  if (existing && await accountOnly(env, existing)) {
+    throw new ApiError(409, existing.account_id === '-' ? '„' + existing.name + '“ ist vergeben. Bitte einen anderen, eindeutigen Namen wählen.'
+      : '„' + existing.name + '“ meldet sich mit Benutzername und Passwort an: unten „Anmelden & Benachrichtigungen“ › „Mit Benutzername anmelden“. Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen.', { accountName: existing.name });
   }
 
   if (existing?.pin_hash) {
-    await checkLock(env, dayKey, 'Für „' + existing.name + '“ gab es heute zu viele falsche PINs. Bitte die Orga fragen.');
-    const pin = pinDigits(b.pin);
-    // vor dem Prüfen zählen: gleichzeitige Versuche dürfen die Sperren nicht umgehen (erst je Gerät, dann je Name am Tag)
-    const left = await attempt(env, ipKey, PIN_FAILS, PIN_LOCK_MS);
-    await attempt(env, dayKey, PIN_DAY_FAILS, PIN_DAY_LOCK_MS, 'Für „' + existing.name + '“ gab es heute zu viele falsche PINs. Bitte die Orga fragen.');
+    const { pin, left } = await tryPin();
     if ((await pinHash(pin, existing.pin_salt!)) !== existing.pin_hash) {
+      if (closed) throw new ApiError(403, CLOSED_PIN_MSG, { closed: true });
       throw new ApiError(403, 'Der Name „' + existing.name + '“ ist schon vergeben und die PIN stimmt nicht.' +
         (left ? ' Noch ' + left + (left === 1 ? ' Versuch.' : ' Versuche.') : ' Jetzt 15 Minuten gesperrt.') +
         ' Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen, z. B. „' + existing.name.slice(0, 9) + ' P.“.', { pinWrong: true });
@@ -65,8 +85,6 @@ export async function identifyCore(req: Request, env: Env, con: ConRow, b: Recor
   }
 
   needBoard(con);
-  // Geschlossene Pinnwand: niemand trägt sich selbst neu ein oder übernimmt Einträge (Konto oder Orga)
-  if ((!existing || !existing.pin_hash) && await boardClosed(env, con)) throw new ApiError(403, CLOSED_MSG, { closed: true });
   if (existing && !existing.pin_hash) {
     if (b.claim !== true) throw new ApiError(409, '„' + existing.name + '“ wurde ohne Handy eingetragen. Bist du das? Dann lege jetzt deine PIN fest und übernimm die Einträge.', { claimName: existing.name });
     const pin = strongPin(b.pin), salt = randomToken(12), s = await newPersonSession(env, con, existing.id);
@@ -131,6 +149,7 @@ export async function changePin(req: Request, env: Env, con: ConRow) {
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ? AND token_hash != ?').bind(p.id, p.tokenHash),
     logStmt(env, { con: con.id, action: 'pin-geaendert', person: p.name, actor: p.name }),
   ]);
+  await reauthLive(env, [con.id]); // andere Geräte sind abgemeldet: offene Live-Verbindungen neu prüfen
   return json({ ok: true });
 }
 
@@ -151,6 +170,8 @@ export async function peopleList(req: Request, env: Env, con: ConRow) {
 export async function resolveName(req: Request, env: Env, con: ConRow) {
   const f = fullNameIn(await readBody(req));
   if (!f) throw new ApiError(400, 'Bitte Vor- und Nachnamen eingeben.', { needFull: true });
+  // Geschlossene Pinnwand, niemand angemeldet: nur die Schreibweise, ohne nachzusehen – sonst ließe sich abfragen, wer dabei ist
+  if (await boardClosed(env, con) && !(await personOf(req, env, con, false)) && !(await orgaOf(req, env, con)).orga) return json({ name: nameCandidates(f.first, f.last)[0] });
   return json(await resolveFull(env, con, f));
 }
 
@@ -195,9 +216,10 @@ export async function orgaSetPin(req: Request, env: Env, con: ConRow, personId: 
   await env.DB.batch([
     env.DB.prepare('UPDATE people SET pin_hash = ?, pin_salt = ? WHERE id = ?').bind(await pinHash(pin, salt), salt, p.id),
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
-    env.DB.prepare("DELETE FROM lockouts WHERE key = ? OR key LIKE ?").bind('pinday:' + con.id + ':' + p.name_key, 'pin:' + con.id + ':' + p.name_key + ':%'),
+    ...clearPinLocks(env, con.id, p.name_key),
     logStmt(env, { con: con.id, action: 'pin-zurueckgesetzt', person: p.name, actor: 'Orga' }),
     bump(env, con.id),
   ]);
+  await reauthLive(env, [con.id]); // alte Geräte sind abgemeldet: offene Live-Verbindungen neu prüfen
   return json({ ok: true, name: p.name });
 }

@@ -110,16 +110,20 @@ export async function inviteSeekers(req: Request, env: Env, con: ConRow) {
   const free = t!.max_players - (seated?.n || 0), from = p?.id || t!.host_id;
   const text = free === 1 ? tf('Hast du Lust auf {*}? {*} – noch 1 Platz frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', L, t!.game, where)
     : tf('Hast du Lust auf {*}? {*} – noch {*} Plätze frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', L, t!.game, where, String(free));
-  await env.DB.batch([
-    ...to.map(id => env.DB.prepare('INSERT OR IGNORE INTO runde_einladung (table_id, person_id, con_id, at_ms) VALUES (?, ?, ?, ?)').bind(t!.id, id, con.id, now)),
+  // Zwei gleichzeitige Anfragen (Doppeltipp, zweites Gerät): Nachricht und Push nur, wenn diese Anfrage die Einladung wirklich anlegt
+  const saved = await env.DB.batch<{ person_id: string }>([
     // Direktnachricht, damit es auch ohne Push ankommt (nicht an sich selbst)
-    ...to.filter(id => id !== from).map(id => env.DB.prepare('INSERT INTO direct_messages (id, con_id, from_id, to_id, topic, text, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(crypto.randomUUID(), con.id, from, id, line(tf('Einladung: {*}', L, t!.game), 80, 'einen Anlass', false), text, now)),
+    ...to.filter(id => id !== from).map(id => env.DB.prepare(`INSERT INTO direct_messages (id, con_id, from_id, to_id, topic, text, created_ms)
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE NOT EXISTS (SELECT 1 FROM runde_einladung WHERE table_id = ?8 AND person_id = ?4)`)
+      .bind(crypto.randomUUID(), con.id, from, id, line(tf('Einladung: {*}', L, t!.game), 80, 'einen Anlass', false), text, now, t!.id)),
+    ...to.map(id => env.DB.prepare('INSERT OR IGNORE INTO runde_einladung (table_id, person_id, con_id, at_ms) VALUES (?, ?, ?, ?) RETURNING person_id').bind(t!.id, id, con.id, now)),
     bump(env, con.id),
   ]);
-  const job = pushTo(env, to, { title: tf('🎲 Einladung: {*}', L, t!.game), body: where, url: origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t!.id), tag: 'runde-' + t!.id.slice(0, 8) }, origin);
+  const fresh = saved.flatMap(r => (r.results || []).map(x => x.person_id)).filter(Boolean);
+  if (!fresh.length) return json({ ok: true, invited: 0 });
+  const job = pushTo(env, fresh, { title: tf('🎲 Einladung: {*}', L, t!.game), body: where, url: origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t!.id), tag: 'runde-' + t!.id.slice(0, 8) }, origin);
   if (env.CTX) env.CTX.waitUntil(job); else await job;
-  return json({ ok: true, invited: to.length });
+  return json({ ok: true, invited: fresh.length });
 }
 
 /** Wer in seiner gesuchten Zeit irgendwo mitspielt, sucht nicht mehr. */

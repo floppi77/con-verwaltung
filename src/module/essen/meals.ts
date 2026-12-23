@@ -98,10 +98,9 @@ export async function answerMeal(req: Request, env: Env, con: ConRow, pollId: st
   // Ernährungsform zählt für alle Mahlzeiten; nach einem Schluss nicht mehr ändern (sonst verschieben sich die Zahlen der Küche)
   const old = await env.DB.prepare('SELECT diet FROM meal_entries WHERE poll_id = ? AND person_id = ?').bind(poll!.id, p.id).first<{ diet: string }>();
   if (old && old.diet !== diet && !orga && slots.some(s => have.has(s.id) && now >= s.deadline_ms)) fail(409, 'Die Ernährungsform kann nach dem ersten Schluss nur die Orga ändern.');
-  stmts.push(want.size
-    ? env.DB.prepare(`INSERT INTO meal_entries (poll_id, person_id, diet, note, updated_ms) VALUES (?, ?, ?, ?, ?)
-                      ON CONFLICT(poll_id, person_id) DO UPDATE SET diet = excluded.diet, note = excluded.note, updated_ms = excluded.updated_ms`).bind(poll!.id, p.id, diet, note, now)
-    : env.DB.prepare('DELETE FROM meal_entries WHERE poll_id = ? AND person_id = ?').bind(poll!.id, p.id));
+  // Auch „isst nicht mit“ bleibt als Antwort gespeichert (ohne Mahlzeiten, Ernährungsform und Hinweis) – sonst käme die Abfrage nach dem Neuladen wieder
+  stmts.push(env.DB.prepare(`INSERT INTO meal_entries (poll_id, person_id, diet, note, updated_ms) VALUES (?, ?, ?, ?, ?)
+                      ON CONFLICT(poll_id, person_id) DO UPDATE SET diet = excluded.diet, note = excluded.note, updated_ms = excluded.updated_ms`).bind(poll!.id, p.id, want.size ? diet : 'normal', want.size ? note : '', now));
   // Selbstversorger: „Ich koche mit – was?“ bzw. „Ich bestelle mit – was?“ je gewählter Mahlzeit (abgewählt: Eintrag weg)
   const cs = cookSettings(con), cook = (b.cook && typeof b.cook === 'object' ? b.cook : {}) as Record<string, unknown>, order = (b.order && typeof b.order === 'object' ? b.order : {}) as Record<string, unknown>;
   if (cs.selfCater) for (const s of slots) {

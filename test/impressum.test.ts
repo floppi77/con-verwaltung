@@ -1,5 +1,6 @@
 import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
+import { impressumPage } from '../src/impressum';
 
 /* Impressum der Instanz (§ 5 DDG): nur Admins speichern, /impressum zeigt es, die Seiten verlinken es, die Vorabprüfung erinnert. */
 const go = (path: string, init?: RequestInit) => (exports as any).default.fetch('https://example.com' + path, init);
@@ -49,4 +50,11 @@ it('Impressum: speichern, Seite, Links und Vorabprüfung', async () => {
   // leeren entfernt es wieder
   expect((await call('admin/impressum', { text: '  ' }, admin)).data.text).toBe('');
   expect((await call('status')).data.impressum).toBe(false);
+});
+
+it('Impressum: Ein Link mit „@“ bleibt ein Link', async () => {
+  const h = await impressumPage('Mastodon: https://mastodon.social/@verein@example.social, Mail: orga@example.org', 'de').text();
+  expect(h).toContain('<a href="https://mastodon.social/@verein@example.social,"');
+  expect(h).toContain('<a href="mailto:orga@example.org">orga@example.org</a>');
+  expect(h.match(/href="mailto:/g)).toHaveLength(1);
 });

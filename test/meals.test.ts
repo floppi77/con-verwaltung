@@ -44,6 +44,13 @@ it('Essensabfrage: Tage/Mahlzeiten wählbar, vor Con-Beginn offen, Ernährungsfo
   const mine = (await call(C + 'meals/mine', undefined, { person: anna })).data;
   expect(mine.entries[0]).toMatchObject({ diet: 'vegan', note: 'Nussallergie' });
   expect(mine.slots.sort()).toEqual([abend.id, mittag.id].sort());
+  // „Nein, danke“ ist auch eine Antwort: bleibt gespeichert, zählt nirgends mit und behält weder Ernährungsform noch Hinweis
+  const dora = (await call(C + 'identify', { name: 'Dora', pin: '7391' })).data.token;
+  expect((await call(C + 'meals/' + pid + '/answer', { slots: [] }, { person: dora })).status).toBe(200);
+  await call(C + 'meals/' + pid + '/answer', { slots: [mittag.id], diet: 'veg', note: 'keine Pilze' }, { person: dora });
+  await call(C + 'meals/' + pid + '/answer', { slots: [], diet: 'veg', note: 'keine Pilze' }, { person: dora });
+  expect((await call(C + 'meals/mine', undefined, { person: dora })).data).toMatchObject({ entries: [{ poll_id: pid, diet: 'normal', note: '' }], slots: [] });
+  expect((await call(C + 'meals', undefined, { token: admin })).data.polls[0].slots.map((s: any) => s.counts.total)).toEqual([2, 1, 1, 0]);
   const rep = (await call(C + 'orga/mealpolls/' + pid + '/report', undefined, { token: admin })).data;
   expect(rep.people.filter((p: any) => p.slotId === abend.id).map((p: any) => p.name + ':' + p.diet)).toEqual(['Anna:vegan', 'Bert:normal']);
   // Bearbeiten: Mahlzeit entfernen löscht ihre Antworten, andere bleiben

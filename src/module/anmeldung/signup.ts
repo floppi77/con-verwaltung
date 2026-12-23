@@ -3,7 +3,7 @@ import { isDemo, mailMsg } from '../../demo/demo-basis';
 import type { Env } from '../../env';
 import { modulesOf } from '../../modulkatalog';
 import { usernameFree } from '../konten/accounts';
-import { kickAccess, registrantBoardSession, revokeAccessStmts } from '../konten/accounts';
+import { kickAccess, needOwnAccount, registrantBoardSession, revokeAccessStmts } from '../konten/accounts';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, reauthLive, settingsOf } from '../../con';
 import { identifyCore, sessionFor } from '../pinnwand/people';
@@ -546,7 +546,7 @@ export async function myRegistration(req: Request, env: Env, con: ConRow) {
 
 export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   const body = await readBody(req);
-  const { reg, added } = await guarded(env, con.id, BUSY, async guard => {
+  const { reg, added, left } = await guarded(env, con.id, BUSY, async guard => {
     const reg = await regOf(req, env, con), s0 = await loadRegSettings(env, con), w = windowOf(s0, con);
     if (reg.status === 'cancelled') fail(409, 'Diese Anmeldung ist storniert.');
     if (Date.now() >= w.editUntil) fail(403, 'Ändern geht nicht mehr – bitte wende dich an die Orga.');
@@ -585,8 +585,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
       fail(409, 'Dafür ist kein Platz mehr frei (Personenzahl oder Zimmerart). Bitte wende dich an die Orga.');
     await env.DB.batch([
       ...guard,
-      ...gone.flatMap(pid => [env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ? AND person_id IN (SELECT id FROM people WHERE account_id IS NOT NULL)').bind(pid),
-        env.DB.prepare("UPDATE people SET account_id = '-' WHERE id = ? AND account_id IS NOT NULL").bind(pid)]),
+      ...(gone.length ? revokeAccessStmts(env, reg.id, gone) : []),
       env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
       ...f.persons.map((p, i) => {
         const o = p.id ? byId.get(p.id) : undefined;
@@ -600,8 +599,9 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
       ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
     ]);
-    return { reg, added };
+    return { reg, added, left: gone.length };
   });
+  if (left) await reauthLive(env, [con.id]); // Pinnwand-Zugang endet: Live-Verbindungen neu prüfen
   if (added && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
   const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
   return json(await view(env, con, fresh, new URL(req.url).origin, await langOf(req, env)));
@@ -668,7 +668,8 @@ export async function resendLink(req: Request, env: Env, con: ConRow, url: URL) 
 /* ---------- Pinnwand-Zugang aus „Meine Anmeldung“ ---------- */
 /**
  * Eine Person dieser Anmeldung bekommt Zugang zur Pinnwand (nur bestätigte Anmeldungen).
- *  - schon verknüpft: neue Anmeldung auf diesem Gerät, ohne PIN (der Anmelde-Link genügt als Ausweis);
+ *  - schon verknüpft: neue Anmeldung auf diesem Gerät, ohne PIN (der Anmelde-Link genügt als Ausweis – bei Konten nur, solange noch
+ *    kein Passwort festgelegt ist, siehe needOwnAccount);
  *  - sonst wie „identify“ auf der Pinnwand: neuer Name + PIN, oder vorhandener Name mit seiner PIN, oder
  *    „ohne Handy“ eingetragener Name mit claim – danach ist die Pinnwand-Person mit der Anmeldung verknüpft.
  */
@@ -681,9 +682,12 @@ export async function boardAccess(req: Request, env: Env, con: ConRow) {
   if (!r) return fail(404, 'Diese Person gehört nicht (mehr) zu deiner Anmeldung. Bitte die Seite neu laden.');
   if (r.person_id) {
     const p = await env.DB.prepare('SELECT * FROM people WHERE id = ? AND con_id = ?').bind(r.person_id, con.id).first<BoardPerson>();
-    if (p) return json(await sessionFor(env, con, p));
+    if (p) {
+      if (p.account_id && p.account_id !== '-') await needOwnAccount(req, env, p.account_id, reg, r.first_name + ' ' + r.last_name);
+      return json(await sessionFor(env, con, p));
+    }
   }
-  if (await boardClosed(env, con)) return json(await registrantBoardSession(env, con, reg.id, r.id)); // geschlossene Pinnwand: über das Konto
+  if (await boardClosed(env, con)) return json(await registrantBoardSession(req, env, con, reg.id, r.id)); // geschlossene Pinnwand: über das Konto
   // Name auf der Pinnwand nach dem Schema der Con: aus Vor- und Nachnamen der Anmeldung („Anna Al.“) bzw. Nickname
   const res = await identifyCore(req, env, con, nameModeOf(con) === 'frei' ? { name: b.name, nickname: b.nickname, pin: b.pin, claim: b.claim === true } : nameModeOf(con) === 'nick'
     ? { name: b.name || r.nickname, nickname: b.name || r.nickname, pin: b.pin, claim: b.claim === true }

@@ -262,7 +262,7 @@ def build_public(logo, con, url, slug, kontakt):
                        'Über die <b>Sprechblase</b> schreibst du dem Ersteller.'),
         ('Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> '
                                    'tippen. Spiele <b>verkaufen</b> oder kaufen.'),
-        ('Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal ausfüllen, ändern unter <b>„Mein Essen“</b>.'),
+        ('Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal beantworten (auch mit „Nein, danke“), ändern unter <b>„Mein Essen“</b>.'),
     ]
     gap = 5 * mm; cw = (W - 2 * M - gap) / 2; rg = 2.2 * mm
     bst, bw = style(9, 'Sans', TEXT, 11.5), cw - 12 * mm

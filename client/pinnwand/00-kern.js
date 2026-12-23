@@ -2161,6 +2161,12 @@
     if (adminKey) location.replace(VW);
     else try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
   }
+  /** …#anmelden (Link aus „Meine Anmeldung“): Fenster zum Einloggen öffnen, sobald die Pinnwand bzw. die Zugangsseite steht. */
+  function loginFromHash(){
+    if (location.hash !== '#anmelden') return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+    if (!backend.account()) openDevice();
+  }
   // Aus der Push-Nachricht „Mitteilung der Orga“: Infos öffnen
   const infosFromHash = () => { if (location.hash !== '#infos') return; try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {} setTimeout(() => openInfos(), 400); };
   infosFromHash(); window.addEventListener('hashchange', infosFromHash); // auch bei schon offener Pinnwand

@@ -2,6 +2,31 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.86.1 – Dezember 2026
+
+- Essensabfrage: Wer nicht mitessen möchte, tippt auf „Nein, danke“. Die Abfrage verschwindet dann oben von der Pinnwand und lässt sich unter „Infos“ › „Mein Essen“ weiter ändern. Das zählt für alle auf dem Gerät, die noch nicht geantwortet haben. Ohne Anmeldung blendet der Knopf die Abfrage nur auf diesem Gerät aus.
+- Essensabfrage: Ein „Nein“ bleibt jetzt gespeichert. Bisher stand die Abfrage nach „Ich esse doch nicht mit“ beim nächsten Öffnen wieder oben.
+
+**Zugang und Sicherheit**
+
+- PIN zurücksetzen: Bei Namen ab 8 Zeichen brach das mit einem Serverfehler ab, sowohl durch die Orga als auch über „PIN vergessen?“. Jetzt geht es bei jedem Namen.
+- „Auf die Pinnwand“ unter „Meine Anmeldung“ öffnet kein Konto mehr, das schon ein Passwort hat oder zu einer anderen Anmeldung gehört. Bisher kam auf die Pinnwand einer anderen Person, wer sie mit Name und E-Mail-Adresse als Begleitung anmeldete. Stattdessen führt ein Knopf zum Einloggen. Wer schon mit dem Konto angemeldet ist, kommt weiter direkt hinein.
+- Wer sein Passwort zum ersten Mal festlegt, wird auf anderen Geräten abgemeldet. Nach einem Passwortwechsel gilt ein älterer „Passwort festlegen“-Link nicht mehr.
+- Steht eine Person in zwei Anmeldungen, behält sie ihren Zugang, solange eine davon bestätigt ist.
+- Admin-Login: Fehlversuche zählen jetzt je Benutzername, auch über mehrere Anschlüsse hinweg. Nach 30 Fehlversuchen ist der Name eine Stunde gesperrt. Der Einrichtungscode bzw. ein neuer Einladungslink hebt die Sperre auf.
+- Geschlossene Pinnwand: Ohne Anmeldung lässt sich nicht mehr herausfinden, ob jemand dabei ist. Bei Name + PIN steht dort, dass das nur für Personen gilt, die die Orga angelegt hat. Bei „Für alle offen“ trägt sich weiter jede Person mit Name und PIN ein.
+- Nach einer neuen PIN und nach dem Entfernen einer Begleitperson endet auch die offene Live-Verbindung des alten Geräts.
+
+**Weitere Korrekturen**
+
+- Zugangs-Mails blieben stecken, wenn viele Anmeldungen einer Con ohne Teilnehmer-Konten davor in der Schlange standen.
+- Einladungen einer archivierten Con und einer Con mit ausgeschaltetem Modul „Einladungen“ gehen nicht mehr raus.
+- Mehrfaches Tippen auf „Einladen“ schickt nur noch eine Nachricht.
+- Neue Con aus einer Vorlage: „In einem Zeitraum“ beim Essensplan kommt jetzt mit.
+- Einstellungen › Name & Farbschema: Über den Farben stand „null“.
+- Impressum: Links mit „@“ (z. B. Mastodon) bleiben ganz.
+- Protokoll: Die Suche geht auch mit langen Texten.
+
 ## 0.86.0 – Dezember 2026
 
 **Pinnwand**

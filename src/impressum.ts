@@ -51,9 +51,9 @@ function contactForm(lang: Lang): string {
 
 /** Seite /impressum: der Text wie eingegeben (Zeilenumbrüche bleiben), E-Mail-Adressen und Links anklickbar; darunter ggf. das Kontaktformular. */
 export function impressumPage(text: string, lang: Lang, form = false): Response {
-  const body = escapeHtml(text.trim())
-    .replace(/\bhttps?:\/\/[^\s<]+/g, u => '<a href="' + u + '" rel="noopener">' + u + '</a>')
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, m => '<a href="mailto:' + m + '">' + m + '</a>');
+  // Links und Mail-Adressen in einem Durchgang – sonst würde ein „@“ in einem Link noch einmal als Mail-Adresse umgebaut
+  const body = escapeHtml(text.trim()).replace(/\bhttps?:\/\/[^\s<]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, m =>
+    /^https?:/.test(m) ? '<a href="' + m + '" rel="noopener">' + m + '</a>' : '<a href="mailto:' + m + '">' + m + '</a>');
   const html = '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + t('Impressum', lang) + '</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"></head><body>' +
     '<main style="max-width:640px;margin:0 auto;padding:28px 16px 48px;display:grid;gap:16px">' +

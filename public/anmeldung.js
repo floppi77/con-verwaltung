@@ -28,6 +28,7 @@ async function api(path, body, reg, inviteTok) {
   const headers = { 'content-type': 'application/json' };
   if (reg) headers['x-reg'] = reg;
   if (inviteTok) headers['x-invite'] = inviteTok;
+  if (path === 'anmeldung/pinnwand') { try { headers['x-account'] = (JSON.parse(localStorage.getItem('cv.account') || 'null') || {}).token || ''; } catch { /* nicht mit Konto angemeldet */ } }
   const t = (() => { try { return localStorage.getItem('cv.' + SLUG + '.orgaSession') || localStorage.getItem('cv.adminToken') || ''; } catch { return ''; } })();
   if (t && path === 'anmeldung' && body) headers.authorization = 'Bearer ' + t; // Orga darf auch außerhalb der Anmeldezeit eintragen
   else if (t) headers['x-cv-orga'] = t; // Entwurf: Orga/Admin kommt hinein (zum Ansehen vor dem Veröffentlichen), zählt aber nicht als Orga
@@ -773,7 +774,7 @@ function deleteCard(m) {
 }
 
 /* ---------- Pinnwand-Zugang: angemeldete Personen kommen ohne Umweg auf die Pinnwand ---------- */
-const boardOpen = new Set(), boardHere = new Set();
+const boardOpen = new Set(), boardHere = new Set(), boardLogin = new Map(); // boardLogin: hat schon ein Konto → Hinweis, sich dort anzumelden
 function handoff(r) {
   const k = 'cv.' + SLUG + '.handoff';
   try { const h = JSON.parse(localStorage.getItem(k) || '[]'); h.push({ token: r.token, person: r.person }); localStorage.setItem(k, JSON.stringify(h.slice(-10))); } catch { /* privat */ }
@@ -791,12 +792,16 @@ async function boardGo(p, body, btn) {
     handoff(r); boardHere.add(p.id); boardOpen.delete(p.id);
     mine = await api('anmeldung/meine', undefined, token()); showMine();
     toast(r.person.name + (r.created ? ' steht jetzt auf der Pinnwand.' : ' ist auf diesem Gerät angemeldet.') + ' Weiter mit „Zur Pinnwand“.', 6000);
-  } catch (e) { toast(e.message, 7000); }
+  } catch (e) {
+    if (e.data && e.data.accountLogin) { boardLogin.set(p.id, e.message); showMine(); } else toast(e.message, 7000);
+  }
   finally { btn.disabled = false; }
 }
 function boardCard(m) {
   const rows = m.persons.map(p => {
     const who = p.firstName + ' ' + p.lastName;
+    if (boardLogin.has(p.id) && !boardHere.has(p.id)) return el('div', { class: 'board-row' }, el('div', null, el('b', { text: who }), el('small', { role: 'status', text: boardLogin.get(p.id) })),
+      el('a', { class: 'btn btn-primary btn-sm', href: '/c/' + SLUG + '#anmelden', text: 'Zur Anmeldung auf der Pinnwand' }));
     if (p.board) {
       const b = el('button', { class: 'btn btn-soft btn-sm', type: 'button', text: boardHere.has(p.id) ? 'Auf diesem Gerät angemeldet ✓' : 'Auf diesem Gerät anmelden', onclick: () => boardGo(p, {}, b) });
       return el('div', { class: 'board-row' }, el('div', null, el('b', { text: who }), el('small', { text: 'Auf der Pinnwand als „' + p.board.name + '“' + (p.board.nickname ? ' (' + p.board.nickname + ')' : '') })), b);

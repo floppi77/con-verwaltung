@@ -289,7 +289,8 @@ async function list(req: Request, env: Env, url: URL) {
   if (p.get('area')) { where.push('area = ?'); vals.push(p.get('area')); }
   if (p.get('actor')) { where.push('actor = ?'); vals.push(p.get('actor')); }
   const q = (p.get('q') || '').trim().slice(0, 80);
-  if (q) { where.push('(action LIKE ? OR detail LIKE ? OR actor LIKE ? OR con_name LIKE ?)'); vals.push(...Array(4).fill('%' + q.replace(/[%_]/g, '') + '%')); }
+  // instr statt LIKE: D1 lehnt LIKE-Muster über 50 Byte ab
+  if (q) { where.push('(' + ['action', 'detail', 'actor', 'con_name'].map(c => 'instr(lower(' + c + '), lower(?)) > 0').join(' OR ') + ')'); vals.push(...Array(4).fill(q)); }
   const before = Number(p.get('before') || 0);
   if (before > 0) { where.push('id < ?'); vals.push(before); }
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';

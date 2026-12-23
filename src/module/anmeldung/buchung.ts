@@ -10,7 +10,7 @@ import { boardNameOf } from '../../names';
 import { type Lang, defaultLang, langOf, tf } from '../../i18n/i18n';
 import { euroL } from '../../textvars';
 import { presentDays, signupPolls } from '../essen/meals';
-import { kickAccess } from '../konten/accounts';
+import { kickAccess, revokeAccessStmts } from '../konten/accounts';
 import { note } from '../protokoll/protokoll';
 import { type RegSettings, loadRegSettings, mealRule } from './registration';
 import { type PersonIn, type PersonRow, type RegRow, type TypeRow, MAX_PERSONS, allHelpers, costOf, fits, helperSums, insertPerson, openAmount, refText, toIn, typesOf, usage } from './signup';
@@ -182,8 +182,7 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
     await env.DB.batch([
       ...guard,
       // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
-      ...boards.flatMap(pid => [env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ? AND person_id IN (SELECT id FROM people WHERE account_id IS NOT NULL)').bind(pid),
-        env.DB.prepare("UPDATE people SET account_id = '-' WHERE id = ? AND account_id IS NOT NULL").bind(pid)]),
+      ...(boards.length ? revokeAccessStmts(env, reg.id, boards) : []),
       env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
       ...next.map((p, i) => { const o = byId.get(p.id!); return insertPerson(env, con, reg.id, i, p, { id: p.id, lodging_id: o && !roomLost.includes(p) ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null }); }),
       env.DB.prepare('UPDATE registrations SET email = ?1, amount = ?2, updated_ms = ?3, access_sent_ms = CASE WHEN ?4 = 1 AND access_sent_ms > 1 THEN NULL ELSE access_sent_ms END, waived = ?6, helper = ?7, amount_override = ?8 WHERE id = ?5')

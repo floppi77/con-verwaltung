@@ -189,8 +189,8 @@ def build():
         'username and a link to <b>set a password</b> comes automatically. Participants can choose the username themselves when registering – it is only used for signing in. On the board the person is still called e.g. “Anna Al.” (nickname in brackets). Without email sending: '
         'Participants › Registrations › <b>“Send access”</b> shows the links to pass on.',
         '<b>Who may use the board?</b> Under <b>Board › People &amp; PINs</b>: automatically registered people only as soon as the con uses registration '
-        '(or always open/closed). Then <b>only signed-in people, organisers and admins</b> see the board; everyone else gets “Sign in” or “Take part”. '
-        'Create helpers and guests without a registration there with <b>“Create person”</b> and a PIN. Players are then chosen from '
+        '(or always open/closed). <b>Open:</b> everyone adds themselves with a name and their own PIN. <b>Closed:</b> only signed-in people, organisers and admins see the board; everyone else gets “Sign in” or “Take part”. '
+        'Only helpers and guests without a registration then need a PIN; add them there with <b>“Create person”</b>. Players are chosen from '
         'the list.',
         '<b>Names:</b> Everyone enters first and last names; the board shows “Anna Al.” (if two match “Anna Alb.”), nickname '
         'optionally in brackets. Or under <b>People &amp; PINs</b> “nicknames only” – then the nickname is the name.',

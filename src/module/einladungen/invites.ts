@@ -154,17 +154,20 @@ export async function processInvites(env: Env, max = INVITE_BATCH): Promise<{ se
   const room = Math.min(max, (await mailLeft(env)) - (await reserveOf(env)));
   if (room <= 0) return res;
   const claim = crypto.randomUUID(), now = Date.now();
+  // Nur Cons, die noch einladen: nicht archiviert, Modul „Einladungen“ an. Übrige Einladungen bleiben stehen und gehen erst raus, wenn das wieder gilt.
+  const cons = new Map((await env.DB.prepare("SELECT * FROM cons WHERE status != 'archived' AND id IN (SELECT con_id FROM invites WHERE status IN ('queued', 'sending'))").all<ConRow>())
+    .results.filter(c => modulesOf(c).einladungen).map(c => [c.id, c]));
+  if (!cons.size) return res;
+  const ids = JSON.stringify([...cons.keys()]);
   const rows = (await env.DB.prepare(`UPDATE invites SET status = 'sending', claim_id = ?1, claim_ms = ?2
-      WHERE id IN (SELECT id FROM invites WHERE status = 'queued' OR (status = 'sending' AND claim_ms < ?3) ORDER BY created_ms LIMIT ?4)
-      RETURNING *`).bind(claim, now, now - STALE_MS, room).all<Record<string, any>>()).results;
-  const cons = new Map<string, ConRow>();
+      WHERE id IN (SELECT id FROM invites WHERE (status = 'queued' OR (status = 'sending' AND claim_ms < ?3)) AND con_id IN (SELECT value FROM json_each(?5)) ORDER BY created_ms LIMIT ?4)
+      RETURNING *`).bind(claim, now, now - STALE_MS, room, ids).all<Record<string, any>>()).results;
   for (const inv of rows) {
     const done = (st: string, extra = '', ...vals: unknown[]) => env.DB.prepare(`UPDATE invites SET status = ?, claim_id = NULL${extra} WHERE id = ? AND claim_id = ?`).bind(st, ...vals, inv.id, claim).run();
     if (await env.DB.prepare('SELECT 1 AS x FROM invite_optout WHERE email = ?').bind(inv.email).first()
       || await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(inv.con_id, inv.email).first()) {
       await done('skipped'); res.skipped++; continue;
     }
-    if (!cons.has(inv.con_id)) { const c = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(inv.con_id).first<ConRow>(); if (c) cons.set(c.id, c); }
     const con = cons.get(inv.con_id);
     if (!con || (await mailBudget(env)) <= 0) { await done('queued'); break; }
     const token = randomToken();
@@ -178,7 +181,7 @@ export async function processInvites(env: Env, max = INVITE_BATCH): Promise<{ se
       await done(inv.tries + 1 >= MAX_TRIES ? 'failed' : 'queued', ', tries = tries + 1'); res.failed++;
     }
   }
-  res.left = (await env.DB.prepare("SELECT COUNT(*) AS n FROM invites WHERE status IN ('queued', 'sending')").first<{ n: number }>())?.n || 0;
+  res.left = (await env.DB.prepare("SELECT COUNT(*) AS n FROM invites WHERE status IN ('queued', 'sending') AND con_id IN (SELECT value FROM json_each(?))").bind(ids).first<{ n: number }>())?.n || 0;
   return res;
 }
 

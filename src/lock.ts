@@ -1,8 +1,14 @@
 import type { Env } from './env';
 import { ApiError } from './http';
 
-/** Absender-IP für Sperren (Cloudflare setzt die Kopfzeile). */
-export const clientIp = (req: Request) => req.headers.get('cf-connecting-ip') || 'unbekannt';
+/** Absender-IP für Sperren (Cloudflare setzt die Kopfzeile). IPv6: nur das Netz (/64) – ein Anschluss hat dort sehr viele Adressen. */
+export const clientIp = (req: Request) => {
+  const ip = (req.headers.get('cf-connecting-ip') || 'unbekannt').trim().toLowerCase();
+  if (!ip.includes(':') || ip.includes('.')) return ip.replace(/^.*:/, ''); // IPv4, auch als ::ffff:192.0.2.1
+  const [a, b] = ip.split('::'), head = a ? a.split(':') : [], tail = b ? b.split(':') : [];
+  const all = b === undefined ? head : [...head, ...Array<string>(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail];
+  return all.slice(0, 4).map(x => x.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+};
 
 /** „… in 5 Minuten“, „… in einer Minute“ */
 const tooMany = (until: number) => { const m = Math.max(1, Math.ceil((until - Date.now()) / 60e3));
@@ -48,3 +54,5 @@ export async function attempt(env: Env, key: string, max = 5, lockMs = 15 * 60e3
 export const giveBack = (env: Env, key: string, max = 5) => env.DB.prepare(
   'UPDATE lockouts SET fails = CASE WHEN locked_until > ?2 THEN ?3 - 1 ELSE MAX(fails - 1, 0) END, locked_until = 0 WHERE key = ?1').bind(key, Date.now(), max).run();
 export const clearFails = (env: Env, key: string) => env.DB.prepare('DELETE FROM lockouts WHERE key = ?').bind(key).run();
+/** Alle Sperren, deren Schlüssel so anfängt (Anweisung für env.DB.batch). Nicht mit LIKE: D1 lehnt Muster über 50 Byte ab. */
+export const clearPrefixStmt = (env: Env, prefix: string) => env.DB.prepare('DELETE FROM lockouts WHERE key >= ?1 AND key < ?1 || char(1114111)').bind(prefix);

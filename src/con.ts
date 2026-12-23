@@ -2,6 +2,7 @@ import type { Env } from './env';
 import { captureBeforeDelete } from './kennzahlen';
 import { ApiError, bearer } from './http';
 import { sha256Hex } from './crypto';
+import { clearPrefixStmt } from './lock';
 import { datePlus, whenText, zonedMs } from './tz';
 import { themeOf } from './theme';
 import { modulesOf } from './modulkatalog';
@@ -144,7 +145,8 @@ export async function reauthAllLive(env: Env) {
   await reauthLive(env, ids);
 }
 export const CLOSED_VIEW_MSG = 'Diese Pinnwand sehen nur angemeldete Teilnehmende. Bitte einloggen.';
-export const CLOSED_MSG = 'Diese Pinnwand ist nur für angemeldete Teilnehmende: Melde dich mit Benutzername und Passwort an – die Zugangsdaten kommen per Mail, sobald deine Anmeldung bezahlt ist. Ohne Anmeldung (z. B. Helfer): bitte die Orga fragen.';
+/** Name + PIN auf der geschlossenen Pinnwand: dieselbe Antwort, egal ob es den Namen gibt. */
+export const CLOSED_PIN_MSG = 'Name oder PIN stimmt nicht. Diese Pinnwand ist nur für angemeldete Teilnehmende: Bitte melde dich mit Benutzername und Passwort an. Mit Name und PIN geht es hier nur für Personen, die die Orga angelegt hat.';
 export function range(c: ConRow) {
   const s = settingsOf(c), tz = c.time_zone, days: { date: string; wd: number }[] = [];
   for (let d = c.first_day; d <= c.last_day; d = datePlus(d, 1)) days.push({ date: d, wd: new Date(d + 'T12:00:00Z').getUTCDay() });
@@ -223,7 +225,7 @@ export function deleteConStmts(env: Env, id: string): D1PreparedStatement[] {
     env.DB.prepare('DELETE FROM activity WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM seen WHERE con_id = ?').bind(id),
     env.DB.prepare("DELETE FROM sessions WHERE kind = 'orga' AND con_id = ?").bind(id),
-    env.DB.prepare('DELETE FROM lockouts WHERE key LIKE ? OR key LIKE ? OR key LIKE ?').bind('pin:' + id + ':%', 'pinday:' + id + ':%', 'orga:' + id + ':%'),
+    ...['pin:', 'pinday:', 'orga:'].map(k => clearPrefixStmt(env, k + id + ':')),
     // Reihenfolge wegen Verweisen: erst Nachrichten/Plätze/Tische, dann Personen, zuletzt die Con
     env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(id),
     env.DB.prepare('DELETE FROM market_items WHERE con_id = ?').bind(id),

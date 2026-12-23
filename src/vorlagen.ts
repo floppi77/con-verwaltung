@@ -21,7 +21,7 @@ export interface Snapshot {
 export interface Change { what: string; name?: string; from: string; to: string }
 
 /** Diese Con-Einstellungen kommen mit (Termine darin werden verschoben); Personen, Zeitstempel und „bewusst aktiv“ nicht. */
-const KEEP = ['signupOnlyDuring', 'place', 'logoUrl', 'faviconUrl', 'theme', 'tableFields', 'nameMode', 'quickPicks', 'modules', 'boardClosed',
+const KEEP = ['signupOnlyDuring', 'place', 'logoUrl', 'faviconUrl', 'theme', 'tableFields', 'mealTimeMode', 'nameMode', 'quickPicks', 'modules', 'boardClosed',
   'tablesFrom', 'essen', 'mealPlan', 'menu', 'selfCater', 'mealModes', 'mealNotes', 'autoPurge', 'printContact'] as const;
 /** Einstellungen mit dem Datum als Schlüssel ({'2027-11-25': …}) */
 const DAY_MAPS = ['essen', 'mealPlan', 'menu', 'mealModes', 'mealNotes'] as const;

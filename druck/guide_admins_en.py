@@ -302,13 +302,13 @@ def build():
         ('Forgotten PIN (no account)', 'With a stored email address themselves via “Forgot PIN?”. Otherwise <b>Board › People &amp; PINs</b> › person › '
                                        '“Set new PIN” and tell the person in person.'),
         ('Board for registered people only?', '<b>Board › People &amp; PINs › “Who may use the board?”</b>: automatic (closed as soon as there is a '
-                                              'registration), always closed or always open – below the selection you can read what each setting does. Closed: only signed-in people, organisers and admins see the content, everyone else gets “Sign in”/“Take part”. Helpers without a registration via “Create person” there. '
+                                              'registration), always closed or always open. <b>Open:</b> everyone adds themselves with a name and their own PIN. <b>Closed:</b> only signed-in people, organisers and admins see the content, everyone else gets “Sign in”/“Take part”. Only helpers and guests without a registration then need a PIN; add them there with “Create person”. '
                                               'Anyone who loses access (cancelled, deleted) is also dropped from the live connection. Calendar links of individual games work without signing in.'),
         ('Someone without a phone', 'At the table cog › “Manage players” › choose from the list. Not in the list: first “Create person”.'),
         ('Wrong name, duplicate', '<b>People &amp; PINs</b> › person › “Change name” or “Delete person” (the person\'s tables remain).'),
         ('Email doesn\'t go out', 'Start page › Settings › System › Email sending: send a test email – the message says what is missing (e.g. password, sender). Above the daily limit the rest follows the next day.'),
         ('Forgot your own password', 'Another admin or the main admin helps (new invitation link). The main admin uses '
-                                     'Start page › Admin › “Forgot password?” with the setup code.'),
+                                     'Start page › Admin › “Forgot password?” with the setup code. Both also lift the block after too many failed attempts (otherwise it ends after an hour at most).'),
         ('Phone with authenticator gone', 'When signing in, enter the <b>recovery code</b> instead of the app code, then set up two-factor again.'),
         ('Figures from last year?', 'Start page › Settings › <b>Figures</b> – saved before deleting, numbers only, with comparison and CSV. Income and expenses per year: <b>Profit &amp; loss</b>.'),
         ('Found a bug, have a wish?', '<b>Admin › “Report a bug / wish”</b> – describe it as precisely as possible (what, where, which device). Add your email address to get a direct reply.'),

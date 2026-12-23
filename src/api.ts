@@ -22,7 +22,7 @@ import EN from './i18n/en.json';
 const EN_HASH = (() => { const s = JSON.stringify(EN); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); })();
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from './crypto';
 import { conInput, password, text } from './validate';
-import { attempt, checkLock, clearFails, clientIp, giveBack, recordFail } from './lock';
+import { attempt, checkLock, clearFails, clearPrefixStmt, clientIp, giveBack, recordFail } from './lock';
 import { handleConApi } from './conapi';
 import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStmts, dueForArchive, range, reauthAllLive, settingsOf, type ConRow } from './con';
 import { inviteOnly, stateOf } from './module/anmeldung/signup';
@@ -42,6 +42,21 @@ const SESSION_MS = 30 * 864e5;           // Admin bleibt 30 Tage angemeldet
 type Handler = (req: Request, env: Env, url: URL) => Promise<Response>;
 
 const lockKey = (req: Request, target: string) => target + ':' + clientIp(req);
+/**
+ * Passwort- und Code-Versuche je Admin: 5 je Anschluss (15 Minuten) und 30 über alle Anschlüsse (dann 1 Stunde gesperrt, gegen verteiltes Raten).
+ * Die Zähler gelten je Benutzername – der Login eines anderen Admins leert sie nicht. Notfall: Einrichtungscode (Haupt-Admin) bzw. neuer Einladungslink.
+ */
+const ADMIN_ALL = 30, ADMIN_ALL_MS = 3600e3;
+const adminKeys = (req: Request, user: string) => ({ ip: 'admin:' + user.slice(0, 60) + ':' + clientIp(req), all: 'adminall:' + user.slice(0, 60) });
+async function adminTry(req: Request, env: Env, user: string) {
+  const k = adminKeys(req, user), msg = 'Für diesen Benutzernamen gab es zu viele Fehlversuche. Bitte in einer Stunde noch einmal versuchen.';
+  await checkLock(env, k.all, msg);
+  await attempt(env, k.ip);
+  await attempt(env, k.all, ADMIN_ALL, ADMIN_ALL_MS, msg);
+}
+async function adminOk(req: Request, env: Env, user: string) { const k = adminKeys(req, user); await clearFails(env, k.ip); await clearFails(env, k.all); }
+/** Alle Sperren dieses Admins aufheben (Zugang neu gesetzt). */
+const adminUnlock = (env: Env, user: string) => env.DB.batch([clearPrefixStmt(env, 'admin:' + user + ':'), env.DB.prepare('DELETE FROM lockouts WHERE key = ?').bind('adminall:' + user)]);
 
 /* ---------- Sitzungen ---------- */
 async function newSession(env: Env, kind: string, adminId: number | null = null) {
@@ -301,7 +316,6 @@ const routes: Record<string, Handler> = {
   /** Anmeldung: Benutzername und Passwort, bei eingeschalteter Zwei-Faktor-Anmeldung zusätzlich der Code (ohne Code: {need2fa}, keine Sitzung).
    *  Ohne Benutzernamen geht es nur, solange es genau einen Admin gibt (so wie vor den weiteren Admins). */
   'POST /api/admin/login': async (req, env) => {
-    const lk = lockKey(req, 'admin');
     const b = await readBody(req);
     if (!(await setupDone(env))) throw new ApiError(409, 'Diese Instanz ist noch nicht eingerichtet.');
     const user = String(b.username ?? '').trim().toLowerCase();
@@ -312,14 +326,15 @@ const routes: Record<string, Handler> = {
       if (results.length !== 1) throw new ApiError(400, 'Bitte deinen Benutzernamen eingeben.');
       a = results[0];
     }
-    await attempt(env, lk); // vor dem Prüfen zählen: gleichzeitige Versuche dürfen die Sperre nicht umgehen
+    const name = a?.username || user;
+    await adminTry(req, env, name); // vor dem Prüfen zählen: gleichzeitige Versuche dürfen die Sperre nicht umgehen
     if (!a || !(await pwOk(a, b.password))) {
       if (!a) await hashPassword(String(b.password ?? '')); // gleich lange Antwortzeit wie bei falschem Passwort
       throw new ApiError(403, user ? 'Benutzername oder Passwort stimmt nicht.' : 'Das Passwort stimmt nicht.');
     }
     let recovered = false;
     if (a.totp_secret) {
-      if (!String(b.code ?? '').trim()) { await giveBack(env, lk); return json({ need2fa: true }); }
+      if (!String(b.code ?? '').trim()) { const k = adminKeys(req, name); await giveBack(env, k.ip); await giveBack(env, k.all, ADMIN_ALL); return json({ need2fa: true }); }
       if (isRecovery(b.code)) {
         // Wiederherstellungscode: einmalig – meldet an und schaltet die Zwei-Faktor-Anmeldung ab (danach neu einrichten)
         if (!a.totp_recovery || !(await safeEqual(await sha256Hex(recoveryNorm(b.code)), a.totp_recovery))) throw new ApiError(403, 'Der Wiederherstellungscode stimmt nicht.');
@@ -327,7 +342,7 @@ const routes: Record<string, Handler> = {
         recovered = true;
       } else if (!(await useCode(env, a, b.code))) throw new ApiError(403, CODE_WRONG);
     }
-    await clearFails(env, lk);
+    await adminOk(req, env, name);
     const s = await newSession(env, 'admin', a.id), now = Date.now();
     const extra: D1PreparedStatement[] = [env.DB.prepare('UPDATE admins SET last_login_ms = ?1, last_active_ms = ?1 WHERE id = ?2').bind(now, a.id)];
     if (a.iterations !== PBKDF2_ITERATIONS) { // ältere Hashes auf die aktuelle Rundenzahl umstellen
@@ -341,11 +356,10 @@ const routes: Record<string, Handler> = {
   /** Eigenes Passwort ändern: altes Passwort nötig; eigene andere Anmeldungen enden, diese bleibt. */
   'POST /api/admin/password': async (req, env) => {
     const a = await requireAdmin(req, env);
-    const lk = lockKey(req, 'admin');
     const b = await readBody(req);
-    await attempt(env, lk);
+    await adminTry(req, env, a.username);
     if (!(await pwOk(a, b.current))) throw new ApiError(403, 'Das bisherige Passwort stimmt nicht.');
-    await clearFails(env, lk);
+    await adminOk(req, env, a.username);
     const pw = password(b.password);
     if (pw === String(b.current)) throw new ApiError(400, 'Das neue Passwort ist dasselbe wie das alte.');
     const h = await hashPassword(pw);
@@ -353,7 +367,7 @@ const routes: Record<string, Handler> = {
       env.DB.prepare('UPDATE admins SET pw_hash = ?, pw_salt = ?, iterations = ? WHERE id = ?').bind(h.hash, h.salt, h.iterations, a.id),
       endOtherSessions(env, a),
     ]);
-    await clearFails(env, lk);
+    await reauthAllLive(env); // andere Geräte sind abgemeldet: offene Live-Verbindungen neu prüfen
     return json({ ok: true });
   },
   /** Eigenen Benutzernamen ändern. */
@@ -382,7 +396,8 @@ const routes: Record<string, Handler> = {
       env.DB.prepare("DELETE FROM sessions WHERE kind = 'admin'"),
       s.stmt,
     ]);
-    await clearFails(env, lk); await clearFails(env, lockKey(req, 'admin'));
+    await clearFails(env, lk); await adminUnlock(env, o.username);
+    await reauthAllLive(env); // alle Admins sind abgemeldet: offene Live-Verbindungen neu prüfen
     return json({ token: s.token, expiresMs: s.expiresMs, username: o.username });
   },
 
@@ -402,10 +417,9 @@ const routes: Record<string, Handler> = {
   /** Einschalten: erster Code aus der App bestätigt den Schlüssel. Eigene andere Anmeldungen enden. */
   'POST /api/admin/2fa/enable': async (req, env) => {
     const a = await requireAdmin(req, env);
-    const lk = lockKey(req, 'admin');
     const b = await readBody(req);
     if (!a.totp_pending) throw new ApiError(409, 'Bitte die Einrichtung neu beginnen.');
-    await attempt(env, lk);
+    await adminTry(req, env, a.username);
     const step = await verifyCode(a.totp_pending, b.code, Date.now(), 0);
     if (step === null) { throw new ApiError(403, 'Der Code stimmt nicht. Bitte prüfen, ob die Uhr des Handys stimmt, und den aktuellen Code eingeben.'); }
     const recoveryCode = newRecovery();
@@ -413,33 +427,31 @@ const routes: Record<string, Handler> = {
       env.DB.prepare("UPDATE admins SET totp_secret = totp_pending, totp_pending = '', totp_last = ?, totp_recovery = ? WHERE id = ?").bind(step, await sha256Hex(recoveryNorm(recoveryCode)), a.id),
       endOtherSessions(env, a),
     ]);
-    await clearFails(env, lk);
+    await adminOk(req, env, a.username);
     return json({ ok: true, enabled: true, recoveryCode });
   },
   /** Neuer Wiederherstellungscode (der alte gilt dann nicht mehr): aktueller Code aus der App nötig. */
   'POST /api/admin/2fa/recovery': async (req, env) => {
     const a = await requireAdmin(req, env);
-    const lk = lockKey(req, 'admin');
     if (!a.totp_secret) throw new ApiError(409, 'Die Zwei-Faktor-Anmeldung ist nicht eingeschaltet.');
     const code = (await readBody(req)).code;
-    await attempt(env, lk);
+    await adminTry(req, env, a.username);
     if (!(await useCode(env, a, code))) throw new ApiError(403, CODE_WRONG);
     const recoveryCode = newRecovery();
     await env.DB.prepare('UPDATE admins SET totp_recovery = ? WHERE id = ?').bind(await sha256Hex(recoveryNorm(recoveryCode)), a.id).run();
-    await clearFails(env, lk);
+    await adminOk(req, env, a.username);
     return json({ ok: true, recoveryCode });
   },
   /** Ausschalten: Passwort und aktueller Code nötig. */
   'POST /api/admin/2fa/disable': async (req, env) => {
     const a = await requireAdmin(req, env);
-    const lk = lockKey(req, 'admin');
     const b = await readBody(req);
     if (!a.totp_secret) return json({ ok: true, enabled: false });
-    await attempt(env, lk);
+    await adminTry(req, env, a.username);
     if (!(await pwOk(a, b.password))) throw new ApiError(403, 'Das Passwort stimmt nicht.');
     if (!(await useCode(env, a, b.code))) throw new ApiError(403, CODE_WRONG);
     await env.DB.prepare(`UPDATE admins SET ${TFA_OFF} WHERE id = ?`).bind(a.id).run();
-    await clearFails(env, lk);
+    await adminOk(req, env, a.username);
     return json({ ok: true, enabled: false });
   },
 
@@ -477,6 +489,7 @@ const routes: Record<string, Handler> = {
       env.DB.prepare(`UPDATE admins SET pw_hash = '', pw_salt = '', iterations = 0, ${TFA_OFF}, invite_hash = ?, invite_expires = ? WHERE id = ?`).bind(await sha256Hex(token), now + INVITE_MS, id),
       env.DB.prepare("DELETE FROM sessions WHERE kind = 'admin' AND admin_id = ?").bind(id),
     ]);
+    await adminUnlock(env, a.username);
     await reauthAllLive(env); // offene Live-Verbindungen dieses Admins enden mit
     return json({ ok: true, username: a.username, token, expiresMs: now + INVITE_MS });
   },

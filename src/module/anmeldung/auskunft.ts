@@ -179,8 +179,9 @@ async function build(req: Request, env: Env, con: ConRow, regId: string, toRaw: 
         (SELECT w.title FROM game_wishes w WHERE w.con_id = i.con_id AND w.title_key = i.title_key), i.title_key) AS title
       FROM game_interest i WHERE i.person_id = ? ORDER BY title`, p.id);
     if (want.length) row('„Will ich spielen“', want.map(w => w.title).join(', '));
-    const meals = await all<{ title: string; diet: string; note: string }>(env, 'SELECT q.title, e.diet, e.note FROM meal_entries e JOIN meal_polls q ON q.id = e.poll_id WHERE e.person_id = ?', p.id);
-    for (const m of meals) row('Essensabfrage „' + m.title + '“', 'Ernährungsform ' + (DI[m.diet] || m.diet) + (m.note ? ', Hinweis: ' + m.note : ''));
+    const meals = await all<{ title: string; diet: string; note: string; eats: number }>(env, `SELECT q.title, e.diet, e.note, EXISTS (SELECT 1 FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id WHERE s.poll_id = e.poll_id AND c.person_id = e.person_id) AS eats
+      FROM meal_entries e JOIN meal_polls q ON q.id = e.poll_id WHERE e.person_id = ?`, p.id);
+    for (const m of meals) row('Essensabfrage „' + m.title + '“', (m.eats ? 'Ernährungsform ' + (DI[m.diet] || m.diet) : 'isst nicht mit') + (m.note ? ', Hinweis: ' + m.note : ''));
     const picks = await all<{ title: string; day: string; meal: string }>(env,
       'SELECT q.title, s.day, s.meal FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls q ON q.id = s.poll_id WHERE c.person_id = ? ORDER BY s.day', p.id);
     if (picks.length) row('Angemeldet zu Mahlzeiten', picks.map(x => dd(x.day) + ' ' + (MEALS[x.meal as keyof typeof MEALS] || x.meal)).join(', '));

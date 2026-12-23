@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { isDeleteWord } from '../src/rules';
 import { keep, mailT, t, tf } from '../src/i18n/i18n';
 import { DEMO_BLOCKED_MSG, DEMO_NO_MAIL_MSG } from '../src/demo/demo-basis';
-import { ARCHIVED_MSG, CLOSED_MSG, CLOSED_VIEW_MSG, DECIDE_ADMIN_MSG, STALE_LIST } from '../src/con';
+import { ARCHIVED_MSG, CLOSED_PIN_MSG, CLOSED_VIEW_MSG, DECIDE_ADMIN_MSG, STALE_LIST } from '../src/con';
 import { NEED_FULL } from '../src/names';
 import { line, maxPlayers, strongPin } from '../src/rules';
 
@@ -46,7 +46,7 @@ it('Wörterbuch: Muster, Inhalte von Menschen ({~}), Mails mit keep, LÖSCHEN/DE
 });
 
 it('Meldungen aus Konstanten, Sperren und Feldnamen sind auf Englisch da', () => {
-  for (const m of [DEMO_BLOCKED_MSG, DEMO_NO_MAIL_MSG, ARCHIVED_MSG, CLOSED_MSG, CLOSED_VIEW_MSG, DECIDE_ADMIN_MSG, STALE_LIST, NEED_FULL,
+  for (const m of [DEMO_BLOCKED_MSG, DEMO_NO_MAIL_MSG, ARCHIVED_MSG, CLOSED_PIN_MSG, CLOSED_VIEW_MSG, DECIDE_ADMIN_MSG, STALE_LIST, NEED_FULL,
     'Zu viele Anfragen. Bitte später noch einmal versuchen.', 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.',
     'Nicht verschickt:\n{Betrag} fehlt bei 1 Empfänger (z. B. Alex Test) – ergänzen oder {Betrag} aus dem Text nehmen.\n{Preise} ist leer: kein Wert eingetragen.']) {
     const en = t(m, 'en'); expect(en, m).not.toBe(m); expect(en.replace(/„[^“]*“|\{[^}]*\}/g, ''), m).not.toMatch(GERMAN);

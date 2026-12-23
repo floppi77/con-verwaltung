@@ -26,8 +26,11 @@ PinnwandModul.registrieren('essen', ctx => {
       const list = el('ul', 'meal-list');
       live.forEach(s => { const r = el('li'); r.append(el('b', null, SHORT[s.day] + ' · ' + MEAL[s.meal]), ' ', el('small', null, tf('bis {*}', whenTxt(s.deadlineMs)) + (s.counts && s.counts.total ? ' · ' + mealCount(s.counts) : ''))); list.append(r); });
       txt.append(list);
-      if (notYet) { const n = el('div', 'lunch-bis'); n.append(icon('lock'), tf('Eintragen ab {*}', whenTxt(p.openFromMs))); c.append(n); return c; }
-      c.append(btn(T('Eintragen'), 'btn-primary', () => { mealOpen = p.id; render(); }, 'plus')); return c;
+      const act = el('div', 'lunch-act'), no = btn(T('Nein, danke'), 'btn-ghost', () => decline(p, no));
+      no.setAttribute('aria-label', tf('Nein, danke – „{*}“ ausblenden', p.title));
+      if (notYet) { const n = el('div', 'lunch-bis'); n.append(icon('lock'), tf('Eintragen ab {*}', whenTxt(p.openFromMs))); act.append(n, no); }
+      else act.append(btn(T('Eintragen'), 'btn-primary', () => { mealOpen = p.id; render(); }, 'plus'), no);
+      c.append(act); return c;
     }
     // Angefangenes Formular behalten, wenn die Pinnwand neu gezeichnet wird – solange sich an der Abfrage nichts ändert
     const cooks = ctx.INFOS.cooking || {};
@@ -79,7 +82,8 @@ PinnwandModul.registrieren('essen', ctx => {
       try {
         const m = await backend.myMeals(who), e = m.entries.find(x => x.poll_id === p.id);
         if (e) { hadEntry = true; boxes.forEach(b => { b.checked = m.slots.includes(b.value); }); nope.hidden = !single || !boxes[0].checked || boxes[0].disabled; }
-        if (e) { note.value = e.note; if (diet) diet.forEach(d => { d.checked = d.value === e.diet; }); }
+        // Wer zuletzt „Nein“ gesagt hat, hat keine Ernährungsform gespeichert: dann gilt wieder die aus der Anmeldung
+        if (e && m.slots.some(id => p.slots.some(s => s.id === id))) { note.value = e.note; if (diet) diet.forEach(d => { d.checked = d.value === e.diet; }); }
         else if (diet && m.registration && diet.some(d => d.value === m.registration.diet)) diet.forEach(d => { d.checked = d.value === m.registration.diet; }); // wie in der Anmeldung
         extras.forEach(x => { const c2 = (m.cook || []).find(c => c.day === (x.s.date || x.s.day) && c.meal === x.s.meal && c.kind === x.mode); if (x.on) { x.on.checked = !!c2; x.wrap._sync(); } x.txt.value = c2 ? c2.text : ''; });
         hidePast();
@@ -118,11 +122,23 @@ PinnwandModul.registrieren('essen', ctx => {
     const open = backend.mealAnswers(p.id).filter(x => !x.answered).map(x => x.name);
     toast((eats ? T('Eingetragen – danke!') : T('Gespeichert: Du isst nicht mit.')) + ' ' + (open.length ? tf('Für {*} fehlt noch eine Antwort: „Infos“ › „Mein Essen“.', open.join(', ')) : T('Ändern kannst du es unter „Infos“ › „Mein Essen“.')), false, open.length ? 8000 : 5000);
   }
+  /** „Nein, danke“: zählt als Antwort für alle auf diesem Gerät, die noch nicht geantwortet haben. Ohne Anmeldung (oder bevor die Abfrage öffnet) merkt es sich nur das Gerät. */
+  async function decline(p, b){
+    const who = p.openFromMs > Date.now() ? [] : backend.mealAnswers(p.id).filter(x => !x.answered);
+    b.disabled = true;
+    try {
+      for (const x of who) { await backend.answerMeal(p.id, x.id, {slots: []}); backend.markMealAnswered(p.id, x.id, []); }
+      if (!who.length) backend.hideMeal(p.id);
+      if (who.length) toast((who.length === 1 ? T('Gespeichert: Du isst nicht mit.') : tf('Gespeichert: {*} essen nicht mit.', who.map(x => x.name).join(', '))) + ' ' + T('Ändern kannst du es unter „Infos“ › „Mein Essen“.'), false, 5000);
+      else toast(T('Ausgeblendet. Du findest die Abfrage unter „Infos“ › „Mein Essen“.'), false, 5000);
+      ctx.forceRefresh();
+    } catch (e) { toast(e.message, true); } finally { b.disabled = false; }
+  }
   /** Essensabfragen für oben auf der Pinnwand: nur solange sie unbeantwortet sind (oder gerade geändert werden). Danach stehen sie unter „Mein Essen“ in den Infos. */
-  function cards(){ const now = Date.now(); return backend.mealPolls().filter(p => mealOpen === p.id || (!backend.mealAnswered(p.id) && p.slots.some(s => now < s.deadlineMs))).map(mealCard); }
+  function cards(){ const now = Date.now(); return backend.mealPolls().filter(p => mealOpen === p.id || (!backend.mealAnswered(p.id) && !backend.mealHidden(p.id) && p.slots.some(s => now < s.deadlineMs))).map(mealCard); }
   /** Abschnitt „Mein Essen“ ganz unten in den Infos: Essen laut Anmeldung und die beantworteten Abfragen zum Ändern (oder null). */
   function mine(){
-    const done = backend.mealPolls().filter(p => backend.mealAnswered(p.id)), reg = backend.mealRegistrations();
+    const done = backend.mealPolls().filter(p => backend.mealAnswered(p.id) || (backend.mealHidden(p.id) && p.slots.some(s => Date.now() < s.deadlineMs))), reg = backend.mealRegistrations();
     if (!done.length && !reg.length) return null;
     const sec = el('section', 'inf-sec'), row = el('div', 'meal-mine');
     sec.append(el('h3', null, T('Mein Essen')), row);
@@ -135,18 +151,19 @@ PinnwandModul.registrieren('essen', ctx => {
     });
     done.forEach(p => {
       // Eine Zeile je Abfrage: Titel (schreibt die Orga), eigene Antwort und bis wann, rechts ein kleiner Knopf
-      const now = Date.now(), li = el('div', 'mm-row'), t = el('div', 'mm-t'), who = backend.mealAnswers(p.id), end = Math.max(...p.slots.map(s => s.deadlineMs)), live = now < end;
+      const now = Date.now(), li = el('div', 'mm-row'), t = el('div', 'mm-t'), who = backend.mealAnswers(p.id), end = Math.max(...p.slots.map(s => s.deadlineMs)), live = now < end, any = who.some(x => x.answered), notYet = now < (p.openFromMs || 0);
       const eats = x => !x.answered ? T('noch keine Antwort') : x.slots.length ? p.slots.filter(s => x.slots.includes(s.id)).map(s => SHORT[s.day] + ' ' + MEAL[s.meal]).join(', ') : T('isst nicht mit');
       t.append(noTr(el('b', null, p.title)));
-      if (who.length === 1) t.append(el('span', null, who[0].slots.length ? tf('Du isst mit: {*}', eats(who[0])) : T('Du isst nicht mit')));
+      if (!any) t.append(el('span', 'miss', T('noch keine Antwort')));
+      else if (who.length === 1) t.append(el('span', null, who[0].slots.length ? tf('Du isst mit: {*}', eats(who[0])) : T('Du isst nicht mit')));
       else who.forEach(x => t.append(el('span', x.answered ? null : 'miss', x.name + ': ' + eats(x))));
-      t.append(el('small', null, tf(live ? 'Ändern geht bis {*}' : 'Ändern ging bis {*}', whenTxt(end))));
+      t.append(el('small', null, notYet ? tf('Eintragen ab {*}', whenTxt(p.openFromMs)) : tf(!live ? 'Ändern ging bis {*}' : any ? 'Ändern geht bis {*}' : 'Eintragen geht bis {*}', whenTxt(end))));
       li.append(t);
-      if (live && now >= (p.openFromMs || 0)) {
-        const b = btn(T('Ändern'), 'btn-soft btn-sm', () => {
+      if (live && !notYet) {
+        const b = btn(any ? T('Ändern') : T('Eintragen'), 'btn-soft btn-sm', () => {
           document.getElementById('infosmodal')?.close(); mealOpen = p.id; render();
           const c = document.querySelector('.card[data-meal="' + CSS.escape(p.id) + '"]'); if (c) c.scrollIntoView({block: 'center', behavior: window.CV.scrollBehavior()}); });
-        b.setAttribute('aria-label', tf('„{*}“ ändern', p.title)); li.append(b);
+        b.setAttribute('aria-label', tf(any ? '„{*}“ ändern' : '„{*}“: eintragen', p.title)); li.append(b);
       }
       row.append(li);
     });

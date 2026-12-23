@@ -35,7 +35,7 @@ export interface AccountRow {
   setup_hash: string; setup_expires: number; created_ms: number; last_login_ms: number;
 }
 interface Registrant { id: string; registration_id: string; con_id: string; first_name: string; last_name: string; nickname: string; email: string | null; person_id: string | null; account_id: string | null; sort: number; username_wish?: string }
-interface Reg { id: string; con_id: string; email: string; token_hash: string; status: string; amount: number; amount_override: number | null; paid_ms: number | null; paid_amount: number | null; access_sent_ms: number | null }
+interface Reg { id: string; con_id: string; email: string; token_hash: string; status: string; created_ms: number; amount: number; amount_override: number | null; paid_ms: number | null; paid_amount: number | null; access_sent_ms: number | null }
 /** people.account_id = REVOKED: Zugang beendet (Storno, Konto gelöscht) – Name bleibt gesperrt, niemand kann ihn per PIN übernehmen. */
 export const REVOKED = '-';
 const PURGED = "g.token_hash NOT LIKE 'geloescht:%'";
@@ -187,22 +187,20 @@ export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: strin
   const base = await publicOrigin(env, origin);
   if (!base || !(await mailCfg(env))) return res;
   const now = Date.now(), today = new Date().toISOString().slice(0, 10);
-  const { results } = await env.DB.prepare(`SELECT g.* FROM registrations g JOIN cons c ON c.id = g.con_id
-      WHERE g.status = 'confirmed' AND (g.access_sent_ms IS NULL OR (g.access_sent_ms < 0 AND g.access_sent_ms > ?1))
-        AND ${paidOkSql('g.')} AND c.status != 'archived' AND c.last_day >= ?2 AND ${PURGED}
-        AND (?4 = '' OR g.id = ?4)
-      ORDER BY g.created_ms LIMIT ?3`).bind(-(now - STALE_MS), today, max, onlyId || '').all<Reg>();
+  const due = `g.status = 'confirmed' AND (g.access_sent_ms IS NULL OR (g.access_sent_ms < 0 AND g.access_sent_ms > ?1)) AND ${paidOkSql('g.')} AND ${PURGED}`;
+  // Erst die Cons bestimmen, die überhaupt Zugangs-Mails verschicken (Teilnehmer-Konten an, Pinnwand-Daten noch da) – sonst hielten
+  // Anmeldungen anderer Cons die Schlange auf
+  const cons = new Map((await env.DB.prepare(`SELECT * FROM cons c WHERE c.status != 'archived' AND c.last_day >= ?2 AND EXISTS (SELECT 1 FROM registrations g WHERE g.con_id = c.id AND ${due})`)
+    .bind(-(now - STALE_MS), today).all<ConRow>()).results.filter(c => !boardGone(c) && modulesOf(c).konten).map(c => [c.id, c]));
+  if (!cons.size) return res;
+  const { results } = await env.DB.prepare(`SELECT g.* FROM registrations g WHERE ${due} AND g.con_id IN (SELECT value FROM json_each(?2)) AND (?4 = '' OR g.id = ?4)
+      ORDER BY g.created_ms LIMIT ?3`).bind(-(now - STALE_MS), JSON.stringify([...cons.keys()]), max, onlyId || '').all<Reg>();
   const purge = await accountPurgeYears(env);
-  const conCache = new Map<string, ConRow | null>();
   for (const g of results) {
-    if (!conCache.has(g.con_id)) conCache.set(g.con_id, await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(g.con_id).first<ConRow>());
-    const con = conCache.get(g.con_id) ?? null;
-    if (con && boardGone(con)) continue; // Pinnwand-Daten nach der Con gelöscht: kein Zugang mehr
-    if (con && !modulesOf(con).konten) continue; // Teilnehmer-Konten bei dieser Con aus: keine Zugangs-Mails
+    const con = cons.get(g.con_id)!;
     const claim = await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ? AND (access_sent_ms IS NULL OR access_sent_ms = ?)').bind(-now, g.id, g.access_sent_ms).run();
     if (!claim.meta.changes) continue;
     try {
-      if (!con) throw new Error('Con fehlt');
       const people = await prepareAccess(env, con, g, base);
       const own = people.filter(p => p.email && p.email !== g.email.toLowerCase() && EMAIL.test(p.email)), main = people.filter(p => !own.includes(p));
       if ((await mailBudget(env)) <= 0) { await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run(); break; }
@@ -225,10 +223,14 @@ export function kickAccess(env: Env, origin: string) {
   if (env.CTX) env.CTX.waitUntil(job); else return job;
 }
 /** Storno oder gelöschte Anmeldung: Zugang zu dieser Con endet (das Konto bleibt). */
-export function revokeAccessStmts(env: Env, regId: string) {
+export function revokeAccessStmts(env: Env, regId: string, personIds?: string[]) {
+  const who = `SELECT p.id FROM people p JOIN registrants r ON r.person_id = p.id WHERE r.registration_id = ?1 AND p.account_id IS NOT NULL
+      AND (?2 IS NULL OR p.id IN (SELECT value FROM json_each(?2)))
+      AND NOT EXISTS (SELECT 1 FROM registrants o JOIN registrations g ON g.id = o.registration_id WHERE o.person_id = p.id AND o.registration_id != ?1 AND g.status = 'confirmed')`;
+  const only = personIds ? JSON.stringify(personIds) : null;
   return [
-    env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT person_id FROM registrants WHERE registration_id = ? AND person_id IS NOT NULL) AND person_id IN (SELECT id FROM people WHERE account_id IS NOT NULL)').bind(regId),
-    env.DB.prepare('UPDATE people SET account_id = ? WHERE id IN (SELECT person_id FROM registrants WHERE registration_id = ? AND person_id IS NOT NULL) AND account_id IS NOT NULL').bind(REVOKED, regId),
+    env.DB.prepare(`DELETE FROM person_sessions WHERE person_id IN (${who})`).bind(regId, only),
+    env.DB.prepare(`UPDATE people SET account_id = '${REVOKED}' WHERE id IN (${who})`).bind(regId, only),
   ];
 }
 
@@ -289,14 +291,27 @@ async function resetAccount(env: Env, id: string) {
   return (await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first<AccountRow>())!;
 }
 
+/**
+ * Kommt man über „Meine Anmeldung“ ohne Passwort auf dieses Konto? Nur, solange es allein aus dieser Anmeldung stammt und noch kein
+ * Passwort hat, oder wenn das Gerät schon mit dem Konto angemeldet ist. Name und E-Mail-Adresse sind kein Ausweis: Wer beides kennt,
+ * könnte die Person als Begleitung anmelden und käme sonst an ihre Pinnwand-Einträge und privaten Nachrichten.
+ */
+export async function needOwnAccount(req: Request, env: Env, accountId: string, reg: { id: string; created_ms: number }, who: string) {
+  if ((await accountOf(req, env))?.id === accountId) return;
+  const mine = await env.DB.prepare(`SELECT 1 AS x FROM accounts a WHERE a.id = ?1 AND a.pw_hash = '' AND a.created_ms >= ?2
+      AND NOT EXISTS (SELECT 1 FROM registrants r WHERE r.account_id = a.id AND r.registration_id != ?3)`).bind(accountId, reg.created_ms, reg.id).first();
+  if (!mine) fail(409, who + ' hat schon ein Konto für die Pinnwand. Bitte dort mit Benutzername und Passwort anmelden. Beides steht in der Zugangs-Mail: der Benutzername und der Link, mit dem du dein Passwort festlegst.', { accountLogin: true });
+}
 /** „Auf die Pinnwand“ aus „Meine Anmeldung“ bei geschlossener Pinnwand: Person über das Konto (sobald bezahlt). */
-export async function registrantBoardSession(env: Env, con: ConRow, regId: string, registrantId: string) {
+export async function registrantBoardSession(req: Request, env: Env, con: ConRow, regId: string, registrantId: string) {
   const g = await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<Reg>();
   needBoard(con);
   if (!g || !eligible(g, con)) fail(409, 'Auf die Pinnwand geht es, sobald deine Anmeldung bestätigt und bezahlt ist – dann kommt auch dein Zugang per Mail.');
   const r = await env.DB.prepare('SELECT * FROM registrants WHERE id = ? AND registration_id = ?').bind(registrantId, regId).first<Registrant>();
   if (!r) return fail(404, 'Diese Person gehört nicht (mehr) zu deiner Anmeldung. Bitte die Seite neu laden.');
-  const a = await ensureAccount(env, g!, r), p = await ensurePerson(env, con.id, a, r);
+  const a = await ensureAccount(env, g!, r);
+  await needOwnAccount(req, env, a.id, g!, r.first_name + ' ' + r.last_name);
+  const p = await ensurePerson(env, con.id, a, r);
   const token = randomToken(), now = Date.now();
   await env.DB.prepare('INSERT INTO person_sessions (token_hash, person_id, con_id, created_ms, last_ms) VALUES (?, ?, ?, ?, ?)').bind(await sha256Hex(token), p.id, con.id, now, now).run();
   const row = await env.DB.prepare('SELECT id, name, nickname FROM people WHERE id = ?').bind(p.id).first<{ id: string; name: string; nickname: string }>();
@@ -432,11 +447,10 @@ export async function accountSetup(req: Request, env: Env, con: ConRow) {
     if (!r.meta.changes) fail(409, 'Dieser Link wurde gerade schon benutzt.');
   } catch (e) { if (/UNIQUE/i.test(String((e as Error)?.message))) fail(409, 'Den Benutzernamen „' + username + '“ gibt es schon.'); throw e; }
   await clearFails(env, lk);
-  // Passwort neu gesetzt (nicht zum ersten Mal): überall abmelden
-  if (a!.pw_hash) {
-    await env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ?').bind(a!.id).run();
-    await endBoardSessions(env, a!.id);
-  }
+  // Passwort gesetzt: überall abmelden – auch beim ersten Mal, falls jemand anderes vorher über seine Anmeldung auf die Pinnwand kam.
+  // Dieses Gerät wird gleich danach neu angemeldet.
+  await env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ?').bind(a!.id).run();
+  await endBoardSessions(env, a!.id);
   const fresh = (await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(a!.id).first<AccountRow>())!;
   // Mit Zwei-Faktor meldet der Link nicht selbst an – sonst reichte das Postfach allein. Weiter geht es mit Passwort + Code.
   if (fresh.totp_secret) return json({ need2fa: true, username: fresh.username });
@@ -472,7 +486,8 @@ export async function accountPassword(req: Request, env: Env) {
   await clearFails(env, lk);
   const h = await hashPassword(validPassword(b.password));
   await env.DB.batch([
-    env.DB.prepare('UPDATE accounts SET pw_hash = ?, pw_salt = ?, iterations = ? WHERE id = ?').bind(h.hash, h.salt, h.iterations, a.id),
+    // ein noch offener „Passwort festlegen“-Link gilt danach nicht mehr
+    env.DB.prepare("UPDATE accounts SET pw_hash = ?, pw_salt = ?, iterations = ?, setup_hash = '', setup_expires = 0 WHERE id = ?").bind(h.hash, h.salt, h.iterations, a.id),
     env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ? AND token_hash != ?').bind(a.id, a.tokenHash),
   ]);
   await endBoardSessions(env, a.id, ownBoardTokens(req));

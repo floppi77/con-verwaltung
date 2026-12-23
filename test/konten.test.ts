@@ -113,8 +113,8 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     expect((await call('c/zweite/konto/sitzung', {}, { account: acc })).data.notHere).toBeTruthy();
     // … und niemand kann den Namen per „Bist du das?“ + PIN übernehmen
     const grab = await call('c/zweite/identify', { name: 'Anna Al.', pin: '6148', claim: true });
-    expect(grab.status).toBe(409);
-    expect(grab.data.error).toMatch(/vergeben/);
+    expect(grab.status).toBe(403); // geschlossene Pinnwand: dieselbe Antwort wie bei jedem anderen Namen
+    expect(grab.data.error).toMatch(/Name oder PIN stimmt nicht/);
     expect((await call('c/konto/konto/sitzung', {}, { account: acc })).data.person.person.name).toBe('Anna Alb.');
 
     // Bestand von vor den Konten: kein automatischer Versand, erst auf Knopfdruck

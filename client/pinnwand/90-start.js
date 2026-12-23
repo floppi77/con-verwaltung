@@ -37,6 +37,7 @@
   render();
   let paramsDone = false;
   refresh().then(readParams).then(async p => {
+    loginFromHash();
     if (p.admin && String(p.admin) !== adminKey) await enableAdmin(String(p.admin)); // schon aktiv (z. B. Home-Bildschirm-App) → kein erneuter Hinweis
     paramsDone = true; syncAddress(true);
     if (p.t) focusTable(String(p.t));
