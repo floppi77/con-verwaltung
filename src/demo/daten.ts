@@ -25,7 +25,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.84.0';
+export const DEMO_DATA_VERSION = '0.86.2';
 
 /** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
 async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
@@ -211,9 +211,10 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
       g.id, C, g.ref, g.email, 'demo-' + g.id, g.status, g.note, g.helper ? 'Hilft beim Auf- und Abbau.' : g === mixed ? mixed.persons[1].first + ' hilft beim Abbau und zahlt nichts, ' + mixed.persons[0].first + ' zahlt normal.' : g === shorter ? 'Abgesprochen, passt. Zum Ausprobieren: „Bearbeiten“, letzte Nacht abwählen, „Speichern und Hinweis schreiben“.' : '', g.amount, g.waived, paidMs, partial ? Math.floor(g.amount / 2) : null,
       created, created, created, g.status === 'pending' ? created : statusMs, g.paid || g.helper ? statusMs : null, g.helper ? 1 : 0);
-    g.persons.forEach((p, i) => add(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, minor, guardian, gender, smoker, tariff_id, helper)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)`,
-      p.id, g.id, C, i, p.first, p.last, p.nick, p.stay, JSON.stringify(p.days), p.type, p.lodging, chance(0.15) ? 'veg' : chance(0.06) ? 'vegan' : 'normal',
+    g.persons.forEach((p, i) => add(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, minor, guardian, gender, smoker, tariff_id, helper)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)`,
+      // jede zweite Begleitperson hat eine eigene Adresse: Ihr Zugang ginge direkt dorthin
+      p.id, g.id, C, i, p.first, p.last, p.nick, i && g.ref % 2 && p.tariff !== 'kind' ? (p.first + '.' + p.last).toLowerCase().replace(/ö/g, 'oe').replace(/[^a-z.]/g, '') + '@demo.invalid' : null, p.stay, JSON.stringify(p.days), p.type, p.lodging, chance(0.15) ? 'veg' : chance(0.06) ? 'vegan' : 'normal',
       chance(0.08) ? 'Erdnüsse' : '', p.boardId ?? null, p.tariff === 'kind' ? 1 : 0, p.tariff === 'kind' ? g.persons[0].first + ' ' + g.persons[0].last : '',
       p.stay === 'night' ? (WOMEN.has(p.first) ? 'w' : 'm') : '', p.stay === 'night' ? (chance(0.15) ? 'ja' : 'nein') : '', p.tariff ?? '', p.helper ? 1 : 0));
   }

@@ -263,7 +263,7 @@ function syncSteps(f) {
 function showForm(edit) {
   step = 1; stepMax = edit ? 4 : 1;
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true, billing: mine.billing ? { want: true, ...mine.billing } : blankBilling(),
-    persons: mine.persons.map(p => ({ id: p.id, helper: !!p.helper, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', tariffId: p.tariffId || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
+    persons: mine.persons.map(p => ({ id: p.id, helper: !!p.helper, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, hasPassword: !!p.hasPassword, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', tariffId: p.tariffId || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
     : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, billing: blankBilling(), // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   // Entwurf von diesem Gerät (nicht beim Bearbeiten, nicht mit Einladung – die bringt eigene Angaben mit)
@@ -324,6 +324,14 @@ function usernameField(p, i) {
   f.append(status);
   if (p.usernameWish) check(p.usernameWish);
   return f;
+}
+/** Wozu die E-Mail-Adresse einer Begleitperson dient: Dorthin geht ihr eigener Zugang (Benutzerkonto). */
+const accountsOn = () => !(F.modules && (F.modules.konten === false || F.modules.pinnwand === false));
+function mateMailHint(p) {
+  if (!accountsOn()) return 'Damit die Orga diese Person direkt erreicht.';
+  if (p.hasPassword) return 'Diese Person hat schon ein eigenes Passwort. Eine neue Adresse für „Passwort vergessen“ trägt nur die Orga ein.';
+  return payOn() ? 'Für ein eigenes Benutzerkonto: Sobald ihr bestätigt und bezahlt seid, geht der Zugang zur Pinnwand direkt an diese Adresse. Ohne Adresse steht er in deiner Mail.'
+    : 'Für ein eigenes Benutzerkonto: Sobald ihr bestätigt seid, geht der Zugang zur Pinnwand direkt an diese Adresse. Ohne Adresse steht er in deiner Mail.';
 }
 function field(label, input, hint, opt) {
   const id = input.id || ('f' + Math.random().toString(36).slice(2, 8)); input.id = id;
@@ -473,7 +481,7 @@ function personEl(p, i) {
     el('div', { class: 'cols' },
       F.nameMode === 'nick' ? field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen', k: 'nick' }), 'Auf der Pinnwand dieser Con steht nur der Nickname – Vor- und Nachname sieht nur die Orga.')
         : field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen' }), 'Auf der Pinnwand stehst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), der Nickname in Klammern dahinter.', 'optional'),
-      i > 0 ? field('E-Mail', inp(() => p.email, v => { p.email = v.trim(); }, { type: 'email', max: 254, mode: 'email' }), null, 'optional') : null),
+      i > 0 ? field('E-Mail-Adresse', inp(() => p.email, v => { p.email = v.trim(); }, { type: 'email', ac: 'off', max: 254, mode: 'email', k: 'mate-mail' }), mateMailHint(p), 'optional') : null),
     usernameField(p, i),
     F.minors ? minorEl(p, i, rerender) : null),
     el('div', { class: 'pstep', 'data-step': 2 },
@@ -705,9 +713,12 @@ function showMine(o = {}) {
     m.invoices && m.invoices.length ? el('div', { class: 'card vw-sec' }, el('h2', { class: 'section-title', text: 'Rechnung' }),
       el('p', { class: 'help', text: 'Hier lädst du deine Rechnung direkt von dieser Seite herunter. Das ist der sicherste Weg: Prüfe Kontoverbindung und Betrag lieber hier als in einem Mailanhang.' }),
       ...m.invoices.map(x => el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => openInvoice(x) }, (x.kind === 'cancellation' ? 'Stornorechnung ' : x.phase === 'advance' ? 'Anzahlungsrechnung ' : x.phase === 'final' ? 'Schlussrechnung ' : 'Rechnung ') + x.number + (x.cancelled ? ' (storniert)' : ''))))) : null,
-    ...m.persons.map(p => el('div', { class: 'card vw-sec' },
+    ...m.persons.map((p, i) => el('div', { class: 'card vw-sec' },
       el('h2', { class: 'section-title', text: p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '') }),
       el('dl', { class: 'kv' },
+        i && (p.email || accountsOn()) && m.status !== 'cancelled' ? [el('dt', { text: 'E-Mail' }), el('dd', null, el('span', { text: p.email || 'keine eigene' }),
+          !accountsOn() || p.hasPassword ? null : el('small', { class: 'help', style: 'display:block;margin:2px 0 0;font-weight:400', text: p.email ? 'Der Zugang zur Pinnwand geht direkt dorthin.'
+            : m.canEdit ? 'Der Zugang zur Pinnwand steht in deiner Mail. Soll er direkt an diese Person gehen: unten „Anmeldung ändern“ und Adresse eintragen.' : 'Der Zugang zur Pinnwand steht in deiner Mail.' }))] : null,
         p.usernameWish && !p.hasAccount ? [el('dt', { text: 'Benutzername (Wunsch)' }), el('dd', { text: p.usernameWish })] : null,
         el('dt', { text: p.stay === 'night' ? 'Übernachtung' : 'Tagesgast' }), el('dd', { text: p.stay === 'night' ? p.typeName + ' · ' + nightsTxt(p.days) : p.days.map(dTxt).join(', ') }),
         rule(p.stay) !== 'none' ? [el('dt', { text: 'Essen' }), el('dd', { text: p.meals ? 'ja' + (p.diet === 'veg' ? ', vegetarisch' : p.diet === 'vegan' ? ', vegan' : '') : 'nein' })] : null,

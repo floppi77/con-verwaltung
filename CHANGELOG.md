@@ -2,6 +2,17 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.86.2 – Dezember 2026
+
+**Begleitpersonen**
+
+- Das E-Mail-Feld im Anmeldeformular sagt jetzt, wozu es dient: Mit eigener Adresse bekommt die Begleitperson ihr Benutzerkonto für die Pinnwand direkt per Mail. Ohne Adresse steht der Zugang wie bisher in der Mail der Person, die angemeldet hat.
+- Die Adresse lässt sich nachtragen, unter „Meine Anmeldung“ › „Anmeldung ändern“ oder durch Admins unter „Bearbeiten“. Der Zugang geht dann neu an diese Adresse, ebenso „Passwort vergessen“. Bisher passierte beim Nachtragen nichts. Hat die Person schon ein eigenes Passwort, ändern nur Admins die Adresse des Kontos.
+- Gibt es unter der neuen Adresse schon ein Konto aus einer früheren Con, wird dieses verwendet.
+- Die Zugangs-Mail an Begleitpersonen nennt, wer sie angemeldet hat. Bisher stand dort „deine Zahlung ist angekommen“ mit dem Betrag der ganzen Anmeldung.
+- „Meine Anmeldung“ zeigt je Begleitperson die Adresse und wohin der Zugang geht.
+- Behoben: Kamen die Zugangs-Mail und ein Klick auf „Auf die Pinnwand“ im selben Moment, konnten zwei Konten für eine Person entstehen.
+
 ## 0.86.1 – Dezember 2026
 
 - Essensabfrage: Wer nicht mitessen möchte, tippt auf „Nein, danke“. Die Abfrage verschwindet dann oben von der Pinnwand und lässt sich unter „Infos“ › „Mein Essen“ weiter ändern. Das zählt für alle auf dem Gerät, die noch nicht geantwortet haben. Ohne Anmeldung blendet der Knopf die Abfrage nur auf diesem Gerät aus.

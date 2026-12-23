@@ -296,7 +296,7 @@ def build():
     y = heading(y, 'Frequently asked questions', 145 * mm)
     y = table(y, [
         ('Someone has no access email', 'Participants › Registrations › open the registration › <b>“Send access again”</b>. Without email sending the button shows '
-                                        'the links to pass on. Ask them to check their spam folder.'),
+                                        'the links to pass on. Ask them to check their spam folder. Companions get it directly if their email address is entered (add it later with “Edit”), otherwise it is in the email to the person who registered.'),
         ('Forgotten password (participants)', 'Themselves on the board under “Sign in &amp; notifications” › “Forgot password?” – or '
                                               '<b>Settings › Participant accounts</b> › reset access.'),
         ('Forgotten PIN (no account)', 'With a stored email address themselves via “Forgot PIN?”. Otherwise <b>Board › People &amp; PINs</b> › person › '

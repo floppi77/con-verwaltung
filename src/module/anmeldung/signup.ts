@@ -3,7 +3,7 @@ import { isDemo, mailMsg } from '../../demo/demo-basis';
 import type { Env } from '../../env';
 import { modulesOf } from '../../modulkatalog';
 import { usernameFree } from '../konten/accounts';
-import { kickAccess, needOwnAccount, registrantBoardSession, revokeAccessStmts } from '../konten/accounts';
+import { followMails, kickAccess, needOwnAccount, newMails, registrantBoardSession, revokeAccessStmts } from '../konten/accounts';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, reauthLive, settingsOf } from '../../con';
 import { identifyCore, sessionFor } from '../pinnwand/people';
@@ -337,6 +337,7 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
   ]) : [[], []];
   // Pinnwand-Verknüpfung je Person (Name auf der Pinnwand) und Vorschlag für neue
   const ids = rows.results.map(r => r.person_id).filter(Boolean) as string[];
+  const withPw = new Set(rows.results.some(r => r.account_id) ? (await env.DB.prepare("SELECT r.id FROM registrants r JOIN accounts a ON a.id = r.account_id WHERE r.registration_id = ? AND a.pw_hash != ''").bind(reg.id).all<{ id: string }>()).results.map(r => r.id) : []);
   const linked = new Map<string, { id: string; name: string; nickname: string }>(ids.length ? (await env.DB.prepare('SELECT id, name, nickname FROM people WHERE id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all<{ id: string; name: string; nickname: string }>()).results.map(p => [p.id, p] as const) : []);
   return {
     ref: refText(s, reg.ref_no), payRef: payRef(s, reg.ref_no, name), email: reg.email, note: reg.note, inviteOk: !!reg.invite_ok, createdMs: reg.created_ms,
@@ -351,7 +352,7 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
       for (const e of cook.filter(x => x.who === 'r:' + r.id && x.kind === modeOf(cs, x.day, x.meal))) {
         for (const sl of slotList) if (p.mealAnswers[sl.id] === true && sl.day === e.day && sl.meal === e.meal) offers[sl.id] = e.text;
       }
-      return { ...p, cookOffers: offers, hasAccount: !!r.account_id, typeName: p.lodgingTypeId ? tmap.get(p.lodgingTypeId)?.name || '' : '', cost: c.lines[i],
+      return { ...p, cookOffers: offers, hasAccount: !!r.account_id, hasPassword: withPw.has(r.id), typeName: p.lodgingTypeId ? tmap.get(p.lodgingTypeId)?.name || '' : '', cost: c.lines[i],
         board: b ? { name: b.name, nickname: b.nickname } : null, boardSuggest: { name: boardNameOf(p.firstName, p.lastName), nickname: [...p.nickname].slice(0, NICK_MAX).join('') } };
     }),
     boardOk: reg.status === 'confirmed' && con.status !== 'archived' && modulesOf(con).konten,
@@ -546,7 +547,7 @@ export async function myRegistration(req: Request, env: Env, con: ConRow) {
 
 export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   const body = await readBody(req);
-  const { reg, added, left } = await guarded(env, con.id, BUSY, async guard => {
+  const { reg, added, left, mails } = await guarded(env, con.id, BUSY, async guard => {
     const reg = await regOf(req, env, con), s0 = await loadRegSettings(env, con), w = windowOf(s0, con);
     if (reg.status === 'cancelled') fail(409, 'Diese Anmeldung ist storniert.');
     if (Date.now() >= w.editUntil) fail(403, 'Ändern geht nicht mehr – bitte wende dich an die Orga.');
@@ -599,10 +600,11 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
       ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
     ]);
-    return { reg, added, left: gone.length };
+    return { reg, added, left: gone.length, mails: newMails(old, f.persons, reg.email, f.email) };
   });
   if (left) await reauthLive(env, [con.id]); // Pinnwand-Zugang endet: Live-Verbindungen neu prüfen
-  if (added && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
+  const moved = await followMails(env, con.id, reg.id, mails); // eigene E-Mail-Adresse ergänzt oder berichtigt: Zugang geht (neu) dorthin
+  if ((added || moved) && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
   const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
   return json(await view(env, con, fresh, new URL(req.url).origin, await langOf(req, env)));
 }

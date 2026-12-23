@@ -82,21 +82,25 @@ export async function tfaMode(env: Env): Promise<TfaMode> {
 async function ensureAccount(env: Env, reg: Reg, r: Registrant): Promise<AccountRow> {
   if (r.account_id) { const a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(r.account_id).first<AccountRow>(); if (a) return a; }
   const email = (r.email || reg.email).trim().toLowerCase(), key = matchKey(email, r.first_name, r.last_name);
-  let a = await env.DB.prepare('SELECT * FROM accounts WHERE match_key = ? ORDER BY created_ms LIMIT 1').bind(key).first<AccountRow>();
-  if (!a) {
+  const find = () => env.DB.prepare('SELECT * FROM accounts WHERE match_key = ? ORDER BY created_ms LIMIT 1').bind(key).first<AccountRow>();
+  let a = await find();
+  // Anlegen in einer Anweisung und nur, solange es keins gibt: Zugangs-Mail und „Auf die Pinnwand“ können gleichzeitig hier sein
+  for (let i = 0; i < 4 && !a; i++) {
     // Wunsch aus dem Anmeldeformular, wenn er (noch) frei ist – sonst Vorschlag vorname.nachname
-    const wish = String(r.username_wish || '').trim().toLowerCase();
-    const id = crypto.randomUUID(), now = Date.now();
-    let username = wish && USERNAME_RE.test(wish) && await usernameFree(env, wish) ? wish : await freeUsername(env, r.first_name, r.last_name);
-    const insert = (u: string) => env.DB.prepare('INSERT INTO accounts (id, username, first_name, last_name, nickname, email, match_key, created_ms, last_active_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, u, r.first_name, r.last_name, r.nickname || '', email, key, now, now).run();
-    try { await insert(username); } catch (e) { if (!/UNIQUE/i.test(String((e as Error)?.message))) throw e; username = await freeUsername(env, r.first_name, r.last_name); await insert(username); }
-    a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first<AccountRow>();
+    const wish = String(r.username_wish || '').trim().toLowerCase(), now = Date.now();
+    const username = !i && wish && USERNAME_RE.test(wish) && await usernameFree(env, wish) ? wish : await freeUsername(env, r.first_name, r.last_name);
+    try {
+      await env.DB.prepare(`INSERT INTO accounts (id, username, first_name, last_name, nickname, email, match_key, created_ms, last_active_ms)
+          SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8 WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE match_key = ?7)`)
+        .bind(crypto.randomUUID(), username, r.first_name, r.last_name, r.nickname || '', email, key, now).run();
+    } catch (e) { if (!/UNIQUE/i.test(String((e as Error)?.message))) throw e; } // Benutzername gerade vergeben: nächster Vorschlag
+    a = await find();
   }
+  if (!a) return fail(409, 'Für ' + r.first_name + ' ließ sich gerade kein Konto anlegen. Bitte noch einmal versuchen.');
   // neue Anmeldung zu einer Con zählt als Nutzung des Kontos
-  await env.DB.batch([env.DB.prepare('UPDATE registrants SET account_id = ? WHERE id = ?').bind(a!.id, r.id),
-    env.DB.prepare('UPDATE accounts SET last_active_ms = ?, purge_warned_ms = 0 WHERE id = ?').bind(Date.now(), a!.id)]);
-  return a!;
+  await env.DB.batch([env.DB.prepare('UPDATE registrants SET account_id = ? WHERE id = ?').bind(a.id, r.id),
+    env.DB.prepare('UPDATE accounts SET last_active_ms = ?, purge_warned_ms = 0 WHERE id = ?').bind(Date.now(), a.id)]);
+  return a;
 }
 /** Pinnwand-Person dieser Con zum Konto (vorhandene Verknüpfung nutzen, sonst mit freiem Anzeigenamen anlegen). */
 async function ensurePerson(env: Env, conId: string, a: AccountRow, r: Registrant): Promise<{ id: string; name: string }> {
@@ -116,9 +120,11 @@ async function ensurePerson(env: Env, conId: string, a: AccountRow, r: Registran
       const nickOnly = nickMode && !!(r.nickname || a.nickname || '').trim();
       const name = nickOnly ? await freeNickName(env, conId, (r.nickname || a.nickname || '').trim()) : await freeDisplayName(env, conId, r.first_name, r.last_name);
       try {
-        await env.DB.prepare('INSERT INTO people (id, con_id, name, name_key, nickname, account_id, created_ms, first_name, last_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        // nur, solange das Konto hier noch niemanden hat (gleichzeitig: Zugangs-Mail und „Auf die Pinnwand“)
+        const ins = await env.DB.prepare(`INSERT INTO people (id, con_id, name, name_key, nickname, account_id, created_ms, first_name, last_name)
+            SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE NOT EXISTS (SELECT 1 FROM people WHERE con_id = ?2 AND account_id = ?6)`)
           .bind(id, conId, name, nameKey(name), nickOnly ? '' : (r.nickname || a.nickname || '').slice(0, 20), a.id, Date.now(), r.first_name, r.last_name).run();
-        p = { id, name };
+        p = ins.meta.changes ? { id, name } : await env.DB.prepare('SELECT id, name FROM people WHERE con_id = ? AND account_id = ?').bind(conId, a.id).first<{ id: string; name: string }>();
       } catch (e) { if (!/UNIQUE/i.test(String((e as Error)?.message))) throw e; }
     }
     if (!p) fail(409, 'Für ' + r.first_name + ' ließ sich kein freier Pinnwand-Name finden.');
@@ -149,19 +155,23 @@ async function prepareAccess(env: Env, con: ConRow, reg: Reg, origin: string) {
   return out;
 }
 /** Zugangs-Mail (deutsch; feste Sätze werden beim Versand übersetzt, keep(…) bleibt). */
-function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof prepareAccess>>, origin: string, greet: string, forwarded: { first: string; email: string }[], storno = '', L: Lang = 'de', purge = 0) {
+function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof prepareAccess>>, origin: string, greet: string, forwarded: { first: string; email: string }[], storno = '', L: Lang = 'de', purge = 0, by = '') {
   const paid = reg.paid_ms !== null && (reg.paid_amount ?? reg.amount_override ?? reg.amount) > 0;
   const lines = people.map(p => '• ' + keep(p.first + ' ' + p.last) + ' – auf der Pinnwand: „' + keep(p.display) + '“\n' +
     '  Benutzername: ' + keep(p.username) + ' (nur zum Einloggen)\n' +
     (p.wishMissed ? (p.hadAccount ? '  Du hast schon ein Konto – es bleibt bei diesem Benutzernamen (ändern: auf der Pinnwand unter „Anmelden & Benachrichtigungen“).\n'
       : '  Dein Wunsch war leider schon vergeben – beim Passwort-Festlegen kannst du den Benutzernamen noch ändern.\n') : '') +
     (p.link ? '  Passwort festlegen (einmal, 14 Tage gültig): ' + keep(p.link) : '  Du hast schon ein Passwort – einfach anmelden.'));
+  // Begleitpersonen ohne eigene E-Mail-Adresse: Ihr Zugang steht in dieser Mail, die anmeldende Person gibt ihn weiter
+  const passOn = by ? [] : people.slice(1);
   return 'Hallo ' + keep(greet) + ',\n\n' +
-    (paid ? 'deine Zahlung über ' + keep(euroL(reg.paid_amount ?? reg.amount_override ?? reg.amount, L)) + ' für ' + keep(con.name) + ' ist angekommen – danke!' : 'deine Anmeldung für ' + keep(con.name) + ' ist bestätigt.') + '\n\n' +
+    (by ? keep(by) + ' hat dich für ' + keep(con.name) + ' angemeldet, dein Platz ist bestätigt.' : paid ? 'deine Zahlung über ' + keep(euroL(reg.paid_amount ?? reg.amount_override ?? reg.amount, L)) + ' für ' + keep(con.name) + ' ist angekommen – danke!' : 'deine Anmeldung für ' + keep(con.name) + ' ist bestätigt.') + '\n\n' +
     'Dein Zugang zur Spieltisch-Pinnwand (' + keep(conDate(con, L)) + '):\n\n' + lines.join('\n\n') + '\n\n' +
+    (passOn.length ? passOn.map(p => 'Den Zugang für ' + keep(p.first) + ' bitte weitergeben.').join('\n') + '\nJede Person hat ein eigenes Konto und meldet sich mit ihrem eigenen Benutzernamen an.\n\n' : '') +
     (forwarded.length ? forwarded.map(f => 'Den Zugang für ' + keep(f.first) + ' haben wir an ' + keep(f.email) + ' geschickt.').join('\n') + '\n\n' : '') +
     (paid && storno ? 'Falls du doch nicht kommen kannst: ' + keep(storno) + '\n\n' : '') +
     'Pinnwand: ' + origin + '/c/' + con.slug + '\nDort unten „Anmelden & Benachrichtigungen“ › „Mit Benutzername anmelden“. Das Handy bleibt angemeldet – auch für künftige Cons.\n\n' +
+    (by ? 'Deine E-Mail-Adresse hat ' + keep(by) + ' bei der Anmeldung angegeben. Änderungen an der Anmeldung laufen über diese Person oder die Orga.\n\n' : '') +
     '—\nDein Zugang bleibt für künftige Cons bestehen, bis du ihn löschst: auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“, oder die Orga bitten.' +
     (purge === 1 ? '\nWird er ein Jahr lang nicht benutzt, löschen wir ihn automatisch (einen Monat vorher kommt eine E-Mail).'
       : purge ? '\nWird er ' + purge + ' Jahre lang nicht benutzt, löschen wir ihn automatisch (einen Monat vorher kommt eine E-Mail).' : '');
@@ -206,7 +216,7 @@ export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: strin
       if ((await mailBudget(env)) <= 0) { await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run(); break; }
       const L = await defaultLang(env); // Zugang kommt nach Zahlung bzw. Zusage der Orga: Sprache der Instanz
       await sendMail(env, g.email, 'Dein Zugang zur Pinnwand: ' + keep(con.name), accessText(con, g, main, base, main[0]?.first || people[0]?.first || '', own.map(p => ({ first: p.first, email: p.email! })), cancelText(await loadRegSettings(env, con), L), L, purge), L);
-      for (const p of own) if ((await mailBudget(env)) > 0) await sendMail(env, p.email!, 'Dein Zugang zur Pinnwand: ' + keep(con.name), accessText(con, g, [p], base, p.first, [], '', L, purge), L);
+      for (const p of own) if ((await mailBudget(env)) > 0) await sendMail(env, p.email!, 'Dein Zugang zur Pinnwand: ' + keep(con.name), accessText(con, g, [p], base, p.first, [], '', L, purge, people[0].first + ' ' + people[0].last), L);
       await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ?').bind(Date.now(), g.id).run();
       res.sent++;
     } catch (e) {
@@ -216,6 +226,51 @@ export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: strin
     }
   }
   return res;
+}
+/**
+ * Neue E-Mail-Adresse einer angemeldeten Person (Begleitperson bekommt eine eigene, Tippfehler berichtigt): Ihr Konto zieht mit, sonst
+ * gingen Zugang und „Passwort vergessen“ weiter an die alte. Das gilt nur für Konten, die allein aus dieser Anmeldung stammen. Hat die
+ * Person schon ein Passwort, darf es nur ein Admin – der Anmelde-Link allein soll kein Konto übernehmen können.
+ */
+export interface NewMail { id: string; first: string; last: string; mail: string }
+export async function mailMoves(env: Env, regId: string, list: NewMail[], admin = false) {
+  if (!list.length) return [];
+  const { results } = await env.DB.prepare(`SELECT r.id, a.id AS acc, a.email, a.pw_hash != '' AS pw, a.created_ms >= g.created_ms
+        AND NOT EXISTS (SELECT 1 FROM registrants o WHERE o.account_id = a.id AND o.registration_id != g.id) AS own
+      FROM registrants r JOIN registrations g ON g.id = r.registration_id JOIN accounts a ON a.id = r.account_id
+      WHERE g.id = ?1 AND r.id IN (SELECT value FROM json_each(?2))`).bind(regId, JSON.stringify(list.map(x => x.id))).all<{ id: string; acc: string; email: string; pw: number; own: number }>();
+  return results.flatMap(r => { const n = list.find(x => x.id === r.id)!; return n.mail === r.email ? [] : [{ ...n, acc: r.acc, was: r.email, pw: !!r.pw, ok: !!r.own && (!r.pw || admin) }]; });
+}
+/** Nach dem Speichern: Konten umziehen, Zugangs-Mail neu vormerken. Liefert, ob eine Mail fällig ist. */
+export async function followMails(env: Env, conId: string, regId: string, list: NewMail[], admin = false) {
+  let send = false, live = false;
+  for (const m of await mailMoves(env, regId, list, admin)) {
+    if (!m.ok) continue;
+    const key = matchKey(m.mail, m.first, m.last);
+    // Die Person hat unter dieser Adresse schon ein Konto (frühere Con): dieses nehmen, das neue ohne Passwort fällt weg
+    const old = m.pw ? null : await env.DB.prepare(`SELECT id FROM accounts a WHERE match_key = ?1 AND id != ?2
+        AND NOT EXISTS (SELECT 1 FROM people p WHERE p.con_id = ?3 AND p.account_id = a.id) ORDER BY created_ms LIMIT 1`).bind(key, m.acc, conId).first<{ id: string }>();
+    if (old) {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM person_sessions WHERE person_id IN (SELECT id FROM people WHERE account_id = ?)').bind(m.acc), // Geräte ohne Passwort kommen nicht auf das bestehende Konto
+        env.DB.prepare('UPDATE people SET account_id = ? WHERE account_id = ?').bind(old.id, m.acc),
+        env.DB.prepare('UPDATE registrants SET account_id = ? WHERE account_id = ?').bind(old.id, m.acc),
+        env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ?').bind(m.acc),
+        env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(m.acc),
+      ]);
+      live = true;
+    } else await env.DB.prepare("UPDATE accounts SET email = ?1, match_key = ?2, setup_hash = CASE WHEN pw_hash = '' THEN setup_hash ELSE '' END WHERE id = ?3").bind(m.mail, key, m.acc).run();
+    if (!m.pw) send = true;
+  }
+  if (live) await reauthLive(env, [conId]);
+  if (send && await mailCfg(env)) await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ? AND access_sent_ms > 1').bind(regId).run();
+  return send;
+}
+/** Wessen Adresse ändert sich mit diesem Speichern? Ohne eigene Adresse zählt die der Anmeldung. */
+export function newMails(old: { id?: string; email: string | null }[], next: { id?: string; firstName: string; lastName: string; email: string | null }[], was: string, now: string): NewMail[] {
+  const eff = (m: string | null, reg: string) => (m || reg).trim().toLowerCase();
+  return next.flatMap(p => { const o = p.id ? old.find(x => x.id === p.id) : undefined, mail = eff(p.email, now);
+    return o && eff(o.email, was) !== mail ? [{ id: p.id!, first: p.firstName, last: p.lastName, mail }] : []; });
 }
 /** Nach einer Orga-Änderung gleich eine Portion versuchen (im Hintergrund, die Antwort wartet nicht). */
 export function kickAccess(env: Env, origin: string) {

@@ -10,7 +10,7 @@ import { boardNameOf } from '../../names';
 import { type Lang, defaultLang, langOf, tf } from '../../i18n/i18n';
 import { euroL } from '../../textvars';
 import { presentDays, signupPolls } from '../essen/meals';
-import { kickAccess, revokeAccessStmts } from '../konten/accounts';
+import { followMails, kickAccess, mailMoves, newMails, revokeAccessStmts } from '../konten/accounts';
 import { note } from '../protokoll/protokoll';
 import { type RegSettings, loadRegSettings, mealRule } from './registration';
 import { type PersonIn, type PersonRow, type RegRow, type TypeRow, MAX_PERSONS, allHelpers, costOf, fits, helperSums, insertPerson, openAmount, refText, toIn, typesOf, usage } from './signup';
@@ -175,9 +175,18 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
     for (const p of roomLost) W('{*} verliert das zugewiesene Zimmer – bitte im Zimmerplan neu zuweisen.', nameOf(p));
     if (!save && places && reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), next)) W('Laut Belegung reichen die Plätze dafür nicht. Du kannst trotzdem speichern.');
 
+    // Zugang und „Passwort vergessen“ gehen mit an die neue Adresse
+    const mails = newMails(old, next, reg.email, email);
+    if (!save && modulesOf(con).konten && await mailCfg(env)) for (const m of await mailMoves(env, reg.id, mails, true)) {
+      const n = m.first + ' ' + m.last;
+      if (!m.ok) W('{*} hat das Konto schon aus einer anderen Anmeldung. „Passwort vergessen“ geht weiter an {*}.', n, m.was);
+      else if (m.pw) W('„Passwort vergessen“ von {*} geht künftig an {*}.', n, m.mail);
+      else if (reg.status === 'confirmed') W('{*} bekommt den Zugang zur Pinnwand nach dem Speichern per Mail an {*}.', n, m.mail);
+    }
+
     const mail = mailText(reg, help, before, after, changes(L), next, ctx, s, booking, L);
     const out = { changes: changes(lang), booking, before, after, fixed: fixed !== null, warnings, mail, status: reg.status, email };
-    if (!save) return { ...out, reg, added, places };
+    if (!save) return { ...out, reg, added, places, mails };
     const now = Math.max(Date.now(), Number(reg.updated_ms) + 1), boards = gone.map(r => r.person_id).filter(Boolean) as string[];
     await env.DB.batch([
       ...guard,
@@ -195,13 +204,14 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
     ]);
     for (const x of changes('de')) note(env, x);
     if (before !== after) note(env, 'Betrag: ' + euroL(before) + ' → ' + euroL(after));
-    return { ...out, reg, added, places };
+    return { ...out, reg, added, places, mails };
   });
-  const { reg, added, places, ...out } = done;
+  const { reg, added, places, mails, ...out } = done;
   if (!save) return json(out);
   if (reg.status === 'confirmed' && places) out.warnings.push(...await capacityWarnings(env, con, [reg.id]));
   await reauthLive(env, [con.id]);
-  if ((added || out.booking) && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
+  const moved = await followMails(env, con.id, reg.id, mails, true);
+  if ((added || out.booking || moved) && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
   const fresh = (await env.DB.prepare('SELECT paid_ms, paid_amount, amount, amount_override FROM registrations WHERE id = ?').bind(id).first<Parameters<typeof openAmount>[0]>())!;
   return json({ ok: true, ...out, open: openAmount(fresh), mailReady: !!(await mailCfg(env)) });
 }

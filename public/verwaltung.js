@@ -1377,7 +1377,7 @@ function mailButton(r) {
 /** Admin: Nächte, Zimmerart, Essen, Personen ändern – danach liegt der Hinweis an die Person bereit (verwaltung-buchung.js). */
 function editButton(r) {
   if (!isAdmin || r.status === 'cancelled') return null;
-  const kit = { el, api, toast, field, euroTxt, fmtDate, plus1, fullName, list, reload: () => loadList(true),
+  const kit = { el, api, toast, field, euroTxt, fmtDate, plus1, fullName, list, accounts: !!mods().konten, reload: () => loadList(true),
     openMail: (id, to, mail) => {
       if (!list.mailReady) { copyNotice(kit, id, mail, popup); return; }
       mailOpen = { id, to, draft: { subject: mail.subject, body: mail.body, tpl: '' } }; openRegs.add(id); render();

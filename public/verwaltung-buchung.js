@@ -73,8 +73,8 @@ export function editBooking(k, r) {
       el('label', { class: 'switch' }, el('span', null, el('b', { text: list.payment === false ? T('Helfer') : T('Helfer, ohne Kosten') }), list.payment === false ? null : el('small', { text: T('Diese Person zahlt nichts.') })),
         el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Helfer') + ': ' + (fullName(p).trim() || T('Neue Person')), checked: p.helper, onchange: e => { p.helper = e.target.checked; changed(); } })),
       el('details', { class: 'bk-more', open: p.open || !p.id, ontoggle: e => { p.open = e.target.open; } }, el('summary', { text: del ? T('Name, E-Mail oder Person entfernen') : T('Name und E-Mail') }),
-        el('div', { class: 'cols' }, field(T('Vorname'), inp('firstName', 40)), field(T('Nachname'), inp('lastName', 40)), field(T('Nickname'), inp('nickname', 8), null, T('optional')),
-          i ? field(T('E-Mail'), inp('email', 254, 'email'), null, T('optional')) : null), del));
+        el('div', { class: 'cols' }, field(T('Vorname'), inp('firstName', 40)), field(T('Nachname'), inp('lastName', 40)), field(T('Nickname'), inp('nickname', 8), null, T('optional'))),
+          i ? el('div', { style: 'margin-top:12px' }, field(T('E-Mail-Adresse'), inp('email', 254, 'email'), k.accounts ? T('Dorthin geht der eigene Zugang zur Pinnwand. Ohne Adresse steht er in der Mail der anmeldenden Person.') : null, T('optional'))) : null, del));
   }
   function draw() { list_.replaceChildren(...persons.map(personBox)); }
 
