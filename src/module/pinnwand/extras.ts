@@ -1,3 +1,4 @@
+import { dropResets } from '../../lock';
 import type { Env } from '../../env';
 import type { Menu } from '../essen/essensplan';
 import { modulesOf } from '../../modulkatalog';
@@ -121,7 +122,7 @@ export async function orgaRemovePin(req: Request, env: Env, con: ConRow, id: str
   const p = await personById(env, con, id);
   if (!p.pin_hash) fail(409, 'Für „' + p.name + '“ ist keine PIN hinterlegt.');
   await env.DB.batch([
-    env.DB.prepare('UPDATE people SET pin_hash = NULL, pin_salt = NULL WHERE id = ?').bind(p.id),
+    env.DB.prepare('UPDATE people SET pin_hash = NULL, pin_salt = NULL WHERE id = ?').bind(p.id), dropResets(env, p.id),
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
     env.DB.prepare('DELETE FROM notify_prefs WHERE person_id = ?').bind(p.id),
     env.DB.prepare('DELETE FROM runde_gesucht WHERE person_id = ?').bind(p.id),
@@ -156,6 +157,7 @@ export async function orgaDelete(req: Request, env: Env, con: ConRow, id: string
     env.DB.prepare('DELETE FROM market_messages WHERE buyer_id = ? OR from_id = ?').bind(p.id, p.id),
     env.DB.prepare('DELETE FROM direct_messages WHERE from_id = ? OR to_id = ?').bind(p.id, p.id),
     env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'p:' + p.id),
+    dropResets(env, p.id),
     hosts?.n ? env.DB.prepare('UPDATE people SET pin_hash = NULL, pin_salt = NULL, email = NULL WHERE id = ?').bind(p.id) : env.DB.prepare('DELETE FROM people WHERE id = ?').bind(p.id),
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
     env.DB.prepare('DELETE FROM notify_prefs WHERE person_id = ?').bind(p.id),

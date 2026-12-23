@@ -1,7 +1,7 @@
 import { plain as stripFormat } from '../../richtext';
 import { isDemo, mailMsg } from '../../demo/demo-basis';
 import type { Env } from '../../env';
-import { modulesOf } from '../../modulkatalog';
+import { modulesOf, paidOk } from '../../modulkatalog';
 import { usernameFree } from '../konten/accounts';
 import { followMails, kickAccess, needOwnAccount, newMails, registrantBoardSession, revokeAccessStmts } from '../konten/accounts';
 import { ApiError, json, readBody } from '../../http';
@@ -11,7 +11,7 @@ import { boardNameOf, nameModeOf } from '../../names';
 import { NICK_MAX, isDeleteWord, line, multiline } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
 import { guarded } from '../../folge';
-import { attempt, checkLock, clientIp, recordFail } from '../../lock';
+import { attempt, checkLock, clientIp, recordFail, takeTry } from '../../lock';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 import { whenText, zonedMs } from '../../tz';
 import { type Lang, keep, langOf, tf } from '../../i18n/i18n';
@@ -547,6 +547,7 @@ export async function myRegistration(req: Request, env: Env, con: ConRow) {
 
 export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   const body = await readBody(req);
+  let counted = false; // bei einem zweiten Anlauf (jemand speicherte gleichzeitig) nicht noch einmal zählen
   const { reg, added, left, mails } = await guarded(env, con.id, BUSY, async guard => {
     const reg = await regOf(req, env, con), s0 = await loadRegSettings(env, con), w = windowOf(s0, con);
     if (reg.status === 'cancelled') fail(409, 'Diese Anmeldung ist storniert.');
@@ -584,6 +585,15 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     // Bestätigte Anmeldung: Platz und Betten müssen weiter reichen (ohne die eigene Belegung gerechnet)
     if (reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), keepNights ? f.persons.filter(p => p.stay !== 'night') : f.persons))
       fail(409, 'Dafür ist kein Platz mehr frei (Personenzahl oder Zimmerart). Bitte wende dich an die Orga.');
+    // Ist der Platz schon sicher, geht an jede neue Adresse gleich eine Zugangs-Mail. Begrenzt je Tag – sonst ließen sich darüber
+    // beliebig viele Mails an Fremde schicken und das Tageskontingent aller aufbrauchen
+    const mails = newMails(old, f.persons, reg.email, f.email);
+    if (!counted && reg.status === 'confirmed' && modulesOf(con).konten && paidOk(con, reg)) {
+      const fresh = new Set([...mails.map(m => m.mail), ...f.persons.filter(p => !(p.id && byId.has(p.id))).map(p => (p.email || f.email).toLowerCase())]);
+      for (let i = 0; i < fresh.size; i++) if (!(await takeTry(env, 'zugang-neu:' + reg.id, 2 + f.persons.length, 864e5)).ok)
+        fail(429, 'Für diese Anmeldung wurden heute schon mehrere neue E-Mail-Adressen oder Personen eingetragen. Bitte morgen noch einmal versuchen oder die Orga fragen.');
+      counted = true;
+    }
     await env.DB.batch([
       ...guard,
       ...(gone.length ? revokeAccessStmts(env, reg.id, gone) : []),
@@ -600,7 +610,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
       ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
     ]);
-    return { reg, added, left: gone.length, mails: newMails(old, f.persons, reg.email, f.email) };
+    return { reg, added, left: gone.length, mails };
   });
   if (left) await reauthLive(env, [con.id]); // Pinnwand-Zugang endet: Live-Verbindungen neu prüfen
   const moved = await followMails(env, con.id, reg.id, mails); // eigene E-Mail-Adresse ergänzt oder berichtigt: Zugang geht (neu) dorthin

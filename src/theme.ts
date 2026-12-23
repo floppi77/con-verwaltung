@@ -153,6 +153,9 @@ function singlePalette(t: string): Palette {
   return { light, dark, base: brand, icon: [brand, brand, brand] };
 }
 
+/** Farbe der Con in der dunklen Leiste oben (Admins): der Ton, der auf dunklem Grund gut zu sehen ist. */
+export const barColor = (theme: unknown) => palette(themeOf(theme)).dark['--brand'];
+
 /** CSS, das die Pinnwand-Farben überschreibt (leer für Grün). Gleiche Auswahl wie in con.html (hell, dunkel per System, dunkel erzwungen). */
 export function themeCss(theme: string): string {
   if (themeOf(theme) === DEFAULT_THEME) return '';

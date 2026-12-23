@@ -45,7 +45,8 @@
   .ls-i{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .ls-con{display:flex;align-items:center;gap:2px;min-width:0;margin-left:6px;padding:2px;border-radius:12px;background:#ffffff14}
   .ls-logo{width:22px;height:22px;flex:none;border-radius:50%;background:#fff;object-fit:contain}
-  .ls-pick{color:#fff;font-weight:750;max-width:230px}.ls-pick .ls-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .ls-pick{--ls-c:var(--mark,#8fa3b8);color:#fff;font-weight:750;max-width:230px;background:color-mix(in srgb,var(--ls-c) 30%,var(--ls-bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ls-c) 62%,transparent)}
+  .ls-pick:hover,.ls-pick[aria-expanded=true]{background:color-mix(in srgb,var(--ls-c) 42%,var(--ls-bg))}.ls-pick .ls-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .ls-pick .ls-auf{width:16px;height:16px;margin:0 -4px 0 -3px;transition:transform .15s}.ls-pick[aria-expanded=true] .ls-auf{transform:rotate(180deg)}
   .ls-role{cursor:default}.ls-role:hover{background:none}
   .ls-k{display:none}.ls-end{margin-left:auto}
@@ -126,7 +127,7 @@
 
   function build() {
     const c = role === 'orga' ? { slug: HERE } : chosen(), out = role === 'admin' ? T('Abmelden') : T('Beenden');
-    const pick = role === 'admin' && c ? el('button', { class: 'ls-b ls-pick', type: 'button', id: 'ls-pick', 'aria-expanded': 'false', 'aria-controls': 'ls-menu', 'aria-label': tf('Con wechseln (gewählt: {*})', c.name || c.slug), title: T('Con wechseln'), onclick: () => menu(!opened()) },
+    const pick = role === 'admin' && c ? el('button', { class: 'ls-b ls-pick', type: 'button', id: 'ls-pick', 'aria-expanded': 'false', 'aria-controls': 'ls-menu', 'aria-label': tf('Con wechseln (gewählt: {*})', c.name || c.slug), title: T('Con wechseln'), style: /^#[0-9a-f]{6}$/i.test(c.color || '') ? '--ls-c:' + c.color : null, onclick: () => menu(!opened()) },
       logo(c), el('span', { class: 'ls-t', text: c.name || c.slug }), ico('auf', 'ls-auf')) : null;
     const next = el('nav', { class: 'leiste' + (PAGE === 'pinnwand' ? '' : ' ls-rand'), id: 'leiste', translate: 'no', 'aria-label': T('Schnellzugriff') },
       el('div', { class: 'ls-in' },
@@ -175,7 +176,7 @@
 
   /* ---------- Con-Liste ---------- */
   function setCons(list) {
-    cons = (list || []).map(c => ({ slug: c.slug, name: c.name, firstDay: c.firstDay, lastDay: c.lastDay, status: c.status, board: c.board !== false, signups: c.signups !== false, logoUrl: c.logoUrl || '' }));
+    cons = (list || []).map(c => ({ slug: c.slug, name: c.name, firstDay: c.firstDay, lastDay: c.lastDay, status: c.status, board: c.board !== false, signups: c.signups !== false, logoUrl: c.logoUrl || '', color: c.color || '' }));
     if (!store.get(TOKEN)) return; // Besucher: nichts merken
     store.set(CONS, JSON.stringify(cons)); store.set(AT, String(Date.now())); sync();
   }

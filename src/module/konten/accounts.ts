@@ -7,7 +7,7 @@ import { attempt, giveBack, checkLock, clearFails, clientIp, recordFail } from '
 import { type ConRow, GONE_MSG, boardGone, needBoard, requireOrga, reauthLive } from '../../con';
 import { nameKey } from '../../rules';
 import { freeDisplayName, freeNickName } from '../../names';
-import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
+import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from '../../mail';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from '../../totp';
 import { qrSvg } from '../../qr';
@@ -20,13 +20,15 @@ import { PURGE_YEARS, accountPurgeYears } from './frist';
  * Teilnehmer-Konten (Benutzername + Passwort, optional Zwei-Faktor) – über alle Cons hinweg.
  *  - Entstehen, sobald eine Anmeldung bestätigt und bezahlt ist (kostenlos zählt als bezahlt): Zugangs-Mail mit
  *    Benutzername und „Passwort festlegen“-Link (nie ein Passwort per Mail). Versand über eine Kehrschleife
- *    (registrations.access_sent_ms), damit nichts doppelt oder verloren geht.
+ *    (registrations.access_sent_ms, je Person access_mails), damit nichts doppelt oder verloren geht.
  *  - Je Con gibt es weiter eine Pinnwand-Person (people) – sie gehört zum Konto (people.account_id). Die Anmeldung am
  *    Gerät gilt für alle Cons; beim Öffnen einer anderen Con wird sie still gegen die Person dieser Con getauscht.
  *  - Konten bleiben, bis die Person sie löscht oder löschen lässt (steht in der Zugangs-Mail).
  */
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 const SETUP_MS = 14 * 864e5, STALE_MS = 10 * 60e3, ACCESS_BATCH = 8;
+/** Zugangs-Mail abgelehnt: nach 15 Minuten, 2 und 12 Stunden noch einmal, dann ist Schluss (die Orga sieht es in der Liste). */
+const RETRY_MS = [15 * 60e3, 2 * 3600e3, 12 * 3600e3], ACCESS_TRIES = RETRY_MS.length + 1;
 export type TfaMode = 'off' | 'optional' | 'required';
 
 export interface AccountRow {
@@ -139,17 +141,18 @@ async function newSetupLink(env: Env, a: AccountRow, origin: string, slugName: s
   return origin + '/c/' + slugName + '#konto=' + token;
 }
 
+const registrantsOf = async (env: Env, regId: string) =>
+  (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(regId).all<Registrant>()).results;
 /**
- * Zugang für alle Personen einer Anmeldung vorbereiten: Konten, Pinnwand-Personen, Links zum Passwort-Festlegen.
+ * Zugang für Personen einer Anmeldung vorbereiten: Konten, Pinnwand-Personen, Links zum Passwort-Festlegen.
  * Liefert je Person die Angaben für die Mail (oder zum Weitergeben, wenn kein Mailversand eingerichtet ist).
  */
-async function prepareAccess(env: Env, con: ConRow, reg: Reg, origin: string) {
-  const { results } = await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<Registrant>();
-  const out: { first: string; last: string; email: string | null; display: string; username: string; link: string | null; wishMissed?: boolean; hadAccount?: boolean }[] = [];
-  for (const r of results) {
+async function prepareAccess(env: Env, con: ConRow, reg: Reg, origin: string, who: Registrant[]) {
+  const out: { id: string; first: string; last: string; display: string; username: string; link: string | null; wishMissed?: boolean; hadAccount?: boolean }[] = [];
+  for (const r of who) {
     const a = await ensureAccount(env, reg, r), p = await ensurePerson(env, con.id, a, r);
     const wish = String(r.username_wish || '').trim().toLowerCase();
-    out.push({ first: r.first_name, last: r.last_name, email: r.sort > 0 && r.email ? r.email.toLowerCase() : null, display: p.name, username: a.username,
+    out.push({ id: r.id, first: r.first_name, last: r.last_name, display: p.name, username: a.username,
       link: a.pw_hash ? null : await newSetupLink(env, a, origin, con.slug), wishMissed: !!wish && wish !== a.username, hadAccount: !!a.pw_hash });
   }
   return out;
@@ -168,7 +171,7 @@ function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof pre
     (by ? keep(by) + ' hat dich für ' + keep(con.name) + ' angemeldet, dein Platz ist bestätigt.' : paid ? 'deine Zahlung über ' + keep(euroL(reg.paid_amount ?? reg.amount_override ?? reg.amount, L)) + ' für ' + keep(con.name) + ' ist angekommen – danke!' : 'deine Anmeldung für ' + keep(con.name) + ' ist bestätigt.') + '\n\n' +
     'Dein Zugang zur Spieltisch-Pinnwand (' + keep(conDate(con, L)) + '):\n\n' + lines.join('\n\n') + '\n\n' +
     (passOn.length ? passOn.map(p => 'Den Zugang für ' + keep(p.first) + ' bitte weitergeben.').join('\n') + '\nJede Person hat ein eigenes Konto und meldet sich mit ihrem eigenen Benutzernamen an.\n\n' : '') +
-    (forwarded.length ? forwarded.map(f => 'Den Zugang für ' + keep(f.first) + ' haben wir an ' + keep(f.email) + ' geschickt.').join('\n') + '\n\n' : '') +
+    (forwarded.length ? forwarded.map(f => 'Der Zugang für ' + keep(f.first) + ' geht direkt an ' + keep(f.email) + '.').join('\n') + '\n\n' : '') +
     (paid && storno ? 'Falls du doch nicht kommen kannst: ' + keep(storno) + '\n\n' : '') +
     'Pinnwand: ' + origin + '/c/' + con.slug + '\nDort unten „Anmelden & Benachrichtigungen“ › „Mit Benutzername anmelden“. Das Handy bleibt angemeldet – auch für künftige Cons.\n\n' +
     (by ? 'Deine E-Mail-Adresse hat ' + keep(by) + ' bei der Anmeldung angegeben. Änderungen an der Anmeldung laufen über diese Person oder die Orga.\n\n' : '') +
@@ -188,42 +191,84 @@ export async function publicOrigin(env: Env, origin?: string) {
   return r ? JSON.parse(r.value) as string : '';
 }
 
+/** Eigene Adresse einer Begleitperson: Dorthin geht ihr Zugang. Leer: Er steht in der Mail der anmeldenden Person. */
+const ownMail = (g: Reg, r: Registrant) => { const m = r.sort > 0 ? (r.email || '').trim().toLowerCase() : ''; return m !== g.email.toLowerCase() && EMAIL.test(m) ? m : ''; };
+/**
+ * Ergebnis je Person festhalten – nur, wenn die Adresse noch dieselbe ist wie beim Versand. Wurde sie währenddessen geändert,
+ * bleibt die Person offen und bekommt ihre Mail beim nächsten Lauf an die neue Adresse.
+ */
+const noteStmt = (env: Env, g: Reg, who: Registrant[], own: boolean, ok: boolean, now = Date.now()) => env.DB.prepare(
+  `INSERT INTO access_mails (registrant_id, registration_id, sent_ms, tries, next_ms)
+    SELECT r.id, g.id, ?4, ?5, ?6 FROM json_each(?2) j JOIN registrants r ON r.id = json_extract(j.value, '$.id') JOIN registrations g ON g.id = r.registration_id
+    WHERE g.id = ?1 AND COALESCE(r.email, '') = json_extract(j.value, '$.email') AND (?3 IS NULL OR g.email = ?3)
+    ON CONFLICT(registrant_id) DO UPDATE SET sent_ms = excluded.sent_ms, tries = CASE WHEN ?4 IS NULL THEN tries + 1 ELSE 0 END,
+      next_ms = CASE WHEN ?4 IS NOT NULL THEN 0 WHEN tries < 2 THEN ?7 ELSE ?8 END`)
+  .bind(g.id, JSON.stringify(who.map(r => ({ id: r.id, email: r.email || '' }))), own ? null : g.email, ok ? now : null, ok ? 0 : 1, ok ? 0 : now + RETRY_MS[0], now + RETRY_MS[1], now + RETRY_MS[2]);
+/** Wer in dieser Anmeldung noch eine Zugangs-Mail bekommt (r = registrants, m = access_mails); mit ?1 = jetzt: wer gerade dran ist. */
+const openSql = (reg: string, due = '') => `EXISTS (SELECT 1 FROM registrants r LEFT JOIN access_mails m ON m.registrant_id = r.id
+  WHERE r.registration_id = ${reg} AND m.sent_ms IS NULL AND COALESCE(m.tries, 0) < ${ACCESS_TRIES}${due && ` AND COALESCE(m.next_ms, 0) <= ${due}`})`;
+/** Adressen, an die eine Zugangs-Mail nicht hinausging (für die Orga-Liste). */
+export async function failedAccess(env: Env, conId: string): Promise<Map<string, string[]>> {
+  const { results } = await env.DB.prepare(`SELECT DISTINCT g.id, CASE WHEN r.sort > 0 AND COALESCE(r.email, '') != '' THEN lower(r.email) ELSE g.email END AS mail
+      FROM access_mails m JOIN registrants r ON r.id = m.registrant_id JOIN registrations g ON g.id = r.registration_id
+      WHERE g.con_id = ? AND g.status = 'confirmed' AND m.sent_ms IS NULL AND m.tries > 0`).bind(conId).all<{ id: string; mail: string }>();
+  const out = new Map<string, string[]>();
+  for (const r of results) out.set(r.id, [...(out.get(r.id) || []), r.mail]);
+  return out;
+}
+
 /**
  * Kehrschleife: fällige Zugangs-Mails verschicken (bestätigt + bezahlt/kostenlos, noch nicht verschickt, Con nicht vorbei).
  * Zeitgesteuert alle 20 Minuten und gleich nach „bezahlt“. Zeilen werden vor dem Versand beansprucht (negativer Zeitstempel).
+ * Jede Adresse zählt für sich: Eine abgelehnte hält die übrigen nicht auf, und niemand bekommt seine Mail deshalb doppelt.
  */
 export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: string, onlyId?: string): Promise<{ sent: number; failed: number }> {
   const res = { sent: 0, failed: 0 };
   const base = await publicOrigin(env, origin);
   if (!base || !(await mailCfg(env))) return res;
   const now = Date.now(), today = new Date().toISOString().slice(0, 10);
-  const due = `g.status = 'confirmed' AND (g.access_sent_ms IS NULL OR (g.access_sent_ms < 0 AND g.access_sent_ms > ?1)) AND ${paidOkSql('g.')} AND ${PURGED}`;
+  if ((await mailLeft(env)) <= 0) return res; // Kontingent aufgebraucht: morgen weiter
+  const due = `g.status = 'confirmed' AND (g.access_sent_ms IS NULL OR (g.access_sent_ms < 0 AND g.access_sent_ms > ?1)) AND ${paidOkSql('g.')} AND ${PURGED} AND ${openSql('g.id', '?3')}`;
   // Erst die Cons bestimmen, die überhaupt Zugangs-Mails verschicken (Teilnehmer-Konten an, Pinnwand-Daten noch da) – sonst hielten
   // Anmeldungen anderer Cons die Schlange auf
   const cons = new Map((await env.DB.prepare(`SELECT * FROM cons c WHERE c.status != 'archived' AND c.last_day >= ?2 AND EXISTS (SELECT 1 FROM registrations g WHERE g.con_id = c.id AND ${due})`)
-    .bind(-(now - STALE_MS), today).all<ConRow>()).results.filter(c => !boardGone(c) && modulesOf(c).konten).map(c => [c.id, c]));
+    .bind(-(now - STALE_MS), today, now).all<ConRow>()).results.filter(c => !boardGone(c) && modulesOf(c).konten).map(c => [c.id, c]));
   if (!cons.size) return res;
-  const { results } = await env.DB.prepare(`SELECT g.* FROM registrations g WHERE ${due} AND g.con_id IN (SELECT value FROM json_each(?2)) AND (?4 = '' OR g.id = ?4)
-      ORDER BY g.created_ms LIMIT ?3`).bind(-(now - STALE_MS), JSON.stringify([...cons.keys()]), max, onlyId || '').all<Reg>();
+  const { results } = await env.DB.prepare(`SELECT g.* FROM registrations g WHERE ${due} AND g.con_id IN (SELECT value FROM json_each(?2)) AND (?5 = '' OR g.id = ?5)
+      ORDER BY g.created_ms LIMIT ?4`).bind(-(now - STALE_MS), JSON.stringify([...cons.keys()]), now, max, onlyId || '').all<Reg>();
   const purge = await accountPurgeYears(env);
-  for (const g of results) {
-    const con = cons.get(g.con_id)!;
-    const claim = await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ? AND (access_sent_ms IS NULL OR access_sent_ms = ?)').bind(-now, g.id, g.access_sent_ms).run();
-    if (!claim.meta.changes) continue;
-    try {
-      const people = await prepareAccess(env, con, g, base);
-      const own = people.filter(p => p.email && p.email !== g.email.toLowerCase() && EMAIL.test(p.email)), main = people.filter(p => !own.includes(p));
-      if ((await mailBudget(env)) <= 0) { await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run(); break; }
-      const L = await defaultLang(env); // Zugang kommt nach Zahlung bzw. Zusage der Orga: Sprache der Instanz
-      await sendMail(env, g.email, 'Dein Zugang zur Pinnwand: ' + keep(con.name), accessText(con, g, main, base, main[0]?.first || people[0]?.first || '', own.map(p => ({ first: p.first, email: p.email! })), cancelText(await loadRegSettings(env, con), L), L, purge), L);
-      for (const p of own) if ((await mailBudget(env)) > 0) await sendMail(env, p.email!, 'Dein Zugang zur Pinnwand: ' + keep(con.name), accessText(con, g, [p], base, p.first, [], '', L, purge, people[0].first + ' ' + people[0].last), L);
-      await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ?').bind(Date.now(), g.id).run();
-      res.sent++;
-    } catch (e) {
-      console.error('zugang', e);
-      await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run();
-      res.failed++;
+  const L = await defaultLang(env); // Zugang kommt nach Zahlung bzw. Zusage der Orga: Sprache der Instanz
+  let empty = false; // Tageskontingent aufgebraucht
+  for (const { id, access_sent_ms, con_id } of results) {
+    if (empty) break;
+    // Beanspruchen liefert den jetzigen Stand (Adresse!), nicht den von der Abfrage oben
+    const g = await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ? AND (access_sent_ms IS NULL OR access_sent_ms = ?) RETURNING *').bind(-now, id, access_sent_ms).first<Reg>();
+    if (!g) continue;
+    const con = cons.get(con_id)!, all = await registrantsOf(env, g.id);
+    const state = new Map((await env.DB.prepare('SELECT registrant_id, sent_ms, tries, next_ms FROM access_mails WHERE registration_id = ?').bind(g.id)
+      .all<{ registrant_id: string; sent_ms: number | null; tries: number; next_ms: number }>()).results.map(x => [x.registrant_id, x]));
+    const open = (r: Registrant) => { const x = state.get(r.id); return !x || (x.sent_ms === null && x.tries < ACCESS_TRIES && x.next_ms <= now); };
+    const own = all.filter(r => ownMail(g, r)), main = all.filter(r => !ownMail(g, r)), by = all[0];
+    // Erst die anmeldende Person (mit allen ohne eigene Adresse), dann je eine Mail an die übrigen – nur, wer noch keine hat
+    const jobs = [...(main.some(open) ? [{ who: main, to: g.email }] : []), ...own.filter(open).map(r => ({ who: [r], to: ownMail(g, r) }))];
+    let sent = false, failed = false;
+    for (const { who, to } of jobs) {
+      const mine = who !== main;
+      let ok = false;
+      try {
+        const people = await prepareAccess(env, con, g, base, who);
+        if ((await mailBudget(env)) <= 0) { empty = true; break; }
+        await sendMail(env, to, 'Dein Zugang zur Pinnwand: ' + keep(con.name), mine ? accessText(con, g, people, base, people[0].first, [], '', L, purge, by.first_name + ' ' + by.last_name)
+          : accessText(con, g, people, base, people[0].first, own.map(r => ({ first: r.first_name, email: ownMail(g, r) })), cancelText(await loadRegSettings(env, con), L), L, purge), L);
+        ok = true;
+      } catch (e) { console.error('zugang', e); }
+      await noteStmt(env, g, who, mine, ok).run();
+      if (ok) sent = true; else failed = true;
     }
+    // Erledigt ist die Anmeldung erst, wenn niemand mehr offen ist (Kontingent leer, späterer Versuch, Adresse gerade geändert)
+    await env.DB.prepare(`UPDATE registrations SET access_sent_ms = CASE WHEN ${openSql('?1')} THEN NULL ELSE ?2 END WHERE id = ?1 AND access_sent_ms = ?3`).bind(g.id, Date.now(), -now).run();
+    if (sent) res.sent++;
+    if (failed) res.failed++;
   }
   return res;
 }
@@ -243,7 +288,7 @@ export async function mailMoves(env: Env, regId: string, list: NewMail[], admin 
 }
 /** Nach dem Speichern: Konten umziehen, Zugangs-Mail neu vormerken. Liefert, ob eine Mail fällig ist. */
 export async function followMails(env: Env, conId: string, regId: string, list: NewMail[], admin = false) {
-  let send = false, live = false;
+  let live = false; const sends: string[] = [];
   for (const m of await mailMoves(env, regId, list, admin)) {
     if (!m.ok) continue;
     const key = matchKey(m.mail, m.first, m.last);
@@ -260,10 +305,15 @@ export async function followMails(env: Env, conId: string, regId: string, list: 
       ]);
       live = true;
     } else await env.DB.prepare("UPDATE accounts SET email = ?1, match_key = ?2, setup_hash = CASE WHEN pw_hash = '' THEN setup_hash ELSE '' END WHERE id = ?3").bind(m.mail, key, m.acc).run();
-    if (!m.pw) send = true;
+    if (!m.pw) sends.push(m.id);
   }
   if (live) await reauthLive(env, [conId]);
-  if (send && await mailCfg(env)) await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ? AND access_sent_ms > 1').bind(regId).run();
+  if (!list.length || !(await mailCfg(env))) return sends.length > 0;
+  // Nur wessen Adresse sich geändert hat, bekommt den Zugang (noch einmal). Kam er an der alten nicht an: in jedem Fall ein neuer Versuch
+  const gone = await env.DB.prepare(`DELETE FROM access_mails WHERE registration_id = ?1 AND (registrant_id IN (SELECT value FROM json_each(?2))
+      OR (sent_ms IS NULL AND registrant_id IN (SELECT value FROM json_each(?3))))`).bind(regId, JSON.stringify(sends), JSON.stringify(list.map(x => x.id))).run();
+  const send = sends.length > 0 || gone.meta.changes > 0;
+  if (send) await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ? AND access_sent_ms > 1').bind(regId).run();
   return send;
 }
 /** Wessen Adresse ändert sich mit diesem Speichern? Ohne eigene Adresse zählt die der Anmeldung. */
@@ -300,14 +350,14 @@ export async function accessSend(req: Request, env: Env, con: ConRow, regId: str
   await rememberOrigin(env, origin);
   if (!(await mailCfg(env))) {
     // Ohne Mailversand: Links zum Selbst-Weitergeben
-    const people = await prepareAccess(env, con, g, origin);
-    await env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ?').bind(Date.now(), g.id).run();
+    const all = await registrantsOf(env, g.id), people = await prepareAccess(env, con, g, origin, all);
+    await env.DB.batch([noteStmt(env, g, all, false, true), env.DB.prepare('UPDATE registrations SET access_sent_ms = ? WHERE id = ?').bind(Date.now(), g.id)]);
     return json({ ok: true, mailed: false, people: people.map(p => ({ name: p.first + ' ' + p.last, display: p.display, username: p.username, link: p.link })) });
   }
-  await env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id).run();
-  const r = await processAccess(env, 1, origin, g.id);
+  await env.DB.batch([env.DB.prepare('DELETE FROM access_mails WHERE registration_id = ?').bind(g.id), env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id)]);
+  const r = await processAccess(env, 1, origin, g.id), missed = (await failedAccess(env, con.id)).get(g.id) || [];
   const now = await env.DB.prepare('SELECT access_sent_ms FROM registrations WHERE id = ?').bind(g.id).first<{ access_sent_ms: number | null }>();
-  return json({ ok: true, mailed: !!(now?.access_sent_ms && now.access_sent_ms > 1), ...r });
+  return json({ ok: true, mailed: !!(now?.access_sent_ms && now.access_sent_ms > 1), missed, ...r });
 }
 /** Orga: allen Bestätigten + Bezahlten, die noch keine Zugangs-Mail bekommen haben (Bestand vor den Konten), eine schicken. */
 export async function accessSendAll(req: Request, env: Env, con: ConRow) {

@@ -26,7 +26,7 @@ it('Zugang geht an die eigene Adresse der Begleitperson, das Konto zieht mit', a
     await faellig(() => zugang('bea@example.org').length, 1);
     expect(zugang('anna@example.org')).toHaveLength(1); expect(zugang('bea@example.org')).toHaveLength(1);
     const [a1] = zugang('anna@example.org'), [b1] = zugang('bea@example.org');
-    expect(a1).toMatch(/Carl Test/); expect(a1).toMatch(/Den Zugang für Carl bitte weitergeben/); expect(a1).not.toMatch(/Bea Test/); expect(a1).toMatch(/Den Zugang für Bea haben wir an bea@example\.org geschickt/);
+    expect(a1).toMatch(/Carl Test/); expect(a1).toMatch(/Den Zugang für Carl bitte weitergeben/); expect(a1).not.toMatch(/Bea Test/); expect(a1).toMatch(/Der Zugang für Bea geht direkt an bea@example\.org/);
     // Beas Mail nennt, wer sie angemeldet hat, und keine Zahlung
     expect(b1).toMatch(/Anna Test hat dich für Q angemeldet/); expect(b1).toMatch(/Hallo Bea/); expect(b1).not.toMatch(/Zahlung|Carl|weitergeben/);
     expect((await konto('Bea')).email).toBe('bea@example.org'); expect((await konto('Carl')).email).toBe('anna@example.org');

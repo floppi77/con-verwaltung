@@ -25,7 +25,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.86.2';
+export const DEMO_DATA_VERSION = '0.86.3';
 
 /** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
 async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
@@ -218,6 +218,10 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
       chance(0.08) ? 'Erdnüsse' : '', p.boardId ?? null, p.tariff === 'kind' ? 1 : 0, p.tariff === 'kind' ? g.persons[0].first + ' ' + g.persons[0].last : '',
       p.stay === 'night' ? (WOMEN.has(p.first) ? 'w' : 'm') : '', p.stay === 'night' ? (chance(0.15) ? 'ja' : 'nein') : '', p.tariff ?? '', p.helper ? 1 : 0));
   }
+  // Zugangs-Mails: alle verschickt, bis auf eine, deren Adresse der Mailanbieter abgelehnt hat (zum Ausprobieren von „Mail prüfen“)
+  add('INSERT INTO access_mails (registrant_id, registration_id, sent_ms) SELECT r.id, g.id, g.access_sent_ms FROM registrants r JOIN registrations g ON g.id = r.registration_id WHERE g.con_id = ? AND g.access_sent_ms > 2', C);
+  add(`UPDATE access_mails SET sent_ms = NULL, tries = 4 WHERE registrant_id = (SELECT r.id FROM registrants r JOIN registrations g ON g.id = r.registration_id
+         WHERE g.con_id = ? AND g.status = 'confirmed' AND g.access_sent_ms > 2 AND r.sort = 1 AND r.email IS NOT NULL AND r.helper = 0 ORDER BY g.ref_no LIMIT 1)`, C);
 
   // Räume, Tische, Partien (jede Partie an einem freien Tisch)
   const ROOMS = ['Saal', 'Kaminzimmer', 'Wintergarten'], SPOTS = ['1', '2', '3', '4', '5', '6', 'Großer Tisch', '7', '8', '9', '10'];

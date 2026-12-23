@@ -1,7 +1,7 @@
 import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { randomToken, sha256Hex } from '../../crypto';
-import { attempt, giveBack, checkLock, clearFails, clearPrefixStmt, clientIp } from '../../lock';
+import { attempt, giveBack, checkLock, clearFails, clearPrefixStmt, clientIp, dropResets } from '../../lock';
 import { type ConRow, type PersonRow, CLOSED_PIN_MSG, boardClosed, bump, logStmt, needBoard, orgaOf, personOf, reauthLive, requireOrga } from '../../con';
 import { nameKey, nickname, pinDigits, pinHash, strongPin } from '../../rules';
 import { findByFull, fullNameIn, nameCandidates, nameModeOf, newPersonName, resolveFull } from '../../names';
@@ -146,7 +146,7 @@ export async function changePin(req: Request, env: Env, con: ConRow) {
   const pin = strongPin(b.pin), salt = randomToken(12);
   await env.DB.batch([
     env.DB.prepare('UPDATE people SET pin_hash = ?, pin_salt = ? WHERE id = ?').bind(await pinHash(pin, salt), salt, p.id),
-    env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ? AND token_hash != ?').bind(p.id, p.tokenHash),
+    env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ? AND token_hash != ?').bind(p.id, p.tokenHash), dropResets(env, p.id),
     logStmt(env, { con: con.id, action: 'pin-geaendert', person: p.name, actor: p.name }),
   ]);
   await reauthLive(env, [con.id]); // andere Geräte sind abgemeldet: offene Live-Verbindungen neu prüfen
@@ -215,7 +215,7 @@ export async function orgaSetPin(req: Request, env: Env, con: ConRow, personId: 
   if (!p) throw new ApiError(404, 'Diese Person gibt es nicht.');
   await env.DB.batch([
     env.DB.prepare('UPDATE people SET pin_hash = ?, pin_salt = ? WHERE id = ?').bind(await pinHash(pin, salt), salt, p.id),
-    env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id),
+    env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(p.id), dropResets(env, p.id),
     ...clearPinLocks(env, con.id, p.name_key),
     logStmt(env, { con: con.id, action: 'pin-zurueckgesetzt', person: p.name, actor: 'Orga' }),
     bump(env, con.id),

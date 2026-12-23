@@ -1,4 +1,4 @@
-import { validTheme } from './theme';
+import { validTheme, barColor } from './theme';
 import { noteChanges } from './module/protokoll/protokoll';
 import type { Env } from './env';
 import { nameModeOf } from './names';
@@ -247,5 +247,5 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   noteChanges(env, { name: con.name, subtitle: con.subtitle, firstDay: con.first_day, lastDay: con.last_day, startTime: con.start_time, endTime: con.end_time, status: con.status, ...settingsOf(con), endMovedMs: undefined },
     { name: c.name, subtitle: c.subtitle, firstDay: c.firstDay, lastDay: c.lastDay, startTime: c.startTime, endTime: c.endTime, status, ...settings, endMovedMs: undefined }, CON_LABELS);
   const fresh = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(con.id).first<ConRow>();
-  return json({ ok: true, con: { ...publicCon(fresh!), boardClosed: await boardClosed(env, fresh!), boardClosedSetting: settingsOf(fresh!).boardClosed ?? null, nameMode: nameModeOf(fresh!), formStamp: conFormStamp(fresh!) } });
+  return json({ ok: true, con: { ...publicCon(fresh!), color: barColor(settingsOf(fresh!).theme), boardClosed: await boardClosed(env, fresh!), boardClosedSetting: settingsOf(fresh!).boardClosed ?? null, nameMode: nameModeOf(fresh!), formStamp: conFormStamp(fresh!) } });
 }

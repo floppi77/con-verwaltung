@@ -5,7 +5,7 @@ import { keepPaymentsStmt } from '../../zahlungen';
 import { guarded } from '../../folge';
 import type { Env } from '../../env';
 import { signupPolls } from '../essen/meals';
-import { accountsOfCon, kickAccess, revokeAccessStmts } from '../konten/accounts';
+import { accountsOfCon, failedAccess, kickAccess, revokeAccessStmts } from '../konten/accounts';
 import { deleteCookStmt } from '../selbstversorger/cooking';
 import { mailCfg as mailReady } from '../../mail';
 import { ApiError, json, readBody } from '../../http';
@@ -49,7 +49,7 @@ const refOf = (prefix: string, n: number) => (prefix ? prefix + '-' : '') + Stri
 /** Orga: alle Anmeldungen mit Personen, Zimmern und Summen. */
 export async function regList(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  const [s, d, accts] = await Promise.all([loadRegSettings(env, con), loadAll(env, con), accountsOfCon(env, con.id)]);
+  const [s, d, accts, missed] = await Promise.all([loadRegSettings(env, con), loadAll(env, con), accountsOfCon(env, con.id), failedAccess(env, con.id)]);
   const statusOf = new Map(d.regs.map(r => [r.id, r.status]));
   const typeName = new Map(d.types.map(t => [t.id, t.name])), roomLabel = new Map(d.rooms.map(r => [r.id, r.label]));
   const tariffName = new Map((s.tariffs || []).map(t => [t.id, t.label + ' (' + tariffEffect(t) + ')']));
@@ -75,6 +75,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     // bezahlt und seitdem teurer bzw. billiger geworden
     open: r.paid_ms ? openAmount(r) : 0, over: r.paid_ms && r.paid_amount !== null ? Math.max(0, r.paid_amount - (r.amount_override ?? r.amount)) : 0, inviteOk: !!r.invite_ok, helper: !!r.helper, waived: r.waived || 0, invited: !!r.invite_id, persons: (byReg.get(r.id) || []).map(person),
     accessMs: r.access_sent_ms && r.access_sent_ms > 1 ? r.access_sent_ms : null, accessLegacy: r.access_sent_ms === 1,
+    accessMissed: missed.get(r.id) || [], // Adressen, die der Mailanbieter abgelehnt hat
     // storniert und bezahlt: Rückzahlung fällig (vor der Frist), nicht garantiert (danach), offen (keine Regel) oder erledigt
     refund: refundOf(r),
   }));

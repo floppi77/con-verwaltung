@@ -2,6 +2,27 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.86.3 – Dezember 2026
+
+**Zugangs-Mails**
+
+- Behoben: Lehnte der Mailanbieter die Adresse einer Begleitperson ab, ging dieselbe Zugangs-Mail alle 20 Minuten noch einmal an die anmeldende Person, bis das Tageskontingent leer war. Jetzt zählt jede Adresse für sich. Nach vier Versuchen in gut 14 Stunden ist Schluss.
+- Neu: Ließ sich eine Zugangs-Mail nicht verschicken, steht bei der Anmeldung „Mail prüfen“, dazu ein Hinweis im Überblick. Ist die Adresse berichtigt, geht der Zugang von selbst dorthin.
+- Behoben: War das Tageskontingent knapp, bekam die Begleitperson ihren Zugang nie. Jetzt folgt er am nächsten Tag.
+- Behoben: Eine Adresse, die genau während des Versands eingetragen wurde, bekam keine Mail.
+- Wird eine Adresse nachgetragen oder berichtigt, bekommt nur diese Person eine Mail. Bisher ging der Zugang noch einmal an alle, und ältere Links zum Passwort-Festlegen wurden ungültig.
+- Über „Meine Anmeldung“ lassen sich nach der Zusage nur noch wenige neue Adressen und Personen am Tag eintragen (bei zwei Personen vier). Bisher konnte man darüber beliebig viele Mails an Fremde auslösen. Für Admins gilt die Grenze nicht.
+- Das Tageskontingent wird ganz ausgeschöpft, bisher blieb die letzte Mail ungenutzt.
+
+**Pinnwand**
+
+- Behoben: Im Tisch-Chat waren ab 300 Nachrichten keine neuen mehr zu sehen. Jetzt erscheinen die neuesten 300.
+- „PIN vergessen“-Links gelten nicht mehr, sobald die E-Mail-Adresse geändert oder entfernt oder eine neue PIN gesetzt wurde.
+
+**Leiste für Admins**
+
+- Die gewählte Con ist leicht in ihrer Farbe hinterlegt, auf jeder Seite. So ist auf einen Blick klar, welche Con gerade verwaltet wird.
+
 ## 0.86.2 – Dezember 2026
 
 **Begleitpersonen**

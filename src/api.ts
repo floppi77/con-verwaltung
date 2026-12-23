@@ -31,7 +31,7 @@ import { pushKey } from './module/pinnwand/push';
 import { getMailCfg, mailBudget, mailCfg, saveMailCfg, sendMail, testMail } from './mail';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
 import { qrSvg } from './qr';
-import { themeCss, themeOf, validTheme } from './theme';
+import { barColor, themeCss, themeOf, validTheme } from './theme';
 import { accountDelete, accountInfo, accountLogout, accountPassword, accountUsername, accountTfaDisable, accountTfaEnable, accountTfaStart, adminAccountDelete, adminAccountMode, adminAccountPurge, adminAccountReset, adminAccounts } from './module/konten/accounts';
 
 export const VERSION: string = pkg.version;
@@ -615,7 +615,7 @@ const routes: Record<string, Handler> = {
     // „Anmelden“ auf der Startseite nur, wenn die Anmeldung gerade offen ist und keine Einladung braucht
     const signup = new Map(await Promise.all(results.filter(c => c.status === 'active' && modulesOf(c).anmeldung && range(c).endMs > Date.now()).map(async c => {
       const s = await loadRegSettings(env, c), st = stateOf(s, c); return [c.id, st === 'open' && inviteOnly(s, c) ? 'invite' : st] as const; })));
-    return json({ cons: results.map(c => ({ ...publicCon(c), signup: signup.get(c.id) || null, ...(admin ? { signups: modulesOf(c).anmeldung, logoUrl: settingsOf(c).logoUrl, place: settingsOf(c).place, archiveAtMs: archiveAtMs(c), deleteAtMs: deleteAtMs(c, months) } : {}) })),
+    return json({ cons: results.map(c => ({ ...publicCon(c), signup: signup.get(c.id) || null, ...(admin ? { signups: modulesOf(c).anmeldung, logoUrl: settingsOf(c).logoUrl, color: barColor(settingsOf(c).theme), place: settingsOf(c).place, archiveAtMs: archiveAtMs(c), deleteAtMs: deleteAtMs(c, months) } : {}) })),
       ...(admin ? { archiveDeleteMonths: months } : {}) });
   },
 

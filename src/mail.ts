@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
-import { attempt, checkLock, clearFails, clientIp, recordFail, takeTry } from './lock';
+import { attempt, checkLock, clearFails, clientIp, dropResets, recordFail, takeTry } from './lock';
 import { type ConRow, type PersonRow, logStmt, personOf, reauthLive } from './con';
 import { strongPin, pinHash } from './rules';
 import { clearPinLocks, findPerson, publicPerson } from './module/pinnwand/people';
@@ -69,18 +69,21 @@ export async function mailLeft(env: Env): Promise<number> {
   if (r.locked_until > Date.now()) return 0;
   return Math.max(0, per - r.fails);
 }
+/** Eine Mail vom Tageskontingent nehmen. Liefert, wie viele es samt dieser noch waren (0 = aufgebraucht, nicht verschicken). */
 export async function mailBudget(env: Env): Promise<number> {
   const r = await env.DB.prepare('SELECT locked_until FROM lockouts WHERE key = ?').bind(dayKey()).first<{ locked_until: number }>();
   if (r && r.locked_until > Date.now()) return 0;
   const t = await takeTry(env, dayKey(), await mailPerDay(env), 864e5);
-  return t.ok ? t.left : 0;
+  return t.ok ? t.left + 1 : 0;
 }
 
 /* ---------- Person: eigene E-Mail ---------- */
 export async function setEmail(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!, v = String((await readBody(req)).email ?? '').trim();
   if (v && (!EMAIL.test(v) || v.length > 254)) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben (oder leer lassen).');
-  await env.DB.prepare('UPDATE people SET email = ? WHERE id = ?').bind(v || null, p.id).run();
+  // Andere Adresse: Links, die noch an die alte gingen, gelten nicht mehr
+  await env.DB.batch([env.DB.prepare("DELETE FROM pin_resets WHERE person_id = ?1 AND COALESCE((SELECT email FROM people WHERE id = ?1), '') != ?2").bind(p.id, v),
+    env.DB.prepare('UPDATE people SET email = ? WHERE id = ?').bind(v || null, p.id)]);
   return json({ ok: true, hasEmail: !!v, mailReady: !!(await mailCfg(env)) });
 }
 
@@ -119,7 +122,7 @@ export async function confirmReset(req: Request, env: Env, con: ConRow) {
   const pin = strongPin(b.pin), salt = randomToken(12), session = randomToken(), now = Date.now();
   const p = await env.DB.prepare('SELECT * FROM people WHERE id = ?').bind(r!.person_id).first<PersonRow>();
   await env.DB.batch([
-    env.DB.prepare('UPDATE pin_resets SET used_ms = ? WHERE token_hash = ?').bind(now, r!.token_hash),
+    dropResets(env, r!.person_id), // dieser Link und alle anderen, die noch offen sind
     env.DB.prepare('UPDATE people SET pin_hash = ?, pin_salt = ? WHERE id = ?').bind(await pinHash(pin, salt), salt, r!.person_id),
     env.DB.prepare('DELETE FROM person_sessions WHERE person_id = ?').bind(r!.person_id),
     env.DB.prepare('INSERT INTO person_sessions (token_hash, person_id, con_id, created_ms, last_ms) VALUES (?, ?, ?, ?, ?)').bind(await sha256Hex(session), r!.person_id, con.id, now, now),

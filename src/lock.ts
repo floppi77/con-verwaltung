@@ -56,3 +56,5 @@ export const giveBack = (env: Env, key: string, max = 5) => env.DB.prepare(
 export const clearFails = (env: Env, key: string) => env.DB.prepare('DELETE FROM lockouts WHERE key = ?').bind(key).run();
 /** Alle Sperren, deren Schlüssel so anfängt (Anweisung für env.DB.batch). Nicht mit LIKE: D1 lehnt Muster über 50 Byte ab. */
 export const clearPrefixStmt = (env: Env, prefix: string) => env.DB.prepare('DELETE FROM lockouts WHERE key >= ?1 AND key < ?1 || char(1114111)').bind(prefix);
+/** Neue oder entfernte PIN: „PIN vergessen“-Links dieser Person gelten nicht mehr. */
+export const dropResets = (env: Env, personId: string) => env.DB.prepare('DELETE FROM pin_resets WHERE person_id = ?').bind(personId);

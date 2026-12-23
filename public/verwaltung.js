@@ -423,7 +423,7 @@ function setHeader(c) {
   document.title = tf('{*} · Verwaltung', c.name); $('con-name').textContent = c.name;
   const t = c.theme || (document.getElementById('con-theme') || {}).dataset?.themeKey || 'gruen';
   $('con-logo').src = c.logoUrl || '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t);
-  window.cvLeiste?.patch(SLUG, { name: c.name, logoUrl: c.logoUrl || '' });
+  window.cvLeiste?.patch(SLUG, { name: c.name, logoUrl: c.logoUrl || '', ...(c.color ? { color: c.color } : {}) });
 }
 const narrow = () => matchMedia('(max-width:760px)').matches;
 /* ---------- Module: Bereiche ausgeschalteter Module ausblenden ---------- */
@@ -1457,7 +1457,8 @@ function regCard(r, sortable) {
       el('span', { class: 'reg-names' }, el('span', { class: 'reg-n1' }, el('b', { text: names[0] || '–' }), names.length > 1 ? el('span', { class: 'reg-plus', title: names.slice(1).join(', '), text: '+' + (names.length - 1) }) : null,
           r.persons.some(p => p.allergies) ? el('span', { class: 'allergy-tag', title: r.persons.filter(p => p.allergies).map(p => fullName(p) + ': ' + p.allergies).join(' · ') }, '🌾', el('span', { class: 'at-w', text: ' ' + T('Allergie') })) : null,
           helpersOf(r) && !(payOn() && r.helper) && r.persons.length > 1 ? el('span', { class: 'badge helper', text: helperTxt(helpersOf(r)) }) : null),
-        el('small', null, (pos ? tf('Platz {*}', pos) + ' · ' : '') + r.ref + ' · ' + whenTxt(r.createdMs).replace(/, [^,]*$/, ''), el('span', { class: 'reg-tm', text: whenTxt(r.createdMs).match(/, [^,]*$/)?.[0] || '' }), r.invited ? T(' · mit Einladung') : null)),
+        el('small', null, mods().konten && (r.accessMissed || []).length ? el('b', { class: 'reg-mail', title: tf('Die Zugangs-Mail an {*} ließ sich nicht verschicken. Bitte die Adresse prüfen.', r.accessMissed.join(', ')), text: T('Mail prüfen') + ' · ' }) : null,
+          (pos ? tf('Platz {*}', pos) + ' · ' : '') + r.ref + ' · ' + whenTxt(r.createdMs).replace(/, [^,]*$/, ''), el('span', { class: 'reg-tm', text: whenTxt(r.createdMs).match(/, [^,]*$/)?.[0] || '' }), r.invited ? T(' · mit Einladung') : null)),
       el('span', { class: 'reg-st' }, el('span', { class: 'badge ' + stCls, text: stTxt })),
       !payOn() && !r.refund ? el('span', { class: 'reg-money paid', text: r.helper && r.persons.length === 1 ? T('Helfer') : '' }) : el('span', { class: 'reg-money' + ((r.paidMs && !r.open) || r.helper ? ' paid' : '') + (r.helper || r.refund ? ' txt' : ''), text: r.helper ? T('kostenlos') : r.refund ? REFUND_SHORT[r.refund.state] : r.paidMs && r.open ? tf('{*} offen', euroTxt(r.open)) : (r.paidMs ? '✓ ' : '') + euroTxt(r.amount) }),
       el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })));
@@ -1497,7 +1498,8 @@ function accessBox(r) {
   const ok = r.status === 'confirmed' && (r.paidMs || r.amount === 0 || !payOn());
   if (!ok || !mods().konten) return null; // ohne Teilnehmer-Konten gibt es keinen Pinnwand-Zugang zu verschicken
   const acc = r.persons.filter(p => p.account);
-  const txt = r.accessMs ? (list.mailReady ? tf('Zugang verschickt am {*}', whenTxt(r.accessMs)) : tf('Zugang erzeugt am {*}', whenTxt(r.accessMs)))
+  const missed = list.mailReady ? r.accessMissed || [] : [];
+  const txt = missed.includes(r.email) ? '' : r.accessMs ? (list.mailReady ? tf('Zugang verschickt am {*}', whenTxt(r.accessMs)) : tf('Zugang erzeugt am {*}', whenTxt(r.accessMs)))
     : !list.mailReady ? T('Noch kein Zugang. Ohne Mailversand: „Zugang schicken“ zeigt die Links zum Weitergeben.')
     : r.accessLegacy ? T('Noch kein Zugang verschickt (Anmeldung von vor den Konten).') : T('Zugangs-Mail ist unterwegs (sonst gleich „Zugang schicken“).');
   const send = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
@@ -1506,6 +1508,7 @@ function accessBox(r) {
     try {
       const x = await api('orga/anmeldung/reg/' + r.id + '/zugang', {});
       if (x.mailed === false && x.people) { accessLinks = { id: r.id, people: x.people }; toast(T('Kein Mailversand eingerichtet – die Links stehen unten zum Weitergeben.'), 6000); }
+      else if (x.missed && x.missed.length) toast(tf('Die Zugangs-Mail an {*} ließ sich nicht verschicken. Bitte die Adresse prüfen.', x.missed.join(', ')), 8000);
       else toast(x.mailed ? tf('Zugang ist an {*} unterwegs.', r.email) : T('Gerade nicht verschickt – das Tageskontingent ist erreicht; es geht automatisch weiter.'), 6000);
       await loadList(true);
     } catch (e) { toast(e.message, 6000); } finally { send.disabled = false; }
@@ -1514,9 +1517,10 @@ function accessBox(r) {
     el('ul', null, accessLinks.people.map(p => el('li', null, tf('{*} – „{*}“, Benutzername {*}', p.name, p.display, p.username) + (p.link ? ': ' + p.link : T(' (hat schon ein Passwort)')))))) : null;
   return el('div', { class: 'vw-sec', style: 'border-top:1px solid var(--border);padding-top:10px' },
     el('div', { class: 'cols', style: 'align-items:center' },
-      el('div', null, el('b', { text: T('Pinnwand-Zugang') }), el('div', { class: 'help', text: txt }),
+      el('div', null, el('b', { text: T('Pinnwand-Zugang') }), txt ? el('div', { class: 'help', text: txt }) : null,
         acc.length ? el('div', { class: 'help', text: acc.map(p => fullName(p) + ': ' + p.account.username + (p.account.hasPassword ? '' : T(' (Passwort noch nicht festgelegt)'))).join(' · ') }) : null),
       el('div', null, send)),
+    missed.length ? el('div', { class: 'err', role: 'note', text: tf('Die Zugangs-Mail an {*} ließ sich nicht verschicken. Stimmt die Adresse? Sobald sie berichtigt ist, geht der Zugang von selbst dorthin.', missed.join(', ')) }) : null,
     links);
 }
 let accessLinks = null;

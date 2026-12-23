@@ -1,3 +1,4 @@
+import { failedAccess } from './module/konten/accounts';
 import type { Env } from './env';
 import { json } from './http';
 import { type ConRow, range, requireOrga } from './con';
@@ -82,8 +83,10 @@ export async function overview(req: Request, env: Env, con: ConRow) {
     todo.unshift({ level: 'empfehlung', text: 'Die Anmeldung ist noch nicht geöffnet.', ...at('anmeldung', 'Anmeldung') });
   if (mods.konten && !over) {
     const n = (await one<{ n: number }>(`SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND status = 'confirmed'
-      AND ${paidOkSql('registrations.')} AND (access_sent_ms IS NULL OR access_sent_ms = 1)`))?.n || 0;
+      AND ${paidOkSql('registrations.')} AND (access_sent_ms IS NULL OR access_sent_ms = 1) AND NOT EXISTS (SELECT 1 FROM access_mails m JOIN registrants r ON r.id = m.registrant_id WHERE m.registration_id = registrations.id AND m.sent_ms IS NULL)`))?.n || 0;
     if (n) todo.push({ level: 'empfehlung', text: n === 1 ? 'Eine Zugangsmail zur Pinnwand ist noch nicht verschickt.' : n + ' Zugangsmails zur Pinnwand sind noch nicht verschickt.', ...at('anmeldungen', 'Anmeldungen') });
+    const bad = (await failedAccess(env, con.id)).size;
+    if (bad) todo.push({ level: 'kritisch', text: bad === 1 ? 'Eine Zugangsmail zur Pinnwand ließ sich nicht verschicken.' : bad + ' Zugangsmails zur Pinnwand ließen sich nicht verschicken.', ...at('anmeldungen', 'Anmeldungen') });
   }
   if (mods.rundmail) {
     const n = (await one<{ n: number }>("SELECT COUNT(*) AS n FROM mailing_recipients WHERE con_id = ? AND status = 'failed'"))?.n || 0;

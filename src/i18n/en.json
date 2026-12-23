@@ -3869,7 +3869,6 @@
 "Dein Wunsch war leider schon vergeben – beim Passwort-Festlegen kannst du den Benutzernamen noch ändern.": "Unfortunately your choice was already taken – you can still change the username when setting your password.",
 "Passwort festlegen (einmal, 14 Tage gültig): {*}": "Set password (once, valid for 14 days): {1}",
 "Du hast schon ein Passwort – einfach anmelden.": "You already have a password – just sign in.",
-"Den Zugang für {*} haben wir an {*} geschickt.": "We have sent the access for {1} to {2}.",
 "Falls du doch nicht kommen kannst: {*}": "In case you can't come after all: {1}",
 "Dort unten „Anmelden & Benachrichtigungen“ › „Mit Benutzername anmelden“. Das Handy bleibt angemeldet – auch für künftige Cons.": "At the bottom there: “Sign in & notifications” › “Sign in with username”. Your phone stays signed in – also for future cons.",
 "Dein Zugang bleibt für künftige Cons bestehen, bis du ihn löschst: auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“, oder die Orga bitten.": "Your access remains for future cons until you delete it: on the board under “Sign in & notifications” › “Delete account”, or ask the organisers.",
@@ -6116,5 +6115,12 @@
 "Der Zugang zur Pinnwand steht in deiner Mail. Soll er direkt an diese Person gehen: unten „Anmeldung ändern“ und Adresse eintragen.": "Access to the board comes in your email. To send it straight to this person: choose “Change registration” below and enter an address.",
 "Der Zugang zur Pinnwand steht in deiner Mail.": "Access to the board comes in your email.",
 "Dorthin geht der eigene Zugang zur Pinnwand. Ohne Adresse steht er in der Mail der anmeldenden Person.": "Their own access to the board goes there. Without an address it is in the email to the person who registered.",
-"Für {*} ließ sich gerade kein Konto anlegen. Bitte noch einmal versuchen.": "An account for {1} could not be created just now. Please try again."
+"Für {*} ließ sich gerade kein Konto anlegen. Bitte noch einmal versuchen.": "An account for {1} could not be created just now. Please try again.",
+"Der Zugang für {*} geht direkt an {*}.": "The access for {1} goes directly to {2}.",
+"Die Zugangs-Mail an {*} ließ sich nicht verschicken. Bitte die Adresse prüfen.": "The access email to {1} could not be sent. Please check the address.",
+"Die Zugangs-Mail an {*} ließ sich nicht verschicken. Stimmt die Adresse? Sobald sie berichtigt ist, geht der Zugang von selbst dorthin.": "The access email to {1} could not be sent. Is the address correct? As soon as it is corrected, the access is sent there automatically.",
+"Mail prüfen": "Check email",
+"Eine Zugangsmail zur Pinnwand ließ sich nicht verschicken.": "One board access email could not be sent.",
+"{*} Zugangsmails zur Pinnwand ließen sich nicht verschicken.": "{1} board access emails could not be sent.",
+"Für diese Anmeldung wurden heute schon mehrere neue E-Mail-Adressen oder Personen eingetragen. Bitte morgen noch einmal versuchen oder die Orga fragen.": "Several new email addresses or people have already been added to this registration today. Please try again tomorrow or ask the organisers."
 }
