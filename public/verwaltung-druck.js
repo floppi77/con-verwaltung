@@ -186,7 +186,7 @@ export function aushang(w, o) {
     zu ? [tH('Schneller zur Pinnwand?'), tH('Im Browser-Menü <b>„Zum Home-Bildschirm“</b> wählen – dann ist sie mit einem Tipp da.')] : null,
   ].filter(Boolean);
   const steps = zu ? [
-    [tH('Anmelden'), tH('Den <b>Link in deiner Zugangs-Mail</b> antippen – fertig, ganz ohne Passwort. Das Handy bleibt angemeldet.')],
+    [tH('Anmelden'), tH('Den <b>Link in deiner Zugangs-Mail</b> antippen – fertig, ganz ohne Passwort. Abgelaufen? Trotzdem antippen, dann gibt es einen neuen.')],
     [tH('Mitspielen'), tH('Tisch antippen › <b>„Mitspielen“</b> – oder selbst <b>„Tisch eröffnen“</b> und Mitspieler aus der Liste wählen.')],
     [tH('Tisch voll?'), tH('<b>„Auf die Warteliste“</b> – wird ein Platz frei, rückst du automatisch nach. Mit <b>„Benachrichtigen“</b> meldet sich dein Handy.')],
     [tH('Absprechen'), tH('Am Tisch: <b>„Chat“</b> für Ersteller und Mitspieler. Noch nicht dabei? Über die <b>Sprechblase</b> schreibst du dem Ersteller.')],
@@ -200,7 +200,7 @@ export function aushang(w, o) {
   ];
   const helps = zu ? [
     [tH('Link nicht zur Hand?'), tH('Unten auf der Pinnwand <b>„Anmelden &amp; Benachrichtigungen“</b>: E-Mail-Adresse eintragen, <b>„Anmelde-Link per Mail schicken“</b>.')],
-    [tH('Neues Handy?'), tH('Auch dort den <b>Link aus der Zugangs-Mail</b> öffnen. Älter als 14 Tage? Einen neuen schicken lassen.')],
+    [tH('Neues Handy?'), tH('Auch dort den <b>Link aus der Zugangs-Mail</b> öffnen. Älter als 14 Tage? Trotzdem antippen, dann gibt es einen neuen.')],
     [tH('Keine Benachrichtigung?'), tH('Unten <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b>. iPhone: erst <b>Teilen › „Zum Home-Bildschirm“</b>.')],
     [tH('Seite bleibt leer?'), tH('Im <b>WhatsApp-Browser</b>: Menü › <b>„Im Browser öffnen“</b>. Sonst Internet prüfen.')],
   ] : [

@@ -80,6 +80,16 @@ test('Zugang mit einem Tipp: Der Link aus der Mail meldet an', async ({ open }) 
   await expect.poll(() => p.evaluate(() => JSON.parse(localStorage.getItem('cv.account') || 'null')?.username || '')).not.toBe(''); await clean(p);
 });
 
+test('Ersetzter Anmelde-Link: Rückfrage nennt den nächsten Schritt und führt zum Anmeldefenster', async ({ open }) => {
+  const T = admin(), reg = (await api(C + 'orga/anmeldung/liste', undefined, T)).registrations.filter(r => r.status === 'confirmed' && r.paidMs && r.persons.length === 1).at(-1);
+  await api(C + 'orga/anmeldung/reg/' + reg.id + '/zugang', {}, T);
+  const link = async () => ((await api('demo/postausgang', undefined, T)).mails.find(m => m.to === reg.email && /#konto=/.test(m.body)) || { body: '' }).body.match(/#konto=([\w-]+)/)?.[1];
+  const alt = await link(); expect(alt).toBeTruthy(); await api(C + 'konto/link/neu', { token: alt }); expect(await link()).not.toBe(alt);
+  const p = await open('gast', '/c/demo#konto=' + alt, { allow: [404] }); await expect(p.locator('#confirm-h')).toHaveText('Link gilt nicht mehr'); await clean(p);
+  await expect(p.locator('#confirm-yes')).toHaveText('Neuen Link anfordern'); await p.locator('#confirm-yes').click();
+  await expect(p.locator('#devicemodal')).toBeVisible(); await expect(p.locator('#acct-forgot')).toBeVisible(); await clean(p);
+});
+
 test('Kontoauszug abgleichen: Beispiel einlesen, Zahlungen eintragen', async ({ open }) => {
   const p = await open('admin', V + '#anmeldungen'); await p.locator('#reg-bank').click();
   const [d] = await Promise.all([p.waitForEvent('download'), p.locator('button', { hasText: 'Beispiel-Auszug' }).click()]);

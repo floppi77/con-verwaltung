@@ -264,10 +264,10 @@
     return new Promise(resolve => {
       const d = $('confirmmodal'); $('confirm-h').textContent = title; $('confirm-text').textContent = text;
       const yes = $('confirm-yes'), no = $('confirm-no');
-      no.textContent = noLabel || T('Abbrechen'); yes.textContent = okLabel; yes.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+      no.hidden = noLabel === ''; /* nur ein Hinweis: ein Knopf reicht */ no.textContent = noLabel || T('Abbrechen'); yes.textContent = okLabel; yes.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
       const done = v => { yes.onclick = no.onclick = null; d.onclose = null; if (d.open) d.close(); resolve(v); };
       yes.onclick = () => done(true); no.onclick = () => done(false); d.onclose = () => done(false);
-      d.showModal(); no.focus();
+      d.showModal(); (no.hidden ? yes : no).focus();
     });
   }
 
@@ -1550,7 +1550,7 @@
   /** Geschlossene Pinnwand ohne eigene Person auf diesem Gerät: erst anmelden. */
   function needLogin(){
     if (!closedBoard() || adminKey || myNames().length) return false;
-    openDevice(T('Diese Pinnwand ist nur für angemeldete Teilnehmende. Melde dich mit Benutzername und Passwort an – die Zugangsdaten kommen per Mail, sobald deine Anmeldung bezahlt ist.'));
+    openDevice(T('Diese Pinnwand ist nur für angemeldete Teilnehmende. Öffne den Link aus deiner Zugangs-Mail oder lass dir hier einen neuen schicken.'));
     return true;
   }
   function openPeople(t) {
@@ -1737,7 +1737,7 @@
     const home = el('a', 'gate-home', T('‹ Zur Übersicht aller Cons')); home.href = '/';
     box.append(el('div', 'gate-ic', '🔒'), el('h2', null, T('Nur für Teilnehmende')),
       p(g.name ? tf('Die Pinnwand von „{*}“ sehen nur angemeldete Teilnehmende, die Orga und Admins.', g.name) : T('Die Pinnwand sehen nur angemeldete Teilnehmende, die Orga und Admins.')),
-      p(T(g.accounts ? 'Einloggen mit Benutzername und Passwort (kommt per Mail, sobald deine Anmeldung bezahlt ist) – oder mit Name und PIN, wenn die Orga dich eingetragen hat.' : 'Einloggen mit Name und PIN, wenn die Orga dich eingetragen hat.'), 'help'),
+      p(T(g.accounts ? 'Öffne den Link aus deiner Zugangs-Mail, sie kommt, sobald deine Anmeldung bestätigt und bezahlt ist. Link weg oder abgelaufen? Unter „Einloggen“ schickst du dir einen neuen.' : 'Einloggen mit Name und PIN, wenn die Orga dich eingetragen hat.'), 'help'),
       acts, ...notes, home);
     document.querySelector('main').prepend(box);
     // Nach dem Einloggen: Seite neu laden (dann mit Anmeldung)
@@ -1985,7 +1985,7 @@
   const pinKnown = name => backend.knowsName(name);
   const rememberPin = name => { const l = readJson(KEY_PINS, []); if (!l.includes(nameKey(name))) { l.push(nameKey(name)); ls.set(KEY_PINS, JSON.stringify(l)); } };
   const myNames = () => backend.myPeople().map(p => p.name);
-  /** Eigene Namen, die sich mit PIN anmelden. Wer ein Konto hat, braucht keine: Der Server nimmt dann nur Benutzername und Passwort. */
+  /** Eigene Namen, die sich mit PIN anmelden. Wer ein Konto hat, braucht keine: Der Server nimmt dann nur Link oder Passwort. */
   const pinNames = () => myNames().filter(n => backend.usesPin(n));
   /** Name zum Vorbelegen: der zuletzt benutzte, wenn er zu diesem Gerät gehört – sonst die angemeldete Person (mit Konto zuerst). */
   function defaultName(){
@@ -1997,7 +1997,7 @@
   /** Geschlossene Pinnwand, niemand angemeldet: statt Name + PIN ein Knopf zum Anmelden. */
   function loginPrompt(box, what){
     const b = el('button', 'btn btn-soft btn-sm', T('Anmelden')); b.type = 'button';
-    b.addEventListener('click', () => { const d = box.closest('dialog'); if (d && d.open) d.close(); openDevice(T('Diese Pinnwand ist nur für angemeldete Teilnehmende. Melde dich mit Benutzername und Passwort an.')); });
+    b.addEventListener('click', () => { const d = box.closest('dialog'); if (d && d.open) d.close(); openDevice(T('Diese Pinnwand ist nur für angemeldete Teilnehmende. Öffne den Link aus deiner Zugangs-Mail oder lass dir hier einen neuen schicken.')); });
     box.append(el('p', 'help', tf('{*} geht mit deinem Konto: bitte zuerst anmelden.', what)), b);
   }
   // Welche eigenen Namen haben schon eine PIN? (nach jedem Laden einmal abgleichen)
@@ -2189,7 +2189,7 @@
     let name = '';
     try { name = await whoName('rec-name', true); } catch (_) { /* unten */ }
     if (!name) { $('rec-error').textContent = T('Bitte zuerst deinen Namen eintragen, dann noch einmal auf „PIN vergessen?“ tippen.'); $('rec-name').focus(); return; }
-    try { const r = await backend.requestReset(name); $('rec-error').textContent = ''; await confirmDialog(T('PIN vergessen'), T(r.message), T('OK'), false, T('Schließen')); }
+    try { const r = await backend.requestReset(name); $('rec-error').textContent = ''; await confirmDialog(T('PIN vergessen'), T(r.message), T('OK'), false, ''); }
     catch (e) { $('rec-error').textContent = T(e.message); }
   });
   // Alte Lesezeichen …#einstellungen führen zur Verwaltungsseite; …#spiele öffnet Spiele & Flohmarkt
@@ -2245,7 +2245,7 @@
     if ($('devicemodal').open) $('devicemodal').close();
     lastJson = ''; clearCache(); await refresh();
     if (r.person) { const n = r.person.person.name; ls.set(KEY_NAME, n); toast(tf('{*}, {*}! Du bist auf diesem Gerät angemeldet.', how || T('Willkommen'), n), false, 5000); offerPush(false); }
-    else if (notHereMsg) await confirmDialog(T('Angemeldet'), T(notHereMsg), T('OK'), false, T('Schließen'));
+    else if (notHereMsg) await confirmDialog(T('Angemeldet'), T(notHereMsg), T('OK'), false, '');
   }
   $('acct-pw').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('acct-go').click(); } });
   $('acct-code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('acct-go').click(); } });
@@ -2266,7 +2266,7 @@
   $('acct-forgot').addEventListener('click', async () => {
     const u = $('acct-user').value.trim();
     if (!u) { acctErr(T('Bitte zuerst oben deine E-Mail-Adresse oder deinen Benutzernamen eintragen.')); $('acct-user').focus(); return; }
-    try { const r = await backend.accountForgot(u); acctErr(''); await confirmDialog(T('Anmelde-Link'), T(r.message) + ' ' + T('Kommt nichts an? Dann bei der Orga melden, sie kann dir einen neuen Zugang geben.'), T('OK'), false, T('Schließen')); }
+    try { const r = await backend.accountForgot(u); acctErr(''); await confirmDialog(T('Anmelde-Link'), T(r.message) + ' ' + T('Kommt nichts an? Dann bei der Orga melden, sie kann dir einen neuen Zugang geben.'), T('OK'), false, ''); }
     catch (e) { acctErr(T(e.message)); }
   });
   /** Eigener Dialog für Passwort festlegen / Zwei-Faktor. */
@@ -2354,8 +2354,18 @@
   }
   function renderAccountSecLoggedOut(){ backend.clearAccountLocal(); $('acct-login').hidden = false; $('acct-sec').hidden = true; }
   /** Link aus der Mail: meldet direkt an. Mit Passwort oder Pflicht zu Zwei-Faktor legt er ein (neues) Passwort fest. */
+  /** Link gilt nicht: abgelaufen → ein Tipp schickt einen neuen; ersetzt oder unbekannt → Anmeldefenster mit „Anmelde-Link per Mail schicken“. */
+  async function deadLink(link, e){
+    if (e.data && e.data.expired) {
+      if (!(await confirmDialog(T('Link abgelaufen'), T(e.message) + ' ' + T('Sollen wir dir einen neuen an deine hinterlegte E-Mail-Adresse schicken?'), T('Neuen Link schicken'), false, T('Schließen')))) return;
+      try { const r = await backend.accountLinkAgain(link); await confirmDialog(T('Anmelde-Link'), T(r.message) + ' ' + T('Kommt nichts an? Dann bei der Orga melden, sie kann dir einen neuen Zugang geben.'), T('OK'), false, ''); }
+      catch (x) { toast(T(x.message), true, 8000); }
+    } else if (e.status === 404) {
+      if (await confirmDialog(T('Link gilt nicht mehr'), T(e.message), T('Neuen Link anfordern'), false, T('Schließen'))) { openDevice(); setTimeout(() => $('acct-user').focus(), 60); }
+    } else await confirmDialog(T('Link gilt nicht mehr'), T(e.message), T('OK'), false, '');
+  }
   async function openLink(link){
-    let info; try { info = await backend.accountSetupCheck(link); } catch (e) { await confirmDialog(T('Link gilt nicht mehr'), T(e.message), T('OK'), false, T('Schließen')); return; }
+    let info; try { info = await backend.accountSetupCheck(link); } catch (e) { await deadLink(link, e); return; }
     if (info.direct) {
       const a = backend.account(), same = a && a.username === info.username;
       if (same && backend.myPeople().some(p => p.account)) { if ($('devicemodal').open) $('devicemodal').close(); toast(tf('Du bist schon angemeldet, {*}.', info.firstName)); return; }

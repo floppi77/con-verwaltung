@@ -12,6 +12,7 @@ import { scheduledModules } from './modules';
 import { kickAllReminders } from './module/pinnwand/benachrichtigungen';
 import { pruneSeeks } from './module/spielpartner/runde';
 import { processAccountPurge } from './module/konten/aufraeumen';
+import { processFreshLinks } from './module/konten/frischer-link';
 import { logSystem } from './module/protokoll/protokoll';
 import { retentionSweep } from './finanzamt';
 import { processMailings } from './module/rundmail/rundmail';
@@ -156,6 +157,7 @@ export default {
       try { const r = await processAccess(env); if (r.sent || r.failed) console.log('Zugang', JSON.stringify(r)); await sys('Anmeldung', 'Pinnwand-Zugänge (zeitgesteuert)', r); } catch (e) { await taskFailed(env, 'Zugang', e); }
       if (!regular) return;
       try { await heartbeat(env); } catch (e) { console.error('Lebenszeichen', e); }
+      try { const r = await processFreshLinks(env); if (r.sent || r.failed) console.log('Frische Links', JSON.stringify(r)); await sys('Anmeldung', 'Frische Anmelde-Links vor der Con (zeitgesteuert)', r); } catch (e) { await taskFailed(env, 'Frische Anmelde-Links', e); }
       try { const n = await autoArchive(env); if (n) { console.log('Archiviert', n); await logSystem(env, 'Cons', n + (n === 1 ? ' Con' : ' Cons') + ' automatisch archiviert (eine Woche nach dem Ende)'); } } catch (e) { await taskFailed(env, 'Archiv', e); }
       try { const gone = await autoDeleteArchived(env); if (gone.length) { console.log('Archiv gelöscht', gone.join(', ')); await logSystem(env, 'Cons', 'Archivierte Cons automatisch gelöscht: ' + gone.join(', ')); } } catch (e) { await taskFailed(env, 'Archiv löschen', e); }
       try { const done = await autoPurge(env); if (done.length) console.log('Automatisch gelöscht', done.join('; ')); } catch (e) { await taskFailed(env, 'Automatisch löschen', e); } // je Con im Protokoll (purge.ts)

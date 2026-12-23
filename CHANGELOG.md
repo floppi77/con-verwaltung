@@ -2,6 +2,16 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.87.1 – Dezember 2026
+
+**Zugang nach langer Pause**
+
+- Ein **abgelaufener Anmelde-Link** bietet jetzt gleich „Neuen Link schicken“ an. Er geht an die hinterlegte E-Mail-Adresse, ohne dass man etwas eintippen muss.
+- Neu: **Frischer Link vor der Con.** Wer eine Woche lang nicht auf der Pinnwand war, bekommt eine Woche vor der Con automatisch einen neuen Anmelde-Link, je Person einmal. Abschaltbar unter Einstellungen › Teilnehmer-Konten.
+- Behoben: Nach fünf neuen Anmelde-Links pro Stunde war für alle im selben WLAN Schluss, auf der Con also ab der sechsten Person. Jetzt gilt die enge Grenze je E-Mail-Adresse.
+- Behoben: Mehrere Texte sprachen noch von einem Passwort per Mail, und der Hinweis beim abgelaufenen Link nannte bei geschlossener Pinnwand einen Menüpunkt, den es dort nicht gibt.
+- Update: eine kleine Datenbank-Ergänzung, sie läuft beim Veröffentlichen von selbst.
+
 ## 0.87.0 – Dezember 2026
 
 **Sicherheit für eure Daten**

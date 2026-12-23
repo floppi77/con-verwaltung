@@ -67,7 +67,7 @@ export async function identifyCore(req: Request, env: Env, con: ConRow, b: Recor
   // Personen mit Konto: nie per „Bist du das?“ übernehmbar; mit Passwort nur noch per Benutzername (PIN geht weiter, bis das Passwort festgelegt ist)
   if (existing && await accountOnly(env, existing)) {
     throw new ApiError(409, existing.account_id === '-' ? '„' + existing.name + '“ ist vergeben. Bitte einen anderen, eindeutigen Namen wählen.'
-      : '„' + existing.name + '“ meldet sich mit Benutzername und Passwort an: unten „Anmelden & Benachrichtigungen“ › „Mit Benutzername anmelden“. Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen.', { accountName: existing.name });
+      : '„' + existing.name + '“ hat ein Konto. Bist du das? Dann unten unter „Anmelden & Benachrichtigungen“ anmelden, dort kommt auch ein neuer Anmelde-Link per Mail. Bist du jemand anderes? Dann bitte einen eindeutigen Namen wählen.', { accountName: existing.name });
   }
 
   if (existing?.pin_hash) {

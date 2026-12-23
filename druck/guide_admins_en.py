@@ -303,7 +303,7 @@ def build():
         ('Someone has no access email', 'Participants › Registrations › open the registration › <b>“Send access again”</b>. Without email sending the button shows '
                                         'the links to pass on. Ask them to check their spam folder. Companions get it directly if their email address is entered (add it later with “Edit”), otherwise it is in the email to the person who registered. '
                                         'If the list shows <b>“Check email”</b> in red, the address was rejected: correct it and the access is sent automatically.'),
-        ('Sign-in link lost or expired', 'Themselves on the board under “Sign in &amp; notifications” › “Email me a sign-in link” – or '
+        ('Sign-in link lost or expired', 'Tap the expired link anyway, or choose “Email me a sign-in link” when signing in on the board. A week before the con a fresh one is sent automatically. Otherwise '
                                               '<b>Settings › Participant accounts</b> › reset access.'),
         ('A menu item is missing?', 'The menu first shows only the essentials. <b>“Show everything”</b> at the bottom of the menu adds the rest; your device remembers this. “Jump to …” always finds everything.'),
         ('Forgotten PIN (no account)', 'With a stored email address themselves via “Forgot PIN?”. Otherwise <b>Board › People &amp; PINs</b> › person › '

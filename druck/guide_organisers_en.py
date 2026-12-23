@@ -186,7 +186,7 @@ def build():
     y = heading(y, 'Participants, accounts and board', 40 * mm)
     y = bullets(y, [
         '<b>Access by email:</b> As soon as a registration is <b>paid</b> (free ones: as soon as confirmed), an email with '
-        'a <b>link that signs people in directly</b> comes automatically (valid for 14 days, after that everyone can send themselves a new one). A password is optional. Participants can choose the username for it when registering. On the board the person is still called e.g. “Anna Al.” (nickname in brackets). Without email sending: '
+        'a <b>link that signs people in directly</b> comes automatically (valid for 14 days; an expired one offers a new one, and a fresh one is sent automatically a week before the con). A password is optional. Participants can choose the username for it when registering. On the board the person is still called e.g. “Anna Al.” (nickname in brackets). Without email sending: '
         'Participants › Registrations › <b>“Send access”</b> shows the links to pass on.',
         '<b>Who may use the board?</b> Under <b>Board › People &amp; PINs</b>: automatically registered people only as soon as the con uses registration '
         '(or always open/closed). <b>Open:</b> everyone adds themselves with a name and their own PIN. <b>Closed:</b> only signed-in people, organisers and admins see the board; everyone else gets “Sign in” or “Take part”. '

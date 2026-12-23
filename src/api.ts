@@ -37,6 +37,7 @@ import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './
 import { qrSvg } from './qr';
 import { barColor, themeCss, themeOf, validTheme } from './theme';
 import { accountDelete, accountInfo, accountLogout, accountPassword, accountUsername, accountTfaDisable, accountTfaEnable, accountTfaStart, adminAccountDelete, adminAccountMode, adminAccountPurge, adminAccountReset, adminAccounts } from './module/konten/accounts';
+import { adminFreshLink } from './module/konten/frischer-link';
 
 export const VERSION: string = pkg.version;
 /** Bugs und Wünsche gehen an den Entwickler der Con-Verwaltung. */
@@ -631,6 +632,7 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/finanzamt/rechnung': async (req, env) => { await requireAdmin(req, env); return financeInvoicePdf(env, (await readBody(req)).id, new URL(req.url).origin); },
   'GET /api/admin/konten': async (req, env) => { await requireAdmin(req, env); return adminAccounts(env); },
   'POST /api/admin/konten/loeschfrist': async (req, env) => { await requireAdmin(req, env); return adminAccountPurge(env, (await readBody(req)).years); },
+  'POST /api/admin/konten/frischer-link': async (req, env) => { await requireAdmin(req, env); return adminFreshLink(env, (await readBody(req)).on); },
   'POST /api/admin/konten/modus': async (req, env) => { await requireAdmin(req, env); return adminAccountMode(env, (await readBody(req)).mode); },
   'POST /api/admin/konten/zuruecksetzen': async (req, env) => { await requireAdmin(req, env); return adminAccountReset(env, (await readBody(req)).id, new URL(req.url).origin); },
   'POST /api/admin/konten/loeschen': async (req, env) => { await requireAdmin(req, env); return adminAccountDelete(env, (await readBody(req)).id); },

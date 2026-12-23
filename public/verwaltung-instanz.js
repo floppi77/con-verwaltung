@@ -45,7 +45,7 @@ export function instanceSections(k) {
   }
   function secAccounts() {
     if (!accts) { if (acctsErr) return failed(acctsErr, loadAccts); loadAccts(); return el('p', { class: 'help', text: T('Lädt …') }); }
-    const MODES = [['off', T('Aus – nur Benutzername und Passwort')], ['optional', T('Freiwillig – jede Person kann sie einschalten')], ['required', T('Pflicht – beim ersten Anmelden einrichten')]];
+    const MODES = [['off', T('Aus – Link aus der Mail oder Passwort genügt')], ['optional', T('Freiwillig – jede Person kann sie einschalten')], ['required', T('Pflicht – beim ersten Anmelden einrichten')]];
     const mode = el('select', { 'aria-label': T('Zwei-Faktor für Teilnehmende'), onchange: async e => {
       try { await rootApi('/api/admin/konten/modus', { mode: e.target.value }); accts.mode = e.target.value; toast(T('Gespeichert.')); } catch (err) { toast(err.message, 6000); e.target.value = accts.mode; }
     } }, MODES.map(([k, t]) => el('option', { value: k, selected: k === accts.mode ? true : null, text: t })));
@@ -55,6 +55,10 @@ export function instanceSections(k) {
       try { await rootApi('/api/admin/konten/loeschfrist', { years: n }); accts.purgeYears = n; toast(T('Gespeichert. Der Datenschutztext nennt die Frist über den Platzhalter {Löschung Konten}.'), 7000); rerender(); }
       catch (err) { toast(err.message, 6000); e.target.value = String(accts.purgeYears || 0); }
     } }, YEARS.map(([n, t]) => el('option', { value: String(n), selected: n === (accts.purgeYears || 0) ? true : null, text: t })));
+    const fresh = el('input', { type: 'checkbox', id: 'acct-fresh', checked: accts.freshLink ? true : null, onchange: async e => {
+      const on = e.target.checked;
+      try { await rootApi('/api/admin/konten/frischer-link', { on }); accts.freshLink = on; toast(T('Gespeichert.')); } catch (err) { toast(err.message, 6000); e.target.checked = !on; }
+    } });
     const stale = accts.purgeYears ? accts.accounts.filter(a => (a.lastActiveMs || 0) < Date.now() - accts.purgeYears * 365.25 * 864e5).length : 0;
     const q = el('input', { id: 'acct-q', type: 'search', value: acctQ, placeholder: T('Name, Benutzername oder E-Mail'), 'aria-label': T('Konten durchsuchen'), oninput: e => { acctQ = e.target.value; rerender(); } });
     const when = ms => ms ? new Date(ms).toLocaleDateString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'nie';
@@ -95,6 +99,9 @@ export function instanceSections(k) {
         shown.length ? el('div', { class: 'types' }, shown.map(row)) : help(accts.accounts.length ? T('Nichts gefunden.') : T('Noch keine Konten – sie entstehen, sobald Anmeldungen bezahlt sind.')),
         shown.length >= 200 ? help(T('Es werden die ersten 200 gezeigt – bitte die Suche nutzen.')) : null,
         accts.accounts.length ? el('details', { class: 'mini' }, el('summary', { text: T('Was tun „Zugang zurücksetzen“ und „Löschen“?') }), help(RESET_TXT), help(DELETE_TXT)) : null),
+      el('div', { class: 'card vw-sec' }, el('h3', { text: T('Frischer Link vor der Con') }),
+        el('label', { class: 'checks' }, fresh, T('Eine Woche vor der Con einen neuen Anmelde-Link schicken')),
+        help(T('An alle, die seit einer Woche nicht auf der Pinnwand waren, je Person einmal. Anmelde-Links gelten nur 14 Tage, die Zugangs-Mail kommt oft Monate vorher. Wer ein Passwort hat, bekommt stattdessen eine kurze Erinnerung.'))),
       el('div', { class: 'card vw-sec' }, el('h3', { text: T('Zwei-Faktor für Teilnehmende') }), field(T('Zwei-Faktor-Anmeldung'), mode, T('Mit einer Authenticator-App auf dem Handy. „Pflicht“ macht den Einstieg für viele schwerer – meist reicht „Freiwillig“.'))),
       el('div', { class: 'card vw-sec' }, el('h3', { text: T('Ungenutzte Konten löschen') }),
         field(T('Konten ohne Nutzung automatisch löschen'), purge, T('Mit eingerichtetem Mailversand kommt einen Monat vorher eine E-Mail. Wer zu einer kommenden oder laufenden Con angemeldet ist, behält das Konto immer.')),

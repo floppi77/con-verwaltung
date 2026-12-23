@@ -314,6 +314,8 @@ window.createConBackend = function (slug, opts) {
       if (r.need2fa && this.account() && this.account().username.toLowerCase() === String(r.username).toLowerCase()) this.clearAccountLocal();
       return this.takeAccount(r);
     },
+    /** Abgelaufener Link: einen neuen an die hinterlegte Adresse schicken lassen. */
+    async accountLinkAgain(token) { return post('konto/link/neu', { token }, { bearer: '' }); },
     async accountForgot(username) { return post('konto/vergessen', { username }, { bearer: '' }); },
     /** Gerät ist mit Konto angemeldet, aber für diese Con fehlt die Person: still dazuholen. Liefert notHere-Text oder null. */
     async accountSync() {

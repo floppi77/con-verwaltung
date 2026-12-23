@@ -40,7 +40,7 @@ import { overview } from './ueberblick';
 import { askFromRegistration } from './module/anmeldung/selbstauskunft';
 import { saveTemplate } from './vorlagen';
 import { conStats } from './kennzahlen';
-import { accessReset, accessSend, accessSendAll, accountForgot, accountLink, accountLogin, accountSession, accountSetup, accountSetupCheck } from './module/konten/accounts';
+import { accessReset, accessSend, accessSendAll, accountForgot, accountLink, accountLinkAgain, accountLogin, accountSession, accountSetup, accountSetupCheck } from './module/konten/accounts';
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, usernameCheck, updateRegistration } from './module/anmeldung/signup';
 import { bookingPreview, bookingSave } from './module/anmeldung/buchung';
 import { bankBook, bankKeys } from './module/anmeldung/kontoabgleich';
@@ -194,6 +194,7 @@ const plain: Record<string, H> = {
   'POST konto/einrichten': accountSetup,
   'POST konto/einrichten/pruefen': accountSetupCheck,
   'POST konto/link': accountLink,
+  'POST konto/link/neu': accountLinkAgain,
   'POST konto/vergessen': accountForgot,
   'POST orga/anmeldung/zugang-alle': accessSendAll,
   'POST orga/anmeldung/einstellungen': saveRegSettings,
@@ -218,7 +219,7 @@ const tableActions: Record<string, HId> = {
 };
 
 /** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
-const QUIET = new Set(['identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'push/einstellungen', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/keys/show', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/link', 'konto/vergessen']);
+const QUIET = new Set(['identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'push/einstellungen', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/keys/show', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/link', 'konto/link/neu', 'konto/vergessen']);
 
 /** Alles unter /api/c/<kürzel>/… */
 /** Feste Adressen einer Con (für den Test der Demo-Sperrliste). */

@@ -2,6 +2,8 @@ node_modules/
 .wrangler/
 .dev.vars
 .env
+.env.*
+!.env.example
 *.local.*
 EINRICHTUNGSCODE.txt
 import/

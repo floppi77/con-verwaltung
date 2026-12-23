@@ -247,7 +247,7 @@ def build_public(logo, con, url, slug, kontakt):
     c.setFillColor(TEXT); c.setFont('Sans-Black', 14); c.drawString(M, y, 'So funktioniert’s')
     y -= 3.4 * mm
     steps = ([
-        ('Anmelden', 'Den <b>Link in deiner Zugangs-Mail</b> antippen – fertig, ganz ohne Passwort. Das Handy bleibt angemeldet.'),
+        ('Anmelden', 'Den <b>Link in deiner Zugangs-Mail</b> antippen – fertig, ganz ohne Passwort. Abgelaufen? Trotzdem antippen, dann gibt es einen neuen.'),
         ('Mitspielen', 'Tisch antippen › <b>„Mitspielen“</b> – oder selbst <b>„Tisch eröffnen“</b> und Mitspieler aus der Liste wählen.'),
     ] if zu else [
         ('Mitspielen', '<b>„Mitspielen“</b> antippen, ' + NAME + ' und eine eigene <b>4-stellige PIN</b> eintragen. '
@@ -304,7 +304,7 @@ def build_public(logo, con, url, slug, kontakt):
     y -= 3.5 * mm
     helps = ([
         ('Link nicht zur Hand?', 'Unten auf der Pinnwand <b>„Anmelden &amp; Benachrichtigungen“</b>: E-Mail-Adresse eintragen, <b>„Anmelde-Link per Mail schicken“</b>.'),
-        ('Neues Handy?', 'Auch dort den <b>Link aus der Zugangs-Mail</b> öffnen. Älter als 14 Tage? Einen neuen schicken lassen.'),
+        ('Neues Handy?', 'Auch dort den <b>Link aus der Zugangs-Mail</b> öffnen. Älter als 14 Tage? Trotzdem antippen, dann gibt es einen neuen.'),
     ] if zu else [
         ('Erkennt mich nicht mehr?', 'Unten <b>„Anmelden &amp; Benachrichtigungen“</b>: ' + NAME + ' und deine <b>PIN</b> eingeben.'),
         ('„Name ist schon vergeben“', 'Bist du das? Dann <b>PIN</b> eingeben. Sonst ' + ('einen anderen Nickname wählen.' if nick else 'die Orga fragen.')),

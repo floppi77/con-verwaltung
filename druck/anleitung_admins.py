@@ -301,7 +301,7 @@ def build():
         ('Jemand hat keine Zugangs-Mail', 'Teilnehmende › Anmeldungen › Anmeldung öffnen › <b>„Zugang erneut schicken“</b>. Ohne Mailversand zeigt der Knopf '
                                           'die Links zum Weitergeben. Begleitpersonen: an ihre eigene Adresse, sonst in der Mail der anmeldenden Person. '
                                           'Rot <b>„Mail prüfen“</b>: Adresse abgelehnt. Ändern unter „Bearbeiten“.'),
-        ('Anmelde-Link weg oder abgelaufen', 'Selbst auf der Pinnwand unter „Anmelden &amp; Benachrichtigungen“ › „Anmelde-Link per Mail schicken“ – oder '
+        ('Anmelde-Link weg oder abgelaufen', 'Abgelaufenen Link trotzdem antippen oder auf der Pinnwand beim Einloggen „Anmelde-Link per Mail schicken“. Eine Woche vor der Con kommt automatisch ein frischer. Sonst '
                                               '<b>Einstellungen › Teilnehmer-Konten</b> › Zugang zurücksetzen.'),
         ('Ein Menüpunkt fehlt?', 'Das Menü zeigt zuerst nur das Nötigste. Unten im Menü holt <b>„Alles anzeigen“</b> den Rest dazu; das merkt sich dein Gerät. „Springe zu …“ findet immer alles.'),
         ('PIN vergessen (ohne Konto)', 'Mit E-Mail selbst über „PIN vergessen?“, sonst <b>Pinnwand › Personen &amp; PINs</b> › Person › '

@@ -15,7 +15,7 @@ it('„Auf die Pinnwand“ aus der Anmeldung öffnet kein fremdes Konto', async 
   const reg = x.data.token as string, [eve, zweite] = (await call(C + 'anmeldung/meine', undefined, { reg, ip: FREMD })).data.persons;
   const auf = (personId: string, account?: string) => call(C + 'anmeldung/pinnwand', { personId }, { reg, ip: FREMD, account });
   const nein = await auf(zweite.id);
-  expect(nein.status).toBe(409); expect(nein.data).toMatchObject({ accountLogin: true }); expect(nein.data.error).toMatch(/Benutzername und Passwort/);
+  expect(nein.status).toBe(409); expect(nein.data).toMatchObject({ accountLogin: true }); expect(nein.data.error).toMatch(/ein Konto/);
   // auch nicht, wenn die Zugangs-Mail die Person schon verknüpft hat
   await call(C + 'orga/anmeldung/reg/' + (await liste()).find(r => r.email === 'eve@example.net').id + '/zugang', {}, T);
   expect((await auf(zweite.id)).status).toBe(409);

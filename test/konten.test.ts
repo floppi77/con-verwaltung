@@ -85,7 +85,7 @@ it('Konten: bezahlt → Zugangs-Mail mit Link, Passwort festlegen, Anmelden, and
     for (let i = 0; i < 80 && (await active()).last_active_ms === 1000; i++) await sleep(25);
     expect((await active()).last_active_ms).toBeGreaterThan(Date.now() - 60e3);
     expect((await active()).purge_warned_ms).toBe(0);
-    expect((await call(C + 'identify', { name: 'Anna Alb.', pin: '6148' })).data.error).toMatch(/Benutzername und Passwort/);
+    expect((await call(C + 'identify', { name: 'Anna Alb.', pin: '6148' })).data.error).toMatch(/ein Konto/);
 
     // Anmelden: falsch → gleiche Meldung, Sperre nach 5
     expect((await call(C + 'konto/login', { username: 'nanni', password: 'falsch-falsch' }, { ip: '10.1.1.1' })).data.error).toBe('Benutzername oder Passwort stimmt nicht.');

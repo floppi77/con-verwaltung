@@ -4,7 +4,7 @@ import { mailMsg } from '../../demo/demo-basis';
 import { modulesOf, paidOk, paidOkSql } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from '../../crypto';
-import { attempt, giveBack, checkLock, clearFails, clientIp, recordFail } from '../../lock';
+import { attempt, giveBack, checkLock, clearFails, clientIp, recordFail, takeTry } from '../../lock';
 import { type ConRow, GONE_MSG, boardGone, needBoard, requireOrga, reauthLive } from '../../con';
 import { nameKey } from '../../rules';
 import { freeDisplayName, freeNickName } from '../../names';
@@ -16,6 +16,7 @@ import { cancelText, conDate, euroL } from '../../textvars';
 import { type Lang, defaultLang, keep, langOf } from '../../i18n/i18n';
 import { touchAccount } from './aktiv';
 import { PURGE_YEARS, accountPurgeYears } from './frist';
+import { freshLinkOn } from './frischer-link';
 
 /**
  * Teilnehmer-Konten (Benutzername + Passwort, optional Zwei-Faktor) – über alle Cons hinweg.
@@ -175,8 +176,8 @@ function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof pre
     (passOn.length ? passOn.map(p => 'Den Zugang für ' + keep(p.first) + ' bitte weitergeben.').join('\n') + '\nJede Person hat ein eigenes Konto und meldet sich mit ihrem eigenen Benutzernamen an.\n\n' : '') +
     (forwarded.length ? forwarded.map(f => 'Der Zugang für ' + keep(f.first) + ' geht direkt an ' + keep(f.email) + '.').join('\n') + '\n\n' : '') +
     (paid && storno ? 'Falls du doch nicht kommen kannst: ' + keep(storno) + '\n\n' : '') +
-    (tap ? 'Ein Tipp auf den Link genügt, ein Passwort brauchst du nicht. Das Handy bleibt angemeldet – auch für künftige Cons. Auf einem weiteren Gerät öffnest du einfach denselben Link. Gib ihn nicht weiter: Wer ihn hat, ist als du angemeldet.\n\nPinnwand: ' + origin + '/c/' + con.slug + '\nLink abgelaufen? Dort unten unter „Anmelden & Benachrichtigungen“ einen neuen schicken lassen.\n\n'
-      : 'Pinnwand: ' + origin + '/c/' + con.slug + '\nDort unten „Anmelden & Benachrichtigungen“ › „Anmelden“. Das Handy bleibt angemeldet – auch für künftige Cons.\n\n') +
+    (tap ? 'Ein Tipp auf den Link genügt, ein Passwort brauchst du nicht. Danach bleibst du auf dem Gerät angemeldet. Auf einem weiteren Gerät öffnest du einfach denselben Link. Gib ihn nicht weiter: Wer ihn hat, ist als du angemeldet.\n\nPinnwand: ' + origin + '/c/' + con.slug + '\nLink abgelaufen? Einfach trotzdem antippen, dann kannst du dir einen neuen schicken lassen.\n\n'
+      : 'Pinnwand: ' + origin + '/c/' + con.slug + '\nDort unten „Anmelden & Benachrichtigungen“ › „Anmelden“. Danach bleibst du auf dem Gerät angemeldet.\n\n') +
     (by ? 'Deine E-Mail-Adresse hat ' + keep(by) + ' bei der Anmeldung angegeben. Änderungen an der Anmeldung laufen über diese Person oder die Orga.\n\n' : '') +
     '—\nDein Zugang bleibt für künftige Cons bestehen, bis du ihn löschst: auf der Pinnwand unter „Anmelden & Benachrichtigungen“ › „Konto löschen“, oder die Orga bitten.' +
     (purge === 1 ? '\nWird er ein Jahr lang nicht benutzt, löschen wir ihn automatisch (einen Monat vorher kommt eine E-Mail).'
@@ -414,7 +415,7 @@ export async function needOwnAccount(req: Request, env: Env, accountId: string, 
   if ((await accountOf(req, env))?.id === accountId) return;
   const mine = await env.DB.prepare(`SELECT 1 AS x FROM accounts a WHERE a.id = ?1 AND a.pw_hash = '' AND a.created_ms >= ?2 AND (a.last_login_ms = 0 OR a.email = ?4)
       AND NOT EXISTS (SELECT 1 FROM registrants r WHERE r.account_id = a.id AND r.registration_id != ?3)`).bind(accountId, reg.created_ms, reg.id, reg.email.trim().toLowerCase()).first();
-  if (!mine) fail(409, who + ' hat schon ein Konto für die Pinnwand. Bitte den Link aus der Zugangs-Mail öffnen oder auf der Pinnwand mit Benutzername und Passwort anmelden.', { accountLogin: true });
+  if (!mine) fail(409, who + ' hat schon ein Konto für die Pinnwand. Bitte den Link aus der Zugangs-Mail öffnen oder sich auf der Pinnwand beim Einloggen einen neuen schicken lassen.', { accountLogin: true });
 }
 /** „Auf die Pinnwand“ aus „Meine Anmeldung“ bei geschlossener Pinnwand: Person über das Konto (sobald bezahlt). */
 export async function registrantBoardSession(req: Request, env: Env, con: ConRow, regId: string, registrantId: string) {
@@ -450,7 +451,7 @@ export async function accountOf(req: Request, env: Env, allowPending = false): P
 }
 export async function requireAccount(req: Request, env: Env, allowPending = false) {
   const a = await accountOf(req, env, allowPending);
-  if (!a) fail(401, 'Bitte mit Benutzername und Passwort anmelden.');
+  if (!a) fail(401, 'Bitte zuerst anmelden.');
   return a!;
 }
 /** Pinnwand-Person dieser Con für das Konto – bei bestätigter, bezahlter Anmeldung auch gleich angelegt. */
@@ -522,19 +523,25 @@ export async function accountSession(req: Request, env: Env, con: ConRow) {
   const s = await personSession(env, con, a);
   return json(s ? { person: s, username: a.username } : { notHere: notHere(con), username: a.username });
 }
-const LINK_GONE = 'Dieser Link gilt nicht (mehr). Auf der Pinnwand unter „Anmelden & Benachrichtigungen“ kannst du dir einen neuen schicken lassen.';
-async function setupRow(env: Env, token: unknown) {
+const LINK_GONE = 'Dieser Link gilt nicht mehr. Vielleicht hast du schon einen neueren in deinem Postfach. Sonst kannst du dir beim Einloggen einen neuen schicken lassen.';
+const LINK_OLD = 'Dieser Link ist älter als 14 Tage und gilt nicht mehr.';
+/** Link passt zu keinem Konto (zählt als Fehlversuch) oder ist nur abgelaufen (expired: Die Person darf sich damit einen neuen schicken lassen). */
+async function deadLink(env: Env, token: unknown, lk: string): Promise<never> {
+  if (await setupRow(env, token, true)) return fail(404, LINK_OLD, { expired: true });
+  await recordFail(env, lk, 40); // großzügig: im WLAN der Con teilen sich alle eine Adresse, und erraten lässt sich ein Link nicht
+  return fail(404, LINK_GONE);
+}
+async function setupRow(env: Env, token: unknown, old = false) {
   const t = String(token ?? '').trim();
   if (t.length < 20 || t.length > 100) return null;
-  return env.DB.prepare("SELECT * FROM accounts WHERE setup_hash = ? AND setup_hash != '' AND setup_expires > ?").bind(await sha256Hex(t), Date.now()).first<AccountRow>();
+  return env.DB.prepare("SELECT * FROM accounts WHERE setup_hash = ? AND setup_hash != '' AND setup_expires > ?").bind(await sha256Hex(t), old ? 0 : Date.now()).first<AccountRow>();
 }
 export async function accountSetupCheck(req: Request, env: Env, _con: ConRow) {
   const lk = 'acctsetup:' + clientIp(req);
   await checkLock(env, lk);
-  const a = await setupRow(env, (await readBody(req)).token);
-  if (!a) { await recordFail(env, lk, 10); fail(404, LINK_GONE); }
+  const link = (await readBody(req)).token, a = await setupRow(env, link) || await deadLink(env, link, lk);
   const mode = await tfaMode(env);
-  return json({ username: a!.username, firstName: a!.first_name, tfa: mode, direct: tapOk(a!, mode) });
+  return json({ username: a.username, firstName: a.first_name, tfa: mode, direct: tapOk(a, mode) });
 }
 /** Meldet der Link direkt an? Nicht mit Passwort (dann legt er ein neues fest) und nicht, wenn Zwei-Faktor dazugehört. */
 const tapOk = (a: AccountRow, mode: TfaMode) => !a.pw_hash && !a.totp_secret && mode !== 'required';
@@ -542,8 +549,7 @@ const tapOk = (a: AccountRow, mode: TfaMode) => !a.pw_hash && !a.totp_secret && 
 export async function accountLink(req: Request, env: Env, con: ConRow) {
   const lk = 'acctsetup:' + clientIp(req);
   await checkLock(env, lk);
-  const a = await setupRow(env, (await readBody(req)).token);
-  if (!a) { await recordFail(env, lk, 10); return fail(404, LINK_GONE); }
+  const link = (await readBody(req)).token, a = await setupRow(env, link) || await deadLink(env, link, lk);
   if (!tapOk(a, await tfaMode(env))) fail(409, 'Für dieses Konto bitte zuerst das Passwort festlegen.', { setup: true });
   await clearFails(env, lk);
   // Erste eigene Anmeldung einer Begleitperson: Wer vorher über die Anmeldung auf ihrer Pinnwand war, ist dort jetzt abgemeldet
@@ -589,25 +595,52 @@ export async function accountSetup(req: Request, env: Env, con: ConRow) {
   if (fresh.totp_secret) return json({ need2fa: true, username: fresh.username });
   return json(await loginAnswer(env, con, fresh, (await tfaMode(env)) === 'required'));
 }
+/** Je Person eine Zeile mit frischem Link (ersetzt den bisherigen). known: Satz für Personen mit Passwort – ohne ihn bekommen sie einen Link zum Neufestlegen. */
+export async function linkRows(env: Env, con: ConRow, list: AccountRow[], origin: string, known = '') {
+  const mode = await tfaMode(env), rows: string[] = [];
+  for (const a of list) {
+    const line = known && a.pw_hash ? known
+      : (tapOk(a, mode) ? 'Direkt anmelden (14 Tage gültig): ' : a.pw_hash ? 'Neues Passwort festlegen (einmal, 14 Tage gültig): ' : 'Passwort festlegen (einmal, 14 Tage gültig): ') + keep(await newSetupLink(env, a, origin, con.slug));
+    rows.push('• ' + keep(a.first_name + ' ' + a.last_name) + ' (Benutzername: ' + keep(a.username) + ')\n  ' + line);
+  }
+  return rows.join('\n\n');
+}
+const sendLinks = async (req: Request, env: Env, con: ConRow, list: AccountRow[]) =>
+  sendMail(env, list[0].email, 'Dein Anmelde-Link: Pinnwand ' + keep(con.name), 'Hallo ' + keep(list[0].first_name) + ',\n\nhier ist dein Link zur Pinnwand:\n\n' + await linkRows(env, con, list, new URL(req.url).origin) +
+    '\n\n—\nDas warst du nicht? Dann einfach ignorieren und den Link nicht weitergeben.', await langOf(req, env));
+/** Neue Links je Stunde: je Internetanschluss großzügig (im WLAN der Con teilen sich alle einen), je Mail-Adresse wenige. */
+const LINKS_IP = 30, LINKS_MAIL = 3;
+const linkTry = async (env: Env, email: string) => (await takeTry(env, 'acctlink:' + (await sha256Hex(email.toLowerCase())).slice(0, 24), LINKS_MAIL, 60 * 60e3)).ok;
+/** Abgelaufener Link: einen neuen an die hinterlegte Adresse schicken, ohne dass die Person etwas eintippt. Der alte Link weist sie aus. */
+export async function accountLinkAgain(req: Request, env: Env, con: ConRow) {
+  const lk = 'acctforgot:' + clientIp(req);
+  await checkLock(env, lk, 'Zu viele Anfragen. Bitte später noch einmal.');
+  await attempt(env, lk, LINKS_IP, 60 * 60e3, 'Zu viele Anfragen. Bitte später noch einmal.');
+  const a = await setupRow(env, (await readBody(req)).token, true);
+  if (!a) return fail(404, LINK_GONE);
+  await giveBack(env, lk, LINKS_IP); // echter Link: zählt nicht (je Adresse gilt die Grenze darunter)
+  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist nicht eingerichtet – bitte die Orga fragen, sie kann deinen Zugang zurücksetzen.');
+  if (!(await linkTry(env, a.email))) fail(429, 'Zu viele Anfragen. Bitte später noch einmal.');
+  if ((await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
+  try { await sendLinks(req, env, con, [a]); }
+  catch (e) { // nicht verschickt: Der alte Link soll es noch einmal versuchen können
+    await env.DB.prepare('UPDATE accounts SET setup_hash = ?, setup_expires = ? WHERE id = ?').bind(a.setup_hash, a.setup_expires, a.id).run();
+    console.error('neuer link', e); fail(502, 'Die Mail ließ sich gerade nicht verschicken. Bitte später noch einmal oder bei der Orga melden.');
+  }
+  return json({ ok: true, message: mailMsg(env, 'Der neue Link ist unterwegs an deine hinterlegte E-Mail-Adresse.') });
+}
 /** Neuer Link an die hinterlegte Adresse (Benutzername oder E-Mail-Adresse). Antwort immer gleich (verrät nicht, ob es das Konto gibt). */
 export async function accountForgot(req: Request, env: Env, con: ConRow) {
   const lk = 'acctforgot:' + clientIp(req);
   await checkLock(env, lk, 'Zu viele Anfragen. Bitte später noch einmal.');
-  await attempt(env, lk, 5, 60 * 60e3, 'Zu viele Anfragen. Bitte später noch einmal.');
+  await attempt(env, lk, LINKS_IP, 60 * 60e3, 'Zu viele Anfragen. Bitte später noch einmal.');
   const user = String((await readBody(req)).username ?? '').trim().toLowerCase();
   const msg = mailMsg(env, 'Wenn es dazu ein Konto gibt, ist ein Link an die hinterlegte E-Mail-Adresse unterwegs.');
   if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist nicht eingerichtet – bitte die Orga fragen, sie kann deinen Zugang zurücksetzen.');
   // Eine Adresse kann zu mehreren Konten gehören (Familie): alle Links in einer Mail
   const list = user ? (await env.DB.prepare('SELECT * FROM accounts WHERE ' + (user.includes('@') ? 'email' : 'username') + ' = ? ORDER BY created_ms LIMIT 8').bind(user).all<AccountRow>()).results : [];
-  if (list.length && (await mailBudget(env)) > 0) {
-    const mode = await tfaMode(env), origin = new URL(req.url).origin, rows: string[] = [];
-    for (const a of list) {
-      const link = keep(await newSetupLink(env, a, origin, con.slug));
-      rows.push('• ' + keep(a.first_name + ' ' + a.last_name) + ' (Benutzername: ' + keep(a.username) + ')\n' + (tapOk(a, mode) ? '  Direkt anmelden (14 Tage gültig): ' : '  Neues Passwort festlegen (einmal, 14 Tage gültig): ') + link);
-    }
-    await sendMail(env, list[0].email, 'Dein Anmelde-Link: Pinnwand ' + keep(con.name), 'Hallo ' + keep(list[0].first_name) + ',\n\nhier ist dein Link zur Pinnwand:\n\n' + rows.join('\n\n') +
-      '\n\n—\nDas warst du nicht? Dann einfach ignorieren und den Link nicht weitergeben.', await langOf(req, env));
-  }
+  // Je Adresse nur wenige Mails; die Antwort bleibt gleich, damit niemand daran ein Konto erkennt
+  if (list.length && (await linkTry(env, list[0].email)) && (await mailBudget(env)) > 0) await sendLinks(req, env, con, list);
   return json({ ok: true, message: msg });
 }
 
@@ -722,7 +755,7 @@ export async function adminAccounts(env: Env) {
   const { results } = await env.DB.prepare(`SELECT a.id, a.username, a.first_name, a.last_name, a.email, a.pw_hash != '' AS has_pw, a.totp_secret != '' AS tfa, a.created_ms, a.last_login_ms, a.last_active_ms,
       (SELECT json_group_array(name) FROM (SELECT c.name FROM people p JOIN cons c ON c.id = p.con_id WHERE p.account_id = a.id ORDER BY c.first_day DESC)) AS cons
     FROM accounts a ORDER BY a.last_name COLLATE NOCASE, a.first_name COLLATE NOCASE LIMIT 2000`).all<Record<string, any>>();
-  return json({ mode: await tfaMode(env), purgeYears: await accountPurgeYears(env), accounts: results.map(r => ({ id: r.id, username: r.username, name: r.first_name + ' ' + r.last_name, email: r.email, hasPassword: !!r.has_pw, tfa: !!r.tfa, createdMs: r.created_ms, lastLoginMs: r.last_login_ms || null, lastActiveMs: r.last_active_ms || null, cons: JSON.parse(r.cons || '[]') })) });
+  return json({ mode: await tfaMode(env), purgeYears: await accountPurgeYears(env), freshLink: await freshLinkOn(env), accounts: results.map(r => ({ id: r.id, username: r.username, name: r.first_name + ' ' + r.last_name, email: r.email, hasPassword: !!r.has_pw, tfa: !!r.tfa, createdMs: r.created_ms, lastLoginMs: r.last_login_ms || null, lastActiveMs: r.last_active_ms || null, cons: JSON.parse(r.cons || '[]') })) });
 }
 /** Admin: Konten nach X Jahren ohne Nutzung automatisch löschen (0 = aus). */
 export async function adminAccountPurge(env: Env, years: unknown) {
