@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.85.3 – Dezember 2026
+
+- Englisch: Viele Fehlermeldungen erschienen auch bei englischer Oberfläche auf Deutsch, z. B. „Das geht in der Demo nicht“, „Zu viele Anfragen“ oder Hinweise zu PIN und Spielerzahl. Sie sind jetzt vollständig übersetzt, und die automatische Prüfung findet solche Lücken künftig selbst.
+- Demo: Wer sich zur Con anmeldet, sieht im Formular und nach dem Absenden deutlich, dass keine Mail verschickt wird. Dasselbe steht bei „Link schicken“ und bei vergessener PIN oder vergessenem Passwort.
+- Zu lange Eingaben: Die Meldung ist jetzt ein richtiger Satz („Bitte den Namen des Spiels kürzen (höchstens 100 Zeichen).“).
+- Rundmail und Einladungen: Fehlen Angaben zu mehreren Platzhaltern, steht jeder Punkt in einer eigenen Zeile.
+- Anmeldung: Bei den Angaben für die Rechnung ist zwischen den Feldern wieder genug Abstand.
+
 ## 0.85.2 – Dezember 2026
 
 - Einstellungen › System › **Updates** (neu): installierte und neueste Version auf einen Blick. Hier stellst du jederzeit um, ob neue Versionen über „Update holen“ (GitHub) kommen oder ob du sie selbst veröffentlichst, änderst die Adresse deines GitHub-Projekts und holst einen ausgeblendeten Hinweis zurück. Bisher ging das nur über die Karte auf der Startseite, und die verschwand nach der ersten Wahl.

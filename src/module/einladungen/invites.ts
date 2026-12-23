@@ -1,4 +1,5 @@
 import type { Env } from '../../env';
+import { mailMsg } from '../../demo/demo-basis';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, orgaOf, requireOrga } from '../../con';
 import { line, multiline } from '../../rules';
@@ -384,7 +385,7 @@ export async function inviteResend(req: Request, env: Env, con: ConRow) {
   const ipKey = 'inv-link:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   await attempt(env, ipKey, 5, 3600e3, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
-  const done = json({ ok: true, message: 'Falls diese Adresse eingeladen ist, kommt gleich eine Mail mit deinem Einladungslink. Ein früherer Einladungslink gilt dann nicht mehr.' });
+  const done = json({ ok: true, message: mailMsg(env, 'Falls diese Adresse eingeladen ist, kommt gleich eine Mail mit deinem Einladungslink. Ein früherer Einladungslink gilt dann nicht mehr.') });
   // Noch in der Warteschlange: die Einladung kommt ohnehin; sonst neu ausstellen (auch nach Fehlversuchen)
   const inv = await env.DB.prepare("SELECT * FROM invites WHERE con_id = ? AND email = ? AND status NOT IN ('queued', 'sending')").bind(con.id, email).first<Record<string, any>>();
   if (!inv || !(await mailCfg(env)) || (await mailBudget(env)) <= 0) return done;

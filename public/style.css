@@ -103,6 +103,7 @@ input[type=text],input[type=password],input[type=date],input[type=time],textarea
 .kontakt textarea{line-height:1.5;resize:vertical}
 .err{color:var(--danger);background:var(--danger-soft);border-radius:10px;padding:10px 12px;font-size:14px}
 .err:empty{display:none}
+.err,.toast{white-space:pre-line} /* Meldungen mit mehreren Punkten: je Punkt eine Zeile */
 .steps{display:flex;gap:6px;margin-bottom:6px}
 .steps span{flex:1;height:5px;border-radius:9px;background:var(--surface-2)}
 .steps span.on{background:var(--mark)}

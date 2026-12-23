@@ -7,7 +7,7 @@ const bad = (msg: string): never => { throw new ApiError(400, msg); };
 export function text(value: unknown, max: number, label: string, required = true): string {
   const v = String(value ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!v && required) bad('Bitte ' + label + ' eingeben.');
-  if ([...v].length > max) bad(label.charAt(0).toUpperCase() + label.slice(1) + ' ist zu lang (max. ' + max + ' Zeichen).');
+  if ([...v].length > max) bad('Bitte ' + label + ' kürzen (höchstens ' + max + ' Zeichen).');
   return v;
 }
 

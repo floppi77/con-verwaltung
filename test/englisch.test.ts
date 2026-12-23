@@ -2,6 +2,10 @@ import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { isDeleteWord } from '../src/rules';
 import { keep, mailT, t, tf } from '../src/i18n/i18n';
+import { DEMO_BLOCKED_MSG, DEMO_NO_MAIL_MSG } from '../src/demo/demo-basis';
+import { ARCHIVED_MSG, CLOSED_MSG, CLOSED_VIEW_MSG, DECIDE_ADMIN_MSG, STALE_LIST } from '../src/con';
+import { NEED_FULL } from '../src/names';
+import { line, maxPlayers, strongPin } from '../src/rules';
 
 /* Englisch: Voreinstellung der Instanz, persönliche Wahl (Cookie), Fehlermeldungen und Mails. */
 const call = async (path: string, body?: unknown, o: { token?: string; reg?: string; lang?: string } = {}) => {
@@ -39,6 +43,21 @@ it('Wörterbuch: Muster, Inhalte von Menschen ({~}), Mails mit keep, LÖSCHEN/DE
   expect(mailT(body, 'de')).toBe('Hallo Anna,\n\nBitte bis Freitag zahlen.\n\nBetrag: 1.234,50 €');
   for (const w of ['LÖSCHEN', 'löschen', 'DELETE', ' delete ']) expect(isDeleteWord(w)).toBe(true);
   for (const w of ['', 'LOESCHEN', 'DEL', null]) expect(isDeleteWord(w)).toBe(false);
+});
+
+it('Meldungen aus Konstanten, Sperren und Feldnamen sind auf Englisch da', () => {
+  for (const m of [DEMO_BLOCKED_MSG, DEMO_NO_MAIL_MSG, ARCHIVED_MSG, CLOSED_MSG, CLOSED_VIEW_MSG, DECIDE_ADMIN_MSG, STALE_LIST, NEED_FULL,
+    'Zu viele Anfragen. Bitte später noch einmal versuchen.', 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.',
+    'Nicht verschickt:\n{Betrag} fehlt bei 1 Empfänger (z. B. Alex Test) – ergänzen oder {Betrag} aus dem Text nehmen.\n{Preise} ist leer: kein Wert eingetragen.']) {
+    const en = t(m, 'en'); expect(en, m).not.toBe(m); expect(en.replace(/„[^“]*“|\{[^}]*\}/g, ''), m).not.toMatch(GERMAN);
+  }
+  const msg = (f: () => unknown) => { try { f(); } catch (e) { return (e as Error).message; } return ''; };
+  // Zu lange Eingaben: auf Deutsch ein richtiger Satz („Bitte den Namen des Spiels kürzen …“), mit jedem Feldnamen auch auf Englisch
+  expect(msg(() => line('x'.repeat(101), 100, 'den Namen des Spiels'))).toBe('Bitte den Namen des Spiels kürzen (höchstens 100 Zeichen).');
+  for (const label of ['den Namen des Spiels', 'den Vornamen', 'den Nachnamen (Person 2)', 'eine Notiz', 'die Mit-Leitung', 'einen Raum', 'den Titel (Eintrag 3)', 'die Zutat in Zeile 4', 'den BIC'])
+    for (const m of [msg(() => line('', 10, label)), msg(() => line('x'.repeat(11), 10, label))]) { const en = t(m, 'en'); expect(en, m).toMatch(/^Please (enter|shorten) /); expect(en, m).not.toMatch(GERMAN); }
+  expect(t(msg(() => maxPlayers(99, 'Azul')), 'en')).toBe('Please choose a number of players between 1 and 30. For more places choose “Quiz”.');
+  expect(t(msg(() => strongPin('1234')), 'en')).toMatch(/^This PIN is too easy to guess/);
 });
 
 it('Sprache für alle (Admin) und eigene Wahl (Cookie): Skript, Fehlermeldungen, Mails auf Englisch', async () => {

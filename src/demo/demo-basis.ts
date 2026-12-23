@@ -6,6 +6,9 @@ import type { MailCfg } from '../mailsend';
  * Eingeschaltet nur über das Cloudflare-Secret DEMO_MODE auf der Demo-Instanz. Auf allen anderen Instanzen ist nichts davon aktiv.
  */
 /** Antwort auf gesperrte Aktionen in der Demo. */
+/** Statt „gleich kommt ein Link“: In der Demo geht keine Mail raus – wer sie ausprobiert, soll nicht darauf warten. */
+export const DEMO_NO_MAIL_MSG = 'Demo: Es wird keine Mail verschickt. Als Demo-Admin siehst du oben im Postausgang, was verschickt worden wäre.';
+export const mailMsg = (env: Env, msg: string) => isDemo(env) ? DEMO_NO_MAIL_MSG : msg;
 export const DEMO_BLOCKED_MSG = 'Das geht in der Demo nicht – hier soll nichts kaputtgehen. In deiner eigenen Con-Verwaltung funktioniert es.';
 
 /** Benutzername des Besucher-Admins in der Demo. */

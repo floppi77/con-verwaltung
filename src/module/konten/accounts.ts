@@ -1,4 +1,5 @@
 import type { Env } from '../../env';
+import { mailMsg } from '../../demo/demo-basis';
 import { modulesOf, paidOk, paidOkSql } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from '../../crypto';
@@ -447,7 +448,7 @@ export async function accountForgot(req: Request, env: Env, con: ConRow) {
   await checkLock(env, lk, 'Zu viele Anfragen. Bitte später noch einmal.');
   await attempt(env, lk, 5, 60 * 60e3, 'Zu viele Anfragen. Bitte später noch einmal.');
   const user = String((await readBody(req)).username ?? '').trim().toLowerCase();
-  const msg = 'Wenn es den Benutzernamen gibt, ist ein Link zum Passwort-Festlegen an die hinterlegte E-Mail-Adresse unterwegs.';
+  const msg = mailMsg(env, 'Wenn es den Benutzernamen gibt, ist ein Link zum Passwort-Festlegen an die hinterlegte E-Mail-Adresse unterwegs.');
   if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist nicht eingerichtet – bitte die Orga fragen, sie kann deinen Zugang zurücksetzen.');
   const a = user ? await env.DB.prepare('SELECT * FROM accounts WHERE username = ?').bind(user).first<AccountRow>() : null;
   if (a && (await mailBudget(env)) > 0) {

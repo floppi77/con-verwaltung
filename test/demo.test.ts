@@ -4,7 +4,7 @@ import { apiRouteKeys } from '../src/api';
 import { conRouteKeys } from '../src/conapi';
 import { MODULES } from '../src/modules';
 import { DEMO_API_ALLOWED, DEMO_API_BLOCKED, DEMO_CON_BLOCKED, demo } from '../src/demo/demo';
-import { restoreThemeAfterDemo } from '../src/demo/demo-basis';
+import { DEMO_NO_MAIL_MSG, restoreThemeAfterDemo } from '../src/demo/demo-basis';
 import { DEMO_ORGA_KEY } from '../src/demo/daten';
 
 const call = async (path: string, body?: unknown, token?: string) => {
@@ -165,6 +165,10 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     const dec = await call('c/demo/orga/anmeldung/entscheiden', { decision: 'zusage', ids: [pend.id], subject: 'Zusage: {Con}', body: 'Hallo {Vorname},\n\ndu bist dabei.\n\n{Zahlung}' }, vis);
     expect(dec.status).toBe(200);
     expect((await call('demo/postausgang', undefined, vis)).data.mails.some((m: any) => /Zusage: Demo-Con/.test(m.subject)), 'zusage-mail ' + JSON.stringify(dec.data)).toBe(true);
+    // Wer sich anmeldet, erfährt an Ort und Stelle, dass keine Mail kommt – statt „kommt gleich ein Link“
+    expect((await call('c/demo/anmeldung')).data).toMatchObject({ demo: true });
+    for (const [p, b] of [['anmeldung/link', { email: 'niemand@example.org' }], ['einladung/link', { email: 'niemand@example.org' }], ['konto/vergessen', { username: 'niemand' }], ['pin-reset/request', { name: 'Niemand Hier' }]] as [string, unknown][])
+      expect((await call('c/demo/' + p, b)).data.message, p).toBe(DEMO_NO_MAIL_MSG);
 
     // Nächtliches Zurücksetzen: nicht vor 4 Uhr, nicht zweimal am Tag
     const three = [{ name: 'Saal' }, { name: 'Kaminzimmer' }, { name: 'Wintergarten' }];

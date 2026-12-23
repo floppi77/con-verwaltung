@@ -1,4 +1,5 @@
 import { plain as stripFormat } from '../../richtext';
+import { isDemo, mailMsg } from '../../demo/demo-basis';
 import type { Env } from '../../env';
 import { modulesOf } from '../../modulkatalog';
 import { usernameFree } from '../konten/accounts';
@@ -442,6 +443,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     full: s.admission === 'auto' && allFull(s, types, use, days),
     overbookedMessage: OVERBOOKED_MSG,
     maxPersons: MAX_PERSONS, mailReady: !!(await mailCfg(env)), nameMode: nameModeOf(con),
+    demo: isDemo(env), // Hinweis „Es wird keine Mail verschickt“ im Formular und nach dem Anmelden
   });
 }
 
@@ -651,7 +653,7 @@ export async function resendLink(req: Request, env: Env, con: ConRow, url: URL) 
   const ipKey = 'reg-link:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   await attempt(env, ipKey, 5, 3600e3, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
-  const done = json({ ok: true, message: 'Falls es mit dieser E-Mail-Adresse eine Anmeldung gibt, kommt gleich ein neuer Link. Der bisherige Link gilt dann nicht mehr.' });
+  const done = json({ ok: true, message: mailMsg(env, 'Falls es mit dieser E-Mail-Adresse eine Anmeldung gibt, kommt gleich ein neuer Link. Der bisherige Link gilt dann nicht mehr.') });
   const reg = await env.DB.prepare("SELECT * FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, email).first<RegRow>();
   if (!reg || !(await mailCfg(env))) return done;
   const token = randomToken(), hash = await sha256Hex(token), L = await langOf(req, env);

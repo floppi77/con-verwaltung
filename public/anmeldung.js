@@ -211,7 +211,7 @@ function billingCard(edit) {
   return el('div', { class: 'card vw-sec' }, el('h2', { class: 'section-title', text: 'Rechnung' }),
     el('label', { class: 'consent' }, el('input', { type: 'checkbox', checked: b.want, onchange: e => { b.want = e.target.checked; renderForm(edit); } }),
       el('span', { text: 'Ich brauche eine Rechnung (z. B. für meinen Verein oder meine Firma).' })),
-    b.want ? el('div', null,
+    b.want ? el('div', { class: 'vw-sec' },
       field('Name für die Rechnung', inp(() => b.name, v => { b.name = v; }, { max: 120 })),
       field('Firma oder Verein', inp(() => b.company, v => { b.company = v; }, { max: 120 }), null, 'optional'),
       field('Anschrift', inp(() => b.address, v => { b.address = v; }, { multi: true, max: 300, ph: 'Straße Nr.\nPLZ Ort\nLand' })),
@@ -421,7 +421,8 @@ function formEl(edit) {
     el('ol', { class: 'reg-steps', 'aria-label': 'Schritte' }), el('h2', { class: 'step-h', tabindex: '-1' }),
     err,
     el('div', { class: 'card vw-sec', 'data-step': 1 },
-      field('E-Mail-Adresse', inp(() => form.email, v => { form.email = v.trim(); }, { type: 'email', ac: 'email', max: 254, mode: 'email', k: 'email' }), 'Hierhin kommt die Bestätigung mit dem Link zu deiner Anmeldung.')),
+      field('E-Mail-Adresse', inp(() => form.email, v => { form.email = v.trim(); }, { type: 'email', ac: 'email', max: 254, mode: 'email', k: 'email' }), F.demo ? null : 'Hierhin kommt die Bestätigung mit dem Link zu deiner Anmeldung.'),
+      F.demo ? demoNote('Nimm gern eine erfundene Adresse, z. B. anna@example.org. Den Link zu deiner Anmeldung siehst du gleich nach dem Absenden.') : null),
     form.persons.map((p, i) => personEl(p, i)),
     form.persons.length < F.maxPersons ? el('div', { 'data-step': 1 }, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { form.persons.push(blankPerson()); renderForm(edit); setTimeout(() => { const c = document.querySelectorAll('.person'); c[c.length - 1]?.querySelector('input')?.focus(); }, 0); } }, '+ Begleitperson hinzufügen')) : null,
     el('div', { class: 'card vw-sec', 'data-step': 4 }, field('Bemerkung an die Orga', inp(() => form.note, v => { form.note = v; }, { multi: true, max: 1000, ph: 'z. B. Anreise erst abends' }), null, 'optional')),
@@ -610,6 +611,11 @@ function costSum() {
 function refreshCost() { const c = $('cost'), b = $('cost-sum'); if (c) c.replaceChildren(...costEl()); if (b) b.replaceChildren(...[costSum()].flat().filter(Boolean)); }
 
 /* ---------- Link neu schicken ---------- */
+/** Demo: Es geht keine Mail raus – im Formular und nach dem Anmelden gleich dazusagen (bei „Link schicken“ sagt es die Antwort). */
+const demoNote = text => el('div', { class: 'banner', role: 'note' }, el('b', { text: '🧪 Demo: Es wird keine Mail verschickt.' }), text);
+function mailHint(box) {
+  if (!F.mailReady) box.append(el('p', { class: 'help', text: 'Hinweis: Der Mailversand ist noch nicht eingerichtet – dann hilft die Orga.' }));
+}
 function linkCard() {
   const box = el('details', { class: 'more again reg-only1' }, el('summary', { text: 'Schon angemeldet? Link neu schicken' }));
   const mail = el('input', { type: 'email', autocomplete: 'email', inputmode: 'email', placeholder: 'deine@e-mail.de', 'aria-label': 'E-Mail-Adresse' });
@@ -618,7 +624,7 @@ function linkCard() {
     msg.textContent = '';
     try { msg.textContent = (await api('anmeldung/link', { email: mail.value })).message; } catch (e) { msg.textContent = e.message; }
   } })), msg);
-  if (!F.mailReady) box.append(el('p', { class: 'help', text: 'Hinweis: Der Mailversand ist noch nicht eingerichtet – dann hilft die Orga.' }));
+  mailHint(box);
   return box;
 }
 
@@ -632,7 +638,7 @@ function inviteLostCard() {
       msg.textContent = '';
       try { msg.textContent = (await api('einladung/link', { email: mail.value })).message; } catch (e) { msg.textContent = e.message; }
     } })), msg);
-  if (!F.mailReady) box.append(el('p', { class: 'help', text: 'Hinweis: Der Mailversand ist noch nicht eingerichtet – dann hilft die Orga.' }));
+  mailHint(box);
   return box;
 }
 
@@ -685,9 +691,10 @@ function showMine(o = {}) {
   const linkIn = el('input', { type: 'text', readonly: true, value: link, 'aria-label': 'Persönlicher Link' });
   $('main').replaceChildren(...[
     o.fresh ? el('div', { class: 'banner ok', role: 'status' }, el('b', { text: m.status === 'pending' ? 'Danke – deine Anmeldung ist eingegangen!' : m.status === 'confirmed' ? 'Danke – du bist angemeldet!' : 'Danke – du stehst auf der Warteliste.' }),
-      m.status === 'pending' ? (payOn() ? (o.mailReady ? 'Eine Eingangsbestätigung geht an ' + m.email + '. ' : '') + 'Die Orga meldet sich per Mail mit einer Zusage und den Infos zur Zahlung – oder mit einem Platz auf der Warteliste.'
+      F.demo ? '' : m.status === 'pending' ? (payOn() ? (o.mailReady ? 'Eine Eingangsbestätigung geht an ' + m.email + '. ' : '') + 'Die Orga meldet sich per Mail mit einer Zusage und den Infos zur Zahlung – oder mit einem Platz auf der Warteliste.'
         : (o.mailReady ? 'Eine Eingangsbestätigung geht an ' + m.email + '. ' : '') + 'Die Orga meldet sich per Mail mit einer Zusage – oder mit einem Platz auf der Warteliste.')
         : o.mailReady ? 'Eine Bestätigung mit deinem persönlichen Link geht an ' + m.email + '.' : 'Bitte speichere den Link unten – damit kannst du deine Anmeldung später ansehen und ändern.') : null,
+    F.demo ? demoNote('Auch Zusage, Warteliste und Zahlungsinfos kommen hier nicht per Mail an. Deine Anmeldung öffnest du über den Link unten. Als Demo-Admin siehst du oben im Postausgang, was verschickt worden wäre.') : null,
     el('div', { class: 'card vw-sec' },
       el('div', { class: 'person-h' }, el('h2', { text: 'Meine Anmeldung' }), el('span', { class: 'status ' + m.status, text: stIc + ' ' + stTxt })),
       m.status === 'waitlist' ? el('p', { class: 'help', text: 'Sobald ein Platz frei wird, meldet sich die Orga bei dir.' }) : null,

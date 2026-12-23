@@ -5,7 +5,7 @@ import { attempt, checkLock, clearFails, clientIp, recordFail, takeTry } from '.
 import { type ConRow, type PersonRow, logStmt, personOf } from './con';
 import { strongPin, pinHash } from './rules';
 import { findPerson, publicPerson } from './module/pinnwand/people';
-import { DEMO_MAIL, demoOutbox, isDemo } from './demo/demo-basis';
+import { DEMO_MAIL, demoOutbox, isDemo, mailMsg } from './demo/demo-basis';
 import { type Attachment, DEFAULT_PER_DAY, MAIL_KINDS, type MailCfg, MailError, type MailKind, deliver, openSecret, parseCfg, RELAY_OLD_MSG, sealSecret } from './mailsend';
 import { type Lang, mailT, timeFormatOf } from './i18n/i18n';
 import { keep, langOf } from './i18n/i18n';
@@ -92,7 +92,7 @@ export async function requestReset(req: Request, env: Env, con: ConRow, url: URL
   const ipKey = 'reset-ip:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   await attempt(env, ipKey, 5, 3600e3, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
-  const done = json({ ok: true, message: 'Falls für diesen Namen eine E-Mail-Adresse hinterlegt ist, kommt gleich ein Link (30 Minuten gültig). Sonst hilft die Orga.' });
+  const done = json({ ok: true, message: mailMsg(env, 'Falls für diesen Namen eine E-Mail-Adresse hinterlegt ist, kommt gleich ein Link (30 Minuten gültig). Sonst hilft die Orga.') });
   const p = await findPerson(env, con, raw);
   // Kontingent erst verbrauchen, wenn wirklich eine Mail rausgeht – erfundene Namen dürfen es nicht leeren
   if (!p || !p.email || !p.pin_hash || (await mailLeft(env)) <= 0) return done;

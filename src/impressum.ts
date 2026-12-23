@@ -10,7 +10,7 @@ import { t, type Lang } from './i18n/i18n';
 export const IMPRESSUM_MAX = 4000;
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const DEMO_DE = 'Beispiel: Dies ist die Demo der Con-Verwaltung. Alle Angaben hier sind erfunden und zeigen nur, wie ein Impressum aussieht.\n\n'
+const DEMO_DE = 'Beispiel: Dies ist die Demo der Con-Verwaltung. Alle Angaben hier sind erfunden und zeigen nur, wie ein Impressum aussieht.\n\n' // i18n-ok: englische Fassung daneben
   + 'Angaben gemäß § 5 Digitale-Dienste-Gesetz (DDG)\n\nSpieleverein Musterstadt e. V.\nMusterstraße 1\n12345 Musterstadt\n\n'
   + 'Vertreten durch: Maxi Mustermann (Vorsitz)\nRegistergericht: Amtsgericht Musterstadt, Registernummer: VR 0000\n\n'
   + 'Kontakt\nE-Mail: kontakt@example.org\nTelefon: 0000 000000\n\nDiese Seiten laufen mit der Software Con-Verwaltung. Verantwortlich für die Inhalte ist der oben genannte Betreiber.';

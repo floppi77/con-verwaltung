@@ -75,7 +75,7 @@ function uiText(s) {
   if (/^[\w.-]+\.(js|css|png|svg|json|html|pdf|csv|ics|webmanifest)$/.test(x)) return false;
   if (/^[A-Z_]{2,}$/.test(x) && !/^(LÖSCHEN|OK)$/.test(x)) return false; // KONSTANTE
   if (/^(GET|POST) /.test(x)) return false;
-  if (/^\s*(SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|REPLACE)\b/.test(x) && /\b(FROM|INTO|SET|WHERE|TABLE)\b/.test(x)) return false; // SQL
+  if (/^\s*(SELECT|FROM|INSERT|UPDATE|DELETE|WITH|CREATE|REPLACE)\b/.test(x) && /\b(FROM|INTO|SET|WHERE|TABLE)\b/.test(x)) return false; // SQL
   if (/^<\?xml|^\[Content_Types\]|^xl\//.test(x)) return false; // Excel-Innereien
   if (/^[a-z0-9{}*\/._-]+$/.test(x) && x.includes('/')) return false; // API-Pfad
   if (/^[a-z]+(\.[a-z]+)+$/i.test(x)) return false; // cv.adminToken
@@ -128,12 +128,14 @@ function htmlUnits(html, file) {
   for (const m of body.matchAll(/\s(placeholder|aria-label|title|alt)="([^"]*)"/g)) { const v = ent(m[2]).trim(); if (uiText(v)) res.push({ key: v, line: lineAt(m.index), file }); }
   return res;
 }
+// Wo Meldungen des Servers entstehen: direkt im Aufruf, als Konstante (DEMO_BLOCKED_MSG = '…'), als Text einer Sperre (checkLock, attempt),
+// als Feldname in line(…)/text(…) („Bitte {*} eingeben.“) oder als Rückmeldung in der Antwort (message, why, reason, warnings)
+const MESSAGE = /\b(fail|bad|ApiError|MailError|checkLock|attempt|expect|line|oneLine)\(|\b(text|date|clock)\((b|d)\.|error:|throw |\b(message|why|reason|warnings):|\bconst [A-Z][A-Z0-9_]{3,}(: string)? = (\(.*?\) => )?['`]/;
 function serverUnits(src, file) {
-  // nur Texte in fail(…) / new ApiError(…) / json({ error: … })
   const res = [];
   for (const u of units(src, file)) {
     const lines = src.split('\n'), l = lines[u.line - 1] || '';
-    if (/fail\(|ApiError\(|error:|throw /.test(l) || /fail\(|ApiError\(/.test(lines[u.line - 2] || '')) res.push(u);
+    if (MESSAGE.test(l) || /fail\(|ApiError\(/.test(lines[u.line - 2] || '')) { if (!/i18n-ok/.test(l)) res.push(u); }
     // Texte, die der Server für die Oberfläche liefert: Hinweise (w.push), Beschreibungen von Modulen, Platzhaltern, Schnellauswahl, Allergenen
     else if (/\b(w|warn|warnings|hints)\.push\(|\b(desc|hint|label|info|title|name|sub|cat|what|example):\s*['`]/.test(l)) res.push(u);
   }

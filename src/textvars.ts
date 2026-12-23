@@ -243,7 +243,9 @@ export function checkTexts(kind: Kind, texts: string[], con: Record<string, stri
       if (miss.length) problems.push('{' + v.key + '} fehlt bei ' + (miss.length === 1 ? '1 Empfänger' : miss.length + ' Empfängern') + ' (z. B. ' + miss[0].who + ') – ergänzen oder {' + v.key + '} aus dem Text nehmen');
     } else if (!con[v.key]) problems.push('{' + v.key + '} ist leer: ' + (v.hint || 'kein Wert eingetragen.'));
   }
-  if (problems.length) fail(400, 'Nicht verschickt: ' + problems.join('; ') + '.');
+  // je Punkt eine Zeile: jede wird für sich übersetzt
+  const dot = (x: string) => x.replace(/\.$/, '') + '.';
+  if (problems.length) fail(400, problems.length === 1 ? 'Nicht verschickt: ' + dot(problems[0]) : ['Nicht verschickt:', ...problems.map(dot)].join('\n'));
 }
 
 /** Platzhalter ersetzen (nach der Prüfung; Groß-/Kleinschreibung egal). */

@@ -37,7 +37,7 @@ export function multiline(v: unknown, max: number): string {
 export function line(v: unknown, max: number, label: string, required = true): string {
   const t = clean(v);
   if (!t && required) bad('Bitte ' + label + ' eingeben.');
-  if ([...t].length > max) bad(label.charAt(0).toUpperCase() + label.slice(1) + ' ist zu lang (max. ' + max + ' Zeichen).');
+  if ([...t].length > max) bad('Bitte ' + label + ' kürzen (höchstens ' + max + ' Zeichen).');
   return t;
 }
 
@@ -71,7 +71,7 @@ export const hasCoLead = (g: string) => isQuiz(g) || isBotc(g);
 /** Plätze prüfen: normal bis 30; Kneipenquiz und eigene Spiele aus der Schnellauswahl der Con (big) bis 100. */
 export function maxPlayers(v: unknown, game: string, current = 0, big = false): number {
   const n = Number(v), lim = isQuiz(game) || big ? MAX_QUIZ : MAX_PLAYERS;
-  if (!Number.isInteger(n) || n < 1 || n > lim) bad('Bitte eine Spielerzahl zwischen 1 und ' + lim + ' wählen.' + (lim === MAX_PLAYERS ? ' Für mehr Plätze „Quiz“ wählen.' : ''));
+  if (!Number.isInteger(n) || n < 1 || n > lim) bad(lim === MAX_PLAYERS ? 'Bitte eine Spielerzahl zwischen 1 und ' + lim + ' wählen. Für mehr Plätze „Quiz“ wählen.' : 'Bitte eine Spielerzahl zwischen 1 und ' + lim + ' wählen.');
   if (current && n < current) bad('Es sind schon ' + current + ' Personen angemeldet. Weniger Plätze gehen nicht.');
   return n;
 }
