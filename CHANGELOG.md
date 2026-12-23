@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.85.1 – Dezember 2026
+
+- Was schon in der Leiste oben steht, ist nicht mehr doppelt da: „Pinnwand“ im Kopf der Anmeldeseite (Admins und Orga), „‹ Alle Cons“ über dem Con-Namen auf der Pinnwand (Admins) sowie „Einstellungen der Con-Verwaltung“ und „Alle Cons“ unter Verwaltung › Admin. Für Besucher bleibt alles wie bisher.
+- Einstellungen: Das Seitenmenü sieht jetzt genauso aus wie in der Verwaltung und bedient sich gleich – Gruppen mit Symbol zum Aufklappen, höchstens eine offen, am PC öffnet ein Klick den obersten Punkt. Beide Menüs stehen an derselben Stelle.
+- Pinnwand: Sehr lange Wörter im Con-Namen brechen um, statt unter die Knöpfe zu laufen.
+
 ## 0.85.0 – Dezember 2026
 
 **Leiste für Admins und Orga**

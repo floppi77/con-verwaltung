@@ -90,6 +90,7 @@
 "Löschung Konten",
 "Con-Ort",
 "Verwendungszweck",
+"[href],[aria-controls]",
 "seite:paymentText",
 "kontakt@example.org",
 "button[type=submit]",

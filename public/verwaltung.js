@@ -547,7 +547,8 @@ function renderNav() {
   const chev = () => el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' });
   const link = s => el('a', { href: '#' + s.id, 'aria-current': cur && cur.id === s.id ? 'page' : null }, el('span', { class: 'ic' }, ico(s.ic)), el('span', { text: s.title }), chev());
   const out = (href, ic, title) => el('a', { href }, el('span', { class: 'ic' }, ico(ic)), el('span', { text: title }), chev());
-  const extra = { admin: [out('/#/einstellungen', '⚙️', T('Einstellungen der Con-Verwaltung')), out('/', '🏠', T('Alle Cons')), out('/#/feedback', '🐞', T('Bug melden / Wunsch'))] };
+  // „Einstellungen“ und „Cons“ stehen in der Leiste oben (leiste.js)
+  const extra = { admin: [out('/#/feedback', '🐞', T('Bug melden / Wunsch'))] };
   const focusJump = document.activeElement && document.activeElement.id === 'vw-jump';
   // Fokus im Menü überlebt das Neuzeichnen (Tastatur, Vorleser)
   const had = nav.contains(document.activeElement) ? ['aria-controls', 'href'].map(a => [a, document.activeElement.getAttribute(a)]).find(([, v]) => v) : null;

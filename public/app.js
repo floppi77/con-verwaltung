@@ -375,13 +375,13 @@ function field(label, input, hint) {
 }
 const rootApi = (path, body) => api(path.replace(/^\/api\//, ''), body);
 const rerenderSettings = () => { if (/^#\/einstellungen/.test(location.hash)) { const keep = document.activeElement && document.activeElement.id; route(); if (keep && $(keep)) $(keep).focus(); } };
-let SETTINGS = null, lastSettingsId = '';
+let SETTINGS = null, lastSettingsId = '', setGroup = null; // setGroup: aufgeklappte Gruppe im Seitenmenü (höchstens eine, wie in der Verwaltung)
 /** Reihenfolge im Seitenmenü: erst, was alle sehen, dann wer hineindarf, dann Geld und Zahlen, zuletzt die Technik. */
 const SETTINGS_GROUPS = [
-  ['Auftritt', ['allgemein', 'sprache', 'impressum']],
-  ['Zugang & Konten', ['zugang', 'admins', 'konten']],
-  ['Finanzen & Zahlen', ['guv', 'finanzamt', 'zahlungen', 'kennzahlen']],
-  ['System', ['mail', 'leistung', 'archiv', 'protokoll']],
+  ['Auftritt', ['allgemein', 'sprache', 'impressum'], '🎨'],
+  ['Zugang & Konten', ['zugang', 'admins', 'konten'], '🔒'],
+  ['Finanzen & Zahlen', ['guv', 'finanzamt', 'zahlungen', 'kennzahlen'], '💶'],
+  ['System', ['mail', 'leistung', 'archiv', 'protokoll'], '⚙️'],
 ];
 function settingsSections() {
   if (SETTINGS) return SETTINGS;
@@ -402,24 +402,42 @@ function settingsSections() {
   SETTINGS = SETTINGS_GROUPS.flatMap(([title, ids]) => ids.map(id => ({ ...byId[id], area: title })));
   return SETTINGS;
 }
+/** Seitenmenü der Einstellungen: gleicher Aufbau und gleiches Verhalten wie renderNav in verwaltung.js – Gruppen zum Aufklappen, höchstens eine offen. */
+function settingsNav(nav, list, cur) {
+  const chev = () => el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' });
+  const link = x => el('a', { href: '#/einstellungen/' + x.id, 'aria-current': x === cur ? 'page' : null }, el('span', { class: 'ic' }, ico(x.ic)), el('span', { text: x.title }), chev());
+  // Fokus im Menü überlebt das Neuzeichnen (Tastatur, Vorleser)
+  const act = document.activeElement, had = act && act.closest && act.closest('.set-side') ? act.getAttribute('aria-controls') || act.getAttribute('href') : '';
+  nav.replaceChildren(...[
+    demoAdmin ? null : el('a', { class: 'set-wiz', href: '#/einrichtung', onclick: () => startWizard() }, el('span', { class: 'ic' }, ico('🧭')),
+      el('span', { class: 'set-wiz-t' }, el('b', { text: 'Einrichtungsassistent' }), el('small', { text: 'Schritt für Schritt durch die Grundeinstellungen' })), chev()),
+    ...SETTINGS_GROUPS.map(([title, , ic], i) => {
+      const items = list.filter(x => x.area === title), open = setGroup === title, here = !!cur && cur.area === title, id = 'set-nav-' + i;
+      return items.length ? el('div', { class: 'vw-group' + (open ? ' open' : '') + (here ? ' here' : '') },
+        el('button', { type: 'button', class: 'vw-ghead', 'aria-expanded': String(open), 'aria-controls': id,
+          // Aufklappen öffnet gleich den obersten Bereich der Gruppe. Am Handy nur aufklappen: Die Liste ist dort eine eigene Seite und wäre sonst weg.
+          onclick: () => { setGroup = open ? null : title; settingsNav(nav, list, cur); if (!open && !small.matches && !here) location.hash = '#/einstellungen/' + items[0].id; } },
+          el('span', { class: 'ic' }, ico(ic)), el('b', { class: 'vw-gtitle', text: title }), el('span', { class: 'vw-gchev', 'aria-hidden': 'true', text: '›' })),
+        el('div', { class: 'vw-gitems', id, hidden: !open }, items.map(link))) : null;
+    })].filter(Boolean));
+  if (had) requestAnimationFrame(() => [...nav.querySelectorAll('[href],[aria-controls]')].find(x => (x.getAttribute('aria-controls') || x.getAttribute('href')) === had)?.focus({ preventScroll: true }));
+}
 /** Einstellungen: Bereiche links in Gruppen, Inhalt rechts – wie in der Verwaltung einer Con. Am Handy erst die Liste, dann der Bereich. */
 function renderSettings(main, id) {
   if (!adminToken) { location.hash = '#/'; return; }
   const list = settingsSections().filter(x => !(x.real && demoAdmin)); // Demo: Name, Farben und Archiv nur für den echten Admin
   const cur = list.find(x => x.id === id) || (id === 'system' && list.find(x => x.area === 'System')) || list[0];
-  const link = x => el('a', { href: '#/einstellungen/' + x.id, 'aria-current': x === cur ? 'page' : null }, el('span', { class: 'ic' }, ico(x.ic)), el('span', { text: x.title }), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
-  const group = (title, items) => items.length ? el('div', { class: 'vw-group' }, el('h3', { text: title }), items.map(link)) : null;
+  const onList = !id && small.matches; // Handy: nur die Liste, noch kein Bereich gewählt
+  if (cur.id !== lastSettingsId && !onList) setGroup = cur.area;
   if (cur.id !== lastSettingsId && cur.refresh) cur.refresh(); // beim Wechsel in einen Bereich neu laden (Protokoll), nicht bei jedem Neuzeichnen
-  lastSettingsId = cur.id;
+  lastSettingsId = onList ? '' : cur.id;
+  const nav = el('nav', { class: 'vw-nav set-side', 'aria-label': 'Einstellungen' }); settingsNav(nav, list, onList ? null : cur);
   document.title = 'Einstellungen · ' + ((status && status.instanceName) || 'Con-Verwaltung');
   main.replaceChildren(
     el('div', { class: 'set-head' }, el('h2', { text: 'Einstellungen der Con-Verwaltung' }),
       el('p', { class: 'help', text: 'Gilt für alle Cons. Was nur eine Con betrifft, steht in deren Verwaltung.' })),
     el('div', { class: 'vw-body set-wrap' + (id ? '' : ' list') },
-      el('nav', { class: 'vw-nav set-side', 'aria-label': 'Einstellungen' }, 
-        demoAdmin ? null : el('a', { class: 'set-wiz', href: '#/einrichtung', onclick: () => startWizard() }, el('span', { class: 'ic' }, ico('🧭')),
-          el('span', { class: 'set-wiz-t' }, el('b', { text: 'Einrichtungsassistent' }), el('small', { text: 'Schritt für Schritt durch die Grundeinstellungen' })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })),
-        SETTINGS_GROUPS.map(([title]) => group(title, list.filter(x => x.area === title)))),
+      nav,
       el('div', { class: 'set-body' }, el('h3', { text: cur.title }), help(cur.sub), cur.render())));
 }
 

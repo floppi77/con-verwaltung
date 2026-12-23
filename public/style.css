@@ -129,10 +129,8 @@ dialog .card{box-shadow:none;border:0}
 /* Einstellungen der Con-Verwaltung: Seitenleiste aus verwaltung.css (.vw-body, .vw-nav) */
 .set-head{display:grid;gap:4px;justify-items:start;margin-top:6px}
 .set-head h2{margin:8px 0 0;font-size:22px}
-.set-side{top:12px;max-height:calc(100dvh - 24px)}
-.vw-nav.set-side h3{margin:12px 12px 2px;font-size:13px;text-transform:none;letter-spacing:0;color:var(--muted)}
-.vw-nav.set-side .vw-group:first-child h3{margin-top:0}
-.vw-nav.set-side a{min-height:44px;padding-block:6px}
+@media (min-width:761px){.in-set .wrap{max-width:1180px}} /* gleich breit wie die Verwaltung: Das Menü bleibt beim Wechsel an seinem Platz */
+.set-side{top:calc(12px + var(--leiste-top,0px));max-height:calc(100dvh - 24px - var(--leiste-top,0px))}
 /* Einrichtungsassistent: hervorgehoben über den Bereichen */
 .vw-nav.set-side a.set-wiz{min-height:60px;margin-bottom:10px;padding:10px 14px;gap:12px;border:0;border-radius:14px;background:var(--brand);color:var(--on-brand)}
 .vw-nav.set-side a.set-wiz:hover{background:color-mix(in srgb,var(--mark) 88%,#000)}

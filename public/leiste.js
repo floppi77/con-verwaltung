@@ -82,7 +82,8 @@
   @media (prefers-reduced-motion:reduce){.leiste,.ls-pick .ls-auf{transition:none}}
   @media print{.leiste{display:none!important}}
   html[data-leiste=admin] :is(#admin-btn,#settings-btn:not(.up),.vw-all,.con-set-btn){display:none!important}
-  html[data-leiste] #to-board.vw-board{display:none!important}
+  html[data-leiste] #to-board{display:none!important}
+  html[data-leiste=admin] .brand-txt .eyebrow{display:none}html[data-leiste=admin] .brand-txt h1{display:grid;align-content:center;min-height:48px}
   @media (max-width:460px){html[data-leiste=admin] header.top :is(.lang-btn,.theme-btn){grid-row:1}html[data-leiste=admin] header.top .sub{grid-column:1/-1}}`;
 
   let cons = [], role = '', nav = null, away = false;
