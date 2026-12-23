@@ -71,7 +71,7 @@ export function setupWizard(k) {
         };
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') save(inp.value); });
         return [
-          el('p', { class: 'help', text: 'Neue Versionen der Con-Verwaltung holst du später mit einem Klick über GitHub – eure Daten und Einstellungen bleiben. Dafür trägst du einmal die Adresse deines GitHub-Projekts ein: die Kopie, die der Deploy-Knopf angelegt hat, z. B. github.com/anna/con-verwaltung.' }),
+          el('p', { class: 'help', text: 'Neue Versionen von MeepleHost holst du später mit einem Klick über GitHub – eure Daten und Einstellungen bleiben. Dafür trägst du einmal die Adresse deines GitHub-Projekts ein: die Kopie, die der Deploy-Knopf angelegt hat, z. B. github.com/anna/con-verwaltung.' }),
           inp, err,
           el('div', { class: 'row', style: 'justify-content:flex-start' }, btn('Speichern', 'btn-primary', () => save(inp.value)),
             btn('Brauche ich nicht', 'btn-ghost', () => save('-'))),

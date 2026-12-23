@@ -32,7 +32,7 @@ import { archiveAtMs, archiveDeleteMonths, autoArchive, deleteAtMs, deleteConStm
 import { inviteOnly, stateOf } from './module/anmeldung/signup';
 import { loadRegSettings } from './module/anmeldung/registration';
 import { pushKey } from './module/pinnwand/push';
-import { getMailCfg, mailBudget, mailCfg, saveMailCfg, sendMail, testMail } from './mail';
+import { checkMail, rememberKey, getMailCfg, mailBudget, mailCfg, saveMailCfg, sendMail, testMail } from './mail';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
 import { qrSvg } from './qr';
 import { barColor, themeCss, themeOf, validTheme } from './theme';
@@ -40,7 +40,7 @@ import { accountDelete, accountInfo, accountLogout, accountPassword, accountUser
 import { adminFreshLink } from './module/konten/frischer-link';
 
 export const VERSION: string = pkg.version;
-/** Bugs und Wünsche gehen an den Entwickler der Con-Verwaltung. */
+/** Bugs und Wünsche gehen an den Entwickler von MeepleHost. */
 export const FEEDBACK_TO = 'jp@jpfa.eu';
 const SESSION_MS = 30 * 864e5;           // Admin bleibt 30 Tage angemeldet
 
@@ -88,7 +88,7 @@ async function currentAdmin(req: Request, env: Env): Promise<(AdminRow & { token
   if (a) await touchAdmin(env, a.id);
   return a ? { ...a, tokenHash: th } : null;
 }
-const isAdmin = async (req: Request, env: Env) => !!(await currentAdmin(req, env));
+export const isAdmin = async (req: Request, env: Env) => !!(await currentAdmin(req, env));
 async function requireAdmin(req: Request, env: Env) {
   const a = await currentAdmin(req, env);
   if (!a) throw new ApiError(401, 'Bitte als Admin anmelden.');
@@ -249,7 +249,7 @@ const routes: Record<string, Handler> = {
     await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('github_repo', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(repo)).run();
     return json({ repo });
   },
-  /** Admin: Namen der Con-Verwaltung ändern (Kopfzeile der Startseite, Browser-Titel, Zwei-Faktor-App, Bug-Meldungen). */
+  /** Admin: Namen der Seite ändern (Kopfzeile der Startseite, Browser-Titel, Zwei-Faktor-App, Bug-Meldungen). */
   /** Admin: Impressum der Instanz lesen (Text) und speichern (leer = keins). */
   'GET /api/admin/impressum': async (req, env) => {
     await requireAdmin(req, env);
@@ -271,7 +271,7 @@ const routes: Record<string, Handler> = {
   'POST /api/kontakt': (req, env) => sendContact(req, env),
   'POST /api/admin/name': async (req, env) => {
     await requireAdmin(req, env);
-    const name = text((await readBody(req)).instanceName, 60, 'einen Namen für eure Con-Verwaltung');
+    const name = text((await readBody(req)).instanceName, 60, 'einen Namen für eure Seite');
     await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('instance_name', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(name)).run();
     return json({ instanceName: name });
   },
@@ -302,7 +302,7 @@ const routes: Record<string, Handler> = {
     if (b.checkOnly === true) return json({ ok: true });
     const user = String(b.username ?? '').trim() ? username(b.username) : 'admin';
     const pw = password(b.password);
-    const name = text(b.instanceName, 60, 'einen Namen für eure Con-Verwaltung');
+    const name = text(b.instanceName, 60, 'einen Namen für eure Seite');
     // Die erste Con ist freiwillig: der Assistent legt sie danach (oder später) über „Neue Con“ an
     const con = b.con && typeof b.con === 'object' ? conInput(b.con as Record<string, unknown>, 'Europe/Berlin') : null;
     const h = await hashPassword(pw), s = await newSession(env, 'admin', 1), now = Date.now();
@@ -418,7 +418,7 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/2fa/start': async (req, env) => {
     const a = await requireAdmin(req, env);
     if (a.totp_secret) throw new ApiError(409, 'Die Zwei-Faktor-Anmeldung ist schon eingeschaltet.');
-    const secret = newSecret(), uri = otpauthUri(secret, (await instanceName(env)) || 'Con-Verwaltung', a.username);
+    const secret = newSecret(), uri = otpauthUri(secret, (await instanceName(env)) || 'MeepleHost', a.username);
     await env.DB.prepare('UPDATE admins SET totp_pending = ? WHERE id = ?').bind(secret, a.id).run();
     return json({ secret: groupSecret(secret), uri, svg: qrSvg(uri, 'QR-Code für die Authenticator-App') });
   },
@@ -564,7 +564,7 @@ const routes: Record<string, Handler> = {
     await attempt(env, lk, 20, 864e5, 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.');
     if ((await mailBudget(env)) <= 0) throw new ApiError(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
     const origin = new URL(req.url).origin;
-    await sendMail(env, FEEDBACK_TO, 'Con-Verwaltung: ' + kind + ' – ' + sender, text + '\n\n—\nAbsender / Con: ' + sender + '\nE-Mail für Antworten: ' + (email || 'nicht angegeben') + '\nGerät / Browser: ' + (device || 'nicht angegeben') +
+    await sendMail(env, FEEDBACK_TO, 'MeepleHost: ' + kind + ' – ' + sender, text + '\n\n—\nAbsender / Con: ' + sender + '\nE-Mail für Antworten: ' + (email || 'nicht angegeben') + '\nGerät / Browser: ' + (device || 'nicht angegeben') +
       '\nTechnisch: ' + (req.headers.get('user-agent') || '').slice(0, 300) + '\nInstanz: ' + ((await instanceName(env)) || '') + ' (' + origin + ') · Version ' + VERSION + ' · Admin: ' + a.username, 'de', email || undefined); // Antwort-an: „Antworten“ im Postfach geht direkt an die meldende Person
     return json({ ok: true });
   },
@@ -639,6 +639,8 @@ const routes: Record<string, Handler> = {
   'GET /api/push/key': async (req, env) => pushKey(req, env),
   'GET /api/admin/mail': async (req, env) => { await requireAdmin(req, env); return getMailCfg(env); },
   'POST /api/admin/mail': async (req, env) => { await requireAdmin(req, env); return saveMailCfg(env, await readBody(req)); },
+  'POST /api/admin/mail/schluessel': async (req, env) => { await requireAdmin(req, env); return rememberKey(env, await readBody(req)); },
+  'POST /api/admin/mail/pruefen': async (req, env) => { await requireAdmin(req, env); return json(await checkMail(env, await langOf(req, env))); },
   'POST /api/admin/mail/test': async (req, env) => { await requireAdmin(req, env); return testMail(env, await readBody(req)); },
 
   'GET /api/admin/me': async (req, env) => { const a = await currentAdmin(req, env); return json(a ? { admin: true, ...adminInfo(a),

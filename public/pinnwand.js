@@ -1878,7 +1878,7 @@
     if (mineMeal) body.append(mineMeal);
     // Impressum der Software: unauffällig ganz unten
     const ft = el('p', 'inf-foot'), link = (href, t) => { const a = el('a', null, t); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
-    ft.append(T('Con-Verwaltung · © 2026 Joachim Pfaffl · Lizenz: '), link('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', link('https://github.com/floppi77/con-verwaltung', T('Quellcode auf GitHub')));
+    ft.append(T('MeepleHost · © 2026 Joachim Pfaffl · Lizenz: '), link('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', link('https://github.com/floppi77/con-verwaltung', T('Quellcode auf GitHub')));
     if (document.documentElement.dataset.impressum) { const a = el('a', null, T('Impressum')); a.href = '/impressum'; ft.append(' · ', a); } // Impressum der Instanz
     body.append(ft);
   }
@@ -2283,7 +2283,7 @@
     let d;
     const post = (path, body) => backend.accountApi(path.replace(/^admin\//, ''), body);
     d = acctDialog(T('Zwei-Faktor einrichten'),
-      el('p', 'help', T('Auf dieser Con-Verwaltung ist die Zwei-Faktor-Anmeldung Pflicht. Einmal einrichten – danach fragt die Anmeldung zusätzlich nach dem Code aus deiner Authenticator-App.')),
+      el('p', 'help', T('Auf dieser Seite ist die Zwei-Faktor-Anmeldung Pflicht. Einmal einrichten – danach fragt die Anmeldung zusätzlich nach dem Code aus deiner Authenticator-App.')),
       tfaSetup({ post, toast: m => toast(m), instance: (backend.board && backend.board.con && backend.board.con.name) || '', onDone: async () => {
         const a = backend.account(); if (a) { a.pending = false; ls.set('cv.account', JSON.stringify(a)); }
         d.close(); notHereMsg = (await backend.accountSync()) || ''; lastJson = ''; clearCache(); await refresh();

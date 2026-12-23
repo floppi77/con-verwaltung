@@ -15,7 +15,7 @@
       --bg:#f4f1ea;--surface:#fffdf9;--surface-2:#efeadf;--border:#e2dacb;--border-strong:#b8aa8e;
       --text:#17231c;--muted:#5b6a60;--faint:#5b6a60;
       --brand:#1e6b3c;--brand-hover:#185832;--on-brand:#fff;--brand-soft:#e2efe5;--brand-ink:#1a5c34;--mark:var(--brand);
-      --gold:#825815;--gold-soft:#f7ead0;
+      --gold:#825815;--gold-soft:#f7ead0;--warn:#825815;--warn-soft:#f7ead0;
       --live:#b03a0a;--live-soft:#fde8dc;
       --danger:#b42318;--danger-soft:#fde7e4;--on-danger:#fff;
       --seat-empty:#d9d1c1;
@@ -30,7 +30,7 @@
       --bg:#0d1511;--surface:#141f19;--surface-2:#1b2821;--border:#26362d;--border-strong:#4a6858;
       --text:#e9efe9;--muted:#a3b2a8;--faint:#96a99f;
       --brand:#5bc488;--brand-hover:#72d29a;--on-brand:#06140c;--brand-soft:#1b3326;--brand-ink:#7fd6a3;
-      --gold:#e7bd6c;--gold-soft:#33291a;
+      --gold:#e7bd6c;--gold-soft:#33291a;--warn:#e7bd6c;--warn-soft:#33291a;
       --live:#ff9d6b;--live-soft:#3a2117;
       --danger:#ff8f84;--danger-soft:#3a1c1a;--on-danger:#2a0d0a;
       --seat-empty:#33463b;
@@ -41,7 +41,7 @@
       --bg:#0d1511;--surface:#141f19;--surface-2:#1b2821;--border:#26362d;--border-strong:#4a6858;
       --text:#e9efe9;--muted:#a3b2a8;--faint:#96a99f;
       --brand:#5bc488;--brand-hover:#72d29a;--on-brand:#06140c;--brand-soft:#1b3326;--brand-ink:#7fd6a3;
-      --gold:#e7bd6c;--gold-soft:#33291a;
+      --gold:#e7bd6c;--gold-soft:#33291a;--warn:#e7bd6c;--warn-soft:#33291a;
       --live:#ff9d6b;--live-soft:#3a2117;
       --danger:#ff8f84;--danger-soft:#3a1c1a;--on-danger:#2a0d0a;
       --seat-empty:#33463b;
@@ -357,7 +357,7 @@
     .switch input:checked::after{transform:translateX(18px)}
     .err{background:var(--danger-soft);color:var(--danger);border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600}
     .err:empty{display:none}
-    .warn{background:var(--gold-soft);color:var(--gold);border-radius:10px;padding:10px 12px;font-size:13.5px;font-weight:600;line-height:1.4;white-space:pre-line}
+    .warn{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13.5px;font-weight:600;line-height:1.4;white-space:pre-line}
     .menu{display:grid;gap:6px;padding-bottom:6px}
     .menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2);font-size:15.5px;font-weight:600;text-align:left}
     .menu button:hover{border-color:var(--border-strong)}
@@ -691,7 +691,7 @@
     .cal-opt .i{width:22px;height:22px;color:var(--brand-ink)}
     .cal-opt:hover{border-color:var(--border-strong)}
     .cal-opt.first{border-color:color-mix(in srgb,var(--mark) 55%,var(--border));background:var(--brand-soft)}
-    .calwarn{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--gold-soft);color:var(--gold);border-radius:var(--r-sm);padding:8px 11px;font-size:13px;font-weight:650}
+    .calwarn{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--warn-soft);color:var(--warn);border-radius:var(--r-sm);padding:8px 11px;font-size:13px;font-weight:650}
     .rulebox .t{display:inline-flex;align-items:center;gap:7px}
     .rulebox .i{width:16px;height:16px;flex:none}
     .rulebox.mine{background:var(--brand-soft);color:var(--brand-ink)}
@@ -1270,7 +1270,7 @@
 
 <dialog id="adminmodal" aria-labelledby="admin-h">
   <form id="adminform" novalidate>
-    <div class="dlg-h"><div style="flex:1"><h2 id="admin-h">Admin-Anmeldung</h2><p class="sub">Mit deinem Admin-Zugang dieser Con-Verwaltung</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-h"><div style="flex:1"><h2 id="admin-h">Admin-Anmeldung</h2><p class="sub">Mit deinem Admin-Zugang dieser Seite</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="dlg-b">
       <div class="err" id="admin-error" translate="no" role="alert"></div>
       <div class="f"><label for="admin-user">Benutzername</label><input type="text" id="admin-user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:10px 12px;font-size:16px"></div>

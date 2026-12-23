@@ -1,16 +1,18 @@
 # Neue Version übernehmen (für Betreiber)
 
-Deine Con-Verwaltung ist eine **eigene Kopie** des Projekts in deinem GitHub-Konto (angelegt vom Deploy-Knopf). Neue Versionen holst du mit einem Klick – deine Daten, Einstellungen und eigenen Bilder bleiben.
+MeepleHost hieß bis Version 0.87 „Con-Verwaltung“. Das GitHub-Projekt und die Adressen heißen weiter so.
+
+Deine MeepleHost-Seite ist eine **eigene Kopie** des Projekts in deinem GitHub-Konto (angelegt vom Deploy-Knopf). Neue Versionen holst du mit einem Klick – deine Daten, Einstellungen und eigenen Bilder bleiben.
 
 ## So geht’s
 
-1. Als Admin zeigt dir die Startseite deiner Con-Verwaltung ganz oben, direkt unter der Kopfzeile, **„Neue Version … verfügbar“**. Was neu ist, steht in [CHANGELOG.md](../CHANGELOG.md).
+1. Als Admin zeigt dir die Startseite von MeepleHost ganz oben, direkt unter der Kopfzeile, **„Neue Version … verfügbar“**. Was neu ist, steht in [CHANGELOG.md](../CHANGELOG.md).
 2. Beim ersten Mal dort die Adresse deines GitHub-Projekts eintragen (z. B. `https://github.com/<dein-name>/con-verwaltung`) – danach führt der Knopf **„Update holen (GitHub)“** direkt an die richtige Stelle. (Ohne den Knopf: auf GitHub dein Projekt › oben **Actions** › links **„Update holen“**.)
 3. Rechts **„Run workflow“** › grüner Knopf **„Run workflow“**.
 4. Nach etwa einer Minute ist der Lauf grün. Cloudflare veröffentlicht danach **von selbst** neu (meist 1–3 Minuten), inklusive nötiger Datenbank-Erweiterungen.
 5. Startseite neu laden: unten steht die neue Versionsnummer.
 
-**Vorher sichern:** Lade unter **Einstellungen › System › Datensicherung** mit **„Jetzt sichern“** und **„Herunterladen“** eine Sicherung herunter. Die Datei enthält persönliche Daten, bewahre sie sicher auf. Geht beim Update etwas schief, spielst du sie dort wieder zurück. (Die Datensicherung gibt es ab Version 0.87.0.)
+**Vorher sichern:** Im Hinweis auf die neue Version steht zuerst **„Sichern und herunterladen“** (ab Version 0.88.0; in 0.87 unter **Einstellungen › System › Datensicherung**). Die Datei enthält persönliche Daten, bewahre sie sicher auf. Geht beim Update etwas schief, spielst du sie unter **Datensicherung** wieder zurück. Herunterladen kann nur der Haupt-Admin; andere Admins legen die Sicherung in der App an.
 
 **Am besten nicht während einer Con** aktualisieren – sondern davor oder danach.
 

@@ -1,4 +1,4 @@
-// Service Worker der Con-Verwaltung: hält die Pinnwand-Hülle für unterwegs ohne Netz bereit und zeigt Push-Benachrichtigungen („Du bist nachgerückt“, „Mitteilung der Orga“) und öffnet beim Antippen die passende Stelle.
+// Service Worker von MeepleHost: hält die Pinnwand-Hülle für unterwegs ohne Netz bereit und zeigt Push-Benachrichtigungen („Du bist nachgerückt“, „Mitteilung der Orga“) und öffnet beim Antippen die passende Stelle.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('cv-') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim())));

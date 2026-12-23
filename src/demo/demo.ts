@@ -28,7 +28,7 @@ export const DEMO_API_ALLOWED = new Set([
   'GET /api/status', 'GET /api/rechnung-pruefen', 'GET /api/theme.css', 'GET /api/admin/github', 'GET /api/admin/impressum', 'POST /api/kontakt', 'POST /api/admin/login', 'GET /api/admin/2fa', 'GET /api/admin/admins',
   'POST /api/admin/invite/check', 'POST /api/admin/logout', 'GET /api/konto', 'POST /api/konto/passwort', 'POST /api/konto/benutzername', 'POST /api/konto/abmelden', 'POST /api/konto/auskunft',
   'POST /api/konto/loeschen', 'POST /api/konto/2fa/start', 'POST /api/konto/2fa/enable', 'POST /api/konto/2fa/disable', 'GET /api/admin/konten', 'GET /api/push/key',
-  'GET /api/admin/mail', 'POST /api/admin/mail/test', 'GET /api/admin/me', 'GET /api/cons', 'POST /api/cons', 'GET /api/admin/protokoll',
+  'GET /api/admin/mail', 'POST /api/admin/mail/test', 'POST /api/admin/mail/schluessel', 'POST /api/admin/mail/pruefen', 'GET /api/admin/me', 'GET /api/cons', 'POST /api/cons', 'GET /api/admin/protokoll',
   // Einrichten geht nur einmal und nur mit dem Einrichtungscode; Einladung annehmen nur mit einem Link vom echten Admin
   // Notfall-Zugang „Passwort vergessen“ braucht den Einrichtungscode – der echte Admin muss auch in der Demo wieder hineinkommen
   'POST /api/setup', 'POST /api/admin/invite/accept', 'POST /api/admin/reset',

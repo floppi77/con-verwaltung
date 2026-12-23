@@ -1,7 +1,6 @@
 // Verwaltungsseite einer Con (/c/<kürzel>/verwaltung) – Phase 9a: Anmeldung, Texte, Übernachtung & Zimmer, Verpflegung & Preise.
 // Anmeldung über die Pinnwand: Admin-Anmeldung oder Orga-Link (gleiche Sitzung, gleicher Browser-Speicher).
 // Phase 9e: die Pinnwand-Einstellungen stehen hier mit (verwaltung-pinnwand.js).
-import { viewToggle, visible } from './ansicht.js';
 import { pinSections } from './verwaltung-pinnwand.js';
 import { guvDruck, nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
@@ -258,7 +257,7 @@ function firstSentence(t) {
 const moreBtn = (open, onclick) => el('button', { type: 'button', class: 'more-btn', 'aria-expanded': String(open),
   onclick: e => { e.preventDefault(); e.stopPropagation(); onclick(); } }, open ? T('weniger') : T('mehr'));
 function help(t) {
-  const de = String(t ?? ''), s = window.CV ? CV.t(de) : de; // erst übersetzen, dann kürzen (sonst passt der gekürzte Satz zu keinem Eintrag)
+  const de = String(t ?? ''), s = window.CV ? window.CV.t(de) : de; // erst übersetzen, dann kürzen (sonst passt der gekürzte Satz zu keinem Eintrag)
   const cut = s.length > 200 && !KEEP_FULL.test(de) ? firstSentence(s) : -1;
   if (cut < 0 || s.length - cut < 60) return el('p', { class: 'help', text: s });
   const key = de.slice(0, 60), p = el('p', { class: 'help' });
@@ -356,7 +355,7 @@ function money(get, set, label, o = {}) {
 /** Nach einer Änderung: Speichern-Leiste; bei Auswahlfeldern auch neu zeichnen (abhängige Felder). */
 function changed(rerender = true) { saveErr = ''; syncSave(); if (rerender) render(); }
 
-/* Admin-Zugang, Admins und Teilnehmer-Konten gelten für alle Cons: Sie stehen jetzt in den Einstellungen der Con-Verwaltung (Startseite). */
+/* Admin-Zugang, Admins und Teilnehmer-Konten gelten für alle Cons: Sie stehen jetzt in den Einstellungen von MeepleHost (Startseite). */
 const MOVED = { adminpw: 'zugang', admins: 'admins', konten: 'konten' };
 const movedTo = h => MOVED[h] ? '/#/einstellungen/' + MOVED[h] : null;
 if (movedTo(location.hash.slice(1))) location.replace(movedTo(location.hash.slice(1)));
@@ -561,9 +560,8 @@ function renderNav() {
   const focusJump = document.activeElement && document.activeElement.id === 'vw-jump';
   // Fokus im Menü überlebt das Neuzeichnen (Tastatur, Vorleser)
   const had = nav.contains(document.activeElement) ? ['aria-controls', 'href'].map(a => [a, document.activeElement.getAttribute(a)]).find(([, v]) => v) : null;
-  const groups = navOrder(); let hidden = 0;
-  nav.replaceChildren(jumpBox(groups) || '', ...groups.map(([g, title, ic, full]) => {
-    const list = visible(full, cur); hidden += full.length - list.length;
+  const groups = navOrder();
+  nav.replaceChildren(jumpBox(groups) || '', ...groups.map(([g, title, ic, list]) => {
     // Überblick: ein Bereich, ohne Aufklappen
     if (g === 'start') return el('div', { class: 'vw-group open vw-solo' + (g === curGroup ? ' here' : '') }, el('div', { class: 'vw-gitems' }, ...list.map(link)));
     const open = openGroup === g, id = 'nav-' + g;
@@ -574,7 +572,6 @@ function renderNav() {
         el('span', { class: 'ic' }, ico(ic)), el('b', { class: 'vw-gtitle', text: title }), el('span', { class: 'vw-gchev', 'aria-hidden': 'true', text: '›' })),
       el('div', { class: 'vw-gitems', id, hidden: !open }, ...list.map(link), ...(extra[g] || [])));
   }));
-  const more = viewToggle(el, ico, hidden, renderNav); if (more) nav.append(more);
   if (had) [...nav.querySelectorAll('[' + had[0] + ']')].find(x => x.getAttribute(had[0]) === had[1])?.focus({ preventScroll: true }); // i18n-ok: CSS
   if (focusJump && $('vw-jump')) { const i = $('vw-jump'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
@@ -1452,7 +1449,7 @@ async function dataReport(r, to) {
     try { await navigator.clipboard.writeText(x.subject + '\n\n' + x.text); toast(T('Text kopiert.')); } catch { toast(T('Kopieren ging nicht – bitte im Text markieren.'), 5000); }
   } }, T('Text kopieren'));
   const d = popup(T('Datenauskunft (Art. 15 DSGVO)'),
-    help(T('Alles, was die Con-Verwaltung zu dieser Person gespeichert hat – aus allen Cons. Bitte vor dem Verschicken lesen: Auch die Notiz der Orga und Gesundheitsangaben (Allergien) stehen drin. Nachrichten anderer Personen nicht, Passwörter und PINs nur als „gesetzt“.')),
+    help(T('Alles, was MeepleHost zu dieser Person gespeichert hat – aus allen Cons. Bitte vor dem Verschicken lesen: Auch die Notiz der Orga und Gesundheitsangaben (Allergien) stehen drin. Nachrichten anderer Personen nicht, Passwörter und PINs nur als „gesetzt“.')),
     who ? field(T('An'), who, T('Die Anmelde-Adresse bekommt die ganze Anmeldung, eine Begleitperson mit eigener Adresse nur ihre eigenen Angaben.')) : el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('An: ') }), x.to),
     el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('Betreff: ') }), x.subject),
     el('pre', { class: 'mail-preview', style: 'max-height:50vh;overflow:auto', text: x.text }),
@@ -1919,7 +1916,7 @@ function secInvites() {
   const openOf = () => invScope === 'all' ? (inv.all ? inv.all.open : 0) : (inv.sources.find(x => x.slug === fromSlug()) || { open: 0 }).open;
   const src = invScope === 'all' ? { name: T('allen früheren Cons') } : inv.sources.find(x => x.slug === fromSlug()), n = src ? openOf() : 0;
   const warn = [];
-  if (!inv.mailReady) warn.push(T('Der E-Mail-Versand ist noch nicht eingerichtet: Startseite der Con-Verwaltung (als Admin) › „E-Mail-Versand einrichten“ (/#/e-mail-versand).'));
+  if (!inv.mailReady) warn.push(T('Der E-Mail-Versand ist noch nicht eingerichtet: Startseite von MeepleHost (als Admin) › „E-Mail-Versand einrichten“ (/#/e-mail-versand).'));
   if (inv.regState !== 'open') warn.push({ disabled: T('Die Anmeldung ist noch ausgeschaltet – der Link in der Einladung zeigt dann nur einen Hinweis. Erst unter Anmeldung einrichten › Anmeldung „Anmeldung ist offen“ einschalten.'),
     before: T('Die Anmeldung öffnet erst später (Anmeldung einrichten › Anmeldung › „Offen ab“) – bis dahin zeigt der Link in der Einladung nur einen Hinweis.'),
     closed: T('Die Anmeldung ist schon geschlossen (Anmeldeschluss vorbei) – der Link in der Einladung zeigt dann nur einen Hinweis.') }[inv.regState] || T('Die Anmeldung ist gerade nicht offen.'));

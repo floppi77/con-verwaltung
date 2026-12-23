@@ -210,7 +210,7 @@ const TX_DE: Tx = {
   sep: ';', dec: ',', locale: 'de-DE', date: dateDE,
   sample: 'MUSTER', sampleBanner: 'MUSTER – Demodaten (erfunden), nicht für das Finanzamt bestimmt', sampleCsv: 'MUSTER – Demodaten, nicht für das Finanzamt',
   sampleReadme: 'MUSTER – Das sind Demodaten aus der Demo-Con (alles erfunden). Sie zeigen nur, wie die Zusammenstellung fürs Finanzamt aussieht, und sind nicht dafür bestimmt.', readmeName: 'LIESMICH-MUSTER.txt',
-  title: 'Finanzübersicht', footer: 'Con-Verwaltung · Erfasste Beträge der Con · Keine Buchführung, Steuererklärung oder Gewinnermittlung.', page: 'Seite', created: 'Erstellt am',
+  title: 'Finanzübersicht', footer: 'MeepleHost · Erfasste Beträge der Con · Keine Buchführung, Steuererklärung oder Gewinnermittlung.', page: 'Seite', created: 'Erstellt am',
   deleted: ' · die Con selbst ist gelöscht, es gibt nur die aufbewahrten Unterlagen', none: 'keine', taxRef: 'Steuernummer', vatRef: 'USt-IdNr.', open: 'Noch offen',
   secPay: 'Zahlungseingänge', secOpen: 'Noch offen', secInv: 'Rechnungen', secPayTable: 'Zahlungen', secInvTable: 'Rechnungen',
   paidRegs: 'Bezahlte Anmeldungen', received: 'Eingegangene Zahlungen', refunds: 'Rückzahlungen', balance: 'Saldo (Einnahmen nach Rückzahlungen)', openRegs: 'Anmeldungen mit zugesagtem Platz, noch nicht bezahlt', openAmount: 'Offene Forderungen',
@@ -226,7 +226,7 @@ const TX_EN: Tx = {
   sep: ',', dec: '.', locale: 'en-GB', date: dateGB,
   sample: 'SAMPLE', sampleBanner: 'SAMPLE – demo data (made up), not meant for tax purposes', sampleCsv: 'SAMPLE – demo data, not for tax purposes',
   sampleReadme: 'SAMPLE – This is demo data from the demo con (all made up). It only shows what the summary for the tax authorities looks like and is not meant for that purpose.', readmeName: 'README-SAMPLE.txt',
-  title: 'Financial summary', footer: 'Con-Verwaltung · Recorded amounts only · Not a set of accounts, tax return or statement of profit.', page: 'Page', created: 'Created on',
+  title: 'Financial summary', footer: 'MeepleHost · Recorded amounts only · Not a set of accounts, tax return or statement of profit.', page: 'Page', created: 'Created on',
   deleted: ' · the con itself is deleted, only the retained records remain', none: 'none', taxRef: 'Tax reference', vatRef: 'VAT reg. no.', open: 'Still open',
   secPay: 'Payments received', secOpen: 'Still open', secInv: 'Invoices', secPayTable: 'Payments', secInvTable: 'Invoices',
   paidRegs: 'Paid registrations', received: 'Payments received', refunds: 'Refunds', balance: 'Balance (income after refunds)', openRegs: 'Registrations with a confirmed place, not yet paid', openAmount: 'Outstanding amounts',
@@ -308,7 +308,7 @@ async function eventsCsv(env: Env,r: Report) {
 /* ---------- Übersicht als PDF ---------- */
 export function summaryPdf(r: Report): Uint8Array {
   const x = TX[r.variant], eur = (c: number) => new Intl.NumberFormat(x.locale, { style: 'currency', currency: r.currency ?? 'EUR' }).format(c / 100);
-  const pdf = new Pdf(A4, { title: x.title + ' – ' + r.con.name, author: r.issuer.name || 'Con-Verwaltung' });
+  const pdf = new Pdf(A4, { title: x.title + ' – ' + r.con.name, author: r.issuer.name || 'MeepleHost' });
   const M = 50, R = A4.w - M, H = A4.h;
   const mark = (pg: Page) => { if (r.con.sample) { pg.text(A4.w / 2, A4.h / 2 + 40, x.sample, { size: 120, bold: true, align: 'center', gray: 0.92 }); pg.text(A4.w / 2, 28, x.sampleBanner, { size: 9, bold: true, align: 'center', gray: 0.3 }); } return pg; };
   let p: Page = mark(pdf.addPage()), y = 60, pageNo = 1;

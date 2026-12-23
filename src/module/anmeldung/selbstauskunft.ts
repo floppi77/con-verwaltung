@@ -4,9 +4,9 @@ import type { ConRow } from '../../con';
 import { EMAIL_RE, contactAddress } from '../../kontakt';
 import { isDemo, mailMsg } from '../../demo/demo-basis';
 import { type Lang, defaultLang, keep, langOf } from '../../i18n/i18n';
-import { mailBudget, mailCfg, sendMail } from '../../mail';
+import { SendError, mailBudget, mailCfg, mailDown, sendMail } from '../../mail';
 import { taskFailed } from '../../stoerungen';
-import { requireAccount } from '../konten/accounts';
+import { publicOrigin, requireAccount } from '../konten/accounts';
 import { compose, shown, type Who } from './auskunft';
 import { regOf } from './signup';
 
@@ -16,12 +16,13 @@ import { regOf } from './signup';
  *  - Der Text wird nie an den Browser geschickt, sondern nur an die hinterlegte Adresse gemailt.
  *  - Drin ist nur, was zu Name UND Adresse dieser Person gehört (auskunft.ts, pick).
  *  - Einstellung der Instanz: sofort automatisch, oder ein Admin bekommt eine Nachricht, sieht die Auskunft an und verschickt sie.
+ *  - Automatisch, aber der Mailversand ist gestört: bleibt offen (how = 'auto') und geht im Zeitplan von selbst raus (processReports).
  * Gespeichert wird je Anfrage nur eine Kennung; Name und Adresse werden beim Ansehen und Verschicken frisch gelesen.
  */
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
-const DAY = 864e5, KEEP = 90 * DAY;
+const DAY = 864e5, KEEP = 90 * DAY, TRIES = 4;
 interface Settings { mode: 'auto' | 'ask'; notify: string }
-interface Row { ref: string; con_id: string; asked_ms: number; done_ms: number | null; how: string }
+interface Row { ref: string; con_id: string; asked_ms: number; done_ms: number | null; how: string; tries: number; lang: string }
 interface Subject { to: string; who: Who; companions: boolean }
 
 async function settings(env: Env): Promise<Settings> {
@@ -48,7 +49,7 @@ async function ask(req: Request, env: Env, con: ConRow, ref: string) {
   if (!s) return fail(409, 'Zu dir ist keine E-Mail-Adresse hinterlegt. Bitte wende dich an die Orga.');
   // Je Person höchstens eine Anfrage am Tag. Eine Anweisung, damit zwei gleichzeitige Klicks nicht zwei Mails auslösen
   const [put] = await env.DB.batch([
-    env.DB.prepare(`INSERT INTO data_requests (ref, con_id, asked_ms) VALUES (?1, ?2, ?3) ON CONFLICT(ref) DO UPDATE SET con_id = excluded.con_id, asked_ms = excluded.asked_ms, done_ms = NULL, how = ''
+    env.DB.prepare(`INSERT INTO data_requests (ref, con_id, asked_ms) VALUES (?1, ?2, ?3) ON CONFLICT(ref) DO UPDATE SET con_id = excluded.con_id, asked_ms = excluded.asked_ms, done_ms = NULL, how = '', tries = 0
       WHERE (data_requests.done_ms IS NOT NULL AND data_requests.asked_ms < ?3 - ${DAY}) OR (data_requests.done_ms IS NULL AND ?4 AND data_requests.asked_ms < ?3 - 600000)`).bind(ref, con.id, now, cfg.mode === 'auto' ? 1 : 0),
     env.DB.prepare('DELETE FROM data_requests WHERE done_ms < ?').bind(now - KEEP),
   ]);
@@ -57,19 +58,50 @@ async function ask(req: Request, env: Env, con: ConRow, ref: string) {
     return json({ ok: true, sent: false, message: mailMsg(env, old?.done_ms ? 'Deine Auskunft wurde in den letzten 24 Stunden schon bearbeitet. Schau bitte auch im Spam-Ordner nach. Morgen kannst du sie noch einmal anfordern.' : 'Deine Anfrage liegt der Orga schon vor. Du bekommst die Auskunft per Mail.') });
   }
   const mail = !!(await mailCfg(env));
-  if (cfg.mode === 'auto' && mail && (await mailBudget(env)) > 0) {
-    try {
-      const L = await langOf(req, env), r = await report(env, con, origin, s, L);
-      await sendMail(env, s.to, r.subject, r.text, L);
-      await env.DB.prepare("UPDATE data_requests SET done_ms = ?, how = 'auto' WHERE ref = ?").bind(Date.now(), ref).run();
-      return json({ ok: true, sent: true, message: mailMsg(env, 'Deine Datenauskunft ist unterwegs an ' + s.to + '.') });
-    } catch (e) { await taskFailed(env, 'Datenauskunft', e); } // bleibt offen: Ein Admin sieht sie im Überblick
-  } else if (cfg.mode === 'ask' && mail) {
+  if (cfg.mode === 'auto') {
+    const L = await langOf(req, env);
+    await env.DB.prepare("UPDATE data_requests SET how = 'auto', lang = ? WHERE ref = ?").bind(L, ref).run();
+    if (mail && (await mailBudget(env)) > 0 && (await sendAuto(env, con, origin, ref, s, L)) === 'sent') return json({ ok: true, sent: true, message: mailMsg(env, 'Deine Datenauskunft ist unterwegs an ' + s.to + '.') });
+    return json({ ok: true, sent: false, message: mailMsg(env, 'Der Mailversand geht gerade nicht. Deine Auskunft kommt von selbst an ' + s.to + ', sobald er wieder läuft.') });
+  }
+  if (cfg.mode === 'ask' && mail) {
     const to = cfg.notify || await contactAddress(env);
     if (to && (await mailBudget(env)) > 0) await tellAdmin(env, to, origin, s, await defaultLang(env)).catch(e => taskFailed(env, 'Datenauskunft', e));
   }
   return json({ ok: true, sent: false, message: mailMsg(env, 'Deine Anfrage ist bei der Orga. Du bekommst die Auskunft per Mail an ' + s.to + '.') });
 }
+/** Automatisch verschicken. down: Mailversand gestört, zählt nicht als Versuch; failed: Diese Mail ging nicht (z. B. Adresse falsch). */
+async function sendAuto(env: Env, con: ConRow, origin: string, ref: string, s: Subject, L: Lang): Promise<'sent' | 'down' | 'failed'> {
+  try {
+    const r = await report(env, con, origin, s, L);
+    await sendMail(env, s.to, r.subject, r.text, L);
+    await env.DB.prepare("UPDATE data_requests SET done_ms = ?, how = 'auto' WHERE ref = ?").bind(Date.now(), ref).run();
+    return 'sent';
+  } catch (e) {
+    if (mailDown(e)) return 'down'; // steht schon als Störung „E-Mail-Versand“ da
+    if (!(e instanceof SendError)) await taskFailed(env, 'Datenauskunft', e);
+    await env.DB.prepare('UPDATE data_requests SET tries = tries + 1 WHERE ref = ?').bind(ref).run();
+    return 'failed';
+  }
+}
+/** Zeitplan: Auskünfte nachholen, die wegen eines gestörten Mailversands liegen blieben (wenige je Lauf). */
+export async function processReports(env: Env) {
+  const res = { sent: 0, failed: 0 };
+  const rows = (await env.DB.prepare(`SELECT * FROM data_requests WHERE done_ms IS NULL AND how = 'auto' AND tries < ${TRIES} ORDER BY asked_ms LIMIT 3`).all<Row>()).results;
+  if (!rows.length || (await settings(env)).mode !== 'auto' || !(await mailCfg(env))) return res;
+  const origin = await publicOrigin(env);
+  for (const r of rows) {
+    const s = await subjectOf(env, r.ref), con = await conOf(env, r);
+    if (!s || !con) continue;
+    if ((await mailBudget(env)) <= 0) break;
+    const x = await sendAuto(env, con, origin, r.ref, s, r.lang === 'en' ? 'en' : r.lang === 'de' ? 'de' : await defaultLang(env));
+    if (x === 'down') break;
+    res[x]++;
+  }
+  return res;
+}
+/** Datenschutzhinweis der Con, aus der die Anfrage kam; gibt es sie nicht mehr, der neuesten. */
+const conOf = (env: Env, r: Row) => env.DB.prepare('SELECT * FROM cons ORDER BY id = ? DESC, first_day DESC LIMIT 1').bind(r.con_id).first<ConRow>();
 const tellAdmin = (env: Env, to: string, origin: string, s: Subject, lang: Lang) => sendMail(env, to, 'Datenauskunft angefordert', [
   'Hallo,', '',
   keep(s.who.first + ' ' + s.who.last) + ' möchte wissen, welche Daten gespeichert sind (Art. 15 DSGVO).', '',
@@ -91,12 +123,15 @@ export async function askFromAccount(req: Request, env: Env) {
 const openRows = async (env: Env) => (await env.DB.prepare(`SELECT * FROM data_requests d WHERE done_ms IS NULL AND (
     EXISTS (SELECT 1 FROM accounts WHERE 'acct:' || id = d.ref) OR EXISTS (SELECT 1 FROM registrations WHERE 'reg:' || id = d.ref AND status != 'purged')) ORDER BY asked_ms LIMIT 50`).all<Row>()).results;
 /** Offene Anfragen für „Zu erledigen“ im Überblick. */
-export const openReports = async (env: Env) => (await openRows(env)).length;
+export async function openReports(env: Env) {
+  const rows = await openRows(env), wait = rows.filter(r => r.how === 'auto' && r.tries < TRIES).length;
+  return { wait, open: rows.length - wait }; // wait: gehen von selbst raus, sobald der Mailversand wieder läuft
+}
 
 export async function reportList(env: Env) {
   await env.DB.prepare('DELETE FROM data_requests WHERE done_ms < ?').bind(Date.now() - KEEP).run();
   const open = [];
-  for (const r of (await openRows(env)).slice(0, 20)) { const s = await subjectOf(env, r.ref); if (s) open.push({ ref: r.ref, name: s.who.first + ' ' + s.who.last, to: s.to, askedMs: r.asked_ms }); }
+  for (const r of (await openRows(env)).slice(0, 20)) { const s = await subjectOf(env, r.ref); if (s) open.push({ ref: r.ref, name: s.who.first + ' ' + s.who.last, to: s.to, askedMs: r.asked_ms, auto: r.how === 'auto', given: r.tries >= TRIES }); }
   const done = (await env.DB.prepare('SELECT how, COUNT(*) AS n FROM data_requests WHERE done_ms IS NOT NULL GROUP BY how').all<{ how: string; n: number }>()).results;
   return json({ ...(await settings(env)), contact: isDemo(env) ? '' : await contactAddress(env), mailReady: !!(await mailCfg(env)), open, done: Object.fromEntries(done.map(d => [d.how, d.n])) });
 }
@@ -111,8 +146,7 @@ async function openOne(req: Request, env: Env) {
   const ref = String((await readBody(req)).ref ?? ''), r = await env.DB.prepare('SELECT * FROM data_requests WHERE ref = ? AND done_ms IS NULL').bind(ref).first<Row>();
   const s = r && await subjectOf(env, ref);
   if (!r || !s) return fail(404, 'Diese Anfrage ist schon erledigt oder die Daten gibt es nicht mehr.');
-  // Datenschutzhinweis der Con, aus der die Anfrage kam; gibt es sie nicht mehr, der neuesten
-  const con = await env.DB.prepare('SELECT * FROM cons ORDER BY id = ? DESC, first_day DESC LIMIT 1').bind(r.con_id).first<ConRow>();
+  const con = await conOf(env, r);
   if (!con) return fail(404, 'Dafür braucht es mindestens eine Con.');
   return { r, s, con };
 }

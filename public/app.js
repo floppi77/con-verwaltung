@@ -1,7 +1,6 @@
-// Con-Verwaltung – Oberfläche (Phase 1: Einrichtung, Admin-Anmeldung, Cons anlegen und auflisten)
+// MeepleHost – Oberfläche (Phase 1: Einrichtung, Admin-Anmeldung, Cons anlegen und auflisten)
 const $ = id => document.getElementById(id);
-import { viewToggle, visible } from './ansicht.js';
-import { backupSection, incidentSection, reportSection } from './system.js';
+import { backupBeforeUpdate, backupSection, incidentSection, reportSection } from './system.js';
 import { tfaSetup } from './zwei-faktor.js';
 import { loadChecks, showChecks } from './pruefung.js';
 import { instanceSections } from './verwaltung-instanz.js';
@@ -122,7 +121,7 @@ function renderSetup(main) {
   const pw2 = el('input', { type: 'password', id: 's-pw2', autocomplete: 'new-password', required: true });
   const s1 = el('div', { class: 'f' },
     el('div', { class: 'f' }, el('label', { for: 's-code', text: 'Einrichtungscode' }), code, el('p', { class: 'help', text: 'Den Code hast du beim Veröffentlichen festgelegt (Secret „SETUP_CODE“).' })),
-    el('div', { class: 'f' }, el('label', { for: 's-inst', text: 'Name eurer Con-Verwaltung' }), inst, el('p', { class: 'help', text: 'Steht oben auf der Startseite, über allen Cons.' })));
+    el('div', { class: 'f' }, el('label', { for: 's-inst', text: 'Name eurer Seite' }), inst, el('p', { class: 'help', text: 'Steht oben auf der Startseite, über allen Cons.' })));
   const s2 = el('div', { class: 'f' },
     el('div', { class: 'f' }, el('label', { for: 's-user', text: 'Dein Benutzername' }), user, el('p', { class: 'help', text: 'Du bist der Haupt-Admin: Du kannst später weitere Admins einladen. 3–32 Zeichen, ohne Leerzeichen.' })),
     el('div', { class: 'f' }, el('label', { for: 's-pw', text: 'Admin-Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen. Damit legst du später Cons an. Gut aufbewahren. Vergessen? Dann setzt du es mit dem Einrichtungscode neu – den also auch aufheben.' })),
@@ -306,8 +305,8 @@ function updateCard(quiet, full) {
     const body = el('div', { style: 'display:grid;gap:10px' });
     const change = () => el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'ändern', style: 'min-height:0;padding:2px 8px', onclick: () => { repo = ''; box.hidden = false; draw(); } });
     const draw = () => {
-      if (own && full) {
-        body.replaceChildren(el('div', null, el('b', { text: 'Du veröffentlichst neue Versionen selbst' }), ' (z. B. vom PC aus). Solange es keine neue Version gibt, zeigt die Startseite dazu nichts an.'),
+      if (own) {
+        body.replaceChildren(el('div', null, el('b', { text: 'Du veröffentlichst neue Versionen selbst' }), isNew ? ' (z. B. vom PC aus).' : ' (z. B. vom PC aus). Solange es keine neue Version gibt, zeigt die Startseite dazu nichts an.'),
           el('div', null, el('button', { class: 'btn btn-soft btn-sm', type: 'button', text: '„Update holen“ über GitHub nutzen', onclick: () => { own = false; draw(); body.querySelector('input').focus(); } })));
         return;
       }
@@ -359,7 +358,8 @@ function updateCard(quiet, full) {
       }).catch(() => {});
     };
     draw();
-    box.replaceChildren(head, body, el('div', { class: 'help', style: 'margin:0' }, a('https://github.com/' + UPSTREAM + '/blob/main/docs/Update.md', 'Ausführliche Anleitung')));
+    const step2 = isNew ? el('b', { text: '2. Neue Version holen' }) : null;
+    box.replaceChildren(...[head, isNew ? backupBeforeUpdate(el, rootApi) : null, step2, body].filter(Boolean), el('div', { class: 'help', style: 'margin:0' }, a('https://github.com/' + UPSTREAM + '/blob/main/docs/Update.md', 'Ausführliche Anleitung')));
   }).catch(e => { if (full) box.replaceChildren(el('div', { class: 'err', role: 'alert', text: e.message })); });
   return box;
 }
@@ -387,7 +387,7 @@ function mailHint() {
   return box;
 }
 
-/* ---------- Einstellungen der Con-Verwaltung (gilt für alle Cons) ---------- */
+/* ---------- Einstellungen von MeepleHost (gilt für alle Cons) ---------- */
 const help = t => el('p', { class: 'help', text: t });
 function field(label, input, hint) {
   const target = input.matches('input,textarea,select') ? input : input.querySelector('input,textarea,select') || input;
@@ -409,7 +409,7 @@ function viewOnly(card) {
   if (!demoAdmin) return card;
   card.querySelectorAll('input,select,button').forEach(n => { n.disabled = true; });
   card.querySelectorAll('textarea').forEach(n => { n.readOnly = true; });
-  card.classList.add('view-only'); card.append(el('p', { class: 'note', text: 'In der Demo nur zum Ansehen. In deiner eigenen Con-Verwaltung kannst du das ändern.' }));
+  card.classList.add('view-only'); card.append(el('p', { class: 'note', text: 'In der Demo nur zum Ansehen. Auf deiner eigenen MeepleHost-Seite kannst du das ändern.' }));
   return card;
 }
 function settingsSections() {
@@ -417,7 +417,7 @@ function settingsSections() {
   const kit = { el, rootApi, toast, help, field, render: rerenderSettings, token: () => adminToken, isOwner: () => !!(status && status.owner), instanceName: () => (status && status.instanceName) || '', theme: () => (status && status.theme) || '' };
   const proto = protokollSection({ ...kit, SLUG: '' });
   const byId = Object.fromEntries([
-    { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Währung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, viewOnly(nameCard()), viewOnly(currencyCard()), themeCard()) },
+    { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Seite, Währung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, viewOnly(nameCard()), viewOnly(currencyCard()), themeCard()) },
     { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache und Zeitformat für alle', render: () => el('div', { style: 'display:grid;gap:16px' }, viewOnly(langCard()), viewOnly(timeCard())) },
     { id: 'impressum', ic: '⚖️', title: 'Impressum', sub: 'Pflichtangaben für Startseite, Pinnwand und Anmeldung', render: () => viewOnly(impressumCard()) },
     ...instanceSections(kit),
@@ -438,12 +438,11 @@ function settingsNav(nav, list, cur) {
   const link = x => el('a', { href: '#/einstellungen/' + x.id, 'aria-current': x === cur ? 'page' : null }, el('span', { class: 'ic' }, ico(x.ic)), el('span', { text: x.title }), chev());
   // Fokus im Menü überlebt das Neuzeichnen (Tastatur, Vorleser)
   const act = document.activeElement, had = act && act.closest && act.closest('.set-side') ? act.getAttribute('aria-controls') || act.getAttribute('href') : '';
-  let hidden = 0;
   nav.replaceChildren(...[
     demoAdmin ? null : el('a', { class: 'set-wiz', href: '#/einrichtung', onclick: () => startWizard() }, el('span', { class: 'ic' }, ico('🧭')),
       el('span', { class: 'set-wiz-t' }, el('b', { text: 'Einrichtungsassistent' }), el('small', { text: 'Schritt für Schritt durch die Grundeinstellungen' })), chev()),
     ...SETTINGS_GROUPS.map(([title, , ic], i) => {
-      const every = list.filter(x => x.area === title), items = visible(every, cur); hidden += every.length - items.length;
+      const items = list.filter(x => x.area === title);
       const open = setGroup === title, here = !!cur && cur.area === title, id = 'set-nav-' + i;
       return items.length ? el('div', { class: 'vw-group' + (open ? ' open' : '') + (here ? ' here' : '') },
         el('button', { type: 'button', class: 'vw-ghead', 'aria-expanded': String(open), 'aria-controls': id,
@@ -452,7 +451,6 @@ function settingsNav(nav, list, cur) {
           el('span', { class: 'ic' }, ico(ic)), el('b', { class: 'vw-gtitle', text: title }), el('span', { class: 'vw-gchev', 'aria-hidden': 'true', text: '›' })),
         el('div', { class: 'vw-gitems', id, hidden: !open }, items.map(link))) : null;
     })].filter(Boolean));
-  const more = viewToggle(el, ico, hidden, () => settingsNav(nav, list, cur)); if (more) nav.append(more);
   if (had) requestAnimationFrame(() => [...nav.querySelectorAll('[href],[aria-controls]')].find(x => (x.getAttribute('aria-controls') || x.getAttribute('href')) === had)?.focus({ preventScroll: true }));
 }
 /** Einstellungen: Bereiche links in Gruppen, Inhalt rechts – wie in der Verwaltung einer Con. Am Handy erst die Liste, dann der Bereich. */
@@ -465,9 +463,9 @@ function renderSettings(main, id) {
   if (cur.id !== lastSettingsId && cur.refresh) cur.refresh(); // beim Wechsel in einen Bereich neu laden (Protokoll), nicht bei jedem Neuzeichnen
   lastSettingsId = onList ? '' : cur.id;
   const nav = el('nav', { class: 'vw-nav set-side', 'aria-label': 'Einstellungen' }); settingsNav(nav, list, onList ? null : cur);
-  document.title = 'Einstellungen · ' + ((status && status.instanceName) || 'Con-Verwaltung');
+  document.title = 'Einstellungen · ' + ((status && status.instanceName) || 'MeepleHost');
   main.replaceChildren(
-    el('div', { class: 'set-head' }, el('h2', { text: 'Einstellungen der Con-Verwaltung' }),
+    el('div', { class: 'set-head' }, el('h2', { text: 'Einstellungen von MeepleHost' }),
       el('p', { class: 'help', text: 'Gilt für alle Cons. Was nur eine Con betrifft, steht in deren Verwaltung.' })),
     el('div', { class: 'vw-body set-wrap' + (id ? '' : ' list') },
       nav,
@@ -563,7 +561,7 @@ async function applyStartTheme(t) {
 }
 function nameCard() {
   const box = el('div', { class: 'card', style: 'margin-top:14px;display:grid;gap:10px' });
-  const inp = el('input', { type: 'text', maxlength: 60, value: status.instanceName || '', 'aria-label': 'Name der Con-Verwaltung', placeholder: 'z. B. Spieleverein Musterstadt – Cons',
+  const inp = el('input', { type: 'text', maxlength: 60, value: status.instanceName || '', 'aria-label': 'Name der Seite', placeholder: 'z. B. Spieleverein Musterstadt – Cons',
     style: 'flex:1;min-width:200px;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px' });
   const save = el('button', { class: 'btn btn-soft', type: 'button', text: 'Speichern' });
   const sync = () => { save.disabled = !inp.value.trim() || inp.value.trim() === (status.instanceName || ''); };
@@ -578,7 +576,7 @@ function nameCard() {
     sync();
   });
   sync();
-  box.append(el('h2', { style: 'margin:0;font-size:18px', text: 'Name der Con-Verwaltung' }),
+  box.append(el('h2', { style: 'margin:0;font-size:18px', text: 'Name der Seite' }),
     el('p', { class: 'help', text: 'Steht auf der Startseite, im Browser-Tab und in der Zwei-Faktor-App. Die Namen der einzelnen Cons änderst du in deren Verwaltung unter Con › „Name & Aussehen“.' }),
     el('div', { class: 'row', style: 'justify-content:flex-start;gap:10px;flex-wrap:wrap' }, inp, save));
   return box;
@@ -645,7 +643,7 @@ function langCard() {
 /** Fußzeile der Startseite: Version, Lizenzhinweis (verlangt die Lizenz), GitHub und – falls vorhanden – Impressum. */
 function renderFoot() {
   const ln = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', text });
-  $('foot').replaceChildren('Con-Verwaltung ' + status.version + ' · © 2026 Joachim Pfaffl · Lizenz: ', ln('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', ln('https://github.com/' + UPSTREAM, 'GitHub'),
+  $('foot').replaceChildren('MeepleHost ' + status.version + ' · © 2026 Joachim Pfaffl · Lizenz: ', ln('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', ln('https://github.com/' + UPSTREAM, 'GitHub'),
       ...(status.impressum ? [' · ', el('a', { href: '/impressum', text: 'Impressum' })] : [])); // Impressum der Instanz (§ 5 DDG)
 }
 /* ---------- Impressum (§ 5 DDG): ein Text für alle Cons; Link unten auf Startseite, Pinnwand und Anmeldung ---------- */
@@ -788,7 +786,7 @@ const SMTP_PRESETS = {
     steps: ['Im Telekom-Kundencenter ein „Passwort für E-Mail-Programme“ anlegen – das ist ein eigenes Passwort, nicht das normale Login-Passwort.'],
     links: [['Telekom-Hilfe: E-Mail-Server', 'https://www.telekom.de/hilfe/festnetz-internet-tv/e-mail/e-mail-server-e-mail-protokolle-und-e-mail-einrichtung/wichtige-server-der-telekom']] },
   gmail: { name: 'Gmail', host: 'smtp.gmail.com', port: 465, security: 'tls', lock: true, perDay: 400, user: 'deine Gmail-Adresse', pass: 'ein App-Passwort (16 Zeichen)',
-    steps: ['Im Google-Konto die „Bestätigung in zwei Schritten“ einschalten (ohne sie gibt es keine App-Passwörter).', 'Unter myaccount.google.com/apppasswords ein App-Passwort anlegen (Name z. B. „Con-Verwaltung“) und die 16 Zeichen kopieren. Das normale Gmail-Passwort funktioniert hier nicht.'],
+    steps: ['Im Google-Konto die „Bestätigung in zwei Schritten“ einschalten (ohne sie gibt es keine App-Passwörter).', 'Unter myaccount.google.com/apppasswords ein App-Passwort anlegen (Name z. B. „MeepleHost“) und die 16 Zeichen kopieren. Das normale Gmail-Passwort funktioniert hier nicht.'],
     links: [['App-Passwort anlegen (nach der Anmeldung)', 'https://myaccount.google.com/apppasswords'], ['Google-Hilfe zu App-Passwörtern', 'https://support.google.com/accounts/answer/185833?hl=de']] },
   posteo: { name: 'Posteo', host: 'posteo.de', port: 465, security: 'tls', lock: true, user: 'deine Posteo-Adresse', pass: 'dein Posteo-Passwort',
     steps: [], links: [['Posteo-Hilfe: Mailprogramm einrichten', 'https://posteo.de/hilfe/wie-richte-ich-posteo-in-einem-mailprogramm-ein-pop3-imap-und-smtp']] },
@@ -800,7 +798,7 @@ const SERVICE_GUIDES = {
   brevo: { name: 'Brevo', steps: [
     ['Konto anlegen', 'Unter ', ['brevo.com', 'https://www.brevo.com/de/'], ' kostenlos registrieren (Gratis-Tarif reicht). Brevo prüft neue Konten kurz, bevor sie versenden dürfen.'],
     ['Absender bestätigen', 'In Brevo oben rechts beim Konto › „Absender, Domains & dedizierte IPs“ › „Absender“ › „Absender hinzufügen“: Name und Adresse eintragen (z. B. orga@eure-con.de) und den Link in der Bestätigungsmail anklicken. Mit eigener Domain dort zusätzlich die Domain „authentifizieren“ – dann landen weniger Mails im Spam.'],
-    ['API-Schlüssel erzeugen', 'In Brevo unter ', ['SMTP & API › API-Schlüssel', 'https://app.brevo.com/settings/keys/api'], ' (nach der Anmeldung) › „Einen neuen API-Schlüssel generieren“, Name z. B. „Con-Verwaltung“, den Schlüssel (beginnt mit xkeysib-) gleich kopieren – er wird nur einmal angezeigt.'],
+    ['API-Schlüssel erzeugen', 'In Brevo unter ', ['SMTP & API › API-Schlüssel', 'https://app.brevo.com/settings/keys/api'], ' (nach der Anmeldung) › „Einen neuen API-Schlüssel generieren“, Name z. B. „MeepleHost“, den Schlüssel (beginnt mit xkeysib-) gleich kopieren – er wird nur einmal angezeigt.'],
   ], help: ['Brevo-Hilfe', 'https://help.brevo.com/hc/de'] },
   mailjet: { name: 'Mailjet', steps: [
     ['Konto anlegen', 'Unter ', ['mailjet.com', 'https://www.mailjet.com/de/'], ' kostenlos registrieren (Gratis-Tarif). Die Adresse, mit der du dich registrierst, ist meist gleich als Absender bestätigt.'],
@@ -835,7 +833,24 @@ async function renderMailSetup(main) {
   const PENDING = 'cv.relaySecret', pending = sessionStorage.getItem(PENDING);
   const hasRelay = () => !!cur.configured && cur.kind === 'appsscript';
   let perDayTouched = !!cur.configured, lastTested = '', template = '', appsSecret = pending || gen(), appsSecretNew = !hasRelay() || !!pending;
-  const useNewSecret = () => { appsSecretNew = true; sessionStorage.setItem(PENDING, appsSecret); };
+  // Schon eingerichtet: Der Server merkt sich den kopierten Schlüssel und übernimmt ihn, sobald das Skript ihn verlangt – Speichern ist dafür nicht nötig
+  const useNewSecret = async () => { appsSecretNew = true; sessionStorage.setItem(PENDING, appsSecret); if (hasRelay()) await api('admin/mail/schluessel', { secret: appsSecret }).catch(x => toast(x.message, 6000)); };
+  /** Google-Skript: Antwortet es, und passt der Schlüssel? Verschickt nichts. */
+  let relay = null; // null: noch nicht geprüft; sonst { checked, ok, attachments, error }
+  const relayBox = el('div', { role: 'status' });
+  const drawRelay = () => {
+    const r = relay; if (!r || !hasRelay() || (r !== 'laeuft' && !r.checked)) { relayBox.replaceChildren(); return; } // i18n-ok: Zustand
+    if (r === 'laeuft') { relayBox.replaceChildren(el('p', { class: 'help', style: 'margin:0', text: 'Verbindung zum Google-Skript wird geprüft …' })); return; } // i18n-ok: Zustand
+    relayBox.replaceChildren(el('div', { class: r.ok ? 'note' : 'warn' }, el('b', { text: r.ok ? '✓ Die Verbindung zum Google-Skript steht.' : 'Das Google-Skript nimmt gerade keine Mails an.' }),
+      el('div', { text: !r.ok ? r.error : r.attachments ? 'Mails gehen raus.' : 'Mails gehen raus, aber ohne Anhänge: Im Skript steckt noch eine ältere Fassung. Kopiere den Code unten und ersetze ihn im Skript.' })));
+  };
+  const checkRelay = async () => {
+    if (!hasRelay() || relay === 'laeuft') return; // i18n-ok: Zustand
+    relay = 'laeuft'; drawRelay(); // i18n-ok: Zustand
+    try { relay = await api('admin/mail/pruefen', {}); } catch (x) { relay = { checked: true, ok: false, error: x.message }; }
+    if (relay.ok && appsSecretNew) { appsSecretNew = false; sessionStorage.removeItem(PENDING); appsSecret = gen(); draw(); }
+    drawRelay();
+  };
   try { template = await (await fetch('/mail-relay.gs', { cache: 'no-store' })).text(); } catch { /* Hinweis im Schritt */ }
   const defaultPerDay = () => f.kind === 'smtp' ? (SMTP_PRESETS[f.preset]?.perDay || defaults.smtp) : defaults[f.kind] || 90;
   /** Was gespeichert bzw. getestet wird (leeres Passwort/Schlüssel = gespeicherten behalten). */
@@ -863,7 +878,7 @@ async function renderMailSetup(main) {
       el('span', { style: 'display:grid;gap:2px' }, el('b', { text: w.title }), el('span', { class: 'help', style: 'margin:0', text: w.sub })))));
     const nodes = [
       el('div', null, el('a', { href: '#/', class: 'btn btn-ghost btn-sm', text: '‹ Zur Übersicht' })),
-      el('h2', { style: 'margin:0', text: 'E-Mail-Versand' }), status,
+      el('h2', { style: 'margin:0', text: 'E-Mail-Versand' }), status, relayBox,
       step(1, 'Womit sollen die Mails verschickt werden?', ways,
         p('Nicht sicher? Mit einem vorhandenen Postfach (GMX, WEB.DE …) geht es am schnellsten. Für viele Mails (Rundmails, Einladungen) ist ein Versanddienst wie Brevo zuverlässiger.')),
     ];
@@ -927,18 +942,19 @@ async function renderMailSetup(main) {
     const url = inp('https://script.google.com/macros/s/…/exec', 'text', f.url); url.addEventListener('input', () => { f.url = url.value; });
     return [
       step(2, 'Code kopieren',
-        hasRelay() ? el('div', { role: 'note', style: 'background:var(--gold-soft);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45', text: 'Schon eingerichtet. Kopierst du den Code (z. B. um das Skript zu aktualisieren), enthält er einen neuen Schlüssel: Danach unten „Testmail senden“ und „Speichern“, sonst gehen keine Mails mehr raus.' })
+        hasRelay() ? el('div', { role: 'note', style: 'background:var(--gold-soft);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45', text: 'Schon eingerichtet. Zum Aktualisieren: Code kopieren, im Skript ersetzen und dort als neue Version bereitstellen. Danach in Schritt 3 auf „Verbindung prüfen“ tippen. Speichern musst du nichts.' })
           : p('Dieser Code enthält deinen persönlichen Schlüssel. Er bleibt nur in diesem Fenster – nicht weitergeben.'),
         template ? code : p('Der Code ließ sich nicht laden. Bitte die Seite neu laden.'),
         el('div', { class: 'row', style: 'justify-content:flex-start' },
-          b('Code kopieren', 'btn-primary', async () => { useNewSecret(); try { await navigator.clipboard.writeText(code.value); toast('Code kopiert.'); } catch { code.select(); toast('Bitte markierten Code kopieren.'); } }),
+          b('Code kopieren', 'btn-primary', async () => { const text = code.value; try { await navigator.clipboard.writeText(text); toast('Code kopiert.'); } catch { code.select(); toast('Bitte markierten Code kopieren.'); } await useNewSecret(); }),
           b('Neuen Schlüssel erzeugen', 'btn-ghost', () => { appsSecret = gen(); useNewSecret(); fill(); toast('Neuer Schlüssel – bitte den Code erneut kopieren.'); }))),
       step(3, 'In Google Apps Script einfügen und bereitstellen',
-        p('Mit dem Google-Konto ', ['script.google.com/create', 'https://script.google.com/create'], ' öffnen – das legt ein neues Projekt an. Oben links den Namen anklicken und z. B. „Con-Verwaltung Mail“ nennen.'),
+        p('Mit dem Google-Konto ', ['script.google.com/create', 'https://script.google.com/create'], ' öffnen – das legt ein neues Projekt an. Oben links den Namen anklicken und z. B. „MeepleHost Mail“ nennen.'),
         p('Im Editor alles markieren und löschen, den kopierten Code einfügen und speichern (Disketten-Symbol oder Strg+S).'),
         hasRelay() ? p('Gibt es das Skript schon: „Bereitstellen“ › „Bereitstellungen verwalten“ › Stift-Symbol › Version „Neue Version“ – dann bleibt die Web-App-URL gleich.') : null,
+        hasRelay() ? el('div', { class: 'row', style: 'justify-content:flex-start' }, b('Verbindung prüfen', 'btn-soft', () => { checkRelay().then(() => relayBox.scrollIntoView({ block: 'center' })); })) : null,
         p('Oben rechts „Bereitstellen“ › „Neue Bereitstellung“. Beim Zahnrad neben „Typ auswählen“ „Web-App“ wählen. „Ausführen als: Ich“ und „Wer hat Zugriff: Jeder“ einstellen › „Bereitstellen“.'),
-        p('Google fragt einmal nach Berechtigungen: „Zugriff autorisieren“, Konto wählen. Erscheint „Google hat diese App nicht überprüft“: „Erweitert“ › „Zu Con-Verwaltung Mail wechseln (unsicher)“ – das ist dein eigenes Skript – und „Zulassen“.'),
+        p('Google fragt einmal nach Berechtigungen: „Zugriff autorisieren“, Konto wählen. Erscheint „Google hat diese App nicht überprüft“: „Erweitert“ › „Zu MeepleHost Mail wechseln (unsicher)“ – das ist dein eigenes Skript – und „Zulassen“.'),
         p('Zum Schluss die Web-App-URL kopieren (sie endet auf /exec).')),
       step(4, 'Web-App-URL eintragen', lbl('Web-App-URL', url), p('Nach jeder Änderung am Skript braucht es eine neue Bereitstellung („Bereitstellungen verwalten“ › Version „Neu“).')),
     ];
@@ -966,7 +982,7 @@ async function renderMailSetup(main) {
           err.textContent = '';
           const body = payload();
           if (JSON.stringify(body) !== lastTested && !confirm('Mit diesen Angaben wurde noch keine Testmail verschickt. Trotzdem speichern?\n\nKlappt der Versand nicht, gehen Anmeldebestätigungen und Zusagen nicht raus.')) return;
-          try { const r = await api('admin/mail', body); toast(r.perDay === 1 ? 'Gespeichert – Versand über ' + KIND_NAME[r.kind] + ', höchstens eine Mail am Tag.' : 'Gespeichert – Versand über ' + KIND_NAME[r.kind] + ', höchstens ' + r.perDay + ' Mails am Tag.', 6000); cur = await api('admin/mail'); perDayTouched = true; appsSecretNew = false; sessionStorage.removeItem(PENDING); f.secret = ''; draw(); }
+          try { const r = await api('admin/mail', body); toast(r.perDay === 1 ? 'Gespeichert – Versand über ' + KIND_NAME[r.kind] + ', höchstens eine Mail am Tag.' : 'Gespeichert – Versand über ' + KIND_NAME[r.kind] + ', höchstens ' + r.perDay + ' Mails am Tag.', 6000); cur = await api('admin/mail'); perDayTouched = true; appsSecretNew = false; sessionStorage.removeItem(PENDING); f.secret = ''; relay = null; drawRelay(); draw(); }
           catch (x) { err.textContent = x.message; }
         }),
         cur.configured ? b('E-Mail-Versand ausschalten', 'btn-ghost', async () => {
@@ -976,6 +992,7 @@ async function renderMailSetup(main) {
   }
   if (!f.kind) f.perDay = null;
   draw();
+  if (hasRelay()) { if (pending) await useNewSecret(); await checkRelay(); }
 }
 
 /* ---------- Neue Con (Admin) ---------- */
@@ -991,7 +1008,7 @@ const WIZARD = () => wizard || (wizard = setupWizard(KIT()));
 function renderCon(main, slug) {
   const c = cons.find(x => x.slug === slug);
   if (!c) { main.replaceChildren(el('div', { class: 'card empty' }, el('div', { class: 'big', text: '🔍' }), el('p', { text: 'Diese Con gibt es nicht (oder sie ist noch ein Entwurf).' }), el('a', { class: 'btn btn-soft', href: '#/', text: 'Zur Übersicht' }))); return; }
-  document.title = c.name + ' · Con-Verwaltung';
+  document.title = c.name + ' · MeepleHost';
   main.replaceChildren(el('div', { class: 'card narrow' },
     el('h2', { style: 'margin-top:0', text: c.name }), c.subtitle ? el('p', { class: 'help', text: c.subtitle }) : null,
     el('p', { text: rangeTxt(c) + ' · Beginn ' + c.startTime + ' Uhr, Ende ' + c.endTime + ' Uhr' }),
@@ -1090,7 +1107,7 @@ async function renderInvite(main, token) {
   const until = new Date(info.expiresMs).toLocaleString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const form = el('form', { class: 'card', novalidate: true },
     el('h2', { style: 'margin:0', text: 'Admin-Zugang einrichten' }),
-    el('p', { class: 'help', text: 'Du wurdest als Admin für „' + (info.instanceName || 'Con-Verwaltung') + '“ eingeladen. Lege dein eigenes Passwort fest – danach bist du angemeldet. Der Link gilt einmal, bis ' + until + ' Uhr.' }),
+    el('p', { class: 'help', text: 'Du wurdest als Admin für „' + (info.instanceName || 'MeepleHost') + '“ eingeladen. Lege dein eigenes Passwort fest – danach bist du angemeldet. Der Link gilt einmal, bis ' + until + ' Uhr.' }),
     other, err,
     el('div', { class: 'f' }, el('label', { for: 'i-user', text: 'Dein Benutzername' }), user, el('p', { class: 'help', text: 'Damit meldest du dich künftig an (später änderbar).' })),
     el('div', { class: 'f' }, el('label', { for: 'i-pw', text: 'Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen.' })),
@@ -1141,12 +1158,12 @@ async function renderFeedback(main) {
       el('button', { type: 'button', class: 'btn btn-sm ' + (kind === k ? 'btn-primary' : 'btn-ghost'), 'aria-pressed': String(kind === k), onclick: () => { kind = k; sync(); } }, ico(ic), ' ', el('span', { text: t }))));
     hint.textContent = kind === 'bug'
       ? 'Bitte möglichst genau: Was hast du gemacht (Schritt für Schritt), was ist passiert, was hättest du erwartet? Wo genau (Seite, Bereich)? Gibt es eine Fehlermeldung – dann gern wörtlich. Und unbedingt das Gerät mit Browser angeben (unten schon vorausgefüllt).'
-      : 'Was soll die Con-Verwaltung können, und wofür braucht ihr das? Ein kurzes Beispiel aus eurer Con hilft sehr.';
+      : 'Was soll MeepleHost können, und wofür braucht ihr das? Ein kurzes Beispiel aus eurer Con hilft sehr.';
     text.placeholder = kind === 'bug' ? 'z. B. Verwaltung › Zimmerplan: Nach dem Zuweisen von Zimmer AH 101 springt die Liste nach oben und …' : 'z. B. Beim Essensplan wäre es praktisch, wenn …';
   };
   sync();
-  const subject = () => 'Con-Verwaltung: ' + (kind === 'feature' ? 'Feature' : 'Bug') + (sender.value.trim() ? ' – ' + sender.value.trim() : '');
-  const fullText = () => text.value.trim() + '\n\n—\nAbsender / Con: ' + (sender.value.trim() || 'nicht angegeben') + '\nE-Mail für Antworten: ' + (email.value.trim() || 'nicht angegeben') + '\nGerät / Browser: ' + (device.value.trim() || 'nicht angegeben') + '\nCon-Verwaltung ' + (status ? status.version : '') + ' (' + location.origin + ')';
+  const subject = () => 'MeepleHost: ' + (kind === 'feature' ? 'Feature' : 'Bug') + (sender.value.trim() ? ' – ' + sender.value.trim() : '');
+  const fullText = () => text.value.trim() + '\n\n—\nAbsender / Con: ' + (sender.value.trim() || 'nicht angegeben') + '\nE-Mail für Antworten: ' + (email.value.trim() || 'nicht angegeben') + '\nGerät / Browser: ' + (device.value.trim() || 'nicht angegeben') + '\nMeepleHost ' + (status ? status.version : '') + ' (' + location.origin + ')';
   const send = el('button', { class: 'btn btn-primary', type: 'button', text: mailReady ? 'Abschicken' : 'Im Mailprogramm öffnen', onclick: async () => {
     err.textContent = '';
     if (text.value.trim().length < 10) { err.textContent = 'Bitte etwas genauer beschreiben (mindestens 10 Zeichen).'; text.focus(); return; }
@@ -1166,9 +1183,9 @@ async function renderFeedback(main) {
   main.replaceChildren(el('div', { class: 'card', style: 'display:grid;gap:14px' },
     el('div', null, el('a', { href: '#/', class: 'btn btn-ghost btn-sm', text: '‹ Zur Übersicht' })),
     el('h2', { style: 'margin:0', text: 'Bug melden / Wunsch äußern' }),
-    el('p', { class: 'help', style: 'margin:0', text: 'Geht direkt an den Entwickler der Con-Verwaltung (' + FEEDBACK_TO + ').' + (mailReady ? ' Verschickt wird über euren eingerichteten Mailversand.' : ' Ohne eingerichteten Mailversand öffnet sich dein Mailprogramm mit fertigem Text.') }),
+    el('p', { class: 'help', style: 'margin:0', text: 'Geht direkt an den Entwickler von MeepleHost (' + FEEDBACK_TO + ').' + (mailReady ? ' Verschickt wird über euren eingerichteten Mailversand.' : ' Ohne eingerichteten Mailversand öffnet sich dein Mailprogramm mit fertigem Text.') }),
     radios, hint, err,
-    field('Absender / Con', sender, 'Damit klar ist, von wem die Meldung kommt: dein Name bzw. Verein und um welche Con es geht. Vorausgefüllt mit dem Namen dieser Con-Verwaltung.'),
+    field('Absender / Con', sender, 'Damit klar ist, von wem die Meldung kommt: dein Name bzw. Verein und um welche Con es geht. Vorausgefüllt mit dem Namen dieser Seite.'),
     field('E-Mail für Antworten (freiwillig)', email, 'Damit wir dir direkt antworten können, z. B. bei Rückfragen. Ohne Angabe bekommst du keine Antwort.'),
     field('Beschreibung', text),
     field('Gerät und Browser', device, 'Vorausgefüllt aus deinem Browser – bitte ergänzen, z. B. „iPhone 13, iOS 18, Safari“ oder „Pinnwand als App auf dem Home-Bildschirm“.'),
@@ -1180,7 +1197,7 @@ async function renderFeedback(main) {
 /* ---------- Laden und Navigation ---------- */
 function route() {
   const main = $('main'), h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
-  document.title = (status && status.instanceName) || 'Con-Verwaltung';
+  document.title = (status && status.instanceName) || 'MeepleHost';
   syncAdminBtn();
   if (!status) return;
   if (!status.setupDone) return renderSetup(main);
@@ -1204,7 +1221,7 @@ async function load() {
     status.currencyLocked = !!me?.currencyLocked;
     const cr = status.setupDone ? await api('cons') : { cons: [] };
     cons = cr.cons; archiveMonths = cr.archiveDeleteMonths || 0; window.cvLeiste?.setCons(cons);
-    $('title').textContent = status.instanceName || 'Con-Verwaltung';
+    $('title').textContent = status.instanceName || 'MeepleHost';
     $('subtitle').textContent = status.setupDone ? 'Spieltische, Infos und Essen für eure Cons' : 'Ersteinrichtung';
     renderFoot();
     applyStartTheme(status.theme);

@@ -2,7 +2,7 @@
 
 [English](#english)
 
-Danke, dass du die Con-Verwaltung besser machen willst!
+Danke, dass du MeepleHost besser machen willst!
 
 ## Fehler und Ideen
 
@@ -16,7 +16,7 @@ Am meisten hilft ein **Issue**: [Fehler melden oder Idee vorschlagen](https://gi
 
 Bitte **vorher ein Issue** aufmachen und kurz absprechen, bevor du Zeit in Code steckst – manches ist schon geplant oder passt anders besser hinein.
 
-Die Con-Verwaltung steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE.md). Mit einem Pull Request stellst du deinen Beitrag unter dieselbe Lizenz.
+MeepleHost steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE.md). Mit einem Pull Request stellst du deinen Beitrag unter dieselbe Lizenz.
 
 > **Kommerzielle Lizenzen** zur Nutzung sind **auf Anfrage verfügbar**: [con@jpfa.eu](mailto:con@jpfa.eu) (siehe [README](README.md#kommerzielle-lizenz)).
 
@@ -46,7 +46,7 @@ In der Beschreibung des Pull Requests: was sich ändert, warum (Issue-Nummer) un
 
 [Deutsch](#mitmachen)
 
-Thanks for helping improve Con-Verwaltung!
+Thanks for helping improve MeepleHost!
 
 ### Bugs and ideas
 
@@ -60,7 +60,7 @@ To [report a bug or suggest a feature](https://github.com/floppi77/con-verwaltun
 
 Please **open an issue first** to discuss your idea before you start coding. The feature may already be planned, or another approach might fit better.
 
-Con-Verwaltung uses the [PolyForm Noncommercial License 1.0.0](LICENSE.md). By submitting a pull request, you make your contribution available under the same licence.
+MeepleHost uses the [PolyForm Noncommercial License 1.0.0](LICENSE.md). By submitting a pull request, you make your contribution available under the same licence.
 
 > **Commercial licences** are available on request: [con@jpfa.eu](mailto:con@jpfa.eu). See the [README](README.md#commercial-licence).
 

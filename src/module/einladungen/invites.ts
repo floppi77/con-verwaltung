@@ -5,7 +5,7 @@ import { type ConRow, orgaOf, requireOrga } from '../../con';
 import { line, multiline } from '../../rules';
 import { plain } from '../../richtext';
 import { randomToken, sha256Hex } from '../../crypto';
-import { EMAIL, mailBudget, mailCfg, mailLeft, mailPerDay, mailReserve, sendMail } from '../../mail';
+import { EMAIL, mailBudget, mailDown, mailCfg, mailLeft, mailPerDay, mailReserve, sendMail } from '../../mail';
 import { type RegSettings, loadRegSettings } from '../anmeldung/registration';
 import { inviteOnly, publicFromMs, stateOf } from '../anmeldung/signup';
 import { whenText } from '../../tz';
@@ -102,7 +102,7 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
 /** Admin: Teilnehmende einer anderen Con einladen – in die Warteschlange; eine erste Portion geht sofort raus. */
 export async function inviteQueue(req: Request, env: Env, con: ConRow) {
   await requireAdmin(req, env, con);
-  if (!(await mailCfg(env))) fail(409, 'Erst den E-Mail-Versand einrichten: Startseite der Con-Verwaltung (als Admin) › Einstellungen › System › E-Mail-Versand.');
+  if (!(await mailCfg(env))) fail(409, 'Erst den E-Mail-Versand einrichten: Startseite von MeepleHost (als Admin) › Einstellungen › System › E-Mail-Versand.');
   const b = await readBody(req), from = String(b.from ?? '');
   const src = from === CONTACTS ? { id: CONTACTS, name: 'Einladungsliste' } : from === ALL ? { id: ALL, name: 'alle früheren Cons' }
     : await env.DB.prepare('SELECT id, name FROM cons WHERE slug = ? AND id != ?').bind(from, con.id).first<{ id: string; name: string }>() || fail(404, 'Diese Con gibt es nicht.');
@@ -178,6 +178,7 @@ export async function processInvites(env: Env, max = INVITE_BATCH): Promise<{ se
       await done('sent', ', token_hash = ?, sent_ms = ?, tries = tries + 1', await sha256Hex(token), Date.now()); res.sent++;
     } catch (e) {
       console.error('invite', e);
+      if (mailDown(e)) { await done('queued'); break; } // Versand gestört: später weiter, zählt nicht
       await done(inv.tries + 1 >= MAX_TRIES ? 'failed' : 'queued', ', tries = tries + 1'); res.failed++;
     }
   }
@@ -242,6 +243,7 @@ export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.
         res.sent++; room--;
       } catch (e) {
         console.error('Erinnerung', e);
+        if (mailDown(e)) { await undo(); return res; }
         await undo(); res.failed++;
       }
     }

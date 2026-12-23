@@ -40,8 +40,6 @@
 .vw-group.here:not(.open) .vw-ghead{color:var(--brand-ink);background:var(--brand-soft)}
 .vw-gitems{display:grid;gap:4px;padding:0 0 8px 8px;border-left:2px solid var(--border);margin-left:24px}
 .vw-gitems[hidden]{display:none}
-.vw-view{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:8px;padding:8px 12px;border:1px dashed var(--border-strong);border-radius:12px;background:none;color:var(--text);text-align:left;cursor:pointer;font:inherit;font-size:14.5px}
-.vw-view:hover{background:var(--surface-2)}.vw-view:focus-visible{outline:2px solid var(--mark);outline-offset:2px}.vw-view b,.vw-view small{display:block}.vw-view b{font-weight:650}.vw-view small{color:var(--muted);font-size:13px}.vw-view .ic{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.vw-gchev{transition:none}}
 .vw-nav a{display:flex;align-items:center;gap:10px;min-height:42px;padding:6px 12px;border-radius:12px;color:var(--text);text-decoration:none;font-weight:600}
 .vw-nav .ic{width:24px;display:grid;place-items:center;font-size:18px;flex:none;color:var(--muted)}
@@ -63,7 +61,8 @@
 .vw-crumb{display:none}
 .vw-sec{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .vw-sec h3{margin:0;font-size:16px}
-.warn{background:var(--gold-soft);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45}
+/* Warnungen: feste Signalfarbe, auch bei Farbschemen mit grüner oder blauer Zweitfarbe */
+.warn{background:var(--warn-soft);color:var(--text);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45}
 .warn ul{margin:4px 0 0;padding-left:18px}
 
 /* Felder */
@@ -135,7 +134,7 @@ label.checks{flex-wrap:nowrap;align-items:center;min-height:44px;font-weight:600
 
 /* Speichern-Leiste */
 .vw-save{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;gap:10px;justify-content:flex-end;padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -6px 20px rgb(0 0 0/.08)}
-.vw-save #save-state{margin-right:auto;font-weight:600;color:var(--gold)}
+.vw-save #save-state{margin-right:auto;font-weight:600;color:var(--warn)}
 .vw-save #save-state.bad{color:var(--danger);font-size:14px;line-height:1.35;min-width:0}
 .save-err{border:0;background:none;padding:4px 0;font:inherit;color:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .save-err:focus-visible{outline:3px solid color-mix(in srgb,var(--mark) 55%,transparent);outline-offset:2px;border-radius:4px}

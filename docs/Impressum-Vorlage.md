@@ -4,7 +4,7 @@
 
 **Wozu?** Wer in Deutschland eine Website „geschäftsmäßig, in der Regel gegen Entgelt“ anbietet, braucht ein Impressum (§ 5 Digitale-Dienste-Gesetz, DDG – früher § 5 TMG). Eine Con mit öffentlicher Anmeldeseite und Teilnahmebeitrag fällt nach üblicher Lesart darunter, auch ohne Gewinnabsicht und auch als Verein. Ausgenommen sind rein private Angebote, etwa eine nicht öffentliche Spielerunde im Freundeskreis ohne Beitrag.
 
-**Wer ist gemeint?** Der Betreiber dieser Instanz – also wer die Con-Verwaltung für seine Cons betreibt. Das Impressum gilt für alle Cons der Instanz.
+**Wer ist gemeint?** Der Betreiber dieser Instanz – also wer MeepleHost für seine Cons betreibt. Das Impressum gilt für alle Cons der Instanz.
 
 **So benutzt ihr diese Vorlage**
 
@@ -34,4 +34,4 @@ Umsatzsteuer-Identifikationsnummer: [falls vorhanden, sonst Zeile streichen]
 E-Mail: [Kontaktadresse]
 Telefon: [Telefonnummer – oder Zeile streichen, wenn unter dem Impressum das Kontaktformular steht]
 
-Diese Seiten laufen mit der Software Con-Verwaltung. Verantwortlich für die Inhalte ist der oben genannte Betreiber.
+Diese Seiten laufen mit der Software MeepleHost. Verantwortlich für die Inhalte ist der oben genannte Betreiber.

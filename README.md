@@ -1,6 +1,8 @@
-# Con-Verwaltung
+# MeepleHost
 
 [English](#english) · [Anleitung für Veranstalter (PDF)](docs/Anleitung-Veranstalter.pdf) · [Anleitung für Admins (PDF)](docs/Anleitung-Admins.pdf)
+
+MeepleHost hieß bis Version 0.87 „Con-Verwaltung“. Das GitHub-Projekt und bestehende Adressen heißen weiter so.
 
 Nichtkommerzielle Nutzung ist kostenlos. **Auch Vereine können für gewinnorientierte Cons eine [kommerzielle Lizenz](#kommerzielle-lizenz) benötigen.**
 
@@ -10,7 +12,7 @@ Organisiere deine Brettspiel-Con von der Anmeldung bis zur Abrechnung. Auf der L
 
 [![Demo-Con: Pinnwand mit Spieltischen, freien Plätzen und Filtern](docs/live-demo.png)](https://con-verwaltung.bgcondemo.workers.dev/c/demo)
 
-## Was kann die Con-Verwaltung?
+## Was kann MeepleHost?
 
 - **Anmeldung:** Einladungen und Rundmails verschicken, Tarife und Ermäßigungen festlegen, Wartelisten führen.
 - **Unterkunft:** Zimmeraufteilungen vorschlagen lassen, die Familien und Zimmerwünsche berücksichtigen.
@@ -50,7 +52,9 @@ Lizenzanfragen und Fragen zur Einordnung: [con@jpfa.eu](mailto:con@jpfa.eu).
 
 ## English
 
-[Deutsch](#con-verwaltung) · [Guide for organisers (PDF)](docs/Guide-Organisers.pdf) · [Guide for admins (PDF)](docs/Guide-Admins.pdf)
+[Deutsch](#meeplehost) · [Guide for organisers (PDF)](docs/Guide-Organisers.pdf) · [Guide for admins (PDF)](docs/Guide-Admins.pdf)
+
+MeepleHost was called “Con-Verwaltung” up to version 0.87. The GitHub project and existing addresses keep that name.
 
 Free for non-commercial use. **Clubs running a convention for profit may also need a [commercial licence](#commercial-licence).**
 

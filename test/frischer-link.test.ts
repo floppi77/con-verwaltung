@@ -19,7 +19,7 @@ beforeEach(async () => {
   mails = []; kaputt = false;
   globalThis.fetch = (async (i: RequestInfo, o?: RequestInit) => { const u = typeof i === 'string' ? i : (i as Request).url;
     if (!u.startsWith('https://script.google.com/')) return orig(i as any, o);
-    if (kaputt) return new Response('{"ok":false,"error":"Adresse abgelehnt"}');
+    if (kaputt) return new Response('{"ok":false,"error":"to"}');
     const m = JSON.parse(String(o?.body)); mails.push({ to: m.to, subject: m.subject, body: String(m.body ?? m.text ?? '') }); return new Response('{"ok":true}'); }) as typeof fetch;
 });
 afterEach(() => { globalThis.fetch = orig; });

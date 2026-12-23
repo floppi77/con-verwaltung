@@ -19,7 +19,7 @@ OUT = ROOT / 'docs' / 'Guide-Admins.pdf'
 
 def build():
     c = canvas.Canvas(str(OUT), pagesize=A4)
-    c.setTitle('Con-Verwaltung – Guide for admins'); c.setAuthor('Con-Verwaltung'); c.setSubject('Version ' + VERSION)
+    c.setTitle('MeepleHost – Guide for admins'); c.setAuthor('MeepleHost'); c.setSubject('Version ' + VERSION)
     BOTTOM = 22 * mm
     page = [1]
     logo = logo_image('', {}, str(ROOT / 'public' / 'logo-512.png'))
@@ -27,14 +27,14 @@ def build():
     def finish_page():
         c.setStrokeColor(BORDER); c.setLineWidth(0.8); c.line(M, 17 * mm, W - M, 17 * mm)
         c.setFillColor(MUTED); c.setFont('Sans-Medium', 9)
-        c.drawString(M, 11.5 * mm, 'Con-Verwaltung ' + VERSION + ' · Guide for admins · ' + REPO.replace('https://', ''))
+        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Guide for admins · ' + REPO.replace('https://', ''))
         c.drawRightString(W - M, 11.5 * mm, 'Page %d' % page[0])
 
     def new_page():
         finish_page(); c.showPage(); page[0] += 1
         bh = 16 * mm
         c.setFillColor(GREEN_DARK); c.rect(0, H - bh, W, bh, stroke=0, fill=1)
-        c.setFillColor(white); c.setFont('Sans-Black', 14); c.drawString(M, H - bh + 5.6 * mm, 'Using Con-Verwaltung')
+        c.setFillColor(white); c.setFont('Sans-Black', 14); c.drawString(M, H - bh + 5.6 * mm, 'Using MeepleHost')
         c.setFont('Sans-Medium', 10); c.setFillColor(HexColor('#bfe3cc')); c.drawRightString(W - M, H - bh + 5.8 * mm, 'Guide for admins')
         return H - bh - 9 * mm
 
@@ -102,9 +102,9 @@ def build():
         return y - bh - 3 * mm
 
     # ---------- Page 1: what it is about ----------
-    y = header(c, logo, 'Guide for admins', 'Using Con-Verwaltung', 'For new admins – from the first sign-in to after the con')
+    y = header(c, logo, 'Guide for admins', 'Using MeepleHost', 'For new admins – from the first sign-in to after the con')
     y -= 8 * mm
-    y = text(y, 'Con-Verwaltung organises your board game con in one place: <b>registration</b> (with rooms, meals, costs and waiting list), '
+    y = text(y, 'MeepleHost organises your board game con in one place: <b>registration</b> (with rooms, meals, costs and waiting list), '
                 'the <b>game table board</b> (open tables, join in, announcements, meal polls, games and flea market) and everything '
                 'the organisers need for it. You don\'t need to install anything – it all runs in the browser, on a PC just as on a phone. '
                 'This guide explains where to find what and how a con typically runs. The interface can be switched between German and English '
@@ -112,7 +112,7 @@ def build():
 
     y = heading(y, 'Three parts you should know')
     y = table(y, [
-        ('Start page', 'The address of your Con-Verwaltung (e.g. <b>con-verwaltung.…workers.dev</b>). All cons are listed here. As an admin you '
+        ('Start page', 'The address of your MeepleHost site (e.g. <b>con-verwaltung.…workers.dev</b>). All cons are listed here. As an admin you '
                        'create new cons here and publish and archive them. What applies to all cons (email sending, admins, accounts, language) is under <b>“Settings”</b>. At the very top there, the <b>setup wizard</b> takes you through the basic settings step by step.'),
         ('Board of a con', 'The address <b>…/c/&lt;short name&gt;</b>, e.g. …/c/vps-con-2027. This is what participants see: game tables, '
                            'infos, games &amp; flea market. As an admin you can edit every table there and add people.'),
@@ -124,7 +124,7 @@ def build():
     y = table(y, [
         ('Admin (you)', 'Everything: all cons, all settings, organiser links, participant accounts, deleting data. '
                         'Sign-in with <b>username + password</b> (and two-factor code).'),
-        ('Main admin', 'Whoever set up Con-Verwaltung. Invites further admins and takes care of updates.'),
+        ('Main admin', 'Whoever set up MeepleHost. Invites further admins and takes care of updates.'),
         ('Organisers (helpers)', 'Get an <b>organiser link</b> for exactly one con – without a password. May manage almost everything there '
                                  '(tables, registrations, announcements) – but only admins give acceptances and waiting-list places, and the admin area stays closed.'),
         ('Participants', 'Register via the registration page. After payment they get an <b>account</b> for the board '
@@ -163,7 +163,7 @@ def build():
                           'If you wish (start page), archived cons are deleted <b>after 3 months</b>; consents for invitations stay in the invitation list.'),
         ('Buttons per con', '<b>Management</b> · <b>Publish</b> / <b>As draft</b> · <b>Archive</b> / <b>Active again</b> · '
                             '<b>Delete</b> (only by typing the short name – deletes everything for good).'),
-        ('Below that', 'Email sending (set up/change), notes on updates, the <b>name of the Con-Verwaltung</b> (header, browser tab), the colour scheme of the start page and the <b>language for everyone</b>.'),
+        ('Below that', 'Email sending (set up/change), notes on updates, the <b>name of the site</b> (header, browser tab), the colour scheme of the start page and the <b>language for everyone</b>.'),
     ])
     y = text(y, '<b>New con:</b> “+ New con” – start empty or from a template, then name, short name for the address (e.g. summer-meet-2027), period, '
                 'finally a few questions on what the con uses (board, registration, food; “More settings” shows all modules). Then you land in its management. With a template '
@@ -305,7 +305,7 @@ def build():
                                         'If the list shows <b>“Check email”</b> in red, the address was rejected: correct it and the access is sent automatically.'),
         ('Sign-in link lost or expired', 'Tap the expired link anyway, or choose “Email me a sign-in link” when signing in on the board. A week before the con a fresh one is sent automatically. Otherwise '
                                               '<b>Settings › Participant accounts</b> › reset access.'),
-        ('A menu item is missing?', 'The menu first shows only the essentials. <b>“Show everything”</b> at the bottom of the menu adds the rest; your device remembers this. “Jump to …” always finds everything.'),
+        ('A menu item is missing?', 'Its module may be switched off: <b>Con › Modules</b>. Otherwise <b>“Jump to …”</b> at the top of the menu finds every section.'),
         ('Forgotten PIN (no account)', 'With a stored email address themselves via “Forgot PIN?”. Otherwise <b>Board › People &amp; PINs</b> › person › '
                                        '“Set new PIN” and tell the person in person.'),
         ('Board for registered people only?', '<b>Board › People &amp; PINs › “Who may use the board?”</b>: automatic (closed as soon as there is a '
@@ -313,7 +313,7 @@ def build():
                                               'Anyone who loses access (cancelled, deleted) is also dropped from the live connection. Calendar links of individual games work without signing in.'),
         ('Someone without a phone', 'At the table cog › “Manage players” › choose from the list. Not in the list: first “Create person”.'),
         ('Wrong name, duplicate', '<b>People &amp; PINs</b> › person › “Change name” or “Delete person” (the person\'s tables remain).'),
-        ('Email doesn\'t go out', 'Start page › Settings › System › Email sending: send a test email – the message says what is missing (e.g. password, sender). Above the daily limit the rest follows the next day.'),
+        ('Email doesn\'t go out', '<b>Settings › Email sending</b>: send a test email – the message says what is missing. Google script: copy the code, replace it in the script, deploy it as a new version, <b>“Check connection”</b>. Waiting emails then go out by themselves, above the daily limit the next day.'),
         ('Forgot your own password', 'Another admin or the main admin helps (new invitation link). The main admin uses '
                                      'Start page › Admin › “Forgot password?” with the setup code. Both also lift the block after too many failed attempts (otherwise it ends after an hour at most).'),
         ('Phone with authenticator gone', 'When signing in, enter the <b>recovery code</b> instead of the app code, then set up two-factor again.'),

@@ -197,7 +197,7 @@ export function textEditor(o) {
   box.append(
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Textbaustein') }),
       el('div', { class: 'actions', style: 'align-items:center' }, sel, save, del),
-      el('p', { class: 'help', text: T('Gespeicherte Texte gelten für alle Cons dieser Con-Verwaltung – praktisch für die nächste Con.') })),
+      el('p', { class: 'help', text: T('Gespeicherte Texte gelten für alle Cons dieser Seite – praktisch für die nächste Con.') })),
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Betreff') }), subj),
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Text') }), body,
       picker,

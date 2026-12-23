@@ -7,7 +7,7 @@ import type { Env } from '../../env';
 import { ApiError, json } from '../../http';
 import { type ConRow, boardGone, range } from '../../con';
 import { modulesOf, paidOkSql } from '../../modulkatalog';
-import { mailBudget, mailCfg, mailLeft, mailPerDay, sendMail } from '../../mail';
+import { mailBudget, mailDown, mailCfg, mailLeft, mailPerDay, sendMail } from '../../mail';
 import { defaultLang, keep } from '../../i18n/i18n';
 import { conDate } from '../../textvars';
 import { datePlus, zonedParts } from '../../tz';
@@ -68,8 +68,9 @@ export async function processFreshLinks(env: Env, now = Date.now()): Promise<{ s
       const mine = await env.DB.prepare(`UPDATE access_mails SET fresh_ms = ?2, fresh_tries = fresh_tries + 1
         WHERE registrant_id IN (SELECT value FROM json_each(?1)) AND (fresh_ms = 0 OR (fresh_ms < 0 AND fresh_ms > ?3)) RETURNING registrant_id`).bind(ids, -now, -(now - RETRY_MS)).all();
       if (!mine.results.length) continue;
+      const unclaim = () => env.DB.prepare('UPDATE access_mails SET fresh_ms = 0, fresh_tries = fresh_tries - 1 WHERE fresh_ms = ?2 AND registrant_id IN (SELECT value FROM json_each(?1))').bind(ids, -now).run();
       if ((await mailBudget(env)) <= 0) { // Kontingent gerade aufgebraucht: kein Fehlversuch
-        await env.DB.prepare('UPDATE access_mails SET fresh_ms = 0, fresh_tries = fresh_tries - 1 WHERE fresh_ms = ?2 AND registrant_id IN (SELECT value FROM json_each(?1))').bind(ids, -now).run();
+        await unclaim();
         return res;
       }
       const people = [...new Map(all.map(d => [d.id, d])).values()];
@@ -81,9 +82,11 @@ export async function processFreshLinks(env: Env, now = Date.now()): Promise<{ s
         await env.DB.prepare('UPDATE access_mails SET fresh_ms = ?2 WHERE registrant_id IN (SELECT value FROM json_each(?1))').bind(ids, now).run();
         res.sent++;
       } catch (e) {
-        console.error('frischer Link', e); res.failed++;
+        console.error('frischer Link', e);
         // Der neue Link kam nie an: Der bisherige gilt wieder
         await env.DB.batch(people.map(a => env.DB.prepare('UPDATE accounts SET setup_hash = ?, setup_expires = ? WHERE id = ?').bind(a.setup_hash, a.setup_expires, a.id)));
+        if (mailDown(e)) { await unclaim(); return res; } // Versand gestört: später weiter, zählt nicht
+        res.failed++;
       }
     }
   }

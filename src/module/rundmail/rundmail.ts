@@ -3,7 +3,7 @@ import { ApiError, json, readBody } from '../../http';
 import { type ConRow, requireDecider, requireOrga } from '../../con';
 import { line, multiline } from '../../rules';
 import { plain } from '../../richtext';
-import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail, sendWithImage } from '../../mail';
+import { EMAIL, mailBudget, mailDown, mailCfg, mailLeft, sendMail, sendWithImage } from '../../mail';
 import { PAY_IMAGE_NOTE, payImage } from '../../girocode';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { reserveOf } from '../einladungen/invites';
@@ -76,7 +76,7 @@ function input(b: Record<string, unknown>) {
 /** Rundmail anlegen: Empfänger einreihen (je Adresse einmal) und gleich eine erste Portion verschicken. */
 export async function mailingCreate(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist noch nicht eingerichtet: Startseite der Con-Verwaltung (als Admin) › Einstellungen › System › E-Mail-Versand.');
+  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist noch nicht eingerichtet: Startseite von MeepleHost (als Admin) › Einstellungen › System › E-Mail-Versand.');
   const m = input(await readBody(req));
   if (m.audience === 'unpaid' && !modulesOf(con).zahlung) fail(400, 'Bitte auswählen, wer die Rundmail bekommt.');
   const seen = new Set<string>(), to = (await regsOf(env, con)).filter(r => inAudience(r, m.audience) && !seen.has(r.email) && !!seen.add(r.email));
@@ -261,6 +261,7 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
       } catch (e) {
         console.error('rundmail', e);
         await undoLink?.();
+        if (mailDown(e)) { await done('queued'); break; } // Versand gestört: später weiter, zählt nicht
         await done(r.tries + 1 >= MAX_TRIES ? 'failed' : 'queued', ', tries = tries + 1'); res.failed++;
       }
     }

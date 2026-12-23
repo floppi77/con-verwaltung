@@ -17,6 +17,7 @@ export interface MailCfg {
   kind: MailKind;
   perDay: number;
   url?: string; secret?: string;                     // Apps Script (geteiltes Geheimnis mit dem Skript)
+  next?: string[];                                   // Apps Script: Schlüssel aus kopiertem Code; gilt, sobald das Skript ihn verlangt (mail.ts)
   preset?: string; host?: string; port?: number; security?: 'tls' | 'starttls'; user?: string; // SMTP
   apiKey?: string; region?: 'eu' | 'us'; domain?: string; // Dienste (Mailjet: öffentlicher Schlüssel; Mailgun: Region, Domain)
   from?: string; fromName?: string;                  // Absender
@@ -36,7 +37,7 @@ export function parseCfg(raw: string | null | undefined): MailCfg | null {
 
 /* ---------- Verschlüsselung der Zugangsdaten (AES-GCM, zufälliger IV je Wert) ---------- */
 async function keyOf(setupCode: string | undefined, purpose = 'mail-zugang'): Promise<CryptoKey> {
-  if (!setupCode || setupCode.length < 12) throw new MailError('Der Einrichtungscode (SETUP_CODE) fehlt – ohne ihn können Zugangsdaten nicht sicher gespeichert werden.');
+  if (!setupCode || setupCode.length < 12) throw new MailError('Der Einrichtungscode (SETUP_CODE) fehlt – ohne ihn können Zugangsdaten nicht sicher gespeichert werden.', true);
   const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('con-verwaltung/' + purpose + '/v1\n' + setupCode));
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
@@ -47,18 +48,21 @@ export async function sealSecret(setupCode: string | undefined, plain: string, p
 }
 export async function openSecret(setupCode: string | undefined, sealed: string | undefined, purpose?: string): Promise<string> {
   const m = /^v1:([\w-]+):([\w-]+)$/.exec(sealed || '');
-  if (!m) throw new MailError('Zugangsdaten fehlen – bitte unter „E-Mail-Versand“ neu eintragen.');
+  if (!m) throw new MailError('Zugangsdaten fehlen – bitte unter „E-Mail-Versand“ neu eintragen.', true);
   try {
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64u(m[1]) }, await keyOf(setupCode, purpose), fromB64u(m[2]));
     return new TextDecoder().decode(pt);
   } catch (e) {
     if (e instanceof MailError) throw e;
-    throw new MailError('Die gespeicherten Zugangsdaten lassen sich nicht mehr lesen (wurde der Einrichtungscode geändert?). Bitte unter „E-Mail-Versand“ neu eintragen.');
+    throw new MailError('Die gespeicherten Zugangsdaten lassen sich nicht mehr lesen (wurde der Einrichtungscode geändert?). Bitte unter „E-Mail-Versand“ neu eintragen.', true);
   }
 }
 
-/** Fehler mit einem Hinweis, den der Admin versteht (wird nur dem Admin gezeigt, z. B. bei der Testmail). */
-export class MailError extends Error {}
+/**
+ * Fehler mit einem Hinweis, den der Admin versteht (wird nur dem Admin gezeigt, z. B. bei der Testmail).
+ * down: Der Versandweg selbst ist gestört (Zugangsdaten, Dienst nicht erreichbar), es liegt also nicht an dieser einen Mail.
+ */
+export class MailError extends Error { constructor(message: string, public down = false) { super(message); } }
 
 /** replyTo: Antwort-an (z. B. Absender des Kontaktformulars) – nur eine geprüfte Adresse */
 /** Anhang (z. B. Rechnung als PDF): Dateiname ohne Pfad, Typ, Bytes. */
@@ -69,6 +73,15 @@ const attType = (t: string) => (/^[a-z]+\/[a-z0-9.+-]+$/i.test(t || '') ? t : 'a
 const bytesB64 = (bytes: Uint8Array) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 /** Das Google-Skript muss Anhänge können; ältere Skripte würden die Mail ohne Anhang verschicken – das darf nie unbemerkt passieren. */
 export const RELAY_OLD_MSG = 'Das Google-Skript für den Mailversand ist noch die ältere Fassung und kann keine Anhänge verschicken. Unter E-Mail-Versand den neuen Code kopieren, im Skript ersetzen und neu bereitstellen (Version erhöhen).';
+export const RELAY_KEY_MSG = 'Der Schlüssel im Google-Skript passt nicht zu dem in MeepleHost. Unter „E-Mail-Versand“ auf „Code kopieren“ tippen, den Code im Skript ersetzen und als neue Version bereitstellen.';
+export const RELAY_SILENT_MSG = 'Das Google-Skript hat nicht geantwortet wie erwartet. Web-App-URL und Bereitstellung („Zugriff: Jeder“) prüfen.';
+/** Google-Skript ohne Mail prüfen: Fehler, wenn der Schlüssel nicht passt oder nichts Brauchbares kommt; sonst, ob es Anhänge kann (ältere Fassung: nein). */
+export async function probeRelay(cfg: MailCfg, f: typeof fetch = fetch): Promise<boolean> {
+  const r = await f(cfg.url!, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: cfg.secret, caps: true }), redirect: 'follow' }), txt = await r.text();
+  if (/"error"\s*:\s*"secret"/.test(txt)) throw new MailError(RELAY_KEY_MSG, true);
+  if (!/"ok"\s*:\s*true|"error"\s*:\s*"to"/.test(txt)) throw new MailError(RELAY_SILENT_MSG, true);
+  return /"att"\s*:\s*true/.test(txt);
+}
 /** Zeilenumbrüche raus (keine eingeschleusten Kopfzeilen). */
 const oneLine = (s: string) => String(s ?? '').replace(/[\r\n]+/g, ' ').trim();
 
@@ -80,15 +93,18 @@ export async function deliver(cfg: MailCfg, secret: string, mail: Mail, o: { hel
   const atts = (mail.attachments || []).map(a => ({ ...a, name: attName(a.name), type: attType(a.type) }));
   if (cfg.kind === 'appsscript') {
     if (atts.length) { // vorher fragen, ob das Skript Anhänge kann (ein altes antwortet mit „to“-Fehler und verschickt nichts)
-      const probe = await f(cfg.url!, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: cfg.secret, caps: true }), redirect: 'follow' });
-      const pt = await probe.text();
-      if (/"error"\s*:\s*"secret"/.test(pt)) throw new MailError('Der Schlüssel im Google-Skript passt nicht zu dem in der Con-Verwaltung. Unter E-Mail-Versand „Code kopieren“, ins Skript einfügen und neu bereitstellen.');
-      if (!/"att"\s*:\s*true/.test(pt)) throw new MailError(RELAY_OLD_MSG);
+      if (!(await probeRelay(cfg, f))) throw new MailError(RELAY_OLD_MSG);
     }
-    const res = await f(cfg.url!, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: cfg.secret, to, subject, body: mail.body, ...(replyTo ? { replyTo } : {}), ...(atts.length ? { attachments: atts.map(a => ({ name: a.name, type: a.type, b64: bytesB64(a.data) })) } : {}) }), redirect: 'follow' });
+    const res = await f(cfg.url!, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: cfg.secret, to, subject, body: mail.body, ...(fromName ? { name: fromName } : {}), ...(replyTo ? { replyTo } : {}), ...(atts.length ? { attachments: atts.map(a => ({ name: a.name, type: a.type, b64: bytesB64(a.data) })) } : {}) }), redirect: 'follow' });
     const txt = await res.text();
-    if (/"error"\s*:\s*"secret"/.test(txt)) throw new MailError('Der Schlüssel im Google-Skript passt nicht zu dem in der Con-Verwaltung. Unter E-Mail-Versand „Code kopieren“, ins Skript einfügen und neu bereitstellen, dann Testmail senden und speichern.');
-    if (!res.ok || !/"ok"\s*:\s*true/.test(txt)) throw new MailError('Das Google-Skript hat nicht geantwortet wie erwartet. Web-App-URL und Bereitstellung („Zugriff: Jeder“) prüfen.');
+    if (/"error"\s*:\s*"secret"/.test(txt)) throw new MailError(RELAY_KEY_MSG, true);
+    if (/"error"\s*:\s*"to"/.test(txt)) throw new MailError('Das Google-Skript hat die Adresse des Empfängers nicht angenommen.');
+    if (/"error"\s*:\s*"quota"/.test(txt)) throw new MailError('Google verschickt heute keine Mails mehr aus diesem Konto (Tagesgrenze erreicht). Morgen geht es weiter.', true);
+    if (!res.ok || !/"ok"\s*:\s*true/.test(txt)) {
+      // Antwortet das Skript sonst richtig, lag es an dieser einen Mail
+      const works = await probeRelay(cfg, f).then(() => true, () => false);
+      throw works ? new MailError('Google hat diese eine Mail nicht angenommen (Adresse falsch oder Tagesgrenze erreicht).') : new MailError(RELAY_SILENT_MSG, true);
+    }
     return;
   }
   if (cfg.kind === 'smtp') return smtpSend(o.open || cloudflareOpener(), { host: cfg.host!, port: cfg.port!, security: cfg.security!, user: cfg.user!, pass: secret, from, fromName, to, subject, body: mail.body, replyTo, attachments: atts, helo: o.helo || 'localhost' });
@@ -97,8 +113,8 @@ export async function deliver(cfg: MailCfg, secret: string, mail: Mail, o: { hel
       body: JSON.stringify({ sender: { name: fromName || from, email: from }, to: [{ email: to }], subject, textContent: mail.body, ...(replyTo ? { replyTo: { email: replyTo } } : {}), ...(atts.length ? { attachment: atts.map(a => ({ name: a.name, content: bytesB64(a.data) })) } : {}) }) });
     if (res.status === 201 || res.status === 200 || res.status === 202) return;
     const j = await res.json().catch(() => ({})) as { message?: string; code?: string };
-    if (res.status === 401) throw new MailError('Brevo: Der API-Schlüssel stimmt nicht (oder wurde gelöscht).');
-    if (/sender/i.test(j.message || '')) throw new MailError('Brevo: Die Absenderadresse ist dort noch nicht bestätigt – erst unter „Absender“ hinzufügen und bestätigen. (' + (j.message || res.status) + ')');
+    if (res.status === 401) throw new MailError('Brevo: Der API-Schlüssel stimmt nicht (oder wurde gelöscht).', true);
+    if (/sender/i.test(j.message || '')) throw new MailError('Brevo: Die Absenderadresse ist dort noch nicht bestätigt – erst unter „Absender“ hinzufügen und bestätigen. (' + (j.message || res.status) + ')', true);
     throw new MailError('Brevo hat den Versand abgelehnt: ' + (j.message || 'Fehler ' + res.status));
   }
   if (cfg.kind === 'mailjet') {
@@ -106,9 +122,9 @@ export async function deliver(cfg: MailCfg, secret: string, mail: Mail, o: { hel
       body: JSON.stringify({ Messages: [{ From: { Email: from, Name: fromName || from }, To: [{ Email: to }], Subject: subject, TextPart: mail.body, ...(replyTo ? { ReplyTo: { Email: replyTo } } : {}), ...(atts.length ? { Attachments: atts.map(a => ({ ContentType: a.type, Filename: a.name, Base64Content: bytesB64(a.data) })) } : {}) }] }) });
     const j = await res.json().catch(() => ({})) as { Messages?: { Status?: string; Errors?: { ErrorMessage?: string }[] }[]; ErrorMessage?: string };
     if (res.ok && j.Messages?.[0]?.Status === 'success') return;
-    if (res.status === 401) throw new MailError('Mailjet: API-Schlüssel oder geheimer Schlüssel stimmen nicht.');
+    if (res.status === 401) throw new MailError('Mailjet: API-Schlüssel oder geheimer Schlüssel stimmen nicht.', true);
     const msg = j.Messages?.[0]?.Errors?.[0]?.ErrorMessage || j.ErrorMessage || 'Fehler ' + res.status;
-    if (/sender|from/i.test(msg)) throw new MailError('Mailjet: Die Absenderadresse ist dort noch nicht bestätigt – erst unter „Absenderadressen & Domains“ hinzufügen und bestätigen. (' + msg + ')');
+    if (/sender|from/i.test(msg)) throw new MailError('Mailjet: Die Absenderadresse ist dort noch nicht bestätigt – erst unter „Absenderadressen & Domains“ hinzufügen und bestätigen. (' + msg + ')', true);
     throw new MailError('Mailjet hat den Versand abgelehnt: ' + msg);
   }
   if (cfg.kind === 'mailgun') {
@@ -123,12 +139,12 @@ export async function deliver(cfg: MailCfg, secret: string, mail: Mail, o: { hel
     const res = await f(base + '/v3/' + encodeURIComponent(cfg.domain || '') + '/messages', { method: 'POST', headers: { authorization: 'Basic ' + btoa('api:' + secret) }, body: form });
     if (res.ok) return;
     const t = await res.text().catch(() => '');
-    if (res.status === 401) throw new MailError('Mailgun: Der API-Schlüssel stimmt nicht.');
-    if (res.status === 404) throw new MailError('Mailgun: Die Domain „' + cfg.domain + '“ gibt es in der gewählten Region (' + (cfg.region === 'us' ? 'USA' : 'EU') + ') nicht. Domain und Region prüfen.');
+    if (res.status === 401) throw new MailError('Mailgun: Der API-Schlüssel stimmt nicht.', true);
+    if (res.status === 404) throw new MailError('Mailgun: Die Domain „' + cfg.domain + '“ gibt es in der gewählten Region (' + (cfg.region === 'us' ? 'USA' : 'EU') + ') nicht. Domain und Region prüfen.', true);
     if (res.status === 403) throw new MailError('Mailgun: Versand nicht erlaubt – ist die Domain schon bestätigt (DNS-Einträge)? Ohne bestätigte Domain gehen Mails nur an freigegebene Testadressen.');
     throw new MailError('Mailgun hat den Versand abgelehnt: ' + (t.slice(0, 200) || 'Fehler ' + res.status));
   }
-  throw new MailError('Unbekannter Versandweg.');
+  throw new MailError('Unbekannter Versandweg.', true);
 }
 
 /* ---------- SMTP (eigenes Postfach) über eine TCP-Verbindung von Cloudflare ---------- */
@@ -188,10 +204,10 @@ const STEP_MS = 15_000;
 export async function smtpSend(open: Opener, o: SmtpOpts, stepMs = STEP_MS) {
   let conn: Conn;
   try { conn = open(o.host, o.port, o.security === 'tls' ? 'on' : 'starttls'); }
-  catch { throw new MailError('Keine Verbindung zu ' + o.host + ':' + o.port + ' – Server und Port prüfen.'); }
+  catch { throw new MailError('Keine Verbindung zu ' + o.host + ':' + o.port + ' – Server und Port prüfen.', true); }
   let buf = '';
   const dec = new TextDecoder();
-  const timed = <T>(p: Promise<T>, what: string) => Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new MailError('Der Mailserver antwortet nicht (' + what + '). Server, Port und Verschlüsselung prüfen.')), stepMs))]);
+  const timed = <T>(p: Promise<T>, what: string) => Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new MailError('Der Mailserver antwortet nicht (' + what + '). Server, Port und Verschlüsselung prüfen.', true)), stepMs))]);
   /** Eine (ggf. mehrzeilige) Antwort lesen: „250-…“ … „250 …“. */
   const reply = async (what: string): Promise<{ code: number; text: string }> => {
     const lines: string[] = [];
@@ -199,7 +215,7 @@ export async function smtpSend(open: Opener, o: SmtpOpts, stepMs = STEP_MS) {
       const i = buf.indexOf('\n');
       if (i < 0) {
         const chunk = await timed(conn.read(), what);
-        if (!chunk) throw new MailError('Der Mailserver hat die Verbindung beendet (' + what + ').');
+        if (!chunk) throw new MailError('Der Mailserver hat die Verbindung beendet (' + what + ').', true);
         buf += dec.decode(chunk, { stream: true });
         continue;
       }
@@ -211,16 +227,16 @@ export async function smtpSend(open: Opener, o: SmtpOpts, stepMs = STEP_MS) {
   const send = (line: string) => timed(conn.write(enc.encode(line + '\r\n')), 'Senden');
   const expect = async (what: string, ok: number[], hint?: (code: number, text: string) => string) => {
     const r = await reply(what);
-    if (!ok.includes(r.code)) throw new MailError((hint ? hint(r.code, r.text) : 'Der Mailserver lehnt ab (' + what + ')') + ' – Antwort: ' + r.text.split('\n').pop());
+    if (!ok.includes(r.code)) throw new MailError((hint ? hint(r.code, r.text) : 'Der Mailserver lehnt ab (' + what + ')') + ' – Antwort: ' + r.text.split('\n').pop(), what !== 'Empfänger' && what !== 'Nachricht');
     return r;
   };
   try {
     try { await expect('Begrüßung', [220]); }
-    catch (e) { throw e instanceof MailError && /antwortet nicht|beendet/.test(e.message) ? new MailError('Keine Verbindung zu ' + o.host + ':' + o.port + ' – Server, Port und Verschlüsselung (465 = SSL/TLS, 587 = STARTTLS) prüfen.') : e; }
+    catch (e) { throw e instanceof MailError && /antwortet nicht|beendet/.test(e.message) ? new MailError('Keine Verbindung zu ' + o.host + ':' + o.port + ' – Server, Port und Verschlüsselung (465 = SSL/TLS, 587 = STARTTLS) prüfen.', true) : e; }
     await send('EHLO ' + o.helo);
     let ehlo = await expect('EHLO', [250]);
     if (o.security === 'starttls') {
-      if (!/^250[ -]STARTTLS\b/im.test(ehlo.text)) throw new MailError('Der Server bietet auf Port ' + o.port + ' kein STARTTLS an – mit Port 465 (SSL/TLS) versuchen.');
+      if (!/^250[ -]STARTTLS\b/im.test(ehlo.text)) throw new MailError('Der Server bietet auf Port ' + o.port + ' kein STARTTLS an – mit Port 465 (SSL/TLS) versuchen.', true);
       await send('STARTTLS');
       await expect('STARTTLS', [220], () => 'Der Server bietet kein STARTTLS – mit Port 465 (SSL/TLS) versuchen');
       conn = conn.startTls(); buf = '';
@@ -249,7 +265,7 @@ export async function smtpSend(open: Opener, o: SmtpOpts, stepMs = STEP_MS) {
   } catch (e) {
     // Netzwerkfehler (Name unbekannt, Verbindung abgelehnt, TLS) verständlich machen
     if (e instanceof MailError) throw e;
-    throw new MailError('Keine Verbindung zu ' + o.host + ':' + o.port + ' – Server, Port und Verschlüsselung (465 = SSL/TLS, 587 = STARTTLS) prüfen. (' + (e instanceof Error ? e.message : String(e)) + ')');
+    throw new MailError('Keine Verbindung zu ' + o.host + ':' + o.port + ' – Server, Port und Verschlüsselung (465 = SSL/TLS, 587 = STARTTLS) prüfen. (' + (e instanceof Error ? e.message : String(e)) + ')', true);
   } finally {
     await conn!.close().catch(() => {});
   }

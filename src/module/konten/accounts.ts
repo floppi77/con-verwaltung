@@ -8,7 +8,7 @@ import { attempt, giveBack, checkLock, clearFails, clientIp, recordFail, takeTry
 import { type ConRow, GONE_MSG, boardGone, needBoard, requireOrga, reauthLive } from '../../con';
 import { nameKey } from '../../rules';
 import { freeDisplayName, freeNickName } from '../../names';
-import { EMAIL, mailBudget, mailCfg, mailLeft, sendMail } from '../../mail';
+import { EMAIL, mailBudget, mailDown, mailCfg, mailLeft, sendMail } from '../../mail';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from '../../totp';
 import { qrSvg } from '../../qr';
@@ -265,7 +265,7 @@ export async function processAccess(env: Env, max = ACCESS_BATCH, origin?: strin
         await sendMail(env, to, 'Dein Zugang zur Pinnwand: ' + keep(con.name), mine ? accessText(con, g, people, direct, base, people[0].first, [], '', L, purge, by.first_name + ' ' + by.last_name)
           : accessText(con, g, people, direct, base, people[0].first, own.map(r => ({ first: r.first_name, email: ownMail(g, r) })), cancelText(await loadRegSettings(env, con), L), L, purge), L);
         ok = true;
-      } catch (e) { console.error('zugang', e); }
+      } catch (e) { console.error('zugang', e); if (mailDown(e)) { empty = true; break; } } // Versand gestört: später weiter, zählt nicht
       await noteStmt(env, g, who, mine, ok).run();
       if (ok) sent = true; else failed = true;
     }
@@ -372,7 +372,7 @@ export async function accessSend(req: Request, env: Env, con: ConRow, regId: str
 /** Orga: allen Bestätigten + Bezahlten, die noch keine Zugangs-Mail bekommen haben (Bestand vor den Konten), eine schicken. */
 export async function accessSendAll(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  if (!(await mailCfg(env))) fail(409, 'Erst den E-Mail-Versand einrichten: Startseite der Con-Verwaltung (als Admin) › Einstellungen › System › E-Mail-Versand.');
+  if (!(await mailCfg(env))) fail(409, 'Erst den E-Mail-Versand einrichten: Startseite von MeepleHost (als Admin) › Einstellungen › System › E-Mail-Versand.');
   const origin = new URL(req.url).origin;
   await rememberOrigin(env, origin);
   const r = await env.DB.prepare(`UPDATE registrations SET access_sent_ms = NULL WHERE con_id = ? AND access_sent_ms = 1 AND status = 'confirmed'
@@ -714,7 +714,7 @@ export async function deleteAccount(env: Env, id: string) {
 /* Zwei-Faktor für das eigene Konto (auch im halb angemeldeten Zustand, wenn der Betreiber es verlangt) */
 export async function accountTfaStart(req: Request, env: Env) {
   const a = await requireAccount(req, env, true);
-  if ((await tfaMode(env)) === 'off') fail(409, 'Zwei-Faktor ist auf dieser Con-Verwaltung ausgeschaltet.');
+  if ((await tfaMode(env)) === 'off') fail(409, 'Zwei-Faktor ist auf dieser Seite ausgeschaltet.');
   if (a.totp_secret) fail(409, 'Die Zwei-Faktor-Anmeldung ist schon eingeschaltet.');
   if (!a.pw_hash) fail(409, 'Bitte zuerst ein Passwort festlegen. Zwei-Faktor schützt die Anmeldung mit Passwort.');
   const inst = await env.DB.prepare("SELECT value FROM settings WHERE key = 'instance_name'").first<{ value: string }>();
@@ -741,7 +741,7 @@ export async function accountTfaEnable(req: Request, env: Env) {
 }
 export async function accountTfaDisable(req: Request, env: Env) {
   const a = await requireAccount(req, env), b = await readBody(req), lk = 'acct:' + a.username + ':' + clientIp(req);
-  if ((await tfaMode(env)) === 'required') fail(409, 'Auf dieser Con-Verwaltung ist die Zwei-Faktor-Anmeldung Pflicht.');
+  if ((await tfaMode(env)) === 'required') fail(409, 'Auf dieser Seite ist die Zwei-Faktor-Anmeldung Pflicht.');
   if (!a.totp_secret) return json({ ok: true, enabled: false });
   await attempt(env, lk);
   if (!(await verifyPassword(String(b.password ?? ''), { hash: a.pw_hash, salt: a.pw_salt, iterations: a.iterations })) || !(await useCode(env, a, b.code))) fail(403, 'Passwort oder Code stimmt nicht.');

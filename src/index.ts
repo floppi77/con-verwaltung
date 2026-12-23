@@ -2,9 +2,11 @@ import { backupTick } from './sicherung';
 import { withCurrency } from './currency';
 import { regularRun, turboStatus } from './turbo';
 import type { Env } from './env';
-import { handleApi } from './api';
+import { handleApi, isAdmin } from './api';
+import { SendError, recheckMail } from './mail';
+import { processReports } from './module/anmeldung/selbstauskunft';
 import { calendarFeed } from './module/pinnwand/programm';
-import { ApiError, errorResponse } from './http';
+import { ApiError, errorResponse, json } from './http';
 import { cleanPath, heartbeat, report, taskFailed } from './stoerungen';
 import { langOf, t, type Lang } from './i18n/i18n';
 import { processInvites, processReminders } from './module/einladungen/invites';
@@ -81,7 +83,10 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
       try { return await withCurrency(env, () => handleApi(req, { ...env, CTX: ctx, ORIGIN: url.origin })); }
       catch (e) {
         if (!(e instanceof ApiError)) ctx.waitUntil(report(env, 'server', req.method + ' ' + cleanPath(url.pathname), e));
-        return errorResponse(e, await langOf(req, env));
+        const lang = await langOf(req, env);
+        // Mail ging nicht raus: Admins sehen, woran es liegt; alle anderen nur, dass es nicht geklappt hat
+        if (e instanceof SendError && await isAdmin(req, env).catch(() => false)) return json({ error: t(e.message, lang) + ' ' + t(e.reason, lang), mailDown: e.down }, e.status);
+        return errorResponse(e, lang);
       }
     }
     // Pinnwand einer Con: /c/<kürzel> liefert immer dieselbe Seite (con.html); sie liest das Kürzel aus der Adresse.
@@ -157,6 +162,7 @@ export default {
       try { const r = await processAccess(env); if (r.sent || r.failed) console.log('Zugang', JSON.stringify(r)); await sys('Anmeldung', 'Pinnwand-Zugänge (zeitgesteuert)', r); } catch (e) { await taskFailed(env, 'Zugang', e); }
       if (!regular) return;
       try { await heartbeat(env); } catch (e) { console.error('Lebenszeichen', e); }
+      try { await recheckMail(env); const r = await processReports(env); if (r.sent || r.failed) console.log('Datenauskunft', JSON.stringify(r)); await sys('Datenauskunft', 'Datenauskünfte (nachgeholt)', r); } catch (e) { await taskFailed(env, 'Datenauskunft', e); }
       try { const r = await processFreshLinks(env); if (r.sent || r.failed) console.log('Frische Links', JSON.stringify(r)); await sys('Anmeldung', 'Frische Anmelde-Links vor der Con (zeitgesteuert)', r); } catch (e) { await taskFailed(env, 'Frische Anmelde-Links', e); }
       try { const n = await autoArchive(env); if (n) { console.log('Archiviert', n); await logSystem(env, 'Cons', n + (n === 1 ? ' Con' : ' Cons') + ' automatisch archiviert (eine Woche nach dem Ende)'); } } catch (e) { await taskFailed(env, 'Archiv', e); }
       try { const gone = await autoDeleteArchived(env); if (gone.length) { console.log('Archiv gelöscht', gone.join(', ')); await logSystem(env, 'Cons', 'Archivierte Cons automatisch gelöscht: ' + gone.join(', ')); } } catch (e) { await taskFailed(env, 'Archiv löschen', e); }

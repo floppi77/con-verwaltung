@@ -265,7 +265,7 @@ export function orgaHinweise(w, o) {
       [tH('Wichtige Ansage an alle'), tH('Pinnwand › <b>Mitteilungen</b> › Mitteilung veröffentlichen. Alle sehen einen Hinweis; wer Benachrichtigungen an hat, bekommt sie aufs Handy.')],
       [tH('Wer darf auf die Pinnwand?'), tH('Pinnwand › <b>Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt (oder fest offen/zu). Offen: alle mit Name + PIN. Zu: Helfer und Gäste dort mit <b>„Person anlegen“</b> eintragen, nur sie brauchen eine PIN.')],
       [tH('Pinnwand-Zugang'), tH('Kommt per Mail, sobald <b>bezahlt</b>, an Begleitpersonen mit eigener E-Mail-Adresse direkt. Nochmal: Teilnehmende › Anmeldungen › <b>„Zugang erneut schicken“</b>. Neuer Anmelde-Link: selbst auf der Pinnwand oder ⚙️ Einstellungen › Teilnehmer-Konten.')],
-      [tH('Menüpunkt fehlt?'), tH('Unten im Menü <b>„Alles anzeigen“</b> antippen. „Springe zu …“ findet immer alles.')],
+      [tH('Bereich gesucht?'), tH('<b>„Springe zu …“</b> oben im Menü findet jeden Bereich.')],
       [tH('PIN vergessen'), tH('Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Pinnwand › Personen &amp; PINs › <b>Neue PIN</b>, persönlich sagen.')],
       [tH('Person ohne Handy'), tH('Am Tisch <b>Zahnrad › „Mitspieler verwalten“</b>, aus der Liste wählen und eintragen. Ist sie nicht angemeldet (z. B. Helfer): erst <b>Personen &amp; PINs › Person anlegen</b>.')],
       [tH('Zwei Personen, ein Handy'), tH('Mit Konto: nacheinander die Anmelde-Links beider Personen öffnen – beide bleiben auf dem Handy. Ohne Konto: am Tisch <b>„⋯“ › „Weitere Person“</b> mit eigenem Namen und PIN.')],

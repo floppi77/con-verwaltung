@@ -1,6 +1,6 @@
 # Demo-Instanz
 
-Wer anderen die Con-Verwaltung zum Ausprobieren zeigen will – auch die Admin-Seite –, richtet dafür eine **eigene Instanz** ein (wie jede andere über den Deploy-Knopf, siehe [README](../README.md)) und schaltet dort den **Demo-Modus** ein. Auf allen anderen Instanzen ist der Demo-Modus aus und ändert nichts.
+Wer anderen MeepleHost zum Ausprobieren zeigen will – auch die Admin-Seite –, richtet dafür eine **eigene Instanz** ein (wie jede andere über den Deploy-Knopf, siehe [README](../README.md)) und schaltet dort den **Demo-Modus** ein. Auf allen anderen Instanzen ist der Demo-Modus aus und ändert nichts.
 
 ## Was der Demo-Modus macht
 

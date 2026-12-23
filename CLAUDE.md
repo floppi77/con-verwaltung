@@ -1,4 +1,4 @@
-# Con-Verwaltung – Hinweise für Claude
+# MeepleHost – Hinweise für Claude
 
 - Plan und Entscheidungen: `docs/archiv/Umzugsplan-2027.md` (historisch) (Entscheidungen vom 1.12.2026: Name + PIN je Con, Name ≤ 12 / Nickname ≤ 8 Zeichen, E-Mail freiwillig für PIN-Rücksetzung, Nachrichten an Ersteller / an den Tisch / Tisch-Chat, Push nur beim Nachrücken, eigene Instanz je Veranstalter per „Deploy to Cloudflare“).
 - Vorgänger: Apps-Script-Projekt in `../google-apps-script` (Code.js, Index.html, tests/server.test.js) – Logik und Texte von dort übernehmen.

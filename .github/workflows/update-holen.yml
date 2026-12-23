@@ -1,4 +1,4 @@
-# „Update holen“: neue Version der Con-Verwaltung in deine eigene Kopie übernehmen.
+# „Update holen“: neue Version von MeepleHost in deine eigene Kopie übernehmen.
 # So geht’s: GitHub › dein Projekt › Actions › „Update holen“ › „Run workflow“.
 # Danach veröffentlicht Cloudflare automatisch neu (inklusive Datenbank-Erweiterungen). Nicht während der Con!
 name: Update holen

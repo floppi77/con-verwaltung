@@ -452,7 +452,7 @@ def build_orga(logo, con, url, slug, orga_url):
                                     'bis sie sie geöffnet haben; wer Benachrichtigungen an hat, bekommt sie aufs Handy.'),
         ('Pinnwand-Zugang', 'Kommt per Mail, sobald <b>bezahlt</b>, an Begleitpersonen mit eigener E-Mail-Adresse direkt. Nochmal: Teilnehmende › Anmeldungen › <b>„Zugang erneut schicken“</b>. '
                             'Neuer Anmelde-Link: selbst auf der Pinnwand oder Einstellungen › Teilnehmer-Konten.'),
-        ('Menüpunkt fehlt?', 'Unten im Menü <b>„Alles anzeigen“</b> antippen. „Springe zu …“ findet immer alles.'),
+        ('Bereich gesucht?', '<b>„Springe zu …“</b> oben im Menü findet jeden Bereich.'),
         ('PIN vergessen', 'Mit hinterlegter E-Mail geht es selbst über <b>„PIN vergessen?“</b>. Sonst: Pinnwand › Personen &amp; PINs › '
                           '<b>Neue PIN</b>, persönlich sagen.'),
         ('Person ohne Handy', 'Am Tisch <b>Zahnrad › „Mitspieler verwalten“</b>, aus der Liste wählen und eintragen. Nicht angemeldet (z. B. Helfer): '

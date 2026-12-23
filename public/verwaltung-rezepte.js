@@ -70,7 +70,7 @@ export function recipeLibrary(h) {
     const tabs = el('div', { class: 'rl-tabs', role: 'tablist' }, [['rezepte', T('📖 Rezepte')], ['anleitung', T('🧑‍🍳 Kochanleitung')], ['allergene', T('⚠️ Allergene')]].map(([k, t]) =>
       el('button', { type: 'button', role: 'tab', class: 'rl-tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; openId = null; rerender(); } }, mitIco(t))));
     const body = tab === 'anleitung' ? guideView() : tab === 'allergene' ? allergenView() : openId ? detail() : list();
-    return el('div', { class: 'vw-sec' }, help(T('Rezepte für alle Cons dieser Con-Verwaltung: 20 Vorlagen (mit Fleisch, vegetarisch, vegan) und eure eigenen. Unter Kochen & Einkaufen übernimmst du ein Rezept in eine Mahlzeit – die Einkaufsliste rechnet es auf die Mitessenden hoch.')), tabs, body);
+    return el('div', { class: 'vw-sec' }, help(T('Rezepte für alle Cons dieser Seite: 20 Vorlagen (mit Fleisch, vegetarisch, vegan) und eure eigenen. Unter Kochen & Einkaufen übernimmst du ein Rezept in eine Mahlzeit – die Einkaufsliste rechnet es auf die Mitessenden hoch.')), tabs, body);
   }
   function list() {
     const search = input({ type: 'search', ph: T('Suchen: Name, Zutat, Kategorie …'), label: T('Rezepte suchen'), value: q });

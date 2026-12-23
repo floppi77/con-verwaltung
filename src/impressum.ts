@@ -10,10 +10,10 @@ import { t, type Lang } from './i18n/i18n';
 export const IMPRESSUM_MAX = 4000;
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const DEMO_DE = 'Beispiel: Dies ist die Demo der Con-Verwaltung. Alle Angaben hier sind erfunden und zeigen nur, wie ein Impressum aussieht.\n\n' // i18n-ok: englische Fassung daneben
+const DEMO_DE = 'Beispiel: Dies ist die Demo von MeepleHost. Alle Angaben hier sind erfunden und zeigen nur, wie ein Impressum aussieht.\n\n' // i18n-ok: englische Fassung daneben
   + 'Angaben gemäß § 5 Digitale-Dienste-Gesetz (DDG)\n\nSpieleverein Musterstadt e. V.\nMusterstraße 1\n12345 Musterstadt\n\n'
   + 'Vertreten durch: Maxi Mustermann (Vorsitz)\nRegistergericht: Amtsgericht Musterstadt, Registernummer: VR 0000\n\n'
-  + 'Kontakt\nE-Mail: kontakt@example.org\nTelefon: 0000 000000\n\nDiese Seiten laufen mit der Software Con-Verwaltung. Verantwortlich für die Inhalte ist der oben genannte Betreiber.';
+  + 'Kontakt\nE-Mail: kontakt@example.org\nTelefon: 0000 000000\n\nDiese Seiten laufen mit der Software MeepleHost. Verantwortlich für die Inhalte ist der oben genannte Betreiber.';
 
 /** „Kein Impressum – nur private Veranstaltungen“ (Einstellungen › Impressum): keine Links, kein Hinweis in der Vorabprüfung. */
 export async function impressumOff(env: Env): Promise<boolean> {
@@ -43,7 +43,7 @@ function contactForm(lang: Lang): string {
     '<label class="lbl" for="k-msg">' + T('Nachricht') + '</label><textarea id="k-msg" name="message" rows="7" maxlength="3000" required minlength="5"></textarea>' +
     // für Bots: unsichtbares Feld – wer es ausfüllt, verschickt nichts
     '<div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="k-web">Website</label><input id="k-web" name="website" type="text" tabindex="-1" autocomplete="off"></div>' +
-    '<p class="help">' + T('Deine Nachricht geht per E-Mail an die Betreiber dieser Seiten. Name, E-Mail-Adresse und Nachricht nutzen wir nur, um dir zu antworten; die Con-Verwaltung speichert sie nicht.') + '</p>' +
+    '<p class="help">' + T('Deine Nachricht geht per E-Mail an die Betreiber dieser Seiten. Name, E-Mail-Adresse und Nachricht nutzen wir nur, um dir zu antworten; MeepleHost speichert sie nicht.') + '</p>' +
     '<div class="err" role="alert"></div><p class="help kontakt-ok" role="status" hidden></p>' +
     '<button class="btn btn-primary" type="submit" style="justify-self:start">' + T('Nachricht senden') + '</button></form>' +
     '<script src="/kontakt.js" defer></script>';

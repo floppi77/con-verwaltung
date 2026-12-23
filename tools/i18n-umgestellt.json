@@ -8,7 +8,6 @@
   "client/pinnwand/modul-spiele.js",
   "client/pinnwand/modul-spielpartner.js",
   "client/pinnwand/modul-statistik.js",
-  "public/ansicht.js",
   "public/guv.js",
   "public/kennzahlen.js",
   "public/kontoauszug.js",

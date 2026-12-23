@@ -1,4 +1,4 @@
-// Einstellungen der Con-Verwaltung (Startseite › ⚙️ Einstellungen): eigener Admin-Zugang, weitere Admins, Teilnehmer-Konten.
+// Einstellungen von MeepleHost (Startseite › ⚙️ Einstellungen): eigener Admin-Zugang, weitere Admins, Teilnehmer-Konten.
 // Gilt für die ganze Instanz, nicht für eine Con. Helfer kommen von app.js (k).
 import { printRecovery, tfaSetup } from './zwei-faktor.js';
 import { T, tf, pluralT } from './verwaltung-i18n.js';
@@ -225,7 +225,7 @@ export function instanceSections(k) {
       tfa.username = r.username; toast(tf('Benutzername: {*}', r.username), 5000); rerender();
     }));
     return el('div', { class: 'vw-sec' },
-      help(T('Dein eigener Zugang – gilt für die ganze Con-Verwaltung (alle Cons). Weitere Admins: unter „Admins“.')),
+      help(T('Dein eigener Zugang – gilt für ganz MeepleHost (alle Cons). Weitere Admins: unter „Admins“.')),
       tfa ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Benutzername') }),
         field(T('Damit meldest du dich an'), uname, T('3–32 Zeichen, ohne Leerzeichen; Groß- und Kleinschreibung egal.')), el('div', { class: 'actions' }, saveName)) : null,
       tfaCard(),

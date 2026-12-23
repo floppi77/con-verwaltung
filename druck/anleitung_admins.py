@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erzeugt docs/Anleitung-Admins.pdf: Bedienungsanleitung für neue Admins einer laufenden Con-Verwaltung
+"""Erzeugt docs/Anleitung-Admins.pdf: Bedienungsanleitung für neue Admins einer laufenden MeepleHost-Seite
 (Einladung annehmen, zurechtfinden, Ablauf einer Con von der Planung bis nach der Con, häufige Fragen).
 
 Aufruf (im Projektordner):  python3 druck/anleitung_admins.py
@@ -19,7 +19,7 @@ OUT = ROOT / 'docs' / 'Anleitung-Admins.pdf'
 
 def build():
     c = canvas.Canvas(str(OUT), pagesize=A4)
-    c.setTitle('Con-Verwaltung – Anleitung für Admins'); c.setAuthor('Con-Verwaltung'); c.setSubject('Version ' + VERSION)
+    c.setTitle('MeepleHost – Anleitung für Admins'); c.setAuthor('MeepleHost'); c.setSubject('Version ' + VERSION)
     BOTTOM = 22 * mm
     page = [1]
     logo = logo_image('', {}, str(ROOT / 'public' / 'logo-512.png'))
@@ -27,14 +27,14 @@ def build():
     def finish_page():
         c.setStrokeColor(BORDER); c.setLineWidth(0.8); c.line(M, 17 * mm, W - M, 17 * mm)
         c.setFillColor(MUTED); c.setFont('Sans-Medium', 9)
-        c.drawString(M, 11.5 * mm, 'Con-Verwaltung ' + VERSION + ' · Anleitung für Admins · ' + REPO.replace('https://', ''))
+        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Anleitung für Admins · ' + REPO.replace('https://', ''))
         c.drawRightString(W - M, 11.5 * mm, 'Seite %d' % page[0])
 
     def new_page():
         finish_page(); c.showPage(); page[0] += 1
         bh = 16 * mm
         c.setFillColor(GREEN_DARK); c.rect(0, H - bh, W, bh, stroke=0, fill=1)
-        c.setFillColor(white); c.setFont('Sans-Black', 14); c.drawString(M, H - bh + 5.6 * mm, 'Die Con-Verwaltung bedienen')
+        c.setFillColor(white); c.setFont('Sans-Black', 14); c.drawString(M, H - bh + 5.6 * mm, 'MeepleHost bedienen')
         c.setFont('Sans-Medium', 10); c.setFillColor(HexColor('#bfe3cc')); c.drawRightString(W - M, H - bh + 5.8 * mm, 'Anleitung für Admins')
         return H - bh - 9 * mm
 
@@ -102,9 +102,9 @@ def build():
         return y - bh - 3 * mm
 
     # ---------- Seite 1: Worum es geht ----------
-    y = header(c, logo, 'Anleitung für Admins', 'Die Con-Verwaltung bedienen', 'Für neue Admins – vom ersten Anmelden bis nach der Con')
+    y = header(c, logo, 'Anleitung für Admins', 'MeepleHost bedienen', 'Für neue Admins – vom ersten Anmelden bis nach der Con')
     y -= 8 * mm
-    y = text(y, 'Die Con-Verwaltung organisiert eure Brettspiel-Con an einem Ort: die <b>Anmeldung</b> (mit Zimmern, Essen, Kosten und Warteliste), '
+    y = text(y, 'MeepleHost organisiert eure Brettspiel-Con an einem Ort: die <b>Anmeldung</b> (mit Zimmern, Essen, Kosten und Warteliste), '
                 'die <b>Spieltisch-Pinnwand</b> (Tische eröffnen, mitspielen, Mitteilungen, Essensabfragen, Spiele und Flohmarkt) und alles, '
                 'was die Orga dafür braucht. Du musst nichts installieren – alles läuft im Browser, am PC genauso wie am Handy. '
                 'Diese Anleitung erklärt, wo du was findest und wie eine Con typischerweise abläuft. Oben lässt sich die Oberfläche mit dem Sprachknopf '
@@ -112,7 +112,7 @@ def build():
 
     y = heading(y, 'Drei Teile, die du kennen solltest')
     y = table(y, [
-        ('Startseite', 'Die Adresse eurer Con-Verwaltung (z. B. <b>con-verwaltung.…workers.dev</b>). Hier stehen alle Cons. Als Admin legst du '
+        ('Startseite', 'Die Adresse eurer MeepleHost-Seite (z. B. <b>con-verwaltung.…workers.dev</b>). Hier stehen alle Cons. Als Admin legst du '
                        'hier neue Cons an und veröffentlichst und archivierst sie. Was für alle Cons gilt (E-Mail-Versand, Admins, Konten), steht unter <b>„Einstellungen“</b>. Ganz oben dort führt der <b>Einrichtungsassistent</b> Schritt für Schritt durch die Grundeinstellungen.'),
         ('Pinnwand einer Con', 'Die Adresse <b>…/c/&lt;kürzel&gt;</b>, z. B. …/c/vps-con-2027. Das sehen die Teilnehmenden: Spieltische, '
                                'Infos, Spiele &amp; Flohmarkt. Als Admin kannst du dort jeden Tisch bearbeiten und Leute eintragen.'),
@@ -124,7 +124,7 @@ def build():
     y = table(y, [
         ('Admin (du)', 'Alles: alle Cons, alle Einstellungen, Orga-Links, Teilnehmer-Konten, Daten löschen. '
                        'Anmeldung mit <b>Benutzername + Passwort</b> (und Zwei-Faktor-Code).'),
-        ('Haupt-Admin', 'Wer die Con-Verwaltung eingerichtet hat. Lädt weitere Admins ein und kümmert sich um Updates.'),
+        ('Haupt-Admin', 'Wer MeepleHost eingerichtet hat. Lädt weitere Admins ein und kümmert sich um Updates.'),
         ('Orga (Helfer)', 'Bekommt einen <b>Orga-Link</b> für genau eine Con – ohne Passwort. Darf dort fast alles verwalten '
                           '(Tische, Anmeldungen, Mitteilungen) – Zusage und Warteliste vergeben aber nur Admins, und der Admin-Bereich bleibt zu.'),
         ('Teilnehmende', 'Melden sich über die Anmeldeseite an. Nach der Zahlung bekommen sie ein <b>Konto</b> für die Pinnwand '
@@ -162,7 +162,7 @@ def build():
                              'Auf Wunsch (Startseite) werden archivierte Cons <b>nach 3 Monaten</b> gelöscht; Einwilligungen für Einladungen bleiben in der Einladungsliste.'),
         ('Knöpfe je Con', '<b>Verwaltung</b> · <b>Veröffentlichen</b> / <b>Als Entwurf</b> · <b>Archivieren</b> / <b>Wieder aktiv</b> · '
                           '<b>Löschen</b> (nur mit Eingabe des Kürzels – löscht alles endgültig).'),
-        ('Darunter', 'E-Mail-Versand (einrichten/ändern), Hinweise zu Updates, der <b>Name der Con-Verwaltung</b> (Kopfzeile, Browser-Tab), das Farbschema der Startseite und die <b>Sprache für alle</b>.'),
+        ('Darunter', 'E-Mail-Versand (einrichten/ändern), Hinweise zu Updates, der <b>Name der Seite</b> (Kopfzeile, Browser-Tab), das Farbschema der Startseite und die <b>Sprache für alle</b>.'),
     ])
     y = text(y, '<b>Neue Con:</b> „+ Neue Con“ – leer oder aus einer Vorlage beginnen, dann Name, Kürzel für die Adresse (z. B. sommertreffen-2027), Zeitraum, '
                 'zuletzt per Frage, was die Con nutzt (Pinnwand, Anmeldung, Essen; „Genauer einstellen“ zeigt alle Module). Danach geht es direkt in ihre Verwaltung. Mit Vorlage '
@@ -303,7 +303,7 @@ def build():
                                           'Rot <b>„Mail prüfen“</b>: Adresse abgelehnt. Ändern unter „Bearbeiten“.'),
         ('Anmelde-Link weg oder abgelaufen', 'Abgelaufenen Link trotzdem antippen oder auf der Pinnwand beim Einloggen „Anmelde-Link per Mail schicken“. Eine Woche vor der Con kommt automatisch ein frischer. Sonst '
                                               '<b>Einstellungen › Teilnehmer-Konten</b> › Zugang zurücksetzen.'),
-        ('Ein Menüpunkt fehlt?', 'Das Menü zeigt zuerst nur das Nötigste. Unten im Menü holt <b>„Alles anzeigen“</b> den Rest dazu; das merkt sich dein Gerät. „Springe zu …“ findet immer alles.'),
+        ('Ein Menüpunkt fehlt?', 'Vielleicht ist das Modul dazu aus: <b>Con › Module</b>. Sonst findet <b>„Springe zu …“</b> oben im Menü jeden Bereich.'),
         ('PIN vergessen (ohne Konto)', 'Mit E-Mail selbst über „PIN vergessen?“, sonst <b>Pinnwand › Personen &amp; PINs</b> › Person › '
                                        '„Neue PIN setzen“ (persönlich sagen).'),
         ('Pinnwand nur für Angemeldete?', '<b>Pinnwand › Personen &amp; PINs › „Wer darf auf die Pinnwand?“</b>: automatisch (zu, sobald es eine '
@@ -311,7 +311,7 @@ def build():
                                           'Wer den Zugang verliert (storniert, gelöscht), fliegt auch aus der Live-Verbindung. Kalender-Links einzelner Partien gehen ohne Anmeldung.'),
         ('Jemand ohne Handy', 'Am Tisch Zahnrad › „Mitspieler verwalten“ › aus der Liste wählen. Nicht in der Liste: erst „Person anlegen“.'),
         ('Falscher Name, Doppeleintrag', '<b>Personen &amp; PINs</b> › Person › „Name ändern“ bzw. „Person löschen“ (Tische der Person bleiben).'),
-        ('Mail geht nicht raus', 'Startseite › Einstellungen › System › E-Mail-Versand: Testmail schicken – die Meldung sagt, was fehlt. Über der Tagesgrenze geht der Rest morgen raus.'),
+        ('Mail geht nicht raus', '<b>Einstellungen › E-Mail-Versand</b>: Testmail schicken – die Meldung sagt, was fehlt. Beim Google-Skript: Code kopieren, im Skript ersetzen, als neue Version bereitstellen, <b>„Verbindung prüfen“</b>. Wartende Mails gehen danach von selbst raus, über der Tagesgrenze am nächsten Tag.'),
         ('Eigenes Passwort vergessen', 'Ein anderer Admin bzw. der Haupt-Admin hilft (neuer Einladungslink). Der Haupt-Admin selbst nutzt '
                                        'Startseite › Admin › „Passwort vergessen?“ mit dem Einrichtungscode. Beides beendet auch die Sperre nach Fehlversuchen.'),
         ('Handy mit Authenticator weg', 'Bei der Anmeldung den <b>Wiederherstellungscode</b> statt des App-Codes eingeben, danach Zwei-Faktor neu einrichten.'),

@@ -108,7 +108,7 @@ export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
   const regs = await loadRegSettings(env, con);
   const warnings = Object.fromEntries(VARIANTS.map(v => [v, invoiceWarnings(v, cfg, issuer)]));
   return json({ canEdit: who.admin, issuer, cfg, warnings, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(summary), mailReady: !!(await mailCfg(env)),
-    fingerprint: who.admin ? await certFingerprint(env, issuer.name || 'Con-Verwaltung').catch(() => '') : '',
+    fingerprint: who.admin ? await certFingerprint(env, issuer.name || 'MeepleHost').catch(() => '') : '',
     candidates: regs.payment === false ? [] : cand.results.map(c => ({ id: c.id, partial: c.partial, ref: refText(regs, c.ref_no), email: c.email, amount: c.amount, name: c.name || '', billing: billingOf(c.billing) })) });
 }
 

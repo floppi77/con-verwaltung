@@ -95,8 +95,9 @@ export async function overview(req: Request, env: Env, con: ConRow) {
     if (n) todo.push({ level: 'kritisch', text: n === 1 ? 'Eine Rundmail konnte nicht zugestellt werden.' : n + ' Rundmails konnten nicht zugestellt werden.', ...at('rundmail', 'Rundmail') });
   }
   if (who.admin) {
-    const n = await openReports(env);
+    const { open: n, wait } = await openReports(env);
     if (n) todo.push({ level: 'kritisch', text: n === 1 ? 'Jemand hat eine Datenauskunft angefordert.' : n + ' Personen haben eine Datenauskunft angefordert.', link: '/#/einstellungen/auskunft', label: 'Datenauskunft' });
+    if (wait) todo.push({ level: 'kritisch', text: wait === 1 ? 'Eine Datenauskunft wartet, weil der Mailversand gerade nicht geht. Danach verschickt die App sie von selbst.' : wait + ' Datenauskünfte warten, weil der Mailversand gerade nicht geht. Danach verschickt die App sie von selbst.', link: '/#/e-mail-versand', label: 'E-Mail-Versand' });
   }
   if (who.admin) for (const x of await incidentTodo(env)) todo.push({ ...x, link: '/#/einstellungen/stoerungen', label: 'Störungen' });
   if (who.admin && over) {

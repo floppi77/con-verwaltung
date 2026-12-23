@@ -24,22 +24,22 @@ def link(url, text=None):
 
 def build():
     c = canvas.Canvas(str(OUT), pagesize=A4)
-    c.setTitle('Con-Verwaltung – Guide for organisers'); c.setAuthor('Con-Verwaltung'); c.setSubject('Version ' + VERSION)
+    c.setTitle('MeepleHost – Guide for organisers'); c.setAuthor('MeepleHost'); c.setSubject('Version ' + VERSION)
     BOTTOM = 22 * mm
     page = [1]
-    logo = logo_image('', {}, str(ROOT / 'public' / 'logo-512.png'))  # Con-Verwaltung logo
+    logo = logo_image('', {}, str(ROOT / 'public' / 'logo-512.png'))  # MeepleHost logo
 
     def finish_page():
         c.setStrokeColor(BORDER); c.setLineWidth(0.8); c.line(M, 17 * mm, W - M, 17 * mm)
         c.setFillColor(MUTED); c.setFont('Sans-Medium', 9)
-        c.drawString(M, 11.5 * mm, 'Con-Verwaltung ' + VERSION + ' · Guide for organisers · ' + REPO.replace('https://', ''))
+        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Guide for organisers · ' + REPO.replace('https://', ''))
         c.drawRightString(W - M, 11.5 * mm, 'Page %d' % page[0])
 
     def new_page():
         finish_page(); c.showPage(); page[0] += 1
         bh = 16 * mm
         c.setFillColor(GREEN_DARK); c.rect(0, H - bh, W, bh, stroke=0, fill=1)
-        c.setFillColor(white); c.setFont('Sans-Black', 14); c.drawString(M, H - bh + 5.6 * mm, 'Setting up your own Con-Verwaltung')
+        c.setFillColor(white); c.setFont('Sans-Black', 14); c.drawString(M, H - bh + 5.6 * mm, 'Setting up your own MeepleHost site')
         c.setFont('Sans-Medium', 10); c.setFillColor(HexColor('#bfe3cc')); c.drawRightString(W - M, H - bh + 5.8 * mm, 'Guide for organisers')
         return H - bh - 9 * mm
 
@@ -102,9 +102,9 @@ def build():
         return y - bh - 3 * mm
 
     # ---------- Page 1 ----------
-    y = header(c, logo, 'Guide for organisers', 'Your own Con-Verwaltung', 'Game table board for board game cons · free on Cloudflare')
+    y = header(c, logo, 'Guide for organisers', 'Your own MeepleHost site', 'Game table board for board game cons · free on Cloudflare')
     y -= 8 * mm
-    y = text(y, 'With Con-Verwaltung your con gets a <b>registration</b> (with rooms, meals, costs and waiting list) and its '
+    y = text(y, 'With MeepleHost your con gets a <b>registration</b> (with rooms, meals, costs and waiting list) and its '
                 'own <b>game table board</b>: open tables, join in, find someone to explain the rules, waiting list with notification, table chat, announcements '
                 'and programme from the organisers, “My plan” with calendar subscription, food, brought games and wish games, flea market. Whoever has paid gets an <b>account</b> for the board – also valid '
                 'for future cons. You run it '
@@ -150,7 +150,7 @@ def build():
              'Then let it publish – this takes a few minutes. At the end Cloudflare shows the address of your instance.')
     y = step(y, 4, 'Set up in three steps',
              'Open the address <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev</b>. The start page guides you through it (the language button at the top switches to English): '
-             '<b>1 · Access</b> – setup code and name of your Con-Verwaltung; <b>2 · Admin access</b> – your username and a password with at least 10 characters; '
+             '<b>1 · Access</b> – setup code and name of your MeepleHost site; <b>2 · Admin access</b> – your username and a password with at least 10 characters; '
              '<b>3 · First con</b> – name, short name for the address (e.g. <b>summer-meet-2027</b>), period with start and end. '
              'You are then the <b>main admin</b> and signed in. On the start page, do <b>“Prepare updates”</b> right away: '
              'enter the GitHub address, <b>“Set up the update function”</b>, on GitHub <b>“Commit changes”</b> – once, one minute.')
@@ -167,7 +167,7 @@ def build():
              'send a <b>test email</b> first, then save. Emails go out in the language set for everyone.')
     y = step(y, 7, 'Set up the con',
              'In Management under <b>Con</b>: <b>Modules</b> (what the con uses – e.g. board only, registration only or free without prices; default: everything), <b>Location &amp; dates</b> (also the time zone if the con takes place abroad), <b>Name &amp; appearance</b> (colour scheme, logo, favicon); under <b>Food</b> the <b>meal plan</b> (meals at a set time or with start and end; for self-catering: cook / order / everyone for themselves per meal; shopping lists under Cooking &amp; shopping, 20 recipe templates with allergens under Recipe collection); '
-             'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields, “Rules explainer needed”) and <b>Quick picks</b> (pub quiz, Clocktower, filler games, Werewolves, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password). The menu first shows only the essentials, <b>“Show everything”</b> adds the rest. Changed something by mistake? <b>Con › Change history</b> restores any changed setting. '
+             'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields, “Rules explainer needed”) and <b>Quick picks</b> (pub quiz, Clocktower, filler games, Werewolves, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password). <b>“Jump to …”</b> at the top of the menu finds every section. Changed something by mistake? <b>Con › Change history</b> restores any changed setting. '
              'On the start page set the status (menu with the three dots on the con): <b>draft</b> is seen only by admin and organisers, <b>active</b> by everyone; after the con <b>“Archive”</b> – '
              'then it is listed under <b>“Archived cons”</b> to look back at. The bar at the top leads back with <b>“Cons”</b>.')
     y = step(y, 8, 'Open registration (if you use it)',
@@ -216,7 +216,7 @@ def build():
     ])
     # ---------- Images ----------
     y = heading(y, 'Images: logo and favicon', 22 * mm)
-    y = text(y, 'Con-Verwaltung doesn\'t store images itself, only their <b>address</b>. So for each image you need a '
+    y = text(y, 'MeepleHost doesn\'t store images itself, only their <b>address</b>. So for each image you need a '
                 '<b>direct image address</b> that starts with <b>https://</b> and shows only the image in the browser (no preview page).')
     y = table(y, [
         ('Logo', 'Appears at the top of the board as a <b>circle</b> on a white background (64 pixels, 49 pixels on a phone; larger on notices). '
@@ -254,7 +254,7 @@ def build():
         'two-factor is then off). Other admins get a new invitation link from the main admin.',
         '<b>Next con:</b> on the start page <b>“New con”</b> and under <b>“Copy settings from”</b> choose the old one – '
         'rooms, subtitle, logo, favicon and the modules are copied. One week after the end a con is <b>archived</b> automatically – '
-        'then only the admin sees it. If you wish, Con-Verwaltung deletes archived cons <b>after 3 months</b> (start page › Archived cons); consents for invitations are kept.',
+        'then only the admin sees it. If you wish, MeepleHost deletes archived cons <b>after 3 months</b> (start page › Archived cons); consents for invitations are kept.',
         '<b>Data and privacy:</b> Everything is in your Cloudflare account; you are responsible for it. PINs and passwords only as a check value. '
         'After the con delete under <b>Admin › Data after the con</b> – four steps, in any order: sensitive data (e.g. allergies), private messages, registration and board data (name and email only remain with '
         'consent to invitations; participant accounts remain until someone deletes them). Database firmly in the EU: create it by hand beforehand (see README).',
@@ -267,7 +267,8 @@ def build():
     y = text(y, 'If the start page (as admin) shows <b>“New version … available”</b>, you take it over with one click. What\'s new: '
                 + link(REPO + '/blob/main/CHANGELOG.md', 'CHANGELOG.md') + ' · in detail (German): ' + link(REPO + '/blob/main/docs/Update.md', 'docs/Update.md') + '.')
     y = bullets(y, [
-        'The first time, enter the address of your GitHub project; after that <b>“Get update (GitHub)”</b> leads there: <b>“Run workflow”</b> › green button. '
+        'First tap <b>“Back up and download”</b> there. This gives you your data as a file in case something goes wrong during the update.',
+        'The first time, enter the address of your GitHub project; after that <b>“Fetch update (GitHub)”</b> leads there: <b>“Run workflow”</b> › green button. '
         '<b>Once:</b> “Set up the update function (GitHub)” on the start page, there <b>“Commit changes”</b>. Change it later: <b>Settings › System › Updates</b>.',
         'After about a minute the run is green; Cloudflare publishes <b>by itself</b> (1–3 minutes, with database extensions). '
         'Data, settings and images remain. <b>Don\'t</b> update <b>during a con</b>; if necessary go back in Cloudflare under <b>Deployments</b>.',

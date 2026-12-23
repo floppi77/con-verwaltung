@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { buildMessage, type Conn, encodeWord, MailError, smtpSend } from '../src/mailsend';
-import { mailLeft, mailPerDay } from '../src/mail';
+import { mailLeft, mailPerDay, sendMail } from '../src/mail';
 
 const call = async (path: string, body?: unknown, o: { token?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.150' };
@@ -36,6 +36,32 @@ it('Alte Einstellung (Apps Script ohne „kind“) gilt weiter – mit 90 Mails 
   });
 });
 
+it('Google-Skript mit neu kopiertem Code: Der vorgemerkte Schlüssel gilt, sobald das Skript ihn verlangt; der alte wird nie angezeigt', async () => {
+  let imSkript = 'alt-geheim-alt-geheim'; const raus: any[] = [];
+  const skript = (_: string, i: RequestInit) => { const d = JSON.parse(String(i.body)); if (d.secret !== imSkript) return new Response('{"ok":false,"error":"secret"}'); if (d.caps) return new Response('{"ok":true,"att":true}'); raus.push(d); return new Response('{"ok":true}'); };
+  const cfg = async () => JSON.parse((await DB.prepare("SELECT value FROM settings WHERE key = 'mail'").first<{ value: string }>())!.value), senden = () => sendMail(env as any, 'wer@example.org', 'Hallo', 'Text');
+  for (const p of ['admin/mail/schluessel', 'admin/mail/pruefen']) expect((await call(p, { secret: 'x'.repeat(32) })).status).toBe(401);
+  expect((await call('admin/mail/schluessel', { secret: 'kurz' }, T)).status).toBe(400);
+  await withFetch(skript, async () => {
+    expect((await call('admin/mail/pruefen', {}, T)).data).toEqual({ checked: true, ok: true, attachments: true }); expect(raus).toHaveLength(0);
+    // dreimal kopiert, bereitgestellt wird der mittlere; bis dahin gilt der alte
+    for (const k of ['Neu1', 'Neu2', 'Neu3']) expect((await call('admin/mail/schluessel', { secret: k.repeat(8) }, T)).data).toEqual({ ok: true, noted: true });
+    await senden(); expect(raus.pop().secret).toBe('alt-geheim-alt-geheim'); expect((await cfg()).next).toHaveLength(3);
+    imSkript = 'Neu2'.repeat(8); await senden(); expect(raus.pop()).toMatchObject({ to: 'wer@example.org', secret: imSkript, name: 'T' });
+    expect(await cfg()).toMatchObject({ secret: imSkript, perDay: 90 }); expect((await cfg()).next).toBeUndefined();
+    // fremder Schlüssel: klarer Grund für Admins, Störung steht da und geht nach dem Prüfen wieder weg
+    imSkript = 'ganz-anderer-schluessel'; await expect(senden()).rejects.toMatchObject({ status: 502, down: true, message: 'Der E-Mail-Versand hat nicht geklappt.' });
+    expect((await call('admin/mail/pruefen', {}, T)).data).toMatchObject({ checked: true, ok: false, error: expect.stringMatching(/Schlüssel im Google-Skript passt nicht/) });
+    const offen = () => DB.prepare("SELECT COUNT(*) AS n FROM incidents WHERE place = 'E-Mail-Versand' AND done_ms IS NULL").first('n');
+    expect(await offen()).toBe(1); imSkript = 'Neu2'.repeat(8); expect((await call('admin/mail/pruefen', {}, T)).data.ok).toBe(true); expect(await offen()).toBe(0);
+  });
+  const g = JSON.stringify((await call('admin/mail', undefined, T)).data); expect(g).not.toMatch(/Neu\d|geheim/);
+  // Nur diese eine Mail ging nicht, das Skript selbst antwortet: nicht als Störung des Versands werten
+  for (const [antwort, down] of [['{"ok":false,"error":"to"}', false], ['<html>Fehler</html>', false], ['{"ok":false,"error":"quota"}', true]] as const)
+    await withFetch((_, i) => new Response(JSON.parse(String(i.body)).caps ? '{"ok":true,"att":true}' : antwort), async () => { await expect(senden()).rejects.toMatchObject({ down }); });
+  await withFetch(() => new Response('<html>Anmelden</html>'), async () => { await expect(senden()).rejects.toMatchObject({ down: true }); });
+});
+
 it('Brevo: erst mit den Eingaben testen, dann speichern; Schlüssel verschlüsselt, nie zurück; Tagesgrenze einstellbar', async () => {
   const cand = { kind: 'brevo', from: 'orga@eure-con.de', fromName: 'Orga Würfelcon', secret: 'xkeysib-geheim-0123456789', perDay: 300 };
   // falscher Schlüssel: verständlicher Hinweis, nichts gespeichert
@@ -49,7 +75,7 @@ it('Brevo: erst mit den Eingaben testen, dann speichern; Schlüssel verschlüsse
     expect((await call('admin/mail/test', { to: 'ich@example.org', candidate: cand }, T)).data.ok).toBe(true);
     expect(calls[0].url).toBe('https://api.brevo.com/v3/smtp/email');
     expect((calls[0].init.headers as Record<string, string>)['api-key']).toBe('xkeysib-geheim-0123456789');
-    expect(JSON.parse(String(calls[0].init.body))).toMatchObject({ sender: { name: 'Orga Würfelcon', email: 'orga@eure-con.de' }, to: [{ email: 'ich@example.org' }], subject: 'Test: E-Mail-Versand der Con-Verwaltung' });
+    expect(JSON.parse(String(calls[0].init.body))).toMatchObject({ sender: { name: 'Orga Würfelcon', email: 'orga@eure-con.de' }, to: [{ email: 'ich@example.org' }], subject: 'Test: E-Mail-Versand von MeepleHost' });
   });
   expect((await call('admin/mail', cand, T)).data).toMatchObject({ ok: true, kind: 'brevo', perDay: 300 });
   const raw = (await DB.prepare("SELECT value FROM settings WHERE key = 'mail'").first<{ value: string }>())!.value;

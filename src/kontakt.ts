@@ -72,7 +72,7 @@ export async function sendContact(req: Request, env: Env) {
   await sendMail(env, to, 'Kontaktformular: ' + keep(name),
     'Über das Kontaktformular unter dem Impressum (' + keep(origin + '/impressum') + ') kam diese Nachricht:\n\n' +
     'Name: ' + keep(name) + '\nE-Mail: ' + keep(email) + '\n\n' + keep(message) + '\n\n' +
-    '— \nAntworten geht direkt an die Absenderin bzw. den Absender (Antwort-an). Die Con-Verwaltung speichert die Nachricht nicht.',
+    '— \nAntworten geht direkt an die Absenderin bzw. den Absender (Antwort-an). MeepleHost speichert die Nachricht nicht.',
     await defaultLang(env), email);
   } catch (e) { await giveUp(); throw e; }
   return json({ ok: true });

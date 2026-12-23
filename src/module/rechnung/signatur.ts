@@ -53,7 +53,7 @@ async function makeKey(orgName: string) {
   const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey) as ArrayBuffer);
   const serial = crypto.getRandomValues(new Uint8Array(12)); serial[0] &= 0x7f; serial[0] |= 0x01;
   const now = Date.now(), from = new Date(now - 864e5), to = new Date(now + 3650 * 864e5);
-  const subject = name('Rechnungssignatur', (orgName || 'Con-Verwaltung').slice(0, 60));
+  const subject = name('Rechnungssignatur', (orgName || 'MeepleHost').slice(0, 60));
   const ski = await sha256(spki);
   const exts = tlv(0xa3, seq(
     seq(oid(OID.basic), bool(true), octets(seq())),

@@ -1,8 +1,12 @@
 // Selbst angeforderte Datenauskunft: Jede Person bekommt ausschließlich ihre eigenen Daten, und nur an die hinterlegte Adresse.
+import { env as E0 } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
+import { recheckMail } from '../src/mail';
+import { processReports } from '../src/module/anmeldung/selbstauskunft';
 import { C, con, DB } from './hilfen-anmeldung';
 import { call, kostenlos, person } from './hilfen-konto';
 
+const E = E0 as any;
 const tok = (link: string) => link.split('#konto=')[1];
 type Mail = { to: string; subject: string; body: string };
 const MAIL = { url: 'https://script.google.com/macros/s/ABC_def-123/exec', secret: 'geheim-geheim-geheim' };
@@ -123,9 +127,34 @@ it('„Erst ansehen“: Admin bekommt eine Nachricht ohne Daten, sieht dieselbe 
   await call(P, { mode: 'auto' }, T);
 }, 60000);
 
-it('automatisch, aber die Mail geht nicht raus: Die Anfrage bleibt für die Orga offen', async () => {
+it('automatisch, aber der Mailversand ist gestört: bleibt offen und geht von selbst raus, sobald er wieder läuft', async () => {
   const T = { token: await start() }, k = await gruppe('kai@example.org', [['Kai']]), orig = globalThis.fetch;
-  globalThis.fetch = (async (i: RequestInfo, o?: RequestInit) => (typeof i === 'string' ? i : (i as Request).url).startsWith('https://script.google.com/') ? new Response('{"ok":false,"error":"kaputt"}') : orig(i as any, o)) as typeof fetch;
-  try { await mitVersand(async () => { const r = await ausKonto(k.p.Kai.account); expect(r.data).toMatchObject({ sent: false }); expect(r.data.message).toMatch(/bei der Orga/); }); } finally { globalThis.fetch = orig; }
-  expect((await call('admin/auskunft', undefined, T)).data.open).toMatchObject([{ name: 'Kai Test' }]);
+  let antwort = '{"ok":false,"error":"secret"}'; const mails: Mail[] = [];
+  globalThis.fetch = (async (i: RequestInfo, o?: RequestInit) => { if (!(typeof i === 'string' ? i : (i as Request).url).startsWith('https://script.google.com/')) return orig(i as any, o);
+    const m = JSON.parse(String(o?.body)); if (m.to && /"ok":true/.test(antwort)) mails.push(m); return new Response(antwort); }) as typeof fetch;
+  const zaehler = () => DB().prepare("SELECT fails FROM lockouts WHERE key LIKE 'mail-day:%'").first('fails');
+  try { await mitVersand(async () => {
+    const vorher = (await zaehler()) || 0, r = await ausKonto(k.p.Kai.account); expect(r.data).toMatchObject({ sent: false }); expect(r.data.message).toMatch(/kommt von selbst an kai@example\.org/); expect(r.data.message).not.toMatch(/Schlüssel|Google/);
+    expect(await zaehler()).toBe(vorher); // nichts verschickt: Tageskontingent bleibt
+    expect((await call('admin/auskunft', undefined, T)).data.open).toMatchObject([{ name: 'Kai Test', auto: true, given: false }]);
+    const todo = (await call(C + 'orga/ueberblick', undefined, T)).data.todo.map((t: any) => t.text).join('|'); expect(todo).toMatch(/Eine Datenauskunft wartet, weil der Mailversand gerade nicht geht/); expect(todo).not.toMatch(/angefordert/);
+    // Admin sieht beim Verschicken den Grund
+    const { open } = (await call('admin/auskunft', undefined, T)).data, v = await call('admin/auskunft/senden', { ref: open[0].ref }, T); expect(v.status).toBe(502); expect(v.data.error).toMatch(/Schlüssel im Google-Skript passt nicht/); expect(v.data.mailDown).toBe(true);
+    for (let i = 0; i < 6; i++) expect(await processReports(E)).toEqual({ sent: 0, failed: 0 }); // zählt nicht als Versuch
+    expect(await DB().prepare("SELECT COUNT(*) AS n FROM incidents WHERE place = 'E-Mail-Versand' AND done_ms IS NULL").first('n')).toBe(1); expect(await DB().prepare("SELECT COUNT(*) AS n FROM incidents WHERE place = 'Datenauskunft'").first('n')).toBe(0);
+    antwort = '{"ok":true,"att":true}'; await recheckMail(E); expect(await DB().prepare("SELECT COUNT(*) AS n FROM incidents WHERE done_ms IS NULL").first('n')).toBe(0); expect(mails).toHaveLength(0);
+    expect(await processReports(E)).toEqual({ sent: 1, failed: 0 }); expect(mails.map(m => m.to)).toEqual(['kai@example.org']); expect(mails[0].body).toMatch(/Allergie-Kai/);
+    expect(await processReports(E)).toEqual({ sent: 0, failed: 0 }); expect((await call('admin/auskunft', undefined, T)).data).toMatchObject({ open: [], done: { auto: expect.any(Number) } });
+  }); } finally { globalThis.fetch = orig; }
+}, 60000);
+
+it('automatisch, aber nur diese Adresse geht nicht: nach vier Versuchen ist der Admin dran', async () => {
+  const T = { token: await start() }, l = await gruppe('lea@example.org', [['Lea']]), orig = globalThis.fetch;
+  globalThis.fetch = (async (i: RequestInfo, o?: RequestInit) => (typeof i === 'string' ? i : (i as Request).url).startsWith('https://script.google.com/') ? new Response('{"ok":false,"error":"to"}') : orig(i as any, o)) as typeof fetch;
+  try { await mitVersand(async () => {
+    await ausKonto(l.p.Lea.account); for (let i = 0; i < 6; i++) await processReports(E);
+    expect(await DB().prepare('SELECT tries FROM data_requests WHERE done_ms IS NULL').first('tries')).toBe(4);
+    expect((await call('admin/auskunft', undefined, T)).data.open).toMatchObject([{ name: 'Lea Test', auto: true, given: true }]);
+    expect((await call(C + 'orga/ueberblick', undefined, T)).data.todo.some((t: any) => /Jemand hat eine Datenauskunft angefordert/.test(t.text))).toBe(true);
+  }); } finally { globalThis.fetch = orig; }
 }, 60000);

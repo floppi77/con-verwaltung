@@ -60,10 +60,19 @@ test('Papierkorb: Anmeldung löschen und zurückholen', async ({ open }) => {
   expect((await api(C + 'orga/anmeldung/liste', undefined, T)).registrations.some(r => r.email === mail)).toBe(true);
 });
 
-test('Einfache Ansicht: „Alles anzeigen“ holt alle Bereiche und bleibt gemerkt', async ({ open }) => {
-  const p = await open('admin', V), links = p.locator('#nav .vw-gitems a'); await expect(p.locator('#vw-all')).toContainText('Alles anzeigen');
-  const few = await links.count(); await p.locator('#vw-all').click(); await expect(p.locator('#vw-all')).toContainText('Weniger anzeigen'); expect(await links.count()).toBeGreaterThan(few + 5);
-  await p.goto('/#/einstellungen'); await expect(p.locator('#vw-all')).toContainText('Weniger anzeigen');
+test('Menüs zeigen alle Bereiche, ohne „Weniger anzeigen“', async ({ open }) => {
+  const p = await open('admin', V); await expect(p.locator('#nav .vw-ghead').first()).toBeVisible(); await expect(p.locator('#vw-all')).toHaveCount(0);
+  const ids = await p.locator('#nav .vw-gitems a').evaluateAll(l => l.map(a => a.getAttribute('href'))); for (const x of ['#historie', '#kochen', '#druck', '#datenschutz', '#protokoll']) expect(ids).toContain(x);
+  await p.goto('/#/einstellungen'); const set = p.locator('.set-side .vw-gitems a'); await expect(set.first()).toBeAttached(); await expect(p.locator('#vw-all')).toHaveCount(0);
+  const all = await set.evaluateAll(l => l.map(a => a.getAttribute('href'))); for (const x of ['sprache', 'auskunft', 'finanzamt', 'stoerungen', 'archiv']) expect(all).toContain('#/einstellungen/' + x);
+});
+
+test('Neue Version: erst sichern und herunterladen, dann holen', async ({ open }) => {
+  const p = await open('admin', '/#/'), headers = { 'access-control-allow-origin': '*' };
+  await p.route('https://raw.githubusercontent.com/**/package.json', r => r.fulfill({ headers, json: { version: '99.0.0' } })); await p.route('https://api.github.com/**', r => r.fulfill({ headers, json: {} }));
+  await p.route('**/api/admin/github', r => r.fulfill({ json: { repo: 'anna/con-verwaltung' } })); await p.goto('/#/einstellungen/updates'); await p.reload();
+  const b = p.locator('button', { hasText: 'Sichern und herunterladen' }); await expect(b).toBeEnabled(); await expect(p.locator('a', { hasText: 'Update holen (GitHub)' })).toBeVisible();
+  const [d] = await Promise.all([p.waitForEvent('download'), b.click()]); expect(d.suggestedFilename()).toMatch(/^meeplehost-sicherung-\d{4}-\d\d-\d\d\.json$/); await expect(p.locator('body')).toContainText('Gesichert und heruntergeladen');
 });
 
 test('Einnahmen-Überschuss: Zahlen da, Buchungsliste lässt sich laden', async ({ open }, info) => {

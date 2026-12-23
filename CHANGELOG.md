@@ -2,6 +2,29 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.88.0 – Dezember 2026
+
+**Neuer Name: MeepleHost**
+
+- Aus „Con-Verwaltung“ wird **MeepleHost** – in der App, in Mails, Ausdrucken und Anleitungen. Adressen, Links, Daten und das GitHub-Projekt bleiben gleich. Ein eigener Name deiner Seite bleibt ebenfalls, ändern lässt er sich unter Einstellungen › Name & Farbschema.
+
+**Mailversand**
+
+- Behoben: Wer den Code für das Google-Skript kopierte und das Skript damit neu bereitstellte, sperrte die App aus, solange der neue Schlüssel nicht zusätzlich gespeichert war. MeepleHost merkt sich den Schlüssel jetzt schon beim Kopieren und übernimmt ihn, sobald das Skript ihn verlangt.
+- Neu unter Einstellungen › E-Mail-Versand: **„Verbindung prüfen“** zeigt sofort, ob das Google-Skript antwortet. Es wird dabei keine Mail verschickt.
+- Geht eine Mail nicht raus, sehen Admins jetzt den Grund statt nur „hat nicht geklappt“.
+- Ist der Mailversand gestört, warten Zusagen, Rundmails, Einladungen und Zugänge, bis er wieder läuft. Bisher galten sie nach einigen Versuchen als gescheitert. Die Störung verschwindet beim Google-Skript von selbst, sobald es wieder antwortet.
+- Mit dem aktuellen Skript-Code steht der Name deiner Seite als Absender im Posteingang.
+
+**Datenauskunft**
+
+- Behoben: Bei „Sofort automatisch“ landete eine Anfrage beim Admin, wenn der Mailversand gestört war, ohne den Grund zu nennen. Jetzt wartet sie und geht von selbst raus, sobald Mails wieder gehen. Der Überblick sagt, woran es liegt.
+
+**Updates und Menüs**
+
+- Bei einer neuen Version steht im Update-Hinweis zuerst **„Sichern und herunterladen“**, danach „Update holen“.
+- Die Menüs der Verwaltung und der Einstellungen zeigen wieder immer alle Bereiche. „Alles anzeigen / Weniger anzeigen“ ist weg.
+
 ## 0.87.1 – Dezember 2026
 
 **Zugang nach langer Pause**

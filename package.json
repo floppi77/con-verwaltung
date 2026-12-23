@@ -1,12 +1,12 @@
 {
   "name": "con-verwaltung",
-  "version": "0.87.1",
+  "version": "0.88.0",
   "license": "PolyForm-Noncommercial-1.0.0",
-  "description": "Spieltisch-Pinnwand und Con-Verwaltung für Brettspiel-Cons – läuft komplett im eigenen Cloudflare-Konto.",
+  "description": "MeepleHost: Anmeldung, Spieltisch-Pinnwand und Verwaltung für Brettspiel-Cons – läuft komplett im eigenen Cloudflare-Konto.",
   "private": true,
   "type": "module",
   "cloudflare": {
-    "label": "Con-Verwaltung",
+    "label": "MeepleHost",
     "products": [
       "Workers",
       "D1",

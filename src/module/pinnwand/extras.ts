@@ -76,7 +76,7 @@ export async function ics(_req: Request, env: Env, con: ConRow, url: URL, tableI
     .first<{ id: string; game: string; room: string; spot: string; start_ms: number; duration_min: number }>();
   if (!t) return new Response('Diese Partie gibt es nicht mehr.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const now = Date.now(), link = url.origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t.id);
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Con-Verwaltung//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MeepleHost//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
     'UID:' + t.id + '@con-verwaltung', 'DTSTAMP:' + icsDate(now), 'SEQUENCE:' + (Math.floor(now / 1000) % 2147483647),
     'DTSTART:' + icsDate(t.start_ms), 'DTEND:' + icsDate(t.start_ms + t.duration_min * 60e3),
     'SUMMARY:' + icsText('🎲 ' + t.game + ' (' + con.name + ')'), 'LOCATION:' + icsText([t.room, t.spot].filter(Boolean).join(', ')),

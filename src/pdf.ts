@@ -127,7 +127,7 @@ export class Pdf {
       obj(first + 2 * i + 1, `<< /Length ${enc.encode(content).length} >>\nstream\n${content}\nendstream`);
     });
     const i = this.info;
-    obj(infoN, `<< /Producer (Con-Verwaltung) ${i.title ? '/Title ' + pdfText(i.title) : ''} ${i.author ? '/Author ' + pdfText(i.author) : ''} ${i.subject ? '/Subject ' + pdfText(i.subject) : ''} >>`);
+    obj(infoN, `<< /Producer (MeepleHost) ${i.title ? '/Title ' + pdfText(i.title) : ''} ${i.author ? '/Author ' + pdfText(i.author) : ''} ${i.subject ? '/Subject ' + pdfText(i.subject) : ''} >>`);
     let total = infoN + 1, markPos = -1;
     if (sig) {
       obj(fieldN, `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Signature1) /Rect [0 0 0 0] /F 132 /P ${first} 0 R /V ${sigN} 0 R >>`);
