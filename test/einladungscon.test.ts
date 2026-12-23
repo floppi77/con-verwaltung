@@ -1,6 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { processReminders } from '../src/module/einladungen/invites';
+import { bis } from './hilfen-warten';
 
 const call = async (path: string, body?: unknown, o: { token?: string; invite?: string; ip?: string; lang?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': o.ip || '203.0.113.' + Math.floor(Math.random() * 200) };
@@ -94,7 +95,7 @@ it('Einladungscon: nur mit Einladung, eine Einladung = eine Anmeldung, erst Einl
     const unknown = await call(C + 'einladung/link', { email: 'niemand@example.org' });
     const known = await call(C + 'einladung/link', { email: 'Bert@Example.org' });
     expect(unknown.data.message).toBe(known.data.message);
-    await new Promise(r => setTimeout(r, 40)); // Versand läuft im Hintergrund
+    await bis(() => mails.length >= 1); // Versand läuft im Hintergrund
     expect(mails.map(m => m.to)).toEqual(['bert@example.org']);
     const newTok = String(mails[0].text || mails[0].body || '').match(/#i=([\w-]{20,})/)![1];
     expect((await call(C + 'einladung', undefined, { invite: newTok })).status).toBe(200);

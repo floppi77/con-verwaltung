@@ -3,6 +3,7 @@ import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { sha256Hex } from '../src/crypto';
 import { C, DB, call, con } from './hilfen-anmeldung';
+import { bis } from './hilfen-warten';
 
 it('alter Link: kein Formular mehr, Abmelden geht', async () => {
   const admin = await con({ access: 'invite' });
@@ -16,7 +17,7 @@ it('alter Link: kein Formular mehr, Abmelden geht', async () => {
     ? new Response('{"ok":true}') : orig(i as any, init)) as typeof fetch;
   try {
     expect((await call(C + 'einladung/link', { email: 'a@example.org' })).status).toBe(200);
-    await new Promise(s => setTimeout(s, 400));
+    await bis(async () => (await DB().prepare('SELECT token_hash AS h FROM invites').first()).h !== await sha256Hex(alt));
   } finally { globalThis.fetch = orig; }
   expect((await DB().prepare('SELECT token_hash AS h FROM invites').first()).h).not.toBe(await sha256Hex(alt));
   expect(await prefill(alt), 'alter Link öffnet keine Einladung mehr').not.toBe(200);

@@ -14,6 +14,7 @@ it('Web-Push-Verschlüsselung entspricht RFC 8291, Anhang A', async () => {
 });
 
 import { exports } from 'cloudflare:workers';
+import { bis } from './hilfen-warten';
 const call = async (path: string, body?: unknown, person?: string, token?: string) => {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (person) headers['x-person'] = person;
@@ -47,7 +48,7 @@ it('Push beim Nachrücken (Abmelden, Entfernen, mehr Plätze, Person löschen); 
     await call(C + 'tables/' + t + '/join', {}, a);
     await call(C + 'tables/' + t + '/wait', {}, w);
     await call(C + 'tables/' + t + '/leave', {}, a); // Willi rückt nach
-    await new Promise(r => setTimeout(r, 50));
+    await bis(() => sent.length >= 1);
     expect(sent).toHaveLength(1);
     expect(sent[0].headers.get('content-encoding')).toBe('aes128gcm');
     expect(sent[0].headers.get('authorization')).toMatch(/^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/);
@@ -57,7 +58,7 @@ it('Push beim Nachrücken (Abmelden, Entfernen, mehr Plätze, Person löschen); 
     const antonId = (await call(C + 'orga/people', undefined, undefined, admin)).data.people.find((p: any) => p.name === 'Anton').id;
     status = 410; // Abo inzwischen abgelaufen
     await call(C + 'orga/people/' + antonId + '/delete', {}, undefined, admin);
-    await new Promise(r => setTimeout(r, 50));
+    await bis(() => sent.length >= 2);
     expect(sent).toHaveLength(2);
     const tb = (await call(C + 'board')).data.tables.find((x: any) => x.id === t2);
     expect(tb.players.map((p: any) => p.name)).toEqual(['Willi']);

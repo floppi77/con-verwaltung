@@ -2,6 +2,7 @@ import { env, exports } from 'cloudflare:workers';
 import { runDurableObjectAlarm } from 'cloudflare:test';
 import { expect, it } from 'vitest';
 import { toB64u } from '../src/crypto';
+import { bis } from './hilfen-warten';
 
 /* 0.53: Favoriten (Stern) und Benachrichtigungen – neuer Tisch, Platz frei, Erinnerung vor eigenen Partien. */
 const call = async (path: string, body?: unknown, o: { person?: string; token?: string } = {}) => {
@@ -56,7 +57,7 @@ it('Favoriten: Stern, Einstellungen (Standard aus), Push bei neuem Tisch und fre
   try {
     // Neuer Tisch mit Favorit: nur Fritz (Gerd hat es nicht eingeschaltet, Hanna eröffnet selbst)
     const t1 = (await call(C + 'tables', { day: day(1), clock: '14:00', game: 'Azul', room: 'Saal', maxPlayers: 2, hostPlays: true }, { person: hanna })).data.id;
-    await pause(50);
+    await bis(() => to().length >= 1);
     expect(to()).toEqual(['fritz']);
     // Zweiter Azul-Tisch in derselben Stunde: keine weitere Nachricht
     const t2 = (await call(C + 'tables', { day: day(1), clock: '16:00', game: 'Azul', room: 'Saal', maxPlayers: 4, hostPlays: true }, { person: hanna })).data.id;
@@ -66,7 +67,7 @@ it('Favoriten: Stern, Einstellungen (Standard aus), Push bei neuem Tisch und fre
     await call(C + 'push/einstellungen', { favFree: true }, { person: gerd });
     await call(C + 'tables/' + t2 + '/join', {}, { person: anton });
     await call(C + 'tables/' + t2 + '/leave', {}, { person: anton });
-    await pause(50);
+    await bis(() => to().length >= 2);
     expect(to()).toEqual(['fritz', 'gerd']);
     await call(C + 'push/einstellungen', { favFree: false }, { person: gerd });
     sent.length = 0; sent.push({ url: 'https://fcm.googleapis.com/fcm/send/fritz' });
@@ -76,11 +77,11 @@ it('Favoriten: Stern, Einstellungen (Standard aus), Push bei neuem Tisch und fre
     await call(C + 'tables/' + t1 + '/join', {}, { person: anton });
     await call(C + 'tables/' + t1 + '/wait', {}, { person: wanda });
     await call(C + 'tables/' + t1 + '/leave', {}, { person: anton });
-    await pause(50);
+    await bis(() => to().length >= 2);
     expect(to()).toEqual(['fritz', 'wanda']);
     // Jetzt wird wirklich ein Platz frei → Fritz
     await call(C + 'tables/' + t1 + '/leave', {}, { person: wanda });
-    await pause(50);
+    await bis(() => to().length >= 3);
     expect(to()).toEqual(['fritz', 'wanda', 'fritz']);
     // Wer schon am Tisch sitzt (oder wartet), bekommt nichts
     await DB().prepare("DELETE FROM lockouts WHERE key LIKE 'fav:%'").run();

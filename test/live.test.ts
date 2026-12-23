@@ -1,5 +1,6 @@
 import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
+import { bis } from './hilfen-warten';
 
 const call = async (path: string, body?: unknown, h: Record<string, string> = {}) => {
   const r = await (exports as any).default.fetch('https://example.com/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', ...h }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -18,7 +19,7 @@ it('Live-Verbindung meldet jede Änderung sofort', async () => {
   ws.addEventListener('message', e => { got.push(JSON.parse(String(e.data))); });
   const anna = (await call('c/live-con/identify', { name: 'Anna', pin: '4826' })).data.token;
   await call('c/live-con/tables', { day: day(1), clock: '14:00', game: 'Azul', room: 'Saal', maxPlayers: 4, hostPlays: true }, { 'x-person': anna });
-  await new Promise(r => setTimeout(r, 50));
+  await bis(() => got.some(m => m.board));
   const rev = (await call('c/live-con/board')).data.rev;
   expect(got[0]).toEqual({ hello: true, rev: 0 });
   expect(got.at(-1).rev).toBe(rev);               // Eröffnen hat ein Signal ausgelöst …
@@ -43,7 +44,7 @@ it('Nachrichten-Hinweis nur an das Gerät des Empfängers', async () => {
   const rev = (await call('c/live-con/board')).data.rev;
   const r = await call('c/live-con/dm', { toId: anna.person.id, text: 'Hallo Anna' }, { 'x-person': bert.token });
   expect(r.status).toBe(201);
-  await new Promise(r => setTimeout(r, 50));
+  await bis(() => a.got.includes('{"inbox":true}'));
   expect(a.got).toContain('{"inbox":true}');
   expect(b.got).not.toContain('{"inbox":true}');
   expect((await call('c/live-con/board')).data.rev).toBe(rev); // Pinnwand unverändert, kein Signal an alle
@@ -70,7 +71,7 @@ it('Geschlossene Pinnwand: Live-Daten nur an Geräte mit Zugang; Zugang weg → 
   await new Promise(r => setTimeout(r, 50));
   await call('c/live-con/tables', { day: day(1), clock: '16:00', game: 'Carcassonne', room: 'Saal', maxPlayers: 4, hostPlays: true }, { 'x-person': anna });
   await new Promise(r => setTimeout(r, 1100)); // höchstens ein Live-Signal pro Sekunde
-  const last = (g: any[]) => g.filter(m => !m.hello).at(-1);
+  const last = (g: any[]) => g.filter(m => !m.hello).at(-1); await bis(() => last(withAnna.got)?.board?.tables.some((t: any) => t.game === 'Carcassonne') && last(anon.got));
   expect(last(anon.got).board).toBeUndefined();
   expect(typeof last(anon.got).rev).toBe('number');
   expect(last(withAnna.got).board.tables.some((t: any) => t.game === 'Carcassonne')).toBe(true);
@@ -79,7 +80,7 @@ it('Geschlossene Pinnwand: Live-Daten nur an Geräte mit Zugang; Zugang weg → 
   // Zugang weg (Orga löscht die PIN): alle Verbindungen werden geschlossen und prüfen neu
   const pid = (await call('c/live-con/people', undefined, { 'x-person': anna })).data.people.find((p: any) => p.name === 'Anna').id;
   expect((await call('c/live-con/orga/people/' + pid + '/remove-pin', {}, { authorization: 'Bearer ' + admin })).status).toBe(200);
-  await new Promise(r => setTimeout(r, 50));
+  await bis(() => withAnna.closed.includes(4001));
   expect(withAnna.closed).toContain(4001);
   expect((await open('&v=' + anna)).status).toBe(401);
   await reg(false);

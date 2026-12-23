@@ -1,5 +1,6 @@
 import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
+import { bis } from './hilfen-warten';
 
 const call = async (path: string, body?: unknown, o: { person?: string; token?: string; ip?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': o.ip || '203.0.113.20' };
@@ -33,7 +34,7 @@ it('PIN vergessen per E-Mail: gleiche Antwort für alle, Link einmalig, alte Anm
     const r1 = await call(C + 'pin-reset/request', { name: 'anna' });
     const r2 = await call(C + 'pin-reset/request', { name: 'Gibtsnicht' }, { ip: '203.0.113.21' });
     expect(r1.data.message).toBe(r2.data.message); // verrät nichts
-    await new Promise(r => setTimeout(r, 30));
+    await bis(() => mails.length >= 1);
     expect(mails).toHaveLength(1);
     expect(mails[0]).toMatchObject({ secret: 'geheim-geheim-geheim', to: 'anna@example.org' });
     const token = mails[0].body.match(/#reset=([\w-]+)/)[1];
@@ -45,7 +46,7 @@ it('PIN vergessen per E-Mail: gleiche Antwort für alle, Link einmalig, alte Anm
     expect((await call(C + 'identify', { name: 'Anna', pin: '7391' })).status).toBe(200);
     // Begrenzung je Name: höchstens 3 Mails am Tag
     for (let i = 0; i < 4; i++) await call(C + 'pin-reset/request', { name: 'Anna' }, { ip: '198.51.100.' + i });
-    await new Promise(r => setTimeout(r, 30));
+    await bis(() => mails.length >= 3);
     expect(mails.length).toBeLessThanOrEqual(3);
     expect((await call('admin/mail/test', { to: 'orga@example.org' }, { token: admin })).status).toBe(200);
   } finally { globalThis.fetch = orig; }

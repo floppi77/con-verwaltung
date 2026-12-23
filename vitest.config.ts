@@ -11,6 +11,7 @@ export default defineConfig(async () => {
         miniflare: { bindings: { TEST_MIGRATIONS: migrations, SETUP_CODE: 'test-einrichtungscode' } },
       }),
     ],
-    test: { setupFiles: ['./test/apply-migrations.ts'], exclude: [...configDefaults.exclude, '.wrangler/**'] },
+    // 20 statt 5 Sekunden je Test: Einige warten absichtlich mehrere Sekunden (Wecker), das reicht auf langsamen Rechnern sonst nicht
+    test: { testTimeout: 20000, setupFiles: ['./test/apply-migrations.ts'], exclude: [...configDefaults.exclude, '.wrangler/**'] },
   };
 });

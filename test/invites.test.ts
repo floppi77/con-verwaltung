@@ -1,6 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { processInvites } from '../src/module/einladungen/invites';
+import { bis } from './hilfen-warten';
 
 const call = async (path: string, body?: unknown, o: { token?: string; invite?: string; ip?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': o.ip || '203.0.113.70' };
@@ -55,7 +56,7 @@ it('Einladungen 9d: nur Admin, nur mit Einwilligung, Warteschlange, Vorbelegung,
   try {
     const q = await call(C + 'orga/einladungen', { from: 'alt-26', message: 'Hallo {Vorname},\n\nWir würden uns freuen!' }, T);
     expect(q.data.queued).toBe(2);
-    await wait();
+    await bis(() => mails.length >= 2);
     expect(mails.map(m => m.to).sort()).toEqual(['vera@example.org', 'xaver@example.org']); // nie Begleitperson, nie ohne Einwilligung
     const xm = mails.find(m => m.to === 'xaver@example.org');
     expect(xm.subject).toBe('Einladung: Neu 27');
@@ -135,7 +136,7 @@ it('Einladungen 9d: von Hand – per Mail oder als Link, auch für Orga-Links, o
     const r = await call(C + 'orga/einladungen/manuell', { message: 'Hallo {Vorname}, komm doch mit!', entries: [{ email: 'otto@example.org', firstName: 'Otto' }, { email: 'nein@example.org' }, { email: 'OTTO@example.org' }, { email: 'neu@example.org' }] }, O);
     expect(r.data.queued).toBe(1);
     expect(r.data.skipped).toEqual([{ email: 'nein@example.org', reason: 'möchte keine Einladungen' }, { email: 'neu@example.org', reason: 'schon eingeladen' }]);
-    await wait();
+    await bis(() => mails.some(x => x.to === 'otto@example.org'));
     const m = mails.find(x => x.to === 'otto@example.org');
     expect(m.body).toContain('Hallo Otto');
     expect(m.body).toContain('komm doch mit!');
@@ -177,7 +178,7 @@ it('Einladungsliste: Einwilligungen überleben das Löschen einer Con; einladen 
   }) as typeof fetch;
   try {
     expect((await call(C + 'orga/einladungen', { from: '_einladungsliste', message: 'Hallo {Vorname}!' }, T)).data.queued).toBe(1);
-    await wait(); await processInvites(env as any);
+    await wait(); await processInvites(env as any); await bis(() => mails.some(x => x.to === 'ina@example.org'));
     const m = mails.find(x => x.to === 'ina@example.org');
     expect(m.body).toContain('Hallo Ina!');
     const tok = m.body.match(/#i=([\w-]+)/)[1];

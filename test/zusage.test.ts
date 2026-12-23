@@ -1,5 +1,6 @@
 import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
+import { bis } from './hilfen-warten';
 
 const call = async (path: string, body?: unknown, o: { token?: string; reg?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.240' };
@@ -31,6 +32,7 @@ it('Anmeldung in drei Schritten: Eingang ohne Link → Zusage mit Zahlungsauffor
     const a = await sign('Anna', 'anna@example.org'), b = await sign('Ben', 'ben@example.org'), h = await sign('Hugo', 'hugo@example.org');
     expect([a.data.status, b.data.status, h.data.status]).toEqual(['pending', 'pending', 'pending']);
     // 1) Eingangsbestätigung: kein Link, keine Zahlungsinfos
+    await bis(() => mails.some(m => m.to === 'anna@example.org'));
     const got = mails.find(m => m.to === 'anna@example.org');
     expect(got.subject).toBe('Anmeldung eingegangen – Zusage-Con');
     expect(got.body).toMatch(/eingegangen/);

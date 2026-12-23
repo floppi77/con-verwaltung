@@ -1,6 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { toB64u } from '../src/crypto';
+import { bis } from './hilfen-warten';
 
 /* 0.79: Tischfeld „Regelerklärer benötigt“ – eintragen, zurückziehen, Benachrichtigung an alle am Tisch. */
 const call = async (path: string, body?: unknown, o: { person?: string; token?: string } = {}) => {
@@ -53,7 +54,7 @@ it('Regelerklärer benötigt: Feld an/aus, eintragen ohne Platz, nur eine Person
     const both = await Promise.all([call(C + 'tables/' + tid + '/explain', {}, { person: erika }), call(C + 'tables/' + tid + '/explain', {}, { person: otto })]);
     expect(both.map(r => r.status).sort()).toEqual([200, 409]);
     if (both[0].status !== 200) { await DB().prepare('UPDATE game_tables SET explainer_id = ? WHERE id = ?').bind(await pid('Erika'), tid).run(); }
-    await pause(50);
+    await bis(() => sent.filter(n => n !== 'erika').length >= 2);
     expect(sent.filter(n => n !== 'erika').sort(), 'Eröffnerin und Mitspieler, nicht die Warteliste').toEqual(['anton', 'hanna']);
     await call(C + 'orga/settings', { ...con, tableFields: { room: true, explains: true, explainer: true } }, T); // Stand der Pinnwand erneuern
     const b = await board(tid);
@@ -74,7 +75,7 @@ it('Regelerklärer benötigt: Feld an/aus, eintragen ohne Platz, nur eine Person
     // Gastgeberin erklärt doch selbst: Suche beendet, die anderen am Tisch bekommen Bescheid
     sent.length = 0;
     expect((await call(C + 'tables/' + tid + '/edit', { ...table, explains: true, needExplainer: true }, { person: hanna })).status).toBe(200);
-    await pause(50);
+    await bis(() => sent.length >= 1);
     expect(sent).toEqual(['anton']);
     expect(await board(tid)).toMatchObject({ explains: true, needsExplainer: false });
     expect((await call(C + 'tables/' + tid + '/explain', {}, { person: erika })).status).toBe(409);

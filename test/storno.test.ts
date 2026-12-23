@@ -1,5 +1,6 @@
 import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
+import { bis } from './hilfen-warten';
 
 const call = async (path: string, body?: unknown, o: { token?: string; reg?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.' + Math.floor(Math.random() * 200) };
@@ -9,7 +10,6 @@ const call = async (path: string, body?: unknown, o: { token?: string; reg?: str
   return { status: r.status, data: (await r.json()) as any };
 };
 const day = (off: number) => new Date(Date.now() + off * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-const wait = () => new Promise(r => setTimeout(r, 40));
 // Mails gehen im Hintergrund raus (waitUntil) – auf genau die erwartete Mail warten, nicht auf eine feste Zeit.
 const until = async <T>(f: () => T | undefined, ms = 2000): Promise<T | undefined> => { for (let t = 0; t < ms && !f(); t += 20) await new Promise(r => setTimeout(r, 20)); return f(); };
 
@@ -45,7 +45,7 @@ it('Stornoregel: Frist einstellen, anzeigen, Rückzahlung fällig / nach der Fri
 
     // A: bezahlt, storniert vor der Frist → fällig
     const ta = await reg('anna@example.org', 'Anna');
-    await wait();
+    await bis(() => mails.some(m => m.to === 'anna@example.org'));
     expect(String(mails.find(m => m.to === 'anna@example.org').body)).toMatch(/Stornierung bis .+ kostenfrei/); // Bestätigung mit Zahlung
     await pay('anna@example.org');
     let me = (await call(C + 'anmeldung/meine', undefined, { reg: ta })).data;

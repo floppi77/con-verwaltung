@@ -1,5 +1,6 @@
 import { exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
+import { bis } from './hilfen-warten';
 
 const call = async (path: string, body?: unknown, o: { token?: string; reg?: string; ip?: string } = {}) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': o.ip || '203.0.113.30' };
@@ -55,7 +56,7 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     const r1 = await call(C + 'anmeldung', { email: 'Anna@Example.org', persons: [anna, ben], note: 'Wir kommen spät', inviteOk: true });
     expect(r1.status).toBe(201);
     expect(r1.data).toMatchObject({ status: 'confirmed', ref: 'HB-0001', mailReady: true });
-    await new Promise(r => setTimeout(r, 30));
+    await bis(() => mails.length >= 1);
     expect(mails).toHaveLength(1);
     expect(mails[0].to).toBe('anna@example.org');
     expect(mails[0].body).toContain('Betrag: 135,00');
@@ -104,12 +105,12 @@ it('Anmeldung 9b: Formular, anmelden mit Begleitung, Warteliste, Geghostete, Mei
     expect((await call(C + 'anmeldung', { inviteOk: false, email: 'dana@example.org', persons: [{ firstName: 'Dana', lastName: 'D', stay: 'day', days: [day(31)] }] }, { ip: '203.0.113.35' })).status).toBe(201);
 
     // Link neu schicken: gleiche Antwort, neuer Schlüssel, alter gilt nicht mehr
-    await new Promise(r => setTimeout(r, 30));
+    await bis(() => mails.filter(m => m.to === 'dana@example.org').length >= 2); // Dana hat sich zweimal angemeldet, zuletzt eben
     const n = mails.length;
     const l1 = await call(C + 'anmeldung/link', { email: 'anna@example.org' }, { ip: '203.0.113.40' });
     const l2 = await call(C + 'anmeldung/link', { email: 'niemand@example.org' }, { ip: '203.0.113.41' });
     expect(l1.data.message).toBe(l2.data.message);
-    await new Promise(r => setTimeout(r, 30));
+    await bis(() => mails.length > n);
     expect(mails.length).toBe(n + 1);
     const newToken = mails[mails.length - 1].body.match(/#t=([\w-]+)/)[1];
     expect((await call(C + 'anmeldung/meine', undefined, { reg: r1.data.token })).status).toBe(404);
