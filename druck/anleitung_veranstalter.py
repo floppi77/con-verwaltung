@@ -266,7 +266,7 @@ def build():
                 + link(REPO + '/blob/main/CHANGELOG.md', 'CHANGELOG.md') + ' · ausführlich: ' + link(REPO + '/blob/main/docs/Update.md', 'docs/Update.md') + '.')
     y = bullets(y, [
         'Beim ersten Mal die Adresse deines GitHub-Projekts eintragen; danach führt <b>„Update holen (GitHub)“</b> hin: <b>„Run workflow“</b> › grüner Knopf. '
-        '<b>Einmalig:</b> „Update-Funktion einrichten (GitHub)“ auf der Startseite, dort <b>„Commit changes“</b>.',
+        '<b>Einmalig:</b> „Update-Funktion einrichten (GitHub)“ auf der Startseite, dort <b>„Commit changes“</b>. Später ändern: <b>Einstellungen › System › Updates</b>.',
         'Nach etwa einer Minute ist der Lauf grün; Cloudflare veröffentlicht <b>von selbst</b> (1–3 Minuten, mit Datenbank-Erweiterungen). '
         'Daten, Einstellungen und Bilder bleiben. <b>Nicht während einer Con</b> aktualisieren; notfalls in Cloudflare unter <b>Deployments</b> zurück.',
     ])

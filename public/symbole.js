@@ -33,6 +33,7 @@ const P = {
   zahnrad: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/>',
   haus: '<path d="m3 11 9-8 9 8M5.5 9.5V20h13V9.5M10 20v-6h4v6"/>',
   kaefer: '<rect x="8" y="8" width="8" height="12" rx="4"/><path d="M9.5 8a2.5 2.5 0 0 1 5 0M12 12v8M4 13h4M16 13h4M5 7l3 2.5M19 7l-3 2.5M5 20l3-2.5M19 20l-3-2.5"/>',
+  neuladen: '<path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5"/>',
   kiste: '<path d="m3 8 9-5 9 5v8l-9 5-9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
   pin: '<path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/>',
   etikett: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9Z"/><path d="M7.5 7.5h.01"/>',
@@ -52,7 +53,7 @@ const P = {
 };
 const EMOJI = { '🧭': 'kompass', '📝': 'formular', '📄': 'text', '🛏️': 'bett', '🍽️': 'essen', '👥': 'personen', '🗝️': 'schluessel', '🧳': 'koffer', '🖨️': 'drucker', '✉️': 'brief', '📨': 'senden', '🗓️': 'kalender', '📅': 'kalender', '🎨': 'palette',
   '🍳': 'topf', '🧑‍🍳': 'haube', '📖': 'buch', '🚪': 'tuer', '⚡': 'blitz', '🙋': 'person', '👤': 'person', '📣': 'megafon', '🥗': 'liste', '🔗': 'kette', '🧹': 'besen', '📜': 'rolle', '🧾': 'beleg', '🧩': 'baustein', '↩️': 'verlauf', '🛡️': 'schild', '⚙️': 'zahnrad',
-  '🏠': 'haus', '🐞': 'kaefer', '📦': 'kiste', '📌': 'pin', '🏷️': 'etikett', '🗄️': 'archiv', '⚖️': 'waage', '🌐': 'globus', '📊': 'diagramm', '🏛️': 'amt', '🔑': 'schluessel', '🪪': 'ausweis', '✏️': 'stift',
+  '🏠': 'haus', '🐞': 'kaefer', '📦': 'kiste', '🔄': 'neuladen', '📌': 'pin', '🏷️': 'etikett', '🗄️': 'archiv', '⚖️': 'waage', '🌐': 'globus', '📊': 'diagramm', '🏛️': 'amt', '🔑': 'schluessel', '🪪': 'ausweis', '✏️': 'stift',
   '💬': 'blase', '🌟': 'stern', '🤝': 'personen', '💶': 'geld', '🔒': 'schloss', '💡': 'birne', '⚠️': 'achtung' };
 /** Symbol als SVG (rein dekorativ, für Vorleser versteckt). name: Name aus P oder das bisherige Emoji. */
 export function ico(name, cls) {

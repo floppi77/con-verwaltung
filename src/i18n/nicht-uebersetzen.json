@@ -91,6 +91,7 @@
 "Con-Ort",
 "Verwendungszweck",
 "[href],[aria-controls]",
+"input,select,button",
 "seite:paymentText",
 "kontakt@example.org",
 "button[type=submit]",

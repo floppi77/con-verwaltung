@@ -267,7 +267,7 @@ def build():
                 + link(REPO + '/blob/main/CHANGELOG.md', 'CHANGELOG.md') + ' · in detail (German): ' + link(REPO + '/blob/main/docs/Update.md', 'docs/Update.md') + '.')
     y = bullets(y, [
         'The first time, enter the address of your GitHub project; after that <b>“Get update (GitHub)”</b> leads there: <b>“Run workflow”</b> › green button. '
-        '<b>Once:</b> “Set up the update function (GitHub)” on the start page, there <b>“Commit changes”</b>.',
+        '<b>Once:</b> “Set up the update function (GitHub)” on the start page, there <b>“Commit changes”</b>. Change it later: <b>Settings › System › Updates</b>.',
         'After about a minute the run is green; Cloudflare publishes <b>by itself</b> (1–3 minutes, with database extensions). '
         'Data, settings and images remain. <b>Don\'t</b> update <b>during a con</b>; if necessary go back in Cloudflare under <b>Deployments</b>.',
     ])

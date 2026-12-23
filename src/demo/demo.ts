@@ -5,7 +5,7 @@ import { ApiError, bearer, json } from '../http';
 import { randomToken, sha256Hex } from '../crypto';
 import { DEMO_DATA_VERSION, DEMO_ORGA_KEY, DEMO_PLAYER, DEMO_SLUG, demoSeed } from './daten';
 import { nameKey } from '../rules';
-import { DEMO_BLOCKED_MSG, isDemo, DEMO_USER } from './demo-basis';
+import { DEMO_BLOCKED_MSG, isDemo, DEMO_USER, restoreThemeAfterDemo } from './demo-basis';
 export { DEMO_BLOCKED_MSG };
 import { captureStats } from '../kennzahlen';
 import { demoInvoices } from './demo-rechnungen';
@@ -33,6 +33,7 @@ export const DEMO_API_ALLOWED = new Set([
   // Notfall-Zugang „Passwort vergessen“ braucht den Einrichtungscode – der echte Admin muss auch in der Demo wieder hineinkommen
   'POST /api/setup', 'POST /api/admin/invite/accept', 'POST /api/admin/reset',
   'GET /api/demo', 'POST /api/demo/login', 'POST /api/demo/person', 'GET /api/demo/postausgang', 'POST /api/demo/zuruecksetzen', // prüfen selbst
+  'POST /api/admin/theme', // Farbschema der Startseite: harmlos, das des echten Admins kommt beim Zurücksetzen wieder (demo-basis.ts)
   'GET /api/sprache.js', 'GET /api/i18n-en.js', // eigene Sprache wählt jeder per Cookie
   'GET /api/admin/vorlagen', 'POST /api/admin/vorlagen/loeschen', // Con-Vorlagen: der Demo-Reset räumt sie auf
   'GET /api/admin/kennzahlen', 'POST /api/admin/kennzahlen/loeschen', // Kennzahlen: der Demo-Reset legt sie neu an
@@ -42,7 +43,7 @@ export const DEMO_API_ALLOWED = new Set([
 export const DEMO_API_BLOCKED = new Set([
   'POST /api/admin/finanzamt/ausgaben-loeschen',
   'GET /api/admin/leistung', 'POST /api/admin/leistung',
-  'POST /api/admin/update-ausblenden', 'POST /api/admin/github', 'POST /api/admin/name', 'POST /api/admin/theme',
+  'POST /api/admin/update-ausblenden', 'POST /api/admin/github', 'POST /api/admin/name',
   'POST /api/admin/password', 'POST /api/admin/username',
   'POST /api/admin/2fa/start', 'POST /api/admin/2fa/enable', 'POST /api/admin/2fa/recovery', 'POST /api/admin/2fa/disable',
   'POST /api/admin/admins/add', 'POST /api/admin/admins/relink', 'POST /api/admin/admins/delete', 'POST /api/admin/feedback',
@@ -89,6 +90,7 @@ export async function demoReset(env: Env, now = Date.now()) {
     env.DB.prepare("DELETE FROM sessions WHERE kind != 'admin'"), // Orga-Sitzungen gehörten zu den alten Cons
     ...await demoSeed(env, now),
     env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('demo_seeded', ?)").bind(JSON.stringify({ at: now, day, v: DEMO_DATA_VERSION })),
+    ...restoreThemeAfterDemo(env),
     env.DB.prepare("DELETE FROM settings WHERE key LIKE 'con_template:%'"), // Vorlagen der Besucher weg …
   ]);
   // … und eine gesicherte Vorlage aus der frischen Demo-Con, damit „Neue Con“ sie zeigt

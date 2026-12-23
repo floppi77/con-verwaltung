@@ -7,12 +7,13 @@ Wer anderen die Con-Verwaltung zum Ausprobieren zeigen will – auch die Admin-S
 - **„Als Demo-Admin ausprobieren“:** Oben auf jeder Seite steht ein Hinweis „Demo – alles hier ist öffentlich …“ mit diesem Knopf. Ein Klick meldet als Admin an, ganz ohne Passwort. Die Sitzung gilt 12 Stunden.
 - **Nichts lässt sich kaputt-konfigurieren:** Der Demo-Admin darf fast alles ausprobieren – Cons anlegen, Anmeldung und Pinnwand einrichten, Anmeldungen zusagen, Zimmer verteilen, Rundmails schreiben. Gesperrt sind:
   - Cons löschen, archivieren, als Entwurf schalten oder veröffentlichen.
-  - Name und Farbschema der Instanz ändern; E-Mail-Versand speichern.
+  - Name, Währung, Sprache, Zeitformat und Impressum der Instanz ändern (ansehen geht unter **Startseite › Einstellungen › Auftritt**); E-Mail-Versand speichern.
   - Admins anlegen oder löschen; Passwort, Benutzername und Zwei-Faktor ändern.
   - Teilnehmer-Konten verwalten, das Archiv löschen, das Protokoll einstellen, Updates ausblenden, Feedback senden.
   - In einer Con: Orga-Links anlegen oder löschen, Module ein- und ausschalten, Datenschutz-Löschungen.
 
   Versucht man es trotzdem, kommt der Hinweis „Das geht in der Demo nicht“. Der echte Admin (mit Passwort) darf weiterhin alles. Auch „Passwort vergessen“ mit dem Einrichtungscode funktioniert weiter. Cons werden in der Demo nie automatisch archiviert.
+- **Farbschema der Startseite ausprobieren.** Unter **Startseite › Einstellungen › Name & Farbschema** darf der Demo-Admin die Farben ändern. Beim nächsten Zurücksetzen gilt wieder das Schema, das der echte Admin gewählt hat.
 - **Keine Mail geht raus:** Alles, was verschickt würde (Bestätigungen, Zusagen, Rundmails, Testmails), landet im **📬 Postausgang** oben in der Hinweisleiste – sichtbar für Demo-Admin und Admin.
 - **Demo-Daten, jede Nacht frisch:** Eine laufende Demo-Con („Demo-Con“, gestern bis übermorgen) mit Anmeldungen, Zimmern, Tarifen, Spieltischen, Dauerspiel, mitgebrachten Spielen, Wunschspielen, Flohmarkt, Essenszeiten und Mitteilungen; dazu ein Entwurf für den Sommer und drei frühere Cons im Archiv. Jede Nacht ab 4 Uhr wird alles neu angelegt, mit Terminen passend zum Tag. Dabei werden **alle** Cons, Anmeldungen, Pinnwand-Personen, Konten und der Postausgang ersetzt. Admins, Name, Farbschema und andere Einstellungen der Instanz bleiben.
 - **Regelerklärer ausprobieren.** Der Demo-Admin erklärt heute um 20 Uhr bei „Azul“ die Regeln, ohne mitzuspielen. Dieser Termin und eine weitere Regelerklärung morgen stehen in „Mein Plan“. An seinem eigenen Tisch „Heat“ heute Abend wird noch jemand gesucht. Für „Werwölfe von Düsterwald“ gibt es morgen Abend eine Runde mit Spielleitung.

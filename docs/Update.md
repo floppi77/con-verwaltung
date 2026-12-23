@@ -28,6 +28,10 @@ Die Startseite zeigt dir als Admin **„Updates vorbereiten (einmalig)“**: Adr
 
 Veröffentlichst du selbst vom PC aus (wrangler), brauchst du das nicht: **„Brauche ich nicht“**.
 
+## Später ändern
+
+Unter **Einstellungen › System › Updates** siehst du jederzeit die installierte und die neueste Version. Dort änderst du auch die Adresse deines GitHub-Projekts, wechselst zwischen „Update holen“ und „Ich veröffentliche selbst“ und holst einen ausgeblendeten Hinweis zurück.
+
 ## Du siehst „Update holen“ nicht?
 
 Kopien, die der Deploy-Knopf von Cloudflare anlegt, bekommen die Update-Funktion nicht mit (GitHub zeigt bei **Actions** dann „Get started with GitHub Actions“). Einmalig ergänzen:

@@ -4,6 +4,7 @@ import { apiRouteKeys } from '../src/api';
 import { conRouteKeys } from '../src/conapi';
 import { MODULES } from '../src/modules';
 import { DEMO_API_ALLOWED, DEMO_API_BLOCKED, DEMO_CON_BLOCKED, demo } from '../src/demo/demo';
+import { restoreThemeAfterDemo } from '../src/demo/demo-basis';
 import { DEMO_ORGA_KEY } from '../src/demo/daten';
 
 const call = async (path: string, body?: unknown, token?: string) => {
@@ -88,6 +89,18 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     // Zurücksetzen nur durch den echten Admin
     expect((await call('demo/zuruecksetzen', {}, vis)).status).toBe(403);
 
+    // Farbschema der Startseite: Besucher dürfen es ausprobieren, Name/Währung/Sprache/Zeitformat/Impressum nur ansehen
+    const kept = async () => (await DB().prepare("SELECT value FROM settings WHERE key = 'demo_theme_before'").first<{ value: string }>())?.value;
+    expect((await call('admin/theme', { theme: 'hafen' }, owner)).status).toBe(200);
+    expect(await kept()).toBeUndefined();
+    expect((await call('admin/theme', { theme: 'quatsch' }, vis)).status).toBe(400);
+    expect(await kept()).toBeUndefined();
+    for (const theme of ['himmel-minze', '#aa3366', null]) expect((await call('admin/theme', { theme }, vis)).status).toBe(200);
+    expect(await kept()).toBe('"hafen"'); // die erste Wahl des echten Admins, nicht die der Besucher dazwischen
+    for (const [p, b] of [['admin/currency', { currency: 'USD' }], ['admin/sprache', { lang: 'en' }], ['admin/zeitformat', { timeFormat: '12h' }], ['admin/impressum', { text: 'x' }]] as [string, unknown][])
+      expect((await call(p, b, vis)).status, p).toBe(403);
+    expect((await call('admin/impressum', undefined, vis)).data).toMatchObject({ text: expect.stringMatching(/erfunden/), contact: 'kontakt@example.org' });
+
     // Mail: nie verschickt, sondern im Postausgang
     expect((await call('admin/mail/test', { to: 'jemand@example.com' }, vis)).status).toBe(200);
     const box = (await call('demo/postausgang', undefined, vis)).data.mails;
@@ -98,6 +111,17 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     const adminsBefore = (await DB().prepare('SELECT COUNT(*) AS n FROM admins').first<{ n: number }>())!.n;
     const z = await call('demo/zuruecksetzen', {}, owner);
     expect(z.status).toBe(200);
+    // Farben des echten Admins sind wieder da – auch „Automatisch“, wenn er nichts gewählt hatte
+    expect((await call('status')).data).toMatchObject({ theme: 'hafen', auto: false });
+    expect(await kept()).toBeUndefined();
+    await call('admin/theme', { theme: null }, owner); await call('admin/theme', { theme: 'petrol' }, vis);
+    expect(await kept()).toBe('null');
+    await DB().batch(restoreThemeAfterDemo(E));
+    expect((await call('status')).data.auto).toBe(true);
+    // Wählt der echte Admin selbst, gilt das und nichts Älteres kommt zurück
+    await call('admin/theme', { theme: 'himmel-minze' }, vis); await call('admin/theme', { theme: 'herbstlaub' }, owner);
+    await DB().batch(restoreThemeAfterDemo(E));
+    expect((await call('status')).data.theme).toBe('herbstlaub');
     const cons = (await call('cons', undefined, owner)).data.cons.map((c: any) => c.slug).sort();
     expect(cons).toEqual(['demo', 'demo-sommer', 'demo-spieletag', 'demo-vor-zwei-jahren', 'demo-vorjahr']);
     // eine gesicherte Con-Vorlage aus der Demo-Con (Vorlagen von Besuchern räumt der Reset weg)

@@ -171,6 +171,11 @@ dialog .card{box-shadow:none;border:0}
 /* Auswahl als Karte (z. B. Sprache für alle) */
 .radio-card{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 16px;border:1px solid var(--border-strong);border-radius:12px;cursor:pointer;background:var(--bg)}
 .radio-card:has(input:checked){border-color:var(--mark);box-shadow:0 0 0 2px var(--mark) inset}
+/* Demo-Admin: nur ansehen */
+.view-only :is(input,select,textarea,button,label){cursor:default}
+.view-only>.note{margin:0}
+.view-only textarea{color:var(--muted)}
+.view-only .btn:disabled{opacity:.55}
 .radio-card input{width:20px;height:20px;margin:0;accent-color:var(--mark)}
 /* Vorabprüfung (pruefung.js) */
 .pf-dlg{width:min(600px,calc(100vw - 32px));max-height:calc(100vh - 48px)}

@@ -265,54 +265,70 @@ function renderHome(main) {
 /* ---------- Update-Hinweis (Admin): neue Version im Original-Projekt? ---------- */
 const UPSTREAM = 'floppi77/con-verwaltung';
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
-function updateCard(quiet) {
-  const box = el('div', { class: 'note', style: 'margin-top:14px;display:grid;gap:10px', hidden: true });
+/** Startseite: Hinweis, der nur bei Bedarf erscheint. Mit full (Einstellungen › System › Updates): immer sichtbar, alles nachträglich änderbar. */
+function updateCard(quiet, full) {
+  const box = el('div', { class: full ? 'card' : 'note', style: (full ? '' : 'margin-top:14px;') + 'display:grid;gap:12px', hidden: full ? null : true });
+  if (full) box.append(help('Lädt …'));
+  const hide = v => { box.hidden = !full && v; };
   if (demoAdmin) return box; // Demo-Besucher: Updates sind Sache des echten Admins
   const a = (href, text, cls) => el('a', { href, target: '_blank', rel: 'noopener', text, class: cls || null });
   const WF = '.github/workflows/update-holen.yml';
   Promise.all([
-    fetch('https://raw.githubusercontent.com/' + UPSTREAM + '/main/package.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
-    api('admin/github').catch(() => ({ repo: '' })),
+    fetch('https://raw.githubusercontent.com/' + UPSTREAM + '/main/package.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(e => { if (!full) throw e; return null; }),
+    api('admin/github').catch(e => { if (full) throw e; return { repo: '' }; }),
   ]).then(([p, gh]) => {
     if (!status) return;
+    const muted = !!(p && p.version) && gh.dismissed === p.version;
     // Hinweis für genau diese Version ausgeblendet: erst bei der nächsten wieder zeigen
-    const isNew = !!(p && p.version && newer(p.version, status.version)) && gh.dismissed !== p.version;
-    if (gh.repo === '-' && !isNew) return; // „Brauche ich nicht“ (z. B. selbst vom PC veröffentlicht)
-    let repo = gh.repo === '-' ? '' : (gh.repo || '');
+    const isNew = !!(p && p.version && newer(p.version, status.version)) && (full || !muted);
+    let own = gh.repo === '-', repo = own ? '' : (gh.repo || ''), last = repo; // own: „Brauche ich nicht“ (z. B. selbst vom PC veröffentlicht)
+    if (own && !isNew && !full) return;
     if (quiet && !repo && !isNew) return; // fragt der Einrichtungsassistent
     // Ohne neue Version nur zeigen, solange die Update-Funktion noch nicht eingerichtet ist (Projekt unbekannt oder Workflow fehlt)
-    box.hidden = !isNew && !!repo;
-    const head = isNew
-      ? el('div', null, el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). ', a('https://github.com/' + UPSTREAM + '/blob/main/CHANGELOG.md', 'Was neu ist'), '. ',
+    hide(!isNew && !!repo);
+    const news = () => a('https://github.com/' + UPSTREAM + '/blob/main/CHANGELOG.md', 'Was neu ist');
+    const head = full
+      ? el('div', { style: 'display:grid;gap:8px' }, el('h2', { style: 'margin:0;font-size:18px', text: isNew ? 'Neue Version ' + p.version + ' verfügbar' : p ? '✓ Du hast die neueste Version' : 'Neueste Version unbekannt' }),
+          el('div', null, 'Installiert: ' + status.version + ' · ', news()),
+          p ? null : help('GitHub war gerade nicht erreichbar. Versuch es später noch einmal.'),
+          isNew && muted ? el('div', { class: 'row', style: 'justify-content:flex-start;align-items:center;gap:8px;flex-wrap:wrap' }, el('span', { class: 'help', text: 'Der Hinweis dazu ist auf der Startseite ausgeblendet.' }),
+            el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Wieder anzeigen', onclick: async e => { const row = e.target.parentNode; try { await api('admin/update-ausblenden', { version: '' }); row.remove(); toast('Der Hinweis steht wieder auf der Startseite.'); } catch (err) { toast(err.message); } } })) : null)
+      : isNew
+      ? el('div', null, el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). ', news(), '. ',
           el('button', { class: 'btn btn-ghost btn-sm', type: 'button', style: 'min-height:0;padding:2px 8px', text: 'Nicht mehr anzeigen', title: 'Bis zur nächsten neuen Version ausblenden (für alle Admins)',
             onclick: async () => { try { await api('admin/update-ausblenden', { version: p.version }); box.hidden = true; toast('Ausgeblendet – der Hinweis kommt bei der nächsten neuen Version wieder.'); } catch (e) { toast(e.message); } } }))
       : el('div', null, el('b', { text: 'Updates vorbereiten (einmalig)' }), ' – damit du spätere Versionen mit einem Klick holst. Dauert eine Minute.');
     const body = el('div', { style: 'display:grid;gap:10px' });
+    const change = () => el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'ändern', style: 'min-height:0;padding:2px 8px', onclick: () => { repo = ''; box.hidden = false; draw(); } });
     const draw = () => {
+      if (own && full) {
+        body.replaceChildren(el('div', null, el('b', { text: 'Du veröffentlichst neue Versionen selbst' }), ' (z. B. vom PC aus). Solange es keine neue Version gibt, zeigt die Startseite dazu nichts an.'),
+          el('div', null, el('button', { class: 'btn btn-soft btn-sm', type: 'button', text: '„Update holen“ über GitHub nutzen', onclick: () => { own = false; draw(); body.querySelector('input').focus(); } })));
+        return;
+      }
       if (!repo) {
         // GitHub-Projekt einmal eintragen – danach führen die Knöpfe direkt an die richtige Stelle
-        const inp = el('input', { type: 'text', placeholder: 'https://github.com/dein-name/con-verwaltung', 'aria-label': 'Adresse deines GitHub-Projekts', autocapitalize: 'none', spellcheck: 'false', style: 'flex:1 1 260px;min-width:0' });
+        const inp = el('input', { type: 'text', placeholder: 'https://github.com/dein-name/con-verwaltung', 'aria-label': 'Adresse deines GitHub-Projekts', autocapitalize: 'none', spellcheck: 'false', style: 'flex:1 1 260px;min-width:0', value: last ? 'https://github.com/' + last : '' });
         const err = el('div', { class: 'err', role: 'alert' });
         const save = el('button', { class: 'btn btn-primary btn-sm', type: 'button', text: 'Speichern', onclick: async () => {
           err.textContent = ''; save.disabled = true;
-          try { repo = (await api('admin/github', { repo: inp.value })).repo; box.hidden = !isNew; draw(); } catch (e) { err.textContent = e.message; } finally { save.disabled = false; }
+          try { repo = last = (await api('admin/github', { repo: inp.value })).repo; hide(!isNew); draw(); } catch (e) { err.textContent = e.message; } finally { save.disabled = false; }
         } });
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') save.click(); });
-        const skip = isNew ? null : el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Brauche ich nicht', title: 'Z. B. wenn du selbst vom PC aus veröffentlichst',
-          onclick: async () => { try { await api('admin/github', { repo: '-' }); box.hidden = true; } catch (e) { err.textContent = e.message; } } });
+        const skip = isNew && !full ? null : el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: full ? 'Ich veröffentliche selbst' : 'Brauche ich nicht', title: 'Z. B. wenn du selbst vom PC aus veröffentlichst',
+          onclick: async () => { try { await api('admin/github', { repo: '-' }); own = true; last = ''; if (full) draw(); else { box.hidden = true; toast('Ausgeblendet. Ändern kannst du das unter Einstellungen › System › Updates.', 6000); } } catch (e) { err.textContent = e.message; } } });
         body.replaceChildren(
-          el('div', null, el('b', { text: 'Einmalig: Wo liegt dein Projekt auf GitHub?' }), ' Die Adresse steht in GitHub oben, z. B. github.com/anna/con-verwaltung (die Kopie, die der Deploy-Knopf angelegt hat). Danach bringen dich die Knöpfe hier direkt an die richtige Stelle.'),
+          el('div', null, el('b', { text: full ? 'Wo liegt dein Projekt auf GitHub?' : 'Einmalig: Wo liegt dein Projekt auf GitHub?' }), ' Die Adresse steht in GitHub oben, z. B. github.com/anna/con-verwaltung (die Kopie, die der Deploy-Knopf angelegt hat). Danach bringen dich die Knöpfe hier direkt an die richtige Stelle.'),
           el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' }, inp, save, skip), err);
         return;
       }
       const base = 'https://github.com/' + repo;
       const setup = el('div', { style: 'display:grid;gap:6px' });
       if (!isNew) { // nur noch prüfen, ob die Update-Funktion da ist
-        body.replaceChildren(el('div', null, 'Dein GitHub-Projekt: ', a(base, repo), ' · ',
-          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'ändern', style: 'min-height:0;padding:2px 8px', onclick: () => { repo = ''; box.hidden = false; draw(); } })), setup);
+        body.replaceChildren(el('div', null, 'Dein GitHub-Projekt: ', a(base, repo), ' · ', change()),
+          full ? help('Gibt es eine neue Version, steht hier und auf der Startseite der Knopf „Update holen (GitHub)“.') : '', setup);
       } else body.replaceChildren(
-        el('div', null, 'Dein GitHub-Projekt: ', a(base, repo), ' · ',
-          el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'ändern', style: 'min-height:0;padding:2px 8px', onclick: () => { repo = ''; draw(); } })),
+        el('div', null, 'Dein GitHub-Projekt: ', a(base, repo), ' · ', change()),
         el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' },
           a(base + '/actions/workflows/update-holen.yml', 'Update holen (GitHub)', 'btn btn-primary btn-sm')),
         el('div', { class: 'help', style: 'margin:0' }, 'Dort rechts ', el('b', { text: '„Run workflow“' }), ' und den grünen Knopf ', el('b', { text: '„Run workflow“' }),
@@ -320,7 +336,7 @@ function updateCard(quiet) {
         setup);
       // Fehlt der Workflow (Kopien vom Deploy-Knopf haben ihn anfangs nicht)? Bei öffentlichen Projekten prüfbar.
       fetch('https://api.github.com/repos/' + repo + '/contents/' + WF, { headers: { accept: 'application/vnd.github+json' } }).then(r => {
-        if (r.ok) { if (!isNew) box.hidden = true; return; } // vorhanden – ohne neue Version nichts zu tun
+        if (r.ok) { hide(!isNew); if (full) setup.replaceChildren(help('✓ Die Update-Funktion ist in deinem Projekt eingerichtet.')); return; } // vorhanden – ohne neue Version nichts zu tun
         return fetch('https://raw.githubusercontent.com/' + UPSTREAM + '/main/' + WF, { cache: 'no-store' }).then(x => x.ok ? x.text() : '').then(yml => {
           if (!yml) return;
           box.hidden = false;
@@ -338,8 +354,8 @@ function updateCard(quiet) {
       }).catch(() => {});
     };
     draw();
-    box.append(head, body, el('div', { class: 'help', style: 'margin:0' }, a('https://github.com/' + UPSTREAM + '/blob/main/docs/Update.md', 'Ausführliche Anleitung')));
-  }).catch(() => {});
+    box.replaceChildren(head, body, el('div', { class: 'help', style: 'margin:0' }, a('https://github.com/' + UPSTREAM + '/blob/main/docs/Update.md', 'Ausführliche Anleitung')));
+  }).catch(e => { if (full) box.replaceChildren(el('div', { class: 'err', role: 'alert', text: e.message })); });
   return box;
 }
 function mailCard() {
@@ -381,20 +397,29 @@ const SETTINGS_GROUPS = [
   ['Auftritt', ['allgemein', 'sprache', 'impressum'], '🎨'],
   ['Zugang & Konten', ['zugang', 'admins', 'konten'], '🔒'],
   ['Finanzen & Zahlen', ['guv', 'finanzamt', 'zahlungen', 'kennzahlen'], '💶'],
-  ['System', ['mail', 'leistung', 'archiv', 'protokoll'], '⚙️'],
+  ['System', ['mail', 'updates', 'leistung', 'archiv', 'protokoll'], '⚙️'],
 ];
+/** Demo-Admin: Karte nur ansehen – Eingaben gesperrt, ein Hinweis sagt es dazu. Links bleiben benutzbar. Für alle anderen unverändert. */
+function viewOnly(card) {
+  if (!demoAdmin) return card;
+  card.querySelectorAll('input,select,button').forEach(n => { n.disabled = true; });
+  card.querySelectorAll('textarea').forEach(n => { n.readOnly = true; });
+  card.classList.add('view-only'); card.append(el('p', { class: 'note', text: 'In der Demo nur zum Ansehen. In deiner eigenen Con-Verwaltung kannst du das ändern.' }));
+  return card;
+}
 function settingsSections() {
   if (SETTINGS) return SETTINGS;
   const kit = { el, rootApi, toast, help, field, render: rerenderSettings, instanceName: () => (status && status.instanceName) || '', theme: () => (status && status.theme) || '' };
   const proto = protokollSection({ ...kit, SLUG: '' });
   const byId = Object.fromEntries([
-    { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Währung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, nameCard(), demoAdmin ? null : currencyCard(), themeCard()), real: true },
-    { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache und Zeitformat für alle', render: () => el('div', { style: 'display:grid;gap:16px' }, langCard(), timeCard()), real: true },
-    { id: 'impressum', ic: '⚖️', title: 'Impressum', sub: 'Pflichtangaben für Startseite, Pinnwand und Anmeldung', render: impressumCard, real: true },
+    { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Con-Verwaltung, Währung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, viewOnly(nameCard()), viewOnly(currencyCard()), themeCard()) },
+    { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache und Zeitformat für alle', render: () => el('div', { style: 'display:grid;gap:16px' }, viewOnly(langCard()), viewOnly(timeCard())) },
+    { id: 'impressum', ic: '⚖️', title: 'Impressum', sub: 'Pflichtangaben für Startseite, Pinnwand und Anmeldung', render: () => viewOnly(impressumCard()) },
     ...instanceSections(kit),
     guvSection(kit), finanzamtSection(kit), statsSection(kit),
     { id: 'zahlungen', ic: '🧾', title: 'Zahlungsunterlagen', sub: 'Zahlungen aus gelöschten Anmeldungen', render: paymentsCard, real: true },
     { id: 'mail', ic: '✉️', title: 'E-Mail-Versand', sub: 'Postfach oder Versanddienst für alle Mails', render: mailCard },
+    { id: 'updates', ic: '🔄', title: 'Updates', sub: 'Installierte Version und wie neue Versionen zu dir kommen', render: () => updateCard(false, true), real: true },
     { id: 'leistung', ic: '⚡', title: 'Leistung', sub: 'Wie schnell Änderungen und Mails ankommen (Turbo)', render: performanceCard, real: true },
     { id: 'archiv', ic: '🗄️', title: 'Archiv', sub: 'Archivierte Cons automatisch löschen', render: archiveDeleteCard, real: true },
     { ...proto, sub: 'Wer hat wann was geändert – alle Cons und die Instanz' },
@@ -425,7 +450,7 @@ function settingsNav(nav, list, cur) {
 /** Einstellungen: Bereiche links in Gruppen, Inhalt rechts – wie in der Verwaltung einer Con. Am Handy erst die Liste, dann der Bereich. */
 function renderSettings(main, id) {
   if (!adminToken) { location.hash = '#/'; return; }
-  const list = settingsSections().filter(x => !(x.real && demoAdmin)); // Demo: Name, Farben und Archiv nur für den echten Admin
+  const list = settingsSections().filter(x => !(x.real && demoAdmin)); // Demo: Updates, Leistung, Archiv und Zahlungsunterlagen nur für den echten Admin
   const cur = list.find(x => x.id === id) || (id === 'system' && list.find(x => x.area === 'System')) || list[0];
   const onList = !id && small.matches; // Handy: nur die Liste, noch kein Bereich gewählt
   if (cur.id !== lastSettingsId && !onList) setGroup = cur.area;
@@ -581,6 +606,7 @@ function themeCard() {
     custom: [el('label', { class: 'swatch' }, own, dot, el('span', { text: 'Eigene Farbe' })), el('div', { class: 'swatch-custom' }, col)] });
   box.append(el('h2', { style: 'margin:0;font-size:18px', text: 'Farbschema der Startseite' }),
     el('p', { class: 'help', text: 'Automatisch übernimmt die Startseite das Farbschema der laufenden oder nächsten Con. Die Farben der einzelnen Cons stellst du in deren Verwaltung unter Con › „Name & Aussehen“ ein.' }),
+    demoAdmin ? help('Probier es ruhig aus: Die Startseite ändert sich für alle Besucher der Demo. Beim nächtlichen Zurücksetzen kommen die ursprünglichen Farben wieder.') : null,
     picker);
   return box;
 }

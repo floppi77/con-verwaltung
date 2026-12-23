@@ -2,6 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.85.2 – Dezember 2026
+
+- Einstellungen › System › **Updates** (neu): installierte und neueste Version auf einen Blick. Hier stellst du jederzeit um, ob neue Versionen über „Update holen“ (GitHub) kommen oder ob du sie selbst veröffentlichst, änderst die Adresse deines GitHub-Projekts und holst einen ausgeblendeten Hinweis zurück. Bisher ging das nur über die Karte auf der Startseite, und die verschwand nach der ersten Wahl.
+- Demo: Der Demo-Admin sieht jetzt auch die Gruppe „Auftritt“. Name, Währung, Sprache, Zeitformat und Impressum sind nur zum Ansehen, das Farbschema der Startseite darf er ändern. Beim Zurücksetzen gilt wieder das Schema, das der echte Admin gewählt hat.
+
 ## 0.85.1 – Dezember 2026
 
 - Was schon in der Leiste oben steht, ist nicht mehr doppelt da: „Pinnwand“ im Kopf der Anmeldeseite (Admins und Orga), „‹ Alle Cons“ über dem Con-Namen auf der Pinnwand (Admins) sowie „Einstellungen der Con-Verwaltung“ und „Alle Cons“ unter Verwaltung › Admin. Für Besucher bleibt alles wie bisher.

@@ -1,6 +1,6 @@
 import { touchAdmin } from './module/konten/aktiv';
 import { currency, changeCurrency } from './currency';
-import { isDemo } from './demo/demo-basis';
+import { isDemo, keepThemeForDemo } from './demo/demo-basis';
 import { rechnungPruefen } from './module/rechnung/echtheit';
 import { applyStmts, deleteTemplate, listTemplates, shiftSnapshot, templateSource } from './vorlagen';
 import { captureBeforeDelete, conStats, deleteStats, listStats } from './kennzahlen';
@@ -254,12 +254,12 @@ const routes: Record<string, Handler> = {
   },
   /** Admin: Farbschema der Startseite festlegen (null = automatisch wie die aktuelle Con). */
   'POST /api/admin/theme': async (req, env) => {
-    await requireAdmin(req, env);
-    const t = (await readBody(req)).theme;
-    if (t === null || t === '') await env.DB.prepare("DELETE FROM settings WHERE key = 'theme'").run();
+    const me = await requireAdmin(req, env);
+    const t = (await readBody(req)).theme, auto = t === null || t === '', v = auto ? null : validTheme(t);
+    if (!auto && !v) throw new ApiError(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.');
+    if (isDemo(env)) await keepThemeForDemo(env, !!me.demo);
+    if (auto) await env.DB.prepare("DELETE FROM settings WHERE key = 'theme'").run();
     else {
-      const v = validTheme(t);
-      if (!v) throw new ApiError(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.');
       await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('theme', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(v)).run();
     }
     return json(await startTheme(env));
