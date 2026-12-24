@@ -40,7 +40,7 @@ import { accountDelete, accountInfo, accountLogout, accountPassword, accountUser
 import { adminFreshLink } from './module/konten/frischer-link';
 
 export const VERSION: string = pkg.version;
-/** Bugs und Wünsche gehen an den Entwickler von MeepleHost. */
+/** Bugs und Wünsche gehen an den Entwickler der Con-Verwaltung. */
 export const FEEDBACK_TO = 'jp@jpfa.eu';
 const SESSION_MS = 30 * 864e5;           // Admin bleibt 30 Tage angemeldet
 
@@ -418,7 +418,7 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/2fa/start': async (req, env) => {
     const a = await requireAdmin(req, env);
     if (a.totp_secret) throw new ApiError(409, 'Die Zwei-Faktor-Anmeldung ist schon eingeschaltet.');
-    const secret = newSecret(), uri = otpauthUri(secret, (await instanceName(env)) || 'MeepleHost', a.username);
+    const secret = newSecret(), uri = otpauthUri(secret, (await instanceName(env)) || 'Con-Verwaltung', a.username);
     await env.DB.prepare('UPDATE admins SET totp_pending = ? WHERE id = ?').bind(secret, a.id).run();
     return json({ secret: groupSecret(secret), uri, svg: qrSvg(uri, 'QR-Code für die Authenticator-App') });
   },
@@ -564,7 +564,7 @@ const routes: Record<string, Handler> = {
     await attempt(env, lk, 20, 864e5, 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.');
     if ((await mailBudget(env)) <= 0) throw new ApiError(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
     const origin = new URL(req.url).origin;
-    await sendMail(env, FEEDBACK_TO, 'MeepleHost: ' + kind + ' – ' + sender, text + '\n\n—\nAbsender / Con: ' + sender + '\nE-Mail für Antworten: ' + (email || 'nicht angegeben') + '\nGerät / Browser: ' + (device || 'nicht angegeben') +
+    await sendMail(env, FEEDBACK_TO, 'Con-Verwaltung: ' + kind + ' – ' + sender, text + '\n\n—\nAbsender / Con: ' + sender + '\nE-Mail für Antworten: ' + (email || 'nicht angegeben') + '\nGerät / Browser: ' + (device || 'nicht angegeben') +
       '\nTechnisch: ' + (req.headers.get('user-agent') || '').slice(0, 300) + '\nInstanz: ' + ((await instanceName(env)) || '') + ' (' + origin + ') · Version ' + VERSION + ' · Admin: ' + a.username, 'de', email || undefined); // Antwort-an: „Antworten“ im Postfach geht direkt an die meldende Person
     return json({ ok: true });
   },

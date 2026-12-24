@@ -1,7 +1,7 @@
-# MeepleHost – Hinweise für Claude
+# Con-Verwaltung – Hinweise für Claude
 
 - Plan und Entscheidungen: `docs/archiv/Umzugsplan-2027.md` (historisch) (Entscheidungen vom 1.12.2026: Name + PIN je Con, Name ≤ 12 / Nickname ≤ 8 Zeichen, E-Mail freiwillig für PIN-Rücksetzung, Nachrichten an Ersteller / an den Tisch / Tisch-Chat, Push nur beim Nachrücken, eigene Instanz je Veranstalter per „Deploy to Cloudflare“).
-- Website: https://www.meeplehost.de (eigenes Projekt `../meeplehost`).
+- Produktname ist „Con-Verwaltung“. Andere Namen und Websites in App, Mails, Ausdrucken und Anleitungen erst nach ausdrücklichem OK des Users verwenden.
 - Vorgänger: Apps-Script-Projekt in `../google-apps-script` (Code.js, Index.html, tests/server.test.js) – Logik und Texte von dort übernehmen.
 - Oberfläche und Texte auf Deutsch; Code-Bezeichner Englisch.
 - **Veröffentlichen nur nach ausdrücklichem OK des Users** (wrangler deploy, d1 create --remote, secret put, GitHub-Repo anlegen/pushen). Keine Testdaten in einer veröffentlichten Instanz.

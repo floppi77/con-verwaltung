@@ -75,7 +75,7 @@ it('Brevo: erst mit den Eingaben testen, dann speichern; Schlüssel verschlüsse
     expect((await call('admin/mail/test', { to: 'ich@example.org', candidate: cand }, T)).data.ok).toBe(true);
     expect(calls[0].url).toBe('https://api.brevo.com/v3/smtp/email');
     expect((calls[0].init.headers as Record<string, string>)['api-key']).toBe('xkeysib-geheim-0123456789');
-    expect(JSON.parse(String(calls[0].init.body))).toMatchObject({ sender: { name: 'Orga Würfelcon', email: 'orga@eure-con.de' }, to: [{ email: 'ich@example.org' }], subject: 'Test: E-Mail-Versand von MeepleHost' });
+    expect(JSON.parse(String(calls[0].init.body))).toMatchObject({ sender: { name: 'Orga Würfelcon', email: 'orga@eure-con.de' }, to: [{ email: 'ich@example.org' }], subject: 'Test: E-Mail-Versand der Con-Verwaltung' });
   });
   expect((await call('admin/mail', cand, T)).data).toMatchObject({ ok: true, kind: 'brevo', perDay: 300 });
   const raw = (await DB.prepare("SELECT value FROM settings WHERE key = 'mail'").first<{ value: string }>())!.value;

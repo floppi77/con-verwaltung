@@ -1201,7 +1201,7 @@ export function pinSections(k) {
         let word = '';
         if (days) {
           const at = fmtMs(pg.endMs + days * 864e5);
-          if (!confirm(tf('{*} – automatisch {*} nach der Con einschalten?\n\nDann löscht MeepleHost am {*} Uhr von selbst, ohne weitere Nachfrage: {*}\n\nDas lässt sich nicht rückgängig machen.', x.title, daysTxt(days), at, x.what.join(' ') +
+          if (!confirm(tf('{*} – automatisch {*} nach der Con einschalten?\n\nDann löscht die Con-Verwaltung am {*} Uhr von selbst, ohne weitere Nachfrage: {*}\n\nDas lässt sich nicht rückgängig machen.', x.title, daysTxt(days), at, x.what.join(' ') +
             (pg.endMs + days * 864e5 <= Date.now() ? T('\n\nAchtung: Dieser Termin ist schon vorbei – gelöscht wird beim nächsten Durchlauf, also in den nächsten 20 Minuten.') : '')))) { e.target.value = String(cur ? cur.days : 0); return; }
           word = prompt(T('Zweite Bestätigung: Zum Einschalten bitte LÖSCHEN eintippen.')) || '';
           if (!/^(LÖSCHEN|DELETE)$/.test(word.trim().toUpperCase())) { e.target.value = String(cur ? cur.days : 0); toast(T('Nicht eingeschaltet – dafür LÖSCHEN eintippen.'), 5000); return; }

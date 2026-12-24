@@ -13,14 +13,13 @@ from build_pdfs import (A4, BORDER, GOLD, GOLD_SOFT, GREEN, GREEN_DARK, GREEN_SO
                         HexColor, Paragraph, canvas, header, logo_image, mm, para, rounded, style, white)
 
 REPO = 'https://github.com/floppi77/con-verwaltung'
-SITE = 'https://www.meeplehost.de'
 VERSION = __import__('json').loads((ROOT / 'package.json').read_text())['version']  # version the PDF was generated with
 OUT = ROOT / 'docs' / 'Guide-Admins.pdf'
 
 
 def build():
     c = canvas.Canvas(str(OUT), pagesize=A4)
-    c.setTitle('MeepleHost – Guide for admins'); c.setAuthor('MeepleHost'); c.setSubject('Version ' + VERSION)
+    c.setTitle('Con-Verwaltung – Guide for admins'); c.setAuthor('Con-Verwaltung'); c.setSubject('Version ' + VERSION)
     BOTTOM = 22 * mm
     page = [1]
     logo = logo_image('', {}, str(ROOT / 'public' / 'logo-512.png'))
@@ -28,14 +27,14 @@ def build():
     def finish_page():
         c.setStrokeColor(BORDER); c.setLineWidth(0.8); c.line(M, 17 * mm, W - M, 17 * mm)
         c.setFillColor(MUTED); c.setFont('Sans-Medium', 9)
-        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Guide for admins · ' + SITE.replace('https://www.', ''))
+        c.drawString(M, 11.5 * mm, 'Con-Verwaltung ' + VERSION + ' · Guide for admins · ' + REPO.replace('https://', ''))
         c.drawRightString(W - M, 11.5 * mm, 'Page %d' % page[0])
 
     def new_page():
         finish_page(); c.showPage(); page[0] += 1
         bh = 16 * mm
         c.setFillColor(GREEN_DARK); c.rect(0, H - bh, W, bh, stroke=0, fill=1)
-        c.setFillColor(white); c.setFont('Sans-Black', 14); c.drawString(M, H - bh + 5.6 * mm, 'Using MeepleHost')
+        c.setFillColor(white); c.setFont('Sans-Black', 14); c.drawString(M, H - bh + 5.6 * mm, 'Using Con-Verwaltung')
         c.setFont('Sans-Medium', 10); c.setFillColor(HexColor('#bfe3cc')); c.drawRightString(W - M, H - bh + 5.8 * mm, 'Guide for admins')
         return H - bh - 9 * mm
 
@@ -103,9 +102,9 @@ def build():
         return y - bh - 3 * mm
 
     # ---------- Page 1: what it is about ----------
-    y = header(c, logo, 'Guide for admins', 'Using MeepleHost', 'For new admins – from the first sign-in to after the con')
+    y = header(c, logo, 'Guide for admins', 'Using Con-Verwaltung', 'For new admins – from the first sign-in to after the con')
     y -= 8 * mm
-    y = text(y, 'MeepleHost organises your board game con in one place: <b>registration</b> (with rooms, meals, costs and waiting list), '
+    y = text(y, 'Con-Verwaltung organises your board game con in one place: <b>registration</b> (with rooms, meals, costs and waiting list), '
                 'the <b>game table board</b> (open tables, join in, announcements, meal polls, games and flea market) and everything '
                 'the organisers need for it. You don\'t need to install anything – it all runs in the browser, on a PC just as on a phone. '
                 'This guide explains where to find what and how a con typically runs. The interface can be switched between German and English '
@@ -113,7 +112,7 @@ def build():
 
     y = heading(y, 'Three parts you should know')
     y = table(y, [
-        ('Start page', 'The address of your MeepleHost site (e.g. <b>con-verwaltung.…workers.dev</b>). All cons are listed here. As an admin you '
+        ('Start page', 'The address of your Con-Verwaltung site (e.g. <b>con-verwaltung.…workers.dev</b>). All cons are listed here. As an admin you '
                        'create new cons here and publish and archive them. What applies to all cons (email sending, admins, accounts, language) is under <b>“Settings”</b>. At the very top there, the <b>setup wizard</b> takes you through the basic settings step by step.'),
         ('Board of a con', 'The address <b>…/c/&lt;short name&gt;</b>, e.g. …/c/vps-con-2027. This is what participants see: game tables, '
                            'infos, games &amp; flea market. As an admin you can edit every table there and add people.'),
@@ -125,7 +124,7 @@ def build():
     y = table(y, [
         ('Admin (you)', 'Everything: all cons, all settings, organiser links, participant accounts, deleting data. '
                         'Sign-in with <b>username + password</b> (and two-factor code).'),
-        ('Main admin', 'Whoever set up MeepleHost. Invites further admins and takes care of updates.'),
+        ('Main admin', 'Whoever set up Con-Verwaltung. Invites further admins and takes care of updates.'),
         ('Organisers (helpers)', 'Get an <b>organiser link</b> for exactly one con – without a password. May manage almost everything there '
                                  '(tables, registrations, announcements) – but only admins give acceptances and waiting-list places, and the admin area stays closed.'),
         ('Participants', 'Register via the registration page. After payment they get an <b>account</b> for the board '

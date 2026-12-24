@@ -355,7 +355,7 @@ function money(get, set, label, o = {}) {
 /** Nach einer Änderung: Speichern-Leiste; bei Auswahlfeldern auch neu zeichnen (abhängige Felder). */
 function changed(rerender = true) { saveErr = ''; syncSave(); if (rerender) render(); }
 
-/* Admin-Zugang, Admins und Teilnehmer-Konten gelten für alle Cons: Sie stehen jetzt in den Einstellungen von MeepleHost (Startseite). */
+/* Admin-Zugang, Admins und Teilnehmer-Konten gelten für alle Cons: Sie stehen jetzt in den Einstellungen der Con-Verwaltung (Startseite). */
 const MOVED = { adminpw: 'zugang', admins: 'admins', konten: 'konten' };
 const movedTo = h => MOVED[h] ? '/#/einstellungen/' + MOVED[h] : null;
 if (movedTo(location.hash.slice(1))) location.replace(movedTo(location.hash.slice(1)));
@@ -1449,7 +1449,7 @@ async function dataReport(r, to) {
     try { await navigator.clipboard.writeText(x.subject + '\n\n' + x.text); toast(T('Text kopiert.')); } catch { toast(T('Kopieren ging nicht – bitte im Text markieren.'), 5000); }
   } }, T('Text kopieren'));
   const d = popup(T('Datenauskunft (Art. 15 DSGVO)'),
-    help(T('Alles, was MeepleHost zu dieser Person gespeichert hat – aus allen Cons. Bitte vor dem Verschicken lesen: Auch die Notiz der Orga und Gesundheitsangaben (Allergien) stehen drin. Nachrichten anderer Personen nicht, Passwörter und PINs nur als „gesetzt“.')),
+    help(T('Alles, was die Con-Verwaltung zu dieser Person gespeichert hat – aus allen Cons. Bitte vor dem Verschicken lesen: Auch die Notiz der Orga und Gesundheitsangaben (Allergien) stehen drin. Nachrichten anderer Personen nicht, Passwörter und PINs nur als „gesetzt“.')),
     who ? field(T('An'), who, T('Die Anmelde-Adresse bekommt die ganze Anmeldung, eine Begleitperson mit eigener Adresse nur ihre eigenen Angaben.')) : el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('An: ') }), x.to),
     el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('Betreff: ') }), x.subject),
     el('pre', { class: 'mail-preview', style: 'max-height:50vh;overflow:auto', text: x.text }),
@@ -1916,7 +1916,7 @@ function secInvites() {
   const openOf = () => invScope === 'all' ? (inv.all ? inv.all.open : 0) : (inv.sources.find(x => x.slug === fromSlug()) || { open: 0 }).open;
   const src = invScope === 'all' ? { name: T('allen früheren Cons') } : inv.sources.find(x => x.slug === fromSlug()), n = src ? openOf() : 0;
   const warn = [];
-  if (!inv.mailReady) warn.push(T('Der E-Mail-Versand ist noch nicht eingerichtet: Startseite von MeepleHost (als Admin) › „E-Mail-Versand einrichten“ (/#/e-mail-versand).'));
+  if (!inv.mailReady) warn.push(T('Der E-Mail-Versand ist noch nicht eingerichtet: Startseite der Con-Verwaltung (als Admin) › „E-Mail-Versand einrichten“ (/#/e-mail-versand).'));
   if (inv.regState !== 'open') warn.push({ disabled: T('Die Anmeldung ist noch ausgeschaltet – der Link in der Einladung zeigt dann nur einen Hinweis. Erst unter Anmeldung einrichten › Anmeldung „Anmeldung ist offen“ einschalten.'),
     before: T('Die Anmeldung öffnet erst später (Anmeldung einrichten › Anmeldung › „Offen ab“) – bis dahin zeigt der Link in der Einladung nur einen Hinweis.'),
     closed: T('Die Anmeldung ist schon geschlossen (Anmeldeschluss vorbei) – der Link in der Einladung zeigt dann nur einen Hinweis.') }[inv.regState] || T('Die Anmeldung ist gerade nicht offen.'));

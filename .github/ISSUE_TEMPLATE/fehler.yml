@@ -50,7 +50,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Steht auf der Startseite ganz unten, z. B. „MeepleHost 0.88.1“.
+      description: Steht auf der Startseite ganz unten, z. B. „Con-Verwaltung 0.88.3“.
       placeholder: "0.88.1"
     validations:
       required: true

@@ -88,7 +88,7 @@ export function guvSection(k) {
   async function print(g, money, title) {
     const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
     const { guvDruck, themeColors } = await import('./verwaltung-druck.js');
-    guvDruck(w, { ...guvPrintData(g, money, { date: day }), head: k.instanceName() || T('MeepleHost'), sub: title, by: st.view === 'euer' ? '' : st.by === 'con' ? T('Alle Zahlungen der Cons, die in diesem Zeitraum beginnen.') : T('Jede Zahlung zählt an dem Tag, an dem sie geflossen ist.'), logo: '', demo: data.sample, date: day(iso(new Date())), c: await themeColors('', k.theme && k.theme()) });
+    guvDruck(w, { ...guvPrintData(g, money, { date: day }), head: k.instanceName() || T('Con-Verwaltung'), sub: title, by: st.view === 'euer' ? '' : st.by === 'con' ? T('Alle Zahlungen der Cons, die in diesem Zeitraum beginnen.') : T('Jede Zahlung zählt an dem Tag, an dem sie geflossen ist.'), logo: '', demo: data.sample, date: day(iso(new Date())), c: await themeColors('', k.theme && k.theme()) });
   }
   function view() {
     const [a, b] = span(), title = day(a) + ' – ' + day(b), money = n => (n / 100).toLocaleString(window.CV?.locale || 'de-DE', { style: 'currency', currency: (data && data.currency) || window.CV.currency });

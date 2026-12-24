@@ -1878,7 +1878,7 @@
     if (mineMeal) body.append(mineMeal);
     // Impressum der Software: unauffällig ganz unten
     const ft = el('p', 'inf-foot'), link = (href, t) => { const a = el('a', null, t); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
-    ft.append(link('https://www.meeplehost.de', 'MeepleHost'), T(' · © 2026 Joachim Pfaffl · Lizenz: '), link('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', link('https://github.com/floppi77/con-verwaltung', T('Quellcode auf GitHub'))); // i18n-ok: Eigenname
+    ft.append('Con-Verwaltung', T(' · © 2026 Joachim Pfaffl · Lizenz: '), link('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', link('https://github.com/floppi77/con-verwaltung', T('Quellcode auf GitHub'))); // i18n-ok: Eigenname
     if (document.documentElement.dataset.impressum) { const a = el('a', null, T('Impressum')); a.href = '/impressum'; ft.append(' · ', a); } // Impressum der Instanz
     body.append(ft);
   }
@@ -3150,7 +3150,7 @@
 
   // ===== 90-start.js =====
   // Fußzeile neben „Impressum“: Name und Version der Software, führt zur Website
-  if (window.CV_VERSION) $('app-link').textContent = 'MeepleHost ' + window.CV_VERSION; // i18n-ok: Eigenname
+  if (window.CV_VERSION) $('app-link').textContent = 'Con-Verwaltung ' + window.CV_VERSION; // i18n-ok: Eigenname
   /* ---------- Kontext für die Module (feste Schnittstelle, siehe PinnwandModul in 00-kern.js) ----------
    * Werkzeuge und Aktionen als Funktionen; was sich zur Laufzeit ändert (Tische, Infos, Con vorbei, Admin), nur lesend über Getter. */
   const CTX = Object.freeze({

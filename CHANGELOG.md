@@ -2,10 +2,15 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.88.3 – Dezember 2026
+
+- Die App heißt vorerst wieder **Con-Verwaltung** – in der Oberfläche, in Mails, Ausdrucken und Anleitungen. Adressen, Links, Daten und Einstellungen bleiben gleich, zu tun ist nichts.
+- Die Fußzeile der Pinnwand nennt „Con-Verwaltung“ mit der Versionsnummer und führt zum GitHub-Projekt.
+
 ## 0.88.2 – Dezember 2026
 
 - Behoben: Erinnerungen vor eigenen Partien nannten beim Versand keinen Absender. Apple lehnt solche Nachrichten ab, auf dem iPhone kamen sie deshalb nicht an.
-- Ganz unten auf der Pinnwand steht neben „Impressum“ jetzt **MeepleHost** mit der Versionsnummer, verlinkt auf [meeplehost.de](https://www.meeplehost.de). Auf der Startseite und unter „Infos“ führt der Name ebenfalls dorthin.
+- Ganz unten auf der Pinnwand steht neben „Impressum“ jetzt der Name der App mit der Versionsnummer.
 - Anleitungen mit der App abgeglichen: Namen von Knöpfen, Wege in den Einstellungen und Hinweise zur Demo.
 
 ## 0.88.1 – Dezember 2026
@@ -16,13 +21,13 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 ## 0.88.0 – Dezember 2026
 
-**Neuer Name: MeepleHost**
+**Anderer Name (bis 0.88.2)**
 
-- Aus „Con-Verwaltung“ wird **MeepleHost** – in der App, in Mails, Ausdrucken und Anleitungen. Adressen, Links, Daten und das GitHub-Projekt bleiben gleich. Ein eigener Name deiner Seite bleibt ebenfalls, ändern lässt er sich unter Einstellungen › Name & Farbschema.
+- Die App trägt in den Versionen 0.88.0 bis 0.88.2 einen anderen Namen. Adressen, Links, Daten und das GitHub-Projekt bleiben gleich. Ein eigener Name deiner Seite bleibt ebenfalls, ändern lässt er sich unter Einstellungen › Name & Farbschema.
 
 **Mailversand**
 
-- Behoben: Wer den Code für das Google-Skript kopierte und das Skript damit neu bereitstellte, sperrte die App aus, solange der neue Schlüssel nicht zusätzlich gespeichert war. MeepleHost merkt sich den Schlüssel jetzt schon beim Kopieren und übernimmt ihn, sobald das Skript ihn verlangt.
+- Behoben: Wer den Code für das Google-Skript kopierte und das Skript damit neu bereitstellte, sperrte die App aus, solange der neue Schlüssel nicht zusätzlich gespeichert war. Die App merkt sich den Schlüssel jetzt schon beim Kopieren und übernimmt ihn, sobald das Skript ihn verlangt.
 - Neu unter Einstellungen › E-Mail-Versand: **„Verbindung prüfen“** zeigt sofort, ob das Google-Skript antwortet. Es wird dabei keine Mail verschickt.
 - Geht eine Mail nicht raus, sehen Admins jetzt den Grund statt nur „hat nicht geklappt“.
 - Ist der Mailversand gestört, warten Zusagen, Rundmails, Einladungen und Zugänge, bis er wieder läuft. Bisher galten sie nach einigen Versuchen als gescheitert. Die Störung verschwindet beim Google-Skript von selbst, sobald es wieder antwortet.

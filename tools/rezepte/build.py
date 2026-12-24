@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rezeptvorlagen für MeepleHost erzeugen.
+"""Rezeptvorlagen für die Con-Verwaltung erzeugen.
 
 Quelle: tools/rezepte/rezepte-quelle.json (20 Standardrezepte + Kochanleitung, eigene Zusammenstellung, keine Fremdlizenz).
 Ziel:   src/data/rezepte.json – Einheiten wie in der App (Stück, Prise, nach Bedarf …), Felder auf Englisch.

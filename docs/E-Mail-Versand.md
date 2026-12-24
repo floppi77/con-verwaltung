@@ -1,6 +1,6 @@
 # E-Mail-Versand einrichten
 
-**Am einfachsten:** als Admin auf der Startseite von MeepleHost **„⚙️ Einstellungen“ › „System“ › „E-Mail-Versand“** (solange er fehlt, steht dort auch ein Hinweis mit **„Einrichten“**). Dort wählst du den Versandweg; die Seite zeigt passend dazu eine Anleitung mit Links zum Anbieter, du schickst eine **Testmail** und speicherst erst, wenn sie ankommt. Bis dahin bleibt der bisherige Versand unverändert.
+**Am einfachsten:** als Admin auf der Startseite der Con-Verwaltung **„⚙️ Einstellungen“ › „System“ › „E-Mail-Versand“** (solange er fehlt, steht dort auch ein Hinweis mit **„Einrichten“**). Dort wählst du den Versandweg; die Seite zeigt passend dazu eine Anleitung mit Links zum Anbieter, du schickst eine **Testmail** und speicherst erst, wenn sie ankommt. Bis dahin bleibt der bisherige Versand unverändert.
 
 Gebraucht für Anmeldebestätigungen, Zusagen, Rundmails, Einladungen, Pinnwand-Zugänge und „PIN vergessen“.
 
@@ -36,7 +36,7 @@ Der gewählte Anbieter erhält Empfängeradresse und Inhalt jeder Mail – er is
 
 ## Google Apps Script von Hand
 
-1. https://script.google.com öffnen → **Neues Projekt**, Name z. B. „MeepleHost Mail“.
+1. https://script.google.com öffnen → **Neues Projekt**, Name z. B. „Con-Verwaltung Mail“.
 2. Den Inhalt von [`public/mail-relay.gs`](../public/mail-relay.gs) hineinkopieren.
 3. Bei `SECRET` einen langen, zufälligen Schlüssel eintragen (mind. 16 Zeichen; die Einrichtungsseite setzt ihn automatisch ein). Speichern.
 4. **Bereitstellen › Neue Bereitstellung › Typ: Web-App**: „Ausführen als: **Ich**“, „Zugriff: **Jeder**“ → Bereitstellen.
@@ -48,8 +48,8 @@ Der gewählte Anbieter erhält Empfängeradresse und Inhalt jeder Mail – er is
 1. Einstellungen › System › **E-Mail-Versand** › Schritt 2: **„Code kopieren“**.
 2. Im Skript alles markieren, durch den kopierten Code ersetzen und speichern.
 3. **Bereitstellen › Bereitstellungen verwalten › Stift-Symbol › Version „Neue Version“** › Bereitstellen. Die Web-App-URL bleibt so gleich.
-4. Zurück in MeepleHost in Schritt 3 auf **„Verbindung prüfen“** tippen. Steht dort „Die Verbindung zum Google-Skript steht“, ist alles fertig. Speichern ist nicht nötig.
+4. Zurück in der Con-Verwaltung in Schritt 3 auf **„Verbindung prüfen“** tippen. Steht dort „Die Verbindung zum Google-Skript steht“, ist alles fertig. Speichern ist nicht nötig.
 
-Jeder kopierte Code enthält einen neuen Schlüssel. MeepleHost merkt ihn sich beim Kopieren und übernimmt ihn, sobald das Skript ihn verlangt. Bis dahin gilt der bisherige. (Ab Version 0.88.0. Davor musste man nach dem Kopieren zusätzlich „Testmail senden“ und „Speichern“ tippen.)
+Jeder kopierte Code enthält einen neuen Schlüssel. Die Con-Verwaltung merkt ihn sich beim Kopieren und übernimmt ihn, sobald das Skript ihn verlangt. Bis dahin gilt der bisherige. (Ab Version 0.88.0. Davor musste man nach dem Kopieren zusätzlich „Testmail senden“ und „Speichern“ tippen.)
 
-**Anhänge (Rechnungen als PDF):** Das Skript ab Version 0.73.0 kann Anhänge verschicken. Wer das Modul „Rechnungen“ nutzt und Rechnungen per Mail mit PDF senden will, ersetzt den Skriptinhalt durch den aktuellen von `public/mail-relay.gs` (am einfachsten mit **„Code kopieren“** auf der Einrichtungsseite) und stellt **neu bereit** (Bereitstellen › Bereitstellungen verwalten › Bearbeiten › Version: Neue Version). Ein älteres Skript würde die Mail ohne Anhang verschicken – deshalb fragt MeepleHost vor jeder Mail mit Anhang nach und bricht mit einem klaren Hinweis ab, statt ohne PDF zu senden. Bei SMTP, Brevo, Mailjet und Mailgun ist nichts zu tun.
+**Anhänge (Rechnungen als PDF):** Das Skript ab Version 0.73.0 kann Anhänge verschicken. Wer das Modul „Rechnungen“ nutzt und Rechnungen per Mail mit PDF senden will, ersetzt den Skriptinhalt durch den aktuellen von `public/mail-relay.gs` (am einfachsten mit **„Code kopieren“** auf der Einrichtungsseite) und stellt **neu bereit** (Bereitstellen › Bereitstellungen verwalten › Bearbeiten › Version: Neue Version). Ein älteres Skript würde die Mail ohne Anhang verschicken – deshalb fragt Con-Verwaltung vor jeder Mail mit Anhang nach und bricht mit einem klaren Hinweis ab, statt ohne PDF zu senden. Bei SMTP, Brevo, Mailjet und Mailgun ist nichts zu tun.

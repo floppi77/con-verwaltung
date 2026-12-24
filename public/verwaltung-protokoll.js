@@ -1,4 +1,4 @@
-// Modul „Protokoll“ (Verwaltung einer Con › Admin › Protokoll und Einstellungen von MeepleHost, nur Admins): wer hat wann was geändert – Admins, Orga-Links, System.
+// Modul „Protokoll“ (Verwaltung einer Con › Admin › Protokoll und Einstellungen der Con-Verwaltung, nur Admins): wer hat wann was geändert – Admins, Orga-Links, System.
 // Server: src/protokoll.ts. Neueste zuerst, Filter nach Con, Bereich und Person, Suche, „Ältere laden“, Aufbewahrung.
 import { ico } from './symbole.js';
 import { T, tf } from './verwaltung-i18n.js';
@@ -68,7 +68,7 @@ export function protokollSection(k) {
             try { const r = await rootApi('/api/admin/protokoll/einstellungen', { days: Number(v) }); st.keepDays = r.keepDays; toast(tf('Gespeichert: Einträge bleiben {*}.', (KEEP[r.keepDays]))); load(); }
             catch (e) { toast(e.message, 6000); }
           })),
-          help(T('Ältere Einträge löscht MeepleHost automatisch. Einträge einer gelöschten Con bleiben bis dahin stehen.')))));
+          help(T('Ältere Einträge löscht die Con-Verwaltung automatisch. Einträge einer gelöschten Con bleiben bis dahin stehen.')))));
   }
 
   // refresh: beim Öffnen des Bereichs neu laden (kein Selbstaktualisieren)

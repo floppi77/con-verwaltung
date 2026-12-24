@@ -132,7 +132,7 @@ export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origi
     // Zeitformat der Instanz auch in Benachrichtigungen („Di 15.12., 9:00 PM“)
     if ((await timeFormatOf(env)) === '12h') msg = { ...msg, title: to12h(msg.title), body: to12h(msg.body) };
     const v = await vapid(env), payload = enc.encode(JSON.stringify(msg));
-    const from = await publicOrigin(env, origin) || 'https://www.meeplehost.de'; // nie leer: Apple lehnt Nachrichten ohne Absender ab
+    const from = await publicOrigin(env, origin) || 'https://github.com/floppi77/con-verwaltung'; // nie leer: Apple lehnt Nachrichten ohne Absender ab
     let sent = 0;
     for (const s of results) {
       if (!isPushService(s.endpoint)) { // früher angenommene fremde Adresse: nie aufrufen, entfernen

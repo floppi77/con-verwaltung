@@ -61,7 +61,7 @@ export async function verifyCode(secretB32: string, code: unknown, nowMs: number
 /** Adresse für die Authenticator-App. Standardwerte (SHA1, 6 Ziffern, 30 s) bleiben weg – kürzer, kleinerer QR-Code. */
 export function otpauthUri(secretB32: string, issuer: string, account = 'Admin'): string {
   // Kurz halten, damit der QR-Code klein bleibt (höchstens 40 Zeichen nach dem Kodieren)
-  const ch = [...(issuer.replace(/[:]/g, ' ').trim() || 'MeepleHost')]; // nach Zeichen kürzen (Emoji/Umlaute bleiben ganz)
+  const ch = [...(issuer.replace(/[:]/g, ' ').trim() || 'Con-Verwaltung')]; // nach Zeichen kürzen (Emoji/Umlaute bleiben ganz)
   while (encodeURIComponent(ch.join('')).length > 40) ch.pop();
   const iss = ch.join('').trim();
   return 'otpauth://totp/' + encodeURIComponent(iss) + ':' + encodeURIComponent(account) + '?secret=' + secretB32 + '&issuer=' + encodeURIComponent(iss);

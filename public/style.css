@@ -127,7 +127,7 @@ dialog .card{box-shadow:none;border:0}
 .con-menu{position:absolute;top:calc(100% + 4px);left:0;z-index:4;display:grid;gap:2px;min-width:200px;padding:6px;background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:var(--shadow)}
 .con-menu[hidden]{display:none}
 .con-menu .btn{justify-content:flex-start;width:100%}
-/* Einstellungen von MeepleHost: Seitenleiste aus verwaltung.css (.vw-body, .vw-nav) */
+/* Einstellungen der Con-Verwaltung: Seitenleiste aus verwaltung.css (.vw-body, .vw-nav) */
 .set-head{display:grid;gap:4px;justify-items:start;margin-top:6px}
 .set-head h2{margin:8px 0 0;font-size:22px}
 @media (min-width:761px){.in-set .wrap{max-width:1180px}} /* gleich breit wie die Verwaltung: Das Menü bleibt beim Wechsel an seinem Platz */
@@ -256,7 +256,7 @@ dialog .card{box-shadow:none;border:0}
 .wiz select{max-width:100%;min-width:0}
 .imp-open{color:var(--mark);font-weight:600} /* Impressum: offene [Stellen] */
 
-/* Einstellungen von MeepleHost: schlichte Felder und Haken in den Karten */
+/* Einstellungen der Con-Verwaltung: schlichte Felder und Haken in den Karten */
 .set-body select{min-height:44px;max-width:100%;padding:8px 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);font:inherit}
 .set-body>:not(h3,p),.set-body .card{margin-top:0!important}
 .set-body label[for=currency]{font-weight:800;font-size:18px}

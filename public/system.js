@@ -9,7 +9,7 @@ const size = b => (b < 1e6 ? Math.max(1, Math.round(b / 1e3)) + ' KB' : (b / 1e6
 export async function downloadBackup(el, rootApi, b) {
   let after = 0, head = null; const parts = [];
   do { const r = await rootApi('/api/admin/sicherung/datei?id=' + b.id + '&nach=' + after); head = r.head; parts.push(...r.parts); after = r.next; } while (after); // i18n-ok: Adresse
-  const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ ...head, parts })], { type: 'application/json' })), download: 'meeplehost-sicherung-' + new Date(b.atMs).toLocaleDateString('sv-SE') + '.json' });
+  const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ ...head, parts })], { type: 'application/json' })), download: 'con-verwaltung-sicherung-' + new Date(b.atMs).toLocaleDateString('sv-SE') + '.json' });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
 }
 /** Vor einem Update: mit einem Tipp sichern. Der Haupt-Admin kann die Sicherung danach zusätzlich als Datei laden (freiwillig). */
@@ -43,8 +43,8 @@ export function backupSection(k) {
     toast(T('Heruntergeladen. Die Datei enthält persönliche Daten – bewahre sie sicher auf.'), 7000);
   }
   async function upload(file) {
-    let x; try { x = JSON.parse(await file.text()); } catch { throw new Error(T('Das ist keine Sicherungsdatei von MeepleHost.')); }
-    const { parts, ...head } = x || {}; if (!Array.isArray(parts) || !parts.length) throw new Error(T('Das ist keine Sicherungsdatei von MeepleHost.'));
+    let x; try { x = JSON.parse(await file.text()); } catch { throw new Error(T('Das ist keine Sicherungsdatei der Con-Verwaltung.')); }
+    const { parts, ...head } = x || {}; if (!Array.isArray(parts) || !parts.length) throw new Error(T('Das ist keine Sicherungsdatei der Con-Verwaltung.'));
     const { id } = await rootApi(B + '/hochladen', head);
     for (let i = 0; i < parts.length; i += 8) { const r = await rootApi(B + '/hochladen', { id, parts: parts.slice(i, i + 8), done: i + 8 >= parts.length }); if (r.backups) d = { ...d, ...r }; }
     toast(T('Hochgeladen. Sie steht jetzt in der Liste und lässt sich zurückspielen.'), 6000);

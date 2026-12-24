@@ -1,12 +1,10 @@
 # Neue Version übernehmen (für Betreiber)
 
-MeepleHost hieß bis Version 0.87 „Con-Verwaltung“. Das GitHub-Projekt und die Adressen heißen weiter so.
-
-Deine MeepleHost-Seite ist eine **eigene Kopie** des Projekts in deinem GitHub-Konto (angelegt vom Deploy-Knopf). Neue Versionen holst du mit einem Klick – deine Daten, Einstellungen und eigenen Bilder bleiben.
+Deine Con-Verwaltung ist eine **eigene Kopie** des Projekts in deinem GitHub-Konto (angelegt vom Deploy-Knopf). Neue Versionen holst du mit einem Klick – deine Daten, Einstellungen und eigenen Bilder bleiben.
 
 ## So geht’s
 
-1. Als Admin zeigt dir die Startseite von MeepleHost ganz oben, direkt unter der Kopfzeile, **„Neue Version … verfügbar“**. Was neu ist, steht in [CHANGELOG.md](../CHANGELOG.md).
+1. Als Admin zeigt dir die Startseite deiner Con-Verwaltung ganz oben, direkt unter der Kopfzeile, **„Neue Version … verfügbar“**. Was neu ist, steht in [CHANGELOG.md](../CHANGELOG.md).
 2. Beim ersten Mal dort die Adresse deines GitHub-Projekts eintragen (z. B. `https://github.com/<dein-name>/con-verwaltung`) – danach führt der Knopf **„Update holen (GitHub)“** direkt an die richtige Stelle. (Ohne den Knopf: auf GitHub dein Projekt › oben **Actions** › links **„Update holen“**.)
 3. Rechts **„Run workflow“** › grüner Knopf **„Run workflow“**.
 4. Nach etwa einer Minute ist der Lauf grün. Cloudflare veröffentlicht danach **von selbst** neu (meist 1–3 Minuten), inklusive nötiger Datenbank-Erweiterungen.

@@ -203,7 +203,7 @@ export function datevMissing(cfg: DatevCfg, rows: Entry[]): string[] {
 }
 export function datevText(rows: Entry[], cfg: DatevCfg, from: string, to: string, now = new Date()): string {
   const flat = (d: string) => d.replace(/-/g, ''), stamp = now.toISOString().replace(/\D/g, '').slice(0, 17), q = quoted;
-  const head = [q('EXTF'), 700, 21, q('Buchungsstapel'), 13, stamp, '', q(''), q('MeepleHost'), q(''), Number(cfg.consultant), Number(cfg.client), flat(from), cfg.length, flat(from), flat(to), q('MeepleHost ' + from.slice(0, 4)), q(''), 1, 0, 0, q('EUR'), '', q(''), '', '', q(''), '', '', q(''), q('')];
+  const head = [q('EXTF'), 700, 21, q('Buchungsstapel'), 13, stamp, '', q(''), q('ConVerwaltung'), q(''), Number(cfg.consultant), Number(cfg.client), flat(from), cfg.length, flat(from), flat(to), q('Con-Verwaltung ' + from.slice(0, 4)), q(''), 1, 0, 0, q('EUR'), '', q(''), '', '', q(''), '', '', q(''), q('')];
   const lines = rows.filter(r => r.gross).map(r => {
     const v: Record<number, string> = { 1: eur(Math.abs(r.gross)), 2: q(r.gross > 0 ? 'S' : 'H'), 3: q('EUR'), 7: String(Number(cfg.bank)), 8: String(Number(r.kind === 'cost' ? cfg.costs[r.category!] : cfg.income[rateKey(r.rate)])),
       10: r.day.slice(8, 10) + r.day.slice(5, 7), 11: q(docNo(r.ref)), 14: q(bookText([KIND[r.kind], r.name, r.con].join(' '))), 114: '0' };

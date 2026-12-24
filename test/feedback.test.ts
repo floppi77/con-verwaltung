@@ -33,7 +33,7 @@ it('Bug melden / Feature-Wunsch: nur Admin, ohne Mailversand Hinweis, sonst Mail
     expect([mails[0].replyTo || '', mails[1].replyTo]).toEqual(['', 'anna@example.org']);
     expect(mails[0].body).toMatch(/E-Mail für Antworten: nicht angegeben/);
     expect(mails[1].body).toMatch(/E-Mail für Antworten: anna@example\.org/);
-    expect(mails.map(m => [m.to, m.subject])).toEqual([['jp@jpfa.eu', 'MeepleHost: Bug – Anna, VPS Con 2027'], ['jp@jpfa.eu', 'MeepleHost: Feature – Spieleverein X']]);
+    expect(mails.map(m => [m.to, m.subject])).toEqual([['jp@jpfa.eu', 'Con-Verwaltung: Bug – Anna, VPS Con 2027'], ['jp@jpfa.eu', 'Con-Verwaltung: Feature – Spieleverein X']]);
     expect(mails[0].body).toMatch(/Absender \/ Con: Anna, VPS Con 2027/);
     expect(mails[0].body).toMatch(/Gerät \/ Browser: iPhone 13, Safari/);
     expect(mails[0].body).toMatch(/Testbrowser\/1\.0/);

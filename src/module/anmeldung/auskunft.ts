@@ -12,7 +12,7 @@ import { plain } from '../../richtext';
 import { matchKey } from '../konten/accounts';
 
 /*
- * Datenauskunft nach Art. 15 DSGVO: alles, was MeepleHost zu einer Person gespeichert hat, als Text –
+ * Datenauskunft nach Art. 15 DSGVO: alles, was die Con-Verwaltung zu einer Person gespeichert hat, als Text –
  * erst als Vorschau für den Admin, dann per Mail an eine Adresse, die zur Anmeldung gehört.
  *  - An die Anmelde-Adresse: die ganze Anmeldung (die Person sieht sie ohnehin unter „Meine Anmeldung“),
  *    dazu Pinnwand und Konto für sich und für Begleitpersonen ohne eigene E-Mail-Adresse.
@@ -98,7 +98,7 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
   const tz = con.time_zone || 'Europe/Berlin';
   const when = (ms: number | null | undefined) => ms ? new Date(ms).toLocaleString(lang === 'en' ? 'en-GB' : 'de-DE', { timeZone: tz, day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + (lang === 'en' ? '' : ' Uhr') : '–';
   const inst = await env.DB.prepare("SELECT value FROM settings WHERE key = 'instance_name'").first<{ value: string }>();
-  const instName = inst ? JSON.parse(inst.value) as string : 'MeepleHost';
+  const instName = inst ? JSON.parse(inst.value) as string : 'Con-Verwaltung';
   const { mainRegs, asCompanion, regs, persons, accounts, people } = await pick(env, to, who);
   const conIds = [...new Set([con.id, ...regs.map(r => r.con_id), ...people.map(p => p.con_id)])], inCons = JSON.stringify(conIds);
   const cons = new Map((await all<ConRow>(env, 'SELECT * FROM cons WHERE id IN (SELECT value FROM json_each(?))', inCons)).map(c => [c.id, c]));
@@ -282,7 +282,7 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
   h('Außerdem');
   L.push('• Nach falschen PIN- oder Passworteingaben speichern wir kurz die IP-Adresse, um weitere Versuche zu sperren – höchstens bis 24 Stunden nach Ablauf der Sperre.',
     '• Änderungen der Orga an deiner Anmeldung (z. B. „bezahlt“, Zimmer) stehen mit Name und Anmeldenummer im Protokoll, das nur Admins sehen. Die Einträge werden automatisch gelöscht.',
-    '• Mails an dich laufen über unseren Mail-Versand; die Mails selbst bewahrt MeepleHost nicht auf.');
+    '• Mails an dich laufen über unseren Mail-Versand; die Mails selbst bewahrt die Con-Verwaltung nicht auf.');
 
   // --- Zwecke, Empfänger, Speicherdauer, Rechte: der Datenschutzhinweis der Con
   const s = await withTexts(env, con, await regCfg(con), origin);

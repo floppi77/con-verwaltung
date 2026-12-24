@@ -372,7 +372,7 @@ export async function accessSend(req: Request, env: Env, con: ConRow, regId: str
 /** Orga: allen Bestätigten + Bezahlten, die noch keine Zugangs-Mail bekommen haben (Bestand vor den Konten), eine schicken. */
 export async function accessSendAll(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  if (!(await mailCfg(env))) fail(409, 'Erst den E-Mail-Versand einrichten: Startseite von MeepleHost (als Admin) › Einstellungen › System › E-Mail-Versand.');
+  if (!(await mailCfg(env))) fail(409, 'Erst den E-Mail-Versand einrichten: Startseite der Con-Verwaltung (als Admin) › Einstellungen › System › E-Mail-Versand.');
   const origin = new URL(req.url).origin;
   await rememberOrigin(env, origin);
   const r = await env.DB.prepare(`UPDATE registrations SET access_sent_ms = NULL WHERE con_id = ? AND access_sent_ms = 1 AND status = 'confirmed'

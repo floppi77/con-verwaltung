@@ -153,7 +153,7 @@ export async function backupUpload(req: Request, env: Env) {
   let id = String(b.id || '');
   if (!id) {
     const atMs = Number(b.atMs);
-    if (b.format !== 'con-verwaltung-sicherung' || !Number.isFinite(atMs)) fail(400, 'Das ist keine Sicherungsdatei von MeepleHost.');
+    if (b.format !== 'con-verwaltung-sicherung' || !Number.isFinite(atMs)) fail(400, 'Das ist keine Sicherungsdatei der Con-Verwaltung.');
     id = randomToken().slice(0, 16);
     await env.DB.batch([env.DB.prepare('DELETE FROM backups WHERE ready = 0'),
       env.DB.prepare("INSERT INTO backups (id, created_ms, kind, version, ready) VALUES (?, ?, 'datei', ?, 0)").bind(id, atMs, String(b.version || '').slice(0, 20))]);

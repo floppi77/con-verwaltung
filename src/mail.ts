@@ -264,7 +264,7 @@ export async function testMail(env: Env, b: Record<string, unknown>) {
   if (!EMAIL.test(to)) fail(400, 'Bitte eine gültige E-Mail-Adresse für den Test eingeben.');
   const c = b.candidate && typeof b.candidate === 'object' ? await cfgFromInput(env, b.candidate as Record<string, unknown>, await mailCfg(env)) : await mailCfg(env);
   if (!c) fail(503, 'Der E-Mail-Versand ist noch nicht eingerichtet.');
-  try { await deliverWith(env, c!, to, 'Test: E-Mail-Versand von MeepleHost', 'Der E-Mail-Versand von MeepleHost funktioniert. 🎲\n\nVersandweg: ' + c!.kind); }
+  try { await deliverWith(env, c!, to, 'Test: E-Mail-Versand der Con-Verwaltung', 'Der E-Mail-Versand der Con-Verwaltung funktioniert. 🎲\n\nVersandweg: ' + c!.kind); }
   catch (e) { fail(502, e instanceof MailError ? e.message : 'Der Versand hat nicht geklappt: ' + (e instanceof Error ? e.message : String(e))); }
   if (!b.candidate) await mailWorks(env);
   return json({ ok: true });

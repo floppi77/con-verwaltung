@@ -4,7 +4,7 @@
 
 **Why?** In Germany, anyone offering a website “on a business-like basis, usually for remuneration” needs a legal notice (Impressum, § 5 Digital Services Act “Digitale-Dienste-Gesetz”, DDG – formerly § 5 TMG). A con with a public registration page and a participation fee is usually counted as such, even without profit and even as a club. Purely private offers are exempt, for example a non-public gaming round among friends without a fee. Outside Germany, check your own country's rules.
 
-**Who is meant?** The operator of this instance – whoever runs MeepleHost for their cons. The legal notice applies to all cons of the instance.
+**Who is meant?** The operator of this instance – whoever runs Con-Verwaltung for their cons. The legal notice applies to all cons of the instance.
 
 **How to use this template**
 
@@ -34,4 +34,4 @@ VAT ID: [if any, otherwise delete the line]
 Email: [contact address]
 Phone: [phone number – or delete the line if the contact form is shown below the legal notice]
 
-These pages run on the MeepleHost software. The operator named above is responsible for the content.
+These pages run on the Con-Verwaltung software. The operator named above is responsible for the content.

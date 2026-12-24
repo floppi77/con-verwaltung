@@ -73,7 +73,7 @@ const attType = (t: string) => (/^[a-z]+\/[a-z0-9.+-]+$/i.test(t || '') ? t : 'a
 const bytesB64 = (bytes: Uint8Array) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 /** Das Google-Skript muss Anhänge können; ältere Skripte würden die Mail ohne Anhang verschicken – das darf nie unbemerkt passieren. */
 export const RELAY_OLD_MSG = 'Das Google-Skript für den Mailversand ist noch die ältere Fassung und kann keine Anhänge verschicken. Unter E-Mail-Versand den neuen Code kopieren, im Skript ersetzen und neu bereitstellen (Version erhöhen).';
-export const RELAY_KEY_MSG = 'Der Schlüssel im Google-Skript passt nicht zu dem in MeepleHost. Unter „E-Mail-Versand“ auf „Code kopieren“ tippen, den Code im Skript ersetzen und als neue Version bereitstellen.';
+export const RELAY_KEY_MSG = 'Der Schlüssel im Google-Skript passt nicht zu dem in der Con-Verwaltung. Unter „E-Mail-Versand“ auf „Code kopieren“ tippen, den Code im Skript ersetzen und als neue Version bereitstellen.';
 export const RELAY_SILENT_MSG = 'Das Google-Skript hat nicht geantwortet wie erwartet. Web-App-URL und Bereitstellung („Zugriff: Jeder“) prüfen.';
 /** Google-Skript ohne Mail prüfen: Fehler, wenn der Schlüssel nicht passt oder nichts Brauchbares kommt; sonst, ob es Anhänge kann (ältere Fassung: nein). */
 export async function probeRelay(cfg: MailCfg, f: typeof fetch = fetch): Promise<boolean> {

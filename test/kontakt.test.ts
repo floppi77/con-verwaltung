@@ -77,7 +77,7 @@ it('die Mail ans Orga-Postfach gibt es auch auf Englisch', async () => {
   const { mailT, keep } = await import('../src/i18n/i18n');
   const body = 'Über das Kontaktformular unter dem Impressum (' + keep('https://x/impressum') + ') kam diese Nachricht:\n\n' +
     'Name: ' + keep('Jörg') + '\nE-Mail: ' + keep('j@example.org') + '\n\n' + keep('Grüße aus Köln') + '\n\n' +
-    '— \nAntworten geht direkt an die Absenderin bzw. den Absender (Antwort-an). MeepleHost speichert die Nachricht nicht.';
+    '— \nAntworten geht direkt an die Absenderin bzw. den Absender (Antwort-an). Die Con-Verwaltung speichert die Nachricht nicht.';
   const en = mailT(body, 'en');
   expect(en).toContain('This message came in via the contact form below the legal notice (https://x/impressum):');
   expect(en).toContain('Name: Jörg\nEmail: j@example.org\n\nGrüße aus Köln');

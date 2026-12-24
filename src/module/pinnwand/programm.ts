@@ -201,7 +201,7 @@ export async function calendarFeed(env: Env, origin: string, slug: string, key: 
   // Abruf merken (höchstens alle 15 Minuten ein Schreibzugriff) – daran sieht die Pinnwand, dass das Abo läuft
   await env.DB.prepare('UPDATE calendar_keys SET fetched_ms = ? WHERE person_id = ? AND (fetched_ms IS NULL OR fetched_ms < ?)').bind(now, k.person_id, now - 15 * 60e3).run();
   const icon: Record<PlanItem['kind'], string> = { host: '🎲 ', player: '🎲 ', explain: '📖 Regeln erklären: ', wait: '⏳ Warteliste: ', meal: '🍽️ ', programm: '📅 ' };
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MeepleHost//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Con-Verwaltung//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'X-WR-CALNAME:' + icsText(con.name), 'X-PUBLISHED-TTL:PT1H', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H'];
   for (const i of items) {
     const link = i.tableId ? base + '?t=' + encodeURIComponent(i.tableId) : base;

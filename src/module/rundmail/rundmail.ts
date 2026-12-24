@@ -76,7 +76,7 @@ function input(b: Record<string, unknown>) {
 /** Rundmail anlegen: Empfänger einreihen (je Adresse einmal) und gleich eine erste Portion verschicken. */
 export async function mailingCreate(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist noch nicht eingerichtet: Startseite von MeepleHost (als Admin) › Einstellungen › System › E-Mail-Versand.');
+  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist noch nicht eingerichtet: Startseite der Con-Verwaltung (als Admin) › Einstellungen › System › E-Mail-Versand.');
   const m = input(await readBody(req));
   if (m.audience === 'unpaid' && !modulesOf(con).zahlung) fail(400, 'Bitte auswählen, wer die Rundmail bekommt.');
   const seen = new Set<string>(), to = (await regsOf(env, con)).filter(r => inAudience(r, m.audience) && !seen.has(r.email) && !!seen.add(r.email));
