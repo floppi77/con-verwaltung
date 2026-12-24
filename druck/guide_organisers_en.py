@@ -13,6 +13,7 @@ from build_pdfs import (A4, BORDER, GOLD, GOLD_SOFT, GREEN, GREEN_DARK, GREEN_SO
                         HexColor, Paragraph, canvas, header, logo_image, mm, para, rounded, style, white)
 
 REPO = 'https://github.com/floppi77/con-verwaltung'
+SITE = 'https://www.meeplehost.de'
 VERSION = __import__('json').loads((ROOT / 'package.json').read_text())['version']  # version the PDF was generated with
 DEPLOY = 'https://deploy.workers.cloudflare.com/?url=' + REPO
 OUT = ROOT / 'docs' / 'Guide-Organisers.pdf'
@@ -32,7 +33,7 @@ def build():
     def finish_page():
         c.setStrokeColor(BORDER); c.setLineWidth(0.8); c.line(M, 17 * mm, W - M, 17 * mm)
         c.setFillColor(MUTED); c.setFont('Sans-Medium', 9)
-        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Guide for organisers · ' + REPO.replace('https://', ''))
+        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Guide for organisers · ' + SITE.replace('https://www.', ''))
         c.drawRightString(W - M, 11.5 * mm, 'Page %d' % page[0])
 
     def new_page():
@@ -102,7 +103,7 @@ def build():
         return y - bh - 3 * mm
 
     # ---------- Page 1 ----------
-    y = header(c, logo, 'Guide for organisers', 'Your own MeepleHost site', 'Game table board for board game cons · free on Cloudflare')
+    y = header(c, logo, 'Guide for organisers', 'Your own MeepleHost site', 'Management for board game cons · free on Cloudflare')
     y -= 8 * mm
     y = text(y, 'With MeepleHost your con gets a <b>registration</b> (with rooms, meals, costs and waiting list) and its '
                 'own <b>game table board</b>: open tables, join in, find someone to explain the rules, waiting list with notification, table chat, announcements '
@@ -111,7 +112,7 @@ def build():
                 '<b>yourself</b>, in your own Cloudflare account – the data belongs to you, and you can create as many cons as you like. '
                 'You don\'t need to program. Allow about <b>30 minutes</b>. The interface is available in German and English; '
                 'after setup, choose <b>Settings › Appearance › Language</b> on the start page to use English for everyone.', 10)
-    y = text(y, 'Project and current version of this guide: ' + link(REPO), 9.6)
+    y = text(y, 'Overview and help (German): ' + link(SITE) + ' · Project and current version of this guide: ' + link(REPO), 9.6)
 
     y = heading(y, 'What you need')
     y = table(y, [
@@ -167,7 +168,7 @@ def build():
              'send a <b>test email</b> first, then save. Emails go out in the language set for everyone.')
     y = step(y, 7, 'Set up the con',
              'In Management under <b>Con</b>: <b>Modules</b> (what the con uses – e.g. board only, registration only or free without prices; default: everything), <b>Location &amp; dates</b> (also the time zone if the con takes place abroad), <b>Name &amp; appearance</b> (colour scheme, logo, favicon); under <b>Food</b> the <b>meal plan</b> (meals at a set time or with start and end; for self-catering: cook / order / everyone for themselves per meal; shopping lists under Cooking &amp; shopping, 20 recipe templates with allergens under Recipe collection); '
-             'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields, “Rules explainer needed”) and <b>Quick picks</b> (pub quiz, Clocktower, filler games, Werewolves, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password). <b>“Jump to …”</b> at the top of the menu finds every section. Changed something by mistake? <b>Con › Change history</b> restores any changed setting. '
+             'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields, “Rules explainer needed”) and <b>Quick pick</b> (pub quiz, Clocktower, filler games, Werewolves, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password). <b>“Jump to …”</b> at the top of the menu finds every section. Changed something by mistake? <b>Con › Change history</b> restores any changed setting. '
              'On the start page set the status (menu with the three dots on the con): <b>draft</b> is seen only by admin and organisers, <b>active</b> by everyone; after the con <b>“Archive”</b> – '
              'then it is listed under <b>“Archived cons”</b> to look back at. The bar at the top leads back with <b>“Cons”</b>.')
     y = step(y, 8, 'Open registration (if you use it)',
@@ -216,7 +217,7 @@ def build():
     ])
     # ---------- Images ----------
     y = heading(y, 'Images: logo and favicon', 22 * mm)
-    y = text(y, 'MeepleHost doesn\'t store images itself, only their <b>address</b>. So for each image you need a '
+    y = text(y, 'MeepleHost doesn\'t store the logo and favicon itself, only their <b>address</b>. So for both you need a '
                 '<b>direct image address</b> that starts with <b>https://</b> and shows only the image in the browser (no preview page).')
     y = table(y, [
         ('Logo', 'Appears at the top of the board as a <b>circle</b> on a white background (64 pixels, 49 pixels on a phone; larger on notices). '
@@ -252,13 +253,13 @@ def build():
         '<b>Lost the phone with the authenticator app?</b> Enter the <b>recovery code</b> when signing in. '
         '<b>Forgot your password?</b> Start page › Admin › <b>“Forgot password?”</b> with the <b>setup code</b> (resets the main admin, '
         'two-factor is then off). Other admins get a new invitation link from the main admin.',
-        '<b>Next con:</b> on the start page <b>“New con”</b> and under <b>“Copy settings from”</b> choose the old one – '
-        'rooms, subtitle, logo, favicon and the modules are copied. One week after the end a con is <b>archived</b> automatically – '
-        'then only the admin sees it. If you wish, MeepleHost deletes archived cons <b>after 3 months</b> (start page › Archived cons); consents for invitations are kept.',
+        '<b>Next con:</b> on the start page <b>“New con”</b> › <b>“From a template or an earlier con”</b> – '
+        'appearance, modules, rooms, registration with texts and prices and the meal plan are copied, dates are shifted. People and registrations stay with the old con. One week after the end a con is <b>archived</b> automatically – '
+        'then only the admin sees it. If you wish, MeepleHost deletes archived cons <b>after 3 months</b> (Settings › System › Archive); consents for invitations are kept.',
         '<b>Data and privacy:</b> Everything is in your Cloudflare account; you are responsible for it. PINs and passwords only as a check value. '
         'After the con delete under <b>Admin › Data after the con</b> – four steps, in any order: sensitive data (e.g. allergies), private messages, registration and board data (name and email only remain with '
         'consent to invitations; participant accounts remain until someone deletes them). Database firmly in the EU: create it by hand beforehand (see README).',
-        '<b>Bugs or wishes:</b> In Management under <b>Admin › “Report a bug / wish”</b> – goes directly to the developer '
+        '<b>Bugs or wishes:</b> In Management under <b>Admin › “Report bug / wish”</b> – goes directly to the developer '
         '(with device and browser, and your email address if you would like a reply). Or: ' + link(REPO + '/issues', 'github.com/floppi77/con-verwaltung/issues') + '.',
     ])
 

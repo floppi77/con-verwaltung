@@ -13,6 +13,7 @@ from build_pdfs import (A4, BORDER, GOLD, GOLD_SOFT, GREEN, GREEN_DARK, GREEN_SO
                         HexColor, Paragraph, canvas, header, logo_image, mm, para, rounded, style, white)
 
 REPO = 'https://github.com/floppi77/con-verwaltung'
+SITE = 'https://www.meeplehost.de'
 VERSION = __import__('json').loads((ROOT / 'package.json').read_text())['version']  # version the PDF was generated with
 OUT = ROOT / 'docs' / 'Guide-Admins.pdf'
 
@@ -27,7 +28,7 @@ def build():
     def finish_page():
         c.setStrokeColor(BORDER); c.setLineWidth(0.8); c.line(M, 17 * mm, W - M, 17 * mm)
         c.setFillColor(MUTED); c.setFont('Sans-Medium', 9)
-        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Guide for admins · ' + REPO.replace('https://', ''))
+        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Guide for admins · ' + SITE.replace('https://www.', ''))
         c.drawRightString(W - M, 11.5 * mm, 'Page %d' % page[0])
 
     def new_page():
@@ -147,7 +148,7 @@ def build():
              'and keep it safe – it gets you in if your phone is gone.')
     y = step(y, 3, 'Signing in – later and on other devices',
              'On the <b>start page</b> top right <b>“Admin”</b> – or on a board at the very bottom <b>“Admin sign-in”</b>. '
-             'Username, password, code from the app. The device stays signed in until you sign out.')
+             'Username, password, code from the app. The device stays signed in for 30 days unless you sign out earlier.')
     y = step(y, 4, 'Finding your way',
              'Every page has the same <b>bar</b> at the top: <b>Cons</b>, <b>Settings</b> and the selected con with <b>Management</b>, <b>Registrations</b> and <b>Board</b>. The con name switches cons; '
              'on a phone, “Sign out” is there too. At the top of Management is the <b>Overview</b> (“To do” first, the figures below – tap to go there), '
@@ -160,10 +161,10 @@ def build():
         ('Drafts', 'Only admins and organisers see them. Every new con starts as a draft – <b>“Publish”</b> makes it visible.'),
         ('Past cons', 'After the end a con stays visible to everyone for <b>one week</b> (e.g. for the statistics).'),
         ('Archived cons', 'After that it is <b>archived automatically</b>: only admins still see it, everyone else just “This con is over”. '
-                          'If you wish (start page), archived cons are deleted <b>after 3 months</b>; consents for invitations stay in the invitation list.'),
+                          'If you wish (Settings › System › Archive), archived cons are deleted <b>after 3 months</b>; consents for invitations stay in the invitation list.'),
         ('Buttons per con', '<b>Management</b> · <b>Publish</b> / <b>As draft</b> · <b>Archive</b> / <b>Active again</b> · '
                             '<b>Delete</b> (only by typing the short name – deletes everything for good).'),
-        ('Below that', 'Email sending (set up/change), notes on updates, the <b>name of the site</b> (header, browser tab), the colour scheme of the start page and the <b>language for everyone</b>.'),
+        ('Settings', 'In the bar at the top: the <b>name of the site</b> (header, browser tab), the colour scheme of the start page, the <b>language for everyone</b>, email sending and updates. If email sending is missing or there is a new version, the start page shows a note as well.'),
     ])
     y = text(y, '<b>New con:</b> “+ New con” – start empty or from a template, then name, short name for the address (e.g. summer-meet-2027), period, '
                 'finally a few questions on what the con uses (board, registration, food; “More settings” shows all modules). Then you land in its management. With a template '
@@ -179,10 +180,10 @@ def build():
         ('Participants', '<b>Registrations</b> · <b>Room plan</b> · <b>Arrival</b> · <b>Export &amp; print</b> · <b>Group email</b> · <b>Invitations</b>.'),
         ('Food', '<b>Meal plan</b> (meals, times, dishes; <b>meal question at registration</b>; <b>self-catering con</b>) · <b>Meal polls</b> · '
                  '<b>Kitchen</b> · <b>Cooking &amp; shopping</b> · <b>Recipe collection</b>.'),
-        ('Board', '<b>Game rooms &amp; tables</b> (“Open tables from”, join only during the con, fields, rooms) · <b>Quick picks</b> · <b>People &amp; PINs</b> (name rule, who may use the board, '
+        ('Board', '<b>Game rooms &amp; tables</b> (“Open tables from”, join only during the con, fields, rooms) · <b>Quick pick</b> · <b>People &amp; PINs</b> (name rule, who may use the board, '
                   'create person) · <b>Announcements</b> · <b>Programme</b> · <b>Notice &amp; organiser notes</b> · <b>Games &amp; flea market</b> (view, change, remove entries).'),
-        ('Admin', '<b>Organiser links</b> · <b>Data after the con</b> · <b>Log</b> (who changed what and when) · <b>Report a bug / wish</b>. '
-                  'For all cons: start page › <b>Settings</b> with the groups <b>Appearance</b>, <b>Access &amp; accounts</b>, <b>Finances &amp; figures</b> and <b>System</b> (email sending, updates, performance, archive, log).'),
+        ('Admin', '<b>Organiser links</b> · <b>Data after the con</b> · <b>Log</b> (who changed what and when) · <b>Report bug / wish</b>. '
+                  'For all cons: start page › <b>Settings</b> with the groups <b>Appearance</b>, <b>Access &amp; accounts</b>, <b>Finances &amp; figures</b> and <b>System</b> (email sending, backups, problems, updates, performance, archive, log).'),
     ])
     y = box(y, 'Don\'t forget to save',
             'In forms (e.g. period, registration, texts) a bar with <b>“Save”</b> and <b>“Discard”</b> appears at the bottom. '
@@ -196,7 +197,7 @@ def build():
         'Under <b>Con › Modules</b> decide what the con uses (default: everything): board, rooms &amp; tables, table chat, games, programme, my plan, registration, prices (off: free), '
         'food, cooking &amp; shopping, log and more – each with a short description; “Quick choice”: everything / board only / lean / registration only. The areas are collapsed at first; the app remembers on each device what you expand. '
         'Switched-off parts disappear from management, board and registration; the data stays. Only an admin may switch.',
-        'Under <b>Board</b>: <b>Game rooms &amp; tables</b> (optionally a <b>table list</b>; up to three <b>custom fields</b> when opening a table, e.g. “Language” or “Level”), <b>Quick picks</b> (pub quiz, Clocktower, filler games, Werewolves, '
+        'Under <b>Board</b>: <b>Game rooms &amp; tables</b> (optionally a <b>table list</b>; up to three <b>custom fields</b> when opening a table, e.g. “Language” or “Level”), <b>Quick pick</b> (pub quiz, Clocktower, filler games, Werewolves, '
         'your own games with icon and defaults), <b>People &amp; PINs › Names on the board</b>: first and last name (“Anna Al.”) or nicknames only; the organisers can also change a person\'s <b>board name</b> there.',
         '<b>Explaining rules:</b> under <b>Game rooms &amp; tables › Fields when opening a table</b> switch on <b>“I\'ll explain the rules”</b> and <b>“Rules explainer needed”</b>. '
         'If a table is looking for someone, its card says so straight away. Anyone who knows the rules signs up there with one tap, even without playing. The card then says “Rules explained”, and everyone at the table gets a notification (if switched on).',
@@ -205,13 +206,13 @@ def build():
     y = sub(y, 'Opening registration')
     y = bullets(y, [
         'Under <b>Set up registration</b>: <b>Overnight stay &amp; rooms</b> – room types with <b>occupancy</b> (people per room = overnight places) '
-        'and <b>beds</b> (maximum, e.g. 5-bed room with occupancy 2: up to 5 by hand in the room plan). Switch <b>“Choose room type at registration”</b>: '
+        'and <b>beds</b> (maximum, e.g. 5-bed room with occupancy 2: up to 5 by hand in the room plan). Switch <b>“Choose room type when registering”</b>: '
         'off = only “overnight stay” and preferred roommate, one price per night, you assign the rooms. An admin can switch off preferred roommate, gender and smoking.',
         '<b>Registration</b>: <b>day guests per day</b> (separate from overnight stays), <b>“Organisers allocate places”</b> (default) – or off: then registered '
         'automatically while places by occupancy or day places are free, after that the <b>waiting list</b> up to the set number (0 = none); if that is full too, '
         'the registration page shows “fully booked”. If the organisers allocate places, the number is a guide with a warning. <b>Meals &amp; prices</b> (just <b>“Prices”</b> without meals): all prices – overnight stay per room type or one for all; meals “always included” = one price incl., “optional” = without and with, “none” = without (separately for overnight stays and day guests), plus freely named <b>rates</b> (e.g. “Club member” −€5 per night, “Child” −50 %). Plus the short name for the payment reference, optionally with the <b>name</b> (“VPS27-0042 Anna Fliege”).',
         '<b>Texts</b>: info text, payment info (IBAN, recipient; the app adds the payment reference if it is missing), below it the <b>account for the QR code</b>: the banking app then fills in the transfer by itself (in the acceptance email and under “My registration”, euros only) and the <b>privacy notice</b> (template: docs/Privacy-Template.md, translated from the German version, which applies). '
-        '<b>“Insert privacy template”</b> puts the template into the field; open [passages] are highlighted, “To the next open passage” jumps there. Then fill in or delete everything in [square brackets]; the app fills in much (questions asked, rates, email provider, periods) from your settings via placeholders. The template is only a suggestion, not legal advice. '
+        '<b>“Insert privacy template”</b> puts the template into the field; open [passages] are highlighted, “To the next open place” jumps there. Then fill in or delete everything in [square brackets]; the app fills in much (questions asked, rates, email provider, periods) from your settings via placeholders. The template is only a suggestion, not legal advice. '
         'Placeholders such as <b>{Con}</b>, <b>{Startdatum}</b>, <b>{Enddatum}</b>, <b>{Preise}</b> or <b>{Löschung Anmeldedaten}</b> are filled in by the app when displayed – in the language set for everyone. This way the texts still fit after “New con from template”. '
         'The most common ones are shown first, <b>“All …”</b> shows the rest. Tapping one shows what is inserted, in which field and where; <b>“apply”</b> inserts it (or tick “insert directly”), and <b>“Preview”</b> shows the texts as participants see them – under “In emails” also the whole acceptance email.',
         '<b>“Who may register?”</b>: <b>Everyone</b> (who knows the address), <b>Invitation only</b> or <b>Invitation first, then everyone</b> – from “Open to everyone from” '
@@ -219,9 +220,9 @@ def build():
         'one invitation is valid for one registration. The organisers can always register people themselves.',
         'Switch on <b>“Registration is open”</b> and share the address <b>…/c/&lt;short name&gt;/anmeldung</b> (with “Invitation only”: send invitations). '
         'Below, <b>“Status”</b> shows what participants currently see – open until …, opens on …, invitation only or “still a draft”.',
-        '<b>Invitations</b> (Participants): to previous participants (only with their consent; choose: last con, all previous cons or a specific one) or by hand to individual addresses (also from an <b>Excel or CSV file</b>, template under “Which format?”; <b>“Preview email”</b> shows the email) – '
-        'with the tick <b>“Helper, free of charge”</b> if someone shouldn\'t pay (companions pay as usual). Before sending, a <b>check page</b> shows what the registration asks for '
-        '(with “change”) and what is still missing; only there “Send now”.',
+        '<b>Invitations</b> (Participants): to previous participants (only with their consent; choose: last con, all previous cons or a specific one) or by hand to individual addresses (also from an <b>Excel or CSV file</b>, template under “Which format?”; <b>“View email preview”</b> shows the email) – '
+        'with the tick <b>“Helper, free”</b> if someone shouldn\'t pay (companions pay as usual). Before sending, a <b>check page</b> shows what the registration asks for '
+        '(with “change”) and what is still missing; only there “Send … now”.',
     ])
     y = sub(y, 'Handling registrations – in three steps', 40 * mm)
     y = step(y, 1, 'To decide',
@@ -235,7 +236,7 @@ def build():
              'Once the money has arrived: switch on <b>“Paid”</b> for the registration. The <b>payment confirmation with the '
              'board access</b> then goes out automatically (a link that signs people in directly).')
     y = bullets(y, [
-        '<b>Helper, free of charge</b>: a switch for each person in the registration – they pay nothing, the others pay as usual. Access goes to everyone together once nothing is outstanding.',
+        '<b>Helper, free</b>: a switch for each person in the registration – they pay nothing, the others pay as usual. Access goes to everyone together once nothing is outstanding.',
         '<b>Match bank statement</b> (admins only): in the registrations choose <b>“Match bank statement”</b>, then the CSV file from your bank. The app matches payments by number, name and amount. Only what you have checked and confirmed is recorded. The statement stays on your device, and importing it twice records nothing twice.',
         '<b>Bin</b>: deleted registrations stay for 30 days under “More filters” › <b>“Bin”</b>. <b>“Restore”</b> brings them back with payment, room and link. Anyone who deletes their own registration is gone immediately.',
         '<b>Cancellation policy</b> (Registration › “Free cancellation until”, plus “After that”): shown on the registration page, in the acceptance, the payment confirmation and when cancelling. '
@@ -243,16 +244,16 @@ def build():
         'tick <b>“Refunded”</b> (partial amounts too, with the day of the transfer). Filter <b>“Refund open”</b>.',
         '<b>Envelope icon next to each registration</b>: email to exactly this person. <b>“Data access”</b> (admins only): everything stored about the person (Art. 15 GDPR), including the organiser note – view first, then send. Participants can also request it themselves; under <b>Settings › Data report</b> you choose whether it goes out right away or you get a message first. <b>Group email</b>: to everyone accepted, everyone who hasn\'t paid yet, '
         'the waiting list or “To decide”. Placeholders such as <b>{Vorname}</b>, <b>{Nummer}</b>, <b>{Con-Datum}</b> are filled in; '
-        'if a value is missing, nothing goes out and you get a message. <b>“Preview email”</b> shows the email beforehand with an example person.',
+        'if a value is missing, nothing goes out and you get a message. <b>“View email preview”</b> shows the email beforehand with an example person.',
         'Emails go out in the language set for everyone; confirmations that people trigger themselves come in the language they chose. Your own texts are sent exactly as written.',
         '<b>Change a registration</b> (admins only), e.g. one night less: open the registration, <b>“Edit”</b>, untick the night, <b>“Save and write notice”</b>. The amount is recalculated and the “before / now” email is ready – check it and send it.',
-        'Cancellation: <b>“Cancel”</b> (rooms become free). Moving up from the waiting list: tick and send an acceptance, or <b>“Let them move up”</b>.',
+        'Cancellation: <b>“Cancel”</b> (rooms become free). Moving up from the waiting list: tick and send an acceptance, or <b>“Move up”</b>.',
         '<b>Order of the waiting list</b>: by time of registration. Admins reorder it in the “Waiting list” filter: drag the handle (six dots), or tap the handle and use the arrow keys. <b>“Sort by time of registration”</b> restores the original order.',
     ])
     y = sub(y, 'Shortly before the con')
     y = bullets(y, [
         '<b>Room plan</b>: <b>“Make a suggestion”</b> assigns everyone without a room automatically – joint registrations and preferred roommates together, everyone else by gender (never mixed), if possible also by smoking. '
-        'Look at the suggestion, change individual rooms, then <b>“Apply suggestion”</b>; only then is it saved. Doing it by hand still works. <b>Kitchen</b>: numbers per meal, above that allergies (large, first), vegan and vegetarian with names – <b>“Print”</b> for the kitchen.',
+        'Look at the suggestion, change individual rooms, then <b>“Accept suggestion”</b>; only then is it saved. Doing it by hand still works. <b>Kitchen</b>: numbers per meal, above that allergies (large, first), vegan and vegetarian with names – <b>“Print”</b> for the kitchen.',
         '<b>Export &amp; print</b>: participant list (with boxes for arrival and key), name badges (name and/or nickname, optionally large), CSV for Excel. In <b>Registrations</b> and <b>Arrival</b> the figures at the top filter the list with a click (e.g. overnight stay, allergy). In long lists the less common buttons are behind <b>“More”</b>.',
         'Print <b>Notice &amp; organiser notes</b>: a notice with a QR code to the board for the venue (always one page, showing only what the con uses), organiser notes for helpers (optionally with the QR code of an organiser link).',
         'Create <b>organiser links</b> (Admin) for helpers – with a label, e.g. “Anna”; retrievable later with “Show link”. Whoever opens the link is in organiser mode on that device.',
@@ -286,11 +287,11 @@ def build():
         '<b>3. Registration data</b> (after the accounts are settled; name and email only remain with consent to invitations), <b>4. Board data</b> (when the statistics are no longer needed). Each step can also run <b>automatically</b> X days after the con. '
         'The <b>order is up to you</b>, no step depends on another. Once the con is over: after step 2 no new messages can be written, after step 4 nobody can add themselves to the board any more. '
         'Participant accounts remain until someone deletes them.',
-        'For the next con: “+ New con” with “Copy settings from”.',
+        'For the next con: “+ New con” › “From a template or an earlier con”.',
         '<b>Currency</b> is set under Settings before the first payment or invoice (EUR, USD or GBP). Prices are not converted. The currency is then locked.',
         '<b>Invoices</b> can be enabled per convention. Under Registration › Invoices set the issuer and tax rates. For UK VAT in foreign currency enter the GBP exchange rate, date and source. “Preview invoice (PDF)” shows a draft without assigning a number. PDF invoices can be emailed and downloaded under “My registration”. Use the check code to verify the payment details.',
         '<b>Profit and loss per con</b>: with the <b>Expenses</b> module you record costs under <b>Admin › Expenses</b>. The <b>profit and loss statement</b> there compares participation fees with paid expenses, plus an outlook including open items – printable too.',
-        '<b>Profit and loss across all cons</b>: start page › <b>Settings › Profit &amp; loss</b>. Choose <b>calendar year</b> or <b>financial year</b> (with your own start date) and whether payments count by <b>payment date</b> or by <b>start of the con</b>. The “Per con” table shows what each con contributed. This does not replace bookkeeping.',
+        '<b>Profit and loss across all cons</b>: start page › <b>Settings › Profit &amp; loss</b>. Choose <b>calendar year</b> or <b>financial year</b> (with your own start date) and whether payments count by <b>payment date</b> or by <b>start of the con</b>. The “By con” table shows what each con contributed. This does not replace bookkeeping.',
         '<b>Cash basis (EÜR) and accounting</b>: switch at the top of the same page. Income and expenses are then shown net, with VAT separately. Enter input VAT with the expense under “VAT included”, payments to the tax office as their own category. For your tax adviser there is a <b>list of transactions (CSV)</b> and a <b>DATEV file</b> below. This does not replace a tax return.',
         '<b>Settings › Data for the tax office</b> provides a ZIP with a summary, payments, history, invoices, items, archived PDFs and checksums, even after a convention has been deleted. Setting a retention period in years enables automatic deletion. A hold protects individual conventions. Check the period with your tax adviser.',
         '<b>Backups</b> (Settings › System): a backup is made every night, the last 7 days are kept. It is stored in the same database – so download one now and then, above all before an update and right before the con. Only the main admin can download and restore. Before restoring you see what would be lost. Room plan pictures, invoice PDFs and receipts are not included.',
@@ -318,7 +319,7 @@ def build():
                                      'Start page › Admin › “Forgot password?” with the setup code. Both also lift the block after too many failed attempts (otherwise it ends after an hour at most).'),
         ('Phone with authenticator gone', 'When signing in, enter the <b>recovery code</b> instead of the app code, then set up two-factor again.'),
         ('Figures from last year?', 'Start page › Settings › <b>Figures</b> – saved before deleting, numbers only, with comparison and CSV. Income and expenses per year: <b>Profit &amp; loss</b>.'),
-        ('Found a bug, have a wish?', '<b>Admin › “Report a bug / wish”</b> – describe it as precisely as possible (what, where, which device). Add your email address to get a direct reply.'),
+        ('Found a bug, have a wish?', '<b>Admin › “Report bug / wish”</b> – describe it as precisely as possible (what, where, which device). Add your email address to get a direct reply.'),
     ], lw=52 * mm)
 
     y = box(y, 'Security – please always keep in mind',

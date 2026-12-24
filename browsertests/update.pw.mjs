@@ -23,7 +23,7 @@ for (const s of SEITEN) test('Gemischte Dateien – ' + s[0], async ({ open }) =
   const { p, n, go } = await mixed(open, s, 1); await go();
   await expect(p.locator('#cv-neuladen')).toContainText('lädt sich gleich von selbst neu');
   await expect(p.locator(s[5]).first()).toBeVisible({ timeout: 12000 }); await expect(p.locator('#cv-neuladen')).toHaveCount(0);
-  expect(n.loads).toBe(2); expect(n.reports).toEqual([]); // geheilt: keine Störung melden
+  await expect.poll(() => n.loads).toBe(2); expect(n.reports).toEqual([]); // „load“ kann nach dem ersten Inhalt kommen. Geheilt: keine Störung melden
   await expect.poll(() => p.evaluate(() => sessionStorage.getItem('cv.neuladen'))).toBeNull();
 });
 

@@ -7,8 +7,8 @@ Alle Befehle im Projektverzeichnis ausführen.
 | Teil | Ort |
 | --- | --- |
 | Oberfläche (statisch, PWA) | `public/` – direkt von Cloudflare ausgeliefert, kostenlos |
-| API | `src/` – Worker, nur für `/api/*`. Kern direkt in `src/` (Cons, Admins, Mail, Rechte, Modulsystem), je Modul ein Ordner `src/module/<modul>/` (pinnwand, chat, spiele, flohmarkt, statistik, anmeldung, konten, einladungen, rundmail, essen, selbstversorger, rezepte, protokoll); Demo-Modus in `src/demo/` |
-| Pinnwand-Skript | Quellen in `client/pinnwand/`: **Kern** (`00-kern.js`, `90-start.js` → `public/pinnwand.js`) und **Module mit fester Schnittstelle** (`modul-chat.js`, `modul-statistik.js`, `modul-essen.js`, `modul-spiele.js` → je `public/pinnwand-<modul>.js`). Ein Modul meldet sich mit `PinnwandModul.registrieren(id, ctx => ({…}))` an und sieht nur `ctx` (Werkzeuge, Schnittstelle, lesender Zustand, Aktionen); der Kern ruft es nur über die gemeldeten Funktionen auf. Der Kern lädt Module erst nach bestätigtem Zugang und nur, wenn sie an sind. `npm run build:pinnwand` baut, `npm run check:js` prüft Aktualität, Syntax und unbekannte Namen. |
+| API | `src/` – Worker für `/api/*` und die Con-Seiten unter `/c/…`. Kern direkt in `src/` (Cons, Admins, Mail, Rechte, Modulsystem), je Modul ein Ordner `src/module/<modul>/` (pinnwand, chat, spiele, spielpartner, flohmarkt, statistik, anmeldung, konten, einladungen, rundmail, rechnung, ausgaben, essen, selbstversorger, rezepte, protokoll); Demo-Modus in `src/demo/` |
+| Pinnwand-Skript | Quellen in `client/pinnwand/`: **Kern** (`00-kern.js`, `50-plan.js`, `60-raeume.js`, `90-start.js` → `public/pinnwand.js`) und **Module mit fester Schnittstelle** (`modul-chat.js`, `modul-statistik.js`, `modul-essen.js`, `modul-spiele.js`, `modul-spielpartner.js` → je `public/pinnwand-<modul>.js`). Ein Modul meldet sich mit `PinnwandModul.registrieren(id, ctx => ({…}))` an und sieht nur `ctx` (Werkzeuge, Schnittstelle, lesender Zustand, Aktionen); der Kern ruft es nur über die gemeldeten Funktionen auf. Der Kern lädt Module erst nach bestätigtem Zugang und nur, wenn sie an sind. `npm run build:pinnwand` baut, `npm run check:js` prüft Aktualität, Syntax und unbekannte Namen. |
 | Datenbank | D1, Schema in `migrations/` |
 | Live-Verbindung je Con | Durable Object `ConHub` (`src/module/pinnwand/hub.ts`, ab Phase 4) |
 
@@ -20,7 +20,7 @@ Alle Befehle im Projektverzeichnis ausführen.
 python3 druck/build_pdfs.py https://<instanz>/c/<kurz-adresse> --kontakt "Anna, Ben oder Chris"
 ```
 
-Die Anleitung für Veranstalter (`docs/Anleitung-Veranstalter.pdf`) entsteht mit `python3 druck/anleitung_veranstalter.py` und wird eingecheckt.
+Die vier Anleitungen in `docs/` entstehen mit `druck/anleitung_veranstalter.py`, `druck/anleitung_admins.py`, `druck/guide_organisers_en.py` und `druck/guide_admins_en.py` und werden eingecheckt.
 
 Mit `--orga-link "https://<instanz>/c/<kurz-adresse>?admin=…"` kommt ein Orga-Link als QR-Code auf die Orga-Hinweise – das Blatt ist dann ein Schlüssel. Die PDFs landen in `druck/` und werden nicht eingecheckt. Benötigt Python mit `reportlab` und `Pillow` sowie die Noto-Schriften.
 

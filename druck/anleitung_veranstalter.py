@@ -13,6 +13,7 @@ from build_pdfs import (A4, BORDER, GOLD, GOLD_SOFT, GREEN, GREEN_DARK, GREEN_SO
                         HexColor, Paragraph, canvas, header, logo_image, mm, para, rounded, style, white)
 
 REPO = 'https://github.com/floppi77/con-verwaltung'
+SITE = 'https://www.meeplehost.de'
 VERSION = __import__('json').loads((ROOT / 'package.json').read_text())['version']  # Stand, mit dem das PDF erzeugt wurde
 DEPLOY = 'https://deploy.workers.cloudflare.com/?url=' + REPO
 OUT = ROOT / 'docs' / 'Anleitung-Veranstalter.pdf'
@@ -32,7 +33,7 @@ def build():
     def finish_page():
         c.setStrokeColor(BORDER); c.setLineWidth(0.8); c.line(M, 17 * mm, W - M, 17 * mm)
         c.setFillColor(MUTED); c.setFont('Sans-Medium', 9)
-        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Anleitung für Veranstalter · ' + REPO.replace('https://', ''))
+        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Anleitung für Veranstalter · ' + SITE.replace('https://www.', ''))
         c.drawRightString(W - M, 11.5 * mm, 'Seite %d' % page[0])
 
     def new_page():
@@ -102,7 +103,7 @@ def build():
         return y - bh - 3 * mm
 
     # ---------- Seite 1 ----------
-    y = header(c, logo, 'Anleitung für Veranstalter', 'MeepleHost selbst einrichten', 'Spieltisch-Pinnwand für Brettspiel-Cons · kostenlos auf Cloudflare')
+    y = header(c, logo, 'Anleitung für Veranstalter', 'MeepleHost selbst einrichten', 'Verwaltung für Brettspiel-Cons · kostenlos auf Cloudflare')
     y -= 8 * mm
     y = text(y, 'Mit MeepleHost bekommt deine Con eine <b>Anmeldung</b> (mit Zimmern, Verpflegung, Kosten und Warteliste) und eine '
                 'eigene <b>Spieltisch-Pinnwand</b>: Tische eröffnen, mitspielen, Regelerklärer finden, Warteliste mit Benachrichtigung, Tisch-Chat, Mitteilungen '
@@ -110,7 +111,7 @@ def build():
                 'für künftige Cons. Du betreibst sie '
                 '<b>selbst</b>, in deinem eigenen Cloudflare-Konto – die Daten gehören dir, und du kannst beliebig viele Cons anlegen. '
                 'Programmieren musst du nicht. Rechne mit etwa <b>30 Minuten</b>.', 10)
-    y = text(y, 'Projekt und aktuelle Fassung dieser Anleitung: ' + link(REPO), 9.6)
+    y = text(y, 'Überblick und Hilfe: ' + link(SITE) + ' · Projekt und aktuelle Fassung dieser Anleitung: ' + link(REPO), 9.6)
 
     y = heading(y, 'Was du brauchst')
     y = table(y, [
@@ -215,7 +216,7 @@ def build():
     ])
     # ---------- Bilder ----------
     y = heading(y, 'Bilder: Logo und Favicon', 22 * mm)
-    y = text(y, 'MeepleHost speichert keine Bilder selbst, sondern nur ihre <b>Adresse</b>. Du brauchst also für jedes Bild eine '
+    y = text(y, 'Logo und Favicon speichert MeepleHost nicht selbst, sondern nur ihre <b>Adresse</b>. Du brauchst also für beide eine '
                 '<b>direkte Bildadresse</b>, die mit <b>https://</b> beginnt und im Browser nur das Bild zeigt (keine Vorschauseite).')
     y = table(y, [
         ('Logo', 'Erscheint oben auf der Pinnwand als <b>Kreis</b> auf weißem Grund (64 Pixel, am Handy 49 Pixel; auf Aushängen größer). '
@@ -251,9 +252,9 @@ def build():
         '<b>Handy mit der Authenticator-App verloren?</b> Bei der Anmeldung den <b>Wiederherstellungscode</b> eingeben. '
         '<b>Passwort vergessen?</b> Startseite › Admin › <b>„Passwort vergessen?“</b> mit dem <b>Einrichtungscode</b> (setzt den Haupt-Admin zurück, '
         'Zwei-Faktor danach aus). Weitere Admins bekommen vom Haupt-Admin einen neuen Einladungslink.',
-        '<b>Nächste Con:</b> auf der Startseite <b>„Neue Con“</b> und bei <b>„Einstellungen übernehmen von“</b> die alte wählen – '
-        'Räume, Untertitel, Logo, Favicon und die Module werden übernommen. Eine Woche nach dem Ende wird eine Con automatisch <b>archiviert</b> – '
-        'dann sieht sie nur noch der Admin. Auf Wunsch löscht MeepleHost archivierte Cons <b>nach 3 Monaten</b> (Startseite › Archivierte Cons); Einwilligungen für Einladungen bleiben erhalten.',
+        '<b>Nächste Con:</b> auf der Startseite <b>„Neue Con“</b> › <b>„Aus einer Vorlage oder früheren Con“</b> – '
+        'Aussehen, Module, Räume, Anmeldung mit Texten und Preisen und der Essensplan werden übernommen, Termine verschoben. Personen und Anmeldungen bleiben bei der alten Con. Eine Woche nach dem Ende wird eine Con automatisch <b>archiviert</b> – '
+        'dann sieht sie nur noch der Admin. Auf Wunsch löscht MeepleHost archivierte Cons <b>nach 3 Monaten</b> (Einstellungen › System › Archiv); Einwilligungen für Einladungen bleiben erhalten.',
         '<b>Daten und Datenschutz:</b> Alles liegt in deinem Cloudflare-Konto; ihr seid dafür verantwortlich. PINs und Passwörter nur als Prüfwert. '
         'Nach der Con unter <b>Admin › Daten nach der Con</b> löschen – vier Schritte, Reihenfolge frei: sensible Daten (z. B. Allergien), private Nachrichten, Anmelde- und Pinnwand-Daten (Name und E-Mail bleiben nur bei '
         'Einwilligung für Einladungen; Teilnehmer-Konten bleiben, bis sie jemand löscht). Datenbank fest in der EU: vorher von Hand anlegen (siehe README).',

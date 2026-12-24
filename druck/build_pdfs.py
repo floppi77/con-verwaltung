@@ -431,7 +431,7 @@ def build_orga(logo, con, url, slug, orga_url):
                      '<b>Person anlegen</b>, neue PIN), <b>Mitteilungen</b> an alle (mit Push), '
                      'Aushang &amp; Orga-Hinweise, <b>Spiele &amp; Flohmarkt</b> (prüfen, entfernen; '
                      'je Spiel: wie oft mitgebracht, wie viele es spielen wollen).'),
-        ('Admin', 'Nur für Admins: Orga-Links (Helfer-Zugänge erstellen und sperren); <b>Ausgaben</b> mit Gewinn- und Verlustrechnung; Daten nach der Con löschen; Protokoll; <b>Bug melden / Wunsch</b>. '
+        ('Admin', 'Nur für Admins: Orga-Links (Helfer-Zugänge erstellen und sperren); <b>Ausgaben</b> mit Gewinn- und Verlustrechnung; Daten nach der Con; Protokoll; <b>Bug melden / Wunsch</b>. '
                   'Für alle Cons unter Startseite › <b>Einstellungen</b>: Admin-Zugang (Passwort, Zwei-Faktor), <b>Admins</b>, <b>Teilnehmer-Konten</b>, <b>Gewinn &amp; Verlust</b>, E-Mail-Versand.'),
     ], lw=52 * mm)
 
@@ -479,7 +479,7 @@ def build_orga(logo, con, url, slug, orga_url):
         'Die Pinnwand aktualisiert sich live – kein Neuladen nötig.',
         '<b>„Will ich spielen“</b> bei mitgebrachten Spielen: nur wer bestätigt angemeldet ist und bezahlt hat (ohne Anmeldung: alle). '
         'Sichtbar ist nur die Anzahl, keine Namen.',
-        '<b>Konten</b> gelten über die Con hinaus, bis die Person oder der Admin sie löscht – „Daten nach der Con löschen“ lässt sie stehen.',
+        '<b>Konten</b> gelten über die Con hinaus, bis die Person oder der Admin sie löscht – „Daten nach der Con“ lässt sie stehen.',
         'Die Daten liegen im Cloudflare-Konto des Veranstalters (EU-Datenbank).',
     ], size=9.0)
 

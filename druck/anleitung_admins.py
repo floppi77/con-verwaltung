@@ -13,6 +13,7 @@ from build_pdfs import (A4, BORDER, GOLD, GOLD_SOFT, GREEN, GREEN_DARK, GREEN_SO
                         HexColor, Paragraph, canvas, header, logo_image, mm, para, rounded, style, white)
 
 REPO = 'https://github.com/floppi77/con-verwaltung'
+SITE = 'https://www.meeplehost.de'
 VERSION = __import__('json').loads((ROOT / 'package.json').read_text())['version']  # Stand, mit dem das PDF erzeugt wurde
 OUT = ROOT / 'docs' / 'Anleitung-Admins.pdf'
 
@@ -27,7 +28,7 @@ def build():
     def finish_page():
         c.setStrokeColor(BORDER); c.setLineWidth(0.8); c.line(M, 17 * mm, W - M, 17 * mm)
         c.setFillColor(MUTED); c.setFont('Sans-Medium', 9)
-        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Anleitung für Admins · ' + REPO.replace('https://', ''))
+        c.drawString(M, 11.5 * mm, 'MeepleHost ' + VERSION + ' · Anleitung für Admins · ' + SITE.replace('https://www.', ''))
         c.drawRightString(W - M, 11.5 * mm, 'Seite %d' % page[0])
 
     def new_page():
@@ -147,7 +148,7 @@ def build():
              'ausdrucken und sicher weglegen – damit kommst du rein, falls das Handy weg ist.')
     y = step(y, 3, 'Anmelden – später und auf anderen Geräten',
              'Auf der <b>Startseite</b> oben rechts <b>„Admin“</b> – oder auf einer Pinnwand ganz unten <b>„Admin-Anmeldung“</b>. '
-             'Benutzername, Passwort, Code aus der App. Das Gerät bleibt angemeldet, bis du dich abmeldest.')
+             'Benutzername, Passwort, Code aus der App. Das Gerät bleibt 30 Tage angemeldet, wenn du dich nicht vorher abmeldest.')
     y = step(y, 4, 'Zurechtfinden',
              'Oben steht auf allen Seiten dieselbe <b>Leiste</b>: <b>Cons</b>, <b>Einstellungen</b> und die gewählte Con mit <b>Verwaltung</b>, <b>Anmeldungen</b> und <b>Pinnwand</b>. Der Con-Name wechselt '
              'die Con (am Handy dort auch „Abmelden“). In der Verwaltung: oben der <b>Überblick</b> („Zu erledigen“, Zahlen), darunter sechs Gruppen zum Aufklappen.')
@@ -159,10 +160,10 @@ def build():
         ('Entwürfe', 'Nur Admins und Orga sehen sie. Jede neue Con ist erst ein Entwurf – mit <b>„Veröffentlichen“</b> wird sie sichtbar.'),
         ('Vergangene Cons', 'Nach dem Ende bleibt eine Con <b>eine Woche</b> für alle sichtbar (z. B. für die Statistik).'),
         ('Archivierte Cons', 'Danach wird sie <b>automatisch archiviert</b>: nur noch Admins sehen sie, alle anderen nur „Diese Con ist vorbei“. '
-                             'Auf Wunsch (Startseite) werden archivierte Cons <b>nach 3 Monaten</b> gelöscht; Einwilligungen für Einladungen bleiben in der Einladungsliste.'),
+                             'Auf Wunsch (Einstellungen › System › Archiv) werden archivierte Cons <b>nach 3 Monaten</b> gelöscht; Einwilligungen für Einladungen bleiben in der Einladungsliste.'),
         ('Knöpfe je Con', '<b>Verwaltung</b> · <b>Veröffentlichen</b> / <b>Als Entwurf</b> · <b>Archivieren</b> / <b>Wieder aktiv</b> · '
                           '<b>Löschen</b> (nur mit Eingabe des Kürzels – löscht alles endgültig).'),
-        ('Darunter', 'E-Mail-Versand (einrichten/ändern), Hinweise zu Updates, der <b>Name der Seite</b> (Kopfzeile, Browser-Tab), das Farbschema der Startseite und die <b>Sprache für alle</b>.'),
+        ('Einstellungen', 'Oben in der Leiste: der <b>Name der Seite</b> (Kopfzeile, Browser-Tab), das Farbschema der Startseite, die <b>Sprache für alle</b>, E-Mail-Versand und Updates. Fehlt der Mailversand oder gibt es eine neue Version, steht der Hinweis auch auf der Startseite.'),
     ])
     y = text(y, '<b>Neue Con:</b> „+ Neue Con“ – leer oder aus einer Vorlage beginnen, dann Name, Kürzel für die Adresse (z. B. sommertreffen-2027), Zeitraum, '
                 'zuletzt per Frage, was die Con nutzt (Pinnwand, Anmeldung, Essen; „Genauer einstellen“ zeigt alle Module). Danach geht es direkt in ihre Verwaltung. Mit Vorlage '
@@ -181,7 +182,7 @@ def build():
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> („Tische eröffnen ab“, Mitspielen nur während der Con, Felder, Räume) · <b>Schnellauswahl</b> · <b>Personen &amp; PINs</b> (Namensregel, wer darf auf die Pinnwand, '
                         'Person anlegen) · <b>Mitteilungen</b> · <b>Programm</b> · <b>Aushang &amp; Orga-Hinweise</b> · <b>Spiele &amp; Flohmarkt</b> (Einträge ansehen, ändern, entfernen).'),
         ('Admin', '<b>Orga-Links</b> · <b>Daten nach der Con</b> · <b>Protokoll</b> (wer hat wann was geändert) · <b>Bug melden / Wunsch</b>. '
-                    'Für alle Cons: Startseite › <b>Einstellungen</b> mit den Gruppen <b>Auftritt</b>, <b>Zugang &amp; Konten</b>, <b>Finanzen &amp; Zahlen</b> und <b>System</b> (E-Mail-Versand, Updates, Leistung, Archiv, Protokoll).'),
+                    'Für alle Cons: Startseite › <b>Einstellungen</b> mit den Gruppen <b>Auftritt</b>, <b>Zugang &amp; Konten</b>, <b>Finanzen &amp; Zahlen</b> und <b>System</b> (E-Mail-Versand, Datensicherung, Störungen, Updates, Leistung, Archiv, Protokoll).'),
     ])
     y = box(y, 'Speichern nicht vergessen',
             'Bei Formularen (z. B. Zeitraum, Anmeldung, Texte) erscheint unten eine Leiste mit <b>„Speichern“</b> und <b>„Verwerfen“</b>. '
@@ -220,7 +221,7 @@ def build():
         'Darunter zeigt <b>„Stand“</b>, was Teilnehmende gerade sehen – offen bis …, öffnet am …, nur mit Einladung oder „noch Entwurf“.',
         '<b>Einladungen</b> (Teilnehmende): an frühere Teilnehmende (nur mit deren Einwilligung; wählbar: letzte Con, alle früheren Cons oder eine bestimmte) oder von Hand an einzelne Adressen (auch aus einer <b>Excel- oder CSV-Datei</b>, Vorlage unter „Welches Format?“; <b>„Mailvorschau ansehen“</b> zeigt die Mail) – '
         'mit dem Haken <b>„Helfer, ohne Kosten“</b>, wenn jemand nichts zahlen soll (Begleitpersonen zahlen normal). Vor dem Versand zeigt eine <b>Prüfseite</b>, was die Anmeldung abfragt '
-        '(mit „ändern“) und was noch fehlt; erst dort „Jetzt verschicken“.',
+        '(mit „ändern“) und was noch fehlt; erst dort „Jetzt … verschicken“.',
     ])
     y = sub(y, 'Anmeldungen bearbeiten – in drei Schritten', 40 * mm)
     y = step(y, 1, 'Zu entscheiden',
@@ -284,7 +285,7 @@ def build():
         '<b>3. Anmeldedaten</b> (nach der Abrechnung; Name und E-Mail bleiben nur bei Einwilligung für Einladungen), <b>4. Pinnwand-Daten</b> (wenn die Statistik nicht mehr gebraucht wird). Jeder Schritt geht auch <b>automatisch</b> X Tage nach der Con. '
         'Die <b>Reihenfolge ist frei</b>, kein Schritt braucht einen anderen. Nach dem Ende der Con gilt: Nach Schritt 2 lassen sich keine neuen Nachrichten schreiben, nach Schritt 4 kann sich niemand mehr neu auf der Pinnwand eintragen. '
         'Teilnehmer-Konten bleiben, bis jemand sie löscht.',
-        'Für die nächste Con: „+ Neue Con“ mit „Einstellungen übernehmen von“.',
+        'Für die nächste Con: „+ Neue Con“ › „Aus einer Vorlage oder früheren Con“.',
         '<b>Währung</b> unter Einstellungen › Name &amp; Farbschema vor der ersten Zahlung oder Rechnung wählen (EUR, USD oder GBP). Preise werden nicht umgerechnet. Danach bleibt die Währung gesperrt.',
         '<b>Rechnungen</b> je Con einschalten. Unter Anmeldung › Rechnungen Aussteller und Steuersätze einrichten. Für britische VAT in Fremdwährung den GBP-Kurs mit Datum und Quelle angeben. „Rechnungsvorschau (PDF)“ zeigt den Entwurf ohne Nummernvergabe. PDF-Rechnungen lassen sich mailen und unter „Meine Anmeldung“ herunterladen. Der Kontrollcode dient zum Abgleich auf der Prüfseite.',
         '<b>Gewinn und Verlust je Con</b>: Mit dem Modul <b>Ausgaben</b> erfasst du unter <b>Admin › Ausgaben</b> die Kosten. Die <b>Gewinn- und Verlustrechnung</b> dort stellt Teilnahmebeiträge und bezahlte Ausgaben gegenüber, dazu ein Ausblick mit den offenen Posten – auch zum Drucken.',

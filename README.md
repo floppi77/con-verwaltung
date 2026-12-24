@@ -1,6 +1,6 @@
 # MeepleHost
 
-[English](#english) · [Anleitung für Veranstalter (PDF)](docs/Anleitung-Veranstalter.pdf) · [Anleitung für Admins (PDF)](docs/Anleitung-Admins.pdf)
+**[www.meeplehost.de](https://www.meeplehost.de)** · [English](#english) · [Anleitung für Veranstalter (PDF)](docs/Anleitung-Veranstalter.pdf) · [Anleitung für Admins (PDF)](docs/Anleitung-Admins.pdf)
 
 MeepleHost hieß bis Version 0.87 „Con-Verwaltung“. Das GitHub-Projekt und bestehende Adressen heißen weiter so.
 
@@ -52,7 +52,7 @@ Lizenzanfragen und Fragen zur Einordnung: [con@jpfa.eu](mailto:con@jpfa.eu).
 
 ## English
 
-[Deutsch](#meeplehost) · [Guide for organisers (PDF)](docs/Guide-Organisers.pdf) · [Guide for admins (PDF)](docs/Guide-Admins.pdf)
+**[www.meeplehost.de](https://www.meeplehost.de)** (German) · [Deutsch](#meeplehost) · [Guide for organisers (PDF)](docs/Guide-Organisers.pdf) · [Guide for admins (PDF)](docs/Guide-Admins.pdf)
 
 MeepleHost was called “Con-Verwaltung” up to version 0.87. The GitHub project and existing addresses keep that name.
 
@@ -73,8 +73,9 @@ Run your board game convention from registration to final accounts. Guests can f
 - **Players and teachers:** Invite players looking for a game or teach the rules without taking a seat.
 - **Schedule:** See games, meals and events in “My plan” and subscribe in your own calendar.
 - **Games and flea market:** List games you’re bringing, share your wish list and offer games for sale.
-- **Finances:** Record payments, send signed PDF invoices and export tax records.
-- **Expenses:** Track costs and receipts by category, even for private events without registration or invoicing. Optional for each convention.
+- **Finances:** Record payments or match them with your bank statement, include a QR code for bank transfers, send signed PDF invoices and export tax records.
+- **Expenses:** Track costs and receipts by category, even for private events without registration or invoicing. Optional for each convention. Profit and loss per convention or year, also as a German cash-basis statement (EÜR) with a list of transactions and a DATEV file.
+- **Backups:** Automatic every night, ready to download and restore. Deleted registrations stay in the trash for 30 days.
 - **Next convention:** Review statistics and start a new convention from a template.
 
 ### Set up your own convention
@@ -87,7 +88,7 @@ You need a [GitHub account](https://github.com/signup) and a [Cloudflare account
 
 1. Click **Deploy to Cloudflare** and choose a setup code (`SETUP_CODE`, at least 12 characters). Keep it secure: it also grants emergency access.
 2. Open the URL Cloudflare gives you, create your admin account and follow the setup wizard.
-3. Before opening registration, check email delivery, your [privacy notice](docs/Privacy-Template.md) and your [legal notice](docs/Legal-Notice-Template.md). The templates are not legal advice.
+3. Before opening registration, check [email delivery](docs/E-Mail-Versand.md) (German), your [privacy notice](docs/Privacy-Template.md) and your [legal notice](docs/Legal-Notice-Template.md). The templates are not legal advice.
 
 [Contributing and reporting issues](CONTRIBUTING.md#english) · [Reporting a vulnerability privately](SECURITY.md#english)
 
