@@ -35,7 +35,7 @@ npm run test:browser -- --project=chrome-pc   # alle Seiten und Abläufe im Brow
 - Die Pinnwand-Quellen liegen in `client/pinnwand/`. Nach Änderungen `npm run build:pinnwand` ausführen und die erzeugten `public/pinnwand*.js` mit einchecken.
 - Neue Funktionen bitte mit einem Test in `test/`.
 - Texte in der Oberfläche auf Deutsch, kurz und ohne Fachwörter – die Verwaltung bedienen ehrenamtliche Orgas, oft am Handy.
-- Änderungen, die man sieht oder merkt, kommen in den [CHANGELOG](CHANGELOG.md).
+- Änderungen, die man sieht oder merkt, kommen in den [CHANGELOG](CHANGELOG.md), die Überschrift mit Version und Tag (z. B. „0.88.7 – 24. Dezember 2026“).
 - Keine Zugangsdaten, Konto-IDs oder echten Daten einchecken.
 
 In der Beschreibung des Pull Requests: was sich ändert, warum (Issue-Nummer) und wie du es geprüft hast.
@@ -79,7 +79,7 @@ npm run test:browser -- --project=chrome-pc   # All pages and flows in the brows
 - The board source files are in `client/pinnwand/`. After editing them, run `npm run build:pinnwand` and commit the generated `public/pinnwand*.js` files too.
 - Include a test in `test/` for each new feature.
 - Write interface text in German. Keep it short and avoid jargon: volunteer organisers often use the app on their phones.
-- Add user-visible changes to the [changelog](CHANGELOG.md).
+- Add user-visible changes to the [changelog](CHANGELOG.md), with version and full date in the heading (e.g. “0.88.7 – 24. Dezember 2026”).
 - Never commit credentials, account IDs or real user data.
 
 In your pull request, explain what changed, why (include the issue number) and how you tested it.

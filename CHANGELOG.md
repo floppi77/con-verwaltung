@@ -2,11 +2,11 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
-## 0.88.7 – Dezember 2026
+## 0.88.7 – 24. Dezember 2026
 
 - Behoben: Brach die Verbindung mitten in einer Antwort des Servers ab, behandelte die Con-Verwaltung sie wie eine leere Antwort. Die Startseite stürzte dann ab, „Rechnung prüfen“ nannte die Rechnung echt, ohne Daten zu zeigen, und die Prüfung vor dem Veröffentlichen einer Con meldete keine Funde. Jetzt steht dort überall „Keine Verbindung zum Server“.
 
-## 0.88.6 – Dezember 2026
+## 0.88.6 – 24. Dezember 2026
 
 - Behoben: Wer die Pinnwand einer archivierten oder unveröffentlichten Con aufrief, löste im Hintergrund einen Fehler aus. Die Orga bekam dadurch eine Störungsmeldung.
 - Behoben: Wer auf der Startseite schnell weiterklickte, sah manchmal wieder die vorherige Seite, zum Beispiel „Neue Con“ statt der Übersicht.
@@ -19,34 +19,34 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - Ist die Pinnwand ohne HTTPS geöffnet, nennt sie das jetzt als Grund, warum Benachrichtigungen nicht gehen. Vorher empfahl sie einen anderen Browser.
 - Kleinigkeiten: Hinweise im Überblick bleiben auf sehr schmalen Handys in ihrer Karte, das Protokoll zeigt keine Zeilen wie „leer → leer“ mehr.
 
-## 0.88.5 – Dezember 2026
+## 0.88.5 – 24. Dezember 2026
 
 - Gibt es eine neue Version, steht oben auf jeder Seite ein kleiner Hinweis „Update verfügbar“, der direkt zu den Updates führt. Ihn sieht nur der Haupt-Admin. „Hinweis nicht mehr anzeigen“ blendet ihn bis zur nächsten neuen Version aus.
 
-## 0.88.4 – Dezember 2026
+## 0.88.4 – 24. Dezember 2026
 
 - Behoben: Bei Cons über 7 Tage lagen die Tage der Pinnwand am Handy übereinander. Die Leiste lässt sich jetzt wischen, Pfeile am Rand zeigen, dass es weitergeht. Der gewählte Tag rückt von selbst in die Mitte.
 - Dauert eine Con länger als 7 Tage, steht an jedem Tag das Datum. Vorher fehlte es bei Wochentagen, die nur einmal vorkommen. „Tisch eröffnen“ zeigt die Tage dann wochenweise untereinander, wie im Kalender.
 - Behoben: Solange die Orga noch keine Räume angelegt hat, schlug „Tisch eröffnen“ fremde Räume vor. Jetzt gibt es dort ein Textfeld für den Raum.
 
-## 0.88.3 – Dezember 2026
+## 0.88.3 – 24. Dezember 2026
 
 - Die App heißt vorerst wieder **Con-Verwaltung** – in der Oberfläche, in Mails, Ausdrucken und Anleitungen. Adressen, Links, Daten und Einstellungen bleiben gleich, zu tun ist nichts.
 - Die Fußzeile der Pinnwand nennt „Con-Verwaltung“ mit der Versionsnummer und führt zum GitHub-Projekt.
 
-## 0.88.2 – Dezember 2026
+## 0.88.2 – 24. Dezember 2026
 
 - Behoben: Erinnerungen vor eigenen Partien nannten beim Versand keinen Absender. Apple lehnt solche Nachrichten ab, auf dem iPhone kamen sie deshalb nicht an.
 - Ganz unten auf der Pinnwand steht neben „Impressum“ jetzt der Name der App mit der Versionsnummer.
 - Anleitungen mit der App abgeglichen: Namen von Knöpfen, Wege in den Einstellungen und Hinweise zur Demo.
 
-## 0.88.1 – Dezember 2026
+## 0.88.1 – 24. Dezember 2026
 
 - Update-Hinweis: **„Jetzt sichern“** legt nur noch die Sicherung an. Das Herunterladen als Datei ist ein eigener Knopf und freiwillig.
 - Behoben: In der ersten Minute nach einem Update konnte eine Seite leer bleiben, weil der Server kurz alte und neue Dateien gemischt ausliefert. Die Seite sagt jetzt Bescheid und lädt sich von selbst neu. Klappt es nach fünf Versuchen nicht, erscheint ein Knopf „Neu laden“.
 - Solche kurzen Aussetzer stehen nicht mehr unter „Störungen“, wenn die Seite danach normal lädt.
 
-## 0.88.0 – Dezember 2026
+## 0.88.0 – 23. Dezember 2026
 
 **Anderer Name (bis 0.88.2)**
 
@@ -69,7 +69,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - Bei einer neuen Version steht im Update-Hinweis zuerst **„Sichern und herunterladen“**, danach „Update holen“.
 - Die Menüs der Verwaltung und der Einstellungen zeigen wieder immer alle Bereiche. „Alles anzeigen / Weniger anzeigen“ ist weg.
 
-## 0.87.1 – Dezember 2026
+## 0.87.1 – 23. Dezember 2026
 
 **Zugang nach langer Pause**
 
@@ -79,7 +79,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - Behoben: Mehrere Texte sprachen noch von einem Passwort per Mail, und der Hinweis beim abgelaufenen Link nannte bei geschlossener Pinnwand einen Menüpunkt, den es dort nicht gibt.
 - Update: eine kleine Datenbank-Ergänzung, sie läuft beim Veröffentlichen von selbst.
 
-## 0.87.0 – Dezember 2026
+## 0.87.0 – 23. Dezember 2026
 
 **Sicherheit für eure Daten**
 
@@ -130,7 +130,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 - Browser-Tests für alle Seiten und die wichtigsten Abläufe, in Chrome und in WebKit (Technik hinter Safari), siehe docs/Entwicklung.md.
 
-## 0.86.3 – Dezember 2026
+## 0.86.3 – 23. Dezember 2026
 
 **Zugangs-Mails**
 
@@ -151,7 +151,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 - Die gewählte Con ist leicht in ihrer Farbe hinterlegt, auf jeder Seite. So ist auf einen Blick klar, welche Con gerade verwaltet wird.
 
-## 0.86.2 – Dezember 2026
+## 0.86.2 – 23. Dezember 2026
 
 **Begleitpersonen**
 
@@ -162,7 +162,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - „Meine Anmeldung“ zeigt je Begleitperson die Adresse und wohin der Zugang geht.
 - Behoben: Kamen die Zugangs-Mail und ein Klick auf „Auf die Pinnwand“ im selben Moment, konnten zwei Konten für eine Person entstehen.
 
-## 0.86.1 – Dezember 2026
+## 0.86.1 – 23. Dezember 2026
 
 - Essensabfrage: Wer nicht mitessen möchte, tippt auf „Nein, danke“. Die Abfrage verschwindet dann oben von der Pinnwand und lässt sich unter „Infos“ › „Mein Essen“ weiter ändern. Das zählt für alle auf dem Gerät, die noch nicht geantwortet haben. Ohne Anmeldung blendet der Knopf die Abfrage nur auf diesem Gerät aus.
 - Essensabfrage: Ein „Nein“ bleibt jetzt gespeichert. Bisher stand die Abfrage nach „Ich esse doch nicht mit“ beim nächsten Öffnen wieder oben.
@@ -187,7 +187,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - Impressum: Links mit „@“ (z. B. Mastodon) bleiben ganz.
 - Protokoll: Die Suche geht auch mit langen Texten.
 
-## 0.86.0 – Dezember 2026
+## 0.86.0 – 23. Dezember 2026
 
 **Pinnwand**
 
@@ -197,7 +197,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - Anmelden & Benachrichtigungen: Wer ein Konto hat, sieht dort keine PIN mehr. Bisher stand bei jedem „✓ PIN festgelegt“, auch wenn es keine gab. Auf einer Pinnwand nur für Angemeldete steht bei „Name + PIN“, für wen das gedacht ist.
 - Wer mit PIN angemeldet ist, aber noch an keinem Tisch sitzt, sieht dort jetzt seine PIN-Einstellungen statt „Schon eingetragen?“.
 
-## 0.85.3 – Dezember 2026
+## 0.85.3 – 23. Dezember 2026
 
 - Englisch: Viele Fehlermeldungen erschienen auch bei englischer Oberfläche auf Deutsch, z. B. „Das geht in der Demo nicht“, „Zu viele Anfragen“ oder Hinweise zu PIN und Spielerzahl. Sie sind jetzt vollständig übersetzt, und die automatische Prüfung findet solche Lücken künftig selbst.
 - Demo: Wer sich zur Con anmeldet, sieht im Formular und nach dem Absenden deutlich, dass keine Mail verschickt wird. Dasselbe steht bei „Link schicken“ und bei vergessener PIN oder vergessenem Passwort.
@@ -205,18 +205,18 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - Rundmail und Einladungen: Fehlen Angaben zu mehreren Platzhaltern, steht jeder Punkt in einer eigenen Zeile.
 - Anmeldung: Bei den Angaben für die Rechnung ist zwischen den Feldern wieder genug Abstand.
 
-## 0.85.2 – Dezember 2026
+## 0.85.2 – 23. Dezember 2026
 
 - Einstellungen › System › **Updates** (neu): installierte und neueste Version auf einen Blick. Hier stellst du jederzeit um, ob neue Versionen über „Update holen“ (GitHub) kommen oder ob du sie selbst veröffentlichst, änderst die Adresse deines GitHub-Projekts und holst einen ausgeblendeten Hinweis zurück. Bisher ging das nur über die Karte auf der Startseite, und die verschwand nach der ersten Wahl.
 - Demo: Der Demo-Admin sieht jetzt auch die Gruppe „Auftritt“. Name, Währung, Sprache, Zeitformat und Impressum sind nur zum Ansehen, das Farbschema der Startseite darf er ändern. Beim Zurücksetzen gilt wieder das Schema, das der echte Admin gewählt hat.
 
-## 0.85.1 – Dezember 2026
+## 0.85.1 – 23. Dezember 2026
 
 - Was schon in der Leiste oben steht, ist nicht mehr doppelt da: „Pinnwand“ im Kopf der Anmeldeseite (Admins und Orga), „‹ Alle Cons“ über dem Con-Namen auf der Pinnwand (Admins) sowie „Einstellungen der Con-Verwaltung“ und „Alle Cons“ unter Verwaltung › Admin. Für Besucher bleibt alles wie bisher.
 - Einstellungen: Das Seitenmenü sieht jetzt genauso aus wie in der Verwaltung und bedient sich gleich – Gruppen mit Symbol zum Aufklappen, höchstens eine offen, am PC öffnet ein Klick den obersten Punkt. Beide Menüs stehen an derselben Stelle.
 - Pinnwand: Sehr lange Wörter im Con-Namen brechen um, statt unter die Knöpfe zu laufen.
 
-## 0.85.0 – Dezember 2026
+## 0.85.0 – 23. Dezember 2026
 
 **Leiste für Admins und Orga**
 
@@ -231,7 +231,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 - Der Verwendungszweck steht nicht mehr doppelt in Mails und unter „Meine Anmeldung“: Nennt eure Zahlungsinfo ihn schon mit {Verwendungszweck}, hängt die App ihn nicht noch einmal an. Vor eurem Text steht dann nur „Fälliger Betrag: …“. Ohne {Verwendungszweck} im Text bleibt alles wie bisher.
 
-## 0.84.0 – Dezember 2026
+## 0.84.0 – 23. Dezember 2026
 
 **Warteliste**
 
@@ -260,7 +260,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 - Drei frühere Cons im Archiv, deren Teilnehmende sich einladen lassen, und eine volle Warteliste zum Umsortieren.
 
-## 0.83.0 – Dezember 2026
+## 0.83.0 – 22. Dezember 2026
 
 - Farbschema: neun abgestimmte Kombinationen aus zwei Farben, je Con und für die Startseite. Pastell: Minze & Flieder, Flieder & Vanille, Himmel & Minze, Rosé & Himmel, Pfirsich & Salbei. Kräftig: Hafen, Herbstlaub, Lavendelfeld, Beerengarten. Die zweite Farbe steht für Hinweise und Mitteilungen, der Hintergrund ist passend getönt. Einzelfarben und „Eigene Farbe“ bleiben.
 - Startseite › Einstellungen: Farbschema mit denselben Farbfeldern wie bei den Cons statt einer Auswahlliste.
@@ -268,19 +268,19 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - „Gleich geht’s los“ auf der Pinnwand: Das Uhr-Symbol ist besser zu erkennen.
 - Demo: Die Demo-Con nutzt „Himmel & Minze“.
 
-## 0.82.3 – Dezember 2026
+## 0.82.3 – 22. Dezember 2026
 
 - Bug melden / Wunsch: freiwilliges Feld „E-Mail für Antworten“. Die Adresse steht in der Mail und ist als Antwortadresse gesetzt – „Antworten“ geht direkt an die meldende Person.
 - Farbschema: Gewinn & Verlust (Ansicht und Druck) richtet sich nach der gewählten Farbe statt fest nach Grün und Gold. Rot steht nur noch für einen Verlust.
 - Farbschema: Text- und Grautöne, der Knopf in der Demo-Leiste und der Startbildschirm der installierten App sind nicht mehr grünlich, wenn eine andere Farbe gewählt ist. Zähler in ausgewählten Filtern sind bei hellen Farben besser lesbar.
 - Anmeldung einrichten: Die Karte „Zeitraum“ heißt jetzt „Zeitraum der Anmeldung“, damit sie nicht mit dem Zeitraum der Con verwechselt wird.
 
-## 0.82.2 – Dezember 2026
+## 0.82.2 – 22. Dezember 2026
 
 - Pinnwand › Mitteilungen: Bestehende Mitteilungen stehen in einer eigenen Karte „Aktuell auf der Pinnwand“ und heben sich in Gold mit Megafon ab. Das Feld für eine neue Mitteilung steht darunter.
 - Pinnwand › Programm: Programmpunkte wie „Begrüßung“ sind grüne Zeilen mit der Uhrzeit vorn, nach Tagen geordnet – in denselben Farben wie auf der Pinnwand.
 
-## 0.82.1 – Dezember 2026
+## 0.82.1 – 22. Dezember 2026
 
 - Ort der Con: Unter Con › Ort & Zeitraum und bei „Neue Con“ sind jetzt mehrere Zeilen möglich, z. B. Haus, Straße, PLZ und Ort.
 - Steht {Con-Ort} in Texten oder Mails allein in einer Zeile, bleiben die Zeilen untereinander. Mitten im Satz und im Betreff stehen Kommas dazwischen. Einzeilige Orte bleiben, wie sie sind.
@@ -288,7 +288,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 - Vorschau der Texte: Der Hinweis „Vorschau mit deinen Texten“ bleibt oben stehen, auch beim Ankreuzen und beim Wechsel zwischen den Schritten.
 - Anmeldung: Belegung und Preis eines Zimmers stehen wieder in einer Zeile.
 
-## 0.82.0 – Dezember 2026
+## 0.82.0 – 22. Dezember 2026
 
 **Gewinn und Verlust**
 
@@ -316,7 +316,7 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
 Kleine Datenbank-Ergänzung (Migration 0063), vorhandene Daten bleiben unverändert.
 
-## 0.81.0 – Dezember 2026
+## 0.81.0 – 22. Dezember 2026
 
 **„Helfer, ohne Kosten“ gilt jetzt je Person**
 
@@ -327,28 +327,28 @@ Kleine Datenbank-Ergänzung (Migration 0063), vorhandene Daten bleiben unveränd
 - Der Pinnwand-Zugang geht weiter an die ganze Anmeldung, sobald alles bezahlt oder kostenlos ist.
 - Bisherige Helfer-Anmeldungen bleiben kostenlos: Alle ihre Personen sind nach dem Update Helfer (Migration 0062).
 
-## 0.80.0 – Dezember 2026
+## 0.80.0 – 22. Dezember 2026
 
 - [Ausgaben](docs/Ausgaben.md) pro Con zuschaltbar, auch privat ohne Anmeldung oder Rechnungen. Admins erfassen offene und bezahlte Kosten, Belegkopien und Korrekturen. Die erste Ausgabe sperrt die Währung der Instanz.
 - Finanzübersicht mit Saldo, Kategorien und eigenem Helferbereich. Erlassene Beiträge sind Vergleichswerte, keine Ausgaben. Die ZIP enthält auch die Ausgabentabelle und vorhandene Belegkopien.
 - Vor dem ersten Eintrag die Aufbewahrungsfrist prüfen: Sie gilt auch für bezahlte und stornierte Ausgaben. Abschalten oder Löschen der Con entfernt diese Unterlagen nicht.
 
-## 0.79.4 – Dezember 2026
+## 0.79.4 – 22. Dezember 2026
 
 - Unter „Deine PIN“ bekommt die E-Mail-Adresse mehr Platz. Auf schmalen Geräten steht „Speichern“ unter dem Feld.
 - Die Live-Demo ist oben in der README verlinkt. Der Demo-Admin erklärt bei „Azul“ um 20 Uhr die Regeln, ohne einen Spielplatz zu belegen.
 
-## 0.79.3 – Dezember 2026
+## 0.79.3 – 22. Dezember 2026
 
 - Spielpartner finden: Passen mehrere Suchende zu deinem Tisch, wählst du jetzt aus, wen du einlädst – einzeln oder alle. Wer schon eingeladen ist, ist gekennzeichnet.
 - Raumübersicht: Lädt das Bild eines Raumplans nicht, stehen die Tische als Kacheln da statt auf leerem Hintergrund.
 - Demo: Setzt sie sich neu auf, übernimmt eine offene Pinnwand die frischen Daten von selbst, und die Raumpläne bleiben sichtbar. Dazu Tisch-Chats an kommenden Partien.
 
-## 0.79.2 – Dezember 2026
+## 0.79.2 – 22. Dezember 2026
 
 - Pinnwand: „Regelerklärer benötigt“ fällt jetzt auf – mit kräftigem Kennzeichen oben auf der Karte, farbigem Rahmen und gefülltem Knopf „Ich erkläre die Regeln“. „Regeln werden erklärt“ bleibt dezent.
 
-## 0.79.1 – Dezember 2026
+## 0.79.1 – 22. Dezember 2026
 
 **Demo-Daten zeigen die neuen Funktionen**
 
@@ -357,7 +357,7 @@ Kleine Datenbank-Ergänzung (Migration 0063), vorhandene Daten bleiben unveränd
 - Eine vorbereitete Anmeldung zum Ausprobieren von „Bearbeiten“ und „Speichern und Hinweis schreiben“.
 - Eine schon laufende Demo setzt sich nach dem Update beim nächsten Zeitplan-Lauf (höchstens 20 Minuten) selbst neu auf. Andere Instanzen betrifft diese Version nicht.
 
-## 0.79.0 – Dezember 2026
+## 0.79.0 – 22. Dezember 2026
 
 **Neu: Regelerklärer finden**
 
@@ -387,7 +387,7 @@ Kleine Datenbank-Ergänzung (Migration 0063), vorhandene Daten bleiben unveränd
 - Der Aushang ohne Teilnehmer-Konten lief über die Seite hinaus.
 - Leistung: „1 Stunde“ ohne den Zusatz „(Test)“.
 
-## 0.78.0 – Dezember 2026
+## 0.78.0 – 22. Dezember 2026
 
 **Neu: Anmeldungen bearbeiten (nur Admins)**
 
@@ -421,31 +421,31 @@ Kleine Datenbank-Ergänzung (Migration 0063), vorhandene Daten bleiben unveränd
 - Protokoll auf Englisch ohne deutsche Reste, ausreichende Kontraste in Hell und Dunkel (auch bei abgeblendeten Karten), keine abgeschnittenen Knöpfe und Felder auf schmalen Handys.
 - Hinweise erscheinen auch über geöffneten Fenstern.
 
-## 0.77.3 – Dezember 2026
+## 0.77.3 – 22. Dezember 2026
 
 - **Einstellungen der Con-Verwaltung:** Über den Überschriften der Bereiche (z. B. „Daten fürs Finanzamt“) steht nicht mehr „null“. Der Bereich „System“ war nicht betroffen.
 
-## 0.77.2 – Dezember 2026
+## 0.77.2 – 19. Dezember 2026
 
 - **Demo:** Auch echte Admins können den Datenbank-Turbo im Demomodus nicht einschalten. Einen bereits laufenden Turbo können sie weiterhin ausschalten. Auf normalen Instanzen ändert sich nichts.
 
-## 0.77.1 – Dezember 2026
+## 0.77.1 – 19. Dezember 2026
 
 - **Beide Betriebsarten im Vergleich:** Die Erklärungen für „Eingeschaltet“ und „Ausgeschaltet“ bleiben beim Turbo sichtbar. Der aktuelle Zustand steht zuerst und ist mit einem Häkchen gekennzeichnet.
 - **System › Leistung:** Der Turbo läuft auf Wunsch eine Stunde zum Testen, 1, 2, 4, 7 oder 14 Tage oder unbegrenzt. „Unbegrenzt“ bleibt bis zum manuellen Ausschalten aktiv. Bestehende Laufzeiten enden wie geplant. Der Standard bleibt aus.
 
-## 0.77.0 – Dezember 2026
+## 0.77.0 – 19. Dezember 2026
 
 - **Einstellungen › System** bündelt Leistung, E-Mail-Versand, Sprache, den eigenen Admin-Zugang, Admins und Protokoll. Alte Direktlinks funktionieren weiter.
 - **Datenbank-Turbo** für alle Cons, standardmäßig aus. Admins können ihn für 1, 4, 12 oder 24 Stunden einschalten und jederzeit stoppen. Die sichtbare Pinnwand prüft häufiger auf verpasste Änderungen und bündelt Live-Signale bis 150 Geräte kürzer. Wartende Mails werden alle zwei statt alle 20 Minuten bearbeitet. Kein Tarifwechsel; höhere Nutzung kann das kostenlose Tageskontingent aufbrauchen.
 - Bei eigener Wrangler-Konfiguration den Zeitplan auf `*/2 * * * *` setzen, damit auch die Mail-Zwischenläufe stattfinden. Löschung und Archivierung bleiben im 20-Minuten-Takt.
 
-## 0.76.0 – Dezember 2026
+## 0.76.0 – 15. Dezember 2026
 
 - **Rechnungsvorschau.** Unter Anmeldung › Rechnungen lässt sich vor dem Erstellen eine PDF mit den aktuellen Eingaben und den gespeicherten Einstellungen öffnen. Jede Seite ist als Entwurf gekennzeichnet. Die Vorschau vergibt keine Rechnungsnummer, sperrt keine Währung und erzeugt weder einen Archivbeleg noch einen Mailversand.
 - **Demo.** Sieben Musterbelege zeigen unter anderem Anzahlung und Schlussrechnung mit zwei Steuersätzen, britische VAT und US Sales Tax. Für die Vorschau ist eine weitere Teilzahlung mit Rechnungsadresse vorbereitet. Eingerichtete Demos laden die Beispiele beim ersten Zeitplanlauf nach dem Update und danach täglich ab 4 Uhr Berliner Zeit.
 
-## 0.75.0 – Dezember 2026
+## 0.75.0 – 15. Dezember 2026
 
 - **Eine Währung je Instanz.** Unter Einstellungen › Name & Farbschema wählen Admins EUR, USD oder GBP. Neue und bestehende Instanzen starten mit EUR. Die Sprache und die Rechnungsausführung bleiben unabhängig davon. Die Umstellung ändert die Einheit aller noch offenen Beträge und Preise ohne Umrechnung. Bereits verschickte Mails und selbst eingegebene Freitexte werden nicht umgeschrieben. Bitte offene Zahlungsaufforderungen vorher klären und geöffnete Seiten neu laden.
 - **Dauerhafte Sperre.** Die erste als bezahlt erfasste Anmeldung (auch Teilzahlung), eine aufbewahrte Zahlungsunterlage oder eine Rechnung sperrt den Wechsel für alle Cons. Storno, Rückzahlung, Löschen und Fristablauf heben die Sperre nicht auf. Bei der Einführung zählen die noch vorhandenen Daten. Demo-Gäste dürfen die Einstellung nicht ändern.
@@ -458,25 +458,25 @@ Kleine Datenbank-Ergänzung (Migration 0063), vorhandene Daten bleiben unveränd
 
 - **Betrieb.** Eigene Worker-Konfigurationen benötigen wie die mitgelieferte Konfiguration das Kompatibilitätsflag `nodejs_als` für die Währung pro Anfrage.
 
-## 0.74.0 – Dezember 2026
+## 0.74.0 – 15. Dezember 2026
 
 - **Rechnungen für Großbritannien und die USA: Kontofelder.** Beim Rechnungsaussteller gibt es jetzt Sort Code (UK), Routingnummer (USA, ABA) und Kontonummer, jeweils freiwillig und mit Prüfung beim Speichern (Sort Code 6 Ziffern, Routingnummer mit ABA-Prüfsumme, Kontonummer 4 bis 20 Ziffern). Sie erscheinen im Zahlungsblock und in der Fußzeile der Rechnung, in der Mail und auf der Prüfseite. Sie gehen in den Kontrollcode ein; die Codes bisheriger Rechnungen bleiben gültig.
 - **VAT-Hinweis.** Eine britische Rechnung mit Umsatzsteuer ohne VAT-Nummer des Ausstellers löst einen Hinweis aus (in den Einstellungen, beim Erstellen und nach dem Erstellen); er sperrt nichts.
 - **Finanzamt-Export in englischer Schreibweise.** Der Export folgt der Rechnungsausführung der Con: bei Großbritannien und den USA mit englischen Überschriften und Dateinamen, Komma als Trenner, Dezimalpunkt und Datum TT/MM/JJJJ bzw. MM/TT/JJJJ; Deutsch bleibt unverändert. Negative Beträge in den CSV-Dateien stehen ohne vorangestelltes Apostroph.
 
-## 0.73.3 – Dezember 2026
+## 0.73.3 – 15. Dezember 2026
 
 - **Lizenz.** Als Kontakt für kommerzielle Lizenzen steht jetzt die E-Mail-Adresse con@jpfa.eu im README, in CONTRIBUTING und in den Anleitungen.
 
-## 0.73.2 – Dezember 2026
+## 0.73.2 – 15. Dezember 2026
 
 - **Lizenz.** Im README, in CONTRIBUTING und in den Anleitungen steht jetzt, dass kommerzielle Lizenzen zur Nutzung auf Anfrage verfügbar sind (Kontakt über GitHub). Der Lizenztext selbst (PolyForm Noncommercial 1.0.0) ist unverändert.
 
-## 0.73.1 – Dezember 2026
+## 0.73.1 – 15. Dezember 2026
 
 - **Rechnungen auf Englisch.** In der englischen Oberfläche sind die Beschriftungen „freiwillig“, „IBAN“, „BIC“ und „storniert“ im Rechnungsmodul jetzt übersetzt. Der automatische Übersetzungstest (CI) läuft wieder durch.
 
-## 0.73.0 – Dezember 2026
+## 0.73.0 – 15. Dezember 2026
 
 - **Neues Modul „Rechnungen“** (standardmäßig aus, je Con unter Module einschaltbar). PDF-Rechnungen für Vereine und Firmen auf Deutsch, für Großbritannien oder für die USA (Letter), mit Aussteller, Steuerart je Con (ohne Steuer mit Hinweistext oder mit Satz), fortlaufendem Nummernkreis, Stornorechnung und Beispielrechnung. Die Rechnungsadresse (Name, Firma, Anschrift, USt-IdNr., Referenz) geben Teilnehmende freiwillig bei der Anmeldung an, die Orga kann sie nachtragen. Rechnungen lassen sich ansehen, drucken, per Mail mit PDF verschicken (auf Wunsch automatisch bei Zusage oder Zahlungseingang) und stehen unter „Meine Anmeldung“ zum Download.
 - **Schutz vor Änderungen unterwegs.** Jede Rechnung ist digital signiert (PDF-Signatur mit Schlüssel der Instanz; der Fingerabdruck steht in der Verwaltung). Dazu ein Kontrollcode und ein QR-Code zur Prüfseite `/rechnung-pruefen`, die Konto und Betrag der echten Rechnung zeigt. Die Mail weist darauf hin.
@@ -488,29 +488,29 @@ Kleine Datenbank-Ergänzung (Migration 0063), vorhandene Daten bleiben unveränd
 - **Bezeichnung „Platz zugesagt“.** Statt „Zugesagt“ steht jetzt überall „Platz zugesagt“ (Englisch: „Place confirmed“). Gemeint ist: Die Orga hat der Person einen Platz zugesagt, nicht die Person hat zugesagt.
 - **Datenbank.** Migration 0055 (nur neue Tabellen für Rechnungen und Nummernkreis, eine neue Spalte für die Rechnungsadresse). Bestehende Daten bleiben unverändert.
 
-## 0.72.2 – Dezember 2026
+## 0.72.2 – 15. Dezember 2026
 
 - **Zimmervorschlag.** Ein Kind unter 18 kommt immer in das Zimmer seiner Aufsichtsperson aus derselben Anmeldung, auch über die übliche Belegung hinaus. Eine Familie (eine Anmeldung mit Kind, höchstens eine weitere Person) kommt zusammen in ein Familienzimmer, mit dem Hinweis „Familienzimmer: 3/2 belegt, 5 Betten im Zimmer“. Familienzimmer bleiben dafür frei, andere kommen bei Gleichstand in kleinere Zimmer. Hat jemand einen Zimmerwunsch nach einer Person auf der Warteliste, bleibt deren Bett nach Möglichkeit frei, und der Hinweis nennt sie. Bei geteilten Gruppen heißt es nicht mehr „hier allein“, sondern „hier ohne die Übrigen der Anmeldung“. Alle Gründe erscheinen auch auf Englisch.
 - **Neue Con aus Vorlage.** In der Vorschau der verschobenen Termine heißt die Essensfrage der Anmeldung jetzt „Essensfrage der Anmeldung“ und ist von gleichnamigen Abfragen auf der Pinnwand zu unterscheiden.
 - **Verwaltung.** Der Fokusrahmen im Feld „Springe zu“ wird oben nicht mehr abgeschnitten.
 
-## 0.72.1 – Dezember 2026
+## 0.72.1 – 15. Dezember 2026
 
 - **Texteditor: Unterstrichen.** Neben Fett und Kursiv gibt es jetzt auch Unterstrichen (Knopf „U“, Strg+U; gespeichert als `__Text__`). In Mails und Berichten steht der Text ohne Zeichen.
 - **Platzhalter-Box einklappbar.** In den Texten zur Con und in den Rundmails lässt sich die Platzhalter-Box ein- und ausklappen. Das Gerät merkt sich den Zustand.
 
-## 0.72.0 – Dezember 2026
+## 0.72.0 – 15. Dezember 2026
 
 - **Kleiner Texteditor für die Texte zur Con.** Infotext, Datenschutz und Zahlungsinfo lassen sich mit Knöpfen über dem Feld formatieren: fett, kursiv, Überschrift, Aufzählung, nummerierte Liste und Link (auch Strg+B, Strg+I, Strg+K). Gespeichert wird einfacher Text (`**fett**`, `*kursiv*`, `- Punkt`, `[Text](https://…)`); bestehende Texte bleiben unverändert gültig. Die Anmeldeseite zeigt die Formatierung an, Eingaben wie `<b>` bleiben Text. In Mails, in der Datenschutz-Auskunft und bei den Platzhaltern `{Zahlungsinfo}` und `{Info}` steht Klartext ohne Sternchen und Rauten, Links mit ihrer Adresse.
 - **Echte Vorschau.** „Vorschau: so sehen es Teilnehmende“ öffnet jetzt die Anmeldeseite selbst mit den Texten aus dem Entwurf (auch ungespeichert, Platzhalter eingesetzt): die Anmeldeseite, „Nach der Anmeldung“ mit Kosten und Zahlungsinfo und „In E-Mails“ mit dem Klartext. Das Formular sendet in der Vorschau nichts.
 
-## 0.71.0 – Dezember 2026
+## 0.71.0 – 15. Dezember 2026
 
 - **Darstellung.** Neben der Sprachwahl lässt sich auf der Con-Übersicht, in den Einstellungen, in der Verwaltung, bei der Anmeldung und auf der Pinnwand zwischen System, Hell und Dunkel wechseln. Der Browser merkt sich die Auswahl und übernimmt sie auch in anderen geöffneten Tabs.
 - **Bedienung.** Hinweise und Wartelistenstatus sind kontrastreicher. Auf kleinen Bildschirmen haben die Kopfzeile und die Filter mehr Platz. Ein Pfeil kennzeichnet verlinkte Cons.
 - **Barrierefreiheit.** Die Anmeldung hat eine durchgehende Überschriftenstruktur. Sprünge auf der Pinnwand und in der Verwaltung berücksichtigen die Systemeinstellung für reduzierte Bewegung.
 
-## 0.70.0 – Dezember 2026
+## 0.70.0 – 15. Dezember 2026
 
 - **Rezeptsammlung auf Englisch.** Alle 20 mitgelieferten Rezepte und die Kochanleitung folgen der gewählten Sprache. Mengen und Allergene bleiben gleich. Eigene Rezepte, angepasste Vorlagen und bereits in Mahlzeiten übernommene Texte bleiben in ihrer ursprünglichen Sprache.
 - **Zahlungen.** Auch beim Löschen einer einzelnen Anmeldung durch die Orga bleiben Zahlungsbelege samt Rückzahlungen erhalten. Eine gleichzeitig verbuchte Zahlung verhindert die Selbstlöschung. Bei erneuter Zusage nach einer Erstattung zählt nur das verbleibende Guthaben.
@@ -518,11 +518,11 @@ Kleine Datenbank-Ergänzung (Migration 0063), vorhandene Daten bleiben unveränd
 - **Zeitumstellung.** Beim Anlegen und Bearbeiten einer Con weist die App auf Beginn- und Endzeiten hin, die wegen der Zeitumstellung nicht existieren.
 - **Pinnwand und Verwaltung.** Verspätete Antworten überschreiben keine neueren Pinnwanddaten mehr. Der Hinweis auf Platzhalter im Datenschutztext und die Empfängerauswahl der Rundmail erscheinen auch auf Englisch.
 
-## 0.69.1 – Dezember 2026
+## 0.69.1 – 15. Dezember 2026
 
 - **Englische Oberfläche: Zeitangaben vom Server** („Open to everyone from Mon 14/06, 12:40“) standen noch deutsch („Mo 14.06., 12:40 Uhr“) auf der Zugangsseite der Pinnwand, der Anmeldeseite (Öffnet/Schließt, „Ändern bis“, Stornofrist) und in Hinweisen. Der Server liefert sie jetzt in der gewählten Sprache; ein Rest wird im Browser nachgezogen.
 
-## 0.69.0 – Dezember 2026
+## 0.69.0 – 15. Dezember 2026
 
 Englische Oberfläche: Die Verwaltung und alle Druckseiten werden jetzt beim Zusammenbauen übersetzt (wie schon die Pinnwand).
 
@@ -531,14 +531,14 @@ Englische Oberfläche: Die Verwaltung und alle Druckseiten werden jetzt beim Zus
 - **Küche:** Die Infozeilen bei Allergien und vegetarisch/vegan („Übernachtung · Sa, So“) kommen in der gewählten Sprache vom Server.
 - Kleinere deutsche Reste auf Englisch behoben (z. B. Ernährungs- und Mengenangaben im Kochen-Bereich, „zuletzt angemeldet“ bei den Admins).
 
-## 0.68.6 – Dezember 2026
+## 0.68.6 – 15. Dezember 2026
 
 Englische Oberfläche: Eingaben von Menschen werden nicht mehr mitübersetzt.
 
 - **Namen und Texte bleiben, wie sie eingegeben wurden.** Wer die Oberfläche auf Englisch hatte, sah Eingaben mitübersetzt, wenn sie zufällig wie ein Eintrag des Wörterbuchs lauteten (z. B. ein Spiel „Krebstiere“ als „Crustaceans“, ein Raum „Fisch“ als „Fish“). Betroffen waren auf der Pinnwand Titel und Hinweis von Essensabfragen, die Vorschau der Orga-Mitteilung, Spiel- und Raumnamen in Bedienhilfen (Sprachausgabe), die Auswahl der Plätze beim Tisch eröffnen, Spielwünsche, Flohmarkt und Nachrichten, eigene Schnellauswahl-Knöpfe sowie Spielart und Namen in „Spielpartner suchen“. In der Verwaltung: Rezepte (Titel, Kategorie, Zutaten, Schritte), Programm, Mitteilungen, Schnellauswahl, Essensabfragen, Räume und Zimmerarten samt Preisbeispielen.
 - Text der App neben solchen Eingaben wird weiter übersetzt.
 
-## 0.68.5 – Dezember 2026
+## 0.68.5 – 15. Dezember 2026
 
 Kleinere Fehlerbehebungen nach der Nachprüfung.
 
@@ -549,7 +549,7 @@ Kleinere Fehlerbehebungen nach der Nachprüfung.
 - **„Einladungslink neu schicken“:** Der „Keine Einladungen mehr“-Link aus einer älteren Mail funktioniert weiter; der alte Einladungslink selbst bleibt ungültig.
 - **Verwaltung:** Beim schnellen Antippen von „Bezahlt“ oder „Angekommen“ springt der Haken nicht mehr zurück. In der Raumskizze ist das Tiefenfeld nach „Neu vorschlagen“ wieder bedienbar.
 
-## 0.68.4 – Dezember 2026
+## 0.68.4 – 15. Dezember 2026
 
 Fehlerbehebungen nach einer weiteren Prüfung. **Bitte aktualisieren**, wenn Teilnehmende Konten mit Zwei-Faktor-Anmeldung nutzen.
 
@@ -564,13 +564,13 @@ Fehlerbehebungen nach einer weiteren Prüfung. **Bitte aktualisieren**, wenn Tei
 - **Textbausteine:** Orga ohne Admin-Rechte bekommt statt eines „Speichern“, das nur abgelehnt wurde, „Als neuen Textbaustein speichern“.
 - **Protokoll:** Ein Admin-Login, der noch den Code braucht, steht nicht mehr als „Angemeldet“ darin.
 
-## 0.68.3 – Dezember 2026
+## 0.68.3 – 14. Dezember 2026
 
 - **CSV der Essensabfrage:** Ein Hinweis oder Nickname, der mit =, +, - oder @ beginnt, lief in Excel als Formel. Jetzt kommt er als Text an (auch in den anderen Tabellen-Exporten der Oberfläche).
 - **Textbausteine und Rezeptsammlung** gelten für alle Cons. Vorhandene Einträge ändern, ausblenden oder löschen kann jetzt nur noch ein Admin; neue anlegen darf die Orga weiterhin.
 - **Demo:** Besucher können keine Benachrichtigungen mehr an die Geräte anderer schicken (die Test-Benachrichtigung ans eigene Gerät geht weiter) und sehen keine Namen der echten Admins mehr, auch nicht im Protokoll und in der Änderungshistorie.
 
-## 0.68.2 – Dezember 2026
+## 0.68.2 – 14. Dezember 2026
 
 Bitte aktualisieren, wenn bei euch „automatisch löschen“ eingeschaltet ist.
 
@@ -579,13 +579,13 @@ Bitte aktualisieren, wenn bei euch „automatisch löschen“ eingeschaltet ist.
 - **„Einladungslink neu schicken“:** Geht keine Mail raus, gelten die bisherigen Links weiter; ebenso bei Zusage- und Wartelisten-Mails.
 - **Warteliste am Spieltisch** ließ sich mit gleichzeitigen Anfragen überfüllen.
 
-## 0.68.1 – Dezember 2026
+## 0.68.1 – 14. Dezember 2026
 
 - **Orga-Link:** Über „Einstellungen speichern“ ließ sich auch ohne Admin-Rechte eine Con archivieren oder auf Entwurf setzen. Das geht jetzt nur noch Admins.
 - **Benachrichtigungen:** Push-Abos gehen nur noch an die Dienste der Browser (Google, Mozilla, Apple, Microsoft) – bisher rief der Server jede eingetragene Adresse auf. Je Person bleiben die 10 neuesten Geräte.
 - **Spieltische:** Gleichzeitig eröffnete oder geänderte Partien konnten denselben Tisch zur selben Zeit belegen (bei eingeschaltetem Feld „Tisch“).
 
-## 0.68.0 – Dezember 2026
+## 0.68.0 – 14. Dezember 2026
 
 Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 
@@ -596,50 +596,50 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **„Link neu schicken“:** Geht keine Mail raus, gilt der bisherige Link weiter.
 - **Zahlungsunterlagen bleiben erhalten:** „Anmeldedaten löschen“ (auch automatisch) und das Löschen einer Con entfernten bisher auch die Zahlungen, obwohl die Datenschutz-Vorlage deren Aufbewahrung zusagt. Jetzt bleiben Name, Betrag, Verwendungszweck und Zahlungsdatum unter ⚙️ Einstellungen › Zahlungsunterlagen (CSV herunterladen, nach Ablauf der Frist löschen). Schon früher gelöschte Daten lassen sich nicht zurückholen.
 
-## 0.67.0 – Dezember 2026
+## 0.67.0 – 14. Dezember 2026
 
 - **Zahlungsinfo:** {Verwendungszweck} setzt die Referenz der jeweiligen Anmeldung ein. Der Knopf unter „Texte“ wählt dafür direkt die Zahlungsinfo aus. Die Vorschau zeigt eine Beispielreferenz.
 - **Englische Platzhalter:** Die Auswahl folgt der Sprache der Oberfläche. Deutsche und englische Namen wie {Verwendungszweck} und {Payment-Reference} funktionieren auch gemischt. Bestehende Vorlagen bleiben gültig.
 - **Texte:** Lange Datenschutztexte blockieren die englische Ansicht nicht mehr. Bei einem Ladefehler könnt ihr die Platzhalter erneut abrufen.
 
-## 0.66.1 – Dezember 2026
+## 0.66.1 – 14. Dezember 2026
 
 - **Ort & Zeitraum:** Menü, Überschriften und Hinweise nennen den Ort zuerst, passend zur Reihenfolge der Felder.
 
-## 0.66.0 – Dezember 2026
+## 0.66.0 – 14. Dezember 2026
 
 - **Kontaktformular unter dem Impressum:** Unter ⚙️ Einstellungen › Impressum lässt sich eine Empfangsadresse eintragen. Dann steht unter dem Impressum ein Formular (Name, E-Mail, Nachricht); es verschickt über den eingerichteten E-Mail-Versand, „Antworten“ geht direkt an die Person, die geschrieben hat (Antwort-an), gespeichert wird nichts. Schutz vor Missbrauch: unsichtbares Feld gegen Bots, je Adresse höchstens 3 Nachrichten pro Stunde, höchstens 30 am Tag, und Bestätigungsmails behalten ihr Tageskontingent. Die Empfangsadresse steht nicht auf der Seite. Ohne E-Mail-Versand gibt es kein Formular – die Einstellung sagt dann, dass ein zweiter schneller Kontaktweg (z. B. Telefon) ins Impressum gehört. Die Vorabprüfung meldet ein Impressum ohne E-Mail-Adresse bzw. ohne zweiten Kontaktweg (Telefon oder Formular).
 - **Antwort-an beim Mailversand:** SMTP, Brevo, Mailjet und Mailgun setzen es sofort; beim Google-Konto erst mit dem aktualisierten Skript (docs/E-Mail-Versand.md bzw. Einstellungen › E-Mail-Versand) – vorher steht die Adresse nur im Text der Mail.
 - **Ort der Con:** Den Ort könnt ihr schon im Einrichtungsassistenten und bei „Neue Con“ eintragen. Bei einer Vorlage oder früheren Con ist der Ort vorausgefüllt und lässt sich ändern oder leeren. Unter Con › Ort & Zeitraum könnt ihr ihn später bearbeiten. **{Con-Ort}** setzt ihn in Anmeldetexte, Rundmails und Einladungen ein. Die Datenschutz-Vorlage nutzt {Con-Ort} statt „[Ort]“; „Platzhalter einsetzen“ stellt ältere Texte um.
 
-## 0.65.0 – Dezember 2026
+## 0.65.0 – 14. Dezember 2026
 
 - **Datenschutz-Vorlage füllt sich aus den Einstellungen:** 13 Stellen, die bisher in [eckigen Klammern] von Hand auszufüllen waren, sind jetzt Platzhalter: Geschlecht (mit oder ohne „divers“) und Rauchen, so wie bei Übernachtung abgefragt; eure Tarife; Mitkochen und Bestellen nur bei Selbstversorger-Cons; welcher Name auf der Pinnwand abgefragt wird und wie man erscheint („nur Nicknamen“); die Zahl der Einladungs-Erinnerungen; der Mail-Anbieter (Google-Konto, Brevo, Mailjet, Mailgun EU/USA); das automatische Löschen archivierter Cons; wie lange das Protokoll bleibt; und „Stand: Monat Jahr“ (wird beim Speichern eines geänderten Datenschutztexts gesetzt). Stellt ihr später etwas um, stimmt der Text sofort wieder. Trifft eine Stelle nicht zu, fällt sie weg – ganze Aufzählungspunkte eingeschlossen. Bei eigenem SMTP-Server kennt die App den Anbieter nicht; die Vorabprüfung erinnert dann daran, ihn selbst einzutragen.
 - **Ältere Datenschutztexte umstellen:** Unter Texte › Datenschutz heißt der Knopf jetzt „Platzhalter einsetzen“ und ersetzt neben den Fristen auch diese Stellen – aber nur, wo noch der unveränderte Vorlagentext steht (deutsch und englisch).
 - **Nur ein Vorschlag:** Vorlage, Hinweis unter „Datenschutz-Vorlage einfügen“ und die Meldung nach dem Einfügen sagen jetzt deutlich, dass die Vorlage keine Rechtsberatung ist und ihr den Text selbst prüft.
 - **Sprache für alle:** Die Auswahl unter ⚙️ Einstellungen › Sprache zeigt dieselben Flaggen wie der Umschaltknopf oben – für Englisch die geteilte USA/Großbritannien-Flagge statt nur der britischen (und ohne Emoji-Flaggen, die z. B. unter Windows fehlen).
 
-## 0.64.1 – Dezember 2026
+## 0.64.1 – 14. Dezember 2026
 
 - **Einladungen › Stand:** Die Zahlen („2 verschickt“, „1 angemeldet“, „fehlgeschlagen“ …) sind jetzt Filterknöpfe – antippen zeigt darunter nur diese Einladungen, nochmal antippen oder „Alle zeigen“ wieder alle.
 - **Von Hand einladen:** Stehen {Vorname}, {Nachname} oder {Name} im Einladungstext, warnt das Feld schon beim Tippen, bei welchen Adressen der Name fehlt, und „Per Mail einladen“ verschickt dann nichts. Bisher kam die Ablehnung erst nach der Prüfseite – und deren Vorschau setzte ohne Namen „Anna“ ein. Die Vorschau zeigt jetzt den Namen aus der ersten Zeile mit Namen, auch für {Name}.
 
-## 0.64.0 – Dezember 2026
+## 0.64.0 – 14. Dezember 2026
 
 - **Ungenutzte Teilnehmer-Konten automatisch löschen:** Unter ⚙️ Einstellungen › Teilnehmer-Konten lässt sich „Konten ohne Nutzung automatisch löschen“ auf 1, 2, 3 oder 5 Jahre stellen (Voreinstellung: aus). Mit Mailversand kommt einen Monat vorher eine Vorwarnung; wer sich bis dahin anmeldet oder die Pinnwand öffnet, behält das Konto. Konten mit Anmeldung zu einer kommenden Con werden nie gelöscht; Anmeldungen und Pinnwand-Einträge bleiben.
 - **„Zuletzt aktiv“ statt nur „zuletzt angemeldet“:** Wer angemeldet bleibt, loggt sich nie neu ein – jetzt zählt auch jeder Tag, an dem jemand mit dem Konto die Pinnwand nutzt, und jede neue Anmeldung zu einer Con. Die Kontenliste zeigt beides. Bestehende Konten, die noch irgendwo angemeldet sind, gelten nach dem Update als gerade aktiv (es wird also niemand sofort gelöscht).
 - **Datenschutz-Vorlage:** neuer Platzhalter {Löschung Konten} – ein Satz, wie lange das Pinnwand-Konto bleibt, mit oder ohne Frist. Ältere Datenschutztexte bietet „Fristen einsetzen“ zum Umstellen an. Auch die Zugangs-Mail nennt die Frist.
 - **Private Veranstaltungen:** Datenschutzhinweis (je Con unter Anmeldung einrichten › Texte) und Impressum (⚙️ Einstellungen › Impressum) lassen sich abschalten – dann fragt die Anmeldung keine Bestätigung ab, es gibt keinen Impressum-Link und die Vorabprüfung erinnert nicht mehr daran. Nur für Treffen im privaten Kreis gedacht.
 
-## 0.63.0 – Dezember 2026
+## 0.63.0 – 14. Dezember 2026
 
 - **Impressum:** Neu unter ⚙️ Einstellungen › Impressum – ein Text für alle Cons der Instanz, mit „Impressum-Vorlage einfügen“ (deutsch bzw. englisch, Vorlage in docs/Impressum-Vorlage.md) und Zähler für offene [Stellen]. Gezeigt auf der Seite /impressum (E-Mail-Adressen und Links anklickbar); sobald es einen Text gibt, steht der Link „Impressum“ unten auf Startseite, Pinnwand (auch in „Infos“) und Anmeldeseite. Die Vorabprüfung jeder Con erinnert, solange es fehlt oder noch [Stellen] offen sind. Die Demo zeigt ein erkennbar erfundenes Beispiel-Impressum.
 
-## 0.62.0 – Dezember 2026
+## 0.62.0 – 14. Dezember 2026
 
 - **Kalender-Abo spart Platz:** Holt der Kalender einer Person ihr Abo ab, merkt sich die Con das. Solange das regelmäßig passiert (zuletzt vor höchstens 8 Tagen), entfallen auf der Pinnwand „In den Kalender“ an eigenen Partien, unter „Als Nächstes“ und der Hinweis „Kalender aktualisieren“ – das Abo hält die Termine selbst aktuell. In „Mein Plan“ steht, wann der Kalender zuletzt abgeholt hat („✓ … vor 2 Stunden abgeholt“, oder „noch nicht abgeholt“ bzw. nach über einer Woche „Ist es dort noch eingerichtet?“). Die Datenauskunft nennt den letzten Abruf mit. Neue Datenbank-Spalte (Migration 0052).
 
-## 0.61.0 – Dezember 2026
+## 0.61.0 – 14. Dezember 2026
 
 - **Zeitformat für alle:** Unter ⚙️ Einstellungen › Sprache stellt der Admin 24 Stunden (Standard) oder 12 Stunden mit AM/PM ein. Das gilt auf allen Seiten, in Druckansichten und in Mails, in beiden Sprachen („Dienstag, 9:00 PM“). Eingabefelder, Platzhalter und Beispiele zu Eingaben bleiben bei 24 Stunden; Texte der Orga bleiben, wie sie geschrieben sind.
 - **Essen zu einer Uhrzeit oder in einem Zeitraum:** Im Essensplan wählt die Orga „Essen gibt es zu einer Uhrzeit“ (z. B. 12:30) oder „in einem Zeitraum“ (z. B. 12:00–13:30). „Mein Plan“ und das Kalender-Abo zeigen dann nur die Uhrzeit bzw. von–bis – vorher stand dort immer eine erfundene Stunde. Bestehende Cons mit eingetragenen Zeiträumen bleiben beim Zeitraum.
@@ -655,31 +655,31 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Englisch:** Raumname in der Erinnerung „⏰ In 10 Min.“, im Mitspielen-Dialog und beim Kalender wird nicht mehr übersetzt; Schalter zeigen „On:“/„Off:“ statt „To:“ (dafür heißt es auf Deutsch jetzt „Eingeschaltet:“/„Ausgeschaltet:“).
 - **Handy:** Die Filterknöpfe der Pinnwand stehen immer zu zweit nebeneinander – „Runde suchen“ bricht nicht mehr dreizeilig um, wenn „Meine“ fehlt.
 
-## 0.60.2 – Dezember 2026
+## 0.60.2 – 14. Dezember 2026
 
 - **Direkt zur Aufgabe:** „Namensschilder“ springt in „Export & Druck“ direkt zum Abschnitt. „Zimmerverteilung“ findet den Zimmerplan, „Zahlungseingang“ zeigt Anmeldungen mit noch offenen Beträgen. Die Suche selbst verbucht keine Zahlungen.
 
-## 0.60.1 – Dezember 2026
+## 0.60.1 – 14. Dezember 2026
 
 - **Einrichtungsassistent am Handy:** Bei 320 und 375 Pixel Breite passen Auswahllisten und „Weiter“ wieder vollständig in die Karte (vorher ragte „Weiter“ aus dem Bild).
 - **Verwaltung passt sich den Modulen an:** Die Gruppen im Menü nennen nur, was die Con nutzt (z. B. „Plätze, Verpflegung, Texte“ statt „Zimmer, Preise“; „Tische“ statt „Räume“), ebenso Rundmail und Spieltische. Die Hinweise oben im Bereich warnen nicht mehr vor fehlenden Zimmerarten oder Preisen, wenn „Übernachtung & Zimmer“ bzw. „Preise & Zahlung“ aus ist.
 - **Springe zu … findet Aufgaben:** „Check-in“ → Ankunft, „Namensschilder“ → Export & Druck, „Allergien“ → Küche. Genaue Treffer stehen oben („Küche“ vor „Essensabfragen“). Sucht man etwas aus einem ausgeschalteten Modul (z. B. „Preise“), steht da „Preise & Zahlung ist ausgeschaltet“ – für Admins mit Link zu den Modulen, für Orga-Links mit dem Hinweis, dass ein Admin es einschalten kann.
 - **Anmeldeformular:** Ist nach dem Wiederherstellen eines Entwurfs noch kein Tarif gewählt, steht im Kostenblock „Grundpreis – Tarif noch wählen“ statt „Gesamt“.
 
-## 0.60.0 – Dezember 2026
+## 0.60.0 – 14. Dezember 2026
 
 - **Neues Modul „Preise & Zahlung“** (Verwaltung › Con › Module): Preise, Tarife, Zahlungsinfo mit Verwendungszweck, „bezahlt“, Stornoregel und Zahlungserinnerung gehören jetzt zu einem Modul. **Aus = kostenlose Con:** Anmeldeformular und „Meine Anmeldung“ ohne Kosten und Tarif, Mails ohne Betrag und Bankdaten, Verwaltung ohne Preise, Zahlungsinfo, Storno-Frist, „Bezahlt“ und „Noch nicht bezahlt“. Der **Pinnwand-Zugang** (Teilnehmer-Konten) kommt dann **schon mit der Zusage** – auch für Anmeldungen, die noch einen Betrag aus der Zeit mit Preisen haben. Die gespeicherten Preise bleiben für ein späteres Wiedereinschalten erhalten.
 - **Neues Modul „Räume & Tische“:** Raum- und Tischliste, Raumübersicht auf der Pinnwand, Tischaufsteller und Raumpläne. Aus: Beim Tisch eröffnen gibt es weder Raum noch Tisch – genug für einen Spieleabend in einem Raum. Räume und Tische bleiben gespeichert.
 - **Verwaltung: Wichtiges zuerst.** Selten gebrauchte Schalter (z. B. „divers“, Rauchen, Wunsch-Zimmerpartner, „Unter 18“, Schwierigkeit, „Ich erkläre die Regeln“, Raumpläne, Dauerspiele für alle, eigene Felder 2 und 3) erscheinen nur, wenn sie verstellt sind. Oben im Bereich steht, wie viele ausgeblendet sind – „Alle Einstellungen zeigen“ holt sie hervor (gemerkt auf diesem Gerät).
 - **Neue Con:** Der Assistent fragt bei Anmeldung „Kostenpflichtig: Preise, Tarife und Zahlung“ und bei der Pinnwand „Räume und Tischnummern“ mit ab; „Nur Anmeldung“ unter „Schnell wählen“ schließt Preise & Zahlung ein.
 
-## 0.59.0 – Dezember 2026
+## 0.59.0 – 13. Dezember 2026
 
 - **Einrichtungsassistent:** Die Ersteinrichtung fragt nur noch Einrichtungscode, Namen und Admin-Zugang. Danach führt ein Assistent in fünf Schritten durch **Sprache und Farben**, **Zwei-Faktor-Anmeldung**, **E-Mail-Versand** (mit Absprung in den E-Mail-Assistenten und zurück), **Updates** (GitHub-Projekt oder „Brauche ich nicht“) und **die erste Con**. Jeder Schritt lässt sich überspringen, bei jedem steht, dass es später unter ⚙️ Einstellungen geht; „Einrichtung beenden“ führt direkt zur Startseite.
 - **Startseite:** Solange etwas offen ist, steht oben „Einrichtung fortsetzen – noch offen: …“ (ausblendbar). Der Assistent ist jederzeit unter ⚙️ Einstellungen › „🧭 Einrichtungsassistent“ erreichbar.
 - **Neue Con als Assistent:** erst „Leer beginnen“ oder „Aus einer Vorlage oder früheren Con“, dann die Eckdaten, zuletzt **„Was nutzt eure Con?“** – drei Fragen (Spieltisch-Pinnwand, Anmeldung, Essen) mit Extras wie Flohmarkt, Zimmer oder Selbstversorger; „Genauer einstellen“ zeigt alle 19 Module. Darunter steht live, was damit an ist. Mit Vorlage kommen deren Module mit („Anpassen“ ändert sie), die Terminvorschau steht dabei. Nach dem Anlegen geht es direkt in die Verwaltung der neuen Con.
 
-## 0.58.2 – Dezember 2026
+## 0.58.2 – 13. Dezember 2026
 
 - **Anmeldeformular, Entwurf:** Nach dem Wiederherstellen eines Entwurfs sind Tarif und Ernährung nicht mehr still vorbelegt (vorher: Normalpreis und „Alles“ – so konnte aus einem Mitgliedstarif unbemerkt der teurere Normalpreis werden). Beide müssen neu gewählt werden und stehen bis dahin in der Liste der fehlenden Angaben; der Hinweis oben sagt das. Mit oder ohne Verpflegung merkt sich der Entwurf jetzt mit.
 - **Anmeldeformular:** Die Liste „Es fehlen noch …“ erscheint auch, wenn nur eine Angabe fehlt, und steht am Handy nicht mehr unter der Kopfzeile.
@@ -687,12 +687,12 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Raumpläne:** Der Schalter unter Pinnwand › Spielräume & Tische lässt sich erst einschalten, wenn das Feld „Tisch“ an ist und es Räume und Tische gibt; sonst steht dabei, was noch fehlt.
 - **Verwaltung › Springe zu …:** versteht auch „ae“, „oe“, „ue“ (z. B. „raeume“, „aenderung“).
 
-## 0.58.1 – Dezember 2026
+## 0.58.1 – 13. Dezember 2026
 
 - **Handy (iPhone):** In der Verwaltung überdecken die Knöpfe „Alle Cons“ und „Zur Pinnwand“ den Con-Namen nicht mehr – auf schmalen Bildschirmen stehen sie unter dem Namen. Datums- und Uhrzeitfelder ragen nicht mehr über den Rand der Karte, der Inhalt steht links.
 - **Überblick › Zu erledigen:** „Pinnwand nur für Angemeldete, aber niemand kommt hinein“ erscheint nur noch, wenn das wirklich stimmt – also ohne Anmeldungen und ohne von der Orga angelegte Personen –, als Empfehlung statt als kritischer Punkt, und verlinkt zur Anmeldung.
 
-## 0.58.0 – Dezember 2026
+## 0.58.0 – 13. Dezember 2026
 
 - **Schlanker, wenn wenig gebraucht wird:** Drei neue Module unter Verwaltung › Con › Module – **Programm** (Programmpunkte auf der Pinnwand und in der Verwaltung), **Mein Plan & Kalender** (Knopf „Mein Plan“ und Kalender-Abo) und **Schnellauswahl** (Knöpfe beim Tisch eröffnen). Neue Vorlage **„Schlank: nur Spieltische“**: nur Pinnwand, Tisch-Chat und Protokoll. Wer nichts umstellt, sieht alles wie bisher.
 - **Anmeldung abgelaufen – nichts geht verloren:** Läuft beim Speichern die Admin-Anmeldung ab, erscheint ein Fenster über der Seite (mit Zwei-Faktor-Code, falls eingerichtet). Nach dem Anmelden wird gleich gespeichert, die Eingaben bleiben stehen. Bei Orga-Links gibt es einen Hinweis mit „Nochmal versuchen“.
@@ -703,39 +703,39 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Anmeldeformular merkt sich den Entwurf:** Wer die Seite halb ausgefüllt schließt, findet beim nächsten Öffnen auf demselben Gerät E-Mail, Namen, Nickname, Tage und Zimmerwahl wieder. Ernährung, Allergien, Geschlecht, Rauchen, Zimmerwunsch, Essensantworten und Kommentar werden nie gespeichert – wichtig auf geteilten Geräten. Der Entwurf verschwindet beim Absenden, nach dem letzten Con-Tag und per Knopf „Entwurf löschen“.
 - **Demo:** Die Demo-Leiste lässt sich einklappen („🧪 Demo“ bleibt stehen); das Gerät merkt sich die Wahl.
 
-## 0.57.0 – Dezember 2026
+## 0.57.0 – 13. Dezember 2026
 
 - **Raumskizze zeichnen** (Verwaltung › Pinnwand › Spielräume & Tische › Raum antippen, Schalter „Raumpläne“ an): Statt ein Bild hochzuladen, zeichnet man den Raum direkt in der Verwaltung. Raumform Rechteck, Quadrat, rund, oval, L-Form (mit frei wählbarer Ecke und Aussparung), Trapez (Einzug oben links und rechts) oder Dreieck (Lage der Spitze wählbar); Trapez und Dreieck lassen sich auf den Kopf stellen. Maße in Metern. Tische des Raums einzeichnen, Plätze wählen – die Stühle erscheinen von selbst, eckig oder rund. Dazu Rechtecke mit eigener Beschriftung (auch senkrecht, von unten nach oben – z. B. ein Spieleregal), Türen mit Aufschlag, Fenster und freie Texte. Teile per Antippen und Ziehen verschieben, mit den Pfeiltasten fein (mit Umschalt in größeren Schritten), „Drehen“ und „Entfernen“. „Skizze zeichnen“ schlägt beim ersten Öffnen eine fertige Skizze aus den Tischen des Raums vor (Tische mit „bis 8 Personen“ werden größer); „Neu vorschlagen“ fängt noch einmal an. Beim Speichern wird daraus das Bild des Raumplans, und die Tische stehen auf der Pinnwand gleich an ihrer Stelle. Die Skizze bleibt bearbeitbar; ein hochgeladenes Bild ersetzt sie (nach Rückfrage auch umgekehrt). Beim Kopieren einer Con kommt die Skizze mit (Migration 0051).
 - **Programmpunkte zwischen den Tischen:** In der Tischübersicht der Pinnwand stehen die Programmpunkte des Tages als kleine Banner zur passenden Uhrzeit (z. B. „20:00 Kneipenquiz · Wintergarten“). Antippen öffnet Zeit, Ort und Beschreibung.
 - **Demo zum Durchprobieren:** Der Demo-Saal ist jetzt eine Raumskizze mit senkrecht beschriftetem Spieleregal, Theke, Tür und Fenstern – im Editor sofort bearbeitbar (Speichern ist in der Demo gesperrt). Wer die Demo als Admin öffnet, spielt als „Demo-Admin“ gleich mit: drei eigene Tische (einer mit Tisch-Chat), Plätze an fremden Tischen, ein Wartelistenplatz, eine Suche „So 13–18 Uhr, Worker Placement, mittel, mit Regelerklärung“ mit passenden Tischen, Merkliste, Spielenachrichten (neue Partien und frei gewordene Plätze, Erinnerung 30 Minuten vorher), eine Einladung und eine Direktnachricht. Bereits angereiste Personen sind als angekommen eingecheckt.
 - **Einrichtung:** Der Einrichtungscode wird schon im ersten Schritt geprüft – ein Tippfehler fällt sofort auf, nicht erst am Ende.
 
-## 0.56.2 – Dezember 2026
+## 0.56.2 – 13. Dezember 2026
 
 - **Raumübersicht:** Mehrere Raumpläne stehen vollständig untereinander. Eng benachbarte Tischmarkierungen werden bei Bedarf mit einer Linie zum Tisch versetzt. Im Foto des Demo-Kaminzimmers sind alle sechs Tische markiert (3, 4, 7, 8, 9 und 10).
 - **Änderungshistorie:** Beim Speichern ergänzte Standardwerte zählen nicht mehr als Änderungen. Wer nur den Untertitel ändert, sieht im neuen Eintrag auch nur den Untertitel.
 
-## 0.56.1 – Dezember 2026
+## 0.56.1 – 13. Dezember 2026
 
 - **Kein stilles Überschreiben mehr:** Speichert jemand die Con-Einstellungen (Zeitraum, Name und Aussehen, Felder beim Tisch eröffnen) aus einer Seite, die einen älteren Stand zeigt – weil inzwischen jemand anderes oder ein anderes Gerät etwas geändert hat oder die Demo zurückgesetzt wurde –, speichert die App nicht mehr still darüber, sondern meldet „inzwischen geändert“ und bietet an, die Seite neu zu laden.
 - **Änderungshistorie auf Englisch:** Aktion, betroffene Teile, Orga-Link und Details erscheinen in der gewählten Sprache; Namen und Texte in Anführungszeichen bleiben, wie sie sind. Felder beim Tisch eröffnen heißen im Protokoll jetzt wie in der Verwaltung (z. B. „Feld „Schwierigkeit“: aus → an“) statt mit internen Namen.
 - **Raumübersicht – Plan-Ansicht:** Räume ohne Plan stehen dort nicht mehr als Kacheln zwischen den Plänen, sondern als kurzer Hinweis mit „Als Kacheln zeigen“.
 - **Demo:** Das Kaminzimmer hat jetzt ein Foto als Raumplan (Tische 3, 4, 7 und 8 sitzen auf den Tischen im Bild) – so sieht man, wie mehrere Räume mit Plan aussehen und dass ein Plan auch ein Foto sein darf. Im Postausgang liegt gleich nach dem Zurücksetzen eine Beispiel-Mail (Zusage an eine Demo-Anmeldung).
 
-## 0.56.0 – Dezember 2026
+## 0.56.0 – 13. Dezember 2026
 
 - **Raumpläne (für Fortgeschrittene):** Unter Verwaltung › Pinnwand › Spielräume & Tische gibt es den Schalter „Raumpläne“. Dann lässt sich je Raum ein Bild hochladen (Foto, Skizze oder Grundriss) und jeder Tisch des Raums darauf platzieren – Tisch antippen und auf den Plan tippen, danach ziehen oder mit den Pfeiltasten verschieben. Die Raumübersicht der Pinnwand zeigt dann den Plan mit farbigen Punkten (frei, Plätze frei, voll) und den Zeitregler wie bisher; „Plan / Kacheln“ schaltet um, nicht platzierte Tische stehen darunter. Der Browser verkleinert das Bild vor dem Hochladen (höchstens 1600 Pixel, dabei fallen Ortsangaben aus Fotos weg). Plätze bleiben beim Umbenennen und Umsortieren der Tische; wechselt ein Tisch den Raum, muss er neu platziert werden. Beim Kopieren einer früheren Con kommen Pläne und Plätze mit (gespeicherte Vorlagen enthalten nur die Plätze). Die Demo zeigt einen Plan für den Saal; Hochladen ist dort gesperrt.
 - **Demo nach Updates sofort aktuell:** Bringt ein Update neue Demo-Daten mit, setzt sich die Demo beim nächsten Zeitplan-Lauf (spätestens nach 20 Minuten) von selbst neu auf – vorher erst in der nächsten Nacht. So erscheinen z. B. die Kennzahlen aus 0.55 gleich.
 - **Lasttest** (`tools/lasttest.mjs`, nur lokal) an die heutige Schnittstelle angepasst und strenger: grün nur ohne Serverfehler, mit allen Live-Verbindungen, ohne Überbuchung und mit vollständigem Nachrücken. Ergebnis für 0.56: 200 Geräte, 180 gleichzeitige Anmeldungen auf 20 Tische in unter einer Sekunde, kein Fehler.
 
-## 0.55.0 – Dezember 2026
+## 0.55.0 – 13. Dezember 2026
 
 - **Änderungshistorie mit „Wiederherstellen“** (Verwaltung › Con › Änderungshistorie): Admins und Orga-Links sehen, welche Einstellungen wer wann geändert hat – Zeitraum, Name und Aussehen, Module, Anmelde-Einstellungen, Essensplan, Räume und Tische, Schnellauswahl. Ein Klick auf „Wiederherstellen“ setzt genau das zurück, was bei diesem Eintrag geändert wurde. Wurde es seitdem wieder geändert, fragt die App erst nach und nennt den jetzigen Wert. Module und die Fragen, über die ein Admin entscheidet (Geschlecht, divers, Rauchen, Wunsch-Zimmerpartner), stellt nur ein Admin wieder her. Das Wiederherstellen steht selbst in der Historie und lässt sich genauso zurücknehmen. Umbenannte Räume und Tische werden zurückbenannt; Partien und Tisch-QR-Codes ziehen mit. Nicht rückgängig zu machen sind verschickte Mails und Push-Nachrichten, gelöschte Daten, Zahlungen sowie Änderungen an Anmeldungen und Personen (für die werden keine alten Werte gespeichert). Gehört zum Modul „Protokoll“; das volle Protokoll sehen weiter nur Admins. In der Demo zeigen drei Beispiel-Einträge, wie es geht.
 - **Vergleich über Cons** (Startseite › Einstellungen › Kennzahlen, ab zwei gesicherten Cons): die letzten sechs Cons nebeneinander – Teilnehmende, Übernachtung, Tagesgäste, Anmeldungen, Zimmerbelegung, Tische, volle Tische, Plätze, verschiedene Spielende, Wartelisten, Raumnutzung – mit Veränderung zur vorherigen Con und Balken der Teilnehmenden. Noch laufende Cons sind als „läuft noch“ markiert. „Als CSV (Excel)“ lädt alles für die Planung herunter.
 - **Demo mit allem Neuen:** Die Demo zeigt jetzt Kennzahlen der laufenden Demo-Con (Verwaltung › Daten nach der Con) und zweier früherer Cons, eine Essensfrage bei der Anmeldung mit Antworten, eine Pizza-Abfrage auf der Pinnwand, Essens- und Speiseplan, Schwierigkeit und „Ich erkläre die Regeln“ an den Tischen, fünf Suchende (eine Person mit zwei Zeiten, mit eigener Spielart) samt Einladung, Tisch-Chats, Direkt- und Flohmarkt-Nachrichten. Ein eigener Test (test/demo-daten.test.ts) prüft das nächtliche Zurücksetzen.
 - **Runde suchen – eigene Spielart:** Neben den festen Spielarten gibt es ein freies Feld „Eigene Spielart oder Wunsch“ (bis 60 Zeichen), das in der Liste „Suchen eine Runde“ mit angezeigt wird (Migration 0048).
 
-## 0.54.1 – Dezember 2026
+## 0.54.1 – 13. Dezember 2026
 
 - **Runde suchen – mehrere Zeiten:** Man kann jetzt bis zu 6 Suchen gleichzeitig haben (z. B. Samstag Nachmittag und Samstag Abend), jede mit eigenen passenden Tischen, einzeln „Ändern“ und „Beenden“, dazu „Weitere Zeit suchen“. Zeiten derselben Person dürfen sich nicht überschneiden. Mitspielen beendet nur die Suche, in deren Zeit die Partie beginnt (Migration 0047).
 - **Flohmarkt – „Nur eigene“:** Neben „Nur verfügbare“ zeigt ein zweiter Filter nur die eigenen Angebote (erscheint, sobald man etwas anbietet); oben steht dazu „… · 2 von dir“.
@@ -743,7 +743,7 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Behoben – Essen auf der Pinnwand:** „Essen: meine Auswahl“ ließ in 0.54.0 die Abfrage verschwinden und blendete alle Tische aus, bis man die Seite neu lud. Seit 0.54.0 durfte die Orga außerdem fremde Spiele und Wunschspiele nicht mehr bearbeiten oder entfernen, und nach dem Ende der Con blieben manche Knöpfe stehen. Eine neue Prüfung (`check:js`) stellt sicher, dass Module nur auf Werte zugreifen, die die Pinnwand ihnen gibt.
 - **Behoben – Mein Plan:** Wer bei der Anmeldung eine Essensfrage beantwortet hatte (z. B. Mittag am Abreisetag), sah im Plan nur diese Mahlzeit – die Mahlzeiten aus „Übernachtung mit Essen“ fehlten. Jetzt ergänzt die Frage den Plan: Ja nimmt die Mahlzeit dazu, Nein nimmt sie heraus.
 
-## 0.54.0 – Dezember 2026
+## 0.54.0 – 13. Dezember 2026
 
 - **Raumübersicht** (Pinnwand › „Räume“, nur mit Tischliste): je Raum die Tische als Kacheln – grün frei, gelb Partie mit freien Plätzen, grau voll. Tag wählen und mit −30/+30 durch die Uhrzeit blättern; „Jetzt“ springt auf die aktuelle Zeit. Tische ohne festen Raum stehen gesammelt darunter, ohne Feld „Raum“ alle zusammen.
 - **Tischansicht:** Antippen einer Kachel – oder der Link `/c/<con>?tisch=…` – zeigt, was an diesem Tisch läuft und als Nächstes kommt, mit „Ansehen“ und „Tisch hier eröffnen“ (Tag, Uhrzeit, Raum und Tisch sind schon gewählt). Die Tisch-Links bleiben beim Umsortieren und Umbenennen gültig.
@@ -753,7 +753,7 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Behoben:** Beim allerersten Besuch auf einem Gerät zeigte die Statistik bis zum Neuladen „Do–So“ statt der Con-Tage.
 - **Aushang** (Pinnwand nur für Angemeldete): Der Kasten „Einmal anmelden – angemeldet bleiben“ und „Keine Zugangs-Mail?“ fallen weg – der Aushang hängt auf der Con, die Anmeldung ist dann längst vorbei. So bleibt mehr Platz.
 
-## 0.53.0 – Dezember 2026
+## 0.53.0 – 13. Dezember 2026
 
 - **Favoriten (Stern):** Neben jedem Spielnamen auf der Tischkarte steht ☆. Der Stern ist dasselbe wie „Will ich spielen“ – bringt niemand das Spiel mit, trägt er es als Wunschspiel ein (Modul „Wunschspiele“). Es gilt dieselbe Hürde wie bei „Will ich spielen“ (angemeldet und bezahlt).
 - **Benachrichtigungen nach Wahl** unter „Anmelden & Benachrichtigungen“ (bei eingeschaltetem Push), Standard aus:
@@ -767,7 +767,7 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Datenschutz-Vorlage** (deutsch und englisch) nennt Favoriten, Benachrichtigungs-Wahl und die Daten auf dem Gerät; die Datenauskunft nennt Benachrichtigungs-Wahl und Kalender-Abo.
 - **Datenbank:** neue Tabelle für Benachrichtigungen (Migration 0044).
 
-## 0.52.0 – Dezember 2026
+## 0.52.0 – 12. Dezember 2026
 
 - **Programm:** Unter Pinnwand › **Programm** trägt die Orga Programmpunkte ein – Titel, Tag, von–bis (auch über Mitternacht), Raum und Hinweis. Sie stehen auf der Pinnwand in „Infos“, in „Mein Plan“ und im Kalender-Abo. Neue Cons aus einer Vorlage übernehmen sie mit verschobenen Tagen.
 - **Mein Plan** (Knopf neben „Meine“): eine Zeitleiste je Tag mit allem, was ansteht.
@@ -785,7 +785,7 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Datenbank:** neue Tabellen für Programm und Kalender-Abos (Migration 0043).
 - **Demo:** vier Programmpunkte.
 
-## 0.51.0 – Dezember 2026
+## 0.51.0 – 12. Dezember 2026
 
 - **Kennzahlen sichern:** Bevor „Anmeldedaten löschen“ oder „Pinnwand-Daten löschen“ läuft (von Hand oder per Zeitplan) und bevor eine Con gelöscht wird, sichert die App Zahlen für die Nachbetrachtung – auch per Knopf unter „Daten nach der Con“ (erst nach dem Ende).
   - Anmeldung: Teilnehmende gesamt und je Tag, Übernachtung und Tagesgäste, Zimmerauslastung, Anmeldungen je Woche vor Beginn.
@@ -797,7 +797,7 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Datenbank:** neue Tabelle für die Kennzahlen (Migration 0042).
 - **Demo:** Kennzahlen einer früheren Con.
 
-## 0.50.0 – Dezember 2026
+## 0.50.0 – 12. Dezember 2026
 
 - **Überblick (Orga-Cockpit):** oben in der Verwaltung, Kacheln mit Zahl – antippen führt zum Bereich, Anmeldungen gleich gefiltert.
   - Anmeldungen: zu entscheiden, zugesagt, Warteliste · noch nicht bezahlt mit Summe · ohne Zimmer und freie Betten · aktive Essensabfragen.
@@ -813,11 +813,11 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Handy:** In der Verwaltung bricht die Kopfzeile um, damit der Con-Name neben den Knöpfen Platz hat.
 - **Demo:** eine gesicherte Vorlage aus der Demo-Con (der nächtliche Reset räumt Vorlagen von Besuchern weg) und Ansprechpersonen für den Aushang.
 
-## 0.49.1 – Dezember 2026
+## 0.49.1 – 12. Dezember 2026
 
 - **Englische Datenschutz-Vorlage:** [docs/Privacy-Template.md](docs/Privacy-Template.md) ist eine Übersetzung der [deutschen Vorlage](docs/Datenschutz-Vorlage.md) mit denselben Platzhaltern (auch den Löschfristen). Bei Abweichungen gilt die deutsche Fassung; dafür gibt es am Ende einen optionalen Satz in [eckigen Klammern]. **„Datenschutz-Vorlage einfügen“** nimmt die Fassung in der Sprache der Oberfläche, ebenso der Link „Vorlage mit Erklärungen“.
 
-## 0.49.0 – Dezember 2026
+## 0.49.0 – 12. Dezember 2026
 
 - **Vorabprüfung:** Vor „Veröffentlichen“ (Startseite) und beim Speichern mit „Anmeldung ist offen“ zeigt ein Dialog, was noch fehlt oder nicht zusammenpasst – jeweils mit Link zur Einstellung. **Kritische** Punkte (z. B. kein E-Mail-Versand, kein Datenschutztext oder noch [offene Stellen] darin, keine Kontaktadresse, Preise ohne Zahlungstext, leere Platzhalter, Pinnwand nur für Angemeldete bei geschlossener Anmeldung) muss man ankreuzen; Abbrechen speichert nichts. **Empfehlungen:** Anmeldeschluss fehlt oder liegt nach Con-Beginn, „Ändern bis“ nach dem Anmeldeschluss, Zimmerart ohne Zimmer, Essensplan mit Tagen außerhalb der Con, automatisches Löschen aus. Ist die Anmeldung noch zu, sind die Punkte zur Anmeldung nur Empfehlungen. Jederzeit: Anmeldung einrichten › Anmeldung › **„Vorab prüfen“**.
 - **Löschfristen im Datenschutztext:** neue Platzhalter **{Löschung sensible Daten}**, **{Löschung Nachrichten}**, **{Löschung Anmeldedaten}** und **{Löschung Pinnwand}** – die App setzt den Termin aus dem automatischen Löschen ein, z. B. „3 Tage nach der Con (am 1. Dezember 2027)“. Die [Datenschutz-Vorlage](docs/Datenschutz-Vorlage.md) nutzt sie. Ältere Texte aus der Vorlage: Unter Texte erscheint **„Fristen automatisch einsetzen?“** mit einem Knopf (nur für Schritte mit Automatik). Ist ein Schritt nicht automatisch, bleibt der Platzhalter leer und Verwaltung und Vorabprüfung weisen darauf hin.
@@ -828,7 +828,7 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Englisch:** Platzhalter in Textfeldern, DU/GASTGEBER-Schilder, doppelter Punkt nach abgekürzten Namen am Satzende und weitere Kleinigkeiten.
 - **Demo:** Essenszeiten, ein Fahrplan fürs automatische Löschen und ein kurzer Datenschutztext mit den neuen Platzhaltern.
 
-## 0.48.0 – Dezember 2026
+## 0.48.0 – 12. Dezember 2026
 
 - **Englische Oberfläche (English interface):** Alle Seiten gibt es auf Deutsch und Englisch – Startseite, Einstellungen, Verwaltung, Anmeldung, Pinnwand, Druckfenster (Teilnehmerliste, Namensschilder, Küche, Einkaufsliste, Aushang), Fehlermeldungen und Push-Nachrichten.
   - **Sprache für alle:** Startseite › ⚙️ Einstellungen › **„Sprache · Language“** (nur Admins). Teilnehmende bekommen diese Sprache voreingestellt.
@@ -842,14 +842,14 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Tisch eröffnen:** Die Zurück-Taste von Browser oder Handy schließt das Formular, statt die Pinnwand zu verlassen. Spiel, Hinweise und Felder bleiben als Entwurf, bis der Tisch eröffnet ist.
 - **Demo:** Die Demo-Leiste baut sich nach An- und Abmelden ohne Neuladen neu auf.
 
-## 0.47.0 – Dezember 2026
+## 0.47.0 – 12. Dezember 2026
 
 - **Daten nach der Con automatisch löschen:** Im Fahrplan hat jeder der vier Schritte (sensible Daten, private Nachrichten, Anmeldedaten, Pinnwand-Daten) eine Auswahl **„Automatisch nach X Tagen“** (1, 3, 7, 14, 30, 60, 90, 180 oder 365 Tage nach dem Ende der Con).
   - Einschalten wird doppelt bestätigt: erst ein Dialog mit Termin und dem, was gelöscht wird, dann LÖSCHEN eintippen. Ausschalten geht ohne Nachfrage.
   - Der Fahrplan und die Karte des Schritts zeigen, wann gelöscht wird. Der Zeitplan prüft alle 20 Minuten, jeder Schritt läuft höchstens einmal und steht als „System“ im Protokoll.
   - Nur Admins; in der Demo nur der echte Admin. Eine neue Con aus einer Vorlage übernimmt die Automatik nicht.
 
-## 0.46.0 – Dezember 2026
+## 0.46.0 – 9. Dezember 2026
 
 Übersichtlicher: weniger Text auf einmal, klarere Wege.
 
@@ -869,7 +869,7 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Spiele:** „+ Spiel eintragen“ öffnet das Formular erst bei Bedarf, die Liste steht oben. Jede Karte nennt den Namen nur einmal; wer was mitbringt, zeigt sie aufgeklappt. Die Reiter passen in eine Zeile.
 - **Anmeldeseite kürzer:** Den Benutzernamen wählt man erst beim Passwort-Festlegen. Die Frage nach dem Rauchen erklärt sich in einem Satz.
 
-## 0.45.1 – Dezember 2026
+## 0.45.1 – 9. Dezember 2026
 
 - **Teilnehmende › Anmeldungen aufgeräumt:**
   - Oben steht ein **Überblick** nur mit Zahlen (Personen): Zugesagt, Übernachtung samt Geschlecht und Rauchern, Nächte, Tagesgäste, Essen und Bezahlt.
@@ -878,7 +878,7 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
   - Auf dem Handy ragt die Seite nicht mehr über den Rand.
 - **Klarere Bezeichnungen für die Orga:** „Eingegangen“ heißt jetzt **„Zu entscheiden“** (noch keine Zusage oder Warteliste), „Angemeldet“ heißt **„Zugesagt“**. Das gilt in der Liste, den Filtern, den Rundmail-Empfängern, der CSV und der Anleitung. Teilnehmende sehen weiter „Eingegangen“ bzw. „Angemeldet“.
 
-## 0.45.0 – Dezember 2026
+## 0.45.0 – 9. Dezember 2026
 
 **Datenbank-Migration 0041** (wird beim Update von selbst angewendet).
 
@@ -891,7 +891,7 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
   - Ohne das Secret ändert sich nichts.
 - **Teilnehmende › Zimmerplan:** In der Zimmerauswahl heißt „über Belegung“ jetzt „Normalbelegung voll, Zusatzbett“ – das Zimmer ist nach der normalen Bettenzahl voll, nimmt aber noch Personen auf Zusatzbetten auf.
 
-## 0.44.0 – Dezember 2026
+## 0.44.0 – 8. Dezember 2026
 
 **Datenbank-Migration 0040** (wird beim Update von selbst angewendet).
 
@@ -901,12 +901,12 @@ Fehlerbehebungen nach einer Prüfung des Projekts. **Bitte aktualisieren.**
 - **Anmeldung einrichten › Anmeldung** übersichtlicher: in Karten gegliedert – Status, Zeitraum, Wer darf sich anmelden?, Plätze und Warteliste, Stornieren, Weitere Einstellungen. „Anmeldung ist offen“ zeigt beide Stellungen und markiert die gültige.
 - **Plätze vergibt die Orga – aus:** Der Hinweis erklärt jetzt, dass Betrag und Zahlungsinfos dann gleich in der Bestätigung stehen und niemand von selbst von der Warteliste nachrückt. Auch der Hinweis über „Zusage + Zahlungsaufforderung“ unter Teilnehmende › Anmeldungen passt sich der Einstellung an.
 
-## 0.43.1 – Dezember 2026
+## 0.43.1 – 8. Dezember 2026
 
 - **Verwaltung › Pinnwand › Spielräume & Tische** neu gegliedert: oben „Wann und wer“ mit **„Tische eröffnen ab“**, **„Mitspielen nur während der Con“** und **„Dauerspiele für alle“** (beide bisher unter Con › Zeitraum bzw. bei den Feldern), darunter „Felder beim Tisch eröffnen“ und die Spielräume samt „Neuer Raum“ in einer Karte. Con › Zeitraum enthält nur noch Tage und Uhrzeiten und verweist auf die neue Stelle. Ist die Pinnwand ausgeschaltet, sind diese Einstellungen jetzt mit ausgeblendet.
 - **Schalter mit An/Aus-Erklärung:** „Mitspielen nur während der Con“ und „Dauerspiele für alle“ zeigen beide Stellungen und markieren die gerade gültige – bisher stand bei „Dauerspiele für alle“ auch im eingeschalteten Zustand „Aus: nur Orga und Admins“.
 
-## 0.43.0 – Dezember 2026
+## 0.43.0 – 8. Dezember 2026
 
 Wünsche aus GitHub (Issues #5–#9). **Datenbank-Migration 0039** (wird beim Update von selbst angewendet).
 
@@ -918,15 +918,15 @@ Wünsche aus GitHub (Issues #5–#9). **Datenbank-Migration 0039** (wird beim Up
 - **Hinweise zur Partie (#5)** dürfen jetzt 1500 Zeichen lang sein (Tisch und Schnellauswahl). Auf der Karte werden lange Texte nach fünf Zeilen gekürzt („Ganzen Text zeigen“), das Eingabefeld wächst beim Schreiben mit.
 - **Datenschutz-Vorlage:** Geschlecht/Rauchen „falls wir danach fragen“, Tarif und Wunschspiele ergänzt.
 
-## 0.42.4 – Dezember 2026
+## 0.42.4 – 6. Dezember 2026
 
 - **Anmeldeseite im Entwurf:** Admins (und die Orga) sahen beim Öffnen der Anmeldeseite einer noch nicht veröffentlichten Con nur „Anmeldung nicht verfügbar“ – die Seite schickte den Zugang beim Laden nicht mit. Jetzt lässt sich das Formular vor dem Veröffentlichen ansehen; Gäste sehen den Entwurf weiter nicht.
 
-## 0.42.3 – Dezember 2026
+## 0.42.3 – 6. Dezember 2026
 
 - **Verwaltung:** Oben neben „Zur Pinnwand“ führt jetzt auch „‹ Alle Cons“ zur Übersicht aller Cons.
 
-## 0.42.2 – Dezember 2026
+## 0.42.2 – 6. Dezember 2026
 
 Befunde aus einer weiteren QA-Runde:
 
@@ -935,11 +935,11 @@ Befunde aus einer weiteren QA-Runde:
 - **Anmeldung ohne Datenschutz-Haken (bzw. ohne Ja/Nein zu Einladungen):** Der Hinweis stand ganz oben, auf dem Handy außer Sicht. Er steht jetzt direkt bei den Feldern unten, die Seite springt hin, und das Feld bekommt den Fokus.
 - **Gast öffnet einen Entwurf:** Die Hinweisseite „Diese Con gibt es nicht“ meldete im Hintergrund einen Skriptfehler – behoben.
 
-## 0.42.1 – Dezember 2026
+## 0.42.1 – 6. Dezember 2026
 
 - **Orga-Bemerkung:** Unter dem Feld steht jetzt, dass die Person die Bemerkung über eine Datenauskunft (Art. 15 DSGVO) lesen kann – also so schreiben, dass sie das darf, und nichts über andere Personen. Der Platzhaltertext „nur für die Orga sichtbar“ ist durch ein Beispiel ersetzt.
 
-## 0.42.0 – Dezember 2026
+## 0.42.0 – 6. Dezember 2026
 
 - **Platzhalter mit Vorschau:** Antippen eines Platzhalters (z. B. {Startdatum}) zeigt darunter, was gerade eingesetzt würde (persönliche wie {Vorname} mit einer Beispielperson), in welches Feld er kommt (unter Texte: Infotext, Datenschutz oder Zahlungsinfo; in Mails: Text oder Betreff) und an welche Stelle – der Text rund um die Stelle, der Platzhalter hervorgehoben. Erst „übernehmen“ fügt ihn ein. Wer es schneller mag, kreuzt „Beim Antippen direkt einfügen“ an (merkt sich das Gerät). Beim Darüberfahren mit der Maus steht der Wert auch im Tooltip. Unter Texte steht die Platzhalter-Karte jetzt oben.
 - **Datenauskunft (Art. 15 DSGVO)** an jeder Anmeldung (nur Admins): eine Aufstellung von allem, was die Con-Verwaltung zu der Person gespeichert hat – Anmeldungen aus allen Cons, Pinnwand (Tische, eigene Nachrichten, Flohmarkt, Spiele, Essensabfragen), Konto, Einladungen –, dazu der Datenschutzhinweis mit Zwecken, Speicherdauer und Rechten. Erst Vorschau, dann „Verschicken“ (landet im Protokoll) oder „Text kopieren“. Nachrichten anderer stehen nicht drin, Passwort und PIN nur als „gesetzt“. Eine Begleitperson mit eigener Adresse bekommt nur ihre eigenen Angaben.
@@ -947,13 +947,13 @@ Befunde aus einer weiteren QA-Runde:
 - **Namensschilder:** Buchstaben mit Unterlänge (g, j, p, y) wurden unten abgeschnitten.
 - **Datenschutz-Vorlage:** Hinweis, dass wir auf Wunsch eine Aufstellung der Daten schicken.
 
-## 0.41.0 – Dezember 2026
+## 0.41.0 – 6. Dezember 2026
 
 - **„Datenschutz-Vorlage einfügen“** unter Anmeldung einrichten › Texte › Datenschutz: setzt die Vorlage (aus docs/Datenschutz-Vorlage.md, ohne Formatierungszeichen) ins Feld – einen vorhandenen Text erst nach Rückfrage, und bis zum Speichern holt „Verwerfen“ ihn zurück. Solange noch Stellen in [eckigen Klammern] offen sind, zeigt das Feld, wie viele, und die Hinweise der Anmeldung erinnern daran. Daneben führt „Vorlage mit Erklärungen“ zur Datei auf GitHub.
 - **Name der Con-Verwaltung änderbar** (Startseite, nur Admins): bisher nur bei der Ersteinrichtung festgelegt. Er steht oben auf der Startseite, im Browser-Tab, in der Zwei-Faktor-App bei neu eingerichteter Zwei-Faktor-Anmeldung und als Absender-Vorschlag bei „Bug melden / Wunsch“.
 - **Bug melden / Wunsch** merkt sich den zuletzt eingetragenen Absender auf diesem Gerät.
 
-## 0.40.0 – Dezember 2026
+## 0.40.0 – 6. Dezember 2026
 
 - **Platzhalter in Infotext, Datenschutz und Zahlungsinfo** (Anmeldung einrichten › Texte): z. B. „{Con} vom {Startdatum} bis {Enddatum}“. Die App setzt sie überall ein, wo Teilnehmende die Texte sehen (Anmeldeseite, Meine Anmeldung, Mails). Nach „Neue Con aus Vorlage“ passen die Texte so von selbst. Möglich sind {Con}, {Untertitel}, {Jahr}, {Con-Datum}, {Startdatum}, {Enddatum}, {Beginn}, {Ende} (mit Wochentag und Uhrzeit), {Anmeldestart}, {Anmeldeschluss}, {Ändern-bis}, {Für-alle-ab}, {Storno-Frist}, {Preise} (Übernachtung je Zimmerart, Tagesgäste, mit Verpflegung), {Anmeldelink} und {Pinnwand}. Die neuen Platzhalter gehen auch in Rundmails, Einladungen, Zusage- und Wartelisten-Mails. Zum Einsetzen gibt es Knöpfe (leere sind blass), und „Vorschau: so sehen es Teilnehmende“ zeigt die drei Texte fertig befüllt. Unbekannte Platzhalter (Tippfehler) werden beim Speichern abgelehnt. Persönliche Platzhalter wie {Vorname} gibt es dort nicht.
 - **Datenschutz-Vorlage** nutzt die Platzhalter ({Con}, {Con-Datum}, {Enddatum}, {Anmeldelink}, {Pinnwand}). Name und Zeitraum der Con müssen nicht mehr jedes Jahr eingetragen werden.
@@ -961,7 +961,7 @@ Befunde aus einer weiteren QA-Runde:
 - **Zwei-Faktor für Teilnehmer-Konten** steht jetzt standardmäßig auf **„Freiwillig“**: Jede Person kann sie auf der Pinnwand selbst einschalten. Wer unter Admin › Teilnehmer-Konten schon „Aus“ oder „Pflicht“ gespeichert hat, behält das.
 - **Namensschilder** möglichst in einer Schriftgröße: Die App nimmt die größte Schrift, in die fast alle Namen passen (etwa 9 von 10). Nur besonders lange Namen werden kleiner, sehr lange brechen um.
 
-## 0.39.0 – Dezember 2026
+## 0.39.0 – 6. Dezember 2026
 
 - **Mehrere Erinnerungen** vor „Für alle offen ab“ (Anmeldung einrichten › Anmeldung): 1 Woche, 3 Tage, 2 Tage und 1 Tag frei kombinierbar. Jede Erinnerung geht an alle Eingeladenen, die sich bis dahin nicht angemeldet haben; die Links aller Erinnerungen bleiben gültig. Eine früher gespeicherte einzelne Erinnerung wird übernommen.
 - **Zahlen anklickbar:** „Plätze und Warteliste“ führt per Klick zu den passend gefilterten Anmeldungen. In **Anmeldungen** filtern die Zahlen oben die Liste (z. B. Übernachtung, Tagesgäste, Allergie, Essen), mit Überschrift und „Filter aufheben“. In **Ankunft** zeigen „angekommen“ und „fehlen noch“ nur diese Personen („Angekommene“ bzw. „Fehlen noch“).
@@ -975,20 +975,20 @@ Befunde aus einer weiteren QA-Runde:
 - **Namensschilder** mit Auswahl: Nickname groß und Name klein, Name groß und Nickname klein, nur Name oder nur Nickname. Die Wahl merkt sich das Gerät.
 - **Pinnwand-Name** einer Person kann die Orga unter Personen & PINs selbst ändern (z. B. „Helga vom Einlass“). Unverändert wird er wie bisher aus Vor- und Nachname gebildet.
 
-## 0.38.4 – Dezember 2026
+## 0.38.4 – 6. Dezember 2026
 
 - **Startzeit auf der Tischkarte** deutlicher: fett und in der Farbe des Farbschemas (hell und dunkel lesbar). Die Dauer steht wie bisher dahinter.
 
-## 0.38.3 – Dezember 2026
+## 0.38.3 – 6. Dezember 2026
 
 - **Pinnwand-Dialoge** (z. B. „Tisch eröffnen“) schließen beim Klick daneben nur noch, wenn der Klick auch daneben beginnt. Wer im Dialog Text markiert und die Maus außerhalb loslässt, verliert seine Eingaben nicht mehr.
 
-## 0.38.2 – Dezember 2026
+## 0.38.2 – 6. Dezember 2026
 
 - **Neue Con aus Vorlage** übernimmt jetzt auch die **Module** der alten Con (z. B. Flohmarkt oder Statistik aus). Vorher startete die neue Con immer mit allen Modulen.
 - Entwicklung: Tests laufen mit vitest 5. Vier Tests warten jetzt auf genau die Mail, die sie prüfen – Mails aus dem Hintergrund kommen mit vitest 5 etwas später an. Der Worker selbst ist dadurch unverändert.
 
-## 0.38.1 – Dezember 2026
+## 0.38.1 – 5. Dezember 2026
 
 Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellungen:
 
@@ -1007,7 +1007,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - Texte: „Aus: Automatisch: …“ bei „Plätze vergibt die Orga“ geglättet; der Hinweis zum Mailversand auf der Anmeldeseite spricht nicht mehr von „dieser Con“ (der Versand gilt für die ganze Instanz).
 - Entwicklungswerkzeuge aktualisiert (Sicherheitslücke in `ws` über wrangler/miniflare; betrifft nur die Entwicklung).
 
-## 0.38.0 – Dezember 2026
+## 0.38.0 – 5. Dezember 2026
 
 - **Benutzername selbst wählen:** Im Anmeldeformular gibt es je Person das Feld „Benutzername zum Einloggen“ (optional, nur mit Teilnehmer-Konten). Beim Tippen prüft die Seite, ob er noch frei ist. Vergeben wird er, wenn das Konto entsteht (bezahlt bzw. kostenlos) – ist er bis dahin vergeben, gibt es den Vorschlag vorname.nachname, und die Zugangs-Mail sagt das. Wer schon ein Konto hat, behält seinen Benutzernamen.
 - **Benutzername ändern** im eigenen Konto auf der Pinnwand („Anmelden & Benachrichtigungen“), mit dem Passwort bestätigt.
@@ -1015,7 +1015,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - Die Zugangs-Mail kennzeichnet den Benutzernamen als „nur zum Einloggen“.
 - Datenbank: Migration `0037_benutzername_wunsch.sql` (rein ergänzend).
 
-## 0.37.0 – Dezember 2026
+## 0.37.0 – 5. Dezember 2026
 
 - **Pinnwand-Module mit fester Schnittstelle:** Tisch-Chat, Statistik, Essen und Spiele & Flohmarkt (samt Nachrichten) sind eigene Dateien (`public/pinnwand-<modul>.js`). Jedes Modul meldet sich beim Kern an und sieht nur ein festes Kontextobjekt – Werkzeuge, Zugang zur Schnittstelle, lesender Zustand (Tische, Infos, Con vorbei) und Aktionen (neu zeichnen, neu laden). Der Kern ruft Module nur über deren gemeldete Funktionen auf; fehlt ein Modul, passiert dort nichts.
 - **Nur eingeschaltete Module werden geladen** – und erst, wenn der Server den Zugang bestätigt hat. Ohne Anmeldung kommt bei einer geschlossenen Pinnwand kein Modul-Code aufs Gerät; ausgeschaltete Module (z. B. Chat, Statistik) werden gar nicht geladen.
@@ -1023,13 +1023,13 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **Neue Prüfung:** `npm run check:js` (auch im GitHub-Prüflauf) findet unbekannte Namen in Kern und Modulen – z. B. wenn ein Modul etwas aus dem Kern benutzt, das nicht über die Schnittstelle kommt.
 - Für die Bedienung ändert sich nichts.
 
-## 0.36.1 – Dezember 2026
+## 0.36.1 – 5. Dezember 2026
 
 - **Kein Aufblitzen mehr bei geschlossener Pinnwand:** Der Server liefert die Seite einer Pinnwand „nur für Angemeldete“ verborgen aus („Zugang wird geprüft …“); sichtbar wird sie erst, wenn der Server den Zugang bestätigt hat – sonst kommt gleich die Zugangsseite. Der Zwischenspeicher im Browser (Tische vom letzten Besuch) wird dabei erst nach der Bestätigung gezeigt und auf der Zugangsseite gelöscht.
 - **Module: Schalter folgen den Abhängigkeiten.** Wer ein Modul ausschaltet, schaltet die Module, die es brauchen, sichtbar mit aus (z. B. Anmeldung aus → Zimmer, Konten, Einladungen, Rundmail aus). Wer ein Modul einschaltet, schaltet mit ein, was es braucht (z. B. Konten an → Anmeldung und Pinnwand an). Vorher sagt eine Rückfrage, was mitgeht.
 - Die Pinnwand-Seite wird nicht mehr im Browser zwischengespeichert (`no-store`, ohne ETag): Sie hängt vom Stand der Con ab, und ein „unverändert“ hätte eine alte Fassung gezeigt.
 
-## 0.36.0 – Dezember 2026
+## 0.36.0 – 5. Dezember 2026
 
 - **Pinnwand nur für Teilnehmende:** Ist die Pinnwand „nur für Angemeldete“ (automatisch, sobald die Con die Anmeldung nutzt), sehen ihre Inhalte – Tische, Infos, Spiele & Flohmarkt, Statistik, Personen, Essen, auch die Live-Verbindung – nur noch angemeldete Teilnehmende, von der Orga eingetragene Personen, die Orga und Admins. Alle anderen sehen eine **Zugangsseite**: „Einloggen“ (Benutzername und Passwort bzw. Name und PIN) und „Teilnehmen“, wenn die Anmeldung offen ist – sonst den Hinweis, dass sie noch nicht geöffnet ist, und ab wann. Der Server liefert ohne Anmeldung keine Inhalte mehr (vorher war nur das Eintragen gesperrt).
 - **Tische je volle Stunde:** Partien, die innerhalb einer Stunde beginnen, stehen unter dieser vollen Stunde (17:00 und 17:30 unter „17:00 Uhr“); jede Karte zeigt weiter ihre eigene Startzeit. Gilt auch im Archiv.
@@ -1041,7 +1041,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **Code nach Modulen geordnet** (für die Bedienung ändert sich nichts): Server je Modul in `src/module/<modul>/`, Kern bleibt in `src/`; das Skript der Pinnwand liegt je Modul in `client/pinnwand/` und wird mit `npm run build:pinnwand` zu `public/pinnwand.js` zusammengefügt. `npm run check:js` (auch im GitHub-Prüflauf) meldet, wenn beides nicht zusammenpasst.
 - Bei geschlossener Pinnwand bekommen Orga und Admins weiter die Live-Verbindung (Zugang als Parameter, weil eine WebSocket-Verbindung keine Kopfzeilen schickt).
 
-## 0.35.0 – Dezember 2026
+## 0.35.0 – 5. Dezember 2026
 
 - **Module je Con** (Verwaltung › Con › Module): Jede Con wählt, was sie nutzt – 14 Module, geordnet nach Pinnwand, Anmeldung, Kommunikation, Essen und Verwaltung, jedes mit kurzer Beschreibung und Schalter. „Schnell wählen“: Alles, Nur Pinnwand, Nur Anmeldung. Vorausgewählt ist alles; bestehende Cons ändern sich nicht.
 - Ausgeschaltete Module verschwinden aus der Verwaltung (leere Gruppen ganz), von der Pinnwand (Chat-Knopf, Spiele/Flohmarkt-Reiter, Statistik, Essenszeiten in den Infos, Anmeldung mit Benutzername) und aus der Anmeldung; ihre Adressen antworten nicht mehr, ihre Zeitsteuerung ruht (Erinnerungen, Pinnwand-Zugänge). **Daten bleiben erhalten** – nach dem Einschalten ist alles wieder da.
@@ -1052,7 +1052,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **Protokoll** lädt beim Öffnen neu.
 - Keine Datenbankänderung (Einstellung in `cons.settings`).
 
-## 0.34.0 – Dezember 2026
+## 0.34.0 – 5. Dezember 2026
 
 - **Protokoll** (Verwaltung › Admin › Protokoll, nur Admins): Jede Änderung von Admins und Orga-Links steht mit Zeit, Person (Benutzername bzw. Name des Orga-Links) und Bereich darin – bei Einstellungen mit der Änderung im Einzelnen, z. B. „Anmeldeschluss: leer → 25.12.2026, 18:00 Uhr“. Dazu Einträge des Systems: zeitgesteuerte Rundmails, Einladungen, Erinnerungen, Pinnwand-Zugänge, automatisches Archivieren und Löschen. Nie gespeichert: Passwörter, Codes, Zugangsdaten. Filter nach Con, Bereich, Person, Suche; alte Einträge werden nach 12 Monaten gelöscht (einstellbar: 3, 6, 12, 24 Monate).
 - **Modul-Schnittstelle:** Ein Modul meldet Adressen, eine Hülle um Anfragen und zeitgesteuerte Arbeit an einer Stelle an (`src/module.ts`, `src/modules.ts`). Das Protokoll ist das erste Modul.
@@ -1061,7 +1061,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - Texte: „(optional)“ statt „(freiwillig)“ an Feldern; „freiwillig“ bleibt nur, wo es um freiwillige Angaben im Sinne des Datenschutzes geht (Allergien, Rauchen). „Jede Anmeldung bekommt eine fortlaufende Nummer für die Überweisung“.
 - Datenbank: Migration `0036_protokoll.sql` (rein ergänzend).
 
-## 0.33.0 – Dezember 2026
+## 0.33.0 – 5. Dezember 2026
 
 - **Einladungscon:** Unter Anmeldung einrichten › Anmeldung gibt es **„Wer darf sich anmelden?“** – *Alle*, *Nur mit Einladung* oder *Erst Einladung, dann alle*. Bei der dritten Stufe öffnet sich die Anmeldung zum Termin „Für alle offen ab“ von selbst, um restliche Plätze aufzufüllen. Ohne persönlichen Einladungslink zeigt die Anmeldeseite nur einen Hinweis (mit dem Termin) – die Prüfung macht der Server, nicht nur die Seite.
 - **Eine Einladung = eine Anmeldung** (Begleitpersonen eingeschlossen): Ein weitergeleiteter Link bringt keine zweite Anmeldung; nach einer Stornierung ist die Einladung wieder frei. Helfer-Einladungen sind ebenfalls nur einmal kostenlos.
@@ -1074,7 +1074,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **„Plätze vergibt die Orga“** erklärt An und Aus jetzt je in einer eigenen Zeile, die aktuelle Stellung ist markiert. Texte ohne „wie früher“/„wie bisher“ – wer neu einsteigt, weiß nicht, was früher war.
 - Datenbank: Migration `0035_einladung_anmeldung.sql` (rein ergänzend).
 
-## 0.32.3 – Dezember 2026
+## 0.32.3 – 4. Dezember 2026
 
 - **Sicherheits-Header** für alle Seiten: Die Verwaltung lässt sich nicht mehr in fremde Seiten einbetten (Schutz vor Clickjacking), Browser raten keine Dateitypen, und Adressen – z. B. mit Orga-Link-Schlüssel – gehen nicht an fremde Seiten (Referrer-Policy `same-origin`). Kamera, Mikrofon und Standort sind gesperrt (die App braucht sie nicht).
 - **Unbekannte Adressen** zeigen „Diese Seite gibt es nicht“ statt der Startseite.
@@ -1082,17 +1082,17 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **Sicherheit melden:** neue `SECURITY.md` – Lücken bitte privat über GitHub melden.
 - Planungsdokumente vom Dezember liegen jetzt unter `docs/archiv/`.
 
-## 0.32.2 – Dezember 2026
+## 0.32.2 – 4. Dezember 2026
 
 - **Automatische Prüfung auf GitHub** (Workflow „Prüfen“): bei jedem Push und Pull Request TypeScript, Syntax aller Browser-Skripte (auch der Skripte in den HTML-Seiten) und alle Tests. Läuft nur im Original-Projekt. Neu dafür: `npm run check:js`.
 - **Dependabot** schlägt Updates der npm-Pakete (wöchentlich, gebündelt) und der GitHub Actions (monatlich) vor.
 - An der App selbst ändert sich nichts.
 
-## 0.32.1 – Dezember 2026
+## 0.32.1 – 4. Dezember 2026
 
 - **Rezepte: „Ergibt ca. …“ wird mitgerechnet.** Steht im Hinweis eines Rezepts z. B. „Ergibt ca. 8 Stück“ (Eierkuchen), passt sich die Zahl jetzt der Personenzahl an – in der Rezeptsammlung, beim Drucken, in Kochen & Einkaufen und im Kochplan. Andere Zahlen im Hinweis („Pro Person 2 Eier“) bleiben, wie sie sind. In Kochen & Einkaufen ist der Hinweis auch ohne Zubereitungsschritte aufklappbar.
 
-## 0.32.0 – Dezember 2026
+## 0.32.0 – 4. Dezember 2026
 
 - **Rezeptsammlung** (Teilnehmende › Rezeptsammlung, für alle Cons der Instanz): 20 Vorlagen – 7 mit Fleisch, 6 vegetarisch, 7 vegan – mit Zutaten, Zubereitung und Allergenen, dazu eigene Rezepte. Suchen, nach Ernährung filtern, „ohne Allergen …“ ausblenden; jedes Rezept für beliebig viele Personen ansehen und drucken. Vorlagen lassen sich ändern (Original wiederherstellbar), kopieren und ausblenden; eigene Rezepte anlegen, ändern, löschen. Auf dem Handy eine Spalte, auf breiten Bildschirmen Kartenraster und Zutaten neben der Zubereitung.
 - **Allergendatenbank:** die 14 Hauptallergene der EU mit Beispielen; je Zutat „enthält“ oder „kann enthalten“. Beim Eintippen einer Zutat schlägt eine Allergen-Tabelle sie vor (z. B. Sahne → Milch, Brühe → vielleicht Sellerie), von Hand änderbar.
@@ -1103,18 +1103,18 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **Startseite:** Der Update-Hinweis steht ganz oben, direkt unter der Kopfzeile.
 - README, Anleitungen, Aushang und Orga-Hinweise nachgezogen. (Migration 0034)
 
-## 0.31.2 – Dezember 2026
+## 0.31.2 – 4. Dezember 2026
 
 - **Kochteam einteilen:** Unter Teilnehmende › Kochen & Einkaufen kannst du bestätigte Teilnehmende suchen und mehrere auswählen. Ein Teamname oder weitere Namen per Freitext bleiben möglich. Auf der Pinnwand erscheinen ausgewählte Personen mit ihrem Pinnwand-Namen, Nickname oder Kurznamen.
 - Kochteams und Bestellungen von Hand lassen sich nur noch für Mahlzeiten eintragen, deren Art dazu passt (gemeinsam kochen bzw. bestellen).
 - Admin-Anleitung und README nachgezogen.
 
-## 0.31.1 – Dezember 2026
+## 0.31.1 – 4. Dezember 2026
 
 - **Essensplan:** Ein Tag pro Karte, auf breiten Bildschirmen eine Zeile pro Mahlzeit. Hinweise und Gerichte lassen sich bei Bedarf aufklappen.
 - **Rezepte und allgemeine Einkaufsliste:** Auf dem Smartphone steht der Name oben, darunter Menge und Einheit nebeneinander. Auf breiten Bildschirmen steht alles in einer Zeile. Neue Rezepte starten mit nur einer leeren Zutatenzeile.
 
-## 0.31.0 – Dezember 2026
+## 0.31.0 – 4. Dezember 2026
 
 - **Selbstversorger-Cons** (Con › Essensplan, Schalter „Selbstversorger-Con“, aus = alles wie bisher): Für jede Mahlzeit stellt die Orga ein, ob **gemeinsam gekocht**, **bestellt** oder **jeder für sich** gegessen wird, mit Hinweis. Die Pinnwand zeigt das unter Infos › Essen.
 - **„Ich koche mit“ / „Ich bestelle mit“** in beiden Essensabfragen: in der Essensabfrage der Pinnwand und in der Essensfrage bei der Anmeldung. Wer mitisst, kann bei „kochen“ ankreuzen, dass er mitkocht (Gericht freiwillig), und bei „bestellen“ seinen Wunsch eintragen. Wer kocht, sehen alle auf der Pinnwand; Bestellwünsche mit Namen nur die Orga. „Meine Anmeldung“ zeigt die Angaben (bei mehreren Mahlzeiten je Frage jetzt mit Mahlzeit und Tag statt nur dem Titel).
@@ -1122,29 +1122,29 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - Datenschutz: Koch- und Bestellangaben aus der Anmeldung werden mit den Anmeldedaten gelöscht, die der Pinnwand mit den Pinnwand-Daten.
 - README, Anleitungen, Datenschutz-Vorlage nachgezogen. (Migration 0033)
 
-## 0.30.0 – Dezember 2026
+## 0.30.0 – 4. Dezember 2026
 
 - **Essensfrage bei der Anmeldung** (Con › Essensplan): z. B. „Mittag am letzten Tag abfragen“ – manche reisen früher ab. Die Anmeldung fragt das als Pflicht „ja oder nein“ für jede Person, die an diesem Tag da ist (Übernachtung bis zum Abreisetag oder Tagesgast an dem Tag). „Änderbar bis“ ist freiwillig: bis dahin ändern Teilnehmende ihre Antwort unter „Meine Anmeldung“, sonst nur die Orga. Die Antworten zählen in der Küche (ohne doppelt zu zählen), stehen mit Namen im Essensplan, in der Anmeldeliste (dort von der Orga änderbar) und im CSV. Diese Frage erscheint nicht auf der Pinnwand; die bisherigen Essensabfragen der Pinnwand bleiben, wie sie sind.
 - **Einladungen erst prüfen, dann verschicken:** „Per Mail einladen“ und „Einladungen prüfen und verschicken“ führen zu einer Prüfseite – oben Hinweise (Anmeldung nicht offen, Datenschutz- oder Zahlungstext fehlt, Mailversand, Tagesgrenze, ungespeicherte Änderungen), dann alles, was die Anmeldung abfragt und was nicht (je mit „ändern“), und die Einladung als Beispiel. Erst dort „Jetzt … verschicken“.
 - Behoben: Beim Ändern einer Anmeldung gingen Geschlecht und Rauchen im Formular verloren (Übernachtungsgäste mussten das Geschlecht neu wählen).
 - README, Admin-Anleitung, Datenschutz-Vorlage nachgezogen. (Migration 0032)
 
-## 0.29.0 – Dezember 2026
+## 0.29.0 – 4. Dezember 2026
 
 - **Orga-Links wieder anzeigen:** Unter Admin › Orga-Links zeigt „Link anzeigen“ einen vergebenen Link erneut an (mit „Kopieren“). Gilt für Links, die ab diesem Update angelegt werden; sie werden dafür zusätzlich verschlüsselt gespeichert (Schlüssel aus dem Einrichtungscode). Ältere Links bleiben gültig, lassen sich aber nicht mehr anzeigen – bei Bedarf neu erstellen und den alten sperren.
 - **Allergie-Angaben löschen** (nur Admins): in der Anmeldeliste bei der Person und in der Küche bei jedem Eintrag ein „Löschen“ – für offensichtlich falsche oder Spaß-Einträge. In der Küche auch für Hinweise aus Essensabfragen.
 - **Schnellauswahl beim Tisch eröffnen kürzer:** Knöpfe „Quiz“, „BotC“ und „Filler“ (der volle Name wird weiterhin als Spiel eingetragen). Hinweise entsprechend: „Für mehr bitte „Quiz“ wählen.“
 - **Eigene Spiele in der Schnellauswahl: bis zu 100 Plätze** (bisher 30) – auch beim Tisch eröffnen mit diesem Spielnamen. Normale Spiele bleiben bei 30. Der Hinweis „Höchstens 16“ in der Verwaltung heißt jetzt klar „Bis zu 16 eigene Spiele“.
 
-## 0.28.2 – Dezember 2026
+## 0.28.2 – 4. Dezember 2026
 
 - Zimmerplan › Vorschlag: Der Grund „gleiche Anmeldung“ nennt jetzt Anmeldenummer und Mitbewohner, z. B. „gleiche Anmeldung VPSCON27-0012 mit Ben Becker, Clara Conrad“ – mehrere Gruppen sind so unterscheidbar. Wird eine Gruppe geteilt, steht dabei, mit wem die Person im Zimmer bleibt.
 
-## 0.28.1 – Dezember 2026
+## 0.28.1 – 4. Dezember 2026
 
 - Startseite: Abstand zwischen den archivierten Cons und dem Kasten „Archivierte Cons automatisch löschen“.
 
-## 0.28.0 – Dezember 2026
+## 0.28.0 – 4. Dezember 2026
 
 - **E-Mail-Versand: mehrere Wege.** Neben dem Google-Konto (Apps Script) jetzt auch **eigenes Postfach per SMTP** (vorausgefüllt für GMX, WEB.DE, T-Online, Gmail, Posteo; jeder andere Anbieter von Hand) sowie die Versanddienste **Brevo**, **Mailjet** und **Mailgun** (EU-Region). Die Einrichtungsseite zeigt je nach Wahl eine Schritt-für-Schritt-Anleitung mit Links zu den Seiten der Anbieter.
 - **Erst testen, dann speichern:** Die Testmail geht mit den eingegebenen Daten raus, bevor etwas gespeichert wird; bis zum Speichern bleibt der bisherige Versand unverändert. Fehlermeldungen sagen, was zu tun ist (z. B. „POP3/IMAP erlauben“, „App-Passwort verwenden“, „Absender beim Anbieter bestätigen“).
@@ -1153,7 +1153,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - Anmeldungen: Die Liste zeigt zuerst „Eingegangen, angemeldet, Warteliste“ (alles außer storniert und geghostet); dieser Filter steht oben in der Auswahl.
 - Doku (E-Mail-Versand, README, Anleitungen, Datenschutz-Vorlage) nachgezogen.
 
-## 0.27.0 – Dezember 2026
+## 0.27.0 – 4. Dezember 2026
 
 - Behoben: Archivierte Cons ließen sich auch als Admin nicht mehr öffnen („Diese Con ist vorbei …“). Eine Nebenanfrage der Pinnwand ohne Admin-Anmeldung löste den Hinweis aus; jetzt zeigt ihn nur noch die Pinnwand selbst, und ein gleichzeitig gespeicherter Orga-Zugang steht dem Admin nicht mehr im Weg.
 - **Archivierte Cons automatisch löschen** (Startseite, unter „Archivierte Cons“, nur Admins): eingeschaltet wird jede archivierte Con **3 Monate nach dem Archivieren** mit allen Daten gelöscht – Anmeldungen, Tische, Pinnwand; Teilnehmer-Konten bleiben. Der Termin steht bei jeder archivierten Con; „Wieder aktiv“ hält ihn an. Standard: aus. Schon archivierte Cons zählen ab dem Update. (Migrationen 0029, 0030)
@@ -1161,11 +1161,11 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **Einladungen bei der Anmeldung: aktiv Ja oder Nein.** Statt eines Hakens fragt die Anmeldung „Sollen wir dich zu künftigen Cons per E-Mail einladen?“ mit „Ja, gern“ / „Nein“ – beantworten ist Pflicht, vorausgewählt ist nichts (ein vorab gesetzter Haken wäre nach DSGVO keine gültige Einwilligung). Beim Ändern bleibt die bisherige Antwort.
 - Anleitungen, README und Datenschutz-Vorlage nachgezogen.
 
-## 0.26.1 – Dezember 2026
+## 0.26.1 – 4. Dezember 2026
 
 - Zimmerplan und Vorschlag: Zeichen statt Buchstaben – ♀️ weiblich, ♂️ männlich, ⚧️ divers (? = keine Angabe), 🚭 Nichtraucher, 🚬 Raucher.
 
-## 0.26.0 – Dezember 2026
+## 0.26.0 – 4. Dezember 2026
 
 - **Geschlecht und Rauchen bei Übernachtung:** Die Anmeldung fragt je Übernachtungsgast das Geschlecht ab (weiblich, männlich; **„divers“ nur, wenn ein Admin es unter Übernachtung & Zimmer anbietet**) und freiwillig, ob jemand raucht. Tagesgäste werden nicht gefragt.
 - **Automatisch zuordnen** berücksichtigt das: gemeinsame Anmeldungen und Wunsch-Zimmerpartner gehen weiter vor; alle anderen kommen nach Geschlecht zusammen (Männer zu Männern, Frauen zu Frauen, divers zu divers) und möglichst Nichtraucher zu Nichtrauchern, Raucher zu Rauchern – das Geschlecht hat Vorrang. Ist kein passendes Zimmer frei, bleibt die Person offen („bitte von Hand entscheiden“) statt gemischt.
@@ -1173,25 +1173,25 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - Datenschutz: Beides wird nach der Con mit den übrigen Anmeldedaten gelöscht; Datenschutz-Vorlage ergänzt. Testdaten-Skript angepasst (Geschlecht, Rauchen, neues Preismodell).
 - Anleitung für Veranstalter (jetzt 5 Seiten), Anleitung für Admins, Orga-Hinweise und README nachgezogen.
 
-## 0.25.1 – Dezember 2026
+## 0.25.1 – 4. Dezember 2026
 
 - „Zimmerart bei der Anmeldung wählen“: Die Erklärung zeigt immer beide Fälle – „An“ und „Aus“ je in einer eigenen Zeile, der eingestellte ist markiert (✓). Kürzer und ohne Verweise.
 
-## 0.25.0 – Dezember 2026
+## 0.25.0 – 4. Dezember 2026
 
 - **Preisfelder passend zur Verpflegung:** Unter „Verpflegung & Preise“ erscheinen nur die Felder, die gebraucht werden – für Übernachtung und Tagesgäste gleich: Verpflegung „immer dabei“ → **ein Preis inkl. Verpflegung**; „wählbar“ → **Preis ohne und Preis mit Verpflegung**; keine Verpflegung → ein Preis. Die Felder wechseln sofort mit der Auswahl, die Beispiele rechnen mit.
 - Der Aufschlag „Verpflegung pro Tag“ entfällt. Bestehende Preise werden beim Update (Migration 0027) so umgerechnet, dass dieselben Beträge herauskommen.
 - Tagesgäste: „Pflicht“ heißt jetzt „Immer dabei“ (wie bei Übernachtung). Kosten und Anmeldeseite sagen „inkl. Verpflegung“ bzw. „mit Verpflegung“; je Person eine Kostenzeile.
 - Hinweis in der Verwaltung, wenn bei „wählbar“ ein Preis mit Verpflegung fehlt.
 
-## 0.24.0 – Dezember 2026
+## 0.24.0 – 4. Dezember 2026
 
 - **Zusage und Warteliste nur für Admins:** Über einen Orga-Link lassen sich Anmeldungen ansehen, bezahlt/Helfer/Bemerkungen pflegen und stornieren – Zusage, Warteliste, Nachrücken und Ghosten vergeben nur Admins (auch auf dem Server geprüft).
 - **Übernachtung: Preis je Zimmerart oder ein Preis für alle** (Verpflegung & Preise). Bei „je Zimmerart“ gibt es für jede Zimmerart eigene Felder; ohne Zimmerwahl gilt immer ein Preis.
 - **Testdaten:** `tools/testdaten/testdaten.mjs` füllt eine Con zum Ausprobieren bis ca. 80 % (Anmeldungen, Pinnwand, Tische, Mitbringspiele, Flohmarkt) und löscht alles wieder restlos. An Adressen `…@testdaten.invalid` geht nie eine Mail.
 - Anleitung für Admins, Orga-Hinweise und README nachgezogen.
 
-## 0.23.0 – Dezember 2026
+## 0.23.0 – 4. Dezember 2026
 
 - **Belegung und Betten:** Eine Zimmerart hat jetzt eine **Belegung** (so viele Personen kommen normal in ein Zimmer) und **Betten** (so viele gehen höchstens) – z. B. 5-Bett-Zimmer, normal mit 2 belegt. Die Anmeldung und „Automatisch zuordnen“ rechnen mit der Belegung; im Zimmerplan kann die Orga von Hand bis zur Bettenzahl mehr eintragen (mit Hinweis „über der Belegung“). Einzelne Zimmer können eine andere Bettenzahl haben (Übernachtung & Zimmer › „Zimmer ändern“).
 - **Keine Gesamt-Höchstzahl mehr:** Plätze sind Übernachtung (Belegung aller Zimmer) und Tagesgäste pro Tag. Die Warnung vor einer Zusage kommt aus derselben Rechnung wie die Liste.
@@ -1199,7 +1199,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - Behoben: In „Zimmer ändern“ sprang die Bettenzahl beim Pfeil nach oben auf 1, und der Bereich klappte zu. Das Feld zeigt jetzt die echte Bettenzahl, speichert beim Verlassen und bleibt offen.
 - Anleitung für Admins und README nachgezogen.
 
-## 0.22.0 – Dezember 2026
+## 0.22.0 – 4. Dezember 2026
 
 - **Übernachtung und Tagesgäste getrennt:** Die Übernachtungsplätze sind die Betten der Zimmer; für Tagesgäste gibt es eine eigene Höchstzahl **pro Tag** (Anmeldung einrichten › Anmeldung). Die Höchstzahl insgesamt ist jetzt freiwillig.
 - **Betten je Zimmer:** Zimmerarten haben eine Standard-Bettenzahl (z. B. 2); einzelne Zimmer können abweichen – z. B. ein Mehrbettzimmer mit 4 Betten (Übernachtung & Zimmer › „Zimmer ändern“). Alle Zählungen, der Zimmerplan und die Anmeldung rechnen mit den echten Betten.
@@ -1209,7 +1209,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - Hinweise bei Zusagen über die Plätze hinaus (Betten, Tagesgäste je Tag, Höchstzahl) – in der Liste und vor dem Versand.
 - Anleitungen, Orga-Hinweise und README nachgezogen.
 
-## 0.21.1 – Dezember 2026
+## 0.21.1 – 4. Dezember 2026
 
 - Anmeldungen: Die Knöpfe „Zusage + Zahlungsaufforderung“ und „Warteliste + Entschuldigung“ zeigen jetzt, welcher gewählt ist (grün); nochmal tippen schließt ihn.
 - Sammelzusage und Warteliste werden in **einem** Schritt gespeichert: Status und Mailauftrag für alle Ausgewählten gemeinsam – bricht etwas ab, ändert sich nichts und es lässt sich einfach wiederholen.
@@ -1217,7 +1217,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - Zusage-Text: Der Satz „Sobald deine Zahlung eingegangen ist …“ steckt jetzt in {Zahlung} und erscheint nur bei offenem Betrag; Helfer und kostenlose Plätze lesen „Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.“
 - Anleitung für Admins (PDF) neu in docs/.
 
-## 0.21.0 – Dezember 2026
+## 0.21.0 – 4. Dezember 2026
 
 - **Schnellauswahl beim Tisch eröffnen** – neuer Bereich Verwaltung › Pinnwand › „Schnellauswahl“ (Admin und Orga):
   - Neu eingebaut: **🃏 Fillergames** – 1 Std., 6 Plätze, „Kleine Spiele, während auf andere Mitspieler gewartet wird.“
@@ -1226,7 +1226,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
   - „Neue Con aus Vorlage“ übernimmt die Schnellauswahl.
 - Orga-Hinweise, Anleitung für Veranstalter und README nachgezogen.
 
-## 0.20.0 – Dezember 2026
+## 0.20.0 – 4. Dezember 2026
 
 - **Anmeldung in drei Schritten** (Standard, abschaltbar unter Anmeldung einrichten › „Plätze vergibt die Orga“):
   1. Wer sich anmeldet, bekommt nur eine **Eingangsbestätigung** – ohne Link, ohne Zahlungsinfos. Die Anmeldung steht auf „Eingegangen“.
@@ -1238,7 +1238,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - „Neue Con aus Vorlage“ übernimmt auch die Einstellung „nur Nicknamen“. Namen und PINs gehören weiterhin nur zu ihrer Con.
 - Orga-Hinweise, Anleitung für Veranstalter und README nachgezogen.
 
-## 0.19.0 – Dezember 2026
+## 0.19.0 – 3. Dezember 2026
 
 - **Namen nach einem Schema:** Überall, wo man sich auf der Pinnwand einträgt (Tisch eröffnen, Mitspielen, Wiedererkennen, Spiele, Flohmarkt, Mitspieler ohne Handy, Person anlegen), gibt es Vorname und Nachname. Angezeigt wird „Anna Al.“, bei Gleichstand „Anna Alb.“, der Nickname freiwillig in Klammern. Wieder anmelden geht mit Vor- und Nachnamen und PIN.
 - **Nur Nicknamen** (Pinnwand › Personen & PINs): Dann ist der Nickname der Name, Vor- und Nachname werden auf der Pinnwand nicht abgefragt; in der Anmeldung ist der Nickname Pflicht. Bestehende Namen bleiben, ändern geht je Person.
@@ -1249,26 +1249,26 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - Einladungen zeigen den aktuellen Stand der Anmeldung (vorher blieb nach dem Öffnen der Anmeldung im selben Fenster „noch nicht offen“ stehen).
 - Datenschutz-Vorlage, Aushang, Orga-Hinweise, Anleitung für Veranstalter und README nachgezogen.
 
-## 0.18.0 – Dezember 2026
+## 0.18.0 – 3. Dezember 2026
 
 - **Startseite in drei Bereichen:** „Laufende und kommende Cons“, „Entwürfe“ (nur Admins) und „Archivierte Cons“ (neueste zuerst). Archivierte Cons tragen das Abzeichen „Archiviert“, vorbei, aber noch nicht archiviert: „Vorbei“. Admins sehen alle drei Bereiche immer, leere mit kurzem Hinweis.
 - **Admin-/Orga-Balken auf der Pinnwand:** kurz „🛡️ Admin“ bzw. „🛡️ Orga“; als Admin neuer Knopf **„🏠 Startseite“**; der Knopf zum Beenden heißt jetzt **„Admin-Modus beenden“** bzw. **„Orga-Modus beenden“**.
 - **Zimmernamen** (Anmeldung einrichten › Übernachtung & Zimmer) sind deutlich als aufklappbar zu erkennen: „✏️ Zimmernamen ändern“ mit Pfeil und kurzer Anleitung.
 - Archivierte Cons: Die Pinnwand meldet beim Öffnen keinen Fehler mehr.
 
-## 0.17.0 – Dezember 2026
+## 0.17.0 – 3. Dezember 2026
 
 - **Übersichtlicheres Menü in der Verwaltung:** Links stehen nur noch die fünf Gruppen **Con**, **Anmeldung einrichten**, **Teilnehmende**, **Pinnwand** und **Admin**, jede mit einer kurzen Zeile, was drin ist, und der Zahl der Bereiche. Ein Klick klappt eine Gruppe auf und die anderen zu. „Anmeldung einrichten“ steht jetzt vor „Teilnehmende“. Am Handy dieselbe Liste mit großen Feldern; „‹ Alle Bereiche“ führt zurück, die zuletzt offene Gruppe bleibt offen. Wer über einen Link direkt in einen Bereich springt, sieht dessen Gruppe aufgeklappt.
 - „Spiele & Flohmarkt“ steht jetzt in der Gruppe Pinnwand, „Alle Cons“ und „Bug melden / Wunsch“ in der Gruppe Admin.
 - **Orga-Hinweise, Anleitung für Veranstalter und README** beschreiben das neue Menü; alle Wege heißen jetzt so wie im Menü (z. B. „Pinnwand › Mitteilungen“, „Admin › Orga-Links“). Korrigiert: Logo und Favicon stehen unter „Con › Name & Aussehen“.
 
-## 0.16.1 – Dezember 2026
+## 0.16.1 – 3. Dezember 2026
 
 - **Aushang passt sich an:** Ist die Pinnwand nur für Angemeldete, erklärt er „Anmelden“ mit Benutzername und Passwort, „Einmal anmelden – angemeldet bleiben“ und hilft bei fehlender Zugangs-Mail, vergessenem Passwort und neuem Handy. Offen bleibt es bei Name + PIN.
 - **Orga-Hinweise** nachgezogen: Konten und Zugangs-Mail, wer auf die Pinnwand darf, Person anlegen, Mitspieler aus der Liste, Textbausteine, Teilnehmer-Konten, Bug melden – weiter auf zwei Seiten.
 - **Anleitung für Veranstalter** (PDF): neuer Abschnitt „Teilnehmende, Konten und Pinnwand“, Textbausteine, Bug melden; die PDF-Vorlagen (druck/build_pdfs.py) mit denselben Texten.
 
-## 0.16.0 – Dezember 2026
+## 0.16.0 – 3. Dezember 2026
 
 - **Pinnwand nur für Angemeldete** (Verwaltung › Personen & PINs › „Wer darf auf die Pinnwand?“): automatisch zu, sobald die Con eine Anmeldung nutzt – oder fest offen/zu. Dann trägt sich niemand mehr selbst mit Name + PIN ein; Teilnehmende melden sich mit ihrem Konto an. Wer noch nicht angemeldet ist, landet beim Tippen auf „Tisch eröffnen“, „Mitspielen“ oder „Spiele eintragen“ gleich bei der Anmeldung.
 - **Person anlegen** für Helfer und Gäste ohne Anmeldung (Name + PIN von der Orga).
@@ -1279,7 +1279,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - Der Knopf unten auf der Pinnwand heißt jetzt einheitlich **„Anmelden & Benachrichtigungen“** (auch in Mails und Aushang).
 - Seitenleiste der Verwaltung: unten mehr Luft.
 
-## 0.15.0 – Dezember 2026
+## 0.15.0 – 3. Dezember 2026
 
 - **Teilnehmer-Konten** mit Benutzername und Passwort – über alle Cons hinweg: Sobald eine Anmeldung **bezahlt** ist (oder kostenlos bestätigt), kommt eine Mail mit Zahlungsbestätigung, Benutzername und Link zum **Passwort-Festlegen** (nie ein Passwort per Mail). Begleitpersonen ohne eigene Adresse stehen in derselben Mail.
 - **Anzeigename** auf der Pinnwand: Vorname + 2 Buchstaben des Nachnamens („Anna Al.“), bei Gleichstand ein Buchstabe mehr; Nickname in Klammern. Lange Namen werden mit „…“ gekürzt.
@@ -1291,7 +1291,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **Behoben:** Nach „Anmeldedaten löschen“ blieben Anmeldungen und Zimmerplan bei „Lädt …“ hängen. Gelöschte Anmeldungen haben jetzt einen eigenen Status: Sie zählen nirgends mehr als angemeldet (Liste, Plätze, Rundmail, Zugang) und dienen nur noch als Quelle für Einladungen.
 - Die Pinnwand bleibt in dieser Version offen wie bisher (Name + PIN geht weiter).
 
-## 0.14.0 – Dezember 2026
+## 0.14.0 – 3. Dezember 2026
 
 - **Textbausteine** für Rundmails und Einladungen: speichern, laden, überschreiben, löschen – gelten für alle Cons (praktisch für die nächste Con).
 - **Platzhalter** wie {Vorname}, {Name}, {Nummer}, {Betrag}, {Con}, {Con-Datum}, {Anmeldeschluss}, {Zahlungsinfo}, {Info}, {Anmeldelink}, {Pinnwand} – per Knopf einsetzen, auch im Betreff.
@@ -1299,23 +1299,23 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **Einladungen als vollständiger Brief** mit eigenem Betreff; die App hängt nur den persönlichen Anmeldelink und den Abmelde-Link an. Ein Einladungstext für „von Hand“ und „frühere Cons“.
 - **Updates gleich nach dem Einrichten vorbereiten:** Die Startseite bietet die Update-Funktion an, bis sie eingerichtet ist (oder „Brauche ich nicht“).
 
-## 0.13.3 – Dezember 2026
+## 0.13.3 – 2. Dezember 2026
 
 - **Benachrichtigungen einfacher:** Die Pinnwand fragt einmal im passenden Moment („Benachrichtigungen einschalten?“) – nach dem Anmelden mit Name + PIN, beim Eintragen und auf der Warteliste. Ein Tipp genügt.
 - **„PIN & Benachrichtigungen“** (unten auf der Pinnwand): zeigt, ob Benachrichtigungen auf diesem Gerät an sind, mit Einschalten, **Test senden** und Ausschalten – samt Hinweis, was zu tun ist (iPhone: erst zum Home-Bildschirm, blockiert: wo man es erlaubt).
 - Hat der Server ein Gerät nicht gespeichert, heißt es nicht mehr fälschlich „Benachrichtigungen an“.
 
-## 0.13.2 – Dezember 2026
+## 0.13.2 – 2. Dezember 2026
 
 - **Daten löschen auch vor der Con** (Admin › Daten nach der Con), z. B. Test- oder importierte Daten – mit deutlicher Warnung, dass dann alles gelöscht wird.
 - **Orga-Hinweise als echte A4-Seiten:** schon in der Vorschau auf Blätter aufgeteilt, so wie sie gedruckt werden – mit Fußzeile und „Seite x von y“ auf jeder Seite, jetzt auch in Safari.
 
-## 0.13.1 – Dezember 2026
+## 0.13.1 – 2. Dezember 2026
 
 - **Update-Hinweis führt direkt zu GitHub:** Einmal die Adresse des eigenen GitHub-Projekts eintragen, dann bringt „Update holen (GitHub)“ direkt an die richtige Stelle (GitHub fragt vorher nach der Anmeldung).
 - **Update-Funktion einrichten mit einem Klick:** Kopien vom Deploy-Knopf bringen „Update holen“ nicht mit – der Hinweis öffnet die fertige Datei auf GitHub, nur noch „Commit changes“.
 
-## 0.13.0 – Dezember 2026
+## 0.13.0 – 2. Dezember 2026
 
 - **Mehrere Admins:** Anmeldung mit **Benutzername** und Passwort. Der Haupt-Admin (wer eingerichtet hat) lädt unter Verwaltung › Admin › **Admins** weitere ein: Einladungslink (7 Tage, einmal gültig), die Person legt ihr eigenes Passwort fest. Zugang zurücksetzen (neuer Link) und Entfernen wirken sofort auf allen Geräten. Jeder Admin hat seine eigene Zwei-Faktor-Anmeldung.
 - Bisheriger Admin heißt nach dem Update **„admin“** – unter Admin-Zugang änderbar. Solange es nur einen Admin gibt, geht die Anmeldung auch ohne Benutzernamen.
@@ -1323,7 +1323,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **„Will ich spielen“ bei mitgebrachten Spielen:** Wer bestätigt angemeldet ist und bezahlt hat, zeigt Interesse; neben jedem Spiel zeigt eine **Heatmap**, wie viele es spielen wollen. Sortierung „Beliebteste zuerst“. Bei Cons ohne Anmeldung dürfen alle auf der Pinnwand.
 - Aushang, Orga-Hinweise und Anleitung für Veranstalter nachgezogen.
 
-## 0.12.0 – Dezember 2026
+## 0.12.0 – 2. Dezember 2026
 
 - **Verwaltung übersichtlicher:** Bereiche gruppiert nach Con, Teilnehmende, Anmeldung einrichten, Pinnwand und Admin; „Spielräume & Tische“ an einer Stelle (Räume und Felder beim Tisch eröffnen). Die Leiste links scrollt für sich und bleibt beim Anklicken stehen.
 - **Drucken über mehrere Seiten:** Listen im A4-Querformat mit wiederholtem Tabellenkopf, Fußzeile und Seitenzahl „Seite x von y“; Orga-Hinweise und Namensschilder ohne leere Seiten.
@@ -1333,7 +1333,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **Zwei-Faktor gleich bei der Einrichtung** anbieten, mit **Wiederherstellungscode** zum Ausdrucken (gilt einmal, falls das Handy weg ist).
 - Export & Druck: alle Knöpfe einheitlich.
 
-## 0.11.0 – Dezember 2026
+## 0.11.0 – 2. Dezember 2026
 
 - **Meine Daten löschen:** Teilnehmende löschen ihre Anmeldung samt Angaben selbst („Meine Anmeldung“ › Meine Daten löschen; nicht wenn schon bezahlt).
 - **Namensschilder** zum Drucken (90 × 55 mm, 10 pro Seite, Nickname groß).
@@ -1341,7 +1341,7 @@ Korrekturen aus einem QA-Lauf über das Zusammenspiel von Modulen und Einstellun
 - **Unter 18:** Minderjährige melden sich nur mit volljähriger Aufsichtsperson vor Ort an (von der Orga abschaltbar); steht in Liste, CSV und Teilnehmerliste.
 - Schmale Handys (ab 320 Pixel): nichts ragt mehr über den Rand.
 
-## 0.10.0 – Dezember 2026
+## 0.10.0 – 2. Dezember 2026
 
 - **Anmeldung zur Con:** Formular mit Begleitpersonen, Tagesgast oder Übernachtung, Zimmerarten, Verpflegung (vegetarisch/vegan), Kosten automatisch, Warteliste, „Meine Anmeldung“ zum Ändern und Stornieren.
 - **Verwaltungsseite** für Handy, iPad und PC („⚙️ Einstellungen“): alle Einstellungen der Pinnwand und der Anmeldung an einem Ort.
