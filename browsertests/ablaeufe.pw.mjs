@@ -181,3 +181,22 @@ test('Schnell weitergeklickt: Eine verspätete Antwort überschreibt die neue Se
     const done = p.waitForResponse(route); hold(); await done; await p.waitForTimeout(400); await expect(p.locator('main')).not.toContainText('Schritt 1 von'); await expect(p.locator('.section-h').first()).toBeVisible(); await p.unroute(route);
   }
 });
+
+/* Verbindung bricht mitten in der Antwort ab: Das zählt als Verbindungsfehler, nie als leere Antwort. */
+const cut = (p, url) => p.route(url, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"li' }), { times: 1 });
+test('Abgebrochene Antwort – Startseite: verständliche Meldung statt Absturz', async ({ open }) => {
+  const p = await open('admin', '/#/'); await cut(p, '**/api/cons'); await p.reload(); await expect(p.locator('main')).toContainText('Keine Verbindung zum Server');
+  await p.reload(); await expect(p.locator('.section-h').first()).toBeVisible();
+});
+test('Abgebrochene Antwort – Rechnung prüfen: nie „echt“', async ({ open }) => {
+  const p = await open('gast', '/rechnung-pruefen'); await cut(p, '**/api/rechnung-pruefen*'); await p.fill('#nr', 'R-1'); await p.fill('#code', 'ABCD'); await p.locator('#f button[type=submit]').click();
+  await expect(p.locator('#out')).not.toContainText('Prüfe …'); await expect(p.locator('#out')).not.toContainText('echt'); await expect(p.locator('#out')).toContainText('Keine Verbindung zum Server');
+});
+test('Abgebrochene Antwort – Vorabprüfung: nie „keine Funde“', async ({ open }) => {
+  const p = await open('admin', V); await cut(p, '**/orga/pruefung');
+  expect(await p.evaluate(async () => { try { return await (await import('/pruefung.js')).loadChecks('demo', localStorage.getItem('cv.adminToken')); } catch (e) { return e.message; } })).toContain('Keine Verbindung zum Server');
+});
+test('Abgebrochene Antwort – Leiste: „Update verfügbar“ kommt beim nächsten Seitenaufruf', async ({ open }) => {
+  const p = await open('gast', '/impressum', { newest: '97.' + Math.floor(Math.random() * 1e6) + '.0' }); await p.evaluate(t => localStorage.setItem('cv.adminToken', t), admin());
+  await cut(p, '**/api/admin/me'); await p.goto('/c/demo'); await p.waitForTimeout(1200); await p.goto('/c/demo/anmeldung'); await expect(p.locator('#ls-up')).toContainText('Update verfügbar');
+});

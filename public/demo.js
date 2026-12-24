@@ -4,7 +4,7 @@
 (async () => {
   const KEY = 'cv.adminToken';
   const tok = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
-  const get = async (p, o = {}) => { const r = await fetch('/api/' + p, o); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Fehler ' + r.status); return d; };
+  const get = async (p, o = {}) => { const r = await fetch('/api/' + p, o); const d = await window.CV.json(r); if (!r.ok) throw new Error(d.error || 'Fehler ' + r.status); return d; };
   const auth = () => (tok() ? { authorization: 'Bearer ' + tok() } : {});
   let st; try { st = await get('status'); } catch { return; }
   if (!st.demo) return;

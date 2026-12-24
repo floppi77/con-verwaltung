@@ -297,6 +297,11 @@
     ta.remove(); if (last && last.focus) last.focus({ preventScroll: true });
     return ok;
   };
+  /** Antwort des Servers lesen. Bricht die Verbindung mitten in einer guten Antwort ab (schlechtes Netz, Seite verlassen), ist das ein Verbindungsfehler, keine leere Antwort. */
+  window.CV.json = async function (res) {
+    try { return await res.json(); } catch { if (!res.ok) return {}; }
+    throw Object.assign(new Error(T('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.')), { offline: true });
+  };
   window.CV.t = t;
   window.CV.T = T;
   window.CV.tf = tf;

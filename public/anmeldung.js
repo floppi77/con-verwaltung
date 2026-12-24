@@ -35,8 +35,7 @@ async function api(path, body, reg, inviteTok) {
   let res;
   try { res = await fetch(API + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
-  let data = {};
-  try { data = await res.json(); } catch { /* leer */ }
+  const data = await window.CV.json(res);
   if (!res.ok) { const e = new Error(data.error || 'Unbekannter Fehler (' + res.status + ').'); e.status = res.status; e.data = data; throw e; }
   return data;
 }

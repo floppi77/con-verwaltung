@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.88.7 – Dezember 2026
+
+- Behoben: Brach die Verbindung mitten in einer Antwort des Servers ab, behandelte die Con-Verwaltung sie wie eine leere Antwort. Die Startseite stürzte dann ab, „Rechnung prüfen“ nannte die Rechnung echt, ohne Daten zu zeigen, und die Prüfung vor dem Veröffentlichen einer Con meldete keine Funde. Jetzt steht dort überall „Keine Verbindung zum Server“.
+
 ## 0.88.6 – Dezember 2026
 
 - Behoben: Wer die Pinnwand einer archivierten oder unveröffentlichten Con aufrief, löste im Hintergrund einen Fehler aus. Die Orga bekam dadurch eine Störungsmeldung.

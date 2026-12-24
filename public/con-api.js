@@ -44,8 +44,7 @@ window.createConBackend = function (slug, opts) {
     let res;
     try { res = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
     catch { throw new Error('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.'); }
-    let data = {};
-    try { data = await res.json(); } catch { /* leer */ }
+    const data = await window.CV.json(res);
     if (res.status === 410 && data.archived) {
       // Archiviert: nur der Admin darf noch hinein. Lag ein Orga-Zugang vorn, mit dem Admin-Zugang noch einmal versuchen.
       if (bearer && adminToken() && bearer !== adminToken() && !o.retried) return req(method, path, body, { ...o, bearer: adminToken(), retried: true });
@@ -332,7 +331,7 @@ window.createConBackend = function (slug, opts) {
       try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^cv\..+\.people$/.test(k) && k !== KEY_PEOPLE) all.push(JSON.parse(localStorage.getItem(k) || '{}')); } } catch { /* dann nur diese Con */ }
       const own = all.flatMap(m => Object.values(m || {})).filter(p => p && p.account && p.token).map(p => p.token).slice(0, 30).join(',');
       const a = this.account(), res = await fetch('/api/konto' + (path ? '/' + path : ''), { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', 'x-account': a ? a.token : '', 'x-person': own }, body: body === undefined ? undefined : JSON.stringify(body) });
-      const d = await res.json().catch(() => ({}));
+      const d = await window.CV.json(res);
       if (!res.ok) { if (res.status === 401) ls.set('cv.account', null); throw new Error(d.error || 'Fehler ' + res.status); }
       return d;
     },
@@ -359,7 +358,7 @@ window.createConBackend = function (slug, opts) {
     /** Admin der Instanz direkt auf der Pinnwand anmelden (gleiches Passwort wie auf der Startseite). */
     async adminLogin(password, code, username) {
       const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: username || undefined, password, code: code || undefined }) });
-      const d = await res.json().catch(() => ({}));
+      const d = await window.CV.json(res);
       if (!res.ok) throw new Error(d.error || 'Anmeldung fehlgeschlagen.');
       if (d.need2fa) return 'need2fa'; // Zwei-Faktor: Code aus der Authenticator-App fehlt noch
       ls.set('cv.adminToken', d.token); ls.set('cv.adminUser', d.username || null); orgaOk = true; return d.recovered ? 'recovered' : true;

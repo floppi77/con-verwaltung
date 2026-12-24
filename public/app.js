@@ -41,8 +41,7 @@ async function api(path, body, again) {
   let res;
   try { res = await fetch('/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw Object.assign(new Error('Keine Verbindung zum Server.'), { offline: true }); }
-  let data = {};
-  try { data = await res.json(); } catch { /* leer */ }
+  const data = await window.CV.json(res);
   // Anmeldung beim Speichern abgelaufen: neu anmelden im Fenster darüber, Eingaben bleiben, dann einmal wiederholen (sitzung.js)
   if ((res.status === 401 || res.status === 403) && body !== undefined && !again && t && path !== 'admin/login' && await adminExpired(t)) {
     adminToken = store.get(KEY_ADMIN); syncAdminBtn(); return api(path, body, true);

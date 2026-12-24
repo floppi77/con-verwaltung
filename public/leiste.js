@@ -220,7 +220,7 @@
   /** Gemerktes Ergebnis { who, at, own, v }: So steht der Streifen beim nächsten Seitenaufruf sofort da. Gilt nur für diese Anmeldung. */
   const known = () => { try { const u = JSON.parse(store.get(UP) || '{}'); return u.who === store.get(TOKEN).slice(-10) ? u : {}; } catch { return {}; } };
   const learn = x => { store.set(UP, JSON.stringify({ ...known(), who: store.get(TOKEN).slice(-10), ...x })); strip(); };
-  const ask = async (path, body) => { const r = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + store.get(TOKEN) }, body: body && JSON.stringify(body) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || T('Keine Verbindung zum Server.')); return d; };
+  const ask = async (path, body) => { const r = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + store.get(TOKEN) }, body: body && JSON.stringify(body) }), d = await window.CV.json(r); if (!r.ok) throw new Error(d.error || T('Keine Verbindung zum Server.')); return d; };
   /** Neueste Version im Original-Projekt. */
   const latest = async () => (await (await fetch('https://raw.githubusercontent.com/floppi77/con-verwaltung/main/package.json', { cache: 'no-store' })).json()).version || '';
   /** Höchstens alle fünf Minuten nachsehen. Ging es schief (kein Netz, Seite gleich wieder verlassen), versucht es die nächste Seite erneut. */

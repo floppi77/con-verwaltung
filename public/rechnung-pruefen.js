@@ -14,7 +14,7 @@ $('f').addEventListener('submit', async e => {
   const out = $('out'); out.replaceChildren(el('p', { class: 'help', text: T('Prüfe …') }));
   try {
     const res = await fetch('/api/rechnung-pruefen?nr=' + encodeURIComponent($('nr').value.trim()) + '&code=' + encodeURIComponent($('code').value.trim()));
-    const d = await res.json().catch(() => ({}));
+    const d = await window.CV.json(res);
     if (!res.ok) throw new Error(d.error ? T(d.error) : T('Das hat nicht geklappt. Bitte noch einmal versuchen.'));
     const row = (k, v, big) => [el('dt', { text: T(k) }), el('dd', { text: v, translate: 'no', style: 'margin:0;' + (big ? 'font-weight:700;font-size:1.1em' : '') })];
     const date = d.issueDate ? new Date(d.issueDate + 'T12:00:00Z').toLocaleDateString(window.CV?.locale || undefined, { timeZone: 'UTC' }) : '';

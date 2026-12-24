@@ -63,8 +63,7 @@ async function api(path, body, again) {
   let res;
   try { res = await fetch(API + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw new Error(T('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.')); }
-  let data = {};
-  try { data = await res.json(); } catch { /* leer */ }
+  const data = await window.CV.json(res);
   if ((res.status === 401 || res.status === 403) && body !== undefined && !again && t && await expired(t)) return api(path, body, true);
   if (!res.ok) { const e = new Error(data.error ? T(data.error) : tf('Unbekannter Fehler ({*}).', res.status)); e.status = res.status; e.data = data; throw e; }
   // geänderte Angaben der Con (Zeitraum, Fristen, Preise …) → Platzhalter-Werte beim nächsten Zeichnen neu laden
@@ -77,8 +76,7 @@ async function apiUpload(path, blob, again) {
   let res; const t = token();
   try { res = await fetch(API + path, { method: 'POST', headers: { 'content-type': blob.type || 'application/octet-stream', authorization: 'Bearer ' + t /* i18n-ok: Kopfzeile */ }, body: blob }); }
   catch { throw new Error(T('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.')); }
-  let data = {};
-  try { data = await res.json(); } catch { /* leer */ }
+  const data = await window.CV.json(res);
   if ((res.status === 401 || res.status === 403) && !again && t && await expired(t)) return apiUpload(path, blob, true);
   if (!res.ok) throw new Error(data.error ? T(data.error) : tf('Unbekannter Fehler ({*}).', res.status));
   return data;
@@ -87,8 +85,7 @@ async function rootApi(path, body, again) {
   let res; const t = ls('cv.adminToken');
   try { res = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t /* i18n-ok: Kopfzeile */ }, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw new Error(T('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.')); }
-  let data = {};
-  try { data = await res.json(); } catch { /* leer */ }
+  const data = await window.CV.json(res);
   if ((res.status === 401 || res.status === 403) && body !== undefined && !again && t && await expired(t)) return rootApi(path, body, true);
   if (!res.ok) throw new Error(data.error ? T(data.error) : tf('Unbekannter Fehler ({*}).', res.status));
   return data;

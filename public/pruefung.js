@@ -18,8 +18,7 @@ export async function loadChecks(slug, token, reg) {
   const headers = { 'content-type': 'application/json' };
   if (token) headers.authorization = tf('Bearer {*}', token);
   const res = await fetch('/api/c/' + encodeURIComponent(slug) + '/orga/pruefung', reg ? { method: 'POST', headers, body: JSON.stringify({ reg }) } : { headers });
-  let data = {};
-  try { data = await res.json(); } catch { /* leer */ }
+  const data = await window.CV.json(res);
   if (!res.ok) throw new Error(data.error || T('Die Vorabprüfung ging gerade nicht.'));
   return data.checks || [];
 }

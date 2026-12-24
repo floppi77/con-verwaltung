@@ -40,7 +40,7 @@ export function sessionExpired(kind, plain) {
         try {
           const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ username: u.value.trim() || undefined, password: pw.value, code: code.value.trim() || undefined }) });
-          const r = await res.json().catch(() => ({}));
+          const r = await window.CV.json(res);
           if (!res.ok) throw new Error(r.error || T('Anmelden hat nicht geklappt.'));
           if (r.need2fa) { codeF.hidden = false; code.focus(); return; }
           try { localStorage.setItem('cv.adminToken', r.token); localStorage.setItem('cv.adminUser', r.username || ''); } catch { /* privat */ }
