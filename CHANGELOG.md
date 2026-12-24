@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.88.1 – Dezember 2026
+
+- Update-Hinweis: **„Jetzt sichern“** legt nur noch die Sicherung an. Das Herunterladen als Datei ist ein eigener Knopf und freiwillig.
+- Behoben: In der ersten Minute nach einem Update konnte eine Seite leer bleiben, weil der Server kurz alte und neue Dateien gemischt ausliefert. Die Seite sagt jetzt Bescheid und lädt sich von selbst neu. Klappt es nach fünf Versuchen nicht, erscheint ein Knopf „Neu laden“.
+- Solche kurzen Aussetzer stehen nicht mehr unter „Störungen“, wenn die Seite danach normal lädt.
+
 ## 0.88.0 – Dezember 2026
 
 **Neuer Name: MeepleHost**

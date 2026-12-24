@@ -266,7 +266,7 @@ def build():
     y = text(y, 'Zeigt die Startseite (als Admin) <b>„Neue Version … verfügbar“</b>, übernimmst du sie mit einem Klick. Was neu ist: '
                 + link(REPO + '/blob/main/CHANGELOG.md', 'CHANGELOG.md') + ' · ausführlich: ' + link(REPO + '/blob/main/docs/Update.md', 'docs/Update.md') + '.')
     y = bullets(y, [
-        'Zuerst dort auf <b>„Sichern und herunterladen“</b> tippen. So hast du deine Daten als Datei, falls beim Update etwas schiefgeht.',
+        'Zuerst dort auf <b>„Jetzt sichern“</b> tippen. Geht beim Update etwas schief, spielst du den Stand unter <b>Datensicherung</b> zurück. Wer mag, lädt die Sicherung zusätzlich als Datei herunter.',
         'Beim ersten Mal die Adresse deines GitHub-Projekts eintragen; danach führt <b>„Update holen (GitHub)“</b> hin: <b>„Run workflow“</b> › grüner Knopf. '
         '<b>Einmalig:</b> „Update-Funktion einrichten (GitHub)“ auf der Startseite, dort <b>„Commit changes“</b>. Später ändern: <b>Einstellungen › System › Updates</b>.',
         'Nach etwa einer Minute ist der Lauf grün; Cloudflare veröffentlicht <b>von selbst</b> (1–3 Minuten, mit Datenbank-Erweiterungen). '

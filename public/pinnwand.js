@@ -3220,5 +3220,6 @@
     if (!busy && document.visibilityState === 'visible' && Date.now() - lastPoll >= due - 1000) { lastPoll = Date.now(); refresh(); }
   }, 10000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy && !anyOpen()) refresh(); });
+  window.CV_READY?.(); // die Seite steht (stoerung.js)
 
 })();

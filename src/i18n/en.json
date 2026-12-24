@@ -6611,10 +6611,7 @@
 "Mails gehen raus, aber ohne Anhänge: Im Skript steckt noch eine ältere Fassung. Kopiere den Code unten und ersetze ihn im Skript.": "Emails are being sent, but without attachments: the script is still an older version. Copy the code below and replace it in the script.",
 "Schon eingerichtet. Zum Aktualisieren: Code kopieren, im Skript ersetzen und dort als neue Version bereitstellen. Danach in Schritt 3 auf „Verbindung prüfen“ tippen. Speichern musst du nichts.": "Already set up. To update: copy the code, replace it in the script and deploy it there as a new version. Then tap “Check connection” in step 3. You don't need to save anything.",
 "Verbindung prüfen": "Check connection",
-"✓ Gesichert und heruntergeladen. Bewahre die Datei sicher auf, sie enthält persönliche Daten.": "✓ Backed up and downloaded. Keep the file safe, it contains personal data.",
-"✓ Gesichert. Herunterladen kann nur der Haupt-Admin.": "✓ Backed up. Only the main admin can download it.",
 "Datensicherung öffnen": "Open backups",
-"Sichern und herunterladen": "Back up and download",
 "1. Daten sichern": "1. Back up your data",
 "Automatisch ging es mehrmals nicht. Stimmt die Adresse?": "Sending it automatically failed several times. Is the address correct?",
 "Ließ sich nicht automatisch verschicken. Sobald der Mailversand wieder läuft, geht sie von selbst raus.": "Could not be sent automatically. It goes out by itself as soon as email sending works again.",
@@ -6628,5 +6625,8 @@
 "Google hat diese eine Mail nicht angenommen (Adresse falsch oder Tagesgrenze erreicht).": "Google did not accept this one email (wrong address or daily limit reached).",
 "Der Mailversand geht gerade nicht. Deine Auskunft kommt von selbst an {*}, sobald er wieder läuft.": "Email sending is not working right now. Your data report will be sent to {1} automatically as soon as it works again.",
 "Eine Datenauskunft wartet, weil der Mailversand gerade nicht geht. Danach verschickt die App sie von selbst.": "A data report is waiting because email sending is not working right now. The app sends it by itself afterwards.",
-"{*} Datenauskünfte warten, weil der Mailversand gerade nicht geht. Danach verschickt die App sie von selbst.": "{1} data reports are waiting because email sending is not working right now. The app sends them by itself afterwards."
+"{*} Datenauskünfte warten, weil der Mailversand gerade nicht geht. Danach verschickt die App sie von selbst.": "{1} data reports are waiting because email sending is not working right now. The app sends them by itself afterwards.",
+"✓ Gesichert.": "✓ Backed up.",
+"✓ Heruntergeladen. Die Datei enthält persönliche Daten, bewahre sie sicher auf.": "✓ Downloaded. The file contains personal data, keep it safe.",
+"Freiwillig: zusätzlich als Datei auf deinem Gerät": "Optional: also as a file on your device"
 }

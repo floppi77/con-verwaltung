@@ -67,12 +67,13 @@ test('Menüs zeigen alle Bereiche, ohne „Weniger anzeigen“', async ({ open }
   const all = await set.evaluateAll(l => l.map(a => a.getAttribute('href'))); for (const x of ['sprache', 'auskunft', 'finanzamt', 'stoerungen', 'archiv']) expect(all).toContain('#/einstellungen/' + x);
 });
 
-test('Neue Version: erst sichern und herunterladen, dann holen', async ({ open }) => {
+test('Neue Version: erst sichern, Herunterladen ist freiwillig, dann holen', async ({ open }) => {
   const p = await open('admin', '/#/'), headers = { 'access-control-allow-origin': '*' };
   await p.route('https://raw.githubusercontent.com/**/package.json', r => r.fulfill({ headers, json: { version: '99.0.0' } })); await p.route('https://api.github.com/**', r => r.fulfill({ headers, json: {} }));
   await p.route('**/api/admin/github', r => r.fulfill({ json: { repo: 'anna/con-verwaltung' } })); await p.goto('/#/einstellungen/updates'); await p.reload();
-  const b = p.locator('button', { hasText: 'Sichern und herunterladen' }); await expect(b).toBeEnabled(); await expect(p.locator('a', { hasText: 'Update holen (GitHub)' })).toBeVisible();
-  const [d] = await Promise.all([p.waitForEvent('download'), b.click()]); expect(d.suggestedFilename()).toMatch(/^meeplehost-sicherung-\d{4}-\d\d-\d\d\.json$/); await expect(p.locator('body')).toContainText('Gesichert und heruntergeladen');
+  const b = p.locator('button', { hasText: 'Jetzt sichern' }); await expect(b).toBeEnabled(); await expect(p.locator('a', { hasText: 'Update holen (GitHub)' })).toBeVisible();
+  let files = 0; p.on('download', () => files++); await b.click(); await expect(p.locator('body')).toContainText('✓ Gesichert.'); expect(files).toBe(0); await clean(p); // sichern lädt nichts herunter
+  const [d] = await Promise.all([p.waitForEvent('download'), p.locator('button', { hasText: 'Herunterladen' }).first().click()]); expect(d.suggestedFilename()).toMatch(/^meeplehost-sicherung-\d{4}-\d\d-\d\d\.json$/); await expect(p.locator('body')).toContainText('✓ Heruntergeladen.');
 });
 
 test('Einnahmen-Überschuss: Zahlen da, Buchungsliste lässt sich laden', async ({ open }, info) => {

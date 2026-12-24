@@ -2230,6 +2230,7 @@ async function start() {
     // ohne #bereich immer am Anfang: am PC der Überblick, am Handy das Menü
     route();
   } catch (e) {
+    if (e instanceof TypeError || e instanceof ReferenceError) throw e; // Dateien passen nicht zusammen (kurz nach einem Update): stoerung.js lädt neu
     if (e.status !== 410 && (!token() || e.status === 403)) e.status = 401; // ohne Anmeldung: Entwürfe melden 404 – trotzdem den Hinweis zur Anmeldung zeigen
     $('vw').classList.remove('list'); $('nav').replaceChildren();
     if (e.status === 401 && ls('cv.adminToken')) { // hier stand eine Anmeldung, die der Server nicht mehr kennt
@@ -2249,4 +2250,4 @@ async function start() {
       el('a', { class: 'btn btn-primary', href: '/c/' + SLUG }, T('Zur Pinnwand'))));
   }
 }
-start();
+start().then(() => window.CV_READY?.());

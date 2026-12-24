@@ -267,7 +267,7 @@ def build():
     y = text(y, 'If the start page (as admin) shows <b>“New version … available”</b>, you take it over with one click. What\'s new: '
                 + link(REPO + '/blob/main/CHANGELOG.md', 'CHANGELOG.md') + ' · in detail (German): ' + link(REPO + '/blob/main/docs/Update.md', 'docs/Update.md') + '.')
     y = bullets(y, [
-        'First tap <b>“Back up and download”</b> there. This gives you your data as a file in case something goes wrong during the update.',
+        'First tap <b>“Back up now”</b> there. If something goes wrong during the update, restore that state under <b>Backups</b>. If you like, also download the backup as a file.',
         'The first time, enter the address of your GitHub project; after that <b>“Fetch update (GitHub)”</b> leads there: <b>“Run workflow”</b> › green button. '
         '<b>Once:</b> “Set up the update function (GitHub)” on the start page, there <b>“Commit changes”</b>. Change it later: <b>Settings › System › Updates</b>.',
         'After about a minute the run is green; Cloudflare publishes <b>by itself</b> (1–3 minutes, with database extensions). '

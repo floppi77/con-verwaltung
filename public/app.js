@@ -38,7 +38,9 @@ function el(tag, attrs, ...kids) {
 async function api(path, body, again) {
   const headers = { 'content-type': 'application/json' }, t = adminToken;
   if (t) headers.authorization = 'Bearer ' + t;
-  const res = await fetch('/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  let res;
+  try { res = await fetch('/api/' + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
+  catch { throw Object.assign(new Error('Keine Verbindung zum Server.'), { offline: true }); }
   let data = {};
   try { data = await res.json(); } catch { /* leer */ }
   // Anmeldung beim Speichern abgelaufen: neu anmelden im Fenster darüber, Eingaben bleiben, dann einmal wiederholen (sitzung.js)
@@ -1226,7 +1228,8 @@ async function load() {
     renderFoot();
     applyStartTheme(status.theme);
   } catch (e) {
-    $('main').replaceChildren(el('div', { class: 'err', text: 'Keine Verbindung: ' + e.message }));
+    if (e instanceof TypeError || e instanceof ReferenceError) throw e; // Dateien passen nicht zusammen (kurz nach einem Update): stoerung.js lädt neu
+    $('main').replaceChildren(el('div', { class: 'err', text: e.offline ? e.message : 'Keine Verbindung: ' + e.message }));
     return;
   }
   route();
@@ -1235,4 +1238,4 @@ window.addEventListener('hashchange', route);
 window.addEventListener('cv-leiste-ende', e => { e.preventDefault(); logout(); }); // „Abmelden“ in der Leiste oben
 // Klick daneben schließt offene „⋯“-Menüs der Con-Karten
 document.addEventListener('click', e => { for (const m of document.querySelectorAll('.con-menu:not([hidden])')) if (!m.parentNode.contains(e.target)) { m.hidden = true; m.parentNode.querySelector('[aria-haspopup]')?.setAttribute('aria-expanded', 'false'); } });
-load();
+load().then(() => window.CV_READY?.());

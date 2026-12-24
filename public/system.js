@@ -12,19 +12,21 @@ export async function downloadBackup(el, rootApi, b) {
   const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ ...head, parts })], { type: 'application/json' })), download: 'meeplehost-sicherung-' + new Date(b.atMs).toLocaleDateString('sv-SE') + '.json' });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
 }
-/** Vor einem Update: mit einem Tipp sichern und (Haupt-Admin) gleich herunterladen. */
+/** Vor einem Update: mit einem Tipp sichern. Der Haupt-Admin kann die Sicherung danach zusätzlich als Datei laden (freiwillig). */
 export function backupBeforeUpdate(el, rootApi) {
-  const line = el('div', { class: 'help', style: 'margin:0', role: 'status', text: T('Lädt …') }), err = el('div', { class: 'err', role: 'alert' });
-  let owner = false;
-  const show = (last, fresh) => { line.textContent = !last ? T('Noch keine Sicherung') : fresh ? (owner ? T('✓ Gesichert und heruntergeladen. Bewahre die Datei sicher auf, sie enthält persönliche Daten.') : T('✓ Gesichert. Herunterladen kann nur der Haupt-Admin.')) : tf('Letzte Sicherung {*}', ago(last.atMs)); };
-  const btn = el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: true, onclick: async () => {
-    const label = btn.textContent; err.replaceChildren(); btn.disabled = true; btn.textContent = T('Sichert …');
-    try { const d = await rootApi('/api/admin/sicherung', {}); if (owner) await downloadBackup(el, rootApi, d.backups[0]); show(d.backups[0], true); }
-    catch (e) { err.replaceChildren(e.message + ' ', el('a', { href: '#/einstellungen/sicherung', text: T('Datensicherung öffnen') })); }
-    btn.disabled = false; btn.textContent = label;
-  } }, T('Jetzt sichern'));
-  rootApi('/api/admin/sicherung').then(d => { owner = d.owner; btn.textContent = owner ? T('Sichern und herunterladen') : T('Jetzt sichern'); btn.disabled = false; show(d.backups[0]); }).catch(e => { line.textContent = e.message; });
-  return el('div', { style: 'display:grid;gap:6px' }, el('b', { text: T('1. Daten sichern') }), el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px 12px;flex-wrap:wrap;align-items:center' }, btn, line), err);
+  const line = el('span', { class: 'help', style: 'margin:0', role: 'status', text: T('Lädt …') }), err = el('div', { class: 'err', role: 'alert' });
+  let owner = false, last = null;
+  const run = async (b, wait, fn) => {
+    const label = b.textContent; err.replaceChildren(); save.disabled = load.disabled = true; b.textContent = wait;
+    try { await fn(); } catch (e) { err.replaceChildren(e.message + ' ', el('a', { href: '#/einstellungen/sicherung', text: T('Datensicherung öffnen') })); }
+    b.textContent = label; save.disabled = load.disabled = false;
+  };
+  const save = el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: true, onclick: () => run(save, T('Sichert …'), async () => { last = (await rootApi('/api/admin/sicherung', {})).backups[0]; show(T('✓ Gesichert.')); }) }, T('Jetzt sichern'));
+  const load = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => run(load, T('Lädt …'), async () => { await downloadBackup(el, rootApi, last); show(T('✓ Heruntergeladen. Die Datei enthält persönliche Daten, bewahre sie sicher auf.')); }) }, T('Herunterladen'));
+  const extra = el('div', { class: 'row', style: 'justify-content:flex-start;gap:6px 12px;flex-wrap:wrap;align-items:center', hidden: true }, load, el('span', { class: 'help', style: 'margin:0', text: T('Freiwillig: zusätzlich als Datei auf deinem Gerät') }));
+  const show = text => { line.textContent = text; extra.hidden = !(owner && last); };
+  rootApi('/api/admin/sicherung').then(d => { owner = d.owner; last = d.backups[0] || null; save.disabled = false; show(last ? tf('Letzte Sicherung {*}', ago(last.atMs)) : T('Noch keine Sicherung')); }).catch(e => { line.textContent = e.message; });
+  return el('div', { style: 'display:grid;gap:8px' }, el('b', { text: T('1. Daten sichern') }), el('div', { class: 'row', style: 'justify-content:flex-start;gap:6px 12px;flex-wrap:wrap;align-items:center' }, save, line), extra, err);
 }
 
 export function backupSection(k) {

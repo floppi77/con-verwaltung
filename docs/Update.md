@@ -12,7 +12,7 @@ Deine MeepleHost-Seite ist eine **eigene Kopie** des Projekts in deinem GitHub-K
 4. Nach etwa einer Minute ist der Lauf grün. Cloudflare veröffentlicht danach **von selbst** neu (meist 1–3 Minuten), inklusive nötiger Datenbank-Erweiterungen.
 5. Startseite neu laden: unten steht die neue Versionsnummer.
 
-**Vorher sichern:** Im Hinweis auf die neue Version steht zuerst **„Sichern und herunterladen“** (ab Version 0.88.0; in 0.87 unter **Einstellungen › System › Datensicherung**). Die Datei enthält persönliche Daten, bewahre sie sicher auf. Geht beim Update etwas schief, spielst du sie unter **Datensicherung** wieder zurück. Herunterladen kann nur der Haupt-Admin; andere Admins legen die Sicherung in der App an.
+**Vorher sichern:** Im Hinweis auf die neue Version steht zuerst **„Jetzt sichern“** (ab Version 0.88.0; in 0.87 unter **Einstellungen › System › Datensicherung**). Wer mag, lädt die Sicherung danach zusätzlich herunter. Die Datei enthält persönliche Daten, bewahre sie sicher auf. Geht beim Update etwas schief, spielst du sie unter **Datensicherung** wieder zurück. Herunterladen kann nur der Haupt-Admin; andere Admins legen die Sicherung in der App an.
 
 **Am besten nicht während einer Con** aktualisieren – sondern davor oder danach.
 

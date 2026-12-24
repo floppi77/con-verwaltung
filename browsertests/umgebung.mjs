@@ -28,7 +28,7 @@ export const inspect = () => {
   return { text: text.slice(0, 5), wide: Math.max(0, document.documentElement.scrollWidth - W - 1), out: out.slice(0, 5), zoom: zoom.slice(0, 5) };
 };
 
-/** test mit: open(rolle, adresse, { lang }) → Seite; rolle: 'gast' | 'person' | 'admin'. Fehler der Seite lassen den Test scheitern. */
+/** test mit: open(rolle, adresse, { lang }) → Seite; rolle: 'gast' | 'person' | 'admin'. Fehler der Seite lassen den Test scheitern (außer mit errorsOk). */
 export const test = base.extend({
   open: async ({ browser, contextOptions }, use, info) => {
     const list = [];
@@ -38,7 +38,7 @@ export const test = base.extend({
       const ls = { 'cv.demo.barMin': '1', ...(role === 'admin' ? { 'cv.adminToken': admin() } : {}), ...o.storage };
       if (role === 'person') { const p = o.person || (await api('demo/person', {}, admin())).person; ls['cv.demo.people'] = JSON.stringify({ [p.name.toLowerCase()]: p }); }
       await c.addInitScript(l => { for (const k in l) if (localStorage.getItem(k) === null) localStorage.setItem(k, l[k]); }, ls);
-      const p = await c.newPage(), errors = []; list.push({ c, url, errors });
+      const p = await c.newPage(), errors = []; list.push({ c, url, errors: o.errorsOk ? [] : errors });
       p.on('pageerror', e => errors.push('Skript: ' + e.message)); p.on('response', r => { if (r.status() >= 400 && !(o.allow || []).includes(r.status())) errors.push(r.status() + ' ' + r.url().replace(URL_BASE, '')); });
       await p.goto(url); return p;
     });

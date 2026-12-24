@@ -878,4 +878,4 @@ function boardCard(m) {
     ...rows);
 }
 
-start();
+start().then(() => window.CV_READY?.());
