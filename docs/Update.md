@@ -4,7 +4,7 @@ Deine Con-Verwaltung ist eine **eigene Kopie** des Projekts in deinem GitHub-Kon
 
 ## So geht’s
 
-1. Als Admin zeigt dir die Startseite deiner Con-Verwaltung ganz oben, direkt unter der Kopfzeile, **„Neue Version … verfügbar“**. Was neu ist, steht in [CHANGELOG.md](../CHANGELOG.md).
+1. Als Admin zeigt dir die Startseite deiner Con-Verwaltung ganz oben, direkt unter der Kopfzeile, **„Neue Version … verfügbar“**. Auf allen anderen Seiten sieht der Haupt-Admin oben einen kleinen Hinweis **„Update verfügbar“**, der direkt zu **Einstellungen › System › Updates** führt. „Hinweis nicht mehr anzeigen“ blendet beides bis zur nächsten neuen Version aus. Was neu ist, steht in [CHANGELOG.md](../CHANGELOG.md).
 2. Beim ersten Mal dort die Adresse deines GitHub-Projekts eintragen (z. B. `https://github.com/<dein-name>/con-verwaltung`) – danach führt der Knopf **„Update holen (GitHub)“** direkt an die richtige Stelle. (Ohne den Knopf: auf GitHub dein Projekt › oben **Actions** › links **„Update holen“**.)
 3. Rechts **„Run workflow“** › grüner Knopf **„Run workflow“**.
 4. Nach etwa einer Minute ist der Lauf grün. Cloudflare veröffentlicht danach **von selbst** neu (meist 1–3 Minuten), inklusive nötiger Datenbank-Erweiterungen.

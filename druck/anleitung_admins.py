@@ -162,7 +162,7 @@ def build():
                              'Auf Wunsch (Einstellungen › System › Archiv) werden archivierte Cons <b>nach 3 Monaten</b> gelöscht; Einwilligungen für Einladungen bleiben in der Einladungsliste.'),
         ('Knöpfe je Con', '<b>Verwaltung</b> · <b>Veröffentlichen</b> / <b>Als Entwurf</b> · <b>Archivieren</b> / <b>Wieder aktiv</b> · '
                           '<b>Löschen</b> (nur mit Eingabe des Kürzels – löscht alles endgültig).'),
-        ('Einstellungen', 'Oben in der Leiste: der <b>Name der Seite</b> (Kopfzeile, Browser-Tab), das Farbschema der Startseite, die <b>Sprache für alle</b>, E-Mail-Versand und Updates. Fehlt der Mailversand oder gibt es eine neue Version, steht der Hinweis auch auf der Startseite.'),
+        ('Einstellungen', 'Oben in der Leiste: der <b>Name der Seite</b> (Kopfzeile, Browser-Tab), das Farbschema der Startseite, die <b>Sprache für alle</b>, E-Mail-Versand und Updates. Fehlt der Mailversand, steht der Hinweis auch auf der Startseite. Gibt es eine neue Version, sieht der Haupt-Admin oben auf jeder Seite <b>„Update verfügbar“</b>.'),
     ])
     y = text(y, '<b>Neue Con:</b> „+ Neue Con“ – leer oder aus einer Vorlage beginnen, dann Name, Kürzel für die Adresse (z. B. sommertreffen-2027), Zeitraum, '
                 'zuletzt per Frage, was die Con nutzt (Pinnwand, Anmeldung, Essen; „Genauer einstellen“ zeigt alle Module). Danach geht es direkt in ihre Verwaltung. Mit Vorlage '

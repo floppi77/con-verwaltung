@@ -287,6 +287,7 @@ function updateCard(quiet, full) {
     const muted = !!(p && p.version) && gh.dismissed === p.version;
     // Hinweis für genau diese Version ausgeblendet: erst bei der nächsten wieder zeigen
     const isNew = !!(p && p.version && newer(p.version, status.version)) && (full || !muted);
+    if (p && p.version) window.cvLeiste?.update(newer(p.version, status.version) && !muted ? p.version : ''); // Streifen oben auf den anderen Seiten
     let own = gh.repo === '-', repo = own ? '' : (gh.repo || ''), last = repo; // own: „Brauche ich nicht“ (z. B. selbst vom PC veröffentlicht)
     if (own && !isNew && !full) return;
     if (quiet && !repo && !isNew) return; // fragt der Einrichtungsassistent
@@ -297,12 +298,12 @@ function updateCard(quiet, full) {
       ? el('div', { style: 'display:grid;gap:8px' }, el('h2', { style: 'margin:0;font-size:18px', text: isNew ? 'Neue Version ' + p.version + ' verfügbar' : p ? '✓ Du hast die neueste Version' : 'Neueste Version unbekannt' }),
           el('div', null, 'Installiert: ' + status.version + ' · ', news()),
           p ? null : help('GitHub war gerade nicht erreichbar. Versuch es später noch einmal.'),
-          isNew && muted ? el('div', { class: 'row', style: 'justify-content:flex-start;align-items:center;gap:8px;flex-wrap:wrap' }, el('span', { class: 'help', text: 'Der Hinweis dazu ist auf der Startseite ausgeblendet.' }),
-            el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Wieder anzeigen', onclick: async e => { const row = e.target.parentNode; try { await api('admin/update-ausblenden', { version: '' }); row.remove(); toast('Der Hinweis steht wieder auf der Startseite.'); } catch (err) { toast(err.message); } } })) : null)
+          isNew && muted ? el('div', { class: 'row', style: 'justify-content:flex-start;align-items:center;gap:8px;flex-wrap:wrap' }, el('span', { class: 'help', text: 'Der Hinweis dazu ist ausgeblendet.' }),
+            el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Wieder anzeigen', onclick: async e => { const row = e.target.parentNode; try { await api('admin/update-ausblenden', { version: '' }); window.cvLeiste?.update(p.version); row.remove(); toast('Der Hinweis steht wieder oben auf jeder Seite.'); } catch (err) { toast(err.message); } } })) : null)
       : isNew
       ? el('div', null, el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). ', news(), '. ',
           el('button', { class: 'btn btn-ghost btn-sm', type: 'button', style: 'min-height:0;padding:2px 8px', text: 'Nicht mehr anzeigen', title: 'Bis zur nächsten neuen Version ausblenden (für alle Admins)',
-            onclick: async () => { try { await api('admin/update-ausblenden', { version: p.version }); box.hidden = true; toast('Ausgeblendet – der Hinweis kommt bei der nächsten neuen Version wieder.'); } catch (e) { toast(e.message); } } }))
+            onclick: async () => { try { await api('admin/update-ausblenden', { version: p.version }); window.cvLeiste?.update(''); box.hidden = true; toast('Ausgeblendet – der Hinweis kommt bei der nächsten neuen Version wieder.'); } catch (e) { toast(e.message); } } }))
       : el('div', null, el('b', { text: 'Updates vorbereiten (einmalig)' }), ' – damit du spätere Versionen mit einem Klick holst. Dauert eine Minute.');
     const body = el('div', { style: 'display:grid;gap:10px' });
     const change = () => el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'ändern', style: 'min-height:0;padding:2px 8px', onclick: () => { repo = ''; box.hidden = false; draw(); } });

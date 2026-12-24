@@ -163,7 +163,7 @@ def build():
                           'If you wish (Settings › System › Archive), archived cons are deleted <b>after 3 months</b>; consents for invitations stay in the invitation list.'),
         ('Buttons per con', '<b>Management</b> · <b>Publish</b> / <b>As draft</b> · <b>Archive</b> / <b>Active again</b> · '
                             '<b>Delete</b> (only by typing the short name – deletes everything for good).'),
-        ('Settings', 'In the bar at the top: the <b>name of the site</b> (header, browser tab), the colour scheme of the start page, the <b>language for everyone</b>, email sending and updates. If email sending is missing or there is a new version, the start page shows a note as well.'),
+        ('Settings', 'In the bar at the top: the <b>name of the site</b> (header, browser tab), the colour scheme of the start page, the <b>language for everyone</b>, email sending and updates. If email sending is missing, the start page shows a note as well. If there is a new version, the main admin sees <b>“Update available”</b> at the top of every page.'),
     ])
     y = text(y, '<b>New con:</b> “+ New con” – start empty or from a template, then name, short name for the address (e.g. summer-meet-2027), period, '
                 'finally a few questions on what the con uses (board, registration, food; “More settings” shows all modules). Then you land in its management. With a template '

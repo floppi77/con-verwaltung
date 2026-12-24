@@ -2,6 +2,7 @@
 // Links das Allgemeine (alle Cons, Einstellungen), daneben die gewählte Con mit Verwaltung, Anmeldungen und Pinnwand. Der Knopf mit dem
 // Con-Namen wechselt die Con und bleibt dabei im selben Bereich; zweimal getippt führt er wie „Verwaltung“ an deren Anfang: am PC der
 // Überblick, am Handy das Menü. Ohne Con in der Adresse gilt die zuletzt geöffnete, sonst die laufende.
+// Gibt es eine neue Version, steht darunter ein schmaler Streifen „Update verfügbar“ – nur für den Haupt-Admin, je Version ausblendbar.
 // Helfer mit Orga-Link sehen nur die Bereiche ihrer Con. Besucher sehen nichts: ohne Anmeldung tut dieses Skript nichts.
 // Wird gleich am Anfang von <body> geladen und baut sich aus dem Gemerkten auf – so springt beim Laden nichts.
 (() => {
@@ -9,7 +10,7 @@
   const tf = (tpl, ...a) => { if (window.CV && window.CV.tf) return window.CV.tf(tpl, ...a); let i = 0; return tpl.replace(/\{\*\}/g, () => a[i++]); };
   const box = kind => ({ get: k => { try { return window[kind].getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { v ? window[kind].setItem(k, v) : window[kind].removeItem(k); } catch { /* privates Fenster */ } } });
   const store = box('localStorage');
-  const TOKEN = 'cv.adminToken', CONS = 'cv.leiste.cons', AT = 'cv.leiste.at', LAST = 'cv.leiste.con';
+  const TOKEN = 'cv.adminToken', CONS = 'cv.leiste.cons', AT = 'cv.leiste.at', LAST = 'cv.leiste.con', UP = 'cv.leiste.update';
   const at = location.pathname.match(/^\/c\/([a-z0-9-]{3,40})(?:\/(verwaltung|anmeldung))?\/?$/);
   const HERE = at ? at[1] : '', PAGE = at ? at[2] || 'pinnwand' : 'start';
   const small = matchMedia('(max-width:999px)'), root = document.documentElement; // i18n-ok: Medienabfrage
@@ -28,7 +29,7 @@
     schild: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6Z"/>',
     raus: '<path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10 12h10M16.5 8.5 20 12l-3.5 3.5"/>',
     formular: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>', haken: '<path d="m5 12 5 5 9-10"/>', auf: '<path d="m7 10 5 5 5-5"/>',
+    neu: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>', plus: '<path d="M12 5v14M5 12h14"/>', haken: '<path d="m5 12 5 5 9-10"/>', auf: '<path d="m7 10 5 5 5-5"/>',
   };
   const ico = (name, cls) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ls-i' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true'); s.innerHTML = PATHS[name]; return s; };
 
@@ -64,6 +65,13 @@
   .ls-menu small{font-size:12.5px;font-weight:500;color:var(--muted)}.ls-menu a[aria-current] small{color:inherit}
   .ls-more{margin-top:6px;padding-top:6px;border-top:1px solid var(--border)}.ls-more .ls-i{width:22px;margin:0 4px}
   .ls-menu .ls-out{display:none}
+  .ls-up{display:flex;align-items:center;justify-content:center;gap:4px 18px;min-height:36px;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));background:var(--brand-soft);color:var(--brand-ink);border-bottom:1px solid var(--border);
+    font:600 13.5px/1.25 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .ls-up.ls-rand{margin:0 calc(-1*env(safe-area-inset-right)) 0 calc(-1*env(safe-area-inset-left))}
+  .ls-up :is(a,button){display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 4px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;white-space:nowrap;cursor:pointer}
+  .ls-up a{font-weight:750;text-decoration:underline;text-underline-offset:3px}.ls-up a .ls-i{width:16px;height:16px;stroke-width:2.2}
+  .ls-up button{font-weight:500;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
+  .ls-up :is(a,button):hover{text-decoration-thickness:2px}.ls-up :is(a,button):focus-visible{outline:2px solid currentColor;outline-offset:-3px}
   html[data-leiste]{--leiste-h:calc(48px + env(safe-area-inset-top));--leiste-top:var(--leiste-h)}
   html[data-leiste] .ls-weg{transform:translateY(-101%)}
   @media (max-width:999px){
@@ -78,6 +86,8 @@
     .ls-pick{flex:0 1 74px;max-width:96px;position:relative}.ls-pick .ls-t{max-width:100%}.ls-pick .ls-auf{position:absolute;top:5px;left:calc(50% + 9px);margin:0}
     .ls-end{margin-left:0}[data-leiste=admin] .ls-in .ls-end{display:none}.ls-menu .ls-out{display:flex}
     .ls-menu{font-size:15px;top:calc(100% + 4px)}
+    .ls-up,.ls-up :is(a,button){min-height:40px}.ls-up{font-size:13px;gap:4px 12px}
+    html:has(.demo-min) .ls-up{padding-left:42px}html:has(.demo-min) .ls-up .ls-i{display:none} /* Demo-Schildchen links oben */
   }
   @media (max-width:999px) and (max-height:540px) and (orientation:landscape){ /* Handy quer: Symbol und Text nebeneinander, dafür flach */
     html[data-leiste]{--leiste-h:calc(40px + env(safe-area-inset-top))}
@@ -87,9 +97,9 @@
   }
   @media (max-width:740px) and (max-height:540px) and (orientation:landscape){.ls-l{display:none}.ls-k{display:inline}}
   @media (max-width:479px){.ls-l{display:none}.ls-k{display:inline}}
-  @media (max-width:379px){.leiste{font-size:10.5px}.ls-b{padding:0 3px}.ls-pick{flex-basis:56px}}
+  @media (max-width:379px){.ls-up{gap:4px 8px;font-size:12.5px}.ls-up .ls-v{display:none}.leiste{font-size:10.5px}.ls-b{padding:0 3px}.ls-pick{flex-basis:56px}}
   @media (prefers-reduced-motion:reduce){.leiste,.ls-pick .ls-auf{transition:none}}
-  @media print{.leiste{display:none!important}}
+  @media print{.leiste,.ls-up{display:none!important}}
   html[data-leiste=admin] :is(#admin-btn,#settings-btn:not(.up),.vw-all,.con-set-btn){display:none!important}
   html[data-leiste] #to-board{display:none!important}
   html[data-leiste=admin] .brand-txt .eyebrow{display:none}html[data-leiste=admin] .brand-txt h1{display:grid;align-content:center;min-height:48px}
@@ -159,9 +169,9 @@
   /** Leiste (neu) aufbauen: nach An- und Abmelden, neuer Con-Liste, Wechsel des Bereichs. */
   function sync() {
     const was = role; role = whoAmI();
-    if (was === 'admin' && role !== 'admin') { store.set(CONS, ''); store.set(AT, ''); store.set(LAST, ''); cons = []; }
+    if (was === 'admin' && role !== 'admin') { store.set(CONS, ''); store.set(AT, ''); store.set(LAST, ''); store.set(UP, ''); cons = []; }
     if (HERE && role === 'admin') store.set(LAST, HERE);
-    if (!role) { nav && nav.remove(); nav = null; root.removeAttribute('data-leiste'); hide(false); return; }
+    if (!role) { nav && nav.remove(); nav = null; root.removeAttribute('data-leiste'); hide(false); strip(); return; }
     root.setAttribute('data-leiste', role);
     const keep = nav && nav.contains(document.activeElement) ? document.activeElement.id : '', open = opened(), next = build(), a = area();
     if (nav && nav.isConnected) nav.replaceWith(next); else document.body.prepend(next);
@@ -170,6 +180,7 @@
     if (was !== role) refresh();
     if (open) menu(true); if (keep) document.getElementById(keep)?.focus({ preventScroll: true });
     if (away) nav.classList.add('ls-weg');
+    strip(); look();
   }
   /** Abmelden bzw. Orga-Modus beenden. Die Seite kann es selbst übernehmen (Startseite, Pinnwand: Ereignis „cv-leiste-ende“ abfangen). */
   async function leave() {
@@ -203,6 +214,42 @@
     } catch { /* ohne Netz: das Gemerkte genügt */ }
   }
 
+  /* ---------- „Update verfügbar“: nur für den Haupt-Admin, auf jeder Seite außer dort, wo der große Hinweis steht ---------- */
+  let bar = null, looking = false, tried = 0;
+  const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  /** Gemerktes Ergebnis { who, at, own, v }: So steht der Streifen beim nächsten Seitenaufruf sofort da. Gilt nur für diese Anmeldung. */
+  const known = () => { try { const u = JSON.parse(store.get(UP) || '{}'); return u.who === store.get(TOKEN).slice(-10) ? u : {}; } catch { return {}; } };
+  const learn = x => { store.set(UP, JSON.stringify({ ...known(), who: store.get(TOKEN).slice(-10), ...x })); strip(); };
+  const ask = async (path, body) => { const r = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + store.get(TOKEN) }, body: body && JSON.stringify(body) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || T('Keine Verbindung zum Server.')); return d; };
+  /** Neueste Version im Original-Projekt. */
+  const latest = async () => (await (await fetch('https://raw.githubusercontent.com/floppi77/con-verwaltung/main/package.json', { cache: 'no-store' })).json()).version || '';
+  /** Höchstens alle fünf Minuten nachsehen. Ging es schief (kein Netz, Seite gleich wieder verlassen), versucht es die nächste Seite erneut. */
+  async function look() {
+    if (role !== 'admin' || looking || Date.now() - (known().at || 0) < 300000 || Date.now() - tried < 60000) return;
+    looking = true; tried = Date.now(); const t = store.get(TOKEN); let x = null;
+    try {
+      const me = await ask('admin/me'); x = { own: !!me.owner && !me.demo, v: '' };
+      if (x.own) { const v = await latest(); if (newer(v, window.CV_VERSION || v) && (await ask('admin/github')).dismissed !== v) x.v = v; }
+    } catch { x = null; /* das Gemerkte bleibt */ }
+    looking = false; if (x && store.get(TOKEN) === t) learn({ ...x, at: Date.now() });
+  }
+  function strip() {
+    const u = known(), h = location.hash, big = PAGE === 'start' && (/^#?\/?$/.test(h) || h === '#/einstellungen/updates');
+    if (role !== 'admin' || !nav || big || !u.own || !u.v || !newer(u.v, window.CV_VERSION || u.v)) { bar && bar.remove(); bar = null; return; }
+    if (bar && bar.isConnected && bar.dataset.v === u.v) return;
+    bar && bar.remove();
+    const mine = bar = el('div', { class: 'ls-up' + (PAGE === 'pinnwand' ? '' : ' ls-rand'), id: 'ls-up', 'data-v': u.v, role: 'status', translate: 'no' },
+      el('a', { href: '/#/einstellungen/updates' }, ico('neu'), el('span', {}, T('Update verfügbar'), el('span', { class: 'ls-v', text: ' (' + u.v + ')' }))),
+      el('button', { type: 'button', title: T('Bis zur nächsten neuen Version ausblenden (für alle Admins)'), onclick: async e => {
+        e.target.disabled = true; let msg = T('Ausgeblendet – der Hinweis kommt bei der nächsten neuen Version wieder.');
+        try { await ask('admin/update-ausblenden', { version: u.v }); bar = null; learn({ v: '' }); setTimeout(() => mine.remove(), 5000); } catch (err) { msg = err.message; setTimeout(() => { mine.remove(); if (bar === mine) bar = null; strip(); }, 5000); }
+        mine.replaceChildren(el('span', { text: msg }));
+      } }, label(T('Hinweis nicht mehr anzeigen'), T('Nicht mehr anzeigen'))));
+    nav.after(mine);
+  }
+  /** Startseite und Einstellungen › Updates sehen selbst nach: Ergebnis übernehmen („“ = nichts zu zeigen). */
+  const update = v => { if (known().at) learn({ v }); };
+
   /* ---------- Kleine Bildschirme: beim Herunterscrollen macht die Leiste Platz, beim Hochscrollen ist sie wieder da ---------- */
   let lastY = 0, run = 0;
   function hide(v) { if (away === v) return; away = v; root.classList.toggle('ls-zu', v); nav && nav.classList.toggle('ls-weg', v); }
@@ -217,12 +264,12 @@
 
   addEventListener('hashchange', sync);
   addEventListener('cv-admin', sync);
-  addEventListener('storage', e => { if (e.key === TOKEN || e.key == null) sync(); });
+  addEventListener('storage', e => { if (e.key === TOKEN || e.key == null) sync(); else if (e.key === UP) strip(); });
   document.addEventListener('click', e => { if (opened() && !nav.contains(e.target)) menu(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && opened()) { e.stopPropagation(); menu(false, true); } });
   document.addEventListener('focusin', e => { if (!nav) return; if (nav.contains(e.target)) hide(false); else if (opened()) menu(false); });
 
-  window.cvLeiste = { sync, setCons, patch };
+  window.cvLeiste = { sync, setCons, patch, update };
   document.head.append(el('style', { text: CSS }));
   sync();
 })();

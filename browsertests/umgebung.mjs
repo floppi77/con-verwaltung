@@ -34,6 +34,7 @@ export const test = base.extend({
     const list = [];
     await use(async (role, url, o = {}) => {
       const c = await browser.newContext({ ...contextOptions, ...info.project.use, baseURL: URL_BASE, serviceWorkers: 'block', locale: o.lang === 'en' ? 'en-GB' : 'de-DE' });
+      await c.route('https://raw.githubusercontent.com/**/package.json', r => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { version: o.newest || '0.0.1' } })); // „Update verfügbar“: nie das echte GitHub fragen
       if (o.lang) await c.addCookies([{ name: 'cv_lang', value: o.lang, url: URL_BASE }]);
       const ls = { 'cv.demo.barMin': '1', ...(role === 'admin' ? { 'cv.adminToken': admin() } : {}), ...o.storage };
       if (role === 'person') { const p = o.person || (await api('demo/person', {}, admin())).person; ls['cv.demo.people'] = JSON.stringify({ [p.name.toLowerCase()]: p }); }

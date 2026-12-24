@@ -67,6 +67,25 @@ test('Menüs zeigen alle Bereiche, ohne „Weniger anzeigen“', async ({ open }
   const all = await set.evaluateAll(l => l.map(a => a.getAttribute('href'))); for (const x of ['sprache', 'auskunft', 'finanzamt', 'stoerungen', 'archiv']) expect(all).toContain('#/einstellungen/' + x);
 });
 
+test('„Update verfügbar“ steht für den Haupt-Admin oben auf jeder Seite und lässt sich ausblenden', async ({ open }) => {
+  const SITES = ['/c/demo', V, '/c/demo/anmeldung', '/#/einstellungen/sprache', '/#/neu'];
+  const newest = '98.' + Math.floor(Math.random() * 1e6) + '.0'; // eigene Nummer: Ausblenden gilt auf dem Testserver für alle Durchläufe
+  const p = await open('admin', SITES[0], { newest }), up = p.locator('#ls-up');
+  for (const x of SITES) { await p.goto(x); await expect(up).toContainText('Update verfügbar'); await expect(up).toHaveCount(1); await clean(p); }
+  await up.locator('a').click(); await expect(p).toHaveURL(/#\/einstellungen\/updates$/); await expect(up).toHaveCount(0); // dort steht der große Hinweis
+  await p.goto('/#/'); await expect(p.locator('.set-side, .section-h').first()).toBeVisible(); await expect(up).toHaveCount(0);
+  await p.goto(V); await up.locator('button').click(); await expect(up).toContainText('Ausgeblendet'); await expect(up).toHaveCount(0, { timeout: 8000 });
+  for (const x of SITES) { await p.goto(x); await expect(p.locator('#leiste')).toBeVisible(); await p.waitForTimeout(250); await expect(up).toHaveCount(0); }
+});
+
+test('„Update verfügbar“ sehen weder Gäste noch andere Admins', async ({ open }) => {
+  const other = (await api('demo/login', {})).token; expect(other).toBeTruthy();
+  for (const [role, o] of [['gast', {}], ['person', {}], ['admin', { storage: { 'cv.adminToken': other } }]]) {
+    const p = await open(role, '/c/demo', { ...o, newest: '98.0.0' }); let asked = 0; p.on('request', r => { if (/raw\.githubusercontent/.test(r.url())) asked++; });
+    await p.reload(); await p.waitForTimeout(1500); await expect(p.locator('#leiste')).toHaveCount(role === 'admin' ? 1 : 0); await expect(p.locator('#ls-up')).toHaveCount(0); expect(asked).toBe(0);
+  }
+});
+
 test('Neue Version: erst sichern, Herunterladen ist freiwillig, dann holen', async ({ open }) => {
   const p = await open('admin', '/#/'), headers = { 'access-control-allow-origin': '*' };
   await p.route('https://raw.githubusercontent.com/**/package.json', r => r.fulfill({ headers, json: { version: '99.0.0' } })); await p.route('https://api.github.com/**', r => r.fulfill({ headers, json: {} }));

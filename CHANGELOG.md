@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.88.5 – Dezember 2026
+
+- Gibt es eine neue Version, steht oben auf jeder Seite ein kleiner Hinweis „Update verfügbar“, der direkt zu den Updates führt. Ihn sieht nur der Haupt-Admin. „Hinweis nicht mehr anzeigen“ blendet ihn bis zur nächsten neuen Version aus.
+
 ## 0.88.4 – Dezember 2026
 
 - Behoben: Bei Cons über 7 Tage lagen die Tage der Pinnwand am Handy übereinander. Die Leiste lässt sich jetzt wischen, Pfeile am Rand zeigen, dass es weitergeht. Der gewählte Tag rückt von selbst in die Mitte.
