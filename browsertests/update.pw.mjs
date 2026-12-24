@@ -8,11 +8,13 @@ const SEITEN = [
   ['Anmeldung: Skript fehlt', 'gast', '/c/demo/anmeldung', '**/anmeldung.js', { status: 404, body: '' }, '#main form, #main .card'],
   ['Pinnwand: altes Skript passt nicht', 'person', '/c/demo', '**/con-api.js*', { headers: JS, body: 'window.alt = 1;' }, '#list .card, #list article'],
 ];
-/** Öffnet die Seite so, dass die Datei die ersten `times` Male nicht passt. Zählt Seitenaufrufe und gemeldete Störungen. */
+/** Öffnet die Seite so, dass die Datei bei den ersten `times` Aufrufen der Seite nicht passt (nach Seitenaufrufen gezählt: Safari holt eine
+    vorab geladene, fehlgeschlagene Datei von selbst noch einmal). Zählt Seitenaufrufe und gemeldete Störungen. */
 async function mixed(open, [, role, url, file, answer], times, o = {}) {
-  const p = await open(role, '/logo.svg', { errorsOk: true, ...o }), n = { file: 0, loads: 0, reports: [] };
+  const p = await open(role, '/logo.svg', { errorsOk: true, ...o }), n = { nav: 0, loads: 0, reports: [] };
   await p.route('**/api/stoerung', r => { n.reports.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true } }); });
-  await p.route(file, r => ++n.file <= times ? r.fulfill(answer) : r.fallback());
+  await p.route(file, r => n.nav <= times ? r.fulfill(answer) : r.fallback());
+  p.on('request', r => { if (r.isNavigationRequest() && r.frame() === p.mainFrame()) n.nav++; });
   p.on('load', () => n.loads++);
   return { p, n, go: () => p.goto(url) };
 }
