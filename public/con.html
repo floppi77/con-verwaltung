@@ -107,12 +107,21 @@
     .kopf{display:contents} /* Handy quer: Kopfzeile und nächste Partie nebeneinander */
     .bar{position:sticky;top:var(--leiste-top,0px);z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid transparent;transition:border-color .2s}
     .bar.stuck{border-bottom-color:var(--border)}
-    .bar-inner{padding:10px 16px 12px;display:grid;gap:10px}
-    .days{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:14px}
+    .bar-inner{padding:10px 16px 12px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+    /* Tage teilen sich die Breite; passen sie nicht nebeneinander (lange Cons), lässt sich die Leiste wischen */
+    .days-w{position:relative;min-width:0;border-radius:14px;overflow:hidden}
+    .days{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);gap:4px;padding:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:14px;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+    .days::-webkit-scrollbar{display:none}
+    .days-go{position:absolute;top:1px;bottom:1px;width:38px;border:0;padding:0;display:flex;align-items:center;color:var(--text);cursor:pointer;touch-action:manipulation}
+    .days-go[hidden]{display:none}.days-go .i{width:18px;height:18px;transform:rotate(-90deg)}.days-go.l .i{transform:rotate(90deg)}
+    .days-go.l{left:1px;justify-content:flex-start;padding-left:4px;border-radius:13px 0 0 13px;background:linear-gradient(90deg,var(--surface-2) 55%,transparent)}
+    .days-go.r{right:1px;justify-content:flex-end;padding-right:4px;border-radius:0 13px 13px 0;background:linear-gradient(270deg,var(--surface-2) 55%,transparent)}
     .day{border:0;background:transparent;border-radius:10px;min-height:46px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;color:var(--muted);font-weight:650;font-size:15px}
     .day small{font-size:11.5px;font-weight:500;color:var(--faint)}
     .day[aria-selected=true]{background:var(--brand);color:var(--on-brand);box-shadow:0 2px 10px color-mix(in srgb,var(--brand) 45%,transparent)}
     .day[aria-selected=true] small{color:var(--on-brand);font-weight:650}
+    .viele .day{padding:4px 5px}.day .dt{font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+    @media (max-width:1180px){.viele .wd .long{display:none}.viele .wd .short{display:inline}}
     .day .short,.nu .short,.dauer .short,.lunch-act .short{display:none}.hd-back,.hd-quick{display:none}
     .filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .f-row{display:flex;gap:8px;align-items:center}
@@ -264,6 +273,8 @@
     .seg span{display:grid;place-items:center;min-height:40px;border-radius:9px;font-size:14px;font-weight:650;color:var(--muted);cursor:pointer}
     .seg input:checked+span{background:var(--brand);color:var(--on-brand);box-shadow:0 1px 6px color-mix(in srgb,var(--brand) 40%,transparent)}
     .seg input:focus-visible+span{outline:2px solid var(--mark)}
+    #tag-seg small{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+    #tag-seg span:has(small){align-content:center;line-height:1.2;gap:1px}
     .rooms{display:flex;flex-wrap:wrap;gap:6px}
     .rooms label{position:relative}
     .rooms input{position:absolute;opacity:0;inset:0;margin:0}
@@ -801,6 +812,8 @@
       .day .short,.nu .short,.dauer .short,.lunch-act .short{display:inline}
       .day{min-width:0;min-height:42px;padding:3px 1px;font-size:15px;font-weight:750;flex-direction:row;gap:5px;line-height:1}
       .day small{font-size:12px;white-space:nowrap}
+      .viele .day:not(.arch){display:grid;grid-template-columns:auto auto;align-content:center;align-items:baseline;justify-content:center;gap:3px 4px;padding:4px 7px}
+      .viele .dt{grid-row:2;grid-column:1/-1;text-align:center;font-size:12px}.viele .arch{padding:4px 9px}
       .hd-back{display:grid;place-items:center;width:30px;height:44px;margin:0 -9px 0 -9px;color:var(--muted)}.hd-back .i{width:18px;height:18px;transform:rotate(90deg)}html[data-leiste=admin] .hd-back{display:none}
       .eyebrow{display:none}
       .hd-on .tagline{display:none}
@@ -1046,7 +1059,11 @@
 
 <div class="bar" id="bar">
   <div class="wrap bar-inner">
-    <div class="days" role="tablist" aria-label="Veranstaltungstag" id="days"></div>
+    <div class="days-w">
+      <div class="days" role="tablist" aria-label="Veranstaltungstag" id="days"></div>
+      <button type="button" class="days-go l" id="days-l" tabindex="-1" aria-hidden="true" hidden><svg class="i"><use href="#i-chev"/></svg></button>
+      <button type="button" class="days-go r" id="days-r" tabindex="-1" aria-hidden="true" hidden><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
     <div class="filters">
       <div class="search">
         <svg class="i"><use href="#i-search"/></svg>
@@ -1121,7 +1138,8 @@
         <div class="dur-scale" aria-hidden="true"><span>½</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5+ Std.</span></div>
         <span class="help" id="dauer-help">Die Partie bleibt bis 1 Stunde nach dem Ende auf der Pinnwand, danach steht sie im Archiv.</span></div>
       <div class="f" id="raum-f"><span class="lbl" id="raum-l">Raum</span>
-        <div class="rooms" role="radiogroup" aria-labelledby="raum-l" id="rooms" translate="no"></div></div>
+        <div class="rooms" role="radiogroup" aria-labelledby="raum-l" id="rooms" translate="no"></div>
+        <input type="text" id="raum-txt" maxlength="60" autocomplete="off" aria-labelledby="raum-l" placeholder="z. B. Großer Saal" hidden></div>
       <div class="f" id="tisch-f" hidden><label for="tisch" id="tisch-l">Tisch <span class="opt">(optional)</span></label>
         <select id="tisch" aria-describedby="tisch-help"></select><input type="text" id="tisch-txt" maxlength="60" autocomplete="off" aria-labelledby="tisch-l" placeholder="z. B. 5" hidden>
         <span class="help" id="tisch-help">Belegte Tische sind markiert.</span></div>

@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.88.4 – Dezember 2026
+
+- Behoben: Bei Cons über 7 Tage lagen die Tage der Pinnwand am Handy übereinander. Die Leiste lässt sich jetzt wischen, Pfeile am Rand zeigen, dass es weitergeht. Der gewählte Tag rückt von selbst in die Mitte.
+- Dauert eine Con länger als 7 Tage, steht an jedem Tag das Datum. Vorher fehlte es bei Wochentagen, die nur einmal vorkommen. „Tisch eröffnen“ zeigt die Tage dann wochenweise untereinander, wie im Kalender.
+- Behoben: Solange die Orga noch keine Räume angelegt hat, schlug „Tisch eröffnen“ fremde Räume vor. Jetzt gibt es dort ein Textfeld für den Raum.
+
 ## 0.88.3 – Dezember 2026
 
 - Die App heißt vorerst wieder **Con-Verwaltung** – in der Oberfläche, in Mails, Ausdrucken und Anleitungen. Adressen, Links, Daten und Einstellungen bleiben gleich, zu tun ist nichts.

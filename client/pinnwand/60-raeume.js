@@ -198,7 +198,7 @@
     $('spotmodal').close(); if (fromRooms) $('roomsmodal').close();
     openNew(); if (!$('modal').open) return;
     setRadio('tag', day); $('uhrzeit').value = clockOf(min); syncQuick();
-    if (FIELDS.room !== false && s.room) { ensureRoom(s.room); setRadio('raum', s.room); }
+    if (FIELDS.room !== false && s.room) setRoom(s.room);
     fillSpots(s.name); syncClash();
   });
   $('spot-link').addEventListener('click', async () => {
