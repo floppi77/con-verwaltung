@@ -80,7 +80,7 @@ export function tfaSetup(o) {
       el('div', { text: rc, style: 'font:700 22px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em;border:2px solid var(--border-strong);border-radius:12px;padding:12px 16px;text-align:center;user-select:all;word-break:break-all' }),
       el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
         btn(T('Drucken'), 'btn-primary', () => { if (!printRecovery(rc, o.instance)) o.toast && o.toast(T('Bitte Pop-ups erlauben – oder den Code abschreiben.')); }),
-        btn(T('Kopieren'), 'btn-soft', async () => { try { await navigator.clipboard.writeText(rc); o.toast && o.toast(T('Kopiert – an einem sicheren Ort ablegen.')); } catch { /* markieren geht auch */ } })),
+        btn(T('Kopieren'), 'btn-soft', async () => { if (await window.CV.copy(rc)) { o.toast && o.toast(T('Kopiert – an einem sicheren Ort ablegen.')); } else { o.toast && o.toast(T('Kopieren ging nicht – bitte von Hand markieren.')); } })),
       el('label', { style: 'display:flex;gap:10px;align-items:center;font-weight:600' }, ok, T('Ich habe den Code ausgedruckt oder sicher gespeichert.')),
       el('div', null, done));
   }

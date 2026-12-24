@@ -351,7 +351,7 @@
 "Anmeldung storniert.": "Registration cancelled.",
 "Andere Anmeldung": "Other registration",
 "Ändern geht nur noch über die Orga.": "Only the organisers can change this now.",
-"Die Pinnwand ist nur für Teilnehmende. Den Zugang bekommst du mit der Zahlungsbestätigung – bei kostenloser Teilnahme schon mit der Zusage.": "The board is only for participants. You get access with the payment confirmation – or with the acceptance if taking part is free.",
+"Die Pinnwand ist nur für Teilnehmende. Den Zugang bekommst du mit der Zahlungsbestätigung.": "The board is for participants only. You get access with the payment confirmation.",
 "LÖSCHEN": "DELETE",
 "Zur Bestätigung LÖSCHEN eintippen": "Type DELETE to confirm",
 "Anmeldung und Daten löschen": "Delete registration and data",
@@ -2204,7 +2204,7 @@
 "Übersprungen": "Skipped",
 "Nur für die Orga": "Organisers only",
 "Das hat nicht geklappt": "That didn't work",
-"Melde dich zuerst auf der Pinnwand an – ganz unten „Admin-Anmeldung“ oder über deinen Orga-Link – und öffne dann wieder diese Seite.": "First sign in on the board – at the very bottom “Admin sign-in” or via your organiser link – and then open this page again.",
+"Als Admin meldest du dich hier an. Mit einem Orga-Link: Öffne den Link noch einmal, dann kommst du hinein.": "Admins sign in here. With an organiser link: open the link again and you are in.",
 "Zur Pinnwand (neu anmelden)": "To the board (sign in again)",
 "Con & Aussehen": "Con & appearance",
 "Bitte das eigene Feld {*} beschriften (z. B. „Tisch-Nr.“) oder ausschalten.": "Please label your own field {1} (e.g. “Table no.”) or turn it off.",
@@ -6628,5 +6628,12 @@
 "✓ Gesichert.": "✓ Backed up.",
 "✓ Heruntergeladen. Die Datei enthält persönliche Daten, bewahre sie sicher auf.": "✓ Downloaded. The file contains personal data, keep it safe.",
 "Freiwillig: zusätzlich als Datei auf deinem Gerät": "Optional: also as a file on your device",
-"Con-Verwaltung {*}": "Con-Verwaltung {1}"
+"Con-Verwaltung {*}": "Con-Verwaltung {1}",
+"({*} Tage)": "({1} days)",
+"So erreicht dich die Orga. Den Link zu deiner Anmeldung siehst du gleich nach dem Absenden.": "This is how the organisers reach you. You will see the link to your registration right after submitting.",
+"Du musst nichts überweisen.": "You don't need to transfer anything.",
+"Eine Eingangsbestätigung geht an {*}. Die Orga meldet sich per Mail mit einer Zusage und den Infos zur Zahlung – oder mit einem Platz auf der Warteliste.": "A confirmation of receipt is sent to {1}. The organisers will email you with an acceptance and the payment details – or with a place on the waiting list.",
+"Eine Eingangsbestätigung geht an {*}. Die Orga meldet sich per Mail mit einer Zusage – oder mit einem Platz auf der Warteliste.": "A confirmation of receipt is sent to {1}. The organisers will email you with an acceptance – or with a place on the waiting list.",
+"Deine Anmeldung ist eingegangen. Die Orga sichtet alle Anmeldungen und meldet sich bei dir. Den Stand siehst du auch hier.": "Your registration has been received. The organisers review all registrations and will get back to you. You can also see the status here.",
+"Benachrichtigungen gehen nur über eine sichere Adresse (https). Diese Seite ist gerade ohne geöffnet.": "Notifications only work via a secure address (https). This page is currently open without one."
 }

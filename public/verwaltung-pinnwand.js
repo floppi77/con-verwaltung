@@ -1463,7 +1463,7 @@ export function pinSections(k) {
     const out = newLink ? (() => {
       const f = el('input', { type: 'text', readonly: true, value: newLink, 'aria-label': T('Neuer Orga-Link') });
       return el('div', { class: 'banner-ok vw-sec' }, el('span', { text: T('Kopieren und nur an Orga-Leute geben. Später wieder abrufbar unter „Link anzeigen“.') }),
-        el('div', { class: 'linkrow' }, f, btn(T('Kopieren'), 'btn-soft btn-sm', async () => { try { await navigator.clipboard.writeText(newLink); toast(T('Kopiert.')); } catch { f.select(); } })));
+        el('div', { class: 'linkrow' }, f, btn(T('Kopieren'), 'btn-soft btn-sm', async () => { if (await window.CV.copy(newLink)) { toast(T('Kopiert.')); } else { f.select(); toast(T('Kopieren ging nicht – bitte von Hand markieren.'), 5000); } })));
     })() : null;
     return el('div', { class: 'vw-sec' },
       help(T('Mit einem Orga-Link kommen Helfer in den Orga-Modus dieser Con – ohne Admin-Passwort. Sie können alle Tische verwalten und diese Verwaltungsseite nutzen, aber keine Orga-Links anlegen und keine Adressen anderer Cons sehen.')),
@@ -1479,7 +1479,7 @@ export function pinSections(k) {
           await busy(e.currentTarget, async () => { await api('orga/keys/delete', { id: x.id }); newLink = ''; shownKeys.delete(x.id); keys = (await api('orga/keys')).keys; rerender(); toast(T('Gesperrt.')); });
         })), shownKeys.has(x.id) ? (() => {
           const link = shownKeys.get(x.id), f = el('input', { type: 'text', readonly: true, value: link, 'aria-label': tf('Orga-Link {*}', x.label || '') });
-          return el('div', { class: 'linkrow', style: 'margin:0 14px 12px' }, f, btn(T('Kopieren'), 'btn-soft btn-sm', async () => { try { await navigator.clipboard.writeText(link); toast(T('Kopiert.')); } catch { f.select(); } }));
+          return el('div', { class: 'linkrow', style: 'margin:0 14px 12px' }, f, btn(T('Kopieren'), 'btn-soft btn-sm', async () => { if (await window.CV.copy(link)) { toast(T('Kopiert.')); } else { f.select(); toast(T('Kopieren ging nicht – bitte von Hand markieren.'), 5000); } }));
         })() : null)) : help(T('Noch kein Orga-Link.'))));
   }
 

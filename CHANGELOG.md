@@ -2,6 +2,19 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.88.6 – Dezember 2026
+
+- Behoben: Wer die Pinnwand einer archivierten oder unveröffentlichten Con aufrief, löste im Hintergrund einen Fehler aus. Die Orga bekam dadurch eine Störungsmeldung.
+- Behoben: Wer auf der Startseite schnell weiterklickte, sah manchmal wieder die vorherige Seite, zum Beispiel „Neue Con“ statt der Übersicht.
+- Wer die Verwaltung ohne Anmeldung öffnet, meldet sich jetzt gleich dort als Admin an. Auch auf der Seite „Nur für Teilnehmende“ gibt es dafür einen Link. Vorher führte der Hinweis bei geschlossener Pinnwand ins Leere.
+- Kostet eine Anmeldung nichts, ist auch nicht mehr von Zahlung die Rede – im Formular, unter „Meine Anmeldung“ und in der Eingangsbestätigung.
+- Ohne eingerichteten Mailversand verspricht die Anmeldung keine Mails mehr. Stattdessen steht dort, dass man sich den persönlichen Link speichern soll.
+- Gibt es noch keine Zimmerart, bietet das Formular nur Tagesgäste an. Vorher war „Mit Übernachtung“ gewählt, ohne dass es weiterging.
+- Lange Cons: Tage am Stück stehen als Zeitraum da, z. B. „Mi., 21.4. – Mo., 3.5. (13 Tage)“. Die Hinweise für die Küche nennen ab einer Woche auch das Datum, weil sich die Wochentage wiederholen.
+- „Kopieren“ klappt auch ohne HTTPS, zum Beispiel im Heimnetz, und meldet immer, ob es geklappt hat. Kontoabgleich und „Daten fürs Finanzamt“ laufen dort ebenfalls.
+- Ist die Pinnwand ohne HTTPS geöffnet, nennt sie das jetzt als Grund, warum Benachrichtigungen nicht gehen. Vorher empfahl sie einen anderen Browser.
+- Kleinigkeiten: Hinweise im Überblick bleiben auf sehr schmalen Handys in ihrer Karte, das Protokoll zeigt keine Zeilen wie „leer → leer“ mehr.
+
 ## 0.88.5 – Dezember 2026
 
 - Gibt es eine neue Version, steht oben auf jeder Seite ein kleiner Hinweis „Update verfügbar“, der direkt zu den Updates führt. Ihn sieht nur der Haupt-Admin. „Hinweis nicht mehr anzeigen“ blendet ihn bis zur nächsten neuen Version aus.

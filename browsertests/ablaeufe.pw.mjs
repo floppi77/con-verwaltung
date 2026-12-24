@@ -12,12 +12,16 @@ const fill = name => { const vis = e => e.offsetParent !== null, set = (i, v) =>
   for (const s of [...document.querySelectorAll('select')].filter(vis)) if (!s.value) { const o = [...s.options].find(x => x.value && !x.disabled); if (o) set(s, o.value); }
   for (const x of [...document.querySelectorAll('input[type=checkbox]')].filter(vis)) if (!x.checked && (x.required || /Datenschutz/.test(x.closest('label')?.textContent || ''))) x.click(); };
 
+/** „Weiter“ bzw. „Absenden“ und warten, bis der nächste Schritt oder die Bestätigung da ist (unter Last dauert das Absenden länger). */
+const next = async p => { const step = () => document.querySelector('.banner.ok') ? 'fertig' : [...document.querySelectorAll('main h2')].map(h => h.textContent).find(t => /^Schritt \d/.test(t)) || '', before = await p.evaluate(step);
+  await p.locator('button.btn-primary:visible').last().click(); await expect.poll(() => p.evaluate(step), { timeout: 10000 }).not.toBe(before); };
+
 test('Anmelden bis zur Bestätigung, danach Link zu „Meine Anmeldung“', async ({ open }) => {
   const p = await open('gast', '/c/demo/anmeldung'), name = id();
   await p.locator('[data-k=email]').fill(name.toLowerCase() + '@example.org');
   for (let n = 0; n < 7 && !await p.locator('.banner.ok').count(); n++) {
     await p.evaluate(fill, name); await clean(p);
-    await p.locator('button.btn-primary:visible').last().click(); await p.waitForTimeout(500);
+    await next(p);
   }
   await expect(p.locator('.banner.ok')).toBeVisible(); await clean(p);
   const regs = (await api(C + 'orga/anmeldung/liste', undefined, admin())).registrations; expect(regs.filter(r => r.email === name.toLowerCase() + '@example.org').length).toBe(1);
@@ -132,4 +136,48 @@ test('Datenauskunft: selbst anfordern, sie geht nur an die eigene Adresse', asyn
   await p.locator('summary', { hasText: 'Welche Daten sind über mich gespeichert?' }).click(); await clean(p);
   await p.locator('button', { hasText: 'Meine Daten anfordern' }).click(); await expect(p.locator('details.more [role=status]').first()).toContainText('Es wird keine Mail verschickt'); await clean(p);
   const mails = (await api('demo/postausgang', undefined, admin())).mails.filter(m => /gespeicherten Daten/.test(m.subject) && m.body.includes(name)); expect(mails.map(m => m.to)).toEqual([mail]);
+});
+
+/** Eigene kleine Con je Test, damit sich die Tests nicht gegenseitig stören. */
+const eigene = async (days = 1, set = {}) => { const slug = 'pw-' + id().toLowerCase(), d = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  await api('cons', { name: 'Con ' + slug, slug, firstDay: d(40), lastDay: d(40 + days), startTime: '14:00', endTime: '12:00' }, admin()); await api('cons/status', { slug, status: 'active' }, admin());
+  await api('c/' + slug + '/orga/anmeldung/einstellungen', { enabled: true, privacyText: 'Datenschutz', dayGuests: true, overnight: true, meals: { offered: false }, prices: { dayGuest: 0 }, ...set }, admin()); return slug; };
+
+test('Entwurf und Archiv: Besucher bekommen einen Hinweis, die Seite läuft ohne Fehler weiter', async ({ open }) => {
+  for (const status of ['draft', 'archived']) {
+    const slug = await eigene(); await api('cons/status', { slug, status }, admin());
+    const p = await open('gast', '/c/' + slug, { allow: [404, 410] }); await p.waitForTimeout(700); await p.setViewportSize({ width: 700, height: 600 }); await p.waitForTimeout(300);
+    await expect(p.locator('main')).toContainText(status === 'draft' ? 'gibt es nicht' : 'vorbei');
+  }
+});
+
+test('Verwaltung ohne Anmeldung: Admins melden sich gleich dort an', async ({ open }) => {
+  const slug = await eigene(), p = await open('gast', '/c/' + slug + '/verwaltung', { allow: [401, 403] });
+  await p.getByRole('button', { name: 'Als Admin anmelden' }).click(); await expect(p.locator('dialog[open]')).toContainText('Admin-Anmeldung'); await expect(p.locator('dialog[open]')).not.toContainText('abgelaufen'); await clean(p);
+});
+
+test('Kostenlose Con mit vielen Tagen: keine Rede von Zahlung, Tage als Zeitraum, ohne Zimmerart keine Übernachtung', async ({ open }) => {
+  const slug = await eigene(12), p = await open('gast', '/c/' + slug + '/anmeldung'), name = id();
+  await p.locator('[data-k=email]').fill(name.toLowerCase() + '@example.org');
+  for (let n = 0; n < 7 && !await p.locator('.banner.ok').count(); n++) {
+    await p.evaluate(fill, name); await clean(p); await expect(p.locator('main')).not.toContainText(/Übernachtung|Verwendungszweck/);
+    await next(p);
+  }
+  await expect(p.locator('main')).toContainText('(13 Tage)'); await expect(p.locator('main')).not.toContainText(/Infos zur Zahlung|Zahlungsbestätigung|überweis/); await clean(p);
+});
+
+test('Kopieren klappt auch ohne HTTPS (Heimnetz)', async ({ open }) => {
+  const slug = await eigene(), r = await api('c/' + slug + '/anmeldung', { email: 'kopie@example.org', inviteOk: false, persons: [{ firstName: 'Kai', lastName: 'Kopie', stay: 'day', days: [(await api('c/' + slug + '/anmeldung')).con.firstDay] }] });
+  const p = await open('gast', '/c/' + slug + '/anmeldung#t=' + r.token); await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }));
+  await p.getByRole('button', { name: /kopieren/i }).first().click(); await expect(p.locator('body')).toContainText('Link kopiert.');
+  await p.evaluate(() => { const t = document.createElement('textarea'); t.id = 'probe'; document.body.append(t); t.focus(); }); await p.keyboard.press('Control+V'); await expect(p.locator('#probe')).toHaveValue(new RegExp('/c/' + slug + '/anmeldung#t='));
+});
+
+test('Schnell weitergeklickt: Eine verspätete Antwort überschreibt die neue Seite nicht', async ({ open }) => {
+  const p = await open('admin', '/#/'); await expect(p.locator('.section-h').first()).toBeVisible();
+  for (const [hash, route] of [['#/neu', '**/api/admin/vorlagen'], ['#/einrichtung', '**/api/admin/mail']]) {
+    let free, asked = new Promise(ok => { free = ok; }), hold; await p.route(route, async r => { free(); await new Promise(ok => { hold = ok; }); await r.continue(); });
+    await p.evaluate(h => { location.hash = h; }, hash); await asked; await p.evaluate(() => { location.hash = '#/'; }); await expect(p.locator('.section-h').first()).toBeVisible();
+    const done = p.waitForResponse(route); hold(); await done; await p.waitForTimeout(400); await expect(p.locator('main')).not.toContainText('Schritt 1 von'); await expect(p.locator('.section-h').first()).toBeVisible(); await p.unroute(route);
+  }
 });

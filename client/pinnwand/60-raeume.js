@@ -204,7 +204,7 @@
   $('spot-link').addEventListener('click', async () => {
     const s = SPOTS.find(x => x.id === roSpot); if (!s) return;
     const url = location.origin + location.pathname + '?tisch=' + encodeURIComponent(s.id);
-    try { await navigator.clipboard.writeText(url); toast(T('Link zum Tisch kopiert.')); } catch (_) { toast(url, false, 8000); }
+    if (await window.CV.copy(url)) { toast(T('Link zum Tisch kopiert.')); } else { toast(url, false, 8000); }
   });
   /** Tischlink (?tisch=): Die Adresse wird gleich bereinigt, darum merkt sich der Tab den Tisch – bei einer Pinnwand nur für
    *  Angemeldete öffnet die Tischansicht dann nach dem Anmelden, sobald die Tischliste da ist. */

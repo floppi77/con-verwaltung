@@ -288,11 +288,12 @@
   // Passen nicht alle Tage nebeneinander, lässt sich die Leiste wischen; Pfeile am Rand zeigen, dass es weitergeht.
   let dayShown = null;
   function daysEdges(){
-    const n = $('days'), max = n.scrollWidth - n.clientWidth;
+    const n = $('days'); if (!n) return; // Seite zeigt gerade nur einen Hinweis (Con vorbei oder unbekannt)
+    const max = n.scrollWidth - n.clientWidth;
     $('days-l').hidden = max < 2 || n.scrollLeft < 4; $('days-r').hidden = max < 2 || n.scrollLeft > max - 4;
   }
   function showDay(smooth){
-    const n = $('days'), b = n.querySelector('[aria-selected=true]'); // i18n-ok: CSS
+    const n = $('days'), b = n && n.querySelector('[aria-selected=true]'); // i18n-ok: CSS
     if (b) n.scrollTo({left: b.offsetLeft - (n.clientWidth - b.offsetWidth) / 2, behavior: smooth ? window.CV.scrollBehavior() : 'instant'});
   }
   $('days').addEventListener('scroll', daysEdges, {passive: true});
@@ -405,7 +406,7 @@
       await confirmDialog(T('Erst zum Home-Bildschirm hinzufügen'), T('Auf dem iPhone gibt es Benachrichtigungen nur in der App auf dem Home-Bildschirm:\n\n1. Unten auf „Teilen“ tippen (Quadrat mit Pfeil).\n2. „Zum Home-Bildschirm“ wählen.\n3. Die Pinnwand über das neue Symbol öffnen, mit Name + PIN anmelden und hier noch einmal tippen.'), T('Verstanden'), false, T('Schließen'));
       return;
     }
-    if (!pushSupported) { toast(T('Dieser Browser kann keine Benachrichtigungen.'), true); return; }
+    if (!pushSupported) { toast(isSecureContext ? T('Dieser Browser kann keine Benachrichtigungen.') : T('Benachrichtigungen gehen nur über eine sichere Adresse (https). Diese Seite ist gerade ohne geöffnet.'), true); return; }
     try {
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') { toast(T(perm === 'denied' ? 'Benachrichtigungen sind blockiert – in den Einstellungen des Browsers erlauben.' : 'Keine Benachrichtigungen.'), true, 6000); renderNextUp(); return; }
@@ -494,6 +495,7 @@
     sec.hidden = !myNames().length; if (sec.hidden) return;
     acts.replaceChildren(); const say = t => { st.textContent = t; };
     if (isIOS && !standalone()) return say(T('Auf dem iPhone gibt es Benachrichtigungen nur in der App auf dem Home-Bildschirm: unten „Teilen“ › „Zum Home-Bildschirm“. Dann die Pinnwand über das neue Symbol öffnen, mit Name + PIN anmelden und hier einschalten.'));
+    if (!pushSupported && !isSecureContext) return say(T('Benachrichtigungen gehen nur über eine sichere Adresse (https). Diese Seite ist gerade ohne geöffnet.'));
     if (!pushSupported) return say(T('Dieser Browser kann keine Benachrichtigungen. Tipp: Pinnwand in Chrome, Firefox, Edge oder (iPhone) als App auf dem Home-Bildschirm öffnen.'));
     if (Notification.permission === 'denied') return say(isIOS ? tf('Blockiert. Einschalten in den iPhone-Einstellungen › Mitteilungen › „{*}“ › Mitteilungen erlauben. Danach hier noch einmal öffnen.', document.title || T('Pinnwand')) : T('Im Browser blockiert. Beim Schloss-Symbol neben der Adresse „Benachrichtigungen“ erlauben, dann hier einschalten.'));
     let sub = null; try { sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); } catch (_) {}
@@ -1689,8 +1691,7 @@
   });
 
   async function copyText(txt){
-    try { await navigator.clipboard.writeText(txt); return true; } catch (_) {}
-    try { const ta = el('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (_) { return false; }
+    return window.CV.copy(txt);
   }
 
   /* ---------- Spielnamen-Vorschläge (einheitliche Namen = saubere Statistik) ---------- */
@@ -1752,10 +1753,11 @@
       else notes.push(p(T('Die Anmeldung ist noch nicht geöffnet.') + (g.opensText ? ' ' + tf('Sie öffnet am {*}.', g.opensText) : ''), 'help'));
     }
     const home = el('a', 'gate-home', T('‹ Zur Übersicht aller Cons')); home.href = '/';
+    const adm = el('button', 'gate-home', T('Admin-Anmeldung')); adm.type = 'button'; adm.addEventListener('click', () => $('open-admin').click()); // die Zeile ganz unten ist hier ausgeblendet
     box.append(el('div', 'gate-ic', '🔒'), el('h2', null, T('Nur für Teilnehmende')),
       p(g.name ? tf('Die Pinnwand von „{*}“ sehen nur angemeldete Teilnehmende, die Orga und Admins.', g.name) : T('Die Pinnwand sehen nur angemeldete Teilnehmende, die Orga und Admins.')),
       p(T(g.accounts ? 'Öffne den Link aus deiner Zugangs-Mail, sie kommt, sobald deine Anmeldung bestätigt und bezahlt ist. Link weg oder abgelaufen? Unter „Einloggen“ schickst du dir einen neuen.' : 'Einloggen mit Name und PIN, wenn die Orga dich eingetragen hat.'), 'help'),
-      acts, ...notes, home);
+      acts, ...notes, home, adm);
     document.querySelector('main').prepend(box);
     // Nach dem Einloggen: Seite neu laden (dann mit Anmeldung)
     $('devicemodal').addEventListener('close', () => { if (backend.myPeople().length) location.reload(); });
@@ -1965,7 +1967,7 @@
     try {
       const r = await backend.adminLogin($('admin-pw').value, $('admin-code').value.trim(), $('admin-user').value.trim());
       if (r === 'need2fa') { $('admin-code-f').hidden = false; $('admin-code').focus(); return; }
-      adminKey = 'admin'; ls.set(KEY_ADMIN, ''); $('adminmodal').close(); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
+      adminKey = 'admin'; ls.set(KEY_ADMIN, ''); $('adminmodal').close(); clearCache(); lastJson = ''; if (gateShown) { location.reload(); return; } renderOrgaBar(); syncAddress(true);
       await refresh(); toast(T(r === 'recovered' ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › Zugang & Konten › Dein Admin-Zugang neu einrichten.' : 'Als Admin angemeldet. Oben in der Leiste geht es zur Verwaltung.'), false, r === 'recovered' ? 9000 : 5000);
     } catch (e) { $('admin-error').textContent = T(e.message); }
     finally { b.disabled = false; }

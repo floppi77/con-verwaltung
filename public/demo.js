@@ -106,7 +106,7 @@
       if (info?.seeded) bar.append(el('small', { text: 'Demo-Daten vom ' + when(info.seeded.at) }));
       if (info?.orgaLink) bar.append(el('button', { type: 'button', text: '🔗 Orga-Link kopieren', title: 'Diesen Link kannst du weitergeben – er bleibt nach jedem Zurücksetzen gleich.', onclick: async e => {
         const link = location.origin + info.orgaLink;
-        try { await navigator.clipboard.writeText(link); e.target.textContent = '✓ Kopiert'; setTimeout(() => { e.target.textContent = '🔗 Orga-Link kopieren'; }, 2500); } catch { prompt('Orga-Link der Demo-Con:', link); }
+        if (await window.CV.copy(link)) { e.target.textContent = '✓ Kopiert'; setTimeout(() => { e.target.textContent = '🔗 Orga-Link kopieren'; }, 2500); } else { prompt('Orga-Link der Demo-Con:', link); }
       } }));
       const b = el('button', { type: 'button', text: info?.seeded ? 'Demo jetzt zurücksetzen' : 'Demo-Daten anlegen' });
       b.addEventListener('click', () => reseed(b));

@@ -2,7 +2,7 @@
 import { T, tf } from './verwaltung-i18n.js';
 const loc = () => window.CV?.locale || 'de-DE';
 const when = ms => new Date(ms).toLocaleString(loc(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const ago = ms => { const m = Math.max(0, Math.round((Date.now() - ms) / 6e4)); return m < 1 ? T('gerade eben') : m < 60 ? tf('vor {*} Min.', m) : m < 48 * 60 ? tf('vor {*} Std.', Math.round(m / 60)) : tf('vor {*} Tagen', Math.round(m / 1440)); };
+const ago = ms => { const m = Math.max(0, Math.round((Date.now() - ms) / 6e4)); return m < 1 ? T('gerade eben') : m === 1 ? T('vor einer Minute') : m < 60 ? tf('vor {*} Minuten', m) : m < 90 ? T('vor einer Stunde') : m < 48 * 60 ? tf('vor {*} Stunden', Math.round(m / 60)) : tf('vor {*} Tagen', Math.round(m / 1440)); };
 const size = b => (b < 1e6 ? Math.max(1, Math.round(b / 1e3)) + ' KB' : (b / 1e6).toLocaleString(loc(), { maximumFractionDigits: 1 }) + ' MB');
 
 /** Eine Sicherung als Datei laden (nur Haupt-Admin). rootApi: Aufruf mit voller Adresse. */
@@ -138,7 +138,7 @@ export function reportSection(k) {
       el('div', { class: 'actions' },
         open ? b(T('Verschicken'), 'btn-primary', () => act(async () => { bad = null; let x; try { x = await rootApi(P + '/senden', { ref: r.ref }); } catch (e) { bad = { ref: r.ref, text: e.message }; return; } seen = null; d = await rootApi(P); toast(tf('Datenauskunft an {*} ist unterwegs.', x.to), 6000); }), !d.mailReady)
           : b(T('Ansehen'), 'btn-primary', () => act(async () => { seen = { ref: r.ref, ...await rootApi(P + '/vorschau', { ref: r.ref }) }; })),
-        open ? b(T('Text kopieren'), 'btn-soft', async () => { try { await navigator.clipboard.writeText(open.subject + '\n\n' + open.text); toast(T('Text kopiert.')); } catch { toast(T('Kopieren ging nicht – bitte im Text markieren.'), 5000); } }) : null,
+        open ? b(T('Text kopieren'), 'btn-soft', async () => { if (await window.CV.copy(open.subject + '\n\n' + open.text)) { toast(T('Text kopiert.')); } else { toast(T('Kopieren ging nicht – bitte im Text markieren.'), 5000); } }) : null,
         b(T('Ohne Mail erledigt'), 'btn-ghost', () => { if (confirm(tf('Anfrage von {*} ohne Mail abhaken?', r.name))) act(async () => { await rootApi(P + '/erledigt', { ref: r.ref }); seen = null; d = await rootApi(P); }); })));
   };
   function render() {

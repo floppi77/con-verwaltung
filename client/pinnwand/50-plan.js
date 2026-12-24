@@ -167,7 +167,7 @@
         const inp = eln('input'); inp.readOnly = true; inp.value = url; inp.setAttribute('aria-label', T('Kalender-Link')); inp.addEventListener('focus', () => inp.select());
         box.append(inp);
         if (isApple) { const open = eln('a', 'btn btn-primary btn-sm'); open.href = url.replace(/^https?:/, 'webcal:'); open.append(icon('cal'), T('Im Kalender öffnen')); row.append(open); }
-        row.append(btnN(T('Link kopieren'), isApple ? 'btn-soft btn-sm' : 'btn-primary btn-sm', async () => { try { await navigator.clipboard.writeText(url); toast(T('Link kopiert – im Kalender als Abo hinzufügen.')); } catch (_) { inp.select(); } }));
+        row.append(btnN(T('Link kopieren'), isApple ? 'btn-soft btn-sm' : 'btn-primary btn-sm', async () => { if (await window.CV.copy(url)) { toast(T('Link kopiert – im Kalender als Abo hinzufügen.')); } else { inp.select(); toast(T('Kopieren ging nicht – bitte von Hand markieren.'), true); } }));
         // Manche Kalender (Google) nehmen Abos nur am Computer an: Link über das Teilen-Menü des Handys dorthin schicken
         if (navigator.share && matchMedia('(pointer: coarse)' /* i18n-ok */).matches) row.append(btnN(T('An mich schicken'), 'btn-soft btn-sm', () => navigator.share({title: T('Kalender-Link'), url}).catch(() => {}), 'share'));
         links++;

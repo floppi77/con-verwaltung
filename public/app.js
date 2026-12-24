@@ -353,7 +353,7 @@ function updateCard(quiet, full) {
               'Kopien über den Deploy-Knopf bekommen sie anfangs nicht mit. Einmalig einrichten – GitHub öffnet eine neue Datei mit fertigem Inhalt:'),
             el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' }, a(newFile, 'Update-Funktion einrichten (GitHub)', 'btn btn-soft btn-sm'),
               el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Inhalt kopieren', onclick: async () => {
-                try { await navigator.clipboard.writeText(yml); toast('Kopiert – auf GitHub ins leere Textfeld einfügen.'); } catch { toast('Kopieren ging nicht – bitte die Anleitung nutzen.'); }
+                if (await window.CV.copy(yml)) { toast('Kopiert – auf GitHub ins leere Textfeld einfügen.'); } else { toast('Kopieren ging nicht – bitte die Anleitung nutzen.'); }
               } })),
             el('div', { class: 'help', style: 'margin:0' }, 'Dort oben rechts ', el('b', { text: '„Commit changes …“' }), ' und im Fenster noch einmal ', el('b', { text: '„Commit changes“' }),
               '. Ist das Textfeld leer, vorher „Inhalt kopieren“ und dort einfügen. Danach den Knopf „Update holen“ oben benutzen. Steht bei Actions ein Hinweis, dass Workflows aus sind: „I understand my workflows, go ahead and enable them“.'));
@@ -949,7 +949,7 @@ async function renderMailSetup(main) {
           : p('Dieser Code enthält deinen persönlichen Schlüssel. Er bleibt nur in diesem Fenster – nicht weitergeben.'),
         template ? code : p('Der Code ließ sich nicht laden. Bitte die Seite neu laden.'),
         el('div', { class: 'row', style: 'justify-content:flex-start' },
-          b('Code kopieren', 'btn-primary', async () => { const text = code.value; try { await navigator.clipboard.writeText(text); toast('Code kopiert.'); } catch { code.select(); toast('Bitte markierten Code kopieren.'); } await useNewSecret(); }),
+          b('Code kopieren', 'btn-primary', async () => { const text = code.value; if (await window.CV.copy(text)) { toast('Code kopiert.'); } else { code.select(); toast('Bitte markierten Code kopieren.'); } await useNewSecret(); }),
           b('Neuen Schlüssel erzeugen', 'btn-ghost', () => { appsSecret = gen(); useNewSecret(); fill(); toast('Neuer Schlüssel – bitte den Code erneut kopieren.'); }))),
       step(3, 'In Google Apps Script einfügen und bereitstellen',
         p('Mit dem Google-Konto ', ['script.google.com/create', 'https://script.google.com/create'], ' öffnen – das legt ein neues Projekt an. Oben links den Namen anklicken und z. B. „Con-Verwaltung Mail“ nennen.'),
@@ -1092,11 +1092,12 @@ function renderReset(main) {
 }
 
 /* ---------- Einladung als Admin annehmen: eigenes Passwort festlegen ---------- */
-async function renderInvite(main, token) {
+async function renderInvite(main, token, gone) {
   main.replaceChildren(el('p', { class: 'help', text: 'Lädt …' }));
   let info;
-  try { info = await api('admin/invite/check', { token }); }
+  try { info = await api('admin/invite/check', { token }); if (gone()) return; }
   catch (e) {
+    if (gone()) return;
     main.replaceChildren(el('div', { class: 'card', style: 'display:grid;gap:12px' }, el('h2', { style: 'margin:0', text: 'Einladung' }),
       el('div', { class: 'err', text: e.message }), el('div', { class: 'row', style: 'justify-content:flex-start' }, el('a', { class: 'btn btn-soft', href: '#/', text: 'Zur Startseite' }))));
     return;
@@ -1198,20 +1199,23 @@ async function renderFeedback(main) {
 }
 
 /* ---------- Laden und Navigation ---------- */
+let routeNo = 0;
 function route() {
+  // Seiten, die erst Daten holen, fragen damit nach: Ist inzwischen eine andere Seite offen, zeichnen sie nichts mehr
+  const no = ++routeNo, gone = () => no !== routeNo;
   const main = $('main'), h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
   document.title = (status && status.instanceName) || 'Con-Verwaltung';
   syncAdminBtn();
   if (!status) return;
   if (!status.setupDone) return renderSetup(main);
-  if (h === 'neu') return newConWizard(KIT())(main);
-  if (h === 'einrichtung') return WIZARD().renderWizard(main);
+  if (h === 'neu') return newConWizard(KIT())(main, gone);
+  if (h === 'einrichtung') return WIZARD().renderWizard(main, gone);
   if (h === 'passwort-vergessen') return renderReset(main);
   if (h === 'e-mail-versand') return renderMailSetup(main);
   if (h === 'feedback') return renderFeedback(main);
   if (h === 'einstellungen' || h.startsWith('einstellungen/')) return renderSettings(main, h.slice(14));
   lastSettingsId = '';
-  if (h.startsWith('admin-einladung/')) return renderInvite(main, h.slice(16));
+  if (h.startsWith('admin-einladung/')) return renderInvite(main, h.slice(16), gone);
   if (h) return renderCon(main, h);
   renderHome(main);
 }

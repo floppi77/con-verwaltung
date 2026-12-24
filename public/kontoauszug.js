@@ -3,6 +3,7 @@
  * nirgends hochgeladen. Reine Funktionen ohne Oberfläche, geprüft in test/kontoauszug.test.ts.
  * Grundsatz: Was nicht eindeutig ist, wird angezeigt, aber nie vorausgewählt. Beträge sind immer ganze Cent, nie Kommazahlen.
  */
+import { sha256Hex } from './pruefsumme.js';
 const plain = s => String(s ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const head = s => plain(s).replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -109,10 +110,10 @@ export function readStatement(rows, currency = 'EUR') {
 
 /** Prüfsumme je Zeile: Dieselbe Zeile, noch einmal eingelesen, ergibt denselben Wert. Gleiche Zeilen im selben Auszug werden durchgezählt. */
 export async function keysOf(entries) {
-  const seen = new Map(), enc = new TextEncoder();
+  const seen = new Map();
   return Promise.all(entries.map(async e => {
     const id = [e.day, e.cents, plain(e.purpose).replace(/[^a-z0-9]/g, ''), plain(e.name).replace(/[^a-z0-9]/g, '')].join('|'), n = (seen.get(id) || 0) + 1; seen.set(id, n);
-    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(id + '|' + n)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    return sha256Hex(id + '|' + n);
   }));
 }
 

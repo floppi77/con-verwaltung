@@ -52,6 +52,11 @@ function nightsTxt(days) {
   const n = days.length, run = days.every((d, i) => !i || plus1(days[i - 1]) === d);
   return run ? dTxt(days[0]) + ' – ' + dTxt(plus1(days[n - 1])) + ' (' + n + (n === 1 ? ' Nacht' : ' Nächte') + ')' : days.map(d => dTxt(d) + ' → ' + dTxt(plus1(d))).join(', ');
 }
+/** Tage eines Tagesgasts: ab drei Tagen am Stück „Mi., 21.4. – Mo., 3.5. (13 Tage)“ statt jeden einzeln. */
+function daysTxt(days) {
+  const runs = []; for (const d of [...days].sort()) { const r = runs[runs.length - 1]; if (r && plus1(r[r.length - 1]) === d) r.push(d); else runs.push([d]); }
+  return runs.flatMap(r => r.length > 2 ? [dTxt(r[0]) + ' – ' + dTxt(r[r.length - 1])] : r.map(dTxt)).join(', ') + (days.length > 2 ? ' (' + days.length + ' Tage)' : '');
+}
 const plus1 = d => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
 /** Text mit Absätzen; https-Adressen werden zu Links (ohne HTML aus dem Text zu übernehmen). */
 /** Infotext der Orga: Absätze, **fett**, *kursiv*, Listen, Links (Schreibweise: textformat.js). */
@@ -116,6 +121,8 @@ const draft = {
 /** „−50 %“, „−5,00 € pro Nacht/Tag“, „−10,00 € einmal“ */
 /** Modul „Preise & Zahlung“ an? Aus: kostenlose Con – keine Kosten, kein Tarif, kein Zahlungstext. */
 const payOn = () => !(F && F.modules && F.modules.zahlung === false);
+/** Kostet diese Anmeldung etwas? Sonst ist von Zahlung keine Rede. */
+const costs = m => payOn() && m.amount > 0;
 const tariffEffect = t => t.kind === 'percent' ? '−' + t.amount + ' %' : '−' + euro(t.amount) + (t.per === 'once' ? ' einmal' : ' pro Nacht/Tag');
 /** Helfer, ohne Kosten: von der Orga festgelegt – oder die eingeladene Person einer Helfer-Einladung (steht zuerst). */
 const isHelper = p => !!p.helper || !!(invite && invite.helper && form && form.persons[0] === p);
@@ -151,6 +158,7 @@ async function start() {
   if (m || mi || mo) { try { history.replaceState(null, '', location.pathname); } catch { /* egal */ } }
   try {
     F = await api('anmeldung');
+    if (F.overnight && F.dayGuests && F.roomChoice !== false && !F.lodgingTypes.length) F.overnight = false; // noch keine Zimmerart angelegt: Übernachtung wäre eine Sackgasse
     document.title = 'Anmeldung · ' + F.con.name; $('con-name').textContent = F.con.name;
     $('con-when').textContent = 'Anmeldung · ' + dTxt(F.con.firstDay) + (F.con.lastDay !== F.con.firstDay ? ' – ' + dTxt(F.con.lastDay) : '');
     if (F.con.logoUrl) $('con-logo').src = F.con.logoUrl;
@@ -430,7 +438,7 @@ function formEl(edit) {
     el('ol', { class: 'reg-steps', 'aria-label': 'Schritte' }), el('h2', { class: 'step-h', tabindex: '-1' }),
     err,
     el('div', { class: 'card vw-sec', 'data-step': 1 },
-      field('E-Mail-Adresse', inp(() => form.email, v => { form.email = v.trim(); }, { type: 'email', ac: 'email', max: 254, mode: 'email', k: 'email' }), F.demo ? null : 'Hierhin kommt die Bestätigung mit dem Link zu deiner Anmeldung.'),
+      field('E-Mail-Adresse', inp(() => form.email, v => { form.email = v.trim(); }, { type: 'email', ac: 'email', max: 254, mode: 'email', k: 'email' }), F.demo ? null : F.mailReady ? 'Hierhin kommt die Bestätigung mit dem Link zu deiner Anmeldung.' : 'So erreicht dich die Orga. Den Link zu deiner Anmeldung siehst du gleich nach dem Absenden.'),
       F.demo ? demoNote('Nimm gern eine erfundene Adresse, z. B. anna@example.org. Den Link zu deiner Anmeldung siehst du gleich nach dem Absenden.') : null),
     form.persons.map((p, i) => personEl(p, i)),
     form.persons.length < F.maxPersons ? el('div', { 'data-step': 1 }, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { form.persons.push(blankPerson()); renderForm(edit); setTimeout(() => { const c = document.querySelectorAll('.person'); c[c.length - 1]?.querySelector('input')?.focus(); }, 0); } }, '+ Begleitperson hinzufügen')) : null,
@@ -605,7 +613,7 @@ function costEl() {
   if (free) return [el('h2', { class: 'section-title', text: 'Kosten' }), el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer eingeladen – für dich ist die Teilnahme kostenlos.' })),
     el('p', { class: 'help', text: 'Du musst nichts überweisen. Das ist mit deinem Einladungslink schon vermerkt.' })];
   return [el('h2', { class: 'section-title', text: 'Kosten' }), el('div', { class: 'cost' }, rows, el('div', { class: 'cost-row sum' }, el('span', { text: open ? 'Grundpreis – Tarif noch wählen' : 'Gesamt' }), el('span', { text: euro(total) }))),
-    el('p', { class: 'help', text: open ? 'Den Endbetrag zeigen wir, sobald für jede Person ein Tarif gewählt ist (auch „Normalpreis“).' : 'Zahlungsinfo und Verwendungszweck bekommst du mit der Bestätigung.' })];
+    el('p', { class: 'help', text: open ? 'Den Endbetrag zeigen wir, sobald für jede Person ein Tarif gewählt ist (auch „Normalpreis“).' : total ? 'Zahlungsinfo und Verwendungszweck bekommst du mit der Bestätigung.' : 'Du musst nichts überweisen.' })];
 }
 /** Kurzfassung für die Leiste unten: „Gesamt 85,00 €“ (oder was noch fehlt) */
 function costSum() {
@@ -698,7 +706,7 @@ function payBox(p) {
   if (!p) return null;
   const copy = (label, shown, value) => el('div', { class: 'pay-row' }, el('span', { class: 'pay-l', text: label }), el('span', { class: 'pay-v', translate: 'no', text: shown }),
     el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-label': label + ' kopieren', text: 'Kopieren', onclick: async () => {
-      try { await navigator.clipboard.writeText(value); toast('Kopiert.'); } catch { toast('Kopieren ging nicht – bitte von Hand markieren.', 5000); } } }));
+      if (await window.CV.copy(value)) { toast('Kopiert.'); } else { toast('Kopieren ging nicht – bitte von Hand markieren.', 5000); } } }));
   const svg = p.qr ? new DOMParser().parseFromString(p.qr, 'image/svg+xml').documentElement : null;
   return el('div', { class: 'pay-box' },
     svg ? el('figure', { class: 'pay-qr' }, document.importNode(svg, true), el('figcaption', null, 'Mit der Banking-App scannen oder das Bild dort öffnen.'),
@@ -721,14 +729,14 @@ function showMine(o = {}) {
   const linkIn = el('input', { type: 'text', readonly: true, value: link, 'aria-label': 'Persönlicher Link' });
   $('main').replaceChildren(...[
     o.fresh ? el('div', { class: 'banner ok', role: 'status' }, el('b', { text: m.status === 'pending' ? 'Danke – deine Anmeldung ist eingegangen!' : m.status === 'confirmed' ? 'Danke – du bist angemeldet!' : 'Danke – du stehst auf der Warteliste.' }),
-      F.demo ? '' : m.status === 'pending' ? (payOn() ? (o.mailReady ? 'Eine Eingangsbestätigung geht an ' + m.email + '. ' : '') + 'Die Orga meldet sich per Mail mit einer Zusage und den Infos zur Zahlung – oder mit einem Platz auf der Warteliste.'
-        : (o.mailReady ? 'Eine Eingangsbestätigung geht an ' + m.email + '. ' : '') + 'Die Orga meldet sich per Mail mit einer Zusage – oder mit einem Platz auf der Warteliste.')
+      F.demo ? '' : m.status === 'pending' ? !o.mailReady ? 'Bitte speichere den Link unten – damit kannst du deine Anmeldung später ansehen und ändern.' : (costs(m) ? 'Eine Eingangsbestätigung geht an ' + m.email + '. ' + 'Die Orga meldet sich per Mail mit einer Zusage und den Infos zur Zahlung – oder mit einem Platz auf der Warteliste.'
+        : 'Eine Eingangsbestätigung geht an ' + m.email + '. ' + 'Die Orga meldet sich per Mail mit einer Zusage – oder mit einem Platz auf der Warteliste.')
         : o.mailReady ? 'Eine Bestätigung mit deinem persönlichen Link geht an ' + m.email + '.' : 'Bitte speichere den Link unten – damit kannst du deine Anmeldung später ansehen und ändern.') : null,
     F.demo ? demoNote('Auch Zusage, Warteliste und Zahlungsinfos kommen hier nicht per Mail an. Deine Anmeldung öffnest du über den Link unten. Als Demo-Admin siehst du oben im Postausgang, was verschickt worden wäre.') : null,
     el('div', { class: 'card vw-sec' },
       el('div', { class: 'person-h' }, el('h2', { text: 'Meine Anmeldung' }), el('span', { class: 'status ' + m.status, text: stIc + ' ' + stTxt })),
       m.status === 'waitlist' ? el('p', { class: 'help', text: 'Sobald ein Platz frei wird, meldet sich die Orga bei dir.' }) : null,
-      m.status === 'pending' ? el('p', { class: 'help', text: payOn() ? 'Deine Anmeldung ist eingegangen. Die Orga sichtet alle Anmeldungen und meldet sich per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.' : 'Deine Anmeldung ist eingegangen. Die Orga sichtet alle Anmeldungen und meldet sich per Mail – mit einer Zusage oder mit einem Platz auf der Warteliste.' }) : null,
+      m.status === 'pending' ? el('p', { class: 'help', text: !F.mailReady && !F.demo ? 'Deine Anmeldung ist eingegangen. Die Orga sichtet alle Anmeldungen und meldet sich bei dir. Den Stand siehst du auch hier.' : costs(m) ? 'Deine Anmeldung ist eingegangen. Die Orga sichtet alle Anmeldungen und meldet sich per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.' : 'Deine Anmeldung ist eingegangen. Die Orga sichtet alle Anmeldungen und meldet sich per Mail – mit einer Zusage oder mit einem Platz auf der Warteliste.' }) : null,
       el('dl', { class: 'kv' }, el('dt', { text: 'Nummer' }), el('dd', { text: m.ref }), el('dt', { text: 'E-Mail' }), el('dd', { text: m.email }),
         m.note ? [el('dt', { text: 'Bemerkung' }), el('dd', { text: m.note })] : null)),
     m.invoices && m.invoices.length ? el('div', { class: 'card vw-sec' }, el('h2', { class: 'section-title', text: 'Rechnung' }),
@@ -741,7 +749,7 @@ function showMine(o = {}) {
           !accountsOn() || p.hasPassword ? null : el('small', { class: 'help', style: 'display:block;margin:2px 0 0;font-weight:400', text: p.email ? 'Der Zugang zur Pinnwand geht direkt dorthin.'
             : m.canEdit ? 'Der Zugang zur Pinnwand steht in deiner Mail. Soll er direkt an diese Person gehen: unten „Anmeldung ändern“ und Adresse eintragen.' : 'Der Zugang zur Pinnwand steht in deiner Mail.' }))] : null,
         p.usernameWish && !p.hasAccount ? [el('dt', { text: 'Benutzername (Wunsch)' }), el('dd', { text: p.usernameWish })] : null,
-        el('dt', { text: p.stay === 'night' ? 'Übernachtung' : 'Tagesgast' }), el('dd', { text: p.stay === 'night' ? p.typeName + ' · ' + nightsTxt(p.days) : p.days.map(dTxt).join(', ') }),
+        el('dt', { text: p.stay === 'night' ? 'Übernachtung' : 'Tagesgast' }), el('dd', { text: p.stay === 'night' ? p.typeName + ' · ' + nightsTxt(p.days) : daysTxt(p.days) }),
         rule(p.stay) !== 'none' ? [el('dt', { text: 'Essen' }), el('dd', { text: p.meals ? 'ja' + (p.diet === 'veg' ? ', vegetarisch' : p.diet === 'vegan' ? ', vegan' : '') : 'nein' })] : null,
         p.roommateWish ? [el('dt', { text: 'Zimmerwunsch' }), el('dd', { text: p.roommateWish })] : null,
         p.stay === 'night' && p.gender ? [el('dt', { text: 'Geschlecht' }), el('dd', { text: GENDER[p.gender] || '' })] : null,
@@ -757,7 +765,7 @@ function showMine(o = {}) {
       el('h2', { class: 'section-title', text: 'Dein persönlicher Link' }),
       el('p', { class: 'help', text: 'Damit siehst und änderst du deine Anmeldung auf jedem Gerät. Nicht weitergeben.' }),
       el('div', { class: 'linkbox' }, linkIn, el('button', { class: 'btn btn-ghost', type: 'button', text: 'Kopieren', onclick: async () => {
-        try { await navigator.clipboard.writeText(link); toast('Link kopiert.'); } catch { linkIn.select(); toast('Bitte markierten Link kopieren.'); } } }))),
+        if (await window.CV.copy(link)) { toast('Link kopiert.'); } else { linkIn.select(); toast('Bitte markierten Link kopieren.'); } } }))),
     el('div', { class: 'actions' },
       m.canEdit ? el('button', { class: 'btn btn-primary', type: 'button', text: 'Anmeldung ändern', onclick: () => { showForm(true); window.scrollTo(0, 0); } }) : null,
       boardLink(m) ? el('a', { class: 'btn btn-ghost', href: '/c/' + SLUG, text: 'Zur Pinnwand' }) : null,
@@ -779,7 +787,7 @@ function boardLink(m) {
 }
 function boardHint(m) {
   if ((F.modules && F.modules.pinnwand === false) || boardLink(m) || m.status === 'cancelled') return null;
-  return el('p', { class: 'help', text: payOn() ? 'Die Pinnwand ist nur für Teilnehmende. Den Zugang bekommst du mit der Zahlungsbestätigung – bei kostenloser Teilnahme schon mit der Zusage.' : 'Die Pinnwand ist nur für Teilnehmende. Den Zugang bekommst du mit der Zusage.' });
+  return el('p', { class: 'help', text: costs(m) ? 'Die Pinnwand ist nur für Teilnehmende. Den Zugang bekommst du mit der Zahlungsbestätigung.' : 'Die Pinnwand ist nur für Teilnehmende. Den Zugang bekommst du mit der Zusage.' });
 }
 
 /* ---------- Eigene Daten löschen ---------- */

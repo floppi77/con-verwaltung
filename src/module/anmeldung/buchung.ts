@@ -15,6 +15,7 @@ import { note } from '../protokoll/protokoll';
 import { type RegSettings, loadRegSettings, mealRule } from './registration';
 import { type PersonIn, type PersonRow, type RegRow, type TypeRow, MAX_PERSONS, allHelpers, costOf, fits, helperSums, insertPerson, openAmount, refText, toIn, typesOf, usage } from './signup';
 import { capacityWarnings, invoiceOf } from './regadmin';
+import { daysText } from '../../tage';
 
 /**
  * Admin ändert eine Anmeldung (z. B. nach Absprache: eine Nacht weniger, andere Zimmerart, Begleitperson kommt nicht mit).
@@ -79,7 +80,7 @@ const dayText = (d: string, L: Lang) => new Date(d + 'T12:00:00Z').toLocaleDateS
 export function stayText(p: Pick<PersonIn, 'stay' | 'days'>, L: Lang): string {
   const days = [...p.days].sort(), list = days.map(d => dayText(d, L));
   const and = list.length > 1 ? list.slice(0, -1).join(', ') + tf(' und ', L) + list[list.length - 1] : list[0] || '';
-  if (p.stay === 'day') return tf('Tagesgast am {*}', L, and);
+  if (p.stay === 'day') return days.length > 2 ? tf('Tagesgast', L) + ' ' + daysText(days, d => dayText(d, L)) : tf('Tagesgast am {*}', L, and);
   const run = days.every((d, i) => !i || datePlus(days[i - 1], 1) === d);
   return run ? dayText(days[0], L) + ' – ' + dayText(datePlus(days[days.length - 1], 1), L) + ' (' + tf(days.length === 1 ? '{*} Nacht' : '{*} Nächte', L, days.length) + ')' : tf('Nächte ab {*}', L, and);
 }

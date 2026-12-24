@@ -39,12 +39,12 @@ export function setupWizard(k) {
   }
   const done = text => el('p', { class: 'wiz-done', text });
 
-  async function renderWizard(main) {
+  async function renderWizard(main, gone) {
     if (!k.token() || k.demo()) { location.hash = '#/'; return; }
     ses.set(WIZ_BACK, '');
     main.replaceChildren(el('p', { class: 'help', text: 'Lädt …' }));
     let i = Math.min(STEPS.length - 1, Math.max(0, Number(ses.get(WIZ)) || 0));
-    const st = await state();
+    const st = await state(); if (gone()) return;
     const finish = () => { ses.set(WIZ, ''); location.hash = '#/'; };
     const go = n => { if (n >= STEPS.length) return finish(); i = n; ses.set(WIZ, String(i)); draw(); scrollTo(0, 0); };
     const btn = (text, cls, onclick) => el('button', { class: 'btn ' + cls, type: 'button', text, onclick });
@@ -150,11 +150,12 @@ function effective(catalog, choice) {
 
 export function newConWizard(k) {
   const { el, api, toast } = k;
-  return async function renderNewCon(main) {
+  return async function renderNewCon(main, gone) {
     if (!k.token()) { location.hash = '#/'; return; }
     main.replaceChildren(el('p', { class: 'help', text: 'Lädt …' }));
     let saved = [];
     try { saved = (await api('admin/vorlagen')).templates || []; } catch { /* ohne gesicherte Vorlagen */ }
+    if (gone()) return;
     const sources = () => k.cons().length + saved.length > 0;
     const err = el('div', { class: 'err', role: 'alert' });
     const con = k.conFields('n-', [...k.cons()].sort((a, b) => b.firstDay.localeCompare(a.firstDay))[0]?.timeZone);

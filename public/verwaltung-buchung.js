@@ -106,5 +106,5 @@ export async function copyNotice(k, id, mail, popup) {
   popup(T('Hinweis zum Kopieren'), el('p', { class: 'help', text: tf('Der E-Mail-Versand ist nicht eingerichtet: Text kopieren und selbst an {*} schicken.', x.to) }),
     el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('Betreff: ') }), x.subject), el('pre', { class: 'mail-preview', text: x.text }),
     el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
-      try { await navigator.clipboard.writeText(x.subject + '\n\n' + x.text); toast(T('Text kopiert.')); } catch { toast(T('Kopieren ging nicht – bitte im Text markieren.'), 5000); } } }, T('Text kopieren'))));
+      if (await window.CV.copy(x.subject + '\n\n' + x.text)) { toast(T('Text kopiert.')); } else { toast(T('Kopieren ging nicht – bitte im Text markieren.'), 5000); } } }, T('Text kopieren'))));
 }

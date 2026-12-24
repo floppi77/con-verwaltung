@@ -288,6 +288,15 @@
   window.CV.scrollBehavior = function () {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
   };
+  /** Text in die Zwischenablage, true bei Erfolg. Ohne HTTPS (Heimnetz) gibt es navigator.clipboard nicht; dann über ein unsichtbares Feld im offenen Fenster. */
+  window.CV.copy = async function (txt) {
+    try { await navigator.clipboard.writeText(txt); return true; } catch { /* zweiter Weg */ }
+    const last = document.activeElement, ta = document.createElement('textarea'); ta.value = txt; ta.readOnly = true; ta.style.cssText = 'position:fixed;top:0;opacity:0;font-size:16px'; // i18n-ok: CSS
+    ([...document.querySelectorAll('dialog[open]')].pop() || document.body).append(ta); // i18n-ok: CSS
+    ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* nicht möglich */ } // i18n-ok: Befehl
+    ta.remove(); if (last && last.focus) last.focus({ preventScroll: true });
+    return ok;
+  };
   window.CV.t = t;
   window.CV.T = T;
   window.CV.tf = tf;

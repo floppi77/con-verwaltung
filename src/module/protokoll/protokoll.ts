@@ -51,6 +51,7 @@ export function noteChanges(env: Env, old: Record<string, unknown>, neu: Record<
     // Bezeichnung „…|€“: Betrag in Cent als Euro zeigen
     const raw = labels[key] || key, money = raw.endsWith('|€'), label = money ? raw.slice(0, -2) : raw;
     const sa = money && typeof a === 'number' ? euro(a) : show(a), sb = money && typeof b === 'number' ? euro(b) : show(b);
+    if (sa && sa === sb) continue; // z. B. Feld neu dazugekommen, aber leer: nichts, was jemand geändert hat
     note(env, sa && sb ? label + ': ' + sa + ' → ' + sb : label + ': geändert');
   }
 }

@@ -4,6 +4,7 @@ import { T, tf, pluralT } from './verwaltung-i18n.js';
 /** „1 Rechnung, 3 Zahlungsunterlagen“ */
 const dueTxt = d => pluralT(d.invoices, 'Rechnung', 'Rechnungen') + ', ' + pluralT(d.payments, 'Zahlungsunterlage', 'Zahlungsunterlagen') + ', ' + pluralT(d.expenses || 0, 'Ausgabe', 'Ausgaben');
 const hasDue = d => d.invoices || d.payments || d.expenses;
+import { sha256Hex } from './pruefsumme.js';
 import { fromBase64, zipBlob } from './zip.js';
 
 export function finanzamtSection(k) {
@@ -23,13 +24,12 @@ export function finanzamtSection(k) {
       const de = r.variant === 'de', archive = [];
       if (r.expensesCsv) files.push([de?'Ausgaben.csv':'Expenses.csv',r.expensesCsv]);
       files.push([de ? 'Positionen.csv' : 'Items.csv', r.positionsCsv], [de ? 'Zahlungsverlauf.csv' : 'Payment-history.csv', r.eventsCsv]);
-      const digest = async data => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', typeof data === 'string' ? new TextEncoder().encode(data) : data)), b => b.toString(16).padStart(2, '0')).join('');
       let i = 0;
       for (const receipt of r.receipts || []) {
         b.textContent = tf('Beleg {*} von {*} …', ++i, r.receipts.length);
         const x = await rootApi('admin/finanzamt/beleg', {conId:g.conId,id:receipt.id});
         const file = fromBase64(x.base64);
-        if (await digest(file) !== receipt.hash) throw new Error(T('Prüfsumme des Belegs stimmt nicht.'));
+        if (await sha256Hex(file) !== receipt.hash) throw new Error(T('Prüfsumme des Belegs stimmt nicht.'));
         files.push([receipt.path,file]);
         archive.push({ path:receipt.path, sha256:receipt.hash, archivedUTC:new Date(receipt.createdMs).toISOString(), kind:'receipt' });
       }
@@ -38,7 +38,7 @@ export function finanzamtSection(k) {
         b.textContent = tf('Rechnung {*} von {*} …', ++i, r.invoices.length);
         const x = await rootApi('admin/finanzamt/rechnung', { id: inv.id });
         const pdf = fromBase64(x.pdf), path = r.names.dir + '/' + i + '-' + x.name;
-        if (await digest(pdf) !== x.sha256) throw new Error(T('Die Prüfsumme der archivierten Rechnung stimmt nicht.'));
+        if (await sha256Hex(pdf) !== x.sha256) throw new Error(T('Die Prüfsumme der archivierten Rechnung stimmt nicht.'));
         files.push([path, pdf]);
         archive.push({ path, sha256: x.sha256, archivedUTC: new Date(x.archivedMs).toISOString(), reconstructed: x.reconstructed });
 
@@ -49,7 +49,7 @@ export function finanzamtSection(k) {
         : 'Payment history: opening = initial balance, change = updated balance. Changes refer to the previous balance for the same registration. Timestamps use UTC. Reference links payments and registrations. Invoice number links invoices and items. Older items may lack tax details. archive.json records archive time and SHA-256 per PDF. reconstructed=true indicates a recreated copy.']); // i18n-ok: zweisprachiger ZIP-Inhalt
       files.push(['archive.json', JSON.stringify(archive, null, 2)]);
       const sums = [];
-      for (const [path, data] of files) sums.push(await digest(data) + '  ' + path);
+      for (const [path, data] of files) sums.push(await sha256Hex(data) + '  ' + path);
       files.push(['SHA256SUMS.txt', sums.join('\n') + '\n']); // i18n-ok: Standarddateiname
       save(zipBlob(files.map(([n, c]) => [r.base + '/' + n, c])), r.base + '.zip');
       toast(T('Die ZIP-Datei wurde heruntergeladen.'));

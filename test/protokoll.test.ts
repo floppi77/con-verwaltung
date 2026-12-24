@@ -27,6 +27,7 @@ it('Protokoll: wer was wann, Einzelheiten, keine Geheimnisse, nur Admins, System
   L = (await log()).data;
   const set = L.entries.find((e: any) => e.action === 'Einstellungen der Anmeldung gespeichert');
   expect(set).toMatchObject({ actor: 'flo', area: 'Anmeldung', conName: 'Log 27' });
+  expect(set.detail).not.toMatch(/(.+) → \1$/m); // z. B. „IBAN: leer → leer“ ist keine Änderung
   expect(set.detail).toMatch(/Anmeldung ist offen: aus → an/);
   expect(set.detail).toMatch(/Übernachtung: an → aus/);
   expect(set.detail).toMatch(/Preis Tagesgast: 0,00 € → 15,00 €/);

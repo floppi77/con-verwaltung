@@ -85,7 +85,7 @@ export function instanceSections(k) {
         btn(tf('Zugang zurücksetzen ({*})', picked.length), 'btn-soft btn-sm', e => acctRun(picked, 'reset', e.currentTarget)),
         btn(tf('Löschen ({*})', picked.length), 'btn-ghost btn-sm danger-link', e => acctRun(picked, 'delete', e.currentTarget)),
         btn(T('Auswahl aufheben'), 'btn-ghost btn-sm', () => { acctSel.clear(); rerender(); })) : help(T('Zum Bearbeiten mehrerer Konten links anhaken.')));
-    const copy = async v => { try { await navigator.clipboard.writeText(v); toast(T('Kopiert.')); } catch { /* markieren */ } };
+    const copy = async v => { if (await window.CV.copy(v)) { toast(T('Kopiert.')); } else { toast(T('Kopieren ging nicht – bitte von Hand markieren.'), 5000); } };
     const linkBox = acctLinks.length ? el('div', { class: 'banner-ok vw-sec' },
       el('span', { text: acctLinks.length === 1 ? T('Neuer Anmelde-Link – nur jetzt sichtbar, bitte nur an diese Person weitergeben:') : T('Neue Anmelde-Links – nur jetzt sichtbar, bitte nur an die jeweilige Person weitergeben:') }),
       acctLinks.map(l => el('div', { class: 'f' }, el('span', { class: 'lbl', text: tf('{*} (Benutzername {*})', l.name, l.username) }),
@@ -122,7 +122,7 @@ export function instanceSections(k) {
     const f = el('input', { type: 'text', readonly: true, value: url, 'aria-label': tf('Einladungslink für {*}', l.username) });
     return el('div', { class: 'banner-ok vw-sec' },
       el('span', { text: tf('Einladungslink für „{*}“ – nur jetzt sichtbar. Gilt einmal, bis {*} Uhr. Nur an diese Person geben (z. B. per Messenger).', l.username, when(l.expiresMs)) }),
-      el('div', { class: 'linkrow' }, f, btn(T('Kopieren'), 'btn-soft btn-sm', async () => { try { await navigator.clipboard.writeText(url); toast(T('Kopiert.')); } catch { f.select(); } })));
+      el('div', { class: 'linkrow' }, f, btn(T('Kopieren'), 'btn-soft btn-sm', async () => { if (await window.CV.copy(url)) { toast(T('Kopiert.')); } else { f.select(); toast(T('Kopieren ging nicht – bitte von Hand markieren.'), 5000); } })));
   }
   function secAdmins() {
     if (!admins) { if (adminsErr) return failed(adminsErr, loadAdmins); loadAdmins(); return el('p', { class: 'help', text: T('Lädt …') }); }

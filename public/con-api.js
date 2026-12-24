@@ -249,7 +249,8 @@ window.createConBackend = function (slug, opts) {
       // „gelesen bis“ nur nachfragen, wenn sich etwas geändert hat (spart einen Aufruf je Abfrage)
       // „Gelesen bis“ nur, wenn sich die Mitteilungen geändert haben; Postfach nur, wenn es neue Nachrichten gibt.
       const sig = (b.infos.meldungen || []).map(m => m.id).join(',');
-      if (seenCache == null || sig !== seenSig) { seenSig = sig; try { seenCache = (await post('seen', { device: opts.device() }, { bearer: '' })).seenAt; } catch { /* egal */ } }
+      if (b.con.status === 'active' && (seenCache == null || sig !== seenSig)) { // Entwurf und Archiv: dort antwortet der Server darauf nicht
+        seenSig = sig; try { seenCache = (await post('seen', { device: opts.device() }, { bearer: '' })).seenAt; } catch { /* egal */ } }
       // Postfach einmal beim Start; danach meldet die Live-Verbindung neue Nachrichten nur dem Empfänger.
       if (Object.keys(people).length && msgStamp == null) { msgStamp = 1; try { await api.inbox(); await api.dmInbox(); await api.chatUnread(); await api.loadMealDone(); } catch { /* egal */ } }
       return { tables: tablesOf(b), infos: b.infos, seenAt: seenCache || 0, mittag: null };

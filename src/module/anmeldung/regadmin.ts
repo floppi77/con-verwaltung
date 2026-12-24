@@ -764,7 +764,8 @@ export async function kitchen(req: Request, env: Env, con: ConRow) {
   }
   const zero = { total: 0, normal: 0, veg: 0, vegan: 0, poll: 0 };
   // Allergien: aus bestätigten Anmeldungen und aus Hinweisen in aktiven Essensabfragen – für die Küche gut sichtbar
-  const lang = await langOf(req, env), loc = lang === 'en' ? 'en-GB' : 'de-DE', wd = (x: string) => new Date(x + 'T12:00:00Z').toLocaleDateString(loc, { weekday: 'short', timeZone: 'UTC' });
+  const lang = await langOf(req, env), loc = lang === 'en' ? 'en-GB' : 'de-DE', longCon = Date.parse(con.last_day) - Date.parse(con.first_day) >= 7 * 864e5,
+    wd = (x: string) => new Date(x + 'T12:00:00Z').toLocaleDateString(loc, { weekday: 'short', ...(longCon ? { day: 'numeric', month: 'numeric' } as const : {}), timeZone: 'UTC' }); // über eine Woche: Wochentage kommen doppelt vor
   const DI: Record<string, string> = { veg: t('vegetarisch', lang), vegan: t('vegan', lang) };
   const allergies: { name: string; text: string; info: string; ref: { kind: 'reg' | 'poll'; id: string; poll?: string } }[] = [];
   for (const p of d.pers) {
