@@ -1,3 +1,5 @@
+  // Fußzeile neben „Impressum“: Name und Version der Software, führt zur Website
+  if (window.CV_VERSION) $('app-link').textContent = 'MeepleHost ' + window.CV_VERSION; // i18n-ok: Eigenname
   /* ---------- Kontext für die Module (feste Schnittstelle, siehe PinnwandModul in 00-kern.js) ----------
    * Werkzeuge und Aktionen als Funktionen; was sich zur Laufzeit ändert (Tische, Infos, Con vorbei, Admin), nur lesend über Getter. */
   const CTX = Object.freeze({

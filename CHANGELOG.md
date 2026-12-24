@@ -2,6 +2,12 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.88.2 – Dezember 2026
+
+- Behoben: Erinnerungen vor eigenen Partien nannten beim Versand keinen Absender. Apple lehnt solche Nachrichten ab, auf dem iPhone kamen sie deshalb nicht an.
+- Ganz unten auf der Pinnwand steht neben „Impressum“ jetzt **MeepleHost** mit der Versionsnummer, verlinkt auf [meeplehost.de](https://www.meeplehost.de). Auf der Startseite und unter „Infos“ führt der Name ebenfalls dorthin.
+- Anleitungen mit der App abgeglichen: Namen von Knöpfen, Wege in den Einstellungen und Hinweise zur Demo.
+
 ## 0.88.1 – Dezember 2026
 
 - Update-Hinweis: **„Jetzt sichern“** legt nur noch die Sicherung an. Das Herunterladen als Datei ist ein eigener Knopf und freiwillig.

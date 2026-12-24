@@ -692,7 +692,7 @@
 "Zeiten können sich noch ändern – hier steht immer der aktuelle Stand.": "Times may still change – this always shows the latest state.",
 "Essensplan bearbeiten": "Edit meal plan",
 "Allergene sind aus den Zutaten abgeleitet. Bei einer Allergie bitte vor dem Essen beim Kochteam nachfragen.": "Allergens are derived from the ingredients. If you have an allergy, please ask the cooking team before the meal.",
-"MeepleHost · © 2026 Joachim Pfaffl · Lizenz:": "MeepleHost · © 2026 Joachim Pfaffl · Licence:",
+"· © 2026 Joachim Pfaffl · Lizenz:": "· © 2026 Joachim Pfaffl · Licence:",
 "Quellcode auf GitHub": "Source code on GitHub",
 "Die {*} ist vorbei": "The {1} is over",
 "{*} · Spieltische": "{1} · Game tables",
@@ -1530,7 +1530,6 @@
 "Damit klar ist, von wem die Meldung kommt: dein Name bzw. Verein und um welche Con es geht. Vorausgefüllt mit dem Namen dieser Seite.": "So it is clear who the report is from: your name or club and which con it is about. Pre-filled with the name of this site.",
 "Vorausgefüllt aus deinem Browser – bitte ergänzen, z. B. „iPhone 13, iOS 18, Safari“ oder „Pinnwand als App auf dem Home-Bildschirm“.": "Pre-filled from your browser – please add details, e.g. “iPhone 13, iOS 18, Safari” or “Board as an app on the home screen”.",
 "Ersteinrichtung": "Initial setup",
-"MeepleHost {*} · © 2026 Joachim Pfaffl · Lizenz:": "MeepleHost {1} · © 2026 Joachim Pfaffl · Licence:",
 "Keine Verbindung: {*}": "No connection: {1}",
 "Bitte die rot markierten Eingaben prüfen (Preise wie „35,00“).": "Please check the entries marked in red (prices like “35.00”).",
 "Zimmerpreise": "Room prices",
@@ -6628,5 +6627,6 @@
 "{*} Datenauskünfte warten, weil der Mailversand gerade nicht geht. Danach verschickt die App sie von selbst.": "{1} data reports are waiting because email sending is not working right now. The app sends them by itself afterwards.",
 "✓ Gesichert.": "✓ Backed up.",
 "✓ Heruntergeladen. Die Datei enthält persönliche Daten, bewahre sie sicher auf.": "✓ Downloaded. The file contains personal data, keep it safe.",
-"Freiwillig: zusätzlich als Datei auf deinem Gerät": "Optional: also as a file on your device"
+"Freiwillig: zusätzlich als Datei auf deinem Gerät": "Optional: also as a file on your device",
+"MeepleHost {*}": "MeepleHost {1}"
 }

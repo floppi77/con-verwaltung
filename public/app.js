@@ -645,7 +645,7 @@ function langCard() {
 /** Fußzeile der Startseite: Version, Lizenzhinweis (verlangt die Lizenz), GitHub und – falls vorhanden – Impressum. */
 function renderFoot() {
   const ln = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', text });
-  $('foot').replaceChildren('MeepleHost ' + status.version + ' · © 2026 Joachim Pfaffl · Lizenz: ', ln('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', ln('https://github.com/' + UPSTREAM, 'GitHub'),
+  $('foot').replaceChildren(ln('https://www.meeplehost.de', 'MeepleHost ' + status.version), ' · © 2026 Joachim Pfaffl · Lizenz: ', ln('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', ln('https://github.com/' + UPSTREAM, 'GitHub'),
       ...(status.impressum ? [' · ', el('a', { href: '/impressum', text: 'Impressum' })] : [])); // Impressum der Instanz (§ 5 DDG)
 }
 /* ---------- Impressum (§ 5 DDG): ein Text für alle Cons; Link unten auf Startseite, Pinnwand und Anmeldung ---------- */

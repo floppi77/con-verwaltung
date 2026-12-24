@@ -4,6 +4,7 @@ import { fromB64u, toB64u } from '../../crypto';
 import { type ConRow, personOf } from '../../con';
 import { langOf, tf, timeFormatOf, to12h } from '../../i18n/i18n';
 import { isDemo } from '../../demo/demo-basis';
+import { publicOrigin } from '../konten/accounts';
 
 /**
  * Web Push (RFC 8291 aes128gcm + VAPID RFC 8292) mit WebCrypto – ohne Fremdbibliothek.
@@ -80,6 +81,9 @@ export async function subscribe(req: Request, env: Env, con: ConRow) {
   await env.DB.prepare(`INSERT INTO push_subs (endpoint, token_hash, person_id, con_id, p256dh, auth, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(endpoint, token_hash) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth`)
     .bind(endpoint, p.tokenHash, p.id, con.id, String(keys.p256dh), String(keys.auth), Date.now()).run();
+  // Adresse der Instanz merken, falls noch unbekannt: Der Wecker im Live-Objekt braucht sie als Absender (dort gibt es keine Anfrage)
+  const origin = new URL(req.url).origin;
+  if (origin.startsWith('https://')) await env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('public_origin', ?)").bind(JSON.stringify(origin)).run();
   // je Person nur die neuesten Geräte behalten
   await env.DB.prepare('DELETE FROM push_subs WHERE person_id = ?1 AND rowid NOT IN (SELECT rowid FROM push_subs WHERE person_id = ?1 ORDER BY created_ms DESC, rowid DESC LIMIT ?2)').bind(p.id, MAX_SUBS).run();
   return json({ ok: true });
@@ -128,6 +132,7 @@ export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origi
     // Zeitformat der Instanz auch in Benachrichtigungen („Di 15.12., 9:00 PM“)
     if ((await timeFormatOf(env)) === '12h') msg = { ...msg, title: to12h(msg.title), body: to12h(msg.body) };
     const v = await vapid(env), payload = enc.encode(JSON.stringify(msg));
+    const from = await publicOrigin(env, origin) || 'https://www.meeplehost.de'; // nie leer: Apple lehnt Nachrichten ohne Absender ab
     let sent = 0;
     for (const s of results) {
       if (!isPushService(s.endpoint)) { // früher angenommene fremde Adresse: nie aufrufen, entfernen
@@ -138,7 +143,7 @@ export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origi
         const body = await encryptPayload(payload, s.p256dh, s.auth);
         const res = await fetch(s.endpoint, { method: 'POST', body, headers: {
           TTL: '86400', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
-          Authorization: await vapidHeader(v, s.endpoint, origin), Topic: (msg.tag || 'pinnwand').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'pinnwand' } });
+          Authorization: await vapidHeader(v, s.endpoint, from), Topic: (msg.tag || 'pinnwand').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'pinnwand' } });
         if (res.status === 404 || res.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND token_hash = ?').bind(s.endpoint, s.token_hash).run();
         else if (res.ok) sent++;
         else console.warn('push', new URL(s.endpoint).host, res.status, (await res.text().catch(() => '')).slice(0, 200));
