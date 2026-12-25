@@ -8,9 +8,9 @@ export function instanceSections(k) {
   const { el, rootApi, toast, help, field } = k;
   const rerender = () => k.render();
   const btn = (label, cls, onclick, attrs) => el('button', { class: 'btn ' + cls, type: 'button', onclick, ...(attrs || {}) }, label);
-  async function busy(b, fn) {
+  async function busy(b, fn, field) { // field: Fehler gehören zu diesem Feld
     b.disabled = true;
-    try { await fn(); } catch (e) { toast(e.message, 6000); } finally { b.disabled = false; }
+    try { await fn(); } catch (e) { if (field) needField(field, e.message); else toast(e.message, 6000); } finally { b.disabled = false; }
   }
   const failed = (msg, retry) => el('div', { class: 'warn', role: 'alert' }, el('p', { style: 'margin:0 0 8px', text: msg }),
     el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: retry }, T('Neu laden'))));
@@ -132,7 +132,7 @@ export function instanceSections(k) {
     const add = btn(T('Einladen'), 'btn-primary', () => !name.value.trim() ? needField(name, T('Bitte einen Benutzernamen eingeben.')) : busy(add, async () => {
       const r = await rootApi('/api/admin/admins/add', { username: name.value.trim() });
       adminLink = r; admins = null; name.value = ''; document.querySelectorAll('#toast, .toast').forEach(t => { t.hidden = true; }); rerender(); // alte Fehlermeldung verdeckt sonst den Link
-    }));
+    }, name));
     name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add.click(); } });
     const row = a => {
       const state = a.pending ? (a.inviteValid ? tf('Einladung offen bis {*}', when(a.inviteExpires)) : T('Einladung abgelaufen')) : (a.lastActiveMs ? tf('zuletzt aktiv {*}', when(a.lastActiveMs)) : T('noch nie angemeldet'));
@@ -224,7 +224,7 @@ export function instanceSections(k) {
       const r = await rootApi('/api/admin/username', { username: uname.value.trim() });
       try { localStorage.setItem('cv.adminUser', r.username); } catch { /* privat */ }
       tfa.username = r.username; toast(tf('Benutzername: {*}', r.username), 5000); rerender();
-    }));
+    }, uname));
     return el('div', { class: 'vw-sec' },
       help(T('Dein eigener Zugang – gilt für die ganze Con-Verwaltung (alle Cons). Weitere Admins: unter „Admins“.')),
       tfa ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Benutzername') }),

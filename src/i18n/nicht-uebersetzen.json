@@ -264,5 +264,6 @@
 "(max-width:999px)",
 "[data-area]",
 "body > .toasts",
-"[data-drucken]"
+"[data-drucken]",
+"textarea,input[type=text]"
 ]

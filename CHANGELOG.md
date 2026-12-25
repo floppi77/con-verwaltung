@@ -2,6 +2,13 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.90.1 – 25. Dezember 2026
+
+- Meldungen zu einem unbekannten Platzhalter, einem fehlenden Betreff oder einem vergebenen Benutzernamen stehen jetzt direkt am Feld.
+- Anmeldeliste am Handy: Lange Namen brechen in eine zweite Zeile um, statt abgeschnitten zu werden.
+- Meine Anmeldung: Hat die Orga den Betrag von Hand festgelegt, steht das dabei.
+- Pinnwand am Handy: Der Hinweis „Erste Con?“ steht in voller Breite über seinen Knöpfen.
+
 ## 0.90.0 – 25. Dezember 2026
 
 **Neu**

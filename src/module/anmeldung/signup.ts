@@ -360,7 +360,7 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
         board: b ? { name: b.name, nickname: b.nickname } : null, boardSuggest: { name: boardNameOf(p.firstName, p.lastName), nickname: [...p.nickname].slice(0, NICK_MAX).join('') } };
     }),
     boardOk: reg.status === 'confirmed' && con.status !== 'archived' && modulesOf(con).konten,
-    amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount, helper: !!reg.helper,
+    amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount, agreed: s.payment !== false && reg.amount_override !== null && !reg.helper, helper: !!reg.helper,
     paid: !!reg.paid_ms, paymentText: accountOf(s) && s.payment !== false && reg.status === 'confirmed' && !reg.helper && openAmount(reg) > 0 ? s.ownPaymentText || '' : s.paymentText, // Konto steht dann in der Box darunter
     pay: s.payment !== false && reg.status === 'confirmed' && !reg.helper ? payCard(s, openAmount(reg), payRef(s, reg.ref_no, name)) : null,
     // Stornoregel: Text, ob gerade noch kostenlos; nach dem Stornieren: was mit dem Geld passiert

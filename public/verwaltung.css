@@ -731,6 +731,7 @@ body:has(#savebar:not([hidden])) .pickbar{bottom:84px}
   .sortable .reg-row{grid-template-columns:26px 28px minmax(0,1fr);gap:4px}.reg-grip{width:28px;min-height:62px}
   details.reg>summary{grid-template-columns:minmax(0,1fr) auto auto 8px;gap:3px 8px;padding:8px 10px;min-height:62px}
   .reg-names{display:contents}.reg-n1{grid-column:1 / 3;grid-row:1}.reg-names small{grid-column:1;grid-row:2}.reg-tm{display:none}
+  .reg-n1 b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25} /* lange Namen in zwei Zeilen statt „Ann…“ */
   .reg-money{grid-column:3;grid-row:1}.reg-st{grid-column:2 / 4;grid-row:2;justify-self:end}details.reg>summary .chev{grid-column:4;grid-row:1 / 3}
   .reg-st .badge{padding:2px 8px}.at-w{display:none}.reg-n1{gap:6px}.reg-money.txt{white-space:nowrap}
 }

@@ -103,6 +103,13 @@ export function needField(input, text) {
   mark(input, text); input.focus({ preventScroll: true }); input.scrollIntoView({ block: 'center' });
   input.addEventListener('input', () => mark(input, ''), { once: true });
 }
+/** Meldung vom Server, die ein bestimmtes Feld meint (unbekannter Platzhalter, fehlender Betreff): zusätzlich ans Feld schreiben und es zeigen. */
+export function fieldError(msg, root = document) {
+  const k = /(?:latzhalter|laceholder)[^{]*\{([^{}]+)\}/.exec(msg), seen = f => f.getClientRects().length > 0, all = [...root.querySelectorAll('textarea,input[type=text]')].filter(seen); // i18n-ok: Selektor
+  const f = k ? all.find(x => x.value.includes('{' + k[1] + '}')) : /^(Bitte|Please)\b.*(Betreff|subject)/.test(msg) ? all.find(x => /^(Betreff|Subject)$/.test(x.getAttribute('aria-label') || '') && !x.value.trim()) : null;
+  if (f) needField(f, msg);
+  return !!f;
+}
 /** Alle Felder mit data-rule in root an die offenen Meldungen anpassen; say macht aus einer Meldung den Satz in der Sprache der Seite. */
 export function markProblems(root, list, say) {
   root.querySelectorAll('[data-rule]').forEach(f => { const x = list.find(q => q.key === f.dataset.rule); mark(f, x ? say(x) : ''); });

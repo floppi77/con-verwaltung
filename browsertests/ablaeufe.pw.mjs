@@ -340,3 +340,10 @@ test('Küchen-Link in der Demo: ohne Namen steht kein Name auf der Seite, mit Na
   const o = await ohne.content(), m = await mit.content(); for (const n of namen) { expect(o).not.toContain(n); expect(m).toContain(n); }
   await clean(ohne); await clean(mit); await clean(en);
 });
+
+test('Fehler am Feld: fehlender Betreff und unbekannter Platzhalter in der Rundmail, vergebener Admin-Name', async ({ open }) => {
+  const p = await open('admin', '/c/demo/verwaltung#rundmail', { allow: [400, 409] }), subj = p.locator('main input[aria-label=Betreff]'), box = p.locator('main textarea[aria-label=Text]').first(); await expect(subj).toBeVisible(); p.on('dialog', d => d.accept());
+  await box.fill('Hallo {Vornme}, bis bald!'); await subj.fill('Infos'); await p.locator('main button.btn-primary').first().click(); await expect(p.locator('main .f-err')).toContainText('{Vornme}'); await expect(box).toBeFocused(); await clean(p);
+  await p.goto('/#/einstellungen/admins'); const name = p.locator('main input[placeholder="z. B. kim"]'); await name.fill('x'); await p.getByRole('button', { name: 'Einladen', exact: true }).click();
+  await expect(p.locator('.f-err')).toBeVisible(); await expect(name).toBeFocused(); await clean(p);
+});

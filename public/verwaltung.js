@@ -18,7 +18,7 @@ import { centsIn } from './betrag.js';
 import { toolbar } from './textformat.js';
 import { ico, mitIco } from './symbole.js';
 import { copyNotice, editBooking } from './verwaltung-buchung.js';
-import { liveNumbers, markProblems, needField, regProblems } from './pruefregeln.js';
+import { fieldError, liveNumbers, markProblems, needField, regProblems } from './pruefregeln.js';
 import { accountIn, ibanText } from './konto.js';
 import { bankView } from './verwaltung-konto.js';
 const $ = id => document.getElementById(id);
@@ -95,6 +95,7 @@ async function rootApi(path, body, again) {
 let toastTimer = 0, toastAt = 0;
 window.addEventListener('cv-theme-change', e => toast(e.detail, 1800));
 function toast(msg, ms = 3500) {
+  fieldError(String(msg)); // meint die Meldung ein Feld, steht sie auch dort
   toastAt = Date.now(); const t = $('toast'); t.textContent = msg; t.hidden = false;
   // Über einem offenen Fenster (dialog) sichtbar bleiben: Hinweis solange dort hineinsetzen
   const top = [...document.querySelectorAll('dialog[open]')].pop();
