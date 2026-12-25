@@ -462,7 +462,7 @@ def build_orga(logo, con, url, slug, orga_url):
                                       'Die Orga kann immer eintragen.'),
         ('Ankunft', 'Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › Teilnehmerliste.'),
         ('Helfer (kostenlos)', 'Das stellt ein Admin ein: Anmeldungen › <b>„Helfer, ohne Kosten“</b> je Person, oder gleich so einladen.'),
-        ('Essen und Allergien', 'Essen › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber die <b>Allergien</b> nach Gruppen (wer und wann: „Mehr“). Der Ausdruck nennt alle mit Namen. '
+        ('Essen und Allergien', 'Essen › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber die <b>Allergien</b> nach Gruppen (wer und wann: „Mehr“). Drucken geht mit Namen oder ohne, dann nur mit Anzahl. '
                                 'Selbstversorger: Essen › <b>Kochen &amp; Einkaufen</b> – Rezept „Aus der Rezeptsammlung“ wählen, die App rechnet es auf die Mitessenden hoch; Kochplan mit Allergenen und Zubereitung drucken.'),
     ])
 

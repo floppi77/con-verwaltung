@@ -307,6 +307,15 @@ test('Orga-Link zu einem Entwurf: gleich mit Namen und Tagen der Con, ohne „gi
   await expect(p.locator('header')).toContainText('Entwurf ' + slug); await expect(p.locator('#days')).toContainText('Mo'); await expect(p.locator('#days')).not.toContainText('Do'); await expect(p.locator('#status-txt')).toContainText('Aktualisiert'); await expect(p.locator('body')).not.toContainText('gibt es nicht'); await clean(p);
 });
 
+test('Küche: Ausdruck ohne Namen nennt nur Anzahlen, der mit Namen alle Personen', async ({ open }) => {
+  const p = await open('admin', '/c/demo/verwaltung#kueche'); await expect(p.locator('.allergy-list').first()).toBeVisible();
+  const names = [...new Set(await p.locator('.allergy-list .al-name').allTextContents())]; expect(names.length).toBeGreaterThan(2);
+  await p.evaluate(() => { const o = window.open.bind(window); window.open = (...a) => { const w = o(...a); if (w) w.print = () => {}; return w; }; });
+  const print = async label => { const [w] = await Promise.all([p.waitForEvent('popup'), p.getByRole('button', { name: label, exact: true }).click()]); await expect(w.locator('h1')).toBeVisible(); const t = await w.locator('body').innerText(); await w.close(); return t; };
+  const mit = await print('Mit Namen drucken'), ohne = await print('Ohne Namen drucken');
+  for (const n of names) { expect(mit).toContain(n); expect(ohne).not.toContain(n); }
+  expect(ohne).toMatch(/Nüsse\s+\d+ Person/); expect(ohne).toMatch(/vegan\s+\d+ Person/); await clean(p);
+});
 test('Küche: gleiche Allergien in einer Zeile mit Anzahl, Namen und Tage erst unter „Mehr“', async ({ open }) => {
   const p = await open('admin', '/c/demo/verwaltung#kueche'), box = p.locator('.allergy-list').first(), row = box.locator('.al > li', { hasText: 'Nüsse' }).first();
   await expect(row).toContainText(/\d+ Person/); await expect(row.locator('.al-name').first()).toBeHidden(); await row.locator('.zl-b').click(); await expect(row.locator('.al-name').first()).toBeVisible(); await expect(row.locator('.al-p small').first()).toContainText(/(Mo|Di|Mi|Do|Fr|Sa|So)/);

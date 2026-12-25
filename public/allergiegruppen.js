@@ -1,5 +1,5 @@
-// Küche: Freitext-Angaben zu Allergien nach Stichwort zusammenfassen („Erdnuss“, „Walnüsse“ → Nüsse). Nur für die Anzeige –
-// die genaue Angabe jeder Person bleibt unter „Mehr“ und auf dem Ausdruck. Was zu keiner Gruppe passt, behält eine eigene Zeile.
+// Küche: Freitext-Angaben zu Allergien nach Stichwort zusammenfassen („Erdnuss“, „Walnüsse“ → Nüsse). Für die Anzeige und den Ausdruck ohne Namen –
+// die genaue Angabe jeder Person bleibt unter „Mehr“ und auf dem Ausdruck mit Namen. Was zu keiner Gruppe passt, behält eine eigene Zeile.
 const W = '(?<!\\p{L})', E = '(?!\\p{L})';
 const RULES = [
   ['nuss', '(?<!muskat|kokos|butter)(nuss|nüss|nuß)|(?<!coco|do|butter)nuts?' + E + '|schalenfr|mandel|almond|cashew|pistazi|pistachio|macadamia|pekan|pecan'], // i18n-ok: Suchmuster

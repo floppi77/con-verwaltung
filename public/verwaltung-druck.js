@@ -271,7 +271,7 @@ export function orgaHinweise(w, o) {
       [tH('Spaß- oder Doppeleintrag'), tH('Personen &amp; PINs › <b>Person löschen</b>. Eröffnete Tische bleiben – bei Bedarf einzeln löschen.')],
       [tH('Ankunft und Schlüssel'), tH('Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › <b>Teilnehmerliste</b>.')],
       [tH('Helfer (kostenlos)'), tH('Das stellt ein Admin ein: Anmeldungen › <b>„Helfer, ohne Kosten“</b> je Person, oder gleich so einladen.')],
-      [tH('Essen und Allergien'), tH('Essen › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber die <b>Allergien</b> nach Gruppen (wer und wann: „Mehr“). Der Ausdruck nennt alle mit Namen. Selbstversorger: <b>Kochen &amp; Einkaufen</b> druckt Kochplan (mit Allergenen) und Einkaufsliste.')],
+      [tH('Essen und Allergien'), tH('Essen › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber die <b>Allergien</b> nach Gruppen (wer und wann: „Mehr“). Drucken geht mit Namen oder ohne, dann nur mit Anzahl. Selbstversorger: <b>Kochen &amp; Einkaufen</b> druckt Kochplan (mit Allergenen) und Einkaufsliste.')],
     ]) +
     '<h3>' + T('Gut zu wissen') + '</h3>' + list([
       tH('<b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle. <b>Eine Woche nach dem Ende</b> wird die Con archiviert – dann sieht sie nur noch der Admin. Nächste Con: <b>neue Con aus Vorlage</b>.'),

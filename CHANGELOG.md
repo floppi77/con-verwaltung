@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.88.11 – 25. Dezember 2026
+
+- Küche: Den Ausdruck gibt es jetzt auch ohne Namen. „Ohne Namen drucken“ nennt bei Allergien, vegan und vegetarisch nur die Anzahl der Personen, zum Beispiel „Nüsse – 4 Personen“. „Mit Namen drucken“ ist der bisherige Ausdruck.
+
 ## 0.88.10 – 25. Dezember 2026
 
 - Behoben: Eine lange Fehlermeldung in der Speicherleiste stand am Handy in einer sehr schmalen Spalte neben den Knöpfen. Jetzt steht sie in voller Breite darüber.
