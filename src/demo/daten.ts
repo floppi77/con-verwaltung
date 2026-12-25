@@ -21,11 +21,13 @@ export const DEMO_SLUG = 'demo';
 export const DEMO_PLAYER = { name: 'Demo-Admin', first: 'Demo', last: 'Admin' };
 /** Fester Orga-Link der Demo: /c/demo?admin=<DEMO_ORGA_KEY> (die Demo ist ohnehin öffentlich). */
 export const DEMO_ORGA_KEY = 'demo-orga-zum-ausprobieren';
+/** Feste Küchen-Links der Demo: ohne und mit Namen (nur erfundene Personen). */
+export const DEMO_KITCHEN_KEYS = [['demo-kueche-ohne-namen-ansehen', 'Küchenteam', 0], ['demo-kueche-mit-namen-ansehen', 'Küchenleitung', 1]] as const;
 const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.87.0';
+export const DEMO_DATA_VERSION = '0.90.0';
 
 /** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
 async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
@@ -109,6 +111,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   // Orga-Link (fester Schlüssel, siehe DEMO_ORGA_KEY)
   const enc = await sealSecret(env.SETUP_CODE, DEMO_ORGA_KEY, 'orga-link').catch(() => null);
   add('INSERT INTO orga_keys (key_hash, con_id, label, created_ms, key_enc) VALUES (?, ?, ?, ?, ?)', await sha256Hex(DEMO_ORGA_KEY), C, 'Demo-Orga', now, enc);
+  for (const [k, label, names] of DEMO_KITCHEN_KEYS) add('INSERT INTO kitchen_keys (key_hash, con_id, label, names, created_ms, key_enc) VALUES (?, ?, ?, ?, ?, ?)', await sha256Hex(k), C, label, names, now, await sealSecret(env.SETUP_CODE, k, 'kuechen-link').catch(() => null));
 
   // Anmeldung: offen bis zum letzten Tag, Plätze vergibt die Orga, Verpflegung inklusive, zwei Tarife
   const rs = {
@@ -216,7 +219,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)`,
       // jede zweite Begleitperson hat eine eigene Adresse: Ihr Zugang ginge direkt dorthin
       p.id, g.id, C, i, p.first, p.last, p.nick, i && g.ref % 2 && p.tariff !== 'kind' ? (p.first + '.' + p.last).toLowerCase().replace(/ö/g, 'oe').replace(/[^a-z.]/g, '') + '@demo.invalid' : null, p.stay, JSON.stringify(p.days), p.type, p.lodging, chance(0.15) ? 'veg' : chance(0.06) ? 'vegan' : 'normal',
-      chance(0.08) ? 'Erdnüsse' : '', p.boardId ?? null, p.tariff === 'kind' ? 1 : 0, p.tariff === 'kind' ? g.persons[0].first + ' ' + g.persons[0].last : '',
+      chance(0.08) ? (g.ref % 2 ? 'Erdnüsse, Laktose' : 'Erdnüsse') : '', p.boardId ?? null, p.tariff === 'kind' ? 1 : 0, p.tariff === 'kind' ? g.persons[0].first + ' ' + g.persons[0].last : '',
       p.stay === 'night' ? (WOMEN.has(p.first) ? 'w' : 'm') : '', p.stay === 'night' ? (chance(0.15) ? 'ja' : 'nein') : '', p.tariff ?? '', p.helper ? 1 : 0));
   }
   // Zugangs-Mails: alle verschickt, bis auf eine, deren Adresse der Mailanbieter abgelehnt hat (zum Ausprobieren von „Mail prüfen“)

@@ -65,7 +65,9 @@ export async function moneyFlows(env: Env): Promise<{ flows: Flow[]; cons: ConIn
   for (const p of [...live, ...kept]) {
     const day = (ms: number) => zonedParts(ms, p.tz || 'Europe/Berlin').date, base = { con: p.con_id, conName: known.get(p.con_id) || p.con_name, id: p.id, ref: p.ref, name: p.name, live: !!p.live };
     let sum = 0;
-    for (const x of paymentParts(p.amount, p.paid_ms, byReg.get(p.id) || [])) { flows.push({ ...base, kind: 'pay', day: day(x.ms), amount: x.amount, before: sum, after: sum + x.amount }); sum += x.amount; }
+    const past = [...(byReg.get(p.id) || [])];
+    if (!p.live) while (past.length && !past[past.length - 1].paid) past.pop(); // beim Löschen der Anmeldedaten geleert – die Raten davor zählen weiter an ihrem Tag
+    for (const x of paymentParts(p.amount, p.paid_ms, past)) { flows.push({ ...base, kind: 'pay', day: day(x.ms), amount: x.amount, before: sum, after: sum + x.amount }); sum += x.amount; }
     const back = p.refund_ms ? p.refund_amount ?? p.amount : 0;
     if (p.refund_ms && back) flows.push({ ...base, kind: 'refund', day: day(p.refund_ms), amount: back, before: p.amount, after: p.amount - back });
   }

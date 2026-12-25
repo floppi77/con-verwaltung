@@ -187,6 +187,7 @@ export function newConWizard(k) {
       del.hidden = !isSaved;
       const source = mode !== 'tpl' ? null : isSaved ? saved.find(t => 'tpl:' + t.id === tpl.value) : k.cons().find(c => c.slug === tpl.value);
       con.place.value = places.get(key()) ?? source?.place ?? '';
+      con.times(source); // Beginn und Ende der Vorlage, solange sie niemand geändert hat
     }
     tpl.addEventListener('change', syncPlace);
     const btn = (text, cls, onclick, type) => el('button', { class: 'btn ' + cls, type: type || 'button', text, onclick });
@@ -203,7 +204,7 @@ export function newConWizard(k) {
         location.href = '/c/' + encodeURIComponent((r.con && r.con.slug) || v.slug) + '/verwaltung';
       } catch (e) {
         err.textContent = e.message;
-        if (e.status === 409 && step === 3) { step = 2; draw(); err.textContent = e.message; } // Kürzel inzwischen vergeben
+        if (/Kürzel/.test(e.message)) { if (step === 3) { step = 2; draw(); } err.textContent = ''; con.slugError(e.message); } // vergeben oder reserviert: Meldung am Feld
       }
     }
     async function toModules() {
@@ -298,6 +299,7 @@ export function newConWizard(k) {
     }
     /** same: nur umgeschaltet – Scrollposition und Fokus bleiben; sonst neuer Schritt von oben. */
     function draw(same) {
+      if (!same) err.textContent = ''; // alte Meldung gehört zum vorigen Schritt
       const y = scrollY, f = same && document.activeElement && document.activeElement.getAttribute('data-k');
       main.replaceChildren(step === 1 ? stepStart() : step === 2 ? stepData() : stepModules());
       if (same) { scrollTo(0, y); if (f) [...main.getElementsByTagName('input')].find(x => x.getAttribute('data-k') === f)?.focus(); return; }

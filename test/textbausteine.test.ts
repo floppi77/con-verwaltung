@@ -69,7 +69,7 @@ it('Textbausteine speichern und Platzhalter vor dem Versand prüfen (unbekannt, 
   const bad = await call(C + 'orga/rundmail', { subject: t.subject, body: t.body, audience: 'confirmed' }, T);
   expect(bad.status).toBe(400);
   expect(bad.data.error).toMatch(/\{Anmeldeschluss\} ist leer: Es ist kein Anmeldeschluss eingetragen/);
-  expect((await call(C + 'orga/rundmail', { subject: 'x', body: 'Hallo {Datum}', audience: 'confirmed' }, T)).data.error).toMatch(/Unbekannter Platzhalter \{Datum\}.*\{Con-Datum\}/);
+  expect((await call(C + 'orga/rundmail', { subject: 'x', body: 'Hallo {Datum}', audience: 'confirmed' }, T)).data.error).toMatch(/Unbekannter Platzhalter \{Datum\}\. Meinst du \{Con-Datum\}\?/);
   expect((await call(C + 'orga/rundmail/probe', { subject: 'x', body: '{Zahlungsinfo}', audience: 'confirmed', to: 'me@example.org' }, T)).data.error).toMatch(/\{Zahlungsinfo\} ist leer/);
   const n = (await call(C + 'orga/rundmail', undefined, T)).data.mailings.length;
   expect(n).toBe(0); // nichts eingereiht

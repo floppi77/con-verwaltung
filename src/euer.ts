@@ -56,6 +56,7 @@ async function taxGroups(env: Env, flows: Flow[], cons: ConInfo[], past: ConInfo
   const byReg = new Map<string, typeof inv>(); for (const i of inv) byReg.set(i.reg, [...(byReg.get(i.reg) || []), i]);
   const cfg = new Map([...past, ...cons].map(c => [c.id, parse<TaxCfg | null>(c.tax, null)])), exist = new Set(cons.map(c => c.id));
   const anyRate = [...cfg.values()].some(c => c?.mode === 'rate') || inv.some(i => i.mode === 'rate');
+  const kept = new Map((await env.DB.prepare('SELECT id, groups FROM payment_tax').all<{ id: string; groups: string }>()).results.map(x => [x.id, parse<TaxGroup[]>(x.groups, [])]));
   const mixed = new Map<string, Set<string>>(); // Con → Anmeldungen, deren Aufteilung auf zwei Sätze berechnet werden muss
   for (const p of pays) {
     if (of.has(p.id) || mixed.get(p.con)?.has(p.id)) continue;
@@ -69,6 +70,7 @@ async function taxGroups(env: Env, flows: Flow[], cons: ConInfo[], past: ConInfo
     const c = cfg.get(p.con), rates = c ? ratesOf(c) : null;
     if (rates?.length === 1) of.set(p.id, [{ rate: rates[0], gross: 0 }]);
     else if (rates && p.live && exist.has(p.con)) (mixed.get(p.con) || mixed.set(p.con, new Set()).get(p.con)!).add(p.id);
+    else if (kept.get(p.id)?.length) of.set(p.id, kept.get(p.id)!); // vor dem Löschen festgehalten
     else if (merged.size) of.set(p.id, [...merged.values()].map(({ rate, gross }) => ({ rate, gross }))); // nur Anzahlungsrechnung da: ihr Verhältnis
     else of.set(p.id, [{ rate: rates || anyRate ? 'offen' : null, gross: 0 }]); // Con gelöscht; hat nie jemand Umsatzsteuer ausgewiesen, war es ohne
   }
@@ -86,6 +88,25 @@ async function taxGroups(env: Env, flows: Flow[], cons: ConInfo[], past: ConInfo
     }
   }
   return { of, numbers };
+}
+
+/** Con mit zwei Steuersätzen (Übernachtung und Tagesgast)? Nur dann muss die Aufteilung einzelner Zahlungen festgehalten werden. */
+const twoRates = (con: ConInfo | undefined) => { const c = parse<TaxCfg | null>(con?.tax, null); return !!c && ratesOf(c).length > 1; };
+async function splitsOf(env: Env, conId: string, regId: string | null) {
+  const { flows, cons, past } = await moneyFlows(env);
+  if (!twoRates(cons.find(c => c.id === conId))) return [];
+  const own = flows.filter(f => f.kind !== 'cost' && f.con === conId && f.live && (!regId || f.id === regId));
+  return own.length ? [...(await taxGroups(env, own, cons, past)).of].filter(([, g]) => g.length && !g.some(x => x.rate === 'offen')) : [];
+}
+/** Aufteilung einer Anmeldung als JSON (null = ein Satz für alles oder nicht sicher zu bestimmen). */
+export async function taxSplitOf(env: Env, con: ConRow, regId: string) { const [x] = await splitsOf(env, con.id, regId); return x ? JSON.stringify(x[1]) : null; }
+/** Vor dem Löschen von Anmeldungen: Aufteilung der Zahlungen festhalten. Klappt das nicht, wird trotzdem gelöscht (der Betrag steht dann als „offen“ da). */
+export async function rememberSplit(env: Env, con: Pick<ConRow, 'id' | 'slug'>, regId: string | null = null) {
+  try {
+    const rows = await splitsOf(env, con.id, regId);
+    if (rows.length) await env.DB.prepare(`INSERT INTO payment_tax (id, con_id, groups) SELECT json_extract(value, '$[0]'), ?1, json_extract(value, '$[1]') FROM json_each(?2) WHERE 1
+      ON CONFLICT(id) DO UPDATE SET groups = excluded.groups`).bind(con.id, JSON.stringify(rows.map(([id, g]) => [id, JSON.stringify(g)]))).run();
+  } catch (e) { console.error('Steueraufteilung', con.slug, e); }
 }
 
 /** Eine Buchungszeile: Einnahmen positiv, Rückzahlungen und Ausgaben negativ. */

@@ -853,3 +853,19 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 
 /* Konto unter der Zahlungsinfo: Die IBAN (22 Stellen mit Leerzeichen) braucht am meisten Platz */
 @media (min-width:760px){.pay-acc .cols{grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) minmax(0,.85fr)}}
+@media (max-width:600px){.kue-main{padding-inline:0!important}.k-al{display:none}}
+/* Küche: „1 davon auch: …“ und die Seite des Küchen-Links */
+.al-also{display:block;opacity:.85}
+.kue-main{display:grid;gap:14px;padding:14px 16px 24px;max-width:900px;margin:0 auto;width:100%;box-sizing:border-box}
+.kue h2{margin:0;font-size:19px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.kue-top{justify-content:flex-start;align-items:center}
+.kue-day.now{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark)}
+.kue-meal{border-top:1px solid var(--border);padding-top:10px;display:grid;gap:6px;min-width:0}.kue-meal p{margin:0}
+.kue-h{display:flex;gap:4px 12px;align-items:baseline}.kue-hl{display:flex;gap:0 12px;align-items:baseline;flex-wrap:wrap;min-width:0}.kue-h h3{margin:0;font-size:17px}.kue-time{color:var(--muted)}.kue-n{margin-left:auto;white-space:nowrap}.kue-n b{font-size:24px}
+.kue-split{display:flex;gap:6px 14px;flex-wrap:wrap;color:var(--muted)}.kue-split .on{color:var(--text);font-weight:700}
+.kue-al{background:#fff3e0;color:#5c2f00;border-radius:10px;padding:7px 10px;overflow-wrap:anywhere}
+.kue-menu{margin:0;padding-left:20px;overflow-wrap:anywhere}.kue-small{font-size:14px;color:var(--muted)}
+.kue-rec summary,.kue-past>summary{cursor:pointer;list-style:none;font-weight:600;min-height:40px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.kue-rec summary::before,.kue-past>summary::before{content:"▸"}.kue-rec[open]>summary::before,.kue-past[open]>summary::before{content:"▾"}.kue-rec small{color:var(--muted)}.kue-past[open]{display:grid;gap:12px}
+.kue .al>li.kue-row{grid-template-columns:minmax(0,1fr)}.allergy-list ul.kue-who{list-style:none;padding:0;gap:2px;font-size:15px}.kue-txt{display:block}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .kue-al{background:#2e1f0c;color:#ffd9a3}}
+:root[data-theme="dark"] .kue-al{background:#2e1f0c;color:#ffd9a3}
+.picks{border:0;padding:0;margin:0;display:grid;gap:8px}.picks legend{font-weight:700;margin-bottom:6px;padding:0}.pick{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:12px;padding:10px 12px;cursor:pointer}.pick:has(input:checked){border-color:var(--mark);background:color-mix(in srgb,var(--mark) 8%,transparent)}.pick input{margin-top:4px;flex:none}.pick small{display:block;color:var(--muted)}

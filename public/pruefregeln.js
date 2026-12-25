@@ -55,6 +55,11 @@ const day = d => Date.parse(d + 'T12:00:00Z') / 864e5;
 export function conProblems(d) {
   const out = [];
   if (d.name !== undefined && !String(d.name).trim()) out.push(missing('name', 'Bitte einen Namen für die Con eingeben.'));
+  if (d.slug !== undefined) {
+    const v = String(d.slug).trim();
+    if (!v) out.push(missing('slug', 'Bitte ein Kürzel für die Adresse eingeben.'));
+    else if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(v) || v.length < 3 || v.length > 40) out.push(p('slug', 'Das Kürzel braucht 3–40 Zeichen: Kleinbuchstaben, Ziffern und einzelne Bindestriche, z. B. „vps-2027“.'));
+  }
   if (d.firstDay !== undefined && !d.firstDay) out.push(missing('firstDay', 'Bitte den ersten Con-Tag wählen.'));
   if (d.lastDay !== undefined && !d.lastDay) out.push(missing('lastDay', 'Bitte den letzten Con-Tag wählen.'));
   if (d.startTime !== undefined && !d.startTime) out.push(missing('startTime', 'Bitte eine Uhrzeit für den Beginn wählen.'));

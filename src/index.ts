@@ -32,12 +32,12 @@ export { ConHub } from './module/pinnwand/hub';
 
 /**
  * Sicherheits-Header für alles, was der Worker ausliefert (statische Dateien: public/_headers, gleiche Werte).
- * Kein Einbetten in fremde Seiten (Clickjacking), kein Raten des Dateityps, keine Adresse (mit Orga-Link-Schlüssel) an fremde Seiten.
+ * Nur eigene Skripte (kein Code aus Eingaben, keine onclick-Attribute), kein Einbetten in fremde Seiten (Clickjacking), kein Raten des Dateityps, keine Adresse (mit Orga-Link-Schlüssel) an fremde Seiten.
  */
 export const SECURITY_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
-  'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  'content-security-policy': "script-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
   'referrer-policy': 'same-origin',
   'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
 };
@@ -104,7 +104,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
         'content-type': svg ? 'image/svg+xml' : 'text/css; charset=utf-8',
         'cache-control': url.searchParams.get('t') ? 'public, max-age=86400' : 'no-cache' } });
     }
-    const cp = url.pathname.match(/^\/c\/([a-z0-9-]{3,40})(\/verwaltung|\/anmeldung)?\/?$/);
+    const cp = url.pathname.match(/^\/c\/([a-z0-9-]{3,40})(\/verwaltung|\/anmeldung|\/kueche)?\/?$/);
     if (cp) {
       // Unbekanntes Kürzel: nur ein Hinweis mit Rückweg – keine Pinnwand, keine Eingabefelder
       const row = await env.DB.prepare('SELECT * FROM cons WHERE slug = ?').bind(cp[1]).first<ConRow>();

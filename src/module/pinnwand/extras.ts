@@ -5,6 +5,7 @@ import { modulesOf } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { sha256Hex } from '../../crypto';
 import { type ConRow, type PersonRow, bump, logStmt, personOf, range, requireOrga, settingsOf, reauthLive } from '../../con';
+import { mealPlanOf } from '../essen/plan';
 import { line, multiline, nameKey, personName, nickname as nickInput } from '../../rules';
 import { findPerson } from './people';
 import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names';
@@ -23,7 +24,7 @@ export async function infosOf(env: Env, con: ConRow) {
   const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]>; menu?: Menu; mealTimeMode?: string };
   // Essen bzw. Kochen & Einkaufen aus: diese Teile der Infos fehlen
   const mods = modulesOf(con);
-  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: mods.essen ? st.essen || {} : {}, plan: mods.essen ? st.mealPlan || null : null, menu: mods.essen ? st.menu || {} : {}, timeMode: mealTimeMode(st),
+  return { meldungen: results.map(m => ({ id: m.id, text: m.text, atMs: m.created_ms })), essen: mods.essen ? st.essen || {} : {}, plan: mods.essen ? mealPlanOf(con) : null, ...(mods.essen && !st.mealPlan ? { planSaved: false } : {}), menu: mods.essen ? st.menu || {} : {}, timeMode: mealTimeMode(st),
     cooking: mods.selbstversorger ? await publicCooking(env, con) : null, programm: await programmeOf(env, con) };
 }
 export async function addMessage(req: Request, env: Env, con: ConRow) {

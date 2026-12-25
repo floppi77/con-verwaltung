@@ -84,7 +84,10 @@ it('Tischliste: Feld „Tisch“ an/aus, Auswahl aus der Liste, belegt, Umbenenn
   expect((await call(C + 'orga/tische', { spots: [{ name: '2' }, { name: '7' }] }, T)).status).toBe(200);
   const r7 = await call(C + 'tables', { ...t, game: 'Ark Nova', clock: '16:30', spot: '7' }, { person: anna });
   expect(r7.status).toBe(201);
-  expect((await call(C + 'orga/tische', { spots: [{ name: '2' }], moveTo: { from: '7', to: '2' } }, T)).status).toBe(200);
+  // Umzug auf einen Tisch, der dann schon belegt ist: abgelehnt, mit Grund. Überschneidungen aus älteren Versionen gibt es trotzdem noch
+  const zu = await call(C + 'orga/tische', { spots: [{ name: '2' }], moveTo: { from: '7', to: '2' } }, T);
+  expect(zu.status).toBe(409); expect(zu.data.error).toMatch(/Ark Nova.*kann nicht umziehen: Tisch 2 ist dann schon belegt \(„Wingspan“\)/);
+  await (env as any).DB.prepare("UPDATE game_tables SET spot = '2' WHERE id = ?").bind(r7.data.id).run();
   expect((await call(C + 'tables/' + r7.data.id + '/edit', { ...t, game: 'Ark Nova', clock: '16:30', spot: '2', description: 'mit Erweiterung' }, { person: anna })).status).toBe(200);
   expect((await call(C + 'tables/' + r7.data.id + '/edit', { ...t, game: 'Ark Nova', clock: '17:00', spot: '2' }, { person: anna })).data.error).toMatch(/Tisch 2 ist um diese Zeit schon belegt \(Wingspan/);
   expect(w.spot).toBe('2');

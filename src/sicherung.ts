@@ -136,6 +136,8 @@ export async function restoreBackup(env: Env, id: string) {
     env.DB.prepare('DELETE FROM registrations WHERE id IN (SELECT id FROM erased)'),
     env.DB.prepare('UPDATE registrants SET account_id = NULL WHERE account_id IN (SELECT id FROM erased)'),
     env.DB.prepare('DELETE FROM accounts WHERE id IN (SELECT id FROM erased)'),
+    env.DB.prepare('DELETE FROM orga_keys WHERE key_hash IN (SELECT id FROM erased)'), // gesperrte Links bleiben gesperrt
+    env.DB.prepare('DELETE FROM kitchen_keys WHERE key_hash IN (SELECT id FROM erased)'),
     env.DB.prepare('DELETE FROM trash WHERE id IN (SELECT id FROM registrations)'),
   ]);
   return before;

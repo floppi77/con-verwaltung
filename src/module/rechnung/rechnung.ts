@@ -112,6 +112,14 @@ export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
     candidates: regs.payment === false ? [] : cand.results.map(c => ({ id: c.id, partial: c.partial, ref: refText(regs, c.ref_no), email: c.email, amount: c.amount, name: c.name || '', billing: billingOf(c.billing) })) });
 }
 
+/** Grober Aufbau einer USt-IdNr.: bekanntes Länderkürzel und passende Länge – ob es sie gibt, prüft die App nicht. */
+const VAT_LANDS = 'AT BE BG CY CZ DE DK EE EL ES FI FR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK XI GB CHE NO'.split(' '); // i18n-ok: Länderkürzel
+export function vatIdOk(v: string): boolean {
+  const s = v.toUpperCase().replace(/[\s.\-]/g, ''), land = VAT_LANDS.find(l => s.startsWith(l));
+  if (!land) return currency() === 'USD' && /^\d{9}$/.test(s); // USA: EIN mit neun Ziffern; sonst fehlt nur das „DE“
+  const rest = s.slice(land.length);
+  return land === 'DE' ? /^\d{9}$/.test(rest) : land === 'AT' ? /^U\d{8}$/.test(rest) : /^[A-Z0-9+*]{2,15}$/.test(rest) && /\d/.test(rest);
+}
 export async function rechnungSaveIssuer(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Die Angaben zum Rechnungsaussteller ändert nur ein Admin.');
   const b = await readBody(req);
@@ -119,6 +127,8 @@ export async function rechnungSaveIssuer(req: Request, env: Env, con: ConRow) {
     website: oneLine(b.website, 120, 'die Webseite'), taxNo: oneLine(b.taxNo, 40, 'die Steuernummer'), vatId: oneLine(b.vatId, 30, 'die USt-IdNr.'), bank: oneLine(b.bank, 80, 'die Bank'),
     iban: cleanIban(b.iban), bic: oneLine(b.bic, 15, 'den BIC').toUpperCase(), sortCode: cleanSortCode(b.sortCode), accountNo: cleanAccountNo(b.accountNo), routing: cleanRouting(b.routing), footer: oneLine(b.footer, 160, 'die Fußzeile'), numberPrefix: String(b.numberPrefix ?? EMPTY_ISSUER.numberPrefix).trim() };
   if (!next.address.trim()) throw new ApiError(400, 'Bitte die Anschrift des Ausstellers eintragen.');
+  if (next.email && !EMAIL.test(next.email)) throw new ApiError(400, 'Bitte eine gültige E-Mail-Adresse eingeben (z. B. kasse@example.org) oder das Feld leer lassen.');
+  if (next.vatId && !vatIdOk(next.vatId)) throw new ApiError(400, 'Die USt-IdNr. passt nicht: Sie beginnt mit dem Länderkürzel, z. B. „DE123456789“ (neun Ziffern) oder „ATU12345678“. Ohne USt-IdNr. das Feld leer lassen.');
   if (!/^[A-Za-z0-9\-_/{}ÄÖÜäöü]{0,20}$/.test(next.numberPrefix)) throw new ApiError(400, 'Die Vorsilbe der Rechnungsnummer darf nur Buchstaben, Ziffern, - _ / und {JJJJ} enthalten (höchstens 20 Zeichen).');
   await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(ISSUER_KEY, JSON.stringify(next)).run();
   return json({ ok: true, issuer: next, ready: issuerReady(next) });

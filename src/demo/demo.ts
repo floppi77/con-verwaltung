@@ -56,7 +56,7 @@ export const DEMO_API_BLOCKED = new Set([
   'POST /api/admin/currency', 'POST /api/admin/sprache', 'POST /api/admin/zeitformat', 'POST /api/admin/impressum', // Impressum: in der Demo festes Beispiel // Sprache/Zeitformat für alle: würde allen Demo-Besuchern umstellen
 ]);
 /** Adressen einer Con, die nur echte Admins dürfen (alles andere setzt die nächtliche Rückkehr der Demo-Daten zurück). */
-export const DEMO_CON_BLOCKED = new Set(['POST orga/rechnungen/aussteller', 'POST orga/keys', 'POST orga/keys/delete', 'POST orga/module', 'POST orga/raumplan/bild', 'POST orga/raumplan/loeschen', 'POST orga/raumplan/skizze',
+export const DEMO_CON_BLOCKED = new Set(['POST orga/rechnungen/aussteller', 'POST orga/keys', 'POST orga/keys/delete', 'POST orga/kueche/links', 'POST orga/kueche/links/delete', 'POST orga/module', 'POST orga/raumplan/bild', 'POST orga/raumplan/loeschen', 'POST orga/raumplan/skizze',
   'POST orga/datenschutz/anmeldungen', 'POST orga/datenschutz/pinnwand', 'POST orga/datenschutz/sensibel', 'POST orga/datenschutz/nachrichten', 'POST orga/datenschutz/automatik']);
 
 const DEMO_SESSION_MS = 12 * 3600e3, KEEP_SESSIONS = 500;

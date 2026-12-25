@@ -84,7 +84,7 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
     expect((await call('c/alte-con/orga/module', { modules: { pinnwand: false } }, vis)).status).toBe(403);
     // Erlaubt: Cons anlegen, Einstellungen ausprobieren
     expect((await call('cons', { name: 'Testcon', slug: 'test-demo', firstDay: day(3), lastDay: day(4), startTime: '10:00', endTime: '18:00' }, vis)).status).toBe(201);
-    expect((await call('c/alte-con/orga/rooms', { rooms: [{ name: 'Saal' }] }, vis)).status).toBe(200);
+    expect((await call('c/test-demo/orga/rooms', { rooms: [{ name: 'Saal' }] }, vis)).status).toBe(200);
     expect((await call('admin/name', { instanceName: 'Demo-Instanz' }, owner)).status).toBe(200);
     // Zurücksetzen nur durch den echten Admin
     expect((await call('demo/zuruecksetzen', {}, vis)).status).toBe(403);
@@ -172,7 +172,7 @@ it('Demo-Modus: Besucher-Admin, Sperren, Postausgang, Demo-Daten und Zurücksetz
 
     // Nächtliches Zurücksetzen: nicht vor 4 Uhr, nicht zweimal am Tag
     const three = [{ name: 'Saal' }, { name: 'Kaminzimmer' }, { name: 'Wintergarten' }];
-    expect((await call('c/demo/orga/rooms', { rooms: [...three, { name: 'Nur heute' }] }, vis)).status).toBe(200);
+    const neu = await call('c/demo/orga/rooms', { rooms: [...three, { name: 'Nur heute' }] }, vis); expect(neu.status, JSON.stringify(neu.data)).toBe(200);
     await demo.scheduled!(E);
     expect((await call('c/demo/board')).data.rooms.map((r: any) => r.name)).toContain('Nur heute'); // heute schon angelegt → nichts
     await DB().prepare("UPDATE settings SET value = ? WHERE key = 'demo_seeded'").bind(JSON.stringify({ at: 0, day: '2000-01-01' })).run();

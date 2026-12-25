@@ -6,7 +6,7 @@ import { line } from '../../rules';
 import { datePlus, zonedMs } from '../../tz';
 import { loadRegSettings, mealRule } from '../anmeldung/registration';
 import { modulesOf } from '../../modulkatalog';
-import { defaultLang, tf } from '../../i18n/i18n';
+import { defaultLang, langOf, tf } from '../../i18n/i18n';
 import { whenText } from '../../tz';
 
 /**
@@ -23,7 +23,7 @@ const DEFAULT_DEADLINE = '21:00';
 interface Poll { id: string; con_id: string; title: string; active: number; open_from_ms: number; diets: string; note: string; created_ms: number; signup?: number; edit_until_ms?: number | null }
 interface Slot { id: string; poll_id: string; day: string; meal: Meal; deadline_ms: number }
 const dietsOf = (p: Poll) => p.diets ? p.diets.split(',').filter(d => DIETS.includes(d)) : [];
-const slotLabel = (s: Slot) => MEALS[s.meal] + ' ' + s.day.slice(8, 10) + '.' + s.day.slice(5, 7) + '.';
+const slotLabel = (s: Pick<Slot, 'meal' | 'day'>) => MEALS[s.meal] + ' ' + s.day.slice(8, 10) + '.' + s.day.slice(5, 7) + '.';
 
 /** counts=false: ohne Summen (für alle); Summen und Namen sieht nur die Orga. */
 export async function pollsOf(env: Env, con: ConRow, all: boolean, withCounts = true) {
@@ -61,7 +61,13 @@ export async function myMeals(req: Request, env: Env, con: ConRow) {
     env.DB.prepare('SELECT c.slot_id FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls m ON m.id = s.poll_id WHERE m.con_id = ? AND c.person_id = ?').bind(con.id, p.id),
   ]);
   const cook = (await env.DB.prepare('SELECT day, meal, kind, text FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'p:' + p.id).all<{ day: string; meal: string; kind: string; text: string }>()).results;
-  return json({ entries: entries.results, slots: (choices.results as { slot_id: string }[]).map(c => c.slot_id), registration: await regMeals(env, con, p.id), cook });
+  return json({ entries: entries.results, slots: (choices.results as { slot_id: string }[]).map(c => c.slot_id), registration: await regMeals(env, con, p.id), present: await presentOf(env, con, p.id), cook });
+}
+/** Tage, an denen die angemeldete Person da ist (null: keine Anmeldung verknüpft) – nur dort sind Mahlzeiten vorab angehakt. */
+async function presentOf(env: Env, con: ConRow, personId: string): Promise<string[] | null> {
+  const r = await env.DB.prepare("SELECT p.stay, p.days FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.person_id = ? AND p.con_id = ? AND g.status NOT IN ('cancelled', 'purged')")
+    .bind(personId, con.id).first<{ stay: 'day' | 'night'; days: string }>();
+  return r ? [...presentDays({ stay: r.stay, days: JSON.parse(r.days || '[]') as string[] })] : null;
 }
 /** Essen laut Anmeldung für eine verknüpfte Pinnwand-Person (nur bestätigt und nur, wenn die Anmeldung Essen anbietet). Nie öffentlich. */
 async function regMeals(env: Env, con: ConRow, personId: string) {
@@ -145,6 +151,13 @@ export async function saveMealPoll(req: Request, env: Env, con: ConRow) {
   });
   const keys = slots.map(s => s.day + s.meal);
   if (new Set(keys).size !== keys.length) fail(400, 'Jede Mahlzeit nur einmal auswählen.');
+  const warnings: string[] = [], nowMs = Date.now(), lang = await langOf(req, env);
+  if (!signup && b.active !== false) {
+    const lastEnd = Math.max(...slots.map(s => s.deadline)), before = slots.filter(s => s.deadline <= Math.max(nowMs, openFrom));
+    if (openFrom && lastEnd <= openFrom) fail(400, 'Die Abfrage öffnet erst, wenn der Schluss für alle Mahlzeiten schon vorbei ist. Bitte „Offen ab“ oder den Schluss ändern.');
+    if (before.length) warnings.push(before.length === slots.length ? tf('Der Schluss ist für alle Mahlzeiten schon vorbei – die Abfrage erscheint deshalb nicht auf der Pinnwand.', lang)
+      : tf('Hier kann sich niemand mehr eintragen, weil der Schluss vorbei ist: {*}.', lang, before.map(s => tf(slotLabel(s), lang)).join(', ')));
+  }
   let id = b.id ? String(b.id) : '';
   const stmts: D1PreparedStatement[] = [];
   let wasActive = false;
@@ -178,7 +191,7 @@ export async function saveMealPoll(req: Request, env: Env, con: ConRow) {
         origin, { at: openFrom || undefined, pollId: id });
     } catch (e) { console.error('push essen', e); }
   }
-  return json({ ok: true, id });
+  return json({ ok: true, id, warnings });
 }
 
 export async function deleteMealPoll(req: Request, env: Env, con: ConRow, id: string) {

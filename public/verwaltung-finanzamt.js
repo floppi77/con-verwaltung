@@ -95,7 +95,7 @@ export function finanzamtSection(k) {
       groups.length ? groups.map(g => el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);padding-top:10px' },
         el('div', { style: 'flex:1 1 240px' }, el('b', { translate: 'no', text: g.conName }),
           g.sample ? el('div', { class: 'help', style: 'font-weight:600', text: T('MUSTER – Demodaten, alles erfunden') }) : null,
-          el('div', { class: 'help', text: [g.payments === 1 ? T('1 Zahlung') : tf('{*} Zahlungen', g.payments), euro(g.sum), g.invoices ? (g.invoices === 1 ? T('1 Rechnung') : tf('{*} Rechnungen', g.invoices)) : '', g.exists ? '' : T('Con gelöscht')].filter(Boolean).join(' · ') }),
+          el('div', { class: 'help', text: [g.payments === 1 ? T('1 bezahlte Anmeldung') : tf('{*} bezahlte Anmeldungen', g.payments), euro(g.sum), g.invoices ? (g.invoices === 1 ? T('1 Rechnung') : tf('{*} Rechnungen', g.invoices)) : '', g.exists ? '' : T('Con gelöscht')].filter(Boolean).join(' · ') }),
           g.expenses?el('div',{class:'help',text:tf('Ausgaben: {*} · davon bezahlt: {*}',g.expenses,euro(g.spent))}):null),
         el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
           if (!confirm(g.held ? T('Löschsperre aufheben? Abgelaufene Unterlagen können dann automatisch gelöscht werden.') : T('Alle Finanzunterlagen dieser Con vor dem Löschen schützen?'))) return;

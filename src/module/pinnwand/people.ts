@@ -201,9 +201,11 @@ export async function orgaPeople(req: Request, env: Env, con: ConRow) {
     `SELECT p.*,
        (SELECT COUNT(*) FROM seats s JOIN game_tables t ON t.id = s.table_id WHERE s.person_id = p.id AND s.kind = 'player' AND t.status != 'deleted') AS games,
        (SELECT COUNT(*) FROM seats s JOIN game_tables t ON t.id = s.table_id WHERE s.person_id = p.id AND s.kind = 'wait' AND t.status != 'deleted') AS waiting,
-       (SELECT COUNT(*) FROM game_tables t WHERE t.host_id = p.id AND t.status != 'deleted') AS hosting
-     FROM people p WHERE p.con_id = ? ORDER BY p.name_key`).bind(con.id).all<PersonRow & { games: number; waiting: number; hosting: number }>();
-  return json({ people: results.map(p => ({ ...publicPerson(p), games: p.games, waiting: p.waiting, hosting: p.hosting })) });
+       (SELECT COUNT(*) FROM game_tables t WHERE t.host_id = p.id AND t.status != 'deleted') AS hosting,
+       EXISTS (SELECT 1 FROM registrants r JOIN registrations g ON g.id = r.registration_id WHERE r.person_id = p.id AND g.status = 'cancelled')
+         AND NOT EXISTS (SELECT 1 FROM registrants r JOIN registrations g ON g.id = r.registration_id WHERE r.person_id = p.id AND g.status NOT IN ('cancelled', 'purged')) AS cancelled
+     FROM people p WHERE p.con_id = ? ORDER BY p.name_key`).bind(con.id).all<PersonRow & { games: number; waiting: number; hosting: number; cancelled: number }>();
+  return json({ people: results.map(p => ({ ...publicPerson(p), games: p.games, waiting: p.waiting, hosting: p.hosting, ...(p.cancelled ? { cancelled: true } : {}) })) });
 }
 
 /** Orga setzt eine neue PIN; alle Anmeldungen der Person enden, Sperren werden aufgehoben. */

@@ -4,7 +4,7 @@
    * Werkzeuge und Aktionen als Funktionen; was sich zur Laufzeit ändert (Tische, Infos, Con vorbei, Admin), nur lesend über Getter. */
   const CTX = Object.freeze({
     // Werkzeuge
-    $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, keepFocus, enterSends,
+    $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, keepFocus, enterSends, withLinks,
     nameKey, gameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, T, tf, pluralT,
     // Schnittstelle zum Server
     backend, call, auth,
@@ -66,7 +66,8 @@
   }, {passive: true});
 
   // Die Ersatzabfrage läuft nur im Vordergrund. Uhr und Terminhinweise behalten ihren eigenen Takt.
-  backend.startLive(() => { if (!busy) refresh(); }, () => { modCall('spiele', 'onInbox'); if (!modCall('chat', 'onInbox') && !anyOpen()) render(); });
+  function goLive(){ backend.startLive(() => { if (!busy) refresh(); }, () => { modCall('spiele', 'onInbox'); if (!modCall('chat', 'onInbox') && !anyOpen()) render(); }); }
+  if (!gateShown) goLive(); // mit Sperrseite erst nach der Anmeldung (liftGate)
   setInterval(tick, 30000);
   let lastPoll = Date.now();
   setInterval(() => {

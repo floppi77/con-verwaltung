@@ -10,7 +10,7 @@ import { boardNameOf } from '../../names';
 import { type Lang, defaultLang, langOf, tf } from '../../i18n/i18n';
 import { euroL } from '../../textvars';
 import { presentDays, signupPolls } from '../essen/meals';
-import { followMails, kickAccess, mailMoves, newMails, revokeAccessStmts } from '../konten/accounts';
+import { followMails, followNames, kickAccess, mailMoves, newMails, revokeAccessStmts } from '../konten/accounts';
 import { note } from '../protokoll/protokoll';
 import { type RegSettings, loadRegSettings, mealRule } from './registration';
 import { type PersonIn, type PersonRow, type RegRow, type TypeRow, MAX_PERSONS, allHelpers, costOf, fits, helperSums, insertPerson, openAmount, refText, toIn, typesOf, usage } from './signup';
@@ -187,7 +187,7 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
 
     const mail = mailText(reg, help, before, after, changes(L), next, ctx, s, booking, L);
     const out = { changes: changes(lang), booking, before, after, fixed: fixed !== null, warnings, mail, status: reg.status, email };
-    if (!save) return { ...out, reg, added, places, mails };
+    if (!save) return { ...out, reg, added, places, mails, was: rows, names: next.map(p => ({ id: p.id!, first: p.firstName, last: p.lastName })) };
     const now = Math.max(Date.now(), Number(reg.updated_ms) + 1), boards = gone.map(r => r.person_id).filter(Boolean) as string[];
     await env.DB.batch([
       ...guard,
@@ -205,12 +205,13 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
     ]);
     for (const x of changes('de')) note(env, x);
     if (before !== after) note(env, 'Betrag: ' + euroL(before) + ' → ' + euroL(after));
-    return { ...out, reg, added, places, mails };
+    return { ...out, reg, added, places, mails, was: rows, names: next.map(p => ({ id: p.id!, first: p.firstName, last: p.lastName })) };
   });
-  const { reg, added, places, mails, ...out } = done;
+  const { reg, added, places, mails, was, names, ...out } = done;
   if (!save) return json(out);
   if (reg.status === 'confirmed' && places) out.warnings.push(...await capacityWarnings(env, con, [reg.id]));
   await reauthLive(env, [con.id]);
+  await followNames(env, con, was, names); // berichtigter Name: Pinnwand und Konto ziehen mit
   const moved = await followMails(env, con.id, reg.id, reg.email, mails, true);
   if ((added || out.booking || moved) && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
   const fresh = (await env.DB.prepare('SELECT paid_ms, paid_amount, amount, amount_override FROM registrations WHERE id = ?').bind(id).first<Parameters<typeof openAmount>[0]>())!;

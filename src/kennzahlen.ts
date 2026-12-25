@@ -1,4 +1,5 @@
 import { TAX_SQL } from './geldfluss';
+import { rememberSplit } from './euer';
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, orgaOf, range } from './con';
@@ -147,6 +148,7 @@ export async function captureSafe(env: Env, con: ConRow, only?: 'regs' | 'board'
 export async function captureBeforeDelete(env: Env, conId: string) {
   const con = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(conId).first<ConRow>().catch(() => null);
   if (!con) return;
+  await rememberSplit(env, con);
   await rememberTax(env, con).catch(e => console.error('Steuersatz', con.slug, e)); // sonst steht der Satz in der EÜR als „ungeklärt“
   await captureSafe(env, con);
 }

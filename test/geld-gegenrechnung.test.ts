@@ -46,6 +46,9 @@ it('Kassenbuch und alle Auswertungen stimmen auf den Cent überein', async () =>
       if (i % 4 === 1) { await tun(r.id, { refunded: false }); }
       const am = day(-rnd(900)); await tun(r.id, { paid: true, paidAmount: ganz, paidOn: am }); buch.push({ day: am, cents: ganz, tax: steuer(ganz) });
     }
+    if (i % 7 === 5 && i % 4 !== 1 && i % 6 !== 2) { // 2,50 € zu viel: zurücküberwiesen, der Platz bleibt
+      const am = day(-rnd(300)); await tun(r.id, { overRefund: 251 }, 400); await tun(r.id, { overRefund: 250, refundedOn: am }); buch.push({ day: am, cents: -250, tax: steuer(ganz) - steuer(ganz + 250) });
+    }
   }
   const kat = ['venue', 'food', 'helpers', 'travel', 'materials', 'insurance', 'other', 'vat'];
   for (let i = 0; i < 16; i++) {
@@ -85,11 +88,11 @@ it('Kassenbuch und alle Auswertungen stimmen auf den Cent überein', async () =>
   // Finanzamt-Übersicht je Con: Summe aller Zahlungen
   const conId = (await DB().prepare("SELECT id FROM cons WHERE slug = 'qa-con'").first()).id, f = (await call('admin/finanzamt', { conId }, T)).data.sum; expect(f.cashBalance).toBe(summe(buch));
 
-  // Danach löschen (Papierkorb leeren): Unterlagen und Rechnungen bleiben, das Ergebnis auch. Der Satz ist nur noch bei Rechnungen sicher bekannt
+  // Danach löschen (Papierkorb leeren): Unterlagen und Rechnungen bleiben, das Ergebnis auch. Die Steuersätze bleiben gemerkt (payment_tax)
   const vorher = (await call('admin/euer?von=2000-01-01&bis=2099-12-31', undefined, T)).data;
   for (const r of alle.slice(0, 8)) { expect((await call(C + 'orga/anmeldung/reg/' + r.id + '/delete', { confirm: String(r.refNo) }, T)).status).toBe(200); }
   const nachher = (await call('admin/euer?von=2000-01-01&bis=2099-12-31', undefined, T)).data;
-  expect(nachher.surplus).toBe(vorher.surplus); expect(nachher.open).toBeGreaterThan(0);
+  expect(nachher).toMatchObject({ surplus: vorher.surplus, incomeNet: vorher.incomeNet, vatIn: vorher.vatIn, vatPaid: vorher.vatPaid, costNet: vorher.costNet, open: 0 });
   const j = (await call('admin/euer/buchungsliste?von=2000-01-01&bis=2099-12-31', undefined, T)).data.csv.split('\r\n').map((l: string) => l.split(';')), nr5 = j.filter((z: string[]) => z[4] === 'Q-0006');
   expect(nr5.length).toBeGreaterThan(0); expect(nr5.some((z: string[]) => z[8] === 'ungeklärt')).toBe(false); expect(nr5[0][7]).toMatch(/^RE-/);
   const d = await roh('admin/euer/datev?von=' + J + '-01-01&bis=' + J + '-12-31'); expect([200, 409]).toContain(d.status);

@@ -2,6 +2,54 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.90.0 – 25. Dezember 2026
+
+**Neu**
+
+- **Link für die Küche:** Unter Essen › Küche erstellen Admins einen Link für die Küche, je Con und auf Wunsch mit oder ohne Namen. Er zeigt Personen je Mahlzeit, Allergien, Gerichte, Kochplan und Einkaufsliste, nur zum Ansehen und Drucken. Der Link lässt sich sperren und zeigt nach dem Ende der Con nichts mehr an.
+- **Küchendruck eindeutig:** Oben steht, wie viele Personen insgesamt mitessen. Wer mehrere Allergien hat, ist als eine Person erkennbar („1 davon auch: Milch“). Dasselbe gilt für vegan und vegetarisch.
+- Zu viel gezahlt: Die Rückzahlung lässt sich vermerken, ohne die Anmeldung zu stornieren.
+- Links in Mitteilungen und im Chat sind antippbar. Wer am Tisch nur die Regeln erklärt, kann im Tisch-Chat mitlesen und schreiben.
+- Bestätigungsmail, wenn Teilnehmende ihre Anmeldung selbst ändern.
+- Anleitungen: Übersicht, was Haupt-Admin, Admin, Orga, Küche und Teilnehmende dürfen.
+
+**Behoben: Anmeldung und Zugang**
+
+- Der Link aus der Zugangs-Mail landete auf „Nur für Teilnehmende“, bis man die Seite neu lud.
+- Beim Einladen eines neuen Admins erschien der Einladungslink nicht.
+- Auf der Anmeldeseite stand hinter Zimmerarten „[object HTMLSpanElement]“ statt des Preises mit Verpflegung.
+- Bei voller Warteliste sagt die Anmeldeseite das sofort, nicht erst beim Absenden.
+- Wer Einladungen zuletzt abgelehnt hat, wird auch über ältere Cons nicht mehr eingeladen.
+- Lücken im Datenschutztext, solange das automatische Löschen aus ist.
+- Wird die Con verschoben oder gekürzt, nennt ein Hinweis die Anmeldungen mit Tagen außerhalb des neuen Zeitraums.
+- Ein berichtigter Name in der Anmeldung gilt auch für Pinnwand und Konto. Selbst gewählte Pinnwand-Namen bleiben.
+- Archivierte Cons blieben bei „Zugang wird geprüft …“ stehen und ließen sich teils noch ändern.
+
+**Behoben: Geld**
+
+- Die Nummer einer gelöschten Anmeldung wird nicht mehr neu vergeben. Weicht der Name auf dem Kontoauszug ab, wählt der Kontoabgleich nichts vor.
+- Kontoauszüge aus Excel mit echten Datumsfeldern werden gelesen.
+- Umsatzsteuer mit zwei Sätzen bleibt auch nach dem Löschen der Anmeldedaten in der Einnahmenüberschussrechnung aufgeteilt.
+- Beträge wie „1.000,50“ werden verstanden. Unklare Eingaben und Tippfehler in der USt-IdNr. meldet die App am Feld.
+- Hinweis beim Stornieren, wenn es noch eine gültige Rechnung gibt.
+
+**Behoben: Pinnwand, Räume und Essen**
+
+- „keine“ zählt nicht mehr als Allergie. In Essensabfragen ist nichts mehr vorab angehakt.
+- Räume und Tische umbenennen oder löschen: Partien ziehen richtig mit, landen nicht auf belegten Tischen, und Betroffene bekommen Bescheid.
+- Zimmervorschlag: Erfüllte Wünsche stimmen, abweichende Zimmerarten werden genannt.
+- Ungültige Uhrzeiten im Essensplan werden gemeldet. Mahlzeiten vor Beginn und nach Ende der Con sind nicht mehr vorab angehakt.
+- Beim Ändern einer Essensabfrage fragt die App nach, bevor Antworten verloren gehen.
+- Einkaufsliste: „2 Dosen“ statt „2 Dose“, keine negativen Mengen.
+- Die Suche findet „Seán“ auch mit „sean“ und „Müller“ mit „mueller“.
+
+**Bedienung und Sicherheit**
+
+- Gesperrte Orga-Links und Küchen-Links bleiben gesperrt, auch wenn später eine ältere Sicherung zurückgespielt wird.
+- In der Verwaltung ist zu sehen, ob eine Con noch ein Entwurf ist. Dort lässt sie sich auch veröffentlichen.
+- Fehler stehen öfter direkt am Feld, mehrere Meldungen liegen nicht mehr übereinander, und Rückfragen nennen die Folgen.
+- Der Browser führt nur noch Skripte aus, die zur App gehören. Ein neuer Test prüft, dass Eingaben nie zu Datenbankbefehlen werden.
+
 ## 0.88.11 – 25. Dezember 2026
 
 - Küche: Den Ausdruck gibt es jetzt auch ohne Namen. „Ohne Namen drucken“ nennt bei Allergien, vegan und vegetarisch nur die Anzahl der Personen, zum Beispiel „Nüsse – 4 Personen“. „Mit Namen drucken“ ist der bisherige Ausdruck.

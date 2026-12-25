@@ -13,7 +13,8 @@ import { zoneSelect } from './zeitzone.js';
 import { joinSpan, spanError, splitSpan } from './essenszeit.js';
 import { conProblems, needField } from './pruefregeln.js';
 import { mehr } from './verwaltung-mehr.js';
-import { groupAllergies, persons } from './allergiegruppen.js';
+import { combos, groupAllergies, persons } from './allergiegruppen.js';
+import { kitchenKit } from './kueche-teile.js';
 import { T, tf, pluralT, tH, raw, htmlLang, printBar, pageFootCss, clk } from './verwaltung-i18n.js';
 
 export function pinSections(k) {
@@ -43,6 +44,9 @@ export function pinSections(k) {
   const dayLong = d => new Date(d + 'T12:00:00Z').toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
   const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: tz() });
   const plural = pluralT;
+  /* Küche und Kochen: Mengen, Zählung und Ausdrucke (auch auf der Seite des Küchen-Links) */
+  const { AL_NAMES, KNAMES, MEALN, TARGET, gName, pers, alsoTxt, sumTxt, mealAllergies, eaters, qtyTxt, scaled, slotTitle, shoppingLists, allergenTxt, printShopping, printCookPlan, printKitchen } =
+    kitchenKit(() => ({ kitchen: kitchenData, cooking, name: board.con.name, tz: tz(), toast }));
   const btn = (label, cls, onclick, attrs) => el('button', { class: 'btn ' + cls, type: 'button', onclick, ...(attrs || {}) }, label);
   async function busy(b, fn) {
     b.disabled = true;
@@ -78,7 +82,7 @@ export function pinSections(k) {
         if (!confirm(e.message)) throw new Error(T('Nicht gespeichert.'));
         return api('orga/settings', { ...body, confirmPast: true }).catch(staleReload);
       });
-      board.con = r.con; this.reset(); applyLook(); k.setHeader(r.con);
+      board.con = r.con; this.reset(); applyLook(); k.setHeader(r.con); k.notes(r.warnings);
     },
     discard() { this.reset(); applyScheme(this.draft ? this.draft.theme : null); },
     problems() { return conProblems(this.draft).map(p => ({ ...p, at: /^(name|logoUrl|faviconUrl)$/.test(p.key) ? 'aussehen' : /^(tablesFrom|extra)/.test(p.key) ? 'raeume' : 'con' })); },
@@ -296,20 +300,20 @@ export function pinSections(k) {
       const sel = n && others.length ? el('select', { 'aria-label': T('Partien umziehen nach') }, new Option(tf('– {*} wählen –', P.one), ''), ...others.map(x => new Option(P.label(x.name), x.name))) : null;
       const ok = btn(T('Speichern'), 'btn-primary btn-sm', () => busy(ok, async () => {
         const to = en.value.trim(); if (!to) throw new Error(T('Bitte einen Namen eingeben.'));
-        if (to !== r.name && n && !confirm(tf('{*} mit: Dort steht dann „{*}“. Angemeldete sehen den Hinweis, ihren Kalendereintrag zu aktualisieren.', plural(n, 'Partie zieht', 'Partien ziehen'), P.label(to)))) return;
+        if (to !== r.name && n && !confirm(tf('{*} mit: Dort steht dann „{*}“. Schon heruntergeladene Kalendereinträge zeigen weiter den alten Namen.', plural(n, 'Partie zieht', 'Partien ziehen'), P.label(to)))) return;
         const l = list.slice(); l[i] = { name: to, hint: eh.value.trim(), from: r.name, ...(er ? { room: er.value } : {}) };
         placeOpen[kind] = to; await save(l); toast(tf('{*} gespeichert.', P.one));
       }));
       const del = btn(tf('{*} löschen', P.one), 'btn-danger btn-sm', () => busy(del, async () => {
         if (kind === 'room' && list.length <= 1) throw new Error(T('Mindestens ein Raum muss bleiben.'));
-        if (sel && !sel.value) { sel.focus(); throw new Error(tf('Bitte zuerst wählen, wohin {*} umziehen.', n === 1 ? T('die Partie') : tf('die {*} Partien', n))); }
+        if (sel && !sel.value) { sel.focus(); throw new Error(n === 1 ? T('Bitte zuerst wählen, wohin die Partie umzieht.') : tf('Bitte zuerst wählen, wohin die {*} Partien umziehen.', n)); }
         if (!confirm(tf('„{*}“ löschen?\n\n{*}', P.label(r.name), sel ? tf('{*} nach „{*}“ um.', plural(n, 'Partie zieht', 'Partien ziehen'), P.label(sel.value)) : T('Der Eintrag verschwindet aus der Auswahl beim Tisch-Eröffnen.')))) return;
         placeOpen[kind] = ''; await save(others, sel ? { moveTo: { from: r.name, to: sel.value } } : undefined); toast(tf('„{*}“ gelöscht.', P.label(r.name)));
       }));
       return el('div', { class: 'type' }, head, el('div', { class: 'type-f' },
         el('div', { class: 'cols' }, field(T('Name'), en), field(T('Zusatz'), eh, null, 'optional')),
         er ? field(T('Raum'), er, T('Beim Tisch eröffnen steht der Tisch nur in diesem Raum zur Auswahl.'), T('leer = jeder Raum')) : null,
-        sel ? field(plural(n, 'Partie', 'Partien') + ' umziehen nach', sel, T('Nur zum Löschen nötig.')) : null,
+        sel ? field(tf('{*} umziehen nach', plural(n, 'Partie', 'Partien')), sel, T('Nur zum Löschen nötig.')) : null,
         el('div', { class: 'actions' }, ok, del),
         // Raumplan: nur mit eingeschalteten Raumplänen und Tisch-Feld
         kind === 'room' && cd().tableFields.roomPlan === true && cd().tableFields.spot === true
@@ -361,7 +365,7 @@ export function pinSections(k) {
     if (!people) { if (peopleErr) return failed(peopleErr, loadPeople); loadPeople(); return el('p', { class: 'help', text: T('Lädt …') }); }
     if (!board) { if (boardErr) return failed(boardErr, () => loadBoard(true)); loadBoard(); return el('p', { class: 'help', text: T('Lädt …') }); }
     const nmode = (board && board.con && board.con.nameMode) || 'voll', full = nmode === 'voll'; // i18n-ok: Datenwert
-    const q = peopleQ.trim().toLowerCase(), shown = people.filter(p => !q || (p.name + ' ' + (p.nickname || '') + ' ' + (p.firstName || '') + ' ' + (p.lastName || '')).toLowerCase().includes(q));
+    const q = peopleQ.trim().toLowerCase(), shown = people.filter(p => !q || k.fold(p.name + ' ' + (p.nickname || '') + ' ' + (p.firstName || '') + ' ' + (p.lastName || '')).includes(k.fold(q)));
     const search = el('input', { type: 'search', placeholder: T('Name suchen'), value: peopleQ, 'aria-label': T('Name suchen'), id: 'people-q',
       oninput: e => { peopleQ = e.target.value; rerender(); } });
     const rows = shown.map(p => {
@@ -369,6 +373,7 @@ export function pinSections(k) {
       const facts = [plural(p.games, 'Partie', 'Partien')];
       if (p.waiting) facts.push(plural(p.waiting, 'Warteliste', 'Wartelisten'));
       if (p.hosting) facts.push(plural(p.hosting, 'Tisch eröffnet', 'Tische eröffnet'));
+      if (p.cancelled) facts.unshift(T('Anmeldung storniert'));
       if (p.hasEmail) facts.push(T('E-Mail hinterlegt'));
       const head = el('div', { class: 'type-h' },
         el('button', { class: 'linkish grow', type: 'button', 'aria-expanded': String(open), onclick: () => { personOpen = open ? '' : p.id; rerender(); } },
@@ -408,7 +413,7 @@ export function pinSections(k) {
       const del = btn(T('Person löschen'), 'btn-danger btn-sm', () => busy(del, async () => {
         const what = [p.games ? plural(p.games, 'Partie', 'Partien') : '', p.waiting ? plural(p.waiting, 'Warteliste', 'Wartelisten') : ''].filter(Boolean).join(' ' + T('und') + ' ');
         const txt = (what ? tf('„{*}“ wird aus {*} ausgetragen. Freie Plätze rücken von der Warteliste nach.', p.name, what) : tf('„{*}“ wird gelöscht.', p.name)) +
-          (p.hosting ? '\n\n' + tf('{*} bestehen.', plural(p.hosting, 'eröffneter Tisch bleibt', 'eröffnete Tische bleiben')) : '') + '\n\n' + T('Der Name ist danach wieder frei. Das lässt sich nicht rückgängig machen.');
+          (p.hosting ? '\n\n' + tf('{*} bestehen. Deshalb bleibt der Name als Gastgeber „ohne Handy“ in der Liste stehen, bis du diese Tische löschst.', plural(p.hosting, 'eröffneter Tisch bleibt', 'eröffnete Tische bleiben')) : '') + '\n\n' + (p.hosting ? '' : T('Der Name ist danach wieder frei.') + ' ') + T('Das lässt sich nicht rückgängig machen.');
         if (!confirm(tf('„{*}“ löschen?\n\n{*}', p.name, txt))) return;
         await api('orga/people/' + p.id + '/delete', {}); personOpen = ''; await afterPeople(tf('„{*}“ gelöscht.', p.name));
       }));
@@ -543,7 +548,7 @@ export function pinSections(k) {
   function spanProblems(dr) {
     const out = [];
     if (dr.timeMode === 'span') for (const { date: d } of board.con.days) for (const [m, label] of MEALTIMES) {
-      const e = !dr.plan || (dr.plan[d] || []).includes(m) ? spanError(dr.essen[d]?.[m]) : '';
+      const e = ((dr.plan || dr.planDefault || {})[d] || []).includes(m) ? spanError(dr.essen[d]?.[m]) : '';
       if (e) out.push({ key: 'span:' + d + ':' + m, at: 'essensplan', text: e === 'from' ? '{*}: Bitte auch den Beginn eintragen.' : '{*}: Das Ende muss nach dem Beginn liegen.' /* i18n-ok: Anzeige über say() */, args: [label + ', ' + dayLong(d)] });
     }
     return out;
@@ -552,10 +557,10 @@ export function pinSections(k) {
     draft: null, saved: '', label: T('Essen'),
     // essen: Zeiten je Tag und Mahlzeit; plan: angebotene Mahlzeiten je Tag (null = alle an allen Tagen)
     reset() { if (!board) return; const ck = board.infos.cooking || {};
-      this.draft = JSON.parse(JSON.stringify({ essen: board.infos.essen || {}, plan: board.infos.plan || null, menu: board.infos.menu || {}, timeMode: board.infos.timeMode || 'point', selfCater: !!ck.selfCater, modes: ck.modes || {}, notes: ck.notes || {} })); this.saved = JSON.stringify(this.draft); },
+      this.draft = JSON.parse(JSON.stringify({ essen: board.infos.essen || {}, plan: board.infos.planSaved === false ? null : board.infos.plan || null, planDefault: board.infos.plan || null, menu: board.infos.menu || {}, timeMode: board.infos.timeMode || 'point', selfCater: !!ck.selfCater, modes: ck.modes || {}, notes: ck.notes || {} })); this.saved = JSON.stringify(this.draft); },
     dirty() { return !!this.draft && JSON.stringify(this.draft) !== this.saved; },
     problems() { return spanProblems(this.draft); },
-    async save() { const r = await api('orga/meals', { ...this.draft, stamp: board.con.mealStamp }); board.con.mealStamp = r.stamp; board.infos = { ...board.infos, ...r, cooking: { ...(board.infos.cooking || {}), selfCater: r.selfCater, modes: r.modes, notes: r.notes } }; this.reset(); kitchenData = null; cooking = null; },
+    async save() { const r = await api('orga/meals', { ...this.draft, stamp: board.con.mealStamp }); board.con.mealStamp = r.stamp; board.infos = { ...board.infos, ...r, cooking: { ...(board.infos.cooking || {}), selfCater: r.selfCater, modes: r.modes, notes: r.notes } }; this.reset(); kitchenData = null; cooking = null; k.notes(r.warnings); },
     discard() { this.reset(); },
   };
   k.addForm(essenForm);
@@ -565,6 +570,7 @@ export function pinSections(k) {
     const ta = input({ multi: true, max: 600, rows: 3, ph: T('Neue Mitteilung an alle (z. B. „Frühstück heute erst ab 9 Uhr“)'), label: T('Neue Mitteilung') });
     const post = btn(T('Mitteilung veröffentlichen'), 'btn-primary', () => busy(post, async () => {
       if (!ta.value.trim()) { ta.focus(); throw new Error(T('Bitte einen Text eingeben.')); }
+      if (!confirm(T('Mitteilung jetzt veröffentlichen? Alle sehen sie auf der Pinnwand, und wer Benachrichtigungen eingeschaltet hat, bekommt sie aufs Handy.'))) return;
       board.infos = await api('orga/messages', { text: ta.value }); ta.value = ''; rerender(); toast(T('Mitteilung ist für alle sichtbar.'));
     }));
     // Bestehende Mitteilungen in Gold mit Megafon – so sehen sie auch auf der Pinnwand aus
@@ -639,9 +645,9 @@ export function pinSections(k) {
     // Was es gibt: je Ernährungsform, die die Anmeldung anbietet (ohne Angebot nur ein Feld)
     const rs = k.regSettings(), diets = [['normal' /* i18n-ok: Datenwert */, rs && rs.meals && (rs.meals.veg || rs.meals.vegan) ? T('Normal') : T('Gericht')]]
       .concat(rs && rs.meals && rs.meals.veg ? [['veg', T('Vegetarisch')]] : [], rs && rs.meals && rs.meals.vegan ? [['vegan' /* i18n-ok: Datenwert */, T('Vegan')]] : []);
-    const on = (d, m) => !dr.plan || (dr.plan[d] || []).includes(m);
+    const on = (d, m) => ((dr.plan || dr.planDefault || {})[d] || []).includes(m);
     const toggle = (d, m, v) => {
-      if (!dr.plan) dr.plan = Object.fromEntries(days.map(x => [x, MEALTIMES.map(([mm]) => mm)])); // erster Haken: Plan anlegen (bisher alles an)
+      if (!dr.plan) dr.plan = JSON.parse(JSON.stringify(dr.planDefault || {})); // erster Haken: Plan anlegen
       const cur = new Set(dr.plan[d] || []); v ? cur.add(m) : cur.delete(m);
       dr.plan[d] = MEALTIMES.map(([mm]) => mm).filter(mm => cur.has(mm));
       k.changed();
@@ -723,7 +729,7 @@ export function pinSections(k) {
           help(dr.timeMode === 'span' ? T('Trag Beginn und Ende ein, zum Beispiel 12:00 bis 13:30. In „Mein Plan“ und im Kalender steht die Mahlzeit dann von–bis.')
             : T('Zum Beispiel „12:30“. In „Mein Plan“ und im Kalender steht nur die Uhrzeit, ohne Ende.'))),
         el('div', { class: 'meal-plan-days' + (dr.selfCater ? ' self-cater' : '') + (dr.timeMode === 'span' ? ' span-times' : '') }, cards),
-        dr.plan ? null : help(T('Noch kein Plan gespeichert: Zurzeit gelten alle drei Mahlzeiten an allen Tagen.'))),
+        dr.plan ? null : help(T('Noch kein Plan gespeichert: Zurzeit gelten alle Mahlzeiten zwischen Beginn und Ende der Con, wie hier angehakt.'))),
       k.mods().anmeldung ? signupQuestionCard() : null,
       dietHint());
   }
@@ -734,81 +740,6 @@ export function pinSections(k) {
     if (cookingReq) return;
     cookingErr = '';
     cookingReq = api('orga/kochen').then(r => { cooking = r; }).catch(e => { cookingErr = e.message; }).finally(() => { cookingReq = null; rerender(); });
-  }
-  const MEALN = { fruehstueck: T('Frühstück'), mittag: T('Mittagessen'), abend: T('Abendessen') };
-  const TARGET = { alle: T('alle Mitessenden'), normal: T('nur „normal“ (ohne vegetarisch/vegan)'), veg: T('nur vegetarisch'), vegan: T('nur vegan'), vegveg: T('vegetarisch und vegan') };
-  const COUNT_UNITS = ['Stück', 'Packung', 'Dose', 'Glas', 'Flasche', 'Bund']; // i18n-ok: Einheiten stehen so in den Rezepten; angezeigt wird T(einheit)
-  /** Mitessende einer Mahlzeit laut Küchenzählung, je nach Zielgruppe des Rezepts. */
-  function eaters(day, meal, target) {
-    const d = kitchenData && kitchenData.days.find(x => x.date === day), c = d && d.meals.find(x => x.meal === meal);
-    if (!c) return 0;
-    return target === 'normal' ? c.normal : target === 'veg' ? c.veg : target === 'vegan' ? c.vegan : target === 'vegveg' ? c.veg + c.vegan : c.total;
-  }
-  /** Menge hochrechnen und sinnvoll runden: g/ml auf 5 bzw. 10, ab 1000 in kg/l; Stück, Dosen … ganze; EL/TL halbe. */
-  const toBase = (a, u) => u === 'kg' ? [a * 1000, 'g'] : u === 'l' ? [a * 1000, 'ml'] : [a, u];
-  function qtyTxt(a, u) {
-    if (u === 'nach Bedarf' /* i18n-ok: Einheit */) return T('nach Bedarf');
-    if (a === null || a === undefined || Number.isNaN(a)) return u === 'Stück' /* i18n-ok: Einheit */ ? '' : T(u);
-    let [x, v] = toBase(a, u);
-    if (v === 'g' || v === 'ml') { x = x >= 100 ? Math.ceil(x / 10 - 1e-9) * 10 : Math.ceil(x / 5 - 1e-9) * 5; return x >= 1000 ? (Math.ceil(x / 100 - 1e-9) / 10).toLocaleString((window.CV?.locale || 'de-DE')) + (v === 'g' ? ' kg' : ' l') : x + ' ' + T(v); }
-    if (COUNT_UNITS.includes(v)) return Math.ceil(x - 1e-9) + ' ' + T(v);
-    if (['EL', 'TL', 'Prise', 'Handvoll'].includes(v)) return (Math.ceil(x * 2 - 1e-9) / 2).toLocaleString((window.CV?.locale || 'de-DE')) + ' ' + T(v); // i18n-ok: Einheiten
-    return (Math.ceil(x * 10 - 1e-9) / 10).toLocaleString((window.CV?.locale || 'de-DE')) + ' ' + T(v);
-  }
-  /** Zutaten eines Rezepts für n Personen (allgemeine Liste: feste Mengen). */
-  const scaled = (r, n) => r.items.map(it => ({ name: it.name, unit: it.unit, pantry: !!it.pantry, amount: it.amount === null ? null : (r.base ? it.amount * n / r.base : it.amount) }));
-  /** Alles zusammengezählt (gleicher Name und gleiche Einheit, g/kg und ml/l zusammen). */
-  function totals(lists) {
-    const m = new Map();
-    for (const it of lists.flat()) {
-      const [a, u] = it.amount === null ? [null, it.unit] : toBase(it.amount, it.unit), key = it.name.trim().toLowerCase() + '|' + u;
-      const o = m.get(key) || { name: it.name.trim(), unit: u, amount: null };
-      if (a !== null) o.amount = (o.amount || 0) + a;
-      m.set(key, o);
-    }
-    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
-  }
-  const slotTitle = x => dayLong(x.day) + ' · ' + MEALN[x.meal];
-  /** Einkaufsliste: je Mahlzeit (hochgerechnet), allgemein und gesamt. */
-  function shoppingLists() {
-    const per = cooking.slots.filter(x => x.mode === 'kochen').map(x => ({ x, recipes: cooking.recipes.filter(r => r.day === x.day && r.meal === x.meal).map(r => { const n = eaters(x.day, x.meal, r.target); return { r, n, items: scaled(r, n) }; }) })).filter(p => p.recipes.length);
-    const general = cooking.recipes.filter(r => !r.day).map(r => ({ r, items: scaled(r, 0) }));
-    const all = [...per.flatMap(p => p.recipes.map(q => q.items)), ...general.map(g => g.items)].flat();
-    return { per, general, total: totals(all.filter(it => !it.pantry)), pantry: totals(all.filter(it => it.pantry)) };
-  }
-  /** Allergene einer Zeile für die Druckseiten: „Milch, Ei · kann enthalten: Sesam“ (Namen der Allergene übersetzt). */
-  const allergenTxt = r => [r.allergens.map(T).join(', '), r.maybe.length ? tf('kann enthalten: {*}', r.maybe.map(T).join(', ')) : ''].filter(Boolean).join(' · ');
-  function printShopping() {
-    const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
-    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    const L = shoppingLists(), row = it => '<tr><td class="box">☐</td><td>' + esc(qtyTxt(it.amount, it.unit)) + '</td><td>' + esc(it.name) + (it.pantry ? ' ' + tH('<span class="m">(Vorrat)</span>') : '') + '</td></tr>';
-    const al = r => r.allergens && (r.allergens.length || r.maybe.length) ? tH('<p class="m">Allergene: {*}</p>', allergenTxt(r)) : '';
-    const table = items => '<table><tbody>' + items.map(row).join('') + '</tbody></table>';
-    w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(T('Einkaufsliste')) + '</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}.m{color:#555}h1{font-size:16pt;margin:0 0 4px}h2{font-size:13pt;margin:16px 0 4px}h3{font-size:11pt;margin:10px 0 2px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' + printBar() +
-      tH('<h1>Einkaufsliste – {*}</h1><p>Mengen hochgerechnet auf die Mitessenden (Stand jetzt). Gerundet auf handliche Mengen.</p>', board.con.name) +
-      '<h2>' + esc(T('Alles zusammen')) + '</h2>' + (L.total.length ? table(L.total) : tH('<p>Noch keine Rezepte.</p>')) +
-      (L.pantry.length ? tH('<h2>Aus dem Vorrat – vorher prüfen</h2><p class="m">Salz, Öl, Gewürze … meist schon da; nur kaufen, was fehlt.</p>') + table(L.pantry) : '') +
-      (L.general.length ? '<h2>' + esc(T('Allgemein')) + '</h2>' + L.general.map(g => '<h3>' + esc(g.r.title) + '</h3>' + table(g.items)).join('') : '') +
-      (L.per.length ? '<h2>' + esc(T('Je Mahlzeit')) + '</h2>' + L.per.map(p => '<h3>' + esc(slotTitle(p.x)) + '</h3>' + p.recipes.map(q => tH('<p><b>{*}</b> – für {*} ({*}; Rezept für {*})</p>', q.r.title, pluralT(q.n, 'Person', 'Personen'), TARGET[q.r.target], q.r.base) + al(q.r) + table(q.items)).join('')).join('') : '') +
-      '</body></html>');
-    w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
-  }
-  function printCookPlan() {
-    const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
-    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    const MODE = { kochen: T('Wir kochen gemeinsam'), bestellen: T('Wird bestellt'), selbst: T('Jeder für sich') };
-    const recs = x => cooking.recipes.filter(r => r.day === x.day && r.meal === x.meal).map(r => { const n = eaters(x.day, x.meal, r.target);
-      return '<div class="rec">' + tH('<h3>{*} <span class="m">– für {*} ({*})</span></h3>', r.title, n, TARGET[r.target]) +
-        (r.allergens.length || r.maybe.length ? tH('<p class="al">Allergene: {*}</p>', allergenTxt(r)) : '') +
-        '<p>' + scaled(r, n).map(it => esc((qtyTxt(it.amount, it.unit) ? qtyTxt(it.amount, it.unit) + ' ' : '') + it.name)).join(' · ') + '</p>' +
-        (r.steps.length ? '<ol>' + r.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>' : '') + (r.note ? '<p class="m">' + esc(scaleNote(r.note, r.base, n)) + '</p>' : '') + '</div>'; }).join('');
-    w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(T('Kochplan')) + '</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:16pt;margin:0 0 6px}h2{font-size:12pt;margin:14px 0 2px}h3{font-size:11pt;margin:8px 0 2px}.rec{border-left:3px solid #ccc;padding-left:8px;margin:6px 0;break-inside:avoid}.al{border:1px solid #e0a040;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0}ol{margin:4px 0 0 18px;padding:0}ul{margin:4px 0 0 18px;padding:0}.m{color:#555}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' + printBar() +
-      tH('<h1>Kochplan und Bestellungen – {*}</h1>', board.con.name) + '<p class="m">' + esc(ALLERGEN_NOTE) + '</p>' +
-      cooking.slots.map(x => tH('<h2>{*} <span class="m">· {*} · {*} essen mit</span></h2>', slotTitle(x), MODE[x.mode], eaters(x.day, x.meal, 'alle')) + (x.note ? '<p>' + esc(x.note) + '</p>' : '') +
-        (x.mode === 'kochen' ? (x.cooks.length ? '<ul>' + x.cooks.map(c => '<li>' + (c.team ? tH('<b>Kochteam:</b>') + ' ' : '') + esc(c.name) + (c.text ? ' – ' + esc(c.text) : '') + '</li>').join('') + '</ul>' : tH('<p class="m">Noch niemand eingetragen.</p>')) + recs(x) : '') +
-        (x.mode === 'bestellen' ? (x.orders.length ? '<ul>' + x.orders.map(o => '<li>' + esc(o.name) + (o.text ? ': ' + esc(o.text) : '') + '</li>').join('') + '</ul>' : tH('<p class="m">Noch keine Bestellwünsche.</p>')) : '')).join('') +
-      '</body></html>');
-    w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
   }
   function cookTeamForm(x, reload) {
     const picked = new Set(), picker = el('div', { class: 'cook-team-picker' });
@@ -1024,19 +955,17 @@ export function pinSections(k) {
     kitchenErr = '';
     kitchenReq = api('orga/kueche').then(r => { kitchenData = r; }).catch(e => { kitchenErr = e.message; }).finally(() => { kitchenReq = null; rerender(); });
   }
-  const KNAMES = { fruehstueck: T('Frühstück'), mittag: T('Mittagessen'), abend: T('Abendessen') };
+
   /** Admin: Allergie-Angabe löschen (z. B. Spaßeinträge); danach Küche neu laden. */
   async function delAllergy(b, x) {
     if (!confirm(tf('Allergie-Angabe von „{*}“ löschen?\n\n„{*}“\n\nNur für offensichtlich falsche oder Spaß-Einträge – die Küche sieht sie danach nicht mehr.', x.name, x.text))) return;
     await busy(b, async () => { await api('orga/kueche/allergie-loeschen', x.ref); kitchenData = null; loadKitchen(); toast(T('Allergie-Angabe gelöscht.')); });
   }
   const alOpen = new Set();
-  const AL_NAMES = { nuss: T('Nüsse'), milch: T('Milch & Laktose'), gluten: T('Gluten & Getreide'), ei: T('Ei'), fisch: T('Fisch'), meer: T('Meeresfrüchte'), soja: T('Soja'), sellerie: T('Sellerie'), senf: T('Senf'),
-    sesam: T('Sesam'), lupine: T('Lupine'), sulfit: T('Sulfite'), fruktose: T('Fruktose'), histamin: T('Histamin'), sonst: T('Weitere Angaben') };
   /** Eine Zeile je Gruppe: Name und Anzahl; wer es ist und wann die Person mitisst, erst unter „Mehr“. */
-  const groupRow = (id, title, n, items, own) => {
+  const groupRow = (id, title, n, items, own, also) => {
     const m = mehr(el, alOpen, id, tf('Mehr zu {*}', title), el('ul', { class: 'al-p' }, items));
-    return el('li', null, el('span', null, el('b', { text: title, translate: own ? 'no' : null }), el('span', { class: 'al-n', text: plural(n, 'Person', 'Personen') })), m.b, m.box);
+    return el('li', null, el('span', null, el('b', { text: title, translate: own ? 'no' : null }), el('span', { class: 'al-n', text: plural(n, 'Person', 'Personen') }), also && also.length ? el('small', { class: 'al-also', text: also.join(' · ') }) : null), m.b, m.box);
   };
   const whoWhen = x => [el('span', { class: 'al-name', translate: 'no', text: x.name }), x.info || x.when ? el('small', { text: [x.info, x.when].filter(Boolean).join(' · ') }) : null];
   /** Allergien (Küche): gleichartige zusammengefasst, damit auf einen Blick klar ist, worauf zu achten ist. */
@@ -1044,11 +973,14 @@ export function pinSections(k) {
     if (!kitchenData) { if (!kitchenErr) loadKitchen(); return null; }
     const a = kitchenData.allergies || [];
     if (!a.length) return el('p', { class: 'help', text: T('🌾 Keine Allergien angegeben (Anmeldung und Essensabfragen).') });
+    const gs = groupAllergies(a), cs = combos(gs);
     return el('div', { class: 'allergy-list', role: 'note' },
-      el('h3', { text: tf('🌾 Allergien – {*}', plural(persons(a), 'Person', 'Personen')) }),
-      el('ul', { class: 'al' }, groupAllergies(a).map(g => groupRow('al-' + g.key.replace(/[^\p{L}\d]+/gu, '-'), g.text || AL_NAMES[g.key], g.n, g.items.map(x => el('li', null,
+      el('h3', { text: tf('🌾 Allergien – zusammen {*}', pers(persons(a))) }),
+      el('p', { class: 'al-note', text: sumTxt() }),
+      el('ul', { class: 'al' }, gs.map(g => groupRow('al-' + g.key.replace(/[^\p{L}\d]+/gu, '-'), g.text || AL_NAMES[g.key], g.n, g.items.map(x => el('li', null,
         el('span', null, whoWhen(x)[0], el('b', { translate: 'no', text: x.text }), whoWhen(x)[1]),
-        k.isAdmin() && x.ref ? btn(T('Löschen'), 'btn-ghost btn-sm danger-link', e => delAllergy(e.currentTarget, x)) : null)), !!g.text))),
+        k.isAdmin() && x.ref ? btn(T('Löschen'), 'btn-ghost btn-sm danger-link', e => delAllergy(e.currentTarget, x)) : null)), !!g.text, alsoTxt(g, cs)))),
+      cs.length ? el('p', { class: 'al-note' }, el('b', { text: T('Mehrere Allergien zugleich:') }), ' ' + cs.map(c => pers(c.n) + ': ' + c.groups.map(gName).join(' + ')).join(' · ') + '. ' + T('Diese Personen stehen oben in mehreren Zeilen.')) : null,
       el('p', { class: 'al-note', text: T('Zusammengefasst nach Stichworten. Die genauen Angaben stehen unter „Mehr“ und auf dem Ausdruck mit Namen.') }));
   }
   /** Essensplan: nur eine Zeile, wie viele Allergien und vegetarisch/vegan – die Listen mit Namen stehen in der Küche. */
@@ -1063,34 +995,47 @@ export function pinSections(k) {
   function dietBox() {
     const ds = (kitchenData && kitchenData.diets) || [];
     if (!kitchenData || !ds.length) return null;
-    const part = (d, t) => { const l = ds.filter(x => x.diet === d); return l.length ? groupRow('diet-' + d, t, l.length, l.map(x => el('li', null, el('span', null, whoWhen(x))))) : null; };
+    const part = (d, t) => { const l = ds.filter(x => x.diet === d); const sick = new Set((kitchenData.allergies || []).map(x => x.who)), s = persons(l.filter(x => sick.has(x.who))); return l.length ? groupRow('diet-' + d, t, persons(l), l.map(x => el('li', null, el('span', null, whoWhen(x)))), false, s ? [tf('{*} davon mit Allergie', s)] : null) : null; };
     return el('div', { class: 'allergy-list diet-list', role: 'note' }, el('ul', { class: 'al' }, part('vegan', T('🌱 Vegan')), part('veg', T('🥕 Vegetarisch')))); /* i18n-ok: Datenwert */
   }
-  const cellTxt = c => !c.offered && !c.total ? '–' : c.total + (c.veg || c.vegan ? ' (' + [c.veg ? tf('{*} veg.', c.veg) : '', c.vegan ? tf('{*} vegan', c.vegan) : ''].filter(Boolean).join(', ') + ')' : '');
-  /** Ausdruck ohne Namen: Allergiegruppen und Ernährungsformen nur mit Anzahl. „Weitere Angaben“ im Wortlaut, die Zahl allein hülfe der Küche nicht. */
-  function countsHtml(esc) {
-    const a = kitchenData.allergies || [], ds = kitchenData.diets || [], n = d => ds.filter(x => x.diet === d).length;
-    const tab = (head, color, bg, rows) => '<h2 style="font-size:14pt;margin:16px 0 6px;color:' + color + '">' + esc(head) + '</h2><table style="width:auto;min-width:55%"><tbody>' +
-      rows.map(([t, c, more]) => '<tr><td style="background:' + bg + '"><b>' + esc(t) + '</b>' + (more ? '<br><small>' + more.map(esc).join('<br>') + '</small>' : '') + '</td><td style="white-space:nowrap">' + esc(plural(c, 'Person', 'Personen')) + '</td></tr>').join('') + '</tbody></table>';
-    return (a.length ? tab(tf('🌾 Allergien – {*}', plural(persons(a), 'Person', 'Personen')), '#7a3e00', '#fff3e0', groupAllergies(a).map(g => [g.text || AL_NAMES[g.key], g.n, g.key === 'sonst' ? [...new Set(g.items.map(x => x.text))] : null])) +
-        '<p style="margin-top:6px">' + esc(T('Zusammengefasst nach Stichworten. Wer mehrere Allergien hat, zählt in jeder Zeile mit. Genaue Angaben: Ausdruck mit Namen.')) + '</p>' : tH('<p>Keine Allergien angegeben.</p>')) +
-      (ds.length ? tab(T('🌱 Vegan und 🥕 vegetarisch'), '#2e6b1f', '#eaf5e4', [[T('vegan'), n('vegan')], [T('vegetarisch'), n('veg')]].filter(x => x[1])) : ''); /* i18n-ok: Datenwert */
+  /* Küchen-Link (Admins): eigene Seite nur zum Lesen, mit oder ohne Namen, bis zum Ende der Con */
+  let kLinks = null, kReq = null, kErr = '', kNames = false, kLabel = '';
+  const kShown = new Map();
+  const kUrl = key => location.origin + '/c/' + SLUG + '/kueche#k=' + key;
+  const loadLinks = () => { if (kReq) return; kErr = ''; kReq = api('orga/kueche/links').then(r => { kLinks = r; }).catch(e => { kErr = e.message; }).finally(() => { kReq = null; rerender(); }); };
+  function linkRow(link, label) {
+    const f = el('input', { type: 'text', readonly: true, value: link, 'aria-label': label });
+    return el('div', { class: 'linkrow' }, f, btn(T('Kopieren'), 'btn-soft btn-sm', async () => { if (await window.CV.copy(link)) toast(T('Kopiert.')); else { f.select(); toast(T('Kopieren ging nicht – bitte von Hand markieren.'), 5000); } }),
+      el('a', { class: 'btn btn-ghost btn-sm', href: link, target: '_blank', rel: 'noopener', text: T('Ansehen') }));
   }
-  /** Ausdruck der Küche: mit Namen (Listen je Person) oder ohne (nur Gruppe und Anzahl, z. B. für fremdes Küchenpersonal). */
-  function printKitchen(names) {
-    const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
-    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    const stamp = clk(new Date().toLocaleString((window.CV?.locale || 'de-DE'), { timeZone: tz(), day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
-    w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(T('Küche')) + '</title><style>@page{size:A4 landscape;margin:12mm 12mm 14mm;' + pageFootCss(tf('{*} · Küche · Stand {*}', board.con.name, stamp)) + '}tr{break-inside:avoid}body{font:11pt/1.35 system-ui,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' + /* i18n-ok: Druckseite */
-      'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:7px;text-align:left}th{background:#eee}td.na{color:#999;text-align:center}.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}</style></head><body>' +
-      tH('<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">A4 quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div><h1>Küche: Essen je Mahlzeit</h1><p>{*} · Stand {*} · normal + vegetarisch + vegan = gesamt</p>', board.con.name, stamp) +
-      '<table><thead><tr><th>' + esc(T('Tag')) + '</th>' + Object.values(KNAMES).map(n => '<th>' + esc(n) + '</th>').join('') + '</tr></thead><tbody>' +
-      kitchenData.days.map(d => '<tr><th>' + esc(dayLong(d.date)) + '</th>' + d.meals.map(c => cellTxt(c) === '–' ? '<td class="na">–</td>' : '<td><b>' + c.total + '</b>' + (c.total ? '<br><small>' + esc(tf('{*} normal · {*} veg. · {*} vegan', c.normal, c.veg, c.vegan)) + '</small>' : '') + '</td>').join('') + '</tr>').join('') +
-      '</tbody></table>' + (!names ? countsHtml(esc) : ((kitchenData.allergies || []).length ? '<h2 style="font-size:14pt;margin:16px 0 6px;color:#7a3e00">' + esc(T('🌾 Allergien')) + '</h2><table><thead><tr><th>' + esc(T('Name')) + '</th><th>' + esc(T('Allergie')) + '</th><th>' + esc(T('Wann / Essen')) + '</th></tr></thead><tbody>' +
-        kitchenData.allergies.map(x => '<tr><td><b>' + esc(x.name) + '</b></td><td style="background:#fff3e0"><b>' + esc(x.text) + '</b></td><td>' + esc(x.info) + '</td></tr>').join('') + '</tbody></table>' : tH('<p>Keine Allergien angegeben.</p>')) +
-      ((kitchenData.diets || []).length ? '<h2 style="font-size:14pt;margin:16px 0 6px;color:#2e6b1f">' + esc(T('🌱 Vegan und 🥕 vegetarisch')) + '</h2><table><thead><tr><th>' + esc(T('Name')) + '</th><th>' + esc(T('Essen')) + '</th><th>' + esc(T('Wann')) + '</th></tr></thead><tbody>' +
-        kitchenData.diets.map(x => '<tr><td><b>' + esc(x.name) + '</b></td><td style="background:#eaf5e4"><b>' + esc(x.diet === 'vegan' ? T('vegan') : T('vegetarisch')) + '</b></td><td>' + esc(x.info) + '</td></tr>').join('') + '</tbody></table>' : '')) + '</body></html>');
-    w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* Knopf */ } }, 300);
+  function linkCard() {
+    if (!kLinks) { if (kErr) return failed(kErr, loadLinks); loadLinks(); return null; }
+    const over = Date.now() >= kLinks.endMs, label = input({ max: 40, value: kLabel, ph: T('z. B. Küche Jugendhof'), label: T('Bezeichnung') });
+    label.addEventListener('input', () => { kLabel = label.value; });
+    const pick = (v, t, sub) => el('label', { class: 'pick' }, el('input', { type: 'radio', name: 'k-names', checked: kNames === v ? true : null, onchange: () => { kNames = v; } }), el('span', null, el('b', { text: t }), el('small', { text: sub })));
+    const make = btn(T('Küchen-Link erstellen'), 'btn-primary', () => busy(make, async () => {
+      const r = await api('orga/kueche/links', { names: kNames, label: label.value.trim() });
+      kLinks = r; kLabel = ''; kShown.set(r.links[r.links.length - 1].id, kUrl(r.key)); rerender(); toast(T('Link erstellt – jetzt kopieren und weitergeben.'), 5000);
+    }));
+    const row = x => el('div', { class: 'type' }, el('div', { class: 'type-h' },
+      el('span', { class: 'grow' }, el('b', { text: x.label || T('ohne Bezeichnung') }), el('small', { text: (x.names ? T('mit Namen') : T('ohne Namen')) + ' · ' + (x.lastMs ? tf('zuletzt geöffnet: {*}', fmtMs(x.lastMs)) : T('noch nicht geöffnet')) })),
+      x.viewable ? btn(kShown.has(x.id) ? T('Ausblenden') : T('Link anzeigen'), 'btn-soft btn-sm', async e => {
+        if (kShown.has(x.id)) { kShown.delete(x.id); rerender(); return; }
+        await busy(e.currentTarget, async () => { const r = await api('orga/kueche/links/show', { id: x.id }); kShown.set(x.id, kUrl(r.key)); rerender(); });
+      }) : null,
+      btn(T('Sperren'), 'btn-ghost btn-sm danger-link', async e => {
+        if (!confirm(tf('Küchen-Link „{*}“ sperren?\n\nDie Seite zeigt dann nichts mehr an. Andere Küchen-Links gelten weiter.', x.label || T('ohne Bezeichnung')))) return;
+        await busy(e.currentTarget, async () => { kLinks = await api('orga/kueche/links/delete', { id: x.id }); kShown.delete(x.id); rerender(); toast(T('Gesperrt.')); });
+      })), kShown.has(x.id) ? el('div', { style: 'margin:0 14px 12px' }, linkRow(kShown.get(x.id), tf('Küchen-Link {*}', x.label || ''))) : null);
+    return el('div', { class: 'card vw-sec', id: 'kuechen-link' }, el('h3', { text: T('Link für die Küche') }),
+      help(tf('Eine eigene Seite nur zum Ansehen und Drucken: Personen je Mahlzeit, Allergien, Gerichte, Kochplan und Einkaufsliste. Mehr kann der Link nicht. Er gilt bis zum Ende der Con ({*} Uhr), danach zeigt er nichts mehr an.', fmtMs(kLinks.endMs))),
+      kLinks.links.length ? el('div', { class: 'types' }, kLinks.links.map(row)) : null,
+      over ? el('p', { class: 'help', text: T('Die Con ist vorbei – neue Küchen-Links gibt es nicht mehr.') }) : el('div', { class: 'vw-sec' },
+        el('fieldset', { class: 'picks' }, el('legend', { text: T('Was soll die Küche sehen?') }),
+          pick(false, T('Ohne Namen'), T('Nur Anzahlen. Reicht meistens, z. B. für eine fremde Küche. Schreibt jemand einen Namen in die Allergie-Angabe, wird er verdeckt, soweit die App ihn erkennt.')),
+          pick(true, T('Mit Namen'), T('Auch, wer welche Allergie hat. Das sind Gesundheitsdaten – nur an Leute geben, die das zum Kochen wissen müssen.'))),
+        field(T('Bezeichnung'), label, T('Damit du die Links später unterscheiden kannst.'), 'optional'),
+        el('div', { class: 'actions' }, make)));
   }
   function secKitchen() {
     const wait = need(); if (wait) return wait;
@@ -1101,6 +1046,7 @@ export function pinSections(k) {
       el('tbody', null, kd.days.map(d => el('tr', null, el('th', { text: dayTxt(d.date) }),
         ...d.meals.map(c => el('td', { class: !c.offered && !c.total ? 'na' : '' }, el('b', { text: !c.offered && !c.total ? '–' : String(c.total) }),
           c.veg || c.vegan ? el('small', { text: [c.veg ? tf('{*} veg.', c.veg) : '', c.vegan ? tf('{*} vegan', c.vegan) : ''].filter(Boolean).join(' · ') }) : null,
+          mealAllergies(c) ? el('small', null, tf('🌾 {*} mit Allergie', mealAllergies(c).n), el('span', { class: 'k-al', text: ': ' + mealAllergies(c).txt })) : null,
           c.poll ? el('small', { text: tf('davon {*} aus Abfrage', c.poll) }) : null,
           !c.offered && c.total ? el('small', { text: T('nicht im Essensplan') }) : null))))));
     return el('div', { class: 'vw-sec' },
@@ -1110,6 +1056,7 @@ export function pinSections(k) {
         el('div', { class: 'kitchen-wrap' }, table),
         el('div', { class: 'actions' }, btn(T('Mit Namen drucken'), 'btn-primary', () => printKitchen(true)), btn(T('Ohne Namen drucken'), 'btn-soft', () => printKitchen(false)), btn(T('Neu laden'), 'btn-ghost', () => { kitchenData = null; rerender(); }),
           el('a', { class: 'btn btn-ghost', href: '#essensplan' }, T('Essensplan ändern')))),
+      k.isAdmin() ? linkCard() : null,
       el('div', { class: 'card vw-sec' },
         el('h3', { text: T('So wird gezählt') }),
         el('ul', { class: 'tfa-steps' },
@@ -1350,7 +1297,7 @@ export function pinSections(k) {
     }
     label.addEventListener('input', () => { druck.keyLabel = label.value; });
     return el('div', { class: 'vw-sec' },
-      help(T('Beide öffnen eine Druckansicht im Format A4 mit dem Farbschema und Logo der Con. Dort „Drucken“ wählen – oder „Als PDF sichern“ (PC, iPad, Handy). Fehlen die Farben, im Druckdialog „Hintergrundgrafiken“ einschalten.')),
+      help(T('Alle öffnen eine Druckansicht im Format A4 mit dem Farbschema und Logo der Con. Dort „Drucken“ wählen – oder „Als PDF sichern“ (PC, iPad, Handy). Fehlen die Farben, im Druckdialog „Hintergrundgrafiken“ einschalten.')),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: T('Aushang für alle') }),
         help(T('Eine Seite zum Aufhängen: QR-Code zur Pinnwand, so funktioniert’s, PIN-Tipp und Hilfe bei Problemen.')),
@@ -1419,15 +1366,20 @@ export function pinSections(k) {
     const active = el('input', { type: 'checkbox', role: 'switch', checked: p ? p.active : true });
     const from = input({ type: 'datetime-local', value: p ? localOf(p.openFromMs) : '', label: T('Offen ab') });
     const veg = el('input', { type: 'checkbox', checked: !!(p && p.diets.includes('veg')) }), vegan = el('input', { type: 'checkbox', checked: !!(p && p.diets.includes('vegan' /* i18n-ok: Datenwert */)) });
-    const dl = input({ type: 'time', value: p && p.slots[0] ? localOf(p.slots[0].deadlineMs).slice(11) : '21:00', label: T('Schluss am Vortag um') });
+    const dl = input({ type: 'time', value: p && p.slots[0] ? localOf(p.slots[0].deadlineMs).slice(11) : '21:00', label: T('Schluss: Uhrzeit') });
+    const isSame = !!(p && p.slots[0] && localOf(p.slots[0].deadlineMs).slice(0, 10) === p.slots[0].day);
+    const dlDay = el('select', { 'aria-label': T('Schluss: Tag') }, [['prev', T('am Vortag')], ['same', T('am selben Tag')]].map(([v, t]) => el('option', { value: v, selected: (v === 'same') === isSame ? true : null, text: t })));
     const checks = [];
     const days = board.con.days.map(d => d.date).map(d => el('fieldset', { class: 'room-box' }, el('legend', { text: dayLong(d) }),
       el('div', { class: 'checks' }, Object.keys(MEAL).map(m => { const i = el('input', { type: 'checkbox', checked: !!(p && p.slots.some(s => s.day === d && s.meal === m)) }); i.dataset.day = d; i.dataset.meal = m; checks.push(i); return el('label', null, i, MEAL[m]); }))));
     const save = btn(T('Speichern'), 'btn-primary', () => busy(save, async () => {
-      const slots = checks.filter(i => i.checked).map(i => { const prev = new Date(i.dataset.day + 'T12:00:00Z'); prev.setUTCDate(prev.getUTCDate() - 1); return { day: i.dataset.day, meal: i.dataset.meal, deadline: prev.toISOString().slice(0, 10) + ' ' + (dl.value || '21:00') }; });
-      await api('orga/mealpolls', { id: p ? p.id : undefined, title: title.value.trim(), note: note.value.trim(), active: active.checked, openFrom: from.value ? from.value.replace('T', ' ') : '',
+      const slots = checks.filter(i => i.checked).map(i => { const prev = new Date(i.dataset.day + 'T12:00:00Z'); if (dlDay.value === 'prev') prev.setUTCDate(prev.getUTCDate() - 1); return { day: i.dataset.day, meal: i.dataset.meal, deadline: prev.toISOString().slice(0, 10) + ' ' + (dl.value || '21:00') }; });
+      // Mahlzeit weggenommen, für die es schon Antworten gibt: die sind danach weg
+      const lost = p ? p.slots.filter(s => s.counts && s.counts.total && !slots.some(x => x.day === s.day && x.meal === s.meal)) : [];
+      if (lost.length && !confirm(tf('Die Antworten zu diesen Mahlzeiten gehen verloren:\n\n{*}\n\nTrotzdem speichern?', lost.map(s => dayTxt(s.day) + ' · ' + MEAL[s.meal] + ': ' + mealCount(s.counts)).join('\n')))) return;
+      const r = await api('orga/mealpolls', { id: p ? p.id : undefined, title: title.value.trim(), note: note.value.trim(), active: active.checked, openFrom: from.value ? from.value.replace('T', ' ') : '',
         diets: [veg.checked ? 'veg' : '', vegan.checked ? 'vegan' /* i18n-ok: Datenwert */ : ''].filter(Boolean), slots });
-      mpView = null; polls = null; rerender(); toast(T('Gespeichert.'));
+      mpView = null; polls = null; rerender(); toast([T('Gespeichert.'), ...(r.warnings || [])].join(' '), r.warnings && r.warnings.length ? 12000 : undefined);
     }));
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'actions' }, btn(T('‹ Zurück zur Liste'), 'btn-ghost btn-sm', () => { mpView = null; rerender(); })),
@@ -1441,7 +1393,7 @@ export function pinSections(k) {
         el('h3', { text: T('Was wird abgefragt?') }),
         help(T('„Ganzer Tag“ z. B., wenn der Tag bezahlt wird – auch wenn jemand nur abends kommt.')),
         el('div', { class: 'room-grid' }, days),
-        field(T('Schluss für Ein- und Austragen: am Vortag um'), dl)),
+        el('div', { class: 'cols' }, field(T('Schluss für Ein- und Austragen'), dlDay), field(T('Uhrzeit'), dl))),
       el('div', { class: 'actions' }, save));
   }
   function pollReport(v) {

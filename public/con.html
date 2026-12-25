@@ -938,7 +938,7 @@
       /* Nächste Partie in einer Zeile: Name (wird notfalls gekürzt), dann Uhrzeit und Ort */
       .nu-line{display:flex;gap:6px;align-items:stretch}.nu-line .nu{flex:1;min-width:0}.nu-line .nu-more{min-height:0;border-radius:14px}
       .nu{border-radius:14px}.nu-main{padding:0 12px 0 8px;gap:9px;min-height:44px}.nu-ic{width:28px;height:28px;border-radius:9px}.nu-ic .i{width:16px;height:16px}.nu-cal,.nu-go,.nu-k{display:none}
-      .nu-txt{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.nu-t{font-size:15px;flex:0 1 auto;min-width:0;max-width:72%;overflow:hidden;text-overflow:ellipsis}.nu-s{flex:0 9 auto;min-width:42px;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}
+      .nu-txt{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.nu-t{font-size:15px;flex:none;max-width:62%;overflow:hidden;text-overflow:ellipsis}.nu-s{flex:0 1 auto;min-width:42px;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}
       .nu-more{min-height:42px;max-width:72vw}.nu-more.news{max-width:62vw}
       body.over .mobile-dock{grid-template-columns:1fr 1fr}
       .st-controls{padding:2px 16px 10px}
@@ -1218,7 +1218,7 @@
     <div class="people-manage" id="people-list"></div>
     <form id="peopleform" novalidate style="display:grid;gap:12px;margin-top:8px">
       <div class="err" id="people-error" translate="no" role="alert"></div>
-      <div class="f"><label for="people-name">Mitspieler hinzufügen</label><input type="text" id="people-name" maxlength="50" required autocomplete="off" placeholder="Name tippen und aus der Liste wählen" list="people-options"><datalist id="people-options"></datalist><p class="help" id="people-hint" translate="no" hidden></p></div>
+      <p class="help" id="people-full" role="status" hidden></p><div class="f"><label for="people-name">Mitspieler hinzufügen</label><input type="text" id="people-name" maxlength="50" required autocomplete="off" placeholder="Name tippen und aus der Liste wählen" list="people-options"><datalist id="people-options"></datalist><p class="help" id="people-hint" translate="no" hidden></p></div>
       <div class="f" id="people-last-f" hidden><label for="people-last">Nachname <span class="opt">(nur für neue Personen ohne Handy)</span></label><input type="text" id="people-last" maxlength="30" autocomplete="off" placeholder="Steht die Person nicht in der Liste: oben Vorname, hier Nachname"></div>
       <div class="f"><label for="people-comment">Kommentar <span class="opt">(optional)</span></label><textarea id="people-comment" maxlength="200" rows="2" placeholder="Optionaler Hinweis"></textarea></div>
       <button type="submit" class="btn btn-primary" id="people-save"><svg class="i"><use href="#i-plus"/></svg>Mitspieler hinzufügen</button>
@@ -1248,6 +1248,9 @@
       <button type="button" class="btn btn-soft" id="acct-forgot">Anmelde-Link per Mail schicken</button>
       <p class="help" id="acct-app" style="margin:0" hidden>In der App auf dem Startbildschirm: Link in der Mail gedrückt halten, kopieren und oben statt des Benutzernamens einfügen.</p>
     </section>
+    <section class="dlg-sec" id="acct-via" hidden><h3>Auf diesem Gerät angemeldet</h3>
+      <p class="help" style="margin:0">Du bist über „Meine Anmeldung“ angemeldet und bleibst es auf diesem Gerät. Für ein weiteres Gerät öffne dort den Link aus deiner Zugangs-Mail.</p>
+      <button type="button" class="btn btn-ghost btn-sm" id="acct-via-out" style="justify-self:start">Auf diesem Gerät abmelden</button></section>
     <section class="dlg-sec" id="acct-sec" hidden><h3>Dein Konto</h3><div id="acct-body" style="display:grid;gap:8px"></div></section>
     <section class="dlg-sec" id="pin-recover">
       <h3>Ohne Konto: Name + PIN</h3>

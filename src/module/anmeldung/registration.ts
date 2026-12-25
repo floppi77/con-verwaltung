@@ -349,7 +349,7 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
   const r = range(con), days = r.days.map(d => d.date);
   return json({ demo: isDemo(env),
     stamp: await regStamp(env, con.id), // Stand der Einstellungen: beim Speichern mitschicken (veraltete Seiten abweisen)
-    con: { name: con.name, slug: con.slug, logoUrl: settingsOf(con).logoUrl, begin: con.first_day + ' ' + (con.start_time || '00:00') },
+    con: { name: con.name, slug: con.slug, logoUrl: settingsOf(con).logoUrl, begin: con.first_day + ' ' + (con.start_time || '00:00'), status: con.status },
     // Hinweise nach den wirksamen Einstellungen: Modul „Übernachtung & Zimmer“ aus → keine Zimmerwarnung, „Preise & Zahlung“ aus → keine Preiswarnung
     settings, lodgingTypes: types, warnings: regWarnings(await loadRegSettings(env, con), types),
     days, nights: days.slice(0, -1), timeZone: con.time_zone,
@@ -403,7 +403,13 @@ export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
   // fürs Protokoll – Auswahlwerte so, wie sie in der Verwaltung heißen
   const readable = (x: RegSettings) => ({ ...x, tariffs: (x.tariffs || []).map(t => t.label + ' (' + tariffEffect(t) + ')').join(', ') || 'keine', admission: x.admission !== 'auto', access: ACCESS_TXT[x.access] || x.access }) as unknown as Record<string, unknown>;
   noteChanges(env, readable(old), readable(s), REG_LABELS);
-  return getRegAdmin(req, env, con);
+  const res = await getRegAdmin(req, env, con), warnings: string[] = [], lang = await langOf(req, env);
+  // Angebot abgeschaltet, das schon jemand gebucht hat: Diese Anmeldungen bleiben, wie sie sind
+  const booked = async (where: string) => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE g.con_id = ? AND g.status IN ('pending', 'confirmed', 'waitlist') AND ${where}`).bind(con.id).first<{ n: number }>())?.n || 0;
+  const off = async (was: boolean, is: boolean, where: string, one: string, many: string) => { if (!was || is) return; const n = await booked(where); if (n) warnings.push(tf(n === 1 ? one : many, lang, ...(n === 1 ? [] : [n]))); };
+  await off(old.overnight, s.overnight, "p.stay = 'night'", 'Übernachtung ist jetzt aus. Eine Person hat aber schon eine gebucht – ihre Anmeldung bleibt, wie sie ist.', 'Übernachtung ist jetzt aus. {*} Personen haben aber schon eine gebucht – ihre Anmeldungen bleiben, wie sie sind.');
+  await off(old.dayGuests, s.dayGuests, "p.stay != 'night'", 'Tagesgäste sind jetzt aus. Eine Person ist aber schon so angemeldet – ihre Anmeldung bleibt, wie sie ist.', 'Tagesgäste sind jetzt aus. {*} Personen sind aber schon so angemeldet – ihre Anmeldungen bleiben, wie sie sind.');
+  return warnings.length ? json({ ...(await res.json() as object), warnings }) : res;
 }
 
 /** Zimmerart anlegen oder ändern; die Anzahl legt Zimmer an oder entfernt freie Zimmer (von hinten). */

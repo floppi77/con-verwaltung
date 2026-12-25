@@ -2,6 +2,7 @@
 import { T, tf } from './verwaltung-i18n.js';
 import { ico } from './symbole.js';
 import { mehr } from './verwaltung-mehr.js';
+import { centsIn } from './betrag.js';
 import { categories as names, guvNote, guvOf, guvPrintData, guvView, guvWord, printButton } from './guv.js';
 
 export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCard, printGuv }) {
@@ -43,20 +44,21 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
     } catch (err) { toast(err.message); }
   }
   function entry() {
-    const input=(key,opts={})=>el('input',{type:'text',required:true,value:draft[key]||'',oninput:e=>{draft[key]=e.target.value;},...opts});
+    const input=(key,opts={})=>el('input',{type:'text',name:key,required:true,value:draft[key]||'',oninput:e=>{e.target.setCustomValidity('');draft[key]=e.target.value;},...opts});
     const paid=input('paidDate',{type:'date',max:data.today,required:false});
     const pick=el('input',{type:'file',accept:'.pdf,.png,.jpg,.jpeg',onchange:e=>{file=e.target.files[0];}});
     const submit=el('button',{type:'submit',class:'btn btn-primary',text:T('Ausgabe speichern')});
     const form=el('form',{style:'display:grid;gap:12px',onsubmit:async ev=>{
       ev.preventDefault(); if(busy||submit.disabled)return;
       const value=String(draft.amount||'').trim();
-      if(!/^\d{1,7}([.,]\d{1,2})?$/.test(value))return toast(T('Bitte einen Betrag mit höchstens zwei Nachkommastellen eingeben.'));
-      const amount=Math.round(Number(value.replace(',','.'))*100);
-      if(!amount)return toast(T('Bitte Kategorie und positiven Betrag prüfen.'));
+      const cents=t=>centsIn(t,{digits:7,lang:window.CV?.lang,symbol:window.CV?.currencySymbol}), wrong=(key,text)=>{const i=form.elements[key];i.setCustomValidity(text);i.reportValidity();};
+      const amount=value?cents(value):null;
+      if(amount===null)return wrong('amount',T('Bitte einen Betrag eingeben, zum Beispiel 12,50 (höchstens 9.999.999,99).'));
+      if(!amount)return wrong('amount',T('Der Betrag muss größer als 0 sein.'));
       const taxText=draft.category==='vat'?'':String(draft.tax||'').trim();
-      if(taxText&&!/^\d{1,7}([.,]\d{1,2})?$/.test(taxText))return toast(T('Bitte einen Betrag mit höchstens zwei Nachkommastellen eingeben.'));
-      const tax=Math.round(Number(taxText.replace(',','.')||0)*100);
-      if(tax>=amount)return toast(T('Die enthaltene Umsatzsteuer muss kleiner als der Gesamtbetrag sein.'));
+      const tax=cents(taxText);
+      if(tax===null)return wrong('tax',T('Bitte einen Betrag eingeben, zum Beispiel 12,50 (höchstens 9.999.999,99).'));
+      if(tax>=amount)return wrong('tax',T('Die enthaltene Umsatzsteuer muss kleiner als der Gesamtbetrag sein.'));
       if(file?.size>1048576||file?.size===0)return toast(T('Beleg: PDF, JPEG oder PNG bis 1 MiB.'));
       submit.disabled=true;
       try {
@@ -69,8 +71,8 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
       } catch (e) {toast(e.message);} finally {submit.disabled=false;}
     }},el('div',{style:grid},
       field(T('Kategorie'),el('select',{onchange:e=>{const was=draft.category;draft.category=e.target.value;if((was==='vat')!==(draft.category==='vat'))render();}},Object.entries(categories).map(([v,text])=>el('option',{value:v,selected:draft.category===v,text})))),
-      field(tf('Gesamtbetrag ({*})',data.currency),input('amount',{inputmode:'decimal',maxlength:10})),
-      draft.category==='vat'?null:field(T('davon Umsatzsteuer (nur bei Vorsteuerabzug)'),input('tax',{inputmode:'decimal',maxlength:10,required:false})),
+      field(tf('Gesamtbetrag ({*})',data.currency),input('amount',{inputmode:'decimal',maxlength:14})),
+      draft.category==='vat'?null:field(T('davon Umsatzsteuer (nur bei Vorsteuerabzug)'),input('tax',{inputmode:'decimal',maxlength:14,required:false})),
       field(T('Zahlungsempfänger'),input('payee',{maxlength:120})),field(T('Belegnummer oder eigene Referenz'),input('number',{maxlength:80})),
       field(T('Belegdatum'),input('date',{type:'date',max:data.today})),field(T('Bezahlt am (leer = offen)'),paid)),
       field(T('Notiz (optional)'),input('note',{maxlength:500,required:false})),

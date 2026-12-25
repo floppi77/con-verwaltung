@@ -72,7 +72,7 @@ export async function overview(req: Request, env: Env, con: ConRow) {
   if (mods.pinnwand && during) {
     const t = await one<{ tables: number; seats: number | null; players: number | null }>(`SELECT COUNT(*) AS tables, SUM(max_players) AS seats,
       SUM((SELECT COUNT(*) FROM seats s WHERE s.table_id = t.id AND s.kind = 'player')) AS players
-      FROM game_tables t WHERE t.con_id = ? AND t.day = ? AND t.status != 'deleted' AND t.multi_day = 0`, today);
+      FROM game_tables t WHERE t.con_id = ? AND t.day = ? AND t.status != 'deleted'`, today);
     out.tables = { today: t?.tables || 0, seats: t?.seats || 0, players: t?.players || 0 };
   }
 

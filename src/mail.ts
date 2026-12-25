@@ -76,7 +76,7 @@ export async function sendMail(env: Env, to: string, subject: string, body: stri
   catch (e) {
     console.error('mail', c.kind, e instanceof Error ? e.message : e);
     // Störung beim Versand selbst (Zugangsdaten, Dienst nicht erreichbar) – eine abgelehnte Adresse ist keine, die steht schon bei der Anmeldung
-    const why = e instanceof Error ? e.message : String(e), down = !(e instanceof MailError) || e.down;
+    const why = e instanceof MailError ? e.message : 'Die Verbindung zum Mailserver ist abgebrochen (' + (e instanceof Error ? e.message : String(e)) + ').', down = !(e instanceof MailError) || e.down;
     if (down || !/\b55\d\b|recipient|mailbox|address|Empfänger|Adresse/i.test(why)) await report(env, 'aufgabe', MAIL_PLACE, e);
     if (attachments?.length && e instanceof MailError && e.message === RELAY_OLD_MSG) throw new ApiError(409, RELAY_OLD_MSG); // der Admin soll das Skript erneuern
     if (down) await giveMailBack(env);
@@ -118,11 +118,17 @@ export async function setEmail(req: Request, env: Env, con: ConRow) {
   return json({ ok: true, hasEmail: !!v, mailReady: !!(await mailCfg(env)) });
 }
 
+/** Kein Mailversand eingerichtet: gleich sagen, statt eine Mail zu versprechen. Hängt nicht von der Eingabe ab, verrät also nichts. */
+export async function needMail(env: Env) {
+  if (!isDemo(env) && !(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist hier noch nicht eingerichtet. Bitte wende dich direkt an die Orga.');
+}
+
 /* ---------- PIN vergessen ---------- */
 /** Antwort ist immer gleich – verrät nicht, ob es den Namen oder eine E-Mail gibt. Begrenzung je IP, je Name, insgesamt. */
 export async function requestReset(req: Request, env: Env, con: ConRow, url: URL) {
   const raw = String((await readBody(req)).name ?? '').trim();
   if (!raw) fail(400, 'Bitte deinen Namen eingeben.');
+  await needMail(env);
   const ipKey = 'reset-ip:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   await attempt(env, ipKey, 5, 3600e3, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');

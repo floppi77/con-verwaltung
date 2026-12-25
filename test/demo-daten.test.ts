@@ -110,7 +110,7 @@ it('Demo: Teilnehmende früherer Cons lassen sich einladen – aus allen oder ei
   try {
     const token = (await fetchApi('demo/login', {})).data.token, o = (await fetchApi('c/demo/orga/einladungen', undefined, token)).data;
     // neueste zuerst; ohne die Person aus der laufenden Demo-Con und ohne die Abmeldung
-    expect(o.sources.map((s: any) => [s.slug, s.consented, s.open, s.earlier])).toEqual([['demo-spieletag', 7, 6, true], ['demo-vorjahr', 11, 8, true], ['demo-vor-zwei-jahren', 6, 6, true], ['_einladungsliste', 2, 2, undefined]]);
+    expect(o.sources.map((s: any) => [s.slug, s.consented, s.open, s.earlier])).toEqual([['demo-spieletag', 6, 6, true], ['demo-vorjahr', 9, 8, true], ['demo-vor-zwei-jahren', 6, 6, true], ['_einladungsliste', 2, 2, undefined]]);
     expect(o.last).toBe('demo-spieletag');
     expect(o.all.open).toBe(17); // 18 Gäste, einer abgemeldet – mehrfach Dabeigewesene zählen einmal
     // Der Demo-Admin darf einladen; nichts geht wirklich raus, alles landet im Postausgang

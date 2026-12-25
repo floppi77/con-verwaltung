@@ -5,11 +5,12 @@ import { type ConRow, orgaOf, requireOrga } from '../../con';
 import { line, multiline } from '../../rules';
 import { plain } from '../../richtext';
 import { randomToken, sha256Hex } from '../../crypto';
-import { EMAIL, mailBudget, mailDown, mailCfg, mailLeft, mailPerDay, mailReserve, sendMail } from '../../mail';
+import { EMAIL, mailBudget, mailDown, mailCfg, mailLeft, mailPerDay, mailReserve, needMail, sendMail } from '../../mail';
 import { type RegSettings, loadRegSettings } from '../anmeldung/registration';
 import { inviteOnly, publicFromMs, stateOf } from '../anmeldung/signup';
 import { whenText } from '../../tz';
 import { logSystem } from '../protokoll/protokoll';
+import { notRevoked } from '../../einwilligung';
 import { modulesOf } from '../../modulkatalog';
 import { attempt, checkLock, clientIp } from '../../lock';
 import { checkTexts, conVals, fillSubject, fillText, personValues, withTexts } from '../../textvars';
@@ -38,24 +39,27 @@ async function requireAdmin(req: Request, env: Env, con: ConRow) {
 export const CONTACTS = '_einladungsliste';
 /** Quelle „alle früheren Cons“: alle anderen Cons und die Einladungsliste zusammen, jede Adresse einmal. */
 export const ALL = '_alle';
-const OK_REG = "r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged')";
+const OK_REG = `r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged') AND ${notRevoked('r.email', 'r.created_ms')}`; // i18n-ok: SQL
+const OK_CONTACT = notRevoked('k.email', 'k.consent_ms');
 /** Anmeldungen aus Cons, die vor dieser Con (?1) begonnen haben. */
 const EARLIER = 'r.con_id IN (SELECT id FROM cons WHERE id != ?1 AND first_day < (SELECT first_day FROM cons WHERE id = ?1))';
+/** Schon bei dieser Con (?1) angemeldet. */
+const HERE = (mail: string) => `${mail} IN (SELECT email FROM registrations WHERE con_id = ?1 AND status NOT IN ('cancelled', 'purged'))`; // i18n-ok: SQL
 /** Wer aus einer anderen Con bzw. der Einladungsliste eingeladen werden darf (noch nicht eingeladen, nicht angemeldet, nicht abgemeldet). */
 async function candidates(env: Env, con: ConRow, fromId: string): Promise<{ email: string }[]> {
   if (fromId === ALL) return (await env.DB.prepare(`
-    SELECT email FROM (SELECT r.email FROM registrations r WHERE ${EARLIER} AND ${OK_REG} UNION SELECT k.email FROM invite_contacts k)
+    SELECT email FROM (SELECT r.email FROM registrations r WHERE ${EARLIER} AND ${OK_REG} UNION SELECT k.email FROM invite_contacts k WHERE ${OK_CONTACT})
     WHERE email NOT IN (SELECT email FROM invite_optout)
       AND email NOT IN (SELECT email FROM invites WHERE con_id = ?1)
       AND email NOT IN (SELECT email FROM registrations WHERE con_id = ?1 AND status NOT IN ('cancelled', 'purged'))`).bind(con.id).all<{ email: string }>()).results;
   if (fromId === CONTACTS) return (await env.DB.prepare(`
     SELECT k.email FROM invite_contacts k
-    WHERE k.email NOT IN (SELECT email FROM invite_optout)
+    WHERE ${OK_CONTACT} AND k.email NOT IN (SELECT email FROM invite_optout)
       AND k.email NOT IN (SELECT email FROM invites WHERE con_id = ?1)
       AND k.email NOT IN (SELECT email FROM registrations WHERE con_id = ?1 AND status NOT IN ('cancelled', 'purged'))`).bind(con.id).all<{ email: string }>()).results;
   return (await env.DB.prepare(`
     SELECT r.email, r.id AS reg_id, MIN(r.created_ms) AS first_ms FROM registrations r
-    WHERE r.con_id = ?1 AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged')
+    WHERE r.con_id = ?1 AND ${OK_REG}
       AND r.email NOT IN (SELECT email FROM invite_optout)
       AND r.email NOT IN (SELECT email FROM invites WHERE con_id = ?2)
       AND r.email NOT IN (SELECT email FROM registrations WHERE con_id = ?2 AND status NOT IN ('cancelled', 'purged'))
@@ -70,18 +74,19 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
   const sources = [];
   for (const c of cons) {
     const n = (await candidates(env, con, c.id)).length;
-    const all = await env.DB.prepare(`SELECT COUNT(DISTINCT email) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')`).bind(c.id).first<{ n: number }>();
-    if (all?.n) sources.push({ slug: c.slug, name: c.name, firstDay: c.first_day, lastDay: c.last_day, consented: all.n, open: n, earlier: c.first_day < con.first_day });
+    const all = await env.DB.prepare(`SELECT COUNT(DISTINCT r.email) AS n, COUNT(DISTINCT CASE WHEN ${HERE('r.email')} THEN r.email END) AS here FROM registrations r WHERE r.con_id = ?2 AND ${OK_REG}`).bind(con.id, c.id).first<{ n: number; here: number }>();
+    if (all?.n) sources.push({ slug: c.slug, name: c.name, firstDay: c.first_day, lastDay: c.last_day, consented: all.n, open: n, registered: all.here, earlier: c.first_day < con.first_day });
   }
   // Einwilligungen aus gelöschten Cons
   if (o.admin) {
-    const k = await env.DB.prepare('SELECT COUNT(*) AS n FROM invite_contacts WHERE email NOT IN (SELECT email FROM invite_optout)').first<{ n: number }>();
-    if (k?.n) sources.push({ slug: CONTACTS, name: 'Einladungsliste (aus gelöschten Cons)', firstDay: '', lastDay: '', consented: k.n, open: (await candidates(env, con, CONTACTS)).length });
+    const k = await env.DB.prepare(`SELECT COUNT(*) AS n, COUNT(CASE WHEN ${HERE('k.email')} THEN 1 END) AS here FROM invite_contacts k WHERE ${OK_CONTACT} AND k.email NOT IN (SELECT email FROM invite_optout)`).bind(con.id).first<{ n: number; here: number }>();
+    if (k?.n) sources.push({ slug: CONTACTS, name: 'Einladungsliste (aus gelöschten Cons)', firstDay: '', lastDay: '', consented: k.n, registered: k.here, open: (await candidates(env, con, CONTACTS)).length });
   }
   // „alle früheren Cons“ und „die letzte Con“ (die zuletzt vor dieser Con begonnen hat)
-  const all = !o.admin || !sources.length ? null : {
-    consented: (await env.DB.prepare(`SELECT COUNT(*) AS n FROM (SELECT r.email FROM registrations r WHERE ${EARLIER} AND ${OK_REG} UNION SELECT email FROM invite_contacts)
-      WHERE email NOT IN (SELECT email FROM invite_optout)`).bind(con.id).first<{ n: number }>())?.n || 0,
+  const sum = !o.admin || !sources.length ? null : await env.DB.prepare(`SELECT COUNT(*) AS n, COUNT(CASE WHEN ${HERE('x.email')} THEN 1 END) AS here
+      FROM (SELECT r.email FROM registrations r WHERE ${EARLIER} AND ${OK_REG} UNION SELECT k.email FROM invite_contacts k WHERE ${OK_CONTACT}) x
+      WHERE x.email NOT IN (SELECT email FROM invite_optout)`).bind(con.id).first<{ n: number; here: number }>();
+  const all = !sum ? null : { consented: sum.n, registered: sum.here,
     open: (await candidates(env, con, ALL)).length,
   };
   const earlier = sources.filter(x => x.slug !== CONTACTS && x.firstDay < con.first_day);
@@ -387,6 +392,7 @@ export async function invitePrefill(req: Request, env: Env, con: ConRow) {
 export async function inviteResend(req: Request, env: Env, con: ConRow) {
   const email = String((await readBody(req)).email ?? '').trim().toLowerCase();
   if (!EMAIL.test(email)) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
+  await needMail(env);
   const ipKey = 'inv-link:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   await attempt(env, ipKey, 5, 3600e3, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');

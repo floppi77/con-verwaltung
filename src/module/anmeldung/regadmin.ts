@@ -1,4 +1,6 @@
 import { trashStmt } from '../../papierkorb';
+// @ts-ignore – reines JavaScript-Modul der Oberfläche; „keine“ zählt überall gleich nicht als Allergie
+import { noAllergy } from '../../../public/allergiegruppen.js';
 import { currency } from '../../currency';
 import { fireAuto } from '../rechnung/billing';
 import { plain } from '../../richtext';
@@ -14,6 +16,7 @@ import { type ConRow, bump, range, requireDecider, requireOrga, settingsOf, DECI
 import { multiline, nameKey } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
 import { mailBudget, mailCfg, sendWithImage } from '../../mail';
+import { mealPlanOf } from '../essen/plan';
 import { PAY_IMAGE_NOTE, payImage } from '../../girocode';
 import { datePlus, whenText } from '../../tz';
 import { cents, euro, loadRegSettings, mealRule, tariffEffect } from './registration';
@@ -24,6 +27,7 @@ import { type Lang, defaultLang, keep, langOf, t, tf } from '../../i18n/i18n';
 import { note } from '../protokoll/protokoll';
 import { paidSoFar, receivedMs } from './kontoabgleich';
 import { type EventRow, paymentParts } from '../../geldfluss';
+import { rememberSplit, taxSplitOf } from '../../euer';
 
 /**
  * Phase 9c: Anmeldungen verwalten (nur Orga) – Liste mit Summen, Status (Nachrücken wählt die Orga, Ghosten),
@@ -191,9 +195,18 @@ export async function personHelper(req: Request, env: Env, con: ConRow, id: stri
   return json({ ok: true, amountText: euroL(r.after, lang), fixed: r.fixed, warnings: r.warnings });
 }
 
+/** Eingegangen und wieder zurückgezahlt: ein abgeschlossener Vorgang in den Zahlungsunterlagen (tax: Aufteilung auf Steuersätze, sofern nötig). */
+async function returnedStmts(env: Env, con: ConRow, reg: Reg, amount: number, paidMs: number, refundMs: number, now: number, tax: string | null) {
+  const id = crypto.randomUUID();
+  return [env.DB.prepare(`INSERT INTO payment_records (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms, currency)
+      VALUES (?, ?, ?, ?, COALESCE((SELECT TRIM(first_name || ' ' || last_name) FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1), ''), ?, ?, ?, ?, ?, ?)`)
+      .bind(id, con.id, con.name, refOf((await loadRegSettings(env, con)).refPrefix, reg.ref_no), reg.id, amount, paidMs, refundMs, amount, now, currency()),
+    ...(tax ? [env.DB.prepare('INSERT INTO payment_tax (id, con_id, groups) VALUES (?, ?, ?)').bind(id, con.id, tax)] : [])];
+}
+
 /** Orga ändert eine Anmeldung: Status, bezahlt, Betrag, Bemerkung. Nachrücken nur hier – nie automatisch. */
 export async function regUpdate(req: Request, env: Env, con: ConRow, id: string) {
-  const who = await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con), lang = await langOf(req, env);
   const b = await readBody(req);
   const { reg, warnings } = await guarded(env, con.id, BUSY, async guard => {
     const reg = await regRow(env, con, id), now = Date.now(), stmts: D1PreparedStatement[] = [], warnings: string[] = [];
@@ -210,12 +223,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
           // Den erstatteten Anteil abschließen. Nur der verbleibende Anteil gehört zur neuen Zusage.
           const paid = reg.paid_amount ?? reg.amount_override ?? reg.amount;
           const returned = reg.refund_amount ?? paid, balance = Math.max(0, paid - returned);
-          if (returned > 0) stmts.push(env.DB.prepare(`INSERT INTO payment_records
-            (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms, currency)
-            VALUES (?, ?, ?, ?, COALESCE((SELECT TRIM(first_name || ' ' || last_name) FROM registrants
-              WHERE registration_id = ? ORDER BY sort LIMIT 1), ''), ?, ?, ?, ?, ?, ?)`)
-            .bind(crypto.randomUUID(), con.id, con.name, refOf((await loadRegSettings(env, con)).refPrefix, reg.ref_no),
-              reg.id, Math.min(returned, paid), reg.paid_ms, reg.refund_ms, returned, now, currency()));
+          if (returned > 0) stmts.push(...await returnedStmts(env, con, reg, Math.min(returned, paid), reg.paid_ms, reg.refund_ms, now, await taxSplitOf(env, con, reg.id)));
           stmts.push(env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ?, refund_ms = NULL, refund_amount = NULL WHERE id = ?')
             .bind(balance ? reg.paid_ms : null, balance || null, reg.id));
         }
@@ -224,7 +232,15 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       const free = st === 'cancelled' ? cancelFreeNow(cancelPolicy(await loadRegSettings(env, con), con), now) : null;
       stmts.push(env.DB.prepare('UPDATE registrations SET status = ?, status_ms = ?, updated_ms = ?, cancel_free = ?, wait_sort = NULL WHERE id = ?').bind(st, now, now, free, reg.id));
       if (st !== 'confirmed') stmts.push(env.DB.prepare('UPDATE registrants SET lodging_id = NULL WHERE registration_id = ?').bind(reg.id)); // Zimmer werden frei
-      if (st === 'cancelled') stmts.push(...revokeAccessStmts(env, reg.id)); // Pinnwand-Zugang dieser Con endet, das Konto bleibt
+      if (st === 'cancelled') {
+        stmts.push(...revokeAccessStmts(env, reg.id)); // Pinnwand-Zugang dieser Con endet, das Konto bleibt
+        const inv = await invoiceOf(env, con, reg.id);
+        if (inv) warnings.push(tf('Es gibt noch die gültige Rechnung {*}. Bitte unter „Rechnungen“ stornieren.', lang, inv));
+      } else if (reg.status === 'cancelled' && (await loadRegSettings(env, con)).roomChoice !== false) {
+        // Zimmerart inzwischen gelöscht: die Person stünde ohne Zimmerart (und ohne Preis) da
+        const { results: lost } = await env.DB.prepare("SELECT first_name || ' ' || last_name AS n FROM registrants WHERE registration_id = ? AND stay = 'night' AND lodging_type_id IS NULL ORDER BY sort").bind(reg.id).all<{ n: string }>();
+        if (lost.length) warnings.push(tf('Die gebuchte Zimmerart gibt es nicht mehr: {*}. Bitte unter „Anmeldung ändern“ eine neue wählen.', lang, lost.map(x => x.n).join(', ')));
+      }
       if (st === 'waitlist') warnings.push(...await waitlistWarnings(env, con, [reg.id], await langOf(req, env)));
       if (st === 'confirmed') {
         // Hinweis, wenn die Plätze laut Belegung überschritten werden – die Orga darf das bewusst
@@ -249,6 +265,18 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       stmts.push(b.paid ? env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = COALESCE(?, ' + (b.settle === true ? '' : 'paid_amount, ') + 'amount_override, amount) WHERE id = ?').bind(!reg.paid_ms ? received ?? now : received === null ? reg.paid_ms : amt === null || amt === paidSoFar(reg) ? received : Math.min(reg.paid_ms, received), amt, reg.id)
         : env.DB.prepare('UPDATE registrations SET paid_ms = NULL, paid_amount = NULL WHERE id = ?').bind(reg.id));
       if (!b.paid) stmts.push(env.DB.prepare('DELETE FROM bank_bookings WHERE registration_id = ?').bind(reg.id)); // Zeilen aus dem Kontoauszug sind wieder frei
+    }
+    // Zu viel gezahlt, der Platz bleibt: Der zurücküberwiesene Teil wird als eigener Vorgang abgeschlossen (Eingang und Rückzahlung),
+    // bei der Anmeldung bleibt stehen, was wirklich da ist. Genommen wird von der letzten Zahlung – wie bei jeder Korrektur nach unten (paymentParts).
+    if (b.overRefund !== undefined) {
+      const paid = paidSoFar(reg), over = reg.paid_ms ? paid - (reg.amount_override ?? reg.amount) : 0, back = cents(b.overRefund, 'Zurückgezahlter Betrag');
+      if (reg.status !== 'confirmed' || b.status !== undefined || b.paid !== undefined || over <= 0) fail(409, 'Hier wurde nichts zu viel gezahlt.');
+      if (back <= 0 || back > over) fail(400, 'Zurückgezahlt werden kann höchstens, was zu viel gezahlt wurde: ' + euro(over) + '.');
+      const sent = b.refundedOn !== undefined && b.refundedOn !== '' ? receivedMs(b.refundedOn, con.time_zone, now) : now;
+      const { results } = await env.DB.prepare('SELECT registration_id, paid, paid_ms, recorded_ms, details FROM payment_events WHERE registration_id = ? ORDER BY seq').bind(reg.id).all<EventRow>();
+      const tax = await taxSplitOf(env, con, reg.id), parts = paymentParts(paid, reg.paid_ms!, results);
+      for (let rest = back, i = parts.length - 1; rest > 0; i--) { const take = Math.min(rest, parts[i].amount); rest -= take; stmts.push(...await returnedStmts(env, con, reg, take, parts[i].ms, sent, now, tax)); }
+      stmts.push(env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ?, updated_ms = ? WHERE id = ?').bind(paid > back ? reg.paid_ms : null, paid - back || null, now, reg.id));
     }
     // Rückzahlung nach Stornierung vermerken (überweisen muss die Orga selbst)
     if (b.refunded !== undefined) {
@@ -286,6 +314,7 @@ export async function regDelete(req: Request, env: Env, con: ConRow, id: string)
     const reg = await regRow(env, con, id);
     if (confirm !== String(reg.ref_no)) fail(400, 'Zum Löschen bitte die Nummer der Anmeldung bestätigen.');
     const p = await env.DB.prepare('SELECT first_name, last_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string; last_name: string }>();
+    await rememberSplit(env, con, reg.id);
     const label = refText(await loadRegSettings(env, con), reg.ref_no) + ' · ' + (p ? p.first_name + ' ' + p.last_name : reg.email);
     await env.DB.batch([
       ...guard, await trashStmt(env, con, reg.id, label, who.admin ? 'Admin' : 'Orga'), keepPaymentsStmt(env, con.id, reg.id), ...revokeAccessStmts(env, reg.id), deleteCookStmt(env, con.id, reg.id),
@@ -417,12 +446,12 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
   const root = (x: string): string => { let r = x; while (parent.get(r) !== r) r = parent.get(r)!; parent.set(x, r); return r; };
   const join = (a: string, b: string) => { const ra = root(a), rb = root(b); if (ra !== rb) parent.set(ra, rb); };
   // Verbindungen mit Gewicht: gleiche Anmeldung 3, eigener Wunsch 2, Wunsch eines anderen an mich 1
-  const why = new Map<string, string>(), edges = new Map<string, { id: string; w: number }[]>(people.map(p => [p.id, []]));
+  const why = new Map<string, string>(), wished = new Map<string, string>(), edges = new Map<string, { id: string; w: number }[]>(people.map(p => [p.id, []]));
   const link = (a: string, b: string, wa: number, wb: number) => { join(a, b); edges.get(a)!.push({ id: b, w: wa }); edges.get(b)!.push({ id: a, w: wb }); };
   for (const p of people) for (const q of people) if (p.id < q.id && p.registration_id === q.registration_id) { link(p.id, q.id, 3, 3); why.set(p.id, SAME); why.set(q.id, SAME); }
   for (const p of people) for (const part of wishParts(p.roommate_wish || '')) {
     const hits = find(part).filter(q => q.id !== p.id);
-    if (hits.length === 1) { link(p.id, hits[0].id, 2, 1); why.set(p.id, tt('Wunsch: {*}', full(hits[0]))); if (!why.has(hits[0].id)) why.set(hits[0].id, tt('Wunsch von {*}', full(p))); }
+    if (hits.length === 1) { link(p.id, hits[0].id, 2, 1); why.set(p.id, tt('Wunsch: {*}', full(hits[0]))); wished.set(p.id, hits[0].id); if (!why.has(hits[0].id)) { why.set(hits[0].id, tt('Wunsch von {*}', full(p))); wished.set(hits[0].id, p.id); } }
   }
   // Zimmerwunsch nach jemandem, der noch nicht bestätigt ist (Warteliste, noch offen): sein Bett möglichst freihalten und das sagen
   const unconfirmed = d.pers.filter(p => ['waitlist', 'pending'].includes(status.get(p.registration_id) || '') && p.stay === 'night');
@@ -562,7 +591,10 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
           } else skipped.push(...u);
           continue;
         }
-        const r = cur && free(cur) > 0 && !mixes(cur, [p], 'gender', members) ? cur : rooms.filter(x => ok(x) && free(x) > 0 && !mixes(x, [p], 'gender', members))
+        // Allein untergebracht: die selbst gebuchte Zimmerart, nicht die der Gruppe – außer direkt Verbundene sind schon im angefangenen Zimmer
+        const own = (x: RoomInfo) => s.roomChoice === false || !p.lodging_type_id ? ok(x) : x.type_id === p.lodging_type_id;
+        const linked = (x: RoomInfo) => inRoom.get(x.id)!.some(o => edges.get(p.id)!.some(e => e.id === o.id));
+        const r = cur && free(cur) > 0 && !mixes(cur, [p], 'gender', members) && (own(cur) || linked(cur)) ? cur : rooms.filter(x => own(x) && free(x) > 0 && !mixes(x, [p], 'gender', members))
           .sort((a, b) => mixes(a, [p], 'smoker', members, true) - mixes(b, [p], 'smoker', members, true) || free(b) - free(a) || a.max - b.max)[0];
         cur = r || cur;
         if (r) place(p, r, (why.get(p.id) ? why.get(p.id) + ' – ' + tt('Gruppe passte in kein Zimmer zusammen') : tt('freies Bett')) + (mixes(r, [p], 'smoker', members) ? ' ' + tt('(Rauchen gemischt)') : ''), '');
@@ -589,6 +621,13 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
     const p = byId.get(x.personId)!, mates = people.filter(q => q.id !== p.id && q.registration_id === p.registration_id);
     const here = mates.filter(q => roomNow.get(q.id) === x.lodgingId).map(full), split = here.length < mates.length;
     x.reason = tt('gleiche Anmeldung {*}', regNo.get(p.registration_id)!) + (here.length ? ' ' + tt('mit {*}', here.join(', ')) : '') + (split ? ' – ' + (here.length ? tt('Gruppe passte nicht in ein Zimmer') : tt('Gruppe passte nicht in ein Zimmer, hier ohne die Übrigen der Anmeldung')) : '');
+  }
+  const typeOf = new Map(rooms.map(r => [r.id, r.type_id])), typeTxt = (id: string) => d.types.find(x => x.id === id)?.name || '';
+  for (const x of out) {
+    const p = byId.get(x.personId)!, mate = wished.get(p.id);
+    // Wunschpartner in einem anderen Zimmer: nicht so tun, als wäre der Wunsch erfüllt
+    if (mate && why.get(p.id) !== SAME && roomNow.get(mate) !== x.lodgingId) x.reason = tt('Zimmerwunsch nicht erfüllt: {*} kommt in ein anderes Zimmer', full(byId.get(mate)!));
+    if (s.roomChoice !== false && p.lodging_type_id && typeOf.get(x.lodgingId) !== p.lodging_type_id) x.note = [tt('Achtung, gebucht ist {*}', typeTxt(p.lodging_type_id)), x.note].filter(Boolean).join(' – ');
   }
   for (const x of out) { if (x.note) x.reason += ' – ' + x.note; delete x.note; } // Hinweise (Familienzimmer, Wunschpartner auf der Warteliste) hinter den Grund
   return json({ proposal: out, open });
@@ -718,15 +757,20 @@ export function coveredMeals(p: { stay: string; days: string[] }, offered: (d: s
   }
   return out;
 }
-/** Orga: Zählung für die Küche – aus der Anmeldung (bestätigt, mit Essen) plus aktive Essensabfragen, ohne doppelt zu zählen. */
+/** Orga: Zählung für die Küche. */
 export async function kitchen(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
+  const d = await kitchenData(env, con, await langOf(req, env));
+  return json({ ...d, allergies: d.allergies.map(({ words: _, ...a }) => a) });
+}
+/** Zählung aus der Anmeldung (bestätigt, mit Essen) plus aktive Essensabfragen, ohne doppelt zu zählen. words: Namen der Person, um sie im Freitext zu verdecken. */
+export async function kitchenData(env: Env, con: ConRow, lang: Lang) {
   const [s, d] = await Promise.all([loadRegSettings(env, con), loadAll(env, con)]);
-  const plan = (settingsOf(con) as unknown as { mealPlan?: Record<string, string[]> | null }).mealPlan || null;
-  const offered = (day: string, m: KMeal) => !plan || (plan[day] || []).includes(m);
+  const plan = mealPlanOf(con), offered = (day: string, m: KMeal) => (plan[day] || []).includes(m);
   type Cell = { total: number; normal: number; veg: number; vegan: number; poll: number };
-  const cells = new Map<string, Cell>(), covered = new Set<string>();
-  const add = (day: string, m: string, diet: string, poll: boolean) => {
+  const cells = new Map<string, Cell>(), covered = new Set<string>(), eating = new Map<string, Set<string>>(), eaters = new Set<string>();
+  const add = (day: string, m: string, diet: string, poll: boolean, who: string) => {
+    eaters.add(who); if (!eating.has(day + '|' + m)) eating.set(day + '|' + m, new Set()); eating.get(day + '|' + m)!.add(who);
     const k = day + '|' + m; if (!cells.has(k)) cells.set(k, { total: 0, normal: 0, veg: 0, vegan: 0, poll: 0 });
     const c = cells.get(k)!; c.total++; c[(diet === 'veg' || diet === 'vegan' ? diet : 'normal') as 'normal' | 'veg' | 'vegan']++; if (poll) c.poll++;
   };
@@ -736,7 +780,7 @@ export async function kitchen(req: Request, env: Env, con: ConRow) {
     const rule = mealRule(s, p.stay as 'day' | 'night');
     if (!(rule === 'required' || (rule === 'optional' && p.meals))) continue;
     for (const [day, m] of coveredMeals({ stay: p.stay, days: JSON.parse(p.days || '[]') }, offered)) {
-      add(day, m, p.diet, false);
+      add(day, m, p.diet, false, p.person_id || p.id);
       if (p.person_id) covered.add(p.person_id + '|' + day + '|' + m);
     }
   }
@@ -751,7 +795,7 @@ export async function kitchen(req: Request, env: Env, con: ConRow) {
       const ms = sl.meal === 'ganztag' ? KITCHEN_MEALS.filter(m => offered(sl.day, m)) : [sl.meal as KMeal];
       for (const m of ms) {
         if (own.has(sl.day + '|' + m)) continue;
-        own.add(sl.day + '|' + m); add(sl.day, m, s.meals.offered ? p.diet : 'normal', true);
+        own.add(sl.day + '|' + m); add(sl.day, m, s.meals.offered ? p.diet : 'normal', true, p.person_id || p.id);
         if (p.person_id) covered.add(p.person_id + '|' + sl.day + '|' + m);
       }
     }
@@ -762,46 +806,49 @@ export async function kitchen(req: Request, env: Env, con: ConRow) {
      WHERE m.con_id = ? AND m.active = 1`).bind(con.id).all<{ day: string; meal: string; poll_id: string; person_id: string; diet: string }>();
   for (const c of choices) {
     const ms = c.meal === 'ganztag' ? KITCHEN_MEALS.filter(m => offered(c.day, m)) : [c.meal as KMeal];
-    for (const m of ms) if (!covered.has(c.person_id + '|' + c.day + '|' + m)) add(c.day, m, c.diet, true);
+    for (const m of ms) if (!covered.has(c.person_id + '|' + c.day + '|' + m)) add(c.day, m, c.diet, true, c.person_id);
   }
   const zero = { total: 0, normal: 0, veg: 0, vegan: 0, poll: 0 };
   // Allergien: aus bestätigten Anmeldungen und aus Hinweisen in aktiven Essensabfragen – für die Küche gut sichtbar
-  const lang = await langOf(req, env), loc = lang === 'en' ? 'en-GB' : 'de-DE', longCon = Date.parse(con.last_day) - Date.parse(con.first_day) >= 7 * 864e5,
+  const loc = lang === 'en' ? 'en-GB' : 'de-DE', longCon = Date.parse(con.last_day) - Date.parse(con.first_day) >= 7 * 864e5,
     wd = (x: string) => new Date(x + 'T12:00:00Z').toLocaleDateString(loc, { weekday: 'short', ...(longCon ? { day: 'numeric', month: 'numeric' } as const : {}), timeZone: 'UTC' }); // über eine Woche: Wochentage kommen doppelt vor
   const DI: Record<string, string> = { veg: t('vegetarisch', lang), vegan: t('vegan', lang) };
   /** Tage, an denen jemand laut Essensabfrage mitisst (nur Anzeige; der Ausdruck nimmt info). */
   const pollDays = (person: string, poll?: string) => [...new Set(choices.filter(c => c.person_id === person && (!poll || c.poll_id === poll)).map(c => c.day))].sort().map(wd).join(', ');
-  const allergies: { who: string; when?: string; name: string; text: string; info: string; ref: { kind: 'reg' | 'poll'; id: string; poll?: string } }[] = [];
+  const allergies: { who: string; eats: boolean; words: string[]; when?: string; name: string; text: string; info: string; ref: { kind: 'reg' | 'poll'; id: string; poll?: string } }[] = [];
   for (const p of d.pers) {
-    if (status.get(p.registration_id) !== 'confirmed' || !p.allergies.trim()) continue;
+    if (status.get(p.registration_id) !== 'confirmed' || noAllergy(p.allergies)) continue;
     const days: string[] = JSON.parse(p.days || '[]');
-    allergies.push({ who: p.person_id || p.id, name: p.first_name + ' ' + p.last_name + (p.nickname ? ' (' + p.nickname + ')' : ''), text: p.allergies.trim(),
+    allergies.push({ who: p.person_id || p.id, eats: eaters.has(p.person_id || p.id), words: d.pers.filter(x => x.registration_id === p.registration_id).flatMap(x => [x.first_name, x.last_name, x.nickname || '']).flatMap(x => x.split(/[\s-]+/)), name: p.first_name + ' ' + p.last_name + (p.nickname ? ' (' + p.nickname + ')' : ''), text: p.allergies.trim(),
       info: [p.stay === 'night' ? t('Übernachtung', lang) : t('Tagesgast', lang), days.length ? days.map(wd).join(', ') : '',
         s.meals.offered ? (p.meals || mealRule(s, p.stay as 'day' | 'night') === 'required' ? t('mit Essen', lang) : t('ohne Essen', lang)) : '', DI[p.diet] || ''].filter(Boolean).join(' · '),
       ref: { kind: 'reg', id: p.id } });
   }
   const { results: notes } = await env.DB.prepare(`SELECT p.name, e.note, e.poll_id, e.person_id FROM meal_entries e JOIN meal_polls m ON m.id = e.poll_id JOIN people p ON p.id = e.person_id
      WHERE m.con_id = ? AND m.active = 1 AND trim(e.note) != ''`).bind(con.id).all<{ name: string; note: string; poll_id: string; person_id: string }>();
-  for (const n of notes) allergies.push({ who: n.person_id, when: pollDays(n.person_id, n.poll_id), name: n.name, text: n.note.trim(), info: t('Hinweis aus der Essensabfrage', lang), ref: { kind: 'poll', id: n.person_id, poll: n.poll_id } });
+  for (const n of notes) if (!noAllergy(n.note)) allergies.push({ who: n.person_id, eats: eaters.has(n.person_id), words: n.name.split(/\s+/), when: pollDays(n.person_id, n.poll_id), name: n.name, text: n.note.trim(), info: t('Hinweis aus der Essensabfrage', lang), ref: { kind: 'poll', id: n.person_id, poll: n.poll_id } });
   allergies.sort((a, b) => a.name.localeCompare(b.name, 'de'));
   // Vegetarisch / vegan mit Namen (Anmeldung mit Essen und aktive Essensabfragen), damit die Küche weiß, für wen
-  const diets: { name: string; diet: 'veg' | 'vegan'; info: string; when?: string }[] = [];
+  const diets: { who: string; name: string; diet: 'veg' | 'vegan'; info: string; when?: string }[] = [];
   const dietKey = new Set<string>();
   for (const p of d.pers) {
     if (status.get(p.registration_id) !== 'confirmed' || (p.diet !== 'veg' && p.diet !== 'vegan')) continue;
     if (s.meals.offered && !(p.meals || mealRule(s, p.stay as 'day' | 'night') === 'required')) continue;
     const days: string[] = JSON.parse(p.days || '[]');
-    diets.push({ name: p.first_name + ' ' + p.last_name + (p.nickname ? ' (' + p.nickname + ')' : ''), diet: p.diet, info: (p.stay === 'night' ? t('Übernachtung', lang) : t('Tagesgast', lang)) + (days.length ? ' · ' + days.map(wd).join(', ') : '') });
+    diets.push({ who: p.person_id || p.id, name: p.first_name + ' ' + p.last_name + (p.nickname ? ' (' + p.nickname + ')' : ''), diet: p.diet, info: (p.stay === 'night' ? t('Übernachtung', lang) : t('Tagesgast', lang)) + (days.length ? ' · ' + days.map(wd).join(', ') : '') });
     if (p.person_id) dietKey.add(p.person_id);
   }
   const { results: pollDiets } = await env.DB.prepare(`SELECT DISTINCT p.id, p.name, e.diet FROM meal_entries e JOIN meal_polls m ON m.id = e.poll_id JOIN people p ON p.id = e.person_id
      WHERE m.con_id = ? AND m.active = 1 AND e.diet IN ('veg', 'vegan')`).bind(con.id).all<{ id: string; name: string; diet: 'veg' | 'vegan' }>();
-  for (const x of pollDiets) if (!dietKey.has(x.id)) diets.push({ name: x.name, diet: x.diet, when: pollDays(x.id), info: t('aus der Essensabfrage', lang) });
+  for (const x of pollDiets) if (!dietKey.has(x.id)) diets.push({ who: x.id, name: x.name, diet: x.diet, when: pollDays(x.id), info: t('aus der Essensabfrage', lang) });
   diets.sort((a, b) => a.diet.localeCompare(b.diet) || a.name.localeCompare(b.name, 'de'));
-  return json({
-    planSet: !!plan, regMeals: s.meals.offered, allergies, diets,
-    days: range(con).days.map(x => ({ date: x.date, meals: KITCHEN_MEALS.map(m => ({ meal: m, offered: offered(x.date, m), ...(cells.get(x.date + '|' + m) || zero) })) })),
-  });
+  // special: wer mit Allergie oder vegetarisch/vegan bei genau dieser Mahlzeit mitisst (Kennungen wie in allergies/diets)
+  const marked = new Set([...allergies, ...diets].map(x => x.who));
+  return {
+    planSet: !!(settingsOf(con) as unknown as { mealPlan?: unknown }).mealPlan, regMeals: s.meals.offered, eaters: eaters.size, allergies, diets,
+    days: range(con).days.map(x => ({ date: x.date, meals: KITCHEN_MEALS.map(m => ({ meal: m, offered: offered(x.date, m), ...(cells.get(x.date + '|' + m) || zero),
+      special: [...(eating.get(x.date + '|' + m) || [])].filter(w => marked.has(w)) })) })),
+  };
 }
 
 /** Orga: angemeldete Person mit einer Pinnwand-Person verknüpfen (personId) oder lösen (null). */

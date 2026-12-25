@@ -9,7 +9,8 @@ import { findByFull, freeDisplayName, fullNameIn, nameModeOf } from '../../names
 import { logPromoted, waitIds, type TableRow } from '../pinnwand/tables';
 import { cookInput, cookSettings, publicCooking } from '../selbstversorger/cooking';
 import { MEALS, infosOf } from '../pinnwand/extras';
-import { mealTimeMode } from '../pinnwand/programm';
+import { MEAL_LABEL, hasClock, mealTimeMode } from '../pinnwand/programm';
+import { langOf, t, tf } from '../../i18n/i18n';
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 
@@ -49,11 +50,18 @@ export async function saveMeals(req: Request, env: Env, con: ConRow) {
       }
     }
   }
-  const clean: Record<string, Record<string, string>> = {};
+  const clean: Record<string, Record<string, string>> = {}, unread: string[] = [], lang = await langOf(req, env);
   for (const d of Object.keys(essen || {})) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) fail(400, 'Ungültiges Datum bei den Essenszeiten.');
     const row: Record<string, string> = {};
-    for (const m of MEALS) { const v = line(essen![d]?.[m], 60, 'eine Essenszeit', false); if (v) row[m] = v; }
+    for (const m of MEALS) {
+      const v = line(essen![d]?.[m], 60, 'eine Essenszeit', false); if (!v) continue;
+      row[m] = v;
+      if (hasClock(v)) continue;
+      const what = t(MEAL_LABEL[m], lang) + ', ' + d.slice(8) + '.' + d.slice(5, 7) + '.: „' + v + '“';
+      if (/^\D{0,4}\d{1,2}[:.]\d{2}/.test(v) || /^\d+$/.test(v)) fail(400, tf('{*} ist keine Uhrzeit. Bitte so eintragen: 12:30.', lang, what)); // Tippfehler wie 25:00
+      unread.push(what); // Text wie „nach dem Turnier“ ist erlaubt
+    }
     if (Object.keys(row).length) clean[d] = row;
   }
   const prev = settingsOf(con) as unknown as { menu?: Menu };
@@ -64,5 +72,5 @@ export async function saveMeals(req: Request, env: Env, con: ConRow) {
   const timeMode = body.timeMode === 'point' || body.timeMode === 'span' ? body.timeMode : mealTimeMode({ ...(settingsOf(con) as unknown as Record<string, unknown>), essen: clean });
   const s = { ...settingsOf(con), essen: clean, mealPlan: plan, menu, mealTimeMode: timeMode, selfCater: cs.selfCater ?? prevCs.selfCater, mealModes: cs.modes, mealNotes: cs.notes };
   await env.DB.batch([env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(s), con.id), bump(env, con.id)]);
-  return json({ meldungen: (await infosOf(env, con)).meldungen, essen: clean, plan, menu, timeMode, selfCater: s.selfCater, modes: s.mealModes, notes: s.mealNotes, stamp: mealStampOf(s as unknown as Record<string, unknown>) });
+  return json({ warnings: unread.length ? [tf('Ohne Uhrzeit steht die Mahlzeit nicht in „Mein Plan“ und im Kalender: {*}', lang, unread.join(' · '))] : [], meldungen: (await infosOf(env, con)).meldungen, essen: clean, plan, menu, timeMode, selfCater: s.selfCater, modes: s.mealModes, notes: s.mealNotes, stamp: mealStampOf(s as unknown as Record<string, unknown>) });
 }

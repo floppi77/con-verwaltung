@@ -83,7 +83,7 @@ export function contrast(a: string, b: string) {
 function tune([h, s, l]: HSL, against: string, min: number, step: number): string {
   for (let i = 0; i < 100; i++) {
     const hex = hslToHex([h, s, l]);
-    if (contrast(hex, against) >= min || l <= 0 || l >= 100) return hex;
+    if (contrast(hex, against) >= min || (step < 0 ? l <= 0 : l >= 100)) return hex; // Weiß darf dunkler werden, Schwarz heller
     l += step;
   }
   return hslToHex([h, s, l]);

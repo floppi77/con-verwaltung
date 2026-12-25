@@ -17,6 +17,8 @@ export const pluralT = (n, one, many) => {
 export const midT = x => (window.CV?.lang === 'en' ? x.charAt(0).toLowerCase() + x.slice(1) : x);
 /** Uhrzeiten im Text in 12-Stunden-Schreibweise, wenn so eingestellt (nur Anzeige). */
 export const clk = s => (window.CV && window.CV.clock ? window.CV.clock(s) : s);
+/** Für Suchfelder: „Mueller“ findet „Müller“, „Sean“ findet „Seán“, „Strasse“ findet „Straße“. */
+export const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/([aou])e/g, '$1');
 const escHtml = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** Fertiges HTML als Wert für tH() – wird dort nicht noch einmal maskiert. */
 export const raw = html => ({ html: String(html) });
@@ -46,7 +48,7 @@ export function tH(html, ...args) {
 /** Sprache des Druckfensters (<html lang>). */
 export const htmlLang = () => (window.CV && window.CV.lang === 'en' ? 'en' : 'de');
 /** Kopfleiste der einfachen Druckseiten (Knopf wird beim Drucken ausgeblendet). */
-export const printBar = () => tH('<div class="noprint"><button onclick="print()">Drucken / als PDF sichern</button></div>');
+export const printBar = () => tH('<div class="noprint"><script src="/druckseite.js" defer></script><button data-drucken>Drucken / als PDF sichern</button></div>');
 /**
  * Fußzeile der Druckseiten als CSS (@page): links „Con · Titel · Stand …“, rechts „Seite x von y“ – beides in der Sprache der Oberfläche.
  * left: fertiger Text für links (schon übersetzt).

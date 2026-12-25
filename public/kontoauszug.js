@@ -152,7 +152,9 @@ export function matchPayments(entries, keys, regs, { prefix = '', booked = [] } 
       if (r.status !== 'confirmed') return row('manual', 'status', r);
       if (r.open <= 0) return row('done', 'paid', r);
       if (r.paidMs) return row('check', e.cents > r.open ? 'more' : 'partial', r);
-      return e.cents === r.open ? row('exact', '', r) : row('check', e.cents > r.open ? 'more' : 'less', r);
+      if (e.cents !== r.open) return row('check', e.cents > r.open ? 'more' : 'less', r);
+      // Nummer und Betrag stimmen, aber auf dem Auszug steht nur ein fremder Name (Eltern, Partner – oder eine alte Nummer): bitte ansehen
+      return e.name && !r.persons.some(p => named(e.name + ' ' + e.purpose, p)) ? row('check', 'other', r) : row('exact', '', r);
     }
     const text = e.name + ' ' + e.purpose, fits = regs.filter(r => r.persons.some(p => named(text, p))), can = fits.filter(r => r.status === 'confirmed' && !r.helper && r.open === e.cents);
     if (can.length === 1) return row('name', can[0].paidMs ? 'partial' : 'name', can[0]);

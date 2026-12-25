@@ -21,6 +21,8 @@ async function shrink(file) {
   throw new Error(T('Das Bild ist auch verkleinert noch zu groß. Bitte ein einfacheres Bild wählen.'));
 }
 
+let openState = null; // nicht gespeicherte Plätze: beim Schließen der Seite nachfragen
+window.addEventListener('beforeunload', e => { if (openState && openState.dirty) { e.preventDefault(); e.returnValue = ''; } });
 export function planEditor(k, room) {
   const { el, api, upload, toast, help, btn, busy, board, reload, state, SLUG } = k;
   const r = (board().rooms || []).find(x => x.name === room);
@@ -42,7 +44,8 @@ export function planEditor(k, room) {
     help(T('Kein Bild zur Hand? „Skizze zeichnen“ schlägt eine Skizze aus den Tischen des Raums vor – mit Stühlen, Türen und Fenstern zum Anpassen.')),
     el('div', { class: 'actions' }, sketchBtn, pick, file));
 
-  const pos = state.pos, label = n => /^\d/.test(n) ? tf('Tisch {*}', n) : n;
+  openState = state;
+  const left = help(''), pos = state.pos, label = n => /^\d/.test(n) ? tf('Tisch {*}', n) : n;
   const wrap = el('div', { class: 'rp-plan', style: 'aspect-ratio:' + r.planW + '/' + r.planH });
   wrap.append(el('img', { src: '/api/c/' + SLUG + '/raumplan/' + r.id + '?v=' + r.planRev, alt: tf('Raumplan {*}', r.name), draggable: 'false' }));
   const save = btn(T('Plätze speichern'), 'btn-primary btn-sm', () => busy(save, async () => {
@@ -87,6 +90,8 @@ export function planEditor(k, room) {
       return el('button', { class: 'rl-pill', type: 'button', 'aria-pressed': String(state.sel === s.id),
         onclick: () => { state.sel = state.sel === s.id ? '' : s.id; draw(); } }, (on ? '📍 ' : '') + label(s.name));
     }));
+    const n = spots.filter(x => !pos.get(x.id)).length;
+    left.hidden = !n || !spots.length; left.textContent = n === 1 ? T('1 Tisch steht noch nicht auf dem Plan – er erscheint auf der Pinnwand unter dem Plan.') : tf('{*} Tische stehen noch nicht auf dem Plan – sie erscheinen auf der Pinnwand unter dem Plan.', n);
     const s = spots.find(x => x.id === state.sel);
     hint.textContent = s ? tf('Jetzt auf den Plan tippen, wo „{*}“ steht.', label(s.name)) : spots.length ? T('Tisch antippen, dann auf den Plan tippen. Gesetzte Tische lassen sich verschieben.') : '';
   }
@@ -95,10 +100,9 @@ export function planEditor(k, room) {
     if (!confirm(tf('Raumplan von „{*}“ löschen?\n\nDie Plätze der Tische gehen mit verloren; die Pinnwand zeigt wieder Kacheln.', r.name))) return;
     await api('orga/raumplan/loeschen', { raum: r.id }); state.room = ''; await reload(); toast(T('Raumplan gelöscht.'));
   }));
-  const unplaced = spots.filter(s => !pos.get(s.id)).length;
   return el('div', { class: 'rp' }, el('h4', { class: 'sub-h', text: T('Raumplan') }), intro,
     spots.length ? null : help(T('Diesem Raum ist noch kein Tisch zugeordnet (Tischliste unten, „Raum“ je Tisch).')),
     chips, hint, wrap,
-    unplaced && spots.length ? help(unplaced === 1 ? T('1 Tisch steht noch nicht auf dem Plan – er erscheint auf der Pinnwand unter dem Plan.') : tf('{*} Tische stehen noch nicht auf dem Plan – sie erscheinen auf der Pinnwand unter dem Plan.', unplaced)) : null,
+    left,
     el('div', { class: 'actions' }, save, sketchButton(k, r, spots), pick, del, file));
 }

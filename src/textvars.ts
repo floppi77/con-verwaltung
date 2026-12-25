@@ -52,7 +52,7 @@ export const VARS: VarDef[] = [
   { key: 'Preise', label: 'Preise für Übernachtung (je Zimmerart) und Tagesgäste, mit Verpflegung', kinds: ALL, hint: 'Es sind keine Preise eingetragen (Anmeldung einrichten › Preise).' },
   { key: 'Zahlungsinfo', label: 'Text zur Zahlung aus der Anmeldung', kinds: ['rundmail', 'zusage'], hint: 'Es gibt keinen Text zur Zahlung (Anmeldung einrichten › Texte › Zahlung; nur mit dem Modul „Preise & Zahlung“).' },
   { key: 'Info', label: 'Infotext der Anmeldung (Anfang)', kinds: ['einladung'], hint: 'Es gibt keinen Infotext (Anmeldung einrichten › Texte › Info).' },
-  { key: 'Storno-Frist', label: 'Stornoregel, z. B. „Stornierung bis 15. Oktober 2027, 23:59 Uhr kostenfrei. Danach …“', kinds: ['rundmail', 'einladung', 'zusage', 'seite'], hint: 'Es ist keine Frist eingetragen (Anmeldung einrichten › Anmeldung › „Kostenlos stornieren bis“; nur mit dem Modul „Preise & Zahlung“).' },
+  { key: 'Storno-Frist', label: 'Stornoregel (steht schon in {Zahlung}), z. B. „Stornierung bis 15. Oktober 2027, 23:59 Uhr kostenfrei. Danach …“', kinds: ['rundmail', 'einladung', 'zusage', 'seite'], hint: 'Es ist keine Frist eingetragen (Anmeldung einrichten › Anmeldung › „Kostenlos stornieren bis“; nur mit dem Modul „Preise & Zahlung“).' },
   { key: 'Anmeldelink', label: 'Adresse der Anmeldeseite', kinds: ['rundmail', 'seite'] },
   // Löschfristen aus „Daten nach der Con“ (automatisches Löschen) – stimmen so immer mit dem Fahrplan überein
   { key: 'Löschung sensible Daten', label: 'wann sensible Daten automatisch gelöscht werden, z. B. „3 Tage nach der Con (am 1. Dezember 2027)“', kinds: ['seite'], hint: 'Automatisches Löschen ist für diesen Schritt aus (Admin › Daten nach der Con). Dann die Frist selbst in den Text schreiben.' },
@@ -120,12 +120,14 @@ const dayTxt = (d: string, weekday = false, L: Lang = 'de') => {
 const stampTxt = (s: string, L: Lang = 'de') => { if (!s) return ''; const [d, t] = s.split(' '); return dayTxt(d, false, L) + ', ' + t + (L === 'en' ? '' : ' Uhr'); };
 const clock = (t: string, L: Lang) => t + (L === 'en' ? '' : ' Uhr');
 export const PURGE_VARS: Record<Step, string> = { sensitive: 'Löschung sensible Daten', messages: 'Löschung Nachrichten', regs: 'Löschung Anmeldedaten', board: 'Löschung Pinnwand' };
-/** „3 Tage nach der Con (am 1. Dezember 2027)“ – leer, wenn der Schritt nicht automatisch läuft. */
+/** „3 Tage nach der Con (am 1. Dezember 2027)“ – läuft der Schritt nicht automatisch: „nach der Con von Hand“. */
 export function purgeTexts(con: ConRow, L: Lang = 'de'): Record<string, string> {
   const auto = autoOf(con), out: Record<string, string> = {};
   for (const [k, key] of Object.entries(PURGE_VARS) as [Step, string][]) {
     const n = auto[k];
-    if (!n || !con.last_day) { out[key] = ''; continue; }
+    if (!con.last_day) { out[key] = ''; continue; }
+    // ohne Automatik löscht die Orga selbst: Das steht dann so im Text, statt dass der Satz eine Lücke hat
+    if (!n) { out[key] = tf(k === 'board' ? 'nach der Con von Hand' : 'nach der Con von Hand, sobald wir sie nicht mehr brauchen', L); continue; }
     const d = new Date(Date.parse(con.last_day + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
     out[key] = tf(n === 1 ? '1 Tag nach der Con (am {*})' : '{*} Tage nach der Con (am {*})', L, ...(n === 1 ? [dayTxt(d, false, L)] : [n, dayTxt(d, false, L)]));
   }
@@ -189,12 +191,22 @@ export async function withTexts(env: Env, con: ConRow, s: RegSettings, origin: s
   const L = await defaultLang(env), v = await conVals(env, con, s, origin, L);
   return { ...s, infoText: fillText(s.infoText || '', v), privacyText: fillText(s.privacyText || '', v), ownPaymentText: fillText(s.paymentText || '', number === undefined ? v : { ...v, Verwendungszweck: payRef(s, number, name) }), paymentText: number === undefined ? withAccount(fillText(s.paymentText || '', v), s, L) : paymentInfo(s, v, number, name, L) };
 }
+/** Tippfehler in einem Platzhalter: der ähnlichste, der hier geht (höchstens zwei Buchstaben daneben), sonst nur der Hinweis auf die Liste. */
+function meant(k: string, ok: VarDef[]): string {
+  const a = norm(k), dist = (x: string, y: string) => {
+    let row = Array.from({ length: y.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= x.length; i++) { const next = [i]; for (let j = 1; j <= y.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)); row = next; }
+    return row[y.length];
+  };
+  const best = ok.map(v => ({ v, d: Math.min(dist(a, norm(v.key)), a.length > 2 && (norm(v.key).startsWith(a) || norm(v.key).split('-').includes(a)) ? 2 : 99) })).sort((x, y) => x.d - y.d)[0];
+  return best && best.d <= 2 ? 'Meinst du {' + best.v.key + '}?' : 'Alle möglichen stehen beim Textfeld unter „Platzhalter“.';
+}
 /** Platzhalter in den Texten der Anmeldung prüfen (beim Speichern): unbekannte → Fehler. */
 export function checkPageTexts(texts: { label: string; text: string }[]) {
   for (const t of texts) for (const k of tokens(t.text)) {
     const v = BY.get(norm(k));
     const allowed = (x: VarDef) => x.kinds.includes('seite') && (!x.person || t.label === 'Zahlungsinfo');
-    if (!v || !allowed(v)) fail(400, t.label + ': unbekannter Platzhalter {' + k + '}. Möglich sind: ' + VARS.filter(allowed).map(x => '{' + x.key + '}').join(', ') + '.');
+    if (!v || !allowed(v)) fail(400, t.label + ': unbekannter Platzhalter {' + k + '}. ' + meant(k, VARS.filter(allowed)));
   }
 }
 export type PersonVals = { Vorname?: string; Nachname?: string; Nummer?: string; Zweck?: string; Betrag?: string; Zahlung?: string };
@@ -242,7 +254,7 @@ export function checkTexts(kind: Kind, texts: string[], con: Record<string, stri
     if (!v || !v.kinds.includes(kind)) { if (!unknown.includes(k)) unknown.push(k); } else used.set(v.key, v);
   }
   if (unknown.length) fail(400, 'Nicht verschickt: ' + (unknown.length === 1 ? 'Unbekannter Platzhalter ' : 'Unbekannte Platzhalter ') + unknown.map(k => '{' + k + '}').join(', ') +
-    '. Möglich sind: ' + allowed.map(v => '{' + v.key + '}').join(', ') + '.');
+    '. ' + meant(unknown[0], allowed));
   const problems: string[] = [];
   for (const v of used.values()) {
     if (v.person) {
@@ -342,7 +354,7 @@ export async function templateSave(req: Request, env: Env, con: ConRow) {
   const subject = line(b.subject, 120, 'einen Betreff', false), body = multiline(b.body, 8000);
   if (!body.trim()) fail(400, 'Der Textbaustein ist leer.');
   const unknown = [...subject.matchAll(TOKEN), ...body.matchAll(TOKEN)].map(m => m[1]).filter(k => { const v = BY.get(norm(k)); return !v || !v.kinds.includes(kind); });
-  if (unknown.length) fail(400, 'Unbekannter Platzhalter {' + unknown[0] + '}. Möglich sind: ' + VARS.filter(v => v.kinds.includes(kind)).map(v => '{' + v.key + '}').join(', ') + '.');
+  if (unknown.length) fail(400, 'Unbekannter Platzhalter {' + unknown[0] + '}. ' + meant(unknown[0], VARS.filter(v => v.kinds.includes(kind))));
   const now = Date.now();
   const old = await env.DB.prepare('SELECT id FROM text_templates WHERE kind = ? AND name = ? COLLATE NOCASE').bind(kind, name).first<{ id: string }>();
   // Bausteine gelten für alle Cons dieser Instanz (z. B. die Zahlungsmail): vorhandene ändert nur ein Admin

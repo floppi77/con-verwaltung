@@ -55,7 +55,8 @@
 
   /* ---------- Backend: Brücke zur Schnittstelle ---------- */
   const live = true;
-  const backend = window.createConBackend(SLUG, { device: () => token, onClosed: gate => showGate(gate) });
+  let gateRetry = false; // Zugang kam, während die erste Anfrage noch ohne ihn unterwegs war: einmal nachsehen
+  const backend = window.createConBackend(SLUG, { device: () => token, onClosed: gate => { showGate(gate); if (!gateRetry && backend.myPeople().length) { gateRetry = true; setTimeout(() => refresh(), 0); } } });
 
   /* ---------- Module der Pinnwand: feste Schnittstelle ----------
    * Jedes Modul ist eine eigene Datei (public/pinnwand-<datei>.js, Quelle client/pinnwand/modul-<datei>.js) und meldet sich mit
@@ -118,6 +119,8 @@
   const btn = (label, cls, onClick, ic) => { const b = el('button','btn '+cls); b.type = 'button'; if (ic) b.append(icon(ic)); b.append(label); b.addEventListener('click', onClick); return b; };
   const minutesUntil = ms => Math.ceil((Number(ms) - Date.now()) / 60000);
   const norm = s => String(s || '').toLocaleLowerCase('de').normalize('NFD').replace(/[̀-ͯ]/g,'');
+  /** Für die Suche: „Mueller“ findet „Müller“, „Strasse“ findet „Straße“ (nicht für Namensvergleiche). */
+  const such = s => norm(s).replace(/ß/g, 'ss').replace(/([aou])e/g, '$1');
   const free = t => Math.max(0, t.maxSpieler - t.anzahl);
   /** Dauerspiel (über mehrere Tage): steht an jedem Tag von seinem Beginn bis zu seinem Ende */
   const onDay = (t, k) => t.tag === k || (!!t.dauer && dayKeys.indexOf(t.tag) <= dayKeys.indexOf(k) && dayKeys.indexOf(k) <= dayKeys.indexOf(t.bisTag));
@@ -233,6 +236,18 @@
   }
   function initials(name){ const p = String(name).replace(/[^\p{L}\p{N}\s]/gu,'').trim().split(/\s+/).filter(Boolean); if (!p.length) return '?'; return ((p[0]||'?')[0] + (p.length > 1 ? p[p.length-1][0] : (p[0][1]||''))).toUpperCase(); }
 
+  /** Text mit antippbaren Links (nur http/https, sonst reiner Text – nie HTML). */
+  function withLinks(node, text){
+    let at = 0;
+    for (const m of String(text).matchAll(/https?:\/\/[^\s<>"„“]+/g)) {
+      const url = m[0].replace(/[.,;:!?)\]}']+$/, '');
+      let ok; try { ok = new URL(url); } catch (_) { continue; }
+      if (!/^https?:$/.test(ok.protocol)) continue;
+      node.append(text.slice(at, m.index)); const a = document.createElement('a'); a.href = ok.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = url; node.append(a); at = m.index + url.length;
+    }
+    node.append(String(text).slice(at)); return node;
+  }
+
   /* ---------- Toast ---------- */
   // Meldungen liegen als Popover in der obersten Ebene, damit sie auch über offenen Dialogen sichtbar sind.
   function toast(msg, bad, ms){
@@ -331,11 +346,11 @@
   }
 
   function visibleTables(){
-    const q = norm(query.trim()), all = allDays() || archiveMode;
+    const q = such(query.trim()), all = allDays() || archiveMode;
     return (archiveMode ? archive || [] : tables).filter(t => all || onDay(t, active))
       .filter(t => !filterFree || (t.status === 'offen' && free(t) > 0 && endOf(t) > Date.now() && (filterMine || !t.teilnehmer.some(p => p.me))))
       .filter(t => !filterMine || isMine(t))
-      .filter(t => !q || norm([t.spiel, t.raum, t.tisch || '', t.ersteller, t.mitleitung || '', t.beschreibung, ...t.teilnehmer.map(p => p.name)].join(' ')).includes(q))
+      .filter(t => !q || such([t.spiel, t.raum, t.tisch || '', t.ersteller, t.mitleitung || '', t.beschreibung, ...t.teilnehmer.map(p => p.name)].join(' ')).includes(q))
       // Chronologisch: erst nach Tag (Do → So), dann Startzeit; 24:00 bleibt beim gewählten Tag.
       .sort(archiveMode ? (a,b) => b.startMs - a.startMs || a.spiel.localeCompare(b.spiel,'de')
                         : (a,b) => isOver(a) - isOver(b) || !!b.dauer - !!a.dauer || dayKeys.indexOf(a.tag) - dayKeys.indexOf(b.tag) || a.startMs - b.startMs || a.spiel.localeCompare(b.spiel,'de'));
@@ -867,7 +882,7 @@
   const openCards = new Set((() => { try { return JSON.parse(sessionStorage.getItem(KEY_OPEN) || '[]'); } catch (_) { return []; } })());
   // Bei einer Suche öffnen sich nur Karten, deren Treffer in den Details steckt (Mitspieler, Kommentare, Hinweise) –
   // nicht mehr alle (Android füllte das Suchfeld teils automatisch, dann waren alle Karten offen).
-  const headMatch = t => norm([t.spiel, t.raum, t.tisch || '', t.ersteller, t.mitleitung || ''].join(' ')).includes(norm(query.trim()));
+  const headMatch = t => such([t.spiel, t.raum, t.tisch || '', t.ersteller, t.mitleitung || ''].join(' ')).includes(such(query.trim()));
   const cardOpen = t => openCards.has(t.id) || (searching() && !headMatch(t));
   // Lange „Hinweise zur Partie“ (z. B. Rollenspielrunden): erst ein paar Zeilen, dann „Ganzen Text zeigen“ – bleibt beim Neuzeichnen offen
   const notesOpen = new Set();
@@ -1063,7 +1078,7 @@
       main = btn(T('Auf die Warteliste'),'btn-soft main', () => openJoin(t, true), 'clock');
     }
     // Tisch-Chat für Ersteller und Mitspieler; alle anderen können dem Ersteller schreiben (wenn er ein Handy eingetragen hat)
-    if (me || t.own) {
+    if (me || t.own || (t.erklaerer && t.erklaerer.me)) { // auch, wer hier nur die Regeln erklärt
       if (modOn('chat') && mod('chat')) { // Modul „Tisch-Chat“ (geladen)
         const n = backend.chatUnreadOf(t.id), tot = backend.chatTotalOf(t.id), cb = act('Chat' /* i18n-ok */ + (tot ? ' (' + tot + ')' : ''), 'btn-ghost', () => modCall('chat', 'openChat', t), 'chat');
         if (n) { cb.append(el('span', 'chat-n', String(n))); cb.querySelector('.l').textContent = 'Chat'; // i18n-ok
@@ -1154,6 +1169,7 @@
       let data, lun;
       if (Array.isArray(given)) { data = given; lun = givenLunch || null; }
       else { const b = await call('getBoard', auth()); data = b.tables; lun = b.mittag || null; applyInfos(b.infos, b.seenAt); offlineSaved(b.infos); }
+      if (gateShown) await liftGate(); // inzwischen angemeldet
       const json = JSON.stringify([data, lun, backend.mealPolls()]);
       const first = !gotServer; loaded = true; gotServer = true;
       document.body.classList.remove('pending'); // Zugang bestätigt
@@ -1223,7 +1239,8 @@
   /** Vergleicht mit dem letzten Stand auf diesem Gerät: Partie weg oder Zeit/Ort anders → Hinweis oben in der Liste, bis er weggetippt wird oder die Partie vorbei wäre.
    *  Klappt auch, wenn die Pinnwand dazwischen zu war (Push siehe changePush auf dem Server). */
   function checkMoves(data){
-    const now = Date.now(), at = t => T(SHORT[t.tag] + ' ' + t.uhrzeit) + (whereOf(t) ? ' · ' + whereOf(t) : ''), key = t => [t.startMs, t.raum, t.tisch || ''].join('|');
+    const now = Date.now(), at = t => T(SHORT[t.tag] + ' ' + t.uhrzeit) + (whereOf(t) ? ' · ' + whereOf(t) : ''), key = t => [t.startMs, t.raum, t.tisch || ''].join('|'),
+      idOf = (list, n) => { const x = n && (list || []).find(y => y.name === n); return x && x.id || n || ''; }, ids2 = t => [t.startMs, idOf(ROOM_LIST, t.raum), idOf(SPOTS, t.tisch)].join('|'); // Raum oder Tisch nur umbenannt: kein Umzug
     const news = readJson(KEY_NEWS, []).filter(n => n.end > now), add = n => { const i = news.findIndex(x => x.id === n.id); if (i >= 0) news.splice(i, 1); news.unshift(n); if (scrollY > 160 || anyOpen()) toast(newsText(n), false, 8000); };
     // Nur vergleichen, solange dieselben Personen auf diesem Gerät angemeldet sind: Abmelden ist keine Absage
     const ids = backend.myPeople().map(p => p.id), old = readJson(KEY_MINE, {}), same = Array.isArray(old.who) && old.who.every(id => ids.includes(id));
@@ -1233,11 +1250,11 @@
       const t = data.find(x => x.id === m.id);
       if (!t) add({ id: m.id, gone: true, game: m.game, at: m.at, end: m.end });
       else if (!concernsMe(t)) add({ id: m.id, out: true, game: t.spiel, at: at(t), end: endOf(t) });
-      else if (key(t) !== m.key) add({ id: m.id, game: t.spiel, at: at(t), end: endOf(t) });
+      else if (key(t) !== m.key && !(m.ids && m.ids === ids2(t))) add({ id: m.id, game: t.spiel, at: at(t), end: endOf(t) });
       else if (!m.need && t.erklaererFehlt) toast(tf('📖 Für „{*}“ ({*} {*}) wird wieder jemand gesucht, der die Regeln erklärt.', t.spiel, SHORT[t.tag], t.uhrzeit), false, 7000);
     });
     ls.set(KEY_NEWS, JSON.stringify(news.slice(0, 5)));
-    ls.set(KEY_MINE, JSON.stringify({ who: ids, list: data.filter(concernsMe).map(t => ({ id: t.id, game: t.spiel, at: at(t), key: key(t), end: endOf(t), need: !!t.erklaererFehlt })) }));
+    ls.set(KEY_MINE, JSON.stringify({ who: ids, list: data.filter(concernsMe).map(t => ({ id: t.id, game: t.spiel, at: at(t), key: key(t), ids: ids2(t), end: endOf(t), need: !!t.erklaererFehlt })) }));
   }
   const concernsMe = t => t.own || t.teilnehmer.some(p => p.me) || (t.warteliste || []).some(p => p.me) || !!(t.erklaerer && t.erklaerer.me);
   const newsText = n => n.out ? tf('Bei „{*}“ ({*}) bist du nicht mehr eingetragen.', n.game, n.at) : n.gone ? tf('„{*}“ ({*}) findet nicht statt. Der Tisch wurde gelöscht.', n.game, n.at) : tf('„{*}“ wurde verlegt. Jetzt: {*}.', n.game, n.at);
@@ -1449,6 +1466,8 @@
     const p = conParts(Date.now()), next = Math.max(14 * 60, Math.ceil((+p.hour * 60 + +p.minute + 1) / 30) * 30);
     return next >= 24 * 60 ? '24:00' : String(Math.floor(next / 60)).padStart(2, '0') + ':' + String(next % 60).padStart(2, '0');
   }
+  /** Vorgabe für „läuft bis“ am letzten Tag: nie nach dem Ende der Con. */
+  const lastClock = t => { const e = eventInfo && eventInfo.endTime; return e && /^\d{2}:\d{2}$/.test(e) && e < t ? e : t; };
   function openNew(fromCopy){
     if (!loaded) { toast(T('Die Pinnwand lädt noch – einen Moment, dann geht es.'), true); return; } // sonst stimmen Tage und Räume noch nicht
     if (needLogin()) return;
@@ -1457,7 +1476,7 @@
     editing = null; copyFrom = null; copyNote = ''; $('editform').reset();
     setRadio('tag', active); setRoom(ROOMS.length === 1 ? ROOMS[0][0] : ''); $('uhrzeit').value = startSuggestion(active); syncQuick(); maxSp = 4; syncQuiz();
     $('dauer').value = 120; syncDauer();
-    $('multi').checked = false; $('bis-tag').value = dayKeys[dayKeys.length - 1]; $('bis-uhrzeit').value = '18:00'; syncMulti(); fillSpots('');
+    $('multi').checked = false; $('bis-tag').value = dayKeys[dayKeys.length - 1]; $('bis-uhrzeit').value = lastClock('18:00'); syncMulti(); fillSpots('');
     applyNameMode(); prefillWho('ersteller', defaultName()); $('creator-fields').hidden = false; $('erstellerpin').value = ''; $('erstellernick').value = ''; syncPinField('ersteller', 'ersteller-pin-f'); $('creator-comment').hidden = false;
     $('modal-title').textContent = T('Spieltisch eröffnen'); $('save').textContent = T('Tisch eröffnen'); errAt('modal-error', null, '');
     if (fromCopy !== true) restoreDraft();
@@ -1572,6 +1591,8 @@
     if (!t || !t.owner) { if ($('peoplemodal').open) $('peoplemodal').close(); return; }
     $('people-title').textContent = t.mittag ? lunchTitle(t) : t.spiel + ' · ' + tf('{*}, {*} Uhr', DAYS[t.tag], t.uhrzeit);
     $('people-count').textContent = tf(t.mittag ? '{*} von {*} eingetragen' : t.maxSpieler === 1 ? '{*} von {*} Platz belegt' : '{*} von {*} Plätzen belegt', t.anzahl, t.maxSpieler);
+    const full = t.anzahl >= t.maxSpieler; $('people-full').hidden = !full;
+    $('people-full').textContent = T('Alle Plätze sind belegt. Zum Hinzufügen erst jemanden entfernen oder den Tisch auf mehr Plätze ändern.');
     $('people-save').disabled = busy || t.anzahl >= t.maxSpieler;
     $('people-name').disabled = t.anzahl >= t.maxSpieler;
     $('people-comment').disabled = t.anzahl >= t.maxSpieler;
@@ -1584,14 +1605,14 @@
       const row = el('div','people-manage-row');
       const info = el('div');
       info.append(el('div','people-manage-name',(waiting ? (idx - t.teilnehmer.length + 1) + '. ' : '') + p.name));
-      info.append(el('div','people-manage-sub', waiting ? T('Wartet auf einen freien Platz') : T(p.manuell ? 'Ohne Handy eingetragen' : p.vomErsteller ? 'Vom Ersteller eingetragen · sieht es auf dem eigenen Handy' : 'Selbst angemeldet') + (p.kommentar ? ' · ' + p.kommentar : '')));
+      info.append(el('div','people-manage-sub', waiting ? T('Wartet auf einen freien Platz') : T(p.manuell ? 'Ohne Handy eingetragen' : p.vomErsteller ? 'Von jemand anderem eingetragen · sieht es auf dem eigenen Handy' : 'Selbst angemeldet') + (p.kommentar ? ' · ' + p.kommentar : '')));
       const remove = btn(T('Entfernen'),'btn-ghost btn-sm',async () => {
         if (busy || !(await confirmDialog(T(waiting ? 'Von der Warteliste entfernen?' : 'Mitspieler entfernen?'), (waiting ? tf('„{*}“ wird von der Warteliste entfernt. Das bleibt im Protokoll sichtbar.', p.name) : tf('„{*}“ wird von „{*}“ entfernt. Das bleibt im Protokoll sichtbar.', p.name, t.spiel)) + (!waiting && wl.length ? ' ' + tf('{*} rückt dann von der Warteliste nach.', wl[0].name) : ''), T('Entfernen'), true))) return;
         if (busy) return;
         setBusy(true);
         try {
           await applyList(await write('removeParticipant', t.id, p.id, auth()));
-          renderPeople(); toast(p.name+' entfernt');
+          renderPeople(); toast(tf('{*} entfernt', p.name));
         } catch(e) { $('people-error').textContent = T(e.message); }
         finally { setBusy(false); renderPeople(); }
       },'trash');
@@ -1803,8 +1824,15 @@
       p(T(g.accounts ? 'Öffne den Link aus deiner Zugangs-Mail, sie kommt, sobald deine Anmeldung bestätigt und bezahlt ist. Link weg oder abgelaufen? Unter „Einloggen“ schickst du dir einen neuen.' : 'Einloggen mit Name und PIN, wenn die Orga dich eingetragen hat.'), 'help'),
       acts, ...notes, home, adm);
     document.querySelector('main').prepend(box);
-    // Nach dem Einloggen: Seite neu laden (dann mit Anmeldung)
-    $('devicemodal').addEventListener('close', () => { if (backend.myPeople().length) location.reload(); });
+  }
+  // Nach dem Einloggen auf der Zugangsseite: Pinnwand holen. Klappt das, nimmt refresh die Sperrseite weg (liftGate).
+  $('devicemodal').addEventListener('close', () => { if (gateShown && backend.myPeople().length) refresh(); });
+  /** Der Server hat die Pinnwand geliefert: Sperrseite weg, dann läuft alles wie nach einem normalen Start. */
+  async function liftGate(){
+    gateShown = false; document.body.classList.remove('gated', 'pending');
+    const g = $('gate'); if (g) g.remove();
+    try { applyEventInfo(await call('getEventInfo')); } catch (_) { /* Rahmendaten kommen mit der nächsten Abfrage */ }
+    goLive();
   }
 
   /* ---------- Gemeinsame Helfer (auch für Module): Namensfelder, Wer handelt?, Meldungen ---------- */
@@ -1887,7 +1915,7 @@
     if (!INFOS.meldungen.length) s1.append(el('p', 'help', T('Zurzeit keine Mitteilungen.')));
     INFOS.meldungen.forEach(m => {
       const c = el('div', 'msg' + (hl.includes(m.id) ? ' unread' : ''));
-      c.append(noTr(el('p', null, m.text)), el('small', null, tf('{*} Uhr', fmtWhen(m.atMs))));
+      c.append(noTr(withLinks(el('p'), m.text)), el('small', null, tf('{*} Uhr', fmtWhen(m.atMs))));
       s1.append(c);
     });
     if (adminKey) { const a = el('a', 'btn btn-soft btn-sm', T('Mitteilungen bearbeiten')); a.href = VW + '#infos'; s1.append(a); }
@@ -2319,6 +2347,10 @@
   }
   $('acct-pw').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('acct-go').click(); } });
   $('acct-code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('acct-go').click(); } });
+  $('acct-via-out').addEventListener('click', async () => {
+    if (!(await confirmDialog(T('Auf diesem Gerät abmelden?'), T('Wieder rein geht es über „Meine Anmeldung“ oder mit einem Anmelde-Link per Mail.'), T('Abmelden')))) return;
+    await backend.accountLogout(); lastJson = ''; clearCache(); await refresh(); if ($('devicemodal').open) openDevice(); toast(T('Abgemeldet.'));
+  });
   $('acct-go').addEventListener('click', async () => {
     acctErr(''); const b = $('acct-go'), u = $('acct-user').value.trim(), pw = $('acct-pw').value;
     if (!u) { acctErr(T('Bitte den Benutzernamen oder deine E-Mail-Adresse eingeben.')); $('acct-user').focus(); return; }
@@ -2363,7 +2395,8 @@
   /** „Dein Konto“ im Dialog PIN & Benachrichtigungen */
   async function renderAccountSec(){
     const a = backend.account();
-    $('acct-login').hidden = !!a; $('acct-sec').hidden = !a; $('acct-app').hidden = !standalone();
+    const via = !a && backend.myPeople().some(p => p.account); // über „Meine Anmeldung“ hereingekommen: angemeldet, nur ohne eigene Konto-Sitzung
+    $('acct-login').hidden = !!a || via; $('acct-via').hidden = !via; $('acct-sec').hidden = !a; $('acct-app').hidden = !standalone();
     if (!a) return;
     const body = $('acct-body'); body.replaceChildren(el('p', 'help', T('Lädt …')));
     let info;

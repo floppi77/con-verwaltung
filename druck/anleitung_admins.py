@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_pdfs import (A4, BORDER, GOLD, GOLD_SOFT, GREEN, GREEN_DARK, GREEN_SOFT, H, M, MUTED, ROOT, SURFACE2, TEXT, W,  # noqa: E402
                         HexColor, Paragraph, canvas, header, logo_image, mm, para, rounded, style, white)
+from rechte import ROLES, rights  # noqa: E402
 
 REPO = 'https://github.com/floppi77/con-verwaltung'
 VERSION = __import__('json').loads((ROOT / 'package.json').read_text())['version']  # Stand, mit dem das PDF erzeugt wurde
@@ -121,16 +122,8 @@ def build():
     ])
 
     y = heading(y, 'Wer darf was?')
-    y = table(y, [
-        ('Admin (du)', 'Alles: alle Cons, alle Einstellungen, Orga-Links, Teilnehmer-Konten, Daten löschen. '
-                       'Anmeldung mit <b>Benutzername + Passwort</b> (und Zwei-Faktor-Code).'),
-        ('Haupt-Admin', 'Wer die Con-Verwaltung eingerichtet hat. Kann alles wie ein Admin, dazu: weitere Admins einladen und entfernen, Sicherungen herunterladen, hochladen, löschen und zurückspielen. Sieht den Hinweis „Update verfügbar“.'),
-        ('Orga (Helfer)', 'Bekommt einen <b>Orga-Link</b> für genau eine Con – ohne Passwort. Hilft vor Ort: Tische, Anmeldeliste (bezahlt, Bemerkung, stornieren), '
-                          'Ankunft, Zimmerplan, Essen, Programm, Mitteilungen. Con und Anmeldung einrichten, Preise, Zusagen, Einladungen, Rechnungen und Ausgaben bleiben bei den Admins.'),
-        ('Teilnehmende', 'Melden sich über die Anmeldeseite an. Nach der Zahlung bekommen sie ein <b>Konto</b> für die Pinnwand '
-                         '(ein Tipp auf den Link in der Zugangs-Mail genügt, gilt auch für künftige Cons).'),
-        ('Gäste', 'Ohne Konto: Name + 4-stellige PIN – nur wenn die Pinnwand offen ist oder die Orga sie als Person anlegt.'),
-    ])
+    y = table(y, ROLES['de'])
+    y = rights(c, y, need, 'de')
     y = box(y, 'Dein Admin-Zugang ist keine Pinnwand-Person',
             'Als Admin bist du auf der Pinnwand im <b>Admin-Modus</b> (oben die dunkle Leiste) – ohne Namen. Willst du selbst mitspielen, '
             'meldest du dich zusätzlich mit deiner eigenen Pinnwand-Person an (z. B. mit dem Konto aus deiner Anmeldung). Beides geht '
@@ -250,7 +243,8 @@ def build():
     y = sub(y, 'Kurz vor der Con')
     y = bullets(y, [
         '<b>Zimmerplan</b>: <b>„Vorschlag machen“</b> ordnet alle ohne Zimmer automatisch zu – gemeinsame Anmeldungen und Wunsch-Zimmerpartner zusammen, alle anderen nach Geschlecht (nie gemischt), möglichst auch nach Rauchen. '
-        'Vorschlag ansehen, einzelne Zimmer ändern, dann <b>„Vorschlag übernehmen“</b>; erst dann wird gespeichert. Von Hand geht es weiterhin. <b>Küche</b>: Zahlen je Mahlzeit, darüber Allergien nach Gruppen (z. B. „Nüsse – 4 Personen“), vegan und vegetarisch; wer und wann steht unter <b>„Mehr“</b>. <b>„Mit Namen drucken“</b> listet alle einzeln, <b>„Ohne Namen drucken“</b> nennt nur die Anzahl, z. B. zum Aushängen.',
+        'Vorschlag ansehen, einzelne Zimmer ändern, dann <b>„Vorschlag übernehmen“</b>; erst dann wird gespeichert. Von Hand geht es weiterhin. <b>Küche</b>: Zahlen je Mahlzeit, darüber Allergien nach Gruppen (z. B. „Nüsse – 4 Personen“), vegan und vegetarisch; wer und wann steht unter <b>„Mehr“</b>. <b>„Mit Namen drucken“</b> listet alle einzeln, <b>„Ohne Namen drucken“</b> nennt nur die Anzahl, z. B. zum Aushängen. Oben steht, wie viele Personen insgesamt mitessen: Wer mehrere Allergien hat, steht in mehreren Zeilen („1 davon auch: Milch“), zählt aber nur einmal.',
+        '<b>Link für die Küche</b> (Essen › Küche, nur Admins): Damit sieht die Küche eine eigene Seite mit Personen je Mahlzeit, Allergien, Gerichten, Kochplan und Einkaufsliste – ohne Anmeldung, nur zum Ansehen und Drucken. Beim Erstellen wählst du <b>„Ohne Namen“</b> (nur Anzahlen, reicht meistens) oder <b>„Mit Namen“</b> (auch, wer welche Allergie hat – das sind Gesundheitsdaten). Den Link kannst du jederzeit sperren; nach dem Ende der Con zeigt er von selbst nichts mehr an.',
         '<b>Export &amp; Druck</b>: Teilnehmerliste (mit Kästchen für Ankunft und Schlüssel), Namensschilder (Name und/oder Nickname, wahlweise groß), CSV für Excel. In <b>Anmeldungen</b> und <b>Ankunft</b> filtern die Zahlen oben die Liste per Klick (z. B. Übernachtung, Allergie). In langen Listen stehen seltenere Knöpfe hinter <b>„Mehr“</b>.',
         '<b>Aushang &amp; Orga-Hinweise</b> drucken: Aushang mit QR-Code zur Pinnwand fürs Haus (immer eine Seite, zeigt nur, was die Con nutzt), Orga-Hinweise für Helfer (auf Wunsch mit QR-Code eines Orga-Links).',
         '<b>Orga-Links</b> (Admin) für Helfer erstellen – mit Bezeichnung, z. B. „Anna“; später mit „Link anzeigen“ wieder abrufbar. Wer den Link öffnet, ist auf dem Gerät im Orga-Modus: Hilfe vor Ort, ohne Preise, Rechnungen, Einladungen und Einrichtung.',

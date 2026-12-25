@@ -11,7 +11,7 @@ import { guvSection } from './guv.js';
 import { setupWizard, newConWizard, startWizard, wizBackLink } from './assistent.js';
 import { ico } from './symbole.js';
 import { baseOf, isHex, schemePicker } from './farben.js';
-import { conProblems, liveNumbers, markProblems } from './pruefregeln.js';
+import { conProblems, liveNumbers, markProblems, needField } from './pruefregeln.js';
 import { deviceZone, zoneSelect } from './zeitzone.js';
 const KEY_ADMIN = 'cv.adminToken', KEY_USER = 'cv.adminUser', KEY_SENDER = 'cv.feedbackSender', KEY_FBMAIL = 'cv.feedbackMail';
 const store = {
@@ -58,7 +58,10 @@ let toastAt = 0;
 function toast(msg, ms = 3500) {
   toastAt = Date.now();
   const t = el('div', { class: 'toast', role: 'status', text: msg });
-  document.body.append(t); setTimeout(() => t.remove(), ms);
+  // mehrere Meldungen stehen untereinander statt übereinander
+  let box = document.querySelector('body > .toasts'); if (!box) { box = el('div', { class: 'toasts' }); document.body.append(box); } // i18n-ok: Selektor
+  for (const x of box.children) if (x.textContent === t.textContent) x.remove();
+  box.append(t); setTimeout(() => t.remove(), ms);
 }
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const EN = window.CV?.lang === 'en';
@@ -76,7 +79,7 @@ function conFields(prefix, tz) {
   const f = (id, label, input, help) => el('div', { class: 'f' }, el('label', { for: prefix + id }, ...label), input, help ? el('p', { class: 'help', text: help }) : null);
   const name = el('input', { type: 'text', id: prefix + 'name', maxlength: 60, placeholder: 'z. B. VPS Con 2027', autocomplete: 'off', required: true });
   const slug = el('input', { type: 'text', id: prefix + 'slug', maxlength: 40, placeholder: 'z. B. vps-2027', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', required: true });
-  let slugTouched = false;
+  let slugTouched = false, timesTouched = false;
   slug.addEventListener('input', () => { slugTouched = true; });
   name.addEventListener('input', () => { if (!slugTouched) slug.value = slugify(name.value); });
   const sub = el('input', { type: 'text', id: prefix + 'sub', maxlength: 200, placeholder: 'z. B. Vier Tage, viele Spiele.', autocomplete: 'off' });
@@ -85,6 +88,7 @@ function conFields(prefix, tz) {
   const to = el('input', { type: 'date', id: prefix + 'to', required: true });
   const start = el('input', { type: 'time', id: prefix + 'start', value: '14:00', required: true });
   const end = el('input', { type: 'time', id: prefix + 'end', value: '12:00', required: true });
+  for (const i of [start, end]) i.addEventListener('input', () => { timesTouched = true; });
   from.addEventListener('change', () => { if (!to.value || to.value < from.value) to.value = from.value; });
   const zone = zoneSelect(tz || deviceZone(), null, { id: prefix + 'zone', class: 'wiz-select' });
   const nodes = [
@@ -98,7 +102,7 @@ function conFields(prefix, tz) {
   ];
   const values = () => ({ name: name.value, slug: slug.value, subtitle: sub.value, place: place.value, firstDay: from.value, lastDay: to.value, startTime: start.value, endTime: end.value, timeZone: zone.value });
   // Zeitraum und Ort gleich beim Eingeben prüfen; die Meldung steht unter dem Feld
-  const rules = { name, firstDay: from, lastDay: to, startTime: start, endTime: end, place };
+  const rules = { name, slug, firstDay: from, lastDay: to, startTime: start, endTime: end, place };
   for (const [k, i] of Object.entries(rules)) {
     i.dataset.rule = k;
     i.addEventListener('change', () => { const list = conProblems(values()).filter(p => !p.missing); for (const n of nodes) markProblems(n, list, say); });
@@ -110,7 +114,11 @@ function conFields(prefix, tz) {
     if (first) { first[1].focus({ preventScroll: true }); first[1].scrollIntoView({ block: 'center' }); }
     return !list.length;
   };
-  return { nodes, values, check, place, focus: () => name.focus() };
+  /** Kürzel vom Server abgelehnt (vergeben, reserviert): Meldung an das Feld. */
+  const slugError = msg => needField(slug, msg);
+  /** Beginn und Ende der Vorlage übernehmen – nur, solange niemand die Uhrzeiten selbst geändert hat. */
+  const times = src => { if (timesTouched) return; start.value = (src && src.startTime) || '14:00'; end.value = (src && src.endTime) || '12:00'; };
+  return { nodes, values, check, place, slugError, times, focus: () => name.focus() };
 }
 
 /* ---------- Einrichtung (einmalig) ---------- */
@@ -240,7 +248,12 @@ function adminActions(c) {
     setStatus('active', 'Für alle sichtbar.');
   };
   if (c.status === 'draft') out.unshift(b('Veröffentlichen', publish, 'btn-soft'));
-  if (c.status === 'active') { item('Als Entwurf', () => setStatus('draft', 'Nur noch für Admin und Orga sichtbar.')); item('Archivieren', () => setStatus('archived', 'Archiviert – nur noch für Admins sichtbar.')); }
+  if (c.status === 'active') { item('Als Entwurf', () => setStatus('draft', 'Nur noch für Admin und Orga sichtbar.')); item('Archivieren', () => {
+    const now = today(c), running = c.firstDay <= now && now <= c.lastDay;
+    if (now <= c.lastDay && !confirm(running ? '„' + c.name + '“ läuft gerade. Trotzdem archivieren? Teilnehmende und Orga kommen dann nicht mehr auf Pinnwand und Anmeldung.'
+      : '„' + c.name + '“ hat noch nicht stattgefunden. Trotzdem archivieren? Pinnwand und Anmeldung sind dann nur noch für Admins sichtbar.')) return;
+    setStatus('archived', 'Archiviert – nur noch für Admins sichtbar.');
+  }); }
   if (c.status === 'archived') item('Wieder aktiv', () => { if (c.lastDay < today(c) && !confirm('„' + c.name + '“ wieder für alle sichtbar machen? Sie wird dann nicht mehr automatisch archiviert – das machst du später selbst.')) return; setStatus('active', 'Wieder aktiv – für alle sichtbar.'); });
   item('Löschen …', async () => {
     const typed = prompt('„' + c.name + '“ endgültig löschen – mit allen Anmeldungen, Tischen, Personen, Nachrichten, Spielen und Flohmarkt-Angeboten? Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Das lässt sich nicht rückgängig machen.\n\nZur Bestätigung das Kürzel eintippen: ' + c.slug);
@@ -298,6 +311,7 @@ function updateCard(quiet, full) {
     if (p && p.version) window.cvLeiste?.update(newer(p.version, status.version) && !muted ? p.version : ''); // Streifen oben auf den anderen Seiten
     let own = gh.repo === '-', repo = own ? '' : (gh.repo || ''), last = repo; // own: „Brauche ich nicht“ (z. B. selbst vom PC veröffentlicht)
     if (own && !isNew && !full) return;
+    if (!isNew && !full && !status.owner) return; // „Updates vorbereiten“ ist Sache des Haupt-Admins
     if (quiet && !repo && !isNew) return; // fragt der Einrichtungsassistent
     // Ohne neue Version nur zeigen, solange die Update-Funktion noch nicht eingerichtet ist (Projekt unbekannt oder Workflow fehlt)
     hide(!isNew && !!repo);
@@ -749,7 +763,7 @@ function contactBox() {
     btn.disabled = true;
     try { const r = await api('admin/impressum', { contact: inp.value.trim() }); impContact = r.contact || ''; impMail = !!r.mail;
       toast(!impContact ? 'Empfangsadresse entfernt – kein Kontaktformular mehr.' : impMail ? 'Gespeichert – das Kontaktformular steht jetzt unter dem Impressum.' : 'Gespeichert. Das Formular erscheint, sobald der E-Mail-Versand eingerichtet ist.', 7000); rerenderSettings(); }
-    catch (e) { toast(e.message, 6000); btn.disabled = false; }
+    catch (e) { btn.disabled = false; needField(inp, e.message); }
   } }, 'Speichern');
   inp.addEventListener('input', () => { btn.disabled = inp.value.trim() === impContact; });
   const live = impContact && impMail && impText.trim();
@@ -866,7 +880,7 @@ async function renderMailSetup(main) {
   const defaultPerDay = () => f.kind === 'smtp' ? (SMTP_PRESETS[f.preset]?.perDay || defaults.smtp) : defaults[f.kind] || 90;
   /** Was gespeichert bzw. getestet wird (leeres Passwort/Schlüssel = gespeicherten behalten). */
   const payload = () => {
-    const per = Number(f.perDay) || defaultPerDay();
+    const per = String(f.perDay ?? '').trim() === '' ? defaultPerDay() : Number(f.perDay); // 0 nicht still ersetzen: das meldet der Server
     if (f.kind === 'appsscript') return { kind: 'appsscript', url: f.url.trim(), secret: appsSecretNew ? appsSecret : '', perDay: per };
     const base = { kind: f.kind, from: f.from.trim(), fromName: f.fromName.trim(), secret: f.secret, perDay: per };
     if (f.kind === 'smtp') return { ...base, preset: f.preset, host: f.host.trim(), port: Number(f.port), security: f.security, user: f.user.trim() };
@@ -1225,6 +1239,7 @@ function route() {
   if (h === 'einstellungen' || h.startsWith('einstellungen/')) return renderSettings(main, h.slice(14));
   lastSettingsId = '';
   if (h.startsWith('admin-einladung/')) return renderInvite(main, h.slice(16), gone);
+  if (h === 'admin' || h === 'login') { history.replaceState(null, '', '#/'); renderHome(main); if (!adminToken) $('admin-btn')?.click(); return; }
   if (h) return renderCon(main, h);
   renderHome(main);
 }

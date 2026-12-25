@@ -13,9 +13,9 @@ it('setzt den Termin nach dem letzten Con-Tag ein', () => {
   expect(v['Löschung sensible Daten']).toBe('3 Tage nach der Con (am 1. Dezember 2027)');
   expect(v['Löschung Anmeldedaten']).toBe('90 Tage nach der Con (am 26. Februar 2028)');
   expect(v['Löschung Pinnwand']).toBe('1 Tag nach der Con (am 29. November 2027)');
-  expect(v['Löschung Nachrichten']).toBe('');
+  expect(v['Löschung Nachrichten']).toBe('nach der Con von Hand, sobald wir sie nicht mehr brauchen');
   expect(purgeTexts(con({ messages: 14 }), 'en')['Löschung Nachrichten']).toBe('14 days after the con (on 12 December 2027)');
-  expect(purgeTexts(con({ sensitive: 5 }))['Löschung sensible Daten']).toBe(''); // keine angebotene Frist
+  expect(purgeTexts(con({ sensitive: 5 }))['Löschung sensible Daten']).toBe('nach der Con von Hand, sobald wir sie nicht mehr brauchen'); // keine angebotene Frist
 });
 
 it('die Vorlage nutzt alle vier Platzhalter', () => {

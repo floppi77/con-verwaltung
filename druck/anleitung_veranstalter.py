@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_pdfs import (A4, BORDER, GOLD, GOLD_SOFT, GREEN, GREEN_DARK, GREEN_SOFT, H, M, MUTED, ROOT, SURFACE2, TEXT, W,  # noqa: E402
                         HexColor, Paragraph, canvas, header, logo_image, mm, para, rounded, style, white)
+from rechte import ROLES, rights  # noqa: E402
 
 REPO = 'https://github.com/floppi77/con-verwaltung'
 VERSION = __import__('json').loads((ROOT / 'package.json').read_text())['version']  # Stand, mit dem das PDF erzeugt wurde
@@ -166,7 +167,7 @@ def build():
              'erst eine <b>Testmail</b> schicken, dann speichern.')
     y = step(y, 7, 'Con einrichten',
              'In der Verwaltung unter <b>Con</b>: <b>Module</b> (was die Con nutzt – z. B. nur Pinnwand, nur Anmeldung oder kostenlos ohne Preise; Standard: alles), <b>Ort &amp; Zeitraum</b> (auch die Zeitzone, falls die Con im Ausland stattfindet), <b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon); unter <b>Essen</b> den <b>Essensplan</b> (Mahlzeiten zu einer Uhrzeit oder mit Beginn und Ende; bei Selbstversorgern: je Mahlzeit kochen / bestellen / jeder für sich; Einkaufslisten unter Kochen &amp; Einkaufen, 20 Rezeptvorlagen mit Allergenen unter Rezeptsammlung); '
-             'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (Räume, auf Wunsch eine Tischliste mit belegt-Anzeige, bis zu drei eigene Felder, „Regelerklärer benötigt“) und <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, Werwölfe, eigene Spiele). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort). <b>„Springe zu …“</b> oben im Menü findet jeden Bereich. Versehentlich etwas verstellt? Unter <b>Con › Änderungshistorie</b> lässt sich jede geänderte Einstellung wiederherstellen. '
+             'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (Räume, auf Wunsch eine Tischliste mit belegt-Anzeige, bis zu drei eigene Felder, „Regelerklärer benötigt“) und <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, Werwölfe, eigene Spiele). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort); für die Küche unter <b>Essen › Küche</b> ein <b>Küchen-Link</b> nur zum Ansehen und Drucken. <b>„Springe zu …“</b> oben im Menü findet jeden Bereich. Versehentlich etwas verstellt? Unter <b>Con › Änderungshistorie</b> lässt sich jede geänderte Einstellung wiederherstellen. '
              'Auf der Startseite den Status setzen (Menü mit den drei Punkten an der Con): <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle; nach der Con <b>„Archivieren“</b> – '
              'dann steht sie unter <b>„Archivierte Cons“</b> zum Nachlesen. Die Leiste oben führt mit <b>„Cons“</b> zurück.')
     y = step(y, 8, 'Anmeldung öffnen (wenn ihr sie nutzt)',
@@ -215,6 +216,11 @@ def build():
         'Unter <b>„Runde suchen“</b> sagt man, wann man Zeit hat; die Pinnwand zeigt passende Tische, und wer einen Tisch eröffnet hat, wählt aus, welche Suchenden eingeladen werden.',
     ])
     # ---------- Bilder ----------
+    y = heading(y, 'Diese Konten gibt es – wer was darf', 40 * mm)
+    y = text(y, 'Gib jeder Person nur den Zugang, den sie braucht. Orga- und Küchen-Links lassen sich jederzeit sperren.')
+    y = table(y, ROLES['de'])
+    y = rights(c, y, need, 'de')
+
     y = heading(y, 'Bilder: Logo und Favicon', 22 * mm)
     y = text(y, 'Logo und Favicon speichert die Con-Verwaltung nicht selbst, sondern nur ihre <b>Adresse</b>. Du brauchst also für beide eine '
                 '<b>direkte Bildadresse</b>, die mit <b>https://</b> beginnt und im Browser nur das Bild zeigt (keine Vorschauseite).')

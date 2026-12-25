@@ -63,12 +63,26 @@ async function readXlsx(buf) {
   const strings = shared ? [...xml(shared).getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
   const sheet = await get('xl/worksheets/sheet1.xml');
   if (!sheet) throw new Error(T('In der Excel-Datei wurde kein Tabellenblatt gefunden.'));
+  // Echte Datumszellen stehen als fortlaufende Tageszahl in der Datei; dass es ein Tag ist, verrät nur das Zellformat
+  const styles = await get('xl/styles.xml'), book = await get('xl/workbook.xml'), shift = book && /date1904="(1|true)"/i.test(book) ? 1462 : 0, dates = new Set();
+  if (styles) {
+    const x = xml(styles), code = new Map([...x.getElementsByTagName('numFmt')].map(f => [f.getAttribute('numFmtId'), f.getAttribute('formatCode') || '']));
+    const isDate = id => { const n = Number(id); if ((n >= 14 && n <= 17) || n === 22 || (n >= 27 && n <= 36) || (n >= 50 && n <= 58)) return true;
+      const c = (code.get(id) || '').replace(/"[^"]*"|\\.|\[[^\]]*\]/g, ''); return /d/i.test(c) && /[my]/i.test(c); };
+    [...(x.getElementsByTagName('cellXfs')[0]?.getElementsByTagName('xf') || [])].forEach((f, i) => { if (isDate(f.getAttribute('numFmtId'))) dates.add(String(i)); });
+  }
+  const p2 = n => String(n).padStart(2, '0');
+  const number = (v, style) => {
+    if (!/^-?\d+(\.\d+)?(E[+-]?\d+)?$/i.test(v)) return v;
+    if (dates.has(style) && Number(v) + shift >= 61) { const d = new Date((Math.floor(Number(v)) + shift - 25569) * 864e5); return p2(d.getUTCDate()) + '.' + p2(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear(); }
+    return /\.\d{3,}|E/i.test(v) ? String(Number(Number(v).toPrecision(15))) : v; // 35.299999999999997 → 35.3 (so speichert Excel Kommazahlen)
+  };
   const col = ref => { let n = 0; for (const ch of ref.replace(/\d+$/, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
   const rows = [...xml(sheet).getElementsByTagName('row')].map(r => {
     const out = [];
     [...r.getElementsByTagName('c')].forEach((c, i) => {
       const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
-      const val = t === 's' ? strings[Number(v && v.textContent)] ?? '' : t === 'inlineStr' ? [...c.getElementsByTagName('t')].map(x => x.textContent).join('') : v ? v.textContent : '';
+      const val = t === 's' ? strings[Number(v && v.textContent)] ?? '' : t === 'inlineStr' ? [...c.getElementsByTagName('t')].map(x => x.textContent).join('') : v ? (t && t !== 'n' ? v.textContent : number(v.textContent, c.getAttribute('s'))) : '';
       out[c.getAttribute('r') ? col(c.getAttribute('r')) : i] = String(val).trim();
     });
     return Array.from(out, x => x || '');

@@ -2,13 +2,16 @@ import { validTheme, barColor } from './theme';
 import { noteChanges } from './module/protokoll/protokoll';
 import type { Env } from './env';
 import { nameModeOf } from './names';
+import { langOf, tf } from './i18n/i18n';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { type ConRow, EXTRA_KEYS, PLAN_ADMIN_MSG, bump, conFormStamp, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed, reauthLive, STALE_LIST, range, endTooSoon, movesIntoPast, PAST_ADMIN_MSG } from './con';
 import { conInput } from './validate';
 import { line, nameKey } from './rules';
-import { zonedMs, zonedParts } from './tz';
+import { whenText, zonedMs, zonedParts } from './tz';
+import type { TableRow } from './module/pinnwand/tables';
+import { changePush } from './module/pinnwand/benachrichtigungen';
 import { publicCon } from './module/pinnwand/board';
 import { openSecret, sealSecret } from './mailsend';
 import { autoOf } from './purge';
@@ -76,7 +79,8 @@ export async function deleteOrgaKey(req: Request, env: Env, con: ConRow) {
   await requireAdmin(req, env, con);
   const id = String((await readBody(req)).id ?? '');
   if (!/^[0-9a-f]{16}$/.test(id)) fail(400, 'Ungültiger Zugang.');
-  const r = await env.DB.prepare('DELETE FROM orga_keys WHERE con_id = ? AND substr(key_hash, 1, 16) = ?').bind(con.id, id).run();
+  const [, r] = await env.DB.batch([env.DB.prepare('INSERT INTO erased (id, at_ms) SELECT key_hash, ? FROM orga_keys WHERE con_id = ? AND substr(key_hash, 1, 16) = ? ON CONFLICT(id) DO NOTHING').bind(Date.now(), con.id, id), // bleibt gesperrt, auch wenn eine Sicherung zurückgespielt wird
+    env.DB.prepare('DELETE FROM orga_keys WHERE con_id = ? AND substr(key_hash, 1, 16) = ?').bind(con.id, id)]);
   if (!r.meta.changes) fail(404, 'Diesen Zugang gibt es nicht mehr.');
   await env.DB.prepare("DELETE FROM sessions WHERE kind = 'orga' AND con_id = ?").bind(con.id).run();
   await reauthLive(env, [con.id]); // offene Live-Verbindungen dieses Zugangs enden mit
@@ -116,9 +120,19 @@ async function applyPlaces(env: Env, con: ConRow, K: typeof PLACES[keyof typeof 
   const places = list.map((r: Record<string, unknown>, i: number) => ({ name: line(r?.name, 60, K.name), hint: line(r?.hint, 60, 'einen Hinweis', false), from: r?.from ? String(r.from) : '', sort: i,
     room: r?.room === undefined ? undefined : line(r.room, 60, 'einen Raum', false) }));
   const keys = places.map(r => nameKey(r.name));
-  if (new Set(keys).size !== keys.length) fail(400, 'Jeder ' + K.one + ' darf nur einmal vorkommen.');
+  const twin = places.find((r, i) => keys.indexOf(keys[i]) !== i);
+  if (twin) {
+    const first = places[keys.indexOf(nameKey(twin.name))].name;
+    fail(400, first.toLowerCase() === twin.name.toLowerCase() ? 'Jeder ' + K.one + ' darf nur einmal vorkommen: „' + twin.name + '“ gibt es schon.' : '„' + twin.name + '“ und „' + first + '“ gelten als gleich (Satz- und Leerzeichen zählen nicht). Bitte einen deutlicher anderen Namen wählen.');
+  }
   // Umbenennen: Partien ziehen mit. Entfernte Einträge dürfen keine kommenden Partien mehr haben.
   const { results: old } = await env.DB.prepare(`SELECT * FROM ${K.table} WHERE con_id = ?`).bind(con.id).all<{ id: string; name: string; name_key: string; room?: string; x?: number | null; y?: number | null }>();
+  // „3“ wird überall als „Tisch 3“ gezeigt: daneben kein zweiter Tisch, der wirklich so heißt (was es schon gibt, darf bleiben)
+  if (K.table === 'table_spots') {
+    const shown = (n: string) => nameKey(n).replace(/^tisch(?=\d)/, ''), known = new Set(old.map(o => o.name_key));
+    const same = places.find((r, i) => places.some((x, j) => j < i && shown(x.name) === shown(r.name) && !(known.has(nameKey(x.name)) && known.has(nameKey(r.name)))));
+    if (same) fail(400, 'Einen „Tisch ' + shown(same.name) + '“ gibt es schon. Bitte einen anderen Namen wählen, sonst sehen beide gleich aus.');
+  }
   // Gleiche Einträge behalten ihre ID (Tischlinks mit QR-Code bleiben beim Umsortieren und Umbenennen gültig)
   const usedIds = new Set<string>();
   const keepId = (r: { name: string; from: string }) => {
@@ -138,20 +152,41 @@ async function applyPlaces(env: Env, con: ConRow, K: typeof PLACES[keyof typeof 
       spotRoom.set(r.name, hit ? hit.name : '');
     }
   }
-  // Löschen mit Umzug: Partien des alten Eintrags ziehen vorher in einen Eintrag der neuen Liste.
-  const mv = b.moveTo as { from?: string; to?: string } | undefined;
+  // Was aus jedem bisherigen Eintrag wird: umbenannt (auch nur anders geschrieben), beim Löschen umgezogen – oder ersatzlos weg
+  const mv = b.moveTo as { from?: string; to?: string } | undefined, target = new Map<string, string>();
+  for (const o of old) {
+    const r = places.find(r => r.from && nameKey(r.from) === o.name_key) || places.find(r => nameKey(r.name) === o.name_key && !(r.from && old.some(x => x.name_key === nameKey(r.from))));
+    if (r) target.set(o.name_key, r.name);
+  }
+  const renamed = old.filter(o => target.has(o.name_key) && target.get(o.name_key) !== o.name);
+  let movedFrom: typeof old[number] | undefined;
   if (mv?.from) {
     const to = places.find(r => nameKey(r.name) === nameKey(String(mv.to ?? '')));
-    const from = old.find(o => o.name_key === nameKey(String(mv.from)));
-    if (!to || !from) fail(400, 'Bitte wähle, wohin die Tische umziehen.');
-    await env.DB.prepare(`UPDATE game_tables SET ${K.col} = ? WHERE con_id = ? AND ${K.col} = ? AND status != 'deleted'`).bind(to!.name, con.id, from!.name).run();
+    movedFrom = old.find(o => o.name_key === nameKey(String(mv.from)));
+    if (!to || !movedFrom) fail(400, 'Bitte wähle, wohin die Tische umziehen.');
+    target.set(movedFrom!.name_key, to!.name);
   }
-  const renamed = places.filter(r => r.from && nameKey(r.from) !== nameKey(r.name) && old.some(o => o.name_key === nameKey(r.from)));
-  const kept = new Set([...keys, ...renamed.map(r => nameKey(r.from))]);
-  for (const o of old.filter(o => !kept.has(o.name_key))) {
-    const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM game_tables WHERE con_id = ? AND ${K.col} = ? AND status != 'deleted' AND start_ms + duration_min * 60000 > ?`).bind(con.id, o.name, Date.now()).first<{ n: number }>();
-    if (n?.n) fail(409, K.inIt + ' „' + o.name + '“ ' + (n.n === 1 ? 'ist noch eine Partie' : 'sind noch ' + n.n + ' Partien') + ' geplant. Bitte erst verlegen.');
+  const now = Date.now(), ahead = (await env.DB.prepare("SELECT * FROM game_tables WHERE con_id = ? AND status != 'deleted' AND start_ms + duration_min * 60000 > ? ORDER BY start_ms").bind(con.id, now).all<TableRow>()).results;
+  const at = (t: TableRow) => nameKey(String((K.col === 'room' ? t.room : t.spot) || ''));
+  for (const o of old.filter(o => !target.has(o.name_key))) {
+    const n = ahead.filter(t => at(t) === o.name_key).length;
+    if (n) fail(409, K.inIt + ' „' + o.name + '“ ' + (n === 1 ? 'ist noch eine Partie' : 'sind noch ' + n + ' Partien') + ' geplant. Bitte erst verlegen.');
   }
+  // Umzug: Ein Tisch trägt zur selben Zeit nur eine Partie (Dauerspiele zählen nicht) – wie beim Verlegen einer einzelnen Partie
+  const moving = movedFrom ? ahead.filter(t => at(t) === movedFrom!.name_key) : [], dest = movedFrom ? target.get(movedFrom.name_key)! : '';
+  if (K.col === 'spot') for (const t of moving.filter(t => !t.multi_day)) {
+    const busy = ahead.find(x => !moving.includes(x) && !x.multi_day && target.get(at(x)) === dest && x.start_ms < t.start_ms + t.duration_min * 60e3 && x.start_ms + x.duration_min * 60e3 > t.start_ms);
+    if (busy) fail(409, '„' + t.game + '“ (' + whenText(t.start_ms, con.time_zone) + ') kann nicht umziehen: ' + (/^\d/.test(dest) ? 'Tisch ' + dest : '„' + dest + '“') + ' ist dann schon belegt („' + busy.game + '“). Bitte einen anderen Tisch wählen oder die Partie zuerst verlegen.');
+  }
+  // Alte Schreibweise → neuer Name, in einem Schritt: So geht es auch gut, wenn zwei Einträge ihre Namen tauschen
+  const pairsOf = async (table: string, col: string) => JSON.stringify((await env.DB.prepare(`SELECT DISTINCT ${col} AS v FROM ${table} WHERE con_id = ? AND ${col} != ''`).bind(con.id).all<{ v: string }>()).results
+    .map(x => [x.v, target.get(nameKey(x.v)) ?? x.v]).filter(([v, to]) => v !== to));
+  const follow = async (table: string, col: string) => env.DB.prepare(`UPDATE ${table} SET ${col} = (SELECT json_extract(j.value, '$[1]') FROM json_each(?2) j WHERE json_extract(j.value, '$[0]') = ${table}.${col})
+    WHERE con_id = ?1 AND ${col} IN (SELECT json_extract(value, '$[0]') FROM json_each(?2))`).bind(con.id, await pairsOf(table, col));
+  const destRoom = K.col === 'spot' && dest ? spotRoom.get(dest) || '' : '';
+  const follows = [await follow('game_tables', K.col), ...(K.col === 'room' ? [await follow('programme', 'room'), await follow('table_spots', 'room')] : []),
+    // Der neue Tisch steht fest in einem Raum: Die Partien ziehen auch dorthin
+    ...(destRoom && moving.length ? [env.DB.prepare("UPDATE game_tables SET room = ? WHERE con_id = ? AND room != '' AND id IN (SELECT value FROM json_each(?))").bind(destRoom, con.id, JSON.stringify(moving.map(t => t.id)))] : [])];
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM ${K.table} WHERE con_id = ?`).bind(con.id),
     ...places.map(r => K.table === 'table_spots'
@@ -163,19 +198,19 @@ async function applyPlaces(env: Env, con: ConRow, K: typeof PLACES[keyof typeof 
           .bind(tid, con.id, r.name, nameKey(r.name), r.hint, r.sort, room, keep ? prev!.x ?? null : null, keep ? prev!.y ?? null : null);
       })()
       : env.DB.prepare(`INSERT INTO ${K.table} (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)`).bind(keepId(r), con.id, r.name, nameKey(r.name), r.hint, r.sort)),
-    ...renamed.map(r => env.DB.prepare(`UPDATE game_tables SET ${K.col} = ? WHERE con_id = ? AND ${K.col} = ?`).bind(r.name, con.id, old.find(o => o.name_key === nameKey(r.from))!.name)),
-    // Räume: Tische ziehen beim Umbenennen mit; gelöschter Raum → Tische in den Raum, in den die Partien umziehen (sonst „jeder Raum“)
+    // Partien, Programm und Tische ziehen mit; Tische eines ersatzlos gelöschten Raums stehen danach in „jeder Raum“
+    ...follows,
     ...(K.table === 'rooms' ? [
-      ...renamed.map(r => env.DB.prepare('UPDATE table_spots SET room = ? WHERE con_id = ? AND room = ?').bind(r.name, con.id, old.find(o => o.name_key === nameKey(r.from))!.name)),
-      ...old.filter(o => !kept.has(o.name_key)).map(o => env.DB.prepare('UPDATE table_spots SET room = ? WHERE con_id = ? AND room = ?')
-        .bind(mv?.from && nameKey(String(mv.from)) === o.name_key ? (places.find(r => nameKey(r.name) === nameKey(String(mv.to ?? '')))?.name || '') : '', con.id, o.name)),
+      env.DB.prepare("UPDATE table_spots SET room = '' WHERE con_id = ?1 AND room != '' AND room NOT IN (SELECT name FROM rooms WHERE con_id = ?1)").bind(con.id),
       // Tische, die dabei den Raum wechseln, verlieren ihren Platz auf dem Plan; Pläne gelöschter Räume fallen weg
       env.DB.prepare(`UPDATE table_spots SET x = NULL, y = NULL WHERE con_id = ? AND x IS NOT NULL AND room NOT IN (SELECT name FROM rooms WHERE con_id = ?)`).bind(con.id, con.id),
       env.DB.prepare('DELETE FROM room_plans WHERE con_id = ? AND room_id NOT IN (SELECT id FROM rooms WHERE con_id = ?)').bind(con.id, con.id),
     ] : []),
     bump(env, con.id),
   ]);
-  return { ok: true, renamed: renamed.length };
+  // Umgezogene Partien: Nachricht an alle, die damit rechnen (Umbenennen allein ist kein Umzug)
+  for (const t of moving) await changePush(env, con, t, { ...t, [K.col]: dest, ...(destRoom && t.room ? { room: destRoom } : {}) }, '');
+  return { ok: true, renamed: renamed.length, moved: moving.length };
 }
 
 /* ---------- Con-Einstellungen ---------- */
@@ -269,5 +304,13 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   noteChanges(env, { name: con.name, subtitle: con.subtitle, firstDay: con.first_day, lastDay: con.last_day, startTime: con.start_time, endTime: con.end_time, status: con.status, ...settingsOf(con), endMovedMs: undefined },
     { name: c.name, subtitle: c.subtitle, firstDay: c.firstDay, lastDay: c.lastDay, startTime: c.startTime, endTime: c.endTime, status, ...settings, endMovedMs: undefined }, CON_LABELS);
   const fresh = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(con.id).first<ConRow>();
-  return json({ ok: true, con: { ...publicCon(fresh!), color: barColor(settingsOf(fresh!).theme), boardClosed: await boardClosed(env, fresh!), boardClosedSetting: settingsOf(fresh!).boardClosed ?? null, nameMode: nameModeOf(fresh!), formStamp: conFormStamp(fresh!) } });
+  const warnings: string[] = [];
+  if (c.firstDay !== con.first_day || c.lastDay !== con.last_day) { // Zeitraum geändert: Wer hat Tage oder Nächte, die es nicht mehr gibt?
+    const { results } = await env.DB.prepare(`SELECT DISTINCT g.id, (SELECT TRIM(first_name || ' ' || last_name) FROM registrants WHERE registration_id = g.id ORDER BY sort LIMIT 1) AS name
+      FROM registrations g JOIN registrants p ON p.registration_id = g.id, json_each(p.days) d
+      WHERE g.con_id = ?1 AND g.status IN ('pending', 'confirmed', 'waitlist') AND (d.value < ?2 OR d.value > ?3 OR (p.stay = 'night' AND d.value = ?3)) ORDER BY g.ref_no`).bind(con.id, c.firstDay, c.lastDay).all<{ name: string }>();
+    if (results.length) warnings.push(tf(results.length === 1 ? 'Eine Anmeldung hat noch Tage oder Nächte außerhalb des neuen Zeitraums: {*}. Bitte unter „Anmeldungen“ anpassen.' : '{*} Anmeldungen haben noch Tage oder Nächte außerhalb des neuen Zeitraums: {*}. Bitte unter „Anmeldungen“ anpassen.', await langOf(req, env),
+      ...(results.length === 1 ? [] : [results.length]), results.slice(0, 5).map(x => x.name).join(', ') + (results.length > 5 ? ' …' : '')));
+  }
+  return json({ ok: true, warnings, con: { ...publicCon(fresh!), color: barColor(settingsOf(fresh!).theme), boardClosed: await boardClosed(env, fresh!), boardClosedSetting: settingsOf(fresh!).boardClosed ?? null, nameMode: nameModeOf(fresh!), formStamp: conFormStamp(fresh!) } });
 }

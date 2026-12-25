@@ -49,7 +49,7 @@ export function quickButtons(c: ConRow) {
 }
 
 function pickIn(v: Record<string, unknown>, i: number): QuickPick {
-  const no = ' (Eintrag ' + (i + 1) + ')';
+  const no = ' (' + (i + 1) + '. eigene Schnellauswahl)';
   const title = line(v.title, 60, 'den Titel' + no);
   if (/kneipen\s*-?\s*quiz|pub\s*-?\s*quiz|clocktower/i.test(title)) fail(400, '„' + title + '“ gibt es schon als eingebaute Schnellauswahl – dort einschalten.');
   const icon = String(v.icon ?? '🎲');

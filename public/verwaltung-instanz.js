@@ -1,7 +1,7 @@
 // Einstellungen der Con-Verwaltung (Startseite › ⚙️ Einstellungen): eigener Admin-Zugang, weitere Admins, Teilnehmer-Konten.
 // Gilt für die ganze Instanz, nicht für eine Con. Helfer kommen von app.js (k).
 import { printRecovery, tfaSetup } from './zwei-faktor.js';
-import { T, tf, pluralT } from './verwaltung-i18n.js';
+import { T, tf, pluralT, fold } from './verwaltung-i18n.js';
 import { needField } from './pruefregeln.js';
 
 export function instanceSections(k) {
@@ -65,14 +65,14 @@ export function instanceSections(k) {
     const when = ms => ms ? new Date(ms).toLocaleDateString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'nie';
     const exists = new Set(accts.accounts.map(a => a.id));
     for (const id of [...acctSel]) if (!exists.has(id)) acctSel.delete(id);
-    const shown = accts.accounts.filter(a => !acctQ.trim() || (a.name + ' ' + a.username + ' ' + a.email).toLowerCase().includes(acctQ.trim().toLowerCase())).slice(0, 200);
+    const shown = accts.accounts.filter(a => !acctQ.trim() || fold(a.name + ' ' + a.username + ' ' + a.email).includes(fold(acctQ.trim()))).slice(0, 200);
     const picked = accts.accounts.filter(a => acctSel.has(a.id));
     const row = a => el('div', { class: 'reg-row' },
       el('label', { class: 'reg-pick', title: T('Auswählen') }, el('input', { type: 'checkbox', 'aria-label': tf('Auswählen: {*}', a.name), checked: acctSel.has(a.id) ? true : null,
         onchange: e => { e.target.checked ? acctSel.add(a.id) : acctSel.delete(a.id); rerender(); } })),
       el('div', { class: 'type' }, el('div', { class: 'type-h' },
         el('span', { class: 'grow' }, el('b', { text: a.name + ' · ' + a.username }),
-          el('small', { text: [a.email, a.hasPassword ? T('Passwort gesetzt') : a.lastLoginMs ? T('meldet sich per Link an') : T('noch nie angemeldet'), a.tfa ? T('Zwei-Faktor an') : '', tf('zuletzt aktiv {*}', when(a.lastActiveMs)), a.lastLoginMs ? tf('zuletzt angemeldet {*}', when(a.lastLoginMs)) : ''].filter(Boolean).join(' · ') }),
+          el('small', { text: [a.email, a.hasPassword ? T('Passwort gesetzt') : a.lastLoginMs || a.onBoard ? T('meldet sich per Link an') : T('noch nie angemeldet'), a.tfa ? T('Zwei-Faktor an') : '', tf('zuletzt aktiv {*}', when(a.lastActiveMs)), a.lastLoginMs ? tf('zuletzt angemeldet {*}', when(a.lastLoginMs)) : ''].filter(Boolean).join(' · ') }),
           a.cons.length ? el('small', { title: a.cons.length > 3 ? a.cons.join(', ') : null, text: a.cons.length > 4 ? tf('Cons: {*} und {*} weitere', a.cons.slice(0, 3).join(', '), a.cons.length - 3) : tf('Cons: {*}', a.cons.join(', ')) }) : null),
         btn(T('Zugang zurücksetzen'), 'btn-ghost btn-sm', e => acctRun([a], 'reset', e.currentTarget)),
         btn(T('Löschen'), 'btn-ghost btn-sm danger-link', e => acctRun([a], 'delete', e.currentTarget)))),
@@ -131,7 +131,7 @@ export function instanceSections(k) {
     const name = el('input', { type: 'text', maxlength: 32, autocapitalize: 'none', spellcheck: 'false', placeholder: T('z. B. kim'), 'aria-label': T('Benutzername des neuen Admins') });
     const add = btn(T('Einladen'), 'btn-primary', () => !name.value.trim() ? needField(name, T('Bitte einen Benutzernamen eingeben.')) : busy(add, async () => {
       const r = await rootApi('/api/admin/admins/add', { username: name.value.trim() });
-      adminLink = r; admins = null; name.value = ''; document.getElementById('toast').hidden = true; rerender(); // alte Fehlermeldung verdeckt sonst den Link
+      adminLink = r; admins = null; name.value = ''; document.querySelectorAll('#toast, .toast').forEach(t => { t.hidden = true; }); rerender(); // alte Fehlermeldung verdeckt sonst den Link
     }));
     name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add.click(); } });
     const row = a => {

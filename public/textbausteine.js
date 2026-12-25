@@ -179,16 +179,19 @@ export function textEditor(o) {
   const cur = list.find(x => x.id === d.tpl);
   // Vorhandene Bausteine ändern nur Admins: die Orga speichert ihren Stand unter einem neuen Namen
   const mine = cur && cache.canEdit === false;
-  const save = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
-    const name = mine ? prompt(T('Name für den neuen Textbaustein (vorhandene ändert nur ein Admin):'), cur.name.slice(0, 58) + ' 2')
+  const saveAs = fresh => async () => {
+    const name = mine || fresh ? prompt(mine ? T('Name für den neuen Textbaustein (vorhandene ändert nur ein Admin):') : T('Name für den neuen Textbaustein:'), cur.name.slice(0, 58) + ' 2')
       : prompt(T('Name des Textbausteins (gleicher Name ersetzt den alten):'), cur ? cur.name : '');
-    if (name == null || !name.trim()) return;
+    if (name == null) return;
+    if (!name.trim()) { o.toast(T('Nicht gespeichert: Bitte einen Namen für den Textbaustein eingeben.'), 5000); return; }
     try {
       const r = await o.api('orga/textbausteine', { kind: o.kind, name: name.trim(), subject: d.subject, body: d.body });
       cache.templates = r.templates; const t = r.templates.find(x => x.kind === o.kind && x.name.toLowerCase() === name.trim().toLowerCase()); d.tpl = t ? t.id : '';
       o.toast(r.replaced ? tf('Textbaustein „{*}“ aktualisiert.', name.trim()) : tf('Als Textbaustein „{*}“ gespeichert.', name.trim())); o.rerender();
     } catch (e) { o.toast(e.message, 6000); }
-  } }, mine ? T('Als neuen Textbaustein speichern') : cur ? T('Speichern') : T('Als Textbaustein speichern'));
+  };
+  const save = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: saveAs(false) }, mine ? T('Als neuen Textbaustein speichern') : cur ? T('Speichern') : T('Als Textbaustein speichern'));
+  const copy = cur && !mine ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: saveAs(true) }, T('Als neuen Textbaustein speichern')) : null;
   const del = cur && cache.canEdit !== false ? el('button', { class: 'btn btn-ghost btn-sm danger-link', type: 'button', onclick: async () => {
     if (!confirm(tf('Textbaustein „{*}“ löschen?', cur.name))) return;
     try { const r = await o.api('orga/textbausteine/loeschen', { id: cur.id }); cache.templates = r.templates; d.tpl = ''; o.toast(T('Gelöscht.')); o.rerender(); } catch (e) { o.toast(e.message, 6000); }
@@ -196,7 +199,7 @@ export function textEditor(o) {
 
   box.append(
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Textbaustein') }),
-      el('div', { class: 'actions', style: 'align-items:center' }, sel, save, del),
+      el('div', { class: 'actions', style: 'align-items:center' }, sel, save, copy, del),
       el('p', { class: 'help', text: T('Gespeicherte Texte gelten für alle Cons dieser Seite – praktisch für die nächste Con.') })),
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Betreff') }), subj),
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Text') }), body,

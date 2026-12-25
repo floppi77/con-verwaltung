@@ -14,7 +14,7 @@ Organisiere deine Brettspiel-Con von der Anmeldung bis zur Abrechnung. Auf der L
 
 - **Anmeldung:** Einladungen und Rundmails verschicken, Tarife und Ermäßigungen festlegen, Wartelisten führen.
 - **Unterkunft:** Zimmeraufteilungen vorschlagen lassen, die Familien und Zimmerwünsche berücksichtigen.
-- **Verpflegung:** Mahlzeiten abfragen, Kochteams einteilen und Einkaufslisten aus Rezepten erstellen.
+- **Verpflegung:** Mahlzeiten abfragen, Kochteams einteilen und Einkaufslisten aus Rezepten erstellen. Die Küche bekommt einen eigenen Link nur zum Ansehen und Drucken, mit oder ohne Namen.
 - **Spieltische:** Freie Plätze im Raumplan finden, im Tisch-Chat Absprachen treffen und Push-Nachrichten erhalten, wenn man nachrückt oder eine Partie verlegt oder abgesagt wird.
 - **Spielpartner:** Passende Mitspieler einladen oder Regeln erklären, ohne selbst mitzuspielen.
 - **Programm:** Partien, Mahlzeiten und Veranstaltungen in „Mein Plan“ sammeln und im eigenen Kalender abonnieren.
@@ -64,7 +64,7 @@ Run your board game convention from registration to final accounts. Guests can f
 
 - **Registration:** Send invitations and group emails, set rates and discounts, and manage waiting lists.
 - **Accommodation:** Get suggested room assignments that take families and room preferences into account.
-- **Meals:** Collect meal choices, assign cooking teams and generate shopping lists from recipes.
+- **Meals:** Collect meal choices, assign cooking teams and generate shopping lists from recipes. Give the kitchen its own view-and-print link, with or without names.
 - **Game tables:** Find open seats on the room map, chat with your table and get push notifications when you move off the waiting list or a game is moved or cancelled.
 - **Players and teachers:** Invite players looking for a game or teach the rules without taking a seat.
 - **Schedule:** See games, meals and events in “My plan” and subscribe in your own calendar.

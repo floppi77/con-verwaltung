@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_pdfs import (A4, BORDER, GOLD, GOLD_SOFT, GREEN, GREEN_DARK, GREEN_SOFT, H, M, MUTED, ROOT, SURFACE2, TEXT, W,  # noqa: E402
                         HexColor, Paragraph, canvas, header, logo_image, mm, para, rounded, style, white)
+from rechte import ROLES, rights  # noqa: E402
 
 REPO = 'https://github.com/floppi77/con-verwaltung'
 VERSION = __import__('json').loads((ROOT / 'package.json').read_text())['version']  # version the PDF was generated with
@@ -167,7 +168,7 @@ def build():
              'send a <b>test email</b> first, then save. Emails go out in the language set for everyone.')
     y = step(y, 7, 'Set up the con',
              'In Management under <b>Con</b>: <b>Modules</b> (what the con uses – e.g. board only, registration only or free without prices; default: everything), <b>Location &amp; dates</b> (also the time zone if the con takes place abroad), <b>Name &amp; appearance</b> (colour scheme, logo, favicon); under <b>Food</b> the <b>meal plan</b> (meals at a set time or with start and end; for self-catering: cook / order / everyone for themselves per meal; shopping lists under Cooking &amp; shopping, 20 recipe templates with allergens under Recipe collection); '
-             'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields, “Rules explainer needed”) and <b>Quick pick</b> (pub quiz, Clocktower, filler games, Werewolves, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password). <b>“Jump to …”</b> at the top of the menu finds every section. Changed something by mistake? <b>Con › Change history</b> restores any changed setting. '
+             'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields, “Rules explainer needed”) and <b>Quick pick</b> (pub quiz, Clocktower, filler games, Werewolves, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password); for the kitchen, a <b>kitchen link</b> for viewing and printing only under <b>Food › Kitchen</b>. <b>“Jump to …”</b> at the top of the menu finds every section. Changed something by mistake? <b>Con › Change history</b> restores any changed setting. '
              'On the start page set the status (menu with the three dots on the con): <b>draft</b> is seen only by admin and organisers, <b>active</b> by everyone; after the con <b>“Archive”</b> – '
              'then it is listed under <b>“Archived cons”</b> to look back at. The bar at the top leads back with <b>“Cons”</b>.')
     y = step(y, 8, 'Open registration (if you use it)',
@@ -216,6 +217,11 @@ def build():
         'Under <b>“Find a game”</b> people say when they are free; the board shows matching tables, and table hosts choose which of the people looking to invite.',
     ])
     # ---------- Images ----------
+    y = heading(y, 'The different accounts and what they may do', 40 * mm)
+    y = text(y, 'Give everyone only the access they need. Organiser and kitchen links can be revoked at any time.')
+    y = table(y, ROLES['en'])
+    y = rights(c, y, need, 'en')
+
     y = heading(y, 'Images: logo and favicon', 22 * mm)
     y = text(y, 'Con-Verwaltung doesn\'t store the logo and favicon itself, only their <b>address</b>. So for both you need a '
                 '<b>direct image address</b> that starts with <b>https://</b> and shows only the image in the browser (no preview page).')

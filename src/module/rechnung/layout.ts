@@ -114,7 +114,7 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
     for (const w of wrap(ln, 250, 10.5)) { p.text(M, ry, w, { size: 10.5 }); ry += 13.5; }
   const meta: [string, string][] = [[t.no, s.number], [t.date, dateText(s.issueDate, v)], [t.ref, s.ref], [t.period, period(s.periodFrom, s.periodTo, v)]];
   if (s.currency) meta.push([v === 'de' ? 'Währung' : 'Currency', s.currency]);
-  if (s.dueDate && !credit) meta.push([t.due, dateText(s.dueDate, v)]);
+  if (s.dueDate && !credit && !(s.paid && s.paid.amount >= s.gross)) meta.push([t.due, dateText(s.dueDate, v)]);
   if (s.recipient.vatId) meta.push([t.customerVat, s.recipient.vatId]);
   if (s.recipient.reference) meta.push([v === 'de' ? 'Ihre Referenz' : 'Your reference', s.recipient.reference]);
   let my = top + 8;

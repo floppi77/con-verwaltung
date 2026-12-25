@@ -81,6 +81,8 @@ PinnwandModul.registrieren('essen', ctx => {
       if (!who) return;
       try {
         const m = await backend.myMeals(who), e = m.entries.find(x => x.poll_id === p.id);
+        // Laut Anmeldung an dem Tag nicht da: nicht vorab anhaken (sonst zählt die Küche jemanden mit, der gar nicht kommt)
+        if (m.present && !e) { boxes.forEach((b, i) => { if (!m.present.includes(p.slots[i].date || p.slots[i].day)) b.checked = false; }); hidePast(); }
         if (e) { hadEntry = true; boxes.forEach(b => { b.checked = m.slots.includes(b.value); }); nope.hidden = !single || !boxes[0].checked || boxes[0].disabled; }
         // Wer zuletzt „Nein“ gesagt hat, hat keine Ernährungsform gespeichert: dann gilt wieder die aus der Anmeldung
         if (e && m.slots.some(id => p.slots.some(s => s.id === id))) { note.value = e.note; if (diet) diet.forEach(d => { d.checked = d.value === e.diet; }); }

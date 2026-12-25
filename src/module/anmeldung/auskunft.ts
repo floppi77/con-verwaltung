@@ -184,9 +184,9 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
   if (!people.length) L.push('Keine Einträge.');
   // Alle Abfragen zur Pinnwand in einem Rutsch: Kostenlos erlaubt die Datenbank nur 50 je Aufruf, bei mehreren Cons wären es sonst mehr
   const Q = {
-    tables: 'SELECT day, clock, game, room, description FROM game_tables WHERE host_id = ? ORDER BY start_ms',
+    tables: "SELECT day, clock, game, room, description, (SELECT s.comment FROM seats s WHERE s.table_id = game_tables.id AND s.person_id = game_tables.host_id LIMIT 1) AS self FROM game_tables WHERE host_id = ? ORDER BY start_ms",
     expl: 'SELECT day, clock, game FROM game_tables WHERE explainer_id = ? ORDER BY start_ms',
-    seats: 'SELECT s.kind, s.comment, t.day, t.clock, t.game FROM seats s JOIN game_tables t ON t.id = s.table_id WHERE s.person_id = ? ORDER BY t.start_ms',
+    seats: 'SELECT s.kind, s.comment, t.day, t.clock, t.game FROM seats s JOIN game_tables t ON t.id = s.table_id WHERE s.person_id = ? AND t.host_id != s.person_id ORDER BY t.start_ms',
     chat: 'SELECT m.text, m.created_ms, t.game AS ctx FROM table_messages m JOIN game_tables t ON t.id = m.table_id WHERE m.person_id = ? ORDER BY m.created_ms LIMIT ' + (MAX_MSG + 1),
     dm: 'SELECT text, created_ms, topic AS ctx FROM direct_messages WHERE from_id = ? ORDER BY created_ms LIMIT ' + (MAX_MSG + 1),
     market: 'SELECT m.text, m.created_ms, i.title AS ctx FROM market_messages m JOIN market_items i ON i.id = m.item_id WHERE m.from_id = ? ORDER BY m.created_ms LIMIT ' + (MAX_MSG + 1),
@@ -213,8 +213,8 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
     L.push('', '--- ' + conName(p.con_id) + ' ---');
     row('Name auf der Pinnwand', p.name); row('Nickname', p.nickname); row('Vor- und Nachname', [p.first_name, p.last_name].filter(Boolean).join(' '));
     row('E-Mail-Adresse für „PIN vergessen“', p.email); row('PIN', p.pin_hash ? 'gesetzt (nur als Prüfwert gespeichert, nicht lesbar)' : 'keine'); row('Angelegt am', when(p.created_ms));
-    const tables = rows<{ day: string; clock: string; game: string; room: string; description: string }>('tables');
-    if (tables.length) { L.push('Eröffnete Tische:'); for (const t of tables) L.push('  • ' + dd(t.day) + ' ' + t.clock + ' – ' + own(t.game + (t.room ? ' (' + t.room + ')' : '') + (t.description ? ': ' + t.description : ''))); }
+    const tables = rows<{ day: string; clock: string; game: string; room: string; description: string; self: string | null }>('tables');
+    if (tables.length) { L.push('Eröffnete Tische:'); for (const t of tables) L.push('  • ' + dd(t.day) + ' ' + t.clock + ' – ' + own(t.game + (t.room ? ' (' + t.room + ')' : '') + (t.description ? ': ' + t.description : '')) + (t.self !== null ? ' – spielt selbst mit' + (t.self ? ', Kommentar: ' + own(t.self) : '') : '')); }
     const expl = rows<{ day: string; clock: string; game: string }>('expl');
     if (expl.length) { L.push('Zum Regelerklären eingetragen:'); for (const t of expl) L.push('  • ' + dd(t.day) + ' ' + t.clock + ' – ' + own(t.game)); }
     const seats = rows<{ kind: string; comment: string; day: string; clock: string; game: string }>('seats');

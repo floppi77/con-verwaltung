@@ -11,6 +11,9 @@ const RULES = [
   ['soja', 'soja|' + W + 'soya?' + E], ['sellerie', 'sellerie|celery|celeriac'], ['senf', W + 'senf|mustard'], ['sesam', 'sesam'], ['lupine', 'lupin'], // i18n-ok: Suchmuster
   ['sulfit', 'sulfit|sulphit|schwefel'], ['fruktose', 'fru[kc]tose'], ['histamin', 'histamin'], // i18n-ok: Suchmuster
 ].map(([key, re]) => [key, new RegExp(re, 'iu')]);
+/** „keine“, „nein“, „-“: ausdrücklich keine Allergie. „keine Nüsse“ dagegen heißt: verträgt keine Nüsse. */
+const NONE = /^(?:nein|nö|no|nope|nichts?|nix|nothing|n\s*\/?\s*a|x|(?:(?:ich habe|habe|hab|i have)\s+)?(?:keine?r?l?e?i?|none|no|not any)(?:\s+(?:mir\s+)?(?:bekannt(?:en?)?|known))?(?:\s+(?:allergien?|allergy|allergies|unverträglichkeit(?:en)?|intolerances?|besonderheiten?))*(?:\s+(?:bekannt|vorhanden|known))?)$/iu; // i18n-ok: Suchmuster
+export const noAllergy = text => { const t = String(text ?? '').replace(/[.!?,;:()\-–—_*]+/g, ' ').replace(/\b(?:und|oder|and|or)\b/giu, ' ').replace(/\s+/g, ' ').trim(); return !t || NONE.test(t); };
 const fold = s => s.toLocaleLowerCase('de-DE').replace(/[.!?\s]+/g, ' ').trim();
 
 /** Gruppen einer Angabe: bekannte Schlüssel, sonst der Text selbst (kurz) bzw. „sonst“ (ganzer Satz). */
@@ -28,7 +31,24 @@ export function groupsOf(text) {
 /** [{ name, text, who }] → [{ key, text, n, items }], häufigste zuerst; „sonst“ am Schluss. n zählt Personen, nicht Einträge. */
 export function groupAllergies(list) {
   const g = new Map();
-  for (const x of list) for (const [key, text] of groupsOf(x.text)) { if (!g.has(key)) g.set(key, { key, text, items: [] }); g.get(key).items.push(x); }
+  for (const x of list.filter(y => !noAllergy(y.text))) for (const [key, text] of groupsOf(x.text)) { if (!g.has(key)) g.set(key, { key, text, items: [] }); g.get(key).items.push(x); }
   return [...g.values()].map(x => ({ ...x, n: persons(x.items) })).sort((a, b) => (a.key === 'sonst') - (b.key === 'sonst') || b.n - a.n || (a.text || a.key).localeCompare(b.text || b.key, 'de'));
+}
+/** Personen mit mehreren Allergien: [{ groups, n }] je Kombination, häufigste zuerst. So ist klar, dass dieselbe Person in mehreren Zeilen steht. */
+export function combos(groups) {
+  const by = new Map(), out = new Map();
+  for (const g of groups) for (const x of g.items) { const w = x.who || x.name; if (!by.has(w)) by.set(w, new Set()); by.get(w).add(g); }
+  for (const s of by.values()) if (s.size > 1) { const l = groups.filter(g => s.has(g)), k = l.map(g => g.key).join('|'); if (!out.has(k)) out.set(k, { groups: l, n: 0 }); out.get(k).n++; }
+  return [...out.values()].sort((a, b) => b.n - a.n);
+}
+/**
+ * Namen im Freitext verdecken („Max verträgt keine Nüsse“ → „[Name] verträgt keine Nüsse“), für Küchen-Links ohne Namen.
+ * Wörter, die selbst ein Allergen sind (Nachname „Fisch“), und Angaben, die nur aus solchen Wörtern bestehen („Apfel“), bleiben: Eine Allergie darf nie verschwinden.
+ */
+export function hideNames(text, words) {
+  const w = [...new Set((words || []).map(x => String(x || '').trim()).filter(x => x.length > 1 && !RULES.some(([, re]) => re.test(x))))].sort((a, b) => b.length - a.length);
+  if (!w.length) return String(text || '');
+  const re = new RegExp('(?<![\\p{L}\\d])(?:' + w.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')s?(?![\\p{L}\\d])', 'giu');
+  return String(text || '').split(/([,;/+&\n])/).map(part => /[\p{L}\d]/u.test(part.replace(re, '')) ? part.replace(re, '[Name]') : part).join(''); // i18n-ok: in beiden Sprachen gleich
 }
 export const persons = items => new Set(items.map(x => x.who || x.name)).size;

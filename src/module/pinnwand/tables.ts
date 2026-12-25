@@ -147,7 +147,7 @@ export async function createTable(req: Request, env: Env, con: ConRow) {
       copied = (await env.DB.prepare("SELECT s.person_id, pe.name FROM seats s JOIN people pe ON pe.id = s.person_id WHERE s.table_id = ? AND s.kind = 'player' ORDER BY s.created_ms, s.id")
         .bind(src.id).all<{ person_id: string; name: string }>()).results.filter(x => !(hostPlays && x.person_id === p.id));
       fromGame = src.game;
-      if (copied.length + (hostPlays ? 1 : 0) > max) fail(400, 'Am alten Tisch sitzen ' + (copied.length + (hostPlays ? 1 : 0)) + ' Personen – bitte mindestens so viele Plätze wählen.');
+      if (copied.length + (hostPlays ? 1 : 0) > max) fail(400, hostPlays ? 'Mit dir zusammen sind es ' + (copied.length + 1) + ' Personen – bitte mindestens so viele Plätze wählen.' : 'Am alten Tisch sitzen ' + copied.length + ' Personen – bitte mindestens so viele Plätze wählen.');
     }
     const stmts = [
       env.DB.prepare(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, extra2, extra3, max_players, host_id, co_lead, description, status, created_ms, multi_day, level, explains, explain_need)

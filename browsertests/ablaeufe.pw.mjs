@@ -321,3 +321,22 @@ test('Küche: gleiche Allergien in einer Zeile mit Anzahl, Namen und Tage erst u
   await expect(row).toContainText(/\d+ Person/); await expect(row.locator('.al-name').first()).toBeHidden(); await row.locator('.zl-b').click(); await expect(row.locator('.al-name').first()).toBeVisible(); await expect(row.locator('.al-p small').first()).toContainText(/(Mo|Di|Mi|Do|Fr|Sa|So)/);
   const veg = p.locator('.diet-list .al > li').first(); await expect(veg.locator('.al-name').first()).toBeHidden(); await veg.locator('.zl-b').click(); await expect(veg.locator('.al-name').first()).toBeVisible(); await clean(p);
 });
+
+test('Küchen-Link: erstellen, öffnen ohne Anmeldung, drucken; gesperrt zeigt er nichts mehr', async ({ open }) => {
+  const { slug, K } = await laufend([]); await api(K + 'orga/module', { modules: { essen: true } }, admin());
+  const p = await open('admin', '/c/' + slug + '/verwaltung#kueche'), name = 'Jugendhof'; p.on('dialog', d => d.accept());
+  await p.locator('main input[placeholder*="Jugendhof"]').fill(name); await p.locator('main button', { hasText: 'Küchen-Link erstellen' }).click();
+  const url = p.locator('main input[readonly]').last(); await expect(url).toHaveValue(/\/kueche#k=/); const ziel = new URL(await url.inputValue()); await clean(p);
+  const k = await open('gast', ziel.pathname + ziel.hash, { allow: [401, 403, 404, 410] }); await expect(k.locator('main')).toContainText('Nur zum Ansehen.'); await clean(k);
+  await k.evaluate(() => { const o = window.open.bind(window); window.open = (...a) => { const w = o(...a); if (w) w.print = () => {}; return w; }; });
+  const [w] = await Promise.all([k.waitForEvent('popup'), k.locator('button', { hasText: 'Übersicht drucken' }).click()]); await expect(w.locator('h1')).toBeVisible(); await w.close();
+  await p.locator('main button', { hasText: 'Sperren' }).first().click(); await expect(p.locator('main')).not.toContainText('Sperren');
+  await k.reload(); await expect(k.locator('body')).toContainText('nichts (mehr) zu sehen'); await expect(k.locator('body')).not.toContainText('Nur zum Ansehen.');
+});
+test('Küchen-Link in der Demo: ohne Namen steht kein Name auf der Seite, mit Namen schon; auch auf Englisch', async ({ open }) => {
+  const a = await open('admin', '/c/demo/verwaltung#kueche'); await expect(a.locator('.allergy-list').first()).toBeVisible(); const namen = [...new Set(await a.locator('.allergy-list .al-name').allTextContents())]; expect(namen.length).toBeGreaterThan(2);
+  const ohne = await open('gast', '/c/demo/kueche#k=demo-kueche-ohne-namen-ansehen'), mit = await open('gast', '/c/demo/kueche#k=demo-kueche-mit-namen-ansehen'), en = await open('gast', '/c/demo/kueche#k=demo-kueche-ohne-namen-ansehen', { lang: 'en' });
+  await expect(ohne.locator('body')).toContainText('das sind keine zusätzlichen Personen'); await expect(mit.locator('body')).toContainText('das sind keine zusätzlichen Personen'); await expect(en.locator('body')).toContainText('they are not additional people');
+  const o = await ohne.content(), m = await mit.content(); for (const n of namen) { expect(o).not.toContain(n); expect(m).toContain(n); }
+  await clean(ohne); await clean(mit); await clean(en);
+});

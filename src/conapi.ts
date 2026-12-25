@@ -16,6 +16,7 @@ import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board, buildBoard } from './module/pinnwand/board';
 import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe, peopleList, orgaCreatePerson, resolveName } from './module/pinnwand/people';
 import { addPlayer, createTable, drawGroups, editTable, explain, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './module/pinnwand/tables';
+import { createKitchenLink, kitchenLinks, kitchenView, lockKitchenLink, showKitchenLink } from './module/essen/kuechenlink';
 import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, printContact, saveSettings, saveSpots, showOrgaKey } from './orga';
 import { dmInbox, dmRead, sendDm } from './module/pinnwand/dm';
 import { chatUnread, getChat, postChat } from './module/chat/chat';
@@ -68,6 +69,10 @@ const plain: Record<string, H> = {
   'POST orga/keys': createOrgaKey,
   'POST orga/keys/delete': deleteOrgaKey,
   'POST orga/keys/show': showOrgaKey,
+  'GET orga/kueche/links': kitchenLinks,
+  'POST orga/kueche/links': createKitchenLink,
+  'POST orga/kueche/links/show': showKitchenLink,
+  'POST orga/kueche/links/delete': lockKitchenLink,
   'POST orga/rooms': saveRooms,
   'POST orga/tische': saveSpots,
   'POST orga/raumplan/bild': uploadPlan,
@@ -286,16 +291,22 @@ async function draftOrga(req: Request, env: Env, con: ConRow) {
   return !!t && (await orgaOf(new Request(req.url, { headers: { authorization: 'Bearer ' + t } }), env, con)).orga;
 }
 
+/** Im Archiv gesperrt: alles, was Leute sähen oder ihnen Zugang gäbe. Aufräumen (löschen), Zahlungen, Rechnungen und Ausgaben gehen weiter. */
+const ARCHIVE_CLOSED = new Set(['orga/keys', 'orga/people/create', 'orga/messages', 'orga/module', 'orga/programm', 'orga/meals', 'orga/mealpolls', 'orga/rooms', 'orga/tische', 'orga/settings', 'orga/schnellauswahl',
+  'orga/raumplan/bild', 'orga/raumplan/plaetze', 'orga/raumplan/skizze', 'orga/kochen/eintrag', 'orga/kochen/rezept', 'orga/kueche/links', 'orga/anmeldung/einstellungen', 'orga/einladungen/senden', 'orga/einladungen/manuell', 'orga/rundmail/senden']);
+
 async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string): Promise<Response> {
   const isOrgaPath = rest.startsWith('orga/');
   // Raumplan-Bild: kommt über <img> ohne Zugang mit – auch bei Entwurf und Archiv (nur das Bild, keine Daten)
   const plan = req.method === 'GET' ? rest.match(/^raumplan\/([0-9a-f-]{36})$/) : null;
   if (plan) return planImage(env, con, plan[1], url);
+  if (rest === 'kueche' && req.method === 'GET') return kitchenView(req, env, con); // Küchen-Link: prüft Schlüssel, Entwurf, Archiv und Con-Ende selbst
   if (con.status === 'draft' && rest !== 'orga/login' && rest !== 'board' && !(await orgaOf(req, env, con)).orga && !(await draftOrga(req, env, con))) throw new ApiError(404, 'Diese Con gibt es nicht.');
   // Archiviert: nur noch der Admin sieht die Con (nur ansehen); alle anderen bekommen den Hinweis, dass sie vorbei ist.
   // Abmelden von Einladungen geht immer (Datenschutz).
   if (con.status === 'archived' && rest !== 'einladung/abmelden') {
     if (!(await orgaOf(req, env, con)).admin) throw new ApiError(410, ARCHIVED_MSG, { archived: true });
+    if (req.method === 'POST' && (ARCHIVE_CLOSED.has(rest) || /^orga\/people\/[^/]+\/(?!delete$)/.test(rest))) throw new ApiError(409, 'Diese Con ist archiviert und lässt sich hier nur noch ansehen. Zum Ändern stell sie auf der Startseite unter „⋯“ auf „Wieder aktiv“.');
     if (req.method === 'POST' && !isOrgaPath && !rest.startsWith('me') && rest !== 'seen') throw new ApiError(403, 'Diese Con ist archiviert – nur noch zum Ansehen.');
   }
   if (req.method === 'POST' && (MESSAGE.test(rest) || rest === 'push/subscribe')) needMessages(con); // „Private Nachrichten löschen“ nach der Con

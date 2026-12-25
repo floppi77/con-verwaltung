@@ -5,9 +5,9 @@ import { modulesOf, paidOk, paidOkSql } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { PBKDF2_ITERATIONS, hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from '../../crypto';
 import { attempt, giveBack, checkLock, clearFails, clientIp, recordFail, takeTry } from '../../lock';
-import { type ConRow, GONE_MSG, boardGone, needBoard, requireOrga, reauthLive } from '../../con';
+import { type ConRow, GONE_MSG, boardGone, bump, needBoard, requireOrga, reauthLive } from '../../con';
 import { nameKey } from '../../rules';
-import { freeDisplayName, freeNickName } from '../../names';
+import { findByFull, freeDisplayName, freeNickName, nameCandidates, nameModeOf } from '../../names';
 import { EMAIL, mailBudget, mailDown, mailCfg, mailLeft, sendMail } from '../../mail';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { base32Encode, groupSecret, newSecret, otpauthUri, verifyCode } from '../../totp';
@@ -367,7 +367,7 @@ export async function accessSend(req: Request, env: Env, con: ConRow, regId: str
   await env.DB.batch([env.DB.prepare('DELETE FROM access_mails WHERE registration_id = ?').bind(g.id), env.DB.prepare('UPDATE registrations SET access_sent_ms = NULL WHERE id = ?').bind(g.id)]);
   const r = await processAccess(env, 1, origin, g.id), missed = (await failedAccess(env, con.id)).get(g.id) || [];
   const now = await env.DB.prepare('SELECT access_sent_ms FROM registrations WHERE id = ?').bind(g.id).first<{ access_sent_ms: number | null }>();
-  return json({ ok: true, mailed: !!(now?.access_sent_ms && now.access_sent_ms > 1), missed, ...r });
+  return json({ ok: true, mailed: !!(now?.access_sent_ms && now.access_sent_ms > 1), missed, limit: (await mailBudget(env)) <= 0, ...r });
 }
 /** Orga: allen Bestätigten + Bezahlten, die noch keine Zugangs-Mail bekommen haben (Bestand vor den Konten), eine schicken. */
 export async function accessSendAll(req: Request, env: Env, con: ConRow) {
@@ -753,10 +753,10 @@ export async function accountTfaDisable(req: Request, env: Env) {
 
 /* ---------- Admin: alle Teilnehmer-Konten, Zwei-Faktor-Einstellung ---------- */
 export async function adminAccounts(env: Env) {
-  const { results } = await env.DB.prepare(`SELECT a.id, a.username, a.first_name, a.last_name, a.email, a.pw_hash != '' AS has_pw, a.totp_secret != '' AS tfa, a.created_ms, a.last_login_ms, a.last_active_ms,
+  const { results } = await env.DB.prepare(`SELECT a.id, a.username, a.first_name, a.last_name, a.email, a.pw_hash != '' AS has_pw, a.totp_secret != '' AS tfa, a.created_ms, a.last_login_ms, a.last_active_ms, ${ON_BOARD} AS on_board,
       (SELECT json_group_array(name) FROM (SELECT c.name FROM people p JOIN cons c ON c.id = p.con_id WHERE p.account_id = a.id ORDER BY c.first_day DESC)) AS cons
     FROM accounts a ORDER BY a.last_name COLLATE NOCASE, a.first_name COLLATE NOCASE LIMIT 2000`).all<Record<string, any>>();
-  return json({ mode: await tfaMode(env), purgeYears: await accountPurgeYears(env), freshLink: await freshLinkOn(env), accounts: results.map(r => ({ id: r.id, username: r.username, name: r.first_name + ' ' + r.last_name, email: r.email, hasPassword: !!r.has_pw, tfa: !!r.tfa, createdMs: r.created_ms, lastLoginMs: r.last_login_ms || null, lastActiveMs: r.last_active_ms || null, cons: JSON.parse(r.cons || '[]') })) });
+  return json({ mode: await tfaMode(env), purgeYears: await accountPurgeYears(env), freshLink: await freshLinkOn(env), accounts: results.map(r => ({ id: r.id, username: r.username, name: r.first_name + ' ' + r.last_name, email: r.email, hasPassword: !!r.has_pw, tfa: !!r.tfa, createdMs: r.created_ms, lastLoginMs: r.last_login_ms || null, onBoard: !!r.on_board, lastActiveMs: r.last_active_ms || null, cons: JSON.parse(r.cons || '[]') })) });
 }
 /** Admin: Konten nach X Jahren ohne Nutzung automatisch löschen (0 = aus). */
 export async function adminAccountPurge(env: Env, years: unknown) {
@@ -792,9 +792,36 @@ export async function adminAccountDelete(env: Env, id: unknown) {
   await deleteAccount(env, String(id ?? ''));
   return json({ ok: true });
 }
+/** War mit diesem Konto schon jemand auf der Pinnwand? Auch über „Meine Anmeldung“ – das zählt nicht als Anmeldung mit dem Konto selbst (last_login_ms). */
+const ON_BOARD = 'EXISTS (SELECT 1 FROM person_sessions ps JOIN people pp ON pp.id = ps.person_id WHERE pp.account_id = a.id)'; // i18n-ok: SQL
+type Named = { id: string; first_name: string; last_name: string; person_id: string | null; account_id?: string | null };
+/**
+ * Name in der Anmeldung geändert (Tippfehler, neuer Nachname): Name auf der Pinnwand und Konto ziehen mit – aber nur, wo noch der alte Name steht.
+ * Einen selbst gewählten Pinnwand-Namen lässt das in Ruhe. onlyMail: nur Konten mit dieser Adresse ändern (Teilnehmende ändern nicht das Konto anderer).
+ */
+export async function followNames(env: Env, con: ConRow, was: Named[], now: { id: string; first: string; last: string }[], onlyMail = ''): Promise<void> {
+  for (const n of now) {
+    const o = was.find(x => x.id === n.id);
+    if (!o || (o.first_name === n.first && o.last_name === n.last)) continue;
+    if (o.person_id && nameModeOf(con) === 'voll') {
+      const p = await env.DB.prepare('SELECT id, name, name_key, first_name, last_name FROM people WHERE id = ? AND con_id = ?').bind(o.person_id, con.id)
+        .first<{ id: string; name: string; name_key: string; first_name: string; last_name: string }>();
+      const twin = await findByFull(env, con.id, { first: n.first, last: n.last });
+      if (p && nameKey(p.first_name) === nameKey(o.first_name) && nameKey(p.last_name) === nameKey(o.last_name) && (!twin || twin.id === p.id)) {
+        const auto = nameCandidates(o.first_name, o.last_name).some(c => nameKey(c) === p.name_key), name = auto ? await freeDisplayName(env, con.id, n.first, n.last, p.id) : p.name;
+        await env.DB.batch([env.DB.prepare('UPDATE people SET name = ?, name_key = ?, first_name = ?, last_name = ? WHERE id = ?').bind(name, nameKey(name), n.first, n.last, p.id), bump(env, con.id)]);
+      }
+    }
+    if (o.account_id) {
+      const a = await env.DB.prepare('SELECT email FROM accounts WHERE id = ? AND first_name = ? AND last_name = ?').bind(o.account_id, o.first_name, o.last_name).first<{ email: string }>();
+      if (a && (!onlyMail || a.email === onlyMail.trim().toLowerCase())) await env.DB.prepare('UPDATE accounts SET first_name = ?1, last_name = ?2, match_key = ?3 WHERE id = ?4 AND NOT EXISTS (SELECT 1 FROM accounts WHERE match_key = ?3 AND id != ?4)')
+        .bind(n.first, n.last, matchKey(a.email, n.first, n.last), o.account_id).run();
+    }
+  }
+}
 /** Für die Orga-Liste: Konto der angemeldeten Personen einer Con (Benutzername, Passwort gesetzt). */
 export async function accountsOfCon(env: Env, conId: string) {
-  const { results } = await env.DB.prepare(`SELECT r.id AS registrant_id, a.username, a.pw_hash != '' AS has_pw, a.last_login_ms > 0 AS used FROM registrants r JOIN accounts a ON a.id = r.account_id WHERE r.con_id = ?`).bind(conId).all<{ registrant_id: string; username: string; has_pw: number; used: number }>();
+  const { results } = await env.DB.prepare(`SELECT r.id AS registrant_id, a.username, a.pw_hash != '' AS has_pw, (a.last_login_ms > 0 OR ${ON_BOARD}) AS used FROM registrants r JOIN accounts a ON a.id = r.account_id WHERE r.con_id = ?`).bind(conId).all<{ registrant_id: string; username: string; has_pw: number; used: number }>();
   return new Map(results.map(r => [r.registrant_id, { username: r.username, hasPassword: !!r.has_pw, used: !!r.used }]));
 }
 

@@ -135,7 +135,7 @@ const ROUTES: [RegExp, ModuleId][] = [
   // Essen
   [/^orga\/(kochen)(\/|$)/, 'selbstversorger'],
   [/^orga\/rezeptsammlung(\/|$)/, 'rezepte'],
-  [/^(meals|orga\/meals|orga\/mealpolls|orga\/kueche|orga\/essensfragen)(\/|$)/, 'essen'],
+  [/^(kueche|meals|orga\/meals|orga\/mealpolls|orga\/kueche|orga\/essensfragen)(\/|$)/, 'essen'],
   // Konten (Pinnwand-Zugang aus der Anmeldung)
   [/^(konto\/|anmeldung\/pinnwand$|orga\/anmeldung\/zugang-alle$|orga\/anmeldung\/reg\/[0-9a-f-]{36}\/zugang$|orga\/anmeldung\/person\/[0-9a-f-]{36}\/zugang-zuruecksetzen$)/, 'konten'],
   // Zimmer

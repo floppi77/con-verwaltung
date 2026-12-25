@@ -41,7 +41,7 @@ it('Einladungen 9d: nur Admin, nur mit Einwilligung, Warteschlange, Vorbelegung,
   expect((await call(C + 'orga/einladungen', { from: 'alt-26' }, { token: orga })).status).toBe(403);
 
   let o = (await call(C + 'orga/einladungen', undefined, T)).data;
-  expect(o.sources).toEqual([{ slug: 'alt-26', name: 'Alt 26', firstDay: day(10), lastDay: day(11), consented: 2, open: 2, earlier: true }]); // Xaver, Vera
+  expect(o.sources).toEqual([{ slug: 'alt-26', name: 'Alt 26', firstDay: day(10), lastDay: day(11), consented: 2, open: 2, registered: 0, earlier: true }]); // Xaver, Vera
   expect(o.mailReady).toBe(false);
   expect(o.regState).toBe('disabled');
   expect((await call(C + 'orga/einladungen', { from: 'alt-26' }, T)).data.error).toMatch(/E-Mail-Versand/);
@@ -206,8 +206,10 @@ it('Einladen aus allen früheren Cons: nur Cons vor dieser, jede Adresse einmal,
   const C = 'c/ziel-29/';
   const o = (await call(C + 'orga/einladungen', undefined, T)).data;
   expect(o.last).toBe('quelle-b'); // nicht die spätere Con
-  const emails = async () => (await DB.prepare("SELECT email FROM (SELECT r.email FROM registrations r JOIN cons c ON c.id = r.con_id WHERE c.first_day < (SELECT first_day FROM cons WHERE slug = 'ziel-29') AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged') UNION SELECT email FROM invite_contacts) WHERE email NOT IN (SELECT email FROM invite_optout)").all()).results.length;
-  expect(o.all).toEqual({ consented: await emails(), open: await emails() });
+  // Unabhängig nachgerechnet: Je Adresse zählt die letzte Angabe (ein späteres Nein nimmt das Ja zurück)
+  const letzte = new Map((await DB.prepare('SELECT email, invite_ok FROM registrations ORDER BY created_ms').all<{ email: string; invite_ok: number }>()).results.map(r => [r.email, r.invite_ok]));
+  const emails = async () => (await DB.prepare("SELECT email FROM (SELECT r.email FROM registrations r JOIN cons c ON c.id = r.con_id WHERE c.first_day < (SELECT first_day FROM cons WHERE slug = 'ziel-29') AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged') UNION SELECT email FROM invite_contacts) WHERE email NOT IN (SELECT email FROM invite_optout)").all<{ email: string }>()).results.filter(r => letzte.get(r.email) !== 0).length;
+  expect(o.all).toEqual({ consented: await emails(), open: await emails(), registered: 0 });
   // nur Admin
   const key = (await call(C + 'orga/keys', { label: 'Helfer' }, T)).data.key;
   const orga = { token: (await call(C + 'orga/login', { key })).data.token };

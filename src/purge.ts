@@ -11,6 +11,8 @@ import { isDeleteWord } from './rules';
 import { clearPrefixStmt } from './lock';
 import { captureSafe } from './kennzahlen';
 import { keepPaymentsStmt } from './zahlungen';
+import { rememberSplit } from './euer';
+import { keepNoStmts } from './einwilligung';
 
 /**
  * Die Schritte dürfen in jeder Reihenfolge laufen (test/loeschreihenfolge.test.ts): Am Ende ist dasselbe weg, und nichts kommt wieder –
@@ -106,10 +108,12 @@ export async function purgeRegistrations(req: Request, env: Env, con: ConRow) {
   return purgeOverview(req, env, con);
 }
 async function doRegistrations(env: Env, con: ConRow) {
+  await rememberSplit(env, con); // Steueraufteilung der Zahlungen, solange Personen und Preise noch da sind
   await captureSafe(env, con, 'regs'); // Kennzahlen zuerst (nur Zahlen, nach dem Ende; Fehler halten das Löschen nicht auf)
   const keep = "invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')";
   const s = await loadRegSettings(env, con);
   await env.DB.batch([
+    ...keepNoStmts(env, con.id),
     keepPaymentsStmt(env, con.id), // Zahlungsunterlagen zuerst festhalten (Name, Betrag, Verwendungszweck, Datum)
     env.DB.prepare('DELETE FROM mailing_recipients WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM mailings WHERE con_id = ?').bind(con.id),

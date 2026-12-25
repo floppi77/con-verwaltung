@@ -262,5 +262,7 @@
 ":scope > .reg-row",
 "translateY({*}px)",
 "(max-width:999px)",
-"[data-area]"
+"[data-area]",
+"body > .toasts",
+"[data-drucken]"
 ]

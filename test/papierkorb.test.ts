@@ -23,16 +23,17 @@ it('Gelöscht und zurückgeholt: jede Zeile wie vorher, auch Zahlung, Link und P
   await call(C + 'orga/anmeldung/papierkorb/' + annaReg + '/zurueck', {}, T); expect(await konto()).toBe(k);
 });
 
-it('Nummer inzwischen vergeben: neue Nummer; zweimal zurückholen und Fremde gehen nicht; endgültig heißt endgültig', async () => {
+it('Nummer wird nicht neu vergeben: Zurückgeholte behalten ihre; zweimal zurückholen und Fremde gehen nicht; endgültig heißt endgültig', async () => {
   const T = { token: (await call('admin/login', { username: 'admin', password: 'geheim-genug-123' })).data.token as string };
   await call(C + 'anmeldung', { email: 'letzte@example.org', inviteOk: false, persons: [person('Dora')] });
   const reg = (await DB().prepare("SELECT id, ref_no FROM registrations WHERE email = 'letzte@example.org'").first()) as any;
   await call(C + 'orga/anmeldung/reg/' + reg.id + '/delete', { confirm: String(reg.ref_no) }, T);
-  await call(C + 'anmeldung', { email: 'neue@example.org', inviteOk: false, persons: [person('Emil')] }); // bekommt dieselbe Nummer
+  await call(C + 'anmeldung', { email: 'neue@example.org', inviteOk: false, persons: [person('Emil')] }); // bekommt die nächste Nummer, nicht die der gelöschten (sonst träfe eine späte Zahlung die falsche Person)
   expect((await call(C + 'orga/anmeldung/papierkorb/' + reg.id + '/zurueck', {})).status).toBe(401);
   const zwei = await Promise.all([1, 2].map(() => call(C + 'orga/anmeldung/papierkorb/' + reg.id + '/zurueck', {}, T))); expect(zwei.map(x => x.status).sort()).toEqual([200, 404]);
-  expect(zwei.find(x => x.status === 200)!.data.newRef).toBe(reg.ref_no + 1);
-  await call(C + 'orga/anmeldung/reg/' + reg.id + '/delete', { confirm: String(reg.ref_no + 1) }, T);
+  expect(zwei.find(x => x.status === 200)!.data.newRef).toBeNull();
+  expect((await DB().prepare('SELECT email, ref_no FROM registrations WHERE ref_no >= ? ORDER BY ref_no').bind(reg.ref_no).all()).results).toEqual([{ email: 'letzte@example.org', ref_no: reg.ref_no }, { email: 'neue@example.org', ref_no: reg.ref_no + 1 }]);
+  await call(C + 'orga/anmeldung/reg/' + reg.id + '/delete', { confirm: String(reg.ref_no) }, T);
   expect((await call(C + 'orga/anmeldung/papierkorb/' + reg.id + '/loeschen', {}, T)).data.items).toEqual([]);
   expect((await call(C + 'orga/anmeldung/papierkorb/' + reg.id + '/zurueck', {}, T)).status).toBe(404);
   // Selbst gelöscht: gar nicht erst im Papierkorb

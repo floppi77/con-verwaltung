@@ -45,34 +45,6 @@ const SHEETS = c => `.sheet{width:210mm;height:297mm;margin:12px auto;background
 .sheet-foot{position:absolute;left:18mm;right:18mm;bottom:0;height:15mm;display:flex;justify-content:space-between;align-items:center;gap:6mm;border-top:.8pt solid ${c.line};font:8.5pt system-ui,sans-serif;color:${c.muted}}
 #src{display:none}
 @media print{.sheet{margin:0;box-shadow:none;break-after:page}.sheet:last-child{break-after:auto}}`;
-/* Aufteilen: Blöcke der Reihe nach einfüllen; Tabellen und Listen zeilenweise, Überschrift wandert mit dem nächsten Block. */
-const PAGINATE = pageOf => /* i18n-ok: Skript */ `(function(){var PAGE_OF=${JSON.stringify(pageOf)};
-var src=document.getElementById('src'),out=document.getElementById('sheets'),foot=src.getAttribute('data-foot'),body;
-function sheet(first){var s=document.createElement('div');s.className='sheet'+(first?' first':'');var b=document.createElement('div');b.className='sheet-body';
-var f=document.createElement('div');f.className='sheet-foot';var l=document.createElement('span');l.textContent=foot;f.appendChild(l);f.appendChild(document.createElement('span'));
-s.appendChild(b);s.appendChild(f);out.appendChild(s);return b;}
-function fits(){return body.scrollHeight<=body.clientHeight+1;}
-function carry(){var l=body.lastElementChild;if(l&&l.tagName==='H3'&&body.children.length>1){body.removeChild(l);return l;}return null;}
-function next(){var h=carry();body=sheet(false);if(h)body.appendChild(h);}
-function run(){
-body=sheet(true);var blocks=[];
-Array.prototype.forEach.call(src.children,function(e){if(e.tagName==='MAIN')Array.prototype.forEach.call(e.children,function(c){blocks.push(c);});else if(e.tagName!=='FOOTER')blocks.push(e);});
-blocks.forEach(function(b){
- if(b.tagName==='TABLE'||b.tagName==='UL'){
-  var items=Array.prototype.slice.call(b.tagName==='TABLE'?b.querySelectorAll('tr'):b.children),holder=null;
-  items.forEach(function(it){
-   if(!holder){holder=b.cloneNode(false);body.appendChild(holder);}
-   holder.appendChild(it);
-   if(!fits()){holder.removeChild(it);if(!holder.children.length)body.removeChild(holder);next();holder=b.cloneNode(false);body.appendChild(holder);holder.appendChild(it);}
-  });
- }else{body.appendChild(b);if(!fits()){body.removeChild(b);next();body.appendChild(b);}}
-});
-var all=out.querySelectorAll('.sheet-foot span:last-child');
-Array.prototype.forEach.call(all,function(e,i){e.textContent=PAGE_OF.replace('\\u0001',i+1).replace('\\u0002',all.length);});
-src.parentNode.removeChild(src);
-}
-(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(run);
-})();`;
 function css(c, multi) {
   return '@page{size:A4;margin:0}' + (multi ? SHEETS(c) : '') + /* i18n-ok: CSS */ `*{box-sizing:border-box}html,body{margin:0}
 body{font:10.5pt/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:${c.text};background:#ddd;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -133,8 +105,8 @@ const mid = s => (window.CV?.lang === 'en' ? s.charAt(0).toLowerCase() + s.slice
 function shell(w, title, c, body, multi) {
   w.document.open();
   w.document.write('<!doctype html><html lang="' + (window.CV?.lang === 'en' ? 'en' : 'de') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title><style>' + css(c, multi) + '</style></head><body>' +
-    tH('<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>Tipp: im Druckdialog „Hintergrundgrafiken“ einschalten, falls die Farben fehlen.</span></div>') +
-    (multi ? '<div id="src" data-foot="' + esc(multi) + '">' + body + '</div><div id="sheets"></div><script>' + PAGINATE(tf('Seite {*} von {*}', '\u0001', '\u0002')) + '</script>' : body) + '</body></html>');
+    tH('<div class="bar"><script src="/druckseite.js" defer></script><button data-drucken>Drucken / als PDF sichern</button><span>Tipp: im Druckdialog „Hintergrundgrafiken“ einschalten, falls die Farben fehlen.</span></div>') +
+    (multi ? '<div id="src" data-foot="' + esc(multi) + '" data-page-of="' + esc(tf('Seite {*} von {*}', '\u0001', '\u0002')) + '">' + body + '</div><div id="sheets"></div>' : body) + '</body></html>');
   w.document.close(); w.focus();
 }
 
@@ -290,25 +262,6 @@ export function orgaHinweise(w, o) {
  * die größte, bei der mindestens 9 von 10 Namen in eine Zeile passen. Nur Namen, die dann nicht passen, werden
  * einzeln kleiner (bis 16 pt); noch längere brechen um.
  */
-const BADGE_FIT = `(function(){
-  var names = Array.prototype.slice.call(document.querySelectorAll('.badge .name'));
-  var fits = function(n){ return n.scrollWidth <= n.clientWidth + 1; };
-  var set = function(n, pt){ n.style.fontSize = pt + 'pt'; };
-  var run = function(){
-    var sizes = [30, 28, 26, 24, 22, 20], base = 20;
-    for (var i = 0; i < sizes.length; i++) {
-      names.forEach(function(n){ set(n, sizes[i]); });
-      if (names.filter(fits).length >= Math.max(1, Math.floor(names.length * 0.9))) { base = sizes[i]; break; }
-    }
-    names.forEach(function(n){
-      var pt = base; set(n, pt);
-      while (!fits(n) && pt > 16) { pt -= 1; set(n, pt); }
-      if (!fits(n)) n.classList.add('wrap');
-    });
-  };
-  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(run);
-})();`;
-
 /** Namensschilder: 10 je A4-Seite (90 × 55 mm, Visitenkartengröße, passt in übliche Namensschild-Hüllen), mit Schnittlinien. */
 export function nameBadges(w, o) {
   const { people, conName, logo, c, mode = 'nick-big' } = o;
@@ -332,8 +285,8 @@ export function nameBadges(w, o) {
 @media print{.sheet{margin:0;box-shadow:none}.sheet:last-child{break-after:auto}}.badge{break-inside:avoid}`;
   w.document.open();
   w.document.write('<!doctype html><html lang="' + (window.CV?.lang === 'en' ? 'en' : 'de') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(conName) + ' – ' + esc(T('Namensschilder')) + '</title><style>' + css(c) + extra + '</style></head><body>' +
-    tH('<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>{*} · 90 × 55 mm, an den gestrichelten Linien ausschneiden. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>', pluralT(people.length, 'Namensschild', 'Namensschilder')) +
-    pages.map(pg => '<div class="sheet">' + pg.map(badge).join('') + '</div>').join('') + '<script>' + BADGE_FIT + '</script></body></html>');
+    tH('<div class="bar"><script src="/druckseite.js" defer></script><button data-drucken>Drucken / als PDF sichern</button><span>{*} · 90 × 55 mm, an den gestrichelten Linien ausschneiden. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>', pluralT(people.length, 'Namensschild', 'Namensschilder')) +
+    pages.map(pg => '<div class="sheet">' + pg.map(badge).join('') + '</div>').join('') + '</body></html>');
   w.document.close(); w.focus();
 }
 
@@ -388,7 +341,7 @@ export function tischAufsteller(w, o) {
 @media print{.sheet{margin:0;box-shadow:none}.sheet:last-child{break-after:auto}}`;
   w.document.open();
   w.document.write('<!doctype html><html lang="' + (window.CV?.lang === 'en' ? 'en' : 'de') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(conName) + ' – ' + esc(T('Tischaufsteller')) + '</title><style>' + css(c) + extra + '</style></head><body>' +
-    tH('<div class="bar"><button onclick="print()">Drucken / als PDF sichern</button><span>{*} · A4 quer, je Blatt zwei. An der gestrichelten Linie in der Mitte schneiden, dann jede Hälfte an der Linie falten. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>', spots.length === 1 ? T('1 Tischaufsteller') : tf('{*} Tischaufsteller', spots.length)) +
+    tH('<div class="bar"><script src="/druckseite.js" defer></script><button data-drucken>Drucken / als PDF sichern</button><span>{*} · A4 quer, je Blatt zwei. An der gestrichelten Linie in der Mitte schneiden, dann jede Hälfte an der Linie falten. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>', spots.length === 1 ? T('1 Tischaufsteller') : tf('{*} Tischaufsteller', spots.length)) +
     pages.map(pg => '<div class="sheet">' + pg.map(tent).join('') + '</div>').join('') + '</body></html>');
   w.document.close(); w.focus();
 }

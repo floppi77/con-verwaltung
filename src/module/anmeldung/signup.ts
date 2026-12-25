@@ -4,7 +4,7 @@ import { isDemo, mailMsg } from '../../demo/demo-basis';
 import type { Env } from '../../env';
 import { modulesOf, paidOk } from '../../modulkatalog';
 import { usernameFree } from '../konten/accounts';
-import { followMails, kickAccess, needOwnAccount, newMails, registrantBoardSession, revokeAccessStmts } from '../konten/accounts';
+import { followMails, followNames, kickAccess, needOwnAccount, newMails, registrantBoardSession, revokeAccessStmts } from '../konten/accounts';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, type PersonRow as BoardPerson, boardClosed, orgaOf, range, reauthLive, settingsOf } from '../../con';
 import { identifyCore, sessionFor } from '../pinnwand/people';
@@ -13,10 +13,10 @@ import { NICK_MAX, isDeleteWord, line, multiline } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
 import { guarded } from '../../folge';
 import { attempt, checkLock, clientIp, recordFail, takeTry } from '../../lock';
-import { EMAIL, mailBudget, mailCfg, sendMail, sendWithImage } from '../../mail';
+import { EMAIL, mailBudget, mailCfg, needMail, sendMail, sendWithImage } from '../../mail';
 import { PAY_IMAGE_NOTE, accountOf, payCard, payImage } from '../../girocode';
 import { whenText, zonedMs } from '../../tz';
-import { type Lang, keep, langOf, tf } from '../../i18n/i18n';
+import { type Lang, keep, langOf, t, tf } from '../../i18n/i18n';
 import { namesRef, payRef, withAccount, withTexts } from '../../textvars';
 import { billingOf, cleanBilling, fireAuto } from '../rechnung/billing';
 import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
@@ -52,7 +52,8 @@ export function stateOf(s: RegSettings, con: ConRow, now = Date.now()): RegState
 export function cancelPolicy(s: RegSettings, con: ConRow, lang: Lang = 'de') {
   if (!s.freeCancelUntil) return null;
   const untilMs = at(s.freeCancelUntil, con.time_zone), untilText = whenText(untilMs, con.time_zone, lang);
-  return { untilMs, untilText, note: s.cancelNote || '', text: 'Stornierung bis ' + untilText + ' kostenfrei.' + (s.cancelNote ? ' ' + s.cancelNote : '') };
+  const note = s.cancelNote ? t(s.cancelNote, lang) : ''; // die Vorgabe gibt es auch auf Englisch, ein eigener Text bleibt, wie er ist
+  return { untilMs, untilText, note, text: tf('Stornierung bis {*} kostenfrei.', lang, untilText) + (note ? ' ' + note : '') };
 }
 /**
  * Rückzahlung einer stornierten, bezahlten Anmeldung: due = vor der Frist storniert (fällig), late = danach (nicht garantiert),
@@ -445,7 +446,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     invoicing: modulesOf(con).rechnung && s.payment !== false,
     nightsFull: s.overnight && nightsFull(s, types, use),
     dayFull: s.maxDayGuests === null ? [] : days.filter(d => (use.byDay.get(d) || 0) >= s.maxDayGuests!),
-    waitlistFull: waitlistFull(s, use, 1),
+    waitlistFull: waitlistFull(s, use, 1), waitlistLeft: s.maxWaitlist === null ? null : Math.max(0, s.maxWaitlist - use.waiting),
     overbooked: s.admission === 'auto' && waitlistFull(s, use, 1) && allFull(s, types, use, days),
     full: s.admission === 'auto' && allFull(s, types, use, days),
     overbookedMessage: OVERBOOKED_MSG,
@@ -466,8 +467,9 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   let invite = inv && !inv.used ? inv : null;
   const ipKey = 'reg-ip:' + con.id + ':' + clientIp(req);
   if (!orga) { await checkLock(env, ipKey, 'Zu viele Anmeldungen von diesem Gerät. Bitte später noch einmal versuchen.'); }
-  const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
-  const f = formIn(await readBody(req), s, con, types);
+  const types = new Map((await typesOf(env, con)).map(x => [x.id, x])), body = await readBody(req);
+  if (body.consent === false && !orga && modulesOf(con).anmeldung && s.privacyText) fail(400, 'Bitte den Datenschutzhinweis bestätigen.');
+  const f = formIn(body, s, con, types);
   const cs = cookSettings(con);
   applyMealAnswers(f.persons, await signupPolls(env, con, true), windowOf(s, con).editUntil, undefined, cs);
   await checkWishes(env, f.persons);
@@ -495,7 +497,7 @@ export async function signup(req: Request, env: Env, con: ConRow) {
     await env.DB.batch([
       ...guard,
       env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, waived, invite_id, billing)
-                      SELECT ?1, ?2, COALESCE(MAX(ref_no), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11, ?12, ?13 FROM registrations WHERE con_id = ?2`)
+                      SELECT ?1, ?2, MAX(COALESCE(MAX(ref_no), 0), (SELECT last_ref FROM cons WHERE id = ?2)) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11, ?12, ?13 FROM registrations WHERE con_id = ?2`)
         .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, waived, invite?.id ?? null, f.billing ?? ''),
       ...f.persons.map((p, i) => insertPerson(env, con, id, i, p, { id: pids[i] })),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
@@ -554,7 +556,7 @@ export async function myRegistration(req: Request, env: Env, con: ConRow) {
 export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   const body = await readBody(req);
   let counted = false; // bei einem zweiten Anlauf (jemand speicherte gleichzeitig) nicht noch einmal zählen
-  const { reg, added, left, mails } = await guarded(env, con.id, BUSY, async guard => {
+  const { reg, added, left, mails, old: before, names } = await guarded(env, con.id, BUSY, async guard => {
     const reg = await regOf(req, env, con), s0 = await loadRegSettings(env, con), w = windowOf(s0, con);
     if (reg.status === 'cancelled') fail(409, 'Diese Anmeldung ist storniert.');
     if (Date.now() >= w.editUntil) fail(403, 'Ändern geht nicht mehr – bitte wende dich an die Orga.');
@@ -616,12 +618,16 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
       ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
     ]);
-    return { reg, added, left: gone.length, mails };
+    return { reg, added, left: gone.length, mails, old, names: f.persons.map((p, i) => ({ id: pids[i], first: p.firstName, last: p.lastName })) };
   });
   if (left) await reauthLive(env, [con.id]); // Pinnwand-Zugang endet: Live-Verbindungen neu prüfen
+  await followNames(env, con, before, names, reg.email);
   const moved = await followMails(env, con.id, reg.id, reg.email, mails); // eigene E-Mail-Adresse ergänzt oder berichtigt: Zugang geht (neu) dorthin
   if ((added || moved) && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
   const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
+  // Bestätigung mit dem neuen Stand – höchstens eine je Stunde und Anmeldung, damit mehrmaliges Speichern das Postfach nicht füllt
+  const once = await env.DB.prepare('INSERT INTO lockouts (key, fails, locked_until, last_ms) VALUES (?1, 1, 0, ?2) ON CONFLICT(key) DO UPDATE SET last_ms = ?2 WHERE last_ms < ?2 - 3600000').bind('reg-changed:' + reg.id, Date.now()).run().catch(() => null);
+  if (once?.meta.changes) later(env, confirmMail(env, con, fresh, req.headers.get('x-reg') || '', new URL(req.url).origin, 'geaendert', await langOf(req, env)));
   return json(await view(env, con, fresh, new URL(req.url).origin, await langOf(req, env)));
 }
 
@@ -669,6 +675,7 @@ export async function deleteRegistration(req: Request, env: Env, con: ConRow) {
 export async function resendLink(req: Request, env: Env, con: ConRow, url: URL) {
   const email = String((await readBody(req)).email ?? '').trim().toLowerCase();
   if (!EMAIL.test(email)) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
+  await needMail(env);
   const ipKey = 'reg-link:' + clientIp(req);
   await checkLock(env, ipKey, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');
   await attempt(env, ipKey, 5, 3600e3, 'Zu viele Anfragen. Bitte später noch einmal versuchen.');

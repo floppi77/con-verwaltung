@@ -47,6 +47,7 @@ export async function paymentDelete(env: Env, b: Record<string, unknown>) {
   const [hold,r] = await env.DB.batch([
     env.DB.prepare('SELECT 1 FROM finance_holds WHERE con_id=?').bind(id),
     env.DB.prepare('DELETE FROM payment_records WHERE con_id=? AND con_id NOT IN (SELECT con_id FROM finance_holds)').bind(id),
+    env.DB.prepare('DELETE FROM payment_tax WHERE con_id=? AND con_id NOT IN (SELECT con_id FROM finance_holds) AND id NOT IN (SELECT id FROM registrations)').bind(id),
     env.DB.prepare('DELETE FROM payment_events WHERE con_id=? AND con_id NOT IN (SELECT con_id FROM finance_holds) AND registration_id NOT IN (SELECT id FROM registrations)').bind(id)
   ]);
   if (hold.results.length) throw new ApiError(409,'Für diese Con gilt eine Löschsperre.');

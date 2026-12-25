@@ -15,7 +15,7 @@ window.createConBackend = function (slug, opts) {
   try {
     const KEY_HANDOFF = 'cv.' + slug + '.handoff', h = JSON.parse(ls.get(KEY_HANDOFF) || '[]');
     if (Array.isArray(h) && h.length) {
-      for (const x of h) if (x && x.token && x.person) keep(x.token, x.person);
+      for (const x of h) if (x && x.token && x.person) keep(x.token, x.person, x.person.account ? { account: true } : undefined); // mit Konto: ohne PIN
       ls.set(KEY_HANDOFF, null); ls.set(KEY_PEOPLE, JSON.stringify(people));
     }
   } catch { /* kaputte Übergabe ignorieren */ }
@@ -82,6 +82,7 @@ window.createConBackend = function (slug, opts) {
     const p = document.createElement('p'); p.textContent = text; p.setAttribute('style', 'margin:0;color:var(--muted,#666)');
     const a = document.createElement('a'); a.href = '/'; a.textContent = 'Zur Startseite'; a.className = 'btn btn-primary'; a.setAttribute('style', 'justify-self:center');
     box.append(big, h, p, a);
+    document.body.classList.remove('pending', 'gated'); // sonst bliebe „Zugang wird geprüft …“ stehen
     document.body.replaceChildren(box);
   }
   const viewerTokens = () => Object.values(people).map(p => p.token).filter(Boolean).slice(0, 5).join(',');

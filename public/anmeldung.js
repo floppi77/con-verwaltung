@@ -281,6 +281,19 @@ function showForm(edit) {
 }
 /** Orga/Admin auf diesem Gerät: darf auch bei ausgebuchter Con eintragen. */
 const orgaHere = () => { try { return !!(localStorage.getItem('cv.' + SLUG + '.orgaSession') || localStorage.getItem('cv.adminToken')); } catch { return false; } };
+/** Kommt diese Person mit ihrer Auswahl nach heutigem Stand auf die Warteliste? (genau weiß es der Server beim Absenden) */
+const fullFor = p => !!F.auto && (p.stay === 'day' ? (p.days || daysFor('day')).some(d => (F.dayFull || []).includes(d))
+  : !!F.nightsFull || (F.roomChoice !== false && !!p.lodgingTypeId && F.lodgingTypes.some(t => t.id === p.lodgingTypeId && !t.available)));
+const onWaitlist = () => form.persons.some(fullFor);
+/** Plätze auf der Warteliste (null = unbegrenzt; die Orga darf immer) */
+const waitLeft = () => (F.auto && F.waitlistLeft != null && !orgaHere() ? F.waitlistLeft : null);
+const FULL_TXT = () => (waitLeft() === 0 ? 'ausgebucht' : 'ausgebucht – Warteliste');
+function waitGap() {
+  const left = waitLeft(); if (left === null || !onWaitlist() || form.persons.length <= left) return '';
+  return left === 0 ? 'Deine Auswahl ist ausgebucht, und auch die Warteliste ist voll. Bitte wähle etwas anderes oder schau später noch einmal vorbei.'
+    : left === 1 ? 'Deine Auswahl ist ausgebucht, und auf der Warteliste ist nur noch 1 Platz frei.' : 'Deine Auswahl ist ausgebucht, und auf der Warteliste sind nur noch ' + left + ' Plätze frei.';
+}
+const waitNote = () => (onWaitlist() ? [el('div', { class: 'banner', role: 'note' }, el('b', { text: 'Du kommst auf die Warteliste.' }), 'Deine Auswahl ist gerade ausgebucht. Die Orga meldet sich, wenn ein Platz frei wird.')] : []);
 function renderForm(edit) {
   const overbooked = !edit && F.state === 'open' && F.overbooked && !orgaHere();
   // Einladungscon: ohne Einladungslink nur der Hinweis (die Orga darf trotzdem eintragen)
@@ -404,6 +417,8 @@ function formEl(edit) {
     err.textContent = '';
     const gaps = gapsOf(f, edit, consentBox, inviteRadios[0]).filter(g => g.step === step);
     if (gaps.length) return showGaps(err, gaps);
+    const wg = !edit && step === 2 ? waitGap() : '';
+    if (wg) { err.textContent = wg; err.scrollIntoView({ block: 'center' }); return; }
     goStep(stepsOf(f).find(n => n > step) || 4, { push: true });
   };
   const back = () => { const p = stepsOf(f).filter(n => n < step).pop() || 1; if (history.state && history.state.regStep === step) history.back(); else goStep(p); };
@@ -419,7 +434,7 @@ function formEl(edit) {
     if (form.inviteOk !== true && form.inviteOk !== false) return missing('Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).', inviteRadios[0]);
     if (gaps.length) return showGaps(err, gaps); // z. B. nur der Tarif nach einem wiederhergestellten Entwurf
     go.disabled = true;
-    const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, ...(F.invoicing ? { billing: form.billing.want ? { ...form.billing } : { want: false } } : {}), persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay), tariffId: p.tariffId || '', diet: p.diet || 'normal' })) }; // nicht angezeigte Auswahl: Standard
+    const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, ...(F.invoicing ? { billing: form.billing.want ? { ...form.billing } : { want: false } } : {}), ...(edit ? {} : { consent: F.privacyOff || !!form.consent }), persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay), tariffId: p.tariffId || '', diet: p.diet || 'normal' })) }; // nicht angezeigte Auswahl: Standard
     try {
       if (edit) { mine = await api('anmeldung/meine', body, token()); toast('Änderungen gespeichert.'); showMine(); }
       else {
@@ -443,6 +458,7 @@ function formEl(edit) {
     form.persons.length < F.maxPersons ? el('div', { 'data-step': 1 }, el('button', { class: 'btn btn-soft', type: 'button', onclick: () => { form.persons.push(blankPerson()); renderForm(edit); setTimeout(() => { const c = document.querySelectorAll('.person'); c[c.length - 1]?.querySelector('input')?.focus(); }, 0); } }, '+ Begleitperson hinzufügen')) : null,
     el('div', { class: 'card vw-sec', 'data-step': 4 }, field('Bemerkung an die Orga', inp(() => form.note, v => { form.note = v; }, { multi: true, max: 1000, ph: 'z. B. Anreise erst abends' }), null, 'optional')),
     F.invoicing ? step4(billingCard(edit)) : null,
+    edit ? null : el('div', { id: 'wait-note', 'data-step': 4 }, waitNote()),
     payOn() ? el('div', { class: 'card vw-sec', id: 'cost', 'data-step': 4 }, costEl()) : null,
     el('div', { class: 'card vw-sec', 'data-step': 4 },
       edit || F.privacyOff ? null : el('label', { class: 'consent' }, consentBox,
@@ -473,7 +489,7 @@ function personEl(p, i) {
     el('label', null, el('input', { type: 'checkbox', checked: chosen.has(d), onchange: e => {
       const s = new Set(p.days || list); e.target.checked ? s.add(d) : s.delete(d); p.days = list.filter(x => s.has(x)); (F.mealQuestions || []).length ? rerender() : refreshCost(); } }),
       p.stay === 'night' ? dTxt(d) + ' → ' + dTxt(plus1(d)) : dTxt(d),
-      p.stay === 'day' && F.auto && (F.dayFull || []).includes(d) ? el('small', { class: 'full', text: ' ausgebucht – Warteliste' }) : null)));
+      p.stay === 'day' && F.auto && (F.dayFull || []).includes(d) ? el('small', { class: 'full' }, ' ', el('span', { text: FULL_TXT() })) : null)));
   const types = F.lodgingTypes;
   // Übernachtung wird nicht mehr angeboten (Modul aus), diese Person hat aber schon eine: bleibt, wie sie ist
   const locked = p.stay === 'night' && !F.overnight;
@@ -499,13 +515,13 @@ function personEl(p, i) {
       el('p', { class: 'help', text: (p.typeName ? p.typeName + ' · ' : '') + nightsTxt(p.days || []) + ' – bleibt, wie sie ist. Nächte oder Zimmer ändern geht nur über die Orga.' }))
     : el('div', { class: 'f' }, el('span', { class: 'lbl', text: p.stay === 'night' ? 'Nächte' : 'Tage' }), dayBoxes),
     locked ? null : p.stay === 'night' && F.roomChoice === false ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Zimmer' }),
-      el('p', { class: 'help', text: 'Die Zimmer teilt die Orga zu' + (F.roommateWish === false ? '. ' : '. Sag uns gern, mit wem du in ein Zimmer möchtest – ') + 'Personen dieser Anmeldung kommen zusammen.' + (F.nightsFull ? ' Gerade sind alle Übernachtungsplätze belegt – du kommst auf die Warteliste.' : '') }),
+      el('p', { class: 'help', text: 'Die Zimmer teilt die Orga zu' + (F.roommateWish === false ? '. ' : '. Sag uns gern, mit wem du in ein Zimmer möchtest – ') + 'Personen dieser Anmeldung kommen zusammen.' + (F.nightsFull ? (waitLeft() === 0 ? ' Gerade sind alle Übernachtungsplätze belegt, und die Warteliste ist voll.' : ' Gerade sind alle Übernachtungsplätze belegt – du kommst auf die Warteliste.') : '') }),
       F.roommateWish === false ? null : field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'optional'))
     : p.stay === 'night' ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Zimmer' }),
       types.length ? el('div', { class: 'rooms-pick', role: 'radiogroup', 'aria-label': 'Zimmer' + (i ? ' – ' + (p.firstName || 'Person ' + (i + 1)) : '') }, types.map(t => el('label', null,
-        el('input', { type: 'radio', name: 'room' + i, value: t.id, checked: p.lodgingTypeId === t.id, onchange: () => { p.lodgingTypeId = t.id; refreshCost(); } }),
-        el('span', null, el('b', { text: t.name }), el('small', null, el('span', { text: t.beds + (t.beds === 1 ? ' Person' : ' Personen') + ' pro Zimmer' }), F.singlePrice ? null : [' · ', el('span', { text: euro(t.priceNight) + ' pro Nacht' + (r === 'required' ? ' inkl. Verpflegung' : '') }), r === 'optional' ? [' · ', el('span', { text: 'mit Verpflegung ' + euro(t.priceNightMeals) })] : null])),
-        t.available ? null : el('small', { class: 'full', text: 'ausgebucht – Warteliste' })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer.' }),
+        el('input', { type: 'radio', name: 'room' + i, value: t.id, checked: p.lodgingTypeId === t.id, disabled: !t.available && waitLeft() === 0 && p.lodgingTypeId !== t.id, onchange: () => { p.lodgingTypeId = t.id; refreshCost(); } }),
+        el('span', null, el('b', { text: t.name }), el('small', null, el('span', { text: t.beds + (t.beds === 1 ? ' Person' : ' Personen') + ' pro Zimmer' }), F.singlePrice ? null : [' · ', el('span', { text: euro(t.priceNight) + ' pro Nacht' + (r === 'required' ? ' inkl. Verpflegung' : '') }), ...(r === 'optional' ? [' · ', el('span', { text: 'mit Verpflegung ' + euro(t.priceNightMeals) })] : [])])),
+        t.available ? null : el('small', { class: 'full', text: FULL_TXT() })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer.' }),
       F.roommateWish === false ? null : field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), null, 'optional')) : null,
     p.stay === 'night' ? roomFacts(p, i) : null,
     tariffEl(p, i)),
@@ -624,7 +640,7 @@ function costSum() {
   const note = noDays ? (noDays.stay === 'night' ? 'Nächte noch wählen' : 'Tage noch wählen') : all.some((x, i) => !x.length && !isHelper(form.persons[i])) ? 'Zimmer noch wählen' : (F.tariffs || []).length && form.persons.some(p => p.tariffId == null && !isHelper(p)) ? 'Tarif noch wählen' : '';
   return [el('span', { text: 'Gesamt' }), ' ', el('b', { text: sum || !note ? euro(sum) : '–' }), note ? el('small', { text: note }) : null];
 }
-function refreshCost() { const c = $('cost'), b = $('cost-sum'); if (c) c.replaceChildren(...costEl()); if (b) b.replaceChildren(...[costSum()].flat().filter(Boolean)); }
+function refreshCost() { const c = $('cost'), b = $('cost-sum'); if (c) c.replaceChildren(...costEl()); if (b) b.replaceChildren(...[costSum()].flat().filter(Boolean)); const w = $('wait-note'); if (w) w.replaceChildren(...waitNote()); }
 
 /* ---------- Link neu schicken ---------- */
 /** Demo: Es geht keine Mail raus – im Formular und nach dem Anmelden gleich dazusagen (bei „Link schicken“ sagt es die Antwort). */

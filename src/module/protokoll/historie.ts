@@ -106,7 +106,7 @@ const LABEL: Record<string, string> = {
   'set.essen': 'Essenszeiten', 'set.mealPlan': 'Essensplan', 'set.menu': 'Speiseplan', 'set.modules': 'Module', 'set.quickPicks': 'Schnellauswahl',
   'set.tableFields': 'Felder beim Tisch eröffnen', 'set.look': 'Aussehen', 'set.boardClosed': 'Pinnwand nur für Angemeldete', 'set.printContact': 'Ansprechpersonen (Aushang)', rooms: 'Raumliste', spots: 'Tischliste',
 };
-const REG_PART: Record<string, string> = { meals: 'Verpflegung', prices: 'Preise', tariffs: 'Tarife', admission: 'Zusage', questions: 'Eigene Fragen', texts: 'Texte', mails: 'Mailtexte' };
+const REG_PART: Record<string, string> = { meals: 'Verpflegung', prices: 'Preise', tariffs: 'Tarife', admission: 'Zusage', questions: 'Eigene Fragen', texts: 'Texte', mails: 'Mailtexte', privacyStand: 'Stand des Datenschutztextes' };
 /** Bezeichnung wie in der Verwaltung; unbekannte Einstellungen allgemein (nie interne Schlüssel zeigen). */
 export const partLabel = (k: string) => LABEL[k]
   || (k.startsWith('reg.') ? 'Anmeldung: ' + (REG_PART[k.slice(4)] || REG_LABELS[k.slice(4)] || 'weitere Einstellung') : '')

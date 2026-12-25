@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_pdfs import (A4, BORDER, GOLD, GOLD_SOFT, GREEN, GREEN_DARK, GREEN_SOFT, H, M, MUTED, ROOT, SURFACE2, TEXT, W,  # noqa: E402
                         HexColor, Paragraph, canvas, header, logo_image, mm, para, rounded, style, white)
+from rechte import ROLES, rights  # noqa: E402
 
 REPO = 'https://github.com/floppi77/con-verwaltung'
 VERSION = __import__('json').loads((ROOT / 'package.json').read_text())['version']  # version the PDF was generated with
@@ -121,16 +122,8 @@ def build():
     ])
 
     y = heading(y, 'Who may do what?')
-    y = table(y, [
-        ('Admin (you)', 'Everything: all cons, all settings, organiser links, participant accounts, deleting data. '
-                        'Sign-in with <b>username + password</b> (and two-factor code).'),
-        ('Main admin', 'Whoever set up Con-Verwaltung. Can do everything an admin can, plus: invite and remove admins, download, upload, delete and restore backups. Sees the “Update available” notice.'),
-        ('Organisers (helpers)', 'Get an <b>organiser link</b> for exactly one con – without a password. Helps on site: tables, registration list (paid, note, cancel), '
-                                 'arrival, room plan, meals, programme, announcements. Setting up the con and registration, prices, acceptances, invitations, invoices and expenses stay with the admins.'),
-        ('Participants', 'Register via the registration page. After payment they get an <b>account</b> for the board '
-                         '(one tap on the link in the access email is enough, also valid for future cons).'),
-        ('Guests', 'Without an account: name + 4-digit PIN – only if the board is open or the organisers create them as a person.'),
-    ])
+    y = table(y, ROLES['en'])
+    y = rights(c, y, need, 'en')
     y = box(y, 'Your admin access is not a board person',
             'As an admin you are in <b>admin mode</b> on the board (the dark bar at the top) – without a name. If you want to play yourself, '
             'also sign in with your own board person (e.g. with the account from your registration). Both work '
@@ -252,7 +245,8 @@ def build():
     y = sub(y, 'Shortly before the con')
     y = bullets(y, [
         '<b>Room plan</b>: <b>“Make a suggestion”</b> assigns everyone without a room automatically – joint registrations and preferred roommates together, everyone else by gender (never mixed), if possible also by smoking. '
-        'Look at the suggestion, change individual rooms, then <b>“Accept suggestion”</b>; only then is it saved. Doing it by hand still works. <b>Kitchen</b>: numbers per meal, above that allergies in groups (e.g. “Nuts – 4 people”), vegan and vegetarian; who and when is under <b>“More”</b>. <b>“Print with names”</b> lists everyone individually, <b>“Print without names”</b> shows only the numbers, e.g. to put up on the wall.',
+        'Look at the suggestion, change individual rooms, then <b>“Accept suggestion”</b>; only then is it saved. Doing it by hand still works. <b>Kitchen</b>: numbers per meal, above that allergies in groups (e.g. “Nuts – 4 people”), vegan and vegetarian; who and when is under <b>“More”</b>. <b>“Print with names”</b> lists everyone individually, <b>“Print without names”</b> shows only the numbers, e.g. to put up on the wall. The top line says how many people are eating in total: someone with several allergies appears in several rows (“1 of them also: milk”) but counts only once.',
+        '<b>Link for the kitchen</b> (Food › Kitchen, admins only): gives the kitchen its own page with people per meal, allergies, dishes, cooking plan and shopping list – without signing in, for viewing and printing only. When creating it you choose <b>“Without names”</b> (numbers only, usually enough) or <b>“With names”</b> (also who has which allergy – this is health data). You can revoke the link at any time; after the end of the con it shows nothing any more by itself.',
         '<b>Export &amp; print</b>: participant list (with boxes for arrival and key), name badges (name and/or nickname, optionally large), CSV for Excel. In <b>Registrations</b> and <b>Arrival</b> the figures at the top filter the list with a click (e.g. overnight stay, allergy). In long lists the less common buttons are behind <b>“More”</b>.',
         'Print <b>Notice &amp; organiser notes</b>: a notice with a QR code to the board for the venue (always one page, showing only what the con uses), organiser notes for helpers (optionally with the QR code of an organiser link).',
         'Create <b>organiser links</b> (Admin) for helpers – with a label, e.g. “Anna”; retrievable later with “Show link”. Whoever opens the link is in organiser mode on that device: help on site, without prices, invoices, invitations and setup.',

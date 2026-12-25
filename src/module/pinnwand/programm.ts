@@ -4,6 +4,7 @@ import { modulesOf } from '../../modulkatalog';
 import { ApiError, json, readBody } from '../../http';
 import { sha256Hex } from '../../crypto';
 import { type ConRow, boardClosed, bump, personOf, range, requireOrga, settingsOf } from '../../con';
+import { mealPlanOf } from '../essen/plan';
 import { line } from '../../rules';
 import { datePlus, zonedMs } from '../../tz';
 import { icsDate, icsFold, icsText } from './extras';
@@ -39,6 +40,7 @@ export async function saveProgramme(req: Request, env: Env, con: ConRow) {
   const from = String(b.from ?? ''), to = String(b.to ?? '');
   if (!CLOCK.test(from)) fail(400, 'Bitte eine Uhrzeit für den Beginn eingeben (z. B. 19:00).');
   if (to && !CLOCK.test(to)) fail(400, 'Bitte eine Uhrzeit für das Ende eingeben (z. B. 21:00) oder das Feld leer lassen.');
+  if (to && to === from) fail(400, 'Beginn und Ende sind gleich. Bitte ein späteres Ende wählen oder das Feld leer lassen.');
   const startMs = zonedMs(day, from, r.tz);
   let endMs = to ? zonedMs(day, to, r.tz) : startMs; // ohne Ende: Zeitpunkt (end = start)
   if (to && endMs <= startMs) endMs = zonedMs(datePlus(day, 1), to, r.tz); // über Mitternacht
@@ -68,12 +70,14 @@ export async function deleteProgramme(req: Request, env: Env, con: ConRow) {
 
 /* ---------- Mein Plan ---------- */
 export type PlanItem = { uid: string; kind: 'host' | 'player' | 'explain' | 'wait' | 'meal' | 'programm'; title: string; startMs: number; endMs: number; room: string; spot?: string; note: string; tableId?: string; multiDay?: boolean; point?: boolean };
-const MEAL_LABEL: Record<string, string> = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
+export const MEAL_LABEL: Record<string, string> = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
 // „12:30“, „12:00–13:30“ und im 12-Stunden-Format „6:00 PM“, „12:00 PM–1:30 PM“
 const MEAL_RANGE = /(\d{1,2})[:.](\d{2})(?:\s*([ap])\.?\s?m\b\.?)?(?:\s*(?:–|-|bis|to)\s*(\d{1,2})[:.](\d{2})(?:\s*([ap])\.?\s?m\b\.?)?)?/i;
 /** Stunde in 24 Stunden: „6 PM“ → 18, „12 AM“ → 0, „12 PM“ → 12; ohne AM/PM bleibt sie. */
 const h24 = (h: string, ap?: string) => { const n = +h; if (!ap) return n; return ap.toLowerCase() === 'p' ? (n % 12) + 12 : n % 12; };
 /** Essenszeiten als Zeitpunkt („12:30“) oder Zeitraum („12:30–13:30“). Nicht eingestellt: Zeitraum, wenn schon ein Zeitraum eingetragen ist, sonst Zeitpunkt. */
+/** Steht in der Angabe eine Uhrzeit, mit der „Mein Plan“ und der Kalender etwas anfangen können? */
+export const hasClock = (text: string) => !!mealSpan('2026-07-01', text, 'Europe/Berlin', 'span');
 export function mealTimeMode(st: { mealTimeMode?: unknown; essen?: Record<string, Record<string, string>> }): 'point' | 'span' {
   if (st.mealTimeMode === 'point' || st.mealTimeMode === 'span') return st.mealTimeMode;
   return Object.values(st.essen || {}).some(day => Object.values(day || {}).some(t => !!String(t || '').match(MEAL_RANGE)?.[4])) ? 'span' : 'point';
@@ -110,7 +114,7 @@ export async function planOf(env: Env, con: ConRow, personId: string): Promise<P
       room: t.room, ...(t.spot ? { spot: t.spot } : {}), note: '', tableId: t.id, ...(t.multi_day ? { multiDay: true } : {}) });
   }
   if (mods.essen) {
-    const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]>; mealTimeMode?: string }, timeMode = mealTimeMode(st);
+    const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealTimeMode?: string }, plan = mealPlanOf(con), timeMode = mealTimeMode(st);
     const want = new Set<string>(); // "<Tag>|<Mahlzeit>"
     const { results: chosen } = await env.DB.prepare(`SELECT s.day, s.meal FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls m ON m.id = s.poll_id
        WHERE m.con_id = ? AND m.active = 1 AND c.person_id = ?`).bind(con.id, personId).all<{ day: string; meal: string }>();
@@ -144,7 +148,7 @@ export async function planOf(env: Env, con: ConRow, personId: string): Promise<P
       const [date, meal] = key.split('|');
       const meals = meal === 'ganztag' ? Object.keys(MEAL_LABEL) : [meal];
       for (const k of meals) {
-        if (!MEAL_LABEL[k] || (st.mealPlan && !(st.mealPlan[date] || []).includes(k))) continue;
+        if (!MEAL_LABEL[k] || !(plan[date] || []).includes(k)) continue;
         const span = mealSpan(date, (st.essen?.[date] || {})[k] || '', tz, timeMode);
         if (!span || items.some(i => i.uid === 'm-' + date + '-' + k)) continue;
         items.push({ uid: 'm-' + date + '-' + k, kind: 'meal', title: MEAL_LABEL[k], startMs: span.s, endMs: span.e, room: '', note: '', ...(span.point ? { point: true } : {}) });

@@ -48,6 +48,13 @@ export function noteChanges(env: Env, old: Record<string, unknown>, neu: Record<
     const a = (old || {})[k], b = (neu || {})[k], key = prefix + k;
     if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a)) { noteChanges(env, a as Record<string, unknown>, b as Record<string, unknown>, labels, key + '.'); continue; }
     if (JSON.stringify(a) === JSON.stringify(b)) continue;
+    // Listen (Räume, Tische, Zimmer …): was dazukam und was wegfiel, statt nur „geändert“
+    if (Array.isArray(a) && Array.isArray(b)) {
+      const name = (x: unknown) => typeof x === 'string' || typeof x === 'number' ? String(x) : String((x as Record<string, unknown>)?.name ?? (x as Record<string, unknown>)?.label ?? (x as Record<string, unknown>)?.title ?? '');
+      const na = a.map(name).filter(Boolean), nb = b.map(name).filter(Boolean), plus = nb.filter(x => !na.includes(x)), minus = na.filter(x => !nb.includes(x)), few = (l: string[]) => l.slice(0, 5).map(x => '„' + x.slice(0, 40) + '“').join(', ') + (l.length > 5 ? ' …' : '');
+      const what = [plus.length ? 'neu ' + few(plus) : '', minus.length ? 'entfernt ' + few(minus) : ''].filter(Boolean).join(', ');
+      note(env, (labels[key] || key) + ': ' + (what || 'geändert')); continue;
+    }
     // Bezeichnung „…|€“: Betrag in Cent als Euro zeigen
     const raw = labels[key] || key, money = raw.endsWith('|€'), label = money ? raw.slice(0, -2) : raw;
     const sa = money && typeof a === 'number' ? euro(a) : show(a), sb = money && typeof b === 'number' ? euro(b) : show(b);
@@ -170,6 +177,8 @@ const CON_RULES: Rule[] = [
   // Kochen, Rezepte
   { re: /^orga\/kochen\/(eintrag|eintrag-loeschen|rezept|rezept-loeschen)$/, area: 'Kochen & Einkaufen',
     action: c => ({ eintrag: 'Eintrag gespeichert', 'eintrag-loeschen': 'Eintrag gelöscht', rezept: 'Rezept gespeichert', 'rezept-loeschen': 'Rezept gelöscht' } as Record<string, string>)[c.m[1]] + (c.b.title ? ': ' + quote(c.b.title) : '') },
+  { re: /^orga\/kueche\/links$/, area: 'Küche', action: c => 'Küchen-Link erstellt (' + (c.b.names ? 'mit' : 'ohne') + ' Namen)' + (c.b.label ? ': ' + quote(c.b.label) : '') },
+  { re: /^orga\/kueche\/links\/delete$/, area: 'Küche', action: 'Küchen-Link gesperrt' },
   { re: /^orga\/kueche\/allergie-loeschen$/, area: 'Küche', action: 'Allergie-Angabe gelöscht' },
   { re: /^orga\/rezeptsammlung\/(speichern|loeschen|zuruecksetzen)$/, area: 'Rezeptsammlung',
     action: c => 'Rezept ' + ({ speichern: 'gespeichert', loeschen: 'gelöscht bzw. ausgeblendet', zuruecksetzen: 'auf das Original zurückgesetzt' } as Record<string, string>)[c.m[1]] + (c.b.title ? ': ' + quote(c.b.title) : '') },

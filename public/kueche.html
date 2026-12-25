@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <script src="/stoerung.js"></script>
+  <script src="/api/sprache.js"></script>
+  <script src="/i18n.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Küche</title>
+  <meta name="theme-color" content="#1e6b3c">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/verwaltung.css">
+</head>
+<body>
+  <div class="vw kue">
+    <header class="vw-top">
+      <span class="vw-back">
+        <img class="vw-logo" id="con-logo" src="/icon.svg" alt="" width="40" height="40">
+        <h1 class="vw-title"><b id="con-name">Küche</b><small id="con-when"></small></h1>
+      </span>
+      <span data-lang-switch="btn btn-ghost btn-sm"></span>
+    </header>
+    <main class="kue-main" id="main" tabindex="-1"><p class="help">Lädt …</p></main>
+    <p class="help reg-foot"><a class="impressum-link" href="/impressum" hidden>Impressum</a></p>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="/kueche.js" type="module"></script>
+<script src="/demo.js" defer></script>
+</body>
+</html>

@@ -9,6 +9,7 @@ import { modulesOf } from './modulkatalog';
 import { isDemo } from './demo/demo-basis';
 import { touchAccount, touchAdmin } from './module/konten/aktiv';
 import { keepPaymentsStmt } from './zahlungen';
+import { keepNoStmts, notRevoked } from './einwilligung';
 import { TURBO_SQL } from './turbo';
 
 export interface ConRow {
@@ -204,10 +205,11 @@ export function deleteAtMs(c: Pick<ConRow, 'status'> & { archived_ms?: number | 
 export function deleteConStmts(env: Env, id: string): D1PreparedStatement[] {
   return [
     keepPaymentsStmt(env, id), // Zahlungsunterlagen überleben das Löschen der Con
+    ...keepNoStmts(env, id),
     env.DB.prepare(`INSERT INTO invite_contacts (email, first_name, last_name, nickname, source_con, consent_ms, updated_ms)
         SELECT r.email, COALESCE(p.first_name, ''), COALESCE(p.last_name, ''), COALESCE(p.nickname, ''), c.name, MAX(r.consent_ms), ?2
         FROM registrations r JOIN cons c ON c.id = r.con_id LEFT JOIN registrants p ON p.registration_id = r.id AND p.sort = 0
-        WHERE r.con_id = ?1 AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged') AND r.email NOT IN (SELECT email FROM invite_optout)
+        WHERE r.con_id = ?1 AND r.invite_ok = 1 AND r.status IN ('confirmed', 'waitlist', 'pending', 'purged') AND ${notRevoked('r.email', 'r.created_ms')} AND r.email NOT IN (SELECT email FROM invite_optout)
         GROUP BY r.email
         ON CONFLICT (email) DO UPDATE SET first_name = excluded.first_name, last_name = excluded.last_name, nickname = excluded.nickname,
           source_con = excluded.source_con, consent_ms = excluded.consent_ms, updated_ms = excluded.updated_ms WHERE excluded.consent_ms >= invite_contacts.consent_ms`).bind(id, Date.now()),

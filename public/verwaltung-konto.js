@@ -60,6 +60,7 @@ export function bankView(k) {
       case 'less': return tf('Offen sind {*} – danach fehlen noch {*}.', euroTxt(o), euroTxt(o - x.cents));
       case 'more': return tf('Offen sind nur {*} – das sind {*} zu viel.', euroTxt(o), euroTxt(x.cents - o));
       case 'partial': return tf('Hier wurde schon etwas gezahlt ({*}), offen sind {*}. Bitte prüfen, ob diese Zahlung nicht schon eingetragen ist.', euroTxt(x.reg.paid), euroTxt(o));
+      case 'other': return tf('Nummer und Betrag stimmen, der Name auf dem Auszug ({*}) ist aber ein anderer. Hat jemand für diese Anmeldung mitgezahlt?', x.name);
       case 'twice': return T('Zu dieser Anmeldung gibt es mehrere Zahlungen im Auszug. Bitte ansehen.');
       case 'name': return T('Die Nummer fehlt im Verwendungszweck. Name und Betrag passen.');
       case 'several': return T('Passt zu mehreren Anmeldungen. Bitte dort von Hand eintragen.');
@@ -118,7 +119,8 @@ export function bankView(k) {
         st.error ? el('div', { class: 'warn', role: 'alert', text: st.error }) : null),
       st.done ? el('div', { class: 'card vw-sec', role: 'status' }, el('h3', { text: st.done.ok.length === 1 ? T('Eine Zahlung eingetragen') : tf('{*} Zahlungen eingetragen', st.done.ok.length) }),
         help(tf('Zusammen {*}.', euroTxt(st.done.sum)) + (st.done.ok.length && k.accounts() ? ' ' + T('Wer den Zugang zur Pinnwand noch nicht hatte, bekommt ihn jetzt per Mail.') : '')),
-        st.done.bad.length ? el('div', { class: 'warn', text: st.done.bad.length === 1 ? T('Eine Zahlung ließ sich nicht eintragen, siehe unten.') : tf('{*} Zahlungen ließen sich nicht eintragen, siehe unten.', st.done.bad.length) }) : null) : null,
+        st.done.bad.length ? el('div', { class: 'warn', text: st.done.bad.length === 1 ? T('Eine Zahlung ließ sich nicht eintragen:') : tf('{*} Zahlungen ließen sich nicht eintragen:', st.done.bad.length) },
+          el('ul', null, st.done.bad.map(x => el('li', { text: who(regOf(x)) + ' · ' + euroTxt(x.cents) + ' – ' + x.msg })))) : null) : null,
       st.rows ? [
         el('p', { class: 'help', role: 'status' }, el('b', { translate: 'no', text: st.file }), ' – ' + pluralT(st.rows.length, 'Zahlungseingang', 'Zahlungseingänge') + '. ' + skippedTxt()),
         st.skipped.unclear ? el('div', { class: 'warn', text: st.skipped.unclear === 1 ? T('Eine Zeile war nicht eindeutig zu lesen (Betrag oder Tag). Bitte dort selbst nachsehen.') : tf('{*} Zeilen waren nicht eindeutig zu lesen (Betrag oder Tag). Bitte dort selbst nachsehen.', st.skipped.unclear) }) : null,

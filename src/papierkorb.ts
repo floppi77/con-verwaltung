@@ -34,6 +34,8 @@ export async function trashRestore(env: Env, con: ConRow, id: string) {
     const d = JSON.parse(t.data) as Record<string, Row[]>, reg = d.registrations[0];
     // Was es inzwischen nicht mehr gibt, bleibt leer – sonst ließe sich die Anmeldung gar nicht zurückholen
     const has = async (table: string, ids: unknown[]) => new Set((await env.DB.prepare(`SELECT id FROM ${table} WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids.filter(Boolean))).all<{ id: string }>()).results.map(x => x.id));
+    if (!['cancelled', 'purged'].includes(String(reg.status)) && await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, reg.email).first())
+      fail(409, 'Mit dieser E-Mail-Adresse gibt es inzwischen eine neue Anmeldung. Storniere oder lösche zuerst die neue, dann lässt sich diese zurückholen.');
     const p = d.registrants, [types, rooms, people, accs] = await Promise.all([has('lodging_types', p.map(x => x.lodging_type_id)), has('lodgings', p.map(x => x.lodging_id)), has('people', p.map(x => x.person_id)), has('accounts', p.map(x => x.account_id))]);
     for (const x of p) {
       if (!types.has(String(x.lodging_type_id))) x.lodging_type_id = null;
@@ -42,7 +44,7 @@ export async function trashRestore(env: Env, con: ConRow, id: string) {
       if (!accs.has(String(x.account_id))) x.account_id = null;
     }
     const was = reg.ref_no, taken = await env.DB.prepare('SELECT 1 AS x FROM registrations WHERE con_id = ? AND ref_no = ?').bind(con.id, was).first();
-    if (taken) reg.ref_no = (await env.DB.prepare('SELECT MAX(ref_no) + 1 AS n FROM registrations WHERE con_id = ?').bind(con.id).first<{ n: number }>())!.n;
+    if (taken) reg.ref_no = (await env.DB.prepare('SELECT MAX(COALESCE(MAX(ref_no), 0), (SELECT last_ref FROM cons WHERE id = ?1)) + 1 AS n FROM registrations WHERE con_id = ?1').bind(con.id).first<{ n: number }>())!.n;
     const insert = async ([table]: readonly [string, string]) => {
       const cols = new Set((await env.DB.prepare('SELECT name FROM pragma_table_info(?)').bind(table).all<{ name: string }>()).results.map(x => x.name));
       return (d[table] || []).map(r => { const k = Object.keys(r).filter(c => cols.has(c)); return env.DB.prepare(`INSERT INTO ${table} (${k.join(', ')}) VALUES (${k.map(() => '?').join(', ')})`).bind(...k.map(c => r[c])); });
@@ -51,6 +53,7 @@ export async function trashRestore(env: Env, con: ConRow, id: string) {
     await env.DB.batch([...guard, ...stmts,
       // Zugang zur Pinnwand wieder verbinden (beim Löschen entzogen), nur für bestätigte Anmeldungen
       ...(reg.status === 'confirmed' ? p.filter(x => x.person_id && x.account_id).map(x => env.DB.prepare('UPDATE people SET account_id = ? WHERE id = ? AND account_id = ?').bind(x.account_id, x.person_id, REVOKED)) : []),
+      env.DB.prepare('DELETE FROM payment_tax WHERE id = ?').bind(id),
       env.DB.prepare('DELETE FROM payment_records WHERE id = ?').bind(id), // beim Löschen als Nachweis festgehalten – jetzt zählt wieder die Anmeldung selbst
       env.DB.prepare('DELETE FROM trash WHERE id = ?').bind(id)]);
     return { confirmed: reg.status === 'confirmed', newRef: taken ? Number(reg.ref_no) : null };
