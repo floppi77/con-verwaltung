@@ -2,6 +2,19 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.91.0 – 26. Dezember 2026
+
+### Neu
+
+- Pinnwand: Laufende Partien stehen als schmale Zeile oben im Tag, mit Spiel, Zeit, Ort und Spielerzahl. So sind die Tische, die noch beginnen, sofort zu sehen. Antippen öffnet die ganze Karte.
+- Farbschemen: 17 Vorlagen mit je eigener Haupt-, zweiter und dritter Farbe und passendem Hintergrund. Die zweite Farbe steht zum Beispiel für Mitteilungen, die dritte für das Programm und „Regeln werden erklärt“. Bereits gewählte Schemen sehen dadurch etwas anders aus.
+- Farbschemen: Alle drei Farben lassen sich selbst wählen. Eine bisherige eigene Farbe bleibt, die beiden anderen ergänzt die App.
+- Farbschemen: Bei der Auswahl zeigt eine kleine Pinnwand die Farben in Hell und Dunkel nebeneinander, samt den festen Signalfarben für „Läuft“, Warnungen und Fehler. Ist eine eigene Farbe einer Signalfarbe zu ähnlich, steht das dabei.
+
+### Sonstiges
+
+- Warnungen haben jetzt in jedem Farbschema dieselbe Farbe, auch überfüllte Räume und der Hinweis auf eine veraltete Anzeige.
+
 ## 0.90.1 – 25. Dezember 2026
 
 ### Neu

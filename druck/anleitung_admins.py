@@ -165,7 +165,7 @@ def build():
     # ---------- Verwaltung ----------
     y = heading(y, 'Die Verwaltung: sechs Gruppen', 50 * mm)
     y = table(y, [
-        ('Con', '<b>Ort &amp; Zeitraum</b> (Ort, Beginn, Ende) · <b>Name &amp; Aussehen</b> (Farbschema: eine Farbe oder zwei abgestimmte, auch Pastell; Logo, Favicon) · <b>Module</b> (was diese Con nutzt) · <b>Änderungshistorie</b>.'),
+        ('Con', '<b>Ort &amp; Zeitraum</b> (Ort, Beginn, Ende) · <b>Name &amp; Aussehen</b> (Farbschema: 17 Vorlagen mit je drei Farben oder drei eigene, mit Vorschau in Hell und Dunkel; Logo, Favicon) · <b>Module</b> (was diese Con nutzt) · <b>Änderungshistorie</b>.'),
         ('Anmeldung einrichten', '<b>Anmeldung</b> (offen von–bis, Plätze, „Plätze vergibt die Orga“, „Wer darf sich anmelden?“, Kürzel für den Verwendungszweck) · '
                                    '<b>Texte</b> (Info, Datenschutz, Zahlung) · <b>Übernachtung &amp; Zimmer</b> · <b>Verpflegung &amp; Preise</b>.'),
          ('Teilnehmende', '<b>Anmeldungen</b> · <b>Zimmerplan</b> · <b>Ankunft</b> · <b>Export &amp; Druck</b> · <b>Rundmail</b> · <b>Einladungen</b>.'),

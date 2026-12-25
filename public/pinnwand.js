@@ -170,6 +170,8 @@
   // Spieldauer: 30–300 Min., 300 = „5+ Std.“
   function durTxt(min){ min = Number(min) || 120; if (min >= 300) return T('5+ Std.'); const h = Math.floor(min/60), half = min % 60 ? '½' : ''; return tf('{*} Std.', h ? h + half : half); }
   const endOf = t => Number(t.endMs) || t.startMs + (Number(t.dauerMin) || 120) * 60000;
+  /** Läuft gerade: begonnen und noch nicht vorbei (Dauerspiele haben ihre eigene Gruppe). */
+  const isLive = t => !t.dauer && !t.mittag && t.startMs <= Date.now() && !isOver(t);
   const isOver = t => endOf(t) <= Date.now() ? 1 : 0; // beendete Partien stehen am Ende des Tages unter „Vorbei“
   /* ---------- Zeitkonflikte: echte Zeitspannen (Beginn + Dauer, auch über Mitternacht); Dauerspiele und Essensabfragen zählen nicht ---------- */
   const overlap = (a0, a1, b0, b1) => a0 < b1 && b0 < a1;
@@ -723,13 +725,13 @@
     const list = $('list'), barBottom = $('bar').getBoundingClientRect().bottom;
     let anchor = null;
     if (window.scrollY > 0) {
-      const c = [...list.querySelectorAll('.card[data-id]')].find(x => x.getBoundingClientRect().bottom > barBottom + 8);
+      const c = [...list.querySelectorAll('.card[data-id],.dauer[data-id]')].find(x => x.getBoundingClientRect().bottom > barBottom + 8);
       if (c) anchor = {id: c.dataset.id, top: c.getBoundingClientRect().top};
     }
     list.style.minHeight = list.offsetHeight + 'px';
     try { keepFocus(list, renderNow); } finally { list.style.minHeight = ''; }
     if (anchor) {
-      const c = list.querySelector('.card[data-id="' + CSS.escape(anchor.id) + '"]');
+      const c = [...list.querySelectorAll('.card[data-id],.dauer[data-id]')].find(x => x.dataset.id === anchor.id);
       if (c) { const d = c.getBoundingClientRect().top - anchor.top; if (Math.abs(d) > 1) window.scrollBy(0, d); }
     }
   }
@@ -762,7 +764,7 @@
     // Je volle Stunde eine Gruppe: 17:00 und 17:30 stehen unter „ab 17:00 Uhr“ (jede Karte zeigt ihre eigene Startzeit)
     const groups = new Map();
     // Dauerspiele stehen gesammelt oben („Über mehrere Tage“)
-    data.forEach(t => { const k = (isOver(t) ? 'x ' : '') + (t.dauer ? 'dauer' : (all ? t.tag+' ' : '')+hourOf(t)); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); });
+    data.forEach(t => { const k = isLive(t) ? 'live' : (isOver(t) ? 'x ' : '') + (t.dauer ? 'dauer' : (all ? t.tag+' ' : '')+hourOf(t)); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); });
     let pastShown = false;
     // Programmpunkte des Tages als kleine Banner vor der passenden Stundengruppe (nur in der normalen Tagesansicht ohne Filter)
     const progs = !all && !filtered ? ((INFOS && INFOS.programm) || []).filter(p => p.day === active && p.endMs > Date.now()).sort((a, b) => a.startMs - b.startMs) : [];
@@ -781,6 +783,11 @@
       const t0 = items[0];
       // Dauerspiele laufen über mehrere Tage: schmale Zeile, damit die Tische des Tages oben stehen (Antippen öffnet die ganze Karte)
       if (t0.dauer && !isOver(t0)) { const g = el('section', 'dauer-g'); g.setAttribute('aria-label', T('Über mehrere Tage')); items.forEach(t => g.append(cardOpen(t) ? card(t) : dauerRow(t))); flow.append(g); return; }
+      // Laufende Partien ebenso: Wer jetzt sucht, braucht die Tische, die noch beginnen
+      if (isLive(t0)) {
+        const g = el('section', 'dauer-g live-g'); g.setAttribute('aria-label', T('Läuft gerade'));
+        items.forEach(t => g.append(cardOpen(t) ? card(t) : dauerRow(t))); flow.append(g); return;
+      }
       const h = el('h2','group-h'); h.append(el('span','t', t0.dauer ? T('Über mehrere Tage') : (all ? DAYS[t0.tag]+', ' : '')+tf('ab {*} Uhr', hourOf(t0))));
       const end = Math.max(...items.map(endOf)); // Gruppe gilt als beendet, wenn alle ihre Partien vorbei sind
       const r = rel(items[0].startMs, end); const rs = el('span','rel '+r.cls, r.txt); rs.dataset.ms = items[0].startMs; rs.dataset.end = end; if (!t0.dauer) h.append(rs);
@@ -788,7 +795,7 @@
     });
     flow.append(...progsBefore(Infinity));
   }
-  /** Dauerspiel als eine Zeile: Stand, Titel, Zeit, Raum, Belegung und der wichtigste Knopf. */
+  /** Dauerspiel oder laufende Partie als eine Zeile: Stand, Titel, Zeit, Raum, Belegung und der wichtigste Knopf. */
   function dauerRow(t){
     const f = free(t), closed = t.status === 'geschlossen', me = t.teilnehmer.some(p => p.me), waitPos = (t.warteliste || []).findIndex(p => p.me) + 1, live = minutesUntil(t.startMs) <= 0;
     const row = el('div', 'dauer' + (me || t.own || waitPos ? ' mine' : '')), b = el('button', 'dauer-m'); b.type = 'button'; row.dataset.id = t.id;
@@ -796,16 +803,19 @@
     top.append(noTr(el('b', 'dauer-n', t.spiel)), el('span', 'badge ' + (live ? 'live' : 'open'), live ? T('Läuft') : T('Mehrtägig')));
     if (me) top.append(el('span', 'badge me', T('Du bist dabei')));
     if (waitPos) top.append(el('span', 'badge wait', tf('Warteliste · Platz {*}', waitPos)));
-    if (t.erklaererFehlt && !conOver) top.append(el('span', 'badge need', T('Regelerklärer benötigt')));
-    if (closed) top.append(el('span', 'badge closed', T('Anmeldung geschlossen')));
+    if (t.dauer && t.erklaererFehlt && !conOver) top.append(el('span', 'badge need', T('Regelerklärer benötigt')));
+    if (t.dauer && closed) top.append(el('span', 'badge closed', T('Anmeldung geschlossen')));
     const sub = el('span', 'dauer-s'), bit = x => { if (sub.childNodes.length) sub.append(' · '); sub.append(x); };
-    const span = el('span'); span.append(el('span', 'long', tf('{*} {*} – {*} {*} Uhr', SHORT[t.tag], t.uhrzeit, SHORT[t.bisTag] || '', t.bisUhrzeit)), el('span', 'short', live ? tf('bis {*} {*}', SHORT[t.bisTag] || '', t.bisUhrzeit) : tf('ab {*} {*}', SHORT[t.tag], t.uhrzeit)));
-    bit(span); if (whereOf(t)) bit(whereEl(t)); const seats = el('span'); seats.append(el('span', 'long', t.anzahl + ' / ' + tf('{*} belegt', t.maxSpieler)), el('span', 'short', t.anzahl + '/' + t.maxSpieler)); bit(seats);
+    const span = el('span');
+    if (!t.dauer) span.append(tf('{*} – {*} Uhr', (allDays() ? SHORT[t.tag] + ' ' : '') + t.uhrzeit, hm(endOf(t))));
+    else span.append(el('span', 'long', tf('{*} {*} – {*} {*} Uhr', SHORT[t.tag], t.uhrzeit, SHORT[t.bisTag] || '', t.bisUhrzeit)), el('span', 'short', live ? tf('bis {*} {*}', SHORT[t.bisTag] || '', t.bisUhrzeit) : tf('ab {*} {*}', SHORT[t.tag], t.uhrzeit)));
+    bit(span); if (whereOf(t)) bit(whereEl(t)); const seats = el('span'); if (!t.dauer) seats.append(tf('{*}/{*} Spieler', t.anzahl, t.maxSpieler)); else seats.append(el('span', 'long', t.anzahl + ' / ' + tf('{*} belegt', t.maxSpieler)), el('span', 'short', t.anzahl + '/' + t.maxSpieler)); bit(seats);
     const go = icon('chev'); go.setAttribute('class', 'i dauer-i'); b.append(top, sub, go);
     b.setAttribute('aria-expanded', 'false'); b.title = T('Details anzeigen');
     b.addEventListener('click', () => { setCardOpen(t.id, true); render(); document.querySelector('.card[data-id="' + CSS.escape(t.id) + '"] .card-toggle')?.focus({preventScroll: true}); });
     row.append(b);
-    if (!me && !waitPos && !closed && !conOver && !signupLater()) {
+    // Laufende Partie: nur das Nötigste, Mitspielen steht auf der ganzen Karte (Antippen)
+    if (t.dauer && !me && !waitPos && !closed && !conOver && !signupLater()) {
       if (f > 0) row.append(btn(T('Mitspielen'), 'btn-primary btn-sm', () => openJoin(t), 'plus'));
       else if ((t.warteliste || []).length < 20) { const w = btn(T('Warteliste'), 'btn-soft btn-sm', () => openJoin(t, true), 'clock'); w.setAttribute('aria-label', T('Auf die Warteliste')); w.title = T('Auf die Warteliste'); row.append(w); }
     }
@@ -1156,9 +1166,12 @@
     return c;
   }
 
-  let lastSignupLater = null;
+  let lastSignupLater = null, lastPhase = '';
+  /** Welche Partien gerade laufen oder vorbei sind: Ändert sich das, wird neu gezeichnet (Karte wird zur Zeile und umgekehrt). */
+  const phaseKey = () => tables.map(t => isOver(t) ? 'x' : t.startMs <= Date.now() ? 'l' : '-').join('');
   function tick(){
     const sl = signupLater(); if (lastSignupLater !== null && sl !== lastSignupLater && loaded && !anyOpen()) render(); lastSignupLater = sl;
+    const ph = phaseKey(); if (loaded && !archiveMode && ph !== lastPhase && !anyOpen()) { if (lastPhase.length === ph.length) render(); lastPhase = ph; }
     // Kurz vor Anmeldestart sekundengenau umschalten (tick läuft nur alle 30 s).
     const left = sl ? Number(eventInfo.startMs) - Date.now() : -1; if (left > 0 && left < 35000) setTimeout(tick, left + 300);
     document.querySelectorAll('.group-h .rel').forEach(n => { const r = rel(n.dataset.ms, n.dataset.end); n.textContent = r.txt; n.className = 'rel '+r.cls; });
@@ -2800,7 +2813,7 @@
     const t = eln('span', 't', clk(i.point ? hm(i.startMs) : hm(i.startMs) + '–' + hm(i.endMs)));
     if (multi) { t.append(eln('br'), eln('small', null, tf('bis {*}', DAYS[dateOfMs(i.endMs)]))); }
     r.append(t);
-    const w = eln('div', 'w'), tag = eln('span', 'pl-tag' + (i.kind === 'wait' ? ' wait' : ''), KIND[i.kind]);
+    const w = eln('div', 'w'), tag = eln('span', 'pl-tag' + (i.kind === 'wait' ? ' wait' : i.kind === 'programm' ? ' programm' : ''), KIND[i.kind]);
     let title;
     if (i.tableId && tables.some(t => t.id === i.tableId)) { title = eln('button', 'link'); title.type = 'button'; title.append(noTr(eln('span', null, i.title))); title.addEventListener('click', () => { $('planmodal').close(); focusTable(i.tableId); }); }
     else title = i.kind === 'meal' ? eln('b', null, i.title) : noTr(eln('b', null, i.title)); // Mahlzeiten sind feste Begriffe (übersetzen), alles andere Eingaben

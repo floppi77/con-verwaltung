@@ -83,7 +83,7 @@
     const t = eln('span', 't', clk(i.point ? hm(i.startMs) : hm(i.startMs) + '–' + hm(i.endMs)));
     if (multi) { t.append(eln('br'), eln('small', null, tf('bis {*}', DAYS[dateOfMs(i.endMs)]))); }
     r.append(t);
-    const w = eln('div', 'w'), tag = eln('span', 'pl-tag' + (i.kind === 'wait' ? ' wait' : ''), KIND[i.kind]);
+    const w = eln('div', 'w'), tag = eln('span', 'pl-tag' + (i.kind === 'wait' ? ' wait' : i.kind === 'programm' ? ' programm' : ''), KIND[i.kind]);
     let title;
     if (i.tableId && tables.some(t => t.id === i.tableId)) { title = eln('button', 'link'); title.type = 'button'; title.append(noTr(eln('span', null, i.title))); title.addEventListener('click', () => { $('planmodal').close(); focusTable(i.tableId); }); }
     else title = i.kind === 'meal' ? eln('b', null, i.title) : noTr(eln('b', null, i.title)); // Mahlzeiten sind feste Begriffe (übersetzen), alles andere Eingaben

@@ -41,7 +41,7 @@ test('Tisch: mitspielen und wieder abmelden', async ({ open }) => {
 });
 
 test('Verwaltung: Untertitel ändern, speichern, neu laden', async ({ open }) => {
-  const p = await open('admin', V + '#aussehen'), text = 'Untertitel ' + id();
+  const { slug } = await laufend([]), p = await open('admin', '/c/' + slug + '/verwaltung#aussehen'), text = 'Untertitel ' + id(); // eigene Con: PC- und Handy-Lauf speichern sonst gleichzeitig dieselbe
   const f = p.getByLabel(/^Untertitel/).first(), old = await f.inputValue(); await f.fill(text);
   await p.locator('#savebar button.btn-primary').click(); await expect(p.locator('#savebar')).toBeHidden();
   await p.reload(); await expect(p.getByLabel(/^Untertitel/).first()).toHaveValue(text);
@@ -269,8 +269,8 @@ test('Tisch eröffnen: fehlender Raum steht am Feld; Folgetisch nach Mitternacht
 
 test('Neu laden ganz oben: Die Seite bleibt oben, die Filterzeile sichtbar', async ({ open }) => {
   const { slug, K, day, as } = await laufend(['Hanna']); for (let h = 10; h < 18; h++) await api(K + 'tables', { day: day(0), clock: '23:' + h, game: 'Spiel ' + h, room: 'Saal', maxPlayers: 4, hostPlays: h === 10, durationMin: 60 }, '', as.Hanna.token);
-  const p = await open('gast', '/c/' + slug, { storage: as.Hanna.storage }); await expect(p.locator('article.card').first()).toBeVisible();
-  for (let i = 0; i < 3; i++) { await p.evaluate(() => scrollTo(0, 600)); await p.waitForTimeout(150); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200); await p.reload(); await expect(p.locator('article.card').first()).toBeVisible(); await p.waitForTimeout(700); expect(await p.evaluate(() => scrollY)).toBe(0); await expect(p.locator('#f-free')).toBeVisible(); }
+  const p = await open('gast', '/c/' + slug, { storage: as.Hanna.storage }); await expect(p.locator('article.card, .dauer').first()).toBeVisible();
+  for (let i = 0; i < 3; i++) { await p.evaluate(() => scrollTo(0, 600)); await p.waitForTimeout(150); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200); await p.reload(); await expect(p.locator('article.card, .dauer').first()).toBeVisible(); await p.waitForTimeout(700); expect(await p.evaluate(() => scrollY)).toBe(0); await expect(p.locator('#f-free')).toBeVisible(); }
 });
 
 test('Verwaltung: Fehlendes steht am Feld – neue Con, Programmpunkt, Rezept', async ({ open }) => {
@@ -346,4 +346,30 @@ test('Fehler am Feld: fehlender Betreff und unbekannter Platzhalter in der Rundm
   await box.fill('Hallo {Vornme}, bis bald!'); await subj.fill('Infos'); await p.locator('main button.btn-primary').first().click(); await expect(p.locator('main .f-err')).toContainText('{Vornme}'); await expect(box).toBeFocused(); await clean(p);
   await p.goto('/#/einstellungen/admins'); const name = p.locator('main input[placeholder="z. B. kim"]'); await name.fill('x'); await p.getByRole('button', { name: 'Einladen', exact: true }).click();
   await expect(p.locator('.f-err')).toBeVisible(); await expect(name).toBeFocused(); await clean(p);
+});
+
+test('Laufende Partie: eine schmale Zeile mit Zeit, Ort und Spielerzahl; Antippen öffnet die Karte; zum Beginn von selbst', async ({ open }) => {
+  const { slug, K, day, as } = await laufend(['Hanna', 'Anton']), mk = (game, clock, spot) => api(K + 'tables', { day: day(1), clock, game, room: 'Saal', spot, maxPlayers: 4, hostPlays: true, durationMin: 120 }, '', as.Hanna.token);
+  await mk('Azul', '14:00', '3'); await mk('Brass', '16:00', '');
+  const p = await open('gast', '/c/' + slug, { storage: as.Anton.storage }); await expect(p.locator('#status-txt')).toContainText('Aktualisiert'); const start = (await api(K + 'board')).tables.find(t => t.game === 'Azul').startMs;
+  await p.clock.install({ time: start - 40e3 }); await p.reload(); await expect(p.locator('#status-txt')).toContainText('Aktualisiert'); await p.clock.runFor(1000); await nein(p);
+  const tag = p.locator('#days button').nth(2); await tag.click(); const row = p.locator('.live-g .dauer'), azul = p.locator('article.card', { hasText: 'Azul' }); await expect(azul).toBeVisible(); await expect(row).toHaveCount(0);
+  await p.clock.runFor(75e3); await expect(row).toHaveCount(1); await expect(azul).toHaveCount(0); await expect(p.locator('article.card', { hasText: 'Brass' })).toBeVisible();
+  expect((await row.innerText()).replace(/\s+/g, ' ')).toBe('Azul Läuft 14:00 – 16:00 Uhr · Saal · Tisch 3 · 1/4 Spieler'); await clean(p);
+  await row.locator('button').click(); await expect(azul.locator('button:visible', { hasText: 'Mitspielen' })).toBeVisible(); await expect(row).toHaveCount(0);
+  await azul.locator('.card-toggle').click(); await expect(row).toHaveCount(1);
+});
+
+test('Farbschema: Vorschau in Hell und Dunkel, drei eigene Farben, Hinweis bei Nähe zu einer Signalfarbe', async ({ open }) => {
+  const { slug, K } = await laufend([]), p = await open('admin', '/c/' + slug + '/verwaltung#aussehen'), panels = p.locator('.tp-p'), own = p.locator('.own-row input[type=text]');
+  await expect(panels).toHaveCount(2); const v = (i, k) => panels.nth(i).evaluate((e, k) => getComputedStyle(e).getPropertyValue(k).trim(), k);
+  await expect.poll(() => v(0, '--bg')).not.toBe(''); expect(await v(0, '--bg')).not.toBe(await v(1, '--bg')); for (const i of [0, 1]) for (const t of ['Läuft', 'Warnung', 'Fehler', 'Regelerklärer benötigt']) await expect(panels.nth(i).locator('.tp-sig')).toContainText(t);
+  // Hell und Dunkel nebeneinander, auch am Handy nichts abgeschnitten
+  const [a, b] = [await panels.nth(0).boundingBox(), await panels.nth(1).boundingBox()]; expect(Math.abs(a.y - b.y)).toBeLessThan(2); expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
+  expect(await p.evaluate(() => [...document.querySelectorAll('.schemes *')].filter(e => e.clientWidth && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).length)).toBe(0);
+  await p.locator('.swatch', { hasText: 'Hafen' }).click(); await expect(own.nth(0)).toHaveValue('#1d4e89'); await expect(p.locator('.tp-hint')).toBeHidden(); const live = await v(0, '--live'), alt = await v(0, '--gold');
+  await own.nth(1).fill('#c04010'); await expect(p.locator('input[name=theme][value=eigen]')).toBeChecked(); await expect(p.locator('.tp-hint')).toContainText('Zweite Farbe'); expect(await v(0, '--gold')).not.toBe(alt); expect(await v(0, '--live')).toBe(live);
+  await own.nth(1).fill('#c0'); await expect(own.nth(1)).toHaveAttribute('aria-invalid', ''); await own.nth(1).fill('#117a5c'); await expect(p.locator('.tp-hint')).toBeHidden(); await own.nth(2).fill('#8a3ea0');
+  await p.locator('#savebar button.btn-primary').click(); await expect(p.locator('#savebar')).toBeHidden(); expect((await api(K + 'board')).con.theme).toBe('#1d4e89,#117a5c,#8a3ea0');
+  await p.reload(); await expect(own.nth(2)).toHaveValue('#8a3ea0'); await expect(p.locator('input[name=theme][value=eigen]')).toBeChecked(); await clean(p);
 });

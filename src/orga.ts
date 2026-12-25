@@ -272,7 +272,7 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
       });
       return t; })(),
     place: c.place ?? settingsOf(con).place,
-    theme: b.theme === undefined ? settingsOf(con).theme : (validTheme(b.theme) ?? fail(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.')) } as Record<string, unknown>;
+    theme: b.theme === undefined ? settingsOf(con).theme : (validTheme(b.theme) ?? fail(400, 'Bitte ein Farbschema aus der Liste oder eigene Farben wie #1e6b3c wählen.')) } as Record<string, unknown>;
   // Name, Zeitraum, Ort und Aussehen gehören zur Vorplanung: Orga-Links ändern hier nur, was die Pinnwand vor Ort betrifft
   const was = settingsOf(con), look = (x: Record<string, unknown>) => JSON.stringify([x.logoUrl, x.faviconUrl, x.place, x.theme]);
   if (!who.admin && (look(settings) !== look(was as unknown as Record<string, unknown>) || c.name !== con.name || c.subtitle !== (con.subtitle || '') || c.firstDay !== con.first_day || c.lastDay !== con.last_day

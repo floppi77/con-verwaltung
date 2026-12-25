@@ -8,7 +8,7 @@ import { problems, textEditor } from './textbausteine.js';
 import { ALLERGEN_NOTE, recipeLibrary, scaleNote } from './verwaltung-rezepte.js';
 import { planEditor } from './verwaltung-raumplan.js';
 import { ico, mitIco } from './symbole.js';
-import { baseOf, isHex, schemePicker } from './farben.js';
+import { schemePicker } from './farben.js';
 import { zoneSelect } from './zeitzone.js';
 import { joinSpan, spanError, splitSpan } from './essenszeit.js';
 import { conProblems, needField } from './pruefregeln.js';
@@ -93,7 +93,7 @@ export function pinSections(k) {
 
   /* Farbschema: Vorschau sofort auf dieser Seite, gültig nach „Speichern“ */
   const themeIcon = t => '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t || 'gruen');
-  let themeReq = 0;
+  let themeReq = 0, schemeWait = 0;
   async function applyScheme(t) {
     t = t || 'gruen'; const st = document.getElementById('con-theme'); if (!st || st.dataset.themeKey === t) return;
     const n = ++themeReq;
@@ -163,16 +163,7 @@ export function pinSections(k) {
     const wait = need(); if (wait) return wait;
     const d = cd();
     // Farbschema
-    const pick = t => { d.theme = t; applyScheme(t); conChanged(false); box.querySelectorAll('input[name=theme]' /* i18n-ok: CSS */).forEach(r => { r.checked = r.value === (isHex(t) ? 'eigen' : t); }); };
-    const startCol = baseOf(d.theme), dot = el('i'); dot.style.background = startCol;
-    const c = el('input', { type: 'color', value: startCol, 'aria-label': T('Eigene Farbe im Farbwähler wählen') });
-    const hex = el('input', { type: 'text', value: startCol, maxlength: 7, placeholder: '#1e6b3c', autocomplete: 'off', spellcheck: 'false', 'aria-label': T('Eigene Farbe als Farbcode, z. B. #2a7ab0') });
-    hex.style.cssText = 'width:9em;flex:none';
-    const useCustom = v => { c.value = v; hex.value = v; dot.style.background = v; pick(v); };
-    const box = schemePicker({ el, T, name: 'theme', value: d.theme, pick, custom: [el('label', { class: 'swatch' }, el('input', { type: 'radio', name: 'theme', value: 'eigen', checked: isHex(d.theme), onchange: () => useCustom(c.value.toLowerCase()) }), dot, T('Eigene Farbe')),
-      el('div', { class: 'swatch-custom' }, c, hex, el('span', { class: 'help', text: T('Farbwähler oder Farbcode') }))] });
-    c.addEventListener('input', () => useCustom(c.value.toLowerCase()));
-    hex.addEventListener('input', () => { let v = hex.value.trim().toLowerCase(); if (/^[0-9a-f]{6}$/.test(v)) v = '#' + v; const ok = isHex(v); hex.toggleAttribute('aria-invalid', !ok); if (ok) useCustom(v); });
+    const box = schemePicker({ el, T, name: 'theme', value: d.theme, pick: t => { d.theme = t; conChanged(false); clearTimeout(schemeWait); schemeWait = setTimeout(() => applyScheme(cd().theme), 120); } });
     // Bilder mit Vorschau
     const prev = (url, fallback, cls) => { const img = el('img', { class: cls, alt: '' }); img.src = /^https:\/\//i.test(url) ? url : fallback; return img; };
     const logoPrev = prev(d.logoUrl, themeIcon(d.theme), 'look-prev'), favPrev = prev(d.faviconUrl, themeIcon(d.theme), 'look-fav');

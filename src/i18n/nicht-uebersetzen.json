@@ -1,4 +1,9 @@
 [
+"--gold",
+"--third",
+"Azul",
+"Chat",
+"Heat",
 "\"Page \" counter(page) \" of \" counter(pages)",
 "\"Seite \" counter(page) \" von \" counter(pages)",
 "$1{Löschung Anmeldedaten}.",

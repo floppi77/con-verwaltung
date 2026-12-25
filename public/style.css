@@ -1,9 +1,9 @@
 /* Farben und Formen wie bei der Pinnwand 2026 */
 :root{
-  --bg:#f4f1ea;--surface:#fffdf9;--surface-2:#efeadf;--border:#e2dacb;--border-strong:#b8aa8e;
-  --text:#17231c;--muted:#5b6a60;--faint:#5b6a60;
-  --brand:#1e6b3c;--brand-hover:#185832;--on-brand:#fff;--brand-soft:#e2efe5;--brand-ink:#1a5c34;--mark:var(--brand);
-  --gold:#825815;--gold-soft:#f7ead0;--warn:#825815;--warn-soft:#f7ead0;
+  --bg:#f7f5ee;--surface:#fefdfc;--surface-2:#eeece4;--border:#dfdbce;--border-strong:#a9a38e;
+  --text:#18201b;--muted:#586a5f;--faint:#586a5f;
+  --brand:#1e6b3c;--brand-hover:#17532f;--on-brand:#ffffff;--brand-soft:#e5f5eb;--brand-ink:#1b5f35;--mark:#1e6b3c;
+  --gold:#175782;--gold-soft:#d4ebfa;--third:#802d67;--third-soft:#f5d8ed;--warn:#825815;--warn-soft:#f7ead0;
   --danger:#b42318;--danger-soft:#fde7e4;
   --shadow:0 1px 2px rgb(30 40 30/.06),0 4px 16px rgb(30 40 30/.06);
   --shadow-lg:0 24px 64px rgb(10 20 15/.28);
@@ -12,18 +12,18 @@
   color:var(--text);background:var(--bg);-webkit-text-size-adjust:100%;color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
-  --bg:#0d1511;--surface:#141f19;--surface-2:#1b2821;--border:#26362d;--border-strong:#4a6858;
-  --text:#e9efe9;--muted:#a3b2a8;--faint:#96a99f;
-  --brand:#5bc488;--brand-hover:#72d29a;--on-brand:#06140c;--brand-soft:#1b3326;--brand-ink:#7fd6a3;
-  --gold:#e7bd6c;--gold-soft:#33291a;--warn:#e7bd6c;--warn-soft:#33291a;
+  --bg:#141310;--surface:#1e1c18;--surface-2:#272620;--border:#38362e;--border-strong:#656053;
+  --text:#ebedef;--muted:#a9b0b8;--faint:#9ca4ad;
+  --brand:#60d28c;--brand-hover:#7cdaa0;--on-brand:#081c10;--brand-soft:#1c3b28;--brand-ink:#8fe0af;
+  --gold:#8ec6eb;--gold-soft:#193040;--third:#dd9dc9;--third-soft:#3a1f32;--warn:#e7bd6c;--warn-soft:#33291a;
   --danger:#ff8f84;--danger-soft:#3a1c1a;
   --shadow:0 1px 2px rgb(0 0 0/.3);--shadow-lg:0 24px 64px rgb(0 0 0/.6);color-scheme:dark;
 }}
 :root[data-theme=dark]{
-  --bg:#0d1511;--surface:#141f19;--surface-2:#1b2821;--border:#26362d;--border-strong:#4a6858;
-  --text:#e9efe9;--muted:#a3b2a8;--faint:#96a99f;
-  --brand:#5bc488;--brand-hover:#72d29a;--on-brand:#06140c;--brand-soft:#1b3326;--brand-ink:#7fd6a3;
-  --gold:#e7bd6c;--gold-soft:#33291a;--warn:#e7bd6c;--warn-soft:#33291a;
+  --bg:#141310;--surface:#1e1c18;--surface-2:#272620;--border:#38362e;--border-strong:#656053;
+  --text:#ebedef;--muted:#a9b0b8;--faint:#9ca4ad;
+  --brand:#60d28c;--brand-hover:#7cdaa0;--on-brand:#081c10;--brand-soft:#1c3b28;--brand-ink:#8fe0af;
+  --gold:#8ec6eb;--gold-soft:#193040;--third:#dd9dc9;--third-soft:#3a1f32;--warn:#e7bd6c;--warn-soft:#33291a;
   --danger:#ff8f84;--danger-soft:#3a1c1a;
   --shadow:0 1px 2px rgb(0 0 0/.3);--shadow-lg:0 24px 64px rgb(0 0 0/.6);color-scheme:dark;
 }

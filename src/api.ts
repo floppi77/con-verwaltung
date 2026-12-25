@@ -279,7 +279,7 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/theme': async (req, env) => {
     const me = await requireAdmin(req, env);
     const t = (await readBody(req)).theme, auto = t === null || t === '', v = auto ? null : validTheme(t);
-    if (!auto && !v) throw new ApiError(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.');
+    if (!auto && !v) throw new ApiError(400, 'Bitte ein Farbschema aus der Liste oder eigene Farben wie #1e6b3c wählen.');
     if (isDemo(env)) await keepThemeForDemo(env, !!me.demo);
     if (auto) await env.DB.prepare("DELETE FROM settings WHERE key = 'theme'").run();
     else {
