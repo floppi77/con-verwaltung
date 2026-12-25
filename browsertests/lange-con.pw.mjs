@@ -25,8 +25,11 @@ for (const n of [4, 7, 8, 14]) test('Tagesleiste mit ' + n + ' Tagen: nichts lie
 
 test('Lange Con: Pfeile erscheinen nur, wo es weitergeht', async ({ open }) => {
   const p = await board(open, withDays(14)), left = p.locator('#days-l'), right = p.locator('#days-r'); await expect(p.locator('#days .day')).toHaveCount(15);
+  await expect(p.locator('#days .day').first()).toHaveAttribute('aria-label', /\d\d\.\d\d\., \d+ /); // fertig geladen
   await expect(left).toBeHidden(); await expect(right).toBeVisible();
-  await p.locator('#days').evaluate(n => n.scrollTo({ left: n.scrollWidth, behavior: 'instant' })); await expect(right).toBeHidden(); await expect(left).toBeVisible();
+  await expect(async () => { // ändert sich die Breite (Bildlaufleiste, Schrift), rückt die Seite den gewählten Tag wieder in die Mitte: dann noch einmal
+    await p.locator('#days').evaluate(n => n.scrollTo({ left: n.scrollWidth, behavior: 'instant' })); await expect(right).toBeHidden({ timeout: 1000 }); await expect(left).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
   await left.click(); await expect(right).toBeVisible();
 });
 
