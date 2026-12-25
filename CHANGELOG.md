@@ -2,6 +2,18 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.88.9 – 25. Dezember 2026
+
+- Geändert: Ein Orga-Link ist jetzt für die Hilfe vor Ort gedacht. Con und Anmeldung einrichten, Preise, Tarife, Beträge, „Helfer, ohne Kosten“, Rechnungen und Einladungen sind nur noch für Admins da, im Menü und auf dem Server. Die Orga behält Tische, Anmeldeliste mit „bezahlt“, Ankunft, Zimmerplan, Essen, Programm, Mitteilungen und Rundmail. Bestehende Orga-Links gelten weiter, mit den neuen Rechten.
+- Küche: Gleiche Allergien stehen jetzt zusammen in einer Zeile mit der Anzahl, zum Beispiel „Nüsse – 4 Personen“ für Erdnuss, Walnuss und Haselnuss. Wer das ist, die genaue Angabe und die Tage zeigt „Mehr“. Genauso bei vegan und vegetarisch. Der Ausdruck bleibt, wie er war.
+- Behoben: Auf einem eigenen Server ohne https ließ sich der Aushang nicht öffnen, und die QR-Codes für Tischaufsteller fehlten.
+- Behoben: Wer die Zahlungsinfo ausfüllte und dann gleich auf „Kontoinhaber“ oder „IBAN“ tippte, verlor die Eingabe in diesem Feld.
+- Behoben: Ein Orga-Link zu einer noch nicht veröffentlichten Con zeigte zuerst „Diese Con gibt es nicht“ und dazu falsche Tage.
+- Beim Anlegen einer Con, eines Programmpunkts oder Rezepts und beim Einladen eines Admins steht eine fehlende Angabe jetzt direkt am Feld.
+- Ein Programmpunkt, dessen Ende versehentlich vor dem Beginn liegt (zum Beispiel 20:00 bis 19:00), wird nicht mehr gespeichert. Über Mitternacht geht weiterhin.
+- Fehlen Zimmerarten, führt im Zimmerplan und bei den Preisen ein Knopf direkt dorthin. Gibt es nur einen Raum, ist er beim „Tisch eröffnen“ schon gewählt.
+- Änderungshistorie am Handy: „Wiederherstellen“ steht unter dem Eintrag und quetscht den Text nicht mehr.
+
 ## 0.88.8 – 25. Dezember 2026
 
 - Neu: Wird eine Partie verlegt oder gelöscht, bekommen alle Bescheid, die damit rechnen: Mitspielende, Warteliste, Regelerklärer und wer den Tisch eröffnet hat. Der Hinweis steht oben auf der Pinnwand, bis man „Verstanden“ tippt, auch wenn sie dazwischen geschlossen war. Mit eingeschalteten Benachrichtigungen meldet sich auch das Handy. Dasselbe gilt, wenn die Leitung jemanden aus einer Partie entfernt. Vorher verschwand der Tisch ohne ein Wort.

@@ -124,9 +124,9 @@ def build():
     y = table(y, [
         ('Admin (you)', 'Everything: all cons, all settings, organiser links, participant accounts, deleting data. '
                         'Sign-in with <b>username + password</b> (and two-factor code).'),
-        ('Main admin', 'Whoever set up Con-Verwaltung. Invites further admins and takes care of updates.'),
-        ('Organisers (helpers)', 'Get an <b>organiser link</b> for exactly one con – without a password. May manage almost everything there '
-                                 '(tables, registrations, announcements) – but only admins give acceptances and waiting-list places, and the admin area stays closed.'),
+        ('Main admin', 'Whoever set up Con-Verwaltung. Can do everything an admin can, plus: invite and remove admins, download, upload, delete and restore backups. Sees the “Update available” notice.'),
+        ('Organisers (helpers)', 'Get an <b>organiser link</b> for exactly one con – without a password. Helps on site: tables, registration list (paid, note, cancel), '
+                                 'arrival, room plan, meals, programme, announcements. Setting up the con and registration, prices, acceptances, invitations, invoices and expenses stay with the admins.'),
         ('Participants', 'Register via the registration page. After payment they get an <b>account</b> for the board '
                          '(one tap on the link in the access email is enough, also valid for future cons).'),
         ('Guests', 'Without an account: name + 4-digit PIN – only if the board is open or the organisers create them as a person.'),
@@ -252,10 +252,10 @@ def build():
     y = sub(y, 'Shortly before the con')
     y = bullets(y, [
         '<b>Room plan</b>: <b>“Make a suggestion”</b> assigns everyone without a room automatically – joint registrations and preferred roommates together, everyone else by gender (never mixed), if possible also by smoking. '
-        'Look at the suggestion, change individual rooms, then <b>“Accept suggestion”</b>; only then is it saved. Doing it by hand still works. <b>Kitchen</b>: numbers per meal, above that allergies (large, first), vegan and vegetarian with names – <b>“Print”</b> for the kitchen.',
+        'Look at the suggestion, change individual rooms, then <b>“Accept suggestion”</b>; only then is it saved. Doing it by hand still works. <b>Kitchen</b>: numbers per meal, above that allergies in groups (e.g. “Nuts – 4 people”), vegan and vegetarian; who and when is under <b>“More”</b>. <b>“Print”</b> lists everyone by name.',
         '<b>Export &amp; print</b>: participant list (with boxes for arrival and key), name badges (name and/or nickname, optionally large), CSV for Excel. In <b>Registrations</b> and <b>Arrival</b> the figures at the top filter the list with a click (e.g. overnight stay, allergy). In long lists the less common buttons are behind <b>“More”</b>.',
         'Print <b>Notice &amp; organiser notes</b>: a notice with a QR code to the board for the venue (always one page, showing only what the con uses), organiser notes for helpers (optionally with the QR code of an organiser link).',
-        'Create <b>organiser links</b> (Admin) for helpers – with a label, e.g. “Anna”; retrievable later with “Show link”. Whoever opens the link is in organiser mode on that device.',
+        'Create <b>organiser links</b> (Admin) for helpers – with a label, e.g. “Anna”; retrievable later with “Show link”. Whoever opens the link is in organiser mode on that device: help on site, without prices, invoices, invitations and setup.',
     ])
     y = sub(y, 'During the con')
     y = bullets(y, [

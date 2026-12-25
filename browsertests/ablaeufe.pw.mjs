@@ -28,6 +28,7 @@ test('Anmelden bis zur Bestätigung, danach Link zu „Meine Anmeldung“', asyn
 });
 
 test('Tisch: mitspielen und wieder abmelden', async ({ open }) => {
+  test.slow(); // läuft beim Kaltstart als einer der ersten: auf GitHub mit Safari-Technik schon 29 s von 30 erlaubten
   const host = (await api('demo/person', {}, admin())).person, b = await api(C + 'board'), con = b.con, game = 'Test ' + id();
   const day = con.days ? con.days.at(-1).date || con.days.at(-1) : con.lastDay, room = b.rooms[0].name;
   await api(C + 'tables', { game, day, clock: '10:00', duration: 60, room, maxPlayers: 4, hostPlays: false }, admin(), host.token);
@@ -270,4 +271,42 @@ test('Neu laden ganz oben: Die Seite bleibt oben, die Filterzeile sichtbar', asy
   const { slug, K, day, as } = await laufend(['Hanna']); for (let h = 10; h < 18; h++) await api(K + 'tables', { day: day(0), clock: '23:' + h, game: 'Spiel ' + h, room: 'Saal', maxPlayers: 4, hostPlays: h === 10, durationMin: 60 }, '', as.Hanna.token);
   const p = await open('gast', '/c/' + slug, { storage: as.Hanna.storage }); await expect(p.locator('article.card').first()).toBeVisible();
   for (let i = 0; i < 3; i++) { await p.evaluate(() => scrollTo(0, 600)); await p.waitForTimeout(150); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200); await p.reload(); await expect(p.locator('article.card').first()).toBeVisible(); await p.waitForTimeout(700); expect(await p.evaluate(() => scrollY)).toBe(0); await expect(p.locator('#f-free')).toBeVisible(); }
+});
+
+test('Verwaltung: Fehlendes steht am Feld – neue Con, Programmpunkt, Rezept', async ({ open }) => {
+  const p = await open('admin', '/#/neu'), leer = p.locator('input[name=n-mode][value=leer]'); await p.waitForTimeout(500); if (await leer.count()) { await leer.check({ force: true }); await p.locator('form.wiz [type=submit]').click(); }
+  await p.locator('#n-from').waitFor(); await p.locator('form.wiz [type=submit]').click();
+  await expect(p.locator('.f:has(#n-name) .f-err')).toHaveText('Bitte einen Namen für die Con eingeben.'); await expect(p.locator('#n-name')).toBeFocused(); await clean(p);
+  await p.fill('#n-name', 'Probe-Con'); await p.locator('#n-name').blur(); await expect(p.locator('.f:has(#n-name) .f-err')).toHaveCount(0);
+  await p.goto(V + '#programm'); await p.locator('main button:visible', { hasText: 'Programmpunkt' }).first().click(); await p.locator('main button:visible', { hasText: 'Programmpunkt anlegen' }).click();
+  await expect(p.locator('main .f-err')).toHaveText('Bitte einen Titel eingeben.'); await clean(p); await p.keyboard.type('Quiz'); await expect(p.locator('main .f-err')).toHaveCount(0);
+  await p.goto(V + '#rezepte'); await p.locator('main button:visible', { hasText: 'Neues Rezept' }).click(); await p.locator('main button:visible', { hasText: /^Speichern/ }).click(); await expect(p.locator('main .f-err')).toHaveText('Bitte einen Namen für das Rezept eingeben.');
+});
+
+test('Zahlungsinfo getippt, dann gleich ins Kontofeld: Die Eingabe geht nicht verloren', async ({ open }) => {
+  const p = await open('admin', V + '#texte'), t = p.locator('textarea[data-rule=paymentText], main textarea').last(); await p.locator('#pay-holder').waitFor(); await p.fill('#pay-iban', ''); await p.fill('#pay-holder', '');
+  await t.click(); await t.press('End'); await p.keyboard.type(' Danke'); await p.locator('#pay-holder').click(); await p.keyboard.type('Testkonto'); await expect(p.locator('#pay-holder')).toHaveValue('Testkonto'); await expect(p.locator('#pay-holder')).toBeFocused();
+  await t.fill('Empfänger: Verein, IBAN DE89 3704 0044 0532 0130 00'); await expect(p.locator('.pay-found')).toContainText('steht schon ein Konto'); await p.locator('.pay-found button').click(); await expect(p.locator('#pay-iban')).toHaveValue(/DE89/); await expect(p.locator('.pay-found')).toBeHidden();
+});
+
+test('Orga-Link: Hilfe vor Ort – Vorplanung, Preise, Rechnungen und Einladungen fehlen; einziger Raum ist beim Tisch-Eröffnen schon gewählt', async ({ open }) => {
+  const { slug, K } = await laufend([]); await api(K + 'orga/module', { modules: { rechnung: true } }, admin()); await api(K + 'orga/rooms', { rooms: [{ name: 'Saal' }] }, admin());
+  const { key } = await api(K + 'orga/keys', { label: 'Olaf' }, admin()), p = await open('gast', '/c/' + slug + '?admin=' + key); await p.waitForTimeout(900); await nein(p);
+  await p.locator('#create:visible, #fab:visible').first().click(); await expect(p.locator('input[name=raum]')).toHaveCount(1); await expect(p.locator('input[name=raum]')).toBeChecked();
+  const weg = /#(con|aussehen|module|anmeldung|texte|zimmer|essen|einladungen|rechnung|ausgaben|orgalinks)$/, links = q => q.evaluate(() => [...document.querySelectorAll('a[href*="#"]')].map(a => a.getAttribute('href')));
+  await p.goto('/c/' + slug + '/verwaltung'); await expect(p.locator('body')).toContainText('Teilnehmende'); await expect(p.locator('body')).not.toContainText('Anmeldung einrichten'); expect((await links(p)).filter(h => weg.test(h))).toEqual([]);
+  for (const h of ['rechnung', 'einladungen', 'essen']) { await p.goto('/c/' + slug + '/verwaltung#' + h); await p.waitForTimeout(400); await expect(p.locator('main')).not.toContainText(/Rechnungsaussteller|Von Hand|Tarife/); }
+  await clean(p);
+});
+
+test('Orga-Link zu einem Entwurf: gleich mit Namen und Tagen der Con, ohne „gibt es nicht“', async ({ open }) => {
+  const slug = 'pw-' + id().toLowerCase(); await api('cons', { name: 'Entwurf ' + slug, slug, firstDay: '2027-05-01', lastDay: '2027-05-03', startTime: '14:00', endTime: '12:00' }, admin());
+  const { key } = await api('c/' + slug + '/orga/keys', { label: 'Olaf' }, admin()), p = await open('gast', '/c/' + slug + '?admin=' + key, { allow: [404] }); // die erste Abfrage kommt noch ohne Zugang
+  await expect(p.locator('header')).toContainText('Entwurf ' + slug); await expect(p.locator('#days')).toContainText('Mo'); await expect(p.locator('#days')).not.toContainText('Do'); await expect(p.locator('#status-txt')).toContainText('Aktualisiert'); await expect(p.locator('body')).not.toContainText('gibt es nicht'); await clean(p);
+});
+
+test('Küche: gleiche Allergien in einer Zeile mit Anzahl, Namen und Tage erst unter „Mehr“', async ({ open }) => {
+  const p = await open('admin', '/c/demo/verwaltung#kueche'), box = p.locator('.allergy-list').first(), row = box.locator('.al > li', { hasText: 'Nüsse' }).first();
+  await expect(row).toContainText(/\d+ Person/); await expect(row.locator('.al-name').first()).toBeHidden(); await row.locator('.zl-b').click(); await expect(row.locator('.al-name').first()).toBeVisible(); await expect(row.locator('.al-p small').first()).toContainText(/(Mo|Di|Mi|Do|Fr|Sa|So)/);
+  const veg = p.locator('.diet-list .al > li').first(); await expect(veg.locator('.al-name').first()).toBeHidden(); await veg.locator('.zl-b').click(); await expect(veg.locator('.al-name').first()).toBeVisible(); await clean(p);
 });

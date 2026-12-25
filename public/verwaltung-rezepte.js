@@ -1,6 +1,7 @@
 // Rezeptsammlung (für alle Cons der Instanz): mitgelieferte Vorlagen und eigene Rezepte mit Allergenen und Zubereitung,
 // Kochanleitung und Allergen-Übersicht. Kochen & Einkaufen übernimmt daraus Rezepte in eine Mahlzeit (picker).
 import { mitIco } from './symbole.js';
+import { needField } from './pruefregeln.js';
 import { T, tf, pluralT, tH, htmlLang, printBar } from './verwaltung-i18n.js';
 export const DIET = { fleisch: { ic: '🥩', t: 'mit Fleisch' }, vegetarisch: { ic: '🥕', t: 'vegetarisch' }, vegan: { ic: '🌱', t: 'vegan' } }; // i18n-ok: Anzeige über T(DIET[…].t); in der Druckseite deutsch
 /** „Ergibt ca. 8 Stück“ im Hinweis gilt für die Grundmenge des Rezepts – auf n Personen umrechnen (auch „8–10“). Andere Zahlen bleiben. */
@@ -188,7 +189,7 @@ export function recipeLibrary(h) {
     const steps = el('textarea', { rows: 6, placeholder: T('Ein Schritt pro Zeile, z. B.\nZwiebeln würfeln und glasig dünsten.\nTomaten zugeben und 20 Min. köcheln.'), 'aria-label': T('Zubereitung') });
     steps.value = src.steps.join('\n');
     const note = input({ max: 300, value: src.note, ph: T('z. B. Dazu passt Reis.'), label: T('Hinweis') });
-    const save = btn(T('Speichern'), 'btn-primary', () => busy(save, async () => {
+    const save = btn(T('Speichern'), 'btn-primary', () => !title.value.trim() ? needField(title, T('Bitte einen Namen für das Rezept eingeben.')) : busy(save, async () => {
       const res = await api('orga/rezeptsammlung/speichern', { id: r && !v.copy ? r.id : undefined, title: title.value.trim(), category: category.value.trim(), diet: dietV,
         minutes: minutes.value, base: Number(base.value), items: [...rows.children].map(x => x._get()).filter(x => x.name), steps: steps.value, note: note.value.trim() });
       edit = null; openId = res.id; persons = Number(base.value); lib = null; load(); toast(T('Gespeichert.'));

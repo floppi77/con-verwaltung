@@ -42,6 +42,7 @@ export async function saveProgramme(req: Request, env: Env, con: ConRow) {
   const startMs = zonedMs(day, from, r.tz);
   let endMs = to ? zonedMs(day, to, r.tz) : startMs; // ohne Ende: Zeitpunkt (end = start)
   if (to && endMs <= startMs) endMs = zonedMs(datePlus(day, 1), to, r.tz); // über Mitternacht
+  if (endMs - startMs > 12 * 36e5 && to <= from) fail(400, 'Das Ende liegt vor dem Beginn. Bitte die Uhrzeiten prüfen.'); // 20:00–19:00 ist ein Vertipper, 22:00–02:00 nicht
   const room = line(b.room, 60, 'einen Raum', false), note = line(b.note, 200, 'einen Hinweis', false);
   const id = String(b.id ?? '');
   if (id) {

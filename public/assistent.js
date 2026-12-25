@@ -193,7 +193,7 @@ export function newConWizard(k) {
     const count = n => el('p', { class: 'wiz-count', text: 'Neue Con · Schritt ' + n + ' von ' + (sources() ? 3 : 2) });
 
     async function create(withModules) {
-      err.textContent = '';
+      err.textContent = ''; if (step === 2 && !con.check()) return;
       const v = con.values();
       const body = { ...v, status: visible.checked ? 'active' : 'draft', copyFrom: mode === 'tpl' ? tpl.value : undefined,
         modules: withModules && (mode === 'leer' || touched) ? choice : undefined };
@@ -207,7 +207,7 @@ export function newConWizard(k) {
       }
     }
     async function toModules() {
-      err.textContent = '';
+      err.textContent = ''; if (!con.check()) return;
       try {
         const r = await api('cons', { ...con.values(), copyFrom: mode === 'tpl' ? tpl.value : undefined, dryRun: true });
         // andere Quelle (anderer Weg, andere Vorlage): Auswahl neu von der Vorlage bzw. „alles an“; geänderte Eckdaten behalten die Wahl

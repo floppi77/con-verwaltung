@@ -418,20 +418,16 @@ def build_orga(logo, con, url, slug, orga_url):
 
     y = heading(y, 'Was die „Verwaltung“ kann')
     y = table(y, [
-        ('Con', '<b>Zeitraum</b> (Beginn/Ende), '
-                '<b>Name &amp; Aussehen</b> (Farbschema, Logo, Favicon), <b>Module</b>.'),
-        ('Anmeldung einrichten', 'Offen von–bis, Plätze und Warteliste, Texte (Info, Datenschutz, Zahlung), Zimmerarten, '
-                                 'Verpflegung und Preise.'),
-        ('Teilnehmende', '<b>Anmeldungen</b> (Zusage und Warteliste vergeben die Admins; du pflegst bezahlt, <b>Helfer</b>, Mail; Allergie markiert), Zimmerplan (automatisch zuordnen – nach Geschlecht, möglichst nach Rauchen), '
+        ('Teilnehmende', '<b>Anmeldungen</b> (Zusage und Warteliste vergeben die Admins; du pflegst bezahlt, Bemerkungen, Mail; Allergie markiert), Zimmerplan (automatisch zuordnen – nach Geschlecht, möglichst nach Rauchen), '
                          '<b>Ankunft</b> (abhaken, mit Zimmer; wer fehlt, steht oben), Export &amp; Druck, '
-                         '<b>Rundmail</b> und <b>Einladungen</b> (auch als Helfer) mit Textbausteinen ({Vorname}, {Con-Datum} …).'),
+                         '<b>Rundmail</b> mit Textbausteinen ({Vorname}, {Con-Datum} …).'),
         ('Essen', '<b>Essensplan</b> (Zeiten, Gerichte), <b>Essensabfragen</b> (Tage, Mahlzeiten, Schluss, CSV), <b>Küche</b> (mit Allergien), '
                   '<b>Kochen &amp; Einkaufen</b> (Selbstversorger) und <b>Rezeptsammlung</b> (Vorlagen mit Allergenen).'),
         ('Pinnwand', '<b>Spielräume &amp; Tische</b> (<b>„Tische eröffnen ab“</b>, <b>Mitspielen nur während der Con</b>, Räume, Tischliste), <b>Schnellauswahl</b> (Quiz, Clocktower, Fillergames, Werwölfe, eigene), <b>Personen &amp; PINs</b> (wer darf auf die Pinnwand, '
                      '<b>Person anlegen</b>, neue PIN), <b>Mitteilungen</b> an alle (mit Push), '
                      'Aushang &amp; Orga-Hinweise, <b>Spiele &amp; Flohmarkt</b> (prüfen, entfernen; '
                      'je Spiel: wie oft mitgebracht, wie viele es spielen wollen).'),
-        ('Admin', 'Nur für Admins: Orga-Links (Helfer-Zugänge erstellen und sperren); <b>Ausgaben</b> mit Gewinn- und Verlustrechnung; Daten nach der Con; Protokoll; <b>Bug melden / Wunsch</b>. '
+        ('Admin', 'Nur für Admins: <b>Con und Anmeldung einrichten</b> (Zeitraum, Aussehen, Module, Texte, Zimmerarten, Preise), Zusagen, <b>Einladungen</b>, <b>Rechnungen</b>; Orga-Links (Helfer-Zugänge erstellen und sperren); <b>Ausgaben</b> mit Gewinn- und Verlustrechnung; Daten nach der Con; Protokoll; <b>Bug melden / Wunsch</b>. '
                   'Für alle Cons unter Startseite › <b>Einstellungen</b>: Admin-Zugang (Passwort, Zwei-Faktor), <b>Admins</b>, <b>Teilnehmer-Konten</b>, <b>Gewinn &amp; Verlust</b>, E-Mail-Versand.'),
     ], lw=52 * mm)
 
@@ -465,8 +461,8 @@ def build_orga(logo, con, url, slug, orga_url):
         ('Mitspielen vor Con-Beginn', 'Geht erst ab Beginn, wenn „Mitspielen nur während der Con“ an ist (Pinnwand › Spielräume &amp; Tische) (Karten zeigen „Anmeldung ab …“). '
                                       'Die Orga kann immer eintragen.'),
         ('Ankunft', 'Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › Teilnehmerliste.'),
-        ('Helfer (kostenlos)', 'Anmeldungen › <b>„Helfer, ohne Kosten“</b> je Person anhaken – oder gleich so einladen (Einladungen › Von Hand).'),
-        ('Essen und Allergien', 'Essen › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber alle <b>Allergien</b> mit Namen – zum Drucken. '
+        ('Helfer (kostenlos)', 'Das stellt ein Admin ein: Anmeldungen › <b>„Helfer, ohne Kosten“</b> je Person, oder gleich so einladen.'),
+        ('Essen und Allergien', 'Essen › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber die <b>Allergien</b> nach Gruppen (wer und wann: „Mehr“). Der Ausdruck nennt alle mit Namen. '
                                 'Selbstversorger: Essen › <b>Kochen &amp; Einkaufen</b> – Rezept „Aus der Rezeptsammlung“ wählen, die App rechnet es auf die Mitessenden hoch; Kochplan mit Allergenen und Zubereitung drucken.'),
     ])
 

@@ -1178,6 +1178,7 @@
       if (manual) toast(T('Auf dem neuesten Stand'));
     } catch (e) {
       if (gateShown || (e && e.data && e.data.closed)) return; // Zugangsseite statt Fehlermeldung
+      if (e && e.status === 404 && !adminKey && /[?&]admin=/.test(location.search)) return; // Orga-Link zu einem Entwurf: wird gleich angemeldet
       if (!$('status')) return; // Seite ist durch einen Hinweis ersetzt („gibt es nicht“, „vorbei“) – nichts mehr anzuzeigen
       // Keine Verbindung bei geschlossener Pinnwand: Zwischenspeicher nur, wenn dieses Gerät eine Anmeldung oder Orga-Zugang hat
       if (document.body.classList.contains('pending')) {
@@ -1459,7 +1460,7 @@
     if (!adminKey && eventInfo && Number(eventInfo.tablesFromMs) > Date.now()) { toast(tf('Tische können ab {*} eröffnet werden.', whenTxt(eventInfo.tablesFromMs)), true, 6000); return; }
     if (conOver) { toast(T('Die Con ist vorbei – neue Tische gibt es beim nächsten Mal.'), true); return; }
     editing = null; copyFrom = null; copyNote = ''; $('editform').reset();
-    setRadio('tag', active); setRoom(''); $('uhrzeit').value = startSuggestion(active); syncQuick(); maxSp = 4; syncQuiz();
+    setRadio('tag', active); setRoom(ROOMS.length === 1 ? ROOMS[0][0] : ''); $('uhrzeit').value = startSuggestion(active); syncQuick(); maxSp = 4; syncQuiz();
     $('dauer').value = 120; syncDauer();
     $('multi').checked = false; $('bis-tag').value = dayKeys[dayKeys.length - 1]; $('bis-uhrzeit').value = '18:00'; syncMulti(); fillSpots('');
     applyNameMode(); prefillWho('ersteller', defaultName()); $('creator-fields').hidden = false; $('erstellerpin').value = ''; $('erstellernick').value = ''; syncPinField('ersteller', 'ersteller-pin-f'); $('creator-comment').hidden = false;
@@ -2026,7 +2027,10 @@
     let ok = false;
     try { ok = await call('checkAdmin', key); } catch (_) {}
     if (!ok) { toast(T('Dieser Orga-Link ist ungültig.'), true); return; }
-    adminKey = key; ls.set(KEY_ADMIN, key); clearCache(); lastJson = ''; renderOrgaBar(); syncAddress(true);
+    adminKey = key; ls.set(KEY_ADMIN, key); clearCache(); lastJson = '';
+    // Entwurf: Ohne Zugang kamen weder Name noch Tage der Con mit – mit Zugang einmal neu laden
+    if (!gotServer && ls.get(KEY_ADMIN) === key) { location.reload(); return; }
+    renderOrgaBar(); syncAddress(true);
     await refresh(); toast(T('Orga-Modus aktiv: Du kannst alle Tische verwalten.'), false, 5000);
   }
   addEventListener('cv-leiste-ende', async ev => { // „Abmelden“ bzw. „Beenden“ in der Leiste

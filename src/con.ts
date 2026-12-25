@@ -268,6 +268,13 @@ export async function requireOrga(req: Request, env: Env, con: ConRow) {
   if (!o.orga) throw new ApiError(401, 'Nur für die Orga dieser Con.');
   return o;
 }
+/** Vorplanung ist Sache der Admins, die Orga hilft vor Ort: diese Adressen (unter /api/c/<kürzel>/) sind für Orga-Links zu. */
+const PLANNING = /^orga\/(einladungen(\/|$)|rechnungen(\/|$)|anmeldung\/(einstellungen|texte-vorschau|plaetze-vorschau|zimmerarten(\/|$)|zimmer\/))/;
+export const PLAN_ADMIN_MSG = 'Das machen nur Admins: Con und Anmeldung einrichten, Preise, Rechnungen und Einladungen.';
+export const PRICE_ADMIN_MSG = 'Beträge, Tarife und „Helfer, ohne Kosten“ legen nur Admins fest.';
+export async function guardPlanning(req: Request, env: Env, con: ConRow, rest: string) {
+  if (PLANNING.test(rest) && !(await requireOrga(req, env, con)).admin) throw new ApiError(403, PLAN_ADMIN_MSG);
+}
 /** Zusage, Warteliste, Nachrücken, Ghosten: nur Admins (nicht über einen Orga-Link). */
 export const DECIDE_ADMIN_MSG = 'Zusage und Warteliste vergeben nur Admins.';
 export async function requireDecider(req: Request, env: Env, con: ConRow) {

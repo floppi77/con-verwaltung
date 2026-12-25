@@ -35,6 +35,7 @@ it('Programm: nur Orga, Zeiten über Mitternacht und Sommerzeit, in Infos, Plan,
   expect(turnier.startMs).toBe(Date.UTC(2027, 2, 28, 8, 0)); // 10:00 Sommerzeit = 08:00 UTC
   expect((await call(C + 'orga/programm', { title: 'X', day: '2027-04-01', from: '10:00' }, T)).status).toBe(400);
   expect((await call(C + 'orga/programm', { title: 'X', day: '2027-03-27', from: '25:00' }, T)).status).toBe(400);
+  expect((await call(C + 'orga/programm', { title: 'X', day: '2027-03-27', from: '20:00', to: '19:00' }, T)).data.error).toContain('Ende liegt vor dem Beginn'); // Vertipper, keine 23 Stunden
   r = await call(C + 'orga/programm', { id: turnier.id, title: 'Azul-Turnier', day: '2027-03-28', from: '10:00', to: '12:00' }, T);
   expect(r.data.programme.map((p: any) => p.title)).toEqual(['Begrüßung', 'Nachtquiz', 'Azul-Turnier']);
   const extra = (await call(C + 'orga/programm', { title: 'Weg damit', day: '2027-03-27', from: '09:00' }, T)).data.programme.find((p: any) => p.title === 'Weg damit');

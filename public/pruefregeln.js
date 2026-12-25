@@ -93,6 +93,11 @@ function mark(field, text) {
   }
   if (m.textContent !== text) m.textContent = text;
 }
+/** Pflichtfeld in einem Formular leer: Meldung ans Feld, Feld in den Blick. Verschwindet beim Tippen. */
+export function needField(input, text) {
+  mark(input, text); input.focus({ preventScroll: true }); input.scrollIntoView({ block: 'center' });
+  input.addEventListener('input', () => mark(input, ''), { once: true });
+}
 /** Alle Felder mit data-rule in root an die offenen Meldungen anpassen; say macht aus einer Meldung den Satz in der Sprache der Seite. */
 export function markProblems(root, list, say) {
   root.querySelectorAll('[data-rule]').forEach(f => { const x = list.find(q => q.key === f.dataset.rule); mark(f, x ? say(x) : ''); });

@@ -2,6 +2,7 @@
 // Gilt für die ganze Instanz, nicht für eine Con. Helfer kommen von app.js (k).
 import { printRecovery, tfaSetup } from './zwei-faktor.js';
 import { T, tf, pluralT } from './verwaltung-i18n.js';
+import { needField } from './pruefregeln.js';
 
 export function instanceSections(k) {
   const { el, rootApi, toast, help, field } = k;
@@ -128,9 +129,9 @@ export function instanceSections(k) {
     if (!admins) { if (adminsErr) return failed(adminsErr, loadAdmins); loadAdmins(); return el('p', { class: 'help', text: T('Lädt …') }); }
     const owner = admins.me.owner;
     const name = el('input', { type: 'text', maxlength: 32, autocapitalize: 'none', spellcheck: 'false', placeholder: T('z. B. kim'), 'aria-label': T('Benutzername des neuen Admins') });
-    const add = btn(T('Einladen'), 'btn-primary', () => busy(add, async () => {
+    const add = btn(T('Einladen'), 'btn-primary', () => !name.value.trim() ? needField(name, T('Bitte einen Benutzernamen eingeben.')) : busy(add, async () => {
       const r = await rootApi('/api/admin/admins/add', { username: name.value.trim() });
-      adminLink = r; admins = null; name.value = ''; rerender();
+      adminLink = r; admins = null; name.value = ''; document.getElementById('toast').hidden = true; rerender(); // alte Fehlermeldung verdeckt sonst den Link
     }));
     name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add.click(); } });
     const row = a => {

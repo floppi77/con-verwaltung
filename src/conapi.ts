@@ -2,7 +2,7 @@ import { trashErase, trashList, trashRestore } from './papierkorb';
 import type { Env } from './env';
 import { TURBO_SQL, turboLeft } from './turbo';
 import { withModules } from './modules';
-import { CLOSED_VIEW_MSG, authViewer, boardClosed, needMessages, viewerOk, requireOrga } from './con';
+import { CLOSED_VIEW_MSG, authViewer, boardClosed, needMessages, viewerOk, requireOrga, guardPlanning } from './con';
 import { loadRegSettings } from './module/anmeldung/registration';
 import { inviteOnly, stateOf, windowOf } from './module/anmeldung/signup';
 import { whenText, zonedMs } from './tz';
@@ -299,6 +299,7 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
     if (req.method === 'POST' && !isOrgaPath && !rest.startsWith('me') && rest !== 'seen') throw new ApiError(403, 'Diese Con ist archiviert – nur noch zum Ansehen.');
   }
   if (req.method === 'POST' && (MESSAGE.test(rest) || rest === 'push/subscribe')) needMessages(con); // „Private Nachrichten löschen“ nach der Con
+  await guardPlanning(req, env, con, rest);
   const h = plain[req.method + ' ' + rest];
   if (h) return h(req, env, con, url);
   let m = rest.match(/^tables\/([0-9a-f-]{36})\/chat$/);

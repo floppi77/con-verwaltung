@@ -343,6 +343,7 @@ table.kitchen td.na{color:var(--faint)}
 .allergy-list ul{margin:0;padding-left:18px;display:grid;gap:3px}
 .allergy-list ul.al{list-style:none;padding:0;gap:0}.al>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);overflow-wrap:anywhere}.al>li:first-child{border-top:0}
 .al b{font-size:16.5px}.al-who{display:block;font-size:14px}.al small{font-size:13px}.al .zl-b{min-height:40px}.al .zl-more{background:var(--surface);color:var(--text)}
+.al-n{margin-left:10px;font-size:14px;white-space:nowrap}.al .al-p{list-style:none;padding:0;gap:0}.al-p>li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:7px 0;border-top:1px solid var(--border)}.al-p>li:first-child{border-top:0}.al-p b{font-size:14.5px;margin-left:8px}.al-p small{display:block}.al-name{font-weight:600}.al-note{margin:0;font-size:13px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .allergy-tag{background:#4a2c08;color:#ffcf8a}:root:not([data-theme="light"]) .allergy-box,:root:not([data-theme="light"]) .allergy-list{background:#2e1f0c;border-color:#8a5a1c;color:#ffd9a3}}
 :root[data-theme="dark"] .allergy-tag{background:#4a2c08;color:#ffcf8a}
 :root[data-theme="dark"] .allergy-box,:root[data-theme="dark"] .allergy-list{background:#2e1f0c;border-color:#8a5a1c;color:#ffd9a3}
@@ -683,6 +684,7 @@ body:has(#savebar:not([hidden])) .pickbar{bottom:84px}
 /* Änderungshistorie: Filter, neu, Rückgängig */
 .hist-filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .hist-filter select{min-height:38px;font:inherit;font-size:14px}
+@media(max-width:560px){.log-h:has(>.btn){flex-wrap:wrap}.log-h>.btn{margin-left:28px}.log-h:has(>.btn) .log-main{flex-basis:calc(100% - 40px)}}
 .log-e.log-new{border-left:3px solid var(--mark);padding-left:8px}
 .log-main .badge{display:inline-block;width:auto;justify-self:start;margin:0 0 2px}
 .hist-undo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}

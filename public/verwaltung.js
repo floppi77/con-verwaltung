@@ -372,7 +372,7 @@ function secOverview() {
   const regs = key => () => { regFilter = key; location.hash = '#anmeldungen'; };
   // Offenes aus dem Betrieb: eine Zeile je Aufgabe, führt direkt zu den betroffenen Anmeldungen
   const jobs = [
-    o.regs && o.regs.pending ? ['formular', tf('{*} zu entscheiden', pluralT(o.regs.pending, 'Anmeldung', 'Anmeldungen')), regs('pending')] : null,
+    isAdmin && o.regs && o.regs.pending ? ['formular', tf('{*} zu entscheiden', pluralT(o.regs.pending, 'Anmeldung', 'Anmeldungen')), regs('pending')] : null,
     o.pay && o.pay.open ? ['geld', tf('{*} noch nicht bezahlt · {*} offen', pluralT(o.pay.open, 'Anmeldung', 'Anmeldungen'), euroTxt(o.pay.sum)), regs('open')] : null,
     o.rooms && o.rooms.noRoom ? ['bett', tf('{*} ohne Zimmer', pluralT(o.rooms.noRoom, 'Anmeldung', 'Anmeldungen')), regs('noroom')] : null,
     o.arrival && o.arrival.missing ? ['koffer', tf('{*} noch nicht angekommen', pluralT(o.arrival.missing, 'Person', 'Personen')), go('ankunft')] : null,
@@ -440,7 +440,9 @@ const SECTION_MODULES = {
   raeume: ['pinnwand'], schnellauswahl: ['schnellauswahl'], programm: ['programm'], personen: ['pinnwand'], spiele: ['pinnwand'], infos: ['pinnwand'], druck: ['pinnwand'],
   konten: ['konten'], protokoll: ['protokoll'], historie: ['protokoll'], rechnung: ['rechnung', 'anmeldung'], ausgaben: ['ausgaben'],
 };
-const shown = s => (s.id !== 'ausgaben' || isAdmin) && (SECTION_MODULES[s.id] || []).every(m => mods()[m]) && (s.id !== 'spiele' || !!(mods().spiele || mods().flohmarkt)) && (s.id !== 'essen' || payOn() || mealsOn()); // Spiele & Flohmarkt: eins von beiden reicht
+/** Vorplanung: nur für Admins. Die Orga (Orga-Link) hilft vor Ort – der Server sperrt dieselben Bereiche (guardPlanning). */
+const PLANNING = ['con', 'aussehen', 'module', 'anmeldung', 'texte', 'zimmer', 'essen', 'einladungen', 'rechnung', 'ausgaben'];
+const shown = s => (isAdmin || !PLANNING.includes(s.id)) && (SECTION_MODULES[s.id] || []).every(m => mods()[m]) && (s.id !== 'spiele' || !!(mods().spiele || mods().flohmarkt)) && (s.id !== 'essen' || payOn() || mealsOn()); // Spiele & Flohmarkt: eins von beiden reicht
 /** Modul „Preise & Zahlung“ an? Aus: kostenlose Con – ohne Preise, Tarife, Zahlungsinfo, Stornoregel und „bezahlt“. */
 const payOn = () => mods().zahlung !== false;
 /** Essen über die Anmeldung ein Thema? Modul „Essen“ an oder Verpflegung schon angeboten. Sonst heißt der Bereich nur „Preise“. */
@@ -880,17 +882,20 @@ function secTexts() {
 }
 /** Konto unter der Zahlungsinfo: daraus entstehen QR-Code und Kopier-Knöpfe. Steht im Text schon ein Konto, lässt es sich übernehmen. */
 function accountFields(t) {
-  const host = el('div'); const draw = () => host.replaceChildren(accountBox(t)); t.addEventListener('change', draw); draw(); return host; // Konto im Text eingetippt: gleich zum Übernehmen anbieten
+  // Konto im Text eingetippt: gleich zum Übernehmen anbieten. Nur den Hinweis neu zeichnen, nie die Felder: Sonst verschwindet beim Wechsel ins Feld „Kontoinhaber“ genau dieses Feld
+  const hint = el('div', { class: 'pay-found' }), draw = () => {
+    const found = accountIn(t.value); hint.replaceChildren(...(found && !draft.payIban ? [el('div', { class: 'warn' }, el('p', { style: 'margin:0 0 8px', text: tf('In deiner Zahlungsinfo steht schon ein Konto ({*}).', ibanText(found.iban)) }),
+      el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => { Object.assign(draft, { payIban: ibanText(found.iban), payHolder: draft.payHolder || found.holder, payBic: draft.payBic || found.bic }); syncSave(); render(); } }, T('Übernehmen')))] : [])); hint.hidden = !hint.childElementCount;
+  };
+  t.addEventListener('input', draw); draw(); return accountBox(hint);
 }
-function accountBox(t) {
-  const found = accountIn(t.value), missing = found && !draft.payIban;
+function accountBox(hint) {
   const inp = (key, attrs) => el('input', { type: 'text', value: draft[key] || '', autocomplete: 'off', spellcheck: 'false', 'data-rule': key, ...attrs, oninput: e => { draft[key] = e.target.value; syncSave(); } });
   const iban = inp('payIban', { maxlength: 42, placeholder: 'DE00 0000 0000 0000 0000 00', id: 'pay-iban' }); // i18n-ok: Muster einer IBAN
   return el('div', { class: 'vw-sec pay-acc' }, el('h3', { text: T('Konto für QR-Code und Kopier-Knöpfe') }),
     help(window.CV.currency === 'EUR' ? T('Mit Konto bekommen Teilnehmende einen QR-Code für ihre Banking-App: in der Mail und unter „Meine Anmeldung“. Betrag und Verwendungszweck sind schon drin.')
       : T('Teilnehmende können Empfänger, Konto, Betrag und Verwendungszweck kopieren. Den QR-Code gibt es nur für Überweisungen in Euro.')),
-    missing ? el('div', { class: 'warn' }, el('p', { style: 'margin:0 0 8px', text: tf('In deiner Zahlungsinfo steht schon ein Konto ({*}).', ibanText(found.iban)) }),
-      el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => { Object.assign(draft, { payIban: ibanText(found.iban), payHolder: draft.payHolder || found.holder, payBic: draft.payBic || found.bic }); syncSave(); render(); } }, T('Übernehmen'))) : null,
+    hint,
     el('div', { class: 'cols' }, field(T('Kontoinhaber'), inp('payHolder', { maxlength: 70, id: 'pay-holder' })), field('IBAN', iban), field('BIC', inp('payBic', { maxlength: 11, id: 'pay-bic' }), T('Innerhalb Europas nicht nötig.'), 'optional')));
 }
 async function pageTextsPreview() {
@@ -906,6 +911,7 @@ async function pageTextsPreview() {
 }
 
 /* Übernachtung & Zimmer */
+const toRooms = () => el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#zimmer' }, T('Zimmerarten anlegen …')));
 let editType = null; // id der geöffneten Zimmerart oder 'neu'
 function secRooms() {
   const types = data.lodgingTypes, beds = types.reduce((a, t) => a + (t.capacity ?? t.beds * t.count), 0), rooms = types.reduce((a, t) => a + t.count, 0);
@@ -1054,7 +1060,7 @@ function secMeals() {
         singlePrice() ? el('div', { class: 'cols' }, pricePair(T('Übernachtung'), nightRule(), () => draft.prices.night, c => { draft.prices.night = c; }, () => draft.prices.nightMeals, c => { draft.prices.nightMeals = c; }))
           : data.lodgingTypes.length ? (pairs => nightRule() === 'optional' ? pairs.map(x => el('div', { class: 'cols' }, x)) : el('div', { class: 'cols c3' }, pairs.map(x => x[0])))(data.lodgingTypes.map(t =>
             pricePair(t.name, nightRule(), () => typePrice(t).priceNight, c => setTypePrice(t, 'priceNight', c), () => typePrice(t).priceNightMeals, c => setTypePrice(t, 'priceNightMeals', c), true)))
-          : help(T('Noch keine Zimmerarten – erst unter „Übernachtung & Zimmer“ anlegen, dann hier die Preise eintragen.'))) : null,
+          : el('div', null, help(T('Noch keine Zimmerarten – erst unter „Übernachtung & Zimmer“ anlegen, dann hier die Preise eintragen.')), toRooms())) : null,
       draft.dayGuests ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Tagesgäste – pro Person und Tag') }),
         el('div', { class: 'cols' }, pricePair(T('Tagesgast'), dayRule(), () => draft.prices.dayGuest, c => { draft.prices.dayGuest = c; }, () => draft.prices.dayGuestMeals, c => { draft.prices.dayGuestMeals = c; }))) : null,
       examples()),
@@ -1379,7 +1385,7 @@ function pickBar() {
 }
 /** Erklärung zum Ablauf, eingeklappt unter der Liste */
 function howItWorks() {
-  if (!isAdmin) return el('p', { class: 'help', text: T('Zusage und Warteliste vergeben nur Admins. Du siehst die Anmeldungen, kannst bezahlt, Helfer und Bemerkungen pflegen und stornieren.') });
+  if (!isAdmin) return el('p', { class: 'help', text: T('Zusage und Warteliste vergeben nur Admins. Du siehst die Anmeldungen, kannst bezahlt und Bemerkungen pflegen und stornieren.') });
   return el('details', { class: 'more' }, el('summary', { text: T('So laufen Zusage und Warteliste') }),
     help(tf('{*} Sobald du „Bezahlt“ setzt, kommt automatisch die Zahlungsbestätigung{*}', (data && data.settings.admission === 'auto'
       ? T('So läuft es („Plätze vergibt die Orga“ ist aus): Wer sich anmeldet, ist sofort dabei und bekommt Betrag und Zahlungsinfos gleich mit der Bestätigung – oder kommt automatisch auf die Warteliste, wenn alles voll ist. Von der Warteliste rückt niemand von selbst nach: Das machst du hier mit „Zusage“.')
@@ -1533,8 +1539,9 @@ function regCard(r, sortable) {
         t.addEventListener('change', () => act('orga/anmeldung/reg/' + r.id, { orgaNote: t.value }, T('Bemerkung gespeichert.'))); return t; })(),
         T('Nicht in „Meine Anmeldung“ – aber die Person kann sie über eine Datenauskunft (Art. 15 DSGVO) lesen. Bitte so schreiben, dass sie das darf, und nichts über andere Personen.')),
       el('div', { class: 'vw-sec' },
-        r.persons.length ? helperSwitches(r) : null,
-        r.helper || !payOn() ? null : field(T('Betrag'), (() => { const i = el('input', { type: 'text', inputmode: 'decimal', value: r.amountOverride !== null ? euro(r.amountOverride) : '', placeholder: tf('{*} (berechnet)', euro(r.amountCalc)) });
+        isAdmin && r.persons.length ? helperSwitches(r) : null,
+        !isAdmin && helpersOf(r) ? el('p', { class: 'help', text: (payOn() ? T('Helfer, ohne Kosten') : T('Helfer')) + ': ' + r.persons.filter(p => p.helper).map(fullName).join(', ') }) : null,
+        !isAdmin || r.helper || !payOn() ? null : field(T('Betrag'), (() => { const i = el('input', { type: 'text', inputmode: 'decimal', value: r.amountOverride !== null ? euro(r.amountOverride) : '', placeholder: tf('{*} (berechnet)', euro(r.amountCalc)) });
           const w = el('div', { class: 'money' }, i);
           i.addEventListener('change', () => { const c = i.value.trim() === '' ? null : parseEuro(i.value); if (c === undefined || (i.value.trim() && c === null)) { toast(T('Betrag bitte wie „35,00“ eingeben.')); return; }
             act('orga/anmeldung/reg/' + r.id, { amountOverride: c }, c === null ? T('Wieder berechneter Betrag.') : T('Betrag festgesetzt.')); });
@@ -1661,7 +1668,7 @@ function factsLine(p) {
     // Fragt die Con etwas nicht ab, gibt es hier nur noch „löschen“ für schon gespeicherte Angaben
     p.stay === 'night' && (list.askGender !== false || p.gender) ? pick(T('Geschlecht'), [['', list.askGender === false ? T('– Geschlecht löschen –') : T('– Geschlecht –')]].concat(list.askGender === false ? [[p.gender, GENDER[p.gender]]] : [['w', T('weiblich')], ['m', T('männlich')]].concat(list.genderDiverse || p.gender === 'd' ? [['d', T('divers')]] : [])), p.gender || '', 'gender') : null,
     p.stay === 'night' && (list.askSmoker !== false || p.smoker) ? pick(T('Rauchen'), [['', list.askSmoker === false ? T('Rauchen: Angabe löschen') : T('Rauchen: keine Angabe')]].concat(list.askSmoker === false ? [[p.smoker, SMOKER[p.smoker]]] : [['nein' /* i18n-ok: Wert */, T('Nichtraucher')], ['ja' /* i18n-ok: Wert */, T('Raucher')]]), p.smoker || '', 'smoker') : null,
-    (list.tariffs || []).length || p.tariffId ? el('select', { 'aria-label': tf('Tarif von {*}', fullName(p)), onchange: e => act('orga/anmeldung/person/' + p.id + '/angaben', { tariffId: e.target.value },
+    isAdmin && ((list.tariffs || []).length || p.tariffId) ? el('select', { 'aria-label': tf('Tarif von {*}', fullName(p)), onchange: e => act('orga/anmeldung/person/' + p.id + '/angaben', { tariffId: e.target.value },
         r => r && r.fixed ? tf('Tarif gespeichert. Der Betrag ist von Hand festgelegt und bleibt {*}.', r.amountText) : r && r.changed ? tf('Tarif gespeichert – Betrag der Anmeldung jetzt {*}.', r.amountText) : T('Tarif gespeichert.')) },
       [['', T('Tarif: Normalpreis')]].concat((list.tariffs || []).map(t => [t.id, tf('Tarif: {*} ({*})', t.label, t.effect)]), p.tariffId && !(list.tariffs || []).some(t => t.id === p.tariffId) ? [[p.tariffId, tf('Tarif: {*}', p.tariffLabel)]] : [])
         .map(([v, t]) => el('option', { value: v, selected: v === (p.tariffId || '') ? true : null, text: t }))) : null);
@@ -1689,7 +1696,7 @@ function secRoomPlan() {
   const people = list.registrations.filter(r => r.status === 'confirmed').flatMap(r => r.persons.map(p => ({ ...p, reg: r }))).filter(p => p.stay === 'night');
   const inRoom = id => people.filter(p => p.lodgingId === id);
   const without = people.filter(p => !p.lodgingId);
-  if (!list.lodgingTypes.length) return el('div', { class: 'card' }, el('p', { class: 'help', text: T('Noch keine Zimmerarten – erst unter „Übernachtung & Zimmer“ anlegen.') }));
+  if (!list.lodgingTypes.length) return el('div', { class: 'card' }, el('p', { class: 'help', text: T('Noch keine Zimmerarten – erst unter „Übernachtung & Zimmer“ anlegen.') }), isAdmin ? toRooms() : null);
   const beds = r => r.beds ?? 2, maxOf = r => r.maxBeds ?? beds(r);
   return el('div', { class: 'vw-sec' },
     roomProp ? proposalCard(people) : without.length ? el('div', { class: 'card vw-sec' },

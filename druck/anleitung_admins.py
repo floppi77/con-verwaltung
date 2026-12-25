@@ -124,9 +124,9 @@ def build():
     y = table(y, [
         ('Admin (du)', 'Alles: alle Cons, alle Einstellungen, Orga-Links, Teilnehmer-Konten, Daten löschen. '
                        'Anmeldung mit <b>Benutzername + Passwort</b> (und Zwei-Faktor-Code).'),
-        ('Haupt-Admin', 'Wer die Con-Verwaltung eingerichtet hat. Lädt weitere Admins ein und kümmert sich um Updates.'),
-        ('Orga (Helfer)', 'Bekommt einen <b>Orga-Link</b> für genau eine Con – ohne Passwort. Darf dort fast alles verwalten '
-                          '(Tische, Anmeldungen, Mitteilungen) – Zusage und Warteliste vergeben aber nur Admins, und der Admin-Bereich bleibt zu.'),
+        ('Haupt-Admin', 'Wer die Con-Verwaltung eingerichtet hat. Kann alles wie ein Admin, dazu: weitere Admins einladen und entfernen, Sicherungen herunterladen, hochladen, löschen und zurückspielen. Sieht den Hinweis „Update verfügbar“.'),
+        ('Orga (Helfer)', 'Bekommt einen <b>Orga-Link</b> für genau eine Con – ohne Passwort. Hilft vor Ort: Tische, Anmeldeliste (bezahlt, Bemerkung, stornieren), '
+                          'Ankunft, Zimmerplan, Essen, Programm, Mitteilungen. Con und Anmeldung einrichten, Preise, Zusagen, Einladungen, Rechnungen und Ausgaben bleiben bei den Admins.'),
         ('Teilnehmende', 'Melden sich über die Anmeldeseite an. Nach der Zahlung bekommen sie ein <b>Konto</b> für die Pinnwand '
                          '(ein Tipp auf den Link in der Zugangs-Mail genügt, gilt auch für künftige Cons).'),
         ('Gäste', 'Ohne Konto: Name + 4-stellige PIN – nur wenn die Pinnwand offen ist oder die Orga sie als Person anlegt.'),
@@ -250,10 +250,10 @@ def build():
     y = sub(y, 'Kurz vor der Con')
     y = bullets(y, [
         '<b>Zimmerplan</b>: <b>„Vorschlag machen“</b> ordnet alle ohne Zimmer automatisch zu – gemeinsame Anmeldungen und Wunsch-Zimmerpartner zusammen, alle anderen nach Geschlecht (nie gemischt), möglichst auch nach Rauchen. '
-        'Vorschlag ansehen, einzelne Zimmer ändern, dann <b>„Vorschlag übernehmen“</b>; erst dann wird gespeichert. Von Hand geht es weiterhin. <b>Küche</b>: Zahlen je Mahlzeit, darüber Allergien (groß vorn), vegan und vegetarisch mit Namen – <b>„Drucken“</b> für die Küche.',
+        'Vorschlag ansehen, einzelne Zimmer ändern, dann <b>„Vorschlag übernehmen“</b>; erst dann wird gespeichert. Von Hand geht es weiterhin. <b>Küche</b>: Zahlen je Mahlzeit, darüber Allergien nach Gruppen (z. B. „Nüsse – 4 Personen“), vegan und vegetarisch; wer und wann steht unter <b>„Mehr“</b>. <b>„Drucken“</b> listet alle mit Namen.',
         '<b>Export &amp; Druck</b>: Teilnehmerliste (mit Kästchen für Ankunft und Schlüssel), Namensschilder (Name und/oder Nickname, wahlweise groß), CSV für Excel. In <b>Anmeldungen</b> und <b>Ankunft</b> filtern die Zahlen oben die Liste per Klick (z. B. Übernachtung, Allergie). In langen Listen stehen seltenere Knöpfe hinter <b>„Mehr“</b>.',
         '<b>Aushang &amp; Orga-Hinweise</b> drucken: Aushang mit QR-Code zur Pinnwand fürs Haus (immer eine Seite, zeigt nur, was die Con nutzt), Orga-Hinweise für Helfer (auf Wunsch mit QR-Code eines Orga-Links).',
-        '<b>Orga-Links</b> (Admin) für Helfer erstellen – mit Bezeichnung, z. B. „Anna“; später mit „Link anzeigen“ wieder abrufbar. Wer den Link öffnet, ist auf dem Gerät im Orga-Modus.',
+        '<b>Orga-Links</b> (Admin) für Helfer erstellen – mit Bezeichnung, z. B. „Anna“; später mit „Link anzeigen“ wieder abrufbar. Wer den Link öffnet, ist auf dem Gerät im Orga-Modus: Hilfe vor Ort, ohne Preise, Rechnungen, Einladungen und Einrichtung.',
     ])
     y = sub(y, 'Während der Con')
     y = bullets(y, [

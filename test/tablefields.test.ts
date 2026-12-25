@@ -144,5 +144,6 @@ it('Tischaufsteller: mehrere QR-Codes auf einmal (nur Orga, höchstens 200)', as
   expect(r.data.svgs).toHaveLength(2);
   expect(r.data.svgs[0]).toMatch(/^<svg/);
   expect((await call(C + 'orga/qr', { texts: ['javascript:alert(1)'] }, T)).status).toBe(400);
+  expect((await call(C + 'orga/qr', { text: 'http://192.168.6.1:8790/c/tische' }, T)).data.svg).toContain('<svg'); // eigener Server ohne https: Aushang muss trotzdem aufgehen
   expect((await call(C + 'orga/qr', { texts: Array(201).fill('https://example.com/x') }, T)).status).toBe(400);
 });

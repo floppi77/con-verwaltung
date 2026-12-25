@@ -44,7 +44,7 @@ const ended = (con: ConRow) => Date.now() >= range(con).endMs;
 export async function qrCode(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).orga) fail(401, 'Nur für die Orga.');
   const b = await readBody(req);
-  const ok = (text: string) => /^https:\/\/\S{1,200}$/.test(text) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/\S{1,180}$/.test(text);
+  const ok = (text: string) => /^https?:\/\/[^\s/]+(\/\S*)?$/.test(text) && text.length <= 208; // http: eigener Server im Heimnetz ohne Zertifikat
   // Mehrere auf einmal (Tischaufsteller, bis 200 Tische)
   if (Array.isArray(b.texts)) {
     const texts = b.texts.map(t => String(t ?? ''));

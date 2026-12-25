@@ -103,7 +103,14 @@ function conFields(prefix, tz) {
     i.dataset.rule = k;
     i.addEventListener('change', () => { const list = conProblems(values()).filter(p => !p.missing); for (const n of nodes) markProblems(n, list, say); });
   }
-  return { nodes, values, place, focus: () => name.focus() };
+  /** Vor dem Weiterklicken: alles prüfen, auch Fehlendes. Meldungen stehen an den Feldern, das erste kommt in den Blick. */
+  const check = () => {
+    const list = conProblems(values()); for (const n of nodes) markProblems(n, list, say);
+    const first = Object.entries(rules).find(([k]) => list.some(p => p.key === k));
+    if (first) { first[1].focus({ preventScroll: true }); first[1].scrollIntoView({ block: 'center' }); }
+    return !list.length;
+  };
+  return { nodes, values, check, place, focus: () => name.focus() };
 }
 
 /* ---------- Einrichtung (einmalig) ---------- */

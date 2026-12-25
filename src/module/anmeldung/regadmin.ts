@@ -10,7 +10,7 @@ import { accountsOfCon, failedAccess, kickAccess, revokeAccessStmts } from '../k
 import { deleteCookStmt } from '../selbstversorger/cooking';
 import { mailCfg as mailReady } from '../../mail';
 import { ApiError, json, readBody } from '../../http';
-import { type ConRow, bump, range, requireDecider, requireOrga, settingsOf, DECIDE_ADMIN_MSG, reauthLive } from '../../con';
+import { type ConRow, bump, range, requireDecider, requireOrga, settingsOf, DECIDE_ADMIN_MSG, PRICE_ADMIN_MSG, reauthLive } from '../../con';
 import { multiline, nameKey } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
 import { mailBudget, mailCfg, sendWithImage } from '../../mail';
@@ -177,7 +177,7 @@ async function helperChange(env: Env, con: ConRow, reg: Reg, lang: Lang, helps: 
 }
 /** „Helfer, ohne Kosten“ für eine Person der Anmeldung. */
 export async function personHelper(req: Request, env: Env, con: ConRow, id: string) {
-  await requireOrga(req, env, con);
+  if (!(await requireOrga(req, env, con)).admin) fail(403, PRICE_ADMIN_MSG);
   const b = await readBody(req), lang = await langOf(req, env);
   if (typeof b.helper !== 'boolean') fail(400, 'Helfer: ungültige Auswahl.');
   const r = await guarded(env, con.id, BUSY, async guard => {
@@ -199,6 +199,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     const reg = await regRow(env, con, id), now = Date.now(), stmts: D1PreparedStatement[] = [], warnings: string[] = [];
     // Zusage, Warteliste, Ghosten entscheiden nur Admins; Stornieren darf die Orga
     if (b.status !== undefined && b.status !== reg.status && b.status !== 'cancelled' && !who.admin) fail(403, DECIDE_ADMIN_MSG);
+    if ((b.helper !== undefined || b.amountOverride !== undefined) && !who.admin) fail(403, PRICE_ADMIN_MSG);
     if (b.status !== undefined && b.status !== reg.status) {
       const st = String(b.status);
       if (!(STATUS as readonly string[]).includes(st)) fail(400, 'Ungültiger Status.');
@@ -656,7 +657,7 @@ export const GENDER: Record<string, string> = { m: 'männlich', w: 'weiblich', d
 /** Orga: Geschlecht, Rauchen und Tarif einer Person nachtragen oder ändern (z. B. bei älteren Anmeldungen ohne Angabe).
  *  Ein anderer Tarif rechnet den Betrag der Anmeldung neu (wie beim Ändern durch die Person) – außer bei von Hand festgelegtem Betrag; Helfer zahlen weiter nichts. */
 export async function personFacts(req: Request, env: Env, con: ConRow, id: string) {
-  await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con);
   const p = await perRow(env, con, id), b = await readBody(req), lang = await langOf(req, env);
   const gender = b.gender === undefined ? p.gender : String(b.gender), smoker = b.smoker === undefined ? p.smoker : String(b.smoker);
   if (!['', 'm', 'w', 'd'].includes(gender)) fail(400, 'Geschlecht: ungültige Auswahl.');
@@ -665,6 +666,7 @@ export async function personFacts(req: Request, env: Env, con: ConRow, id: strin
     await env.DB.prepare('UPDATE registrants SET gender = ?, smoker = ? WHERE id = ?').bind(gender, smoker, p.id).run();
     return json({ ok: true });
   }
+  if (!who.admin) fail(403, PRICE_ADMIN_MSG); // der Tarif ändert den Preis
   const s = await loadRegSettings(env, con), tariffId = String(b.tariffId);
   if (tariffId && !(s.tariffs || []).some(t => t.id === tariffId)) fail(400, 'Diesen Tarif gibt es nicht (mehr).');
   // Tarif und Betrag in einem Schritt – sonst rechnet ein gleichzeitiger Helfer-Wechsel mit dem alten Stand
@@ -755,9 +757,9 @@ export async function kitchen(req: Request, env: Env, con: ConRow) {
     }
   }
   const { results: choices } = await env.DB.prepare(
-    `SELECT s.day, s.meal, c.person_id, coalesce(e.diet, 'normal') AS diet FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id
+    `SELECT s.day, s.meal, s.poll_id, c.person_id, coalesce(e.diet, 'normal') AS diet FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id
      JOIN meal_polls m ON m.id = s.poll_id LEFT JOIN meal_entries e ON e.poll_id = s.poll_id AND e.person_id = c.person_id
-     WHERE m.con_id = ? AND m.active = 1`).bind(con.id).all<{ day: string; meal: string; person_id: string; diet: string }>();
+     WHERE m.con_id = ? AND m.active = 1`).bind(con.id).all<{ day: string; meal: string; poll_id: string; person_id: string; diet: string }>();
   for (const c of choices) {
     const ms = c.meal === 'ganztag' ? KITCHEN_MEALS.filter(m => offered(c.day, m)) : [c.meal as KMeal];
     for (const m of ms) if (!covered.has(c.person_id + '|' + c.day + '|' + m)) add(c.day, m, c.diet, true);
@@ -767,21 +769,23 @@ export async function kitchen(req: Request, env: Env, con: ConRow) {
   const lang = await langOf(req, env), loc = lang === 'en' ? 'en-GB' : 'de-DE', longCon = Date.parse(con.last_day) - Date.parse(con.first_day) >= 7 * 864e5,
     wd = (x: string) => new Date(x + 'T12:00:00Z').toLocaleDateString(loc, { weekday: 'short', ...(longCon ? { day: 'numeric', month: 'numeric' } as const : {}), timeZone: 'UTC' }); // über eine Woche: Wochentage kommen doppelt vor
   const DI: Record<string, string> = { veg: t('vegetarisch', lang), vegan: t('vegan', lang) };
-  const allergies: { name: string; text: string; info: string; ref: { kind: 'reg' | 'poll'; id: string; poll?: string } }[] = [];
+  /** Tage, an denen jemand laut Essensabfrage mitisst (nur Anzeige; der Ausdruck nimmt info). */
+  const pollDays = (person: string, poll?: string) => [...new Set(choices.filter(c => c.person_id === person && (!poll || c.poll_id === poll)).map(c => c.day))].sort().map(wd).join(', ');
+  const allergies: { who: string; when?: string; name: string; text: string; info: string; ref: { kind: 'reg' | 'poll'; id: string; poll?: string } }[] = [];
   for (const p of d.pers) {
     if (status.get(p.registration_id) !== 'confirmed' || !p.allergies.trim()) continue;
     const days: string[] = JSON.parse(p.days || '[]');
-    allergies.push({ name: p.first_name + ' ' + p.last_name + (p.nickname ? ' (' + p.nickname + ')' : ''), text: p.allergies.trim(),
+    allergies.push({ who: p.person_id || p.id, name: p.first_name + ' ' + p.last_name + (p.nickname ? ' (' + p.nickname + ')' : ''), text: p.allergies.trim(),
       info: [p.stay === 'night' ? t('Übernachtung', lang) : t('Tagesgast', lang), days.length ? days.map(wd).join(', ') : '',
         s.meals.offered ? (p.meals || mealRule(s, p.stay as 'day' | 'night') === 'required' ? t('mit Essen', lang) : t('ohne Essen', lang)) : '', DI[p.diet] || ''].filter(Boolean).join(' · '),
       ref: { kind: 'reg', id: p.id } });
   }
   const { results: notes } = await env.DB.prepare(`SELECT p.name, e.note, e.poll_id, e.person_id FROM meal_entries e JOIN meal_polls m ON m.id = e.poll_id JOIN people p ON p.id = e.person_id
      WHERE m.con_id = ? AND m.active = 1 AND trim(e.note) != ''`).bind(con.id).all<{ name: string; note: string; poll_id: string; person_id: string }>();
-  for (const n of notes) allergies.push({ name: n.name, text: n.note.trim(), info: t('Hinweis aus der Essensabfrage', lang), ref: { kind: 'poll', id: n.person_id, poll: n.poll_id } });
+  for (const n of notes) allergies.push({ who: n.person_id, when: pollDays(n.person_id, n.poll_id), name: n.name, text: n.note.trim(), info: t('Hinweis aus der Essensabfrage', lang), ref: { kind: 'poll', id: n.person_id, poll: n.poll_id } });
   allergies.sort((a, b) => a.name.localeCompare(b.name, 'de'));
   // Vegetarisch / vegan mit Namen (Anmeldung mit Essen und aktive Essensabfragen), damit die Küche weiß, für wen
-  const diets: { name: string; diet: 'veg' | 'vegan'; info: string }[] = [];
+  const diets: { name: string; diet: 'veg' | 'vegan'; info: string; when?: string }[] = [];
   const dietKey = new Set<string>();
   for (const p of d.pers) {
     if (status.get(p.registration_id) !== 'confirmed' || (p.diet !== 'veg' && p.diet !== 'vegan')) continue;
@@ -792,7 +796,7 @@ export async function kitchen(req: Request, env: Env, con: ConRow) {
   }
   const { results: pollDiets } = await env.DB.prepare(`SELECT DISTINCT p.id, p.name, e.diet FROM meal_entries e JOIN meal_polls m ON m.id = e.poll_id JOIN people p ON p.id = e.person_id
      WHERE m.con_id = ? AND m.active = 1 AND e.diet IN ('veg', 'vegan')`).bind(con.id).all<{ id: string; name: string; diet: 'veg' | 'vegan' }>();
-  for (const x of pollDiets) if (!dietKey.has(x.id)) diets.push({ name: x.name, diet: x.diet, info: t('aus der Essensabfrage', lang) });
+  for (const x of pollDiets) if (!dietKey.has(x.id)) diets.push({ name: x.name, diet: x.diet, when: pollDays(x.id), info: t('aus der Essensabfrage', lang) });
   diets.sort((a, b) => a.diet.localeCompare(b.diet) || a.name.localeCompare(b.name, 'de'));
   return json({
     planSet: !!plan, regMeals: s.meals.offered, allergies, diets,

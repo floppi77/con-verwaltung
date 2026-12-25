@@ -5,7 +5,7 @@ import { nameModeOf } from './names';
 import { ApiError, json, readBody } from './http';
 import { randomToken, sha256Hex } from './crypto';
 import { checkLock, clearFails, clientIp, recordFail } from './lock';
-import { type ConRow, EXTRA_KEYS, bump, conFormStamp, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed, reauthLive, STALE_LIST, range, endTooSoon, movesIntoPast, PAST_ADMIN_MSG } from './con';
+import { type ConRow, EXTRA_KEYS, PLAN_ADMIN_MSG, bump, conFormStamp, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed, reauthLive, STALE_LIST, range, endTooSoon, movesIntoPast, PAST_ADMIN_MSG } from './con';
 import { conInput } from './validate';
 import { line, nameKey } from './rules';
 import { zonedMs, zonedParts } from './tz';
@@ -238,6 +238,10 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
       return t; })(),
     place: c.place ?? settingsOf(con).place,
     theme: b.theme === undefined ? settingsOf(con).theme : (validTheme(b.theme) ?? fail(400, 'Bitte ein Farbschema aus der Liste oder eine Farbe wie #1e6b3c wählen.')) } as Record<string, unknown>;
+  // Name, Zeitraum, Ort und Aussehen gehören zur Vorplanung: Orga-Links ändern hier nur, was die Pinnwand vor Ort betrifft
+  const was = settingsOf(con), look = (x: Record<string, unknown>) => JSON.stringify([x.logoUrl, x.faviconUrl, x.place, x.theme]);
+  if (!who.admin && (look(settings) !== look(was as unknown as Record<string, unknown>) || c.name !== con.name || c.subtitle !== (con.subtitle || '') || c.firstDay !== con.first_day || c.lastDay !== con.last_day
+    || c.startTime !== con.start_time || c.endTime !== con.end_time || c.timeZone !== con.time_zone)) fail(403, PLAN_ADMIN_MSG);
   // Pinnwand nur für Angemeldete: true/false fest, null = automatisch
   if (b.boardClosed !== undefined) { if (b.boardClosed === null) delete settings.boardClosed; else settings.boardClosed = b.boardClosed === true; }
   if (b.nameMode !== undefined) { if (b.nameMode === 'nick') settings.nameMode = 'nick'; else delete settings.nameMode; } // nur für neue Einträge

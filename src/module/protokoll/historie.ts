@@ -112,9 +112,9 @@ export const partLabel = (k: string) => LABEL[k]
   || (k.startsWith('reg.') ? 'Anmeldung: ' + (REG_PART[k.slice(4)] || REG_LABELS[k.slice(4)] || 'weitere Einstellung') : '')
   || (k.startsWith('set.') ? CON_LABELS[k.slice(4)] || 'Weitere Einstellung' : k);
 
-/** Diese Teile ändern nur Admins (wie beim Speichern) – also auch nur Admins stellen sie wieder her. */
-const ADMIN_ONLY = new Set(['set.modules', 'reg.genderDiverse', 'reg.roommateWish', 'reg.askGender', 'reg.askSmoker']);
-const adminOnly = (u: Undo) => Object.keys(u.before || {}).some(k => ADMIN_ONLY.has(k));
+/** Diese Teile ändern nur Admins (wie beim Speichern) – also auch nur Admins stellen sie wieder her: alles zur Anmeldung, Eckdaten und Aussehen der Con, Module, Rechnungen. */
+const ADMIN_ONLY = /^(reg|col)\.|^set\.(modules|theme|look|logoUrl|faviconUrl|place|rechnung.*|invoice.*)$/;
+const adminOnly = (u: Undo) => Object.keys(u.before || {}).some(k => ADMIN_ONLY.test(k));
 /** Jetziger Wert für die Rückfrage (nur einfache Werte; Listen und Gruppen nur mit Namen). */
 const nowText = (v: unknown): string => {
   if (v === true) return 'an'; if (v === false) return 'aus';
@@ -151,7 +151,7 @@ export async function restoreHistory(req: Request, env: Env, con: ConRow, log: (
   const u = parse(r.undo) as unknown as Undo, now = await readState(env, con.id, u.kind);
   // Demo: Module umschalten ist dort gesperrt – auch nicht über den Umweg Wiederherstellen
   if (isDemo(env) && 'set.modules' in u.before) throw new ApiError(403, DEMO_BLOCKED_MSG, { demo: true });
-  if (adminOnly(u) && !who.admin) throw new ApiError(403, 'Diesen Eintrag stellt nur ein Admin wieder her (Module bzw. Fragen, über die ein Admin entscheidet).');
+  if (adminOnly(u) && !who.admin) throw new ApiError(403, 'Diesen Eintrag stellt nur ein Admin wieder her (Einrichtung der Con oder der Anmeldung).');
   const keys = Object.keys(u.before);
   const changed = keys.filter(k => stable(k in now ? now[k] : ABSENT) !== stable(u.after[k]));
   if (changed.length && b.force !== true) {
