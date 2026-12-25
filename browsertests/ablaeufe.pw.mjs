@@ -274,7 +274,7 @@ test('Neu laden ganz oben: Die Seite bleibt oben, die Filterzeile sichtbar', asy
 });
 
 test('Verwaltung: Fehlendes steht am Feld – neue Con, Programmpunkt, Rezept', async ({ open }) => {
-  const p = await open('admin', '/#/neu'), leer = p.locator('input[name=n-mode][value=leer]'); await p.waitForTimeout(500); if (await leer.count()) { await leer.check({ force: true }); await p.locator('form.wiz [type=submit]').click(); }
+  const p = await open('admin', '/#/neu'), leer = p.locator('input[name=n-mode][value=leer]'); await p.locator('input[name=n-mode][value=leer], #n-from').first().waitFor({ state: 'attached' }); if (await leer.count()) { await leer.check({ force: true }); await p.locator('form.wiz [type=submit]').click(); }
   await p.locator('#n-from').waitFor(); await p.locator('form.wiz [type=submit]').click();
   await expect(p.locator('.f:has(#n-name) .f-err')).toHaveText('Bitte einen Namen für die Con eingeben.'); await expect(p.locator('#n-name')).toBeFocused(); await clean(p);
   await p.fill('#n-name', 'Probe-Con'); await p.locator('#n-name').blur(); await expect(p.locator('.f:has(#n-name) .f-err')).toHaveCount(0);
@@ -284,9 +284,11 @@ test('Verwaltung: Fehlendes steht am Feld – neue Con, Programmpunkt, Rezept', 
 });
 
 test('Zahlungsinfo getippt, dann gleich ins Kontofeld: Die Eingabe geht nicht verloren', async ({ open }) => {
-  const p = await open('admin', V + '#texte'), t = p.locator('textarea[data-rule=paymentText], main textarea').last(); await p.locator('#pay-holder').waitFor(); await p.fill('#pay-iban', ''); await p.fill('#pay-holder', '');
+  const p = await open('admin', V + '#texte'), t = p.locator('textarea[data-rule=paymentText], main textarea').last(); await p.locator('#pay-holder').waitFor(); await expect(async () => { for (const f of ['#pay-iban', '#pay-holder']) { await p.fill(f, ''); await expect(p.locator(f)).toHaveValue('', { timeout: 500 }); } }).toPass();
   await t.click(); await t.press('End'); await p.keyboard.type(' Danke'); await p.locator('#pay-holder').click(); await p.keyboard.type('Testkonto'); await expect(p.locator('#pay-holder')).toHaveValue('Testkonto'); await expect(p.locator('#pay-holder')).toBeFocused();
   await t.fill('Empfänger: Verein, IBAN DE89 3704 0044 0532 0130 00'); await expect(p.locator('.pay-found')).toContainText('steht schon ein Konto'); await p.locator('.pay-found button').click(); await expect(p.locator('#pay-iban')).toHaveValue(/DE89/); await expect(p.locator('.pay-found')).toBeHidden();
+  // Lange Meldung in der Speicherleiste: am Handy über den Knöpfen, nicht in einer schmalen Spalte daneben
+  await p.fill('#pay-iban', 'DE66 0000 0000 0000 0000 42'); await expect(p.locator('#save-state')).toContainText('andere IBAN'); expect(await p.evaluate(() => document.getElementById('save-state').getBoundingClientRect().width)).toBeGreaterThan(280); await clean(p);
 });
 
 test('Orga-Link: Hilfe vor Ort – Vorplanung, Preise, Rechnungen und Einladungen fehlen; einziger Raum ist beim Tisch-Eröffnen schon gewählt', async ({ open }) => {

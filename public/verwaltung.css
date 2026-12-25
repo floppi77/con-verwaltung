@@ -136,6 +136,7 @@ label.checks{flex-wrap:nowrap;align-items:center;min-height:44px;font-weight:600
 .vw-save{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;gap:10px;justify-content:flex-end;padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -6px 20px rgb(0 0 0/.08)}
 .vw-save #save-state{margin-right:auto;font-weight:600;color:var(--warn)}
 .vw-save #save-state.bad{color:var(--danger);font-size:14px;line-height:1.35;min-width:0}
+@media (max-width:640px){.vw-save:has(#save-state.bad){flex-wrap:wrap}.vw-save #save-state.bad{flex:1 1 100%}.vw-save:has(#save-state.bad) #discard{margin-left:auto}} /* lange Meldung am Handy über den Knöpfen */
 .save-err{border:0;background:none;padding:4px 0;font:inherit;color:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .save-err:focus-visible{outline:3px solid color-mix(in srgb,var(--mark) 55%,transparent);outline-offset:2px;border-radius:4px}
 /* Einblendungen stehen über der Speichern-Leiste, nicht dahinter */

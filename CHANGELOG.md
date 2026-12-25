@@ -2,6 +2,10 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.88.10 – 25. Dezember 2026
+
+- Behoben: Eine lange Fehlermeldung in der Speicherleiste stand am Handy in einer sehr schmalen Spalte neben den Knöpfen. Jetzt steht sie in voller Breite darüber.
+
 ## 0.88.9 – 25. Dezember 2026
 
 - Geändert: Ein Orga-Link ist jetzt für die Hilfe vor Ort gedacht. Con und Anmeldung einrichten, Preise, Tarife, Beträge, „Helfer, ohne Kosten“, Rechnungen und Einladungen sind nur noch für Admins da, im Menü und auf dem Server. Die Orga behält Tische, Anmeldeliste mit „bezahlt“, Ankunft, Zimmerplan, Essen, Programm, Mitteilungen und Rundmail. Bestehende Orga-Links gelten weiter, mit den neuen Rechten.

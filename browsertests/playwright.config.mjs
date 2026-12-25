@@ -4,7 +4,7 @@ const phone = devices['iPhone 12 Mini'], turned = devices['iPhone 12 Mini landsc
 // PW_CHROMIUM: schon vorhandenes Chrome/Chromium benutzen, statt eins zu laden (z. B. /usr/bin/chromium)
 const own = process.env.PW_CHROMIUM ? { launchOptions: { executablePath: process.env.PW_CHROMIUM } } : {};
 export default defineConfig({
-  testDir: '.', testMatch: '*.pw.mjs', outputDir: '../.wrangler/browsertests-ergebnis', timeout: 30000, expect: { timeout: 7000 }, workers: process.env.CI ? 3 : 4, fullyParallel: true, forbidOnly: !!process.env.CI, retries: process.env.CI ? 1 : 0,
+  testDir: '.', testMatch: '*.pw.mjs', outputDir: '../.wrangler/browsertests-ergebnis', timeout: process.env.CI ? 60000 : 30000, /* die Prüfrechner auf GitHub brauchen mit iPhone-Technik bis zu 30 s je Test */ expect: { timeout: 7000 }, workers: process.env.CI ? 3 : 4, fullyParallel: true, forbidOnly: !!process.env.CI, retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['github']] : [['line']], globalSetup: './umgebung.mjs',
   use: { trace: 'off', screenshot: 'only-on-failure' },
   webServer: { command: 'node browsertests/server.mjs', cwd: '..', url: URL_BASE + '/api/status', timeout: 90000, reuseExistingServer: false },
