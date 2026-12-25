@@ -68,10 +68,12 @@
     const b = eln('b'); b.append(KIND_IC[n.kind] + ' ', n.kind === 'meal' ? eln('span', null, n.title) : noTr(eln('span', null, n.title))); box.append(b);
     const line = eln('div');
     line.append(eln('span', 'cd', m <= 0 ? tf('läuft seit {*}', fmtDur(-m)) : tf('in {*}', fmtDur(m))), ' · ', eln('span', null, DAYS[dateOfMs(n.startMs)]), ', ', eln('span', null, tf('{*} Uhr', hm(n.startMs))));
-    if (n.room) line.append(' · ', noTr(eln('span', null, n.room)));
+    if (placeOf(n)) line.append(' · ', noTr(eln('span', null, placeOf(n))));
     box.append(line);
     return box;
   }
+  /** Ort eines Termins: „Großer Saal · Tisch 3“ wie auf der Karte. */
+  const placeOf = i => [i.room, i.spot && spotLabel(i.spot)].filter(Boolean).join(' · ');
   function renderNextOnly(){ const old = document.getElementById('pl-next'); if (old) old.replaceWith(nextBox(planItems())); }
 
   function itemRow(i){
@@ -87,7 +89,7 @@
     else title = i.kind === 'meal' ? eln('b', null, i.title) : noTr(eln('b', null, i.title)); // Mahlzeiten sind feste Begriffe (übersetzen), alles andere Eingaben
     r.append(tag); w.append(KIND_IC[i.kind] + ' ', title);
     const sub = [];
-    if (i.room) sub.push(noTr(eln('span', null, i.room)));
+    if (placeOf(i)) sub.push(noTr(eln('span', null, placeOf(i))));
     if (i.names && i.names.length && backend.myPeople().length > 1) sub.push(noTr(eln('span', null, i.names.join(', '))));
     if (i.note) sub.push(noTr(eln('span', null, i.note)));
     if (sub.length) { const s = eln('small'); sub.forEach((x, k) => { if (k) s.append(' · '); s.append(x); }); w.append(s); }

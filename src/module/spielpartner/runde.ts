@@ -6,6 +6,7 @@ import { line } from '../../rules';
 import { defaultLang, tf } from '../../i18n/i18n';
 import { pushTo } from '../pinnwand/push';
 import { LEVELS } from '../pinnwand/tables';
+import { placeText } from '../pinnwand/benachrichtigungen';
 
 /**
  * Spielpartner finden: „Ich suche eine Runde“ (je Person mehrere Zeiten, ohne Überschneidung), sichtbar mit Anzeigenamen für alle auf
@@ -106,7 +107,7 @@ export async function inviteSeekers(req: Request, env: Env, con: ConRow) {
   const to = results.map(r => r.person_id);
   if (!to.length) return json({ ok: true, invited: 0 });
   const L = await defaultLang(env), origin = env.ORIGIN || '';
-  const where = [whenText(t!.start_ms, con.time_zone, L), t!.room, t!.spot].filter(Boolean).join(' · ');
+  const where = [whenText(t!.start_ms, con.time_zone, L), placeText(t!, L)].filter(Boolean).join(' · ');
   const free = t!.max_players - (seated?.n || 0), from = p?.id || t!.host_id;
   const text = free === 1 ? tf('Hast du Lust auf {*}? {*} – noch 1 Platz frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', L, t!.game, where)
     : tf('Hast du Lust auf {*}? {*} – noch {*} Plätze frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', L, t!.game, where, String(free));
@@ -123,7 +124,8 @@ export async function inviteSeekers(req: Request, env: Env, con: ConRow) {
   if (!fresh.length) return json({ ok: true, invited: 0 });
   const job = pushTo(env, fresh, { title: tf('🎲 Einladung: {*}', L, t!.game), body: where, url: origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t!.id), tag: 'runde-' + t!.id.slice(0, 8) }, origin);
   if (env.CTX) env.CTX.waitUntil(job); else await job;
-  return json({ ok: true, invited: fresh.length });
+  const res = json({ ok: true, invited: fresh.length }); res.headers.set('x-notify', fresh.filter(id => id !== from).join(',')); // offene Pinnwand der Eingeladenen: neue Nachricht sofort zeigen
+  return res;
 }
 
 /** Wer in seiner gesuchten Zeit irgendwo mitspielt, sucht nicht mehr. */

@@ -205,7 +205,8 @@ def build():
         '<b>Programme</b> (welcome, tournaments, quiz) under <b>Board › Programme</b>: shown in “Infos” and in <b>“My plan”</b> – there everyone sees '
         'their games, waiting list, meals and the programme as a timeline and can <b>subscribe in their calendar</b> (updates itself; for Google, set it up once on a computer).',
         '<b>Notifications</b> can be checked at the bottom under <b>“Sign in &amp; notifications”</b> › <b>Send test</b> (iPhone: only as an app on the home screen). '
-        'There everyone can also choose a push for a new table or a free place with a <b>favourite</b> (star next to the game) and a <b>reminder</b> before their own games. '
+        'If a game is <b>moved or deleted</b>, everyone at the table is told: with a note at the top of the board and on their phone. '
+        'Under “Sign in &amp; notifications” everyone can also choose a push for a new table or a free place with a <b>favourite</b> (star next to the game) and a <b>reminder</b> before their own games. '
         'Without a connection the board shows the plan and information as last loaded.',
         '<b>Explaining rules:</b> Whoever opens a table can tick “I\'ll explain the rules” or “Rules explainer needed”. Both show on the card straight away. Anyone who knows the rules signs up with one tap, even without playing, '
         'and everyone at the table is told. Switch it on under <b>Board › Game rooms &amp; tables › Fields when opening a table</b>.',

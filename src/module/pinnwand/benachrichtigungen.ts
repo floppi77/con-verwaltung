@@ -8,6 +8,9 @@ import { defaultLang, tf } from '../../i18n/i18n';
 import { pushTo } from './push';
 import type { TableRow } from './tables';
 
+/** Ort einer Partie: „Großer Saal · Tisch 3“ (ein Tisch, der mit einer Ziffer beginnt, bekommt das Wort davor – wie auf der Karte). */
+export const placeText = (t: { room: string; spot?: string | null }, L: 'de' | 'en') => [t.room, t.spot && /^\d/.test(t.spot) ? tf('Tisch {*}', L, t.spot) : t.spot].filter(Boolean).join(' · ');
+
 /* Benachrichtigungen je Person: Favoriten (= „Will ich spielen“ und Wunschspiele) und Erinnerung vor eigenen Partien.
  * Standard ist aus. Nachrücken, Mitteilungen der Orga, Essensabfragen und „Wunschspiel kommt mit“ bleiben unabhängig davon an. */
 
@@ -63,7 +66,7 @@ export async function favoritePush(env: Env, con: ConRow, t: TableRow, kind: 'ne
     const up = env.DB.prepare('INSERT INTO lockouts (key, fails, locked_until, last_ms) VALUES (?, 0, 0, ?) ON CONFLICT(key) DO UPDATE SET last_ms = excluded.last_ms');
     for (let i = 0; i < ids.length; i += 50) await env.DB.batch(ids.slice(i, i + 50).map(id => up.bind(lk(id), now)));
     const L = await defaultLang(env), origin = env.ORIGIN || '';
-    const where = [whenText(t.start_ms, con.time_zone, L), t.room, t.spot].filter(Boolean).join(' · ');
+    const where = [whenText(t.start_ms, con.time_zone, L), placeText(t, L)].filter(Boolean).join(' · ');
     const job = pushTo(env, ids, {
       title: kind === 'new' ? tf('⭐ Neuer Tisch: {*}', L, t.game) : tf('⭐ Platz frei: {*}', L, t.game), body: where,
       url: origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t.id), tag: 'favorit-' + key.slice(0, 20) }, origin);
@@ -89,11 +92,39 @@ export async function explainerPush(env: Env, con: ConRow, t: TableRow, explaine
     const who = await env.DB.prepare('SELECT name FROM people WHERE id = ?').bind(explainerId).first<{ name: string }>();
     const L = await defaultLang(env), origin = env.ORIGIN || '';
     const job = pushTo(env, ids, { title: tf('📖 Regelerklärer gefunden: {*}', L, t.game),
-      body: [tf('{*} erklärt die Regeln.', L, who?.name || ''), [whenText(t.start_ms, con.time_zone, L), t.room, t.spot].filter(Boolean).join(' · ')].join('\n'),
+      body: [tf('{*} erklärt die Regeln.', L, who?.name || ''), [whenText(t.start_ms, con.time_zone, L), placeText(t, L)].filter(Boolean).join(' · ')].join('\n'),
       url: origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t.id), tag: 'regeln-' + t.id }, origin);
     if (env.CTX) env.CTX.waitUntil(job); else await job;
     return ids.length;
   } catch (e) { console.error('explainerPush', e); return 0; }
+}
+
+/** Partie verlegt (now = neuer Stand) oder gelöscht (now = null): Push an alle, die damit rechnen – Mitspielende, Warteliste, Regelerklärer
+ *  und wer eröffnet hat – außer an die Person, die es geändert hat. In der offenen Pinnwand sagt es checkMoves (00-kern.js). */
+export async function changePush(env: Env, con: ConRow, t: TableRow, now: TableRow | null, by: string) {
+  try {
+    if (t.start_ms + t.duration_min * 60e3 <= Date.now()) return 0; // war schon vorbei
+    if (now && now.start_ms === t.start_ms && now.room === t.room && (now.spot || '') === (t.spot || '')) return 0;
+    const { results } = await env.DB.prepare('SELECT person_id FROM seats WHERE table_id = ?').bind(t.id).all<{ person_id: string }>();
+    const ids = [...new Set([t.host_id, t.explainer_id, ...results.map(r => r.person_id)])].filter((id): id is string => !!id && id !== by);
+    if (!ids.length) return 0;
+    const L = await defaultLang(env), origin = env.ORIGIN || '', x = now || t, where = [whenText(x.start_ms, con.time_zone, L), placeText(x, L)].filter(Boolean).join(' · ');
+    const job = pushTo(env, ids, { title: now ? tf('🔁 Verlegt: {*}', L, x.game) : tf('❌ Abgesagt: {*}', L, x.game), body: now ? tf('Jetzt: {*}', L, where) : where,
+      url: origin + '/c/' + con.slug + (now ? '?t=' + encodeURIComponent(t.id) : ''), tag: 'tisch-' + t.id }, origin);
+    if (env.CTX) env.CTX.waitUntil(job); else await job;
+    return ids.length;
+  } catch (e) { console.error('changePush', e); return 0; }
+}
+
+/** Von der Leitung aus einer Partie genommen: Push an die betroffene Person (nicht, wenn sie es selbst war). */
+export async function removedPush(env: Env, con: ConRow, t: TableRow, personId: string, by: string) {
+  try {
+    if (personId === by || t.start_ms + t.duration_min * 60e3 <= Date.now()) return;
+    const L = await defaultLang(env), origin = env.ORIGIN || '';
+    const job = pushTo(env, [personId], { title: tf('Nicht mehr eingetragen: {*}', L, t.game), body: [whenText(t.start_ms, con.time_zone, L), placeText(t, L)].filter(Boolean).join(' · '),
+      url: origin + '/c/' + con.slug + '?t=' + encodeURIComponent(t.id), tag: 'tisch-' + t.id }, origin);
+    if (env.CTX) env.CTX.waitUntil(job); else await job;
+  } catch (e) { console.error('removedPush', e); }
 }
 
 /* ---------- Erinnerung vor eigenen Partien (Wecker im Live-Objekt der Con) ----------
@@ -128,7 +159,7 @@ export async function dueReminders(env: Env, conId: string, now: number): Promis
 export async function sendReminder(env: Env, con: { slug: string; time_zone: string }, d: Due, now: number) {
   const L = await defaultLang(env), origin = env.ORIGIN || '', min = Math.max(1, Math.round((d.start_ms - now) / 60e3));
   return pushTo(env, [d.person_id], {
-    title: tf('⏰ In {*} Min.: {*}', L, String(min), d.game), body: [whenText(d.start_ms, con.time_zone, L), d.room, d.spot].filter(Boolean).join(' · '),
+    title: tf('⏰ In {*} Min.: {*}', L, String(min), d.game), body: [whenText(d.start_ms, con.time_zone, L), placeText(d, L)].filter(Boolean).join(' · '),
     url: origin + '/c/' + con.slug + '?t=' + encodeURIComponent(d.table_id), tag: 'erinnerung' }, origin);
 }
 export const REMINDER_BATCH = REM_BATCH;

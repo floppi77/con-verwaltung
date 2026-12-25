@@ -49,8 +49,9 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     }
     const today = dayOf(Date.now()), d0 = cur ? dayOf(cur.fromMs) : (ctx.dayKeys.includes(today) ? today : ctx.dayKeys[0]);
     const day = el('select'); ctx.dayKeys.forEach(k => { const o = new Option(SHORT[k], k); o.selected = k === d0; day.append(o); });
-    const from = el('input'); from.type = 'time'; from.value = cur ? hm(cur.fromMs) : '14:00';
-    const until = el('input'); until.type = 'time'; until.value = cur ? hm(cur.untilMs) : '18:00';
+    const from = el('input'); from.type = 'time'; // Weitere Zeit: direkt nach der letzten eigenen am selben Tag (überschneiden dürfen sie sich nicht)
+    const last = cur ? null : mine().filter(s => dayOf(s.fromMs) === d0 && dayOf(s.untilMs) === d0).pop(), s0 = last ? hm(last.untilMs) : ctx.startSuggestion(d0); from.value = cur ? hm(cur.fromMs) : s0 === '24:00' ? '23:30' : s0;
+    const until = el('input'); until.type = 'time'; until.value = cur ? hm(cur.untilMs) : String((Number(from.value.slice(0, 2)) + 4) % 24).padStart(2, '0') + from.value.slice(2);
     const dur = el('select'); DURS.forEach(([v, l]) => { const o = new Option(l, v); o.selected = (cur ? cur.durMin : 0) === v; dur.append(o); });
     const lvl = el('select'); [['', 'egal'], ['leicht', 'leicht'], ['mittel', 'mittel'], ['schwer', 'schwer']].forEach(([v, l]) => { const o = new Option(T(l), v); o.selected = (cur ? cur.level : '') === v; lvl.append(o); }); // i18n-ok: Werte, angezeigt wird T(l)
     const extra = el('select'); [0, 1, 2, 3, 4, 5].forEach(n => { const o = new Option(n === 0 ? T('nur ich') : '+' + n, n); o.selected = (cur ? cur.extra : 0) === n; extra.append(o); });
@@ -81,7 +82,7 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     const extras = [t.level ? tf('Schwierigkeit: {*}', T(t.level)) : '', t.erklaert ? T('Regeln werden erklärt') : t.erklaererFehlt ? T('Regelerklärer benötigt') : ''].filter(Boolean).join(' · ');
     const n = free(t), places = n === 1 ? T('1 Platz frei') : tf('{*} Plätze frei', n);
     info.append(noTr(el('b', null, t.spiel)), el('small', null, T(SHORT[t.tag] + ' ' + t.uhrzeit) + ' · ' + places), extras ? el('small', null, extras) : '');
-    r.append(info, btn(T('Ansehen'), 'btn-sm', () => { $('seekmodal').close(); focusTable(t.id); }));
+    r.append(info, btn(T('Ansehen'), 'btn-ghost btn-sm', () => { $('seekmodal').close(); focusTable(t.id); }));
     return r;
   }
   /** Name, Zeit und Wünsche einer suchenden Person (Liste und Auswahl beim Einladen). */
@@ -104,6 +105,8 @@ PinnwandModul.registrieren('spielpartner', ctx => {
       if (own.length) box.append(btn(T('Einladen'), 'btn-soft btn-sm', () => invite(own[0], [s])));
       const from = me()[0];
       if (from) box.append(btn(T('Nachricht'), 'btn-ghost btn-sm', async () => {
+        $('seekmodal').close();
+        if (ctx.openMsg(s.personId, name, 'Runde gesucht', tf('{*} sucht eine Runde ({*}). Die Antwort kommt hier unter „Nachrichten“.', name, span(s)), T('z. B. Magst du bei uns mitspielen?'))) return; // i18n-ok: Thema der Nachricht, wird so gespeichert
         const text = prompt(tf('Nachricht an {*}:', name));
         if (!text || !text.trim()) return;
         try { await backend.sendDm(from.id, s.personId, text.trim(), 'Runde gesucht'); toast(tf('Nachricht an {*} gesendet', name)); } // i18n-ok: Thema der Nachricht, kein Oberflächentext
@@ -142,9 +145,13 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     go.onclick = async () => { const p = picked(); if (!p.length) return; go.disabled = true; if (await sendInvites(t, p)) $('invitemodal').close(); else sync(); };
     sync(); $('invitemodal').showModal(); body.scrollTop = 0;
   }
+  // Wen dieses Gerät schon eingeladen hat: Auf der Karte steht dann kein „Einladen“ mehr für dieselben Personen (doppelt eingeladen wird auch sonst niemand)
+  const KEY_INV = KEY_HINT + '.eingeladen', invited = () => { try { return JSON.parse(localStorage.getItem(KEY_INV) || '[]'); } catch { return []; } };
+  const saveInvited = ids => { try { localStorage.setItem(KEY_INV, JSON.stringify([...new Set([...ids, ...invited()])].slice(0, 200))); } catch { /* voll: dann eben ohne */ } };
   async function sendInvites(t, list){
     try {
       const r = await backend.inviteSeekers(t.id, t.hostId, list.map(s => s.personId));
+      saveInvited(list.map(s => t.id + '|' + s.personId)); render();
       toast(r.invited ? (r.invited === 1 ? T('1 Person eingeladen.') : tf('{*} Personen eingeladen.', r.invited)) : T('Schon eingeladen.'));
       return true;
     } catch (e) { toast(T(e.message), true); return false; }
@@ -178,14 +185,15 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     }
     if (editId === 'new' || !own.length) out.push(sec(own.length ? T('Weitere Zeit suchen') : T('Ich suche eine Runde'), formEl(null)));
     const others = all.filter(s => !myIds.has(s.personId));
-    out.push(sec(T('Suchen eine Runde'), ...(others.length ? others.map(s => seekerRow(s, myIds)) : [el('p', 'help', T('Gerade sucht niemand.'))])));
+    out.push(sec(T('Suchen eine Runde'), ...(others.length ? others.map(s => seekerRow(s, myIds)) : [el('p', 'help', own.length ? T('Außer dir sucht gerade niemand.') : T('Gerade sucht niemand.'))])));
     body.replaceChildren(...out);
   }
 
   /** Eigene Karte: „3 suchen eine Runde zu dieser Zeit“ mit „Einladen“. */
   function cardHint(t){
     if (!t.own || free(t) < 1) return null;
-    const list = fitting(t); if (!list.length) return null;
+    const all = fitting(t), done = invited(), list = all.filter(s => !done.includes(t.id + '|' + s.personId)); if (!all.length) return null;
+    if (!list.length) { const b = el('div', 'sk-hint'); b.append(el('span', null, T('Eingeladen. Sobald jemand mitspielt, siehst du es hier.'))); return b; }
     const box = el('div', 'sk-hint'), n = new Set(list.map(s => s.personId)).size;
     box.append(el('span', null, n === 1 ? T('1 Person sucht eine Runde zu dieser Zeit') : tf('{*} suchen eine Runde zu dieser Zeit', n)), btn(n === 1 ? T('Einladen') : T('Einladen …'), 'btn-soft btn-sm', () => (n === 1 ? invite(t, list) : choose(t, list))));
     return box;

@@ -327,6 +327,7 @@ const routes: Record<string, Handler> = {
     const b = await readBody(req);
     if (!(await setupDone(env))) throw new ApiError(409, 'Diese Instanz ist noch nicht eingerichtet.');
     const user = String(b.username ?? '').trim().toLowerCase();
+    if (!String(b.password ?? '')) throw new ApiError(400, 'Bitte das Passwort eingeben.'); // leer abgeschickt: kein Fehlversuch, sonst sperrt mehrfaches Tippen auf „Anmelden“
     let a: AdminRow | null;
     if (user) a = await env.DB.prepare("SELECT * FROM admins WHERE username = ? AND pw_hash != '' AND demo = 0").bind(user).first<AdminRow>();
     else {

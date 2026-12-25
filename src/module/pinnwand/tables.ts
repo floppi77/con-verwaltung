@@ -10,7 +10,7 @@ import { pushTo } from './push';
 import { isCustomPick } from './quickpicks';
 import { whenText } from '../../tz';
 import { defaultLang, tf } from '../../i18n/i18n';
-import { explainerPush, favoritePush, seatFreed } from './benachrichtigungen';
+import { changePush, explainerPush, removedPush, favoritePush, seatFreed } from './benachrichtigungen';
 import { foundStmt } from '../spielpartner/runde';
 
 export interface TableRow {
@@ -73,7 +73,7 @@ async function checkPlace(env: Env, con: ConRow, kind: 'room' | 'spot', value: u
 async function manageOf(req: Request, env: Env, con: ConRow, t: TableRow) {
   const o = await orgaOf(req, env, con), p = await personOf(req, env, con, false);
   if (!o.orga && p?.id !== t.host_id) fail(403, 'Nur wer den Tisch eröffnet hat (oder die Orga) darf ihn ändern.');
-  return { orga: o.orga, actor: o.orga && p?.id !== t.host_id ? 'Orga' : p!.name };
+  return { orga: o.orga, actor: o.orga && p?.id !== t.host_id ? 'Orga' : p!.name, by: p?.id || '' };
 }
 
 /* ---------- Eröffnen und Bearbeiten ---------- */
@@ -206,6 +206,7 @@ export async function editTable(req: Request, env: Env, con: ConRow, id: string)
   const promoted = await logPromoted(env, con, { ...t, game: x.game }, wait);
   // Gesucht war jemand zum Erklären, jetzt erklärt die eröffnende Person selbst: auch das ist „gefunden“
   if (t.explain_need && !t.explainer_id && x.explains) await explainerPush(env, con, { ...t, game: x.game, start_ms: x.startMs, room: x.room, spot: x.spot }, t.host_id);
+  await changePush(env, con, t, { ...t, game: x.game, start_ms: x.startMs, room: x.room, spot: x.spot }, m.by);
   if (max > t.max_players) await seatFreed(env, con, t.id); // mehr Plätze, als die Warteliste füllt
   return json({ ok: true, promoted });
 }
@@ -219,6 +220,7 @@ export async function setStatus(req: Request, env: Env, con: ConRow, id: string)
     logStmt(env, { con: con.id, table: t.id, action: s === 'open' ? 'wieder-geoeffnet' : s === 'closed' ? 'geschlossen' : 'geloescht', actor: m.actor, game: t.game }),
     bump(env, con.id),
   ]);
+  if (s === 'deleted' && t.status !== 'deleted') await changePush(env, con, t, null, m.by);
   return json({ ok: true });
 }
 
@@ -386,7 +388,7 @@ export async function addPlayer(req: Request, env: Env, con: ConRow, id: string)
 export async function removeSeat(req: Request, env: Env, con: ConRow, id: string) {
   const t = await loadTable(env, con, id), m = await manageOf(req, env, con, t);
   const seatId = String((await readBody(req)).seatId ?? '');
-  const s = await env.DB.prepare('SELECT s.id, s.kind, p.name FROM seats s JOIN people p ON p.id = s.person_id WHERE s.id = ? AND s.table_id = ?').bind(seatId, t.id).first<{ id: string; kind: string; name: string }>();
+  const s = await env.DB.prepare('SELECT s.id, s.kind, s.person_id, p.name FROM seats s JOIN people p ON p.id = s.person_id WHERE s.id = ? AND s.table_id = ?').bind(seatId, t.id).first<{ id: string; kind: string; person_id: string; name: string }>();
   if (!s) fail(404, 'Mitspieler nicht gefunden. Bitte die Seite aktualisieren.');
   const wait = await waitIds(env, t.id);
   await env.DB.batch([
@@ -395,6 +397,7 @@ export async function removeSeat(req: Request, env: Env, con: ConRow, id: string
   ]);
   const promoted = await logPromoted(env, con, t, wait.filter(w => w.id !== s!.id));
   if (s!.kind !== 'wait') await seatFreed(env, con, t.id);
+  await removedPush(env, con, t, s!.person_id, m.by);
   return json({ ok: true, promoted });
 }
 

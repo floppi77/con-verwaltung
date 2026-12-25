@@ -90,7 +90,7 @@ it('Tischliste: Feld „Tisch“ an/aus, Auswahl aus der Liste, belegt, Umbenenn
   expect(w.spot).toBe('2');
   // Kalender: Raum und Tisch als Ort
   const ics = await (await (exports as any).default.fetch('https://example.com/api/' + C + 'ics/' + r1.data.id)).text();
-  expect(ics).toMatch(/LOCATION:Saal\\, 2/);
+  expect(ics).toMatch(/LOCATION:Saal\\, Tisch 2/);
 });
 
 it('Raum je Tisch (0.54): Tisch nur im eigenen Raum, leer = jeder Raum, Raum umbenennen/löschen zieht mit, ohne Feld „Raum“ keine Prüfung', async () => {

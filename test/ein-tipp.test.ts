@@ -28,7 +28,7 @@ it('Link meldet an, mehrfach; Passwort freiwillig; danach legt ein neuer Link ei
   // ohne Passwort: Benutzername ändern geht, Zwei-Faktor erst nach dem Passwort, Einloggen mit Passwort nicht
   expect((await konto(s, '/benutzername', { username: 'anna-neu' })).data.username).toBe('anna-neu');
   expect((await konto(s, '/2fa/start', {})).status).toBe(409);
-  for (const password of ['', 'egal-egal-egal']) expect((await call(C + 'konto/login', { username: 'anna-neu', password })).status).toBe(403);
+  for (const [password, status] of [['', 400], ['egal-egal-egal', 403]] as const) { const r = await call(C + 'konto/login', { username: 'anna-neu', password }); expect(r.status).toBe(status); expect(r.data.account).toBeUndefined(); }
   // erstes Passwort ohne bisheriges, das zweite nur mit
   expect((await konto(s, '/passwort', { password: 'kurz' })).status).toBe(400);
   expect((await konto(s, '/passwort', { password: 'annas-passwort' })).status).toBe(200);

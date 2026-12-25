@@ -204,7 +204,8 @@ def build():
         '<b>Programm</b> (Begrüßung, Turniere, Quiz) unter <b>Pinnwand › Programm</b>: steht in „Infos“ und in <b>„Mein Plan“</b> – dort sieht jede Person '
         'ihre Partien, Warteliste, Mahlzeiten und das Programm als Zeitleiste und kann alles als <b>Kalender abonnieren</b> (aktualisiert sich selbst; für Google einmal am Computer einrichten).',
         '<b>Benachrichtigungen</b> prüft man unten unter <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b> (iPhone: nur als App auf dem Home-Bildschirm). '
-        'Dort wählt jede Person auch Push bei neuem Tisch oder freiem Platz mit einem <b>Favoriten</b> (Stern am Spielnamen) und eine <b>Erinnerung</b> vor eigenen Partien. '
+        'Wird eine Partie <b>verlegt oder gelöscht</b>, bekommen alle am Tisch Bescheid: als Hinweis oben auf der Pinnwand und aufs Handy. '
+        'Unter „Anmelden &amp; Benachrichtigungen“ wählt jede Person auch Push bei neuem Tisch oder freiem Platz mit einem <b>Favoriten</b> (Stern am Spielnamen) und eine <b>Erinnerung</b> vor eigenen Partien. '
         'Ohne Netz zeigt die Pinnwand Plan und Infos mit dem letzten Stand.',
         '<b>Regeln erklären:</b> Wer einen Tisch eröffnet, kann „Ich erkläre die Regeln“ oder „Regelerklärer benötigt“ ankreuzen. Beides steht sofort auf der Karte. Wer die Regeln kennt, trägt sich mit einem Tipp ein, auch ohne mitzuspielen, '
         'und alle am Tisch bekommen Bescheid. Einschalten: <b>Pinnwand › Spielräume &amp; Tische › Felder beim Tisch eröffnen</b>.',

@@ -4,7 +4,7 @@
    * Werkzeuge und Aktionen als Funktionen; was sich zur Laufzeit ändert (Tische, Infos, Con vorbei, Admin), nur lesend über Getter. */
   const CTX = Object.freeze({
     // Werkzeuge
-    $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, keepFocus,
+    $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, keepFocus, enterSends,
     nameKey, gameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, T, tf, pluralT,
     // Schnittstelle zum Server
     backend, call, auth,
@@ -13,7 +13,7 @@
     get dayKeys(){ return dayKeys; }, // Con-Tage kommen erst mit dem ersten Abruf (vorher Do–So)
     closedBoard, nameMode, modOn, free, endOf, whereOf, whereEl, noTr, anyOpen,
     // Aktionen des Kerns
-    render, refresh, forceRefresh: () => { lastJson = ''; return refresh(); }, focusTable, openNew, renderMsgHint, updateGameList,
+    render, refresh, forceRefresh: () => { lastJson = ''; return refresh(); }, focusTable, openNew, startSuggestion, openMsg: (...a) => modCall('spiele', 'openMsg', ...a), renderMsgHint, updateGameList,
   });
   /** Dateien der Module und welches Modul sie einschaltet („Spiele & Flohmarkt“ enthält die Nachrichten, daher mit der Pinnwand). */
   const MODULE_FILES = [['chat', 'chat'], ['statistik', 'statistik'], ['essen', 'essen'], ['spiele', 'pinnwand'], ['spielpartner', 'spielpartner']];
@@ -49,6 +49,9 @@
   /* ---------- Kleine Handys: Filterzeile beim Herunterscrollen einklappen; quer verschwindet die ganze Zeile mit Tagen und Filtern ---------- */
   // Das Ein-/Ausklappen verschiebt den Inhalt; der Browser gleicht das per Scroll-Anker aus. Diese Ausgleichs-
   // Bewegung darf nicht als „Hochscrollen“ zählen, sonst klappt die Zeile im Wechsel auf und zu.
+  // Ganz oben neu geladen heißt: wieder ganz oben anfangen. Chrome merkt sich sonst das oberste Element und läuft ihm beim Aufbau der Liste
+  // hinterher – die Seite landete dann weit unten, mit eingeklappter Filterzeile. Weiter unten stellt der Browser die Stelle wie gewohnt wieder her.
+  window.addEventListener('pagehide', () => { try { history.scrollRestoration = window.scrollY > 0 ? 'auto' : 'manual'; } catch (_) { /* egal */ } });
   let lastY = window.scrollY, quietUntil = 0;
   const setMin = on => { if (document.body.classList.contains('bar-min') === on) return; document.body.classList.toggle('bar-min', on); quietUntil = performance.now() + 300; };
   window.addEventListener('scroll', () => {

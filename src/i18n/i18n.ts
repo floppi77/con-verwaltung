@@ -73,7 +73,8 @@ export const dots = (orig: string, out: string) => out === orig ? out : out.repl
 export function tf(key: string, lang: Lang, ...args: (string | number)[]): string {
   const to = lang === 'en' ? ((EN as Record<string, string>)[key] ?? key) : key;
   let i = 0;
-  return to.replace(/\{(\d+|\*)\}/g, (_, n) => String(args[n === '*' ? i++ : Number(n) - 1] ?? ''));
+  // Endet der Wert selbst mit einem Punkt („Cleo Cl.“), entfällt der Punkt der Vorlage dahinter
+  return to.replace(/\{(\d+|\*)\}(\.(?!\.))?/g, (_, n, dot = '') => { const v = String(args[n === '*' ? i++ : Number(n) - 1] ?? ''); return /\.\uE001?$/.test(v) ? v : v + dot; });
 }
 const WD_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WD_DE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];

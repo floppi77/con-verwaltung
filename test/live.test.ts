@@ -26,6 +26,10 @@ it('Live-Verbindung meldet jede Änderung sofort', async () => {
   expect(got.at(-1).board.tables[0].game).toBe('Azul'); // … mit der fertigen Pinnwand
   expect(got.filter(m => 'rev' in m && !m.hello)).toHaveLength(1); // „identify“ nicht (ändert die Pinnwand nicht)
   ws.close();
+  // Wer sich danach verbindet, erfährt den aktuellen Stand gleich – sonst fehlte eine Änderung zwischen Abruf und Verbinden
+  const late = (await (exports as any).default.fetch('https://example.com/api/c/live-con/live', { headers: { upgrade: 'websocket' } })).webSocket as WebSocket, first: any[] = [];
+  late.accept(); late.addEventListener('message', e => { first.push(JSON.parse(String(e.data))); }); await bis(() => first.length);
+  expect(rev).toBeGreaterThan(0); expect(first[0]).toEqual({ hello: true, rev }); late.close();
   expect((await (exports as any).default.fetch('https://example.com/api/c/live-con/live')).status).toBe(426);
 });
 
@@ -79,6 +83,7 @@ it('Geschlossene Pinnwand: Live-Daten nur an Geräte mit Zugang; Zugang weg → 
   // neue Verbindungen bei geschlossener Pinnwand: ohne Anmeldung kommt nichts an, mit falscher ist gleich Schluss, mit gültiger alles
   const still = await open(), fake = await open('f'.repeat(43)), again = await open(anna);
   await bis(() => fake.closed.length); expect(fake.closed).toEqual([4003]);
+  await bis(() => again.got.length > 1); expect(again.got[1]).toEqual({ rev: (await call('c/live-con/board', undefined, { 'x-viewer': anna })).data.rev }); // nach der Anmeldung: aktueller Stand
   await new Promise(r => setTimeout(r, 1100));
   await call('c/live-con/tables', { day: day(1), clock: '18:00', game: 'Heat', room: 'Saal', maxPlayers: 4, hostPlays: true }, { 'x-person': anna });
   await bis(() => last(again.got)?.board?.tables.some((t: any) => t.game === 'Heat'));

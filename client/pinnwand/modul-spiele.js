@@ -2,7 +2,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('spiele', ctx => {
-  const { $, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, nameKey, gameKey, norm, withNick, fmtWhen, pluralT: plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, whereEl, noTr, focusTable, openNew, renderMsgHint, keepFocus, T, tf } = ctx;
+  const { $, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, nameKey, gameKey, norm, withNick, fmtWhen, pluralT: plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, whereEl, noTr, focusTable, openNew, renderMsgHint, keepFocus, enterSends, T, tf } = ctx;
   // Umgestellt (Weg 1): Text der App geht durch T()/tf(), Spielnamen, Namen und Nachrichten werden nie übersetzt. Was hier entsteht, trägt translate="no".
   const el = (tag, cls, txt) => noTr(ctx.el(tag, cls, txt)), btn = (label, cls, onClick, ic) => noTr(ctx.btn(label, cls, onClick, ic));
   /* ---------- Mitgebrachte Spiele ---------- */
@@ -24,7 +24,7 @@ PinnwandModul.registrieren('spiele', ctx => {
     if (t === 'market' && !modOn('flohmarkt')) t = modOn('spiele') ? 'brought' : 'inbox';
     gTab = t; gErr('');
     ['brought', 'wish', 'market', 'inbox'].forEach(k => { $('tab-' + k).setAttribute('aria-selected', String(k === t)); $('sec-' + k).hidden = k !== t; });
-    $('games-sub').textContent = T(t === 'brought' ? 'Wer bringt was mit – und was darf auch ohne die Person gespielt werden?' : t === 'wish' ? 'Welche Spiele wünscht ihr euch?' : t === 'market' ? 'Con-Flohmarkt: Spiele verkaufen und kaufen' : 'Deine Gespräche im Flohmarkt');
+    $('games-sub').textContent = T(t === 'brought' ? 'Wer bringt was mit – und was darf auch ohne die Person gespielt werden?' : t === 'wish' ? 'Welche Spiele wünscht ihr euch?' : t === 'market' ? 'Con-Flohmarkt: Spiele verkaufen und kaufen' : 'Deine Gespräche mit anderen');
     if (t === 'brought' || t === 'wish') loadGames(); else if (t === 'market') { renderMarketAdd(); loadMarket(); } else loadInbox();
   }
   ['brought', 'wish', 'market', 'inbox'].forEach(k => $('tab-' + k).addEventListener('click', () => setGTab(k)));
@@ -58,8 +58,12 @@ PinnwandModul.registrieren('spiele', ctx => {
     f.append(title, row, note, acts);
     return f;
   }
+  let mkAddOpen = false, wishAddOpen = false; // Formulare erst nach „+“ – zuerst kommt die Liste (wie bei „Mitgebracht“)
+  const formHead = (title, close) => { const h = el('div', 'row2'); h.append(el('b', null, title), btn(T('Schließen'), 'btn-ghost btn-sm', close)); return h; };
   function renderMarketAdd(){
-    const box = $('mk-add'); box.replaceChildren(el('b', null, T('Ich verkaufe')));
+    const box = $('mk-add'); box.replaceChildren(); box.classList.toggle('closed', !mkAddOpen);
+    if (!mkAddOpen) { if (!ctx.conOver) box.append(btn(T('Spiel anbieten'), 'btn-soft', () => { mkAddOpen = true; renderMarketAdd(); const f = box.querySelector('input,select'); if (f) f.focus(); }, 'plus')); return; }
+    box.append(formHead(T('Ich verkaufe'), () => { mkAddOpen = false; renderMarketAdd(); }));
     const getName = personPicker(box);
     const { title, price, cond, note } = itemFields();
     const add = btn(T('Anbieten'), 'btn-primary', async () => {
@@ -68,13 +72,12 @@ PinnwandModul.registrieren('spiele', ctx => {
         if (!title.value.trim()) { title.focus(); throw new Error(T('Bitte den Namen des Spiels eingeben.')); }
         const name = await getName();
         await backend.addItem(name, {title: title.value.trim(), price: price.value.trim(), condition: cond.value, note: note.value.trim()});
-        toast(tf('„{*}“ steht im Flohmarkt', title.value.trim())); renderMarketAdd(); await loadMarket();
+        toast(tf('„{*}“ steht im Flohmarkt', title.value.trim())); mkAddOpen = false; renderMarketAdd(); await loadMarket();
       } catch (e) { claimErr($('games-error'), e, add); }
       finally { add.disabled = false; }
     }, 'plus');
     const row = el('div', 'gm-tools'); row.append(price, cond);
-    const row2 = el('div', 'row2'); row2.append(title, add);
-    box.append(row2, row, note);
+    box.append(title, row, note, add); // Absenden zuletzt, nach den freiwilligen Angaben
   }
   function renderMarket(){
     const q = norm($('mk-q').value.trim()), list = $('mk-list'); list.replaceChildren();
@@ -128,7 +131,7 @@ PinnwandModul.registrieren('spiele', ctx => {
           } catch (e) { claimErr($('games-error'), e, send); }
           finally { send.disabled = false; }
         }, 'chat');
-        c.append(ta, send); it.append(c); setTimeout(() => ta.focus(), 0);
+        c.append(ta, send); enterSends(ta, send); it.append(c); setTimeout(() => ta.focus(), 0);
       }
       list.append(it);
     });
@@ -156,7 +159,7 @@ PinnwandModul.registrieren('spiele', ctx => {
       send.disabled = true; gErr('');
       try { await submit(ta.value.trim()); ta.value = ''; await loadInbox(); } catch (e) { gErr(T(e.message)); } finally { send.disabled = false; }
     }, 'chat');
-    c = el('div', 'mk-compose'); c.append(ta, send); composes.set(key, c);
+    c = el('div', 'mk-compose'); c.append(ta, send); enterSends(ta, send); composes.set(key, c);
     return c;
   }
   function renderInbox(){ keepFocus($('inbox-list'), drawInbox); }
@@ -264,8 +267,7 @@ PinnwandModul.registrieren('spiele', ctx => {
       } catch (e) { claimErr($('games-error'), e, add); }
       finally { add.disabled = false; }
     }, 'plus');
-    const row = el('div', 'row2'); row.append(title, add);
-    box.append(row, note, lab);
+    box.append(title, note, lab, add); // Absenden zuletzt, nach den freiwilligen Angaben
   }
   // Geplante (noch nicht vorbeie) Tische mit diesem Spiel
   const tablesFor = title => ctx.tables.filter(t => gameKey(t.spiel) === gameKey(title) && endOf(t) > Date.now()).sort((a, b) => a.startMs - b.startMs);
@@ -374,7 +376,7 @@ PinnwandModul.registrieren('spiele', ctx => {
             } catch (e) { claimErr($('games-error'), e, send); }
             finally { send.disabled = false; }
           }, 'chat');
-          c.append(ta, send); ow.append(c); setTimeout(() => ta.focus(), 0);
+          c.append(ta, send); enterSends(ta, send); ow.append(c); setTimeout(() => ta.focus(), 0);
         }
       });
       if (open) it.append(ow); // zugeklappt reicht die Kopfzeile
@@ -387,8 +389,11 @@ PinnwandModul.registrieren('spiele', ctx => {
     const add = $('wish-add'), list = $('wish-list'); add.replaceChildren(); list.replaceChildren();
     const mine = backend.myPeople(), heat = backend.gameHeat(), wishes = backend.gameWishes();
     // Wünschen: gleiche Hürde wie „Will ich spielen“ (angemeldet und bezahlt bzw. auf der Pinnwand)
-    add.append(el('b', null, T('Ich wünsche mir')));
-    if (!myInt || !myInt.allowed) add.append(el('p', 'help', myInt ? T(myInt.why.replace('Interesse zeigen', 'Spiele wünschen').replace('Zum Interesse-Zeigen', 'Zum Wünschen')) : T('Lädt …')));
+    const may = !!(myInt && myInt.allowed), openWish = v => { wishAddOpen = v; renderWishes(); const f = v && add.querySelector('input,select'); if (f) f.focus(); };
+    add.classList.toggle('closed', may && !wishAddOpen);
+    if (!may) add.append(el('b', null, T('Ich wünsche mir'))); else if (wishAddOpen) add.append(formHead(T('Ich wünsche mir'), () => openWish(false)));
+    if (may && !wishAddOpen) add.append(btn(T('Spiel wünschen'), 'btn-soft', () => openWish(true), 'plus'));
+    else if (!may) add.append(el('p', 'help', myInt ? T(myInt.why.replace('Interesse zeigen', 'Spiele wünschen').replace('Zum Interesse-Zeigen', 'Zum Wünschen')) : T('Lädt …')));
     else {
       const title = el('input'); title.type = 'text'; title.maxLength = 100; title.placeholder = T('Welches Spiel?'); title.autocomplete = 'off'; title.setAttribute('aria-label', T('Gewünschtes Spiel')); title.setAttribute('list', 'wish-game-list');
       // Vorschläge: schon gewünschte und mitgebrachte Spiele zuerst, dann bekannte Spielnamen – gegen Doppeleinträge mit anderer Schreibweise
@@ -412,11 +417,11 @@ PinnwandModul.registrieren('spiele', ctx => {
         try {
           if (!title.value.trim()) { title.focus(); throw new Error(T('Bitte den Namen des Spiels eingeben.')); }
           await backend.addWish(myInt.personId, title.value.trim()); toast(tf('„{*}“ gewünscht', title.value.trim()));
-          myInt.keys.add(gameKey(title.value.trim())); await loadGames();
+          myInt.keys.add(gameKey(title.value.trim())); wishAddOpen = false; await loadGames();
         } catch (e) { gErr(T(e.message)); } finally { go.disabled = false; }
       }, 'plus');
       title.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
-      const row = el('div', 'row2'); row.append(title, go); add.append(el('p', 'help', tf('als {*}', myInt.name)), row, hint, dl);
+      add.append(el('p', 'help', tf('als {*}', myInt.name)), title, hint, dl, go);
     }
     if (!wishes.length) { list.append(el('p', 'help', T('Noch hat sich niemand ein Spiel gewünscht.'))); return; }
     wishes.slice().sort((a, b) => (heat[b.key] || 0) - (heat[a.key] || 0) || a.title.localeCompare(b.title, 'de')).forEach(w => {
@@ -460,25 +465,29 @@ PinnwandModul.registrieren('spiele', ctx => {
   $('mobile-games').addEventListener('click', () => openGames(backend.marketUnread() ? 'inbox' : undefined));
 
   /* ---------- Nachricht an den Ersteller eines Tisches ---------- */
-  function openHostMsg(t){
+  const openHostMsg = t => openMsg(t.hostId, t.ersteller, 'Tisch: ' + t.spiel + ' (' + SHORT[t.tag] + ' ' + t.uhrzeit + ')', // i18n-ok: Thema der Nachricht, wird so gespeichert
+    tf('Zum Tisch „{*}“ · {*}, {*} Uhr. Die Antwort kommt hier unter „Nachrichten“.', t.spiel, DAYS[t.tag], t.uhrzeit), T('z. B. Kann ich auch ohne Regelkenntnis mitspielen?'));
+  /** Nachricht schreiben: öffnet „Nachrichten“ mit dem leeren Feld (true = offen). */
+  function openMsg(toId, toName, topic, help, example){
     openGames('inbox');
     const box = $('inbox-list'), c = el('div', 'gm-add');
-    c.append(el('b', null, tf('Nachricht an {*}', t.ersteller)), el('p', 'help', tf('Zum Tisch „{*}“ · {*}, {*} Uhr. Die Antwort kommt hier unter „Nachrichten“.', t.spiel, DAYS[t.tag], t.uhrzeit)));
+    c.append(el('b', null, tf('Nachricht an {*}', toName)), el('p', 'help', help));
     const getName = personPicker(c);
-    const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = T('z. B. Kann ich auch ohne Regelkenntnis mitspielen?'); ta.setAttribute('aria-label', tf('Nachricht an {*}', t.ersteller));
+    const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = example; ta.setAttribute('aria-label', tf('Nachricht an {*}', toName));
     const send = btn(T('Senden'), 'btn-primary', async () => {
       gErr(''); send.disabled = true;
       try {
         if (!ta.value.trim()) { ta.focus(); throw new Error(T('Bitte eine Nachricht eingeben.')); }
         const name = await getName(), mePerson = backend.myPeople().find(p => nameKey(p.name) === nameKey(name));
-        await backend.sendDm(mePerson.id, t.hostId, ta.value.trim(), 'Tisch: ' + t.spiel + ' (' + SHORT[t.tag] + ' ' + t.uhrzeit + ')'); // i18n-ok: Thema der Nachricht, wird so gespeichert
-        toast(tf('Nachricht an {*} gesendet', t.ersteller)); hostBox = null; await loadInbox();
+        await backend.sendDm(mePerson.id, toId, ta.value.trim(), topic);
+        toast(tf('Nachricht an {*} gesendet', toName)); hostBox = null; await loadInbox();
       } catch (e) { claimErr($('games-error'), e, send); }
       finally { send.disabled = false; }
     }, 'chat');
-    const wrap = el('div', 'mk-compose'); wrap.append(ta, send); c.append(wrap);
+    const wrap = el('div', 'mk-compose'); wrap.append(ta, send); c.append(wrap); enterSends(ta, send);
     hostBox = c;
     setTimeout(() => { box.prepend(c); ta.focus(); }, 400);
+    return true;
   }
 
 
@@ -491,5 +500,5 @@ PinnwandModul.registrieren('spiele', ctx => {
   /** Live: neue Nachricht. */
   function onInbox(){ syncMarketDot(); if ($('gamesmodal').open && gTab === 'inbox') loadInbox(); }
 
-  return { openGames, openHostMsg, syncDot: syncMarketDot, onBoard, onInbox };
+  return { openGames, openHostMsg, openMsg, syncDot: syncMarketDot, onBoard, onInbox };
 });

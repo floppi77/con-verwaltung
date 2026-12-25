@@ -54,7 +54,9 @@ async function adminExpired(t) {
   return (await import('/sitzung.js')).sessionExpired('admin');
 }
 window.addEventListener('cv-theme-change', e => toast(e.detail, 1800));
+let toastAt = 0;
 function toast(msg, ms = 3500) {
+  toastAt = Date.now();
   const t = el('div', { class: 'toast', role: 'status', text: msg });
   document.body.append(t); setTimeout(() => t.remove(), ms);
 }
@@ -1048,6 +1050,7 @@ $('admin-btn').addEventListener('click', () => {
 });
 $('login-form').addEventListener('submit', async ev => {
   ev.preventDefault();
+  if (!$('login-pw').value) { $('login-err').textContent = 'Bitte das Passwort eingeben.'; return $('login-pw').focus(); }
   const b = ev.submitter || $('login-form').querySelector('[type=submit]'); b.disabled = true;
   try {
     const r = await api('admin/login', { username: $('login-user').value.trim() || undefined, password: $('login-pw').value, code: $('login-code').value.trim() || undefined });
@@ -1238,7 +1241,8 @@ async function load() {
   }
   route();
 }
-window.addEventListener('hashchange', route);
+// Meldung der vorigen Seite nicht über der neuen stehen lassen; eine gerade erst gezeigte („Gespeichert“ mit Weiterleitung) bleibt
+window.addEventListener('hashchange', () => { if (Date.now() - toastAt > 700) document.querySelectorAll('.toast').forEach(t => t.remove()); route(); });
 window.addEventListener('cv-leiste-ende', e => { e.preventDefault(); logout(); }); // „Abmelden“ in der Leiste oben
 // Klick daneben schließt offene „⋯“-Menüs der Con-Karten
 document.addEventListener('click', e => { for (const m of document.querySelectorAll('.con-menu:not([hidden])')) if (!m.parentNode.contains(e.target)) { m.hidden = true; m.parentNode.querySelector('[aria-haspopup]')?.setAttribute('aria-expanded', 'false'); } });

@@ -90,10 +90,10 @@ async function rootApi(path, body, again) {
   if (!res.ok) throw new Error(data.error ? T(data.error) : tf('Unbekannter Fehler ({*}).', res.status));
   return data;
 }
-let toastTimer = 0;
+let toastTimer = 0, toastAt = 0;
 window.addEventListener('cv-theme-change', e => toast(e.detail, 1800));
 function toast(msg, ms = 3500) {
-  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  toastAt = Date.now(); const t = $('toast'); t.textContent = msg; t.hidden = false;
   // Über einem offenen Fenster (dialog) sichtbar bleiben: Hinweis solange dort hineinsetzen
   const top = [...document.querySelectorAll('dialog[open]')].pop();
   if (top && t.parentNode !== top) { top.append(t); top.addEventListener('close', () => document.body.append(t), { once: true }); }
@@ -589,12 +589,24 @@ function foldCard(key, title, note, o, ...kids) {
     el('summary', null, el('span', { class: 'fold-t' }, title, note ? el('small', { text: note }) : null), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })),
     el('div', { class: 'vw-sec fold-b' }, ...kids));
 }
-function render() {
-  if (!data) return;
-  const cur = current();
+let shownId = null, typed = false; // gezeigter Bereich; darin schon etwas eingetippt?
+$('main').addEventListener('input', () => { typed = true; });
+function renderFrame(cur) {
   $('vw').classList.toggle('list', !cur);
   $('vw-up').hidden = !cur; $('vw-where').textContent = cur && narrow() ? cur.title : T('Verwaltung'); menu(false);
   renderNav();
+}
+/** Neu zeichnen, ohne dass jemand etwas getan hat (Handy gedreht, Daten für einen anderen Bereich da): Angefangene Eingaben bleiben stehen. */
+function renderQuiet(always) {
+  if (!data) return;
+  const cur = current();
+  if (cur && cur.id === shownId && (always || typed)) renderFrame(cur); else render();
+}
+function render() {
+  if (!data) return;
+  const cur = current();
+  renderFrame(cur);
+  shownId = cur ? cur.id : null; typed = false;
   if (!cur) return;
   const keep = document.activeElement && document.activeElement.id;
   const main = $('main');
@@ -630,8 +642,8 @@ function route() {
   const nav = $('nav'), a = !narrow() && nav.querySelector('[aria-current=page]');
   if (a && (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight)) nav.scrollTop = a.offsetTop - 12;
 }
-window.addEventListener('hashchange', () => { if (movedTo(location.hash.slice(1))) { location.assign(movedTo(location.hash.slice(1))); return; } const c = SECTIONS.find(s => s.id === location.hash.slice(1)); if (c) openGroup = c.group || 'reg'; if (c && c.id === 'einladungen' && inv) loadInv(true); if (c && c.refresh) c.refresh(); route(); const m = $('main'); if (current() && narrow()) m.focus({ preventScroll: true }); });
-matchMedia('(max-width:760px)').addEventListener('change', render);
+window.addEventListener('hashchange', () => { if (Date.now() - toastAt > 700) $('toast').hidden = true; if (movedTo(location.hash.slice(1))) { location.assign(movedTo(location.hash.slice(1))); return; } const c = SECTIONS.find(s => s.id === location.hash.slice(1)); if (c) openGroup = c.group || 'reg'; if (c && c.id === 'einladungen' && inv) loadInv(true); if (c && c.refresh) c.refresh(); route(); const m = $('main'); if (current() && narrow()) m.focus({ preventScroll: true }); });
+matchMedia('(max-width:760px)').addEventListener('change', () => renderQuiet(true));
 
 /** Adresse der Anmeldeseite zum Weitergeben (Orga sieht sie auch, solange die Anmeldung aus ist). */
 function regLink() {
@@ -1129,10 +1141,11 @@ function loadList(force) {
   if (listLoading) return force ? (listNext ||= listLoading.catch(() => {}).then(() => { listNext = null; return loadList(true); })) : listLoading;
   if (list && !force) return Promise.resolve(list);
   listErr = ''; previewCache = { sig: '', warnings: null }; // Platzhinweise neu berechnen
+  const from = current()?.id;
   // Pinnwand-Personen für „verknüpfen“ gleich mitladen (Fehler dort sind nicht schlimm)
   listLoading = Promise.all([api('orga/anmeldung/liste'), api('orga/people').catch(() => ({ people: [] }))])
     .then(([d, pp]) => { list = d; boardPeople = pp.people || []; return d; })
-    .catch(e => { listErr = e.message; throw e; }).finally(() => { listLoading = null; render(); });
+    .catch(e => { listErr = e.message; throw e; }).finally(() => { listLoading = null; if (current()?.id === from) render(); else renderQuiet(); });
   return listLoading;
 }
 const ST = { pending: [T('Zu entscheiden'), 'draft'], confirmed: [T('Platz zugesagt'), 'active'], waitlist: [T('Warteliste'), 'draft'], ghost: [T('Geghostet'), 'ghost'], cancelled: [T('Storniert'), 'cancelled'] };
@@ -1891,8 +1904,9 @@ const invCheck = () => { const p = problems('einladung', [invDraft.subject, invD
 function loadInv(force) {
   if (invLoading) return invLoading;
   if ((inv || invErr) && !force) return Promise.resolve(inv);
+  const from = current()?.id;
   invLoading = api('orga/einladungen').then(d => { inv = d; invErr = null; if (!invFrom || !invSources().some(x => x.slug === invFrom)) invFrom = (invSources()[0] || {}).slug || ''; if (!invScope) invScope = d.last ? 'last' : 'all'; })
-    .catch(e => { invErr = e; }).finally(() => { invLoading = null; render(); });
+    .catch(e => { invErr = e; }).finally(() => { invLoading = null; if (current()?.id === from) render(); else renderQuiet(); });
   return invLoading;
 }
 const INV_ST = { queued: T('wartet'), sending: T('wird verschickt'), sent: T('verschickt'), failed: T('fehlgeschlagen'), skipped: T('übersprungen'), link: T('Link erzeugt') };

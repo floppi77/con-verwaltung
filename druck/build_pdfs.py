@@ -437,7 +437,7 @@ def build_orga(logo, con, url, slug, orga_url):
 
     y = heading(y, 'Am Tisch (im Orga-Modus)')
     y = bullets(y, [
-        'Jeden Tisch <b>bearbeiten</b> (Zeit, Dauer, Raum, Plätze, Hinweise), Anmeldung <b>schließen/öffnen</b>, Tisch <b>löschen</b>.',
+        'Jeden Tisch <b>bearbeiten</b> (Zeit, Dauer, Raum, Plätze, Hinweise), Anmeldung <b>schließen/öffnen</b>, Tisch <b>löschen</b>. Bei neuer Zeit, neuem Ort oder Absage bekommen alle am Tisch Bescheid.',
         'Mitspieler <b>eintragen</b> (auch vor Con-Beginn) und <b>entfernen</b> – die Warteliste rückt automatisch nach; '
         'wer Benachrichtigungen an hat, bekommt eine Nachricht. Beim Tippen grenzt sich die Liste der Personen ein; '
         'ist die Pinnwand nur für Angemeldete, geht nur jemand aus der Liste.',

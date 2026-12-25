@@ -167,6 +167,7 @@ window.createConBackend = function (slug, opts) {
       const r = await get('board' + (!force && lastRev != null ? '?rev=' + lastRev : ''));
       applyTurbo(r);
       if (!r.unchanged && (lastRev == null || r.rev >= lastRev)) { last = r; lastRev = r.rev; }
+      connectLive();
       return last;
     })();
     if (!force) inflight = p;
@@ -207,13 +208,14 @@ window.createConBackend = function (slug, opts) {
   async function checkInbox() { try { await api.inbox(); await api.dmInbox(); await api.chatUnread(); onInbox(); } catch { /* egal */ } }
   function connectLive() {
     if (!onLive || (ws && ws.readyState <= 1) || document.visibilityState === 'hidden') return;
-    if (last && last.con && last.con.status !== 'active') return; // archiviert: nichts ändert sich mehr; Entwurf: die Orga fragt öfter nach (pollMs)
-    try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live?rev=' + (lastRev ?? 0)); } catch { return; }
+    if (!last || !last.con) return; // erst die Pinnwand laden (loadBoard verbindet danach): Bei einem Entwurf oder ohne Zugang gibt es keine Live-Verbindung
+    if (last.con.status !== 'active') return; // archiviert: nichts ändert sich mehr; Entwurf: die Orga fragt öfter nach (pollMs)
+    try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + API + 'live'); } catch { return; }
     ws.onopen = () => { wsOk = true; backoff = 1000; registerPersons(); clearInterval(pingTimer); pingTimer = setInterval(() => { try { ws && ws.readyState === 1 && ws.send('ping'); } catch { /* egal */ } }, 240e3); };
     ws.onmessage = e => {
       if (e.data === 'pong') return;
       let m; try { m = JSON.parse(e.data); } catch { return; }
-      if (m.hello) { if (wsHellos++ > 0) { onLive(); if (onInbox) checkInbox(); } return; } // nach Wiederverbinden nachsehen, was verpasst wurde
+      if (m.hello) { const again = wsHellos++ > 0; if (again || m.rev > lastRev) onLive(); if (again && onInbox) checkInbox(); return; } // nachsehen, was seit dem Abruf oder ohne Verbindung verpasst wurde
       if (m.inbox) { if (onInbox) checkInbox(); return; }
       if (m.board && typeof m.rev === 'number' && (lastRev == null || m.rev >= lastRev)) { applyTurbo(m.board); last = m.board; lastRev = m.rev; pushed = true; onLive(); return; }
       if (typeof m.rev === 'number' && m.rev !== lastRev) onLive();

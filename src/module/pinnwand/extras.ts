@@ -12,6 +12,7 @@ import { logPromoted, waitIds, type TableRow } from './tables';
 import { cookInput, cookSettings, publicCooking } from '../selbstversorger/cooking';
 import { defaultLang, tf } from '../../i18n/i18n';
 import { mealTimeMode, programmeOf } from './programm';
+import { placeText } from './benachrichtigungen';
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 
@@ -79,7 +80,7 @@ export async function ics(_req: Request, env: Env, con: ConRow, url: URL, tableI
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Con-Verwaltung//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
     'UID:' + t.id + '@con-verwaltung', 'DTSTAMP:' + icsDate(now), 'SEQUENCE:' + (Math.floor(now / 1000) % 2147483647),
     'DTSTART:' + icsDate(t.start_ms), 'DTEND:' + icsDate(t.start_ms + t.duration_min * 60e3),
-    'SUMMARY:' + icsText('🎲 ' + t.game + ' (' + con.name + ')'), 'LOCATION:' + icsText([t.room, t.spot].filter(Boolean).join(', ')),
+    'SUMMARY:' + icsText('🎲 ' + t.game + ' (' + con.name + ')'), 'LOCATION:' + icsText(placeText(t, await defaultLang(env)).replace(' · ', ', ')),
     'DESCRIPTION:' + icsText('Spieltisch: ' + con.name + '\nZur Partie: ' + link), 'URL:' + link,
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(t.game + ' beginnt in 15 Minuten'), 'TRIGGER:-PT15M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
   return new Response(lines.map(icsFold).join('\r\n') + '\r\n', { headers: {

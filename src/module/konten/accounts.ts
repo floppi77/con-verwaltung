@@ -490,6 +490,7 @@ async function useCode(env: Env, a: AccountRow, code: unknown) {
 /** Pinnwand: mit Benutzername + Passwort (+ Code) anmelden. */
 export async function accountLogin(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req); let user = String(b.username ?? '').trim().toLowerCase();
+  if (!String(b.password ?? '')) fail(400, 'Bitte das Passwort eingeben.'); // leer abgeschickt: kein Fehlversuch
   // Statt des Benutzernamens geht auch die E-Mail-Adresse, wenn nur ein Konto mit Passwort dazu gehört
   if (user.includes('@')) { const { results } = await env.DB.prepare("SELECT username FROM accounts WHERE email = ? AND pw_hash != '' LIMIT 2").bind(user).all<{ username: string }>(); if (results.length === 1) user = results[0].username.toLowerCase(); }
   const ipKey = 'acct:' + user + ':' + clientIp(req), dayKey = 'acctday:' + user;

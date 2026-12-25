@@ -243,7 +243,8 @@ export async function handleConApi(req: Request, env: Env, url: URL, slug: strin
   // keine Zugangsschlüssel: Das Gerät meldet sich mit der ersten Nachricht an, vorher bekommt es bei geschlossener Pinnwand nichts.
   if (rest === 'live' && req.method === 'GET') { // Entwurf/Archiv sind oben schon geprüft (live gehört zu VIEW)
     const fwd = new Request(req, { headers: new Headers(req.headers) });
-    fwd.headers.set('x-cv-con', con.id); fwd.headers.set('x-cv-closed', (await boardClosed(env, con)) ? '1' : '0');
+    const closed = await boardClosed(env, con);
+    fwd.headers.set('x-cv-con', con.id); fwd.headers.set('x-cv-closed', closed ? '1' : '0'); fwd.headers.set('x-cv-rev', closed ? '0' : String(con.rev)); // geschlossen: Stand erst nach der Anmeldung (hub.ts)
     return env.HUB.get(env.HUB.idFromName(con.id)).fetch(fwd);
   }
   const res = await withModules(req, env, { kind: 'con', path: rest, con }, () => route(req, env, url, con, rest));
@@ -266,7 +267,7 @@ async function gateInfo(req: Request, env: Env, con: ConRow) {
   };
 }
 /** Nachrichten ändern die Pinnwand nicht: nur die Empfänger bekommen ein Signal. */
-const MESSAGE = /^(dm|market\/[0-9a-f-]{36}\/message|tables\/[0-9a-f-]{36}\/chat)$/;
+const MESSAGE = /^(dm|market\/[0-9a-f-]{36}\/message|tables\/[0-9a-f-]{36}\/chat|runde\/einladen)$/;
 async function notifyPersons(env: Env, conId: string, ids: string[]) {
   try { await (env.HUB.get(env.HUB.idFromName(conId)) as unknown as { notifyPersons(c: string, ids: string[]): Promise<number> }).notifyPersons(conId, ids); }
   catch (e) { console.error('notifyPersons', e); }

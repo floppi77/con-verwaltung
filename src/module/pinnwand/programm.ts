@@ -10,6 +10,8 @@ import { icsDate, icsFold, icsText } from './extras';
 import { presentDays } from '../essen/meals';
 import { loadRegSettings, mealRule } from '../anmeldung/registration';
 import { REVOKED } from '../konten/accounts';
+import { defaultLang } from '../../i18n/i18n';
+import { placeText } from './benachrichtigungen';
 
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -64,7 +66,7 @@ export async function deleteProgramme(req: Request, env: Env, con: ConRow) {
 }
 
 /* ---------- Mein Plan ---------- */
-export type PlanItem = { uid: string; kind: 'host' | 'player' | 'explain' | 'wait' | 'meal' | 'programm'; title: string; startMs: number; endMs: number; room: string; note: string; tableId?: string; multiDay?: boolean; point?: boolean };
+export type PlanItem = { uid: string; kind: 'host' | 'player' | 'explain' | 'wait' | 'meal' | 'programm'; title: string; startMs: number; endMs: number; room: string; spot?: string; note: string; tableId?: string; multiDay?: boolean; point?: boolean };
 const MEAL_LABEL: Record<string, string> = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
 // „12:30“, „12:00–13:30“ und im 12-Stunden-Format „6:00 PM“, „12:00 PM–1:30 PM“
 const MEAL_RANGE = /(\d{1,2})[:.](\d{2})(?:\s*([ap])\.?\s?m\b\.?)?(?:\s*(?:–|-|bis|to)\s*(\d{1,2})[:.](\d{2})(?:\s*([ap])\.?\s?m\b\.?)?)?/i;
@@ -104,7 +106,7 @@ export async function planOf(env: Env, con: ConRow, personId: string): Promise<P
   for (const t of [...(own.results as T[]).map(t => ({ ...t, kind: 'host' })), ...(expl.results as T[]).map(t => ({ ...t, kind: 'explain' })), ...(seats.results as T[])]) {
     if (seen.has(t.id)) continue; seen.add(t.id);
     items.push({ uid: 't-' + t.id, kind: t.kind === 'wait' ? 'wait' : t.kind === 'player' ? 'player' : t.kind === 'explain' ? 'explain' : 'host', title: t.game, startMs: t.start_ms, endMs: t.start_ms + t.duration_min * 60e3,
-      room: [t.room, t.spot].filter(Boolean).join(', '), note: '', tableId: t.id, ...(t.multi_day ? { multiDay: true } : {}) });
+      room: t.room, ...(t.spot ? { spot: t.spot } : {}), note: '', tableId: t.id, ...(t.multi_day ? { multiDay: true } : {}) });
   }
   if (mods.essen) {
     const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealPlan?: Record<string, string[]>; mealTimeMode?: string }, timeMode = mealTimeMode(st);
@@ -203,11 +205,12 @@ export async function calendarFeed(env: Env, origin: string, slug: string, key: 
   const icon: Record<PlanItem['kind'], string> = { host: '🎲 ', player: '🎲 ', explain: '📖 Regeln erklären: ', wait: '⏳ Warteliste: ', meal: '🍽️ ', programm: '📅 ' };
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Con-Verwaltung//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'X-WR-CALNAME:' + icsText(con.name), 'X-PUBLISHED-TTL:PT1H', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H'];
+  const L = await defaultLang(env);
   for (const i of items) {
     const link = i.tableId ? base + '?t=' + encodeURIComponent(i.tableId) : base;
     lines.push('BEGIN:VEVENT', 'UID:' + i.uid + (i.kind === 'meal' ? '-' + k.person_id : '') + '@con-verwaltung', 'DTSTAMP:' + icsDate(now),
       'DTSTART:' + icsDate(i.startMs), 'DTEND:' + icsDate(i.point ? i.startMs : i.endMs), 'SUMMARY:' + icsText(icon[i.kind] + i.title),
-      ...(i.room ? ['LOCATION:' + icsText(i.room)] : []),
+      ...(i.room || i.spot ? ['LOCATION:' + icsText(placeText({ room: i.room, spot: i.spot }, L).replace(' · ', ', '))] : []),
       'DESCRIPTION:' + icsText([i.note, con.name, link].filter(Boolean).join('\n')), 'URL:' + link,
       'STATUS:' + (i.kind === 'wait' ? 'TENTATIVE' : 'CONFIRMED'), 'TRANSP:' + (i.kind === 'meal' || i.kind === 'programm' || i.multiDay ? 'TRANSPARENT' : 'OPAQUE'), 'END:VEVENT');
   }

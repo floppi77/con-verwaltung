@@ -117,6 +117,13 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 dialog .card{box-shadow:none;border:0}
 .foot{margin-top:40px;color:var(--faint);font-size:12.5px;text-align:center;line-height:1.6}
 .foot a{color:var(--muted)}
+/* Finger: Textlinks haben eine größere Tippfläche als man sieht. Die Schrift bleibt, wie sie ist; nur die Fußzeile bekommt mehr Zeilenabstand, damit sich die Flächen nicht überdecken. */
+@media (pointer:coarse){
+  .foot{line-height:2.7}.foot a{padding-block:8px}
+  .help a{padding-block:4px}#login-forgot,.reg-foot a{padding-block:13px}
+  .con h2 a{padding-block:9px}
+  details.more>summary{padding-block:10px}
+}
 .toast{position:fixed;z-index:60;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:var(--shadow-lg);max-width:calc(100vw - 32px)}
 
 @media (max-width:520px){.grid2{grid-template-columns:1fr}.top{padding-top:14px}.btn{padding:0 14px}}

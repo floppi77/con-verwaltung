@@ -59,6 +59,7 @@
 
     body{margin:0;background:var(--bg);min-height:100vh}
     button,input,select,textarea{font:inherit;color:inherit}
+    input{text-overflow:ellipsis} /* zu lange Beispieltexte enden mit „…“ statt mitten im Buchstaben */
     button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     :focus-visible{outline:2px solid var(--mark);outline-offset:2px}
     svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -195,7 +196,7 @@
     .meta .start .when{color:var(--brand-ink);font-weight:700}
     .meta .start .i{color:var(--brand-ink)}
     .note{font-size:14px;line-height:1.45;color:var(--text);background:var(--surface-2);border-radius:var(--r-sm);padding:9px 11px;white-space:pre-wrap;overflow-wrap:anywhere}
-    .until{display:grid;gap:6px;margin-top:10px}.until-row{display:grid;grid-template-columns:1fr 110px;gap:8px}
+    .until{display:grid;gap:6px;margin-top:10px}.until .lbl{font-size:13.5px;font-weight:650}.until-row{display:grid;grid-template-columns:1fr 110px;gap:8px}
     .note .clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;line-clamp:5;overflow:hidden}
     .note-wrap{display:grid;gap:4px;justify-items:start}
     .note-more{background:none;border:0;padding:4px 2px;font:inherit;font-size:13px;font-weight:600;color:var(--brand-ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:32px}
@@ -243,6 +244,7 @@
     @keyframes sh{to{background-position:-200% 0}}
     a.impressum-link[hidden]{display:none!important}
     .foot-links{display:flex;flex-wrap:wrap;gap:4px 0;margin-top:6px}.foot-links a{color:var(--muted);padding:4px 0}.foot-links a:not([hidden])~a::before{content:"·";display:inline-block;padding:0 8px;color:var(--faint)}
+    @media (pointer:coarse){.foot-links{gap:0;margin-top:0}.foot-links a{padding:13px 0}#infos-body :where(p,div) a:not(.btn){padding-block:4px}}
     .footer-note{margin:32px 0 0;padding:16px 0 calc(110px + env(safe-area-inset-bottom));border-top:1px solid var(--border);color:var(--faint);font-size:12.5px;line-height:1.55}
     .demo{background:var(--gold-soft);color:var(--gold);font-size:13px;font-weight:600;text-align:center;padding:8px 12px}
 
@@ -305,6 +307,7 @@
     .meter>div{height:100%;background:var(--mark);border-radius:99px}
     .err-link{border:0;background:transparent;padding:0;font:inherit;font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
     .err-link:focus-visible{outline:3px solid color-mix(in srgb,var(--mark) 55%,transparent);outline-offset:2px;border-radius:4px}
+    .footer-note .more{margin:8px 16px 0 0}
     .more{border:0;background:transparent;color:var(--brand-ink);font-weight:650;font-size:13.5px;padding:2px 0;text-align:left;justify-self:start}
     .badge.quiz{background:var(--gold-soft);color:var(--gold)}
     .badge.botc{background:var(--danger-soft);color:var(--danger)}
@@ -362,7 +365,7 @@
 
     .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;cursor:pointer}
     .switch b{font-size:14.5px;font-weight:650}
-    .switch small{display:block;color:var(--faint);font-size:12.5px;margin-top:1px}
+    .switch small{display:block;color:var(--faint);font-size:12.5px;font-weight:400;margin-top:1px}
     .switch input{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:999px;background:var(--seat-empty);position:relative;flex:none;cursor:pointer;transition:background .15s;margin:0}
     .switch input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.3);transition:transform .15s}
     .switch input:checked{background:var(--mark)}
@@ -482,7 +485,10 @@
     .sk-form{display:grid;gap:10px}
     .sk-row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
     .sk-row label{display:grid;gap:3px;font-size:13px;color:var(--muted)}
-    .sk-row input,.sk-row select{min-height:40px}
+    .sk-row input,.sk-row select,.sk-form>input[type=text]{min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);padding:8px 12px;font-size:16px}
+    .sk-row label{flex:1 1 92px}.sk-row input,.sk-row select,.sk-form>input[type=text]{width:100%}
+    :is(.sk-row input,.sk-row select,.sk-form>input[type=text]):focus{outline:2px solid var(--mark);outline-offset:0;border-color:transparent}
+    .sk-kinds input{accent-color:var(--mark);width:18px;height:18px;margin:0}
     .sk-kinds{display:flex;flex-wrap:wrap;gap:6px}
     .sk-kinds label{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid var(--border);border-radius:999px;font-size:14px;cursor:pointer}
     .sk-kinds label:has(input:checked){background:var(--brand-soft,rgba(46,160,90,.14));border-color:var(--mark)}
@@ -494,11 +500,16 @@
     label.sk-pick input{width:22px;height:22px;flex:none;accent-color:var(--mark)}
     label.sk-pick.off{cursor:default}
     label.sk-pick.off b{color:var(--muted)}
+    .sk-form .actions>:only-child{grid-column:1/-1}
     .sk-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
     .sk-sub{margin:0 0 14px;padding-left:14px;border-left:3px solid var(--border)}
     .sk-sub .sk-sub-h{display:block;color:var(--muted);font-size:13px;padding-top:8px}
     .sk-hint{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(232,180,30,.14);display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
     .sk-hint span{flex:1;min-width:12em}
+    /* Eigene Partie verlegt oder gelöscht: bleibt oben stehen, bis jemand „Verstanden“ tippt */
+    .tnews{display:flex;gap:10px;align-items:center;margin:4px 0 10px;padding:10px 12px;border:1px solid var(--warn);border-left-width:5px;border-radius:12px;background:var(--warn-soft);font-size:14.5px;font-weight:600}
+    .tnews span{flex:1;min-width:0;overflow-wrap:anywhere}.tnews .i{width:20px;height:20px;flex:none;color:var(--warn)}.tnews .btn{flex:none}
+    .tnews.gone{border-color:var(--danger);background:var(--danger-soft)}.tnews.gone .i{color:var(--danger)}
     .meta .lv{color:var(--muted)}
     /* Stern (Favorit) an der Tischkarte und Benachrichtigungs-Einstellungen */
     .game-row{display:flex;align-items:flex-start;gap:8px}.game-row .game{flex:1;min-width:0}
@@ -524,8 +535,8 @@
     .gm-sub-h{font-size:12px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
     .gm-table{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:8px 10px;text-align:left;color:inherit;font:inherit;cursor:pointer}
     .gm-table small{color:var(--muted)}
-    .gm-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--surface-2);border-radius:14px;padding:4px}
-    .gm-tabs button{border:0;background:transparent;border-radius:11px;min-height:42px;padding:0 4px;font-weight:700;font-size:clamp(12px,3.4vw,14px);white-space:nowrap;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+    .gm-tabs{display:flex;gap:4px;background:var(--surface-2);border-radius:14px;padding:4px}
+    .gm-tabs button{flex:1 1 auto;min-width:0;border:0;background:transparent;border-radius:11px;min-height:42px;padding:0 4px;font-weight:700;font-size:clamp(12px,3.4vw,14px);white-space:nowrap;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:6px}
     @media (max-width:480px){.gm-tabs button{position:relative}.gm-tabs .tab-n{position:absolute;top:-6px;right:-2px}} /* Zahl an der Ecke: sonst schiebt sie sich in den Nachbar-Reiter */
     .gm-tabs button[aria-selected=true]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
     .tab-n{background:var(--live);color:#fff;border-radius:99px;font-size:11.5px;padding:1px 7px;font-weight:800}
@@ -547,7 +558,7 @@
     .bubble.host{border:1px solid color-mix(in srgb,var(--gold) 50%,transparent)}
     .chat-n{background:var(--live);color:var(--surface);border-radius:99px;font-size:11px;padding:0 6px;font-weight:800;margin-left:2px}
     .gm-add{border:1px dashed var(--border-strong);border-radius:14px;padding:12px 14px;display:grid;gap:10px}
-    .gm-add.closed{border:0;padding:0;justify-items:start}.gm-add>.row2:first-child{align-items:center}
+    .gm-add.closed{border:0;padding:0;justify-items:start}.wish-hint:empty{display:none}.gm-add>.help{margin:0}#wish-add{margin-bottom:12px}.gm-add>.row2:first-child{align-items:center}
     .gm-add .row2{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
     .gm-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
     .gm-check input{width:20px;height:20px;margin-top:1px;accent-color:var(--mark);flex:none}
@@ -814,7 +825,7 @@
       .day small{font-size:12px;white-space:nowrap}
       .viele .day:not(.arch){display:grid;grid-template-columns:auto auto;align-content:center;align-items:baseline;justify-content:center;gap:3px 4px;padding:4px 7px}
       .viele .dt{grid-row:2;grid-column:1/-1;text-align:center;font-size:12px}.viele .arch{padding:4px 9px}
-      .hd-back{display:grid;place-items:center;width:30px;height:44px;margin:0 -9px 0 -9px;color:var(--muted)}.hd-back .i{width:18px;height:18px;transform:rotate(90deg)}html[data-leiste=admin] .hd-back{display:none}
+      .hd-back{display:grid;place-items:center;width:30px;height:44px;margin:0 -9px 0 -9px;color:var(--muted)}.hd-back{position:relative}.hd-back::before{content:"";position:absolute;inset:0 -5px 0 -9px}.hd-back .i{width:18px;height:18px;transform:rotate(90deg)}html[data-leiste=admin] .hd-back{display:none}
       .eyebrow{display:none}
       .hd-on .tagline{display:none}
       .hd-quick{display:flex;gap:6px;flex:none}.hd-quick:empty{display:none}.hd-quick .nu-more.news{flex:none;max-width:none}.hd-quick .nu-more.news .pv{display:none}.hd-quick .nu-more{position:relative}
@@ -822,12 +833,12 @@
       #lang-slot [data-lang-switch]{display:flex;gap:8px}#lang-slot :is(.lang-btn,.theme-btn){margin:0;min-height:44px;min-width:52px;position:static}
       /* Suche als runder Knopf vor den Filtern; angetippt oder mit Text nimmt sie die ganze Zeile. Die Filter laufen bis an den Bildschirmrand. */
       .filters{display:flex;flex-wrap:nowrap;gap:6px}
-      .search{flex:0 0 44px;transition:flex-basis .15s}
-      .search input{height:44px;min-height:44px;font-size:16px;border-radius:22px;padding:0 0 0 44px;cursor:pointer}.search .i{left:13px}
-      .search input::placeholder{color:transparent}
-      .search:is(:focus-within,.has-q){flex:1 1 100%}.search:is(:focus-within,.has-q)~.f-row{display:none}
-      .search:is(:focus-within,.has-q) input{border-radius:11px;padding:0 44px 0 38px;cursor:text}.search:is(:focus-within,.has-q) input::placeholder{color:var(--faint)}
-      .search .clear{height:42px;width:42px}
+      .filters .search{flex:0 0 44px;transition:flex-basis .15s}
+      .filters .search input{height:44px;min-height:44px;font-size:16px;border-radius:22px;padding:0 0 0 44px;cursor:pointer}.filters .search .i{left:13px}
+      .filters .search input::placeholder{color:transparent}
+      .filters .search:is(:focus-within,.has-q){flex:1 1 100%}.filters .search:is(:focus-within,.has-q)~.f-row{display:none}
+      .filters .search:is(:focus-within,.has-q) input{border-radius:11px;padding:0 44px 0 38px;cursor:text}.filters .search:is(:focus-within,.has-q) input::placeholder{color:var(--faint)}
+      .filters .search .clear{height:42px;width:42px}
       /* Kurz-Knöpfe: bis zwei mit Text, bei mehr nur Symbol und Zahl – es läuft nichts über den Rand hinaus */
       .nu-quick{gap:7px}.nu-more{min-height:44px;max-width:100%}.nu-more>.lbl{overflow:hidden;text-overflow:ellipsis}
       .nu-more.news{flex:1 1 128px;min-width:0}.nu-more.news>.lbl{flex:none}
@@ -967,7 +978,7 @@
       .bar{transition:transform .2s}body.bar-min .bar{transform:translateY(calc(-100% - var(--leiste-top,0px)))}
       .bar-inner{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;padding-top:4px;padding-bottom:4px;gap:10px}
       .days{padding:2px}.day{min-height:38px;font-size:14px}.day small{font-size:11.5px}
-      .search{flex-basis:42px}.search input{height:42px;min-height:42px}.filters .chip{min-height:42px;padding:0 11px}.filters .chip .i{display:none}.f-row{margin-right:0;padding-right:0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
+      .filters .search{flex-basis:42px}.filters .search input{height:42px;min-height:42px}.filters .chip{min-height:42px;padding:0 11px}.filters .chip .i{display:none}.f-row{margin-right:0;padding-right:0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
       .cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
       .mobile-dock,body.over .mobile-dock{display:flex;flex-direction:column;inset:var(--leiste-top,0px) 0 0 auto;width:calc(68px + env(safe-area-inset-right));gap:5px;padding:6px calc(5px + env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) 5px;border-top:0;border-left:1px solid var(--border);box-shadow:-6px 0 22px rgb(0 0 0/.06)}
       .mobile-dock .btn,.mobile-dock .fab{flex:1 1 0;min-height:0;width:100%;padding:0 2px;border-radius:11px}
@@ -1100,8 +1111,8 @@
     Neue Tische und Anmeldungen erscheinen automatisch. Partien bleiben bis eine Stunde nach ihrem geplanten Ende stehen und sind danach im Reiter „Archiv“.
     Ohne Login erkennt dich die Pinnwand an deinem Gerät. Klappt das nicht (neues Handy, privater Tab, im WhatsApp-Browser geöffnet),
     meldest du dich mit Name und PIN wieder an.
-    <br><button type="button" class="more" id="open-device" style="margin-top:8px">🔑 Anmelden &amp; Benachrichtigungen</button>
-    <button type="button" class="more" id="open-admin" style="margin-top:8px;margin-left:16px">🛡️ Admin-Anmeldung</button>
+    <br><button type="button" class="more" id="open-device">🔑 Anmelden &amp; Benachrichtigungen</button>
+    <button type="button" class="more" id="open-admin">🛡️ Admin-Anmeldung</button>
     <span class="foot-links"><a class="impressum-link" href="/impressum" hidden>Impressum</a><a id="app-link" href="https://github.com/floppi77/con-verwaltung" target="_blank" rel="noopener">Con-Verwaltung</a></span>
   </p>
 </main>

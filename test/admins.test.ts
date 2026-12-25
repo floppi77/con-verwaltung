@@ -25,7 +25,7 @@ it('Weitere Admins: einladen, annehmen, anmelden mit Benutzername, Rechte, neuer
   expect(inv.status).toBe(200);
   expect((await call('admin/admins/add', { username: 'kim' }, owner)).status).toBe(409);
   // noch nicht angenommen: Anmeldung unmöglich, ohne Benutzername weiter nur der Haupt-Admin
-  expect((await call('admin/login', { username: 'kim', password: '' })).status).toBe(403);
+  for (const [password, status] of [['', 400], ['egal-egal-egal', 403]] as const) { const r = await call('admin/login', { username: 'kim', password }); expect(r.status).toBe(status); expect(r.data.token).toBeUndefined(); } // noch kein Passwort: kein Weg hinein
   expect((await call('admin/login', { password: 'haupt-passwort-1' })).status).toBe(200);
   expect((await call('admin/invite/check', { token: inv.data.token })).data.username).toBe('kim');
   expect((await call('admin/invite/check', { token: 'x'.repeat(43) })).status).toBe(404);

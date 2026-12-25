@@ -2,7 +2,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('chat', ctx => {
-  const { $, withNick, fmtWhen, DAYS, backend, render, noTr, T, tf } = ctx;
+  const { $, enterSends, withNick, fmtWhen, DAYS, backend, render, noTr, T, tf } = ctx;
   // Umgestellt (Weg 1): Text der App geht durch T()/tf(), Namen und Nachrichten werden nie übersetzt. Was hier entsteht, trägt translate="no".
   const el = (tag, cls, txt) => noTr(ctx.el(tag, cls, txt));
   /* ---------- Tisch-Chat ---------- */
@@ -29,6 +29,8 @@ PinnwandModul.registrieren('chat', ctx => {
     try { await backend.chatSend(chatTable.id, v); $('chat-text').value = ''; await loadChat(); } catch (e) { $('chat-error').textContent = T(e.message); }
     finally { b.disabled = false; }
   });
+
+  enterSends($('chat-text'), $('chat-send'));
 
   /** Live: neue Nachricht – offenen Chat neu laden (true = erledigt). */
   function onInbox(){ if ($('chatmodal').open && chatTable) { loadChat(); return true; } return false; }

@@ -28,7 +28,7 @@ export class ConHub extends DurableObject<Env> {
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     pair[1].serializeAttachment({ con: req.headers.get('x-cv-con') || '', viewer: false, waiting: req.headers.get('x-cv-closed') === '1', keys: [], n: 0 } satisfies Conn);
-    const rev = Number(new URL(req.url).searchParams.get('rev')) || 0;
+    const rev = Number(req.headers.get('x-cv-rev')) || 0; // aktueller Stand: Das Gerät lädt nach, falls sich seit seinem Abruf etwas geändert hat
     pair[1].send(JSON.stringify({ hello: true, rev }));
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
@@ -117,6 +117,7 @@ export class ConHub extends DurableObject<Env> {
       if (this.conn(ws).n !== n) return; // inzwischen kam eine neuere Meldung
       ws.serializeAttachment({ con: c.con, viewer, waiting: c.waiting && !viewer, keys, n } satisfies Conn);
       if (closed) ws.close(4003, 'Kein Zugang');
+      else if (viewer && c.waiting) ws.send(JSON.stringify({ rev: con.rev })); // geschlossene Pinnwand: jetzt darf das Gerät den aktuellen Stand kennen
     } catch (e) { taskFailed(this.env, 'Live-Verbindung', e); }
   }
   /** Push an alle Geräte der Con (z. B. Mitteilung der Orga). Je Gerät einmal; in Portionen über Alarme verschickt. */

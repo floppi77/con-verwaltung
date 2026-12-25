@@ -25,6 +25,7 @@
     .demo-bar.demo-min .demo-txt{flex:none}.demo-bar.demo-min .demo-open{display:inline}
     .demo-bar.demo-min:focus-visible{outline:2px solid currentColor;outline-offset:2px}
     .demo-bar .demo-short{display:none}
+    @media (pointer:coarse){.demo-bar.demo-min::after{content:"";position:absolute;inset:0 -10px 0 0}}
     @media (max-width:520px){.demo-bar.demo-min .demo-txt>b{display:none}.demo-bar.demo-min .demo-short{display:inline}}
     /* oben links Platz für den Reiter lassen – nur dort, wo sonst etwas darunter läge (gemessen, s. u.) */
     body.demo-chip .demo-dodge{padding-top:20px}

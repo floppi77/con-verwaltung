@@ -1,6 +1,6 @@
 /* Verwaltungsseite einer Con: Handy = Liste → Bereich; iPad quer/PC = Bereiche links, Inhalt rechts */
 .vw{max-width:1180px;margin:0 auto;padding:0 16px 120px}
-.vw-top{position:sticky;top:var(--leiste-top,0px);transition:top .2s;z-index:5;display:flex;align-items:center;gap:12px;padding:12px 0;background:var(--bg);border-bottom:1px solid var(--border)}
+.vw-top{position:sticky;top:var(--leiste-top,0px);transition:top .2s;z-index:5;display:flex;align-items:center;gap:12px;padding:12px 0;background:var(--bg);border-bottom:1px solid var(--border);box-shadow:-16px 0 var(--bg),16px 0 var(--bg)} /* Schatten: Seitenränder mit abdecken, sonst schauen durchscrollende Knöpfe daneben hervor */
 .vw-back{display:flex;align-items:center;gap:10px;flex:1;min-width:0;color:inherit;text-decoration:none}
 .vw-logo{width:40px;height:40px;border-radius:50%;background:#fff;object-fit:fill;padding:2px;box-shadow:var(--shadow);flex:none}
 .vw-title{display:grid;min-width:0}
@@ -367,6 +367,7 @@ table.kitchen td.na{color:var(--faint)}
 .reg-row{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;align-items:start}.nopick .reg-row{grid-template-columns:minmax(0,1fr)}
 .reg-pick{display:flex;align-items:center;justify-content:center;min-height:58px;cursor:pointer}
 .reg-pick input{width:22px;height:22px;accent-color:var(--mark)}
+@media (pointer:coarse){:where(.vw main) :where(p,li,small,h3,h4) a:not(.btn){padding-block:4px}.reg-pick{position:relative}.reg-pick::before{content:"";position:absolute;inset:0 0 0 -14px}}
 .warn-i{display:flex;gap:10px;align-items:flex-start}.warn-i>svg{flex:none;margin-top:1px;color:var(--danger)}
 /* Warteliste umsortieren: Griff zwischen Kästchen und Karte */
 .sortable .reg-row{grid-template-columns:30px 30px minmax(0,1fr)}
@@ -758,6 +759,7 @@ body:has(#savebar:not([hidden])) .pickbar{bottom:84px}
 .k4 .kpi.neg{background:var(--danger-soft)}.k4 .kpi.neg .kpi-v{color:var(--danger)}
 details.mini>summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600;min-height:0;padding:4px 0;width:max-content;max-width:100%}
 details.mini>summary:hover{color:var(--text)}
+@media (pointer:coarse){details.mini>summary,.bk-more summary,.aus-storno>summary,.rl-howto summary,.al-pick summary{padding-block:10px}}
 details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(--muted);font-size:14px}
 .sp{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto}
 .sp4{grid-template-columns:minmax(0,1.1fr) 118px minmax(0,1fr) auto}

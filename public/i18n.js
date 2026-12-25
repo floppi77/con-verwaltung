@@ -114,7 +114,7 @@
     var TIMEARG = /^\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?$/;
     var val = function (v) { v = v == null ? '' : String(v); if (TIMEARG.test(v)) return v; held.push(v); return '\uE000' + (held.length - 1) + '\uE001'; };
     var fill = function (str, numbered) { i = 0; return str.replace(numbered ? /\{(\d+|\*)\}/g : /\{[*~]\}/g, function (_, n) { return val(args[numbered && n !== '*' ? Number(n) - 1 : i++]); }); }; // {1} oder {*} (der Reihe nach) im Ergebnis
-    var back = function (s) { return s.replace(/\uE000(\d+)\uE001/g, function (_, n) { return held[Number(n)]; }); };
+    var back = function (s) { return s.replace(/\uE000(\d+)\uE001(\.(?!\.))?/g, function (_, n, dot) { var v = held[Number(n)]; return dot && !/\.$/.test(v) ? v + dot : v; }); }; // „Cleo Cl.“ am Satzende: kein doppelter Punkt
     if (to !== undefined) return back(to12(cap(key, fill(to, true))));
     var de = fill(key, false); // kein Eintrag (oder Deutsch): Vorlage mit den Werten füllen; Englisch dann wie bisher über das Muster versuchen
     return back(LANG === 'en' ? to12(cap(de, t(de))) : to12(de));

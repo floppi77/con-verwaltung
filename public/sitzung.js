@@ -36,7 +36,9 @@ export function sessionExpired(kind, plain) {
       const codeF = h('div', { class: 'f', hidden: true }, h('label', { for: 'rl-code', text: T('Code aus der Authenticator-App') }), code);
       const go = h('button', { class: 'btn btn-primary', type: 'submit', text: plain ? T('Anmelden') : T('Anmelden und speichern') });
       body = h('form', { class: 'card', novalidate: true, onsubmit: async ev => {
-        ev.preventDefault(); err.textContent = ''; go.disabled = true;
+        ev.preventDefault(); err.textContent = '';
+        if (!pw.value) { err.textContent = T('Bitte das Passwort eingeben.'); return pw.focus(); }
+        go.disabled = true;
         try {
           const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ username: u.value.trim() || undefined, password: pw.value, code: code.value.trim() || undefined }) });

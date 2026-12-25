@@ -2,6 +2,7 @@ import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, bump, orgaOf, personOf } from '../../con';
 import { line, multiline, nameKey } from '../../rules';
+import { currency, symbol } from '../../currency';
 
 /**
  * Con-Flohmarkt: Angebote (Spiele zum Verkauf) und Nachrichten zwischen Verkäufer und Interessenten.
@@ -14,10 +15,12 @@ const MAX_ITEMS = 40, MAX_MSG_DAY = 200;
 
 interface Item { id: string; con_id: string; seller_id: string; title: string; price: string; condition: string; note: string; status: string; buyer_id: string | null; created_ms: number; updated_ms: number; }
 
+/** Nur eine Zahl eingetippt („25“): Währung ergänzen. Alles andere („VB 15 €“, „Tausch“) bleibt, wie es ist. */
+const priceText = (p: string) => !/^\d{1,5}([.,]\d{1,2})?$/.test(p) ? p : currency() === 'EUR' ? p + ' ' + symbol() : symbol() + p;
 function itemInput(b: Record<string, unknown>) {
   const condition = String(b.condition ?? '').trim();
   if (condition && !CONDITIONS.includes(condition)) fail(400, 'Bitte einen Zustand aus der Liste wählen.');
-  return { title: line(b.title, 100, 'den Namen des Spiels'), price: line(b.price, 20, 'einen Preis', false), condition, note: multiline(b.note, 300) };
+  return { title: line(b.title, 100, 'den Namen des Spiels'), price: priceText(line(b.price, 20, 'einen Preis', false)), condition, note: multiline(b.note, 300) };
 }
 async function loadItem(env: Env, con: ConRow, id: string) {
   const i = await env.DB.prepare('SELECT * FROM market_items WHERE id = ? AND con_id = ?').bind(id, con.id).first<Item>();
