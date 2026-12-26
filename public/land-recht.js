@@ -15,10 +15,13 @@ export function landFacts(el, code) {
   return el('ul', { class: 'land-facts' },
     li('Kontaktseite', T(r.page) + (r.pageLaw ? ' (' + r.pageLaw + ')' : '')), // i18n-ok: Fundstelle im Gesetz
     r.currency ? li('Übliche Währung', r.currency) : null,
-    li('Zahlung', T({ iban: 'IBAN und BIC', uk: 'Sort Code und Kontonummer', us: 'Routing-Nummer, Konto oder ein Zahlungslink', all: 'alle Kontoarten' }[r.pay])),
+    li('Überweisung', T({ iban: 'IBAN und BIC', uk: 'Sort Code und Kontonummer', us: 'Routing-Nummer und Kontonummer', all: 'alle Kontoarten' }[r.pay])),
+    li('Weitere Zahlungswege', T({ CH: 'PayPal oder eigene wie TWINT oder bar vor Ort.', GB: 'PayPal oder eigene wie bar vor Ort.', US: 'PayPal oder eigene wie Venmo, Zelle oder Scheck.', XX: 'PayPal oder eigene wie bar vor Ort, in Euro auch Wero.' }[landCode(code)] || 'PayPal, Wero oder eigene wie bar vor Ort.') + ' ' + T('Welche ihr anbietet, wählst du in jeder Con unter Texte › Zahlungswege.')),
     li('Steuer auf Rechnungen', T(r.tax.name) + ' – ' + T(r.tax.rates)),
     li('Belege aufheben', T(r.keepText)));
 }
+/** Gilt für jedes Land, auch für Deutschland: Keine Vorlage ist anwaltlich geprüft. */
+export const draftNote = el => el('p', { class: 'note', text: T('⚖️ Alle Vorlagen und Hinweise der App sind Entwürfe, auch die für Deutschland. Sie sind nachgeschlagen, aber nicht rechtlich geprüft.') });
 export function landRechtSection(kit) {
   const { el, rootApi, toast, help, field, render } = kit;
   let data = null, err = '', draft = '', addr = '';
@@ -39,7 +42,7 @@ export function landRechtSection(kit) {
       data.chosen ? null : el('p', { class: 'note', text: T('Noch nicht gewählt. Bis dahin gilt Deutschland.') }),
       field(T('Land'), landSelect(el, draft, !!draft || data.chosen, e => { draft = e.target.value; render(); })),
       draft ? landFacts(el, draft) : null,
-      draft && draft !== 'DE' ? el('p', { class: 'note', text: T('⚖️ Vorlagen und Hinweise für dieses Land sind Entwürfe. Sie sind nachgeschlagen, aber nicht rechtlich geprüft.') }) : null,
+      draftNote(el),
       draft && draft !== data.land ? after() : null,
       el('div', { class: 'actions', style: 'justify-content:flex-start' }, save));
   }
@@ -62,7 +65,7 @@ export function landRechtSection(kit) {
     el('ul', { class: 'law-points' }, punkteFuer(landCode(data.land)).map(p => el('li', null, el('b', { text: T(p.title) }), el('span', { text: T(p.text) })))),
     el('p', { class: 'help' }, T('Die App ersetzt keine Rechtsberatung.'), ' ',
       el('a', { href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/Rechtsraeume.md', target: '_blank', rel: 'noopener', text: T('Alle Regeln mit Quellen') })));
-  return { id: 'land', ic: '🌍', title: 'Land & Recht', sub: 'Welches Recht für Vorlagen, Rechnungen und Hinweise gilt', refresh: () => { data = null; },
+  return { id: 'land', ic: '🚩', title: 'Land & Recht', sub: 'Welches Recht für Vorlagen, Rechnungen und Hinweise gilt', refresh: () => { data = null; },
     render: () => {
       if (!data && !err) load();
       if (err) return el('div', { class: 'card' }, el('div', { class: 'err', text: err }));

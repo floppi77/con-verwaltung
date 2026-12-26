@@ -9,7 +9,7 @@ import { toUS, usDictionary } from '../public/us-englisch.js';
 describe('Amerikanische Schreibweise', () => {
   it('Wörter, Groß- und Kleinschreibung, Beugung', () => {
     for (const [gb, us] of [['The organisers recognise it', 'The organizers recognize it'], ['Organiser link', 'Organizer link'], ['Programme and programmes', 'Program and programs'], ['Colours: grey', 'Colors: gray'], ['cancelled, cancelling, cancellation', 'canceled, canceling, cancellation'],
-      ['Tick the box, untick it, the tick is saved, ticked', 'Check the box, uncheck it, the check mark is saved, checked'], ['Licence', 'License'], ['Package holiday', 'Travel package'], ['favourite', 'favorite'], ['Postcode City', 'ZIP code City']]) expect(toUS(gb)).toBe(us);
+      ['Tick the box, untick it, the tick is saved, ticked', 'Check the box, uncheck it, the check mark is saved, checked'], ['Licence', 'License'], ['Package holiday', 'Travel package'], ['favourite', 'favorite'], ['Postcode City', 'ZIP code City'], ['Zelle or cheque', 'Zelle or check']]) expect(toUS(gb)).toBe(us);
   });
   it('Platzhalter, Adressen, Marken und ähnliche Wörter bleiben', () => {
     for (const x of ['{Organisers} {1}', 'https://example.org/organisers/colour', '<b class="colour">x</b>', 'promise, exercise, otherwise, advise, precise, raise', 'ticket, sticker, stick', 'our hour, four, tour', 'programmed']) expect(toUS(x)).toBe(x);

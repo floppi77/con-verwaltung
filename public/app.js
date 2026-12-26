@@ -5,7 +5,7 @@ import { tfaSetup } from './zwei-faktor.js';
 import { loadChecks, showChecks } from './pruefung.js';
 import { askTemplate, templateFor, templateMark, templateNote } from './vorlagen-hinweis.js';
 import { landOf } from './laender.js';
-import { landFacts, landRechtSection, landSelect } from './land-recht.js';
+import { draftNote, landFacts, landRechtSection, landSelect } from './land-recht.js';
 import { instanceSections } from './verwaltung-instanz.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { statsSection } from './kennzahlen.js';
@@ -626,7 +626,7 @@ function landCard() {
         if (cur && cur !== status.currency && !status.currencyLocked) await api('admin/currency', { currency: cur });
         location.reload(); // Land und Währung stecken in allen Texten der Seite
       } catch (err) { toast(err.message, 6000); e.target.disabled = false; }
-    }), chosen ? landFacts(el, code) : null,
+    }), chosen ? landFacts(el, code) : null, draftNote(el),
     el('p', { class: 'help', text: 'Die Währung stellt sich passend um, solange noch keine Zahlung gebucht ist. Mehr dazu steht unter Einstellungen › Land & Recht.' }));
   draw(false); api('admin/land').then(r => draw(r.chosen)).catch(() => {});
   return box;

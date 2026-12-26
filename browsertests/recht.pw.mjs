@@ -71,3 +71,11 @@ test('USA auf Englisch: „sales tax“ statt „VAT“ in der Auswertung; ander
   const word = land => p.evaluate(async l => { const old = window.CV_LAND; window.CV_LAND = l; const x = (await import('/guv.js')).categories().vat; window.CV_LAND = old; return x; }, land);
   expect(await word('US')).toMatch(/sales tax/i); expect(await word('GB')).toMatch(/VAT/);
 });
+
+test('Land & Recht: Überweisung und weitere Zahlungswege je Land; „Entwurf, nicht rechtlich geprüft“ steht auch bei Deutschland', async ({ open }) => {
+  const p = await open('admin', '/#/einstellungen/land'), sel = p.locator('#land'), facts = p.locator('.land-facts'), seen = { DE: ['IBAN und BIC', 'PayPal, Wero'], AT: ['IBAN und BIC', 'PayPal, Wero'], CH: ['IBAN und BIC', 'TWINT'], GB: ['Sort Code', 'PayPal'], US: ['Routing-Nummer', 'Venmo'], XX: ['alle Kontoarten', 'in Euro auch Wero'] };
+  for (const [land, words] of Object.entries(seen)) {
+    await sel.selectOption(land); for (const w of [...words, 'Texte › Zahlungswege']) await expect(facts).toContainText(w);
+    await expect(p.locator('.note', { hasText: 'nicht rechtlich geprüft' })).toBeVisible();
+  }
+});

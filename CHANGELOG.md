@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.92.1 – 26. Dezember 2026
+
+### Behoben
+
+- Einstellungen: „Land & Recht“ hatte einen bunten Globus. Jetzt steht dort ein einfarbiges Symbol wie bei allen anderen Bereichen.
+- „Land & Recht“: Unter „Zahlung“ standen nur die Kontofelder. Jetzt sind Überweisung und weitere Zahlungswege wie PayPal und Wero getrennt aufgeführt.
+- Der Hinweis, dass Vorlagen Entwürfe und nicht rechtlich geprüft sind, fehlte bei Deutschland. Er steht jetzt bei jedem Land.
+
 ## 0.92.0 – 26. Dezember 2026
 
 ### Neu
