@@ -2,6 +2,38 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.92.0 – 26. Dezember 2026
+
+### Neu
+
+#### Land & Recht
+
+- **Land des Veranstalters:** Unter *Einstellungen › Land & Recht* wählst du Deutschland, Österreich, die Schweiz, Großbritannien, die USA oder ein anderes Land. Danach richten sich Vorlagen für Datenschutz und Impressum, Rechnungen, Kontofelder, Steuerbegriffe, Papierformat und Hinweise. Eigene Texte und fertige Rechnungen bleiben immer, wie sie sind.
+- **Rechtliches je Con** (*Verwaltung › Rechtliches*): Zahlungsart zu Beginn der Anmeldung, Hinweis zum Widerruf und eine Entscheidungshilfe zur Pauschalreise. „Ja“ lässt sich nur mit vollständigen Angaben speichern, dann sehen Teilnehmende das Formblatt vor dem Absenden und in der Zusage.
+- **USA:** Die englischen Texte erscheinen in amerikanischer Schreibweise, Ausdrucke im Format Letter.
+- Punkte, die eine Rechtsberatung brauchen, sind mit ⚖️ gekennzeichnet. Grundlagen und Quellen stehen in [docs/Rechtsraeume.md](docs/Rechtsraeume.md), dazu gibt es eine Vorlage für die [britische Risikobewertung](docs/Online-Safety-Risk-Assessment-UK.md).
+- **Anmeldeknopf:** Kostet eine Con etwas, heißt er jetzt „Zahlungspflichtig anmelden“. Direkt davor stehen Termin, Leistungen und Gesamtpreis.
+- **Beiträge melden:** Tische, Nachrichten und Flohmarkt-Angebote lassen sich melden, auch ohne Zugang zur Pinnwand. Orga oder Admin entscheidet und begründet unter *Pinnwand › Meldungen*. Dazu kommen eine Vorlage für Pinnwand-Regeln und ein Weg für Datenschutz-Beschwerden. Meldungen zu intimen Bildern stehen ganz oben und nennen die Frist.
+
+#### Bezahlen und Rechnungen
+
+- **Zahlungswege:** Du wählst, was ihr anbietet, auch mehreres zugleich: Überweisung, PayPal (Betrag steht schon im Link), Wero oder eigene wie „Bar vor Ort“. Teilnehmende sehen sie mit der Zusage und unter „Meine Anmeldung“. Zahlungseingänge trägt weiterhin die Orga ein.
+- **Schweiz:** Franken als Währung, Schweizer QR-Code und Zahlteil auf Rechnungen.
+- **Großbritannien und USA:** Sort Code bzw. Routingnummer statt IBAN. In den USA kommt die Sales Tax sichtbar auf den Preis und steht auf Rechnung und Export.
+- **Kontoauszug abgleichen:** Auszüge von Barclays, Lloyds und Chase werden jetzt gelesen.
+- Rechnungen nennen je Land die nötigen Steuerangaben und weisen auf fehlende hin.
+
+#### Einladungen
+
+- **Wer die Einladung bekommt:** Auf der Prüfseite siehst du alle Empfänger, kannst suchen und einzelne Personen abwählen.
+
+### Behoben
+
+- Anmeldung: Fehlt bei „Unter 18“ die Aufsichtsperson, fällt das jetzt schon beim „Weiter“ auf und nicht erst nach dem Absenden.
+- „Meine Anmeldung“ auf Englisch: In den Kosten standen „Tagesgast“ und die Summe noch in deutscher Schreibweise.
+- Rezepte: Auf dem Ausdruck stand noch „keines der 14 Hauptallergene erkannt“. Jetzt heißt es auch dort „keine Allergene erkannt“.
+- Beim Bearbeiten einer Anmeldung waren abgelaufene Essensabfragen nicht als fest gekennzeichnet.
+
 ## 0.91.3 – 26. Dezember 2026
 
 ### Neu

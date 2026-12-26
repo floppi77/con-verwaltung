@@ -1,5 +1,6 @@
 // Admin: „Daten fürs Finanzamt“ – nach einer Con Zahlungen und Rechnungen als ZIP (Übersicht-PDF, Zahlungen.csv, Rechnungen.csv, alle Rechnungs-PDFs).
 import { T, tf, pluralT } from './verwaltung-i18n.js';
+import { landOf } from './laender.js';
 
 /** „1 Rechnung, 3 Zahlungsunterlagen“ */
 const dueTxt = d => pluralT(d.invoices, 'Rechnung', 'Rechnungen') + ', ' + pluralT(d.payments, 'Zahlungsunterlage', 'Zahlungsunterlagen') + ', ' + pluralT(d.expenses || 0, 'Ausgabe', 'Ausgaben');
@@ -10,7 +11,7 @@ import { fromBase64, zipBlob } from './zip.js';
 export function finanzamtSection(k) {
   const { el, rootApi, toast } = k;
   let groups = null, err = '', working = '', ret = { years: 0, due: { invoices: 0, payments: 0, keepFrom: 0 } }, retDraft = null;
-  const euro = c => (c / 100).toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'de-DE', { style: 'currency', currency: window.CV.currency });
+  const euro = c => (c / 100).toLocaleString(window.CV?.moneyLocale || 'de-DE', { style: 'currency', currency: window.CV.currency });
   const load = () => rootApi('admin/finanzamt').then(r => { groups = r.groups || []; ret = r.retention || ret; retDraft = null; k.render(); }).catch(e => { err = e.message; groups = []; k.render(); });
   const save = (blob, name) => {
     const a = el('a', { href: URL.createObjectURL(blob), download: name });
@@ -65,7 +66,7 @@ export function finanzamtSection(k) {
     } catch (e) { toast(e.message, 6000); b.disabled = false; }
   }
   function retentionBox() {
-    const inp = el('input', { id: 'fa-ret', type: 'number', min: '1', max: '30', step: '1', inputmode: 'numeric', value: retDraft ?? (ret.years || ''), style: 'width:90px', oninput: e => { retDraft = e.target.value; } });
+    const inp = el('input', { id: 'fa-ret', type: 'number', min: '1', max: '30', step: '1', inputmode: 'numeric', value: retDraft ?? (ret.years || ''), placeholder: tf('z. B. {*}', landOf(window.CV_LAND).keepYears), style: 'width:110px', oninput: e => { retDraft = e.target.value; } });
     const due = ret.years ? (hasDue(ret.due) ? tf('Abgelaufen, wird beim nächsten Lauf gelöscht: {*}.', dueTxt(ret.due)) : T('Nichts ist abgelaufen.')) : '';
     const save = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async e => {
       const v = Number(String(inp.value).trim() || 0), b = e.currentTarget;
@@ -81,7 +82,7 @@ export function finanzamtSection(k) {
     return el('div', { style: 'display:grid;gap:6px;border-top:1px solid var(--border);padding-top:12px' },
       el('label', { for: 'fa-ret', style: 'font-weight:600', text: T('Aufbewahrungsfrist (Jahre)') }),
       el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, inp, save),
-      el('p', { class: 'help', style: 'margin:0', text: T('Leer lassen = nie automatisch löschen. In Deutschland sind es meist 8 bis 10 Jahre – bitte mit eurer Steuerberatung klären.') }),
+      el('p', { class: 'help', style: 'margin:0', text: T('Leer lassen = nie automatisch löschen.') + ' ' + T(landOf(window.CV_LAND).keepText) + ' ' + T('Bitte mit eurer Steuerberatung klären.') }),
         el('details', { class: 'mini' }, el('summary', { text: T('Was wird wann gelöscht?') }),
           el('p', { class: 'help', text: T('Nach Ablauf löscht die App Rechnungen und Zahlungsunterlagen automatisch und endgültig – immer zum Jahresende, gezählt ab dem Jahr der Rechnung bzw. Zahlung. Lade die Daten vorher herunter.') }),
           el('p', { class: 'help', text: T('Die Frist gilt auch für bezahlte und stornierte Ausgaben mit Belegen, frühestens ab Jahresende der letzten Erfassung. Offene Ausgaben bleiben erhalten. Bei laufenden Verfahren die Löschsperre nutzen.') })),
@@ -114,5 +115,5 @@ export function finanzamtSection(k) {
         : el('p', { class: 'help', text: T('Noch keine Finanzunterlagen vorhanden.') }),
       retentionBox());
   }
-  return { id: 'finanzamt', ic: '🏛️', title: T('Daten fürs Finanzamt'), sub: T('Zahlungen, Ausgaben und Rechnungen als ZIP'), render };
+  return { id: 'finanzamt', ic: '🏛️', title: landOf(window.CV_LAND).office === 'Finanzamt' /* i18n-ok: Wert */ ? T('Daten fürs Finanzamt') : T('Daten für die Steuer'), sub: T('Zahlungen, Ausgaben und Rechnungen als ZIP'), render };
 }

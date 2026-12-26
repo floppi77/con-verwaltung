@@ -135,7 +135,9 @@ export function applyStmts(env: Env, snap: Snapshot, conId: string, slug: string
       .bind(id(), conId, r.name, r.name_key, r.hint ?? '', r.sort ?? 0, String(s.room ?? ''), xy(s.x), xy(s.y)));
   }
   if (snap.reg) {
-    const reg = { ...snap.reg, enabled: false, refPrefix: defaultRegSettings({ slug }).refPrefix };
+    // Pauschalreise: Angaben bleiben als Hilfe, die Entscheidung und die Absage-Frist gelten aber je Con
+    const travel = snap.reg.travel && typeof snap.reg.travel === 'object' ? { ...snap.reg.travel, status: '', minUntil: '' } : undefined;
+    const reg = { ...snap.reg, ...(travel ? { travel } : {}), enabled: false, refPrefix: defaultRegSettings({ slug }).refPrefix };
     out.push(env.DB.prepare('INSERT OR REPLACE INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)').bind(conId, JSON.stringify(reg), now));
   }
   for (const t of snap.types) {

@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var currency = window.CV_CURRENCY || 'EUR';
-  var currencySymbol = { USD: '$', GBP: '£', EUR: '€' }[currency];
+  var currencySymbol = { USD: '$', GBP: '£', EUR: '€', CHF: 'CHF' }[currency] || currency;
   document.documentElement.style.setProperty('--currency', JSON.stringify(currencySymbol));
   var LANG = window.CV_LANG === 'en' ? 'en' : 'de';
   var EN = LANG === 'en' ? (window.CV_EN || {}) : {};
@@ -313,7 +313,10 @@
   window.CV.currencySymbol = currencySymbol;
   window.CV.lang = LANG;
   window.CV.defaultLang = window.CV_DEFAULT_LANG === 'en' ? 'en' : 'de';
-  window.CV.locale = LANG === 'en' ? 'en-GB' : 'de-DE';
+  // Land des Veranstalters: in den USA Monat vor Tag, in der Schweiz „CHF 42.00“
+  window.CV.land = window.CV_LAND || 'DE';
+  window.CV.locale = LANG === 'en' ? (window.CV.land === 'US' ? 'en-US' : 'en-GB') : 'de-DE';
+  window.CV.moneyLocale = LANG === 'de' && currency === 'CHF' ? 'de-CH' : window.CV.locale;
   window.CV.setLang = setLang;
   window.CV.langButton = langButton;
   window.CV.fillLangSwitch = fill;

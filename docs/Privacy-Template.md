@@ -81,6 +81,7 @@ You can withdraw consent at any time with effect for the future: invitations via
 
 - **Hosting:** the app runs at Cloudflare, Inc. (USA) or Cloudflare Germany GmbH. The database is [stored in the EU – please check for your instance: Cloudflare dashboard › D1 › database › location/jurisdiction]. Requests pass through Cloudflare's worldwide network. A data processing agreement (Data Processing Addendum) is in place with Cloudflare; Cloudflare is certified under the EU-US Data Privacy Framework.
 - **Sending email:** we send emails via {Mail-Anbieter}. It receives your email address and the content of the email; a data processing agreement is in place with it.
+- {Zahlungsdienste}
 - **Push notifications** (only if you switch them on) go through the service of your browser vendor, e.g. Apple, Google or Mozilla.
 
 Beyond this we do not pass on your data and do not sell it.

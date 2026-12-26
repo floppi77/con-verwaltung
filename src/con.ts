@@ -271,7 +271,7 @@ export async function requireOrga(req: Request, env: Env, con: ConRow) {
   return o;
 }
 /** Vorplanung ist Sache der Admins, die Orga hilft vor Ort: diese Adressen (unter /api/c/<kürzel>/) sind für Orga-Links zu. */
-const PLANNING = /^orga\/(einladungen(\/|$)|rechnungen(\/|$)|anmeldung\/(einstellungen|texte-vorschau|plaetze-vorschau|zimmerarten(\/|$)|zimmer\/))/;
+const PLANNING = /^orga\/(regeln$|einladungen(\/|$)|rechnungen(\/|$)|anmeldung\/(einstellungen|texte-vorschau|plaetze-vorschau|zimmerarten(\/|$)|zimmer\/))/;
 export const PLAN_ADMIN_MSG = 'Das machen nur Admins: Con und Anmeldung einrichten, Preise, Rechnungen und Einladungen.';
 export const PRICE_ADMIN_MSG = 'Beträge, Tarife und „Helfer, ohne Kosten“ legen nur Admins fest.';
 export async function guardPlanning(req: Request, env: Env, con: ConRow, rest: string) {

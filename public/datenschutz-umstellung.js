@@ -2,6 +2,9 @@
 // [eckige Klammern], die die App jetzt aus den Einstellungen füllt. Nur wortgleiche Stellen – wer sie schon von Hand
 // ausgefüllt hat, behält seinen Text. Reine Daten (alter Vorlagentext), deshalb nicht in der Übersetzungsprüfung.
 const PAARE = [
+  // seit 0.92.0: PayPal, Wero und andere Zahlungsdienste (nur vorgeschlagen, wenn sie angeboten werden – purgeFixes in verwaltung.js)
+  ["Zahlungsdienste", /(• E-Mail-Versand: Mails verschicken wir über [^\n]*)(?!\n• \{Zahlungsdienste\})(?=\n|$)/, "$1\n• {Zahlungsdienste}"],
+  ["Zahlungsdienste", /(• Sending email: we send emails via [^\n]*)(?!\n• \{(?:Zahlungsdienste|Payment-Services)\})(?=\n|$)/, "$1\n• {Zahlungsdienste}"],
   // seit 0.73.0: Rechnungen (Platzhalter hinter den passenden Aufzählungspunkten einfügen; nicht doppelt, wenn schon vorhanden)
   ["Angaben Rechnung", /(• deine Bemerkung an die Orga, Betrag, Verwendungszweck, ob bezahlt ist bzw\. ob du als Helfer kostenlos dabei bist, nach einer Stornierung ob und wie viel zurückgezahlt wurde, ob du vor Ort angekommen bist)(?!\n• \{Angaben Rechnung\})/, "$1\n• {Angaben Rechnung}"],
   ["Aufbewahrung Rechnungen", /(• Zahlungsunterlagen \(Name, Betrag, Verwendungszweck, Zahlungsdatum\) bewahren wir auf, solange das Gesetz es verlangt \[z\. B\. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend\]\.)(?=\n|$)(?!\n• \{Aufbewahrung Rechnungen\})/, "$1\n• {Aufbewahrung Rechnungen}"],

@@ -1,5 +1,6 @@
 // Admin › Ausgaben: Kennzahlen, Gewinn- und Verlustrechnung nach Zahlungen, Liste. Zahlungen und Belegkorrekturen bleiben nachvollziehbar.
 import { T, tf } from './verwaltung-i18n.js';
+import { landOf } from './laender.js';
 import { ico } from './symbole.js';
 import { mehr } from './verwaltung-mehr.js';
 import { centsIn } from './betrag.js';
@@ -11,7 +12,7 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
   const path = 'orga/ausgaben';
   const moreOpen = new Set();
   let data, error = '', busy = false, loading = false, adding = false, filter = '', cats = false, draft = {}, file;
-  const money = n => (n/100).toLocaleString(window.CV?.locale || 'de-DE', {style:'currency',currency:data.currency});
+  const money = n => (n/100).toLocaleString(window.CV?.moneyLocale || 'de-DE', {style:'currency',currency:data.currency});
   const day = iso => new Date(iso + 'T12:00:00').toLocaleDateString(window.CV?.locale || 'de-DE');
   const hint = text => el('p',{class:'help',text});
   const button = (text,onclick,primary=false) => el('button',{type:'button',class:primary?'btn btn-primary':'btn btn-soft btn-sm',disabled:busy,onclick,text});
@@ -72,7 +73,7 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
     }},el('div',{style:grid},
       field(T('Kategorie'),el('select',{onchange:e=>{const was=draft.category;draft.category=e.target.value;if((was==='vat')!==(draft.category==='vat'))render();}},Object.entries(categories).map(([v,text])=>el('option',{value:v,selected:draft.category===v,text})))),
       field(tf('Gesamtbetrag ({*})',data.currency),input('amount',{inputmode:'decimal',maxlength:14})),
-      draft.category==='vat'?null:field(T('davon Umsatzsteuer (nur bei Vorsteuerabzug)'),input('tax',{inputmode:'decimal',maxlength:14,required:false})),
+      draft.category==='vat'||(landOf(window.CV_LAND).tax.addOn&&!draft.tax)?null:field(T('davon Umsatzsteuer (nur bei Vorsteuerabzug)'),input('tax',{inputmode:'decimal',maxlength:14,required:false})),
       field(T('Zahlungsempfänger'),input('payee',{maxlength:120})),field(T('Belegnummer oder eigene Referenz'),input('number',{maxlength:80})),
       field(T('Belegdatum'),input('date',{type:'date',max:data.today})),field(T('Bezahlt am (leer = offen)'),paid)),
       field(T('Notiz (optional)'),input('note',{maxlength:500,required:false})),

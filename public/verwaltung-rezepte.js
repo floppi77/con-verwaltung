@@ -2,7 +2,7 @@
 // Kochanleitung und Allergen-Übersicht. Kochen & Einkaufen übernimmt daraus Rezepte in eine Mahlzeit (picker).
 import { mitIco } from './symbole.js';
 import { needField } from './pruefregeln.js';
-import { T, tf, pluralT, tH, htmlLang, printBar } from './verwaltung-i18n.js';
+import { PAPER, T, tf, pluralT, tH, htmlLang, printBar } from './verwaltung-i18n.js';
 export const DIET = { fleisch: { ic: '🥩', t: 'mit Fleisch' }, vegetarisch: { ic: '🥕', t: 'vegetarisch' }, vegan: { ic: '🌱', t: 'vegan' } }; // i18n-ok: Anzeige über T(DIET[…].t); in der Druckseite deutsch
 /** „Ergibt ca. 8 Stück“ im Hinweis gilt für die Grundmenge des Rezepts – auf n Personen umrechnen (auch „8–10“). Andere Zahlen bleiben. */
 export function scaleNote(note, base, n) {
@@ -34,7 +34,7 @@ export function recipeLibrary(h) {
     const keys = lib.allergens.map(x => x.key);
     return { allergens: keys.filter(k => a.has(k)), maybe: keys.filter(k => m.has(k) && !a.has(k)) };
   }
-  const chips = (a = [], m = [], none = T('keines der 14 Hauptallergene erkannt')) => el('div', { class: 'al-chips' },
+  const chips = (a = [], m = [], none = T('keine Allergene erkannt')) => el('div', { class: 'al-chips' },
     a.length || m.length ? [...a.map(x => el('span', { class: 'al-chip', text: T(x) })), ...m.map(x => el('span', { class: 'al-chip maybe', title: T('kann enthalten sein – Packung prüfen'), text: T(x) + '?' }))]
       : el('span', { class: 'al-none', text: none }));
   const dietBadge = d => el('span', { class: 'rl-diet rl-' + d, text: DIET[d].ic + ' ' + T(DIET[d].t) });
@@ -53,8 +53,8 @@ export function recipeLibrary(h) {
   /** Ein Rezept drucken (für n Personen): Zutaten zum Abhaken, Zubereitung, Allergene. */
   function printRecipe(r, n) {
     const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
-    const al = [r.allergens.map(T).join(', '), r.maybe.length ? tf('kann enthalten: {*}', r.maybe.map(T).join(', ')) : ''].filter(Boolean).join(' · ') || T('keines der 14 Hauptallergene erkannt');
-    w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(r.title) + '</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:18pt;margin:0 0 4px}h2{font-size:12pt;margin:14px 0 4px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.m{color:#555}.al{border:2px solid #e0a040;border-radius:8px;padding:6px 10px;margin:10px 0}ol{padding-left:20px}li{margin:4px 0}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
+    const al = [r.allergens.map(T).join(', '), r.maybe.length ? tf('kann enthalten: {*}', r.maybe.map(T).join(', ')) : ''].filter(Boolean).join(' · ') || T('keine Allergene erkannt');
+    w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(r.title) + '</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:18pt;margin:0 0 4px}h2{font-size:12pt;margin:14px 0 4px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.m{color:#555}.al{border:2px solid #e0a040;border-radius:8px;padding:6px 10px;margin:10px 0}ol{padding-left:20px}li{margin:4px 0}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:' + PAPER.size + ';margin:12mm}</style></head><body>' +
       printBar() + '<h1>' + esc(r.title) + '</h1>' +
       '<p class="m">' + esc([T(DIET[r.diet].t), r.category, r.minutes ? tf('ca. {*} Min.', r.minutes) : '', tf('für {*} (Rezept für {*})', pluralT(n, 'Person', 'Personen'), r.base)].filter(Boolean).join(' · ')) + (conName() ? ' · ' + esc(conName()) : '') + '</p>' +
       tH('<div class="al"><b>Allergene:</b> {*}<br><small>{*}</small></div>', al, ALLERGEN_NOTE) +
@@ -214,7 +214,7 @@ export function recipeLibrary(h) {
   }
   function allergenView() {
     return el('div', { class: 'vw-sec' },
-      el('div', { class: 'allergy-box' }, el('b', { text: T('Die 14 Hauptallergene (EU) ') }), el('span', { text: tf('müssen bei Essen für andere angegeben werden. {*} Fragt bei Allergien lieber einmal mehr nach – die Liste „Küche“ zeigt alle Angaben aus der Anmeldung.', ALLERGEN_NOTE) })),
+      el('div', { class: 'allergy-box' }, el('b', { text: T('Die 14 Hauptallergene (EU) ') }), el('span', { text: window.CV_LAND === 'US' ? tf('In den USA sind neun davon nach Bundesrecht kennzeichnungspflichtig: Milch, Eier, Fisch, Krebstiere, Schalenfrüchte, Erdnüsse, Weizen, Soja und Sesam. Die App prüft auf alle 14. {*} Fragt bei Allergien lieber einmal mehr nach – die Liste „Küche“ zeigt alle Angaben aus der Anmeldung.', ALLERGEN_NOTE) : tf('müssen bei Essen für andere angegeben werden. {*} Fragt bei Allergien lieber einmal mehr nach – die Liste „Küche“ zeigt alle Angaben aus der Anmeldung.', ALLERGEN_NOTE) })),
       el('div', { class: 'rl-guide' }, lib.allergens.map(a => {
         const inR = lib.recipes.filter(r => r.allergens.includes(a.key)), mayR = lib.recipes.filter(r => r.maybe.includes(a.key));
         return el('div', { class: 'card rl-gcard' }, el('h3', { text: T(a.label) }), el('p', { class: 'help', text: tf('Steckt z. B. in: {*}', T(a.info)) }),

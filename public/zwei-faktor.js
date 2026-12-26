@@ -1,7 +1,7 @@
 // Zwei-Faktor-Anmeldung einrichten (Authenticator-App) – gemeinsamer Baustein für Ersteinrichtung (Startseite) und Verwaltung.
 // post(pfad, daten) ruft /api/<pfad> mit der Admin-Anmeldung auf. Nach dem Einschalten wird der Wiederherstellungscode
 // einmalig gezeigt (drucken/kopieren); onDone() erst, wenn bestätigt ist, dass er gesichert wurde.
-import { T, tH, htmlLang, printBar } from './verwaltung-i18n.js';
+import { PAPER, T, tH, htmlLang, printBar } from './verwaltung-i18n.js';
 function el(tag, attrs, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -20,7 +20,7 @@ export function printRecovery(code, instance) {
   if (!w) return false;
   const when = new Date().toLocaleDateString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'long', year: 'numeric' });
   w.document.open();
-  w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(T('Wiederherstellungscode')) + '</title><style>@page{size:A4;margin:20mm}body{font:12pt/1.5 system-ui,sans-serif;color:#111;margin:20px}h1{font-size:20pt;margin:0 0 4px}' + /* i18n-ok: Druckseite */
+  w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(T('Wiederherstellungscode')) + '</title><style>@page{size:' + PAPER.size + ';margin:20mm}body{font:12pt/1.5 system-ui,sans-serif;color:#111;margin:20px}h1{font-size:20pt;margin:0 0 4px}' + /* i18n-ok: Druckseite */
     '.code{font:700 22pt/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em;border:2px solid #111;border-radius:10px;padding:16px 20px;margin:24px 0;text-align:center}.small{color:#555;font-size:10.5pt}' +
     '.noprint{margin:0 0 16px}@media print{.noprint{display:none}body{margin:0}}</style></head><body>' + printBar() +
     '<h1>' + esc(T('Wiederherstellungscode')) + '</h1>' + tH('<p class="small">{*} · Admin-Zugang · erstellt am {*}</p>', instance || T('Con-Verwaltung'), when) +

@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = 'f6ee2a80364e';
+  const PINNWAND_BUILD = 'de2229f8371d';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -1107,6 +1107,7 @@
     if (t.owner) { // Mitspieler, Bearbeiten, Gruppen auslosen, Schließen, Löschen: alles in „Verwalten“
       if (me) more.push(btn(T('Verwalten'), 'btn-ghost btn-sm', () => openManage(t), 'cog')); else side.push(act(T('Verwalten'), 'btn-ghost', () => openManage(t), 'cog'));
     }
+    if (!t.own) more.push(btn(T('Melden'), 'btn-ghost btn-sm', () => openReport('table', t.id, t.spiel), 'flag'));
     const sp = (t.own || t.owner) && !closed && !ended && !conOver ? modCall('spielpartner', 'cardHint', t) : null; // Modul „Spielpartner“: Suchende einladen
     if (sp) c.append(sp);
     if (main) row.append(main);
@@ -1119,6 +1120,12 @@
     if (row.childElementCount) c.append(row);
     return c;
   }
+  /** Beitrag melden bzw. Regeln ansehen (public/melden.js, erst beim Öffnen geladen). token: Schlüssel der Person, bei privaten Nachrichten nötig. */
+  async function openReport(kind, targetId, quote, token){
+    try { (await import('/melden.js')).openReport({ slug: SLUG, kind, targetId, quote, headers: backend.reportHeaders(token) }); }
+    catch (_) { toast(T('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.')); }
+  }
+  $('open-rules').addEventListener('click', () => openReport('rules'));
   const moreOpen = new Set(); // Karten mit aufgeklapptem „Mehr“ (bleibt beim Neuzeichnen offen)
 
   /* ---------- Mittagessen-Abfrage (Orga schaltet sie ein; am letzten Con-Tag oben angepinnt) ---------- */
@@ -1839,10 +1846,12 @@
     }
     const home = el('a', 'gate-home', T('‹ Zur Übersicht aller Cons')); home.href = '/';
     const adm = el('button', 'gate-home', T('Admin-Anmeldung')); adm.type = 'button'; adm.addEventListener('click', () => $('open-admin').click()); // die Zeile ganz unten ist hier ausgeblendet
+    // Melden muss auch ohne Zugang gehen: Betroffen sein kann jemand, der gar nicht mitfährt
+    const rep = el('button', 'gate-home', T('Beitrag oder Bild melden')); rep.type = 'button'; rep.addEventListener('click', () => openReport('rules'));
     box.append(el('div', 'gate-ic', '🔒'), el('h2', null, T('Nur für Teilnehmende')),
       p(g.name ? tf('Die Pinnwand von „{*}“ sehen nur angemeldete Teilnehmende, die Orga und Admins.', g.name) : T('Die Pinnwand sehen nur angemeldete Teilnehmende, die Orga und Admins.')),
       p(T(g.accounts ? 'Öffne den Link aus deiner Zugangs-Mail, sie kommt, sobald deine Anmeldung bestätigt und bezahlt ist. Link weg oder abgelaufen? Unter „Einloggen“ schickst du dir einen neuen.' : 'Einloggen mit Name und PIN, wenn die Orga dich eingetragen hat.'), 'help'),
-      acts, ...notes, home, adm);
+      acts, ...notes, home, rep, adm);
     document.querySelector('main').prepend(box);
   }
   // Nach dem Einloggen auf der Zugangsseite: Pinnwand holen. Klappt das, nimmt refresh die Sperrseite weg (liftGate).
@@ -1990,7 +1999,7 @@
     // Impressum der Software: unauffällig ganz unten
     const ft = el('p', 'inf-foot'), link = (href, t) => { const a = el('a', null, t); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
     ft.append('Con-Verwaltung', T(' · © 2026 Joachim Pfaffl · Lizenz: '), link('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', link('https://github.com/floppi77/con-verwaltung', T('Quellcode auf GitHub'))); // i18n-ok: Eigenname
-    if (document.documentElement.dataset.impressum) { const a = el('a', null, T('Impressum')); a.href = '/impressum'; ft.append(' · ', a); } // Impressum der Instanz
+    if (document.documentElement.dataset.impressum) { const a = el('a', null, T(window.CV_PAGE || 'Impressum')); a.href = '/impressum'; ft.append(' · ', a); } // Impressum der Instanz
     body.append(ft);
   }
 
@@ -3291,7 +3300,7 @@
    * Werkzeuge und Aktionen als Funktionen; was sich zur Laufzeit ändert (Tische, Infos, Con vorbei, Admin), nur lesend über Getter. */
   const CTX = Object.freeze({
     // Werkzeuge
-    $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, keepFocus, enterSends, withLinks,
+    $, el, btn, icon, toast, confirmDialog, openReport, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, keepFocus, enterSends, withLinks,
     nameKey, gameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, T, tf, pluralT,
     // Schnittstelle zum Server
     backend, call, auth,

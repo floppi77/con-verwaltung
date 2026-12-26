@@ -523,6 +523,9 @@ window.createConBackend = function (slug, opts) {
     chatUnreadOf: id => chatUnreadMap[id] || 0,
     chatTotalOf: id => chatTotalMap[id] || 0,
     /* Direktnachrichten */
+    /** Anmeldung für eine Meldung: private Nachrichten mit dem Schlüssel der Person, sonst wie beim Lesen. */
+    reportHeaders(personId) { const p = Object.values(people).find(q => q.id === personId), h = {}, v = viewerTokens(); if (p) h['x-person'] = p.token; if (v) h['x-viewer'] = v; if (orgaAuth()) h.authorization = 'Bearer ' + orgaAuth(); return h; },
+    chatPerson(tableId) { const tok = seatedToken(tableId, 'player') || hostToken(tableId); return (Object.values(people).find(p => p.token === tok) || {}).id; },
     async sendDm(personId, toId, text, topic) { const p = Object.values(people).find(q => q.id === personId); if (!p) throw new Error('Bitte zuerst mit Name und PIN anmelden.'); return post('dm', { toId, text, topic }, { person: p.token, bearer: '' }); },
     async dmInbox() {
       const out = [];

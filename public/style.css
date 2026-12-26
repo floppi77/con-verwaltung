@@ -284,3 +284,13 @@ dialog .card{box-shadow:none;border:0}
 textarea.few{min-height:92px;line-height:1.45;resize:vertical}
 /* Handy: Felder mit weniger als 16 px Schrift lassen Safari beim Antippen in die Seite hineinzoomen */
 @media (pointer:coarse){:where(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){font-size:16px!important}}
+/* Land & Recht: was das Land bestimmt, offene Rechtsfragen */
+.land-facts,.law-points{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px;line-height:1.45}
+.law-points{gap:14px}
+.law-points li{border-left:4px solid var(--warn);padding:2px 0 2px 12px}
+.law-points b{display:block}
+/* Verwaltung › Meldungen */
+.rep-quote{margin:0;padding:10px 14px;border-left:4px solid var(--border-strong,var(--border));background:var(--surface-2);border-radius:0 10px 10px 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
+.rep-card.is-open{border-left:5px solid var(--warn)}
+.law-tag{display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid var(--warn);background:var(--warn-soft,var(--surface-2));font-size:13px;font-weight:700;white-space:nowrap}
+.note ul{margin:6px 0 0;padding-left:20px}

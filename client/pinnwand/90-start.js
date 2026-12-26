@@ -4,7 +4,7 @@
    * Werkzeuge und Aktionen als Funktionen; was sich zur Laufzeit ändert (Tische, Infos, Con vorbei, Admin), nur lesend über Getter. */
   const CTX = Object.freeze({
     // Werkzeuge
-    $, el, btn, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, keepFocus, enterSends, withLinks,
+    $, el, btn, icon, toast, confirmDialog, openReport, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, keepFocus, enterSends, withLinks,
     nameKey, gameKey, norm, withNick, fmtWhen, whenTxt, plural, isQuizName, DAYS, SHORT, T, tf, pluralT,
     // Schnittstelle zum Server
     backend, call, auth,

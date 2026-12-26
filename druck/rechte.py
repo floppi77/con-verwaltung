@@ -30,6 +30,7 @@ ROWS = [
     ('Alle Tische bearbeiten; Personen, Räume, Programm, Mitteilungen, Essensabfragen', 'Edit all tables; people, rooms, programme, announcements, meal polls', '00111'),
     ('Anmeldeliste, „bezahlt“ vermerken, stornieren, löschen', 'Registration list, mark as paid, cancel, delete', '00111'),
     ('Ankunft, Zimmerplan, Rundmail', 'Arrival, room plan, group email', '00111'),
+    ('Gemeldete Beiträge prüfen und entscheiden', 'Review and decide on reported posts', '00111'),
     ('Con und Anmeldung einrichten, Zeitraum, Zimmerarten, Preise, Tarife, Module', 'Set up con and registration, dates, room types, prices, rates, modules', '00011'),
     ('Zusage und Warteliste, Buchungen ändern, Kontoabgleich', 'Acceptance and waiting list, change bookings, match bank statement', '00011'),
     ('Einladungen, Rechnungen, Ausgaben, Kennzahlen', 'Invitations, invoices, expenses, key figures', '00011'),

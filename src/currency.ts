@@ -1,17 +1,24 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Env } from './env';
 import { ApiError } from './http';
+import { land, runWithLand } from './land';
 
-export type Currency = 'EUR' | 'GBP' | 'USD';
-const valid = (v: unknown): v is Currency => v === 'EUR' || v === 'GBP' || v === 'USD';
+export type Currency = 'EUR' | 'CHF' | 'GBP' | 'USD';
+export const CURRENCIES: Currency[] = ['EUR', 'CHF', 'USD', 'GBP'];
+const valid = (v: unknown): v is Currency => CURRENCIES.includes(v as Currency);
 // Worker-Isolate bearbeiten parallele Anfragen. Keine globale mutable Währung.
 const context = new AsyncLocalStorage<Currency>();
 export const currency = () => context.getStore() ?? 'EUR';
-export const symbol = () => ({ EUR: '€', GBP: '£', USD: '$' })[currency()];
+export const symbol = () => ({ EUR: '€', CHF: 'CHF', GBP: '£', USD: '$' })[currency()];
+/** Betrag in der Schreibweise der Sprache: „42,00 €“, „€42.00“; Franken in der Schweiz „CHF 42.00“. */
+export const moneyLocale = (lang: 'de' | 'en' = 'de') => lang === 'en' ? (land() === 'US' ? 'en-US' : 'en-GB') : currency() === 'CHF' ? 'de-CH' : 'de-DE';
+export const money = (cents: number, lang: 'de' | 'en' = 'de') => (cents / 100).toLocaleString(moneyLocale(lang), { style: 'currency', currency: currency() });
 export async function withCurrency<T>(env: Env, run: () => Promise<T>) {
-  const raw = await env.DB.prepare("SELECT value FROM settings WHERE key='currency'").first<string>('value');
-  const code = raw ? JSON.parse(raw) : 'EUR';
-  return context.run(valid(code) ? code : 'EUR', run);
+  // Währung und Land des Veranstalters gelten für die ganze Anfrage – eine Abfrage für beides
+  const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('currency', 'land')").all<{ key: string; value: string }>();
+  const get = (k: string) => { const v = results.find(r => r.key === k)?.value; return v ? JSON.parse(v) : undefined; };
+  const code = get('currency');
+  return runWithLand(get('land'), () => context.run(valid(code) ? code : 'EUR', run));
 }
 export async function changeCurrency(env: Env, code: unknown) {
   if (!valid(code)) throw new ApiError(400, 'Unbekannte Währung.');

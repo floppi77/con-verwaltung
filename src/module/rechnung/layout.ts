@@ -5,9 +5,11 @@
  *   en-US – englische Invoice für die USA (Letter, „Bill To“, Datum „June 14, 2027“)
  * Gerendert wird immer aus dem gespeicherten Schnappschuss – eine ausgestellte Rechnung ändert sich nie.
  * Beträge folgen der gespeicherten Währung; Format und Wortlaut folgen der Ausführung.
+ * Bezeichnungen, die vom Land des Ausstellers abhängen (UID-Nummer, MWST …), stehen in LAND_LABELS; ältere Schnappschüsse ohne `land` bleiben, wie sie waren.
  */
 import { A4, LETTER, Pdf, type Page, textWidth, wrap } from '../../pdf';
 import { qrMatrix } from '../../qr';
+import { drawSlip, slipOf } from './zahlteil';
 
 export type Variant = 'de' | 'en-GB' | 'en-US';
 export const VARIANTS: Variant[] = ['de', 'en-GB', 'en-US'];
@@ -16,6 +18,8 @@ export interface Issuer { name: string; address: string; email: string; phone: s
 export interface Recipient { name: string; company: string; address: string; vatId: string; reference: string }
 export interface InvLine { serviceDays?: string[]; rate?: number | null; net?: number; tax?: number; desc: string; qty: number; unit: number; total: number }
 export interface Snapshot {
+  land?: string;                                           // Land des Veranstalters beim Ausstellen (nur wenn ausdrücklich gewählt)
+  addOn?: boolean;                                         // USA: Steuer aufgeschlagen – Einzelpreise und Positionsbeträge sind netto
   groups?: import('./tax').Group[];
   phase?: 'advance' | 'final' | 'regular'; advanceNumber?: string;
   taxPoint?: string; jurisdiction?: string; gbp?: { rate: number; source: string; date: string; amount: number };
@@ -27,10 +31,19 @@ export interface Snapshot {
   paid: { date: string; amount: number } | null;           // schon bezahlt zur Zeit der Rechnung
   intro: string; outro: string; payInfo: string;           // Texte der Orga (Klartext)
   cancels?: { number: string; date: string };              // Stornorechnung: zu welcher Rechnung
+  ways?: { names: string; only: boolean };                 // weitere Zahlungswege (PayPal, Wero …); only: keine Überweisung angeboten
   sample?: boolean;                                        // Demo: Muster mit erfundenen Daten (Wasserzeichen „MUSTER“)
 }
 
+/** Satz zu PayPal, Wero und Co.: allein („Bitte zahlen Sie …“) oder als Ergänzung zur Überweisung. */
+export function waysText(s: Snapshot): string {
+  const w = s.ways!.names, d = dateText(s.dueDate || s.issueDate, s.variant);
+  if (s.variant === 'de') return s.ways!.only ? 'Bitte zahlen Sie den Betrag bis zum ' + d + ' unter Angabe von „' + s.ref + '“ mit ' + w + '. Wie das geht, steht in der Zusage und unter „Meine Anmeldung“.' : 'Auch möglich: ' + w + '. Wie das geht, steht in der Zusage und unter „Meine Anmeldung“.';
+  return s.ways!.only ? 'Please pay by ' + d + ' with ' + w + ', quoting “' + s.ref + '”. How to pay is explained in your confirmation and under “My registration”.' : 'Also possible: ' + w + '. How to pay is explained in your confirmation and under “My registration”.';
+}
+
 const LOCALE: Record<Variant, string> = { de: 'de-DE', 'en-GB': 'en-GB', 'en-US': 'en-US' };
+export const localeOf = (s: Pick<Snapshot, 'variant' | 'land'>) => s.variant === 'de' && s.land === 'CH' ? 'de-CH' : LOCALE[s.variant];
 
 const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** JJJJ-MM-TT → Datum in der Schreibweise der Ausführung. */
@@ -58,6 +71,13 @@ const L: Record<Variant, Labels> = {
     page: 'Page {n} of {m}', subject: 'Registration for “{c}”', cancelOf: 'Credit memo for invoice {n} dated {d}. The amount is credited.', payBy: 'Please pay by {d} by bank transfer, referencing “{r}”:', payByNoAcct: 'Please pay by {d} by bank transfer, referencing “{r}”.',
     paidOn: 'Paid in full on {d} – thank you!', bank: 'Bank', iban: 'IBAN', bic: 'BIC/SWIFT', sortCode: 'Sort code', accountNo: 'Account #', routing: 'Routing #', taxNo: 'Tax ID', vatId: 'VAT ID', inclTax: 'All prices include tax at {r}%.', creditNote: '', contact: 'Contact' },
 };
+/** Andere Bezeichnungen je Land des Ausstellers (nur wo sie vom Standard der Ausführung abweichen). */
+const LAND_LABELS: Record<string, Partial<Record<Variant, Partial<Labels>>>> = {
+  AT: { de: { vatId: 'UID-Nummer', customerVat: 'UID-Nummer des Empfängers' }, 'en-GB': { vatId: 'VAT ID (UID)' }, 'en-US': { vatId: 'VAT ID (UID)' } },
+  CH: { de: { tax: 'MWST {r} %', vatId: 'MWST-Nr.', customerVat: 'UID des Empfängers', inclTax: 'Alle Preise enthalten {r} % MWST.' }, 'en-GB': { vatId: 'VAT no. (UID)' }, 'en-US': { vatId: 'VAT no. (UID)', tax: 'VAT {r}%', inclTax: 'All prices include VAT at {r}%.' } },
+  US: { 'en-US': { tax: 'Sales tax {r}%' }, 'en-GB': { tax: 'Sales tax {r}%', total: 'Total', taxNo: 'Tax ID' }, de: { tax: 'Sales Tax {r} %', vatId: 'Tax ID', taxNo: 'Tax ID' } },
+};
+const labelsOf = (s: Pick<Snapshot, 'variant' | 'land'>): Labels => ({ ...L[s.variant], ...(LAND_LABELS[s.land || '']?.[s.variant] || {}) });
 const fill = (s: string, o: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(o[k] ?? ''));
 
 const M = 57;           // Seitenrand links und rechts (20 mm)
@@ -69,9 +89,9 @@ export type VerifyExt = { origin: string; code: string; preview?: false } | { pr
 export const renderInvoice = (s: Snapshot, ext?: VerifyExt): Uint8Array => invoicePdf(s, ext).build();
 /** Rechnung → PDF-Aufbau (zum Signieren oder Bauen). */
 export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
-  const money = (c: number, v: Variant) => new Intl.NumberFormat(LOCALE[v], { style: 'currency', currency: s.currency ?? 'EUR' }).format(c / 100);
-  const v = s.variant, t = L[v], size = v === 'en-US' ? LETTER : A4, W = size.w, H = size.h, R = W - M;
-  const credit = s.kind === 'cancellation', rateText = (r: number) => String(r).replace('.', v === 'de' ? ',' : '.');
+  const money = (c: number, v: Variant) => new Intl.NumberFormat(v === s.variant ? localeOf(s) : LOCALE[v], { style: 'currency', currency: s.currency ?? 'EUR' }).format(c / 100);
+  const v = s.variant, t = labelsOf(s), size = v === 'en-US' ? LETTER : A4, W = size.w, H = size.h, R = W - M;
+  const credit = s.kind === 'cancellation', rateText = (r: number) => String(r).replace('.', v === 'de' && s.land !== 'CH' ? ',' : '.');
   const title = credit ? t.credit : s.phase === 'advance' ? (v === 'de' ? 'Anzahlungsrechnung' : 'Advance invoice')
     : s.phase === 'final' ? (v === 'de' ? 'Schlussrechnung' : 'Final invoice') : t.invoice;
   const pdf = new Pdf(size, { title: title + ' ' + s.number, author: s.issuer.name, subject: fill(t.subject, { c: s.conName }) });
@@ -164,7 +184,7 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
       }
       ls.push(...wrap(spans.join(', '), cQty - 52 - cDesc, 9.5));
     }
-    if (l.net !== undefined && l.rate != null) {
+    if (l.net !== undefined && l.rate != null && !s.addOn) {
       const detail = t.unit + ' (' + (v === 'de' ? 'netto' : 'net') + ') ' + money(l.net / l.qty,v) + ' · ' + t.net + ' ' + money(l.net,v) + ' · ' + fill(t.tax,{r:rateText(l.rate)}) + ' ' + money(l.tax!,v);
       ls.push(...wrap(detail, cQty - 52 - cDesc, 9.5));
     }
@@ -200,7 +220,7 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   if (s.gbp) body('VAT in GBP: ' + new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(s.gbp.amount/100)
     + ' · 1 ' + s.currency + ' = ' + s.gbp.rate + ' GBP · ' + s.gbp.date + ' · ' + s.gbp.source);
   if (s.taxMode === 'rate' && !s.groups) body(fill(t.inclTax, { r: rateText(s.taxRate) }), GRAY);
-  if (s.groups && s.taxMode === 'rate') body(v === 'de' ? 'Einzelpreise und Positionsbeträge sind Bruttopreise.' : 'Unit prices and line amounts include tax.');
+  if (s.groups && s.taxMode === 'rate' && !s.addOn) body(v === 'de' ? 'Einzelpreise und Positionsbeträge sind Bruttopreise.' : 'Unit prices and line amounts include tax.');
   if (s.taxNote) body(s.taxNote);
 
   /* ----- Zahlung ----- */
@@ -210,10 +230,13 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
     if (paidFull) body(fill(t.paidOn, { d: dateText(s.paid!.date, v) }));
     else {
       const is = s.issuer, hasAcct = !!(is.bank || is.iban || is.bic || is.sortCode || is.accountNo || is.routing);
-      body(fill(hasAcct ? t.payBy : t.payByNoAcct, { d: dateText(s.dueDate || s.issueDate, v), r: s.ref }));
+      const only = !!s.ways?.only; // ohne Überweisung nennt die Rechnung kein Konto als Zahlungsweg
+      body(only ? waysText(s) : fill(hasAcct ? t.payBy : t.payByNoAcct, { d: dateText(s.dueDate || s.issueDate, v), r: s.ref }));
       const rows: [string, string][] = [[t.bank, is.bank], [t.sortCode, is.sortCode || ''], [t.routing, is.routing || ''], [t.accountNo, is.accountNo || ''], [t.iban, is.iban], [t.bic, is.bic]];
-      for (const [k, val] of rows) if (val) { ensure(14); y += 12.5; p.text(M + 8, y, k, { size: 9.5, gray: GRAY }); p.text(M + 80, y, val, { size: 9.5, bold: k === t.iban || k === t.accountNo }); }
+      if (!only) for (const [k, val] of rows) if (val) { ensure(14); y += 12.5; p.text(M + 8, y, k, { size: 9.5, gray: GRAY }); p.text(M + 80, y, val, { size: 9.5, bold: k === t.iban || k === t.accountNo }); }
       y += 3;
+      if (slipOf(s)) body(v === 'de' ? 'Der Zahlteil mit QR-Code steht auf der letzten Seite.' : 'The payment part with QR code is on the last page.');
+      if (s.ways && !only) body(waysText(s));
     }
     if (s.payInfo) body(s.payInfo, GRAY);
   }
@@ -252,5 +275,8 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
     if (s.issuer.footer) pg.text(M, H - 22, wrap(s.issuer.footer, R - M - 80, 7.5)[0], { size: 7.5, gray: GRAY });
     if (pages.length > 1) pg.text(R, H - 22, fill(t.page, { n: i + 1, m: pages.length }), { size: 7.5, gray: GRAY, align: 'right' });
   });
+  // Schweiz: Zahlteil mit Empfangsschein als eigene Seite (ohne Fußzeile); in Entwurf und Muster ohne lesbaren Code
+  const slip = slipOf(s);
+  if (slip) drawSlip(pdf.addPage(A4), s, slip, ext?.preview ? (v === 'de' ? 'ENTWURF' : 'DRAFT') : s.sample ? (v === 'de' ? 'MUSTER' : 'SAMPLE') : '');
   return pdf;
 }

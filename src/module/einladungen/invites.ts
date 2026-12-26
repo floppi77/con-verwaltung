@@ -15,6 +15,7 @@ import { modulesOf } from '../../modulkatalog';
 import { attempt, checkLock, clientIp } from '../../lock';
 import { checkTexts, conVals, fillSubject, fillText, personValues, withTexts } from '../../textvars';
 import { type Lang, defaultLang, keep, langOf, mailT } from '../../i18n/i18n';
+import { addressMissing, dateLocale, postalAddress } from '../../land';
 
 /**
  * Phase 9d: Einladungen an Teilnehmende früherer Cons.
@@ -66,6 +67,32 @@ async function candidates(env: Env, con: ConRow, fromId: string): Promise<{ emai
     GROUP BY r.email`).bind(fromId, con.id).all<{ email: string; reg_id: string }>()).results;
 }
 
+type Person = { first_name: string; last_name: string; nickname: string };
+type Guest = { email: string; from: string; con: string; p: Person | null };
+/**
+ * Wer aus der gewählten Quelle eingeladen würde, mit Namen: aus der neuesten Anmeldung dort (nur die Hauptperson), sonst aus der Einladungsliste.
+ * Prüfseite und Versand benutzen dieselbe Liste.
+ */
+async function guests(env: Env, con: ConRow, src: string): Promise<Guest[]> {
+  const list = await candidates(env, con, src);
+  if (!list.length) return [];
+  const newest = new Map<string, Person & { con_id: string; con: string }>(), contacts = new Map<string, Person & { con: string }>();
+  if (src !== CONTACTS) for (const r of (await env.DB.prepare(`SELECT r.email, r.con_id, c.name AS con, p.first_name, p.last_name, p.nickname FROM registrations r JOIN registrants p ON p.registration_id = r.id JOIN cons c ON c.id = r.con_id
+      WHERE ${src === ALL ? EARLIER : 'r.con_id = ?1'} AND ${OK_REG} ORDER BY r.created_ms DESC, p.sort`).bind(src === ALL ? con.id : src).all<Person & { email: string; con_id: string; con: string }>()).results)
+    if (!newest.has(r.email)) newest.set(r.email, r);
+  if (src === CONTACTS || src === ALL) for (const k of (await env.DB.prepare('SELECT email, first_name, last_name, nickname, source_con AS con FROM invite_contacts').all<Person & { email: string; con: string }>()).results) contacts.set(k.email, k);
+  return list.map(({ email }) => { const r = newest.get(email), p = r || contacts.get(email) || null; return { email, from: r?.con_id || CONTACTS, con: p?.con || '', p }; });
+}
+const sourceOf = async (env: Env, con: ConRow, from: string) => from === CONTACTS || from === ALL ? from
+  : (await env.DB.prepare('SELECT id FROM cons WHERE slug = ? AND id != ?').bind(from, con.id).first<{ id: string }>())?.id || fail(404, 'Diese Con gibt es nicht.')!;
+/** Admin: Empfänger für die Prüfseite – genau die, die beim Verschicken angeschrieben würden. */
+export async function inviteGuests(req: Request, env: Env, con: ConRow) {
+  await requireAdmin(req, env, con);
+  const list = await guests(env, con, await sourceOf(env, con, new URL(req.url).searchParams.get('from') || ''));
+  const name = (g: Guest) => [g.p?.last_name, g.p?.first_name, g.email].filter(Boolean).join(' ');
+  return json({ guests: list.sort((a, b) => name(a).localeCompare(name(b), 'de')).map(g => ({ email: g.email, firstName: g.p?.first_name || '', lastName: g.p?.last_name || '', con: g.con })) });
+}
+
 /** Admin: Quellen, Stand der Einladungen, Versandlage. */
 export async function inviteOverview(req: Request, env: Env, con: ConRow) {
   const o = await orgaOf(req, env, con);
@@ -108,31 +135,15 @@ export async function inviteOverview(req: Request, env: Env, con: ConRow) {
 export async function inviteQueue(req: Request, env: Env, con: ConRow) {
   await requireAdmin(req, env, con);
   if (!(await mailCfg(env))) fail(409, 'Erst den E-Mail-Versand einrichten: Startseite der Con-Verwaltung (als Admin) › Einstellungen › System › E-Mail-Versand.');
-  const b = await readBody(req), from = String(b.from ?? '');
-  const src = from === CONTACTS ? { id: CONTACTS, name: 'Einladungsliste' } : from === ALL ? { id: ALL, name: 'alle früheren Cons' }
-    : await env.DB.prepare('SELECT id, name FROM cons WHERE slug = ? AND id != ?').bind(from, con.id).first<{ id: string; name: string }>() || fail(404, 'Diese Con gibt es nicht.');
+  if (await addressMissing(env)) fail(409, NO_ADDRESS);
+  const b = await readBody(req, 400000), src = await sourceOf(env, con, String(b.from ?? ''));
   const now = Date.now(), origin = new URL(req.url).origin;
-  const list = await candidates(env, con, src!.id);
-  if (!list.length) return json({ ok: true, queued: 0 });
+  // only: die auf der Prüfseite ausgewählten Adressen. Verschickt wird nur an sie, und nur, wer weiterhin eingeladen werden darf.
+  const only = b.only === undefined ? null : new Set((Array.isArray(b.only) ? b.only : []).map(x => String(x).trim().toLowerCase()));
+  if (only && !only.size) fail(400, 'Bitte mindestens eine Person auswählen.');
+  const found = (await guests(env, con, src)).filter(g => !only || only.has(g.email));
+  if (!found.length) return json({ ok: true, queued: 0 });
   const { subject, message } = letter(b);
-  // Vorbelegung nur mit der Hauptperson der neuesten Anmeldung
-  type P = { first_name: string; last_name: string; nickname: string };
-  const found: { email: string; from: string; p: P | null }[] = [];
-  // Alle früheren Cons: mit zwei Abfragen statt einer je Adresse – neueste Anmeldung (Hauptperson), sonst die Einladungsliste
-  const newest = new Map<string, P & { con_id: string }>(), contacts = new Map<string, P>();
-  if (src!.id === ALL) {
-    for (const r of (await env.DB.prepare(`SELECT r.email, r.con_id, p.first_name, p.last_name, p.nickname FROM registrations r JOIN registrants p ON p.registration_id = r.id
-        WHERE ${EARLIER} AND ${OK_REG} ORDER BY r.created_ms DESC, p.sort`).bind(con.id).all<P & { email: string; con_id: string }>()).results)
-      if (!newest.has(r.email)) newest.set(r.email, r);
-    for (const k of (await env.DB.prepare('SELECT email, first_name, last_name, nickname FROM invite_contacts').all<P & { email: string }>()).results) contacts.set(k.email, k);
-  }
-  for (const c of list) {
-    if (src!.id === ALL) { const r = newest.get(c.email); found.push({ email: c.email, from: r?.con_id || CONTACTS, p: r || contacts.get(c.email) || null }); continue; }
-    found.push({ email: c.email, from: src!.id, p: src!.id === CONTACTS
-      ? await env.DB.prepare('SELECT first_name, last_name, nickname FROM invite_contacts WHERE email = ?').bind(c.email).first<{ first_name: string; last_name: string; nickname: string }>()
-      : await env.DB.prepare(`SELECT p.first_name, p.last_name, p.nickname FROM registrants p JOIN registrations r ON r.id = p.registration_id
-      WHERE r.con_id = ? AND r.email = ? ORDER BY r.created_ms DESC, p.sort LIMIT 1`).bind(src!.id, c.email).first<{ first_name: string; last_name: string; nickname: string }>() });
-  }
   checkTexts('einladung', [subject, message], await conVals(env, con, await loadRegSettings(env, con), origin),
     found.map(f => ({ who: f.email, vals: personValues({ Vorname: f.p?.first_name, Nachname: f.p?.last_name }) })));
   const stmts = found.map(({ email, from, p }) => env.DB.prepare(`INSERT OR IGNORE INTO invites (id, con_id, from_con_id, email, persons, message, subject, origin, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -155,7 +166,7 @@ export async function inviteSendNow(req: Request, env: Env, con: ConRow) {
  */
 export async function processInvites(env: Env, max = INVITE_BATCH): Promise<{ sent: number; skipped: number; failed: number; left: number }> {
   const res = { sent: 0, skipped: 0, failed: 0, left: 0 };
-  if (!(await mailCfg(env))) return res;
+  if (!(await mailCfg(env)) || await addressMissing(env)) return res;
   const room = Math.min(max, (await mailLeft(env)) - (await reserveOf(env)));
   if (room <= 0) return res;
   const claim = crypto.randomUUID(), now = Date.now();
@@ -223,7 +234,7 @@ export async function reminderInfo(env: Env, con: ConRow, s: RegSettings, now = 
  */
 export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.now()): Promise<{ sent: number; failed: number }> {
   const res = { sent: 0, failed: 0 };
-  if (!(await mailCfg(env))) return res;
+  if (!(await mailCfg(env)) || await addressMissing(env)) return res;
   let room = Math.min(max, (await mailLeft(env)) - (await reserveOf(env)));
   if (room <= 0) return res;
   const cons = (await env.DB.prepare(`SELECT c.* FROM cons c JOIN reg_settings r ON r.con_id = c.id WHERE c.status = 'active' AND r.data LIKE '%"access":"phase"%'`).all<ConRow>()).results;
@@ -244,7 +255,7 @@ export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.
       await env.DB.prepare("UPDATE invites SET remind_hash = TRIM(COALESCE(remind_hash, '') || ' ' || ?) WHERE id = ?").bind(await sha256Hex(token), inv.id).run();
       try {
         const L = await defaultLang(env);
-        await sendMail(env, inv.email, 'Erinnerung: Anmeldung für ' + keep(con.name), reminderText(con, inv, token, whenText(pub, con.time_zone, L), last, L), L);
+        await sendMail(env, inv.email, 'Erinnerung: Anmeldung für ' + keep(con.name), reminderText(con, inv, token, whenText(pub, con.time_zone, L), last, L) + await addressFoot(env), L);
         res.sent++; room--;
       } catch (e) {
         console.error('Erinnerung', e);
@@ -257,6 +268,9 @@ export async function processReminders(env: Env, max = INVITE_BATCH, now = Date.
   }
   return res;
 }
+/** Fuß jeder Einladung: Postanschrift aus „Land & Recht“, wenn eine eingetragen ist. */
+const addressFoot = async (env: Env) => { const a = await postalAddress(env); return a ? '\n\n' + keep(a) : ''; };
+const NO_ADDRESS = 'In den USA muss jede Einladung eure Postanschrift enthalten. Bitte unter Einstellungen › Land & Recht eintragen.';
 /** Erinnerung (deutsch; feste Sätze werden beim Versand übersetzt, keep(…) bleibt). */
 function reminderText(con: ConRow, inv: Record<string, any>, token: string, pubText: string, last = true, L: Lang = 'de') {
   const p = JSON.parse(inv.persons || '[]')[0] || {}, base = inv.origin + '/c/' + con.slug + '/anmeldung';
@@ -283,9 +297,9 @@ async function letterText(env: Env, con: ConRow, inv: Record<string, any>, token
   const vals = { ...await conVals(env, con, await loadRegSettings(env, con), inv.origin), ...personValues({ Vorname: p.firstName, Nachname: p.lastName }) };
   return { subject: keep(fillSubject(inv.subject, vals)), text: keep(fillText(inv.message, vals)) + '\n\n' + (inv.helper ? HELPER_LINE + '\n\n' : '') +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
-    '—\nDu bekommst diese Mail, weil du bei einer unserer Cons dabei warst oder die Orga dich eingeladen hat. Keine Einladungen mehr: ' + base + '#abmelden=' + token };
+    '—\nDu bekommst diese Mail, weil du bei einer unserer Cons dabei warst oder die Orga dich eingeladen hat. Keine Einladungen mehr: ' + base + '#abmelden=' + token + await addressFoot(env) };
 }
-const dTxt = (d: string, L: Lang = 'de') => new Date(d + 'T12:00:00Z').toLocaleDateString(L === 'en' ? 'en-GB' : 'de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const dTxt = (d: string, L: Lang = 'de') => new Date(d + 'T12:00:00Z').toLocaleDateString(dateLocale(L), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 async function inviteText(env: Env, con: ConRow, inv: Record<string, any>, token: string, L: Lang = 'de') {
   const s = await withTexts(env, con, await loadRegSettings(env, con), inv.origin), p = JSON.parse(inv.persons || '[]')[0] || {};
   const base = inv.origin + '/c/' + con.slug + '/anmeldung';
@@ -295,7 +309,7 @@ async function inviteText(env: Env, con: ConRow, inv: Record<string, any>, token
     keep(con.name) + '\n' + keep(dTxt(con.first_day, L) + (con.last_day !== con.first_day ? (L === 'en' ? ' to ' : ' bis ') + dTxt(con.last_day, L) : '')) + '\n\n' +
     (info ? keep(info) + '\n\n' : '') + (inv.helper ? HELPER_LINE + '\n\n' : '') +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
-    '—\nDu bekommst diese Mail, weil du bei der Anmeldung „zu künftigen Cons einladen“ angehakt hast. Keine Einladungen mehr: ' + base + '#abmelden=' + token;
+    '—\nDu bekommst diese Mail, weil du bei der Anmeldung „zu künftigen Cons einladen“ angehakt hast. Keine Einladungen mehr: ' + base + '#abmelden=' + token + await addressFoot(env);
 }
 
 /**
@@ -336,6 +350,7 @@ export async function inviteManual(req: Request, env: Env, con: ConRow) {
     entries.push({ email, persons: JSON.stringify(firstName || lastName ? [{ firstName, lastName, nickname: '' }] : []) });
   }
   if (mode === 'mail' && !(await mailCfg(env))) fail(409, 'Der E-Mail-Versand ist noch nicht eingerichtet – du kannst aber einen Link erzeugen und selbst weitergeben.');
+  if (mode === 'mail' && await addressMissing(env)) fail(409, NO_ADDRESS);
   const { subject, message } = mode === 'mail' ? letter(b) : { subject: '', message: '' };
   // geprüft wird nur, wer wirklich eine Mail bekäme (schon Eingeladene werden übersprungen)
   const fresh = mode !== 'mail' ? [] : (await Promise.all(entries.map(async e => (await env.DB.prepare('SELECT 1 AS x FROM invites WHERE con_id = ? AND email = ?').bind(con.id, e.email).first()) ? null : e))).filter(Boolean) as typeof entries;
@@ -404,7 +419,7 @@ export async function inviteResend(req: Request, env: Env, con: ConRow) {
   const p = JSON.parse(inv.persons || '[]')[0] || {};
   const text = 'Hallo' + (p.firstName ? ' ' + keep(p.firstName) : '') + ',\n\nhier ist dein Einladungslink für ' + keep(con.name) + ' noch einmal:\n' + base + '#i=' + token + '\n\n' +
     (inv.helper ? HELPER_LINE + '\n\n' : '') + 'Ein früherer Einladungslink gilt jetzt nicht mehr. Du hast das nicht angefordert? Dann kannst du diese Mail einfach ignorieren.\n\n' +
-    '—\nKeine Einladungen mehr: ' + base + '#abmelden=' + token;
+    '—\nKeine Einladungen mehr: ' + base + '#abmelden=' + token + await addressFoot(env);
   const hash = await sha256Hex(token), L = await langOf(req, env);
   await env.DB.prepare("UPDATE invites SET token_hash = ?, remind_hash = ?, status = CASE WHEN status = 'failed' THEN 'sent' ELSE status END, sent_ms = COALESCE(sent_ms, ?) WHERE id = ?")
     .bind(hash, oldHashes(inv) || null, Date.now(), inv.id).run();

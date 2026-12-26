@@ -24,11 +24,11 @@ async function member(req: Request, env: Env, con: ConRow, tableId: string) {
 export async function getChat(req: Request, env: Env, con: ConRow, tableId: string) {
   const { p, t } = await member(req, env, con, tableId);
   const { results } = await env.DB.prepare(
-    `SELECT m.person_id, m.text, m.created_ms, pe.name, pe.nickname FROM table_messages m JOIN people pe ON pe.id = m.person_id
-     WHERE m.table_id = ? ORDER BY m.created_ms DESC, m.rowid DESC LIMIT 300`).bind(tableId).all<{ person_id: string; text: string; created_ms: number; name: string; nickname: string }>();
+    `SELECT m.id, m.person_id, m.text, m.created_ms, pe.name, pe.nickname FROM table_messages m JOIN people pe ON pe.id = m.person_id
+     WHERE m.table_id = ? ORDER BY m.created_ms DESC, m.rowid DESC LIMIT 300`).bind(tableId).all<{ id: string; person_id: string; text: string; created_ms: number; name: string; nickname: string }>();
   await env.DB.prepare('INSERT INTO table_reads (table_id, person_id, read_ms) VALUES (?, ?, ?) ON CONFLICT(table_id, person_id) DO UPDATE SET read_ms = excluded.read_ms').bind(tableId, p.id, Date.now()).run();
   // die neuesten 300, älteste zuerst angezeigt
-  return json({ messages: results.reverse().map(m => ({ personId: m.person_id, name: m.name, nickname: m.nickname, host: m.person_id === t.host_id, mine: m.person_id === p.id, text: m.text, atMs: m.created_ms })) });
+  return json({ messages: results.reverse().map(m => ({ id: m.id, personId: m.person_id, name: m.name, nickname: m.nickname, host: m.person_id === t.host_id, mine: m.person_id === p.id, text: m.text, atMs: m.created_ms })) });
 }
 
 export async function postChat(req: Request, env: Env, con: ConRow, tableId: string) {

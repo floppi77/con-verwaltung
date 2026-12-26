@@ -30,6 +30,22 @@ describe('Auszüge lesen', () => {
     const r = readStatement(parseCsv(csv)); expect(r.entries).toEqual([{ day: '2027-01-10', cents: 104200, purpose: 'DEMO-0042 Anna Beispiel', name: 'Anna Beispiel' }]);
     expect(r.skipped.outgoing).toBe(1); expect(r.skipped.unclear).toBe(0);
   });
+  // Aufbau nach öffentlichen Beschreibungen echter Exporte (Quellen: docs/Rechtsraeume.md, „Kontoauszug abgleichen“); Inhalte erfunden
+  it('Barclays: Tag zuerst, ganze Pfund ohne Punkt, Komma im Text ohne Anführungszeichen', () => {
+    const csv = 'Number,Date,Account,Amount,Subcategory,Memo\n,03/02/2027,20-00-00 12345678,42,Counter Credit,ANNA BEISPIEL\t  DEMO-0042  BGC\n,03/02/2027,20-00-00 12345678,-9.99,Direct Debit,SHOP\n,14/02/2027,20-00-00 12345678,1050.50,Counter Credit,BEISPIEL, KIM DEMO-0043';
+    const r = readStatement(parseCsv(csv), 'GBP');
+    expect(r.entries.map((e: any) => [e.day, e.cents, e.purpose])).toEqual([['2027-02-03', 4200, 'ANNA BEISPIEL DEMO-0042 BGC'], ['2027-02-14', 105050, 'BEISPIEL KIM DEMO-0043']]); expect(r.skipped).toEqual({ outgoing: 1, pending: 0, foreign: 0, unclear: 0 });
+  });
+  it('Lloyds: getrennte Spalten für Ausgang und Eingang', () => {
+    const csv = "Transaction Date,Transaction Type,Sort Code,Account Number,Transaction Description,Debit Amount,Credit Amount,Balance,\n03/02/2027,FPI,'30-00-00,12345678,A BEISPIEL DEMO-0042,,42.00,142.00,\n04/02/2027,DEB,'30-00-00,12345678,SHOP,9.99,,132.01,";
+    const r = readStatement(parseCsv(csv), 'GBP');
+    expect(r.entries.map((e: any) => [e.day, e.cents, e.purpose])).toEqual([['2027-02-03', 4200, 'A BEISPIEL DEMO-0042']]); expect(r.skipped).toEqual({ outgoing: 1, pending: 0, foreign: 0, unclear: 0 });
+  });
+  it('Chase: Monat zuerst, Ausgänge mit Minus, leere Spalte am Ende', () => {
+    const csv = 'Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #\nCREDIT,02/03/2027,"Zelle payment from ANNA BEISPIEL DEMO-0042",42.00,QUICKPAY_CREDIT,142.00,,\nDEBIT,02/04/2027,"SHOP",-9.99,DEBIT_CARD,132.01,,';
+    const r = readStatement(parseCsv(csv), 'USD');
+    expect(r.entries.map((e: any) => [e.day, e.cents, e.purpose])).toEqual([['2027-02-03', 4200, 'Zelle payment from ANNA BEISPIEL DEMO-0042']]); expect(r.skipped).toEqual({ outgoing: 1, pending: 0, foreign: 0, unclear: 0 });
+  });
   it('unbekannter Aufbau: klare Absage', () => { expect(readStatement(parseCsv('a;b;c\n1;2;3'))).toEqual({ error: 'columns' }); expect(readStatement([])).toEqual({ error: 'columns' }); });
   it('Pfund und Dollar', () => {
     const csv = 'Date,Description,Amount,Currency\n01/13/2027,DEMO-0042,25.00,USD\n01/02/2027,DEMO-0043,5.00,USD';
@@ -47,7 +63,7 @@ describe('Beträge und Tage', () => {
   });
   it('Vorzeichen in allen Schreibweisen, Unklares wird abgelehnt', () => {
     for (const [t, c] of [['12,50-', -1250], ['12,50 S', -1250], ['12,50 H', 1250], ['(12,50)', -1250], ['−12,50', -1250], ['12,5', 1250], ['12', 1200], ['1.234.567,89', 123456789]] as const) expect(centsOf(t, ','), t).toBe(c);
-    for (const t of ['', 'abc', '1.23,45', '1,234', '12,345', '1.2.3', '1,2,3', '12.50', '--5', '1e3', '12,50 CHF']) expect(centsOf(t, ','), t).toBeNull();
+    for (const t of ['', 'abc', '1.23,45', '1,234', '12,345', '1.2.3', '1,2,3', '12.50', '--5', '1e3', '12,50 JPY']) expect(centsOf(t, ','), t).toBeNull();
     expect(centsOf('1.234', '')).toBeNull(); expect(centsOf('1234', '')).toBe(123400);
   });
   it('Trennzeichen und Datumsform aus der ganzen Spalte; Widersprüche zählen nicht', () => {

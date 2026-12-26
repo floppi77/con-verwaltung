@@ -10,12 +10,12 @@ const head = s => plain(s).replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' '
 /* ---------- Spalten erkennen ---------- */
 // Reihenfolge = Vorrang. Verglichen wird der vereinfachte Spaltenname (klein, ohne Umlaute, Klammern und Satzzeichen).
 const COLS = {
-  day: ['buchungstag', 'buchungsdatum', 'buchung', 'booking date', 'completed date', 'date', 'datum', 'valutadatum', 'wertstellung', 'wertstellungsdatum', 'wert', 'valuta', 'value date'],
+  day: ['buchungstag', 'buchungsdatum', 'buchung', 'booking date', 'completed date', 'posting date', 'transaction date', 'date', 'datum', 'valutadatum', 'wertstellung', 'wertstellungsdatum', 'wert', 'valuta', 'value date'],
   amount: ['betrag', 'betrag in eur', 'betrag eur', 'umsatz', 'umsatz in eur', 'amount', 'amount eur', 'brutto', 'gross'],
-  credit: ['haben', 'gutschrift', 'eingang', 'credit', 'paid in'],
-  debit: ['soll', 'lastschrift', 'ausgang', 'debit', 'paid out'],
+  credit: ['haben', 'gutschrift', 'eingang', 'credit', 'paid in', 'credit amount'],
+  debit: ['soll', 'lastschrift', 'ausgang', 'debit', 'paid out', 'debit amount'],
   sign: ['soll haben', 'soll haben kennzeichen', 's h', 'kennzeichen'],
-  purpose: ['verwendungszweck', 'buchungstext verwendungszweck', 'payment reference', 'reference', 'betreff', 'zahlungsreferenz', 'description', 'buchungsdetails'],
+  purpose: ['verwendungszweck', 'buchungstext verwendungszweck', 'payment reference', 'reference', 'betreff', 'zahlungsreferenz', 'description', 'buchungsdetails', 'transaction description', 'memo'],
   text: ['buchungstext', 'buchungsinformationen', 'hinweis', 'umsatztext'],
   name: ['beguenstigter zahlungspflichtiger', 'name zahlungsbeteiligter', 'zahlungspflichtige r', 'zahlungspflichtiger', 'auftraggeber empfaenger', 'beguenstigter auftraggeber', 'auftraggeber beguenstigter', 'empfaenger auftraggeber', 'auftraggeber',
     'partner name', 'payer', 'name', 'zahlungsbeteiligter', 'gegenpartei'],
@@ -27,12 +27,12 @@ function columns(row) {
   for (const [key, list] of Object.entries(COLS)) for (const n of list) { const i = names.indexOf(n); if (i >= 0 && !Object.values(out).includes(i)) { out[key] = i; break; } }
   // „Währung“ steht bei manchen Banken doppelt (Saldo und Betrag): Es zählt die hinter dem Betrag
   if (out.amount !== undefined) { const after = names.findIndex((n, i) => i > out.amount && COLS.currency.includes(n)); if (after >= 0) out.currency = after; }
-  const inHead = /\(\s*([A-Z]{3}|€|£|\$)\s*\)|\bin (EUR|GBP|USD)\b/i.exec(row[out.amount ?? out.credit] || '');
+  const inHead = /\(\s*([A-Z]{3}|€|£|\$)\s*\)|\bin (EUR|GBP|USD|CHF)\b/i.exec(row[out.amount ?? out.credit] || '');
   if (inHead) out.headCurrency = inHead[1] || inHead[2];
   return out;
 }
 const usable = c => c.day !== undefined && (c.amount !== undefined || c.credit !== undefined) && (c.purpose !== undefined || c.text !== undefined);
-const CUR = { '€': 'EUR', EURO: 'EUR', '£': 'GBP', '$': 'USD', US$: 'USD' }, curOf = s => { const t = String(s || '').trim().toUpperCase(); return CUR[t] || t; };
+const CUR = { '€': 'EUR', EURO: 'EUR', '£': 'GBP', '$': 'USD', US$: 'USD', FR: 'CHF', 'FR.': 'CHF', SFR: 'CHF' }, curOf = s => { const t = String(s || '').trim().toUpperCase(); return CUR[t] || t; }; // i18n-ok: Währungszeichen
 
 /* ---------- Werte lesen ---------- */
 /** Trennzeichen der ganzen Spalte: „,“ oder „.“ – oder '' (nicht zu erkennen, dann gelten nur eindeutige Beträge). */
@@ -43,7 +43,7 @@ export function decimalSign(values) {
 }
 /** Betrag in ganzen Cent (mit Vorzeichen) oder null, wenn er nicht eindeutig zu lesen ist. */
 export function centsOf(value, sign) {
-  let t = String(value ?? '').replace(/[\s\u00a0\u202f']/g, '').replace(/[\u2212\u2013]/g, '-').replace(/EUR|EURO|GBP|USD|€|£|\$/gi, '');
+  let t = String(value ?? '').replace(/[\s\u00a0\u202f']/g, '').replace(/[\u2212\u2013]/g, '-').replace(/EUR|EURO|GBP|USD|CHF|€|£|\$/gi, '');
   let neg = false; const mark = /([SH])$/i.exec(t); if (mark) { neg = mark[1].toUpperCase() === 'S'; t = t.slice(0, -1); }
   if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
   if (/^[+-]/.test(t)) { neg = neg !== (t[0] === '-'); t = t.slice(1); } else if (/[+-]$/.test(t)) { neg = neg !== (t.endsWith('-')); t = t.slice(0, -1); }
@@ -87,7 +87,8 @@ export function readStatement(rows, currency = 'EUR') {
   let at = -1, col = null;
   for (let i = 0; i < Math.min(rows.length, 60); i++) { const c = columns(rows[i]); if (usable(c)) { at = i; col = c; break; } }
   if (!col) return { error: 'columns' };
-  const body = rows.slice(at + 1), get = (r, k) => col[k] === undefined ? '' : String(r[col[k]] ?? '').trim();
+  const body = rows.slice(at + 1), width = rows[at].length, last = col.purpose === width - 1;
+  const get = (r, k) => col[k] === undefined ? '' : String(r[col[k]] ?? '').trim();
   const amountOf = r => col.amount !== undefined ? get(r, 'amount') : get(r, 'credit');
   const sign = decimalSign(body.map(amountOf).filter(Boolean)), style = dayStyle(body.map(r => get(r, 'day')).filter(Boolean), currency);
   const entries = [], skipped = { outgoing: 0, pending: 0, foreign: 0, unclear: 0 };
@@ -99,10 +100,12 @@ export function readStatement(rows, currency = 'EUR') {
     if (cents !== null && cents > 0 && /^(s|soll|d|debit)$/i.test(mark)) cents = -cents;
     if (cents !== null && cents < 0) { skipped.outgoing++; continue; }
     if (/vorgemerkt|vormerk|pending|ausstehend|storniert|abgelehnt|declined|reverted/i.test(get(r, 'status'))) { skipped.pending++; continue; }
-    const cur = curOf(get(r, 'currency') || (/(EUR|GBP|USD|€|£|\$)/i.exec(raw) || [])[1] || col.headCurrency || currency);
+    const cur = curOf(get(r, 'currency') || (/(EUR|GBP|USD|CHF|€|£|\$)/i.exec(raw) || [])[1] || col.headCurrency || currency);
     if (cur !== currency) { skipped.foreign++; continue; }
     if (cents === null || !cents || !day) { skipped.unclear++; continue; }
-    const purpose = [get(r, 'purpose'), col.purpose === undefined ? get(r, 'text') : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ');
+    // Barclays setzt ein Komma im Text nicht in Anführungszeichen: Der Rest des Verwendungszwecks steht dann in weiteren Spalten
+    const more = last && r.length > width ? r.slice(width).map(x => String(x ?? '').trim()) : [];
+    const purpose = [get(r, 'purpose'), ...more, col.purpose === undefined ? get(r, 'text') : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ');
     entries.push({ day, cents, purpose, name: get(r, 'name').replace(/\s+/g, ' ') });
   }
   return { entries, skipped };

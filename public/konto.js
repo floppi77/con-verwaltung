@@ -8,6 +8,10 @@ export function ibanOk(v) {
   let rest = 0; for (const ch of (t.slice(4) + t.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55))) rest = (rest * 10 + Number(ch)) % 97;
   return rest === 1;
 }
+/** QR-IBAN der Schweiz (Institutsnummer 30000–31999): nur mit QR-Referenz verwendbar. */
+export const isQrIban = v => /^(CH|LI)\d{2}3[01]\d{3}/.test(v.replace(/\s/g, '').toUpperCase());
+/** US-Routingnummer: 9 Ziffern mit Prüfsumme. */
+export function routingOk(v) { const t = v.replace(/[\s-]/g, ''), d = [...t].map(Number); return /^\d{9}$/.test(t) && (3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + (d[2] + d[5] + d[8])) % 10 === 0; }
 /** Erstes Konto in einem Text: { iban, holder, bic } oder null. Inhaber und BIC nur, wenn sie in einer eigenen Zeile beschriftet sind. */
 export function accountIn(text) {
   const up = String(text || '').toUpperCase();

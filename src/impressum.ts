@@ -6,6 +6,7 @@
 import { isDemo } from './demo/demo-basis';
 import type { Env } from './env';
 import { t, type Lang } from './i18n/i18n';
+import { rules } from './land';
 
 export const IMPRESSUM_MAX = 4000;
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -55,13 +56,13 @@ export function impressumPage(text: string, lang: Lang, form = false): Response 
   const body = escapeHtml(text.trim()).replace(/\bhttps?:\/\/[^\s<]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, m =>
     /^https?:/.test(m) ? '<a href="' + m + '" rel="noopener">' + m + '</a>' : '<a href="mailto:' + m + '">' + m + '</a>');
   const html = '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<title>' + t('Impressum', lang) + '</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"></head><body>' +
+    '<title>' + t(rules().page, lang) + '</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"></head><body>' +
     '<main style="max-width:640px;margin:0 auto;padding:28px 16px 48px;display:grid;gap:16px">' +
     '<a class="btn btn-ghost btn-sm" href="/" style="justify-self:start">' + t('‹ Zur Startseite', lang) + '</a>' +
-    '<h1 style="margin:0;font-size:26px">' + t('Impressum', lang) + '</h1>' +
+    '<h1 style="margin:0;font-size:26px">' + t(rules().page, lang) + '</h1>' +
     (text.trim()
       ? '<div class="card" translate="no" style="white-space:pre-line;line-height:1.55;overflow-wrap:anywhere">' + body + '</div>'
-      : '<p class="help">' + t('Für diese Seiten ist noch kein Impressum hinterlegt.', lang) + '</p>') +
+      : '<p class="help">' + t(rules().page === 'Impressum' ? 'Für diese Seiten ist noch kein Impressum hinterlegt.' : 'Für diese Seiten sind noch keine Kontaktangaben hinterlegt.', lang) + '</p>') +
     (form && text.trim() ? contactForm(lang) : '') +
     '</main></body></html>';
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });

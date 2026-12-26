@@ -19,7 +19,7 @@ const EN: Record<string, string> = {
   Aufenthalt: 'Stay', Zimmerart: 'Room type', Essen: 'Meals', 'E-Mail der Anmeldung': 'Email of the registration', 'mit Essen': 'with meals', 'ohne Essen': 'without meals', 'ohne Zimmerart': 'no room type', 'mit Essen (vegetarisch)': 'with meals (vegetarian)', 'mit Essen (vegan)': 'with meals (vegan)',
   Status: 'Status', Bezahlt: 'Paid', 'Helfer, ohne Kosten': 'Helper, free of charge', Betrag: 'Amount', 'Orga-Bemerkung geändert': 'Organiser note changed', 'Zurückgezahlt': 'Refunded', Betreff: 'Subject', Quelle: 'Source', Tagesgrenze: 'Daily limit',
   // Anmeldung
-  'Mail an': 'Email to', 'Datenauskunft (Art. 15 DSGVO) geschickt': 'Data disclosure (Art. 15 GDPR) sent', 'Pinnwand-Zugang geschickt': 'Board access sent', 'Pinnwand-Zugang zurückgesetzt': 'Board access reset',
+  'Mail an': 'Email to', 'Datenauskunft (Art. 15 DSGVO) geschickt': 'Data disclosure (Art. 15 GDPR) sent', 'Datenauskunft geschickt': 'Data disclosure sent', 'Angeforderte Datenauskunft geschickt': 'Requested data disclosure sent', 'Pinnwand-Zugang geschickt': 'Board access sent', 'Pinnwand-Zugang zurückgesetzt': 'Board access reset',
   'Zimmer zugewiesen': 'room assigned', 'Pinnwand verknüpft': 'board linked', 'Angaben geändert': 'details changed', 'Essen geändert': 'meals changed', 'Helfer geändert': 'helper changed', 'Buchung geändert': 'booking changed',
   'Zimmer zugeordnet (Zimmerplan)': 'Rooms assigned (room plan)', 'Zimmer gelöscht': 'Room deleted', 'Zimmerart gelöscht': 'Room type deleted', 'Zimmer geändert': 'Room changed', 'Zimmerart geändert': 'Room type changed',
   'Zimmer angelegt': 'Room created', 'Zimmerart angelegt': 'Room type created', 'Pinnwand-Zugänge an alle Bezahlten geschickt': 'Board access sent to everyone who has paid',
@@ -42,7 +42,8 @@ const EN: Record<string, string> = {
   'Eigenes Passwort geändert': 'Own password changed', 'Benutzername geändert': 'Username changed', 'Benutzername geändert in': 'Username changed to', 'Zwei-Faktor eingeschaltet': 'Two-factor turned on', 'Zwei-Faktor ausgeschaltet': 'Two-factor turned off', 'Neue Wiederherstellungscodes': 'New recovery codes',
   'Admin eingeladen': 'Admin invited', 'Neuer Einladungslink für Admin': 'New invitation link for admin', 'Admin entfernt': 'Admin removed', 'Zwei-Faktor für Teilnehmende': 'Two-factor for participants',
   'Konto gelöscht': 'Account deleted', 'Zugang zurückgesetzt': 'Access reset', 'E-Mail-Versand ausgeschaltet': 'Sending email turned off', 'E-Mail-Versand eingerichtet': 'Sending email set up', 'Testmail verschickt': 'Test email sent',
-  'Farbschema der Startseite': 'Colour scheme of the start page', 'Datenbank-Turbo ausgeschaltet': 'Database turbo turned off', 'Datenbank-Turbo eingeschaltet': 'Database turbo turned on', 'Sprache für alle': 'Language for everyone',
+  'Farbschema der Startseite': 'Colour scheme of the start page', 'Datenbank-Turbo ausgeschaltet': 'Database turbo turned off', 'Datenbank-Turbo eingeschaltet': 'Database turbo turned on', 'Sprache für alle': 'Language for everyone', 'Land des Veranstalters': 'Organiser’s country', 'Postanschrift für Einladungs-Mails geändert': 'Postal address for invitation emails changed',
+  Deutschland: 'Germany', 'Österreich': 'Austria', Schweiz: 'Switzerland', 'Großbritannien': 'United Kingdom', USA: 'USA', 'Anderes Land': 'Other country',
   'GitHub-Verknüpfung (Update holen) geändert': 'GitHub link (get update) changed', 'Update-Hinweis wieder eingeblendet': 'Update notice shown again', 'Archivierte Cons automatisch löschen': 'Delete archived cons automatically', 'Archivierte Cons automatisch gelöscht': 'Archived cons deleted automatically',
   'Protokoll aufbewahren': 'Keep the log', 'Con angelegt': 'Con created',
   // Rechnungen

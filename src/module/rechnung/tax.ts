@@ -47,6 +47,14 @@ export function totals(lines: InvLine[]): Group[] {
   }
   return [...groups.values()];
 }
+/** USA: Preise netto, Steuer je Person bei der Anmeldung aufgeschlagen und gerundet. Die Steuer wird nur auf die Positionen verteilt, nie neu berechnet. */
+export function addedTotals(lines: InvLine[], tax: number, amount: number): Group[] {
+  const net = lines.reduce((n, l) => n + l.total, 0);
+  if (net + tax !== amount || net <= 0) throw new ApiError(409, 'Der Rechnungsbetrag passt nicht zur Anmeldung. Bitte die Seite neu laden.');
+  let run = 0, given = 0;
+  for (const l of lines) { run += l.total; const next = Math.round(tax * run / net); l.net = l.total; l.tax = next - given; given = next; }
+  return [{ rate: lines[0].rate ?? null, net, tax, gross: amount }];
+}
 export function manualLines(raw: unknown, amount: number, taxable: boolean): InvLine[] | undefined {
   if (raw == null || (Array.isArray(raw) && !raw.length)) return;
   if (!Array.isArray(raw) || raw.length > 100) throw new ApiError(400,'Ungültige Rechnungspositionen.');

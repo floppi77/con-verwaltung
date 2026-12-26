@@ -6,7 +6,7 @@ const quellen = (import.meta as any).glob(['../public/verwaltung.js', '../public
 
 it('jeder Bereich der Verwaltung hat deutsche und englische Suchwörter', () => {
   const ids = [...new Set(Object.values(quellen).flatMap(s => [...s.matchAll(/\bid: ?'([a-z]+)', ?(?:group: ?'[a-z]+', ?)?ic: ?'/g)].map(m => m[1])))];
-  expect(ids.length).toBeGreaterThan(28);
+  expect(ids.length).toBeGreaterThan(30);
   expect(ids.filter(id => !SECTION_WORDS[id]), 'fehlt in suchwoerter.js').toEqual([]);
   expect(Object.keys(SECTION_WORDS).filter(id => !ids.includes(id)), 'Bereich gibt es nicht').toEqual([]);
   for (const id of ids) expect(wordsFor(id).trim().split(/\s+/).length, id).toBeGreaterThan(5);

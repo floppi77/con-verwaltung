@@ -19,7 +19,7 @@ import type { Snapshot, Variant } from './module/rechnung/layout';
 interface ConInfo { id: string; name: string; first_day: string; last_day: string; time_zone: string; slug: string; settings: string }
 export interface Pay { ref: string; name: string; amount: number; paidMs: number; refundMs: number | null; refundAmount: number | null; live: boolean; status: string; invoices: string[] }
 export interface Inv {
-  lines: Snapshot['lines']; groups?: Snapshot['groups']; phase?: string; taxPoint?: string;
+  lines: Snapshot['lines']; addOn?: boolean; groups?: Snapshot['groups']; phase?: string; taxPoint?: string;
   gbp?: Snapshot['gbp']; jurisdiction?: string; advanceNumber?: string; id: string; number: string; kind: string; issuedMs: number; issueDate: string; periodFrom: string; periodTo: string; taxNote: string; recipient: string; company: string; vatId: string; ref: string; taxMode: string; taxRate: number; net: number; tax: number; gross: number;
   cancels: string; cancelledBy: string; paidDate: string; sentTo: string; sentMs: number | null; variant: string }
 export interface Report {
@@ -155,7 +155,7 @@ export async function collect(env: Env, conId: string): Promise<Report> {
   payments.sort((a, b) => a.paidMs - b.paidMs || a.ref.localeCompare(b.ref));
   const invoices: Inv[] = invRows.map(r => {
     const s = JSON.parse(r.data) as Snapshot;
-    return { lines:s.lines, groups:s.groups, phase:s.phase, taxPoint:s.taxPoint, gbp:s.gbp, jurisdiction:s.jurisdiction, advanceNumber:s.advanceNumber,
+    return { lines:s.lines, addOn:s.addOn, groups:s.groups, phase:s.phase, taxPoint:s.taxPoint, gbp:s.gbp, jurisdiction:s.jurisdiction, advanceNumber:s.advanceNumber,
       id: r.id, number: r.number, kind: r.kind, issuedMs: r.issued_ms, issueDate: s.issueDate, periodFrom: s.periodFrom, periodTo: s.periodTo, taxNote: s.taxNote, recipient: s.recipient.name, company: s.recipient.company, vatId: s.recipient.vatId, ref: s.ref, taxMode: s.taxMode, taxRate: s.taxMode === 'rate' ? s.taxRate : 0,
       net: s.net, tax: s.tax, gross: s.gross, cancels: r.cancels_id ? numOf.get(r.cancels_id) || s.cancels?.number || '' : '', cancelledBy: r.cancelled_by ? numOf.get(r.cancelled_by) || '' : '', paidDate: s.paid?.date || '', sentTo: r.sent_to || '', sentMs: r.sent_ms, variant: s.variant };
   });
@@ -285,7 +285,7 @@ function positionsCsv(r: Report) {
   return csv(x,[r.variant === 'de' ? ['Nummer','Position','Beschreibung','Menge','Einzelpreis brutto','Satz (%)','Netto','Steuer','Brutto','Währung','Gebuchte Tage bzw. Nächte']
     : ['Number','Item','Description','Quantity','Unit gross','Rate (%)','Net','Tax','Gross','Currency','Booked days or nights'],
     ...r.invoices.flatMap(i=>i.lines.map((l,n)=>[i.number,n+1,l.desc,l.qty,money(x,l.unit),
-      String(l.rate ?? (i.taxMode==='rate'?i.taxRate:'')).replace('.',x.dec),money(x,l.net ?? null),money(x,l.tax ?? null),money(x,l.total),r.currency,l.serviceDays?.join(' ')]))]);
+      String(l.rate ?? (i.taxMode==='rate'?i.taxRate:'')).replace('.',x.dec),money(x,l.net ?? null),money(x,l.tax ?? null),money(x,i.addOn ? l.total + (l.tax ?? 0) : l.total),r.currency,l.serviceDays?.join(' ')]))]);
 }
 async function eventsCsv(env: Env,r: Report) {
   const x = TX[r.variant];

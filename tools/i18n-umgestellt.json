@@ -37,5 +37,8 @@
   "public/verwaltung.js",
   "public/zeitzone.js",
   "public/zwei-faktor.js",
-  "public/vorlagen-hinweis.js"
+  "public/vorlagen-hinweis.js",
+  "public/melden.js",
+  "public/verwaltung-meldungen.js",
+  "public/verwaltung-rechtliches.js"
 ]

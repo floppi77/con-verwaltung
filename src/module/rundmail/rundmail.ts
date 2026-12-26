@@ -11,7 +11,7 @@ import { type Kind, checkTexts, conVals, euroL, fillSubject, fillText, paymentBl
 import { randomToken, sha256Hex } from '../../crypto';
 import type { RegSettings } from '../anmeldung/registration';
 import { kickAccess } from '../konten/accounts';
-import { openAmount } from '../anmeldung/signup';
+import { contractText, openAmount } from '../anmeldung/signup';
 import { capacityWarnings, waitlistWarnings } from '../anmeldung/regadmin';
 import { defaultLang, keep, langOf, mailT, type Lang } from '../../i18n/i18n';
 import { modulesOf } from '../../modulkatalog';
@@ -254,7 +254,8 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
           await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ?').bind(hash, reg.id).run();
           // geht die Mail nicht raus, gilt der Link aus der letzten Mail weiter
           undoLink = () => env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ? AND mail_token_hash = ?').bind(before, reg.id, hash).run();
-          foot = '\n\n—\nDeine Anmeldung ansehen, ändern oder stornieren:\n' + m.origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\nDiesen Link bitte nicht weitergeben.';
+          const contract = kindOf(m.audience) === 'zusage' ? await contractText(env, con, reg.id, m.origin, L) : '';
+          foot = '\n\n—\n' + (contract ? contract + '\n\n' : '') + 'Deine Anmeldung ansehen, ändern oder stornieren:\n' + m.origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\nDiesen Link bitte nicht weitergeben.';
         }
         await sendWithImage(env, reg.email, keep(fillSubject(m.subject, vals)), qr => keep(fillText(m.body, vals)) + (qr ? '\n\n' + PAY_IMAGE_NOTE : '') + foot, L, await imageFor(s, reg, m.body, fullName(first))); // Text der Orga bleibt, Fußzeile in der Sprache der Instanz
         await done('sent', ', sent_ms = ?, tries = tries + 1', Date.now()); res.sent++;

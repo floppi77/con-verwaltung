@@ -5,7 +5,9 @@
  * Ergebnis: [{ key, text, args, missing }] – key: Feld (data-rule), text: deutscher Satz (Anzeige über T()/tf()),
  * missing: nur noch nicht ausgefüllt (wird erst nach einem Speicherversuch angemahnt).
  */
-import { accountIn, ibanOk } from './konto.js';
+import { accountIn, ibanOk, isQrIban, routingOk } from './konto.js';
+import { taxRateIn } from './steuer.js';
+import { wayProblems } from './zahlwege.js';
 const p = (key, text, ...args) => ({ key, text, args }), missing = (key, text, ...args) => ({ key, text, args, missing: true });
 /** Während das Jahr getippt wird, steht im Feld z. B. „0002-11-25“ – noch keine Angabe, die sich prüfen lässt. */
 const typed = s => !!s && s >= '2000';
@@ -33,9 +35,19 @@ export function regProblems(s, con = {}) {
   if (s.dayGuests === false && s.overnight === false) out.push(p('stay', 'Bitte Tagesgäste, Übernachtung oder beides anbieten.'));
   const iban = String(s.payIban || '').replace(/[\s-]/g, '').toUpperCase(), inText = iban && accountIn(s.paymentText);
   if (iban && !ibanOk(iban)) out.push((iban.length < 22 ? missing : p)('payIban', 'Die IBAN stimmt nicht – bitte noch einmal prüfen.'));
+  else if (iban && isQrIban(iban)) out.push(p('payIban', 'Das ist eine QR-IBAN. Bitte die normale IBAN des Kontos eintragen, sonst lehnt die Bank die Zahlung ab.'));
   else if (inText && inText.iban !== iban) out.push(p('payIban', 'In der Zahlungsinfo steht eine andere IBAN als im Feld „IBAN“. Bitte angleichen, sonst geht Geld aufs falsche Konto.'));
-  if (iban && !String(s.payHolder || '').trim()) out.push(missing('payHolder', 'Bitte auch den Kontoinhaber eintragen.'));
+  // Großbritannien: Sort Code und Kontonummer, USA: Routing- und Kontonummer
+  const dg = v => String(v || '').replace(/[\s-]/g, ''), sort = dg(s.paySort), rout = dg(s.payRouting), acc = String(s.payAccount || '').trim();
+  if (sort && !/^\d{6}$/.test(sort)) out.push((/^\d{0,5}$/.test(sort) ? missing : p)('paySort', 'Der Sort Code hat 6 Ziffern (z. B. 12-34-56).'));
+  if (rout && !routingOk(rout)) out.push((/^\d{0,8}$/.test(rout) ? missing : p)('payRouting', 'Die Routingnummer (ABA) hat 9 Ziffern, die Prüfsumme stimmt nicht – bitte noch einmal prüfen.'));
+  if (acc && !/^[0-9][0-9 -]{2,18}[0-9]$/.test(acc)) out.push((/^\d{1,3}$/.test(acc) ? missing : p)('payAccount', 'Die Kontonummer besteht aus 4 bis 20 Ziffern.'));
+  else if (acc && !sort && !rout) out.push(missing(s.payKind === 'us' ? 'payRouting' : 'paySort', s.payKind === 'us' ? 'Zur Kontonummer gehört die Routingnummer.' : 'Zur Kontonummer gehört der Sort Code.'));
+  else if (!acc && (sort || rout)) out.push(missing('payAccount', 'Bitte auch die Kontonummer eintragen.'));
+  if ((iban || acc) && !String(s.payHolder || '').trim()) out.push(missing('payHolder', 'Bitte auch den Kontoinhaber eintragen.'));
   if (s.payBic && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/i.test(String(s.payBic).replace(/\s/g, ''))) out.push((String(s.payBic).trim().length < 8 ? missing : p)('payBic', 'Der BIC hat 8 oder 11 Zeichen.'));
+  if (taxRateIn(s.salesTax) === null) out.push(p('salesTax', 'Sales Tax: bitte einen Satz von 0 bis 25 % angeben (höchstens vier Nachkommastellen).'));
+  if (s.payment !== false) for (const [key, text, open] of wayProblems(s, s.currency)) out.push((open ? missing : p)(key, text));
   const names = new Set();
   (s.tariffs || []).forEach((t, i) => {
     const label = String(t.label || '').replace(/\s+/g, ' ').trim(), low = label.toLowerCase();

@@ -5,19 +5,29 @@
  * Dieselbe Logik läuft im Browser (public/i18n.js); hier für Fehlermeldungen, Mails und Server-Seiten.
  */
 import type { Env } from '../env';
-import EN from './en.json';
+import { land } from '../land';
+// @ts-ignore – reines JavaScript-Modul, gemeinsam mit den Tests
+import { usDictionary } from '../../public/us-englisch.js';
+import BRITISH from './en.json';
 
 export type Lang = 'de' | 'en';
 export const LANGS: Lang[] = ['de', 'en'];
 export const isLang = (v: unknown): v is Lang => v === 'de' || v === 'en';
 
 type Pat = { re: RegExp; to: string; lit: string; keep: boolean[]; soft: boolean[] };
-let pats: Pat[] | null = null;
+// Zwei fertige Fassungen: britisch (Vorgabe) und – mit Land USA – amerikanisch. Je Anfrage gewählt, nie gemischt.
+type Book = { words: Record<string, string>; pats: Pat[] | null };
+const GB: Book = { words: BRITISH as Record<string, string>, pats: null };
+let US: Book | null = null;
+const book = (): Book => land() === 'US' ? (US ??= { words: usDictionary(BRITISH), pats: null }) : GB;
+/** Englisches Wörterbuch für das Land dieser Anfrage. */
+export const dictionary = (): Record<string, string> => book().words;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function patterns(): Pat[] {
-  if (pats) return pats;
+  const b = book();
+  if (b.pats) return b.pats;
   // {*} = Teil wird mitübersetzt, {~} = Inhalt von Menschen (Name, Text der Orga) bleibt wie er ist
-  pats = Object.entries(EN as Record<string, string>).filter(([k]) => /\{[*~]\}/.test(k))
+  b.pats = Object.entries(b.words).filter(([k]) => /\{[*~]\}/.test(k))
     .sort((a, b) => b[0].replace(/\{[*~]\}/g, '').length - a[0].replace(/\{[*~]\}/g, '').length) // genaueste zuerst
     .map(([k, v]) => {
       const parts = k.split(/\{[*~]\}/), keep = (k.match(/\{[*~]\}/g) || []).map(x => x === '{~}');
@@ -27,14 +37,14 @@ function patterns(): Pat[] {
       const body = parts.map(esc).join('([\\s\\S]+?)'), tail = parts[parts.length - 1] === '' && parts.length > 1 ? body.replace(/\(\[\\s\\S\]\+\?\)$/, '([\\s\\S]*?)') : body;
       return { re: new RegExp('^' + tail + '$'), to: v, lit: parts.reduce((a, b) => b.length > a.length ? b : a, ''), keep, soft };
     });
-  return pats;
+  return b.pats;
 }
 /** Unübersetzter deutscher Satzteil (kleingeschriebenes Funktionswort oder Wort mit Umlaut)? Dann passt das Muster nicht –
  *  lieber ganz deutsch als halb („Es fehlt ein Datenschutztext for die …“). Namen und Zahlen gelten als neutral. */
 const GERMAN = /(^|[\s(„"–-])(der|die|das|und|oder|nicht|ist|sind|ein|eine|einen|einem|dem|den|des|für|mit|von|vom|zu|zum|zur|bei|beim|auf|aus|nach|noch|nur|wird|werden|kann|bitte|hier|es|wir|du|dich|dir|ich|sie|er|dein|deine|wer|wie|wann|wo|als|auch|schon|gibt|fehlt|ab|bis|im|am|ohne|pro|jetzt|gerade|kein|keine|alle|neu|neue|offen|gesperrt|gelöscht|angemeldet|eingetragen|zugesagt|bezahlt|warten|wartet|z\. B\.)(?=$|[\s.,:;!?)“"–-])|(^|\s)[a-zäöüß]*[äöüß][a-zäöüß]*(?=$|[\s.,:;!?)“"])/;
 const residue = (orig: string, out: string) => out === orig && GERMAN.test(orig);
 function core(s: string, depth: number): string | undefined {
-  const hit = (EN as Record<string, string>)[s];
+  const hit = dictionary()[s];
   if (hit !== undefined) return hit;
   if (depth > 7 || !/[A-Za-zÄÖÜäöüß]/.test(s)) return undefined;
   for (const p of patterns()) {
@@ -71,7 +81,7 @@ export const dots = (orig: string, out: string) => out === orig ? out : out.repl
 /** Fester Text mit Lücken {*}, erst übersetzen, dann füllen – so bleiben Namen, Datumsangaben und Texte von Admins unberührt.
  *  tf('„{*}“ bringt {*} mit.', 'en', title, name) → '{name} is bringing “{title}”.' (Reihenfolge laut Wörterbuch {1}, {2} …) */
 export function tf(key: string, lang: Lang, ...args: (string | number)[]): string {
-  const to = lang === 'en' ? ((EN as Record<string, string>)[key] ?? key) : key;
+  const to = lang === 'en' ? (dictionary()[key] ?? key) : key;
   let i = 0;
   // Endet der Wert selbst mit einem Punkt („Cleo Cl.“), entfällt der Punkt der Vorlage dahinter
   return to.replace(/\{(\d+|\*)\}(\.(?!\.))?/g, (_, n, dot = '') => { const v = String(args[n === '*' ? i++ : Number(n) - 1] ?? ''); return /\.\uE001?$/.test(v) ? v : v + dot; });

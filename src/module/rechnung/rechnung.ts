@@ -1,5 +1,5 @@
 import { receivedOf } from '../../geldfluss';
-import { totals, taxOptions, invoiceDate, manualLines, deductAdvance, optionalRate, type TaxOptions } from './tax';
+import { addedTotals, totals, taxOptions, invoiceDate, manualLines, deductAdvance, optionalRate, type TaxOptions } from './tax';
 import { currency } from '../../currency';
 /**
  * Modul „Rechnungen“: ordentliche Rechnungen als PDF (deutsch, englisch für Großbritannien oder USA).
@@ -22,6 +22,10 @@ import { checkCode } from './echtheit';
 import { certFingerprint, cmsSign, signingKey } from './signatur';
 import { billingOf } from './billing';
 import { invoiceMail } from './mailtext';
+import { cleanAccountNo, cleanRouting, cleanSortCode, isQrIban } from '../../girocode';
+import { land, landChosen, rules } from '../../land';
+import { addedTax } from '../anmeldung/registration';
+import { slipOf } from './zahlteil';
 import { isDemo } from '../../demo/demo-basis';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 
@@ -31,6 +35,8 @@ export interface IssuerCfg extends Issuer { numberPrefix: string }
 const EMPTY_ISSUER: IssuerCfg = { name: '', address: '', email: '', phone: '', website: '', taxNo: '', vatId: '', bank: '', iban: '', bic: '', footer: '', sortCode: '', accountNo: '', routing: '', numberPrefix: 'RE-{JJJJ}-' };
 export interface InvoiceCfg extends TaxOptions { variant: Variant; taxMode: 'none' | 'rate'; taxRate: number; taxNote: string; dueDays: number; intro: string; outro: string; auto: 'off' | 'confirm' | 'paid' }
 const DEFAULT_CFG: InvoiceCfg = { variant: 'de', taxMode: 'none', taxRate: 19, taxNote: '', dueDays: 14, intro: '', outro: '', auto: 'off' };
+/** Vorgaben, solange nichts gespeichert ist: Ausführung und Steuersatz passend zum Land des Veranstalters. */
+const defaultCfg = (): InvoiceCfg => ({ ...DEFAULT_CFG, variant: land() === 'GB' ? 'en-GB' : land() === 'US' ? 'en-US' : 'de', taxRate: rules().tax.rate || DEFAULT_CFG.taxRate });
 const INTRO: Record<Variant, string> = {
   de: 'vielen Dank für Ihre Anmeldung. Wir stellen Ihnen die Teilnahme wie folgt in Rechnung:',
   'en-GB': 'Thank you for registering. We are invoicing your participation as follows:',
@@ -38,45 +44,45 @@ const INTRO: Record<Variant, string> = {
 
 export async function loadIssuer(env: Env): Promise<IssuerCfg> {
   const r = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(ISSUER_KEY).first<{ value: string }>();
-  try { return { ...EMPTY_ISSUER, ...(JSON.parse(r?.value || '{}')) }; } catch { return { ...EMPTY_ISSUER }; }
+  const empty = { ...EMPTY_ISSUER, numberPrefix: rules().prefix };
+  try { return { ...empty, ...(JSON.parse(r?.value || '{}')) }; } catch { return empty; }
 }
 export function cfgOf(con: Pick<ConRow, 'settings'>): InvoiceCfg {
   let r: Partial<InvoiceCfg> = {};
   try { r = JSON.parse(con.settings || '{}').rechnung || {}; } catch { /* Standard */ }
-  return { ...DEFAULT_CFG, ...r, variant: VARIANTS.includes(r.variant as Variant) ? r.variant as Variant : 'de', auto: r.auto === 'confirm' || r.auto === 'paid' ? r.auto : 'off' };
+  const d = defaultCfg();
+  return { ...d, ...r, variant: VARIANTS.includes(r.variant as Variant) ? r.variant as Variant : d.variant, auto: r.auto === 'confirm' || r.auto === 'paid' ? r.auto : 'off' };
 }
 const issuerReady = (i: IssuerCfg) => !!(i.name.trim() && i.address.trim());
 
-/** UK-Sort-Code: 6 Ziffern, geschrieben als 12-34-56. Leer ist erlaubt. */
-export function cleanSortCode(v: unknown): string {
-  const t = String(v ?? '').replace(/[\s-]+/g, '');
-  if (!t) return '';
-  if (!/^\d{6}$/.test(t)) throw new ApiError(400, 'Der Sort Code hat 6 Ziffern (z. B. 12-34-56).');
-  return t.replace(/(\d{2})(\d{2})(\d{2})/, '$1-$2-$3');
-}
-/** US-Routingnummer (ABA): 9 Ziffern mit Prüfsumme. Leer ist erlaubt. */
-export function cleanRouting(v: unknown): string {
-  const t = String(v ?? '').replace(/[\s-]+/g, '');
-  if (!t) return '';
-  const d = [...t].map(Number);
-  if (!/^\d{9}$/.test(t) || (3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + (d[2] + d[5] + d[8])) % 10 !== 0) throw new ApiError(400, 'Die Routingnummer (ABA) hat 9 Ziffern, die Prüfsumme stimmt nicht – bitte noch einmal prüfen.');
-  return t;
-}
-/** Kontonummer (UK/USA): 4 bis 20 Ziffern. Leer ist erlaubt. */
-export function cleanAccountNo(v: unknown): string {
-  const t = String(v ?? '').trim();
-  if (!t) return '';
-  if (!/^[0-9][0-9 -]{2,18}[0-9]$/.test(t)) throw new ApiError(400, 'Die Kontonummer besteht aus 4 bis 20 Ziffern.');
-  return t;
+export { cleanAccountNo, cleanRouting, cleanSortCode };
+/** Britische VAT gibt es nur mit Land Großbritannien – oder wenn noch kein Land gewählt ist (so galt es vor dieser Einstellung). */
+const ukVat = (variant: Variant) => variant === 'en-GB' && (land() === 'GB' || !landChosen());
+/**
+ * Pflichtnummer des Ausstellers. Ohne sie wird keine Rechnung erstellt:
+ *  DE Steuernummer oder USt-IdNr. (§ 14 UStG) · AT UID über 400 € mit Umsatzsteuer (§ 11 UStG) · CH und GB: Steuer darf nur ausweisen, wer registriert ist
+ *  (Art. 27 MWSTG; Finance Act 2008, Schedule 41, para. 2).
+ */
+function needIssuerNo(variant: Variant, cfg: InvoiceCfg, i: IssuerCfg, amount: number) {
+  const c = land(), rate = cfg.taxMode === 'rate', vat = i.vatId.trim();
+  if (c === 'DE' && (variant === 'de' || landChosen()) && !i.taxNo.trim() && !vat) throw new ApiError(400, 'Eine deutsche Rechnung braucht die Steuernummer oder USt-IdNr. des Ausstellers – bitte oben beim Aussteller eintragen.');
+  if (c === 'AT' && rate && !vat && amount > 40000) throw new ApiError(400, 'Rechnungen über 400 € mit Umsatzsteuer brauchen in Österreich die UID-Nummer des Ausstellers – bitte oben beim Aussteller eintragen.');
+  if (c === 'CH' && rate && !vat) throw new ApiError(400, 'Mehrwertsteuer darf nur ausweisen, wer im Register der Steuerpflichtigen eingetragen ist. Bitte die MWST-Nummer beim Aussteller eintragen oder „Ohne Steuer“ wählen.');
+  if (c === 'GB' && landChosen() && rate && !vat) throw new ApiError(400, 'VAT darf nur ausweisen, wer dafür registriert ist. Bitte die VAT-Nummer beim Aussteller eintragen oder „Ohne Steuer“ wählen.');
 }
 /** Hinweise ohne Sperre, z. B. eine britische Rechnung mit VAT ohne VAT-Nummer des Ausstellers. */
 export function invoiceWarnings(variant: Variant, cfg: InvoiceCfg, issuer: IssuerCfg): string[] {
   const w: string[] = [];
-  if (variant === 'de' && cfg.taxMode === 'none' && cfg.basis !== 'small' && !cfg.taxNote.trim()) w.push('Bitte den Grund für die Steuerbefreiung angeben. Bei Kleinunternehmern auf § 19 UStG hinweisen. Gemeinnützigkeit allein genügt nicht.');
-  if (variant === 'en-GB' && cfg.taxMode === 'rate' && currency() !== 'GBP' && !cfg.gbpRate) w.push('Bei britischer VAT in Fremdwährung muss der Steuerbetrag auch in GBP ausgewiesen werden. Bitte vor dem Erstellen den GBP-Kurs eintragen.');
-  if (variant === 'en-GB' && cfg.taxMode === 'rate' && !issuer.vatId.trim()) w.push('Eine britische Rechnung mit VAT braucht die VAT-Nummer des Ausstellers (VAT reg. no.). Bitte beim Aussteller eintragen – sonst fehlt sie auf der Rechnung.');
+  if (land() === 'DE' && variant === 'de' && cfg.taxMode === 'none' && cfg.basis !== 'small' && !cfg.taxNote.trim()) w.push('Bitte den Grund für die Steuerbefreiung angeben. Bei Kleinunternehmern auf § 19 UStG hinweisen. Gemeinnützigkeit allein genügt nicht.');
+  if (land() === 'AT' && cfg.taxMode === 'none' && cfg.basis !== 'small' && !cfg.taxNote.trim()) w.push('Bitte den Grund für die Steuerbefreiung angeben, in Österreich gehört er auf die Rechnung (§ 11 UStG).');
+  if (land() === 'AT' && cfg.taxMode === 'rate' && !issuer.vatId.trim()) w.push('Mit Umsatzsteuer gehört in Österreich die UID-Nummer des Ausstellers auf die Rechnung, spätestens über 400 €. Bitte beim Aussteller eintragen.');
+  if (currency() === 'CHF' && issuerReady(issuer) && !slipOf(sampleSlip(issuer))) w.push('Für den Schweizer Zahlteil mit QR-Code fehlt etwas: Der Aussteller braucht eine Schweizer IBAN und eine Anschrift mit Postleitzahl und Ort in einer eigenen Zeile.');
+  if (ukVat(variant) && cfg.taxMode === 'rate' && currency() !== 'GBP' && !cfg.gbpRate) w.push('Bei britischer VAT in Fremdwährung muss der Steuerbetrag auch in GBP ausgewiesen werden. Bitte vor dem Erstellen den GBP-Kurs eintragen.');
+  if (ukVat(variant) && cfg.taxMode === 'rate' && !issuer.vatId.trim()) w.push('Eine britische Rechnung mit VAT braucht die VAT-Nummer des Ausstellers (VAT reg. no.). Bitte beim Aussteller eintragen – sonst fehlt sie auf der Rechnung.');
   return w;
 }
+/** Kleinste Rechnung zum Prüfen, ob ein Zahlteil möglich ist. */
+const sampleSlip = (i: IssuerCfg) => ({ kind: 'invoice', gross: 100, paid: null, currency: currency(), land: land(), issuer: i, recipient: { name: '', company: '', address: '' }, number: '1', ref: '' }) as unknown as Snapshot;
 /** IBAN prüfen (Länge und Prüfziffer, Modulo 97). Leer ist erlaubt. */
 export function cleanIban(v: unknown): string {
   const t = String(v ?? '').replace(/\s+/g, '').toUpperCase();
@@ -85,6 +91,7 @@ export function cleanIban(v: unknown): string {
   const n = (t.slice(4) + t.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55));
   let rest = 0; for (const ch of n) rest = (rest * 10 + Number(ch)) % 97;
   if (rest !== 1) throw new ApiError(400, 'Die Prüfziffer der IBAN stimmt nicht – bitte noch einmal prüfen.');
+  if (isQrIban(t)) throw new ApiError(400, 'Das ist eine QR-IBAN. Bitte die normale IBAN des Kontos eintragen, sonst lehnt die Bank die Zahlung ab.');
   return t.replace(/(.{4})/g, '$1 ').trim();
 }
 const oneLine = (v: unknown, max: number, label: string) => line(v, max, label, false);
@@ -107,7 +114,7 @@ export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
     ORDER BY r.ref_no LIMIT 2000`).bind(con.id).all<{ id: string; ref_no: number; partial: number | null; email: string; amount: number; name: string; billing: string }>();
   const regs = await loadRegSettings(env, con);
   const warnings = Object.fromEntries(VARIANTS.map(v => [v, invoiceWarnings(v, cfg, issuer)]));
-  return json({ canEdit: who.admin, issuer, cfg, warnings, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(summary), mailReady: !!(await mailCfg(env)),
+  return json({ canEdit: who.admin, issuer, cfg, land: landChosen() ? land() : '', salesTax: addedTax(regs), warnings, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(summary), mailReady: !!(await mailCfg(env)),
     fingerprint: who.admin ? await certFingerprint(env, issuer.name || 'Con-Verwaltung').catch(() => '') : '',
     candidates: regs.payment === false ? [] : cand.results.map(c => ({ id: c.id, partial: c.partial, ref: refText(regs, c.ref_no), email: c.email, amount: c.amount, name: c.name || '', billing: billingOf(c.billing) })) });
 }
@@ -125,7 +132,7 @@ export async function rechnungSaveIssuer(req: Request, env: Env, con: ConRow) {
   const b = await readBody(req);
   const next: IssuerCfg = { name: line(b.name, 120, 'den Namen des Ausstellers'), address: multiline(b.address, 300), email: oneLine(b.email, 120, 'die E-Mail-Adresse'), phone: oneLine(b.phone, 40, 'die Telefonnummer'),
     website: oneLine(b.website, 120, 'die Webseite'), taxNo: oneLine(b.taxNo, 40, 'die Steuernummer'), vatId: oneLine(b.vatId, 30, 'die USt-IdNr.'), bank: oneLine(b.bank, 80, 'die Bank'),
-    iban: cleanIban(b.iban), bic: oneLine(b.bic, 15, 'den BIC').toUpperCase(), sortCode: cleanSortCode(b.sortCode), accountNo: cleanAccountNo(b.accountNo), routing: cleanRouting(b.routing), footer: oneLine(b.footer, 160, 'die Fußzeile'), numberPrefix: String(b.numberPrefix ?? EMPTY_ISSUER.numberPrefix).trim() };
+    iban: cleanIban(b.iban), bic: oneLine(b.bic, 15, 'den BIC').toUpperCase(), sortCode: cleanSortCode(b.sortCode), accountNo: cleanAccountNo(b.accountNo), routing: cleanRouting(b.routing), footer: oneLine(b.footer, 160, 'die Fußzeile'), numberPrefix: String(b.numberPrefix ?? rules().prefix).trim() };
   if (!next.address.trim()) throw new ApiError(400, 'Bitte die Anschrift des Ausstellers eintragen.');
   if (next.email && !EMAIL.test(next.email)) throw new ApiError(400, 'Bitte eine gültige E-Mail-Adresse eingeben (z. B. kasse@example.org) oder das Feld leer lassen.');
   if (next.vatId && !vatIdOk(next.vatId)) throw new ApiError(400, 'Die USt-IdNr. passt nicht: Sie beginnt mit dem Länderkürzel, z. B. „DE123456789“ (neun Ziffern) oder „ATU12345678“. Ohne USt-IdNr. das Feld leer lassen.');
@@ -142,7 +149,8 @@ export async function rechnungSaveCfg(req: Request, env: Env, con: ConRow) {
   if (b.taxMode === 'rate' && rate === undefined) throw new ApiError(400, 'Bitte einen Steuersatz zwischen 0 und 100 % eintragen.');
   const dueDays = Number(b.dueDays ?? 14);
   if (!Number.isInteger(dueDays) || dueDays < 0 || dueDays > 365) throw new ApiError(400, 'Die Zahlungsfrist liegt zwischen 0 und 365 Tagen.');
-  const next: InvoiceCfg = { ...taxOptions(b), variant, taxMode: b.taxMode === 'rate' ? 'rate' : 'none', taxRate: b.taxMode === 'rate' ? rate! : DEFAULT_CFG.taxRate, taxNote: multiline(b.taxNote, 400), dueDays,
+  const added = addedTax(await loadRegSettings(env, con)); // USA: Der Satz kommt aus „Preise“, damit Anmeldung und Rechnung dasselbe rechnen
+  const next: InvoiceCfg = { ...taxOptions(added ? { ...b, taxMode: 'rate', dayRate: '', nightRate: '' } : b), variant, taxMode: added || b.taxMode === 'rate' ? 'rate' : 'none', taxRate: added || (b.taxMode === 'rate' ? rate! : defaultCfg().taxRate), taxNote: multiline(b.taxNote, 400), dueDays,
     intro: multiline(b.intro, 600), outro: multiline(b.outro, 600), auto: b.auto === 'confirm' || b.auto === 'paid' ? b.auto : 'off' };
   // nur diesen Teil schreiben: gleichzeitig gespeicherte andere Einstellungen der Con bleiben
   await env.DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.rechnung', json(?)), rev = rev + 1 WHERE id = ?").bind(JSON.stringify(next), con.id).run();
@@ -201,6 +209,7 @@ async function insertInvoice(env: Env, con: ConRow, o: { registrationId: string 
 type InvoiceInput = { registrationId: string; recipient: Recipient; variant?: Variant; advance?: boolean; items?: unknown; taxPoint?: unknown; periodFrom?: unknown; periodTo?: unknown };
 type Registration = NonNullable<Awaited<ReturnType<typeof registrationForInvoice>>>;
 type InvoiceData = Pick<Registration, 'ref' | 'amount' | 'persons' | 'exact'> & {
+  ways?: Snapshot['ways'];
   reg: Pick<Registration['reg'], 'paid_ms' | 'paid_amount' | 'refund_ms' | 'email'>;
 };
 
@@ -209,10 +218,10 @@ async function prepareInvoice(env: Env, con: ConRow, o: InvoiceInput) {
   const issuer = await loadIssuer(env), cfg = cfgOf(con);
   if (!issuerReady(issuer)) throw new ApiError(400, 'Bitte zuerst die Angaben zum Rechnungsaussteller eintragen (Name und Anschrift).');
   const variant = o.variant && VARIANTS.includes(o.variant) ? o.variant : cfg.variant;
-  if (variant === 'de' && !issuer.taxNo.trim() && !issuer.vatId.trim()) throw new ApiError(400, 'Eine deutsche Rechnung braucht die Steuernummer oder USt-IdNr. des Ausstellers – bitte oben beim Aussteller eintragen.');
   const regId = o.registrationId, d = await registrationForInvoice(env, con, regId);
   if (!d) throw new ApiError(404, 'Diese Anmeldung gibt es nicht (mehr).');
   if (d.reg.status !== 'confirmed') throw new ApiError(409, 'Eine Rechnung gibt es erst nach der Zusage.');
+  needIssuerNo(variant, cfg, issuer, d.amount);
   if (d.amount <= 0) throw new ApiError(409, 'Diese Anmeldung kostet nichts – eine Rechnung ist nicht nötig.');
   const dup = await env.DB.prepare("SELECT number FROM invoices WHERE registration_id = ? AND kind = 'invoice' AND cancelled_by IS NULL").bind(regId).first<{ number: string }>();
   if (dup) throw new ApiError(409, 'Es gibt schon die Rechnung ' + dup.number + ' für diese Anmeldung. Für eine neue erst diese stornieren.');
@@ -234,7 +243,7 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
   const recipient = cleanRecipient(o.recipient as unknown as Record<string, unknown>);
   // Positionen wie auf der Anmeldeseite; weicht der Betrag ab (von Hand geändert), eine Pauschalzeile über den Betrag
   const taxable = cfg.taxMode === 'rate';
-  if (variant === 'en-GB' && taxable && currency() !== 'GBP' && !cfg.gbpRate)
+  if (ukVat(variant) && taxable && currency() !== 'GBP' && !cfg.gbpRate)
     throw new ApiError(400,'Bitte einen positiven GBP-Kurs mit Datum und Quelle angeben.');
   const baseRate = taxable ? cfg.taxRate : null;
   // Zeitraum der Personen, die auf der Rechnung stehen (Helfer sind kostenlos dabei und haben keine Zeilen)
@@ -243,15 +252,19 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
   const periodFrom = invoiceDate(o.periodFrom) || dates.map(a => a[0]).sort()[0] || con.first_day;
   const periodTo = invoiceDate(o.periodTo) || dates.map(a => a[1]).sort().at(-1) || con.last_day;
   if (periodFrom > periodTo) throw new ApiError(400,'Ungültiges Belegdatum.');
-  let lines: InvLine[] = manualLines(o.items,d.amount,taxable) ?? (d.exact
-    ? d.persons.flatMap(p => p.lines.map(l => ({
+  // USA: Steuer wurde bei der Anmeldung je Person aufgeschlagen. Die gewöhnliche Rechnung zeigt sie genauso (Preise netto, Steuer, Gesamt);
+  // bei Teilrechnungen, eigenen Positionen oder festem Betrag steht der Endbetrag, die Steuer wird herausgerechnet.
+  const own = manualLines(o.items, d.amount, taxable), all = d.persons.flatMap(p => p.lines), added = d.exact && all.some(l => l.tax);
+  const addOn = added && taxable && !own && !o.advance && !prior;
+  let lines: InvLine[] = own ?? (d.exact && (!added || addOn)
+    ? d.persons.flatMap(p => p.lines.filter(l => !l.tax).map(l => ({
         serviceDays: o.periodFrom || o.periodTo ? undefined : p.days.slice().sort(),
         rate: taxable ? (p.stay === 'night' ? cfg.nightRate : cfg.dayRate) ?? cfg.taxRate : null, desc: (d.persons.length > 1 ? p.name + ' – ' : '') + lineText(l.label, variant), qty: l.qty, unit: l.unit, total: l.sum })))
     : [{ desc: variant === 'de' ? 'Teilnahme an „' + con.name + '“' : 'Participation in “' + con.name + '”', qty: 1, unit: d.amount, total: d.amount, rate: baseRate }]);
   const issueDate = zonedParts(Date.now(), con.time_zone).date;
   let paid = d.reg.paid_ms ? { date: zonedParts(d.reg.paid_ms, con.time_zone).date, amount: d.reg.paid_amount ?? d.amount } : null;
   const de = variant === 'de';
-  let groups = totals(lines);
+  let groups = addOn ? addedTotals(lines, all.reduce((n, l) => n + (l.tax ? l.sum : 0), 0), d.amount) : totals(lines);
   if (o.advance) {
     if (prior || !paid || paid.amount <= 0 || paid.amount >= d.amount || d.reg.refund_ms)
       throw new ApiError(409,'Für eine Anzahlung ist eine gebuchte Teilzahlung ohne Rückzahlung erforderlich.');
@@ -274,14 +287,15 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
     paid = paid.amount > prior.gross ? { ...paid, amount: paid.amount - prior.gross } : null;
   }
   const gross = groups.reduce((n,g) => n+g.gross,0), tax = groups.reduce((n,g) => n+g.tax,0);
-  const taxPoint = invoiceDate(o.taxPoint) || (o.advance ? paid!.date : variant === 'en-GB' ? [periodTo, issueDate, paid?.date || issueDate].sort()[0] : '');
+  const taxPoint = invoiceDate(o.taxPoint) || (o.advance ? paid!.date : ukVat(variant) ? [periodTo, issueDate, paid?.date || issueDate].sort()[0] : '');
   const snap: Omit<Snapshot, 'number'> = { v: 1, currency: currency(), variant, kind: 'invoice', issueDate, conName: con.name, ref: d.ref, periodFrom, periodTo, dueDate: datePlus(issueDate, cfg.dueDays),
     phase: o.advance ? 'advance' : prior ? 'final' : 'regular', advanceNumber: prior?.number, taxPoint, groups,
     jurisdiction: variant === 'en-US' ? cfg.jurisdiction : undefined,
-    gbp: variant === 'en-GB' && taxable && currency() !== 'GBP' && cfg.gbpRate ? { rate: cfg.gbpRate, source: cfg.rateSource!, date: cfg.rateDate!, amount: Math.round(tax*cfg.gbpRate) } : undefined,
+    ...(landChosen() ? { land: land() } : {}), ...(addOn ? { addOn: true } : {}),
+    gbp: ukVat(variant) && taxable && currency() !== 'GBP' && cfg.gbpRate ? { rate: cfg.gbpRate, source: cfg.rateSource!, date: cfg.rateDate!, amount: Math.round(tax*cfg.gbpRate) } : undefined,
     issuer: pickIssuer(issuer), recipient, lines, taxMode: cfg.taxMode, taxRate: cfg.taxRate,
-    taxNote: taxable ? '' : cfg.basis === 'small' ? (de ? 'Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.' : 'Small business exemption under section 19 German VAT Act.') : cfg.taxNote,
-    gross, net: gross-tax, tax, paid, intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '', ...(sample ? { sample: true } : {}) };
+    taxNote: taxable ? '' : cfg.basis === 'small' ? (de ? rules().tax.smallNote : rules().tax.smallNoteEn) : cfg.taxNote,
+    gross, net: gross-tax, tax, paid, intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '', ...(sample ? { sample: true } : {}), ...(d.ways ? { ways: d.ways } : {}) };
   return { snap, registrationId: o.registrationId, prefix: issuer.numberPrefix, email: d.reg.email, warnings: invoiceWarnings(variant, cfg, issuer) };
 }
 

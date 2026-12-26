@@ -890,3 +890,13 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .kue-al{background:#2e1f0c;color:#ffd9a3}}
 :root[data-theme="dark"] .kue-al{background:#2e1f0c;color:#ffd9a3}
 .picks{border:0;padding:0;margin:0;display:grid;gap:8px}.picks legend{font-weight:700;margin-bottom:6px;padding:0}.pick{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:12px;padding:10px 12px;cursor:pointer}.pick:has(input:checked){border-color:var(--mark);background:color-mix(in srgb,var(--mark) 8%,transparent)}.pick input{margin-top:4px;flex:none}.pick small{display:block;color:var(--muted)}
+/* Einladung prüfen: Empfänger zum Abwählen */
+.inv-guests{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:0 18px}
+.inv-guest{display:flex;align-items:center;gap:12px;min-height:46px;padding:5px 2px;border-bottom:1px solid var(--border);cursor:pointer}
+.inv-guest .grow{min-width:0;flex:1}.inv-guest b,.inv-guest small{display:block;overflow-wrap:anywhere}.inv-guest small{color:var(--muted)}
+.inv-guest input{width:20px;height:20px;flex:none;margin:0}
+.inv-guest.off b{font-weight:500;color:var(--muted);text-decoration:line-through}
+
+/* Zahlungswege (Texte): je Weg ein Schalter, darunter seine Felder */
+.pay-ways .way{border:1px solid var(--border);border-radius:14px;padding:4px 14px}.pay-ways .way.on{border-color:var(--border-strong)}.pay-ways .way-b{padding:4px 0 14px}.pay-ways .way .pay-acc{margin:0}
+.way-o{display:grid;gap:6px;justify-items:end;padding-bottom:12px;border-bottom:1px solid var(--border)}.way-o .cols{width:100%}

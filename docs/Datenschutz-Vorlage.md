@@ -81,6 +81,7 @@ Eine Einwilligung kannst du jederzeit für die Zukunft widerrufen: Einladungen �
 
 - **Hosting:** Die App läuft bei der Cloudflare, Inc. (USA) bzw. Cloudflare Germany GmbH. Die Datenbank ist [in der EU gespeichert – bitte für eure Instanz prüfen: Cloudflare-Dashboard › D1 › Datenbank › Standort/Rechtsraum]. Anfragen laufen über das weltweite Netz von Cloudflare. Mit Cloudflare besteht ein Vertrag zur Auftragsverarbeitung (Data Processing Addendum); Cloudflare ist nach dem EU-US Data Privacy Framework zertifiziert.
 - **E-Mail-Versand:** Mails verschicken wir über {Mail-Anbieter}. Er erhält deine E-Mail-Adresse und den Inhalt der Mail; mit ihm besteht ein Vertrag zur Auftragsverarbeitung.
+- {Zahlungsdienste}
 - **Push-Benachrichtigungen** (nur wenn du sie einschaltest) laufen über den Dienst deines Browser-Herstellers, z. B. Apple, Google oder Mozilla.
 
 Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.

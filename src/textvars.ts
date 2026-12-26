@@ -1,17 +1,21 @@
-import { currency } from './currency';
+import { money } from './currency';
 import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, requireOrga, settingsOf } from './con';
 import { line, multiline } from './rules';
 import { plain } from './richtext';
 import type { RegSettings } from './module/anmeldung/registration';
-import { accountIn, euro as euroDe, loadRegSettings, mealRule, singleNightPrice } from './module/anmeldung/registration';
-import { type Lang, defaultLang, tf } from './i18n/i18n';
+import { accountIn, addedTax, euro as euroDe, loadRegSettings, mealRule, singleNightPrice } from './module/anmeldung/registration';
+import { type Lang, defaultLang, t, tf } from './i18n/i18n';
 import { type Step, autoOf } from './purge';
 import { accountPurgeText, accountPurgeYears } from './module/konten/frist';
 import { privacyValues } from './datenschutz-werte';
-import { accountOf, ibanText, payCard, payImageNote } from './girocode';
+import { accountOf, accountRows, payCard, payImageNote } from './girocode';
+import { amountLinks, onlyTransfer, payWays, wayText, waysIn } from './zahlwege';
+import { rules } from './land';
 import englishNames from './i18n/placeholders.json';
+// @ts-ignore – reines JavaScript-Modul (auch im Browser)
+import { rateText } from '../public/steuer.js';
 
 /**
  * Platzhalter für Rundmails und Einladungen ({Vorname}, {Con-Datum} …) und gespeicherte Textbausteine.
@@ -74,6 +78,7 @@ export const VARS: VarDef[] = [
   { key: 'Anzeige Pinnwand-Name', label: 'wie man auf der Pinnwand erscheint (Namensregel)', kinds: ['seite'] },
   { key: 'Einladungs-Erinnerungen', label: 'Anzahl Erinnerungen bei „Erst Einladung, dann alle“ (sonst leer)', kinds: ['seite'], optional: true },
   { key: 'Mail-Anbieter', label: 'Anbieter des E-Mail-Versands', kinds: ['seite'], hint: 'Die App kennt den Anbieter nicht (kein Mailversand eingerichtet oder eigener SMTP-Server) – bitte den Anbieter selbst in den Text schreiben.' },
+  { key: 'Zahlungsdienste', label: 'Satz zu PayPal, Wero und weiteren Zahlungswegen (nur, wenn ihr sie anbietet)', kinds: ['seite'], optional: true },
   { key: 'Löschung Archiv', label: 'Satz zum automatischen Löschen archivierter Cons (wenn eingeschaltet)', kinds: ['seite'], optional: true },
   { key: 'Löschung Protokoll', label: 'wann Protokolleinträge gelöscht werden, z. B. „nach 12 Monaten“', kinds: ['seite'] },
   { key: 'Stand', label: '„Stand: Monat Jahr“ – wann der Datenschutztext zuletzt geändert wurde', kinds: ['seite'], optional: true },
@@ -94,7 +99,7 @@ export const usesPerson = (texts: string[], keys: string[]) => texts.some(t => t
 const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** Betrag in der Sprache der Texte: „42,00 €“ bzw. „€42.00“ */
-export const euroL = (c: number, L: Lang = 'de') => L === 'en' ? (c / 100).toLocaleString('en-GB', { style: 'currency', currency: currency() }) : euroDe(c);
+export const euroL = (c: number, L: Lang = 'de') => money(c, L);
 const euro = euroDe;
 /** „25.–28. November 2027“, „30. Oktober – 2. November 2027“ oder „25. November 2027“ (englisch: „25–28 November 2027“) */
 export function conDate(con: ConRow, L: Lang = 'de'): string {
@@ -150,6 +155,7 @@ export function pricesText(s: RegSettings, types: PriceType[], L: Lang = 'de'): 
     else out.push(T('Übernachtung pro Nacht:'), ...types.map(t => '– ' + t.name + ': ' + one(t.price_night, t.price_night_meals, night)));
   }
   if (s.dayGuests) out.push(T('Tagesgäste pro Tag: {*}', one(s.prices.dayGuest, s.prices.dayGuestMeals, day)));
+  if (addedTax(s)) out.push(T('Dazu kommt Sales Tax ({*}).', rateText(addedTax(s), L === 'en')));
   return out.join('\n');
 }
 /** Werte, die für die ganze Con gleich sind (leer = nicht eingetragen). Infotext und Zahlungsinfo mit ihren Platzhaltern ersetzt. */
@@ -182,9 +188,13 @@ export function paymentInfo(s: RegSettings, v: Record<string, string>, number: n
 }
 /** Ist ein Konto hinterlegt und nennt der Text der Orga die IBAN nicht selbst, stehen Empfänger, IBAN und BIC darunter. */
 export function withAccount(text: string, s: RegSettings, L: Lang = 'de') {
-  const a = accountOf(s);
-  if (!a || text.replace(/[^A-Za-z0-9]/g, '').toUpperCase().includes(a.iban)) return text;
-  return (text.trim() ? text.trimEnd() + '\n\n' : '') + tf('Empfänger: {*}', L, a.holder) + '\nIBAN: ' + ibanText(a.iban) + (a.bic ? '\nBIC: ' + a.bic : '');
+  const a = accountOf(s), more = wayText(s, text, L), join = (...x: string[]) => [text.trim() ? text.trimEnd() : '', ...x].filter(Boolean).join('\n\n');
+  if (!a) return more.length ? join(...more) : text;
+  // Nennt der Text der Orga das Konto schon selbst (IBAN bzw. Kontonummer samt Sort Code/Routingnummer), steht es nicht doppelt da
+  const flat = text.replace(/[^A-Za-z0-9]/g, '').toUpperCase(), digits = (x?: string) => (x || '').replace(/\D/g, '');
+  if (a.iban ? flat.includes(a.iban) : flat.includes(digits(a.account)) && flat.includes(digits(a.sort || a.routing))) return more.length ? join(...more) : text;
+  // Mehrere Wege: jeder mit eigener Überschrift, damit klar ist, dass einer genügt
+  return join((payWays(s, 0).length ? tf('Such dir einen Weg aus – einer genügt.', L) + '\n\n' + tf('Überweisung', L) + '\n' : '') + tf('Empfänger: {*}', L, a.holder) + accountRows(a).slice(1).map(([label, shown]) => '\n' + t(label, L) + ': ' + shown).join(''), ...more);
 }
 /** Anmeldungs-Einstellungen mit ersetzten Platzhaltern in Infotext, Datenschutz und Zahlungsinfo – für alles, was Teilnehmende sehen. */
 export async function withTexts(env: Env, con: ConRow, s: RegSettings, origin: string, number?: number, name = ''): Promise<RegSettings> {
@@ -218,7 +228,10 @@ export const personValues = (p: PersonVals): Record<string, string> => ({
 /** Anmeldenummer, wie sie im Verwendungszweck steht (z. B. SC-0042). */
 export const refNo = (s: { refPrefix: string }, n: number) => (s.refPrefix ? s.refPrefix + '-' : '') + String(n).padStart(4, '0');
 /** Verwendungszweck der Überweisung: Anmeldenummer, auf Wunsch (Name im Verwendungszweck) mit dem Namen der anmeldenden Person. */
-export const payRef = (s: { refPrefix: string; refName?: boolean }, n: number, name = '') => refNo(s, n) + (s.refName === true && name.trim() ? ' ' + name.trim() : '');
+export const payRef = (s: { refPrefix: string; refName?: boolean }, n: number, name = '') => {
+  const full = refNo(s, n) + (s.refName === true && name.trim() ? ' ' + name.trim() : '');
+  return rules().pay === 'uk' && full.length > 18 ? refNo(s, n) : full; // Großbritannien: Das Referenzfeld der Banken fasst nur 18 Zeichen
+};
 /** Nennt der Zahlungstext der Orga den Verwendungszweck schon selbst ({Verwendungszweck})? Dann hängt die App ihn nicht noch einmal an. */
 export const namesRef = (paymentText: string | null | undefined, ref: string) => !!ref && (paymentText || '').includes(ref);
 /** Beispielperson für Vorschau, Probe und die Platzhalter-Knöpfe: Anna Beispiel, Nummer 42, 42 €. */
@@ -233,12 +246,12 @@ export function paymentBlock(r: { amount: number; amount_override: number | null
   if (r.paid_ms && s.payment !== false) {
     const rest = Math.max(0, amount - (r.paid_amount ?? amount)); // seit der Zahlung teurer geworden
     if (!rest) return T('Deine Zahlung ist schon bei uns eingegangen – danke!');
-    return T('Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte überweise sie.', euro(rest)) + zweck + (s.paymentText ? '\n\n' + s.paymentText : '');
+    return T(onlyTransfer(s) ? 'Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte überweise sie.' : 'Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte zahle sie nach.', euro(rest)) + zweck + (s.paymentText ? '\n\n' + amountLinks(s.paymentText, s, rest) : '');
   }
   const board = s.boardAccess !== false; // ohne Teilnehmer-Konten kein Pinnwand-Zugang per Mail
   if (r.helper || amount <= 0) return T(r.helper ? 'Als Helfer bist du kostenlos dabei' : 'Deine Teilnahme ist kostenlos') + T(' – du musst nichts überweisen.') + (board ? T(' Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.') : '');
   // Mit eigenem Verwendungszweck ist der Text der Orga schon die ganze Anleitung („Bitte überweise …“) – davor steht dann nur der Betrag
-  return T(own ? 'Fälliger Betrag: {*}' : 'Bitte überweise {*}.', euro(amount)) + zweck + (s.paymentText ? '\n\n' + s.paymentText : '') +
+  return T(own ? 'Fälliger Betrag: {*}' : onlyTransfer(s) ? 'Bitte überweise {*}.' : 'Bitte bezahle {*}.', euro(amount)) + zweck + (s.paymentText ? '\n\n' + amountLinks(s.paymentText, s, amount) : '') +
     '\n\n' + T(board ? 'Sobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung mit deinem Zugang zur Pinnwand.' : 'Sobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung.') + (cancelText(s, L) ? '\n\n' + cancelText(s, L) : '');
 }
 
@@ -313,14 +326,14 @@ export async function pageTextPreview(req: Request, env: Env, con: ConRow) {
   checkPageTexts([{ label: 'Infotext', text: t.infoText }, { label: 'Datenschutz', text: t.privacyText }, { label: 'Zahlungsinfo', text: t.paymentText }]);
   const saved = await loadRegSettings(env, con), origin = new URL(req.url).origin, v = await conVals(env, con, saved, origin), L = await defaultLang(env);
   // Kürzel und „Name im Verwendungszweck“ aus dem Entwurf, damit die Vorschau auch Ungespeichertes zeigt
-  const s = { ...saved, paymentText: t.paymentText, ...(b.refPrefix === undefined ? {} : { refPrefix: String(b.refPrefix).trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10) }), ...(b.refName === undefined ? {} : { refName: b.refName === true }), ...accountIn(b, saved) };
+  const s = { ...saved, paymentText: t.paymentText, ...(b.refPrefix === undefined ? {} : { refPrefix: String(b.refPrefix).trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10) }), ...(b.refName === undefined ? {} : { refName: b.refName === true }), ...accountIn(b, saved), ...waysIn(b, saved, false) };
   const pay = paymentInfo(s, v, 42, sampleName(L), L);
   // die ganze Zusage-Mail mit einer Beispielperson: Anrede, Zusage, Zahlung und der Hinweis mit dem persönlichen Link
   const vals = { ...v, ...samplePerson({ ...s, paymentText: plain(pay) }, L) };
   const mail = !b.mailBody ? null : { subject: fillSubject(line(b.mailSubject, 120, 'einen Betreff', false), vals),
     text: fillText(multiline(b.mailBody, 8000), vals) + (payCard(s, 4200, payRef(s, 42, sampleName(L)))?.qr && usesPerson([multiline(b.mailBody, 8000)], ['Zahlung', 'Zahlungsinfo']) ? '\n\n' + payImageNote(L) : '') + '\n\n—\n' + tf('Deine Anmeldung ansehen, ändern oder stornieren:', L) + '\n' + origin + '/c/' + con.slug + '/anmeldung#t=…\n' + tf('Diesen Link bitte nicht weitergeben.', L) };
   const empty = [...new Set(Object.values(t).flatMap(tokens).map(k => BY.get(norm(k))!).filter(x => !x.person && !x.optional && !v[x.key]).map(x => '{' + x.key + '} ist leer: ' + (x.hint || 'kein Wert eingetragen.')))];
-  return json({ infoText: fillText(t.infoText, v), privacyText: fillText(t.privacyText, v), paymentText: pay, ownPaymentText: fillText(t.paymentText, { ...v, Verwendungszweck: payRef(s, 42, sampleName(L)) }), mail, pay: payCard(s, 4500, payRef(s, 42, sampleName(L))),
+  return json({ infoText: fillText(t.infoText, v), privacyText: fillText(t.privacyText, v), paymentText: pay, ownPaymentText: fillText(t.paymentText, { ...v, Verwendungszweck: payRef(s, 42, sampleName(L)) }), mail, pay: payCard(s, 4500, payRef(s, 42, sampleName(L))), ways: payWays(s, 4500),
     exampleRef: usesPerson([t.paymentText], ['Verwendungszweck']), ref: payRef(s, 42, sampleName(L)), privacyOff: s.privacyOff === true, empty });
 }
 

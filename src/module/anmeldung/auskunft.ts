@@ -10,6 +10,7 @@ import { MEALS, signupPolls } from '../essen/meals';
 import { type Lang, defaultLang, keep } from '../../i18n/i18n';
 import { plain } from '../../richtext';
 import { matchKey } from '../konten/accounts';
+import { dateLocale } from '../../land';
 
 /*
  * Datenauskunft nach Art. 15 DSGVO: alles, was die Con-Verwaltung zu einer Person gespeichert hat, als Text –
@@ -93,10 +94,11 @@ async function pick(env: Env, to: string, who: Who | null) {
   return { mainRegs, asCompanion, regs, persons, accounts, people };
 }
 
+const REP: Record<string, string> = { open: 'noch nicht entschieden', removed: 'entfernt', kept: 'blieb stehen', answered: 'beantwortet' };
 /** Text der Auskunft. who = nur diese eine Person (selbst angefordert), null = alles zur Adresse (Admin). */
 export async function compose(env: Env, con: ConRow, origin: string, to: string, first: string, companions: boolean, who: Who | null, lang: Lang = 'de') {
   const tz = con.time_zone || 'Europe/Berlin';
-  const when = (ms: number | null | undefined) => ms ? new Date(ms).toLocaleString(lang === 'en' ? 'en-GB' : 'de-DE', { timeZone: tz, day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + (lang === 'en' ? '' : ' Uhr') : '–';
+  const when = (ms: number | null | undefined) => ms ? new Date(ms).toLocaleString(dateLocale(lang), { timeZone: tz, day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + (lang === 'en' ? '' : ' Uhr') : '–';
   const inst = await env.DB.prepare("SELECT value FROM settings WHERE key = 'instance_name'").first<{ value: string }>();
   const instName = inst ? JSON.parse(inst.value) as string : 'Con-Verwaltung';
   const { mainRegs, asCompanion, regs, persons, accounts, people } = await pick(env, to, who);
@@ -110,7 +112,7 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
   const h = (t: string) => { L.push('', '', '=== ' + t + ' ==='); };
   const row = (k: string, v: unknown) => { L.push(k + ': ' + val(OWN.has(k.trim()) ? own(v) : v)); };
   L.push('Hallo' + (first ? ' ' + own(first) : '') + ',', '',
-    'du hast Auskunft über deine bei uns gespeicherten Daten verlangt (Art. 15 DSGVO). Hier steht alles, was wir auf unserer Seite („' + own(instName) + '“) zu dir gespeichert haben – Stand ' + when(Date.now()) + '.' +
+    'du hast Auskunft über deine bei uns gespeicherten Daten verlangt. Hier steht alles, was wir auf unserer Seite („' + own(instName) + '“) zu dir gespeichert haben – Stand ' + when(Date.now()) + '.' +
     (!companions ? '' : who ? ' Pinnwand und Konto deiner Begleitpersonen sind nicht dabei: Diese Auskunft bekommt jede Person nur selbst.' : ' Begleitpersonen mit eigener E-Mail-Adresse bekommen ihre Pinnwand- und Konto-Daten auf Wunsch selbst.'));
 
   // --- Anmeldungen
@@ -204,6 +206,7 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
     push: 'SELECT COUNT(*) AS n FROM push_subs WHERE person_id = ?',
     prefs: 'SELECT fav_new, fav_free, remind_min FROM notify_prefs WHERE person_id = ?',
     cal: 'SELECT created_ms, fetched_ms FROM calendar_keys WHERE person_id = ?',
+    rep: 'SELECT excerpt, created_ms, status, decision, statement FROM reports WHERE author_id = ? ORDER BY created_ms',
     sks: 'SELECT from_ms, until_ms, kinds, kind_text FROM runde_gesucht WHERE person_id = ? ORDER BY from_ms',
   };
   const keys = Object.keys(Q) as (keyof typeof Q)[];
@@ -252,9 +255,21 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
     const skKinds = (sk: { kinds: string; kind_text: string }) => { let k: string[] = []; try { k = JSON.parse(sk.kinds); } catch { /* leer */ } return [...k, sk.kind_text].filter(Boolean).join(', '); };
     if (sks.length) row('Sucht eine Runde', sks.map(sk => { const k = skKinds(sk), span = when(sk.from_ms) + ' bis ' + when(sk.until_ms); return k ? span + ' (' + k + ')' : span; }).join('; ')
       + ' (für alle auf der Pinnwand mit Anzeigenamen sichtbar)');
+    // Meldungen gegen eigene Beiträge – ohne die Person, die gemeldet hat
+    const rep = rows<{ excerpt: string; created_ms: number; status: string; decision: string; statement: string }>('rep');
+    if (rep.length) { L.push('Gemeldete Beiträge von dir:'); for (const x of rep) L.push('  • ' + when(x.created_ms) + ': ' + own(x.excerpt.replace(/\s*\n\s*/g, ' / ')) + ' – ' + REP[x.status === 'open' ? 'open' : x.decision] + (x.statement ? ', Begründung: ' + own(x.statement.replace(/\s*\n\s*/g, ' / ')) : '')); }
     const cal = rows<{ created_ms: number; fetched_ms: number | null }>('cal')[0];
     if (cal) row('Kalender-Abo', 'eingerichtet am ' + when(cal.created_ms) + (cal.fetched_ms ? ', zuletzt vom Kalender abgerufen am ' + when(cal.fetched_ms) : '')
       + ' (gespeichert ist nur ein Prüfwert des geheimen Schlüssels)');
+  }
+
+  // Selbst Gemeldetes und Datenschutz-Beschwerden unter dieser Adresse
+  const mineRep = await all<{ text: string; reason: string; kind: string; created_ms: number; status: string; decision: string; statement: string }>(env,
+    'SELECT text, reason, kind, created_ms, status, decision, statement FROM reports WHERE lower(reporter_email) = ? ORDER BY created_ms', to);
+  if (mineRep.length) {
+    h('Meldungen und Beschwerden von dir');
+    for (const x of mineRep) L.push('  • ' + when(x.created_ms) + ' – ' + (x.kind === 'privacy' ? 'Datenschutz-Beschwerde' : 'Meldung eines Beitrags') + (x.text ? ': ' + own(x.text.replace(/\s*\n\s*/g, ' / ')) : '')
+      + ' – ' + REP[x.status === 'open' ? 'open' : x.decision] + (x.statement ? ', Begründung: ' + own(x.statement.replace(/\s*\n\s*/g, ' / ')) : ''));
   }
 
   // --- Konto

@@ -19,7 +19,7 @@ Organisiere deine Brettspiel-Con von der Anmeldung bis zur Abrechnung. Auf der L
 - **Spielpartner:** Passende Mitspieler einladen oder Regeln erklären, ohne selbst mitzuspielen.
 - **Programm:** Partien, Mahlzeiten und Veranstaltungen in „Mein Plan“ sammeln und im eigenen Kalender abonnieren.
 - **Spiele und Flohmarkt:** Mitgebrachte Spiele ankündigen, Spielwünsche äußern und Spiele zum Verkauf anbieten.
-- **Abrechnung:** Zahlungen erfassen oder mit dem Kontoauszug abgleichen, QR-Code für die Überweisung mitschicken, signierte PDF-Rechnungen verschicken und Daten fürs Finanzamt exportieren.
+- **Abrechnung:** Zahlungen erfassen oder mit dem Kontoauszug abgleichen, Zahlungswege wählen (Überweisung mit QR-Code, PayPal, Wero, eigene), signierte PDF-Rechnungen verschicken und Daten fürs Finanzamt exportieren.
 - **[Ausgaben](docs/Ausgaben.md):** Kosten und Belege nach Kategorien verwalten, auch privat ohne Anmeldung oder Rechnungen. Pro Con zuschaltbar. Gewinn- und Verlustrechnung je Con und für alle Cons eines Kalender- oder Geschäftsjahres, auch als Einnahmenüberschussrechnung mit Buchungsliste und DATEV-Datei.
 - **Datensicherung:** Jede Nacht automatisch, zum Herunterladen und Zurückspielen. Gelöschte Anmeldungen bleiben 30 Tage im Papierkorb.
 - **Nächste Con:** Statistiken auswerten und eine neue Con aus einer Vorlage anlegen.
@@ -69,7 +69,7 @@ Run your board game convention from registration to final accounts. Guests can f
 - **Players and teachers:** Invite players looking for a game or teach the rules without taking a seat.
 - **Schedule:** See games, meals and events in “My plan” and subscribe in your own calendar.
 - **Games and flea market:** List games you’re bringing, share your wish list and offer games for sale.
-- **Finances:** Record payments or match them with your bank statement, include a QR code for bank transfers, send signed PDF invoices and export tax records.
+- **Finances:** Record payments or match them with your bank statement, choose payment options (bank transfer with QR code, PayPal, Wero, your own), send signed PDF invoices and export tax records.
 - **Expenses:** Track costs and receipts by category, even for private events without registration or invoicing. Optional for each convention. Profit and loss per convention or year, also as a German cash-basis statement (EÜR) with a list of transactions and a DATEV file.
 - **Backups:** Automatic every night, ready to download and restore. Deleted registrations stay in the trash for 30 days.
 - **Next convention:** Review statistics and start a new convention from a template.

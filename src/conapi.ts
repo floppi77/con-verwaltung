@@ -15,6 +15,7 @@ import { langOf } from './i18n/i18n';
 import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board, buildBoard } from './module/pinnwand/board';
 import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe, peopleList, orgaCreatePerson, resolveName } from './module/pinnwand/people';
+import { decideReport, report, reports, rulesGet, rulesSave } from './module/pinnwand/meldungen';
 import { addPlayer, createTable, drawGroups, editTable, explain, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './module/pinnwand/tables';
 import { createKitchenLink, kitchenLinks, kitchenView, lockKitchenLink, showKitchenLink } from './module/essen/kuechenlink';
 import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, printContact, saveSettings, saveSpots, showOrgaKey } from './orga';
@@ -29,7 +30,7 @@ import { confirmReset, requestReset, setEmail } from './mail';
 import { libraryDelete, libraryList, libraryReset, librarySave } from './module/rezepte/recipes';
 import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOverview, cookingSaveRecipe, cookingTeamPeople } from './module/selbstversorger/cooking';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll, signupPollsOverview } from './module/essen/meals';
-import { inviteManual, inviteOptout, invitePreview, inviteOverview, invitePrefill, inviteQueue, inviteResend, inviteSendNow } from './module/einladungen/invites';
+import { inviteGuests, inviteManual, inviteOptout, invitePreview, inviteOverview, invitePrefill, inviteQueue, inviteResend, inviteSendNow } from './module/einladungen/invites';
 import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview, waitMove, personFacts, personHelper, deleteAllergy, personMeal } from './module/anmeldung/regadmin';
 import { purgeAuto, purgeBoard, purgeMessages, purgeOverview, purgeRegistrations, purgeSensitive, qrCode } from './purge';
 import { dataReportPreview, dataReportSend } from './module/anmeldung/auskunft';
@@ -155,6 +156,11 @@ const plain: Record<string, H> = {
   'POST orga/datenschutz/automatik': purgeAuto,
   'GET orga/pruefung': checkCon,
   'GET orga/ueberblick': overview,
+  'GET regeln': rulesGet,
+  'POST melden': report,
+  'GET orga/meldungen': reports,
+  'POST orga/meldungen': decideReport,
+  'POST orga/regeln': rulesSave,
   'POST orga/pruefung': checkCon,
   'GET orga/rundmail': mailingOverview,
   'POST orga/rundmail': mailingCreate,
@@ -173,6 +179,7 @@ const plain: Record<string, H> = {
   'POST orga/textbausteine': templateSave,
   'POST orga/textbausteine/loeschen': templateDelete,
   'GET orga/einladungen': inviteOverview,
+  'GET orga/einladungen/empfaenger': inviteGuests,
   'POST orga/einladungen': inviteQueue,
   'POST orga/einladungen/senden': inviteSendNow,
   'POST orga/einladungen/manuell': inviteManual,
@@ -224,7 +231,7 @@ const tableActions: Record<string, HId> = {
 };
 
 /** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
-const QUIET = new Set(['identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'push/einstellungen', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/keys/show', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/link', 'konto/link/neu', 'konto/vergessen']);
+const QUIET = new Set(['melden', 'orga/regeln', 'identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'push/einstellungen', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/keys/show', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/link', 'konto/link/neu', 'konto/vergessen']);
 
 /** Alles unter /api/c/<kürzel>/… */
 /** Feste Adressen einer Con (für den Test der Demo-Sperrliste). */

@@ -107,14 +107,14 @@ export async function sendMessage(req: Request, env: Env, con: ConRow, id: strin
 export async function inbox(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!;
   const { results } = await env.DB.prepare(
-    `SELECT mm.item_id, mm.buyer_id, mm.from_id, mm.text, mm.created_ms, mm.read_ms,
+    `SELECT mm.id, mm.item_id, mm.buyer_id, mm.from_id, mm.text, mm.created_ms, mm.read_ms,
             mi.title, mi.price, mi.status, mi.seller_id, mi.buyer_id AS reserved_for,
             s.name AS seller_name, s.nickname AS seller_nick, b.name AS buyer_name, b.nickname AS buyer_nick
      FROM market_messages mm JOIN market_items mi ON mi.id = mm.item_id
      JOIN people s ON s.id = mi.seller_id JOIN people b ON b.id = mm.buyer_id
      WHERE mi.con_id = ? AND (mm.buyer_id = ?2 OR mi.seller_id = ?2)
      ORDER BY mm.created_ms`).bind(con.id, p.id).all<{
-       item_id: string; buyer_id: string; from_id: string; text: string; created_ms: number; read_ms: number | null; title: string; price: string; status: string;
+       id: string; item_id: string; buyer_id: string; from_id: string; text: string; created_ms: number; read_ms: number | null; title: string; price: string; status: string;
        seller_id: string; reserved_for: string | null; seller_name: string; seller_nick: string; buyer_name: string; buyer_nick: string }>();
   const threads = new Map<string, any>();
   for (const r of results) {
@@ -126,7 +126,7 @@ export async function inbox(req: Request, env: Env, con: ConRow) {
       messages: [], unread: 0, lastMs: 0,
     });
     const t = threads.get(key);
-    t.messages.push({ mine: r.from_id === p.id, text: r.text, atMs: r.created_ms });
+    t.messages.push({ id: r.id, mine: r.from_id === p.id, text: r.text, atMs: r.created_ms });
     if (r.from_id !== p.id && !r.read_ms) t.unread++;
     t.lastMs = r.created_ms;
   }

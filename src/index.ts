@@ -26,6 +26,7 @@ import { modulesOf } from './modulkatalog';
 import { type ConRow, boardClosed } from './con';
 import { isDemo, withDemoBadge } from './demo/demo-basis';
 import { impressumOf, impressumPage } from './impressum';
+import { rules } from './land';
 import { contactFormOn } from './kontakt';
 
 export { ConHub } from './module/pinnwand/hub';
@@ -78,7 +79,7 @@ const conTheme = async (env: Env, slug: string) =>
 async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     // Impressum der Instanz (§ 5 DDG)
-    if (url.pathname === '/impressum' || url.pathname === '/impressum/') return impressumPage(await impressumOf(env), await langOf(req, env), await contactFormOn(env));
+    if (url.pathname === '/impressum' || url.pathname === '/impressum/') return withCurrency(env, async () => impressumPage(await impressumOf(env), await langOf(req, env), await contactFormOn(env)));
     if (url.pathname.startsWith('/api/')) {
       try { return await withCurrency(env, () => handleApi(req, { ...env, CTX: ctx, ORIGIN: url.origin })); }
       catch (e) {
@@ -115,8 +116,8 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
       if (cp[2] === '/anmeldung' && !mods.anmeldung && mods.pinnwand) return Response.redirect(url.origin + '/c/' + cp[1], 302);
       // Ohne Bedingungs-Kopfzeilen holen: die Seite wird je Anfrage angepasst (Farbschema, „verborgen“) – ein 304 auf die Vorlage wäre falsch
       const assetReq = new Request(new URL(cp[2] || '/con', url.origin), { headers: { accept: req.headers.get('accept') || 'text/html' } });
-      const [page, theme, closed, imp] = await Promise.all([env.ASSETS.fetch(assetReq), conTheme(env, cp[1]),
-        cp[2] ? Promise.resolve(false) : boardClosed(env, row), impressumOf(env)]);
+      const [page, theme, closed, imp, legalName] = await Promise.all([env.ASSETS.fetch(assetReq), conTheme(env, cp[1]),
+        cp[2] ? Promise.resolve(false) : boardClosed(env, row), impressumOf(env), withCurrency(env, async () => rules().page)]);
       const icon = '/c/' + cp[1] + '/icon.svg?t=' + encodeURIComponent(theme), css = themeCss(theme);
       // Eigenes Manifest je Con: Die App auf dem Home-Bildschirm startet direkt diese Con (und bekommt Push).
       // Farbschema gleich in die Seite, damit nichts erst grün aufblitzt.
@@ -131,7 +132,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
         .on('body', { element: e => { if (closed) e.setAttribute('class', 'pending'); } })
         // Impressum vorhanden: Link zeigen (Fußzeile; die Pinnwand liest data-impressum für „Infos“)
         .on('html', { element: e => { if (imp.trim()) e.setAttribute('data-impressum', '1'); } })
-        .on('a.impressum-link', { element: e => { if (imp.trim()) e.removeAttribute('hidden'); } })
+        .on('a.impressum-link', { element: e => { if (imp.trim()) e.removeAttribute('hidden'); if (legalName !== 'Impressum') e.setInnerContent(legalName); } }) // Name der Seite je Land
         .transform(new Response(page.body, page));
       // Nie aus dem Browser-Zwischenspeicher: der Inhalt hängt vom Stand der Con ab (z. B. Pinnwand geschlossen)
       res.headers.set('cache-control', 'no-store'); res.headers.delete('etag'); res.headers.delete('last-modified');

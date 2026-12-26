@@ -34,6 +34,17 @@ describe('Eingaberegeln der Verwaltung', () => {
     ['Tarif doppelt', { tariffs: [{ label: 'Kind', kind: 'fixed', per: 'unit', amount: 500 }, { label: 'kind', kind: 'fixed', per: 'unit', amount: 500 }] }, 'tariff:1:label'],
     ['Tarif 120 %', { tariffs: [{ label: 'Kind', kind: 'percent', per: 'unit', amount: 120 }] }, 'tariff:0:amount'],
     ['Tarif ohne Betrag', { tariffs: [{ label: 'Kind', kind: 'fixed', per: 'unit', amount: 0 }] }, 'tariff:0:amount'],
+    ['Konto passt', { payHolder: 'V', payIban: 'CH93 0076 2011 6238 5295 7' }, ''],
+    ['QR-IBAN', { payHolder: 'V', payIban: 'CH44 3199 9123 0008 8901 2' }, 'payIban'],
+    ['Sort Code zu lang', { payHolder: 'V', paySort: '1234567', payAccount: '12345678' }, 'paySort'],
+    ['Routingnummer mit falscher Prüfsumme', { payHolder: 'V', payRouting: '021000022', payAccount: '12345678' }, 'payRouting'],
+    ['Kontonummer mit Buchstaben', { payHolder: 'V', paySort: '123456', payAccount: '12a45678' }, 'payAccount'],
+    ['Kontonummer ohne Sort Code', { payHolder: 'V', payAccount: '12345678' }, 'paySort'],
+    ['Sort Code ohne Kontonummer', { payHolder: 'V', paySort: '12-34-56' }, 'payAccount'],
+    ['Kontonummer ohne Inhaber', { paySort: '12-34-56', payAccount: '12345678' }, 'payHolder'],
+    ['Sales Tax 8,875 %', { salesTax: '8,875' }, ''],
+    ['Sales Tax 30 %', { salesTax: '30' }, 'salesTax'],
+    ['Sales Tax mit Text', { salesTax: 'viel' }, 'salesTax'],
   ];
   it.each(faelle)('Anmeldung: %s – Browser und Server sagen dasselbe', (_name, change, key) => {
     const s = { ...basis, ...change }, list: P[] = regProblems(s, { begin: '2027-11-25 14:00' });

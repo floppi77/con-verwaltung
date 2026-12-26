@@ -55,10 +55,10 @@ it('Stornoregel: Frist einstellen, anzeigen, Rückzahlung fällig / nach der Fri
     me = (await call(C + 'anmeldung/meine/storno', {}, { reg: ta })).data;
     expect(me.status).toBe('cancelled');
     expect(me.refund.state).toBe('due');
-    expect(me.refund.text).toMatch(/20,00\s€ überweist dir die Orga zurück/);
+    expect(me.refund.text).toMatch(/20,00\s€ zahlt dir die Orga zurück/);
     const sm = await until(() => mails.find(m => m.to === 'anna@example.org' && /storniert/.test(m.subject)));
     expect(sm.subject).toMatch(/storniert/);
-    expect(String(sm.body)).toMatch(/überweist dir die Orga zurück/);
+    expect(String(sm.body)).toMatch(/zahlt dir die Orga zurück/);
 
     // B: bezahlt, Frist vorbei → nicht garantiert
     const tb = await reg('bert@example.org', 'Bert');

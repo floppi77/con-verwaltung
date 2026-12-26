@@ -8,6 +8,7 @@ import { modulesOf, paidOkSql } from './modulkatalog';
 import { loadRegSettings } from './module/anmeldung/registration';
 import { type Check, pruefeCon } from './pruefung';
 import { autoOf, doneMs, STEPS } from './purge';
+import { openCount } from './module/pinnwand/meldungen';
 
 /**
  * Orga-Cockpit (Plan 1): Zahlen für die Kacheln oben in der Verwaltung und „Zu erledigen“.
@@ -78,7 +79,7 @@ export async function overview(req: Request, env: Env, con: ConRow) {
 
   // Zu erledigen: vor der Con die Prüfregeln (11), dazu Offenes aus dem Betrieb
   // Admin-Sache: E-Mail-Versand (Startseite) und die Admin-Bereiche der Verwaltung – Orga ohne Admin sieht diese Punkte nicht
-  const adminOnly = (link: string) => link.startsWith('/#/') || /#(datenschutz|orgalinks|protokoll|con|aussehen|module|anmeldung|texte|zimmer|essen|einladungen|rechnung)$/.test(link);
+  const adminOnly = (link: string) => link.startsWith('/#/') || /#(datenschutz|orgalinks|protokoll|con|aussehen|module|anmeldung|rechtliches|texte|zimmer|essen|einladungen|rechnung)$/.test(link);
   const todo: Check[] = over ? [] : (await pruefeCon(env, con, undefined, new URL(req.url).origin)).filter(c => who.admin || !adminOnly(c.link));
   const at = (sec: string, label: string) => ({ link: '/c/' + con.slug + '/verwaltung#' + sec, label });
   if (who.admin && mods.anmeldung && !over && !(await loadRegSettings(env, con)).enabled)
@@ -94,6 +95,9 @@ export async function overview(req: Request, env: Env, con: ConRow) {
     const n = (await one<{ n: number }>("SELECT COUNT(*) AS n FROM mailing_recipients WHERE con_id = ? AND status = 'failed'"))?.n || 0;
     if (n) todo.push({ level: 'kritisch', text: n === 1 ? 'Eine Rundmail konnte nicht zugestellt werden.' : n + ' Rundmails konnten nicht zugestellt werden.', ...at('rundmail', 'Rundmail') });
   }
+  const rep = await openCount(env, con, who.admin);
+  if (rep.posts) todo.push({ level: 'kritisch', text: rep.intim ? 'Meldung zu intimen Bildern ohne Zustimmung: bitte sofort ansehen, spätestens nach 48 Stunden müssen sie weg.' : rep.posts === 1 ? 'Ein gemeldeter Beitrag wartet auf eine Entscheidung.' : rep.posts + ' gemeldete Beiträge warten auf eine Entscheidung.', ...at('meldungen', 'Meldungen') });
+  if (rep.privacy) todo.push({ level: 'kritisch', text: rep.late ? 'Datenschutz-Beschwerde: Die Frist für die Eingangsbestätigung endet bald oder ist schon vorbei.' : rep.privacy === 1 ? 'Eine Datenschutz-Beschwerde wartet auf eine Antwort.' : rep.privacy + ' Datenschutz-Beschwerden warten auf eine Antwort.', ...at('meldungen', 'Meldungen') });
   if (who.admin) {
     const { open: n, wait } = await openReports(env);
     if (n) todo.push({ level: 'kritisch', text: n === 1 ? 'Jemand hat eine Datenauskunft angefordert.' : n + ' Personen haben eine Datenauskunft angefordert.', link: '/#/einstellungen/auskunft', label: 'Datenauskunft' });

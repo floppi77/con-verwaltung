@@ -1,6 +1,7 @@
 // Übersetzen beim Zusammenbauen (Verwaltung): T('Text') für feste Texte, tf('… {*} …', wert, …) für Sätze mit Angaben.
 // Eingaben von Menschen (Namen, Kommentare, Titel …) gehen nie hindurch – sie stehen nur als Wert in tf().
 // Gleiche Schnittstelle wie in der Pinnwand (public/i18n.js: CV.T / CV.tf); ohne i18n.js bleibt der deutsche Text.
+import { landOf } from './laender.js';
 export const T = s => (window.CV && window.CV.T ? window.CV.T(s) : s);
 export const tf = (tpl, ...args) => {
   if (window.CV && window.CV.tf) return window.CV.tf(tpl, ...args);
@@ -47,6 +48,8 @@ export function tH(html, ...args) {
 }
 /** Sprache des Druckfensters (<html lang>). */
 export const htmlLang = () => (window.CV && window.CV.lang === 'en' ? 'en' : 'de');
+/** Papier zum Drucken: US Letter in den USA, sonst A4 (Maße in mm, hochkant). */
+export const PAPER = landOf(globalThis.window?.CV_LAND).paper === 'Letter' ? { size: 'Letter', w: 216, h: 279 } : { size: 'A4', w: 210, h: 297 };
 /** Kopfleiste der einfachen Druckseiten (Knopf wird beim Drucken ausgeblendet). */
 export const printBar = () => tH('<div class="noprint"><script src="/druckseite.js" defer></script><button data-drucken>Drucken / als PDF sichern</button></div>');
 /**

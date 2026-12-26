@@ -16,6 +16,7 @@ import { type RegSettings, loadRegSettings, mealRule } from './registration';
 import { type PersonIn, type PersonRow, type RegRow, type TypeRow, MAX_PERSONS, allHelpers, costOf, fits, helperSums, insertPerson, openAmount, refText, toIn, typesOf, usage } from './signup';
 import { capacityWarnings, invoiceOf } from './regadmin';
 import { daysText } from '../../tage';
+import { dateLocale } from '../../land';
 
 /**
  * Admin ändert eine Anmeldung (z. B. nach Absprache: eine Nacht weniger, andere Zimmerart, Begleitperson kommt nicht mit).
@@ -75,7 +76,7 @@ function personOf(raw: Record<string, unknown>, i: number, old: PersonIn | undef
 }
 
 /* ---------- Beschreibung „vorher → jetzt“ ---------- */
-const dayText = (d: string, L: Lang) => new Date(d + 'T12:00:00Z').toLocaleDateString(L === 'en' ? 'en-GB' : 'de-DE', { weekday: 'short', day: 'numeric', month: L === 'en' ? 'short' : 'numeric', timeZone: 'UTC' });
+const dayText = (d: string, L: Lang) => new Date(d + 'T12:00:00Z').toLocaleDateString(dateLocale(L), { weekday: 'short', day: 'numeric', month: L === 'en' ? 'short' : 'numeric', timeZone: 'UTC' });
 /** „Do., 21.1. – So., 24.1. (3 Nächte)“; mit Lücke „Nächte ab Do., 21.1. und Sa., 23.1.“ */
 export function stayText(p: Pick<PersonIn, 'stay' | 'days'>, L: Lang): string {
   const days = [...p.days].sort(), list = days.map(d => dayText(d, L));

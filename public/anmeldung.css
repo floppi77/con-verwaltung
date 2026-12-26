@@ -36,6 +36,11 @@
 .cost-row span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 .cost-row.sum{border-top:1px solid var(--border);padding-top:8px;margin-top:4px;font-weight:800;font-size:16px}
 .cost-who{font-weight:700;font-size:14px;margin-top:6px}
+.cost-who small{display:block;font-weight:400;font-size:13.5px;color:var(--muted)}
+.cost-con{display:grid;gap:2px;font-size:14.5px;line-height:1.45}
+.travel p{margin:0;line-height:1.5}
+.travel ul{margin:8px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14.5px;line-height:1.5}
+.pay-way{margin:0}
 .consent{display:flex;gap:12px;align-items:flex-start;min-height:44px;cursor:pointer;line-height:1.45}
 .consent input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--mark)}
 .priv{font-size:13.5px;color:var(--muted);background:var(--surface-2);border-radius:10px;padding:10px 12px;margin:6px 0 0}
@@ -58,6 +63,8 @@ details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex
 .pay-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)}.pay-row:last-child{border-bottom:0}
 .pay-l{font-size:12.5px;color:var(--muted)}.pay-v{grid-row:2;font-weight:700;overflow-wrap:anywhere}.pay-row .btn{grid-area:1/2/3/3}
 @media (max-width:560px){.pay-qr{flex:1 1 100%}}
+.pay-ways{display:grid;gap:12px;margin-top:14px}.pay-ways .pay-box{margin-top:0}.pay-ways>.help{margin:0}
+.pay-way{padding:14px;border:1px solid var(--border);border-radius:14px;display:grid;gap:10px;justify-items:start}.pay-way h4{margin:0;font-size:16px}.pay-way p{margin:0}.pay-way .pay-rows,.pay-way .pay-box{width:100%}.pay-way .pay-box{padding:0;border:0;background:none}
 .linkbox{display:flex;gap:8px;flex-wrap:wrap}
 .linkbox input{flex:1;min-width:0}
 @media (max-width:600px){.linkbox>input[readonly]{flex:1 0 100%}.linkbox>.btn{flex:1 1 0}} /* Handy: Adresse über die ganze Breite */
@@ -80,6 +87,7 @@ details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex
 .err .gaps a{color:inherit;font-weight:600}
 .draft-note{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .reg-foot{margin:28px 0 16px;text-align:center}.reg-foot a{color:var(--muted)}.reg-foot a[hidden]{display:none}
+.reg-foot .linkish{display:inline-block;color:var(--muted);text-decoration:underline;padding:0 10px;line-height:44px}
 
 /* Formular in Schritten: gezeigt wird nur, was zum aktuellen Schritt gehört (data-at am Formular) */
 .reg-form[data-at="1"] [data-step]:not([data-step="1"]),.reg-form[data-at="2"] [data-step]:not([data-step="2"]),.reg-form[data-at="3"] [data-step]:not([data-step="3"]),.reg-form[data-at="4"] [data-step]:not([data-step="4"]),.reg-form[data-at="4"] .person{display:none}

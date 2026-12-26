@@ -1,6 +1,6 @@
 /**
- * Kleiner QR-Code-Erzeuger (ISO/IEC 18004) für die Einrichtung der Zwei-Faktor-Anmeldung:
- * Byte-Modus, Fehlerkorrektur M, Versionen 1–10 (bis 213 Bytes). Ergebnis als SVG.
+ * Kleiner QR-Code-Erzeuger (ISO/IEC 18004), z. B. für Links, die Zwei-Faktor-Anmeldung und Überweisungen:
+ * Byte-Modus, Fehlerkorrektur M, Versionen 1–25 (bis 997 Bytes, so viel braucht der Schweizer Code). Ergebnis als SVG.
  * Eigene Umsetzung, damit die App ohne Fremdbibliothek auskommt; geprüft mit zbarimg (test/qr-check.mjs).
  */
 
@@ -8,8 +8,12 @@
 const EC_M: [number, [number, number][]][] = [
   [10, [[1, 16]]], [16, [[1, 28]]], [26, [[1, 44]]], [18, [[2, 32]]], [24, [[2, 43]]],
   [16, [[4, 27]]], [18, [[4, 31]]], [22, [[2, 38], [2, 39]]], [22, [[3, 36], [2, 37]]], [26, [[4, 43], [1, 44]]],
+  [30, [[1, 50], [4, 51]]], [22, [[6, 36], [2, 37]]], [22, [[8, 37], [1, 38]]], [24, [[4, 40], [5, 41]]], [24, [[5, 41], [5, 42]]],
+  [28, [[7, 45], [3, 46]]], [28, [[10, 46], [1, 47]]], [26, [[9, 43], [4, 44]]], [26, [[3, 44], [11, 45]]], [26, [[3, 41], [13, 42]]],
+  [26, [[17, 42]]], [28, [[17, 46]]], [28, [[4, 47], [14, 48]]], [28, [[6, 45], [14, 46]]], [28, [[8, 47], [13, 48]]],
 ];
-const ALIGN = [[], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+const ALIGN = [[], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50], [6, 30, 54], [6, 32, 58], [6, 34, 62], [6, 26, 46, 66], [6, 26, 48, 70], [6, 26, 50, 74], [6, 30, 54, 78], [6, 30, 56, 82], [6, 30, 58, 86],
+  [6, 34, 62, 90], [6, 28, 50, 72, 94], [6, 26, 50, 74, 98], [6, 30, 54, 78, 102], [6, 28, 54, 80, 106], [6, 32, 58, 84, 110]];
 
 /* Galois-Feld GF(256) mit Polynom 0x11D */
 const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
@@ -66,11 +70,11 @@ const MASKS: ((x: number, y: number) => boolean)[] = [
 export function qrMatrix(text: string, mask?: number): boolean[][] {
   const bytes = new TextEncoder().encode(text);
   let version = 1;
-  for (; version <= 10; version++) {
+  for (; version <= 25; version++) {
     const dataLen = EC_M[version - 1][1].reduce((a, [n, d]) => a + n * d, 0);
     if (4 + (version < 10 ? 8 : 16) + bytes.length * 8 <= dataLen * 8) break;
   }
-  if (version > 10) throw new Error('Text zu lang für den QR-Code.');
+  if (version > 25) throw new Error('Text zu lang für den QR-Code.');
   const size = version * 4 + 17;
   const m = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
   const fn = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
@@ -160,11 +164,20 @@ function penalty(m: boolean[][]): number {
   return score;
 }
 
+/**
+ * Schweizer Kreuz in der Mitte des Codes (Swiss QR Code, SIX-Vorgabe: 7 × 7 mm bei 46 × 46 mm Kantenlänge, mit weißem Rand).
+ * Rechtecke [x, y, Breite, Höhe, dunkel] in Kästchen des Codes ohne Ruhezone; die Fehlerkorrektur gleicht die Fläche aus.
+ */
+export function swissCross(size: number): [number, number, number, number, boolean][] {
+  const mm = size / 46, c = size / 2, box = (w: number, h: number, dark: boolean): [number, number, number, number, boolean] => [c - w * mm / 2, c - h * mm / 2, w * mm, h * mm, dark];
+  return [box(7, 7, false), box(6.5, 6.5, true), box(3.9, 1.17, false), box(1.17, 3.9, false)];
+}
+
 /** QR-Code als SVG (schwarz auf weiß, mit Ruhezone), skaliert über CSS. */
-export function qrSvg(text: string, label = 'QR-Code', mask?: number): string {
+export function qrSvg(text: string, label = 'QR-Code', mask?: number, swiss = false): string {
   const m = qrMatrix(text, mask), q = 4, n = m.length + 2 * q;
   let d = '';
   m.forEach((row, y) => row.forEach((on, x) => { if (on) d += 'M' + (x + q) + ' ' + (y + q) + 'h1v1h-1z'; }));
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges" role="img" aria-label="' + label.replace(/[<>&"]/g, '') + '">' +
-    '<rect width="' + n + '" height="' + n + '" fill="#fff"/><path fill="#000" d="' + d + '"/></svg>';
+    '<rect width="' + n + '" height="' + n + '" fill="#fff"/><path fill="#000" d="' + d + '"/>' + (swiss ? swissCross(m.length).map(([x, y, w, h, dark]) => `<rect x="${x + q}" y="${y + q}" width="${w}" height="${h}" fill="${dark ? '#000' : '#fff'}"/>`).join('') : '') + '</svg>';
 }

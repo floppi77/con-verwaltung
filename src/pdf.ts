@@ -89,7 +89,7 @@ const pdfDate = (d: Date) => 'D:' + d.toISOString().replace(/[-:T]/g, '').slice(
 export class Pdf {
   pages: Page[] = [];
   constructor(public size: PageSize, public info: { title?: string; author?: string; subject?: string } = {}) {}
-  addPage(): Page { const p = new Page(this.size); this.pages.push(p); return p; }
+  addPage(size = this.size): Page { const p = new Page(size); this.pages.push(p); return p; }
   /** Fertige Datei (PDF 1.4, ohne Kompression – Rechnungen sind klein). */
   build(): Uint8Array { return this.assemble().bytes; }
   /**

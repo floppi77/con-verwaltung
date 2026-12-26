@@ -2,7 +2,7 @@
 // Modul der Pinnwand mit fester Schnittstelle: sieht nur ctx (siehe CTX in 90-start.js), meldet sich bei PinnwandModul an.
 // Quelle für public/pinnwand-<datei>.js (tools/pinnwand-bauen.mjs); geladen nur, wenn das Modul an ist und der Zugang bestätigt.
 PinnwandModul.registrieren('spiele', ctx => {
-  const { $, icon, toast, confirmDialog, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, nameKey, gameKey, norm, withNick, fmtWhen, pluralT: plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, whereEl, noTr, focusTable, openNew, renderMsgHint, keepFocus, enterSends, T, tf } = ctx;
+  const { $, icon, toast, confirmDialog, openReport, pinInput, loginPrompt, personPicker, nameInputs, nameFromInputs, claimErr, nameKey, gameKey, norm, withNick, fmtWhen, pluralT: plural, DAYS, SHORT, backend, closedBoard, modOn, free, endOf, whereOf, whereEl, noTr, focusTable, openNew, renderMsgHint, keepFocus, enterSends, T, tf } = ctx;
   // Umgestellt (Weg 1): Text der App geht durch T()/tf(), Spielnamen, Namen und Nachrichten werden nie übersetzt. Was hier entsteht, trägt translate="no".
   const el = (tag, cls, txt) => noTr(ctx.el(tag, cls, txt)), btn = (label, cls, onClick, ic) => noTr(ctx.btn(label, cls, onClick, ic));
   /* ---------- Mitgebrachte Spiele ---------- */
@@ -115,6 +115,7 @@ PinnwandModul.registrieren('spiele', ctx => {
         if (mine) acts.append(btn(T('Nachrichten'), 'btn-soft btn-sm', () => setGTab('inbox'), 'chat'));
       }
       if (!mine && i.status !== 'sold') acts.append(btn(mkCompose === i.id ? T('Abbrechen') : tf('Nachricht an {*}', i.seller.name), mkCompose === i.id ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', () => { mkCompose = mkCompose === i.id ? '' : i.id; renderMarket(); }, mkCompose === i.id ? null : 'chat'));
+      if (!mine) acts.append(btn(T('Melden'), 'btn-ghost btn-sm', () => openReport('market', i.id, i.title), 'flag'));
       if (acts.childElementCount) it.append(acts);
       if (mkEdit === i.id && (mine || ctx.adminKey)) it.append(itemEditForm(i));
       if (mkCompose === i.id && !mine) {
@@ -140,6 +141,8 @@ PinnwandModul.registrieren('spiele', ctx => {
   $('mk-free').addEventListener('click', () => { mkFree = !mkFree; $('mk-free').setAttribute('aria-pressed', String(mkFree)); renderMarket(); });
   $('mk-mine').addEventListener('click', () => { mkMine = !mkMine; renderMarket(); });
 
+  /** „Melden“ an einer Nachricht von anderen */
+  const flag = (kind, m, me) => { const b = btn(T('Melden'), 'bub-flag', () => openReport(kind, m.id, m.text, me)); return b; };
   /* ---------- Flohmarkt-Nachrichten ---------- */
   let threads = [], dms = [], openThread = '', openDm = '';
   const thKey = t => t.itemId + '|' + t.buyerId + '|' + t.me.id;
@@ -182,7 +185,7 @@ PinnwandModul.registrieren('spiele', ctx => {
       if (!open) { const last = cv.messages[cv.messages.length - 1]; const pv = el('p', 'th-prev'); if (last.mine) pv.append(T('Du: ')); pv.append(noTr(el('span', null, last.text))); it.append(pv); }
       else {
         const bub = el('div', 'bubbles');
-        cv.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : '')); b.append(noTr(el('span', null, m.text)), el('small', null, (m.topic ? m.topic + ' · ' : '') + fmtWhen(m.atMs))); bub.append(b); });
+        cv.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : '')); b.append(noTr(el('span', null, m.text)), el('small', null, (m.topic ? m.topic + ' · ' : '') + fmtWhen(m.atMs))); if (!m.mine) b.append(flag('dm', m, cv.me.id)); bub.append(b); });
         // Thema erst beim Senden nachschlagen: inzwischen kann eine Nachricht mit anderem Thema gekommen sein
         it.append(bub, compose(k, text => {
           const now = dms.find(x => x.me.id + '|' + x.other.id === k) || cv, about = [...now.messages].reverse().find(m => m.topic);
@@ -207,7 +210,7 @@ PinnwandModul.registrieren('spiele', ctx => {
       if (!open) { const last = t.messages[t.messages.length - 1]; const pv = el('p', 'th-prev'); if (last.mine) pv.append(T('Du: ')); pv.append(noTr(el('span', null, last.text))); it.append(pv); }
       else {
         const bub = el('div', 'bubbles');
-        t.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : '')); b.append(noTr(el('span', null, m.text)), el('small', null, fmtWhen(m.atMs))); bub.append(b); });
+        t.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : '')); b.append(noTr(el('span', null, m.text)), el('small', null, fmtWhen(m.atMs))); if (!m.mine) b.append(flag('marketmsg', m, t.me.id)); bub.append(b); });
         it.append(bub);
         if (t.role === 'seller' && t.status !== 'sold') {
           const acts = el('div', 'gm-owner');
@@ -361,6 +364,7 @@ PinnwandModul.registrieren('spiele', ctx => {
           }, 'trash'));
         }
         if (!g.mine) acts.append(btn(gmMsg === g.id ? T('Abbrechen') : T('Nachricht'), gmMsg === g.id ? 'btn-ghost btn-sm' : 'btn-soft btn-sm', () => { gmMsg = gmMsg === g.id ? '' : g.id; renderGames(); }, gmMsg === g.id ? null : 'chat'));
+        if (!g.mine) acts.append(btn(T('Melden'), 'btn-ghost btn-sm', () => openReport('game', g.id, g.title), 'flag'));
         if (acts.childElementCount) row.append(acts);
         ow.append(row);
         if (gmMsg === g.id) {

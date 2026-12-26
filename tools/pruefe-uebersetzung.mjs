@@ -12,10 +12,11 @@ import { join, relative } from 'node:path';
 const ROOT = new URL('..', import.meta.url).pathname;
 const EN = JSON.parse(readFileSync(join(ROOT, 'src/i18n/en.json'), 'utf8'));
 const SKIP = new Set(JSON.parse(readFileSync(join(ROOT, 'src/i18n/nicht-uebersetzen.json'), 'utf8')));
-const SKIP_FILES = new Set(['stoerung.js', 'pinnwand.js', 'pinnwand-chat.js', 'pinnwand-essen.js', 'pinnwand-spiele.js', 'pinnwand-statistik.js', // gebaut aus client/pinnwand
+const SKIP_FILES = new Set(['us-englisch.js', 'stoerung.js', 'pinnwand.js', 'pinnwand-chat.js', 'pinnwand-essen.js', 'pinnwand-spiele.js', 'pinnwand-statistik.js', // gebaut aus client/pinnwand
   'datenschutz-vorlage.js', // gebaut aus docs/Datenschutz-Vorlage.md
   'datenschutz-umstellung.js', // alter Vorlagentext (Daten zum Umstellen älterer Datenschutztexte)
   'impressum-vorlage.js', // gebaut aus docs/Impressum-Vorlage.md (englische Fassung liegt daneben)
+  'pauschalreise.js', 'regeln-vorlage.js', // amtliche bzw. eigene Fassungen in beiden Sprachen im selben File
   'sw.js', 'i18n.js']);
 
 /* ---------- Zerlegen: Zeichenketten und Operatoren eines JS/TS-Quelltexts ---------- */
@@ -153,7 +154,7 @@ for (const f of readdirSync(join(ROOT, 'public')).sort()) {
   if (f.endsWith('.html')) all.push(...htmlUnits(readFileSync(p, 'utf8'), 'public/' + f));
 }
 for (const p of walk(join(ROOT, 'client/pinnwand')).filter(p => p.endsWith('.js'))) all.push(...units(readFileSync(p, 'utf8'), relative(ROOT, p)));
-for (const p of walk(join(ROOT, 'src')).filter(p => p.endsWith('.ts') && !p.includes('/demo/daten') && !p.includes('/demo/demo-rechnungen') && !p.includes('/i18n/') && !p.endsWith('rechnung/layout.ts') && !p.endsWith('src/finanzamt.ts') && !p.endsWith('rechnung/mailtext.ts')) /* Rechnungsvorlage und -mail: Wortlaut je Ausführung, keine Oberfläche */) all.push(...serverUnits(readFileSync(p, 'utf8'), relative(ROOT, p)));
+for (const p of walk(join(ROOT, 'src')).filter(p => p.endsWith('.ts') && !p.includes('/demo/daten') && !p.includes('/demo/demo-rechnungen') && !p.includes('/i18n/') && !p.endsWith('rechnung/layout.ts') && !p.endsWith('rechnung/zahlteil.ts') && !p.endsWith('src/finanzamt.ts') && !p.endsWith('rechnung/mailtext.ts')) /* Rechnungsvorlage und -mail: Wortlaut je Ausführung, keine Oberfläche */) all.push(...serverUnits(readFileSync(p, 'utf8'), relative(ROOT, p)));
 
 // Umgestellter Code (Weg 1): Text der App geht dort durch T('…') bzw. tf('… {*}', wert); Namen und Texte von Menschen werden nie übersetzt.
 // Jede Stelle mit deutschem Text ohne T()/tf() in diesen Dateien ist ein Fehler. Ausnahme: „// i18n-ok“ in derselben Zeile.

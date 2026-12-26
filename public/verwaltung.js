@@ -11,10 +11,12 @@ import { spieleSection } from './verwaltung-spiele.js';
 import { moduleSection } from './verwaltung-module.js';
 import { englishTemplate, forgetTemplates, placeholderPicker, problems, textEditor, varInfo } from './textbausteine.js';
 import { loadChecks, showChecks } from './pruefung.js';
-import { askTemplate, templateMark, templateNote } from './vorlagen-hinweis.js';
+import { askTemplate, templateFor, templateMark, templateNote } from './vorlagen-hinweis.js';
+import { LAND, landCode, landOf } from './laender.js';
+import { taxOn, taxRateIn } from './steuer.js';
 import { csvBlob, inviteRows, readTable, xlsxBlob } from './verwaltung-tabelle.js';
 import { noAllergy } from './allergiegruppen.js';
-import { T, tf, pluralT, midT, clk, tH, htmlLang, pageFootCss, fold } from './verwaltung-i18n.js';
+import { PAPER, T, tf, pluralT, midT, clk, tH, htmlLang, pageFootCss, fold } from './verwaltung-i18n.js';
 import { centsIn } from './betrag.js';
 import { toolbar } from './textformat.js';
 import { ico, mitIco } from './symbole.js';
@@ -22,7 +24,10 @@ import { copyNotice, editBooking } from './verwaltung-buchung.js';
 import { fieldError, liveNumbers, markProblems, needField, regProblems } from './pruefregeln.js';
 import { accountIn, ibanText } from './konto.js';
 import { bankView } from './verwaltung-konto.js';
+import { OTHER_MAX, paypalIn, paypalLink, waysOn } from './zahlwege.js';
 import { MODULE_WORDS, wordsFor } from './suchwoerter.js';
+import { lawTag, rechtlichesSection } from './verwaltung-rechtliches.js';
+import { meldungenSection, rulesCard } from './verwaltung-meldungen.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
 const API = '/api/c/' + SLUG + '/';
@@ -144,7 +149,7 @@ const forms = [{
   discard() { draft = JSON.parse(saved); bad.clear(); },
   // was beim Speichern abgelehnt würde – steht schon beim Eingeben unter dem Feld (public/pruefregeln.js)
   problems: () => [...[...bad].map(([k, b]) => ({ key: 'money:' + k, at: b.at, text: 'Bitte einen Betrag wie „35,00“ eingeben.' /* i18n-ok: Anzeige über say() */ })),
-    ...regProblems({ ...draft, payment: payOn() }, data.con).map(p => ({ ...p, at: p.key.startsWith('pay') ? 'texte' : p.key.startsWith('tariff') ? 'essen' : p.key === 'stay' ? 'zimmer' : 'anmeldung' }))],
+    ...regProblems({ ...draft, payment: payOn(), payKind: landOf(window.CV_LAND).pay, currency: window.CV.currency }, data.con).map(p => ({ ...p, at: /^(pay|wero|other)/.test(p.key) ? 'texte' : p.key.startsWith('tariff') || p.key === 'salesTax' ? 'essen' : p.key === 'stay' ? 'zimmer' : 'anmeldung' }))],
 }, {
   // Preise je Zimmerart: stehen unter „Verpflegung & Preise“, gespeichert über die Zimmerart
   label: T('Zimmerpreise'), dirty: () => changedTypePrices().length > 0,
@@ -442,6 +447,9 @@ const SECTIONS = [
   { id: 'export', group: 'people', ic: '🖨️', title: T('Export & Druck'), get sub() { return mods().zimmer ? T('CSV, Schlüsselliste, Teilnehmerliste') : T('CSV, Teilnehmerliste, Namensschilder'); }, render: secExport },
   { id: 'einladungen', group: 'people', ic: '✉️', title: T('Einladungen'), sub: T('Frühere Teilnehmende oder einzelne Adressen'), render: secInvites },
 ];
+SECTIONS.splice(5, 0, rechtlichesSection({ el, help: (...a) => help(...a), field: (...a) => field(...a), text: (...a) => text(...a), seg: (...a) => seg(...a), sw: (...a) => sw(...a), draft: () => draft, payOn: () => payOn(),
+  boardCard: (c => () => (mods().pinnwand ? c() : null))(rulesCard({ el, api, toast, help: (...a) => help(...a), field: (...a) => field(...a), render: () => render(), SLUG })) }));
+SECTIONS.push(meldungenSection({ el, api, toast, help: (...a) => help(...a), field: (...a) => field(...a), render: () => render(), confirmDialog: (a, b) => confirm(a + '\n\n' + b) }));
 const PIN = pinSections({ $, el, api, apiUpload, rootApi, toast, help, field, sw, onOff, eitherOr, text, SLUG, rare: (key, d, n) => rare(key, d, n), render: () => render(), changed: (re) => changed(re), mods: () => mods(),
   foldCard: (...a) => foldCard(...a), addForm: f => forms.push(f), fold, notes: list => saveNotes.push(...(list || [])), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null), isAdmin: () => isAdmin, popup });
 SECTIONS.push(...PIN.sections);
@@ -467,14 +475,14 @@ const ALL_ON = new Proxy({}, { get: () => true });
 const mods = () => (data && data.modules) || ALL_ON;
 /** Welches Modul ein Bereich braucht (mehrere: alle). Ohne Eintrag: immer da (Con, Aussehen, Module, Orga-Links …). */
 const SECTION_MODULES = {
-  anmeldung: ['anmeldung'], texte: ['anmeldung'], essen: ['anmeldung'], zimmer: ['zimmer'],
+  anmeldung: ['anmeldung'], texte: ['anmeldung'], rechtliches: ['anmeldung'], essen: ['anmeldung'], zimmer: ['zimmer'],
   anmeldungen: ['anmeldung'], ankunft: ['anmeldung'], export: ['anmeldung'], zimmerplan: ['zimmer'], einladungen: ['einladungen'], rundmail: ['rundmail'],
   essensplan: ['essen'], kueche: ['essen'], kochen: ['selbstversorger'], rezepte: ['rezepte'], essensabfragen: ['essen', 'pinnwand'],
   raeume: ['pinnwand'], schnellauswahl: ['schnellauswahl'], programm: ['programm'], personen: ['pinnwand'], spiele: ['pinnwand'], infos: ['pinnwand'], druck: ['pinnwand'],
   konten: ['konten'], protokoll: ['protokoll'], historie: ['protokoll'], rechnung: ['rechnung', 'anmeldung'], ausgaben: ['ausgaben'],
 };
 /** Vorplanung: nur für Admins. Die Orga (Orga-Link) hilft vor Ort – der Server sperrt dieselben Bereiche (guardPlanning). */
-const PLANNING = ['con', 'aussehen', 'module', 'anmeldung', 'texte', 'zimmer', 'essen', 'einladungen', 'rechnung', 'ausgaben'];
+const PLANNING = ['con', 'aussehen', 'module', 'anmeldung', 'rechtliches', 'texte', 'zimmer', 'essen', 'einladungen', 'rechnung', 'ausgaben'];
 const shown = s => (isAdmin || !PLANNING.includes(s.id)) && (SECTION_MODULES[s.id] || []).every(m => mods()[m]) && (s.id !== 'spiele' || !!(mods().spiele || mods().flohmarkt)) && (s.id !== 'essen' || payOn() || mealsOn()); // Spiele & Flohmarkt: eins von beiden reicht
 /** Modul „Preise & Zahlung“ an? Aus: kostenlose Con – ohne Preise, Tarife, Zahlungsinfo, Stornoregel und „bezahlt“. */
 const payOn = () => mods().zahlung !== false;
@@ -840,7 +848,7 @@ const PURGE_FIX = [
 ];
 // Vorlage vor 0.65: [eckige Klammern], die die App jetzt aus den Einstellungen füllt (Daten in datenschutz-umstellung.js)
 import('./datenschutz-umstellung.js').then(m => { for (const f of m.UMSTELLUNG) PURGE_FIX.push(f); }).catch(() => {});
-const purgeFixes = v => PURGE_FIX.filter(([k, re]) => re.test(v) && (!k || !(varInfo('seite', k)?.empty ?? true)));
+const purgeFixes = v => PURGE_FIX.filter(([k, re]) => re.test(v) && (!k || !(varInfo('seite', k)?.empty ?? true)) && (k !== 'Zahlungsdienste' || waysOn(draft, window.CV.currency).some(w => w !== 'transfer'))); // i18n-ok: Name eines Platzhalters
 function applyPurgeFixes(t) {
   const fx = purgeFixes(t.value); let v = t.value;
   for (const [, re, rep] of fx) v = v.replace(re, rep);
@@ -851,9 +859,9 @@ function applyPurgeFixes(t) {
 async function insertPrivacyTemplate(t) {
   try {
     // Vorlage in der Sprache der Oberfläche (englisch: Übersetzung, bei Abweichungen gilt die deutsche)
-    const { DATENSCHUTZ_VORLAGE, DATENSCHUTZ_VORLAGE_EN } = await import('./datenschutz-vorlage.js');
+    const { DATENSCHUTZ_VORLAGE, DATENSCHUTZ_VORLAGE_EN, VORLAGEN_LAND } = await import('./datenschutz-vorlage.js');
     if (!await askTemplate(T('Datenschutz-Vorlage einfügen'), t.value.trim() ? T('Dein bisheriger Text wird durch die Vorlage ersetzt. Er geht verloren, sobald du speicherst („Verwerfen“ holt ihn bis dahin zurück).') : '')) return;
-    t.value = templateMark() + (window.CV?.lang === 'en' ? englishTemplate(DATENSCHUTZ_VORLAGE_EN) : DATENSCHUTZ_VORLAGE); t.dispatchEvent(new Event('input')); t.focus(); t.selectionStart = t.selectionEnd = 0; t.scrollTop = 0;
+    t.value = templateMark() + templateFor(VORLAGEN_LAND, DATENSCHUTZ_VORLAGE, englishTemplate(DATENSCHUTZ_VORLAGE_EN), englishTemplate); t.dispatchEvent(new Event('input')); t.focus(); t.selectionStart = t.selectionEnd = 0; t.scrollTop = 0;
     toast(T('Vorlage eingefügt. Bitte den Text prüfen, alles in [eckigen Klammern] ausfüllen oder streichen und dann speichern. {Platzhalter} setzt die App selbst ein.'), 10000);
   } catch (e) { toast(tf('Vorlage konnte nicht geladen werden: {*}', e.message), 6000); }
 }
@@ -885,14 +893,15 @@ function secTexts() {
       t => el('div', null, el('label', { class: 'checks', style: 'margin:0 0 10px' },
         el('input', { type: 'checkbox', checked: draft.privacyOff ? true : null, onchange: e => { draft.privacyOff = e.target.checked; syncSave(); render(); } }),
         T('Kein Datenschutzhinweis – rein private Veranstaltung')),
-        draft.privacyOff ? help(T('Die Anmeldeseite zeigt dann keinen Datenschutzhinweis und fragt keine Bestätigung ab; die Vorabprüfung meldet nichts. Das passt nur für Treffen im privaten Kreis (Freunde, Familie) – dafür gilt die DSGVO meist nicht. Für öffentliche Cons oder Veranstaltungen eines Vereins ist ein Datenschutzhinweis Pflicht. Keine Rechtsberatung.')) : null,
+        draft.privacyOff ? help(T('Die Anmeldeseite zeigt dann keinen Datenschutzhinweis und fragt keine Bestätigung ab; die Vorabprüfung meldet nichts. Das passt nur für Treffen im privaten Kreis (Freunde, Familie) – dafür gilt das Datenschutzrecht meist nicht. Für öffentliche Cons oder Veranstaltungen eines Vereins ist ein Datenschutzhinweis Pflicht. Keine Rechtsberatung.')) : null,
         draft.privacyOff ? null : templateNote(),
         el('div', { class: 'actions', style: 'justify-content:flex-start;margin:0 0 10px' },
         el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => insertPrivacyTemplate(t) }, T('Datenschutz-Vorlage einfügen')),
         el('a', { class: 'btn btn-ghost btn-sm', href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/' + (window.CV?.lang === 'en' ? 'Privacy-Template.md' : 'Datenschutz-Vorlage.md'), target: '_blank', rel: 'noopener' }, T('Vorlage mit Erklärungen'))),
         draft.privacyOff ? null : help(T('Die Vorlage beschreibt, was die App speichert und weitergibt. Viele Stellen (Abfragen, Tarife, Mail-Anbieter, Fristen) füllt die App über Platzhalter aus euren Einstellungen.')))),
-    !payOn() ? null : box(T('Zahlungsinfo'), 'paymentText', { multi: true, max: 1000, ph: T('Kontoinhaber, IBAN, Zahlungsfrist …') },
-      T('Erscheint mit Betrag und Verwendungszweck in der Bestätigung. Steht {Verwendungszweck} schon in deinem Text, hängt die App ihn nicht noch einmal an. Die App bucht nichts ab.'), accountFields),
+    !payOn() ? null : payWaysCard(),
+    !payOn() ? null : box(T('Zahlungsinfo'), 'paymentText', { multi: true, max: 1000, ph: T('z. B. Zahlungsfrist oder Hinweise zur Ratenzahlung') },
+      T('Steht über den Zahlungswegen in der Zusage, zusammen mit Betrag und Verwendungszweck. Steht {Verwendungszweck} schon in deinem Text, hängt die App ihn nicht noch einmal an.'), accountHint),
   ];
   // Platzhalter oben: so sieht man beim Einfügen Zielfeld und Stelle, ohne zu den Feldern zu scrollen
   return el('div', { class: 'vw-sec' },
@@ -903,31 +912,74 @@ function secTexts() {
       help(T('Öffnet die echte Anmeldeseite in einem neuen Fenster, mit den Texten aus diesem Entwurf (auch ungespeichert) – dazu „Nach der Anmeldung“ mit der Zahlungsinfo und „In E-Mails“.')))),
     ...cards.filter(Boolean));
 }
-/** Konto unter der Zahlungsinfo: daraus entstehen QR-Code und Kopier-Knöpfe. Steht im Text schon ein Konto, lässt es sich übernehmen. */
-function accountFields(t) {
+/**
+ * Zahlungswege: Überweisung, PayPal, Wero und bis zu drei eigene, beliebig viele zugleich. Teilnehmende sehen sie mit der Zusage;
+ * dass gezahlt wurde, trägt weiterhin die Orga ein.
+ */
+function payWaysCard() {
+  const cur = window.CV.currency, land = landCode(window.CV_LAND), others = draft.otherWays || (draft.otherWays = []);
+  const inp = (get, set, rule, max, ph, mode) => text(get, v => set(v), { rule, max, ph, mode });
+  const way = (title, sub, key, body, def = false) => { const on = def ? draft[key] !== false : draft[key] === true;
+    return el('div', { class: 'way err-box' + (on ? ' on' : ''), 'data-rule': key }, sw(title, sub, () => on, v => { draft[key] = v; if (key === 'payOther' && v && !others.length) others.push({ name: '', info: '' }); }), on ? el('div', { class: 'way-b vw-sec' }, body()) : null); };
+  // Beispiel-Link unter dem Feld: folgt der Eingabe, zum Ausprobieren
+  const sample = el('p', { class: 'help' }), drawSample = () => { const p = paypalIn(draft.paypalTo), href = p?.name ? paypalLink(p.name, 4250, cur) : ''; sample.hidden = !href;
+    sample.replaceChildren(T('Beispiel:'), ' ', el('a', { href, target: '_blank', rel: 'noopener noreferrer', text: href })); };
+  drawSample();
+  return el('div', { class: 'card vw-sec pay-ways' }, el('div', { class: 'card-h' }, el('h3', { text: T('Zahlungswege') }), lawTag(el)),
+    help(T('Schalte ein, was ihr anbietet – mehrere sind möglich. Teilnehmende sehen die Wege mit ihrer Zusage. Die App bucht nichts ab: Zahlungseingänge tragt ihr weiter selbst ein.')),
+    way(T('Überweisung'), T('Aufs Konto, für Teilnehmende ohne Gebühren.'), 'payTransfer', () => accountBox(), true),
+    way('PayPal', T('Mit PayPal.Me steht der Betrag schon im Link.'), 'payPaypal', () => [ // i18n-ok: Markenname
+      field(T('PayPal.Me-Name oder PayPal-Adresse'), inp(() => draft.paypalTo || '', v => { draft.paypalTo = v; drawSample(); }, 'paypalTo', 200, T('z. B. MeinVerein')), T('Den Namen findest du in deinem PayPal-Konto unter PayPal.Me. Mit einer E-Mail-Adresse geben Teilnehmende den Betrag selbst ein.')),
+      sample,
+      help(T('Für eine Con braucht ihr in der Regel ein Geschäftskonto. „Freunde und Familie“ ist für private Zahlungen gedacht. PayPal behält eine Gebühr ein, die ihr tragt.'))]),
+    cur === 'EUR' ? way('Wero', T('Europäischer Bezahldienst vieler Banken, direkt von Konto zu Konto.'), 'payWero', () => [ // i18n-ok: Markenname
+      el('div', { class: 'cols' }, field(T('Handynummer oder E-Mail-Adresse'), inp(() => draft.weroTo || '', v => { draft.weroTo = v; }, 'weroTo', 200, T('z. B. verein@example.org')), T('So, wie euer Konto bei Wero angemeldet ist.')),
+        field(T('Zahlungslink'), inp(() => draft.weroLink || '', v => { draft.weroLink = v; }, 'weroLink', 300, 'https://…', 'url'), T('Falls eure Bank einen anbietet. Achtung: Er kann ablaufen.'), T('optional'))),
+      help(T('Vereine und Veranstalter brauchen Wero für Geschäftskonten („Wero Pro“) von ihrer Bank. Wero gibt es bisher nur in einigen Ländern und Banken, den Betrag tippen Teilnehmende selbst ein.'))])
+      : draft.payWero ? help(T('Wero gibt es nur in Euro. Mit eurer Währung wird es nicht angezeigt.')) : null,
+    way(T('Weiterer Zahlungsweg'), { CH: T('Zum Beispiel TWINT oder bar vor Ort.'), US: T('Zum Beispiel Venmo, Zelle oder Scheck.') }[land] || T('Zum Beispiel bar vor Ort.'), 'payOther', () => el('div', { class: 'vw-sec err-box', 'data-rule': 'otherWays' },
+      others.map((w, i) => el('div', { class: 'way-o' }, el('div', { class: 'cols' }, field(T('Name'), inp(() => w.name, v => { w.name = v; }, 'other:' + i + ':name', 40, { CH: 'TWINT', US: 'Venmo' }[land] || T('Bar vor Ort'))), // i18n-ok: Markennamen
+        field(T('So geht es (Text oder Link)'), inp(() => w.info, v => { w.info = v; }, 'other:' + i + ':info', 300, T('z. B. am Einlass, bitte passend')), T('Ein Link mit https:// wird zum Knopf.'))),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-label': tf('Zahlungsweg {*} entfernen', w.name || i + 1), onclick: () => { others.splice(i, 1); if (!others.length) draft.payOther = false; changed(); } }, T('Entfernen')))),
+      others.length < OTHER_MAX ? el('div', { class: 'actions', style: 'justify-content:flex-start' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => { others.push({ name: '', info: '' }); changed(); } }, T('Noch einen hinzufügen'))) : null)),
+    help(T('Bietet am besten immer einen üblichen Weg ohne Gebühren an, zum Beispiel Überweisung. Aufschläge für einen Zahlungsweg berechnet die App nicht.')));
+}
+/** Wissen Teilnehmende, wie sie zahlen können (Text, Konto oder ein anderer Weg)? */
+const canPay = s => !!(s.paymentText || (s.payTransfer !== false && (s.payIban || s.payAccount)) || waysOn(s, window.CV.currency).some(w => w !== 'transfer'));
+/** Steht im Text der Zahlungsinfo schon ein Konto, lässt es sich in die Felder übernehmen. */
+function accountHint(t) {
   // Konto im Text eingetippt: gleich zum Übernehmen anbieten. Nur den Hinweis neu zeichnen, nie die Felder: Sonst verschwindet beim Wechsel ins Feld „Kontoinhaber“ genau dieses Feld
   const hint = el('div', { class: 'pay-found' }), draw = () => {
-    const found = accountIn(t.value); hint.replaceChildren(...(found && !draft.payIban ? [el('div', { class: 'warn' }, el('p', { style: 'margin:0 0 8px', text: tf('In deiner Zahlungsinfo steht schon ein Konto ({*}).', ibanText(found.iban)) }),
+    const found = accountIn(t.value); hint.replaceChildren(...(found && !draft.payIban && draft.payTransfer !== false ? [el('div', { class: 'warn' }, el('p', { style: 'margin:0 0 8px', text: tf('In deiner Zahlungsinfo steht schon ein Konto ({*}).', ibanText(found.iban)) }),
       el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => { Object.assign(draft, { payIban: ibanText(found.iban), payHolder: draft.payHolder || found.holder, payBic: draft.payBic || found.bic }); syncSave(); render(); } }, T('Übernehmen')))] : [])); hint.hidden = !hint.childElementCount;
   };
-  t.addEventListener('input', draw); draw(); return accountBox(hint);
+  t.addEventListener('input', draw); draw(); return hint;
 }
-function accountBox(hint) {
-  const inp = (key, attrs) => el('input', { type: 'text', value: draft[key] || '', autocomplete: 'off', spellcheck: 'false', 'data-rule': key, ...attrs, oninput: e => { draft[key] = e.target.value; syncSave(); } });
-  const iban = inp('payIban', { maxlength: 42, placeholder: 'DE00 0000 0000 0000 0000 00', id: 'pay-iban' }); // i18n-ok: Muster einer IBAN
-  return el('div', { class: 'vw-sec pay-acc' }, el('h3', { text: T('Konto für QR-Code und Kopier-Knöpfe') }),
-    help(window.CV.currency === 'EUR' ? T('Mit Konto bekommen Teilnehmende einen QR-Code für ihre Banking-App: in der Mail und unter „Meine Anmeldung“. Betrag und Verwendungszweck sind schon drin.')
-      : T('Teilnehmende können Empfänger, Konto, Betrag und Verwendungszweck kopieren. Den QR-Code gibt es nur für Überweisungen in Euro.')),
-    hint,
-    el('div', { class: 'cols' }, field(T('Kontoinhaber'), inp('payHolder', { maxlength: 70, id: 'pay-holder' })), field('IBAN', iban), field('BIC', inp('payBic', { maxlength: 11, id: 'pay-bic' }), T('Innerhalb Europas nicht nötig.'), 'optional')));
+/** Konto für die Überweisung: daraus entstehen QR-Code und Kopier-Knöpfe. */
+function accountBox() {
+  const inp = (key, attrs, tag = 'input') => { const n = el(tag, { ...(tag === 'input' ? { type: 'text', value: draft[key] || '' } : { rows: '2' }), autocomplete: 'off', spellcheck: 'false', 'data-rule': key, ...attrs, oninput: e => { draft[key] = e.target.value; syncSave(); } }); if (tag !== 'input') n.value = draft[key] || ''; return n; };
+  // Welche Felder: nach dem Land des Veranstalters; schon Ausgefülltes bleibt immer sichtbar
+  const kind = LAND[landCode(window.CV_LAND)].pay, all = kind === 'all', cur = window.CV.currency, swiss = landCode(window.CV_LAND) === 'CH' || cur === 'CHF';
+  const uk = kind === 'uk' || all || draft.paySort, us = kind === 'us' || all || draft.payRouting, eu = kind === 'iban' || all || draft.payIban;
+  const iban = field('IBAN', inp('payIban', { maxlength: 42, placeholder: swiss ? 'CH00 0000 0000 0000 0000 0' : 'DE00 0000 0000 0000 0000 00', id: 'pay-iban' })), bic = field('BIC', inp('payBic', { maxlength: 11, id: 'pay-bic' }), swiss ? null : T('Innerhalb Europas nicht nötig.'), T('optional')); // i18n-ok: Muster einer IBAN
+  const intl = !eu && el('details', { class: 'more' }, el('summary', { text: T('Für Zahlungen aus dem Ausland') }), el('div', { class: 'cols', style: 'margin-top:10px' }, iban, bic));
+  return el('div', { class: 'vw-sec pay-acc' }, el('h3', { text: eu && (cur === 'EUR' || swiss) ? T('Konto für QR-Code und Kopier-Knöpfe') : T('Konto für die Überweisung') }),
+    help(swiss ? T('Mit Konto und Anschrift bekommen Teilnehmende den Schweizer QR-Code: in der Mail und unter „Meine Anmeldung“. Betrag und Mitteilung sind schon drin.')
+      : cur === 'EUR' && eu ? T('Mit Konto bekommen Teilnehmende einen QR-Code für ihre Banking-App: in der Mail und unter „Meine Anmeldung“. Betrag und Verwendungszweck sind schon drin.')
+      : T('Teilnehmende können Empfänger, Konto, Betrag und Verwendungszweck kopieren. Den QR-Code gibt es nur für Überweisungen in Euro oder in der Schweiz.')),
+    el('div', { class: 'cols' }, field(T('Kontoinhaber'), inp('payHolder', { maxlength: 70, id: 'pay-holder' })),
+      uk ? field('Sort Code', inp('paySort', { maxlength: 8, placeholder: '12-34-56', inputmode: 'numeric', id: 'pay-sort' })) : null, us ? field(T('Routingnummer'), inp('payRouting', { maxlength: 11, inputmode: 'numeric', id: 'pay-routing' })) : null, // i18n-ok: Sort Code heißt überall so
+      uk || us ? field(T('Kontonummer'), inp('payAccount', { maxlength: 20, inputmode: 'numeric', id: 'pay-account' })) : null, eu ? [iban, bic] : null),
+    swiss ? field(T('Anschrift des Kontoinhabers'), inp('payAddress', { maxlength: 200, placeholder: T('Straße Nr.\nPLZ Ort'), id: 'pay-address' }, 'textarea'), T('Pflicht für den Schweizer QR-Code. Straße und Ort bitte in zwei Zeilen.')) : null,
+    intl || null);
 }
 async function pageTextsPreview() {
   // Fenster sofort öffnen (sonst blockt es z. B. Safari nach dem Warten), dann füllen: die echte Anmeldeseite mit den Texten dieses Entwurfs
   const win = window.open('', '_blank');
   try {
     const r = await api('orga/anmeldung/texte-vorschau', { infoText: draft.infoText, privacyText: draft.privacyText, paymentText: draft.paymentText,
-      refPrefix: draft.refPrefix, refName: draft.refName, payHolder: draft.payHolder, payIban: draft.payIban, payBic: draft.payBic, mailSubject: decideDraft.zusage.subject, mailBody: decideDraft.zusage.body });
-    localStorage.setItem('cv.' + SLUG + '.textVorschau', JSON.stringify({ at: Date.now(), infoText: r.infoText, privacyText: r.privacyText, paymentText: r.pay ? r.ownPaymentText : r.paymentText, pay: r.pay, ref: r.ref, mail: r.mail, privacyOff: !!draft.privacyOff }));
+      refPrefix: draft.refPrefix, refName: draft.refName, payHolder: draft.payHolder, payIban: draft.payIban, payBic: draft.payBic, payAddress: draft.payAddress, paySort: draft.paySort, payRouting: draft.payRouting, payAccount: draft.payAccount, payTransfer: draft.payTransfer, payPaypal: draft.payPaypal, paypalTo: draft.paypalTo, payWero: draft.payWero, weroTo: draft.weroTo, weroLink: draft.weroLink, payOther: draft.payOther, otherWays: draft.otherWays, mailSubject: decideDraft.zusage.subject, mailBody: decideDraft.zusage.body });
+    localStorage.setItem('cv.' + SLUG + '.textVorschau', JSON.stringify({ at: Date.now(), infoText: r.infoText, privacyText: r.privacyText, paymentText: r.pay || r.ways.length ? r.ownPaymentText : r.paymentText, pay: r.pay, ways: r.ways, ref: r.ref, mail: r.mail, privacyOff: !!draft.privacyOff }));
     if (r.empty.length) toast(tf('Gerade leer: {*}', r.empty.map(x => x.split(' ist leer')[0]).join(', ')), 7000); // i18n-ok: Meldung des Servers zerlegen (Platzhaltername vor „ ist leer“)
     if (win) win.location.href = '/c/' + SLUG + '/anmeldung#vorschau'; else toast(T('Das neue Fenster wurde blockiert – bitte Pop-ups für diese Seite erlauben.'), 7000);
   } catch (e) { if (win) win.close(); toast(e.message, 7000); }
@@ -1086,6 +1138,8 @@ function secMeals() {
           : el('div', null, help(T('Noch keine Zimmerarten – erst unter „Übernachtung & Zimmer“ anlegen, dann hier die Preise eintragen.')), toRooms())) : null,
       draft.dayGuests ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Tagesgäste – pro Person und Tag') }),
         el('div', { class: 'cols' }, pricePair(T('Tagesgast'), dayRule(), () => draft.prices.dayGuest, c => { draft.prices.dayGuest = c; }, () => draft.prices.dayGuestMeals, c => { draft.prices.dayGuestMeals = c; }))) : null,
+      landOf(window.CV_LAND).tax.addOn ? el('div', { class: 'cols' }, field(T('Sales Tax in %'), el('input', { type: 'text', inputmode: 'decimal', maxlength: 8, id: 'sales-tax', 'data-rule': 'salesTax', value: draft.salesTax ? String(draft.salesTax) : '', placeholder: '0',
+        oninput: e => { draft.salesTax = e.target.value.trim(); syncSave(); const x = $('examples'); if (x) x.replaceWith(examples()); } }), T('Kommt auf alle Preise oben drauf und steht vor dem Anmelden als eigene Zeile in der Übersicht. Leer lassen, wenn keine anfällt oder sie im Preis steckt. Ob und wie viel, hängt vom Ort der Con ab: bitte steuerlich klären.'))) : null,
       examples()),
     payOn() ? tariffCard() : null,
     first ? null : offer,
@@ -1150,8 +1204,9 @@ function examples() {
     if (d > 1) add(T('Tagesgast'), dayRule(), draft.prices.dayGuest, draft.prices.dayGuestMeals, d, tf(', alle {*} Tage', d));
   }
   if (!rows.length) return el('div', { id: 'examples' });
-  return el('div', { class: 'f', id: 'examples' }, el('span', { class: 'lbl', text: T('Beispiele pro Person') }),
-    el('div', { class: 'stat' }, rows.map(([t, c]) => Array.isArray(t) ? el('span', null, t[0], t[1] + ': ' + euroTxt(c)) : el('span', { text: t + ': ' + euroTxt(c) }))));
+  const tax = landOf(window.CV_LAND).tax.addOn ? taxRateIn(draft.salesTax) || 0 : 0;
+  return el('div', { class: 'f', id: 'examples' }, el('span', { class: 'lbl', text: tax ? T('Beispiele pro Person, mit Sales Tax') : T('Beispiele pro Person') }),
+    el('div', { class: 'stat' }, rows.map(([t, c]) => [t, c + taxOn(c, tax)]).map(([t, c]) => Array.isArray(t) ? el('span', null, t[0], t[1] + ': ' + euroTxt(c)) : el('span', { text: t + ': ' + euroTxt(c) }))));
 }
 
 /* ---------- Teilnehmende (9c) ---------- */
@@ -1472,7 +1527,7 @@ function editButton(r) {
     } };
   return el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => editBooking(kit, r) }, ico('stift'), ' ', T('Bearbeiten'));
 }
-/** Datenauskunft (Art. 15 DSGVO): Vorschau im Fenster, dann verschicken oder Text kopieren. Nur Admins. */
+/** Datenauskunft: Vorschau im Fenster, dann verschicken oder Text kopieren. Nur Admins. */
 async function dataReport(r, to) {
   let x;
   try { x = await api('orga/anmeldung/reg/' + r.id + '/auskunft', { to }); } catch (e) { toast(e.message, 6000); return; }
@@ -1488,7 +1543,7 @@ async function dataReport(r, to) {
   const copy = el('button', { class: 'btn btn-soft', type: 'button', onclick: async () => {
     if (await window.CV.copy(x.subject + '\n\n' + x.text)) { toast(T('Text kopiert.')); } else { toast(T('Kopieren ging nicht – bitte im Text markieren.'), 5000); }
   } }, T('Text kopieren'));
-  const d = popup(T('Datenauskunft (Art. 15 DSGVO)'),
+  const d = popup(T('Datenauskunft'),
     help(T('Alles, was die Con-Verwaltung zu dieser Person gespeichert hat – aus allen Cons. Bitte vor dem Verschicken lesen: Auch die Notiz der Orga und Gesundheitsangaben (Allergien) stehen drin. Nachrichten anderer Personen nicht, Passwörter und PINs nur als „gesetzt“.')),
     who ? field(T('An'), who, T('Die Anmelde-Adresse bekommt die ganze Anmeldung, eine Begleitperson mit eigener Adresse nur ihre eigenen Angaben.')) : el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('An: ') }), x.to),
     el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('Betreff: ') }), x.subject),
@@ -1555,14 +1610,14 @@ function regCard(r, sortable) {
   d.append(el('div', { class: 'reg-body' },
     el('p', { class: 'help', style: 'margin:0', text: tf('angemeldet {*}', whenTxt(r.createdMs)) + (r.invited ? T(' · mit Einladung') : '') + (r.status !== 'confirmed' && r.statusMs !== r.createdMs ? tf(' · {*} seit {*}', midT(T(stTxt)), whenTxt(r.statusMs)) : '') + (pos ? tf(' · Platz {*} von {*}', pos, waiting().length) : '') }),
     el('div', { class: 'mail-line' }, el('p', { class: 'help', style: 'margin:0' }, el('a', { href: 'mailto:' + r.email, text: r.email }), r.inviteOk ? T(' · möchte Einladungen') : ''), editButton(r), mailButton(r),
-      isAdmin ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', title: T('Auskunft über alle gespeicherten Daten (Art. 15 DSGVO) – erst Vorschau, dann verschicken'), onclick: () => dataReport(r, r.email) }, mitIco(T('📄 Datenauskunft'))) : null),
+      isAdmin ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', title: T('Auskunft über alle gespeicherten Daten – erst Vorschau, dann verschicken'), onclick: () => dataReport(r, r.email) }, mitIco(T('📄 Datenauskunft'))) : null),
     mailOpen && mailOpen.id === r.id ? mailComposer(r) : null,
     r.note ? el('div', { class: 'warn', text: '„' + r.note + '“' }) : null,
     el('div', { class: 'persons' }, r.persons.map(p => personRow(r, p))),
     el('div', { class: 'cols' },
       field(T('Orga-Bemerkung'), (() => { const t = el('textarea', { maxlength: 2000, rows: 2, value: r.orgaNote, placeholder: T('z. B. kommt mit Hund, zahlt bar vor Ort') });
         t.addEventListener('change', () => act('orga/anmeldung/reg/' + r.id, { orgaNote: t.value }, T('Bemerkung gespeichert.'))); return t; })(),
-        T('Nicht in „Meine Anmeldung“ – aber die Person kann sie über eine Datenauskunft (Art. 15 DSGVO) lesen. Bitte so schreiben, dass sie das darf, und nichts über andere Personen.')),
+        T('Nicht in „Meine Anmeldung“ – aber die Person kann sie über eine Datenauskunft lesen. Bitte so schreiben, dass sie das darf, und nichts über andere Personen.')),
       el('div', { class: 'vw-sec' },
         isAdmin && r.persons.length ? helperSwitches(r) : null,
         !isAdmin && helpersOf(r) ? el('p', { class: 'help', text: (payOn() ? T('Helfer, ohne Kosten') : T('Helfer')) + ': ' + r.persons.filter(p => p.helper).map(fullName).join(', ') }) : null,
@@ -1825,12 +1880,12 @@ function printList(title, head, rows, o = {}) {
   if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
   const stamp = clk(new Date().toLocaleString((window.CV?.locale || 'de-DE'), { timeZone: list.timeZone, day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
   w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escH(title) + '</title><style>' + /* i18n-ok: Druckseite */
-    '@page{size:A4 landscape;margin:12mm 12mm 14mm;' + pageFootCss(tf('{*} · {*} · Stand {*}', list.conName, title, stamp)) + '}body{font:11pt/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
+    '@page{size:' + PAPER.size + ' landscape;margin:12mm 12mm 14mm;' + pageFootCss(tf('{*} · {*} · Stand {*}', list.conName, title, stamp)) + '}body{font:11pt/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;margin:16px}h1{font-size:17pt;margin:0 0 2px}p{margin:0 0 12px;color:#555;font-size:9.5pt}' +
     'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 7px;text-align:left;vertical-align:top}th{background:#eee;font-size:9.5pt}tr{break-inside:avoid}td.box{width:16mm;text-align:center;font-size:14pt}' +
     '.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 12px}.head p{margin:0}.legend{font-size:9pt;color:#333;border:1px solid #bbb;border-radius:4px;padding:2px 7px;white-space:nowrap}' +
     'tr.grp{break-after:avoid}tr.grp th{background:#ddd;font-size:10.5pt;text-align:left;padding:6px 7px}body.compact{font-size:9.5pt}body.compact th,body.compact td{padding:4px 5px}body.compact td.box{width:11mm;font-size:13pt}td.na{text-align:center;color:#999}thead{display:table-header-group}' +
     '.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}button{font:inherit;padding:8px 14px}</style></head><body>' +
-    tH('<div class="noprint"><script src="/druckseite.js" defer></script><button data-drucken>Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">A4 quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div>') + '<h1>' + escH(title) + '</h1>' +
+    tH('<div class="noprint"><script src="/druckseite.js" defer></script><button data-drucken>Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">{*} quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div>', PAPER.size) + '<h1>' + escH(title) + '</h1>' +
     tH('<div class="head"><p>{*} · Stand {*} · {*}</p>', list.conName, stamp, pluralT(o.count ?? rows.length, 'Eintrag', 'Einträge')) + (o.legend ? '<span class="legend">' + escH(o.legend) + '</span>' : '') + '</div>' +
     '<table><thead><tr>' + head.map(h => '<th>' + escH(h) + '</th>').join('') + '</tr></thead><tbody>' +
     rows.map(r => r.group ? '<tr class="grp"><th colspan="' + head.length + '">' + escH(r.group) + '</th></tr>'
@@ -1949,6 +2004,8 @@ let invStat = '';
 const INV_FILTER = { queued: x => x.status === 'queued' || x.status === 'sending', registered: x => x.registered };
 /** Prüfseite vor dem Versand: { what, count, example, send } – erst dort wird wirklich verschickt. */
 let invReview = null;
+/** Auf der Prüfseite abgewählte Adressen (gilt, bis die Seite neu geladen wird). */
+const invSkip = new Set();
 const invDraft = { subject: T('Einladung: {Con}'), tpl: '',
   body: T('Hallo {Vorname},\n\nwir laden dich herzlich ein:\n\n{Con}\n{Con-Datum}\n\nWir würden uns freuen, dich wiederzusehen!') };
 /** Vor dem Abschicken: was der Server sicher ablehnen würde, gleich hier melden. */
@@ -1987,8 +2044,8 @@ function secInvites() {
   const go = el('button', { class: 'btn btn-primary', type: 'button', disabled: !n || !inv.mailReady ? true : null, onclick: () => {
     if (!invCheck()) return;
     const from = fromSlug();
-    openReview({ what: invScope === 'all' ? T('an Teilnehmende aller früheren Cons') : tf('an Teilnehmende von „{*}“', src.name), count: openOf, example: { Vorname: T('Anna'), Nachname: T('Beispiel') },
-      send: async () => { const r = await api('orga/einladungen', { from, subject: invDraft.subject, message: invDraft.body }); toast(r.queued === 1 ? T('1 Einladung ist unterwegs.') : tf('{*} Einladungen sind unterwegs. Der Rest geht automatisch in Portionen raus.', r.queued), 6000); } });
+    openReview({ what: invScope === 'all' ? T('an Teilnehmende aller früheren Cons') : tf('an Teilnehmende von „{*}“', src.name), from, example: { Vorname: T('Anna'), Nachname: T('Beispiel') },
+      send: async () => { const r = await api('orga/einladungen', { from, only: picked(invReview).map(g => g.email), subject: invDraft.subject, message: invDraft.body }); toast(r.queued === 1 ? T('1 Einladung ist unterwegs.') : tf('{*} Einladungen sind unterwegs. Der Rest geht automatisch in Portionen raus.', r.queued), 6000); } });
   } }, n ? n + (n === 1 ? T(' Einladung prüfen und verschicken …') : T(' Einladungen prüfen und verschicken …')) : T('Niemand mehr einzuladen'));
   return el('div', { class: 'vw-sec' },
     warn.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: T('Hinweise') }), el('ul', null, warn.map(w => el('li', { text: w })))) : null,
@@ -2044,15 +2101,41 @@ function secInvites() {
 async function openReview(r) {
   invReview = { ...r, loading: true }; render(); window.scrollTo(0, 0);
   try {
-    const [reg, iv, sq] = await Promise.all([api('orga/anmeldung'), api('orga/einladungen'), api('orga/essensfragen').catch(() => ({ polls: [] }))]);
-    inv = iv; invReview = { ...invReview, loading: false, reg, sq: sq.polls || [] };
+    const [reg, iv, sq, g] = await Promise.all([api('orga/anmeldung'), api('orga/einladungen'), api('orga/essensfragen').catch(() => ({ polls: [] })), r.from ? api('orga/einladungen/empfaenger?from=' + encodeURIComponent(r.from)) : null]);
+    inv = iv; invReview = { ...invReview, loading: false, reg, sq: sq.polls || [], guests: g ? g.guests : null };
   } catch (e) { toast(e.message, 6000); invReview = null; }
   render();
+}
+/** Ausgewählte Empfänger der Prüfseite */
+const picked = R => R.guests.filter(g => !invSkip.has(g.email));
+/** Prüfseite: Liste der Empfänger zum Abwählen. changed: Zahlen und Knopf daneben anpassen, ohne die Seite neu zu zeichnen. */
+function guestCard(R, changed) {
+  const G = R.guests, FIRST = 10, name = g => [g.firstName, g.lastName].filter(Boolean).join(' '), several = new Set(G.map(g => g.con)).size > 1;
+  let q = '', all = G.length <= FIRST + 2;
+  const sum = el('b', { role: 'status' }), list = el('div', { class: 'inv-guests', role: 'group', 'aria-label': T('Wer die Einladung bekommt') }), foot = el('div', { class: 'actions' });
+  const count = () => { sum.textContent = tf('{*} von {*} ausgewählt', picked(R).length, G.length); changed(); };
+  const draw = () => {
+    const hits = G.filter(g => (name(g) + ' ' + g.email + ' ' + g.con).toLowerCase().includes(q)), shown = all || q ? hits : hits.slice(0, FIRST);
+    list.replaceChildren(...(shown.length ? shown.map(g => {
+      const row = el('label', { class: 'inv-guest' + (invSkip.has(g.email) ? ' off' : '') });
+      row.append(el('input', { type: 'checkbox', checked: invSkip.has(g.email) ? null : true, onchange: e => { if (e.target.checked) invSkip.delete(g.email); else invSkip.add(g.email); row.classList.toggle('off', !e.target.checked); count(); } }),
+        el('span', { class: 'grow' }, el('b', { translate: 'no', text: name(g) || g.email }), el('small', { translate: 'no', text: [name(g) ? g.email : '', several ? g.con : ''].filter(Boolean).join(' · ') })));
+      return row;
+    }) : [help(T('Niemand gefunden.'))]));
+    const set = on => () => { for (const g of hits) if (on) invSkip.delete(g.email); else invSkip.add(g.email); draw(); count(); };
+    foot.replaceChildren(...[shown.length < hits.length ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => { all = true; draw(); } }, tf('Alle {*} anzeigen', hits.length)) : null,
+      G.length > 1 && hits.length ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: set(true) }, q ? T('Treffer auswählen') : T('Alle auswählen')) : null,
+      G.length > 1 && hits.length ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: set(false) }, q ? T('Treffer abwählen') : T('Alle abwählen')) : null].filter(Boolean));
+  };
+  draw(); count();
+  return el('div', { class: 'card vw-sec' }, el('div', { class: 'card-h' }, el('h3', { text: T('Wer die Einladung bekommt') }), sum),
+    help(T('Nimm das Häkchen weg, wenn jemand diesmal keine Einladung bekommen soll. Später einladen kannst du die Person trotzdem noch.')),
+    G.length > FIRST ? el('input', { type: 'search', placeholder: T('Name oder E-Mail suchen'), 'aria-label': T('Name oder E-Mail suchen'), oninput: e => { q = e.target.value.trim().toLowerCase(); draw(); } }) : null, list, foot);
 }
 function reviewPage() {
   const R = invReview;
   if (R.loading) return el('p', { class: 'help', text: T('Prüfe Einstellungen …') });
-  const s = R.reg.settings, types = R.reg.lodgingTypes || [], count = R.count(), sq = (R.sq || []).filter(q => q.active);
+  const s = R.reg.settings, types = R.reg.lodgingTypes || [], count = () => R.guests ? picked(R).length : R.count(), sq = (R.sq || []).filter(q => q.active);
   const yes = (t, d, href) => ({ on: true, t, d, href }), no = (t, d, href) => ({ on: false, t, d, href });
   const meals = s.meals || {}, cap = types.reduce((a, t) => a + (t.capacity ?? t.beds * t.count), 0);
   const priced = (s.prices.dayGuest || s.prices.night || s.prices.nightMeals || s.prices.dayGuestMeals || types.some(t => t.priceNight)) > 0;
@@ -2061,10 +2144,10 @@ function reviewPage() {
   const st = inv.regState;
   if (st !== 'open') warn.push(st === 'disabled' ? T('Die Anmeldung ist ausgeschaltet – der Link in der Einladung zeigt nur „noch nicht offen“.') : st === 'before' ? T('Die Anmeldung öffnet erst später – bis dahin zeigt der Link nur einen Hinweis.') : st === 'closed' ? T('Der Anmeldeschluss ist vorbei – der Link zeigt nur einen Hinweis.') : T('Die Anmeldung ist gerade nicht offen.'));
   if (!s.privacyText && !s.privacyOff) warn.push(T('Es fehlt der Datenschutztext (Anmeldung einrichten › Texte).'));
-  if (priced && payOn() && !s.paymentText && !s.payIban) warn.push(T('Es gibt Preise, aber keine Zahlungsinfo (Anmeldung einrichten › Texte).'));
+  if (priced && payOn() && !canPay(s)) warn.push(T('Es gibt Preise, aber keine Zahlungsinfo (Anmeldung einrichten › Texte).'));
   if (!inv.mailReady) warn.push(T('Der E-Mail-Versand ist nicht eingerichtet (Startseite › „E-Mail-Versand einrichten“).'));
   const today = Math.max(0, inv.mailLeft - inv.reserve);
-  if (inv.mailReady && count > today) warn.push(today === 1 ? tf('Heute geht noch 1 Einladung raus, der Rest automatisch an den nächsten Tagen (Tagesgrenze {*}).', (inv.perDay + inv.reserve)) : tf('Heute gehen noch {*} Einladungen raus, der Rest automatisch an den nächsten Tagen (Tagesgrenze {*}).', today, (inv.perDay + inv.reserve)));
+  const late = () => !inv.mailReady || count() <= today ? '' : (today === 1 ? tf('Heute geht noch 1 Einladung raus, der Rest automatisch an den nächsten Tagen (Tagesgrenze {*}).', (inv.perDay + inv.reserve)) : tf('Heute gehen noch {*} Einladungen raus, der Rest automatisch an den nächsten Tagen (Tagesgrenze {*}).', today, (inv.perDay + inv.reserve)));
   if (dirty()) warn.push(T('Unter „Anmeldung einrichten“ gibt es ungespeicherte Änderungen – die Eingeladenen sehen den gespeicherten Stand. Erst speichern (unten in der Leiste).'));
   const items = [
     st === 'open' ? yes(T('Anmeldung ist offen'), s.closesAt ? tf('bis {*} Uhr', dateClock(s.closesAt)) : T('bis zum Beginn der Con'), '#anmeldung') : no(T('Anmeldung ist nicht offen'), T('einschalten bzw. Zeitraum prüfen'), '#anmeldung'),
@@ -2087,35 +2170,47 @@ function reviewPage() {
     priced ? yes(T('Preise'), [s.dayGuests ? tf('Tagesgast {*}/Tag', euroTxt(s.prices.dayGuest)) : '', s.overnight ? (s.roomChoice === false || s.priceByType === false ? tf('Übernachtung {*}/Nacht', euroTxt(s.prices.night)) : T('Übernachtung je Zimmerart')) : ''].filter(Boolean).join(' · '), '#essen') : no(T('Preise'), 'alles kostenlos', '#essen'),
     s.infoText ? yes(T('Infotext'), T('steht oben auf der Anmeldeseite'), '#texte') : no(T('Infotext'), T('leer'), '#texte'),
     s.privacyOff ? yes(T('Datenschutztext'), T('abgeschaltet (private Veranstaltung)'), '#texte') : s.privacyText ? yes(T('Datenschutztext'), 'vorhanden', '#texte') : no(T('Datenschutztext'), 'fehlt', '#texte'),
-    priced && payOn() ? (s.paymentText || s.payIban ? yes(T('Zahlungsinfo'), 'vorhanden', '#texte') : no(T('Zahlungsinfo'), 'fehlt', '#texte')) : null,
+    priced && payOn() ? (canPay(s) ? yes(T('Zahlungsinfo'), 'vorhanden', '#texte') : no(T('Zahlungsinfo'), 'fehlt', '#texte')) : null,
   ].filter(Boolean);
+  // Beispiel: die erste ausgewählte Person mit Namen
+  const ex = () => { const g = R.guests && picked(R).find(x => x.firstName || x.lastName); return g ? { Vorname: g.firstName, Nachname: g.lastName } : R.example; };
   const fillEx = t => t.replace(/\{([^{}\n]+)\}/g, (original, key) => {
     const v = varInfo('einladung', key);
-    if (v?.key === 'Vorname' /* i18n-ok: Platzhalter-Schlüssel */) return R.example.Vorname ?? T('Anna');
-    if (v?.key === 'Nachname' /* i18n-ok: Platzhalter-Schlüssel */) return R.example.Nachname || '';
-    if (v?.key === 'Name' /* i18n-ok: Platzhalter-Schlüssel */) return [R.example.Vorname ?? T('Anna'), R.example.Nachname].filter(Boolean).join(' ');
+    if (v?.key === 'Vorname' /* i18n-ok: Platzhalter-Schlüssel */) return ex().Vorname ?? T('Anna');
+    if (v?.key === 'Nachname' /* i18n-ok: Platzhalter-Schlüssel */) return ex().Nachname || '';
+    if (v?.key === 'Name' /* i18n-ok: Platzhalter-Schlüssel */) return [ex().Vorname ?? T('Anna'), ex().Nachname].filter(Boolean).join(' ');
     return v?.value ?? original;
   });
   const back = () => { invReview = null; render(); };
-  const send = el('button', { class: 'btn btn-primary', type: 'button', disabled: !count || !inv.mailReady ? true : null, onclick: async () => {
+  const send = el('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
     if (st !== 'open' && !confirm(T('Die Anmeldung ist gerade nicht offen. Trotzdem verschicken?'))) return;
     send.disabled = true;
     try { await R.send(); invReview = null; } catch (e) { toast(e.message, 6000); send.disabled = false; return; }
     loadInv(true); render();
-  } }, tf('Jetzt {*} verschicken', pluralT(count, 'Einladung', 'Einladungen')));
+  } });
+  // Alles, was von der Zahl der Empfänger abhängt; läuft auch beim An- und Abwählen
+  const intro = help(''), notes = el('div'), subj = el('span'), mail = el('pre', { class: 'mail-preview' });
+  const upd = () => {
+    const n = count(), all = [...warn, late()].filter(Boolean);
+    send.textContent = n ? tf('Jetzt {*} verschicken', pluralT(n, 'Einladung', 'Einladungen')) : T('Niemand ausgewählt'); send.disabled = !n || !inv.mailReady;
+    intro.replaceChildren(tf('{*}. So sieht die Anmeldung für die Eingeladenen aus – stimmt alles? Mit „ändern“ kommst du zur Einstellung; danach hier wieder „prüfen und verschicken“.', pluralT(n, 'Einladung', 'Einladungen') + ' ' + R.what));
+    notes.replaceChildren(all.length ? el('div', { class: 'warn', role: 'alert' }, el('b', { text: T('Bitte beachten') }), el('ul', null, all.map(w => el('li', { text: w })))) : el('div', { class: 'banner-ok', text: T('Keine Probleme gefunden.') }));
+    subj.textContent = fillEx(invDraft.subject); mail.textContent = tf('{*}\n\n[persönlicher Anmeldelink]\n[Link zum Abmelden von Einladungen]', fillEx(invDraft.body));
+  };
+  const who = R.guests ? guestCard(R, upd) : null;
+  if (!who) upd();
   return el('div', { class: 'vw-sec' },
     el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: back }, T('‹ Zurück und ändern'))),
-    el('div', { class: 'card vw-sec' }, el('h3', { text: T('Vor dem Versand prüfen') }),
-      help(tf('{*}. So sieht die Anmeldung für die Eingeladenen aus – stimmt alles? Mit „ändern“ kommst du zur Einstellung; danach hier wieder „prüfen und verschicken“.', pluralT(count, 'Einladung', 'Einladungen') + ' ' + R.what)),
-      warn.length ? el('div', { class: 'warn', role: 'alert' }, el('b', { text: T('Bitte beachten') }), el('ul', null, warn.map(w => el('li', { text: w })))) : el('div', { class: 'banner-ok', text: T('Keine Probleme gefunden.') })),
+    el('div', { class: 'card vw-sec' }, el('h3', { text: T('Vor dem Versand prüfen') }), intro, notes),
+    who,
     el('div', { class: 'card vw-sec' }, el('h3', { text: T('Was die Anmeldung abfragt') }),
       el('div', { class: 'review-list' }, items.map(x => el('div', { class: 'review-row' + (x.on ? '' : ' off') },
         el('span', { class: 'review-ic', 'aria-hidden': 'true', text: x.on ? '✓' : '–' }),
         el('span', { class: 'grow' }, el('b', { text: x.t }), el('small', { text: x.d })),
         x.href ? el('a', { class: 'btn btn-ghost btn-sm', href: x.href, onclick: () => { invReview = null; } }, T('ändern')) : null)))),
     el('div', { class: 'card vw-sec' }, el('h3', { text: T('Die Einladung (Beispiel)') }),
-      el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('Betreff: ') }), fillEx(invDraft.subject)),
-      el('pre', { class: 'mail-preview', text: tf('{*}\n\n[persönlicher Anmeldelink]\n[Link zum Abmelden von Einladungen]', fillEx(invDraft.body)) }),
+      el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('Betreff: ') }), subj),
+      mail,
       R.recipients ? el('details', { class: 'more' }, el('summary', { text: tf('An ({*})', R.recipients.length) }), el('p', { class: 'help', text: R.recipients.join(', ') })) : null),
     el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost', type: 'button', onclick: back }, T('Zurück')), send));
 }

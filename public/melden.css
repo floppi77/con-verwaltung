@@ -1,0 +1,23 @@
+/* Fenster „Melden“ (melden.js): eigenständig, weil Pinnwand und Anmeldeseite verschiedene Stylesheets haben. */
+.rep-dlg{width:min(560px,calc(100vw - 24px));max-width:none;border:0;padding:0;border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.rep-dlg::backdrop{background:rgba(0,0,0,.45)}
+.rep-box{display:grid;gap:14px;padding:18px;max-height:calc(100vh - 48px);max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box}
+.rep-box form{display:grid;gap:14px;margin:0}
+.rep-box p{margin:0;line-height:1.5}
+.rep-box .f{display:grid;gap:5px;margin:0}
+.rep-box label{font-weight:700;font-size:15px}
+.rep-box .opt{font-weight:400;color:var(--muted)}
+.rep-box .help{color:var(--muted);font-size:14px}
+.rep-box input:not([type=checkbox]),.rep-box select,.rep-box textarea{width:100%;box-sizing:border-box;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-strong,var(--border));background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+.rep-box textarea{resize:vertical}
+.rep-box :is(input,select,textarea):focus{outline:2px solid var(--mark);outline-offset:0}
+.rep-box .rep-sure{display:flex;gap:10px;align-items:flex-start;font-weight:400;line-height:1.45;padding:6px 0;cursor:pointer}
+.rep-box .rep-sure input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--mark)}
+.rep-box .err:empty{display:none}
+.rep-h{display:flex;align-items:center;gap:10px}
+.rep-h h2{margin:0;font-size:20px;flex:1;min-width:0}
+.rep-quote{margin:0;padding:10px 14px;border-left:4px solid var(--border-strong,var(--border));background:var(--surface-2);border-radius:0 10px 10px 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto}
+.rep-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.rep-rules{display:grid;gap:10px}
+.rep-rules b{display:block}
+@media (max-width:480px){.rep-acts .btn{flex:1 1 auto}}

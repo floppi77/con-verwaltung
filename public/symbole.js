@@ -36,6 +36,7 @@ const P = {
   neuladen: '<path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5"/>',
   kiste: '<path d="m3 8 9-5 9 5v8l-9 5-9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
   pin: '<path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/>',
+  flagge: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   etikett: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9Z"/><path d="M7.5 7.5h.01"/>',
   archiv: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
   waage: '<path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7h6ZM19 7l-3 7h6ZM2 14a3 3 0 0 0 6 0M16 14a3 3 0 0 0 6 0"/>',
@@ -54,7 +55,7 @@ const P = {
 };
 const EMOJI = { '🧭': 'kompass', '📝': 'formular', '📄': 'text', '🛏️': 'bett', '🍽️': 'essen', '👥': 'personen', '🗝️': 'schluessel', '🧳': 'koffer', '🖨️': 'drucker', '✉️': 'brief', '📨': 'senden', '🗓️': 'kalender', '📅': 'kalender', '🎨': 'palette',
   '🍳': 'topf', '🧑‍🍳': 'haube', '📖': 'buch', '🚪': 'tuer', '⚡': 'blitz', '🙋': 'person', '👤': 'person', '📣': 'megafon', '🥗': 'liste', '🔗': 'kette', '🧹': 'besen', '📜': 'rolle', '🧾': 'beleg', '🧩': 'baustein', '↩️': 'verlauf', '🛡️': 'schild', '⚙️': 'zahnrad',
-  '🏠': 'haus', '🐞': 'kaefer', '📦': 'kiste', '🔄': 'neuladen', '📌': 'pin', '🏷️': 'etikett', '🗄️': 'archiv', '⚖️': 'waage', '🌐': 'globus', '📊': 'diagramm', '🏛️': 'amt', '🔑': 'schluessel', '🪪': 'ausweis', '✏️': 'stift',
+  '🏠': 'haus', '🐞': 'kaefer', '📦': 'kiste', '🔄': 'neuladen', '📌': 'pin', '🏷️': 'etikett', '🚩': 'flagge', '🗄️': 'archiv', '⚖️': 'waage', '🌐': 'globus', '📊': 'diagramm', '🏛️': 'amt', '🔑': 'schluessel', '🪪': 'ausweis', '✏️': 'stift',
   '💬': 'blase', '🌟': 'stern', '🤝': 'personen', '💶': 'geld', '🔒': 'schloss', '💡': 'birne', '⚠️': 'achtung', '🚨': 'achtung', '💾': 'diskette' };
 /** Symbol als SVG (rein dekorativ, für Vorleser versteckt). name: Name aus P oder das bisherige Emoji. */
 export function ico(name, cls) {

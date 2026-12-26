@@ -3,7 +3,9 @@ const $ = id => document.getElementById(id);
 import { backupBeforeUpdate, backupSection, incidentSection, reportSection } from './system.js';
 import { tfaSetup } from './zwei-faktor.js';
 import { loadChecks, showChecks } from './pruefung.js';
-import { askTemplate, templateMark, templateNote } from './vorlagen-hinweis.js';
+import { askTemplate, templateFor, templateMark, templateNote } from './vorlagen-hinweis.js';
+import { landOf } from './laender.js';
+import { landFacts, landRechtSection, landSelect } from './land-recht.js';
 import { instanceSections } from './verwaltung-instanz.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { statsSection } from './kennzahlen.js';
@@ -424,8 +426,10 @@ const rootApi = (path, body) => api(path.replace(/^\/api\//, ''), body);
 const rerenderSettings = () => { if (/^#\/einstellungen/.test(location.hash)) { const keep = document.activeElement && document.activeElement.id; route(); if (keep && $(keep)) $(keep).focus(); } };
 let SETTINGS = null, lastSettingsId = '', setGroup = null; // setGroup: aufgeklappte Gruppe im Seitenmenü (höchstens eine, wie in der Verwaltung)
 /** Reihenfolge im Seitenmenü: erst, was alle sehen, dann wer hineindarf, dann Geld und Zahlen, zuletzt die Technik. */
+/** Regeln für das Land des Veranstalters (Einstellungen › Land & Recht). */
+const LAW = landOf(window.CV_LAND);
 const SETTINGS_GROUPS = [
-  ['Auftritt', ['allgemein', 'sprache', 'impressum'], '🎨'],
+  ['Auftritt', ['allgemein', 'sprache', 'land', 'impressum'], '🎨'],
   ['Zugang & Konten', ['zugang', 'admins', 'konten', 'auskunft'], '🔒'],
   ['Finanzen & Zahlen', ['guv', 'finanzamt', 'zahlungen', 'kennzahlen'], '💶'],
   ['System', ['mail', 'sicherung', 'stoerungen', 'updates', 'leistung', 'archiv', 'protokoll'], '⚙️'],
@@ -440,12 +444,13 @@ function viewOnly(card) {
 }
 function settingsSections() {
   if (SETTINGS) return SETTINGS;
-  const kit = { el, rootApi, toast, help, field, render: rerenderSettings, token: () => adminToken, isOwner: () => !!(status && status.owner), instanceName: () => (status && status.instanceName) || '', theme: () => (status && status.theme) || '' };
+  const kit = { el, rootApi, toast, help, field, viewOnly, render: rerenderSettings, token: () => adminToken, isOwner: () => !!(status && status.owner), instanceName: () => (status && status.instanceName) || '', theme: () => (status && status.theme) || '' };
   const proto = protokollSection({ ...kit, SLUG: '' });
   const byId = Object.fromEntries([
     { id: 'allgemein', ic: '🏷️', title: 'Name & Farbschema', sub: 'Name der Seite, Währung, Farben der Startseite', render: () => el('div', { class: 'vw-sec' }, viewOnly(nameCard()), viewOnly(currencyCard()), themeCard()) },
     { id: 'sprache', ic: '🌐', title: 'Sprache · Language', sub: 'Voreingestellte Sprache und Zeitformat für alle', render: () => el('div', { style: 'display:grid;gap:16px' }, viewOnly(langCard()), viewOnly(timeCard())) },
-    { id: 'impressum', ic: '⚖️', title: 'Impressum', sub: 'Pflichtangaben für Startseite, Pinnwand und Anmeldung', render: () => viewOnly(impressumCard()) },
+    landRechtSection(kit),
+    { id: 'impressum', ic: '⚖️', title: LAW.page, sub: LAW.pageMust ? 'Pflichtangaben für Startseite, Pinnwand und Anmeldung' : 'Wer hinter den Seiten steht und wie man euch erreicht', render: () => viewOnly(impressumCard()) },
     ...instanceSections(kit),
     guvSection(kit), finanzamtSection(kit), statsSection(kit), backupSection(kit), incidentSection(kit), reportSection(kit),
     { id: 'zahlungen', ic: '🧾', title: 'Zahlungsunterlagen', sub: 'Zahlungen aus gelöschten Anmeldungen', render: paymentsCard, real: true },
@@ -607,8 +612,27 @@ function nameCard() {
     el('div', { class: 'row', style: 'justify-content:flex-start;gap:10px;flex-wrap:wrap' }, inp, save));
   return box;
 }
+/** Einrichtungsassistent: Land wählen; die Währung zieht mit, solange noch nichts gebucht ist. */
+function landCard() {
+  const box = el('div', { class: 'card', style: 'display:grid;gap:12px' }), code = status.land || 'DE';
+  const draw = chosen => box.replaceChildren(el('h2', { style: 'margin:0;font-size:18px', text: 'Land des Veranstalters' }),
+    el('p', { class: 'help', text: 'In welchem Land sitzt ihr als Verein, Firma oder Person? Danach richten sich Vorlagen, Hinweise, Rechnungen und Zahlungswege. Die Sprache der App ändert sich dadurch nicht.' }),
+    el('label', { class: 'lbl', for: 'land', text: 'Land' }), landSelect(el, code, chosen, async e => {
+      const v = e.target.value; if (!v) return;
+      e.target.disabled = true;
+      try {
+        await api('admin/land', { land: v });
+        const cur = landOf(v).currency;
+        if (cur && cur !== status.currency && !status.currencyLocked) await api('admin/currency', { currency: cur });
+        location.reload(); // Land und Währung stecken in allen Texten der Seite
+      } catch (err) { toast(err.message, 6000); e.target.disabled = false; }
+    }), chosen ? landFacts(el, code) : null,
+    el('p', { class: 'help', text: 'Die Währung stellt sich passend um, solange noch keine Zahlung gebucht ist. Mehr dazu steht unter Einstellungen › Land & Recht.' }));
+  draw(false); api('admin/land').then(r => draw(r.chosen)).catch(() => {});
+  return box;
+}
 function currencyCard() {
-  const select = el('select', { id: 'currency' }, ['EUR', 'USD', 'GBP'].map(code => el('option', { value: code, text: code })));
+  const select = el('select', { id: 'currency' }, ['EUR', 'CHF', 'USD', 'GBP'].map(code => el('option', { value: code, text: code })));
   select.value = status.currency;
   if (status.currencyLocked) {
     select.disabled = true;
@@ -666,13 +690,13 @@ function langCard() {
 function renderFoot() {
   const ln = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', text });
   $('foot').replaceChildren('Con-Verwaltung ' + status.version, ' · © 2026 Joachim Pfaffl · Lizenz: ', ln('https://github.com/floppi77/con-verwaltung/blob/main/LICENSE.md', 'PolyForm Noncommercial 1.0.0'), ' · ', ln('https://github.com/' + UPSTREAM, 'GitHub'),
-      ...(status.impressum ? [' · ', el('a', { href: '/impressum', text: 'Impressum' })] : [])); // Impressum der Instanz (§ 5 DDG)
+      ...(status.impressum ? [' · ', el('a', { href: '/impressum', text: LAW.page })] : [])); // Impressum bzw. Kontaktseite der Instanz, Name je Land
 }
 /* ---------- Impressum (§ 5 DDG): ein Text für alle Cons; Link unten auf Startseite, Pinnwand und Anmeldung ---------- */
 let impText = null, impDraft = null, impErr = '', impOff = false, impContact = '', impMail = false;
 /* ---------- Zahlungsunterlagen: bleiben, wenn Anmeldedaten oder eine Con gelöscht werden ---------- */
 let payGroups = null, payErr = '';
-const euroOf = c => (c / 100).toLocaleString(window.CV.locale, { style: 'currency', currency: window.CV.currency });
+const euroOf = c => (c / 100).toLocaleString(window.CV.moneyLocale, { style: 'currency', currency: window.CV.currency });
 function paymentsCard() {
   if (payGroups === null) {
     api('admin/zahlungen').then(r => { payGroups = r.groups || []; rerenderSettings(); }).catch(e => { payErr = e.message; payGroups = []; rerenderSettings(); });
@@ -728,24 +752,25 @@ function impressumCard() {
   ta.addEventListener('input', upd); upd();
   const insert = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
     try {
-      const { IMPRESSUM_VORLAGE, IMPRESSUM_VORLAGE_EN } = await import('./impressum-vorlage.js');
-      if (!await askTemplate('Impressum-Vorlage einfügen', ta.value.trim() ? 'Dein bisheriger Text wird durch die Vorlage ersetzt. Er geht verloren, sobald du speicherst.' : '')) return;
-      ta.value = templateMark() + (window.CV?.lang === 'en' ? IMPRESSUM_VORLAGE_EN : IMPRESSUM_VORLAGE); upd(); ta.focus(); ta.selectionStart = ta.selectionEnd = 0; ta.scrollTop = 0;
+      const m = await import('./impressum-vorlage.js');
+      if (!await askTemplate('Vorlage einfügen: ' + LAW.page, ta.value.trim() ? 'Dein bisheriger Text wird durch die Vorlage ersetzt. Er geht verloren, sobald du speicherst.' : '')) return;
+      ta.value = templateMark() + templateFor(m.VORLAGEN_LAND, m.IMPRESSUM_VORLAGE, m.IMPRESSUM_VORLAGE_EN); upd(); ta.focus(); ta.selectionStart = ta.selectionEnd = 0; ta.scrollTop = 0;
       toast('Vorlage eingefügt. Bitte alles in [eckigen Klammern] ausfüllen oder die Zeile streichen, dann speichern.', 9000);
     } catch (e) { toast('Vorlage konnte nicht geladen werden: ' + e.message, 6000); }
-  } }, 'Impressum-Vorlage einfügen');
+  } }, LAW.page === 'Impressum' ? 'Impressum-Vorlage einfügen' : 'Vorlage einfügen');
   // rein private Veranstaltungen: Impressum abschalten (Text bleibt gespeichert, Links und Hinweise verschwinden)
   const offBox = el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: impOff ? true : null, onchange: async e => {
     try { const r = await api('admin/impressum', { text: impText, off: e.target.checked }); impOff = r.off; status.impressum = !r.off && !!r.text; renderFoot(); toast(r.off ? 'Impressum abgeschaltet.' : 'Impressum wieder eingeschaltet.'); rerenderSettings(); }
     catch (err) { toast(err.message, 6000); e.target.checked = impOff; }
   } }), 'Kein Impressum – nur private Veranstaltungen');
   if (impOff) return el('div', { class: 'card', style: 'display:grid;gap:12px' },
-    el('h2', { style: 'margin:0;font-size:18px', text: 'Impressum' }), offBox,
+    el('h2', { style: 'margin:0;font-size:18px', text: LAW.page }), offBox,
     el('p', { class: 'help', text: 'Abgeschaltet: Es gibt keinen Impressum-Link und keinen Hinweis in der Vorabprüfung; /impressum zeigt „kein Impressum“. Das passt nur, wenn alle Cons dieser Instanz privat sind (Freunde, Familie, keine öffentliche Einladung, kein Verein). Ein schon eingegebener Text bleibt gespeichert. Keine Rechtsberatung.' }));
   return el('div', { class: 'card', style: 'display:grid;gap:12px' },
-    el('h2', { style: 'margin:0;font-size:18px', text: 'Impressum' }), offBox,
-    el('p', { class: 'help', text: 'Wer eine Con mit öffentlicher Anmeldung und Teilnahmebeitrag anbietet, braucht in Deutschland meist ein Impressum (§ 5 Digitale-Dienste-Gesetz). Es gilt für alle Cons dieser Instanz und steht unter /impressum; unten auf Startseite, Pinnwand und Anmeldeseite erscheint dann der Link „Impressum“.' }),
-    el('p', { class: 'help', text: 'Hinein gehören Name und Anschrift (kein Postfach), E-Mail und ein zweiter schneller Kontaktweg; bei einem eingetragenen Verein auch Vorstand, Registergericht und Registernummer.' }),
+    el('h2', { style: 'margin:0;font-size:18px', text: LAW.page }), offBox,
+    el('p', { class: 'help', text: LAW.pageHelp }),
+    el('p', { class: 'help', text: LAW.pageNeeds }),
+    el('p', { class: 'help', text: 'Die Seite gilt für alle Cons dieser Instanz und steht unter /impressum. Der Link dorthin erscheint unten auf Startseite, Pinnwand und Anmeldeseite.' }),
     templateNote(),
     impErr ? el('div', { class: 'err', text: impErr }) : null,
     el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, insert, el('a', { class: 'btn btn-ghost btn-sm', href: '/impressum', target: '_blank', rel: 'noopener', text: 'Seite ansehen' })),
@@ -1022,7 +1047,7 @@ async function renderMailSetup(main) {
 // Termin „JJJJ-MM-TT“ oder „JJJJ-MM-TT HH:MM“ für die Vorschau
 const stampTxt = v => dayTxt(v.slice(0, 10)) + (EN ? ' ' : '') + v.slice(0, 4) + (v.length > 10 ? (EN ? ', ' : ', ') + v.slice(11) + (EN ? '' : ' Uhr') : '');
 /** Werkzeuge für den Einrichtungsassistenten (assistent.js) */
-const KIT = () => ({ el, api, toast, conFields, langCard, themeCard, tfaSetup, rangeTxt, stampTxt,
+const KIT = () => ({ el, api, toast, conFields, landCard, langCard, themeCard, tfaSetup, rangeTxt, stampTxt,
   token: () => adminToken, demo: () => demoAdmin, status: () => status || {}, cons: () => cons, rerender: route });
 let wizard = null;
 const WIZARD = () => wizard || (wizard = setupWizard(KIT()));

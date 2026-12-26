@@ -1,3 +1,5 @@
+// @ts-ignore – reines JavaScript-Modul
+import { RULES_DE } from '../../public/regeln-vorlage.js';
 import { currency, symbol } from '../currency';
 import { A4, Pdf } from '../pdf';
 import type { Expense } from '../module/ausgaben/records';
@@ -27,7 +29,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.90.0';
+export const DEMO_DATA_VERSION = '0.92.0';
 
 /** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
 async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
@@ -93,6 +95,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     [days[2]]: { mittag: { normal: 'Lasagne', veg: 'Gemüselasagne', vegan: 'Gemüselasagne (vegan)' } } };
   // Tisch-Felder: Tisch aus der Liste, Schwierigkeit und „Ich erkläre die Regeln“ (Spielpartner finden)
   const settings = { theme: 'himmel-minze', boardClosed: false, tableFields: { spot: true, multiDayAll: true, level: true, explains: true, explainer: true, roomPlan: true }, essen, mealTimeMode: 'span', mealPlan, menu, autoPurge, printContact: 'Mia, Jonas oder Lea', place: 'Jugendherberge Musterstadt\nBurgweg 1\n12345 Musterstadt',
+    boardRules: { text: RULES_DE, contact: 'orga@example.invalid (nur ein Beispiel)' },
     // Rechnungen: in der Demo eingeschaltet, alles ausdrücklich als MUSTER gekennzeichnet (Aussteller siehe unten)
     modules: { rechnung: true, ausgaben: true },
     rechnung: { variant: 'de', taxMode: 'none', taxRate: 19, taxNote: 'MUSTER: Hier stünde z. B. der Hinweis „Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.“', dueDays: 14, auto: 'off',
@@ -117,11 +120,13 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const rs = {
     ...defaultRegSettings({ slug: DEMO_SLUG }), enabled: true, closesAt: days[3] + ' 12:00', editUntil: days[3] + ' 12:00', maxDayGuests: 12, maxWaitlist: 6, refName: true, // Warteliste ist genau voll: Wer noch jemanden daraufsetzt, sieht die Warnung
     infoText: 'Willkommen zur Demo-Con! Hier kannst du alles ausprobieren – Anmeldungen, Zimmer, Tische. Jede Nacht wird alles zurückgesetzt.\n\n**Hier treffen wir uns:**\n{Con-Ort}',
-    privacyText: 'Datenschutz (Beispiel für die Demo)\n\nWir speichern deine Anmeldung nur für die {Con} ({Con-Datum}). Fragen an orga@demo-con.invalid.\n\nWie lange wir speichern\n'
+    privacyText: 'Datenschutz (Beispiel für die Demo)\n\nWir speichern deine Anmeldung nur für die {Con} ({Con-Datum}). Fragen an orga@demo-con.invalid.\n\n• {Zahlungsdienste}\n\nWie lange wir speichern\n'
       + '• Sensible Angaben (Allergien, Ernährungsform, Bemerkung) löschen wir {Löschung sensible Daten}.\n• Private Nachrichten auf der Pinnwand löschen wir {Löschung Nachrichten}.\n'
       + '• Die übrigen Anmeldedaten löschen wir {Löschung Anmeldedaten}.\n• Pinnwand-Daten löschen wir {Löschung Pinnwand}.\n• Dein Pinnwand-Konto {Löschung Konten}\n\nDie Fristen setzt die App aus „Daten nach der Con“ ein.',
-    paymentText: 'Bitte überweise den Betrag bis eine Woche vor der Con (nur ein Beispiel – bitte nichts überweisen, das Konto gibt es nicht).',
+    paymentText: 'Bitte bezahle den Betrag bis eine Woche vor der Con (nur ein Beispiel – bitte nichts bezahlen, die Konten gibt es nicht).',
     payHolder: 'Demo-Verein', payIban: 'DE66 0000 0000 0000 0000 42', payBic: '',
+    // Nur Adressen, die es nicht geben kann – ein PayPal.Me-Name würde zu einem echten Konto führen
+    payPaypal: true, paypalTo: 'kasse@demo-con.invalid', payWero: true, weroTo: 'kasse@demo-con.invalid', payOther: true, otherWays: [{ name: 'Bar vor Ort', info: 'Am Einlass, bitte möglichst passend.' }],
     meals: { offered: true, overnight: 'included' as const, dayGuests: 'optional' as const, veg: true, vegan: true },
     prices: { dayGuest: 1000, dayGuestMeals: 2200, night: 0, nightMeals: 0 },
     tariffs: [{ id: 'kind', label: 'Kind 6–13 Jahre', kind: 'percent' as const, amount: 50, per: 'unit' as const, hint: '' },
@@ -336,6 +341,10 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     ['Kann jemand die Regeln erklären? Ich spiele es zum ersten Mal.', 'Mache ich, keine Sorge.']];
   tbl.filter(t => t.day === days[1] && t.players.length).slice(0, 3).forEach((t, k) => CHAT[k].forEach((text, j) =>
     add('INSERT INTO table_messages (id, table_id, person_id, text, created_ms) VALUES (?, ?, ?, ?, ?)', id(), t.tid, (j ? t.host : t.players[0]).boardId, text, now - (90 - k * 20 - j * 5) * 60e3)));
+  // Eine offene Meldung zum Ansehen (Verwaltung › Pinnwand › Meldungen)
+  const rep = tbl.filter(t => t.day === days[1] && t.players.length)[0];
+  if (rep) add(`INSERT INTO reports (id, con_id, kind, target_id, excerpt, place, author_id, author_name, reason, text, reporter_name, reporter_email, created_ms) VALUES (?, ?, 'table', ?, ?, ?, ?, ?, 'spam', ?, ?, ?, ?)`,
+    id(), C, rep.tid, rep.game, rep.day.slice(8) + '.' + rep.day.slice(5, 7) + '.', rep.host.boardId, rep.host.board, 'Nur ein Beispiel: So sieht eine Meldung aus.', 'Demo', 'demo-meldung@example.invalid', now - 40 * 60e3);
   // Angekommen (Check-in): Übernachtende mit Anreise gestern bis auf zwei Nachzügler, später Anreisende und Tagesgäste von heute,
   // sobald ihre Zeit vorbei ist. Nur Zugesagte, ohne rnd().
   let late = 0;

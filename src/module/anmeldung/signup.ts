@@ -17,12 +17,15 @@ import { EMAIL, mailBudget, mailCfg, needMail, sendMail, sendWithImage } from '.
 import { PAY_IMAGE_NOTE, accountOf, payCard, payImage } from '../../girocode';
 import { whenText, zonedMs } from '../../tz';
 import { type Lang, keep, langOf, t, tf } from '../../i18n/i18n';
-import { namesRef, payRef, withAccount, withTexts } from '../../textvars';
+import { euroL, namesRef, payRef, withAccount, withTexts } from '../../textvars';
 import { billingOf, cleanBilling, fireAuto } from '../rechnung/billing';
-import { type CostType, type RegSettings, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
+import { type CostType, type RegSettings, addedTax, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
 import { type CookSettings, cookSettings, deleteCookStmt, modeOf, offerText, setEntryStmts } from '../selbstversorger/cooking';
 import { daysText } from '../../tage';
+import { legalMail, payWayText, travelInfo, withdrawText } from './recht';
+import { amountLinks, payWays, transferOn } from '../../zahlwege';
+import { dateLocale } from '../../land';
 
 /**
  * Phase 9b: Anmeldung für Teilnehmende – Formulardaten, anmelden, „Meine Anmeldung“ (ansehen, ändern, stornieren),
@@ -80,7 +83,7 @@ export function openAmount(r: { paid_ms: number | null; paid_amount?: number | n
 export function refundText(rf: NonNullable<ReturnType<typeof refundOf>>, pol: ReturnType<typeof cancelPolicy>) {
   const paid = euro(rf.paid);
   if (rf.state === 'done') return 'Zurückgezahlt' + (rf.amount !== null ? ': ' + euro(rf.amount) : '') + '.';
-  if (rf.state === 'due') return 'Du hast rechtzeitig storniert' + (pol ? ' (kostenfrei bis ' + pol.untilText + ')' : '') + '. Deine Zahlung über ' + paid + ' überweist dir die Orga zurück.';
+  if (rf.state === 'due') return 'Du hast rechtzeitig storniert' + (pol ? ' (kostenfrei bis ' + pol.untilText + ')' : '') + '. Deine Zahlung über ' + paid + ' zahlt dir die Orga zurück.';
   if (rf.state === 'late') return (pol ? 'Die kostenlose Stornierung endete am ' + pol.untilText + '.' : 'Du hast nach der kostenlosen Frist storniert.') + ' Gezahlt: ' + paid + '.' + (pol?.note ? ' ' + pol.note : '') + ' Die Orga entscheidet und meldet sich.';
   return 'Gezahlt: ' + paid + '. Wegen einer Rückzahlung meldet sich die Orga.';
 }
@@ -361,8 +364,9 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
     }),
     boardOk: reg.status === 'confirmed' && con.status !== 'archived' && modulesOf(con).konten,
     amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount, agreed: s.payment !== false && reg.amount_override !== null && !reg.helper, helper: !!reg.helper,
-    paid: !!reg.paid_ms, paymentText: accountOf(s) && s.payment !== false && reg.status === 'confirmed' && !reg.helper && openAmount(reg) > 0 ? s.ownPaymentText || '' : s.paymentText, // Konto steht dann in der Box darunter
+    paid: !!reg.paid_ms, paymentText: (accountOf(s) || payWays(s, 0).length) && s.payment !== false && reg.status === 'confirmed' && !reg.helper && openAmount(reg) > 0 ? s.ownPaymentText || '' : s.paymentText, // Konto steht dann in der Box darunter
     pay: s.payment !== false && reg.status === 'confirmed' && !reg.helper ? payCard(s, openAmount(reg), payRef(s, reg.ref_no, name)) : null,
+    ways: s.payment !== false && reg.status === 'confirmed' && !reg.helper && openAmount(reg) > 0 ? payWays(s, openAmount(reg)) : [],
     // Stornoregel: Text, ob gerade noch kostenlos; nach dem Stornieren: was mit dem Geld passiert
     cancelPolicy: (p => p ? { text: p.text, untilText: p.untilText, free: Date.now() <= p.untilMs, note: p.note } : null)(cancelPolicy(s, con, lang)),
     paidAmount: reg.paid_ms ? reg.paid_amount ?? amount : 0,
@@ -374,28 +378,43 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
 }
 
 /* ---------- Mail ---------- */
+/** Wer angemeldet ist, mit Aufenthalt und Essen – je Person eine Zeile (Teile schon übersetzt bzw. Inhalt). */
+function peopleLines(con: ConRow, v: Awaited<ReturnType<typeof view>>, L: Lang): string {
+  const day = (d: string) => L === 'en' ? new Date(d + 'T12:00:00Z').toLocaleDateString(dateLocale(L), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : dayTxt(d);
+  return v.persons.map(p => '• ' + keep(p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '')) + ': ' +
+    [p.stay === 'night' ? p.typeName : tf('Tagesgast', L), p.stay === 'night' ? tf(p.days.length === 1 ? '{*} Nacht' : '{*} Nächte', L, p.days.length) : daysText(p.days, day),
+      p.meals ? tf('mit Essen', L) : '', DIET[p.diet] ? tf(DIET[p.diet], L) : '', p.minor ? tf('unter 18 – Aufsicht: {*}', L, p.guardian) : '',
+      p.helper && !v.helper && modulesOf(con).zahlung ? tf('als Helfer kostenlos', L) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
+}
+/** Zusage bei einer kostenpflichtigen Con: was gebucht ist, was es kostet und die Pflichthinweise – als Bestätigung des Vertrags. */
+export async function contractText(env: Env, con: ConRow, regId: string, origin: string, L: Lang): Promise<string> {
+  const reg = await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(regId).first<RegRow>();
+  if (!reg || reg.helper || !modulesOf(con).zahlung) return '';
+  const v = await view(env, con, reg, origin);
+  if (!(v.amount > 0)) return '';
+  const legal = legalMail(await loadRegSettings(env, con), L);
+  return 'Deine Anmeldung ' + keep(v.ref) + ':\n' + peopleLines(con, v, L) + '\nGesamtpreis: ' + keep(euroL(v.amount, L)) + (legal ? '\n\n' + keep(legal) : '');
+}
+
 async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, origin: string, kind: 'neu' | 'link' | 'geaendert' | 'storniert', L: Lang = 'de') {
   if (!(await mailCfg(env)) || (await mailBudget(env)) <= 0) return false;
   // Feste Sätze werden beim Versand übersetzt (sendMail … L); keep(…) = Inhalt von Menschen, bleibt wie er ist
   const v = await view(env, con, reg, origin), link = origin + '/c/' + con.slug + '/anmeldung#t=' + token, cn = keep(con.name);
-  const day = (d: string) => L === 'en' ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : dayTxt(d);
   const st = v.status === 'confirmed' ? 'Du bist angemeldet.' : v.status === 'waitlist' ? 'Du stehst auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.'
     : v.status === 'pending' ? (!modulesOf(con).zahlung || !v.amount ? 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage oder mit einem Platz auf der Warteliste.'
       : 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.') : 'Diese Anmeldung ist storniert.';
-  const people = v.persons.map(p => '• ' + keep(p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '')) + ': ' +
-    [p.stay === 'night' ? p.typeName : tf('Tagesgast', L), p.stay === 'night' ? tf(p.days.length === 1 ? '{*} Nacht' : '{*} Nächte', L, p.days.length) : daysText(p.days, day),
-      p.meals ? tf('mit Essen', L) : '', DIET[p.diet] ? tf(DIET[p.diet], L) : '', p.minor ? tf('unter 18 – Aufsicht: {*}', L, p.guardian) : '',
-      p.helper && !v.helper && modulesOf(con).zahlung ? tf('als Helfer kostenlos', L) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
+  const people = peopleLines(con, v, L);
   const pol = v.cancelPolicy ? 'Stornierung bis ' + v.cancelPolicy.untilText + ' kostenfrei.' + (v.cancelPolicy.note ? '\n' + keep(v.cancelPolicy.note) : '') : '';
+  const rs = await loadRegSettings(env, con), legal = legalMail(rs, L); // Widerrufsrecht, Pauschalreise
   // schon (teilweise) gezahlt: statt der ganzen Summe nur den Rest verlangen
-  const payText = v.pay ? withAccount(v.paymentText, { payHolder: v.pay.holder, payIban: v.pay.iban, payBic: v.pay.bic } as RegSettings, L) : v.paymentText;
+  const payText = amountLinks(v.pay || v.ways.length ? withAccount(v.paymentText, rs, L) : v.paymentText, rs, v.paid ? v.openAmount : v.amount);
   const zweck = namesRef(payText, v.payRef) ? '' : '\nVerwendungszweck: ' + keep(v.payRef);
   const dueLines = !v.paid ? 'Betrag: ' + v.amountText + zweck + (payText ? '\n\n' + keep(stripFormat(payText)) : '')
     : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + zweck + (payText ? '\n\n' + keep(stripFormat(payText)) : '')
     : 'Betrag: ' + v.amountText + '\nDeine Zahlung ist schon bei uns eingegangen – danke!';
-  const image = v.pay && kind !== 'storniert' ? await payImage({ payHolder: v.pay.holder, payIban: v.pay.iban, payBic: v.pay.bic }, v.pay.cents, v.payRef) : null;
+  const image = v.pay && kind !== 'storniert' ? await payImage(rs, v.pay.cents, v.payRef) : null;
   const pay = (qr: boolean) => v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\n' + dueLines + (qr ? '\n\n' + PAY_IMAGE_NOTE : '') +
-    (pol ? '\n\n' + pol : '') : '';
+    (pol ? '\n\n' + pol : '') + (legal ? '\n\n' + keep(legal) : '') : '';
   if (kind === 'storniert') {
     const body = 'Hallo ' + keep(v.persons[0].firstName) + ',\n\ndeine Anmeldung ' + v.ref + ' für ' + cn + ' ist storniert. Dein Platz ist wieder frei.' +
       (v.refund ? '\n\n' + v.refund.text : '') + '\n\nDas warst nicht du? Dann melde dich bitte bei der Orga.';
@@ -421,6 +440,8 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
       logoUrl: cs.logoUrl, startMs: r.startMs, endMs: r.endMs, timeZone: con.time_zone },
     state, message: STATE_MSG[state],
     cancelPolicy: cancelPolicy(s, con, L)?.text || '',
+    // Rechtliches: Ort, Zahlungsart (zu Beginn), Widerrufshinweis und Pauschalreise-Formblatt (vor dem Absenden)
+    place: String(cs.place || ''), payWay: payWayText(s, L), withdrawText: withdrawText(s, L), travel: travelInfo(s, L),
     modules: modulesOf(con), // Pinnwand aus: kein „Zur Pinnwand“
     boardOpen: !(await boardClosed(env, con)), // Pinnwand nur für Angemeldete: „Zur Pinnwand“ erst mit Zugang
     // Einladungscon: ohne Einladungslink kein Formular, nur der Hinweis (mit „für alle offen ab“)
@@ -430,7 +451,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     infoText: s.infoText, privacyText: s.privacyOff ? '' : s.privacyText, privacyOff: s.privacyOff === true,
     dayGuests: s.dayGuests, overnight: s.overnight, minors: s.minors, days, nights: days.slice(0, -1),
     meals: { night: mealRule(s, 'night'), day: mealRule(s, 'day'), veg: s.meals.veg, vegan: s.meals.vegan },
-    prices: s.prices,
+    prices: s.prices, salesTax: s.payment === false ? 0 : addedTax(s),
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
       available: use.nights < bedCount && (use.byType.get(t.id) || 0) < t.capacity })),
     roomChoice: s.roomChoice !== false, singlePrice: singleNightPrice(s), genderDiverse: s.genderDiverse === true, roommateWish: s.roommateWish !== false, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
@@ -736,7 +757,8 @@ export async function registrationForInvoice(env: Env, con: ConRow, regId: strin
     env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), c = costOf(s, tmap, persons);
   const amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount;
-  return { reg, ref: refText(s, reg.ref_no), amount, linesTotal: c.total, exact: reg.amount_override === null && c.total === amount,
+  const other = [...new Set(payWays(s, 0).map(w => w.name))]; // PayPal, Wero …: nennt die Rechnung neben dem Konto
+  return { reg, ways: other.length ? { names: other.join(', '), only: !transferOn(s) } : undefined, ref: refText(s, reg.ref_no), amount, linesTotal: c.total, exact: reg.amount_override === null && c.total === amount,
     persons: persons.map((p, i) => ({ days: p.days, stay: p.stay, name: (p.firstName + ' ' + p.lastName).trim(), lines: c.lines[i] })),
     firstPerson: rows.results[0] ? { name: (rows.results[0].first_name + ' ' + rows.results[0].last_name).trim() } : { name: '' } };
 }

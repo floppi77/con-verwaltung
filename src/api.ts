@@ -12,9 +12,10 @@ import type { Env } from './env';
 import { moduleRoute, withModules } from './modules';
 import { MODULE_INFO, choiceFromInput, moduleChoice, modulesOf } from './modulkatalog';
 import { ApiError, bearer, json, readBody } from './http';
-import { defaultLang, isLang, langOf, timeFormatOf } from './i18n/i18n';
+import { defaultLang, dictionary, isLang, langOf, timeFormatOf } from './i18n/i18n';
 import { setTurbo, turboStatus } from './turbo';
 import { IMPRESSUM_MAX, impressumOf, impressumOff } from './impressum';
+import { land, landChosen, postalAddress, rules, saveLand, savePostalAddress } from './land';
 import { contactAddress, EMAIL_RE, saveContactAddress, sendContact } from './kontakt';
 import { paymentCsv, paymentDelete, paymentGroups } from './zahlungen';
 import { profitAndLoss } from './guv';
@@ -174,22 +175,34 @@ const routes: Record<string, Handler> = {
   'GET /api/rechnung-pruefen': (req, env) => rechnungPruefen(req, env),
   'GET /api/status': async (_req, env) => {
     const done = await setupDone(env);
-    return json({ version: VERSION, currency: currency(), lang: await defaultLang(env), timeFormat: await timeFormatOf(env), impressum: !!(await impressumOf(env)).trim(), setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });
+    return json({ version: VERSION, currency: currency(), land: land(), lang: await defaultLang(env), timeFormat: await timeFormatOf(env), impressum: !!(await impressumOf(env)).trim(), setupDone: done, setupPossible: !done && setupCodeOk(env), resetPossible: done && setupCodeOk(env), instanceName: await instanceName(env), ...(isDemo(env) ? { demo: true } : {}), ...(await startTheme(env)) });
   },
   /** Sprache für diese Seite: persönliche Wahl (Cookie) oder Voreinstellung der Instanz; bei Englisch das Wörterbuch dazu (vor dem ersten Zeichnen). */
   'GET /api/sprache.js': async (req, env) => {
     const lang = await langOf(req, env), def = await defaultLang(env), time = await timeFormatOf(env);
-    return new Response('window.CV_CURRENCY=' + JSON.stringify(currency()) + ';window.CV_LANG=' + JSON.stringify(lang) + ';window.CV_DEFAULT_LANG=' + JSON.stringify(def) + ';window.CV_TIME=' + JSON.stringify(time) + ';window.CV_VERSION=' + JSON.stringify(VERSION) + ';' +
-      (lang === 'en' ? 'document.write(\'<script src="/api/i18n-en.js?v=' + EN_HASH + '"><\\/script>\');' : ''),
+    return new Response('window.CV_CURRENCY=' + JSON.stringify(currency()) + ';window.CV_LAND=' + JSON.stringify(land()) + ';window.CV_PAGE=' + JSON.stringify(rules().page) + ';window.CV_LANG=' + JSON.stringify(lang) + ';window.CV_DEFAULT_LANG=' + JSON.stringify(def) + ';window.CV_TIME=' + JSON.stringify(time) + ';window.CV_VERSION=' + JSON.stringify(VERSION) + ';' +
+      (lang === 'en' ? 'document.write(\'<script src="/api/i18n-en.js?v=' + EN_HASH + (land() === 'US' ? '-us' : '') + '"><\\/script>\');' : ''),
       { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
   },
-  /** Englisches Wörterbuch (je Version zwischengespeichert). */
-  'GET /api/i18n-en.js': async () => new Response('window.CV_EN=' + JSON.stringify(EN) + ';',
+  /** Englisches Wörterbuch, mit Land USA in amerikanischer Schreibweise (je Version und Fassung zwischengespeichert). */
+  'GET /api/i18n-en.js': async () => new Response('window.CV_EN=' + JSON.stringify(dictionary()) + ';',
     { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } }),
   /** Admin: Sprache für alle (Voreinstellung; jede Person kann für sich umschalten). */
   'POST /api/admin/currency': async (req, env) => {
     await requireAdmin(req, env);
     return json({ currency: await changeCurrency(env, (await readBody(req)).currency) });
+  },
+  /** Admin: Land des Veranstalters (Vorlagen, Hinweise, Rechnungen, Zahlungswege) und Postanschrift für Einladungs-Mails. */
+  'GET /api/admin/land': async (req, env) => {
+    await requireAdmin(req, env);
+    return json({ land: land(), chosen: landChosen(), address: await postalAddress(env) });
+  },
+  'POST /api/admin/land': async (req, env) => {
+    await requireAdmin(req, env);
+    const b = await readBody(req);
+    const address = b.address === undefined ? await postalAddress(env) : await savePostalAddress(env, b.address);
+    const code = b.land === undefined ? land() : await saveLand(env, b.land);
+    return json({ land: code, chosen: b.land === undefined ? landChosen() : true, address });
   },
   'GET /api/admin/leistung': async (req, env) => {
     await requireAdmin(req, env);

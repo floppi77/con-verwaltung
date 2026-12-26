@@ -8,7 +8,7 @@ if (q.get('nr') || q.get('code')) { // über Link oder QR-Code gekommen: Adresse
   const v = $('via'); v.hidden = false;
   v.replaceChildren(T('Du bist über einen Link oder QR-Code hierher gekommen. Prüfe die Adresse in der Adressleiste: Sie muss die bekannte Seite des Rechnungsausstellers sein. Im Zweifel tippe die Adresse selbst ein.'), ' ', el('b', { text: location.host, translate: 'no' }));
 }
-const eur = (c, v, currency = 'EUR') => new Intl.NumberFormat(v === 'de' ? 'de-DE' : v || 'en', { style: 'currency', currency }).format(c / 100);
+const eur = (c, v, currency = 'EUR') => new Intl.NumberFormat(v === 'de' ? (currency === 'CHF' ? 'de-CH' : 'de-DE') : v || 'en', { style: 'currency', currency }).format(c / 100);
 $('f').addEventListener('submit', async e => {
   e.preventDefault();
   const out = $('out'); out.replaceChildren(el('p', { class: 'help', text: T('Prüfe …') }));

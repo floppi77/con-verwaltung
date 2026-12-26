@@ -8,8 +8,13 @@ import { cookSettings } from './module/selbstversorger/cooking';
 import { autoOf, STEPS } from './purge';
 import { conVals, emptyUsed } from './textvars';
 import { zonedMs } from './tz';
+import { hasAccount } from './girocode';
 import { impressumOf, impressumOff } from './impressum';
+import { land, landChosen, postalAddress, rules } from './land';
 import { contactFormOn } from './kontakt';
+import { payWayText } from './module/anmeldung/recht';
+import { payWays, transferOn } from './zahlwege';
+import { boardRules } from './module/pinnwand/meldungen';
 
 /**
  * Vorabprüfung (Plan 11): Was vor dem Veröffentlichen oder dem Öffnen der Anmeldung noch fehlt oder nicht zusammenpasst.
@@ -53,7 +58,13 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
       .bind(con.id).all<{ name: string; price_night: number; price_night_meals: number; rooms: number }>()).results;
     // ohne „Preise & Zahlung“ ist die Con kostenlos – gespeicherte Preise (z. B. im Entwurf) zählen nicht
     const p = s.prices, paid = mods.zahlung && ((s.dayGuests && (p.dayGuest > 0 || p.dayGuestMeals > 0)) || (s.overnight && (p.night > 0 || p.nightMeals > 0 || types.some(t => t.price_night > 0 || t.price_night_meals > 0))));
-    if (paid && !(s.paymentText || '').trim() && !s.payIban) must('Es gibt Preise, aber keinen Text zur Zahlung (Kontoverbindung, Frist).', 'texte', 'Texte');
+    if (paid && !(s.paymentText || '').trim() && !hasAccount(s) && !payWays(s, 0).length) must('Es gibt Preise, aber keinen Text zur Zahlung (Kontoverbindung, Frist).', 'texte', 'Texte');
+
+    // Rechtliches (Verwaltung › Rechtliches)
+    if (paid && s.overnight && !s.travel?.status && rules().travel) tip('Noch nicht entschieden, ob die Con eine Pauschalreise ist. Übernachtung und Programm zu einem Gesamtpreis können dazu führen.', 'rechtliches', 'Rechtliches');
+    if (paid && !transferOn(s) && payWays(s, 0).every(w => w.kind !== 'other')) tip('Bezahlen geht nur mit PayPal oder Wero. Nicht alle haben das: Bietet am besten auch Überweisung an. Kosten dürft ihr für einen Zahlungsweg nur verlangen, wenn es auch einen üblichen kostenlosen gibt.', 'texte', 'Texte');
+    if (paid && !payWayText(s, 'de')) must('Es steht nirgends, wie man bezahlen kann.', 'rechtliches', 'Rechtliches');
+    if (mods.pinnwand && !boardRules(con).text) tip('Es gibt noch keine Regeln für die Pinnwand. Eine Vorlage liegt bereit.', 'rechtliches', 'Rechtliches');
 
     // Fristen
     const ms = (v: string) => v ? zonedMs(v.slice(0, 10), v.slice(11, 16), r.tz) : 0;
@@ -85,15 +96,22 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
       tip('Kochen & Einkaufen ist an, aber der Essensplan hat keine Mahlzeiten.', 'essensplan', 'Essensplan');
   }
 
-  // Impressum der Instanz (§ 5 DDG): für alle Cons gemeinsam, gepflegt unter ⚙️ Einstellungen
+  // Land des Veranstalters: bestimmt Vorlagen, Rechnungen und Hinweise. Ohne eigene Wahl gilt Deutschland.
+  const L = rules(), page = { link: '/#/einstellungen/impressum', label: L.page };
+  if (!landChosen()) out.push({ level: 'empfehlung', text: 'Das Land des Veranstalters ist noch nicht gewählt. Bis dahin gelten Vorlagen und Hinweise für Deutschland.', link: '/#/einstellungen/land', label: 'Land & Recht' });
+  if (L.mailAddress && mods.einladungen && !(await postalAddress(env)))
+    out.push({ level: 'empfehlung', text: 'Es fehlt eure Postanschrift. In den USA muss sie in jeder Einladung stehen, sonst verschickt die App keine.', link: '/#/einstellungen/land', label: 'Land & Recht' });
+
+  // Impressum bzw. Kontaktseite der Instanz: für alle Cons gemeinsam, gepflegt unter ⚙️ Einstellungen
   const imp = (mods.anmeldung || mods.pinnwand) && !(await impressumOff(env)) ? (await impressumOf(env)).trim() : 'egal';
   if (!imp)
-    out.push({ level: 'empfehlung', text: 'Es gibt kein Impressum. Für eine öffentliche Con mit Teilnahmebeitrag ist es in Deutschland meist Pflicht (§ 5 DDG). Bei rein privaten Veranstaltungen lässt es sich dort abschalten.', link: '/#/einstellungen/impressum', label: 'Impressum' });
-  else if (/\[[^\]\n]*\]/.test(imp)) out.push({ level: 'empfehlung', text: 'Im Impressum sind noch Stellen in [eckigen Klammern] aus der Vorlage offen.', link: '/#/einstellungen/impressum', label: 'Impressum' });
-  else if (imp !== 'egal' && !/[\w.+-]+@[\w-]+(\.[\w-]+)+/.test(imp)) out.push({ level: 'empfehlung', text: 'Im Impressum fehlt eine E-Mail-Adresse (Pflichtangabe nach § 5 DDG).', link: '/#/einstellungen/impressum', label: 'Impressum' });
+    out.push({ level: 'empfehlung', text: L.page === 'Impressum' ? 'Es gibt kein Impressum. Für eine öffentliche Con mit Teilnahmebeitrag ist es meist Pflicht. Bei rein privaten Veranstaltungen lässt es sich dort abschalten.'
+      : 'Es gibt keine Seite mit euren Kontaktangaben. Wer sich anmeldet, sollte sehen, wer die Con veranstaltet.', ...page });
+  else if (/\[[^\]\n]*\]/.test(imp)) out.push({ level: 'empfehlung', text: L.page === 'Impressum' ? 'Im Impressum sind noch Stellen in [eckigen Klammern] aus der Vorlage offen.' : 'In euren Kontaktangaben sind noch Stellen in [eckigen Klammern] aus der Vorlage offen.', ...page });
+  else if (imp !== 'egal' && !/[\w.+-]+@[\w-]+(\.[\w-]+)+/.test(imp)) out.push({ level: 'empfehlung', text: L.page === 'Impressum' ? 'Im Impressum fehlt eine E-Mail-Adresse (Pflichtangabe).' : 'In euren Kontaktangaben fehlt eine E-Mail-Adresse.', ...page });
   // neben der E-Mail ein zweiter schneller Kontaktweg: Telefonnummer im Text oder das Kontaktformular unter dem Impressum
-  else if (imp !== 'egal' && !/(\+|\b0)\d[\d \/()-]{4,}\d/.test(imp) && !(await contactFormOn(env)))
-    out.push({ level: 'empfehlung', text: 'Im Impressum fehlt neben der E-Mail ein zweiter schneller Kontaktweg – z. B. eine Telefonnummer oder das Kontaktformular (Empfangsadresse unter Einstellungen › Impressum; braucht den E-Mail-Versand).', link: '/#/einstellungen/impressum', label: 'Impressum' });
+  else if (['DE', 'AT'].includes(land()) && imp !== 'egal' && !/(\+|\b0)\d[\d \/()-]{4,}\d/.test(imp) && !(await contactFormOn(env)))
+    out.push({ level: 'empfehlung', text: 'Im Impressum fehlt neben der E-Mail ein zweiter schneller Kontaktweg – z. B. eine Telefonnummer oder das Kontaktformular (Empfangsadresse unter Einstellungen › Impressum; braucht den E-Mail-Versand).', ...page });
 
   // Löschen nach der Con (Datenschutz): ohne Automatik muss es jemand von Hand erledigen
   if (mods.anmeldung || mods.pinnwand) {

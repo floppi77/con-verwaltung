@@ -25,7 +25,7 @@ export const startWizard = (step = 0) => { ses.set(WIZ, String(step)); loc.set(W
 export function setupWizard(k) {
   const { el, api, toast } = k;
   const STEPS = [
-    { id: 'look', title: 'Sprache und Farben' },
+    { id: 'look', title: 'Land, Sprache und Farben' },
     { id: 'tfa', title: 'Admin-Zugang absichern' },
     { id: 'mail', title: 'E-Mail-Versand' },
     { id: 'update', title: 'Updates' },
@@ -51,8 +51,8 @@ export function setupWizard(k) {
 
     function body(id) {
       if (id === 'look') return [
-        el('p', { class: 'help', text: 'In welcher Sprache und in welchen Farben erscheint die Startseite? Jede Con bekommt in ihrer Verwaltung eigene Farben.' }),
-        k.langCard(), k.themeCard()];
+        el('p', { class: 'help', text: 'In welchem Land sitzt ihr, und in welcher Sprache und welchen Farben erscheint die Startseite? Jede Con bekommt in ihrer Verwaltung eigene Farben.' }),
+        k.landCard(), k.langCard(), k.themeCard()];
       if (id === 'tfa') return st.tfa ? [done('✓ Die Zwei-Faktor-Anmeldung ist eingeschaltet.')] : [
         el('p', { class: 'help', text: 'Empfohlen: Zusätzlich zum Passwort fragt die Anmeldung nach einem Code aus einer Authenticator-App auf deinem Handy. Wer nur dein Passwort kennt, kommt so nicht hinein. Dauert etwa 2 Minuten.' }),
         k.tfaSetup({ post: (p, b) => api(p, b), toast, instance: k.status().instanceName, onDone: () => { st.tfa = true; go(i + 1); }, onCancel: () => go(i + 1), cancelText: 'Überspringen' })];

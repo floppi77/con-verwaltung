@@ -10,6 +10,8 @@ import { type Undo, type UndoKind, diffState, listHistory, readState, restoreHis
 import { DEMO_USER, isDemo } from '../../demo/demo-basis';
 import { langOf } from '../../i18n/i18n';
 import { auditLines, auditText } from './englisch';
+// @ts-ignore – reines JavaScript-Modul, gemeinsam mit der Oberfläche
+import { LAND } from '../../../public/laender.js';
 
 /**
  * Modul „Protokoll“: Wer hat wann was geändert – Admins, Orga-Links und das System (zeitgesteuerte Mails, Archiv).
@@ -132,7 +134,7 @@ const CON_RULES: Rule[] = [
   { re: /^orga\/anmeldung\/warteliste$/, area: 'Anmeldung', action: c => c.b.reset ? 'Warteliste wieder nach Anmeldezeitpunkt sortiert' : 'Warteliste umsortiert' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/delete$/, area: 'Anmeldung', target: regTarget, action: c => (c as any).t + ' gelöscht' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/mail$/, area: 'Anmeldung', target: regTarget, action: c => 'Mail an ' + (c as any).t, detail: c => c.b.subject ? 'Betreff: ' + quote(c.b.subject) : '' },
-  { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/auskunft\/senden$/, area: 'Anmeldung', target: regTarget, action: c => 'Datenauskunft (Art. 15 DSGVO) geschickt: ' + (c as any).t, detail: c => c.res?.to ? 'an ' + c.res.to : '' },
+  { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/auskunft\/senden$/, area: 'Anmeldung', target: regTarget, action: c => 'Datenauskunft geschickt: ' + (c as any).t, detail: c => c.res?.to ? 'an ' + c.res.to : '' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/zugang$/, area: 'Anmeldung', target: regTarget, action: c => 'Pinnwand-Zugang geschickt: ' + (c as any).t },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/buchung$/, area: 'Anmeldung', target: regTarget, action: c => (c as any).t + ' bearbeitet' },
   { re: /^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/eingang$/, area: 'Anmeldung', target: regTarget, action: c => (c as any).t + ': Zahlung aus dem Kontoauszug übernommen', detail: c => 'Eingang: ' + euro(c.b.cents) + ' am ' + String(c.b.day).split('-').reverse().join('.') },
@@ -196,7 +198,7 @@ const API_RULES: Rule[] = [
   { re: /^\/api\/admin\/reset$/, area: 'Admin', action: 'Passwort des Haupt-Admins mit dem Einrichtungscode zurückgesetzt', open: () => 'Einrichtungscode' },
   { re: /^\/api\/admin\/invite\/accept$/, area: 'Admins', action: 'Admin-Einladung angenommen', open: c => String(c.b.username || 'neuer Admin').toLowerCase() },
   { re: /^\/api\/admin\/auskunft$/, area: 'Datenauskunft', action: c => 'Selbstauskunft: ' + (c.b.mode === 'ask' ? 'ein Admin verschickt sie' : 'geht sofort automatisch raus') },
-  { re: /^\/api\/admin\/auskunft\/(senden|erledigt)$/, area: 'Datenauskunft', action: c => c.m[1] === 'senden' ? 'Angeforderte Datenauskunft (Art. 15 DSGVO) geschickt' : 'Anfrage zur Datenauskunft als erledigt abgehakt', detail: c => c.res?.to ? 'an ' + c.res.to : '' },
+  { re: /^\/api\/admin\/auskunft\/(senden|erledigt)$/, area: 'Datenauskunft', action: c => c.m[1] === 'senden' ? 'Angeforderte Datenauskunft geschickt' : 'Anfrage zur Datenauskunft als erledigt abgehakt', detail: c => c.res?.to ? 'an ' + c.res.to : '' },
   { re: /^\/api\/admin\/password$/, area: 'Admin', action: 'Eigenes Passwort geändert' },
   { re: /^\/api\/admin\/username$/, area: 'Admin', action: c => 'Benutzername geändert' + (c.b.username ? ' in ' + quote(c.b.username) : '') },
   { re: /^\/api\/admin\/2fa\/(enable|disable|recovery)$/, area: 'Admin', action: c => ({ enable: 'Zwei-Faktor eingeschaltet', disable: 'Zwei-Faktor ausgeschaltet', recovery: 'Neue Wiederherstellungscodes' } as Record<string, string>)[c.m[1]] },
@@ -212,6 +214,7 @@ const API_RULES: Rule[] = [
     if (!h) return 'Datenbank-Turbo ausgeschaltet';
     return 'Datenbank-Turbo eingeschaltet: ' + (h === 'unlimited' ? 'unbegrenzt' : h === 1 ? '1 Stunde' : h === 24 ? '1 Tag' : Number(h) / 24 + ' Tage');
   } },
+  { re: /^\/api\/admin\/land$/, area: 'Admin', action: c => c.b.land ? 'Land des Veranstalters: ' + ((LAND as Record<string, { name: string }>)[String(c.b.land)]?.name || '') : 'Postanschrift für Einladungs-Mails geändert' },
   { re: /^\/api\/admin\/sprache$/, area: 'Admin', action: c => 'Sprache für alle: ' + (c.b.lang === 'en' ? 'Englisch' : 'Deutsch') },
   { re: /^\/api\/admin\/github$/, area: 'Admin', action: 'GitHub-Verknüpfung (Update holen) geändert' },
   { re: /^\/api\/admin\/update-ausblenden$/, area: 'Admin', action: c => c.b.version ? 'Update-Hinweis für Version ' + c.b.version + ' ausgeblendet' : 'Update-Hinweis wieder eingeblendet' },

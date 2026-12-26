@@ -104,7 +104,7 @@ export async function processReports(env: Env) {
 const conOf = (env: Env, r: Row) => env.DB.prepare('SELECT * FROM cons ORDER BY id = ? DESC, first_day DESC LIMIT 1').bind(r.con_id).first<ConRow>();
 const tellAdmin = (env: Env, to: string, origin: string, s: Subject, lang: Lang) => sendMail(env, to, 'Datenauskunft angefordert', [
   'Hallo,', '',
-  keep(s.who.first + ' ' + s.who.last) + ' möchte wissen, welche Daten gespeichert sind (Art. 15 DSGVO).', '',
+  keep(s.who.first + ' ' + s.who.last) + ' möchte wissen, welche Daten gespeichert sind.', '',
   'Ansehen und verschicken: ' + origin + '/#/einstellungen/auskunft', '',
   'Dafür ist höchstens ein Monat Zeit. Die Auskunft geht nur an die hinterlegte Adresse der Person.',
 ].join('\n'), lang);

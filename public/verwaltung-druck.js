@@ -1,6 +1,6 @@
 // Druckansichten für Aushang (alle) und Orga-Hinweise – A4, im Browser „Drucken“ oder „Als PDF sichern“.
 // Gleicher Inhalt wie früher druck/build_pdfs.py, aber direkt aus der Verwaltung (PC, iPad, Handy).
-import { T, tf, pluralT, tH, raw } from './verwaltung-i18n.js';
+import { PAPER, T, tf, pluralT, tH, raw } from './verwaltung-i18n.js';
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']; // i18n-ok: deutsche Datumsform; die englische steht in span()
 const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']; // i18n-ok: deutsche Datumsform
@@ -22,6 +22,7 @@ export function span(con) {
 }
 const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) + (parseInt(b.slice(i, i + 2), 16) - parseInt(a.slice(i, i + 2), 16)) * t).toString(16).padStart(2, '0')).join('');
 
+const LETTER = PAPER.size === 'Letter';
 /** Farben des Farbschemas (heller Modus) aus theme.css der Con; ohne eigenes Schema Grün. */
 export async function themeColors(slug, theme) {
   let v = {};
@@ -35,7 +36,7 @@ export async function themeColors(slug, theme) {
 
 /* Mehrseitige Dokumente: werden beim Öffnen in echte A4-Blätter aufgeteilt (Bildschirm = Druck),
    jedes Blatt mit Fußzeile und „Seite x von y“ – in allen Browsern, auch Safari. */
-const SHEETS = c => `.sheet{width:210mm;height:297mm;margin:12px auto;background:#fff;position:relative;overflow:hidden;box-shadow:0 2px 12px rgb(0 0 0/.2)}
+const SHEETS = c => `.sheet{width:${PAPER.w}mm;height:${PAPER.h}mm;margin:12px auto;background:#fff;position:relative;overflow:hidden;box-shadow:0 2px 12px rgb(0 0 0/.2)}
 .sheet-body{position:absolute;left:0;right:0;top:14mm;bottom:15mm;overflow:hidden}
 .sheet.first .sheet-body{top:0}
 .sheet-body>:not(.band):not(.warnband){margin-left:18mm;margin-right:18mm}
@@ -46,11 +47,11 @@ const SHEETS = c => `.sheet{width:210mm;height:297mm;margin:12px auto;background
 #src{display:none}
 @media print{.sheet{margin:0;box-shadow:none;break-after:page}.sheet:last-child{break-after:auto}}`;
 function css(c, multi) {
-  return '@page{size:A4;margin:0}' + (multi ? SHEETS(c) : '') + /* i18n-ok: CSS */ `*{box-sizing:border-box}html,body{margin:0}
+  return '@page{size:' + PAPER.size + ';margin:0}' + (multi ? SHEETS(c) : '') + /* i18n-ok: CSS */ `*{box-sizing:border-box}html,body{margin:0}
 body{font:10.5pt/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:${c.text};background:#ddd;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .bar{position:sticky;top:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#fff;border-bottom:1px solid #ccc;font-size:13px;z-index:2}
 .bar button{font:inherit;font-weight:700;padding:9px 16px;border-radius:10px;border:0;background:${c.brand};color:#fff;cursor:pointer}
-.page{width:210mm;min-height:297mm;margin:12px auto;background:#fff;position:relative;display:flex;flex-direction:column;box-shadow:0 2px 12px rgb(0 0 0/.2)}
+.page{width:${PAPER.w}mm;min-height:${PAPER.h}mm;margin:12px auto;background:#fff;position:relative;display:flex;flex-direction:column;box-shadow:0 2px 12px rgb(0 0 0/.2)}
 .band{background:${c.brand};color:#fff;display:flex;align-items:center;gap:7mm;padding:7mm 18mm;min-height:44mm}
 .band.dark{background:${c.dark}}
 .band img{width:30mm;height:30mm;border-radius:50%;background:#fff;object-fit:contain;padding:2mm;flex:none}
@@ -98,7 +99,11 @@ li{margin:0 0 1.4mm;font-size:9.1pt;line-height:1.32}
 li::marker{color:${c.brand}}
 h3{break-after:avoid}
 li,.orga-qr,.step,.help,.pin{break-inside:avoid}h3{break-after:avoid}h3+table tr:first-child,h3+ul li:first-child{break-before:avoid}
-@media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;min-height:auto}.page.one{height:297mm;overflow:hidden}}`;
+@media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;min-height:auto}.page.one{height:297mm;overflow:hidden}}` +
+    // Der Aushang ist genau für A4 gesetzt: auf US Letter als Ganzes etwas kleiner, mittig
+    (LETTER ? /* i18n-ok: CSS */ '.page.one{width:210mm;min-height:297mm;zoom:.939}@media print{.page.one{margin:0 auto;min-height:auto}}' : '') +
+    // Orga-Hinweise: Letter ist 18 mm kürzer – etwas enger, damit es bei zwei Seiten bleibt
+    (LETTER && multi ? /* i18n-ok: CSS */ 'td{padding:1.1mm 3mm}li{margin-bottom:.8mm}' : '');
 }
 /** Wort mitten im Satz: im Englischen klein („first and last name“). */
 const mid = s => (window.CV?.lang === 'en' ? s.charAt(0).toLowerCase() + s.slice(1) : s);
@@ -262,7 +267,7 @@ export function orgaHinweise(w, o) {
  * die größte, bei der mindestens 9 von 10 Namen in eine Zeile passen. Nur Namen, die dann nicht passen, werden
  * einzeln kleiner (bis 16 pt); noch längere brechen um.
  */
-/** Namensschilder: 10 je A4-Seite (90 × 55 mm, Visitenkartengröße, passt in übliche Namensschild-Hüllen), mit Schnittlinien. */
+/** Namensschilder: 10 je A4-Seite, 8 je US-Letter-Seite (90 × 55 mm, Visitenkartengröße, passt in übliche Namensschild-Hüllen), mit Schnittlinien. */
 export function nameBadges(w, o) {
   const { people, conName, logo, c, mode = 'nick-big' } = o;
   // mode: nick-big = Nickname groß, Name klein (Standard) · name-big = Name groß, Nickname klein · name = nur Name · nick = nur Nickname
@@ -273,9 +278,10 @@ export function nameBadges(w, o) {
     return '<div class="badge"><div class="top"><img src="' + esc(logo) + '" alt=""><span>' + esc(conName) + '</span></div>' +
       '<div class="name">' + esc(big) + '</div>' + (small && big !== small ? '<div class="full">' + esc(small) + '</div>' : '') + '</div>';
   };
-  const pages = [];
-  for (let i = 0; i < people.length; i += 10) pages.push(people.slice(i, i + 10));
-  const extra = `.sheet{width:210mm;height:296mm;margin:12px auto;background:#fff;padding:11mm 15mm;display:grid;grid-template-columns:90mm 90mm;grid-auto-rows:55mm;align-content:start;box-shadow:0 2px 12px rgb(0 0 0/.2);break-after:page}
+  const pages = [], per = LETTER ? 8 : 10;
+  for (let i = 0; i < people.length; i += per) pages.push(people.slice(i, i + per));
+  const pad = LETTER ? '29mm 18mm' : '11mm 15mm'; // i18n-ok: CSS
+  const extra = `.sheet{width:${PAPER.w}mm;height:${PAPER.h - 1}mm;margin:12px auto;background:#fff;padding:${pad};display:grid;grid-template-columns:90mm 90mm;grid-auto-rows:55mm;align-content:start;box-shadow:0 2px 12px rgb(0 0 0/.2);break-after:page}
 .badge{border:.3mm dashed #aaa;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4mm 5mm;overflow:hidden;position:relative}
 .badge .top{position:absolute;top:0;left:0;right:0;height:11mm;background:${c.brand};color:#fff;display:flex;align-items:center;gap:2.5mm;padding:0 4mm;font-weight:700;font-size:9pt}
 .badge .top img{width:7mm;height:7mm;border-radius:50%;background:#fff;padding:.4mm;object-fit:contain}
@@ -322,9 +328,9 @@ export function tischAufsteller(w, o) {
   const tent = s => '<div class="tent"><div class="half up">' + face(s) + '</div><div class="half">' + face(s) + '</div></div>';
   const pages = [];
   for (let i = 0; i < spots.length; i += 2) pages.push(spots.slice(i, i + 2));
-  const extra = `@page{size:A4 landscape;margin:0}
-.sheet{width:297mm;height:209mm;margin:12px auto;background:#fff;display:grid;grid-template-columns:148.5mm 148.5mm;box-shadow:0 2px 12px rgb(0 0 0/.2);break-after:page;overflow:hidden}
-.tent{display:grid;grid-template-rows:104.5mm 104.5mm;border-right:.3mm dashed #bbb}
+  const half = PAPER.h / 2, row = (PAPER.w - 1) / 2, extra = /* i18n-ok: CSS */ `@page{size:${PAPER.size} landscape;margin:0}
+.sheet{width:${PAPER.h}mm;height:${PAPER.w - 1}mm;margin:12px auto;background:#fff;display:grid;grid-template-columns:${half}mm ${half}mm;box-shadow:0 2px 12px rgb(0 0 0/.2);break-after:page;overflow:hidden}
+.tent{display:grid;grid-template-rows:${row}mm ${row}mm;border-right:.3mm dashed #bbb}
 .tent:last-child{border-right:0}
 .half{position:relative;overflow:hidden}
 .half.up{transform:rotate(180deg);border-bottom:.3mm dashed #888}
@@ -341,7 +347,7 @@ export function tischAufsteller(w, o) {
 @media print{.sheet{margin:0;box-shadow:none}.sheet:last-child{break-after:auto}}`;
   w.document.open();
   w.document.write('<!doctype html><html lang="' + (window.CV?.lang === 'en' ? 'en' : 'de') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(conName) + ' – ' + esc(T('Tischaufsteller')) + '</title><style>' + css(c) + extra + '</style></head><body>' +
-    tH('<div class="bar"><script src="/druckseite.js" defer></script><button data-drucken>Drucken / als PDF sichern</button><span>{*} · A4 quer, je Blatt zwei. An der gestrichelten Linie in der Mitte schneiden, dann jede Hälfte an der Linie falten. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>', spots.length === 1 ? T('1 Tischaufsteller') : tf('{*} Tischaufsteller', spots.length)) +
+    tH('<div class="bar"><script src="/druckseite.js" defer></script><button data-drucken>Drucken / als PDF sichern</button><span>{*} · {*} quer, je Blatt zwei. An der gestrichelten Linie in der Mitte schneiden, dann jede Hälfte an der Linie falten. Beim Drucken „Tatsächliche Größe“ (100 %) wählen.</span></div>', spots.length === 1 ? T('1 Tischaufsteller') : tf('{*} Tischaufsteller', spots.length), PAPER.size) +
     pages.map(pg => '<div class="sheet">' + pg.map(tent).join('') + '</div>').join('') + '</body></html>');
   w.document.close(); w.focus();
 }

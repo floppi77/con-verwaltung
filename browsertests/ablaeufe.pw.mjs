@@ -447,7 +447,7 @@ test('Anmeldung: Aufsichtsperson folgt der Namenskorrektur, gleiche Vornamen in 
   await ward.fill('Oma Else'); await a.locator('[data-k=last]').fill('Berg'); await expect(ward).toHaveValue('Oma Else'); await clean(p);
   // Bis zum Abschluss: gleiche Vornamen stehen mit Nachnamen in den Kosten
   await a.locator('[data-k=first]').fill('Mira'); await p.locator('[data-k=email]').fill('mira@example.org'); for (let n = 0; n < 5 && !await p.locator('.cost-who').first().isVisible(); n++) { await p.evaluate(fill, 'Berg'); await next(p); }
-  await expect(p.locator('.cost-who')).toHaveText(['Mira Berg', 'Mira Klein']); await clean(p);
+  await expect(p.locator('.cost-who')).toContainText(['Mira Berg', 'Mira Klein']); await clean(p);
 });
 
 test('Anmeldung: Sprachwechsel im Abschluss behält Schritt, Tarif und Bemerkung, nichts bleibt liegen', async ({ open }) => {

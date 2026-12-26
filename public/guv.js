@@ -1,7 +1,11 @@
 // Gewinn- und Verlustrechnung: gemeinsame Ansicht für „Ausgaben“ (eine Con) und die App-Einstellungen (alle Cons eines Jahres).
 // Aufbau: Ergebnis groß oben mit zwei Balken im Vergleich, darunter Einnahmen und Ausgaben nebeneinander (Handy: untereinander), dann je Con bzw. Ausblick.
-import { T, tf } from './verwaltung-i18n.js';
+import { T as say, tf as fill } from './verwaltung-i18n.js';
+import { landOf } from './laender.js';
 import { ico } from './symbole.js';
+/** USA, englisch: Die Umsatzsteuer heißt dort „sales tax“, nicht „VAT“. */
+const taxWord = s => landOf(window.CV_LAND).tax.addOn && window.CV?.lang === 'en' ? s.replace(/^VAT\b/, 'Sales tax').replace(/\bVAT\b/g, 'sales tax') : s; // i18n-ok: englisches Wort
+const T = s => taxWord(say(s)), tf = (s, ...a) => taxWord(fill(s, ...a));
 
 export const categories = () => ({ venue: T('Unterkunft und Miete'), food: T('Verpflegung'), helpers: T('Helferkosten'), travel: T('Fahrtkosten'), materials: T('Material'), insurance: T('Versicherung'), vat: T('Umsatzsteuer ans Finanzamt'), other: T('Sonstiges') });
 export const guvWord = n => (n > 0 ? T('Gewinn') : n < 0 ? T('Verlust') : T('Ausgeglichen'));
@@ -41,12 +45,13 @@ export function guvView(el, g, moneyRaw, o = {}) {
             el('td', { 'data-l': T('Einnahmen'), text: money(inc) }), el('td', { 'data-l': T('Ausgaben'), text: money(c.spent) }), el('td', { 'data-l': T('Ergebnis'), class: r < 0 ? 'neg' : 'pos', text: money(r) })); })))) : null);
 }
 
-/* ---------- Einnahmenüberschussrechnung (Zahlen: src/euer.ts) ---------- */
-const euerNote = () => T('Es zählt der Tag, an dem Geld geflossen ist. Enthalten sind nur Teilnahmebeiträge und die hier erfassten Ausgaben – andere Einnahmen (z. B. Getränkekasse, Zuschüsse) und Erstattungen vom Finanzamt fehlen. Regelmäßige Zahlungen rund um den Jahreswechsel (10-Tage-Regel) ordnet die App nicht um. Eine Vorlage für ELSTER oder die Steuerberatung, kein amtlicher Vordruck und keine Steuerberatung.');
+/* ---------- Einnahmenüberschussrechnung (Zahlen: src/euer.ts); Name je Land, z. B. Einnahmen-Ausgaben-Rechnung ---------- */
+const L = () => landOf(globalThis.window?.CV_LAND);
+const euerNote = () => !L().datev ? T('Es zählt der Tag, an dem Geld geflossen ist. Enthalten sind nur Teilnahmebeiträge und die hier erfassten Ausgaben – andere Einnahmen (z. B. Getränkekasse, Zuschüsse) und Erstattungen vom Finanzamt fehlen. Eine Vorlage für die Steuerberatung, kein amtlicher Vordruck und keine Steuerberatung.') : T('Es zählt der Tag, an dem Geld geflossen ist. Enthalten sind nur Teilnahmebeiträge und die hier erfassten Ausgaben – andere Einnahmen (z. B. Getränkekasse, Zuschüsse) und Erstattungen vom Finanzamt fehlen. Regelmäßige Zahlungen rund um den Jahreswechsel (10-Tage-Regel) ordnet die App nicht um. Eine Vorlage für ELSTER oder die Steuerberatung, kein amtlicher Vordruck und keine Steuerberatung.');
 const percent = r => String(r).replace('.', window.CV?.lang === 'en' ? '.' : ',');
 export function euerView(x) {
   const names = categories(), taxed = x.vatIn || x.vatPaid, inc = x.income.map(i => [i.rate === null ? T('Teilnahmebeiträge ohne Umsatzsteuer') : i.rate === 'offen' /* i18n-ok: Wert */ ? T('Teilnahmebeiträge, Steuersatz ungeklärt') : tf('Teilnahmebeiträge mit {*} % (netto)', percent(i.rate)), i.net]);
-  return { title: T('Einnahmenüberschussrechnung'), note: euerNote(), word: x.surplus < 0 ? T('Fehlbetrag') : T('Überschuss'), result: x.surplus,
+  return { title: T(L().cash), note: euerNote(), word: x.surplus < 0 ? T('Fehlbetrag') : T('Überschuss'), result: x.surplus,
     income: [...inc, ...(x.vatIn ? [[T('Vereinnahmte Umsatzsteuer'), x.vatIn]] : [])], incomeSum: x.incomeSum,
     costs: [...x.costs.map(c => [names[c.category] + (taxed && x.vatPaid ? ' ' + T('(netto)') : ''), c.net]), ...(x.vatPaid ? [[T('Gezahlte Vorsteuer'), x.vatPaid]] : []), ...(x.vatOffice ? [[names.vat, x.vatOffice]] : [])], costSum: x.costSum, outlook: null, cons: null };
 }
@@ -91,7 +96,7 @@ export function guvSection(k) {
     guvDruck(w, { ...guvPrintData(g, money, { date: day }), head: k.instanceName() || T('Con-Verwaltung'), sub: title, by: st.view === 'euer' ? '' : st.by === 'con' ? T('Alle Zahlungen der Cons, die in diesem Zeitraum beginnen.') : T('Jede Zahlung zählt an dem Tag, an dem sie geflossen ist.'), logo: '', demo: data.sample, date: day(iso(new Date())), c: await themeColors('', k.theme && k.theme()) });
   }
   function view() {
-    const [a, b] = span(), title = day(a) + ' – ' + day(b), money = n => (n / 100).toLocaleString(window.CV?.locale || 'de-DE', { style: 'currency', currency: (data && data.currency) || window.CV.currency });
+    const [a, b] = span(), title = day(a) + ' – ' + day(b), money = n => (n / 100).toLocaleString(window.CV?.moneyLocale || 'de-DE', { style: 'currency', currency: (data && data.currency) || window.CV.currency });
     if (!data || data.q !== query()) load();
     const ready = data && data.q === query(), isEuer = st.view === 'euer', cons = ready && !isEuer ? data.cons : [], byCategory = {};
     for (const c of cons) for (const [key, n] of Object.entries(c.byCategory)) byCategory[key] = (byCategory[key] || 0) + n;
@@ -99,7 +104,7 @@ export function guvSection(k) {
     const arrow = (n, label) => el('button', { type: 'button', class: 'btn btn-ghost btn-sm gv-step', id: 'gv-' + (n < 0 ? 'zurueck' : 'vor'), 'aria-label': label, onclick: () => step(n) }, n < 0 ? '‹' : '›');
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec gv-pick' },
-        seg('gv-view', T('Auswertung'), st.view, [['guv', T('Gewinn & Verlust')], ['euer', T('Einnahmenüberschuss (EÜR)')]], view => set({ view })),
+        seg('gv-view', T('Auswertung'), st.view, [['guv', T('Gewinn & Verlust')], ['euer', L().datev ? T('Einnahmenüberschuss (EÜR)') : T(L().cash)]], view => set({ view })),
         el('div', { class: 'gv-top' }, seg('gv-mode', T('Zeitraum'), st.mode, [['jahr' /* i18n-ok: Wert */, T('Kalenderjahr')], ['gj', T('Geschäftsjahr')]], mode => set({ mode })),
         el('div', { class: 'gv-when' }, arrow(-1, T('Ein Jahr zurück')), el('b', { role: 'status', text: st.mode === 'gj' ? title : String(st.year) }), arrow(1, T('Ein Jahr weiter')),
           st.mode === 'gj' ? el('label', { class: 'gv-start' }, el('span', { text: T('Beginnt am') }), el('input', { type: 'date', id: 'gv-start', value: st.start, onchange: e => { if (e.target.value >= '1990-01-01' && e.target.value < '2100') set({ start: e.target.value }); } })) : null)),
@@ -152,8 +157,8 @@ export function guvSection(k) {
     return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Für die Buchhaltung') }),
       el('p', { class: 'help', text: T('Jede Zahlung in einer Zeile, mit Netto, Umsatzsteuer und Brutto. Öffnet sich in Excel und lässt sich in die meisten Buchhaltungsprogramme einlesen. Die Datei enthält Namen, also vertraulich behandeln.') }),
       el('div', { class: 'actions', style: 'justify-content:flex-start' }, el('button', { type: 'button', class: 'btn btn-soft', id: 'eu-liste', onclick: e => journal(e.currentTarget) }, T('Buchungsliste herunterladen (CSV)'))),
-      data.currency !== 'EUR' ? null : el('details', { class: 'mini dv', open: datev ? true : null }, el('summary', { text: T('DATEV-Datei für die Steuerberatung') }),
+      data.currency !== 'EUR' || !L().datev ? null : el('details', { class: 'mini dv', open: datev ? true : null }, el('summary', { text: T('DATEV-Datei für die Steuerberatung') }),
         data.sample ? el('p', { class: 'help', text: T('In der Demo gesperrt: Hier trägst du sonst Beraternummer und Konten ein und lädst einen Buchungsstapel im DATEV-Format herunter.') }) : datevForm()));
   }
-  return { id: 'guv', ic: '💶', title: T('Gewinn & Verlust'), sub: T('Alle Cons eines Jahres, auch als Einnahmenüberschuss und für die Buchhaltung'), render: view };
+  return { id: 'guv', ic: '💶', title: T('Gewinn & Verlust'), sub: L().datev ? T('Alle Cons eines Jahres, auch als Einnahmenüberschuss und für die Buchhaltung') : T('Alle Cons eines Jahres, auch für Steuer und Buchhaltung'), render: view };
 }

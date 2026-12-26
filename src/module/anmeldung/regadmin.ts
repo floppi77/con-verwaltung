@@ -21,13 +21,14 @@ import { PAY_IMAGE_NOTE, payImage } from '../../girocode';
 import { datePlus, whenText } from '../../tz';
 import { cents, euro, loadRegSettings, mealRule, tariffEffect } from './registration';
 import { cancelText, euroL, namesRef, payRef, withTexts } from '../../textvars';
-import { type PersonRow, cancelFreeNow, cancelPolicy, costOf, helperSums, allHelpers, openAmount, refundOf, toIn, typesOf, refText } from './signup';
+import { type PersonRow, cancelFreeNow, cancelPolicy, contractText, costOf, helperSums, allHelpers, openAmount, refundOf, toIn, typesOf, refText } from './signup';
 import { modulesOf, paidOk } from '../../modulkatalog';
 import { type Lang, defaultLang, keep, langOf, t, tf } from '../../i18n/i18n';
 import { note } from '../protokoll/protokoll';
 import { paidSoFar, receivedMs } from './kontoabgleich';
 import { type EventRow, paymentParts } from '../../geldfluss';
 import { rememberSplit, taxSplitOf } from '../../euer';
+import { dateLocale } from '../../land';
 
 /**
  * Phase 9c: Anmeldungen verwalten (nur Orga) – Liste mit Summen, Status (Nachrücken wählt die Orga, Ghosten),
@@ -145,9 +146,10 @@ async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string, pre
   // Von der Orga ausgelöst: Sprache der Instanz; feste Sätze werden beim Versand übersetzt, keep(…) bleibt
   const L = await defaultLang(env), cn = keep(con.name);
   const image = amount > 0 && !reg.helper ? await payImage(s, amount, payRef(s, reg.ref_no, name)) : null;
+  const contract = await contractText(env, con, reg.id, origin, L);
   const body = (qr: boolean) => 'Hallo ' + keep(first) + ',\n\n' + (previousStatus === 'pending' ? 'gute Nachricht: Du bist bei „' + cn + '“ dabei' : 'gute Nachricht: Für „' + cn + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
     (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : '') +
-    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + (namesRef(s.paymentText, payRef(s, reg.ref_no, name)) ? '' : '\nVerwendungszweck: ' + keep(payRef(s, reg.ref_no, name))) + (s.paymentText ? '\n\n' + keep(plain(s.paymentText)) : '') + (qr ? '\n\n' + PAY_IMAGE_NOTE : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') +
+    (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + (namesRef(s.paymentText, payRef(s, reg.ref_no, name)) ? '' : '\nVerwendungszweck: ' + keep(payRef(s, reg.ref_no, name))) + (s.paymentText ? '\n\n' + keep(plain(s.paymentText)) : '') + (qr ? '\n\n' + PAY_IMAGE_NOTE : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') + (contract ? '\n\n' + contract : '') +
     '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';
   try { await sendWithImage(env, reg.email, 'Du bist dabei – ' + cn, body, L, image); return true; }
   catch (e) {
@@ -811,7 +813,7 @@ export async function kitchenData(env: Env, con: ConRow, lang: Lang) {
   }
   const zero = { total: 0, normal: 0, veg: 0, vegan: 0, poll: 0 };
   // Allergien: aus bestätigten Anmeldungen und aus Hinweisen in aktiven Essensabfragen – für die Küche gut sichtbar
-  const loc = lang === 'en' ? 'en-GB' : 'de-DE', longCon = Date.parse(con.last_day) - Date.parse(con.first_day) >= 7 * 864e5,
+  const loc = dateLocale(lang), longCon = Date.parse(con.last_day) - Date.parse(con.first_day) >= 7 * 864e5,
     wd = (x: string) => new Date(x + 'T12:00:00Z').toLocaleDateString(loc, { weekday: 'short', ...(longCon ? { day: 'numeric', month: 'numeric' } as const : {}), timeZone: 'UTC' }); // über eine Woche: Wochentage kommen doppelt vor
   const DI: Record<string, string> = { veg: t('vegetarisch', lang), vegan: t('vegan', lang) };
   /** Tage, an denen jemand laut Essensabfrage mitisst (nur Anzeige; der Ausdruck nimmt info). */

@@ -147,6 +147,7 @@ async function doBoard(env: Env, con: ConRow) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM cook_entries WHERE con_id = ? AND who NOT LIKE 'r:%'").bind(con.id), // wer kocht/bestellt, Kochteams (Angaben aus der Anmeldung gehören zu „Anmeldedaten“)
     env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(con.id),
+    env.DB.prepare("DELETE FROM reports WHERE con_id = ? AND NOT (kind = 'privacy' AND status = 'open')").bind(con.id), // eine offene Datenschutz-Beschwerde muss noch beantwortet werden
     env.DB.prepare('DELETE FROM market_items WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM game_wishes WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM game_interest WHERE con_id = ?').bind(con.id),
@@ -204,6 +205,7 @@ async function doMessages(env: Env, con: ConRow) {
     env.DB.prepare('DELETE FROM direct_messages WHERE con_id = ?').bind(con.id),
     env.DB.prepare('DELETE FROM market_messages WHERE item_id IN (SELECT id FROM market_items WHERE con_id = ?)').bind(con.id),
     env.DB.prepare('DELETE FROM push_subs WHERE con_id = ?').bind(con.id),
+    env.DB.prepare("DELETE FROM reports WHERE con_id = ? AND kind IN ('chat', 'dm', 'marketmsg')").bind(con.id), // Meldungen enthalten den Wortlaut
     markDone(env, con, 'messagesPurgedMs'), ...dropBackupsStmts(env),
     bump(env, con.id),
   ]);

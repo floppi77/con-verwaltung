@@ -23,7 +23,7 @@ it('Währung: nur Admin, Wechsel vor Zahlung, GBP auf Rechnung und in beiden CSV
 
   const set = (currency: string) => call('admin/currency', { currency }, T);
   expect((await call('admin/currency', { currency: 'USD' })).status).toBe(401);
-  expect((await set('CHF')).status).toBe(400);
+  expect((await set('JPY')).status).toBe(400);
   expect((await call('status')).data.currency).toBe('EUR');
   expect((await set('USD')).data.currency).toBe('USD');
   expect((await call('status')).data.currency).toBe('USD');

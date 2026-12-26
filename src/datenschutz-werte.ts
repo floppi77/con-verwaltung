@@ -12,6 +12,8 @@ import { modulesOf } from './modulkatalog';
 import { nameModeOf } from './names';
 import { cookSettings } from './module/selbstversorger/cooking';
 import { parseCfg } from './mailsend';
+import { payWays } from './zahlwege';
+import { land } from './land';
 import { isDemo, DEMO_MAIL } from './demo/demo-basis';
 import { type Lang, tf } from './i18n/i18n';
 
@@ -44,6 +46,9 @@ export async function privacyValues(env: Env, con: ConRow, s: RegSettings, L: La
   const mailer = !m ? '' : m.kind === 'appsscript' ? T('das Google-Konto der Orga (Google Ireland Ltd. bzw. Google LLC, USA; Data Privacy Framework)')
     : m.kind === 'brevo' ? T('Brevo (Sendinblue SAS, Frankreich)') : m.kind === 'mailjet' ? T('Mailjet SAS (Frankreich)')
     : m.kind === 'mailgun' ? T(m.region === 'us' ? 'Mailgun Technologies Inc. (USA; Data Privacy Framework)' : 'Mailgun Technologies Inc. (Server in der EU)') : ''; // SMTP: Anbieter unbekannt
+  // PayPal, Wero, eigene Wege: eigene Verantwortliche. Sitz von PayPal nur nennen, wo er belegt ist (EWR: Luxemburg)
+  const ways = mods.zahlung && s.payment !== false ? payWays(s, 0) : [], services = ways.filter(w => w.kind !== 'other').map(w => w.name + (w.kind === 'paypal' && ['DE', 'AT'].includes(land()) ? ' (PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg)' : ''));
+  const linked = [...services, ...ways.filter(w => w.kind === 'other' && w.link).map(w => w.name)];
   const auditMonths = Math.round(inst.auditDays / 30.4);
   const stand = s.privacyStand && /^\d{4}-\d{2}$/.test(s.privacyStand) ? s.privacyStand : '';
   return {
@@ -61,6 +66,7 @@ export async function privacyValues(env: Env, con: ConRow, s: RegSettings, L: La
     'Einladungs-Erinnerungen': reminders === 1 ? T(' (je Con höchstens eine Erinnerung, solange die Anmeldung nur für Eingeladene offen ist)')
       : reminders > 1 ? T(' (je Con höchstens {*} Erinnerungen, solange die Anmeldung nur für Eingeladene offen ist)', reminders) : '',
     'Mail-Anbieter': mailer,
+    'Zahlungsdienste': linked.length ? T('Bezahlung über {*} (nur wenn du diesen Weg wählst): Dabei verarbeitet der Anbieter deine Zahlungsdaten in eigener Verantwortung, nach seiner Datenschutzerklärung. Die App überträgt nichts dorthin, erst dein Tipp auf den Link öffnet die Seite des Anbieters. Wir sehen Name, Betrag und Nachricht deiner Zahlung.', linked.join(', ')) : '',
     'Löschung Archiv': inst.archiveMonths ? ' ' + T(inst.archiveMonths === 1 ? 'Die ganze Con wird einen Monat nach dem Archivieren automatisch gelöscht; nur Zahlungsunterlagen bleiben erhalten.' : 'Die ganze Con wird {*} Monate nach dem Archivieren automatisch gelöscht; nur Zahlungsunterlagen bleiben erhalten.', ...(inst.archiveMonths === 1 ? [] : [inst.archiveMonths])) : '',
     'Löschung Protokoll': T('nach {*} Monaten', auditMonths),
     'Stand': stand ? T('Stand: {*}', (L === 'en' ? MON_EN : MON)[Number(stand.slice(5, 7)) - 1] + ' ' + stand.slice(0, 4)) : '',
