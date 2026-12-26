@@ -202,7 +202,7 @@ export function rechnungSection(k) {
       rows.length ? el('ul', { class: 'invs' }, rows.map(invoiceRow)) : help(T('Noch keine Rechnung ausgestellt.')));
   }
 
-  return { id: 'rechnung', ic: '🧾', title: T('Rechnungen'), sub: T('PDF-Rechnungen für Teilnehmende, Vereine und Firmen'), keys: T('Rechnung Invoice Beleg Quittung Steuer Umsatzsteuer MwSt VAT PDF Storno'),
+  return { id: 'rechnung', ic: '🧾', title: T('Rechnungen'), sub: T('PDF-Rechnungen für Teilnehmende, Vereine und Firmen'),
     render() {
       if (!st && !err) { load(); return el('div', { class: 'card vw-sec' }, el('p', { class: 'muted', text: T('Lädt …') })); }
       if (err && !st) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { err = ''; load(); } }, T('Noch einmal versuchen'))));

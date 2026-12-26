@@ -1,5 +1,5 @@
 // Protokoll auf Englisch: Aktion, Bereich, Einzelheiten und Orga-Link übersetzt; Namen und Texte in „…“ bleiben. Gespeichert bleibt Deutsch.
-import { exports } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 // @ts-expect-error Quelltext als Zeichenkette (Vite)
 import quelle from '../src/module/protokoll/protokoll.ts?raw';
@@ -8,6 +8,7 @@ import { CON_LABELS } from '../src/orga';
 import { REG_LABELS } from '../src/module/anmeldung/registration';
 import { C, anmelden, con } from './hilfen-anmeldung';
 
+let zugang = '';
 const hole = async (q: string, token: string, lang: string) => {
   const r = await (exports as any).default.fetch('https://example.com/api/admin/protokoll?slug=qa-con' + q, { headers: { authorization: 'Bearer ' + token, cookie: 'cv_lang=' + lang } });
   return (await r.json()) as any;
@@ -48,7 +49,7 @@ it('jede feste Aktion, jeder Bereich und jede Bezeichnung hat eine Übersetzung'
 });
 
 it('über die Schnittstelle, Filter weiter nach dem gespeicherten Wert', async () => {
-  const T = await con({ admission: 'orga' });
+  const T = zugang = await con({ admission: 'orga' });
   await anmelden('anna@example.org');
   const key = ((await post(C + 'orga/keys', { label: 'Helfer Küche' }, T)) as any).key, orga = ((await post(C + 'orga/login', { key }, '')) as any).token;
   await post(C + 'orga/messages', { title: 'Grillen fällt aus', text: 'Leider.', body: 'Leider.' }, orga);
@@ -59,4 +60,17 @@ it('über die Schnittstelle, Filter weiter nach dem gespeicherten Wert', async (
   expect(en.areas).toEqual(de.areas); expect(en.names.Pinnwand).toBe('Board');
   expect((await hole('&area=Pinnwand', T, 'en')).entries.length).toBe(1);
   expect(JSON.stringify(en.entries.map((e: any) => [e.action, e.area, e.detail]))).not.toMatch(/Anmeldung|gespeichert|Übernachtung|geändert/);
+});
+
+it('Suche: findet deutsche und englische Wörter, auch Umlaute, und blättert ohne Lücken', async () => {
+  const token = zugang, db = (env as any).DB, id = (await db.prepare("SELECT id FROM cons WHERE slug = 'qa-con'").first())!.id;
+  const ins = (action: string, detail = '') => db.prepare("INSERT INTO audit_log (ms, actor_kind, actor, con_id, con_name, area, action, detail) VALUES (?, 'admin', 'Chefin', ?, 'QA', 'Mitteilungen', ?, ?)").bind(Date.now(), id, action, detail);
+  await db.batch([ins('Mitteilung gelöscht'), ins('Änderung am Küchenplan'), ...Array.from({ length: 230 }, (_, i) => ins('Raumplan hochgeladen', 'Nr. ' + i))]);
+  const such = async (w: string, lang: string) => (await hole('&q=' + encodeURIComponent(w), token, lang)).entries.map((e: any) => e.action);
+  expect(await such('Mitteilung gelöscht', 'de')).toEqual(['Mitteilung gelöscht']); expect(await such('announcement DELETED', 'en')).toEqual(['Announcement deleted']); expect(await such('mitteilung geloescht', 'en')).toEqual(['Announcement deleted']);
+  expect(await such('änderung am kü', 'de')).toEqual(['Änderung am Küchenplan']); // großes Ä: fand die Datenbank bisher nicht
+  expect(await such('announcement deleted', 'de')).toEqual([]);
+  const nrs: string[] = []; let next = 0, n = 0;
+  do { const d = await hole('&q=room+plan' + (next ? '&before=' + next : ''), token, 'en'); nrs.push(...d.entries.map((e: any) => e.detail)); expect(d.more).toBe(d.next > 0); next = d.next; n++; } while (next && n < 9);
+  expect(n).toBe(3); expect(new Set(nrs.filter(x => /\d/.test(x))).size).toBe(230); expect(nrs.filter(x => /\d/.test(x)).length).toBe(230);
 });

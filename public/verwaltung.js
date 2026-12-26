@@ -21,6 +21,7 @@ import { copyNotice, editBooking } from './verwaltung-buchung.js';
 import { fieldError, liveNumbers, markProblems, needField, regProblems } from './pruefregeln.js';
 import { accountIn, ibanText } from './konto.js';
 import { bankView } from './verwaltung-konto.js';
+import { MODULE_WORDS, wordsFor } from './suchwoerter.js';
 const $ = id => document.getElementById(id);
 const SLUG = (location.pathname.match(/^\/c\/([a-z0-9-]{3,40})/) || [])[1] || '';
 const API = '/api/c/' + SLUG + '/';
@@ -435,9 +436,9 @@ const SECTIONS = [
   { id: 'zimmer', ic: '🛏️', title: T('Übernachtung & Zimmer'), sub: T('Tagesgäste, Zimmerarten, Zimmer'), render: secRooms },
   { id: 'essen', ic: '🍽️', get title() { return mealPriceName(); }, get sub() { return !payOn() ? T('Essen, vegetarisch/vegan') : mealsOn() ? T('Essen, vegetarisch/vegan, Preise, Tarife') : T('Übernachtung, Tagesgäste, Tarife'); }, render: secMeals },
   { id: 'anmeldungen', group: 'people', ic: '👥', title: T('Anmeldungen'), get sub() { return payOn() ? T('Liste, bezahlt, Warteliste, Bemerkungen') : T('Liste, Warteliste, Bemerkungen'); }, render: secRegs },
-  { id: 'zimmerplan', group: 'people', ic: '🗝️', title: T('Zimmerplan'), sub: T('Zimmer zuweisen, Wünsche, Belegung'), keys: T('Zimmerverteilung'), render: secRoomPlan },
-  { id: 'ankunft', group: 'people', ic: '🧳', title: T('Ankunft'), get sub() { return mods().zimmer ? T('Alle alphabetisch: angekommen abhaken, Zimmer sehen') : T('Alle alphabetisch: angekommen abhaken'); }, keys: T('Check-in Checkin einchecken angekommen Schlüssel'), render: secArrival },
-  { id: 'export', group: 'people', ic: '🖨️', title: T('Export & Druck'), get sub() { return mods().zimmer ? T('CSV, Schlüsselliste, Teilnehmerliste') : T('CSV, Teilnehmerliste, Namensschilder'); }, keys: T('Namensschilder Namen drucken Excel Tabelle Liste'), render: secExport },
+  { id: 'zimmerplan', group: 'people', ic: '🗝️', title: T('Zimmerplan'), sub: T('Zimmer zuweisen, Wünsche, Belegung'), render: secRoomPlan },
+  { id: 'ankunft', group: 'people', ic: '🧳', title: T('Ankunft'), get sub() { return mods().zimmer ? T('Alle alphabetisch: angekommen abhaken, Zimmer sehen') : T('Alle alphabetisch: angekommen abhaken'); }, render: secArrival },
+  { id: 'export', group: 'people', ic: '🖨️', title: T('Export & Druck'), get sub() { return mods().zimmer ? T('CSV, Schlüsselliste, Teilnehmerliste') : T('CSV, Teilnehmerliste, Namensschilder'); }, render: secExport },
   { id: 'einladungen', group: 'people', ic: '✉️', title: T('Einladungen'), sub: T('Frühere Teilnehmende oder einzelne Adressen'), render: secInvites },
 ];
 const PIN = pinSections({ $, el, api, apiUpload, rootApi, toast, help, field, sw, onOff, eitherOr, text, SLUG, rare: (key, d, n) => rare(key, d, n), render: () => render(), changed: (re) => changed(re), mods: () => mods(),
@@ -503,21 +504,11 @@ const openHashGroup = () => { const s = SECTIONS.find(x => x.id === location.has
 
 /**
  * Sprungleiste („Springe zu …“): erst ab vielen Bereichen – bei schlanken Cons mit wenigen Modulen bleibt die Leiste weg.
- * Sucht in Titel, Untertitel und Gruppe, deutsch und in der angezeigten Sprache.
+ * Sucht in Titel, Untertitel und Gruppe wie angezeigt und in den Suchwörtern (suchwoerter.js, immer deutsch und englisch).
  */
 const JUMP_FROM = 14;
-/** Ausgeschaltete Module, nach denen man trotzdem sucht: Modul, Titel, Suchwörter (deutsch und englisch). */
-const OFF_HINTS = [
-  ['zahlung', T('Preise & Zahlung'), T('Preise Preis Zahlung Zahlungseingang bezahlt Tarif Tarife Storno Kosten Betrag prices payment paid rates incoming payments')],
-  ['zimmer', T('Übernachtung & Zimmer'), T('Zimmer Zimmerplan Zimmerverteilung Übernachtung Betten Schlüssel rooms lodging beds room allocation')],
-  ['raeume', T('Räume & Tische'), T('Räume Raum Tischliste Tischnummer Raumplan Tischaufsteller rooms tables')],
-  ['einladungen', T('Einladungen'), T('Einladungen Einladung einladen invitations')],
-  ['rundmail', T('Rundmail'), T('Rundmail Mail an alle Zahlungserinnerung newsletter')],
-  ['essen', T('Essen'), T('Essen Essensplan Küche Mahlzeiten Allergien meals kitchen')],
-  ['programm', T('Programm'), T('Programm Programmpunkte Turnier programme')],
-  ['schnellauswahl', T('Schnellauswahl'), T('Schnellauswahl Kneipenquiz quick')],
-  ['konten', T('Teilnehmer-Konten'), T('Konten Konto Zugang Benutzername accounts')],
-];
+/** Ausgeschaltete Module, nach denen man trotzdem sucht (Suchwörter: suchwoerter.js). */
+const OFF_HINTS = [['zahlung', T('Preise & Zahlung')], ['zimmer', T('Übernachtung & Zimmer')], ['raeume', T('Räume & Tische')], ['einladungen', T('Einladungen')], ['rundmail', T('Rundmail')], ['essen', T('Essen')], ['programm', T('Programm')], ['schnellauswahl', T('Schnellauswahl')], ['konten', T('Teilnehmer-Konten')]];
 let jumpQ = '';
 let jumpTarget = null;
 const JUMP_TASKS = {
@@ -532,18 +523,18 @@ function jumpBox(groups) {
     const task = s.id === 'anmeldungen' && !payOn() ? null : JUMP_TASKS[s.id];
     const terms = task ? [fold(task.title), fold(trn(task.title))] : [];
     return { s, task, terms, title: [fold(s.title), fold(trn(s.title))],
-      hay: fold([s.title, s.sub, gt, s.keys || '', trn(s.title), trn(s.sub), trn(gt), s.keys ? trn(s.keys) : '', ...terms].join(' ')) };
+      hay: fold([s.title, s.sub, gt, wordsFor(s.id, mods()), trn(s.title), trn(s.sub), trn(gt), ...terms].join(' ')) };
   }));
   if (all.length < JUMP_FROM) return null;
   const res = el('ul', { class: 'vw-jump-res', id: 'vw-jump-res', role: 'listbox', 'aria-label': T('Treffer') });
   const input = el('input', { type: 'search', id: 'vw-jump', placeholder: T('Springe zu …'), 'aria-label': T('Springe zu Bereich'), 'aria-controls': 'vw-jump-res', autocomplete: 'off', value: jumpQ });
-  // Reihenfolge: Titel genau getroffen, Titel beginnt damit, dann der Rest (z. B. „Küche“ vor „Essensabfragen … für die Küche“)
-  const rank = (x, q) => x.title.includes(q) ? 0 : x.title.some(t => t.startsWith(q)) ? 1 : 2;
+  // Reihenfolge: Titel genau getroffen, Titel beginnt damit, ein Wort beginnt damit, dann der Rest (z. B. „Küche“ vor „Essensabfragen … für die Küche“, „pin“ vor „shopping“)
+  const rank = (x, q) => x.title.includes(q) ? 0 : x.title.some(t => t.startsWith(q)) ? 1 : x.hay.startsWith(q) || x.hay.includes(' ' + q) ? 2 : 3;
   const hits = () => { const q = fold(jumpQ).trim(), w = q.split(/\s+/).filter(Boolean);
     return w.length ? all.filter(x => w.every(v => x.hay.includes(v))).sort((a, b) => rank(a, q) - rank(b, q)).slice(0, 8) : []; };
   // Gesucht, aber das Modul ist aus: Hinweis statt „Nichts gefunden“ (schaltet nichts ein)
   const offHits = () => { const w = fold(jumpQ).split(/\s+/).filter(Boolean);
-    return w.length ? OFF_HINTS.filter(([id, , words]) => mods()[id] === false && w.every(v => fold(words).includes(v))) : []; };
+    return w.length ? OFF_HINTS.filter(([id, title]) => mods()[id] === false && w.every(v => fold(title + ' ' + MODULE_WORDS[id]).includes(v))) : []; };
   const go = (s, task) => {
     jumpQ = '';
     jumpTarget = task;

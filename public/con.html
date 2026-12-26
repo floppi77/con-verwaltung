@@ -396,7 +396,7 @@
       .mobile-dock .btn,.mobile-dock .fab{min-height:44px}
     }
     .fab-s{display:none}
-    @media (max-width:430px){.fab-l{display:none}.fab-s{display:inline}}
+    @media (max-width:460px){.fab-l{display:none}.fab-s{display:inline}}
     /* Mitgebrachte Spiele */
     .gm-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     .gm-tools .search{flex:1 1 220px}
@@ -894,7 +894,7 @@
 
       /* Permanenter mobiler Hauptzugang; iPhone/Android Safe Area. */
       #f-mine{display:none} /* „Meine“ steht am Handy unten in der Leiste */
-      .mobile-dock{position:fixed;inset:auto 0 0;z-index:25;display:grid;grid-template-columns:60px 60px 60px 60px minmax(0,1fr);gap:8px;align-items:center;padding:9px 14px calc(9px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -8px 30px rgb(0 0 0/.08)}
+      .mobile-dock{position:fixed;inset:auto 0 0;z-index:25;display:grid;grid-template-columns:repeat(4,minmax(0,60px)) minmax(max-content,1fr);gap:8px;align-items:center;padding:9px 14px calc(9px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -8px 30px rgb(0 0 0/.08)}
       .mobile-dock .btn{min-width:0;min-height:51px;border-radius:13px;font-size:14px;white-space:nowrap;padding:0 10px}
       .mobile-dock .fab{position:static;display:inline-flex;gap:5px;padding:0 5px;width:100%;box-shadow:none;min-height:51px;font-size:15px;font-weight:750}
       .mobile-dock #mobile-mine[aria-pressed=true]{background:var(--brand);color:var(--on-brand);border-color:var(--brand)}
@@ -950,13 +950,13 @@
       .rk-more{padding-left:12px}
       .hbar{grid-template-columns:minmax(60px,36%) minmax(0,1fr) 28px}
     }
-    @media (max-width:374px){.mobile-dock{grid-template-columns:repeat(4,54px) minmax(0,1fr);gap:6px}h1{font-size:17px}.hd-quick{gap:4px}.hd-quick .nu-more{padding:0 8px}.hd-quick .nu-more.who{padding:0 3px}}
+    @media (max-width:374px){.mobile-dock{grid-template-columns:repeat(4,minmax(0,54px)) minmax(max-content,1fr);gap:6px}h1{font-size:17px}.hd-quick{gap:4px}.hd-quick .nu-more{padding:0 8px}.hd-quick .nu-more.who{padding:0 3px}}
     @media (max-width:359px){
       .wrap{padding-left:11px;padding-right:11px}
       .bar-inner{padding-left:11px;padding-right:11px}
       .day small{font-size:10px}
       .filters .chip{font-size:11.5px;padding:0 5px;letter-spacing:-.01em}.f-row{gap:4px}
-      .mobile-dock{grid-template-columns:50px 50px 50px 50px minmax(0,1fr);gap:4px;padding-left:8px;padding-right:8px}
+      .mobile-dock{grid-template-columns:repeat(4,minmax(0,50px)) minmax(max-content,1fr);gap:4px;padding-left:8px;padding-right:8px}
       .mobile-dock .btn{font-size:13px;padding:0 6px}
       .mobile-dock .dock-side{font-size:11px;padding:0 1px}
       .segbtn button{font-size:13px}

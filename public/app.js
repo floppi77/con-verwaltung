@@ -632,6 +632,7 @@ function themeCard() {
     first: el('div', { class: 'swatches' }, el('label', { class: 'swatch' }, radio('', status.auto, () => save(null)), el('span', { text: 'Automatisch – wie die aktuelle Con' }))) });
   box.append(el('h2', { style: 'margin:0;font-size:18px', text: 'Farbschema der Startseite' }),
     el('p', { class: 'help', text: 'Automatisch übernimmt die Startseite das Farbschema der laufenden oder nächsten Con. Die Farben der einzelnen Cons stellst du in deren Verwaltung unter Con › „Name & Aussehen“ ein.' }),
+    el('p', { class: 'help', text: 'Was du hier auswählst, gilt sofort für alle Besucher.' }),
     ...(demoAdmin ? [help('Probier es ruhig aus: Die Startseite ändert sich für alle Besucher der Demo. Beim nächtlichen Zurücksetzen kommen die ursprünglichen Farben wieder.')] : []),
     picker);
   return box;

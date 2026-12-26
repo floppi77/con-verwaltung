@@ -9,6 +9,7 @@
   "client/pinnwand/modul-spielpartner.js",
   "client/pinnwand/modul-statistik.js",
   "public/allergiegruppen.js",
+  "public/suchwoerter.js",
   "public/guv.js",
   "public/kennzahlen.js",
   "public/kontoauszug.js",

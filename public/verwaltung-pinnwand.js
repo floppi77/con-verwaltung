@@ -82,18 +82,18 @@ export function pinSections(k) {
         if (!confirm(e.message)) throw new Error(T('Nicht gespeichert.'));
         return api('orga/settings', { ...body, confirmPast: true }).catch(staleReload);
       });
-      board.con = r.con; this.reset(); applyLook(); k.setHeader(r.con); k.notes(r.warnings);
+      board.con = r.con; this.reset(); applyLook(); applyScheme(r.con.theme); k.setHeader(r.con); k.notes(r.warnings);
     },
-    discard() { this.reset(); applyScheme(this.draft ? this.draft.theme : null); },
+    discard() { this.reset(); },
     problems() { return conProblems(this.draft).map(p => ({ ...p, at: /^(name|logoUrl|faviconUrl)$/.test(p.key) ? 'aussehen' : /^(tablesFrom|extra)/.test(p.key) ? 'raeume' : 'con' })); },
   };
   k.addForm(conForm);
   const cd = () => conForm.draft;
   const conChanged = (re = true) => k.changed(re);
 
-  /* Farbschema: Vorschau sofort auf dieser Seite, gültig nach „Speichern“ */
+  /* Farbschema: Die Auswahl zeigt nur die kleine Pinnwand (farben.js). Diese Seite wechselt erst mit „Speichern“ – sonst sieht es aus, als gälte sie schon. */
   const themeIcon = t => '/c/' + SLUG + '/icon.svg?t=' + encodeURIComponent(t || 'gruen');
-  let themeReq = 0, schemeWait = 0;
+  let themeReq = 0;
   async function applyScheme(t) {
     t = t || 'gruen'; const st = document.getElementById('con-theme'); if (!st || st.dataset.themeKey === t) return;
     const n = ++themeReq;
@@ -163,7 +163,7 @@ export function pinSections(k) {
     const wait = need(); if (wait) return wait;
     const d = cd();
     // Farbschema
-    const box = schemePicker({ el, T, name: 'theme', value: d.theme, pick: t => { d.theme = t; conChanged(false); clearTimeout(schemeWait); schemeWait = setTimeout(() => applyScheme(cd().theme), 120); } });
+    const box = schemePicker({ el, T, name: 'theme', value: d.theme, pick: t => { d.theme = t; conChanged(false); } });
     // Bilder mit Vorschau
     const prev = (url, fallback, cls) => { const img = el('img', { class: cls, alt: '' }); img.src = /^https:\/\//i.test(url) ? url : fallback; return img; };
     const logoPrev = prev(d.logoUrl, themeIcon(d.theme), 'look-prev'), favPrev = prev(d.faviconUrl, themeIcon(d.theme), 'look-fav');
@@ -178,7 +178,7 @@ export function pinSections(k) {
         field(T('Untertitel'), k.text(() => d.subtitle, v => { d.subtitle = v; }, { multi: true, max: 200, ph: T('z. B. Vier Tage, viele Spiele.') }), null, 'optional')),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: T('Farbschema') }), box,
-        help(T('Gilt für Pinnwand, Anmeldung und Verwaltung – hell und dunkel. Ohne eigenes Logo färbt es auch das Symbol. Die Vorschau siehst du sofort hier, gültig wird es mit „Speichern“.'))),
+        help(T('Gilt für Pinnwand, Anmeldung und Verwaltung – hell und dunkel. Ohne eigenes Logo färbt es auch das Symbol. Deine Auswahl zeigt zuerst nur die kleine Pinnwand oben, für alle gilt sie erst mit „Speichern“.'))),
       el('div', { class: 'card vw-sec' },
         el('h3', { text: T('Logo und Favicon') }),
         field(T('Logo-Adresse'), url('logoUrl', logoPrev, T('Logo-Adresse'), 'https://…/logo.png'), null, T('leer = Standardlogo')),
@@ -1451,7 +1451,7 @@ export function pinSections(k) {
       { id: 'con', group: 'con', ic: '🗓️', title: T('Ort & Zeitraum'), sub: T('Ort, erster und letzter Tag, Beginn und Ende'), render: secCon },
       { id: 'aussehen', group: 'con', ic: '🎨', title: T('Name & Aussehen'), sub: T('Name, Untertitel, Farbschema, Logo, Favicon'), render: secLook },
       { id: 'essensplan', group: 'food', ic: '🍽️', title: T('Essensplan'), sub: T('Welche Mahlzeiten an welchem Tag, mit Zeiten'), render: secPlan },
-      { id: 'kueche', group: 'food', ic: '🍳', title: T('Küche'), sub: T('Wie viele essen wann mit – zum Drucken'), keys: T('Allergien Unverträglichkeiten vegetarisch vegan Küchenliste'), render: secKitchen },
+      { id: 'kueche', group: 'food', ic: '🍳', title: T('Küche'), sub: T('Wie viele essen wann mit – zum Drucken'), render: secKitchen },
       { id: 'kochen', group: 'food', ic: '🧑‍🍳', title: T('Kochen & Einkaufen'), sub: T('Selbstversorger: wer kocht, Bestellungen, Rezepte, Einkaufsliste'), render: secCooking },
       { id: 'rezepte', group: 'food', ic: '📖', title: T('Rezeptsammlung'), sub: T('Vorlagen und eigene Rezepte, Allergene, Kochanleitung'), render: LIB.section },
       { id: 'rundmail', group: 'people', ic: '📨', title: T('Rundmail'), get sub() { return k.mods().zahlung === false ? T('Mail an alle mit zugesagtem Platz, z. B. Infos kurz vor der Con') : T('Mail an alle mit zugesagtem Platz, z. B. Zahlungserinnerung'); }, render: secMailing },

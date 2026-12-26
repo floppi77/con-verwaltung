@@ -1799,10 +1799,12 @@
     ls.set(KEY_SEEN, String(top)); serverSeen = Math.max(serverSeen, top);
     call('markSeen', top, auth()).catch(() => {});
   }
+  let planSig = ''; // Programm und Essensplan beim letzten Abruf: ändern sie sich, lädt ein offener „Mein Plan“ neu
   function applyInfos(i, seen){
     if (!i || !Array.isArray(i.meldungen)) return;
     if (seen !== undefined) { serverSeen = Math.max(serverSeen, Number(seen) || 0); boardSeen = true; }
     INFOS = {meldungen: i.meldungen, essen: i.essen || {}, plan: i.plan || null, menu: i.menu || {}, cooking: i.cooking || null, programm: i.programm || []};
+    const sig = JSON.stringify([INFOS.programm, INFOS.plan, INFOS.essen]); if (planSig && sig !== planSig) planBoardChanged(); planSig = sig;
     // Gelesen-Liste auf vorhandene Mitteilungen kürzen
     const ids = INFOS.meldungen.map(m => m.id), r = readIds().filter(x => ids.includes(x)); ls.set(KEY_READ, JSON.stringify(r));
     renderNews();
@@ -2785,8 +2787,10 @@
   }
   $('f-plan').addEventListener('click', openPlan);
   /** Die Pinnwand hat sich geändert (Live-Verbindung): offenen Plan kurz danach neu laden. */
-  function planBoardChanged(){ if (!$('planmodal').open) return; clearTimeout(planReload); planReload = setTimeout(loadPlan, 1200); }
+  function planBoardChanged(){ if (!$('planmodal').open) return; clearTimeout(planReload); planReload = setTimeout(() => planLoading ? planBoardChanged() : loadPlan(), 1200); }
 
+  /** Kalendertage bis zu einem Termin (Zeitzone der Con). */
+  const daysTo = ms => Math.round((Date.parse(dateOfMs(ms)) - Date.parse(localDate())) / 864e5);
   function nextBox(items){
     // Lange Dauerspiele (über mehrere Tage) überspringen – sonst stünde tagelang dasselbe oben
     const now = Date.now(), soon = items.filter(i => i.endMs > now && !i.multiDay && i.endMs - i.startMs <= 12 * 3600e3);
@@ -2797,7 +2801,7 @@
     box.append(eln('span', 'help', T('Als Nächstes')));
     const b = eln('b'); b.append(KIND_IC[n.kind] + ' ', n.kind === 'meal' ? eln('span', null, n.title) : noTr(eln('span', null, n.title))); box.append(b);
     const line = eln('div');
-    line.append(eln('span', 'cd', m <= 0 ? tf('läuft seit {*}', fmtDur(-m)) : tf('in {*}', fmtDur(m))), ' · ', eln('span', null, DAYS[dateOfMs(n.startMs)]), ', ', eln('span', null, tf('{*} Uhr', hm(n.startMs))));
+    line.append(eln('span', 'cd', m <= 0 ? tf('läuft seit {*}', fmtDur(-m)) : m >= 48 * 60 ? tf('in {*} Tagen', daysTo(n.startMs)) : tf('in {*}', fmtDur(m))), ' · ', eln('span', null, DAYS[dateOfMs(n.startMs)]), ', ', eln('span', null, tf('{*} Uhr', hm(n.startMs))));
     if (placeOf(n)) line.append(' · ', noTr(eln('span', null, placeOf(n))));
     box.append(line);
     return box;
@@ -3354,10 +3358,11 @@
   setInterval(tick, 30000);
   let lastPoll = Date.now();
   setInterval(() => {
+    if (gateShown) return; // gesperrt: nicht weiterfragen – nach dem Einloggen und beim Zurückkehren in den Reiter wird neu geladen
     const due = backend.pollMs ? backend.pollMs() : (backend.liveOk() ? 300e3 : 60e3);
     if (!busy && document.visibilityState === 'visible' && Date.now() - lastPoll >= due - 1000) { lastPoll = Date.now(); refresh(); }
   }, 10000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy && !anyOpen()) refresh(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy && (!anyOpen() || $('planmodal').open || $('infosmodal').open)) refresh(); }); // „Mein Plan“ und „Infos“ nur zum Lesen: auch offen auffrischen
   window.CV_READY?.(); // die Seite steht (stoerung.js)
 
 })();

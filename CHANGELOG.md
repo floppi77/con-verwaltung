@@ -2,6 +2,29 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.91.1 – 26. Dezember 2026
+
+### Behoben
+
+#### Pinnwand
+
+- Mein Plan: Ändert die Orga Raum oder Zeit eines Programmpunkts oder das Essen, zeigt ein geöffneter Plan das jetzt von selbst. Bisher stand dort bis zum nächsten Öffnen der alte Stand.
+- Mein Plan: Termine, die noch weit weg sind, stehen in Tagen statt in Stunden.
+- Die Beschriftung von „Tisch eröffnen“ passt auch auf mittelgroßen Handys in den Knopf.
+- Ist die Pinnwand nur für Teilnehmende, fragt die gesperrte Seite nicht mehr jede Minute nach.
+
+#### Anmeldung
+
+- Sprache wechseln: Alle Eingaben und der aktuelle Schritt bleiben erhalten, auch Tarif und Bemerkung.
+- Unter 18: Wird der Name der eingetragenen Aufsichtsperson danach noch korrigiert, zieht das Feld mit.
+- Kosten: Haben zwei Personen denselben Vornamen, steht der Nachname dabei.
+
+#### Verwaltung
+
+- Farbschema: Beim Anklicken ändert sich nur noch die kleine Vorschau, die ganze Seite erst nach dem Speichern. Bisher sah es so aus, als wäre die Auswahl schon übernommen. Bei der Startseite steht jetzt dabei, dass die Auswahl dort sofort gilt.
+- „Springe zu …“ kennt für jeden Bereich gebräuchliche Suchwörter, auf Deutsch und Englisch. Sie werden gefunden, egal in welcher Sprache die Seite gerade steht, zum Beispiel „Farben“, „color“, „IBAN“, „refund“ oder „floor plan“.
+- Protokoll: Auf der englischen Seite findet die Suche jetzt auch die englischen Texte, bisher nur die gespeicherten deutschen. Groß geschriebene Umlaute werden ebenfalls gefunden.
+
 ## 0.91.0 – 26. Dezember 2026
 
 ### Neu

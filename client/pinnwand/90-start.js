@@ -71,8 +71,9 @@
   setInterval(tick, 30000);
   let lastPoll = Date.now();
   setInterval(() => {
+    if (gateShown) return; // gesperrt: nicht weiterfragen – nach dem Einloggen und beim Zurückkehren in den Reiter wird neu geladen
     const due = backend.pollMs ? backend.pollMs() : (backend.liveOk() ? 300e3 : 60e3);
     if (!busy && document.visibilityState === 'visible' && Date.now() - lastPoll >= due - 1000) { lastPoll = Date.now(); refresh(); }
   }, 10000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy && !anyOpen()) refresh(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy && (!anyOpen() || $('planmodal').open || $('infosmodal').open)) refresh(); }); // „Mein Plan“ und „Infos“ nur zum Lesen: auch offen auffrischen
   window.CV_READY?.(); // die Seite steht (stoerung.js)

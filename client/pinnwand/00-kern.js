@@ -1794,10 +1794,12 @@
     ls.set(KEY_SEEN, String(top)); serverSeen = Math.max(serverSeen, top);
     call('markSeen', top, auth()).catch(() => {});
   }
+  let planSig = ''; // Programm und Essensplan beim letzten Abruf: ändern sie sich, lädt ein offener „Mein Plan“ neu
   function applyInfos(i, seen){
     if (!i || !Array.isArray(i.meldungen)) return;
     if (seen !== undefined) { serverSeen = Math.max(serverSeen, Number(seen) || 0); boardSeen = true; }
     INFOS = {meldungen: i.meldungen, essen: i.essen || {}, plan: i.plan || null, menu: i.menu || {}, cooking: i.cooking || null, programm: i.programm || []};
+    const sig = JSON.stringify([INFOS.programm, INFOS.plan, INFOS.essen]); if (planSig && sig !== planSig) planBoardChanged(); planSig = sig;
     // Gelesen-Liste auf vorhandene Mitteilungen kürzen
     const ids = INFOS.meldungen.map(m => m.id), r = readIds().filter(x => ids.includes(x)); ls.set(KEY_READ, JSON.stringify(r));
     renderNews();

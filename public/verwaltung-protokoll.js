@@ -20,12 +20,13 @@ export function protokollSection(k) {
   }
   async function load(more) {
     if (loading) return;
-    loading = true; err = '';
+    loading = true; err = ''; const asked = query(0);
     try {
-      const d = await rootApi(query(more && st ? st.entries[st.entries.length - 1].id : 0));
+      const d = await rootApi(query(more && st ? st.next : 0));
       st = more && st ? { ...d, entries: [...st.entries, ...d.entries] } : d;
     } catch (e) { err = e.message; }
     loading = false; k.render();
+    if (query(0) !== asked) load(); // inzwischen weitergetippt oder anders gefiltert
   }
   const select = (label, value, options, onchange) => {
     const s = el('select', { 'aria-label': label, onchange: e => onchange(e.target.value) }, options.map(([v, t]) => el('option', { value: v, selected: v === value ? true : null, text: t })));
@@ -47,7 +48,7 @@ export function protokollSection(k) {
     if (err && !st) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('div', null, el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { err = ''; load(); } }, T('Neu laden'))));
     const set = (key, v) => { filter[key] = v; st = { ...st, entries: [] }; load(); };
     const name = x => (st.names && st.names[x]) || x;
-    const q = el('input', { type: 'search', placeholder: T('Suchen (z. B. Anmeldung, Name, Einstellung)'), value: filter.q, 'aria-label': T('Protokoll durchsuchen'),
+    const q = el('input', { type: 'search', id: 'log-q', placeholder: T('Suchen (z. B. Anmeldung, Name, Einstellung)'), value: filter.q, 'aria-label': T('Protokoll durchsuchen'),
       oninput: e => { filter.q = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(() => load(), 350); } });
     const scopes = [...(SLUG ? [['con', T('Diese Con')]] : []), ['all', T('Alles (alle Cons und Instanz)')], ['_instanz', T('Nur Instanz (Admins, Mail, Cons anlegen)')],
       ...st.cons.filter(c => c.id).map(c => [c.id, tf('Con: {*}', c.name)])];

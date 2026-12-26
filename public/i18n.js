@@ -195,6 +195,7 @@
 
   /* ---------- Umschalten (persönlich, Cookie; ohne Wahl gilt die Voreinstellung der Instanz) ---------- */
   function setLang(l) {
+    try { window.dispatchEvent(new Event('cv:sprachwechsel')); } catch (e) { /* egal */ } // die Anmeldung nimmt ihre Eingaben mit
     try { document.cookie = 'cv_lang=' + (l === 'en' ? 'en' : 'de') + '; Path=/; Max-Age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { /* egal */ }
     location.reload();
   }

@@ -137,5 +137,5 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
         cats ? el('div', { class: 'fchips', role: 'group', 'aria-label': T('Kategorie') }, used.map(c => chip(c, categories[c], live.filter(e => e.category === c).length))) : null,
         rows.length ? el('ul', { class: 'zl' }, rows.map(row)) : hint(all.length ? T('Keine passenden Ausgaben.') : T('Noch keine Ausgabe erfasst.'))));
   }
-  return {id:'ausgaben',group:'admin',ic:'💶',title:T('Ausgaben'),sub:T('Kosten, Belege, Gewinn und Verlust'),keys:T('Gewinn Verlust GuV Ergebnis Bilanz Kosten Belege Saldo'),render:view};
+  return {id:'ausgaben',group:'admin',ic:'💶',title:T('Ausgaben'),sub:T('Kosten, Belege, Gewinn und Verlust'),render:view};
 }

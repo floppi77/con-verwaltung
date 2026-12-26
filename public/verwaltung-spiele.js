@@ -94,5 +94,5 @@ export function spieleSection(k) {
   // Beim nächsten Öffnen des Bereichs frisch laden (auf der Pinnwand kann sich inzwischen etwas geändert haben)
   addEventListener('hashchange', () => { if (location.hash !== '#spiele') { games = market = null; err = ''; edit = null; } });
   return { id: 'spiele', group: 'pin', ic: '📦', get title() { return mods().spiele && mods().flohmarkt ? T('Spiele & Flohmarkt') : mods().spiele ? T('Mitgebrachte Spiele') : T('Flohmarkt'); },
-    sub: T('Mitgebrachte Spiele, Wünsche und Angebote ansehen, ändern, entfernen'), keys: T('Verkaufen Angebote Wunschspiele Mitbringen'), render };
+    sub: T('Mitgebrachte Spiele, Wünsche und Angebote ansehen, ändern, entfernen'), render };
 }

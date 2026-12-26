@@ -116,6 +116,38 @@ const draft = {
   },
 };
 
+/* ---------- Sprachwechsel mitten im Formular ----------
+ * Er lädt die Seite neu. Damit nichts verloren geht, wandern alle Eingaben dieses eine Mal mit: nur in diesem Reiter (sessionStorage),
+ * beim Laden sofort gelöscht und höchstens eine Minute gültig. Der Entwurf oben bleibt davon unberührt. */
+const CARRY = 'cv.' + SLUG + '.sprachwechsel';
+let editing = false;
+let carry = (() => { try { const c = JSON.parse(sessionStorage.getItem(CARRY) || 'null'); sessionStorage.removeItem(CARRY); return c && Date.now() - c.at < 6e4 && Array.isArray(c.form?.persons) && c.form.persons.length ? c : null; } catch { return null; } })();
+addEventListener('cv:sprachwechsel', () => {
+  if (PREVIEW || !form || !document.querySelector('form.reg-form')) return;
+  try { sessionStorage.setItem(CARRY, JSON.stringify({ at: Date.now(), edit: editing, id: editing ? mine.ref : '', step, stepMax, draftBack, form })); } catch { /* privat: dann bleibt nur der Entwurf */ }
+});
+
+/* ---------- Namen ---------- */
+const fullName = p => ((p.firstName || '') + ' ' + (p.lastName || '')).trim();
+/** Kurzname in Kosten und Hinweisen: der Vorname; kommt er mehrfach vor, mit Nachnamen (und Nickname). */
+function whoName(list, p, i) {
+  const low = s => String(s || '').trim().toLowerCase(), first = String(p.firstName || '').trim(), full = fullName(p);
+  if (!first) return i ? 'Begleitperson ' + i : 'Du';
+  if (list.filter(q => low(q.firstName) === low(first)).length < 2) return first;
+  return list.filter(q => low(fullName(q)) === low(full)).length < 2 || !p.nickname ? full : full + ' (' + p.nickname + ')';
+}
+/* Aufsichtsperson aus dieser Anmeldung: Wird ihr Name noch geändert, zieht das Feld mit. Ein anderer, selbst eingetragener Name bleibt. */
+const guardOf = new WeakMap();
+const adults = p => form.persons.filter(x => x !== p && !x.minor && fullName(x));
+function linkGuardian(p) { const g = String(p.guardian || '').trim(), x = g && adults(p).find(q => fullName(q) === g); if (x) guardOf.set(p, x); else guardOf.delete(p); }
+function nameChanged(x) {
+  form.persons.forEach((p, i) => {
+    const card = document.querySelectorAll('.person')[i]; if (!card) return;
+    if (guardOf.get(p) === x) { p.guardian = fullName(x); const g = card.querySelector('[data-k=guardian]'); if (g) g.value = p.guardian; }
+    card.querySelector('datalist')?.replaceChildren(...adults(p).map(q => el('option', { value: fullName(q) })));
+  });
+}
+
 /* ---------- Kosten (wie auf dem Server; maßgeblich ist der Server) ---------- */
 /** „−50 %“, „−5,00 € pro Nacht/Tag“, „−10,00 € einmal“ */
 /** Modul „Preise & Zahlung“ an? Aus: kostenlose Con – keine Kosten, kein Tarif, kein Zahlungstext. */
@@ -175,7 +207,7 @@ async function start() {
     try { invite = await api('einladung', undefined, null, it); inviteTok = it; } catch (e) { if (mi) toast(e.message, 6000); try { sessionStorage.removeItem(IK); } catch { /* egal */ } }
   }
   if (token()) {
-    try { mine = await api('anmeldung/meine', undefined, token()); return showMine(); }
+    try { mine = await api('anmeldung/meine', undefined, token()); return carry && carry.edit && mine.canEdit ? showForm(true) : showMine(); }
     catch (e) { if (e.status === 404) { store.set(''); toast(e.message, 6000); } else { $('main').replaceChildren(el('div', { class: 'err', text: e.message })); return; } }
   }
   showForm();
@@ -268,7 +300,7 @@ function syncSteps(f) {
   f.querySelector('.reg-back').hidden = i === 0; f.querySelector('.reg-next').hidden = i === list.length - 1; f.querySelector('.reg-go').hidden = i !== list.length - 1;
 }
 function showForm(edit) {
-  step = 1; stepMax = edit ? 4 : 1;
+  step = 1; stepMax = edit ? 4 : 1; editing = !!edit;
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true, billing: mine.billing ? { want: true, ...mine.billing } : blankBilling(),
     persons: mine.persons.map(p => ({ id: p.id, helper: !!p.helper, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, hasPassword: !!p.hasPassword, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', tariffId: p.tariffId || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
     : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, billing: blankBilling(), // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
@@ -277,6 +309,9 @@ function showForm(edit) {
   draftBack = false;
   if (PREVIEW) stepMax = 4;
   if (!edit && !invite && !PREVIEW) { const d = draft.get(); if (d) { draft.apply(d); draftBack = true; } }
+  // Gerade die Sprache gewechselt: alles wie eben, auch der Schritt
+  if (carry && !PREVIEW && carry.edit === editing && (!edit || carry.id === mine.ref)) { form = { ...form, ...carry.form }; step = carry.step; stepMax = carry.stepMax; draftBack = carry.draftBack; }
+  carry = null;
   renderForm(edit);
 }
 /** Orga/Admin auf diesem Gerät: darf auch bei ausgebuchter Con eintragen. */
@@ -373,7 +408,7 @@ function gapsOf(f, edit, consentBox, inviteEl) {
   if (!form.email) add('E-Mail-Adresse', mail); else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) add('E-Mail-Adresse (ungültig)', mail);
   f.querySelectorAll('.person').forEach((card, i) => {
     const p = form.persons[i]; if (!p) return;
-    const who = i === 0 ? '' : ' – ' + (p.firstName || 'Begleitperson ' + i);
+    const who = i === 0 ? '' : ' – ' + whoName(form.persons, p, i);
     if (!String(p.firstName || '').trim()) add('Vorname' + who, card.querySelector('[data-k=first]'));
     if (!String(p.lastName || '').trim()) add('Nachname' + who, card.querySelector('[data-k=last]'));
     if (F.nameMode === 'nick' && !String(p.nickname || '').trim()) add('Nickname' + who, card.querySelector('[data-k=nick]'));
@@ -499,8 +534,8 @@ function personEl(p, i) {
       i > 0 ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'data-step': 1, text: 'Entfernen', onclick: () => { form.persons.splice(i, 1); rerender(); } }) : null),
     el('div', { class: 'pstep', 'data-step': 1 },
     el('div', { class: 'cols' },
-      field('Vorname', inp(() => p.firstName, v => { p.firstName = v; }, { max: 40, ac: i ? 'off' : 'given-name', k: 'first' })),
-      field('Nachname', inp(() => p.lastName, v => { p.lastName = v; }, { max: 40, ac: i ? 'off' : 'family-name', k: 'last' }))),
+      field('Vorname', inp(() => p.firstName, v => { p.firstName = v; nameChanged(p); }, { max: 40, ac: i ? 'off' : 'given-name', k: 'first' })),
+      field('Nachname', inp(() => p.lastName, v => { p.lastName = v; nameChanged(p); }, { max: 40, ac: i ? 'off' : 'family-name', k: 'last' }))),
     el('div', { class: 'cols' },
       F.nameMode === 'nick' ? field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen', k: 'nick' }), 'Auf der Pinnwand dieser Con steht nur der Nickname – Vor- und Nachname sieht nur die Orga.')
         : field('Nickname', inp(() => p.nickname, v => { p.nickname = v; }, { max: 8, ph: 'höchstens 8 Zeichen' }), 'Auf der Pinnwand stehst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), der Nickname in Klammern dahinter.', 'optional'),
@@ -600,13 +635,18 @@ function roomFacts(p, i) {
 }
 /** „Unter 18“: nur mit volljähriger Aufsichtsperson vor Ort (Name; Vorschläge aus der eigenen Anmeldung). */
 function minorEl(p, i, rerender) {
-  const others = form.persons.filter((x, j) => j !== i && !x.minor && (x.firstName || x.lastName)).map(x => (x.firstName + ' ' + x.lastName).trim());
+  const others = adults(p).map(fullName); if (p.minor && !guardOf.has(p)) linkGuardian(p);
   const listId = 'guardians' + i;
-  const g = inp(() => p.guardian, v => { p.guardian = v; }, { max: 80, ph: others[0] ? 'z. B. ' + others[0] : 'Vor- und Nachname' });
+  const g = inp(() => p.guardian, v => { p.guardian = v; linkGuardian(p); }, { k: 'guardian', max: 80, ph: others[0] ? 'z. B. ' + others[0] : 'Vor- und Nachname' });
   g.setAttribute('list', listId);
   return el('div', { class: 'f' },
     el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Unter 18' }), el('small', { text: 'Minderjährige nehmen nur mit einer volljährigen Aufsichtsperson vor Ort teil.' })),
-      el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Unter 18', checked: p.minor, onchange: e => { p.minor = e.target.checked; if (p.minor && !p.guardian && others.length === 1) p.guardian = others[0]; rerender(); } })),
+      el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Unter 18', checked: p.minor, onchange: e => {
+        p.minor = e.target.checked; const now = adults(p);
+        if (p.minor && !p.guardian && now.length === 1) { p.guardian = fullName(now[0]); linkGuardian(p); }
+        if (p.minor) for (const q of form.persons) if (guardOf.get(q) === p) { q.guardian = ''; guardOf.delete(q); } // selbst unter 18: kann nicht mehr Aufsicht sein
+        rerender();
+      } })),
     p.minor ? el('div', { class: 'sub' }, field('Aufsichtsperson', g, 'Volljährig und während der Con vor Ort – gern eine Person aus dieser Anmeldung.'),
       el('datalist', { id: listId }, others.map(n => el('option', { value: n })))) : null);
 }
@@ -616,7 +656,7 @@ function costEl() {
   const noTariff = p => (F.tariffs || []).length > 0 && p.tariffId == null && !isHelper(p);
   let total = 0;
   form.persons.forEach((p, i) => {
-    rows.push(el('div', { class: 'cost-who', text: (p.firstName || (i ? 'Begleitperson ' + i : 'Du')) }));
+    rows.push(el('div', { class: 'cost-who', text: whoName(form.persons, p, i) }));
     if (isHelper(p)) rows.push(el('div', { class: 'cost-row' }, el('span', { text: 'Helfer, ohne Kosten' }), el('span', { text: euro(0) })));
     else if (!all[i].length) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: p.stay === 'night' ? 'Bitte Zimmer und Nächte wählen.' : 'Bitte Tage wählen.' }), el('span')));
     all[i].forEach(([t, c]) => { total += c; rows.push(el('div', { class: 'cost-row' }, el('span', { text: t }), el('span', { text: euro(c) }))); });
@@ -704,8 +744,8 @@ function costCard(m) {
   return m.status !== 'cancelled' && payOn() ? el('div', { class: 'card vw-sec' },
       el('h2', { class: 'section-title', text: 'Kosten' }),
       m.helper ? el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei – kostenlos, du musst nichts überweisen.' })) : el('div', { class: 'cost' },
-        m.persons.filter(p => p.helper).map(p => el('div', { class: 'cost-row' }, el('span', null, p.firstName + ': ', el('span', { text: 'Helfer, ohne Kosten' })), el('span', { text: euro(0) }))),
-        m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: p.firstName + ': ' + (l.tariff ? l.label : l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty) }), el('span', { text: euro(l.sum) })))) : m.agreed ? el('p', { class: 'help', text: 'Diesen Betrag hat die Orga für dich festgelegt.' }) : null,
+        m.persons.filter(p => p.helper).map(p => el('div', { class: 'cost-row' }, el('span', null, whoName(m.persons, p, 0) + ': ', el('span', { text: 'Helfer, ohne Kosten' })), el('span', { text: euro(0) }))),
+        m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', { text: whoName(m.persons, p, 0) + ': ' + (l.tariff ? l.label : l.label.replace(' pro Nacht', '').replace(' pro Tag', '') + ' × ' + l.qty) }), el('span', { text: euro(l.sum) })))) : m.agreed ? el('p', { class: 'help', text: 'Diesen Betrag hat die Orga für dich festgelegt.' }) : null,
         el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: m.amountText }))),
       m.paid && m.openAmount > 0 ? [el('div', { class: 'banner' }, el('b', { text: 'Gezahlt: ' + euro(m.paidAmount) + ' – noch offen: ' + euro(m.openAmount) })),
           payText(m)]

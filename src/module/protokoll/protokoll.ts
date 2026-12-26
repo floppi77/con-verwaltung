@@ -287,7 +287,9 @@ const keepDays = async (env: Env) => {
   const n = Number(r ? JSON.parse(r.value) : DEFAULT_DAYS);
   return (KEEP_DAYS as readonly number[]).includes(n) ? n : DEFAULT_DAYS;
 };
-const PAGE = 100;
+const PAGE = 100, CHUNK = 1000, SCAN = 5000;
+/** Für die Suche: Groß/klein, Umlaute und ß gleich behandeln (wie fold() in der Verwaltung). */
+const foldText = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/([aou])e/g, '$1');
 async function list(req: Request, env: Env, url: URL) {
   await requireAdmin(req, env);
   const lang = await langOf(req, env);
@@ -301,14 +303,24 @@ async function list(req: Request, env: Env, url: URL) {
   if (con === '_instanz') where.push('con_id IS NULL'); else if (con) { where.push('con_id = ?'); vals.push(con); }
   if (p.get('area')) { where.push('area = ?'); vals.push(p.get('area')); }
   if (p.get('actor')) { where.push('actor = ?'); vals.push(p.get('actor')); }
-  const q = (p.get('q') || '').trim().slice(0, 80);
-  // instr statt LIKE: D1 lehnt LIKE-Muster über 50 Byte ab
-  if (q) { where.push('(' + ['action', 'detail', 'actor', 'con_name'].map(c => 'instr(lower(' + c + '), lower(?)) > 0').join(' OR ') + ')'); vals.push(...Array(4).fill(q)); }
+  const q = foldText((p.get('q') || '').trim().slice(0, 80));
   const before = Number(p.get('before') || 0);
   if (before > 0) { where.push('id < ?'); vals.push(before); }
-  const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
-  const rows = (await env.DB.prepare(`SELECT id, ms, actor_kind, actor, con_id, con_name, area, action, detail FROM audit_log ${w} ORDER BY id DESC LIMIT ${PAGE + 1}`).bind(...vals)
-    .all<{ id: number; ms: number; actor_kind: string; actor: string; con_id: string | null; con_name: string; area: string; action: string; detail: string }>()).results;
+  type Row = { id: number; ms: number; actor_kind: string; actor: string; con_id: string | null; con_name: string; area: string; action: string; detail: string };
+  const read = async (limit: number, below = 0) => { const c = below ? [...where, 'id < ?'] : where;
+    return (await env.DB.prepare(`SELECT id, ms, actor_kind, actor, con_id, con_name, area, action, detail FROM audit_log ${c.length ? 'WHERE ' + c.join(' AND ') : ''} ORDER BY id DESC LIMIT ${limit}`)
+      .bind(...vals, ...(below ? [below] : [])).all<Row>()).results; };
+  // Gesucht wird hier statt in der Datenbank: Gespeichert ist Deutsch, auf Englisch sieht man die Übersetzung – gefunden wird beides, auch ohne Umlaute.
+  // Höchstens SCAN Einträge je Abruf; bleibt etwas übrig, geht es mit „Ältere laden“ (next) dort weiter.
+  let rows: Row[] = [], next = 0;
+  if (!q) { rows = await read(PAGE + 1); if (rows.length > PAGE) next = rows[PAGE - 1].id; }
+  else for (let seen = 0, below = 0; ;) {
+    const part = await read(CHUNK, below); seen += part.length;
+    for (const r of part) if (rows.length <= PAGE && foldText([r.action, r.detail, r.actor, r.con_name, r.area, ...(lang === 'en' ? [auditText(r.action, lang), auditLines(r.detail || '', lang), auditText(r.area, lang), r.actor_kind === 'admin' ? '' : auditText(r.actor, lang)] : [])].join('\n')).includes(q)) rows.push(r);
+    if (rows.length > PAGE) { next = rows[PAGE - 1].id; break; }
+    if (part.length < CHUNK) break;
+    below = part[part.length - 1].id; if (seen >= SCAN) { next = below; break; }
+  }
   const [areas, actors, cons] = await Promise.all([
     env.DB.prepare('SELECT DISTINCT area FROM audit_log ORDER BY area').all<{ area: string }>(),
     env.DB.prepare('SELECT DISTINCT actor FROM audit_log' + (visitor ? " WHERE actor_kind != 'admin' OR actor = '" + DEMO_USER + "'" : '') + ' ORDER BY actor').all<{ actor: string }>(),
@@ -318,7 +330,7 @@ async function list(req: Request, env: Env, url: URL) {
     entries: rows.slice(0, PAGE).map(r => ({ id: r.id, ms: r.ms, actorKind: r.actor_kind, actor: r.actor_kind === 'admin' ? r.actor : auditText(r.actor, lang), conId: r.con_id, conName: r.con_name,
       area: auditText(r.area, lang), action: auditText(r.action, lang), detail: auditLines(r.detail || '', lang) })),
     // Filter: gesucht wird nach dem gespeicherten (deutschen) Wert, angezeigt die Übersetzung
-    more: rows.length > PAGE, areas: areas.results.map(x => x.area), actors: actors.results.map(x => x.actor),
+    more: next > 0, next, areas: areas.results.map(x => x.area), actors: actors.results.map(x => x.actor),
     names: Object.fromEntries([...areas.results.map(x => x.area), ...actors.results.map(x => x.actor).filter(a => /^(Orga-Link|System)/.test(a))].map(x => [x, auditText(x, lang)])),
     cons: cons.results.map(x => ({ id: x.con_id, name: x.name })), keepDays: await keepDays(env), keepOptions: KEEP_DAYS,
   });
