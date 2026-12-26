@@ -105,7 +105,7 @@ export function rechnungSection(k) {
       field(T('Text vor den Positionen'), input(c.intro, v => { c.intro = v; }, { multi: true, rows: 2, max: 600, ph: st.defaults.intro[c.variant] }), null, T('leer = Standardtext')),
       field(T('Text am Ende'), input(c.outro, v => { c.outro = v; }, { multi: true, rows: 2, max: 600 }), null, T('freiwillig')),
       el('div', { class: 'actions' }, save),
-      help(T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung. Rechnungen zwischen Unternehmen im Inland müssen in Deutschland je nach Umsatz ab 2027 bzw. 2028 als E-Rechnung (strukturierte Daten, nicht nur PDF) gestellt werden; Rechnungen an Privatpersonen, Kleinbeträge bis 250 € und Kleinunternehmer sind nach unserem Stand ausgenommen. Dieses Modul erzeugt PDF-Rechnungen, keine E-Rechnungen.')));
+      el('div', { class: 'note', id: 'inv-note' }, T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung. Rechnungen zwischen Unternehmen im Inland müssen in Deutschland je nach Umsatz ab 2027 bzw. 2028 als E-Rechnung (strukturierte Daten, nicht nur PDF) gestellt werden; Rechnungen an Privatpersonen, Kleinbeträge bis 250 € und Kleinunternehmer sind nach unserem Stand ausgenommen. Dieses Modul erzeugt PDF-Rechnungen, keine E-Rechnungen.')));
   }
 
   /* ----- Neue Rechnung ----- */

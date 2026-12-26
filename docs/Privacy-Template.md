@@ -2,7 +2,7 @@
 
 > This is an English translation of the German template [Datenschutz-Vorlage.md](Datenschutz-Vorlage.md). It is kept in step with it. **If the two differ, the German version applies.**
 
-> ⚠️ **Only a suggestion, not legal advice.** The template describes what Con-Verwaltung technically stores and passes on – whether it is legally complete and correct for your event is for you to check (if in doubt with expert help, e.g. your umbrella organisation or a lawyer). As the controller, you are responsible for the content of your privacy notice.
+> ⚠️ **Only a suggestion, not legal advice.** The template describes what Con-Verwaltung technically stores and passes on – whether it is legally complete and correct for your event is for you to check (if in doubt with expert help, e.g. your umbrella organisation or a lawyer). As the controller, you are responsible for the content of your privacy notice. The template follows German law. Other countries have other rules.
 
 **How to use this template**
 

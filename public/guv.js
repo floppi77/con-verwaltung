@@ -42,7 +42,7 @@ export function guvView(el, g, moneyRaw, o = {}) {
 }
 
 /* ---------- Einnahmenüberschussrechnung (Zahlen: src/euer.ts) ---------- */
-const euerNote = () => T('Es zählt der Tag, an dem Geld geflossen ist. Enthalten sind nur Teilnahmebeiträge und die hier erfassten Ausgaben – andere Einnahmen (z. B. Getränkekasse, Zuschüsse) und Erstattungen vom Finanzamt fehlen. Regelmäßige Zahlungen rund um den Jahreswechsel (10-Tage-Regel) ordnet die App nicht um. Eine Vorlage für ELSTER oder die Steuerberatung, kein amtlicher Vordruck.');
+const euerNote = () => T('Es zählt der Tag, an dem Geld geflossen ist. Enthalten sind nur Teilnahmebeiträge und die hier erfassten Ausgaben – andere Einnahmen (z. B. Getränkekasse, Zuschüsse) und Erstattungen vom Finanzamt fehlen. Regelmäßige Zahlungen rund um den Jahreswechsel (10-Tage-Regel) ordnet die App nicht um. Eine Vorlage für ELSTER oder die Steuerberatung, kein amtlicher Vordruck und keine Steuerberatung.');
 const percent = r => String(r).replace('.', window.CV?.lang === 'en' ? '.' : ',');
 export function euerView(x) {
   const names = categories(), taxed = x.vatIn || x.vatPaid, inc = x.income.map(i => [i.rate === null ? T('Teilnahmebeiträge ohne Umsatzsteuer') : i.rate === 'offen' /* i18n-ok: Wert */ ? T('Teilnahmebeiträge, Steuersatz ungeklärt') : tf('Teilnahmebeiträge mit {*} % (netto)', percent(i.rate)), i.net]);

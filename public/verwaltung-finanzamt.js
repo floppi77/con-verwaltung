@@ -90,7 +90,7 @@ export function finanzamtSection(k) {
   function render() {
     if (groups === null) { load(); return el('div', { class: 'card' }, el('p', { class: 'help', text: T('Lädt …') })); }
     return el('div', { class: 'card', style: 'display:grid;gap:12px' },
-      el('p', { class: 'help', text: T('Finanzübersicht als PDF, Tabellen als CSV und vorhandene Belege als ZIP. Auch für private Cons und aufbewahrte Unterlagen gelöschter Cons. Keine Buchführung oder Steuererklärung. ZIP vertraulich behandeln.') }),
+      el('p', { class: 'help', text: T('Finanzübersicht als PDF, Tabellen als CSV und vorhandene Belege als ZIP. Auch für private Cons und aufbewahrte Unterlagen gelöschter Cons. Keine Buchführung, Steuererklärung oder Steuerberatung. ZIP vertraulich behandeln.') }),
       err ? el('div', { class: 'err', role: 'alert', text: err }) : null,
       groups.length ? groups.map(g => el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);padding-top:10px' },
         el('div', { style: 'flex:1 1 240px' }, el('b', { translate: 'no', text: g.conName }),

@@ -2,6 +2,8 @@
 
 > This is an English translation of the German template [Impressum-Vorlage.md](Impressum-Vorlage.md). It is kept in step with it. **If the two differ, the German version applies.**
 
+> ⚠️ **Only a suggestion, not legal advice.** As the organiser, you must check before using it, or have a professional check, whether the legal notice is complete and correct for you. You are responsible for the text you publish. The template follows German law. Other countries have other rules.
+
 **Why?** In Germany, anyone offering a website “on a business-like basis, usually for remuneration” needs a legal notice (Impressum, § 5 Digital Services Act “Digitale-Dienste-Gesetz”, DDG – formerly § 5 TMG). A con with a public registration page and a participation fee is usually counted as such, even without profit and even as a club. Purely private offers are exempt, for example a non-public gaming round among friends without a fee. Outside Germany, check your own country's rules.
 
 **Who is meant?** The operator of this instance – whoever runs Con-Verwaltung for their cons. The legal notice applies to all cons of the instance.
@@ -14,7 +16,7 @@
 
 **What must be in it:** name and an address where legal documents can be served (no P.O. box), an email address and a second quick way of contact (phone or contact form). The app comes with its own **contact form** (from version 0.66.0): enter a receiving address under **⚙️ Settings › Legal notice** – messages are then sent there via the email sending you have set up. Without email sending there is no form; then put e.g. a phone number into the legal notice. For a registered association also the authorised board members and the register court and number; if you have a VAT ID, that too.
 
-This template is **not legal advice**. If in doubt, ask your umbrella organisation or an expert.
+If in doubt, ask your umbrella organisation or an expert.
 
 ---
 

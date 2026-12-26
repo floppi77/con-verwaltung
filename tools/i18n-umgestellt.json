@@ -36,5 +36,6 @@
   "public/verwaltung-tabelle.js",
   "public/verwaltung.js",
   "public/zeitzone.js",
-  "public/zwei-faktor.js"
+  "public/zwei-faktor.js",
+  "public/vorlagen-hinweis.js"
 ]

@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.91.2 – 26. Dezember 2026
+
+### Sonstiges
+
+- Vorlagen für Datenschutz und Impressum: Jetzt steht deutlich dabei, dass sie keine Rechtsberatung sind und der Veranstalter den Text vor der Nutzung prüfen oder prüfen lassen muss. Vor dem Einfügen bestätigt man das. Der eingefügte Text beginnt mit einer Zeile in [eckigen Klammern], die als offene Stelle zählt, bis sie gelöscht wird. Bereits gespeicherte Texte bleiben unverändert.
+- Der Hinweis „keine Steuerberatung“ ist bei den Rechnungen deutlicher zu sehen und steht jetzt auch bei der Einnahmenüberschussrechnung und bei „Daten fürs Finanzamt“.
+- Lange Kurzmeldungen am unteren Rand nutzen am Handy jetzt die ganze Breite.
+
 ## 0.91.1 – 26. Dezember 2026
 
 ### Behoben

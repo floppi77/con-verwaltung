@@ -126,7 +126,7 @@ dialog .card{box-shadow:none;border:0}
 }
 .toasts{position:fixed;z-index:60;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;gap:8px;justify-items:center;width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
 .toasts .toast{position:static;transform:none;pointer-events:auto}
-.toast{position:fixed;z-index:60;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:var(--shadow-lg);max-width:calc(100vw - 32px)}
+.toast{position:fixed;z-index:60;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:var(--shadow-lg);width:max-content;max-width:calc(100vw - 32px)}
 
 @media (max-width:520px){.grid2{grid-template-columns:1fr}.top{padding-top:14px}.btn{padding:0 14px}}
 
@@ -197,6 +197,8 @@ dialog .card{box-shadow:none;border:0}
 .pf-link{white-space:nowrap}
 .pf-confirm{display:flex;gap:10px;align-items:flex-start;font-size:14px}
 .pf-confirm input{margin-top:3px}
+.tpl-note{background:var(--warn-soft);border-left:4px solid var(--warn);margin:0 0 10px;padding:10px 14px}
+.tpl-note b{color:var(--warn)}
 .pf-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 /* Neue Con aus Vorlage: Vorschau der verschobenen Termine */
 .tpl-list{margin:6px 0;padding-left:20px;display:grid;gap:4px;font-size:14.5px}

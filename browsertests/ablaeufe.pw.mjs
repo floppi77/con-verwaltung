@@ -87,7 +87,8 @@ test('„Update verfügbar“ sehen weder Gäste noch andere Admins', async ({ o
   const other = (await api('demo/login', {})).token; expect(other).toBeTruthy();
   for (const [role, o] of [['gast', {}], ['person', {}], ['admin', { storage: { 'cv.adminToken': other } }]]) {
     const p = await open(role, '/c/demo', { ...o, newest: '98.0.0' }); let asked = 0; p.on('request', r => { if (/raw\.githubusercontent/.test(r.url())) asked++; });
-    await p.reload(); await p.waitForTimeout(1500); await expect(p.locator('#leiste')).toHaveCount(role === 'admin' ? 1 : 0); await expect(p.locator('#ls-up')).toHaveCount(0); expect(asked).toBe(0);
+    // Die Demo verbindet einen neuen Demo-Admin beim ersten Besuch mit seiner Person und lädt dafür selbst neu – trifft das unser Neuladen, gilt ihres
+    await p.reload().catch(e => { if (role !== 'admin' || !/ERR_ABORTED/.test(e.message)) throw e; return p.waitForLoadState(); }); await p.waitForTimeout(1500); await expect(p.locator('#leiste')).toHaveCount(role === 'admin' ? 1 : 0); await expect(p.locator('#ls-up')).toHaveCount(0); expect(asked).toBe(0);
   }
 });
 
@@ -363,7 +364,7 @@ test('Laufende Partie: eine schmale Zeile mit Zeit, Ort und Spielerzahl; Antippe
 test('Farbschema: Vorschau in Hell und Dunkel, drei eigene Farben, Hinweis bei Nähe zu einer Signalfarbe', async ({ open }) => {
   const { slug, K } = await laufend([]), p = await open('admin', '/c/' + slug + '/verwaltung#aussehen'), panels = p.locator('.tp-p'), own = p.locator('.own-row input[type=text]');
   await expect(panels).toHaveCount(2); const v = (i, k) => panels.nth(i).evaluate((e, k) => getComputedStyle(e).getPropertyValue(k).trim(), k);
-  await expect.poll(() => v(0, '--bg')).not.toBe(''); expect(await v(0, '--bg')).not.toBe(await v(1, '--bg')); for (const i of [0, 1]) for (const t of ['Läuft', 'Warnung', 'Fehler', 'Regelerklärer benötigt']) await expect(panels.nth(i).locator('.tp-sig')).toContainText(t);
+  await expect.poll(async () => await v(0, '--bg') !== await v(1, '--bg')).toBe(true); /* Farben kommen vom Server, bis dahin erben beide die Seite */ for (const i of [0, 1]) for (const t of ['Läuft', 'Warnung', 'Fehler', 'Regelerklärer benötigt']) await expect(panels.nth(i).locator('.tp-sig')).toContainText(t);
   // Hell und Dunkel nebeneinander, auch am Handy nichts abgeschnitten
   const [a, b] = [await panels.nth(0).boundingBox(), await panels.nth(1).boundingBox()]; expect(Math.abs(a.y - b.y)).toBeLessThan(2); expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
   expect(await p.evaluate(() => [...document.querySelectorAll('.schemes *')].filter(e => e.clientWidth && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).length)).toBe(0);
@@ -441,4 +442,14 @@ test('Anmeldung: Sprachwechsel im Abschluss behält Schritt, Tarif und Bemerkung
   expect(await p.evaluate(() => Object.keys(sessionStorage).filter(k => /sprachwechsel/.test(k)))).toEqual([]); expect(await p.evaluate(() => JSON.stringify(localStorage))).not.toContain('Komme später');
   // Normales Neuladen: wie bisher nur der Entwurf ohne Tarif und Bemerkung
   await p.reload(); await expect(p.locator('[data-k=email]')).toBeVisible(); await expect(p.locator('[data-k=email]')).toHaveValue(name.toLowerCase() + '@example.org'); expect(await tariff()).toBeUndefined(); await expect(note).toHaveValue('');
+});
+
+test('Vorlagen: Hinweis „keine Rechtsberatung“ sichtbar, vor dem Einfügen zu bestätigen, Zeile bleibt als offene Stelle', async ({ open }) => {
+  const W = { de: ['Impressum-Vorlage einfügen', 'Datenschutz-Vorlage einfügen', 'Vorlage, keine Rechtsberatung', 'Angaben gemäß'], en: ['Insert legal notice template', 'Insert privacy template', 'Template, not legal advice', 'Information according'] };
+  for (const lang of ['de', 'en']) for (const [k, path, sel, first] of [[0, '/#/einstellungen/impressum', '#imp-text', W[lang][3]], [1, V + '#texte', '.rich-ed textarea', lang === 'en' ? 'Privacy notice' : 'Datenschutzhinweise']]) {
+    const p = await open('admin', path, { lang }), btn = p.locator('button', { hasText: W[lang][k] }).first(), d = p.locator('#tpl-dlg'); await expect(btn).toBeVisible(); await expect(p.locator('.tpl-note').first()).toContainText(W[lang][2]);
+    const ta = k ? p.locator('.card', { has: btn }).locator('textarea') : p.locator(sel), before = await ta.inputValue(), ok = d.locator('.btn-primary');
+    await btn.click(); await expect(d).toContainText(W[lang][2]); await expect(ok).toBeDisabled(); await clean(p); await d.locator('.btn-ghost').click(); await expect(d).toHaveCount(0); expect(await ta.inputValue()).toBe(before);
+    await btn.click(); await d.locator('input').check(); await ok.click(); await expect(d).toHaveCount(0); await expect.poll(() => ta.inputValue()).toMatch(new RegExp('^\\[' + W[lang][2] + '[^\\]\\n]+\\]\\n\\n' + first)); await clean(p);
+  }
 });

@@ -2,7 +2,7 @@
 
 > 🇬🇧 English version: [Privacy-Template.md](Privacy-Template.md) (Übersetzung; bei Abweichungen gilt diese deutsche Fassung).
 
-> ⚠️ **Nur ein Vorschlag, keine Rechtsberatung.** Die Vorlage beschreibt, was die Con-Verwaltung technisch speichert und weitergibt – ob sie für eure Veranstaltung rechtlich vollständig und richtig ist, prüft ihr selbst (im Zweifel mit fachkundiger Hilfe, z. B. eurem Verband oder einer Anwältin/einem Anwalt). Für den Inhalt eurer Datenschutzhinweise seid ihr als Verantwortliche zuständig.
+> ⚠️ **Nur ein Vorschlag, keine Rechtsberatung.** Die Vorlage beschreibt, was die Con-Verwaltung technisch speichert und weitergibt – ob sie für eure Veranstaltung rechtlich vollständig und richtig ist, prüft ihr selbst (im Zweifel mit fachkundiger Hilfe, z. B. eurem Verband oder einer Anwältin/einem Anwalt). Für den Inhalt eurer Datenschutzhinweise seid ihr als Verantwortliche zuständig. Die Vorlage folgt deutschem Recht. In anderen Ländern gelten andere Regeln.
 
 **So benutzt ihr diese Vorlage**
 

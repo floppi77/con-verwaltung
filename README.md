@@ -34,7 +34,7 @@ Du brauchst ein [GitHub-Konto](https://github.com/signup) und ein [Cloudflare-Ko
 
 1. Klicke auf **Deploy to Cloudflare** und wähle einen Einrichtungscode (`SETUP_CODE`, mindestens 12 Zeichen). Bewahre ihn sicher auf: Er ermöglicht auch später den Notfallzugang.
 2. Öffne die angezeigte Adresse, lege dein Admin-Konto an und folge dem Einrichtungsassistenten.
-3. Prüfe vor dem Anmeldestart [E-Mail-Versand](docs/E-Mail-Versand.md), [Datenschutz](docs/Datenschutz-Vorlage.md) und [Impressum](docs/Impressum-Vorlage.md). Die Vorlagen ersetzen keine Rechtsberatung.
+3. Prüfe vor dem Anmeldestart [E-Mail-Versand](docs/E-Mail-Versand.md), [Datenschutz](docs/Datenschutz-Vorlage.md) und [Impressum](docs/Impressum-Vorlage.md). Die Vorlagen sind keine Rechtsberatung: Als Veranstalter prüfst du die Texte vor der Nutzung selbst oder lässt sie fachlich prüfen.
 
 [Updates installieren](docs/Update.md) · [Änderungen](CHANGELOG.md) · [Demo-Modus](docs/Demo.md) · [Entwicklung](docs/Entwicklung.md) · [Mitmachen und Fehler melden](CONTRIBUTING.md)
 
@@ -84,7 +84,7 @@ You need a [GitHub account](https://github.com/signup) and a [Cloudflare account
 
 1. Click **Deploy to Cloudflare** and choose a setup code (`SETUP_CODE`, at least 12 characters). Keep it secure: it also grants emergency access.
 2. Open the URL Cloudflare gives you, create your admin account and follow the setup wizard.
-3. Before opening registration, check [email delivery](docs/E-Mail-Versand.md) (German), your [privacy notice](docs/Privacy-Template.md) and your [legal notice](docs/Legal-Notice-Template.md). The templates are not legal advice.
+3. Before opening registration, check [email delivery](docs/E-Mail-Versand.md) (German), your [privacy notice](docs/Privacy-Template.md) and your [legal notice](docs/Legal-Notice-Template.md). The templates are not legal advice: as the organiser, check the texts yourself before using them or have them checked by a professional.
 
 [Contributing and reporting issues](CONTRIBUTING.md#english) · [Reporting a vulnerability privately](SECURITY.md#english)
 

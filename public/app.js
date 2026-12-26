@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 import { backupBeforeUpdate, backupSection, incidentSection, reportSection } from './system.js';
 import { tfaSetup } from './zwei-faktor.js';
 import { loadChecks, showChecks } from './pruefung.js';
+import { askTemplate, templateMark, templateNote } from './vorlagen-hinweis.js';
 import { instanceSections } from './verwaltung-instanz.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { statsSection } from './kennzahlen.js';
@@ -728,8 +729,8 @@ function impressumCard() {
   const insert = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
     try {
       const { IMPRESSUM_VORLAGE, IMPRESSUM_VORLAGE_EN } = await import('./impressum-vorlage.js');
-      if (ta.value.trim() && !confirm('Den bisherigen Text durch die Vorlage ersetzen?\n\nDer alte Text geht verloren, sobald du speicherst.')) return;
-      ta.value = window.CV?.lang === 'en' ? IMPRESSUM_VORLAGE_EN : IMPRESSUM_VORLAGE; upd(); ta.focus(); ta.selectionStart = ta.selectionEnd = 0; ta.scrollTop = 0;
+      if (!await askTemplate('Impressum-Vorlage einfügen', ta.value.trim() ? 'Dein bisheriger Text wird durch die Vorlage ersetzt. Er geht verloren, sobald du speicherst.' : '')) return;
+      ta.value = templateMark() + (window.CV?.lang === 'en' ? IMPRESSUM_VORLAGE_EN : IMPRESSUM_VORLAGE); upd(); ta.focus(); ta.selectionStart = ta.selectionEnd = 0; ta.scrollTop = 0;
       toast('Vorlage eingefügt. Bitte alles in [eckigen Klammern] ausfüllen oder die Zeile streichen, dann speichern.', 9000);
     } catch (e) { toast('Vorlage konnte nicht geladen werden: ' + e.message, 6000); }
   } }, 'Impressum-Vorlage einfügen');
@@ -744,7 +745,8 @@ function impressumCard() {
   return el('div', { class: 'card', style: 'display:grid;gap:12px' },
     el('h2', { style: 'margin:0;font-size:18px', text: 'Impressum' }), offBox,
     el('p', { class: 'help', text: 'Wer eine Con mit öffentlicher Anmeldung und Teilnahmebeitrag anbietet, braucht in Deutschland meist ein Impressum (§ 5 Digitale-Dienste-Gesetz). Es gilt für alle Cons dieser Instanz und steht unter /impressum; unten auf Startseite, Pinnwand und Anmeldeseite erscheint dann der Link „Impressum“.' }),
-    el('p', { class: 'help', text: 'Hinein gehören Name und Anschrift (kein Postfach), E-Mail und ein zweiter schneller Kontaktweg; bei einem eingetragenen Verein auch Vorstand, Registergericht und Registernummer. Die Vorlage ist keine Rechtsberatung.' }),
+    el('p', { class: 'help', text: 'Hinein gehören Name und Anschrift (kein Postfach), E-Mail und ein zweiter schneller Kontaktweg; bei einem eingetragenen Verein auch Vorstand, Registergericht und Registernummer.' }),
+    templateNote(),
     impErr ? el('div', { class: 'err', text: impErr }) : null,
     el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, insert, el('a', { class: 'btn btn-ghost btn-sm', href: '/impressum', target: '_blank', rel: 'noopener', text: 'Seite ansehen' })),
     ta, state,
