@@ -514,6 +514,13 @@ function formEl(edit) {
   go.classList.add('reg-go');
   return f;
 }
+/** Schwere Allergien: gehören ins Gespräch mit der Orga, egal ob jemand das freiwillige Feld ausfüllt. */
+const allergyTalk = short => el('div', { class: 'warn reg-al', role: 'note' }, el('b', { text: 'Schwere Allergie?' }), ' ',
+  el('span', { text: short ? 'Bitte unbedingt direkt mit der Orga absprechen. Die Angabe in der Anmeldung ersetzt das Gespräch nicht.'
+    : 'Bitte unbedingt direkt mit der Orga absprechen, bevor die Con beginnt. Das gilt auch, wenn du hier nichts einträgst: Die Angabe ist freiwillig und ersetzt das Gespräch nicht.' }),
+  document.querySelector('a.impressum-link')?.hidden === false ? [' ', el('a', { href: '/impressum', target: '_blank', rel: 'noopener', text: 'Kontakt im Impressum' })] : null);
+/** Wird für diese Person gekocht (Verpflegung oder Selbstversorger-Con)? */
+const eatsHere = p => rule(p.stay) !== 'none' || !!F.cooking;
 const step1 = n => { n.dataset.step = 1; return n; }, step4 = n => { n.dataset.step = 4; return n; };
 function personEl(p, i) {
   const both = F.dayGuests && F.overnight, list = daysFor(p.stay);
@@ -570,6 +577,7 @@ function personEl(p, i) {
         el('label', null, el('input', { type: 'radio', name: 'diet' + i, value: v, checked: p.diet === v, onchange: () => { p.diet = v; } }), t)))) : null,
     r !== 'none' ? field('Allergien, Unverträglichkeiten', inp(() => p.allergies, v => { p.allergies = v; }, { multi: true, max: 300 }),
       'Mit dieser Angabe willigst du ein, dass Orga und Küche sie nur für dein Essen nutzen. Du kannst sie jederzeit hier löschen.', 'freiwillig') : null,
+    form.persons.findIndex(eatsHere) === i ? allergyTalk() : null,
     mealQuestionsEl(p, i, rerender)));
 }
 /** Selbstversorger: Art der Mahlzeit (kochen/bestellen/selbst) und Hinweis laut Essensplan. */
@@ -813,6 +821,7 @@ function showMine(o = {}) {
         p.minor ? [el('dt', { text: 'Unter 18' }), el('dd', { text: 'Aufsicht: ' + p.guardian })] : null,
         p.tariffId ? [el('dt', { text: 'Tarif' }), el('dd', { text: ((F.tariffs || []).find(t => t.id === p.tariffId) || { label: 'gelöscht' }).label })] : null,
         p.allergies ? [el('dt', { text: 'Allergien' }), el('dd', { text: p.allergies })] : null))),
+    m.status !== 'cancelled' && m.persons.some(eatsHere) ? allergyTalk(true) : null,
     m.boardOk && (F.boardOpen !== false || m.paid || m.amount === 0 || !payOn()) ? boardCard(m) : null,
     costCard(m),
     m.status === 'cancelled' && m.refund ? el('div', { class: 'card vw-sec' }, el('h2', { class: 'section-title', text: 'Rückzahlung' }), el('p', { text: m.refund.text })) : null,

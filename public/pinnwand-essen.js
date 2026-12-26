@@ -71,7 +71,7 @@ PinnwandModul.registrieren('essen', ctx => {
       f.append(el('span', 'lbl', T('Ernährung')), g);
     }
     const note = el('input'); note.type = 'text'; note.maxLength = 120; note.placeholder = T('Hinweis (optional), z. B. Nussallergie'); note.setAttribute('aria-label', T('Hinweis'));
-    f.append(note, err);
+    f.append(note, el('small', 'help', T('Schwere Allergie? Bitte unbedingt zusätzlich direkt mit der Orga absprechen.')), err);
     // Vorbei ist vorbei: abgelaufene Mahlzeiten stehen nur noch da, wenn man dort eingetragen ist
     const hidePast = () => boxes.forEach((b, i) => { if (!single && b.disabled) { b.closest('label').hidden = !b.checked; const x = extras.find(e => e.s === p.slots[i]); if (x) x.wrap.hidden = !b.checked; } });
     async function fill(){

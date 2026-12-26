@@ -261,7 +261,7 @@ def build_public(logo, con, url, slug, kontakt):
                        'Über die <b>Sprechblase</b> schreibst du dem Ersteller.'),
         ('Spiele &amp; Flohmarkt', 'Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> '
                                    'tippen. Spiele <b>verkaufen</b> oder kaufen.'),
-        ('Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> einmal beantworten (auch mit „Nein, danke“), ändern unter <b>„Mein Essen“</b>.'),
+        ('Infos &amp; Essen', '<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> beantworten, ändern unter <b>„Mein Essen“</b>. <b>Schwere Allergie?</b> Direkt mit der Orga absprechen.'),
     ]
     gap = 5 * mm; cw = (W - 2 * M - gap) / 2; rg = 2.2 * mm
     bst, bw = style(9, 'Sans', TEXT, 11.5), cw - 12 * mm
@@ -462,7 +462,7 @@ def build_orga(logo, con, url, slug, orga_url):
                                       'Die Orga kann immer eintragen.'),
         ('Ankunft', 'Teilnehmende › <b>Ankunft</b>: Namen antippen = angekommen, daneben das Zimmer. Auf Papier: Export &amp; Druck › Teilnehmerliste.'),
         ('Helfer (kostenlos)', 'Das stellt ein Admin ein: Anmeldungen › <b>„Helfer, ohne Kosten“</b> je Person, oder gleich so einladen.'),
-        ('Essen und Allergien', 'Essen › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber die <b>Allergien</b> nach Gruppen (wer und wann: „Mehr“). Drucken geht mit Namen oder ohne, dann nur mit Anzahl. '
+        ('Essen und Allergien', 'Essen › <b>Küche</b>: Zahlen je Tag und Mahlzeit, darüber die <b>Allergien</b> nach Gruppen (wer und wann: „Mehr“). Drucken geht mit oder ohne Namen, der Wortlaut steht immer dabei. Schwere Allergien persönlich klären. '
                                 'Selbstversorger: Essen › <b>Kochen &amp; Einkaufen</b> – Rezept „Aus der Rezeptsammlung“ wählen, die App rechnet es auf die Mitessenden hoch; Kochplan mit Allergenen und Zubereitung drucken.'),
     ])
 

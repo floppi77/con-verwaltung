@@ -2,6 +2,19 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md).
 
+## 0.91.3 – 26. Dezember 2026
+
+### Neu
+
+- Anmeldung: Ein deutlicher Hinweis bittet darum, schwere Allergien unbedingt direkt mit der Orga abzusprechen, auch wenn man das freiwillige Feld leer lässt. Er steht auch unter „Meine Anmeldung“ und kürzer in den Essensabfragen der Pinnwand.
+
+### Behoben
+
+- **Küche, Ausdruck ohne Namen:** Er konnte eine Allergie weglassen. Aus „Nüsse oder Erdbeeren“ wurde nur „Nüsse“. Jetzt steht neben jeder Gruppe der genaue Wortlaut, und „oder“, „Nüsse. Kiwi“ oder „Nüsse | Kiwi“ werden richtig getrennt. Das gilt auch für die Verwaltung und den Küchen-Link.
+- Küche, Ausdruck ohne Namen aus der Verwaltung: Hatte jemand einen Namen in die Allergie-Angabe geschrieben, stand er auf dem Ausdruck. Jetzt wird er verdeckt, soweit die App ihn erkennt, wie beim Küchen-Link.
+- Rezepte: Statt „keine der 14 Hauptallergene“ steht dort „keine Allergene erkannt“, denn die App leitet sie nur aus den Zutaten ab. Der Hinweis, die Packung zu prüfen, steht jetzt auch beim Filter nach Allergenen, auf der Einkaufsliste und im Küchen-Link.
+- Anmeldung auf Englisch: Die Frage zu einzelnen Mahlzeiten lautet jetzt richtig „are you eating with us?“.
+
 ## 0.91.2 – 26. Dezember 2026
 
 ### Sonstiges

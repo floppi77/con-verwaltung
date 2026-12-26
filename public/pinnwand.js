@@ -2,7 +2,7 @@
 // Spieltisch-Pinnwand (Kern): Oberfläche /c/<kürzel>, spricht über die Brücke con-api.js mit der Schnittstelle.
 (() => {
   'use strict';
-  const PINNWAND_BUILD = '915a7522542b';
+  const PINNWAND_BUILD = 'f6ee2a80364e';
 
   // ===== 00-kern.js =====
   const $ = id => document.getElementById(id);
@@ -1970,7 +1970,7 @@
             // Gerichte aus Kochen & Einkaufen mit Allergenen
             (ck.recipes || []).filter(x => x.day === d.date && x.meal === k).forEach(x => { const g = el('div'); g.append(noTr(el('b', null, '🍲 ' + x.title)));
               const al = [(x.allergens || []).map(T).join(', '), (x.maybe || []).length ? tf('kann enthalten: {*}', x.maybe.map(T).join(', ')) : ''].filter(Boolean).join(' · ');
-              g.append(' – ' + (al ? tf('Allergene: {*}', al) : T('ohne Hauptallergene'))); box.append(g); }); }
+              g.append(' – ' + (al ? tf('Allergene: {*}', al) : T('keine Allergene erkannt'))); box.append(g); }); }
           if (note) box.append(noTr(el('div', 'help', note)));
           c.append(box);
         }

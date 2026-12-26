@@ -1066,7 +1066,7 @@ function secMeals() {
           el('div', { class: 'checks' },
             el('label', null, el('input', { type: 'checkbox', checked: m.veg, onchange: e => { m.veg = e.target.checked; changed(); } }), T('vegetarisch')),
             el('label', null, el('input', { type: 'checkbox', checked: m.vegan, onchange: e => { m.vegan = e.target.checked; changed(); } }), T('vegan'))),
-          help(T('Allergien und Unverträglichkeiten können immer als Freitext angegeben werden.')))) : null);
+          help(T('Allergien und Unverträglichkeiten können immer als Freitext angegeben werden. Das Formular bittet darum, schwere Allergien zusätzlich direkt mit euch abzusprechen.')))) : null);
   return el('div', { class: 'vw-sec' },
     first ? offer : null,
     !payOn() ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Preise') }),
@@ -2080,7 +2080,7 @@ function reviewPage() {
     s.overnight ? (s.askSmoker !== false ? yes(T('Rauchen (bei Übernachtung, freiwillig)'), T('für die Zimmerverteilung'), '#zimmer') : no(T('Rauchen'), T('aus: wird nicht abgefragt'), '#zimmer')) : null,
     meals.offered ? yes(T('Verpflegung'), tf('Übernachtung: {*}', T({ none: 'keine', optional: 'wählbar', included: 'immer dabei' }[meals.overnight] || 'immer dabei')) + (s.dayGuests ? ' · ' + tf('Tagesgäste: {*}', T({ none: 'keine', optional: 'wählbar', required: 'immer dabei' }[meals.dayGuests] || '')) : ''), '#essen') : no(T('Verpflegung'), T('kein Essen über die Anmeldung'), '#essen'),
     meals.offered ? (meals.veg || meals.vegan ? yes(T('Ernährungsform'), tf('{*} zur Auswahl', [meals.veg ? T('vegetarisch') : '', meals.vegan ? T('vegan') : ''].filter(Boolean).join(', ')), '#essen') : no(T('Ernährungsform'), T('vegetarisch/vegan nicht zur Auswahl'), '#essen')) : null,
-    yes(T('Allergien, Unverträglichkeiten'), T('freiwilliger Freitext (immer)'), null),
+    yes(T('Allergien, Unverträglichkeiten'), T('freiwilliger Freitext (immer), dazu die Bitte, schwere Allergien direkt mit der Orga abzusprechen'), null),
     sq.length ? yes(T('Essensfrage bei der Anmeldung'), sq.map(q => q.title + (q.editUntilMs ? ' ' + tf('(änderbar bis {*})', new Date(q.editUntilMs).toLocaleDateString((window.CV?.locale || 'de-DE'))) : T(' (danach nur Orga)'))).join(' · '), '#essensplan') : no(T('Essensfrage bei der Anmeldung'), T('z. B. Mittag am letzten Tag – nicht gestellt'), '#essensplan'),
     s.minors ? yes(T('„Unter 18“'), T('mit volljähriger Aufsichtsperson'), '#anmeldung') : no(T('„Unter 18“'), T('wird nicht abgefragt'), '#anmeldung'),
     yes(T('Einladungen zu künftigen Cons'), T('Pflichtfrage ja/nein (immer)'), null),

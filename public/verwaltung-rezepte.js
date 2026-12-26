@@ -34,7 +34,7 @@ export function recipeLibrary(h) {
     const keys = lib.allergens.map(x => x.key);
     return { allergens: keys.filter(k => a.has(k)), maybe: keys.filter(k => m.has(k) && !a.has(k)) };
   }
-  const chips = (a = [], m = [], none = T('keine der 14 Hauptallergene')) => el('div', { class: 'al-chips' },
+  const chips = (a = [], m = [], none = T('keines der 14 Hauptallergene erkannt')) => el('div', { class: 'al-chips' },
     a.length || m.length ? [...a.map(x => el('span', { class: 'al-chip', text: T(x) })), ...m.map(x => el('span', { class: 'al-chip maybe', title: T('kann enthalten sein – Packung prüfen'), text: T(x) + '?' }))]
       : el('span', { class: 'al-none', text: none }));
   const dietBadge = d => el('span', { class: 'rl-diet rl-' + d, text: DIET[d].ic + ' ' + T(DIET[d].t) });
@@ -53,7 +53,7 @@ export function recipeLibrary(h) {
   /** Ein Rezept drucken (für n Personen): Zutaten zum Abhaken, Zubereitung, Allergene. */
   function printRecipe(r, n) {
     const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
-    const al = [r.allergens.map(T).join(', '), r.maybe.length ? tf('kann enthalten: {*}', r.maybe.map(T).join(', ')) : ''].filter(Boolean).join(' · ') || T('keine der 14 Hauptallergene');
+    const al = [r.allergens.map(T).join(', '), r.maybe.length ? tf('kann enthalten: {*}', r.maybe.map(T).join(', ')) : ''].filter(Boolean).join(' · ') || T('keines der 14 Hauptallergene erkannt');
     w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(r.title) + '</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:18pt;margin:0 0 4px}h2{font-size:12pt;margin:14px 0 4px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.m{color:#555}.al{border:2px solid #e0a040;border-radius:8px;padding:6px 10px;margin:10px 0}ol{padding-left:20px}li{margin:4px 0}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
       printBar() + '<h1>' + esc(r.title) + '</h1>' +
       '<p class="m">' + esc([T(DIET[r.diet].t), r.category, r.minutes ? tf('ca. {*} Min.', r.minutes) : '', tf('für {*} (Rezept für {*})', pluralT(n, 'Person', 'Personen'), r.base)].filter(Boolean).join(' · ')) + (conName() ? ' · ' + esc(conName()) : '') + '</p>' +
@@ -78,20 +78,20 @@ export function recipeLibrary(h) {
     search.addEventListener('input', () => { q = search.value; draw(); });
     const wo = el('select', { 'aria-label': T('Ohne Allergen'), onchange: () => { without = wo.value; draw(); } },
       el('option', { value: '', text: T('Alle Allergene') }), lib.allergens.map(a => el('option', { value: a.key, selected: without === a.key ? true : null, text: tf('ohne {*}', T(a.label || a.key)) })));
-    const grid = el('div', { class: 'rl-grid' }), count = el('small', { class: 'help', 'aria-live': 'polite' });
+    const grid = el('div', { class: 'rl-grid' }), count = el('small', { class: 'help', 'aria-live': 'polite' }), woNote = el('p', { class: 'help', text: ALLERGEN_NOTE }); // gefiltert wird nur nach erkannten Allergenen
     function draw() {
       const rs = lib.recipes.filter(r => matches(r, q, diet, without));
-      count.textContent = rs.length + (rs.length === 1 ? T(' Rezept') : T(' Rezepte'));
+      count.textContent = rs.length + (rs.length === 1 ? T(' Rezept') : T(' Rezepte')); woNote.hidden = !without;
       grid.replaceChildren(...(rs.length ? rs.map(r => el('button', { type: 'button', class: 'rl-card', onclick: () => { openId = r.id; persons = r.base; rerender(); window.scrollTo({ top: 0 }); } },
         el('b', { class: 'rl-title', translate: 'no', text: r.title }),
         el('span', { class: 'rl-meta' }, dietBadge(r.diet), meta(r.category, r.minutes ? tf('{*} Min.', r.minutes) : '')),
-        chips(r.allergens, r.maybe, T('ohne Hauptallergene')),
+        chips(r.allergens, r.maybe, T('keine Allergene erkannt')),
         r.builtin && !r.modified ? null : el('small', { class: 'rl-src', text: r.builtin ? T('Vorlage, angepasst') : T('eigenes Rezept') })))
         : [help(T('Nichts gefunden – Suche oder Filter ändern.'))]));
     }
     draw();
     return el('div', { class: 'vw-sec' },
-      el('div', { class: 'rl-tools' }, search, el('div', { class: 'rl-tools-row' }, dietFilter(() => diet, v => { diet = v; }), wo)),
+      el('div', { class: 'rl-tools' }, search, el('div', { class: 'rl-tools-row' }, dietFilter(() => diet, v => { diet = v; }), wo), woNote),
       el('div', { class: 'actions' }, btn(T('+ Neues Rezept'), 'btn-primary', () => { edit = { r: null }; rerender(); }), count),
       grid,
       lib.hidden.length ? el('details', { class: 'card rl-hidden' }, el('summary', { text: tf('Ausgeblendete Vorlagen ({*})', lib.hidden.length) }),
@@ -230,7 +230,7 @@ export function recipeLibrary(h) {
     const draw = () => { const rs = lib.recipes.filter(r => matches(r, pq, pdiet, ''));
       box.replaceChildren(...(rs.length ? rs.map(r => el('button', { type: 'button', class: 'rl-pick', onclick: () => { pq = ''; pdiet = ''; onPick(r); } },
         el('span', { class: 'rl-pick-t' }, el('b', { translate: 'no', text: r.title }), el('small', { text: DIET[r.diet].ic + ' ' + T(DIET[r.diet].t) + (r.minutes ? tf(' · {*} Min.', r.minutes) : '') + ' · ' + tf('für {*}', r.base) })),
-        chips(r.allergens, r.maybe, T('ohne Hauptallergene')))) : [help(T('Nichts gefunden.'))])); };
+        chips(r.allergens, r.maybe, T('keine Allergene erkannt')))) : [help(T('Nichts gefunden.'))])); };
     search.addEventListener('input', () => { pq = search.value; draw(); });
     draw();
     return el('div', { class: 'cook-team-form' }, el('b', { text: T('Aus der Rezeptsammlung') }), search, dietFilter(() => pdiet, v => { pdiet = v; }), box,

@@ -3,6 +3,7 @@
 import { combos, groupAllergies, persons } from './allergiegruppen.js';
 import { kitchenKit } from './kueche-teile.js';
 import { T, tf, clk } from './verwaltung-i18n.js';
+import { ALLERGEN_NOTE } from './verwaltung-rezepte.js';
 
 const $ = id => document.getElementById(id), SLUG = location.pathname.split('/')[2], EVERY = 2 * 60e3;
 const el = (tag, a, ...kids) => {
@@ -59,7 +60,7 @@ function mealBox(day, c) {
   for (const r of recs) {
     const n = K.eaters(day, c.meal, r.target), at = K.allergenTxt(r);
     extra.push(el('details', { class: 'kue-rec' }, el('summary', null, el('b', { translate: 'no', text: '🍲 ' + r.title }), el('small', { text: tf('für {*} ({*})', n, K.TARGET[r.target]) })),
-      at ? el('p', { class: 'kue-small', text: tf('Allergene: {*}', at) }) : null,
+      el('p', { class: 'kue-small', text: tf('Allergene: {*}', at || T('keine erkannt')) + '. ' + ALLERGEN_NOTE }),
       el('ul', { class: 'kue-menu' }, K.scaled(r, n).map(it => el('li', { translate: 'no', text: [K.qtyTxt(it.amount, it.unit), it.name].filter(Boolean).join(' ') }))),
       r.steps.length ? el('ol', { class: 'kue-menu' }, r.steps.map(t => el('li', { translate: 'no', text: t }))) : null, r.note ? el('p', { class: 'kue-small', translate: 'no', text: r.note }) : null));
   }
@@ -76,12 +77,13 @@ function dayCard(x) {
 }
 function allergies() {
   const a = d.kitchen.allergies, ds = d.kitchen.diets, gs = groupAllergies(a), cs = combos(gs), sick = new Set(a.map(x => x.who));
-  const texts = l => [...new Set(l.map(x => x.text))], by = x => el('li', null, el('span', { class: 'al-name', translate: 'no', text: x.name }), x.text ? el('b', { translate: 'no', text: ' ' + x.text }) : null, x.info || x.when ? el('small', { text: ' ' + [x.info, x.when].filter(Boolean).join(' · ') }) : null);
+  const by = x => el('li', null, el('span', { class: 'al-name', translate: 'no', text: x.name }), x.text ? el('b', { translate: 'no', text: ' ' + x.text }) : null, x.info || x.when ? el('small', { text: ' ' + [x.info, x.when].filter(Boolean).join(' · ') }) : null);
   const row = (t, n, also, kids, own) => el('li', { class: 'kue-row' }, el('span', null, el('b', { text: t, translate: own ? 'no' : null }), el('span', { class: 'al-n', text: K.pers(n) }), also.length ? el('small', { class: 'al-also', text: also.join(' · ') }) : null), kids);
   return [
     a.length ? el('section', { class: 'allergy-list' }, el('h2', { text: tf('🌾 Allergien – zusammen {*}', K.pers(persons(a))) }), el('p', { class: 'al-note', text: K.sumTxt() }),
-      el('ul', { class: 'al' }, gs.map(g => row(K.gName(g), g.n, K.alsoTxt(g, cs), d.names ? el('ul', { class: 'kue-who' }, g.items.map(by)) : g.key !== 'sonst' && g.text ? null : el('small', { class: 'kue-txt' }, T('Angegeben: '), el('span', { translate: 'no', text: texts(g.items).map(t => (window.CV?.lang === 'en' ? '“' + t + '”' : '„' + t + '“')).join(', ') })), !!g.text))),
-      cs.length ? el('p', { class: 'al-note' }, el('b', { text: T('Mehrere Allergien zugleich:') }), ' ' + cs.map(c => K.pers(c.n) + ': ' + c.groups.map(K.gName).join(' + ')).join(' · ') + '. ' + T('Diese Personen stehen oben in mehreren Zeilen.')) : null)
+      el('ul', { class: 'al' }, gs.map(g => row(K.gName(g), g.n, K.alsoTxt(g, cs), d.names ? el('ul', { class: 'kue-who' }, g.items.map(by)) : K.wording(g) ? el('small', { class: 'kue-txt' }, T('Angegeben: '), el('span', { translate: 'no', text: K.wording(g) })) : null, !!g.text))),
+      cs.length ? el('p', { class: 'al-note' }, el('b', { text: T('Mehrere Allergien zugleich:') }), ' ' + cs.map(c => K.pers(c.n) + ': ' + c.groups.map(K.gName).join(' + ')).join(' · ') + '. ' + T('Diese Personen stehen oben in mehreren Zeilen.')) : null,
+      d.names ? null : el('p', { class: 'al-note', text: T('Zusammengefasst nach Stichworten. Entscheidend ist der Wortlaut unter „Angegeben“.') }))
       : el('p', { class: 'help', text: T('🌾 Keine Allergien angegeben (Anmeldung und Essensabfragen).') }),
     ds.length ? el('section', { class: 'allergy-list diet-list' }, el('ul', { class: 'al' }, [['vegan', T('🌱 Vegan')], ['veg', T('🥕 Vegetarisch')]].map(([k, t]) => { const l = ds.filter(x => x.diet === k), s = persons(l.filter(x => sick.has(x.who))); /* i18n-ok: Datenwert */
       return l.length ? row(t, persons(l), s ? [tf('{*} davon mit Allergie', s)] : [], d.names ? el('ul', { class: 'kue-who' }, l.map(by)) : null) : null; }))) : null];

@@ -972,7 +972,7 @@ export function pinSections(k) {
         el('span', null, whoWhen(x)[0], el('b', { translate: 'no', text: x.text }), whoWhen(x)[1]),
         k.isAdmin() && x.ref ? btn(T('Löschen'), 'btn-ghost btn-sm danger-link', e => delAllergy(e.currentTarget, x)) : null)), !!g.text, alsoTxt(g, cs)))),
       cs.length ? el('p', { class: 'al-note' }, el('b', { text: T('Mehrere Allergien zugleich:') }), ' ' + cs.map(c => pers(c.n) + ': ' + c.groups.map(gName).join(' + ')).join(' · ') + '. ' + T('Diese Personen stehen oben in mehreren Zeilen.')) : null,
-      el('p', { class: 'al-note', text: T('Zusammengefasst nach Stichworten. Die genauen Angaben stehen unter „Mehr“ und auf dem Ausdruck mit Namen.') }));
+      el('p', { class: 'al-note', text: T('Zusammengefasst nach Stichworten. Entscheidend ist der genaue Wortlaut: Er steht unter „Mehr“ und auf beiden Ausdrucken.') }));
   }
   /** Essensplan: nur eine Zeile, wie viele Allergien und vegetarisch/vegan – die Listen mit Namen stehen in der Küche. */
   function dietHint() {
@@ -1023,7 +1023,7 @@ export function pinSections(k) {
       kLinks.links.length ? el('div', { class: 'types' }, kLinks.links.map(row)) : null,
       over ? el('p', { class: 'help', text: T('Die Con ist vorbei – neue Küchen-Links gibt es nicht mehr.') }) : el('div', { class: 'vw-sec' },
         el('fieldset', { class: 'picks' }, el('legend', { text: T('Was soll die Küche sehen?') }),
-          pick(false, T('Ohne Namen'), T('Nur Anzahlen. Reicht meistens, z. B. für eine fremde Küche. Schreibt jemand einen Namen in die Allergie-Angabe, wird er verdeckt, soweit die App ihn erkennt.')),
+          pick(false, T('Ohne Namen'), T('Anzahlen und Wortlaut der Allergien, aber nicht, wer es ist. Reicht meistens, z. B. für eine fremde Küche. Schreibt jemand einen Namen in die Allergie-Angabe, wird er verdeckt, soweit die App ihn erkennt.')),
           pick(true, T('Mit Namen'), T('Auch, wer welche Allergie hat. Das sind Gesundheitsdaten – nur an Leute geben, die das zum Kochen wissen müssen.'))),
         field(T('Bezeichnung'), label, T('Damit du die Links später unterscheiden kannst.'), 'optional'),
         el('div', { class: 'actions' }, make)));

@@ -315,7 +315,23 @@ test('Küche: Ausdruck ohne Namen nennt nur Anzahlen, der mit Namen alle Persone
   const print = async label => { const [w] = await Promise.all([p.waitForEvent('popup'), p.getByRole('button', { name: label, exact: true }).click()]); await expect(w.locator('h1')).toBeVisible(); const t = await w.locator('body').innerText(); await w.close(); return t; };
   const mit = await print('Mit Namen drucken'), ohne = await print('Ohne Namen drucken');
   for (const n of names) { expect(mit).toContain(n); expect(ohne).not.toContain(n); }
-  expect(ohne).toMatch(/Nüsse\s+\d+ Person/); expect(ohne).toMatch(/vegan\s+\d+ Person/); await clean(p);
+  expect(ohne).toMatch(/Nüsse\s+Angegeben: „.+“\s+\d+ Person/); expect(ohne).toMatch(/vegan\s+\d+ Person/); await clean(p);
+});
+test('Allergien: der Ausdruck ohne Namen verliert keine Angabe und nennt niemanden; die Anmeldung bittet um das Gespräch mit der Orga', async ({ open }) => {
+  const essen = await eigene(1, { meals: { offered: true, nightRule: 'optional', dayRule: 'optional', prices: {} } }), ohneEssen = await eigene(), K = 'c/' + essen + '/', day = (await api(K + 'anmeldung')).con.firstDay;
+  const regs = []; for (const [firstName, allergies] of [['Olga', 'Nüsse oder Erdbeeren'], ['Paul', 'Paul verträgt keine Milch (Kiwi)']]) regs.push(await api(K + 'anmeldung', { email: firstName.toLowerCase() + '@example.org', inviteOk: false, persons: [{ firstName, lastName: 'Probe', stay: 'day', days: [day], meals: true, allergies }] }));
+  for (const r of (await api(K + 'orga/anmeldung/liste', undefined, admin())).registrations) await api(K + 'orga/anmeldung/entscheiden', { ids: [r.id], decision: 'zusage', subject: 'Zusage', body: 'Hallo {Vorname}, du bist dabei.' }, admin());
+  const p = await open('admin', '/c/' + essen + '/verwaltung#kueche'); await expect(p.locator('.allergy-list').first()).toContainText('Erdbeeren');
+  await p.evaluate(() => { const o = window.open.bind(window); window.open = (...a) => { const w = o(...a); if (w) w.print = () => {}; return w; }; });
+  const [w] = await Promise.all([p.waitForEvent('popup'), p.getByRole('button', { name: 'Ohne Namen drucken', exact: true }).click()]); await expect(w.locator('h1')).toBeVisible(); const t = await w.locator('body').innerText(); await w.close();
+  expect(t).toMatch(/Erdbeeren\s+1 Person/); expect(t).toContain('Angegeben: „Nüsse oder Erdbeeren“'); expect(t).toContain('„[Name] verträgt keine Milch (Kiwi)“'); expect(t).not.toMatch(/Olga|Paul|Probe/); await clean(p);
+  // Meine Anmeldung und Formular: Hinweis genau einmal, auch bei mehreren Personen; ohne Verpflegung keiner
+  const m = await open('gast', '/c/' + essen + '/anmeldung#t=' + regs[0].token); await expect(m.locator('.reg-al')).toHaveCount(1); await expect(m.locator('.reg-al')).toContainText('unbedingt direkt mit der Orga'); await clean(m);
+  const f = await open('gast', '/c/' + essen + '/anmeldung'); await f.locator('[data-k=email]').fill('neu@example.org'); await expect(f.locator('.reg-al')).toBeHidden();
+  for (let n = 0; n < 4 && !await f.locator('.reg-al:visible').count(); n++) { await f.evaluate(fill, 'Neu'); await next(f); }
+  await expect(f.locator('.reg-al')).toBeVisible(); await expect(f.locator('.reg-al')).toContainText('auch, wenn du hier nichts einträgst'); await clean(f);
+  await f.locator('.reg-steps button').first().click(); await f.locator('button:visible', { hasText: 'Begleitperson hinzufügen' }).click(); await expect(f.locator('.person')).toHaveCount(2); await expect(f.locator('.reg-al')).toHaveCount(1);
+  const o = await open('gast', '/c/' + ohneEssen + '/anmeldung'); await expect(o.locator('[data-k=email]').first()).toBeVisible(); await expect(o.locator('.reg-al')).toHaveCount(0);
 });
 test('Küche: gleiche Allergien in einer Zeile mit Anzahl, Namen und Tage erst unter „Mehr“', async ({ open }) => {
   const p = await open('admin', '/c/demo/verwaltung#kueche'), box = p.locator('.allergy-list').first(), row = box.locator('.al > li', { hasText: 'Nüsse' }).first();

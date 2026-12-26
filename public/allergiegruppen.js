@@ -1,5 +1,5 @@
 // Küche: Freitext-Angaben zu Allergien nach Stichwort zusammenfassen („Erdnuss“, „Walnüsse“ → Nüsse). Für die Anzeige und den Ausdruck ohne Namen –
-// die genaue Angabe jeder Person bleibt unter „Mehr“ und auf dem Ausdruck mit Namen. Was zu keiner Gruppe passt, behält eine eigene Zeile.
+// der Wortlaut jeder Angabe steht immer dabei („Mehr“, „Angegeben: …“), denn Stichworte allein können etwas übersehen. Was zu keiner Gruppe passt, behält eine eigene Zeile.
 const W = '(?<!\\p{L})', E = '(?!\\p{L})';
 const RULES = [
   ['nuss', '(?<!muskat|kokos|butter)(nuss|nüss|nuß)|(?<!coco|do|butter)nuts?' + E + '|schalenfr|mandel|almond|cashew|pistazi|pistachio|macadamia|pekan|pecan'], // i18n-ok: Suchmuster
@@ -14,12 +14,19 @@ const RULES = [
 /** „keine“, „nein“, „-“: ausdrücklich keine Allergie. „keine Nüsse“ dagegen heißt: verträgt keine Nüsse. */
 const NONE = /^(?:nein|nö|no|nope|nichts?|nix|nothing|n\s*\/?\s*a|x|(?:(?:ich habe|habe|hab|i have)\s+)?(?:keine?r?l?e?i?|none|no|not any)(?:\s+(?:mir\s+)?(?:bekannt(?:en?)?|known))?(?:\s+(?:allergien?|allergy|allergies|unverträglichkeit(?:en)?|intolerances?|besonderheiten?))*(?:\s+(?:bekannt|vorhanden|known))?)$/iu; // i18n-ok: Suchmuster
 export const noAllergy = text => { const t = String(text ?? '').replace(/[.!?,;:()\-–—_*]+/g, ' ').replace(/\b(?:und|oder|and|or)\b/giu, ' ').replace(/\s+/g, ' ').trim(); return !t || NONE.test(t); };
+/** Übrig gebliebene Klammer nach dem Trennen („Kirsche)“) weg. */
+const tidy = s => { const t = s.trim(); return t.includes('(') === t.includes(')') ? t : t.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim(); };
 const fold = s => s.toLocaleLowerCase('de-DE').replace(/[.!?\s]+/g, ' ').trim();
 
+/* Trennung innerhalb eines Teils: „Nüsse oder Erdbeeren“, „Nüsse und Kiwi“, „Nüsse. Kiwi“ (nicht nach Abkürzungen wie „evtl.“) */
+const WEAK = '\\s(?:und|sowie|oder|and|or)\\s|\\s*\\|\\s*|(?<=\\p{L}{3})(?<!(?<!\\p{L})(?:evtl|bzw|inkl|insb|usw|etc|ggf|max|min|allg|bes))[.!]\\s+'; // i18n-ok: Suchmuster
+const FILLER = /^(?:so|so weiter|usw|etc|ähnlich(?:e[mnrs]?)?|similar)[.!]*$/iu; // i18n-ok: Suchmuster
+/* Lebensmittel, die auch Nachname oder Nickname sein können: verdeckt hideNames nicht, wenn sie allein stehen */
+const FOOD = /^(?:apfel|äpfel|birnen?|kirschen?|pflaumen?|pfirsich|erdbeeren?|himbeeren?|beeren?|kiwis?|mangos?|ananas|bananen?|orangen?|zitronen?|limetten?|oliven?|tomaten?|paprika|zwiebeln?|knoblauch|pfeffer|kümmel|zimt|ingwer|curry|hafer|hirse|reis|mais|linsen?|bohnen?|erbsen?|kohl|karotten?|möhren?|rettich|spinat|pilze?|honig|zucker|kakao|hopfen|wein|huhn|hahn|lamm|speck|apples?|cherry|cherries|pears?|plums?|berry|berries|olives?|rice|corn|beans?|pepper|ginger|honey|mushrooms?)$/iu; // i18n-ok: Suchmuster
 /** Gruppen einer Angabe: bekannte Schlüssel, sonst der Text selbst (kurz) bzw. „sonst“ (ganzer Satz). */
 export function groupsOf(text) {
   const out = new Map();
-  for (const part of String(text).split(/[,;/+&\n]|\s(?:und|sowie|and)\s/iu).map(x => x.trim()).filter(x => /[\p{L}\d]/u.test(x))) {
+  for (const part of String(text).split(new RegExp('[,;/+&\\n]|' + WEAK, 'iu')).map(tidy).filter(x => /[\p{L}\d]/u.test(x) && !noAllergy(x) && !FILLER.test(x))) {
     const hit = RULES.filter(([, re]) => re.test(part));
     if (hit.length) for (const [key] of hit) out.set(key, '');
     else if (part.split(/\s+/).length <= 3) out.set('=' + fold(part), part);
@@ -43,12 +50,14 @@ export function combos(groups) {
 }
 /**
  * Namen im Freitext verdecken („Max verträgt keine Nüsse“ → „[Name] verträgt keine Nüsse“), für Küchen-Links ohne Namen.
- * Wörter, die selbst ein Allergen sind (Nachname „Fisch“), und Angaben, die nur aus solchen Wörtern bestehen („Apfel“), bleiben: Eine Allergie darf nie verschwinden.
+ * Wörter, die selbst ein Allergen sind (Nachname „Fisch“), und Angaben, die nur aus solchen Wörtern bestehen („Apfel“, „Nüsse oder Apfel“), bleiben: Eine Allergie darf nie verschwinden.
  */
 export function hideNames(text, words) {
   const w = [...new Set((words || []).map(x => String(x || '').trim()).filter(x => x.length > 1 && !RULES.some(([, re]) => re.test(x))))].sort((a, b) => b.length - a.length);
   if (!w.length) return String(text || '');
   const re = new RegExp('(?<![\\p{L}\\d])(?:' + w.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')s?(?![\\p{L}\\d])', 'giu');
-  return String(text || '').split(/([,;/+&\n])/).map(part => /[\p{L}\d]/u.test(part.replace(re, '')) ? part.replace(re, '[Name]') : part).join(''); // i18n-ok: in beiden Sprachen gleich
+  const only = x => /[\p{L}\d]/u.test(x) && !/[\p{L}\d]/u.test(x.replace(re, '')), weak = new RegExp('(' + WEAK + ')', 'iu');
+  return String(text || '').split(/([,;/+&\n])/).map(part => only(part) ? part
+    : part.split(weak).map(x => only(x) && x.match(re).every(y => FOOD.test(y)) ? x : x.replace(re, '[Name]')).join('')).join(''); // i18n-ok: in beiden Sprachen gleich
 }
 export const persons = items => new Set(items.map(x => x.who || x.name)).size;

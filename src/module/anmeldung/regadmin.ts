@@ -1,6 +1,6 @@
 import { trashStmt } from '../../papierkorb';
 // @ts-ignore – reines JavaScript-Modul der Oberfläche; „keine“ zählt überall gleich nicht als Allergie
-import { noAllergy } from '../../../public/allergiegruppen.js';
+import { hideNames, noAllergy } from '../../../public/allergiegruppen.js';
 import { currency } from '../../currency';
 import { fireAuto } from '../rechnung/billing';
 import { plain } from '../../richtext';
@@ -761,7 +761,8 @@ export function coveredMeals(p: { stay: string; days: string[] }, offered: (d: s
 export async function kitchen(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const d = await kitchenData(env, con, await langOf(req, env));
-  return json({ ...d, allergies: d.allergies.map(({ words: _, ...a }) => a) });
+  // plain: Wortlaut mit verdeckten Namen, für den Ausdruck ohne Namen
+  return json({ ...d, allergies: d.allergies.map(({ words, ...a }) => ({ ...a, plain: hideNames(a.text, words) as string })) });
 }
 /** Zählung aus der Anmeldung (bestätigt, mit Essen) plus aktive Essensabfragen, ohne doppelt zu zählen. words: Namen der Person, um sie im Freitext zu verdecken. */
 export async function kitchenData(env: Env, con: ConRow, lang: Lang) {

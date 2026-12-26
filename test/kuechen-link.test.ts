@@ -27,6 +27,9 @@ it('Küchen-Link: mit und ohne Namen, kommt nirgends sonst hinein, sperren, Con-
   expect(txt).toContain('[Name] verträgt keine Nüsse');
   expect(JSON.stringify(b.data)).toContain('Xaver Zwirbel'); expect(JSON.stringify(b.data)).not.toContain('example.invalid');
   for (const i of ids) expect(JSON.stringify(b.data)).not.toContain(i);
+  // Verwaltung: für den Ausdruck ohne Namen kommt der Wortlaut auch mit verdeckten Namen
+  const vw = (await call(C + 'orga/kueche', undefined, admin)).data.allergies.find((x: { name: string }) => x.name.startsWith('Xaver'));
+  expect([vw.text, vw.plain, 'words' in vw]).toEqual(['Xaver verträgt keine Nüsse, Milch', '[Name] verträgt keine Nüsse, Milch', false]);
   // Wer mehrere Allergien hat, bleibt eine Person
   const k = a.data.kitchen, g = groupAllergies(k.allergies);
   expect(k.eaters).toBe(3); expect(persons(k.allergies)).toBe(2);
@@ -58,6 +61,9 @@ it('Namen im Freitext verdecken, ohne dass eine Allergie verschwindet', () => {
   expect(hideNames('Anna: Laktose; Annas Bruder Nüsse', ['Anna'])).toBe('[Name]: Laktose; [Name] Bruder Nüsse');
   expect(hideNames('Fisch', ['Peter', 'Fisch'])).toBe('Fisch');
   expect(hideNames('Apfel, Nüsse', ['Eva', 'Apfel'])).toBe('Apfel, Nüsse');
+  expect(hideNames('Nüsse oder Apfel', ['Eva', 'Apfel'])).toBe('Nüsse oder Apfel'); expect(hideNames('Nüsse. Kirsche', ['Kirsche'])).toBe('Nüsse. Kirsche');
+  expect(hideNames('Anna und Max vertragen keine Nüsse', ['Anna', 'Max'])).toBe('[Name] und [Name] vertragen keine Nüsse');
+  expect(hideNames('Kohl verträgt keine Milch', ['Kohl'])).toBe('[Name] verträgt keine Milch');
   expect(hideNames('Annanas', ['Anna'])).toBe('Annanas');
   expect(hideNames('Ei a.b axb', ['a.b', '.*'])).toBe('Ei [Name] axb');
 });

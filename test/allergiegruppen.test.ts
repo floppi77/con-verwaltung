@@ -13,6 +13,9 @@ it('Allergiegruppen: gleiche Allergien zusammen, Ähnliches getrennt, nichts geh
   expect(keys('Reis')).toEqual(['=reis']); expect(keys('Tintenfisch')).toEqual(['meer']); expect(keys('shellfish')).toEqual(['meer']); expect(keys('Fisch')).toEqual(['fisch']);
   expect(keys('Erdnuss, Laktose und Kiwi')).toEqual(['nuss', 'milch', '=kiwi']);
   expect(keys('Nüsse, außerdem vertrage ich gar keine rohen Zwiebeln')).toEqual(['nuss', 'sonst']); // ganzer Satz: „Weitere Angaben“
+  // Andere Trennungen: die zweite Allergie darf nicht verschwinden
+  for (const t of ['Nüsse oder Kiwi', 'Nüsse. Kiwi', 'Nüsse | Kiwi', 'nuts or kiwi', 'Nüsse sowie Kiwi', 'Keine bekannt. Nur Erdnüsse oder Kiwi']) expect([t, keys(t)]).toEqual([t, ['nuss', '=kiwi']]);
+  expect(keys('evtl. Nüsse')).toEqual(['nuss']); expect(keys('Nüsse oder so')).toEqual(['nuss']); expect(keys('Nüsse (auch Kirsche, Apfel)')).toEqual(['nuss', '=apfel']);
   expect(keys('???')).toEqual(['=']);
   const g = groupAllergies([{ name: 'A', who: '1', text: 'Erdnuss' }, { name: 'B', who: '2', text: 'Walnuss, kiwi' }, { name: 'B.', who: '2', text: 'Nüsse' }, { name: 'C', who: '3', text: 'Kiwi!' }, { name: 'D', who: '4', text: 'bitte vorher kurz mit mir sprechen' }]);
   expect(g.map((x: any) => [x.key, x.n, x.items.length])).toEqual([['=kiwi', 2, 2], ['nuss', 2, 3], ['sonst', 1, 1]]); // Person mit zwei Angaben zählt einmal
