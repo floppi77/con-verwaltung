@@ -2,6 +2,20 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.94.1 – 27. Dezember 2026
+
+### Behoben
+
+- **Statistiken:** Die Seite braucht in Safari 27.2 nicht mehr mehrere Sekunden, bis sie erscheint.
+- **Topmenü:** Die Beschriftungen passen auch bei 320 Pixeln Breite und breiter Schrift in ihre Knöpfe.
+- **Einstellungen:** Wer gleich beim Laden mit der Tastatur bedient, bleibt am gewählten Knopf.
+
+### Sonstiges
+
+- **Änderungsliste:** Zwischen den Versionen ist mehr Abstand.
+
+<br>
+
 ## 0.94.0 – 27. Dezember 2026
 
 ### Neu
@@ -21,6 +35,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Vor dem Löschen** einer Con werden mehr Zahlen gesichert.
 - **Projekt aufgeräumt:** Alte Unterlagen entfernt; die Änderungsliste ist kürzer und jetzt auch auf Englisch da.
 
+<br>
+
 ## 0.93.7 – 27. Dezember 2026
 
 ### Behoben
@@ -34,11 +50,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Startseite** lädt bei vielen Cons schneller.
 
+<br>
+
 ## 0.93.6 – 27. Dezember 2026
 
 ### Behoben
 
 - **Verbrauch:** Auf schmalen Handys überlappen die Prozentzahlen der letzten 7 Tage nicht mehr.
+
+<br>
 
 ## 0.93.5 – 27. Dezember 2026
 
@@ -53,6 +73,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Kleinere Korrekturen:** deutsche Texte in der englischen Ansicht, Küche auf schmalen Geräten, Anmeldeformular.
 
+<br>
+
 ## 0.93.4 – 27. Dezember 2026
 
 ### Behoben
@@ -62,6 +84,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Fehlermeldungen** erscheinen nur noch einmal direkt am Feld.
 - **Offene Pinnwand:** Kocheinträge und gelöschte Daten aktualisieren sich spätestens nach wenigen Minuten von selbst.
 - **Speichern:** Bei Abbruch mitten im Speichern sehen jetzt alle die gespeicherte Änderung.
+
+<br>
 
 ## 0.93.3 – 27. Dezember 2026
 
@@ -85,6 +109,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Küche ohne Namen:** Abweichend geschriebene Namen, E-Mail-Adressen, Telefonnummern und Webadressen werden jetzt verdeckt.
 
+<br>
+
 ## 0.93.2 – 27. Dezember 2026
 
 ### Neu
@@ -103,6 +129,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Küche ohne Namen:** Namen in Allergieangaben werden verdeckt; im Zweifel soll die Küche bei der Orga nachfragen.
 - **Nach dem Update:** Bereits weitergegebene Ausdrucke oder Küchen-Links ohne Namen einmal durchsehen.
 
+<br>
+
 ## 0.93.1 – 27. Dezember 2026
 
 ### Neu
@@ -119,6 +147,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Ankunft und Einladungen:** Später Kommende zählen nicht als fehlend; „Letzte Con“ stimmt.
 - **Kleinere Korrekturen** an Anmeldung, Pinnwand und Küche.
 
+<br>
+
 ## 0.93.0 – 27. Dezember 2026
 
 ### Neu
@@ -131,6 +161,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Zimmerplan:** Kind und Aufsichtsperson werden nicht mehr getrennt.
 - **Datenauskunft:** Die englische Fassung ist vollständig übersetzt.
+
+<br>
 
 ## 0.92.3 – 26. Dezember 2026
 
@@ -145,6 +177,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Zahlung:** Die Vorschau der Anmeldeseite folgt jeder Eingabe und sagt, wo Angaben fehlen.
+
+<br>
 
 ## 0.92.2 – 26. Dezember 2026
 
@@ -163,11 +197,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Datensicherung:** Alte Sicherungen werden zuverlässig gelöscht; Abbestellungen bleiben beim Zurückspielen.
 - **Kleinere Korrekturen** an Zahlung, Pauschalreise, Pinnwand, Farbschema und Störungsmeldungen.
 
+<br>
+
 ## 0.92.1 – 26. Dezember 2026
 
 ### Behoben
 
 - **Land & Recht:** Einfarbiges Symbol, Überweisung und weitere Zahlungswege getrennt, Entwurfs-Hinweis jetzt bei jedem Land.
+
+<br>
 
 ## 0.92.0 – 26. Dezember 2026
 
@@ -186,6 +224,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Kleinere Korrekturen** an Anmeldung, englischen Texten und Rezeptausdruck.
 
+<br>
+
 ## 0.91.3 – 26. Dezember 2026
 
 ### Neu
@@ -198,6 +238,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Küche ohne Namen:** In Angaben geschriebene Namen werden auch beim Druck aus der Verwaltung verdeckt, soweit erkannt.
 - **Rezepte:** Jetzt „keine Allergene erkannt“, mit Hinweis, die Packung zu prüfen; eine englische Frage ist korrigiert.
 
+<br>
+
 ## 0.91.2 – 26. Dezember 2026
 
 ### Sonstiges
@@ -205,6 +247,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Vorlagen:** Sie sind keine Rechtsberatung; du bestätigst vor dem Einfügen, dass du den Text prüfst. Gespeicherte Texte bleiben.
 - **Nach dem Update:** Neu eingefügte Vorlagen beginnen mit einer Zeile in [Klammern], die du nach dem Prüfen löschen musst.
 - **Kleines:** „Keine Steuerberatung“ steht deutlicher, auch bei EÜR und Finanzamt-Daten; Kurzmeldungen nutzen am Handy die volle Breite.
+
+<br>
 
 ## 0.91.1 – 26. Dezember 2026
 
@@ -215,6 +259,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Anmeldung:** Beim Sprachwechsel bleiben Eingaben erhalten; Aufsichtsname zieht mit, gleiche Vornamen mit Nachnamen.
 - **Farbschema:** Vor dem Speichern ändert sich nur die kleine Vorschau; auf der Startseite gilt die Auswahl sofort.
 - **Suche:** „Springe zu …“ und das Protokoll finden deutsche und englische Begriffe.
+
+<br>
 
 ## 0.91.0 – 26. Dezember 2026
 
@@ -228,6 +274,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Warnungen** haben in jedem Farbschema dieselbe Farbe.
 
+<br>
+
 ## 0.90.1 – 25. Dezember 2026
 
 ### Neu
@@ -238,6 +286,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Am Handy:** Lange Namen in der Anmeldeliste brechen um, und der Hinweis „Erste Con?“ steht in voller Breite.
+
+<br>
 
 ## 0.90.0 – 25. Dezember 2026
 
@@ -260,17 +310,23 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Gesperrte Links:** Orga- und Küchen-Links bleiben gesperrt, auch nach dem Zurückspielen einer älteren Sicherung.
 
+<br>
+
 ## 0.88.11 – 25. Dezember 2026
 
 ### Neu
 
 - **Küche:** „Ohne Namen drucken“ nennt bei Allergien, vegan und vegetarisch nur die Anzahl der Personen.
 
+<br>
+
 ## 0.88.10 – 25. Dezember 2026
 
 ### Behoben
 
 - **Am Handy** stehen lange Fehlermeldungen in der Speicherleiste jetzt in voller Breite.
+
+<br>
 
 ## 0.88.9 – 25. Dezember 2026
 
@@ -283,6 +339,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Kleinere Korrekturen:** ohne https wieder Aushang und QR-Codes; Zahlungsinfo, Programmzeiten und Orga-Links.
+
+<br>
 
 ## 0.88.8 – 25. Dezember 2026
 
@@ -299,11 +357,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Admin-Anmeldung:** Leere Versuche sperren nicht mehr.
 - **Am Handy:** Halb ausgefüllte Formulare bleiben beim Drehen erhalten; kleinere Darstellungsfehler behoben.
 
+<br>
+
 ## 0.88.7 – 24. Dezember 2026
 
 ### Behoben
 
 - **Verbindungsabbruch:** Statt Absturz oder falschem Ergebnis, etwa bei „Rechnung prüfen“, steht jetzt „Keine Verbindung zum Server“.
+
+<br>
 
 ## 0.88.6 – 24. Dezember 2026
 
@@ -319,11 +381,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Anmeldeformular:** Ohne Zimmerart gibt es nur Tagesgäste.
 - **Kleinere Korrekturen** an Störungsmeldungen, schnellem Klicken auf der Startseite, Überblick und Protokoll.
 
+<br>
+
 ## 0.88.5 – 24. Dezember 2026
 
 ### Neu
 
 - **Update-Hinweis:** Der Haupt-Admin sieht oben „Update verfügbar“ und kann den Hinweis bis zur nächsten Version ausblenden.
+
+<br>
 
 ## 0.88.4 – 24. Dezember 2026
 
@@ -335,6 +401,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Pinnwand am Handy:** Die Tagesleiste lässt sich wischen, und ohne angelegte Räume gibt es ein Textfeld.
 
+<br>
+
 ## 0.88.3 – 24. Dezember 2026
 
 ### Neu
@@ -344,6 +412,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Sonstiges
 
 - **Name:** Die App heißt vorerst wieder Con-Verwaltung; Adressen, Daten und Einstellungen bleiben, du musst nichts tun.
+
+<br>
 
 ## 0.88.2 – 24. Dezember 2026
 
@@ -359,6 +429,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Anleitungen** an die App angeglichen.
 
+<br>
+
 ## 0.88.1 – 24. Dezember 2026
 
 ### Neu
@@ -368,6 +440,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Nach Updates** bleiben Seiten nicht mehr leer; sie laden selbst neu, und kurze Aussetzer zählen nicht als Störung.
+
+<br>
 
 ## 0.88.0 – 23. Dezember 2026
 
@@ -385,6 +459,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Name:** Von 0.88.0 bis 0.88.2 hieß die App vorübergehend anders; Adressen, Daten und eigener Seitenname bleiben.
 
+<br>
+
 ## 0.87.1 – 23. Dezember 2026
 
 ### Neu
@@ -400,6 +476,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Sonstiges
 
 - **Datenbank:** Eine kleine Ergänzung läuft beim Veröffentlichen von selbst.
+
+<br>
 
 ## 0.87.0 – 23. Dezember 2026
 
@@ -428,6 +506,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Tests:** Browser-Tests für alle Seiten (docs/Entwicklung.md).
 
+<br>
+
 ## 0.86.3 – 23. Dezember 2026
 
 ### Neu
@@ -445,6 +525,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Mails an Fremde:** Nach der Zusage lassen sich über „Meine Anmeldung“ nur noch wenige Adressen und Personen am Tag eintragen.
 - **„PIN vergessen“-Links** verfallen bei neuer PIN oder geänderter bzw. entfernter E-Mail-Adresse.
 
+<br>
+
 ## 0.86.2 – 23. Dezember 2026
 
 ### Neu
@@ -457,6 +539,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Zugangs-Mail** nennt, wer angemeldet hat, statt von „deiner Zahlung“ zu sprechen.
 - **Doppelte Konten** bei gleichzeitigem Versand und Klick werden verhindert.
+
+<br>
 
 ## 0.86.1 – 23. Dezember 2026
 
@@ -478,6 +562,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Geschlossene Pinnwand:** Ohne Anmeldung ist nicht mehr erkennbar, wer dabei ist; bei „Für alle offen“ bleibt Name und PIN möglich.
 - **Live-Verbindung** alter Geräte endet nach neuer PIN oder Entfernen einer Begleitperson.
 
+<br>
+
 ## 0.86.0 – 23. Dezember 2026
 
 ### Neu
@@ -489,6 +575,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Konten:** Wer ein Konto hat, sieht keine PIN mehr; mit PIN ohne Tisch stehen die PIN-Einstellungen da.
+
+<br>
 
 ## 0.85.3 – 23. Dezember 2026
 
@@ -502,12 +590,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Englisch:** Viele Fehlermeldungen erschienen auf Deutsch, jetzt sind sie übersetzt.
 - **Kleinigkeiten:** Meldung zu langen Eingaben und Abstände bei den Rechnungsangaben.
 
+<br>
+
 ## 0.85.2 – 23. Dezember 2026
 
 ### Neu
 
 - **Updates:** Unter Einstellungen › System stehen Version, Update-Weg, GitHub-Adresse und ausgeblendeter Hinweis.
 - **Demo-Admin:** Sieht „Auftritt“ nur zum Ansehen, darf aber das Farbschema der Startseite ändern.
+
+<br>
 
 ## 0.85.1 – 23. Dezember 2026
 
@@ -519,6 +611,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Pinnwand:** Lange Wörter im Con-Namen brechen um.
+
+<br>
 
 ## 0.85.0 – 23. Dezember 2026
 
@@ -534,6 +628,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Verwendungszweck** steht in Mails nicht mehr doppelt, wenn euer Text schon {Verwendungszweck} enthält.
 
+<br>
+
 ## 0.84.0 – 23. Dezember 2026
 
 ### Neu
@@ -547,6 +643,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Am Handy** ist das Anmeldefenster nicht mehr abgeschnitten.
 
+<br>
+
 ## 0.83.0 – 22. Dezember 2026
 
 ### Neu
@@ -554,6 +652,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Farbschema:** Neun Kombinationen aus zwei Farben, je Con und für die Startseite; Einzelfarben bleiben.
 - **Anpassungen:** Farbfelder statt Liste, kräftigere Töne im Druck, Logo in beiden Farben, deutlicheres Uhr-Symbol.
 - **Demo:** Die Demo-Con nutzt „Himmel & Minze“.
+
+<br>
 
 ## 0.82.3 – 22. Dezember 2026
 
@@ -566,12 +666,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Farbschema:** Gewinn & Verlust und andere Bereiche folgen der gewählten Farbe; Rot steht nur für Verlust.
 
+<br>
+
 ## 0.82.2 – 22. Dezember 2026
 
 ### Neu
 
 - **Mitteilungen:** Bestehende stehen in einer eigenen Karte „Aktuell auf der Pinnwand“, in Gold mit Megafon.
 - **Programm:** Punkte sind grüne Zeilen mit Uhrzeit, nach Tagen geordnet.
+
+<br>
 
 ## 0.82.1 – 22. Dezember 2026
 
@@ -583,6 +687,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Vorschau und Anmeldung:** Der Vorschau-Hinweis bleibt oben, Belegung und Preis stehen in einer Zeile.
+
+<br>
 
 ## 0.82.0 – 22. Dezember 2026
 
@@ -601,6 +707,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Datenbank:** Kleine Ergänzung, vorhandene Daten bleiben unverändert.
 
+<br>
+
 ## 0.81.0 – 22. Dezember 2026
 
 ### Neu
@@ -610,6 +718,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Helfer-Einladung:** Kostenlos ist nur die eingeladene Person. Begleitpersonen zahlen, bis die Orga sie auch als Helfer markiert.
 - **Bisherige Helfer:** Ihre Anmeldungen bleiben kostenlos.
 
+<br>
+
 ## 0.80.0 – 22. Dezember 2026
 
 ### Neu
@@ -618,11 +728,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Finanzübersicht:** Saldo, Kategorien und Helferbereich. Erlassene Beiträge zählen nicht als Ausgaben. Die ZIP enthält auch Ausgaben und Belegkopien.
 - **Aufbewahrung:** Vor dem ersten Eintrag die Frist prüfen. Abschalten oder Löschen der Con entfernt diese Unterlagen nicht.
 
+<br>
+
 ## 0.79.4 – 22. Dezember 2026
 
 ### Neu
 
 - **Kleinigkeiten:** Mehr Platz bei „Deine PIN“, die Live-Demo ist in der README verlinkt.
+
+<br>
 
 ## 0.79.3 – 22. Dezember 2026
 
@@ -634,17 +748,23 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Raumübersicht:** Lädt ein Raumplan-Bild nicht, stehen die Tische als Kacheln da.
 
+<br>
+
 ## 0.79.2 – 22. Dezember 2026
 
 ### Neu
 
 - **Pinnwand:** „Regelerklärer benötigt“ fällt jetzt deutlich auf.
 
+<br>
+
 ## 0.79.1 – 22. Dezember 2026
 
 ### Neu
 
 - **Demo:** Zeigt die neuen Funktionen und setzt sich nach dem Update selbst neu auf.
+
+<br>
 
 ## 0.79.0 – 22. Dezember 2026
 
@@ -662,6 +782,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Anmeldedaten löschen:** Entfernt jetzt auch Zahlungsart und Beleg, Wunsch-Benutzernamen und Links aus Rundmails.
 - **Kleinigkeiten:** Ein- und Mehrzahl stimmen, der Aushang passt auf die Seite, der Überblick zählt dort Personen statt Anmeldungen.
 
+<br>
+
 ## 0.78.0 – 22. Dezember 2026
 
 ### Neu
@@ -676,11 +798,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Rechnungen:** Vorsilbe ohne {JJJJ} blockiert nicht im neuen Jahr, Storno gelingt nur einmal, 0 % Steuer lässt sich speichern.
 - **Oberfläche:** Englisches Protokoll ohne deutsche Reste, bessere Kontraste, nichts abgeschnitten auf schmalen Handys, Hinweise über Fenstern.
 
+<br>
+
 ## 0.77.3 – 22. Dezember 2026
 
 ### Behoben
 
 - **Einstellungen der Con-Verwaltung:** Über den Bereichsüberschriften steht nicht mehr „null“.
+
+<br>
 
 ## 0.77.2 – 19. Dezember 2026
 
@@ -688,12 +814,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Demo:** Auch Admins können den Datenbank-Turbo dort nicht einschalten, nur einen laufenden ausschalten.
 
+<br>
+
 ## 0.77.1 – 19. Dezember 2026
 
 ### Neu
 
 - **Turbo:** Beide Betriebsarten werden erklärt, der aktuelle Zustand steht oben mit Häkchen.
 - **Laufzeit:** Test 1 Stunde, 1 bis 14 Tage oder unbegrenzt bis zum Ausschalten. Laufende Zeiten bleiben, Standard ist aus.
+
+<br>
 
 ## 0.77.0 – 19. Dezember 2026
 
@@ -706,11 +836,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Nach dem Update:** Mit eigener Wrangler-Konfiguration den Zeitplan auf `*/2 * * * *` setzen, damit auch die Mail-Zwischenläufe stattfinden.
 
+<br>
+
 ## 0.76.0 – 15. Dezember 2026
 
 ### Neu
 
 - **Rechnungsvorschau:** PDF als Entwurf öffnen, ohne Rechnungsnummer, Währungssperre, Archivbeleg oder Mailversand.
+
+<br>
 
 ## 0.75.0 – 15. Dezember 2026
 
@@ -730,6 +864,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Nach dem Update:** Eigene Worker-Konfigurationen brauchen das Kompatibilitätsflag `nodejs_als`.
 
+<br>
+
 ## 0.74.0 – 15. Dezember 2026
 
 ### Neu
@@ -738,11 +874,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **VAT-Hinweis:** Britische Rechnung mit Umsatzsteuer ohne VAT-Nummer löst eine Warnung aus, sperrt aber nichts.
 - **Finanzamt-Export:** Bei Großbritannien und den USA mit englischen Überschriften, Zahlen und Datumsformat.
 
+<br>
+
 ## 0.73.3 – 15. Dezember 2026
 
 ### Sonstiges
 
 - **Lizenz:** Kontakt für kommerzielle Lizenzen ist jetzt con@jpfa.eu.
+
+<br>
 
 ## 0.73.2 – 15. Dezember 2026
 
@@ -750,11 +890,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Lizenz:** Kommerzielle Nutzungslizenzen gibt es auf Anfrage (über GitHub). Der Lizenztext PolyForm Noncommercial 1.0.0 bleibt unverändert.
 
+<br>
+
 ## 0.73.1 – 15. Dezember 2026
 
 ### Behoben
 
 - **Englisch:** Beschriftungen im Rechnungsmodul sind jetzt übersetzt.
+
+<br>
 
 ## 0.73.0 – 15. Dezember 2026
 
@@ -769,6 +913,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Datenschutz:** Neue Platzhalter für Rechnungsangaben und Aufbewahrung; die Datenauskunft nennt Rechnungsadresse und Rechnungen.
 - **Bezeichnung:** Statt „Zugesagt“ heißt es überall „Platz zugesagt“.
 
+<br>
+
 ## 0.72.2 – 15. Dezember 2026
 
 ### Neu
@@ -779,11 +925,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Verwaltung:** Der Fokusrahmen im Feld „Springe zu“ wird nicht mehr abgeschnitten.
 
+<br>
+
 ## 0.72.1 – 15. Dezember 2026
 
 ### Neu
 
 - **Texte:** Unterstreichen im Editor, die Platzhalter-Box lässt sich einklappen.
+
+<br>
 
 ## 0.72.0 – 15. Dezember 2026
 
@@ -792,12 +942,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Texteditor:** Infotext, Datenschutz und Zahlungsinfo mit Knöpfen formatieren. Bestehende Texte bleiben gültig, in Mails steht Klartext.
 - **Vorschau:** „Vorschau: so sehen es Teilnehmende“ zeigt die Anmeldeseite mit deinem Entwurf, ohne etwas zu senden.
 
+<br>
+
 ## 0.71.0 – 15. Dezember 2026
 
 ### Neu
 
 - **Darstellung:** System, Hell oder Dunkel wählbar, der Browser merkt es sich.
 - **Bedienung:** Bessere Kontraste, mehr Platz auf kleinen Bildschirmen, mehr Barrierefreiheit.
+
+<br>
 
 ## 0.70.0 – 15. Dezember 2026
 
@@ -812,11 +966,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Anmeldungen und Zimmer:** Wartelistengrenze und Gesamtbelegung stimmen, gleichzeitige Änderungen erzeugen keine Doppelungen.
 - **Pinnwand und Verwaltung:** Alte Antworten überschreiben keine neuen Daten mehr; fehlende englische Texte ergänzt.
 
+<br>
+
 ## 0.69.1 – 15. Dezember 2026
 
 ### Behoben
 
 - **Englisch:** Zeitangaben vom Server, etwa zur Öffnung der Anmeldung, erscheinen jetzt englisch.
+
+<br>
 
 ## 0.69.0 – 15. Dezember 2026
 
@@ -828,11 +986,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Englisch:** Kleinere deutsche Reste entfernt.
 
+<br>
+
 ## 0.68.6 – 15. Dezember 2026
 
 ### Behoben
 
 - **Englisch:** Eingegebene Namen und Texte werden nicht mehr mitübersetzt (z. B. ein Raum „Fisch“ als „Fish“).
+
+<br>
 
 ## 0.68.5 – 15. Dezember 2026
 
@@ -846,6 +1008,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Geschlossene Sicherheitslücken
 
 - **Gesperrter Orga-Link oder entfernter Admin:** Eine offene Live-Verbindung zur geschlossenen Pinnwand wird jetzt beendet.
+
+<br>
 
 ## 0.68.4 – 15. Dezember 2026
 
@@ -867,6 +1031,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Passwortwechsel und Zwei-Faktor:** Andere Geräte werden jetzt auch von der Pinnwand abgemeldet.
 - **PIN vergessen:** Erfundene Namen verbrauchen nicht mehr das Tageskontingent für Mails.
 
+<br>
+
 ## 0.68.3 – 14. Dezember 2026
 
 ### Geschlossene Sicherheitslücken
@@ -874,6 +1040,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Tabellen-Export:** Texte, die mit =, +, - oder @ beginnen, laufen in Excel nicht mehr als Formel.
 - **Textbausteine und Rezepte:** Ändern, ausblenden und löschen dürfen nur noch Admins; neue anlegen darf die Orga weiterhin.
 - **Demo:** Besucher können keine Benachrichtigungen an fremde Geräte schicken und sehen keine Namen echter Admins.
+
+<br>
 
 ## 0.68.2 – 14. Dezember 2026
 
@@ -883,6 +1051,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Anmelde-Einstellungen:** Eine veraltete Seite setzt Preise und „Anmeldung offen“ nicht mehr zurück.
 - **Mails:** Geht keine Mail raus, bleiben die alten Links für Einladung, Zusage und Warteliste gültig.
 - **Warteliste am Tisch:** Gleichzeitige Anfragen überfüllen sie nicht mehr.
+
+<br>
 
 ## 0.68.1 – 14. Dezember 2026
 
@@ -894,6 +1064,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Orga-Link:** Archivieren oder auf Entwurf setzen dürfen nur noch Admins.
 - **Benachrichtigungen:** Push geht nur noch an die Dienste der Browser; je Person bleiben die 10 neuesten Geräte.
+
+<br>
 
 ## 0.68.0 – 14. Dezember 2026
 
@@ -909,6 +1081,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Sperren und Kontaktformular:** Viele gleichzeitige Anfragen umgehen Sperren nicht mehr; Grenzen folgen dem Mail-Tagesmaximum.
 
+<br>
+
 ## 0.67.0 – 14. Dezember 2026
 
 ### Neu
@@ -920,11 +1094,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Texte:** Lange Datenschutztexte blockieren die englische Ansicht nicht mehr.
 
+<br>
+
 ## 0.66.1 – 14. Dezember 2026
 
 ### Neu
 
 - **Ort & Zeitraum:** Menü und Überschriften nennen den Ort zuerst.
+
+<br>
 
 ## 0.66.0 – 14. Dezember 2026
 
@@ -934,6 +1112,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Nach dem Update:** Damit Antworten direkt an die Schreibenden gehen, braucht das Google-Konto das neue Skript.
 - **Ort der Con:** Schon beim Anlegen eintragbar; {Con-Ort} setzt ihn in Texte und die Datenschutz-Vorlage ein.
 
+<br>
+
 ## 0.65.0 – 14. Dezember 2026
 
 ### Neu
@@ -941,6 +1121,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Datenschutz-Vorlage:** 13 Stellen füllen sich aus deinen Einstellungen. Bei eigenem SMTP-Server den Anbieter selbst eintragen.
 - **Ältere Texte:** „Platzhalter einsetzen“ ersetzt unveränderte Vorlagenstellen.
 - **Nur ein Vorschlag:** Die Vorlage ist keine Rechtsberatung, prüfe den Text selbst.
+
+<br>
 
 ## 0.64.1 – 14. Dezember 2026
 
@@ -952,6 +1134,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Von Hand einladen:** Fehlende Namen für {Vorname} oder {Name} werden schon beim Tippen gemeldet, dann wird nichts verschickt.
 
+<br>
+
 ## 0.64.0 – 14. Dezember 2026
 
 ### Neu
@@ -961,17 +1145,23 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Datenschutz-Vorlage:** Neuer Platzhalter {Löschung Konten}, auch die Zugangs-Mail nennt die Frist.
 - **Private Treffen:** Datenschutzhinweis und Impressum lassen sich abschalten.
 
+<br>
+
 ## 0.63.0 – 14. Dezember 2026
 
 ### Neu
 
 - **Impressum:** Ein Text für alle Cons unter Einstellungen, mit Vorlage. Es erscheint als Link unten und auf /impressum.
 
+<br>
+
 ## 0.62.0 – 14. Dezember 2026
 
 ### Neu
 
 - **Kalender-Abo:** Holt dein Kalender regelmäßig ab, verschwinden unnötige Kalender-Knöpfe. „Mein Plan“ zeigt den letzten Abruf.
+
+<br>
 
 ## 0.61.0 – 14. Dezember 2026
 
@@ -988,11 +1178,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Handy:** Die Filterknöpfe der Pinnwand stehen zu zweit nebeneinander.
 - **Englisch:** Raumnamen und eigene Felder bleiben unübersetzt, weitere Übersetzungen ergänzt.
 
+<br>
+
 ## 0.60.2 – 14. Dezember 2026
 
 ### Neu
 
 - **Direkt zur Aufgabe:** „Namensschilder“, „Zimmerverteilung“ und „Zahlungseingang“ führen zum passenden Bereich. Die Suche verbucht nichts.
+
+<br>
 
 ## 0.60.1 – 14. Dezember 2026
 
@@ -1006,6 +1200,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Handy:** Der Einrichtungsassistent passt auf schmale Bildschirme.
 - **Anmeldeformular:** Ohne gewählten Tarif steht „Grundpreis – Tarif noch wählen“ statt „Gesamt“.
 
+<br>
+
 ## 0.60.0 – 14. Dezember 2026
 
 ### Neu
@@ -1014,6 +1210,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Modul „Räume & Tische“:** Lässt sich abschalten, gespeicherte Räume bleiben.
 - **Verwaltung:** Selten gebrauchte Schalter sind ausgeblendet, „Alle Einstellungen zeigen“ holt sie zurück.
 
+<br>
+
 ## 0.59.0 – 13. Dezember 2026
 
 ### Neu
@@ -1021,6 +1219,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Ersteinrichtung:** Erst nur Code, Name und Admin-Zugang, danach ein überspringbarer Assistent in fünf Schritten.
 - **Startseite:** Offene Einrichtungsschritte werden angezeigt und sind unter Einstellungen erreichbar.
 - **Neue Con:** Als Assistent mit drei Fragen zu den Modulen, Vorlagen und Terminvorschau.
+
+<br>
 
 ## 0.58.2 – 13. Dezember 2026
 
@@ -1033,12 +1233,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Entwurf:** Tarif und Ernährung werden nicht mehr still vorbelegt und müssen neu gewählt werden.
 - **Anmeldeformular:** Die Liste fehlender Angaben erscheint auch bei nur einer und ist am Handy sichtbar.
 
+<br>
+
 ## 0.58.1 – 13. Dezember 2026
 
 ### Behoben
 
 - **Handy:** Knöpfe und Datumsfelder überdecken oder überragen nichts mehr.
 - **Zu erledigen:** Der Hinweis zur Pinnwand erscheint nur noch, wenn wirklich niemand hineinkommt.
+
+<br>
 
 ## 0.58.0 – 13. Dezember 2026
 
@@ -1050,12 +1254,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Anmeldeformular:** Liste fehlender Angaben und ein Entwurf auf dem Gerät, ohne Ernährung oder Allergien.
 - **Raumübersicht:** Räume ohne Plan als Tischliste, Status auch ohne Farbe erkennbar, „Mitspielen“ direkt an der Partie.
 
+<br>
+
 ## 0.57.0 – 13. Dezember 2026
 
 ### Neu
 
 - **Raumskizze:** Räume direkt in der Verwaltung zeichnen, mit Tischen, Türen, Fenstern und Beschriftungen.
 - **Programm zwischen den Tischen:** Programmpunkte erscheinen als Banner zur passenden Uhrzeit.
+
+<br>
 
 ## 0.56.2 – 13. Dezember 2026
 
@@ -1066,6 +1274,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Änderungshistorie:** Automatisch ergänzte Standardwerte zählen nicht als Änderung.
+
+<br>
 
 ## 0.56.1 – 13. Dezember 2026
 
@@ -1078,11 +1288,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Kein stilles Überschreiben:** Veraltete Seiten melden „inzwischen geändert“ und lassen sich neu laden.
 
+<br>
+
 ## 0.56.0 – 13. Dezember 2026
 
 ### Neu
 
 - **Raumpläne:** Je Raum ein Bild hochladen und Tische darauf platzieren; die Pinnwand zeigt freie und volle Tische.
+
+<br>
 
 ## 0.55.0 – 13. Dezember 2026
 
@@ -1092,6 +1306,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Grenzen:** Module und bestimmte Fragen stellen nur Admins wieder her; Mails, Zahlungen und gelöschte Daten lassen sich nicht zurücknehmen.
 - **Vergleich über Cons:** Kennzahlen der letzten sechs Cons nebeneinander, auch als CSV.
 - **Runde suchen:** Freies Feld für eigene Spielart.
+
+<br>
 
 ## 0.54.1 – 13. Dezember 2026
 
@@ -1103,6 +1319,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Pinnwand:** „Essen: meine Auswahl“ blendet keine Tische mehr aus, die Orga darf wieder fremde Spiele ändern.
 - **Mein Plan:** Antworten auf Essensfragen ergänzen die Mahlzeiten statt andere zu verdrängen.
+
+<br>
 
 ## 0.54.0 – 13. Dezember 2026
 
@@ -1119,6 +1337,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Statistik:** Beim ersten Besuch stimmen die Con-Tage sofort.
 
+<br>
+
 ## 0.53.0 – 13. Dezember 2026
 
 ### Neu
@@ -1127,6 +1347,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Benachrichtigungen:** Neuer Tisch, freier Platz und Erinnerung vor Partien sind wählbar, anfangs aus.
 - **Offline:** Plan und Infos zeigen den letzten Stand; sie werden beim Abmelden bzw. 14 Tage nach der Con gelöscht.
 - **Datenschutz:** Vorlage und Datenauskunft nennen Favoriten, Benachrichtigungen und Gerätedaten.
+
+<br>
 
 ## 0.52.0 – 12. Dezember 2026
 
@@ -1137,6 +1359,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Kalender-Abo:** Geheimer Link je Person, erneuerbar oder abschaltbar. Endet auch mit Storno, Löschen oder Ende der Con.
 - **Außerdem:** Sprachknopf mit Flagge, Überschneidungen auch mit Programm, Datenschutz nennt den Kalender-Schlüssel.
 
+<br>
+
 ## 0.51.0 – 12. Dezember 2026
 
 ### Neu
@@ -1144,6 +1368,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Kennzahlen sichern:** Vor dem Löschen von Daten oder Con sichert die App Zahlen ohne Namen; kleine Werte stehen als „< 3“.
 - **Löschen geht vor:** Klappt das Sichern nicht, wird trotzdem gelöscht.
 - **Kennzahlen ansehen:** Unter Einstellungen, auch von gelöschten Cons, einzeln löschbar.
+
+<br>
 
 ## 0.50.0 – 12. Dezember 2026
 
@@ -1159,11 +1385,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Handy:** Die Kopfzeile der Verwaltung bricht um.
 
+<br>
+
 ## 0.49.1 – 12. Dezember 2026
 
 ### Neu
 
 - **Englische Datenschutz-Vorlage:** Eingefügt wird die Sprache der Oberfläche. Bei Abweichungen gilt die deutsche Fassung.
+
+<br>
 
 ## 0.49.0 – 12. Dezember 2026
 
@@ -1177,6 +1407,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Englisch:** Kleinere Übersetzungsfehler behoben.
 
+<br>
+
 ## 0.48.0 – 12. Dezember 2026
 
 ### Neu
@@ -1189,12 +1421,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Demo:** Die Demo-Leiste aktualisiert sich nach An- und Abmelden.
 
+<br>
+
 ## 0.47.0 – 12. Dezember 2026
 
 ### Neu
 
 - **Automatisch löschen:** Jeder Löschschritt nach der Con lässt sich 1 bis 365 Tage nach Con-Ende automatisch ausführen.
 - **Nur Admins:** Zum Einschalten ist eine doppelte Bestätigung nötig. Neue Cons aus einer Vorlage übernehmen die Automatik nicht.
+
+<br>
 
 ## 0.46.0 – 9. Dezember 2026
 
@@ -1205,12 +1441,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Pinnwand:** Übersichtlichere Leiste, Spieleliste und Infos; die Admin-Leiste heißt jetzt „Verwaltung“.
 - **Anmeldeseite:** Kürzer; den Benutzernamen wählst du erst beim Festlegen des Passworts.
 
+<br>
+
 ## 0.45.1 – 9. Dezember 2026
 
 ### Neu
 
 - **Anmeldungen:** Neuer Überblick mit Zahlen und übersichtliche Filter, auch am Handy passend.
 - **Neue Bezeichnungen:** „Eingegangen“ heißt für die Orga jetzt „Zu entscheiden“, „Angemeldet“ heißt „Zugesagt“.
+
+<br>
 
 ## 0.45.0 – 9. Dezember 2026
 
@@ -1221,6 +1461,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Demo-Inhalt:** Anmelden ohne Passwort, jede Nacht frische Beispiel-Con; Mails landen im Demo-Postausgang.
 - **Zimmerplan:** „über Belegung“ heißt jetzt „Normalbelegung voll, Zusatzbett“.
 
+<br>
+
 ## 0.44.0 – 8. Dezember 2026
 
 ### Neu
@@ -1229,12 +1471,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Spieletitel:** Schreibweisen mit ä, ö, ü, ae oder ß zählen als dasselbe Spiel; doppelte Wünsche werden zusammengeführt.
 - **Wunschspiele:** Beim Tippen siehst du, ob ein Spiel schon gewünscht oder mitgebracht wird.
 
+<br>
+
 ## 0.43.1 – 8. Dezember 2026
 
 ### Neu
 
 - **Spielräume & Tische:** Neu gegliedert; Einstellungen zum Eröffnen und Mitspielen stehen jetzt dort.
 - **Schalter:** Bei „Mitspielen nur während der Con“ und „Dauerspiele für alle“ ist die gültige Stellung markiert.
+
+<br>
 
 ## 0.43.0 – 8. Dezember 2026
 
@@ -1247,17 +1493,23 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Wunschspiele:** Neues Modul zum Wünschen und Abstimmen, mit Nachricht, wenn jemand das Spiel mitbringt.
 - **Sonstiges:** Hinweise zur Partie bis 1500 Zeichen; Datenschutz-Vorlage um Tarif und Wunschspiele ergänzt.
 
+<br>
+
 ## 0.42.4 – 6. Dezember 2026
 
 ### Behoben
 
 - **Entwurf:** Admins und Orga können die Anmeldeseite einer unveröffentlichten Con wieder ansehen.
 
+<br>
+
 ## 0.42.3 – 6. Dezember 2026
 
 ### Neu
 
 - **Verwaltung:** Oben führt „Alle Cons“ zur Übersicht.
+
+<br>
 
 ## 0.42.2 – 6. Dezember 2026
 
@@ -1267,11 +1519,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Tisch eröffnen:** Beim Laden der Pinnwand kann kein falscher Tag mehr vorausgewählt sein.
 - **Anmeldung:** Fehlt der Datenschutz-Haken oder die Antwort zu Einladungen, springt die Seite jetzt zum Feld.
 
+<br>
+
 ## 0.42.1 – 6. Dezember 2026
 
 ### Neu
 
 - **Orga-Bemerkung:** Ein Hinweis erinnert daran, dass die Person die Bemerkung per Datenauskunft lesen kann.
+
+<br>
 
 ## 0.42.0 – 6. Dezember 2026
 
@@ -1286,6 +1542,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Namensschilder:** Buchstaben wie g oder p werden unten nicht mehr abgeschnitten.
 
+<br>
+
 ## 0.41.0 – 6. Dezember 2026
 
 ### Neu
@@ -1293,6 +1551,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Datenschutz-Vorlage:** Lässt sich per Knopf einfügen; offene Stellen in [Klammern] werden angezeigt.
 - **Name ändern:** Admins können den Namen der Con-Verwaltung auf der Startseite ändern.
 - **Bug melden:** Der Absender wird auf dem Gerät gemerkt.
+
+<br>
 
 ## 0.40.0 – 6. Dezember 2026
 
@@ -1304,6 +1564,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Rundmail:** Neue Mailvorschau mit Beispielperson.
 - **Zwei-Faktor:** Für Teilnehmer-Konten jetzt standardmäßig „Freiwillig“. Gespeicherte „Aus“ oder „Pflicht“ bleiben.
 - **Namensschilder:** Möglichst alle in einer Schriftgröße.
+
+<br>
 
 ## 0.39.0 – 6. Dezember 2026
 
@@ -1317,17 +1579,23 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Pinnwand:** Bis zu drei eigene Felder beim Tisch eröffnen; die Orga kann Pinnwand-Namen ändern.
 - **Namensschilder:** Du wählst, ob Name, Nickname oder beides groß gedruckt wird.
 
+<br>
+
 ## 0.38.4 – 6. Dezember 2026
 
 ### Neu
 
 - **Tischkarte:** Die Startzeit ist deutlicher hervorgehoben.
 
+<br>
+
 ## 0.38.3 – 6. Dezember 2026
 
 ### Behoben
 
 - **Pinnwand-Dialoge:** Beim Markieren von Text gehen keine Eingaben mehr verloren.
+
+<br>
 
 ## 0.38.2 – 6. Dezember 2026
 
@@ -1338,6 +1606,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Sonstiges
 
 - **Technik:** Entwicklungswerkzeuge für Tests aktualisiert.
+
+<br>
 
 ## 0.38.1 – 5. Dezember 2026
 
@@ -1359,12 +1629,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Entwurf und Archiv:** Die Zugangsseite verrät den Namen eines Entwurfs nicht mehr; archivierte Cons zeigen „vorbei“.
 - **Entwicklung:** Eine Lücke in den Entwicklungswerkzeugen wurde durch Aktualisierung geschlossen.
 
+<br>
+
 ## 0.38.0 – 5. Dezember 2026
 
 ### Neu
 
 - **Benutzername:** Teilnehmende können ihn bei der Anmeldung selbst wählen und später ändern.
 - **Nur zum Einloggen:** Auf der Pinnwand steht weiter der Name nach der Namensregel der Con.
+
+<br>
 
 ## 0.37.0 – 5. Dezember 2026
 
@@ -1376,6 +1650,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Technik:** Die Module wurden intern sauberer getrennt. An der Bedienung ändert sich nichts.
 
+<br>
+
 ## 0.36.1 – 5. Dezember 2026
 
 ### Neu
@@ -1385,6 +1661,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Geschlossene Pinnwand:** Inhalte blitzen nicht mehr kurz auf, und die Seite zeigt keine veraltete Fassung.
+
+<br>
 
 ## 0.36.0 – 5. Dezember 2026
 
@@ -1399,6 +1677,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Technik:** Code nach Modulen geordnet. An der Bedienung ändert sich nichts.
 
+<br>
+
 ## 0.35.0 – 5. Dezember 2026
 
 ### Neu
@@ -1408,6 +1688,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Folgen:** Ohne Übernachtung nur Tagesgäste, ohne Konten ist die Pinnwand offen, ohne Einladungen die Anmeldung.
 - **Rechte:** Nur Admins schalten Module. Ist „Protokoll“ aus, wird für diese Con nichts protokolliert.
 
+<br>
+
 ## 0.34.0 – 5. Dezember 2026
 
 ### Neu
@@ -1415,6 +1697,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Protokoll:** Admins sehen, wer wann was geändert hat; alte Einträge werden nach 12 Monaten gelöscht (einstellbar).
 - **Teilnehmer-Konten:** Mehrere zusammen zurücksetzen oder löschen; Anmeldungen und Zahlungen bleiben dabei.
 - **Bug melden:** Neues Pflichtfeld „Absender / Con“.
+
+<br>
 
 ## 0.33.0 – 5. Dezember 2026
 
@@ -1429,6 +1713,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Einladungen:** Neu Eingeladene werden nicht mehr mit „wieder dabei“ begrüßt.
+
+<br>
 
 ## 0.32.3 – 4. Dezember 2026
 
@@ -1445,17 +1731,23 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Sicherheit melden:** Lücken bitte privat über GitHub melden.
 
+<br>
+
 ## 0.32.2 – 4. Dezember 2026
 
 ### Sonstiges
 
 - **Technik:** Automatische Prüfungen und Update-Vorschläge auf GitHub. An der App ändert sich nichts.
 
+<br>
+
 ## 0.32.1 – 4. Dezember 2026
 
 ### Neu
 
 - **Rezepte:** Die Angabe „Ergibt ca. …“ rechnet jetzt mit der Personenzahl mit.
+
+<br>
 
 ## 0.32.0 – 4. Dezember 2026
 
@@ -1467,6 +1759,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Verpflegung:** „Keine“ jetzt auch bei Übernachtung.
 - **Lizenz:** PolyForm Noncommercial 1.0.0 mit Link zum Quellcode unten auf den Seiten.
 
+<br>
+
 ## 0.31.2 – 4. Dezember 2026
 
 ### Neu
@@ -1477,11 +1771,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Kochen und Bestellen:** Einträge von Hand gehen nur noch bei passender Mahlzeit.
 
+<br>
+
 ## 0.31.1 – 4. Dezember 2026
 
 ### Neu
 
 - **Essensplan und Rezepte:** Übersichtlicher am Handy und auf breiten Bildschirmen.
+
+<br>
 
 ## 0.31.0 – 4. Dezember 2026
 
@@ -1491,6 +1789,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Mitmachen:** „Ich koche mit“ und „Ich bestelle mit“; Bestellwünsche mit Namen sieht nur die Orga.
 - **Kochen & Einkaufen:** Kochteams, Bestellliste, Rezepte mit Mengen sowie Einkaufsliste und Kochplan zum Drucken.
 - **Datenschutz:** Die Koch- und Bestellangaben werden mit den Anmelde- bzw. Pinnwand-Daten gelöscht.
+
+<br>
 
 ## 0.30.0 – 4. Dezember 2026
 
@@ -1503,6 +1803,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Anmeldung ändern:** Geschlecht und Rauchen gehen im Formular nicht mehr verloren.
 
+<br>
+
 ## 0.29.0 – 4. Dezember 2026
 
 ### Neu
@@ -1511,17 +1813,23 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Allergie-Angaben:** Admins können falsche oder Spaß-Einträge löschen.
 - **Schnellauswahl:** Kürzere Knöpfe; eigene Spiele bis 100 Plätze.
 
+<br>
+
 ## 0.28.2 – 4. Dezember 2026
 
 ### Neu
 
 - **Zimmervorschlag:** Bei „gleiche Anmeldung“ stehen Anmeldenummer und Mitbewohner dabei.
 
+<br>
+
 ## 0.28.1 – 4. Dezember 2026
 
 ### Behoben
 
 - **Startseite:** Abstand bei den archivierten Cons korrigiert.
+
+<br>
 
 ## 0.28.0 – 4. Dezember 2026
 
@@ -1531,6 +1839,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Testmail:** Vor dem Speichern wird getestet, Fehlermeldungen sagen, was zu tun ist.
 - **Tagesgrenze:** Einstellbar; Passwörter und Schlüssel werden verschlüsselt gespeichert.
 - **Anmeldungen:** Die Liste zeigt zuerst alles außer storniert und geghostet.
+
+<br>
 
 ## 0.27.0 – 4. Dezember 2026
 
@@ -1544,11 +1854,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Archivierte Cons:** Admins können sie wieder öffnen.
 
+<br>
+
 ## 0.26.1 – 4. Dezember 2026
 
 ### Neu
 
 - **Zimmerplan:** Symbole statt Buchstaben für Geschlecht und Rauchen.
+
+<br>
 
 ## 0.26.0 – 4. Dezember 2026
 
@@ -1558,11 +1872,15 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Automatisch zuordnen:** Berücksichtigt beides; passt kein Zimmer, bleibt die Person offen.
 - **Datenschutz:** Die Angaben werden nach der Con gelöscht; Vorlage ergänzt.
 
+<br>
+
 ## 0.25.1 – 4. Dezember 2026
 
 ### Neu
 
 - **Zimmerart wählen:** Die Erklärung zeigt „An“ und „Aus“ getrennt.
+
+<br>
 
 ## 0.25.0 – 4. Dezember 2026
 
@@ -1572,12 +1890,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Preise:** Der Aufschlag „Verpflegung pro Tag“ entfällt; alte Preise werden beim Update betragsgleich umgerechnet.
 - **Tagesgäste:** „Pflicht“ heißt jetzt „Immer dabei“; Hinweis bei fehlendem Preis mit Verpflegung.
 
+<br>
+
 ## 0.24.0 – 4. Dezember 2026
 
 ### Neu
 
 - **Rechte:** Zusage, Warteliste, Nachrücken und Ghosten dürfen nur noch Admins, nicht Orga-Links.
 - **Übernachtungspreis:** Je Zimmerart oder ein Preis für alle.
+
+<br>
 
 ## 0.23.0 – 4. Dezember 2026
 
@@ -1591,6 +1913,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Zimmer ändern:** Die Bettenzahl springt nicht mehr auf 1.
 
+<br>
+
 ## 0.22.0 – 4. Dezember 2026
 
 ### Neu
@@ -1601,6 +1925,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Ohne Zimmerwahl:** Die Anmeldung fragt nur Übernachtung und Wunsch-Zimmerpartner.
 - **Zimmer zuordnen:** Ein Vorschlag lässt sich prüfen, ändern und erst dann übernehmen.
 - **Überbuchung:** Hinweise bei Zusagen über die Plätze hinaus.
+
+<br>
 
 ## 0.21.1 – 4. Dezember 2026
 
@@ -1613,12 +1939,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Sammelzusage:** Wird als Ganzes gespeichert; bricht sie ab, ändert sich nichts.
 
+<br>
+
 ## 0.21.0 – 4. Dezember 2026
 
 ### Neu
 
 - **Schnellauswahl:** Orga und Admins verwalten sie; neu „Fillergames“, bis 16 eigene Spiele, Einträge ausblendbar.
 - **Neue Con aus Vorlage:** Übernimmt die Schnellauswahl.
+
+<br>
 
 ## 0.20.0 – 4. Dezember 2026
 
@@ -1632,6 +1962,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Unbekannte Con-Adresse:** Zeigt „Diese Con gibt es nicht“ statt einer leeren Pinnwand.
+
+<br>
 
 ## 0.19.0 – 3. Dezember 2026
 
@@ -1647,6 +1979,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Einladungen:** Zeigen den aktuellen Stand der Anmeldung.
 
+<br>
+
 ## 0.18.0 – 3. Dezember 2026
 
 ### Neu
@@ -1658,17 +1992,23 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Archivierte Cons:** Die Pinnwand meldet keinen Fehler mehr.
 
+<br>
+
 ## 0.17.0 – 3. Dezember 2026
 
 ### Neu
 
 - **Verwaltung:** Übersichtlicheres Menü mit fünf aufklappbaren Gruppen.
 
+<br>
+
 ## 0.16.1 – 3. Dezember 2026
 
 ### Neu
 
 - **Aushang:** Passt sich an, ob die Pinnwand nur für Angemeldete ist.
+
+<br>
 
 ## 0.16.0 – 3. Dezember 2026
 
@@ -1683,6 +2023,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Konten:** Personen mit Konto gelten nicht mehr als „ohne Handy eingetragen“.
+
+<br>
 
 ## 0.15.0 – 3. Dezember 2026
 
@@ -1699,6 +2041,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Anmeldedaten löschen:** Listen bleiben nicht mehr bei „Lädt“ hängen; Gelöschtes zählt nicht mehr mit.
 
+<br>
+
 ## 0.14.0 – 3. Dezember 2026
 
 ### Neu
@@ -1706,6 +2050,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Textbausteine und Platzhalter:** Für Rundmails und Einladungen, mit Prüfung vor dem Versand.
 - **Einladungen:** Vollständiger Brief mit eigenem Betreff.
 - **Updates:** Die Startseite bietet an, die Update-Funktion einzurichten.
+
+<br>
 
 ## 0.13.3 – 2. Dezember 2026
 
@@ -1717,6 +2063,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 
 - **Benachrichtigungen:** „an“ wird nicht mehr fälschlich angezeigt.
 
+<br>
+
 ## 0.13.2 – 2. Dezember 2026
 
 ### Neu
@@ -1724,12 +2072,16 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Daten löschen:** Geht jetzt auch vor der Con, mit deutlicher Warnung.
 - **Orga-Hinweise:** Werden als A4-Seiten mit Seitenzahlen gedruckt.
 
+<br>
+
 ## 0.13.1 – 2. Dezember 2026
 
 ### Neu
 
 - **Update-Hinweis:** Führt direkt zu GitHub, wenn du einmal deine Projektadresse einträgst.
 - **Nach dem Update:** Kopien vom Deploy-Knopf legen „Update holen“ über den Hinweis mit „Commit changes“ an.
+
+<br>
 
 ## 0.13.0 – 2. Dezember 2026
 
@@ -1739,6 +2091,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Nach dem Update:** Der bisherige Admin heißt „admin“; solange er allein ist, geht es auch ohne Benutzernamen.
 - **Wiederherstellungscode:** Jederzeit neu erzeugbar.
 - **Will ich spielen:** Zeigt Interesse an mitgebrachten Spielen.
+
+<br>
 
 ## 0.12.0 – 2. Dezember 2026
 
@@ -1752,6 +2106,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 - **Farbschema:** Auf der Startseite automatisch oder fest.
 - **Zwei-Faktor:** Gleich bei der Einrichtung, mit Wiederherstellungscode.
 
+<br>
+
 ## 0.11.0 – 2. Dezember 2026
 
 ### Neu
@@ -1763,6 +2119,8 @@ Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English 
 ### Behoben
 
 - **Schmale Handys:** Nichts ragt mehr über den Rand.
+
+<br>
 
 ## 0.10.0 – 2. Dezember 2026
 

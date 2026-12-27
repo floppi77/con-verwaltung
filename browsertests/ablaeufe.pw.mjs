@@ -514,7 +514,7 @@ test('Protokoll: Suche auf Englisch, der Cursor bleibt beim Tippen im Feld', asy
 
 test('Anmeldung: Aufsichtsperson folgt der Namenskorrektur, gleiche Vornamen in den Kosten unterscheidbar', async ({ open }) => {
   const p = await open('gast', '/c/demo/anmeldung'), a = p.locator('.person').nth(0), b = p.locator('.person').nth(1), set = async (x, f, l) => { await x.locator('[data-k=first]').fill(f); await x.locator('[data-k=last]').fill(l); }, ward = b.locator('[data-k=guardian]');
-  await p.locator('button', { hasText: 'Begleitperson hinzufügen' }).click(); await expect(b.locator('[data-k=first]')).toBeFocused(); await set(a, 'Mira', 'Somer'); await set(b, 'Mira', 'Klein'); await b.locator('input[aria-label="Unter 18"]').check({ force: true });
+  await p.locator('button', { hasText: 'Begleitperson hinzufügen' }).click(); await expect(b.locator('[data-k=first]')).toBeFocused(); await set(a, 'Mira', 'Somer'); await set(b, 'Mira', 'Klein'); const u18 = b.locator('input[aria-label="Unter 18"]'); await u18.evaluate(e => e.scrollIntoView({ block: 'center' })); await u18.check({ force: true }); // sonst liegt er je nach Schrift unter der festen Leiste
   await expect(ward).toHaveValue('Mira Somer'); await a.locator('[data-k=last]').fill('Sommer'); await expect(ward).toHaveValue('Mira Sommer');
   await a.locator('[data-k=first]').fill('Ina'); await expect(ward).toHaveValue('Ina Sommer');
   // Selbst eingetragener Name bleibt

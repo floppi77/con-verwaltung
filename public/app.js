@@ -1304,7 +1304,7 @@ async function load() {
     $('main').replaceChildren(el('div', { class: 'err', text: e.offline || e.status === 503 ? e.message : 'Keine Verbindung: ' + e.message }));
     return;
   }
-  route();
+  if (/^#\/einstellungen/.test(location.hash)) rerenderSettings(); else route(); // stand die Seite schon da, bleibt der Fokus
 }
 // Meldung der vorigen Seite nicht über der neuen stehen lassen; eine gerade erst gezeigte („Gespeichert“ mit Weiterleitung) bleibt
 window.addEventListener('hashchange', () => { if (Date.now() - toastAt > 700) document.querySelectorAll('.toast').forEach(t => t.remove()); route(); });

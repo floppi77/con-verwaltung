@@ -244,7 +244,7 @@ export function statistikSection(k) {
       x.v && (all || i === top) ? el('span', { class: 'st-n' + (all ? '' : i < n * 0.2 ? ' l' : i > n * 0.8 - 1 ? ' r' : ''), style: `--p:${(x.v / max).toFixed(4)}`, text: num(x.v) }) : null)),
     b.ticks ? el('span', { class: 'st-tick' + (all ? '' : ' free'), 'aria-hidden': 'true', text: b.ticks[i] }) : null));
     return el('div', { class: 'st-chart' },
-      el('div', { class: 'st-cols', role: 'group', 'aria-label': title, style: `grid-template-columns:repeat(${n},minmax(0,1fr))`, onpointerleave: () => { read.textContent = ' '; } }, buttons), // i18n-ok: CSS
+      el('div', { class: 'st-cols', role: 'group', 'aria-label': title, onpointerleave: () => { read.textContent = ' '; } }, buttons),
       b.axis ? el('div', { class: 'st-axis', 'aria-hidden': 'true' }, el('span', { text: b.axis[0] }), el('span', { text: b.axis[1] })) : null, read);
   }
   const blockView = (b, title) => [b.title ? el('h4', { class: 'st-h', text: b.title }) : null,

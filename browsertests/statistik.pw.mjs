@@ -56,6 +56,14 @@ test('Statistiken: Reiter mit der Tastatur, Nerdkram, alte Adresse kennzahlen', 
   await expect(p.locator('#st-tab-gesichert')).toHaveAttribute('aria-selected', 'true'); await expect(p).toHaveURL(/#\/einstellungen\/statistik$/);
 });
 
+test('Einstellungen: Lädt im Hintergrund noch etwas nach, bleibt der Fokus am gewählten Knopf', async ({ open }) => {
+  let go, asked; const gate = new Promise(r => { go = r; }), hit = new Promise(r => { asked = r; });
+  const p = await open('admin', '/#/', { vor: async q => { await q.route('**/api/cons', async r => { asked(); await gate; await r.continue(); }); } });
+  await route(p); await hit; await p.goto(HOME); const tab = p.locator('#st-tab-nerd'); // „cons“ fragt die Seite erst, wenn sie ihren Status kennt
+  await expect(p.locator('#st-sel')).toBeVisible(); await tab.focus(); await tab.evaluate(e => { e.dataset.alt = '1'; });
+  go(); await expect(tab).not.toHaveAttribute('data-alt'); await expect(tab).toBeFocused(); // neu gezeichnet, Fokus geblieben
+});
+
 test('Statistiken: Verweis aus der Verwaltung wählt die Con vor', async ({ open }) => {
   const p = await open('admin', '/c/demo/verwaltung#ueberblick'); let demo;
   const asked = await route(p, q => { const x = q === 'all' ? alle : eine; return { ...x, cons: demo, selected: q === 'all' ? demo.map(c => c.id) : [q] }; });

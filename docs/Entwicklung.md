@@ -47,7 +47,7 @@ Fehler melden, Ideen vorschlagen und Code beitragen: siehe [CONTRIBUTING.md](../
 
 ## Regeln für Änderungen
 
-- **Zwei Sprachen:** Neue Texte stehen auf Deutsch im Code und auf Englisch in `src/i18n/en.json`. `npm run check:js` meldet fehlende. Änderungen kommen als je ein kurzer Satz in `CHANGELOG.md` und `CHANGELOG.en.md`.
+- **Zwei Sprachen:** Neue Texte stehen auf Deutsch im Code und auf Englisch in `src/i18n/en.json`. `npm run check:js` meldet fehlende. Änderungen kommen als je ein kurzer Satz in `CHANGELOG.md` und `CHANGELOG.en.md`; zwischen zwei Versionen steht eine Zeile `<br>` als Abstand.
 - **Pinnwand:** Quellen nur in `client/pinnwand/` ändern, danach `npm run build:pinnwand`. Module sehen den Kern nur über `ctx`, der Kern ruft Module nur mit `modCall`.
 - **Stand der Pinnwand (`cons.rev`):** Alles, was auf der Pinnwand erscheint, wird je Stand nur einmal zusammengestellt (`buildPart` in `src/module/pinnwand/board.ts`). Wer etwas daran ändert, zählt `rev` hoch: `bump` im selben `batch` oder `runBump`. Sonst bleibt die Anzeige bis zu 10 Minuten alt. `rev` wird nie kleiner. Was von der Uhrzeit abhängt, gehört nach `boardText`.
 - **Datenbank:** Migrationen fügen nur hinzu. Vorhandene Dateien in `migrations/` nie umbenennen oder inhaltlich ändern. Vor dem Anwenden auf echte Daten sichern und an einer lokalen Kopie ausprobieren.

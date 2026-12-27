@@ -3,13 +3,13 @@ import fs from 'node:fs';
 const KIND = { Neu: 'New', Behoben: 'Fixed', 'Geschlossene Sicherheitslücken': 'Security fixes', Sonstiges: 'Other' }, MAX = 200;
 const MON = { Januar: 'January', Februar: 'February', März: 'March', April: 'April', Mai: 'May', Juni: 'June', Juli: 'July', August: 'August', September: 'September', Oktober: 'October', November: 'November', Dezember: 'December' };
 const bad = [], read = f => {
-  const out = []; let v, s;
-  for (const [i, l] of fs.readFileSync(f, 'utf8').split('\n').entries()) {
+  const out = [], lines = fs.readFileSync(f, 'utf8').split('\n'); let v, s;
+  for (const [i, l] of lines.entries()) {
     const at = f + ':' + (i + 1) + ' ';
-    if (l.startsWith('## ')) { out.push(v = { head: l.slice(3), at, parts: [] }); s = null; }
+    if (l.startsWith('## ')) { if (v && lines[i - 2] !== '<br>') bad.push(at + 'vor der Version fehlt die Zeile „<br>“ (Abstand)'); out.push(v = { head: l.slice(3), at, parts: [] }); s = null; }
     else if (l.startsWith('### ')) { if (v) v.parts.push(s = { name: l.slice(4), n: 0 }); }
     else if (/^\s*[-*] /.test(l)) { if (!s) bad.push(at + 'Punkt ohne Abschnitt'); else s.n++; if (/^\s/.test(l)) bad.push(at + 'eingerückter Unterpunkt'); if (l.length > MAX) bad.push(at + l.length + ' Zeichen, höchstens ' + MAX); }
-    else if (v && l.trim()) bad.push(at + 'Text außerhalb der Punkte: ' + l.slice(0, 60));
+    else if (v && l.trim() && l !== '<br>') bad.push(at + 'Text außerhalb der Punkte: ' + l.slice(0, 60));
   }
   return out;
 };

@@ -99,6 +99,7 @@
   @media (max-width:740px) and (max-height:540px) and (orientation:landscape){.ls-l{display:none}.ls-k{display:inline}}
   @media (max-width:479px){.ls-l{display:none}.ls-k{display:inline}}
   @media (max-width:379px){.ls-up{gap:4px 8px;font-size:12.5px}.ls-up .ls-v{display:none}.leiste{font-size:10.5px}.ls-in{gap:0}.ls-con{gap:1px}.ls-sep{margin:0 2px}.ls-b{padding:0 3px}.ls-pick{flex-basis:52px}}
+  @media (min-width:310px) and (max-width:345px){.leiste{font-size:10px}.ls-b{padding:0 1px;letter-spacing:-.03em}.ls-sep{margin:0 1.5px}.ls-pick{flex-basis:46px}} /* breite Ersatzschriften (DejaVu, Verdana) passen sonst nicht */
   @media (max-width:309px){.ls-in .ls-b{flex:1 1 0;min-width:0}.ls-con{flex:4 1 0}.ls-in .ls-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* Klapphandy außen, stark vergrößert: nur Symbole, vorgelesen wird der Text weiter */
   @media (prefers-reduced-motion:reduce){.leiste,.ls-pick .ls-auf{transition:none}}
   @media print{.leiste,.ls-up{display:none!important}}

@@ -2,6 +2,20 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.94.1 – 27 December 2026
+
+### Fixed
+
+- **Statistics:** In Safari 27.2 the page no longer takes several seconds to appear.
+- **Top menu:** The labels fit their buttons even at 320 pixels wide with a wide font.
+- **Settings:** If you use the keyboard while the page is still loading, you stay on the button you chose.
+
+### Other
+
+- **Change list:** There is more space between the versions.
+
+<br>
+
 ## 0.94.0 – 27 December 2026
 
 ### New
@@ -21,6 +35,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Before deleting** con data, more figures are kept.
 - **Project tidied:** Old documents removed; the changelog is shorter and now also available in English.
 
+<br>
+
 ## 0.93.7 – 27 December 2026
 
 ### Fixed
@@ -34,11 +50,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Home page** loads faster with many cons.
 
+<br>
+
 ## 0.93.6 – 27 December 2026
 
 ### Fixed
 
 - **Usage:** On narrow phones, the percentages for the last 7 days no longer overlap.
+
+<br>
 
 ## 0.93.5 – 27 December 2026
 
@@ -53,6 +73,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Minor fixes:** German text in the English view, Kitchen on narrow screens, registration form.
 
+<br>
+
 ## 0.93.4 – 27 December 2026
 
 ### Fixed
@@ -62,6 +84,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Error messages** now appear only once, right next to the field.
 - **Open board:** Cooking entries and deleted data now update by themselves within a few minutes.
 - **Saving:** If the database drops out mid-save, everyone now sees the saved change.
+
+<br>
 
 ## 0.93.3 – 27 December 2026
 
@@ -85,6 +109,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Kitchen without names:** Differently spelt names, email addresses, phone numbers and web addresses are now hidden.
 
+<br>
+
 ## 0.93.2 – 27 December 2026
 
 ### New
@@ -103,6 +129,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Kitchen without names:** Names in allergy entries are hidden; if in doubt, the kitchen is told to ask the organisers.
 - **After updating:** Check any printouts or kitchen links without names that you have already shared.
 
+<br>
+
 ## 0.93.1 – 27 December 2026
 
 ### New
@@ -119,6 +147,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Arrivals and invitations:** Late arrivals no longer count as missing; “last con” is correct.
 - **Minor fixes** to registration, board and Kitchen.
 
+<br>
+
 ## 0.93.0 – 27 December 2026
 
 ### New
@@ -131,6 +161,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Room plan:** A child and their supervisor are no longer separated.
 - **Data access report:** The English version is now fully translated.
+
+<br>
 
 ## 0.92.3 – 26 December 2026
 
@@ -145,6 +177,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **Payment:** The registration page preview follows every entry and says which details are missing.
+
+<br>
 
 ## 0.92.2 – 26 December 2026
 
@@ -163,11 +197,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Backups:** Old backups are reliably deleted; unsubscribes survive restoring.
 - **Minor fixes** to payment, package holiday, board, colour scheme and problem reports.
 
+<br>
+
 ## 0.92.1 – 26 December 2026
 
 ### Fixed
 
 - **Country & law:** Plain icon, bank transfer and other payment methods listed separately, draft note now for every country.
+
+<br>
 
 ## 0.92.0 – 26 December 2026
 
@@ -186,6 +224,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Minor fixes** to registration, English texts and recipe printouts.
 
+<br>
+
 ## 0.91.3 – 26 December 2026
 
 ### New
@@ -198,6 +238,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Kitchen without names:** Names typed into entries are also hidden when printing from Management, where recognised.
 - **Recipes:** Now “no allergens detected”, with a reminder to check the packaging; one English question is fixed.
 
+<br>
+
 ## 0.91.2 – 26 December 2026
 
 ### Other
@@ -205,6 +247,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Templates:** They are not legal advice; you confirm before inserting that you will check the text. Saved texts stay as they are.
 - **After updating:** Newly inserted templates start with a line in [brackets] that you must delete once checked.
 - **Minor:** “Not tax advice” is clearer, also on the income statement and tax data; short messages use full width on phones.
+
+<br>
 
 ## 0.91.1 – 26 December 2026
 
@@ -215,6 +259,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Registration:** Switching language keeps your entries; supervisor name updates, and surnames distinguish shared first names.
 - **Colour scheme:** Only the small preview changes before saving; on the home page the choice applies at once.
 - **Search:** “Jump to …” and the log find both German and English terms.
+
+<br>
 
 ## 0.91.0 – 26 December 2026
 
@@ -228,6 +274,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Warnings** have the same colour in every colour scheme.
 
+<br>
+
 ## 0.90.1 – 25 December 2026
 
 ### New
@@ -238,6 +286,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **On phones:** Long names in the registration list wrap, and the first-con hint uses the full width.
+
+<br>
 
 ## 0.90.0 – 25 December 2026
 
@@ -260,17 +310,23 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Revoked links:** Organiser and kitchen links stay revoked, even after restoring an older backup.
 
+<br>
+
 ## 0.88.11 – 25 December 2026
 
 ### New
 
 - **Kitchen:** “Print without names” shows only the number of people for allergies, vegan and vegetarian.
 
+<br>
+
 ## 0.88.10 – 25 December 2026
 
 ### Fixed
 
 - **On phones,** long error messages in the save bar now use the full width.
+
+<br>
 
 ## 0.88.9 – 25 December 2026
 
@@ -283,6 +339,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **Minor fixes:** notice sheet and QR codes work without https again; payment info, programme times and organiser links.
+
+<br>
 
 ## 0.88.8 – 25 December 2026
 
@@ -299,11 +357,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Admin sign-in:** Attempts without a password no longer lock you out.
 - **On phones:** Half-filled forms survive rotating the device; minor display glitches fixed.
 
+<br>
+
 ## 0.88.7 – 24 December 2026
 
 ### Fixed
 
 - **Lost connection:** Instead of crashing or giving a false result, such as on invoice checks, pages now say there is no connection.
+
+<br>
 
 ## 0.88.6 – 24 December 2026
 
@@ -319,11 +381,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Registration form:** Without any room type, only day guests are offered.
 - **Minor fixes** to problem reports, fast clicking on the home page, Overview and the log.
 
+<br>
+
 ## 0.88.5 – 24 December 2026
 
 ### New
 
 - **Update notice:** The main admin sees “Update available” at the top and can hide it until the next version.
+
+<br>
 
 ## 0.88.4 – 24 December 2026
 
@@ -335,6 +401,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Board on phones:** The day bar can be swiped, and without any rooms you get a text field instead.
 
+<br>
+
 ## 0.88.3 – 24 December 2026
 
 ### New
@@ -344,6 +412,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Other
 
 - **Name:** The app is called Con-Verwaltung again for now; addresses, data and settings stay, nothing to do.
+
+<br>
 
 ## 0.88.2 – 24 December 2026
 
@@ -359,6 +429,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Guides** updated to match the app.
 
+<br>
+
 ## 0.88.1 – 24 December 2026
 
 ### New
@@ -368,6 +440,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **After updates** pages no longer stay blank; they reload by themselves, and brief glitches are not reported as problems.
+
+<br>
 
 ## 0.88.0 – 23 December 2026
 
@@ -385,6 +459,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Name:** From 0.88.0 to 0.88.2 the app briefly had a different name; addresses, data and your site name stay.
 
+<br>
+
 ## 0.87.1 – 23 December 2026
 
 ### New
@@ -400,6 +476,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Other
 
 - **Database:** A small addition runs by itself when you publish.
+
+<br>
 
 ## 0.87.0 – 23 December 2026
 
@@ -428,6 +506,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Testing:** Browser tests for all pages (docs/Entwicklung.md).
 
+<br>
+
 ## 0.86.3 – 23 December 2026
 
 ### New
@@ -445,6 +525,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Mail to strangers:** After confirmation, only a few addresses and people can be added per day via “My registration”.
 - **“Forgot PIN” links** expire when the PIN changes or the email address is changed or removed.
 
+<br>
+
 ## 0.86.2 – 23 December 2026
 
 ### New
@@ -457,6 +539,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Access email** now says who registered you instead of referring to “your payment”.
 - **Duplicate accounts** from a simultaneous email and click are prevented.
+
+<br>
 
 ## 0.86.1 – 23 December 2026
 
@@ -478,6 +562,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Closed board:** Without sign-in you cannot find out who attends; with open access, name and PIN still work.
 - **Live connections** of old devices end after a new PIN or after removing a companion.
 
+<br>
+
 ## 0.86.0 – 23 December 2026
 
 ### New
@@ -489,6 +575,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **Accounts:** Account holders no longer see a PIN, and PIN users without a table now see their PIN settings.
+
+<br>
 
 ## 0.85.3 – 23 December 2026
 
@@ -502,12 +590,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **English:** Many error messages appeared in German; they are now translated.
 - **Minor:** Better message for over-long entries and spacing in the invoice details.
 
+<br>
+
 ## 0.85.2 – 23 December 2026
 
 ### New
 
 - **Updates:** Settings › System shows the version, update method, GitHub address and the hidden notice.
 - **Demo admin:** Sees the appearance settings read-only, but may change the home page colour scheme.
+
+<br>
 
 ## 0.85.1 – 23 December 2026
 
@@ -519,6 +611,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **Board:** Long words in the con name now wrap.
+
+<br>
 
 ## 0.85.0 – 23 December 2026
 
@@ -534,6 +628,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Payment reference** is no longer repeated if your text already contains {Verwendungszweck}.
 
+<br>
+
 ## 0.84.0 – 23 December 2026
 
 ### New
@@ -547,6 +643,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **On phones,** the sign-in window is no longer cut off.
 
+<br>
+
 ## 0.83.0 – 22 December 2026
 
 ### New
@@ -554,6 +652,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Colour scheme:** Nine two-colour combinations per con and for the home page; single colours remain.
 - **Tweaks:** Colour swatches instead of a list, stronger print tones, two-colour logo, clearer clock icon.
 - **Demo:** The demo con uses the sky and mint scheme.
+
+<br>
 
 ## 0.82.3 – 22 December 2026
 
@@ -566,12 +666,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Colour scheme:** Profit & loss and other areas follow your colour; red now only means a loss.
 
+<br>
+
 ## 0.82.2 – 22 December 2026
 
 ### New
 
 - **Announcements:** Existing ones are in their own card for what is currently on the board, in gold with a megaphone.
 - **Programme:** Items are green rows with the time, grouped by day.
+
+<br>
 
 ## 0.82.1 – 22 December 2026
 
@@ -583,6 +687,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **Preview and registration:** The preview note stays at the top, and occupancy and price share a line.
+
+<br>
 
 ## 0.82.0 – 22 December 2026
 
@@ -601,6 +707,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Database:** A small addition; existing data is unchanged.
 
+<br>
+
 ## 0.81.0 – 22 December 2026
 
 ### New
@@ -610,6 +718,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Helper invitation:** Only the invited person is free. Companions pay until the organisers mark them as helpers too.
 - **Existing helpers:** Their registrations stay free.
 
+<br>
+
 ## 0.80.0 – 22 December 2026
 
 ### New
@@ -618,11 +728,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Finance overview:** Balance, categories and a helper section. Waived fees are not expenses. The ZIP also contains expenses and receipt copies.
 - **Retention:** Check the period before the first entry. Switching it off or deleting the con does not remove these records.
 
+<br>
+
 ## 0.79.4 – 22 December 2026
 
 ### New
 
 - **Small things:** More room under “Your PIN”, the live demo is linked in the README.
+
+<br>
 
 ## 0.79.3 – 22 December 2026
 
@@ -634,17 +748,23 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Room view:** If a floor plan image does not load, the tables appear as tiles.
 
+<br>
+
 ## 0.79.2 – 22 December 2026
 
 ### New
 
 - **Board:** “Rules explainer needed” now stands out clearly.
 
+<br>
+
 ## 0.79.1 – 22 December 2026
 
 ### New
 
 - **Demo:** Shows the new features and rebuilds itself after the update.
+
+<br>
 
 ## 0.79.0 – 22 December 2026
 
@@ -662,6 +782,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Delete registration data:** Now also removes payment method and receipt, preferred usernames and links from mass emails.
 - **Small things:** Singular and plural are right, the notice fits on the page, the overview counts people instead of registrations there.
 
+<br>
+
 ## 0.78.0 – 22 December 2026
 
 ### New
@@ -676,11 +798,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Invoices:** A prefix without {JJJJ} no longer blocks the new year, an invoice can only be cancelled once, 0% tax can be saved.
 - **Interface:** No German leftovers in the English log, better contrast, nothing cut off on narrow phones, notes show above windows.
 
+<br>
+
 ## 0.77.3 – 22 December 2026
 
 ### Fixed
 
 - **Con-Verwaltung settings:** The word “null” no longer appears above the section headings.
+
+<br>
 
 ## 0.77.2 – 19 December 2026
 
@@ -688,12 +814,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Demo:** Even admins cannot switch on the database turbo there, only switch off a running one.
 
+<br>
+
 ## 0.77.1 – 19 December 2026
 
 ### New
 
 - **Turbo:** Both modes are explained, and the current state is listed first with a tick.
 - **Duration:** One-hour test, 1 to 14 days, or unlimited until switched off. Running periods stay as planned; off is still the default.
+
+<br>
 
 ## 0.77.0 – 19 December 2026
 
@@ -706,11 +836,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **After updating:** With your own Wrangler configuration, set the schedule to `*/2 * * * *` so that the extra mail runs happen too.
 
+<br>
+
 ## 0.76.0 – 15 December 2026
 
 ### New
 
 - **Invoice preview:** Open a draft PDF without an invoice number, currency lock, archive copy or email.
+
+<br>
 
 ## 0.75.0 – 15 December 2026
 
@@ -730,6 +864,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **After updating:** Your own Worker configurations need the compatibility flag `nodejs_als`.
 
+<br>
+
 ## 0.74.0 – 15 December 2026
 
 ### New
@@ -738,11 +874,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **VAT warning:** A UK invoice with VAT but no VAT number raises a warning but blocks nothing.
 - **Tax office export:** For the UK and USA with English headings, number and date formats.
 
+<br>
+
 ## 0.73.3 – 15 December 2026
 
 ### Other
 
 - **Licence:** The contact for commercial licences is now con@jpfa.eu.
+
+<br>
 
 ## 0.73.2 – 15 December 2026
 
@@ -750,11 +890,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Licence:** Commercial usage licences are available on request (via GitHub). The PolyForm Noncommercial 1.0.0 licence text is unchanged.
 
+<br>
+
 ## 0.73.1 – 15 December 2026
 
 ### Fixed
 
 - **English:** Labels in the invoice module are now translated.
+
+<br>
 
 ## 0.73.0 – 15 December 2026
 
@@ -769,6 +913,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Privacy:** New placeholders for invoice details and retention; the data access report lists billing address and invoices.
 - **Wording:** “Confirmed” is now “Place confirmed” everywhere.
 
+<br>
+
 ## 0.72.2 – 15 December 2026
 
 ### New
@@ -779,11 +925,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Management:** The focus outline on “Jump to …” is no longer cut off.
 
+<br>
+
 ## 0.72.1 – 15 December 2026
 
 ### New
 
 - **Texts:** Underlining in the editor, and the placeholder box can be collapsed.
+
+<br>
 
 ## 0.72.0 – 15 December 2026
 
@@ -792,12 +942,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Text editor:** Format info text, privacy and payment info with buttons. Existing texts stay valid; emails get plain text.
 - **Preview:** “Preview: how participants see it” shows the registration page with your draft, without sending anything.
 
+<br>
+
 ## 0.71.0 – 15 December 2026
 
 ### New
 
 - **Appearance:** Choose system, light or dark; the browser remembers it.
 - **Usability:** Better contrast, more room on small screens, more accessible.
+
+<br>
 
 ## 0.70.0 – 15 December 2026
 
@@ -812,11 +966,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Registrations and rooms:** Waiting-list limit and total occupancy are right, simultaneous changes no longer cause duplicates.
 - **Board and management:** Late replies no longer overwrite newer data; missing English texts added.
 
+<br>
+
 ## 0.69.1 – 15 December 2026
 
 ### Fixed
 
 - **English:** Times from the server, such as when registration opens, now appear in English.
+
+<br>
 
 ## 0.69.0 – 15 December 2026
 
@@ -828,11 +986,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **English:** Small German leftovers removed.
 
+<br>
+
 ## 0.68.6 – 15 December 2026
 
 ### Fixed
 
 - **English:** Names and texts you entered are no longer translated as well (e.g. a room “Fisch” as “Fish”).
+
+<br>
 
 ## 0.68.5 – 15 December 2026
 
@@ -846,6 +1008,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Security fixes
 
 - **Blocked organiser link or removed admin:** An open live connection to a closed board is now ended.
+
+<br>
 
 ## 0.68.4 – 15 December 2026
 
@@ -867,6 +1031,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Password change and two-factor:** Other devices are now signed out of the board too.
 - **Forgot PIN:** Made-up names no longer use up the daily email quota.
 
+<br>
+
 ## 0.68.3 – 14 December 2026
 
 ### Security fixes
@@ -874,6 +1040,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Spreadsheet exports:** Text starting with =, +, - or @ no longer runs as a formula in Excel.
 - **Text templates and recipes:** Only admins may change, hide or delete them; organisers can still add new ones.
 - **Demo:** Visitors cannot send notifications to other people's devices or see the names of real admins.
+
+<br>
 
 ## 0.68.2 – 14 December 2026
 
@@ -883,6 +1051,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Registration settings:** An outdated page no longer resets prices and whether registration is open.
 - **Emails:** If no email goes out, the old links for invitation, confirmation and waiting list stay valid.
 - **Table waiting list:** Simultaneous requests no longer overfill it.
+
+<br>
 
 ## 0.68.1 – 14 December 2026
 
@@ -894,6 +1064,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Organiser link:** Only admins may now archive a con or set it to draft.
 - **Notifications:** Push goes only to the browsers' services; the 10 newest devices per person are kept.
+
+<br>
 
 ## 0.68.0 – 14 December 2026
 
@@ -909,6 +1081,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Lockouts and contact form:** Simultaneous requests no longer bypass lockouts; limits follow the daily email maximum.
 
+<br>
+
 ## 0.67.0 – 14 December 2026
 
 ### New
@@ -920,11 +1094,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Texts:** Long privacy texts no longer freeze the English view.
 
+<br>
+
 ## 0.66.1 – 14 December 2026
 
 ### New
 
 - **Location & dates:** Menu and headings now name the location first.
+
+<br>
 
 ## 0.66.0 – 14 December 2026
 
@@ -934,6 +1112,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **After updating:** For replies to go straight to the writer, a Google account needs the new script.
 - **Con location:** Can be entered when creating a con; {Con-Ort} inserts it into texts and the privacy template.
 
+<br>
+
 ## 0.65.0 – 14 December 2026
 
 ### New
@@ -941,6 +1121,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Privacy template:** 13 places fill in from your settings. With your own SMTP server, enter the provider yourself.
 - **Older texts:** “Insert placeholders” replaces unchanged template passages.
 - **Only a suggestion:** The template is not legal advice, check the text yourself.
+
+<br>
 
 ## 0.64.1 – 14 December 2026
 
@@ -952,6 +1134,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Inviting by hand:** Missing names for name placeholders are flagged while typing, and then nothing is sent.
 
+<br>
+
 ## 0.64.0 – 14 December 2026
 
 ### New
@@ -961,17 +1145,23 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Privacy template:** New account deletion placeholder; the access email names the period too.
 - **Private gatherings:** The privacy notice and legal notice can be switched off.
 
+<br>
+
 ## 0.63.0 – 14 December 2026
 
 ### New
 
 - **Legal notice:** One text for all cons under Settings, with a template. It appears as a link at the bottom and at /impressum.
 
+<br>
+
 ## 0.62.0 – 14 December 2026
 
 ### New
 
 - **Calendar subscription:** If your calendar fetches regularly, needless calendar buttons disappear. “My plan” shows the last fetch.
+
+<br>
 
 ## 0.61.0 – 14 December 2026
 
@@ -988,11 +1178,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Phones:** The board's filter buttons sit two side by side.
 - **English:** Room names and your own fields stay untranslated, more translations added.
 
+<br>
+
 ## 0.60.2 – 14 December 2026
 
 ### New
 
 - **Straight to the task:** Searching for name badges, room allocation or incoming payments takes you there. The search books nothing.
+
+<br>
 
 ## 0.60.1 – 14 December 2026
 
@@ -1006,6 +1200,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Phones:** The setup wizard fits narrow screens.
 - **Registration form:** Without a chosen rate it shows a base price still to be completed instead of a total.
 
+<br>
+
 ## 0.60.0 – 14 December 2026
 
 ### New
@@ -1014,6 +1210,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **“Rooms & tables” module:** Can be switched off; saved rooms are kept.
 - **Management:** Rarely used switches are hidden; “Show all settings” brings them back.
 
+<br>
+
 ## 0.59.0 – 13 December 2026
 
 ### New
@@ -1021,6 +1219,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **First setup:** Only code, name and admin access, then a skippable wizard in five steps.
 - **Home page:** Open setup steps are shown and can be reached under Settings.
 - **New con:** A wizard with three questions on modules, templates and a date preview.
+
+<br>
 
 ## 0.58.2 – 13 December 2026
 
@@ -1033,12 +1233,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Draft:** Rate and diet are no longer silently pre-filled and must be chosen again.
 - **Registration form:** The list of missing details also appears for just one and is visible on phones.
 
+<br>
+
 ## 0.58.1 – 13 December 2026
 
 ### Fixed
 
 - **Phones:** Buttons and date fields no longer overlap or stick out.
 - **To do:** The board note now appears only if really nobody can get in.
+
+<br>
 
 ## 0.58.0 – 13 December 2026
 
@@ -1050,12 +1254,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Registration form:** A list of missing details and a draft on the device, without diet or allergies.
 - **Room view:** Rooms without a plan as table lists, status readable without colour, join directly at each game.
 
+<br>
+
 ## 0.57.0 – 13 December 2026
 
 ### New
 
 - **Room sketch:** Draw rooms right in management, with tables, doors, windows and labels.
 - **Programme between tables:** Programme items appear as banners at the right time.
+
+<br>
 
 ## 0.56.2 – 13 December 2026
 
@@ -1066,6 +1274,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **Change history:** Automatically added default values no longer count as changes.
+
+<br>
 
 ## 0.56.1 – 13 December 2026
 
@@ -1078,11 +1288,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **No silent overwriting:** Outdated pages report that something changed and offer to reload.
 
+<br>
+
 ## 0.56.0 – 13 December 2026
 
 ### New
 
 - **Room plans:** Upload a picture per room and place the tables on it; the board shows free and full tables.
+
+<br>
 
 ## 0.55.0 – 13 December 2026
 
@@ -1092,6 +1306,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Limits:** Modules and some questions only admins can restore; emails, payments and deleted data cannot be undone.
 - **Comparing cons:** Figures of the last six cons side by side, also as CSV.
 - **Find a game:** A free field for your own style of game.
+
+<br>
 
 ## 0.54.1 – 13 December 2026
 
@@ -1103,6 +1319,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Board:** Choosing your meals no longer hides all tables; organisers can edit other people's games again.
 - **My plan:** Answers to meal questions add to your meals instead of pushing others out.
+
+<br>
 
 ## 0.54.0 – 13 December 2026
 
@@ -1119,6 +1337,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Statistics:** On the first visit the con days are right straight away.
 
+<br>
+
 ## 0.53.0 – 13 December 2026
 
 ### New
@@ -1127,6 +1347,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Notifications:** New table, free place and reminders before games can be chosen, off at first.
 - **Offline:** Plan and info show the last state; they are deleted on sign-out or 14 days after the con.
 - **Privacy:** The template and data access report name favourites, notifications and device data.
+
+<br>
 
 ## 0.52.0 – 12 December 2026
 
@@ -1137,6 +1359,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Calendar subscription:** A secret link per person, renewable or switchable off. Also ends on cancellation, deletion or with the con.
 - **Also:** Language button with flag, overlap check covers the programme, privacy template names the calendar key.
 
+<br>
+
 ## 0.51.0 – 12 December 2026
 
 ### New
@@ -1144,6 +1368,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Saving figures:** Before data or a con is deleted, figures without names are saved; small values show as “< 3”.
 - **Deletion comes first:** If saving fails, deletion happens anyway.
 - **Viewing figures:** Under Settings, also for deleted cons, and deletable one by one.
+
+<br>
 
 ## 0.50.0 – 12 December 2026
 
@@ -1159,11 +1385,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Phones:** The management header wraps.
 
+<br>
+
 ## 0.49.1 – 12 December 2026
 
 ### New
 
 - **English privacy template:** The version matching the interface language is inserted. The German version prevails.
+
+<br>
 
 ## 0.49.0 – 12 December 2026
 
@@ -1177,6 +1407,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **English:** Small translation errors fixed.
 
+<br>
+
 ## 0.48.0 – 12 December 2026
 
 ### New
@@ -1189,12 +1421,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Demo:** The demo bar updates after signing in and out.
 
+<br>
+
 ## 0.47.0 – 12 December 2026
 
 ### New
 
 - **Automatic deletion:** Each deletion step after the con can run automatically 1 to 365 days after the con ends.
 - **Admins only:** Switching it on needs two confirmations. New cons from a template do not copy this setting.
+
+<br>
 
 ## 0.46.0 – 9 December 2026
 
@@ -1205,12 +1441,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Board:** Clearer bar, game list and info; the admin bar is now called “Management”.
 - **Registration page:** Shorter; you choose your username only when setting your password.
 
+<br>
+
 ## 0.45.1 – 9 December 2026
 
 ### New
 
 - **Registrations:** New overview with figures and clearer filters, which also fit on phones.
 - **New labels:** For organisers, registrations still open are now “To decide”, registered ones are now “Confirmed”.
+
+<br>
 
 ## 0.45.0 – 9 December 2026
 
@@ -1221,6 +1461,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Demo content:** Sign-in without password and a fresh sample con every night; emails go to the “Demo outbox”.
 - **Room plan:** The room choice now says that normal beds are full and only extra beds remain.
 
+<br>
+
 ## 0.44.0 – 8 December 2026
 
 ### New
@@ -1229,12 +1471,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Game titles:** Spellings with umlauts, ae or ß count as the same game; duplicate wishes are merged.
 - **Game wishes:** While typing you see whether a game has already been wished for or is being brought.
 
+<br>
+
 ## 0.43.1 – 8 December 2026
 
 ### New
 
 - **“Game rooms & tables”:** Reorganised; the settings for opening and joining games are now there.
 - **Switches:** “Join only during the con” and “Long games for everyone” now mark the current position.
+
+<br>
 
 ## 0.43.0 – 8 December 2026
 
@@ -1247,17 +1493,23 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Game wishes:** New module for wishing and voting, with a message when someone brings the game.
 - **Other:** Game notes up to 1500 characters; privacy template now covers rates and game wishes.
 
+<br>
+
 ## 0.42.4 – 6 December 2026
 
 ### Fixed
 
 - **Draft:** Admins and organisers can view the registration page of an unpublished con again.
 
+<br>
+
 ## 0.42.3 – 6 December 2026
 
 ### New
 
 - **Management:** A link at the top takes you to the list of all cons.
+
+<br>
 
 ## 0.42.2 – 6 December 2026
 
@@ -1267,11 +1519,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Open a table:** A wrong day can no longer be preselected while the board is loading.
 - **Registration:** If the privacy box or the invitation answer is missing, the page now jumps to that field.
 
+<br>
+
 ## 0.42.1 – 6 December 2026
 
 ### New
 
 - **Organiser note:** A hint reminds you that the person can read the note through a data access report.
+
+<br>
 
 ## 0.42.0 – 6 December 2026
 
@@ -1286,6 +1542,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Name badges:** Letters such as g or p are no longer cut off at the bottom.
 
+<br>
+
 ## 0.41.0 – 6 December 2026
 
 ### New
@@ -1293,6 +1551,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Privacy template:** Insert it with a button; open gaps in [brackets] are shown.
 - **Renaming:** Admins can change the name of the Con-Verwaltung on the home page.
 - **Bug reports:** Your sender name is remembered on the device.
+
+<br>
 
 ## 0.40.0 – 6 December 2026
 
@@ -1304,6 +1564,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Mass email:** New email preview with a sample person.
 - **Two-factor:** Now optional by default for participant accounts. Saved “off” or “required” settings stay.
 - **Name badges:** All names in one font size where possible.
+
+<br>
 
 ## 0.39.0 – 6 December 2026
 
@@ -1317,17 +1579,23 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Board:** Up to three custom fields when opening a table; organisers can change board names.
 - **Name badges:** You choose whether name, nickname or both are printed large.
 
+<br>
+
 ## 0.38.4 – 6 December 2026
 
 ### New
 
 - **Table card:** The start time now stands out more.
 
+<br>
+
 ## 0.38.3 – 6 December 2026
 
 ### Fixed
 
 - **Board dialogues:** You no longer lose your input when selecting text.
+
+<br>
 
 ## 0.38.2 – 6 December 2026
 
@@ -1338,6 +1606,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Other
 
 - **Technical:** Development tools for testing updated.
+
+<br>
 
 ## 0.38.1 – 5 December 2026
 
@@ -1359,12 +1629,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Draft and archive:** The access page no longer reveals a draft’s name; archived cons show as over.
 - **Development:** A vulnerability in the development tools was closed by updating them.
 
+<br>
+
 ## 0.38.0 – 5 December 2026
 
 ### New
 
 - **Username:** Participants can choose it when registering and change it later.
 - **Sign-in only:** The board still shows the name according to the con’s naming rule.
+
+<br>
 
 ## 0.37.0 – 5 December 2026
 
@@ -1376,6 +1650,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Technical:** The modules are now separated more cleanly inside. Nothing changes in how you use it.
 
+<br>
+
 ## 0.36.1 – 5 December 2026
 
 ### New
@@ -1385,6 +1661,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **Closed board:** Content no longer flashes up briefly, and the page no longer shows an outdated version.
+
+<br>
 
 ## 0.36.0 – 5 December 2026
 
@@ -1399,6 +1677,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Technical:** Code sorted by module. Nothing changes in how you use it.
 
+<br>
+
 ## 0.35.0 – 5 December 2026
 
 ### New
@@ -1408,6 +1688,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Effects:** No overnight stays means day guests only, no accounts means an open board, no invitations open registration.
 - **Rights:** Only admins switch modules. If the “Log” module is off, nothing is logged for that con.
 
+<br>
+
 ## 0.34.0 – 5 December 2026
 
 ### New
@@ -1415,6 +1697,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Log:** Admins see who changed what and when; old entries are deleted after 12 months (adjustable).
 - **Participant accounts:** Reset or delete several at once; registrations and payments are kept.
 - **Bug reports:** New required field for sender and con.
+
+<br>
 
 ## 0.33.0 – 5 December 2026
 
@@ -1429,6 +1713,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **Invitations:** Newly invited people are no longer greeted as returning.
+
+<br>
 
 ## 0.32.3 – 4 December 2026
 
@@ -1445,17 +1731,23 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Reporting security issues:** Please report them privately on GitHub.
 
+<br>
+
 ## 0.32.2 – 4 December 2026
 
 ### Other
 
 - **Technical:** Automatic checks and update suggestions on GitHub. Nothing changes in the app.
 
+<br>
+
 ## 0.32.1 – 4 December 2026
 
 ### New
 
 - **Recipes:** The “makes about …” figure now scales with the number of people.
+
+<br>
 
 ## 0.32.0 – 4 December 2026
 
@@ -1467,6 +1759,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Meals:** “None” is now also available for overnight stays.
 - **Licence:** PolyForm Noncommercial 1.0.0, with a link to the source code at the bottom of the pages.
 
+<br>
+
 ## 0.31.2 – 4 December 2026
 
 ### New
@@ -1477,11 +1771,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Cooking and ordering:** Entries by hand only work for a matching type of meal.
 
+<br>
+
 ## 0.31.1 – 4 December 2026
 
 ### New
 
 - **Meal plan and recipes:** Clearer on phones and wide screens.
+
+<br>
 
 ## 0.31.0 – 4 December 2026
 
@@ -1491,6 +1789,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Joining in:** Sign up to cook or order; only organisers see order wishes with names.
 - **Cooking and shopping:** Cooking teams, order list, recipes with quantities, printable shopping list and cooking plan.
 - **Privacy:** Cooking and order details are deleted with the registration or board data.
+
+<br>
 
 ## 0.30.0 – 4 December 2026
 
@@ -1503,6 +1803,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Changing a registration:** Gender and smoking no longer get lost in the form.
 
+<br>
+
 ## 0.29.0 – 4 December 2026
 
 ### New
@@ -1511,17 +1813,23 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Allergy entries:** Admins can delete wrong or joke entries.
 - **Quick pick:** Shorter buttons; your own games can have up to 100 places.
 
+<br>
+
 ## 0.28.2 – 4 December 2026
 
 ### New
 
 - **Room suggestion:** “Same registration” now names the registration number and room-mates.
 
+<br>
+
 ## 0.28.1 – 4 December 2026
 
 ### Fixed
 
 - **Home page:** Spacing around archived cons corrected.
+
+<br>
 
 ## 0.28.0 – 4 December 2026
 
@@ -1531,6 +1839,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Test email:** Settings are tested before saving, and error messages tell you what to do.
 - **Daily limit:** Adjustable; passwords and keys are stored encrypted.
 - **Registrations:** By default the list shows everything except cancelled and ghosted.
+
+<br>
 
 ## 0.27.0 – 4 December 2026
 
@@ -1544,11 +1854,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Archived cons:** Admins can open them again.
 
+<br>
+
 ## 0.26.1 – 4 December 2026
 
 ### New
 
 - **Room plan:** Symbols instead of letters for gender and smoking.
+
+<br>
 
 ## 0.26.0 – 4 December 2026
 
@@ -1558,11 +1872,15 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Automatic allocation:** Takes both into account; if no room fits, the person stays unassigned.
 - **Privacy:** These details are deleted after the con; template extended.
 
+<br>
+
 ## 0.25.1 – 4 December 2026
 
 ### New
 
 - **Choosing a room type:** The explanation shows “on” and “off” separately.
+
+<br>
 
 ## 0.25.0 – 4 December 2026
 
@@ -1572,12 +1890,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Prices:** The daily meal surcharge is gone; the update converts old prices to give the same amounts.
 - **Day guests:** “Compulsory” meals are now “always included”; hint if a price with meals is missing.
 
+<br>
+
 ## 0.24.0 – 4 December 2026
 
 ### New
 
 - **Rights:** Only admins can now confirm, waitlist, move up and mark as ghosted; organiser links cannot.
 - **Overnight price:** Per room type or one price for all.
+
+<br>
 
 ## 0.23.0 – 4 December 2026
 
@@ -1591,6 +1913,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Changing rooms:** The number of beds no longer jumps to 1.
 
+<br>
+
 ## 0.22.0 – 4 December 2026
 
 ### New
@@ -1601,6 +1925,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Without room choice:** Registration only asks about overnight stay and preferred room-mate.
 - **Allocating rooms:** You can check and change a suggestion before accepting it.
 - **Overbooking:** Warnings when you confirm more people than there are places.
+
+<br>
 
 ## 0.21.1 – 4 December 2026
 
@@ -1613,12 +1939,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Bulk confirmation:** Saved as a whole; if it breaks off, nothing changes.
 
+<br>
+
 ## 0.21.0 – 4 December 2026
 
 ### New
 
 - **Quick pick:** Managed by organisers and admins; filler games added, up to 16 own games, entries can be hidden.
 - **New con from a template:** Copies the quick pick.
+
+<br>
 
 ## 0.20.0 – 4 December 2026
 
@@ -1632,6 +1962,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **Unknown con address:** Says the con does not exist instead of showing an empty board.
+
+<br>
 
 ## 0.19.0 – 3 December 2026
 
@@ -1647,6 +1979,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Invitations:** They show the current state of registration.
 
+<br>
+
 ## 0.18.0 – 3 December 2026
 
 ### New
@@ -1658,17 +1992,23 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Archived cons:** The board no longer reports an error.
 
+<br>
+
 ## 0.17.0 – 3 December 2026
 
 ### New
 
 - **Management:** A clearer menu with five expandable groups.
 
+<br>
+
 ## 0.16.1 – 3 December 2026
 
 ### New
 
 - **Printed notice:** Adapts to whether the board is for registered people only.
+
+<br>
 
 ## 0.16.0 – 3 December 2026
 
@@ -1683,6 +2023,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **Accounts:** People with an account are no longer listed as entered without a phone.
+
+<br>
 
 ## 0.15.0 – 3 December 2026
 
@@ -1699,6 +2041,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Deleting registration data:** Lists no longer hang while loading; deleted entries are no longer counted.
 
+<br>
+
 ## 0.14.0 – 3 December 2026
 
 ### New
@@ -1706,6 +2050,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Text templates and placeholders:** For mass emails and invitations, checked before sending.
 - **Invitations:** A complete letter with its own subject.
 - **Updates:** The home page offers to set up the update function.
+
+<br>
 
 ## 0.13.3 – 2 December 2026
 
@@ -1717,6 +2063,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 
 - **Notifications:** They are no longer wrongly shown as on.
 
+<br>
+
 ## 0.13.2 – 2 December 2026
 
 ### New
@@ -1724,12 +2072,16 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Deleting data:** Now also possible before the con, with a clear warning.
 - **Organiser notes:** Printed as A4 pages with page numbers.
 
+<br>
+
 ## 0.13.1 – 2 December 2026
 
 ### New
 
 - **Update notice:** Takes you straight to GitHub once you have entered your project address.
 - **After updating:** Copies made with the deploy button add the update function via the notice and “Commit changes”.
+
+<br>
 
 ## 0.13.0 – 2 December 2026
 
@@ -1739,6 +2091,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **After updating:** The existing admin is called “admin”; as long as there is only one admin, no username is needed.
 - **Recovery code:** You can create a new one at any time.
 - **Want to play:** Participants can show interest in games that others are bringing.
+
+<br>
 
 ## 0.12.0 – 2 December 2026
 
@@ -1752,6 +2106,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 - **Colour scheme:** Automatic or fixed on the home page.
 - **Two-factor:** Offered during setup, with a recovery code.
 
+<br>
+
 ## 0.11.0 – 2 December 2026
 
 ### New
@@ -1763,6 +2119,8 @@ Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deut
 ### Fixed
 
 - **Narrow phones:** Nothing sticks out beyond the edge any more.
+
+<br>
 
 ## 0.10.0 – 2 December 2026
 
