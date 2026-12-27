@@ -1,0 +1,134 @@
+/* Anmeldeseite einer Con – baut auf style.css und verwaltung.css auf */
+.vw.reg{max-width:760px;padding-bottom:64px}
+.reg-main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding-top:18px}
+.reg-main:focus{outline:none}
+.reg-main h2{margin:0;font-size:22px}
+.reg .vw-title{margin:0;font:inherit}
+.reg-main h2.section-title{margin:0;font-size:17px}
+.info p{margin:0 0 10px;line-height:1.55}
+.info p:last-child{margin-bottom:0}
+.rich h3{font-size:1.05em;margin:14px 0 6px}
+.rich h3:first-child{margin-top:0}
+.rich ul,.rich ol{margin:0 0 10px;padding-left:1.4em;line-height:1.55}
+.rich li{margin:2px 0}
+.rich a{color:var(--brand-ink);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.rich p{margin:0 0 10px;line-height:1.5}
+.rich p:last-child,.rich ul:last-child,.rich ol:last-child{margin-bottom:0}
+.banner{border-radius:14px;padding:12px 16px;font-size:15px;line-height:1.5;background:var(--gold-soft)}
+.banner.ok{background:var(--brand-soft);color:var(--brand-ink)}
+.banner b{display:block;font-size:16px}
+.person{display:grid;gap:14px}
+.person-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.person-h .section-title{flex:1}
+.days{display:flex;flex-wrap:wrap;gap:8px}
+.days label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface);font-weight:600;font-size:14px;cursor:pointer}
+.days input{width:20px;height:20px;accent-color:var(--mark)}
+.days label:has(input:checked){border-color:var(--mark);background:var(--brand-soft);color:var(--brand-ink)}
+.rooms-pick{display:grid;gap:8px}
+.rooms-pick label{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface);cursor:pointer}
+.rooms-pick label:has(input:checked){border-color:var(--mark);box-shadow:0 0 0 1px var(--mark) inset;background:var(--brand-soft)}
+.rooms-pick input{width:20px;height:20px;accent-color:var(--mark);flex:none}
+.rooms-pick label>span{flex:1;display:grid;gap:2px}
+.rooms-pick small{color:var(--muted);font-size:13px}
+.rooms-pick .full{color:var(--gold);font-weight:700}
+@media (max-width:480px){.rooms-pick label:has(.full){flex-wrap:wrap}.rooms-pick .full{flex-basis:100%;padding-left:40px;margin-top:-6px}} /* sonst bricht der Name der Zimmerart mitten im Wort */
+#rooms-card[hidden]{display:none}
+.room-split{display:grid;gap:8px}
+.room-split-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,8.6em);gap:10px;align-items:center;font-weight:600;overflow-wrap:anywhere}
+.room-split-notes{display:grid;gap:10px}
+.room-split-sum{margin:0;line-height:1.5;overflow-wrap:anywhere}
+.cost{display:grid;gap:6px}
+.cost-row{display:flex;justify-content:space-between;gap:12px;font-size:14.5px}
+.cost-row span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cost-row.sum{border-top:1px solid var(--border);padding-top:8px;margin-top:4px;font-weight:800;font-size:16px}
+.cost-who{font-weight:700;font-size:14px;margin-top:6px}
+.cost-who small{display:block;font-weight:400;font-size:13.5px;color:var(--muted)}
+.cost-con{display:grid;gap:2px;font-size:14.5px;line-height:1.45}
+.travel p{margin:0;line-height:1.5}
+.travel ul{margin:8px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14.5px;line-height:1.5}
+.pay-way{margin:0}
+.consent{display:flex;gap:12px;align-items:flex-start;min-height:44px;cursor:pointer;line-height:1.45}
+.consent input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--mark)}
+.priv{font-size:13.5px;color:var(--muted);background:var(--surface-2);border-radius:10px;padding:10px 12px;margin:6px 0 0}
+details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.status{white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:6px;font-weight:800;border-radius:999px;padding:6px 12px;font-size:14px}
+.status.confirmed{background:var(--brand-soft);color:var(--brand-ink)}
+.status.waitlist{background:var(--gold-soft);color:var(--gold)}
+.status.cancelled{background:var(--surface-2);color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-weight:600}
+.pay{line-height:1.5}
+.pay>p{margin:10px 0 0}
+.pay>p:first-child{margin-top:0}
+.pay>.rich+p{margin-top:10px}
+.storno{margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border-left:3px solid var(--mark);line-height:1.5}
+.pay-box{display:flex;flex-wrap:wrap;gap:14px 20px;margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--field)}
+.pay-qr{display:grid;justify-items:center;align-content:start;gap:8px;margin:0;flex:0 0 190px;text-align:center}.pay-qr svg{width:176px;height:176px;border-radius:10px}.pay-qr figcaption{font-size:13px;line-height:1.35;color:var(--muted)}
+.pay-rows{flex:1 1 280px;min-width:0;display:grid;align-content:start}
+.pay-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)}.pay-row:last-child{border-bottom:0}
+.pay-l{font-size:12.5px;color:var(--muted)}.pay-v{grid-row:2;font-weight:700;overflow-wrap:anywhere}.pay-row .btn{grid-area:1/2/3/3}
+@media (max-width:560px){.pay-qr{flex:1 1 100%}}
+.pay-ways{display:grid;gap:12px;margin-top:14px}.pay-ways .pay-box{margin-top:0}.pay-ways>.help{margin:0}
+.pay-way{padding:14px;border:1px solid var(--border);border-radius:14px;display:grid;gap:10px;justify-items:start}.pay-way h4{margin:0;font-size:16px}.pay-way p{margin:0}.pay-way .pay-rows,.pay-way .pay-box{width:100%}.pay-way .pay-box{padding:0;border:0;background:none}
+.linkbox{display:flex;gap:8px;flex-wrap:wrap}
+.linkbox input{flex:1;min-width:0}
+@media (max-width:600px){.linkbox>input[readonly]{flex:1 0 100%}.linkbox>.btn{flex:1 1 0}} /* Handy: Adresse über die ganze Breite */
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.danger-link{color:var(--danger)!important}
+
+/* Pinnwand-Zugang in „Meine Anmeldung“ */
+.board-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border)}
+.board-row>div{flex:1 1 200px;display:grid;gap:2px;min-width:0}
+.board-row small{color:var(--muted);font-size:13px}
+.board-form{display:grid;gap:12px;padding:12px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
+.board-form .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.board-form input[type=password]{max-width:10em;letter-spacing:.2em}
+
+.help.ok-txt{color:var(--brand-ink)}
+.help.err-txt{color:var(--danger,#c0392b)}
+/* Fehlerübersicht beim Absenden */
+.err:has(.gaps){scroll-margin-top:84px}
+.err .gaps{margin:6px 0 0;padding-left:20px}
+.err .gaps a{color:inherit;font-weight:600}
+.draft-note{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.reg-foot{margin:28px 0 16px;text-align:center}.reg-foot a{color:var(--muted)}.reg-foot a[hidden]{display:none}
+.reg-foot .linkish{display:inline-block;color:var(--muted);text-decoration:underline;padding:0 10px;line-height:44px}
+
+/* Formular in Schritten: gezeigt wird nur, was zum aktuellen Schritt gehört (data-at am Formular) */
+.reg-form[data-at="1"] [data-step]:not([data-step="1"]),.reg-form[data-at="2"] [data-step]:not([data-step="2"]),.reg-form[data-at="3"] [data-step]:not([data-step="3"]),.reg-form[data-at="4"] [data-step]:not([data-step="4"]),.reg-form[data-at="4"] .person{display:none}
+.pstep{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.reg-form .person:has(.pstep[data-step="3"]:empty) .pstep[data-step="3"]:empty{display:none}
+.reg-form[data-at="3"] .person:has(.pstep[data-step="3"]:empty){display:none}
+.reg-form[data-at="1"] .pn{display:none}
+.reg-deep .reg-only1{display:none}
+.reg-steps{list-style:none;margin:0;padding:0;display:flex;gap:6px}
+.reg-steps li{flex:1;min-width:0}
+.reg-steps button{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px 8px;border:0;border-bottom:3px solid var(--border);background:none;color:var(--muted);font-size:14px;font-weight:650;cursor:pointer}
+.reg-steps button:disabled{cursor:default}
+.reg-steps .nr{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);font-size:13px;font-weight:800}
+.reg-steps .on{color:var(--text);border-color:var(--mark)}.reg-steps .on .nr{background:var(--brand);color:var(--on-brand)}
+.reg-steps .done{border-color:color-mix(in srgb,var(--mark) 45%,var(--border))}.reg-steps .done .nr{background:var(--brand-soft);color:var(--brand-ink)}
+@media (max-width:520px){.reg-steps button{flex-direction:column;gap:3px;font-size:12.5px;padding:4px 2px 7px}}
+.reg-main .step-h{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.reg-form :is(input,textarea,select,.err,.warn,fieldset,label,.gaps){scroll-margin-block:140px 110px}
+.reg-bar{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin:0 -16px;padding:10px 16px max(10px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--border)}
+.reg-sum{min-width:0;font-size:14px;color:var(--muted);line-height:1.25}.reg-sum b{font-size:19px;color:var(--text);font-variant-numeric:tabular-nums}.reg-sum small{display:block;font-size:12.5px}
+.reg-btns{display:flex;gap:8px;margin-left:auto}
+@media (max-width:420px){.reg-btns .btn{padding:0 12px}.reg-btns .reg-go{white-space:normal;line-height:1.2}}
+@media (max-width:600px){ /* Kopf in einer Zeile: Name, Pinnwand, Sprache, Darstellung */
+  .reg .vw-top{flex-wrap:nowrap}.reg .vw-back{flex-basis:0}.reg .vw-logo{width:36px;height:36px}
+  .reg .vw-title small{white-space:normal;line-height:1.25}
+  .reg #to-board{padding-inline:10px}
+}
+@media (max-width:400px){.reg .vw-logo{display:none}}
+.reg-main .card{overflow-wrap:anywhere}
+/* „Schon angemeldet?“: schmale Zeile über dem Formular statt Karte am Ende */
+details.again{border:1px solid var(--border);border-radius:12px;padding:2px 14px;background:var(--surface)}
+details.again[open]{padding-bottom:12px}
+details.again>summary{font-size:14.5px;color:var(--brand-ink)}
+/* Klappkarten unter „Meine Anmeldung“: Luft zwischen Überschrift, Erklärung und Knopf */
+.reg-main details.card.more[open]>summary{margin-bottom:10px}
+.reg-main details.card.more>.actions{margin-top:12px}
+.reg-main details.card.more>.actions+.help{margin-top:10px}
+.reg-main details.card.more>.help:empty{display:none}

@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "con-verwaltung",
+  "main": "src/index.ts",
+  "compatibility_flags": ["nodejs_als"],
+  "compatibility_date": "2026-11-20",
+  "triggers": { "crons": ["*/2 * * * *"] }, // Standard alle 20 Minuten; Zwischenläufe nur für Turbo-Mailversand
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 }, // Protokolle nur als Stichprobe (Fehler bleiben sichtbar)
+  // Oberfläche (public/) und API in einem Worker. Nur /api/* weckt den Worker; Dateien kommen direkt (kostenlos).
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page", // unbekannte Pfade: public/404.html (die Startseite nutzt nur #-Adressen)
+    "run_worker_first": ["/api/*", "/c/*", "/impressum"]
+  },
+  // Ohne database_id: `wrangler deploy` legt die Datenbank beim ersten Mal selbst an (auch über den Deploy-Knopf).
+  "d1_databases": [
+    { "binding": "DB", "database_name": "con-verwaltung", "migrations_dir": "migrations" }
+  ],
+  // Live-Verbindung je Con (WebSocket). Im Free-Plan nur SQLite-basierte Durable Objects.
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "ConHub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ConHub"] }]
+}

@@ -1,0 +1,304 @@
+/* Farben und Formen wie bei der Pinnwand 2026 */
+:root{
+  --bg:#eeebe1;--surface:#fefdfc;--surface-2:#e6e2d7;--field:#f7f6f2;--border:#cac4b2;--border-strong:#9b937b;
+  --text:#18201b;--muted:#54645a;--faint:#54645a;
+  --brand:#1e6b3c;--brand-hover:#17532f;--on-brand:#ffffff;--brand-soft:#e5f5eb;--brand-ink:#1b5f35;--mark:#1e6b3c;
+  --gold:#175782;--gold-soft:#d4ebfa;--third:#802d67;--third-soft:#f5d8ed;--warn:#825815;--warn-soft:#f7ead0;
+  --danger:#b42318;--danger-soft:#fde7e4;
+  --shadow:0 1px 2px rgb(30 40 30/.06),0 4px 16px rgb(30 40 30/.06);
+  --shadow-lg:0 24px 64px rgb(10 20 15/.28);
+  --r:16px;--r-sm:10px;
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color:var(--text);background:var(--bg);-webkit-text-size-adjust:100%;color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#13120f;--surface:#22211c;--surface-2:#2b2a24;--field:#13120f;--border:#47443a;--border-strong:#6f6b5c;
+  --text:#ebedef;--muted:#a9b0b8;--faint:#9ca4ad;
+  --brand:#60d28c;--brand-hover:#7cdaa0;--on-brand:#081c10;--brand-soft:#1c3b28;--brand-ink:#8fe0af;
+  --gold:#8ec6eb;--gold-soft:#193040;--third:#dd9dc9;--third-soft:#3a1f32;--warn:#e7bd6c;--warn-soft:#33291a;
+  --danger:#ff8f84;--danger-soft:#3a1c1a;
+  --shadow:0 1px 2px rgb(0 0 0/.3);--shadow-lg:0 24px 64px rgb(0 0 0/.6);color-scheme:dark;
+}}
+:root[data-theme=dark]{
+  --bg:#13120f;--surface:#22211c;--surface-2:#2b2a24;--field:#13120f;--border:#47443a;--border-strong:#6f6b5c;
+  --text:#ebedef;--muted:#a9b0b8;--faint:#9ca4ad;
+  --brand:#60d28c;--brand-hover:#7cdaa0;--on-brand:#081c10;--brand-soft:#1c3b28;--brand-ink:#8fe0af;
+  --gold:#8ec6eb;--gold-soft:#193040;--third:#dd9dc9;--third-soft:#3a1f32;--warn:#e7bd6c;--warn-soft:#33291a;
+  --danger:#ff8f84;--danger-soft:#3a1c1a;
+  --shadow:0 1px 2px rgb(0 0 0/.3);--shadow-lg:0 24px 64px rgb(0 0 0/.6);color-scheme:dark;
+}
+*{box-sizing:border-box}[hidden]{display:none!important}
+/* iOS: Datums-/Zeitfelder haben eine eigene Mindestbreite und ragen sonst über die Karte; Inhalt links wie bei Textfeldern */
+input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block}
+input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
+
+html,body{margin:0;background:var(--bg);overflow-x:clip}
+body{min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--brand-ink)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px 48px}
+
+/* Kopf */
+.top{display:flex;align-items:center;gap:12px;padding:18px 0 10px}
+.logo{width:48px;height:48px;border-radius:12px;display:block;flex:none;box-shadow:var(--shadow)}
+.logo img{width:100%;height:100%;display:block;border-radius:12px}
+.top h1{margin:0;font-size:clamp(20px,4vw,26px);line-height:1.15;letter-spacing:-.01em}
+.top .sub{padding-left:0;border-left:0;margin:2px 0 0;color:var(--muted);font-size:14px}
+.top .grow{flex:1;min-width:0}
+@media (max-width:740px){
+  header.top{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto auto;gap:6px 8px}
+  .top .logo{width:44px;height:44px}
+  .top .grow{display:contents}
+  .top h1{overflow-wrap:anywhere}
+  .top .sub{grid-column:1/-1;grid-row:2;margin:0}
+  .top .btn-sm{min-width:44px;min-height:44px;padding-inline:8px}
+}
+
+/* Knöpfe */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid transparent;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid color-mix(in srgb,var(--mark) 55%,transparent);outline-offset:2px}
+/* Schmale Bildschirme: lange Beschriftungen umbrechen, Auswahlfelder nie breiter als ihr Platz */
+.btn,select{max-width:100%}
+@media (max-width:560px){.actions .btn,.row .btn,.card .btn{white-space:normal;text-align:center;line-height:1.25}}
+.btn-primary{background:var(--brand);color:var(--on-brand)}
+.btn-primary:hover{background:var(--brand-hover)}
+.btn-soft{background:var(--brand-soft);color:var(--brand-ink)}
+.btn-ghost{background:transparent;border-color:var(--border);color:var(--text)}
+.btn-sm{min-height:38px;padding:0 12px;font-size:14px}
+.btn[disabled]{opacity:.55;cursor:default}
+
+/* Linien-Symbole (symbole.js) */
+.ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+.btn-sm .ico{width:17px;height:17px}
+
+/* Karten */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
+.cons{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:14px}
+.con{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit}
+.con{overflow-wrap:anywhere}
+.con h2{margin:0;font-size:19px}
+.con h2 a{color:inherit;text-decoration:none}
+.con h2 a:hover{text-decoration:underline;text-underline-offset:3px}
+.con .when{color:var(--muted);font-size:14.5px}
+.badge{align-self:flex-start;font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+.badge.active{background:var(--brand-soft);color:var(--brand-ink)}
+.badge.draft{background:var(--gold-soft);color:var(--gold)}
+.section-h{display:flex;align-items:center;gap:10px;margin:26px 0 4px;flex-wrap:wrap}
+.section-h h2{margin:0;font-size:18px;flex:1}
+.empty{text-align:center;padding:36px 18px;color:var(--muted)}
+.empty .big{font-size:40px}
+
+/* Formulare */
+form{display:grid;gap:14px}
+.f{display:grid;gap:6px}
+.f label,.lbl{font-weight:700;font-size:14px}
+/* Eingabe, die so nicht gespeichert würde: Meldung gleich unter dem Feld (public/pruefregeln.js) */
+.err.f-dup{display:none}
+.f-err{margin:0;color:var(--danger);font-size:13.5px;font-weight:650;line-height:1.4}
+input[aria-invalid=true],textarea[aria-invalid=true],select[aria-invalid=true]{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+[role=radiogroup][aria-invalid=true],fieldset[aria-invalid=true],input[type=checkbox][aria-invalid=true]{outline:2px solid var(--danger);outline-offset:3px;border-radius:12px}input[type=checkbox][aria-invalid=true]{border-radius:4px}
+.opt{font-weight:500;color:var(--faint)}
+.help{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
+input[type=text],input[type=password],input[type=date],input[type=time],textarea.few{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--field)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kontakt input[type=email],.kontakt textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--field)}
+.kontakt textarea{line-height:1.5;resize:vertical}
+.err{color:var(--danger);background:var(--danger-soft);border-radius:10px;padding:10px 12px;font-size:14px}
+.err:empty{display:none}
+/* E-Mail-Versand: Anbieter als Knöpfe */
+.mail-pv{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-left:39px}
+.mail-pv b{flex-basis:100%;font-size:14px}
+@media (max-width:480px){.mail-pv{padding-left:0}}
+.err,.toast{white-space:pre-line} /* Meldungen mit mehreren Punkten: je Punkt eine Zeile */
+.steps{display:flex;gap:6px;margin-bottom:6px}
+.steps span{flex:1;height:5px;border-radius:9px;background:var(--surface-2)}
+.steps span.on{background:var(--mark)}
+.narrow{max-width:560px;margin:18px auto 0}
+.row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.note{background:var(--gold-soft);color:var(--text);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5}
+
+/* Dialog */
+dialog{border:0;border-radius:var(--r);padding:0;background:var(--surface);color:var(--text);box-shadow:var(--shadow-lg);width:min(480px,calc(100vw - 32px))}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog .card{box-shadow:none;border:0}
+.foot{margin-top:40px;color:var(--faint);font-size:12.5px;text-align:center;line-height:1.6}
+.foot a{color:var(--muted)}
+/* Finger: Textlinks haben eine größere Tippfläche als man sieht. Die Schrift bleibt, wie sie ist; nur die Fußzeile bekommt mehr Zeilenabstand, damit sich die Flächen nicht überdecken. */
+@media (pointer:coarse){
+  .foot{line-height:2.7}.foot a{padding-block:8px}
+  .help a{padding-block:4px}#login-forgot,.reg-foot a{padding-block:13px}
+  .con h2 a{padding-block:9px}
+  details.more>summary{padding-block:10px}
+}
+.toasts{position:fixed;z-index:60;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;gap:8px;justify-items:center;width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
+.toasts .toast{position:static;transform:none;pointer-events:auto}
+.toast{position:fixed;z-index:60;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:var(--shadow-lg);width:max-content;max-width:calc(100vw - 32px)}
+
+@media (max-width:520px){.grid2{grid-template-columns:1fr}.top{padding-top:14px}.btn{padding:0 14px}}
+
+/* Startseite: Admin-Knöpfe je Con – „Verwaltung“ plus Menü „⋯“ */
+.con-acts{justify-content:flex-start;margin-top:auto;padding-top:8px;gap:6px;position:relative}
+.con-acts .btn{min-height:42px}
+.con-menu{position:absolute;top:calc(100% + 4px);left:0;z-index:4;display:grid;gap:2px;min-width:200px;padding:6px;background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:var(--shadow)}
+.con-menu[hidden]{display:none}
+.con-menu .btn{justify-content:flex-start;width:100%}
+/* Einstellungen der Con-Verwaltung: Seitenleiste aus verwaltung.css (.vw-body, .vw-nav) */
+.set-head{display:grid;gap:4px;justify-items:start;margin-top:6px}
+.set-head h2{margin:8px 0 0;font-size:22px}
+@media (min-width:761px){.in-set .wrap{max-width:1180px}} /* gleich breit wie die Verwaltung: Das Menü bleibt beim Wechsel an seinem Platz */
+.set-side{top:calc(12px + var(--leiste-top,0px));max-height:calc(100dvh - 24px - var(--leiste-top,0px))}
+/* Einrichtungsassistent: hervorgehoben über den Bereichen */
+.vw-nav.set-side a.set-wiz{min-height:60px;margin-bottom:10px;padding:10px 14px;gap:12px;border:0;border-radius:14px;background:var(--brand);color:var(--on-brand)}
+.vw-nav.set-side a.set-wiz:hover{background:color-mix(in srgb,var(--mark) 88%,#000)}
+.vw-nav.set-side a.set-wiz:focus-visible{outline:3px solid color-mix(in srgb,var(--mark) 55%,transparent);outline-offset:2px}
+.vw-nav.set-side a.set-wiz :is(.ic,.chev){color:inherit}
+.vw-nav.set-side a.set-wiz .chev{display:inline;font-size:20px}
+.set-wiz-t{display:grid;gap:1px;min-width:0}.set-wiz-t b{font-size:15px}.set-wiz-t small{font-size:12.5px;font-weight:500;line-height:1.3}
+@media (max-width:760px){.set-wrap:not(.list) .set-side,.set-wrap.list .set-body{display:none}}
+.set-body .turbo-opts{gap:8px}
+.turbo-opts>span{padding:10px 12px;border:1px solid var(--border);border-radius:12px}
+.turbo-opts>span.cur{border-color:var(--mark);background:var(--brand-soft)}
+.set-body .turbo-opts b{color:var(--text);font-size:15px;font-weight:800}
+.turbo-opts strong{margin-inline-start:10px;color:var(--brand-ink)}
+.turbo-opts>span>span{display:block;margin:4px 0}
+.set-body{display:grid;gap:12px}
+.set-body{min-width:0;grid-template-columns:minmax(0,1fr)}
+.set-body>h3{margin:0;font-size:20px}
+.set-body>.help{margin:-6px 0 4px}
+.narrow-only{display:none}
+@media (max-width:560px){.wide-only{display:none!important}.narrow-only{display:inline-flex}}
+
+/* Sprache umschalten (i18n.js): Flagge der aktiven Sprache */
+.lang-btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.lang-flag{width:27px;height:18px;border-radius:3px;box-shadow:0 0 0 1px rgba(128,128,128,.6);display:block;flex:none}
+.lang-x{width:auto!important;padding:0 9px;align-self:flex-start;margin-top:4px}
+[data-lang-switch]{display:contents}
+.btn.theme-btn,.btn.lang-btn{min-width:44px;min-height:44px;padding-inline:8px}
+@media (min-width:561px) and (max-width:740px){
+  header.top{grid-template-columns:44px minmax(0,1fr) repeat(4,auto)}
+}
+@media (max-width:460px){
+  header.top{grid-template-columns:44px minmax(0,1fr) auto auto}
+  .top .logo,.top h1,.top #admin-btn{grid-row:1}
+  .top #admin-btn{grid-column:3/5;justify-self:end}
+  .top .sub{grid-row:2;grid-column:1/3;align-self:center}
+  .top :is(.lang-btn,.theme-btn){grid-row:2}
+}
+/* Auswahl als Karte (z. B. Sprache für alle) */
+.radio-card{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 16px;border:1px solid var(--border-strong);border-radius:12px;cursor:pointer;background:var(--field)}
+.radio-card:has(input:checked){border-color:var(--mark);box-shadow:0 0 0 2px var(--mark) inset}
+/* Demo-Admin: nur ansehen */
+.view-only :is(input,select,textarea,button,label){cursor:default}
+.view-only>.note{margin:0}
+.view-only textarea{color:var(--muted)}
+.view-only .btn:disabled{opacity:.55}
+.radio-card input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--mark)}
+/* Vorabprüfung (pruefung.js) */
+.pf-dlg{width:min(600px,calc(100vw - 32px));max-height:calc(100vh - 48px)}
+.pf-dlg .card{margin:0;display:grid;gap:10px}
+.pf-box{border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45}
+.pf-crit{background:var(--danger-soft)}
+.pf-tip{background:var(--gold-soft)}
+.pf-list{margin:4px 0 0;padding-left:18px;display:grid;gap:6px}
+.pf-link{white-space:nowrap}
+.pf-confirm{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.pf-confirm input{margin-top:3px}
+.tpl-note{background:var(--warn-soft);border-left:4px solid var(--warn);margin:0 0 10px;padding:10px 14px}
+.tpl-note b{color:var(--warn)}
+.pf-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* Neue Con aus Vorlage: Vorschau der verschobenen Termine */
+.tpl-list{margin:6px 0;padding-left:20px;display:grid;gap:4px;font-size:14.5px}
+.tpl-list s{color:var(--muted)}
+.tpl-warn{background:var(--warn-soft);border-radius:12px;padding:10px 14px;font-size:14px}
+/* Kennzahlen */
+.kz-h{margin:10px 0 2px;font-size:15px}
+.kz-fact{display:inline-block;margin-right:14px}
+.kz-games{overflow-wrap:anywhere;border-collapse:collapse;font-size:14px;margin:6px 0;width:100%}
+.kz-games th,.kz-games td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--border)}
+.kz-games td:not(:first-child),.kz-games th:not(:first-child){text-align:right}
+.kz-scroll{overflow-x:auto}
+@media (max-width:420px){.kz-games{font-size:13px}.kz-games th,.kz-games td{padding:4px}}
+.kz-cmp{overflow-wrap:normal}
+.kz-cmp th{vertical-align:bottom;white-space:nowrap}
+.kz-cmp .num{font-size:inherit;color:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}.kz-cmp td.num:nth-last-child(2){font-weight:700}
+.kz-cmp td:last-child,.kz-cmp th:last-child{padding-left:14px}
+.kz-cmp small{color:var(--muted);font-weight:500;font-size:12px;margin-left:6px}
+.kz-cmp th small{display:block;margin:0}
+.kz-bars{display:grid;gap:8px;margin:6px 0 12px}
+.kz-bar{display:grid;grid-template-columns:minmax(8em,16em) 1fr 3em;gap:8px;align-items:center;font-size:14px}
+.kz-bar-l{overflow-wrap:anywhere}.kz-bar-l small{color:var(--muted)}
+@media (max-width:560px){
+  .kz-old{display:none}.kz-cmp td:last-child small{display:block;margin:0}.kz-cmp th,.kz-cmp td{padding:6px 4px}.kz-cmp td:first-child,.kz-cmp th:first-child{padding-left:0}.kz-cmp td:last-child,.kz-cmp th:last-child{padding-left:8px;padding-right:0}.kz-cmp th{font-size:12.5px}.kz-cmp th small{white-space:normal;font-size:11.5px;line-height:1.2;width:min-content;margin-left:auto}
+  .kz-bar{grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.kz-bar-t{grid-column:1/-1;grid-row:2}
+}
+@media (max-width:359px){.kz-older{display:none}.kz-cmp th,.kz-cmp td{padding-inline:3px}.kz-cmp th{font-size:12px}.kz-cmp td:last-child,.kz-cmp th:last-child{padding-left:4px}.kz-cmp th:last-child{font-size:11px;letter-spacing:-.01em}}
+.kz-bar b{text-align:right;font-variant-numeric:tabular-nums}
+.kz-bar-t{height:12px;border-radius:6px;background:var(--surface-2,rgba(127,127,127,.15));overflow:hidden}
+.kz-bar-f{display:block;height:100%;border-radius:6px;background:var(--brand,#2e9e5a)}
+/* Einrichtungsassistent und „Neue Con“ (assistent.js) */
+.wiz{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+/* Rasterspalten dürfen schmaler werden als lange Auswahllisten – sonst ragt am Handy (320 px) „Weiter“ aus der Karte */
+.wiz .card,.wiz-picks,.wiz-q,.wiz-extras,.wiz-full,.wiz-area{min-width:0;grid-template-columns:minmax(0,1fr)}
+.wiz .steps{margin:0}
+.wiz-count{margin:0;font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.wiz-done{margin:0;padding:10px 14px;border-radius:12px;background:var(--brand-soft);color:var(--brand-ink);font-weight:700}
+.wiz-later{margin:4px 0 0;font-size:13px;color:var(--muted);border-top:1px solid var(--border);padding-top:10px}
+.wiz-nav{margin-top:2px}
+.wiz-end{justify-self:center;font-size:13.5px;color:var(--muted)}
+.wiz .card{margin:0}
+.wiz-eu{margin:6px 0 10px;padding-left:22px;display:grid;gap:8px;font-size:14.5px;line-height:1.5}
+.wiz-code{display:block;margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--surface-2);font-size:12.5px;line-height:1.5;overflow-wrap:anywhere;user-select:all}
+.wiz-picks{display:grid;gap:10px}
+.wiz-pick{align-items:flex-start}
+.wiz-pick input{margin-top:2px;flex:none}
+.wiz-pick span,.wiz-sw span{display:grid;gap:2px;min-width:0}
+.wiz-pick small,.wiz-sw small{color:var(--muted);font-size:13px;line-height:1.4;font-weight:400}
+.wiz-q{border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:grid;gap:8px;background:var(--field)}
+.wiz-sw{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.wiz-sw input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--mark)}
+.wiz-sw-sm{font-size:14.5px}
+.wiz-sw-sm input{width:19px;height:19px}
+.wiz-extras{display:grid;gap:8px;padding-left:34px}
+.wiz-full{display:grid;gap:14px}
+.wiz-area{display:grid;gap:10px}
+.wiz-area h3{margin:0;font-size:15px;color:var(--muted)}
+.wiz-need{margin:2px 0 0 31px}
+.wiz-sum{font-size:14px;line-height:1.6;background:var(--surface-2);border-radius:12px;padding:8px 12px}
+.wiz-sum-off{color:var(--muted)}
+.wiz-mod{white-space:nowrap}
+.wiz-select{width:100%;max-width:100%;min-width:0;text-overflow:ellipsis;min-height:46px;border-radius:12px;border:1px solid var(--border-strong);background:var(--field);color:var(--text);padding:10px 12px;font-size:16px}
+.wiz-preview{border:1px solid var(--border);border-radius:12px;padding:8px 12px}
+.wiz-preview summary{cursor:pointer;font-weight:700}
+.wiz-resume{margin-top:14px;display:grid;gap:10px}
+.wiz input[type=text],.wiz textarea.few{font-size:16px}
+.wiz .row>*{min-width:0}
+.wiz select{max-width:100%;min-width:0}
+.imp-open{color:var(--mark);font-weight:600} /* Impressum: offene [Stellen] */
+
+/* Einstellungen der Con-Verwaltung: schlichte Felder und Haken in den Karten */
+.set-body select,.wiz select:not(.wiz-select){min-height:44px;max-width:100%;padding:8px 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--field);color:var(--text);font:inherit}
+.set-body>:not(h3,p),.set-body .card{margin-top:0!important}
+.set-body label[for=currency]{font-weight:800;font-size:18px}
+@media (max-width:760px){.set-head:has(+ .set-wrap:not(.list)){display:none}} /* Handy, im Bereich: „‹ Alle Einstellungen“ oben genügt */
+/* Einstellungen: Eingabefelder überall gleich, der Knopf in der Kopfzeile führt zurück */
+.set-body :is(input[type=search],input[type=number],input[type=email],input[type=url],textarea){width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--field);color:var(--text)}
+.set-body .fa-g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;border-top:1px solid var(--border);padding-top:12px}
+@media (max-width:560px){
+  .in-set #settings-btn{display:inline-flex!important;grid-row:2;grid-column:1/3;justify-self:start;min-height:44px}
+  .in-set .top .sub{display:none}
+}
+.set-body .card>*,.set-body .card .f>*,.set-body .card label,.set-body .card label>*{min-width:0}
+.set-body .card .f{grid-template-columns:minmax(0,1fr)}
+textarea.few{min-height:92px;line-height:1.45;resize:vertical}
+/* Handy: Felder mit weniger als 16 px Schrift lassen Safari beim Antippen in die Seite hineinzoomen */
+@media (pointer:coarse){:where(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){font-size:16px!important}}
+/* Land & Recht: was das Land bestimmt, offene Rechtsfragen */
+.land-facts,.law-points{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px;line-height:1.45}
+.law-points{gap:14px}
+.law-points li{border-left:4px solid var(--warn);padding:2px 0 2px 12px}
+.law-points b{display:block}
+/* Verwaltung › Meldungen */
+.rep-quote{margin:0;padding:10px 14px;border-left:4px solid var(--border-strong,var(--border));background:var(--surface-2);border-radius:0 10px 10px 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
+.rep-card.is-open{border-left:5px solid var(--warn)}
+.law-tag{display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid var(--warn);background:var(--warn-soft,var(--surface-2));font-size:13px;font-weight:700;white-space:nowrap}
+.note ul{margin:6px 0 0;padding-left:20px}

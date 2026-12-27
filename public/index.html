@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <script src="/stoerung.js"></script>
+  <script src="/api/sprache.js"></script>
+  <script src="/i18n.js"></script>
+  <script src="/pflichtfelder.js" type="module"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Con-Verwaltung</title>
+  <meta name="theme-color" content="#1e6b3c">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="/logo-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/logo-180.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/verwaltung.css">
+</head>
+<body>
+<script src="/leiste.js"></script>
+  <div class="wrap">
+    <header class="top">
+      <a class="logo" href="#/" aria-label="Zur Startseite"><img src="/logo.svg" alt="" width="48" height="48"></a>
+      <div class="grow"><h1 id="title">Con-Verwaltung</h1><p class="sub" id="subtitle"></p></div>
+      <a class="btn btn-ghost btn-sm wide-only" id="settings-btn" href="#/einstellungen" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg> <span>Einstellungen</span></a>
+      <span data-lang-switch="btn btn-ghost btn-sm"></span>
+      <button class="btn btn-ghost btn-sm" id="admin-btn" type="button" hidden>Admin</button>
+    </header>
+    <main id="main" aria-live="polite"><p class="help">Lädt …</p></main>
+    <p class="foot" id="foot"></p>
+  </div>
+
+  <dialog id="login-dlg" aria-labelledby="login-h">
+    <form class="card" id="login-form" method="dialog" novalidate>
+      <h2 id="login-h" style="margin:0">Als Admin anmelden</h2>
+      <div class="err" id="login-err" role="alert"></div>
+      <div class="f"><label for="login-user">Benutzername</label><input type="text" id="login-user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32"></div>
+      <div class="f"><label for="login-pw">Passwort</label><input type="password" id="login-pw" autocomplete="current-password" required></div>
+      <div class="f" id="login-code-f" hidden><label for="login-code">Code aus der Authenticator-App</label><input type="text" id="login-code" autocomplete="one-time-code" maxlength="30" placeholder="6 Ziffern"><p class="help">Die Zwei-Faktor-Anmeldung ist eingeschaltet. Handy verloren? Hier den Wiederherstellungscode eingeben.</p></div>
+      <p class="help" style="margin:0"><a href="#/passwort-vergessen" id="login-forgot">Passwort vergessen?</a></p>
+      <div class="row"><button class="btn btn-ghost" type="button" data-close>Abbrechen</button><button class="btn btn-primary" type="submit">Anmelden</button></div>
+    </form>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+<script src="/demo.js" defer></script>
+</body>
+</html>

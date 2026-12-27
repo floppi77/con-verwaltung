@@ -1,0 +1,20 @@
+# Dependabot schlägt Updates als Pull Request vor (der Workflow „Prüfen“ testet sie). Gebündelt, damit es nicht zu viele werden.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      cloudflare:
+        patterns: ["wrangler", "@cloudflare/*"]
+      entwicklung:
+        patterns: ["*"]
+        exclude-patterns: ["wrangler", "@cloudflare/*"]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

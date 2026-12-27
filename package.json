@@ -1,0 +1,49 @@
+{
+  "name": "con-verwaltung",
+  "version": "0.94.0",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "description": "Con-Verwaltung für Brettspiel-Cons: Anmeldung, Spieltisch-Pinnwand und Orga-Verwaltung – läuft komplett im eigenen Cloudflare-Konto.",
+  "private": true,
+  "type": "module",
+  "cloudflare": {
+    "label": "Con-Verwaltung",
+    "products": [
+      "Workers",
+      "D1",
+      "Durable Objects"
+    ],
+    "bindings": {
+      "SETUP_CODE": {
+        "description": "Selbst gewählter Einrichtungscode (mind. 12 Zeichen, z. B. drei Wörter mit Bindestrichen). Du brauchst ihn beim ersten Öffnen der App, um dein Admin-Passwort festzulegen, und später als Notfall-Zugang, falls du das Passwort vergisst. Sicher aufbewahren."
+      }
+    }
+  },
+  "scripts": {
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
+    "db:migrations:apply": "wrangler d1 migrations apply DB --remote",
+    "deploy": "npm run db:migrations:apply && node tools/veroeffentlichen.mjs",
+    "deploy:own": "wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc && node tools/veroeffentlichen.mjs -c wrangler.local.jsonc",
+    "test": "vitest run",
+    "test:browser": "playwright test -c browsertests/playwright.config.mjs",
+    "check": "tsc --noEmit",
+    "check:js": "node tools/pinnwand-bauen.mjs --pruefen && node tools/datenschutz-vorlage.mjs --pruefen && node tools/pruefe-js.mjs && node tools/pruefe-null.mjs && node tools/pruefe-ctx.mjs && node tools/pruefe-namen.mjs && node tools/pruefe-uebersetzung.mjs --streng && node tools/pruefe-changelog.mjs",
+    "cf-typegen": "wrangler types",
+    "build:pinnwand": "node tools/pinnwand-bauen.mjs",
+    "anleitungen": "playwright test -c druck/bilder.config.mjs && for f in anleitung_veranstalter anleitung_admins guide_organisers_en guide_admins_en; do python3 druck/$f.py || exit 1; done"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@playwright/test": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true,
+    "esbuild@0.28.2": true,
+    "workerd@1.20260815.1": true,
+    "workerd@1.20261129.1": true,
+    "workerd@1.20261201.1": true
+  }
+}

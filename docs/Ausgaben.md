@@ -1,0 +1,51 @@
+# Ausgaben und Finanzübersicht
+
+**Einschalten:** Verwaltung der Con › Con › Module › Ausgaben. Danach unter **Admin › Ausgaben**. Standardmäßig aus. Auch für private Spielewochenenden nutzbar, ohne Anmeldungen, Preise oder Rechnungen. Orga-Links haben keinen Zugriff.
+
+## Kosten im Blick behalten
+
+1. Vor dem ersten Eintrag Währung und Aufbewahrung der Instanz prüfen. Die erste Ausgabe sperrt die Währung für alle Cons, auch nach Storno. Beim Speichern den **gesamten Belegbetrag** in dieser Währung eintragen. Zu jeder Ausgabe gehören Kategorie, Belegdatum, Empfänger und Belegnummer oder eigene eindeutige Referenz. Eine eigene Referenz ersetzt keine steuerlich erforderliche Rechnung.
+2. „Bezahlt am“ zunächst leer lassen, wenn noch Geld aussteht. Nach der Zahlung das tatsächliche Zahlungsdatum ergänzen. Für Teilzahlungen getrennte Positionen mit eigenen eindeutigen Referenzen anlegen, nicht zusätzlich den Gesamtbetrag buchen.
+3. Optional eine Kopie als PDF, JPEG oder PNG bis 1 MiB beifügen (nicht in der Demo). Fehlbuchungen mit Begründung stornieren und neu erfassen. Der ursprüngliche Eintrag bleibt sichtbar. Ein Storno ist keine tatsächliche Rücküberweisung.
+4. **Saldo = erfasste Anmeldezahlungen − Rückzahlungen − bezahlte Ausgaben.** Offene oder stornierte Ausgaben zählen nicht mit. Ohne Anmeldezahlungen ist der Saldo negativ in Höhe der bezahlten Ausgaben. Private Umlagen außerhalb der App sind nicht erfasst. Der Saldo ist weder Bankstand noch steuerlicher Gewinn. In der Verwaltung heißt er „Übrig“.
+
+**Helferbeispiel:** Der reguläre Teilnahmebeitrag von 20 € entfällt. Das ist zunächst ein Vergleichswert, kein Geldabfluss. Eine tatsächlich gezahlte Fahrtkostenerstattung von 7 € ist dagegen eine Ausgabe. Bei 55 € Einnahmen nach Rückzahlungen bleiben 48 €. Ist die Verpflegung bereits in der Gesamtrechnung der Unterkunft enthalten, sie nicht nochmals als Helferkosten buchen. Für eine Aufteilung nur die Teilbeträge mit gemeinsamer Stammnummer und unterschiedlichen Zusätzen erfassen. Die Summe muss dem Beleg entsprechen.
+
+## Gewinn und Verlust
+
+- **Je Con:** Unter **Admin › Ausgaben** die Karte **Gewinn- und Verlustrechnung** aufklappen. Sie stellt Teilnahmebeiträge (abzüglich Rückzahlungen) und bezahlte Ausgaben nach Kategorie gegenüber. Der Ausblick rechnet offene Beiträge und noch zu zahlende Ausgaben dazu.
+- **Alle Cons eines Jahres:** Unter **Startseite › Einstellungen › Gewinn & Verlust** das **Kalenderjahr** oder ein **Geschäftsjahr** mit eigenem Startdatum wählen und zwischen den Jahren blättern. **Zahlungsdatum** zählt jede Zahlung an dem Tag, an dem sie geflossen ist, auch Teilzahlungen einzeln. **Beginn der Con** ordnet alle Zahlungen einer Con dem Jahr zu, in dem sie beginnt. Die Tabelle „Je Con“ enthält auch gelöschte Cons, solange ihre Zahlungsunterlagen aufbewahrt werden.
+- **Drucken / als PDF sichern** geht in allen Ansichten.
+- **Zahlung in Raten:** Jede Rate zählt an dem Tag, an dem sie eingegangen ist. Den Tag trägst du beim Erfassen unter „Eingegangen am“ ein, bei Rückzahlungen unter „Überwiesen am“.
+- **Grenzen:** Alle Beträge sind brutto. Einnahmen außerhalb der App (z. B. Getränkekasse, Zuschüsse) fehlen. Die Übersicht ist keine Buchführung und keine Steuererklärung.
+
+## Einnahmenüberschuss (EÜR) und Buchhaltung
+
+Unter **Startseite › Einstellungen › Gewinn & Verlust** oben auf **Einnahmenüberschuss (EÜR)** umschalten.
+
+- **Netto und Umsatzsteuer getrennt:** Einnahmen stehen je Steuersatz netto da, die eingenommene Umsatzsteuer in einer eigenen Zeile. Der Steuersatz kommt aus der Rechnung, sonst aus den Rechnungs-Einstellungen der Con. Ohne Angabe gilt die Einnahme als steuerfrei; die Seite nennt die betroffenen Cons.
+- **Vorsteuer:** Nur wer zum Vorsteuerabzug berechtigt ist, trägt bei der Ausgabe **„davon Umsatzsteuer“** ein. Bleibt das Feld leer, zählt der ganze Betrag als Ausgabe.
+- **Zahlungen ans Finanzamt:** eigene Kategorie „Umsatzsteuer ans Finanzamt“.
+- **Buchungsliste (CSV):** jede Zahlung und jede Ausgabe mit Datum, Beleg, Netto, Umsatzsteuer und Brutto, zum Öffnen in Excel oder für ein Buchhaltungsprogramm.
+- **DATEV-Datei:** Buchungsstapel für die Steuerberatung. Berater- und Mandantennummer, Sachkontenlänge und Konten einmal eintragen; die Angaben kennt eure Steuerberatung. Bitte die erste Datei zusammen prüfen.
+- **Grenzen:** Einnahmen außerhalb der App fehlen. Abschreibungen, Abzugsbeschränkungen und die Zehn-Tage-Regel rund um den Jahreswechsel berücksichtigt die App nicht. Die Zeilennummern des amtlichen Formulars stehen nicht dabei. Eine Bilanz erstellt die App nicht.
+
+## Export, Zugriff und Löschen
+
+Unter **Startseite › Einstellungen › Daten fürs Finanzamt** die ZIP herunterladen. Die erste Seite fasst die Zahlen zusammen. Die Einzellisten trennen Zahlungen, Ausgaben und Rechnungen. In der Ausgabentabelle zeigt „Im Saldo als Ausgabe“ den tatsächlich abgezogenen Anteil. Die ZIP enthält auch Belegkopien und Prüfsummen. Eine Prüfsumme belegt nicht die Echtheit des Originals. Dateien nur aus vertrauenswürdiger Quelle öffnen.
+
+Vor dem Löschen von Anmeldungen oder einer Con exportieren: Die Anzahl kostenloser **Helfer** (Personen mit Zusage), ihre regulären Beiträge und offene Forderungen werden aus noch vorhandenen Anmeldungen ermittelt. **Ausgaben und Belegkopien bleiben nach Abschalten oder Löschen der Con im Finanzexport zugänglich.**
+
+Die instanzweite Aufbewahrungsfrist ist ohne Eintrag deaktiviert. Ist sie eingestellt, betrifft sie auch bezahlte oder stornierte Ausgaben. Gezählt wird ab Ende des spätesten Jahres aus Belegdatum, Zahlung und Erfassungs- bzw. Korrekturzeitpunkt. Offene Ausgaben werden nicht automatisch gelöscht. Bei laufenden Verfahren bzw. längerem Bedarf die Löschsperre der Con setzen. Erst wenn keine Pflichten mehr bestehen, können Admins unter „Ausgabenarchiv verwalten“ alle Ausgaben einer Con samt Belegen endgültig entfernen. Das betrifft auch offene Posten und ändert den Saldo. Externe Kopien gesondert schützen und löschen.
+
+## Rechtliche Orientierung für Deutschland
+
+Die folgenden Regeln hängen vom Veranstalter und vom konkreten Vorgang ab. Die App trifft **keine Entscheidung über Abziehbarkeit, Steuerpflicht oder Gemeinnützigkeit**. Bei geschäftlichen Vorgängen, Vergütungen oder unklaren Zuordnungen die Steuerberatung einbeziehen.
+
+- **Privat oder betrieblich:** Private Lebenshaltungskosten werden durch Erfassung nicht zu Betriebsausgaben. Bei betrieblichen Aufwendungen sind Veranlassung, Abzugsbeschränkungen, Nachweise und ggf. Abschreibung zu prüfen. Für eine Einnahmenüberschussrechnung gelten regelmäßig Zufluss und Abfluss mit Ausnahmen. Der Export umfasst eine ganze Con, nicht zwingend ein Steuerjahr oder alle Geschäftsvorfälle. Er ersetzt keine EÜR. Die Ansicht „Einnahmenüberschuss“ oben ist eine Arbeitshilfe dafür, keine fertige Erklärung. [§ 4 EStG](https://www.gesetze-im-internet.de/estg/__4.html) · [§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html) · [§ 12 EStG](https://www.gesetze-im-internet.de/estg/__12.html)
+- **Helfer:** Ist die Teilnahme Gegenleistung für Arbeit, können Sachbezug, Vergütung oder ein umsatzsteuerlicher Leistungsaustausch vorliegen. Das ist nicht automatisch steuerfreies Ehrenamt. Auch eine Aufwandsspende setzt mehr voraus als unentgeltliche Hilfe: insbesondere einen wirksam begründeten Erstattungsanspruch und dessen Verzicht unter den gesetzlichen Voraussetzungen. Die App erstellt keine Spendenbescheinigung. [§ 8 EStG](https://www.gesetze-im-internet.de/estg/__8.html) · [§ 3 Nr. 26 und 26a EStG](https://www.gesetze-im-internet.de/estg/__3.html) · [§ 10b Abs. 3 EStG](https://www.gesetze-im-internet.de/estg/__10b.html) · [§ 3 Abs. 12 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3.html)
+- **Vereine:** Bei gemeinnützigen Trägern ideellen Bereich, Vermögensverwaltung, Zweckbetrieb und steuerpflichtigen wirtschaftlichen Geschäftsbetrieb unterscheiden. Gemeinsame Kosten sachgerecht aufteilen und den Schlüssel dokumentieren. Eine Kategorie ersetzt diese Zuordnung nicht. [§ 63 AO](https://www.gesetze-im-internet.de/ao_1977/__63.html) · [§ 64 AO](https://www.gesetze-im-internet.de/ao_1977/__64.html) · [§ 65 AO](https://www.gesetze-im-internet.de/ao_1977/__65.html)
+- **Umsatzsteuer:** Die Ausgaben bilden den Zahlungsbetrag ab. Vorsteuer zählt nur, wenn du sie bei der Ausgabe einträgst. Die Steuerübersicht zu Ausgangsrechnungen ist keine Umsatzsteuer-Voranmeldung. Vorsteuerberechtigung, Rechnungsmerkmale und ggf. Kleinunternehmerregelung separat prüfen. [§ 14 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html) · [§ 15 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html) · [§ 19 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)
+- **Aufzeichnungen und Originale:** Vollständigkeit, zeitgerechte Erfassung, nachvollziehbare Änderungen, Verfahrensdokumentation, Sicherung und maschinelle Auswertbarkeit beachten. Belegkopien in der App sind kein zugesichertes GoBD-Archiv. Elektronische Originale separat aufbewahren, bei E-Rechnungen insbesondere den unversehrten strukturierten Teil. Ein Screenshot oder ein reines Ansichts-PDF reicht dafür nicht. [§ 146 AO](https://www.gesetze-im-internet.de/ao_1977/__146.html) · [BMF: E-Rechnungen](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html)
+- **Fristen:** Für Verpflichtete gelten häufig acht Jahre für Buchungsbelege und Rechnungen, zehn für Bücher und Abschlüsse, sechs für bestimmte Korrespondenz. Fristbeginn, Übergangsregeln, Sonderfälle und noch offene Steuerverfahren beachten. Die eine Frist in der App bildet nicht alle Pflichten ab. [§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html) · [§ 257 HGB](https://www.gesetze-im-internet.de/hgb/__257.html) · [§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)
+- **Datenschutz:** Falls die DSGVO gilt, Zweck, Rechtsgrundlage, Empfänger und Speicherfristen festlegen und Betroffene informieren. Nur erforderliche personenbezogene Daten erfassen, keine Gesundheitsdaten in Notizen. Zugriff auf alle Admins der Instanz berücksichtigen. Keine echten Belege in der öffentlichen Demo. [DSGVO, insbesondere Art. 2, 5, 6, 13, 17, 28 und 32](https://eur-lex.europa.eu/eli/reg/2016/679/oj/deu)

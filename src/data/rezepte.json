@@ -1,0 +1,1994 @@
+{
+ "version": 1,
+ "guide": [
+  {
+   "title": "Vor dem Kochen",
+   "points": [
+    "Hände waschen, saubere Schneidbretter nutzen; rohes Fleisch und Gemüse getrennt schneiden (oder Brett zwischendurch heiß abspülen).",
+    "Alles vorbereiten, bevor der Herd angeht: Zwiebeln, Knoblauch, Gemüse schneiden, Dosen öffnen, Gewürze bereitstellen.",
+    "Rezept erst ganz lesen. Mengen für die Gruppe umrechnen: Portionen ÷ 4 × Menge.",
+    "Allergene des Rezepts prüfen und den Gästen mitteilen (Aushang am Topf)."
+   ]
+  },
+  {
+   "title": "Richtwerte pro Person (roh, Hauptgericht)",
+   "points": [
+    "Nudeln 100 g, Reis 75 g, Kartoffeln 250 g.",
+    "Fleisch ohne Knochen 120–150 g, Hackfleisch 120 g, getrocknete Hülsenfrüchte 60–80 g (Dose: ca. 120 g Abtropfgewicht).",
+    "Suppe als Hauptgericht 350–400 ml, Soße zu Nudeln 150–200 g.",
+    "Eier 2 pro Person bei Eiergerichten, Pfannkuchen ca. 2 Stück pro Person."
+   ]
+  },
+  {
+   "title": "Nudeln",
+   "points": [
+    "Reichlich Wasser: ca. 1 Liter pro 100 g Nudeln, dazu ca. 10 g Salz pro Liter (1 gestrichener EL).",
+    "Erst in sprudelnd kochendes Wasser geben, umrühren; Zeit nach Packung, 1 Min. früher probieren (bissfest).",
+    "Eine Tasse Nudelwasser aufheben: bindet Soßen. Nicht abschrecken (außer für Salat).",
+    "Große Mengen in mehreren Töpfen kochen; fertige Nudeln mit der Soße mischen, damit sie nicht verkleben."
+   ]
+  },
+  {
+   "title": "Reis",
+   "points": [
+    "Langkornreis: 1 Teil Reis zu 2 Teilen Wasser/Brühe, Deckel drauf, bei kleiner Hitze ca. 15 Min., dann 5 Min. ohne Hitze quellen lassen.",
+    "Nicht ständig umrühren und den Deckel nicht heben.",
+    "Gekochten Reis nicht lange warm stehen lassen, sondern innerhalb von ca. 1 Std. kühlen."
+   ]
+  },
+  {
+   "title": "Anbraten und Köcheln",
+   "points": [
+    "Pfanne/Topf erst heiß werden lassen, dann Öl, dann Fleisch. Nicht zu viel auf einmal braten, sonst kocht es statt zu bräunen.",
+    "Zwiebeln bei mittlerer Hitze glasig dünsten, Knoblauch erst später zugeben (verbrennt schnell und wird bitter).",
+    "Tomatenmark und Gewürzpulver 1 Min. mitrösten, dann ablöschen.",
+    "Soßen und Eintöpfe nur leise köcheln, gelegentlich umrühren, Deckel halb auflegen."
+   ]
+  },
+  {
+   "title": "Garpunkte und Sicherheit",
+   "points": [
+    "Hähnchen, Hackfleisch und Würstchen immer durchgaren (Kerntemperatur mindestens 70 °C, kein rosa Kern).",
+    "Gerichte mit rohem Ei (z. B. Carbonara) nur mit heißen Nudeln fertigstellen und sofort servieren; bei Kindern, Schwangeren oder Älteren besser komplett durchgaren.",
+    "Reste innerhalb von 2 Std. abkühlen, im Kühlschrank lagern, innerhalb von 1–2 Tagen aufbrauchen und nur einmal auf mindestens 70 °C aufwärmen.",
+    "Kidneybohnen aus der Dose sind gebrauchsfertig; getrocknete Bohnen nie roh oder halbgar essen, mindestens 10 Min. sprudelnd kochen."
+   ]
+  },
+  {
+   "title": "Abschmecken und Retten",
+   "points": [
+    "Erst am Ende nachwürzen, vorsichtig in Schritten (Salz, Pfeffer, Säure wie Essig oder Zitrone).",
+    "Zu salzig: mit mehr Flüssigkeit oder Basiszutat (Kartoffeln, Reis, Nudeln) strecken. Zu scharf: Kokosmilch, Joghurt oder etwas Zucker.",
+    "Soße zu dünn: ohne Deckel einkochen. Zu dick: Brühe oder Nudelwasser zugeben."
+   ]
+  },
+  {
+   "title": "Für große Gruppen",
+   "points": [
+    "Gewürze, Salz und Schärfe nicht linear hochrechnen: erst 2/3 der rechnerischen Menge zugeben, dann nachwürzen.",
+    "Garzeiten wachsen mit der Topfgröße; Konsistenz und Kerntemperatur prüfen.",
+    "Vegane und vegetarische Gerichte mit eigenen Töpfen und Löffeln zubereiten und ausgeben; Allergene am Topf angeben.",
+    "Warmhalten bei mindestens 65 °C, Suppen und Eintöpfe zwischendurch umrühren."
+   ]
+  }
+ ],
+ "recipes": [
+  {
+   "id": "spaghetti-bolognese",
+   "title": "Spaghetti Bolognese",
+   "category": "Pasta",
+   "diet": "fleisch",
+   "minutes": 45,
+   "base": 4,
+   "items": [
+    {
+     "name": "Spaghetti",
+     "amount": 500,
+     "unit": "g",
+     "allergens": [
+      "Gluten"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Rinderhackfleisch oder gemischtes Hack",
+     "amount": 500,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Möhre",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Tomatenmark",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "amount": 800,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Oregano, getrocknet",
+     "amount": 1,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Zwiebel, Möhre und Knoblauch fein würfeln.",
+    "Öl erhitzen, Hack krümelig und kräftig anbraten, Gemüse 3 Min. mitbraten.",
+    "Tomatenmark kurz mitrösten, Dosentomaten und Oregano zugeben, 25–30 Min. leise köcheln, mit Salz und Pfeffer abschmecken.",
+    "Spaghetti in Salzwasser nach Packung kochen, mit der Soße servieren."
+   ],
+   "note": "Optional Parmesan (nicht vegetarisch im strengen Sinn, Lab)."
+  },
+  {
+   "id": "chili-con-carne",
+   "title": "Chili con Carne",
+   "category": "Eintopf",
+   "diet": "fleisch",
+   "minutes": 45,
+   "base": 4,
+   "items": [
+    {
+     "name": "Rinderhackfleisch",
+     "amount": 500,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Paprika",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Kidneybohnen (Dose, 400 g)",
+     "amount": 1,
+     "unit": "Dose",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Mais (Dose, 285 g)",
+     "amount": 1,
+     "unit": "Dose",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "amount": 800,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Tomatenmark",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Paprikapulver edelsüß",
+     "amount": 2,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Kreuzkümmel gemahlen",
+     "amount": 1,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Chilipulver",
+     "amount": 0.5,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Langkornreis",
+     "amount": 300,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Zwiebeln, Knoblauch, Paprika würfeln. Rinderhackfleisch in Öl scharf anbraten, Zwiebeln/Knoblauch zugeben.",
+    "Tomatenmark und Gewürze kurz mitrösten, Tomaten und Paprika zugeben, 20 Min. köcheln.",
+    "Abgetropfte Bohnen und Mais zugeben, weitere 10 Min. köcheln, abschmecken.",
+    "Reis nach Packung kochen, dazu servieren."
+   ],
+   "note": "Schärfe über Chilipulver steuern; Kinder/Neulinge erst am Tisch nachschärfen."
+  },
+  {
+   "id": "haehnchen-kokos-curry",
+   "title": "Hähnchen-Kokos-Curry mit Reis",
+   "category": "Curry",
+   "diet": "fleisch",
+   "minutes": 35,
+   "base": 4,
+   "items": [
+    {
+     "name": "Hähnchenbrustfilet",
+     "amount": 600,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Ingwer, frisch",
+     "amount": 20,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Currypulver",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [
+      "Sellerie",
+      "Senf"
+     ],
+     "pantry": true
+    },
+    {
+     "name": "Kokosmilch",
+     "amount": 400,
+     "unit": "ml",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Paprika",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Langkornreis (oder Basmati)",
+     "amount": 300,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Reis nach Packung kochen.",
+    "Hähnchen in Würfel schneiden, in Öl rundum anbraten, herausnehmen.",
+    "Zwiebel, Knoblauch, Ingwer anbraten, Currypulver 1 Min. mitrösten, mit Kokosmilch ablöschen.",
+    "Paprikastreifen und Hähnchen zugeben, 10–12 Min. garen, salzen, über Reis servieren."
+   ],
+   "note": ""
+  },
+  {
+   "id": "kartoffelsuppe-wuerstchen",
+   "title": "Kartoffelsuppe mit Würstchen",
+   "category": "Suppe",
+   "diet": "fleisch",
+   "minutes": 40,
+   "base": 4,
+   "items": [
+    {
+     "name": "Kartoffeln, mehligkochend",
+     "amount": 1000,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Möhre",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Gemüsebrühe",
+     "amount": 1.2,
+     "unit": "l",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Wiener Würstchen",
+     "amount": 4,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [
+      "Sellerie",
+      "Senf"
+     ],
+     "pantry": false
+    },
+    {
+     "name": "Majoran, getrocknet",
+     "amount": 1,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Zwiebel würfeln und in Öl glasig dünsten; Kartoffeln und Möhren in Würfel schneiden und zugeben.",
+    "Mit Brühe aufgießen, 20 Min. weich kochen; einen Teil der Kartoffeln zerdrücken, damit sie sämig wird.",
+    "Würstchen in Scheiben 5 Min. miterhitzen, mit Majoran, Salz, Pfeffer würzen."
+   ],
+   "note": "Ohne Würstchen ist die Suppe vegan (Brühe prüfen)."
+  },
+  {
+   "id": "gulaschsuppe",
+   "title": "Gulaschsuppe",
+   "category": "Suppe",
+   "diet": "fleisch",
+   "minutes": 90,
+   "base": 4,
+   "items": [
+    {
+     "name": "Rindergulasch",
+     "amount": 600,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 4,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Paprika",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Kartoffeln, festkochend",
+     "amount": 400,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Tomatenmark",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Paprikapulver edelsüß",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Rinder- oder Gemüsebrühe",
+     "amount": 1,
+     "unit": "l",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 3,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Zwiebeln grob würfeln, Rindergulasch in Öl portionsweise scharf anbraten, Zwiebeln und Knoblauch zugeben.",
+    "Tomatenmark und Paprikapulver kurz mitrösten (nicht verbrennen lassen), mit Brühe ablöschen.",
+    "60 Min. bei kleiner Hitze schmoren, dann Paprika und Kartoffeln zugeben, weitere 20 Min. garen, abschmecken."
+   ],
+   "note": "Gut vorzubereiten, am nächsten Tag noch besser."
+  },
+  {
+   "id": "spaghetti-carbonara",
+   "title": "Spaghetti Carbonara",
+   "category": "Pasta",
+   "diet": "fleisch",
+   "minutes": 25,
+   "base": 4,
+   "items": [
+    {
+     "name": "Spaghetti",
+     "amount": 400,
+     "unit": "g",
+     "allergens": [
+      "Gluten"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Speckwürfel oder Guanciale",
+     "amount": 150,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [
+      "Sellerie"
+     ],
+     "pantry": false
+    },
+    {
+     "name": "Eier",
+     "amount": 4,
+     "unit": "Stück",
+     "allergens": [
+      "Ei"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Parmesan oder Pecorino, gerieben",
+     "amount": 80,
+     "unit": "g",
+     "allergens": [
+      "Milch"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Spaghetti in Salzwasser kochen, vorher eine Tasse Nudelwasser abschöpfen.",
+    "Speck in der Pfanne ohne Fett knusprig braten.",
+    "Eier mit Parmesan/Pecorino und reichlich Pfeffer verquirlen.",
+    "Heiße Spaghetti zum Speck geben (Herd aus), Eiermischung unterheben, mit Nudelwasser cremig rühren. Keine Sahne nötig."
+   ],
+   "note": "Pfanne vom Herd nehmen, sonst stockt das Ei. Roh-Ei-Hinweis für Großgruppen beachten."
+  },
+  {
+   "id": "haehnchen-reispfanne",
+   "title": "Hähnchen-Gemüse-Reispfanne",
+   "category": "Pfanne",
+   "diet": "fleisch",
+   "minutes": 35,
+   "base": 4,
+   "items": [
+    {
+     "name": "Hähnchenbrustfilet",
+     "amount": 500,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Langkornreis",
+     "amount": 300,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Paprika",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Erbsen, TK",
+     "amount": 150,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Gemüsebrühe",
+     "amount": 600,
+     "unit": "ml",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Paprikapulver edelsüß",
+     "amount": 1,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Hähnchen würfeln und in Öl anbraten, Zwiebel und Paprika zugeben.",
+    "Reis und Paprikapulver kurz mitrösten, Brühe zugeben, zugedeckt 15 Min. bei kleiner Hitze quellen lassen.",
+    "Erbsen untermischen, 5 Min. ziehen lassen, abschmecken."
+   ],
+   "note": "Reis : Flüssigkeit = 1 : 2."
+  },
+  {
+   "id": "kaesespaetzle",
+   "title": "Käsespätzle",
+   "category": "Pfanne/Auflauf",
+   "diet": "vegetarisch",
+   "minutes": 30,
+   "base": 4,
+   "items": [
+    {
+     "name": "Spätzle, frisch (Kühlregal)",
+     "amount": 500,
+     "unit": "g",
+     "allergens": [
+      "Ei",
+      "Gluten"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Emmentaler oder Bergkäse, gerieben",
+     "amount": 250,
+     "unit": "g",
+     "allergens": [
+      "Milch"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 3,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Butter",
+     "amount": 30,
+     "unit": "g",
+     "allergens": [
+      "Milch"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Röstzwiebeln oder Schnittlauch",
+     "amount": 1,
+     "unit": "Handvoll",
+     "allergens": [
+      "Gluten"
+     ],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Zwiebeln in Ringe schneiden und in Butter langsam goldbraun braten.",
+    "Spätzle schichtweise mit Käse in einer Pfanne oder Auflaufform erhitzen, bis der Käse schmilzt (Pfanne: zugedeckt; Ofen: 10–15 Min. bei 200 °C).",
+    "Mit Zwiebeln und Schnittlauch servieren."
+   ],
+   "note": "Dazu passt grüner Salat."
+  },
+  {
+   "id": "shakshuka",
+   "title": "Shakshuka",
+   "category": "Pfanne",
+   "diet": "vegetarisch",
+   "minutes": 30,
+   "base": 4,
+   "items": [
+    {
+     "name": "Eier",
+     "amount": 8,
+     "unit": "Stück",
+     "allergens": [
+      "Ei"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "amount": 800,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Paprika",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Kreuzkümmel gemahlen",
+     "amount": 1,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Paprikapulver edelsüß",
+     "amount": 1,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Fladenbrot oder Baguette",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [
+      "Gluten"
+     ],
+     "maybe": [
+      "Sesam"
+     ],
+     "pantry": false
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Zwiebel und Paprika würfeln, in Öl 5 Min. anbraten, Knoblauch und Gewürze zugeben.",
+    "Tomaten zugeben, 10–15 Min. einkochen lassen.",
+    "Mulden in die Soße drücken, Eier hineinschlagen, zugedeckt 6–8 Min. stocken lassen. Mit Fladenbrot oder Baguette servieren."
+   ],
+   "note": "Pro Person 2 Eier; bei großen Gruppen in mehreren Pfannen."
+  },
+  {
+   "id": "kartoffelgratin",
+   "title": "Kartoffelgratin",
+   "category": "Auflauf",
+   "diet": "vegetarisch",
+   "minutes": 75,
+   "base": 4,
+   "items": [
+    {
+     "name": "Kartoffeln, festkochend",
+     "amount": 1000,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Sahne",
+     "amount": 300,
+     "unit": "ml",
+     "allergens": [
+      "Milch"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Milch",
+     "amount": 200,
+     "unit": "ml",
+     "allergens": [
+      "Milch"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Käse, gerieben",
+     "amount": 100,
+     "unit": "g",
+     "allergens": [
+      "Milch"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Butter",
+     "amount": 20,
+     "unit": "g",
+     "allergens": [
+      "Milch"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Muskat",
+     "amount": 1,
+     "unit": "Prise",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Kartoffeln schälen und in dünne Scheiben (3 mm) schneiden. Form mit Knoblauch ausreiben und buttern.",
+    "Kartoffeln einschichten, Sahne und Milch mit Salz, Pfeffer, Muskat würzen und darübergießen, Käse darüber.",
+    "Bei 180 °C Umluft ca. 50–60 Min. backen, bis die Oberfläche goldbraun und die Kartoffeln weich sind."
+   ],
+   "note": "Kartoffeln nicht waschen, die Stärke bindet die Soße."
+  },
+  {
+   "id": "eierkuchen-apfelmus",
+   "title": "Eierkuchen mit Apfelmus",
+   "category": "Süßspeise",
+   "diet": "vegetarisch",
+   "minutes": 30,
+   "base": 4,
+   "items": [
+    {
+     "name": "Weizenmehl",
+     "amount": 250,
+     "unit": "g",
+     "allergens": [
+      "Gluten"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Milch",
+     "amount": 500,
+     "unit": "ml",
+     "allergens": [
+      "Milch"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Eier",
+     "amount": 3,
+     "unit": "Stück",
+     "allergens": [
+      "Ei"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zucker",
+     "amount": 1,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Butter oder Öl zum Braten",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [
+      "Milch"
+     ],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Apfelmus",
+     "amount": 400,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Weizenmehl, Milch, Eier, Zucker und Prise Salz glatt verrühren, 10 Min. quellen lassen.",
+    "Fett in beschichteter Pfanne erhitzen, je eine Kelle Teig dünn verteilen, beidseitig goldgelb backen.",
+    "Mit Apfelmus (oder Zucker/Zimt) servieren."
+   ],
+   "note": "Ergibt ca. 8 Stück. Als Süßspeise; für herzhafte Variante Zucker weglassen."
+  },
+  {
+   "id": "spinat-frischkaese-pasta",
+   "title": "Pasta mit Spinat-Frischkäse-Soße",
+   "category": "Pasta",
+   "diet": "vegetarisch",
+   "minutes": 25,
+   "base": 4,
+   "items": [
+    {
+     "name": "Penne oder Fusilli",
+     "amount": 400,
+     "unit": "g",
+     "allergens": [
+      "Gluten"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Blattspinat, TK",
+     "amount": 450,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Frischkäse natur",
+     "amount": 200,
+     "unit": "g",
+     "allergens": [
+      "Milch"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Muskat",
+     "amount": 1,
+     "unit": "Prise",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Penne oder Fusilli in Salzwasser kochen.",
+    "Zwiebel und Knoblauch in Öl anbraten, gefrorenen Blattspinat zugeben und auftauen/garen lassen.",
+    "Frischkäse einrühren, mit Salz, Pfeffer, Muskat würzen, Nudeln untermischen; bei Bedarf Nudelwasser zugeben."
+   ],
+   "note": ""
+  },
+  {
+   "id": "ofengemuese-feta",
+   "title": "Ofengemüse mit Kartoffeln und Feta",
+   "category": "Ofen",
+   "diet": "vegetarisch",
+   "minutes": 55,
+   "base": 4,
+   "items": [
+    {
+     "name": "Kartoffeln, festkochend",
+     "amount": 800,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Paprika",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zucchini",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Rote Zwiebel",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Feta",
+     "amount": 200,
+     "unit": "g",
+     "allergens": [
+      "Milch"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Olivenöl",
+     "amount": 4,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Oregano, getrocknet",
+     "amount": 1,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Kartoffeln in Spalten schneiden, mit Olivenöl, Salz, Oregano mischen und 20 Min. bei 200 °C backen.",
+    "Paprika, Zucchini und rote Zwiebeln grob schneiden, zugeben, weitere 20 Min. backen.",
+    "Feta zerbröckeln, darüber geben und 5 Min. weiterbacken."
+   ],
+   "note": ""
+  },
+  {
+   "id": "spaghetti-aglio-e-olio",
+   "title": "Spaghetti aglio e olio",
+   "category": "Pasta",
+   "diet": "vegan",
+   "minutes": 20,
+   "base": 4,
+   "items": [
+    {
+     "name": "Spaghetti",
+     "amount": 400,
+     "unit": "g",
+     "allergens": [
+      "Gluten"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 4,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Olivenöl",
+     "amount": 6,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Chiliflocken",
+     "amount": 1,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Petersilie",
+     "amount": 1,
+     "unit": "Bund",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Spaghetti in Salzwasser kochen, eine Tasse Nudelwasser aufheben.",
+    "Knoblauch in Scheiben bei kleiner Hitze im Olivenöl sanft goldgelb werden lassen (nicht braun), Chili zugeben.",
+    "Spaghetti und etwas Nudelwasser zugeben, 1 Min. schwenken, Petersilie unterheben."
+   ],
+   "note": "Knoblauch darf nicht verbrennen, sonst bitter."
+  },
+  {
+   "id": "pasta-pomodoro",
+   "title": "Spaghetti al Pomodoro",
+   "category": "Pasta",
+   "diet": "vegan",
+   "minutes": 30,
+   "base": 4,
+   "items": [
+    {
+     "name": "Spaghetti",
+     "amount": 400,
+     "unit": "g",
+     "allergens": [
+      "Gluten"
+     ],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "amount": 800,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Olivenöl",
+     "amount": 3,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Basilikum",
+     "amount": 1,
+     "unit": "Bund",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zucker",
+     "amount": 1,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Zwiebel und Knoblauch fein würfeln, in Olivenöl glasig dünsten.",
+    "Tomaten, Zucker, Salz zugeben, 15–20 Min. einkochen lassen.",
+    "Spaghetti kochen, mit der Soße mischen, Basilikum zugeben."
+   ],
+   "note": "Parmesan optional am Tisch (dann nicht vegan)."
+  },
+  {
+   "id": "rote-linsen-dal",
+   "title": "Rotes Linsen-Dal mit Reis",
+   "category": "Curry",
+   "diet": "vegan",
+   "minutes": 30,
+   "base": 4,
+   "items": [
+    {
+     "name": "Rote Linsen",
+     "amount": 250,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Kokosmilch",
+     "amount": 400,
+     "unit": "ml",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "amount": 400,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Ingwer, frisch",
+     "amount": 20,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Currypulver",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [
+      "Sellerie",
+      "Senf"
+     ],
+     "pantry": true
+    },
+    {
+     "name": "Wasser",
+     "amount": 600,
+     "unit": "ml",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Langkornreis oder Basmati",
+     "amount": 300,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Reis nach Packung kochen.",
+    "Zwiebel, Knoblauch, Ingwer in Öl andünsten, Curry kurz mitrösten.",
+    "Linsen (nicht einweichen), Tomaten, Kokosmilch und Wasser zugeben, 15–20 Min. unter Rühren köcheln, bis die Linsen zerfallen. Salzen und mit Reis servieren."
+   ],
+   "note": "Rote Linsen werden schnell gar; bei Bedarf Wasser nachgießen."
+  },
+  {
+   "id": "kichererbsen-curry",
+   "title": "Kichererbsen-Curry",
+   "category": "Curry",
+   "diet": "vegan",
+   "minutes": 30,
+   "base": 4,
+   "items": [
+    {
+     "name": "Kichererbsen (Dose, 400 g)",
+     "amount": 2,
+     "unit": "Dose",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Kokosmilch",
+     "amount": 400,
+     "unit": "ml",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "amount": 400,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Blattspinat, TK",
+     "amount": 300,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Currypulver",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [
+      "Sellerie",
+      "Senf"
+     ],
+     "pantry": true
+    },
+    {
+     "name": "Langkornreis",
+     "amount": 300,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Reis nach Packung kochen.",
+    "Zwiebel und Knoblauch in Öl anbraten, Curry kurz mitrösten.",
+    "Tomaten, Kokosmilch, abgetropfte Kichererbsen und Spinat zugeben, 15 Min. köcheln, abschmecken."
+   ],
+   "note": "Eine Dose Kichererbsen hat ca. 240 g Abtropfgewicht."
+  },
+  {
+   "id": "chili-sin-carne",
+   "title": "Chili sin Carne",
+   "category": "Eintopf",
+   "diet": "vegan",
+   "minutes": 40,
+   "base": 4,
+   "items": [
+    {
+     "name": "Kidneybohnen (Dose, 400 g)",
+     "amount": 1,
+     "unit": "Dose",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Schwarze Bohnen oder weiße Bohnen (Dose, 400 g)",
+     "amount": 1,
+     "unit": "Dose",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Mais (Dose, 285 g)",
+     "amount": 1,
+     "unit": "Dose",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Paprika",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Knoblauchzehe",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Dosentomaten (stückig)",
+     "amount": 800,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Tomatenmark",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Paprikapulver edelsüß",
+     "amount": 2,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Kreuzkümmel gemahlen",
+     "amount": 1,
+     "unit": "TL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Langkornreis",
+     "amount": 300,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Zwiebeln, Knoblauch, Paprika würfeln und in Öl anbraten, Tomatenmark und Gewürze kurz mitrösten.",
+    "Tomaten zugeben, 15 Min. köcheln, dann abgetropfte Bohnen und Mais zugeben und weitere 10 Min. garen.",
+    "Reis kochen, mit Chili servieren."
+   ],
+   "note": "Vegane Variante des Klassikers; für mehr Biss Kürbis- oder Möhrenwürfel zugeben."
+  },
+  {
+   "id": "linsensuppe",
+   "title": "Linsensuppe",
+   "category": "Suppe",
+   "diet": "vegan",
+   "minutes": 50,
+   "base": 4,
+   "items": [
+    {
+     "name": "Tellerlinsen",
+     "amount": 300,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Möhre",
+     "amount": 2,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Kartoffeln, festkochend",
+     "amount": 300,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Tomatenmark",
+     "amount": 1,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Gemüsebrühe",
+     "amount": 1.5,
+     "unit": "l",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Essig (Apfel- oder Weißweinessig)",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [
+      "Sulfite"
+     ],
+     "pantry": true
+    },
+    {
+     "name": "Lorbeerblatt",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Zwiebel würfeln, in Öl anschwitzen, Tomatenmark kurz mitrösten.",
+    "Linsen, Möhren- und Kartoffelwürfel, Brühe und Lorbeer zugeben, 30–35 Min. köcheln.",
+    "Mit Essig, Salz und Pfeffer abschmecken."
+   ],
+   "note": "Tellerlinsen brauchen kein Einweichen. Mit Würstchen ergibt es den Klassiker (dann nicht mehr vegan)."
+  },
+  {
+   "id": "kartoffel-moehren-suppe",
+   "title": "Kartoffel-Möhren-Suppe",
+   "category": "Suppe",
+   "diet": "vegan",
+   "minutes": 35,
+   "base": 4,
+   "items": [
+    {
+     "name": "Kartoffeln, mehligkochend",
+     "amount": 600,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Möhre",
+     "amount": 500,
+     "unit": "g",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Zwiebel",
+     "amount": 1,
+     "unit": "Stück",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Gemüsebrühe",
+     "amount": 1,
+     "unit": "l",
+     "allergens": [],
+     "maybe": [],
+     "pantry": false
+    },
+    {
+     "name": "Muskat",
+     "amount": 1,
+     "unit": "Prise",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pflanzenöl",
+     "amount": 2,
+     "unit": "EL",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Salz",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    },
+    {
+     "name": "Pfeffer",
+     "amount": null,
+     "unit": "nach Bedarf",
+     "allergens": [],
+     "maybe": [],
+     "pantry": true
+    }
+   ],
+   "steps": [
+    "Zwiebel in Öl andünsten, Kartoffel- und Möhrenstücke zugeben.",
+    "Brühe zugeben, 20 Min. weich kochen.",
+    "Pürieren, mit Salz, Pfeffer, Muskat abschmecken."
+   ],
+   "note": "Einlage nach Wunsch: Croûtons oder Kürbiskerne."
+  }
+ ]
+}

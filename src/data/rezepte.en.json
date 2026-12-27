@@ -1,0 +1,350 @@
+{
+  "ingredients": {
+    "Spaghetti": "Spaghetti",
+    "Rinderhackfleisch oder gemischtes Hack": "Minced beef or mixed mince",
+    "Zwiebel": "Onion",
+    "Möhre": "Carrot",
+    "Knoblauchzehe": "Garlic clove",
+    "Tomatenmark": "Tomato purée",
+    "Dosentomaten (stückig)": "Tinned chopped tomatoes",
+    "Oregano, getrocknet": "Dried oregano",
+    "Pflanzenöl": "Vegetable oil",
+    "Salz": "Salt",
+    "Pfeffer": "Black pepper",
+    "Rinderhackfleisch": "Minced beef",
+    "Paprika": "Bell pepper",
+    "Kidneybohnen (Dose, 400 g)": "Kidney beans (400 g tin)",
+    "Mais (Dose, 285 g)": "Sweetcorn (285 g tin)",
+    "Paprikapulver edelsüß": "Sweet paprika",
+    "Kreuzkümmel gemahlen": "Ground cumin",
+    "Chilipulver": "Chilli powder",
+    "Langkornreis": "Long-grain rice",
+    "Hähnchenbrustfilet": "Chicken breast fillet",
+    "Ingwer, frisch": "Fresh ginger",
+    "Currypulver": "Curry powder",
+    "Kokosmilch": "Coconut milk",
+    "Langkornreis (oder Basmati)": "Long-grain or basmati rice",
+    "Kartoffeln, mehligkochend": "Floury potatoes",
+    "Gemüsebrühe": "Vegetable stock",
+    "Wiener Würstchen": "Frankfurters",
+    "Majoran, getrocknet": "Dried marjoram",
+    "Rindergulasch": "Diced stewing beef",
+    "Kartoffeln, festkochend": "Waxy potatoes",
+    "Rinder- oder Gemüsebrühe": "Beef or vegetable stock",
+    "Speckwürfel oder Guanciale": "Diced bacon or guanciale",
+    "Eier": "Eggs",
+    "Parmesan oder Pecorino, gerieben": "Grated Parmesan or pecorino",
+    "Erbsen, TK": "Frozen peas",
+    "Spätzle, frisch (Kühlregal)": "Fresh spaetzle (chilled)",
+    "Emmentaler oder Bergkäse, gerieben": "Grated Emmental or Alpine cheese",
+    "Butter": "Butter",
+    "Röstzwiebeln oder Schnittlauch": "Crispy fried onions or chives",
+    "Fladenbrot oder Baguette": "Flatbread or baguette",
+    "Sahne": "Cream",
+    "Milch": "Milk",
+    "Käse, gerieben": "Grated cheese",
+    "Muskat": "Nutmeg",
+    "Weizenmehl": "Wheat flour",
+    "Zucker": "Sugar",
+    "Butter oder Öl zum Braten": "Butter or oil for frying",
+    "Apfelmus": "Apple sauce",
+    "Penne oder Fusilli": "Penne or fusilli",
+    "Blattspinat, TK": "Frozen spinach leaves",
+    "Frischkäse natur": "Plain cream cheese",
+    "Zucchini": "Courgette",
+    "Rote Zwiebel": "Red onion",
+    "Feta": "Feta",
+    "Olivenöl": "Olive oil",
+    "Chiliflocken": "Chilli flakes",
+    "Petersilie": "Parsley",
+    "Basilikum": "Basil",
+    "Rote Linsen": "Red lentils",
+    "Wasser": "Water",
+    "Langkornreis oder Basmati": "Long-grain or basmati rice",
+    "Kichererbsen (Dose, 400 g)": "Chickpeas (400 g tin)",
+    "Schwarze Bohnen oder weiße Bohnen (Dose, 400 g)": "Black or white beans (400 g tin)",
+    "Tellerlinsen": "Brown lentils",
+    "Essig (Apfel- oder Weißweinessig)": "Cider or white wine vinegar",
+    "Lorbeerblatt": "Bay leaf"
+  },
+  "recipes": {
+    "spaghetti-bolognese": {
+      "title": "Spaghetti Bolognese",
+      "category": "Pasta",
+      "steps": [
+        "Finely dice the onion, carrot and garlic.",
+        "Heat the oil and brown the mince, breaking it up as it cooks. Add the vegetables and cook for 3 minutes.",
+        "Stir in the tomato purée and fry briefly. Add the tomatoes and oregano, simmer gently for 25–30 minutes and season with salt and pepper.",
+        "Cook the spaghetti in salted water according to the packet instructions and serve with the sauce."
+      ],
+      "note": "Serve with Parmesan if you like. Traditional Parmesan contains animal rennet."
+    },
+    "chili-con-carne": {
+      "title": "Chilli con carne",
+      "category": "Stew",
+      "steps": [
+        "Dice the onions, garlic and peppers. Brown the beef in oil over high heat, then add the onions and garlic.",
+        "Stir in the tomato purée and spices and fry briefly. Add the tomatoes and peppers and simmer for 20 minutes.",
+        "Add the drained beans and sweetcorn. Simmer for another 10 minutes and season to taste.",
+        "Cook the rice according to the packet instructions and serve with the chilli."
+      ],
+      "note": "For a mixed group, keep the chilli mild and let people add extra chilli powder at the table."
+    },
+    "haehnchen-kokos-curry": {
+      "title": "Chicken and coconut curry with rice",
+      "category": "Curry",
+      "steps": [
+        "Cook the rice according to the packet instructions.",
+        "Dice the chicken, brown it in oil on all sides and set aside.",
+        "Fry the onion, garlic and ginger. Add the curry powder and fry for 1 minute, then stir in the coconut milk.",
+        "Add the sliced peppers and chicken. Cook for 10–12 minutes until the chicken is cooked through. Season with salt and serve over the rice."
+      ],
+      "note": ""
+    },
+    "kartoffelsuppe-wuerstchen": {
+      "title": "Potato soup with frankfurters",
+      "category": "Soup",
+      "steps": [
+        "Dice the onion and cook in oil until translucent. Dice the potatoes and carrots and add them to the pan.",
+        "Pour in the stock and cook for 20 minutes until tender. Mash some of the potatoes to thicken the soup.",
+        "Slice the frankfurters and heat them in the soup for 5 minutes. Season with marjoram, salt and pepper."
+      ],
+      "note": "For a vegan version, omit the frankfurters and check the stock ingredients."
+    },
+    "gulaschsuppe": {
+      "title": "Beef goulash soup",
+      "category": "Soup",
+      "steps": [
+        "Roughly chop the onions. Brown the beef in batches in hot oil, then add the onions and garlic.",
+        "Fry the tomato purée and paprika briefly without letting them burn. Pour in the stock.",
+        "Simmer over low heat for 60 minutes. Add the peppers and potatoes and cook for another 20 minutes. Season to taste."
+      ],
+      "note": "This soup is easy to make ahead and tastes even better the next day."
+    },
+    "spaghetti-carbonara": {
+      "title": "Spaghetti carbonara",
+      "category": "Pasta",
+      "steps": [
+        "Cook the spaghetti in salted water. Reserve a cup of cooking water before draining.",
+        "Fry the bacon in a dry pan until crisp.",
+        "Whisk the eggs with the cheese and plenty of black pepper.",
+        "Take the pan off the heat, add the hot spaghetti and toss with the egg mixture. Stir in a little pasta water until creamy."
+      ],
+      "note": "No cream is needed. Keep the pan off the heat to avoid scrambling the eggs. See the cooking guide for advice on serving dishes containing raw eggs to groups."
+    },
+    "haehnchen-reispfanne": {
+      "title": "One-pan chicken, vegetables and rice",
+      "category": "One-pan meals",
+      "steps": [
+        "Dice the chicken and brown in oil. Add the onion and peppers.",
+        "Stir in the rice and paprika and fry briefly. Add the stock, cover and cook over low heat for 15 minutes.",
+        "Stir in the peas and cook for another 5 minutes until the chicken is cooked through. Season to taste."
+      ],
+      "note": "Use two parts liquid to one part rice."
+    },
+    "kaesespaetzle": {
+      "title": "Cheese spaetzle with golden onions",
+      "category": "One-pan meals and bakes",
+      "steps": [
+        "Slice the onions into rings and fry slowly in butter until golden brown.",
+        "Layer the spaetzle and cheese in a frying pan or baking dish. Cover and heat on the hob or bake at 200 °C for 10–15 minutes until the cheese melts.",
+        "Serve with the onions and chives."
+      ],
+      "note": "A green salad goes well with this dish."
+    },
+    "shakshuka": {
+      "title": "Shakshuka",
+      "category": "One-pan meals",
+      "steps": [
+        "Dice the onion and peppers and fry in oil for 5 minutes. Add the garlic and spices.",
+        "Add the tomatoes and simmer for 10–15 minutes until thickened.",
+        "Make hollows in the sauce and crack an egg into each one. Cover and cook for 6–8 minutes until set.",
+        "Serve with flatbread or baguette."
+      ],
+      "note": "Allow two eggs per person. Use several pans for large groups."
+    },
+    "kartoffelgratin": {
+      "title": "Potato gratin",
+      "category": "Bakes",
+      "steps": [
+        "Peel the potatoes and cut into 3 mm slices. Rub a baking dish with garlic and grease it with butter.",
+        "Layer the potatoes in the dish. Season the cream and milk with salt, pepper and nutmeg, pour over the potatoes and sprinkle with cheese.",
+        "Bake in a fan oven at 180 °C for 50–60 minutes until golden on top and tender throughout."
+      ],
+      "note": "Do not rinse the sliced potatoes. Their starch thickens the sauce."
+    },
+    "eierkuchen-apfelmus": {
+      "title": "Pancakes with apple sauce",
+      "category": "Desserts",
+      "steps": [
+        "Whisk the flour, milk, eggs, sugar and a pinch of salt until smooth. Leave to rest for 10 minutes.",
+        "Heat a little butter or oil in a non-stick pan. Spread a ladleful of batter in a thin layer and cook until golden on both sides. Repeat with the remaining batter.",
+        "Serve with apple sauce or cinnamon sugar."
+      ],
+      "note": "Makes about 8 pancakes. For savoury pancakes, leave out the sugar."
+    },
+    "spinat-frischkaese-pasta": {
+      "title": "Pasta with spinach and cream cheese",
+      "category": "Pasta",
+      "steps": [
+        "Cook the penne or fusilli in salted water.",
+        "Fry the onion and garlic in oil. Add the frozen spinach and cook until thawed and hot.",
+        "Stir in the cream cheese and season with salt, pepper and nutmeg. Toss with the pasta, adding a little pasta water if needed."
+      ],
+      "note": ""
+    },
+    "ofengemuese-feta": {
+      "title": "Roasted vegetables with potatoes and feta",
+      "category": "Oven dishes",
+      "steps": [
+        "Cut the potatoes into wedges. Toss with olive oil, salt and oregano and roast at 200 °C for 20 minutes.",
+        "Roughly chop the peppers, courgettes and red onions. Add to the tray and roast for another 20 minutes.",
+        "Crumble the feta over the vegetables and roast for 5 more minutes."
+      ],
+      "note": ""
+    },
+    "spaghetti-aglio-e-olio": {
+      "title": "Spaghetti aglio e olio",
+      "category": "Pasta",
+      "steps": [
+        "Cook the spaghetti in salted water, reserving a cup of cooking water.",
+        "Slice the garlic and gently fry in olive oil over low heat until pale gold. Add the chilli flakes.",
+        "Add the spaghetti and a little cooking water. Toss for 1 minute and stir in the parsley."
+      ],
+      "note": "Keep an eye on the garlic. It turns bitter if it burns."
+    },
+    "pasta-pomodoro": {
+      "title": "Spaghetti al pomodoro",
+      "category": "Pasta",
+      "steps": [
+        "Finely dice the onion and garlic and cook in olive oil until translucent.",
+        "Add the tomatoes, sugar and salt. Simmer for 15–20 minutes until thickened.",
+        "Cook the spaghetti, toss with the sauce and add the basil."
+      ],
+      "note": "Offer Parmesan separately at the table. Adding it makes the dish non-vegan."
+    },
+    "rote-linsen-dal": {
+      "title": "Red lentil dal with rice",
+      "category": "Curry",
+      "steps": [
+        "Cook the rice according to the packet instructions.",
+        "Soften the onion, garlic and ginger in oil. Stir in the curry powder and fry briefly.",
+        "Add the lentils, tomatoes, coconut milk and water. Simmer for 15–20 minutes, stirring regularly, until the lentils break down.",
+        "Season with salt and serve with rice."
+      ],
+      "note": "Red lentils cook quickly and need no soaking. Add more water if needed."
+    },
+    "kichererbsen-curry": {
+      "title": "Chickpea curry",
+      "category": "Curry",
+      "steps": [
+        "Cook the rice according to the packet instructions.",
+        "Fry the onion and garlic in oil. Add the curry powder and fry briefly.",
+        "Stir in the tomatoes, coconut milk, drained chickpeas and spinach. Simmer for 15 minutes and season to taste."
+      ],
+      "note": "A tin of chickpeas yields about 240 g once drained."
+    },
+    "chili-sin-carne": {
+      "title": "Vegan bean chilli",
+      "category": "Stew",
+      "steps": [
+        "Dice the onions, garlic and peppers and fry in oil. Add the tomato purée and spices and fry briefly.",
+        "Add the tomatoes and simmer for 15 minutes. Stir in the drained beans and sweetcorn and cook for another 10 minutes.",
+        "Cook the rice and serve with the chilli."
+      ],
+      "note": "For extra texture, add diced pumpkin or carrots."
+    },
+    "linsensuppe": {
+      "title": "Lentil soup",
+      "category": "Soup",
+      "steps": [
+        "Dice the onion and soften in oil. Stir in the tomato purée and fry briefly.",
+        "Add the lentils, diced carrots and potatoes, stock and bay leaf. Simmer for 30–35 minutes.",
+        "Season with vinegar, salt and pepper."
+      ],
+      "note": "These lentils need no soaking. For a traditional non-vegan version, add frankfurters."
+    },
+    "kartoffel-moehren-suppe": {
+      "title": "Potato and carrot soup",
+      "category": "Soup",
+      "steps": [
+        "Soften the onion in oil. Add the chopped potatoes and carrots.",
+        "Pour in the stock and cook for 20 minutes until tender.",
+        "Blend until smooth and season with salt, pepper and nutmeg."
+      ],
+      "note": "Top with croutons or pumpkin seeds if you like."
+    }
+  },
+  "guide": [
+    {
+      "title": "Before you start",
+      "points": [
+        "Wash your hands and use clean chopping boards. Cut raw meat and vegetables on separate boards or wash the board thoroughly with hot water between uses.",
+        "Chop the onions, garlic and vegetables, open tins and measure out spices before turning on the hob.",
+        "Read the whole recipe first. For a recipe serving four, multiply each quantity by the number of portions and divide by four.",
+        "Check the allergens in each recipe and display them beside the dish."
+      ]
+    },
+    {
+      "title": "Portions per person for a main course (uncooked weights)",
+      "points": [
+        "Allow 100 g of pasta, 75 g of rice or 250 g of potatoes.",
+        "Allow 120–150 g of boneless meat, 120 g of mince or 60–80 g of dried pulses (about 120 g drained if tinned).",
+        "Allow 350–400 ml of soup as a main course or 150–200 g of sauce with pasta.",
+        "For egg dishes, allow two eggs per person. For pancakes, allow about two per person."
+      ]
+    },
+    {
+      "title": "Pasta",
+      "points": [
+        "Use about 1 litre of water per 100 g of pasta and about 10 g of salt per litre.",
+        "Add the pasta once the water is boiling vigorously and stir. Follow the packet instructions and taste a minute early to check the texture.",
+        "Save a cup of cooking water to help bind the sauce. Only rinse pasta if you are making a salad.",
+        "Use several pots for large batches. Toss the cooked pasta with the sauce to prevent sticking."
+      ]
+    },
+    {
+      "title": "Rice",
+      "points": [
+        "For long-grain rice, use two parts water or stock to one part rice. Cover and cook over low heat for about 15 minutes. Turn off the heat and leave covered for 5 minutes.",
+        "Keep the lid on and avoid stirring repeatedly.",
+        "If storing cooked rice, cool it within about an hour instead of leaving it warm."
+      ]
+    },
+    {
+      "title": "Browning and simmering",
+      "points": [
+        "Heat the pan, add oil, then add the meat. Cook in batches so the meat browns instead of steaming.",
+        "Soften onions over medium heat until translucent. Add garlic later because it burns quickly and turns bitter.",
+        "Fry tomato purée and ground spices for 1 minute before adding liquid.",
+        "Simmer sauces and stews gently with the lid slightly ajar, stirring occasionally."
+      ]
+    },
+    {
+      "title": "Checking doneness and handling food safely",
+      "points": [
+        "Cook chicken, mince and sausages thoroughly. The centre should reach at least 70 °C and should no longer be pink.",
+        "For dishes such as carbonara, mix the eggs with hot pasta and serve immediately. Cook eggs thoroughly when serving children, pregnant people or older adults.",
+        "Cool leftovers within 2 hours, refrigerate and use within 1–2 days. Reheat only once, to at least 70 °C.",
+        "Tinned kidney beans are ready to use. Never eat raw or undercooked dried beans. Boil vigorously for at least 10 minutes."
+      ]
+    },
+    {
+      "title": "Seasoning and adjustments",
+      "points": [
+        "Season at the end, adding salt, pepper and a little vinegar or lemon juice in small amounts.",
+        "If a dish is too salty, add liquid or more potatoes, rice or pasta. To soften the heat of a spicy dish, try coconut milk, yoghurt or a little sugar.",
+        "Simmer thin sauces uncovered to reduce them. Loosen thick sauces with stock or pasta water."
+      ]
+    },
+    {
+      "title": "Cooking for a crowd",
+      "points": [
+        "Start with two thirds of the scaled quantities of salt, chilli and other seasonings. Taste before adding more.",
+        "Larger pots can take longer. Check the texture and the temperature at the centre.",
+        "Use separate pots and spoons to prepare and serve vegan and vegetarian dishes. Label allergens beside each pot.",
+        "Keep hot food at 65 °C or above. Stir soups and stews occasionally."
+      ]
+    }
+  ]
+}

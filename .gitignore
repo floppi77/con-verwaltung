@@ -1,0 +1,17 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+*.local.*
+EINRICHTUNGSCODE.txt
+import/
+
+# Eigene Ausdrucke (können einen Orga-Link enthalten)
+druck/*.pdf
+
+# Bilder für die Anleitungen: entstehen mit „npm run anleitungen“ neu
+druck/bilder/
+
+__pycache__/

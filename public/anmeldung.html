@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <script src="/stoerung.js"></script>
+  <script src="/api/sprache.js"></script>
+  <script src="/i18n.js"></script>
+  <script src="/pflichtfelder.js" type="module"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Anmeldung</title>
+  <meta name="theme-color" content="#1e6b3c">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/verwaltung.css">
+  <link rel="stylesheet" href="/anmeldung.css">
+</head>
+<body>
+<script src="/leiste.js"></script>
+  <div class="vw reg">
+    <header class="vw-top">
+      <a class="vw-back" id="home" href="#">
+        <img class="vw-logo" id="con-logo" src="/icon.svg" alt="" width="40" height="40">
+        <h1 class="vw-title"><b id="con-name">Anmeldung</b><small id="con-when">Anmeldung</small></h1>
+      </a>
+      <a class="btn btn-ghost btn-sm" id="to-board" href="#">Pinnwand</a>
+      <span data-lang-switch="btn btn-ghost btn-sm"></span>
+    </header>
+    <main class="reg-main" id="main" tabindex="-1"><p class="help">Lädt …</p></main>
+    <p class="help reg-foot"><a class="impressum-link" href="/impressum" hidden>Impressum</a> <button type="button" class="linkish" id="open-privacy">Datenschutz-Beschwerde</button></p>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="/anmeldung.js" type="module"></script>
+<script src="/demo.js" defer></script>
+</body>
+</html>
