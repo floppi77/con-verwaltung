@@ -149,6 +149,7 @@ const CON_RULES: Rule[] = [
   { re: /^orga\/anmeldung\/zimmer-zuweisen$/, area: 'Übernachtung & Zimmer', action: 'Zimmer zugeordnet (Zimmerplan)' },
   { re: /^orga\/anmeldung\/(zimmerarten|zimmer)\/([0-9a-f-]{36})\/delete$/, area: 'Übernachtung & Zimmer', action: c => (c.m[1] === 'zimmer' ? 'Zimmer' : 'Zimmerart') + ' gelöscht' },
   { re: /^orga\/anmeldung\/(zimmerarten|zimmer)(\/[0-9a-f-]{36})?$/, area: 'Übernachtung & Zimmer', action: c => (c.m[1] === 'zimmer' ? 'Zimmer' : 'Zimmerart') + (c.m[2] ? ' geändert' : ' angelegt') + (c.b.name ? ': ' + quote(c.b.name) : '') },
+  { re: /^orga\/anmeldung\/nachrechnen$/, area: 'Anmeldung', action: c => c.b.keep === true ? 'Betrag 0 festgelegt' : 'Beträge nachgerechnet' },
   { re: /^orga\/anmeldung\/zugang-alle$/, area: 'Anmeldung', action: 'Pinnwand-Zugänge an alle Bezahlten geschickt' },
   // Einladungen, Rundmail, Textbausteine
   { re: /^orga\/einladungen$/, area: 'Einladungen', action: c => 'Einladungen in die Warteschlange' + (typeof c.res?.queued === 'number' ? ': ' + c.res.queued : ''), detail: c => (c.b.from ? 'Quelle: ' + c.b.from + '\n' : '') + (c.b.subject ? 'Betreff: ' + quote(c.b.subject) : '') },

@@ -35,7 +35,7 @@ export const DEMO_API_ALLOWED = new Set([
   'GET /api/demo', 'POST /api/demo/login', 'POST /api/demo/person', 'GET /api/demo/postausgang', 'POST /api/demo/zuruecksetzen', // prüfen selbst
   'POST /api/admin/theme', // Farbschema der Startseite: harmlos, das des echten Admins kommt beim Zurücksetzen wieder (demo-basis.ts)
   'POST /api/stoerung', 'GET /api/sprache.js', 'GET /api/i18n-en.js', // eigene Sprache wählt jeder per Cookie
-  'GET /api/admin/vorlagen', 'POST /api/admin/vorlagen/loeschen', // Con-Vorlagen: der Demo-Reset räumt sie auf
+  'GET /api/admin/vorlagen', 'POST /api/admin/vorlagen/loeschen', 'POST /api/admin/vorlagen/vergleich', // Con-Vorlagen: der Demo-Reset räumt sie auf
   'GET /api/admin/statistik', 'GET /api/admin/kennzahlen', 'POST /api/admin/kennzahlen/loeschen', // Kennzahlen: der Demo-Reset legt sie neu an
   'GET /api/admin/guv', 'GET /api/admin/euer', 'GET /api/admin/euer/buchungsliste', 'GET /api/admin/finanzamt', 'POST /api/admin/finanzamt', 'POST /api/admin/finanzamt/rechnung', // Daten fürs Finanzamt: in der Demo nur Muster (Demo-Daten, ausdrücklich gekennzeichnet)
   'POST /api/admin/finanzamt/beleg',
@@ -54,7 +54,7 @@ export const DEMO_API_BLOCKED = new Set([
   'POST /api/admin/admins/add', 'POST /api/admin/admins/relink', 'POST /api/admin/admins/delete', 'POST /api/admin/feedback',
   'POST /api/admin/konten/modus', 'POST /api/admin/finanzamt/sperre', 'POST /api/admin/finanzamt/aufbewahrung', 'POST /api/admin/konten/loeschfrist', 'POST /api/admin/konten/frischer-link', 'GET /api/admin/zahlungen', 'POST /api/admin/zahlungen/csv', 'POST /api/admin/zahlungen/loeschen', 'POST /api/admin/konten/zuruecksetzen', 'POST /api/admin/konten/loeschen', 'POST /api/admin/mail',
   'POST /api/admin/archiv-loeschen', 'POST /api/cons/status', 'POST /api/cons/delete', 'POST /api/admin/protokoll/einstellungen',
-  'POST /api/admin/currency', 'POST /api/admin/sprache', 'POST /api/admin/zeitformat', 'POST /api/admin/impressum', 'POST /api/admin/land', // Impressum: in der Demo festes Beispiel // Sprache/Zeitformat für alle: würde allen Demo-Besuchern umstellen
+  'POST /api/admin/currency', 'POST /api/admin/sprache', 'POST /api/admin/zeitformat', 'POST /api/admin/impressum', 'POST /api/admin/land', 'POST /api/admin/land/rechtsform', // Impressum: in der Demo festes Beispiel // Sprache/Zeitformat für alle: würde allen Demo-Besuchern umstellen
 ]);
 /** Adressen einer Con, die nur echte Admins dürfen (alles andere setzt die nächtliche Rückkehr der Demo-Daten zurück). */
 export const DEMO_CON_BLOCKED = new Set(['POST orga/rechnungen/aussteller', 'POST orga/keys', 'POST orga/keys/delete', 'POST orga/kueche/links', 'POST orga/kueche/links/delete', 'POST orga/module', 'POST orga/raumplan/bild', 'POST orga/raumplan/loeschen', 'POST orga/raumplan/skizze',

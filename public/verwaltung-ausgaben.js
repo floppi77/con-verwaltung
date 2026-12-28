@@ -6,6 +6,7 @@ import { mehr } from './verwaltung-mehr.js';
 import { centsIn } from './betrag.js';
 import { receiptFile } from './beleg.js';
 import { cropDialog } from './zuschnitt.js';
+import { zipBlob } from './zip.js';
 import { categories as names, guvNote, guvOf, guvPrintData, guvView, guvWord, printButton } from './guv.js';
 
 export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCard, printGuv }) {
@@ -13,7 +14,7 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
   const grid = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;align-items:end';
   const path = 'orga/ausgaben';
   const moreOpen = new Set();
-  let data, error = '', busy = false, loading = false, adding = false, filter = '', cats = false, draft = {}, file, shrunk = 0, fileErr = '', reading = false, pickNo = 0, orig, cropState;
+  let data, error = '', busy = false, loading = false, adding = false, filter = '', cats = false, draft = {}, file, shrunk = 0, fileErr = '', reading = false, pickNo = 0, orig, cropState, numErr = '', ownNo = '', out = { step: '', items: [], bytes: 0 };
   const money = n => (n/100).toLocaleString(window.CV?.moneyLocale || 'de-DE', {style:'currency',currency:data.currency});
   const day = iso => new Date(iso + 'T12:00:00').toLocaleDateString(window.CV?.locale || 'de-DE');
   const hint = text => el('p',{class:'help',text});
@@ -27,7 +28,13 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
     finally { loading=false; render(); }
   }
   function dropFile() { file=null; orig=null; cropState=null; shrunk=0; fileErr=''; reading=false; pickNo++; }
-  function clearDraft() { adding=false; draft={}; dropFile(); }
+  function clearDraft() { adding=false; draft={}; numErr=''; ownNo=''; dropFile(); }
+  /** Kürzel für Bons ohne Nummer: Belegdatum und die nächste freie Zahl. Stornierte zählen mit, damit kein Kürzel zweimal vorkommt. */
+  function nextNo() {
+    const used=new Set(data.expenses.map(e=>e.number.toLowerCase())), name=n=>tf('Bon {*} Nr. {*}',day(draft.date||data.today),n);
+    let n=1; while(used.has(name(n).toLowerCase())) n++;
+    return name(n);
+  }
   const size = n => (n >= 1048576 ? n/1048576 : n/1024).toLocaleString(window.CV?.locale || 'de-DE',{maximumFractionDigits:n >= 1048576 ? 1 : 0}) + (n >= 1048576 ? ' MB' : ' KB');
   const isPdf = async f => (await f.slice(0, 4).text()) === '%PDF'; // i18n-ok: Dateikennung
   /** Datei übernehmen; bei Fotos vorher Ausschnitt wählen, große macht beleg.js kleiner. pickNo: nur die zuletzt gewählte Datei zählt. */
@@ -54,14 +61,14 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
   }
   async function save(suffix,body) {
     if (busy) return;
-    busy=true;
+    busy=true; numErr='';
     try {
       await api(path+suffix,body);
       if (!suffix) clearDraft();
       filter=''; toast(T('Gespeichert.'));
       await load();
-    } catch (e) { toast(e.message,6000); }
-    finally { busy=false; render(); }
+    } catch (e) { if(!suffix && e.data?.field==='number') numErr=e.message; else toast(e.message,6000); }
+    finally { busy=false; render(); if(numErr) document.getElementById('aus-nr')?.focus(); }
   }
   async function download(e) {
     try {
@@ -70,6 +77,52 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
       const a=el('a',{href:URL.createObjectURL(await r.blob()),download:'Beleg-'+e.id+'.'+e.receipt});
       document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),3000);
     } catch (err) { toast(err.message); }
+  }
+  const AT_ONCE = 100; // wie RECEIPTS_AT_ONCE auf dem Server
+  const stored = () => data.expenses.filter(e => e.receipt && !e.gone);
+  const sha = async b => crypto.subtle ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('') : null; // im Heimnetz ohne https nicht verfügbar
+  const plain = (t, n) => String(t).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, n);
+  const cell = v => { const t = String(v ?? ''); return '"' + (/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""') + '"'; };
+  /** Belege als ZIP holen und prüfen, die ältesten zuerst. Erst danach lassen sich genau diese entfernen. */
+  async function collect(b) {
+    if (busy) return;
+    busy = true; b.disabled = true; out = { step: '', items: [], bytes: 0 };
+    try {
+      const list = stored().sort((a, z) => (a.date < z.date ? -1 : a.date > z.date ? 1 : a.createdMs - z.createdMs)).slice(0, AT_ONCE), files = [], items = []; let bytes = 0;
+      const lines = [[T('Datei'), T('Belegdatum'), T('Zahlungsempfänger'), T('Belegnummer'), T('Betrag'), 'SHA-256'].map(cell).join(';')]; // i18n-ok: Name des Verfahrens
+      for (const e of list) {
+        b.textContent = tf('Beleg {*} von {*} …', items.length + 1, list.length);
+        const r = await fetch(apiBase + path + '/beleg?id=' + encodeURIComponent(e.id), { headers: { authorization: 'Bearer ' + token() /* i18n-ok: HTTP */ } });
+        if (!r.ok) throw new Error(tf('Der Beleg von „{*}“ ließ sich nicht laden. Bitte versuch es noch einmal.', e.payee));
+        const raw = new Uint8Array(await r.arrayBuffer()), sum = await sha(raw);
+        if (!raw.length || (sum && sum !== e.hash)) throw new Error(tf('Der Beleg von „{*}“ kam beschädigt an. Bitte versuch es noch einmal.', e.payee));
+        const name = [e.date, plain(e.payee, 40), plain(e.number, 30), e.id.slice(0, 8)].filter(Boolean).join('_') + '.' + e.receipt;
+        files.push([name, raw]); items.push({ id: e.id, hash: e.hash }); bytes += raw.length;
+        lines.push([name, e.date, e.payee, e.number, money(e.amount), e.hash].map(cell).join(';'));
+      }
+      const base = T('Belege') + '_' + data.today + '_' + items.length; files.unshift([T('Belege') + '.csv', '\ufeff' + lines.join('\r\n') + '\r\n']);
+      const a = el('a', { href: URL.createObjectURL(zipBlob(files.map(([n, c]) => [base + '/' + n, c]))), download: base + '.zip' });
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      out = { step: 'saved', items, bytes }; toast(T('Die ZIP-Datei wurde heruntergeladen.'));
+    } catch (e) { toast(e.message, 6000); } finally { busy = false; render(); }
+  }
+  async function removeStored() {
+    if (busy || !out.items.length || !confirm((out.items.length === 1 ? T('Den heruntergeladenen Beleg jetzt aus der App entfernen?') : tf('Die {*} heruntergeladenen Belege jetzt aus der App entfernen?', out.items.length)) + '\n\n' + T('Das lässt sich nicht rückgängig machen. Danach gibt es sie nur noch in deiner ZIP-Datei.'))) return;
+    busy = true; render();
+    try { const r = await api(path + '/belege-entfernen', { confirm: true, items: out.items }); out = { step: '', items: [], bytes: 0 }; toast(r.removed === 1 ? T('1 Beleg entfernt. Die Ausgabe bleibt stehen.') : tf('{*} Belege entfernt. Die Ausgaben bleiben stehen.', r.removed)); await load(); }
+    catch (e) { toast(e.message, 6000); } finally { busy = false; render(); }
+  }
+  function outCard() {
+    const n = stored().length; if (!n) return null;
+    return foldCard('aus-belege', T('Belege auslagern'), n === 1 ? T('1 Beleg in der Datenbank') : tf('{*} Belege in der Datenbank', n), { open: !!out.step, id: 'aus-belege-karte' },
+      hint(T('Fotos und PDFs brauchen Platz in der Datenbank. Du kannst sie herunterladen und danach aus der App entfernen. Die Ausgaben mit Betrag, Datum und Belegnummer bleiben stehen.')),
+      hint(T('Danach bewahrst nur noch du die Belege auf. Unternehmen in Deutschland müssen das acht Jahre lang. Frag im Zweifel deine Steuerberatung.')),
+      n > AT_ONCE ? hint(tf('In eine ZIP-Datei passen {*} Belege. Die ältesten kommen zuerst, danach wiederholst du die Schritte.', AT_ONCE)) : null,
+      el('div', { class: 'actions', style: 'justify-content:flex-start' }, el('button', { type: 'button', class: out.step ? 'btn btn-soft btn-sm' : 'btn btn-primary', id: 'aus-zip', disabled: busy, onclick: e => collect(e.currentTarget), text: out.step ? T('Noch einmal herunterladen') : T('Belege als ZIP herunterladen') })),
+      out.step && !data.demo ? el('div', { class: 'vw-sec', id: 'aus-weg-teil' }, el('p', { style: 'margin:0', text: tf('Heruntergeladen: {*}, {*}.', out.items.length === 1 ? T('1 Beleg') : tf('{*} Belege', out.items.length), size(out.bytes)) }),
+        el('label', { class: 'checks' }, el('input', { type: 'checkbox', id: 'aus-ok', checked: out.ok ? true : null, onchange: e => { out.ok = e.target.checked; document.getElementById('aus-weg').disabled = !out.ok || busy; } }), el('span', { text: T('Ich habe die ZIP-Datei geöffnet, die Belege sind lesbar und sicher gespeichert.') })),
+        el('div', { class: 'actions', style: 'justify-content:flex-start' }, el('button', { type: 'button', class: 'btn btn-soft danger-link', id: 'aus-weg', disabled: !out.ok || busy, onclick: removeStored, text: T('Aus der App entfernen') }))) : null,
+      data.demo ? hint(T('In der Demo lassen sich Belege nicht entfernen.')) : null);
   }
   function entry() {
     const input=(key,opts={})=>el('input',{type:'text',name:key,required:true,value:draft[key]||'',oninput:e=>{e.target.setCustomValidity('');draft[key]=e.target.value;},...opts});
@@ -104,8 +157,12 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
       field(T('Kategorie'),el('select',{onchange:e=>{const was=draft.category;draft.category=e.target.value;if((was==='vat')!==(draft.category==='vat'))render();}},Object.entries(categories).map(([v,text])=>el('option',{value:v,selected:draft.category===v,text})))),
       field(tf('Gesamtbetrag ({*})',data.currency),input('amount',{inputmode:'decimal',maxlength:14})),
       draft.category==='vat'||(landOf(window.CV_LAND).tax.addOn&&!draft.tax)?null:field(T('davon Umsatzsteuer (nur bei Vorsteuerabzug)'),input('tax',{inputmode:'decimal',maxlength:14,required:false,'aria-describedby':'aus-tax-h'})),
-      field(T('Zahlungsempfänger'),input('payee',{maxlength:120})),field(T('Belegnummer oder eigene Referenz'),input('number',{maxlength:80})),
-      field(T('Belegdatum'),input('date',{type:'date',max:data.today})),field(T('Bezahlt am (leer = offen)'),paid)),
+      field(T('Zahlungsempfänger'),input('payee',{maxlength:120})),
+      field(T('Belegdatum'),input('date',{type:'date',max:data.today,onchange:()=>{if(ownNo&&draft.number===ownNo){draft.number=ownNo=nextNo();form.elements.number.value=ownNo;}}})),field(T('Bezahlt am (leer = offen)'),paid)),
+      el('div',{class:'aus-nr'},el('div',{class:'aus-do'},field(T('Belegnummer'),input('number',{id:'aus-nr',maxlength:80,oninput:e=>{e.target.setCustomValidity('');draft.number=e.target.value;numErr='';e.target.removeAttribute('aria-invalid');document.getElementById('aus-nr-err')?.remove();},'aria-invalid':numErr?'true':null,'aria-describedby':(numErr?'aus-nr-err ':'')+'aus-nr-h'})),
+        button(T('Keine Nummer auf dem Bon'),()=>{draft.number=ownNo=nextNo();numErr='';render();document.getElementById('aus-nr')?.focus();})),
+        numErr?el('p',{class:'err',id:'aus-nr-err',role:'alert',text:numErr}):null,
+        el('p',{class:'help',id:'aus-nr-h',text:T('Steht auf dem Bon meist unten, zum Beispiel als „Bon-Nr.“ oder „Beleg-Nr.“, bei Rechnungen als Rechnungsnummer. Fehlt sie, trägt der Knopf ein Kürzel ein. Schreib es auch auf den Bon.')})),
       !data.margin||draft.category==='vat'?null:el('div',{style:'display:grid;gap:8px'},el('label',{class:'checks'},el('input',{type:'checkbox',name:'bought',checked:draft.bought?true:null,onchange:e=>{draft.bought=e.target.checked;render();}}),el('span',{text:T('Für Übernachtungsgäste eingekauft (Zimmer, Essen, Fahrt)')})),
         draft.bought?field(T('Betrag davon (leer = ganzer Betrag)'),input('travel',{inputmode:'decimal',maxlength:14,required:false})):null,
         hint(T('Zählt in der Abrechnung der Marge als Einkauf. Aus diesem Teil gibt es keine Vorsteuer.'))),
@@ -130,7 +187,7 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
         e.travel ? el('span', { text: T('für Übernachtungsgäste eingekauft') + ': ' + money(e.travel) }) : null,
         e.note ? el('span', { translate: 'no', text: e.note }) : null, e.cancelledMs ? el('span', null, T('Stornogrund') + ': ', el('span', { translate: 'no', text: e.cancelReason })) : null),
       !e.cancelledMs && !e.paidDate ? el('div', { class: 'aus-do' }, field(T('Bezahlt am'), when), button(T('Als bezahlt markieren'), () => { if (when.reportValidity()) save('/bezahlen', { id: e.id, paidDate: when.value }); }, true)) : null,
-      e.receipt ? el('div', null, button(T('Beleg herunterladen'), () => download(e))) : null,
+      e.gone ? hint(T('Der Beleg liegt nicht mehr in der App, sondern in der heruntergeladenen ZIP-Datei.')) : e.receipt ? el('div', null, button(T('Beleg herunterladen'), () => download(e))) : null,
       e.cancelledMs ? null : el('details', { class: 'aus-storno' }, el('summary', { text: T('Fehlbuchung stornieren') }),
         hint(T('Nur zur Korrektur: Der Betrag entfällt aus allen Summen. Der Eintrag bleibt erhalten. Das ist keine Rückzahlung.')),
         el('div', { class: 'aus-do' }, field(T('Stornogrund'), reason), button(T('Stornieren'), () => {
@@ -138,7 +195,7 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
         }))));
     return el('li', { class: 'aus' /* i18n-ok: CSS */ + (e.cancelledMs ? ' off' : '') },
       el('span', { class: 'aus-d', text: short(e.date) }),
-      el('span', { class: 'aus-t' }, el('b', { translate: 'no', text: e.payee }), el('small', null, el('span', { class: 'aus-dm', text: short(e.date) + ' · ' }), categories[e.category] + ' · ', el('span', { translate: 'no', text: e.number }), e.receipt ? ' · ' + T('Beleg') : null)),
+      el('span', { class: 'aus-t' }, el('b', { translate: 'no', text: e.payee }), el('small', null, el('span', { class: 'aus-dm', text: short(e.date) + ' · ' }), categories[e.category] + ' · ', el('span', { translate: 'no', text: e.number }), e.receipt && !e.gone ? ' · ' + T('Beleg') : null)),
       badge, el('b', { class: 'aus-m', text: money(e.amount) }), m.b, m.box);
   }
   /** Gewinn- und Verlustrechnung dieser Con: nur geflossenes Geld, offene Posten erst im Ausblick. */
@@ -173,7 +230,8 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
           used.length > 1 ? el('button', { type: 'button', class: 'fchip fmore' + (cats ? ' on' : ''), 'aria-expanded': String(cats), onclick: () => { cats = !cats; filter = ''; render(); } }, T('Nach Kategorie')) : null,
           off || filter === 'cancel' ? chip('cancel', T('Storniert'), off) : null) : null,
         cats ? el('div', { class: 'fchips', role: 'group', 'aria-label': T('Kategorie') }, used.map(c => chip(c, categories[c], live.filter(e => e.category === c).length))) : null,
-        rows.length ? el('ul', { class: 'zl' }, rows.map(row)) : hint(all.length ? T('Keine passenden Ausgaben.') : T('Noch keine Ausgabe erfasst.'))));
+        rows.length ? el('ul', { class: 'zl' }, rows.map(row)) : hint(all.length ? T('Keine passenden Ausgaben.') : T('Noch keine Ausgabe erfasst.'))),
+      outCard());
   }
   return {id:'ausgaben',group:'admin',ic:'💶',title:T('Ausgaben'),sub:T('Kosten, Belege, Gewinn und Verlust'),render:view};
 }

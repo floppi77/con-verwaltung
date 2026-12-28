@@ -2,6 +2,39 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.97.0 – 28 December 2026
+
+### New
+
+- “Country & law” and the setup assistant ask for legal form and tax status and make suggestions.
+- Invoices: A sample invoice shows your settings as a PDF, even before there are any registrations.
+- Invoices: You can create several at once and have them emailed straight away if you like.
+- Invoices: When splitting prices, drinks can also be entered as a fixed amount.
+- “Profit & loss” can show a single con across all years, including open items.
+- Registration: A note from the kitchen can appear next to diet and allergies, for example what it can cook.
+- If you switch sections without saving, the management asks what to do.
+- Expenses: If a receipt has no number, a button enters a reference made of the date and a counter.
+- Moving receipts out: Photos and PDFs can be downloaded as a ZIP and then removed from the database. The expenses stay.
+- Templates have their own menu item under “Con”. You can compare two cons or templates there.
+- “Save as template” is now also in the “⋯” menu of every con on the start page.
+- Notes in the management link straight to the section they mention, for the privacy text right to the field.
+
+### Fixed
+
+- The “Paid” switch sometimes jumped back if an amount had just been typed in.
+- Registrations with an amount of 0 made before prices were entered now stand out and can be recalculated.
+
+### Other
+
+- “Invoices” has a new layout. If something is missing for an invoice, the reason is shown with a link.
+- Expenses: The “Receipt number” field explains where to find the number. A duplicate is reported right at the field.
+- “Modules” shows one short sentence per module, in two columns on a PC. Details are under “More”.
+- “Registration” is shorter: four boxes instead of six, with all deadlines together.
+- Boxes in the management have a pale stripe on the left in the colour of the colour scheme.
+- Demo: Every expense has a matching receipt. Card payment and a con with a fixed number of places are new as well.
+
+<br>
+
 ## 0.96.0 – 28 December 2026
 
 ### New

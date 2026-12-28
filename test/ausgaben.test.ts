@@ -35,7 +35,7 @@ it('Private Con: Ausgaben ohne Anmeldung, Belege, Storno, Zugriff und Löschsper
   expect(first.status,JSON.stringify(first.data)).toBe(201);
   const id=first.data.id;
   expect((await call('admin/currency',{currency:'GBP'},T)).status).toBe(409);
-  expect((await call(p,item,T)).status).toBe(409);
+  const twice=await call(p,item,T); expect(twice.status).toBe(409); expect(twice.data.field).toBe('number'); expect(twice.data.error).toContain('gibt es bei diesem Empfänger schon');
   expect((await call(p+'/beleg?id='+id,undefined,orga)).status).toBe(401);
   expect((await call(p+'/beleg?id='+id,undefined,T)).status).toBe(200);
   expect((await call(p,undefined,T)).data.sum).toMatchObject({outstanding:1599,cashBalance:0,spent:0});

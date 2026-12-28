@@ -20,7 +20,7 @@ import { mailBudget, mailCfg, sendWithImage } from '../../mail';
 import { mealPlanOf } from '../essen/plan';
 import { PAY_IMAGE_NOTE, payImage } from '../../girocode';
 import { datePlus, whenText } from '../../tz';
-import { cents, euro, loadRegSettings, mealRule, tariffEffect } from './registration';
+import { type RegSettings, cents, euro, loadRegSettings, mealRule, tariffEffect } from './registration';
 import { cancelText, euroL, namesRef, payRef, withTexts } from '../../textvars';
 import { type PersonRow, cancelFreeNow, cancelPolicy, contractText, costOf, helperSums, allHelpers, openAmount, refundOf, toIn, typesOf, refText } from './signup';
 import { modulesOf, paidOk } from '../../modulkatalog';
@@ -58,7 +58,7 @@ const refOf = (prefix: string, n: number) => (prefix ? prefix + '-' : '') + Stri
 
 /** Orga: alle Anmeldungen mit Personen, Zimmern und Summen. */
 export async function regList(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  const who = await requireOrga(req, env, con);
   const [s, d, accts, missed] = await Promise.all([loadRegSettings(env, con), loadAll(env, con), accountsOfCon(env, con.id), failedAccess(env, con.id)]);
   const statusOf = new Map(d.regs.map(r => [r.id, r.status]));
   const typeName = new Map(d.types.map(t => [t.id, t.name])), roomLabel = new Map(d.rooms.map(r => [r.id, r.label]));
@@ -66,6 +66,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
   const boardName = new Map(d.board.map(b => [b.id, b.name + (b.nickname ? ' (' + b.nickname + ')' : '')]));
   const byReg = new Map<string, Per[]>();
   for (const p of d.pers) { if (!byReg.has(p.registration_id)) byReg.set(p.registration_id, []); byReg.get(p.registration_id)!.push(p); }
+  const unpriced = who.admin ? await unpricedOf(env, con, s, d.regs, id => byReg.get(id) || []) : new Map<string, { total: number }>();
   const person = (p: Per) => ({
     id: p.id, firstName: p.first_name, lastName: p.last_name, nickname: p.nickname, email: p.email, stay: p.stay, days: JSON.parse(p.days || '[]'),
     lodgingTypeId: p.lodging_type_id, typeName: p.lodging_type_id ? typeName.get(p.lodging_type_id) || '' : '', lodgingId: p.lodging_id, roomLabel: p.lodging_id ? roomLabel.get(p.lodging_id) || '' : '',
@@ -105,7 +106,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     payChoice: wayChoice(s), payment: modulesOf(con).zahlung, // „Preise & Zahlung“ aus: Liste ohne Beträge und „bezahlt“
     refPrefix: s.refPrefix, nightPlaces: s.nightPlaces ?? d.rooms.reduce((a, r) => a + r.beds, 0), days, nights, timeZone: con.time_zone, conName: con.name, mailReady: !!(await mailReady(env)),
     accessOpen: d.regs.filter(x => x.access_sent_ms === 1 && x.status === 'confirmed' && paidOk(con, x)).length, // gelöschte haben 2
-    registrations,
+    registrations, unpriced: [...unpriced].map(([id, c]) => ({ id, now: c.total })),
     maxDayGuests: s.maxDayGuests, maxWaitlist: s.maxWaitlist, trash: (await env.DB.prepare('SELECT COUNT(*) AS n FROM trash WHERE con_id = ?').bind(con.id).first<{ n: number }>())!.n, waitSorted: d.regs.some(r => r.status === 'waitlist' && r.wait_sort !== null), roomChoice: s.roomChoice !== false, genderDiverse: s.genderDiverse === true, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
     tariffs: (s.tariffs || []).map(t => ({ id: t.id, label: t.label, effect: tariffEffect(t) })),
     mealQuestions: await signupPolls(env, con, false),
@@ -181,6 +182,37 @@ async function helperChange(env: Env, con: ConRow, reg: Reg, lang: Lang, helps: 
     ...persons.map(p => env.DB.prepare('UPDATE registrants SET helper = ? WHERE id = ?').bind(p.helper ? 1 : 0, p.id)),
     env.DB.prepare('UPDATE registrations SET helper = ?, amount = ?, waived = ?, amount_override = ?, updated_ms = ? WHERE id = ?').bind(all ? 1 : 0, sum.total, sum.waived, fixed, Math.max(Date.now(), reg.updated_ms + 1), reg.id),
   ] };
+}
+/**
+ * Anmeldungen über 0, die mit den jetzigen Preisen etwas kosten würden: Bei der Anmeldung war für ihre Teilnahmeart noch kein Preis eingetragen.
+ * Helfer, festgelegte Beträge und behaltene Beiträge zählen nicht. Ergebnis: id → heutiger Preis.
+ */
+async function unpricedOf(env: Env, con: ConRow, s: RegSettings, regs: Reg[], perOf: (id: string) => Per[]) {
+  const out = new Map<string, { total: number; waived: number }>();
+  if (s.payment === false || !modulesOf(con).zahlung) return out;
+  const zero = regs.filter(r => r.amount === 0 && r.amount_override === null && !r.helper && !r.waived && r.status !== 'cancelled' && r.status !== 'purged');
+  if (!zero.length) return out;
+  const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
+  for (const r of zero) { const c = costOf(s, types, (perOf(r.id) as PersonRow[]).map(toIn)); if (c.total > 0) out.set(r.id, { total: c.total, waived: c.waived }); }
+  return out;
+}
+/** Admin: solche Anmeldungen mit den jetzigen Preisen nachrechnen (keep: die 0 bewusst festlegen). Schon vermerkte Zahlungen bleiben, der neue Betrag ist dann offen. */
+export async function regRecalc(req: Request, env: Env, con: ConRow) {
+  if (!(await requireOrga(req, env, con)).admin) fail(403, PRICE_ADMIN_MSG);
+  const b = await readBody(req), keep = b.keep === true;
+  if (!Array.isArray(b.ids) || !b.ids.length || b.ids.length > 500) fail(400, 'Bitte mindestens eine Anmeldung auswählen.');
+  const want = new Set((b.ids as unknown[]).map(String));
+  const r = await guarded(env, con.id, BUSY, async guard => {
+    const [s, d] = await Promise.all([loadRegSettings(env, con), loadAll(env, con)]);
+    const now = await unpricedOf(env, con, s, d.regs.filter(x => want.has(x.id)), id => d.pers.filter(p => p.registration_id === id)), rows = d.regs.filter(x => now.has(x.id));
+    if (rows.length) await env.DB.batch([...guard, ...rows.map(x => { const c = now.get(x.id)!, at = Math.max(Date.now(), x.updated_ms + 1);
+      return keep ? env.DB.prepare('UPDATE registrations SET amount_override = 0, updated_ms = ? WHERE id = ?').bind(at, x.id)
+        // „bezahlt“ bei 0: eingegangen ist nichts, der neue Betrag muss als offen gelten
+        : env.DB.prepare('UPDATE registrations SET amount = ?, waived = ?, paid_amount = CASE WHEN paid_ms IS NULL THEN paid_amount ELSE COALESCE(paid_amount, 0) END, updated_ms = ? WHERE id = ?').bind(c.total, c.waived, at, x.id); })]);
+    return { count: rows.length, sum: keep ? 0 : rows.reduce((a, x) => a + now.get(x.id)!.total, 0) };
+  });
+  if (r.count) note(env, keep ? 'Betrag 0 festgelegt bei ' + r.count + ' Anmeldungen' : r.count + ' Anmeldungen mit den jetzigen Preisen nachgerechnet, zusammen ' + euroL(r.sum));
+  return json({ ok: true, ...r });
 }
 /** „Helfer, ohne Kosten“ für eine Person der Anmeldung. */
 export async function personHelper(req: Request, env: Env, con: ConRow, id: string) {

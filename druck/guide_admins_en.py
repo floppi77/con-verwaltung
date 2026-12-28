@@ -167,7 +167,7 @@ def build():
     y = text(y, 'You create a <b>new con</b> with “+ New con”. Start empty or from a template, then name, short name for the address (e.g. summer-meet-2027), period, '
                 'finally a few questions on what the con uses (board, registration, food; “More settings” shows all modules). Then you land in its management. With a template '
                 '(earlier con or saved template), rooms, appearance, modules, registration with texts and prices, meal plan and deletion periods come along (no people, no registrations). '
-                'Dates move by the gap between the first days; a <b>preview</b> shows them before creating. <b>“Save as template”</b> (Management › Period) keeps the settings even after the con is deleted.')
+                'Dates move by the gap between the first days; a <b>preview</b> shows them before creating. <b>“Save as template”</b> (start page, <b>“⋯”</b> on the con, or Con › Templates) keeps the settings even after the con is deleted. <b>Con › Templates</b> also shows how two cons or templates differ.')
 
     y = B.breit(y, 'einstellungen', 'Settings: they apply to all cons. The setup wizard at the top left goes through the most important points one by one.')
 
@@ -191,7 +191,7 @@ def build():
     y = B.breit(y, 'aussehen', 'Con › Name &amp; appearance: the preview shows every colour scheme in light and dark straight away, including the signal colours.', 104 * mm)
     y = box(y, 'Don\'t forget to save',
             'In forms (e.g. period, registration, texts) a bar with <b>“Save”</b> and <b>“Discard”</b> appears at the bottom. '
-            'Only “Save” applies the changes. Lists such as registrations, arrival or quick picks save immediately.')
+            'Only “Save” applies the changes. If you switch sections before that, the app asks: save, continue without saving or go back. Lists such as registrations, arrival or quick picks save immediately.')
 
     # ---------- How a con runs ----------
     y = heading(y, 'How a con runs', 50 * mm)
@@ -257,6 +257,7 @@ def build():
              'Once the money has arrived: switch on <b>“Paid”</b> for the registration. The <b>payment confirmation with the '
              'board access</b> then goes out automatically (a link that signs people in directly).')
     y = bullets(y, [
+        'If a box above the list reports registrations with the <b>amount 0</b>, no price had been entered when people registered. Enter it under “Meals &amp; prices” and tap <b>“Recalculate with current prices”</b>. Without an amount there is no invoice.',
         'In the registration there is a switch <b>“Helper, free”</b> for each person. That person pays nothing, the others pay as usual. Access goes to everyone together once nothing is outstanding.',
         'Admins only: in the registrations choose <b>“Match bank statement”</b>, then the CSV file from your bank. The app matches payments by number, name and amount. Only what you have checked and confirmed is recorded. The statement stays on your device, and importing it twice records nothing twice.',
         'Deleted registrations stay for 30 days under “More filters” › <b>“Bin”</b>. <b>“Restore”</b> brings them back with payment, room and link. Anyone who deletes their own registration is gone immediately.',
@@ -281,7 +282,7 @@ def build():
     y = B.breit(y, 'zimmerplan', 'Participants › Room plan: “Make a suggestion” fills the rooms, nothing changes until “Accept suggestion”.', 96 * mm)
     y = bullets(y, [
         'In the <b>Kitchen</b>, at the top you see how many people eat at each meal of each day, and how many of them are vegetarian, vegan or have an allergy; tap a row to see who. Below are the allergies in groups (e.g. “Nuts · 4 people”) and the diets, each with its days; who it is, is under <b>“More”</b>. <b>“Print with names”</b> lists everyone individually, <b>“Print without names”</b> shows the numbers and the wording of the details, but not who it is, e.g. for an external kitchen. Every printout fetches the latest figures first; the time is at the top of the sheet. The groups are built from keywords, what counts is always the wording.',
-        'Clarify <b>severe allergies</b> in person with the participant and the kitchen before the con; the registration asks participants to talk to you directly.',
+        'Clarify <b>severe allergies</b> in person with the participant and the kitchen before the con; the registration asks participants to talk to you directly. Under “Meals &amp; prices” you can enter a <b>note from the kitchen</b>, e.g. what it can cook and what it cannot. It appears in the registration next to diet and allergies.',
         'If an allergy or diet says “at most 2 per meal” together with “4 different people in total”, this means: four people eat vegetarian over the whole con, but never more than two at the same meal, for example day guests on different days. Someone with several allergies appears in several rows (“1 of them also: milk”) but counts only once.',
         'Only admins can change how it counts, under Food › Kitchen. <b>“Exactly by arrival and departure”</b> counts overnight guests from dinner on the day they arrive to breakfast on the day they leave. <b>“Full days”</b> counts everyone who is there on a day for every meal of that day. This is handy if the kitchen needs one fixed number per day. Only people who answer “no” to the <b>meal question at registration</b> are then missing from that meal; meal polls on the board do not count.',
     ])
@@ -335,16 +336,21 @@ def build():
     y = B.breit(y, 'datenschutz', 'Admin › Data after the con: four steps, each by hand or automatically.', 96 * mm)
     y = sub(y, 'Law and rules')
     y = bullets(y, [
-        'Under Settings › <b>Country &amp; law</b> you choose Germany, Austria, Switzerland, United Kingdom, USA or another country. Templates, invoices, account fields, paper size and notes follow it. Your own texts and finished invoices never change. '
+        'Under Settings › <b>Country &amp; law</b> you choose Germany, Austria, Switzerland, United Kingdom, USA or another country. Templates, invoices, account fields, paper size and notes follow it. Your own texts and finished invoices never change. Below that you enter your <b>legal form</b> and tax status, for example association or private event. The app then makes suggestions for the legal notice and invoices and applies only what you tick. This is not legal advice. '
         'Per con under <b>Management › Legal matters</b>: note on the right to cancel and a decision aid for <b>package travel</b>. It asks about accommodation, transport and extras: a hired youth hostel with meals where everyone travels independently points away from it, a cruise points to it. Points that need legal advice are marked with scales in the app; sources: docs/Rechtsraeume.md (German). For the legal notice (also under Settings), <b>“Preview”</b> opens a window that also shows text you have not saved yet.',
         'Participants and guests can <b>report</b> posts on the board. Organisers or admins decide and give reasons, the app never removes anything by itself. Under <b>“Notifications on this device”</b> you can have your phone or computer alert you straight away to every new report (admins for all cons, organiser links for their con). A template for board rules is next to it.',
     ])
     y = sub(y, 'Money, invoices and tax office')
     y = bullets(y, [
         'The <b>currency</b> is set under Settings before the first payment or invoice (EUR, CHF, USD or GBP). Prices are not converted. The currency is then locked.',
-        '<b>Invoices</b> can be enabled per convention. Under Registration › Invoices set the issuer and tax rates. If room, food, drinks or programme have different rates, switch on <b>Split prices by service</b> there: enter the shares per night or day, examples show the result, and the price stays the same. If you buy in rooms or food and resell them in your own name, there is <b>Margin only (travel services)</b> for Germany and Austria: enter your purchase costs, the invoice gets the required note, and “Margin statement” compares planned and actual costs. Ask your tax adviser what applies to you. For UK VAT in foreign currency enter the GBP exchange rate, date and source. “Preview invoice (PDF)” shows a draft without assigning a number. PDF invoices can be emailed and downloaded under “My registration”. Use the check code to verify the payment details.',
-        'For <b>profit and loss per con</b>, record costs under <b>Admin › Expenses</b> (module <b>Expenses</b>) and add a photo of the receipt. The app suggests the crop; you can change and rotate it. The <b>profit and loss statement</b> there compares participation fees with paid expenses, plus an outlook including open items, printable too.',
-        'You find profit and loss across all cons on the start page under <b>Settings › Profit &amp; loss</b>. Choose <b>calendar year</b> or <b>financial year</b> (with your own start date) and whether payments count by <b>payment date</b> or by <b>start of the con</b>. The “By con” table shows what each con contributed. This does not replace bookkeeping.',
+        '<b>Invoices</b> can be enabled per convention. Under Registration › Invoices set the issuer and tax rates. If room, food, drinks or programme have different rates, switch on <b>Split prices by service</b> there: enter the shares per night or day, examples show the result, and the price stays the same. Drinks can be a share in % or a fixed amount. If you buy in rooms or food and resell them in your own name, there is <b>Margin only (travel services)</b> for Germany and Austria: enter your purchase costs, the invoice gets the required note, and “Margin statement” compares planned and actual costs. Ask your tax adviser what applies to you. For UK VAT in foreign currency enter the GBP exchange rate, date and source. “Preview invoice (PDF)” shows a draft without assigning a number. PDF invoices can be emailed and downloaded under “My registration”. Use the check code to verify the payment details.',
+        '<b>View sample invoice</b> shows your settings as a PDF, even before there are registrations and before you save. An invoice needs a confirmed place and an amount, for day guests too. If something is missing, the page says why.',
+        '<b>Sending invoices:</b> with “Create several” you tick everyone who should get one. Every invoice you create is available for download under “My registration” straight away. An email only goes out if you tick “Send by email with PDF right away” or tap “Send by email” later. It also works automatically: on confirmation (invoice with a due date) or when payment arrives (the invoice states the amount paid). The registration needs a billing address for this.',
+    ])
+    y = B.breit(y, 'rechnungen', 'Set up registration › Invoices: issued invoices, with settings and issuer below.', 92 * mm)
+    y = bullets(y, [
+        'For <b>profit and loss per con</b>, record costs under <b>Admin › Expenses</b> (module <b>Expenses</b>) and add a photo of the receipt. The app suggests the crop; you can change and rotate it. If the receipt has no number, “No number on the receipt” enters a reference. Under “Move receipts out” you download photos and PDFs and then remove them from the database. The <b>profit and loss statement</b> there compares participation fees with paid expenses, plus an outlook including open items, printable too.',
+        'You find profit and loss across all cons on the start page under <b>Settings › Profit &amp; loss</b>. Choose <b>calendar year</b> or <b>financial year</b> (with your own start date) and whether payments count by <b>payment date</b> or by <b>start of the con</b>. The “By con” table shows what each con contributed. With <b>“One con”</b> you see all payments for a single con, whatever the year, including open items. For the tax office the year still counts. This does not replace bookkeeping.',
     ])
     y = B.breit(y, 'guv', 'Settings › Profit &amp; loss: all cons of a year at a glance (example figures).', 96 * mm)
     y = bullets(y, [

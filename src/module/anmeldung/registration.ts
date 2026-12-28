@@ -62,7 +62,8 @@ export interface RegSettings {
   dayGuests: boolean; overnight: boolean;
   /** „unter 18“ abfragen; Minderjährige nur mit Aufsichtsperson */
   minors: boolean;
-  meals: { offered: boolean; overnight: MealsOvernight; dayGuests: MealsDay; veg: boolean; vegan: boolean };
+  /** kitchenNote: Hinweis der Küche auf der Anmeldeseite (was sie leisten kann und was nicht), leer = keiner */
+  meals: { offered: boolean; overnight: MealsOvernight; dayGuests: MealsDay; veg: boolean; vegan: boolean; kitchenNote?: string };
   /** Preise in Cent, je Fall genau ein Feld: ohne Verpflegung (night, dayGuest) – bei „immer dabei“ inkl. Verpflegung –
    *  und bei „wählbar“ zusätzlich mit Verpflegung (nightMeals, dayGuestMeals). Je Zimmerart entsprechend price_night / price_night_meals. */
   prices: { dayGuest: number; dayGuestMeals: number; night: number; nightMeals: number };
@@ -104,7 +105,7 @@ export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
   enabled: false, opensAt: '', closesAt: '', editUntil: '', maxDayGuests: null, nightPlaces: null, maxWaitlist: null, roomChoice: true, priceByType: true, genderDiverse: false, roommateWish: true, askGender: true, askSmoker: true,
   infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(), refName: false,
   dayGuests: true, overnight: true, minors: true,
-  meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false },
+  meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false, kitchenNote: '' },
   prices: { dayGuest: 0, dayGuestMeals: 0, night: 0, nightMeals: 0 },
   tariffs: [],
   admission: 'orga',
@@ -167,7 +168,7 @@ export const REG_LABELS: Record<string, string> = {
   maxDayGuests: 'Tagesgäste pro Tag', nightPlaces: 'Übernachtungsplätze (Gesamtzahl)', maxWaitlist: 'Warteliste höchstens', roomChoice: 'Zimmerart bei der Anmeldung wählen', priceByType: 'Preis je Zimmerart',
   genderDiverse: 'Geschlecht „divers“', roommateWish: 'Zimmerwünsche abfragen', askGender: 'Geschlecht abfragen', askSmoker: 'Rauchen abfragen', privacyOff: 'Kein Datenschutzhinweis (private Veranstaltung)', infoText: 'Infotext', privacyText: 'Datenschutzhinweis', paymentText: 'Zahlungsinfo', payHolder: 'Kontoinhaber', payIban: 'IBAN', payBic: 'BIC', payTransfer: 'Zahlungsweg Überweisung', payPaypal: 'Zahlungsweg PayPal', paypalTo: 'PayPal-Name oder -Adresse', payWero: 'Zahlungsweg Wero', weroTo: 'Wero-Nummer oder -Adresse', weroLink: 'Wero-Zahlungslink', payByCard: 'Zahlungsweg Karte', cardLink: 'Zahlungslink für Karte', wayDiscounts: 'Rabatt je Zahlungsweg', payOther: 'Weiterer Zahlungsweg', otherWays: 'Weitere Zahlungswege', refPrefix: 'Kürzel Verwendungszweck', refName: 'Name im Verwendungszweck',
   dayGuests: 'Tagesgäste', overnight: 'Übernachtung', minors: '„Unter 18“ abfragen', 'meals.offered': 'Verpflegung angeboten', 'meals.overnight': 'Verpflegung bei Übernachtung',
-  'meals.dayGuests': 'Verpflegung für Tagesgäste', 'meals.veg': 'Vegetarisch', 'meals.vegan': 'Vegan', 'prices.dayGuest': 'Preis Tagesgast|€', 'prices.dayGuestMeals': 'Preis Tagesgast mit Verpflegung|€',
+  'meals.dayGuests': 'Verpflegung für Tagesgäste', 'meals.veg': 'Vegetarisch', 'meals.vegan': 'Vegan', 'meals.kitchenNote': 'Hinweis der Küche', 'prices.dayGuest': 'Preis Tagesgast|€', 'prices.dayGuestMeals': 'Preis Tagesgast mit Verpflegung|€',
   'prices.night': 'Preis pro Nacht|€', 'prices.nightMeals': 'Preis pro Nacht mit Verpflegung|€', tariffs: 'Tarife', salesTax: 'Sales Tax (%)', admission: 'Plätze vergibt die Orga',
   access: 'Wer darf sich anmelden', publicFrom: 'Für alle offen ab', remindDays: 'Erinnerung (Tage vorher)', freeCancelUntil: 'Kostenlos stornieren bis', cancelNote: 'Danach gilt', payWay: 'Zahlungsart', withdraw: 'Hinweis zum Widerrufsrecht', withdrawText: 'Eigener Hinweis zum Widerrufsrecht', 'travel.status': 'Pauschalreise', 'travel.organiser': 'Reiseveranstalter', 'travel.insurerName': 'Absicherer', 'travel.insurerAddress': 'Anschrift des Absicherers', 'travel.insurerPhone': 'Telefon des Absicherers', 'travel.insurerEmail': 'E-Mail des Absicherers', 'travel.certificate': 'Sicherungsschein', 'travel.contact': 'Notruf oder Kontaktstelle', 'travel.minPeople': 'Mindestteilnehmerzahl', 'travel.minUntil': 'Absage bis', 'travel.mobility': 'Eignung bei eingeschränkter Mobilität', 'travel.entry': 'Einreise und Gesundheit', 'travel.noAdvance': 'Keine Zahlung vor dem Ende der Con',
   
@@ -248,6 +249,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
       overnight: pick(m.overnight ?? 'included', ['included', 'optional', 'none'] as const, 'Verpflegung bei Übernachtung'),
       dayGuests: pick(m.dayGuests ?? 'optional', ['none', 'optional', 'required'] as const, 'Verpflegung für Tagesgäste'),
       veg: m.veg === true, vegan: m.vegan === true,
+      kitchenNote: m.kitchenNote === undefined ? old.meals.kitchenNote || '' : multiline(m.kitchenNote, 600),
     },
     prices: { dayGuest: cents(p.dayGuest === undefined ? old.prices.dayGuest : p.dayGuest, 'Preis Tagesgast'),
       dayGuestMeals: cents(p.dayGuestMeals === undefined ? old.prices.dayGuestMeals : p.dayGuestMeals, 'Preis Tagesgast mit Verpflegung'),
@@ -300,6 +302,9 @@ export function regWarnings(s: RegSettings, types: { beds: number; count: number
   if (fromRooms && types.length && !types.some(t => t.count > 0)) w.push('Die Zimmerarten haben noch keine Zimmer (Anzahl 0). Damit gibt es 0 Plätze mit Übernachtung.');
   const nightRule = mealRule(s, 'night'), dayRule = mealRule(s, 'day'), pay = s.payment !== false;
   if (pay && s.overnight && singleNightPrice(s) && !s.prices.night) w.push('Preis pro Nacht (Anmeldung einrichten › Preise) steht noch auf 0 ' + symbol() + '.');
+  if (pay && s.dayGuests && !s.prices.dayGuest)
+    w.push(s.overnight ? 'Preis für Tagesgäste steht noch auf 0 ' + symbol() + ' (Verpflegung & Preise). Ihre Anmeldungen kosten dann nichts und bekommen keine Rechnung.'
+      : 'Preis für die Teilnahme steht noch auf 0 ' + symbol() + ' (Verpflegung & Preise). Anmeldungen kosten dann nichts und bekommen keine Rechnung.');
   // Preis je Zimmerart: eine Art ohne Preis, während andere etwas kosten – wahrscheinlich vergessen
   if (pay && s.overnight && !singleNightPrice(s)) {
     const withRooms = types.filter(t => t.count > 0), free = withRooms.filter(t => !t.priceNight);

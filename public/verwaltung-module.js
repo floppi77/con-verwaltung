@@ -1,10 +1,11 @@
-// Con › Module: was diese Con nutzt. Je Modul ein Schalter mit kurzer Beschreibung, geordnet nach Bereichen.
+// Con › Module: was diese Con nutzt. Je Modul eine Kachel mit Schalter und einem kurzen Satz, Einzelheiten unter „Mehr“. Am PC zwei Spalten, am Handy eine.
 // Server: src/modulkatalog.ts (Katalog, Abhängigkeiten), src/modulverwaltung.ts (lesen, speichern – nur Admins).
 import { ico } from './symbole.js';
 import { T, tf } from './verwaltung-i18n.js';
 export function moduleSection(k) {
   const { el, api, toast, help } = k;
-  let st = null, err = '', saving = false;
+  let st = null, err = '', saving = false; const open = new Set(); // aufgeklappte „Mehr“
+  const wide = () => matchMedia('(min-width:900px)').matches; // i18n-ok: CSS
 
   async function load() {
     err = '';
@@ -72,27 +73,31 @@ export function moduleSection(k) {
     const blockers = [...m.needs.filter(n => !st.active[n]), ...(m.needsAny && !m.needsAny.some(n => st.active[n]) ? [m.needsAny.map(titleOf).join(' ' + T('oder') + ' ')] : [])];
     const i = el('input', { type: 'checkbox', role: 'switch', 'aria-label': T(m.title), checked: on ? true : null, disabled: !st.canEdit || saving ? true : null,
       onchange: e => toggle(m, e.target.checked) });
-    return el('label', { class: 'switch mod-row' + (on && !active ? ' mod-blocked' : '') },
+    const label = el('label', { class: 'switch' },
       el('span', null,
         el('b', null, el('span', { class: 'mod-ic' }, ico(m.ic)), T(m.title),
           on && !active ? el('span', { class: 'badge', text: tf('aus, weil {*} aus ist', blockers.map(b => titleOf(b)).join(', ')) }) : null),
-        el('small', { text: T(m.desc) }),
+        el('small', { text: T(m.short) }),
         !on && blockers.length ? el('small', { class: 'mod-needs', text: tf('Braucht: {*}', blockers.map(b => titleOf(b)).join(', ')) }) : null),
       i);
+    // „Mehr“ steht außerhalb des Schalters: Ein Klick darauf soll nichts umschalten
+    return el('div', { class: 'mod-row' + (on ? '' : ' mod-off') + (on && !active ? ' mod-blocked' : '') }, label,
+      el('details', { class: 'mini', open: open.has(m.id) ? true : null, ontoggle: e => { open[e.target.open ? 'add' : 'delete'](m.id); } }, el('summary', { 'aria-label': tf('Mehr zu {*}', T(m.title)), text: T('Mehr') }), el('p', { text: T(m.desc) })));
   }
 
   function render() {
     if (!st) { if (err) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('button', { class: 'btn btn-ghost', type: 'button', onclick: load }, T('Neu laden'))); load(); return el('p', { class: 'help', text: T('Lädt …') }); }
     const areas = [...new Set(st.catalog.map(m => m.area))];
     return el('div', { class: 'vw-sec' },
-      help(T('Wähle, was diese Con nutzt. Ausgeschaltete Module verschwinden aus Verwaltung, Pinnwand und Anmeldung, ihre Adressen antworten nicht mehr. Daten bleiben erhalten, nach dem Einschalten ist alles wieder da. Mindestens „Pinnwand“ oder „Anmeldung“ bleibt an.')),
+      help(T('Schalte aus, was diese Con nicht braucht. Daten bleiben erhalten und sind nach dem Einschalten wieder da. „Pinnwand“ oder „Anmeldung“ bleibt immer an.')),
       st.canEdit ? null : el('div', { class: 'banner', role: 'note', text: T('Module schaltet nur ein Admin um. Du siehst hier, was diese Con nutzt.') }),
       st.canEdit ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Schnell wählen') }),
         el('div', { class: 'actions' }, PRESETS.map(([t, f]) => el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: saving ? true : null,
           onclick: () => { if (confirm(tf('„{*}“ übernehmen? Alle Schalter werden entsprechend gesetzt. Daten bleiben erhalten.', t))) save(f(), tf('„{*}“ übernommen.', t)); } }, t))),
-        help(T('„Nur Pinnwand“: ohne Anmeldung, Zimmer, Konten, Einladungen, Rundmail, Kochen. „Schlank“: Spieltische mit Tisch-Chat, sonst nichts, für kleine Spieletreffen. „Nur Anmeldung“: ohne Pinnwand und alles, was sie braucht.'))) : null,
+        el('details', { class: 'mini' }, el('summary', { text: T('Was ist der Unterschied?') }),
+          el('ul', null, [T('„Nur Pinnwand“ lässt Anmeldung, Zimmer, Konten, Einladungen, Rundmail und Kochen weg.'), T('„Schlank“ behält nur Spieltische und Tisch-Chat, gut für kleine Spieletreffen.'), T('„Nur Anmeldung“ lässt die Pinnwand weg und alles, was sie braucht.')].map(text => el('li', { text }))))) : null,
       areas.map(a => { const ms = st.catalog.filter(m => m.area === a);
-        return k.foldCard('mod-' + a, el('h3', { text: T(a) }), tf('{*} von {*} an', ms.filter(m => st.active[m.id]).length, ms.length), { keep: true }, ms.map(row)); }));
+        return k.foldCard('mod-' + a, el('h3', { text: T(a) }), tf('{*} von {*} an', ms.filter(m => st.active[m.id]).length, ms.length), { keep: true, open: wide() }, el('div', { class: 'mod-grid' }, ms.map(row))); }));
   }
 
   return { id: 'module', group: 'con', ic: '🧩', title: T('Module'), sub: T('Was diese Con nutzt: Pinnwand, Anmeldung, Essen …'), render, refresh: () => { st = null; } };

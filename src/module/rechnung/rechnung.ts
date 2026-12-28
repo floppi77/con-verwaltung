@@ -15,7 +15,7 @@ import { type ConRow, orgaOf, requireOrga } from '../../con';
 import { line, multiline } from '../../rules';
 import { datePlus, zonedParts } from '../../tz';
 import { note } from '../protokoll/protokoll';
-import { refText, regOf, registrationForInvoice, typesOf } from '../anmeldung/signup';
+import { refText, regOf, registrationForInvoice, billOf, typesOf } from '../anmeldung/signup';
 import { loadRegSettings } from '../anmeldung/registration';
 import { type InvLine, type Issuer, type Recipient, type Snapshot, type Variant, VARIANTS, invoicePdf } from './layout';
 import { checkCode } from './echtheit';
@@ -24,7 +24,7 @@ import { billingOf } from './billing';
 import { invoiceMail } from './mailtext';
 import { cleanAccountNo, cleanRouting, cleanSortCode, isQrIban } from '../../girocode';
 import { land, landChosen, rules } from '../../land';
-import { addedTax, basePersonCost, mealRule } from '../anmeldung/registration';
+import { addedTax, basePersonCost, mealRule, personCost } from '../anmeldung/registration';
 import { type MarginCfg, type Rates, type TaxSplit, TRAVEL, coverOf, hasSplit, marginIn, ratedLines, scaled, splitIn, spread, travelOf } from './leistung';
 import { slipOf } from './zahlteil';
 import { isDemo } from '../../demo/demo-basis';
@@ -124,6 +124,11 @@ async function priceList(env: Env, con: ConRow, s: Awaited<ReturnType<typeof loa
     .filter(x => x.l?.sum > 0 && !seen.has(x.l.label) && seen.add(x.l.label)).map(x => ({ label: x.l.label, cents: x.l.unit, fed: x.fed, ...(x.type ? { type: x.type } : {}) }));
   return { night: of('night'), day: of('day'), types: types.map(t => ({ id: t.id, name: t.name })) };
 }
+/** Welche Teilnahmearten bietet die Con an, und hat jede einen Preis? */
+function offersOf(s: Awaited<ReturnType<typeof loadRegSettings>>, prices: Awaited<ReturnType<typeof priceList>>) {
+  const of = (on: boolean, list: unknown[]) => !on ? 'off' : list.length ? 'ok' : 'none';
+  return { night: of(s.overnight !== false, prices.night), day: of(s.overnight === false || !!s.dayGuests, prices.day) };
+}
 export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
   const who = await requireOrga(req, env, con), issuer = await loadIssuer(env), cfg = cfgOf(con);
   const { results } = await env.DB.prepare('SELECT * FROM invoices WHERE con_id = ? ORDER BY issued_ms DESC, seq DESC LIMIT 2000').bind(con.id).all<InvRow>();
@@ -136,7 +141,14 @@ export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
     ORDER BY r.ref_no LIMIT 2000`).bind(con.id).all<{ id: string; ref_no: number; partial: number | null; email: string; amount: number; name: string; billing: string }>();
   const regs = await loadRegSettings(env, con);
   const warnings = Object.fromEntries(VARIANTS.map(v => [v, invoiceWarnings(v, cfg, issuer)]));
-  return json({ canEdit: who.admin, issuer, cfg: who.admin ? cfg : { ...cfg, margin: undefined }, prices: await priceList(env, con, regs), land: landChosen() ? land() : '', salesTax: addedTax(regs), warnings, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(summary), mailReady: !!(await mailCfg(env)),
+  const prices = await priceList(env, con, regs);
+  // Warum gibt es (vielleicht) keine Anmeldung zur Auswahl? Helfer und erlassene Beträge zählen nicht als „0 €“
+  const why = await env.DB.prepare(`SELECT
+      COALESCE(SUM(status = 'confirmed' AND amount = 0 AND amount_override IS NULL AND helper = 0), 0) AS zero,
+      COALESCE(SUM(status = 'confirmed' AND EXISTS (SELECT 1 FROM invoices i WHERE i.registration_id = r.id AND i.kind = 'invoice' AND i.cancelled_by IS NULL)), 0) AS invoiced,
+      COALESCE(SUM(status IN ('pending', 'waitlist', 'ghost')), 0) AS open
+    FROM registrations r WHERE con_id = ?`).bind(con.id).first<{ zero: number; invoiced: number; open: number }>();
+  return json({ canEdit: who.admin, issuer, cfg: who.admin ? cfg : { ...cfg, margin: undefined }, prices, offers: offersOf(regs, prices), why: { ...why, payOff: regs.payment === false }, land: landChosen() ? land() : '', salesTax: addedTax(regs), warnings, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(summary), mailReady: !!(await mailCfg(env)),
     fingerprint: who.admin ? await certFingerprint(env, issuer.name || 'Con-Verwaltung').catch(() => '') : '',
     candidates: regs.payment === false ? [] : cand.results.map(c => ({ id: c.id, partial: c.partial, ref: refText(regs, c.ref_no), email: c.email, amount: c.amount, name: c.name || '', billing: billingOf(c.billing) })) });
 }
@@ -151,16 +163,20 @@ export function vatIdOk(v: string): boolean {
 }
 export async function rechnungSaveIssuer(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Die Angaben zum Rechnungsaussteller ändert nur ein Admin.');
-  const b = await readBody(req);
-  const next: IssuerCfg = { name: line(b.name, 120, 'den Namen des Ausstellers'), address: multiline(b.address, 300), email: oneLine(b.email, 120, 'die E-Mail-Adresse'), phone: oneLine(b.phone, 40, 'die Telefonnummer'),
+  const next = issuerFrom(await readBody(req));
+  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(ISSUER_KEY, JSON.stringify(next)).run();
+  return json({ ok: true, issuer: next, ready: issuerReady(next) });
+}
+/** Angaben zum Aussteller prüfen (Speichern und Beispielrechnung). draft: Name und Anschrift dürfen noch fehlen. */
+function issuerFrom(b: Record<string, unknown>, draft = false): IssuerCfg {
+  const next: IssuerCfg = { name: line(b.name, 120, 'den Namen des Ausstellers', !draft), address: multiline(b.address, 300), email: oneLine(b.email, 120, 'die E-Mail-Adresse'), phone: oneLine(b.phone, 40, 'die Telefonnummer'),
     website: oneLine(b.website, 120, 'die Webseite'), taxNo: oneLine(b.taxNo, 40, 'die Steuernummer'), vatId: oneLine(b.vatId, 30, 'die USt-IdNr.'), bank: oneLine(b.bank, 80, 'die Bank'),
     iban: cleanIban(b.iban), bic: oneLine(b.bic, 15, 'den BIC').toUpperCase(), sortCode: cleanSortCode(b.sortCode), accountNo: cleanAccountNo(b.accountNo), routing: cleanRouting(b.routing), footer: oneLine(b.footer, 160, 'die Fußzeile'), numberPrefix: String(b.numberPrefix ?? rules().prefix).trim() };
-  if (!next.address.trim()) throw new ApiError(400, 'Bitte die Anschrift des Ausstellers eintragen.');
+  if (!draft && !next.address.trim()) throw new ApiError(400, 'Bitte die Anschrift des Ausstellers eintragen.');
   if (next.email && !EMAIL.test(next.email)) throw new ApiError(400, 'Bitte eine gültige E-Mail-Adresse eingeben (z. B. kasse@example.org) oder das Feld leer lassen.');
   if (next.vatId && !vatIdOk(next.vatId)) throw new ApiError(400, 'Die USt-IdNr. passt nicht: Sie beginnt mit dem Länderkürzel, z. B. „DE123456789“ (neun Ziffern) oder „ATU12345678“. Ohne USt-IdNr. das Feld leer lassen.');
   if (!/^[A-Za-z0-9\-_/{}ÄÖÜäöü]{0,20}$/.test(next.numberPrefix)) throw new ApiError(400, 'Die Vorsilbe der Rechnungsnummer darf nur Buchstaben, Ziffern, - _ / und {JJJJ} enthalten (höchstens 20 Zeichen).');
-  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(ISSUER_KEY, JSON.stringify(next)).run();
-  return json({ ok: true, issuer: next, ready: issuerReady(next) });
+  return next;
 }
 
 /** Abrechnung der Margenbesteuerung (nur Admins: enthält Einkaufskosten). */
@@ -171,7 +187,13 @@ export async function rechnungMarge(req: Request, env: Env, con: ConRow) {
 
 export async function rechnungSaveCfg(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Die Rechnungs-Einstellungen ändert nur ein Admin.');
-  const b = await readBody(req);
+  const next = await cfgFrom(env, con, await readBody(req));
+  // nur diesen Teil schreiben: gleichzeitig gespeicherte andere Einstellungen der Con bleiben
+  await env.DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.rechnung', json(?)), rev = rev + 1 WHERE id = ?").bind(JSON.stringify(next), con.id).run();
+  return json({ ok: true, cfg: next });
+}
+/** Einstellungen der Con prüfen (Speichern und Beispielrechnung). */
+async function cfgFrom(env: Env, con: ConRow, b: Record<string, unknown>): Promise<InvoiceCfg> {
   const variant = VARIANTS.includes(b.variant as Variant) ? b.variant as Variant : 'de';
   const taxed = b.taxMode === 'rate' || b.taxMode === 'margin', rate = taxed ? optionalRate(b.taxRate) : undefined;
   if (taxed && rate === undefined) throw new ApiError(400, 'Bitte einen Steuersatz zwischen 0 und 100 % eintragen.');
@@ -185,9 +207,7 @@ export async function rechnungSaveCfg(req: Request, env: Env, con: ConRow) {
     // Aufteilung nach Leistung: ohne Umsatzsteuer ruht sie, bleibt aber für später stehen; fehlt sie in der Anfrage, ebenso
     split: added ? undefined : taxed && b.split !== undefined ? splitIn(b.split) : cfgOf(con).split || undefined,
     margin: margin && !added ? marginIn(b.margin) : cfgOf(con).margin || undefined };
-  // nur diesen Teil schreiben: gleichzeitig gespeicherte andere Einstellungen der Con bleiben
-  await env.DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.rechnung', json(?)), rev = rev + 1 WHERE id = ?").bind(JSON.stringify(next), con.id).run();
-  return json({ ok: true, cfg: next });
+  return next;
 }
 
 /* ---------- Rechnung aufbauen ---------- */
@@ -364,8 +384,41 @@ export async function rechnungPreview(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const { snap } = await prepareInvoice(env, con, await invoiceInput(req));
   const number = snap.variant === 'de' ? 'ENTWURF' : 'DRAFT';
-  const pdf = invoicePdf({ ...snap, number }, { preview: true }).build();
-  return new Response(pdf, { headers: {
+  return previewPdf({ ...snap, number });
+}
+
+/**
+ * Beispielrechnung mit erfundenen Personen und den Preisen der Con, ohne Anmeldung: zeigt die eingetragenen (auch ungespeicherten)
+ * Einstellungen. Vergibt keine Nummer und schreibt nichts.
+ */
+export async function rechnungSample(req: Request, env: Env, con: ConRow) {
+  if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Die Rechnungs-Einstellungen ändert nur ein Admin.');
+  const b = await readBody(req), obj = (x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? x : null) as Record<string, unknown> | null;
+  const cfg = obj(b.cfg) ? await cfgFrom(env, con, obj(b.cfg)!) : cfgOf(con);
+  const issuer = obj(b.issuer) ? issuerFrom(obj(b.issuer)!, true) : await loadIssuer(env), ready = issuerReady(issuer);
+  const variant = cfg.variant, de = variant === 'de';
+  const [anna, ben, street] = ['Anna Beispiel', 'Ben Beispiel', 'Musterweg 1\n12345 Musterstadt']; // erfunden, in jeder Sprache gleich
+  const s = await loadRegSettings(env, con), prices = await priceList(env, con, s), types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
+  const second = datePlus(con.first_day, 1), nights = second <= con.last_day ? [con.first_day, second] : [con.first_day];
+  const persons: InvoiceData['persons'] = (['night', 'day'] as const).flatMap(stay => {
+    const price = prices[stay].find(x => x.fed) ?? prices[stay][0];
+    if (!price) return [];
+    const p = { stay, days: stay === 'night' ? nights : [con.first_day], lodgingTypeId: price.type || '', meals: price.fed } as Parameters<typeof billOf>[2];
+    return [{ days: p.days, name: stay === 'night' ? anna : ben, ...billOf(s, types, p, personCost(s, types, p)) }];
+  });
+  if (!persons.length) {
+    const item = [{ label: de ? 'Beispielposten' : 'Example item', qty: 1, unit: 10000, sum: 10000 }];
+    persons.push({ days: [con.first_day], name: anna, stay: 'day', nights: 1, type: '', fed: false, lines: item, base: item, kept: false });
+  }
+  const amount = persons.flatMap(p => p.lines).reduce((a, l) => a + l.sum, 0);
+  if (ready) needIssuerNo(variant, cfg, issuer, amount);
+  const shown = ready ? issuer : { ...issuer, name: issuer.name.trim() || (de ? '[Name des Ausstellers]' : '[Name of the issuer]'), address: issuer.address.trim() || (de ? '[Anschrift des Ausstellers]' : '[Address of the issuer]') };
+  const { snap } = invoiceDraft(con, { registrationId: '', recipient: { name: anna, company: '', address: street, vatId: '', reference: '' } },
+    { ref: de ? 'BEISPIEL' : 'SAMPLE', amount, persons, exact: true, reg: { paid_ms: null, paid_amount: null, refund_ms: null, email: '' } }, cfg, shown, null, isDemo(env));
+  return previewPdf({ ...snap, number: de ? 'BEISPIEL' : 'SAMPLE' });
+}
+function previewPdf(snap: Snapshot) {
+  return new Response(invoicePdf(snap, { preview: true }).build(), { headers: {
     'content-type': 'application/pdf', 'content-disposition': 'inline; filename="preview.pdf"', 'cache-control': 'private, no-store',
   } });
 }
@@ -445,7 +498,7 @@ export async function rechnungPdf(req: Request, env: Env, con: ConRow, id: strin
 /** Rechnung per Mail mit PDF verschicken (an die Mailadresse der Anmeldung oder eine andere). Wirft ApiError, wenn der Versand nicht geht. */
 export async function sendInvoice(env: Env, r: InvRow, to: string, origin: string) {
   if (!EMAIL.test(to) || to.length > 254) throw new ApiError(400, 'Bitte eine gültige E-Mail-Adresse eintragen.');
-  if (!(await mailCfg(env))) throw new ApiError(503, 'Der E-Mail-Versand ist noch nicht eingerichtet (Verwaltung › Admin › E-Mail-Versand).');
+  if (!(await mailCfg(env))) throw new ApiError(503, 'Der E-Mail-Versand ist noch nicht eingerichtet (Einstellungen › System › E-Mail-Versand).');
   if ((await mailBudget(env)) <= 0) throw new ApiError(429, 'Die Tagesgrenze für E-Mails ist heute erreicht. Bitte morgen noch einmal senden.');
   const snap = JSON.parse(r.data) as Snapshot, file = await archivedPdf(env,r,origin), code = file.code, host = new URL(origin).host;
   const m = invoiceMail(snap, { host, code });

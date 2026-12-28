@@ -76,44 +76,51 @@ export const yearEnd = day => { const d = new Date(addYears(day, 1) + 'T12:00:00
 
 export function guvSection(k) {
   const { el, rootApi, toast, render } = k, thisYear = new Date().getFullYear();
-  let st = { mode: 'jahr' /* i18n-ok: Wert */, year: thisYear, start: thisYear + '-07-01', by: 'zahlung' /* i18n-ok: Wert */, view: 'guv' }, data = null, err = '', busy = '';
+  let st = { mode: 'jahr' /* i18n-ok: Wert */, year: thisYear, start: thisYear + '-07-01', by: 'zahlung' /* i18n-ok: Wert */, view: 'guv' }, data = null, err = '', busy = '', choice = []; // choice: Cons für „Eine Con“, kommt mit jeder Antwort
   try { const x = JSON.parse(localStorage.getItem(KEY) || '{}'); if (/^\d{4}-\d\d-\d\d$/.test(x.start)) st.start = x.start; if (x.mode === 'gj') st.mode = 'gj'; if (x.by === 'con') st.by = 'con'; if (x.view === 'euer') st.view = 'euer'; } catch { /* Voreinstellung */ }
   // Geschäftsjahr: gemerkt wird nur Tag und Monat des Beginns – geöffnet wird immer das laufende
   const today = iso(new Date()); st.start = addYears(st.start, thisYear - Number(st.start.slice(0, 4))); if (st.start > today) st.start = addYears(st.start, -1);
   const span = () => (st.mode === 'gj' ? [st.start, yearEnd(st.start)] : [st.year + '-01-01', st.year + '-12-31']);
   const day = d => new Date(d + 'T12:00:00').toLocaleDateString(window.CV?.locale || 'de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' });
+  const single = () => st.mode === 'con' && st.view !== 'euer';
+  /** Vorauswahl: die Con, die zuletzt begonnen hat, sonst die nächste. */
+  const firstCon = () => (choice.find(c => c.from && c.from <= today) || choice[0])?.id || '';
   const range = () => { const [a, b] = span(); return '?von=' + a + '&bis=' + b; /* i18n-ok: Adresse */ };
-  const query = () => st.view === 'euer' ? 'admin/euer' + range() : 'admin/guv' + range() + '&nach=' + st.by; // i18n-ok: Adresse
+  const query = () => st.view === 'euer' ? 'admin/euer' + range() : single() && st.con ? 'admin/guv?con=' + encodeURIComponent(st.con) : 'admin/guv' + range() + '&nach=' + st.by; // i18n-ok: Adresse
   async function load() {
     const q = query(); if (busy === q) return; busy = q;
-    try { const x = await rootApi(q); if (busy === q) { data = { q, ...x }; err = ''; } } catch (e) { if (busy === q) { err = e.message; data = { q, cons: [] }; } }
+    try { const x = await rootApi(q); if (x.choice) choice = x.choice; if (busy === q) { data = { q, ...x }; err = ''; } } catch (e) { if (busy === q) { err = e.message; data = { q, cons: [] }; } }
     if (busy === q) { busy = ''; render(); }
   }
   const set = x => { st = { ...st, ...x }; try { localStorage.setItem(KEY, JSON.stringify({ mode: st.mode, start: st.start, by: st.by, view: st.view })); } catch { /* egal */ } render(); };
+  const pickMode = mode => set({ mode, ...(mode === 'con' && !choice.some(c => c.id === st.con) ? { con: firstCon() } : {}) });
   const step = n => set(st.mode === 'gj' ? { start: addYears(st.start, n) } : { year: st.year + n });
   const seg = (name, label, cur, opts, pick) => el('div', { class: 'seg', role: 'radiogroup', 'aria-label': label }, opts.map(([v, t]) => el('label', null, el('input', { type: 'radio', name, value: v, checked: v === cur ? true : null, onchange: () => pick(v) }), el('span', { text: t }))));
   async function print(g, money, title) {
     const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; }
     const { guvDruck, themeColors } = await import('./verwaltung-druck.js');
-    guvDruck(w, { ...guvPrintData(g, money, { date: day }), head: k.instanceName() || T('Con-Verwaltung'), sub: title, by: st.view === 'euer' ? '' : st.by === 'con' ? T('Alle Zahlungen der Cons, die in diesem Zeitraum beginnen.') : T('Jede Zahlung zählt an dem Tag, an dem sie geflossen ist.'), logo: '', demo: data.sample, date: day(iso(new Date())), c: await themeColors('', k.theme && k.theme()) });
+    guvDruck(w, { ...guvPrintData(g, money, { date: day }), head: k.instanceName() || T('Con-Verwaltung'), sub: title, by: st.view === 'euer' ? '' : single() ? T('Alle Zahlungen dieser Con, egal in welchem Jahr.') : st.by === 'con' ? T('Alle Zahlungen der Cons, die in diesem Zeitraum beginnen.') : T('Jede Zahlung zählt an dem Tag, an dem sie geflossen ist.'), logo: '', demo: data.sample, date: day(iso(new Date())), c: await themeColors('', k.theme && k.theme()) });
   }
   function view() {
-    const [a, b] = span(), title = day(a) + ' – ' + day(b), money = n => (n / 100).toLocaleString(window.CV?.moneyLocale || 'de-DE', { style: 'currency', currency: (data && data.currency) || window.CV.currency });
+    const [a, b] = span(), money = n => (n / 100).toLocaleString(window.CV?.moneyLocale || 'de-DE', { style: 'currency', currency: (data && data.currency) || window.CV.currency });
     if (!data || data.q !== query()) load();
     const ready = data && data.q === query(), isEuer = st.view === 'euer', cons = ready && !isEuer ? data.cons : [], byCategory = {};
     for (const c of cons) for (const [key, n] of Object.entries(c.byCategory)) byCategory[key] = (byCategory[key] || 0) + n;
-    const g = isEuer ? (ready && data.income ? euerView(data) : null) : guvOf({ paid: cons.reduce((s, c) => s + c.paid, 0), refunded: cons.reduce((s, c) => s + c.refunded, 0), byCategory, cons });
+    const one = single() ? choice.find(c => c.id === st.con) || null : null, title = one ? one.name : day(a) + ' – ' + day(b);
+    const g = isEuer ? (ready && data.income ? euerView(data) : null) : guvOf({ paid: cons.reduce((s, c) => s + c.paid, 0), refunded: cons.reduce((s, c) => s + c.refunded, 0), byCategory, ...(one && ready ? { open: data.open, outstanding: data.outstanding } : { cons }) });
     const arrow = (n, label) => el('button', { type: 'button', class: 'btn btn-ghost btn-sm gv-step', id: 'gv-' + (n < 0 ? 'zurueck' : 'vor'), 'aria-label': label, onclick: () => step(n) }, n < 0 ? '‹' : '›');
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec gv-pick' },
         seg('gv-view', T('Auswertung'), st.view, [['guv', T('Gewinn & Verlust')], ['euer', L().datev ? T('Einnahmenüberschuss (EÜR)') : T(L().cash)]], view => set({ view })),
-        el('div', { class: 'gv-top' }, seg('gv-mode', T('Zeitraum'), st.mode, [['jahr' /* i18n-ok: Wert */, T('Kalenderjahr')], ['gj', T('Geschäftsjahr')]], mode => set({ mode })),
-        el('div', { class: 'gv-when' }, arrow(-1, T('Ein Jahr zurück')), el('b', { role: 'status', text: st.mode === 'gj' ? title : String(st.year) }), arrow(1, T('Ein Jahr weiter')),
+        el('div', { class: 'gv-top' }, seg('gv-mode', T('Zeitraum'), isEuer && st.mode === 'con' ? 'jahr' /* i18n-ok: Wert */ : st.mode, [['jahr' /* i18n-ok: Wert */, T('Kalenderjahr')], ['gj', T('Geschäftsjahr')], ...(isEuer ? [] : [['con', T('Eine Con')]])], pickMode),
+        single() ? el('label', { class: 'gv-con' }, el('span', { class: 'sr-only', text: T('Con') }), el('select', { id: 'gv-con', translate: 'no', onchange: e => set({ con: e.target.value }) }, choice.map(c => el('option', { value: c.id, selected: c.id === st.con ? true : null, text: c.name + (c.from ? ' · ' + c.from.slice(0, 4) : '') + (c.exists ? '' : ' (' + T('Con gelöscht') + ')') }))))
+        : el('div', { class: 'gv-when' }, arrow(-1, T('Ein Jahr zurück')), el('b', { role: 'status', text: st.mode === 'gj' ? title : String(st.year) }), arrow(1, T('Ein Jahr weiter')),
           st.mode === 'gj' ? el('label', { class: 'gv-start' }, el('span', { text: T('Beginnt am') }), el('input', { type: 'date', id: 'gv-start', value: st.start, onchange: e => { if (e.target.value >= '1990-01-01' && e.target.value < '2100') set({ start: e.target.value }); } })) : null)),
+        single() ? el('p', { class: 'help', style: 'margin:0' }, T('Alle Zahlungen dieser Con, egal in welchem Jahr.') + (ready && data.flowFrom ? ' ' + tf('Geflossen vom {*} bis {*}.', day(data.flowFrom), day(data.flowTo)) : '') + ' ' + T('Fürs Finanzamt zählt weiter das Jahr, in dem das Geld geflossen ist.')) :
         isEuer ? null : el('div', { class: 'gv-by' }, el('span', { class: 'lbl', text: T('Was gehört ins Jahr?') }), seg('gv-by', T('Was gehört ins Jahr?'), st.by, [['zahlung' /* i18n-ok: Wert */, T('Zahlungsdatum')], ['con', T('Beginn der Con')]], by => set({ by })),
           el('p', { class: 'help', text: st.by === 'con' ? T('Alle Zahlungen der Cons, die in diesem Zeitraum beginnen.') : T('Jede Zahlung zählt an dem Tag, an dem sie geflossen ist.') }))),
       el('div', { class: 'card vw-sec' }, !ready ? el('p', { class: 'help', text: T('Lädt …') }) : err ? el('div', { class: 'err', role: 'alert', text: err })
-        : (isEuer ? !data.count : !cons.length) ? el('div', { class: 'gv-none' }, el('b', { text: T('In diesem Zeitraum ist nichts erfasst.') }), el('p', { class: 'help', text: isEuer ? T('Blättere zu einem anderen Jahr.') : T('Blättere zu einem anderen Jahr oder zähle nach dem Beginn der Con.') }))
+        : (isEuer ? !data.count : !cons.length && !(one && (data.open || data.outstanding))) ? el('div', { class: 'gv-none' }, el('b', { text: single() ? T('Für diese Con ist noch kein Geld erfasst.') : T('In diesem Zeitraum ist nichts erfasst.') }), single() ? null : el('p', { class: 'help', text: isEuer ? T('Blättere zu einem anderen Jahr.') : T('Blättere zu einem anderen Jahr oder zähle nach dem Beginn der Con.') }))
         : [data.sample ? el('span', { class: 'badge draft gv-demo', text: T('MUSTER: Demodaten, alles erfunden') }) : null, guvView(el, g, money, { date: day }), ...(isEuer ? taxHints(money) : []), el('p', { class: 'help', text: g.note || guvNote() }), el('div', { class: 'actions' }, printButton(el, () => print(isEuer ? { ...g, note: [...taxTexts(money), g.note].filter(Boolean).join(' ') } : g, money, title)))]),
       isEuer && ready && data.count ? exportCard() : null);
   }
@@ -153,7 +160,7 @@ export function guvSection(k) {
       el('div', { class: 'dv-grid' }, rates.map(r => inp('e-' + r.replace(/[.:]/g, '-'), r === 'ohne' /* i18n-ok: Wert */ ? T('ohne Umsatzsteuer') : r === 'offen' /* i18n-ok: Wert */ ? T('Steuersatz ungeklärt') : r === 'reise' /* i18n-ok: Wert */ ? T('Reiseleistungen (Einkauf)') : marge(r) !== null ? tf('Marge mit {*} %', percent(marge(r))) : tf('mit {*} %', percent(r)), cur.income[r], (d, v) => { d.income[r] = v; }))),
       el('h4', { text: T('Konten für Ausgaben') }),
       el('div', { class: 'dv-grid' }, Object.entries(names).map(([c, n]) => inp('a-' + c, n, cur.costs[c], (d, v) => { d.costs[c] = v; }))),
-      el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn btn-soft', id: 'dv-save', onclick: async e => { const b = e.currentTarget; b.disabled = true; try { if (datev) await saveDatev(); toast(T('Gespeichert.')); } catch (x) { toast(x.message, 8000); } finally { b.disabled = false; } } }, T('Angaben speichern')),
+      el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn btn-soft', id: 'dv-save', 'data-save': 'ja' /* i18n-ok: Wert */, onclick: async e => { const b = e.currentTarget; b.disabled = true; try { if (datev) await saveDatev(); toast(T('Gespeichert.')); } catch (x) { toast(x.message, 8000); } finally { b.disabled = false; } } }, T('Angaben speichern')),
         el('button', { type: 'button', class: 'btn btn-primary', id: 'dv-file', onclick: e => datevFile(e.currentTarget) }, T('DATEV-Datei herunterladen'))));
   }
   function exportCard() {
@@ -163,5 +170,5 @@ export function guvSection(k) {
       data.currency !== 'EUR' || !L().datev ? null : el('details', { class: 'mini dv', open: datev ? true : null }, el('summary', { text: T('DATEV-Datei für die Steuerberatung') }),
         data.sample ? el('p', { class: 'help', text: T('In der Demo gesperrt: Hier trägst du sonst Beraternummer und Konten ein und lädst einen Buchungsstapel im DATEV-Format herunter.') }) : datevForm()));
   }
-  return { id: 'guv', ic: '💶', title: T('Gewinn & Verlust'), sub: L().datev ? T('Alle Cons eines Jahres, auch als Einnahmenüberschuss und für die Buchhaltung') : T('Alle Cons eines Jahres, auch für Steuer und Buchhaltung'), render: view };
+  return { id: 'guv', ic: '💶', title: T('Gewinn & Verlust'), sub: L().datev ? T('Alle Cons eines Jahres oder eine einzelne, auch als Einnahmenüberschuss und für die Buchhaltung') : T('Alle Cons eines Jahres oder eine einzelne, auch für Steuer und Buchhaltung'), render: view };
 }

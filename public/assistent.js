@@ -67,7 +67,7 @@ export function setupWizard(k) {
     let i = Math.min(STEPS.length - 1, Math.max(0, Number(ses.get(WIZ)) || 0));
     const st = await state(); if (gone()) return;
     const finish = () => { ses.set(WIZ, ''); location.hash = '#/'; };
-    const go = n => { if (n >= STEPS.length) return finish(); i = n; ses.set(WIZ, String(i)); draw(); scrollTo(0, 0); };
+    const go = async n => { if (!await k.leave()) return; if (n >= STEPS.length) return finish(); i = n; ses.set(WIZ, String(i)); draw(); scrollTo(0, 0); };
     const btn = (text, cls, onclick) => el('button', { class: 'btn ' + cls, type: 'button', text, onclick });
 
     function body(id) {
@@ -286,7 +286,7 @@ export function newConWizard(k) {
         return el('div', { class: 'wiz-full' }, areas.map(a => el('div', { class: 'wiz-area' }, el('h3', { text: a }),
           pre.catalog.filter(m => m.area === a).map(m => {
             const missing = choice[m.id] !== false && !eff[m.id] ? [...m.needs, ...(m.needsAny || [])].filter(n => !eff[n]).map(n => byId.get(n)?.title || n) : [];
-            return el('div', null, sw([m.id], m.title, m.desc, true, m.ic),
+            return el('div', null, sw([m.id], m.title, m.short, true, m.ic),
               missing.length ? el('p', { class: 'help wiz-need' }, el('span', { text: 'Wirkt erst mit:' }), ' ', ...missing.flatMap((t, j) => [j ? ', ' : '', el('span', { text: t })])) : null);
           }))));
       };

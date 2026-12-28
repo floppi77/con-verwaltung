@@ -190,7 +190,7 @@ export function textEditor(o) {
       o.toast(r.replaced ? tf('Textbaustein „{*}“ aktualisiert.', name.trim()) : tf('Als Textbaustein „{*}“ gespeichert.', name.trim())); o.rerender();
     } catch (e) { o.toast(e.message, 6000); }
   };
-  const save = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: saveAs(false) }, mine ? T('Als neuen Textbaustein speichern') : cur ? T('Speichern') : T('Als Textbaustein speichern'));
+  const save = el('button', { class: 'btn btn-soft btn-sm', type: 'button', 'data-save': 'nein' /* i18n-ok: Wert */, onclick: saveAs(false) }, mine ? T('Als neuen Textbaustein speichern') : cur ? T('Speichern') : T('Als Textbaustein speichern'));
   const copy = cur && !mine ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: saveAs(true) }, T('Als neuen Textbaustein speichern')) : null;
   const del = cur && cache.canEdit !== false ? el('button', { class: 'btn btn-ghost btn-sm danger-link', type: 'button', onclick: async () => {
     if (!confirm(tf('Textbaustein „{*}“ löschen?', cur.name))) return;

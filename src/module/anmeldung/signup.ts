@@ -485,7 +485,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     opensMs: w.opens, opensText: w.opens ? whenText(w.opens, con.time_zone, L) : '', closesMs: w.closes, closesText: whenText(w.closes, con.time_zone, L),
     infoText: s.infoText, privacyText: s.privacyOff ? '' : s.privacyText, privacyOff: s.privacyOff === true,
     dayGuests: s.dayGuests, overnight: s.overnight, minors: s.minors, days, nights: days.slice(0, -1),
-    meals: { night: mealRule(s, 'night'), day: mealRule(s, 'day'), veg: s.meals.veg, vegan: s.meals.vegan },
+    meals: { night: mealRule(s, 'night'), day: mealRule(s, 'day'), veg: s.meals.veg, vegan: s.meals.vegan, kitchenNote: s.meals.offered ? s.meals.kitchenNote || '' : '' },
     prices: s.prices, salesTax: s.payment === false ? 0 : addedTax(s),
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
       available: use.nights < bedCount && (use.byType.get(t.id) || 0) < t.capacity })),

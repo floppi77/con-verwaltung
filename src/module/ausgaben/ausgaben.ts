@@ -5,7 +5,7 @@ import { currency } from '../../currency';
 import { zonedParts } from '../../tz';
 import { isDemo } from '../../demo/demo-basis';
 import { collect } from '../../finanzamt';
-import { categories, expenseFile } from './records';
+import { categories, expenseFile, removeReceipts } from './records';
 import { cfgOf } from '../rechnung/rechnung';
 
 // handleConApi prüft das Modul. Auch mit Orga-Link kein Zugriff auf Finanzdaten.
@@ -72,7 +72,11 @@ export async function expenseCreate(req: Request, env: Env, con: ConRow) {
   const stmts = [insert];
   if (ext) stmts.push(env.DB.prepare('INSERT INTO expense_files SELECT id,? FROM expenses WHERE id=?').bind(content,id));
   const [result] = await env.DB.batch(stmts);
-  if (!result.meta.changes) throw new ApiError(409,'Belegnummer bei diesem Empfänger schon vorhanden oder Einstellungen geändert. Bitte prüfen.');
+  if (!result.meta.changes) {
+    const twice = await env.DB.prepare('SELECT 1 FROM expenses WHERE con_id=? AND payee=? COLLATE NOCASE AND number=? COLLATE NOCASE AND cancelled_ms IS NULL').bind(con.id,payee,number).first();
+    if (twice) throw new ApiError(409,'Diese Belegnummer gibt es bei diesem Empfänger schon. Ist es ein anderer Bon, häng das Datum an die Nummer an.',{ field: 'number' });
+    throw new ApiError(409,'Die Einstellungen wurden inzwischen geändert. Bitte lade die Seite neu.');
+  }
   return json({id},201);
 }
 
@@ -87,6 +91,12 @@ export async function expenseChange(req: Request, env: Env, con: ConRow, action:
   return json({ok:true});
 }
 
+/** Heruntergeladene Belege aus der Datenbank nehmen (Verwaltung › Ausgaben › „Belege auslagern“). */
+export async function receiptsRemove(req: Request, env: Env, con: ConRow) {
+  await admin(req,env,con);
+  if (isDemo(env)) throw new ApiError(403,'In der Demo lassen sich Belege nicht entfernen.');
+  return removeReceipts(env,con.id,await readBody(req));
+}
 export async function receiptDownload(req: Request, env: Env, con: ConRow) {
   await admin(req,env,con);
   const f = await expenseFile(env, con.id, new URL(req.url).searchParams.get('id') || '');

@@ -152,17 +152,8 @@ export function pinSections(k) {
         // Regeln der Pinnwand („Tische eröffnen ab“, „Mitspielen nur während der Con“) stehen bei der Pinnwand
         k.mods().pinnwand === false ? null : el('p', { class: 'help' }, T('Ab wann Tische eröffnet werden und ob man nur während der Con mitspielen kann, stellst du unter '),
           el('a', { href: '#raeume', text: T('Pinnwand › Spielräume & Tische') }), ' ' + T('ein.'))),
-      // Admin: Einstellungen als Vorlage sichern (für „Neue Con“; bleibt, auch wenn diese Con gelöscht wird)
-      k.isAdmin() ? el('div', { class: 'card vw-sec' },
-        el('h3', { text: T('Als Vorlage sichern') }),
-        help(T('Sichert die Einstellungen dieser Con als eigene Vorlage, ohne Personen, Anmeldungen und Nachrichten. „Neue Con“ bietet sie dann an, auch wenn diese Con längst gelöscht ist. Gleicher Name: Die Vorlage wird mit dem jetzigen Stand überschrieben.')),
-        el('div', { class: 'actions' }, btn(T('Als Vorlage sichern'), 'btn-soft btn-sm', async e => {
-          const name = prompt(T('Name der Vorlage:'), board.con.name);
-          if (!name || !name.trim()) return;
-          e.target.disabled = true;
-          try { const r = await api('orga/vorlage', { name: name.trim() }); toast(r.replaced ? T('Vorlage aktualisiert.') : T('Als Vorlage gesichert.')); }
-          catch (x) { toast(x.message, 6000); } finally { e.target.disabled = false; }
-        }))) : null);
+      // Admin: Vorlagen haben einen eigenen Bereich
+      k.isAdmin() ? el('p', { class: 'help' }, T('Einstellungen für die nächste Con aufheben: '), el('a', { href: '#vorlagen', text: T('Con › Vorlagen') })) : null);
   }
 
   function secLook() {

@@ -9,8 +9,8 @@ import { whenText, zonedMs } from './tz';
 import { MODULE_OFF_MSG, modulesOf, routeModule } from './modulkatalog';
 import { modulesGet, modulesSave } from './modulverwaltung';
 import { ApiError } from './http';
-import { expenseCreate, expenseChange, expenseList, receiptDownload } from './module/ausgaben/ausgaben';
-import { myInvoicePdf, rechnungCancel, rechnungCreate, rechnungOverview, rechnungMarge, rechnungPdf, rechnungPreview, rechnungSaveCfg, rechnungSaveIssuer, rechnungSend } from './module/rechnung/rechnung';
+import { expenseCreate, expenseChange, expenseList, receiptDownload, receiptsRemove } from './module/ausgaben/ausgaben';
+import { myInvoicePdf, rechnungCancel, rechnungCreate, rechnungOverview, rechnungMarge, rechnungPdf, rechnungPreview, rechnungSample, rechnungSaveCfg, rechnungSaveIssuer, rechnungSend } from './module/rechnung/rechnung';
 import { langOf } from './i18n/i18n';
 import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board } from './module/pinnwand/board';
@@ -32,7 +32,7 @@ import { libraryDelete, libraryList, libraryReset, librarySave } from './module/
 import { cookingAddEntry, cookingDeleteEntry, cookingDeleteRecipe, cookingOverview, cookingSaveRecipe, cookingTeamPeople } from './module/selbstversorger/cooking';
 import { answerMeal, deleteMealPoll, listMeals, mealReport, myMeals, saveMealPoll, signupPollsOverview } from './module/essen/meals';
 import { inviteGuests, inviteManual, inviteOptout, invitePreview, inviteOverview, invitePrefill, inviteQueue, inviteResend, inviteSendNow } from './module/einladungen/invites';
-import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regUpdate, roomApply, roomProposal, capacityPreview, waitMove, personFacts, personHelper, changeAllergy, deleteAllergy, personMeal, setKitchenCount } from './module/anmeldung/regadmin';
+import { assignRoom, checkIn, kitchen, linkBoard, regCsv, regDelete, regList, regRecalc, regUpdate, roomApply, roomProposal, capacityPreview, waitMove, personFacts, personHelper, changeAllergy, deleteAllergy, personMeal, setKitchenCount } from './module/anmeldung/regadmin';
 import { purgeAuto, purgeBoard, purgeMessages, purgeOverview, purgeRegistrations, purgeSensitive, qrCode } from './purge';
 import { dataReportPreview, dataReportSend } from './module/anmeldung/auskunft';
 import { mailingCreate, mailingOverview, mailingPreview, mailingSendNow, mailingTest, decide, regMail } from './module/rundmail/rundmail';
@@ -172,6 +172,7 @@ const plain: Record<string, H> = {
   'GET orga/anmeldung/zimmer-vorschlag': roomProposal,
   'POST orga/anmeldung/zimmer-zuweisen': roomApply,
   'POST orga/anmeldung/plaetze-vorschau': capacityPreview,
+  'POST orga/anmeldung/nachrechnen': regRecalc,
   'POST orga/anmeldung/warteliste': waitMove,
   'GET orga/anmeldung/kontoabgleich': bankKeys,
   'GET orga/schnellauswahl': quickPicksGet,
@@ -221,11 +222,13 @@ const plain: Record<string, H> = {
   'POST orga/ausgaben/bezahlen': (req, env, con) => expenseChange(req, env, con, 'pay'),
   'POST orga/ausgaben/stornieren': (req, env, con) => expenseChange(req, env, con, 'cancel'),
   'GET orga/ausgaben/beleg': receiptDownload,
+  'POST orga/ausgaben/belege-entfernen': receiptsRemove,
   'GET orga/rechnungen': rechnungOverview,
   'GET orga/rechnungen/marge': rechnungMarge,
   'POST orga/rechnungen/aussteller': rechnungSaveIssuer,
   'POST orga/rechnungen/einstellungen': rechnungSaveCfg,
   'POST orga/rechnungen/vorschau': rechnungPreview,
+  'POST orga/rechnungen/beispiel': rechnungSample,
   'POST orga/rechnungen/erstellen': rechnungCreate,
   'GET orga/module': modulesGet,
   'POST orga/module': modulesSave,

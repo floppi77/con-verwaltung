@@ -1,6 +1,6 @@
 // Rechnungen (Verwaltung einer Con › Anmeldung › Rechnungen; Modul „Rechnungen“, standardmäßig aus):
-// Aussteller (Verein/Firma, gilt für die ganze Instanz), Einstellungen dieser Con (Ausführung de/en-GB/en-US, Steuer, Fristen, Texte),
-// neue Rechnung zu einer zugesagten Anmeldung, Liste mit Ansehen/Drucken/Herunterladen und Stornieren. Server: src/module/rechnung/.
+// Aussteller (Verein/Firma, gilt für die ganze Instanz), Einstellungen dieser Con (Ausführung de/en-GB/en-US, Steuer, Fristen, Texte) mit Beispielrechnung,
+// neue Rechnung zu einer zugesagten Anmeldung (einzeln oder mehrere nacheinander), Liste mit Ansehen/Drucken/Herunterladen und Stornieren. Server: src/module/rechnung/.
 import { ico } from './symbole.js';
 import { T, tf } from './verwaltung-i18n.js';
 import { landOf } from './laender.js';
@@ -14,25 +14,37 @@ export function rechnungSection(k) {
   // Ungespeicherte Eingaben überstehen das Neuzeichnen der Seite: Aussteller, Einstellungen, Zusatzangaben und Positionen der neuen Rechnung
   let issuerDraft = null, cfgDraft = null, extra = {}, items = [];
   const fresh = () => { extra = {}; items = []; };
+  // Stand, mit dem die Eingaben verglichen werden: leere Felder und Zahlen als Text zählen nicht als Änderung
+  const flat = d => JSON.stringify(d, (_, v) => v === '' || v === null ? undefined : typeof v === 'number' ? String(v) : v);
+  let issuerBase = '', cfgBase = '';
+  const marks = { issuer: null, cfg: null }; // Fehler am Feld, auch nach dem Neuzeichnen
+  let sendNow = false, bulk = null; // Kästchen „gleich mailen“ und „Mehrere erstellen“
+  const moreTxt = new Set();
   const moreOpen = new Set(); // Rechnungen mit aufgeklapptem „Mehr“
   const money = (c, v, currency = window.CV.currency) => new Intl.NumberFormat(v === 'en-US' ? 'en-US' : v === 'en-GB' ? 'en-GB' : currency === 'CHF' ? 'de-CH' : (window.CV?.locale || 'de-DE'), { style: 'currency', currency }).format(c / 100);
   const when = ms => new Date(ms).toLocaleDateString(window.CV?.locale || 'de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' });
   const VARIANTS = [['de', T('Deutsch (Rechnung, A4)')], ['en-GB', T('Englisch: Großbritannien (Invoice, A4, VAT)')], ['en-US', T('Englisch: USA (Invoice, Letter)')]];
   async function load() {
-    try { st = await api('orga/rechnungen'); err = ''; if (!variant) variant = st.cfg.variant; if (st.canEdit && st.cfg.taxMode === 'margin') st.margin = await api('orga/rechnungen/marge'); } catch (e) { err = e.message; }
+    try {
+      st = await api('orga/rechnungen'); err = ''; if (!variant) variant = st.cfg.variant; if (st.canEdit && st.cfg.taxMode === 'margin') st.margin = await api('orga/rechnungen/marge');
+      // Unveränderte Eingaben folgen dem neuen Stand, angefangene bleiben stehen
+      if (!issuerForm.dirty()) issuerDraft = null;
+      if (!cfgForm.dirty()) cfgDraft = null;
+    } catch (e) { err = e.message; }
     busy = false;
     k.render();
+    k.syncForms();
   }
   const input = (value, onin, o = {}) => el(o.multi ? 'textarea' : 'input', { type: o.multi ? null : 'text', maxlength: o.max, placeholder: o.ph, rows: o.multi ? (o.rows || 3) : null, value: value ?? '', oninput: e => onin(e.target.value) });
   const select = (opts, value, onchange) => el('select', { onchange: e => onchange(e.target.value) }, ...opts.map(([v, l]) => el('option', { value: v, selected: v === value ? true : null }, l)));
 
   /* ----- PDF: ansehen/drucken (neues Fenster, vor dem Warten geöffnet, damit Handys es nicht blockieren) und herunterladen ----- */
-  async function pdf(x, download, preview) {
+  async function pdf(x, download, preview, route = 'vorschau') {
     const w = download ? null : window.open('', '_blank');
     try {
       const headers = { authorization: 'Bearer ' + k.token() }; // i18n-ok: HTTP-Autorisierung
       const res = preview
-        ? await fetch(k.apiBase + 'orga/rechnungen/vorschau', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(preview) })
+        ? await fetch(k.apiBase + 'orga/rechnungen/' + route, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(preview) })
         : await fetch(k.apiBase + 'orga/rechnungen/' + x.id + '/pdf', { headers });
       if (!res.ok) { let m = ''; try { m = (await res.json()).error; } catch { /* leer */ } throw new Error(m ? T(m) : T('Die Rechnung konnte nicht geladen werden.')); }
       const blob = await res.blob(), url = URL.createObjectURL(blob);
@@ -53,70 +65,241 @@ export function rechnungSection(k) {
     } finally { busy = false; }
   }
 
+  /* ----- Bausteine der Formulare ----- */
+  const sec = (title, ...kids) => el('section', { class: 'rf-sec' }, el('h4', { text: title }), ...kids);
+  const cols = (...kids) => el('div', { class: 'rf-cols' }, ...kids);
+  const more = (key, ...texts) => el('details', { class: 'mini', open: moreTxt.has(key) ? true : null, ontoggle: e => { moreTxt[e.target.open ? 'add' : 'delete'](key); } }, el('summary', { text: T('Mehr dazu') }), ...texts.map(t => el('p', { class: 'help', text: t })));
+  /** Feld mit ausführlicher Erklärung hinter „Mehr“. */
+  const long = (key, label, inp, text, opt) => { const f = field(label, inp, null, opt); f.append(more(key, text)); return f; };
+  /** Fehler am Feld zeigen und die Karte dafür aufklappen. */
+  function mark(node, problems) { node.open = true; showProblems(node, problems); }
+  /** Karte: jede Eingabe aktualisiert die Leiste „Nicht gespeichert“ und nimmt die alten Fehlermarken weg. */
+  function watch(node, which) {
+    const on = () => { marks[which] = null; k.syncForms(); };
+    node.addEventListener('input', on); node.addEventListener('change', on);
+    if (marks[which]) setTimeout(() => { if (marks[which]) mark(node, marks[which]); });
+    return node;
+  }
+  const fail = (which, problems) => { marks[which] = problems; const node = document.getElementById(which === 'cfg' ? 'inv-cfg' : 'inv-issuer'); if (node) mark(node, problems); };
+
   /* ----- Aussteller (ganze Instanz, nur Admin) ----- */
+  const issuerOf = () => { if (!issuerDraft) { issuerDraft = { ...st.issuer }; issuerBase = flat(issuerDraft); } return issuerDraft; };
+  async function storeIssuer() {
+    const i = issuerOf(), problems = [];
+    if (!String(i.name || '').trim()) problems.push(['iss.name', T('Bitte den Namen des Ausstellers eingeben.')]);
+    if (!String(i.address || '').trim()) problems.push(['iss.address', T('Bitte die Anschrift des Ausstellers eintragen.')]);
+    if (problems.length) { fail('issuer', problems); throw new Error(problems[0][1]); }
+    const r = await api('orga/rechnungen/aussteller', i); st.issuer = r.issuer; st.ready = r.ready; issuerDraft = null; marks.issuer = null;
+  }
+  const issuerForm = {
+    label: T('Rechnungsaussteller'), dirty: () => !!issuerDraft && flat(issuerDraft) !== issuerBase,
+    async save() { await storeIssuer(); await load(); }, discard() { issuerDraft = null; marks.issuer = null; },
+  };
   function issuerCard() {
-    const i = issuerDraft ||= { ...st.issuer };
+    const i = issuerOf();
     // Kontofelder nach dem Land; ohne gewähltes Land wie bisher alle
     const shows = x => !code() || [x, 'all'].includes(L().pay);
-    const row = (label, key, o = {}, hint) => field(label, input(i[key], v => { i[key] = v; }, o), hint, o.opt ? T('freiwillig') : undefined);
-    const save = el('button', { class: 'btn btn-primary', type: 'button', disabled: busy || !st.canEdit ? true : null, onclick: () => run(async () => {
-      const r = await api('orga/rechnungen/aussteller', i); toast(T('Gespeichert.')); st.issuer = r.issuer; issuerDraft = null;
-    }) }, T('Aussteller speichern'));
+    const inp = (key, o = {}) => { const n = input(i[key], v => { i[key] = v; }, o); n.dataset.split = 'iss.' + key; return n; };
+    const row = (label, key, o = {}, hint) => field(label, inp(key, o), hint, o.opt ? T('freiwillig') : undefined);
+    const save = el('button', { class: 'btn btn-primary', type: 'button', disabled: busy || !st.canEdit ? true : null, onclick: () => {
+      run(async () => { await storeIssuer(); toast(T('Gespeichert.')); });
+    } }, T('Aussteller speichern'));
+    const taxNoHint = !code() || code() === 'DE' ? T('Das Finanzamt vergibt sie. Bei Vereinen und Unternehmen in Deutschland gehört entweder sie oder die USt-IdNr. auf die Rechnung.') : '';
+    const taxNoLabel = code() === 'US' ? T('Tax ID (EIN)') : T('Steuernummer');
     const body = [
       help(T('Wer die Rechnung ausstellt: Verein oder Firma. Gilt für alle Cons dieser Instanz und steht im Briefkopf und in der Fußzeile jeder Rechnung.')),
-      row(T('Name'), 'name', { max: 120, ph: T('z. B. Brettspielverein Beispiel e. V.') }),
-      row(T('Anschrift'), 'address', { multi: true, rows: 3, max: 300, ph: T('Straße Nr.\nPLZ Ort\nLand') }),
-      row(T('E-Mail'), 'email', { max: 120, opt: true }), row(T('Telefon'), 'phone', { max: 40, opt: true }), row(T('Webseite'), 'website', { max: 120, opt: true }),
-      row(code() === 'US' ? T('Tax ID (EIN)') : T('Steuernummer'), 'taxNo', { max: 40, opt: true }, !code() || code() === 'DE' ? T('Das Finanzamt vergibt sie. Bei Vereinen und Unternehmen in Deutschland gehört entweder sie oder die USt-IdNr. auf die Rechnung.') : undefined),
-      code() === 'US' && !i.vatId ? null : row({ AT: T('UID-Nummer'), CH: T('MWST-Nummer (UID)'), GB: T('VAT-Nummer') }[code()] || T('USt-IdNr. / VAT-Nr.'), 'vatId', { max: 30, opt: true }, { AT: T('Bei Rechnungen über 400 € mit Umsatzsteuer Pflicht.'), CH: T('Nur wer sie hat, darf Mehrwertsteuer auf der Rechnung ausweisen.'), GB: T('Nur wer sie hat, darf VAT auf der Rechnung ausweisen.') }[code()]),
-      row(T('Bank'), 'bank', { max: 80, opt: true }),
-      shows('uk') || i.sortCode ? row(code() ? T('Sort Code') : T('Sort Code (Großbritannien)'), 'sortCode', { max: 10, opt: true, ph: '12-34-56' }) : null, shows('us') || i.routing ? row(code() ? T('Routingnummer (ABA)') : T('Routingnummer (USA, ABA)'), 'routing', { max: 12, opt: true }) : null, shows('uk') || shows('us') || i.accountNo ? row(code() ? T('Kontonummer') : T('Kontonummer (Großbritannien, USA)'), 'accountNo', { max: 24, opt: true }) : null,
-      row(T('IBAN'), 'iban', { max: 40, opt: true }, code() === 'CH' ? T('Mit Schweizer IBAN und vollständiger Anschrift bekommt jede Rechnung in Franken automatisch einen Zahlteil mit QR-Code.') : T('Die Prüfziffer wird beim Speichern kontrolliert.')), row(T('BIC'), 'bic', { max: 15, opt: true }),
-      row(T('Zeile in der Fußzeile'), 'footer', { max: 160, opt: true }, T('z. B. Vorstand, Registergericht, Vereinsregisternummer, Geschäftsführer. Bei Vereinen und Firmen oft Pflicht.')),
-      row(T('Vorsilbe der Rechnungsnummer'), 'numberPrefix', { max: 20 }, T('Mit {JJJJ} für das Jahr; danach folgt eine laufende vierstellige Nummer, z. B. RE-2027-0001. Die Nummern sind fortlaufend und ändern sich nie.')),
+      sec(T('Name und Anschrift'),
+        row(T('Name'), 'name', { max: 120, ph: T('z. B. Brettspielverein Beispiel e. V.') }),
+        row(T('Anschrift'), 'address', { multi: true, rows: 3, max: 300, ph: T('Straße Nr.\nPLZ Ort\nLand') }),
+        cols(row(T('E-Mail'), 'email', { max: 120, opt: true }), row(T('Telefon'), 'phone', { max: 40, opt: true }), row(T('Webseite'), 'website', { max: 120, opt: true }))),
+      sec(T('Steuernummern'), cols(
+        taxNoHint ? long('taxno', taxNoLabel, inp('taxNo', { max: 40 }), taxNoHint, T('freiwillig')) : row(taxNoLabel, 'taxNo', { max: 40, opt: true }),
+        code() === 'US' && !i.vatId ? null : row({ AT: T('UID-Nummer'), CH: T('MWST-Nummer (UID)'), GB: T('VAT-Nummer') }[code()] || T('USt-IdNr. / VAT-Nr.'), 'vatId', { max: 30, opt: true }, { AT: T('Bei Rechnungen über 400 € mit Umsatzsteuer Pflicht.'), CH: T('Nur wer sie hat, darf Mehrwertsteuer auf der Rechnung ausweisen.'), GB: T('Nur wer sie hat, darf VAT auf der Rechnung ausweisen.') }[code()]))),
+      sec(T('Konto'),
+        cols(row(T('IBAN'), 'iban', { max: 40, opt: true }, code() === 'CH' ? null : T('Die Prüfziffer wird beim Speichern kontrolliert.')), row(T('BIC'), 'bic', { max: 15, opt: true }), row(T('Bank'), 'bank', { max: 80, opt: true }),
+          shows('uk') || i.sortCode ? row(code() ? T('Sort Code') : T('Sort Code (Großbritannien)'), 'sortCode', { max: 10, opt: true, ph: '12-34-56' }) : null, shows('us') || i.routing ? row(code() ? T('Routingnummer (ABA)') : T('Routingnummer (USA, ABA)'), 'routing', { max: 12, opt: true }) : null, shows('uk') || shows('us') || i.accountNo ? row(code() ? T('Kontonummer') : T('Kontonummer (Großbritannien, USA)'), 'accountNo', { max: 24, opt: true }) : null),
+        code() === 'CH' ? more('iban', T('Mit Schweizer IBAN und vollständiger Anschrift bekommt jede Rechnung in Franken automatisch einen Zahlteil mit QR-Code.')) : null),
+      sec(T('Fußzeile und Nummern'),
+        row(T('Zeile in der Fußzeile'), 'footer', { max: 160, opt: true }, T('z. B. Vorstand, Registergericht, Vereinsregisternummer, Geschäftsführer. Bei Vereinen und Firmen oft Pflicht.')),
+        long('prefix', T('Vorsilbe der Rechnungsnummer'), inp('numberPrefix', { max: 20 }), T('Mit {JJJJ} für das Jahr; danach folgt eine laufende vierstellige Nummer, z. B. RE-2027-0001. Die Nummern sind fortlaufend und ändern sich nie.'))),
       el('div', { class: 'actions' }, save), st.canEdit ? null : help(T('Nur ein Admin ändert diese Angaben.')),
-      st.fingerprint ? el('div', null, el('h4', { text: T('Digitale Signatur') }),
-        help(T('Ist der Signaturschlüssel verfügbar, signiert die App die Rechnung digital. Ändert jemand unterwegs etwas daran (etwa die Kontoverbindung), zeigt das PDF-Programm die Signatur als ungültig. Das Zertifikat ist selbst ausgestellt, das Programm nennt den Aussteller deshalb „unbekannt“. Veröffentliche den Fingerabdruck unten z. B. auf eurer Webseite, dann können Empfänger ihn beim Prüfen vergleichen.')),
+      st.fingerprint ? sec(T('Digitale Signatur'),
+        more('sig', T('Ist der Signaturschlüssel verfügbar, signiert die App die Rechnung digital. Ändert jemand unterwegs etwas daran (etwa die Kontoverbindung), zeigt das PDF-Programm die Signatur als ungültig. Das Zertifikat ist selbst ausgestellt, das Programm nennt den Aussteller deshalb „unbekannt“. Veröffentliche den Fingerabdruck unten z. B. auf eurer Webseite, dann können Empfänger ihn beim Prüfen vergleichen.')),
         el('p', { class: 'mono', text: st.fingerprint, translate: 'no' })) : null];
-    return foldCard('inv-issuer', el('h3', { text: T('Rechnungsaussteller') }), st.ready ? st.issuer.name : T('noch nicht eingetragen'), { open: !st.ready }, ...body);
+    return watch(foldCard('inv-issuer', el('h3', { text: T('Rechnungsaussteller') }), st.ready ? st.issuer.name : T('noch nicht eingetragen'), { id: 'inv-issuer', cls: 'rf', open: !st.ready }, ...body), 'issuer');
   }
 
   /* ----- Einstellungen dieser Con ----- */
+  const cfgOfDraft = () => { if (!cfgDraft) { cfgDraft = { ...st.cfg, parts: splitDraft(st.cfg.split), mg: marginDraft(st.cfg, code(), st.prices?.types) }; cfgBase = flat(cfgDraft); } return cfgDraft; };
+  /** Eingaben → Anfrage an den Server, dazu die Fehler am Feld. */
+  function cfgBody() {
+    const c = cfgOfDraft(), taxed = c.taxMode === 'rate' && !st.salesTax, margin = c.taxMode === 'margin' && !st.salesTax;
+    const m = margin ? marginOut(c.mg, st.cfg, (st.prices?.day.length || 0) > 0) : null, s = taxed ? splitOut(c.parts) : m, due = Number(c.dueDays ?? 14), problems = [];
+    if (taxed && !/^\s*\d{1,2}([.,]\d{1,4})?\s*$/.test(String(c.taxRate ?? ''))) problems.push(['cfg.taxRate', T('Bitte einen Steuersatz zwischen 0 und 100 % eintragen.')]);
+    problems.push(...(s?.problems || []));
+    if (!Number.isInteger(due) || due < 0 || due > 365) problems.push(['cfg.dueDays', T('Die Zahlungsfrist liegt zwischen 0 und 365 Tagen.')]);
+    const { parts: _, split: __, mg: ___, margin: ____, ...rest } = c;
+    return { problems, body: { ...rest, ...(taxed ? { split: s.out } : {}), taxRate: String(c.taxRate ?? '').trim(), ...(m ? m.body : {}) } };
+  }
+  async function storeCfg() {
+    const { body, problems } = cfgBody();
+    if (problems.length) { fail('cfg', problems); throw new Error(problems[0][1]); }
+    const r = await api('orga/rechnungen/einstellungen', body); st.cfg = r.cfg; cfgDraft = null; marks.cfg = null; variant = r.cfg.variant; st.margin = null;
+  }
+  const cfgForm = {
+    label: T('Rechnungseinstellungen'), dirty: () => !!cfgDraft && flat(cfgDraft) !== cfgBase,
+    async save() { await storeCfg(); await load(); }, discard() { cfgDraft = null; marks.cfg = null; },
+  };
+  k.addForm(issuerForm); k.addForm(cfgForm);
+  function sample() {
+    const { body, problems } = cfgBody();
+    if (problems.length) return fail('cfg', problems);
+    pdf(null, false, { cfg: body, ...(issuerForm.dirty() ? { issuer: issuerDraft } : {}) }, 'beispiel');
+  }
+  const AUTO = {
+    off: T('Du erstellst jede Rechnung selbst.'),
+    confirm: T('Mit der Zusage entsteht die Rechnung und geht als PDF an die Mailadresse der Anmeldung, noch unbezahlt mit Zahlungsfrist.'),
+    paid: T('Sobald „Bezahlt“ gesetzt ist, entsteht die Rechnung und nennt den Betrag als eingegangen, bei Teilzahlung als Anzahlungsrechnung.'),
+  };
+  const noMail = () => el('div', { class: 'warn', role: 'note' }, T('Der E-Mail-Versand ist noch nicht eingerichtet.') + ' ', el('a', { href: '/#/einstellungen/mail', text: T('E-Mail-Versand einrichten') }));
   function cfgCard() {
-    const c = cfgDraft ||= { ...st.cfg, parts: splitDraft(st.cfg.split), mg: marginDraft(st.cfg, code(), st.prices?.types) }, taxed = c.taxMode === 'rate' && !st.salesTax, margin = c.taxMode === 'margin' && !st.salesTax;
+    const c = cfgOfDraft(), taxed = c.taxMode === 'rate' && !st.salesTax, margin = c.taxMode === 'margin' && !st.salesTax;
     const prices = st.prices || { night: [], day: [], types: [] }, mbox = margin ? marginBox(c.mg, { el, field, help, money: v => money(v), prices, types: prices.types || [], code: code() }) : null;
-    const box = taxed ? splitBox(c.parts, { el, field, help, money: v => money(v), prices: st.prices || { night: [], day: [] }, code: code(), rates: () => ({ main: c.taxRate, night: c.nightRate, day: c.dayRate }) }) : null;
+    const box = taxed ? splitBox(c.parts, { el, field, help, money: v => money(v), prices: st.prices || { night: [], day: [] }, offers: st.offers, code: code(), rates: () => ({ main: c.taxRate, night: c.nightRate, day: c.dayRate }) }) : null;
     const taxRate = input(c.taxRate, v => { c.taxRate = v; box?.draw(); }), taxNote = input(c.taxNote, v => { c.taxNote = v; }, { multi: true, rows: 2, max: 400 });
+    taxRate.dataset.split = 'cfg.taxRate';
     const taxSel = select([['none', !code() || code() === 'DE' || code() === 'AT' ? T('Ohne Umsatzsteuer (Kleinunternehmer, gemeinnützig, steuerfrei)') : T('Ohne Steuer')], ['rate', code() === 'CH' ? T('Mit Mehrwertsteuer') : T('Mit Umsatzsteuer / VAT / Sales Tax')], ...(marginLand(code()) || c.taxMode === 'margin' ? [['margin', T('Nur die Marge (Reiseleistungen)')]] : [])], c.taxMode, v => { c.taxMode = v; k.render(); });
-    const save = el('button', { class: 'btn btn-primary', type: 'button', disabled: busy || !st.canEdit ? true : null, onclick: e => { const m = margin ? marginOut(c.mg, st.cfg, prices.day.length > 0) : null, s = taxed ? splitOut(c.parts) : m; if (s?.problems.length) return showProblems(e.target.closest('details') || document, s.problems); run(async () => {
-      const { parts: _, split: __, mg: ___, margin: ____, ...rest } = c, r = await api('orga/rechnungen/einstellungen', { ...rest, ...(taxed ? { split: s.out } : {}), taxRate: String(c.taxRate ?? '').trim(), ...(m ? m.body : {}) }); toast(T('Gespeichert.')); st.cfg = r.cfg; cfgDraft = null; variant = r.cfg.variant; st.margin = null; if (r.cfg.taxMode === 'margin') st.margin = await api('orga/rechnungen/marge');
-    }); } }, T('Einstellungen speichern'));
-    return foldCard('inv-cfg', el('h3', { text: T('Einstellungen für diese Con') }), [(VARIANTS.find(v => v[0] === st.cfg.variant) || ['', ''])[1], st.cfg.taxMode === 'rate' ? (code() === 'US' ? 'Sales Tax ' /* i18n-ok: Eigenname */ + rateText(st.cfg.taxRate, en()) : T('Mit Umsatzsteuer')) : st.cfg.taxMode === 'margin' ? T('Nur die Marge wird versteuert') : code() && !['DE', 'AT'].includes(code()) ? T('Ohne Steuer') : T('Ohne Umsatzsteuer')].join(' · '), { open: false },
-      field(T('Ausführung'), select(VARIANTS, c.variant, v => { c.variant = v; })), help(T('Die Ausführung bestimmt Sprache, Datums- und Zahlenschreibweise, das Papierformat (USA: Letter) und die Begriffe (VAT/Tax). Die Ausführung kannst du je Rechnung ändern. Die Währung gilt für die gesamte Instanz.')),
-      st.salesTax ? null : field(code() ? T(L().tax.name) : T('Umsatzsteuer'), taxSel, code() && c.taxMode === 'rate' ? tf('Übliche Sätze: {*}. Welcher gilt, bitte steuerlich klären.', T(L().tax.rates)) : undefined),
-      st.salesTax ? el('div', { class: 'vw-sec' }, help(tf('Sales Tax ({*}) steht unter „Verpflegung & Preise“ und kommt schon bei der Anmeldung dazu. Die Rechnung übernimmt sie.', rateText(st.salesTax, en()))), field(T('USA · Steuergebiet'), input(c.jurisdiction, v => { c.jurisdiction = v; }, { max: 90 }))) :
-      c.taxMode === 'rate' ? el('div', { class: 'vw-sec' },
-        field(T('Steuersatz in %'), taxRate, T('Die Preise der Con gelten als Bruttopreise; die Rechnung weist die enthaltene Steuer aus.')),
-        field(T('Tagesgäste in %'), input(c.dayRate, v => { c.dayRate = v; box?.draw(); })),
-        field(T('Übernachtungsgäste in %'), input(c.nightRate, v => { c.nightRate = v; box?.draw(); })),
-        marginLand(code()) && prices.night.length ? help(T('Kaufst du Unterkunft oder Essen ein und verkaufst sie im eigenen Namen weiter? Dann gilt womöglich „Nur die Marge“, siehe Auswahl oben. Bitte vorher steuerlich klären.')) : null,
+    const due = input(c.dueDays, v => { c.dueDays = v; }); due.dataset.split = 'cfg.dueDays'; due.inputMode = 'numeric';
+    const autoText = el('p', { class: 'help' }), autoNeed = el('div', { class: 'vw-sec' });
+    const drawAuto = () => {
+      autoText.textContent = AUTO[c.auto] || AUTO.off;
+      autoNeed.replaceChildren(...(c.auto === 'off' ? [] : [help(T('Das geht nur mit Rechnungsadresse (im Anmeldeformular angegeben oder von dir nachgetragen). Verschickt wird nur mit eingerichtetem Mailversand, sonst bleibt die Rechnung zum Nachsenden in der Liste.')), st.mailReady ? null : noMail()].filter(Boolean)));
+    };
+    drawAuto();
+    const save = el('button', { class: 'btn btn-primary', type: 'button', disabled: busy || !st.canEdit ? true : null, onclick: () => {
+      const p = cfgBody().problems; if (p.length) return fail('cfg', p);
+      run(async () => { await storeCfg(); toast(T('Gespeichert.')); });
+    } }, T('Einstellungen speichern'));
+    const vatSec = st.salesTax ? [help(tf('Sales Tax ({*}) steht unter „Verpflegung & Preise“ und kommt schon bei der Anmeldung dazu. Die Rechnung übernimmt sie.', rateText(st.salesTax, en()))), field(T('USA · Steuergebiet'), input(c.jurisdiction, v => { c.jurisdiction = v; }, { max: 90 }))] :
+      c.taxMode === 'rate' ? [
+        cols(long('rate', T('Steuersatz in %'), taxRate, T('Die Preise der Con gelten als Bruttopreise; die Rechnung weist die enthaltene Steuer aus.')),
+          field(T('Tagesgäste in %'), input(c.dayRate, v => { c.dayRate = v; box?.draw(); })),
+          field(T('Übernachtungsgäste in %'), input(c.nightRate, v => { c.nightRate = v; box?.draw(); }))),
+        marginLand(code()) && prices.night.length ? more('margin', T('Kaufst du Unterkunft oder Essen ein und verkaufst sie im eigenen Namen weiter? Dann gilt womöglich „Nur die Marge“, siehe Auswahl oben. Bitte vorher steuerlich klären.')) : null,
         help(T('Leer übernimmt den allgemeinen Satz. Legst du bei einer Anmeldung einen eigenen Gesamtbetrag fest, gilt ohne Aufteilung der allgemeine Satz.')), box.node,
         !code() || code() === 'US' ? field(T('USA · Steuergebiet'), input(c.jurisdiction, v => { c.jurisdiction = v; }, { max: 90 })) : null,
         code() && code() !== 'GB' ? null : el('details', { open: c.variant === 'en-GB' && window.CV.currency !== 'GBP' ? true : null },
           el('summary', null, T('UK · VAT in GBP')),
-          field(T('GBP je Währungseinheit') + ' (' + window.CV.currency + ')', input(c.gbpRate, v => { c.gbpRate = v; })),
-          field(T('Kursdatum'), el('input', { type: 'date', value: c.rateDate || '', oninput: e => { c.rateDate = e.target.value; } })),
-          field(T('Kursquelle'), input(c.rateSource, v => { c.rateSource = v; }, { max: 100 })),
-          help(T('Den Kurs vor der Ausstellung für den jeweiligen Steuerzeitpunkt prüfen.'))))
-        : margin ? mbox.node : el('div', { class: 'vw-sec' }, field(T('Steuerbefreiung'), select([['other', T('Sonstiger Grund')], ['small', T(L().tax.small)], ['charity', T('Gemeinnütziger Träger')]], c.basis || 'other', v => { c.basis = v; })),
-          field(T('Hinweis zur Steuer auf der Rechnung'), taxNote, L().tax.smallNote ? T('Bei Kleinunternehmern wird der Hinweis automatisch gesetzt. Bei Gemeinnützigkeit die konkrete Rechtsgrundlage eintragen.') : code() === 'CH' ? T('Wer nicht im Register der Steuerpflichtigen steht, darf auf der Rechnung nicht auf die Mehrwertsteuer hinweisen. Bitte leer lassen.') : T('Nur ausfüllen, wenn ein Hinweis nötig ist.'))),
-      field(T('Zahlungsfrist in Tagen'), input(c.dueDays, v => { c.dueDays = v; })),
-      field(T('Rechnung automatisch erstellen und mailen'), select([['off', T('Nicht automatisch: Ich erstelle sie von Hand')], ['confirm', T('Bei Zusage des Platzes')], ['paid', T('Bei Zahlungseingang')]], c.auto, v => { c.auto = v; })),
-      help(T('Automatisch gibt es die Rechnung nur, wenn die Anmeldung eine Rechnungsadresse enthält (Feld im Anmeldeformular oder von dir nachgetragen) und der E-Mail-Versand eingerichtet ist. Sie geht mit PDF an die E-Mail-Adresse der Anmeldung. Was nicht klappt, bleibt in der Liste und lässt sich von Hand erstellen und senden.')),
-      field(T('Text vor den Positionen'), input(c.intro, v => { c.intro = v; }, { multi: true, rows: 2, max: 600, ph: st.defaults.intro[c.variant] }), null, T('leer = Standardtext')),
-      field(T('Text am Ende'), input(c.outro, v => { c.outro = v; }, { multi: true, rows: 2, max: 600 }), null, T('freiwillig')),
-      el('div', { class: 'actions' }, save),
-      el('div', { class: 'note', id: 'inv-note' }, T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung.') + ' ' + (!code() || code() === 'DE' ? T('Rechnungen zwischen Unternehmen im Inland müssen in Deutschland je nach Umsatz ab 2027 bzw. 2028 als E-Rechnung (strukturierte Daten, nicht nur PDF) gestellt werden; Rechnungen an Privatpersonen, Kleinbeträge bis 250 € und Kleinunternehmer sind nach unserem Stand ausgenommen. Dieses Modul erzeugt PDF-Rechnungen, keine E-Rechnungen.') : T('Dieses Modul erzeugt PDF-Rechnungen, keine elektronischen Rechnungen in strukturierter Form.'))));
+          cols(field(T('GBP je Währungseinheit') + ' (' + window.CV.currency + ')', input(c.gbpRate, v => { c.gbpRate = v; })),
+            field(T('Kursdatum'), el('input', { type: 'date', value: c.rateDate || '', oninput: e => { c.rateDate = e.target.value; } })),
+            field(T('Kursquelle'), input(c.rateSource, v => { c.rateSource = v; }, { max: 100 }))),
+          help(T('Den Kurs vor der Ausstellung für den jeweiligen Steuerzeitpunkt prüfen.')))]
+        : margin ? [mbox.node] : [field(T('Steuerbefreiung'), select([['other', T('Sonstiger Grund')], ['small', T(L().tax.small)], ['charity', T('Gemeinnütziger Träger')]], c.basis || 'other', v => { c.basis = v; })),
+          field(T('Hinweis zur Steuer auf der Rechnung'), taxNote, L().tax.smallNote ? T('Bei Kleinunternehmern wird der Hinweis automatisch gesetzt. Bei Gemeinnützigkeit die konkrete Rechtsgrundlage eintragen.') : code() === 'CH' ? T('Wer nicht im Register der Steuerpflichtigen steht, darf auf der Rechnung nicht auf die Mehrwertsteuer hinweisen. Bitte leer lassen.') : T('Nur ausfüllen, wenn ein Hinweis nötig ist.'))];
+    const note = el('div', { class: 'note', id: 'inv-note' }, T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung.'),
+      more('erechnung', !code() || code() === 'DE' ? T('Rechnungen zwischen Unternehmen im Inland müssen in Deutschland je nach Umsatz ab 2027 bzw. 2028 als E-Rechnung (strukturierte Daten, nicht nur PDF) gestellt werden; Rechnungen an Privatpersonen, Kleinbeträge bis 250 € und Kleinunternehmer sind nach unserem Stand ausgenommen. Dieses Modul erzeugt PDF-Rechnungen, keine E-Rechnungen.') : T('Dieses Modul erzeugt PDF-Rechnungen, keine elektronischen Rechnungen in strukturierter Form.')));
+    return watch(foldCard('inv-cfg', el('h3', { text: T('Einstellungen für diese Con') }), [(VARIANTS.find(v => v[0] === st.cfg.variant) || ['', ''])[1], st.cfg.taxMode === 'rate' ? (code() === 'US' ? 'Sales Tax ' /* i18n-ok: Eigenname */ + rateText(st.cfg.taxRate, en()) : T('Mit Umsatzsteuer')) : st.cfg.taxMode === 'margin' ? T('Nur die Marge wird versteuert') : code() && !['DE', 'AT'].includes(code()) ? T('Ohne Steuer') : T('Ohne Umsatzsteuer')].join(' · '), { id: 'inv-cfg', cls: 'rf', open: false },
+      sec(T('Aussehen und Sprache'),
+        long('variant', T('Ausführung'), select(VARIANTS, c.variant, v => { c.variant = v; }), T('Die Ausführung bestimmt Sprache, Datums- und Zahlenschreibweise, das Papierformat (USA: Letter) und die Begriffe (VAT/Tax). Die Ausführung kannst du je Rechnung ändern. Die Währung gilt für die gesamte Instanz.'))),
+      sec(T('Steuer'),
+        st.salesTax ? null : field(code() ? T(L().tax.name) : T('Umsatzsteuer'), taxSel, code() && c.taxMode === 'rate' ? tf('Übliche Sätze: {*}. Welcher gilt, bitte steuerlich klären.', T(L().tax.rates)) : undefined),
+        ...vatSec),
+      sec(T('Zahlungsfrist und Texte'),
+        cols(field(T('Zahlungsfrist in Tagen'), due)),
+        field(T('Text vor den Positionen'), input(c.intro, v => { c.intro = v; }, { multi: true, rows: 2, max: 600, ph: st.defaults.intro[c.variant] }), null, T('leer = Standardtext')),
+        field(T('Text am Ende'), input(c.outro, v => { c.outro = v; }, { multi: true, rows: 2, max: 600 }), null, T('freiwillig'))),
+      sec(T('Automatik'),
+        field(T('Rechnung automatisch erstellen und mailen'), select([['off', T('Nicht automatisch: Ich erstelle sie von Hand')], ['confirm', T('Bei Zusage des Platzes')], ['paid', T('Bei Zahlungseingang')]], c.auto, v => { c.auto = v; drawAuto(); })),
+        autoText, autoNeed),
+      el('div', { class: 'actions' }, save, st.canEdit ? el('button', { class: 'btn btn-soft', type: 'button', id: 'inv-sample', onclick: sample }, T('Beispielrechnung ansehen')) : null),
+      note), 'cfg');
+  }
+
+  /* ----- Warum keine Anmeldung zur Auswahl? ----- */
+  function whyNone() {
+    const w = st.why || {}, line = (text, href, link) => el('p', { style: 'margin:0' }, text + (href ? ' ' : ''), href ? el('a', { href, text: link }) : null), lines = [];
+    if (w.payOff) lines.push(line(T('„Preise & Zahlung“ ist für diese Con ausgeschaltet. Ohne Beträge gibt es keine Rechnung.'), '#module', T('Zu den Modulen')));
+    else {
+      if (w.zero) lines.push(line(tf(w.zero === 1 ? '1 Anmeldung hat den Betrag {*}. Meist war beim Anmelden noch kein Preis eingetragen.' : '{*} Anmeldungen haben den Betrag {*}. Meist war beim Anmelden noch kein Preis eingetragen.', ...(w.zero === 1 ? [money(0, 'de')] : [w.zero, money(0, 'de')])), '#anmeldungen', T('Zu den Anmeldungen')));
+      if (w.invoiced) lines.push(line(tf(w.invoiced === 1 ? '1 zugesagte Anmeldung hat schon eine Rechnung.' : '{*} zugesagte Anmeldungen haben schon eine Rechnung.', w.invoiced)));
+      if (w.open) lines.push(line(tf(w.open === 1 ? '1 Anmeldung hat noch keine Zusage.' : '{*} Anmeldungen haben noch keine Zusage.', w.open), '#anmeldungen', T('Zu den Anmeldungen')));
+    }
+    if (!lines.length) lines.push(line(T('Es gibt noch keine zugesagte Anmeldung mit Betrag.'), '#anmeldungen', T('Zu den Anmeldungen')));
+    return el('div', { class: 'warn rf-why', role: 'status' }, line(T('Zurzeit gibt es keine Anmeldung, für die eine Rechnung fehlt.')), ...lines);
+  }
+  /** Kästchen „Gleich per Mail mit PDF schicken“. */
+  const mailCheck = (checked, onchange) => [el('label', { class: 'checks rf-mail' }, el('input', { type: 'checkbox', id: 'inv-mail', checked: checked && st.mailReady ? true : null, disabled: st.mailReady ? null : true, onchange: e => onchange(e.target.checked) }), el('span', null, T('Gleich per Mail mit PDF schicken'))), st.mailReady ? null : noMail()];
+  const AFTER = () => help(T('Teilnehmende finden die Rechnung sofort unter „Meine Anmeldung“. Eine Mail bekommen sie nur, wenn du sie verschickst oder das Kästchen gesetzt ist.'));
+
+  /* ----- Mehrere Rechnungen: nacheinander über dieselben Wege wie einzeln ----- */
+  const totalOf = c => c.amount - (st.invoices.find(i => i.registrationId === c.id && i.phase === 'advance' && i.kind === 'invoice' && !i.cancelledBy)?.total || 0);
+  async function runBulk(list, mail) {
+    if (busy) return;
+    busy = true;
+    const job = bulk.job = { done: 0, total: list.length, stop: false, node: null }, results = [];
+    k.render();
+    for (const c of list) {
+      if (job.stop) break;
+      const item = { ref: c.ref, name: c.name || c.email };
+      try {
+        const r = await api('orga/rechnungen/erstellen', { registrationId: c.id, variant: st.cfg.variant, recipient: c.billing });
+        Object.assign(item, { ok: true, number: r.number, warnings: r.warnings || [] });
+        if (mail) { try { await api('orga/rechnungen/' + r.id + '/senden', {}); item.sent = true; } catch (e) { item.mailError = e.message; } }
+      } catch (e) { item.reason = e.message; }
+      results.push(item); job.done++;
+      if (job.node) job.node.textContent = tf('{*} von {*}', job.done, job.total);
+    }
+    bulk.job = null; bulk.results = { list: results, left: job.total - job.done };
+    await load();
+  }
+  function bulkCard() {
+    const close = () => { bulk = null; k.render(); };
+    const head = el('div', { class: 'card-h' }, el('h3', { text: T('Mehrere Rechnungen erstellen') }), bulk.job ? null : el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: close }, bulk.results ? T('Schließen') : T('Abbrechen')));
+    const card = (...kids) => el('div', { class: 'card vw-sec', id: 'inv-bulk' }, head, ...kids);
+    if (bulk.job) {
+      const job = bulk.job;
+      job.node = el('b', { text: tf('{*} von {*}', job.done, job.total) });
+      return card(el('p', { role: 'status', class: 'rf-progress' }, T('Rechnungen werden erstellt:') + ' ', job.node),
+        el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft', type: 'button', id: 'inv-bulk-stop', disabled: job.stop ? true : null, onclick: e => { job.stop = true; e.target.disabled = true; } }, T('Nach dieser Rechnung abbrechen'))));
+    }
+    if (bulk.results) {
+      const { list, left } = bulk.results, ok = list.filter(x => x.ok).length;
+      return card(el('p', { role: 'status', text: tf('{*} erstellt, {*} nicht erstellt.', ok, list.length - ok) }),
+        left ? el('div', { class: 'warn', text: tf('Abgebrochen. {*} nicht bearbeitet.', left) }) : null,
+        el('ul', { class: 'rf-results' }, list.map(x => el('li', { class: x.ok && !x.mailError ? '' : 'bad' },
+          el('b', { text: x.ref + ' · ' + x.name, translate: 'no' }),
+          el('span', { text: !x.ok ? tf('Nicht erstellt: {*}', x.reason) : x.mailError ? tf('Rechnung {*} erstellt, Mail nicht verschickt: {*}', x.number, x.mailError) : x.sent ? tf('Rechnung {*} erstellt und verschickt.', x.number) : tf('Rechnung {*} erstellt.', x.number) }),
+          x.ok && x.warnings.length ? el('span', { class: 'help', text: x.warnings.map(T).join(' ') }) : null))));
+    }
+    const cands = st.candidates;
+    if (!cands.length) return card(whyNone());
+    const able = cands.filter(c => c.billing), chosen = () => able.filter(c => bulk.sel.has(c.id));
+    const sum = el('p', { class: 'rf-sum', role: 'status' });
+    const start = el('button', { class: 'btn btn-primary', type: 'button', id: 'inv-bulk-go', onclick: () => {
+      const list = chosen(), mail = bulk.mail && st.mailReady, total = money(list.reduce((a, c) => a + totalOf(c), 0), st.cfg.variant);
+      const ask = (list.length === 1 ? tf('1 Rechnung über {*} erstellen?', total) : tf('{*} Rechnungen über zusammen {*} erstellen?', list.length, total)) + ' ' + T('Erstellte Rechnungen lassen sich nicht ändern, nur stornieren.') + (mail ? ' ' + T('Jede geht gleich per Mail raus.') : '');
+      if (confirm(ask)) runBulk(list, mail);
+    } }, T('Rechnungen erstellen'));
+    const draw = () => { const list = chosen(); sum.textContent = tf('{*} ausgewählt, zusammen {*}', list.length, money(list.reduce((a, c) => a + totalOf(c), 0), st.cfg.variant)); start.disabled = busy || !list.length; };
+    const boxes = [], all = on => { bulk.sel = new Set(on ? able.map(c => c.id) : []); boxes.forEach(b => { if (!b.disabled) b.checked = on; }); draw(); };
+    const rows = cands.map(c => {
+      const box = el('input', { type: 'checkbox', id: 'rf-b-' + c.id, checked: c.billing && bulk.sel.has(c.id) ? true : null, disabled: c.billing ? null : true, onchange: e => { bulk.sel[e.target.checked ? 'add' : 'delete'](c.id); draw(); } });
+      boxes.push(box);
+      return el('li', null, el('label', { class: c.billing ? '' : 'off' }, box,
+        el('span', { class: 'rf-who' }, el('b', { text: c.ref + ' · ' + (c.name || c.email), translate: 'no' }),
+          el('small', { text: c.billing ? T('mit Rechnungsadresse') : T('Ohne Rechnungsadresse. Bitte einzeln erstellen und die Anschrift eintragen.') }),
+          c.partial > 0 && c.partial < c.amount ? el('small', { text: T('Teilzahlung: Es entsteht eine normale Rechnung über den ganzen Betrag.') }) : null),
+        el('b', { class: 'rf-amount', text: money(totalOf(c), st.cfg.variant) })));
+    });
+    draw();
+    const w = (st.warnings && st.warnings[st.cfg.variant]) || [];
+    return card(
+      el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => all(true) }, T('Alle')), el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => all(false) }, T('Keine'))),
+      el('ul', { class: 'rf-bulk' }, rows), sum,
+      w.length ? el('div', { class: 'warn', text: w.map(T).join(' ') }) : null,
+      help(T('Jede Rechnung geht an die Rechnungsadresse der Anmeldung, in der Ausführung aus den Einstellungen.')),
+      ...mailCheck(bulk.mail, v => { bulk.mail = v; }), AFTER(),
+      el('div', { class: 'actions' }, start));
   }
 
   /* ----- Neue Rechnung ----- */
@@ -126,7 +309,7 @@ export function rechnungSection(k) {
     const showWarn = () => { const w = (st.warnings && st.warnings[variant]) || []; vw.hidden = !w.length; vw.textContent = w.map(T).join(' '); };
     queueMicrotask(showWarn);
     const head = el('div', { class: 'card-h' }, el('h3', { text: T('Neue Rechnung') }), el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { making = false; pick = ''; fresh(); k.render(); } }, T('Abbrechen')));
-    if (!cands.length) return el('div', { class: 'card vw-sec' }, head, help(T('Zurzeit gibt es keine Anmeldung mit zugesagtem Platz und Betrag, für die noch eine Rechnung fehlt.')));
+    if (!cands.length) return el('div', { class: 'card vw-sec' }, head, whyNone());
     if (!cands.some(c => c.id === pick)) { pick = ''; }
     const prefill = c => { rec = c.billing ? { name: c.billing.name, company: c.billing.company, address: c.billing.address, vatId: c.billing.vatId, reference: c.billing.reference } : { name: c.name, company: '', address: '', vatId: '', reference: '' }; };
     const sel = el('select', { onchange: e => { pick = e.target.value; fresh(); const c = cands.find(x => x.id === pick); if (c) prefill(c); k.render(); } },
@@ -164,12 +347,18 @@ export function rechnungSection(k) {
         dateField(T('Leistung von'), 'periodFrom'), dateField(T('Leistung bis'), 'periodTo'), dateField(T('Steuerzeitpunkt'), 'taxPoint'),
         rows, el('button', { class: 'btn btn-soft', type: 'button', onclick: add }, T('Position hinzufügen'))),
       help(T('Die PDF-Vorschau verwendet die gespeicherten Einstellungen und deine Eingaben. Sie vergibt keine Rechnungsnummer.')),
+      ...mailCheck(sendNow, v => { sendNow = v; }),
       el('div', { class: 'actions' },
         el('button', { class: 'btn btn-soft', type: 'button', disabled: busy, onclick: () => pdf(null, false, payload()) }, T('Rechnungsvorschau (PDF)')),
         el('button', { class: 'btn btn-primary', type: 'button', disabled: busy, onclick: () => run(async () => {
         const r = await api('orga/rechnungen/erstellen', payload());
-        toast(tf('Rechnung {*} erstellt.', r.number) + ((r.warnings || []).length ? ' ' + r.warnings.map(T).join(' ') : ''), (r.warnings || []).length ? 9000 : undefined); pick = ''; making = false; fresh(); await pdf({ id: r.id, variant, number: r.number }, false);
-      }) }, T('Rechnung erstellen'))));
+        let text = tf('Rechnung {*} erstellt.', r.number), long = (r.warnings || []).length > 0;
+        if (sendNow && st.mailReady) {
+          try { const s = await api('orga/rechnungen/' + r.id + '/senden', {}); text = tf('Rechnung {*} erstellt und an {*} verschickt.', r.number, s.to); }
+          catch (e) { text = tf('Rechnung {*} erstellt, Mail nicht verschickt: {*}', r.number, e.message); long = true; }
+        }
+        toast(text + ((r.warnings || []).length ? ' ' + r.warnings.map(T).join(' ') : ''), long ? 9000 : undefined); pick = ''; making = false; fresh(); await pdf({ id: r.id, variant, number: r.number }, false);
+      }) }, T('Rechnung erstellen'))), AFTER());
     return el('div', { class: 'card vw-sec' }, head,
       help(T('Eine erstellte Rechnung lässt sich nicht mehr ändern, nur stornieren und neu ausstellen. Hat die Person im Anmeldeformular eine Rechnungsadresse angegeben, ist sie schon ausgefüllt; sonst trägst du sie hier ein.')),
       field(T('Anmeldung mit zugesagtem Platz'), sel), form);
@@ -184,6 +373,12 @@ export function rechnungSection(k) {
     const toggle = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: id + '-b', 'aria-controls': id, 'aria-label': tf('Mehr zu Rechnung {*}', x.number),
       onclick: () => { moreOpen.has(x.id) ? moreOpen.delete(x.id) : moreOpen.add(x.id); sync(); } }, T('Mehr'));
     const sync = () => { box.hidden = !moreOpen.has(x.id); toggle.setAttribute('aria-expanded', String(!box.hidden)); };
+    const send = () => btn(x.sentMs ? T('Nochmal mailen') : T('Per Mail senden'), () => {
+      if (!st.mailReady) { toast(T('Der E-Mail-Versand ist noch nicht eingerichtet (Einstellungen › System › E-Mail-Versand).')); return; }
+      if (!confirm(tf('Rechnung {*} jetzt per Mail mit PDF verschicken?', x.number))) return;
+      run(async () => { await api('orga/rechnungen/' + x.id + '/senden', {}); toast(tf('Rechnung {*} verschickt.', x.number)); });
+    });
+    const direct = !x.sentMs && !x.cancelledBy; // noch nicht verschickt: ohne „Mehr“ erreichbar
     const row = el('li', { class: 'inv' + (x.cancelledBy ? ' off' : '') },
       el('div', { class: 'inv-no' }, el('b', { text: x.number, translate: 'no' }), el('small', { text: when(x.issuedMs) })),
       el('div', { class: 'inv-who' }, el('span', { text: x.recipient, translate: 'no' }), el('span', { class: 'inv-tags' },
@@ -192,14 +387,10 @@ export function rechnungSection(k) {
         x.variant === 'en-GB' ? tag(T('Großbritannien')) : x.variant === 'en-US' ? tag(T('USA')) : null,
         x.sentMs ? el('span', { class: 'badge active', title: x.sentTo || '', text: T('verschickt') }) : null)),
       el('b', { class: 'inv-sum', text: money(x.total, x.variant, x.currency) }),
-      el('div', { class: 'inv-acts' }, btn(T('Ansehen'), () => pdf(x, false), 'btn-soft'),
+      el('div', { class: 'inv-acts' }, btn(T('Ansehen'), () => pdf(x, false), 'btn-soft'), direct ? send() : null,
         toggle), box);
     box.append(...[btn(T('Herunterladen'), () => pdf(x, true)),
-        btn(x.sentMs ? T('Nochmal mailen') : T('Per Mail senden'), () => {
-          if (!st.mailReady) { toast(T('Der E-Mail-Versand ist noch nicht eingerichtet (Verwaltung › Admin › E-Mail-Versand).')); return; }
-          if (!confirm(tf('Rechnung {*} jetzt per Mail mit PDF verschicken?', x.number))) return;
-          run(async () => { await api('orga/rechnungen/' + x.id + '/senden', {}); toast(tf('Rechnung {*} verschickt.', x.number)); });
-        }),
+        direct ? null : send(),
         x.kind === 'invoice' && !x.cancelledBy ? btn(T('Stornieren'), () => {
           if (!confirm(tf('Rechnung {*} stornieren? Es entsteht eine Stornorechnung, die Rechnung bleibt erhalten. Danach kannst du eine neue Rechnung ausstellen.', x.number))) return;
           run(async () => { const r = await api('orga/rechnungen/' + x.id + '/stornieren', {}); toast(tf('Stornorechnung {*} erstellt.', r.number)); });
@@ -209,7 +400,8 @@ export function rechnungSection(k) {
   function listCard() {
     const rows = st.invoices;
     return el('div', { class: 'card vw-sec' }, el('div', { class: 'card-h' }, el('h3', { text: T('Ausgestellte Rechnungen') }),
-      making ? null : el('button', { class: 'btn btn-primary', type: 'button', id: 'inv-new', onclick: () => { making = true; k.render(); } }, ico('plus'), ' ', T('Neue Rechnung'))),
+      making || bulk ? null : el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', id: 'inv-new', onclick: () => { making = true; k.render(); } }, ico('plus'), ' ', T('Neue Rechnung')),
+        el('button', { class: 'btn btn-soft', type: 'button', id: 'inv-many', onclick: () => { bulk = { sel: new Set(st.candidates.filter(c => c.billing).map(c => c.id)), mail: false, job: null, results: null }; k.render(); } }, T('Mehrere erstellen')))),
       rows.length ? el('ul', { class: 'invs' }, rows.map(invoiceRow)) : help(T('Noch keine Rechnung ausgestellt.')));
   }
 
@@ -217,11 +409,11 @@ export function rechnungSection(k) {
     render() {
       if (!st && !err) { load(); return el('div', { class: 'card vw-sec' }, el('p', { class: 'muted', text: T('Lädt …') })); }
       if (err && !st) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { err = ''; load(); } }, T('Noch einmal versuchen'))));
-      if (!st.ready) return el('div', { class: 'vw-sec' }, el('div', { class: 'warn', role: 'note', text: T('Trage zuerst den Aussteller ein (Name und Anschrift), dann lassen sich Rechnungen erstellen.') }), issuerCard());
+      if (!st.ready) return el('div', { class: 'vw-sec' }, el('div', { class: 'warn', role: 'note', text: T('Trage zuerst den Aussteller ein (Name und Anschrift), dann lassen sich Rechnungen erstellen.') }), issuerCard(), cfgCard());
       const warn = (st.warnings && st.warnings[st.cfg.variant]) || [];
       return el('div', { class: 'vw-sec' },
-        warn.length && !making ? el('div', { class: 'warn', role: 'status' }, warn.map(w => el('p', { style: 'margin:0', text: T(w) }))) : null,
-        making ? newCard() : null, listCard(), st.margin ? margeCard({ el, help, foldCard, money: v => money(v), data: st.margin }) : null, cfgCard(), issuerCard());
+        warn.length && !making && !bulk ? el('div', { class: 'warn', role: 'status' }, warn.map(w => el('p', { style: 'margin:0', text: T(w) }))) : null,
+        making ? newCard() : null, bulk ? bulkCard() : null, listCard(), st.margin ? margeCard({ el, help, foldCard, money: v => money(v), data: st.margin }) : null, cfgCard(), issuerCard());
     },
   };
 }

@@ -6,7 +6,7 @@ import { touchAdmin } from './module/konten/aktiv';
 import { currency, changeCurrency } from './currency';
 import { isDemo, keepThemeForDemo } from './demo/demo-basis';
 import { rechnungPruefen } from './module/rechnung/echtheit';
-import { applyStmts, deleteTemplate, listTemplates, shiftSnapshot, templateSource } from './vorlagen';
+import { applyStmts, compareTemplates, deleteTemplate, listTemplates, shiftSnapshot, templateSource } from './vorlagen';
 import { statistik } from './statistik';
 import { captureBeforeDelete, conStats, deleteStats, listStats } from './kennzahlen';
 import pkg from '../package.json';
@@ -21,6 +21,7 @@ import { land, landChosen, postalAddress, rules, saveLand, savePostalAddress } f
 import { contactAddress, EMAIL_RE, saveContactAddress, sendContact } from './kontakt';
 import { paymentCsv, paymentDelete, paymentGroups } from './zahlungen';
 import { profitAndLoss } from './guv';
+import { consWithoutTax, loadForm, newConDefaults, saveForm } from './rechtsform';
 import { datevFile, euer, journal, saveDatev } from './euer';
 import { financeExport, financeInvoicePdf, financeOverview, financeHold, financeRetention } from './finanzamt';
 import { expenseFile, deleteExpenseArchive } from './module/ausgaben/records';
@@ -167,6 +168,8 @@ function insertCon(env: Env, c: ReturnType<typeof conInput>, status: string, id 
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(id, c.slug, c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, status, Date.now(), JSON.stringify({ place: c.place }), c.timeZone);
 }
+/** Rechtsform des Veranstalters und was die Vorschläge dazu wissen müssen. */
+const formView = async (env: Env) => { const [form, off, cons] = await Promise.all([loadForm(env), impressumOff(env), consWithoutTax(env)]); return { form, stand: { impressumOff: off, cons } }; };
 /** Vorgabe für neue Cons: die Zeitzone der zuletzt angelegten. */
 const lastZone = async (env: Env) => (await env.DB.prepare('SELECT time_zone FROM cons ORDER BY created_ms DESC LIMIT 1').first<string>('time_zone')) || 'Europe/Berlin';
 const isUniqueError = (e: unknown) => /UNIQUE constraint failed: cons\.slug/i.test(String((e as Error)?.message || e));
@@ -197,7 +200,13 @@ const routes: Record<string, Handler> = {
   /** Admin: Land des Veranstalters (Vorlagen, Hinweise, Rechnungen, Zahlungswege) und Postanschrift für Einladungs-Mails. */
   'GET /api/admin/land': async (req, env) => {
     await requireAdmin(req, env);
-    return json({ land: land(), chosen: landChosen(), address: await postalAddress(env) });
+    return json({ land: land(), chosen: landChosen(), address: await postalAddress(env), ...await formView(env) });
+  },
+  /** Admin: Rechtsform und Steuerstatus speichern, angehakte Vorschläge übernehmen (src/rechtsform.ts). */
+  'POST /api/admin/land/rechtsform': async (req, env) => {
+    await requireAdmin(req, env);
+    await saveForm(env, await readBody(req));
+    return json({ land: land(), ...await formView(env) });
   },
   'POST /api/admin/land': async (req, env) => {
     await requireAdmin(req, env);
@@ -268,7 +277,7 @@ const routes: Record<string, Handler> = {
   /** Admin: Impressum der Instanz lesen (Text) und speichern (leer = keins). */
   'GET /api/admin/impressum': async (req, env) => {
     await requireAdmin(req, env);
-    return json({ text: await impressumOf(env, true), off: await impressumOff(env), contact: await contactAddress(env), mail: !!(await mailCfg(env)) });
+    return json({ text: await impressumOf(env, true), off: await impressumOff(env), form: await loadForm(env), contact: await contactAddress(env), mail: !!(await mailCfg(env)) });
   },
   'POST /api/admin/impressum': async (req, env) => {
     await requireAdmin(req, env);
@@ -723,6 +732,7 @@ const routes: Record<string, Handler> = {
     if (shifted && !String(b.copyFrom).startsWith('tpl:')) stmts.push(env.DB.prepare(`INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev, sketch)
       SELECT ?1, rn.id, p.image, p.type, p.w, p.h, p.rev, p.sketch FROM room_plans p JOIN cons co ON co.id = p.con_id AND co.slug = ?2
       JOIN rooms ro ON ro.id = p.room_id JOIN rooms rn ON rn.con_id = ?1 AND rn.name_key = ro.name_key`).bind(id, String(b.copyFrom)));
+    stmts.push(...await newConDefaults(env, id)); // Vorgaben aus „Rechtsform und Steuern“, nur wo die Vorlage nichts mitbringt
     try { await env.DB.batch(stmts); }
     catch (e) { if (isUniqueError(e)) throw new ApiError(409, 'Das Kürzel „' + c.slug + '“ ist schon vergeben.'); throw e; }
     return json({ ok: true, con: { ...c, status } }, 201);
@@ -735,6 +745,7 @@ const routes: Record<string, Handler> = {
   'GET /api/admin/kennzahlen': async (req, env) => { await requireAdmin(req, env); return listStats(env); },
   'POST /api/admin/kennzahlen/loeschen': async (req, env) => { await requireAdmin(req, env); return deleteStats(req, env); },
   'POST /api/admin/vorlagen/loeschen': async (req, env) => { await requireAdmin(req, env); return deleteTemplate(req, env); },
+  'POST /api/admin/vorlagen/vergleich': async (req, env) => { await requireAdmin(req, env); return compareTemplates(req, env); },
 
   /** Status: Entwurf (nur Admin/Orga sehen sie), aktiv, archiviert (nur noch ansehen). */
   'POST /api/cons/status': async (req, env) => {

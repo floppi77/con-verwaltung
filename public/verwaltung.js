@@ -1,12 +1,15 @@
 // Verwaltungsseite einer Con (/c/<kürzel>/verwaltung) – Anmeldung, Texte, Übernachtung & Zimmer, Verpflegung & Preise.
 // Anmeldung über die Pinnwand: Admin-Anmeldung oder Orga-Link (gleiche Sitzung, gleicher Browser-Speicher).
 // Die Pinnwand-Einstellungen stehen hier mit (verwaltung-pinnwand.js).
+import { splitPaths } from './wege.js';
 import { pinSections } from './verwaltung-pinnwand.js';
 import { guvDruck, nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { rechnungSection } from './verwaltung-rechnung.js';
+import { leaveGuard } from './ungespeichert.js';
 import { ausgabenSection } from './verwaltung-ausgaben.js';
 import { historieSection } from './verwaltung-historie.js';
+import { vorlagenSection } from './verwaltung-vorlagen.js';
 import { spieleSection } from './verwaltung-spiele.js';
 import { moduleSection } from './verwaltung-module.js';
 import { englishTemplate, forgetTemplates, placeholderPicker, problems, textEditor, varInfo } from './textbausteine.js';
@@ -71,14 +74,15 @@ async function expired(t) {
   } catch { return false; } // keine Verbindung: normale Fehlermeldung
   return (await import('/sitzung.js')).sessionExpired(kind);
 }
-async function api(path, body, again) {
+const api = (path, body) => (body === undefined ? send(path) : leave.track(send(path, body)));
+async function send(path, body, again) {
   const headers = { 'content-type': 'application/json' }, t = token();
   if (t) headers.authorization = 'Bearer ' + t /* i18n-ok: Kopfzeile */;
   let res;
   try { res = await fetch(API + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw new Error(T('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.')); }
   const data = await window.CV.json(res);
-  if ((res.status === 401 || res.status === 403) && body !== undefined && !again && t && await expired(t)) return api(path, body, true);
+  if ((res.status === 401 || res.status === 403) && body !== undefined && !again && t && await expired(t)) return send(path, body, true);
   if (!res.ok) { const e = new Error(data.error ? T(data.error) : tf('Unbekannter Fehler ({*}).', res.status)); e.status = res.status; e.data = data; throw e; }
   // geänderte Angaben der Con (Zeitraum, Fristen, Preise …) → Platzhalter-Werte beim nächsten Zeichnen neu laden
   if (body !== undefined && /^orga\/(settings|anmeldung\/(einstellungen|zimmerarten))/.test(path)) forgetTemplates();
@@ -95,12 +99,13 @@ async function apiUpload(path, blob, again) {
   if (!res.ok) throw new Error(data.error ? T(data.error) : tf('Unbekannter Fehler ({*}).', res.status));
   return data;
 }
-async function rootApi(path, body, again) {
+const rootApi = (path, body) => (body === undefined ? rootSend(path) : leave.track(rootSend(path, body)));
+async function rootSend(path, body, again) {
   let res; const t = ls('cv.adminToken');
   try { res = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t /* i18n-ok: Kopfzeile */ }, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw new Error(T('Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.')); }
   const data = await window.CV.json(res);
-  if ((res.status === 401 || res.status === 403) && body !== undefined && !again && t && await expired(t)) return rootApi(path, body, true);
+  if ((res.status === 401 || res.status === 403) && body !== undefined && !again && t && await expired(t)) return rootSend(path, body, true);
   if (!res.ok) throw new Error(data.error ? T(data.error) : tf('Unbekannter Fehler ({*}).', res.status));
   return data;
 }
@@ -133,6 +138,9 @@ const bad = new Map();  // Preisfelder mit ungültiger Eingabe → { at: Bereich
 const clone = o => JSON.parse(JSON.stringify(o));
 const dirty = () => !!draft && JSON.stringify(draft) !== saved;
 /* Formulare mit Speichern-Leiste: Anmeldung (oben), Con & Aussehen, Essenszeiten (Pinnwand-Teil). Eine Leiste speichert alle geänderten. */
+/** Rückfrage beim Wechsel, solange etwas nicht gespeichert ist (ungespeichert.js). */
+const leave = leaveGuard({ root: () => $('main'), same: (a, b) => a.hash === b.hash,
+  forms: { dirty: () => forms.some(f => f.dirty()) || bad.size > 0, names: () => forms.filter((f, i) => f.dirty() || (!i && bad.size)).map(f => f.label), save: () => saveAll(), discard: () => discardAll() } });
 const forms = [{
   label: T('Anmeldung'), dirty,
   async save() {
@@ -198,7 +206,7 @@ function showProblem(p) {
   const jump = () => { const f = $('main').querySelector('[data-rule="' + CSS.escape(p.key) + '"]'); if (!f) return; // i18n-ok: CSS
     const fold = f.closest('details'); if (fold) fold.open = true;
     f.scrollIntoView({ block: 'center', behavior: window.CV.scrollBehavior() }); (f.matches('input,textarea,select') ? f : f.querySelector('input,textarea,select') || f).focus({ preventScroll: true }); };
-  if (p.at && (!current() || current().id !== p.at)) { window.addEventListener('hashchange', () => setTimeout(jump, 0), { once: true }); location.hash = '#' + p.at; }
+  if (p.at && (!current() || current().id !== p.at)) { leave.allow(); window.addEventListener('hashchange', () => setTimeout(jump, 0), { once: true }); location.hash = '#' + p.at; }
   else jump();
 }
 /** Hinweise des Servers beim Speichern – gezeigt nach „Gespeichert“. */
@@ -207,7 +215,6 @@ const hasAllergy = p => !!p.allergies && !noAllergy(p.allergies); // „keine“
 function accept(d) {
   data = d; draft = clone(d.settings); saved = JSON.stringify(d.settings); bad.clear(); syncSave();
 }
-window.addEventListener('beforeunload', e => { if (forms.some(f => f.dirty())) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- Rückzahlung nach Stornierung ---------- */
 const REFUND_SHORT = { due: T('↩ Rückzahlung fällig'), late: T('↩ nach der Frist'), open: T('↩ Rückzahlung klären'), done: T('✓ zurückgezahlt') };
@@ -299,10 +306,10 @@ const moreBtn = (open, onclick) => el('button', { type: 'button', class: 'more-b
 function help(t) {
   const de = String(t ?? ''), s = window.CV ? window.CV.t(de) : de; // erst übersetzen, dann kürzen (sonst passt der gekürzte Satz zu keinem Eintrag)
   const cut = s.length > 200 && !KEEP_FULL.test(de) ? firstSentence(s) : -1;
-  if (cut < 0 || s.length - cut < 60) return el('p', { class: 'help', text: s });
+  if (cut < 0 || s.length - cut < 60) return el('p', { class: 'help' }, linked(s));
   const key = de.slice(0, 60), p = el('p', { class: 'help' });
   const draw = () => { const open = OPENED.has(key);
-    p.replaceChildren(open ? s : s.slice(0, cut), ' ', moreBtn(open, () => { open ? OPENED.delete(key) : OPENED.add(key); draw(); p.querySelector('.more-btn').focus(); })); };
+    p.replaceChildren(...linked(open ? s : s.slice(0, cut)), ' ', moreBtn(open, () => { open ? OPENED.delete(key) : OPENED.add(key); draw(); p.querySelector('.more-btn').focus(); })); };
   draw();
   return p;
 }
@@ -383,7 +390,7 @@ function text(get, set, o = {}) {
   return i;
 }
 function when(key) {
-  return text(() => toLocal(draft[key]), v => { draft[key] = fromLocal(v); }, { type: 'datetime-local', rule: key });
+  return text(() => toLocal(draft[key]), v => { draft[key] = fromLocal(v); if (key === 'freeCancelUntil') { const n = $('after-cancel'); if (n) n.hidden = !draft[key]; } }, { type: 'datetime-local', rule: key });
 }
 function money(get, set, label, o = {}) {
   const key = label;
@@ -469,7 +476,8 @@ SECTIONS.push(moduleSection({ el, api, toast, help, foldCard: (...a) => foldCard
   reload: async () => { const d = await api('orga/anmeldung'); data.modules = d.modules; syncBoardLink(); } }));
 SECTIONS.push(spieleSection({ el, api, toast, help, field, SLUG, mods: () => mods(), render: () => render() }));
 SECTIONS.push(historieSection({ el, api, toast, help, render: () => render() }));
-SECTIONS.push(rechnungSection({ el, api, toast, help, field, foldCard: (...a) => foldCard(...a), render: () => render(), apiBase: API, token: () => token() }));
+SECTIONS.push(vorlagenSection({ el, api, rootApi, toast, help, SLUG, conName: () => $('con-name').textContent, render: () => render() }));
+SECTIONS.push(rechnungSection({ el, api, toast, help, field, foldCard: (...a) => foldCard(...a), render: () => render(), apiBase: API, token: () => token(), addForm: f => forms.push(f), syncForms: () => syncSave() }));
 SECTIONS.push(ausgabenSection({ el, api, toast, render: () => render(), apiBase: API, token: () => token(), foldCard: (...a) => foldCard(...a),
   printGuv: async o => { const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; } guvDruck(w, { ...o, head: data.con.name, con: { firstDay: data.days[0], lastDay: data.days[data.days.length - 1] }, logo: conLogo(), c: await themeColors(SLUG) }); } }));
 function setHeader(c) {
@@ -494,7 +502,7 @@ const SECTION_MODULES = {
   konten: ['konten'], protokoll: ['protokoll'], historie: ['protokoll'], rechnung: ['rechnung', 'anmeldung'], ausgaben: ['ausgaben'],
 };
 /** Vorplanung: nur für Admins. Die Orga (Orga-Link) hilft vor Ort – der Server sperrt dieselben Bereiche (guardPlanning). */
-const PLANNING = ['con', 'aussehen', 'module', 'anmeldung', 'rechtliches', 'texte', 'zimmer', 'essen', 'zahlung', 'einladungen', 'rechnung', 'ausgaben'];
+const PLANNING = ['con', 'aussehen', 'module', 'anmeldung', 'rechtliches', 'texte', 'zimmer', 'essen', 'zahlung', 'einladungen', 'rechnung', 'ausgaben', 'vorlagen'];
 const shown = s => (isAdmin || !PLANNING.includes(s.id)) && (SECTION_MODULES[s.id] || []).every(m => mods()[m]) && (s.id !== 'spiele' || !!(mods().spiele || mods().flohmarkt)) && (s.id !== 'essen' || payOn() || mealsOn()); // Spiele & Flohmarkt: eins von beiden reicht
 /** Modul „Preise & Zahlung“ an? Aus: kostenlose Con – ohne Preise, Tarife, Zahlungsinfo, Stornoregel und „bezahlt“. */
 const payOn = () => mods().zahlung !== false;
@@ -517,6 +525,28 @@ function navOrder() {
     ['people', T('Teilnehmende'), '👥', sorted('people', PEOPLE_ORDER)], ['food', T('Essen'), '🍽️', sorted('food', FOOD_ORDER)], ['pin', T('Pinnwand'), '📌', by('pin')],
     ...(isAdmin ? [['admin', T('Admin'), '🛡️', by('admin')]] : [])]
     .filter(([, , , list]) => list.length); // Gruppen ohne Bereiche (Modul aus) ganz weglassen
+}
+/** Wege, die in Hinweisen vorkommen („Con › Module“), mit ihrem Ziel. Bereiche ausgeschalteter Module und Admin-Seiten für die Orga fehlen. */
+function knownPaths() {
+  const out = [], add = (group, title, href) => { for (const x of [title, '„' + title + '“', '“' + title + '”']) out.push([group + ' › ' + x, href]); };
+  for (const [g, name, , list] of navOrder()) if (g !== 'start') for (const s of list) add(name, trn(s.title), '#' + s.id);
+  const reg = T('Anmeldung einrichten');
+  if (SECTIONS.some(s => s.id === 'essen' && shown(s))) add(reg, T('Preise'), '#essen');
+  if (SECTIONS.some(s => s.id === 'anmeldung' && shown(s))) add(reg, T('Anmeldeschluss'), '#anmeldung');
+  if (isAdmin) {
+    for (const [title, id] of [[T('E-Mail-Versand'), 'mail'], [T('Updates'), 'updates'], [T('Verbrauch'), 'verbrauch'], [T('Land & Recht'), 'land'], [T('Impressum'), 'impressum'], [T('Daten fürs Finanzamt'), 'finanzamt'], [T('Teilnehmer-Konten'), 'konten']])
+      for (const g of [T('Einstellungen'), T('Einstellungen') + ' › ' + T('System')]) add(g, title, '/#/einstellungen/' + id);
+    add(T('Startseite'), T('E-Mail-Versand einrichten'), '/#/e-mail-versand');
+  }
+  return out;
+}
+/** Fertig übersetzter Text, Wegangaben darin als Links. target: Stelle auf der Zielseite (id), zu der gesprungen wird. */
+function linked(text, target) {
+  return splitPaths(text, String(text).includes('›') ? knownPaths() : []).map(x => typeof x === 'string' ? x : el('a', { href: x.href, onclick: e => {
+    if (!target || !x.href.startsWith('#')) return;
+    jumpTarget = { sec: x.href.slice(1), heading: target };
+    if (location.hash === x.href) { e.preventDefault(); render(); } // schon auf der Seite: nur hinspringen
+  } }, x.text));
 }
 const current = () => SECTIONS.find(s => s.id === location.hash.slice(1) && shown(s)) || (narrow() ? null : navOrder()[0][3][0]);
 /** Aufgeklappte Gruppe: anfangs keine; beim Öffnen über einen Link (#bereich) die Gruppe dieses Bereichs. */
@@ -682,7 +712,7 @@ function render() {
   main.replaceChildren(...[
     el('div', { class: 'vw-head' }, el('h2', { text: cur.title }), el('p', { text: cur.sub })),
     rareBar,
-    !cur.group && data.warnings.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: T('Hinweise') }), el('ul', null, data.warnings.map(w => el('li', { text: T(w) })))) : null,
+    !cur.group && data.warnings.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: T('Hinweise') }), el('ul', null, data.warnings.map(w => el('li', null, linked(trn(w), /Datenschutztext/.test(w) ? 'feld-datenschutz' : ''))))) : null,
     body].filter(Boolean));
   markProblems(main, openProblems(), say);
   refocus();
@@ -700,7 +730,7 @@ function render() {
 }
 function route() {
   window.cvLeiste?.sync();
-  if (jumpTarget !== JUMP_TASKS[location.hash.slice(1)]) jumpTarget = null;
+  if (jumpTarget && jumpTarget.sec !== location.hash.slice(1) && jumpTarget !== JUMP_TASKS[location.hash.slice(1)]) jumpTarget = null;
   render();
   if (!current()) return;
   window.scrollTo(0, 0);
@@ -786,26 +816,33 @@ function secGeneral() {
   const auto = draft.admission === 'auto';
   const beds = draft.nightPlaces ?? data.lodgingTypes.reduce((a, t) => a + (t.capacity ?? t.beds * t.count), 0);
   const card = (title, ...kids) => el('div', { class: 'card vw-sec' }, el('h3', { text: title }), ...kids);
+  /** „Danach gilt“ erscheint, sobald eine Stornofrist eingetragen ist. */
+  const after = node => el('div', { hidden: draft.freeCancelUntil ? null : true, id: 'after-cancel' }, node);
   return el('div', { class: 'vw-sec' },
     // 1. Ist sie offen, was sehen Teilnehmende, wo ist die Seite, wie viele sind angemeldet?
     card(T('Status'),
       sw(T('Anmeldung ist offen'), onOff(!!draft.enabled, T('Das Formular ist im Zeitraum unten erreichbar.'), T('Niemand sieht das Formular. Vorbereiten kannst du es trotzdem.')), () => draft.enabled, v => { draft.enabled = v; }),
       regStatusLine(),
       regLink(),
-      el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
+      el('div', { class: 'reg-line' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
         try { await showChecks(await loadChecks(SLUG, token(), dirty() ? draft : null)); } catch (e) { toast(e.message, 6000); }
-      } }, T('Vorab prüfen'))),
-      el('div', { class: 'stat' }, total
+      } }, T('Vorab prüfen')), el('div', { class: 'stat' }, total
         ? [c.pending ? toRegs(tf('{*} zu entscheiden', pers(c.pending)), 'pending') : null, toRegs(tf('{*} mit zugesagtem Platz', pers(c.confirmed || 0)), 'confirmed'), toRegs(tf('{*} auf der Warteliste', pers(c.waitlist || 0)), 'waitlist'), c.ghost ? toRegs(tf('{*} geghostet', pers(c.ghost)), 'ghost') : null, c.cancelled ? toRegs(tf('{*} storniert', pers(c.cancelled)), 'cancelled') : null]
-        : el('span', { text: T('Noch keine Anmeldungen') }))),
-    // 2. Wann
-    card(T('Zeitraum der Anmeldung'),
+        : el('span', { text: T('Noch keine Anmeldungen') })))),
+    // 2. Wann: alle Fristen in einer Karte. Stornofrist nur mit „Preise & Zahlung“, ohne Zahlung gibt es nichts zurückzuzahlen
+    card(T('Fristen'),
       el('div', { class: 'cols' },
         field(T('Offen ab'), when('opensAt'), null, T('leer = sofort')),
         field(T('Anmeldeschluss'), when('closesAt'), null, T('leer = bis Con-Beginn'))),
-      field(T('Ändern und Stornieren bis'), when('editUntil'), T('Bis dahin ändern oder stornieren Teilnehmende ihre Anmeldung selbst.'), T('leer = bis Anmeldeschluss'))),
+      el('div', { class: 'cols' },
+        field(T('Ändern und Stornieren bis'), when('editUntil'), T('So lange geht das ohne eure Hilfe.'), T('leer = bis Anmeldeschluss')),
+        payOn() ? field(T('Kostenlos stornieren bis'), when('freeCancelUntil'), T('Wer bis dahin storniert, bekommt Gezahltes zurück.'), T('leer = keine Regel')) : null),
+      payOn() ? after(field(T('Danach gilt'), text(() => draft.cancelNote ?? '', v => { draft.cancelNote = v; }, { max: 300, ph: T('z. B. Danach ist eine Rückzahlung nicht garantiert.') }),
+        T('Steht hinter „Stornierung bis … kostenfrei.“ auf der Anmeldeseite, in den Mails und beim Stornieren.'))) : null),
     // 3. Wer
-    card(T('Wer darf sich anmelden?'), accessField()),
+    card(T('Wer darf sich anmelden?'), accessField(),
+      rare('minors', draft.minors !== false, sw(T('„Unter 18“ abfragen'), T('Minderjährige nur mit volljähriger Aufsichtsperson vor Ort (Name Pflicht).'),
+        () => draft.minors !== false, v => { draft.minors = v; }))),
     // 4. Plätze
     card(T('Plätze und Warteliste'),
       sw(T('Plätze vergibt die Orga'), onOff(!auto,
@@ -820,16 +857,7 @@ function secGeneral() {
       el('div', { class: 'cols' },
         dayPlacesField(),
         field(T('Warteliste höchstens'), text(() => draft.maxWaitlist ?? '', v => { const n = v.trim() === '' ? null : Number(v); draft.maxWaitlist = Number.isFinite(n) ? n : v; }, { type: 'number', mode: 'numeric', ph: 'unbegrenzt', rule: 'maxWaitlist' }),
-          auto ? T('Zählt Personen. Ist auch die Warteliste voll, zeigt die Seite „ausgebucht“. Admins können trotzdem mehr daraufsetzen.') : T('Zählt Personen. Ein Richtwert für dich: Setzt du mehr auf die Warteliste, warnt die App, lässt es aber zu.'), T('leer = unbegrenzt, 0 = keine')))),
-    // 5. Stornieren (nur mit „Preise & Zahlung“: ohne Zahlung gibt es nichts zurückzuzahlen)
-    !payOn() ? null : card(T('Stornieren'),
-      field(T('Kostenlos stornieren bis'), when('freeCancelUntil'), T('Wer bis dahin storniert, bekommt Gezahltes zurück. Steht auf der Anmeldeseite, in den Mails und beim Stornieren. Höchstens bis „Ändern und Stornieren bis“.'), T('leer = keine Regel')),
-      draft.freeCancelUntil ? field(T('Danach gilt'), text(() => draft.cancelNote ?? '', v => { draft.cancelNote = v; }, { max: 300, ph: T('z. B. Danach ist eine Rückzahlung nicht garantiert.') }),
-        T('Steht hinter „Stornierung bis … kostenfrei.“')) : null),
-    // 6. „Unter 18“ (selten verstellt)
-    ...((kids => kids.length ? [card(T('Weitere Einstellungen'), ...kids)] : [])([
-      rare('minors', draft.minors !== false, sw(T('„Unter 18“ abfragen'), T('Minderjährige nur mit volljähriger Aufsichtsperson vor Ort (Name Pflicht).'),
-        () => draft.minors !== false, v => { draft.minors = v; }))].filter(Boolean))));
+          auto ? T('Zählt Personen. Ist auch die Warteliste voll, zeigt die Seite „ausgebucht“. Admins können trotzdem mehr daraufsetzen.') : T('Zählt Personen. Ein Richtwert für dich: Setzt du mehr auf die Warteliste, warnt die App, lässt es aber zu.'), T('leer = unbegrenzt, 0 = keine')))));
 }
 
 /** Höchstzahl je Tag: mit eigenen Zimmern für Tagesgäste, sonst für alle. */
@@ -917,7 +945,7 @@ function textBox(fields, label, key, o, note, extra, opt) {
   };
   fields.push({ key: 'seite:' + key, label: { infoText: T('Infotext'), privacyText: T('Datenschutz'), paymentText: T('Zahlungsinfo') }[key], field: t });
   setTimeout(check);
-  return el('div', { class: 'card vw-sec' }, field(label, el('div', { class: 'rich-ed' }, toolbar(t, T), key === 'privacyText' ? bracketMarks(t) : t), note, opt), extra ? extra(t) : null, warn);
+  return el('div', { class: 'card vw-sec', ...(key === 'privacyText' ? { id: 'feld-datenschutz', tabindex: '-1' } : {}) }, field(label, el('div', { class: 'rich-ed' }, toolbar(t, T), key === 'privacyText' ? bracketMarks(t) : t), note, opt), extra ? extra(t) : null, warn);
 }
 function secTexts() {
   const fields = [], box = (...a) => textBox(fields, ...a);
@@ -1261,7 +1289,9 @@ function secMeals() {
           el('div', { class: 'checks' },
             el('label', null, el('input', { type: 'checkbox', checked: m.veg, onchange: e => { m.veg = e.target.checked; changed(); } }), T('vegetarisch')),
             el('label', null, el('input', { type: 'checkbox', checked: m.vegan, onchange: e => { m.vegan = e.target.checked; changed(); } }), T('vegan'))),
-          help(T('Allergien und Unverträglichkeiten können immer als Freitext angegeben werden. Das Formular bittet darum, schwere Allergien zusätzlich direkt mit euch abzusprechen.')))) : null);
+          help(T('Allergien und Unverträglichkeiten können immer als Freitext angegeben werden. Das Formular bittet darum, schwere Allergien zusätzlich direkt mit euch abzusprechen.'))),
+        field(T('Hinweis der Küche'), text(() => m.kitchenNote, v => { m.kitchenNote = v; }, { multi: true, lines: 4, max: 600, ph: T('z. B. Wir kochen vegetarisch und vegan. Glutenfrei geht nach Absprache. Spuren von Nüssen können wir nicht ausschließen.') }),
+          T('Was die Küche leisten kann und was nicht. Steht auf der Anmeldeseite unter „Essen“ über dem Feld für Allergien und Unverträglichkeiten. Leer: kein Hinweis.'), T('optional'))) : null);
   return el('div', { class: 'vw-sec' },
     first ? offer : null,
     !payOn() ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Preise') }),
@@ -1364,6 +1394,19 @@ const decideDraft = {
   warteliste: { subject: T('Deine Anmeldung zu {Con}: Warteliste'), tpl: '', body: T('Hallo {Vorname},\n\nvielen Dank für deine Anmeldung zu {Con}. Leider sind alle Plätze vergeben. Das tut uns sehr leid.\n\nWir haben dich auf die Warteliste gesetzt (Anmeldung {Nummer}). Wird ein Platz frei, melden wir uns sofort bei dir.\n\nViele Grüße\nDie Orga') },
 };
 const openRegs = new Set();
+// Solange ein Finger oder die Maustaste gedrückt ist, wird die Liste nicht neu gezeichnet: Sonst verschwindet der Knopf unter dem Finger und der Klick verpufft
+// (Betrag eintippen, dann gleich auf „Bezahlt“: Das Verlassen des Feldes speichert und lädt die Liste neu).
+let pressed = false, afterPress = [];
+addEventListener('pointerdown', () => { pressed = true; }, true);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { pressed = false; for (const f of afterPress.splice(0)) f(); }, 0), true);
+const calm = f => (pressed ? afterPress.push(f) : f());
+/** „Bezahlt“ wird gerade gespeichert: id → gewünschter Stand. Die Liste zeigt ihn, bis der Server geantwortet hat. */
+const paying = new Map();
+async function setPaid(r, on) {
+  paying.set(r.id, on); render();
+  const ok = await act('orga/anmeldung/reg/' + r.id, { paid: on }, on ? T('Als bezahlt markiert.') : T('Nicht mehr bezahlt.'));
+  paying.delete(r.id); if (ok) render(); else await loadList(true).catch(() => {}); // abgelehnt: den Stand des Servers zeigen
+}
 let listNext = null;
 function loadList(force) {
   // Läuft schon ein Laden und etwas hat sich inzwischen geändert (zweiter Tipp auf „Bezahlt“): danach noch einmal laden – sonst zeigt die Liste den alten Stand
@@ -1374,7 +1417,7 @@ function loadList(force) {
   // Pinnwand-Personen für „verknüpfen“ gleich mitladen (Fehler dort sind nicht schlimm)
   listLoading = Promise.all([api('orga/anmeldung/liste'), api('orga/people').catch(() => ({ people: [] }))])
     .then(([d, pp]) => { list = d; boardPeople = pp.people || []; return d; })
-    .catch(e => { listErr = e.message; throw e; }).finally(() => { listLoading = null; if (current()?.id === from) render(); else renderQuiet(); });
+    .catch(e => { listErr = e.message; throw e; }).finally(() => { listLoading = null; calm(() => { if (current()?.id === from) render(); else renderQuiet(); }); });
   return listLoading;
 }
 /** „Neu laden“: Auch wenn sich nichts geändert hat, kommt eine Rückmeldung. */
@@ -1393,9 +1436,11 @@ function nightsTxt(days) {
 const loading = () => listErr
   ? el('div', { class: 'warn', role: 'alert' }, el('p', { style: 'margin:0 0 8px', text: listErr }), el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => loadList(true).catch(() => {}) }, T('Neu laden')))
   : (loadList().catch(() => {}), el('p', { class: 'help', text: T('Lädt …') }));
+let lastAct = Promise.resolve(); // nacheinander speichern: Die zweite Änderung soll die erste schon vorfinden
 async function act(path, body, ok) {
   try {
-    const r = await api(path, body);
+    const call = lastAct.then(() => api(path, body)); lastAct = call.catch(() => {});
+    const r = await call;
     const msg = [ok ? (typeof ok === 'function' ? ok(r) : ok) : '', ...(r.warnings || []).map(T)].filter(Boolean).join(' ');
     if (msg) toast(msg, r.warnings && r.warnings.length ? 8000 : 3500);
     await loadList(true);
@@ -1405,6 +1450,20 @@ async function act(path, body, ok) {
 
 const bank = bankView({ el, api, toast, help, euroTxt, fmtDate, fullName: p => fullName(p), rerender: () => render(), reload: () => loadList(true), list: () => list,
   prefix: () => (data.settings.refPrefix || ''), demo: () => !!data.demo, accounts: () => mods().konten && mods().pinnwand });
+/** Anmeldungen über 0, für deren Teilnahmeart inzwischen ein Preis eingetragen ist: nachrechnen oder bewusst bei 0 lassen (nur Admins). */
+function unpricedBox() {
+  const u = list.unpriced || []; if (!u.length || !payOn() || !isAdmin) return null;
+  const rows = u.map(x => ({ ...x, r: list.registrations.find(r => r.id === x.id) })).filter(x => x.r), sum = rows.reduce((a, x) => a + x.now, 0), n = rows.length;
+  const go = async (keep, question) => { if (confirm(question)) await act('orga/anmeldung/nachrechnen', { ids: rows.map(x => x.id), ...(keep ? { keep: true } : {}) }, keep ? T('Der Betrag bleibt bei 0.') : T('Beträge nachgerechnet.')); };
+  return el('div', { class: 'warn', role: 'note', id: 'unpriced' },
+    el('b', { text: n === 1 ? tf('Eine Anmeldung hat den Betrag {*}, obwohl die Teilnahme etwas kostet.', euroTxt(0)) : tf('{*} Anmeldungen haben den Betrag {*}, obwohl die Teilnahme etwas kostet.', n, euroTxt(0)) }),
+    el('p', { style: 'margin:4px 0 8px', text: T('Als sie eingingen, war noch kein Preis eingetragen. Mit diesem Betrag gibt es keine Rechnung.') }),
+    el('details', { class: 'mini' }, el('summary', null, T('Welche sind das?')), el('ul', null, rows.map(x => el('li', { translate: 'no', text: x.r.ref + ' · ' + x.r.persons.map(fullName).join(', ') + ' · ' + euroTxt(0) + ' → ' + euroTxt(x.now) })))),
+    el('div', { class: 'actions' },
+      el('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: () => go(false, [n === 1 ? tf('Den Betrag mit den jetzigen Preisen nachrechnen? Neu: {*}', euroTxt(sum)) : tf('{*} Beträge mit den jetzigen Preisen nachrechnen? Zusammen: {*}', n, euroTxt(sum)),
+        T('Es geht keine Mail raus. Sag den Leuten bitte selbst Bescheid, zum Beispiel mit einer Rundmail.')].join('\n\n')) }, T('Mit jetzigen Preisen nachrechnen')),
+      el('button', { type: 'button', class: 'btn btn-soft btn-sm', onclick: () => go(true, T('Diese Anmeldungen dauerhaft kostenlos lassen? Den Betrag kannst du später je Anmeldung ändern.')) }, T('Bei 0 lassen'))));
+}
 function secRegs() {
   if (!list) return loading();
   if (bank.isOpen() && payOn() && isAdmin) return bank.view();
@@ -1463,7 +1522,7 @@ function secRegs() {
     fchip('invited', T('Mit Einladung')), fchip('uninvited', T('Ohne Einladung')), fchip('ghost', T('Geghostet')), fchip('cancelled', T('Storniert')), fchip('all', T('Alle'), { always: true }), list.trash ? fchip('trash', T('Papierkorb'), { n: list.trash }) : null] : [];
   const nPers = shown.reduce((a, r) => a + r.persons.length, 0), selectable = isAdmin ? shown.filter(canZusage) : [], allPicked = selectable.length && selectable.every(r => selRegs.has(r.id));
   const kl = (v, t) => el('span', { class: 'kl' }, el('b', { text: v }), ' ' + t);
-  return el('div', { class: 'vw-sec' },
+  return el('div', { class: 'vw-sec' }, unpricedBox(),
     list.accessOpen && mods().konten ? el('div', { class: 'warn', role: 'note' }, el('span', { text: list.accessOpen === 1 ? (payOn() ? T('Eine bezahlte Anmeldung hat noch keinen Pinnwand-Zugang (von vor den Konten). ') : T('Eine Anmeldung mit zugesagtem Platz hat noch keinen Pinnwand-Zugang (von vor den Konten). '))
         : payOn() ? tf('{*} bezahlte Anmeldungen haben noch keinen Pinnwand-Zugang (von vor den Konten). ', list.accessOpen) : tf('{*} Anmeldungen mit zugesagtem Platz haben noch keinen Pinnwand-Zugang (von vor den Konten). ', list.accessOpen) }),
         el('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: list.mailReady ? null : true, onclick: async e => {
@@ -1774,8 +1833,8 @@ function regCard(r, sortable) {
             act('orga/anmeldung/reg/' + r.id, { amountOverride: c }, c === null ? T('Wieder berechneter Betrag.') : T('Betrag festgesetzt.')); });
           return w; })(), T('Leer = berechneter Betrag. Für Helfer oben den Haken setzen.')),
         payOn() && r.payWayName && !r.helper ? el('p', { class: 'help', style: 'margin:0' }, T('Zahlungsart:'), ' ', el('b', { translate: 'no', text: T(r.payWayName) })) : null, // i18n-ok: Name vom Server
-        (!r.helper || r.paidMs) && payOn() && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Bezahlt') }), el('small', { text: r.paidMs ? tf('seit {*}', new Date(r.paidMs).toLocaleDateString(window.CV?.locale || 'de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' })) + (r.paidAmount !== null && r.paidAmount !== undefined ? ' · ' + euroTxt(r.paidAmount) : '') : tf('Verwendungszweck {*}', r.ref) })),
-          el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Bezahlt'), checked: !!r.paidMs, onchange: e => act('orga/anmeldung/reg/' + r.id, { paid: e.target.checked }, e.target.checked ? T('Als bezahlt markiert.') : T('Nicht mehr bezahlt.')).then(ok => { if (!ok) e.target.checked = !!r.paidMs; }) })) : null,
+        (!r.helper || r.paidMs) && payOn() && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Bezahlt') }), el('small', { text: paying.has(r.id) ? T('Wird gespeichert …') : r.paidMs ? tf('seit {*}', new Date(r.paidMs).toLocaleDateString(window.CV?.locale || 'de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' })) + (r.paidAmount !== null && r.paidAmount !== undefined ? ' · ' + euroTxt(r.paidAmount) : '') : tf('Verwendungszweck {*}', r.ref) })),
+          el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Bezahlt'), checked: paying.get(r.id) ?? !!r.paidMs, disabled: paying.has(r.id) ? true : null, onchange: e => setPaid(r, e.target.checked) })) : null,
         (!r.helper || r.paidMs) && payOn() && r.status === 'confirmed' ? partialPayment(r) : null,
         payOn() && r.status === 'confirmed' && r.paidMs && r.open ? el('div', { class: 'warn' }, el('p', { style: 'margin:0 0 8px', text: tf('Noch offen: {*}.', euroTxt(r.open)) }),
           el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => act('orga/anmeldung/reg/' + r.id, { paid: true, settle: true }, T('Nachzahlung vermerkt.')) }, T('Nachzahlung erhalten'))) : null,
@@ -2226,7 +2285,7 @@ function secInvites() {
       send: async () => { const r = await api('orga/einladungen', { from, only: picked(invReview).map(g => g.email), subject: invDraft.subject, message: invDraft.body }); toast(r.queued === 1 ? T('1 Einladung ist unterwegs.') : tf('{*} Einladungen sind unterwegs. Der Rest geht automatisch in Portionen raus.', r.queued), 6000); } });
   } }, n ? n + (n === 1 ? T(' Einladung prüfen und verschicken …') : T(' Einladungen prüfen und verschicken …')) : T('Niemand mehr einzuladen'));
   return el('div', { class: 'vw-sec' },
-    warn.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: T('Hinweise') }), el('ul', null, warn.map(w => el('li', { text: w })))) : null,
+    warn.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: T('Hinweise') }), el('ul', null, warn.map(w => el('li', null, linked(w))))) : null,
     el('div', { class: 'card vw-sec' }, el('h3', { text: T('Einladungstext') }),
       textEditor({ kind: 'einladung', api, toast, draft: invDraft, rerender: render, subjectPh: T('Einladung: {Con}'),
         note: T('Unten hängt die App den persönlichen Anmeldelink (Angaben schon eingetragen) und einen Link zum Abmelden an.') }),
@@ -2533,22 +2592,25 @@ function manualCard() {
 }
 
 /* ---------- Speichern ---------- */
-$('save').addEventListener('click', async () => {
+/** Alles aus der Leiste speichern; true = es hat geklappt. */
+async function saveAll() {
   tried = true; saveErr = '';
   const open = openProblems()[0];
-  if (open) { syncSave(); showProblem(open); return; } // Meldung steht am Feld und in der Leiste
+  if (open) { syncSave(); showProblem(open); return false; } // Meldung steht am Feld und in der Leiste
   // Bis die Antwort da ist, nimmt der Bereich nichts an: Sie ersetzt den Entwurf, Getipptes ginge sonst unbemerkt verloren
   const b = $('save'), no = $('discard'), main = $('main'); b.disabled = no.disabled = main.inert = true; $('save-state').textContent = T('Wird gespeichert …');
   try {
     for (const f of forms.filter(x => x.dirty() || (x === forms[0] && bad.size))) await f.save();
     inv = null; // Einladungen zeigen den Stand der Anmeldung – nach dem Speichern neu laden
-    const notes = saveNotes.splice(0); syncSave(); render(); toast([T('Gespeichert.'), ...notes].join(' '), notes.length ? 15000 : undefined);
+    const notes = saveNotes.splice(0); syncSave(); render(); toast([T('Gespeichert.'), ...notes].join(' '), notes.length ? 15000 : undefined); return true;
   }
-  catch (e) { saveErr = e.message; syncSave(); render(); } // steht in der Leiste, bis etwas geändert wird
+  catch (e) { saveErr = e.message; syncSave(); render(); return false; } // steht in der Leiste, bis etwas geändert wird
   finally { b.disabled = no.disabled = main.inert = false; }
-});
+}
+$('save').addEventListener('click', saveAll);
 liveNumbers(document, say);
-$('discard').addEventListener('click', () => { forms.forEach(f => { if (f.dirty() || (f === forms[0] && bad.size)) f.discard(); }); syncSave(); render(); });
+const discardAll = () => { forms.forEach(f => { if (f.dirty() || (f === forms[0] && bad.size)) f.discard(); }); syncSave(); render(); };
+$('discard').addEventListener('click', discardAll);
 
 /* ---------- Start ---------- */
 async function start() {

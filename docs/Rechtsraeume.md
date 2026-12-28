@@ -1,6 +1,6 @@
 # Land & Recht
 
-Was die App je nach Land anders macht, worauf das beruht und was ihr selbst klären müsst. Stand: 26. Dezember 2026.
+Was die App je nach Land anders macht, worauf das beruht und was ihr selbst klären müsst. Stand: 28. Dezember 2026.
 
 > **Keine Rechtsberatung.** Diese Übersicht und alle Vorlagen der App sind unverbindliche Hilfen. Sie wurden an Gesetzestexten und Behördenseiten nachgelesen, aber nicht anwaltlich geprüft. Ob sie zu eurer Veranstaltung passen, entscheidet ihr als Veranstalter. **⚖️ heißt: Hier empfehlen wir eine Rechts- oder Steuerberatung.**
 
@@ -19,6 +19,17 @@ Das Land steht unter *Einstellungen › Land & Recht*. Es gilt für die ganze In
 | Papier | A4 | A4 | A4 | A4 | Letter |
 
 „Anderes Land“ bekommt neutrale Vorlagen ohne Paragrafen, mit Lücken zum Ausfüllen. Für die USA erscheinen die englischen Texte in amerikanischer Schreibweise.
+
+## Rechtsform und Steuerstatus
+
+Unter *Einstellungen › Land & Recht* und im Einrichtungsassistenten wählt ihr nach dem Land eure Rechtsform und, wo es sie gibt, den Steuerstatus. Daraus macht die App Vorschläge. Übernommen wird nur, was ihr anhakt. Bestehende Cons mit eigenen Rechnungseinstellungen und fertige Rechnungen ändern sich nicht. ⚖️ Welche Form ihr habt und was daraus folgt, klärt ihr selbst.
+
+- Privatveranstaltung: gemeint sind Treffen unter Freunden und Familie. Rein persönliche Seiten brauchen in Deutschland meist kein Impressum ([§ 18 MStV](https://www.gesetze-bayern.de/Content/Document/MStV-18)), und die DSGVO gilt nicht für rein persönliche Tätigkeiten ([Art. 2 Abs. 2](https://eur-lex.europa.eu/eli/reg/2016/679/oj/deu)). Beides ist in der App nicht vorangehakt. ⚖️ Kann sich jeder anmelden, passt die Einordnung nicht.
+- Deutschland: Pflichtangaben nach [§ 5 DDG](https://www.gesetze-im-internet.de/ddg/__5.html). Kleinunternehmer kann sein, wer im Vorjahr höchstens 25.000 € und im laufenden Jahr höchstens 100.000 € umgesetzt hat ([§ 19 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)). In der GbR haften alle persönlich ([§ 721 BGB](https://www.gesetze-im-internet.de/bgb/__721.html)), im nicht eingetragenen Verein haftet, wer für ihn Verträge schließt ([§ 54 BGB](https://www.gesetze-im-internet.de/bgb/__54.html)). Gemeinnützigkeit befreit nicht von selbst von der Umsatzsteuer ([§ 4](https://www.gesetze-im-internet.de/ustg_1980/__4.html) und [§ 12 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html)).
+- Österreich: Pflichtangaben nach [§ 5 ECG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=20001703&Paragraf=5) und [§ 25 MedienG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10000719&Paragraf=25). Grenze für Kleinunternehmer: 55.000 € im Jahr ([§ 6 UStG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004873&Paragraf=6)). Vereine nennen die ZVR-Zahl ([§ 18 VerG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=20001917&Paragraf=18)). In der GesbR haften alle gemeinsam ([§ 1199 ABGB](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10001622&Paragraf=1199)).
+- Schweiz: Die Mehrwertsteuerpflicht beginnt meist bei 100’000 Franken Umsatz im Jahr, für gemeinnützige Institutionen und ehrenamtlich geführte Kulturvereine bei 250’000 Franken ([ESTV](https://www.estv.admin.ch/estv/de/home/mehrwertsteuer/mwst-steuerpflicht.html)).
+- Großbritannien: VAT-Registrierung ab [90.000 £](https://www.gov.uk/register-for-vat) steuerpflichtigem Umsatz in zwölf Monaten. Firmen nennen Nummer und Sitz ([SI 2015/17](https://www.legislation.gov.uk/uksi/2015/17/regulation/25)). In einer [Unincorporated Association](https://www.gov.uk/unincorporated-associations) haften die Mitglieder persönlich.
+- USA: Formen nach [IRS](https://www.irs.gov/businesses/small-businesses-self-employed/business-structures) und [SBA](https://www.sba.gov/business-guide/launch-your-business/choose-business-structure). Die Befreiung nach [501(c)(3)](https://www.irs.gov/charities-non-profits/charitable-organizations/exemption-requirements-501c3-organizations) betrifft die Einkommensteuer, die Sales Tax regelt jeder Bundesstaat.
 
 ## Anmelden und bezahlen
 

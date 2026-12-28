@@ -49,3 +49,24 @@ it('Kalenderjahr, Geschäftsjahr, je Con – auch gelöschte Cons, nur für Admi
   await DB().prepare("UPDATE expenses SET currency = 'GBP' WHERE id = '3'").run();
   expect((await call('admin/guv?von=2024-01-01&bis=2024-12-31', undefined, T)).status, 'gemischte Währungen').toBe(409);
 });
+
+it('Eine Con: alle Jahre zusammen, mit offenen Posten, gleich wie unter „Ausgaben“', async () => {
+  const T = { token: (await call('admin/login', { username: 'admin', password: 'geheim-genug-123' })).data.token };
+  await DB().prepare("UPDATE expenses SET currency = 'EUR'").run();
+  const one = async (id: string) => { const r = await call('admin/guv?con=' + id, undefined, T); expect(r.status, JSON.stringify(r.data)).toBe(200); return r.data; };
+  const x = await one('x');
+  expect(x.cons).toMatchObject([{ name: 'X-Con', paid: 15000, refunded: 2000, spent: 8000, exists: false }]);
+  expect(x).toMatchObject({ con: 'x', open: 0, outstanding: 0, flowFrom: '2023-11-20', flowTo: '2024-02-01' });
+  expect(await one('y')).toMatchObject({ outstanding: 999, cons: [{ paid: 4000, spent: 6000 }] });
+  expect(x.choice.map((c: any) => [c.name, c.exists])).toEqual([['Q', true], ['X-Con', false], ['Alt y', false]]);
+
+  // laufende Con mit offener Anmeldung und unbezahlter Ausgabe: dieselben Zahlen wie in der Con unter „Ausgaben“
+  await anmelden('offen@example.org');
+  await call(C + 'orga/module', { modules: { ausgaben: true } }, T);
+  for (const [number, amount, paidDate] of [['B1', 1234, ''], ['B2', 777, day(0)]]) expect((await call(C + 'orga/ausgaben', { category: 'food', date: day(0), number, payee: 'Markt', note: '', amount, paidDate }, T)).status).toBeLessThan(300);
+  const id = x.choice[0].id, q = await one(id), sum = (await call(C + 'orga/ausgaben', undefined, T)).data.sum, c = q.cons[0] || { paid: 0, refunded: 0, spent: 0 };
+  expect([c.paid, c.refunded, c.spent, q.open, q.outstanding]).toEqual([sum.paid, sum.refunded, sum.spent, sum.open, sum.outstanding]);
+  expect(q.open).toBe(2500);
+  expect((await call('admin/guv?con=gibtsnicht', undefined, T)).status).toBe(404);
+  expect((await call('admin/guv?con=x')).status).toBe(401);
+});

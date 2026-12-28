@@ -46,5 +46,7 @@
   "public/melden.js",
   "public/pflichtfelder.js",
   "public/verwaltung-meldungen.js",
-  "public/verwaltung-rechtliches.js"
+  "public/verwaltung-rechtliches.js",
+  "public/rechtsform-karte.js",
+  "public/ungespeichert.js"
 ]

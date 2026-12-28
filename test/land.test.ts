@@ -27,7 +27,7 @@ it('Land: Vorgabe Deutschland, nur Admins ändern es, es gilt für Kontaktseite,
   const T = (await call('/api/setup', { setupCode: 'test-einrichtungscode', instanceName: 'T', password: 'geheim-genug-123',
     con: { name: 'Land', slug: 'land', firstDay: day(30), lastDay: day(32), startTime: '14:00', endTime: '13:00' } })).data.token;
   expect((await call('/api/status')).data.land).toBe('DE');
-  expect((await call('/api/admin/land', undefined, T)).data).toEqual({ land: 'DE', chosen: false, address: '' });
+  expect((await call('/api/admin/land', undefined, T)).data).toMatchObject({ land: 'DE', chosen: false, address: '', form: null });
   expect((await call('/api/admin/land')).status).toBe(401);
   expect((await call('/api/admin/land', { land: 'CH' })).status).toBe(401);
   expect((await call('/api/admin/land', { land: 'FR' }, T)).status).toBe(400);

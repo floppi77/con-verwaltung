@@ -601,7 +601,7 @@ test('Zahlung: eigener Bereich, Verwendungszweck mit Beispiel, Kontodaten stehen
   await p.locator('.pay-found button').click(); await expect(t).toHaveValue('Bitte überweise.\nFrist: 14 Tage.'); await expect(p.locator('.pay-found')).toBeHidden();
   // ohne Überweisung bleibt der Verwendungszweck erreichbar (PayPal und Co. brauchen ihn auch)
   await p.locator('.way[data-rule=payTransfer]').getByRole('switch').first().click(); await expect(p.locator('#pay-iban')).toHaveCount(0); await expect(p.locator('.pay-ref')).toBeVisible(); await clean(p);
-  await p.goto('/c/' + slug + '/verwaltung#texte'); await expect(p.locator('main')).toContainText('Infotext zur Con'); await expect(p.locator('main')).not.toContainText('Zahlungswege');
+  await p.goto('/c/' + slug + '/verwaltung#texte'); await p.locator('dialog.leave-pop').getByRole('button', { name: 'Ohne Speichern weiter' }).click(); await expect(p.locator('main')).toContainText('Infotext zur Con'); await expect(p.locator('main')).not.toContainText('Zahlungswege');
   await p.goto('/c/' + slug + '/verwaltung#rechtliches'); await expect(p.locator('main')).toContainText('Widerrufsrecht'); await expect(p.locator('main')).not.toContainText('Zahlungsart');
 });
 
@@ -883,8 +883,8 @@ test('Übernachtung: Auswahl wechseln, Hinweis bei 0 Plätzen, ohne Zimmer keine
   const slug = await eigene(), p = await open('admin', '/c/' + slug + '/verwaltung#zimmer');
   await expect(p.locator('#main .warn b', { hasText: '0 Plätze mit Übernachtung' })).toBeVisible(); await clean(p);
   await p.locator('#main .seg label', { hasText: 'Jeder kümmert sich selbst darum' }).click();
-  await expect(p.getByLabel(/^Plätze pro Tag/)).toBeVisible(); await expect(p.locator('#main')).not.toContainText('Tagesgäste'); await clean(p);
-  await p.locator('#savebar button.btn-primary').click(); await expect(p.locator('#savebar')).toBeHidden();
+  await expect(p.getByLabel(/^Plätze pro Tag/)).toBeVisible(); await expect(p.locator('#main .card').first()).not.toContainText('Tagesgäste'); await clean(p); // die Hinweise oben gelten bis zum Speichern dem alten Stand
+  await p.locator('#savebar button.btn-primary').click(); await expect(p.locator('#savebar')).toBeHidden(); await expect(p.locator('#main')).not.toContainText('Tagesgäste');
   const g = await open('gast', '/c/' + slug + '/anmeldung'), name = id();
   await g.locator('[data-k=email]').fill(name.toLowerCase() + '@example.org');
   for (let n = 0; n < 7 && !await g.locator('.banner.ok').count(); n++) {

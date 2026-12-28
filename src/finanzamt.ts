@@ -264,7 +264,7 @@ function expensesCsv(r: Report) {
     : ['Convention','Document date','Reference','Payee','Category','Note','Amount','VAT included','Bought in for overnight guests','Currency','Status','Paid on','Included in paid costs','Recorded (UTC)','Payment recorded (UTC)','Cancelled (UTC)','Reason','Receipt file','SHA-256'],
     ...r.expenses.map(e => [conCell(r),x.date(e.date),e.number,e.payee,categories[e.category][de?0:1],e.note,money(x,e.amount),e.tax ? money(x,e.tax) : '',e.travel ? money(x,e.travel) : '',e.currency,
       expenseStatus(e,de),x.date(e.paidDate),money(x,e.paidDate && !e.cancelledMs ? e.amount : 0),iso(e.createdMs),iso(e.paidRecordedMs),
-      iso(e.cancelledMs),e.cancelReason,receiptPath(e,de),e.hash])]);
+      iso(e.cancelledMs),e.cancelReason,e.gone ? (de ? 'ausgelagert' : 'moved out') : receiptPath(e,de),e.hash])]);
 }
 
 export function paymentsCsv(r: Report) {
@@ -405,7 +405,7 @@ export async function financeExport(env: Env, conId: unknown) {
   const x = TX[r.variant], margin = await marginReport(env, r.con.id);
   return json({ base: fileBase(r), sample: r.con.sample, variant: r.variant, currency: r.currency, names: x.names, readmeName: x.readmeName, readme: r.con.sample ? x.sampleReadme + '\r\n' : '', con: r.con, sum: r.sum, madeMs: r.madeMs, pdf: b64(summaryPdf(r)), eventsCsv: await eventsCsv(env,r), positionsCsv: positionsCsv(r), paymentsCsv: paymentsCsv(r), invoicesCsv: invoicesCsv(r),
     expensesCsv: r.expenses.length ? expensesCsv(r) : '', ...(margin ? { marginFile: marginFile(r.variant), marginCsv: marginCsv(margin, r.variant, r.con.name, r.con.sample) } : {}),
-    receipts: r.expenses.filter(e=>e.receipt).map(e=>({id:e.id,path:receiptPath(e,r.variant==='de'),hash:e.hash,createdMs:e.createdMs})),
+    receipts: r.expenses.filter(e=>e.receipt && !e.gone).map(e=>({id:e.id,path:receiptPath(e,r.variant==='de'),hash:e.hash,createdMs:e.createdMs})),
     invoices: r.invoices.map(i => ({ id: i.id, number: i.number, kind: i.kind })) });
 }
 /** Admin: PDF einer Rechnung (auch aus einer gelöschten Con). */

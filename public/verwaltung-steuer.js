@@ -6,13 +6,15 @@ import { flag } from './pflichtfelder.js';
 import { rateText, servicesOf, splitHas, splitOn, taxInMargin } from './steuer.js';
 
 const LEGS = ['meals', 'program', 'other'];
+/** Fester Betrag fürs Eingabefeld, immer mit zwei Nachkommastellen: 250 → „2,50“, englisch „2.50“ */
+const sum = c => num((c / 100).toFixed(2));
 const num = v => v == null || v === '' ? '' : String(v).replace('.', window.CV?.lang === 'en' ? '.' : ',');
 const cents = v => centsIn(String(v ?? '').replace('%', ''), { lang: window.CV?.lang, symbol: window.CV?.currencySymbol });
 const rateIn = v => { const t = String(v ?? '').trim().replace(',', '.').replace(/\s*%$/, ''); return /^\d{1,2}(\.\d{1,4})?$/.test(t) ? Number(t) : null; };
 
 /** Gespeicherte Aufteilung → Eingabefelder (Text). */
 export function splitDraft(split) {
-  const leg = x => ({ kind: x?.kind || 'fixed', amount: x ? num(x.amount / 100) : '', rate: num(x?.rate), name: x?.name || '', drinks: x?.drinks ? num(x.drinks / 100) : '', drinksRate: num(x?.drinksRate) });
+  const leg = x => ({ kind: x?.kind || 'fixed', amount: !x ? '' : x.kind === 'percent' ? num(x.amount / 100) : sum(x.amount), rate: num(x?.rate), name: x?.name || '', drinks: !x?.drinks ? '' : x.drinksKind === 'fixed' ? sum(x.drinks) : num(x.drinks / 100), drinksKind: x?.drinksKind === 'fixed' ? 'fixed' : 'percent', drinksRate: num(x?.drinksRate) });
   return { on: splitOn(split), ...Object.fromEntries(['night', 'day'].map(s => [s, Object.fromEntries(LEGS.map(k => [k, leg(split?.[s]?.[k])]))])) };
 }
 /** Eingabefelder → Aufteilung zum Speichern. problems: [Feld, Meldung]. */
@@ -30,8 +32,9 @@ export function splitOut(d) {
       const v = { kind: x.kind, amount, rate };
       if (k === 'other') { v.name = x.name.trim(); if (!v.name) problems.push([at + '.name', T('Bitte einen Namen eintragen.')]); }
       if (k === 'meals') {
-        const drinks = cents(x.drinks); if (drinks === null || drinks > 10000) problems.push([at + '.drinks', T('Bitte einen Anteil von 0 bis 100 % eintragen.')]);
-        else if (drinks) { v.drinks = drinks; v.drinksRate = rateIn(x.drinksRate); if (v.drinksRate === null) problems.push([at + '.drinksRate', T('Bitte einen Steuersatz eintragen, z. B. 19.')]); }
+        const fixed = x.drinksKind === 'fixed', drinks = cents(x.drinks);
+        if (drinks === null || drinks > (fixed ? 1000000 : 10000)) problems.push([at + '.drinks', T(fixed ? 'Bitte einen Betrag wie 12,50 eintragen.' : 'Bitte einen Anteil von 0 bis 100 % eintragen.')]);
+        else if (drinks) { v.drinks = drinks; if (fixed) v.drinksKind = 'fixed'; v.drinksRate = rateIn(x.drinksRate); if (v.drinksRate === null) problems.push([at + '.drinksRate', T('Bitte einen Steuersatz eintragen, z. B. 19.')]); }
       }
       res[k] = v;
     }
@@ -45,7 +48,7 @@ export function showProblems(root, problems) {
   first?.focus();
 }
 
-/** o: { el, field, help, money, prices, rates(): {main, night, day} als Eingabetext, code } */
+/** o: { el, field, help, money, prices, offers: {night, day}, rates(): {main, night, day} als Eingabetext, code } */
 export function splitBox(d, o) {
   const { el, field, help } = o, body = el('div', { class: 'vw-sec' }), sum = {};
   const NAME = { food: T('Speisen'), meals: T('Verpflegung'), drinks: T('Getränke'), program: T('Programm') };
@@ -55,7 +58,8 @@ export function splitBox(d, o) {
       const parts = servicesOf(x.cents, p, x.fed, main), want = LEGS.filter(k => (k !== 'meals' || x.fed) && p[k]?.kind === 'fixed').reduce((a, k) => a + p[k].amount, 0);
       return el('div', { class: 'sv-ex' }, el('div', { class: 'sv-h' }, el('b', { text: T(x.label) }), el('b', { text: o.money(x.cents) })),
         ...parts.map(y => el('div', { class: 'sv-l' }, el('span', { text: y.key === 'main' ? (s === 'night' ? T('Übernachtung') : T('Teilnahme')) : y.name || NAME[y.key] }), el('span', { class: 'sv-r', text: rateText(y.rate, window.CV?.lang === 'en') }), el('span', { text: o.money(y.cents) }))),
-        want > x.cents ? el('p', { class: 'warn', text: T('Die Beträge sind zusammen höher als dieser Preis. Bitte prüfen.') }) : null);
+        want > x.cents ? el('p', { class: 'warn', text: T('Die Beträge sind zusammen höher als dieser Preis. Bitte prüfen.') }) : null,
+        x.fed && p.meals?.drinksKind === 'fixed' && p.meals.drinks > parts.filter(y => ['food', 'meals', 'drinks'].includes(y.key)).reduce((a, y) => a + y.cents, 0) ? el('p', { class: 'warn', text: T('Der Betrag für Getränke ist höher als der Anteil der Verpflegung. Dann zählt der ganze Anteil als Getränke.') }) : null);
     })));
   } };
   const text = (s, k, key, a = {}) => el('input', { type: 'text', inputmode: key === 'name' ? null : 'decimal', maxlength: key === 'name' ? 40 : 9, value: d[s][k][key], 'data-split': s + '.' + k + '.' + key, oninput: e => { d[s][k][key] = e.target.value; draw(); }, ...a });
@@ -64,10 +68,15 @@ export function splitBox(d, o) {
     const bare = k === 'other', open = !bare || !!(d[s][k].amount || d[s][k].name); // selten gebraucht: erst auf Tippen offen
     return el(bare ? 'details' : 'fieldset', { class: 'sp-leg', open: bare && open ? true : null }, el(bare ? 'summary' : 'legend', { text: title }), hint ? help(hint) : null, k === 'other' ? field(T('Name der Leistung'), text(s, k, 'name', { placeholder: T('z. B. Shuttle') })) : null,
       el('div', { class: 'sp-two' }, field(T('Anteil am Preis'), el('div', { class: 'way-dis' }, text(s, k, 'amount', { placeholder: '0' }), unit)), field(T('Steuersatz in %'), text(s, k, 'rate'))),
-      k === 'meals' ? el('div', { class: 'sp-two' }, field(T('Davon Getränke in %'), text(s, k, 'drinks', { placeholder: '0' })), field(T('Steuersatz Getränke in %'), text(s, k, 'drinksRate'))) : null);
+      k === 'meals' ? el('div', { class: 'sp-two' }, field(T('Davon Getränke'), el('div', { class: 'way-dis' }, text(s, k, 'drinks', { placeholder: '0' }),
+        el('select', { 'aria-label': T('Getränke angeben in'), onchange: e => { d[s][k].drinksKind = e.target.value; draw(); } }, ...[['percent', '%'], ['fixed', window.CV.currencySymbol]].map(([v, t]) => el('option', { value: v, selected: d[s][k].drinksKind === v ? true : null }, t))))),
+        field(T('Steuersatz Getränke in %'), text(s, k, 'drinksRate'))) : null);
   };
   const stays = ['night', 'day'].filter(s => o.prices[s].length);
-  const fill = () => { for (const s of Object.keys(sum)) delete sum[s]; body.replaceChildren(...(!d.on ? [] : !stays.length ? [help(T('Trage zuerst unter „Verpflegung & Preise“ Preise ein.'))] : [
+  // Angebotene Teilnahmearten ohne Preis: als Warnung mit dem Weg dorthin
+  const offers = o.offers || {}, missing = [offers.night === 'none' ? T('Für Übernachtungsgäste ist noch kein Preis eingetragen.') : '', offers.day === 'none' ? T(offers.night === 'off' ? 'Für Teilnehmende ist noch kein Preis eingetragen.' : 'Für Tagesgäste ist noch kein Preis eingetragen.') : ''].filter(Boolean);
+  const lack = () => !missing.length && stays.length ? [] : [el('div', { class: 'warn', role: 'note' }, (missing.join(' ') || T('Diese Con hat noch keinen Preis.')) + ' ', el('a', { href: '#essen', text: T('Preise eintragen') }))];
+  const fill = () => { for (const s of Object.keys(sum)) delete sum[s]; body.replaceChildren(...(!d.on ? [] : !stays.length ? lack() : [...lack(),
     help(o.margin ? T('Trage ein, welcher Teil des Preises auf deine eigenen Leistungen entfällt, je Nacht oder Tag. Dieser Teil wird normal versteuert. Teilnehmende zahlen dadurch weder mehr noch weniger.') : T('Trage ein, welcher Teil des Preises auf jede Leistung entfällt, je Nacht oder Tag. Was übrig bleibt, ist die Übernachtung oder die Teilnahme mit dem Satz von oben. Teilnehmende zahlen dadurch weder mehr noch weniger. Ermäßigungen und Rabatte verteilen sich anteilig.')),
     !o.code || o.code === 'DE' ? help(T('Hinweis für Deutschland: Enthält ein Preis Speisen und Getränke zusammen, beanstandet es die Finanzverwaltung nicht, wenn 30 % davon als Getränke gelten (Abschnitt 10.1 Abs. 12 UStAE).')) : null,
     ...stays.map(s => el('div', { class: 'sp-stay' }, el('h4', { text: s === 'night' ? T('Übernachtungsgäste, je Nacht') : o.prices.night.length ? T('Tagesgäste, je Tag') : T('Teilnehmende, je Tag') }),
@@ -83,8 +92,8 @@ export function splitBox(d, o) {
 export const marginLand = code => ['', 'DE', 'AT'].includes(code || '');
 /** Gespeicherte Einkaufskosten → Eingabefelder. day: Steuersatz der Tagesgäste (normal versteuert). */
 export function marginDraft(cfg, code, types = []) {
-  const m = cfg.margin, eur = v => v ? num(v / 100) : '';
-  return { rate: num(m?.rate ?? (code === 'AT' ? 20 : 19)), stay: eur(m?.stay), meals: eur(m?.meals), types: Object.fromEntries(Object.entries(m?.types || {}).filter(([k]) => types.some(t => t.id === k)).map(([k, v]) => [k, num(v / 100)])), day: num(cfg.dayRate ?? cfg.taxRate),
+  const m = cfg.margin, eur = v => v ? sum(v) : '';
+  return { rate: num(m?.rate ?? (code === 'AT' ? 20 : 19)), stay: eur(m?.stay), meals: eur(m?.meals), types: Object.fromEntries(Object.entries(m?.types || {}).filter(([k]) => types.some(t => t.id === k)).map(([k, v]) => [k, sum(v)])), day: num(cfg.dayRate ?? cfg.taxRate),
     parts: splitDraft({ night: m?.own, day: cfg.split?.day }) };
 }
 /** Eingabefelder → Einstellungen zum Speichern. */

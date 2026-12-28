@@ -218,7 +218,7 @@ const DAY = 864e5;
 export const STEPS = ['sensitive', 'messages', 'regs', 'board'] as const;
 export type Step = typeof STEPS[number];
 export const AUTO_DAYS = [1, 3, 7, 14, 30, 60, 90, 180, 365] as const;
-const STEP_NAME: Record<Step, string> = { sensitive: 'Sensible Daten', messages: 'Private Nachrichten', regs: 'Anmeldedaten', board: 'Pinnwand-Daten' };
+export const STEP_NAME: Record<Step, string> = { sensitive: 'Sensible Daten', messages: 'Private Nachrichten', regs: 'Anmeldedaten', board: 'Pinnwand-Daten' };
 const RUN: Record<Step, (env: Env, con: ConRow) => Promise<void>> = { sensitive: doSensitive, messages: doMessages, regs: doRegistrations, board: doBoard };
 /** Eingestellte Automatik einer Con: Schritt → Tage nach dem Ende (fehlt = aus). */
 export function autoOf(con: ConRow): Partial<Record<Step, number>> {

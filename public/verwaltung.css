@@ -555,8 +555,15 @@ body:has(#savebar:not([hidden])) .pickbar{bottom:84px}
 .acct-bar{margin:0;padding:10px 14px}
 .acct-bar .actions{align-items:center;flex-wrap:wrap}
 /* Con › Module */
-.mod-row{padding:10px 0;border-bottom:1px solid var(--border)}
-.mod-row:last-child{border-bottom:0}
+/* Module: Kacheln, am PC zwei nebeneinander */
+.mod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px;align-items:start}
+.mod-row{border:1px solid var(--border);border-radius:12px;padding:4px 14px 8px}
+.mod-row .switch{min-height:48px;padding:6px 0}
+.mod-row details.mini{margin:0}.mod-row details.mini>summary{font-size:13px}
+.mod-row details.mini p{margin:2px 0 4px;color:var(--muted);font-size:14px;line-height:1.45}
+.mod-off b,.mod-off .mod-ic{color:var(--muted)}
+/* Anmeldung › Status: „Vorab prüfen“ und die Zahlen in einer Zeile */
+.reg-line{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .mod-row b{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .mod-row b>span{flex:0 0 auto}
 .mod-ic{display:inline-flex;color:var(--muted)}
@@ -783,7 +790,7 @@ body:has(#savebar:not([hidden])) .pickbar{bottom:84px}
 .aus-t{display:grid;min-width:0}
 .aus-m{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .aus.off .aus-m{color:var(--muted);text-decoration:line-through}
-.aus-do{display:flex;flex-wrap:wrap;align-items:end;gap:10px}.aus-do label{flex:0 1 240px}
+.aus-do{display:flex;flex-wrap:wrap;align-items:end;gap:10px}.aus-do label{flex:0 1 240px}.aus-nr{display:grid;gap:8px}.aus-nr .aus-do label{flex:1 1 240px;max-width:360px}.aus-nr p{margin:0}
 .aus-storno>summary{cursor:pointer;color:var(--danger);font-weight:600;min-height:32px}
 .aus-storno[open]>summary{margin-bottom:6px}
 .aus-top{gap:10px}
@@ -845,6 +852,7 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 .gv-cons th small{display:block;color:var(--muted);font-weight:500;font-size:13px}
 .gv-cons td.pos{font-weight:750}.gv-cons td.neg{font-weight:750;color:var(--danger)}
 .gv-pick{gap:14px}
+.gv-con{flex:1 1 16rem;min-width:0}.gv-con select{width:100%;min-height:44px}
 .gv-when{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.gv-when>b{font-size:19px;min-width:4.2em;text-align:center;font-variant-numeric:tabular-nums}
 .gv-step{min-width:44px;min-height:44px;font-size:22px;line-height:1;padding:0}
 .gv-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}.gv-demo{justify-self:start}
@@ -1064,3 +1072,57 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
   .zs-done{padding:8px 10px}
   .zs-row .btn{flex-basis:110px;padding:0 8px}
 }
+
+/* Con › Vorlagen: Liste und Vergleich */
+.vg-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr)}
+.vg-item{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--border);min-width:0;overflow-wrap:anywhere}
+.vg-item:first-child{border-top:0}
+.vg-item small{color:var(--muted);font-size:13px}
+.vg-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vg-pick{display:grid;gap:4px;min-width:0;font-weight:700;font-size:13px}
+.vg-pick select{text-overflow:ellipsis}
+.vg-group{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.vg-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;overflow-wrap:anywhere}
+.vg-tbl th,.vg-tbl td{padding:8px 8px 8px 0;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.vg-tbl thead th{font-size:13px;color:var(--muted)}
+.vg-tbl tbody th{font-weight:700}
+.vg-text{white-space:pre-wrap;margin-top:6px;font-weight:400}
+.vg-src{display:none}
+@media (max-width:600px){
+  .vg-picks{grid-template-columns:minmax(0,1fr)}
+  .vg-tbl,.vg-tbl tbody,.vg-tbl tr,.vg-tbl th,.vg-tbl td{display:block}
+  .vg-tbl thead{display:none}
+  .vg-tbl tr{padding:8px 0;border-bottom:1px solid var(--border)}
+  .vg-tbl th,.vg-tbl td{border:0;padding:2px 0}
+  .vg-src{display:block;font-size:12.5px;color:var(--muted);font-weight:700}
+}
+.vg-tbl td>span:not(.vg-src){white-space:pre-line}
+
+/* Kästen: links derselbe Streifen wie am gewählten Menüpunkt, aber blasser. Als innerer Schatten folgt er der Rundung. Nicht in Dialogen und nicht bei Kästen im Kasten. */
+.vw-main .card,.set-body .card{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--mark) 42%,transparent),var(--shadow)}
+.vw-main .card .card,.set-body .card .card,dialog .card{box-shadow:none}
+.vw-main .rep-card.is-open{box-shadow:var(--shadow)} /* offene Meldung hat ihren eigenen Warnstreifen */
+
+/* Rechnungen (Formular) */
+.rf-sec{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding-top:14px;border-top:1px solid var(--border);min-width:0}
+.rf-sec>h4{margin:0;font-size:15px}
+.rf-sec>.help,.rf-sec>.f>.help{margin:0}
+.rf-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.rf-cols>.f{min-width:0;margin:0}
+.rf details.mini p{margin:4px 0 0}
+.rf .note details.mini{margin-top:4px}
+.warn a{color:inherit;font-weight:700;text-decoration:underline}
+.rf-why{display:grid;gap:6px}
+.rf-bulk,.rf-results{list-style:none;margin:0;padding:0;display:grid}
+.rf-bulk>li,.rf-results>li{border-top:1px solid var(--border);min-width:0}
+.rf-bulk>li:first-child,.rf-results>li:first-child{border-top:0}
+.rf-bulk label{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 0;cursor:pointer}
+.rf-bulk label.off{cursor:default}
+.rf-bulk input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--mark)}
+.rf-who{display:grid;flex:1;min-width:0;overflow-wrap:anywhere}.rf-who small{color:var(--muted);font-size:13px}
+.rf-amount{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rf-results>li{display:grid;padding:8px 0;overflow-wrap:anywhere}
+.rf-results>li.bad{padding-left:10px;border-left:3px solid var(--danger)}
+.rf-sum,.rf-progress{margin:0;font-weight:700}
+.rf-mail input:disabled+span{color:var(--muted)}
+@media (max-width:640px){.rf-cols{grid-template-columns:minmax(0,1fr)}}

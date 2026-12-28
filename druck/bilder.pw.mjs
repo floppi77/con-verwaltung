@@ -53,6 +53,7 @@ const BILDER = [
   ['orgalinks', 'admin', V + 'orgalinks', PC, null, { h: 330 }],
   ['datenschutz', 'admin', V + 'datenschutz', PC, null, { h: 600 }],
   ['guv', 'admin', E + 'guv', PC, null, { h: 720 }],
+  ['rechnungen', 'admin', V + 'rechnung', PC, null, { h: 640 }],
   ['statistik', 'admin', E + 'statistik', PC, p => p.locator('.st-tile, .st-kachel, [role=tabpanel]').first().waitFor(), { h: 820 }],
   ['sicherung', 'admin', E + 'sicherung', PC, async p => { await p.locator('.set-body .btn-primary').first().click(); await p.locator('.sys-row').first().waitFor(); await p.waitForTimeout(3500); }, { h: 520 }],
   ['verbrauch', 'admin', E + 'verbrauch', PC, async p => { await p.locator('.vb-week').waitFor(); await p.locator('.set-body .note').evaluate(n => n.remove()); }, { h: 860 }],

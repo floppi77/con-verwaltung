@@ -4,6 +4,8 @@ import { line } from './rules';
 import { datePlus, zonedMs, zonedParts } from './tz';
 import { defaultRegSettings } from './module/anmeldung/registration';
 import { backupTermText } from './sicherung-texte';
+import { compareSnapshots } from './vorlagen-vergleich';
+import { langOf, timeFormatOf } from './i18n/i18n';
 
 /**
  * Con-Vorlagen: Einstellungen einer Con als Schnappschuss – ohne Personen, Anmeldungen, Mails, Nachrichten.
@@ -165,6 +167,23 @@ export async function templateSource(env: Env, from: string): Promise<Snapshot> 
   const t = r ? parse(r.value) : null;
   if (!t?.snap) throw new ApiError(404, 'Die Vorlage gibt es nicht.');
   return t.snap as Snapshot;
+}
+
+/** Name und Zeitraum einer Quelle (Kürzel oder 'tpl:<id>') samt Schnappschuss. */
+async function sourceWithName(env: Env, from: string) {
+  const snap = await templateSource(env, from);
+  const row = from.startsWith('tpl:')
+    ? parse((await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(TPL + from.slice(4)).first<{ value: string }>())?.value)
+    : await env.DB.prepare('SELECT name FROM cons WHERE slug = ?').bind(from).first<{ name: string }>();
+  return { snap, info: { name: String(row?.name || ''), firstDay: snap.firstDay, lastDay: snap.lastDay } };
+}
+/** Unterschiede zweier Quellen (nur lesend). */
+export async function compareTemplates(req: Request, env: Env) {
+  const body = await readBody(req), a = String(body.a ?? ''), b = String(body.b ?? '');
+  if (!a || !b) throw new ApiError(400, 'Bitte zwei Cons oder Vorlagen wählen.');
+  if (a === b) throw new ApiError(400, 'Zweimal dasselbe gewählt. Bitte zwei verschiedene Cons oder Vorlagen wählen.');
+  const [x, y] = [await sourceWithName(env, a), await sourceWithName(env, b)];
+  return json({ a: x.info, b: y.info, ...compareSnapshots(x.snap, y.snap, await langOf(req, env), await timeFormatOf(env) === '12h') });
 }
 
 /* ---------- Gesicherte Vorlagen (Admin) ---------- */

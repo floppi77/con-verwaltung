@@ -4,12 +4,18 @@
 
 ## Kosten im Blick behalten
 
-1. Vor dem ersten Eintrag Währung und Aufbewahrung der Instanz prüfen. Die erste Ausgabe sperrt die Währung für alle Cons, auch nach Storno. Beim Speichern den **gesamten Belegbetrag** in dieser Währung eintragen. Zu jeder Ausgabe gehören Kategorie, Belegdatum, Empfänger und Belegnummer oder eigene eindeutige Referenz. Eine eigene Referenz ersetzt keine steuerlich erforderliche Rechnung.
+1. Vor dem ersten Eintrag Währung und Aufbewahrung der Instanz prüfen. Die erste Ausgabe sperrt die Währung für alle Cons, auch nach Storno. Beim Speichern den **gesamten Belegbetrag** in dieser Währung eintragen. Zu jeder Ausgabe gehören Kategorie, Belegdatum, Empfänger und Belegnummer. Beim Kassenbon ist der Empfänger das Geschäft, die Nummer steht meist unten („Bon-Nr.“, „Beleg-Nr.“). Fehlt sie, trägt „Keine Nummer auf dem Bon“ ein Kürzel aus Datum und Zahl ein. Beim selben Empfänger darf eine Nummer nur einmal vorkommen. Ein eigenes Kürzel ersetzt keine steuerlich erforderliche Rechnung.
 2. „Bezahlt am“ zunächst leer lassen, wenn noch Geld aussteht. Nach der Zahlung das tatsächliche Zahlungsdatum ergänzen. Für Teilzahlungen getrennte Positionen mit eigenen eindeutigen Referenzen anlegen, nicht zusätzlich den Gesamtbetrag buchen.
 3. Optional eine Kopie beifügen (nicht in der Demo): ein Foto oder ein PDF bis 1 MiB. Bei Fotos schlägt die App Ausschnitt und Ausrichtung vor, sofern sie einen hellen Bon auf dunklerem Grund sicher erkennt. Ecken und Kanten lassen sich ziehen, das Foto drehen, und „Ganzes Foto“ hebt den Zuschnitt auf. Bis zum Speichern geht das über „Zuschneiden“ erneut. Danach verkleinert die App das Bild. Bitte kurz ansehen, ob alles lesbar ist: Aufbewahrt wird nur der gewählte Ausschnitt. Fehlbuchungen mit Begründung stornieren und neu erfassen. Der ursprüngliche Eintrag bleibt sichtbar. Ein Storno ist keine tatsächliche Rücküberweisung.
 4. Saldo = erfasste Anmeldezahlungen − Rückzahlungen − bezahlte Ausgaben. Offene oder stornierte Ausgaben zählen nicht mit. Ohne Anmeldezahlungen ist der Saldo negativ in Höhe der bezahlten Ausgaben. Private Umlagen außerhalb der App sind nicht erfasst. Der Saldo ist weder Bankstand noch steuerlicher Gewinn. In der Verwaltung heißt er „Übrig“.
 
 **Helferbeispiel:** Der reguläre Teilnahmebeitrag von 20 € entfällt. Das ist zunächst ein Vergleichswert, kein Geldabfluss. Eine tatsächlich gezahlte Fahrtkostenerstattung von 7 € ist dagegen eine Ausgabe. Bei 55 € Einnahmen nach Rückzahlungen bleiben 48 €. Ist die Verpflegung bereits in der Gesamtrechnung der Unterkunft enthalten, sie nicht nochmals als Helferkosten buchen. Für eine Aufteilung nur die Teilbeträge mit gemeinsamer Stammnummer und unterschiedlichen Zusätzen erfassen. Die Summe muss dem Beleg entsprechen.
+
+## Belege auslagern
+
+Fotos und PDFs brauchen Platz in der Datenbank. Unter **Admin › Ausgaben › Belege auslagern** lädst du sie als ZIP herunter, höchstens 100 auf einmal, die ältesten zuerst. Die App prüft dabei jede Datei. In der ZIP liegt eine Tabelle, die jeder Datei Datum, Empfänger, Nummer, Betrag und Prüfsumme zuordnet. Danach kannst du genau diese Belege aus der App entfernen. Die Ausgaben bleiben stehen, auch in Gewinn und Verlust. In den Daten fürs Finanzamt steht bei ihnen „ausgelagert“.
+
+Entfernte Belege holt die App nicht zurück. Bewahre die ZIP-Datei so lange auf, wie es für euch vorgeschrieben ist. Unternehmen in Deutschland müssen Rechnungen acht Jahre aufbewahren ([§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)). Ist für die Con eine Löschsperre gesetzt, lassen sich keine Belege entfernen.
 
 ## Gewinn und Verlust
 

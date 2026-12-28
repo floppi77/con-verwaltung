@@ -132,3 +132,5 @@ details.again>summary{font-size:14.5px;color:var(--brand-ink)}
 .reg-main details.card.more>.actions{margin-top:12px}
 .reg-main details.card.more>.actions+.help{margin-top:10px}
 .reg-main details.card.more>.help:empty{display:none}
+/* Hinweis der Küche (Eingabe des Veranstalters): Zeilenumbrüche bleiben, lange Wörter brechen um */
+.reg-kn{min-width:0}.reg-kn p{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}

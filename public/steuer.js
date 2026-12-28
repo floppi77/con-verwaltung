@@ -28,7 +28,8 @@ export function servicesOf(price, p, fed, mainRate) {
   let rest = Math.max(0, price); const out = [];
   const take = x => { const c = x?.amount > 0 ? Math.min(rest, x.kind === 'percent' ? part(price, x.amount) : x.amount) : 0; rest -= c; return c; };
   const add = (key, cents, rate, name) => { if (cents > 0) out.push({ key, cents, rate, ...(name ? { name } : {}) }); };
-  if (fed) { const m = take(p?.meals), d = part(m, p?.meals?.drinks || 0); add(d ? 'food' : 'meals', m - d, p?.meals?.rate); add('drinks', d, p?.meals?.drinksRate); }
+  // Getränke: Anteil an der Verpflegung in Hundertstel Prozent; mit drinksKind 'fixed' ein Betrag in Cent je Nacht/Tag, höchstens der Anteil der Verpflegung
+  if (fed) { const m = take(p?.meals), g = p?.meals?.drinks || 0, d = p?.meals?.drinksKind === 'fixed' ? Math.min(m, Math.max(0, g)) : part(m, g); add(d ? 'food' : 'meals', m - d, p?.meals?.rate); add('drinks', d, p?.meals?.drinksRate); }
   add('program', take(p?.program), p?.program?.rate); add('other', take(p?.other), p?.other?.rate, p?.other?.name);
   return rest > 0 ? [{ key: 'main', cents: rest, rate: mainRate }, ...out] : out;
 }

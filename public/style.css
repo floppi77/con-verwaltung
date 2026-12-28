@@ -299,6 +299,21 @@ textarea.few{min-height:92px;line-height:1.45;resize:vertical}
 .law-points{gap:14px}
 .law-points li{border-left:4px solid var(--warn);padding:2px 0 2px 12px}
 .law-points b{display:block}
+/* Rechtsform und Steuern: Vorschläge zum Anhaken */
+.rf-card{display:grid;gap:12px}
+.rf-card select{width:100%;min-height:46px}
+.rf-list h3{margin:4px 0 8px;font-size:16px}
+.rf-list ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.rf-list li,.rf-pick{display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 10px;align-items:start}
+.rf-list li:has(.rf-pick){display:block}
+.rf-list li{padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
+.rf-pick{cursor:pointer}
+.rf-pick input{width:20px;height:20px;margin:1px 0 0}
+.rf-text{display:grid;gap:3px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.rf-text>span{font-weight:400}
+.rf-cons{color:var(--muted)}
+.rf-mark{display:grid;place-items:center;height:22px;color:var(--muted)}
+.rf-mark.ok{color:var(--brand-ink);font-weight:700}
 /* Verwaltung › Meldungen */
 .rep-quote{margin:0;padding:10px 14px;border-left:4px solid var(--border-strong,var(--border));background:var(--surface-2);border-radius:0 10px 10px 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
 .rep-card.is-open{border-left:5px solid var(--warn)}

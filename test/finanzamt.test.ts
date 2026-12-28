@@ -167,17 +167,20 @@ it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeich
     expect(half[0].amount).toBeGreaterThan(0);
     expect(team).toHaveLength(2);
     expect(team.every((r:any)=>r.amount===0 && r.waived>0 && r.amount_override===null && r.paid_ms===null)).toBe(true);
-    expect(costs.expenses).toHaveLength(10);
-    expect(costs.sum).toMatchObject({ helpers:3, waived:team[0].waived+team[1].waived+half[0].waived, spent:133550, outstanding:6500,
-      byCategory:{venue:78000,food:24500,materials:3750,insurance:4500,helpers:16800,travel:6000}, cashBalance:x.sum.balance-133550 });
+    expect(costs.expenses).toHaveLength(12);
+    expect(costs.sum).toMatchObject({ helpers:3, waived:team[0].waived+team[1].waived+half[0].waived, spent:136788, outstanding:6500,
+      byCategory:{venue:78000,food:27738,materials:3750,insurance:4500,helpers:16800,travel:6000}, cashBalance:x.sum.balance-136788 });
     expect(x.sum).toEqual(costs.sum);
     expect(x.expensesCsv).toContain('MUSTER-A-09');
     expect(x.expensesCsv).toContain('Storniert');
-    expect(x.receipts).toHaveLength(1);
-    const receipt = (await call('admin/finanzamt/beleg',{conId:con.id,id:x.receipts[0].id},V)).data;
+    // jede Ausgabe hat ihren Beleg (Einzelheiten: demo-belege.test.ts)
+    expect(x.receipts).toHaveLength(12);
+    expect(costs.expenses.find((e:any)=>e.number==='000123')).toMatchObject({ payee:'Markt Beispiel', date:'2025-03-15', amount:1998, tax:0, receipt:'jpg', gone:0 });
+    const pdfReceipt = x.receipts.find((e:any)=>e.path.endsWith('.pdf'));
+    const receipt = (await call('admin/finanzamt/beleg',{conId:con.id,id:pdfReceipt.id},V)).data;
     const bytes = Uint8Array.from(atob(receipt.base64),c=>c.charCodeAt(0));
     expect(atob(receipt.base64).startsWith('%PDF-')).toBe(true);
-    expect(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')).toBe(x.receipts[0].hash);
+    expect(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')).toBe(pdfReceipt.hash);
     expect((await call('c/demo/orga/ausgaben',{amount:200,date:day(0),category:'travel',number:'A',payee:'Test',base64:receipt.base64},V)).status).toBe(403);
     expect(x.paymentsCsv).toContain('MUSTER – Demo-Con'); expect(x.invoicesCsv).toContain('MUSTER – Demodaten');
     expect(x.sum.creditCount).toBe(1); expect(x.sum.noInvoiceCount).toBeGreaterThan(0);
@@ -192,8 +195,8 @@ it('Demo: Muster-Rechnungen und Finanzamt-Daten, überall als MUSTER gekennzeich
     expect(await DB().prepare('SELECT count(*) FROM invoice_files').first('count(*)')).toBe(1);
     await DB().prepare('INSERT INTO finance_holds VALUES (?,?)').bind(con.id, Date.now()).run();
     await demoReset(env);
-    expect(await DB().prepare("SELECT COUNT(*) FROM expenses WHERE con_name = 'Demo-Con'").first('COUNT(*)')).toBe(10);
-    expect(await DB().prepare('SELECT COUNT(*) FROM expense_files').first('COUNT(*)')).toBe(1);
+    expect(await DB().prepare("SELECT COUNT(*) FROM expenses WHERE con_name = 'Demo-Con'").first('COUNT(*)')).toBe(12);
+    expect(await DB().prepare('SELECT COUNT(*) FROM expense_files').first('COUNT(*)')).toBe(12 + 6 + 4 + 4);
     expect((await call('admin/finanzamt/beleg',{conId:con.id,id:x.receipts[0].id},V)).status).toBe(404);
     for (const table of ['invoice_files','finance_holds'])
       expect(await DB().prepare('SELECT COUNT(*) AS n FROM ' + table).first('n')).toBe(0);

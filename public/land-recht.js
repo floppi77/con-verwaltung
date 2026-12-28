@@ -2,6 +2,7 @@
 // Die Regeln je Land stehen in laender.js, die offenen Rechtsfragen in rechtspunkte.js.
 import { LAND, LAENDER, landCode } from './laender.js';
 import { punkteFuer } from './rechtspunkte.js';
+import { rechtsformCard } from './rechtsform-karte.js';
 import { T, tf } from './verwaltung-i18n.js';
 
 /** Auswahlliste der Länder; note: Text der ersten Zeile, solange noch nichts gewählt ist. */
@@ -24,9 +25,9 @@ export function landFacts(el, code) {
 export const draftNote = el => el('p', { class: 'note', text: T('⚖️ Alle Vorlagen und Hinweise der App sind Entwürfe, auch die für Deutschland. Sie sind nachgeschlagen, aber nicht rechtlich geprüft.') });
 export function landRechtSection(kit) {
   const { el, rootApi, toast, help, field, render } = kit;
-  let data = null, err = '', draft = '', addr = '';
+  let data = null, err = '', draft = '', addr = '', formBox = null; // formBox: bleibt beim Neuzeichnen stehen, sonst ginge die Auswahl verloren
   async function load() {
-    try { data = await rootApi('admin/land'); draft = data.chosen ? data.land : ''; addr = data.address || ''; err = ''; } catch (e) { err = e.message; }
+    try { data = await rootApi('admin/land'); draft = data.chosen ? data.land : ''; addr = data.address || ''; err = ''; formBox = data.chosen ? rechtsformCard({ el, api: rootApi, toast }, data) : null; } catch (e) { err = e.message; }
     render();
   }
   /** Nach dem Wechsel: eigene Texte und fertige Rechnungen bleiben – das sollte jemand durchsehen. */
@@ -70,6 +71,6 @@ export function landRechtSection(kit) {
       if (!data && !err) load();
       if (err) return el('div', { class: 'card' }, el('div', { class: 'err', text: err }));
       if (!data) return el('div', { class: 'card' }, help(T('Lädt …')));
-      return el('div', { class: 'vw-sec' }, kit.viewOnly(card()), kit.viewOnly(addressCard()), points());
+      return el('div', { class: 'vw-sec' }, kit.viewOnly(card()), formBox && kit.viewOnly(formBox), kit.viewOnly(addressCard()), points());
     } };
 }

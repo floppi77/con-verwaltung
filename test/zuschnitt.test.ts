@@ -38,9 +38,11 @@ describe('Bon erkennen', () => {
     holds(found, s);
     expect(found.rect.w).toBeLessThan(s.w * 1.12); expect(found.rect.h).toBeLessThan(s.h * 1.08); // eng genug: kaum Tisch dabei
   });
-  it('Schatten auf dem Bon: lieber kein Vorschlag als ein abgeschnittenes Stück', () => {
+  // je Richtung ein eigener Test (60 Fälle), damit auch langsame Rechner unter der Zeitgrenze bleiben
+  const shadow = { some: 0, all: 0 }, DIRS = [0, 40, 90, 140, 180, 250, 270, 320];
+  it.each(DIRS)('Schatten auf dem Bon, Richtung %i Grad: lieber kein Vorschlag als ein abgeschnittenes Stück', dir => {
     let some = 0, all = 0; const cut: string[] = [];
-    for (const dir of [0, 40, 90, 140, 180, 250, 270, 320]) for (const dark of [1, .75, .6, .45, .3]) for (const soft of [2, 40]) for (const shift of [-45, 0, 45]) for (const bg of [45, 100]) {
+    for (const dark of [1, .75, .6, .45, .3]) for (const soft of [2, 40]) for (const shift of [-45, 0, 45]) for (const bg of [45, 100]) {
       const deg = [0, 5, -11][all % 3], s = { cx: 120, cy: 160, w: 90, h: 210, deg, text: true }, pic = photo([s], bg, 16), d = pic.data;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // Schattenkante mit weichem Rand
         const k = rotatePoint(x - 120, y - 160, dir)[1] - shift, f = 1 - (1 - dark) * Math.min(1, Math.max(0, k / soft + .5)), i = 4 * (y * W + x);
@@ -49,8 +51,11 @@ describe('Bon erkennen', () => {
       const found = detectPaper(pic); all++; if (dark === 1) expect(found, 'ohne Schatten immer ein Vorschlag').not.toBeNull(); if (!found) continue;
       some++; try { holds(found, s); } catch { cut.push(JSON.stringify({ deg, dir, dark, soft, shift, bg })); }
     }
-    expect(cut).toEqual([]); expect(some).toBeGreaterThan(all * .35);
+    expect(cut).toEqual([]); shadow.some += some; shadow.all += all;
   }, 60_000);
+  it('Schatten auf dem Bon: trotzdem oft genug ein Vorschlag', () => {
+    expect(shadow.all).toBe(DIRS.length * 60); expect(shadow.some).toBeGreaterThan(shadow.all * .35);
+  });
   it('vor unruhigem Hintergrund: heller Boden daneben, dunkles Regal dahinter, Daumen am Rand', () => {
     for (const deg of [0, 9, -7]) for (const flip of [false, true]) {
       const s = { cx: 118, cy: 160, w: 92, h: 230, deg, text: true }, pic = photo([s], 60, 16), d = pic.data;

@@ -150,11 +150,12 @@ const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return sta
 const all = [];
 for (const f of readdirSync(join(ROOT, 'public')).sort()) {
   const p = join(ROOT, 'public', f);
-  if (f.endsWith('.js') && !SKIP_FILES.has(f)) all.push(...units(readFileSync(p, 'utf8'), 'public/' + f));
+  // rechtsform.js: Zeilen mit [Platzhaltern] sind Bausteine der Impressum-Vorlage und liegen dort zweisprachig nebeneinander
+  if (f.endsWith('.js') && !SKIP_FILES.has(f)) all.push(...units(readFileSync(p, 'utf8'), 'public/' + f).filter(u => f !== 'rechtsform.js' || !/\[[^\]]+\]/.test(u.text ?? u.key ?? u.v ?? '')));
   if (f.endsWith('.html')) all.push(...htmlUnits(readFileSync(p, 'utf8'), 'public/' + f));
 }
 for (const p of walk(join(ROOT, 'client/pinnwand')).filter(p => p.endsWith('.js'))) all.push(...units(readFileSync(p, 'utf8'), relative(ROOT, p)));
-for (const p of walk(join(ROOT, 'src')).filter(p => p.endsWith('.ts') && !p.includes('/demo/daten') && !p.includes('/demo/demo-rechnungen') && !p.includes('/i18n/') && !p.endsWith('rechnung/layout.ts') && !p.endsWith('rechnung/zahlteil.ts') && !p.endsWith('src/finanzamt.ts') && !p.endsWith('rechnung/mailtext.ts')) /* Rechnungsvorlage und -mail: Wortlaut je Ausführung, keine Oberfläche */) all.push(...serverUnits(readFileSync(p, 'utf8'), relative(ROOT, p)));
+for (const p of walk(join(ROOT, 'src')).filter(p => p.endsWith('.ts') && !p.includes('/demo/daten') && !p.includes('/demo/belege') && !p.includes('/demo/demo-rechnungen') && !p.includes('/i18n/') && !p.endsWith('rechnung/layout.ts') && !p.endsWith('rechnung/zahlteil.ts') && !p.endsWith('src/finanzamt.ts') && !p.endsWith('rechnung/mailtext.ts')) /* Rechnungsvorlage und -mail: Wortlaut je Ausführung, keine Oberfläche */) all.push(...serverUnits(readFileSync(p, 'utf8'), relative(ROOT, p)));
 
 // Umgestellter Code (Weg 1): Text der App geht dort durch T('…') bzw. tf('… {*}', wert); Namen und Texte von Menschen werden nie übersetzt.
 // Jede Stelle mit deutschem Text ohne T()/tf() in diesen Dateien ist ein Fehler. Ausnahme: „// i18n-ok“ in derselben Zeile.

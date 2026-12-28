@@ -682,6 +682,14 @@ const allergyTalk = short => el('div', { class: 'warn reg-al', role: 'note' }, e
   document.querySelector('a.impressum-link')?.hidden === false ? [' ', el('a', { href: '/impressum', target: '_blank', rel: 'noopener', text: 'Kontakt im Impressum' })] : null);
 /** Wird für diese Person gekocht (Verpflegung oder Selbstversorger-Con)? */
 const eatsHere = p => rule(p.stay) !== 'none' || !!F.cooking;
+/** Hinweis der Küche (Eingabe des Veranstalters): bei der ersten Person mit Essen ganz, bei weiteren eingeklappt. */
+function kitchenNote(i) {
+  const note = F.meals.kitchenNote;
+  if (!note) return null;
+  const head = 'Hinweis der Küche', body = el('p', { translate: 'no', text: note });
+  return form.persons.findIndex(p => rule(p.stay) !== 'none') === i ? el('div', { class: 'note reg-kn', role: 'note' }, el('b', { text: head }), body)
+    : el('details', { class: 'note reg-kn more' }, el('summary', { text: head }), body);
+}
 const step1 = n => { n.dataset.step = 1; return n; }, step4 = n => { n.dataset.step = 4; return n; };
 function personEl(p, i) {
   const both = F.dayGuests && F.overnight, list = daysFor(p.stay);
@@ -741,6 +749,7 @@ function personEl(p, i) {
     r !== 'none' && (r === 'required' || p.meals) && (F.meals.veg || F.meals.vegan) ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Ernährung' }),
       el('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Ernährung' + (i ? ' – ' + (p.firstName || 'Person ' + (i + 1)) : '') }, [['normal', 'Alles'], F.meals.veg ? ['veg', 'Vegetarisch'] : null, F.meals.vegan ? ['vegan', 'Vegan'] : null].filter(Boolean).map(([v, t]) =>
         el('label', null, el('input', { type: 'radio', name: 'diet' + i, value: v, checked: p.diet === v, onchange: () => { p.diet = v; } }), t)))) : null,
+    r === 'none' ? null : kitchenNote(i),
     r !== 'none' ? field('Allergien, Unverträglichkeiten', inp(() => p.allergies, v => { p.allergies = v; }, { multi: true, max: 300 }),
       'Mit dieser Angabe willigst du ein, dass Orga und Küche sie nur für dein Essen nutzen. Du kannst sie jederzeit hier löschen.', 'freiwillig') : null,
     form.persons.findIndex(eatsHere) === i ? allergyTalk() : null,

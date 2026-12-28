@@ -7,6 +7,9 @@ import { loadChecks, showChecks } from './pruefung.js';
 import { askTemplate, templateFor, templateMark, templateNote } from './vorlagen-hinweis.js';
 import { landOf } from './laender.js';
 import { draftNote, landFacts, landRechtSection, landSelect } from './land-recht.js';
+import { rechtsformCard } from './rechtsform-karte.js';
+import { leaveGuard } from './ungespeichert.js';
+import { vorlageFuer } from './rechtsform.js';
 import { instanceSections } from './verwaltung-instanz.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { statistikSection } from './statistik.js';
@@ -14,6 +17,7 @@ import { finanzamtSection } from './verwaltung-finanzamt.js';
 import { guvSection } from './guv.js';
 import { setupWizard, newConWizard, startWizard, wizBackLink } from './assistent.js';
 import { ico } from './symbole.js';
+import { saveAsTemplate } from './vorlagen-sichern.js';
 import { schemePicker } from './farben.js';
 import { conProblems, liveNumbers, markProblems, needField } from './pruefregeln.js';
 import { deviceZone, zoneSelect } from './zeitzone.js';
@@ -39,7 +43,10 @@ function el(tag, attrs, ...kids) {
   for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) n.append(kid);
   return n;
 }
-async function api(path, body, again) {
+/** Rückfrage beim Wechsel, wenn eine Karte noch nicht gespeichert ist (ungespeichert.js). */
+const leave = leaveGuard({ root: () => $('main'), same: (a, b) => a.hash.split('/').slice(0, 3).join('/') === b.hash.split('/').slice(0, 3).join('/') });
+const api = (path, body) => (body === undefined ? send(path) : leave.track(send(path, body)));
+async function send(path, body, again) {
   const headers = { 'content-type': 'application/json' }, t = adminToken;
   if (t) headers.authorization = 'Bearer ' + t;
   let res;
@@ -48,7 +55,7 @@ async function api(path, body, again) {
   const data = await window.CV.json(res);
   // Anmeldung beim Speichern abgelaufen: neu anmelden im Fenster darüber, Eingaben bleiben, dann einmal wiederholen (sitzung.js)
   if ((res.status === 401 || res.status === 403) && body !== undefined && !again && t && path !== 'admin/login' && await adminExpired(t)) {
-    adminToken = store.get(KEY_ADMIN); syncAdminBtn(); return api(path, body, true);
+    adminToken = store.get(KEY_ADMIN); syncAdminBtn(); return send(path, body, true);
   }
   if (!res.ok) { const e = new Error(data.error || 'Keine Verbindung zum Server.'); e.status = res.status; e.data = data; throw e; }
   return data;
@@ -259,6 +266,10 @@ function adminActions(c) {
     setStatus('archived', 'Archiviert, nur noch für Admins sichtbar.');
   }); }
   if (c.status === 'archived') item('Wieder aktiv', () => { if (c.lastDay < today(c) && !confirm('„' + c.name + '“ wieder für alle sichtbar machen? Sie wird dann nicht mehr automatisch archiviert. Das machst du später selbst.')) return; setStatus('active', 'Wieder aktiv und für alle sichtbar.'); });
+  item('Als Vorlage sichern', async () => {
+    try { await saveAsTemplate({ conName: c.name, load: () => api('admin/vorlagen'), save: name => api('c/' + c.slug + '/orga/vorlage', { name }), toast }); }
+    catch (e) { toast(e.message); }
+  });
   item('Löschen …', async () => {
     const typed = prompt('„' + c.name + '“ endgültig löschen, mit allen Anmeldungen, Tischen, Personen, Nachrichten, Spielen und Flohmarkt-Angeboten? Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Das lässt sich nicht rückgängig machen.\n\nZur Bestätigung das Kürzel eintippen: ' + c.slug);
     if (typed == null) return;
@@ -634,8 +645,9 @@ function landCard() {
       } catch (err) { toast(err.message, 6000); e.target.disabled = false; }
     }), ...(chosen ? [landFacts(el, code)] : []), draftNote(el), // ohne Wahl nichts: replaceChildren schriebe sonst „null“ hin
     el('p', { class: 'help', text: 'Die Währung stellt sich passend um, solange noch keine Zahlung gebucht ist. Mehr dazu steht unter Einstellungen › Land & Recht.' }));
-  draw(false); api('admin/land').then(r => draw(r.chosen)).catch(() => {});
-  return box;
+  const all = el('div', { style: 'display:grid;gap:16px' }, box);
+  draw(false); api('admin/land').then(r => { draw(r.chosen); if (r.chosen) all.append(viewOnly(rechtsformCard({ el, api, toast }, r))); }).catch(() => {});
+  return all;
 }
 function currencyCard() {
   const select = el('select', { id: 'currency' }, ['EUR', 'CHF', 'USD', 'GBP'].map(code => el('option', { value: code, text: code })));
@@ -702,7 +714,7 @@ function renderFoot() {
       ...(status.impressum ? [' · ', el('a', { href: '/impressum', text: LAW.page })] : [])); // Impressum bzw. Kontaktseite der Instanz, Name je Land
 }
 /* ---------- Impressum (§ 5 DDG): ein Text für alle Cons; Link unten auf Startseite, Pinnwand und Anmeldung ---------- */
-let impText = null, impDraft = null, impErr = '', impOff = false, impContact = '', impMail = false;
+let impText = null, impDraft = null, impErr = '', impOff = false, impForm = null, impContact = '', impMail = false;
 /* ---------- Zahlungsunterlagen: bleiben, wenn Anmeldedaten oder eine Con gelöscht werden ---------- */
 let payGroups = null, payErr = '';
 const euroOf = c => (c / 100).toLocaleString(window.CV.moneyLocale, { style: 'currency', currency: window.CV.currency });
@@ -735,7 +747,7 @@ function paymentsCard() {
 }
 function impressumCard() {
   if (impText === null) {
-    api('admin/impressum').then(r => { impText = r.text || ''; impDraft = impText; impOff = !!r.off; impContact = r.contact || ''; impMail = !!r.mail; rerenderSettings(); })
+    api('admin/impressum').then(r => { impText = r.text || ''; impDraft = impText; impOff = !!r.off; impForm = r.form || null; impContact = r.contact || ''; impMail = !!r.mail; rerenderSettings(); })
       .catch(e => { impErr = e.message; impText = ''; rerenderSettings(); });
     return el('div', { class: 'card' }, el('p', { class: 'help', text: 'Lädt …' }));
   }
@@ -763,7 +775,8 @@ function impressumCard() {
     try {
       const m = await import('./impressum-vorlage.js');
       if (!await askTemplate('Vorlage einfügen: ' + LAW.page, ta.value.trim() ? 'Dein bisheriger Text wird durch die Vorlage ersetzt. Er geht verloren, sobald du speicherst.' : '')) return;
-      ta.value = templateMark() + templateFor(m.VORLAGEN_LAND, m.IMPRESSUM_VORLAGE, m.IMPRESSUM_VORLAGE_EN); upd(); ta.focus(); ta.selectionStart = ta.selectionEnd = 0; ta.scrollTop = 0;
+      ta.value = templateMark() + vorlageFuer(templateFor(m.VORLAGEN_LAND, m.IMPRESSUM_VORLAGE, m.IMPRESSUM_VORLAGE_EN), status.land || 'DE', impForm); // nur die Zeilen, die zur Rechtsform passen
+      upd(); ta.focus(); ta.selectionStart = ta.selectionEnd = 0; ta.scrollTop = 0;
       toast('Vorlage eingefügt. Bitte alles in [eckigen Klammern] ausfüllen oder die Zeile streichen, dann speichern.', 9000);
     } catch (e) { toast('Vorlage konnte nicht geladen werden: ' + e.message, 6000); }
   } }, LAW.page === 'Impressum' ? 'Impressum-Vorlage einfügen' : 'Vorlage einfügen');
@@ -1097,7 +1110,7 @@ async function renderMailSetup(main) {
 // Termin „JJJJ-MM-TT“ oder „JJJJ-MM-TT HH:MM“ für die Vorschau
 const stampTxt = v => dayTxt(v.slice(0, 10)) + (EN ? ' ' : '') + v.slice(0, 4) + (v.length > 10 ? (EN ? ', ' : ', ') + v.slice(11) + (EN ? '' : ' Uhr') : '');
 /** Werkzeuge für den Einrichtungsassistenten (assistent.js) */
-const KIT = () => ({ el, api, toast, conFields, landCard, langCard, themeCard, tfaSetup, rangeTxt, stampTxt,
+const KIT = () => ({ el, api, toast, leave: () => leave.ask(), conFields, landCard, langCard, themeCard, tfaSetup, rangeTxt, stampTxt,
   token: () => adminToken, demo: () => demoAdmin, status: () => status || {}, cons: () => cons, rerender: route });
 let wizard = null;
 const WIZARD = () => wizard || (wizard = setupWizard(KIT()));

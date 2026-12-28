@@ -10,7 +10,8 @@ import { servicesOf, shareOut, splitHas, splitOn } from '../../../public/steuer.
 import { optionalRate } from './tax';
 
 export interface Share { kind: 'fixed' | 'percent'; amount: number; rate: number } // Cent je Nacht/Tag bzw. Hundertstel Prozent vom Preis
-export interface StaySplit { meals?: Share & { drinks?: number; drinksRate?: number }; program?: Share; other?: Share & { name: string } }
+// drinks: Hundertstel Prozent vom Anteil der Verpflegung, mit drinksKind 'fixed' Cent je Nacht/Tag (fehlt = Prozent)
+export interface StaySplit { meals?: Share & { drinks?: number; drinksRate?: number; drinksKind?: 'fixed' }; program?: Share; other?: Share & { name: string } }
 export interface TaxSplit { night?: StaySplit; day?: StaySplit }
 /**
  * Margenbesteuerung (nur Übernachtungsgäste; ein Tagesgast ohne Zimmer bekommt keine Reiseleistung): Steuersatz auf die Marge, Einkaufskosten je Nacht in Cent
@@ -113,8 +114,9 @@ export function splitIn(raw: unknown): TaxSplit | undefined {
       if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 0 || amount > (kind === 'percent' ? 10000 : 1000000)) throw new ApiError(400, 'Aufteilung nach Leistung: bitte einen Betrag oder Anteil wie 12,50 eintragen.');
       if (!amount) return; if (kind === 'percent') pct += amount; return { kind, amount, rate: need(x.rate) }; };
     const m = share(src.meals), program = share(src.program), other = share(src.other);
-    if (m) { const d = o(src.meals).drinks ?? 0; if (typeof d !== 'number' || !Number.isInteger(d) || d < 0 || d > 10000) throw new ApiError(400, 'Getränke: bitte einen Anteil von 0 bis 100 % eintragen.');
-      res.meals = d ? { ...m, drinks: d, drinksRate: need(o(src.meals).drinksRate) } : m; }
+    if (m) { const fixed = o(src.meals).drinksKind === 'fixed', d = o(src.meals).drinks ?? 0;
+      if (typeof d !== 'number' || !Number.isInteger(d) || d < 0 || d > (fixed ? 1000000 : 10000)) throw new ApiError(400, fixed ? 'Getränke: bitte einen Betrag wie 2,50 eintragen.' : 'Getränke: bitte einen Anteil von 0 bis 100 % eintragen.');
+      res.meals = d ? { ...m, drinks: d, drinksRate: need(o(src.meals).drinksRate), ...(fixed ? { drinksKind: 'fixed' as const } : {}) } : m; }
     if (program) res.program = program;
     if (other) { const name = line(o(src.other).name, 40, 'den Namen der Leistung', false); if (!name) throw new ApiError(400, 'Bitte einen Namen für die weitere Leistung eintragen.'); res.other = { ...other, name }; }
     if (pct > 10000) throw new ApiError(400, 'Die Anteile ergeben zusammen mehr als 100 %.');
